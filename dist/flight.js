@@ -70,7 +70,7 @@ function displaySoftware(){
   }
   buffer2d.globalCompositeOperation="copy";buffer2d.drawImage(scene,0,0);displayed=scene;sceneCount++
  }
- let p=view(s),f=sh/p.fov,wide=frame.fov/p.fov,aspect=sw/sh
+ let p=flightView(),f=sh/p.fov,wide=frame.fov/p.fov,aspect=sw/sh
  const b=frame.basis,mx=aspect*p.fov*.5,my=p.fov*.5
  const rotation=a=>[dot(a[0],b[0]),-dot(a[1],b[0]),dot(a[2],b[0]),-dot(a[0],b[1]),dot(a[1],b[1]),-dot(a[2],b[1]),dot(a[0],b[2]),-dot(a[1],b[2]),dot(a[2],b[2])]
  let rot=rotation(p.basis)
@@ -84,7 +84,7 @@ function displaySoftware(){
  if(!fits(rot)){
   let l=0,r=1
   const yawStep=Math.atan2(Math.sin(p.yaw-frame.yaw),Math.cos(p.yaw-frame.yaw))
-  const pose=t=>view({...s,h:mix(frame.h-6,s.h,t),bank:mix(frame.bank,p.bank,t),pitch:mix(frame.pilot,p.pilot,t),yaw:frame.yaw+yawStep*t})
+  const pose=t=>view({...s,look:mix(frame.pitch-.095,s.tilt||0,t)*Number(s.landed&&firstPerson),h:mix(frame.h-6,s.h,t),bank:mix(frame.bank,p.bank,t),pitch:mix(frame.pilot,p.pilot,t),yaw:frame.yaw+yawStep*t})
   for(let i=0;i<8;i++){let t=(l+r)/2;if(fits(rotation(pose(t).basis)))l=t;else r=t}
   p=pose(l);rot=rotation(p.basis)
  }
@@ -95,15 +95,15 @@ function displaySoftware(){
 
 let budget=1420000
 function requestScene(){
- if(!ready||rendering||(s.landed&&frame?.h===6&&performance.now()-renderStart<180))return
- let q=view(s)
+ if(!ready||rendering||(s.landed&&frame?.h===6&&!drag&&performance.now()-renderStart<180))return
+ let q=flightView()
  let turn=Math.max(Math.abs(s.bank),Math.abs((frame?.pitch??q.pitch)-q.pitch)*12)
  movement=Math.max(movement*.73,turn)
  q.fov*=mix(1.19,1.43,smooth(.02,.46,movement))
  let maxPixels=mix(160000,1360000,smooth(25000,185000,q.h))
  let target=mix(maxPixels,Math.min(225000,maxPixels),smooth(.015,.28,movement))
  if(renderMS>39)target*=mix(1,.46,smooth(39,100,renderMS))
- if(s.landed)target=510000
+ if(s.landed)target=drag?148000:510000
  budget=mix(budget,target,target<budget?.96:.18)
  let factor=Math.min(1,Math.sqrt(budget/W/H))
  q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
@@ -128,7 +128,7 @@ function gradient(x,y,rad,stops,ratio=1,rot=0){
 }
 function flare(p){
  const [sx,sy,sz]=p.light,edge=Math.sqrt(p.h*(2*R+p.h))/(R+p.h)
- let visible=smooth(-.012,.012,p.sun[2]+edge)
+ let visible=smooth(-.012,.012,p.sun[2]+edge)*(1-smooth(11000,1900,p.h)*sat(.45+p.weather[0]*1.6+p.weather[1]*.75))
  if(visible<=0||sz<=.01)return
  let f=H/p.fov,x=W*.5+f*sx/sz,y=H*.5-f*sy/sz
  if(x<-.7*f||x>W+.7*f||y<-.7*f||y>H+.7*f)return
@@ -160,19 +160,27 @@ function plasma(p){
  }
  ctx.restore()
 }
+function flightView(){
+ const p=view(s)
+ if(!s.landed||!firstPerson||!(s.pan||s.tilt))return p
+ return view({...s,yaw:s.yaw+(s.pan||0),look:s.tilt||0})
+}
 function draw(){
  let camera
  if(gpuRender){
-  frame=view(s)
+  frame=flightView()
   gpuRender(frame,W,H,!firstPerson)
   ctx.clearRect(0,0,W,H)
  }else{
   requestScene()
   if(!scene)return
   ctx.clearRect(0,0,W,H);camera=displaySoftware()
+  const life=habitat.draw(camera,W,H)
+  if(life)ctx.drawImage(life,0,0,W,H)
  }
  flare(camera||frame);entry()
  if(!firstPerson){if(gpuRender){if(!s.coast)plasma(frame)}else jet()}
+ precipitation(ctx,camera||frame,W,H,s.v)
  compass()
 }
 function entry(){
@@ -223,7 +231,7 @@ function jet(){
  ctx.restore()
 }
 function compass(){
- let c=$('compass'),ink=c.getContext('2d'),w=c.width/2,hd=(s.yaw/RAD%360+360)%360
+ let c=$('compass'),ink=c.getContext('2d'),w=c.width/2,hd=((s.yaw+(s.landed&&firstPerson?s.pan||0:0))/RAD%360+360)%360
  ink.setTransform(2,0,0,2,0,0);ink.clearRect(0,0,w,58);ink.textAlign='center'
  let step=w/102
  for(let i=Math.floor((hd-54)/5)*5;i<=hd+54;i+=5){
@@ -293,6 +301,7 @@ function tick(t){
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
  }
 }
+let shower,rumble
 function setAudio(){
  if(!ac){
   ac=new AudioContext();amp=ac.createGain();amp.gain.value=0;amp.connect(ac.destination)
@@ -300,6 +309,13 @@ function setAudio(){
   let size=ac.sampleRate*3,b=ac.createBuffer(1,size,ac.sampleRate),a=b.getChannelData(0)
   for(let i=0;i<size;i++)a[i]=Math.random()*2-1
   let src=ac.createBufferSource();src.buffer=b;src.loop=true;wind=ac.createBiquadFilter();wind.type='lowpass';wind.frequency.value=330;src.connect(wind);wind.connect(amp);src.start()
+  function band(frequency){
+   const node=ac.createBiquadFilter(),vol=ac.createGain()
+   node.type='bandpass';node.frequency.value=frequency;node.Q.value=.73;vol.gain.value=0
+   src.connect(node);node.connect(vol);vol.connect(ac.destination)
+   return vol.gain
+  }
+  shower=band(1650);rumble=band(64)
  }
  ac.resume();audio=!audio;updateAudio()
  $('sound').setAttribute('aria-label',audio?'Mute audio':'Turn audio on')
@@ -307,6 +323,10 @@ function setAudio(){
 }
 function updateAudio(){
  if(!ac)return
+ const wet=audio&&!paused?smooth(4100,1800,s.h)*s.rain:0
+ const delay=(s.time+3.03)%13.7-.76
+ shower.setTargetAtTime(.14*wet,ac.currentTime,.23)
+ rumble.setTargetAtTime(delay>0?wet*s.charge*1.64*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,ac.currentTime,.12)
  amp.gain.setTargetAtTime(audio&&!paused&&!s.coast&&!s.landed?.058+.04*s.thrust:0,ac.currentTime,.1)
  engine.frequency.setTargetAtTime(35+s.v*.0025+12*s.thrust,ac.currentTime,.2)
  wind.frequency.setTargetAtTime(300+1100*smooth(85000,0,s.h)+240*s.thrust,ac.currentTime,.25)
@@ -318,7 +338,7 @@ function menu(v,help=false){
 function manual(){s.fast=false;s.coast=false;if(s.auto)notify('Manual flight');s.auto=false;s.launch=false}
 function guidance(){
  s.coast=false
- if(s.landed){keys={};drag=null;takeoff(s);notify('Liftoff')}
+ if(s.landed){keys={};drag=null;s.pan=s.tilt=0;takeoff(s);notify('Liftoff')}
  else if(s.launch){manual()}
  else if(s.auto)manual()
  else{s.elapsed=0;s.auto=true;s.fast=false;keys={};drag=null;notify('Landing sequence started')}
@@ -336,13 +356,21 @@ async function full(){
 }
 $('resume').onclick=()=>menu(false);$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();menu(false)}
 $('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
-$('restart').onclick=()=>{s=initial();menu(false);notify('Orbit restored')}
+$('restart').onclick=()=>{s=initial();$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Orbit restored')}
 function coast(){
  if(s.h<100000){notify('Coasting requires 100 km altitude');return}
  s.coast=!s.coast;s.auto=false;s.fast=false;s.bank=0;drag=null;keys={}
  notify(s.coast?'Engines off · Free orbit':'Flight assist on')
 }
-const handlers={KeyL:guidance,KeyT:fastForward,KeyX:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{firstPerson=!firstPerson;notify(firstPerson?'Flight camera':'Chase camera')}}
+const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm']
+function changeWeather(){
+ s.climate=(s.climate+1)%forecasts.length
+ $('weather').title='Weather · '+forecasts[s.climate]+' (B)'
+ $('weather').setAttribute('aria-pressed',s.climate!==0)
+ notify('Weather · '+forecasts[s.climate])
+}
+$('weather').onclick=changeWeather
+const handlers={KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyX:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{firstPerson=!firstPerson;notify(firstPerson?(s.landed?'Drag to look around':'Flight camera'):'Chase camera')}}
 window.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||!started)return
  let k=e.code
@@ -356,8 +384,12 @@ window.onkeydown=e=>{
 window.onkeyup=e=>{keys[e.code]=false}
 window.onblur=()=>{keys={};drag=null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused)menu(true)})
-canvas.onpointerdown=e=>{if(paused||s.landed)return;canvas.setPointerCapture(e.pointerId);drag={cx:e.clientX,cy:e.clientY,x:0,y:0}}
+canvas.onpointerdown=e=>{if(paused||s.landed&&!firstPerson)return;canvas.setPointerCapture(e.pointerId);drag={cx:e.clientX,cy:e.clientY,x:0,y:0}}
 canvas.onpointermove=e=>{if(!drag)return;let x=e.clientX-drag.cx,y=e.clientY-drag.cy
+ if(s.landed&&firstPerson){
+  s.pan=(s.pan||0)-x*.005;s.tilt=Math.max(-.93,Math.min(.91,(s.tilt||0)+y*.004))
+  drag.cx=e.clientX;drag.cy=e.clientY;return
+ }
  if(Math.abs(x)+Math.abs(y)>4)manual()
  drag.x=2*sat(.5+x/215)-1;drag.y=2*sat(.5+y/190)-1}
 canvas.onlostpointercapture=()=>{drag=null}

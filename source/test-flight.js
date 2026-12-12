@@ -54,3 +54,29 @@ for(let fps of [12,60,144]){
   fly(state,40,ctrl);check(state.landed&&state.contactSpeed<.7,'failed repeat')
  }
 }
+// Forecast changes are continuous and independent of camera orientation.
+const pilot=initial();pilot.auto=true
+for(let mode of [1,2,3,4,0]){
+ pilot.climate=mode
+ const prev=view(pilot).weather
+ step(pilot,DT,ctrl)
+ const next=view(pilot).weather
+ check(next.slice(0,3).every((q,i)=>Math.abs(q-prev[i])<.008),'instant weather change')
+ step(pilot,15,ctrl)
+ const air=view(pilot).weather
+ check(air.every(Number.isFinite),'invalid weather')
+ if(mode===1)check(air[0]<-.62&&air[1]===0,'clear forecast')
+ if(mode===3)check(air[1]>.75,'rain onset')
+ if(mode===4)check(air[2]>.98,'lightning')
+}
+const normal=initial();normal.auto=true;normal.climate=4
+let previous=view(normal)
+while(!normal.landed&&normal.time<400){
+ step(normal,1/30,ctrl)
+ const p=view(normal)
+ check(dot(p.sky[2],previous.sky[2])>.998,'rotation discontinuity')
+ check(Math.abs(p.fov-previous.fov)<1e-10,'lens discontinuity')
+ previous=p
+}
+check(normal.landed&&Math.abs(normal.time-394.25)<.1,'storm timing')
+console.log('Continuous lens and attitude through storm landing',normal.time)

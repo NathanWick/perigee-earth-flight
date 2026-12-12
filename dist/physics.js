@@ -12,11 +12,11 @@ const toBasis=(m,v)=>[dot(v,m[0]),dot(v,m[1]),dot(v,m[2])]
 const enu=u=>{let e=unit([-u[1],u[0],0]);return [e,cross(u,e),u]}
 const startUp=[Math.cos(32.65*RAD)*Math.cos(12.1*RAD),Math.cos(32.65*RAD)*Math.sin(12.1*RAD),Math.sin(32.65*RAD)]
 const originFrame=enu(startUp)
-const SUN=fromBasis(originFrame,unit([-.395,.77,-.547]))
+const SUN=fromBasis(originFrame,unit([-.49,.80,-.077]))
 const START=1250000
 function initial(){
  return {pos:mul(startUp,R+START),vel:mul(originFrame[1],Math.sqrt(MU/(R+START))),nose:originFrame[1],
-  lat:32.65*RAD,lon:12.1*RAD,yaw:0,h:START,v:Math.sqrt(MU/(R+START)),pitch:0,bank:0,time:0,auto:false,coast:false,landed:false,thrust:0,elapsed:0,fast:false,launch:false,accumulator:0}
+  lat:32.65*RAD,lon:12.1*RAD,yaw:0,h:START,v:Math.sqrt(MU/(R+START)),pitch:0,bank:0,time:0,auto:false,coast:false,landed:false,thrust:0,climate:0,cover:0,rain:0,charge:0,elapsed:0,fast:false,launch:false,accumulator:0}
 }
 function cruise(h){return Math.min(Math.sqrt(MU/(R+h)),Math.sqrt(100*h+10000),110+h*.069,36+h*.235)}
 function guidePitch(h){return .62+.16*smooth(12000,85000,h)+.68*(1-smooth(70,1400,h))}
@@ -43,6 +43,13 @@ function step(s,dt,input){
 }
 function advance(s,dt,input){
  s.time+=dt
+ // A moving front in automatic mode. Manual forecasts have the same easing.
+ const phase=.5+.31*Math.sin(s.lon*44+s.lat*19+s.time*.036)+.19*Math.sin(s.lat*58+s.time*.061)
+ const bias=s.climate===0?-.09+.26*phase:s.climate===1?-.64:s.climate===2?.16:s.climate===3?.32:.48
+ const rain=s.climate===0?smooth(.72,.98,phase):s.climate===3?.76:s.climate===4?1:0
+ const ease=1-Math.exp(-dt*.6)
+ s.cover+=ease*(bias-s.cover);s.rain+=ease*(rain-s.rain)
+ s.charge+=ease*((s.climate===4?1:s.climate===0?smooth(.9,.99,phase):0)-s.charge)
  if(s.landed)return
  if(s.auto)s.elapsed+=dt
  const h=s.h,r=R+h,up=mul(s.pos,1/r)
@@ -98,13 +105,15 @@ function view(s){
  const h=s.h+6,high=smooth(8000,500000,h)
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
- const pitch=Math.min(1.565,mix(.095,.70,high)+s.pitch*mix(.69,.78,high)*smooth(6,380,h))
+ const pitch=(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(.37,.57,high)*smooth(12,1250,h))
  const roll=-.105*high-.26*s.bank*smooth(25000,100000,h)
  const yaw=s.yaw,cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
  const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
  const basis=[add(mul(right,Math.cos(roll)),up,Math.sin(roll)),add(mul(up,Math.cos(roll)),right,-Math.sin(roll)),front]
  const axes=enu(unit(s.pos)),inertial=basis.map(a=>fromBasis(axes,a))
- return {h,pitch,roll,fov:1.17,yaw,lat:s.lat,lon:s.lon,time:s.time,basis,sky:inertial.map(d=>toBasis(originFrame,d)),
+ const since=(s.time+3.03)%13.7
+ const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
+ return {weather:[s.cover,s.rain,s.charge,flash],h,pitch,roll,fov:1.17,yaw,lat:s.lat,lon:s.lon,time:s.time,basis,sky:inertial.map(d=>toBasis(originFrame,d)),
   sun:toBasis(axes,SUN),light:toBasis(inertial,SUN),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
 }
 function horizonY(A,B,K,x){

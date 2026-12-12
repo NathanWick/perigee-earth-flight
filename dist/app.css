@@ -71,3 +71,7 @@ p{font-size:14px;line-height:1.55;color:#b4c3d5;margin:18px 0 24px}
  #fast{font-size:14px;padding:9px 12px}
 }
 @media(max-height:560px){.guiding .hints{display:none}.guiding #pilot,.parked #pilot{bottom:4vh}#fast{padding:6px 12px}}
+#weather[aria-pressed=true]{color:var(--cyan);background:#08293ed4;border-color:#78daee85}
+@media(max-width:760px){#course{top:72px;width:min(52vw,340px)}}
+@media(max-width:440px){.brand{font-size:12px;gap:4px}.brand svg{width:23px}nav{gap:4px}nav button{width:30px;height:30px}}
+@media(max-height:520px) and (max-width:850px){#course{display:none}}
