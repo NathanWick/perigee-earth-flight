@@ -1,47 +1,92 @@
-// Distances in metres, time in seconds. The aircraft is powered and holds
-// altitude on neutral input. Navigation uses great-circle increments.
-const R=6371000, RAD=Math.PI/180, TAU=2*Math.PI;
-const sat=x=>Math.max(0,Math.min(1,x)), mix=(a,b,t)=>a+(b-a)*t;
-const smooth=(a,b,x)=>{let t=sat((x-a)/(b-a));return t*t*(3-2*t)};
-function initial(){return {lat:32.65*RAD,lon:12.1*RAD,yaw:0,h:1250000,v:7230,pitch:0,bank:0,time:0,auto:false,landed:false,thrust:0,elapsed:0,launch:false}}
-function cruise(h){return Math.min(7230,Math.sqrt(100*h+10000),110+h*.069,36+h*.235)}
+// Earth-centred inertial coordinates, SI units. The powered flight controller
+// requests velocities in the local horizon frame. The integrator sees forces.
+const R=6371000,MU=3.986004418e14,RAD=Math.PI/180,TAU=2*Math.PI,DT=1/120
+const sat=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t
+const smooth=(a,b,x)=>{let t=sat((x-a)/(b-a));return t*t*(3-2*t)}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],length3=a=>Math.sqrt(dot(a,a))
+const add=(a,b,t=1)=>[a[0]+t*b[0],a[1]+t*b[1],a[2]+t*b[2]],mul=(a,t)=>[a[0]*t,a[1]*t,a[2]*t]
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+const unit=a=>mul(a,1/Math.max(1e-15,length3(a)))
+const fromBasis=(m,v)=>add(add(mul(m[0],v[0]),m[1],v[1]),m[2],v[2])
+const toBasis=(m,v)=>[dot(v,m[0]),dot(v,m[1]),dot(v,m[2])]
+const enu=u=>{let e=unit([-u[1],u[0],0]);return [e,cross(u,e),u]}
+const startUp=[Math.cos(32.65*RAD)*Math.cos(12.1*RAD),Math.cos(32.65*RAD)*Math.sin(12.1*RAD),Math.sin(32.65*RAD)]
+const originFrame=enu(startUp)
+const SUN=fromBasis(originFrame,unit([-.395,.77,-.547]))
+const START=1250000
+function initial(){
+ return {pos:mul(startUp,R+START),vel:mul(originFrame[1],Math.sqrt(MU/(R+START))),nose:originFrame[1],
+  lat:32.65*RAD,lon:12.1*RAD,yaw:0,h:START,v:Math.sqrt(MU/(R+START)),pitch:0,bank:0,time:0,auto:false,coast:false,landed:false,thrust:0,elapsed:0,launch:false,accumulator:0}
+}
+function cruise(h){return Math.min(Math.sqrt(MU/(R+h)),Math.sqrt(100*h+10000),110+h*.069,36+h*.235)}
 function guidePitch(h){return .62+.16*smooth(12000,85000,h)+.68*(1-smooth(70,1400,h))}
 function approach(h){return Math.min(cruise(h),1.8+.2*h,13+Math.sqrt(h*6)+h*.046)}
 function step(s,dt,input){
+ s.accumulator+=dt
+ while(s.accumulator+1e-12>=DT){advance(s,DT,input);s.accumulator-=DT}
+}
+function advance(s,dt,input){
  s.time+=dt
- if(s.landed && (input.pitch<0 || input.boost && input.pitch===0)){s.launch=true;s.landed=false}
+ if(s.landed&&(input.pitch<0||input.boost&&input.pitch===0)){s.launch=true;s.landed=false}
  if(s.landed)return
  if(s.auto)s.elapsed+=dt
- let auto=s.auto, h=s.h, turn=input.turn, pitch=auto?guidePitch(h):s.launch?-.86:input.pitch*1.24
- s.pitch=mix(s.pitch,pitch,1-Math.exp(-dt*2.4))
- s.bank=mix(s.bank,turn,1-Math.exp(-dt*3.3))
- s.yaw+=s.bank*dt*mix(.86,.26,smooth(500,7200,s.v))
- let power=input.boost?1:input.brake?-1:0
+ const h=s.h,r=R+h,up=mul(s.pos,1/r)
+ const turn=input.turn||0,targetPitch=s.auto?guidePitch(h):s.launch?-.77:(input.pitch||0)*1.04
+ const power=input.boost?1:input.brake?-1:0
+ s.pitch=mix(s.pitch,targetPitch,1-Math.exp(-dt*1.82))
+ s.bank=mix(s.bank,turn,1-Math.exp(-dt*3.2))
  s.thrust=mix(s.thrust,power,1-Math.exp(-dt*3))
- let target=auto?approach(h):cruise(h)*(1+(power>0?1.45:-.965)*Math.abs(power))
- if(!s.launch && s.pitch>0 && !auto)target=Math.min(target,(2.1+h*.28)/Math.sin(s.pitch))
- let v=s.v
- s.v=mix(v,target,1-Math.exp(-dt*(h<1500?3.5:h<30000?1.2:.48)))
- let distance=dt*(v+s.v)*.5
- let delta=distance*Math.cos(s.pitch)/(R+h)
- let sl=Math.sin(s.lat),cl=Math.cos(s.lat),sd=Math.sin(delta),cd=Math.cos(delta)
- let lat=Math.asin(Math.max(-1,Math.min(1,sl*cd+cl*sd*Math.cos(s.yaw))))
- let dl=Math.atan2(Math.sin(s.yaw)*sd*cl,cd-sl*Math.sin(lat))
- s.lon+=dl;s.yaw+=dl*Math.sin((s.lat+lat)*.5);s.lat=lat
- if(s.lon>Math.PI)s.lon-=TAU;if(s.lon< -Math.PI)s.lon+=TAU
- s.h=Math.max(0,h-distance*Math.sin(s.pitch))
- if(s.h===0 && s.pitch>0){s.landed=true;s.auto=false;s.v=0;s.thrust=0;s.pitch=0;s.bank=0}
- if(s.h>=320 && s.launch)s.launch=false
+ const steer=s.bank*mix(.78,.19,smooth(500,7200,s.v))
+ const forward=unit(add(s.nose,up,-dot(s.nose,up))),right=cross(forward,up)
+ s.nose=unit(add(forward,right,steer*dt))
+ let target=s.auto?approach(h):cruise(h)*(1+(power>0?1.45:-.965)*Math.abs(power))
+ if(!s.launch&&s.pitch>0&&!s.auto)target=Math.min(target,(2.1+h*.28)/Math.sin(s.pitch))
+ const vr=dot(up,s.vel),vt=dot(forward,s.vel),vs=dot(right,s.vel)
+ const gravity=-MU/(r*r)
+ const response=mix(3.6,1.3,smooth(500,3500,h))
+ const speedRate=mix(response,.5,smooth(6000,42000,h))
+ // To hold altitude the radial force must supply the centripetal acceleration.
+ // Unpowered circular motion needs no lift at the local circular velocity.
+ const lift=-gravity-(vt*vt+vs*vs)/r+(-target*Math.sin(s.pitch)-vr)*response
+ const axial=(target*Math.cos(s.pitch)-vt)*speedRate+vt*vr/r
+ const lateral=steer*vt-vs*2.8
+ let accel=s.coast?mul(up,gravity):add(add(mul(up,gravity+lift),forward,axial),right,lateral)
+ s.pos=add(add(s.pos,s.vel,dt),accel,.5*dt*dt)
+ // Velocity Verlet conserves energy on long ballistic arcs.
+ if(s.coast){
+  const nextGravity=mul(s.pos,-MU/length3(s.pos)**3)
+  s.vel=add(s.vel,add(accel,nextGravity),.5*dt)
+ }else s.vel=add(s.vel,accel,dt)
+ s.h=length3(s.pos)-R;s.v=length3(s.vel)
+ if(s.coast){
+  const radial=dot(s.vel,s.pos)/(R+s.h)
+  const along=add(s.vel,s.pos,-radial/(R+s.h))
+  if(length3(along)>.1)s.nose=unit(along)
+  s.pitch=Math.atan2(-radial,length3(along))
+  if(s.h<100000&&radial<0){s.coast=false;s.auto=true;s.elapsed=0}
+ }
+ let normal=unit(s.pos),local=enu(normal)
+ s.lat=Math.atan2(normal[2],Math.hypot(normal[0],normal[1]))
+ s.lon=Math.atan2(normal[1],normal[0])
+ s.yaw=Math.atan2(dot(local[0],s.nose),dot(local[1],s.nose))
+ if(s.h<=0&&!s.launch){
+  s.pos=mul(normal,R);s.vel=[0,0,0];s.h=0;s.v=0;s.pitch=0;s.thrust=0;s.bank=0;s.landed=true;s.coast=false;s.auto=false
+ }
+ if(s.h>=320&&s.launch)s.launch=false
 }
 function view(s){
- let h=s.h+6,orbit=Math.acos(R/(R+h)), high=smooth(18000,300000,h)
- let pitch=orbit+.163+.097*(1-high)+Math.max(0,s.pitch)*mix(.49,.34,high)*smooth(6,1650,h)+Math.min(s.pitch,0)*.86
- pitch=mix(.075,pitch,smooth(5,100,h))
- let roll=-.128*high-.21*s.bank*smooth(1000,60000,h)
- return {h,pitch,roll,fov:1.17+.15*Math.max(0,s.thrust),yaw:s.yaw,lat:s.lat,lon:s.lon,time:s.time}
+ const h=s.h+6,high=smooth(8000,500000,h)
+ // A fixed lens, with the boom pitched down to frame the planet at cruise.
+ // The camera never follows the mathematically projected screen-space limb.
+ const pitch=Math.min(1.565,mix(.095,.70,high)+s.pitch*mix(.69,.78,high)*smooth(6,380,h))
+ const roll=-.105*high-.26*s.bank*smooth(25000,100000,h)
+ const yaw=s.yaw,cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
+ const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
+ const basis=[add(mul(right,Math.cos(roll)),up,Math.sin(roll)),add(mul(up,Math.cos(roll)),right,-Math.sin(roll)),front]
+ const axes=enu(unit(s.pos)),inertial=basis.map(a=>fromBasis(axes,a))
+ return {h,pitch,roll,fov:1.17,yaw,lat:s.lat,lon:s.lon,time:s.time,basis,sky:inertial.map(d=>toBasis(originFrame,d)),
+  sun:toBasis(axes,SUN),light:toBasis(inertial,SUN),bank:s.bank,thrust:s.thrust,pilot:s.pitch}
 }
-// Intersect a vertical line in the image plane with the tangent cone.
-// Use the conjugate when the quadratic coefficient approaches zero.
 function horizonY(A,B,K,x){
  let den=A*A-K,c=K*(1+x*x)-B*B,disc=K*(B*B+den*(1+x*x))
  if(disc<0)return 5

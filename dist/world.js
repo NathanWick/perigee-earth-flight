@@ -1,5 +1,5 @@
 importScripts('physics.js')
-let range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
+let galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
  const blob=await (await fetch(name+'.webp')).blob(),bmp=await createImageBitmap(blob),w=bmp.width,h=bmp.height
  let c=new OffscreenCanvas(w,h),d=c.getContext('2d',{willReadFrequently:true});d.drawImage(bmp,0,0);bmp.close()
@@ -10,9 +10,9 @@ let pool=[]
 const shard=self.location.search==='?terrain'
 async function init(){
  ;[range,stone,zone]=await Promise.all([texture('range'),texture('relief'),texture('basin')])
- globe=await texture('earth')
+ ;[globe,galaxy]=await Promise.all([texture('earth'),texture('galaxy')])
  // Give helpers only the land mask and relief textures.
- if(navigator.hardwareConcurrency>=4 && typeof Worker==='function'){
+ if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   let shared=new Uint8Array(6144*(4096+3072))
   for(let i=0;i<zone.length;i++)shared[i]=zone[i]>>8
   for(let i=0;i<globe.length;i++)shared[i+zone.length]=globe[i]>>8
@@ -142,10 +142,42 @@ function local(p,weight,left=0,right=W){
   }
  }
 }
+// Perspective mapping into a fixed celestial reference frame. Only the
+// endpoints of short spans need the inverse trig functions.
+function fillSky(p){
+ const a=pixels.data,B=p.sky,yaw0=.5,invF=p.fov/H,air=1-smooth(5500,72000,p.h)
+ const tangent=Math.sqrt(p.h*(2*R+p.h))/(R+p.h),fwd=p.basis[2],right=p.basis[0],up=p.basis[1]
+ for(let j=0;j<H;j++){
+  let y=(H*.5-j)*invF,k=0,prevU=0,prevV=0,prevE=0
+  let bx=B[2][0]+y*B[1][0],by=B[2][1]+y*B[1][1],bz=B[2][2]+y*B[1][2],e=fwd[2]+y*up[2]
+  for(let i=0;i<=W+7;i+=8){
+   if(i<W-1&&a[(j*W+i)*4+3]===255&&i>0&&a[(j*W+i-8)*4+3]===255){k=i;prevU=-1;continue}
+   let x=(i-W*.5)*invF,n=1/Math.sqrt(1+x*x+y*y),v=(.5-(Math.asin(Math.max(-1,Math.min(1,(bz+B[0][2]*x)*n)))+.39)/2.79253)*2047
+   let u=(yaw0+Math.atan2(bx+B[0][0]*x,by+B[0][1]*x)/TAU)*4607,el=Math.max(0,(e+right[2]*x)*n+tangent)
+   if(!i||prevU<0){prevU=u;prevV=v;prevE=el}
+   if(u-prevU>2304)prevU+=4608;if(u-prevU< -2304)prevU-=4608
+   let du=(u-prevU)*.125,dv=(v-prevV)*.125,de=(el-prevE)*.125
+   for(;k<i&&k<W;k++,prevU+=du,prevV+=dv,prevE+=de){
+    let o=(j*W+k)*4;if(a[o+3]===255)continue
+    let xu=prevU|0,yv=prevV|0,m=xu+yv*4608
+    let t=prevU-xu
+    let c=blend(blend(galaxy[m],galaxy[m+1],t),blend(galaxy[m+4608],galaxy[m+4609],t),prevV-yv)
+    let b=(1-air)*sat(Math.min(prevU,4607-prevU,prevV,2047-prevV)*.009)
+    let l=air*Math.sqrt(sat(prevE)),alpha=1-a[o+3]/255
+    a[o]=mix(a[o],4+((c&255)-4)*b+190*air-180*l,alpha)
+    a[o+1]=mix(a[o+1],6+((c>>8&255)-6)*b+212*air-155*l,alpha)
+    a[o+2]=mix(a[o+2],13+((c>>16&255)-13)*b+230*air-120*l,alpha)
+    a[o+3]=255
+   }
+   prevU=u;prevV=v;prevE=el
+  }
+ }
+}
 function render(p){
  let weight=1-smooth(38000,66000,p.h)
  if(weight<1)orbit(p)
  if(weight>0)local(p,weight)
+ if(p.h>5500)fillSky(p)
  ctx.putImageData(pixels,0,0)
 }
 function orbit(p){
@@ -161,7 +193,7 @@ function orbit(p){
   let bottom=den<0?Math.min(H,Math.ceil(((-A*B-Math.sqrt(Math.max(0,K*(B*B+den*(1+x*x)))))/den)*f+H*.5)):H
   let horizon=edge*f+H*.5,y=Math.max(0,Math.ceil(horizon)),end=Math.min(H,y)
   let rim=f*(.012+.011*low)*Math.sqrt(1+x*x)
-  let sunStrength=Math.max(0,1-Math.abs(x+.38)*1.8)
+  let sunStrength=Math.max(0,p.light[2]-Math.abs(x*p.light[2]-p.light[0])*1.8)
   for(let j=Math.max(0,(horizon-rim*10)|0);j<end;j++){
    let u=(horizon-j)/rim,z=1/(1+u*1.2),v=z*z
    let o=(i+j*W)*4
@@ -259,7 +291,7 @@ async function draw(p){
      ctx.drawImage(parts[i],x,0,len,H,x,0,len,H);parts[i].close()
     }
   }
-  if(p.h>3650){pixels=ctx.getImageData(0,0,W,H);atmosphere(p);ctx.putImageData(pixels,0,0)}
+  if(p.h>3650){pixels=ctx.getImageData(0,0,W,H);if(p.h>5500)fillSky(p);atmosphere(p);ctx.putImageData(pixels,0,0)}
  }else{render(p);if(p.h<47000){atmosphere(p);ctx.putImageData(pixels,0,0)}}
  const img=surface.transferToImageBitmap()
  postMessage({img,p},[img])

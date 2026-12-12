@@ -4,7 +4,7 @@
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 :root{color-scheme:dark;--pad:clamp(24px,3.6vw,80px);--cyan:#83eaff;font:16px Inter,Arial,sans-serif;color:#fff}
 body{background:#020611;margin:0;overflow:hidden;touch-action:none}
-#space,#shade,#hud,#load{position:fixed;inset:0;width:100%;height:100%}
+#gpu,#space,#shade,#hud,#load{position:fixed;inset:0;width:100%;height:100%}
 #space{cursor:grab}#space:active{cursor:grabbing}
 #shade,#hud{pointer-events:none;transition:opacity .25s}
 #shade{background:linear-gradient(#02061158,transparent 16%,transparent 70%,#01051183 95%,#010411a3),radial-gradient(ellipse at center,transparent 51%,#00031250)}
@@ -52,3 +52,6 @@ p{font-size:14px;line-height:1.55;color:#b4c3d5;margin:18px 0 24px}
 @media(pointer:coarse),(max-width:850px){.hints,#auto kbd{display:none}#touch{display:flex;position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);gap:8px}#touch button{font-size:14px;padding:10px 19px}#pilot{bottom:calc(4vh + 50px)}.meter{bottom:4vh;width:140px}.reading{font-size:29px;gap:5px}.scale{height:8px}.label{font-size:12px}.reading span+span{font-size:13px}}
 @media(max-width:670px){:root{--pad:18px}.brand{font-size:15px;letter-spacing:.17em}.brand svg{width:29px}nav button{width:34px;height:34px}nav svg{width:17px}#course{top:76px;width:60vw}#aim{width:74px}#note{top:21%}.meter{width:132px;bottom:calc(4vh + 65px)}#touch{left:var(--pad);transform:none}#touch button{padding:11px 13px}#pilot{right:var(--pad);left:auto;bottom:4vh;transform:none}#auto{font-size:14px;gap:6px;padding:10px 13px}#route{bottom:145px;position:fixed;left:50%;transform:translateX(-50%);font-size:12px}}
 @media(max-height:560px){header{top:10px}.meter{bottom:16px}.reading{margin:0 0 6px}.hints{bottom:14px}#pilot{bottom:58px}#course{top:6px;width:30vw}#aim{top:42%}#auto{padding:6px 13px}#note{top:19%}}
+
+#renderer{font:13px Mono,monospace;color:var(--cyan)}
+#projected{position:fixed;inset:0;width:100%;height:100%;transform-origin:center;will-change:transform;pointer-events:none}#renderer{font-size:12px;text-align:right;max-width:75%;white-space:normal}

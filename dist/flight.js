@@ -1,102 +1,177 @@
 'use strict'
-const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d',{alpha:false})
+const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d')
 let s=initial(),keys={},drag=null,hidden=false,paused=false,firstPerson=false,started=false,audio=false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
-const worker=new Worker('world.js')
-const bitmap=name=>new Promise((ok,fail)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=fail;img.src=name})
-let galaxy,ship
+let gpuRender=null,ship,worker,buffer,buffer2d,displayed,sceneCount=0,movement=0
 function resize(){
- sw=innerWidth;sh=innerHeight;dpr=Math.min(2,devicePixelRatio,2400/sw)
+ sw=innerWidth;sh=innerHeight;dpr=Math.min(worker||buffer?1:2,devicePixelRatio,2400/sw)
  W=canvas.width=Math.round(sw*dpr);H=canvas.height=Math.round(sh*dpr)
  let c=$('compass');c.width=c.clientWidth*2;c.height=c.clientHeight*2
+ if(paused&&started)draw()
 }
 resize();onresize=resize
-function failure(e){if(!$('phase')){notify('Reload to recover flight');console.error(e);return}$('phase').textContent='Flight unavailable · Reload to retry';console.error(e)}
-worker.onerror=failure
-worker.onmessage=e=>{
- let m=e.data
- if(m.error)return failure(m.error)
- if(m.ready){ready=true;requestScene();return}
- rendering=false
- renderMS=mix(renderMS||40,performance.now()-renderStart,.23)
- if(scene)scene.close();scene=m.img;frame=m.p
- if(!started && galaxy){started=true;setTimeout(()=>$('load').remove(),800);$('load').style.opacity=0;$('load').style.pointerEvents='none';lastTime=performance.now();requestAnimationFrame(loop)}
+function begin(){
+ if(started)return
+ started=true;setTimeout(()=>$('load')?.remove(),800)
+ $('load').style.opacity=0;$('load').style.pointerEvents='none'
+ lastTime=performance.now();requestAnimationFrame(loop)
 }
-Promise.all([bitmap('galaxy.webp'),bitmap('ship.png')]).then(([a,b])=>{galaxy=a;ship=b;requestScene()}).catch(failure)
+function failure(e){if($('phase'))$('phase').textContent='Flight unavailable · Reload to retry';else notify('Reload to recover flight');console.error(e)}
+async function software(){
+ if(worker)return
+ gpuRender=null
+ $('gpu').hidden=true
+ buffer=document.createElement('canvas');buffer.id='projected'
+ canvas.before(buffer);buffer2d=buffer.getContext('2d',{alpha:false})
+ dpr=Math.min(1,dpr);resize()
+ $('renderer').textContent='Software 3D'
+ ship=new Image();ship.src='ship.png';await ship.decode()
+ worker=new Worker('world.js')
+ worker.onerror=failure
+ worker.onmessage=e=>{
+  let m=e.data
+  if(m.error)return failure(m.error)
+  if(m.ready){ready=true;requestScene();return}
+  rendering=false
+  renderMS=mix(renderMS||40,performance.now()-renderStart,.2)
+  if(scene)scene.close();scene=m.img;frame=m.p
+  begin()
+  if(!paused){
+   // Deliver a completed sample if the display callback arrives late.
+   // Always consume a monotonic timespan exactly once.
+   if(performance.now()-lastTime>42 && !document.hidden)tick(performance.now())
+   requestScene()
+  }
+ }
+}
+async function boot(){
+ try{
+  let gl=$('gpu').getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
+  if(gl){
+   gpuRender=await buildRenderer(gl)
+   $('renderer').textContent='WebGL 2'
+   $('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();software().catch(failure)})
+   gpuRender(view(s),W,H,true);begin();return
+  }
+ }catch(e){console.warn(e)}
+ await software()
+}
+boot().catch(failure)
+// Each worker image represents a pinhole camera with an overscan margin.
+// Reproject its rays with the latest orientation on every display tick.
+// The inverse corner test keeps all four screen corners inside the buffer.
+
+function displaySoftware(){
+ if(!scene)return null
+ if(displayed!==scene){
+  if(buffer.width!==scene.width||buffer.height!==scene.height){
+   buffer.width=scene.width;buffer.height=scene.height
+  }
+  buffer2d.drawImage(scene,0,0);displayed=scene;sceneCount++
+ }
+ let p=view(s),f=sh/p.fov,wide=frame.fov/p.fov,aspect=sw/sh
+ const b=frame.basis,mx=aspect*p.fov*.5,my=p.fov*.5
+ const rotation=a=>[dot(a[0],b[0]),-dot(a[1],b[0]),dot(a[2],b[0]),-dot(a[0],b[1]),dot(a[1],b[1]),-dot(a[2],b[1]),dot(a[0],b[2]),-dot(a[1],b[2]),dot(a[2],b[2])]
+ let rot=rotation(p.basis)
+ function fits(m){
+  for(let x of [-mx,mx])for(let y of [-my,my]){
+   let w=m[6]*x+m[7]*y+m[8]
+   if(w<=0||Math.abs(m[0]*x+m[1]*y+m[2])>mx*wide*w||Math.abs(m[3]*x+m[4]*y+m[5])>my*wide*w)return false
+  }
+  return true
+ }
+ if(!fits(rot)){
+  let l=0,r=1
+  const yawStep=Math.atan2(Math.sin(p.yaw-frame.yaw),Math.cos(p.yaw-frame.yaw))
+  const pose=t=>view({...s,h:mix(frame.h-6,s.h,t),bank:mix(frame.bank,p.bank,t),pitch:mix(frame.pilot,p.pilot,t),yaw:frame.yaw+yawStep*t})
+  for(let i=0;i<8;i++){let t=(l+r)/2;if(fits(rotation(pose(t).basis)))l=t;else r=t}
+  p=pose(l);rot=rotation(p.basis)
+ }
+ let m=rot,scale=wide*1.003
+ buffer.style.transform='matrix3d('+[m[0]*scale,m[1]*scale,0,m[2]*scale/f,m[3]*scale,m[4]*scale,0,m[5]*scale/f,0,0,1,0,m[6]*f,m[7]*f,0,m[8]].join(',')+')'
+ return p
+}
+
+let budget=1420000
 function requestScene(){
- if(!ready||!galaxy||rendering || (s.landed && frame?.h===6 && performance.now()-renderStart<300))return
+ if(!ready||rendering||(s.landed&&frame?.h===6&&performance.now()-renderStart<180))return
  let q=view(s)
- // Filter the render budget so controls never trigger an abrupt LOD swap.
- let flightPixels=mix(315000,430000,smooth(900,9600,q.h))
- let orbitalPixels=mix(1280000,2010000,1-smooth(0,.25,Math.abs(s.bank)))
- let limit=mix(flightPixels,orbitalPixels,smooth(55000,205000,q.h))
- limit=mix(750000,limit,smooth(6,17,q.h))
- limit*=1-.32*smooth(75,180,renderMS)*(1-smooth(65000,205000,q.h))
- 
- let factor=Math.min(1,Math.sqrt(limit/W/H))
- q.w=Math.round(W*factor);q.hgt=Math.round(H*factor)
+ let turn=Math.max(Math.abs(s.bank),Math.abs((frame?.pitch??q.pitch)-q.pitch)*12)
+ movement=Math.max(movement*.73,turn)
+ q.fov*=mix(1.19,1.43,smooth(.02,.46,movement))
+ let maxPixels=mix(160000,1360000,smooth(25000,185000,q.h))
+ let target=mix(maxPixels,Math.min(225000,maxPixels),smooth(.015,.28,movement))
+ if(renderMS>39)target*=mix(1,.46,smooth(39,100,renderMS))
+ if(s.landed)target=510000
+ budget=mix(budget,target,target<budget?.96:.18)
+ let factor=Math.min(1,Math.sqrt(budget/W/H))
+ q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
  renderStart=performance.now();rendering=true;worker.postMessage(q)
 }
+// Lens sprites are immutable. Scale their cached pixels rather than building
+// new radial gradients in the hot loop, especially on software-only devices.
+const sprites=new Map()
 function gradient(x,y,rad,stops,ratio=1,rot=0){
- ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(1,ratio)
- let g=ctx.createRadialGradient(0,0,0,0,0,rad)
- for(const [t,c] of stops)g.addColorStop(t,c)
- ctx.fillStyle=g;ctx.fillRect(-rad,-rad,2*rad,2*rad);ctx.restore()
-}
-const angle=a=>Math.atan2(Math.sin(a),Math.cos(a))
-function limb(x,p){
- let K=1-(R/(R+p.h))**2,A=Math.cos(p.pitch)*Math.cos(p.roll),B=Math.sin(p.pitch)-Math.cos(p.pitch)*x*Math.sin(p.roll),den=A*A-K
- return horizonY(A,B,K,x)
-}
-function backdrop(p){
- let f=H/p.fov,air=1-smooth(9500,67000,p.h),blue=1-smooth(5000,32000,p.h),az=angle(p.yaw)
- ctx.fillStyle='#03050e';ctx.fillRect(0,0,W,H)
- if(air<1){
-  ctx.save();ctx.translate(W*.5,H*.5);ctx.rotate(p.roll)
-  let gw=f*TAU,gh=gw*galaxy.height/galaxy.width,dx=-gw*.5-az*f,dy=-gh*.5+f*(p.pitch-.39)
-  for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
-   let x=dx+j*gw,y=dy+k*gh
-   if(x<W*.65 && x+gw>-W*.65 && y<H*.86&&y+gh>-H*.86)ctx.drawImage(galaxy,x,y,gw+.5,gh+.5)
-  }
-  ctx.restore()
+ const key=stops.flat().join(',')
+ let image=sprites.get(key)
+ if(!image){
+  image=document.createElement('canvas')
+  let n=rad>225?512:128
+  image.width=n;image.height=n
+  let c=image.getContext('2d'),g=c.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2)
+  for(const [t,color] of stops)g.addColorStop(t,color)
+  c.fillStyle=g;c.fillRect(0,0,n,n);sprites.set(key,image)
  }
- if(air>0){
-  let horizon=H*.5-f*Math.tan(p.pitch)
-  let g=ctx.createLinearGradient(0,horizon-f*1.02,0,horizon+f*.06)
-  g.addColorStop(0,'#09397f');g.addColorStop(.65,'#377dc5');g.addColorStop(.91,'#89b7e4');g.addColorStop(1,'#c2d5eb')
-  ctx.globalAlpha=air;ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1
-  if(blue>0){
-   ctx.globalAlpha=blue*.47
-   for(let j=0;j<65;j++){
-    let pos=angle(79.64*j-az+p.time*.00045),y=horizon-f*(.06+.52*(.5+.5*Math.sin(j*8.648)))
-    if(Math.abs(pos)>W/f*.7+.6)continue
-    gradient(W/2+pos*f,y,f*(.16+.13*Math.sin(51.74*j)),[[0,'#f1f7ffb8'],[.58,'#f6faff66'],[1,'#edf8ff00']],.16)
-   }
-   ctx.globalAlpha=1
-  }
- }
- ctx.drawImage(scene,0,0,W,H)
- // Light spilling over the atmosphere at sunrise
- let sx=angle(-Math.min(.401,.29*W/f)-az),x=W*.5+f*Math.tan(sx),y=H*.5+f*(limb(Math.tan(sx),p)-.014-.37*air)
- if(Math.abs(sx)<1.42 && y>-H && y<1.4*H){
-  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1-.38*air
+ ctx.save();ctx.translate(x,y);ctx.rotate(rot)
+ ctx.drawImage(image,-rad,-rad*ratio,2*rad,2*rad*ratio);ctx.restore()
+}
+function flare(p){
+ const [sx,sy,sz]=p.light,edge=Math.sqrt(p.h*(2*R+p.h))/(R+p.h)
+ let visible=smooth(-.012,.012,p.sun[2]+edge)
+ if(visible<=0||sz<=.01)return
+ let f=H/p.fov,x=W*.5+f*sx/sz,y=H*.5-f*sy/sz
+ if(x<-.7*f||x>W+.7*f||y<-.7*f||y>H+.7*f)return
+ let slope=Math.atan2(p.basis[0][2]-sx*p.sun[2]*sz,p.basis[1][2]-sy*p.sun[2]*sz)
+ ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=visible
   gradient(x,y,f*.62,[[0,'#fff6c8ed'],[.06,'#ff9131be'],[.19,'#ff78245e'],[.47,'#ff592221'],[1,'#fd4d0800']])
-  let slope=Math.atan((limb(Math.tan(sx)+.005,p)-limb(Math.tan(sx)-.005,p))*100)
   gradient(x,y,f*.53,[[0,'#ffecdbe0'],[.23,'#ff893fac'],[.6,'#ff66202a'],[1,'#ff351300']],.091,slope)
   gradient(x,y,f*.38,[[0,'#fff6d0ff'],[.07,'#ffde74ec'],[.25,'#ff992b91'],[1,'#ff490000']],.022)
   gradient(x,y,f*.11,[[0,'#ffffffff'],[.15,'#fffbeaef'],[.4,'#ffae54a3'],[1,'#ff611000']])
   gradient(x,y,f*.34,[[0,'#fff5ee96'],[.49,'#ffc16425'],[1,'#ff941200']],.01,-.012)
   for(let i=0;i<15;i++)gradient(x,y,f*(i%3===0?.143:.069),[[0,'#ffdd9166'],[1,'#fc861400']],.016,i*1.97)
   ctx.fillStyle='white';ctx.beginPath();ctx.arc(x,y,f*.015,0,TAU);ctx.fill()
-  ctx.globalAlpha=.44
+  ctx.globalAlpha=.44*visible
   for(let [d,l,c] of [[.37,.031,'#bf5f343a'],[.52,.015,'#5e59a650'],[1.24,.051,'#558ed223'],[1.68,.095,'#4088ce12']]){
    gradient(x+d*(W/2-x),y+d*(H/2-y),f*l,[[0,c],[.85,c],[1,'#758fff00']])
   }
   ctx.restore()
  }
- if(p.h<9500){
-  let a=smooth(9500,5300,p.h)*smooth(2800,5100,p.h)
-  ctx.fillStyle='rgba(234,244,255,'+(a*.72)+')';ctx.fillRect(0,0,W,H)
+function plasma(p){
+ const pose=hullPose(p,W/H),power=Math.max(0,p.thrust),l=smooth(0,10,s.h)
+ if(l<=0)return
+ ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=Math.min(1,l*(1+.5*p.thrust))
+ for(let k of [-1,1]){
+  const point=add(fromBasis(pose.body,[k*1.77,-3.57,.11]),pose.center)
+  const scale=H/(p.fov*point[2]),x=W*.5+point[0]*scale,y=H*.5-point[1]*scale,L=1+power*1.8
+  gradient(x,y,2.3*scale,[[0,'#c6ffffef'],[.21,'#41ccfff4'],[.45,'#008dff9c'],[1,'#005bff00']])
+  gradient(x,y,3.6*scale,[[0,'#68dafff1'],[.37,'#25baff6c'],[1,'#004fff00']],.025)
+  gradient(x,y+.45*scale*L,.62*scale,[[0,'#99eeffba'],[.4,'#18acff97'],[1,'#005bff00']],2*L,-k*.12)
  }
+ ctx.restore()
+}
+function draw(){
+ let camera
+ if(gpuRender){
+  frame=view(s)
+  gpuRender(frame,W,H,!firstPerson)
+  ctx.clearRect(0,0,W,H)
+ }else{
+  requestScene()
+  if(!scene)return
+  ctx.clearRect(0,0,W,H);camera=displaySoftware()
+ }
+ flare(camera||frame);entry()
+ if(!firstPerson){if(gpuRender){if(!s.coast)plasma(frame)}else jet()}
+ compass()
 }
 function entry(){
  let heat=smooth(139000,80000,s.h)*smooth(28000,58000,s.h)*smooth(1100,3000,s.v)
@@ -124,6 +199,7 @@ function jet(){
  ctx.scale(size/720,size/720)
  if(s.h<50){ctx.globalAlpha=smooth(50,0,s.h);gradient(0,96+s.h*2,330,[[0,'#01030ed0'],[.7,'#0203136b'],[1,'#02031300']],.17);ctx.globalAlpha=1}
  ctx.drawImage(ship,-360,-168.75,720,337.5)
+ if(s.coast){ctx.restore();return}
  ctx.globalCompositeOperation='lighter'
  for(let k of [-1,1]){
   let x=k*86,y=54,amount=l*(1+s.thrust*.59),len=(1+power*1.6)*(.94+Math.sin(s.time*23)*.06)
@@ -163,25 +239,32 @@ function displays(){
  $('ss').style.setProperty('--level',sat(s.v/17714)*100+'%')
  $('auto').classList.toggle('active',s.auto||s.launch)
  $('autoText').textContent=s.landed?'Take off':s.launch?'Climbing':s.auto?'Manual flight':'Auto descent'
- $('route').textContent=s.auto?'DESCENT  '+duration(s.elapsed):s.landed?'TOUCHDOWN':''
+ $('route').textContent=s.coast?'COASTING':s.auto?'DESCENT  '+duration(s.elapsed):s.landed?'TOUCHDOWN':''
 }
 function navInput(){
  return {turn:drag?drag.x:(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),pitch:drag?drag.y:(keys.KeyW||keys.ArrowDown?1:0)-(keys.KeyS||keys.ArrowUp?1:0),boost:keys.ShiftLeft||keys.ShiftRight,brake:keys.Space}
 }
-let lastHUD=0
-function loop(t){
+let lastHUD=0,windowStart=0,frameCount=0
+function loop(){
+ let now=performance.now()
+ if(now-lastTime>5)tick(now)
+ requestAnimationFrame(loop)
+}
+function tick(t){
  let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
  if(!paused){
   let was=s.landed,ctrl=navInput()
   while(dt>0){let d=Math.min(.04,dt);step(s,d,ctrl);dt-=d}
   if(!was&&s.landed)notify('Surface reached')
-  requestScene()
-  backdrop(frame)
-  entry();if(!firstPerson)jet()
-  compass()
+  draw()
+  frameCount++
+  if(t-windowStart>=1200){
+   let ms=(t-windowStart)/Math.max(1,frameCount)
+   $('renderer').textContent=(gpuRender?'WebGL 2':'Software 3D')+' · '+Math.round(1000/ms)+' fps · '+Math.round(ms)+' ms'+(gpuRender?'':' / '+(sceneCount*1000/(t-windowStart)).toFixed(1)+' scene fps')
+   windowStart=t;frameCount=0;sceneCount=0
+  }
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
  }
- requestAnimationFrame(loop)
 }
 function setAudio(){
  if(!ac){
@@ -197,16 +280,17 @@ function setAudio(){
 }
 function updateAudio(){
  if(!ac)return
- amp.gain.setTargetAtTime(audio&&!paused?.058+.04*s.thrust:0,ac.currentTime,.1)
+ amp.gain.setTargetAtTime(audio&&!paused&&!s.coast?.058+.04*s.thrust:0,ac.currentTime,.1)
  engine.frequency.setTargetAtTime(35+s.v*.0025+12*s.thrust,ac.currentTime,.2)
  wind.frequency.setTargetAtTime(300+1100*smooth(85000,0,s.h)+240*s.thrust,ac.currentTime,.25)
 }
 function menu(v,help=false){
- paused=v;lastTime=performance.now();keys={};drag=null;updateAudio()
+ paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=0;keys={};drag=null;updateAudio()
  if(v){$('title').textContent=help?'Flight controls':'Flight paused';$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
-function manual(){if(s.auto)notify('Manual flight');s.auto=false;s.launch=false}
+function manual(){s.coast=false;if(s.auto)notify('Manual flight');s.auto=false;s.launch=false}
 function guidance(){
+ s.coast=false
  if(s.landed){s.launch=true;s.landed=false;notify('Liftoff')}
  else if(s.launch){manual()}
  else if(s.auto)manual()
@@ -219,7 +303,12 @@ async function full(){
 $('resume').onclick=()=>menu(false);$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();menu(false)}
 $('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
 $('restart').onclick=()=>{s=initial();menu(false);notify('Orbit restored')}
-const handlers={KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{firstPerson=!firstPerson;notify(firstPerson?'Flight camera':'Chase camera')}}
+function coast(){
+ if(s.h<100000){notify('Coasting requires 100 km altitude');return}
+ s.coast=!s.coast;s.auto=false;s.bank=0;drag=null;keys={}
+ notify(s.coast?'Engines off · Free orbit':'Flight assist on')
+}
+const handlers={KeyX:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{firstPerson=!firstPerson;notify(firstPerson?'Flight camera':'Chase camera')}}
 window.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||!started)return
  let k=e.code

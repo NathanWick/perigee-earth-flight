@@ -1,14 +1,18 @@
 # Perigee
 
-A static, third-person flight game. The browser needs OffscreenCanvas, Web Workers and WebP. Serve dist/ over HTTP. All textures and the original ship render are included.
+A static third-person flight game. Serve dist/ over HTTP. WebGL 2 is preferred. The fallback requires OffscreenCanvas, Web Workers and WebP. Press P to check the renderer and recent frame timings. The software path reports camera draws and new scene images separately.
 
-The simulation uses seconds, metres, a spherical Earth of radius 6,371 km, great-circle navigation and altitude above the local terrain. The timer advances from animation timestamps and stops while paused or hidden. In assisted flight the ship controls pitch and speed with a prescribed braking profile. This is a powered arcade flight model. It does not simulate gravity, heat transfer, or the orbital mechanics of unpowered reentry. Press G on the opening orbit to reach the ground in about 393 seconds.
+## Motion and rendering
 
-The renderer computes the horizon from ray intersections. A height-field projection blends into the orbital projection from 66 to 38 km. There are no texture downloads in flight. The starting region has a higher-resolution map blended into the global map. Coastlines use Natural Earth country polygons, distributed with QGIS. Relief, lighting, stars and clouds are synthesized. The chase view composites a Blender render with live flight effects.
+Position and velocity are double precision Earth-centred vectors. The 120 Hz integrator works in metres and seconds with a spherical Earth of radius 6,371 km. The flight computer supplies powered steering, radial lift and braking. Above 100 km, X disengages the motors for a two-body coast under inverse-square gravity. Steering resumes powered flight. An inbound coast hands back to descent guidance at 100 km. G from the starting orbit initiates a roughly 393-second powered landing. Terrain tracking and powered manoeuvres are assisted. Atmospheric drag, Earth rotation and thermal damage are not simulated.
+
+Every view uses the same orthonormal camera basis. Stars have fixed celestial directions. The sun is projected from an inertial vector with geometric horizon occlusion. The WebGL renderer projects a single curved, radially sampled grid around the sub-camera point with vertex displacement and depth testing. A separate cloud shell intersects view rays. The ship is a live triangle mesh with the engine glow projected from nozzle positions. A moving local origin preserves ground detail. Textures are resident throughout the flight. Rendering resolution adapts to frame time without changing the lens.
+
+On systems without WebGL, workers compute sphere intersections, a height-field projection and a perspective star field. The fallback reprojects overscanned images for small camera rotations between completed worker updates. It uses a pre-rendered ship. Coastlines use Natural Earth country polygons distributed with QGIS. Relief, stars, clouds and city lighting are synthesized.
 
 ## Tests
 
-Run `cat dist/physics.js source/test-flight.js | node` from the project directory. The test covers autopilot timing at four tick rates, horizon calculations, takeoff and boosted manual descent.
+Run `cat dist/physics.js source/test-flight.js | node` from the project directory. Tests cover timing at four frame rates, takeoff, boosted manual descent, orbital drift, camera orthogonality and consistency of the celestial and terrestrial projections.
 
 ## Regenerating assets
 
@@ -17,6 +21,7 @@ Use Blender 4.3 for the spacecraft, GDAL and the QGIS Natural Earth map for the 
 ```sh
 blender -b -t 8 -P source/ship.py
 cp /tmp/ship.png dist/ship.png
+blender -b -P source/export.py
 gdal_rasterize -burn 255 -ot Byte -te -180 -90 180 90 -ts 8192 4096 -l countries /usr/share/qgis/resources/data/world_map.gpkg /tmp/map.tif
 python source/fields.py sky
 python source/fields.py zone
