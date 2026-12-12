@@ -101,12 +101,14 @@ const shaders = {
   ground=heightAt(tile,state.zy,smoothstep(.355,.557,sampleGlobe(state.zy,0.).g),0.);
   float amplitude=1.-smoothstep(120000.,550000.,h);
   ht*=amplitude;ground*=amplitude;
+  ht=mix(ground,ht,max(smoothstep(25.,106.,h),smoothstep(34.,112.,arc)));
   }
   float drop=sin(.5*angle);
   local=vec3(radial.xy*(R+ht),ht-h-ground-2.*(R+ht)*drop*drop);
   gl_Position=project(transpose(basis)*local);
  }`,
  earthFS:`
+ uniform float footprint;
  in vec3 local;
  in vec2 coord,offset;
  in vec3 radial;
@@ -115,8 +117,8 @@ const shaders = {
   vec3 n=normalize(radial),v=normalize(-local);
   float facing=max(0.,dot(n,v));
   float distanceM=length(local);
-  float footprint=max(length(dFdx(coord)),length(dFdy(coord)));
-  vec3 map=sampleGlobe(coord,max(0.,log2(max(.000001,footprint)*3500.)));
+  float mapScale=max(length(dFdx(coord)),length(dFdy(coord)));
+  vec3 map=sampleGlobe(coord,max(0.,log2(max(.000001,mapScale)*3500.)));
   float land=smoothstep(.355,.557,map.g);
   float day=smoothstep(-.25,.23,dot(n,sun));
   float haze=exp(-facing*4.7);
@@ -151,16 +153,36 @@ const shaders = {
   float scatter=exp(-facing*3.35)*(1.-fine);
   base=mix(base,vec3(.076,.365,.79),scatter);
   base+=vec3(.76,.57,.34)*exp(-facing*facing*135.)*(1.-fine);
+  if(footprint>0.&&state.x<38.){
+   vec2 plane=vec2(dot(local.xy,basis[0].xy),dot(local.xy,normalize(basis[2].xy))-footprint);
+   float dist=state.x-6.;
+   vec2 f=plane/(vec2(6.,4.)+dist*.3);
+   vec2 pad=(abs(plane)-vec2(2.52,2.2))*vec2(1.6,.95);
+   float shade=.74*exp(-1.3*dot(f,f))/(1.+dist*.22);
+   if(plane.y<0.)shade+=.58*exp(-dot(pad,pad)*2.-dist*3.);
+   base*=1.-min(.94,shade*(1.-smoothstep(15.,32.,dist)));
+  }
   frag=vec4(base,1.);
  }`,
  hullVS:`
  layout(location=0)in vec3 pos;layout(location=1)in vec3 normal;
- layout(location=2)in vec4 albedo;
+ layout(location=2)in vec4 albedo;layout(location=3)in float gear;
  uniform mat3 body;
  uniform vec3 center;
  out vec3 N,P;out vec4 material;
  void main(){
-  N=body*normal;P=body*pos*.00025+center;material=albedo;
+  vec3 pt=pos*.00025;
+  if(gear>.5){
+   float extend=1.-smoothstep(35.,136.,state.x);
+   if(extend==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+   pt.z*=extend;
+   pt.x*=mix(.72,1.,extend);
+  }
+  N=body*normal;P=body*pt+center;material=albedo;
+  if(albedo.b>albedo.r&&albedo.a>.01){
+   float hot=smoothstep(6.,16.,state.x);
+   material.rgb*=.11+.89*hot;material.a*=hot;
+  }
   gl_Position=project(P);
  }`,
  hullFS:`
@@ -208,10 +230,14 @@ function globeGrid(count=384,rings=160){
 function hullPose(p,aspect){
  // Model coordinates are right, forward, up. Camera coordinates are
  // right, up, forward. A chase boom lags a turn and tracks pitch.
- let a=.23+.13*p.pilot,b=.43*p.bank,c=-p.bank*.105
+ let ground=smooth(72,15,p.h)
+ let a=mix(.23+.13*p.pilot,p.pitch,ground),b=.43*p.bank*(1-ground),c=-p.bank*.105*(1-ground)
  let cx=Math.cos(c),sx=Math.sin(c),r=[cx,0,-sx],f=[sx*Math.cos(a),Math.sin(a),cx*Math.cos(a)]
  let u=cross(f,r),body=[add(mul(r,Math.cos(b)),u,-Math.sin(b)),f,add(mul(u,Math.cos(b)),r,Math.sin(b))]
  let z=Math.max(25,22/aspect)*(1+.13*Math.max(0,p.thrust)),center=[0,-z*.173,z]
+ // The camera sits six metres above the gear. Keep the soles on the
+ // same plane as the terrain under the chase camera at zero clearance.
+ center[1]=mix(center[1],(-4.2+z*Math.sin(p.pitch))/Math.cos(p.pitch),ground)
  return {center,body}
 }
 async function buildRenderer(gl){
@@ -227,7 +253,7 @@ async function buildRenderer(gl){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['basis','sun','sky','lens','tile','state','body','center'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['basis','sun','sky','lens','tile','state','body','center','footprint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   return {prog,loc}
  }
@@ -259,7 +285,7 @@ async function buildRenderer(gl){
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()
    if(i!==4)gl.generateMipmap(gl.TEXTURE_2D)
   }),fetch('hull.bin').then(r=>r.arrayBuffer())])
- const mesh=assets[5],shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12]])
+ const mesh=assets[5],shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9]])
  if(gl.getError()!==gl.NO_ERROR)throw Error('GPU initialization failed')
  let scale=1,last=0,cost=16,index=0
  return function render(p,w,h,showHull){
@@ -284,7 +310,10 @@ async function buildRenderer(gl){
   }
   gl.clear(gl.DEPTH_BUFFER_BIT)
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE)
-  set(earth);gl.bindVertexArray(globeVAO);gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
+  set(earth)
+  const pose=hullPose(p,aspect)
+  gl.uniform1f(earth.loc.footprint,showHull?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
+  gl.bindVertexArray(globeVAO);gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
   gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)
   // Sky fragments behind terrain are rejected before sampling the stars.
   gl.depthFunc(gl.LEQUAL);set(stars);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)
@@ -294,7 +323,6 @@ async function buildRenderer(gl){
   }
   if(showHull){
    gl.clear(gl.DEPTH_BUFFER_BIT);set(hull,true)
-   let pose=hullPose(p,aspect)
    gl.uniformMatrix3fv(hull.loc.body,false,pose.body.flat());gl.uniform3fv(hull.loc.center,pose.center)
    gl.bindVertexArray(shipVAO);gl.drawArrays(gl.TRIANGLES,0,mesh.byteLength/16);gl.bindVertexArray(null)
   }

@@ -16,18 +16,33 @@ const SUN=fromBasis(originFrame,unit([-.395,.77,-.547]))
 const START=1250000
 function initial(){
  return {pos:mul(startUp,R+START),vel:mul(originFrame[1],Math.sqrt(MU/(R+START))),nose:originFrame[1],
-  lat:32.65*RAD,lon:12.1*RAD,yaw:0,h:START,v:Math.sqrt(MU/(R+START)),pitch:0,bank:0,time:0,auto:false,coast:false,landed:false,thrust:0,elapsed:0,launch:false,accumulator:0}
+  lat:32.65*RAD,lon:12.1*RAD,yaw:0,h:START,v:Math.sqrt(MU/(R+START)),pitch:0,bank:0,time:0,auto:false,coast:false,landed:false,thrust:0,elapsed:0,fast:false,launch:false,accumulator:0}
 }
 function cruise(h){return Math.min(Math.sqrt(MU/(R+h)),Math.sqrt(100*h+10000),110+h*.069,36+h*.235)}
 function guidePitch(h){return .62+.16*smooth(12000,85000,h)+.68*(1-smooth(70,1400,h))}
 function approach(h){return Math.min(cruise(h),1.8+.2*h,13+Math.sqrt(h*6)+h*.046)}
+// Optional time compression only scales the number of fixed simulation steps.
+// Approach the surface at 1x even if the player has left fast-forward on.
+function rate(s){
+ return s.auto&&s.fast?1+55*smooth(3000,96000,s.h)+4*smooth(35,1500,s.h):1
+}
+function fly(s,seconds,ctrl){
+ while(seconds>0){
+  let slice=Math.min(.02,seconds)
+  step(s,slice*rate(s),ctrl)
+  seconds-=slice
+ }
+}
+function takeoff(s){
+ if(!s.landed)return
+ s.landed=false;s.launch=true
+}
 function step(s,dt,input){
  s.accumulator+=dt
  while(s.accumulator+1e-12>=DT){advance(s,DT,input);s.accumulator-=DT}
 }
 function advance(s,dt,input){
  s.time+=dt
- if(s.landed&&(input.pitch<0||input.boost&&input.pitch===0)){s.launch=true;s.landed=false}
  if(s.landed)return
  if(s.auto)s.elapsed+=dt
  const h=s.h,r=R+h,up=mul(s.pos,1/r)
@@ -47,8 +62,13 @@ function advance(s,dt,input){
  const speedRate=mix(response,.5,smooth(6000,42000,h))
  // To hold altitude the radial force must supply the centripetal acceleration.
  // Unpowered circular motion needs no lift at the local circular velocity.
- const lift=-gravity-(vt*vt+vs*vs)/r+(-target*Math.sin(s.pitch)-vr)*response
- const axial=(target*Math.cos(s.pitch)-vt)*speedRate+vt*vr/r
+ // Flare in the local tangent frame. Cancel drift before loading the pads.
+ const settle=(s.auto||s.pitch>.08&&!s.launch)?smooth(38,5,h):0
+ const rise=s.launch?smooth(16,0,h):0
+ const sink=Math.min(1.8+.2*h,.55+.4*h)
+ const vertical=mix(mix(-target*Math.sin(s.pitch),-sink,settle),4+1.4*h,rise)
+ const lift=-gravity-(vt*vt+vs*vs)/r+(vertical-vr)*response
+ const axial=(target*Math.cos(s.pitch)*(1-settle)*(1-rise)-vt)*speedRate+vt*vr/r
  const lateral=steer*vt-vs*2.8
  let accel=s.coast?mul(up,gravity):add(add(mul(up,gravity+lift),forward,axial),right,lateral)
  s.pos=add(add(s.pos,s.vel,dt),accel,.5*dt*dt)
@@ -70,7 +90,7 @@ function advance(s,dt,input){
  s.lon=Math.atan2(normal[1],normal[0])
  s.yaw=Math.atan2(dot(local[0],s.nose),dot(local[1],s.nose))
  if(s.h<=0&&!s.launch){
-  s.pos=mul(normal,R);s.vel=[0,0,0];s.h=0;s.v=0;s.pitch=0;s.thrust=0;s.bank=0;s.landed=true;s.coast=false;s.auto=false
+  s.contactSpeed=s.v;s.fast=false;s.pos=mul(normal,R);s.vel=[0,0,0];s.h=0;s.v=0;s.pitch=0;s.thrust=0;s.bank=0;s.landed=true;s.coast=false;s.auto=false
  }
  if(s.h>=320&&s.launch)s.launch=false
 }
@@ -85,7 +105,7 @@ function view(s){
  const basis=[add(mul(right,Math.cos(roll)),up,Math.sin(roll)),add(mul(up,Math.cos(roll)),right,-Math.sin(roll)),front]
  const axes=enu(unit(s.pos)),inertial=basis.map(a=>fromBasis(axes,a))
  return {h,pitch,roll,fov:1.17,yaw,lat:s.lat,lon:s.lon,time:s.time,basis,sky:inertial.map(d=>toBasis(originFrame,d)),
-  sun:toBasis(axes,SUN),light:toBasis(inertial,SUN),bank:s.bank,thrust:s.thrust,pilot:s.pitch}
+  sun:toBasis(axes,SUN),light:toBasis(inertial,SUN),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
 }
 function horizonY(A,B,K,x){
  let den=A*A-K,c=K*(1+x*x)-B*B,disc=K*(B*B+den*(1+x*x))

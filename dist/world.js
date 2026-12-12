@@ -77,7 +77,7 @@ function local(p,weight,left=0,right=W){
  let f=H/p.fov,sc=1/Math.max(.22,Math.cos(p.lat)),D=Math.sqrt(2*h*R)+175000
  let a=pixels.data,half=W*.5
  function elevation(x,y,land){
-  return land*(ridge(x*.025,y*.025)*5.65+rock(x*.45,y*.45)*.049+rock(x*5,y*5)*.0015)
+  return land*(ridge(x*.0125,y*.0125)*3.706+rock(x*.45,y*.45)*.02745+rock(x*5,y*5)*.0015)
  }
  let base=map(lon,lat),coast=smooth(91,142,base>>8&255)
  let eye=elevation(X,Y,coast)+h
@@ -91,24 +91,26 @@ function local(p,weight,left=0,right=W){
   let d=Math.max(.08,trial*(ca-sa*p.fov*.5)*mix(.25,.9,smooth(40,12000,h)))
   let dx=sy+rx*cy*ca,dy=cy-rx*sy*ca
   let rx2=rx*cy*sa,ry2=-rx*sy*sa
-  let lastH=h,ls=coast
+  let lastH=h,ls=coast,pr=0,pg=0,pb=0
   // Increase the spacing with projected distance rather than switching meshes.
   for(let n=0;d<D&&n<1800;n++){
    let nz=Math.max(d*.56,d*ca+h*sa),dz=Math.max(.02,nz*nz*slope/(h+d*.085))
+   if(h<100&&d<2400)dz=Math.min(dz,.55+d*.009+(h/100)**3*240)
    let q=d*d/(2*R)
    let x=X+(d*dx+rx2*lastH)*sc,y=Y+d*dy+ry2*lastH
    if(d>45 && (n%5===0 || ls<1&&ls>0))ls=smooth(91,142,(map(x/111195-180,y/111195-90)>>8)&255)
    let near=sat(1-d*.0004),mid=sat(1-d*.000075)
    let u=ls>0&&mid>0?rock(x*.45,y*.45):120,v=ls>0&&near>0?rock(x*5,y*5):120
    let height=eye+q
-   if(ls>0)height-=ls*(ridge(x*.025,y*.025)*5.65+mix(120,u,mid)*.049+mix(120,v,near)*.0015)
+   if(ls>0)height-=ls*(ridge(x*.0125,y*.0125)*3.706+mix(120,u,mid)*.02745+mix(120,v,near)*.0015)
+   if(d<112&&h<106)height=mix(h+q,height,Math.max(smooth(25,106,h),smooth(34,112,d)))
    lastH=lastH*.52+height*.48
    let z=d*ca+height*sa,row=H*.5+f*(ca*height-sa*d)/z
    if(z>0 && row<edge){
     let end=Math.max(0,Math.floor(row))
     let mark=Math.max(0,Math.min(1,(d-42000)/140000))
 
-    let point=terrainLight(x*.025,y*.025)
+    let point=terrainLight(x*.0125,y*.0125)
     let bright=(point>>8&255)*.00315+.37,grit=(point>>16&255)*.007
     let small=(u-123)*.31*mid+(v-125)*.13*near
     let fine=sat(1-d*.00017)
@@ -132,13 +134,41 @@ function local(p,weight,left=0,right=W){
     r=mix(14+spec+glow,R1,ls);g=mix(74+spec+glow+17*ls,G1,ls);b=mix(115+spec+glow,B1,ls)}
     let light=1-1/(1+d*.000028*fog)
     r=mix(r,167,light);g=mix(g,197,light);b=mix(b,232,light)
+    const dr=edge===H?0:1/(edge-end)
     for(let j=end;j<edge;j++){
      let o=(j*W+i)*4
+     if(weight===1){
+      const k=(j-end)*dr
+      a[o]=mix(r,pr,k);a[o+1]=mix(g,pg,k);a[o+2]=mix(b,pb,k);a[o+3]=255
+      continue
+     }
      a[o]=mix(a[o],r,weight);a[o+1]=mix(a[o+1],g,weight);a[o+2]=mix(a[o+2],b,weight);a[o+3]=mix(a[o+3],255,weight)
     }
-    edge=end;if(edge===0)break
+    pr=r;pg=g;pb=b;edge=end;if(edge===0)break
    }
    d+=dz
+  }
+  // Each worker fills its own sky above the terrain silhouette. No transparent
+  // gaps that would leave old projected pixels in the display buffer.
+  if(h<=5500&&edge>0){
+   const clouds=smooth(4700,1150,h)
+   for(let j=0;j<edge;j++){
+    const ry=(.5*H-j)/f,up=ca*ry-sa,front=ca+sa*ry
+    const el=sat(up/Math.sqrt(1+rx*rx+ry*ry)+Math.sqrt(2*h/R))
+    const k=Math.sqrt(el),o=(j*W+i)*4
+    let opacity=0
+    if(clouds>0&&up>.025){
+     const dist=(5350-h)/up
+     const u=(p.lon*R+(front*sy+rx*cy)*dist*sc)*.009
+     const v=(p.lat*R+(front*cy-rx*sy)*dist)*.009
+     const mist=rock(u,v)+.45*rock(5*u,5*v)+.21*rock(23*u,23*v)
+     opacity=clouds*smooth(.025,.21,el)*smooth(220,291,mist)*.85
+    }
+    a[o]=mix(194-180*k,245,opacity)
+    a[o+1]=mix(218-155*k,249,opacity)
+    a[o+2]=mix(243-99*k,255,opacity)
+    a[o+3]=255
+   }
   }
  }
 }

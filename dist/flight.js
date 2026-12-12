@@ -1,7 +1,7 @@
 'use strict'
 const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d')
 let s=initial(),keys={},drag=null,hidden=false,paused=false,firstPerson=false,started=false,audio=false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
-let gpuRender=null,ship,worker,buffer,buffer2d,displayed,sceneCount=0,movement=0
+let gpuRender=null,ship,parked,worker,buffer,buffer2d,displayed,sceneCount=0,movement=0
 function resize(){
  sw=innerWidth;sh=innerHeight;dpr=Math.min(worker||buffer?1:2,devicePixelRatio,2400/sw)
  W=canvas.width=Math.round(sw*dpr);H=canvas.height=Math.round(sh*dpr)
@@ -24,7 +24,9 @@ async function software(){
  canvas.before(buffer);buffer2d=buffer.getContext('2d',{alpha:false})
  dpr=Math.min(1,dpr);resize()
  $('renderer').textContent='Software 3D'
- ship=new Image();ship.src='ship.png';await ship.decode()
+ ship=new Image();ship.src='ship.png'
+ parked=new Image();parked.src='parked.png'
+ await Promise.all([ship.decode(),parked.decode()])
  worker=new Worker('world.js')
  worker.onerror=failure
  worker.onmessage=e=>{
@@ -66,7 +68,7 @@ function displaySoftware(){
   if(buffer.width!==scene.width||buffer.height!==scene.height){
    buffer.width=scene.width;buffer.height=scene.height
   }
-  buffer2d.drawImage(scene,0,0);displayed=scene;sceneCount++
+  buffer2d.globalCompositeOperation="copy";buffer2d.drawImage(scene,0,0);displayed=scene;sceneCount++
  }
  let p=view(s),f=sh/p.fov,wide=frame.fov/p.fov,aspect=sw/sh
  const b=frame.basis,mx=aspect*p.fov*.5,my=p.fov*.5
@@ -192,14 +194,22 @@ function entry(){
  ctx.restore()
 }
 function jet(){
- let power=Math.max(0,s.thrust),sway=Math.sin(s.time*1.13)
- let size=Math.min(W*.63,H*.584)*(1-power*.13),l=smooth(0,10,s.h)
- let cx=W*.5+s.bank*size*.077,cy=H*.664+l*(size*.006*sway+size*.038*s.pitch)
- ctx.save();ctx.translate(cx,cy);ctx.rotate(.47*s.bank+sway*.009*l)
+ const near=smooth(72,12,s.h),l=smooth(0,10,s.h)
+ let power=Math.max(0,s.thrust)*l,sway=Math.sin(s.time*1.13)
+ let size=Math.min(W*.63,H*.584)*(1-power*.13),bank=s.bank*(1-near)
+ let cx=W*.5+bank*size*.077,cy=H*mix(.664,.575,near)+l*(size*.006*sway+size*.038*s.pitch)*(1-near)
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(.47*bank+sway*.009*l)
  ctx.scale(size/720,size/720)
- if(s.h<50){ctx.globalAlpha=smooth(50,0,s.h);gradient(0,96+s.h*2,330,[[0,'#01030ed0'],[.7,'#0203136b'],[1,'#02031300']],.17);ctx.globalAlpha=1}
+ if(s.h<34){
+  ctx.globalAlpha=smooth(34,0,s.h)/(1+s.h*.23)
+  gradient(0,85+s.h*34,324,[[0,'#01030eff'],[.7,'#02031383'],[1,'#02031300']],.23)
+  ctx.globalAlpha=smooth(1.7,0,s.h)
+  for(let k of [-1,1])gradient(k*120,111+s.h*34,43,[[0,'#01030efa'],[1,'#02031300']],.3)
+ }
+ ctx.globalAlpha=1-near
  ctx.drawImage(ship,-360,-168.75,720,337.5)
- if(s.coast){ctx.restore();return}
+ if(near){ctx.globalAlpha=near;ctx.drawImage(parked,-360,-168.75,720,337.5)}
+ if(s.coast||l===0){ctx.restore();return}
  ctx.globalCompositeOperation='lighter'
  for(let k of [-1,1]){
   let x=k*86,y=54,amount=l*(1+s.thrust*.59),len=(1+power*1.6)*(.94+Math.sin(s.time*23)*.06)
@@ -233,13 +243,22 @@ const decimal=new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFrac
 function duration(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function displays(){
  let m=s.h<1000
- $('height').textContent=m?integer.format(s.h):decimal.format(s.h/1000);$('hu').textContent=m?'m':'km'
- $('speed').textContent=integer.format(s.v)
+ $('height').textContent=m?(s.h>0&&s.h<15?decimal:integer).format(s.h):decimal.format(s.h/1000);$('hu').textContent=m?'m':'km'
+ $('speed').textContent=(s.v>0&&s.v<10?decimal:integer).format(s.v)
  $('hs').style.setProperty('--level',sat(Math.log(1+s.h/12000)/Math.log(201))*100+'%')
  $('ss').style.setProperty('--level',sat(s.v/17714)*100+'%')
  $('auto').classList.toggle('active',s.auto||s.launch)
- $('autoText').textContent=s.landed?'Take off':s.launch?'Climbing':s.auto?'Manual flight':'Auto descent'
- $('route').textContent=s.coast?'COASTING':s.auto?'DESCENT  '+duration(s.elapsed):s.landed?'TOUCHDOWN':''
+ document.body.classList.toggle('parked',s.landed)
+ document.body.classList.toggle('guiding',s.auto)
+ $('autoText').textContent=s.landed?'Take off':s.launch?'End climb':s.auto?'Abort landing':'Land on Earth'
+ $('fast').hidden=!s.auto||s.h<=35
+ $('fastText').textContent=s.fast?'Real time':'Fast-forward'
+ const coord=(v,a,b)=>Math.abs(v/RAD).toFixed(3)+'°'+(v>=0?a:b)
+ const site=coord(s.lat,'N','S')+'  '+coord(s.lon,'E','W')
+ const speed=rate(s)>1?' · '+rate(s).toFixed(rate(s)<10?1:0)+'×':''
+ const phase=s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?'ENTRY':'DESCENT'
+ $('route').textContent=s.landed?'LANDED  ·  '+site:s.launch?'LIFTOFF':s.coast?'COASTING':s.auto?phase+'  '+duration(s.elapsed)+speed:s.h<35?'GEAR DOWN':''
+
 }
 function navInput(){
  return {turn:drag?drag.x:(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),pitch:drag?drag.y:(keys.KeyW||keys.ArrowDown?1:0)-(keys.KeyS||keys.ArrowUp?1:0),boost:keys.ShiftLeft||keys.ShiftRight,brake:keys.Space}
@@ -254,8 +273,16 @@ function tick(t){
  let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
  if(!paused){
   let was=s.landed,ctrl=navInput()
-  while(dt>0){let d=Math.min(.04,dt);step(s,d,ctrl);dt-=d}
-  if(!was&&s.landed)notify('Surface reached')
+  fly(s,dt,ctrl)
+  if(!was&&s.landed){
+   keys={};drag=null;notify('Touchdown · Engines off');displays();updateAudio()
+   if(audio&&ac){
+    const tone=ac.createOscillator(),gain=ac.createGain(),start=ac.currentTime
+    tone.frequency.value=110;tone.frequency.exponentialRampToValueAtTime(34,start+.25)
+    gain.gain.value=.22;gain.gain.exponentialRampToValueAtTime(.001,start+.43)
+    tone.connect(gain);gain.connect(ac.destination);tone.start();tone.stop(start+.45)
+   }
+  }
   draw()
   frameCount++
   if(t-windowStart>=1200){
@@ -280,7 +307,7 @@ function setAudio(){
 }
 function updateAudio(){
  if(!ac)return
- amp.gain.setTargetAtTime(audio&&!paused&&!s.coast?.058+.04*s.thrust:0,ac.currentTime,.1)
+ amp.gain.setTargetAtTime(audio&&!paused&&!s.coast&&!s.landed?.058+.04*s.thrust:0,ac.currentTime,.1)
  engine.frequency.setTargetAtTime(35+s.v*.0025+12*s.thrust,ac.currentTime,.2)
  wind.frequency.setTargetAtTime(300+1100*smooth(85000,0,s.h)+240*s.thrust,ac.currentTime,.25)
 }
@@ -288,15 +315,22 @@ function menu(v,help=false){
  paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=0;keys={};drag=null;updateAudio()
  if(v){$('title').textContent=help?'Flight controls':'Flight paused';$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
-function manual(){s.coast=false;if(s.auto)notify('Manual flight');s.auto=false;s.launch=false}
+function manual(){s.fast=false;s.coast=false;if(s.auto)notify('Manual flight');s.auto=false;s.launch=false}
 function guidance(){
  s.coast=false
- if(s.landed){s.launch=true;s.landed=false;notify('Liftoff')}
+ if(s.landed){keys={};drag=null;takeoff(s);notify('Liftoff')}
  else if(s.launch){manual()}
  else if(s.auto)manual()
- else{s.elapsed=0;s.auto=true;keys={};drag=null;notify('Descent engaged')}
+ else{s.elapsed=0;s.auto=true;s.fast=false;keys={};drag=null;notify('Landing sequence started')}
  displays()
 }
+function fastForward(){
+ if(s.landed||s.launch||s.h<=35)return
+ if(!s.auto)guidance()
+ s.fast=!s.fast;displays()
+ notify(s.fast?'Fast-forward · Slows near the surface':'Real time')
+}
+$('fast').onclick=fastForward
 async function full(){
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
@@ -305,10 +339,10 @@ $('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
 $('restart').onclick=()=>{s=initial();menu(false);notify('Orbit restored')}
 function coast(){
  if(s.h<100000){notify('Coasting requires 100 km altitude');return}
- s.coast=!s.coast;s.auto=false;s.bank=0;drag=null;keys={}
+ s.coast=!s.coast;s.auto=false;s.fast=false;s.bank=0;drag=null;keys={}
  notify(s.coast?'Engines off · Free orbit':'Flight assist on')
 }
-const handlers={KeyX:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{firstPerson=!firstPerson;notify(firstPerson?'Flight camera':'Chase camera')}}
+const handlers={KeyL:guidance,KeyT:fastForward,KeyX:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{firstPerson=!firstPerson;notify(firstPerson?'Flight camera':'Chase camera')}}
 window.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||!started)return
  let k=e.code
@@ -316,13 +350,13 @@ window.onkeydown=e=>{
  if(paused)return
  if(handlers[k]){handlers[k]();e.preventDefault()}
  if(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space'].includes(k)){
-  e.preventDefault();keys[k]=true;manual()
+  e.preventDefault();if(s.landed)return;keys[k]=true;manual()
  }
 }
 window.onkeyup=e=>{keys[e.code]=false}
 window.onblur=()=>{keys={};drag=null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused)menu(true)})
-canvas.onpointerdown=e=>{if(paused)return;canvas.setPointerCapture(e.pointerId);drag={cx:e.clientX,cy:e.clientY,x:0,y:0}}
+canvas.onpointerdown=e=>{if(paused||s.landed)return;canvas.setPointerCapture(e.pointerId);drag={cx:e.clientX,cy:e.clientY,x:0,y:0}}
 canvas.onpointermove=e=>{if(!drag)return;let x=e.clientX-drag.cx,y=e.clientY-drag.cy
  if(Math.abs(x)+Math.abs(y)>4)manual()
  drag.x=2*sat(.5+x/215)-1;drag.y=2*sat(.5+y/190)-1}

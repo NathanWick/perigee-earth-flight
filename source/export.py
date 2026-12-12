@@ -2,6 +2,7 @@
 import os,struct,math
 path=os.path.join(os.getcwd(),'source/ship.py')
 exec(open(path).read().split('def point(')[0])
+exec(open("source/gear.py").read())
 b.context.view_layer.update()
 tree=b.context.evaluated_depsgraph_get()
 with open("dist/hull.bin","wb") as out:
@@ -16,5 +17,5 @@ with open("dist/hull.bin","wb") as out:
    for idx in tri.loops:
     pos=ob.matrix_world @ mesh.vertices[mesh.loops[idx].vertex_index].co
     norm=ob.matrix_world.to_3x3() @ mesh.corner_normals[idx].vector
-    out.write(struct.pack('<3h3b3B4B',*(round(v*4000) for v in pos),*(round(v*127) for v in norm),0,0,0,*rgba))
+    out.write(struct.pack('<3h3b3B4B',*(round(v*4000) for v in pos),*(round(v*127) for v in norm),o.get('gear',0),0,0,*rgba))
   ob.to_mesh_clear()
