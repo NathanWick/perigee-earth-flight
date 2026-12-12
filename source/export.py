@@ -5,7 +5,7 @@ exec(open(path).read().split('def point(')[0])
 exec(open("source/gear.py").read())
 b.context.view_layer.update()
 tree=b.context.evaluated_depsgraph_get()
-with open("dist/hull.bin","wb") as out:
+with open("public/hull.bin","wb") as out:
  for o in s.objects:
   if o.type!="MESH":continue
   ob=o.evaluated_get(tree)

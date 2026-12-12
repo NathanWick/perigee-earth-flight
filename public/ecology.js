@@ -36,7 +36,7 @@ const habitat=(()=>{
   if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h)
   const X=(p.lon+Math.PI)*R,Y=(p.lat+Math.PI/2)*R,cos=Math.max(.25,Math.cos(p.lat))
-  const [right,up,forward]=p.basis,f=h/p.fov,T=p.time,wet=p.weather[1],onLand=dry(X,Y)
+  const [right,up,forward]=p.basis,f=h/p.fov,T=p.time,wet=p.weather[1],onLand=(p.body===0&&dry(X,Y))||kind(p.body)===11
   const base=height(X,Y),items=[]
   function project(x,y,z){
    const depth=forward[0]*x+forward[1]*y+forward[2]*z
@@ -53,12 +53,13 @@ const habitat=(()=>{
    const q=g.createRadialGradient(0,0,0,0,0,1);q.addColorStop(0,'rgba(5,12,13,'+a+')');q.addColorStop(1,'rgba(5,12,13,0)')
    g.fillStyle=q;g.fillRect(-1,-1,2,2);g.restore()
   }
+  const pad=p.walk&&p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):null
   const mask=smooth(680,140,p.h),cx=Math.floor(X/21),cy=Math.floor(Y/21)
   const reach=Math.min(470,280+.58*p.h),range=Math.ceil(reach/21)
   if(onLand)for(let j=cy-range;j<=cy+range;j++)for(let i=cx-range;i<=cx+range;i++){
    const seed=variant(i,j),rx=random(seed),ry=random(seed+1)
    let x=((i+.84*rx)*21-X)*cos,y=(j+.84*ry)*21-Y,d=Math.sqrt(x*x+y*y)
-   if(d<34||d>reach||x*forward[0]+y*forward[1]+p.h<0)continue
+   if(d<(p.walk?3:34)||d>reach||x*forward[0]+y*forward[1]+p.h<0)continue
    const forest=.58+.22*Math.sin(.045*i+.14*j)+.24*Math.cos(.11*i-.29*j)
    if(random(seed+8)>forest||!dry(X+x/cos,Y+y))continue
    let z=ground(x,y)
@@ -66,7 +67,8 @@ const habitat=(()=>{
    if(!pt||pt[0]<-80||pt[0]>w+80||pt[1]<-15||pt[1]>h+size*pt[2])continue
    const top=project(x,y,z+size)
    if(!top)continue
-   let alpha=mask*smooth(reach,reach*.62,d)*smooth(34,56,d)*(1-.56*wet*d/reach)
+   let alpha=mask*smooth(reach,reach*.62,d)*(p.walk?smooth(3,9,d):smooth(34,56,d))*(1-.56*wet*d/reach)
+   if(pad)alpha*=smooth(9,16,Math.hypot(x-pad[0],y-pad[1]))
    // Sample intervening hills to hide trees on the far side of a ridge.
    if(d>52)for(let l=.2;l<.97;l+=.14){
     const gap=z*l-ground(x*l,y*l)
@@ -75,10 +77,10 @@ const habitat=(()=>{
    if(alpha<.012)continue
    items.push({pt,top,alpha,size,seed,tree:true})
   }
-  if(onLand&&p.h<78){
+  if(onLand&&p.h<78&&(!p.walk||anchor)){
    // Establish a local herd once as the last approach begins. The animals
    // stay in world space even as the ship yaws or hovers past them.
-   if(!anchor||Math.hypot((anchor.X-X)*cos,anchor.Y-Y)>96||T<anchor.time){
+   if(!anchor||!p.walk&&Math.hypot((anchor.X-X)*cos,anchor.Y-Y)>96||T<anchor.time){
     let lead=p.h>36?11:0
     anchor={X:X+Math.sin(p.yaw)*lead/cos,Y:Y+Math.cos(p.yaw)*lead,a:p.yaw,time:T}
    }
@@ -99,13 +101,14 @@ const habitat=(()=>{
    for(let j=yi-24;j<=yi+24;j++)for(let i=xi-24;i<=xi+24;i++){
     let seed=variant(i,j),x=((i+random(seed))/.63-X)*cos,y=(j+random(seed+1))/.63-Y
     let d=x*x+y*y
-    if(d>1420||d<48||x*forward[0]+y*forward[1]<2)continue
+    if(d>1420||d<(p.walk?2:48)||x*forward[0]+y*forward[1]<2)continue
     let pt=project(x,y,ground(x,y))
     if(!pt||pt[0]<-20||pt[0]>w+20||pt[1]<0||pt[1]>h+30)continue
     let a=smooth(85,23,p.h)*smooth(1420,900,d)*smooth(0,6,Math.hypot(x-forward[0]*25,y-forward[1]*25))*(.23+.7*random(seed-2))
     if(a>.01)items.push({pt,alpha:a,grass:true,seed})
    }
   }
+  herds(p,g,items,project,ground,dry,X,Y,cos,T,w,h,random,variant,onLand)
   items.sort((a,b)=>b.pt[3]-a.pt[3])
   for(const it of items){
    const [x,y,k,d]=it.pt
@@ -117,6 +120,10 @@ const habitat=(()=>{
     g.transform(1,0,((x-it.top[0])/height)+(.011+.027*wet)*Math.sin(T*1.4+it.seed),1,0,0)
     g.drawImage(pine,(it.seed&3)*384,0,384,768,-width*.5,-height,width,height+1)
     g.restore()
+   }else if(it.animal){
+    shade(x,y,k*it.size,k*it.size*.21,.55)
+    g.save();g.translate(x,y);g.scale(k*it.size*it.dir,k*it.size)
+    animal(g,it.type,it.time,it.seed);g.restore()
    }else if(it.grass){
     const n=it.seed,r=k*(.066+.255*random(n+2)),bend=Math.sin(T*2+n)*(.11+.37*wet)
     g.fillStyle=['#7b9748','#496531','#a9ac61','#54682b'][n&3]
@@ -130,14 +137,14 @@ const habitat=(()=>{
    }else{
     shade(x,y,k*1.35,k*.25,.62)
     g.save();g.translate(x,y);g.scale(k*it.size*(it.deer%2?-1:1),k*it.size)
-    grazer(g,T,it.deer);g.restore()
+    if(p.h<20&&x>0&&x<w)sight(it.deer===1||it.deer===4?1:0);grazer(g,T,it.deer);g.restore()
    }
   }
   g.globalAlpha=1
   // A flock banks and circles in the local sky. Every wing joint and body
   // point is projected through the same camera as the ground.
   const A=T*.163
-  const flockAlpha=smooth(680,240,p.h)*(1-.72*wet)
+  const flockAlpha=smooth(680,240,p.h)*(1-.72*wet)*Number(!p.body||kind(p.body)===11)
   for(let i=0;i<19;i++){
    const angle=A+(i%2?1:-1)*(i+1)*.063
    let rad=36+i*1.76,ax=rad*Math.sin(angle),ay=rad*Math.cos(angle)
@@ -148,6 +155,7 @@ const habitat=(()=>{
    function point(side,back,dz){
     return project(x+side*Math.sin(angle)-back*Math.cos(angle),y+side*Math.cos(angle)+back*Math.sin(angle),z+dz-.18*side)
    }
+   if(flockAlpha>.46&&bird[0]>0&&bird[0]<w&&bird[1]>0&&bird[1]<h)sight(10)
    g.globalAlpha=flockAlpha
    for(const sign of [-1,1]){
     const pts=[point(0,-.28,0),point(sign*.5,-.14,wing*.62),point(sign*.94,.17,wing),point(sign*.5,.1,wing*.52),point(0,.24,0)]

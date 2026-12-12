@@ -5,7 +5,7 @@ def noise(h,w,s,t=None):
  return cv2.resize(np.random.standard_normal((max(2,int(h/(t or s))),max(2,int(w/s)))).astype('float32'),(w,h),interpolation=cv2.INTER_CUBIC)
 def sat(x):return np.clip(x,0.,1.)
 def byte(x):return np.clip(x,0,255).astype('uint8')
-def save(name,img,q=94):Image.fromarray(byte(img)).save('dist/'+name+'.webp',quality=q,method=4)
+def save(name,img,q=94):Image.fromarray(byte(img)).save('public/'+name+'.webp',quality=q,method=4)
 def field():
  w,h=4608,2048
  # Cartesian tangent panorama, the bright core arches across the ecliptic

@@ -5,6 +5,8 @@ const shaders = {
  precision highp float;
  precision highp int;
  const float R=6371000., PI=3.14159265359;
+ uniform vec4 world;
+ uniform vec3 paint;
  uniform vec4 state; // altitude, lat, lon, simulation time
  uniform vec4 lens; // aspect, full sensor height at unit distance, near, far
  uniform mat3 basis, sky;
@@ -15,6 +17,11 @@ const shaders = {
    return vec2(fract(geo.x/(2.*PI)+.5),clamp(.5-geo.y/PI,0.0001,.9999));
  }
  vec3 sampleGlobe(vec2 geo,float lod){
+   if(world.x>.5){
+    vec2 uv=mapUV(geo)+vec2(world.y*.123,world.y*.031);
+    vec3 feature=textureLod(rockMap,uv*vec2(6.,3.),lod).rgb;
+    return vec3(feature.b,1.,0.);
+   }
    vec2 uv=mapUV(geo);
    vec2 reg=(uv-vec2(148./360.,18./180.))*vec2(4.,3.);
    vec2 edge=min(reg,1.-reg)*vec2(90.,60.);
@@ -26,6 +33,7 @@ const shaders = {
  uniform highp sampler2D vapor;
  uniform vec4 weather; // cover bias, precipitation, electric activity, sun flash
  vec3 weatherPath(vec3 color,vec3 d,float farT){
+  if(world.x>.5&&world.x!=11.)return color;
   float h=state.x;
   if(h>260000.)return color;
   float close=1.-smoothstep(75000.,260000.,h);
@@ -108,12 +116,15 @@ const shaders = {
   vec3 stars=mix(vec3(.014,.022,.052),textureLod(milky,uv,0.).rgb,border);
   float elev=clamp(above,0.,1.);
   vec3 skyTint=mix(vec3(.76,.855,.953),vec3(.046,.24,.51),pow(elev,.51));
-  float rim=exp(-max(0.,above)*95.);
+  float rim=exp(-max(0.,above)*95.*max(1.,h/4000000.));
+  if(world.x==1.||world.x==3.)air*=.05;
+  if(world.x>0.&&world.x!=11.)skyTint=mix(skyTint,paint,.57);
   vec3 c=mix(stars,skyTint,air);
-  c+=(1.-air)*vec3(.16,.52,1.)*(rim+.25*exp(-elev*23.));
+  c+=(1.-air)*vec3(.16,.52,1.)*(rim+.25*exp(-elev*23.*max(1.,h/4000000.)));
   c+=(1.-air)*vec3(.66,.52,.33)*rim*rim;
   float glow=pow(max(0.,dot(d,sun)),12.);
   c+=air*vec3(.28,.155,.057)*glow;
+  if(world.x==9.)c=stars+paint*(1.3*exp(-abs(above)*16.*max(1.,h/6000000.))+.12*exp(-abs(above)*4.*max(1.,h/6000000.)));
   frag=vec4(weatherPath(c,d,600000.),1.);
  }`,
  earthVS:`
@@ -182,6 +193,19 @@ const shaders = {
   float distanceM=length(local);
   float mapScale=max(length(dFdx(coord)),length(dFdy(coord)));
   vec3 map=sampleGlobe(coord,max(0.,log2(max(.000001,mapScale)*3500.)));
+  if(world.x==9.){
+   vec2 uv=mapUV(coord)*vec2(13.,6.5)+vec2(state.w*.004,world.y);
+   float cell=textureLod(vapor,uv,1.).r;
+   float fire=textureLod(noiseMap,uv*2.+cell*.15,1.).r;
+   float hot=smoothstep(.18,.85,cell*.65+fire*.62);
+   frag=vec4(mix(paint*.78,vec3(1.45,1.17,.93),hot)+.19*(1.-facing),1.);return;
+  }
+  if(world.x>=5.&&world.x<=8.){
+   vec2 uv=mapUV(coord)*vec2(3.,10.)+vec2(state.w*.003,world.y);
+   float var=textureLod(vapor,uv,1.5).r;
+   float band=sin(147.*coord.y+var*3.)*.17+sin(65.*coord.y+var)*.12;
+   frag=vec4(mix(paint,vec3(.98,.94,.85),.25+band+.18*var)*(.38+.65*facing),1.);return;
+  }
   float land=smoothstep(.355,.557,map.g);
   float day=smoothstep(-.25,.23,dot(n,sun));
   float haze=exp(-facing*4.7);
@@ -224,6 +248,15 @@ const shaders = {
   float scatter=exp(-facing*3.35)*(1.-fine);
   base=mix(base,vec3(.076,.365,.79),scatter);
   base+=vec3(.76,.57,.34)*exp(-facing*facing*135.)*(1.-fine);
+  if(world.x>.5){
+   vec2 uv=mapUV(coord)*vec2(6.,3.)+world.y*vec2(.123,.031);
+   vec3 stone=textureLod(rockMap,uv,1.).rgb;
+   float value=dot(base,vec3(.27,.60,.13));
+   vec3 terrain=mix(vec3(.06,.045,.06),paint,clamp(value*2.2,.05,1.15));
+   vec3 orbit=paint*(.28+.72*facing)*(.55+.66*stone.g+.32*stone.r);
+   base=mix(orbit,terrain,fine);
+   base+=vec3(.3,.33,.37)*exp(-facing*9.)*(1.-fine);
+  }
   if(footprint>0.&&state.x<38.){
    vec2 plane=vec2(dot(local.xy,basis[0].xy),dot(local.xy,normalize(basis[2].xy))-footprint);
    float dist=state.x-6.;
@@ -314,7 +347,7 @@ async function buildRenderer(gl){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['basis','sun','sky','lens','tile','state','body','center','footprint','weather'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['basis','sun','sky','lens','tile','state','body','center','footprint','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   return {prog,loc}
  }
@@ -372,15 +405,15 @@ async function buildRenderer(gl){
   const set=({prog,loc},solid=false)=>{
    gl.useProgram(prog)
    gl.uniformMatrix3fv(loc.basis,false,basis);gl.uniformMatrix3fv(loc.sky,false,sky)
-   gl.uniform4fv(loc.weather,p.weather);gl.uniform3fv(loc.sun,p.sun);gl.uniform4f(loc.state,p.h,p.lat,p.lon,p.time)
-   gl.uniform4f(loc.lens,aspect,p.fov,solid?1:Math.max(.2,p.h*.025),solid?500:16000000+p.h)
+   gl.uniform4fv(loc.world,p.world);gl.uniform3fv(loc.paint,worldRGB(p.body));gl.uniform4fv(loc.weather,p.weather);gl.uniform3fv(loc.sun,p.sun);gl.uniform4f(loc.state,p.h,p.lat,p.lon,p.time)
+   gl.uniform4f(loc.lens,aspect,p.fov,solid?.14:Math.max(.07,p.h*.025),solid?500:16000000+p.h)
    gl.uniform2f(loc.tile,((p.lon+Math.PI)*R)%163840,((p.lat+Math.PI*.5)*R)%163840)
   }
   gl.clear(gl.DEPTH_BUFFER_BIT)
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE)
   set(earth)
   const pose=hullPose(p,aspect)
-  gl.uniform1f(earth.loc.footprint,showHull?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
+  gl.uniform1f(earth.loc.footprint,showHull&&!p.walk?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
   gl.bindVertexArray(globeVAO);gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
   gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)
   // Sky fragments behind terrain are rejected before sampling the stars.
@@ -392,6 +425,15 @@ async function buildRenderer(gl){
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,animals)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST)
+  }
+  if(p.walk&&p.ship){
+   const [x,y,d]=surfaceDelta(p,p.ship.lat,p.ship.lon)
+   if(d<130&&d>1.6){
+    const ang=p.ship.yaw
+    pose.center=toBasis(p.basis,[x,y,1.8-p.h])
+    pose.body=[[Math.cos(ang),-Math.sin(ang),0],[Math.sin(ang),Math.cos(ang),0],[0,0,1]].map(a=>toBasis(p.basis,a))
+    showHull=pose.center[2]>-3
+   }
   }
   if(showHull){
    gl.clear(gl.DEPTH_BUFFER_BIT);set(hull,true)

@@ -1,6 +1,6 @@
 import numpy as np,cv2
 from PIL import Image
-d=cv2.imread('dist/relief.webp')[:,:,2].astype('float32')/255
+d=cv2.imread('public/relief.webp')[:,:,2].astype('float32')/255
 def blur(a,s):
  p=int(s*4)+3
  return cv2.GaussianBlur(np.pad(a,p,mode='wrap'),(0,0),s)[p:-p,p:-p]
@@ -23,4 +23,4 @@ for i in range(1,88,2):
  shadow=np.maximum(shadow,(np.roll(h,(i//2,i),(0,1))-h-17*i)/(45+3*i))
 light=sat(.35+.55*light-.35*sat(shadow))*(1-.31*sat(shadow))
 light=sat(light+(d-blur(d,6))*1.3)
-Image.fromarray(np.uint8(np.dstack((d,light,sat((1-g)*1.7+d*.53)))*255)).save('dist/range.webp',quality=99,method=5)
+Image.fromarray(np.uint8(np.dstack((d,light,sat((1-g)*1.7+d*.53)))*255)).save('public/range.webp',quality=99,method=5)

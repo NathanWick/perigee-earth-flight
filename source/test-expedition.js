@@ -1,0 +1,26 @@
+{
+ const ok=(v,m)=>{if(!v)throw new Error(m)}
+ let q=initial()
+ q.auto=true;step(q,396,{})
+ ok(q.landed,'landing')
+ exitShip(q)
+ const station=surfaceDelta(q,q.ship.lat,q.ship.lon)
+ ok(station[2]>14&&station[2]<16,'ship position')
+ step(q,2,{forward:1,boost:true})
+ ok(q.v>600&&surfaceDelta(q,q.ship.lat,q.ship.lon)[2]>880,'sprint')
+ q.jv=9.3;step(q,.5,{});ok(q.jump>2,'jump');step(q,1,{});ok(q.jump===0,'feet')
+ board(q)
+ for(const id of [2,5,9,3551512,3551513,1,0]){
+  ok(depart(q,id),'depart '+id)
+  let p=driveView(q,view(q)),t=q.time
+  while(q.trip&&q.time-t<26){
+   step(q,1/60,{})
+   let n=driveView(q,view(q))
+   ok(n.sky.flat().every(Number.isFinite)&&dot(n.sky[2],p.sky[2])>.998,'sky discontinuity '+id+' '+(q.time-t))
+   p=n
+  }
+  ok(q.body===id&&!q.trip&&Math.abs(q.h-START)<1,'arrive')
+  if(id===2){q.auto=true;step(q,400,{});exitShip(q);ok(q.walk,'mars surface');board(q)}
+  console.log('Verified arrival at',titleOf(id))
+ }
+}

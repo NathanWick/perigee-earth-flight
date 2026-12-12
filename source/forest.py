@@ -42,4 +42,4 @@ for variant in range(4):
   a=r(0,30)
   leaves(mid,15+a,r(-.45,.45)*a,r(-10,7),.8,12)
  atlas.paste(im.resize((W,H),Image.Resampling.LANCZOS),(variant*W,0))
-atlas.save('dist/pines.webp',quality=94,method=5)
+atlas.save('public/pines.webp',quality=94,method=5)

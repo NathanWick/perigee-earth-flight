@@ -1,0 +1,143 @@
+// Integer addresses map each celestial texel to one star and three planets.
+// The same address always recreates the same world on every client.
+const solarNames=['Earth','Luna','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune','Sol']
+const tints=['#55bced','#c2cad6','#e9814b','#bca38b','#f2b866','#d28f63','#f2cb91','#64d8d2','#578bf2','#ffb04a','#ba80fc','#5bd3b7','#ea728f','#8db8fe']
+function hash01(n){n=Math.imul(n^n>>>16,0x45d9f3b);n=Math.imul(n^n>>>16,0x45d9f3b);return ((n^n>>>16)>>>0)/4294967296}
+function validBody(n){return Number.isInteger(n)&&n>=0&&(n<=9||n>=100&&n<100+4608*2048*4)}
+function starOf(n){return n<100?9:n-n%4}
+function kind(n){return n<10?n:n%4===0?9:10+Math.floor(hash01(n)*4)}
+function solid(n){const k=kind(n);return k<5||k>9}
+function titleOf(n){
+ if(n<10)return solarNames[n]
+ const a=starOf(n),v=(a-100)/4
+ return ['Aster','Ember','Iris','Orin','Nova','Cael','Lumen','Rhea'][v%8]+' '+v.toString(36).toUpperCase()+(n%4?['',' b',' c',' d'][n%4]:'')
+}
+function describe(n){return ['Homeworld','Airless moon','Red desert','Rocky planet','Sulfur plains','Gas giant','Ringed giant','Ice giant','Ice giant','Stellar orbit','Violet highlands','Garden planet','Coral mesas','Glacial plains'][kind(n)]}
+function styleOf(n){
+ const k=kind(n)
+ return [k,hash01(n)*1000,k===9?hash01(n+421):0,0]
+}
+function starVector(id){
+ if(id===9)return toBasis(originFrame,SUN)
+ const cell=(starOf(id)-100)/4
+ const u=((cell%4608+.5)/4608-.5)*TAU,v=(.5-((cell/4608|0)+.5)/2048)*2.79253-.39
+ return [Math.cos(v)*Math.sin(u),Math.cos(v)*Math.cos(u),Math.sin(v)]
+}
+function systemMembers(id){return id<100?[9,3,4,0,1,2,5,6,7,8]:[0,1,2,3].map(i=>starOf(id)+i)}
+function bodyVector(id){
+ if(kind(id)===9)return starVector(id)
+ let [x,y,z]=[[.22,1,-.24],[.78,1,-.13],[.38,1,-.04],[-.9,1,-.33],[-.22,1,-.20],[1,.05,.14],[-1,-.9,.3],[.3,-1,.3],[.4,.5,.77]][id]||[[.74,1,-.12],[-.23,1,-.14],[-1,.8,.13]][id%4-1]
+ return unit([x,y,z])
+}
+function setGeo(q,lat,lon,yaw,h){
+ q.lat=lat;q.lon=lon;q.yaw=yaw;q.h=h
+ const up=[Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)]
+ q.pos=mul(up,R+h)
+ const axes=enu(up)
+ q.nose=fromBasis(axes,[Math.sin(yaw),Math.cos(yaw),0])
+}
+function displace(q,e,n){
+ const lat=q.lat+n/R
+ const lon=q.lon+e/(R*Math.max(.00001,Math.cos((q.lat+lat)/2)))
+ setGeo(q,Math.asin(Math.sin(lat)),Math.atan2(Math.sin(lon),Math.cos(lon)),q.yaw,q.h)
+}
+function surfaceDelta(q,lat,lon){
+ const dy=lat-q.lat,dx=lon-q.lon
+ const x=Math.sin(dx)*Math.cos(lat)
+ const y=Math.sin(lat)*Math.cos(q.lat)-Math.cos(lat)*Math.sin(q.lat)*Math.cos(dx)
+ const dist=2*R*Math.asin(Math.min(1,Math.sqrt(Math.sin(dy/2)**2+Math.cos(lat)*Math.cos(q.lat)*Math.sin(dx/2)**2)))
+ const k=dist/Math.max(1e-12,Math.hypot(x,y))
+ return [x*k,y*k,dist]
+}
+function exitShip(q){
+ if(!q.landed||q.walk)return
+ q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
+ q.ship={lat:q.lat,lon:q.lon,yaw:q.yaw}
+ displace(q,24.65*Math.sin(q.yaw),24.65*Math.cos(q.yaw))
+ q.ship.lat=q.lat;q.ship.lon=q.lon
+ displace(q,-12*Math.sin(q.yaw)-9*Math.cos(q.yaw),-12*Math.cos(q.yaw)+9*Math.sin(q.yaw))
+ q.v=0;q.jump=0;q.jv=0;q.stride=0;q.east=0;q.north=0
+}
+function board(q){
+ if(!q.walk)return
+ const a=q.ship
+ q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
+ setGeo(q,a.lat,a.lon,a.yaw,0);displace(q,-24.65*Math.sin(a.yaw),-24.65*Math.cos(a.yaw))
+ q.vel=[0,0,0]
+}
+function run(q,dt,c){
+ q.yaw+=(c.look||0)*dt*2.15
+ q.tilt=Math.max(-1.34,Math.min(1.28,q.tilt+(c.vertical||0)*1.7*dt))
+ const f=c.forward||0,x=c.side||0
+ const limit=c.boost?620:6.8
+ const speed=limit/Math.max(1,Math.hypot(x,f))
+ const a=1-Math.exp(-dt*(c.boost&&(f||x)?2.25:19))
+ q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
+ q.north=mix(q.north,(f*Math.cos(q.yaw)-x*Math.sin(q.yaw))*speed,a)
+ q.v=Math.hypot(q.east,q.north)
+ q.stride+=Math.min(22,q.v*2.16)*dt
+ if(q.jump>0||q.jv>0){q.jv-=dt*15;q.jump=Math.max(0,q.jump+q.jv*dt);if(q.jump===0)q.jv=0}
+ displace(q,q.east*dt,q.north*dt)
+}
+const farRange=8e8
+function depart(q,id){
+ if(!validBody(id)||id===q.body||q.trip||q.walk)return false
+ const inter=starOf(id)!==starOf(q.body)
+ q.trip={from:q.body,to:id,time:0,duration:inter?22:16,lat:q.lat,lon:q.lon,yaw:q.yaw,h:q.h,pitch:view(q).pitch,bank:q.bank,v:q.v}
+ q.pan=q.tilt=q.pitch=0;q.auto=q.launch=q.coast=q.fast=q.landed=false
+ return true
+}
+function travel(q,dt){
+ const b=q.trip
+ b.time+=dt
+ const u=sat(b.time/b.duration),arrival=u>=.5
+ let k=smooth(0,1,arrival?2*(1-u):u*2)
+ const home=arrival?START:b.h
+ q.body=arrival?b.to:b.from
+ let h=(home+3500)*Math.exp(Math.log((farRange+3500)/(home+3500))*k)-3500
+ const lat=arrival?(q.body===0?32.65*RAD:(hash01(q.body+36)-.5)*1.32):b.lat
+ const lon=arrival?(q.body===0?12.1*RAD:hash01(q.body)*TAU-Math.PI):b.lon
+ const yaw=arrival?0:b.yaw
+ q.bank=b.bank*(1-smooth(0,.1,u));q.thrust=smooth(0,.22,u)*smooth(1,.78,u)
+ q.v=Math.abs(h-q.h)/dt
+ setGeo(q,lat,lon,yaw,h)
+ if(u>=.9999999){
+  q.trip=null;q.thrust=0;q.v=Math.sqrt(MU/(R+START));q.vel=mul(q.nose,q.v)
+  q.elapsed=0;q.pitch=0
+ }
+}
+function routePitch(b){
+ const t=b.time/b.duration
+ return t<.5?mix(b.pitch,-.21,smooth(0,.33,t)):mix(1.56,.54,smooth(.7,1,t))
+}
+function worldRGB(n){
+ const k=kind(n),hex=k===9&&n!==9?['#ff9531','#61caff','#f55834','#e6c4ff'][Math.floor(hash01(n+421)*4)]:tints[k]
+ return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+}
+// The stellar camera is transported with a unit quaternion. Switching the
+// local centre of gravity at long range cannot flip the celestial background.
+function qframe(b){
+ const [x,y,z]=[b[0],b[1],mul(b[2],-1)]
+ const t=x[0]+y[1]+z[2]
+ let k
+ if(t>0){k=Math.sqrt(t+1)*2;return [(y[2]-z[1])/k,(z[0]-x[2])/k,(x[1]-y[0])/k,k/4]}
+ if(x[0]>y[1]&&x[0]>z[2]){k=2*Math.sqrt(1+x[0]-y[1]-z[2]);return [k/4,(y[0]+x[1])/k,(z[0]+x[2])/k,(y[2]-z[1])/k]}
+ if(y[1]>z[2]){k=2*Math.sqrt(1+y[1]-x[0]-z[2]);return [(y[0]+x[1])/k,k/4,(z[1]+y[2])/k,(z[0]-x[2])/k]}
+ k=2*Math.sqrt(1+z[2]-x[0]-y[1]);return [(z[0]+x[2])/k,(z[1]+y[2])/k,k/4,(x[1]-y[0])/k]
+}
+function mixSky(a,b,u){
+ const q=qframe(a),r=qframe(b),sign=dot(q,r)+q[3]*r[3]<0?-1:1
+ const m=q.map((x,i)=>mix(x,sign*r[i],u)),v=m.map(x=>x/Math.hypot(...m))
+ return [[1,0,0],[0,1,0],[0,0,-1]].map(x=>add(x,cross(v,add(cross(v,x),x,v[3])),2))
+}
+function driveView(q,p){
+ const b=q.trip
+ if(!b)return p
+ p.transit=true;const u=b.time/b.duration
+ if(!b.dest){
+  const look=bodyVector(b.to),right=unit(cross(look,Math.abs(look[2])>.98?[0,1,0]:[0,0,1]))
+  b.dest=[right,cross(right,look),look]
+ }
+ p.sky=u<.5?mixSky(p.sky,b.dest,smooth(.025,.38,u)):mixSky(b.dest,p.sky,smooth(.66,.975,u))
+ return p
+}

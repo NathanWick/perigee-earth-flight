@@ -1,4 +1,5 @@
-importScripts('physics.js')
+importScripts('physics.js','universe.js')
+let planet=0,paint=[1,1,1]
 let vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
  const blob=await (await fetch(name+'.webp')).blob(),bmp=await createImageBitmap(blob),w=bmp.width,h=bmp.height
@@ -43,6 +44,7 @@ function sampleMask(x,y,offset){
  return mix(mix(mask[i],mask[i+1],m),mix(mask[i+6144],mask[i+6145],m),y-k)|0
 }
 function map(lon,lat){
+ if(planet)return 255<<8
  if(lon>180)lon-=360;if(lon< -180)lon+=360
  let q=Math.min(lon+32,58-lon,72-lat,lat-12)
  if(mask){
@@ -143,6 +145,10 @@ function local(p,weight,left=0,right=W){
     }
     let light=1-Math.exp(-Math.sqrt(d*d+h*h)*fog-d*veil*.00056)
     r=mix(r*shade,167-86*veil,light);g=mix(g*shade,197-94*veil,light);b=mix(b*shade,232-104*veil,light)
+    if(planet){
+     let luminance=.27*r+.6*g+.13*b
+     r=paint[0]*luminance*2.1;g=paint[1]*luminance*2.1;b=paint[2]*luminance*2.1
+    }
     const dr=edge===H?0:1/(edge-end)
     // At long slant ranges retain the exact spherical silhouette.
     let tint=weight===1?1:weight*(1-smooth(110000,270000,d)*smooth(38000,54000,h))
@@ -222,7 +228,7 @@ function orbit(p){
   let edge=horizonY(A,B,K,x)
   let bottom=den<0?Math.min(H,Math.ceil(((-A*B-Math.sqrt(Math.max(0,K*(B*B+den*(1+x*x)))))/den)*f+H*.5)):H
   let horizon=edge*f+H*.5,y=Math.max(0,Math.ceil(horizon)),end=Math.min(H,y)
-  let rim=f*(.012+.011*low)*Math.sqrt(1+x*x)
+  let rim=f*(.012+.011*low)/Math.max(1,h/12000000)*Math.sqrt(1+x*x)
   let sunStrength=Math.max(0,p.light[2]-Math.abs(x*p.light[2]-p.light[0])*1.8)
   for(let j=Math.max(0,(horizon-rim*10)|0);j<end;j++){
    let u=(horizon-j)/rim,z=1/(1+u*1.2),v=z*z
@@ -259,6 +265,15 @@ function orbit(p){
      let air=low*(1-Math.exp(-pt*.000022*8150/h))
      red=mix(red,184,air);green=mix(green,207,air);blue=mix(blue,234,air)
     }
+    if(planet){
+     const u=(px+planet*13)*15,v=py*16
+     let noise=rock(u,v)/255
+     let lum=(.38+.65*pm)*(.45+.85*noise+.31*rock(u*3,v*3)/255)
+     if(planet>=5&&planet<=8)lum=(.46+.58*pm)*(.93+.21*Math.sin(py*2.56+noise*2)+.13*Math.cos(py*1.13))
+     const energy=planet===9?94+184*noise+rock(u*3+p.time*5,v)*.26:0
+     if(planet===9)lum=.41
+     red=lum*255*paint[0]+energy;green=lum*255*paint[1]+energy*.77;blue=lum*255*paint[2]+energy*.44
+    }
     let o=(j*W+i)*4
     a[o]=red;a[o+1]=green;a[o+2]=blue;a[o+3]=255
    }
@@ -275,6 +290,7 @@ function vaporAt(x,y){
  return blend(blend(vapor[row+k],vapor[row+u],t),blend(vapor[v+k],vapor[v+u],t),y-j)
 }
 function atmosphere(p){
+ if(planet&&planet!==11)return
  const h=p.h,near=smooth(260000,75000,h)
  if(!near)return
  const [bias,rain,charge,flash]=p.weather,f=H/p.fov
@@ -332,6 +348,7 @@ function atmosphere(p){
  }
 }
 async function draw(p){
+ planet=kind(p.body);paint=worldRGB(p.body)
  if(W!==p.w || H!==p.hgt){W=p.w;H=p.hgt;surface=new OffscreenCanvas(W,H);ctx=surface.getContext('2d');pixels=ctx.createImageData(W,H)}
  if(shard){
   local(p,1,p.left,p.right)

@@ -28,9 +28,9 @@ occ=np.zeros_like(w)
 for i in (2,5,10,17,28,40,59,80):
  occ+=np.clip(.55+5*(np.roll(w,(-i,i//2),(0,1))-w-.0045*i),0,1)
 light=np.clip(.97-.131*occ,0,1)
-Image.fromarray((np.clip(np.stack([w,light,small+.12],axis=2),0,1)*255).astype('uint8')).save('dist/vapor.webp',quality=95,method=5)
+Image.fromarray((np.clip(np.stack([w,light,small+.12],axis=2),0,1)*255).astype('uint8')).save('public/vapor.webp',quality=95,method=5)
 # Reduced land classification for habitat selection. High resolution coast
 # data remains in the base maps.
 for name,size in [('earth',(2048,1024)),('basin',(1536,1024))]:
- a=Image.open('dist/'+name+'.webp').getchannel('G').resize(size)
- a.point(lambda v:255 if v>=114 else 0).convert('1').save('dist/'+name+'-land.png')
+ a=Image.open('public/'+name+'.webp').getchannel('G').resize(size)
+ a.point(lambda v:255 if v>=114 else 0).convert('1').save('public/'+name+'-land.png')
