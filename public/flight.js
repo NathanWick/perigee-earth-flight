@@ -203,6 +203,7 @@ function draw(){
   }
  }
  alpine.present(fresh,alpha)
+ forge.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha===0)flare(p)
  skyTargets(p)
  if(s.walk)craftOnFoot(p)
@@ -328,7 +329,7 @@ function tick(t){
    const step=Math.min(.12,dt)
    const ahead=12+smooth(16,320,s.v)*58
    const slope=(alpine.height(s,Math.sin(s.yaw)*ahead,Math.cos(s.yaw)*ahead)-alt)/ahead
-   const aim=-Math.atan(slope)*(slope>0?.87:.60)*(1-smooth(.40,1.2,Math.abs(s.tilt)))
+   const aim=forge.enabled?0:-Math.atan(slope)*(slope>0?.87:.60)*(1-smooth(.40,1.2,Math.abs(s.tilt)))
    s.incline=mix(s.incline||0,aim,1-Math.exp(-step*4))
    if(Math.abs(s.incline-aim)<.0005)s.incline=aim
    if(!s.summit&&Math.hypot(x,y-1550)<19){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
@@ -357,13 +358,14 @@ function tick(t){
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
  }
 }
-let shower,rumble,brise,stepNoise,lastStep=-1,lastBird=0
+let noiseBuffer,shower,rumble,brise,stepNoise,lastStep=-1,lastBird=0
 function setAudio(){
  if(!ac){
   ac=new AudioContext();amp=ac.createGain();amp.gain.value=0;amp.connect(ac.destination)
   engine=ac.createOscillator();engine.type='triangle';engine.frequency.value=49;engine.connect(amp);engine.start()
   let size=ac.sampleRate*3,b=ac.createBuffer(1,size,ac.sampleRate),a=b.getChannelData(0)
   for(let i=0;i<size;i++)a[i]=Math.random()*2-1
+  noiseBuffer=b
   let src=ac.createBufferSource();src.buffer=b;src.loop=true;wind=ac.createBiquadFilter();wind.type='lowpass';wind.frequency.value=330;src.connect(wind);wind.connect(amp);src.start()
   function band(frequency){
    const node=ac.createBiquadFilter(),vol=ac.createGain()
@@ -463,6 +465,7 @@ const handlers={KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForwa
 window.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||!started)return
  let k=e.code
+ if(!paused&&!panel&&forge.key(k)){e.preventDefault();return}
  if(k==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
  if(!paused&&panel&&k==='Escape'){openPanel('');return}
  if(!paused&&panel==='atlas'&&k==='Enter'){e.preventDefault();launchDrive(selectedBody);return}
@@ -480,6 +483,7 @@ window.onblur=()=>{keys={};drag=null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused)menu(true)})
 canvas.onpointerdown=e=>{if(panel){openPanel('');return}
  if(paused||s.trip||s.landed&&!firstPerson)return
+ if(forge.pointer(e))return
  if(s.walk&&e.pointerType==='mouse'&&!panel&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
  }

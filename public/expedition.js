@@ -6,6 +6,7 @@ const skyRead=skyPatch.getContext('2d',{willReadFrequently:true})
 function surfaceMode(){
  if(document.pointerLockElement)document.exitPointerLock()
  if(!s.landed||s.trip)return
+ forge.close()
  pendingFlight=null
  keys={};drag=null;joyX=joyY=0
  if(!s.walk){
@@ -176,6 +177,7 @@ function journal(){
  }))
 }
 function openPanel(next){
+ if(next)forge.close()
  if(document.pointerLockElement)document.exitPointerLock()
  panel=next;keys={};drag=null
  $('drawer').hidden=!panel

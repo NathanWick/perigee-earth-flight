@@ -6,7 +6,7 @@ let room='',joined=false,netState='',sequence=0,joinNew=false,previousBits=0
 const names=['Vega','Pioneer','Arc','Skylark','Apollo','Aster','Ceres','Helix','Ibis','Echo','Quest','Tern']
 function callsign(id){return names[parseInt(id.slice(0,2),16)%names.length]+' '+id.slice(2,4).toUpperCase()}
 function snapshot(){
- return [s.body,s.lat,s.lon,s.h,s.yaw,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,s.jump||0,s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+ return [s.body,s.lat,s.lon,s.h,s.yaw,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
 }
 function crewUI(){
  $('host').hidden=!!room;$('online').hidden=!room
@@ -51,7 +51,7 @@ function meet(id){
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join){
- room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0
+ forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0
  netState='Connecting to expedition…';sequence++
  history.replaceState(null,'',location.pathname+'#crew='+key)
  crewUI();syncCrew(sequence)
@@ -60,17 +60,18 @@ function leaveRoom(){
  if(!room)return
  const body=JSON.stringify({room,pilot:pilotId,leave:true})
  fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
- room='';peers.clear();sequence++;journalMask=0;joined=false
+ forge.world('');room='';peers.clear();sequence++;journalMask=0;joined=false
  history.replaceState(null,'',location.pathname);crewUI()
 }
 async function syncCrew(seq){
  if(seq!==sequence||!room)return
  const bits=scanMask&~previousBits
  try{
-  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room,pilot:pilotId,state:snapshot(),seen:bits}),signal:AbortSignal.timeout(5500)})
+  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room,pilot:pilotId,state:snapshot(),seen:bits,...forge.payload()}),signal:AbortSignal.timeout(5500)})
   if(!res.ok)throw Error('Room unavailable')
   const data=await res.json()
   if(seq!==sequence)return
+  forge.receive(data)
   const now=performance.now(),ids=new Set()
   for(const item of data.peers){
    const a=item.state,id=item.id,old=peers.get(id)
@@ -99,7 +100,7 @@ async function syncCrew(seq){
   netState='Connection lost. Reconnecting…';joined=false
  }
  crewUI()
- setTimeout(()=>syncCrew(seq),joined?(document.hidden?2400:peers.size?230:850):2400)
+ setTimeout(()=>syncCrew(seq),joined?(forge.queued()?55:document.hidden?2400:peers.size?230:850):2400)
 }
 function crewVector(p,peer){
  const {a,from,at}=peer

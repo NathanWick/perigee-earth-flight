@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import worker from '../dist/server/index.js'
 const db=new DatabaseSync(':memory:')
 db.exec(read('drizzle/0000_expeditions.sql','utf8'))
+db.exec(read('drizzle/0001_terrain.sql','utf8'))
+db.exec(read('drizzle/0002_terrain_time.sql','utf8'))
 const env={DB:{
  prepare(q){return {bind(...params){let st=db.prepare(q);return {run(){return {results:st.all(...params)}}}}}},
  batch(list){return list.map(q=>q.run())}
@@ -28,3 +30,14 @@ assert.equal((await go('c'.repeat(32),.6,0,{room:'2'.repeat(32)})).peers.length,
 await go(bob,0,0,{leave:true})
 assert.equal((await go(alice,.45,0)).peers.length,0)
 console.log('Worker /, assets, online join, bidirectional movement, survey merge, room isolation and leave passed')
+
+const op=['4'.repeat(32),3,7,0,2],blast=['5'.repeat(32),4,9,0,8],undo=['6'.repeat(32),blast[0]]
+const put=(author,edits=[],after=0,r=room)=>go(author,.4,0,{room:r,edits,author,after})
+const first=await put(alice,[op])
+assert.deepEqual(first.edits,[op])
+assert.deepEqual((await put(alice,[op])).edits,[op])
+assert.deepEqual((await put(bob,[blast],first.cursor)).edits,[blast])
+assert.deepEqual((await put(alice,[undo])).reject,[undo[0]])
+assert.deepEqual((await put(bob,[undo])).edits,[op,blast,undo])
+assert.deepEqual((await put(alice,[],0,'b'.repeat(32))).edits,[])
+console.log('Terrain replay, idempotence, room isolation, delta sync and undo passed')

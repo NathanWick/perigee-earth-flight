@@ -1,12 +1,11 @@
-// Ephemeral rooms. Only a random room identifier and a bounded game snapshot
-// are exchanged. No device, account, or profile data goes into multiplayer.
+// Pilot snapshots expire. Edits are replayed in server order within the room.
 const key=/^[a-f0-9]{32}$/
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 export async function sync(req,db,now=Date.now()){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return response({},405)
  if(req.headers.get('sec-fetch-site')==='cross-site')return response({},403)
  const raw=await req.text()
- if(raw.length>1600)return response({},413)
+ if(raw.length>3900)return response({},413)
  let msg
  try{msg=JSON.parse(raw)}catch{return response({},400)}
  if(!msg||!key.test(msg.room)||!key.test(msg.pilot))return response({},400)
@@ -24,7 +23,32 @@ export async function sync(req,db,now=Date.now()){
  ]
  if(seen)actions.push(sql('INSERT INTO surveys(room,sightings,stamp) VALUES(?,?,?) ON CONFLICT(room) DO UPDATE SET sightings=surveys.sightings|excluded.sightings,stamp=excluded.stamp',room,seen,now))
  actions.push(sql('SELECT sightings FROM surveys WHERE room=? AND stamp>?',room,now-86400000))
+ const survey=actions.length-1
+ const {after,author,edits=[]}=msg
+ if(after!==undefined){
+  if(!Number.isSafeInteger(after)||after<0||!key.test(author)||!Array.isArray(edits)||edits.length>24)return response({},400)
+  for(const edit of edits){
+   if(!Array.isArray(edit)||!key.test(edit[0]))return response({},400)
+   const [id,x,y,z,m]=edit
+   if(edit.length===2&&key.test(x)){
+    actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost) SELECT ?,?,?,?,0 WHERE EXISTS(SELECT 1 FROM terrain WHERE room=? AND author=? AND token=?) AND (SELECT count(*) FROM terrain WHERE room=?)<8192",room,author,id,JSON.stringify(edit),room,author,x,room))
+   }else{
+    if(edit.length!==5||![x,y,z].every(Number.isSafeInteger)||Math.abs(x)>16000000||Math.abs(y)>16000000||z< -1500||z>4000||![0,1,2,3,4,5,8].includes(m))return response({},400)
+    const cost=m===8?69:1
+    actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) SELECT ?,?,?,?,?,? WHERE (SELECT COALESCE(sum(cost),0) FROM terrain WHERE room=?)<=? AND (SELECT count(*) FROM terrain WHERE room=?)<8192",room,author,id,JSON.stringify(edit),cost,now,room,65536-cost,room))
+   }
+  }
+  actions.push(sql("SELECT seq,op,stamp FROM terrain WHERE room=? AND seq>? ORDER BY seq LIMIT 512",room,after))
+  if(edits.length)actions.push(sql("SELECT token FROM terrain WHERE room=? AND token IN ("+edits.map(()=>"?").join(",")+")",room,...edits.map(e=>e[0])))
+ }
  const result=await db.batch(actions)
+ const patch={}
+ if(after!==undefined){
+  const events=result[survey+1+edits.length].results
+  patch.edits=events.map(e=>JSON.parse(e.op));patch.cursor=events.at(-1)?.seq??after
+  patch.recent=events.filter(e=>e.stamp>=now-1800).map(e=>JSON.parse(e.op)[0])
+  patch.reject=edits.length?edits.map(e=>e[0]).filter(id=>!result.at(-1).results.some(e=>e.token===id)):[]
+ }
  if(Math.random()<.01)await db.batch([sql('DELETE FROM pilots WHERE stamp<?',now-60000),sql('DELETE FROM surveys WHERE stamp<?',now-86400000)])
- return response({now,peers:result[1].results.filter(p=>p.pilot!==pilot).map(p=>({id:p.pilot,age:now-p.stamp,state:JSON.parse(p.state)})),seen:result.at(-1).results[0]?.sightings||0})
+ return response({now,peers:result[1].results.filter(p=>p.pilot!==pilot).map(p=>({id:p.pilot,age:now-p.stamp,state:JSON.parse(p.state)})),seen:result[survey].results[0]?.sightings||0,...patch})
 }

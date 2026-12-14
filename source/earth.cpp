@@ -87,10 +87,10 @@ API(prepare) void prepare(){
 API(bake) void bake(){
  for(int j=0;j<DIM;j++)for(int i=0;i<DIM;i++){
   float z=raw(i,j),a=(raw(i+1,j)-raw(i-1,j))*.125f,b=(raw(i,j+1)-raw(i,j-1))*.125f;
-  V n=norm({-a,-b,1});float k=sat(dot(n,V{-.83f,-.28f,.48f}));
+  V n=norm({-a,-b,1});float k=sat(dot(n,V{-.70f,.39f,.59f}));
   float shade=1;
   for(int d=3;d<160;d+=1+d/3)
-   shade=mn(shade,sm(-22,11,z+2.3f*d-raw(i-d,j-d/3)));
+   shade=mn(shade,sm(-22,11,z+3.37f*d-raw(i-d,j+d/2)));
   float g=rand1(seed(i,j));
   float snow=sm(320,423,z+65*noise(i*.0625f,j*.0625f)+74*g-(1-n.z)*277);
   V col=mix(rgb(0x383e54),rgb(0x9f927a),k)*(.77f+.42f*g);
@@ -118,12 +118,13 @@ float land(float x,float y){
  B* src=shore+(local?2097152:0)+row*width;
  return sm(80,181,mix(mix(src[lo],src[hi],p),mix(src[lo+width],src[hi+width],p),q));
 }
-API(elevation) float elevation(float x,float y){
+float terrainZ(float x,float y){
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
  float surface=sample(x,y)+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
  return soil==1?surface:mix(.12f*sin1(x*.48f+y*.74f)+.052f*cos1(x*.8f-y*1.42f),surface,soil);
 }
+#include "blocks.h"
 constexpr int CAP=1000000,PIX=1600*1000;
 struct Vert{V p;U c;};
 struct Hull{short x,y,z;signed char nx,ny,nz;B gear,unused[2],r,g,b,a;};
@@ -141,7 +142,7 @@ API(triangles) int triangles(){return count/3;}
 V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu;U seen;
-V sun={-.70f,-.39f,.59f},haze;
+V sun={-.70f,.39f,.59f},haze;
 float fog(float d){float q=d*(.000237f+.0005f*wet);return 1-(1-sm(3600,9000,d))/(1+q+q*q);}
 V light(V color,float k){
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
@@ -174,7 +175,8 @@ void tri(V a,V b,V c,U x,U y,U z){
     mx(a.y+a.z*viewScale,mx(b.y+b.z*viewScale,c.y+c.z*viewScale))<0)return;
  emit(a,b,c,x,y,z);
 }
-void face(V a,V b,V c,U color){tri(toCam(a),toCam(b),toCam(c),color,color,color);}
+#include "sun.h"
+void face(V a,V b,V c,U color){if(shadowPass){castFace(a,b,c);return;}tri(toCam(a),toCam(b),toCam(c),color,color,color);}
 struct Grid{V p;V col;V local;};
 constexpr int N=36;
 Grid grid[2*N+1][2*N+1];
@@ -198,7 +200,7 @@ float groundAt(float x,float y){
    if(p>=-.001f&&q>=-.001f&&p+q<=1.001f)return a.z+p*edge.z+q*ad.z;
   }
  }
- return elevation(x,y);
+ return terrainZ(x,y);
 }
 float forest(float x,float y){
  return sat(.21f+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
@@ -246,7 +248,7 @@ void terrain(){
    float factor=sm(N-12,N-2,dist);
    x-=(i&1)*step*factor;y-=(j&1)*step*factor;
    float d=root(sq(x-X)+sq(y-Y));
-   float z=elevation(x,y);
+   float z=terrainZ(x,y);
    V a={x,y,z-d*d/12742000};
    auto &p=grid[j+N][i+N];
    lattice[level][j+N][i+N]=a;
@@ -265,6 +267,7 @@ void terrain(){
   px=cx;py=cy;
  }
 }
+#include "masonry.h"
 V axisX={1,0,0},axisY={0,1,0},origin,axisZ={0,0,1};
 float fade=0,detail=1;
 void space(V p,float heading,float k,float d){
@@ -307,7 +310,7 @@ void oval(V a,V size,V col,int n=7){
  }
 }
 void contact(float x,float y,float w,float len,float d,float z,V col){
- if(d>92||h>45)return;
+ if(shadowPass||d>92||h>45)return;
  V c={x,y,z+.034f};
  V a={x+w,y,elevation(x+w,y)+.025f};
  U dark=pack(mix(col,haze,fade));
@@ -321,8 +324,10 @@ void pine(float x,float y,float ht,U id){
  float d2=sq(x-X)+sq(y-Y);
  if(d2>2240*2240)return;
  float d=root(d2),z=sample(x,y);
- if(!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
- z=groundAt(x,y);
+ if(!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
+ if(modified(fl(x),fl(y)))return;
+ z=shadowPass?terrainZ(x,y):groundAt(x,y);
+ if(shadowPass)d=15;
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
  float outer=sm(2240,1470,d)*sm(1780,710,h);
@@ -406,6 +411,7 @@ bool firAt(int i,int j,Fir &p){
 // Swept collision circle. Preserve the tangent component around the trunk.
 API(slide) void slide(float x,float y,float dx,float dy){
  auto avoid=[&](Fir p){
+  if(modified(fl(p.x),fl(p.y)))return;
   float a=x-p.x,b=y-p.y,r=.31f+.021f*p.h;
   float along=a*dx+b*dy;if(along>=0)return;
   float t=sat(-along/mx(.0000001f,dx*dx+dy*dy));
@@ -442,7 +448,7 @@ void flora(){
   U id=seed(i,j);
   float x=(i+rand1(id+1))*.5f,y=(j+rand1(id+2))*.5f;
   float d2=sq(x-X)+sq(y-Y);
-  if(d2>366)continue;
+  if(d2>366||modified(fl(x),fl(y)))continue;
   float z=elevation(x,y);
   if(!visible({x,y,z},.7f))continue;
   float w=sm(.1f,.35f,land(x,y))*sm(366,67,d2)*sm(535,260,z)*sm(36,13,h);
@@ -474,7 +480,7 @@ void flora(){
  for(int j=ry-16;j<=ry+16;j++)for(int i=rx-16;i<=rx+16;i++){
   U id=seed(i,j);float x=(i+rand1(id))*9,y=(j+rand1(id+1))*9;
   float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
-  if(d>78||!visible({x,y,z},2)||x*x+y*y<510)continue;
+  if(d>78||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
   float k=sm(.04f,.25f,land(x,y))*sm(36,14,h)*sm(78,46,d)*(.25f+1.3f*sq(rand1(id+3)));
   if(k<.005f)continue;
   space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
@@ -631,7 +637,7 @@ void fauna(){
 }
 void spaceship(float x,float y,float z,float a,bool chase=false){
  float d=root(sq(x-X)+sq(y-Y));
- if(d>1600||!visible({x,y,z},12))return;
+ if(d>1600||(!shadowPass&&!visible({x,y,z},12)))return;
  V r=norm({cos1(a),-sin1(a),0}),f={-r.y,r.x,0},u={0,0,1};
  V base={x,y,z+.056f};
  if(chase){
@@ -649,13 +655,14 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
    Hull &v=craft[i+j];
    V p=base+(r*(v.x*mix(.72f,1,extend))+f*v.y+u*(v.z*extend))*(.00025f*sm(1600,1300,d));
    V n=(r*v.nx+f*v.ny+u*v.nz)*(1/127.f);
-   pts[j]=toCam(p);
+   pts[j]=shadowPass?p:toCam(p);
    float k=sat(dot(n,sun)*.65f+.34f+n.z*.27f);
    V col=V{float(v.r),float(v.g),float(v.b)};
    if(v.b>v.r&&v.a>0)col=mix(V{14,64,86},V{114,238,255},chase?sm(6,16,h):0);
    col=light(col,k)+V{31,50,74}*sq(1-ab(dot(n,norm(eye-p))));
    colors[j]=pack(mix(col,haze,fade));
   }
+  if(shadowPass){castFace(pts[0],pts[1],pts[2]);continue;}
   tri(pts[0],pts[1],pts[2],colors[0],colors[1],colors[2]);
  }
 }
@@ -686,7 +693,7 @@ void explorers(){
 }
 V skyAt(float x,float y){
  V d=norm(front+right*x+up*y);
- float t=mx(.005f,d.z),day=sat(dot(d,V{-.48f,.78f,.415f})),glow=sq(sq(sq(day)));
+ float t=mx(.005f,d.z),day=sat(dot(d,norm(sun))),glow=sq(sq(sq(day)));
  V sky=mix(rgb(0xf5fbff),rgb(0x1876c0),sm(-.12f,.65f,t));
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
  float u=d.x*1.82f/t+X*.0005f-T*.006f,v=d.y*1.82f/t+Y*.0005f-T*.003f;
@@ -698,7 +705,8 @@ V skyAt(float x,float y){
  sky=mix(sky,rgb(0x627386),wet*.86f);
  return mix(haze,sky,sm(-.041f,.175f,d.z));
 }
-int landStart,landEnd;
+int landStart,landEnd,blockEnd;
+API(blockEnd) int blockStop(){return blockEnd;}
 void sky(){
  int nx=126,ny=78;
  Grid row[141]={},prev={};
@@ -726,37 +734,26 @@ Point project(Vert a){
 float incr[PIX];
 U cached[PIX],sward[1024*1024];
 API(grass) U* grass(){return sward;}
-B shade[512*512];
-API(shadows) B* shadows(){return shade;}
-void cast(int first,int last,int skipStart,int skipEnd){
- for(int i=0;i<512*512;i++)shade[i]=0;
- if(h>50)return;
- // Orthographic sun projection. Use the mesh triangles themselves so the
- // branches, gear and antlers all cast shadows at the same angle.
- for(int i=first;i<last;i+=3){
-  if(i>=skipStart&&i<skipEnd)continue;
-  V a=verts[i].p;
-  if(a.z>68)continue;
-  V q[3];
-  for(int j=0;j<3;j++){
-   V p=verts[i+j].p;
-   V r=right*p.x+up*p.y+front*p.z;
-   q[j]={256+7*(r.x+1.18f*(r.z+h)),256+7*(r.y+.67f*(r.z+h)),0};
-  }
-  if(q[0].y>q[1].y){V v=q[0];q[0]=q[1];q[1]=v;}
-  if(q[1].y>q[2].y){V v=q[2];q[2]=q[1];q[1]=v;}
-  if(q[0].y>q[1].y){V v=q[0];q[0]=q[1];q[1]=v;}
-  if(q[0].y>511||q[2].y<0||q[0].y==q[2].y)continue;
-  for(int j=0;j<2;j++){
-   V u=q[j],v=q[j+1];if(v.y==u.y)continue;
-   int start=mx(0,fl(u.y+.5f)),end=mn(512,fl(v.y+.5f));
-   for(int y=start;y<end;y++){
-    float x1=mix(u.x,v.x,(y+.5f-u.y)/(v.y-u.y)),x2=mix(q[0].x,q[2].x,(y+.5f-q[0].y)/(q[2].y-q[0].y));
-    int l=mx(0,fl(mn(x1,x2))),r=mn(512,mx(x1,x2)+1);
-    for(int k=l;k<r;k++)shade[y*512+k]=255;
-   }
-  }
+void drawShip(){
+ if(params[16]==2)spaceship(X,Y,Z,0,true);
+ else if(params[16]>0)spaceship(X+params[17],Y+params[18],elevation(X+params[17],Y+params[18])+1.81f,params[19]);
+}
+void cast(){
+ lightX=params[125]=fl((X-Z*sun.x/sun.z)*6)-256;
+ lightY=params[126]=fl((Y-Z*sun.y/sun.z)*6)-256;
+ for(int i=0;i<512*512;i++)shade[i]=-10000;
+ if(h>64)return;
+ shadowPass=true;
+ for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++){
+  Fir p=trees[i];if(sq(p.x-X)+sq(p.y-Y)<12100)pine(p.x,p.y,p.h,hash(i*991));
  }
+ int cx=fl(X/19),cy=fl(Y/19);
+ for(int j=cy-6;j<=cy+6;j++)for(int i=cx-6;i<=cx+6;i++){
+  Fir p;if(firAt(i,j,p))pine(p.x,p.y,p.h,seed(i,j));
+ }
+ masonry();
+ if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
+ shadowPass=false;
 }
 void raster(int start,int end){
  for(int v=start;v<end;v+=3){
@@ -787,11 +784,16 @@ void raster(int start,int end){
     int k=j*W+x;
     for(;x<last;x++,k++,col=col+dx,z+=dz){
      if(z<=depth[k])continue;
-     depth[k]=z;
+
      V paint=col;
-     if(v>=landStart&&v<landEnd&&z>.00023f){
+     if(v>=landStart&&v<blockEnd&&z>.00023f){
       float dist=1/z;
       V loc=eye+(front+right*((x+.5f-W*.5f)/fov)+up*((H*.5f-j-.5f)/fov))*dist;
+      if(v<landEnd){
+      if(used){
+       int a=int(fl(loc.x))-int(fl(X))+256,b=int(fl(loc.y))-int(fl(Y))+256;
+       if(U(a)<512&&U(b)<512&&cuts[a+512*b])continue;
+      }
       if(loc.z>145){
        float u=loc.x*.25f,v=loc.y*.25f;
        int i=fl(u),j=fl(v);
@@ -805,51 +807,48 @@ void raster(int start,int end){
       float detail=(sward[(ix&1023)+((iy&1023)<<10)]&255)-110.f;
       float strength=sm(76,7,dist);
       paint=paint*(1+detail*.0035f*strength);
-      int sx=256+(loc.x-X)*7,sy=256+(loc.y-Y)*7;
-      if(U(sx)<511&&U(sy)<511){
-       int o=sx+sy*512;
-       float d=sm(36,26,dist)*(shade[o]+shade[o+1]+shade[o+512]+shade[o+513])*.00098f;
-       paint=paint*V{1-.62f*d,1-.5f*d,1-.30f*d};
       }
+      }
+      if(dist<64){
+       float d=occlusion(loc,dist)*(v>=landEnd?.68f:1.f);
+       paint=paint*V{1-.59f*d,1-.49f*d,1-.32f*d};
       }
      }
+     depth[k]=z;
      image[k]=pack(paint);
     }
    }
   }
  }
 }
-float key[22];bool stored;
+float key[22];
 API(render) int render(int width,int height,int hardware,int hullCount){
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
  X=params[0];Y=params[1];h=params[2];T=params[3];wet=params[4];cloud=params[5];
- Z=elevation(X,Y)+h;
+ Z=(params[20]?params[21]:elevation(X,Y))+h;
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet);
- bool reuse=stored&&!gpu&&params[16]!=2&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
+ bool reuse=Z==params[123]&&stored&&!gpu&&params[16]!=2&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
  if(reuse){
   for(int i=0;i<W*H;i++){image[i]=cached[i];depth[i]=incr[i];}
  }else{
-  sky();landStart=count;terrain();landEnd=count;
+  params[123]=Z;sky();landStart=count;terrain();landEnd=count;
+  masonry();blockEnd=count;
   if(h<1780)forestScene();
-  int treesEnd=count;
   if(h<36)flora();
-  int plantsEnd=count;
-  if(params[16]==2)spaceship(X,Y,Z,0,true);
-  else if(params[16]>0)spaceship(X+params[17],Y+params[18],elevation(X+params[17],Y+params[18])+1.81f,params[19]);
-  cast(landEnd,count,treesEnd,plantsEnd);
+  drawShip();cast();
   if(!gpu){
    for(int i=0;i<W*H;i++){depth[i]=0;image[i]=pack(haze);}
    raster(0,count);
    for(int i=0;i<W*H;i++){cached[i]=image[i];incr[i]=depth[i];}
    for(int i=0;i<20;i++)key[i]=params[i];key[20]=W;key[21]=H;
-   count=0;landEnd=0;stored=true;
+   count=0;landEnd=blockEnd=0;stored=true;
   }
  }
  if(h<210)fauna();
- explorers();
+ explorers();rubble();
  if(!gpu)raster(0,count);
  return seen;
 }

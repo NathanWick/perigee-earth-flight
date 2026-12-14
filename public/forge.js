@@ -1,0 +1,289 @@
+// Earth workshop. Every action uses absolute metre cells in the same
+// east/north/up frame as the surface renderer.
+const forge=(()=>{
+ const uuid=()=>crypto.randomUUID().replaceAll('-','')
+ let memoryOK=true
+ function read(k,def){try{return JSON.parse(localStorage.getItem('pg10:'+k))??def}catch{return def}}
+ function save(k,v){try{localStorage.setItem('pg10:'+k,JSON.stringify(v))}catch{memoryOK=false}}
+ const author=read('author',uuid());save('author',author)
+ let m,enabled=false,tool=0,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false,hold=null
+ let dust=[],flash=null,aim=null,chips
+ const names=['Turf','Stone','Wood','Brick','Alloy','TNT']
+ const paints=['#90c557','#a5b2c4','#dda669','#db7256','#55dacf','#ff5736']
+ function update(){
+  if(!m)return
+  const removed=new Set(),combined=shared?[...log,...pending]:log
+  for(const op of combined)if(op.length===2)removed.add(op[1])
+  const list=combined.filter(e=>e.length===5&&!removed.has(e[0]))
+  if(rendered.length>list.length||rendered.some((e,i)=>e[0]!==list[i][0])){
+   m.resetWorld();rendered=[]
+  }
+  for(let i=rendered.length;i<list.length;i++)m.edit(...list[i].slice(1))
+  rendered=list
+  if(s.walk&&s.body===0&&m.size())settle(s)
+  if(!m.size())s.feet=undefined
+ }
+ function world(id,copy=false){
+  shared=id;cursor=0;more=false;hold=null;dust=[];flash=null
+  owned=new Set(read('mine'+id,[]))
+  log=id?[]:read('solo',[])
+  pending=id?read('queue'+id,[]):[]
+  if(copy){
+   pending=rendered.map(e=>[uuid(),...e.slice(1)])
+   for(const op of pending)owned.add(op[0])
+   save('mine'+id,[...owned]);save('queue'+id,pending)
+  }
+  s.feet=undefined
+  update()
+ }
+ function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);update()}
+ function payload(){return {after:cursor,author,edits:pending.slice(0,24)}}
+ function receive(data){
+  if(!data.edits)return
+  more=data.edits.length===512
+  if(!data.edits.length&&!data.reject.length)return
+  const ack=new Set(data.reject)
+  for(const op of data.edits){
+   ack.add(op[0]);log.push(op)
+   if(m&&op[4]===8&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.walk&&s.body===0)burst(op)
+  }
+  if(data.reject.length)notify('Edit declined · Check world capacity or undo ownership')
+  cursor=data.cursor;pending=pending.filter(e=>!ack.has(e[0]))
+  save('queue'+shared,pending);update()
+ }
+ function submit(op){
+  if(shared){
+   owned.add(op[0]);pending.push(op)
+   save('mine'+shared,[...owned]);save('queue'+shared,pending)
+  }else{
+   log.push(op);save('solo',log)
+  }
+  update()
+ }
+ function undo(){
+  hold=null
+  const op=rendered.findLast(e=>!shared||owned.has(e[0]))
+  if(!op)return notify('No edits to undo')
+  dust=[];flash=null
+  if(shared)submit([uuid(),op[0]])
+  else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
+  notify(op[4]===8?'Blast undone':'Edit undone')
+ }
+ function offset(q){
+  if(!q.walk||!m||q.body!==0||!Number.isFinite(q.feet))return 0
+  return q.feet-m.elevation(...alpine.local(q))
+ }
+ function settle(q){
+  const [x,y]=alpine.local(q),prev=q.feet??m.elevation(x,y)
+  let floor=m.footing(x,y,prev+.05)
+  if(m.ceiling(x,y,floor)<floor+1.8)floor=m.elevation(x,y)
+  if(prev>floor+.1&&m.modified(Math.floor(x),Math.floor(y)))q.jump+=prev-floor
+  q.feet=floor
+  const clearance=m.ceiling(x,y,floor)-floor-1.78
+  if(q.jump>clearance){q.jump=Math.max(0,clearance);q.jv=Math.min(0,q.jv)}
+ }
+ // Each collision step is shorter than half a cell even at super sprint.
+ function move(q,dx,dy){
+  let [x,y]=alpine.local(q)
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.37))
+  const cut=(a,b)=>m.modified(Math.floor(a),Math.floor(b))
+  let near=cut(x,y)
+  for(let i=1;!near&&i<=n;i++)near=cut(x+i*dx/n,y+i*dy/n)
+  if(!near)return false
+  let feet=q.feet,ex=0,ny=0
+  function step(u,v){
+   let a=x+u,b=y+v
+   const modified=cut(a,b),edge=modified||cut(x,y)
+   const floor=m.footing(a,b,feet+q.jump+1.025)
+   if(edge&&(floor>feet+q.jump+1.03||m.ceiling(a,b,floor)<Math.max(floor,feet+q.jump)+1.78))return false
+   if(edge&&floor!==feet){
+    q.jump=Math.max(0,q.jump+feet-floor)
+    if(q.jump===0)q.jv=0
+   }
+   x=a;y=b;feet=floor;ex+=u;ny+=v
+   return true
+  }
+  for(let i=0;i<n;i++){
+   if(!step(dx/n,dy/n)){if(dx)step(dx/n,0);if(dy)step(0,dy/n)}
+  }
+  displace(q,ex,ny);q.feet=feet
+  return true
+ }
+ function target(p){
+  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+  const dir=p.basis[2],pos=[x+1e-5,y+1e-5,z],cell=pos.map(Math.floor)
+  const step=dir.map(Math.sign),delta=dir.map(d=>d?Math.abs(1/d):Infinity)
+  const next=dir.map((d,i)=>d?(cell[i]+(d>0?1:0)-pos[i])/d:Infinity)
+  for(let i=0;i<48;i++){
+   const a=next.indexOf(Math.min(...next)),d=next[a]
+   if(d>22)return null
+   const add=cell.slice()
+   cell[a]+=step[a];next[a]+=delta[a]
+   if(m.solidAt(...cell))return {hit:cell,add,d,axis:a,side:step[a]}
+  }
+  return null
+ }
+ function sound(blast){
+  if(!audio||!ac||!noiseBuffer)return
+  const t=ac.currentTime,g=ac.createGain(),f=ac.createBiquadFilter(),n=ac.createBufferSource()
+  n.buffer=noiseBuffer;f.type='lowpass';f.frequency.value=blast?1150:2300
+  f.frequency.exponentialRampToValueAtTime(85,t+(blast?.72:.10))
+  g.gain.setValueAtTime(blast?.82:.17,t)
+  g.gain.exponentialRampToValueAtTime(.001,t+(blast?1.1:.16))
+  n.connect(f);f.connect(g);g.connect(ac.destination);n.start();n.stop(t+1.2)
+ }
+ function burst(op){
+  const [,x,y,z,k]=op,[a,b]=alpine.local(s),boom=k===8
+  if(Math.hypot(x-a,y-b)>52)return
+  sound(boom)
+  if(boom)flash={x:x+.5,y:y+.5,z:z+.8,t:s.time}
+  for(let i=0;i<(boom?92:10);i++){
+   const angle=TAU*Math.random(),v=(boom?11:2.8)*Math.random()
+   dust.push({x:x+.5,y:y+.5,z:z+.8,dx:Math.cos(angle)*v,dy:Math.sin(angle)*v,dz:(boom?13:4)*Math.random()+1,t:s.time,scale:boom?.08+.21*Math.random():.07,col:boom&&i%5===0?2:i%3===0?1:0})
+  }
+  dust=dust.slice(-190)
+ }
+ function apply(dig=false){
+  if(!enabled||paused||panel||!s.walk||s.body!==0)return
+  const a=target(view(s))
+  if(!a){hold=null;return notify('Aim at a surface within 22 m')}
+  const k=dig?0:tool===5?8:tool+1
+  const [x,y,z]=k===0||k===8?a.hit:a.add,[px,py]=alpine.local(s)
+  const feet=alpine.height(s)+s.jump
+  if(k>0&&k!==8&&px>x-.22&&px<x+1.22&&py>y-.22&&py<y+1.22&&feet<z+1&&feet+1.8>z){
+   hold=null;return notify('Step back to build here')
+  }
+  if(log.length+pending.length>=8191||m.size()>65460){hold=null;return notify('World capacity reached')}
+  const op=[uuid(),x,y,z,k]
+  // Reject empty or out-of-range operations before sending them to the crew.
+  if(!m.edit(x,y,z,k)){hold=null;return notify('Build or dig limit reached')}
+  submit(op)
+  if(k===0||k===8)burst(op);else sound(false)
+ }
+ function paintEffects(p){
+  if(!flash&&!dust.length)return
+  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+  ctx.save()
+  if(flash){
+   const t=s.time-flash.t,pt=pointInView(p,flash.x-x,flash.y-y,flash.z-z)
+   if(t>.46||t<0)flash=null
+   else if(pt){
+    const [u,v,r]=pt
+    ctx.globalCompositeOperation='lighter'
+    ctx.globalAlpha=1-t/.46
+    const glow=ctx.createRadialGradient(u,v,0,u,v,r*(2.3+t*10))
+    glow.addColorStop(0,'#fff1ac');glow.addColorStop(.34,'#ff7931c0');glow.addColorStop(1,'#fc401000')
+    ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='source-over'
+   }
+  }
+  ctx.restore()
+ }
+ function fragments(p){
+  let count=0
+  dust=dust.filter(b=>{
+   const t=p.time-b.t
+   if(t<0||t>1.5)return false
+   const u=b.x+b.dx*t,v=b.y+b.dy*t,h=b.z+b.dz*t-10*t*t
+   if(t>.2&&h<m.elevation(u,v))return false
+   chips.set([u,v,h,b.scale*smooth(1.5,.70,t),t*6+b.dx,b.col],count++*6)
+   return true
+  })
+  return count
+ }
+ function outline(p,a){
+  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+  const [i,j,k]=a.hit,pts=[]
+  for(let n=0;n<8;n++)pts.push(pointInView(p,i+(n&1)-x,j+((n>>1)&1)-y,k+((n>>2)&1)-z))
+  const color=tool===5?'#ff954b':'#98f6ff'
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=1.7*dpr;ctx.shadowBlur=5;ctx.shadowColor='#092432'
+  const face=[[0,2,6,4],[0,1,5,4],[0,1,3,2]][a.axis]
+  const front=face.map(n=>pts[n+(a.side<0?1<<a.axis:0)])
+  if(front.every(Boolean)){
+   ctx.beginPath();for(const q of front)ctx.lineTo(q[0],q[1]);ctx.closePath()
+   ctx.fillStyle=color+'3b';ctx.fill();ctx.stroke()
+  }
+  if(tool===5){
+   ctx.setLineDash([5*dpr,5*dpr]);ctx.beginPath()
+   let start=true
+   for(let n=0;n<=64;n++){
+    const t=TAU*n/64,u=i+.5+4.9*Math.cos(t),v=j+.5+4.9*Math.sin(t)
+    const pt=pointInView(p,u-x,v-y,m.elevation(u,v)+.06-z)
+    if(pt){if(start)ctx.moveTo(pt[0],pt[1]);else ctx.lineTo(pt[0],pt[1]);start=false}else start=true
+   }
+   ctx.stroke()
+  }
+  ctx.restore()
+ }
+ function select(index){
+  tool=index;hold=null
+  for(let i=0;i<6;i++)$('materials').children[i].setAttribute('aria-pressed',String(i===tool))
+  $('applyEdit').firstChild.nodeValue=tool===5?'Blast ':'Place '
+ }
+ const allowed=()=>s.walk&&s.body===0&&!s.trip
+ function close(){
+  enabled=false;hold=null
+  document.body.classList.remove('editing');$('workbench').hidden=true
+ }
+ function open(){
+  if(!allowed())return
+  if(panel)openPanel('')
+  enabled=true;s.tilt=Math.max(.32,s.tilt);s.incline=0
+  document.body.classList.add('editing');$('workbench').hidden=false;select(tool)
+ }
+ function key(k){
+  if(!allowed())return false
+  if(k==='KeyG'){enabled?close():open();return true}
+  if(/^Digit[1-6]$/.test(k)){if(!enabled)open();select(+k.slice(-1)-1);return true}
+  if(!enabled)return false
+  if(k==='KeyZ')undo()
+  else if(k==='KeyR'||k==='KeyX')apply(k==='KeyX')
+  else if(k==='Escape')close()
+  else return false
+  return true
+ }
+ function pointer(e){
+  if(!enabled||e.pointerType!=='mouse')return false
+  if(document.pointerLockElement!==canvas){
+   if(e.button===2){apply(true);return true}
+   const x=e.clientX,y=e.clientY
+   window.addEventListener('pointerup',up=>{
+    if(Math.hypot(up.clientX-x,up.clientY-y)<6)apply(false)
+   },{once:true})
+   return false
+  }
+  if(e.button===0||e.button===2){
+   if(tool!==5||e.button===2)hold={dig:e.button===2,next:s.time+.37}
+   apply(e.button===2)
+  }
+  return true
+ }
+ function draw(p){
+  $('terraform').hidden=!allowed()
+  if(!allowed()){if(enabled)close();flash=null;dust=[];return}
+  paintEffects(p)
+  if(!enabled)return
+  if(hold&&s.time>=hold.next){hold.next=s.time+.18;apply(hold.dig)}
+  aim=target(p)
+  if(aim)outline(p,aim)
+  ctx.save();ctx.fillStyle='#fff';ctx.strokeStyle='#082033a0';ctx.lineWidth=dpr*2;ctx.beginPath()
+  ctx.arc(W/2,H/2,2.6*dpr,0,TAU);ctx.stroke();ctx.fill();ctx.restore()
+  const label=aim?names[tool]+' · '+aim.d.toFixed(1)+' m'+(tool===5?' · 5 m radius':''):'Aim closer · 22 m max'
+  const status=!memoryOK?'Session only':shared?(pending.length?'Saving…':more?'Syncing…':joined?'Crew saved':'Connecting…'):'Local save'
+  if($('targetInfo').textContent!==label)$('targetInfo').textContent=label
+  if($('saved').textContent!==status)$('saved').textContent=status
+ }
+ names.forEach((name,i)=>{
+  const b=document.createElement('button')
+  b.title=name+' ('+(i+1)+')'
+  b.innerHTML='<small>'+(i+1)+'</small><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="'+paints[i]+'" d="M18 1 35 10v18l-17 9-17-9V10z"/><path fill="#fff4" d="M1 10 18 1l17 9-17 9z"/><path fill="#00112255" d="M18 19l17-9v18l-17 9z"/>'+(i===5?'<path fill="#fff1d2" d="M1 16l17 9 17-9v6l-17 9-17-9z"/>':'')+'</svg>'+name
+  b.onclick=()=>select(i);$('materials').append(b)
+ })
+ $('terraform').onclick=open;$('dig').onclick=()=>apply(true);$('undoEdit').onclick=undo
+ $('applyEdit').onclick=()=>apply(false);$('closeEdit').onclick=close
+ window.addEventListener('blur',()=>hold=null)
+ window.addEventListener('pointerup',()=>hold=null)
+ document.addEventListener('pointerlockchange',()=>hold=null)
+ canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
+ canvas.addEventListener('wheel',e=>{if(enabled){e.preventDefault();select((tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
+ return {attach,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
+})()

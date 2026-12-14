@@ -6,6 +6,7 @@ const alpine=(()=>{
  function height(p,e=0,n=0){
   if(!m||p.body!==0)return 0
   const [x,y]=local(p)
+  if(!e&&!n&&p.walk&&Number.isFinite(p.feet))return p.feet
   return m.elevation(x+e,y+n)
  }
  const weight=p=>m&&p.body===0?smooth(3900,1120,p.h):0
@@ -34,16 +35,20 @@ const alpine=(()=>{
    in vec3 paint,point;
    uniform vec3 camera;
    uniform mat3 axes;
-   uniform bool terrain;
+   uniform int terrain;
+   uniform vec2 shadowOrigin;
    uniform float wet;
-   uniform sampler2D grass,rock,shadow;
+   uniform sampler2D grass,rock,shadow,cuts;
    out vec4 outColor;
    void main(){
     vec3 col=paint;
-    if(terrain){
+    if(terrain!=0){
      vec3 delta=axes*point;
      vec3 world=camera+delta;
      float dist=length(point);
+     if(terrain==1){
+     vec2 index=floor(world.xy)-floor(camera.xy)+256.;
+     if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
      float t=dist*(.000237+.0005*wet);
      float fog=1.-(1.-smoothstep(3600.,9000.,dist))/(1.+t+t*t);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
@@ -51,9 +56,17 @@ const alpine=(()=>{
      col=mix(col,mix(stone,haze,fog),smoothstep(145.,340.,world.z)*.89);
      float detail=texture(grass,world.xy*(107./1024.)).r-.43;
      col*=1.+detail*.92*(1.-smoothstep(7.,76.,dist));
-     vec2 uv=.5+delta.xy*(7./512.);
-     float shade=texture(shadow,uv).r*(1.-smoothstep(26.,36.,dist));
-     col*=1.-vec3(.62,.50,.30)*shade;
+     }
+     vec2 uv=(world.xy+vec2(.70,-.39)*world.z/.59)*6.-shadowOrigin-.5;
+     float edge=max(abs(uv.x-256.),abs(uv.y-256.))/6.;
+     if(edge<41.&&dist<64.){
+      ivec2 st=ivec2(floor(uv));
+      vec2 f=fract(uv);
+      vec4 depth=vec4(texelFetch(shadow,st,0).r,texelFetch(shadow,st+ivec2(1,0),0).r,texelFetch(shadow,st+ivec2(0,1),0).r,texelFetch(shadow,st+ivec2(1),0).r);
+      vec4 occ=step(vec4(world.z+.115),depth);
+      float shade=mix(mix(occ.x,occ.y,f.x),mix(occ.z,occ.w,f.x),f.y)*(1.-smoothstep(31.,41.,edge))*(1.-smoothstep(33.,64.,dist))*(1.-.68*wet);
+      col*=1.-vec3(.59,.49,.32)*shade*(terrain==2?.68:1.);
+     }
     }
     outColor=vec4(col,1.);
    }`)
@@ -70,30 +83,37 @@ const alpine=(()=>{
   function texture(id,key,size,ptr,mask=false){
    gl.activeTexture(gl.TEXTURE0+id)
    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
-   const data=new Uint8Array(m.memory.buffer,ptr,size*size*(mask?1:4))
-   gl.texImage2D(gl.TEXTURE_2D,0,mask?gl.R8:gl.RGBA,size,size,0,mask?gl.RED:gl.RGBA,gl.UNSIGNED_BYTE,data)
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mask?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+   const data=new (id===2?Float32Array:Uint8Array)(m.memory.buffer,ptr,size*size*(mask?1:4))
+   gl.texImage2D(gl.TEXTURE_2D,0,id===2?gl.R32F:mask?gl.R8:gl.RGBA,size,size,0,mask?gl.RED:gl.RGBA,id===2?gl.FLOAT:gl.UNSIGNED_BYTE,data)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mask?gl.NEAREST:gl.LINEAR_MIPMAP_LINEAR)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,mask?gl.NEAREST:gl.LINEAR)
    if(!mask)gl.generateMipmap(gl.TEXTURE_2D)
    gl.uniform1i(loc(key),id)
    return data
   }
   texture(0,'grass',1024,m.grass());texture(1,'rock',2048,m.rock())
   const depths=texture(2,'shadow',512,m.shadows(),true)
+  const cut=texture(3,'cuts',512,m.maskData(),true),origin=loc('shadowOrigin')
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
   return (w,h,p,x,y)=>{
    m.render(w,h,1,nHull)
    const count=m.triangles()*3,first=m.first(),end=m.last()
    gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,depths)
+   gl.activeTexture(gl.TEXTURE2)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.FLOAT,depths)
+   gl.activeTexture(gl.TEXTURE3)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,cut)
+   gl.uniform2f(origin,config[125],config[126])
    gl.uniformMatrix3fv(axes,false,p.basis.flat())
-   gl.uniform3f(camera,x,y,m.elevation(x,y)+p.h)
+   gl.uniform3f(camera,x,y,config[123])
    gl.uniform1f(rain,p.weather[1])
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(m.memory.buffer,m.geometry(),count*16),gl.STREAM_DRAW)
    gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,0,first)
    gl.uniform1i(terrain,1);gl.drawArrays(gl.TRIANGLES,first,end-first)
-   gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,end,count-end)
+   const blocks=m.blockEnd()
+   gl.uniform1i(terrain,2);gl.drawArrays(gl.TRIANGLES,end,blocks-end)
+   gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,count-blocks)
   }
  }
  function createScreen(){
@@ -106,7 +126,7 @@ const alpine=(()=>{
  }
  async function init(){
   const grass=new Image();grass.src='sward.webp'
-  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=8').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
+  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=10').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
   m=wasm.instance.exports
   await habitat.load
   if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()
@@ -117,6 +137,7 @@ const alpine=(()=>{
   g.drawImage(grass,0,0)
   new Uint8Array(m.memory.buffer,m.grass(),4194304).set(g.getImageData(0,0,1024,1024).data)
   config=new Float32Array(m.memory.buffer,m.config(),256)
+  forge.attach(m)
   createScreen()
   try{renderer=setupGPU(screen)}catch(error){console.warn('Surface renderer',error)}
   if(!renderer)fallback()
@@ -138,6 +159,7 @@ const alpine=(()=>{
   }
   previous=p
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
+  config[20]=+!!p.walk;config[21]=height(p)
   if(!p.walk&&!firstPerson){
    const pose=hullPose(p,w/h)
    config[16]=2
@@ -152,7 +174,7 @@ const alpine=(()=>{
    if(d>1600)continue
    config.set([e,n,mix(from[3],a[3],t)+a[14],a[4],a[6],+(a[5]===2)],26+count++*6)
   }
-  config[25]=count
+  config[25]=count;config[122]=forge.fragments(p)
   let bits
   if(renderer){renderer(w,h,p,x,y);bits=m.survey()}
   else{bits=m.render(w,h,0,nHull);pen.putImageData(image,0,0)}

@@ -51,7 +51,7 @@ function surfaceDelta(q,lat,lon){
 }
 function exitShip(q){
  if(!q.landed||q.walk)return
- q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
+ q.feet=undefined;q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
  q.ship={lat:q.lat,lon:q.lon,yaw:q.yaw}
  displace(q,24.65*Math.sin(q.yaw),24.65*Math.cos(q.yaw))
  q.ship.lat=q.lat;q.ship.lon=q.lon
@@ -87,6 +87,9 @@ function run(q,dt,c){
  if(q.v<.012){q.v=q.east=q.north=0}
  q.zoom=mix(q.zoom||0,smooth(7,260,q.v),1-Math.exp(-dt*5))
  if(q.zoom<.0001)q.zoom=0
+ const sculpted=q.body===0&&typeof forge!=='undefined'&&forge.active()
+ if(sculpted)forge.settle(q)
+ else q.feet=undefined
  if(q.v>0){
   const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   if(d<6&&d>.001){
@@ -99,6 +102,7 @@ function run(q,dt,c){
   let dx=q.east*dt,dy=q.north*dt
   if(q.body===0&&typeof alpine!=='undefined'){
    ;[dx,dy]=alpine.deflect(q,dx,dy)
+   if(sculpted&&forge.move(q,dx,dy))return
    const height=alpine.height(q),rise=alpine.height(q,dx,dy)-height
    const length=Math.hypot(dx,dy)
    if(length>0){
@@ -106,7 +110,7 @@ function run(q,dt,c){
     dx*=factor;dy*=factor
    }
   }
-  displace(q,dx,dy)
+  displace(q,dx,dy);q.feet=undefined
  }
 }
 const farRange=8e8
