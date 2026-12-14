@@ -53,8 +53,6 @@ function exitShip(q){
  if(!q.landed||q.walk)return
  q.feet=undefined;q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
  q.ship={lat:q.lat,lon:q.lon,yaw:q.yaw}
- displace(q,24.65*Math.sin(q.yaw),24.65*Math.cos(q.yaw))
- q.ship.lat=q.lat;q.ship.lon=q.lon
  displace(q,-12*Math.sin(q.yaw)-9*Math.cos(q.yaw),-12*Math.cos(q.yaw)+9*Math.sin(q.yaw))
  q.v=0;q.jump=0;q.jv=0;q.stride=0;q.east=0;q.north=0
 }
@@ -62,7 +60,7 @@ function board(q){
  if(!q.walk)return
  const a=q.ship
  q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
- setGeo(q,a.lat,a.lon,a.yaw,0);displace(q,-24.65*Math.sin(a.yaw),-24.65*Math.cos(a.yaw))
+ setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=0
  q.vel=[0,0,0]
 }
 function run(q,dt,c){
@@ -118,7 +116,7 @@ function depart(q,id){
  if(!validBody(id)||id===q.body||q.trip||q.walk)return false
  const inter=starOf(id)!==starOf(q.body)
  q.trip={from:q.body,to:id,time:0,duration:inter?22:16,lat:q.lat,lon:q.lon,yaw:q.yaw,h:q.h,pitch:view(q).pitch,bank:q.bank,v:q.v}
- q.pan=q.tilt=q.pitch=0;q.auto=q.launch=q.coast=q.fast=q.landed=false
+ q.pan=q.tilt=q.pitch=q.riseTo=0;q.auto=q.launch=q.coast=q.fast=q.landed=false
  return true
 }
 function travel(q,dt){
@@ -136,7 +134,7 @@ function travel(q,dt){
  q.v=Math.abs(h-q.h)/dt
  setGeo(q,lat,lon,yaw,h)
  if(u>=.9999999){
-  q.trip=null;q.thrust=0;q.v=Math.sqrt(MU/(R+START));q.vel=mul(q.nose,q.v)
+  q.trip=null;q.thrust=q.v=0;q.vel=[0,0,0]
   q.elapsed=0;q.pitch=0
  }
 }
@@ -188,4 +186,47 @@ function home(slot=0){
  Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.163,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
  if(slot)displace(q,2.1*((slot-1)%3-1),-2.05*Math.ceil(slot/3))
  return q
+}
+
+// The simulation and network snapshots track the ship, never the camera.
+// Orbiting or zooming only moves the eye. Project the vehicle back through
+// the same orthonormal frame used for the world and its sun shadows.
+function mountView(q,inside,aspect){
+ const manual=!q.auto&&!q.launch&&!q.coast
+ const heading=q.yaw+(q.orbitYaw||0)
+ const angle=manual?q.pitch:view(q).pitch-.16
+ const base=manual?mix(inside?0:.155,.54,smooth(8000,500000,q.h)):.16
+ let pitch=Math.max(-1.43,Math.min(1.44,angle+base+(q.orbitPitch||0)))
+ const ground=q.body===0&&typeof alpine!=='undefined'?alpine.height(q):0
+ const camera={...q,yaw:heading,bank:0}
+ const vertical=q.h+1.81
+ const boom=Math.max(19/aspect,q.zoomDistance||28)*(1+.08*Math.max(0,q.thrust))
+ let eye=vertical+1.35,delta
+ if(!inside){
+  const margin=.125
+  let ray=pitch+margin
+  if(q.h<150&&q.body===0&&typeof alpine!=='undefined'&&alpine.boom){
+   ray=alpine.boom(q,heading,boom,ray,ground+vertical)
+   pitch=ray-margin
+  }else if(q.h<150){
+   ray=Math.max(ray,Math.asin(Math.max(-1,(1.4-vertical)/boom)))
+   pitch=ray-margin
+  }
+  const back=boom*Math.cos(ray)
+  eye=vertical+boom*Math.sin(ray)
+  delta=[Math.sin(heading)*back,Math.cos(heading)*back,vertical-eye]
+  displace(camera,-delta[0],-delta[1])
+ }
+ camera.cameraPitch=pitch
+ const p=view(camera)
+ p.h=eye;p.anchor=ground;p.clearance=q.h
+ p.bank=q.bank;p.fov+=.052*Math.max(0,q.thrust)
+ if(!inside){
+  const lean=.41*q.bank*smooth(0,5,q.h),tilt=q.pitch*smooth(.5,10,q.h)
+  const c=Math.cos(q.yaw),s=Math.sin(q.yaw)
+  const right=[c,-s,0],forward=[s*Math.cos(tilt),c*Math.cos(tilt),-Math.sin(tilt)],up=cross(right,forward)
+  const body=[add(mul(right,Math.cos(lean)),up,-Math.sin(lean)),forward,add(mul(up,Math.cos(lean)),right,Math.sin(lean))]
+  p.mountPose={body:body.map(v=>toBasis(p.basis,v)),center:toBasis(p.basis,delta)}
+ }
+ return p
 }

@@ -322,6 +322,7 @@ function globeGrid(count=384,rings=160){
  return {vs,ix}
 }
 function hullPose(p,aspect){
+ if(p.mountPose)return p.mountPose
  // Model coordinates are right, forward, up. Camera coordinates are
  // right, up, forward. A chase boom lags a turn and tracks pitch.
  let ground=smooth(72,15,p.h)

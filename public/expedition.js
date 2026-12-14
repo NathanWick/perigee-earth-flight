@@ -18,7 +18,7 @@ function surfaceMode(){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
    notify('Ship recalled · E to board')
-  }else{board(s);firstPerson=false;notify('Back aboard')}
+  }else{board(s);firstPerson=false;notify('Space to lift off · R for orbit')}
  }
  displays()
 }
@@ -211,16 +211,22 @@ function expeditionHUD(){
   $('summit').textContent=(place?place+'  ·  ':'')+Math.round(alpine.height(s))+' m elevation'+(!place&&marker?'  ·  '+marker:'')
  }
  $('exit').hidden=!s.landed
- $('climb').hidden=s.landed||s.launch||s.auto||travel||s.h>=START-1
+ $('climb').hidden=s.walk||s.launch||s.auto||travel||s.h>=START-1
  $('auto').disabled=travel
  $('jumpTo').hidden=!room||!peers.size
  document.body.classList.toggle('withCrew',!$('jumpTo').hidden)
  $('planetName').textContent=titleOf(s.body)
- $('zone').textContent=travel?'Transit':foot?'On foot':s.landed?'Parked':s.launch?'Ascent':s.h>100000?'Orbit':'Approach'
+ $('zone').textContent=travel?'Transit':foot?'On foot':s.landed?'Parked':s.launch?'Ascent':s.h>100000?'Orbit':s.auto?'Approach':s.v<.1?'Hover':'Flying'
  $('altLabel').textContent=foot?'Ship range':'Altitude'
  const exitLabel=foot?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
  if($('exit').firstChild.nodeValue!==exitLabel+' ')$('exit').firstChild.nodeValue=exitLabel+' '
- if(!foot)$('route').hidden=false
+ if(!foot){
+  $('route').hidden=false
+  if(!s.auto&&!s.launch&&!travel){
+   $('ss').style.setProperty('--level',sat(s.v/(s.h<100?100:cruise(s.h)*3.8))*100+'%')
+   $('hs').style.setProperty('--level',sat(Math.log1p(s.h)/Math.log1p(START))*100+'%')
+  }
+ }
  if(foot){
   const [e,n,d]=surfaceDelta(s,s.ship.lat,s.ship.lon)
   $('height').textContent=d>=1000?decimal.format(d/1000):integer.format(d)
@@ -247,6 +253,7 @@ $('dash').onlostpointercapture=()=>keys.dash=false
 $('stick').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);$('stick').onpointermove(e)}
 $('stick').onpointermove=e=>{
  if(!e.currentTarget.hasPointerCapture(e.pointerId))return
+ if(!s.walk&&!s.trip)flightKey('KeyW')
  let box=e.currentTarget.getBoundingClientRect(),x=e.clientX-box.x-box.width/2,y=e.clientY-box.y-box.height/2
  let d=Math.max(32,Math.hypot(x,y));joyX=x/d;joyY=y/d
  e.currentTarget.firstElementChild.style.transform='translate('+joyX*25+'px,'+joyY*25+'px)'

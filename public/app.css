@@ -200,3 +200,29 @@ header,.hints,#location,#course{filter:none;text-shadow:0 1px 4px #142331}
 #materials button[data-mat="6"]{font-size:11px}
 @media(max-width:500px){#toolTabs button,.toolstatus{font-size:11px}#materials button[data-mat="6"]{font-size:9px}}
 @media(max-height:570px){#brushHint{display:none}#workbench{bottom:4px}#toolTabs{margin:0 0 3px}.toolstatus{padding-bottom:4px}#materials button{height:45px}#materials svg{height:21px}#brushSize{margin:2px}.editkeys{margin-top:4px}}
+@media(min-width:851px) and (pointer:fine){
+ .parked:not(.walking) #flightHints{display:flex}
+ .parked:not(.walking) #pilot{bottom:calc(clamp(34px,6vh,82px) + 52px)}
+ #flightHints{font-size:13px;gap:clamp(10px,1.65vw,24px);text-shadow:0 1px 5px #000}
+ #flightHints kbd{background:#031e319c}
+}
+@media(max-width:1100px){#flightHints div:last-child{display:none}#flightHints{font-size:12px;gap:9px}}
+@media(max-width:940px){#flightHints div:nth-last-child(2){display:none}}
+@media(pointer:coarse),(max-width:850px){
+ body:not(.walking):not(.transit) #walkControls{display:flex;position:fixed;bottom:3.5vh;left:4vw;right:auto}
+ body:not(.walking) #walkControls button:not(#stick){display:none}
+ body:not(.walking):not(.transit) #touch{display:flex;gap:6px;inset:auto 4vw 4vh auto;transform:none;flex-direction:row}
+ #touch button{font-size:14px;padding:14px 12px;background:#03182abb}
+ body:not(.walking) #pilot{left:50%;right:auto;transform:translateX(-50%);bottom:calc(4vh + 88px)}
+ body:not(.walking) .meter{top:145px;bottom:auto;width:110px}
+ body:not(.walking) .reading{font-size:22px;margin:4px 0}
+ body:not(.walking) .label{font-size:10px}
+ body:not(.walking) .scale{height:5px}
+ #landingActions button{padding:9px 12px;font-size:13px}
+ #landingActions kbd{display:none}
+}
+@media(max-height:530px) and (max-width:850px){
+ body:not(.walking) #pilot{bottom:80px}
+ body:not(.walking) .meter{top:72px}
+ #route{font-size:10px}
+}

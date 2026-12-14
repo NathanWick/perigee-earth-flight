@@ -651,11 +651,11 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
   auto axis=[](int i){return right*params[i]+up*params[i+1]+front*params[i+2];};
   base=eye+axis(100);
   r=axis(103);f=axis(106);u=axis(109);
-  base.z+=sm(60,6,h)*(elevation(base.x,base.y)-elevation(X,Y));
+  if(!params[20])base.z+=sm(60,6,h)*(elevation(base.x,base.y)-elevation(X,Y));
  }
  fade=chase?0:mix(fog(d),1,sm(1150,1600,d));if(!chase)contact(x,y,4.4f,2.3f,d,z-1.8f,rgb(0x35331d));
  for(int i=0;i+2<nHull;i+=3){
-  float extend=chase&&craft[i].gear?sm(136,35,h):1;
+  float extend=chase&&craft[i].gear?sm(136,35,params[22]):1;
   if(extend==0)continue;
   V pts[3];U colors[3];
   for(int j=0;j<3;j++){
@@ -665,7 +665,7 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
    pts[j]=shadowPass?p:toCam(p);
    float k=sat(dot(n,sun)*.65f+.34f+n.z*.27f);
    V col=V{float(v.r),float(v.g),float(v.b)};
-   if(v.b>v.r&&v.a>0)col=mix(V{14,64,86},V{114,238,255},chase?sm(6,16,h):0);
+   if(v.b>v.r&&v.a>0)col=mix(V{14,64,86},V{114,238,255},chase?sm(0,6,params[22]):0);
    col=light(col,k)+V{31,50,74}*sq(1-ab(dot(n,norm(eye-p))));
    colors[j]=pack(mix(col,haze,fade));
   }

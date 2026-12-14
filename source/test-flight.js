@@ -18,7 +18,7 @@ for(let fps of [25,30,60,120]){
  check(s.h>300,'takeoff')
 }
 let s=initial()
-for(let i=0;i<5000;i++)step(s,.04,{...ctrl,pitch:1,boost:true})
+for(let i=0;i<5000;i++)step(s,.04,{...ctrl,lift:-1,boost:true})
 check(s.h===0 && s.landed,'manual')
 let orbit=initial()
 orbit.coast=true

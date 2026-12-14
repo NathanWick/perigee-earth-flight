@@ -6,10 +6,38 @@ const alpine=(()=>{
  function height(p,e=0,n=0){
   if(!m||p.body!==0)return 0
   const [x,y]=local(p)
+  if(!e&&!n&&Number.isFinite(p.anchor))return p.anchor
   if(!e&&!n&&p.walk&&Number.isFinite(p.feet))return p.feet
   return m.elevation(x+e,y+n)
  }
  const weight=p=>m&&p.body===0?smooth(3900,1120,p.h):0
+ // Inflate the landscape by the span of the hull, with a gradual
+ // approach to vertical faces. A swept envelope keeps roofs out of the wings.
+ function clearance(q,ground){
+  if(!m)return 0
+  const [x,y]=local(q)
+  let limit=0
+  const ox=Math.floor(x),oy=Math.floor(y)
+  for(let j=oy-20;j<=oy+20;j++)for(let i=ox-20;i<=ox+20;i++){
+   const r=(i+.5-x)**2+(j+.5-y)**2
+   if(r>400)continue
+   const h=m.elevation(i+.5,j+.5)-ground
+   if(h>0)limit=Math.max(limit,(h+1.35)*smooth(20,7.5,Math.sqrt(r)))
+  }
+  return limit
+ }
+ function boom(q,heading,length,ray,z){
+  if(!m)return ray
+  const [x,y]=local(q),a=Math.sin(heading),b=Math.cos(heading)
+  let low=-1.48
+  for(let i=1;i<=Math.ceil(length);i++){
+   const h=m.elevation(x-i*a,y-i*b)+1.15-z
+   if(i*i+h*h>length*length&&h<0)continue
+   if(h>0&&i<5)continue
+   low=Math.max(low,Math.atan2(h,i))
+  }
+  return Math.max(ray,low)
+ }
  function setupGPU(canvas){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
   if(!gl)return null
@@ -128,7 +156,7 @@ const alpine=(()=>{
  }
  async function init(){
   const grass=new Image();grass.src='sward.webp'
-  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=11').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
+  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=12').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
   m=wasm.instance.exports
   await habitat.load
   if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()
@@ -161,7 +189,7 @@ const alpine=(()=>{
   }
   previous=p
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
-  config[20]=+!!p.walk;config[21]=height(p)
+  config[20]=+!!(p.walk||Number.isFinite(p.anchor));config[21]=height(p);config[22]=p.clearance??p.h
   if(!p.walk&&!firstPerson){
    const pose=hullPose(p,w/h)
    config[16]=2
@@ -188,5 +216,5 @@ const alpine=(()=>{
   m.slide(x,y,dx,dy)
   return [config[120],config[121]]
  }
- return {height,local,weight,init,present,deflect,get accelerated(){return !!renderer}}
+ return {height,local,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

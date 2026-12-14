@@ -107,7 +107,6 @@ function crewVector(p,peer){
  const t=from[0]===a[0]?sat((performance.now()-at)/300):1
  const lat=mix(from[1],a[1],t),lon=from[2]+Math.atan2(Math.sin(a[2]-from[2]),Math.cos(a[2]-from[2]))*t
  const v=surfaceDelta(p,lat,lon)
- if(a[5]===1){v[0]+=Math.sin(a[4])*24.65;v[1]+=Math.cos(a[4])*24.65}
  return v
 }
 function drawPeers(p){

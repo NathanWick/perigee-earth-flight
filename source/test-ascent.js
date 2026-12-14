@@ -14,12 +14,12 @@
   fly(q,12,{})
   verify(Math.abs(q.h-START)<1,'hold')
   const yaw=q.yaw
-  fly(q,1,{turn:1,pitch:-1})
+  fly(q,1,{turn:1,lift:1})
   verify(q.h>START+1000&&q.yaw>yaw+.25,'climb and turn')
-  fly(q,3,{brake:true})
+  fly(q,3,{})
   verify(q.v<1,'hover')
   const start=q.h
-  fly(q,2,{pitch:1})
+  fly(q,2,{lift:-1})
   verify(q.h<start-2000,'descend')
   q.auto=q.fast=true;fly(q,45,{})
   verify(q.landed&&q.h===0,'return')
