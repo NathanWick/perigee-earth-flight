@@ -313,13 +313,13 @@ function tick(t){
   frameCount++
   if(t-windowStart>=1200){
    let ms=(t-windowStart)/Math.max(1,frameCount)
-   $('renderer').textContent=(gpuRender?'WebGL 2':'Software 3D')+' · '+Math.round(1000/ms)+' fps · '+Math.round(ms)+' ms'+(gpuRender?'':' / '+(sceneCount*1000/(t-windowStart)).toFixed(1)+' scene fps')
+   $('renderer').textContent=(gpuRender?'WebGL 2':'Software 3D')+' · '+Math.round(1000/ms)+' fps · '+Math.round(ms)+' ms'+(gpuRender||habitat.valley(s)?'':' / '+(sceneCount*1000/(t-windowStart)).toFixed(1)+' scene fps')
    windowStart=t;frameCount=0;sceneCount=0
   }
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
  }
 }
-let shower,rumble
+let shower,rumble,brise,stepNoise,lastStep=-1,lastBird=0
 function setAudio(){
  if(!ac){
   ac=new AudioContext();amp=ac.createGain();amp.gain.value=0;amp.connect(ac.destination)
@@ -333,7 +333,7 @@ function setAudio(){
    src.connect(node);node.connect(vol);vol.connect(ac.destination)
    return vol.gain
   }
-  shower=band(1650);rumble=band(64)
+  shower=band(1650);rumble=band(64);brise=band(540);stepNoise=band(185)
  }
  ac.resume();audio=!audio;updateAudio()
  $('sound').setAttribute('aria-label',audio?'Mute audio':'Turn audio on')
@@ -341,6 +341,23 @@ function setAudio(){
 }
 function updateAudio(){
  if(!ac)return
+ const active=audio&&!paused&&s.walk&&s.body===0,now=ac.currentTime
+ brise.setTargetAtTime(active?.033+.013*Math.sin(s.time*.85)+.16*smooth(5,130,s.v):0,now,.16)
+ const foot=Math.floor(s.stride/Math.PI)
+ if(active&&foot!==lastStep&&s.v>.3&&s.jump===0){
+  stepNoise.cancelScheduledValues(now);stepNoise.setValueAtTime(.0001,now)
+  stepNoise.linearRampToValueAtTime(.26,now+.014);stepNoise.exponentialRampToValueAtTime(.0001,now+.19)
+ }
+ lastStep=foot
+ if(active&&s.rain<.3&&now>lastBird){
+  lastBird=now+4.4+Math.random()*6
+  for(let i=0;i<3;i++){
+   const voice=ac.createOscillator(),vol=ac.createGain(),t=now+i*.175,f=1750+Math.random()*490
+   voice.frequency.setValueAtTime(f,t);voice.frequency.exponentialRampToValueAtTime(f*1.28,t+.062);voice.frequency.exponentialRampToValueAtTime(f*.89,t+.12)
+   vol.gain.setValueAtTime(0,t);vol.gain.linearRampToValueAtTime(.009,t+.022);vol.gain.exponentialRampToValueAtTime(.00001,t+.145)
+   voice.connect(vol);vol.connect(ac.destination);voice.start(t);voice.stop(t+.15)
+  }
+ }
  const wet=audio&&!paused?smooth(4100,1800,s.h)*s.rain:0
  const delay=(s.time+3.03)%13.7-.76
  shower.setTargetAtTime(.14*wet,ac.currentTime,.23)
@@ -352,7 +369,7 @@ function updateAudio(){
 function menu(v,help=false){
  if(v&&document.pointerLockElement)document.exitPointerLock()
  paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=0;keys={};drag=null;updateAudio()
- if(v){$('title').textContent=help?'Flight controls':'Flight paused';$('menu').showModal();$('resume').focus()}else $('menu').close()
+ if(v){$('title').textContent=help?'Controls':s.walk?'Exploration paused':'Flight paused';$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
 function manual(){if(s.trip||s.walk)return;s.fast=false;s.coast=false;if(s.launch){
   const up=unit(s.pos)

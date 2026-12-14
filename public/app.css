@@ -155,3 +155,10 @@ header,.hints,#location,#course{filter:drop-shadow(0 1px 3px #06111c65)}
 @media(max-width:880px){#course{top:78px;left:50%;width:45vw}#climb kbd{display:none}.walking #pilot{bottom:calc(4vh + 99px)}}
 @media(max-width:670px){.walking .meter{width:108px;top:115px}.walking .meter .label{font-size:10px;gap:4px}.walking #exit{padding:10px 15px}#jumpTo{width:30px}#climb{padding:8px 12px}#course{width:43vw;top:65px}}
 @media(max-height:520px){#course{display:none}.walking .meter{top:68px}.walking #pilot{bottom:5vh}}
+header,.hints,#location,#course{filter:none;text-shadow:0 1px 4px #142331}
+#course{left:46%;width:min(25vw,380px);filter:drop-shadow(0 1px 3px #162c3d)}
+.withCrew #course{left:41%}
+@media(max-width:1350px){#course,.withCrew #course{width:22vw;left:40%}}
+@media(max-width:1200px){#course,.withCrew #course{width:20vw;left:38%}}
+@media(max-width:1080px){#course,.withCrew #course{width:26vw;left:45%}}
+@media(max-width:880px){#course,.withCrew #course{width:45vw;left:50%}}

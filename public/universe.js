@@ -81,7 +81,18 @@ function run(q,dt,c){
  if(q.jump>0||q.jv>0){q.jv-=dt*16;q.jump=Math.max(0,q.jump+q.jv*dt);if(q.jump===0)q.jv=0}
  if(q.v<.012){q.v=q.east=q.north=0}
  q.zoom=mix(q.zoom||0,smooth(7,260,q.v),1-Math.exp(-dt*5))
- if(q.v>0)displace(q,q.east*dt,q.north*dt)
+ if(q.zoom<.0001)q.zoom=0
+ if(q.v>0){
+  const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
+  if(d<6&&d>.001){
+   const approach=(e*q.east+n*q.north)/d
+   if(approach>0&&d-approach*dt<4.6){
+    q.east-=e*approach/d;q.north-=n*approach/d
+    q.v=Math.hypot(q.east,q.north)
+   }
+  }
+  displace(q,q.east*dt,q.north*dt)
+ }
 }
 const farRange=8e8
 function depart(q,id){
@@ -154,7 +165,7 @@ function home(slot=0){
  setGeo(q,HOME_LAT,HOME_LON,0,0)
  q.landed=true;q.walk=true;q.v=0;q.vel=[0,0,0]
  const pad={...q}
- displace(pad,7.65,13.65)
+ displace(pad,6.15,15.35)
  Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.012,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
  if(slot)displace(q,-2.7*Math.ceil(slot/2)*(slot%2?1:-1),-2.8*Math.ceil(slot/2))
  return q

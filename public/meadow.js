@@ -26,7 +26,7 @@ const meadow=(()=>{
  const camera=(p)=>p.body===0&&p.h<152&&available
  function sky(p,w,h,speed){
   // Interpolate angular coordinates over short spans for the far landscape.
-  const width=Math.round(Math.min(w,speed?1056:1680)),height=Math.round(width*h/w)
+  const width=Math.round(Math.min(w,speed?932:1680)),height=Math.round(width*h/w)
   const key=[width,height,p.yaw,p.pitch,p.h,p.lat,p.lon,p.fov].join(',')
   if(prev===key)return
   prev=key
@@ -81,8 +81,8 @@ const meadow=(()=>{
    let a=i+x0,b=j+y0,seed=variant(a,b)
    let x=(a+random(seed+5)-X)*cos,y=b+random(seed+2)-Y
    let dist=x*x+y*y
-   if(dist>505||dist<.12||x*fw[0]+y*fw[1]-p.h*fw[2]<.3)continue
-   const n=dist<36&&extra?3:1
+   if(dist>320||dist<.12||x*fw[0]+y*fw[1]-p.h*fw[2]<.3)continue
+   const n=dist<25&&extra?2:1
    for(let q=0;q<n;q++){
     const key=seed+47*q
     let dx=x+(q?random(key)-.5:0),dy=y+(q?random(key+1)-.5:0)
@@ -90,7 +90,7 @@ const meadow=(()=>{
     if(!loc||loc[0]<-loc[2]||loc[0]>w+loc[2]||loc[1]<-8||loc[1]>h+loc[2])continue
     const growth=.64+.29*Math.sin(a*.6+b*.51)+.21*Math.cos(b*.63)
     const size=(.54+.83*random(key+62))*growth*(n>1&&q?.8:1.15)
-    const alpha=factor*smooth(53,9,p.h)*smooth(505,150,dist)*smooth(.15,1,dist)*(q?smooth(36,13,dist):1)
+    const alpha=factor*smooth(53,9,p.h)*smooth(320,145,dist)*smooth(.15,1,dist)*(q?smooth(25,10,dist):1)
     if(alpha<.015)continue
     let flower=random(key+145)>.77&&growth>.63
     items.push({pt:loc,plant:(key&15)+(flower?16:0),alpha,size,seed:key})

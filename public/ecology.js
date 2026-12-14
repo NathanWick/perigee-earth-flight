@@ -2,6 +2,13 @@
 // Tile seeds are geographic. A wider, feathered margin surrounds visible cells.
 const habitat=(()=>{
  const layer=document.createElement('canvas'),g=layer.getContext('2d')
+ const still=document.createElement('canvas'),cache=still.getContext('2d')
+ const shadow=document.createElement('canvas')
+ shadow.width=shadow.height=96
+ const shadowPen=shadow.getContext('2d'),grad=shadowPen.createRadialGradient(48,48,0,48,48,48)
+ grad.addColorStop(0,'#050c0d');grad.addColorStop(1,'#050c0d00')
+ shadowPen.fillStyle=grad;shadowPen.fillRect(0,0,96,96)
+ let cachedKey='',lastYaw=0,lastTilt=0
  const random=x=>{x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return ((x^(x>>>16))>>>0)/4294967296}
  const variant=(i,j)=>Math.imul(5699,i)^Math.imul(3797,j)
  let pine,ridge,land,region,loaded=false,anchor=null,lastFrame=null
@@ -34,7 +41,10 @@ const habitat=(()=>{
   if(lastFrame&&lastFrame.W===W&&lastFrame.H===H&&p.h===6&&lastFrame.h===6&&
     p.yaw===lastFrame.yaw&&p.pitch===lastFrame.pitch&&p.time>=lastFrame.time&&p.time-lastFrame.time<.041)return layer
   lastFrame={W,H,h:p.h,time:p.time,pitch:p.pitch,yaw:p.yaw}
-  const scale=Math.min(1,1800/W,1250/H)
+  const moving=p.speed>.2||p.yaw!==lastYaw||p.pitch!==lastTilt
+  lastYaw=p.yaw;lastTilt=p.pitch
+  const cap=p.walk&&moving?(gpuRender?1300:916):1760
+  const scale=Math.min(1,cap/W,cap*.75/H)
   let w=Math.round(W*scale),h=Math.round(H*scale)
   if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h)
@@ -43,7 +53,11 @@ const habitat=(()=>{
   const base=height(X,Y),items=[]
   const alpine=onLand&&meadow.camera(p)?smooth(152,30,p.h):0
   const homeX=(HOME_LON-p.lon)*R*cos,homeY=(HOME_LAT-p.lat)*R
-  if(alpine)meadow.draw(g,p,w,h,alpine)
+  const stable=alpine===1&&!moving
+  const signature=stable?[w,h,p.lat,p.lon,p.pitch,p.yaw,p.h,p.fov,p.ship?.lat,p.ship?.lon].join('/'):''
+  const cached=stable&&cachedKey===signature
+  if(cached)g.drawImage(still,0,0)
+  else if(alpine)meadow.draw(g,p,w,h,alpine)
   const low=smooth(26,5,p.h)
   function project(x,y,z){
    const depth=forward[0]*x+forward[1]*y+forward[2]*z
@@ -52,18 +66,20 @@ const habitat=(()=>{
    return [w*.5+(x*right[0]+y*right[1]+z*right[2])*k,h*.5-(x*up[0]+y*up[1]+z*up[2])*k,k,depth]
   }
   function ground(x,y){
+   if(alpine===1)return -p.h
    const d=Math.hypot(x,y)
    return (1-alpine)*(height(X+x/cos,Y+y)-base)*Math.max(smooth(34,112,d),smooth(25,106,p.h))-p.h
   }
   function shade(x,y,s,r,a){
-   g.save();g.translate(x,y);g.scale(s,r)
-   const q=g.createRadialGradient(0,0,0,0,0,1);q.addColorStop(0,'rgba(5,12,13,'+a+')');q.addColorStop(1,'rgba(5,12,13,0)')
-   g.fillStyle=q;g.fillRect(-1,-1,2,2);g.restore()
+   const fade=g.globalAlpha
+   g.globalAlpha=fade*a
+   g.drawImage(shadow,x-s,y-r,s*2,r*2)
+   g.globalAlpha=fade
   }
   const pad=p.walk&&p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):null
   const mask=smooth(680,140,p.h),cx=Math.floor(X/21),cy=Math.floor(Y/21)
-  const reach=Math.min(470,280+.58*p.h),range=Math.ceil(reach/21)
-  if(onLand)for(let j=cy-range;j<=cy+range;j++)for(let i=cx-range;i<=cx+range;i++){
+  const reach=alpine===1?195:Math.min(470,280+.58*p.h),range=Math.ceil(reach/21)
+  if(onLand&&!cached)for(let j=cy-range;j<=cy+range;j++)for(let i=cx-range;i<=cx+range;i++){
    const seed=variant(i,j),rx=random(seed),ry=random(seed+1)
    let x=((i+.84*rx)*21-X)*cos,y=(j+.84*ry)*21-Y,d=Math.sqrt(x*x+y*y)
    if(d<(p.walk?3:34)||d>reach||x*forward[0]+y*forward[1]+p.h<0)continue
@@ -86,17 +102,20 @@ const habitat=(()=>{
    if(alpha<.012)continue
    items.push({pt,top,alpha,size,seed,tree:true})
   }
-  if(alpine){
+  if(alpine&&!cached){
    // Parkland and a small herd remain fixed in world coordinates.
    const grove=[[-11,11,18],[-14,18,13],[-17,25,18],[-12,30,10],[-24,44,17],[17,18,15],[22,17,23],[19,26,11],[12.5,33,10],[17,36,16],[-9,45,7],[-14,42,10],[-8,54,6],[-6,51,6],[9,61,8],[5,72,7],[7,57,9],[-10,-11,17],[14,-20,15],[-25,-17,19]]
    for(let j=0;j<grove.length;j++){
     const [e,n,size]=grove[j],x=e+homeX,y=n+homeY,d=Math.hypot(x,y)
     if(d>240)continue
     let z=ground(x,y),pt=project(x,y,z),top=project(x,y,z+size)
-    if(!pt)continue
+    if(!pt||pt[0]<-size*pt[2]*.5||pt[0]>w+size*pt[2]*.5)continue
     if(!top)top=[pt[0],pt[1]-size*pt[2]]
     items.push({tree:true,pt,top,alpha:alpine*smooth(240,110,d)*smooth(.6,2,d),size,seed:j*31})
    }
+   meadow.plants(items,project,X,Y,cos,p,w,h,random,variant,alpine)
+  }
+  if(alpine){
    for(let j=0;j<6;j++){
     const x=homeX+[-4.3,-6.2,-4.9,-2.9,-6,-7.8][j]+Math.sin(.36*T+j)*.59
     const y=homeY+[8.2,11.6,13,16,22,17][j]+.52*Math.cos(.44*T+j)
@@ -105,7 +124,6 @@ const habitat=(()=>{
     let pt=project(x,y,ground(x,y))
     if(pt)items.push({pt,deer:j+1,size:[1.23,.94,.72,.84,1.2,.93][j],alpha:alpine*smooth(100,50,d)*smooth(.6,2,d)})
    }
-   meadow.plants(items,project,X,Y,cos,p,w,h,random,variant,alpine)
   }
   if(!alpine&&onLand&&p.h<78&&(!p.walk||anchor)){
    // Establish a local herd once as the last approach begins. The animals
@@ -138,9 +156,7 @@ const habitat=(()=>{
     if(a>.01)items.push({pt,alpha:a*(1-alpine),grass:true,seed})
    }
   }
-  herds(p,g,items,project,ground,dry,X,Y,cos,T,w,h,random,variant,onLand)
-  items.sort((a,b)=>b.pt[3]-a.pt[3])
-  if(alpine){
+  if(alpine&&!cached){
    for(const it of items)if(it.tree){
     let [x,y,k]=it.pt
     g.globalAlpha=it.alpha*.72
@@ -151,12 +167,14 @@ const habitat=(()=>{
     if(pt){g.globalAlpha=alpine;shade(pt[0]+pt[2]*1.5,pt[1],pt[2]*10,pt[2]*1.4,.94)}
    }
   }
-  for(const it of items){
+  function renderList(list){
+  list.sort((a,b)=>b.pt[3]-a.pt[3])
+  for(const it of list){
    const [x,y,k,d]=it.pt
    g.globalAlpha=it.alpha
    if(it.plant!==undefined){meadow.paint(g,it,x,y,k,T,wet)
    }else if(it.tree){
-    const height=Math.max(it.size*k*.32,y-it.top[1]),width=it.size*k*.52
+    const height=Math.min(it.size*k*2,Math.max(it.size*k*.32,y-it.top[1])),width=it.size*k*.52
     shade(x+width*.26,y,width,.12*width,.53)
     g.save();g.translate(x,y)
     g.transform(1,0,((x-it.top[0])/height)+(.003+.015*wet)*Math.sin(T*1.4+it.seed),1,0,0)
@@ -183,6 +201,22 @@ const habitat=(()=>{
    }
   }
   g.globalAlpha=1
+  }
+  if(alpine===1){
+   if(!cached){
+    renderList(items.filter(it=>!it.deer))
+    if(stable){
+     if(still.width!==w||still.height!==h){still.width=w;still.height=h}
+     cache.drawImage(layer,0,0);cachedKey=signature
+    }
+   }
+   const live=items.filter(it=>it.deer)
+   herds(p,g,live,project,ground,dry,X,Y,cos,T,w,h,random,variant,onLand)
+   renderList(live)
+  }else{
+   herds(p,g,items,project,ground,dry,X,Y,cos,T,w,h,random,variant,onLand)
+   renderList(items)
+  }
   // A flock banks and circles in the local sky. Every wing joint and body
   // point is projected through the same camera as the ground.
   const A=T*.163
@@ -213,10 +247,10 @@ const habitat=(()=>{
    const pSun=project(-46,84,38)
    if(pSun&&pSun[0]>-h&&pSun[0]<w+h){
     const [x,y]=pSun
-    let glow=g.createRadialGradient(x,y,0,x,y,.59*h)
+    let glow=g.createRadialGradient(x,y,0,x,y,.38*h)
     glow.addColorStop(0,'#fffdeb');glow.addColorStop(.06,'#ffefd6a1');glow.addColorStop(.3,'#ffc27355');glow.addColorStop(1,'#ffae4200')
     g.globalAlpha=alpine*(1-wet)*.68;g.globalCompositeOperation='lighter'
-    g.fillStyle=glow;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over';g.globalAlpha=1
+    g.fillStyle=glow;g.fillRect(x-.38*h,y-.38*h,.76*h,.76*h);g.globalCompositeOperation='source-over';g.globalAlpha=1
    }
   }
   return layer
