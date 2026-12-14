@@ -6,6 +6,7 @@ const skyRead=skyPatch.getContext('2d',{willReadFrequently:true})
 function surfaceMode(){
  if(document.pointerLockElement)document.exitPointerLock()
  if(!s.landed||s.trip)return
+ pendingFlight=null
  keys={};drag=null;joyX=joyY=0
  if(!s.walk){
   exitShip(s);firstPerson=true
@@ -189,6 +190,7 @@ function openPanel(next){
 }
 function togglePanel(id){openPanel(panel===id?'':id)}
 function launchDrive(id){
+ if(!s.walk&&waitForMaps(()=>launchDrive(id)))return
  if(!depart(s,id))return
  firstPerson=false;keys={};drag=null;openPanel('');displays()
  notify('Drive engaged · '+titleOf(id))

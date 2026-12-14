@@ -34,6 +34,8 @@ function meet(id){
  const peer=peers.get(id)
  if(!peer||peer.a[11]>=0)return
  const [body,lat,lon,h,yaw,mode,speed,time,climate,auto,fast,,elapsed,pitch,,slat,slon]=peer.a
+ if((body!==0||!mode)&&waitForMaps(()=>meet(id)))return
+ pendingFlight=null
  const q=initial()
  q.body=body;q.time=time;q.landed=!!mode;q.walk=mode===2;q.pitch=pitch
  q.climate=climate;q.auto=auto===1;q.launch=auto===2;q.fast=!!fast;q.v=speed

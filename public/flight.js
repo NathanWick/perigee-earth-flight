@@ -16,6 +16,21 @@ function begin(){
  lastTime=performance.now();requestAnimationFrame(loop)
 }
 function failure(e){if($('phase'))$('phase').textContent='Flight unavailable · Reload to retry';else notify('Reload to recover flight');console.error(e)}
+// Exploring Earth does not require the large orbital maps. Queue a request
+// made during their initial download and cancel it if the player exits.
+let pendingFlight=null
+function waitForMaps(callback){
+ if(ready||gpuRender)return false
+ if(pendingFlight){pendingFlight=null;notify('Flight cancelled');return true}
+ pendingFlight={pilot:s,callback}
+ notify('Preparing flight · Press again to cancel')
+ return true
+}
+function flightReady(){
+ const order=pendingFlight
+ pendingFlight=null
+ if(order&&order.pilot===s&&!paused)order.callback()
+}
 async function software(){
  if(worker)return
  gpuRender=null
@@ -32,7 +47,7 @@ async function software(){
  worker.onmessage=e=>{
   let m=e.data
   if(m.error)return failure(m.error)
-  if(m.ready){ready=true;if(alpine.weight(s)===1)begin();else requestScene();return}
+  if(m.ready){ready=true;flightReady();if(alpine.weight(s)<1)requestScene();return}
   rendering=false
   renderMS=mix(renderMS||40,performance.now()-renderStart,.2)
   if(scene)scene.close();scene=m.img;frame=m.p
@@ -47,14 +62,14 @@ async function software(){
  }
 }
 async function boot(){
- await Promise.all([alpine.init(),habitat.load]);displays()
+ await alpine.init();displays();begin()
  try{
   let gl=$('gpu').getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
   if(gl){
    gpuRender=await buildRenderer(gl)
    $('renderer').textContent='WebGL 2'
    $('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();software().catch(failure)})
-   begin();return
+   flightReady();return
   }
  }catch(e){console.warn(e)}
  await software()
@@ -402,6 +417,7 @@ function manual(){if(s.trip||s.walk)return;s.fast=false;s.coast=false;if(s.launc
  if(s.auto||s.launch)notify('Manual flight');s.auto=false;s.launch=false}
 function guidance(){
  if(s.walk||s.trip)return
+ if(s.landed&&waitForMaps(guidance))return
  if(!solid(s.body)){togglePanel('atlas');return}
  s.coast=false
  if(s.landed){keys={};drag=null;s.pan=s.tilt=0;takeoff(s);notify('Climbing to orbit · Steer to take control')}
@@ -412,6 +428,7 @@ function guidance(){
 }
 function orbitAssist(){
  if(s.walk||s.trip||s.launch||s.h>=START)return
+ if(waitForMaps(orbitAssist))return
  keys={};drag=null;s.landed=true;takeoff(s);notify('Climbing to orbit');displays()
 }
 function fastForward(){
