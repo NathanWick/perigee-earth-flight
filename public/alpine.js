@@ -1,0 +1,168 @@
+// One surface model feeds the CPU and GPU. The on-foot camera and all
+// characters use the same height queries, even across a network rendezvous.
+const alpine=(()=>{
+ let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
+ const local=p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R]
+ function height(p,e=0,n=0){
+  if(!m||p.body!==0)return 0
+  const [x,y]=local(p)
+  return m.elevation(x+e,y+n)
+ }
+ const weight=p=>m&&p.body===0?smooth(3900,1120,p.h):0
+ function setupGPU(canvas){
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
+  if(!gl)return null
+  const program=gl.createProgram()
+  function attach(type,src){
+   const shader=gl.createShader(type)
+   gl.shaderSource(shader,'#version 300 es\nprecision highp float;\n'+src)
+   gl.compileShader(shader)
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
+   gl.attachShader(program,shader);gl.deleteShader(shader)
+  }
+  attach(gl.VERTEX_SHADER,`
+   layout(location=0) in vec3 pos;
+   layout(location=1) in vec4 color;
+   uniform vec2 focal;
+   out vec3 paint,point;
+   void main(){
+    paint=color.rgb;
+    point=pos;
+    gl_Position=vec4(pos.xy*focal,.1-pos.z,pos.z);
+   }`)
+  attach(gl.FRAGMENT_SHADER,`
+   in vec3 paint,point;
+   uniform vec3 camera;
+   uniform mat3 axes;
+   uniform bool terrain;
+   uniform float wet;
+   uniform sampler2D grass,rock,shadow;
+   out vec4 outColor;
+   void main(){
+    vec3 col=paint;
+    if(terrain){
+     vec3 delta=axes*point;
+     vec3 world=camera+delta;
+     float dist=length(point);
+     float t=dist*(.000237+.0005*wet);
+     float fog=1.-(1.-smoothstep(3600.,9000.,dist))/(1.+t+t*t);
+     vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
+     vec3 stone=texture(rock,(world.xy+.5)/8192.).rgb;
+     col=mix(col,mix(stone,haze,fog),smoothstep(145.,340.,world.z)*.89);
+     float detail=texture(grass,world.xy*(107./1024.)).r-.43;
+     col*=1.+detail*.92*(1.-smoothstep(7.,76.,dist));
+     vec2 uv=.5+delta.xy*(7./512.);
+     float shade=texture(shadow,uv).r*(1.-smoothstep(26.,36.,dist));
+     col*=1.-vec3(.62,.50,.30)*shade;
+    }
+    outColor=vec4(col,1.);
+   }`)
+  gl.linkProgram(program)
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+  gl.useProgram(program)
+  const loc=k=>gl.getUniformLocation(program,k)
+  const terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet')
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao)
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+  gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1)
+  gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0)
+  gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
+  function texture(id,key,size,ptr,mask=false){
+   gl.activeTexture(gl.TEXTURE0+id)
+   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+   const data=new Uint8Array(m.memory.buffer,ptr,size*size*(mask?1:4))
+   gl.texImage2D(gl.TEXTURE_2D,0,mask?gl.R8:gl.RGBA,size,size,0,mask?gl.RED:gl.RGBA,gl.UNSIGNED_BYTE,data)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mask?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+   if(!mask)gl.generateMipmap(gl.TEXTURE_2D)
+   gl.uniform1i(loc(key),id)
+   return data
+  }
+  texture(0,'grass',1024,m.grass());texture(1,'rock',2048,m.rock())
+  const depths=texture(2,'shadow',512,m.shadows(),true)
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
+  return (w,h,p,x,y)=>{
+   m.render(w,h,1,nHull)
+   const count=m.triangles()*3,first=m.first(),end=m.last()
+   gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,depths)
+   gl.uniformMatrix3fv(axes,false,p.basis.flat())
+   gl.uniform3f(camera,x,y,m.elevation(x,y)+p.h)
+   gl.uniform1f(rain,p.weather[1])
+   gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
+   gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(m.memory.buffer,m.geometry(),count*16),gl.STREAM_DRAW)
+   gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,0,first)
+   gl.uniform1i(terrain,1);gl.drawArrays(gl.TRIANGLES,first,end-first)
+   gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,end,count-end)
+  }
+ }
+ function createScreen(){
+  screen=document.createElement('canvas');screen.id='alpine';canvas.before(screen)
+  screen.hidden=true
+ }
+ function fallback(){
+  screen.remove();createScreen()
+  pen=screen.getContext('2d',{alpha:false});renderer=null
+ }
+ async function init(){
+  const grass=new Image();grass.src='sward.webp'
+  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=8').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
+  m=wasm.instance.exports
+  await habitat.load
+  if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()
+  m.prepare();m.bake();nHull=hull.byteLength/16
+  new Uint8Array(m.memory.buffer,m.hull(),hull.byteLength).set(new Uint8Array(hull))
+  const temp=document.createElement('canvas');temp.width=temp.height=1024
+  const g=temp.getContext('2d')
+  g.drawImage(grass,0,0)
+  new Uint8Array(m.memory.buffer,m.grass(),4194304).set(g.getImageData(0,0,1024,1024).data)
+  config=new Float32Array(m.memory.buffer,m.config(),256)
+  createScreen()
+  try{renderer=setupGPU(screen)}catch(error){console.warn('Surface renderer',error)}
+  if(!renderer)fallback()
+  else screen.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()})
+ }
+ function present(p,alpha){
+  if(!alpha){screen.hidden=true;return}
+  screen.hidden=false;screen.style.opacity=alpha
+  const [x,y]=local(p),shift=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0]
+  const now=performance.now(),moving=p.speed>.3||!previous||previous.yaw!==p.yaw||previous.pitch!==p.pitch||p.h!==previous.h
+  if(moving)wasMoving=now
+  const active=now-wasMoving<135
+  const budget=renderer?2550000:active?280000:1250000
+  const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)
+  const w=Math.round(W*scale),h=Math.round(H*scale)
+  if(screen.width!==w||screen.height!==h){
+   screen.width=w;screen.height=h
+   if(!renderer)image=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),w*h*4),w,h)
+  }
+  previous=p
+  config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
+  if(!p.walk&&!firstPerson){
+   const pose=hullPose(p,w/h)
+   config[16]=2
+   config.set([...pose.center,...pose.body.flat()],100)
+  }
+  let count=0
+  if(joined)for(const peer of peers.values()){
+   const {a,from,at}=peer
+   const t=from[0]===a[0]?sat((now-at)/300):1
+   if(a[0]!==0||a[11]>=0||count>=11)continue
+   const [e,n,d]=crewVector(p,peer)
+   if(d>1600)continue
+   config.set([e,n,mix(from[3],a[3],t)+a[14],a[4],a[6],+(a[5]===2)],26+count++*6)
+  }
+  config[25]=count
+  let bits
+  if(renderer){renderer(w,h,p,x,y);bits=m.survey()}
+  else{bits=m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
+  for(let i=0;i<species.length;i++)if(bits&(1<<i))sight(i)
+  screen.style.filter=p.weather[1]>.02?'brightness('+(1-.42*p.weather[1])+') saturate('+(1-.54*p.weather[1])+')':'none'
+ }
+ function deflect(q,dx,dy){
+  const [x,y]=local(q)
+  m.slide(x,y,dx,dy)
+  return [config[120],config[121]]
+ }
+ return {height,local,weight,init,present,deflect,get accelerated(){return !!renderer}}
+})()

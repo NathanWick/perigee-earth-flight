@@ -99,19 +99,25 @@ async function syncCrew(seq){
  crewUI()
  setTimeout(()=>syncCrew(seq),joined?(document.hidden?2400:peers.size?230:850):2400)
 }
+function crewVector(p,peer){
+ const {a,from,at}=peer
+ const t=from[0]===a[0]?sat((performance.now()-at)/300):1
+ const lat=mix(from[1],a[1],t),lon=from[2]+Math.atan2(Math.sin(a[2]-from[2]),Math.cos(a[2]-from[2]))*t
+ const v=surfaceDelta(p,lat,lon)
+ if(a[5]===1){v[0]+=Math.sin(a[4])*24.65;v[1]+=Math.cos(a[4])*24.65}
+ return v
+}
 function drawPeers(p){
  if(!joined||s.trip)return
  for(const [id,peer] of peers){
   const {a,from,at}=peer
   if(a[0]!==p.body||a[11]>=0)continue
   const t=from[0]===a[0]?sat((performance.now()-at)/300):1
-  const lat=mix(from[1],a[1],t),lon=from[2]+Math.atan2(Math.sin(a[2]-from[2]),Math.cos(a[2]-from[2]))*t
-  let [e,n,d]=surfaceDelta(p,lat,lon)
+  let [e,n,d]=crewVector(p,peer)
   if(d>600000)continue
   const foot=a[5]===2
   if(foot&&d<.35)continue
-  if(a[5]===1){e+=Math.sin(a[4])*24.65;n+=Math.cos(a[4])*24.65}
-  const z=mix(from[3],a[3],t)-p.h+(foot?a[14]:a[5]===1?1.8:2)
+  const z=mix(from[3],a[3],t)-p.h+(foot?a[14]:a[5]===1?1.8:2)+alpine.height(p,e,n)-alpine.height(p)
   d=Math.hypot(d,z)
   let pt=pointInView(p,e,n,z),name=callsign(id)+' · '+(d>1000?(d/1000).toFixed(1)+' km':Math.round(d)+' m')
   if(!pt||pt[0]<0||pt[0]>W||pt[1]<0||pt[1]>H){
@@ -124,6 +130,11 @@ function drawPeers(p){
   const [x,y,k]=pt
   ctx.save()
   const size=Math.min(k,H*.64)
+  if(alpine.weight(p)===1){
+   ctx.restore()
+   if(!hidden)tag(x,y-Math.max(11,(foot?1.98:3.1)*size),name,'#9affcd')
+   continue
+  }
   ctx.translate(x,y);ctx.scale(size,size)
   if(foot){
    const phase=Math.sin(s.time*13)*smooth(0,4,a[6]),line=(x,y,u,v,width,color)=>{

@@ -36,14 +36,18 @@ function pointInView(p,e,n,z){
 function craftOnFoot(p){
  if(!p.ship)return
  let [x,y,d]=surfaceDelta(p,p.ship.lat,p.ship.lon)
- const pt=pointInView(p,x,y,1.8-p.h)
+ const pt=pointInView(p,x,y,1.8-p.h+alpine.height(p,x,y)-alpine.height(p))
+ if(p.body===0){
+  if(pt&&d>19&&d<1600&&!hidden)tag(pt[0],pt[1]-3*pt[2],'SHIP · '+Math.round(d)+' m','#c6ebff')
+  return
+ }
  if(!pt||d>125)return
  let [u,v,k]=pt
  ctx.save();ctx.globalAlpha=smooth(125,85,d)
  gradient(u,v+k*1.8,k*7,[[0,'#051317db'],[1,'#00000000']],.12)
  const span=16.8*k
  if(!gpuRender&&shipImage.naturalWidth){
-  const pic=meadow.shipSide(p,x,y)
+  const pic=shipImage
   ctx.drawImage(pic.naturalWidth?pic:shipImage,u-span*.5,v-span*.2625,span,span*.525)
  }
  if(d>19)tag(u,v-3*k,'SHIP · '+Math.round(d)+' m','#c6ebff')
@@ -193,6 +197,14 @@ function expeditionHUD(){
  const travel=!!s.trip,foot=!!s.walk,landable=solid(s.body)
  document.body.classList.toggle('walking',foot)
  document.body.classList.toggle('transit',travel)
+ $('terrainStats').hidden=!(foot&&s.body===0)
+ if(foot&&s.body===0){
+  const [x,y]=alpine.local(s),peak=Math.hypot(x,y-1550)
+  const bearing=(Math.round(Math.atan2(-x,1550-y)/RAD)+360)%360
+  const range=peak>=1000?(peak/1000).toFixed(2)+' km':Math.round(peak)+' m'
+  const marker=peak<19?'North summit':peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
+  $('summit').textContent=Math.round(alpine.height(s))+' m elevation'+(marker?'  ·  '+marker:'')
+ }
  $('exit').hidden=!s.landed
  $('climb').hidden=s.landed||s.launch||s.auto||travel||s.h>=START-1
  $('auto').disabled=travel

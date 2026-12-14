@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#030712">
 <title>Perigee · Expeditions</title>
 <link rel="icon" href="./favicon.svg">
-<link rel="stylesheet" href="./app.css?v=7">
+<link rel="stylesheet" href="./app.css?v=8">
 <link rel="preload" as="fetch" crossorigin href="./galaxy.webp">
 <link rel="preload" as="fetch" crossorigin href="./basin.webp">
 </head>
@@ -25,6 +25,7 @@
 <div id="course"><canvas id="compass"></canvas></div>
 <svg id="aim" viewBox="0 0 108 58" stroke="white" fill="none" stroke-width="1.5"><path d="M10 29h19l5 5m64-5H79l-5 5M44 19a14 14 0 0 1 20 0M44 39a14 14 0 0 0 20 0"/><circle cx="54" cy="29" r="2" fill="white" stroke="none"/></svg>
 <button id="location" title="Open star atlas"><i></i><span id="planetName">Earth</span><small id="zone">On foot</small></button>
+<div id="terrainStats" hidden><svg viewBox="0 0 26 21"><path d="M1 18L10 4l9 14ZM14 10l4-6 7 14h-6M6 11l4 1 2-3"/></svg><span id="summit"></span></div>
 <div id="note" role="status"></div>
 <div class="meter left">
 <div class="label"><svg viewBox="0 0 24 24"><path d="M2 19h20L14 6 6 19m4-7L8 9l-6 10"/></svg><span id="altLabel">Ship range</span></div>
@@ -66,16 +67,16 @@
 <div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>X</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Cycle weather <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div>
 <div>Pause / resume<kbd>P</kbd></div></section>
-<p>Click to look around. Esc releases the mouse. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E and launch with L. Steer to take over, then press R to resume climbing. Use T for a fast landing. Press J to travel to a friend.</p>
+<p>Click to look around. Esc releases the mouse. Head north from the clearing to climb the snow peak. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E and launch with L. Steer to take over, then press R to resume climbing. Use T for a fast landing. Press J to travel to a friend.</p>
 <div class="actions"><button id="restart">Return to Earth</button><button id="resume">Resume</button></div>
 </dialog>
-<script src="./physics.js?v=7"></script>
-<script src="./universe.js?v=7"></script>
-<script src="./scene.js?v=7"></script>
-<script src="./wild.js?v=7"></script>
-<script src="./meadow.js?v=7"></script>
-<script src="./ecology.js?v=7"></script>
-<script src="./flight.js?v=7"></script>
-<script src="./expedition.js?v=7"></script>
-<script src="./coop.js?v=7"></script>
+<script src="./physics.js?v=8"></script>
+<script src="./universe.js?v=8"></script>
+<script src="./scene.js?v=8"></script>
+<script src="./wild.js?v=8"></script>
+<script src="./alpine.js?v=8"></script>
+<script src="./ecology.js?v=8"></script>
+<script src="./flight.js?v=8"></script>
+<script src="./expedition.js?v=8"></script>
+<script src="./coop.js?v=8"></script>
 </body></html>

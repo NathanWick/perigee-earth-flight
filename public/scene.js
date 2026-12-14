@@ -412,15 +412,13 @@ async function buildRenderer(gl){
   gl.clear(gl.DEPTH_BUFFER_BIT)
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE)
   const pose=hullPose(p,aspect)
-  if(!habitat.valley(p)){
   set(earth)
   gl.uniform1f(earth.loc.footprint,showHull&&!p.walk?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
   gl.bindVertexArray(globeVAO);gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
   gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)
   // Sky fragments behind terrain are rejected before sampling the stars.
   gl.depthFunc(gl.LEQUAL);set(stars);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)
-  }else{gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)}
-  const animals=habitat.draw(p,width,height)
+  const animals=p.body===0?null:habitat.draw(p,width,height)
   if(animals){
    gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
    set(life);gl.activeTexture(gl.TEXTURE6)

@@ -71,9 +71,14 @@ function run(q,dt,c){
  const f=c.forward||0,x=c.side||0
  const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0
- const limit=drive?mix(12,620,smooth(.15,.66,q.dashTime)):5.25
+ let limit=drive?mix(12,620,smooth(.15,.66,q.dashTime)):5.25
+ // Slow the last few metres of a super sprint for a controllable crest.
+ if(drive&&q.body===0&&typeof alpine!=='undefined'){
+  const [e,n]=alpine.local(q)
+  limit=Math.min(limit,17+603*smooth(22,210,Math.hypot(e,n-1550)))
+ }
  const speed=limit/Math.max(1,Math.hypot(x,f))
- const a=1-Math.exp(-dt*(drive?8:24))
+ const a=1-Math.exp(-dt*(drive&&q.v<=limit?8:24))
  q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
  q.north=mix(q.north,(f*Math.cos(q.yaw)-x*Math.sin(q.yaw))*speed,a)
  q.v=Math.hypot(q.east,q.north)
@@ -91,7 +96,17 @@ function run(q,dt,c){
     q.v=Math.hypot(q.east,q.north)
    }
   }
-  displace(q,q.east*dt,q.north*dt)
+  let dx=q.east*dt,dy=q.north*dt
+  if(q.body===0&&typeof alpine!=='undefined'){
+   ;[dx,dy]=alpine.deflect(q,dx,dy)
+   const height=alpine.height(q),rise=alpine.height(q,dx,dy)-height
+   const length=Math.hypot(dx,dy)
+   if(length>0){
+    const factor=length/Math.hypot(length,rise)
+    dx*=factor;dy*=factor
+   }
+  }
+  displace(q,dx,dy)
  }
 }
 const farRange=8e8
@@ -166,7 +181,7 @@ function home(slot=0){
  q.landed=true;q.walk=true;q.v=0;q.vel=[0,0,0]
  const pad={...q}
  displace(pad,6.15,15.35)
- Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.012,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
+ Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.067,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
  if(slot)displace(q,-2.7*Math.ceil(slot/2)*(slot%2?1:-1),-2.8*Math.ceil(slot/2))
  return q
 }

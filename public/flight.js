@@ -21,7 +21,7 @@ async function software(){
  gpuRender=null
  $('gpu').hidden=true
  buffer=document.createElement('canvas');buffer.id='projected'
- canvas.before(buffer);buffer2d=buffer.getContext('2d',{alpha:false})
+ $('alpine').before(buffer);buffer2d=buffer.getContext('2d',{alpha:false})
  dpr=Math.min(1,dpr);resize()
  $('renderer').textContent='Software 3D'
  ship=new Image();ship.src='ship.png'
@@ -32,13 +32,13 @@ async function software(){
  worker.onmessage=e=>{
   let m=e.data
   if(m.error)return failure(m.error)
-  if(m.ready){ready=true;requestScene();return}
+  if(m.ready){ready=true;if(alpine.weight(s)===1)begin();else requestScene();return}
   rendering=false
   renderMS=mix(renderMS||40,performance.now()-renderStart,.2)
   if(scene)scene.close();scene=m.img;frame=m.p
   begin()
   if(!paused){
-   if(habitat.valley(s)&&s.landed)return
+   if(alpine.weight(s)===1&&s.landed)return
    // Deliver a completed sample if the display callback arrives late.
    // Always consume a monotonic timespan exactly once.
    if(performance.now()-lastTime>42 && !document.hidden)tick(performance.now())
@@ -47,14 +47,14 @@ async function software(){
  }
 }
 async function boot(){
- await Promise.all([meadow.ready,habitat.load]);displays()
+ await Promise.all([alpine.init(),habitat.load]);displays()
  try{
   let gl=$('gpu').getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
   if(gl){
    gpuRender=await buildRenderer(gl)
    $('renderer').textContent='WebGL 2'
    $('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();software().catch(failure)})
-   gpuRender(view(s),W,H,false);begin();return
+   begin();return
   }
  }catch(e){console.warn(e)}
  await software()
@@ -170,27 +170,40 @@ function flightView(){
  return view({...s,yaw:s.yaw+(s.pan||0),look:s.tilt||0})
 }
 function draw(){
- let camera
+ const fresh=flightView(),alpha=alpine.weight(fresh)
+ let p=fresh
+ ctx.clearRect(0,0,W,H)
  if(gpuRender){
-  frame=flightView()
-  gpuRender(frame,W,H,!firstPerson&&!s.walk)
-  ctx.clearRect(0,0,W,H)
+  frame=fresh
+  if(alpha<1)gpuRender(frame,W,H,!firstPerson&&!s.walk)
  }else{
-  if(!habitat.valley(s)||!s.landed)requestScene()
-  if(!scene&&!habitat.valley(s))return
-  ctx.clearRect(0,0,W,H);camera=habitat.valley(s)?flightView():displaySoftware()
-  const life=habitat.draw(camera,W,H)
-  if(life)ctx.drawImage(life,0,0,W,H)
+  if(alpha<1||!s.landed)requestScene()
+  if(alpha<1&&scene){
+   const old=displaySoftware()
+   if(!alpha)p=old
+   if(p.body!==0){
+    const life=habitat.draw(p,W,H)
+    if(life)ctx.drawImage(life,0,0,W,H)
+   }
+  }
  }
- const p=camera||frame
- if(s.body!==9&&s.body<100&&!s.trip&&!habitat.valley(p))flare(p)
+ alpine.present(fresh,alpha)
+ if(s.body!==9&&s.body<100&&!s.trip&&alpha===0)flare(p)
  skyTargets(p)
  if(s.walk)craftOnFoot(p)
  drawPeers(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry()
- if(!firstPerson&&!s.walk){if(gpuRender){if(!s.coast)plasma(frame)}else jet()}
- precipitation(ctx,camera||frame,W,H,s.v)
+ if(!firstPerson&&!s.walk){
+  if(!gpuRender&&alpha<1){
+   if(!ship){ship=new Image();ship.src='ship.png';parked=new Image();parked.src='parked.png'}
+   if(ship.naturalWidth&&parked.naturalWidth){
+    ctx.save();ctx.globalAlpha=1-alpha;jet();ctx.restore()
+   }
+  }
+  if(gpuRender&&!s.coast&&!alpha)plasma(frame)
+ }
+ precipitation(ctx,p,W,H,s.v)
  compass()
 }
 function entry(){
@@ -295,6 +308,16 @@ function tick(t){
  if(!paused){
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   fly(s,dt,ctrl)
+  if(s.walk&&s.body===0){
+   const [x,y]=alpine.local(s),alt=alpine.height(s)
+   const step=Math.min(.12,dt)
+   const ahead=12+smooth(16,320,s.v)*58
+   const slope=(alpine.height(s,Math.sin(s.yaw)*ahead,Math.cos(s.yaw)*ahead)-alt)/ahead
+   const aim=-Math.atan(slope)*(slope>0?.87:.60)*(1-smooth(.40,1.2,Math.abs(s.tilt)))
+   s.incline=mix(s.incline||0,aim,1-Math.exp(-step*4))
+   if(Math.abs(s.incline-aim)<.0005)s.incline=aim
+   if(!s.summit&&Math.hypot(x,y-1550)<19){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
+  }
   if(climbing&&!s.launch&&!s.landed){notify('Orbit reached · Flight assist on');displays()}
   if(travel&&!s.trip){
    notify('Arrived · '+titleOf(s.body));selectedBody=s.body===0?2:0;displays()
@@ -313,7 +336,7 @@ function tick(t){
   frameCount++
   if(t-windowStart>=1200){
    let ms=(t-windowStart)/Math.max(1,frameCount)
-   $('renderer').textContent=(gpuRender?'WebGL 2':'Software 3D')+' · '+Math.round(1000/ms)+' fps · '+Math.round(ms)+' ms'+(gpuRender||habitat.valley(s)?'':' / '+(sceneCount*1000/(t-windowStart)).toFixed(1)+' scene fps')
+   $('renderer').textContent=((alpine.weight(s)?alpine.accelerated:gpuRender)?'WebGL 2':'Software 3D')+' · '+Math.round(1000/ms)+' fps · '+Math.round(ms)+' ms'+(gpuRender||alpine.weight(s)?'':' / '+(sceneCount*1000/(t-windowStart)).toFixed(1)+' scene fps')
    windowStart=t;frameCount=0;sceneCount=0
   }
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
