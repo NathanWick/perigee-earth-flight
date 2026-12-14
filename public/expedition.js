@@ -18,7 +18,7 @@ function surfaceMode(){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
    notify('Ship recalled · E to board')
-  }else{board(s);firstPerson=false;notify('Space to lift off · R for orbit')}
+  }else{board(s);firstPerson=false;notify('W to fly · Space to climb · Y for home')}
  }
  displays()
 }
@@ -181,10 +181,11 @@ function openPanel(next){
  if(document.pointerLockElement)document.exitPointerLock()
  panel=next;keys={};drag=null
  $('drawer').hidden=!panel
- for(const id of ['atlas','party','guideBook'])$(id).hidden=id!==panel
+ for(const id of ['atlas','party','guideBook','hangar'])$(id).hidden=id!==panel
  if(!panel)return
- $('drawerTitle').textContent=panel==='atlas'?'Star atlas':panel==='party'?'Online co-op':'Field guide'
+ $('drawerTitle').textContent=panel==='atlas'?'Star atlas':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':'Field guide'
  $('drawerTag').textContent=panel==='atlas'?'NAVIGATION':'EXPEDITION'
+ if(panel==='hangar')flightDeck.refresh()
  if(panel==='atlas')listAtlas()
  if(panel==='party')crewUI()
  if(panel==='guideBook')journal()
@@ -192,6 +193,7 @@ function openPanel(next){
 }
 function togglePanel(id){openPanel(panel===id?'':id)}
 function launchDrive(id){
+ if(s.homing)return
  if(!s.walk&&waitForMaps(()=>launchDrive(id)))return
  if(!depart(s,id))return
  firstPerson=false;keys={};drag=null;openPanel('');displays()
@@ -241,6 +243,7 @@ function expeditionHUD(){
  }else if(!landable){$('autoText').textContent='Star atlas';$('route').textContent='ORBIT ONLY'}
  else if(!s.landed&&!s.launch&&!s.auto)$('autoText').textContent='Land on '+titleOf(s.body)
  if(panel==='guideBook')journal()
+ flightDeck.display()
 }
 $('atlasButton').onclick=$('location').onclick=()=>togglePanel('atlas')
 $('crewButton').onclick=()=>togglePanel('party')

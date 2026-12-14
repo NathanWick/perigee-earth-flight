@@ -828,7 +828,7 @@ void raster(int start,int end){
   }
  }
 }
-float key[22];
+float key[22],cachedPose[13];
 API(render) int render(int width,int height,int hardware,int hullCount){
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
  X=params[0];Y=params[1];h=params[2];T=params[3];wet=params[4];cloud=params[5];
@@ -836,8 +836,14 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet);
- bool reuse=Z==params[123]&&stored&&!gpu&&params[16]!=2&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
+ bool reuse=Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
+ // When hovering, redraw only dynamic objects if the camera, ship and gear
+ // are stationary. Voxel edits invalidate stored even at the same pose.
+ if(reuse&&params[16]==2){
+  if(cachedPose[12]!=params[22])reuse=false;
+  for(int i=0;i<12;i++)if(cachedPose[i]!=params[100+i])reuse=false;
+ }
  if(reuse){
   for(int i=0;i<W*H;i++){image[i]=cached[i];depth[i]=incr[i];}
  }else{
@@ -851,6 +857,10 @@ API(render) int render(int width,int height,int hardware,int hullCount){
    raster(0,count);
    for(int i=0;i<W*H;i++){cached[i]=image[i];incr[i]=depth[i];}
    for(int i=0;i<20;i++)key[i]=params[i];key[20]=W;key[21]=H;
+   if(params[16]==2){
+    for(int i=0;i<12;i++)cachedPose[i]=params[100+i];
+    cachedPose[12]=params[22];
+   }
    count=0;landEnd=blockEnd=0;stored=true;
   }
  }

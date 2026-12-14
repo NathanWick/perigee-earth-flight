@@ -39,7 +39,14 @@ function takeoff(s){
 }
 function step(s,dt,input){
  s.accumulator+=dt
- while(s.accumulator+1e-12>=DT){advance(s,DT,input);s.accumulator-=DT}
+ while(s.accumulator+1e-12>=DT){
+  if(s.homing&&!s.trip)flightDeck.navigate(s,DT)
+  else{
+   advance(s,DT,input)
+   if(!s.walk&&!s.trip&&!s.landed&&!s.homing&&typeof flightDeck!=='undefined')flightDeck.advance(s,DT)
+  }
+  s.accumulator-=DT
+ }
 }
 // Direct flight in the local tangent frame. The pilot owns the heading.
 // Integrate a damped velocity, transporting it around the planet after each step.
@@ -61,6 +68,7 @@ function touchDown(q){
  q.fast=q.auto=q.launch=q.coast=false;q.landed=true
 }
 function mountStep(q,dt,input){
+ q.levelFlight=!!input.level
  const turn=input.turn||0
  steerMount(q,turn*dt*2.43,(input.pitch||0)*dt*1.65)
  const f=input.forward||0,x=input.side||0,u=input.lift||0
@@ -72,9 +80,9 @@ function mountStep(q,dt,input){
  const pace=mix(14+Math.min(13,h*.38),cruise(h),smooth(32,520,h))
  const speed=pace*(input.boost?mix(2.5,3.8,smooth(8,140,h)):1)
  const a=f*(f<0?.72:1)/mag
- const cruiseF=speed*a*Math.cos(q.pitch)
+ const cruiseF=speed*a*(input.level?1:Math.cos(q.pitch))
  const strafe=speed*.89*x/mag
- let vertical=speed*(u?u/mag*(h<65?.8:1):-a*Math.sin(q.pitch))
+ let vertical=speed*(u?u/mag*(h<65?.8:1):input.level?0:-a*Math.sin(q.pitch))
  if(u<0||h>=q.riseTo-.06)q.riseTo=0
  if(q.riseTo)vertical=Math.max(vertical,Math.min(10,(q.riseTo-h)*7))
  if(vertical<0)vertical=Math.max(vertical,-(2.6+h*1.9))
@@ -99,7 +107,7 @@ function mountStep(q,dt,input){
  q.yaw=Math.atan2(dot(frame[0],q.nose),dot(frame[1],q.nose))
  const ground=atmospheric?alpine.height(q):0
  let height=h+floor-ground+dt*vz
- // Look ahead across the swept hull. Crest the roof or hillside without
+ // Look ahead across the swept hull. Crest the natural hillsides without
  // pulling a hovering pilot down the other side.
  const drive=Math.hypot(along,side)
  if(atmospheric&&drive>.2&&height<100&&alpine.clearance){

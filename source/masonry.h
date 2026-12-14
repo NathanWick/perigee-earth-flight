@@ -57,6 +57,18 @@ void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
  strip(a,b,(d-a)*.032f,.64f);strip(b,c,(a-b)*.026f,.69f);
  strip(d,c,(a-d)*.022f,1.16f);strip(a,d,(b-a)*.021f,1.1f);
 }
+// A chase camera can be on the far side of a wall from its pilot.
+// Cut away only the foreground cells covering the ship's projected
+// silhouette. Keep them in the shadow pass, collision map and crew world.
+bool obscuresShip(V center){
+ if(shadowPass||params[16]!=2)return false;
+ V v=toCam(center);
+ if(v.z< -1||v.z>=params[102]-.8f)return false;
+ float k=mx(0,v.z)/mx(1,params[102]);
+ float dx=(v.x-k*params[100])/(1.3f+8.7f*k);
+ float dy=(v.y-k*params[101])/(1.3f+4.2f*k);
+ return dx*dx+dy*dy<1;
+}
 void masonry(){
  if(!used)return;
  if(!shadowPass)memset(cuts,0,sizeof cuts);
@@ -94,6 +106,7 @@ void masonry(){
   float far=fog(d);
   for(int z=mn(c.top,c.lo)-1;z<c.top;z++){
    int m=c.get(z);if(!m)continue;
+   if(d<125&&obscuresShip({x+.5f,y+.5f,z+.5f}))continue;
    V p={x,y,float(z)},q=p+U0;
    V col=material(m,i,j,z);
    if(!c.get(z+1))panel(q,q+E,q+E+N,q+N,U0,col,d,m);
@@ -109,6 +122,7 @@ void masonry(){
    for(int z=start;z<mx(c.top,level);z++){
     int m=c.get(z),other=adj?adj->get(z):z<level?6:0;
     if(adj?(!m||other):(bool(m)==bool(other)))continue;
+    if(d<125&&obscuresShip({x+.5f,y+.5f,z+.5f}))continue;
     V p=edge+V{0,0,float(z)};
     V tint=material(m?m:other,i,j,z);
     panel(p,p+across,p+across+U0,p+U0,m?dir:dir*(-1),tint,d,m?m:other);

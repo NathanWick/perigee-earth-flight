@@ -59,10 +59,10 @@ for(let i=0;i<480;i++){
  assert(Math.abs(z-last)<3,'jump '+last+' to '+z+' at '+local(q))
  last=z;peak=Math.max(peak,z)
 }
-assert(peak>=20&&local(q)[1]>60)
+assert(peak<7&&local(q)[1]>60)
 q.auto=q.precision=true;const a=local(q);fly(q,12,{})
 assert(q.landed);close(local(q)[0],a[0]);close(local(q)[1],a[1])
-console.log('Roof clearance and landing in place passed')
+console.log('Low flight stays level and landing in place passed')
 const physics=js.split('const alpine=')[0]
 for(const name of ['ascent','expedition','flight'])Function(physics+'\n'+read('source/test-'+name+'.js','utf8'))()
 // Exercise the actual DOM handlers with both pointer-lock and drag-only hosts.
@@ -76,7 +76,7 @@ for(const relative of [true,false]){
  const mount=home();board(mount);liftOff(mount)
  const getInput=Function('s','canvas','document','window','steerMount',`
  let keys={},paused=false,panel='',drag=null,firstPerson=false,focusPoint,dpr=1
- const forge={pointer:()=>false},$=()=>({}),manual=()=>{},walkInput=()=>({forward:0,side:0})
+ const flightDeck={settings:{level:true}},forge={pointer:()=>false},$=()=>({}),manual=()=>{},walkInput=()=>({forward:0,side:0})
  `+ui.slice(ui.indexOf('function navInput'),ui.indexOf('function flightKey'))+
  'function flightKey(){}\n'+ui.slice(ui.indexOf('let steering=false'))+';return navInput')(mount,canvas,doc,win,steerMount)
  const before=mount.yaw

@@ -226,3 +226,36 @@ header,.hints,#location,#course{filter:none;text-shadow:0 1px 4px #142331}
  body:not(.walking) .meter{top:72px}
  #route{font-size:10px}
 }
+#goHome{gap:8px;font:15px Space;padding:10px 16px;background:#073447d9;backdrop-filter:blur(8px);border-color:#a8f7ffae}
+#goHome svg{color:var(--cyan);width:17px;height:17px}
+#goHome:hover{background:#175873}
+#condition{position:absolute;left:var(--pad);top:calc(clamp(22px,4.25vh,50px) + 82px);display:grid;gap:8px;text-align:left;background:linear-gradient(100deg,#031729cf,#1029429e);backdrop-filter:blur(10px);border:1px solid #b7ecff40;border-radius:13px;padding:12px 14px;min-width:193px}
+#condition:hover{border-color:#a0eaff}
+#deckStatus{color:#aaeaff;letter-spacing:.09em;font:11px Mono}
+.gauge{display:grid;align-items:center;grid-template-columns:42px 1fr 37px;gap:6px;font:13px Space}
+.gauge strong{font:12px Mono;text-align:right}
+.gauge i{height:6px;background:#c5f3ff37;border-radius:4px;overflow:hidden}
+.gauge b{display:block;height:100%;background:#78edbb;transition:width .16s}
+#armorBar{background:var(--cyan)}
+.critical #hullBar{background:#ff7650}
+#damage{font:11px Mono;color:#ffba95}
+#damage:empty{display:none}
+#hangar{padding:20px 0 0}
+#levels{display:flex;gap:4px;margin:10px 0 0;padding:4px;border:1px solid #dbf6ff29;border-radius:12px;background:#102337}
+#levels button{flex:1;background:transparent;border:0;border-radius:8px;font:14px Space;padding:10px 0}
+#levels button[aria-pressed=true]{background:var(--cyan);color:#002233}
+#hangar p{font-size:13px;line-height:1.45}
+#hangar [role=switch]{width:100%;display:flex;border:0;border-top:1px solid #b4dfff30;justify-content:space-between;text-align:left;border-radius:0;padding:13px 2px;gap:18px;font:16px Space;background:transparent}
+#hangar [role=switch]:hover{color:var(--cyan)}
+#hangar em{display:block;color:#b8ccde;font:13px/1.4 Inter;margin-top:4px}
+#hangar i{display:flex;align-items:center;flex:0 0 36px;height:22px;border-radius:30px;background:#495765;padding:0 3px}
+#hangar i:after{content:"";width:16px;height:16px;background:#e9f6ff;border-radius:50%;transition:transform .14s}
+#hangar [aria-checked=true] i{background:#75e4ee}
+#hangar [aria-checked=true] i:after{background:#103048;transform:translateX(14px)}
+#deckHome,#repair{width:100%;font:15px Space;padding:12px;margin-top:10px}
+#deckHome{background:var(--cyan);color:#001f30}
+#hangar button:disabled,#goHome:disabled{opacity:.62;cursor:default}
+@media(max-width:1160px){#atlasButton span,#crewButton span{display:none}#atlasButton,#crewButton{width:36px;padding:0}}
+@media(max-width:900px){#goHome kbd,#goHome svg{display:none}#condition{top:99px;padding:8px;min-width:160px;gap:4px}body:not(.walking) .left{top:201px}#goHome{font-size:13px;padding:9px 10px}}
+@media(max-width:670px){#condition{top:128px;min-width:139px}#deckStatus{font-size:9px}.gauge{grid-template-columns:35px 1fr 32px;font-size:11px}.gauge strong{font-size:11px}body:not(.walking) .left{top:220px}#landingActions{gap:4px}#landingActions button{padding:8px;font-size:12px}#shipPanel{width:31px}#course{top:81px}#note{top:32%;max-width:80vw;white-space:normal;text-align:center}#damage{max-width:145px}}
+@media(max-height:540px){#condition{top:79px}#deckStatus{display:none}body:not(.walking) .left{top:156px}}

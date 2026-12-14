@@ -66,7 +66,9 @@ bool change(int x,int y,int z,int mat){
  while(c.top>c.base-LOW&&!c.get(c.top-1))c.top--;
  return true;
 }
+#include "impact.h"
 API(edit) int edit(int x,int y,int z,int mat){
+ if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
  if(mat>=20&&mat<=31){stored=false;return sculpt::brush(x,y,z,mat);}
  if(mat<0||mat>14||mat==6||mat==7)return 0;
  stored=false;

@@ -49,7 +49,7 @@ const forge=(()=>{
   const ack=new Set(data.reject)
   for(const op of data.edits){
    ack.add(op[0]);log.push(op)
-   if(m&&op[4]===8&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.walk&&s.body===0)burst(op)
+   if(m&&(op[4]===8||op[4]>=40)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===0)burst(op)
   }
   if(data.reject.length)notify('Edit declined · Check world capacity or undo ownership')
   cursor=data.cursor;pending=pending.filter(e=>!ack.has(e[0]))
@@ -64,17 +64,19 @@ const forge=(()=>{
   }
   update()
  }
- function undo(){
+ function undo(impactOnly=false){
   hold=null
   const op=rendered.findLast(e=>!shared||owned.has(e[0]))
-  if(!op)return notify('No edits to undo')
+  if(!op||impactOnly===true&&!(op[4]>=40))return notify('No recent impacts to undo')
   dust=[];flash=null
   if(shared)submit([uuid(),op[0]])
   else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
-  notify(op[4]===8?'Blast undone':'Edit undone')
+  notify(op[4]>=40?'Impact undone':op[4]===8?'Blast undone':'Edit undone')
  }
  function offset(q){
-  if(!q.walk||!m||q.body!==0||!Number.isFinite(q.feet))return 0
+  if(!m||q.body!==0)return 0
+  if(!q.walk)return alpine.height(q)-m.elevation(...alpine.local(q))
+  if(!Number.isFinite(q.feet))return 0
   return q.feet-m.elevation(...alpine.local(q))
  }
  function settle(q){
@@ -187,15 +189,36 @@ const forge=(()=>{
   n.connect(f);f.connect(g);g.connect(ac.destination);n.start();n.stop(t+1.2)
  }
  function burst(op){
-  const [,x,y,z,k]=op,[a,b]=alpine.local(s),boom=k===8
+  const [,x,y,z,k]=op,[a,b]=alpine.local(s),boom=k===8||k>=40
   if(Math.hypot(x-a,y-b)>52)return
   sound(boom)
   if(boom)flash={x:x+.5,y:y+.5,z:z+.8,t:s.time}
   for(let i=0;i<(boom?92:10);i++){
    const angle=TAU*Math.random(),v=(boom?11:2.8)*Math.random()
-   dust.push({x:x+.5,y:y+.5,z:z+.8,dx:Math.cos(angle)*v,dy:Math.sin(angle)*v,dz:(boom?13:4)*Math.random()+1,t:s.time,scale:boom?.08+.21*Math.random():.07,col:boom&&i%5===0?2:i%3===0?1:0})
+   dust.push({x:x+.5,y:y+.5,z:z+.8,dx:Math.cos(angle)*v,dy:Math.sin(angle)*v,dz:(boom?13:4)*Math.random()+1,t:s.time,scale:k>=40?.16+.47*Math.random():boom?.08+.21*Math.random():.07,col:boom&&i%5===0?2:i%3===0?1:0})
   }
   dust=dust.slice(-190)
+ }
+ // A collision is one deterministic, replayable edit, even when it
+ // disconnects a whole roof. Only crafted blocks can be fractured.
+ function shipImpact(q){
+  if(!m||q.body!==0||q.h>94)return
+  const [x,y]=alpine.local(q)
+  if(!m.shipHit(x,y,alpine.height(q)+q.h+1.81,q.yaw,q.levelFlight?0:q.pitch*smooth(.5,10,q.h),.41*q.bank*smooth(0,5,q.h)))return
+  const [i,j,z,material]=new Int32Array(m.memory.buffer,m.contactCell(),4)
+  const k=q.v>32?42:q.v>10?41:40
+  if(log.length+pending.length>=8191){notify('World full · Cannot break more blocks');return}
+  const broken=m.edit(i,j,z,k)
+  if(!broken)return
+  const op=[uuid(),i,j,z,k]
+  rendered.push(op);submit(op);burst(op)
+  return {broken,material}
+ }
+ function padClear(q){
+  if(!m)return true
+  const [x,y]=alpine.local(q),z=m.terrainLevel(x,y)
+  for(let i=0;i<35;i+=2)if(m.shipHit(x,y,z+i+1.81,q.yaw,0,0))return false
+  return true
  }
  function apply(dig=false){
   if(!enabled||paused||panel||!s.walk||s.body!==0)return
@@ -254,7 +277,7 @@ const forge=(()=>{
    const t=p.time-b.t
    if(t<0||t>1.5)return false
    const u=b.x+b.dx*t,v=b.y+b.dy*t,h=b.z+b.dz*t-10*t*t
-   if(t>.2&&h<m.elevation(u,v))return false
+   if(t>.2&&m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h)))return false
    chips.set([u,v,h,b.scale*smooth(1.5,.70,t),t*6+b.dx,b.col],count++*6)
    return true
   })
@@ -352,7 +375,7 @@ const forge=(()=>{
  }
  function draw(p){
   $('terraform').hidden=!allowed()
-  if(!allowed()){if(enabled)close();flash=null;dust=[];return}
+  if(!allowed()){if(enabled)close();if(s.body===0&&!s.trip)paintEffects(p);else{flash=null;dust=[]}return}
   paintEffects(p)
   if(!enabled)return
   if(hold&&performance.now()>=hold.next){hold.next=performance.now()+180;apply(hold.dig)}
@@ -387,5 +410,5 @@ const forge=(()=>{
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
  canvas.addEventListener('wheel',e=>{if(enabled){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {attach,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {attach,shipImpact,padClear,undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

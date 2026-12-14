@@ -8,20 +8,21 @@ const alpine=(()=>{
   const [x,y]=local(p)
   if(!e&&!n&&Number.isFinite(p.anchor))return p.anchor
   if(!e&&!n&&p.walk&&Number.isFinite(p.feet))return p.feet
+  if(!e&&!n&&p.walk===false)return m.terrainLevel(x,y)
   return m.elevation(x+e,y+n)
  }
  const weight=p=>m&&p.body===0?smooth(3900,1120,p.h):0
  // Inflate the landscape by the span of the hull, with a gradual
- // approach to vertical faces. A swept envelope keeps roofs out of the wings.
+ // approach to slopes. Buildings are handled separately as breakable voxels.
  function clearance(q,ground){
   if(!m)return 0
   const [x,y]=local(q)
   let limit=0
-  const ox=Math.floor(x),oy=Math.floor(y)
-  for(let j=oy-20;j<=oy+20;j++)for(let i=ox-20;i<=ox+20;i++){
+  const ox=Math.floor(x/2)*2,oy=Math.floor(y/2)*2
+  for(let j=oy-20;j<=oy+20;j+=2)for(let i=ox-20;i<=ox+20;i+=2){
    const r=(i+.5-x)**2+(j+.5-y)**2
    if(r>400)continue
-   const h=m.elevation(i+.5,j+.5)-ground
+   const h=m.terrainLevel(i+.5,j+.5)-ground
    if(h>0)limit=Math.max(limit,(h+1.35)*smooth(20,7.5,Math.sqrt(r)))
   }
   return limit
@@ -31,7 +32,7 @@ const alpine=(()=>{
   const [x,y]=local(q),a=Math.sin(heading),b=Math.cos(heading)
   let low=-1.48
   for(let i=1;i<=Math.ceil(length);i++){
-   const h=m.elevation(x-i*a,y-i*b)+1.15-z
+   const h=m.terrainLevel(x-i*a,y-i*b)+1.15-z
    if(i*i+h*h>length*length&&h<0)continue
    if(h>0&&i<5)continue
    low=Math.max(low,Math.atan2(h,i))
@@ -156,7 +157,7 @@ const alpine=(()=>{
  }
  async function init(){
   const grass=new Image();grass.src='sward.webp'
-  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=12').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
+  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=13').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
   m=wasm.instance.exports
   await habitat.load
   if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()
@@ -179,8 +180,8 @@ const alpine=(()=>{
   const [x,y]=local(p),shift=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0]
   const now=performance.now(),moving=p.speed>.3||!previous||previous.yaw!==p.yaw||previous.pitch!==p.pitch||p.h!==previous.h
   if(moving)wasMoving=now
-  const active=now-wasMoving<135
-  const budget=renderer?2550000:active?280000:1250000
+  const active=now-wasMoving<350
+  const budget=renderer?2550000:active?(p.walk?280000:225000):1250000
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)
   const w=Math.round(W*scale),h=Math.round(H*scale)
   if(screen.width!==w||screen.height!==h){

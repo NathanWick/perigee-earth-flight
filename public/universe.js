@@ -60,7 +60,7 @@ function board(q){
  if(!q.walk)return
  const a=q.ship
  q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
- setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=0
+ setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=q.lookTilt=0
  q.vel=[0,0,0]
 }
 function run(q,dt,c){
@@ -192,9 +192,9 @@ function home(slot=0){
 // Orbiting or zooming only moves the eye. Project the vehicle back through
 // the same orthonormal frame used for the world and its sun shadows.
 function mountView(q,inside,aspect){
- const manual=!q.auto&&!q.launch&&!q.coast
+ const manual=!q.auto&&!q.launch&&!q.coast&&!q.homing
  const heading=q.yaw+(q.orbitYaw||0)
- const angle=manual?q.pitch:view(q).pitch-.16
+ const angle=manual?q.pitch+(q.lookTilt||0):view(q).pitch-.16
  const base=manual?mix(inside?0:.155,.54,smooth(8000,500000,q.h)):.16
  let pitch=Math.max(-1.43,Math.min(1.44,angle+base+(q.orbitPitch||0)))
  const ground=q.body===0&&typeof alpine!=='undefined'?alpine.height(q):0
@@ -222,7 +222,7 @@ function mountView(q,inside,aspect){
  p.h=eye;p.anchor=ground;p.clearance=q.h
  p.bank=q.bank;p.fov+=.052*Math.max(0,q.thrust)
  if(!inside){
-  const lean=.41*q.bank*smooth(0,5,q.h),tilt=q.pitch*smooth(.5,10,q.h)
+  const lean=.41*q.bank*smooth(0,5,q.h),tilt=q.levelFlight&&manual?0:q.pitch*smooth(.5,10,q.h)
   const c=Math.cos(q.yaw),s=Math.sin(q.yaw)
   const right=[c,-s,0],forward=[s*Math.cos(tilt),c*Math.cos(tilt),-Math.sin(tilt)],up=cross(right,forward)
   const body=[add(mul(right,Math.cos(lean)),up,-Math.sin(lean)),forward,add(mul(up,Math.cos(lean)),right,Math.sin(lean))]
