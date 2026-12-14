@@ -16,7 +16,7 @@ export async function sync(req,db,now=Date.now()){
   return response({left:true})
  }
  if(!Array.isArray(state)||state.length!==17||state.some(n=>!Number.isFinite(n)||Math.abs(n)>1e13))return response({},400)
- const seen=Number(msg.seen)&65535
+ const seen=Number(msg.seen)&0x3ffffff
  const actions=[
   sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(state)),
   sql('SELECT pilot,stamp,state FROM pilots WHERE room=? AND stamp>? ORDER BY stamp DESC LIMIT 12',room,now-7500)

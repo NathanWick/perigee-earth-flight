@@ -1,6 +1,6 @@
 // Local habitat simulation. Animal groups follow repeatable paths across
 // adjacent cells so that an expedition can catalogue the same species.
-const species=['Red deer','Elk','Bison','Red fox','Grey wolf','Brown bear','Hare','Wild horse','Mountain sheep','Boar','Eagle','Butterfly','Dolphin']
+const species=['Red deer','Elk','Bison','Red fox','Grey wolf','Brown bear','Hare','Wild horse','Mountain sheep','Boar','Eagle','Butterfly','Dolphin','Elephant','Giraffe','Zebra','Lion','Flamingo','Crocodile','Dromedary','Ibex','Starling','Scarlet macaw','Monarch','Salmon','Tapir']
 const sightings=new Set()
 let scanMask=0
 function sight(i){

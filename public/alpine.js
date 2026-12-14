@@ -83,8 +83,14 @@ const alpine=(()=>{
      float t=dist*(.000237+.0005*wet);
      float fog=1.-(1.-smoothstep(3600.,9000.,dist))/(1.+t+t*t);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
+     if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
+      float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
+      float layer=.10*sin(b*1.4)+.055*sin(b*4.)+.25*smoothstep(.81,.98,sin(b*.62));
+      float w=(1.-smoothstep(410.,1100.,dist))*smoothstep(29.,46.,world.z)*(1.-smoothstep(1200.,1800.,max(abs(world.x+3600.),abs(world.y))));
+      col=col*(1.+w*layer)+vec3(.125,.047,.008)*w;
+     }
      vec3 stone=texture(rock,(world.xy+.5)/8192.).rgb;
-     col=mix(col,mix(stone,haze,fog),smoothstep(145.,340.,world.z)*.89);
+     col=mix(col,mix(stone,haze,fog),smoothstep(145.,340.,world.z)*.89*(1.-smoothstep(1730.,1800.,max(abs(world.x),abs(world.y)))));
      float detail=texture(grass,world.xy*(107./1024.)).r-.43;
      col*=1.+detail*.92*(1.-smoothstep(7.,76.,dist));
      }
@@ -157,7 +163,7 @@ const alpine=(()=>{
  }
  async function init(){
   const grass=new Image();grass.src='sward.webp'
-  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=13').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
+  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=14').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
   m=wasm.instance.exports
   await habitat.load
   if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()
@@ -205,7 +211,7 @@ const alpine=(()=>{
    if(d>1600)continue
    config.set([e,n,mix(from[3],a[3],t)+a[14],a[4],a[6],+(a[5]===2)],26+count++*6)
   }
-  config[25]=count;config[122]=forge.fragments(p)
+  config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(Date.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
   let bits
   if(renderer){renderer(w,h,p,x,y);bits=m.survey()}
   else{bits=m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
@@ -217,5 +223,5 @@ const alpine=(()=>{
   m.slide(x,y,dx,dy)
   return [config[120],config[121]]
  }
- return {height,local,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
+ return {height,local,shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

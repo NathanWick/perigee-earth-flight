@@ -1,0 +1,81 @@
+// Eight contiguous watersheds around Pinecrest. Coordinates are metres east
+// and north. Edge weights match the unmodified relief with zero slope.
+struct Habitat {int kind;float x,y,w;};
+Habitat habitat(float x,float y){
+ int i=fl(x/3600+.5f),j=fl(y/3600+.5f);
+ if(ab(i)>1||ab(j)>1||(!i&&!j))return {};
+ constexpr int ids[]={5,3,7,1,0,2,8,4,6};
+ x-=i*3600;y-=j*3600;
+ float w=sm(1800,1140,mx(ab(x),ab(y)));
+ return {ids[4+i+3*j],x,y,w};
+}
+API(region) int region(float x,float y){return habitat(x,y).kind;}
+float bend(float y){return 62*sin1(.007f*y)+20*sin1(.016f*y);}
+float stream(Habitat b){
+ float x=b.x,y=b.y,k=bend(y);
+ switch(b.kind){
+ case 1:return ab(x-k)-19-4*sin1(y*.034f);
+ case 2:return mn(ab(x-.63f*k)-19-6*sin1(y*.026f),ab(x-96+63*sin1(.008f*y))-8);
+ case 4:return ab(x-.48f*k)-10;
+ case 7:return root(sq(x*.78f)+sq(y*.68f))-47-5*sin1(.068f*y);
+ case 8:return ab(x-.55f*k)-8-2*sin1(.08f*y);
+ default:return 9999;
+ }
+}
+API(shoreDistance) float shoreDistance(float x,float y){return stream(habitat(x,y));}
+float wildGround(Habitat b,float z){
+ if(!b.w)return z;
+ float x=b.x,y=b.y,r=stream(b),d=mx(0,r);
+ float broad=noise(.004f*x+17,.004f*y+19),fine=noise(x*.053f,y*.053f),m=noise(x*.018f,y*.018f);
+ float hills=sm(55,630,root(x*x+y*y));
+ float s=0;
+ switch(b.kind){
+ case 1:{
+  float t=d+13*(m-.5f)+21*(broad-.5f);
+  // Stepped walls and isolated caprock towers.
+  s=sm(0,19,d)*5+sm(20,52,t)*16+sm(47,65,t)*66+sm(75,83,t)*13
+    +sm(126,198,t)*(38+54*broad)+sm(252,302,t)*42+sm(333,350,t)*28;
+  s+=sm(.51f,.67f,broad)*sm(162,201,t)*(77+26*m)+8*m*sm(16,110,d);
+  s+=sm(10,3,ab(d-217))*6;break;
+ }
+ case 2:s=.085f*d+sm(10,67,d)*(2*m+2*broad)+hills*sm(53,220,d)*65*broad;break;
+ case 3:s=8+2.5f*m+12*broad+hills*(87*broad+sm(.63f,.85f,broad)*94);break;
+ case 4:{
+  float t=d+9*m-4;
+  s=sm(0,11,d)*7+sm(15,23,t)*43+sm(41,80,t)*17+sm(91,230,d)*(89+115*m)
+    +sm(180,520,d)*(310*broad+180*ab(2*m-1))+sm(10,79,d)*m*6;break;
+ }
+ case 5:s=5+1.1f*m+4*broad+hills*(82*broad+10*m)+sm(95,0,root(sq(x)+sq(y+42)))*8;break;
+ case 6:s=6+2.6f*m+8*broad+hills*(121*broad+12*m);break;
+ case 7:s=.115f*d+sm(7,87,d)*(20+17*sin1(.031f*x+.021f*y+2*broad)+17*broad)+sm(90,540,d)*80*broad;break;
+ case 8:{
+  float t=d+6*m-3;
+  s=sm(0,8,d)*3+sm(10,19,t)*31+sm(23,28,t)*16+sm(46,72,t)*(20+22*broad)
+   +sm(70,213,d)*(136*broad+32*m);break;
+ }
+ }
+ float river=b.kind==1||b.kind==2||b.kind==4||b.kind==8?.009f*y:0;
+ float ripple=.038f*sin1(1.25f*y+.48f*x)+.019f*sin1(2.5f*y-.4f*x);
+ return mix(z,17+river+s+mix(ripple,(fine-.5f)*.48f,sm(0,5,d)),b.w);
+}
+V wildTint(Habitat b,float z,float f,float a,float slope){
+ float r=stream(b);
+ V c;
+ switch(b.kind){
+ case 1:{
+  float strata=z+.022f*b.x+1.7f*sin1(b.y*.035f)+f*1.7f;
+  c=mix(rgb(0x9c3c2e),rgb(0xf39a55),.5f+.5f*sin1(strata*.32f));
+  c=mix(c,rgb(0xffcd86),sm(.69f,.93f,sin1(strata*.77f))*.68f);
+  c=mix(c,rgb(0xd46836),.35f*a);break;
+ }
+ case 2:c=mix(rgb(0x336835),rgb(0x9ecd53),a);break;
+ case 3:c=mix(rgb(0xae712e),rgb(0xffda63),f*.53f+.45f*a);break;
+ case 4:c=mix(rgb(0xe9f6ff),mix(rgb(0x305374),rgb(0x86c6da),f),sm(.09f,.49f,slope));break;
+ case 5:c=mix(rgb(0x73832b),rgb(0xf4c453),a);break;
+ case 6:c=mix(rgb(0x92511e),rgb(0xdca442),f);break;
+ case 7:c=mix(rgb(0xe69242),rgb(0xffdb8b),f*.56f+.28f+.13f*sin1(b.x*.8f+b.y*1.3f+a*2));break;
+ default:c=mix(mix(rgb(0x205331),rgb(0x9fc453),a),rgb(0x46515a),sm(.11f,.61f,slope));break;
+ }
+ if(r<10&&b.kind!=4)c=mix(rgb(0xfad99e),c,sm(0,9,r));
+ return c;
+}

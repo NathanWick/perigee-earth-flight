@@ -357,7 +357,7 @@ function tick(t){
    const step=Math.min(.12,dt)
    const ahead=12+smooth(16,320,s.v)*58
    const slope=(alpine.height(s,Math.sin(s.yaw)*ahead,Math.cos(s.yaw)*ahead)-alt)/ahead
-   const aim=forge.enabled||Math.hypot(x,y)<85?0:-Math.atan(slope)*(slope>0?.87:.60)*(1-smooth(.40,1.2,Math.abs(s.tilt)))
+   const aim=forge.enabled||Math.hypot(x,y)<85||s.v<.2?0:-Math.atan(slope)*(slope>0?.87:.60)*(1-smooth(.40,1.2,Math.abs(s.tilt)))
    s.incline=mix(s.incline||0,aim,1-Math.exp(-step*4))
    if(Math.abs(s.incline-aim)<.0005)s.incline=aim
    if(!s.summit&&Math.hypot(x,y-1550)<19){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
@@ -386,7 +386,7 @@ function tick(t){
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
  }
 }
-let noiseBuffer,shower,rumble,brise,stepNoise,lastStep=-1,lastBird=0
+let currentSound,noiseBuffer,shower,rumble,brise,stepNoise,lastStep=-1,lastBird=0
 function setAudio(){
  if(!ac){
   ac=new AudioContext();amp=ac.createGain();amp.gain.value=0;amp.connect(ac.destination)
@@ -401,7 +401,7 @@ function setAudio(){
    src.connect(node);node.connect(vol);vol.connect(ac.destination)
    return vol.gain
   }
-  shower=band(1650);rumble=band(64);brise=band(540);stepNoise=band(185)
+  currentSound=band(1040);shower=band(1650);rumble=band(64);brise=band(540);stepNoise=band(185)
  }
  ac.resume();audio=!audio;updateAudio()
  $('sound').setAttribute('aria-label',audio?'Mute audio':'Turn audio on')
@@ -410,6 +410,8 @@ function setAudio(){
 function updateAudio(){
  if(!ac)return
  const active=audio&&!paused&&s.walk&&s.body===0,now=ac.currentTime
+ const river=active?alpine.shore(s):9999
+ currentSound.setTargetAtTime(.105*smooth(48,1,river)*(.84+.16*Math.sin(s.time*1.84)),now,.29)
  brise.setTargetAtTime(active?.033+.013*Math.sin(s.time*.85)+.16*smooth(5,130,s.v):0,now,.16)
  const foot=Math.floor(s.stride/Math.PI)
  if(active&&foot!==lastStep&&s.v>.3&&s.jump===0){

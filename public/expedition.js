@@ -169,11 +169,13 @@ function listAtlas(){
 }
 function journal(){
  const mask=scanMask|journalMask
+ if($('journal').dataset.mask===String(mask)&&$('drawerTag').textContent.startsWith('SURVEY'))return
+ $('journal').dataset.mask=mask
  $('drawerTag').textContent='SURVEY  ·  '+species.filter((_,i)=>mask&(1<<i)).length+' / '+species.length
  $('journal').replaceChildren(...species.map((name,i)=>{
   const row=document.createElement('div'),found=!!(mask&(1<<i))
   row.className='track'+(found?' active':'')
-  row.append(lineElement('span',name),lineElement('small',found?'LOGGED':i===12?'OCEAN':i===10?'SKY':'LAND'));return row
+  row.append(lineElement('span',name),lineElement('small',found?'LOGGED':i===12?'OCEAN':reserves.find(r=>r[6].includes(i))?.[0]||'Pinecrest'));return row
  }))
 }
 function openPanel(next){
@@ -181,10 +183,11 @@ function openPanel(next){
  if(document.pointerLockElement)document.exitPointerLock()
  panel=next;keys={};drag=null
  $('drawer').hidden=!panel
- for(const id of ['atlas','party','guideBook','hangar'])$(id).hidden=id!==panel
+ for(const id of ['atlas','party','guideBook','hangar','reserves'])$(id).hidden=id!==panel
  if(!panel)return
- $('drawerTitle').textContent=panel==='atlas'?'Star atlas':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':'Field guide'
+ $('drawerTitle').textContent=panel==='atlas'?'Star atlas':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':panel==='reserves'?'Fast travel':'Field guide'
  $('drawerTag').textContent=panel==='atlas'?'NAVIGATION':'EXPEDITION'
+ if(panel==='reserves')listReserves()
  if(panel==='hangar')flightDeck.refresh()
  if(panel==='atlas')listAtlas()
  if(panel==='party')crewUI()
@@ -209,7 +212,8 @@ function expeditionHUD(){
   const bearing=(Math.round(Math.atan2(-x,1550-y)/RAD)+360)%360
   const range=peak>=1000?(peak/1000).toFixed(2)+' km':Math.round(peak)+' m'
   const marker=peak<19?'North summit':peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
-  const place=Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green'
+  const area=alpine.region(s)
+  const place=area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green'
   $('summit').textContent=(place?place+'  ·  ':'')+Math.round(alpine.height(s))+' m elevation'+(!place&&marker?'  ·  '+marker:'')
  }
  $('exit').hidden=!s.landed

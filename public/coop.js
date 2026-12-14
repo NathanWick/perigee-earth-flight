@@ -84,7 +84,7 @@ async function syncCrew(seq){
   if(joinNew){
    // Invitations never teleport new arrivals away from the Earth start.
    joinNew=false
-   if(peers.size&&s.walk&&s.time<8&&s.v===0&&s.body===0){
+   if(peers.size&&!s.visited&&s.walk&&s.time<8&&s.v===0&&s.body===0){
     const occupied=[...peers.values()].map(({a})=>a)
     for(let i=0;i<12;i++){
      let q=home(i)

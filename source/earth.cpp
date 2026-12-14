@@ -118,11 +118,13 @@ float land(float x,float y){
  B* src=shore+(local?2097152:0)+row*width;
  return sm(80,181,mix(mix(src[lo],src[hi],p),mix(src[lo+width],src[hi+width],p),q));
 }
+#include "biomes.h"
 float baseTerrain(float x,float y){
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
  float surface=sample(x,y)+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
  surface*=sm(72,130,mx(ab(x),ab(y)));
+ surface=wildGround(habitat(x,y),surface);
  return soil==1?surface:mix(.12f*sin1(x*.48f+y*.74f)+.052f*cos1(x*.8f-y*1.42f),surface,soil);
 }
 #include "sculpt.h"
@@ -210,7 +212,8 @@ float forest(float x,float y){
 }
 V colorAt(float x,float y,float z,float d){
  float gx=(sample(x+4,y)-sample(x-4,y))*.125f,gy=(sample(x,y+4)-sample(x,y-4))*.125f;
- if(sculpt::nearby(x,y)){
+ Habitat b0=habitat(x,y);
+ if(b0.w||sculpt::nearby(x,y)){
   gx=(terrainZ(x+.6f,y)-terrainZ(x-.6f,y))/1.2f;
   gy=(terrainZ(x,y+.6f)-terrainZ(x,y-.6f))/1.2f;
  }
@@ -223,9 +226,17 @@ V colorAt(float x,float y,float z,float d){
  color=mix(color,rgb(0x174536),trees*.97f);
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  color=mix(color,rgb(0xf1f8ff),snow);
+ if(b0.w)color=mix(color,wildTint(b0,z,a,b,1-n.z),b0.w);
  float l=sat(dot(n,sun));
- float ao=sm(-12,19,z+29-sample(x-56,y-50));
+ float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,b0.w);
  color=light(color,l*(.3f+.7f*ao))*(.79f+.3f*b+.09f*noise(x*.49f,y*.49f));
+ if(b0.w&&stream(b0)<1){
+  float r=stream(b0);
+  V water=mix(rgb(b0.kind==4?0x16487a:0x006984),rgb(0x49dace),sat(.67f+sm(-18,0,r)*.53f-.62f*b-.3f*a));
+  float spec=sin1(2.4f*y+.47f*x+6*a+T*2.4f)*sin1(.93f*y+2*b+T);
+  water=mix(water,rgb(0xcafff6),.72f*sm(.68f,1,spec)+.23f*sm(-3,0,r));
+  color=mix(color,water,b0.w*sm(.4f,-.45f,r));
+ }
  float soil=land(x,y);
  if(soil<1){
   V sea=mix(rgb(0x06476b),rgb(0x32b4bc),sat(.24f+.53f*b+.29f*sin1(y*2+x+.86f*b)));
@@ -327,14 +338,17 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
   face(c,a,b,dark);a=b;
  }
 }
+#include "canopy.h"
 void pine(float x,float y,float ht,U id){
  float d2=sq(x-X)+sq(y-Y);
  if(d2>2240*2240)return;
- float d=root(d2),z=sample(x,y);
+ float d=root(d2),z=terrainZ(x,y);
  if(!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
  if(modified(fl(x),fl(y)))return;
  z=shadowPass?terrainZ(x,y):groundAt(x,y);
  if(shadowPass)d=15;
+ Habitat b=habitat(x,y);
+ if(b.kind&&b.kind!=4&&b.w>rand1(id+72)){canopy(b.kind,x,y,z,ht,d,id);return;}
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
  float outer=sm(2240,1470,d)*sm(1780,710,h);
@@ -402,6 +416,16 @@ bool placeFir(int i,int j,Fir &tree){
  U id=seed(i,j);
  float x=(i+.07f+rand1(id+1)*.86f)*19,y=(j+.07f+rand1(id+2)*.86f)*19;
  if((ab(x)<45&&ab(y)<57)||(ab(x)<9&&y>0&&y<165))return false;
+ Habitat b=habitat(x,y);
+ if(b.w>rand1(id+72)){
+  constexpr float density[]={0,.039f,.64f,.106f,.046f,.028f,.73f,.5f,.88f};
+  float r=stream(b);
+  if(r<1||rand1(id+3)>density[b.kind]||(b.kind==7&&r>15)||(b.kind==4&&r<44))return false;
+  if(ab(terrainZ(x+1,y)-terrainZ(x-1,y))+ab(terrainZ(x,y+1)-terrainZ(x,y-1))>2.1f)return false;
+  if(ab(b.x)<9&&b.y<24&&b.y>-43&&b.kind!=7)return false;
+  if(b.kind==7&&ab(b.x)<8&&b.y<0)return false;
+  tree={x,y,6+rand1(id+4)*9};return true;
+ }
  if(rand1(id+3)>.86f*forest(x,y)*sm(460,330,sample(x,y))*sm(.2f,.68f,land(x,y)))return false;
  tree={x,y,7+rand1(id+4)*13};return true;
 }
@@ -459,10 +483,17 @@ void flora(){
   float z=elevation(x,y);
   if(!visible({x,y,z},.7f))continue;
   float w=sm(.1f,.35f,land(x,y))*sm(366,67,d2)*sm(535,260,z)*sm(36,13,h);
+  Habitat hb=habitat(x,y);
+  if(hb.w>.5f){
+   if(stream(hb)<.3f||hb.kind==4)continue;
+   if(hb.kind==1||hb.kind==7)w*=rand1(id+17)<.09f?.54f:0;
+  }
   if(w<.001f)continue;
   float len=w*(.09f+.36f*rand1(id+3))*(.42f+noise(x*.58f,y*.58f));
   float sway=.15f*sin1(T*2.1f+.37f*x+y*.64f);
   V tint1=mix(rgb(0x436021),rgb(0xbec24b),rand1(id+9));
+  if(hb.kind==3||hb.kind==5||hb.kind==6)tint1=mix(rgb(0x97742e),rgb(0xf3cc66),rand1(id+9));
+  if(hb.kind==2&&stream(hb)<3)len*=3;
   for(int k=0;k<10;k++){
    float a=id%100+2.4f*k,u=cos1(a),v=sin1(a);
    V p={x+.115f*u,y+.115f*v,z-.045f};
@@ -487,7 +518,7 @@ void flora(){
  for(int j=ry-16;j<=ry+16;j++)for(int i=rx-16;i<=rx+16;i++){
   U id=seed(i,j);float x=(i+rand1(id))*9,y=(j+rand1(id+1))*9;
   float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
-  if(d>78||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
+  if(d>78||stream(habitat(x,y))<0||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
   float k=sm(.04f,.25f,land(x,y))*sm(36,14,h)*sm(78,46,d)*(.25f+1.3f*sq(rand1(id+3)));
   if(k<.005f)continue;
   space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
@@ -506,6 +537,15 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  constexpr U coat[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,0x998171,0x92512c,0xe1dbc0,0x674335};
  V fur=rgb(coat[type]),cream=rgb(0xf5dfb4),black=rgb(0x231b1a),dark=fur*.55f;
  space({x,y,z},heading,k,d);
+ if(d>42){
+  float back=deer||horse?.96f:.69f;
+  oval(pos(0,0,back),{.62f,.255f,bison?.358f:.29f},fur,4);
+  oval(pos(.61f,0,back+(deer||horse?.39f:.05f)),{.26f,.19f,.23f},dark,4);
+  if(bison)oval(pos(.29f,0,back+.14f),{.33f,.31f,.36f},dark,4);
+  if(deer||horse)rod(pos(.35f,0,back),pos(.61f,0,back+.39f),k*.17f,k*.13f,fur,4);
+  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)rod(pos(i*.37f,j*.14f,back),pos(i*.37f+i*j*.13f*sin1(phase*3.25f),j*.14f,.02f),k*.083f,k*.044f,dark,3);
+  return;
+ }
  int n=d<38?8:5;
  float gait=.5f+.5f*sin1(phase*.42f),stride=sin1(phase*3.25f)*gait;
  float back=deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f;
@@ -590,7 +630,9 @@ void dolphin(float x,float y,float a,float t){
   rod(pos(.46f,.14f*j,0),pos(.11f,.57f*j,-.16f),.096f,.017f,blue);
  }
 }
+#include "migrations.h"
 void fauna(){
+ migration::draw();
  constexpr Fir herd[]={{-2.55f,8.3f,1.19f},{-6.3f,11.5f,.93f},{-7,8,.72f},{1.8f,17,1},{8.2f,11,1.18f},{-7.5f,23,1}};
  for(int i=0;i<6;i++){
   Fir a=herd[i];float t=T+i*2.9f;
@@ -601,6 +643,7 @@ void fauna(){
  for(int j=cy-4;j<=cy+4;j++)for(int i=cx-4;i<=cx+4;i++){
   U id=seed(i,j);float x=(i+rand1(id+25))*55,y=(j+rand1(id+44))*55;
   if(sq(x-X)+sq(y-Y)>220*220||sq(x)+sq(y)<32*32)continue;
+  if(habitat(x,y).w>rand1(id+31))continue;
   int type=elevation(x,y)>406?8:id%10;
   for(int m=0;m<2+int(id%3);m++){
    float t=T+rand1(id+m)*100;
@@ -630,6 +673,7 @@ void fauna(){
  for(int i=i0-4;i<=i0+4;i++)for(int j=j0-4;j<=j0+4;j++){
   U id=seed(i,j);
   float x=i*6+2*sin1(T*.97f+id%57),y=j*6+1.7f*cos1(T*.8f+id%107);
+  if(stream(habitat(x,y))<0||habitat(x,y).kind==4)continue;
   V p={x,y,elevation(x,y)+1.22f+.48f*sin1(T*2+id%111)};
   if(!visible(p,.11f)||p.z>495||land(x,y)<.22f)continue;
   space(p,T*.9f+id%13,.047f*sm(23,12,root(sq(x-X)+sq(y-Y))),0);
@@ -801,7 +845,13 @@ void raster(int start,int end){
        int a=int(fl(loc.x))-int(fl(X))+256,b=int(fl(loc.y))-int(fl(Y))+256;
        if(U(a)<512&&U(b)<512&&cuts[a+512*b])continue;
       }
-      if(loc.z>145){
+      if(loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
+       float b=loc.z+.031f*loc.x+1.6f*sin1(.047f*loc.y)+.24f*sin1(.31f*loc.x+.16f*loc.y);
+       float layer=.10f*sin1(b*1.4f)+.055f*sin1(b*4)+.25f*sm(.81f,.98f,sin1(b*.62f));
+       float w=sm(1100,410,dist)*sm(29,46,loc.z)*sm(1800,1200,mx(ab(loc.x+3600),ab(loc.y)));
+       paint=paint*(1+w*layer)+V{32,12,2}*w;
+      }
+      if(loc.z>145&&mx(ab(loc.x),ab(loc.y))<1800){
        float u=loc.x*.25f,v=loc.y*.25f;
        int i=fl(u),j=fl(v);
        auto tex=[](int i,int j){return unpack(stone[(i&2047)+((j&2047)<<11)]);};
