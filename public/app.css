@@ -131,3 +131,27 @@ p{font-size:14px;line-height:1.55;color:#b4c3d5;margin:18px 0 24px}
  .walking .meter .scale{display:none}
 }
 @media(max-width:670px){.walking .meter{bottom:auto;top:154px}.walking .meter .reading{margin:1px}.walking #route{left:50%;transform:translateX(-50%)}.parked:not(.walking) #landingActions{justify-content:center}}
+#climb{padding:10px 16px;background:#96eafe;color:#062034;font:15px Space;gap:10px}
+#climb kbd{color:#062034;border-color:#16435470}
+#jumpTo{width:auto;gap:7px;color:#a2ffe1;padding:0 11px;background:#07242db8}
+#jumpTo kbd{background:none;border:none;padding:0;min-width:0;color:inherit}
+#route:empty,.locked #lookHint{display:none}
+.walking #aim{width:9px;height:9px;border-radius:50%;background:#ffffffde;border:2px solid #0004;top:50%;filter:drop-shadow(0 1px 4px #18262c)}
+.walking #aim *{display:none}
+.walking #shade{background:linear-gradient(#021a36a3,transparent 19%,transparent 66%,#07181b87 90%,#04101bdd),radial-gradient(ellipse,transparent 59%,#00111d49)}
+.walking .reading{font-size:31px;margin-bottom:9px}
+.walking .meter{width:148px}
+.walking .scale{height:7px}
+.walking #exit{background:#c3f6ff;padding:11px 18px;box-shadow:0 3px 18px #08162238}
+.walking #exit:hover{background:white}
+.walking #pilot{bottom:calc(clamp(32px,6vh,85px) + 53px)}
+.walking .hints{gap:clamp(14px,1.55vw,29px);text-shadow:0 1px 6px #021520}
+.walking kbd{background:#06232e55;border-color:#d7f4ff76}
+.walking #exit kbd{background:#84c9dc44}
+nav button{background:#04162566}
+header,.hints,#location,#course{filter:drop-shadow(0 1px 3px #06111c65)}
+@media(max-width:1280px){#lookHint{display:none}#jumpTo kbd{display:none}#jumpTo{width:38px;padding:0}}
+@media(max-width:1160px){#course{width:24vw;left:46%}}
+@media(max-width:880px){#course{top:78px;left:50%;width:45vw}#climb kbd{display:none}.walking #pilot{bottom:calc(4vh + 99px)}}
+@media(max-width:670px){.walking .meter{width:108px;top:115px}.walking .meter .label{font-size:10px;gap:4px}.walking #exit{padding:10px 15px}#jumpTo{width:30px}#climb{padding:8px 12px}#course{width:43vw;top:65px}}
+@media(max-height:520px){#course{display:none}.walking .meter{top:68px}.walking #pilot{bottom:5vh}}

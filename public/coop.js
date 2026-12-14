@@ -6,7 +6,7 @@ let room='',joined=false,netState='',sequence=0,joinNew=false,previousBits=0
 const names=['Vega','Pioneer','Arc','Skylark','Apollo','Aster','Ceres','Helix','Ibis','Echo','Quest','Tern']
 function callsign(id){return names[parseInt(id.slice(0,2),16)%names.length]+' '+id.slice(2,4).toUpperCase()}
 function snapshot(){
- return [s.body,s.lat,s.lon,s.h,s.yaw,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,s.jump||0,s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+ return [s.body,s.lat,s.lon,s.h,s.yaw,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,s.jump||0,s.ship?.lat??s.lat,s.ship?.lon??s.lon]
 }
 function crewUI(){
  $('host').hidden=!!room;$('online').hidden=!room
@@ -14,14 +14,14 @@ function crewUI(){
  $('crewButton').classList.toggle('live',!!room&&joined)
  if(!room){$('crewInfo').textContent='Start an online expedition. Invite friends to fly together and complete one wildlife survey.';return}
  $('invite').value=location.origin+'/#crew='+room
- $('crewInfo').textContent=netState||('You’re '+callsign(pilotId)+'. '+(peers.size?'Meet up to join a teammate at their current position.':'Send this link to bring friends into your expedition.'))
+ $('crewInfo').textContent=netState||('You’re '+callsign(pilotId)+'. '+(peers.size?'Use Quick travel to join a friend wherever they are.':'Send this link to bring friends into your expedition.'))
  const ids=Array.from(peers.keys()).sort()
  for(const entry of [...$('pilots').children])if(!ids.includes(entry.dataset.id))entry.remove()
  for(const id of ids){
   let entry=$('pilots').querySelector('[data-id="'+id+'"]'),peer=peers.get(id)
   if(!entry){
    entry=document.createElement('div');entry.className='member';entry.dataset.id=id
-   let label=lineElement('div',callsign(id)),action=lineElement('button','Meet up')
+   let label=lineElement('div',callsign(id)),action=lineElement('button','Quick travel')
    label.append(lineElement('span',''));entry.append(label,action);$('pilots').append(entry)
    action.onclick=()=>meet(id)
   }
@@ -36,15 +36,17 @@ function meet(id){
  const [body,lat,lon,h,yaw,mode,speed,time,climate,auto,fast,,elapsed,pitch,,slat,slon]=peer.a
  const q=initial()
  q.body=body;q.time=time;q.landed=!!mode;q.walk=mode===2;q.pitch=pitch
- q.climate=climate;q.auto=!!auto;q.fast=!!fast;q.v=speed
+ q.climate=climate;q.auto=auto===1;q.launch=auto===2;q.fast=!!fast;q.v=speed
  setGeo(q,lat,lon,yaw,h)
  const axis=enu(unit(q.pos))
  q.vel=mode?[0,0,0]:add(mul(q.nose,speed*Math.cos(pitch)),axis[2],-speed*Math.sin(pitch))
+ if(mode)q.pitch=0
  if(q.walk){
   Object.assign(q,{ship:{lat:slat,lon:slon,yaw},jv:0,jump:0,stride:0,east:0,north:0,tilt:.015,v:0})
  }
- displace(q,Math.cos(yaw)*4-Math.sin(yaw)*6,-Math.sin(yaw)*4-Math.cos(yaw)*6)
- s=q;keys={};drag=null;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
+ const space=mode?1:Math.max(3,Math.min(10000,speed*.05))
+ displace(q,space*(Math.cos(yaw)*3-Math.sin(yaw)*6),space*(-Math.sin(yaw)*3-Math.cos(yaw)*6))
+ s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join){
  room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0
@@ -76,11 +78,20 @@ async function syncCrew(seq){
   }
   for(const id of peers.keys())if(!ids.has(id))peers.delete(id)
   previousBits|=bits;netState='';joined=true;journalMask=data.seen
-  if(joinNew&&started&&peers.size){
-   const ready=Array.from(peers.keys()).find(id=>peers.get(id).a[11]<0)
-   if(ready){meet(ready);joinNew=false}
+  if(joinNew){
+   // Invitations never teleport new arrivals away from the Earth start.
+   joinNew=false
+   if(peers.size&&s.walk&&s.time<8&&s.v===0&&s.body===0){
+    const occupied=[...peers.values()].map(({a})=>a)
+    for(let i=0;i<12;i++){
+     let q=home(i)
+     if(!occupied.some(a=>a[0]===0&&a[5]===2&&surfaceDelta(q,a[1],a[2])[2]<1.6)){
+      setGeo(s,q.lat,q.lon,s.yaw,0);break
+     }
+    }
+   }
+   if(peers.size)notify('Crew connected · J to join a friend')
   }
-  if(!peers.size&&started)joinNew=false
  }catch{
   if(seq!==sequence)return
   netState='Connection lost. Reconnecting…';joined=false
@@ -98,8 +109,10 @@ function drawPeers(p){
   let [e,n,d]=surfaceDelta(p,lat,lon)
   if(d>600000)continue
   const foot=a[5]===2
+  if(foot&&d<.35)continue
   if(a[5]===1){e+=Math.sin(a[4])*24.65;n+=Math.cos(a[4])*24.65}
   const z=mix(from[3],a[3],t)-p.h+(foot?a[14]:a[5]===1?1.8:2)
+  d=Math.hypot(d,z)
   let pt=pointInView(p,e,n,z),name=callsign(id)+' · '+(d>1000?(d/1000).toFixed(1)+' km':Math.round(d)+' m')
   if(!pt||pt[0]<0||pt[0]>W||pt[1]<0||pt[1]>H){
    if(!hidden){
@@ -135,5 +148,13 @@ $('copy').onclick=async()=>{
  catch{$('invite').select();notify('Select and copy the invite link')}
 }
 $('invite').onclick=()=> $('invite').select()
+function quickTravel(){
+ if(!room||peers.size!==1){togglePanel('party');return}
+ const [id,friend]=peers.entries().next().value
+ if(friend.a[11]>=0){notify('Friend in transit · Try again on arrival');return}
+ meet(id)
+}
+handlers.KeyJ=quickTravel
+$('jumpTo').onclick=quickTravel
 const inviteKey=location.hash.match(/^#crew=([a-f0-9]{32})$/)
 if(inviteKey)startRoom(inviteKey[1],true)

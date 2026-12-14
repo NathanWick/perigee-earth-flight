@@ -1,6 +1,6 @@
 'use strict'
 const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d')
-let s=initial(),keys={},drag=null,hidden=false,paused=false,firstPerson=false,started=false,audio=false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
+let s=home(),keys={},drag=null,hidden=false,paused=false,firstPerson=true,started=false,audio=false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
 let gpuRender=null,ship,parked,worker,buffer,buffer2d,displayed,sceneCount=0,movement=0
 function resize(){
  sw=innerWidth;sh=innerHeight;dpr=Math.min(worker||buffer?1:2,devicePixelRatio,2400/sw)
@@ -27,7 +27,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker('world.js')
+ worker=new Worker('world.js?v=6')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -38,6 +38,7 @@ async function software(){
   if(scene)scene.close();scene=m.img;frame=m.p
   begin()
   if(!paused){
+   if(habitat.valley(s)&&s.landed)return
    // Deliver a completed sample if the display callback arrives late.
    // Always consume a monotonic timespan exactly once.
    if(performance.now()-lastTime>42 && !document.hidden)tick(performance.now())
@@ -46,13 +47,14 @@ async function software(){
  }
 }
 async function boot(){
+ await Promise.all([meadow.ready,habitat.load]);displays()
  try{
   let gl=$('gpu').getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
   if(gl){
    gpuRender=await buildRenderer(gl)
    $('renderer').textContent='WebGL 2'
    $('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();software().catch(failure)})
-   gpuRender(view(s),W,H,true);begin();return
+   gpuRender(view(s),W,H,false);begin();return
   }
  }catch(e){console.warn(e)}
  await software()
@@ -174,16 +176,17 @@ function draw(){
   gpuRender(frame,W,H,!firstPerson&&!s.walk)
   ctx.clearRect(0,0,W,H)
  }else{
-  requestScene()
-  if(!scene)return
-  ctx.clearRect(0,0,W,H);camera=displaySoftware()
+  if(!habitat.valley(s)||!s.landed)requestScene()
+  if(!scene&&!habitat.valley(s))return
+  ctx.clearRect(0,0,W,H);camera=habitat.valley(s)?flightView():displaySoftware()
   const life=habitat.draw(camera,W,H)
   if(life)ctx.drawImage(life,0,0,W,H)
  }
  const p=camera||frame
- if(s.body!==9&&s.body<100&&!s.trip)flare(p)
- skyTargets(p);drawPeers(p)
+ if(s.body!==9&&s.body<100&&!s.trip&&!habitat.valley(p))flare(p)
+ skyTargets(p)
  if(s.walk)craftOnFoot(p)
+ drawPeers(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry()
  if(!firstPerson&&!s.walk){if(gpuRender){if(!s.coast)plasma(frame)}else jet()}
@@ -191,6 +194,7 @@ function draw(){
  compass()
 }
 function entry(){
+ if(s.launch||dot(s.vel,s.pos)>0)return
  let heat=smooth(139000,80000,s.h)*smooth(28000,58000,s.h)*smooth(1100,3000,s.v)
  if(heat===0)return
  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=heat*.74
@@ -265,20 +269,20 @@ function displays(){
  $('auto').classList.toggle('active',s.auto||s.launch)
  document.body.classList.toggle('parked',s.landed)
  document.body.classList.toggle('guiding',s.auto)
- $('autoText').textContent=s.landed?'Take off':s.launch?'End climb':s.auto?'Abort landing':'Land on Earth'
+ $('autoText').textContent=s.landed?'Launch to orbit':s.launch?'Fly manually':s.auto?'Abort landing':'Land on Earth'
  $('fast').hidden=!s.auto||s.h<=35
  $('fastText').textContent=s.fast?'Real time':'Fast-forward'
  const coord=(v,a,b)=>Math.abs(v/RAD).toFixed(3)+'°'+(v>=0?a:b)
  const site=coord(s.lat,'N','S')+'  '+coord(s.lon,'E','W')
  const speed=rate(s)>1?' · '+rate(s).toFixed(rate(s)<10?1:0)+'×':''
  const phase=s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?'ENTRY':'DESCENT'
- $('route').textContent=s.landed?'LANDED  ·  '+site:s.launch?'LIFTOFF':s.coast?'COASTING':s.auto?phase+'  '+duration(s.elapsed)+speed:s.h<35?'GEAR DOWN':''
+ $('route').textContent=s.landed?'LANDED  ·  '+site:s.launch?'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%':s.coast?'COASTING':s.auto?phase+'  '+duration(s.elapsed)+speed:s.h<35?'GEAR DOWN':''
  expeditionHUD()
 
 }
 function navInput(){
  if(s.walk)return walkInput()
- return {turn:drag?drag.x:(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),pitch:drag?drag.y:(keys.KeyW||keys.ArrowDown?1:0)-(keys.KeyS||keys.ArrowUp?1:0),boost:keys.ShiftLeft||keys.ShiftRight,brake:keys.Space}
+ return {turn:drag?drag.x:(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),pitch:drag?drag.y:(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0),boost:keys.ShiftLeft||keys.ShiftRight,brake:keys.Space}
 }
 let lastHUD=0,windowStart=0,frameCount=0
 function loop(){
@@ -289,8 +293,9 @@ function loop(){
 function tick(t){
  let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
  if(!paused){
-  let was=s.landed,travel=s.trip,ctrl=navInput()
+  let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   fly(s,dt,ctrl)
+  if(climbing&&!s.launch&&!s.landed){notify('Orbit reached · Flight assist on');displays()}
   if(travel&&!s.trip){
    notify('Arrived · '+titleOf(s.body));selectedBody=s.body===0?2:0;displays()
    if(panel==='atlas')listAtlas()
@@ -349,16 +354,25 @@ function menu(v,help=false){
  paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=0;keys={};drag=null;updateAudio()
  if(v){$('title').textContent=help?'Flight controls':'Flight paused';$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
-function manual(){if(s.trip||s.walk)return;s.fast=false;s.coast=false;if(s.auto)notify('Manual flight');s.auto=false;s.launch=false}
+function manual(){if(s.trip||s.walk)return;s.fast=false;s.coast=false;if(s.launch){
+  const up=unit(s.pos)
+  s.vel=add(mul(s.nose,Math.min(cruise(s.h),dot(s.vel,s.nose))),up,Math.min(dot(s.vel,up),cruise(s.h)))
+  s.pitch=Math.max(-.44,s.pitch)
+ }
+ if(s.auto||s.launch)notify('Manual flight');s.auto=false;s.launch=false}
 function guidance(){
  if(s.walk||s.trip)return
  if(!solid(s.body)){togglePanel('atlas');return}
  s.coast=false
- if(s.landed){keys={};drag=null;s.pan=s.tilt=0;takeoff(s);notify('Liftoff')}
+ if(s.landed){keys={};drag=null;s.pan=s.tilt=0;takeoff(s);notify('Climbing to orbit · Steer to take control')}
  else if(s.launch){manual()}
  else if(s.auto)manual()
  else{s.elapsed=0;s.auto=true;s.fast=false;keys={};drag=null;notify('Landing sequence started')}
  displays()
+}
+function orbitAssist(){
+ if(s.walk||s.trip||s.launch||s.h>=START)return
+ keys={};drag=null;s.landed=true;takeoff(s);notify('Climbing to orbit');displays()
 }
 function fastForward(){
  if(s.landed||s.launch||s.h<=35||s.trip||!solid(s.body))return
@@ -372,11 +386,11 @@ async function full(){
 }
 $('resume').onclick=()=>menu(false);$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();menu(false)}
 $('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
-$('restart').onclick=()=>{s=initial();firstPerson=false;selectedBody=2;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Orbit restored')}
+$('restart').onclick=()=>{s=home();firstPerson=true;selectedBody=2;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
 function coast(){
  if(s.walk||s.trip)return
  if(s.h<100000){notify('Coasting requires 100 km altitude');return}
- s.coast=!s.coast;s.auto=false;s.fast=false;s.bank=0;drag=null;keys={}
+ s.launch=false;s.coast=!s.coast;s.auto=false;s.fast=false;s.bank=0;drag=null;keys={}
  notify(s.coast?'Engines off · Free orbit':'Flight assist on')
 }
 const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm']
@@ -387,7 +401,8 @@ function changeWeather(){
  notify('Weather · '+forecasts[s.climate])
 }
 $('weather').onclick=changeWeather
-const handlers={KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyX:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;notify(firstPerson?(s.landed?'Drag to look around':'Flight camera'):'Chase camera')}}
+$('climb').onclick=orbitAssist
+const handlers={KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyX:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;notify(firstPerson?(s.landed?'Drag to look around':'Flight camera'):'Chase camera')}}
 window.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||!started)return
  let k=e.code
@@ -396,6 +411,7 @@ window.onkeydown=e=>{
  if(!paused&&panel==='atlas'&&k==='Enter'){e.preventDefault();launchDrive(selectedBody);return}
  if(k==='KeyP'||(k==='Escape'&&!paused)){menu(!paused);return}
  if(paused)return
+ if(panel&&['KeyE','KeyL','KeyR','KeyT','KeyW','KeyA','KeyS','KeyD'].includes(k))openPanel('')
  if(handlers[k]){handlers[k]();e.preventDefault()}
  if(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space'].includes(k)){
   e.preventDefault();if(s.walk){keys[k]=true;if(k==='Space')leap();return}
@@ -405,11 +421,13 @@ window.onkeydown=e=>{
 window.onkeyup=e=>{keys[e.code]=false}
 window.onblur=()=>{keys={};drag=null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused)menu(true)})
-canvas.onpointerdown=e=>{if(paused||s.trip||s.landed&&!firstPerson)return
+canvas.onpointerdown=e=>{if(panel){openPanel('');return}
+ if(paused||s.trip||s.landed&&!firstPerson)return
  if(s.walk&&e.pointerType==='mouse'&&!panel&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
  }
- canvas.setPointerCapture(e.pointerId);drag={cx:e.clientX,cy:e.clientY,x:0,y:0}}
+ if(document.pointerLockElement===canvas)return
+ try{canvas.setPointerCapture(e.pointerId)}catch{};drag={cx:e.clientX,cy:e.clientY,x:0,y:0}}
 canvas.onpointerup=e=>{
  if(drag&&!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<5&&!s.landed)aimTarget(drag.cx,drag.cy)
 }
@@ -420,15 +438,18 @@ document.addEventListener('mousemove',e=>{
 })
 canvas.onpointermove=e=>{if(document.pointerLockElement===canvas)return;focusPoint=[e.clientX*dpr,e.clientY*dpr];if(!drag)return;let x=e.clientX-drag.cx,y=e.clientY-drag.cy
  if(Math.abs(x)+Math.abs(y)>4)drag.moved=true
- if(s.walk){s.yaw-=x*.004;s.tilt=Math.max(-1.34,Math.min(1.28,s.tilt+y*.0036));drag.cx=e.clientX;drag.cy=e.clientY;return}
+ if(s.walk){s.yaw+=x*.0033;s.tilt=Math.max(-1.34,Math.min(1.28,s.tilt+y*.0033));drag.cx=e.clientX;drag.cy=e.clientY;return}
  if(s.landed&&firstPerson){
-  s.pan=(s.pan||0)-x*.005;s.tilt=Math.max(-.93,Math.min(.91,(s.tilt||0)+y*.004))
+  s.pan=(s.pan||0)+x*.005;s.tilt=Math.max(-.93,Math.min(.91,(s.tilt||0)+y*.004))
   drag.cx=e.clientX;drag.cy=e.clientY;return
  }
  if(drag.moved)manual()
- drag.x=2*sat(.5+x/215)-1;drag.y=2*sat(.5+y/190)-1}
+ drag.x=2*sat(.5+x/240)-1;drag.y=2*sat(.5+y/230)-1}
 canvas.onlostpointercapture=()=>{drag=null}
 for(const [id,code] of [['boost','ShiftLeft'],['brake','Space']]){
  $(id).onpointerdown=e=>{manual();keys[code]=true;$(id).setPointerCapture(e.pointerId)}
  $(id).onlostpointercapture=()=>keys[code]=false
 }
+document.addEventListener('pointerlockchange',()=>{
+ drag=null;document.body.classList.toggle('locked',document.pointerLockElement===canvas)
+})

@@ -35,7 +35,7 @@ function fly(s,seconds,ctrl){
 }
 function takeoff(s){
  if(!s.landed)return
- s.landed=false;s.launch=true
+ s.landed=false;s.launch=true;s.coast=s.auto=s.fast=false;s.launchTime=0;s.look=0
 }
 function step(s,dt,input){
  s.accumulator+=dt
@@ -58,21 +58,50 @@ function advance(s,dt,input){
   if(s.h<115000)input={...input,pitch:Math.min(input.pitch||0,-smooth(115000,80000,s.h))}
  }
  if(s.auto)s.elapsed+=dt
+ if(s.launch){
+  // Feed-forward radial speed with a smooth ramp to orbital tangential velocity.
+  // Climb to a circular parking orbit in a single continuous inertial frame.
+  const u=unit(s.pos),r=R+s.h,forward=unit(add(s.nose,u,-dot(u,s.nose)))
+  const remaining=START-s.h
+  const flight=smooth(10,START,s.h)
+  let rise=Math.min(4+.77*s.h+.0015*s.h*s.h,120+1.78*s.h,2100+.9*s.h,87500,Math.max(2,1.6*remaining))
+  let along=mix(Math.min(360,2.2*s.h),Math.sqrt(MU/(R+START)),smooth(12000,START,s.h))
+  s.launchTime=(s.launchTime||0)+dt
+  rise*=smooth(0,.64,s.launchTime)
+  s.vel=add(mul(u,rise),forward,along)
+  let normal=unit(add(s.pos,s.vel,dt))
+  s.h=Math.min(START,s.h+rise*dt)
+  s.pos=mul(normal,R+s.h)
+  s.nose=unit(add(forward,normal,-dot(forward,normal)))
+  s.lat=Math.asin(normal[2]);s.lon=Math.atan2(normal[1],normal[0])
+  const frame=enu(normal)
+  s.yaw=Math.atan2(dot(frame[0],s.nose),dot(frame[1],s.nose))
+  s.v=length3(s.vel)
+  s.bank*=Math.exp(-dt*5)
+  s.pitch=mix(s.pitch,-.56*smooth(6,180,s.h)*(1-flight),1-Math.exp(-dt*2))
+  s.thrust=mix(s.thrust,1-flight,1-Math.exp(-dt*3))
+  if(remaining<=4){
+   s.h=START;s.pos=mul(normal,R+START);s.v=Math.sqrt(MU/(R+START));s.vel=mul(s.nose,s.v)
+   s.launch=false;s.pitch=s.bank=s.thrust=0
+  }
+  return
+ }
  const h=s.h,r=R+h,up=mul(s.pos,1/r)
- const turn=input.turn||0,targetPitch=s.auto?guidePitch(h):s.launch?-.77:(input.pitch||0)*1.04
+ const turn=input.turn||0,targetPitch=s.auto?guidePitch(h):input.brake?0:(input.pitch||0)*1.16
  const power=input.boost?1:input.brake?-1:0
- s.pitch=mix(s.pitch,targetPitch,1-Math.exp(-dt*1.82))
- s.bank=mix(s.bank,turn,1-Math.exp(-dt*3.2))
+ s.pitch=mix(s.pitch,targetPitch,1-Math.exp(-dt*(s.auto?1.82:3.7)))
+ s.bank=mix(s.bank,turn,1-Math.exp(-dt*6.1))
  s.thrust=mix(s.thrust,power,1-Math.exp(-dt*3))
- const steer=s.bank*mix(.78,.19,smooth(500,7200,s.v))
+ const steer=s.bank*mix(1.32,.62,smooth(500,7200,s.v))
  const forward=unit(add(s.nose,up,-dot(s.nose,up))),right=cross(forward,up)
  s.nose=unit(add(forward,right,steer*dt))
  let target=s.auto?approach(h):cruise(h)*(1+(power>0?1.45:-.965)*Math.abs(power))
+ if(input.brake&&!s.auto)target=0
  if(!s.launch&&s.pitch>0&&!s.auto)target=Math.min(target,(2.1+h*.28)/Math.sin(s.pitch))
  const vr=dot(up,s.vel),vt=dot(forward,s.vel),vs=dot(right,s.vel)
  const gravity=-MU/(r*r)
- const response=mix(3.6,1.3,smooth(500,3500,h))
- const speedRate=mix(response,.5,smooth(6000,42000,h))
+ const response=s.auto?mix(3.6,1.3,smooth(500,3500,h)):input.brake?5:3.7
+ const speedRate=s.auto?mix(response,.5,smooth(6000,42000,h)):response
  // To hold altitude the radial force must supply the centripetal acceleration.
  // Unpowered circular motion needs no lift at the local circular velocity.
  // Flare in the local tangent frame. Cancel drift before loading the pads.
@@ -105,13 +134,13 @@ function advance(s,dt,input){
  if(s.h<=0&&!s.launch){
   s.contactSpeed=s.v;s.fast=false;s.pos=mul(normal,R);s.vel=[0,0,0];s.h=0;s.v=0;s.pitch=0;s.thrust=0;s.bank=0;s.landed=true;s.coast=false;s.auto=false
  }
- if(s.h>=320&&s.launch)s.launch=false
+
 }
 function view(s){
- const h=s.walk?1.77+s.jump+.035*Math.sin(s.stride)*smooth(0,4,s.v):s.h+6,high=smooth(8000,500000,h)
+ const h=s.walk?1.72+s.jump+.024*Math.sin(s.stride)*smooth(0,4,s.v)*smooth(40,12,s.v)*(s.jump?0:1):s.h+6,high=smooth(8000,500000,h)
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
- const pitch=s.walk?s.tilt:s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(.37,.57,high)*smooth(12,1250,h))
+ const pitch=s.walk?s.tilt:s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h))
  const roll=-.105*high-.26*s.bank*smooth(25000,100000,h)
  const yaw=s.yaw,cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
  const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
@@ -120,7 +149,7 @@ function view(s){
  const since=(s.time+3.03)%13.7
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,fov:1.17,yaw,lat:s.lat,lon:s.lon,time:s.time,basis,sky:inertial.map(d=>toBasis(originFrame,d)),
+ return {body:s.body,walk:s.walk,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:s.walk?1.235+.145*(s.zoom||0):1.17,yaw,lat:s.lat,lon:s.lon,time:s.time,basis,sky:inertial.map(d=>toBasis(originFrame,d)),
   sun:toBasis(axes,SUN),light:toBasis(inertial,SUN),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
 }
 function horizonY(A,B,K,x){

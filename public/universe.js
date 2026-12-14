@@ -69,15 +69,19 @@ function run(q,dt,c){
  q.yaw+=(c.look||0)*dt*2.15
  q.tilt=Math.max(-1.34,Math.min(1.28,q.tilt+(c.vertical||0)*1.7*dt))
  const f=c.forward||0,x=c.side||0
- const limit=c.boost?620:6.8
+ const drive=c.boost&&(f||x)
+ q.dashTime=drive?(q.dashTime||0)+dt:0
+ const limit=drive?mix(12,620,smooth(.15,.66,q.dashTime)):5.25
  const speed=limit/Math.max(1,Math.hypot(x,f))
- const a=1-Math.exp(-dt*(c.boost&&(f||x)?2.25:19))
+ const a=1-Math.exp(-dt*(drive?8:24))
  q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
  q.north=mix(q.north,(f*Math.cos(q.yaw)-x*Math.sin(q.yaw))*speed,a)
  q.v=Math.hypot(q.east,q.north)
- q.stride+=Math.min(22,q.v*2.16)*dt
- if(q.jump>0||q.jv>0){q.jv-=dt*15;q.jump=Math.max(0,q.jump+q.jv*dt);if(q.jump===0)q.jv=0}
- displace(q,q.east*dt,q.north*dt)
+ q.stride+=Math.min(14,q.v*2.23)*dt
+ if(q.jump>0||q.jv>0){q.jv-=dt*16;q.jump=Math.max(0,q.jump+q.jv*dt);if(q.jump===0)q.jv=0}
+ if(q.v<.012){q.v=q.east=q.north=0}
+ q.zoom=mix(q.zoom||0,smooth(7,260,q.v),1-Math.exp(-dt*5))
+ if(q.v>0)displace(q,q.east*dt,q.north*dt)
 }
 const farRange=8e8
 function depart(q,id){
@@ -140,4 +144,18 @@ function driveView(q,p){
  }
  p.sky=u<.5?mixSky(p.sky,b.dest,smooth(.025,.38,u)):mixSky(b.dest,p.sky,smooth(.66,.975,u))
  return p
+}
+
+// Every launch, including invitation links, begins in the same Earth clearing.
+// Spread arrivals around the trail so that two explorers never share a camera.
+const HOME_LAT=48.204*RAD,HOME_LON=12.1*RAD
+function home(slot=0){
+ const q=initial()
+ setGeo(q,HOME_LAT,HOME_LON,0,0)
+ q.landed=true;q.walk=true;q.v=0;q.vel=[0,0,0]
+ const pad={...q}
+ displace(pad,7.65,13.65)
+ Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.012,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
+ if(slot)displace(q,-2.7*Math.ceil(slot/2)*(slot%2?1:-1),-2.8*Math.ceil(slot/2))
+ return q
 }

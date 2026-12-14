@@ -11,7 +11,7 @@ const env={DB:{
 const index=await worker.fetch(new Request('https://test.local/'),env)
 const html=await index.text()
 assert(html.includes('coop.js')&&html.includes('universe.js'))
-for(let match of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert(read('dist/client/'+match[1]).length)
+for(let match of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert(read('dist/client/'+match[1].split('?')[0]).length)
 const room='1'.repeat(32),alice='a'.repeat(32),bob='b'.repeat(32)
 const go=async(pilot,latitude,seen,opts={})=>{
  const r=await worker.fetch(new Request('https://test.local/api/crew',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room,pilot,seen,state:[0,latitude,0,0,0,2,0,0,0,0,0,-1,0,0,0,0,0],...opts})}),env)

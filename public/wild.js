@@ -89,13 +89,14 @@ function herds(p,g,items,project,ground,dry,X,Y,cos,T,w,h,random,variant,onLand)
    let dy=y+Math.cos(phase*.69)*4.6+(random(seed+j*71)-.5)*13
    let d=Math.hypot(dx,dy)
    if(d>139||d<.3)continue
+   if(p.body===0&&land&&Math.hypot(dx+(p.lon-HOME_LON)*R*cos,dy+(p.lat-HOME_LAT)*R)<29)continue
    const shy=smooth(14,2,d)
    dx+=dx/d*shy*3.6;dy+=dy/d*shy*3.6
    const z=land?ground(dx,dy):-p.h+.9*Math.sin(time*2+seed)
    const pt=project(dx,dy,z)
    if(!pt||pt[0]<-50||pt[0]>w+50||pt[1]<-30||pt[1]>h+100||!land&&z< -p.h-.25)continue
    let alpha=smooth(178,48,p.h)*smooth(139,88,d)
-   if(d>36&&land)for(let k=.24;k<1;k+=.225)alpha*=smooth(-1,.4,z*k-ground(dx*k,dy*k))
+   if(d>36&&land&&!habitat.valley(p))for(let k=.24;k<1;k+=.225)alpha*=smooth(-1,.4,z*k-ground(dx*k,dy*k))
    if(alpha<.02)continue
    if(alpha>.52&&d<42&&pt[0]>0&&pt[0]<w&&pt[1]>0&&pt[1]<h)sight(type)
    const direction=Math.cos(phase)*Math.cos(p.yaw)+Math.sin(phase*.69)*Math.sin(p.yaw)

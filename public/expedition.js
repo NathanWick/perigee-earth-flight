@@ -26,7 +26,7 @@ function walkInput(){
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
  boost:k.ShiftLeft||k.ShiftRight||k.dash}
 }
-function leap(){if(s.walk&&!s.jump)s.jv=9.3}
+function leap(){if(s.walk&&!s.jump)s.jv=7.2}
 function pointInView(p,e,n,z){
  const v=toBasis(p.basis,[e,n,z])
  if(v[2]<.1)return null
@@ -41,8 +41,11 @@ function craftOnFoot(p){
  let [u,v,k]=pt
  ctx.save();ctx.globalAlpha=smooth(125,85,d)
  gradient(u,v+k*1.8,k*7,[[0,'#051317db'],[1,'#00000000']],.12)
- const span=15.8*k
- if(!gpuRender&&shipImage.naturalWidth)ctx.drawImage(shipImage,u-span*.5,v-span*.234,span,span*.469)
+ const span=16.8*k
+ if(!gpuRender&&shipImage.naturalWidth){
+  const pic=meadow.shipSide(p,x,y)
+  ctx.drawImage(pic.naturalWidth?pic:shipImage,u-span*.5,v-span*.2625,span,span*.525)
+ }
  if(d>19)tag(u,v-3*k,'SHIP · '+Math.round(d)+' m','#c6ebff')
  ctx.restore()
 }
@@ -191,18 +194,24 @@ function expeditionHUD(){
  document.body.classList.toggle('walking',foot)
  document.body.classList.toggle('transit',travel)
  $('exit').hidden=!s.landed
+ $('climb').hidden=s.landed||s.launch||s.auto||travel||s.h>110000
+ $('zone').textContent=s.launch?'Ascent':$('zone').textContent
+ $('auto').disabled=travel
+ $('jumpTo').hidden=!room||!peers.size
  $('planetName').textContent=titleOf(s.body)
  $('zone').textContent=travel?'Transit':foot?'On foot':s.landed?'Parked':s.h>100000?'Orbit':'Approach'
  $('altLabel').textContent=foot?'Ship range':'Altitude'
  const exitLabel=foot?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
  if($('exit').firstChild.nodeValue!==exitLabel+' ')$('exit').firstChild.nodeValue=exitLabel+' '
+ if(!foot)$('route').hidden=false
  if(foot){
   const [e,n,d]=surfaceDelta(s,s.ship.lat,s.ship.lon)
   $('height').textContent=d>=1000?decimal.format(d/1000):integer.format(d)
   $('hu').textContent=d>=1000?'km':'m'
   $('hs').style.setProperty('--level',sat(d/500)*100+'%')
   $('ss').style.setProperty('--level',sat(s.v/620)*100+'%')
-  $('route').textContent=(s.v>40?'SUPER SPRINT  ·  ':'')+'SHIP '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°'
+  $('route').textContent=s.v>40?'SUPER SPRINT':d>17?'SHIP  ·  '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
+   $('route').hidden=!$('route').textContent
  }else if(travel){
   $('autoText').textContent='Flying to '+titleOf(s.trip.to)
   $('route').textContent='DRIVE  ·  '+Math.ceil(s.trip.duration-s.trip.time)+' s'

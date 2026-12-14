@@ -1,4 +1,4 @@
-importScripts('physics.js','universe.js')
+importScripts('physics.js?v=6','universe.js?v=6')
 let planet=0,paint=[1,1,1]
 let vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
