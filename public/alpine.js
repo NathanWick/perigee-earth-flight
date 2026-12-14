@@ -26,13 +26,15 @@ const alpine=(()=>{
    layout(location=1) in vec4 color;
    uniform vec2 focal;
    out vec3 paint,point;
+   out float receiveSun;
    void main(){
-    paint=color.rgb;
+    paint=color.rgb;receiveSun=color.a;
     point=pos;
     gl_Position=vec4(pos.xy*focal,.1-pos.z,pos.z);
    }`)
   attach(gl.FRAGMENT_SHADER,`
    in vec3 paint,point;
+   in float receiveSun;
    uniform vec3 camera;
    uniform mat3 axes;
    uniform int terrain;
@@ -57,9 +59,9 @@ const alpine=(()=>{
      float detail=texture(grass,world.xy*(107./1024.)).r-.43;
      col*=1.+detail*.92*(1.-smoothstep(7.,76.,dist));
      }
-     vec2 uv=(world.xy+vec2(.70,-.39)*world.z/.59)*6.-shadowOrigin-.5;
+     vec2 uv=(world.xy+vec2(.62,.55)*world.z/.56)*6.-shadowOrigin-.5;
      float edge=max(abs(uv.x-256.),abs(uv.y-256.))/6.;
-     if(edge<41.&&dist<64.){
+     if(edge<41.&&dist<64.&&receiveSun>.6){
       ivec2 st=ivec2(floor(uv));
       vec2 f=fract(uv);
       vec4 depth=vec4(texelFetch(shadow,st,0).r,texelFetch(shadow,st+ivec2(1,0),0).r,texelFetch(shadow,st+ivec2(0,1),0).r,texelFetch(shadow,st+ivec2(1),0).r);
@@ -126,7 +128,7 @@ const alpine=(()=>{
  }
  async function init(){
   const grass=new Image();grass.src='sward.webp'
-  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=10').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
+  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=11').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
   m=wasm.instance.exports
   await habitat.load
   if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()

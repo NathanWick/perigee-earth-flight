@@ -47,7 +47,7 @@ function meet(id){
   Object.assign(q,{ship:{lat:slat,lon:slon,yaw},jv:0,jump:0,stride:0,east:0,north:0,tilt:.015,v:0})
  }
  const space=mode?1:Math.max(3,Math.min(10000,speed*.05))
- displace(q,space*(Math.cos(yaw)*3-Math.sin(yaw)*6),space*(-Math.sin(yaw)*3-Math.cos(yaw)*6))
+ if(!q.walk||!forge.joinFloor(q,peer.a[14]))displace(q,space*(Math.cos(yaw)*3-Math.sin(yaw)*6),space*(-Math.sin(yaw)*3-Math.cos(yaw)*6))
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join){

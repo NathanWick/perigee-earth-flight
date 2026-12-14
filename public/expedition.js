@@ -207,7 +207,8 @@ function expeditionHUD(){
   const bearing=(Math.round(Math.atan2(-x,1550-y)/RAD)+360)%360
   const range=peak>=1000?(peak/1000).toFixed(2)+' km':Math.round(peak)+' m'
   const marker=peak<19?'North summit':peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
-  $('summit').textContent=Math.round(alpine.height(s))+' m elevation'+(marker?'  ·  '+marker:'')
+  const place=Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green'
+  $('summit').textContent=(place?place+'  ·  ':'')+Math.round(alpine.height(s))+' m elevation'+(!place&&marker?'  ·  '+marker:'')
  }
  $('exit').hidden=!s.landed
  $('climb').hidden=s.landed||s.launch||s.auto||travel||s.h>=START-1

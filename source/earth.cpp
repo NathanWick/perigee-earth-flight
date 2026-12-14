@@ -87,10 +87,10 @@ API(prepare) void prepare(){
 API(bake) void bake(){
  for(int j=0;j<DIM;j++)for(int i=0;i<DIM;i++){
   float z=raw(i,j),a=(raw(i+1,j)-raw(i-1,j))*.125f,b=(raw(i,j+1)-raw(i,j-1))*.125f;
-  V n=norm({-a,-b,1});float k=sat(dot(n,V{-.70f,.39f,.59f}));
+  V n=norm({-a,-b,1});float k=sat(dot(n,V{-.62f,-.55f,.56f}));
   float shade=1;
   for(int d=3;d<160;d+=1+d/3)
-   shade=mn(shade,sm(-22,11,z+3.37f*d-raw(i-d,j+d/2)));
+   shade=mn(shade,sm(-22,11,z+3.61f*d-raw(i-d,j-d)));
   float g=rand1(seed(i,j));
   float snow=sm(320,423,z+65*noise(i*.0625f,j*.0625f)+74*g-(1-n.z)*277);
   V col=mix(rgb(0x383e54),rgb(0x9f927a),k)*(.77f+.42f*g);
@@ -118,13 +118,16 @@ float land(float x,float y){
  B* src=shore+(local?2097152:0)+row*width;
  return sm(80,181,mix(mix(src[lo],src[hi],p),mix(src[lo+width],src[hi+width],p),q));
 }
-float terrainZ(float x,float y){
+float baseTerrain(float x,float y){
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
  float surface=sample(x,y)+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
+ surface*=sm(72,130,mx(ab(x),ab(y)));
  return soil==1?surface:mix(.12f*sin1(x*.48f+y*.74f)+.052f*cos1(x*.8f-y*1.42f),surface,soil);
 }
+#include "sculpt.h"
 #include "blocks.h"
+#include "village.h"
 constexpr int CAP=1000000,PIX=1600*1000;
 struct Vert{V p;U c;};
 struct Hull{short x,y,z;signed char nx,ny,nz;B gear,unused[2],r,g,b,a;};
@@ -142,7 +145,7 @@ API(triangles) int triangles(){return count/3;}
 V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu;U seen;
-V sun={-.70f,.39f,.59f},haze;
+V sun={-.62f,-.55f,.56f},haze;
 float fog(float d){float q=d*(.000237f+.0005f*wet);return 1-(1-sm(3600,9000,d))/(1+q+q*q);}
 V light(V color,float k){
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
@@ -207,6 +210,10 @@ float forest(float x,float y){
 }
 V colorAt(float x,float y,float z,float d){
  float gx=(sample(x+4,y)-sample(x-4,y))*.125f,gy=(sample(x,y+4)-sample(x,y-4))*.125f;
+ if(sculpt::nearby(x,y)){
+  gx=(terrainZ(x+.6f,y)-terrainZ(x-.6f,y))/1.2f;
+  gy=(terrainZ(x,y+.6f)-terrainZ(x,y-.6f))/1.2f;
+ }
  V n=norm({-gx,-gy,1});
  float a=noise(x*.047f,y*.047f),b=noise(x*.0061f+42,y*.0061f);
  float rock=sm(.11f,.51f,1-n.z+z*.00049f+.14f*a);
@@ -217,7 +224,7 @@ V colorAt(float x,float y,float z,float d){
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  color=mix(color,rgb(0xf1f8ff),snow);
  float l=sat(dot(n,sun));
- float ao=sm(-12,19,z+29-sample(x-56,y+39));
+ float ao=sm(-12,19,z+29-sample(x-56,y-50));
  color=light(color,l*(.3f+.7f*ao))*(.79f+.3f*b+.09f*noise(x*.49f,y*.49f));
  float soil=land(x,y);
  if(soil<1){
@@ -390,11 +397,11 @@ void pine(float x,float y,float ht,U id){
  }
 }
 struct Fir{float x,y,h;};
-constexpr Fir trees[]={{-11,13,17},{-15,17,12},{-13,22,11},{-9,29,8},{-16,32,10},{17,21,15},{14,25,12},{13,34,10},{20,28,17},{-28,39,15},{-15,42,14},{-12,49,9},{22,44,19},{-6,56,6},{8,73,8},{-13,-11,11},{15,-20,16},{-22,-9,15}};
+constexpr Fir trees[]={{-11,13,17},{-10,8,14},{-19,10,11},{-18,21,13},{18,22,14},{21,16,17},{-28,39,15},{-15,54,14},{-12,59,9},{22,60,19},{-6,56,6},{8,73,8},{-26,-11,11},{15,-24,16},{-24,-25,15},{11,10,12},{-27,18,14},{26,35,13}};
 bool placeFir(int i,int j,Fir &tree){
  U id=seed(i,j);
  float x=(i+.07f+rand1(id+1)*.86f)*19,y=(j+.07f+rand1(id+2)*.86f)*19;
- if(x*x+y*y<44*44||(ab(x)<9&&y>0&&y<165))return false;
+ if((ab(x)<45&&ab(y)<57)||(ab(x)<9&&y>0&&y<165))return false;
  if(rand1(id+3)>.86f*forest(x,y)*sm(460,330,sample(x,y))*sm(.2f,.68f,land(x,y)))return false;
  tree={x,y,7+rand1(id+4)*13};return true;
 }
@@ -491,7 +498,7 @@ void flora(){
 // separately and plant the feet on the elevation sampled under each hoof.
 void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float z=elevation(x,y),d=root(sq(x-X)+sq(y-Y));
- if(d>154||!visible({x,y,z+k*.85f},k*1.6f))return;
+ if(d>154||z>terrainZ(x,y)+1.5f||!visible({x,y,z+k*.85f},k*1.6f))return;
  bool stag=type==1,deer=type<2,bison=type==2,fox=type==3,wolf=type==4,bear=type==5,hare=type==6,horse=type==7,sheep=type==8,boar=type==9;
  if(d<43&&visible({x,y,z+k*.75f},.1f))seen|=1<<type;
  float growth=sm(154,100,d)*sm(210,100,h);
@@ -584,7 +591,7 @@ void dolphin(float x,float y,float a,float t){
  }
 }
 void fauna(){
- constexpr Fir herd[]={{-3.75f,8.3f,1.19f},{-6.3f,12.5f,.93f},{-4,14,.72f},{-1.8f,17,1},{-7.2f,20,1.18f},{4.5f,31,1}};
+ constexpr Fir herd[]={{-2.55f,8.3f,1.19f},{-6.3f,11.5f,.93f},{-7,8,.72f},{1.8f,17,1},{8.2f,11,1.18f},{-7.5f,23,1}};
  for(int i=0;i<6;i++){
   Fir a=herd[i];float t=T+i*2.9f;
   beast(i==0||i==4?1:0,a.x+.65f*sin1(t*.27f),a.y+.55f*cos1(t*.21f),-.45f+.53f*sin1(t*.36f)+(i==1?PI:0),a.h,t+5,i);
@@ -809,7 +816,7 @@ void raster(int start,int end){
       paint=paint*(1+detail*.0035f*strength);
       }
       }
-      if(dist<64){
+      if(dist<64&&(verts[v].c>>31)){
        float d=occlusion(loc,dist)*(v>=landEnd?.68f:1.f);
        paint=paint*V{1-.59f*d,1-.49f*d,1-.32f*d};
       }

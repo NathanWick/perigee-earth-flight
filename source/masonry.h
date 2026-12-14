@@ -1,22 +1,58 @@
 // Boundary faces only. Fill the outer walls of cuts up to the original
 // smooth land so the sides of a pit meet the slope along its rim.
 V material(int m,int x,int y,int z){
- constexpr U colors[]={0,0x86af47,0x94a2af,0xc68b51,0xc95638,0x39c2c4,0x97603c,0x655c59};
+ constexpr U colors[]={0,0x86af47,0x94a2af,0xc68b51,0xc95638,0x39c2c4,0x97603c,0x655c59,0,0xffebca,0x35455a,0xffcf68,0x38824c,0x36779a,0x49d6de};
  return rgb(colors[m])*(.89f+.17f*rand1(seed(x,y)+U(z)*73));
 }
-void panel(V a,V b,V c,V d,V n,V color,float dist){
+void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
+ if(shadowPass?dot(sun,n)<=0:dot(eye-a,n)<=0)return;
  float k=sat(dot(n,sun)*.83f+.17f);
- V base=mix(light(color,.17f+.83f*k),haze,fog(dist));
+ V tint=light(color,.23f+.77f*k);
+ if(m==11)tint=rgb(0xffde81);
+ if(m==13)tint=color*(.69f+.095f*(int(a.z+1)%4));
+ V base=mix(tint,haze,fog(dist));
  if(shadowPass){castFace(a,b,c);castFace(c,d,a);return;}
- auto quad=[](V a,V b,V c,V d,V col){
-  U u=pack(col);face(a,b,c,u);face(c,d,a,u);
+ auto quad=[m](V a,V b,V c,V d,V col){
+  U u=pack(col);if(m==11)u&=0x7fffffff;face(a,b,c,u);face(c,d,a,u);
  };
- quad(a,b,c,d,base);
- if(dist>40)return;
+ if(m==13&&n.z==0){
+  U lo=pack(base*.78f),hi=pack(base*1.4f);
+  tri(toCam(a),toCam(b),toCam(c),lo,lo,hi);
+  tri(toCam(c),toCam(d),toCam(a),hi,hi,lo);
+ }else quad(a,b,c,d,base);
+ if(dist>44)return;
+ if(m==12&&n.z>=0&&dist<33){
+  // Low-poly leafy sprigs and clusters of blooms on the faces of topiary.
+  V u=b-a,v=d-a;
+  U h=seed(fl(a.x)+47*int(a.z),fl(a.y));
+  for(int j=0;j<14;j++){
+   V p=a+u*(.1f+.8f*rand1(h+j))+v*(.1f+.8f*rand1(h+17+j))+n*.005f;
+   float f=.10f*sm(33,22,dist);
+   V w=(u*(j%2?1:-1)+v*.6f)*f,q=(v-u*(j%2?.6f:-.6f))*f;
+   V tip=p+n*(f*.82f);
+   face(p-w,p+q,tip,pack(base*1.28f));face(p-w,tip,p-q,pack(base*.79f));
+   if(j%4==0){
+    V petal=rgb(j==0?0xffecd5:j==4?0xff9f62:0xff5474);
+    V l=tip+n*.007f;
+    quad(l-w*.83f,l+q*.83f,l+w*.83f,l-q*.83f,petal);
+    face(l-w*.48f,l+q*.43f,l+n*f*.53f,pack(rgb(0xffe28b)));
+   }
+  }
+  return;
+ }
+ if(m==14&&n.z>0){
+  V q=a+V{.11f,.18f,.004f},e={.5f,.06f,0},w={.12f,.04f,0};
+  quad(q,q+e,q+e+w,q+w,base*1.22f);return;
+ }
+ if(m==11){
+  V u=b-a,v=d-a,p=a+n*.004f;
+  quad(p+u*.14f+v*.14f,p+u*.86f+v*.14f,p+u*.86f+v*.86f,p+u*.14f+v*.86f,rgb(0xfff8cd));
+ }
+ if(dist>32&&m!=13&&m!=11)return;
  // Recessed joints and a narrow sunlit lip.
  auto strip=[&](V a,V b,V v,float shade){
   V offset=n*.0025f;
-  quad(a+offset,b+offset,b+offset+v,a+offset+v,base*shade);
+  quad(a+offset,b+offset,b+offset+v,a+offset+v,(m==13?rgb(0x233348):m==11?rgb(0x996038):base)*shade);
  };
  strip(a,b,(d-a)*.032f,.64f);strip(b,c,(a-b)*.026f,.69f);
  strip(d,c,(a-d)*.022f,1.16f);strip(a,d,(b-a)*.021f,1.1f);
@@ -60,8 +96,8 @@ void masonry(){
    int m=c.get(z);if(!m)continue;
    V p={x,y,float(z)},q=p+U0;
    V col=material(m,i,j,z);
-   if(!c.get(z+1))panel(q,q+E,q+E+N,q+N,U0,col,d);
-   if(!c.get(z-1))panel(p,p+N,p+N+E,p+E,U0*(-1),col,d);
+   if(!c.get(z+1))panel(q,q+E,q+E+N,q+N,U0,col,d,m);
+   if(!c.get(z-1))panel(p,p+N,p+N+E,p+E,U0*(-1),col,d,m);
   }
   for(int k=0;k<4;k++){
    int dx=k==0?1:k==1?-1:0,dy=k==2?1:k==3?-1:0;
@@ -75,8 +111,8 @@ void masonry(){
     if(adj?(!m||other):(bool(m)==bool(other)))continue;
     V p=edge+V{0,0,float(z)};
     V tint=material(m?m:other,i,j,z);
-    panel(p,p+across,p+across+U0,p+U0,m?dir:dir*(-1),tint,d);
-    if(!shadowPass&&d<28&&m>0&&m<6){
+    panel(p,p+across,p+across+U0,p+U0,m?dir:dir*(-1),tint,d,m?m:other);
+    if(!shadowPass&&dot(eye-p,dir)>0&&d<28&&m>0&&m<6){
      auto trim=[&](float u,float v,float w,float h,V color){
       V q=p+dir*.004f+across*u+U0*v;
       U ink=pack(light(color,sat(dot(dir,sun)+.31f)));

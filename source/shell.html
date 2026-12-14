@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#030712">
 <title>Perigee · Expeditions</title>
 <link rel="icon" href="./favicon.svg">
-<link rel="stylesheet" href="./app.css?v=10">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=10">
+<link rel="stylesheet" href="./app.css?v=11">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=11">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -37,8 +37,11 @@
 <button hidden id="climb">To orbit <kbd>R</kbd></button><button id="fast" hidden><span id="fastText">Fast-forward</span><kbd>T</kbd></button></div><div id="route"></div></div>
 <button id="terraform" hidden title="Terraform (G)"><svg viewBox="0 0 24 24"><path d="M12 1 22 6.5v11L12 23 2 17.5v-11zM2 6.5 12 12l10-5.5M12 12v11"/></svg>Terraform <kbd>G</kbd></button>
 <section id="workbench" hidden>
+ <div id="toolTabs" title="Switch tools with Q"><button>Blocks</button><button>Finishes</button><button>Shape ground</button></div>
  <div class="toolstatus"><span id="targetInfo">Aim at ground</span><span id="saved"></span></div>
  <div id="materials"></div>
+ <div id="brushSize" hidden><button id="smaller" aria-label="Smaller brush">−</button><span id="radius"></span><button id="larger" aria-label="Larger brush">+</button></div>
+ <div id="brushHint" hidden></div>
  <div class="editkeys"><button id="applyEdit">Place <kbd>R</kbd></button><button id="dig">Dig <kbd>X</kbd></button><button id="undoEdit">Undo <kbd>Z</kbd></button><button id="closeEdit">Done <kbd>G</kbd></button></div>
 </section>
 <div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="jump">Jump</button></div>
@@ -73,17 +76,17 @@
 <div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>X</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Cycle weather <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div>
 <div>Pause / resume<kbd>P</kbd></div></section>
-<p>Click to look around. Esc releases the mouse. Press G to terraform Earth. Select a material with 1–5 or TNT with 6. Left click or R to place or blast, right click or X to dig and Z to undo. Head north from the clearing to climb the snow peak. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E and launch with L. Steer to take over, then press R to resume climbing. Use T for a fast landing. Press J to travel to a friend.</p>
+<p>Click to look around. Esc releases the mouse. Press G to terraform Earth. Q cycles blocks, finishes and ground brushes. Use 1–6 for materials and 7–0 to raise, lower, smooth or level. Set the radius with [ and ]. Hold R and move to sculpt. Left click or R to place or blast, right click or X to dig and Z to undo. Walk north through the manor to climb the snow peak. Visit the chalets to either side and the market to the south. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E and launch with L. Steer to take over, then press R to resume climbing. Use T for a fast landing. Press J to travel to a friend.</p>
 <div class="actions"><button id="restart">Return to Earth</button><button id="resume">Resume</button></div>
 </dialog>
-<script src="./physics.js?v=10"></script>
-<script src="./universe.js?v=10"></script>
-<script src="./scene.js?v=10"></script>
-<script src="./wild.js?v=10"></script>
-<script src="./alpine.js?v=10"></script>
-<script src="./ecology.js?v=10"></script>
-<script src="./flight.js?v=10"></script>
-<script src="./expedition.js?v=10"></script>
-<script src="./forge.js?v=10"></script>
-<script src="./coop.js?v=10"></script>
+<script src="./physics.js?v=11"></script>
+<script src="./universe.js?v=11"></script>
+<script src="./scene.js?v=11"></script>
+<script src="./wild.js?v=11"></script>
+<script src="./alpine.js?v=11"></script>
+<script src="./ecology.js?v=11"></script>
+<script src="./flight.js?v=11"></script>
+<script src="./expedition.js?v=11"></script>
+<script src="./forge.js?v=11"></script>
+<script src="./coop.js?v=11"></script>
 </body></html>

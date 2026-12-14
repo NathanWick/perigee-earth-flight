@@ -8,15 +8,19 @@ const forge=(()=>{
  const author=read('author',uuid());save('author',author)
  let m,enabled=false,tool=0,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false,hold=null
  let dust=[],flash=null,aim=null,chips
- const names=['Turf','Stone','Wood','Brick','Alloy','TNT']
- const paints=['#90c557','#a5b2c4','#dda669','#db7256','#55dacf','#ff5736']
+ const names=['Turf','Stone','Wood','Brick','Alloy','TNT','Limestone','Slate','Lantern','Hedge','Glass','Pool tile','Raise','Lower','Smooth','Level']
+ const ids=[1,2,3,4,5,8,9,10,11,12,13,14]
+ const paints=['#90c557','#a5b2c4','#dda669','#db7256','#55dacf','#ff5736','#ffe9bd','#687894','#ffce65','#429e5d','#5499c9','#4ed9df']
+ const radii=[3,6,10],last=[0,6,12]
+ let size=1,group=0
+ const shaping=()=>tool>=12
  function update(){
   if(!m)return
   const removed=new Set(),combined=shared?[...log,...pending]:log
   for(const op of combined)if(op.length===2)removed.add(op[1])
   const list=combined.filter(e=>e.length===5&&!removed.has(e[0]))
   if(rendered.length>list.length||rendered.some((e,i)=>e[0]!==list[i][0])){
-   m.resetWorld();rendered=[]
+   m.resetWorld();m.seedVillage();rendered=[]
   }
   for(let i=rendered.length;i<list.length;i++)m.edit(...list[i].slice(1))
   rendered=list
@@ -36,7 +40,7 @@ const forge=(()=>{
   s.feet=undefined
   update()
  }
- function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);update()}
+ function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);m.seedVillage();update()}
  function payload(){return {after:cursor,author,edits:pending.slice(0,24)}}
  function receive(data){
   if(!data.edits)return
@@ -82,6 +86,19 @@ const forge=(()=>{
   const clearance=m.ceiling(x,y,floor)-floor-1.78
   if(q.jump>clearance){q.jump=Math.max(0,clearance);q.jv=Math.min(0,q.jv)}
  }
+ function joinFloor(q,offset){
+  if(!m||q.body!==0)return false
+  const [x,y]=alpine.local(q),z=m.elevation(x,y)+offset
+  const floor=m.footing(x,y,z+.05)
+  // Indoors, find a neighbouring free cell on the same storey.
+  if(m.elevation(x,y)<=floor+1)return false
+  for(const [dx,dy] of [[1.7,0],[-1.7,0],[0,1.7],[0,-1.7],[1,1],[-1,-1],[0,0]]){
+   const h=m.footing(x+dx,y+dy,floor+1.01)
+   if(Math.abs(h-floor)>.2||m.ceiling(x+dx,y+dy,h)<h+1.8)continue
+   displace(q,dx,dy);q.feet=h;return true
+  }
+  return false
+ }
  // Each collision step is shorter than half a cell even at super sprint.
  function move(q,dx,dy){
   let [x,y]=alpine.local(q)
@@ -108,6 +125,43 @@ const forge=(()=>{
   }
   displace(q,ex,ny);q.feet=feet
   return true
+ }
+ // March the continuous surface separately from the block grid. A held
+ // stroke keeps its centre while the hill beneath the cursor changes.
+ function groundTarget(p){
+  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+  if(hold?.anchor&&Math.hypot(x-hold.x,y-hold.y)<.1&&Math.hypot(p.yaw-hold.yaw,p.pitch-hold.pitch)<.003)return hold.anchor
+  const [u,v,w]=p.basis[2]
+  for(let d=.1;d<=30;d+=.1){
+   const a=x+u*d,b=y+v*d,h=z+w*d,i=Math.floor(a),j=Math.floor(b)
+   if(m.modified(i,j)){
+    if(m.solidAt(i,j,Math.floor(h)))return null
+   }else if(h<=m.terrainLevel(a,b)){
+    const cx=Math.round(a),cy=Math.round(b)
+    const hit={hit:[cx,cy,Math.round(m.terrainLevel(cx,cy)*100)],d}
+    if(hold)Object.assign(hold,{anchor:hit,x,y,yaw:p.yaw,pitch:p.pitch})
+    return hit
+   }
+  }
+  return null
+ }
+ function groundOutline(p,a){
+  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h,[i,j]=a.hit
+  ctx.save();ctx.strokeStyle=['#a1ffd5','#ffbc89','#a6e5ff','#ffe9ab'][tool-12]
+  ctx.shadowBlur=4;ctx.shadowColor='#062230';ctx.lineWidth=2*dpr
+  for(const r of [radii[size],.26]){
+   ctx.beginPath()
+   let start=true
+   for(let n=0;n<=100;n++){
+    const t=TAU*n/100,u=i+r*Math.cos(t),v=j+r*Math.sin(t)
+    const q=pointInView(p,u-x,v-y,m.terrainLevel(u,v)+.065-z)
+    if(!q||m.modified(Math.floor(u),Math.floor(v))){start=true;continue}
+    if(start)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1])
+    start=false
+   }
+   ctx.stroke()
+  }
+  ctx.restore()
  }
  function target(p){
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
@@ -145,19 +199,35 @@ const forge=(()=>{
  }
  function apply(dig=false){
   if(!enabled||paused||panel||!s.walk||s.body!==0)return
+  if(log.length+pending.length>=8191||m.size()>81840){hold=null;return notify('World capacity reached')}
+  if(shaping()){
+   const a=groundTarget(view(s))
+   if(!a){if(!hold?.anchor)notify('Aim at open ground within 30 m');return}
+   const [x,y,cm]=a.hit
+   if(hold&&hold.level===undefined)hold.level=cm
+   const k=20+3*(dig?1:tool-12)+size,z=tool===15?(hold?.level??cm):0
+   if(!m.edit(x,y,z,k)){
+    if(!hold?.anchor||!hold.painted)notify('No change · Try open ground or a larger brush')
+    if(hold)hold.painted=true
+    return
+   }
+   if(hold)hold.painted=true
+   const op=[uuid(),x,y,z,k]
+   rendered.push(op);submit(op)
+   return
+  }
   const a=target(view(s))
   if(!a){hold=null;return notify('Aim at a surface within 22 m')}
-  const k=dig?0:tool===5?8:tool+1
+  const k=dig?0:ids[tool]
   const [x,y,z]=k===0||k===8?a.hit:a.add,[px,py]=alpine.local(s)
   const feet=alpine.height(s)+s.jump
   if(k>0&&k!==8&&px>x-.22&&px<x+1.22&&py>y-.22&&py<y+1.22&&feet<z+1&&feet+1.8>z){
    hold=null;return notify('Step back to build here')
   }
-  if(log.length+pending.length>=8191||m.size()>65460){hold=null;return notify('World capacity reached')}
   const op=[uuid(),x,y,z,k]
   // Reject empty or out-of-range operations before sending them to the crew.
   if(!m.edit(x,y,z,k)){hold=null;return notify('Build or dig limit reached')}
-  submit(op)
+  rendered.push(op);submit(op)
   if(k===0||k===8)burst(op);else sound(false)
  }
  function paintEffects(p){
@@ -215,9 +285,27 @@ const forge=(()=>{
   ctx.restore()
  }
  function select(index){
-  tool=index;hold=null
-  for(let i=0;i<6;i++)$('materials').children[i].setAttribute('aria-pressed',String(i===tool))
-  $('applyEdit').firstChild.nodeValue=tool===5?'Blast ':'Place '
+  tool=index;hold=null;group=Math.floor(tool/6);last[group]=tool
+  const buttons=$('materials').children
+  for(let i=0;i<buttons.length;i++){
+   buttons[i].hidden=Math.floor(i/6)!==group
+   buttons[i].setAttribute('aria-pressed',String(i===tool))
+  }
+  for(let i=0;i<3;i++)$('toolTabs').children[i].setAttribute('aria-pressed',String(i===group))
+  $('brushSize').hidden=!shaping()
+  $('applyEdit').firstChild.nodeValue=shaping()?names[tool]+' ':tool===5?'Blast ':'Place '
+  $('dig').firstChild.nodeValue=shaping()?'Lower ':'Dig '
+  $('brushHint').hidden=!shaping()
+  $('brushHint').textContent=tool===15?'Hold and drag to match the starting height':'Hold to sculpt · Aim at grass or soil'
+ }
+ function resize(d){
+  size=(size+d+3)%3;hold=null
+  $('radius').textContent=radii[size]+' m radius'
+ }
+ function begin(dig,key){
+  if(!dig&&tool===5){apply(false);return}
+  hold={dig,key,next:performance.now()+360}
+  apply(dig)
  }
  const allowed=()=>s.walk&&s.body===0&&!s.trip
  function close(){
@@ -233,10 +321,16 @@ const forge=(()=>{
  function key(k){
   if(!allowed())return false
   if(k==='KeyG'){enabled?close():open();return true}
-  if(/^Digit[1-6]$/.test(k)){if(!enabled)open();select(+k.slice(-1)-1);return true}
+  if(/^Digit[0-9]$/.test(k)){
+   if(!enabled)open()
+   const n=+k.slice(-1)||10
+   select(n>=7?n+5:(group===1?6:0)+n-1);return true
+  }
   if(!enabled)return false
   if(k==='KeyZ')undo()
-  else if(k==='KeyR'||k==='KeyX')apply(k==='KeyX')
+  else if(k==='KeyQ')select(last[(group+1)%3])
+  else if(shaping()&&['BracketLeft','Minus','BracketRight','Equal'].includes(k))resize(k==='BracketLeft'||k==='Minus'?-1:1)
+  else if(k==='KeyR'||k==='KeyX')begin(k==='KeyX',k)
   else if(k==='Escape')close()
   else return false
   return true
@@ -252,8 +346,7 @@ const forge=(()=>{
    return false
   }
   if(e.button===0||e.button===2){
-   if(tool!==5||e.button===2)hold={dig:e.button===2,next:s.time+.37}
-   apply(e.button===2)
+   begin(e.button===2)
   }
   return true
  }
@@ -262,28 +355,37 @@ const forge=(()=>{
   if(!allowed()){if(enabled)close();flash=null;dust=[];return}
   paintEffects(p)
   if(!enabled)return
-  if(hold&&s.time>=hold.next){hold.next=s.time+.18;apply(hold.dig)}
-  aim=target(p)
-  if(aim)outline(p,aim)
+  if(hold&&performance.now()>=hold.next){hold.next=performance.now()+180;apply(hold.dig)}
+  aim=shaping()?groundTarget(p):target(p)
+  if(aim)shaping()?groundOutline(p,aim):outline(p,aim)
   ctx.save();ctx.fillStyle='#fff';ctx.strokeStyle='#082033a0';ctx.lineWidth=dpr*2;ctx.beginPath()
   ctx.arc(W/2,H/2,2.6*dpr,0,TAU);ctx.stroke();ctx.fill();ctx.restore()
-  const label=aim?names[tool]+' · '+aim.d.toFixed(1)+' m'+(tool===5?' · 5 m radius':''):'Aim closer · 22 m max'
+  const under=aim&&!shaping()?names[ids.indexOf(m.solidAt(...aim.hit))]||'Ground':''
+  const label=shaping()?(aim?names[tool]+' · '+(m.terrainLevel(...aim.hit)).toFixed(1)+' m':'Aim at open ground'):aim?under+' · '+aim.d.toFixed(1)+' m'+(tool===5?' · 5 m blast':''):'Aim closer · 22 m max'
   const status=!memoryOK?'Session only':shared?(pending.length?'Saving…':more?'Syncing…':joined?'Crew saved':'Connecting…'):'Local save'
   if($('targetInfo').textContent!==label)$('targetInfo').textContent=label
   if($('saved').textContent!==status)$('saved').textContent=status
  }
  names.forEach((name,i)=>{
   const b=document.createElement('button')
-  b.title=name+' ('+(i+1)+')'
-  b.innerHTML='<small>'+(i+1)+'</small><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="'+paints[i]+'" d="M18 1 35 10v18l-17 9-17-9V10z"/><path fill="#fff4" d="M1 10 18 1l17 9-17 9z"/><path fill="#00112255" d="M18 19l17-9v18l-17 9z"/>'+(i===5?'<path fill="#fff1d2" d="M1 16l17 9 17-9v6l-17 9-17-9z"/>':'')+'</svg>'+name
+  const n=i>=12?(i-5)%10:i%6+1
+  b.title=name+' ('+n+')';b.dataset.mat=i
+  if(i>=12){
+   const paths=['M3 30Q18 14 33 30 M18 19V4m-7 7 7-7 7 7','M3 24Q18 39 33 24 M18 4v15m-7-7 7 7 7-7','M2 26Q10 12 18 20T34 14 M4 10H30','M2 26H34M8 6v12m-5-5 5 5 5-5m15-7v12m-5-5 5 5 5-5']
+   b.innerHTML='<small>'+n+'</small><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="none" stroke="#8be6ed" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="'+paths[i-12]+'"/></svg>'+name
+  }else
+  b.innerHTML='<small>'+n+'</small><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="'+paints[i]+'" d="M18 1 35 10v18l-17 9-17-9V10z"/><path fill="#fff4" d="M1 10 18 1l17 9-17 9z"/><path fill="#00112255" d="M18 19l17-9v18l-17 9z"/>'+(i===5?'<path fill="#fff1d2" d="M1 16l17 9 17-9v6l-17 9-17-9z"/>':'')+'</svg>'+name
   b.onclick=()=>select(i);$('materials').append(b)
  })
+ for(let i=0;i<3;i++)$('toolTabs').children[i].onclick=()=>select(last[i])
+ $('smaller').onclick=()=>resize(-1);$('larger').onclick=()=>resize(1);resize(0)
+ window.addEventListener('keyup',e=>{if(hold?.key===e.code)hold=null})
  $('terraform').onclick=open;$('dig').onclick=()=>apply(true);$('undoEdit').onclick=undo
  $('applyEdit').onclick=()=>apply(false);$('closeEdit').onclick=close
  window.addEventListener('blur',()=>hold=null)
  window.addEventListener('pointerup',()=>hold=null)
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
- canvas.addEventListener('wheel',e=>{if(enabled){e.preventDefault();select((tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {attach,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
+ canvas.addEventListener('wheel',e=>{if(enabled){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
+ return {attach,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

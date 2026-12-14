@@ -184,8 +184,8 @@ function home(slot=0){
  setGeo(q,HOME_LAT,HOME_LON,0,0)
  q.landed=true;q.walk=true;q.v=0;q.vel=[0,0,0]
  const pad={...q}
- displace(pad,6.15,15.35)
- Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.067,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
- if(slot)displace(q,-2.7*Math.ceil(slot/2)*(slot%2?1:-1),-2.8*Math.ceil(slot/2))
+ displace(pad,14.8,5.45)
+ Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.163,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
+ if(slot)displace(q,2.1*((slot-1)%3-1),-2.05*Math.ceil(slot/3))
  return q
 }

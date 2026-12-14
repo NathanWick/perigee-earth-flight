@@ -1,0 +1,58 @@
+// Continuous ground sampled by rendering, walking, landing and voxel foundations.
+// Absolute metre nodes avoid allocating a height field for the entire planet.
+namespace sculpt {
+struct Node{int x,y;float dz;bool used;};
+constexpr int MASK=262143;
+Node grid[MASK+1];
+int count,left,right,bottom,top;
+void clear(){
+ if(count)memset(grid,0,sizeof grid);
+ count=0;
+}
+bool nearby(float x,float y){return count&&x>left-2&&x<right+2&&y>bottom-2&&y<top+2;}
+Node& at(int i,int j){
+ U k=seed(i,j)&MASK;
+ while(grid[k].used&&(grid[k].x!=i||grid[k].y!=j))k=(k+1)&MASK;
+ return grid[k];
+}
+float offset(float x,float y){
+ if(!nearby(x,y))return 0;
+ int i=fl(x),j=fl(y);
+ return mix(mix(at(i,j).dz,at(i+1,j).dz,x-i),mix(at(i,j+1).dz,at(i+1,j+1).dz,x-i),y-j);
+}
+}
+API(terrainLevel) float terrainZ(float x,float y){return baseTerrain(x,y)+sculpt::offset(x,y);}
+extern "C" int modified(int,int);
+namespace sculpt {
+int brush(int x,int y,int cm,int id){
+ int mode=(id-20)/3,size=(id-20)%3,r=size==0?3:size==1?6:10;
+ // Calculate the entire dab before writing any samples so smoothing has no directional bias.
+ Node pending[441];int n=0,extra=0;
+ for(int j=y-r;j<=y+r;j++)for(int i=x-r;i<=x+r;i++){
+  float d=root(sq(i-x)+sq(j-y))/r;
+  if(d>=1||modified(i,j)||modified(i-1,j)||modified(i,j-1)||modified(i-1,j-1))continue;
+  float b=baseTerrain(i,j),old=at(i,j).dz,h=b+old;
+  float delta=mode==0?1.2f:-1.2f;
+  if(mode==2){
+   float sum=0;
+   for(int v=-2;v<=2;v++)for(int u=-2;u<=2;u++)sum+=terrainZ(i+u,j+v);
+   delta=(sum*.04f-h)*.85f;
+  }
+  if(mode==3)delta=cm*.01f-h;
+  float f=1-sm(mode==3?.44f:.03f,1,d);
+  float dz=mn(90,mx(-60,old+delta*f));
+  if(ab(dz-old)<.0001f)continue;
+  if(!at(i,j).used)extra++;
+  pending[n++]={i,j,dz,true};
+ }
+ if(count+extra>150000)return 0;
+ for(int k=0;k<n;k++){
+  Node p=pending[k];auto &q=at(p.x,p.y);
+  if(!count){left=right=p.x;bottom=top=p.y;}
+  if(!q.used)count++;
+  left=mn(left,p.x);right=mx(right,p.x);bottom=mn(bottom,p.y);top=mx(top,p.y);
+  q=p;
+ }
+ return n;
+}
+}

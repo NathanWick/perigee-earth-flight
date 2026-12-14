@@ -1,23 +1,23 @@
 // Sparse, 1 m voxel columns. Unedited terrain keeps its continuous relief.
 // A modified column can have separate floors, overhangs, roofs and tunnels.
-constexpr int MAXCOL=65536,LOW=48,HIGH=80;
+constexpr int MAXCOL=81920,LOW=48,HIGH=80;
 struct Column{
  int x,y,base,top,lo,hi;
  B cell[LOW+HIGH];
  int get(int z)const{return z<base-LOW?7:z>=top?0:cell[z-base+LOW];}
 };
 Column columns[MAXCOL];
-int slots[MAXCOL*2],used;
+int slots[262144],used;
 bool stored;
 B cuts[512*512];
 API(maskData) B* maskData(){return cuts;}
 API(size) int size(){return used;}
 int hashSlot(int x,int y){
- int i=seed(x,y)&(MAXCOL*2-1);
+ int i=seed(x,y)&262143;
  while(slots[i]){
   auto &c=columns[slots[i]-1];
   if(c.x==x&&c.y==y)break;
-  i=(i+1)&(MAXCOL*2-1);
+  i=(i+1)&262143;
  }
  return i;
 }
@@ -27,7 +27,7 @@ Column* lookup(int x,int y){
 }
 int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 API(resetWorld) void resetWorld(){
- memset(slots,0,sizeof slots);used=0;stored=false;
+ sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }
 API(solidAt) int solidAt(int x,int y,int z){
@@ -53,7 +53,7 @@ bool change(int x,int y,int z,int mat){
  int idx=hashSlot(x,y);
  if(!slots[idx]){
   int b=natural(x,y);
-  if(used>=MAXCOL||z<b-LOW||z>=b+HIGH||(!mat&&z>=b)||(mat&&z<b))return false;
+  if(used>=MAXCOL||z<b-LOW||z>=b+HIGH||(!mat&&z>=b))return false;
   Column &c=columns[used];slots[idx]=++used;
   c.x=x;c.y=y;c.base=c.top=c.lo=c.hi=b;
   for(int j=0;j<LOW+HIGH;j++)c.cell[j]=j<LOW-3?7:j<LOW?6:0;
@@ -67,7 +67,8 @@ bool change(int x,int y,int z,int mat){
  return true;
 }
 API(edit) int edit(int x,int y,int z,int mat){
- if(mat<0||mat>8||mat==6||mat==7)return 0;
+ if(mat>=20&&mat<=31){stored=false;return sculpt::brush(x,y,z,mat);}
+ if(mat<0||mat>14||mat==6||mat==7)return 0;
  stored=false;
  if(mat!=8)return change(x,y,z,mat);
  int total=0;
