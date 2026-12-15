@@ -30,7 +30,11 @@ struct Capture {
  Capture(U n,int type,float x,float y,float k,float heading){
   if(active)return;
   U id=key(n,type);
-  for(int i=0;i<nPets;i++)if(identity(pets[i])==id){skip=true;return;}
+  for(int i=0;i<nPets;i++){
+   U owner=identity(pets[i]);
+   if(!owner)break; // All named pets precede the temporary herd.
+   if(owner==id){skip=true;return;}
+  }
   if(nItems>=4096||sq(X-x)+sq(Y-y)>120*120)return;
   index=nItems++;items[index]={id,type,x,y,k,heading,count,count};
  }
@@ -78,7 +82,7 @@ API(animalAt) int pick(float ax,float ay,float tolerance){
  return -1;
 }
 void band(V start,V end,float radius,float k,float fraction){
- if(!active)return;
+ if(!active||!identity(active))return;
  V center=mix(start,end,fraction),dir=norm(end-start);
  V side=norm(cross(dir,ab(dir.z)>.9f?V{1,0,0}:V{0,0,1}));
  V down=cross(dir,side);if(down.z>0)down=down*(-1);

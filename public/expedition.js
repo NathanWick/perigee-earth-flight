@@ -177,36 +177,84 @@ function family(i){
  if(i===12||i===24||i>=27&&i<=56||i===133||i===134)return 'Aquatic'
  return 'Mammals'
 }
-function journal(){
- const query=$('speciesSearch').value.trim().toLowerCase()
- const found=species.filter((_,i)=>logged(i)).length
- const key=category+query+'-'+found+'-'+s.walk+'-'+s.body
- if($('journal').dataset.mask===key&&$('drawerTag').textContent.startsWith('SURVEY'))return
- $('journal').dataset.mask=key
- $('drawerTag').textContent='SURVEY  ·  '+found+' / '+species.length
- if(!$('families').children.length)for(const group of groups){
-  const b=lineElement('button',group)
-  b.onclick=()=>{category=group;$('speciesSearch').value='';journal()}
-  $('families').append(b)
- }
- for(const btn of $('families').children)btn.setAttribute('aria-pressed',btn.textContent===category)
+// These are the same homes, encounter sizes and routines used by the simulation.
+const journal=(()=>{
+ const homes={den:'Den',burrow:'Burrow',nest:'Nest',roost:'Roost',hive:'Hive',mound:'Mound',
+  lodge:'Homestead',bed:'Grass bed',reed:'Reed bed',reef:'Reef',shoal:'Feeding grounds',
+  range:'Open range',rock:'Rock shelter',flower:'Flower patch',ice:'Ice shelf'}
+ const diets={graze:'Grazes',browse:'Browses',hunt:'Hunts',forage:'Forages',fish:'Fishes',
+  nectar:'Sips nectar',filter:'Filter feeds',scavenge:'Scavenges'}
+ const timing={day:'by day',night:'at night',dawn:'at dawn and dusk',any:'day or night'}
+ const biomes=['village meadow mountain','canyon river sandstone','wetlands delta marsh',
+  'savanna plains','glacier arctic snow','prairie grassland','forest woodland','desert oasis',
+  'rainforest jungle river','ocean sea coast lagoon']
  const rows=[]
- for(let i=0;i<species.length;i++){
-  const name=species[i],area=wildlife[i-27]?.[3]
-  const where=area!=null?reserves[area][0]:i===12?'Ocean':i===26?'North summit':reserves.find(r=>r[6].includes(i))?.[0]||'Pinecrest'
-  if(query?![name,family(i),where].join(' ').toLowerCase().includes(query):category!=='All'&&family(i)!==category)continue
-  const row=document.createElement('div'),text=lineElement('span',name)
-  text.append(lineElement('em',(logged(i)?'Logged · ':'')+where))
-  row.className='track'+(logged(i)?' active':'')
-  const take=lineElement('button','Adopt')
-  take.setAttribute('aria-label','Adopt '+name)
-  take.disabled=!s.walk||s.body!==0
-  take.onclick=()=>companions.adopt(i)
-  row.append(text,take);rows.push(row)
+ function social(i,p){
+  if(p.hi===1)return 'Solitary'
+  if(p.hi===2)return p.lo===2?'Pair':'Solo or paired'
+  const n=p.lo===p.hi?p.lo:p.lo+'–'+p.hi
+  if([79,80,81,90,91].includes(i))return n+' together'
+  const group=[12,48,49,50].includes(i)?'Pod':[4,100].includes(i)?'Pack':i===16?'Pride':
+   [17,123,131,136].includes(i)?'Colony':
+   [0,1,2,7,8,9,13,14,15,19,20,26,116,117,118,119,120].includes(i)?'Herd':
+   [24,28,30,36,37,41,42,43,44,53].includes(i)?'School':family(i)==='Birds'?'Flock':'Group'
+  return group+' of '+n
  }
- $('journal').replaceChildren(...(rows.length?rows:[lineElement('p','No matches. Try a habitat or animal name.')]))
-}
-$('speciesSearch').oninput=journal
+ function build(name,i){
+  const p=lifeProfiles[i],place=reserves[p.area][0],group=social(i,p)
+  const behavior=(i===83?'Seeks mates':diets[p.food])+' '+timing[p.active]
+  const row=document.createElement('div'),info=document.createElement('div')
+  row.className='track'
+  const status=lineElement('span','Logged')
+  const title=lineElement('strong',name)
+  title.append(status)
+  info.append(title,lineElement('em',place+' · '+group),lineElement('em',homes[p.home]+' · '+behavior))
+  const track=lineElement('button','Track'),take=lineElement('button','Adopt')
+  track.className='trackWild'
+  track.setAttribute('aria-label','Track '+name)
+  track.title='Track '+name+' in '+place
+  track.onclick=()=>wildlifeTrail.track(i)
+  take.setAttribute('aria-label','Adopt '+name)
+  take.onclick=()=>companions.adopt(i)
+  row.append(info,track,take)
+  const search=[name,family(i),place,biomes[p.area],group,homes[p.home],behavior,i===83?'':p.food,p.home,
+   p.active==='night'?'nocturnal':p.active==='day'?'diurnal':p.active==='dawn'?'crepuscular':'',
+   p.hi===1?'solo alone':''].join(' ').toLowerCase()
+  return {row,status,track,take,search,group:family(i)}
+ }
+ return function update(){
+  const list=$('journal'),query=$('speciesSearch').value.trim().toLowerCase()
+  const found=species.filter((_,i)=>logged(i)).length,locked=!!(s.homing||s.trip)
+  const filter=category+'|'+query
+  const key=[filter,found,s.walk,s.body,locked].join('|')
+  if(list.dataset.mask===key&&$('drawerTag').textContent.startsWith('SURVEY'))return
+  list.dataset.mask=key
+  $('drawerTag').textContent='SURVEY  ·  '+found+' / '+species.length
+  if(!rows.length){
+   $('speciesSearch').placeholder='Search animals, habitats or habits'
+   for(const group of groups){
+    const b=lineElement('button',group)
+    b.onclick=()=>{category=group;$('speciesSearch').value='';journal()}
+    $('families').append(b)
+   }
+   species.forEach((name,i)=>rows.push(build(name,i)))
+  }
+  for(const btn of $('families').children)btn.setAttribute('aria-pressed',String(btn.textContent===category))
+  // Keep controller focus in place as the co-op survey gains new sightings.
+  rows.forEach(({row,status,track,take},i)=>{
+   status.hidden=!logged(i)
+   row.classList.toggle('active',!status.hidden)
+   take.disabled=!s.walk||s.body!==0
+   track.disabled=locked
+  })
+  if(list.dataset.filter===filter)return
+  list.dataset.filter=filter
+  const words=query.split(/\s+/)
+  const visible=rows.filter(r=>(category==='All'||r.group===category)&&words.every(w=>r.search.includes(w)))
+  list.replaceChildren(...(visible.length?visible.map(r=>r.row):[lineElement('p','No matches. Try a species, a biome or a time of day.')]))
+ }
+})()
+$('speciesSearch').oninput=()=>{category='All';journal()}
 function openPanel(next){
  if(typeof companions!=='undefined')companions.arm(false)
  if(next)forge.close()

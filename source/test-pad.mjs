@@ -17,7 +17,7 @@ const game=Function('navigator','document','$','events',`
  const window={addEventListener(){}},innerWidth=900,innerHeight=600,started=true,keys={},joyX=0,joyY=0,flightDeck={advance(){},settings:{level:true}}
  let panel='',paused=false
  const forge={active:()=>false,enabled:false,key(k){if(k==='KeyG')this.enabled=true;events.push(k)},close(){this.enabled=false},stroke(d){events.push(d?'dig':'place')},cycle(i){events.push(i)},undo(){events.push('undo')}}
- const companions={arm(v){this.armed=v},pointer(e){events.push([e.clientX,e.clientY])}}
+ const companions={call(){events.push('recall')},arm(v){this.armed=v},pointer(e){events.push([e.clientX,e.clientY])}}
  const handlers={KeyY:()=>events.push('home'),KeyV:()=>events.push('camera')}
  function openPanel(p){panel=p}
  function menu(v){paused=v}
@@ -76,4 +76,18 @@ focus=false;padDevice.axes[0]=1;assert.equal(step().side,0)
 focus=true;assert.equal(step().side,0)
 padDevice.axes.fill(0);step()
 connected=false;step();assert(game.paused&&!classes.has('gamepad'))
+padDevice.id='DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
+padDevice.buttons.push({value:0,pressed:false})
+connected=true;step();tap(9)
+assert(!game.paused)
+Object.assign(game.s,{walk:true,body:0,landed:true})
+step()
+assert(classes.has('dualsense')&&$('padState').textContent.includes('DualSense'))
+assert($('padHints').textContent.includes('△')&&$('padHints').textContent.includes('R3'))
+tap(14);assert.equal(game.panel,'bonds')
+tap(1);tap(17);assert.equal(game.panel,'bonds')
+tap(1);tap(11);assert.equal(events.pop(),'recall')
+tap(4);assert.equal(game.panel,'guideBook')
+tap(1);tap(9);assert(game.paused)
+console.log('DualSense glyphs, D-pad, touchpad, recall and Options passed')
 console.log('Gamepad movement, dead zone, jumping, leashing, building, flight, menus, focus loss and disconnect passed')

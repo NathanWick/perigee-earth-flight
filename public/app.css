@@ -344,3 +344,18 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 .track button{background:#185548;color:#ddfff4}
 .track button:disabled{opacity:.4}
 #petList{max-height:155px;overflow:auto;touch-action:pan-y}
+#herdBox{padding:14px;background:#091e2cb0;border:1px solid #b0eaff38;border-radius:16px}
+#herdCaption{font:17px Space;color:white}
+#herdSizes,#herdKinds{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0}
+#herdKinds{grid-template-columns:1fr 1fr}
+#herdBox button{min-width:0;overflow-wrap:anywhere;padding:9px 4px;font:14px Space;justify-content:center}
+#herdBox button[aria-pressed=true]{color:#071e2e;background:#a8eeff}
+#herdBox button:disabled{opacity:.45}
+#herdHelp{font:12px Mono;color:#c5e3f4}
+.gamepad.dualsense #workbench:before{content:"L1 / R1   Tool      △   Group      D-pad   Radius"}
+@media(min-width:1100px){
+ .gamepad #drawer{width:clamp(414px,32vw,610px)}
+ .gamepad #drawer button,.gamepad #quickOptions button,.gamepad #padGuide,.gamepad #padHints{font-size:clamp(16px,1.08vw,26px)}
+ .gamepad #padHints{width:max-content;max-width:78vw}
+ .gamepad #herdCaption{font-size:clamp(19px,1.25vw,30px)}
+}

@@ -7,7 +7,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  if(d>315||!visible({x,y,z+1.5f},6)||(!bonds::active&&z>terrainZ(x,y)+1))return;
  float k=scale*sm(315,195,d)*sm(300,160,h);if(k<.01f)return;
  bonds::Capture record(signature,t,x,y,k,a);if(record.skip)return;
- if(d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
+ if(!bonds::active&&d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
  space({x,y,z},a,k,d);
  V fur=rgb(coats[t-13]),dark=fur*.6f,black=rgb(0x271f20),bone=rgb(0xffedc1);
  bool elephant=t==13,tall=t==14,zebra=t==15,lion=t==16,bird=t==17,croc=t==18,camel=t==19,goat=t==20,tapir=t==25;
@@ -17,8 +17,9 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  float width=elephant?.52f:bird?.13f:.227f;
  float thick=elephant?.128f:bird?.016f:.057f;
  float lift=tall?1.42f:camel?.54f:zebra?.36f:bird?.57f:goat?.32f:elephant?.17f:croc?0:.11f;
- float graze=(bird||zebra||camel||goat)?sm(.54f,.95f,sin1(phase*.37f))*(1-speed):0;
+ float graze=(bird||zebra||camel||goat)?feeding*.84f:0;
  float gait=sin1(phase*3.2f)*(.045f+.166f*speed);
+ back*=1-.35f*resting;
  V body=pos(0,0,back);
  bool near=d<49,mid=d<110;
  int n=near?7:4;
@@ -97,14 +98,14 @@ void wings(float x,float y,float z,float a,float k,float flap,int type,U signatu
  V p={x,y,z};
  float d=root(sq(x-X)+sq(y-Y)+sq(z-Z));
  if(!visible(p,2)||d>520)return;
- bool butterfly=type==23,parrot=type==22;
+ bool butterfly=type==23||type==11,parrot=type==22;
  k*=sm(520,310,d)*sm(290,135,h);
  if(k<.002f)return;
  bonds::Capture record(signature,type,x,y,k,a);if(record.skip)return;
- if(d<(butterfly?21:130))seen|=1<<type;
+ if(!bonds::active&&d<(butterfly?21:130))seen|=1<<type;
  space(p,a,k,d);
  bonds::band(p,pos(.44f,0,0),.14f*k,k,.54f);
- V c=rgb(coats[type-13]);
+ V c=rgb(type==10?0x432d23:type==11?0xff9632:coats[type-13]);
  if(d<65&&!butterfly){
   oval(p,{.47f,.116f,.135f},c,4);
   rod(pos(.33f,0,0),pos(.62f,0,-.02f),.096f*k,.01f*k,rgb(0xffbd38),4);
@@ -116,22 +117,6 @@ void wings(float x,float y,float z,float a,float k,float flap,int type,U signatu
   face(u,v,elbow,pack(mix(c,haze,fade)));
   face(elbow,tip,v,pack(mix(parrot?rgb(0x1863e1):butterfly?rgb(0x302329):c*.7f,haze,fade)));
   if(parrot||butterfly)face(elbow,tip,pos(.44f,.79f*j,.65f*flap),pack(parrot?rgb(0xffcc17):c));
- }
-}
-void flock(float x,float y,int n,int type){
- float t=clock;
- bool tiny=type==23;
- for(int i=0;i<n;i++){
-  U id=hash(i*13+type);
-  float a=t*(tiny?.45f:.19f)+i*.0037f;
-  // A travelling wave through the flock changes its width and altitude.
-  float wave=sin1(i*.009f+t*.66f);
-  if(!tiny)a+=.38f*wave;
-  float r=tiny?3+rand1(id)*15:20+rand1(id)*34;
-  float u=x+sin1(a)*r+(rand1(id+9)-.5f)*r;
-  float v=y+cos1(a)*r*.62f+(rand1(id+2)-.5f)*r;
-  float z=tiny?1.65f+sin1(t*2+i)*.82f+rand1(id+4)*2:22+8*sin1(a*4)+wave*5+rand1(id+4)*12;
-  wings(u,v,terrainZ(u,v)+z,-a,tiny?.103f:type==22?.64f:.408f,sin1(t*(tiny?17:8)+i*3.4f),type,seed(fl(x),fl(y))+i);
  }
 }
 void currents(Habitat b){
@@ -155,112 +140,6 @@ void currents(Habitat b){
   V edge={.14f*k,0,0},along={.26f*cos1(.007f*(y-y0))*k,.7f*k,0};
   V col=mix(rgb(0x4fa9b3),rgb(0xc6fffa),rand1(id+2)*.77f+.21f*sm(-6,0,shore));
   face(p+edge,p+along,p-edge,pack(col));face(p-edge,p-along,p+edge,pack(col*.86f));
- }
-}
-void school(Habitat b){
- float t=clock;
- for(int i=0;i<100;i++){
-  float a=t*1.81f+19.88f*i;
-  float y=Y-b.y+sin1(t*.059f+i)*134;
-  float x=X-b.x+bend(y-Y+b.y)*(b.kind==2?.63f:b.kind==8?.55f:b.kind==4?.48f:1)+sin1(t*.71f+i*3)*6;
-  float leap=sin1(a);
-  if(leap<-.19f||sq(x-X)+sq(y-Y)>10000)continue;
-  V p={x,y,terrainZ(x,y)+leap*.79f};
-  if(!visible(p,.85f))continue;
-  bonds::Capture fish(b.kind*1000+i,24,x,y,1,1.57f);if(fish.skip)continue;
-  if(sq(x-X)+sq(y-Y)<2025)seen|=1<<24;
-  space(p,cos1(t*.059f+i)>0?1.57f:-1.57f,1,32);
-  axisX=norm(axisX+axisZ*(cos1(a)*1.3f));axisZ=cross(axisX,axisY);
-  oval(p,{.41f,.069f,.102f},rgb(0xf77554),5);
-  rod(p,pos(.42f,0,0),.105f,.035f,rgb(0x627872),5);
-  face(pos(-.32f,0,0),pos(-.59f,0,.17f),pos(-.59f,0,-.17f),pack(rgb(0x844133)));
- }
-}
-void herd(int type,float x,float y,int n,float radius,float scale,bool run=false){
- if(sq(x-X)+sq(y-Y)>sq(315+radius))return;
- float t=clock;
- for(int i=0;i<n;i++){
-  U id=hash(i+type*1009);
-  float a=(run?.116f:.035f)*t+i*2.39996f;
-  float r=radius*root((i+.42f)/n);
-  float u=x+sin1(a)*r,v=y+cos1(a)*r*.73f;
-  float phase=t*(run?2.63f:.84f)+i*23.38f;
-  float threat=0;
-  if(type==15||type==14){
-   // A pride patrols the river side of the savanna. Herds fan out as it passes.
-   float dx=u-26*sin1(t*.055f),dy=v+3588-12*cos1(t*.055f);
-   float dist=root(dx*dx+dy*dy);
-   threat=sm(25,5,dist);
-   u+=dx*threat*12/mx(1,dist);v+=dy*threat*12/mx(1,dist);
-  }
-  // React to runners and to nearby crew on foot, keeping the ship camera
-  // independent from wildlife movement.
-  auto avoid=[&](float px,float py,float speed){
-   float dx=u-px,dy=v-py,dist=root(dx*dx+dy*dy);
-   float pressure=sm(5+mn(9,.7f*speed),0,dist);
-   if(pressure<=0)return;
-   float push=pressure*(type==13?2.8f:5.5f);
-   u+=dx*push/mx(.4f,dist);v+=dy*push/mx(.4f,dist);
-   threat=mx(threat,pressure);
-  };
-  if(params[128])avoid(X,Y,params[129]);
-  for(int j=0;j<int(params[25]);j++){
-   float *p=params+26+6*j;
-   if(p[5]>0)avoid(X+p[0],Y+p[1],p[4]);
-  }
-  Habitat area=habitat(u,v);
-  if(area.kind==2&&(type==17||type==18)&&radius>=20){
-   float r=stream(area);
-   if(r>0)u-=(area.x>.63f*bend(area.y)?1:-1)*(r-.6f*mn(3,r));
-  }
-  float water=stream(habitat(u,v));
-  float steep=ab(terrainZ(u+.6f,v)-terrainZ(u-.6f,v))+ab(terrainZ(u,v+.6f)-terrainZ(u,v-.6f));
-  float fit=sm(1.7f,.94f,steep)*(type==17||type==18?sm(6,3,water):sm(0,2,water));
-  if(fit<.01f)continue;
-
-
-  float size=fit*scale*(.85f+.27f*rand1(id))*(i%8==4?.61f:1);
-  U sign=id^seed(fl(x/107),fl(y/107));
-  if(type==16)sign=id;
-  if(type<10)beast(type,u,v,-a,size,phase,sign);
-  else creature(type,u,v,-a,size,phase,run?1:.28f+.72f*threat,sign);
- }
-}
-void draw(){
- // Shared clock keeps migrations aligned for players in a crew.
- clock=params[127]?params[127]:T;
- Habitat b=habitat(X,Y);
- float x=X-b.x,y=Y-b.y;
- if(!b.kind){
-  if(ab(X)<520&&ab(Y)<500)flock(0,106,320,21);
-  return;
- }
- if(b.kind==1||b.kind==2||b.kind==4||b.kind==8||b.kind==7){
-  if(ab(b.x)<415&&ab(b.y)<1140)currents(b);
-  if(b.kind!=7&&ab(b.y)<1140)school(b);
- }
- if(ab(b.x)<510&&ab(b.y)<510)switch(b.kind){
- case 1:herd(20,x+98,y+5,16,21,1.14f);flock(x,y+84,350,21);break;
- case 2:herd(17,x+2,y+6,111,37,1.13f);herd(18,x-3,y+1,9,21,1.55f);flock(x,y+39,88,22);break;
- case 3:herd(13,x-16,y+6,14,24,1.78f);herd(14,x+13,y+17,18,28,1.75f);herd(15,x,y+23,66,57,1.38f);
-  herd(16,x+26*sin1(clock*.055f),y+12+12*cos1(clock*.055f),5,8,1.19f);flock(x,y+57,490,21);break;
- case 4:herd(20,x+43,y+4,15,18,1.28f);herd(4,x-42,y-8,8,17,1);break;
- case 5:herd(2,x,y+40,68,59,1.62f,true);herd(7,x+23,y+70,35,63,1.43f,true);flock(x,y+50,1100,21);break;
- case 6:herd(1,x,y+15,11,22,1.18f);herd(3,x-6,y+8,4,9,.79f);flock(x,y,305,23);break;
- case 7:herd(19,x,y-86,14,17,1.68f);flock(x,y-10,230,21);break;
- case 8:herd(25,x+3,y-12,10,23,1.22f);flock(x,y+33,125,22);break;
- }
- // Satellite groups continue throughout each watershed beyond the lookouts.
- constexpr int guild[9][3]={{0,0,0},{20,3,20},{17,25,18},{15,14,13},{20,4,8},{2,7,2},{1,3,6},{19,19,3},{25,9,22}};
- int cx=fl(X/107),cy=fl(Y/107);
- for(int i=cx-3;i<=cx+3;i++)for(int j=cy-3;j<=cy+3;j++){
-  U id=seed(i,j);
-  float px=(i+rand1(id))*107,py=(j+rand1(id+1))*107;
-  Habitat a=habitat(px,py);
-  if(!a.kind||a.kind==9||a.w<rand1(id+5)||sq(a.x)+sq(a.y)<10000||rand1(id+3)>.67f)continue;
-  int t=guild[a.kind][id%3];
-  if(t==22)flock(px,py,14,22);
-  else herd(t,px,py,3+id%7,19,t==14||t==13||t==2?1.63f:t==3||t==6?.72f:1.2f);
  }
 }
 }

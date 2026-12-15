@@ -206,7 +206,7 @@ function draw(){
  skyTargets(p)
  if(s.walk)craftOnFoot(p)
  drawPeers(p)
- companions.draw(p)
+ companions.draw(p);wildlifeTrail.draw(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry()
  if(!firstPerson&&!s.walk){

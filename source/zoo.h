@@ -16,11 +16,11 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  bool swimming=afloat&&shoreDistance(x,y)<0;
  if(swimming)z+=k*((f==octopus||f==squid||f==jelly?.135f:f==seaTurtle||f==seal?-.08f:.059f)+.092f*wave);
  else if(afloat&&f!=seal&&f!=seaTurtle)z+=.28f*k+.69f+.10f*wave;
- if(fly)z+=1.44f+.29f*wave;
+ if(fly)z+=loft>=0?loft:1.44f+.29f*wave;
  if(f==frog)z+=.43f*mx(0,wave);
  if(!visible({x,y,z+k*.3f},k*1.76f))return;
  // Broken arcs of foam stay at the surface as the animal bobs.
- if(swimming&&d<28&&k>.36f){
+ if(!crowdLOD&&swimming&&d<28&&k>.36f){
   space({x,y,ground+.025f},a,k,d);
   float width=(f==ray||f==octopus?.69f:.35f)+.05f*wave;
   for(int j=-1;j<=1;j+=2)for(int i=0;i<10;i++){
@@ -33,7 +33,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
   }
  }
  bonds::Capture capture(seed,t,x,y,k,a);if(capture.skip)return;
- if(d<36&&visible({x,y,z+k*.34f},k*.45f))logbook[t/32]|=1u<<(t%32);
+ if(!bonds::active&&d<36&&visible({x,y,z+k*.34f},k*.45f))logbook[t/32]|=1u<<(t%32);
  if(!bonds::active)k*=sm(88,51,d);
  space({x,y,z},a,k,d);
  V c=rgb(animal.color),m=rgb(animal.accent),ink=rgb(0x121729),milk=rgb(0xfaf5df);
@@ -56,8 +56,9 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
   for(int j=0;j<8;j++){
    float b=TAU*j/8;
    V prev=pos(.1f*cos1(b),.1f*sin1(b),.08f);
-   for(int i=1;i<=6;i++){
-    float u=i/6.f,r=.13f+u*(f==jelly?.27f:.66f),q=b+u*.64f*sin1(phase*3+j+4*u);
+   int sections=crowdLOD?3:6;
+   for(int i=1;i<=sections;i++){
+    float u=float(i)/sections,r=.13f+u*(f==jelly?.27f:.66f),q=b+u*.64f*sin1(phase*3+j+4*u);
     V p=pos(r*cos1(q),r*sin1(q),.09f-.24f*u+.19f*u*sin1(phase*4+j+5*u));
     tube(prev,p,(f==jelly?.035f:.12f)*(1.17f-u),.106f*(1.04f-u),i==4?m:c);prev=p;
    }
@@ -147,11 +148,13 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  float nose=winged?.16f:low?.58f:.48f;
  if(f==frog||f==hedgehog){back=.28f;neck=.35f;nose=.37f;}
  if(f==seal)back=.29f;
+ back*=1-.31f*resting;
+ neck*=1-.35f*resting-.32f*feeding;
  ball(0,0,back,winged?.31f:.545f,.285f,turtle?.39f:winged?.43f:.291f,c);
  if(turtle||f==hedgehog){
   for(int i=-2;i<=2;i++)ball(.168f*i,0,back+.16f,.044f,.28f-.027f*ab(i),.243f-.05f*ab(i),m);
  }else if(winged)ball(.175f,0,back,.161f,.22f,.31f,milk);
- else if(f!=seal)for(int i=-2;i<=2;i++)ball(i*.153f,0,back+.03f,.046f,.295f-.026f*ab(i),.28f-.037f*ab(i),m);
+ else if(f!=seal&&crowdLOD<2)for(int i=-2;i<=2;i++)ball(i*.153f,0,back+.03f,.046f,.295f-.026f*ab(i),.28f-.037f*ab(i),m);
  tube(pos(.2f,0,back),pos(nose,0,neck),.201f,.158f,c);
  ball(nose,0,neck,.24f,.228f,.23f,f==owl?m:c);
  eyes(nose+.162f,.152f,neck+.052f,f==frog||f==owl?.077f:.043f);
@@ -168,7 +171,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
    tube(pos(0,j*.12f,.38f),pos(.09f,j*.13f,.06f),.047f,.046f,m);
    ball(.13f,j*.13f,.054f,.146f,.066f,.042f,m);
   }else for(int i=-1;i<=1;i+=2){
-   float shift=.109f*sin1(phase*3.8f+i*j*1.57f);
+   float shift=.109f*(1-resting)*sin1(phase*3.8f+i*j*1.57f);
    V base=pos(i*.32f,j*.17f,back),foot=pos(i*.32f+shift,j*(low?.38f:.19f),.063f);
    if(f==seaTurtle||f==seal)foot=pos(i*.41f,j*.61f,.17f+.13f*sway);
    tube(base,foot,low?.124f:.104f,.062f,c);
@@ -193,53 +196,5 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
   tube(pos(-.32f,0,.32f),end,.036f,.119f,m);oval(end,{.057f,.085f,.09f},c,5);
  }
  tag(nose-.042f,neck-.09f,.234f);
-}
-void wild(){
- if(h>=100)return;
- float clock=params[127]?params[127]:T;
- auto roam=[&](int t,float x,float y,U id,float rad){
-  auto a=animals[t-27];
-  float p=clock*(.42f/(a.size+.65f))+id%91;
-  x+=rad*sin1(p);y+=rad*.47f*cos1(p);
-  if(a.rig<=squid||a.rig==seaTurtle){
-   if(land(x,y)>.21f&&shoreDistance(x,y)>-.2f)return;
-  }else if(shoreDistance(x,y)<-.5f&&a.rig!=seal&&a.rig!=crab&&a.rig!=duck&&a.rig!=dragonfly)return;
-  show(t,x,y,-p,clock+id%199,a.size,id);
- };
- if(ab(X-7200)<112&&ab(Y)<115){
-  int j=0;
-  for(int t=27;t<total;t++)if(animals[t-27].area==9){
-   int ix=j%5,row=j/5;
-   float x=7200+(ix-2)*(3.6f+row*1.6f),y=6+row*6;
-   if(t==27){x=7198;y=8;}
-   if(t==31){x=7201.6f;y=5;}
-   if(t==28){x=7208;y=10;}
-   if(t==29){x=7191;y=13;}
-   if(t==30){x=7203;y=13;}
-   roam(t,x,y,56000+t,animals[t-27].size>1.2f?2.6f:.85f);j++;
-  }
- }
- if(ab(X)<76&&ab(Y)<76){
-  roam(104,1.55f,6.4f,290102,.63f);roam(101,-1.35f,12.5f,290103,.94f);
-  roam(79,-1.4f,4.8f,290104,.81f);
- }
- int ix=fl(X/17),iy=fl(Y/17);
- for(int i=ix-5;i<=ix+5;i++)for(int j=iy-5;j<=iy+5;j++){
-  U id=seed(i,j)^0x61e184u;
-  float x=17*(i+.18f+.64f*rand1(id+1)),y=17*(j+.18f+.64f*rand1(id+2));
-  if(sq(x-X)+sq(y-Y)>90*90||(ab(x)<44&&ab(y)<55))continue;
-  Habitat b=habitat(x,y);
-  bool water=stream(b)<0||land(x,y)<.16f;
-  int area=land(x,y)<.16f?9:b.kind;
-  int options[total],n=0;
-  for(int t=27;t<total;t++){
-   auto a=animals[t-27];bool swims=a.rig<=squid||a.rig==seaTurtle;
-   if(a.area==area&&(water==swims||a.rig==crab||a.rig==seal||a.rig==duck))options[n++]=t;
-  }
-  if(!n)continue;
-  int t=options[id%n];
-  for(int k=0;k<(animals[t-27].size<.5f?3:1);k++)
-   roam(t,x+1.1f*k,y-.8f*k,id+k,animals[t-27].size+.88f);
- }
 }
 }

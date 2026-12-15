@@ -7,7 +7,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map(),el={}
 const $=id=>el[id]??={children:[],append(e){this.children.push(e)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}}
 const doc={createElement:()=>({...$('stub')}),body:$('body')}
-const code=['physics','universe','alpine','wild','reserves','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
+const code=['physics','universe','alpine','wild','reserves','herd','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
 const run=()=>Function('wasm','values','$','document','window','localStorage',`
  let handlers={},keys={KeyL:true},panel='',s,canvas={getBoundingClientRect:()=>({left:0,top:0,width:900,height:600})}
  function notify(){}
@@ -15,7 +15,7 @@ const run=()=>Function('wasm','values','$','document','window','localStorage',`
  function lineElement(){return {...$('stub')}}
  `+code+`
  s=home();companions.attach(wasm)
- return {companions,local:alpine.local,fly,view,reservePoint,get q(){return s},set q(p){s=p}} `)(m,c,$,doc,{addEventListener(){}},{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)})
+ return {herd,companions,local:alpine.local,fly,view,reservePoint,get q(){return s},set q(p){s=p}} `)(m,c,$,doc,{addEventListener(){}},{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)})
 let game=run()
 const items=()=>Array.from({length:m.itemCount()},(_,i)=>{
  let off=m.itemBuffer()+i*32
@@ -98,3 +98,41 @@ const [cx,cy]=game.local(game.view(game.q))
 for(const [x,y] of positions())assert(Math.hypot(x-cx,y-cy)<9)
 game=run();frame(1);assert.equal(positions().length,8)
 console.log('Roaming, camera independence, recall and saving duplicate pets passed')
+assert.equal(game.herd.count,300)
+game.herd.set(500,-1)
+frame(1)
+const packed=()=>game.herd.packet()
+const offsets=()=>packed().slice(1).map(v=>[((v&2047)-1024)/16,((v>>>11&2047)-1024)/16])
+assert.equal(packed().length,501)
+assert.equal(c[130],508)
+game.q=game.reservePoint(3);frame(1)
+const march=(cmd,n)=>{for(let i=0;i<n;i++){game.fly(game.q,.05,cmd);tick()}}
+march({forward:1},140)
+const ahead=([x,y])=>x*Math.sin(game.q.yaw)+y*Math.cos(game.q.yaw)
+const following=offsets().filter(p=>ahead(p)<0).length
+console.log(following,'of 500 trailing the player')
+assert(following>420)
+march({forward:1,boost:true},40)
+march({},45)
+assert(offsets().every(p=>Math.hypot(...p)<52))
+game.companions.call()
+march({},125)
+const reached=offsets().filter(p=>ahead(p)>0).length
+console.log(reached,'of 500 recalled in front')
+assert(reached>450)
+frame(1)
+console.log('Herd triangles',m.triangles())
+assert(m.triangles()<310000)
+const old=packed(),q=game.q
+const state=[0,q.lat,q.lon,...Array(14).fill(0),[],old]
+game.companions.prepare(game.view(q),c,[[{a:state,from:state},0,1]])
+assert.equal(c[130],1008)
+m.render(900,600,1,0)
+console.log('Two nearby herds',m.triangles(),'triangles')
+assert(m.triangles()<320000)
+game.companions.menu()
+$('herdMatch').onclick();frame(1);assert.equal(packed()[0],26)
+game=run();frame(1);assert.equal(packed().length,501);assert.equal(packed()[0],26)
+$('herd0').onclick();frame(1)
+assert.equal(c[130],8);assert.equal(positions().length,8);assert.equal(packed().length,0)
+console.log('Herd settings preserved and named companions retained')

@@ -3,7 +3,7 @@ const pad=(()=>{
  let index=-1,prev=[],active=false,held='',repeatAt=0,ui='',lastHint='',nextPaint=0,trigger=0,ready=true
  let connected=false,ps=false,suggest=0
  const hints=[['exit','Y'],['bondButton','←'],['travelButton','↑'],['terraform','↓'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB'],['applyEdit','RT'],['dig','LT'],['undoEdit','X'],['closeEdit','B']]
- const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Share'}
+ const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Create'}
  const legend=str=>ps?str.replace(/\b(A|B|X|Y|RT|LT|LB|RB|Start|View)\b/g,k=>labels[k]):str
  const cap=n=>Math.max(-1,Math.min(1,n))
  function stick(x=0,y=0,curve=1){
@@ -16,6 +16,7 @@ const pad=(()=>{
   if(on===active)return
   active=on;lastHint='';ui='';trigger=0
   document.body.classList.toggle('gamepad',on)
+  document.body.classList.toggle('dualsense',on&&ps)
   for(const [id,label] of hints){
    const key=$(id).querySelector('kbd')
    if(!key)continue
@@ -41,7 +42,8 @@ const pad=(()=>{
    if(!game)return
    index=game.index;connected=true
    ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)
-   $('padState').textContent=game.mapping==='standard'?'Controller connected':'Controller connected · standard layout assumed'
+   const device=/dualsense|054c.*(0ce6|0df2)/i.test(game.id)?'DualSense':ps?'PlayStation controller':'Controller'
+   $('padState').textContent=device+' connected'+(game.mapping==='standard'?'':' · standard layout assumed')
    $('padGuide').textContent=legend($('padGuide').dataset.copy)
   }
   const btn=Array.from(game.buttons,b=>b.pressed||b.value>.52)
@@ -69,6 +71,8 @@ const pad=(()=>{
   }
   ui='';held=''
   if(pressed[8]){openPanel('atlas');return}
+  // Chromium may expose a separate DualSense touchpad button.
+  if(ps&&pressed[17]&&s.walk&&s.body===0&&!forge.enabled){openPanel('bonds');return}
   if(s.trip)return
   if(forge.enabled){
    if(pressed[1]||pressed[13]){forge.close();trigger=0;return}
@@ -92,7 +96,11 @@ const pad=(()=>{
     if(pressed[12]){openPanel('reserves');return}
     if(pressed[4]){openPanel('guideBook');return}
     if(s.body===0){
-     if(pressed[11]){companions.call();return}
+     if(pressed[11]){
+      companions.call()
+      try{game.vibrationActuator?.playEffect?.('dual-rumble',{duration:115,startDelay:0,strongMagnitude:.18,weakMagnitude:.36})?.catch(()=>{})}catch{}
+      return
+     }
      if(pressed[14]){openPanel('bonds');return}
      if(pressed[13]){forge.key('KeyG');return}
      if(pressed[1])companions.arm(false)
@@ -169,8 +177,8 @@ const pad=(()=>{
  }
  function display(){
   if(!active)return
-  const desc=panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
-   s.walk?'A  Jump     RB  Sprint     X  Adopt / collect     Y  Ship     Start  Menu':
+  const desc=panel==='bonds'?'D-pad  Choose herd     A  Select     B  Back':panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
+   s.walk?'A  Jump    RB  Sprint    X  Adopt    Y  Ship    ←  Herd    R3  Call    Start  Menu':
    s.trip?'Start  Menu':s.landed?'RT  Lift off     Y  Exit     ↑  Orbit     View  Atlas':
    'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     Start  Menu'
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}

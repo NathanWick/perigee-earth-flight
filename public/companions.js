@@ -40,10 +40,12 @@ const companions=(()=>{
  let recallUntil=-1,callAngle=0
  const stepGrid=new Map()
  function call(){
-  if(!records.length){notify('Adopt a companion in the field guide');return}
+  delete s.tracking
+  const total=records.length+herd.count
+  if(!total){notify('Adopt a companion in the field guide');return}
   recallUntil=s.time+7;callAngle=s.yaw
   for(const r of records)r.goal=null
-  openPanel('');notify('Calling '+records.length+(records.length===1?' companion':' companions'))
+  openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
  }
  function follow(p,i,x,y,q,dt,reset){
   const v=Math.hypot(q.east||0,q.north||0),moving=v>1.1,called=q.time<recallUntil
@@ -64,13 +66,13 @@ const companions=(()=>{
   }
   let dist=Math.hypot(x-p.x,y-p.y)
   if(reset||!Number.isFinite(dist)){
-   ;[p.x,p.y]=target(q.yaw+.52+slot,radius)
+   ;[p.x,p.y]=target(q.yaw+(q.tracking?Math.PI+Math.sin(slot):.52+slot),radius)
    p.a=Math.atan2(y-p.y,x-p.x);p.goal=null;p.stuck=0;dist=radius
   }
   // Each animal picks an independent destination in world space, pauses,
   // then chooses another. Camera motion alone never changes the destination.
-  if(moving||called){
-   const dir=called?callAngle+.38+slot:Math.atan2(-q.east,-q.north)+.51*Math.cos(slot)+slot*.24
+  if(moving||called||q.tracking){
+   const dir=q.tracking&&!moving?q.yaw+Math.PI+Math.sin(slot):called?callAngle+.38+slot:Math.atan2(-q.east,-q.north)+.51*Math.cos(slot)+slot*.24
    p.goal=target(dir,radius*(called?1:.87))
    p.until=0
   }else if(!p.goal||q.time>p.until||dist>radius+5){
@@ -134,7 +136,7 @@ const companions=(()=>{
   function push(r,owner){
    const j=labels.length*16
    if(j>=slots.length)return
-   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,0,0,0,0,0],j)
+   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,0,0,+!!r.group,0,0],j)
    labels.push(r)
   }
   if(previous&&s.time<previous.time)recallUntil=-1
@@ -146,13 +148,16 @@ const companions=(()=>{
    push(r,s.walk?-1:-2)
   })
   for(const [peer,index,t] of nearby){
+   const prior=peer.priorPets??(peer.priorPets=new Map((peer.from[17]||[]).map(r=>[r[0],r])))
    for(const data of peer.a[17]||[]){
     const [id,type,scale,name,color,u,v,a,motion]=data
-    const old=peer.from[17]?.find(row=>row[0]===id)
+    const old=prior.get(id)
     const blend=old&&Math.hypot(old[5]-u,old[6]-v)<40?t:1
     push({id,type,scale,name,color,x:blend<1?mix(old[5],u,t):u,y:blend<1?mix(old[6],v,t):v,a,phase:p.time*(.44+motion*3.8),motion},index)
    }
   }
+  if(s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil,callAngle,push)
+  for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
   config[130]=labels.length
  }
  function draw(p){
@@ -160,6 +165,7 @@ const companions=(()=>{
   const [x,y]=alpine.local(p)
   for(let i=0;i<labels.length;i++){
    const j=i*16,r=labels[i]
+   if(r.group)break
    if(i>8&&Math.hypot(r.x-x,r.y-y)>5)continue
    if(!slots[j+15]||Math.hypot(r.x-x,r.y-y)>36)continue
    const pt=pointInView(p,r.x-x,r.y-y,slots[j+14]+.19-alpine.height(p)-p.h)
@@ -167,9 +173,9 @@ const companions=(()=>{
   }
  }
  function refresh(){
-  $('petCount').textContent=records.length?records.length+(records.length===1?' pet':' pets'):'Adopt'
+  $('petCount').textContent=herd.count?(records.length+herd.count)+' following':records.length?records.length+(records.length===1?' pet':' pets'):'Adopt'
   $('eggCount').textContent=collected.size
-  $('bondButton').classList.toggle('hasPets',records.length>0)
+  $('bondButton').classList.toggle('hasPets',records.length+herd.count>0)
   $('bondButton').title=records.length?'Companions (K) · Hold L and click to add':'Hold L and click an animal or egg'
  }
  function arm(on){
@@ -188,7 +194,13 @@ const companions=(()=>{
    btn.onclick=()=>select(j)
    return btn
   }))
-  $('drawerTag').textContent='COMPANIONS  ·  '+records.length
+  $('drawerTag').textContent='COMPANIONS  ·  '+(records.length+herd.count)
+  for(const n of herd.sizes)$('herd'+n).setAttribute('aria-pressed',String(herd.count===n))
+  $('herdMixed').setAttribute('aria-pressed',String(herd.kind<0))
+  $('herdMatch').disabled=!pet
+  $('herdMatch').textContent=pet?'Match '+pet.name:'Match pet'
+  $('herdMatch').setAttribute('aria-pressed',String(!!pet&&herd.kind===pet.type))
+  $('herdHelp').textContent=(herd.count?herd.count+' · '+(herd.kind<0?'Mixed wildlife':species[herd.kind]):'Herd off')+'  /  '+records.length+(records.length===1?' personal pet':' personal pets')
   if(!pet)return
   $('petKind').textContent=species[pet.type]
   $('petName').value=pet.name
@@ -236,6 +248,9 @@ const companions=(()=>{
   }
   $('bondButton').onclick=()=>{if(armed){arm(false);return}togglePanel('bonds')}
   $('pickPet').onclick=()=>{openPanel('');arm(true)}
+  for(const n of herd.sizes)$('herd'+n).onclick=()=>{herd.set(n,herd.kind);menu()}
+  $('herdMixed').onclick=()=>{herd.set(herd.count||300,-1);menu()}
+  $('herdMatch').onclick=()=>{if(records[selected]){herd.set(herd.count||300,records[selected].type);menu()}}
   $('callPets').onclick=call
   $('findPets').onclick=()=>openPanel('guideBook')
   const orbit=handlers.KeyR

@@ -291,6 +291,7 @@ void terrain(){
 #include "masonry.h"
 V axisX={1,0,0},axisY={0,1,0},origin,axisZ={0,0,1};
 float fade=0,detail=1;
+int crowdLOD=0;
 void space(V p,float heading,float k,float d){
  float a=cos1(heading),b=sin1(heading);
  axisX={k*a,k*b,0};axisY={-k*b,k*a,0};axisZ={0,0,k};
@@ -304,6 +305,7 @@ void surface(V a,V b,V c,V col){
  face(a,b,c,tint(col,k));
 }
 void rod(V a,V b,float r,float end,V col,int n=5){
+ if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}
  V f=norm(b-a),l=norm(cross(f,ab(f.z)>.92f?V{0,1,0}:V{0,0,1})),t=cross(f,l);
  V p=a+l*r,q=b+l*end;
  for(int i=1;i<=n;i++){
@@ -314,6 +316,10 @@ void rod(V a,V b,float r,float end,V col,int n=5){
  }
 }
 void oval(V a,V size,V col,int n=7){
+ if(crowdLOD){
+  if(crowdLOD>1&&mx(size.x,mx(size.y,size.z))<.095f)return;
+  n=crowdLOD>1?4:5;
+ }
  V l=axisX*size.x,t=axisY*size.y,u=axisZ*size.z;
  V prev[5]={};int rows=n>=7?5:3;
  for(int i=0;i<=n;i++){
@@ -540,13 +546,14 @@ void flora(){
 }
 // Each quadruped is posed in a local anatomical frame. Bend knees and hocks
 // separately and plant the feet on the elevation sampled under each hoof.
+float resting=0,feeding=0,loft=-1;
 void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float z=bonds::ground(x,y),d=root(sq(x-X)+sq(y-Y));
  if(d>154||(!bonds::active&&z>terrainZ(x,y)+1.5f)||!visible({x,y,z+k*.85f},k*1.6f))return;
  bonds::Capture record(id,type,x,y,k,heading);
  if(record.skip)return;
  bool silver=type==26,stag=type==1||silver,deer=type<2||silver,bison=type==2,fox=type==3,wolf=type==4,bear=type==5,hare=type==6,horse=type==7,sheep=type==8,boar=type==9;
- if(d<43&&visible({x,y,z+k*.75f},.1f))seen|=1<<type;
+ if(!bonds::active&&d<43&&visible({x,y,z+k*.75f},.1f))seen|=1<<type;
  float growth=sm(154,100,d)*sm(210,100,h);
  k*=growth;if(k<.002f)return;
  constexpr U coat[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,0x998171,0x92512c,0xe1dbc0,0x674335};
@@ -562,8 +569,8 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   return;
  }
  int n=d<38?8:5;
- float gait=bonds::active?bonds::active[8]:.5f+.5f*sin1(phase*.42f),stride=sin1(phase*3.25f)*gait;
- float back=deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f;
+ float gait=bonds::active?bonds::active[8]:.5f+.5f*sin1(phase*.42f),stride=sin1(phase*3.25f)*gait*(1-resting);
+ float back=(deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f)*(1-.41f*resting);
  float belly=deer?.24f:horse?.29f:fox||wolf?.16f:hare?.21f:.345f;
  float len=hare?.3f:.59f;
  float hip=len*.66f;
@@ -589,7 +596,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   }
  }
  if(bison||bear)oval(pos(.31f,0,back+.09f),{.367f,.346f,.42f},dark,n);
- float graze=(deer||horse)&&!bonds::active&&!silver?sm(.06f,.83f,sin1(phase*.61f+1.24f)):0;
+ float graze=(deer||horse)&&!bonds::active&&!silver?.87f*feeding:0;
  float neck=deer||horse?.59f:hare?.21f:.133f;
  float bend=.26f+.067f*sin1(phase)+1.94f*graze;
  V shoulder=pos(len*.73f,0,back+.045f);
@@ -638,12 +645,12 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
 }
 void dolphin(float x,float y,float a,float t,U id){
  float d=root(sq(x-X)+sq(y-Y)),k=sm(154,93,d)*sm(210,100,h);
- V p={x,y,bonds::active?bonds::ground(x,y)+.73f+.17f*sin1(t*2):.17f+.48f*sin1(t*2)};
+ V p={x,y,bonds::active?bonds::ground(x,y)+.73f+.17f*sin1(t*2):elevation(x,y)+.075f+.38f*sin1(t*2)};
  if(k<.01f||!visible(p,2))return;
  bonds::Capture record(id,12,x,y,k,a);if(record.skip)return;
  space(p,a,k,d);
  bonds::band(p,pos(.8f,0,0),.24f*k,k,.68f);
- if(d<50)seen|=4096;
+ if(!bonds::active&&d<50)seen|=4096;
  V blue=rgb(0x46758f),light=rgb(0xa7cbd2);
  oval(p,{.96f,.245f,.26f},blue,8);
  oval(pos(.83f,0,-.054f),{.39f,.127f,.085f},light,6);
@@ -659,75 +666,12 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "migrations.h"
 #include "zoo.h"
 #include "companions.h"
+#include "lives.h"
+#include "shelters.h"
+#include "nature.h"
 void fauna(){
  if(h<64)winter::hunt();
- // A single silver wanderer near the north summit and sparse encounters
- // in glacial country, tied to world cells instead of the observer.
- if(sq(X-18)+sq(Y-1558)<40000)beast(26,18+3*cos1(T*.12f),1558+2*sin1(T*.12f),T*.12f+1.57f,1.36f,T,9173);
- if(habitat(X,Y).kind==4){
-  int a=fl(X/100),b=fl(Y/100);
-  for(int i=a-2;i<=a+2;i++)for(int j=b-2;j<=b+2;j++){
-   U id=seed(i,j);
-   if(id%21)continue;
-   float x=i*100+52+4*sin1(T*.15f),y=j*100+42+4*cos1(T*.15f);
-   if(shoreDistance(x,y)>36&&habitat(x,y).kind==4)beast(26,x,y,-T*.15f,1.42f,T,id);
-  }
- }
- migration::draw();zoo::wild();
- constexpr Fir herd[]={{-2.55f,8.3f,1.19f},{-6.3f,11.5f,.93f},{-7,8,.72f},{1.8f,17,1},{8.2f,11,1.18f},{-7.5f,23,1}};
- for(int i=0;i<6;i++){
-  Fir a=herd[i];float t=T+i*2.9f;
-  beast(i==0||i==4?1:0,a.x+.65f*sin1(t*.27f),a.y+.55f*cos1(t*.21f),-.45f+.53f*sin1(t*.36f)+(i==1?PI:0),a.h,t+5,i);
- }
- constexpr float size[]={1,1.13f,1.53f,.76f,.98f,1.34f,.48f,1.51f,.96f,.82f};
- int cx=fl(X/55),cy=fl(Y/55);
- for(int j=cy-4;j<=cy+4;j++)for(int i=cx-4;i<=cx+4;i++){
-  U id=seed(i,j);float x=(i+rand1(id+25))*55,y=(j+rand1(id+44))*55;
-  if(sq(x-X)+sq(y-Y)>220*220||sq(x)+sq(y)<32*32)continue;
-  if(habitat(x,y).w>rand1(id+31))continue;
-  int type=elevation(x,y)>406?8:id%10;
-  for(int m=0;m<2+int(id%3);m++){
-   float t=T+rand1(id+m)*100;
-   float dx=x+rand1(id+m+7)*14-7+4*sin1(t*.3f);
-   float dy=y+rand1(id+m+17)*12-6+4*cos1(t*.3f);
-   float soil=land(dx,dy);
-   if(soil<.02f)dolphin(dx,dy,-t*.3f,t,id+m);
-   if(soil<.17f)continue;
-   beast(type,dx,dy,-t*.3f,size[type]*(.84f+.25f*rand1(id+m+29)),t,id+m);
-  }
- }
- for(int i=0;i<13;i++){
-  float a=T*.148f+i*.113f,r=65+i*3.7f;
-  float x=sin1(a)*r,y=cos1(a)*r,z=elevation(x,y)+20+1.1f*i,d=root(sq(x-X)+sq(y-Y));
-  if(!visible({x,y,z},2)||d>350)continue;
-  bonds::Capture bird(i,10,x,y,1,-a);if(bird.skip)continue;
-  space({x,y,z},-a,sm(350,225,d)*sm(210,140,h),d);
-  oval(origin,{.36f,.091f,.08f},rgb(0x2a221b),5);
-  for(int j=-1;j<=1;j+=2){
-   float flap=sin1(T*5+i)*.34f;
-   V tip=pos(-.29f,j*1.16f,flap),middle=pos(.11f,j*.66f,.16f+flap*.44f);
-   face(pos(.24f,0,0),pos(-.34f,0,0),middle,0xff212232);
-   face(middle,pos(-.34f,0,0),tip,0xff18191d);
-  }
-  if(d<132)seen|=1024;
- }
- int i0=fl(X/6),j0=fl(Y/6);
- for(int i=i0-4;i<=i0+4;i++)for(int j=j0-4;j<=j0+4;j++){
-  U id=seed(i,j);
-  float x=i*6+2*sin1(T*.97f+id%57),y=j*6+1.7f*cos1(T*.8f+id%107);
-  if(stream(habitat(x,y))<0||habitat(x,y).kind==4)continue;
-  V p={x,y,elevation(x,y)+1.22f+.48f*sin1(T*2+id%111)};
-  if(!visible(p,.11f)||p.z>495||land(x,y)<.22f)continue;
-  bonds::Capture insect(id,11,x,y,.047f,T*.9f+id%13);if(insect.skip)continue;
-  space(p,T*.9f+id%13,.047f*sm(23,12,root(sq(x-X)+sq(y-Y))),0);
-  for(int k=-1;k<=1;k+=2){
-   float f=sin1(T*18+id%7);
-   V wing=pos(0,k*(.6f+.42f*f),.57f-.52f*f);
-   face(pos(.55f,0,0),wing+axisX*.71f,wing-axisX*.6f,0xff3bafff);
-   face(pos(.55f,0,0),pos(-.5f,0,0),wing-axisX*.6f,0xff3184f7);
-  }
-  seen|=2048;
- }
+ nature::draw();
 }
 void spaceship(float x,float y,float z,float a,bool chase=false){
  float d=root(sq(x-X)+sq(y-Y));

@@ -1,0 +1,29 @@
+/* Two consistent columns let the D-pad move directly down Track or Adopt. */
+#drawer:has(#guideBook:not([hidden])){width:min(472px,93vw)}
+#journal .track{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr;
+ gap:6px 12px;padding:13px 3px;align-items:center
+}
+#journal .track>div{grid-row:1/3;min-width:0}
+#journal strong{font:17px/1.22 Space,Arial,sans-serif;overflow-wrap:anywhere}
+#journal strong span{
+ font:11px Mono,monospace;letter-spacing:.03em;color:#92ffcb;
+ margin-left:8px;vertical-align:middle;text-transform:uppercase
+}
+#journal em{font:13px/1.4 Inter,Arial,sans-serif;color:#b8ccde;margin-top:3px}
+#journal em:first-of-type{color:#d9e8f6}
+#journal button{min-width:76px;min-height:35px;scroll-margin-block:60px}
+#journal button.trackWild{background:#18334a;border-color:#8cdbf059;color:#adf1ff}
+#journal button:hover:enabled,#journal button:focus-visible{border-color:currentColor;filter:brightness(1.2)}
+@media(max-width:480px){
+ #drawer:has(#guideBook:not([hidden])){padding:14px}
+ #journal .track{gap:7px 9px}
+ #journal button{min-height:40px;min-width:69px;padding-inline:8px}
+ #journal strong{font-size:16px}
+}
+@media(min-width:1100px){
+ .gamepad #drawer:has(#guideBook:not([hidden])){width:clamp(485px,39vw,790px)}
+ .gamepad #journal strong{font-size:clamp(19px,1.3vw,32px)}
+ .gamepad #journal em,.gamepad #guideBook p{font-size:clamp(15px,1vw,23px)}
+ .gamepad #journal strong span{font-size:clamp(12px,.8vw,20px)}
+}

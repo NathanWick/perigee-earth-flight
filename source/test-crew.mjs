@@ -60,3 +60,9 @@ await go(alice,0,0,{pets:pod,wild:[31,53,58,136]})
 const latest=await go(bob,0,0)
 assert.deepEqual(latest.peers.find(p=>p.id===alice).state[17],pod)
 assert.deepEqual(latest.wild.sort((a,b)=>a-b),[31,53,58,136])
+const swarm=[-1,...Array.from({length:500},(_,i)=>4294967295-i)]
+await go(alice,0,0,{herd:swarm,pets:pod})
+const packed=(await go(bob,0,0)).peers.find(p=>p.id===alice).state
+assert.deepEqual(packed[18],swarm)
+assert.deepEqual(packed[17],pod)
+console.log('500 packed followers and personal pets synced together')

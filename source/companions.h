@@ -6,6 +6,13 @@ void draw(){
   float x=p[3],y=p[4],a=p[5],k=p[6],phase=p[7];
   if(sq(X-x)+sq(Y-y)>110*110)continue;
   int type=p[2];
+  bool follower=!identity(p);
+  if(follower){
+   // Reserve geometry for the environment, wild animals and weather.
+   if(count>CAP-195000)continue;
+   float d2=sq(X-x)+sq(Y-y);
+   crowdLOD=d2>12*12||p[10]>=0||count>515000?2:d2>6*6?1:0;
+  }
   active=p;
   if(type>=27)zoo::show(type,x,y,a,phase,k,0);
   else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
@@ -32,7 +39,7 @@ void draw(){
    }else migration::wings(x,y,z,a,k,sin1(T*(type==23?17:8)),type,0);
   }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
-  active=nullptr;
+  active=nullptr;crowdLOD=0;
  }
 }
 }

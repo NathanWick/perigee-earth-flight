@@ -67,7 +67,7 @@ async function syncCrew(seq){
  if(seq!==sequence||!room)return
  const bits=scanMask&~previousBits
  try{
-  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room,pilot:pilotId,state:snapshot(),pets:companions.packet().slice(0,256),wild:[...extraSightings],seen:bits,...forge.payload()}),signal:AbortSignal.timeout(5500)})
+  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room,pilot:pilotId,state:snapshot(),pets:companions.packet().slice(0,256),herd:herd.packet(),wild:[...extraSightings],seen:bits,...forge.payload()}),signal:AbortSignal.timeout(5500)})
   if(!res.ok)throw Error('Room unavailable')
   const data=await res.json()
   if(seq!==sequence)return
