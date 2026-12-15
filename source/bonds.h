@@ -1,7 +1,7 @@
 // Vertex spans refer to the last displayed frame, so a moving animal can
 // be selected even if it has since changed direction. No second render pass.
 namespace bonds {
-constexpr int MAX=36;
+constexpr int MAX=4096;
 float pets[MAX][16],*active;
 U eggs[8192];
 int nPets,nItems;
@@ -92,26 +92,5 @@ void band(V start,V end,float radius,float k,float fraction){
  active[14]=mx(start.z,end.z)+.45f*k;
  active[15]=1;
  oval(buckle,{.066f,.066f,.066f},rgb(0xffcc45),6);
-}
-void rope(float *p){
- if(!p[15])return;
- V a=eye+front*.53f+right*.31f-up*.41f;
- int owner=p[10];
- if(owner>=0){
-  float *q=params+26+owner*6;
-  a={X+q[0]+.3f,Y+q[1],elevation(X+q[0],Y+q[1])+q[2]+1};
- }
- V b={p[11],p[12],p[13]},prev=a;
- float d=root(dot(b-a,b-a));
- if(d>32)return;
- V col=rgb(U(p[9]));
- for(int j=1;j<=18;j++){
-  float t=j/18.f;
-  V next=mix(a,b,t);
-  next.z-=4*t*(1-t)*(.071f+sm(8,1,d)*.36f);
-  float r=owner<0?mix(.003f,.014f,t):.013f;
-  rod(prev,next,r,r,col*1.4f,5);
-  prev=next;
- }
 }
 }

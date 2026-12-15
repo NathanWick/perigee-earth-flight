@@ -9,7 +9,8 @@ const reserves=[
  ['Thunder Prairie','Grassland · Bison migration',-3600,-3633,0,.055,[2,7,21]],
  ['Amberwood','Autumn forest · Monarchs',3600,3594,0,.04,[1,3,23]],
  ['Mirage Springs','Dunes · Camel oasis',3600,-3690,0,.055,[19,21]],
- ['Fern Ravine','Rainforest · Macaw flocks',-3591,3594,-.34,.01,[22,24,25]]
+ ['Fern Ravine','Rainforest · Macaw flocks',-3591,3594,-.34,.01,[22,24,25]],
+ ['Pearl Lagoon','Sharks · Octopuses · Reef fish',7200,0,0,.12,[27,28,31,33,35]]
 ]
 function reservePoint(i){
  const [, ,x,y,yaw,tilt]=reserves[i]
@@ -32,15 +33,15 @@ function visitReserve(i){
 }
 function listReserves(){
  const mask=scanMask|journalMask
- $('drawerTag').textContent='EARTH  /  '+species.filter((_,i)=>mask&(1<<i)).length+' OF '+species.length+' SPECIES'
- $('trails').replaceChildren(...[3,1,2,5,8,6,7,4,0].map(i=>{
+ $('drawerTag').textContent='EARTH  /  '+species.filter((_,i)=>logged(i)).length+' OF '+species.length+' SPECIES'
+ $('trails').replaceChildren(...[9,3,1,2,5,8,6,7,4,0].map(i=>{
   const [name,desc,x,y,,,group]=reserves[i]
   const card=document.createElement('button')
   const photo=document.createElement('img');photo.alt='';photo.src='reserve'+i+'.webp?v=14'
   const d=surfaceDelta(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)))[2]
   const info=lineElement('span',name)
   info.append(lineElement('em',desc))
-  const count=group.filter(n=>mask&(1<<n)).length
+  const count=group.filter(logged).length
   const label=s.body!==0?'EARTH':d<8?'HERE':d>=1000?(d/1000).toFixed(1)+' KM':Math.round(d)+' M'
   card.append(photo,info,lineElement('small',label+'   ·   '+count+'/'+group.length))
   card.title=group.map(n=>species[n]).join(' · ')

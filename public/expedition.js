@@ -167,17 +167,46 @@ function listAtlas(){
   row.onclick=()=>{choose(body);$('drawer').scrollTop=0};list.append(row)
  }
 }
-function journal(){
- const mask=scanMask|journalMask
- if($('journal').dataset.mask===String(mask)&&$('drawerTag').textContent.startsWith('SURVEY'))return
- $('journal').dataset.mask=mask
- $('drawerTag').textContent='SURVEY  ·  '+species.filter((_,i)=>mask&(1<<i)).length+' / '+species.length
- $('journal').replaceChildren(...species.map((name,i)=>{
-  const row=document.createElement('div'),found=!!(mask&(1<<i))
-  row.className='track'+(found?' active':'')
-  row.append(lineElement('span',name),lineElement('small',found?'LOGGED':i===12?'OCEAN':i===26?'North summit':reserves.find(r=>r[6].includes(i))?.[0]||'Pinecrest'));return row
- }))
+let category='All'
+const groups=['All','Mammals','Birds','Reptiles','Bugs','Aquatic','Amphibians']
+function family(i){
+ if(i===18||i>=57&&i<=73)return 'Reptiles'
+ if(i>=74&&i<=78)return 'Amphibians'
+ if(i===11||i===23||i>=79&&i<=99)return 'Bugs'
+ if([10,17,21,22].includes(i)||i>=123&&i<=132)return 'Birds'
+ if(i===12||i===24||i>=27&&i<=56||i===133||i===134)return 'Aquatic'
+ return 'Mammals'
 }
+function journal(){
+ const query=$('speciesSearch').value.trim().toLowerCase()
+ const found=species.filter((_,i)=>logged(i)).length
+ const key=category+query+'-'+found+'-'+s.walk+'-'+s.body
+ if($('journal').dataset.mask===key&&$('drawerTag').textContent.startsWith('SURVEY'))return
+ $('journal').dataset.mask=key
+ $('drawerTag').textContent='SURVEY  ·  '+found+' / '+species.length
+ if(!$('families').children.length)for(const group of groups){
+  const b=lineElement('button',group)
+  b.onclick=()=>{category=group;$('speciesSearch').value='';journal()}
+  $('families').append(b)
+ }
+ for(const btn of $('families').children)btn.setAttribute('aria-pressed',btn.textContent===category)
+ const rows=[]
+ for(let i=0;i<species.length;i++){
+  const name=species[i],area=wildlife[i-27]?.[3]
+  const where=area!=null?reserves[area][0]:i===12?'Ocean':i===26?'North summit':reserves.find(r=>r[6].includes(i))?.[0]||'Pinecrest'
+  if(query?![name,family(i),where].join(' ').toLowerCase().includes(query):category!=='All'&&family(i)!==category)continue
+  const row=document.createElement('div'),text=lineElement('span',name)
+  text.append(lineElement('em',(logged(i)?'Logged · ':'')+where))
+  row.className='track'+(logged(i)?' active':'')
+  const take=lineElement('button','Adopt')
+  take.setAttribute('aria-label','Adopt '+name)
+  take.disabled=!s.walk||s.body!==0
+  take.onclick=()=>companions.adopt(i)
+  row.append(text,take);rows.push(row)
+ }
+ $('journal').replaceChildren(...(rows.length?rows:[lineElement('p','No matches. Try a habitat or animal name.')]))
+}
+$('speciesSearch').oninput=journal
 function openPanel(next){
  if(typeof companions!=='undefined')companions.arm(false)
  if(next)forge.close()

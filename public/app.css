@@ -335,3 +335,12 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 @media(max-width:800px){#padHints{font-size:12px;bottom:8px;max-width:92%;white-space:normal}}
 .padOnly,.gamepad .keyOnly{display:none!important}
 .gamepad .padOnly{display:block!important}
+#drawer:has(#guideBook:not([hidden])){width:min(434px,93vw)}
+#speciesSearch{width:100%;font:16px Inter;background:#081929;color:white;border:1px solid #7492a480;border-radius:10px;padding:11px;user-select:text;touch-action:manipulation}
+#families,#petActions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
+#families button,#petActions button,.track button{font-size:14px;padding:8px 12px}
+#families button[aria-pressed=true],#callPets{background:#a8eeff;color:#082235}
+.track em{display:block;font:13px Inter;margin-top:5px;color:#bccee1}
+.track button{background:#185548;color:#ddfff4}
+.track button:disabled{opacity:.4}
+#petList{max-height:155px;overflow:auto;touch-action:pan-y}

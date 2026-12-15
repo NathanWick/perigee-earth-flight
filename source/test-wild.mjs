@@ -15,11 +15,12 @@ for(let i=0;i<reserves.length;i++){
  assert(m.shoreDistance(x,y)>0,'water at '+i)
  assert(range(q,q.ship.lat,q.ship.lon)[2]<17)
  const slope=Math.atan((m.elevation(x+12*Math.sin(q.yaw),y+12*Math.cos(q.yaw))-m.elevation(x,y))/12)
- let bits=0
+ let bits=0,seen=new Uint32Array(5)
  for(const time of [0,13,49,1817]){
   c.set([x,y,p.h,time,0,0,p.fov,...p.basis.flat(),0])
   c[20]=1;c[21]=m.elevation(x,y)
   bits|=m.render(768,432,1,0)
+  new Uint32Array(m.memory.buffer,m.discoveries(),5).forEach((v,j)=>seen[j]|=v)
   assert(m.triangles()>200&&m.triangles()<333333)
   if(time===13){
    console.log(reserves[i][0],x.toFixed(0),y.toFixed(0),'slope',slope.toFixed(2),'z',c[21].toFixed(2),m.triangles(),'triangles')
@@ -30,7 +31,7 @@ for(let i=0;i<reserves.length;i++){
    }
   }
  }
- console.log('Survey',reserves[i][6].map(n=>bits&(1<<n)?n:'-').join(','))
+ console.log('Survey',reserves[i][6].map(n=>(n<27?bits:seen[n>>5])&(1<<(n%32))?n:'-').join(','))
  combined|=bits
  fly(q,1,{forward:1});assert(q.v>0&&Number.isFinite(q.lat))
  board(q);assert(!q.walk&&q.landed)
@@ -39,4 +40,4 @@ assert(combined&(1<<13));assert(combined&(1<<17));assert(combined&(1<<23))
 assert(m.terrainLevel(-3490,0)-m.terrainLevel(-3600,0)>70)
 assert(m.terrainLevel(42,3600)-m.terrainLevel(0,3600)>36)
 assert(m.terrainLevel(-3560,3600)-m.terrainLevel(-3600,3600)>26)
-console.log('Nine destinations, walking, boarding, survey, canyon and ravines passed')
+console.log('Ten destinations, walking, boarding, survey, canyon and ravines passed')

@@ -148,7 +148,8 @@ V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu;U seen;
 V sun={-.62f,-.55f,.56f},haze;
-float fog(float d){float q=d*(.000237f+.0005f*wet);return 1-(1-sm(3600,9000,d))/(1+q+q*q);}
+float dustDensity=0;
+float fog(float d){float q=d*(.000237f+.0005f*wet+dustDensity);return 1-(1-sm(3600,9000,d))/(1+q+q*q);}
 V light(V color,float k){
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
 }
@@ -343,6 +344,8 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
 #include "bonds.h"
 #include "winter.h"
 #include "christmas.h"
+#include "storms.h"
+#include "rooms.h"
 #include "canopy.h"
 void pine(float x,float y,float ht,U id){
  float d2=sq(x-X)+sq(y-Y);
@@ -425,7 +428,7 @@ bool placeFir(int i,int j,Fir &tree){
  if((ab(x)<45&&ab(y)<57)||(ab(x)<9&&y>0&&y<165))return false;
  Habitat b=habitat(x,y);
  if(b.w>rand1(id+72)){
-  constexpr float density[]={0,.039f,.64f,.106f,.046f,.028f,.73f,.5f,.88f};
+  constexpr float density[]={0,.039f,.64f,.106f,.046f,.028f,.73f,.5f,.88f,.37f};
   float r=stream(b);
   if(r<1||rand1(id+3)>density[b.kind]||(b.kind==7&&r>15)||(b.kind==4&&r<44))return false;
   if(ab(terrainZ(x+1,y)-terrainZ(x-1,y))+ab(terrainZ(x,y+1)-terrainZ(x,y-1))>2.1f)return false;
@@ -654,6 +657,7 @@ void dolphin(float x,float y,float a,float t,U id){
  }
 }
 #include "migrations.h"
+#include "zoo.h"
 #include "companions.h"
 void fauna(){
  if(h<64)winter::hunt();
@@ -669,7 +673,7 @@ void fauna(){
    if(shoreDistance(x,y)>36&&habitat(x,y).kind==4)beast(26,x,y,-T*.15f,1.42f,T,id);
   }
  }
- migration::draw();
+ migration::draw();zoo::wild();
  constexpr Fir herd[]={{-2.55f,8.3f,1.19f},{-6.3f,11.5f,.93f},{-7,8,.72f},{1.8f,17,1},{8.2f,11,1.18f},{-7.5f,23,1}};
  for(int i=0;i<6;i++){
   Fir a=herd[i];float t=T+i*2.9f;
@@ -793,6 +797,7 @@ V skyAt(float x,float y){
  sky=mix(sky,mix(rgb(0xfffdf1),rgb(0x9bb3c7),sm(.6f,.88f,density)),alpha);
  sky=sky+V{164,98,38}*glow+V{255,222,155}*sq(sq(sq(glow)));
  sky=mix(sky,rgb(0x627386),wet*.86f);
+ if(params[134]==5)sky=mix(sky,rgb(0xe5aa73),.35f+.58f*weather::dust());
  return mix(haze,sky,sm(-.041f,.175f,d.z));
 }
 int landStart,landEnd,blockEnd;
@@ -926,7 +931,9 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet);
- bool reuse=params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
+ dustDensity=.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
+ if(params[134]==5)haze=mix(haze,rgb(0xe09a61),.42f+.56f*weather::dust());
+ bool reuse=params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
  // When hovering, redraw only dynamic objects if the camera, ship and gear
  // are stationary. Voxel edits invalidate stored even at the same pose.
@@ -937,8 +944,8 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  if(reuse){
   for(int i=0;i<W*H;i++){image[i]=cached[i];depth[i]=incr[i];}
  }else{
-  params[133]=params[131];params[123]=Z;sky();landStart=count;terrain();landEnd=count;
-  masonry();blockEnd=count;
+  params[140]=params[134];params[133]=params[131];params[123]=Z;sky();landStart=count;terrain();landEnd=count;
+  masonry();blockEnd=count;rooms::draw();
   if(h<1780)forestScene();
   if(h<36)flora();
   winter::square();
@@ -955,9 +962,10 @@ API(render) int render(int width,int height,int hardware,int hullCount){
    count=0;landEnd=blockEnd=0;stored=true;
   }
  }
- bonds::nItems=0;bonds::nPets=mn(36,params[130]);
+ memset(zoo::logbook,0,sizeof zoo::logbook);
+ bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
  if(h<210){bonds::draw();fauna();}
- explorers();rubble();winter::flurry();
+ explorers();rubble();weather::render();winter::flurry();
  if(!gpu)raster(0,count);
  return seen;
 }

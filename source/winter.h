@@ -37,7 +37,7 @@ void egg(float x,float y,U n){
  float k=.38f*sm(54,28,d);
  space(base,0,k,d);
  contact(x,y,k*.85f,k*.65f,d,base.z,rgb(0x4f4f2f));
- bonds::Capture record(n,27,x,y,k,0);
+ bonds::Capture record(n,512,x,y,k,0);
  constexpr U colors[]={0xfc4779,0x8451e7,0x07cca9,0x428fff,0xff8731};
  V tint=rgb(colors[n%5]);
  auto outline=[](float a,float t){

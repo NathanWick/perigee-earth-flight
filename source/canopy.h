@@ -5,7 +5,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
  V bark=rgb(0x693c25),leaf=mix(rgb(0x1e6937),rgb(0x91bb39),rand1(id+9));
  if(kind==6)leaf=mix(rgb(0xc52e1b),rgb(0xffc02a),rand1(id+3));
  if(kind==3)leaf=mix(rgb(0x4c5120),rgb(0xb2ac29),rand1(id+6));
- bool palm=kind==2||kind==7,flat=kind==3||kind==5,cactus=kind==1;
+ bool palm=kind==9||kind==2||kind==7,flat=kind==3||kind==5,cactus=kind==1;
  if(cactus){
   axisZ.z*=.52f;
   V green=rgb(0x578952);

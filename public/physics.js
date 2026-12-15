@@ -129,10 +129,10 @@ function advance(s,dt,input){
  // A moving front in automatic mode. Manual forecasts have the same easing.
  const phase=.5+.31*Math.sin(s.lon*44+s.lat*19+s.time*.036)+.19*Math.sin(s.lat*58+s.time*.061)
  const bias=s.climate===0?-.09+.26*phase:s.climate===1?-.64:s.climate===2?.16:s.climate===3?.32:.48
- const rain=s.climate===0?smooth(.72,.98,phase):s.climate===3?.76:s.climate===4?1:0
+ const rain=s.climate===0?smooth(.72,.98,phase):s.climate===3?.76:s.climate===4||s.climate===6?1:s.climate===7?.84:0
  const ease=1-Math.exp(-dt*.6)
  s.cover+=ease*(bias-s.cover);s.rain+=ease*(rain-s.rain)
- s.charge+=ease*((s.climate===4?1:s.climate===0?smooth(.9,.99,phase):0)-s.charge)
+ s.charge+=ease*((s.climate===4||s.climate===6?1:s.climate===0?smooth(.9,.99,phase):0)-s.charge)
  if(s.walk){run(s,dt,input);return}
  if(s.trip){travel(s,dt);return}
  if(s.landed)return

@@ -44,10 +44,10 @@ const find=(type)=>{
 }
 for(const gpu of [0,1]){
  frame(gpu)
- console.log('Hits',gpu,find(1).clientX,find(27).clientX)
+ console.log('Hits',gpu,find(1).clientX,find(512).clientX)
 }
 frame()
-game.companions.pointer(find(27));frame();assert.equal($('eggCount').textContent,1)
+game.companions.pointer(find(512));frame();assert.equal($('eggCount').textContent,1)
 const chosen=items().find(e=>e.type===1)
 game.companions.pointer(find(1));$('petName').value='Willow';$('bands').children[1].onclick()
 $('petEdit').onsubmit({preventDefault(){}})
@@ -79,4 +79,22 @@ game.q.tilt=Math.atan2(m.elevation(0,1550)-m.elevation(21,1558),22)
 frame(1)
 game.companions.pointer(find(26))
 assert.equal(game.companions.packet()[0][1],26)
-console.log('Aurora reindeer found and leashed near the north summit')
+console.log('Aurora reindeer found and adopted near the north summit')
+game.q=game.reservePoint(3)
+for(const type of [27,31,79,104,101,104,58])game.companions.adopt(type)
+frame(1)
+const positions=()=>game.companions.packet().map(p=>p.slice(5,7))
+const before=positions()
+assert.equal(before.length,8)
+game.q.yaw+=2
+const tick=()=>game.companions.prepare(game.view(game.q),c,[])
+tick()
+assert.deepEqual(positions(),before)
+for(let i=0;i<130;i++){game.fly(game.q,.05,{});tick()}
+assert.notDeepEqual(positions(),before)
+game.companions.call()
+for(let i=0;i<75;i++){game.fly(game.q,.05,{});tick()}
+const [cx,cy]=game.local(game.view(game.q))
+for(const [x,y] of positions())assert(Math.hypot(x-cx,y-cy)<9)
+game=run();frame(1);assert.equal(positions().length,8)
+console.log('Roaming, camera independence, recall and saving duplicate pets passed')

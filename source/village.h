@@ -179,7 +179,7 @@ void hall(){
   for(int y=32;y<50;y+=4){
    set(3*s,y,0,Copper);set(4*s,y,5,Lime);
   }
-  for(int y=39;y<=43;y++)set(3*s,y,1,y%2?Oak:Brick);
+  for(int y=39;y<=43;y++)set(3*s,y,1,Oak);
   tile(s>0?5:-7,32,0,3,1,Slate);
   for(int j=0;j<4;j++)set(6*s,33+j,j+1,Lime);
   for(int j=0;j<2;j++)post(4*s,38+j*7,1,4,Oak);

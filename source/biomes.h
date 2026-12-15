@@ -3,6 +3,7 @@
 struct Habitat {int kind;float x,y,w;};
 Habitat habitat(float x,float y){
  int i=fl(x/3600+.5f),j=fl(y/3600+.5f);
+ if(i==2&&!j)return {9,x-7200,y,sm(1800,1140,mx(ab(x-7200),ab(y)))};
  if(ab(i)>1||ab(j)>1||(!i&&!j))return {};
  constexpr int ids[]={5,3,7,1,0,2,8,4,6};
  x-=i*3600;y-=j*3600;
@@ -14,6 +15,7 @@ float bend(float y){return 62*sin1(.007f*y)+20*sin1(.016f*y);}
 float stream(Habitat b){
  float x=b.x,y=b.y,k=bend(y);
  switch(b.kind){
+ case 9:return root(sq(x*.78f)+sq(y-135))-133+3*sin1(x*.074f);
  case 1:return ab(x-k)-19-4*sin1(y*.034f);
  case 2:return mn(ab(x-.63f*k)-19-6*sin1(y*.026f),ab(x-96+63*sin1(.008f*y))-8);
  case 4:return ab(x-.48f*k)-10;
@@ -45,6 +47,7 @@ float wildGround(Habitat b,float z){
   s=sm(0,11,d)*7+sm(15,23,t)*43+sm(41,80,t)*17+sm(91,230,d)*(89+115*m)
     +sm(180,520,d)*(310*broad+180*ab(2*m-1))+sm(10,79,d)*m*6;break;
  }
+ case 9:s=d*.14f+sm(9,85,d)*broad*16;break;
  case 5:s=5+1.1f*m+4*broad+hills*(82*broad+10*m)+sm(95,0,root(sq(x)+sq(y+42)))*8;break;
  case 6:s=6+2.6f*m+8*broad+hills*(121*broad+12*m);break;
  case 7:s=.115f*d+sm(7,87,d)*(20+17*sin1(.031f*x+.021f*y+2*broad)+17*broad)+sm(90,540,d)*80*broad;break;
@@ -68,6 +71,7 @@ V wildTint(Habitat b,float z,float f,float a,float slope){
   c=mix(c,rgb(0xffcd86),sm(.69f,.93f,sin1(strata*.77f))*.68f);
   c=mix(c,rgb(0xd46836),.35f*a);break;
  }
+ case 9:c=mix(rgb(0xede0ac),rgb(0x50b573),sm(5,23,r));break;
  case 2:c=mix(rgb(0x336835),rgb(0x9ecd53),a);break;
  case 3:c=mix(rgb(0xae712e),rgb(0xffda63),f*.53f+.45f*a);break;
  case 4:c=mix(rgb(0xe9f6ff),mix(rgb(0x305374),rgb(0x86c6da),f),sm(.09f,.49f,slope));break;

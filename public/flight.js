@@ -437,7 +437,7 @@ function updateAudio(){
  winterBells(village,now)
  const river=active?alpine.shore(s):9999
  currentSound.setTargetAtTime(.105*smooth(48,1,river)*(.84+.16*Math.sin(s.time*1.84)),now,.29)
- brise.setTargetAtTime(active?.033+.013*Math.sin(s.time*.85)+.16*smooth(5,130,s.v):0,now,.16)
+ brise.setTargetAtTime(active?(alpine.indoors?.01:alpine.severe?.31:.033)+.013*Math.sin(s.time*.85)+.16*smooth(5,130,s.v):0,now,.16)
  const foot=Math.floor(s.stride/Math.PI)
  if(active&&foot!==lastStep&&s.v>.3&&s.jump===0){
   stepNoise.cancelScheduledValues(now);stepNoise.setValueAtTime(.0001,now)
@@ -453,7 +453,7 @@ function updateAudio(){
    voice.connect(vol);vol.connect(ac.destination);voice.start(t);voice.stop(t+.15)
   }
  }
- const wet=audio&&!paused&&!village?smooth(4100,1800,s.h)*s.rain:0
+ const wet=audio&&!paused?smooth(4100,1800,s.h)*s.rain*(alpine.indoors?.14:1):0
  const delay=(s.time+3.03)%13.7-.76
  shower.setTargetAtTime(.14*wet,ac.currentTime,.23)
  rumble.setTargetAtTime(delay>0?wet*s.charge*1.64*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,ac.currentTime,.12)
@@ -508,7 +508,7 @@ async function full(){
 }
 $('resume').onclick=()=>menu(false);$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();menu(false)}
 $('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
-$('restart').onclick=()=>{s=home();flightDeck.repair();firstPerson=true;selectedBody=2;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
+$('restart').onclick=()=>{s=home();$('padWeather').textContent='Dynamic';flightDeck.repair();firstPerson=true;selectedBody=2;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
 function coast(){
  if(s.walk||s.trip||s.homing)return
  if(s.h<100000){notify('Coasting requires 100 km altitude');return}
@@ -517,18 +517,19 @@ function coast(){
  s.v=Math.sqrt(MU/(R+s.h));s.vel=mul(s.nose,s.v)
  notify(s.coast?'Engines off · Free orbit':'Flight assist on')
 }
-const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm']
+const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm','Haboob','Tornado','Hail']
 function changeWeather(){
- s.climate=(s.climate+1)%forecasts.length
+ s.climate=(s.climate+1)%forecasts.length; s.storm=null
  $('weather').title='Weather · '+forecasts[s.climate]+' (B)'
  $('weather').setAttribute('aria-pressed',s.climate!==0)
  notify('Weather · '+forecasts[s.climate])
+ $('padWeather').textContent=forecasts[s.climate]
 }
-$('weather').onclick=changeWeather
+$('padWeather').onclick=$('weather').onclick=changeWeather
 $('climb').onclick=orbitAssist
 const handlers={KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
- if(e.target.id==='petName'&&e.code!=='Escape')return
+ if(['petName','speciesSearch'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started)return
  const k=e.code
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}

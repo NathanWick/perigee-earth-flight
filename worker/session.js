@@ -5,7 +5,7 @@ export async function sync(req,db,now=Date.now()){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return response({},405)
  if(req.headers.get('sec-fetch-site')==='cross-site')return response({},403)
  const raw=await req.text()
- if(raw.length>3900)return response({},413)
+ if(raw.length>65536)return response({},413)
  let msg
  try{msg=JSON.parse(raw)}catch{return response({},400)}
  if(!msg||!key.test(msg.room)||!key.test(msg.pilot))return response({},400)
@@ -18,11 +18,11 @@ export async function sync(req,db,now=Date.now()){
  if(!Array.isArray(state)||state.length!==17||state.some(n=>!Number.isFinite(n)||Math.abs(n)>1e13))return response({},400)
  // Keep the 17-value flight packet compatible with earlier clients.
  const pets=msg.pets??[]
- if(!Array.isArray(pets)||pets.length>3)return response({},400)
+ if(!Array.isArray(pets)||pets.length>256)return response({},400)
  for(const row of pets){
   if(!Array.isArray(row)||row.length!==9)return response({},400)
   const [id,type,k,name,color,x,y,a,motion]=row
-  if(!Number.isInteger(id)||id<=0||id>4294967295||!Number.isInteger(type)||type<0||type>26||
+  if(!Number.isInteger(id)||id<=0||id>4294967295||!Number.isInteger(type)||type<0||type>136||
      !Number.isInteger(color)||color<0||color>5||typeof name!=='string'||name.length>24||
      ![k,x,y,a,motion].every(Number.isFinite)||k<=0||k>4||Math.abs(x)>20000000||Math.abs(y)>20000000||
      Math.abs(a)>1e7||motion<0||motion>1)return response({},400)
@@ -34,6 +34,16 @@ export async function sync(req,db,now=Date.now()){
  ]
  if(seen)actions.push(sql('INSERT INTO surveys(room,sightings,stamp) VALUES(?,?,?) ON CONFLICT(room) DO UPDATE SET sightings=surveys.sightings|excluded.sightings,stamp=excluded.stamp',room,seen,now))
  actions.push(sql('SELECT sightings FROM surveys WHERE room=? AND stamp>?',room,now-86400000))
+ const baseSurvey=actions.length-1
+ // Use additional 27-bit pages so previous room inventories stay valid.
+ const wild=msg.wild??[]
+ if(!Array.isArray(wild)||wild.length>110||wild.some(n=>!Number.isInteger(n)||n<27||n>136))return response({},400)
+ for(let page=1;page<=5;page++){
+  let flags=0
+  for(const n of wild)if(Math.floor(n/27)===page)flags|=1<<(n%27)
+  if(flags)actions.push(sql('INSERT INTO surveys(room,sightings,stamp) VALUES(?,?,?) ON CONFLICT(room) DO UPDATE SET sightings=surveys.sightings|excluded.sightings,stamp=excluded.stamp',room+':'+page,flags,now))
+ }
+ actions.push(sql('SELECT room,sightings FROM surveys WHERE room IN (?,?,?,?,?) AND stamp>?',...[1,2,3,4,5].map(p=>room+':'+p),now-86400000))
  const survey=actions.length-1
  const {after,author,edits=[]}=msg
  if(after!==undefined){
@@ -62,5 +72,10 @@ export async function sync(req,db,now=Date.now()){
   patch.reject=edits.length?edits.map(e=>e[0]).filter(id=>!result.at(-1).results.some(e=>e.token===id)):[]
  }
  if(Math.random()<.01)await db.batch([sql('DELETE FROM pilots WHERE stamp<?',now-60000),sql('DELETE FROM surveys WHERE stamp<?',now-86400000)])
- return response({now,peers:result[1].results.filter(p=>p.pilot!==pilot).map(p=>({id:p.pilot,age:now-p.stamp,state:JSON.parse(p.state)})),seen:result[survey].results[0]?.sightings||0,...patch})
+ const all=[]
+ for(const row of result[survey].results){
+  const base=+row.room.slice(-1)*27
+  for(let i=0;i<27;i++)if(row.sightings&(1<<i))all.push(base+i)
+ }
+ return response({now,wild:all,peers:result[1].results.filter(p=>p.pilot!==pilot).map(p=>({id:p.pilot,age:now-p.stamp,state:JSON.parse(p.state)})),seen:result[baseSurvey].results[0]?.sightings||0,...patch})
 }

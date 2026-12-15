@@ -9,7 +9,7 @@ const companions=(()=>{
  function basic(p){return [p.id,p.type,p.scale,p.name,p.color]}
  try{
   const v=JSON.parse(localStorage.getItem(key))
-  if(v&&Array.isArray(v.pets))records=v.pets.slice(0,3).filter(row=>Array.isArray(row)&&Number.isInteger(row[0])&&species[row[1]]&&row[2]>0&&row[2]<4&&typeof row[3]==='string'&&colors[row[4]]).map(fromRecord)
+  if(v&&Array.isArray(v.pets))records=v.pets.filter(row=>Array.isArray(row)&&Number.isInteger(row[0])&&species[row[1]]&&row[2]>0&&row[2]<4&&typeof row[3]==='string'&&colors[row[4]]).map(fromRecord)
   if(v&&Array.isArray(v.eggs))collected=new Set(v.eggs.slice(-4096).filter(Number.isInteger))
  }catch{}
  function save(){
@@ -33,49 +33,103 @@ const companions=(()=>{
   }
  }
  function attach(m){
-  mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),36*16)
+  mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
   lookup=new Uint32Array(m.memory.buffer,m.eggBuffer(),8192)
   syncEggs()
  }
+ let recallUntil=-1,callAngle=0
+ const stepGrid=new Map()
+ function call(){
+  if(!records.length){notify('Adopt a companion in the field guide');return}
+  recallUntil=s.time+7;callAngle=s.yaw
+  for(const r of records)r.goal=null
+  openPanel('');notify('Calling '+records.length+(records.length===1?' companion':' companions'))
+ }
  function follow(p,i,x,y,q,dt,reset){
-  const vx=q.east||0,vy=q.north||0,v=Math.hypot(vx,vy)
-  const moving=v>.45
-  const sx=moving?vx/v:Math.sin(q.yaw),sy=moving?vy/v:Math.cos(q.yaw)
-  const spacing=p.type===13||p.type===14?1.56:p.type===12?1.25:p.type===11||p.type===23?.63:1
-  const f=moving?-(2.6+i*.75)*spacing:3.65*spacing+(i===2?2.3:0)
-  const side=(i===2?0:(i?-1:1))*(moving?1.48:1.86)*spacing
-  let tx=x+f*sx+side*sy,ty=y+f*sy-side*sx
-  // Reject steep ledges, walls and drops when choosing the resting spot.
-  if(mesh&&!moving){
-   const ground=Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y)
-   for(let j=0;j<5;j++){
-    const u=x+(tx-x)*(1-j*.14),w=y+(ty-y)*(1-j*.14)
-    const floor=mesh.footing(u,w,ground+1.25)
-    if(Math.abs(floor-ground)<2.4&&mesh.ceiling(u,w,floor)-floor>1.45){tx=u;ty=w;break}
-    if(j===4){tx=x+sx*1.7;ty=y+sy*1.7}
+  const v=Math.hypot(q.east||0,q.north||0),moving=v>1.1,called=q.time<recallUntil
+  const seed=(p.id%104729)/104729,slot=i*2.399963
+  const spread=Math.min(18,Math.sqrt(i)*1.26),radius=(called?2.5:3.4)+spread+(p.scale>1.5?1:0)
+  const floor=Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y)
+  const free=(u,w)=>{
+   const z=mesh.footing(u,w,floor+1.05)
+   return Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>1.27
+  }
+  function target(a,r){
+   for(let j=0;j<12;j++){
+    const b=a+(j%2?1:-1)*Math.ceil(j/2)*.49
+    const k=r*(j>8?.41:1),u=x+Math.sin(b)*k,w=y+Math.cos(b)*k
+    if(free(u,w))return [u,w]
+   }
+   return [x,y]
+  }
+  let dist=Math.hypot(x-p.x,y-p.y)
+  if(reset||!Number.isFinite(dist)){
+   ;[p.x,p.y]=target(q.yaw+.52+slot,radius)
+   p.a=Math.atan2(y-p.y,x-p.x);p.goal=null;p.stuck=0;dist=radius
+  }
+  // Each animal picks an independent destination in world space, pauses,
+  // then chooses another. Camera motion alone never changes the destination.
+  if(moving||called){
+   const dir=called?callAngle+.38+slot:Math.atan2(-q.east,-q.north)+.51*Math.cos(slot)+slot*.24
+   p.goal=target(dir,radius*(called?1:.87))
+   p.until=0
+  }else if(!p.goal||q.time>p.until||dist>radius+5){
+   const n=(p.wander||0)+1;p.wander=n
+   const angle=slot+seed*6.283+n*1.98
+   p.goal=target(angle,radius+.6+1.7*Math.sin(n+seed*8))
+   p.until=q.time+4+seed*3
+  }
+  let dx=p.goal[0]-p.x,dy=p.goal[1]-p.y
+  const bx=Math.floor(p.x/2),by=Math.floor(p.y/2)
+  for(let u=bx-1;u<=bx+1;u++)for(let w=by-1;w<=by+1;w++){
+   const other=stepGrid.get(u+','+w)
+   if(!other)continue
+   const a=p.x-other.x,b=p.y-other.y,d=Math.hypot(a,b)
+   const space=Math.min(2,.47+(other.scale+p.scale)*.43)
+   if(d>0&&d<space){dx+=a*(space-d)*2/d;dy+=b*(space-d)*2/d}
+  }
+  const d=Math.hypot(dx,dy),speed=called?9:dist>radius+2?7:1.36+seed*1.43
+  const length=d<.17?0:Math.min(d,dt*(speed+v+Math.max(0,d-5)*1.6))
+  let advanced=0
+  if(length>0){
+   for(const angle of [0,.66,-.66,1.32,-1.32]){
+    const a=Math.cos(angle),b=Math.sin(angle)
+    const u=p.x+(dx*a-dy*b)*length/d,w=p.y+(dy*a+dx*b)*length/d
+    if(!free(u,w))continue
+    p.x=u;p.y=w;advanced=length
+    p.a+=Math.atan2(Math.sin(Math.atan2(dy,dx)+angle-p.a),Math.cos(Math.atan2(dy,dx)+angle-p.a))*(1-Math.exp(-dt*9))
+    break
    }
   }
-  if(reset||!Number.isFinite(p.x)){
-   p.x=tx;p.y=ty;p.a=Math.atan2(y-ty,x-tx)
+  p.stuck=length&&!advanced?(p.stuck||0)+dt:0
+  if(p.stuck>1.5||Math.hypot(p.x-x,p.y-y)>radius+(v>12?2.6:16)){
+   ;[p.x,p.y]=p.goal;p.goal=null;p.stuck=0
   }
-  const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy)
-  // Damp the last few steps. The sprint catch-up keeps the physical lead short.
-  const gain=1-Math.exp(-dt*(4+.65*v))
-  const distance=Math.min(d*gain,dt*(6.4+v+Math.max(0,d-6)*2))
-  const u=d>.105?distance/d:0
-  p.x+=dx*u;p.y+=dy*u
-  if(Math.hypot(x-p.x,y-p.y)>Math.hypot(f,side)+2.5&&v>12){p.x=tx;p.y=ty}
-  const aim=moving?Math.atan2(vy,vx):d>.65?Math.atan2(dy,dx):Math.atan2(y-p.y,x-p.x)+.45
-  p.a+=Math.atan2(Math.sin(aim-p.a),Math.cos(aim-p.a))*(1-Math.exp(-dt*6))
-  p.motion=mix(p.motion,u?sat(distance/Math.max(.001,dt)/3):0,1-Math.exp(-dt*8))
-  p.phase+=dt*(.44+3.8*p.motion)
+  if(!advanced&&called){
+   const aim=Math.atan2(y-p.y,x-p.x)
+   p.a+=Math.atan2(Math.sin(aim-p.a),Math.cos(aim-p.a))*(1-Math.exp(-dt*6))
+  }
+  stepGrid.set(Math.floor(p.x/2)+','+Math.floor(p.y/2),p)
+  p.motion=mix(p.motion,sat(advanced/Math.max(.001,dt)/3),1-Math.exp(-dt*8))
+  p.phase+=dt*(.38+3.7*p.motion)
+ }
+ function adopt(type,id,scale,x,y,a){
+  if(!s.walk||s.body!==0){notify('Explore Earth on foot to adopt');return}
+  if(!id){
+   do{id=1+Math.floor(Math.random()*4294967294)}while(records.some(p=>p.id===id))
+   scale=wildlife[type-27]?.[2]??[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35][type]
+  }
+  const pet=fromRecord([id,type,scale,species[type],records.length%colors.length])
+  if(Number.isFinite(x))Object.assign(pet,{x,y,a})
+  records.push(pet);selected=records.length-1
+  save();refresh();arm(false);openPanel('bonds')
  }
  function packet(){
   if(!s.walk||s.body!==0)return []
   return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p),p.x,p.y,p.a,p.motion])
  }
  function prepare(p,config,nearby){
-  labels=[]
+  labels=[];stepGrid.clear()
   const [x,y]=alpine.local(p)
   function push(r,owner){
    const j=labels.length*16
@@ -83,6 +137,7 @@ const companions=(()=>{
    slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,0,0,0,0,0],j)
    labels.push(r)
   }
+  if(previous&&s.time<previous.time)recallUntil=-1
   const reset=!previous||previous.player!==s||Math.hypot(x-previous.x,y-previous.y)>300
   const dt=reset?0:Math.max(0,Math.min(.35,s.time-previous.time))
   previous=s.walk?{player:s,x,y,time:s.time}:null
@@ -105,13 +160,14 @@ const companions=(()=>{
   const [x,y]=alpine.local(p)
   for(let i=0;i<labels.length;i++){
    const j=i*16,r=labels[i]
+   if(i>8&&Math.hypot(r.x-x,r.y-y)>5)continue
    if(!slots[j+15]||Math.hypot(r.x-x,r.y-y)>36)continue
    const pt=pointInView(p,r.x-x,r.y-y,slots[j+14]+.19-alpine.height(p)-p.h)
    if(pt)tag(pt[0],Math.max(26*dpr,pt[1]),r.name,colors[r.color][1])
   }
  }
  function refresh(){
-  $('petCount').textContent=records.length?records.length+' / 3':'Leash'
+  $('petCount').textContent=records.length?records.length+(records.length===1?' pet':' pets'):'Adopt'
   $('eggCount').textContent=collected.size
   $('bondButton').classList.toggle('hasPets',records.length>0)
   $('bondButton').title=records.length?'Companions (K) · Hold L and click to add':'Hold L and click an animal or egg'
@@ -132,7 +188,7 @@ const companions=(()=>{
    btn.onclick=()=>select(j)
    return btn
   }))
-  $('drawerTag').textContent='FOLLOWING  ·  '+records.length+' / 3'
+  $('drawerTag').textContent='COMPANIONS  ·  '+records.length
   if(!pet)return
   $('petKind').textContent=species[pet.type]
   $('petName').value=pet.name
@@ -151,14 +207,9 @@ const companions=(()=>{
   const view=new DataView(mesh.memory.buffer,mesh.itemBuffer()+idx*32,32)
   const id=view.getUint32(0,true),type=view.getInt32(4,true),x=view.getFloat32(8,true),y=view.getFloat32(12,true)
   const scale=view.getFloat32(16,true),a=view.getFloat32(20,true)
-  if(type===27){hatch(id);if(!keys.KeyL)arm(false);return true}
+  if(type===512){hatch(id);if(!keys.KeyL)arm(false);return true}
   if(records.some(p=>p.id===id))return true
-  if(records.length>=3){notify('Three companions · Release one with K');arm(false);return true}
-  const pet=fromRecord([id,type,scale,species[type],records.length])
-  Object.assign(pet,{x,y,a})
-  records.push(pet);selected=records.length-1
-  sight(type);save();refresh();arm(false)
-  openPanel('bonds')
+  sight(type);adopt(type,id,scale,x,y,a)
   return true
  }
  function bind(){
@@ -185,6 +236,10 @@ const companions=(()=>{
   }
   $('bondButton').onclick=()=>{if(armed){arm(false);return}togglePanel('bonds')}
   $('pickPet').onclick=()=>{openPanel('');arm(true)}
+  $('callPets').onclick=call
+  $('findPets').onclick=()=>openPanel('guideBook')
+  const orbit=handlers.KeyR
+  handlers.KeyR=()=>s.walk&&s.body===0?call():orbit()
   const coast=handlers.KeyK
   handlers.KeyK=()=>s.walk&&s.body===0?togglePanel('bonds'):coast()
   const landing=handlers.KeyL
@@ -197,6 +252,6 @@ const companions=(()=>{
   window.addEventListener('keyup',e=>{if(e.code==='KeyL')arm(false)})
   window.addEventListener('blur',()=>arm(false))
  }
- return {attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
+ return {adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
 })()
 companions.bind()

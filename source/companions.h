@@ -7,7 +7,8 @@ void draw(){
   if(sq(X-x)+sq(Y-y)>110*110)continue;
   int type=p[2];
   active=p;
-  if(type<10||type==26)beast(type,x,y,a,k,phase,0);
+  if(type>=27)zoo::show(type,x,y,a,phase,k,0);
+  else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
   else if(type==12)dolphin(x,y,a,phase,0);
   else if(type==24){
    space({x,y,ground(x,y)+.56f+.15f*sin1(T*4)},a,k,0);
@@ -30,7 +31,7 @@ void draw(){
     band(origin,pos(.38f,0,0),.105f*k,k,.64f);
    }else migration::wings(x,y,z,a,k,sin1(T*(type==23?17:8)),type,0);
   }else migration::creature(type,x,y,a,k,phase,p[8],0);
-  rope(p);
+
   active=nullptr;
  }
 }

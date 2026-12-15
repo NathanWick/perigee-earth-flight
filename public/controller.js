@@ -92,6 +92,7 @@ const pad=(()=>{
     if(pressed[12]){openPanel('reserves');return}
     if(pressed[4]){openPanel('guideBook');return}
     if(s.body===0){
+     if(pressed[11]){companions.call();return}
      if(pressed[14]){openPanel('bonds');return}
      if(pressed[13]){forge.key('KeyG');return}
      if(pressed[1])companions.arm(false)
@@ -169,7 +170,7 @@ const pad=(()=>{
  function display(){
   if(!active)return
   const desc=panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
-   s.walk?'A  Jump     RB  Sprint     X  Leash / collect     Y  Ship     Start  Menu':
+   s.walk?'A  Jump     RB  Sprint     X  Adopt / collect     Y  Ship     Start  Menu':
    s.trip?'Start  Menu':s.landed?'RT  Lift off     Y  Exit     ↑  Orbit     View  Atlas':
    'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     Start  Menu'
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}

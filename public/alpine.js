@@ -2,6 +2,7 @@
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
  let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
+ let indoors=false,severe=false
  const local=p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R]
  function height(p,e=0,n=0){
   if(!m||p.body!==0)return 0
@@ -163,7 +164,7 @@ const alpine=(()=>{
  }
  async function init(){
   const grass=new Image();grass.src='sward.webp'
-  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=16').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
+  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=17').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
   m=wasm.instance.exports
   await habitat.load
   if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()
@@ -214,12 +215,30 @@ const alpine=(()=>{
    if(a[5]===2)companionsNearby.push([peer,count,t])
    config.set([e,n,mix(from[3],a[3],t)+a[14],a[4],a[6],+(a[5]===2)],26+count++*6)
   }
+  indoors=!!m.covered(x,y,config[21]+p.h)
+  // Record the origin and direction once. Turning or walking cannot drag
+  // an active funnel or dust front around the horizon.
+  const auto=p.time%440
+  const climate=s.climate||((auto>160&&auto<201)?5:(auto>322&&auto<375)?6:0)
+  severe=climate===5||climate===6
+  if(!s.storm||s.storm.kind!==climate){
+   const dir=p.yaw
+   s.storm={kind:climate,start:p.time,dir,x,y}
+  }
+  const cell=s.storm,age=p.time-cell.start
+  const range=climate===6?97+26*Math.sin(age*.078):0
+  const shiftSide=climate===6?36*Math.sin(age*.14):0
+  const wall=174-(age%56)*7.1
+  config.set([climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
+  if(climate===6)config[4]=Math.max(.64,config[4])
+  if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(s.climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(Date.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
   companions.prepare(p,config,companionsNearby)
   let bits
   if(renderer){renderer(w,h,p,x,y);bits=m.survey()}
   else{bits=m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
-  for(let i=0;i<species.length;i++)if(bits&(1<<i))sight(i)
+  const extra=new Uint32Array(m.memory.buffer,m.discoveries(),5)
+  for(let i=0;i<species.length;i++)if((i<27?bits:extra[i>>5])&(1<<(i%32)))sight(i)
   screen.style.filter=p.weather[1]>.02?'brightness('+(1-.42*p.weather[1])+') saturate('+(1-.54*p.weather[1])+')':'none'
  }
  function deflect(q,dx,dy){
@@ -227,5 +246,5 @@ const alpine=(()=>{
   m.slide(x,y,dx,dy)
   return [config[120],config[121]]
  }
- return {height,local,shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
+ return {get indoors(){return indoors},get severe(){return severe},height,local,shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

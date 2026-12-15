@@ -257,7 +257,7 @@ void draw(){
   U id=seed(i,j);
   float px=(i+rand1(id))*107,py=(j+rand1(id+1))*107;
   Habitat a=habitat(px,py);
-  if(!a.kind||a.w<rand1(id+5)||sq(a.x)+sq(a.y)<10000||rand1(id+3)>.67f)continue;
+  if(!a.kind||a.kind==9||a.w<rand1(id+5)||sq(a.x)+sq(a.y)<10000||rand1(id+3)>.67f)continue;
   int t=guild[a.kind][id%3];
   if(t==22)flock(px,py,14,22);
   else herd(t,px,py,3+id%7,19,t==14||t==13||t==2?1.63f:t==3||t==6?.72f:1.2f);

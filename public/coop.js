@@ -51,7 +51,7 @@ function meet(id){
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join){
- forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0
+ forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
  netState='Connecting to expedition…';sequence++
  history.replaceState(null,'',location.pathname+'#crew='+key)
  crewUI();syncCrew(sequence)
@@ -60,14 +60,14 @@ function leaveRoom(){
  if(!room)return
  const body=JSON.stringify({room,pilot:pilotId,leave:true})
  fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
- forge.world('');room='';peers.clear();sequence++;journalMask=0;joined=false
+ forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
  history.replaceState(null,'',location.pathname);crewUI()
 }
 async function syncCrew(seq){
  if(seq!==sequence||!room)return
  const bits=scanMask&~previousBits
  try{
-  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room,pilot:pilotId,state:snapshot(),pets:companions.packet(),seen:bits,...forge.payload()}),signal:AbortSignal.timeout(5500)})
+  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room,pilot:pilotId,state:snapshot(),pets:companions.packet().slice(0,256),wild:[...extraSightings],seen:bits,...forge.payload()}),signal:AbortSignal.timeout(5500)})
   if(!res.ok)throw Error('Room unavailable')
   const data=await res.json()
   if(seq!==sequence)return
@@ -80,7 +80,7 @@ async function syncCrew(seq){
    if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,stamp:data.now-item.age})
   }
   for(const id of peers.keys())if(!ids.has(id))peers.delete(id)
-  previousBits|=bits;netState='';joined=true;journalMask=data.seen
+  previousBits|=bits;netState='';joined=true;journalMask=data.seen;for(const n of data.wild||[])crewSightings.add(n)
   if(joinNew){
    // Invitations never teleport new arrivals away from the Earth start.
    joinNew=false

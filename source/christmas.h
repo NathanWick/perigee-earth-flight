@@ -141,7 +141,7 @@ void square(){
 // A wrapped volume in world space. Snow stays fixed to the landscape as
 // the camera turns. Roof columns shield interiors and flakes use depth.
 void flurry(){
- if(params[131]||params[132]||h>105)return;
+ if(params[131]||params[132]||params[134]>=3||wet>.1f||h>105)return;
  float weight=sm(970,560,mx(ab(X),ab(Y)))*sm(105,55,h);
  if(weight<.01f)return;
  auto wrap=[](float a){return a-24*fl((a+12)/24);};
