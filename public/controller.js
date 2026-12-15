@@ -1,0 +1,198 @@
+// Browser standard gamepad layout. Keep per-pad edges independent of keyboard state.
+const pad=(()=>{
+ let index=-1,prev=[],active=false,held='',repeatAt=0,ui='',lastHint='',nextPaint=0,trigger=0,ready=true
+ let connected=false,ps=false,suggest=0
+ const hints=[['exit','Y'],['bondButton','←'],['travelButton','↑'],['terraform','↓'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB'],['applyEdit','RT'],['dig','LT'],['undoEdit','X'],['closeEdit','B']]
+ const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Share'}
+ const legend=str=>ps?str.replace(/\b(A|B|X|Y|RT|LT|LB|RB|Start|View)\b/g,k=>labels[k]):str
+ const cap=n=>Math.max(-1,Math.min(1,n))
+ function stick(x=0,y=0,curve=1){
+  const r=Math.hypot(x,y)
+  if(!Number.isFinite(r)||r<=.16)return [0,0]
+  const power=Math.pow(Math.min(1,(r-.16)/.82),curve)/r
+  return [x*power,y*power]
+ }
+ function mode(on){
+  if(on===active)return
+  active=on;lastHint='';ui='';trigger=0
+  document.body.classList.toggle('gamepad',on)
+  for(const [id,label] of hints){
+   const key=$(id).querySelector('kbd')
+   if(!key)continue
+   key.dataset.original??=key.textContent
+   key.textContent=on?legend(label):key.dataset.original
+  }
+  $('padPick').textContent=legend('X')
+  if(!on)$('padHints').hidden=true
+ }
+ function disconnect(){
+  if(active&&started&&!paused)menu(true)
+  mode(false);index=-1;connected=false;prev=[];held=''
+  $('padState').textContent='Press a button on a connected controller'
+ }
+ function poll(now){
+  if(!navigator.getGamepads)return
+  let list
+  try{list=navigator.getGamepads()}catch{return}
+  let game=list[index]
+  if(!game||game.connected===false){
+   if(connected)disconnect()
+   game=Array.from(list).find(p=>p&&p.connected!==false&&p.buttons.length>=10&&p.axes.length>=4)
+   if(!game)return
+   index=game.index;connected=true
+   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)
+   $('padState').textContent=game.mapping==='standard'?'Controller connected':'Controller connected · standard layout assumed'
+   $('padGuide').textContent=legend($('padGuide').dataset.copy)
+  }
+  const btn=Array.from(game.buttons,b=>b.pressed||b.value>.52)
+  const edge=i=>btn[i]&&!prev[i]
+  const pressed=btn.map((_,i)=>edge(i))
+  prev=btn
+  let [x,y]=stick(...game.axes.slice(0,2)),[look,pitch]=stick(...game.axes.slice(2,4),1.58)
+  if(document.hidden||!document.hasFocus()){ready=false;return}
+  if(!ready){
+   if(!btn.some(Boolean)&&!x&&!y&&!look&&!pitch)ready=true
+   return
+  }
+  if(!active){
+   if(!pressed.some(Boolean)&&!x&&!y&&!look&&!pitch)return
+   mode(true)
+  }
+  if(pressed[9]){
+   if(panel)openPanel('')
+   else menu(!paused)
+   trigger=0;ui='';return
+  }
+  if(paused||panel){
+   navigate(now,pressed,btn,x,y,pitch)
+   trigger=0;return
+  }
+  ui='';held=''
+  if(pressed[8]){openPanel('atlas');return}
+  if(s.trip)return
+  if(forge.enabled){
+   if(pressed[1]||pressed[13]){forge.close();trigger=0;return}
+   if(pressed[0])leap()
+   if(pressed[2])forge.undo()
+   if(pressed[3]||pressed[12])forge.key('KeyQ')
+   if(pressed[4]||pressed[5])forge.cycle(pressed[4]?-1:1)
+   if(pressed[14]||pressed[15])forge.key(pressed[14]?'BracketLeft':'BracketRight')
+   const action=btn[6]?-1:btn[7]?1:0
+   if(action&&(pressed[6]||pressed[7]||trigger===action&&now>=nextPaint&&(!forge.explosive||action<0))){
+    forge.stroke(action<0);nextPaint=now+(trigger===action?185:360)
+    trigger=action
+   }
+   if(!action)trigger=0
+  }else{
+   trigger=0
+   if(pressed[15]){openPanel('party');return}
+   if(pressed[3]&&s.landed){surfaceMode();ready=false;return}
+   if(s.walk){
+    if(pressed[0]&&!companions.armed)leap()
+    if(pressed[12]){openPanel('reserves');return}
+    if(pressed[4]){openPanel('guideBook');return}
+    if(s.body===0){
+     if(pressed[14]){openPanel('bonds');return}
+     if(pressed[13]){forge.key('KeyG');return}
+     if(pressed[1])companions.arm(false)
+     if(pressed[2]||pressed[7]||pressed[0]&&companions.armed){
+      companions.arm(true)
+      companions.pointer({button:0,pointerType:'gamepad',clientX:innerWidth/2,clientY:innerHeight/2,preventDefault(){}})
+      companions.arm(false)
+      if(panel)return
+     }
+    }
+   }else{
+    if(pressed[2]){guidance();ready=false;return}
+    if(pressed[12]){orbitAssist();ready=false;return}
+    if(pressed[13]){handlers.KeyY();ready=false;return}
+    if(pressed[14])handlers.KeyV()
+    if(pressed[4]){fastForward();return}
+    if(pressed[3]&&!s.landed){aimTarget(innerWidth/2,innerHeight/2);return}
+    if(pressed[11])recenter()
+   }
+  }
+  if(s.homing)return
+  const pull=i=>Math.max(0,Math.min(1,((game.buttons[i]?.value||0)-.09)/.91))
+  const lift=s.walk?0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],pull(6))
+  if(!s.walk){
+   const drive=x||y||lift>0
+   if((s.auto||s.launch||s.coast)&&(drive||lift||look||pitch))manual()
+   if(s.landed&&drive)flightKey('KeyW')
+  }
+  return {x,y,look,pitch,lift,boost:btn[10]||(!forge.enabled&&btn[5])}
+ }
+ function navigate(now,pressed,btn,x,y,scroll){
+  const dialog=paused?$('menu'):$('drawer')
+  const which=paused?'pause':panel
+  if(pressed[1]){paused?menu(false):openPanel('');ui='';return}
+  const choices=Array.from(dialog.querySelectorAll('button:not(:disabled), #petName')).filter(e=>e.getClientRects().length)
+  if(!choices.length)return
+  let current=document.activeElement
+  const focus=e=>{e.focus({preventScroll:true});e.scrollIntoView({block:'nearest',inline:'nearest'})}
+  if(ui!==which||!choices.includes(current)){
+   current=paused?$('resume'):choices.find(e=>e.id!=='close')||choices[0]
+   focus(current);ui=which;held=''
+  }
+  if(scroll)dialog.scrollTop+=scroll*21
+  const dir=btn[12]||y<-.57?'up':btn[13]||y>.57?'down':btn[14]||x<-.57?'left':btn[15]||x>.57?'right':''
+  if(!dir)held=''
+  if(dir&&(held!==dir||now>=repeatAt)){
+   repeatAt=now+(held===dir?142:365);held=dir
+   const delta=dir==='left'||dir==='up'?-1:1
+   if(current.id==='petName'&&(dir==='left'||dir==='right')){
+    const names=['Holly','Comet','Pippin','Frost','Pepper','Noel','Maple','Juniper','Star','Willow']
+    suggest=(suggest+names.length+delta)%names.length;current.value=names[suggest];return
+   }
+   const row=current.getBoundingClientRect(),horizontal=dir==='left'||dir==='right'
+   const center=r=>[r.left+r.width/2,r.top+r.height/2]
+   const [cx,cy]=center(row)
+   let best=null,score=Infinity
+   for(const choice of choices){
+    const [u,v]=center(choice.getBoundingClientRect())
+    const forward=(horizontal?u-cx:v-cy)*delta,offset=Math.abs(horizontal?v-cy:u-cx)
+    if(forward<5||horizontal&&offset>row.height*.8)continue
+    if(forward+offset*1.45<score){score=forward+offset*1.45;best=choice}
+   }
+   focus(best||choices[(choices.indexOf(current)+delta+choices.length)%choices.length])
+  }else if(pressed[0]){
+   if(current.id==='petName')focus($('petSave'))
+   else current.click()
+  }
+ }
+ function mixInput(c,v){
+  if(!v)return
+  c.forward=cap(c.forward-v.y);c.side=cap(c.side+v.x);c.boost=c.boost||v.boost
+  if(s.walk){c.look=cap(c.look+v.look);c.vertical=cap(c.vertical+v.pitch)}
+  else{c.turn=cap(c.turn+v.look);c.pitch=cap(c.pitch+v.pitch);c.lift=cap(c.lift+v.lift)}
+ }
+ function display(){
+  if(!active)return
+  const desc=panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
+   s.walk?'A  Jump     RB  Sprint     X  Leash / collect     Y  Ship     Start  Menu':
+   s.trip?'Start  Menu':s.landed?'RT  Lift off     Y  Exit     ↑  Orbit     View  Atlas':
+   'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     Start  Menu'
+  if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
+  $('padHints').hidden=paused||forge.enabled
+ }
+ for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>mode(false),true)
+ window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
+ window.addEventListener('blur',()=>{ready=false;trigger=0})
+ $('padGuide').dataset.copy=$('padGuide').textContent
+ return {poll,mixInput,display,legend,get using(){return active}}
+})()
+let festive=true
+try{festive=localStorage.getItem('perigee.winter')!=='off'}catch{}
+function showChristmas(){
+ document.body.classList.toggle('festive',festive)
+ $('christmas').textContent=festive?'Christmas on':'Christmas off'
+ $('christmas').setAttribute('aria-pressed',String(festive))
+}
+$('christmas').onclick=()=>{
+ festive=!festive;showChristmas()
+ try{localStorage.setItem('perigee.winter',festive?'on':'off')}catch{}
+}
+showChristmas()
+for(const [id,name] of [['padShip','hangar'],['padCrew','party'],['padTravel','reserves']]){
+ $(id).onclick=()=>{menu(false);openPanel(name)}
+}

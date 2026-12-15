@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#030712">
 <title>Perigee · Expeditions</title>
 <link rel="icon" href="./favicon.svg">
-<link rel="stylesheet" href="./app.css?v=15">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=15">
+<link rel="stylesheet" href="./app.css?v=16">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=16">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -43,7 +43,7 @@
 <button id="goHome" hidden title="Auto-land at Pinecrest (Y)"><svg viewBox="0 0 24 24"><path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/></svg>Home <kbd>Y</kbd></button>
 <button hidden id="climb">To orbit <kbd>R</kbd></button><button id="fast" hidden><span id="fastText">Fast-forward</span><kbd>T</kbd></button></div><div id="route"></div></div>
 <button id="bondButton" hidden aria-label="Companions and egg collection"><svg viewBox="0 0 24 24"><ellipse cx="5" cy="10" rx="2" ry="2.6"/><ellipse cx="19" cy="10" rx="2" ry="2.6"/><ellipse cx="9.2" cy="5.2" rx="2" ry="2.8"/><ellipse cx="14.8" cy="5.2" rx="2" ry="2.8"/><path d="M4.8 18c0-2.6 4.6-7.1 7.2-7.1s7.2 4.5 7.2 7.1c0 4-4.1 2.2-7.2 2.2S4.8 22 4.8 18Z"/></svg><span id="petCount">Leash</span><kbd>K</kbd></button>
-<div id="leashPrompt" hidden>Click an animal to leash it or an egg to collect it</div>
+<div id="leashPrompt" hidden><span class="keyOnly">Click an animal to leash it or an egg to collect it</span><span class="padOnly">Aim at an animal or egg and press the bottom face button</span></div>
 <button id="travelButton" title="Earth fast travel (U)"><svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2ZM8 3v15m8-12v15"/></svg>Fast travel <kbd>U</kbd></button>
 <button id="terraform" hidden title="Terraform (G)"><svg viewBox="0 0 24 24"><path d="M12 1 22 6.5v11L12 23 2 17.5v-11zM2 6.5 12 12l10-5.5M12 12v11"/></svg>Terraform <kbd>G</kbd></button>
 <section id="workbench" hidden>
@@ -56,17 +56,19 @@
 </section>
 <div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="jump">Jump</button></div>
 <div class="hints" id="flightHints"><div><kbd>WASD</kbd>Fly</div><div>Right-drag to steer</div><div><kbd>Space</kbd>Up</div><div><kbd>X</kbd>Down</div><div><kbd>Shift</kbd>Boost</div><div><kbd>V</kbd>View</div></div>
+<div id="padHints" hidden></div>
 <div id="footHints" class="hints"><div id="lookHint">Click to look</div><div><kbd>WASD</kbd>Move</div><div><kbd>Shift</kbd>Super sprint</div><div><kbd>Space</kbd>Jump</div><div><kbd>L</kbd> + click Leash</div><div><kbd>Q</kbd>Field guide</div></div>
 <div id="touch"><button id="boost">Boost</button><button id="descend">Down</button><button id="ascend">Up</button></div>
 </div>
 <aside id="drawer" hidden>
 <div class="drawerTitle"><div><small id="drawerTag">NAVIGATION</small><h2 id="drawerTitle">Star atlas</h2></div><button id="close" aria-label="Close panel">×</button></div>
 <div id="bonds" hidden>
-<p>Hold <kbd>L</kbd> and click an animal. Up to three can follow you, even after fast travel.</p>
+<p class="padOnly">Aim at an animal or egg and press <span id="padPick">X</span>. Up to three companions can follow you.</p>
+<p class="keyOnly">Hold <kbd>L</kbd> and click an animal. Up to three can follow you, even after fast travel.</p>
 <div id="petList"></div>
 <form id="petEdit" hidden>
  <div id="petKind"></div>
- <label for="petName">NAME</label>
+ <label for="petName">NAME <span id="padNames">· Left / right to suggest</span></label>
  <input id="petName" maxlength="24" autocomplete="off" placeholder="Give your companion a name">
  <label>COLLAR COLOR</label>
  <div id="bands" role="group" aria-label="Collar color"></div>
@@ -74,7 +76,7 @@
  <button id="petRelease" type="button">Release to the wild</button>
 </form>
 <button id="pickPet">Select an animal or egg</button>
-<div id="eggHunt"><i></i><div>Painted eggs<em>Hold L and click to collect</em></div><strong id="eggCount">0</strong></div>
+<div id="eggHunt"><i></i><div>Painted eggs<em class="keyOnly">Hold L and click to collect</em></div><strong id="eggCount">0</strong></div>
 </div>
 <div id="hangar" hidden>
  <small>DIFFICULTY</small>
@@ -114,25 +116,37 @@
 <dialog id="menu">
 <div class="eyebrow">PERIGEE &nbsp; / &nbsp; EARTH</div>
 <h1 id="title">Paused</h1>
+<div class="actions"><button id="restart">Return to Earth</button><button id="resume">Resume</button></div>
+<div id="quickOptions"><button id="christmas" aria-pressed="true">Christmas on</button><button id="padShip">Ship settings</button><button id="padCrew">Co-op</button><button id="padTravel">Fast travel</button></div>
+<h3>Controller</h3>
+<small id="padState">Press a button on a connected controller</small>
+<p id="padGuide">Left stick moves. Right stick looks or steers. Hold RB to boost. Start pauses, View opens the atlas and D-pad right opens co-op. Navigate menus with the D-pad, A to select and B to go back. Scroll with the right stick.
+
+On foot · A jumps, Y boards or recalls your ship, X leashes or collects. D-pad up opens fast travel, left manages companions and down opens building. LB opens the field guide.
+
+Building · LB / RB cycle tools, Y switches groups, RT applies and LT digs. D-pad left / right change brush size. X undoes and B exits.
+
+Flight · RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit, down returns home and left changes camera. Y exits when parked or selects a star in orbit.</p>
+<h3>Keyboard &amp; mouse</h3>
 <section><div>Star atlas / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Boost<kbd>Shift</kbd></div>
 <div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Cycle weather <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div>
 <div>Pause / resume<kbd>P</kbd></div></section>
 <p>Hold L and click an animal to leash it, or a painted egg to collect it. Press K for companions and U to fast travel across Earth. Click to look around. Esc releases the mouse. Press G to terraform Earth. Q cycles blocks, finishes and ground brushes. Use 1–6 for materials and 7–0 to raise, lower, smooth or level. Set the radius with [ and ]. Hold R and move to sculpt. Left click or R to place or blast, right click or X to dig and Z to undo. Walk north through the manor to climb the snow peak. Visit the chalets to either side and the market to the south. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E. Press Space to lift off. Fly forward with W, back up with S and strafe with A or D. Release movement keys to hover. Drag to steer and scroll to zoom. Turn off Level flight to fly toward your aim and use left-drag to look around. Tap L to land here, Y to return to Pinecrest or R to fly to orbit. Press I for armor, difficulty and flight settings. Use T for a fast landing. Press J to travel to a friend.</p>
-<div class="actions"><button id="restart">Return to Earth</button><button id="resume">Resume</button></div>
 </dialog>
-<script src="./physics.js?v=15"></script>
-<script src="./universe.js?v=15"></script>
-<script src="./scene.js?v=15"></script>
-<script src="./wild.js?v=15"></script>
-<script src="./alpine.js?v=15"></script>
-<script src="./ecology.js?v=15"></script>
-<script src="./flight.js?v=15"></script>
-<script src="./expedition.js?v=15"></script>
-<script src="./forge.js?v=15"></script>
-<script src="./ship.js?v=15"></script>
-<script src="./reserves.js?v=15"></script>
-<script src="./companions.js?v=15"></script>
-<script src="./coop.js?v=15"></script>
+<script src="./physics.js?v=16"></script>
+<script src="./universe.js?v=16"></script>
+<script src="./scene.js?v=16"></script>
+<script src="./wild.js?v=16"></script>
+<script src="./alpine.js?v=16"></script>
+<script src="./ecology.js?v=16"></script>
+<script src="./flight.js?v=16"></script>
+<script src="./expedition.js?v=16"></script>
+<script src="./forge.js?v=16"></script>
+<script src="./ship.js?v=16"></script>
+<script src="./reserves.js?v=16"></script>
+<script src="./companions.js?v=16"></script>
+<script src="./coop.js?v=16"></script>
+<script src="./controller.js?v=16"></script>
 </body></html>

@@ -38,7 +38,7 @@ float dot(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 V cross(V a,V b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 V norm(V a){return a*(1/root(mx(.000000001f,dot(a,a))));}
 V mix(V a,V b,float t){return a+(b-a)*t;}
-V rgb(U c){return {float(c>>16&255),float(c>>8&255),float(c&255)};}
+constexpr V rgb(U c){return {float(c>>16&255),float(c>>8&255),float(c&255)};}
 U pack(V a){return 0xff000000|U(mx(0,mn(a.x,255)))|(U(mx(0,mn(a.y,255)))<<8)|(U(mx(0,mn(a.z,255)))<<16);}
 constexpr int DIM=2048,mask=DIM-1;
 float relief[DIM*DIM];
@@ -210,6 +210,7 @@ float groundAt(float x,float y){
 float forest(float x,float y){
  return sat(.21f+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
 }
+float winterCover(float x,float y){return params[131]?0:sm(970,560,mx(ab(x),ab(y)));}
 V colorAt(float x,float y,float z,float d){
  float gx=(sample(x+4,y)-sample(x-4,y))*.125f,gy=(sample(x,y+4)-sample(x,y-4))*.125f;
  Habitat b0=habitat(x,y);
@@ -227,6 +228,7 @@ V colorAt(float x,float y,float z,float d){
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  color=mix(color,rgb(0xf1f8ff),snow);
  if(b0.w)color=mix(color,wildTint(b0,z,a,b,1-n.z),b0.w);
+ color=mix(color,mix(rgb(0xc1d8f1),rgb(0xfaffff),a),winterCover(x,y)*sm(.5f,.84f,n.z));
  float l=sat(dot(n,sun));
  float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,b0.w);
  color=light(color,l*(.3f+.7f*ao))*(.79f+.3f*b+.09f*noise(x*.49f,y*.49f));
@@ -340,6 +342,7 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
 }
 #include "bonds.h"
 #include "winter.h"
+#include "christmas.h"
 #include "canopy.h"
 void pine(float x,float y,float ht,U id){
  float d2=sq(x-X)+sq(y-Y);
@@ -397,6 +400,7 @@ void pine(float x,float y,float ht,U id){
    V tip=V{x,y,z+bottom+ht*(j&1?.03f:-.023f*rand1(id+j+28))}+dir*length;
    if(i){
     V k=col*(.78f+.39f*ratio+.26f*rand1(id+i+tier*12));
+    if((tier+int(id%3))%3==0)k=mix(k,rgb(0xe4f5ff),.88f*winterCover(x,y));
     surface(prev,tip,peak,k);face(under,tip,prev,tint(k*.56f,0));
    }
    if(!(j&1)&&i&&close>.001f){
@@ -465,6 +469,7 @@ API(slide) void slide(float x,float y,float dx,float dy){
  params[120]=dx;params[121]=dy;
 }
 void forestScene(){
+ if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
  for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
  int cx=fl(X/19),cy=fl(Y/19);
  for(int j=cy-119;j<=cy+119;j++)for(int i=cx-119;i<=cx+119;i++){
@@ -477,6 +482,7 @@ void forestScene(){
  }
 }
 void flora(){
+ if(winterCover(X,Y)>.985f)return;
  int cx=fl(X*2),cy=fl(Y*2);
  for(int j=cy-39;j<=cy+39;j++)for(int i=cx-39;i<=cx+39;i++){
   U id=seed(i,j);
@@ -491,6 +497,7 @@ void flora(){
    if(stream(hb)<.3f||hb.kind==4)continue;
    if(hb.kind==1||hb.kind==7)w*=rand1(id+17)<.09f?.54f:0;
   }
+  w*=1-winterCover(x,y);
   if(w<.001f)continue;
   float len=w*(.09f+.36f*rand1(id+3))*(.42f+noise(x*.58f,y*.58f));
   float sway=.15f*sin1(T*2.1f+.37f*x+y*.64f);
@@ -834,6 +841,7 @@ void cast(){
  for(int j=cy-6;j<=cy+6;j++)for(int i=cx-6;i<=cx+6;i++){
   Fir p;if(firAt(i,j,p))pine(p.x,p.y,p.h,seed(i,j));
  }
+ if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);winter::square();}
  masonry();
  if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
  shadowPass=false;
@@ -918,7 +926,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet);
- bool reuse=Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
+ bool reuse=params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
  // When hovering, redraw only dynamic objects if the camera, ship and gear
  // are stationary. Voxel edits invalidate stored even at the same pose.
@@ -929,10 +937,11 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  if(reuse){
   for(int i=0;i<W*H;i++){image[i]=cached[i];depth[i]=incr[i];}
  }else{
-  params[123]=Z;sky();landStart=count;terrain();landEnd=count;
+  params[133]=params[131];params[123]=Z;sky();landStart=count;terrain();landEnd=count;
   masonry();blockEnd=count;
   if(h<1780)forestScene();
   if(h<36)flora();
+  winter::square();
   drawShip();cast();
   if(!gpu){
    for(int i=0;i<W*H;i++){depth[i]=0;image[i]=pack(haze);}
@@ -948,7 +957,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  }
  bonds::nItems=0;bonds::nPets=mn(36,params[130]);
  if(h<210){bonds::draw();fauna();}
- explorers();rubble();
+ explorers();rubble();winter::flurry();
  if(!gpu)raster(0,count);
  return seen;
 }

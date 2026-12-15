@@ -218,6 +218,7 @@ function grazer(c,t,index){
 // Project precipitation after the canopy. Wind slants short streaks, while
 // speed and camera pitch set the direction of the longer near drops.
 function precipitation(c,p,w,h,speed){
+ if(festive&&p.body===0&&p.h<90&&Math.max(...alpine.local(p).map(Math.abs))<580)return
  const a=p.weather[1]*smooth(3300,1300,p.h),T=p.time
  if(a<.002)return
  c.save()

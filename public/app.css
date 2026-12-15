@@ -314,3 +314,24 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 @media(max-width:475px){#bondButton{left:var(--pad);top:238px}}
 @media(max-height:530px){#bondButton{top:129px}}
 @media(max-width:475px) and (max-height:530px){#bondButton{top:175px}}
+#menu h3{font:18px Space;margin:22px 0 6px}
+#padState{color:var(--cyan);font-size:14px}
+#padGuide{white-space:pre-line;margin:10px 0 18px}
+#quickOptions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#quickOptions button{padding:10px;font-size:14px}
+#christmas[aria-pressed=true]{background:#145343;border-color:#7fd3b6}
+#padNames,.gamepad #footHints,.gamepad #flightHints,.gamepad #walkControls,.gamepad #touch{display:none!important}
+.gamepad #padNames{display:inline!important}
+.gamepad :is(button,input):focus{outline:3px solid #ffe08a!important;outline-offset:2px;box-shadow:0 0 10px #ffc96c65}
+.gamepad #aim{top:50%}
+#padHints{position:absolute;bottom:3vh;left:50%;transform:translateX(-50%);max-width:70%;text-align:center;white-space:pre-wrap;font:14px Mono,monospace;color:white;border-radius:16px;background:#071522bc;padding:7px 15px;width:max-content}
+.gamepad #workbench:before{display:block;content:"LB / RB   Tool      Y   Group      D-pad   Radius";text-align:center;font:13px Mono;color:#ffe0a4;margin:4px 0 9px}
+.festive.walking #location,.festive.walking #terrainStats,.festive.walking .brand,.festive.walking .hints{text-shadow:0 1px 4px #031726,0 1px 8px #081721}
+.festive.walking #shade{background:linear-gradient(#06193380,transparent 21%,transparent 68%,#001226ab 97%),radial-gradient(ellipse at center,transparent 52%,#05172b4a)}
+.festive.walking #exit{background:#9b1732;color:white;border:1px solid #ffc897;box-shadow:0 3px 15px #24081244}
+.festive.walking #exit:hover{background:#bb2945}
+.festive.walking :is(#bondButton,#travelButton,#terraform,nav button){background:#073833b5;border-color:#eef2d457}
+.festive.walking :is(#bondButton,#travelButton,#terraform,nav button):hover{background:#075449}
+@media(max-width:800px){#padHints{font-size:12px;bottom:8px;max-width:92%;white-space:normal}}
+.padOnly,.gamepad .keyOnly{display:none!important}
+.gamepad .padOnly{display:block!important}

@@ -147,7 +147,7 @@ const companions=(()=>{
   const rect=canvas.getBoundingClientRect(),locked=document.pointerLockElement===canvas
   const u=locked?.5:(e.clientX-rect.left)/rect.width,v=locked?.5:(e.clientY-rect.top)/rect.height
   const idx=mesh.animalAt(u,v,(e.pointerType==='touch'?18:9)/rect.height)
-  if(idx<0){notify('Click an animal or egg in view');return true}
+  if(idx<0){notify(e.pointerType==='gamepad'?'Center the dot on an animal or egg':'Click an animal or egg in view');return true}
   const view=new DataView(mesh.memory.buffer,mesh.itemBuffer()+idx*32,32)
   const id=view.getUint32(0,true),type=view.getInt32(4,true),x=view.getFloat32(8,true),y=view.getFloat32(12,true)
   const scale=view.getFloat32(16,true),a=view.getFloat32(20,true)

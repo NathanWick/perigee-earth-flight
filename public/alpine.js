@@ -163,7 +163,7 @@ const alpine=(()=>{
  }
  async function init(){
   const grass=new Image();grass.src='sward.webp'
-  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=15').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
+  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=16').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
   m=wasm.instance.exports
   await habitat.load
   if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()
@@ -214,7 +214,7 @@ const alpine=(()=>{
    if(a[5]===2)companionsNearby.push([peer,count,t])
    config.set([e,n,mix(from[3],a[3],t)+a[14],a[4],a[6],+(a[5]===2)],26+count++*6)
   }
-  config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(Date.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
+  config[131]=+!festive;config[132]=+(s.climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(Date.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
   companions.prepare(p,config,companionsNearby)
   let bits
   if(renderer){renderer(w,h,p,x,y);bits=m.survey()}

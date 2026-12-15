@@ -8,6 +8,7 @@ void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
  if(shadowPass?dot(sun,n)<=0:dot(eye-a,n)<=0)return;
  float k=sat(dot(n,sun)*.83f+.17f);
  V tint=light(color,.23f+.77f*k);
+ if(n.z>0&&a.z>0&&m!=11&&winterCover(a.x,a.y)>0&&elevation(a.x+.5f,a.y+.5f)<=a.z+.02f)tint=mix(tint,rgb(0xeaf4ff),winterCover(a.x,a.y));
  if(m==11)tint=rgb(0xffde81);
  if(m==13)tint=color*(.69f+.095f*(int(a.z+1)%4));
  V base=mix(tint,haze,fog(dist));

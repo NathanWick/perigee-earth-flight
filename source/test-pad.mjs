@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+const source=file=>read('public/'+file+'.js','utf8')
+const padDevice={mapping:'standard',id:'Xbox',index:1,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))}
+let connected=true,focus=true
+const navigator={getGamepads:()=>[null,connected?padDevice:null]}
+const els=new Map(),events=[],classes=new Set()
+const document={hasFocus:()=>focus,body:{classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name)}}}}
+const $=id=>{
+ if(!els.has(id))els.set(id,{id,style:{},dataset:{},textContent:id,setAttribute(){},querySelector(){return $(id+'Key')},
+  getClientRects(){return [1]},getBoundingClientRect(){return {left:0,top:id==='resume'?0:60,height:42,width:160}},
+  scrollIntoView(){},focus(){document.activeElement=this},click(){this.onclick()},querySelectorAll(){return [$('resume'),$('christmas')]}})
+ return els.get(id)
+}
+const flight=source('flight'),exp=source('expedition')
+const game=Function('navigator','document','$','events',`
+ const window={addEventListener(){}},innerWidth=900,innerHeight=600,started=true,keys={},joyX=0,joyY=0,flightDeck={advance(){},settings:{level:true}}
+ let panel='',paused=false
+ const forge={active:()=>false,enabled:false,key(k){if(k==='KeyG')this.enabled=true;events.push(k)},close(){this.enabled=false},stroke(d){events.push(d?'dig':'place')},cycle(i){events.push(i)},undo(){events.push('undo')}}
+ const companions={arm(v){this.armed=v},pointer(e){events.push([e.clientX,e.clientY])}}
+ const handlers={KeyY:()=>events.push('home'),KeyV:()=>events.push('camera')}
+ function openPanel(p){panel=p}
+ function menu(v){paused=v}
+ function orbitAssist(){events.push('orbit')}
+ function surfaceMode(){if(s.walk)board(s);else exitShip(s)}
+ function guidance(){events.push('land')}
+ function flightKey(){liftOff(s)}
+ function manual(){s.auto=false}
+ function recenter(){}
+ function fastForward(){}
+ function aimTarget(){}
+ `+source('physics')+'\n'+source('universe')+'\n'+exp.slice(exp.indexOf('function walkInput'),exp.indexOf('function pointInView'))+
+ flight.slice(flight.indexOf('function navInput'),flight.indexOf('function flightKey'))+
+ source('controller')+`
+ let s=home()
+ $('resume').onclick=()=>menu(false)
+ return {s,get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
+  const v=pad.poll(t);pad.display()
+  const c=navInput();pad.mixInput(c,v)
+  if(!paused)fly(s,.016,c)
+  return c
+ }}`)(navigator,document,$,events)
+let t=0
+function step(...buttons){
+ padDevice.buttons.forEach((b,i)=>{b.value=+buttons.includes(i);b.pressed=!!b.value})
+ return game.step(t+=16)
+}
+function tap(i){step(i);step()}
+padDevice.axes=[.03,-.12,.1,.082]
+assert.equal(step().forward,0)
+assert(!classes.has('gamepad'))
+padDevice.axes=[.5,-.75,.62,-.46]
+let c=step(5)
+assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&c.boost&&c.look>.3&&c.vertical<-.1)
+assert(game.s.v>0)
+padDevice.axes.fill(0)
+tap(0);assert(game.s.jump>0)
+tap(2);assert.deepEqual(events.pop(),[450,300])
+tap(12);assert.equal(game.panel,'reserves')
+tap(1);assert.equal(game.panel,'')
+tap(13);tap(5);step(7);step(7);step();tap(6);tap(2)
+assert.deepEqual(events.splice(0),['KeyG',1,'place','dig','undo'])
+tap(1);tap(3);assert(!game.s.walk)
+step(7);assert(!game.s.landed)
+padDevice.axes=[0,-1,.85,.4]
+c=step(7,5)
+assert(c.lift===1&&c.turn>0&&c.forward===1&&c.pitch>0&&c.boost)
+padDevice.axes.fill(0);assert.equal(step(6).lift,-1)
+tap(2);tap(12);tap(13);tap(14)
+assert.deepEqual(events.splice(0),['land','orbit','home','camera'])
+tap(9);assert(game.paused)
+tap(13);assert.equal(document.activeElement.id,'christmas')
+tap(0);assert.equal(game.snow,false)
+tap(1);assert(!game.paused)
+focus=false;padDevice.axes[0]=1;assert.equal(step().side,0)
+focus=true;assert.equal(step().side,0)
+padDevice.axes.fill(0);step()
+connected=false;step();assert(game.paused&&!classes.has('gamepad'))
+console.log('Gamepad movement, dead zone, jumping, leashing, building, flight, menus, focus loss and disconnect passed')

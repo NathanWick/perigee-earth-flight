@@ -9,19 +9,19 @@ void jewel(V p,float r,U color){
  }
 }
 void ornaments(float x,float y,float z,float ht,U id,float d){
- if(shadowPass||d>166||h>100)return;
- if(id%12!=0&&!(x==-11&&y==13)&&!(x==18&&y==22))return;
+ if(params[131]||shadowPass||d>166||h>100)return;
+ if((ab(x)>46||ab(y)>57)&&id%5!=0&&!(x==-11&&y==13)&&!(x==18&&y==22))return;
  float glow=sm(166,94,d)*sm(100,62,h);
  constexpr U bulbs[]={0xff3851,0xffdd47,0x54faff,0xff79cf,0xffed96};
  for(int j=0;j<76;j++){
   float u=j/76.f,a=u*TAU*5+id%5,k=ht*(.194f-.156f*u);
   V p={x+k*cos1(a),y+k*sin1(a),z+ht*(.191f+u*.69f)+.16f*sin1(a*4)};
-  jewel(p,ht*glow*(j%4?.0065f:.011f),bulbs[j%5]);
+  jewel(p,ht*glow*(j%4?.0105f:.016f),bulbs[j%5]);
  }
  V c={x,y,z+ht*1.043f};
  for(int j=0;j<8;j++){
   float a=j*PI*.25f;
-  V tip=c+V{cos1(a),0,sin1(a)}*(ht*.062f*glow);
+  V tip=c+V{cos1(a),0,sin1(a)}*(ht*.082f*glow);
   V r={0,.014f*ht*glow,0},v=V{-sin1(a),0,cos1(a)}*(.017f*ht*glow);
   face(c+r,c+v,tip,0xff48dfff);face(c+r,c-v,tip,0xff94ffff);
   face(c-r,c+v,tip,0xff94ffff);face(c-r,c-v,tip,0xff48dfff);

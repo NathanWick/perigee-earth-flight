@@ -338,9 +338,11 @@ function loop(){
  requestAnimationFrame(loop)
 }
 function tick(t){
+ const gamepad=pad.poll(t);pad.display()
  let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
  if(!paused){
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
+  pad.mixInput(ctrl,gamepad)
   if(!s.walk&&!s.trip&&!s.homing){
    const d=Math.exp(-Math.min(dt,.15)*9)
    if(!drag){s.orbitYaw=(s.orbitYaw||0)*d;s.orbitPitch=(s.orbitPitch||0)*d}
@@ -369,7 +371,7 @@ function tick(t){
    if(panel==='atlas')listAtlas()
   }
   if(!was&&s.landed){
-   keys={};drag=null;joyX=joyY=0;notify(s.docked?'Pinecrest · Landed and repaired':'Touchdown · E to dismount');s.docked=false;displays();updateAudio()
+   keys={};drag=null;joyX=joyY=0;notify(s.docked?'Pinecrest · Landed and repaired':pad.using?'Touchdown · '+pad.legend('Y')+' to dismount':'Touchdown · E to dismount');s.docked=false;displays();updateAudio()
    if(audio&&ac){
     const tone=ac.createOscillator(),gain=ac.createGain(),start=ac.currentTime
     tone.frequency.value=110;tone.frequency.exponentialRampToValueAtTime(34,start+.25)
@@ -408,9 +410,31 @@ function setAudio(){
  $('sound').setAttribute('aria-label',audio?'Mute audio':'Turn audio on')
  $('wave').setAttribute('d',audio?'M16 9q3 3 0 6M19 6q6 6 0 12':'m16 10 5 5m0-5-5 5')
 }
+let chimeBus,lastChime=-25,carol=0
+function winterBells(enabled,now){
+ if(!chimeBus){
+  chimeBus=ac.createGain();chimeBus.gain.value=0;chimeBus.connect(ac.destination)
+ }
+ chimeBus.gain.setTargetAtTime(enabled?1:0,now,.05)
+ if(!enabled||now-lastChime<24)return
+ lastChime=now
+ const phrases=[[659,784,988,880,784],[587,740,880,1175,988],[523,659,784,659,587],[494,587,740,659,392]]
+ const notes=phrases[carol++%phrases.length]
+ notes.forEach((f,i)=>{
+  for(const [ratio,amount] of [[1,.013],[2.01,.0035],[3.96,.0014]]){
+   const osc=ac.createOscillator(),gain=ac.createGain(),t=now+[0,.43,.86,1.54,1.94][i]
+   osc.frequency.value=f*ratio
+   gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amount,t+.014)
+   gain.gain.exponentialRampToValueAtTime(.00001,t+1.9/Math.sqrt(ratio))
+   osc.connect(gain);gain.connect(chimeBus);osc.start(t);osc.stop(t+2)
+  }
+ })
+}
 function updateAudio(){
  if(!ac)return
  const active=audio&&!paused&&s.walk&&s.body===0,now=ac.currentTime
+ const village=active&&festive&&Math.hypot(...alpine.local(s))<70
+ winterBells(village,now)
  const river=active?alpine.shore(s):9999
  currentSound.setTargetAtTime(.105*smooth(48,1,river)*(.84+.16*Math.sin(s.time*1.84)),now,.29)
  brise.setTargetAtTime(active?.033+.013*Math.sin(s.time*.85)+.16*smooth(5,130,s.v):0,now,.16)
@@ -420,7 +444,7 @@ function updateAudio(){
   stepNoise.linearRampToValueAtTime(.26,now+.014);stepNoise.exponentialRampToValueAtTime(.0001,now+.19)
  }
  lastStep=foot
- if(active&&s.rain<.3&&now>lastBird){
+ if(active&&!village&&s.rain<.3&&now>lastBird){
   lastBird=now+4.4+Math.random()*6
   for(let i=0;i<3;i++){
    const voice=ac.createOscillator(),vol=ac.createGain(),t=now+i*.175,f=1750+Math.random()*490
@@ -429,7 +453,7 @@ function updateAudio(){
    voice.connect(vol);vol.connect(ac.destination);voice.start(t);voice.stop(t+.15)
   }
  }
- const wet=audio&&!paused?smooth(4100,1800,s.h)*s.rain:0
+ const wet=audio&&!paused&&!village?smooth(4100,1800,s.h)*s.rain:0
  const delay=(s.time+3.03)%13.7-.76
  shower.setTargetAtTime(.14*wet,ac.currentTime,.23)
  rumble.setTargetAtTime(delay>0?wet*s.charge*1.64*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,ac.currentTime,.12)
@@ -457,7 +481,7 @@ function guidance(){
  if(!solid(s.body)){togglePanel('atlas');return}
  if(s.landed){
   keys={};drag=null;liftOff(s)
-  notify('WASD to fly · Right-drag to steer')
+  notify(pad.using?'Left stick to fly · Right stick to steer':'WASD to fly · Right-drag to steer')
  }else if(s.launch||s.auto)manual()
  else{
   s.coast=false;s.riseTo=0;s.elapsed=0;s.auto=true;s.fast=false;keys={};drag=null

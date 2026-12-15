@@ -11,14 +11,14 @@ function surfaceMode(){
  keys={};drag=null;joyX=joyY=0
  if(!s.walk){
   exitShip(s);firstPerson=true
-  notify('WASD move  ·  Shift sprint  ·  Drag to look')
+  notify(pad.using?pad.legend('Left stick to move · RB to sprint'):'WASD move  ·  Shift sprint  ·  Drag to look')
  }else{
   const dist=surfaceDelta(s,s.ship.lat,s.ship.lon)[2]
   if(dist>17){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
-   notify('Ship recalled · E to board')
-  }else{board(s);firstPerson=false;notify('W to fly · Space to climb · Y for home')}
+   notify(pad.using?pad.legend('Ship recalled · Y to board'):'Ship recalled · E to board')
+  }else{board(s);firstPerson=false;notify(pad.using?pad.legend('RT to climb · D-pad down for home'):'W to fly · Space to climb · Y for home')}
  }
  displays()
 }
