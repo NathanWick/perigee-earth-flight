@@ -175,18 +175,20 @@ function journal(){
  $('journal').replaceChildren(...species.map((name,i)=>{
   const row=document.createElement('div'),found=!!(mask&(1<<i))
   row.className='track'+(found?' active':'')
-  row.append(lineElement('span',name),lineElement('small',found?'LOGGED':i===12?'OCEAN':reserves.find(r=>r[6].includes(i))?.[0]||'Pinecrest'));return row
+  row.append(lineElement('span',name),lineElement('small',found?'LOGGED':i===12?'OCEAN':i===26?'North summit':reserves.find(r=>r[6].includes(i))?.[0]||'Pinecrest'));return row
  }))
 }
 function openPanel(next){
+ if(typeof companions!=='undefined')companions.arm(false)
  if(next)forge.close()
  if(document.pointerLockElement)document.exitPointerLock()
  panel=next;keys={};drag=null
  $('drawer').hidden=!panel
- for(const id of ['atlas','party','guideBook','hangar','reserves'])$(id).hidden=id!==panel
+ for(const id of ['atlas','party','guideBook','hangar','reserves','bonds'])$(id).hidden=id!==panel
  if(!panel)return
- $('drawerTitle').textContent=panel==='atlas'?'Star atlas':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':panel==='reserves'?'Fast travel':'Field guide'
+ $('drawerTitle').textContent=panel==='atlas'?'Star atlas':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':panel==='reserves'?'Fast travel':panel==='bonds'?'Companions':'Field guide'
  $('drawerTag').textContent=panel==='atlas'?'NAVIGATION':'EXPEDITION'
+ if(panel==='bonds')companions.menu()
  if(panel==='reserves')listReserves()
  if(panel==='hangar')flightDeck.refresh()
  if(panel==='atlas')listAtlas()
@@ -206,6 +208,7 @@ function expeditionHUD(){
  const travel=!!s.trip,foot=!!s.walk,landable=solid(s.body)
  document.body.classList.toggle('walking',foot)
  document.body.classList.toggle('transit',travel)
+ $('bondButton').hidden=!(foot&&s.body===0)
  $('terrainStats').hidden=!(foot&&s.body===0)
  if(foot&&s.body===0){
   const [x,y]=alpine.local(s),peak=Math.hypot(x,y-1550)

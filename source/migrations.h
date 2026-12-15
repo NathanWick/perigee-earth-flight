@@ -2,10 +2,11 @@
 namespace migration {
 constexpr U coats[]={0x938884,0xf6b853,0xede8db,0xc78238,0xff8591,0x587144,0xc98b44,0xb79571,0x222336,0xe91f14,0xff9921,0xfc7555,0x302a34};
 float clock;
-void creature(int t,float x,float y,float a,float scale,float phase,float speed){
- float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
- if(d>315||!visible({x,y,z+1.5f},6)||z>terrainZ(x,y)+1)return;
+void creature(int t,float x,float y,float a,float scale,float phase,float speed,U signature){
+ float d=root(sq(x-X)+sq(y-Y)),z=bonds::ground(x,y);
+ if(d>315||!visible({x,y,z+1.5f},6)||(!bonds::active&&z>terrainZ(x,y)+1))return;
  float k=scale*sm(315,195,d)*sm(300,160,h);if(k<.01f)return;
+ bonds::Capture record(signature,t,x,y,k,a);if(record.skip)return;
  if(d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
  space({x,y,z},a,k,d);
  V fur=rgb(coats[t-13]),dark=fur*.6f,black=rgb(0x271f20),bone=rgb(0xffedc1);
@@ -43,6 +44,8 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed)
   V curve=mix(base,head,.55f)-axisX*.105f;
   rod(base,curve,k*.043f,k*.032f,fur);rod(curve,head,k*.032f,k*.029f,fur);
  }else rod(base,head,k*bulk*.83f,k*radius*.74f,fur,5);
+ if(bird)bonds::band(mix(base,head,.55f)-axisX*.105f,head,.061f*k,k,.41f);
+ else bonds::band(base,head,k*(elephant?.48f:lion?.32f:tall?.194f:croc?.19f:.176f),k,.65f);
  if(lion)oval(head-axisX*.08f,{.26f,.29f,.328f},rgb(0x74391d),n);
  if(camel)oval(pos(-.12f,0,back+.18f),{.34f,.218f,.35f},fur,n);
  oval(head,{radius*.98f,radius*.915f,radius},fur,n);
@@ -90,15 +93,17 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed)
 }
 }
 namespace migration {
-void wings(float x,float y,float z,float a,float k,float flap,int type){
+void wings(float x,float y,float z,float a,float k,float flap,int type,U signature){
  V p={x,y,z};
  float d=root(sq(x-X)+sq(y-Y)+sq(z-Z));
  if(!visible(p,2)||d>520)return;
  bool butterfly=type==23,parrot=type==22;
  k*=sm(520,310,d)*sm(290,135,h);
  if(k<.002f)return;
+ bonds::Capture record(signature,type,x,y,k,a);if(record.skip)return;
  if(d<(butterfly?21:130))seen|=1<<type;
  space(p,a,k,d);
+ bonds::band(p,pos(.44f,0,0),.14f*k,k,.54f);
  V c=rgb(coats[type-13]);
  if(d<65&&!butterfly){
   oval(p,{.47f,.116f,.135f},c,4);
@@ -126,7 +131,7 @@ void flock(float x,float y,int n,int type){
   float u=x+sin1(a)*r+(rand1(id+9)-.5f)*r;
   float v=y+cos1(a)*r*.62f+(rand1(id+2)-.5f)*r;
   float z=tiny?1.65f+sin1(t*2+i)*.82f+rand1(id+4)*2:22+8*sin1(a*4)+wave*5+rand1(id+4)*12;
-  wings(u,v,terrainZ(u,v)+z,-a,tiny?.103f:type==22?.64f:.408f,sin1(t*(tiny?17:8)+i*3.4f),type);
+  wings(u,v,terrainZ(u,v)+z,-a,tiny?.103f:type==22?.64f:.408f,sin1(t*(tiny?17:8)+i*3.4f),type,seed(fl(x),fl(y))+i);
  }
 }
 void currents(Habitat b){
@@ -162,6 +167,7 @@ void school(Habitat b){
   if(leap<-.19f||sq(x-X)+sq(y-Y)>10000)continue;
   V p={x,y,terrainZ(x,y)+leap*.79f};
   if(!visible(p,.85f))continue;
+  bonds::Capture fish(b.kind*1000+i,24,x,y,1,1.57f);if(fish.skip)continue;
   if(sq(x-X)+sq(y-Y)<2025)seen|=1<<24;
   space(p,cos1(t*.059f+i)>0?1.57f:-1.57f,1,32);
   axisX=norm(axisX+axisZ*(cos1(a)*1.3f));axisZ=cross(axisX,axisY);
@@ -214,8 +220,10 @@ void herd(int type,float x,float y,int n,float radius,float scale,bool run=false
 
 
   float size=fit*scale*(.85f+.27f*rand1(id))*(i%8==4?.61f:1);
-  if(type<10)beast(type,u,v,-a,size,phase,id);
-  else creature(type,u,v,-a,size,phase,run?1:.28f+.72f*threat);
+  U sign=id^seed(fl(x/107),fl(y/107));
+  if(type==16)sign=id;
+  if(type<10)beast(type,u,v,-a,size,phase,sign);
+  else creature(type,u,v,-a,size,phase,run?1:.28f+.72f*threat,sign);
  }
 }
 void draw(){

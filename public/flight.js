@@ -206,6 +206,7 @@ function draw(){
  skyTargets(p)
  if(s.walk)craftOnFoot(p)
  drawPeers(p)
+ companions.draw(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry()
  if(!firstPerson&&!s.walk){
@@ -503,8 +504,10 @@ $('weather').onclick=changeWeather
 $('climb').onclick=orbitAssist
 const handlers={KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
+ if(e.target.id==='petName'&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started)return
  const k=e.code
+ if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
  if(!paused&&!panel&&forge.key(k)){e.preventDefault();return}
@@ -565,7 +568,7 @@ window.addEventListener('mouseup',e=>{
 canvas.onpointerdown=e=>{
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
- if(forge.pointer(e))return
+ if(companions.pointer(e)||forge.pointer(e))return
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}

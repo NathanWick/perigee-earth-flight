@@ -1,0 +1,37 @@
+namespace bonds {
+void draw(){
+ for(int i=0;i<nPets;i++){
+  float *p=pets[i];p[15]=0;
+  if(p[10]<-1)continue;
+  float x=p[3],y=p[4],a=p[5],k=p[6],phase=p[7];
+  if(sq(X-x)+sq(Y-y)>110*110)continue;
+  int type=p[2];
+  active=p;
+  if(type<10||type==26)beast(type,x,y,a,k,phase,0);
+  else if(type==12)dolphin(x,y,a,phase,0);
+  else if(type==24){
+   space({x,y,ground(x,y)+.56f+.15f*sin1(T*4)},a,k,0);
+   oval(origin,{.41f,.069f,.102f},rgb(0xf77554),6);
+   rod(origin,pos(.42f,0,0),.105f,.035f,rgb(0x627872),5);
+   face(pos(-.32f,0,0),pos(-.59f,0,.17f),pos(-.59f,0,-.17f),pack(rgb(0x844133)));
+   band(origin,pos(.38f,0,0),.112f,k,.55f);
+  }else if(type==10||type==11||(type>=21&&type<=23)){
+   float z=ground(x,y)+1.55f+.2f*sin1(phase*1.7f);
+   if(type==10||type==11){
+    space({x,y,z},a,k,0);
+    bool tiny=type==11;
+    V c=rgb(tiny?0xff7f35:0x392d21);
+    oval(origin,{.36f,.084f,.085f},c,5);
+    for(int j=-1;j<=1;j+=2){
+     V tip=pos(-.19f,j*1.16f,sin1(T*(tiny?18:5))*.66f),mid=pos(.3f,j*.5f,.11f);
+     face(pos(.24f,0,0),pos(-.34f,0,0),mid,pack(c));
+     face(mid,pos(-.34f,0,0),tip,pack(c*1.33f));
+    }
+    band(origin,pos(.38f,0,0),.105f*k,k,.64f);
+   }else migration::wings(x,y,z,a,k,sin1(T*(type==23?17:8)),type,0);
+  }else migration::creature(type,x,y,a,k,phase,p[8],0);
+  rope(p);
+  active=nullptr;
+ }
+}
+}

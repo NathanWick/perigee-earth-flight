@@ -16,9 +16,20 @@ export async function sync(req,db,now=Date.now()){
   return response({left:true})
  }
  if(!Array.isArray(state)||state.length!==17||state.some(n=>!Number.isFinite(n)||Math.abs(n)>1e13))return response({},400)
- const seen=Number(msg.seen)&0x3ffffff
+ // Keep the 17-value flight packet compatible with earlier clients.
+ const pets=msg.pets??[]
+ if(!Array.isArray(pets)||pets.length>3)return response({},400)
+ for(const row of pets){
+  if(!Array.isArray(row)||row.length!==9)return response({},400)
+  const [id,type,k,name,color,x,y,a,motion]=row
+  if(!Number.isInteger(id)||id<=0||id>4294967295||!Number.isInteger(type)||type<0||type>26||
+     !Number.isInteger(color)||color<0||color>5||typeof name!=='string'||name.length>24||
+     ![k,x,y,a,motion].every(Number.isFinite)||k<=0||k>4||Math.abs(x)>20000000||Math.abs(y)>20000000||
+     Math.abs(a)>1e7||motion<0||motion>1)return response({},400)
+ }
+ const seen=Number(msg.seen)&0x7ffffff
  const actions=[
-  sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(state)),
+  sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(pets.length?[...state,pets]:state)),
   sql('SELECT pilot,stamp,state FROM pilots WHERE room=? AND stamp>? ORDER BY stamp DESC LIMIT 12',room,now-7500)
  ]
  if(seen)actions.push(sql('INSERT INTO surveys(room,sightings,stamp) VALUES(?,?,?) ON CONFLICT(room) DO UPDATE SET sightings=surveys.sightings|excluded.sightings,stamp=excluded.stamp',room,seen,now))

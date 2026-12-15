@@ -76,7 +76,7 @@ for(const relative of [true,false]){
  const mount=home();board(mount);liftOff(mount)
  const getInput=Function('s','canvas','document','window','steerMount',`
  let keys={},paused=false,panel='',drag=null,firstPerson=false,focusPoint,dpr=1
- const flightDeck={settings:{level:true}},forge={pointer:()=>false},$=()=>({}),manual=()=>{},walkInput=()=>({forward:0,side:0})
+ const flightDeck={settings:{level:true}},companions={pointer:()=>false},forge={pointer:()=>false},$=()=>({}),manual=()=>{},walkInput=()=>({forward:0,side:0})
  `+ui.slice(ui.indexOf('function navInput'),ui.indexOf('function flightKey'))+
  'function flightKey(){}\n'+ui.slice(ui.indexOf('let steering=false'))+';return navInput')(mount,canvas,doc,win,steerMount)
  const before=mount.yaw
