@@ -2,10 +2,12 @@
 // smooth land so the sides of a pit meet the slope along its rim.
 V material(int m,int x,int y,int z){
  constexpr U colors[]={0,0x86af47,0x94a2af,0xc68b51,0xc95638,0x39c2c4,0x97603c,0x655c59,0,0xffebca,0x35455a,0xffcf68,0x38824c,0x36779a,0x49d6de};
- return rgb(colors[m])*(.89f+.17f*rand1(seed(x,y)+U(z)*73));
+ return rgb(colors[matOf(m)])*(.89f+.17f*rand1(seed(x,y)+U(z)*73));
 }
 void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
  if(shadowPass?dot(sun,n)<=0:dot(eye-a,n)<=0)return;
+ bool cut=m>=64;
+ m=matOf(m);
  float k=sat(dot(n,sun)*.83f+.17f);
  V tint=light(color,.23f+.77f*k);
  if(n.z>0&&a.z>0&&m!=11&&winterCover(a.x,a.y)>0&&elevation(a.x+.5f,a.y+.5f)<=a.z+.02f)tint=mix(tint,rgb(0xeaf4ff),winterCover(a.x,a.y));
@@ -21,7 +23,7 @@ void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
   tri(toCam(a),toCam(b),toCam(c),lo,lo,hi);
   tri(toCam(c),toCam(d),toCam(a),hi,hi,lo);
  }else quad(a,b,c,d,base);
- if(dist>44)return;
+ if(dist>44||cut)return;
  if(m==12&&n.z>=0&&dist<33){
   // Low-poly leafy sprigs and clusters of blooms on the faces of topiary.
   V u=b-a,v=d-a;
@@ -70,6 +72,36 @@ bool obscuresShip(V center){
  float dy=(v.y-k*params[101])/(1.3f+4.2f*k);
  return dx*dx+dy*dy<1;
 }
+// One sloped plane, a base and the exposed sides. Where the sloped
+// edge pinches out, emit a triangle. The missing volume never writes depth.
+void cutPiece(V p,int code,V col,float d){
+ V lo[4],hi[4];
+ constexpr int dx[]={0,1,1,0},dy[]={0,0,1,1};
+ for(int i=0;i<4;i++){
+  float u=dx[i],v=dy[i];
+  lo[i]=p+V{u,v,bottomAt(code,u,v)};hi[i]=p+V{u,v,topAt(code,u,v)};
+ }
+ V up=norm(cross(hi[1]-hi[0],hi[3]-hi[0])),down=norm(cross(lo[3]-lo[0],lo[1]-lo[0]));
+ panel(hi[0],hi[1],hi[2],hi[3],up,col,d,code);
+ panel(lo[0],lo[3],lo[2],lo[1],down,col,d,code);
+ for(int i=0;i<4;i++){
+  int j=(i+1)%4;
+  if(lo[i].z==hi[i].z&&lo[j].z==hi[j].z)continue;
+  V dir={float(dy[j]-dy[i]),float(dx[i]-dx[j]),0};
+  // The edge heights vary linearly. If both ends are covered, the
+  // whole shared face is hidden, including consecutive roof sections.
+  auto other=lookup(int(p.x+dir.x),int(p.y+dir.y));
+  int m=other?other->get(int(p.z)):0;
+  if(m){
+   auto covers=[&](int t){
+    float u=dx[t]-dir.x,v=dy[t]-dir.y;
+    return p.z+bottomAt(m,u,v)<=lo[t].z&&p.z+topAt(m,u,v)>=hi[t].z;
+   };
+   if(covers(i)&&covers(j))continue;
+  }
+  panel(lo[i],lo[j],hi[j],hi[i],dir,col,d,code);
+ }
+}
 void masonry(){
  if(!used)return;
  if(!shadowPass)memset(cuts,0,sizeof cuts);
@@ -110,8 +142,9 @@ void masonry(){
    if(d<125&&obscuresShip({x+.5f,y+.5f,z+.5f}))continue;
    V p={x,y,float(z)},q=p+U0;
    V col=material(m,i,j,z);
-   if(!c.get(z+1))panel(q,q+E,q+E+N,q+N,U0,col,d,m);
-   if(!c.get(z-1))panel(p,p+N,p+N+E,p+E,U0*(-1),col,d,m);
+   if(m>=64){cutPiece(p,m,col,d);continue;}
+   if(!c.get(z+1)||formOf(c.get(z+1))>=8)panel(q,q+E,q+E+N,q+N,U0,col,d,m);
+   if(!c.get(z-1)||(c.get(z-1)>=64&&formOf(c.get(z-1))<8))panel(p,p+N,p+N+E,p+E,U0*(-1),col,d,m);
   }
   for(int k=0;k<4;k++){
    int dx=k==0?1:k==1?-1:0,dy=k==2?1:k==3?-1:0;
@@ -122,7 +155,8 @@ void masonry(){
    int start=mn(c.lo,adj?adj->lo:level)-1;
    for(int z=start;z<mx(c.top,level);z++){
     int m=c.get(z),other=adj?adj->get(z):z<level?6:0;
-    if(adj?(!m||other):(bool(m)==bool(other)))continue;
+    if(m>=64)continue;
+    if(adj?(!m||(other&&other<64)):(bool(m)==bool(other)))continue;
     if(d<125&&obscuresShip({x+.5f,y+.5f,z+.5f}))continue;
     V p=edge+V{0,0,float(z)};
     V tint=material(m?m:other,i,j,z);

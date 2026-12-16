@@ -3,7 +3,7 @@
 const fieldcraft=(()=>{
  const bagKey='perigee.pack.v1',fires=new Map(),scars=new Map()
  let m,c,logs=0,torch=false,tree=null,action=null,swing=null,near=null
- let spot=null,owed=0,player,clock=0,night=false,lastDisplay='',lastHint=''
+ let heldAxe=false,lockKey=null,impact=-100,spot=null,owed=0,player,clock=0,night=false,lastDisplay='',lastHint=''
  try{
   const bag=JSON.parse(localStorage.getItem(bagKey))
   if(bag&&Number.isSafeInteger(bag.logs)&&bag.logs>=0)logs=bag.logs
@@ -23,7 +23,7 @@ const fieldcraft=(()=>{
  $('hud').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Face a nearby tree and click or press X for each swing. Split logs go straight into your pack.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>V</kbd></button><p id="siteText"></p><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Logs collect after the trunk splits. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>V</kbd></button><p id="siteText"></p><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  function save(){
   // Award pending logs even when the page closes during the fall.
@@ -44,7 +44,7 @@ const fieldcraft=(()=>{
  }
  function travel(){
   logs+=owed;owed=0
-  near=spot=action=swing=tree=null;scars.clear()
+  heldAxe=false;lockKey=null;near=spot=action=swing=tree=null;scars.clear()
   if(pack.open)close()
  }
  function sound(freq,length,volume){
@@ -61,19 +61,33 @@ const fieldcraft=(()=>{
   tree={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166],f:c[167],d:c[168],need:3+Math.floor(c[164]/5),hits:scars.get(key)||0}
  }
  function chop(){
-  if(!m||!eligible()||panel||paused||!tree)return false
+  if(!m||!eligible()||panel||paused)return false
+  if(!tree){
+   if(!action)notify('Axe · Aim at a pine or woodland trunk within 3.2 m · G for built blocks')
+   return false
+  }
   if(swing)return true
-  if(tree.f<.55){notify('Face the trunk to chop');return false}
-  if(tree.d>3.05){notify('Step closer to the trunk');return false}
-  swing={key:tree.key,start:s.time,struck:false}
+  if(tree.f<.55){notify('Turn '+turnHint()+' toward the trunk');return false}
+  if(tree.d>3.2){notify('Step closer to the trunk');return false}
+  swing={key:tree.key,start:s.time,struck:false,tree:{...tree}}
   return true
  }
  function strike(x,y){
-  if(!tree||swing.key!==tree.key||tree.d>3.15||tree.f<.46)return
+  // Commit to the chosen trunk through the backswing. Do not steal
+  // the hit if the next frame sees a different trunk or a new yaw.
+  const target=swing.tree
+  if(Math.hypot(target.x-x,target.y-y)>3.45||!eligible()){
+   heldAxe=false;return notify('Swing missed · Move within 3.2 m')
+  }
+  if(!m.findTree(x,y,Math.atan2(target.x-x,target.y-y),c[21],+festive)||point(c[162],c[163])!==target.key){
+   heldAxe=false;return notify('Trunk blocked or already cut')
+  }
+  tree=target;impact=s.time
   const n=++tree.hits,fall=n>=tree.need
   sound(fall?176:327,fall?.59:.17,.25)
   const dir=Math.atan2(tree.y-y,tree.x-x)
   if(fall){
+   heldAxe=false;lockKey=null
    // Prefer a clear strip away from the pilot and nearby walls.
    let best=dir,reach=-1
    for(const delta of [0,.46,-.46,.91,-.91,1.31,-1.31]){
@@ -148,17 +162,27 @@ const fieldcraft=(()=>{
   $('torchText').textContent=torch?'Stow torch':'Light torch'
   $('waitFire').hidden=!near||joined
   $('waitFire').textContent=night?'Rest until morning':'Rest until nightfall'
-  $('campTime').textContent=clock+'  ·  '+(joined?'Your crew shares the same sun.':'One Earth day takes four minutes.')
+  $('campTime').textContent=clock+'  ·  '+(typeof skyTime!=='undefined'?'Local solar time · F7 for date and speed':'Earth turns in real time.')
   pack.showModal()
  }
  function key(k){
   if(!eligible()||panel)return false
-  if(k==='KeyX')return chop()
+  if(k==='KeyX'){
+   const started=chop()
+   if(started){heldAxe=true;lockKey=swing?.key}
+   return started
+  }
   if(k==='KeyT')toggle()
   else if(k==='KeyV')build()
   else if(k==='KeyZ')backpack()
   else return false
   return true
+ }
+ window.addEventListener('keyup',e=>{if(e.code==='KeyX')heldAxe=false})
+ window.addEventListener('blur',()=>heldAxe=false)
+ function turnHint(){
+  const [x,y]=alpine.local(s)
+  return (tree.x-x)*Math.cos(s.yaw)-(tree.y-y)*Math.sin(s.yaw)>0?'right':'left'
  }
  function hud(show){
   box.hidden=!show
@@ -167,11 +191,15 @@ const fieldcraft=(()=>{
   const text=logs+(logs===1?' log':' logs')
   if(lastDisplay!==text+clock+torch){
    $('packCount').textContent=text
-   $('sunClock').textContent=clock
+   $('sunClock').textContent=clock+' local'
    $('lightHand').setAttribute('aria-pressed',String(torch))
    lastDisplay=text+clock+torch
   }
-  const hint=tree?(tree.f<.55?'Face the tree':tree.d>3.05?'Step closer':(pad.using?'RT':'Click / X')+' · Chop')+'   '+tree.hits+' / '+tree.need:action?.mode===2?(s.time-action.start<1.46?'Timber!':'Splitting '+owed+' logs'):''
+  const ready=tree&&tree.f>=.55&&tree.d<=3.2
+  const hitText=clock&&s.time-impact<.32&&s.time>=impact
+  hit.dataset.state=hitText?'impact':ready?'ready':'aim'
+  const hint=action?.mode===2?(s.time-action.start<1.46?'Timber!':'Splitting '+owed+' logs'):tree?
+   (tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+tree.hits+'/'+tree.need:''
   if(!hint)hit.hidden=true
   if(lastHint!==hint){
    lastHint=hint
@@ -186,7 +214,12 @@ const fieldcraft=(()=>{
   clock=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
   night=p.sun[2]<-.04
   locate(x,y);scan(x,y)
+  if(!on||panel||paused)heldAxe=false
   if(!on)swing=null
+  if(!swing&&heldAxe){
+   if(tree?.key===lockKey&&tree.f>=.55&&tree.d<=3.2)chop()
+   else heldAxe=false
+  }
   if(swing){
    const t=s.time-swing.start
    if(t>=.218&&!swing.struck){swing.struck=true;strike(x,y)}
@@ -213,7 +246,8 @@ const fieldcraft=(()=>{
  $('packTorch').onclick=()=>{close();toggle()}
  $('waitFire').onclick=()=>{
   if(!near||joined)return
-  campTimeShift+=10*(((night?9:21)-daylight(s).hour+24)%24)
+  if(typeof skyTime!=='undefined')skyTime.rest(s,night?9:21)
+  else campTimeShift+=3600*(((night?9:21)-daylight(s).hour+24)%24)
   close()
  }
  $('shutBag').onclick=close

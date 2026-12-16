@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
@@ -35,3 +36,21 @@ from(0,-75,29);fly(s,16,{});assert(s.landed&&Math.abs(local(s)[1]+75)<.001);pris
 from(0,-100,40);for(let i=-74;i<=74;i+=2)for(let j=-74;j<=74;j+=2)m.edit(i,j-100,8,3)
 fly(s,.25,{});assert(!s.landed&&!s.auto&&s.h===40&&s.notice.includes('Cannot land'));pristine()
 console.log('Protected climbs, orbit, edited paths, clear and obstructed landings and no valid site passed.')
+
+// Revisit the four locations where v20 aborted at 140 m, independently
+// of any change to the ascent or braking trajectory.
+const coast=execFileSync('python3',['-c',`from PIL import Image
+import sys
+for n in ['earth-land','basin-land']:sys.stdout.buffer.write(Image.open('public/'+n+'.png').convert('RGB').getchannel('R').tobytes())`],{maxBuffer:5e6})
+new Uint8Array(m.memory.buffer,m.coast(),coast.length).set(coast);m.enableCoast()
+for(let [x,y] of [[1015241.2976651463, 838076.2535523566], [1258795.2621632991, 261348.1128942468], [1250303.5417802474, -49271.634366492384], [-1199154.849211695, 525256.2336178361]]){
+ for(const precision of [false,true]){
+ reset();setGeo(s,HOME_LAT+y/6371000,HOME_LON+x/(6371000*Math.cos(HOME_LAT)),0,139.99)
+ s.landed=false;s.auto=true;s.fast=!precision;s.precision=precision
+ fly(s,1/30,{})
+ assert.match(s.notice,/Steep terrain.*Clear pad/)
+ assert(s.landingPlan.distance>0&&s.landingPlan.distance<=1600)
+ fly(s,60,{});assert(s.landed&&forge.landingClear(s));pristine()
+ }
+}
+console.log('All four v20 steep terrain aborts diverted and landed safely')

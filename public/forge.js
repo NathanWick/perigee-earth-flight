@@ -25,7 +25,7 @@ const forge=(()=>{
   }
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
-   if(op[4]>=50){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
+   if(op[4]>=50&&op[4]<=52){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
    else m.edit(...op.slice(1))
   }
   rendered=list
@@ -77,12 +77,12 @@ const forge=(()=>{
  }
  function undo(impactOnly=false){
   hold=null
-  const op=rendered.findLast(e=>e[4]<50&&(!shared||owned.has(e[0])))
-  if(!op||impactOnly===true&&!(op[4]>=40))return notify('No recent impacts to undo')
+  const op=rendered.findLast(e=>(e[4]<50||e[4]>=64)&&(!shared||owned.has(e[0])))
+  if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   dust=[];flash=null
   if(shared)submit([uuid(),op[0]])
   else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
-  notify(op[4]>=40?'Impact undone':op[4]===8?'Blast undone':'Edit undone')
+  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':'Edit undone')
  }
  function offset(q){
   if(!m||q.body!==0)return 0
@@ -176,6 +176,34 @@ const forge=(()=>{
   }
   ctx.restore()
  }
+ // Packed forms retain the original one-byte cell, one-metre footprint
+ // and one journal operation. Match the exact half space used by masonry.
+ const forms=['Block','¼ slab','½ slab','¾ slab','Slope','Inverted slope']
+ const form=k=>k<64?0:1+(k-64)%12,base=k=>k<64?k:1+Math.floor((k-64)/12)
+ const piece=(mat,shape)=>shape?64+(mat-1)*12+shape-1:mat
+ let shape=0,facing=0
+ const chosen=()=>shape<4?shape:(shape===4?4:8)+facing
+ const labelOf=k=>form(k)<4?forms[form(k)]:forms[form(k)<8?4:5]
+ function formPanel(){
+  $('shapes').hidden=shaping()||tool===5
+  $('shapeSelect').value=String(shape)
+  $('shapeTurn').hidden=shape<4
+  $('shapeTurn').textContent='Rise '+['east','north','west','south'][facing]+' · T'
+  $('shapeHelp').textContent=shape===0?'V · Shape':'Shift · Adjacent'
+ }
+ function rotate(){facing=(facing+1)%4;formPanel()}
+ $('shapeSelect').onchange=e=>{shape=Number(e.target.value);formPanel();e.target.blur?.()}
+ $('shapeTurn').onclick=rotate
+ function design(a){
+  const value=m.solidAt(...a.hit),old=form(value),mat=ids[tool],f=chosen()
+  if(mat===8)return [a.hit,8]
+  if(old&&base(value)===mat&&f&&!(typeof keys!=='undefined'&&(keys.ShiftLeft||keys.ShiftRight))){
+   if(f<4&&old<4&&old+f<=4)
+    return [a.hit,piece(mat,old+f===4?0:old+f)]
+   if(old>=4&&f>=4&&Math.abs(old-f)===4)return [a.hit,mat]
+  }
+  return [a.add,piece(mat,f)]
+ }
  function target(p){
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
   const dir=p.basis[2],pos=[x+1e-5,y+1e-5,z],cell=pos.map(Math.floor)
@@ -186,7 +214,21 @@ const forge=(()=>{
    if(d>22)return null
    const add=cell.slice()
    cell[a]+=step[a];next[a]+=delta[a]
-   if(m.solidAt(...cell))return {hit:cell,add,d,axis:a,side:step[a]}
+   const value=m.solidAt(...cell)
+   if(!value)continue
+   if(value<64)return {hit:cell,add,d,axis:a,side:step[a]}
+   const f=form(value),end=Math.min(22,...next)
+   const plane=t=>{
+    const u=pos[0]+dir[0]*t-cell[0],v=pos[1]+dir[1]*t-cell[1]
+    const z=pos[2]+dir[2]*t-cell[2],top=f<4?f*.25:[u,v,1-u,1-v][f%4]
+    return f>=8?top-z:z-top
+   }
+   const near=plane(d),far=plane(end)
+   if(near<=1e-6)return {hit:cell,add,d,axis:a,side:step[a]}
+   if(far<=0){
+    const above=cell.slice();above[2]+=f>=8?-1:1
+    return {hit:cell,add:above,d:d+(end-d)*near/(near-far),axis:2,side:f>=8?1:-1}
+   }
   }
   return null
  }
@@ -229,16 +271,34 @@ const forge=(()=>{
   if(q.body!==0)return true
   return !!m&&!!m.clearSpan(...alpine.local(q),q.yaw,low,high)
  }
+ function landingClear(q){
+  return padClear(q)&&!m.treeSpan(...alpine.local(q),q.yaw)
+ }
  function landingSite(q){
-  if(padClear(q))return q
-  // Fly across at a safe height, never slide sideways into a building.
-  if(!padClear(q,q.h))return null
-  for(let r=4;r<=64;r+=4){
-   const steps=Math.ceil(2*Math.PI*r/4)
+  q.obstacle=null
+  if(landingClear(q))return q
+  const [i,j,z,t]=new Int32Array(m.memory.buffer,m.contactCell(),4)
+  const [x,y]=alpine.local(q)
+  const label=t===-1?'Steep terrain':t===-2?'Ground cut':t===-3?'Tree':'Structure'
+  const dist=Math.round(Math.hypot(i+.5-x,j+.5-y))
+  const reason=q.obstacle={label,dist,range:0}
+  if(q.h<110&&!padClear(q,q.h)){
+   reason.above=true
+   const [a,b,c,k]=new Int32Array(m.memory.buffer,m.contactCell(),4)
+   reason.label=k>0?'Structure above':'Terrain beside hull'
+   reason.dist=Math.round(Math.hypot(a+.5-x,b+.5-y,Math.max(0,c-alpine.height(q)-q.h)))
+   return null
+  }
+  // Dense search in town. On mountains the nearest safe terrace may be
+  // across the valley. Keep a local request local and a bounded scan in orbit.
+  const limit=t>0||t===-2?64:q.precision&&q.h<110?256:1600
+  reason.range=limit
+  for(let r=4;r<=limit;r+=r<64?4:r<256?16:48){
+   const steps=Math.min(96,Math.ceil(TAU*r/(r<=64?4:11)))
    for(let j=0;j<steps;j++){
-    const a=q.yaw+j*2*Math.PI/steps
+    const a=q.yaw+j*TAU/steps+r*.07
     const test={...q};displace(test,r*Math.sin(a),r*Math.cos(a))
-    if(padClear(test))return test
+    if(landingClear(test))return test
    }
   }
   return null
@@ -264,8 +324,9 @@ const forge=(()=>{
   }
   const a=target(view(s))
   if(!a){hold=null;return notify('Aim at a surface within 22 m')}
-  const k=dig?0:ids[tool]
-  const [x,y,z]=k===0||k===8?a.hit:a.add,[px,py]=alpine.local(s)
+  const [cell,k]=dig?[a.hit,0]:design(a)
+  const [x,y,z]=cell,[px,py]=alpine.local(s)
+  if(cell!==a.hit&&k&&k!==8&&m.solidAt(x,y,z)){hold=null;return notify('Cell occupied · Match the slab material or fit the opposite slope')}
   const feet=alpine.height(s)+s.jump
   if(k>0&&k!==8&&px>x-.22&&px<x+1.22&&py>y-.22&&py<y+1.22&&feet<z+1&&feet+1.8>z){
    hold=null;return notify('Step back to build here')
@@ -308,6 +369,21 @@ const forge=(()=>{
  }
  function outline(p,a){
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+  const [cell,code]=design(a)
+  if(tool!==5&&(code>=64||cell===a.hit)){
+   const f=form(code),lo=[],hi=[]
+   for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+    const cut=f<4?f/4:[u,v,1-u,1-v][f%4]
+    const pt=h=>pointInView(p,cell[0]+u-x,cell[1]+v-y,cell[2]+h-z)
+    lo.push(pt(f>=8?cut:0));hi.push(pt(!f||f>=8?1:cut))
+   }
+   ctx.save();ctx.lineWidth=dpr*1.65;ctx.strokeStyle='#a4ffec';ctx.fillStyle='#76ffe024'
+   for(const poly of [lo,hi,...lo.map((v,i)=>[v,lo[(i+1)%4],hi[(i+1)%4],hi[i]])]){
+    if(!poly.every(Boolean))continue
+    ctx.beginPath();for(const v of poly)ctx.lineTo(...v);ctx.closePath();ctx.stroke();ctx.fill()
+   }
+   ctx.restore();return
+  }
   const [i,j,k]=a.hit,pts=[]
   for(let n=0;n<8;n++)pts.push(pointInView(p,i+(n&1)-x,j+((n>>1)&1)-y,k+((n>>2)&1)-z))
   const color=tool===5?'#ff954b':'#98f6ff'
@@ -338,6 +414,7 @@ const forge=(()=>{
    buttons[i].setAttribute('aria-pressed',String(i===tool))
   }
   for(let i=0;i<3;i++)$('toolTabs').children[i].setAttribute('aria-pressed',String(i===group))
+  formPanel()
   $('brushSize').hidden=!shaping()
   $('applyEdit').firstChild.nodeValue=shaping()?names[tool]+' ':tool===5?'Blast ':'Place '
   $('dig').firstChild.nodeValue=shaping()?'Lower ':'Dig '
@@ -373,7 +450,9 @@ const forge=(()=>{
    select(n>=7?n+5:(group===1?6:0)+n-1);return true
   }
   if(!enabled)return false
-  if(k==='KeyZ')undo()
+  if(k==='KeyV'&&!shaping()&&tool!==5){shape=(shape+1)%forms.length;formPanel()}
+  else if(k==='KeyT'&&!shaping())rotate()
+  else if(k==='KeyZ')undo()
   else if(k==='KeyQ')select(last[(group+1)%3])
   else if(shaping()&&['BracketLeft','Minus','BracketRight','Equal'].includes(k))resize(k==='BracketLeft'||k==='Minus'?-1:1)
   else if(k==='KeyR'||k==='KeyX')begin(k==='KeyX',k)
@@ -406,7 +485,8 @@ const forge=(()=>{
   if(aim)shaping()?groundOutline(p,aim):outline(p,aim)
   ctx.save();ctx.fillStyle='#fff';ctx.strokeStyle='#082033a0';ctx.lineWidth=dpr*2;ctx.beginPath()
   ctx.arc(W/2,H/2,2.6*dpr,0,TAU);ctx.stroke();ctx.fill();ctx.restore()
-  const under=aim&&!shaping()?names[ids.indexOf(m.solidAt(...aim.hit))]||'Ground':''
+  const item=aim&&!shaping()?m.solidAt(...aim.hit):0
+  const under=(names[ids.indexOf(base(item))]||'Ground')+(item>=64?' '+labelOf(item):'')
   const label=shaping()?(aim?names[tool]+' · '+(m.terrainLevel(...aim.hit)).toFixed(1)+' m':'Aim at open ground'):aim?under+' · '+aim.d.toFixed(1)+' m'+(tool===5?' · 5 m blast':''):'Aim closer · 22 m max'
   const status=!memoryOK?'Session only':shared?(pending.length?'Saving…':more?'Syncing…':joined?'Crew saved':'Connecting…'):'Local save'
   if($('targetInfo').textContent!==label)$('targetInfo').textContent=label
@@ -432,6 +512,6 @@ const forge=(()=>{
  window.addEventListener('pointerup',()=>hold=null)
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
- canvas.addEventListener('wheel',e=>{if(enabled){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
+ canvas.addEventListener('wheel',e=>{if(enabled&&e.shiftKey){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
+ return {campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

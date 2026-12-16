@@ -811,7 +811,13 @@ V skyAt(float x,float y){
  V sky=mix(rgb(0xf5fbff),rgb(0x1876c0),sm(-.12f,.65f,t));
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
  float u=d.x*1.82f/t+X*.0005f-T*.006f,v=d.y*1.82f/t+Y*.0005f-T*.003f;
- float density=noise(u,v)*.54f+noise(u*2.17f,v*2.17f)*.28f+noise(u*5,v*5)*.13f+noise(u*11,v*11)*.065f;
+ float banks=noise(u*.41f+13,v*.29f-19);
+ float skew=noise(.37f*v+.08f*u,.51f*u)-.5f;
+ float a=.87f*u+.49f*v+1.7f*skew,b=.87f*v-.49f*u+1.48f*banks;
+ float density=noise(a,b)*.43f+noise(u*2.17f,v*2.17f)*.22f+noise(a*4.13f,b*3.63f)*.115f
+              +noise(u*10.2f,v*12.1f)*.06f+banks*.19f;
+ float veil=sm(.54f,.85f,noise(a*.8f+T*.002f,b*4.9f))*sm(.22f,.66f,t)*.24f;
+ sky=mix(sky,rgb(0xe0ebff),veil);
  density+=cloud*.55f;
  float alpha=sm(.48f,.66f,density)*sm(.02f,.27f,t);
  sky=mix(sky,mix(rgb(0xfffdf1),rgb(0x9bb3c7),sm(.6f,.88f,density)),alpha);

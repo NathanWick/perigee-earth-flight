@@ -107,7 +107,7 @@ void salmon(float x,float y,float a,float phase,U id){
  rod(p,pos(.42f,0,0),.105f,.035f,rgb(0x627872),5);
  face(pos(-.32f,0,0),pos(-.59f,0,.17f),pos(-.59f,0,-.17f),pack(rgb(0x844133)));
 }
-// A game day is four minutes. Time of day controls the length of each
+// Local sunlight controls the length of each
 // excursion. Each family keeps a shared pace and individual feeding pauses.
 struct Routine{V center;float travel,rest,eat,heading;int action;};
 Routine route(int t,Site p,float time){
@@ -146,6 +146,32 @@ API(scout) void scout(int t,float time){
  params[159]=x;params[160]=y;
  params[161]=flies(t)?mix(shelters::perch(t)+.18f,t==10?13.7f:sizeOf(t)>.36f?3.7f:1.12f,1-r.rest):0;
 }
+// The route planner can change its mind when a path meets a column or
+// a player approaches. Ease a persistent world-space pose toward the new
+// goal. Never use the viewer's yaw or velocity as a position offset.
+struct Track { U key; float x,y,yaw,stamp,phase; };
+Track history[4096];
+void followPath(U key,float &x,float &y,float &yaw,float &phase,float travel,float speed){
+ U slot=hash(key)&4095;
+ for(U j=0;j<8;j++){
+  U i=(hash(key)+j)&4095;
+  if(history[i].key==key){slot=i;break;}
+  if(history[i].stamp<history[slot].stamp)slot=i;
+ }
+ auto &o=history[slot];
+ float dt=T-o.stamp,dx=x-o.x,dy=y-o.y,d2=dx*dx+dy*dy;
+ if(o.key!=key||dt<0||dt>.65f||d2>625)o={key,x,y,yaw,T,rand1(key)*TAU};
+ else if(dt>.00001f){
+  float d=root(d2),w=mn(dt*11/(1+dt*11),speed*dt/mx(.001f,d));
+  float a=o.x+w*dx,b=o.y+w*dy;
+  if(!modified(fl(a),fl(b))){o.x=a;o.y=b;}
+  float delta=yaw-o.yaw;
+  o.yaw+=(delta-TAU*fl(.5f+delta/TAU))*mn(.95f,dt*6);
+  o.phase+=mn(dt*5,d*w*1.44f)+dt*(.09f+.16f*travel);
+  o.stamp=T;
+ }
+ x=o.x;y=o.y;yaw=o.yaw;phase=o.phase;
+}
 void colony(int t,Site p,bool primary){
  float d2=sq(X-p.x)+sq(Y-p.y);
  if(d2>sq(114+all[t].radius))return;
@@ -169,7 +195,10 @@ void colony(int t,Site p,bool primary){
    Routine left=entry.id==p.id&&entry.t==t&&ab(entry.from+span-sampleTime)<.0001f?entry.right:route(t,p,sampleTime);
    entry={p.id,t,sampleTime,left,route(t,p,sampleTime+span)};
   }
-  r=entry.left;r.center=mix(r.center,entry.right.center,sat((now-sampleTime)/span));
+  float u=sat((now-sampleTime)/span);
+  r=entry.left;r.center=mix(r.center,entry.right.center,u);
+  r.rest=mix(r.rest,entry.right.rest,u);r.eat=mix(r.eat,entry.right.eat,u);
+  r.heading=mix(r.heading,entry.right.heading,u);
  }else r=route(t,p,now);
  float spread=mx(.28f,mn(2.8f,k*1.55f))*(water?.67f:1);
  float influence=0;
@@ -191,7 +220,7 @@ void colony(int t,Site p,bool primary){
   float birth=rand1(id+5),age=now/660+birth;age-=fl(age);
   bool young=i>0&&!water&&!air&&k>.45f&&age<.25f;
   float size=k*(i?.85f+.19f*rand1(id):1)*(young?.55f+.45f*sm(0,.25f,age):1);
-  float phase=sampleTime*(.78f+rand1(id+1)*.21f)+birth*TAU;
+  float phase=now*(.78f+rand1(id+1)*.21f)+birth*TAU;
   float a0=rand1(p.id+401)*TAU;
   float spreadAngle=i*2.39996f+a0+(1-r.rest)*.28f*sin1(phase*.39f);
   float radius=spread*root(i+.14f)*(young?.6f:1)*mix(1.21f,.77f,r.rest);
@@ -227,6 +256,7 @@ void colony(int t,Site p,bool primary){
   }
   if(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y)))continue;
   if(i&&alarm==0&&r.rest>.75f)facing=spreadAngle;
+  if(!air&&!water)followPath(bonds::key(id,t),x,y,facing,phase,motion,6+mn(6,k*4));
   if(!tracked&&count>CAP-50000)break;
   float d=root(sq(x-X)+sq(y-Y));
   float perch=shelters::perch(t);
@@ -245,7 +275,7 @@ void colony(int t,Site p,bool primary){
   resting=r.rest*(1-alarm);feeding=r.eat*(1-alarm);
   loft=air?flight:-1;
   crowdLOD=d>33||count>540000?2:d>17?1:0;
-  if(!air&&!water)phase=mix(phase,rand1(id+17)*TAU+.05f*sin1(phase),resting);
+  // Do not scale an unbounded phase by a fluctuating rest weight.
   size*=sm(91,63,d);
   if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
   else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);

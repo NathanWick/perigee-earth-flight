@@ -157,11 +157,8 @@ const animalMotion=(()=>{
   const speed=walked/Math.max(.001,dt)
   p.motion+=(Math.min(1,speed/1.18)-p.motion)*(1-Math.exp(-dt*9))
   // Distance, not the player's stride clock, drives the feet.
-  p.phaseDebt+=dt*.24+Math.min(dt*5.3,walked*1.85/Math.max(.6,p.scale))
-  p.animDebt+=dt
-  if(!far||p.animDebt>=1/15){
-   p.phase+=p.phaseDebt;p.phaseDebt=p.animDebt=0
-  }
+  // Interpolate the stride between sparse behavior decisions.
+  p.phase+=dt*.24+Math.min(dt*5.3,walked*1.85/Math.max(.6,p.scale))
  }
  return {init,move:advance,animate}
 })()
@@ -222,7 +219,8 @@ const herd=(()=>{
    if(call&&call!==p.whistle){
     ;[p.meetX,p.meetY]=place(call.x,call.y,call.angle+wrap(p.angle+offset)*.405,Math.sqrt(32+i*.97))
    }
-   const walked=animalMotion.move(p,s.time,x,y,dt,call,free)
+   const prevX=p.x,prevY=p.y
+   animalMotion.move(p,s.time,x,y,dt,call,free)
    // Local separation. Only check nearby animals, even with 500 followers.
    const col=Math.floor(p.x/1.7),row=Math.floor(p.y/1.7)
    let ax=0,ay=0
@@ -250,7 +248,7 @@ const herd=(()=>{
    }
    const cell=Math.floor(p.x/1.7)+65536*Math.floor(p.y/1.7)
    p.next=grid.get(cell);grid.set(cell,p)
-   animalMotion.animate(p,dt,walked,(rx*rx+ry*ry)>256)
+   animalMotion.animate(p,dt,Math.hypot(p.x-prevX,p.y-prevY),(rx*rx+ry*ry)>256)
    push(p,-1)
   }
  }

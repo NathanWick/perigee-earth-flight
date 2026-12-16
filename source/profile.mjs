@@ -34,7 +34,10 @@ game=run()
 const pct=(a,f)=>a.slice().sort((a,b)=>a-b)[Math.floor(f*a.length)]
 const mean=a=>a.reduce((a,b)=>a+b,0)/a.length
 const round=n=>+n.toFixed(2)
+const motion=process.argv[2]==='motion'
 const scene=(i,mode,n,frames=60)=>{
+ let last=new Map(),total=0,maxStep=0,largestTurn=0,spikes=0
+ const seen=new Set()
  game.q=game.reservePoint(i);game.herd.set(n,-1)
  const q=game.q,ms=[],cpu=[],herd=[],tris=[],upload=[],terrain=[]
  c[134]=i?3:1;c[132]=+!i;c[144]=Number(process.env.QUALITY||0);c[145]=Number(process.env.TEST||0)
@@ -48,11 +51,31 @@ const scene=(i,mode,n,frames=60)=>{
   const h=perf.now();game.companions.prepare(p,c,[]);const u=perf.now()
   m.render(1280,720,1,hull.length/16)
   const end=perf.now(),diff=process.cpuUsage(before)
+  if(motion){
+   const current=new Map(),buffer=m.itemBuffer()
+   for(let k=0;k<m.itemCount();k++){
+    const ptr=buffer+k*32,[id,type]=new Uint32Array(m.memory.buffer,ptr,2)
+    if(type>9&&(type<13||type>16))continue // woodland and savanna land animals
+    const [u,v,,a]=new Float32Array(m.memory.buffer,ptr+8,4)
+    current.set(id,[u,v,a])
+    if(j<0||!last.has(id))continue
+    const [x0,y0,b]=last.get(id),step=Math.hypot(u-x0,v-y0)
+    assert(Number.isFinite(step+a));total++;seen.add(id)
+    if(step>.25)spikes++
+    maxStep=Math.max(maxStep,step)
+    largestTurn=Math.max(largestTurn,Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b))))
+   }
+   last=current
+  }
   if(j>=0){ms.push(end-t);cpu.push((diff.user+diff.system)/1000);herd.push(u-h);tris.push(m.triangles());terrain.push((m.last()-m.first())/3);upload.push((m.triangles()*3-(m.reused?.()||0))*16)}
+ }
+ if(motion){
+  console.log({animals:seen.size,total,spikes,maxStep,largestTurn})
+  if(process.argv.includes('--verify'))assert(total>100&&spikes===0)
  }
  console.log(JSON.stringify({i,mode,n,median:round(pct(ms,.5)),p95:round(pct(ms,.95)),cpu:round(mean(cpu)),herdJS:round(mean(herd)),tris:Math.round(mean(tris)),terrain:Math.round(mean(terrain)),meshMB:round(mean(upload)/1e6),wasmMB:round(m.memory.buffer.byteLength/1e6),heapMB:round(process.memoryUsage().heapUsed/1e6)}))
 }
-if(process.argv[2]==='pets'){
+if(motion){scene(0,'walk',300,300);scene(3,'walk',500,300)}else if(process.argv[2]==='pets'){
  game.q=game.reservePoint(0);game.herd.set(0,-1)
  let min=1e9,elk=1e9,pair=1e9,overlap=0
  for(let j=0;j<720;j++){

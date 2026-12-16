@@ -69,7 +69,7 @@ const flightDeck=(()=>{
   q.landingPlan=q.departure=null;q.auto=q.fast=q.precision=q.launch=q.coast=false
   q.riseTo=q.v=q.bank=q.pitch=q.turnPulse=q.thrust=0;q.vel=[0,0,0]
   q.homing=null
-  if(typeof notify==='function')notify(message)
+  if(typeof notify==='function')notify(message,'warning')
   return false
  }
  function launchClear(q){
@@ -88,17 +88,21 @@ const flightDeck=(()=>{
  function safeLand(q,dt){
   if(!q.landingPlan){
    const dest=forge.landingSite(q)
-   if(!dest)return hold(q,'Cannot land safely · Clear the overhead path or move beyond 64 m and retry')
+   const reason=q.obstacle
+   if(!dest){
+    const why=reason.above?'Move into open air and press L':('No clear pad within '+reason.range+' m · Y for Home or move and press L')
+    return hold(q,'Cannot land · '+reason.label+' '+reason.dist+' m from center · '+why)
+   }
    const distance=surfaceDelta(q,dest.lat,dest.lon)[2]
    const detour=distance>.1
    q.landingPlan={rev:forge.revision(),lat:q.lat,lon:q.lon,toLat:dest.lat,toLon:dest.lon,yaw:q.yaw,
-    h:q.h,t:0,high:detour?Math.max(112,q.h):q.h,climb:detour?Math.max(0,112-q.h)/30:0,travel:detour?1+distance/14:0}
+    h:q.h,t:0,high:detour?Math.max(112,q.h):q.h,climb:detour?Math.max(0,112-q.h)/30:0,distance,travel:detour?1+Math.min(14,distance/14):0}
    q.v=q.bank=q.pitch=q.turnPulse=q.thrust=0;q.vel=[0,0,0];q.precision=true;q.levelFlight=true
-   notify(detour?'Obstruction below · Landing '+Math.round(distance)+' m away':'Landing in place · Path clear')
+   notify(detour?reason.label+' '+reason.dist+' m from center · Clear pad '+Math.round(distance)+' m away · L cancels':'Landing in place · Path clear','approach')
   }
   const a=q.landingPlan
   if(a.rev!==forge.revision()){
-   if(!forge.padClear({...q,lat:a.toLat,lon:a.toLon})||!forge.padClear(q,q.h))
+   if(!forge.landingClear({...q,lat:a.toLat,lon:a.toLon})||!forge.padClear(q,q.h))
     return hold(q,'Landing stopped · Path changed, hovering. Press L to retry')
    a.rev=forge.revision()
   }
@@ -128,6 +132,7 @@ const flightDeck=(()=>{
  function returnHome(q,emergency=false){
   if(q.trip||q.walk||q.homing)return
   if(q.body!==0&&!depart(q,0))return
+  if(typeof clearNotice==='function')clearNotice()
   q.landed=q.coast=q.auto=q.fast=q.launch=q.precision=false
   q.orbitYaw=q.orbitPitch=q.lookTilt=q.riseTo=0
   q.departure=q.landingPlan=null;q.homing={emergency}
@@ -150,8 +155,9 @@ const flightDeck=(()=>{
    const lon=Math.atan2(Math.sin(dest.lon-q.lon),Math.cos(dest.lon-q.lon))
    const turn=Math.atan2(Math.sin(dest.yaw-q.yaw),Math.cos(dest.yaw-q.yaw))
    const high=Math.max(q.h,Math.min(500000,112+.13*distance))
+   route.distance=distance
    Object.assign(route,{dest,t:0,h:q.h,lat:q.lat,lon:q.lon,delta:lon,yaw:q.yaw,turn,high,
-    climb:high>q.h+1?1.9:0,travel:Math.min(7,1.3+Math.log1p(distance)*.32),land:3.3+Math.log1p(high/150)*.55})
+    climb:high>q.h?2+Math.log1p((high-q.h)/300)*.42:0,travel:Math.min(8,1.8+Math.log1p(distance)*.38),land:4+Math.log1p(high/150)*.84})
   }
   if(route.rev!==forge.revision()){
    if(!forge.padClear(route.dest)||!forge.padClear(q,q.h))return hold(q,'Home approach blocked · Hovering')
@@ -159,11 +165,15 @@ const flightDeck=(()=>{
   }
   route.t+=dt
   const {dest,t,h,lat,lon,delta,yaw,turn,high,climb,travel,land}=route
-  const u=smooth(climb,climb+travel,t)
-  const down=smooth(climb+travel,climb+travel+land,t)
-  const up=climb?smooth(0,climb,t):1
-  const z=mix(h,high,up)
-  const alt=down?10*Math.expm1(Math.log1p(high/10)*(1-down)):z
+  const ease=x=>{x=sat(x);return x*x*x*(10+x*(6*x-15))}
+  const u=ease((t-climb)/travel),down=ease((t-climb-travel)/land)
+  const up=climb?ease(t/climb):1
+  // Bounded acceleration at both joins. Blend the high arc into a slow
+  // flare, without the logarithmic dive's initial altitude collapse.
+  const fall=1-down
+  const alt=down?high*fall*mix(1,fall,smooth(120,4000,high)):mix(h,high,up)
+  route.stage=t<climb?'CLIMB':t<climb+travel?'TRANSIT':alt>55?'DESCENT':'TOUCHDOWN'
+  route.left=Math.ceil(Math.max(0,climb+travel+land-t))
   const old=q.pos
   setGeo(q,mix(lat,dest.lat,u),lon+delta*u,yaw+turn*u,alt)
   q.vel=mul(add(q.pos,old,-1),1/dt);q.v=length3(q.vel)
@@ -222,7 +232,7 @@ const flightDeck=(()=>{
   if(route&&!s.trip){
    $('zone').textContent='Returning'
    $('auto').hidden=$('climb').hidden=true
-   $('route').textContent='PINECREST  ·  '+Math.floor((route.progress||0)*100)+'%'
+   $('route').textContent='HOME · '+(route.stage||'PLANNING')+' · '+Math.floor((route.progress||0)*100)+'%'+(route.left?' · '+route.left+'s':'')
   }else $('auto').hidden=false
   if(panel==='hangar')refresh()
  }

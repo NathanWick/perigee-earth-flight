@@ -35,7 +35,7 @@ void dining(int x,int y,int z,int n){
  }
  set(x+n/2,y,z+1,Light);
 }
-// Stepped slate gables, warm soffits, ridge caps and inset timber trusses.
+// Cut slate gables, warm soffits, ridge caps and inset timber trusses.
 void gable(int x,int y,int w,int d,int base,int roof,int wall,int high){
  for(int k=-w-2;k<=w+2;k++){
   int a=ab(k),rise=(w+2-a)*high/(w+2),z=base+rise;
@@ -49,9 +49,13 @@ void gable(int x,int y,int w,int d,int base,int roof,int wall,int high){
     }
    }
   }
-  tile(x+k,y-2,z,1,d+4,roof);
+  // The low edge of a rising course meets the previous course's top.
+  // Preserve the occupied cells and edit coordinates of the old village.
+  int outside=(w+1-a)*high/(w+2);
+  int cap=a&&rise>outside?piece(roof,k<0?4:6):roof;
+  tile(x+k,y-2,z,1,d+4,cap);
   if(a==0)tile(x+k,y-2,z+1,1,d+4,roof);
-  set(x+k,y-2,z-1,Oak);set(x+k,y-3,z,roof);
+  set(x+k,y-2,z-1,Oak);set(x+k,y-3,z,cap);
   if(a%3==0)set(x+k,y-2,z-1,Light);
   if(a<=w+1)set(x+k,y-1,z-1,Oak);
   if(a<=w&&a%3==0)set(x+k,y-1,base-1,Oak);

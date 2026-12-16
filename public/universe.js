@@ -25,7 +25,8 @@ function starVector(id){
 }
 function systemMembers(id){return id<100?[9,3,4,0,1,2,5,6,7,8]:[0,1,2,3].map(i=>starOf(id)+i)}
 function bodyVector(id,solar){
- if(solar&&id<10)return toBasis(originFrame,unit(add(orbitPosition(id,solar.days),solar.origin,-1)))
+ if(solar?.targets?.[id])return toBasis(originFrame,solar.targets[id])
+ if(solar?.origin&&id<10)return toBasis(originFrame,unit(add(orbitPosition(id,solar.days),solar.origin,-1)))
  if(kind(id)===9)return starVector(id)
  let [x,y,z]=[[.22,1,-.24],[.78,1,-.13],[.38,1,-.04],[-.9,1,-.33],[-.22,1,-.20],[1,.05,.14],[-1,-.9,.3],[.3,-1,.3],[.4,.5,.77]][id]||[[.74,1,-.12],[-.23,1,-.14],[-1,.8,.13]][id%4-1]
  return unit([x,y,z])
@@ -205,7 +206,7 @@ function mountView(q,inside,aspect){
  const base=manual?mix(inside?0:.155,.54,smooth(8000,500000,q.h)):.16
  let pitch=Math.max(-1.43,Math.min(1.44,angle+base+(q.orbitPitch||0)))
  const ground=q.body===0&&typeof alpine!=='undefined'?alpine.height(q):0
- const camera={...q,yaw:heading,bank:0}
+ const camera={...q,yaw:heading,bank:0,lens:inside?q.lens:1}
  const vertical=q.h+1.81
  const boom=Math.max(19/aspect,q.zoomDistance||28)*(1+.08*Math.max(0,q.thrust))
  let eye=vertical+1.35,delta

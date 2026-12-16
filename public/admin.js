@@ -32,7 +32,7 @@
  }
  function display(){
   const m=state.model
-  fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Last frame sample',$('renderer').textContent],['Update & draw (main thread)',state.mainMs?state.mainMs.toFixed(1)+' ms':'Measuring…']])
+  fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Last frame sample',$('renderer').textContent],['Recent median / p95',state.pacing||'Measuring…'],['Update & draw (main thread)',state.mainMs?state.mainMs.toFixed(1)+' ms':'Measuring…']])
   fill('modelReport',m?[
    [m.name,state.reason],['File',m.file+' · '+m.bytes+' B'],['Model',m.method],['Parameters',m.weights+' × float32'],['Outputs',m.outputs.join(', ')],
    ['Training source',m.source],['Fit / held out',m.train+' / '+m.validation+' poses'],

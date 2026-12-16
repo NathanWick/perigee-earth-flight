@@ -42,7 +42,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker('world.js?v=19')
+ worker=new Worker('world.js?v=21')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -130,7 +130,7 @@ function requestScene(){
  budget=mix(budget,target,target<budget?.96:.18)
  let factor=Math.min(1,Math.sqrt(budget/W/H))
  q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
- renderStart=performance.now();rendering=true;worker.postMessage(q)
+ renderStart=performance.now();rendering=true;worker.postMessage({...q,solar:undefined})
 }
 // Lens sprites are immutable. Scale their cached pixels rather than building
 // new radial gradients in the hot loop, especially on software-only devices.
@@ -290,10 +290,32 @@ function compass(){
  }
  ink.fillStyle='#83eaff';ink.beginPath();ink.moveTo(w*.5-4,52);ink.lineTo(w*.5,45);ink.lineTo(w*.5+4,52);ink.fill()
 }
-function notify(text){$('note').textContent=text;$('note').style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('note').style.opacity=0,2300)}
+let noticeState=null
+function clearNotice(){
+ clearTimeout(toastTimer);noticeState=null
+ $('note').style.opacity=0;$('note').textContent=''
+}
+function notify(text,type=''){
+ clearNotice()
+ const note=$('note')
+ if(type)$('lensValue').hidden=true
+ note.textContent=text;note.dataset.kind=type;note.style.opacity=1
+ if(type)noticeState={type,actor:s,walk:s.walk,home:!!s.homing,auto:s.auto,lat:s.lat,lon:s.lon,h:s.h}
+ toastTimer=setTimeout(clearNotice,type==='warning'?11000:type?4900:2900)
+}
+function checkNotice(){
+ const a=noticeState
+ if(a&&(a.actor!==s||a.walk!==s.walk||a.home!==!!s.homing||a.auto!==s.auto||s.trip||
+  a.type==='warning'&&(s.launch||Math.abs(s.h-a.h)>1||surfaceDelta(s,a.lat,a.lon)[2]>2)))clearNotice()
+}
 const decimal=new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}),integer=new Intl.NumberFormat('en-US',{maximumFractionDigits:0})
 function duration(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function displays(){
+ checkNotice()
+ if(typeof skyTime!=='undefined'){
+  const speed=Math.round(skyTime.speed*rate(s)*10)/10,stamp=new Date(skyTime.utc).toISOString().slice(11,16)+' UTC · '+(speed?speed+'×':'Hold')
+  if($('utcStamp').textContent!==stamp)$('utcStamp').textContent=stamp
+ }
  let m=s.h<1000
  $('height').textContent=m?(s.h>0&&s.h<15?decimal:integer).format(s.h):decimal.format(s.h/1000);$('hu').textContent=m?'m':'km'
  $('speed').textContent=(s.v>0&&s.v<10?decimal:integer).format(s.v)
@@ -308,8 +330,9 @@ function displays(){
  const coord=(v,a,b)=>Math.abs(v/RAD).toFixed(3)+'°'+(v>=0?a:b)
  const site=coord(s.lat,'N','S')+'  '+coord(s.lon,'E','W')
  const speed=rate(s)>1?' · '+rate(s).toFixed(rate(s)<10?1:0)+'×':''
- const phase=s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?'ENTRY':'DESCENT'
- $('route').textContent=s.landed?'LANDED  ·  '+site:s.launch?'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%':s.coast?'COASTING':s.auto?phase+'  '+duration(s.elapsed)+speed:s.v<.1?'HOVER':s.thrust>.7?'BOOST':''
+ const plan=s.landingPlan
+ const phase=plan&&plan.t<plan.climb?'CLEARING OBSTACLE':plan&&plan.t<plan.climb+plan.travel?'PAD · '+Math.round(surfaceDelta(s,plan.toLat,plan.toLon)[2])+' m':s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?'ENTRY':'DESCENT'
+ $('route').textContent=s.landed?'LANDED  ·  '+site:s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?'COASTING':s.auto?phase+'  '+duration(s.elapsed)+speed:s.v<.1?'HOVER':s.thrust>.7?'BOOST':''
  expeditionHUD()
 
 }
@@ -334,6 +357,15 @@ function recenter(){
  s.pitch=0;s.orbitYaw=s.orbitPitch=0
 }
 
+const recentFrames=new Float32Array(240)
+let sampleCount=0
+function samplePlay(interval){
+ if(!(interval>0&&interval<2500))return
+ recentFrames[sampleCount++%recentFrames.length]=interval
+ if(sampleCount%12!==0||typeof earthBoot==='undefined')return
+ const n=Math.min(sampleCount,recentFrames.length),times=recentFrames.slice(0,n).sort()
+ earthBoot.state.pacing=n+' frames · '+times[n>>1].toFixed(1)+' / '+times[Math.floor(n*.95)].toFixed(1)+' ms'
+}
 let lastHUD=0,windowStart=0,frameCount=0,workSum=0
 // Preserve short taps even when the software renderer is busy for the
 // entire press. Split the next step, never add extra simulation time.
@@ -347,6 +379,7 @@ function tick(t){
  const gamepad=pad.poll(t);pad.display()
  let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
  if(!paused){
+  samplePlay(dt*1000)
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   pad.mixInput(ctrl,gamepad)
   if(!s.walk&&!s.trip&&!s.homing){
@@ -355,12 +388,14 @@ function tick(t){
    if(s.landed)steerMount(s,ctrl.turn*dt*2.43,ctrl.pitch*dt*1.65)
    if(s.landed&&Math.hypot(joyX,joyY)>.1)flightKey('KeyW')
   }
+  const before=s.time,compressed=rate(s)>1,fullStep=dt
   if(flightTap&&flightTap.keys===keys&&!s.walk&&!s.landed&&!s.homing&&!s.trip){
    const pulse=Math.min(dt,flightTap.duration)
    fly(s,pulse,flightTap.ctrl);dt-=pulse
   }
   flightTap=null
   fly(s,dt,ctrl)
+  if(typeof skyTime!=='undefined')skyTime.update(Math.max(0,s.time-before),compressed||s.time-before>fullStep+.015)
   if(s.walk&&s.body===0){
    const [x,y]=alpine.local(s),alt=alpine.height(s)
    const step=Math.min(.12,dt)
@@ -471,10 +506,11 @@ function updateAudio(){
 }
 function menu(v,help=false){
  if(v&&document.pointerLockElement)document.exitPointerLock()
- paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=0;keys={};drag=null;updateAudio()
+ paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=workSum=0;keys={};drag=null;updateAudio()
  if(v){$('title').textContent=help?'Controls':s.walk?'Exploration paused':'Flight paused';$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
 function manual(){
+ if(noticeState)clearNotice()
  if(s.trip||s.walk||s.homing)return
  if(s.auto||s.launch||s.coast){
   s.pitch=Math.max(-1.3,Math.min(1.3,view(s).pitch-mix(firstPerson?0:.155,.54,smooth(8000,500000,s.h))))
@@ -544,6 +580,10 @@ window.onkeydown=e=>{
  if(['petName','speciesSearch'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started)return
  const k=e.code
+ if(!paused&&!panel&&['Equal','Minus','NumpadAdd','NumpadSubtract','Backslash'].includes(k)&&!(forge.enabled&&['Equal','Minus'].includes(k))){
+  lensZoom(k==='Backslash'?0:k==='Minus'||k==='NumpadSubtract'?1:-1)
+  e.preventDefault();return
+ }
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
@@ -573,10 +613,20 @@ window.onkeyup=e=>{
 window.onblur=()=>{keys={};drag=null;joyX=joyY=0;releaseSteering()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused)menu(true)})
 canvas.oncontextmenu=e=>{if(!s.walk)e.preventDefault()}
+function lensZoom(step){
+ const chase=!s.walk&&!s.trip&&!firstPerson
+ const old=chase?s.zoomDistance||28:s.lens||1
+ const next=step?Math.max(chase?18:.28,Math.min(chase?55:1.55,old*Math.exp(.125*step))):chase?28:1
+ if(chase)s.zoomDistance=next
+ else s.lens=next
+ const label=chase?'Chase · '+Math.round(next)+' m':'Zoom · '+(1/next).toFixed(2)+'×'
+ const readout=$('lensValue');readout.textContent=label
+ readout.hidden=!!noticeState;clearTimeout(lensZoom.timer);lensZoom.timer=setTimeout(()=>readout.hidden=true,1600)
+}
 canvas.addEventListener('wheel',e=>{
- if(paused||panel||s.trip||s.walk||firstPerson)return
+ if(paused||panel||e.ctrlKey||!e.deltaY||forge.enabled&&e.shiftKey)return
  e.preventDefault()
- s.zoomDistance=Math.max(18,Math.min(55,(s.zoomDistance||28)*Math.exp(.105*Math.sign(e.deltaY))))
+ lensZoom(Math.sign(e.deltaY))
 },{passive:false})
 // Relative motion lets a held right button steer through unlimited turns.
 // Embedded browsers without pointer lock still use ordinary captured drags.
@@ -607,7 +657,7 @@ canvas.onpointerdown=e=>{
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
  if(companions.pointer(e)||forge.pointer(e))return
- if(s.walk&&e.button===0&&fieldcraft.chop())e.preventDefault()
+ if(s.walk&&e.button===0&&fieldcraft.target&&fieldcraft.chop())e.preventDefault()
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}

@@ -74,7 +74,8 @@ const companions=(()=>{
    animalMotion.init(p,p.id,q.time,keep,spread*.54)
   }
   const call=q.time<recallUntil?rally:null
-  const advanced=animalMotion.move(p,q.time,x,y,dt,call,free)
+  const prevX=p.x,prevY=p.y
+  animalMotion.move(p,q.time,x,y,dt,call,free)
   if(dt||arrival){
    // Every occupant stays in its bucket. Resolve the final step as well as
    // the steering goal so a reversal cannot carry the camera into an elk.
@@ -112,7 +113,7 @@ const companions=(()=>{
   const cell=Math.floor(p.x/4)+','+Math.floor(p.y/4)
   if(!stepGrid.has(cell))stepGrid.set(cell,[])
   stepGrid.get(cell).push(p)
-  animalMotion.animate(p,dt,advanced,false)
+  animalMotion.animate(p,dt,Math.hypot(p.x-prevX,p.y-prevY),false)
  }
  function adopt(type,id,scale,x,y,a){
   if(!s.walk||s.body!==0){notify('Explore Earth on foot to adopt');return}

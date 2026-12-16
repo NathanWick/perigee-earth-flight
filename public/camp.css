@@ -24,3 +24,46 @@
 @media(max-width:850px),(pointer:coarse){#trailKit{top:105px;right:var(--pad);gap:3px}#trailKit kbd,#sunClock{display:none}#trailKit button{padding:6px;font-size:12px}}
 @media(max-width:640px){#trailKit{top:132px}#trailKit svg{width:16px;height:16px}}
 @media(max-height:480px){#trailKit{top:78px}#chop{top:51%}}
+#hud #aim{top:50%}
+#chop{max-width:93vw;white-space:normal;font-variant-numeric:tabular-nums}
+#chop[data-state=ready]{border-color:#7cffe4;background:#092c2df7}
+#chop[data-state=impact]{background:#5b3618fa;border-color:#ffc881;color:#ffecba}
+#chop[data-state=aim]{color:#ffd9a5}
+#hud #note,#lensValue{position:absolute;z-index:3;top:32%;left:50%;transform:translate(-50%,-50%);max-width:min(460px,calc(100% - 550px));width:max-content;padding:11px 16px;background:#061423f7;border:1px solid #76b8cb80;border-radius:12px;box-shadow:0 3px 15px #04121c45;color:white;font:16px/1.42 Inter,sans-serif;text-align:center;text-transform:none;letter-spacing:0;white-space:normal;pointer-events:none;transition:none}
+#hud #note:empty{display:none}
+#hud #note[data-kind=warning]{border-color:#eeb574;color:#ffdaa9}
+#lensValue{top:43%;padding:5px 10px;font:14px Mono,monospace}
+#hud .meter{background:linear-gradient(120deg,#061628ed,#091729d9);border:1px solid #b6d9f54a;border-radius:14px;padding:12px 16px;width:clamp(206px,17vw,294px);text-shadow:none}
+#hud .reading{font-size:clamp(27px,2.42vw,44px);letter-spacing:-.045em;margin:6px 0 10px}
+#hud .reading span+span{color:#d3e6f9}
+#hud #route{background:#071627e8;padding:6px 11px;border-radius:8px;text-shadow:none}
+#hud #route:empty{display:none}
+@media(max-width:950px){#hud #note,#lensValue{max-width:min(90vw,450px);top:39%;font-size:14px}#hud #lensValue{top:45%}#hud .meter{width:170px;padding:9px}#hud .reading{font-size:23px}}
+@media(max-width:650px){#hud .meter{width:40vw;padding:7px 9px}#hud .reading{font-size:clamp(17px,4.9vw,24px);gap:4px;margin:4px 0}#hud .label{font-size:11px}#hud #note{top:43%}#hud #route{max-width:94vw;white-space:normal;text-align:center}}
+@media(max-height:580px){#hud #note{top:34%;max-width:48vw;left:54%;font-size:14px;padding:6px}#hud .meter{padding:7px 10px}#hud #chop{top:55%}}
+#optics{display:flex;position:absolute;right:var(--pad);top:calc(clamp(22px,4.25vh,50px) + 58px);gap:5px}
+.walking #optics{margin-top:48px}
+#optics button{border-radius:12px;height:36px;min-width:36px;background:#071827e8;border-color:#adc5db60;font:19px Space,sans-serif}
+#optics #skyButton{padding:0 10px;gap:7px;font:13px Mono,monospace}
+#skyButton svg{width:17px;height:17px}
+#skyPanel{width:min(425px,94vw);max-height:90dvh;background:#091a29fa;border-radius:20px;border:1px solid #43647b;padding:24px;touch-action:pan-y}
+#skyPanel h2{margin:16px 0 3px;font:30px Space,sans-serif}
+#skyPanel p{margin:8px 0;color:#c5d9eb;font:14px/1.52 Inter,sans-serif}
+#skyPanel #skyObserver{font:14px Mono,monospace;color:#9eefde}
+#skyPanel label{display:grid;gap:8px;margin:18px 0;align-items:center;font-size:15px}
+#skyPanel .check{display:flex}
+#skyPanel input,#skyPanel select{border:1px solid #395971;background:#061321;border-radius:10px;padding:11px;font:16px Inter;min-width:0;accent-color:#72e3d1}
+#skyPanel input[type=checkbox]{width:18px;height:18px}
+#skyPanel small{display:block;font:12px/1.5 Inter;color:#abc1d6}
+#cancelSky{margin-left:auto;width:32px;height:32px;font:22px Inter}
+.skyActions{display:flex;gap:9px;margin:20px 0 13px}
+.skyActions button{padding:11px 15px;flex:auto;font-size:15px}
+.skyActions button[type=submit]{background:#91f2d6;color:#051728;font-weight:700}
+@media(max-width:850px){#optics{top:105px}#optics kbd,#skyButton svg{display:none}.walking #optics{margin-top:45px}#optics #skyButton{font-size:12px}}
+@media(max-width:640px){#optics{top:83px}#optics #utcStamp{display:none}#optics #skyButton svg{display:block}.walking #optics{margin-top:0}#optics button{height:32px;min-width:32px}}
+@media(max-height:480px){#optics{top:38%}#optics #utcStamp{display:none}#optics #skyButton svg{display:block}.walking #optics{margin-top:0}}
+
+#shapes{display:flex;gap:9px;align-items:center;margin:10px 0 4px;font-size:14px}
+#shapes select,#shapeTurn{background:#102f40;border:1px solid #4b6b7a;padding:7px 9px;color:white;border-radius:9px;font:14px Inter,sans-serif;min-width:0}
+#shapes small{color:#9ef2d7;margin-left:auto;font:12px Mono,monospace}
+@media(max-width:520px),(max-height:560px){#shapes{margin:5px 0}#shapes small{display:none}#shapes select,#shapeTurn{padding:5px 6px}}

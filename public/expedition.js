@@ -102,6 +102,7 @@ function skyTargets(p){
  if(s.trip||p.h<20000||s.walk)return
  const edge=Math.sqrt(p.h*(2*R+p.h))/(R+p.h)
  ctx.save();ctx.globalAlpha=smooth(20000,80000,p.h)
+ if(typeof starChart!=='undefined')starChart.draw(p,edge)
  for(let id of systemMembers(s.body)){
   if(id===s.body)continue
   const v=toBasis(p.sky,bodyVector(id,p.solar))
@@ -125,11 +126,12 @@ function addressAt(p,x,y){
  if(target)return target.id
  const v=unit([(x-W*.5)*p.fov/H,(H*.5-y)*p.fov/H,1])
  if(fromBasis(p.basis,v)[2]<-Math.sqrt(p.h*(2*R+p.h))/(R+p.h))return null
- const axis=fromBasis(p.sky,v)
+ const ray=fromBasis(p.sky,v)
+ const axis=p.solar?.targets&&typeof starChart!=='undefined'?starChart.pick(ray,6*dpr*p.fov/H):ray
  let u=Math.floor((.5+Math.atan2(axis[0],axis[1])/TAU)*4608),row=Math.floor((.5-(Math.asin(axis[2])+.39)/2.79253)*2048)
  u=Math.max(0,Math.min(4607,u));row=Math.max(0,Math.min(2047,row))
  let id=row*4608+u
- if(skyImage.naturalWidth){
+ if(!p.solar?.targets&&skyImage.naturalWidth){
   skyRead.clearRect(0,0,25,25);skyRead.drawImage(skyImage,12-u,12-row)
   const a=skyRead.getImageData(0,0,25,25).data
   let best=-1

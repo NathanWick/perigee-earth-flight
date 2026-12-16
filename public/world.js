@@ -1,4 +1,4 @@
-importScripts('physics.js?v=6','universe.js?v=6')
+importScripts('physics.js?v=21','universe.js?v=21')
 let planet=0,paint=[1,1,1]
 let vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
@@ -194,7 +194,13 @@ function fillSky(p){
   let y=(H*.5-j)*invF,k=0,prevU=0,prevV=0,prevE=0
   let bx=B[2][0]+y*B[1][0],by=B[2][1]+y*B[1][1],bz=B[2][2]+y*B[1][2],e=fwd[2]+y*up[2]
   for(let i=0;i<=W+7;i+=8){
-   if(i<W-1&&a[(j*W+i)*4+3]===255&&i>0&&a[(j*W+i-8)*4+3]===255){k=i;prevU=-1;continue}
+   if(i<W-1&&i>0&&a[(j*W+i)*4+3]===255){
+    // Endpoints can both be terrain while a sliver of sky lies between
+    // them. Never skip unsampled pixels at a silhouette.
+    let full=true
+    for(let a0=k;a0<i;a0++)if(a[(j*W+a0)*4+3]!==255){full=false;break}
+    if(full){k=i;prevU=-1;continue}
+   }
    let x=(i-W*.5)*invF,n=1/Math.sqrt(1+x*x+y*y),v=(.5-(Math.asin(Math.max(-1,Math.min(1,(bz+B[0][2]*x)*n)))+.39)/2.79253)*2047
    let u=(yaw0+Math.atan2(bx+B[0][0]*x,by+B[0][1]*x)/TAU)*4607,el=Math.max(0,(e+right[2]*x)*n+tangent)
    if(!i||prevU<0){prevU=u;prevV=v;prevE=el}
@@ -205,7 +211,7 @@ function fillSky(p){
     let xu=prevU|0,yv=prevV|0,m=xu+yv*4608
     let t=prevU-xu
     let c=blend(blend(galaxy[m],galaxy[m+1],t),blend(galaxy[m+4608],galaxy[m+4609],t),prevV-yv)
-    let b=(1-air)*sat(Math.min(prevU,4607-prevU,prevV,2047-prevV)*.009)
+    let b=(planet===0?.09:1)*(1-air)*sat(Math.min(prevU,4607-prevU,prevV,2047-prevV)*.009)
     let l=air*Math.sqrt(sat(prevE)),alpha=1-a[o+3]/255
     a[o]=mix(a[o],4+((c&255)-4)*b+190*air-180*l,alpha)
     a[o+1]=mix(a[o+1],6+((c>>8&255)-6)*b+212*air-155*l,alpha)
@@ -319,20 +325,25 @@ function atmosphere(p){
    if(end>start){
     const mid=(start+end)*.5,dirX=(fw[0]+x*right[0]+y*up[0])*m*sc,dirY=(fw[1]+x*right[1]+y*up[1])*m
     const len=end-start,spread=smooth(125000,11000,mid)
-    const regional=(map((x0+dirX*mid)/(RAD*R),(y0+dirY*mid)/(RAD*R))&255)/255
+    const east=(x0+dirX*mid)*.016,north=(y0+dirY*mid)*.016
+    const weather=vaporAt((east*.819-north*.574)*.273+276.48,(east*.574+north*.819)*.273+1090.56)
+    const regional=(weather&255)/255,layer=(weather>>16&255)/255,stratus=smooth(.35,.74,layer)
+    const du=(regional-.5)*176.64,dv=(layer-.5)*176.64
     const shift=mix(.29,.69,smooth(18000,145000,mid))*(regional-.35)+bias,side=smooth(-.7,.65,-z)
     const stride=spread*len*.25
     let t=mid-1.5*stride
     for(let q=0;q<4&&trans>.025;q++,t+=stride){
-     const level=sat((h+slope*t-1800)/3900),edge=level-.46
+     const level=sat((h+slope*t-1800)/3900),edge=(level-mix(.44,.66,stratus))*(.82+.75*stratus)
      const u=(x0+t*dirX)*.016,v=(y0+t*dirY)*.016
-     const field=vaporAt(u,v),water=(field&255)/255
+     const field=vaporAt(u+du+44.54*(level-.5),v+dv-16.9*(level-.5))
+     const plume=vaporAt((u*.819-v*.574)*1.37+du*.45,(u*.574+v*.819)*.68+dv*.45)
+     const water=mix(field&255,plume&255,.23+.38*stratus)/255
      if(water+shift<.225)continue
      const curls=(vaporAt(u*5+123*level,v*5+38*level+p.time*.49)>>16&255)/255
      const shape=water+shift+.21*(curls-.48)+.11*((field>>16&255)/255-.5)
      const density=smooth(.39,.71,shape-.98*edge*edge)*smooth(0,.11,Math.min(level,1-level))
      let op=1-Math.exp(-Math.min(3.15,len*.000273)*density)
-     let lit=sat((field>>8&255)*.00251+.28*level+.2*curls+.15*side)
+     let lit=sat(mix(field>>8&255,plume>>8&255,.35)*.00251+.28*level+.2*curls+.15*side)
      light+=trans*op*lit;trans*=1-op
     }
     fade=near*smooth(310000,135000,mid)
@@ -374,7 +385,7 @@ async function draw(p){
   if(parts.some(v=>!v)){
     local(p,1);ctx.putImageData(pixels,0,0)
   }else{
-    ctx.putImageData(pixels,0,0,0,0,span,H)
+    ctx.clearRect(0,0,W,H);ctx.putImageData(pixels,0,0,0,0,span,H)
     for(let i=0;i<parts.length;i++){
      let x=(i+1)*span,len=Math.min(W-x,span)
      ctx.drawImage(parts[i],x,0,len,H,x,0,len,H);parts[i].close()

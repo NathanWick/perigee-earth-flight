@@ -1,5 +1,21 @@
 // Sparse, 1 m voxel columns. Unedited terrain keeps its continuous relief.
 // A modified column can have separate floors, overhangs, roofs and tunnels.
+// Extended cells use unused byte values. 0..14 and the original
+// operation codes retain their meanings. No extra per-column storage.
+int matOf(int v){return v<64?v:1+(v-64)/12;}
+int formOf(int v){return v<64?0:1+(v-64)%12;}
+int piece(int material,int form){return 64+12*(material-1)+form-1;}
+bool partial(int m){return m>=64&&m<232&&formOf(m)<12&&(matOf(m)<=5||matOf(m)>=9);}
+float sliceHeight(int form,float u,float v){
+ if(form<4)return form*.25f;
+ switch(form%4){case 0:return u;case 1:return v;case 2:return 1-u;default:return 1-v;}
+}
+float bottomAt(int m,float u,float v){
+ int form=formOf(m);return form>=8?sliceHeight(form,u,v):0;
+}
+float topAt(int m,float u,float v){
+ int form=formOf(m);return !form||form>=8?1:sliceHeight(form,u,v);
+}
 constexpr int MAXCOL=81920,LOW=48,HIGH=80;
 struct Column{
  int x,y,base,top,lo,hi;
@@ -37,18 +53,26 @@ API(solidAt) int solidAt(int x,int y,int z){
 }
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr;}
 API(elevation) float elevation(float x,float y){
- auto c=lookup(fl(x),fl(y));return c?float(c->top):terrainZ(x,y);
+ auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y);
+ return c->top-1+topAt(c->get(c->top-1),x-c->x,y-c->y);
 }
 API(footing) float footing(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
  if(!c)return terrainZ(x,y);
- int k=mn(c->top,fl(below));
- while(k>c->base-LOW&&!c->get(k-1))k--;
- return k;
+ for(int k=mn(c->top-1,fl(below));k>=c->base-LOW;k--){
+  int m=c->get(k);if(!m)continue;
+  float z=k+topAt(m,x-c->x,y-c->y);
+  if(z<=below+.0001f&&z>k+bottomAt(m,x-c->x,y-c->y))return z;
+ }
+ return c->base-LOW;
 }
 API(ceiling) float ceiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));if(!c)return 10000;
- for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++)if(c->get(k))return k;
+ for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++){
+  int m=c->get(k);if(!m)continue;
+  float hi=k+topAt(m,x-c->x,y-c->y),lo=k+bottomAt(m,x-c->x,y-c->y);
+  if(hi>feet+.001f&&hi>lo)return lo;
+ }
  return 10000;
 }
 bool change(int x,int y,int z,int mat){
@@ -73,6 +97,7 @@ API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
  if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
  if(mat>=20&&mat<=31){stored=false;return sculpt::brush(x,y,z,mat);}
+ if(partial(mat)){stored=false;return change(x,y,z,mat);}
  if(mat<0||mat>14||mat==6||mat==7)return 0;
  stored=false;
  if(mat!=8)return change(x,y,z,mat);

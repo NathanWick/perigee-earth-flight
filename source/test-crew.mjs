@@ -74,3 +74,7 @@ const extinguish=['f'.repeat(32),-10,4,0,52]
 await put(bob,[extinguish],grove.cursor)
 assert.deepEqual((await put(alice,[],grove.cursor)).edits,[extinguish])
 console.log('Felling, campfire and extinguish events replicated once')
+const pieces=[['ca'.repeat(16),5,6,2,91],['cb'.repeat(16),5,6,3,95]]
+await put(alice,pieces)
+assert.deepEqual((await put(bob)).edits.slice(-2),pieces)
+console.log('Complementary pieces replicated')

@@ -32,7 +32,7 @@ for(let i=0;i<900;i++){
  step(motion,1/60,{...ctrl,pitch:Math.sin(i*.029),turn:Math.cos(i*.021)})
  const p=view(motion)
  const inertial=fromBasis(p.sky,p.light)
- check(length3(add(inertial,toBasis(originFrame,unit(mul(orbitPosition(0,motion.time/240),-1))),-1))<1e-10,'celestial drift')
+ check(length3(add(inertial,toBasis(originFrame,unit(mul(orbitPosition(0,motion.time/86400),-1))),-1))<1e-10,'celestial drift')
  check(length3(add(fromBasis(p.basis,p.light),p.sun,-1))<1e-10,'camera drift')
  for(let a=0;a<3;a++)for(let b=0;b<3;b++){
   check(Math.abs(dot(p.basis[a],p.basis[b])-Number(a===b))<1e-10,'non-rigid camera')

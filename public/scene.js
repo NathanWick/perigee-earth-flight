@@ -49,8 +49,14 @@ const shaders = {
   if(end>start){
    // Wide synoptic formations are carried down from the orbital map.
    float middle=(start+end)*.5;
-   vec2 geo=state.zy+(middle*speed+wind)/R;
-   float region=sampleGlobe(geo,1.).r;
+   // Weather coordinates wrap independently of the rectangular ground
+   // mosaic. Shear and height come from a slower, rotated synoptic field.
+   mat2 rotate=mat2(.819,.574,-.574,.819);
+   vec2 uvMid=here+speed*(middle/96000.);
+   vec3 frontMap=textureLod(vapor,rotate*uvMid*.273+vec2(.18,.71),3.4).rgb;
+   float region=frontMap.r;
+   vec2 warp=(frontMap.rb-.5)*.115;
+   float stratus=smoothstep(.35,.74,frontMap.b);
    float fade=close*(1.-smoothstep(135000.,310000.,middle));
    float side=smoothstep(-.7,.65,-d.z);
    float scatter=pow(max(0.,dot(d,sun)),8.);
@@ -61,19 +67,26 @@ const shaders = {
    // The deck gets thinner in screen space with distance. Collapse the
    // sample spread smoothly at range while retaining the same weather.
    float spread=1.-smoothstep(11000.,125000.,middle);
-   float footprint=clamp(log2(max(1.,middle*.000027/(.16+abs(slope)))),0.,3.6);
+   // Shallow rays cross many texels per pixel. Filter the far deck
+   // before the density threshold, especially at reduced resolution.
+   float footprint=clamp(log2(max(1.,middle*.000027/(.115+abs(slope)))),0.,5.5);
+   float horizon=smoothstep(70000.,205000.,middle);
+   bias=mix(bias,.12+weather.x,.54*horizon);
    for(int i=0;i<6;i++){
     float k=(float(i)+.5)/6.;
     float t=mix(middle,start+k*len,spread);
     float z=clamp((h+slope*t-1800.)/3900.,0.,1.);
-    vec2 uv=here+speed*(t/96000.);
+    vec2 raw=here+speed*(t/96000.);
+    vec2 uv=raw+warp+vec2(.029,-.011)*(z-.5);
+    vec3 plume=textureLod(vapor,rotate*raw*vec2(1.37,.68)+warp*.45,footprint+.4).rgb;
     vec3 front=textureLod(vapor,uv,footprint).rgb;
     float curls=textureLod(vapor,uv*5.+vec2(.08*z,.025*z+state.w*.00032),footprint+1.2).b;
-    float shape=front.r+bias+.21*(curls-.48)+.11*(front.b-.5);
-    float edge=abs(z-.46);
-    float density=smoothstep(.39,.71,shape-.98*edge*edge)*smoothstep(0.,.11,min(z,1.-z));
+    float shape=mix(front.r,plume.r,.23+.38*stratus)+bias+.24*(curls-.48)+.14*(front.b-.5);
+    shape+=.09*(frontMap.g-.5);
+    float edge=abs(z-mix(.44,.66,stratus))*(.82+.75*stratus);
+    float density=smoothstep(.39-.12*horizon,.71+.12*horizon,shape-.98*edge*edge)*smoothstep(0.,.11,min(z,1.-z));
     float opacity=1.-exp(-min(2.1,len*.000182)*density);
-    float lit=clamp(front.g*.64+.28*z+.2*curls+.15*side,0.,1.);
+    float lit=clamp(mix(front.g,plume.g,.35)*.64+.28*z+.2*curls+.15*side,0.,1.);
     vec3 cloud=mix(vec3(.39,.49,.63),vec3(1.,.988,.963),lit);
     cloud+=vec3(.3,.19,.085)*scatter*(1.2-lit);
     cloud*=1.-rain*(.53-.31*z);
@@ -113,7 +126,8 @@ const shaders = {
   vec2 uv=vec2(atan(st.x,st.y)/(2.*PI)+.5,.5-(asin(st.z)+.39)/2.79253);
   // Fade the seam and the poles where right ascension is undefined.
   float border=smoothstep(0.,.075,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
-  vec3 stars=mix(vec3(.014,.022,.052),textureLod(milky,uv,0.).rgb,border);
+  vec3 stars=mix(vec3(.014,.022,.052),textureLod(milky,uv,world.x==0.?4.:0.).rgb,border);
+  if(world.x==0.)stars=vec3(.009,.017,.042)+min(stars*.20,vec3(.035,.045,.067));
   float elev=clamp(above,0.,1.);
   vec3 skyTint=mix(vec3(.76,.855,.953),vec3(.046,.24,.51),pow(elev,.51));
   float rim=exp(-max(0.,above)*95.*max(1.,h/4000000.));
@@ -381,11 +395,11 @@ async function buildRenderer(gl){
    }
    gl.activeTexture(gl.TEXTURE0+i)
    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,i===4?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
    if(i!==2&&i!==3&&i!==5)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()
-   if(i!==4)gl.generateMipmap(gl.TEXTURE_2D)
+   gl.generateMipmap(gl.TEXTURE_2D)
    await earthBoot.delay()
   }
  }
@@ -399,16 +413,23 @@ async function buildRenderer(gl){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  gl.useProgram(life.prog);gl.uniform1i(gl.getUniformLocation(life.prog,'life'),6)
- let scale=1,last=0,cost=16,index=0
+ let scale=1,last=0,cost=16,index=0,stalls=0
  return function render(p,w,h,showHull){
-  let now=performance.now()
-  if(last&&now-last<160)cost=mix(cost,now-last,.1)
+  const now=performance.now(),elapsed=now-last,level=earthBoot.state.level
+  // A slow GPU can miss every old 160 ms cutoff. Count sustained misses
+  // while flying, excluding tab switches. Keep HUD and star chart native.
+  if(last&&elapsed<1600&&!document.hidden){
+   cost=mix(cost,Math.min(180,elapsed),.13)
+   stalls=elapsed>90?stalls+1:0
+   if(stalls>=5||++index>=32){
+    const floor=[.42,.62,.36][level]
+    if(cost>22)scale=Math.max(floor,scale*(stalls>=5?.68:cost>40?.82:.92))
+    else if(cost<17.3)scale=Math.min(1,scale+.06)
+    index=stalls=0
+   }
+  }else{index=stalls=0}
   last=now
-  if(++index%45===0){
-   if(cost>22)scale=Math.max(.62,scale-.08)
-   else if(cost<17.3)scale=Math.min(1,scale+.04)
-  }
-  const target=Math.min(1,Math.sqrt(2220000/(w*h)))*scale
+  const target=Math.min(1,Math.sqrt([2220000,3000000,900000][level]/(w*h)))*scale
   const width=Math.round(target*w),height=Math.round(target*h)
   if(gl.canvas.width!==width||gl.canvas.height!==height){gl.canvas.width=width;gl.canvas.height=height}
   gl.viewport(0,0,width,height)

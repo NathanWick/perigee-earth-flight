@@ -58,7 +58,8 @@ export async function sync(req,db,now=Date.now()){
     actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost) SELECT ?,?,?,?,0 WHERE EXISTS(SELECT 1 FROM terrain WHERE room=? AND author=? AND token=?) AND (SELECT count(*) FROM terrain WHERE room=?)<8192",room,author,id,JSON.stringify(edit),room,author,x,room))
    }else{
     const brush=Number.isInteger(m)&&m>=20&&m<=31
-    if(edit.length!==5||![x,y,z].every(Number.isSafeInteger)||Math.abs(x)>16000000||Math.abs(y)>16000000||(brush?(z< -200000||z>400000):(z< -1500||z>4000||![0,1,2,3,4,5,8,9,10,11,12,13,14,40,41,42,50,51,52].includes(m))))return response({},400)
+    const cut=Number.isInteger(m)&&m>=64&&m<232&&(m-64)%12!==11&&(m<124||m>=160)
+    if(edit.length!==5||![x,y,z].every(Number.isSafeInteger)||Math.abs(x)>16000000||Math.abs(y)>16000000||(brush?(z< -200000||z>400000):(z< -1500||z>4000||!cut&&![0,1,2,3,4,5,8,9,10,11,12,13,14,40,41,42,50,51,52].includes(m))))return response({},400)
     const cost=m===8?69:m>=40&&m<=42?8:1
     actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) SELECT ?,?,?,?,?,? WHERE (SELECT COALESCE(sum(cost),0) FROM terrain WHERE room=?)<=? AND (SELECT count(*) FROM terrain WHERE room=?)<8192",room,author,id,JSON.stringify(edit),cost,now,room,65536-cost,room))
    }

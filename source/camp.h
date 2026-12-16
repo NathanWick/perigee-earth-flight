@@ -1,17 +1,39 @@
 namespace grove {
 // Query the actual forest cache. Return the nearest trunk within reach,
 // scoring the view direction but ignoring the pitch of the camera.
+// Filter a landing candidate against actual trunk footprints, including
+// the two seasonal trees. No terrain edits or effects during probes.
+API(treeSpan) int treeSpan(float x,float y,float yaw){
+ float sy=sin1(yaw),cy=cos1(yaw);
+ auto obstruct=[&](Fir p){
+  float dx=p.x-x,dy=p.y-y;
+  if(dx*dx+dy*dy>84||gone(p.x,p.y)||modified(fl(p.x),fl(p.y)))return false;
+  float r=dx*cy-dy*sy,t=dx*sy+dy*cy;
+  if(sq(r/2.6f)+sq((t-.25f)/6.f)>=1&&sq(r/8.1f)+sq((t+2.12f)/2.81f)>=1)return false;
+  contactCell[0]=fl(p.x);contactCell[1]=fl(p.y);contactCell[3]=-3;
+  return true;
+ };
+ if(ab(x)<65&&ab(y)<90){
+  for(auto p:trees)if(obstruct(p))return 1;
+  if(!params[131]&&(obstruct({-6.18f,11.8f,7.42f})||obstruct({6.18f,11.8f,7.42f})))return 1;
+ }
+ for(int j=fl((y-10)/19);j<=fl((y+10)/19);j++)
+ for(int i=fl((x-10)/19);i<=fl((x+10)/19);i++){
+  Fir p;if(firAt(i,j,p)&&obstruct(p))return 1;
+ }
+ return 0;
+}
 API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
  float best=1e6f;
  auto check=[&](Fir p,U id){
   float u=p.x-x,v=p.y-y,d2=u*u+v*v;
-  if(d2>3.7f*3.7f||gone(p.x,p.y)||modified(fl(p.x),fl(p.y)))return;
+  if(d2>5.f*5.f||gone(p.x,p.y)||modified(fl(p.x),fl(p.y)))return;
   float z=terrainZ(p.x,p.y);
   if(ab(feet-z)>2.4f)return;
   auto biome=habitat(p.x,p.y);
   if(biome.kind==1&&biome.w>rand1(id+72))return;
   float d=root(d2),f=(u*sin1(angle)+v*cos1(angle))/mx(.01f,d);
-  float score=d+(1-f)*2;
+  float score=d+(1-f)*7+(d>3.2f&&f<.94f?1.6f:0);
   if(score>=best)return;
   for(int i=1;i<6;i++){
    float a=x+u*(i/6.f),b=y+v*(i/6.f);
