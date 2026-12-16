@@ -15,7 +15,7 @@ function begin(){
  $('load').style.opacity=0;$('load').style.pointerEvents='none'
  lastTime=performance.now();requestAnimationFrame(loop)
 }
-function failure(e){if($('phase'))$('phase').textContent='Flight unavailable · Reload to retry';else notify('Reload to recover flight');console.error(e)}
+function failure(e){earthBoot.fail(e instanceof Error?e:new Error(e?.message||String(e)))}
 // Exploring Earth does not require the large orbital maps. Queue a request
 // made during their initial download and cancel it if the player exits.
 let pendingFlight=null
@@ -42,7 +42,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker('world.js?v=6')
+ worker=new Worker('world.js?v=19')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -62,7 +62,12 @@ async function software(){
  }
 }
 async function boot(){
- await alpine.init();displays();begin()
+ await alpine.init()
+ if(earthBoot.stopped)return
+ displays();begin()
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ habitat.background()
+ skyImage.src='galaxy.webp';shipImage.src='parked.png'
  try{
   let gl=$('gpu').getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
   if(gl){
@@ -297,7 +302,7 @@ function displays(){
  $('auto').classList.toggle('active',s.auto||s.launch)
  document.body.classList.toggle('parked',s.landed)
  document.body.classList.toggle('guiding',s.auto)
- $('autoText').textContent=s.landed?'Take off':s.launch?'Fly manually':s.auto?'Abort landing':'Land on Earth'
+ $('autoText').textContent=s.landed?'Take off':s.launch?'Fly manually':s.auto?'Abort landing':s.body===0&&s.h<400?'Safe land in place':'Land on Earth'
  $('fast').hidden=!s.auto||s.h<=35
  $('fastText').textContent=s.fast?'Real time':'Fast-forward'
  const coord=(v,a,b)=>Math.abs(v/RAD).toFixed(3)+'°'+(v>=0?a:b)
@@ -318,7 +323,8 @@ function flightKey(key){
  if(s.trip||s.walk||s.homing)return
  if(s.landed){
   if(!['Space','KeyW','KeyA','KeyS','KeyD'].includes(key))return
-  liftOff(s);displays()
+  if(liftOff(s)===false)return
+  displays()
  }
  manual()
 }
@@ -365,7 +371,7 @@ function tick(t){
    if(Math.abs(s.incline-aim)<.0005)s.incline=aim
    if(!s.summit&&Math.hypot(x,y-1550)<19){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
   }
-  if(climbing&&!s.launch&&!s.landed){notify('Orbit reached · Holding position');displays()}
+  if(climbing&&!s.launch&&!s.landed&&s.h>START-2){notify('Orbit reached · Holding position');displays()}
   if(travel&&!s.trip){
    notify('Arrived · '+titleOf(s.body));selectedBody=s.body===0?2:0;displays()
    if(panel==='atlas')listAtlas()
@@ -473,6 +479,8 @@ function manual(){
   s.v=0;s.vel=[0,0,0];s.riseTo=0
   notify('Manual flight')
  }
+ if(s.launch&&s.departure)s.departure=null
+ s.landingPlan=null;s.precision=false
  s.fast=s.coast=s.auto=s.launch=false
 }
 function guidance(){
@@ -480,21 +488,23 @@ function guidance(){
  if(s.homing){flightDeck.cancel(s);displays();return}
  if(!solid(s.body)){togglePanel('atlas');return}
  if(s.landed){
-  keys={};drag=null;liftOff(s)
+  keys={};drag=null;if(liftOff(s)===false)return
   notify(pad.using?'Left stick to fly · Right stick to steer':'WASD to fly · Right-drag to steer')
  }else if(s.launch||s.auto)manual()
  else{
   s.coast=false;s.riseTo=0;s.elapsed=0;s.auto=true;s.fast=false;keys={};drag=null
   s.precision=s.h<400
   if(s.precision){s.vel=[0,0,0];s.v=0}
-  notify(s.precision?'Landing in place':'Landing sequence started')
+  notify(s.precision?'Checking landing area…':'Landing sequence started')
  }
  displays()
 }
 function orbitAssist(){
  if(s.walk||s.trip||s.homing||s.launch||s.h>=START)return
  if(waitForMaps(orbitAssist))return
- keys={};drag=null;s.landed=true;takeoff(s);notify('Climbing to orbit');displays()
+ keys={};drag=null;const parked=s.landed;s.landed=true
+ if(takeoff(s)===false){s.landed=parked;displays();return}
+ notify('Climbing to orbit');displays()
 }
 function fastForward(){
  if(s.homing||s.landed||s.launch||s.h<=35||s.trip||!solid(s.body))return

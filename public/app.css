@@ -359,3 +359,28 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
  .gamepad #padHints{width:max-content;max-width:78vw}
  .gamepad #herdCaption{font-size:clamp(19px,1.25vw,30px)}
 }
+#load{z-index:80;background:radial-gradient(ellipse at 50% 125%,#18607c,#0b223b 41%,#030912 80%);letter-spacing:0;text-transform:none}
+.startCard{width:min(420px,84vw);text-align:left}
+.topLine{display:flex;align-items:center;gap:16px;color:#92f1d9;font:13px Mono;letter-spacing:.19em}
+.topLine span{color:#92a8bd;border-left:1px solid #496679;padding-left:16px}
+.startCard h2,#inspector h2{font:clamp(23px,4vw,30px)/1.2 Space;letter-spacing:-.03em;margin:16px 0 18px}
+#progress{width:100%;accent-color:#86eedc;height:6px;border:0;display:block}
+#progress::-webkit-progress-bar{background:#2b4258;border-radius:10px}
+#progress::-webkit-progress-value{background:#86eedc;border-radius:10px}
+.startCard p{color:#bad2e4;font:14px/1.55 Inter;min-height:42px}
+#mapFault{position:fixed;z-index:76;top:12%;inset-inline:8%;margin:auto;width:fit-content;max-width:84vw;background:#152334;padding:16px;border:1px solid #ad8554;border-radius:16px}
+#inspector{padding:26px;width:min(530px,94vw);max-height:88dvh;background:#081727f7;overflow:auto;border:1px solid #365069;border-radius:22px;touch-action:pan-y}
+#inspector::backdrop{background:#010617ae;backdrop-filter:blur(6px)}
+#inspector .sheetTitle,#inspector .quality,#modelReport>div,#runtime>div{display:flex;justify-content:space-between;align-items:center;gap:16px}
+#inspector .quality{margin:14px 0 6px;font-size:15px}
+#modelReport>div,#runtime>div{align-items:baseline;padding:5px 0;color:#9db4c9;font:14px/1.5 Inter}
+#inspector strong{color:#eaf3ff;text-align:right;font-weight:400;max-width:64%;overflow-wrap:anywhere;user-select:text}
+#modelReport>div:last-of-type strong{font:11px/1.55 Mono}
+#inspector hr{margin:20px 0;border:0;border-top:1px solid #284257}
+#modelReport{margin-top:14px}
+#inspector a{font:15px Space;color:#90ebda}
+#inspector p{color:#afc2d3;font:14px/1.55 Inter;margin:10px 0 16px}
+#inspector select,#inspector button,#retry,#mapFault button{background:#19334b;font:15px Inter;padding:10px 15px;border:1px solid #496278;color:white;border-radius:10px;cursor:pointer}
+#inspector #closeAdmin{padding:4px 11px;font:22px Inter}
+#inspector #backGame,#retry{display:block;width:100%;background:#91eed8;color:#062536;font-family:Space}
+#retry[hidden],#mapFault[hidden]{display:none}

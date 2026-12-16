@@ -1,7 +1,7 @@
 let selectedBody=2,panel='',markers=[],journalMask=0,joyX=0,joyY=0,focusPoint=null
 let skyImage=new Image(),skyPatch=document.createElement('canvas')
-skyPatch.width=skyPatch.height=25;skyImage.src='galaxy.webp'
-const shipImage=new Image();shipImage.src='parked.png'
+skyPatch.width=skyPatch.height=25
+const shipImage=new Image()
 const skyRead=skyPatch.getContext('2d',{willReadFrequently:true})
 function surfaceMode(){
  if(document.pointerLockElement)document.exitPointerLock()
@@ -209,10 +209,10 @@ const journal=(()=>{
   const title=lineElement('strong',name)
   title.append(status)
   info.append(title,lineElement('em',place+' · '+group),lineElement('em',homes[p.home]+' · '+behavior))
-  const track=lineElement('button','Track'),take=lineElement('button','Adopt')
+  const track=lineElement('button','Travel'),take=lineElement('button','Adopt')
   track.className='trackWild'
-  track.setAttribute('aria-label','Track '+name)
-  track.title='Track '+name+' in '+place
+  track.setAttribute('aria-label','Travel to '+name)
+  track.title='Travel to '+name+' in '+place
   track.onclick=()=>wildlifeTrail.track(i)
   take.setAttribute('aria-label','Adopt '+name)
   take.onclick=()=>companions.adopt(i)
@@ -325,7 +325,7 @@ function expeditionHUD(){
   $('autoText').textContent='Flying to '+titleOf(s.trip.to)
   $('route').textContent='DRIVE  ·  '+Math.ceil(s.trip.duration-s.trip.time)+' s'
  }else if(!landable){$('autoText').textContent='Star atlas';$('route').textContent='ORBIT ONLY'}
- else if(!s.landed&&!s.launch&&!s.auto)$('autoText').textContent='Land on '+titleOf(s.body)
+ else if(!s.landed&&!s.launch&&!s.auto)$('autoText').textContent=s.body===0&&s.h<400?'Safe land in place':'Land on '+titleOf(s.body)
  if(panel==='guideBook')journal()
  flightDeck.display()
 }

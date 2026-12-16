@@ -2,7 +2,14 @@ importScripts('physics.js?v=6','universe.js?v=6')
 let planet=0,paint=[1,1,1]
 let vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
- const blob=await (await fetch(name+'.webp')).blob(),bmp=await createImageBitmap(blob),w=bmp.width,h=bmp.height
+ const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
+ let dataBlob
+ try{
+  const r=await fetch(name+'.webp',{signal:controller.signal})
+  if(!r.ok)throw Error('Missing '+name+' map')
+  dataBlob=await r.blob()
+ }finally{clearTimeout(limit)}
+ const bmp=await createImageBitmap(dataBlob),w=bmp.width,h=bmp.height
  let c=new OffscreenCanvas(w,h),d=c.getContext('2d',{willReadFrequently:true});d.drawImage(bmp,0,0);bmp.close()
  let data=new Uint32Array(d.getImageData(0,0,w,h).data.buffer);c.width=c.height=1
  return data

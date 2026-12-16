@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#030712">
 <title>Perigee · Expeditions</title>
 <link rel="icon" href="./favicon.svg">
-<link rel="stylesheet" href="./app.css?v=18">
-<link rel="stylesheet" href="./fieldguide.css?v=18">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=18">
+<link rel="stylesheet" href="./app.css?v=19">
+<link rel="stylesheet" href="./fieldguide.css?v=19">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=19">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -117,17 +117,27 @@
 </div>
 <div id="guideBook" hidden>
 <button id="wildReturn">Earth fast travel <kbd>U</kbd></button>
-<p>Track an animal in its habitat or adopt it on Earth. Group sizes describe wild encounters. Call your pets to stop tracking.</p>
+<p>Travel moves you to the animal’s habitat and starts tracking. Adopt keeps you here. Group sizes describe wild encounters. Call your pets to stop tracking.</p>
 <input id="speciesSearch" placeholder="Search 137 animals" type="search" aria-label="Search wildlife">
 <div id="families"></div>
 <div id="journal"></div>
 </div></aside>
-<div id="load"><div class="loader"></div><span id="phase">Preparing Earth</span></div>
+<div id="load">
+ <div class="startCard">
+ <div class="topLine">PERIGEE <span>EARTH FLIGHT</span></div>
+ <h2 id="phase" role="status">Preparing Earth</h2>
+ <progress id="progress" aria-label="Preparation progress" value="1" max="100"></progress>
+ <p id="stepInfo">Loading the surface engine</p>
+ <button id="retry" hidden>Retry Earth</button>
+ </div>
+</div>
+<div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
+<script src="./boot.js?v=19" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <div class="eyebrow">PERIGEE &nbsp; / &nbsp; EARTH</div>
 <h1 id="title">Paused</h1>
 <div class="actions"><button id="restart">Return to Earth</button><button id="resume">Resume</button></div>
-<div id="quickOptions"><button id="christmas" aria-pressed="true">Christmas on</button><button id="padWeather" title="Cycle weather">Dynamic</button><button id="padShip">Ship settings</button><button id="padCrew">Co-op</button><button id="padTravel">Fast travel</button></div>
+<div id="quickOptions"><button id="adminButton">Admin · F8</button><button id="christmas" aria-pressed="true">Christmas on</button><button id="padWeather" title="Cycle weather">Dynamic</button><button id="padShip">Ship settings</button><button id="padCrew">Co-op</button><button id="padTravel">Fast travel</button></div>
 <h3>Controller</h3>
 <small id="padState">Press a button on a connected controller</small>
 <p id="padGuide">Left stick moves. Right stick looks or steers. Hold RB to boost. Start pauses, View opens the atlas and D-pad right opens co-op. Navigate menus with the D-pad, A to select and B to go back. Scroll with the right stick.
@@ -142,24 +152,24 @@ Flight · RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit,
 <div>Boost<kbd>Shift</kbd></div>
 <div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Weather · Rain, haboob, tornado, hail <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div>
-<div>Pause / resume<kbd>P</kbd></div></section>
+<div>Movement &amp; performance<kbd>F8</kbd></div><div>Pause / resume<kbd>P</kbd></div></section>
 <p>Hold L and click an animal to adopt it, or a painted egg to collect it. Press R to call your pets. Press K to choose a herd of up to 500 followers, match a pet, or turn the herd off. Press K for companions and U to fast travel across Earth. Click to look around. Esc releases the mouse. Press G to terraform Earth. Q cycles blocks, finishes and ground brushes. Use 1–6 for materials and 7–0 to raise, lower, smooth or level. Set the radius with [ and ]. Hold R and move to sculpt. Left click or R to place or blast, right click or X to dig and Z to undo. Walk north through the manor to climb the snow peak. Visit the chalets to either side and the market to the south. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E. Press Space to lift off. Fly forward with W, back up with S and strafe with A or D. Release movement keys to hover. Drag to steer and scroll to zoom. Turn off Level flight to fly toward your aim and use left-drag to look around. Tap L to land here, Y to return to Pinecrest or R to fly to orbit. Press I for armor, difficulty and flight settings. Use T for a fast landing. Press J to travel to a friend.</p>
 </dialog>
-<script src="./physics.js?v=18"></script>
-<script src="./universe.js?v=18"></script>
-<script src="./scene.js?v=18"></script>
-<script src="./wild.js?v=18"></script>
-<script src="./alpine.js?v=18"></script>
-<script src="./ecology.js?v=18"></script>
-<script src="./flight.js?v=18"></script>
-<script src="./lives.js?v=18"></script>
-<script src="./tracking.js?v=18"></script>
-<script src="./expedition.js?v=18"></script>
-<script src="./forge.js?v=18"></script>
-<script src="./ship.js?v=18"></script>
-<script src="./reserves.js?v=18"></script>
-<script src="./herd.js?v=18"></script>
-<script src="./companions.js?v=18"></script>
-<script src="./coop.js?v=18"></script>
-<script src="./controller.js?v=18"></script>
-</body></html>
+<script src="./physics.js?v=19"></script>
+<script src="./universe.js?v=19"></script>
+<script src="./scene.js?v=19"></script>
+<script src="./wild.js?v=19"></script>
+<script src="./alpine.js?v=19"></script>
+<script src="./ecology.js?v=19"></script>
+<script src="./flight.js?v=19"></script>
+<script src="./lives.js?v=19"></script>
+<script src="./tracking.js?v=19"></script>
+<script src="./expedition.js?v=19"></script>
+<script src="./forge.js?v=19"></script>
+<script src="./ship.js?v=19"></script>
+<script src="./reserves.js?v=19"></script>
+<script src="./herd.js?v=19"></script>
+<script src="./companions.js?v=19"></script>
+<script src="./coop.js?v=19"></script>
+<script src="./controller.js?v=19"></script>
+<script src="./admin.js?v=19"></script></body></html>

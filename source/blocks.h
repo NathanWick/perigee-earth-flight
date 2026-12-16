@@ -9,6 +9,8 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
+U revision=1;
+API(worldRevision) U worldRevision(){return revision;}
 B cuts[512*512];
 API(maskData) B* maskData(){return cuts;}
 API(size) int size(){return used;}
@@ -27,7 +29,7 @@ Column* lookup(int x,int y){
 }
 int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 API(resetWorld) void resetWorld(){
- sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
+ ++revision;sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }
 API(solidAt) int solidAt(int x,int y,int z){
@@ -68,6 +70,7 @@ bool change(int x,int y,int z,int mat){
 }
 #include "impact.h"
 API(edit) int edit(int x,int y,int z,int mat){
+ ++revision;
  if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
  if(mat>=20&&mat<=31){stored=false;return sculpt::brush(x,y,z,mat);}
  if(mat<0||mat>14||mat==6||mat==7)return 0;

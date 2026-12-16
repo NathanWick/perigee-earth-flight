@@ -11,7 +11,16 @@ void draw(){
    // Reserve geometry for the environment, wild animals and weather.
    if(count>CAP-195000)continue;
    float d2=sq(X-x)+sq(Y-y);
-   crowdLOD=d2>12*12||p[10]>=0||count>515000?2:d2>6*6?1:0;
+   // Conservative group rejection before generating a rig. Large or flying
+   // creatures still use their individual, elevation-aware frustum checks.
+   if(params[145]!=1&&d2>100&&ab(front.z)<.25f&&ab(right.z)<.01f){
+    float dx=x-X,dy=y-Y,side=ab(right.x*dx+right.y*dy);
+    float height=ab(elevation(x,y)-Z)+12*k+12;
+    if(side>aspect*(front.x*dx+front.y*dy+height*ab(front.z))+height*ab(right.z)+12*k+4)continue;
+   }
+   float near=params[144]==2?4:6,far=params[144]==2?8:12;
+   crowdLOD=d2>far*far||p[10]>=0||count>515000?2:d2>near*near?1:0;
+   if(params[145]==2)crowdLOD=0;
   }
   active=p;
   if(type>=27)zoo::show(type,x,y,a,phase,k,0);

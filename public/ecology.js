@@ -14,9 +14,15 @@ const habitat=(()=>{
   for(let i=0;i<result.length;i++)result[i]=data[i*4]
   return result
  }
- const load=Promise.all(['pines.webp','range.webp','earth-land.png','basin-land.png'].map(read)).then(arr=>{
-  ;[pine,ridge,land,region]=arr;loaded=true
- }).catch(e=>console.warn('Habitat unavailable',e))
+ const load=Promise.all(['earth-land.png','basin-land.png'].map(read)).then(arr=>{
+  ;[land,region]=arr
+ }).catch(e=>console.warn('Coast unavailable',e))
+ let extra
+ function background(){
+  if(!extra)extra=Promise.all(['pines.webp','range.webp'].map(read)).then(arr=>{
+   ;[pine,ridge]=arr;loaded=true
+  }).catch(e=>console.warn('Habitat unavailable',e))
+ }
  function dry(x,y){
   let u=x/(TAU*R),v=1-y/(Math.PI*R),r=(u-148/360)*4,t=(v-.1)*3
   return (r>0&&r<1&&t>0&&t<1?region[(t*1024|0)*1536+(r*1536|0)]:land[(v*1024|0)*2048+((u*2048|0)&2047)])>100
@@ -168,11 +174,11 @@ const habitat=(()=>{
   return layer
  }
  function copyCoast(out){
-  if(!loaded)return false
+  if(!land||!region)return false
   out.set(land);out.set(region,2048*1024)
   return true
  }
- return {draw,load,copyCoast,valley:()=>false}
+ return {draw,load,background,copyCoast,valley:()=>false}
 })()
 // Local side-on rig measured in metres. Gait, ears, head and antlers share
 // the neck pivot so that grazing and alert poses use the same skeleton.

@@ -214,11 +214,23 @@ const forge=(()=>{
   rendered.push(op);submit(op);burst(op)
   return {broken,material}
  }
- function padClear(q){
-  if(!m)return true
-  const [x,y]=alpine.local(q),z=m.terrainLevel(x,y)
-  for(let i=0;i<35;i+=2)if(m.shipHit(x,y,z+i+1.81,q.yaw,0,0))return false
-  return true
+ function padClear(q,low=0,high=110){
+  if(q.body!==0)return true
+  return !!m&&!!m.clearSpan(...alpine.local(q),q.yaw,low,high)
+ }
+ function landingSite(q){
+  if(padClear(q))return q
+  // Fly across at a safe height, never slide sideways into a building.
+  if(!padClear(q,q.h))return null
+  for(let r=4;r<=64;r+=4){
+   const steps=Math.ceil(2*Math.PI*r/4)
+   for(let j=0;j<steps;j++){
+    const a=q.yaw+j*2*Math.PI/steps
+    const test={...q};displace(test,r*Math.sin(a),r*Math.cos(a))
+    if(padClear(test))return test
+   }
+  }
+  return null
  }
  function apply(dig=false){
   if(!enabled||paused||panel||!s.walk||s.body!==0)return
@@ -410,5 +422,5 @@ const forge=(()=>{
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
  canvas.addEventListener('wheel',e=>{if(enabled){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

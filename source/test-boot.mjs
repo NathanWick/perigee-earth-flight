@@ -1,0 +1,60 @@
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const load=Function('document','window','localStorage','location','setInterval','clearInterval','performance','console','fetch','setTimeout','clearTimeout',readFileSync('public/boot.js','utf8').replace('return {show,setup','return {trainData,show,setup')+';return earthBoot')
+function run(fetch){
+ const elements={}
+ const getElementById=id=>id==='preview'?null:elements[id]??={hidden:true,focus(){}}
+ let now=0,watch,reload=0,timeout
+ const api=load({getElementById},{addEventListener(){}},{getItem(){}},{reload:()=>reload++},f=>watch=f,()=>{},{now:()=>now},{error(){}},fetch,f=>timeout=f,()=>{})
+ return {api,elements,advance(ms){now+=ms;watch()},abort(){timeout()},retry(re){assert.equal(elements.retry.hidden,false);assert.match(elements.stepInfo.textContent,re);elements.retry.onclick();assert.equal(reload,1)}}
+}
+const quiet=run()
+quiet.api.show(50,'Preparing surface','500 rows')
+quiet.advance(21000)
+assert(quiet.elements.retry.hidden)
+quiet.advance(2000)
+quiet.retry(/Preparing surface.*22 seconds/)
+const http=run(async()=>({ok:false,status:503}))
+await http.api.download('earth3d.wasm').catch(http.api.fail)
+http.retry(/earth3d.wasm returned HTTP 503/)
+const stall=run((url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error()))))
+const pending=stall.api.download('hull.bin').catch(stall.api.fail)
+stall.abort()
+await pending
+stall.retry(/hull.bin stalled for 18/)
+const maps=run()
+maps.api.finish()
+maps.api.fail(Error('bad map'))
+assert.equal(maps.elements.mapFault.hidden,false)
+assert.equal(maps.elements.retry.hidden,true)
+maps.elements.dismissMaps.onclick()
+assert.equal(maps.elements.mapFault.hidden,true)
+console.log('Passed startup inactivity, HTTP 503, stalled transfer, retry and late map failure')
+// Independently compare each transferred row against a full reference bake.
+const module=new WebAssembly.Module(readFileSync('public/earth3d.wasm'))
+const m=new WebAssembly.Instance(module,{}).exports
+m.prepare();m.bake()
+let completed=false
+const rows=new Set()
+const worker=Function('postMessage','let onmessage;'+readFileSync('public/earth-prepare.js','utf8')+';return onmessage')(packet=>{
+ if(packet.error)throw Error(packet.error)
+ if(packet.pass===2){completed=true;return}
+ const addr=packet.pass?m.rock():m.reliefData()
+ assert.equal(packet.buf.byteLength,64*8192)
+ assert.equal(Buffer.compare(Buffer.from(packet.buf),Buffer.from(m.memory.buffer,addr+8192*packet.row,64*8192)),0)
+ rows.add(packet.pass*2048+packet.row)
+})
+worker({data:module})
+assert(completed&&rows.size===64)
+console.log('Worker matched full terrain and lighting byte for byte across 64 chunks')
+for(const corrupt of [true,false]){
+ const model=run(async path=>{
+  const b=readFileSync('public/'+path.split('?')[0])
+  if(corrupt&&path.includes('.f32'))b[1]^=1
+  return new Response(b)
+ })
+ await model.api.trainData(m)
+ assert.equal(!!model.api.state.model,!corrupt)
+ if(corrupt)assert.match(model.api.state.reason,/verification failed/)
+}
+console.log('Verified weight acceptance and corruption fallback')

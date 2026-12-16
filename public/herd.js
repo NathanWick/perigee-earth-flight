@@ -43,16 +43,25 @@ const herd=(()=>{
   for(let i=0;i<count;i++){
    const p=animals[i]??(animals[i]=animal(i,kind))
    const seed=p.seed,t=s.time*(.37+seed*.2)+p.phase*.016+i*3.37
-   const theta=wrap(p.angle+offset),side=theta<0?-1:1
-   const b=heading+theta*(1-.44*trail-.64*recall)+side*(s.tracking?1.75:1.38)*trail
    const r=Math.sqrt(23+i*(1.19+.7*trail+.5*recall))*(1-.22*recall)
-   let gx=x+Math.sin(b)*r+Math.sin(t)*.62,gy=y+Math.cos(b)*r+Math.cos(t*.86)*.6
-   if(!free(gx,gy)){
-    for(let j=1;j<=24;j++){
-     const a=b+(j%2?1:-1)*Math.ceil(j/2)*.27,dist=r+(j>11?j-11:0)
-     gx=x+Math.sin(a)*dist;gy=y+Math.cos(a)*dist
-     if(free(gx,gy))break
+   let gx=p.goalX,gy=p.goalY
+   // Stagger far steering work. Integrate positions every frame, and
+   // immediately refresh after a recall, a teleport or a sprint.
+   const far=r>16&&v<9&&!called&&!s.tracking
+   const tick=Math.floor(s.time*10+seed)
+   if(reset||!far||p.tick!==tick||gx==null){
+    p.tick=tick
+    const theta=wrap(p.angle+offset),side=theta<0?-1:1
+    const b=heading+theta*(1-.44*trail-.64*recall)+side*(s.tracking?1.75:1.38)*trail
+    gx=x+Math.sin(b)*r+Math.sin(t)*.62;gy=y+Math.cos(b)*r+Math.cos(t*.86)*.6
+    if(!free(gx,gy)){
+     for(let j=1;j<=24;j++){
+      const a=b+(j%2?1:-1)*Math.ceil(j/2)*.27,dist=r+(j>11?j-11:0)
+      gx=x+Math.sin(a)*dist;gy=y+Math.cos(a)*dist
+      if(free(gx,gy))break
+     }
     }
+    p.goalX=gx;p.goalY=gy
    }
    if(reset||p.x==null||Math.hypot(p.x-x,p.y-y)>r+32){
     p.x=gx;p.y=gy;p.a=Math.atan2(y-gy,x-gx);p.stuck=0
@@ -80,8 +89,23 @@ const herd=(()=>{
     if(p.stuck>1.8){p.x=gx;p.y=gy;p.stuck=0}
     p.a+=wrap(Math.atan2(dy,dx)-p.a)*(1-Math.exp(-dt*8))
    }else if(called)p.a+=wrap(Math.atan2(-w,-u)-p.a)*(1-Math.exp(-dt*5))
+   const clearance=p.type===1?4.1:1.4+1.15*p.scale
+   const rx=p.x-x,ry=p.y-y
+   if(rx*rx+ry*ry<clearance*clearance){
+    const a=Math.atan2(ry,rx)
+    for(let j=0;j<12;j++){
+     const b=a+(j%2?1:-1)*Math.ceil(j/2)*.52
+     const tx=x+Math.cos(b)*clearance,ty=y+Math.sin(b)*clearance
+     if(free(tx,ty)){p.x=tx;p.y=ty;break}
+    }
+   }
    p.motion+=(Math.min(1,step/Math.max(.001,dt)/2)-p.motion)*(1-Math.exp(-dt*8))
-   p.phase+=dt*(.27+3.6*p.motion+seed*.39)
+   if(reset)p.phaseDebt=0
+   p.phaseDebt=(p.phaseDebt||0)+dt
+   if(!far||p.phaseDebt>=1/15){
+    p.phase+=p.phaseDebt*(.27+3.6*p.motion+seed*.39)
+    p.phaseDebt=0
+   }
    push(p,-1)
   }
  }

@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+m.prepare();m.bake();m.seedVillage()
+if(m.gaitEnable){
+ const b=read('public/deer-walk.f32');new Uint8Array(m.memory.buffer,m.gaitPtr(),b.length).set(b);assert(m.gaitEnable(1))
+}
+const c=new Float32Array(m.memory.buffer,m.config(),256)
+const data=new Map(),el={}
+const $=id=>el[id]??={children:[],append(e){this.children.push(e)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}}
+const doc={createElement:()=>({...$('stub')}),body:$('body')}
+const code=['physics','universe','alpine','wild','reserves','herd','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
+const run=()=>Function('wasm','values','$','document','window','localStorage',`
+ let handlers={},keys={KeyL:true},panel='',s,canvas={getBoundingClientRect:()=>({left:0,top:0,width:900,height:600})}
+ function notify(){}
+ function openPanel(p){panel=p;if(p)companions.menu()}
+ function lineElement(){return {...$('stub')}}
+ `+code+`
+ s=home();companions.attach(wasm)
+ return {herd,companions,local:alpine.local,fly,view,reservePoint,get q(){return s},set q(p){s=p}} `)(m,c,$,doc,{addEventListener(){}},{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)})
+let game=run()
+// Run from repo root. All data here are disposable in-memory fixtures.
+import {performance as perf} from 'node:perf_hooks'
+import {execFileSync as exec} from 'node:child_process'
+const coast=exec('python3',['-c',`from PIL import Image
+import sys
+for n in ['earth-land','basin-land']:sys.stdout.buffer.write(Image.open('public/'+n+'.png').convert('RGB').getchannel('R').tobytes())`],{maxBuffer:5e6})
+new Uint8Array(m.memory.buffer,m.coast(),coast.length).set(coast);m.enableCoast()
+const hull=read('public/hull.bin');new Uint8Array(m.memory.buffer,m.hull(),hull.length).set(hull)
+const fixture=[0,1,3,5,7].map((t,i)=>[12123+i*42371,t,[1,1.16,.75,1.25,1.5][i],'Test'+i,i])
+data.set('perigee.bonds.v1',JSON.stringify({pets:fixture,eggs:[5]}))
+game=run()
+const pct=(a,f)=>a.slice().sort((a,b)=>a-b)[Math.floor(f*a.length)]
+const mean=a=>a.reduce((a,b)=>a+b,0)/a.length
+const round=n=>+n.toFixed(2)
+const scene=(i,mode,n,frames=60)=>{
+ game.q=game.reservePoint(i);game.herd.set(n,-1)
+ const q=game.q,ms=[],cpu=[],herd=[],tris=[],upload=[],terrain=[]
+ c[134]=i?3:1;c[132]=+!i;c[144]=Number(process.env.QUALITY||0);c[145]=Number(process.env.TEST||0)
+ for(let j=-12;j<frames;j++){
+  const t=perf.now(),before=process.cpuUsage()
+  q.time=42+(j+12)/60
+  if(mode==='walk'){q.lat+=.045/6371000;q.yaw+=.004;q.north=q.v=2.7}
+  const p=game.view(q),[x,y]=game.local(q),[a,b]=game.local(q.ship)
+  c.set([x,y,p.h,p.time,i?.92:0,i?.8:0,p.fov,...p.basis.flat(),1,a-x,b-y,q.ship.yaw])
+  c[20]=c[128]=1;c[21]=m.elevation(x,y)
+  const h=perf.now();game.companions.prepare(p,c,[]);const u=perf.now()
+  m.render(1280,720,1,hull.length/16)
+  const end=perf.now(),diff=process.cpuUsage(before)
+  if(j>=0){ms.push(end-t);cpu.push((diff.user+diff.system)/1000);herd.push(u-h);tris.push(m.triangles());terrain.push((m.last()-m.first())/3);upload.push((m.triangles()*3-(m.reused?.()||0))*16)}
+ }
+ console.log(JSON.stringify({i,mode,n,median:round(pct(ms,.5)),p95:round(pct(ms,.95)),cpu:round(mean(cpu)),herdJS:round(mean(herd)),tris:Math.round(mean(tris)),terrain:Math.round(mean(terrain)),meshMB:round(mean(upload)/1e6),wasmMB:round(m.memory.buffer.byteLength/1e6),heapMB:round(process.memoryUsage().heapUsed/1e6)}))
+}
+if(process.argv[2]==='pets'){
+ game.q=game.reservePoint(0);game.herd.set(0,-1)
+ let min=1e9,elk=1e9,pair=1e9,overlap=0
+ for(let j=0;j<720;j++){
+  const q=game.q
+  q.time+=1/60;q.yaw+=j>120?.024:0
+  q.v=j<480?5.2:0;q.east=-Math.sin(q.yaw)*q.v;q.north=-Math.cos(q.yaw)*q.v
+  q.lat+=q.north/60/6371000;q.lon+=q.east/60/6371000/Math.cos(q.lat)
+  const p=game.view(q),[x,y]=game.local(p)
+  game.companions.prepare(p,c,[])
+  const pets=game.companions.packet();assert.deepEqual(pets.map(p=>p.slice(0,5)),fixture)
+  for(let i=0;i<pets.length;i++){
+   let [,,,,,u,w]=pets[i],d=Math.hypot(x-u,y-w)
+   min=Math.min(min,d);if(i===1)elk=Math.min(elk,d)
+   for(const a of pets.slice(0,i)){let g=Math.hypot(a[5]-u,a[6]-w);pair=Math.min(pair,g);if(g<1.2)overlap++}
+  }
+ }
+ console.log({min,elk,pair,overlap})
+ if(process.argv.includes('--verify'))assert(min>2.4&&elk>3.6&&pair>1.19)
+}else{
+ scene(0,'idle',300);scene(3,'idle',500);scene(0,'walk',300);scene(3,'walk',500);scene(3,'walk',0)
+}

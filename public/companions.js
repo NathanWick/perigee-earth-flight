@@ -39,6 +39,9 @@ const companions=(()=>{
  }
  let recallUntil=-1,callAngle=0
  const stepGrid=new Map()
+ const clearance=p=>Math.min(6,Math.max(2.65,1.9+1.22*p.scale,p.type===1?4.7:0))
+ const gap=(a,b)=>Math.min(3.2,1.03+.49*(a.scale+b.scale))
+ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
  function call(){
   delete s.tracking
   const total=records.length+herd.count
@@ -49,8 +52,16 @@ const companions=(()=>{
  }
  function follow(p,i,x,y,q,dt,reset){
   const v=Math.hypot(q.east||0,q.north||0),moving=v>1.1,called=q.time<recallUntil
-  const seed=(p.id%104729)/104729,slot=i*2.399963
-  const spread=Math.min(18,Math.sqrt(i)*1.26),radius=(called?2.5:3.4)+spread+(p.scale>1.5?1:0)
+  const seed=(Math.imul(p.id,2654435761)>>>0)/4294967296,slot=i*2.399963
+  const keep=clearance(p),spread=Math.min(24,Math.sqrt(i)*.86)
+  const radius=(called?.45:1.1)+keep+spread
+  const travel=Math.atan2(-q.east,-q.north)
+  if(reset||p.bearing==null)p.bearing=moving?travel:q.yaw
+  if(moving)p.bearing+=wrap(travel-p.bearing)*(1-Math.exp(-dt*(3.5+seed)))
+  // Fixed, staggered lanes around the direction of travel. Turning the head
+  // does not rotate the animals. Choose opposite flanks when backing up.
+  const side=i%2?1:-1,lane=side*(.54+((i>>1)%3)*.62)
+  const offset=Math.abs(wrap(p.bearing-q.yaw))<.83?.48:0
   const floor=Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y)
   const free=(u,w)=>{
    const z=mesh.footing(u,w,floor+1.05)
@@ -59,36 +70,32 @@ const companions=(()=>{
   function target(a,r){
    for(let j=0;j<12;j++){
     const b=a+(j%2?1:-1)*Math.ceil(j/2)*.49
-    const k=r*(j>8?.41:1),u=x+Math.sin(b)*k,w=y+Math.cos(b)*k
+    const k=Math.max(keep+.2,r+(j>8?1.2:0)),u=x+Math.sin(b)*k,w=y+Math.cos(b)*k
     if(free(u,w))return [u,w]
    }
-   return [x,y]
+   return Number.isFinite(p.x)&&!reset?[p.x,p.y]:[x+Math.sin(a)*r,y+Math.cos(a)*r]
   }
   let dist=Math.hypot(x-p.x,y-p.y)
   if(reset||!Number.isFinite(dist)){
-   ;[p.x,p.y]=target(q.yaw+(q.tracking?Math.PI+Math.sin(slot):.52+slot),radius)
+   ;[p.x,p.y]=target(q.yaw+Math.PI+lane,radius)
    p.a=Math.atan2(y-p.y,x-p.x);p.goal=null;p.stuck=0;dist=radius
   }
   // Each animal picks an independent destination in world space, pauses,
   // then chooses another. Camera motion alone never changes the destination.
   if(moving||called||q.tracking){
-   const dir=q.tracking&&!moving?q.yaw+Math.PI+Math.sin(slot):called?callAngle+.38+slot:Math.atan2(-q.east,-q.north)+.51*Math.cos(slot)+slot*.24
-   p.goal=target(dir,radius*(called?1:.87))
+   const dir=q.tracking&&!moving?p.bearing+Math.PI+lane:called?callAngle+.38+slot:p.bearing+lane+side*offset+.13*Math.sin(q.time*.83+seed*17)
+   p.goal=target(dir,radius+(called?0:.41*Math.sin(seed*16+q.time*.9)))
    p.until=0
   }else if(!p.goal||q.time>p.until||dist>radius+5){
    const n=(p.wander||0)+1;p.wander=n
-   const angle=slot+seed*6.283+n*1.98
+   const angle=Math.atan2(p.x-x,p.y-y)+side*(.39+seed*.93)*Math.sin(n*2.1+seed*8)
    p.goal=target(angle,radius+.6+1.7*Math.sin(n+seed*8))
-   p.until=q.time+4+seed*3
+   p.until=q.time+3.4+seed*3.3+Math.sin(n*3.47)*1.4
   }
   let dx=p.goal[0]-p.x,dy=p.goal[1]-p.y
-  const bx=Math.floor(p.x/2),by=Math.floor(p.y/2)
-  for(let u=bx-1;u<=bx+1;u++)for(let w=by-1;w<=by+1;w++){
-   const other=stepGrid.get(u+','+w)
-   if(!other)continue
-   const a=p.x-other.x,b=p.y-other.y,d=Math.hypot(a,b)
-   const space=Math.min(2,.47+(other.scale+p.scale)*.43)
-   if(d>0&&d<space){dx+=a*(space-d)*2/d;dy+=b*(space-d)*2/d}
+  if(dist<keep+1.3&&dist>.001){
+   const f=(keep+1.3-dist)*4/dist
+   dx+=(p.x-x)*f;dy+=(p.y-y)*f
   }
   const d=Math.hypot(dx,dy),speed=called?9:dist>radius+2?7:1.36+seed*1.43
   const length=d<.17?0:Math.min(d,dt*(speed+v+Math.max(0,d-5)*1.6))
@@ -99,7 +106,7 @@ const companions=(()=>{
     const u=p.x+(dx*a-dy*b)*length/d,w=p.y+(dy*a+dx*b)*length/d
     if(!free(u,w))continue
     p.x=u;p.y=w;advanced=length
-    p.a+=Math.atan2(Math.sin(Math.atan2(dy,dx)+angle-p.a),Math.cos(Math.atan2(dy,dx)+angle-p.a))*(1-Math.exp(-dt*9))
+
     break
    }
   }
@@ -107,11 +114,51 @@ const companions=(()=>{
   if(p.stuck>1.5||Math.hypot(p.x-x,p.y-y)>radius+(v>12?2.6:16)){
    ;[p.x,p.y]=p.goal;p.goal=null;p.stuck=0
   }
-  if(!advanced&&called){
-   const aim=Math.atan2(y-p.y,x-p.x)
-   p.a+=Math.atan2(Math.sin(aim-p.a),Math.cos(aim-p.a))*(1-Math.exp(-dt*6))
+  if(dt||reset||p.oldX==null){
+   // Every occupant stays in its bucket. Resolve the final step as well as
+   // the steering goal so a reversal cannot carry the camera into an elk.
+   const bx=Math.floor(p.x/4),by=Math.floor(p.y/4)
+   const neighbours=[]
+   for(let u=bx-1;u<=bx+1;u++)for(let w=by-1;w<=by+1;w++){
+    const bucket=stepGrid.get(u+','+w)
+    if(bucket)neighbours.push(...bucket)
+   }
+   for(let pass=0;pass<5;pass++){
+    let dirty=false
+    for(const other of neighbours){
+     const a=p.x-other.x,b=p.y-other.y,d=Math.hypot(a,b),limit=gap(p,other)
+     if(d>=limit)continue
+     const k=(limit-d+.015)/(d||1),u=p.x+(d?a*k:side*limit),w=p.y+b*k
+     if(free(u,w)){p.x=u;p.y=w;dirty=true}
+    }
+    const a=Math.atan2(p.x-x,p.y-y)
+    if(Math.hypot(p.x-x,p.y-y)<keep){
+     ;[p.x,p.y]=target(a,keep+.25);dirty=true
+     if(Math.hypot(p.x-x,p.y-y)<keep){p.x=x+Math.sin(a)*keep;p.y=y+Math.cos(a)*keep}
+    }
+    if(!dirty)break
+   }
+   // A wall can pin one companion between two others. Search outward from
+   // its last step and accept the nearest open arc instead of the player.
+   const valid=(u,w)=>Math.hypot(u-x,w-y)>=keep-.001&&free(u,w)&&
+    neighbours.every(o=>Math.hypot(u-o.x,w-o.y)>=.86*gap(p,o))
+   if(!valid(p.x,p.y)){
+    search:for(let r=.18;r<=8;r+=.24)for(let k=0;k<16;k++){
+     const a=k*Math.PI/8+seed,u=p.x+r*Math.cos(a),w=p.y+r*Math.sin(a)
+     if(valid(u,w)){p.x=u;p.y=w;break search}
+    }
+   }
+   const moved=Math.hypot(p.x-p.oldX,p.y-p.oldY)
+   if(dt&&!reset&&Number.isFinite(moved)){
+    advanced=moved
+    const facing=moved>.004?Math.atan2(p.y-p.oldY,p.x-p.oldX):called?Math.atan2(y-p.y,x-p.x):p.a+.18*Math.sin(q.time*1.8+seed*20)
+    p.a=wrap(p.a+wrap(facing-p.a)*(1-Math.exp(-dt*(moved>.004?10:called?5:1.4))))
+   }
+   p.oldX=p.x;p.oldY=p.y
   }
-  stepGrid.set(Math.floor(p.x/2)+','+Math.floor(p.y/2),p)
+  const cell=Math.floor(p.x/4)+','+Math.floor(p.y/4)
+  if(!stepGrid.has(cell))stepGrid.set(cell,[])
+  stepGrid.get(cell).push(p)
   p.motion=mix(p.motion,sat(advanced/Math.max(.001,dt)/3),1-Math.exp(-dt*8))
   p.phase+=dt*(.38+3.7*p.motion)
  }

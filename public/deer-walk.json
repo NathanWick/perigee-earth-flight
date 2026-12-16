@@ -1,0 +1,20 @@
+{
+  "name": "Red deer walk",
+  "method": "Ridge regression \u2022 8 Fourier harmonics",
+  "inputs": 17,
+  "outputs": [
+    "hoof reach",
+    "hoof lift",
+    "knee bend"
+  ],
+  "train": 12288,
+  "validation": 3072,
+  "seed": 8359,
+  "source": "Synthetic stance, swing and two-link knee targets",
+  "weights": 51,
+  "sha256": "bd6c453f0f55f54e7f7fd8a37de149ba719e58b01296cd8f0ee1aa75a20c883b",
+  "bytes": 204,
+  "rmseCm": 1.782,
+  "oldCm": 7.619,
+  "file": "deer-walk.f32"
+}

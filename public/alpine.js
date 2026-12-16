@@ -41,7 +41,7 @@ const alpine=(()=>{
   return Math.max(ray,low)
  }
  function setupGPU(canvas){
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:earthBoot.state.level===1,powerPreference:'high-performance'})
   if(!gl)return null
   const program=gl.createProgram()
   function attach(type,src){
@@ -133,25 +133,73 @@ const alpine=(()=>{
   const depths=texture(2,'shadow',512,m.shadows(),true)
   const cut=texture(3,'cuts',512,m.maskData(),true),origin=loc('shadowOrigin')
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
+  // Keep static color and depth together. The exact camera, light and edit
+  // generation must match before this frame can reuse the previous drawing.
+  let stored=null,valid=false,allocated=0,lastShadow=-1
+  let cache=gl.getParameter(gl.SAMPLES)===0&&gl.getParameter(gl.DEPTH_BITS)===24
+  function target(w,h){
+   if(stored&&stored.w===w&&stored.h===h)return
+   if(stored){gl.deleteFramebuffer(stored.fb);gl.deleteRenderbuffer(stored.color);gl.deleteRenderbuffer(stored.depth)}
+   valid=false
+   const fb=gl.createFramebuffer()
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+   const layer=(format,at)=>{
+    const obj=gl.createRenderbuffer()
+    gl.bindRenderbuffer(gl.RENDERBUFFER,obj)
+    gl.renderbufferStorage(gl.RENDERBUFFER,format,w,h)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,at,gl.RENDERBUFFER,obj)
+    return obj
+   }
+   stored={fb,w,h,color:layer(gl.RGBA8,gl.COLOR_ATTACHMENT0),depth:layer(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT)}
+   cache=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+  }
   return (w,h,p,x,y)=>{
    m.render(w,h,1,nHull)
    const count=m.triangles()*3,first=m.first(),end=m.last()
-   gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
-   gl.activeTexture(gl.TEXTURE2)
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.FLOAT,depths)
-   gl.activeTexture(gl.TEXTURE3)
-   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,cut)
+   if(cache)target(w,h)
+   gl.viewport(0,0,w,h)
+   if(lastShadow!==m.shadowVersion()){
+    gl.activeTexture(gl.TEXTURE2)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.FLOAT,depths)
+    lastShadow=m.shadowVersion()
+   }
+   if(!m.reused()){
+    gl.activeTexture(gl.TEXTURE3)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,cut)
+   }
    gl.uniform2f(origin,config[125],config[126])
    gl.uniformMatrix3fv(axes,false,p.basis.flat())
    gl.uniform3f(camera,x,y,config[123])
    gl.uniform1f(rain,p.weather[1])
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
-   gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(m.memory.buffer,m.geometry(),count*16),gl.STREAM_DRAW)
-   gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,0,first)
-   gl.uniform1i(terrain,1);gl.drawArrays(gl.TRIANGLES,first,end-first)
-   const blocks=m.blockEnd()
-   gl.uniform1i(terrain,2);gl.drawArrays(gl.TRIANGLES,end,blocks-end)
-   gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,count-blocks)
+   const saved=m.reused(),split=m.stillEnd(),blocks=m.blockEnd()
+   if(count*16>allocated){
+    allocated=Math.ceil(count*16/1048576)*1048576
+    gl.bufferData(gl.ARRAY_BUFFER,allocated,gl.DYNAMIC_DRAW)
+    gl.bufferSubData(gl.ARRAY_BUFFER,0,new Uint8Array(m.memory.buffer,m.geometry(),count*16))
+   }else gl.bufferSubData(gl.ARRAY_BUFFER,saved*16,new Uint8Array(m.memory.buffer,m.geometry()+saved*16,(count-saved)*16))
+   const paint=()=>{
+    gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
+    gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,0,first)
+    gl.uniform1i(terrain,1);gl.drawArrays(gl.TRIANGLES,first,end-first)
+    gl.uniform1i(terrain,2);gl.drawArrays(gl.TRIANGLES,end,blocks-end)
+    gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
+   }
+   if(cache&&p.walk&&p.speed<.01){
+    if(!saved||!valid){
+     gl.bindFramebuffer(gl.FRAMEBUFFER,stored.fb);paint();valid=true
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,stored.fb)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
+    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    if(!stored.tested){
+     stored.tested=true
+     if(gl.getError()!==gl.NO_ERROR){cache=false;paint()}
+    }
+   }else{valid=false;paint()}
+   gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,split,count-split)
   }
  }
  function createScreen(){
@@ -163,24 +211,18 @@ const alpine=(()=>{
   pen=screen.getContext('2d',{alpha:false});renderer=null
  }
  async function init(){
-  const grass=new Image();grass.src='sward.webp'
-  const [wasm,hull]=await Promise.all([fetch('earth3d.wasm?v=18').then(r=>r.arrayBuffer()).then(b=>WebAssembly.instantiate(b,{})),fetch('hull.bin').then(r=>r.arrayBuffer()),grass.decode()])
-  m=wasm.instance.exports
-  await habitat.load
-  if(habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))m.enableCoast()
-  m.prepare();m.bake();nHull=hull.byteLength/16
-  new Uint8Array(m.memory.buffer,m.hull(),hull.byteLength).set(new Uint8Array(hull))
-  const temp=document.createElement('canvas');temp.width=temp.height=1024
-  const g=temp.getContext('2d')
-  g.drawImage(grass,0,0)
-  new Uint8Array(m.memory.buffer,m.grass(),4194304).set(g.getImageData(0,0,1024,1024).data)
+  const bundle=await earthBoot.setup()
+  m=bundle.m;nHull=bundle.nHull
   config=new Float32Array(m.memory.buffer,m.config(),256)
   companions.attach(m)
   forge.attach(m)
+  earthBoot.show(97,'Starting the renderer','Preparing the first view')
+  await earthBoot.delay()
   createScreen()
   try{renderer=setupGPU(screen)}catch(error){console.warn('Surface renderer',error)}
   if(!renderer)fallback()
   else screen.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()})
+  earthBoot.finish()
  }
  function present(p,alpha){
   if(!alpha){screen.hidden=true;return}
@@ -189,7 +231,7 @@ const alpine=(()=>{
   const now=performance.now(),moving=p.speed>.3||!previous||previous.yaw!==p.yaw||previous.pitch!==p.pitch||p.h!==previous.h
   if(moving)wasMoving=now
   const active=now-wasMoving<350
-  const budget=renderer?2550000:active?(p.walk?280000:225000):1250000
+  const budget=renderer?[1550000,2550000,720000][earthBoot.state.level]:active?(p.walk?280000:225000):1250000
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)
   const w=Math.round(W*scale),h=Math.round(H*scale)
   if(screen.width!==w||screen.height!==h){
@@ -197,6 +239,7 @@ const alpine=(()=>{
    if(!renderer)image=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),w*h*4),w,h)
   }
   previous=p
+  config[144]=earthBoot.state.level
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   config[20]=+!!(p.walk||Number.isFinite(p.anchor));config[21]=height(p);config[22]=p.clearance??p.h
   if(!p.walk&&!firstPerson){

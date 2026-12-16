@@ -1,0 +1,140 @@
+// Surface and orbital resources have independent lifetimes. Only the first
+// group blocks walking. Each active request has its own inactivity deadline.
+const earthBoot=(()=>{
+ const el=id=>document.getElementById(id),start=performance.now()
+ let pulse=start,done=false,stopped=false,stage='Loading the surface engine',hull,level=0
+ const lab=!!el('preview')
+ try{level=Number(localStorage.getItem('perigee.quality1'))||0}catch{}
+ const state={model:null,reason:'Checking weights',prep:'Pending',started:0,level:[0,1,2].includes(level)?level:0}
+ const show=(value,title,detail='')=>{
+  if(stopped||done)return
+  stage=title;pulse=performance.now()
+  if(lab){el('run').textContent=title+'   '+Math.floor(value)+'%';return}
+  el('phase').textContent=title
+  el('progress').value=value
+  el('stepInfo').textContent=Math.floor(value)+'%   ·   '+detail
+ }
+ function fail(error){
+  if(stopped)return
+  console.error(error)
+  if(lab){el('run').textContent='Benchmark failed • '+error.message;return}
+  if(done){
+   el('mapFault').hidden=false
+   el('mapReason').textContent='Flight maps unavailable. Earth exploration is still available.'
+   return
+  }
+  stopped=true;clearInterval(watch)
+  el('phase').textContent='Earth could not start'
+  el('stepInfo').textContent=stage+' · '+error.message
+  el('retry').hidden=false;el('retry').focus()
+ }
+ const watch=setInterval(()=>{
+  if(done||stopped)return
+  if(performance.now()-pulse>22000)fail(Error('No progress for 22 seconds'))
+ },1000)
+ if(!lab){
+  el('retry').onclick=el('retryMaps').onclick=()=>location.reload()
+  el('dismissMaps').onclick=()=>el('mapFault').hidden=true
+  window.addEventListener('error',e=>{
+   if(!done&&(e.target instanceof HTMLScriptElement||e.error))fail(Error('A game script failed to load'))
+  },true)
+ }
+ async function download(path,update){
+  const controller=new AbortController()
+  let deadline,bytes=0
+  const kick=()=>{clearTimeout(deadline);deadline=setTimeout(()=>controller.abort(),18000)}
+  try{
+   kick()
+   const r=await fetch(path,{signal:controller.signal})
+   if(!r.ok)throw Error(path.split('?')[0]+' returned HTTP '+r.status)
+   if(!r.body)return await r.arrayBuffer()
+   const size=Number(r.headers.get('content-length')),reader=r.body.getReader(),chunks=[]
+   while(true){
+    const {done,value}=await reader.read()
+    if(done)break
+    kick();chunks.push(value);bytes+=value.byteLength
+    if(!stopped)pulse=performance.now()
+    update?.(bytes,size)
+   }
+   if(!bytes)throw Error('Empty download for '+path)
+   return await new Blob(chunks).arrayBuffer()
+  }catch(e){
+   if(controller.signal.aborted)throw Error(path.split('?')[0]+' stalled for 18 seconds')
+   throw e
+  }finally{clearTimeout(deadline)}
+ }
+ const delay=()=>new Promise(r=>setTimeout(r,0))
+ function geometry(module,m){
+  return new Promise((resolve,reject)=>{
+   const worker=new Worker('./earth-prepare.js?v=19')
+   const quit=e=>{clearTimeout(timer);worker.terminate();e?reject(e):resolve()}
+   let timer
+   const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>quit(Error('Terrain worker stopped responding')),12000)}
+   reset()
+   worker.onerror=e=>{e.preventDefault();quit(Error('Worker unavailable'))}
+   worker.onmessage=e=>{
+    const {pass,row,buf,error}=e.data
+    if(error)return quit(Error(error))
+    if(pass===2)return quit()
+    const ptr=pass?m.rock():m.reliefData()
+    new Uint8Array(m.memory.buffer,ptr+row*8192,buf.byteLength).set(new Uint8Array(buf))
+    reset();report(pass,e.data.progress)
+   }
+   worker.postMessage(module)
+  })
+ }
+ function report(pass,row){
+  show(36+25*(pass+row/2048),pass?'Baking mountain light':'Building terrain',row+' / 2048 rows')
+ }
+ async function trainData(m){
+  try{
+   const [raw,buf]=await Promise.all([download('deer-walk.json?v=19'),download('deer-walk.f32?v=19')])
+   const meta=JSON.parse(new TextDecoder().decode(raw))
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),x=>x.toString(16).padStart(2,'0')).join('')
+   if(hash!=='bd6c453f0f55f54e7f7fd8a37de149ba719e58b01296cd8f0ee1aa75a20c883b'||hash!==meta.sha256||buf.byteLength!==204||!new Float32Array(buf).every(Number.isFinite))throw Error('Weight verification failed')
+   new Uint8Array(m.memory.buffer,m.gaitPtr(),204).set(new Uint8Array(buf))
+   if(!m.gaitEnable(1))throw Error('Pose limits failed')
+   state.model=meta;state.reason='Loaded and verified';state.count=()=>m.gaitCount()
+  }catch(e){state.reason='Procedural fallback · '+e.message}
+ }
+ async function setup(){
+  let got=[0,0,0]
+  const files=['earth3d.wasm?v=19','hull.bin','sward.webp']
+  const load=files.map((name,i)=>download(name,(b,size)=>{
+   got[i]=Math.min(1,b/(size||[325000,1836672,740000][i]))
+   show(2+got.reduce((a,b)=>a+b,0)*10,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
+  }))
+  const [code,model,grass]=await Promise.all(load)
+  if(model.byteLength!==1836672)throw Error('Incomplete ship mesh')
+  hull=model
+  show(33,'Compiling the surface engine','WebAssembly')
+  const {module,instance}=await WebAssembly.instantiate(code,{})
+  const m=instance.exports
+  state.wasm=m.memory.buffer.byteLength
+  void trainData(m)
+  try{await geometry(module,m);state.prep='Worker'}
+  catch(e){
+   state.prep='Cooperative main thread'
+   for(let i=0;i<2;i++)for(let j=0;j<2048;j+=32){
+    ;(i?m.bakeRows:m.prepareRows)(j,j+32)
+    report(i,j+32);await delay()
+   }
+  }
+  show(87,'Reading coastlines','Terrain and water masks')
+  await habitat.load
+  if(!habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))throw Error('Coast data unavailable')
+  m.enableCoast()
+  new Uint8Array(m.memory.buffer,m.hull(),model.byteLength).set(new Uint8Array(model))
+  const bmp=await createImageBitmap(new Blob([grass],{type:'image/webp'}))
+  if(bmp.width!==1024||bmp.height!==1024)throw Error('Invalid ground texture')
+  const temp=document.createElement('canvas');temp.width=temp.height=1024
+  const g=temp.getContext('2d');g.drawImage(bmp,0,0);bmp.close()
+  new Uint8Array(m.memory.buffer,m.grass(),4194304).set(g.getImageData(0,0,1024,1024).data)
+  temp.width=0;temp.height=0
+  show(93,'Restoring Pinecrest','Buildings and companions')
+  await delay()
+  return {m,nHull:model.byteLength/16}
+ }
+ return {show,setup,state,download,fail,delay,get hull(){return hull},get stopped(){return stopped},
+  finish(){if(stopped)return;show(100,'Earth ready','Pinecrest Green');done=true;state.started=performance.now()-start;clearInterval(watch)}}
+})()

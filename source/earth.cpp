@@ -52,9 +52,10 @@ float sample(float x,float y){
 float cone(float x,float y,float a,float b,float peak,float width){
  return peak*mx(0,1-root(sq(x-a)+sq(y-b))/width);
 }
-API(prepare) void prepare(){
+API(reliefData) float* reliefData(){return relief;}
+API(prepareRows) void prepareRows(int first,int last){
  // A continuous periodic elevation field. The peaks are part of this mesh.
- for(int j=0;j<DIM;j++)for(int i=0;i<DIM;i++){
+ for(int j=first;j<last;j++)for(int i=0;i<DIM;i++){
   float x=(i-1024)*4,y=(j-1024)*4;
   float a=cos1(x*TAU/8192),b=cos1(y*TAU/8192);
   float rim=sm(2900,4060,mx(ab(x),ab(y)));
@@ -84,8 +85,9 @@ API(prepare) void prepare(){
   relief[((j+1024)&mask)*DIM+((i+1024)&mask)]=mix(height,215+72*a*b+90*(a+b+1),rim);
  }
 }
-API(bake) void bake(){
- for(int j=0;j<DIM;j++)for(int i=0;i<DIM;i++){
+API(prepare) void prepare(){prepareRows(0,DIM);}
+API(bakeRows) void bakeRows(int first,int last){
+ for(int j=first;j<last;j++)for(int i=0;i<DIM;i++){
   float z=raw(i,j),a=(raw(i+1,j)-raw(i-1,j))*.125f,b=(raw(i,j+1)-raw(i,j-1))*.125f;
   V n=norm({-a,-b,1});float k=sat(dot(n,V{-.62f,-.55f,.56f}));
   float shade=1;
@@ -99,6 +101,7 @@ API(bake) void bake(){
   stone[j*DIM+i]=pack(col);
  }
 }
+API(bake) void bake(){bakeRows(0,DIM);}
 // Shared geographic masks supply a continuous coastline for the flight map.
 B shore[3584*1024];bool coastReady;
 API(coast) B* coast(){return shore;}
@@ -184,9 +187,9 @@ void tri(V a,V b,V c,U x,U y,U z){
 #include "sun.h"
 void face(V a,V b,V c,U color){if(shadowPass){castFace(a,b,c);return;}tri(toCam(a),toCam(b),toCam(c),color,color,color);}
 struct Grid{V p;V col;V local;};
-constexpr int N=36;
-Grid grid[2*N+1][2*N+1];
-V lattice[11][2*N+1][2*N+1],corner[11];
+int N=36;
+Grid grid[73][73];
+V lattice[11][73][73],corner[11];
 // Find the drawn surface directly under a root, including the moving part
 // of each grid ring. Interpolate along the actual diagonal of its triangle.
 float groundAt(float x,float y){
@@ -256,7 +259,25 @@ void groundFace(Grid a,Grid b,Grid c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
+struct Sample {int x,y;U rev;float z,until,dist;V col;};
+Sample samples[11][76][76];
+Sample& fetch(int level,int i,int j,float step,bool paint){
+ Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
+ float x=i*step,y=j*step;
+ if(v.rev!=revision||v.x!=i||v.y!=j){
+  v.x=i;v.y=j;v.rev=revision;v.z=terrainZ(x,y);v.until=-1;
+ }
+ if(paint){
+  float d=root(sq(x-X)+sq(y-Y));
+  if(T>=v.until||ab(d-v.dist)>8||T+1<v.until){
+   v.col=colorAt(x,y,v.z,d);v.dist=d;
+   v.until=T+(.34f+.34f*rand1(seed(i,j)))*(shoreDistance(x,y)<1?.14f:1);
+  }
+ }
+ return v;
+}
 void terrain(){
+ N=params[144]==2?24:params[144]==1?36:30;
  float step=.5f,px=0,py=0;
  for(int level=0;level<11;level++,step*=2){
   float cx=fl(X/(step*2))*step*2,cy=fl(Y/(step*2))*step*2;
@@ -269,20 +290,32 @@ void terrain(){
    float factor=sm(N-12,N-2,dist);
    x-=(i&1)*step*factor;y-=(j&1)*step*factor;
    float d=root(sq(x-X)+sq(y-Y));
-   float z=terrainZ(x,y);
+   int ix=int(cx/step)+i,iy=int(cy/step)+j;
+   bool paint=params[145]==1||front.x*(x-X)+front.y*(y-Y)>-step*9-ab(front.z)*(ab(Z)+1800);
+   if(paint&&params[145]!=1&&ab(right.z)<.01f){
+    float along=front.x*(x-X)+front.y*(y-Y)+ab(front.z)*(ab(Z)+1800);
+    float side=ab(right.x*(x-X)+right.y*(y-Y));
+    paint=side<aspect*along+step*18+ab(right.z)*(ab(Z)+1800);
+   }
+   auto &sample0=fetch(level,ix,iy,step,paint);
+   float z=sample0.z;V color=sample0.col;
+   if(factor>0&&((i|j)&1)){
+    auto &anchor=fetch(level,ix-(i&1),iy-(j&1),step,paint);
+    z=mix(z,anchor.z,factor);color=mix(color,anchor.col,factor);
+   }
    V a={x,y,z-d*d/12742000};
    auto &p=grid[j+N][i+N];
    lattice[level][j+N][i+N]=a;
    p.p=toCam(a);p.local=a;
    if(p.p.z>-step*6&&ab(p.p.x)<aspect*p.p.z+step*10&&ab(p.p.y)<p.p.z*viewScale+step*10)
-    p.col=colorAt(x,y,z,d);
+    p.col=paint?color:colorAt(x,y,z,d);
    else p.col=haze;
   }
   for(int j=0;j<2*N;j++)for(int i=0;i<2*N;i++){
    float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
    if(ab(x-px)<hole&&ab(y-py)<hole)continue;
    Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
-   if(a.p.z<-5*step||ab(a.p.x)>a.p.z*aspect+step*9||ab(a.p.y)>a.p.z*viewScale+step*9)continue;
+   if(params[145]!=1&&(a.p.z<-5*step||ab(a.p.x)>a.p.z*aspect+step*9||ab(a.p.y)>a.p.z*viewScale+step*9))continue;
    groundFace(a,b,e);groundFace(a,e,c);
   }
   px=cx;py=cy;
@@ -353,13 +386,13 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
 #include "storms.h"
 #include "rooms.h"
 #include "canopy.h"
-void pine(float x,float y,float ht,U id){
+void pine(float x,float y,float ht,U id,float ground=-1e8f){
  float d2=sq(x-X)+sq(y-Y);
  if(d2>2240*2240)return;
- float d=root(d2),z=terrainZ(x,y);
+ float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  if(!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
  if(modified(fl(x),fl(y)))return;
- z=shadowPass?terrainZ(x,y):groundAt(x,y);
+ if(!shadowPass&&d<610)z=groundAt(x,y);
  if(shadowPass)d=15;
  Habitat b=habitat(x,y);
  if(b.kind&&b.kind!=4&&b.w>rand1(id+72)){canopy(b.kind,x,y,z,ht,d,id);return;}
@@ -446,12 +479,12 @@ bool placeFir(int i,int j,Fir &tree){
  tree={x,y,7+rand1(id+4)*13};return true;
 }
 // Retain a complete visibility diameter of forest cells across frames.
-struct Cell {int i,j;Fir tree;B state;};
+struct Cell {int i,j;Fir tree;B state;U rev;float z;};
 Cell cells[256*256];
 bool firAt(int i,int j,Fir &p){
  Cell &entry=cells[(i&255)+((j&255)<<8)];
  if(!entry.state||entry.i!=i||entry.j!=j){
-  entry.i=i;entry.j=j;entry.state=placeFir(i,j,entry.tree)?2:1;
+  entry.i=i;entry.j=j;entry.rev=0;entry.state=placeFir(i,j,entry.tree)?2:1;
  }
  p=entry.tree;return entry.state==2;
 }
@@ -487,7 +520,11 @@ void forestScene(){
   float look=front.x*dx+front.y*dy;
   float margin=(ab(front.z)*aspect+ab(right.z))*(Z+540)+60;
   if(ab(right.x*dx+right.y*dy)>look*aspect+margin)continue;
-  Fir p;if(firAt(i,j,p))pine(p.x,p.y,p.h,seed(i,j));
+  Fir p;if(firAt(i,j,p)){
+   auto &v=cells[(i&255)+((j&255)<<8)];
+   if(v.rev!=revision){v.rev=revision;v.z=terrainZ(p.x,p.y);}
+   pine(p.x,p.y,p.h,seed(i,j),v.z);
+  }
  }
 }
 void flora(){
@@ -547,6 +584,13 @@ void flora(){
 // Each quadruped is posed in a local anatomical frame. Bend knees and hocks
 // separately and plant the feet on the elevation sampled under each hoof.
 float resting=0,feeding=0,loft=-1;
+float angleOf(float y,float x){
+ float a=ab(x),b=ab(y),u=mn(a,b)/mx(.0001f,mx(a,b)),r=u*(.9724f-.1919f*u*u);
+ if(b>a)r=PI*.5f-r;
+ if(x<0)r=PI-r;
+ return y<0?-r:r;
+}
+#include "gait.h"
 void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float z=bonds::ground(x,y),d=root(sq(x-X)+sq(y-Y));
  if(d>154||(!bonds::active&&z>terrainZ(x,y)+1.5f)||!visible({x,y,z+k*.85f},k*1.6f))return;
@@ -558,8 +602,15 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  k*=growth;if(k<.002f)return;
  constexpr U coat[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,0x998171,0x92512c,0xe1dbc0,0x674335};
  V fur=rgb(silver?0xdce6f5:coat[type]),cream=rgb(0xf5dfb4),black=rgb(0x231b1a),dark=fur*.55f;
+ bool trained=(type==0||type==1)&&gaitModel::active&&d<42;
+ gaitModel::Motion *walk=nullptr;
+ if(trained){
+  U key=bonds::active?bonds::identity(bonds::active):id;
+  if(!key&&bonds::active)key=0x866ac000u+U((reinterpret_cast<__UINTPTR_TYPE__>(bonds::active)-reinterpret_cast<__UINTPTR_TYPE__>(bonds::pets))/64);
+  walk=&gaitModel::step(key,x,y,k,heading);heading=walk->yaw;
+ }
  space({x,y,z},heading,k,d);
- if(d>42){
+ if(d>42||(params[144]==2&&d>25)){
   float back=deer||horse?.96f:.69f;
   oval(pos(0,0,back),{.62f,.255f,bison?.358f:.29f},fur,4);
   oval(pos(.61f,0,back+(deer||horse?.39f:.05f)),{.26f,.19f,.23f},dark,4);
@@ -569,17 +620,26 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   return;
  }
  int n=d<38?8:5;
+ if((type==0||type==1)&&d>9&&params[144]!=1)n=d>21?4:6;
  float gait=bonds::active?bonds::active[8]:.5f+.5f*sin1(phase*.42f),stride=sin1(phase*3.25f)*gait*(1-resting);
+ if(walk)gait=walk->weight*(1-resting);
  float back=(deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f)*(1-.41f*resting);
+ if(walk)back+=.016f*gait*sin1(walk->phase*TAU*2);
  float belly=deer?.24f:horse?.29f:fox||wolf?.16f:hare?.21f:.345f;
  float len=hare?.3f:.59f;
  float hip=len*.66f;
  contact(x,y,len*k*1.5f,.47f*k,d,z,rgb(0x444527));
  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
   float b=hip*i+.145f*stride*i*j,thick=bear||bison?.112f:deer?.046f:.058f;
+  V cycle={};
+  if(walk){
+   cycle=gaitModel::pose(walk->phase+(i>0?.23f:0)+(j>0?.5f:0));
+   b=hip*i+cycle.x*gait;
+  }
   V heel=pos(b,j*.128f,.06f);
-  heel.z=elevation(heel.x,heel.y)+k*(.036f+.1f*gait*mx(0,cos1(phase*3.25f)*i*j));
+  heel.z=elevation(heel.x,heel.y)+k*(.036f+gait*(walk?mx(0,cycle.y):.1f*mx(0,cos1(phase*3.25f)*i*j)));
   V knee=pos((hip-.071f)*i-.049f*stride*i*j,j*.136f,back*.45f);
+  if(walk)knee=pos(hip*i+cycle.x*gait*.5f-i*mix(.071f,cycle.z-cycle.x*.5f,gait),j*.136f,back*.48f+cycle.y*gait*.6f);
   V shoulder=pos(hip*i,j*.116f,back);
   rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
   rod(knee,heel,k*thick,k*thick*.67f,dark,4);
@@ -590,7 +650,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  if(deer||horse){
   oval(pos(-.37f,0,back+.012f),{.22f,.211f,.245f},fur,n);
   oval(pos(0,0,back-.143f),{.345f,.161f,.105f},cream*.92f,n);
-  if(!stag&&!horse)for(int i=0;i<9;i++)for(int j=-1;j<=1;j+=2){
+  if(!stag&&!horse&&(d<12||params[144]==1))for(int i=0;i<9;i++)for(int j=-1;j<=1;j+=2){
    float ax=-.415f+i*.074f;
    oval(pos(ax,j*.195f,back+.091f+.029f*sin1(i*5)),{.021f,.018f,.017f},cream,4);
   }
@@ -777,7 +837,19 @@ void drawShip(){
  if(params[16]==2)spaceship(X,Y,Z,0,true);
  else if(params[16]>0)spaceship(X+params[17],Y+params[18],elevation(X+params[17],Y+params[18])+1.81f,params[19]);
 }
+U shadowSequence;
+API(shadowVersion) U shadowVersion(){return shadowSequence;}
 void cast(){
+ static U rev;static float px,py,shipX,shipY,heading,season;
+ float sx=params[16]==1?X+params[17]:1e9f,sy=params[16]==1?Y+params[18]:1e9f;
+ float ax=X-Z*sun.x/sun.z,ay=Y-Z*sun.y/sun.z;
+ if(h>64){params[125]=params[126]=-1.e8f;return;}
+ if(params[16]!=2&&rev==revision&&season==params[131]&&ab(ax-px)<5&&ab(ay-py)<5&&
+    ab(shipX-sx)<.12f&&ab(shipY-sy)<.12f&&heading==params[19]){
+  params[125]=lightX;params[126]=lightY;return;
+ }
+ rev=params[16]==2?0:revision;season=params[131];px=ax;py=ay;shipX=sx;shipY=sy;heading=params[19];
+ ++shadowSequence;
  lightX=params[125]=fl((X-Z*sun.x/sun.z)*6)-256;
  lightY=params[126]=fl((Y-Z*sun.y/sun.z)*6)-256;
  for(int i=0;i<512*512;i++)shade[i]=-10000;
@@ -868,6 +940,10 @@ void raster(int start,int end){
  }
 }
 float key[22],cachedPose[13];
+int savedPart,staticEnd,afterPets;
+API(herdEnd) int herdEnd(){return afterPets;}
+API(reused) int reused(){return savedPart;}
+API(stillEnd) int stillEnd(){return staticEnd;}
 API(render) int render(int width,int height,int hardware,int hullCount){
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
  X=params[0];Y=params[1];h=params[2];T=params[3];wet=params[4];cloud=params[5];
@@ -877,7 +953,10 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet);
  dustDensity=.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),.42f+.56f*weather::dust());
- bool reuse=params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
+ static float pose[23],lastPose,wetAt,profile;static U rev;
+ bool skip=gpu&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
+ if(skip)for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&pose[i]!=params[i])skip=false;
+ bool reuse=profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
  // When hovering, redraw only dynamic objects if the camera, ship and gear
  // are stationary. Voxel edits invalidate stored even at the same pose.
@@ -885,15 +964,20 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   if(cachedPose[12]!=params[22])reuse=false;
   for(int i=0;i<12;i++)if(cachedPose[i]!=params[100+i])reuse=false;
  }
- if(reuse){
+ savedPart=0;
+ if(skip){count=savedPart=staticEnd;}else if(reuse){
   for(int i=0;i<W*H;i++){image[i]=cached[i];depth[i]=incr[i];}
  }else{
-  params[140]=params[134];params[133]=params[131];params[123]=Z;sky();landStart=count;terrain();landEnd=count;
+  profile=params[144];params[140]=params[134];params[133]=params[131];params[123]=Z;sky();landStart=count;terrain();landEnd=count;
   masonry();blockEnd=count;rooms::draw();
   if(h<1780)forestScene();
   if(h<36)flora();
   winter::square();
   drawShip();cast();
+  if(gpu){
+   staticEnd=count;lastPose=T;wetAt=wet;rev=revision;
+   memcpy(pose,params,20*sizeof(float));pose[20]=W;pose[21]=H;pose[22]=Z;
+  }else rev=0;
   if(!gpu){
    for(int i=0;i<W*H;i++){depth[i]=0;image[i]=pack(haze);}
    raster(0,count);
@@ -908,9 +992,9 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  }
  memset(zoo::logbook,0,sizeof zoo::logbook);
  bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
- if(h<210){bonds::draw();fauna();}
+ if(h<210){bonds::draw();afterPets=count;fauna();}else afterPets=count;
  explorers();rubble();weather::render();winter::flurry();
- if(!gpu)raster(0,count);
+ if(!gpu){rev=0;raster(0,count);}
  return seen;
 }
 API(first) int first(){return landStart;}

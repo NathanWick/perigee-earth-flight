@@ -35,6 +35,8 @@ function fly(s,seconds,ctrl){
 }
 function takeoff(s){
  if(!s.landed)return
+ if(typeof flightDeck!=='undefined'&&flightDeck.launchClear&&!flightDeck.launchClear(s))return false
+ s.landingPlan=null
  s.landed=false;s.launch=true;s.coast=s.auto=s.fast=false;s.launchTime=0;s.precision=false;s.look=0;s.riseTo=0;s.turnPulse=0
 }
 function step(s,dt,input){
@@ -59,15 +61,22 @@ function steerMount(q,yaw,pitch){
 }
 function liftOff(q){
  if(!q.landed||q.walk||q.trip)return
+ if(typeof flightDeck!=='undefined'&&flightDeck.launchClear&&!flightDeck.launchClear(q))return false
+ q.landingPlan=null
  q.landed=q.auto=q.coast=q.launch=q.fast=false
- q.vel=[0,0,0];q.v=0;q.riseTo=4.5;q.elapsed=0
+ q.vel=[0,0,0];q.v=0;q.riseTo=q.departure?26:4.5;q.elapsed=0
 }
 function touchDown(q){
+ q.landingPlan=q.departure=null;q.precision=false
  q.contactSpeed=q.v;q.vel=[0,0,0];q.v=q.h=q.riseTo=q.bank=q.thrust=q.pitch=q.turnPulse=0
  q.pos=mul(unit(q.pos),R)
  q.fast=q.auto=q.launch=q.coast=false;q.landed=true
 }
 function mountStep(q,dt,input){
+ if(q.departure){
+  if(q.h>=25.9||input.lift<0)q.departure=null
+  else input={level:true,lift:Math.max(0,input.lift||0),boost:input.boost}
+ }
  q.levelFlight=!!input.level
  const turn=input.turn||0
  steerMount(q,turn*dt*2.43,(input.pitch||0)*dt*1.65)
@@ -139,7 +148,11 @@ function advance(s,dt,input){
  if(!solid(s.body)){
   if(s.h<180000){s.coast=false;s.auto=false}
  }
+ if(s.departure&&!flightDeck.checkLaunch(s))return
  if(s.auto)s.elapsed+=dt
+ if(s.body===0&&s.auto&&(s.precision||s.h<140)&&typeof flightDeck!=='undefined'&&flightDeck.safeLand){
+  flightDeck.safeLand(s,dt);return
+ }
  if(s.launch){
   // Feed-forward radial speed with a smooth ramp to orbital tangential velocity.
   // Climb to a circular parking orbit in a single continuous inertial frame.
@@ -150,6 +163,7 @@ function advance(s,dt,input){
   let along=mix(Math.min(360,2.2*s.h),Math.sqrt(MU/(R+START)),smooth(12000,START,s.h))
   s.launchTime=(s.launchTime||0)+dt
   rise*=smooth(0,.64,s.launchTime)
+  if(s.body===0)along*=smooth(110,180,s.h)
   s.vel=add(mul(u,rise),forward,along)
   let normal=unit(add(s.pos,s.vel,dt))
   s.h=Math.min(START,s.h+rise*dt)

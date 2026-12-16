@@ -365,9 +365,13 @@ async function buildRenderer(gl){
  let globeVAO=geometry(grid.vs,[[3,gl.FLOAT,false,0,0]],grid.ix)
  let max=gl.getParameter(gl.MAX_TEXTURE_SIZE)
  const files=['earth','basin','range','relief','galaxy','vapor']
- let assets=await Promise.all([...files.map(async(name,i)=>{
-   let blob=await (await fetch(name+'.webp')).blob(),bmp=await createImageBitmap(blob)
-   let limit=Math.min(max,i===0?4096:i===1&&innerWidth<850?4096:8192)
+ // Two in flight, yield between uploads and avoid decoding every large map at once.
+ let next=0
+ async function upload(){
+  while(next<files.length){
+   const i=next++,name=files[i]
+   let blob=new Blob([await earthBoot.download(name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob)
+   let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2)?4096:8192)
    if(bmp.width>limit){
     let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:Math.round(bmp.height*limit/bmp.width),resizeQuality:'high'})
     bmp.close();bmp=small
@@ -379,8 +383,11 @@ async function buildRenderer(gl){
    if(i!==2&&i!==3&&i!==5)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()
    if(i!==4)gl.generateMipmap(gl.TEXTURE_2D)
-  }),fetch('hull.bin').then(r=>r.arrayBuffer())])
- const mesh=assets[6],shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9]])
+   await earthBoot.delay()
+  }
+ }
+ await Promise.all([upload(),upload()])
+ const mesh=earthBoot.hull,shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9]])
  if(gl.getError()!==gl.NO_ERROR)throw Error('GPU initialization failed')
  const wildlife=gl.createTexture()
  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,wildlife)

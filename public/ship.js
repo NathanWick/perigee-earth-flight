@@ -33,6 +33,7 @@ const flightDeck=(()=>{
   try{localStorage.setItem('perigee.flight13',JSON.stringify(pref))}catch{}
  }
  function advance(q,dt){
+  if(q.landingPlan||q.departure)return
   if(q.body===0&&q.h<95&&(q.v>.05||Math.abs(q.turnPulse)>.02||Math.abs(q.bank)>.05)){
    const contact=forge.shipImpact(q)
    if(contact){
@@ -64,6 +65,56 @@ const flightDeck=(()=>{
    pulse=null;next=q.time+[7,5,3][pref.mode]
   }
  }
+ function hold(q,message){
+  q.landingPlan=q.departure=null;q.auto=q.fast=q.precision=q.launch=q.coast=false
+  q.riseTo=q.v=q.bank=q.pitch=q.turnPulse=q.thrust=0;q.vel=[0,0,0]
+  q.homing=null
+  if(typeof notify==='function')notify(message)
+  return false
+ }
+ function launchClear(q){
+  if(q.body!==0)return true
+  if(!forge.padClear(q,q.h))return hold(q,'Takeoff blocked overhead · Clear the roof or recall the ship in an open area')
+  q.departure={rev:forge.revision(),yaw:q.yaw}
+  q.pitch=q.bank=q.turnPulse=0;q.levelFlight=true
+  return true
+ }
+ function checkLaunch(q){
+  if(!q.departure)return true
+  if(q.body!==0||q.h>=110){q.departure=null;return true}
+  if(q.yaw!==q.departure.yaw||forge.revision()!==q.departure.rev)return launchClear(q)
+  return true
+ }
+ function safeLand(q,dt){
+  if(!q.landingPlan){
+   const dest=forge.landingSite(q)
+   if(!dest)return hold(q,'Cannot land safely · Clear the overhead path or move beyond 64 m and retry')
+   const distance=surfaceDelta(q,dest.lat,dest.lon)[2]
+   const detour=distance>.1
+   q.landingPlan={rev:forge.revision(),lat:q.lat,lon:q.lon,toLat:dest.lat,toLon:dest.lon,yaw:q.yaw,
+    h:q.h,t:0,high:detour?Math.max(112,q.h):q.h,climb:detour?Math.max(0,112-q.h)/30:0,travel:detour?1+distance/14:0}
+   q.v=q.bank=q.pitch=q.turnPulse=q.thrust=0;q.vel=[0,0,0];q.precision=true;q.levelFlight=true
+   notify(detour?'Obstruction below · Landing '+Math.round(distance)+' m away':'Landing in place · Path clear')
+  }
+  const a=q.landingPlan
+  if(a.rev!==forge.revision()){
+   if(!forge.padClear({...q,lat:a.toLat,lon:a.toLon})||!forge.padClear(q,q.h))
+    return hold(q,'Landing stopped · Path changed, hovering. Press L to retry')
+   a.rev=forge.revision()
+  }
+  a.t+=dt
+  const prev=q.pos
+  if(a.t<a.climb+a.travel){
+   const u=smooth(a.climb,a.climb+a.travel,a.t)
+   const alt=a.climb?mix(a.h,a.high,smooth(0,a.climb,a.t)):a.high
+   setGeo(q,mix(a.lat,a.toLat,u),a.lon+Math.atan2(Math.sin(a.toLon-a.lon),Math.cos(a.toLon-a.lon))*u,a.yaw,alt)
+  }else{
+   const rate=Math.min(38,1.1+q.h*1.4)
+   setGeo(q,a.toLat,a.toLon,a.yaw,Math.max(0,q.h-rate*dt))
+  }
+  q.vel=mul(add(q.pos,prev,-1),1/dt);q.v=length3(q.vel)
+  if(q.h<=0&&a.t>=a.climb+a.travel)touchDown(q)
+ }
  function landingPad(){
   const pad=home().ship
   const test={...home(),walk:false,yaw:pad.yaw,lat:pad.lat,lon:pad.lon}
@@ -72,14 +123,14 @@ const flightDeck=(()=>{
    setGeo(test,HOME_LAT,HOME_LON,pad.yaw,0);displace(test,x,y)
    if(forge.padClear(test))return test
   }
-  return test
+  return null
  }
  function returnHome(q,emergency=false){
   if(q.trip||q.walk||q.homing)return
   if(q.body!==0&&!depart(q,0))return
   q.landed=q.coast=q.auto=q.fast=q.launch=q.precision=false
   q.orbitYaw=q.orbitPitch=q.lookTilt=q.riseTo=0
-  q.homing={emergency}
+  q.departure=q.landingPlan=null;q.homing={emergency}
   pulse=null
   if(typeof keys!=='undefined'){keys={};drag=null;joyX=joyY=0}
  }
@@ -91,12 +142,20 @@ const flightDeck=(()=>{
   const route=q.homing
   q.time+=dt
   if(route.t===undefined){
-   const dest=landingPad(),distance=surfaceDelta(q,dest.lat,dest.lon)[2]
+   const dest=landingPad()
+   if(!dest)return hold(q,'Home pads obstructed · Clear a landing site first')
+   if(q.h<110&&!forge.padClear(q,q.h)&&!route.emergency)return hold(q,'Home flight blocked · Move clear of the structure')
+   const distance=surfaceDelta(q,dest.lat,dest.lon)[2]
+   route.rev=forge.revision()
    const lon=Math.atan2(Math.sin(dest.lon-q.lon),Math.cos(dest.lon-q.lon))
    const turn=Math.atan2(Math.sin(dest.yaw-q.yaw),Math.cos(dest.yaw-q.yaw))
-   const high=Math.max(q.h,Math.min(500000,72+.13*distance))
+   const high=Math.max(q.h,Math.min(500000,112+.13*distance))
    Object.assign(route,{dest,t:0,h:q.h,lat:q.lat,lon:q.lon,delta:lon,yaw:q.yaw,turn,high,
     climb:high>q.h+1?1.9:0,travel:Math.min(7,1.3+Math.log1p(distance)*.32),land:3.3+Math.log1p(high/150)*.55})
+  }
+  if(route.rev!==forge.revision()){
+   if(!forge.padClear(route.dest)||!forge.padClear(q,q.h))return hold(q,'Home approach blocked · Hovering')
+   route.rev=forge.revision()
   }
   route.t+=dt
   const {dest,t,h,lat,lon,delta,yaw,turn,high,climb,travel,land}=route
@@ -106,7 +165,7 @@ const flightDeck=(()=>{
   const z=mix(h,high,up)
   const alt=down?10*Math.expm1(Math.log1p(high/10)*(1-down)):z
   const old=q.pos
-  setGeo(q,mix(lat,dest.lat,u),lon+delta*u,yaw+turn*smooth(0,climb+travel,t),alt)
+  setGeo(q,mix(lat,dest.lat,u),lon+delta*u,yaw+turn*u,alt)
   q.vel=mul(add(q.pos,old,-1),1/dt);q.v=length3(q.vel)
   q.bank*=Math.exp(-dt*6);q.pitch=mix(q.pitch,.32*(1-down),1-Math.exp(-dt*4))
   q.thrust=.38*(1-down);route.progress=t/(climb+travel+land)
@@ -176,7 +235,7 @@ const flightDeck=(()=>{
   $('repair').disabled=!s.landed||hp===100&&plate===100
   $('repair').textContent=s.landed?'Repair ship':'Land to repair'
  }
- return {get settings(){return pref},get condition(){return {hp,plate,recover}},advance,hit,repair,configure,returnHome,cancel,navigate,display,draw,refresh}
+ return {launchClear,checkLaunch,safeLand,get settings(){return pref},get condition(){return {hp,plate,recover}},advance,hit,repair,configure,returnHome,cancel,navigate,display,draw,refresh}
 })()
 function dockAtHome(){
  if(s.trip||s.homing)return

@@ -18,7 +18,7 @@ const pos=local(v)
 function impact(god){
  d.repair();d.configure('invulnerable',god)
  setGeo(s,HOME_LAT,HOME_LON,0,0);s.walk=false;s.landed=true
- displace(s,0,15);liftOff(s)
+ displace(s,0,15);setGeo(s,s.lat,s.lon,0,4.5);s.landed=false // intentional manual impact from flight
  fly(s,1.25,{forward:1,level:true})
  const log=JSON.parse(data.get('pg10:solo')||'[]')
  console.log('Collision at',local(s),'swept hits',log.length,d.condition)
@@ -53,7 +53,7 @@ for(const [body,h] of [[0,17],[0,START],[2,3000]]){
  s.body=body;s.landed=false
  setGeo(s,.31,.42,-.9,h);d.returnHome(s);verifyDock()
 }
-liftOff(s);fly(s,2,{level:true});d.configure('training',true)
+liftOff(s);fly(s,5,{level:true});d.configure('training',true)
 fly(s,5,{level:true});assert(d.condition.hp<100)
 d.configure('training',false)
 console.log('Impact, armor, drone, difficulty, emergency recovery, home approach and other-planet return passed')

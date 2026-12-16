@@ -110,12 +110,6 @@ void salmon(float x,float y,float a,float phase,U id){
 // A game day is four minutes. Time of day controls the length of each
 // excursion. Each family keeps a shared pace and individual feeding pauses.
 struct Routine{V center;float travel,rest,eat,heading;int action;};
-float angleOf(float y,float x){
- float a=ab(x),b=ab(y),u=mn(a,b)/mx(.0001f,mx(a,b)),r=u*(.9724f-.1919f*u*u);
- if(b>a)r=PI*.5f-r;
- if(x<0)r=PI-r;
- return y<0?-r:r;
-}
 Routine route(int t,Site p,float time){
  auto a=all[t];
  float daylight=sin1(time*TAU/240+.45f),shift=.15f*(rand1(p.id)-.5f);
@@ -160,7 +154,23 @@ void colony(int t,Site p,bool primary){
  int n=groupSize(t,p.id);
  bool tracked=primary&&int(params[147])==t+1;
  if(h<65)shelters::draw(t,p.x,p.y,p.id,k);
- Routine r=route(t,p,now);
+ // Distant colonies update on staggered ticks. Interpolate their root
+ // motion between anchors, keeping close animals and tracking live.
+ float sampleTime=now;
+ Routine r;
+ if(!tracked&&d2>sq(45+a.radius)&&params[145]!=3){
+  struct Entry{U id;int t;float from;Routine left,right;};
+  static Entry table[512];
+  auto &entry=table[hash(p.id)&511];
+  float span=params[144]==2?.16f:.1f;
+  float phase=rand1(p.id);
+  sampleTime=(fl(now/span+phase)-phase)*span;
+  if(entry.id!=p.id||entry.t!=t||entry.from!=sampleTime){
+   Routine left=entry.id==p.id&&entry.t==t&&ab(entry.from+span-sampleTime)<.0001f?entry.right:route(t,p,sampleTime);
+   entry={p.id,t,sampleTime,left,route(t,p,sampleTime+span)};
+  }
+  r=entry.left;r.center=mix(r.center,entry.right.center,sat((now-sampleTime)/span));
+ }else r=route(t,p,now);
  float spread=mx(.28f,mn(2.8f,k*1.55f))*(water?.67f:1);
  float influence=0;
  if((t>=13&&t<=15)&&!water){
@@ -181,7 +191,7 @@ void colony(int t,Site p,bool primary){
   float birth=rand1(id+5),age=now/660+birth;age-=fl(age);
   bool young=i>0&&!water&&!air&&k>.45f&&age<.25f;
   float size=k*(i?.85f+.19f*rand1(id):1)*(young?.55f+.45f*sm(0,.25f,age):1);
-  float phase=now*(.78f+rand1(id+1)*.21f)+birth*TAU;
+  float phase=sampleTime*(.78f+rand1(id+1)*.21f)+birth*TAU;
   float a0=rand1(p.id+401)*TAU;
   float spreadAngle=i*2.39996f+a0+(1-r.rest)*.28f*sin1(phase*.39f);
   float radius=spread*root(i+.14f)*(young?.6f:1)*mix(1.21f,.77f,r.rest);
