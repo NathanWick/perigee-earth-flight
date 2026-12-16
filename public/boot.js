@@ -6,6 +6,11 @@ const earthBoot=(()=>{
  const lab=!!el('preview')
  try{level=Number(localStorage.getItem('perigee.quality1'))||0}catch{}
  const state={model:null,reason:'Checking weights',prep:'Pending',started:0,level:[0,1,2].includes(level)?level:0}
+ state.surface='auto'
+ try{
+  const mode=localStorage.getItem('perigee.surface')
+  if(mode==='gpu'||mode==='cpu')state.surface=mode
+ }catch{}
  const show=(value,title,detail='')=>{
   if(stopped||done)return
   stage=title;pulse=performance.now()
@@ -99,7 +104,7 @@ const earthBoot=(()=>{
  }
  async function setup(){
   let got=[0,0,0]
-  const files=['earth3d.wasm?v=19','hull.bin','sward.webp']
+  const files=['earth3d.wasm?v=20','hull.bin','sward.webp']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[325000,1836672,740000][i]))
    show(2+got.reduce((a,b)=>a+b,0)*10,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')

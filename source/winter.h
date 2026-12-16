@@ -3,8 +3,8 @@ namespace winter {
 void jewel(V p,float r,U color){
  V e={r,0,0},n={0,r,0},u={0,0,r};
  for(int j=0;j<4;j++){
-  face(p+e,p+n,p+u,pack(rgb(color)*1.28f));
-  face(p+n,p+e,p-u,pack(rgb(color)*.92f));
+  face(p+e,p+n,p+u,(pack(rgb(color)*1.28f)&0xffffff)|0x40000000);
+  face(p+n,p+e,p-u,(pack(rgb(color)*.92f)&0xffffff)|0x40000000);
   V tmp=e;e=n;n=tmp*(-1);
  }
 }

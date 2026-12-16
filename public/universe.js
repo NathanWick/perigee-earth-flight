@@ -24,7 +24,8 @@ function starVector(id){
  return [Math.cos(v)*Math.sin(u),Math.cos(v)*Math.cos(u),Math.sin(v)]
 }
 function systemMembers(id){return id<100?[9,3,4,0,1,2,5,6,7,8]:[0,1,2,3].map(i=>starOf(id)+i)}
-function bodyVector(id){
+function bodyVector(id,solar){
+ if(solar&&id<10)return toBasis(originFrame,unit(add(orbitPosition(id,solar.days),solar.origin,-1)))
  if(kind(id)===9)return starVector(id)
  let [x,y,z]=[[.22,1,-.24],[.78,1,-.13],[.38,1,-.04],[-.9,1,-.33],[-.22,1,-.20],[1,.05,.14],[-1,-.9,.3],[.3,-1,.3],[.4,.5,.77]][id]||[[.74,1,-.12],[-.23,1,-.14],[-1,.8,.13]][id%4-1]
  return unit([x,y,z])
@@ -157,9 +158,15 @@ function qframe(b){
  if(y[1]>z[2]){k=2*Math.sqrt(1+y[1]-x[0]-z[2]);return [(y[0]+x[1])/k,k/4,(z[1]+y[2])/k,(z[0]-x[2])/k]}
  k=2*Math.sqrt(1+z[2]-x[0]-y[1]);return [(z[0]+x[2])/k,(z[1]+y[2])/k,k/4,(x[1]-y[0])/k]
 }
-function mixSky(a,b,u){
- const q=qframe(a),r=qframe(b),sign=dot(q,r)+q[3]*r[3]<0?-1:1
- const m=q.map((x,i)=>mix(x,sign*r[i],u)),v=m.map(x=>x/Math.hypot(...m))
+function mixSky(a,b,u,transit,phase){
+ const q=qframe(a),r=qframe(b)
+ const align=(v,reference)=>dot(v,reference)+v[3]*reference[3]<0?v.map(x=>-x):v
+ // Follow each endpoint continuously as a planet turns. Recomputing the
+ // shortest arc every tick can switch hemispheres midway through a flight.
+ const prev=transit[phase]
+ const left=prev?align(q,prev.left):q,right=align(r,prev?prev.right:q)
+ transit[phase]={left,right}
+ const m=left.map((x,i)=>mix(x,right[i],u)),v=m.map(x=>x/Math.hypot(...m))
  return [[1,0,0],[0,1,0],[0,0,-1]].map(x=>add(x,cross(v,add(cross(v,x),x,v[3])),2))
 }
 function driveView(q,p){
@@ -167,10 +174,10 @@ function driveView(q,p){
  if(!b)return p
  p.transit=true;const u=b.time/b.duration
  if(!b.dest){
-  const look=bodyVector(b.to),right=unit(cross(look,Math.abs(look[2])>.98?[0,1,0]:[0,0,1]))
+  const look=bodyVector(b.to,p.solar),right=unit(cross(look,Math.abs(look[2])>.98?[0,1,0]:[0,0,1]))
   b.dest=[right,cross(right,look),look]
  }
- p.sky=u<.5?mixSky(p.sky,b.dest,smooth(.025,.38,u)):mixSky(b.dest,p.sky,smooth(.66,.975,u))
+ p.sky=u<.5?mixSky(p.sky,b.dest,smooth(.025,.38,u),b,'departing'):mixSky(b.dest,p.sky,smooth(.66,.975,u),b,'arriving')
  return p
 }
 

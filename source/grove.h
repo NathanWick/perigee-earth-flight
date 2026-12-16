@@ -1,0 +1,29 @@
+// Permanent changes use the terrain journal's integer cells. Transient
+// motion bends the same geometry that produced the standing tree.
+namespace grove {
+struct Cut{int x,y;bool used;};
+Cut table[16384];
+int total=0;
+API(clearGrove) void clear(){if(total){memset(table,0,sizeof table);total=0;}stored=false;++revision;}
+Cut& cell(int x,int y){
+ U k=seed(x,y)&16383;
+ while(table[k].used&&(table[k].x!=x||table[k].y!=y))k=(k+1)&16383;
+ return table[k];
+}
+API(fell) void remove(int x,int y){
+ if(total>8192)return;
+ Cut &c=cell(x,y);if(c.used)return;
+ c={x,y,true};++total;stored=false;++revision;
+}
+bool gone(float x,float y){return total&&cell(fl(x),fl(y)).used;}
+bool bend=false;V pivot,dir;
+float sine,cosine;
+V rotate(V p){
+ V r=p-pivot;float t=dot(r,dir);
+ return p+dir*(t*(cosine-1)+r.z*sine)+V{0,0,r.z*(cosine-1)-t*sine};
+}
+bool active(float x,float y){
+ return params[188]&&params[183]==x&&params[184]==y;
+}
+float daylight=1,dusk=0; V star;
+}

@@ -185,7 +185,8 @@ void tri(V a,V b,V c,U x,U y,U z){
  emit(a,b,c,x,y,z);
 }
 #include "sun.h"
-void face(V a,V b,V c,U color){if(shadowPass){castFace(a,b,c);return;}tri(toCam(a),toCam(b),toCam(c),color,color,color);}
+#include "grove.h"
+void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c);return;}tri(toCam(a),toCam(b),toCam(c),color,color,color);}
 struct Grid{V p;V col;V local;};
 int N=36;
 Grid grid[73][73];
@@ -386,11 +387,11 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
 #include "storms.h"
 #include "rooms.h"
 #include "canopy.h"
-void pine(float x,float y,float ht,U id,float ground=-1e8f){
+void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  float d2=sq(x-X)+sq(y-Y);
  if(d2>2240*2240)return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
- if(!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
+ if(!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
  if(modified(fl(x),fl(y)))return;
  if(!shadowPass&&d<610)z=groundAt(x,y);
  if(shadowPass)d=15;
@@ -488,10 +489,18 @@ bool firAt(int i,int j,Fir &p){
  }
  p=entry.tree;return entry.state==2;
 }
+#include "camp.h"
+void pine(float x,float y,float ht,U id,float ground=-1e8f){
+ if(grove::gone(x,y)){
+  if(!shadowPass)grove::stump(x,y,ht,root(sq(x-X)+sq(y-Y)));
+  return;
+ }
+ if(!grove::active(x,y))pineModel(x,y,ht,id,ground);
+}
 // Swept collision circle. Preserve the tangent component around the trunk.
 API(slide) void slide(float x,float y,float dx,float dy){
  auto avoid=[&](Fir p){
-  if(modified(fl(p.x),fl(p.y)))return;
+  if(grove::gone(p.x,p.y)||modified(fl(p.x),fl(p.y)))return;
   float a=x-p.x,b=y-p.y,r=.31f+.021f*p.h;
   float along=a*dx+b*dy;if(along>=0)return;
   float t=sat(-along/mx(.0000001f,dx*dx+dy*dy));
@@ -503,7 +512,10 @@ API(slide) void slide(float x,float y,float dx,float dy){
   float n=mx(0,r-(a+dx)*u-(b+dy)*v);
   dx+=n*u;dy+=n*v;
  };
- if(x*x+y*y<95*95)for(auto p:trees)avoid(p);
+ if(x*x+y*y<95*95){
+  for(auto p:trees)avoid(p);
+  if(!params[131]){avoid({-6.18f,11.8f,7.42f});avoid({6.18f,11.8f,7.42f});}
+ }
  int i0=fl(x/19),j0=fl(y/19);
  for(int j=j0-1;j<=j0+1;j++)for(int i=i0-1;i<=i0+1;i++){
   Fir p;if(firAt(i,j,p))avoid(p);
@@ -656,15 +668,19 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   }
  }
  if(bison||bear)oval(pos(.31f,0,back+.09f),{.367f,.346f,.42f},dark,n);
- float graze=(deer||horse)&&!bonds::active&&!silver?.87f*feeding:0;
+ // Per-pet idle cues arrive in the collar scratch slots before band()
+ // writes its output. Deliberately keep footfalls and gaze independent.
+ float browse=bonds::active?sat(bonds::active[11]):feeding;
+ float glance=bonds::active?mx(-.25f,mn(.25f,bonds::active[12])):0;
+ float graze=(deer||horse)&&!silver?.87f*browse:0;
  float neck=deer||horse?.59f:hare?.21f:.133f;
- float bend=.26f+.067f*sin1(phase)+1.94f*graze;
+ float bend=.26f+.067f*sin1(phase)+1.94f*graze+(fox||wolf?.57f*browse:0);
  V shoulder=pos(len*.73f,0,back+.045f);
- V head=pos(len*.78f+neck*sin1(bend),0,back+neck*cos1(bend));
+ V head=pos(len*.78f+neck*sin1(bend),glance,back+neck*cos1(bend));
  rod(shoulder,head,.16f*k,.102f*k,stag?fur*.74f:fur,7);
  if(deer||horse)rod(shoulder+axisX*.104f,head+axisX*(.083f-.04f*graze),k*.083f,k*.05f,cream,5);
  bonds::band(shoulder,head,k*(deer||horse?.184f:bison||bear?.346f:.21f),k,.64f);
- V muzzle=head+axisX*(.186f-.086f*graze)+axisZ*(-.081f-.133f*graze);
+ V muzzle=head+axisY*(glance*.78f)+axisX*(.186f-.086f*graze)+axisZ*(-.081f-.133f*graze);
  oval(head,{bison?.235f:.16f,bison?.178f:.118f,bison?.256f:.16f},bison?dark:fur,n);
  rod(head,muzzle,.112f*k,.072f*k,fur,7);
  oval(muzzle+axisX*.043f,{.068f,.075f,.049f},black,6);
@@ -701,7 +717,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   }
  }
  V end=pos(-len,0,back+.08f);
- rod(end,end-axisX*(fox||wolf?.4f:.16f)+axisZ*(horse?-.66f:fox||wolf?-.23f:.12f),k*.088f,.02f*k,horse?black:deer||hare?cream:fur,6);
+ rod(end,end-axisX*(fox||wolf?.4f:.16f)+axisY*(bonds::active?(fox||wolf?.18f:.043f)*sin1(phase*1.8f+T*3.6f):0)+axisZ*(horse?-.66f:fox||wolf?-.23f:.12f),k*.088f,.02f*k,horse?black:deer||hare?cream:fur,6);
 }
 void dolphin(float x,float y,float a,float t,U id){
  float d=root(sq(x-X)+sq(y-Y)),k=sm(154,93,d)*sm(210,100,h);
@@ -791,7 +807,7 @@ void explorers(){
 }
 V skyAt(float x,float y){
  V d=norm(front+right*x+up*y);
- float t=mx(.005f,d.z),day=sat(dot(d,norm(sun))),glow=sq(sq(sq(day)));
+ float t=mx(.005f,d.z),day=sat(dot(d,grove::star)),glow=sq(sq(sq(day)));
  V sky=mix(rgb(0xf5fbff),rgb(0x1876c0),sm(-.12f,.65f,t));
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
  float u=d.x*1.82f/t+X*.0005f-T*.006f,v=d.y*1.82f/t+Y*.0005f-T*.003f;
@@ -802,10 +818,46 @@ V skyAt(float x,float y){
  sky=sky+V{164,98,38}*glow+V{255,222,155}*sq(sq(sq(glow)));
  sky=mix(sky,rgb(0x627386),wet*.86f);
  if(params[134]==5)sky=mix(sky,rgb(0xe5aa73),.35f+.58f*weather::dust());
+ if(params[170]){
+  V night=mix(rgb(0x283b63),rgb(0x060d27),sm(.04f,.82f,t));
+  night=night+V{15,18,29}*alpha;
+  sky=mix(night,sky,grove::daylight);
+  sky=sky+V{151,55,12}*(grove::dusk*sm(.58f,0,t)*(.3f+.7f*day));
+ }
  return mix(haze,sky,sm(-.041f,.175f,d.z));
 }
 int landStart,landEnd,blockEnd;
 API(blockEnd) int blockStop(){return blockEnd;}
+void nightSky(){
+ if(!params[170]||grove::daylight>.98f)return;
+ float t=params[175],c=cos1(t),s=sin1(t),amount=(1-grove::daylight)*(1-wet*.97f);
+ for(int j=0;j<=2200;j++){
+  float a=j*2.399963f,z=1-j/1100.f,r=root(mx(0,1-z*z));
+  V d={r*cos1(a),r*sin1(a),z};
+  if(!j)d=grove::star*(-1);
+  else{
+   float u=d.x*c+d.z*s;d.z=d.z*c-d.x*s;d.x=u;
+  }
+  if(d.z<.015f)continue;
+  V p={dot(d,right),dot(d,up),dot(d,front)};
+  if(p.z<0||ab(p.x)>p.z*aspect+.06f||ab(p.y)>p.z*viewScale+.06f)continue;
+  p=p*43000;
+  float intensity=amount*sm(0,.17f,d.z);
+  if(j){
+   float l=rand1(j+312);
+   U color=pack(mix(V{8,18,41},V{214,232,255},intensity*(.26f+.74f*l)));
+   float w=p.z*(.0011f+.00165f*l);
+   emit(p+V{0,w,0},p+V{-w,-w*.58f,0},p+V{w,-w*.58f,0},color,color,color);
+  }else{
+   V b=norm(cross(p,{0,1,0})),u=norm(cross(b,p));
+   for(int k=0;k<32;k++){
+    float a=k*TAU/32,v=(k+1)*TAU/32;
+    U col=pack(mix(V{22,33,58},V{241,235,203},intensity));
+    emit(p,p+(b*cos1(a)+u*sin1(a))*1270,p+(b*cos1(v)+u*sin1(v))*1270,col,col,col);
+   }
+  }
+ }
+}
 void sky(){
  int nx=126,ny=78;
  Grid row[141]={},prev={};
@@ -840,15 +892,15 @@ void drawShip(){
 U shadowSequence;
 API(shadowVersion) U shadowVersion(){return shadowSequence;}
 void cast(){
- static U rev;static float px,py,shipX,shipY,heading,season;
+ static U rev;static float px,py,shipX,shipY,heading,season;static V lastSun;
  float sx=params[16]==1?X+params[17]:1e9f,sy=params[16]==1?Y+params[18]:1e9f;
  float ax=X-Z*sun.x/sun.z,ay=Y-Z*sun.y/sun.z;
  if(h>64){params[125]=params[126]=-1.e8f;return;}
- if(params[16]!=2&&rev==revision&&season==params[131]&&ab(ax-px)<5&&ab(ay-py)<5&&
+ if(params[16]!=2&&!params[188]&&ab(lastSun.x-sun.x)+ab(lastSun.y-sun.y)+ab(lastSun.z-sun.z)<.004f&&rev==revision&&season==params[131]&&ab(ax-px)<5&&ab(ay-py)<5&&
     ab(shipX-sx)<.12f&&ab(shipY-sy)<.12f&&heading==params[19]){
   params[125]=lightX;params[126]=lightY;return;
  }
- rev=params[16]==2?0:revision;season=params[131];px=ax;py=ay;shipX=sx;shipY=sy;heading=params[19];
+ lastSun=sun;rev=params[16]==2?0:revision;season=params[131];px=ax;py=ay;shipX=sx;shipY=sy;heading=params[19];
  ++shadowSequence;
  lightX=params[125]=fl((X-Z*sun.x/sun.z)*6)-256;
  lightY=params[126]=fl((Y-Z*sun.y/sun.z)*6)-256;
@@ -863,7 +915,7 @@ void cast(){
   Fir p;if(firAt(i,j,p))pine(p.x,p.y,p.h,seed(i,j));
  }
  if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);winter::square();}
- masonry();
+ grove::action();masonry();
  if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
  shadowPass=false;
 }
@@ -950,11 +1002,24 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  Z=(params[20]?params[21]:elevation(X,Y))+h;
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
+ grove::daylight=params[170]?params[174]:1;
+ grove::dusk=params[170]?params[179]:0;
+ grove::star=params[170]?V{params[171],params[172],params[173]}:norm(sun);
+ static int lightingTick=-1;static float priorAction=0;bool changedLight=false;
+ if(params[170]){
+  int tick=fl(params[175]*190);
+  if(tick!=lightingTick||params[188]!=priorAction||(params[188]&&params[187]<1.55f)){
+   priorAction=params[188];changedLight=true;
+   lightingTick=tick;stored=false;sun={params[176],params[177],params[178]};
+  }
+  params[209]=sun.x/sun.z;params[210]=sun.y/sun.z;
+ }
  haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet);
+ if(params[170])haze=mix(rgb(0x30405d),haze,grove::daylight)+V{131,49,8}*grove::dusk;
  dustDensity=.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),.42f+.56f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
- bool skip=gpu&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
+ bool skip=gpu&&!changedLight&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
  if(skip)for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&pose[i]!=params[i])skip=false;
  bool reuse=profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
@@ -968,7 +1033,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  if(skip){count=savedPart=staticEnd;}else if(reuse){
   for(int i=0;i<W*H;i++){image[i]=cached[i];depth[i]=incr[i];}
  }else{
-  profile=params[144];params[140]=params[134];params[133]=params[131];params[123]=Z;sky();landStart=count;terrain();landEnd=count;
+  profile=params[144];params[140]=params[134];params[133]=params[131];params[123]=Z;sky();nightSky();landStart=count;terrain();landEnd=count;
   masonry();blockEnd=count;rooms::draw();
   if(h<1780)forestScene();
   if(h<36)flora();
@@ -994,7 +1059,27 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
  if(h<210){bonds::draw();afterPets=count;fauna();}else afterPets=count;
  explorers();rubble();weather::render();winter::flurry();
- if(!gpu){rev=0;raster(0,count);}
+ if(params[170]){grove::action();grove::fires();if(count<CAP-6000)grove::hands();}
+ if(!gpu){
+  rev=0;raster(0,count);
+  // Apply local lighting after the cached and moving depth layers agree.
+  if(params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f)){
+   V tint=mix(V{.15f,.235f,.405f},V{1,1,1},params[174])+V{.23f,.05f,-.06f}*params[179];
+   for(int j=0;j<H;j++)for(int i=0;i<W;i++){
+    int k=j*W+i;if(depth[k]<.00004f)continue;
+    float dist=1/depth[k],strength=0;
+    if(dist<15&&(params[180]||params[192])){
+     V ray=(front+right*((i+.5f-W*.5f)/fov)+up*((H*.5f-j-.5f)/fov))*dist;
+     if(params[180])strength=1.35f*sq(sat(1-dot(ray,ray)/88));
+     for(int t=0;t<int(params[192])&&t<4;t++){
+      float *l=params+193+4*t;V a=eye+ray-V{l[0],l[1],l[2]+.67f};
+      strength+=l[3]*1.77f*sq(sat(1-dot(a,a)/55));
+     }
+    }
+    image[k]=pack(unpack(image[k])*(tint+V{.70f,.39f,.143f}*(mn(1.85f,strength)*(1-.72f*tint.x))));
+   }
+  }
+ }
  return seen;
 }
 API(first) int first(){return landStart;}

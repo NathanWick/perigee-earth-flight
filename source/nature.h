@@ -112,7 +112,7 @@ void salmon(float x,float y,float a,float phase,U id){
 struct Routine{V center;float travel,rest,eat,heading;int action;};
 Routine route(int t,Site p,float time){
  auto a=all[t];
- float daylight=sin1(time*TAU/240+.45f),shift=.15f*(rand1(p.id)-.5f);
+ float daylight=params[170]?params[173]:sin1(time*TAU/240+.45f),shift=.15f*(rand1(p.id)-.5f);
  float awake=a.active==night?sm(.25f,-.49f,daylight+shift):a.active==day?sm(-.27f,.45f,daylight+shift):a.active==dawn?sm(.88f,.28f,ab(daylight+shift)):1;
  bool migrant=swims(t)&&(a.home==range||a.home==shoal);
  float per=42+24*rand1(p.id+18);

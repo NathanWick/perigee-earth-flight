@@ -13,6 +13,32 @@ const enu=u=>{let e=unit([-u[1],u[0],0]);return [e,cross(u,e),u]}
 const startUp=[Math.cos(32.65*RAD)*Math.cos(12.1*RAD),Math.cos(32.65*RAD)*Math.sin(12.1*RAD),Math.sin(32.65*RAD)]
 const originFrame=enu(startUp)
 const SUN=fromBasis(originFrame,unit([-.49,.80,-.077]))
+// A four-minute Earth day matches the wildlife clock. Circular orbits in
+// game units and separate axial rotation give each body its own local noon.
+let campTimeShift=0
+const orbitRadius=[1,1,1.524,.387,.723,5.2,9.55,19.2,30.1,0]
+const orbitPeriod=[365.25,365.25,686.98,87.97,224.7,4333,10759,30687,60190,1]
+const spinPeriod=[.99727,27.32,1.026,58.65,-243,.414,.444,-.718,.671,1]
+function orbitPosition(id,days){
+ if(id===9||id>=100&&kind(id)===9)return [0,0,0]
+ const r=orbitRadius[id]??(.42+(id%4)*.62),period=orbitPeriod[id]??(365*Math.pow(r,1.5))
+ const a=Math.PI+.36+TAU*days/period+(id<=1?0:id*2.37)
+ let x=Math.cos(a)*r,y=Math.sin(a)*r
+ if(id===1){x+=.00257*Math.cos(days*TAU/27.32);y+=.00257*Math.sin(days*TAU/27.32)}
+ return [x,y*.9175,y*.3978]
+}
+function daylight(q){
+ const sync=typeof joined!=='undefined'&&joined
+ const days=(sync?Date.now()/1000:q.time+campTimeShift)/240
+ const id=q.body,spin=days*TAU/(spinPeriod[id]??(.9+(id%5)*.24))-.39
+ const c=Math.cos(spin),u=Math.sin(spin)
+ const toSky=v=>[c*v[0]-u*v[1],u*v[0]+c*v[1],v[2]]
+ const origin=orbitPosition(id,days)
+ const star=length3(origin)>0?unit(mul(origin,-1)):SUN
+ const sun=[c*star[0]+u*star[1],-u*star[0]+c*star[1],star[2]]
+ const hour=12+(q.lon-Math.atan2(sun[1],sun[0]))*12/Math.PI
+ return {sun,days,origin,toSky,hour:(hour%24+24)%24}
+}
 const START=1250000
 function initial(){
  return {body:0,walk:false,trip:null,pos:mul(startUp,R+START),vel:mul(originFrame[1],Math.sqrt(MU/(R+START))),nose:originFrame[1],
@@ -246,11 +272,12 @@ function view(s){
  const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
  const basis=[add(mul(right,Math.cos(roll)),up,Math.sin(roll)),add(mul(up,Math.cos(roll)),right,-Math.sin(roll)),front]
  const axes=enu(unit(s.pos)),inertial=basis.map(a=>fromBasis(axes,a))
+ const solar=daylight(s)
  const since=(s.time+3.03)%13.7
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:s.walk?1.235+.145*(s.zoom||0):1.17,yaw,lat:s.lat,lon:s.lon,time:s.time,basis,sky:inertial.map(d=>toBasis(originFrame,d)),
-  sun:toBasis(axes,SUN),light:toBasis(inertial,SUN),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
+ return {body:s.body,walk:s.walk,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:s.walk?1.235+.145*(s.zoom||0):1.17,yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+  sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
 }
 function horizonY(A,B,K,x){
  let den=A*A-K,c=K*(1+x*x)-B*B,disc=K*(B*B+den*(1+x*x))

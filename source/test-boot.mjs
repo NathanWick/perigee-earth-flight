@@ -58,3 +58,11 @@ for(const corrupt of [true,false]){
  if(corrupt)assert.match(model.api.state.reason,/verification failed/)
 }
 console.log('Verified weight acceptance and corruption fallback')
+const slowSurface=Function(readFileSync('public/alpine.js','utf8').replace('return {scout(i,time)','return {slowSurface,scout(i,time)')+';return alpine.slowSurface')()
+let t=300
+for(let i=0;i<48;i++)assert(!slowSurface(t+=i%6?16:700,true,true))
+for(let i=0;i<16;i++)assert(!slowSurface(t+=420,true,false))
+for(let i=0;i<16;i++)assert(!slowSurface(t+=420,false,true))
+for(let i=0;i<12;i++)assert(!slowSurface(t+=420,true,true))
+assert(slowSurface(t+=420,true,true))
+console.log('Slow surface fallback excludes transient stalls, manual preference and background tabs')

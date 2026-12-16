@@ -2,7 +2,23 @@
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
  let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
- let indoors=false,severe=false
+ let indoors=false,severe=false,sampleAt=0,slowFrames=0,samples=0
+ // Some browsers emulate WebGL in software. Observe actual presentation
+ // intervals. One shader compile, paused tab or time jump cannot trigger this.
+ function slowSurface(now,visible,automatic){
+  const dt=now-sampleAt
+  if(!automatic||!visible||!sampleAt||dt>1800){
+   sampleAt=visible&&automatic?now:0
+   samples=slowFrames=0
+   return false
+  }
+  sampleAt=now
+  if(dt>180)slowFrames++
+  if(++samples<12)return false
+  const switchOver=slowFrames>=9
+  samples=slowFrames=0
+  return switchOver
+ }
  const local=p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R]
  function height(p,e=0,n=0){
   if(!m||p.body!==0)return 0
@@ -70,6 +86,11 @@ const alpine=(()=>{
    uniform int terrain;
    uniform vec2 shadowOrigin;
    uniform float wet;
+   uniform vec2 sunSlope;
+   uniform vec3 ambient;
+   uniform vec3 held;
+   uniform vec4 hearth[4];
+   uniform int fireCount;
    uniform sampler2D grass,rock,shadow,cuts;
    out vec4 outColor;
    void main(){
@@ -95,7 +116,7 @@ const alpine=(()=>{
      float detail=texture(grass,world.xy*(107./1024.)).r-.43;
      col*=1.+detail*.92*(1.-smoothstep(7.,76.,dist));
      }
-     vec2 uv=(world.xy+vec2(.62,.55)*world.z/.56)*6.-shadowOrigin-.5;
+     vec2 uv=(world.xy-sunSlope*world.z)*6.-shadowOrigin-.5;
      float edge=max(abs(uv.x-256.),abs(uv.y-256.))/6.;
      if(edge<41.&&dist<64.&&receiveSun>.6){
       ivec2 st=ivec2(floor(uv));
@@ -106,6 +127,30 @@ const alpine=(()=>{
       col*=1.-vec3(.59,.49,.32)*shade*(terrain==2?.68:1.);
      }
     }
+    if(point.z<25000.){
+     float energy=0.;
+     if(point.z<14.&&(held.x>0.||fireCount>0)){
+      vec3 rel=axes*point;
+      if(held.x>0.){
+       vec3 delta=point-vec3(-.36,0.,.5);
+       float amp=max(0.,1.-dot(delta,delta)/88.);
+       energy=held.x*amp*amp;
+      }
+      for(int k=0;k<4;k++){
+       if(k>=fireCount)break;
+       vec3 delta=rel-hearth[k].xyz;
+       float amp=max(0.,1.-dot(delta,delta)/55.);
+       energy+=hearth[k].w*amp*amp*1.77;
+      }
+     }
+     float light=min(energy,1.85)*(1.-.72*ambient.r);
+     if(receiveSun<.245||receiveSun>.255){
+      col=col*ambient+(col+.065)*vec3(.70,.39,.143)*light;
+      // Soft highlight rolloff keeps snow and pale clothing legible.
+      vec3 shoulder=max(col-.76,vec3(0.));
+      col=min(col,vec3(.76))+.24*shoulder/(.24+shoulder);
+     }
+    }
     outColor=vec4(col,1.);
    }`)
   gl.linkProgram(program)
@@ -113,6 +158,7 @@ const alpine=(()=>{
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
   const terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet')
+  const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1)
@@ -172,6 +218,17 @@ const alpine=(()=>{
    gl.uniformMatrix3fv(axes,false,p.basis.flat())
    gl.uniform3f(camera,x,y,config[123])
    gl.uniform1f(rain,p.weather[1])
+   const day=config[174],dusk=config[179]
+   gl.uniform2f(slope,config[209],config[210])
+   gl.uniform3f(ambient,.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk)
+   gl.uniform3f(held,config[180],0,0)
+   gl.uniform1i(nFire,config[192])
+   for(let i=0;i<config[192];i++){
+    const k=i*4
+    lights[k]=config[193+k]-x;lights[k+1]=config[194+k]-y
+    lights[k+2]=config[195+k]+.67-config[123];lights[k+3]=config[196+k]
+   }
+   if(config[192])gl.uniform4fv(hearth,lights)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    const saved=m.reused(),split=m.stillEnd(),blocks=m.blockEnd()
    if(count*16>allocated){
@@ -215,23 +272,35 @@ const alpine=(()=>{
   m=bundle.m;nHull=bundle.nHull
   config=new Float32Array(m.memory.buffer,m.config(),256)
   companions.attach(m)
+  if(typeof fieldcraft!=='undefined')fieldcraft.attach(m,config)
   forge.attach(m)
   earthBoot.show(97,'Starting the renderer','Preparing the first view')
   await earthBoot.delay()
   createScreen()
-  try{renderer=setupGPU(screen)}catch(error){console.warn('Surface renderer',error)}
+  try{if(earthBoot.state.surface!=='cpu')renderer=setupGPU(screen)}catch(error){console.warn('Surface renderer',error)}
   if(!renderer)fallback()
-  else screen.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()})
+  else screen.addEventListener('webglcontextlost',e=>{e.preventDefault();if(screen===e.target)fallback()})
   earthBoot.finish()
  }
  function present(p,alpha){
-  if(!alpha){screen.hidden=true;return}
+  if(!alpha){
+   if(typeof fieldcraft!=='undefined')fieldcraft.hide()
+   sampleAt=0;screen.hidden=true;return
+  }
   screen.hidden=false;screen.style.opacity=alpha
   const [x,y]=local(p),shift=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0]
   const now=performance.now(),moving=p.speed>.3||!previous||previous.yaw!==p.yaw||previous.pitch!==p.pitch||p.h!==previous.h
+  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk,earthBoot.state.surface==='auto')){
+   fallback()
+   screen.hidden=false;screen.style.opacity=alpha
+   earthBoot.state.switched=true
+   notify('Slow graphics detected · Switched Earth to software 3D · F8 settings')
+  }
   if(moving)wasMoving=now
   const active=now-wasMoving<350
-  const budget=renderer?[1550000,2550000,720000][earthBoot.state.level]:active?(p.walk?280000:225000):1250000
+  const level=earthBoot.state.level
+  document.body.classList.toggle('lite',!renderer||level===2)
+  const budget=renderer?[1550000,2550000,720000][level]:active?[p.walk?280000:225000,480000,180000][level]:[490000,1250000,280000][level]
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)
   const w=Math.round(W*scale),h=Math.round(H*scale)
   if(screen.width!==w||screen.height!==h){
@@ -277,6 +346,12 @@ const alpine=(()=>{
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(s.climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(Date.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0
+  // Keep a positive projection height even at the horizon. At night
+  // the opposite, dimmer key stands in for the moon.
+  const sun=p.sun,sign=sun[2]<0?-1:1
+  const lamp=unit([sun[0]*sign,sun[1]*sign,Math.max(.24,Math.abs(sun[2]))])
+  config.set([1,...sun,smooth(-.155,.235,sun[2]),(p.solar.days%1)*TAU,...lamp,1-smooth(0,.225,Math.abs(sun[2]))],170)
+  if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   companions.prepare(p,config,companionsNearby)
   let bits
   if(renderer){renderer(w,h,p,x,y);bits=m.survey()}

@@ -1,0 +1,230 @@
+// Personal supplies stay local. Finished cuts and hearths follow the same
+// ordered, room-scoped journal as the buildings, including late joins.
+const fieldcraft=(()=>{
+ const bagKey='perigee.pack.v1',fires=new Map(),scars=new Map()
+ let m,c,logs=0,torch=false,tree=null,action=null,swing=null,near=null
+ let spot=null,owed=0,player,clock=0,night=false,lastDisplay='',lastHint=''
+ try{
+  const bag=JSON.parse(localStorage.getItem(bagKey))
+  if(bag&&Number.isSafeInteger(bag.logs)&&bag.logs>=0)logs=bag.logs
+  torch=bag?.torch===true
+ }catch{}
+ const point=(x,y)=>Math.floor(x)+','+Math.floor(y)
+ const eligible=()=>s.walk&&s.body===0&&!s.trip&&!forge.enabled
+ const fireIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-1 6-6 8-6 12a6 6 0 0 0 12 0c0-3-1-5-3-7l-.3 4c-2-1-1-6-2.7-9Z"/><path d="M4 22l16-3M4 19l16 3"/></svg>'
+ const packIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6V4c0-2 8-2 8 0v2M4 19V9c0-5 16-5 16 0v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 11h16M8 10v3m8-3v3M8 17h8"/></svg>'
+ const torchIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12c-5-3 0-6 0-8l2 3 2-6c0 4 6 7 2 11Z M8 13h8l-1 3H9z M11 16v6h2v-6"/></svg>'
+ const box=document.createElement('aside')
+ box.id='trailKit';box.hidden=true
+ box.innerHTML='<button id="packOpen" aria-label="Backpack" title="Backpack (Z)">'+packIcon+'<span id="packCount"></span><kbd>Z</kbd></button><button id="lightHand" title="Torch (T)" aria-label="Toggle torch">'+torchIcon+'<kbd>T</kbd></button><span id="sunClock"></span>'
+ $('hud').append(box)
+ const hit=document.createElement('button')
+ hit.id='chop';hit.hidden=true;hit.innerHTML='<span id="chopText"></span><i><b id="chopBar"></b></i>'
+ $('hud').append(hit)
+ const pack=document.createElement('dialog')
+ pack.id='trailBag'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Face a nearby tree and click or press X for each swing. Split logs go straight into your pack.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>V</kbd></button><p id="siteText"></p><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ document.body.append(pack)
+ function save(){
+  // Award pending logs even when the page closes during the fall.
+  try{localStorage.setItem(bagKey,JSON.stringify({logs:logs+owed,torch}))}
+  catch{notify('Backpack changes could not be saved')}
+ }
+ function attach(mesh,config){m=mesh;c=config}
+ function clear(){
+  m.clearGrove();fires.clear()
+ }
+ function replay([token,x,y,z,op]){
+  const k=point(x,y)
+  if(op===50){
+   m.fell(x,y);scars.delete(k)
+   if(action?.key===k&&action.mode===1)action=null
+  }else if(op===51)fires.set(k,{x:x+.5,y:y+.5,key:k})
+  else if(op===52)fires.delete(k)
+ }
+ function travel(){
+  logs+=owed;owed=0
+  near=spot=action=swing=tree=null;scars.clear()
+  if(pack.open)close()
+ }
+ function sound(freq,length,volume){
+  if(!audio||!ac)return
+  const osc=ac.createOscillator(),gain=ac.createGain(),t=ac.currentTime
+  osc.type='triangle';osc.frequency.value=freq;osc.frequency.exponentialRampToValueAtTime(freq*.26,t+length)
+  gain.gain.value=volume;gain.gain.exponentialRampToValueAtTime(.0001,t+length)
+  osc.connect(gain);gain.connect(ac.destination);osc.start();osc.stop(t+length)
+ }
+ function scan(x,y){
+  tree=null
+  if(!eligible()||action?.mode===2||!m.findTree(x,y,s.yaw,c[21],+festive))return
+  const key=point(c[162],c[163])
+  tree={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166],f:c[167],d:c[168],need:3+Math.floor(c[164]/5),hits:scars.get(key)||0}
+ }
+ function chop(){
+  if(!m||!eligible()||panel||paused||!tree)return false
+  if(swing)return true
+  if(tree.f<.55){notify('Face the trunk to chop');return false}
+  if(tree.d>3.05){notify('Step closer to the trunk');return false}
+  swing={key:tree.key,start:s.time,struck:false}
+  return true
+ }
+ function strike(x,y){
+  if(!tree||swing.key!==tree.key||tree.d>3.15||tree.f<.46)return
+  const n=++tree.hits,fall=n>=tree.need
+  sound(fall?176:327,fall?.59:.17,.25)
+  const dir=Math.atan2(tree.y-y,tree.x-x)
+  if(fall){
+   // Prefer a clear strip away from the pilot and nearby walls.
+   let best=dir,reach=-1
+   for(const delta of [0,.46,-.46,.91,-.91,1.31,-1.31]){
+    const a=dir+delta
+    let r=.65
+    for(;r<tree.h;r+=.65){
+     const u=tree.x+r*Math.cos(a),v=tree.y+r*Math.sin(a)
+     if(m.elevation(u,v)>c[21]+1.05||m.covered(u,v,c[21]+.83))break
+    }
+    if(r>reach){reach=r;best=a}
+   }
+   if(!forge.campEdit(tree.x,tree.y,0,50))return
+   owed=Math.max(3,Math.floor(tree.h/3));save()
+   action={...tree,start:s.time,mode:2,angle:best,n:owed}
+   tree=null
+  }else{
+   scars.set(tree.key,n)
+   action={...tree,start:s.time,mode:1,angle:dir,n:0}
+  }
+ }
+ function locate(x,y){
+  const list=[]
+  near=null
+  for(const f of fires.values()){
+   const d2=(f.x-x)**2+(f.y-y)**2
+   if(d2>10000)continue
+   f.d=d2;list.push(f)
+   if(d2<2.25**2&&(!near||near.d>d2))near=f
+  }
+  list.sort((a,b)=>a.d-b.d)
+  c[192]=Math.min(4,list.length)
+  for(let i=0;i<c[192];i++){
+   const f=list[i],t=s.time+f.x
+   c.set([f.x,f.y,m.elevation(f.x,f.y),1+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],193+4*i)
+  }
+  spot=null
+  if(!eligible()||near||logs<3)return
+  const u=Math.floor(x+Math.sin(s.yaw)*2.95)+.5,v=Math.floor(y+Math.cos(s.yaw)*2.95)+.5
+  const z=m.elevation(u,v)
+  if(Math.abs(z-c[21])>1||m.covered(u,v,z+1.1))return
+  for(const f of list)if(Math.hypot(u-f.x,v-f.y)<2.25)return
+  for(const [e,n] of [[0,0],[.75,0],[-.75,0],[0,.75],[0,-.75]]){
+   if(Math.abs(m.elevation(u+e,v+n)-z)>.42||m.ceiling(u+e,v+n,z)<9999)return
+  }
+  if(m.findTree(u,v,s.yaw,z,+festive)&&c[168]<1.45)return
+  spot=[u,v,z]
+ }
+ function build(){
+  if(!m||!eligible()||panel)return
+  const [x,y]=alpine.local(s)
+  locate(x,y)
+  if(near){
+   if(forge.campEdit(near.x,near.y,0,52))notify('Campfire put out')
+   near=null;return
+  }
+  if(logs<3)return notify('Campfire needs 3 logs · Chop a nearby tree')
+  if(!spot)return notify('Choose flat, open ground away from trees')
+  if(!forge.campEdit(spot[0],spot[1],spot[2],51))return
+  logs-=3;save();sound(520,.38,.095);notify('Campfire lit · Step closer and open your pack to rest')
+ }
+ function toggle(){
+  torch=!torch;save();notify(torch?'Torch lit':'Torch stowed')
+ }
+ function close(){pack.close();menu(false)}
+ function backpack(){
+  if(!eligible()||panel)return
+  menu(true);$('menu').close()
+  $('woodTotal').textContent=logs
+  $('makeText').textContent=near?'Put out campfire':'Build campfire · 3 logs'
+  $('makeFire').disabled=!near&&(!spot||logs<3)
+  $('siteText').textContent=near?'The fire stays here until you put it out.':logs<3?'Gather '+(3-logs)+' more to build a campfire.':!spot?'Face level ground outdoors, away from trees.':'Place it three meters ahead on the ground.'
+  $('torchText').textContent=torch?'Stow torch':'Light torch'
+  $('waitFire').hidden=!near||joined
+  $('waitFire').textContent=night?'Rest until morning':'Rest until nightfall'
+  $('campTime').textContent=clock+'  ·  '+(joined?'Your crew shares the same sun.':'One Earth day takes four minutes.')
+  pack.showModal()
+ }
+ function key(k){
+  if(!eligible()||panel)return false
+  if(k==='KeyX')return chop()
+  if(k==='KeyT')toggle()
+  else if(k==='KeyV')build()
+  else if(k==='KeyZ')backpack()
+  else return false
+  return true
+ }
+ function hud(show){
+  box.hidden=!show
+  hit.hidden=!show||(!tree&&!action)
+  if(!show)return
+  const text=logs+(logs===1?' log':' logs')
+  if(lastDisplay!==text+clock+torch){
+   $('packCount').textContent=text
+   $('sunClock').textContent=clock
+   $('lightHand').setAttribute('aria-pressed',String(torch))
+   lastDisplay=text+clock+torch
+  }
+  const hint=tree?(tree.f<.55?'Face the tree':tree.d>3.05?'Step closer':(pad.using?'RT':'Click / X')+' · Chop')+'   '+tree.hits+' / '+tree.need:action?.mode===2?(s.time-action.start<1.46?'Timber!':'Splitting '+owed+' logs'):''
+  if(!hint)hit.hidden=true
+  if(lastHint!==hint){
+   lastHint=hint
+   $('chopText').textContent=hint
+   $('chopBar').style.width=(tree?tree.hits/tree.need*100:100)+'%'
+  }
+ }
+ function frame(p,x,y){
+  if(player!==s){travel();player=s}
+  const on=eligible()
+  const minutes=Math.floor(p.solar.hour*60)
+  clock=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+  night=p.sun[2]<-.04
+  locate(x,y);scan(x,y)
+  if(!on)swing=null
+  if(swing){
+   const t=s.time-swing.start
+   if(t>=.218&&!swing.struck){swing.struck=true;strike(x,y)}
+   if(t>=.502)swing=null
+  }
+  const age=action?s.time-action.start:0
+  if(action?.mode===2&&age>=1.46&&!action.sound){sound(116,.5,.29);action.sound=true}
+  if(action&&age>(action.mode===2?3.4:.62)){
+   if(owed){logs+=owed;notify('+'+owed+' logs · '+logs+' in pack · V to build a campfire');owed=0;save()}
+   action=null
+  }
+  c[180]=on&&torch?1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10):0
+  c[181]=swing?Math.min(1,(s.time-swing.start)/.502):0
+  c[182]=+(on&&!!(tree||swing))
+  c[188]=0
+  if(action){
+   c[169]=action.hi
+   c.set([action.x,action.y,action.h,action.lo,age,action.mode,action.angle,action.n,action.hits],183)
+  }
+  hud(on&&!panel)
+ }
+ hit.onclick=chop;$('packOpen').onclick=backpack;$('lightHand').onclick=toggle
+ $('makeFire').onclick=()=>{close();build()}
+ $('packTorch').onclick=()=>{close();toggle()}
+ $('waitFire').onclick=()=>{
+  if(!near||joined)return
+  campTimeShift+=10*(((night?9:21)-daylight(s).hour+24)%24)
+  close()
+ }
+ $('shutBag').onclick=close
+ pack.oncancel=e=>{e.preventDefault();close()}
+ window.addEventListener('keydown',e=>{
+  if(!pack.open)return
+  e.stopImmediatePropagation()
+  if(['KeyZ','Escape','KeyT','KeyV'].includes(e.code)){
+   e.preventDefault();close()
+   if(e.code==='KeyT'||e.code==='KeyV')key(e.code)
+  }
+ },true)
+ return {attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
+})()

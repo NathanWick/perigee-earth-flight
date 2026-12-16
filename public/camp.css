@@ -1,0 +1,26 @@
+#trailKit[hidden],#chop[hidden],#trailBag [hidden]{display:none}
+#trailKit{position:absolute;top:calc(clamp(22px,4.25vh,50px) + 58px);right:var(--pad);display:flex;align-items:center;gap:5px;filter:drop-shadow(0 2px 7px #02152e44)}
+#trailKit button,#chop{display:flex;gap:7px;border-radius:13px;padding:8px 10px;font:600 13px Space,system-ui;background:#0b202fe6;color:#fff;border:1px solid #e4ffff3b;align-items:center}
+#trailKit svg,#trailBag svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#trailKit #lightHand[aria-pressed=true]{color:#ffdf9c;background:#482411ef;border-color:#fca35e}
+#sunClock{font:12px Mono,monospace;color:#fff;text-shadow:0 1px 3px #000,0 1px 7px #000;padding-left:3px}
+#chop{position:absolute;top:56%;left:50%;transform:translateX(-50%);flex-direction:column;min-width:154px;padding:12px 16px;white-space:pre;font-size:14px}
+#chop i{background:#ffffff30;border-radius:3px;overflow:hidden;width:100%;height:4px}
+#chop b{height:100%;display:block;background:#ffd28c;transition:width .14s}
+#trailBag{font:16px Space,system-ui;color:#edfaff;width:min(375px,92vw);max-height:88vh;padding:26px;text-align:left;overflow:auto;border:1px solid #bde8ed44;background:linear-gradient(145deg,#123448,#081626 62%);border-radius:24px;box-shadow:0 20px 80px #0007}
+#trailBag h2{font:30px Space,system-ui;margin:4px 0 20px}
+#trailBag small{font:11px Mono,monospace;letter-spacing:.13em;color:#91e5ce}
+#trailBag p{color:#bed2df;font:14px/1.45 system-ui;margin:13px 0 17px}
+#trailBag .wood{display:flex;align-items:center;gap:12px;padding:14px;background:#070f19a8;border-radius:14px;color:#f9d599}
+#trailBag .wood strong{font:25px Space,system-ui}
+#trailBag .wood svg{width:30px;height:30px}
+#trailBag button{gap:11px;justify-content:flex-start;padding:12px 16px;border-radius:13px;margin:6px 0;width:100%;font-size:15px;height:auto}
+#trailBag kbd{margin-left:auto;color:inherit}
+#trailBag #shutBag{position:absolute;right:18px;top:12px;width:auto;font-size:22px;padding:5px 11px}
+#trailBag #makeFire{color:#2a211a;background:#ffd49b}
+#trailBag #campTime{font-size:12px;color:#96b0bf;margin-bottom:0}
+#trailBag button:disabled{opacity:.55;cursor:default}
+#trailBag::backdrop{background:#010a18a3;backdrop-filter:blur(5px)}
+@media(max-width:850px),(pointer:coarse){#trailKit{top:105px;right:var(--pad);gap:3px}#trailKit kbd,#sunClock{display:none}#trailKit button{padding:6px;font-size:12px}}
+@media(max-width:640px){#trailKit{top:132px}#trailKit svg{width:16px;height:16px}}
+@media(max-height:480px){#trailKit{top:78px}#chop{top:51%}}

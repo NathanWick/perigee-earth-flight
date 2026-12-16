@@ -334,7 +334,7 @@ function recenter(){
  s.pitch=0;s.orbitYaw=s.orbitPitch=0
 }
 
-let lastHUD=0,windowStart=0,frameCount=0
+let lastHUD=0,windowStart=0,frameCount=0,workSum=0
 // Preserve short taps even when the software renderer is busy for the
 // entire press. Split the next step, never add extra simulation time.
 let flightTap=null
@@ -386,11 +386,13 @@ function tick(t){
    }
   }
   draw()
+  workSum+=performance.now()-t
   frameCount++
   if(t-windowStart>=1200){
    let ms=(t-windowStart)/Math.max(1,frameCount)
    $('renderer').textContent=((alpine.weight(s)?alpine.accelerated:gpuRender)?'WebGL 2':'Software 3D')+' · '+Math.round(1000/ms)+' fps · '+Math.round(ms)+' ms'+(gpuRender||alpine.weight(s)?'':' / '+(sceneCount*1000/(t-windowStart)).toFixed(1)+' scene fps')
-   windowStart=t;frameCount=0;sceneCount=0
+   if(typeof earthBoot!=='undefined')earthBoot.state.mainMs=workSum/frameCount
+   windowStart=t;frameCount=0;sceneCount=workSum=0
   }
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
  }
@@ -545,6 +547,7 @@ window.onkeydown=e=>{
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
+ if(!paused&&!panel&&!forge.enabled&&fieldcraft.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&forge.key(k)){e.preventDefault();return}
  if(k==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
  if(!paused&&panel&&k==='Escape'){openPanel('');return}
@@ -604,6 +607,7 @@ canvas.onpointerdown=e=>{
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
  if(companions.pointer(e)||forge.pointer(e))return
+ if(s.walk&&e.button===0&&fieldcraft.chop())e.preventDefault()
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}

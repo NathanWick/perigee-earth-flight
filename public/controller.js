@@ -96,6 +96,11 @@ const pad=(()=>{
     if(pressed[12]){openPanel('reserves');return}
     if(pressed[4]){openPanel('guideBook');return}
     if(s.body===0){
+     if(typeof fieldcraft!=='undefined'&&!companions.armed){
+      if(pressed[7]&&fieldcraft.chop())return
+      if(pressed[1]){fieldcraft.key('KeyT');return}
+      if(pressed[6]){fieldcraft.key('KeyV');return}
+     }
      if(pressed[11]){
       companions.call()
       try{game.vibrationActuator?.playEffect?.('dual-rumble',{duration:115,startDelay:0,strongMagnitude:.18,weakMagnitude:.36})?.catch(()=>{})}catch{}

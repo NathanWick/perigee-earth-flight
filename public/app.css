@@ -384,3 +384,9 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 #inspector #closeAdmin{padding:4px 11px;font:22px Inter}
 #inspector #backGame,#retry{display:block;width:100%;background:#91eed8;color:#062536;font-family:Space}
 #retry[hidden],#mapFault[hidden]{display:none}
+
+/* Avoid many separate backdrop reads on low throughput compositors. */
+body.lite #hud *{backdrop-filter:none!important}
+body.lite #hud nav button{background-color:#0b1d2fda}
+body.lite #hud #trailKit{filter:none}
+body.lite #shade{background:linear-gradient(#02061165,transparent 18%,transparent 70%,#010411a3)}

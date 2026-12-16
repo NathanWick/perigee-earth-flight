@@ -104,7 +104,7 @@ function skyTargets(p){
  ctx.save();ctx.globalAlpha=smooth(20000,80000,p.h)
  for(let id of systemMembers(s.body)){
   if(id===s.body)continue
-  const v=toBasis(p.sky,bodyVector(id))
+  const v=toBasis(p.sky,bodyVector(id,p.solar))
   if(v[2]<=0||fromBasis(p.basis,v)[2]<-edge+.007)continue
   const x=W*.5+H*v[0]/(p.fov*v[2]),y=H*.5-H*v[1]/(p.fov*v[2])
   if(x<0||y<0||x>W||y>H)continue

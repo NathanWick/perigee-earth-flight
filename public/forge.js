@@ -21,13 +21,19 @@ const forge=(()=>{
   const list=combined.filter(e=>e.length===5&&!removed.has(e[0]))
   if(rendered.length>list.length||rendered.some((e,i)=>e[0]!==list[i][0])){
    m.resetWorld();m.seedVillage();rendered=[]
+   if(typeof fieldcraft!=='undefined')fieldcraft.clear()
   }
-  for(let i=rendered.length;i<list.length;i++)m.edit(...list[i].slice(1))
+  for(let i=rendered.length;i<list.length;i++){
+   const op=list[i]
+   if(op[4]>=50){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
+   else m.edit(...op.slice(1))
+  }
   rendered=list
   if(s.walk&&s.body===0&&m.size())settle(s)
   if(!m.size())s.feet=undefined
  }
  function world(id,copy=false){
+  if(typeof fieldcraft!=='undefined')fieldcraft.travel()
   shared=id;cursor=0;more=false;hold=null;dust=[];flash=null
   owned=new Set(read('mine'+id,[]))
   log=id?[]:read('solo',[])
@@ -49,7 +55,7 @@ const forge=(()=>{
   const ack=new Set(data.reject)
   for(const op of data.edits){
    ack.add(op[0]);log.push(op)
-   if(m&&(op[4]===8||op[4]>=40)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===0)burst(op)
+   if(m&&(op[4]===8||op[4]>=40&&op[4]<50)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===0)burst(op)
   }
   if(data.reject.length)notify('Edit declined · Check world capacity or undo ownership')
   cursor=data.cursor;pending=pending.filter(e=>!ack.has(e[0]))
@@ -64,9 +70,14 @@ const forge=(()=>{
   }
   update()
  }
+ function campEdit(x,y,z,material){
+  if(!m||log.length+pending.length>=8191){notify('World edit limit reached');return false}
+  submit([uuid(),Math.floor(x),Math.floor(y),Math.round(z),material])
+  return true
+ }
  function undo(impactOnly=false){
   hold=null
-  const op=rendered.findLast(e=>!shared||owned.has(e[0]))
+  const op=rendered.findLast(e=>e[4]<50&&(!shared||owned.has(e[0])))
   if(!op||impactOnly===true&&!(op[4]>=40))return notify('No recent impacts to undo')
   dust=[];flash=null
   if(shared)submit([uuid(),op[0]])
@@ -422,5 +433,5 @@ const forge=(()=>{
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
  canvas.addEventListener('wheel',e=>{if(enabled){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

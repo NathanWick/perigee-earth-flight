@@ -1,0 +1,100 @@
+// Replay the actual game systems against isolated local storage.
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+const wasm=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+wasm.prepare();wasm.bake()
+const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
+const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
+const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
+const code=['physics','universe','alpine','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const run=()=>{
+ const el={},$=id=>el[id]??=stub()
+ $('toolTabs').children=[stub(),stub(),stub()]
+ return Function('wasm','c','$','document','window','canvas','localStorage','handlers',`
+ let audio=false,panel='',paused=false,joined=false,festive=true,pad={using:false},s,notice
+ function notify(t){notice=t}
+ function menu(v){paused=v}
+ `+code.replace('let m,config,nHull','let m=wasm,config=c,nHull')+`
+ s=home();fieldcraft.attach(wasm,c);forge.attach(wasm)
+ function frame(dt=0){
+  s.time+=dt
+  const p=view(s),[x,y]=alpine.local(s)
+  c.set([x,y,p.h,p.time,0,0,p.fov,...p.basis.flat(),0])
+  c[20]=1;c[21]=wasm.elevation(x,y);c[128]=1
+  c.set([1,...p.sun,smooth(-.155,.235,p.sun[2]),(p.solar.days%1)*TAU,-.62,-.55,.56,0],170)
+  fieldcraft.frame(p,x,y)
+  return p
+ }
+ function at(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0);s.tilt=.38;return frame()}
+ return {s,kit:fieldcraft,forge,at,frame,$,get notice(){return notice}}
+ `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),storage,{})
+}
+let game=run()
+const cut=()=>game.kit.chop()
+const key=k=>game.kit.key('Key'+k)
+const frame=t=>game.frame(t)
+function draw(gpu=1){
+ let v=wasm.render(420,280,gpu,0)
+ assert(wasm.triangles()<333334)
+ return v
+}
+function brightness(){
+ draw(0)
+ let pix=new Uint8Array(wasm.memory.buffer,wasm.framebuffer(),420*280*4),total=0
+ for(let i=0;i<pix.length;i+=4)total+=pix[i]+pix[i+1]+pix[i+2]
+ return total/(420*280*3)
+}
+assert(game.at(0,0).sun[2]>.5)
+assert(!cut())
+key('V');assert.match(game.notice,/needs 3/)
+game.at(-10,5.8)
+assert(game.kit.target&&game.kit.target.h===14)
+wasm.slide(-10,7,0,.85);const blocked=c[121];assert(blocked<.8)
+for(let i=1;i<=5;i++){
+ assert(cut());frame(.24);draw()
+ if(i<5){
+  assert.equal(game.kit.logs,0)
+  assert.equal(c[188],1)
+  assert.equal(game.kit.target.hits,i)
+ }
+ frame(.31)
+}
+assert.equal(c[188],2)
+assert.equal(game.kit.target,null)
+assert.equal(game.kit.logs,0)
+wasm.slide(-10,7,0,.85);assert(c[121]>.84)
+frame(.6);draw()
+frame(.64);draw()
+assert(c[187]>1.45&&c[190]===4)
+frame(2);assert.equal(game.kit.logs,4)
+console.log('Five swings, removal, trunk collision, split into four logs and delayed pickup passed')
+function reload(){
+ wasm.resetWorld();wasm.clearGrove();c.fill(0);game=run()
+}
+reload();game.at(-10,5.8)
+assert.equal(game.kit.logs,4)
+assert.equal(game.kit.target,null)
+game.at(0,0);key('V');frame(.02)
+assert.equal(game.kit.logs,1,game.notice)
+assert.equal(c[192],1)
+const fx=c[193],fy=c[194]
+reload();game.at(fx,fy-1.85)
+assert.equal(c[192],1)
+assert.equal(game.kit.logs,1)
+key('Z');game.$('waitFire').onclick()
+assert(frame(.05).sun[2]<0)
+const ember=brightness()
+key('V');frame(.025)
+assert.equal(c[192],0)
+const dark=brightness()
+key('T');frame(.025);assert(c[180]>1)
+const lit=brightness()
+assert(ember>dark+4&&lit>dark+4)
+const dawn=frame(120)
+assert(dawn.sun[2]>.42)
+console.log('Saved cuts, fire placement, rest, night light, extinguish, torch and sunrise passed',{ember,dark,lit})
+reload();game.at(fx,fy-1.85);assert.equal(c[192],0)
+assert.equal(game.kit.logs,1);assert(c[180]>1)
+game.forge.world('room');game.at(-10,5.8);assert(game.kit.target)
+game.forge.world('');game.at(-10,5.8);assert.equal(game.kit.target,null)
+console.log('World isolation and persistent inventory passed')

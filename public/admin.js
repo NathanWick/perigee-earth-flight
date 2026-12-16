@@ -7,6 +7,8 @@
  <div id="runtime"></div>
  <div class="quality"><label for="qualityChoice">Surface detail</label>
  <select id="qualityChoice"><option value="2">Performance</option><option value="0">Balanced</option><option value="1">High</option></select></div>
+ <div class="quality"><label for="surfaceChoice">Earth renderer</label>
+ <select id="surfaceChoice"><option value="auto">Automatic</option><option value="gpu">Prefer WebGL 2</option><option value="cpu">Software 3D</option></select></div>
  <p id="qualityNote"></p>
  <a id="benchmark" href="./lab.html" target="_blank" rel="noopener">Run surface benchmark ↗</a>
  <hr><div class="topLine">MOVEMENT WEIGHTS</div><div id="modelReport"></div>
@@ -24,12 +26,13 @@
  function setQuality(level){
   state.level=level
   $('qualityChoice').value=String(level)
-  $('qualityNote').textContent=['Balanced terrain and up to 1.55 million pixels.','Full terrain density and up to 2.55 million pixels.','Coarser terrain, simpler distant animals and up to 720,000 pixels.'][level]+' Resolution and detail update on resume. Antialiasing and orbital textures update next launch.'
+  $('surfaceChoice').value=state.surface
+  $('qualityNote').textContent=alpine.accelerated?['Balanced terrain and up to 1.55 million pixels.','Full terrain density and up to 2.55 million pixels.','Coarser terrain, simpler distant animals and up to 720,000 pixels.'][level]+' Resolution and detail update on resume. Renderer and antialiasing changes apply on reload.':'Software 3D uses a smaller frame for smoother motion. '+(state.switched?'Automatic mode detected slow frames. ':'')+'Renderer changes apply on reload.'
   $('benchmark').href='./lab.html?quality='+level
  }
  function display(){
   const m=state.model
-  fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Last frame sample',$('renderer').textContent]])
+  fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Last frame sample',$('renderer').textContent],['Update & draw (main thread)',state.mainMs?state.mainMs.toFixed(1)+' ms':'Measuring…']])
   fill('modelReport',m?[
    [m.name,state.reason],['File',m.file+' · '+m.bytes+' B'],['Model',m.method],['Parameters',m.weights+' × float32'],['Outputs',m.outputs.join(', ')],
    ['Training source',m.source],['Fit / held out',m.train+' / '+m.validation+' poses'],
@@ -58,6 +61,10 @@
  $('adminButton').onclick=show
  $('closeAdmin').onclick=()=>close(false)
  $('backGame').onclick=()=>close(true)
+ $('surfaceChoice').onchange=e=>{
+  state.surface=e.target.value
+  try{localStorage.setItem('perigee.surface',state.surface)}catch{}
+ }
  $('qualityChoice').onchange=e=>{
   setQuality(Number(e.target.value))
   try{localStorage.setItem('perigee.quality1',String(state.level))}catch{}

@@ -37,84 +37,45 @@ const companions=(()=>{
   lookup=new Uint32Array(m.memory.buffer,m.eggBuffer(),8192)
   syncEggs()
  }
- let recallUntil=-1,callAngle=0
+ let recallUntil=-1,rally=null
  const stepGrid=new Map()
  const clearance=p=>Math.min(6,Math.max(2.65,1.9+1.22*p.scale,p.type===1?4.7:0))
  const gap=(a,b)=>Math.min(3.2,1.03+.49*(a.scale+b.scale))
- const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
  function call(){
   delete s.tracking
   const total=records.length+herd.count
   if(!total){notify('Adopt a companion in the field guide');return}
-  recallUntil=s.time+7;callAngle=s.yaw
-  for(const r of records)r.goal=null
+  recallUntil=s.time+7;const [x,y]=alpine.local(s);rally={x,y,angle:s.yaw}
   openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
  }
  function follow(p,i,x,y,q,dt,reset){
-  const v=Math.hypot(q.east||0,q.north||0),moving=v>1.1,called=q.time<recallUntil
-  const seed=(Math.imul(p.id,2654435761)>>>0)/4294967296,slot=i*2.399963
-  const keep=clearance(p),spread=Math.min(24,Math.sqrt(i)*.86)
-  const radius=(called?.45:1.1)+keep+spread
-  const travel=Math.atan2(-q.east,-q.north)
-  if(reset||p.bearing==null)p.bearing=moving?travel:q.yaw
-  if(moving)p.bearing+=wrap(travel-p.bearing)*(1-Math.exp(-dt*(3.5+seed)))
-  // Fixed, staggered lanes around the direction of travel. Turning the head
-  // does not rotate the animals. Choose opposite flanks when backing up.
-  const side=i%2?1:-1,lane=side*(.54+((i>>1)%3)*.62)
-  const offset=Math.abs(wrap(p.bearing-q.yaw))<.83?.48:0
+  const keep=clearance(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
+  const side=i%2?1:-1
   const floor=Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y)
   const free=(u,w)=>{
    const z=mesh.footing(u,w,floor+1.05)
    return Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>1.27
   }
-  function target(a,r){
-   for(let j=0;j<12;j++){
-    const b=a+(j%2?1:-1)*Math.ceil(j/2)*.49
-    const k=Math.max(keep+.2,r+(j>8?1.2:0)),u=x+Math.sin(b)*k,w=y+Math.cos(b)*k
-    if(free(u,w))return [u,w]
+  const spread=Math.min(24,Math.sqrt(i)*.86)
+  const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>58
+  if(arrival){
+   // Once on arrival, distribute behind the landing point. Thereafter the
+   // animal owns its world position and turns toward its own destination.
+   const r=keep+1.41+spread*.7
+   const a=q.yaw+Math.PI+side*(.53+((i>>1)%4)*.63)+Math.floor(i/8)*2.4
+   for(let j=0;j<20;j++){
+    const b=a+(j%2?1:-1)*Math.ceil(j/2)*.39
+    p.x=x+Math.sin(b)*(r+j*.09);p.y=y+Math.cos(b)*(r+j*.09)
+    if(free(p.x,p.y))break
    }
-   return Number.isFinite(p.x)&&!reset?[p.x,p.y]:[x+Math.sin(a)*r,y+Math.cos(a)*r]
+   p.a=Math.atan2(y-p.y,x-p.x)+seed-.5
   }
-  let dist=Math.hypot(x-p.x,y-p.y)
-  if(reset||!Number.isFinite(dist)){
-   ;[p.x,p.y]=target(q.yaw+Math.PI+lane,radius)
-   p.a=Math.atan2(y-p.y,x-p.x);p.goal=null;p.stuck=0;dist=radius
+  if(arrival||p.key==null){
+   animalMotion.init(p,p.id,q.time,keep,spread*.54)
   }
-  // Each animal picks an independent destination in world space, pauses,
-  // then chooses another. Camera motion alone never changes the destination.
-  if(moving||called||q.tracking){
-   const dir=q.tracking&&!moving?p.bearing+Math.PI+lane:called?callAngle+.38+slot:p.bearing+lane+side*offset+.13*Math.sin(q.time*.83+seed*17)
-   p.goal=target(dir,radius+(called?0:.41*Math.sin(seed*16+q.time*.9)))
-   p.until=0
-  }else if(!p.goal||q.time>p.until||dist>radius+5){
-   const n=(p.wander||0)+1;p.wander=n
-   const angle=Math.atan2(p.x-x,p.y-y)+side*(.39+seed*.93)*Math.sin(n*2.1+seed*8)
-   p.goal=target(angle,radius+.6+1.7*Math.sin(n+seed*8))
-   p.until=q.time+3.4+seed*3.3+Math.sin(n*3.47)*1.4
-  }
-  let dx=p.goal[0]-p.x,dy=p.goal[1]-p.y
-  if(dist<keep+1.3&&dist>.001){
-   const f=(keep+1.3-dist)*4/dist
-   dx+=(p.x-x)*f;dy+=(p.y-y)*f
-  }
-  const d=Math.hypot(dx,dy),speed=called?9:dist>radius+2?7:1.36+seed*1.43
-  const length=d<.17?0:Math.min(d,dt*(speed+v+Math.max(0,d-5)*1.6))
-  let advanced=0
-  if(length>0){
-   for(const angle of [0,.66,-.66,1.32,-1.32]){
-    const a=Math.cos(angle),b=Math.sin(angle)
-    const u=p.x+(dx*a-dy*b)*length/d,w=p.y+(dy*a+dx*b)*length/d
-    if(!free(u,w))continue
-    p.x=u;p.y=w;advanced=length
-
-    break
-   }
-  }
-  p.stuck=length&&!advanced?(p.stuck||0)+dt:0
-  if(p.stuck>1.5||Math.hypot(p.x-x,p.y-y)>radius+(v>12?2.6:16)){
-   ;[p.x,p.y]=p.goal;p.goal=null;p.stuck=0
-  }
-  if(dt||reset||p.oldX==null){
+  const call=q.time<recallUntil?rally:null
+  const advanced=animalMotion.move(p,q.time,x,y,dt,call,free)
+  if(dt||arrival){
    // Every occupant stays in its bucket. Resolve the final step as well as
    // the steering goal so a reversal cannot carry the camera into an elk.
    const bx=Math.floor(p.x/4),by=Math.floor(p.y/4)
@@ -133,8 +94,7 @@ const companions=(()=>{
     }
     const a=Math.atan2(p.x-x,p.y-y)
     if(Math.hypot(p.x-x,p.y-y)<keep){
-     ;[p.x,p.y]=target(a,keep+.25);dirty=true
-     if(Math.hypot(p.x-x,p.y-y)<keep){p.x=x+Math.sin(a)*keep;p.y=y+Math.cos(a)*keep}
+     p.x=x+Math.sin(a)*keep;p.y=y+Math.cos(a)*keep;dirty=true
     }
     if(!dirty)break
    }
@@ -148,19 +108,11 @@ const companions=(()=>{
      if(valid(u,w)){p.x=u;p.y=w;break search}
     }
    }
-   const moved=Math.hypot(p.x-p.oldX,p.y-p.oldY)
-   if(dt&&!reset&&Number.isFinite(moved)){
-    advanced=moved
-    const facing=moved>.004?Math.atan2(p.y-p.oldY,p.x-p.oldX):called?Math.atan2(y-p.y,x-p.x):p.a+.18*Math.sin(q.time*1.8+seed*20)
-    p.a=wrap(p.a+wrap(facing-p.a)*(1-Math.exp(-dt*(moved>.004?10:called?5:1.4))))
-   }
-   p.oldX=p.x;p.oldY=p.y
   }
   const cell=Math.floor(p.x/4)+','+Math.floor(p.y/4)
   if(!stepGrid.has(cell))stepGrid.set(cell,[])
   stepGrid.get(cell).push(p)
-  p.motion=mix(p.motion,sat(advanced/Math.max(.001,dt)/3),1-Math.exp(-dt*8))
-  p.phase+=dt*(.38+3.7*p.motion)
+  animalMotion.animate(p,dt,advanced,false)
  }
  function adopt(type,id,scale,x,y,a){
   if(!s.walk||s.body!==0){notify('Explore Earth on foot to adopt');return}
@@ -183,13 +135,19 @@ const companions=(()=>{
   function push(r,owner){
    const j=labels.length*16
    if(j>=slots.length)return
-   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,0,0,+!!r.group,0,0],j)
+   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,+!!r.group,0,0],j)
    labels.push(r)
   }
   if(previous&&s.time<previous.time)recallUntil=-1
-  const reset=!previous||previous.player!==s||Math.hypot(x-previous.x,y-previous.y)>300
+  // Discontinuous travel (including the 620 m/s super sprint). Do not
+  // integrate a missed valley as an animal step or slide the pet through it.
+  const jump=previous?Math.hypot(x-previous.x,y-previous.y):0
+  const crossed=previous?.player===s&&jump>24
+  const reset=!previous||previous.player!==s||crossed||(previous.crossed&&jump<1)
+  const recovering=crossed||previous?.player===s&&!!previous.crossed&&jump>=1
+  if(reset)recallUntil=-1
   const dt=reset?0:Math.max(0,Math.min(.35,s.time-previous.time))
-  previous=s.walk?{player:s,x,y,time:s.time}:null
+  previous=s.walk?{player:s,x,y,time:s.time,crossed:recovering}:null
   records.forEach((r,i)=>{
    if(s.walk)follow(r,i,x,y,s,dt,reset)
    push(r,s.walk?-1:-2)
@@ -200,10 +158,16 @@ const companions=(()=>{
     const [id,type,scale,name,color,u,v,a,motion]=data
     const old=prior.get(id)
     const blend=old&&Math.hypot(old[5]-u,old[6]-v)<40?t:1
-    push({id,type,scale,name,color,x:blend<1?mix(old[5],u,t):u,y:blend<1?mix(old[6],v,t):v,a,phase:p.time*(.44+motion*3.8),motion},index)
+    const memory=peer.strides??(peer.strides=new Map())
+    const gait=memory.get(id)??{time:p.time,phase:(id%173)*.033}
+    const pace=blend<1?mix(old[8],motion,t):motion
+    const heading=blend<1?a+Math.atan2(Math.sin(old[7]-a),Math.cos(old[7]-a))*(1-t):a
+    gait.phase+=Math.min(.3,Math.max(0,p.time-gait.time))*(.24+pace*3.7)
+    gait.time=p.time;memory.set(id,gait)
+    push({id,type,scale,name,color,x:blend<1?mix(old[5],u,t):u,y:blend<1?mix(old[6],v,t):v,a:heading,phase:gait.phase,motion:pace},index)
    }
   }
-  if(s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil,callAngle,push)
+  if(s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
   config[130]=labels.length
  }

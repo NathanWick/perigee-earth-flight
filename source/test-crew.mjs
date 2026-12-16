@@ -66,3 +66,11 @@ const packed=(await go(bob,0,0)).peers.find(p=>p.id===alice).state
 assert.deepEqual(packed[18],swarm)
 assert.deepEqual(packed[17],pod)
 console.log('500 packed followers and personal pets synced together')
+const treeOps=[['d'.repeat(32),-10,8,0,50],['e'.repeat(32),-10,4,0,51]]
+const grove=await put(alice,treeOps)
+assert.deepEqual((await put(bob)).edits.slice(-2),treeOps)
+assert.equal((await put(alice,treeOps,grove.cursor)).edits.length,0)
+const extinguish=['f'.repeat(32),-10,4,0,52]
+await put(bob,[extinguish],grove.cursor)
+assert.deepEqual((await put(alice,[],grove.cursor)).edits,[extinguish])
+console.log('Felling, campfire and extinguish events replicated once')

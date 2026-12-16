@@ -119,7 +119,10 @@ const shaders = {
   float rim=exp(-max(0.,above)*95.*max(1.,h/4000000.));
   if(world.x==1.||world.x==3.)air*=.05;
   if(world.x>0.&&world.x!=11.)skyTint=mix(skyTint,paint,.57);
-  vec3 c=mix(stars,skyTint,air);
+  float daylight=smoothstep(-.17,.24,sun.z);
+  skyTint=mix(vec3(.03,.065,.155),skyTint,daylight);
+  skyTint+=vec3(.62,.21,.056)*exp(-abs(sun.z)*9.-elev*5.)*(.2+.8*max(dot(sun,d),0.));
+  vec3 c=mix(stars,skyTint,air)+stars*(1.-daylight)*air*.47;
   c+=(1.-air)*vec3(.16,.52,1.)*(rim+.25*exp(-elev*23.*max(1.,h/4000000.)));
   c+=(1.-air)*vec3(.66,.52,.33)*rim*rim;
   float glow=pow(max(0.,dot(d,sun)),12.);
@@ -239,9 +242,9 @@ const shaders = {
   float cover=textureLod(vapor,flow,1.).r+weather.x;
   canyon*=1.-.23*smoothstep(.43,.7,cover)-.26*weather.y;
   canyon=mix(canyon,vec3(.65,.776,.905)*(1.-.3*weather.y),air);
-  base=mix(base,canyon,fine);
+  base=mix(base,canyon*mix(vec3(.14,.21,.36),vec3(1.),day),fine);
   }
-  vec3 cloudColor=mix(vec3(.47,.59,.76),vec3(.95,.96,.99),day);
+  vec3 cloudColor=mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day);
   float distant=smoothstep(75000.,260000.,state.x);
   float orbitCloud=sampleGlobe(coord+vec2(-16.,-5.)*state.w/R,max(0.,log2(max(.000001,mapScale)*3500.))).r;
   base+=cloudColor*orbitCloud*(.66+.28*haze)*distant;
@@ -254,7 +257,7 @@ const shaders = {
    float value=dot(base,vec3(.27,.60,.13));
    vec3 terrain=mix(vec3(.06,.045,.06),paint,clamp(value*2.2,.05,1.15));
    vec3 orbit=paint*(.28+.72*facing)*(.55+.66*stone.g+.32*stone.r);
-   base=mix(orbit,terrain,fine);
+   base=mix(orbit,terrain,fine)*mix(vec3(.13,.21,.4),vec3(1.),day);
    base+=vec3(.3,.33,.37)*exp(-facing*9.)*(1.-fine);
   }
   if(footprint>0.&&state.x<38.){

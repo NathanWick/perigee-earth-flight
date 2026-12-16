@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#030712">
 <title>Perigee · Expeditions</title>
 <link rel="icon" href="./favicon.svg">
-<link rel="stylesheet" href="./app.css?v=19">
+<link rel="stylesheet" href="./app.css?v=20">
+<link rel="stylesheet" href="./camp.css?v=20">
 <link rel="stylesheet" href="./fieldguide.css?v=19">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=19">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=20">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -132,7 +133,7 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./boot.js?v=19" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./boot.js?v=20" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <div class="eyebrow">PERIGEE &nbsp; / &nbsp; EARTH</div>
 <h1 id="title">Paused</h1>
@@ -142,7 +143,7 @@
 <small id="padState">Press a button on a connected controller</small>
 <p id="padGuide">Left stick moves. Right stick looks or steers. Hold RB to boost. Start pauses, View opens the atlas and D-pad right opens co-op. Navigate menus with the D-pad, A to select and B to go back. Scroll with the right stick.
 
-On foot · A jumps, Y boards or recalls your ship, X adopts or collects. Click the right stick to call pets. D-pad up opens fast travel, left manages your herd and companions and down opens building. LB opens the field guide.
+On foot · RT chops a nearby tree, B toggles the torch and LT builds a campfire. A jumps, Y boards or recalls your ship, X adopts or collects. Click the right stick to call pets. D-pad up opens fast travel, left manages your herd and companions and down opens building. LB opens the field guide.
 
 Building · LB / RB cycle tools, Y switches groups, RT applies and LT digs. D-pad left / right change brush size. X undoes and B exits.
 
@@ -153,23 +154,24 @@ Flight · RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit,
 <div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Weather · Rain, haboob, tornado, hail <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div>
 <div>Movement &amp; performance<kbd>F8</kbd></div><div>Pause / resume<kbd>P</kbd></div></section>
-<p>Hold L and click an animal to adopt it, or a painted egg to collect it. Press R to call your pets. Press K to choose a herd of up to 500 followers, match a pet, or turn the herd off. Press K for companions and U to fast travel across Earth. Click to look around. Esc releases the mouse. Press G to terraform Earth. Q cycles blocks, finishes and ground brushes. Use 1–6 for materials and 7–0 to raise, lower, smooth or level. Set the radius with [ and ]. Hold R and move to sculpt. Left click or R to place or blast, right click or X to dig and Z to undo. Walk north through the manor to climb the snow peak. Visit the chalets to either side and the market to the south. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E. Press Space to lift off. Fly forward with W, back up with S and strafe with A or D. Release movement keys to hover. Drag to steer and scroll to zoom. Turn off Level flight to fly toward your aim and use left-drag to look around. Tap L to land here, Y to return to Pinecrest or R to fly to orbit. Press I for armor, difficulty and flight settings. Use T for a fast landing. Press J to travel to a friend.</p>
+<p>Hold L and click an animal to adopt it, or a painted egg to collect it. Press R to call your pets. Near a tree, face the trunk and click or tap X for each chop. Z opens your backpack. T lights a torch. V uses three logs for a campfire. Stand close to a fire and open your backpack to rest in solo play. Press K to choose a herd of up to 500 followers, match a pet, or turn the herd off. Press K for companions and U to fast travel across Earth. Click to look around. Esc releases the mouse. Press G to terraform Earth. Q cycles blocks, finishes and ground brushes. Use 1–6 for materials and 7–0 to raise, lower, smooth or level. Set the radius with [ and ]. Hold R and move to sculpt. Left click or R to place or blast, right click or X to dig and Z to undo. Walk north through the manor to climb the snow peak. Visit the chalets to either side and the market to the south. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E. Press Space to lift off. Fly forward with W, back up with S and strafe with A or D. Release movement keys to hover. Drag to steer and scroll to zoom. Turn off Level flight to fly toward your aim and use left-drag to look around. Tap L to land here, Y to return to Pinecrest or R to fly to orbit. Press I for armor, difficulty and flight settings. Use T for a fast landing. Press J to travel to a friend.</p>
 </dialog>
-<script src="./physics.js?v=19"></script>
-<script src="./universe.js?v=19"></script>
-<script src="./scene.js?v=19"></script>
+<script src="./physics.js?v=20"></script>
+<script src="./universe.js?v=20"></script>
+<script src="./scene.js?v=20"></script>
 <script src="./wild.js?v=19"></script>
-<script src="./alpine.js?v=19"></script>
+<script src="./alpine.js?v=20"></script>
 <script src="./ecology.js?v=19"></script>
-<script src="./flight.js?v=19"></script>
+<script src="./flight.js?v=20"></script>
 <script src="./lives.js?v=19"></script>
 <script src="./tracking.js?v=19"></script>
-<script src="./expedition.js?v=19"></script>
-<script src="./forge.js?v=19"></script>
+<script src="./expedition.js?v=20"></script>
+<script src="./forge.js?v=20"></script>
 <script src="./ship.js?v=19"></script>
 <script src="./reserves.js?v=19"></script>
-<script src="./herd.js?v=19"></script>
-<script src="./companions.js?v=19"></script>
-<script src="./coop.js?v=19"></script>
-<script src="./controller.js?v=19"></script>
-<script src="./admin.js?v=19"></script></body></html>
+<script src="./herd.js?v=20"></script>
+<script src="./companions.js?v=20"></script>
+<script src="./coop.js?v=20"></script>
+<script src="./camp.js?v=20"></script>
+<script src="./controller.js?v=20"></script>
+<script src="./admin.js?v=20"></script></body></html>
