@@ -216,7 +216,14 @@ float forest(float x,float y){
  return sat(.21f+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
 }
 float winterCover(float x,float y){return params[131]?0:sm(970,560,mx(ab(x),ab(y)));}
-V colorAt(float x,float y,float z,float d){
+// Cache the material and its lighting response, never the moving camera's
+// fog or the current direction of the sun. Water has its own short lifetime.
+struct Surface{
+ V base,diffuse,normal;
+ V lit() const {return base+diffuse*sat(dot(normal,sun));}
+};
+Surface colorAt(float x,float y,float z,float canopy){
+
  float gx=(sample(x+4,y)-sample(x-4,y))*.125f,gy=(sample(x,y+4)-sample(x,y-4))*.125f;
  Habitat b0=habitat(x,y);
  if(b0.w||sculpt::nearby(x,y)){
@@ -228,28 +235,31 @@ V colorAt(float x,float y,float z,float d){
  float rock=sm(.11f,.51f,1-n.z+z*.00049f+.14f*a);
  float snow=sm(310,480,z+b*125+a*52-(1-n.z)*281);
  V color=mix(rgb(0x658438),rgb(0xd3c45a),a*.61f+b*.36f);
- float trees=forest(x,y)*sm(100,490,d)*sm(376,226,z);
+ float trees=forest(x,y)*canopy*sm(376,226,z);
  color=mix(color,rgb(0x174536),trees*.97f);
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  color=mix(color,rgb(0xf1f8ff),snow);
  if(b0.w)color=mix(color,wildTint(b0,z,a,b,1-n.z),b0.w);
  color=mix(color,mix(rgb(0xc1d8f1),rgb(0xfaffff),a),winterCover(x,y)*sm(.5f,.84f,n.z));
- float l=sat(dot(n,sun));
  float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,b0.w);
- color=light(color,l*(.3f+.7f*ao))*(.79f+.3f*b+.09f*noise(x*.49f,y*.49f));
+ float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
+ V diffuse=color*V{.71f,.57f,.38f}*((.3f+.7f*ao)*exposure);
+ color=light(color,0)*exposure;
  if(b0.w&&stream(b0)<1){
   float r=stream(b0);
   V water=mix(rgb(b0.kind==4?0x16487a:0x006984),rgb(0x49dace),sat(.67f+sm(-18,0,r)*.53f-.62f*b-.3f*a));
   float spec=sin1(2.4f*y+.47f*x+6*a+T*2.4f)*sin1(.93f*y+2*b+T);
   water=mix(water,rgb(0xcafff6),.72f*sm(.68f,1,spec)+.23f*sm(-3,0,r));
-  color=mix(color,water,b0.w*sm(.4f,-.45f,r));
+  float ratio=b0.w*sm(.4f,-.45f,r);
+  color=mix(color,water,ratio);diffuse=diffuse*(1-ratio);
  }
  float soil=land(x,y);
  if(soil<1){
   V sea=mix(rgb(0x06476b),rgb(0x32b4bc),sat(.24f+.53f*b+.29f*sin1(y*2+x+.86f*b)));
   color=mix(sea,mix(rgb(0xe4ce9b),color,sm(.07f,.32f,soil)),sm(.002f,.08f,soil));
+  diffuse=diffuse*(sm(.07f,.32f,soil)*sm(.002f,.08f,soil));
  }
- return mix(color,haze,fog(d));
+ return {color,diffuse,n};
 }
 void groundFace(Grid a,Grid b,Grid c){
  V n=norm(cross(b.local-a.local,c.local-a.local));
@@ -260,7 +270,7 @@ void groundFace(Grid a,Grid b,Grid c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev;float z,until,dist;V col;};
+struct Sample {int x,y;U rev;float z,until,canopy,season;Surface material;};
 Sample samples[11][76][76];
 Sample& fetch(int level,int i,int j,float step,bool paint){
  Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
@@ -269,10 +279,10 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   v.x=i;v.y=j;v.rev=revision;v.z=terrainZ(x,y);v.until=-1;
  }
  if(paint){
-  float d=root(sq(x-X)+sq(y-Y));
-  if(T>=v.until||ab(d-v.dist)>8||T+1<v.until){
-   v.col=colorAt(x,y,v.z,d);v.dist=d;
-   v.until=T+(.34f+.34f*rand1(seed(i,j)))*(shoreDistance(x,y)<1?.14f:1);
+  float canopy=sm(100,490,root(sq(x-X)+sq(y-Y)));
+  if(T>=v.until||ab(canopy-v.canopy)>.018f||params[131]!=v.season||T+6<v.until){
+   v.material=colorAt(x,y,v.z,canopy);v.canopy=canopy;v.season=params[131];
+   v.until=T+(shoreDistance(x,y)<1?.05f:3+2*rand1(seed(i,j)));
   }
  }
  return v;
@@ -299,17 +309,17 @@ void terrain(){
     paint=side<aspect*along+step*18+ab(right.z)*(ab(Z)+1800);
    }
    auto &sample0=fetch(level,ix,iy,step,paint);
-   float z=sample0.z;V color=sample0.col;
+   float z=sample0.z;V color=paint?sample0.material.lit():haze;
    if(factor>0&&((i|j)&1)){
     auto &anchor=fetch(level,ix-(i&1),iy-(j&1),step,paint);
-    z=mix(z,anchor.z,factor);color=mix(color,anchor.col,factor);
+    z=mix(z,anchor.z,factor);if(paint)color=mix(color,anchor.material.lit(),factor);
    }
    V a={x,y,z-d*d/12742000};
    auto &p=grid[j+N][i+N];
    lattice[level][j+N][i+N]=a;
    p.p=toCam(a);p.local=a;
    if(p.p.z>-step*6&&ab(p.p.x)<aspect*p.p.z+step*10&&ab(p.p.y)<p.p.z*viewScale+step*10)
-    p.col=paint?color:colorAt(x,y,z,d);
+    p.col=mix(paint?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,fog(d));
    else p.col=haze;
   }
   for(int j=0;j<2*N;j++)for(int i=0;i<2*N;i++){
@@ -370,14 +380,21 @@ void oval(V a,V size,V col,int n=7){
   }
  }
 }
+// An overhead block is never the floor for a hoof or a shadow. Resolve
+// against the body's own support plane and cap leg reach at discontinuities.
+float supportAt(float x,float y,float z,float reach){
+ float floor=footing(x,y,z+reach);
+ return mx(z-reach,mn(z+reach,floor));
+}
 void contact(float x,float y,float w,float len,float d,float z,V col){
  if(shadowPass||d>92||h>45)return;
  V c={x,y,z+.034f};
- V a={x+w,y,elevation(x+w,y)+.025f};
+ float reach=mn(.38f,.065f+w*.28f);
+ V a={x+w,y,supportAt(x+w,y,z,reach)+.025f};
  U dark=pack(mix(col,haze,fade));
  for(int i=1;i<=11;i++){
   float u=x+w*cos1(i*TAU/11),v=y+len*sin1(i*TAU/11);
-  V b={u,v,elevation(u,v)+.032f};
+  V b={u,v,supportAt(u,v,z,reach)+.032f};
   face(c,a,b,dark);a=b;
  }
 }
@@ -386,6 +403,7 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
 #include "christmas.h"
 #include "storms.h"
 #include "rooms.h"
+#include "woodcut.h"
 #include "canopy.h"
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  float d2=sq(x-X)+sq(y-Y);
@@ -422,7 +440,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  z-=ht*(1-far);
  if(d>90)z-=sm(90,330,d)*ht*.18f;
  V base={x,y,z-.44f-d*.005f},apex={x,y,z+ht};
- rod(base,apex,trunk*1.31f,.013f,bark,d>100?3:6);
+ grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d);
  if(d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
  float phase=rand1(id+10)*TAU;
  for(int tier=0;tier<7;tier++){
@@ -662,7 +680,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
    b=hip*i+cycle.x*gait;
   }
   V heel=pos(b,j*.128f,.06f);
-  heel.z=elevation(heel.x,heel.y)+k*(.036f+(walk?gait*mx(0,cycle.y):step.lift));
+  heel.z=supportAt(heel.x,heel.y,z,k*.215f)+k*(.036f+(walk?gait*mx(0,cycle.y):step.lift));
   V knee=pos((hip-.071f)*i+step.reach*.45f-i*step.lift*.4f,j*.136f,back*.45f+.42f*step.lift);
   if(walk)knee=pos(hip*i+cycle.x*gait*.5f-i*mix(.071f,cycle.z-cycle.x*.5f,gait),j*.136f,back*.48f+cycle.y*gait*.6f);
   V shoulder=pos(hip*i,j*.116f,back);

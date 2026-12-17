@@ -50,12 +50,27 @@ key('V');assert.match(game.notice,/needs 3/)
 game.at(-10,5.8)
 assert(game.kit.target&&game.kit.target.h===14)
 wasm.slide(-10,7,0,.85);const blocked=c[121];assert(blocked<.8)
+let lastDepth=0
 for(let i=1;i<=5;i++){
  assert(cut());frame(.24);draw()
  if(i<5){
   assert.equal(game.kit.logs,0)
   assert.equal(c[188],1)
   assert.equal(game.kit.target.hits,i)
+  // Let the shake end. Read the inside V of the wound from the actual
+  // stationary mesh in world coordinates. Each hit must remove more wood.
+  const p=frame(.66);draw()
+  const verts=new Float32Array(wasm.memory.buffer,wasm.geometry(),wasm.stillEnd()*4)
+  let depth=0
+  for(let j=0;j<verts.length;j+=4){
+   if(Math.abs(verts[j])>.001||verts[j+2]>3)continue
+   const y=5.8+verts[j+1]*p.basis[1][1]+verts[j+2]*p.basis[2][1]
+   const z=p.h+verts[j+1]*p.basis[1][2]+verts[j+2]*p.basis[2][2]+c[21]
+   if(Math.abs(z-1.08)<.036&&y<8&&y>7.65)depth=Math.max(depth,y-7.65)
+  }
+  console.log('Notch '+i,depth)
+  assert(depth>lastDepth+.012,'Trunk did not recede')
+  lastDepth=depth
  }
  frame(.31)
 }
@@ -66,7 +81,11 @@ wasm.slide(-10,7,0,.85);assert(c[121]>.84)
 frame(.6);draw()
 frame(.64);draw()
 assert(c[187]>1.45&&c[190]===4)
-frame(2);assert.equal(game.kit.logs,4)
+frame(1.46);draw();assert.equal(game.kit.logs,1)
+assert.equal(JSON.parse(data.get('perigee.pack.v1')).logs,4,'Interrupted pickup lost logs')
+frame(.12);draw();assert.equal(game.kit.logs,2)
+frame(.12);draw();assert.equal(game.kit.logs,3)
+frame(.3);assert.equal(game.kit.logs,4)
 console.log('Five swings, removal, trunk collision, split into four logs and delayed pickup passed')
 function reload(){
  wasm.resetWorld();wasm.clearGrove();c.fill(0);game=run()

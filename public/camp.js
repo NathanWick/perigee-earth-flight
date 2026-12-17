@@ -44,7 +44,7 @@ const fieldcraft=(()=>{
  }
  function travel(){
   logs+=owed;owed=0
-  heldAxe=false;lockKey=null;near=spot=action=swing=tree=null;scars.clear()
+  heldAxe=false;lockKey=null;near=spot=action=swing=tree=null;scars.clear();m?.clearNotches()
   if(pack.open)close()
  }
  function sound(freq,length,volume){
@@ -70,6 +70,7 @@ const fieldcraft=(()=>{
   if(tree.f<.55){notify('Turn '+turnHint()+' toward the trunk');return false}
   if(tree.d>3.2){notify('Step closer to the trunk');return false}
   swing={key:tree.key,start:s.time,struck:false,tree:{...tree}}
+  if(audio)trailSound('swing')
   return true
  }
  function strike(x,y){
@@ -84,7 +85,7 @@ const fieldcraft=(()=>{
   }
   tree=target;impact=s.time
   const n=++tree.hits,fall=n>=tree.need
-  sound(fall?176:327,fall?.59:.17,.25)
+  if(audio)trailSound(fall?'crack':'chop',1-.02*tree.hits)
   const dir=Math.atan2(tree.y-y,tree.x-x)
   if(fall){
    heldAxe=false;lockKey=null
@@ -100,10 +101,12 @@ const fieldcraft=(()=>{
     if(r>reach){reach=r;best=a}
    }
    if(!forge.campEdit(tree.x,tree.y,0,50))return
+   m.notch(tree.x,tree.y,dir,1/tree.need)
    owed=Math.max(3,Math.floor(tree.h/3));save()
    action={...tree,start:s.time,mode:2,angle:best,n:owed}
    tree=null
   }else{
+   m.notch(tree.x,tree.y,dir,1/tree.need)
    scars.set(tree.key,n)
    action={...tree,start:s.time,mode:1,angle:dir,n:0}
   }
@@ -198,7 +201,7 @@ const fieldcraft=(()=>{
   const ready=tree&&tree.f>=.55&&tree.d<=3.2
   const hitText=clock&&s.time-impact<.32&&s.time>=impact
   hit.dataset.state=hitText?'impact':ready?'ready':'aim'
-  const hint=action?.mode===2?(s.time-action.start<1.46?'Timber!':'Splitting '+owed+' logs'):tree?
+  const hint=action?.mode===2?(s.time-action.start<1.46?'Timber!':s.time-action.start<2.26?'Splitting '+action.n+' logs':'Packing logs  ·  '+(action.n-owed)+'/'+action.n):tree?
    (tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+tree.hits+'/'+tree.need:''
   if(!hint)hit.hidden=true
   if(lastHint!==hint){
@@ -226,9 +229,21 @@ const fieldcraft=(()=>{
    if(t>=.502)swing=null
   }
   const age=action?s.time-action.start:0
-  if(action?.mode===2&&age>=1.46&&!action.sound){sound(116,.5,.29);action.sound=true}
+  if(action?.mode===2){
+   if(age>=1.46&&!action.sound){if(audio)trailSound('timber');action.sound=true}
+   // Mirror the staggered tuck in grove::action. The saved total includes
+   // everything owed from the instant of felling, even on an interrupted trip.
+   let picked=0
+   while(owed&&age>=2.98+.36*(action.n-owed)/Math.max(1,action.n-1)){
+    logs++;owed--;picked++
+   }
+   if(picked){
+    if(audio)trailSound('pickup',1+.055*(action.n-owed))
+    $('packOpen').animate?.([{transform:'scale(1)'},{transform:'scale(1.09)',background:'#7c4c22'},{transform:'scale(1)'}],{duration:215})
+    if(!owed){notify('+'+action.n+' logs · '+logs+' in pack · V to build a campfire');save()}
+   }
+  }
   if(action&&age>(action.mode===2?3.4:.62)){
-   if(owed){logs+=owed;notify('+'+owed+' logs · '+logs+' in pack · V to build a campfire');owed=0;save()}
    action=null
   }
   c[180]=on&&torch?1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10):0

@@ -253,6 +253,22 @@ void colony(int t,Site p,bool primary){
  }
  if(tracked)params[158]=live;
 }
+// Fall back to the underlying woodland, meadow and highland biomes.
+// Draw from local species by stable territory, never by camera position.
+// A large grazer group is interleaved with smaller species and lone hunters.
+int wildSpecies(int i,int j,float x,float y,U id,int kind){
+ constexpr int ridge[]={8,118,20,8,118,10,6,127,107,10,6,4};
+ constexpr int wood[]={0,1,9,0,1,3,113,5,126,122,6,115};
+ constexpr int meadow[]={0,7,0,1,9,6,10,3,11,21,6,84};
+ constexpr int floodplain[]={0,9,0,7,1,6,10,129,3,126,113,6};
+ bool high=!kind&&sample(x,y)>352;
+ bool trees=kind==9||forest(x,y)>.54f;
+ const int *pool=high?ridge:kind==2?floodplain:trees?wood:meadow;
+ // One predictable grazing territory per 2x2 cells, jittered within it.
+ U patch=seed(int(fl(i*.5f)),int(fl(j*.5f)));
+ bool grazing=(i&1)==int(patch&1)&&(j&1)==int((patch>>1)&1);
+ return pool[grazing?hash(id+55)%5:5+hash(id+65)%7];
+}
 void draw(){
  init();now=params[127]?params[127]:T;migration::clock=now;
  params[158]=0;minds::begin();
@@ -273,11 +289,18 @@ void draw(){
   if(sq(X-x)+sq(Y-y)>123*123||modified(fl(x),fl(y)))continue;
   Habitat area=habitat(x,y);
   if(sq(area.x)+sq(area.y)<sq(area.kind==9?174:88))continue;
-  int which=land(x,y)<.1f?9:area.kind;
+  bool ocean=land(x,y)<.1f;
+  float bank=stream(area);
+  if(!ocean&&(!area.kind||(area.kind==9&&bank>5.5f)||(area.kind==2&&bank>12))){
+   int t=wildSpecies(i,j,x,y,id,area.kind);
+   if(suitable(t,x,y))colony(t,{x,y,id},false);
+   continue;
+  }
+  int which=ocean?9:area.kind;
   for(int m=0;m<N;m++){
    int t=(id%N+m*37)%N;
    if(t==26||all[t].area!=which||all[t].home==lives::lodge||!suitable(t,x,y))continue;
-   if(which==9&&land(x,y)<.1f&&!swims(t))continue;
+   if(ocean&&!swims(t))continue;
    colony(t,{x,y,id},false);break;
   }
  }

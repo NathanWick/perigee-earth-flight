@@ -30,7 +30,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
   float hip=bird?0:i*span*.62f,side=width*j*.63f;
   auto step=footfall(phase,i,j,speed,cycle);
   V foot=pos(hip+step.reach,side,.04f);
-  foot.z=elevation(foot.x,foot.y)+(.026f+step.lift)*k;
+  foot.z=supportAt(foot.x,foot.y,z,k*.215f)+(.026f+step.lift)*k;
   V joint=pos(hip+.055f*i+step.reach*.43f,side,back*.48f+.38f*step.lift);
   V leg=bird?rgb(0xd85355):zebra?black:dark;
   if(near){

@@ -103,10 +103,17 @@ if(process.argv[2]==='recall'){
 }else if(motion){scene(0,'walk',300,300);scene(3,'walk',500,300)}else if(process.argv[2]==='pets'){
  game.q=game.reservePoint(0);game.herd.set(0,-1)
  let min=1e9,elk=1e9,pair=1e9,overlap=0
- for(let j=0;j<720;j++){
+ for(let j=0;j<840;j++){
   const q=game.q
   q.time+=1/60;q.yaw+=j>120?.024:0
   q.v=j<480?5.2:0;q.east=-Math.sin(q.yaw)*q.v;q.north=-Math.cos(q.yaw)*q.v
+  // Deliberately walk into the elk at the end, irrespective of its idle
+  // destination. Do not depend on accidentally crossing it on the circle.
+  if(j>=720){
+   const [x,y]=game.local(q),[,,,,,u,v]=game.companions.packet()[1]
+   const scale=Math.min(60,5.2/Math.max(.001,Math.hypot(u-x,v-y)))
+   q.east=(u-x)*scale;q.north=(v-y)*scale;q.v=Math.hypot(q.east,q.north)
+  }
   q.lat+=q.north/60/6371000;q.lon+=q.east/60/6371000/Math.cos(q.lat)
   const p=game.view(q),[x,y]=game.local(p)
   c[21]=m.elevation(x,y)
@@ -119,7 +126,7 @@ if(process.argv[2]==='recall'){
   }
  }
  console.log({min,elk,pair,overlap})
- if(process.argv.includes('--verify'))assert(min<1&&elk<2&&pair>1.19&&overlap===0)
+ if(process.argv.includes('--verify'))assert(min<.25&&elk<.25&&pair>1.19&&overlap===0)
 }else{
  scene(0,'idle',300);scene(3,'idle',500);scene(0,'walk',300);scene(3,'walk',500);scene(3,'walk',0)
 }

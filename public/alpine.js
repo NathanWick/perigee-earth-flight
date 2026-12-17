@@ -386,13 +386,23 @@ const alpine=(()=>{
   if(mobile)return screen
   screen.style.filter=p.weather[1]>.02?'brightness('+(1-.42*p.weather[1])+') saturate('+(1-.54*p.weather[1])+')':'none'
  }
+ // Sample a boot-width neighbourhood on sculpted terrain. Buildings and
+ // stairs have their own floor/ceiling collision rules in forge.move.
+ function gradient(q){
+  if(!m)return null
+  const [x,y]=local(q)
+  if(m.modified(Math.floor(x),Math.floor(y)))return null
+  const span=.58
+  return [(m.terrainLevel(x+span,y)-m.terrainLevel(x-span,y))/(span*2),
+          (m.terrainLevel(x,y+span)-m.terrainLevel(x,y-span))/(span*2)]
+ }
  function deflect(q,dx,dy){
   const [x,y]=local(q)
   m.slide(x,y,dx,dy)
   return [config[120],config[121]]
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
-  wildlifeStats:()=>config?.slice(220,235),
+  gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   get indoors(){return indoors},get severe(){return severe},height,local,shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

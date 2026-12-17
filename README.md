@@ -59,7 +59,9 @@ Use Q to travel to an animal's habitat and watch the activity label. Walk beside
 
 The territory clock in source/nature.h supplies an initial location and a broad feeding area. Local animals choose actions in source/minds.h from weather, neighbours, predators, food, home distance and stamina. A spatial index holds the last completed frame. Decisions run less often than movement. An animal outside local simulation for more than three game seconds rejoins its territory routine. These decisions are procedural and local to each browser. Only deer and elk use the existing fitted hoof cycle up close.
 
-Nearby players influence the neck pose separately from navigation. A local step into a ground animal can displace it only during inward contact. The shared capsule solver in source/encounters.h is used by both wildlife and companions. Stepping away or turning in place never creates a push. Pets still catch up over longer distances.
+Nearby players influence the neck pose separately from navigation. Pets allow contact by default, including walking through a stationary companion. For gentle contact nudging, enable **Nudge pets on contact** in Companions (K on foot). Wild animals still respond to an inward step. Pets catch up over longer distances and use their own floor for feet and shadows under overhangs.
+
+Wildlife uses stable territories outside named habitats too. On Earth, terrain steeper than about 50 degrees starts a slide. Steer sideways to reach a shelf, or use the super sprint to climb. A cliff can carry you into free fall. M toggles audio, including gravel, landings, axe hits and log pickups. X cuts a notch at the point of impact. Logs move into your pack one at a time. The inventory records the full yield as soon as the tree is felled, even if pickup is interrupted. Unfinished cuts last until travel or reload.
 
 Personal pets use a bounded search around blocked paths. Temporary followers steer around neighbours and use a wider approach when recalled. Their routes and attention are transient. Existing owner, species, names, collars and herd preferences retain their save formats.
 
@@ -67,6 +69,11 @@ Run from the project root with Zig 0.13, Node and Python with Pillow installed. 
 
 ```sh
 sh source/forge.sh
+node source/test-wilderness.mjs --software
+node source/test-slopes.mjs
+node source/test-animals-under-roof.mjs
+node source/test-camp.mjs
+node source/test-sounds.mjs
 node source/test-decisions.mjs
 node source/test-contact.mjs
 node source/test-routing.mjs

@@ -2,12 +2,14 @@
 const companions=(()=>{
  const colors=[['Lagoon','#19e5df'],['Rose','#ff4878'],['Gold','#ffbd32'],['Iris','#a08aff'],['Sky','#43a5ff'],['Lime','#a9ee4f']]
  const key='perigee.bonds.v1'
+ let nudge=false
  let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,lookup,labels=[],previous=null
  function fromRecord([id,type,scale,name,color]){
   return {id,type,scale,name,color,phase:0,motion:0}
  }
  function basic(p){return [p.id,p.type,p.scale,p.name,p.color]}
  try{
+  nudge=localStorage.getItem('perigee.nudge.v1')==='1'
   const v=JSON.parse(localStorage.getItem(key))
   if(v&&Array.isArray(v.pets))records=v.pets.filter(row=>Array.isArray(row)&&Number.isInteger(row[0])&&species[row[1]]&&row[2]>0&&row[2]<4&&typeof row[3]==='string'&&colors[row[4]]).map(fromRecord)
   if(v&&Array.isArray(v.eggs))collected=new Set(v.eggs.slice(-4096).filter(Number.isInteger))
@@ -51,15 +53,17 @@ const companions=(()=>{
  function follow(p,i,x,y,q,dt,reset){
   const keep=arrivalRange(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
   const side=i%2?1:-1
-  const floor=Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y)
+  // A pet that is downstairs stays downstairs when the pilot climbs.
+  const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>58
+  const floor=(!arrival?p.floor:null)??(Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y))
   const free=(u,w)=>{
    if(!p.air&&mesh.petTrunk?.(u,w,Math.min(.49,p.scale*.28)))return false
-   const z=mesh.footing(u,w,floor+1.05)
-   return Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>1.27
+   const z=mesh.footing(u,w,floor+.82)
+   return Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>Math.min(3,Math.max(.64,1.4*p.scale))
   }
   const spread=Math.min(24,Math.sqrt(i)*.86)
-  const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>58
   if(arrival){
+   p.floor=undefined;p.visualZ=undefined
    // Once on arrival, distribute behind the landing point. Thereafter the
    // animal owns its world position and turns toward its own destination.
    const r=keep+2.35+spread*.7
@@ -85,22 +89,24 @@ const companions=(()=>{
     const bucket=stepGrid.get(u+','+w)
     if(bucket)neighbours.push(...bucket)
    }
-   for(let pass=0;pass<5;pass++){
+   let budget=arrival?Infinity:dt*Math.max(7.5,p.pace+5)
+   for(let pass=0;pass<(arrival?5:3);pass++){
     let dirty=false
     for(const other of neighbours){
      const a=p.x-other.x,b=p.y-other.y,d=Math.hypot(a,b),limit=gap(p,other)
      if(d>=limit)continue
-     const k=(limit-d+.015)/(d||1),u=p.x+(d?a*k:side*limit),w=p.y+b*k
-     if(free(u,w)){p.x=u;p.y=w;dirty=true}
+     const amount=Math.max(1.25-d,Math.min(budget,limit-d+.015)),k=amount/(d||1)
+     const u=p.x+(d?a*k:side*amount),w=p.y+b*k
+     if(free(u,w)){p.x=u;p.y=w;dirty=true;budget=Math.max(0,budget-amount)}
     }
     if(!dirty)break
    }
    // A wall can pin one companion between two others. Search outward from
    // its last step and accept the nearest open arc instead of the player.
    const valid=(u,w)=>free(u,w)&&
-    neighbours.every(o=>Math.hypot(u-o.x,w-o.y)>=.86*gap(p,o))
-   if(arrival&&!valid(p.x,p.y)){
-    search:for(let r=.18;r<=8;r+=.24)for(let k=0;k<16;k++){
+    neighbours.every(o=>Math.hypot(u-o.x,w-o.y)>=(arrival?.86*gap(p,o):1.21))
+   if((arrival||neighbours.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<1.21))&&!valid(p.x,p.y)){
+    search:for(let r=arrival?.18:.042;r<=(arrival?8:.85);r+=arrival?.24:.055)for(let k=0;k<16;k++){
      const a=k*Math.PI/8+seed,u=p.x+r*Math.cos(a),w=p.y+r*Math.sin(a)
      if(valid(u,w)){p.x=u;p.y=w;break search}
     }
@@ -132,7 +138,17 @@ const companions=(()=>{
   function push(r,owner){
    const j=labels.length*16
    if(j>=slots.length)return
-   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,+!!r.group,0,0],j)
+   // Slots 13 and 14 are input until the renderer writes the collar.
+   // Smooth stair steps, with a tight bound on the separation from terrain.
+   const placed=owner===-1&&Number.isFinite(r.x)
+   if(placed){
+    if(reset){r.floor=undefined;r.visualZ=undefined}
+    const z=mesh.footing(r.x,r.y,(r.floor??config[21]??0)+.82)
+    r.floor=z
+    const lag=Math.max(-.27,Math.min(.27,(r.visualZ??z)-z))
+    r.visualZ=z+lag*Math.exp(-dt*19)
+   }
+   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
    labels.push(r)
   }
   if(previous&&s.time<previous.time)recallUntil=-1
@@ -146,7 +162,7 @@ const companions=(()=>{
   const dt=reset?0:Math.max(0,Math.min(.35,s.time-previous.time))
   // No reaction to mouse movement, speed input, jumping or fast travel.
   const elapsed=reset?0:s.time-previous.time
-  const contact=s.walk&&p.h<2.25&&elapsed>0&&elapsed<=.35&&jump>0&&jump<=elapsed*12+.025
+  const contact=nudge&&s.walk&&p.h<2.25&&elapsed>0&&elapsed<=.35&&jump>0&&jump<=elapsed*12+.025
   const dx=contact?x-previous.x:0,dy=contact?y-previous.y:0
   animalMotion.begin(contact?(r,free)=>{
    if(!mesh.brush(r.x,r.y,r.a,r.scale,x,y,dx,dy,elapsed))return
@@ -271,6 +287,11 @@ const companions=(()=>{
   for(const n of herd.sizes)$('herd'+n).onclick=()=>{herd.set(n,herd.kind);menu()}
   $('herdMixed').onclick=()=>{herd.set(herd.count||300,-1);menu()}
   $('herdMatch').onclick=()=>{if(records[selected]){herd.set(herd.count||300,records[selected].type);menu()}}
+  $('petNudge').checked=nudge
+  $('petNudge').onchange=()=>{
+   nudge=$('petNudge').checked
+   try{localStorage.setItem('perigee.nudge.v1',nudge?'1':'0')}catch{}
+  }
   $('callPets').onclick=call
   $('findPets').onclick=()=>openPanel('guideBook')
   const orbit=handlers.KeyR

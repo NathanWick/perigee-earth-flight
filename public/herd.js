@@ -82,7 +82,13 @@ const animalMotion=(()=>{
   p.bypass=null;p.route=null;p.planAt=now;p.yawRate=p.weave=0;p.attention='rest'
   p.stopRange=keep
   p.comfort=keep+(p.group?2.2+extra:1.1+.92*p.temper+extra)
-  p.engage=p.comfort+(p.group?3.7+3*p.curiosity:1.75+1.12*p.curiosity)
+  p.engage=p.comfort+(p.group?3.7+3*p.curiosity:2.55+1.12*p.curiosity)
+  if(!p.group){
+   // Catch up only after losing ground. The destination can be close
+   // without creating a distance the pet must maintain afterwards.
+   p.stopRange=.43+.37*p.scale
+   p.comfort=p.stopRange+.84+.64*p.temper+extra*.5
+  }
   p.amble=(.65+.7*p.temper)*(p.dog?1.21:p.cat?.76:1)
   p.trot=2.85+1.23*sample(p)
   p.run=7.6+1.6*sample(p)+(p.type===1||p.type===7?.6:0)
@@ -115,7 +121,7 @@ const animalMotion=(()=>{
     const dx=p.gx-p.x,dy=p.gy-p.y
     const along=Math.min(1,Math.max(0,((call.x-p.x)*dx+(call.y-p.y)*dy)/(dx*dx+dy*dy||1)))
     const rx=p.x+dx*along-call.x,ry=p.y+dy*along-call.y
-    const radius=6.3+p.temper*4.2,gap=Math.hypot(rx,ry)
+    const radius=Math.hypot(p.gx-call.x,p.gy-call.y)<5?0:6.3+p.temper*4.2,gap=Math.hypot(rx,ry)
     p.bypass=null
     if(gap<radius&&along>.03&&along<.98){
      const a=gap>.12?Math.atan2(ry,rx):Math.atan2(-dx,dy)
@@ -174,7 +180,7 @@ const animalMotion=(()=>{
   if(p.bypass&&(p.mode!=='called'||p.stuck>.09||Math.hypot(p.bypass[0]-p.x,p.bypass[1]-p.y)<1.4))p.bypass=null
   const via=p.bypass||navigate(p,now,free,dx,dy,r,left)
   if(via)left=Math.hypot(via[0]-p.x,via[1]-p.y)+(p.group?5:.35)
-  if(p.mode!=='rest'&&(left<.14||returning&&d<=p.stopRange+.8)){
+  if(p.mode!=='rest'&&(left<.14||returning&&d<=p.stopRange+(p.group?.8:.17))){
    const look=p.mode==='come'||p.mode==='called'
    rest(p,now)
    if(look)p.aim=Math.atan2(y-p.y,x-p.x)
@@ -302,13 +308,14 @@ const herd=(()=>{
     return [u+Math.sin(b)*k,v+Math.cos(b)*k]
    }
    if(reset||p.x==null||(p.x-x)**2+(p.y-y)**2>3600){
+    p.floor=undefined;p.visualZ=undefined
     const a=s.yaw+Math.PI+wrap(p.angle+offset)*(s.tracking?.45:.83)
     ;[p.x,p.y]=place(x,y,a,r)
     p.a=Math.atan2(y-p.y,x-p.x)+p.seed-.5
     animalMotion.init(p,0x357901+i,s.time,p.type===1?4.1:1.4+1.15*p.scale,Math.max(0,r-5.3)*(.7+.36*p.seed))
    }
    if(call&&call!==p.whistle){
-    ;[p.meetX,p.meetY]=place(call.x,call.y,call.angle+wrap(p.angle+offset)*.452,Math.sqrt(90+i*2.24))
+    ;[p.meetX,p.meetY]=place(call.x,call.y,call.angle+wrap(p.angle+offset)*.452,Math.sqrt(7.5+i*2.39))
    }
    const prevX=p.x,prevY=p.y
    animalMotion.move(p,s.time,x,y,dt,call,free)

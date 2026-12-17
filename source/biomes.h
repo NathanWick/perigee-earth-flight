@@ -4,7 +4,9 @@ struct Habitat {int kind;float x,y,w;};
 Habitat habitat(float x,float y){
  int i=fl(x/3600+.5f),j=fl(y/3600+.5f);
  if(i==2&&!j)return {9,x-7200,y,sm(1800,1140,mx(ab(x-7200),ab(y)))};
- if(ab(i)>1||ab(j)>1||(!i&&!j))return {};
+ // Unzoned land still has coordinates. Only the actual village centre
+ // should be treated as (0,0) for the wildlife buffer.
+ if(ab(i)>1||ab(j)>1||(!i&&!j))return {0,x,y,0};
  constexpr int ids[]={5,3,7,1,0,2,8,4,6};
  x-=i*3600;y-=j*3600;
  float w=sm(1800,1140,mx(ab(x),ab(y)));

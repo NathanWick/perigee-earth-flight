@@ -83,19 +83,13 @@ void action(){
  }
  if(shadowPass)return;
  space(rootPoint,0,1,0);
- if(!falling){
-  for(int n=0;n<int(params[191]);n++){
-   V a=rootPoint-axis*(radius*.95f)+V{0,0,.39f+.054f*n};
-   rod(a-side*(radius*.62f),a+side*(radius*.62f),.033f,.037f,rgb(0xfcd594),5);
-  }
- }
  if(t<.59f)for(int i=0;i<12;i++){
   V p=rootPoint-axis*(radius+t*(.5f+rand1(i+5)*2))+side*((rand1(i+2)-.5f)*t*5);
-  p.z+=.53f+t*(1+rand1(i+30)*2.5f)-6*t*t;
+  p.z+=.72f+t*(1+rand1(i+30)*2.5f)-6*t*t;
   if(p.z>z)rod(p,p+side*.068f,.023f,.007f,rgb(0xf2b66e),3);
  }
  if(!falling||t<1.46f)return;
- float a=t-1.46f,r=mn(.25f,radius)*sm(1.93f,1.57f,a);
+ float a=t-1.46f,r=mn(.25f,radius);
  if(r<=.001f)return;
  int n=int(params[190]);float len=(ht-.7f)/mx(1,n);
  for(int i=0;i<n;i++){
@@ -106,7 +100,28 @@ void action(){
   V v=norm(axis+side*((rand1(i+14)-.5f)*k*.57f));
   V b=c-v*(len*.467f),e=c+v*(len*.467f);
   b.z+=k*(terrainZ(b.x,b.y)+r-ground);e.z+=k*(terrainZ(e.x,e.y)+r-ground);
-  timber(b,e,r);
+  // Keep each log solid through the bounce, then lift, turn and tuck
+  // it under the right arm. The log leaves the frame before retirement.
+  float u=sat((a-.80f-.36f*i/mx(1,n-1))/.72f);
+  if(u>=1)continue;
+  if(u>0){
+   float pull=sm(0,.78f,u),pack=sm(.69f,1,u);
+   float depth=1.24f-.33f*pack;
+   V grip=eye+front*depth+right*(mn(.91f,aspect)*depth*(.37f+.17f*pack))
+         -up*(viewScale*depth*(.34f+1.55f*pack));
+   V mid=mix((b+e)*.5f,grip,pull);
+   mid.z+=sin1(PI*mn(1,u/.78f))*mn(1.84f,.53f+.105f*len*(i+1));
+   V arm=right*(mn(.31f,aspect*.53f)*depth)+up*.071f+front*.036f;
+   // Turn a solid section at a constant aspect ratio, even if its
+   // original axis happens to point back along the forearm.
+   V start=(e-b)*.5f;
+   float from=root(dot(start,start)),to=root(dot(arm,arm));
+   V turn=mix(start*(1/from),arm*(1/to),pull);
+   if(dot(start,arm)<-.8f*from*to)turn=turn+up*(sin1(PI*pull)*.65f);
+   V half=norm(turn)*mix(from,to,pull);
+   b=mid-half;e=mid+half;
+   timber(b,e,mix(r,.085f,pull));
+  }else timber(b,e,r);
  }
 }
 void flame(V p,float size,float seedValue){

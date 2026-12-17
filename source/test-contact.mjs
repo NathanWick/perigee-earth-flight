@@ -16,8 +16,9 @@ const fixture=Function('mesh','localStorage',`
  return {s,companions}
 `)
 const saved=[12123,1,1.16,'Willow',2]
-const storage={getItem:k=>JSON.stringify(k.includes('herd')?{count:0,kind:-1}:{pets:[saved]}),setItem(){assert.fail('Unexpected write')}}
-for(const fps of [15,30,60]){
+let enabled=false
+const storage={getItem:k=>k.includes('nudge')?(enabled?'1':null):JSON.stringify(k.includes('herd')?{count:0,kind:-1}:{pets:[saved]}),setItem(){assert.fail('Unexpected write')}}
+for(enabled of [false,true])for(const fps of [15,30,60]){
  const {s,companions}=fixture(m,storage)
  function frame(x,y,h=1.72){
   Object.assign(s,{x,y,h,feet:m.elevation(x,y)})
@@ -34,6 +35,15 @@ for(const fps of [15,30,60]){
  for(let i=0;i<=Math.ceil(fps*.33);i++){
   s.yaw+=.5
   assert.deepEqual(at(1.7-1.17*i/Math.ceil(fps*.33)),[x,y,a])
+ }
+ if(!enabled){
+  // Cross completely through the torso at walking speed, reverse and turn.
+  for(let j=0;j<=Math.ceil(fps*.5);j++){
+   s.yaw+=.19
+   assert.deepEqual(at(.53*Math.cos(4*Math.PI*j/fps)),[x,y,a])
+  }
+  console.log(fps+' Hz · no pet displacement through contact')
+  continue
  }
  let before=0,after
  const count=Math.ceil(fps/6)

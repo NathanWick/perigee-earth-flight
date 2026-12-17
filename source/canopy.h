@@ -26,7 +26,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
   for(int i=0;i<4;i++){V c=a;a=b;b=c*(-1);surface(tip,top+c,top+a,leaf);surface(base,top+a,top+c,leaf*.75f);}
   return;
  }
- rod(pos(0,0,-.08f),top,k*.035f,k*.014f,bark,d<90?7:4);
+ grove::trunk(pos(0,0,-.08f),top,k*.035f,k*.014f,bark,d<90?7:4,z,d);
  if(palm){
   for(int i=0;i<10;i++){
    float a=i*2.4f;

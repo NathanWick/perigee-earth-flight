@@ -193,6 +193,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
    float shift=step.reach*(low?.53f:.86f);
    V base=pos(i*.32f,j*.17f,back),foot=pos(i*.32f+shift,j*(low?.38f:.19f),.063f+step.lift);
    if(f==seaTurtle||f==seal)foot=pos(i*.41f,j*.61f,.17f+.13f*sway);
+   if(!low)foot.z+=supportAt(foot.x,foot.y,z,k*.18f)-z;
    if(!low&&!crowdLOD&&d<15){
     V knee=pos(i*.27f+shift*.46f-i*.55f*step.lift,j*.18f,back*.5f+.03f+.38f*step.lift);
     tube(base,knee,.113f,.076f,c);tube(knee,foot,.076f,.051f,m);

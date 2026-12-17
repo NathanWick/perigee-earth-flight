@@ -545,13 +545,51 @@ function tick(t){
  }
 }
 let currentSound,noiseBuffer,shower,rumble,brise,stepNoise,lastStep=-1,lastBird=0
+let grit,fxBus,lastRock=0,lastImpact
+// Short, layered one-shots share the ambient noise buffer and mute bus.
+function trailSound(kind,pitch=1){
+ if(!audio||!ac||!fxBus||paused)return
+ const now=ac.currentTime,rate=pitch*(.96+.08*Math.random())
+ function voice(hz,end,length,level,delay=0,noise=false){
+  const t=now+delay,source=noise?ac.createBufferSource():ac.createOscillator(),g=ac.createGain()
+  let tone=source
+  if(noise){
+   tone=ac.createBiquadFilter();tone.type='bandpass';tone.Q.value=.77
+   source.buffer=noiseBuffer;source.connect(tone)
+  }else source.type='sine'
+  tone.frequency.setValueAtTime(hz*rate,t)
+  tone.frequency.exponentialRampToValueAtTime(end*rate,t+length)
+  g.gain.setValueAtTime(.00001,t);g.gain.linearRampToValueAtTime(level,t+.005)
+  g.gain.exponentialRampToValueAtTime(.00001,t+length)
+  tone.connect(g);g.connect(fxBus)
+  if(noise)source.start(t,Math.random()*1.3)
+  else source.start(t)
+  source.stop(t+length+.01)
+ }
+ switch(kind){
+  case 'swing': voice(520,2400,.19,.075,.04,true);break
+  case 'chop': case 'crack':
+   voice(1640,530,.14,.44,0,true);voice(184,90,.21,.17);voice(432,319,.11,.078,.008)
+   if(kind==='crack')for(let i=0;i<7;i++)voice(1200+i*130,290,.22,.25,.06+i*.105,true)
+   break
+  case 'timber':
+   voice(107,32,.76,.27);voice(540,70,.83,.52,0,true)
+   for(let i=0;i<5;i++)voice(2100,755,.29,.19,.075*i,true)
+   break
+  case 'pickup':
+   voice(325,213,.115,.12);voice(710,590,.075,.054,.014);voice(1510,455,.11,.105,0,true)
+   break
+  case 'stone': voice(2650,820,.112,.116,0,true);voice(510,201,.08,.024,.04);break
+  case 'land': voice(109,56,.28,.16);voice(631,145,.25,.32,0,true);break
+ }
+}
 function setAudio(){
  if(!ac){
   ac=new AudioContext();amp=ac.createGain();amp.gain.value=0;amp.connect(ac.destination)
   engine=ac.createOscillator();engine.type='triangle';engine.frequency.value=49;engine.connect(amp);engine.start()
   let size=ac.sampleRate*3,b=ac.createBuffer(1,size,ac.sampleRate),a=b.getChannelData(0)
   for(let i=0;i<size;i++)a[i]=Math.random()*2-1
-  noiseBuffer=b
+  noiseBuffer=b;fxBus=ac.createGain();fxBus.connect(ac.destination)
   let src=ac.createBufferSource();src.buffer=b;src.loop=true;wind=ac.createBiquadFilter();wind.type='lowpass';wind.frequency.value=330;src.connect(wind);wind.connect(amp);src.start()
   function band(frequency){
    const node=ac.createBiquadFilter(),vol=ac.createGain()
@@ -559,7 +597,7 @@ function setAudio(){
    src.connect(node);node.connect(vol);vol.connect(ac.destination)
    return vol.gain
   }
-  currentSound=band(1040);shower=band(1650);rumble=band(64);brise=band(540);stepNoise=band(185)
+  currentSound=band(1040);shower=band(1650);rumble=band(64);brise=band(540);stepNoise=band(185);grit=band(1790)
  }
  ac.resume();audio=!audio;updateAudio()
  $('sound').setAttribute('aria-label',audio?'Mute audio':'Turn audio on')
@@ -593,8 +631,15 @@ function updateAudio(){
  const river=active?alpine.shore(s):9999
  currentSound.setTargetAtTime(.105*smooth(48,1,river)*(.84+.16*Math.sin(s.time*1.84)),now,.29)
  brise.setTargetAtTime(active?(alpine.indoors?.01:alpine.severe?.31:.033)+.013*Math.sin(s.time*.85)+.16*smooth(5,130,s.v):0,now,.16)
+ fxBus.gain.setTargetAtTime(audio&&!paused?1:0,now,.012)
+ const slide=active&&s.skid?smooth(.1,11,s.skid):0
+ grit.setTargetAtTime(slide*(.19+.06*Math.sin(29*s.time)),now,.046)
+ if(slide>.025&&now>lastRock){trailSound('stone');lastRock=now+.09+Math.random()*.16}
+ if(active&&s.time-s.impactTime<.4&&s.impactTime!==lastImpact){
+  trailSound('land',1.15-.36*smooth(3,19,s.impactSpeed));lastImpact=s.impactTime
+ }
  const foot=Math.floor(s.stride/Math.PI)
- if(active&&foot!==lastStep&&s.v>.3&&s.jump===0){
+ if(active&&!s.skid&&!s.falling&&foot!==lastStep&&s.v>.3&&s.jump===0){
   stepNoise.cancelScheduledValues(now);stepNoise.setValueAtTime(.0001,now)
   stepNoise.linearRampToValueAtTime(.26,now+.014);stepNoise.exponentialRampToValueAtTime(.0001,now+.19)
  }

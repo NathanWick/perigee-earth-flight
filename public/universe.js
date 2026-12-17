@@ -56,14 +56,44 @@ function exitShip(q){
  q.feet=undefined;q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
  q.ship={lat:q.lat,lon:q.lon,yaw:q.yaw}
  displace(q,-12*Math.sin(q.yaw)-9*Math.cos(q.yaw),-12*Math.cos(q.yaw)+9*Math.sin(q.yaw))
- q.v=0;q.jump=0;q.jv=0;q.stride=0;q.east=0;q.north=0
+ q.skid=0;q.falling=false;q.v=0;q.jump=0;q.jv=0;q.stride=0;q.east=0;q.north=0
 }
 function board(q){
  if(!q.walk)return
  const a=q.ship
- q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
+ q.skid=0;q.falling=false;q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
  setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=q.lookTilt=0
  q.vel=[0,0,0]
+}
+// Fixed-step traction. Project gravity down the terrain tangent. The
+// release threshold is lower than breakaway to avoid chatter on rocks.
+function slopeStep(q,dt,drive){
+ if(q.body!==0||drive||q.jump>0||q.jv>0||typeof alpine==='undefined'){
+  q.skid=0;return
+ }
+ const grade=alpine.gradient?.(q)
+ if(!grade){q.skid=0;return}
+ const [gx,gy]=grade,g=Math.hypot(gx,gy)
+ if(g<(q.skid?.84:1.18)){q.skid=0;return}
+ const ux=-gx/g,uy=-gy/g,along=q.east*ux+q.north*uy
+ const tangent=Math.hypot(1,g)
+ const slide=(q.skid||Math.max(0,along))+16*(g-.56)/tangent*dt
+ q.skid=Math.min(17,slide)
+ // Give the player lateral control to steer toward a ledge. Only an
+ // intentional super sprint can run straight up a sheer face.
+ const side=Math.max(-2.8,Math.min(2.8,q.north*ux-q.east*uy))
+ q.east=q.skid*ux-side*uy;q.north=q.skid*uy+side*ux
+ // Beyond a cliff lip the ground no longer supports the player. Retain
+ // horizontal momentum and integrate height in world space until contact.
+ if(g>2.6&&q.skid>1.8){
+  q.falling=true;q.jv=-Math.min(4,q.skid*g/tangent)
+  const launch=Math.max(1.45,Math.min(5.25,q.skid*.82))
+  q.east=ux*launch-uy*side*.64;q.north=uy*launch+ux*side*.64;q.skid=0
+ }
+}
+function landOnFoot(q){
+ if(q.jv< -3.5){q.impactSpeed=-q.jv;q.impactTime=q.time}
+ q.jump=q.jv=0;q.falling=false
 }
 function run(q,dt,c){
  q.yaw+=(c.look||0)*dt*2.15
@@ -77,20 +107,22 @@ function run(q,dt,c){
   const [e,n]=alpine.local(q)
   limit=Math.min(limit,17+603*smooth(22,210,Math.hypot(e,n-1550)))
  }
- const speed=limit/Math.max(1,Math.hypot(x,f))
- const a=1-Math.exp(-dt*(drive&&q.v<=limit?8:24))
+ const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
+ const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?8:24))
  q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
  q.north=mix(q.north,(f*Math.cos(q.yaw)-x*Math.sin(q.yaw))*speed,a)
+ if(!q.falling)slopeStep(q,dt,drive)
  q.v=Math.hypot(q.east,q.north)
  q.stride+=Math.min(14,q.v*2.23)*dt
- if(q.jump>0||q.jv>0){q.jv-=dt*16;q.jump=Math.max(0,q.jump+q.jv*dt);if(q.jump===0)q.jv=0}
+ if(q.falling)q.jv-=16*dt
+ else if(q.jump>0||q.jv>0){q.jv-=dt*16;q.jump+=q.jv*dt;if(q.jump<=0)landOnFoot(q)}
  if(q.v<.012){q.v=q.east=q.north=0}
  q.zoom=mix(q.zoom||0,smooth(7,260,q.v),1-Math.exp(-dt*5))
  if(q.zoom<.0001)q.zoom=0
  const sculpted=q.body===0&&typeof forge!=='undefined'&&forge.active()
  if(sculpted)forge.settle(q)
  else q.feet=undefined
- if(q.v>0){
+ if(q.v>0||q.falling){
   const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   if(d<6&&d>.001){
    const approach=(e*q.east+n*q.north)/d
@@ -102,10 +134,19 @@ function run(q,dt,c){
   let dx=q.east*dt,dy=q.north*dt
   if(q.body===0&&typeof alpine!=='undefined'){
    ;[dx,dy]=alpine.deflect(q,dx,dy)
-   if(sculpted&&forge.move(q,dx,dy))return
+   if(sculpted&&forge.move(q,dx,dy)){
+    if(q.falling){
+     q.jump+=q.jv*dt
+     if(q.jump<=0)landOnFoot(q)
+    }
+    return
+   }
    const height=alpine.height(q),rise=alpine.height(q,dx,dy)-height
    const length=Math.hypot(dx,dy)
-   if(length>0){
+   if(q.falling){
+    q.jump+=q.jv*dt-rise
+    if(q.jump<=0)landOnFoot(q)
+   }else if(length>0){
     const factor=length/Math.hypot(length,rise)
     dx*=factor;dy*=factor
    }
