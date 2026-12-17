@@ -78,3 +78,19 @@ const pieces=[['ca'.repeat(16),5,6,2,91],['cb'.repeat(16),5,6,3,95]]
 await put(alice,pieces)
 assert.deepEqual((await put(bob)).edits.slice(-2),pieces)
 console.log('Complementary pieces replicated')
+// Different browser clocks must converge on the original server epoch.
+const key27='6'.repeat(32),envA={clock:[1780000000000,600,false],sky:[6,5,5.1,90,1]},envB={clock:[1666000000000,1,true],sky:[1,3,23,8,.2]}
+const enter=(pilot,environment)=>go(pilot,.33,0,{room:key27,environment})
+const hostState=(await enter(alice,envA)).environment
+const guestState=(await enter(bob,envB)).environment
+assert.deepEqual(hostState,guestState)
+assert.deepEqual(guestState.sky.slice(0,5),envA.sky)
+const dust=await enter(bob,{...envB,sky:[5,4,3,7,0],skyEdit:true})
+assert.deepEqual(dust.environment.clock,hostState.clock)
+const returned=await enter(alice,{...envA,clock:[1780000030000,0,false],clockEdit:true})
+const late=await enter('c'.repeat(32),envB)
+assert.equal(late.environment.clock[1],0)
+assert.equal(late.environment.sky[0],5)
+assert.deepEqual(returned.environment,late.environment)
+assert.equal((await enter(bob,envB)).environment.clock[0],1780000030000)
+console.log('Room forecast, late join, independent edits, accelerated and held sky passed')

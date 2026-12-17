@@ -226,7 +226,7 @@ void colony(int t,Site p,bool primary){
   if(t==10)flight+=10*motion;
   bool claimed=false;
   for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)if(bonds::identity(bonds::pets[j])==key){claimed=true;break;}
-  if(claimed)continue;
+  if(claimed||bonds::unavailable(key))continue;
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft;
   float d=root(sq(x-X)+sq(y-Y));
@@ -237,6 +237,8 @@ void colony(int t,Site p,bool primary){
    params[157]=action;
   }
   live++;
+  if(d<105&&bonds::nWild<2048)
+   bonds::wild[bonds::nWild++]={key,t,x,y,elevation(x,y)+flight+size*.69f};
   if(d>91||!visible({x,y,elevation(x,y)+flight+.6f*size},size*2.35f+1))continue;
   resting=agent.rest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;

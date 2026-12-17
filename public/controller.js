@@ -97,7 +97,7 @@ const pad=(()=>{
     if(pressed[4]){openPanel('guideBook');return}
     if(s.body===0){
      if(typeof fieldcraft!=='undefined'&&!companions.armed){
-      if(pressed[7]&&fieldcraft.chop())return
+      if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))return
       if(pressed[1]){fieldcraft.key('KeyT');return}
       if(pressed[6]){fieldcraft.key('KeyV');return}
      }
@@ -117,10 +117,6 @@ const pad=(()=>{
      }
     }
    }else{
-    if(s.globeView&&!s.globeView.arc&&s.h>START+.1){
-     if(pressed[0]){glideEarth();return}
-     if(pressed[15]){glidePace(s.globeView.speed===approachSpeeds.length-1?-s.globeView.speed:1);return}
-    }
     if(pressed[2]){guidance();ready=false;return}
     if(pressed[12]){orbitAssist();ready=false;return}
     if(pressed[13]){handlers.KeyY();ready=false;return}
@@ -132,7 +128,7 @@ const pad=(()=>{
   }
   if(s.homing)return
   const pull=i=>Math.max(0,Math.min(1,((game.buttons[i]?.value||0)-.09)/.91))
-  const lift=s.walk?0:Math.max(s.globeView&&s.h>START+.1?0:+btn[0],pull(7))-Math.max(+btn[1],pull(6))
+  const lift=s.walk?0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],pull(6))
   if(!s.walk){
    const drive=x||y||lift>0
    if((s.auto||s.launch||s.coast)&&(drive||lift||look||pitch))manual()
@@ -189,7 +185,6 @@ const pad=(()=>{
   const desc=panel==='bonds'?'D-pad  Choose herd     A  Select     B  Back':panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
    s.walk?'A  Jump    RB  Sprint    X  Adopt    Y  Ship    ←  Herd    R3  Call    Start  Menu':
    s.trip?'Start  Menu':s.landed?'RT  Lift off     Y  Exit     ↑  Orbit     View  Atlas':
-   s.globeView&&s.h>START+.1?'A  Approach / hold     →  Rate     RT / LT  Up / down     R3  Center':
    'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     Start  Menu'
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
   $('padHints').hidden=paused||forge.enabled

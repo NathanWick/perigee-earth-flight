@@ -22,7 +22,7 @@ void draw(){
    crowdLOD=d2>far*far||p[10]>=0||count>515000?2:d2>near*near?1:0;
    if(params[145]==2)crowdLOD=0;
   }
-  active=p;
+  LocalRig tile;modelTail={tails[i][0],tails[i][1],0};active=p;
   strideWeight=p[8];feeding=sat(p[11]);headTurn=mx(-.25f,mn(.25f,p[12]));
   if(type>=27)zoo::show(type,x,y,a,phase,k,0);
   else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
@@ -49,7 +49,7 @@ void draw(){
    }else migration::wings(x,y,z,a,k,sin1(T*(type==23?17:8)),type,0);
   }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
-  active=nullptr;crowdLOD=0;strideWeight=1;headTurn=feeding=0;
+  modelTail={};active=nullptr;crowdLOD=0;strideWeight=1;headTurn=feeding=0;
  }
 }
 }

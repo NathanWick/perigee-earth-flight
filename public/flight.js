@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=26':'world.js?v=26')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=27':'world.js?v=27')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -235,14 +235,7 @@ function plasma(p){
  ctx.restore()
 }
 function flightView(){
- if(s.walk||s.trip){
-  const p=driveView(s,view(s))
-  if(s.trip?.fullEarth){
-   const u=smooth(.35,.64,s.trip.time/s.trip.duration)
-   p.fov=mix(p.fov,1.17*globeLens(p.h,W/H),u)
-  }
-  return p
- }
+ if(s.walk||s.trip)return driveView(s,view(s))
  return mountView(s,firstPerson,W/H)
 }
 // One visible, opaque canvas on mobile. Neither the GPU surface nor
@@ -320,10 +313,12 @@ function draw(){
  }
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha===0)flare(p)
+ if(typeof solarMirror!=='undefined')solarMirror.draw(p)
  skyTargets(p)
  if(s.walk)craftOnFoot(p)
  drawPeers(p)
  companions.draw(p);wildlifeTrail.draw(p)
+ if(typeof trail!=='undefined')trail.draw(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry()
  if(!firstPerson&&!s.walk){
@@ -358,10 +353,10 @@ function entry(){
  ctx.restore()
 }
 function jet(){
- const near=smooth(72,12,s.h),l=smooth(0,10,s.h)
+ const near=smooth(72,12,s.h),l=smooth(0,10,s.h),wide=smooth(180000,4900000,s.h)
  let power=Math.max(0,s.thrust)*l,sway=Math.sin(s.time*1.13)
- let size=Math.min(W*.63,H*.584)*(1-power*.13),bank=s.bank*(1-near)
- let cx=W*.5+bank*size*.077,cy=H*mix(.664,.575,near)+l*(size*.006*sway+size*.038*s.pitch)*(1-near)
+ let size=Math.min(W*.63,H*.584)*(1-power*.13)*(1-.62*wide),bank=s.bank*(1-near)
+ let cx=W*.5+bank*size*.077,cy=H*mix(.664+.148*wide,.575,near)+l*(size*.006*sway+size*.038*s.pitch)*(1-near)
  ctx.save();ctx.translate(cx,cy);ctx.rotate(.47*bank+sway*.009*l)
  ctx.scale(size/720,size/720)
  if(s.h<34){
@@ -425,14 +420,14 @@ function duration(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padSta
 function displays(){
  checkNotice()
  if(typeof skyTime!=='undefined'){
-  const speed=Math.round(skyTime.speed*rate(s)*10)/10,stamp=new Date(skyTime.utc).toISOString().slice(11,16)+' UTC · '+(speed?speed+'×':'Hold')
+  const speed=Math.round(skyTime.speed*(sharedWeather?1:rate(s))*10)/10,stamp=new Date(skyTime.utc).toISOString().slice(11,16)+' UTC · '+(speed?speed+'×':'Hold')
   if($('utcStamp').textContent!==stamp)$('utcStamp').textContent=stamp
  }
  let m=s.h<1000
  $('height').textContent=m?(s.h>0&&s.h<15?decimal:integer).format(s.h):decimal.format(s.h/1000);$('hu').textContent=m?'m':'km'
- const kmSpeed=!!s.globeView&&s.v>=1000
- $('speed').textContent=kmSpeed?(s.v<100000?decimal:integer).format(s.v/1000):(s.v>0&&s.v<10?decimal:integer).format(s.v)
- $('speedUnit').textContent=kmSpeed?'km/s':'m/s'
+ const km=!s.walk&&s.v>=1000,readSpeed=km?s.v/1000:s.v
+ $('speed').textContent=(readSpeed>0&&readSpeed<10?decimal:integer).format(readSpeed)
+ $('speedUnit').textContent=km?'km/s':'m/s'
  $('hs').style.setProperty('--level',sat(Math.log(1+s.h/12000)/Math.log(201))*100+'%')
  $('ss').style.setProperty('--level',sat(s.v/17714)*100+'%')
  $('auto').classList.toggle('active',s.auto||s.launch)
@@ -446,8 +441,9 @@ function displays(){
  const speed=rate(s)>1?' · '+rate(s).toFixed(rate(s)<10?1:0)+'×':''
  const plan=s.landingPlan
  const phase=plan&&plan.t<plan.climb?'CLEARING OBSTACLE':plan&&plan.t<plan.climb+plan.travel?'PAD · '+Math.round(surfaceDelta(s,plan.toLat,plan.toLon)[2])+' m':s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?'ENTRY':'DESCENT'
- $('route').textContent=s.landed?'LANDED  ·  '+site:s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?'COASTING':s.auto?phase+'  '+duration(s.elapsed)+speed:s.v<.1?'HOVER':s.thrust>.7?'BOOST':''
+ $('route').textContent=s.landed?'':s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?'COASTING':s.auto?phase+'  '+duration(s.elapsed)+speed:s.v<.1?'':s.boostTime&&s.thrust>.7?'BOOST':''
  expeditionHUD()
+ if(typeof playMenu!=='undefined')playMenu.hud()
 
 }
 function navInput(){
@@ -468,7 +464,7 @@ function flightKey(key){
 function recenter(){
  if(s.walk||s.trip)return
  manual()
- s.pitch=s.globeView?Math.PI/2:0;s.orbitYaw=s.orbitPitch=0
+ s.aimed=true;s.pitch=s.h>100000?Math.PI/2:0;s.orbitYaw=s.orbitPitch=0
 }
 
 const recentFrames=new Float32Array(240)
@@ -498,13 +494,13 @@ function tick(t){
   pad.mixInput(ctrl,gamepad)
   if(!s.walk&&!s.trip&&!s.homing){
    const d=Math.exp(-Math.min(dt,.15)*9)
-   if(!drag&&!(s.body===0&&s.h>180000&&!s.auto&&!s.launch&&!s.homing)){s.orbitYaw=(s.orbitYaw||0)*d;s.orbitPitch=(s.orbitPitch||0)*d}
+   if(!drag){s.orbitYaw=(s.orbitYaw||0)*d;s.orbitPitch=(s.orbitPitch||0)*d}
    if(s.landed)steerMount(s,ctrl.turn*dt*2.43,ctrl.pitch*dt*1.65)
    if(s.landed&&Math.hypot(joyX,joyY)>.1)flightKey('KeyW')
   }
   // Hold the simulation if the orbital view is recovering. Surface
   // movement remains available during the initial flight-map download.
-  if(mobileDisplay&&!gpuRender&&!scene&&(s.body!==0||s.trip||s.h>1080)){
+  if(!gpuRender&&!scene&&(s.body!==0||s.trip||s.h>1080)){
    prepareFlight()
    if(ready)requestScene()
    if(!holdingForMaps&&!ready)notify('Holding position · Preparing flight maps…')
@@ -532,7 +528,7 @@ function tick(t){
    if(Math.abs(s.incline-aim)<.0005)s.incline=aim
    if(!s.summit&&Math.hypot(x,y-1550)<19){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
   }
-  if(climbing&&!s.launch&&!s.landed&&s.h>START-2){if(s.globeView)clearNotice();else notify(s.body===0?'Orbit reached · Press R again for the full Earth':'Orbit reached · Holding position');displays()}
+  if(climbing&&!s.launch&&!s.landed&&s.h>START-2){notify('Orbit reached · Holding position');displays()}
   if(travel&&!s.trip){
    notify('Arrived · '+titleOf(s.body));selectedBody=s.body===0?2:0;displays()
    if(panel==='atlas')listAtlas()
@@ -668,25 +664,23 @@ function updateAudio(){
   }
  }
  const wet=audio&&!paused?smooth(4100,1800,s.h)*s.rain*(alpine.indoors?.14:1):0
- const delay=(s.time+3.03)%13.7-.76
+ const delay=(weatherTime(s)+3.03)%flashPeriod(s)-.76
  shower.setTargetAtTime(.14*wet,ac.currentTime,.23)
  rumble.setTargetAtTime(delay>0?wet*s.charge*1.64*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,ac.currentTime,.12)
  amp.gain.setTargetAtTime(audio&&!paused&&!s.coast&&!s.landed?.058+.04*s.thrust:0,ac.currentTime,.1)
- engine.frequency.setTargetAtTime(35+s.v*.0025+12*s.thrust,ac.currentTime,.2)
+ engine.frequency.setTargetAtTime(35+Math.min(118,25*Math.log1p(s.v/10000))+12*s.thrust,ac.currentTime,.2)
  wind.frequency.setTargetAtTime(300+1100*smooth(85000,0,s.h)+240*s.thrust,ac.currentTime,.25)
 }
 function menu(v,help=false){
  if(v&&document.pointerLockElement)document.exitPointerLock()
  paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=workSum=0;keys={};drag=null;updateAudio()
- if(v){$('title').textContent=help?'Controls':s.walk?'Exploration paused':'Flight paused';$('menu').showModal();$('resume').focus()}else $('menu').close()
+ if(v){playMenu.show(help);$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
 function manual(){
  if(noticeState)clearNotice()
  if(s.trip||s.walk||s.homing)return
- s.wideNext=false
- if(s.globeView?.arc)stopTransfer(s)
  if(s.auto||s.launch||s.coast){
-  s.pitch=Math.max(-1.3,Math.min(1.3,view(s).pitch-mix(firstPerson?0:.155,.54,smooth(8000,500000,s.h))))
+  s.pitch=Math.max(-1.3,Math.min(1.3,view(s).pitch-(firstPerson?0:.155)*(1-smooth(10000,100000,s.h))))
   s.v=0;s.vel=[0,0,0];s.riseTo=0
   notify('Manual flight')
  }
@@ -703,8 +697,9 @@ function guidance(){
   notify(pad.using?'Left stick to fly · Right stick to steer':'WASD to fly · Right-drag to steer')
  }else if(s.launch||s.auto)manual()
  else{
-  leaveGlobe(s);s.orbitYaw=s.orbitPitch=0
   s.coast=false;s.riseTo=0;s.elapsed=0;s.auto=true;s.fast=false;keys={};drag=null
+  // Hand the descent controller a velocity it can arrest.
+  if(s.v>30000){s.vel=mul(s.vel,30000/s.v);s.v=30000}
   s.precision=s.h<400
   if(s.precision){s.vel=[0,0,0];s.v=0}
   notify(s.precision?'Checking landing area…':'Landing sequence started')
@@ -712,43 +707,11 @@ function guidance(){
  displays()
 }
 function orbitAssist(){
- if(s.walk||s.trip||s.homing)return
- if(s.body===0&&pendingFlight?.pilot===s&&pendingFlight.callback===orbitAssist){
-  pendingFlight.callback=()=>{orbitAssist();if(s.launch)orbitAssist()}
-  notify('Full Earth selected · Preparing flight maps…')
-  return
- }
- if(s.body===0&&s.launch){
-  s.wideNext=!s.wideNext
-  if(s.wideNext)firstPerson=true
-  notify(s.wideNext?'Continuing to full Earth after orbit':'Stopping at parking orbit')
-  displays();return
- }
- if(s.body===0&&s.h>=START-1){
-  if(s.globeView?.arc){stopTransfer(s);displays();return}
-  if(waitForMaps(orbitAssist))return
-  clearNotice();keys={};drag=null;firstPerson=true
-  frameEarth(s);displays();return
- }
- if(s.launch||s.h>=START)return
+ if(s.walk||s.trip||s.homing||s.launch||s.h>=START)return
  if(waitForMaps(orbitAssist))return
- leaveGlobe(s)
  keys={};drag=null;const parked=s.landed;s.landed=true
  if(takeoff(s)===false){s.landed=parked;displays();return}
  notify('Climbing to orbit');displays()
-}
-function glideEarth(){
- const g=s.globeView
- if(!g||g.arc||s.h<=START+.1)return
- g.approaching=!g.approaching
- keys={};drag=null;joyX=joyY=0;clearNotice()
- displays()
-}
-function glidePace(dir){
- const g=s.globeView
- if(!g||g.arc)return
- g.speed=Math.max(0,Math.min(approachSpeeds.length-1,g.speed+dir))
- displays()
 }
 function fastForward(){
  if(s.homing||s.landed||s.launch||s.h<=35||s.trip||!solid(s.body))return
@@ -767,34 +730,29 @@ function coast(){
  if(s.walk||s.trip||s.homing)return
  if(s.h<100000){notify('Coasting requires 100 km altitude');return}
  if(s.coast){manual();displays();return}
- leaveGlobe(s);s.orbitYaw=s.orbitPitch=0
  s.launch=false;s.coast=true;s.auto=false;s.fast=false;s.bank=0;drag=null;keys={}
  s.v=Math.sqrt(MU/(R+s.h));s.vel=mul(s.nose,s.v)
  notify(s.coast?'Engines off · Free orbit':'Flight assist on')
 }
 const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm','Haboob','Tornado','Hail']
 function changeWeather(){
- s.climate=(s.climate+1)%forecasts.length; s.storm=null
+ setForecast((s.climate+1)%forecasts.length)
+}
+function setForecast(index){
+ s.climate=index;s.storm=null
+ if(typeof roomSky!=='undefined')roomSky.change('sky')
  $('weather').title='Weather · '+forecasts[s.climate]+' (B)'
  $('weather').setAttribute('aria-pressed',s.climate!==0)
- notify('Weather · '+forecasts[s.climate])
+ notify(forecasts[s.climate]+(index>=3?'  ·  Level '+stormLevel(s,index):''))
  $('padWeather').textContent=forecasts[s.climate]
 }
 $('padWeather').onclick=$('weather').onclick=changeWeather
 $('climb').onclick=orbitAssist
-$('approachEarth').onclick=glideEarth
-$('paceDown').onclick=()=>glidePace(-1)
-$('paceUp').onclick=()=>glidePace(1)
 const handlers={KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
  if(['petName','speciesSearch'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started)return
  const k=e.code
- if(!paused&&!panel&&s.globeView&&!s.globeView.arc&&['Enter','BracketLeft','BracketRight'].includes(k)){
-  if(k==='Enter')glideEarth()
-  else glidePace(k==='BracketRight'?1:-1)
-  e.preventDefault();return
- }
  if(!paused&&!panel&&['Equal','Minus','NumpadAdd','NumpadSubtract','Backslash'].includes(k)&&!(forge.enabled&&['Equal','Minus'].includes(k))){
   lensZoom(k==='Backslash'?0:k==='Minus'||k==='NumpadSubtract'?1:-1)
   e.preventDefault();return
@@ -802,6 +760,7 @@ window.onkeydown=e=>{
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
+ if(!paused&&!panel&&typeof trail!=='undefined'&&trail.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&!forge.enabled&&fieldcraft.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&forge.key(k)){e.preventDefault();return}
  if(k==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
@@ -829,14 +788,12 @@ window.onblur=()=>{keys={};drag=null;joyX=joyY=0;releaseSteering()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused)menu(true)})
 canvas.oncontextmenu=e=>{if(!s.walk)e.preventDefault()}
 function lensZoom(step){
- const globe=s.globeView
- const chase=!globe&&!s.walk&&!s.trip&&!firstPerson
- const old=globe?globe.lens:chase?s.zoomDistance||28:s.lens||1
+ const space=!s.walk&&!s.trip&&s.h>55000
+ const chase=!space&&!s.walk&&!s.trip&&!firstPerson
+ const old=space?s.spaceLens||1:chase?s.zoomDistance||28:s.lens||1
  const next=step?Math.max(chase?18:.28,Math.min(chase?55:1.55,old*Math.exp(.125*step))):chase?28:1
- if(globe){
-  globe.lens=next
-  if(globe.arc)globe.arc.zoomed=true
- }else if(chase)s.zoomDistance=next
+ if(space)s.spaceLens=next
+ else if(chase)s.zoomDistance=next
  else s.lens=next
  const label=chase?'Chase · '+Math.round(next)+' m':'Zoom · '+(1/next).toFixed(2)+'×'
  const readout=$('lensValue');readout.textContent=label
@@ -876,7 +833,7 @@ canvas.onpointerdown=e=>{
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
  if(companions.pointer(e)||forge.pointer(e))return
- if(s.walk&&e.button===0&&fieldcraft.target&&fieldcraft.chop())e.preventDefault()
+ if(s.walk&&e.button===0&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.target&&fieldcraft.chop()))e.preventDefault()
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -910,7 +867,7 @@ canvas.onpointermove=e=>{
  }
  if(s.trip)return
  if(!drag.moved)return
- if(e.buttons&2||drag.steer||flightDeck.settings.level||s.globeView){
+ if(e.buttons&2||drag.steer||flightDeck.settings.level||s.h>55000){
   mouseSteer(x,y)
  }else{
   s.orbitYaw=(s.orbitYaw||0)+x*.005

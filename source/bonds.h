@@ -3,8 +3,23 @@
 namespace bonds {
 constexpr int MAX=4096;
 float pets[MAX][16],*active;
+float tails[MAX][2];
+API(petOffsets) float* petOffsets(){return tails[0];}
 U eggs[8192];
 int nPets,nItems;
+struct Target {U id;int type;float x,y,z;};
+Target wild[2048];int nWild;
+API(trailTargets) Target* trailTargets(){return wild;}
+API(trailCount) int trailCount(){return nWild;}
+U down[128];float returns[128];
+API(defeat) void defeat(U id,float until){
+ int first=0;for(int i=0;i<128;i++)if(returns[i]<returns[first])first=i;
+ down[first]=id;returns[first]=until;
+}
+bool unavailable(U id){
+ for(int i=0;i<128;i++)if(down[i]==id&&returns[i]>T)return true;
+ return false;
+}
 struct Item { U id; int type; float x,y,k,a; int start,stop; };
 Item items[4096];
 API(petBuffer) float* buffer(){return pets[0];}
@@ -30,7 +45,7 @@ struct Capture {
  bool skip=false;
  Capture(U n,int type,float x,float y,float k,float heading){
   if(active)return;
-  U id=key(n,type);
+  U id=key(n,type);if(unavailable(id)){skip=true;return;}
   for(int i=0;i<nPets;i++){
    U owner=identity(pets[i]);
    if(!owner)break; // All named pets precede the temporary herd.
@@ -93,7 +108,7 @@ void band(V start,V end,float radius,float k,float fraction){
  rod(u,v,radius,radius,color*1.34f,12);
  rod(v,v+dir*(half*.18f),radius*1.015f,radius*1.015f,rgb(0xffdd86),12);
  V buckle=center+down*radius;
- active[11]=buckle.x;active[12]=buckle.y;active[13]=buckle.z;
+ active[11]=buckle.x+modelTile.x;active[12]=buckle.y+modelTile.y;active[13]=buckle.z;
  active[14]=mx(start.z,end.z)+.45f*k;
  active[15]=1;
  oval(buckle,{.066f,.066f,.066f},rgb(0xffcc45),6);

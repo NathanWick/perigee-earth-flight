@@ -5,6 +5,39 @@ const pilotId=keygen(),peers=new Map()
 let room='',joined=false,netState='',sequence=0,joinNew=false,previousBits=0
 const names=['Vega','Pioneer','Arc','Skylark','Apollo','Aster','Ceres','Helix','Ibis','Echo','Quest','Tern']
 function callsign(id){return names[parseInt(id.slice(0,2),16)%names.length]+' '+id.slice(2,4).toUpperCase()}
+// Only explicit edits write room settings. Rejoining and ordinary movement
+// seed missing state but cannot stamp over the active clock or weather.
+const roomSky=(()=>{
+ let revision={clock:0,sky:0},sent,actor,stamp,offset
+ function reset(){
+  revision={clock:0,sky:0};stamp=actor=offset=undefined
+  sharedWeather=null;skyTime.link(null);s.storm=null
+ }
+ function change(k){if(room)revision[k]++}
+ function packet(){
+  const [x,y]=alpine.local(s)
+  sent={...revision}
+  return {clock:[skyTime.utc,skyTime.speed,skyTime.follow],sky:[s.climate,stormLevel(s,s.climate),x,y,Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw))],clockEdit:!!sent.clock,skyEdit:!!sent.sky}
+ }
+ function receive(data,start){
+  if(!data.environment)return
+  const {clock,sky}=data.environment,end=performance.now()
+  const sample=data.now-(start+end)/2
+  offset=offset==null||Math.abs(sample-offset)>1500?sample:mix(offset,sample,.14)
+  const now=end+offset
+  if(sent.clock===revision.clock){skyTime.link(clock,now);revision.clock=0}
+  if(sent.sky!==revision.sky)return
+  revision.sky=0
+  const [k,l,x,y,dir,when]=sky
+  if(actor!==s||stamp!==when||k!==s.climate){
+   actor=s;stamp=when;s.climate=k;s.storm=null
+   if(k>=3)(s.grades??={})[k]=l
+   $('padWeather').textContent=forecasts[k]
+  }
+  sharedWeather={time:Math.max(0,(now-when)*.001),at:end,x,y,dir}
+ }
+ return {change,packet,receive,reset}
+})()
 function snapshot(){
  return [s.body,s.lat,s.lon,s.h,s.yaw,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
 }
@@ -12,9 +45,9 @@ function crewUI(){
  $('host').hidden=!!room;$('online').hidden=!room
  $('crewCount').textContent=room?'Crew '+(peers.size+1):'Co-op'
  $('crewButton').classList.toggle('live',!!room&&joined)
- if(!room){$('crewInfo').textContent='Start an online expedition. Invite friends to fly together and complete one wildlife survey.';return}
+ if(!room){$('crewInfo').textContent='Fly together and share a wildlife survey. Anyone in the crew can change the time and weather.';return}
  $('invite').value=location.origin+'/#crew='+room
- $('crewInfo').textContent=netState||('You’re '+callsign(pilotId)+'. '+(peers.size?'Use Quick travel to join a friend wherever they are.':'Send this link to bring friends into your expedition.'))
+ $('crewInfo').textContent=netState||('You’re '+callsign(pilotId)+' · Shared time and weather. '+(peers.size?'Use Quick travel to join a friend wherever they are.':'Send this link to bring friends into your expedition.'))
  const ids=Array.from(peers.keys()).sort()
  for(const entry of [...$('pilots').children])if(!ids.includes(entry.dataset.id))entry.remove()
  for(const id of ids){
@@ -51,7 +84,7 @@ function meet(id){
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join){
- forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
+ roomSky.reset();forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
  netState='Connecting to expedition…';sequence++
  history.replaceState(null,'',location.pathname+'#crew='+key)
  crewUI();syncCrew(sequence)
@@ -60,18 +93,19 @@ function leaveRoom(){
  if(!room)return
  const body=JSON.stringify({room,pilot:pilotId,leave:true})
  fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
- forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
+ roomSky.reset();forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
  history.replaceState(null,'',location.pathname);crewUI()
 }
 async function syncCrew(seq){
  if(seq!==sequence||!room)return
  const bits=scanMask&~previousBits
  try{
-  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room,pilot:pilotId,state:snapshot(),pets:companions.packet().slice(0,256),herd:herd.packet(),wild:[...extraSightings],seen:bits,...forge.payload()}),signal:AbortSignal.timeout(5500)})
+  const start=performance.now()
+  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room,pilot:pilotId,state:snapshot(),environment:roomSky.packet(),pets:companions.packet().slice(0,256),herd:herd.packet(),wild:[...extraSightings],seen:bits,...forge.payload()}),signal:AbortSignal.timeout(5500)})
   if(!res.ok)throw Error('Room unavailable')
   const data=await res.json()
   if(seq!==sequence)return
-  forge.receive(data)
+  forge.receive(data);roomSky.receive(data,start)
   const now=performance.now(),ids=new Set()
   for(const item of data.peers){
    const a=item.state,id=item.id,old=peers.get(id)

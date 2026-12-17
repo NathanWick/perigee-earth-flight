@@ -1,0 +1,96 @@
+/* Show only actions that are useful at the current position. */
+:root{--edge:clamp(16px,2.5vw,44px);--glass:#061421cb;--line:1px solid #c6efff36}
+body #hud :is(nav button:not(#pause),#optics,#bondButton,#travelButton,#terraform,#trailKit,#footHints,#flightHints,#padHints,#climb,#goHome,.scale,.meter svg),
+body #hud #condition:not(.critical):not(.alert),body #hud #auto:not(.prompt),body #hud #exit:not(.nearShip),
+body.walking #hud :is(.meter,#route,#course),body #hud #route:empty{display:none!important}
+body #hud header{inset:max(16px,env(safe-area-inset-top)) var(--edge) auto}
+#hud .brand{font:16px Space,sans-serif;gap:9px;letter-spacing:.19em;text-shadow:0 1px 5px #001431}
+#hud .brand svg{width:30px;height:32px}
+body #hud #pause{display:flex;width:auto;height:40px;padding:0 15px;gap:9px;font:14px Space;background:var(--glass);border:var(--line)}
+#hud #pause svg{stroke:currentColor;stroke-width:2;fill:none;width:17px}
+#hud #pause:hover,#hud #landingActions button:hover{background:#15546c}
+body #hud #location{inset:65px auto auto var(--edge);gap:7px;font:14px Space;text-shadow:0 1px 5px #061421}
+body #hud #terrainStats{inset:90px auto auto var(--edge);font:12px Mono;max-width:65vw;white-space:normal;text-shadow:0 1px 3px #02101c,0 1px 8px #02101c}
+body #hud #course{top:17px;height:41px;width:min(29vw,310px);opacity:.84}
+#hud #severe{position:absolute;top:65px;right:var(--edge);background:var(--glass);border:var(--line);border-radius:20px;color:#aeefff;font:12px Mono;padding:6px 11px}
+#hud #severe.extreme{color:#ffd098;border-color:#ffb36977}
+body #hud #condition{top:96px;left:var(--edge)}
+body #hud #aim{width:58px;top:50%}
+body #hud .meter{width:auto;min-width:100px;top:auto;bottom:var(--edge);padding:9px 14px;border:var(--line);border-radius:14px;background:var(--glass)}
+body #hud .left{left:var(--edge)}
+body #hud .right{right:var(--edge)}
+body #hud .meter .label{font:10px Mono;letter-spacing:.13em;color:#b1ddec}
+body #hud .meter .reading{margin:2px 0 0;font:23px Space;gap:5px;letter-spacing:-.025em}
+body #hud .meter .reading span+span{font:13px Mono;color:#e2f5ff}
+body #hud #pilot{left:50%;right:auto;bottom:calc(var(--edge) + 6px);transform:translateX(-50%)}
+body #hud #landingActions button{color:#f3fcff;border:var(--line);background:var(--glass);font:15px Space;padding:9px 17px;gap:10px;border-radius:22px;box-shadow:0 3px 16px #00172b28}
+body #hud #landingActions kbd{font:13px Mono;color:var(--cyan);border-color:#8edff252;background:#a0efff12}
+body #hud #route{background:var(--glass);color:#acf0ff;border:var(--line);border-radius:22px;padding:6px 12px;font:12px Mono;bottom:calc(100% + 9px)}
+body #hud #note,body #hud #lensValue{top:19%;left:50%;font:14px Inter;letter-spacing:0;text-transform:none;border-radius:14px;max-width:min(480px,64vw)}
+body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,#122b3d,#081625 70%);border:var(--line);border-radius:24px;max-height:91dvh;overflow:auto;touch-action:pan-y}
+#menu .menuTop{position:static;filter:none}
+#menu .menuTop small{display:block;color:#9adbea;letter-spacing:.16em;font:11px Mono}
+#menu #title{font:31px Space;margin:3px 0 0;letter-spacing:-.03em}
+#menu #resume,#menu #applyWeather{font:15px Space;padding:10px 16px;color:#061e2b;background:#a3edff;gap:5px;border:0}
+#menu #resume svg{width:16px}
+#menu #quickTip,#menu #mirrorData,#menu #gradeHint{color:#c3d5df;line-height:1.55;font-size:14px;margin:15px 0}
+#menu #quickOptions,#menu .optionGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#menu :is(#quickOptions,.optionGrid) button{justify-content:space-between;min-height:47px;border-radius:12px;padding:9px 12px;background:#a2e1ff09;border:1px solid #bce9ff1f;font:14px Inter;text-align:left}
+#menu button kbd{font:12px Mono;padding:0 4px;min-width:21px;height:21px;color:#a4cfdd;border-color:#b9f1ff2b}
+#menu #menuLinks{display:flex;gap:6px;margin-top:18px;padding-top:13px;border-top:var(--line)}
+#menu #menuLinks button,#menu .sectionTitle button{flex:1;background:none;border:0;color:#9ee7ff;font:14px Space;padding:9px}
+#menu .sectionTitle{padding:10px 0;margin:12px 0;border-top:var(--line);display:flex;align-items:center;gap:15px;font:18px Space}
+#menu .sectionTitle button{flex:none;padding-left:0}
+#menu #grades{display:flex;gap:8px}
+#menu #grades button{flex:1;border-radius:10px;padding:9px 0}
+#menu #gradeLabel{font:14px Mono;color:#a9e8fc;float:right}
+#menu #applyWeather{margin-top:16px;width:100%}
+#menu button[aria-pressed=true],#menu button:hover:not(:disabled),#menu #quickOptions button:hover,#menu .optionGrid button:hover{background:#21516a;border-color:#7cdcf9a6;color:white}
+#menu button:focus-visible{outline:2px solid #a3edff;outline-offset:1px}
+#menu #resume:hover,#menu #applyWeather:hover{background:white}
+#menu [hidden],#hud [hidden]{display:none!important}
+@media(max-width:850px),(pointer:coarse){
+ body #hud #course{display:none}
+ body #hud #pilot{bottom:calc(5vh + 95px)}
+ body #hud .meter{bottom:auto;top:105px;min-width:0;padding:6px 10px}
+ body #hud .meter .reading{font-size:18px}
+ body #hud #condition{top:168px}
+ body #hud #note,body #hud #lensValue{top:31%;max-width:85vw}
+ body #hud #touch button{padding:14px 11px}
+ body #hud #landingActions button{padding:10px 14px;font-size:14px}
+ body #hud #landingActions kbd,#menu #quickOptions kbd,#menu .optionGrid kbd{display:none}
+}
+@media(max-width:500px){#menu#menu{padding:19px}#menu #quickOptions button,#menu .optionGrid button{font-size:13px;min-height:44px;padding:8px}body #hud #terrainStats{max-width:56vw}}
+@media(max-height:530px){
+ body #hud #pilot{bottom:13px}
+ body #hud #route{font-size:10px}
+ body #hud #note,body #hud #lensValue{top:21%;max-width:46vw}
+ body #hud #condition{top:158px}
+}
+#belt,#questArrow,#interact,#useItem,#vitals{position:absolute;background:var(--glass);border:var(--line);border-radius:15px;display:flex;align-items:center;gap:5px;color:white;font:13px Space}
+#belt{bottom:max(17px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px}
+#belt button{position:relative;border:1px solid transparent;border-radius:10px;width:44px;height:42px;background:#aed3e90c;padding:4px}
+#belt svg{width:29px;height:29px;stroke:#aacedc;fill:#366581;stroke-width:1.7}
+#belt button:nth-child(2) svg{fill:#bedee7;stroke:#91cae8}
+#belt button:nth-child(4) svg{fill:#bd752b;stroke:#ffd78b}
+#belt small{position:absolute;left:3px;top:2px;font:10px Mono;color:#cdefff}
+#belt button[aria-pressed=true],#belt button:hover,#armorSlots button[aria-pressed=true]{border-color:#94e9fb;background:#32678399}
+#belt button[aria-pressed=true] svg{stroke:white}
+#questArrow{top:18px;left:50%;transform:translateX(-50%);padding:5px 14px 5px 8px;color:#ffdf95;gap:11px;white-space:nowrap}
+#questArrow i{display:block;text-align:center;font:23px Mono;width:28px;height:28px;line-height:27px}
+#interact{top:62%;left:50%;transform:translateX(-50%);padding:10px 16px;color:#ffdf95;white-space:nowrap}
+#vitals{bottom:26px;left:var(--edge);padding:8px 11px;color:#b3edff}
+#ranger h2{font:26px Space;margin:12px 0 0}#ranger small{letter-spacing:.14em;color:#ffdf99}#ranger button{padding:12px 17px;margin-right:8px;font:15px Space}#takeJob{background:#a1e8f7;color:#102531}
+#trailBag #outfit{display:block;padding:8px 0 14px}
+#mission{font:14px/1.65 Inter;color:#c3dbe4;white-space:pre-line}
+#trailBag #armorSlots{display:flex;gap:6px;margin-top:12px}
+#trailBag #armorSlots button{flex:1;margin:0;padding:10px 6px;font:13px Space;justify-content:center;border-radius:11px}
+body.walking #hud #pilot{bottom:82px}
+#hud #useItem{display:none}
+@media(max-width:850px),(pointer:coarse){
+ #belt{bottom:100px}#belt button{width:38px;height:37px}
+ #hud #useItem{display:block;right:14px;bottom:101px;padding:14px}
+ body.walking #hud #pilot{bottom:160px}#vitals{bottom:154px;font-size:11px}
+ #questArrow{top:125px;font-size:12px}#interact{top:55%}
+}
+@media(max-height:520px){#belt{bottom:12px}#questArrow{top:9px}body.walking #hud #pilot{bottom:67px}#interact{top:53%}}

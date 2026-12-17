@@ -157,7 +157,6 @@ function run(q,dt,c){
 const farRange=8e8
 function depart(q,id){
  if(!validBody(id)||id===q.body||q.trip||q.walk)return false
- leaveGlobe(q)
  const inter=starOf(id)!==starOf(q.body)
  q.trip={from:q.body,to:id,time:0,duration:inter?22:16,lat:q.lat,lon:q.lon,yaw:q.yaw,h:q.h,pitch:view(q).pitch,bank:q.bank,v:q.v}
  q.pan=q.tilt=q.pitch=q.riseTo=0;q.auto=q.launch=q.coast=q.fast=q.landed=false
@@ -168,7 +167,7 @@ function travel(q,dt){
  b.time+=dt
  const u=sat(b.time/b.duration),arrival=u>=.5
  let k=smooth(0,1,arrival?2*(1-u):u*2)
- const home=arrival?(b.fullEarth?FULL_EARTH:START):b.h
+ const home=arrival?START:b.h
  q.body=arrival?b.to:b.from
  let h=(home+3500)*Math.exp(Math.log((farRange+3500)/(home+3500))*k)-3500
  const lat=arrival?(q.body===0?32.65*RAD:(hash01(q.body+36)-.5)*1.32):b.lat
@@ -180,14 +179,10 @@ function travel(q,dt){
  if(u>=.9999999){
   q.trip=null;q.thrust=q.v=0;q.vel=[0,0,0]
   q.elapsed=0;q.pitch=0
-  if(b.fullEarth){
-   frameEarth(q);stopTransfer(q);q.pitch=Math.PI/2
-  }
  }
 }
 function routePitch(b){
  const t=b.time/b.duration
- if(b.fullEarth&&t>=.5)return Math.PI/2
  return t<.5?mix(b.pitch,-.21,smooth(0,.33,t)):mix(1.56,.54,smooth(.7,1,t))
 }
 function worldRGB(n){
@@ -252,19 +247,17 @@ function mountView(q,inside,aspect){
  const manual=!q.auto&&!q.launch&&!q.coast&&!q.homing
  const heading=q.yaw+(q.orbitYaw||0)
  const angle=manual?q.pitch+(q.lookTilt||0):view(q).pitch-.16
- const polar=q.body===0&&q.h>180000
- const base=q.globeView?0:manual?mix(inside?0:.155,.54,smooth(8000,500000,q.h)):.16
- let pitch=Math.max(polar?-Math.PI/2:-1.43,Math.min(polar?Math.PI/2:1.44,angle+base+(q.orbitPitch||0)))
+ const high=smooth(10000,100000,q.h),wide=smooth(180000,4900000,q.h)
+ const base=manual?(inside?0:.155)*(1-high):.16
+ let pitch=Math.max(-mix(1.43,Math.PI/2,high),Math.min(mix(1.44,Math.PI/2,high),angle+base+(q.orbitPitch||0)))
  const ground=q.body===0&&typeof alpine!=='undefined'?alpine.height(q):0
- // Fit the reference lens to the shorter screen dimension. Distance
- // stays physical, so Earth grows in the frame as altitude decreases.
- const widen=globeLens(q.h,aspect)
- const camera={...q,yaw:heading,bank:0,lens:q.globeView?q.globeView.lens*widen:inside?q.lens:1}
+ const lens=mix(inside?q.lens||1:1,q.spaceLens||1,high)*globeLens(q.h,aspect)
+ const camera={...q,yaw:heading,bank:0,lens}
  const vertical=q.h+1.81
- const boom=Math.max(19/aspect,q.zoomDistance||28)*(1+.08*Math.max(0,q.thrust))
+ const boom=Math.max(19/aspect,q.zoomDistance||28)*(1+.08*Math.max(0,q.thrust))*mix(1,2.65,wide)/mix(1,q.spaceLens||1,high)
  let eye=vertical+1.35,delta
  if(!inside){
-  const margin=.125
+  const margin=mix(.125,Math.atan(.325*1.17*lens),wide)
   let ray=pitch+margin
   if(q.h<150&&q.body===0&&typeof alpine!=='undefined'&&alpine.boom){
    ray=alpine.boom(q,heading,boom,ray,ground+vertical)
@@ -281,7 +274,7 @@ function mountView(q,inside,aspect){
  camera.cameraPitch=pitch
  const p=view(camera)
  p.h=eye;p.anchor=ground;p.clearance=q.h
- p.bank=q.bank;if(!q.globeView)p.fov+=.052*Math.max(0,q.thrust)
+ p.bank=q.bank;p.fov+=.052*Math.max(0,q.thrust)*(1-high)
  if(!inside){
   const lean=.41*q.bank*smooth(0,5,q.h),tilt=q.levelFlight&&manual?0:q.pitch*smooth(.5,10,q.h)
   const c=Math.cos(q.yaw),s=Math.sin(q.yaw)

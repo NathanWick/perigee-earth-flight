@@ -1,60 +1,91 @@
 namespace weather {
-float dust(){return params[134]==5?sm(80,0,params[135])*sm(-198,-88,params[135]):0;}
+float now(){return params[251]>0?params[251]:T;}
+float force(){return params[244]?sat((params[244]-1)*.25f):.5f;}
+float pulse(){return params[245];}
+float dust(){return params[134]==5?(.48f+.52f*force())*sm(95,0,params[135])*sm(-260,-95,params[135]):0;}
 API(covered) int covered(float x,float y,float eyeZ){return modified(fl(x),fl(y))&&elevation(x,y)>eyeZ;}
 void rain(){
  params[141]=params[142]=0;
  if(h>480||wet<.025f)return;
  bool hail=params[134]==7;
+ float f=force(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*now()));
+ // Wet weather stays in world space. Hail bounces above the surface
+ // and rain breaks into little spray fans only at exposed impact points.
  auto wrap=[](float v){return v-22*fl((v+11)/22);};
  for(int i=0;i<4500;i++){
   U id=hash(i+341);
   if(rand1(id+5)>wet)continue;
-  float x=X+wrap(22*rand1(id+1)+T*1.54f-X);
-  float y=Y+wrap(22*rand1(id+2)+T*.71f-Y);
-  float z=Z+wrap(22*rand1(id+3)-T*(12+6*rand1(id+7))-Z);
+  float x=X+wrap(22*rand1(id+1)+now()*(1.2f+f*5.2f)+.65f*sin1(1.7f*now())-X);
+  float y=Y+wrap(22*rand1(id+2)+now()*.71f-Y);
+  float z=Z+wrap(22*rand1(id+3)-now()*(12+6*rand1(id+7))-Z);
   V p={x,y,z},v=toCam(p);
   if(v.z<.43f||ab(v.x)>v.z*aspect||ab(v.y)>v.z*viewScale)continue;
   // The entire streak stays above the topmost solid voxel in its column.
   float floor=elevation(x,y);
-  if(z<=floor+.058f){params[142]++;continue;}
-  float r=(hail?.033f:.006f)*sm(.43f,2,v.z)*sm(11,8,v.z);
+  if(z<=floor+.058f){
+   params[142]++;
+   float t=(floor+.058f-z)*.28f;
+   if(t<0||t>1||v.z>8||ab(floor-Z)>8)continue;
+   float bounce=4*t*(1-t);
+   V p0=toCam({x,y,floor+.036f+(hail?.09f+.34f*f:.048f)*bounce});
+   float k=(hail?.012f+.027f*f:.036f+.06f*f)*sm(1,.56f,t);
+   if(p0.z<.34f)continue;
+   V arm={k,0,0},tip={0,k*(hail?1.f:.64f),0};
+   U glint=hail?0xfffff9e5:0xffd1bbac;
+   tri(p0-arm,p0+arm,p0+tip,glint,glint,glint);
+   if(hail)tri(p0-arm,p0+arm,p0-tip,glint,glint,glint);
+   continue;
+  }
+  float r=(hail?.011f+.029f*f:.0034f+.0025f*f)*sm(.43f,2,v.z)*sm(11,8,v.z);
   V a={r,0,0};
-  V end=toCam(p+V{0,0,hail?.047f:.18f+rand1(id)*.11f});
+  if(hail){
+   V b={0,r*1.14f,0},peak=v+V{r*.14f,r*.09f,-r};
+   U lit=0xfffffcf1,shade=0xffccac90;
+   tri(v-a,v+b,peak,lit,lit,lit);tri(v+b,v+a,peak,lit,lit,shade);
+   tri(v-a,v-b,peak,shade,shade,lit);tri(v-b,v+a,peak,shade,shade,lit);
+   params[141]++;continue;
+  }
+  float streak=.099f+.095f*f+rand1(id)*.087f;
+  V end=v+projectRay({-gust*streak*.083f,-streak*.047f,streak});
   U color=hail?0xfffffefd:0xffe2cdb5;
   tri(v-a,v+a,end+a,color,color,color);tri(end+a,end-a,v-a,color,color,color);
   params[141]++;
  }
 }
 void cyclone(){
- float x=params[136],y=params[137],z=terrainZ(x,y),t=T;
+ float x=params[136],y=params[137],z=terrainZ(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
  if(sq(X-x)+sq(Y-y)>2000*2000)return;
- auto axis=[&](float u){return V{x+u*(13+8*sin1(u*6+t*.47f)),y+u*8*cos1(t*.36f+u*4),z+u*134};};
+ auto axis=[&](float u){return V{x+u*(13+8*sin1(u*6+t*.47f)),y+u*8*cos1(t*.36f+u*4),z+u*(94+88*f)};};
  V ring[29]={};
  for(int row=0;row<=38;row++){
-  float u=row/38.f,r=2.2f+8*u+25*u*u*u+59*sm(.87f,1,u)+10*sm(.13f,0,u);
+  float u=row/38.f,r=span*(1.35f+6*f*f+8*u+25*u*u*u+53*sm(.87f,1,u)+10*sm(.17f,0,u));
   V c=axis(u);V prior={},prev={};
   for(int i=0;i<=28;i++){
    float a=TAU*i/28+u*5+t*1.76f;
    float radius=r*(1+.062f*sin1(a*4+u*14-t*6)+.055f*cos1(a*7-u*22));
    V p=c+V{radius*cos1(a),radius*sin1(a),.58f*sin1(3*a+u*32)};
-   V col=mix(rgb(0x594542),rgb(0x495265),sm(0,.24f,u))*(.86f+.33f*cos1(a+.5f)+.16f*sin1(48*u-t*5)+.071f*cos1(a*6-t*10));
+   float scud=noise(3*cos1(a)+u*3,3*sin1(a)-u*13+t*.73f);
+   float band=.13f*cos1(4*a+32*u-6*t)+.08f*sin1(7*a+90*u-8*t);
+   V col=mix(rgb(0x896d52),rgb(0x637383),sm(.01f,.32f,u))*(.74f-.3f*f+.36f*cos1(a+.82f)+.56f*scud+band);
+   col=col+V{97,128,175}*(pulse()*sm(.12f,.94f,u));
    if(row&&i){
     face(prev,prior,p,pack(col));face(p,prior,ring[i],pack(col*1.05f));
    }
    prev=p;prior=ring[i];ring[i]=p;
   }
  }
- for(int i=0;i<540;i++){
-  float u=T*.175f+rand1(i+78);u-=fl(u);
-  float a=i*1.6f+T*(2+rand1(i)),r=6+16*rand1(i+201)+18*u*u;
+ for(int i=0;i<170+670*f;i++){
+  float u=t*.175f+rand1(i+78);u-=fl(u);
+  float a=i*1.6f+t*(2+rand1(i)),r=span*(7+14*rand1(i+201)+17*u*u);
   V p=axis(u*.52f)+V{cos1(a)*r,sin1(a)*r,0};
-  float k=.18f+.78f*rand1(i+61);
+  float k=.13f+(.32f+.75f*f)*rand1(i+61);
   face(p,p+V{-k*sin1(a),k*cos1(a),k*.22f},p+V{0,0,k*.63f},pack(rgb(i%2?0x534234:0x888279)));
  }
 }
 void haboob(){
- float x=params[136],y=params[137],a=params[138],t=T;
+ float x=params[136],y=params[137],a=params[138],t=now();
  V f={sin1(a),cos1(a),0},r={f.y,-f.x,0};
+ float level=force(),height=.52f+level;
  V center=V{x,y,terrainZ(x,y)}+f*params[135];
  if(sq(center.x-X)+sq(center.y-Y)>2500*2500)return;
  space(center,0,1,0);
@@ -62,15 +93,51 @@ void haboob(){
   U id=hash(721+row*100+i);
   float u=i*27+row*7,depth=16*cos1(i*.62f+row)+8*sin1(t*.36f+i);
   V p=center+r*u+f*depth;
-  p.z+=row*25+4*sin1(t*.54f+i)+10*rand1(id);
-  float k=27+9*rand1(id+55);
+  p.z+=height*(row*25+8*sin1(t*.54f+i)+13*rand1(id));
+  p=p-f*(height*row*5+6*sin1(t*.83f+i));
+  float k=25+6*level+10*rand1(id+55);
   V c=mix(rgb(0x9c4e2d),rgb(0xfbd399),.21f*row+.21f*rand1(id+84));
-  if(visible(p,k*2))oval(p,{k,k,k*(row?1.15f:1.76f)},c,8);
+  if(visible(p,k*2)){
+   oval(p,{k,k,k*height*(row?1.17f:1.76f)},c,7);
+   for(int j=0;j<3;j++){
+    float spin=t*(.33f+.3f*level)+i*3+j*2.09f;
+    V q=p-f*(k*.92f)+r*(j*11-11)+V{0,0,12*height*sin1(spin)};
+    oval(q,{14,9,15*height},c*(.7f+.2f*cos1(spin)),5);
+   }
+  }
+ }
+}
+// A deterministic branched discharge with a short afterglow. Project
+// actual world segments so ridges and buildings occlude the bolt.
+void lightning(){
+ if(pulse()<.04f||h>650)return;
+ U id=hash(U(params[246])+841);
+ float a=params[138]+(rand1(id)-.5f)*1.4f;
+ V foot={params[136]+235*sin1(a),params[137]+235*cos1(a),0};
+ foot.z=terrainZ(foot.x,foot.y);
+ V q=foot;
+ auto arc=[](V p,V q,float r){
+  V a=toCam(p),b=toCam(q),v={r,0,0};
+  U hot=pack(mix(rgb(0x7987bb),rgb(0xfbffff),sm(.04f,.3f,pulse())));
+  tri(a-v,b-v,b+v,hot,hot,hot);tri(a-v,b+v,a+v,hot,hot,hot);
+ };
+ for(int i=1;i<=26;i++){
+  V next=q+V{18*rand1(id+i)-8,9*rand1(id+i+66)-4,10};
+  arc(q,next,.34f+.57f*force());
+  if(i%4==2&&i>4){
+   V p=q;
+   for(int j=0;j<6;j++){
+    V child=p+V{(i%8==2?-1.f:1.f)*(3+10*rand1(id+723*i+j)),1,-3-7*rand1(id+j+i)};
+    arc(p,child,.31f);p=child;
+   }
+  }
+  q=next;
  }
 }
 void render(){
  if(h>1200)return;
  if(params[134]==6)cyclone();
+ if(params[134]==4||params[134]==6)lightning();
  if(params[134]==5)haboob();
  rain();
 }

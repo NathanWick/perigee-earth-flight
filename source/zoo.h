@@ -4,6 +4,7 @@ U logbook[5];
 API(discoveries) U* discoveries(){return logbook;}
 void show(int t,float x,float y,float a,float phase,float k,U seed){
  if(t<27||t>=total)return;
+ LocalRig tile;
  auto animal=animals[t-27];Rig f=animal.rig;
  float d=root(sq(X-x)+sq(Y-y));
  if(d>88||k<.01f)return;

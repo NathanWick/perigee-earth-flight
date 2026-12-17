@@ -8,7 +8,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  float k=scale*sm(315,195,d)*sm(300,160,h);if(k<.01f)return;
  bonds::Capture record(signature,t,x,y,k,a);if(record.skip)return;
  if(!bonds::active&&d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
- space({x,y,z},a,k,d);
+ LocalRig tile;space({x,y,z},a,k,d);
  V fur=rgb(coats[t-13]),dark=fur*.6f,black=rgb(0x271f20),bone=rgb(0xffedc1);
  bool elephant=t==13,tall=t==14,zebra=t==15,lion=t==16,bird=t==17,croc=t==18,camel=t==19,goat=t==20,tapir=t==25;
  float back=bird?.98f:croc?.14f:tall?1.34f:elephant?.93f:lion||tapir?.59f:goat?.67f:.94f;
@@ -114,7 +114,7 @@ void wings(float x,float y,float z,float a,float k,float flap,int type,U signatu
  if(k<.002f)return;
  bonds::Capture record(signature,type,x,y,k,a);if(record.skip)return;
  if(!bonds::active&&d<(butterfly?21:130))seen|=1<<type;
- space(p,a,k,d);
+ LocalRig tile;space(p,a,k,d);p=origin;
  bonds::band(p,pos(.44f,0,0),.14f*k,k,.54f);
  V c=rgb(type==10?0x432d23:type==11?0xff9632:coats[type-13]);
  if(d<65&&!butterfly){

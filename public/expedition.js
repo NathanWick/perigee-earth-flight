@@ -18,7 +18,7 @@ function surfaceMode(){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
    notify(pad.using?pad.legend('Ship recalled · Y to board'):'Ship recalled · E to board')
-  }else{board(s);if(typeof prepareFlight==='function')prepareFlight();firstPerson=false;notify(pad.using?pad.legend('RT to climb · D-pad down for home'):'W to fly · Space to climb · Y for home')}
+  }else{board(s);if(typeof prepareFlight==='function')prepareFlight();firstPerson=false;notify(pad.using?pad.legend('Hold RB + RT to boost up'):(mobileDisplay?'Hold Boost + Up to reach space':'Hold Shift + Space to boost up  ·  Shift + W to fly'))}
  }
  displays()
 }
@@ -63,7 +63,7 @@ function tag(x,y,text,color){
  ctx.fillStyle=color;ctx.fillText(text,0,-7);ctx.restore()
 }
 function speedFX(p){
- let b=s.trip?s.thrust:s.walk?smooth(22,430,s.v):0
+ let b=s.trip?s.thrust:s.walk?smooth(22,430,s.v):s.boostTime&&!s.auto&&!s.launch?.34*smooth(40000,900000,s.v):0
  if(!b)return
  ctx.save();ctx.globalCompositeOperation='lighter'
  let x0=W*.5,y0=H*(s.walk?.44:.5)
@@ -159,7 +159,6 @@ function listAtlas(){
  const id=selectedBody,info=document.createElement('div')
  info.append(lineElement('strong',titleOf(id)),lineElement('span',describe(id)))
  $('featured').replaceChildren(glyph(id),info)
- $('atlasEarth').hidden=id!==0||s.walk||!!s.trip||!!s.homing
  $('engage').disabled=s.walk||!!s.trip||s.body===id
  $('engage').textContent=s.walk?'Board your ship first':s.trip?'In transit':s.body===id?'Current location':'Fly to '+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s'
  const list=$('worldList');list.replaceChildren()
@@ -277,19 +276,11 @@ function openPanel(next){
  $('drawer').scrollTop=0
 }
 function togglePanel(id){openPanel(panel===id?'':id)}
-function launchDrive(id,wide=false){
+function launchDrive(id){
  if(s.homing)return
- if(!s.walk&&waitForMaps(()=>launchDrive(id,wide)))return
- if(wide&&id===0&&s.body===0){
-  openPanel('')
-  if(s.globeView?.arc||s.launch&&s.wideNext)return
-  orbitAssist()
-  if(s.launch&&!s.wideNext)orbitAssist()
-  return
- }
+ if(!s.walk&&waitForMaps(()=>launchDrive(id)))return
  if(!depart(s,id))return
- s.trip.fullEarth=wide&&id===0
- firstPerson=s.trip.fullEarth;keys={};drag=null;openPanel('');displays()
+ firstPerson=false;keys={};drag=null;openPanel('');displays()
  notify('Drive engaged · '+titleOf(id))
 }
 function expeditionHUD(){
@@ -308,21 +299,7 @@ function expeditionHUD(){
   $('summit').textContent=(place?place+'  ·  ':'')+Math.round(alpine.height(s))+' m elevation'+(!place&&marker?'  ·  '+marker:'')
  }
  $('exit').hidden=!s.landed
- const overview=!foot&&!travel&&!s.homing&&s.body===0&&(s.launch||s.h>=START-1)
- const g=s.globeView
- $('climb').hidden=foot||travel||!!s.homing||s.auto||(!overview&&(s.launch||s.h>=START-1))
- const caption=!overview?'To orbit':s.wideNext?'Stop at orbit':g?.arc?'Hold here':s.h>=FULL_EARTH-1?'Center Earth':'Full Earth'
- if($('climb').firstChild.nodeValue!==caption+' ')$('climb').firstChild.nodeValue=caption+' '
- document.body.classList.toggle('globeView',!!g)
- const visible=g&&!g.arc&&s.h>START+.1
- $('globeActions').hidden=!visible
- if(visible){
-  $('glideLabel').textContent=g.approaching?'Hold here':'Approach'
-  $('approachEarth').setAttribute('aria-pressed',String(g.approaching))
-  $('paceValue').textContent=(approachSpeeds[g.speed]/1000)+' km/s'
-  $('paceDown').disabled=!g.speed
-  $('paceUp').disabled=g.speed===approachSpeeds.length-1
- }
+ $('climb').hidden=s.walk||s.launch||s.auto||travel||s.h>=START-1
  $('auto').disabled=travel
  $('jumpTo').hidden=!room||!peers.size
  document.body.classList.toggle('withCrew',!$('jumpTo').hidden)
@@ -351,11 +328,6 @@ function expeditionHUD(){
   $('route').textContent='DRIVE  ·  '+Math.ceil(s.trip.duration-s.trip.time)+' s'
  }else if(!landable){$('autoText').textContent='Star atlas';$('route').textContent='ORBIT ONLY'}
  else if(!s.landed&&!s.launch&&!s.auto)$('autoText').textContent=s.body===0&&s.h<400?'Safe land in place':'Land on '+titleOf(s.body)
- if(g){
-  $('route').textContent=g.arc?(g.arc.range?'PULLING BACK  ·  '+Math.floor(g.arc.t/g.arc.duration*100)+'%':'CENTERING'):
-   g.approaching?'APPROACH  ·  '+integer.format(Math.max(0,(s.h-START)/1000))+' km TO ORBIT':
-   s.h<=START+.1&&s.v<1?'PARKING ORBIT':s.v<.1?'HOLD  ·  DRAG TO LOOK':'MANUAL'
- }
  if(panel==='guideBook')journal()
  flightDeck.display()
 }
@@ -363,7 +335,6 @@ $('atlasButton').onclick=$('location').onclick=()=>togglePanel('atlas')
 $('crewButton').onclick=()=>togglePanel('party')
 $('close').onclick=()=>openPanel('')
 $('engage').onclick=()=>launchDrive(selectedBody)
-$('atlasEarth').onclick=()=>launchDrive(0,true)
 $('exit').onclick=surfaceMode
 $('jump').onpointerdown=leap
 $('dash').onpointerdown=e=>{keys.dash=true;e.currentTarget.setPointerCapture(e.pointerId)}

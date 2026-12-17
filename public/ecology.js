@@ -244,7 +244,7 @@ function precipitation(c,p,w,h,speed){
  }
  if(p.weather[3]>.001){
   c.fillStyle='rgba(211,227,255,'+p.weather[3]*a*.29+')';c.fillRect(0,0,w,h)
-  const storm=Math.floor((T+3.03)/13.7)
+  const storm=Math.floor((T+3.03)/flashPeriod(s))
   const heading=.45*Math.sin(storm*51)-p.yaw
   if(Math.cos(heading)>.25&&p.h<2100){
    const horizon=h*(.5-Math.tan(p.pitch)/p.fov)

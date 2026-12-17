@@ -85,8 +85,12 @@ node source/profile.mjs pets --verify
 node source/profile.mjs recall --verify
 ```
 
-### Full Earth
+### Free flight and expeditions
 
-In the ship, press R for parking orbit at 1,250 km. Press R again during ascent or at orbit to continue to 14,000 km. The Star atlas also offers Full Earth when Earth is selected. This uses the game's fictional transfer drive, with the camera at the ship. Enter approaches or holds, and [ and ] choose 1, 10, 50 or 200 km/s. Select a lower rate for an extended real-time view. Drag to steer, wheel to change the lens, and middle-click to look back down. Guidance stops at parking orbit. X descends manually and L starts normal landing guidance. Landing fast-forward remains on T. No preferences or saves are rewritten.
+Hold Shift with Space for a vertical burn, X to descend or WASD to fly. In space W follows pitch even with level assist. Steer with a drag or arrows. Release movement to brake. Controller RB or the touch Boost control works with movement. R still offers a parking orbit. Helios is a fictional geostationary mirror at longitude 12.1° E. Menu → Options shows range and bearing.
 
-Run `node source/test-globe.mjs` for flight, aspect ratio, timing, approach, Atlas and software silhouette checks.
+On Earth press 1–4 or use the tray. X or click uses the selected item. Z opens the backpack and armor slots. Talk with F near a ranger. The gold arrow follows the current objective, then points back to the giver. A quest, armor and flask are local to the player. Wildlife and sentinels respawn. Quest combat does not target players or companions.
+
+Menu → Weather sets the event and intensity. Levels 1–5 are game settings. Co-op clock and forecast changes apply to the room. While connected, landing compression is local to the ship. The clock rate in Sky & time is shared.
+
+Rebuild the surface engine with source/forge.sh. Tests include source/test-globe.mjs, source/test-rangers.mjs, source/test-environment.mjs and source/test-crew.mjs (after building).

@@ -21,69 +21,42 @@ function measure(){
  return 2*R/Math.sqrt(p.h*(2*R+p.h))/p.fov/Math.min(1,W/H)
 }
 for(const fps of [12,30,60,144]){
- s=home();board(s);orbitAssist();orbitAssist()
- assert(s.launch&&s.wideNext)
- let last=0,theta=0
- for(let j=0;j<fps*40;j++){
-  fly(s,1/fps,{})
-  assert(s.h>=last-.0001)
-  last=s.h
-  if(s.globeView){
-   const pose=flightView()
-   if(theta)assert(Math.abs(pose.pitch-theta)<.03)
-   theta=pose.pitch
-  }
- }
- assert(s.globeView&&!s.globeView.arc&&firstPerson)
- close(s.h,FULL_EARTH);close(s.v,0)
+ s=home();board(s);liftOff(s)
+ const run=(t,input={})=>{for(let i=0;i<fps*t;i++)fly(s,1/fps,input)}
+ run(12,{level:true,lift:1,boost:true})
+ assert(s.h>15000000&&s.v>2999000&&s.h<15200000)
+ run(1);assert.equal(s.v,0)
+ console.log('12 s ascent + brake',fps,s.h)
  for(const [w,h] of [[1920,1080],[393,852],[1024,768],[2560,1080]]){
-  W=w;H=h;const ratio=measure();assert(ratio>.54&&ratio<.59)
+  W=w;H=h;const ratio=measure();assert(ratio>.48&&ratio<.55)
  }
  const before=measure(),pos=s.pos.slice()
  lensZoom(-1);assert(measure()>before);lensZoom(0);close(measure(),before)
- assert.deepEqual(pos,s.pos)
- glideEarth();fly(s,20,{})
- const after=measure()
- assert(after>before&&after<1)
- close(s.v,50000,.01)
- glidePace(-1);fly(s,2,{});close(s.v,10000,.1)
- glidePace(-1);fly(s,2,{});close(s.v,1000,.1)
- glideEarth();fly(s,1,{});close(s.v,0)
- const held=s.h
- fly(s,2,{});close(s.h,held)
- glidePace(3);glideEarth()
- fly(s,.25,{pitch:-1,turn:.6})
- assert(s.globeView.approaching&&flightView().pitch<1.4)
- const angle=flightView().pitch
- fly(s,1,{});close(flightView().pitch,angle)
- fly(s,85,{})
- close(s.h,START);close(s.v,0);assert(!s.globeView.approaching)
- console.log(fps+' Hz, globe occupied '+(100*before).toFixed(1)+'% then '+(100*after).toFixed(1)+'%, held at '+Math.round(held/1000)+' km, stopped at parking orbit')
+ assert.deepEqual(s.pos,pos)
+ run(4,{lift:-1});assert(s.h<length3(pos)-R-13000);assert(measure()>before)
+ steerMount(s,.91,-1.1)
+ const pose=flightView(),lat=s.lat,h0=s.h
+ run(2,{level:true,forward:1,boost:true})
+ assert(Math.abs(s.lat-lat)>.01&&s.h<h0-100000)
+ run(2);close(flightView().pitch,pose.pitch);assert.equal(s.v,0)
+ run(17,{lift:-1,boost:true});assert(s.landed&&s.h===0&&s.v===0)
 }
-s=initial();orbitAssist();fly(s,3,{});orbitAssist()
-assert(!s.globeView.arc&&s.h>START&&s.h<FULL_EARTH)
-glideEarth();fly(s,.5,{});fly(s,1,{lift:1})
-assert(!s.globeView.approaching)
-orbitAssist();fly(s,10,{})
-assert(depart(s,2)&&!s.globeView)
-fly(s,18,{});assert(s.body===2&&s.h===START)
-assert(depart(s,0));s.trip.fullEarth=true
-fly(s,18,{});assert(s.body===0&&s.globeView&&!s.globeView.arc)
-close(s.h,FULL_EARTH);assert(measure()<1)
-s.auto=s.fast=true;fly(s,140,{})
-assert(s.landed&&!s.globeView)
-console.log('Interruption, steering, Atlas, full Earth to fast-forwarded landing passed')
+s=home();board(s);orbitAssist();fly(s,40,{})
+assert(!s.launch&&s.h===START)
+s.auto=s.fast=true;fly(s,100,{})
+assert(s.landed)
+console.log('Free boost, slow approach, steering, zoom, hover and landing passed')
 `)(assert)
 // Check every software pixel against the analytic ray/sphere intersection.
 // Use a constant terrain sample so this isolates geometry from the atlases.
 const worker=src('world').split('\nonmessage=e=>')[0]
 Function('assert','importScripts','self',src('physics')+'\n'+src('universe')+'\n'+worker+`
-const q=initial();frameEarth(q);fly(q,9,{})
+const q=initial()
 map=()=>0x50852e
 let total=0,errors=0
 for(const [w,h] of [[270,152],[158,326]]){
  W=w;H=h;pixels={data:new Uint8ClampedArray(4*w*h)}
- for(const height of [FULL_EARTH,6000000,START]){
+ for(const height of [14000000,6000000,START]){
   setGeo(q,q.lat,q.lon,.3,height)
   for(const tilt of [-1.57,-.45,0,.42,.91,1.37,Math.PI/2]){
    q.pitch=tilt
@@ -102,4 +75,4 @@ for(const [w,h] of [[270,152],[158,326]]){
 }
 console.log('Software silhouette',errors,'mismatches in',total,'rays')
 assert.equal(errors,0)
-`)(assert,()=>{},{location:{search:'?mobile&v=26'}})
+`)(assert,()=>{},{location:{search:'?mobile&v=27'}})

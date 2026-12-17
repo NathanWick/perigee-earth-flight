@@ -100,36 +100,3 @@
 #hud #chop{top:71%;padding:8px 13px;background:#0b202ff2}
 #hud #chop[data-state=impact]{background:#573719f7}
 @media(max-height:580px){#hud #chop{top:67%;padding:5px 9px;font-size:12px;gap:3px}}
-/* Earth approach. Keep the central disc clear, with the controls in the
-   existing flight dock and the globe's speed beside the hold action. */
-.globeView #aim,.globeView #flightHints,#globeActions[hidden]{display:none}
-.globeView #hud #pilot{bottom:max(24px,4vh);gap:8px}
-.globeView #hud #route{position:static;order:-1;font-size:11px;letter-spacing:.09em;color:#b2ebff;padding:5px 10px}
-#globeActions,.glideRate{display:flex;align-items:center;gap:8px}
-#globeActions{order:-1}
-#globeActions button,.glideRate{height:40px;background:#07192ee8;border:1px solid #83eaff6b;border-radius:22px}
-#globeActions button:hover{background:#193e53}
-#globeActions #approachEarth{gap:10px;padding:0 15px;min-width:163px;font:15px Space;color:#c0f7ff;border-color:#86e6ff}
-#globeActions #approachEarth[aria-pressed=true]{background:#185168}
-#globeActions .glideRate button{height:36px;width:38px;font:21px Space;border:none;background:transparent;color:#9aefff}
-#globeActions .glideRate button:disabled{opacity:.35}
-#paceValue{min-width:76px;text-align:center;font:14px Mono;color:#fff}
-.globeView #landingActions button{background:#061929e3;color:#d6edfb;font:14px Space;padding:8px 12px;gap:7px}
-.globeView #climb kbd{color:#bbf1ff;border-color:#9ad6eb6b}
-@media(max-width:920px),(pointer:coarse){
- body.globeView #hud #pilot{bottom:calc(4vh + 75px);gap:5px}
- #globeActions kbd,.globeView #landingActions kbd{display:none}
- #globeActions #approachEarth{min-width:112px}
- .globeView #landingActions button{padding:8px 10px;font-size:13px}
-}
-@media(max-width:425px){
- .globeView #landingActions button svg{display:none}
- .globeView #landingActions button{font-size:12px;padding:8px}
- #globeActions #approachEarth{min-width:94px;font-size:14px}
-}
-@media(max-height:560px){
- body.globeView #hud #pilot{bottom:6px;gap:3px}
- .globeView #hud #route{display:none}
- .globeView #landingActions button{padding:6px 9px}
-}
-#atlasEarth{width:100%;padding:12px;margin:0 0 14px;font:15px Space;border:1px solid #8aeafea1;background:#0b3549;color:#bcf6ff}

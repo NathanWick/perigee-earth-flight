@@ -133,7 +133,6 @@ const flightDeck=(()=>{
   if(q.trip||q.walk||q.homing)return
   if(q.body!==0&&!depart(q,0))return
   if(typeof clearNotice==='function')clearNotice()
-  leaveGlobe(q)
   q.landed=q.coast=q.auto=q.fast=q.launch=q.precision=false
   q.orbitYaw=q.orbitPitch=q.lookTilt=q.riseTo=0
   q.departure=q.landingPlan=null;q.homing={emergency}

@@ -1,5 +1,6 @@
 // All positions are in the renderer's metre grid, never relative to the camera.
 const companions=(()=>{
+ let tails
  const colors=[['Lagoon','#19e5df'],['Rose','#ff4878'],['Gold','#ffbd32'],['Iris','#a08aff'],['Sky','#43a5ff'],['Lime','#a9ee4f']]
  const key='perigee.bonds.v1'
  let nudge=false
@@ -35,6 +36,7 @@ const companions=(()=>{
   }
  }
  function attach(m){
+  tails=m.petOffsets&&new Float32Array(m.memory.buffer,m.petOffsets(),8192)
   mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
   lookup=new Uint32Array(m.memory.buffer,m.eggBuffer(),8192)
   syncEggs()
@@ -149,6 +151,7 @@ const companions=(()=>{
     r.visualZ=z+lag*Math.exp(-dt*19)
    }
    slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
+   if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
    labels.push(r)
   }
   if(previous&&s.time<previous.time)recallUntil=-1

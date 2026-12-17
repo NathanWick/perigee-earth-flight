@@ -28,7 +28,7 @@ const alpine=(()=>{
   if(!e&&!n&&p.walk===false)return m.terrainLevel(x,y)
   return m.elevation(x+e,y+n)
  }
- const weight=p=>m&&p.body===0?smooth(3900,1120,p.h):0
+ const weight=p=>m&&p.body===0?smooth(5600,3150,p.h):0
  // Inflate the landscape by the span of the hull, with a gradual
  // approach to slopes. Buildings are handled separately as breakable voxels.
  function clearance(q,ground){
@@ -113,8 +113,15 @@ const alpine=(()=>{
       float w=(1.-smoothstep(410.,1100.,dist))*smoothstep(29.,46.,world.z)*(1.-smoothstep(1200.,1800.,max(abs(world.x+3600.),abs(world.y))));
       col=col*(1.+w*layer)+vec3(.125,.047,.008)*w;
      }
-     vec3 stone=texture(rock,(world.xy+.5)/8192.).rgb;
-     col=mix(col,mix(stone,haze,fog),smoothstep(145.,340.,world.z)*.89*(1.-smoothstep(1730.,1800.,max(abs(world.x),abs(world.y)))));
+     vec3 stone=texture(rock,(world.xy+2.)/8192.).rgb;
+     float zone=max(abs(world.x),abs(world.y));
+     float wild=max(smoothstep(1840.,2290.,abs(world.x-7200.)),smoothstep(1830.,2210.,abs(world.y)));
+     float zoneMix=max(1.-smoothstep(1220.,1800.,zone),min(wild,smoothstep(5400.,5950.,zone)));
+     float rockWeight=smoothstep(210.,455.,world.z)*(.42+.46*smoothstep(8.,88.,dist))*zoneMix;
+     col*=1.+smoothstep(85.,180.,world.z)*zoneMix*(1.-rockWeight)*.38*(dot(stone,vec3(.607))-.79);
+     col=mix(col,mix(stone,haze,fog),rockWeight);
+     float grain=texture(grass,world.xy/1970.).r+.51*texture(grass,world.xy/5760.).r-.65;
+     col*=1.+.37*grain*smoothstep(65.,225.,dist)*(1.-smoothstep(1800.,6200.,dist));
      float detail=texture(grass,world.xy*(107./1024.)).r-.43;
      col*=1.+detail*.92*(1.-smoothstep(7.,76.,dist));
      }
@@ -223,7 +230,7 @@ const alpine=(()=>{
    gl.uniformMatrix3fv(axes,false,p.basis.flat())
    gl.uniform3f(camera,x,y,config[123])
    gl.uniform1f(rain,p.weather[1])
-   const day=config[174],dusk=config[179]
+   const day=config[174]+.42*config[245],dusk=config[179]
    gl.uniform2f(slope,config[209],config[210])
    gl.uniform3f(ambient,.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk)
    gl.uniform3f(held,config[180],0,0)
@@ -281,6 +288,7 @@ const alpine=(()=>{
   m=bundle.m;nHull=bundle.nHull
   config=new Float32Array(m.memory.buffer,m.config(),256)
   companions.attach(m)
+  if(typeof trail!=='undefined')trail.attach(m,config)
   if(typeof fieldcraft!=='undefined')fieldcraft.attach(m,config)
   forge.attach(m)
   earthBoot.show(97,'Starting the renderer','Preparing the first view')
@@ -299,6 +307,7 @@ const alpine=(()=>{
  function present(p,alpha){
   if(!alpha){
    if(typeof fieldcraft!=='undefined')fieldcraft.hide()
+   if(typeof trail!=='undefined')trail.hide()
    sampleAt=0;screen.hidden=true;return
   }
   const mobile=earthBoot.state.mobile
@@ -328,6 +337,9 @@ const alpine=(()=>{
   previous=p
   config[144]=earthBoot.state.level
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
+  const dx=x-config[0],dy=y-config[1]
+  config[243]=+(config[241]!==Math.fround(dx)||config[242]!==Math.fround(dy))
+  config[241]=dx;config[242]=dy
   config[20]=+!!(p.walk||Number.isFinite(p.anchor));config[21]=height(p);config[22]=p.clearance??p.h
   if(!p.walk&&!firstPerson){
    const pose=hullPose(p,w/h)
@@ -348,19 +360,24 @@ const alpine=(()=>{
   indoors=!!m.covered(x,y,config[21]+p.h)
   // Record the origin and direction once. Turning or walking cannot drag
   // an active funnel or dust front around the horizon.
-  const auto=p.time%440
-  const climate=s.climate||((auto>160&&auto<201)?5:(auto>322&&auto<375)?6:0)
+  const climate=stormKind(s),grade=stormLevel(s,climate),force=(grade-1)*.25
+  config[244]=grade;config[245]=p.weather[3]
+  const wt=weatherTime(s)
+  config[246]=Math.floor((wt+3.03)/flashPeriod(s))
+  config[251]=sharedWeather?wt:0
   severe=climate===5||climate===6
   if(!s.storm||s.storm.kind!==climate){
-   const dir=p.yaw
-   s.storm={kind:climate,start:p.time,dir,x,y}
+   const dir=sharedWeather?.dir??p.yaw
+   s.storm={kind:climate,start:wt,dir,x:sharedWeather?.x??x,y:sharedWeather?.y??y,wall:174,last:wt}
   }
-  const cell=s.storm,age=p.time-cell.start
+  const cell=s.storm,age=sharedWeather?(s.climate?wt:Math.max(0,wt%440-(climate===6?322:160))):wt-cell.start
   const range=climate===6?97+26*Math.sin(age*.078):0
   const shiftSide=climate===6?36*Math.sin(age*.14):0
-  const wall=174-(age%56)*7.1
+  cell.wall-=(wt-cell.last)*(4+7*force);cell.last=wt
+  if(cell.wall< -310)cell.wall=295
+  const wall=sharedWeather?174-((age*(4+7*force))%484):cell.wall
   config.set([climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
-  if(climate===6)config[4]=Math.max(.64,config[4])
+  if(climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(s.climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(Date.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0
@@ -371,6 +388,7 @@ const alpine=(()=>{
   config.set([1,...sun,smooth(-.155,.235,sun[2]),(p.solar.days%1)*TAU,...lamp,1-smooth(0,.225,Math.abs(sun[2]))],170)
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   companions.prepare(p,config,companionsNearby)
+  if(typeof trail!=='undefined')trail.frame(p,x,y)
   let bits
   if(renderer){
    let rendered=false

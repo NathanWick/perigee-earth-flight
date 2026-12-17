@@ -35,6 +35,25 @@ export async function sync(req,db,now=Date.now()){
   sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(herd.length?[...state,pets,herd]:pets.length?[...state,pets]:state)),
   sql('SELECT pilot,stamp,state FROM pilots WHERE room=? AND stamp>? ORDER BY stamp DESC LIMIT 12',room,now-7500)
  ]
+ // Keep clock and forecast independent. A weather edit must never
+ // rewind a friend's clock. Room seeds cannot overwrite a live room.
+ let conditions=-1
+ if(msg.environment){
+  const e=msg.environment
+  if(!Array.isArray(e.clock)||e.clock.length!==3||!Array.isArray(e.sky)||e.sky.length!==5)return response({},400)
+  const [utc,speed,live]=e.clock,[kind,level,x,y,bearing]=e.sky
+  if(!Number.isFinite(utc)||utc<Date.UTC(1900,0,1)||utc>=Date.UTC(2101,0,1)||![0,1,60,600,3600].includes(speed)||typeof live!=='boolean'||
+     !Number.isInteger(kind)||kind<0||kind>7||!Number.isInteger(level)||level<1||level>5||
+     ![x,y,bearing].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>30000000||Math.abs(bearing)>10)return response({},400)
+  // One namespaced row per setting, using the existing room snapshot store.
+  // Refresh the expiry timestamp, retaining the original reference instant.
+  for(const k of ['clock','sky']){
+   const v=k==='clock'&&live?[now,1,true]:e[k]
+   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment',k,now,JSON.stringify([...v,now]),e[k+'Edit']===true?1:0,now-60000))
+  }
+  conditions=actions.length
+  actions.push(sql('SELECT pilot,state FROM pilots WHERE room=?',room+':environment'))
+ }
  if(seen)actions.push(sql('INSERT INTO surveys(room,sightings,stamp) VALUES(?,?,?) ON CONFLICT(room) DO UPDATE SET sightings=surveys.sightings|excluded.sightings,stamp=excluded.stamp',room,seen,now))
  actions.push(sql('SELECT sightings FROM surveys WHERE room=? AND stamp>?',room,now-86400000))
  const baseSurvey=actions.length-1
@@ -69,6 +88,7 @@ export async function sync(req,db,now=Date.now()){
  }
  const result=await db.batch(actions)
  const patch={}
+ if(conditions>=0)patch.environment=Object.fromEntries(result[conditions].results.map(v=>[v.pilot,JSON.parse(v.state)]))
  if(after!==undefined){
   const events=result[survey+1+edits.length].results
   patch.edits=events.map(e=>JSON.parse(e.op));patch.cursor=events.at(-1)?.seq??after

@@ -161,9 +161,10 @@ void fires(){
  }
 }
 void hands(){
- if(!params[128]||(!params[180]&&!params[182]))return;
+ if(!params[128]||(!params[180]&&!params[182]&&!params[248]))return;
+ LocalRig tile;modelTail=cameraTail;
  auto at=[](float a,float b,float depth){
-  return eye+front*depth+right*(a*depth*mn(aspect,.96f))+up*(b*depth*viewScale);
+  return (eye-modelTile)+front*depth+right*(a*depth*mn(aspect,.96f))+up*(b*depth*viewScale);
  };
  float bob=.014f*sin1(T*2)+.026f*sat(params[129]*.28f)*sin1(T*9);
  space(eye,0,1,0);
@@ -183,7 +184,28 @@ void hands(){
   glove(g,at(-.76f,-1.46f,.29f));
   flame(p,.16f,0);
  }
- if(params[182]){
+ if(params[248]==2){
+  float t=params[249],sweep=sm(.14f,.54f,t)*(1-sm(.54f,1,t)),wind=sm(0,.16f,t)*(1-sm(.16f,.36f,t));
+  V g=at(.49f+.14f*wind-.63f*sweep,-.82f+bob+.51f*sweep,.51f+.19f*sweep);
+  V tip=at(.73f+.27f*wind-1.55f*sweep,.54f+bob+.36f*wind-.48f*sweep,1.14f);
+  V u=norm(tip-g),side=norm(cross(u,front)),v=norm(cross(u,side));
+  V base=g+u*.145f,neck=mix(base,tip,.76f),gold=rgb(0xecac48);
+  rod(g-u*.15f,base,.024f,.025f,rgb(0x392837),8);
+  rod(base-side*.124f,base+side*.124f,.021f,.021f,gold,6);
+  oval(g-u*.145f,{.036f,.036f,.036f},gold,6);
+  for(int j=-1;j<=1;j+=2)for(int k=-1;k<=1;k+=2){
+   V a=base+side*(.043f*j),b=neck+side*(.031f*j),c=base+v*(.017f*k),d=neck+v*(.012f*k);
+   U color=pack(rgb(j<0?0x71a1bd:0xe0f8ff));
+   face(a,b,c,color);face(b,d,c,color);face(d,b,tip,color);
+  }
+  rod(base+v*.018f,neck+v*.014f,.005f,.002f,rgb(0x6afff4),5);
+  glove(g,at(.72f-.63f*sweep,-1.3f,.35f));
+ }else if(params[248]==3){
+  V p=at(.61f,-.65f+bob,.55f);
+  oval(p,{.098f,.076f,.123f},rgb(params[250]?0x45cedf:0x889cab),9);
+  rod(p+up*.085f,p+up*.15f,.053f,.039f,rgb(0xbb833c),8);
+  glove(p-up*.062f,at(.76f,-1.42f,.39f));
+ }else if(params[182]){
   float t=params[181],lift=sm(0,.27f,t)*(1-sm(.27f,.48f,t)),chop=sm(.28f,.49f,t)*(1-sm(.49f,.99f,t));
   V g=at(.56f-.29f*chop,-.87f+bob+.19f*lift,.46f+.21f*chop);
   V p=at(.67f+.1f*lift-.54f*chop,.07f+.5f*lift-.46f*chop+bob,.73f+.28f*chop);
@@ -205,5 +227,6 @@ void hands(){
   block(.129f,.155f,.081f,.083f,rgb(0xe4eff0));
   glove(g,at(.78f,-1.47f,.31f));
  }
+ modelTail={};
 }
 }

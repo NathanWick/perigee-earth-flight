@@ -156,7 +156,18 @@ float fog(float d){float q=d*(.000237f+.0005f*wet+dustDensity);return 1-(1-sm(36
 V light(V color,float k){
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
 }
-V toCam(V v){V delta=v-eye;return {dot(delta,right),dot(delta,up),dot(delta,front)};}
+V projectRay(V d){return {dot(d,right),dot(d,up),dot(d,front)};}
+V cameraTail;
+V toCam(V v){return projectRay((v-eye)-cameraTail);}
+// Build small parts in metres relative to the local camera tile. At the
+// opposite side of Earth a float world coordinate can be two metres wide.
+V modelTile,modelTail;
+struct LocalRig {
+ V oldTile=modelTile;
+ LocalRig(){modelTile={X,Y,0};}
+ ~LocalRig(){modelTile=oldTile;}
+};
+V modelCam(V v){return projectRay((v-(eye-modelTile))+(modelTail-cameraTail));}
 bool visible(V p,float r){
  V v=toCam(p);return v.z>-r&&ab(v.x)<v.z*aspect+2*r&&ab(v.y)<v.z*viewScale+2*r;
 }
@@ -186,7 +197,7 @@ void tri(V a,V b,V c,U x,U y,U z){
 }
 #include "sun.h"
 #include "grove.h"
-void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c);return;}tri(toCam(a),toCam(b),toCam(c),color,color,color);}
+void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;};
 int N=36;
 Grid grid[73][73];
@@ -264,7 +275,9 @@ Surface colorAt(float x,float y,float z,float canopy){
 void groundFace(Grid a,Grid b,Grid c){
  V n=norm(cross(b.local-a.local,c.local-a.local));
  if(n.z<0)n=n*(-1);
- float shade=1+sm(7200,3000,a.p.z)*sm(.015f,.45f,1-n.z)*(.29f*dot(n,sun)-.1f);
+ // Vertex normals and the baked slope map carry the distant lighting.
+ // Fade out flat face shading before the large LOD triangles become visible.
+ float shade=1+sm(410,65,a.p.z)*sm(.015f,.45f,1-n.z)*(.22f*dot(n,sun)-.08f);
  auto tint=[&](V col){return pack(col*shade);};
  tri(a.p,b.p,c.p,tint(a.col),tint(b.col),tint(c.col));
 }
@@ -339,7 +352,7 @@ int crowdLOD=0;
 void space(V p,float heading,float k,float d){
  float a=cos1(heading),b=sin1(heading);
  axisX={k*a,k*b,0};axisY={-k*b,k*a,0};axisZ={0,0,k};
- origin=p;fade=fog(d);detail=sm(74,12,d);
+ origin=p-modelTile;fade=fog(d);detail=sm(74,12,d);
 }
 V pos(float a,float b,float z){return origin+axisX*a+axisY*b+axisZ*z;}
 U tint(V col,float l){return pack(mix(light(col,l),haze,fade));}
@@ -383,11 +396,12 @@ void oval(V a,V size,V col,int n=7){
 // An overhead block is never the floor for a hoof or a shadow. Resolve
 // against the body's own support plane and cap leg reach at discontinuities.
 float supportAt(float x,float y,float z,float reach){
- float floor=footing(x,y,z+reach);
+ float floor=footing(x+modelTile.x,y+modelTile.y,z+reach);
  return mx(z-reach,mn(z+reach,floor));
 }
 void contact(float x,float y,float w,float len,float d,float z,V col){
  if(shadowPass||d>92||h>45)return;
+ x-=modelTile.x;y-=modelTile.y;
  V c={x,y,z+.034f};
  float reach=mn(.38f,.065f+w*.28f);
  V a={x+w,y,supportAt(x+w,y,z,reach)+.025f};
@@ -650,7 +664,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   U key=encounter::identity(id);
   walk=&gaitModel::step(key,x,y,k,heading);heading=walk->yaw;
  }
- space({x,y,z},heading,k,d);
+ LocalRig tile;space({x,y,z},heading,k,d);
  if(d>42||(params[144]==2&&d>25)){
   float back=deer||horse?.96f:.69f;
   oval(pos(0,0,back),{.62f,.255f,bison?.358f:.29f},fur,4);
@@ -761,7 +775,7 @@ void dolphin(float x,float y,float a,float t,U id){
  V p={x,y,bonds::active?bonds::ground(x,y)+.73f+.17f*sin1(t*2):elevation(x,y)+.075f+.38f*sin1(t*2)};
  if(k<.01f||!visible(p,2))return;
  bonds::Capture record(id,12,x,y,k,a);if(record.skip)return;
- space(p,a,k,d);
+ LocalRig tile;space(p,a,k,d);p=origin;
  bonds::band(p,pos(.8f,0,0),.24f*k,k,.68f);
  if(!bonds::active&&d<50)seen|=4096;
  V blue=rgb(0x46758f),light=rgb(0xa7cbd2);
@@ -780,6 +794,7 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "zoo.h"
 #include "companions.h"
 #include "lives.h"
+#include "outposts.h"
 #include "shelters.h"
 #include "nature.h"
 void fauna(){
@@ -798,6 +813,11 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
   if(!params[20])base.z+=sm(60,6,h)*(elevation(base.x,base.y)-elevation(X,Y));
  }
  fade=chase?0:mix(fog(d),1,sm(1150,1600,d));if(!chase)contact(x,y,4.4f,2.3f,d,z-1.8f,rgb(0x35331d));
+ // Apply tiny hull offsets only after removing the camera position.
+ if(!shadowPass){
+  if(chase)base=right*params[100]+up*params[101]+front*params[102];
+  else base={params[17],params[18],base.z-eye.z};
+ }
  for(int i=0;i+2<nHull;i+=3){
   float extend=chase&&craft[i].gear?sm(136,35,params[22]):1;
   if(extend==0)continue;
@@ -806,11 +826,11 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
    Hull &v=craft[i+j];
    V p=base+(r*(v.x*mix(.72f,1,extend))+f*v.y+u*(v.z*extend))*(.00025f*sm(1600,1300,d));
    V n=(r*v.nx+f*v.ny+u*v.nz)*(1/127.f);
-   pts[j]=shadowPass?p:toCam(p);
+   pts[j]=shadowPass?p:projectRay(p);
    float k=sat(dot(n,sun)*.65f+.34f+n.z*.27f);
    V col=V{float(v.r),float(v.g),float(v.b)};
    if(v.b>v.r&&v.a>0)col=mix(V{14,64,86},V{114,238,255},chase?sm(0,6,params[22]):0);
-   col=light(col,k)+V{31,50,74}*sq(1-ab(dot(n,norm(eye-p))));
+   col=light(col,k)+V{31,50,74}*sq(1-ab(dot(n,norm(shadowPass?eye-p:p))));
    colors[j]=pack(mix(col,haze,fade));
   }
   if(shadowPass){castFace(pts[0],pts[1],pts[2]);continue;}
@@ -859,7 +879,8 @@ V skyAt(float x,float y){
  float alpha=sm(.48f,.66f,density)*sm(.02f,.27f,t);
  sky=mix(sky,mix(rgb(0xfffdf1),rgb(0x9bb3c7),sm(.6f,.88f,density)),alpha);
  sky=sky+V{164,98,38}*glow+V{255,222,155}*sq(sq(sq(glow)));
- sky=mix(sky,rgb(0x627386),wet*.86f);
+ sky=mix(sky,mix(rgb(0x8593a1),rgb(0x27384e),sm(.39f,.86f,density)),wet*.84f);
+ sky=sky+V{79,98,125}*weather::pulse();
  if(params[134]==5)sky=mix(sky,rgb(0xe5aa73),.35f+.58f*weather::dust());
  if(params[170]){
   V night=mix(rgb(0x283b63),rgb(0x060d27),sm(.04f,.82f,t));
@@ -1007,13 +1028,24 @@ void raster(int start,int end){
        float w=sm(1100,410,dist)*sm(29,46,loc.z)*sm(1800,1200,mx(ab(loc.x+3600),ab(loc.y)));
        paint=paint*(1+w*layer)+V{32,12,2}*w;
       }
-      if(loc.z>145&&mx(ab(loc.x),ab(loc.y))<1800){
+      float zone=mx(ab(loc.x),ab(loc.y));
+      float wild=mx(sm(1840,2290,mn(ab(loc.x-7200),ab(loc.x)+5400)),sm(1830,2210,ab(loc.y)));
+      wild=mn(wild,sm(5400,5950,zone));
+      float textureZone=mx(1-sm(1220,1800,zone),wild);
+      if(loc.z>85&&textureZone>0){
        float u=loc.x*.25f,v=loc.y*.25f;
        int i=fl(u),j=fl(v);
        auto tex=[](int i,int j){return unpack(stone[(i&2047)+((j&2047)<<11)]);};
        V detail=mix(mix(tex(i,j),tex(i+1,j),u-i),mix(tex(i,j+1),tex(i+1,j+1),u-i),v-j);
-       float f=sm(145,340,loc.z)*(.48f+.41f*sm(8,88,dist));
+       float f=sm(210,455,loc.z)*(.42f+.46f*sm(8,88,dist))*textureZone;
+       float relief=(detail.x+detail.y+detail.z)/420.f;
+       paint=paint*(1+sm(85,180,loc.z)*textureZone*(1-f)*.38f*(relief-.79f));
        paint=mix(paint,mix(detail,haze,fog(dist)),f);
+      }
+      if(dist>65&&dist<6200){
+       // World-anchored fine albedo between the trees and the aerial map.
+       float grain=noise(loc.x*.12f,loc.y*.12f)+.51f*noise(loc.x*.032f,loc.y*.032f)-.755f;
+       paint=paint*(1+.23f*grain*sm(65,225,dist)*sm(6200,1800,dist));
       }
       if(dist<76){
       int ix=fl(loc.x*107),iy=fl(loc.y*107);
@@ -1043,6 +1075,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
  X=params[0];Y=params[1];h=params[2];T=params[3];wet=params[4];cloud=params[5];
  Z=(params[20]?params[21]:elevation(X,Y))+h;
+ cameraTail={params[241],params[242],0};
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  grove::daylight=params[170]?params[174]:1;
@@ -1057,14 +1090,14 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   }
   params[209]=sun.x/sun.z;params[210]=sun.y/sun.z;
  }
- haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet);
+ haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet)+V{48,60,76}*weather::pulse();
  if(params[170])haze=mix(rgb(0x30405d),haze,grove::daylight)+V{131,49,8}*grove::dusk;
  dustDensity=.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),.42f+.56f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
- bool skip=gpu&&!changedLight&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
+ bool skip=gpu&&params[245]<.01f&&!changedLight&&!params[243]&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
  if(skip)for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&pose[i]!=params[i])skip=false;
- bool reuse=profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
+ bool reuse=params[245]<.01f&&!params[243]&&profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
  // When hovering, redraw only dynamic objects if the camera, ship and gear
  // are stationary. Voxel edits invalidate stored even at the same pose.
@@ -1099,8 +1132,9 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   }
  }
  memset(zoo::logbook,0,sizeof zoo::logbook);
- bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
+ bonds::nWild=0;bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
  if(h<210){bonds::draw();afterPets=count;fauna();}else afterPets=count;
+ if(params[247])outposts::render();
  explorers();rubble();weather::render();winter::flurry();
  if(params[170]){grove::action();grove::fires();if(count<CAP-6000)grove::hands();}
  if(!gpu){

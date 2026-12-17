@@ -158,6 +158,7 @@ const fieldcraft=(()=>{
  function backpack(){
   if(!eligible()||panel)return
   menu(true);$('menu').close()
+  if(typeof trail!=='undefined')trail.refresh()
   $('woodTotal').textContent=logs
   $('makeText').textContent=near?'Put out campfire':'Build campfire · 3 logs'
   $('makeFire').disabled=!near&&(!spot||logs<3)
@@ -275,5 +276,5 @@ const fieldcraft=(()=>{
    if(e.code==='KeyT'||e.code==='KeyV')key(e.code)
   }
  },true)
- return {attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
+ return {get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
 })()

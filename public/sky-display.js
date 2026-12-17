@@ -81,7 +81,7 @@ const starChart=(()=>{
   field.value=new Date(skyTime.utc).toISOString().slice(0,16)
   rate.value=String(skyTime.speed);$('drawFigures').checked=skyTime.figures
   $('skyObserver').textContent=(s.lat/RAD).toFixed(3)+'°, '+(s.lon/RAD).toFixed(3)+'°  ·  '+(s.h/1000).toFixed(1)+' km above '+titleOf(s.body)
-  $('skyStatus').textContent=!skyTime.available?'Astronomy unavailable. Approximate sky only.':s.body===0?'Earth orbit uses the camera position and UTC. The clock setting applies to your view.':'The real star chart is available in Earth orbit. Other worlds use simulated skies.'
+  $('skyStatus').textContent=room?'The date and clock speed apply to everyone in your crew. Constellation lines are personal.':!skyTime.available?'Astronomy unavailable. Approximate sky only.':s.body===0?'Earth orbit uses the camera position and UTC. The clock setting applies to your view.':'The real star chart is available in Earth orbit. Other worlds use simulated skies.'
   dialog.showModal()
  }
  const close=()=>{dialog.close();menu(false)}
