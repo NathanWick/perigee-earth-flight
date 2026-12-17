@@ -168,7 +168,10 @@ struct LocalRig {
  ~LocalRig(){modelTile=oldTile;}
 };
 V modelCam(V v){return projectRay((v-(eye-modelTile))+(modelTail-cameraTail));}
+float guard=0;
+bool quick=false,compact=false;
 bool visible(V p,float r){
+ r+=guard;
  V v=toCam(p);return v.z>-r&&ab(v.x)<v.z*aspect+2*r&&ab(v.y)<v.z*viewScale+2*r;
 }
 void emit(V a,V b,V c,U x,U y,U z){
@@ -176,6 +179,16 @@ void emit(V a,V b,V c,U x,U y,U z){
  verts[count++]={a,x};verts[count++]={b,y};verts[count++]={c,z};
 }
 void tri(V a,V b,V c,U x,U y,U z){
+ if(guard>0){
+  // Defer near clipping to WebGL. Geometry currently just behind the
+  // eye can enter the view before this batch next needs to be rebuilt.
+  float farZ=mx(a.z,mx(b.z,c.z))+guard;
+  if(farZ<0)return;
+  float w=farZ*aspect+guard,v=farZ*viewScale+guard;
+  if(mn(a.x,mn(b.x,c.x))>w||mx(a.x,mx(b.x,c.x))< -w||
+     mn(a.y,mn(b.y,c.y))>v||mx(a.y,mx(b.y,c.y))< -v)return;
+  emit(a,b,c,x,y,z);return;
+ }
  if(mx(a.z,mx(b.z,c.z))<.055f)return;
  if(mn(a.z,mn(b.z,c.z))<.055f){
   V pts[3]={a,b,c},out[5];U col[3]={x,y,z},dst[5];int n=0;
@@ -307,7 +320,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  return v;
 }
 void terrain(){
- N=params[144]==2?24:params[144]==1?36:30;
+ N=quick?18:params[144]==2?24:params[144]==1?36:30;
  float step=.5f,px=0,py=0;
  for(int level=0;level<11;level++,step*=2){
   float cx=fl(X/(step*2))*step*2,cy=fl(Y/(step*2))*step*2;
@@ -418,6 +431,7 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
   face(c,a,b,dark);a=b;
  }
 }
+namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 #include "bonds.h"
 #include "winter.h"
 #include "christmas.h"
@@ -431,7 +445,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  if(!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
  if(modified(fl(x),fl(y)))return;
- if(!shadowPass&&d<610)z=groundAt(x,y);
+ if(!shadowPass&&(d<610||(compact&&z>42)))z=groundAt(x,y);
  if(shadowPass)d=15;
  Habitat b=habitat(x,y);
  if(b.kind&&b.kind!=4&&b.w>rand1(id+72)){canopy(b.kind,x,y,z,ht,d,id);return;}
@@ -439,7 +453,9 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
  float outer=sm(2240,1470,d)*sm(1780,710,h);
- float outerScale=outer*mx(sm(225,423,d),sm(80,360,h));
+ // Let the same silhouette take over before branchlets become subpixel.
+ float from=quick?76:compact?142:225,to=quick?155:compact?260:423;
+ float outerScale=outer*mx(sm(from,to,d),sm(80,360,h));
  if(outerScale>.001f){
   float w=ht*.181f*outerScale;
   V top={x,y,z+ht*.92f*outerScale},base={x,y,z-ht*.19f};
@@ -450,8 +466,10 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
   face(top,base+east,base+north,one);face(top,base+north,base-east,two);
   face(top,base-east,base-north,two);face(top,base-north,base+east,one);
  }
- if(d>=585||h>=570)return;
- float far=sm(585,290,d)*sm(570,195,h),canopy=sm(204,54,d),close=sm(105,30,d);
+ float end=quick?192:compact?300:585;
+ if(d>=end||h>=570)return;
+ float far=sm(end,quick?93:compact?168:290,d)*sm(570,195,h);
+ float canopy=sm(quick?110:204,54,d),close=sm(quick?64:105,30,d);
  float trunk=ht*.017f*far;
  fade=mix(fog(d),.25f,1-far);
  V bark=rgb(0x70432a);
@@ -470,7 +488,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
   float bottom=(.175f+.696f*ratio)*ht;
   float span=ht*(.199f-.158f*ratio)*(.91f+.22f*rand1(id+tier))*growth*far;
   V peak={x,y,z+bottom+ht*mn(1-bottom/ht,.285f-ratio*.102f)};
-  int sides=5;
+  int sides=quick&&d>45?3:compact&&d>112?4:5;
   V first={},prev={},edge={};
   V under={x,y,z+bottom+ht*.026f};
   for(int i=0;i<=sides*2;i++){
@@ -596,17 +614,22 @@ void flora(){
   w*=1-winterCover(x,y);
   if(w<.001f)continue;
   float len=w*(.09f+.36f*rand1(id+3))*(.42f+noise(x*.58f,y*.58f));
-  float sway=.15f*sin1(T*2.1f+.37f*x+y*.64f);
+  float sway=guard?0:.15f*sin1(T*2.1f+.37f*x+y*.64f);
   V tint1=mix(rgb(0x436021),rgb(0xbec24b),rand1(id+9));
   if(hb.kind==3||hb.kind==5||hb.kind==6)tint1=mix(rgb(0x97742e),rgb(0xf3cc66),rand1(id+9));
   if(hb.kind==2&&stream(hb)<3)len*=3;
-  for(int k=0;k<10;k++){
+  int blades=quick?4:compact&&d2>130?6:10;
+  for(int k=0;k<blades;k++){
    float a=id%100+2.4f*k,u=cos1(a),v=sin1(a);
    V p={x+.115f*u,y+.115f*v,z-.045f};
    float l=len*(.45f+.64f*rand1(id+11+k)),w0=.019f*w;
    V top=p+V{l*(.35f*u+sway),l*.33f*v,l};
    V edge={-v*w0,u*w0,0};
-   tri(toCam(p+edge),toCam(p-edge),toCam(top),pack(tint1*.62f),pack(tint1*.64f),pack(tint1*1.34f));
+   U tip=pack(tint1*1.34f);
+   // Store tip length in the otherwise opaque grass attribute so the
+   // vertex shader can bend each blade continuously between refreshes.
+   if(guard)tip=(tip&0xffffff)|(U(mn(254,l*120))<<24);
+   tri(toCam(p+edge),toCam(p-edge),toCam(top),pack(tint1*.62f),pack(tint1*.64f),tip);
   }
   if(rand1(id+122)<.23f&&d2<232){
    float a=sm(232,83,d2)*w;
@@ -810,6 +833,10 @@ void fauna(){
 void spaceship(float x,float y,float z,float a,bool chase=false){
  float d=root(sq(x-X)+sq(y-Y));
  if(d>1600||(!shadowPass&&!visible({x,y,z},12)))return;
+ if(quick&&!shadowPass&&!chase){
+  V p=toCam({x,y,z});
+  if(p.z< -10||ab(p.x)>p.z*aspect+10*root(1+aspect*aspect)||ab(p.y)>p.z*viewScale+10*root(1+viewScale*viewScale))return;
+ }
  V r=norm({cos1(a),-sin1(a),0}),f={-r.y,r.x,0},u={0,0,1};
  V base={x,y,z+.056f};
  if(chase){
@@ -824,7 +851,30 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
   if(chase)base=right*params[100]+up*params[101]+front*params[102];
   else base={params[17],params[18],base.z-eye.z};
  }
+ // In software, reuse the lighting of the parked hull across small
+ // viewpoint changes. Reproject its original vertices on every step.
+ static Vert body[140000];
+ static int bodyCount;
+ static V lastEye,lastLight;
+ static float lastHeading,lastWet;
+ bool parked=quick&&!gpu&&!chase&&!shadowPass;
+ if(parked&&bodyCount==nHull&&lastHeading==a&&ab(lastWet-wet)<.05f&&
+    dot(lastLight-sun,lastLight-sun)<.0001f&&dot(lastEye-base,lastEye-base)<9){
+  for(int i=0;i+2<nHull;i+=3){
+   auto p=body+i;
+   tri(projectRay(base+p[0].p),projectRay(base+p[1].p),projectRay(base+p[2].p),p[0].c,p[1].c,p[2].c);
+  }
+  return;
+ }
+ if(parked){bodyCount=nHull;lastEye=base;lastHeading=a;lastLight=sun;lastWet=wet;}
  for(int i=0;i+2<nHull;i+=3){
+  if(shadowPass&&!chase){
+   auto vertex=[&](int k){
+    auto &v=craft[k];
+    return base+(r*v.x+f*v.y+u*v.z)*.00025f;
+   };
+   castFace(vertex(i),vertex(i+1),vertex(i+2));continue;
+  }
   float extend=chase&&craft[i].gear?sm(136,35,params[22]):1;
   if(extend==0)continue;
   V pts[3];U colors[3];
@@ -838,6 +888,7 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
    if(v.b>v.r&&v.a>0)col=mix(V{14,64,86},V{114,238,255},chase?sm(0,6,params[22]):0);
    col=light(col,k)+V{31,50,74}*sq(1-ab(dot(n,norm(shadowPass?eye-p:p))));
    colors[j]=pack(mix(col,haze,fade));
+   if(parked)body[i+j]={p-base,colors[j]};
   }
   if(shadowPass){castFace(pts[0],pts[1],pts[2]);continue;}
   tri(pts[0],pts[1],pts[2],colors[0],colors[1],colors[2]);
@@ -889,6 +940,7 @@ void explorers(){
 }
 V skyAt(float x,float y){
  V d=norm(front+right*x+up*y);
+ if(d.z<-.041f)return haze;
  float t=mx(.005f,d.z),day=sat(dot(d,grove::star)),glow=sq(sq(sq(day)));
  V sky=mix(rgb(0xf5fbff),rgb(0x1876c0),sm(-.12f,.65f,t));
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
@@ -950,7 +1002,7 @@ void nightSky(){
  }
 }
 void sky(){
- int nx=126,ny=78;
+ int nx=quick?68:compact?98:126,ny=quick?42:compact?60:78;
  Grid row[141]={},prev={};
  for(int j=0;j<=ny;j++){
   Grid old={};
@@ -1069,7 +1121,7 @@ void raster(int start,int end){
        paint=paint*(1+sm(85,180,loc.z)*textureZone*(1-f)*.38f*(relief-.79f));
        paint=mix(paint,mix(detail,haze,fog(dist)),f);
       }
-      if(dist>65&&dist<6200){
+      if(!quick&&dist>65&&dist<6200){
        // World-anchored fine albedo between the trees and the aerial map.
        float grain=noise(loc.x*.12f,loc.y*.12f)+.51f*noise(loc.x*.032f,loc.y*.032f)-.755f;
        paint=paint*(1+.23f*grain*sm(65,225,dist)*sm(6200,1800,dist));
@@ -1093,6 +1145,7 @@ void raster(int start,int end){
   }
  }
 }
+#include "surface.h"
 float key[22],cachedPose[13];
 int savedPart,staticEnd,afterPets;
 API(herdEnd) int herdEnd(){return afterPets;}
@@ -1100,6 +1153,9 @@ API(reused) int reused(){return savedPart;}
 API(stillEnd) int stillEnd(){return staticEnd;}
 API(render) int render(int width,int height,int hardware,int hullCount){
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
+ bool stream=hardware==2&&params[128]&&params[16]!=2&&params[2]<210;
+ compact=(stream||(!gpu&&params[128]))&&params[144]!=1;
+ quick=compact&&(params[144]==2||params[129]>55||!gpu);
  X=params[0];Y=params[1];h=params[2];T=params[3];wet=params[4];cloud=params[5];
  Z=(params[20]?params[21]:elevation(X,Y))+h;
  cameraTail={params[241],params[242],0};
@@ -1119,7 +1175,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   }
   params[209]=sun.x/sun.z;params[210]=sun.y/sun.z;
  }
- haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet)+V{48,60,76}*weather::pulse();
+ haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet)+V{48,60,76}*(stream?0:weather::pulse());
  if(params[170])haze=mix(rgb(0x30405d),haze,grove::daylight)+V{131,49,8}*grove::dusk;
  dustDensity=.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),.42f+.56f*weather::dust());
@@ -1135,6 +1191,12 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   for(int i=0;i<12;i++)if(cachedPose[i]!=params[100+i])reuse=false;
  }
  savedPart=0;
+ if(stream){
+  batches::draw();staticEnd=batches::dynamicStart;
+  // Do not pass retained ranges to the immediate flight renderer.
+  lastPose=-1e9f;stored=false;
+ }else{
+ batches::invalidate();
  if(skip){count=savedPart=staticEnd;}else if(reuse){
   for(int i=0;i<W*H;i++){image[i]=cached[i];depth[i]=incr[i];}
  }else{
@@ -1149,8 +1211,11 @@ API(render) int render(int width,int height,int hardware,int hullCount){
    memcpy(pose,params,20*sizeof(float));pose[20]=W;pose[21]=H;pose[22]=Z;
   }else rev=0;
   if(!gpu){
-   for(int i=0;i<W*H;i++){depth[i]=0;image[i]=pack(haze);}
-   raster(0,count);
+   U clear=pack(haze);
+   for(int i=0;i<W*H;i++){depth[i]=0;image[i]=clear;}
+   if(quick){
+    raster(landEnd,count);raster(landStart,landEnd);raster(0,landStart);
+   }else raster(0,count);
    for(int i=0;i<W*H;i++){cached[i]=image[i];incr[i]=depth[i];}
    for(int i=0;i<20;i++)key[i]=params[i];key[20]=W;key[21]=H;
    if(params[16]==2){
@@ -1159,6 +1224,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
    }
    count=0;landEnd=blockEnd=0;stored=true;
   }
+ }
  }
  memset(zoo::logbook,0,sizeof zoo::logbook);
  bonds::nPub=0;bonds::nWild=0;bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);

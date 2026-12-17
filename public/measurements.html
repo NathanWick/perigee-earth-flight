@@ -6,6 +6,20 @@
 </style>
 <nav><small>PERIGEE &nbsp; / &nbsp; FLIGHT TESTS</small><a href="./lab.html">Run on this device ↗</a><a href="./">Open game</a></nav>
 <h1>Earth flight test report</h1>
+<h2>On foot · Release 32</h2>
+<p>The surface renderer now keeps unchanged scenery on the GPU. Walking through Pinecrest Green required an average of 0.38 MB of new geometry per frame, down from 6.92 MB. Turning quickly brings more scenery into view and takes more time.</p>
+<section><table><thead><tr><th>Route</th><th>Median CPU time<br>31 → 32</th><th>95th percentile<br>31 → 32</th></tr></thead>
+<tbody>
+<tr><td>Pinecrest · walk</td><td>19.62 → 0.42 ms</td><td>26.09 → 4.91 ms</td></tr>
+<tr><td>Pinecrest · run</td><td>18.48 → 2.06 ms</td><td>22.01 → 5.55 ms</td></tr>
+<tr><td>Pinecrest · turn</td><td>17.18 → 4.41 ms</td><td>21.32 → 9.14 ms</td></tr>
+<tr><td>Pinecrest · super sprint</td><td>12.03 → 6.50 ms</td><td>15.76 → 10.35 ms</td></tr>
+<tr><td>Pinecrest · walk with 300 followers</td><td>21.20 → 1.94 ms</td><td>26.69 → 6.49 ms</td></tr>
+<tr><td>Sungrass · rain with 500 followers</td><td>12.55 → 4.16 ms</td><td>13.82 → 8.64 ms</td></tr>
+</tbody></table></section>
+<p>These times cover CPU preparation in a Node replay with five pets on Balanced, a 1280 × 720 projection, 12 warmup frames and 180 measured frames per route. They exclude uploads, GPU rendering, the HUD and browser scheduling. Allocated WebAssembly memory rose from 115.54 to 117.77 MB.</p>
+<aside><strong>60 FPS remains unverified.</strong> The final 960 × 540 Balanced walking pass in cloud Chrome averaged 1.2 FPS. Median CPU draw time was 1.1 ms, GPU time was 115.4 ms and the browser reported 1,016.4 ms between frames. The large scheduling gaps limit what this run says about a local machine. <a href="./lab.html?quality=2">Test Performance on this device</a> or press F3 in the game for live frame times.</aside>
+<h2>Earlier releases</h2>
 <p>December 15, 2026 · Browser release compared with version 18. The updated renderer spent less CPU time in all four scenes. The toughest result to interpret was a long pause between frames at Pinecrest. Neither the surface draw call nor the GPU timer accounts for the whole gap.</p>
 <h2>Chrome surface replays</h2>
 <p>Each cell shows <strong>version 18 → Balanced rerun</strong>. Times are in milliseconds. The first run on the final build is included below to show variability. The same cloud Chrome environment rendered 960 × 540 in WebGL 2, with five test pets and 300 or 500 temporary followers. Each scene used 8 warm-up frames and 36 measured frames, with the simulation advancing by 1/60 second per frame.</p>

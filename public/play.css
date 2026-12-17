@@ -16,6 +16,7 @@ body #hud #course{top:17px;height:41px;width:min(29vw,310px);opacity:.84}
 #hud #severe.extreme{color:#ffd098;border-color:#ffb36977}
 body #hud #condition{top:96px;left:var(--edge)}
 body #hud #aim{width:58px;top:50%}
+body.walking #hud #aim{width:9px;height:9px}
 body #hud .meter{width:auto;min-width:100px;top:auto;bottom:var(--edge);padding:9px 14px;border:var(--line);border-radius:14px;background:var(--glass)}
 body #hud .left{left:var(--edge)}
 body #hud .right{right:var(--edge)}

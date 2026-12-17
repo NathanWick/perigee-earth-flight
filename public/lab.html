@@ -5,20 +5,20 @@
 *{box-sizing:border-box} body{background:#071322;color:#eaf3ff;margin:clamp(16px,4vw,52px) auto;max-width:900px;padding:0 20px;font:15px/1.5 system-ui} h1{font:32px Space;margin:6px 0} small{letter-spacing:.2em}small,button,a{color:#81eed8} button{padding:8px 16px;border:1px solid;border-radius:12px;background:none;font:inherit;cursor:pointer}canvas{display:block;width:100%;max-width:620px;border-radius:14px}pre{font:14px/1.6 monospace;white-space:pre-wrap;color:#d2f9ef}p{color:#aabbcc}a{float:right}
 </style>
 <a href="./">Back to game</a><small>PERIGEE &nbsp; / &nbsp; ENGINE</small><h1>Surface benchmark</h1>
-<p>Five test pets, fixed camera paths and a clean village. Your save stays untouched. Keep this tab in focus. Times are milliseconds per frame. Smaller is better.</p>
+<p>Five test pets and fixed routes through a clean village and a rainy herd. Your save stays untouched. Keep this tab in focus. FPS uses elapsed browser time. The frame budget for 60 FPS is 16.7 ms.</p>
 <canvas id="preview" hidden style="display:none"></canvas>
 <pre id="run">Preparing terrain…</pre><pre id="result"></pre><button onclick="location.reload()">Run again</button> <button onclick="location.search='?quality=2'">Performance</button> <button onclick="location.search='?quality=0'">Balanced</button> <button onclick="location.search='?quality=1'">High</button>
 <p><a style="float:none" href="./measurements.html">Read the before and after report ↗</a></p><h2>Repeated geometry</h2><pre id="copies">Waiting for the surface tests…</pre>
 <p>This test compares one batched draw with one instanced draw. It repeats one fixed patch and one fixed deer pose. It excludes animation and lighting changes. The draw and read time includes a synchronous pixel read. The byte count covers position buffers only.</p>
-<p>Each pass warms up for 8 frames and samples 36 at a fixed simulation step. Frame intervals include browser scheduling. CPU shows elapsed time in the surface draw call. GPU timing requires a WebGL timer query. Memory readings describe allocated WebAssembly memory and the browser’s JS heap, which can overlap. They exclude driver and texture memory.</p>
+<p>Each pass warms up for 12 frames and samples 120 frames at a fixed simulation step. This benchmark measures the ground renderer without the in-game HUD. Frame intervals include browser scheduling. CPU shows elapsed time in the surface draw call. GPU timing requires a WebGL timer query. Memory readings describe allocated WebAssembly memory and the browser’s JS heap, which can overlap. They exclude driver and texture memory.</p>
 <script>
 const $=id=>document.getElementById(id)||document.createElement('div'),handlers={},canvas=$('preview'),W=960,H=540,joined=false,festive=true,firstPerson=true
 const localStorage={getItem(k){if(k==='perigee.bonds.v1')return JSON.stringify({pets:[0,1,3,5,7].map((t,i)=>[12123+i*42371,t,[1,1.16,.75,1.25,1.5][i],'Test'+i,i])})},setItem(){}}
 let s,stats,qualityLevel=Number(new URLSearchParams(location.search).get('quality'))||0
 const forge={attach(m){m.seedVillage();stats=m},fragments(){return 0}}
 </script>
-<script src="boot.js"></script><script src="physics.js"></script><script src="universe.js"></script><script src="wild.js"></script><script src="ecology.js"></script>
-<script src="alpine.js"></script><script src="reserves.js"></script><script src="herd.js"></script><script src="companions.js"></script>
+<script src="boot.js?v=32"></script><script src="physics.js?v=32"></script><script src="universe.js"></script><script src="wild.js"></script><script src="ecology.js"></script>
+<script src="alpine.js?v=32"></script><script src="reserves.js"></script><script src="herd.js"></script><script src="companions.js?v=32"></script>
 <script src="instance-test.js"></script>
 <script>
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r))
@@ -31,19 +31,20 @@ async function run(){
  const timer=gl?.getExtension('EXT_disjoint_timer_query_webgl2')
  const header=['Balanced','High','Performance'][qualityLevel]+' • '+(gl?'WebGL 2':'Software')+' • '+W+' × '+H+' • '+(performance.now()-start).toFixed(0)+' ms init • '+(stats.memory.buffer.byteLength/1048576).toFixed(1)+' MiB WASM'
  $('result').textContent=header+'\n'
- for(const [area,move,n] of [[0,0,300],[3,0,500],[0,1,300],[3,1,500]]){
+ for(const [area,move,n] of [[0,1,0],[0,2,0],[0,3,0],[0,1,300],[3,1,500]]){
   s=reservePoint(area);s.time=42;s.climate=area?3:1;s.rain=area?.92:0;s.cover=area?.8:0
   herd.set(n,-1)
-  const name=reserves[area][0]+(area?' • rain':'')+(move?' • walk':' • idle')+' • '+n
+  const name=reserves[area][0]+(area?' • rain':'')+' • '+['idle','walk','turn','sprint'][move]+' • '+n+' herd'
   const times=[],cpu=[],gpu=[],queries=[]
   let last=0,valid=true
-  for(let j=-8;j<36;j++){
-   await nextFrame()
-   const now=performance.now()
-   $('run').textContent=name+'    '+Math.max(j+1,0)+' / 36'
+  for(let j=-12;j<120;j++){
+   const now=await nextFrame()
+   if(j%10===0)$('run').textContent=name+'    '+Math.max(j,0)+' / 120'
    if(j>=0)times.push(now-last)
    last=now;s.time+=1/60
-   if(move){s.lat+=.045/R;s.yaw+=.004;s.v=s.north=2.7}
+   if(move===1){s.lat+=.045/R;s.yaw+=.004;s.v=s.north=2.7}
+   if(move===2)s.yaw+=.03
+   if(move===3){s.lat+=9/R;s.v=s.north=540}
    let query
    if(timer){
     if(gl.getParameter(timer.GPU_DISJOINT_EXT))valid=false
@@ -59,7 +60,8 @@ async function run(){
   }
   for(const q of queries)gl.deleteQuery(q)
   const quant=(a,n=.5)=>a.length?a.sort((a,b)=>a-b)[Math.floor(a.length*n)].toFixed(1):'n/a'
-  $('result').textContent+=name+'\nMedian '+quant(times)+'   p95 '+quant(times,.95)+'   CPU '+quant(cpu)+'   GPU '+(valid?quant(gpu):'disjoint')+'   Heap '+(performance.memory?(performance.memory.usedJSHeapSize/1048576).toFixed(1)+' MiB':'n/a')+'\n'
+  const fps=1000*times.length/times.reduce((a,b)=>a+b,0)
+  $('result').textContent+=name+'  ·  '+fps.toFixed(1)+' FPS'+'\nMedian '+quant(times)+'   p95 '+quant(times,.95)+'   CPU '+quant(cpu)+'   GPU '+(valid?quant(gpu):'disjoint')+'   Heap '+(performance.memory?(performance.memory.usedJSHeapSize/1048576).toFixed(1)+' MiB':'n/a')+'\n'
  }
  $('run').textContent='Comparing repeated terrain and deer geometry…'
  if(gl)$('copies').textContent=await compareCopies(stats)

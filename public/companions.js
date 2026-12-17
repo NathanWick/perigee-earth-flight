@@ -154,7 +154,7 @@ const companions=(()=>{
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
    labels.push(r)
   }
-  if(previous&&s.time<previous.time)recallUntil=-1
+  if(previous&&p.time<previous.time)recallUntil=-1
   // Discontinuous travel (including the 620 m/s super sprint). Do not
   // integrate a missed valley as an animal step or slide the pet through it.
   const jump=previous?Math.hypot(x-previous.x,y-previous.y):0
@@ -162,9 +162,9 @@ const companions=(()=>{
   const reset=!previous||previous.player!==s||crossed||(previous.crossed&&jump<1)
   const recovering=crossed||previous?.player===s&&!!previous.crossed&&jump>=1
   if(reset)recallUntil=-1
-  const dt=reset?0:Math.max(0,Math.min(.35,s.time-previous.time))
+  const dt=reset?0:Math.max(0,Math.min(.35,p.time-previous.time))
   // No reaction to mouse movement, speed input, jumping or fast travel.
-  const elapsed=reset?0:s.time-previous.time
+  const elapsed=reset?0:p.time-previous.time
   const contact=nudge&&s.walk&&p.h<2.25&&elapsed>0&&elapsed<=.35&&jump>0&&jump<=elapsed*12+.025
   const dx=contact?x-previous.x:0,dy=contact?y-previous.y:0
   animalMotion.begin(contact?(r,free)=>{
@@ -174,7 +174,7 @@ const companions=(()=>{
    if(mesh.petTrunk(u,v,Math.min(.49,r.scale*.28)))return
    r.x=u;r.y=v
   }:null)
-  previous=s.walk?{player:s,x,y,time:s.time,crossed:recovering}:null
+  previous=s.walk?{player:s,x,y,time:p.time,crossed:recovering}:null
   records.forEach((r,i)=>{
    if(s.walk)follow(r,i,x,y,s,dt,reset)
    push(r,s.walk?-1:-2)

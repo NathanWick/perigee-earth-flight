@@ -32,12 +32,12 @@
   if(state.mobile){
    const pixels=(alpine.accelerated?[700,1000,430]:[240,380,160])[level]
    $('qualityNote').textContent='Mobile · Single display canvas · Up to '+pixels+'k surface pixels. Detail changes apply on resume. Renderer changes apply on reload.'
-  }else $('qualityNote').textContent=alpine.accelerated?['Balanced terrain and up to 1.55 million pixels.','Full terrain density and up to 2.55 million pixels.','Coarser terrain, simpler distant animals and up to 720,000 pixels.'][level]+' Resolution and detail update on resume. Renderer and antialiasing changes apply on reload.':'Software 3D uses a smaller frame for smoother motion. '+(state.switched?'Automatic mode detected slow frames. ':'')+'Renderer changes apply on reload.'
+  }else $('qualityNote').textContent=alpine.accelerated?['Balanced terrain and up to 1.55 million pixels.','Full terrain density and up to 2.55 million pixels.','Coarser terrain, simpler distant animals and up to 720,000 pixels.'][level]+' Balanced and Performance scale the world resolution to limit dropped frames. High keeps fixed detail. Renderer changes apply on reload.':'Software 3D uses a smaller frame for smoother motion. '+(state.switched?'Automatic mode detected slow frames. ':'')+'Renderer changes apply on reload.'
   $('benchmark').href='./lab.html?quality='+level
  }
  function display(){
   const m=state.model
-  fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Last frame sample',$('renderer').textContent],['Recent median / p95',state.pacing||'Measuring…'],['Update & draw (main thread)',state.mainMs?state.mainMs.toFixed(1)+' ms':'Measuring…']])
+  fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Surface resolution',(state.surfaceSize||'—')+(state.level===1?' · fixed':' · adaptive')],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Last frame sample',$('renderer').textContent],['Recent median / p95',state.pacing||'Measuring…'],['Update & draw (main thread)',state.mainMs?state.mainMs.toFixed(1)+' ms':'Measuring…']])
   const stats=alpine.wildlifeStats()
   const names=['Resting','Exploring','Feeding','Going home','Fleeing','Sheltering','Alert','Stalking','Chasing','Regrouping','Investigating','Recovering','Traveling']
   const visible=stats&&s.body===0&&s.h<210&&!s.trip

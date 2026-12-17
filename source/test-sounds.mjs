@@ -18,11 +18,12 @@ class AudioContext{
  createBuffer(n,size){return {getChannelData:()=>new Float32Array(size)}}
  resume(){}
 }
+const physics=read('public/physics.js','utf8')
 const game=Function('AudioContext',`
 let ac,engine,wind,amp,audio=false,paused=false,festive=false
 const s={time:1,stride:0,walk:true,body:0,v:6,skid:7,rain:.5,charge:0,h:0,thrust:0,impactTime:1,impactSpeed:8}
 const alpine={shore:()=>999},$=()=>({setAttribute(){}}),smooth=(a,b,x)=>Math.min(1,Math.max(0,(x-a)/(b-a)))
-`+code.slice(code.indexOf('let currentSound'),code.indexOf('function menu(v,help='))+`
+`+physics.slice(physics.indexOf('let sharedWeather='),physics.indexOf('function advance('))+code.slice(code.indexOf('let currentSound'),code.indexOf('function menu(v,help='))+`
 return {setAudio,trailSound,updateAudio,pause(){paused=true;updateAudio()}}`)(AudioContext)
 game.trailSound('chop')
 assert.equal(started.length,0)

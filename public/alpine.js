@@ -3,6 +3,34 @@
 const alpine=(()=>{
  let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
  let indoors=false,severe=false,sampleAt=0,slowFrames=0,samples=0
+ // Scale just the world, never the HUD, simulation or picking. Use
+ // multiple sustained misses to step down, a longer stable run to step up.
+ // A healthy display locked to 60 Hz must not be treated as overloaded.
+ function resolution(){
+  let last=0,n=0,late=0,fast=0,rung=0,clean=0,mode=-1
+  const ratios=[1,.82,.68,.55]
+  return (t,quality,hardware,playing)=>{
+   const profile=quality+3*Number(hardware),dt=t-last
+   if(mode!==profile){mode=profile;rung=0;last=0}
+   if(!playing||!last||dt>250||dt<=0||quality===1){
+    last=playing?t:0;n=late=fast=clean=0
+    return playing&&quality!==1?ratios[rung]:1
+   }
+   last=t
+   if(dt>18.8)late++
+   if(dt<12)fast++
+   if(++n===48){
+    if(late>=9||(fast>=21&&fast<38&&late>=4)){
+     rung=Math.min(hardware&&quality===0?2:3,rung+1);clean=0
+    }else if(late<3){
+     if(++clean>=6){rung=Math.max(0,rung-1);clean=0}
+    }else clean=0
+    n=late=fast=0
+   }
+   return ratios[rung]
+  }
+ }
+ const adjust=resolution()
  // Some browsers emulate WebGL in software. Observe actual presentation
  // intervals. One shader compile, paused tab or time jump cannot trigger this.
  function slowSurface(now,visible,automatic){
@@ -72,13 +100,43 @@ const alpine=(()=>{
   attach(gl.VERTEX_SHADER,`
    layout(location=0) in vec3 pos;
    layout(location=1) in vec4 color;
+   layout(location=2) in vec3 normal;
    uniform vec2 focal;
+   uniform mat3 axes,prior;
+   uniform vec3 translation;
+   uniform vec4 craft[4];
+   uniform int pass;
+   uniform float breeze;
+   uniform vec3 camera;
    out vec3 paint,point;
    out float receiveSun;
    void main(){
     paint=color.rgb;receiveSun=color.a;
     point=pos;
-    gl_Position=vec4(pos.xy*focal,.1-pos.z,pos.z);
+    if(pass==1||pass==3){
+     vec3 delta=prior*pos+translation;
+     if(pass==3&&color.a<1.){
+      vec2 here=camera.xy+delta.xy;
+      delta.x+=.31875*color.a*sin(breeze+dot(vec2(.37,.64),here));
+      receiveSun=1.;
+     }
+     point=transpose(axes)*delta;
+    }
+    if(pass==2){
+     vec2 r=craft[0].yz;
+     mat2 heading=mat2(r,vec2(-r.y,r.x));
+     vec3 delta=craft[1].xyz+vec3(heading*pos.xy,pos.z)*craft[0].x;
+     point=transpose(axes)*delta;
+     vec3 n=vec3(heading*normal.xy,normal.z);
+     float k=clamp(dot(n,craft[2].xyz)*.65+.34+n.z*.27,0.,1.);
+     vec3 col=color.b>color.r&&color.a>0.?vec3(14,64,86):color.rgb*255.;
+     col=col*(vec3(.5,.60,.73)+k*vec3(.71,.57,.38))+vec3(4,5,8);
+     float rim=1.-abs(dot(n,normalize(delta)));
+     col+=vec3(31,50,74)*rim*rim;
+     paint=clamp(mix(col,craft[3].xyz,craft[0].w)/255.,0.,1.);
+     receiveSun=1.;
+    }
+    gl_Position=vec4(point.xy*focal,.1-point.z,point.z);
    }`)
   attach(gl.FRAGMENT_SHADER,`
    in vec3 paint,point;
@@ -86,7 +144,7 @@ const alpine=(()=>{
    uniform vec3 camera;
    uniform mat3 axes;
    uniform int terrain;
-   uniform vec2 shadowOrigin;
+   uniform vec2 shadowOrigin,cutOrigin;
    uniform float wet;
    uniform vec2 sunSlope;
    uniform vec3 ambient;
@@ -102,7 +160,7 @@ const alpine=(()=>{
      vec3 world=camera+delta;
      float dist=length(point);
      if(terrain==1){
-     vec2 index=floor(world.xy)-floor(camera.xy)+256.;
+     vec2 index=floor(world.xy)-cutOrigin+256.;
      if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
      float t=dist*(.000237+.0005*wet);
      float fog=1.-(1.-smoothstep(3600.,9000.,dist))/(1.+t+t*t);
@@ -169,10 +227,114 @@ const alpine=(()=>{
   const terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet')
   const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+  const immediate=gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1)
   gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0)
   gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
+  // Independent static buffers. Upload only when a layer's visibility
+  // bounds, lighting or world contents changed. The dynamic stream carries
+  // wildlife, companions, interactions, hands, storms and other players.
+  const pass=loc('pass'),prior=loc('prior'),translation=loc('translation'),craft=loc('craft[0]'),cutOrigin=loc('cutOrigin')
+  const spans=new Int32Array(m.memory.buffer,m.batches(),12)
+  const parked=new Float32Array(m.memory.buffer,m.parked(),16)
+  const bytes=new Uint8Array(m.memory.buffer,m.geometry(),16000000)
+  const indices=new Uint32Array(m.memory.buffer,m.framebuffer(),1000000)
+  const makeBuffer=(hull=false)=>{
+   const array=gl.createVertexArray(),buffer=gl.createBuffer()
+   gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1)
+   gl.vertexAttribPointer(0,3,hull?gl.SHORT:gl.FLOAT,false,16,0)
+   gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
+   if(hull){
+    gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,3,gl.BYTE,true,16,6)
+    const count=m.weld(0,nHull,1)
+    gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STATIC_DRAW,0,count*16)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW,0,nHull)
+   }
+   const elements=hull?null:gl.createBuffer()
+   if(elements)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements)
+   return {array,buffer,basis:new Float32Array(9),size:0}
+  }
+  const layers=Array.from({length:6},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+  function upload(layer,start,size){
+   layer.size=size
+   if(!size)return
+   gl.bindBuffer(gl.ARRAY_BUFFER,layer.buffer)
+   if(layer===dynamic){
+    gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STREAM_DRAW,start*16,size*16)
+   }else{
+    const vertices=m.weld(start,size,0)
+    gl.bindVertexArray(layer.array)
+    gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.DYNAMIC_DRAW,start*16,vertices*16)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.DYNAMIC_DRAW,0,size)
+   }
+  }
+  function background(idle,dirty,w,h,paint){
+   if(cache&&idle)target(w,h)
+   if(cache&&idle){
+    if(dirty||!valid){
+     gl.bindFramebuffer(gl.FRAMEBUFFER,stored.fb);paint();valid=true
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,stored.fb)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
+    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    if(!stored.tested){
+     stored.tested=true
+     if(gl.getError()!==gl.NO_ERROR){cache=false;paint()}
+    }
+   }else{valid=false;paint()}
+  }
+  let lastX,lastY,lastZ,lastVersion
+  const priorState=new Float32Array(20)
+  const drawOrder=[2,3,4,1,0],breeze=loc('breeze')
+  function drawGround(x,y,count,w,h){
+   const idle=config[129]<.01&&!config[180]&&!config[192]&&!config[188]&&!config[255]&&config[245]<.005
+   let dirty=lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
+   if(idle){
+    for(let i=6;i<20;i++)if(config[i]!==priorState[i])dirty=true
+    if(Math.abs(config[4]-priorState[4])>.015)dirty=true
+    priorState.set(config.subarray(0,20));lastX=x;lastY=y;lastZ=config[123];lastVersion=lastShadow
+   }
+   for(let i=0;i<layers.length;i++){
+    const obj=layers[i],start=spans[i*2]
+    if(start<0)continue
+    if(i!==5)dirty=true
+    obj.x=x;obj.y=y;obj.z=config[123];obj.basis.set(config.subarray(7,16))
+    upload(obj,start,spans[i*2+1])
+   }
+   const split=m.stillEnd()
+   upload(dynamic,split,count-split)
+   function drawLayer(i){
+    const obj=layers[i]
+    if(!obj.size)return
+    gl.uniform1i(pass,i===5?3:1)
+    gl.bindVertexArray(obj.array)
+    gl.uniform1i(terrain,i===1||i===2?i:0)
+    gl.uniformMatrix3fv(prior,false,obj.basis)
+    gl.uniform3f(translation,i?obj.x-x:0,i?obj.y-y:0,i?obj.z-config[123]:0)
+    gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
+   }
+   background(idle,dirty,w,h,()=>{
+    gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
+    gl.uniform2f(cutOrigin,Math.floor(layers[2].x),Math.floor(layers[2].y))
+    // Draw opaque structures first for early depth rejection.
+    for(const i of drawOrder)drawLayer(i)
+    gl.uniform1i(terrain,0)
+    if(parked[0]>0){
+     gl.uniform1i(pass,2);gl.uniform4fv(craft,parked)
+     gl.bindVertexArray(vehicle.array);gl.drawElements(gl.TRIANGLES,nHull,gl.UNSIGNED_INT,0)
+    }
+   })
+   gl.uniform1f(breeze,config[3]*2.1);drawLayer(5)
+   gl.uniform1i(pass,0)
+   gl.bindVertexArray(dynamic.array)
+   if(dynamic.size)gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+  }
   function texture(id,key,size,ptr,mask=false){
    gl.activeTexture(gl.TEXTURE0+id)
    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
@@ -213,21 +375,21 @@ const alpine=(()=>{
   }
   return (w,h,p,x,y)=>{
    if(gl.isContextLost())return false
-   m.render(w,h,1,nHull)
+   const ground=p.walk&&p.h<210&&config[16]!==2
+   m.render(w,h,ground?2:1,nHull)
    const count=m.triangles()*3,first=m.first(),end=m.last()
-   if(cache)target(w,h)
    gl.viewport(0,0,w,h)
    if(lastShadow!==m.shadowVersion()){
     gl.activeTexture(gl.TEXTURE2)
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.FLOAT,depths)
     lastShadow=m.shadowVersion()
    }
-   if(!m.reused()){
+   if(ground?spans[4]>=0:!m.reused()){
     gl.activeTexture(gl.TEXTURE3)
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,cut)
    }
    gl.uniform2f(origin,config[125],config[126])
-   gl.uniformMatrix3fv(axes,false,p.basis.flat())
+   gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
    gl.uniform1f(rain,p.weather[1])
    const day=config[174]+.42*config[245],dusk=config[179]
@@ -242,6 +404,11 @@ const alpine=(()=>{
    }
    if(config[192])gl.uniform4fv(hearth,lights)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
+   if(ground){
+    drawGround(x,y,count,w,h)
+    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
+   }
+   gl.uniform2f(cutOrigin,Math.floor(x),Math.floor(y))
    const saved=m.reused(),split=m.stillEnd(),blocks=m.blockEnd()
    if(count*16>allocated){
     allocated=Math.ceil(count*16/1048576)*1048576
@@ -255,19 +422,7 @@ const alpine=(()=>{
     gl.uniform1i(terrain,2);gl.drawArrays(gl.TRIANGLES,end,blocks-end)
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
    }
-   if(cache&&p.walk&&p.speed<.01){
-    if(!saved||!valid){
-     gl.bindFramebuffer(gl.FRAMEBUFFER,stored.fb);paint();valid=true
-    }
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,stored.fb)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
-    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-    if(!stored.tested){
-     stored.tested=true
-     if(gl.getError()!==gl.NO_ERROR){cache=false;paint()}
-    }
-   }else{valid=false;paint()}
+   valid=false;paint()
    gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,split,count-split)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
@@ -317,7 +472,7 @@ const alpine=(()=>{
   if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
   const [x,y]=local(p),shift=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0]
   const now=performance.now(),moving=p.speed>.3||!previous||previous.yaw!==p.yaw||previous.pitch!==p.pitch||p.h!==previous.h
-  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk,earthBoot.state.surface==='auto')){
+  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&typeof started!=='undefined'&&started,earthBoot.state.surface==='auto')){
    fallback()
    if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
    earthBoot.state.switched=true
@@ -326,17 +481,20 @@ const alpine=(()=>{
   if(moving)wasMoving=now
   const active=now-wasMoving<350
   const level=earthBoot.state.level
-  document.body.classList.toggle('lite',mobile||!renderer||level===2)
+  document.body.classList.toggle('lite',mobile||!renderer||level===2||(p.walk&&level===0))
   // Keep one allocation while alternating between walking and resting.
   const budget=mobile?(renderer?[700000,1000000,430000]:[240000,380000,160000])[level]:
    renderer?[1550000,2550000,720000][level]:active?[p.walk?280000:225000,480000,180000][level]:[490000,1250000,280000][level]
-  const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)
+  const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
+  const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
   if(screen.width!==w||screen.height!==h||(!renderer&&!image)){
    if(screen.width!==w)screen.width=w
    if(screen.height!==h)screen.height=h
    if(!renderer)image=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),w*h*4),w,h)
   }
+  earthBoot.state.surfaceSize=w+' × '+h
+  earthBoot.state.adaptive=adapt
   previous=p
   config[144]=earthBoot.state.level
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])

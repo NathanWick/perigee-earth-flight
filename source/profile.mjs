@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {execFileSync} from 'node:child_process'
-const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+const m=new WebAssembly.Instance(new WebAssembly.Module(read(process.env.WASM||'public/earth3d.wasm'))).exports
 m.prepare();m.bake();m.seedVillage()
 if(m.gaitEnable){
  const b=read('public/deer-walk.f32');new Uint8Array(m.memory.buffer,m.gaitPtr(),b.length).set(b);assert(m.gaitEnable(1))
@@ -35,6 +35,9 @@ const pct=(a,f)=>a.slice().sort((a,b)=>a-b)[Math.floor(f*a.length)]
 const mean=a=>a.reduce((a,b)=>a+b,0)/a.length
 const round=n=>+n.toFixed(2)
 const motion=process.argv[2]==='motion'
+const ground=process.argv[2]==='ground'
+const path=ground&&process.env.SOFTWARE?0:ground&&m.batches?2:1
+const ranges=path===2?new Int32Array(m.memory.buffer,m.batches(),12):null
 const scene=(i,mode,n,frames=60)=>{
  let last=new Map(),total=0,maxStep=0,largestTurn=0,spikes=0
  const seen=new Set()
@@ -44,12 +47,23 @@ const scene=(i,mode,n,frames=60)=>{
  for(let j=-12;j<frames;j++){
   const t=perf.now(),before=process.cpuUsage()
   q.time=42+(j+12)/60
+  if(mode==='run'){q.lat+=.0875/6371000;q.yaw+=.012;q.north=q.v=5.25}
+  if(mode==='turn'){q.yaw+=.03}
+  if(mode==='sprint'){q.lat+=9/6371000;q.north=q.v=540}
   if(mode==='walk'){q.lat+=.045/6371000;q.yaw+=.004;q.north=q.v=2.7}
   const p=game.view(q),[x,y]=game.local(q),[a,b]=game.local(q.ship)
   c.set([x,y,p.h,p.time,i?.92:0,i?.8:0,p.fov,...p.basis.flat(),1,a-x,b-y,q.ship.yaw])
   c[20]=c[128]=1;c[21]=m.elevation(x,y)
   const h=perf.now();game.companions.prepare(p,c,[]);const u=perf.now()
-  m.render(1280,720,1,hull.length/16)
+  if(ground){c.set([1,-.6,-.42,.67,1,.45,-.6,-.42,.67],170);c[129]=q.v;c[248]=5}
+  m.render(path?1280:640,path?720:360,path,hull.length/16)
+  let byteCount=(m.triangles()*3-(m.reused?.()||0))*16
+  if(ranges){
+   byteCount=(m.triangles()*3-m.stillEnd())*16
+   for(let i=0;i<12;i+=2){
+    if(ranges[i]>=0&&ranges[i+1])byteCount+=m.weld(ranges[i],ranges[i+1],0)*16+ranges[i+1]*4
+   }
+  }
   const end=perf.now(),diff=process.cpuUsage(before)
   if(motion){
    const current=new Map(),buffer=m.itemBuffer()
@@ -67,15 +81,20 @@ const scene=(i,mode,n,frames=60)=>{
    }
    last=current
   }
-  if(j>=0){ms.push(end-t);cpu.push((diff.user+diff.system)/1000);herd.push(u-h);tris.push(m.triangles());terrain.push((m.last()-m.first())/3);upload.push((m.triangles()*3-(m.reused?.()||0))*16)}
+  if(j>=0){ms.push(end-t);cpu.push((diff.user+diff.system)/1000);herd.push(u-h);tris.push(m.triangles());terrain.push(ranges?(ranges[2]<0?0:ranges[3]/3):(m.last()-m.first())/3);upload.push(byteCount)}
  }
  if(motion){
   console.log({animals:seen.size,total,spikes,maxStep,largestTurn})
   if(process.argv.includes('--verify'))assert(total>100&&spikes===0)
  }
- console.log(JSON.stringify({i,mode,n,median:round(pct(ms,.5)),p95:round(pct(ms,.95)),cpu:round(mean(cpu)),herdJS:round(mean(herd)),tris:Math.round(mean(tris)),terrain:Math.round(mean(terrain)),meshMB:round(mean(upload)/1e6),wasmMB:round(m.memory.buffer.byteLength/1e6),heapMB:round(process.memoryUsage().heapUsed/1e6)}))
+ console.log(JSON.stringify({i,mode,n,median:round(pct(ms,.5)),p95:round(pct(ms,.95)),cpu:round(mean(cpu)),herdJS:round(mean(herd)),generatedTris:path?Math.round(mean(tris)):undefined,terrain:path?Math.round(mean(terrain)):undefined,meshMB:path?round(mean(upload)/1e6):undefined,wasmMB:round(m.memory.buffer.byteLength/1e6),heapMB:round(process.memoryUsage().heapUsed/1e6)}))
 }
-if(process.argv[2]==='recall'){
+if(ground){
+ for(const [i,mode,n] of [[0,'idle',0],[0,'walk',0],[0,'run',0],[3,'run',0],[0,'turn',0],[0,'sprint',0],[0,'walk',300],[3,'walk',500]]){
+  if(!path&&(n||!['walk','run'].includes(mode)))continue
+  scene(i,mode,n,Number(process.env.N)||180)
+ }
+}else if(process.argv[2]==='recall'){
  game.q=game.reservePoint(3);game.herd.set(500,-1)
  const q=game.q,ms=[],tris=[],near=[],groups=[]
  const [x,y]=game.local(q)

@@ -2,6 +2,12 @@
 
 A first-person exploration game with cockpit and chase cameras. Use the Worker build for multiplayer. The Worker serves the game shell at the root and synchronizes crew state through a D1 binding. WebGL 2 is preferred. The fallback requires OffscreenCanvas, Web Workers and WebP. Press F8 to check the renderer and recent frame timings. The software path reports camera draws and new scene images separately.
 
+## Ground performance
+
+F3 displays live frame pacing. F8 changes surface quality and shows the current resolution. Balanced and Performance can scale the world independently of the UI. The fixed-step simulation interpolates the on-foot camera at display time. WebGL keeps six world layers and the parked hull in separate GPU buffers. Changes to the world, lighting and view invalidate the affected layers.
+
+Run `node source/test-smooth.mjs` for motion and geometry checks. Run `node source/profile.mjs ground` to measure CPU preparation only (requires Python with Pillow). Set WASM to an older binary for comparison. For presented frame intervals, use `/lab.html` in the foreground and F3 during play.
+
 ## Motion and rendering
 
 Position and velocity are double precision Earth-centred vectors. The 120 Hz integrator works in metres and seconds with a spherical Earth of radius 6,371 km. The flight computer supplies powered steering, radial lift and braking. Above 100 km, K disengages the motors for a two-body coast under inverse-square gravity. Steering resumes powered flight. An inbound coast hands back to descent guidance at 100 km. L or G from the starting orbit initiates a roughly 394-second powered landing. Press L again to abort, or after touchdown to lift off. T starts optional fast-forward and scales back to real time by 35 m. Holding W also permits a manual descent. The last metres use a powered flare to bring the gear down gently. Ground contact uses a locally level patch under the vehicle, with the same behavior on water. The aircraft remains parked until launch. Terrain tracking and powered manoeuvres are assisted. The flight integrator omits atmospheric drag, rotating-frame forces and thermal damage. Home is an assisted transit with eased altitude and velocity. Its telemetry describes this accelerated route.

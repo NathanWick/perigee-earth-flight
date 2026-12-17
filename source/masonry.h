@@ -5,7 +5,7 @@ V material(int m,int x,int y,int z){
  return rgb(colors[matOf(m)])*(.89f+.17f*rand1(seed(x,y)+U(z)*73));
 }
 void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
- if(shadowPass?dot(sun,n)<=0:dot(eye-a,n)<=0)return;
+ if(shadowPass?dot(sun,n)<=0:dot(eye-a,n)<=-guard)return;
  bool cut=m>=64;
  m=matOf(m);
  float k=sat(dot(n,sun)*.83f+.17f);
@@ -23,12 +23,12 @@ void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
   tri(toCam(a),toCam(b),toCam(c),lo,lo,hi);
   tri(toCam(c),toCam(d),toCam(a),hi,hi,lo);
  }else quad(a,b,c,d,base);
- if(dist>44||cut)return;
+ if(dist>(quick?15:44)||cut)return;
  if(m==12&&n.z>=0&&dist<33){
   // Low-poly leafy sprigs and clusters of blooms on the faces of topiary.
   V u=b-a,v=d-a;
   U h=seed(fl(a.x)+47*int(a.z),fl(a.y));
-  for(int j=0;j<14;j++){
+  for(int j=0;j<(quick?5:14);j++){
    V p=a+u*(.1f+.8f*rand1(h+j))+v*(.1f+.8f*rand1(h+17+j))+n*.005f;
    float f=.10f*sm(33,22,dist);
    V w=(u*(j%2?1:-1)+v*.6f)*f,q=(v-u*(j%2?.6f:-.6f))*f;
@@ -51,7 +51,7 @@ void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
   V u=b-a,v=d-a,p=a+n*.004f;
   quad(p+u*.14f+v*.14f,p+u*.86f+v*.14f,p+u*.86f+v*.86f,p+u*.14f+v*.86f,rgb(0xfff8cd));
  }
- if(dist>32&&m!=13&&m!=11)return;
+ if(dist>(quick?9:compact?24:32)&&m!=13&&m!=11)return;
  // Recessed joints and a narrow sunlit lip.
  auto strip=[&](V a,V b,V v,float shade){
   V offset=n*.0025f;
@@ -161,7 +161,7 @@ void masonry(){
     V p=edge+V{0,0,float(z)};
     V tint=material(m?m:other,i,j,z);
     panel(p,p+across,p+across+U0,p+U0,m?dir:dir*(-1),tint,d,m?m:other);
-    if(!shadowPass&&dot(eye-p,dir)>0&&d<28&&m>0&&m<6){
+    if(!shadowPass&&dot(eye-p,dir)>-guard&&d<(quick?12:compact?22:28)&&m>0&&m<6){
      auto trim=[&](float u,float v,float w,float h,V color){
       V q=p+dir*.004f+across*u+U0*v;
       U ink=pack(light(color,sat(dot(dir,sun)+.31f)));

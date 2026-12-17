@@ -69,10 +69,48 @@ function takeoff(s){
  s.landingPlan=null
  s.landed=false;s.launch=true;s.coast=s.auto=s.fast=false;s.launchTime=0;s.precision=false;s.look=0;s.riseTo=0;s.turnPulse=0
 }
+// Fixed 120 Hz collisions, separate from the display cadence. Remember
+// the endpoints of the last step, never a predicted collision position.
+const footFrames=new WeakMap()
+function walkStep(s,input){
+ let a=footFrames.get(s)
+ if(!a){a={};footFrames.set(s,a)}
+ const feet=s.feet,up=s.jump
+ a.lat=s.lat;a.lon=s.lon;a.stride=s.stride;a.height=up
+ const yaw=s.yaw,tilt=s.tilt
+ advance(s,DT,input)
+ a.du=s.yaw-yaw;a.dv=s.tilt-tilt
+ a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
+ // Ease the eye across stair risers. Keep the physical boot location,
+ // reach, jump and collision clearance at the resolved position.
+ const rise=(s.feet-feet)+s.jump-up
+ const old=a.lag||0
+ a.lag=Number.isFinite(rise)&&!s.falling&&!s.climb&&s.v<18&&Math.abs(rise)<1.05?
+  Math.min(.54,old+(rise>.16?rise:0))*Math.exp(-DT*17):0
+ if(Number.isFinite(s.feet-feet)&&Math.abs(s.feet-feet)<1.05)
+  a.height=Math.max(-.55,up+feet-s.feet)
+ a.height-=Math.min(old,Math.max(0,a.height+.55))
+}
+function walkingView(s){
+ const a=footFrames.get(s)
+ if(!a||a.t!==s.time||a.endLat!==s.lat||a.endLon!==s.lon||s.climb||s.trip||s.body!==0||
+    Math.abs(s.lon-a.lon)>.001||Math.abs(s.lat-a.lat)>.001)return view(s)
+ const f=sat(s.accumulator/DT)
+ // Interpolate only keyboard / stick rotation. Raw mouse input since the
+ // tick is applied immediately, including on displays above 120 Hz.
+ const q=a.preview??=Object.create(s)
+ q.lat=mix(a.lat,s.lat,f);q.lon=mix(a.lon,s.lon,f)
+ q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
+ q.stride=mix(a.stride,s.stride,f)
+ q.jump=mix(a.height,s.jump-a.lag,f)
+ q.time=s.time-(1-f)*DT
+ return view(q)
+}
 function step(s,dt,input){
  s.accumulator+=dt
  while(s.accumulator+1e-12>=DT){
-  if(s.homing&&!s.trip)flightDeck.navigate(s,DT)
+  if(s.walk&&!s.homing&&!s.trip)walkStep(s,input)
+  else if(s.homing&&!s.trip)flightDeck.navigate(s,DT)
   else{
    advance(s,DT,input)
    if(!s.walk&&!s.trip&&!s.landed&&!s.homing&&typeof flightDeck!=='undefined')flightDeck.advance(s,DT)
@@ -378,7 +416,7 @@ function advance(s,dt,input){
 
 }
 function view(s){
- const h=s.walk?1.72+s.jump+.024*Math.sin(s.stride)*smooth(0,4,s.v)*smooth(40,12,s.v)*(s.jump||s.skid||s.falling?0:1):s.h+6,high=smooth(8000,500000,h)
+ const h=s.walk?1.72+s.jump+.024*Math.sin(s.stride)*smooth(0,4,s.v)*smooth(40,12,s.v)*(Math.abs(s.jump)>.065||s.skid||s.falling?0:1):s.h+6,high=smooth(8000,500000,h)
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
  const pitch=s.cameraPitch??(s.walk?Math.max(-1.44,Math.min(1.43,s.tilt+(s.incline||0))):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))

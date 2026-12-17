@@ -237,7 +237,7 @@ function plasma(p){
 function flightView(){
  if(typeof helios!=='undefined'&&helios.active)return helios.camera()
  if(s.walk||s.trip){
-  const p=driveView(s,view(s))
+  const p=driveView(s,s.walk?walkingView(s):view(s))
   if(s.walk&&s.scoped&&!s.trip&&!forge.enabled)p.fov/=6
   return p
  }
@@ -388,8 +388,11 @@ function jet(){
  }
  ctx.restore()
 }
+let compassHeading,compassSize
 function compass(){
  let c=$('compass'),ink=c.getContext('2d'),w=c.width/2,hd=((s.yaw+(s.walk?0:s.orbitYaw||0))/RAD%360+360)%360
+ if(hd===compassHeading&&w===compassSize)return
+ compassHeading=hd;compassSize=w
  ink.setTransform(2,0,0,2,0,0);ink.clearRect(0,0,w,58);ink.textAlign='center'
  let step=w/102
  for(let i=Math.floor((hd-54)/5)*5;i<=hd+54;i+=5){
@@ -491,17 +494,21 @@ function samplePlay(interval){
 let lastHUD=0,windowStart=0,frameCount=0,workSum=0
 // Preserve short taps even when the software renderer is busy for the
 // entire press. Split the next step, never add extra simulation time.
-let flightTap=null
-function loop(){
- let now=performance.now()
- if(now-lastTime>5)tick(now)
+let flightTap=null,footTap=null
+function loop(timestamp){
+ // Let the display choose its cadence, including 144, 165 and 240 Hz.
+ // RAF timestamps are stable even when a previous callback ran long.
+ if(timestamp>lastTime)tick(timestamp)
  requestAnimationFrame(loop)
 }
 function tick(t){
+ const workStart=performance.now()
  const gamepad=pad.poll(t);pad.display()
  let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
  if(!paused){
   samplePlay(dt*1000)
+  // Bound catch-up after a long stall to avoid running past a ledge.
+  if(s.walk&&!s.trip)dt=Math.min(.20,dt)
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   pad.mixInput(ctrl,gamepad)
   if(s.duskCruise)sunset.track(s)
@@ -529,7 +536,11 @@ function tick(t){
    const pulse=Math.min(dt,flightTap.duration)
    fly(s,pulse,flightTap.ctrl);dt-=pulse
   }
-  flightTap=null
+  if(footTap&&footTap.keys===keys&&footTap.actor===s&&s.walk&&!s.trip&&!panel){
+   const pulse=Math.min(dt,footTap.duration)
+   fly(s,pulse,footTap.ctrl);dt-=pulse
+  }
+  footTap=flightTap=null
   fly(s,dt,ctrl)
   if(typeof skyTime!=='undefined')skyTime.update(Math.max(0,s.time-before),compressed||s.time-before>fullStep+.015)
   if(s.walk&&s.body===0){
@@ -557,8 +568,9 @@ function tick(t){
    }
   }
   draw()
-  if(typeof pacing!=='undefined')pacing.sample(t,performance.now()-t)
-  workSum+=performance.now()-t
+  const elapsed=performance.now()-workStart
+  if(typeof pacing!=='undefined')pacing.sample(t,elapsed)
+  workSum+=elapsed
   frameCount++
   if(t-windowStart>=1200){
    let ms=(t-windowStart)/Math.max(1,frameCount)
@@ -815,6 +827,10 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>{
  const k=e.code,start=keys[k+'Start']
+ if(keys[k]&&start>=lastTime&&s.walk&&!paused&&!panel&&!footTap&&/^(Key[WASD]|Arrow.*)$/.test(k)){
+  // A complete tap between display frames still earns a simulation step.
+  footTap={actor:s,keys,ctrl:walkInput(),duration:Math.max(DT,Math.min(.12,(e.timeStamp-start)*.001))}
+ }
  if(keys[k]&&start>=lastTime&&!s.walk&&!paused&&!panel&&!flightTap&&/^(Key[WASDX]|Space|Arrow.*|Control.*)$/.test(k)){
   flightTap={keys,ctrl:navInput(),duration:Math.max(.025,Math.min(.18,(e.timeStamp-start)*.001))}
  }

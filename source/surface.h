@@ -1,0 +1,137 @@
+// WebGL on foot. Keep the opaque meshes in separate GPU buffers, in the
+// local frame in which they were built. Camera motion always transforms
+// real triangles. No previous image (or old depth) is used while moving.
+namespace batches {
+enum Layer { Sky, Land, Blocks, Village, Trees, Grass, Size };
+struct Batch {
+ V position,direction,side;
+ float horizontal,vertical,time,rain,cover,quality,season,weather,flash;
+ V light;
+ U stamp;
+ bool valid;
+};
+Batch batch[Size];
+int ranges[Size][2]; // -1 = retain, 0 vertices = remove this layer
+API(batches) int* rangesPtr(){return ranges[0];}
+float parked[16];
+API(parked) float* shipParams(){return parked;}
+bool live=false;
+int dynamicStart;
+float load[Size];
+
+float lastFall,lastCut,lastX,lastY;
+// A click is infrequent. Reconstruct opaque occluders for that click
+// only, even when none of their VBOs were uploaded on the latest frame.
+// Do not advance the simulation or retain a second CPU copy of the world.
+void pickScene(){
+ masonry();rooms::draw();winter::square();forestScene();drawShip();
+}
+void invalidate(){
+ if(live)for(auto &b:batch)b.valid=false;
+ live=false;
+}
+// Buffer a guard band outside the viewport. Refresh before the camera
+// reaches the edge, spreading refreshes across successive frames.
+void draw(){
+ live=true;
+ const float hf=aspect,vf=viewScale;
+
+ const bool action=params[188]!=lastCut||params[255]!=lastFall||
+  (params[188]&&(params[183]!=lastX||params[184]!=lastY));
+ lastCut=params[188];lastFall=params[255];lastX=params[183];lastY=params[184];
+ const float distance[Size]={32,1.18f,1.32f,1.95f,2.65f,.82f};
+ const float angle[Size]={.094f,.080f,.095f,.14f,.11f,.112f};
+ const float age[Size]={.29f,.26f,3,2,2,.45f};
+ int next=-1;float worst=.68f;
+ bool urgent=false;
+ for(int i=0;i<Size;i++){
+  auto &b=batch[i];
+  V delta=eye-b.position+cameraTail;
+  float turn=root(mx(dot(front-b.direction,front-b.direction),dot(right-b.side,right-b.side)));
+  float spread=mx(0,mx(hf-b.horizontal,vf-b.vertical));
+  float cost=mx(root(dot(delta,delta))/distance[i],(turn+spread)/angle[i]);
+  cost=mx(cost,(T-b.time)/age[i]);
+  if(!b.valid||T<b.time||params[144]!=b.quality||params[131]!=b.season||
+      (i!=Sky&&b.stamp!=revision)||(i==Trees&&action)||
+      ab(wet-b.rain)>.055f||params[134]!=b.weather||ab(cloud-b.cover)>.075f||
+      dot(grove::star-b.light,grove::star-b.light)>.00016f||(i==Sky&&ab(params[245]-b.flash)>.12f))cost=2;
+  load[i]=cost;
+  if(cost>=1)urgent=true;
+  if(cost>worst){worst=cost;next=i;}
+ }
+ // Static data and the dynamic tail occupy disjoint ranges in this frame.
+ // The driver receives only the rebuilt ranges. It retains the other VBOs.
+ for(int i=0;i<Size;i++){
+  ranges[i][0]=-1;
+  if(load[i]<1&&(urgent||i!=next))continue;
+  auto &b=batch[i];
+  b={eye+cameraTail,front,right,hf,vf,T,wet,cloud,params[144],params[131],params[134],params[245],grove::star,revision,true};
+  float extent=root(1+hf*hf+vf*vf);
+  float margin=angle[i]*extent;
+  float bound=mx(.54f,1-margin);
+  aspect=(hf+margin)/bound;viewScale=(vf+margin)/bound;
+  guard=distance[i]*1.1f;
+  int start=count;
+  switch(i){
+   case Sky: sky();nightSky();break;
+   case Land: terrain();break;
+   case Blocks: masonry();break;
+   case Village: rooms::draw();winter::square();break;
+   case Trees:forestScene();break;
+   case Grass:if(h<36)flora();break;
+  }
+  guard=0;aspect=hf;viewScale=vf;
+  ranges[i][0]=start;ranges[i][1]=count-start;
+ }
+ params[123]=Z;
+ landStart=landEnd=blockEnd=0;
+ // Upload the original hull once. The GPU rotates, shades and projects
+ // the parked craft. Only the contact patch and the shadow use the CPU.
+ dynamicStart=count;parked[0]=0;
+ if(params[16]==1){
+  float dx=params[17],dy=params[18],x=X+dx,y=Y+dy,d=root(dx*dx+dy*dy);
+  if(d<1600){
+   float z=elevation(x,y)+1.81f;
+   V center=toCam({x,y,z});
+   // A conservative bounding sphere, using the actual view-plane slopes.
+   if(center.z> -10&&ab(center.x)<center.z*hf+10*root(1+hf*hf)&&
+      ab(center.y)<center.z*vf+10*root(1+vf*vf)){
+    fade=mix(fog(d),1,sm(1150,1600,d));contact(x,y,4.4f,2.3f,d,z-1.8f,rgb(0x35331d));
+    V r=norm({cos1(params[19]),-sin1(params[19]),0});
+    parked[0]=.00025f*sm(1600,1300,d);parked[1]=r.x;parked[2]=r.y;parked[3]=fade;
+    parked[4]=dx;parked[5]=dy;parked[6]=z+.056f-Z;
+    parked[8]=sun.x;parked[9]=sun.y;parked[10]=sun.z;
+    parked[12]=haze.x;parked[13]=haze.y;parked[14]=haze.z;
+   }
+  }
+ }
+ cast();
+}
+}
+
+// Weld repeated packed vertices within a refresh. The software framebuffer
+// is idle in WebGL mode. Use it as transient index/hash storage, so no
+// extra WASM heap is needed. Dynamic ranges and ray IDs are never touched.
+API(weld) int weld(int first,int length,int hullCount){
+ if(first<0||length<=0||length>CAP||first>CAP-length)return 0;
+ auto *src=verts+first;
+ if(hullCount){
+  if(length>140000)return 0;
+  __builtin_memcpy(src,craft,length*16);
+ }
+ struct __attribute__((packed,may_alias)) Pair {unsigned long long a,b;};
+ auto data=(Pair*)src;
+ U *slots=image+CAP;
+ for(int i=0;i<8192;i++)slots[i]=0;
+ int total=0;
+ for(int i=0;i<length;i++){
+  Pair p=data[i];
+  U code=hash(U(p.a)^U(p.a>>32)*0xa7b51u^U(p.b)^U(p.b>>32)*37)&8191;
+  int j=slots[code]-1;
+  if(j<0||data[j].a!=p.a||data[j].b!=p.b){
+   j=total++;data[j]=p;slots[code]=j+1;
+  }
+  image[i]=j;
+ }
+ return total;
+}

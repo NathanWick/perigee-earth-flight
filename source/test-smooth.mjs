@@ -1,0 +1,104 @@
+// Deterministic replay. Tests motion and buffer invalidation, not monitor FPS.
+import {readFileSync as read} from 'node:fs'
+import assert from 'node:assert/strict'
+const js=name=>read('public/'+name+'.js','utf8')
+const game=Function(js('physics')+'\n'+js('universe')+';return {home,fly,walkingView,view,R,HOME_LON,HOME_LAT}')()
+const {home,fly,walkingView,R}=game
+const at=q=>[(q.lon-game.HOME_LON)*R*Math.cos(game.HOME_LAT),(q.lat-game.HOME_LAT)*R]
+for(const hz of [60,90,120,144,165,240]){
+ const s=home()
+ let prev
+ for(let i=0;i<3*hz;i++){
+  fly(s,1/hz,{forward:1})
+  const p=walkingView(s)
+  if(i>hz){
+   const step=(p.lat-prev.lat)*R
+   assert(Math.abs(step*hz-5.25)<.0002,'uneven movement at '+hz+' Hz')
+  }
+  prev=p
+ }
+ s.yaw+=.31
+ assert.equal(walkingView(s).yaw,s.yaw)
+ for(let i=0;i<hz;i++){
+  const old=walkingView(s).yaw
+  fly(s,1/hz,{look:1})
+  if(i>2)assert(Math.abs((walkingView(s).yaw-old)*hz-2.15)<1e-7)
+ }
+ s.lat+=.012
+ assert.equal(walkingView(s).lat,s.lat)
+}
+console.log('Steady walking and turns at six display cadences, immediate mouse aim, teleport reset')
+const alpine=Function(js('alpine').replace('return {scout(i,time)','return {resolution,scout(i,time)')+';return alpine')()
+const scale=alpine.resolution()
+let t=1
+function feed(n,dt,q=0){
+ let val
+ for(let i=0;i<n;i++)val=scale(t+=dt,q,true,true)
+ return val
+}
+assert.equal(feed(200,1000/60),1)
+assert.equal(feed(1,250),1)
+assert(feed(60,27)<1)
+assert.equal(feed(700,1000/120),1)
+assert.equal(feed(110,33,1),1)
+const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+m.prepare();m.bake();m.seedVillage()
+const hull=read('public/hull.bin')
+new Uint8Array(m.memory.buffer,m.hull(),hull.byteLength).set(hull)
+const s=home(),c=new Float32Array(m.memory.buffer,m.config(),256)
+const ranges=new Int32Array(m.memory.buffer,m.batches(),12)
+c[20]=c[128]=1;c[134]=1;c[248]=2;c.set([1,.4,.3,.86,1,.47,.4,.3,.86],170)
+function frame(gpu=2){
+ s.time+=1/120
+ const p=game.view(s),[x,y]=at(p),[u,v]=at(s.ship)
+ c.set([x,y,p.h,p.time,0,0,p.fov,...p.basis.flat(),1,u-x,v-y,s.ship.yaw])
+ c[21]=m.terrainLevel(x,y)
+ m.render(1280,720,gpu,hull.length/16)
+ assert(m.triangles()*3<999999)
+ if(gpu!==2)return
+ let n=0
+ for(let i=0;i<12;i+=2)if(ranges[i]>=0){
+  assert.equal(ranges[i],n);n+=ranges[i+1]
+  assert.equal(n%3,0)
+ }
+ assert.equal(n,m.stillEnd())
+ assert(n<m.triangles()*3)
+ return ranges.filter((_,i)=>i%2===0)
+}
+function verifyMesh(offset,n,raw){
+ const before=new Uint32Array(m.memory.buffer,raw,n*4).slice()
+ const size=m.weld(offset,n,Number(raw===m.hull()))
+ const remap=new Uint32Array(m.memory.buffer,m.framebuffer(),n)
+ const packed=new Uint32Array(m.memory.buffer,m.geometry()+offset*16,size*4)
+ for(let i=0;i<n;i++){
+  const j=remap[i]
+  assert(j<size)
+  for(let k=0;k<4;k++)assert.equal(before[4*i+k],packed[4*j+k])
+ }
+ return size
+}
+assert(verifyMesh(0,hull.length/16,m.hull())<hull.length/16)
+assert(frame().every(i=>i>=0))
+for(let i=0;i<12;i+=2)if(ranges[i+1])verifyMesh(ranges[i],ranges[i+1],m.geometry()+ranges[i]*16)
+console.log('Original vertex positions, colors and normals reconstructed bit for bit from GPU indices')
+assert(new Float32Array(m.memory.buffer,m.parked(),16)[0]>0)
+s.yaw+=.005;s.lat+=.03/R
+assert(frame().every(i=>i<0))
+assert(frame().every(i=>i<0))
+const rev=m.worldRevision()
+m.edit(1,4,2,3)
+assert.notEqual(m.worldRevision(),rev)
+assert(frame().slice(1).every(i=>i>=0))
+assert(frame().every(i=>i<0))
+c[188]=1;c[183]=6.18;c[184]=11.8
+assert(frame()[4]>=0)
+c[188]=0;assert(frame()[4]>=0)
+s.yaw+=Math.PI
+assert(frame().every(i=>i>=0))
+s.lens=1.52
+assert(frame().every(i=>i>=0))
+c[144]=2;assert(frame().every(i=>i>=0))
+frame(1);assert(frame().every(i=>i>=0))
+frame(0);assert(frame().every(i=>i>=0))
+console.log('Adaptive resolution, dynamic geometry, parked ship, building edit, tree action, turn, zoom, quality and renderer changes passed')
+

@@ -16,7 +16,13 @@ const run=()=>Function('wasm','values','$','document','window','localStorage',`
  `+code+`
  s=home();companions.attach(wasm)
  return {herd,companions,local:alpine.local,fly,view,reservePoint,get q(){return s},set q(p){s=p}} `)(m,c,$,doc,{addEventListener(){}},{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)})
-let game=run()
+// Frame the resident elk to the west and the egg to the east in one view.
+function atGreen(){
+ const game=run()
+ game.q.yaw=-.47;game.q.tilt=.12;game.q.lens=1.5
+ return game
+}
+let game=atGreen()
 const items=()=>Array.from({length:m.itemCount()},(_,i)=>{
  let off=m.itemBuffer()+i*32
  let [id,type]=new Uint32Array(m.memory.buffer,off,2),[x,y,k,a]=new Float32Array(m.memory.buffer,off+8,4)
@@ -42,11 +48,20 @@ const find=(type)=>{
  }
  throw Error('Missed visible animal '+JSON.stringify(item))
 }
-for(const gpu of [0,1]){
+for(const gpu of [0,1,2]){
  frame(gpu)
  console.log('Hits',gpu,find(1).clientX,find(512).clientX)
 }
-frame()
+// Frozen static mesh, moving creatures. Add an opaque wall at the egg
+// then check clicks with and without an upload.
+const egg=items().find(o=>o.type===512)
+const dot=find(512)
+for(let x=-1;x<4;x++)for(let z=0;z<5;z++)m.edit(x,4,z,2)
+for(let i=0;i<2;i++){
+ frame(2)
+ assert.notEqual(m.animalAt(dot.clientX/900,dot.clientY/600,.004),egg.i)
+}
+m.resetWorld();m.seedVillage();frame(2);frame(2)
 game.companions.pointer(find(512));frame();assert.equal($('eggCount').textContent,1)
 const chosen=items().find(e=>e.type===1)
 game.companions.pointer(find(1));$('petName').value='Willow';$('bands').children[1].onclick()
@@ -68,7 +83,7 @@ for(const cmd of [{forward:1},{forward:1,look:.43},{forward:1,boost:true},{}]){
  verify()
 }
 game.q=game.reservePoint(3);frame();verify()
-game=run();frame();verify();assert.equal($('eggCount').textContent,1)
+game=atGreen();frame();verify();assert.equal($('eggCount').textContent,1)
 game.companions.menu();$('petRelease').onclick();frame()
 assert.equal(game.companions.packet().length,0)
 assert(items().some(e=>e.id===chosen.id))
@@ -98,7 +113,7 @@ const [cx,cy]=game.local(game.view(game.q))
 for(const [x,y] of positions())assert(Math.hypot(x-cx,y-cy)<9)
 game=run();frame(1);assert.equal(positions().length,8)
 console.log('Roaming, camera independence, recall and saving duplicate pets passed')
-assert.equal(game.herd.count,300)
+assert.equal(game.herd.count,0)
 game.herd.set(500,-1)
 frame(1)
 const packed=()=>game.herd.packet()

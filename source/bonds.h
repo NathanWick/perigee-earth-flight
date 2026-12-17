@@ -93,6 +93,8 @@ float intersect(int i,float u,float v){
 }
 API(animalAt) int pick(float ax,float ay,float tolerance){
  if(ax<0||ax>1||ay<0||ay>1||!nItems)return -1;
+ struct Restore{int before=count;~Restore(){count=before;}} restore;
+ bool prepared=false;
  // Include a little grace around small wings and gaps between legs.
  for(int pass=0;pass<17;pass++){
   float r=pass?pass<=8?tolerance*.45f:tolerance:0;
@@ -110,7 +112,16 @@ API(animalAt) int pick(float ax,float ay,float tolerance){
   if(found<0)continue;
   bool blocked=false;
   if(gpu){
-   for(int i=0;i<count;i+=3){
+   if(batches::live){
+    V dir=front+right*u+up*v;
+    for(float t=.2f;t<dist-.1f;t+=.24f){
+     V p=eye+dir*t;
+     if(groundAt(p.x,p.y)>p.z&&!modified(fl(p.x),fl(p.y))){blocked=true;break;}
+    }
+    if(blocked)continue;
+    if(!prepared){batches::pickScene();prepared=true;}
+   }
+   for(int i=batches::live?batches::dynamicStart:0;i<count;i+=3){
     if(i>=items[found].start&&i<items[found].stop)continue;
     if(intersect(i,u,v)<dist-.08f){blocked=true;break;}
    }
