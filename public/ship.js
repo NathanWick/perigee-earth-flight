@@ -66,6 +66,7 @@ const flightDeck=(()=>{
   }
  }
  function hold(q,message){
+  q.launchHold=true;q.free=false;
   q.landingPlan=q.departure=null;q.auto=q.fast=q.precision=q.launch=q.coast=false
   q.riseTo=q.v=q.bank=q.pitch=q.turnPulse=q.thrust=0;q.vel=[0,0,0]
   q.homing=null

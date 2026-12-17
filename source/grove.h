@@ -22,7 +22,10 @@ V rotate(V p){
  V r=p-pivot;float t=dot(r,dir);
  return p+dir*(t*(cosine-1)+r.z*sine)+V{0,0,r.z*(cosine-1)-t*sine};
 }
+float falls[12][13];
+API(timberData) float* timberData(){return falls[0];}
 bool active(float x,float y){
+ for(int i=0;i<int(params[255]);i++)if(falls[i][0]==x&&falls[i][1]==y)return true;
  return params[188]&&params[183]==x&&params[184]==y;
 }
 float daylight=1,dusk=0; V star;

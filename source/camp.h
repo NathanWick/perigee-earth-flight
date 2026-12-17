@@ -66,7 +66,7 @@ void stump(float x,float y,float height,float d){
  fade=fog(d);
  timber({x,y,z-.12f},{x,y,z+.38f},height*.024f);
 }
-void action(){
+void treeAction(float *guest=nullptr){
  if(!params[188]||h>50)return;
  float x=params[183],y=params[184],ht=params[185],z=terrainZ(x,y),t=params[187];
  if(sq(x-X)+sq(y-Y)>100*100)return;
@@ -109,6 +109,7 @@ void action(){
    float depth=1.24f-.33f*pack;
    V grip=eye+front*depth+right*(mn(.91f,aspect)*depth*(.37f+.17f*pack))
          -up*(viewScale*depth*(.34f+1.55f*pack));
+   if(guest)grip={guest[10],guest[11],guest[12]+1.16f};
    V mid=mix((b+e)*.5f,grip,pull);
    mid.z+=sin1(PI*mn(1,u/.78f))*mn(1.84f,.53f+.105f*len*(i+1));
    V arm=right*(mn(.31f,aspect*.53f)*depth)+up*.071f+front*.036f;
@@ -123,6 +124,16 @@ void action(){
    timber(b,e,mix(r,.085f,pull));
   }else timber(b,e,r);
  }
+}
+void action(){
+ treeAction();
+ if(!params[255])return;
+ float copy[10];memcpy(copy,params+183,9*sizeof(float));copy[9]=params[169];
+ for(int j=0;j<int(params[255]);j++){
+  float *guest=falls[j];memcpy(params+183,guest,9*sizeof(float));params[169]=guest[9];
+  treeAction(guest);
+ }
+ memcpy(params+183,copy,9*sizeof(float));params[169]=copy[9];
 }
 void flame(V p,float size,float seedValue){
  int start=count;
@@ -177,6 +188,7 @@ void hands(){
    rod(q-right*.023f,q+right*.023f,.012f,.012f,rgb(0xa46b40),7);
   }
  };
+ if(params[248]==5&&params[254]){modelTail={};return;}
  if(params[180]){
   V g=at(-.59f,-.81f+bob,.44f),p=at(-.68f,-.02f+bob,.55f);
   rod(g+(g-p)*.34f,p,.022f,.027f,rgb(0x96542a),7);
@@ -184,7 +196,27 @@ void hands(){
   glove(g,at(-.76f,-1.46f,.29f));
   flame(p,.16f,0);
  }
- if(params[248]==2){
+ if(params[248]==5){
+  const float kick=params[249];
+  V g=at(.57f,-.93f+bob,.48f)-front*(.058f*kick),tip=at(.184f,-.182f+bob*.53f+kick*.225f,1.73f);
+  V axis=norm(tip-g),side=norm(cross(axis,up)),top=norm(cross(side,axis));
+  auto part=[&](float a,float b,float radius,V col,int n=8){rod(g+axis*a,g+axis*b,radius,radius,col,n);};
+  V body=rgb(0x263747),bright=rgb(0xc38d55),dark=rgb(0x0e1825);
+  part(-.32f,.51f,.086f,body);part(.51f,1.18f,.027f,dark);
+  for(int j=0;j<13;j++)part(.34f+j*.041f,.363f+j*.041f,.059f,j%3?body:bright);
+  part(1.16f,1.31f,.049f,body);part(1.27f,1.29f,.053f,bright);
+  rod(g+axis*.18f,g+axis*.119f-top*.239f,.068f,.057f,dark,4);
+  V mount=g+top*.119f;
+  rod(mount,mount+axis*.451f,.052f,.058f,dark,10);
+  for(int i=0;i<2;i++){
+   V p=mount+axis*(i*.345f);
+   rod(p,p+axis*.094f,.074f,.077f,body,12);rod(p,p+axis*.016f,.079f,.079f,bright,12);
+  }
+  rod(mount,mount-axis*.012f,.07f,0,rgb(0x1b7080),12);
+  rod(mount+axis*.21f,mount+axis*.21f+top*.09f,.046f,.038f,body,10);
+  glove(g+axis*.54f-side*.051f-top*.061f,at(-.12f,-1.52f,.41f));
+  glove(g-top*.09f,at(.86f,-1.49f,.32f));
+ }else if(params[248]==2){
   float t=params[249],sweep=sm(.14f,.54f,t)*(1-sm(.54f,1,t)),wind=sm(0,.16f,t)*(1-sm(.16f,.36f,t));
   V g=at(.49f+.14f*wind-.63f*sweep,-.82f+bob+.51f*sweep,.51f+.19f*sweep);
   V tip=at(.73f+.27f*wind-1.55f*sweep,.54f+bob+.36f*wind-.48f*sweep,1.14f);

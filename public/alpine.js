@@ -291,6 +291,8 @@ const alpine=(()=>{
   if(typeof trail!=='undefined')trail.attach(m,config)
   if(typeof fieldcraft!=='undefined')fieldcraft.attach(m,config)
   forge.attach(m)
+  if(typeof liveWorld!=='undefined')liveWorld.attach(m)
+  if(typeof giants!=='undefined')giants.attach(m,config)
   earthBoot.show(97,'Starting the renderer','Preparing the first view')
   await earthBoot.delay()
   createScreen()
@@ -308,6 +310,7 @@ const alpine=(()=>{
   if(!alpha){
    if(typeof fieldcraft!=='undefined')fieldcraft.hide()
    if(typeof trail!=='undefined')trail.hide()
+   if(typeof giants!=='undefined')giants.hide()
    sampleAt=0;screen.hidden=true;return
   }
   const mobile=earthBoot.state.mobile
@@ -354,6 +357,7 @@ const alpine=(()=>{
    if(a[0]!==0||a[11]>=0||count>=11)continue
    const [e,n,d]=crewVector(p,peer)
    if(d>1600)continue
+   if(typeof liveWorld!=='undefined')liveWorld.guest(peer,count)
    if(a[5]===2)companionsNearby.push([peer,count,t])
    config.set([e,n,mix(from[3],a[3],t)+a[14],a[4],a[6],+(a[5]===2)],26+count++*6)
   }
@@ -379,16 +383,22 @@ const alpine=(()=>{
   config.set([climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
   if(climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
-  config[131]=+!festive;config[132]=+(s.climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(Date.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
+  config[131]=+!festive;config[132]=+(s.climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0
   // Keep a positive projection height even at the horizon. At night
   // the opposite, dimmer key stands in for the moon.
   const sun=p.sun,sign=sun[2]<0?-1:1
   const lamp=unit([sun[0]*sign,sun[1]*sign,Math.max(.24,Math.abs(sun[2]))])
   config.set([1,...sun,smooth(-.155,.235,sun[2]),(p.solar.days%1)*TAU,...lamp,1-smooth(0,.225,Math.abs(sun[2]))],170)
+  if(p.mirror){
+   config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
+  }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   companions.prepare(p,config,companionsNearby)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
+  if(typeof liveWorld!=='undefined')liveWorld.animals()
+  if(typeof giants!=='undefined')giants.frame(p,x,y)
+  }
   let bits
   if(renderer){
    let rendered=false

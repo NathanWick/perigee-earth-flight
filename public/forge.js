@@ -70,9 +70,10 @@ const forge=(()=>{
   }
   update()
  }
- function campEdit(x,y,z,material){
+ function campEdit(x,y,z,material,id=uuid()){
+  if(material===50&&rendered.some(op=>op[4]===50&&op[1]===Math.floor(x)&&op[2]===Math.floor(y)))return true
   if(!m||log.length+pending.length>=8191){notify('World edit limit reached');return false}
-  submit([uuid(),Math.floor(x),Math.floor(y),Math.round(z),material])
+  submit([id,Math.floor(x),Math.floor(y),Math.round(z),material])
   return true
  }
  function undo(impactOnly=false){

@@ -149,7 +149,7 @@ function displaySoftware(){
   }
   return true
  }
- if(!fits(rot)&&!s.trip&&!frame.transit){
+ if(!fits(rot)&&!p.mirror&&!s.trip&&!frame.transit){
   let l=0,r=1
   const yawStep=Math.atan2(Math.sin(p.yaw-frame.yaw),Math.cos(p.yaw-frame.yaw))
   const pose=t=>view({...s,cameraPitch:mix(frame.pitch,p.pitch,t),h:mix(frame.h-6,s.h,t),bank:mix(frame.bank,p.bank,t),yaw:frame.yaw+yawStep*t})
@@ -159,7 +159,7 @@ function displaySoftware(){
   if(!fits(rot)){rot=rotation(b);p={...frame,fov:p.fov}}
   else p={...held,fov:p.fov}
  }
- if((s.trip||frame.transit)&&!fits(rot))rot=rotation(b)
+ if((p.mirror||s.trip||frame.transit)&&!fits(rot))rot=rotation(b)
  // A sudden zoom-out may temporarily exceed the last worker frame.
  // Keep the whole viewport covered until the wider image arrives.
  let m=rot,scale=Math.max(1,wide)*1.003
@@ -177,7 +177,7 @@ function requestScene(){
  let maxPixels=mix(160000,mobileDisplay?460000:1360000,smooth(25000,185000,q.h))
  let target=mix(maxPixels,Math.min(225000,maxPixels),smooth(.015,.28,movement))
  if(renderMS>39)target*=mix(1,.46,smooth(39,100,renderMS))
- if(s.landed)target=s.walk?130000:drag||steering?148000:510000
+ if(s.landed&&!q.mirror)target=s.walk?130000:drag||steering?148000:510000
  budget=mix(budget,target,target<budget?.96:.18)
  let factor=Math.min(1,Math.sqrt(budget/W/H))
  q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
@@ -235,7 +235,12 @@ function plasma(p){
  ctx.restore()
 }
 function flightView(){
- if(s.walk||s.trip)return driveView(s,view(s))
+ if(typeof helios!=='undefined'&&helios.active)return helios.camera()
+ if(s.walk||s.trip){
+  const p=driveView(s,view(s))
+  if(s.walk&&s.scoped&&!s.trip&&!forge.enabled)p.fov/=6
+  return p
+ }
  return mountView(s,firstPerson,W/H)
 }
 // One visible, opaque canvas on mobile. Neither the GPU surface nor
@@ -248,7 +253,7 @@ function drawMobile(fresh,alpha){
   if(gpuRender){
    frame=fresh
    try{
-    gpuRender(fresh,W,H,!firstPerson&&!s.walk)
+    gpuRender(fresh,W,H,!fresh.mirror&&!firstPerson&&!s.walk)
     if(flightGL.isContextLost()||!flightGL.drawingBufferWidth||!flightGL.drawingBufferHeight){
      software().catch(failure);return
     }
@@ -297,7 +302,7 @@ function draw(){
   ctx.clearRect(0,0,W,H)
   if(gpuRender){
    frame=fresh
-   if(alpha<1)gpuRender(frame,W,H,!firstPerson&&!s.walk)
+   if(alpha<1)gpuRender(frame,W,H,!fresh.mirror&&!firstPerson&&!s.walk)
   }else{
    if(alpha<1)requestScene()
    if(alpha<1&&scene){
@@ -311,6 +316,7 @@ function draw(){
   }
   alpine.present(fresh,alpha)
  }
+ if(fresh.mirror){helios.draw(p.mirror?p:fresh);return}
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha===0)flare(p)
  if(typeof solarMirror!=='undefined')solarMirror.draw(p)
@@ -319,6 +325,7 @@ function draw(){
  drawPeers(p)
  companions.draw(p);wildlifeTrail.draw(p)
  if(typeof trail!=='undefined')trail.draw(p)
+ if(typeof giants!=='undefined')giants.draw(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry()
  if(!firstPerson&&!s.walk){
@@ -441,7 +448,7 @@ function displays(){
  const speed=rate(s)>1?' · '+rate(s).toFixed(rate(s)<10?1:0)+'×':''
  const plan=s.landingPlan
  const phase=plan&&plan.t<plan.climb?'CLEARING OBSTACLE':plan&&plan.t<plan.climb+plan.travel?'PAD · '+Math.round(surfaceDelta(s,plan.toLat,plan.toLon)[2])+' m':s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?'ENTRY':'DESCENT'
- $('route').textContent=s.landed?'':s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?'COASTING':s.auto?phase+'  '+duration(s.elapsed)+speed:s.v<.1?'':s.boostTime&&s.thrust>.7?'BOOST':''
+ $('route').textContent=s.landed?'':s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?'ORBIT':!s.auto&&s.free?(dot(s.vel,s.pos)>0?'COASTING ↑':'FREE FALL ↓')+'  ·  0 HOLD':s.auto?phase+'  '+duration(s.elapsed)+speed:s.v<.1?'':s.boostTime&&s.thrust>.7?'BOOST':''
  expeditionHUD()
  if(typeof playMenu!=='undefined')playMenu.hud()
 
@@ -492,6 +499,7 @@ function tick(t){
   samplePlay(dt*1000)
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   pad.mixInput(ctrl,gamepad)
+  if(typeof helios!=='undefined'&&helios.active)ctrl={}
   if(!s.walk&&!s.trip&&!s.homing){
    const d=Math.exp(-Math.min(dt,.15)*9)
    if(!drag){s.orbitYaw=(s.orbitYaw||0)*d;s.orbitPitch=(s.orbitPitch||0)*d}
@@ -528,7 +536,7 @@ function tick(t){
    if(Math.abs(s.incline-aim)<.0005)s.incline=aim
    if(!s.summit&&Math.hypot(x,y-1550)<19){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
   }
-  if(climbing&&!s.launch&&!s.landed&&s.h>START-2){notify('Orbit reached · Holding position');displays()}
+  if(climbing&&!s.launch&&!s.landed&&s.h>START-2){notify('Orbit reached · Circular free flight');displays()}
   if(travel&&!s.trip){
    notify('Arrived · '+titleOf(s.body));selectedBody=s.body===0?2:0;displays()
    if(panel==='atlas')listAtlas()
@@ -543,6 +551,7 @@ function tick(t){
    }
   }
   draw()
+  if(typeof pacing!=='undefined')pacing.sample(t,performance.now()-t)
   workSum+=performance.now()-t
   frameCount++
   if(t-windowStart>=1200){
@@ -673,6 +682,7 @@ function updateAudio(){
 }
 function menu(v,help=false){
  if(v&&document.pointerLockElement)document.exitPointerLock()
+ if(typeof pacing!=='undefined')pacing.invalidate()
  paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=workSum=0;keys={};drag=null;updateAudio()
  if(v){playMenu.show(help);$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
@@ -681,7 +691,7 @@ function manual(){
  if(s.trip||s.walk||s.homing)return
  if(s.auto||s.launch||s.coast){
   s.pitch=Math.max(-1.3,Math.min(1.3,view(s).pitch-(firstPerson?0:.155)*(1-smooth(10000,100000,s.h))))
-  s.v=0;s.vel=[0,0,0];s.riseTo=0
+  s.riseTo=0
   notify('Manual flight')
  }
  if(s.launch&&s.departure)s.departure=null
@@ -729,10 +739,15 @@ $('restart').onclick=()=>{s=home();$('padWeather').textContent='Dynamic';flightD
 function coast(){
  if(s.walk||s.trip||s.homing)return
  if(s.h<100000){notify('Coasting requires 100 km altitude');return}
- if(s.coast){manual();displays();return}
+ if(s.coast){manual();s.hold=true;notify('Orbit cancelled · Holding position');displays();return}
  s.launch=false;s.coast=true;s.auto=false;s.fast=false;s.bank=0;drag=null;keys={}
- s.v=Math.sqrt(MU/(R+s.h));s.vel=mul(s.nose,s.v)
+ s.v=orbitalSpeed(s);s.vel=mul(s.nose,s.v)
  notify(s.coast?'Engines off · Free orbit':'Flight assist on')
+}
+function toggleHover(){
+ if(s.walk||s.landed||s.trip||s.homing)return
+ manual();s.launchHold=false;s.hold=!s.hold
+ notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
 }
 const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm','Haboob','Tornado','Hail']
 function changeWeather(){
@@ -748,7 +763,7 @@ function setForecast(index){
 }
 $('padWeather').onclick=$('weather').onclick=changeWeather
 $('climb').onclick=orbitAssist
-const handlers={KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
+const handlers={Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
  if(['petName','speciesSearch'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started)return
@@ -785,7 +800,7 @@ window.onkeyup=e=>{
  keys[k]=false
 }
 window.onblur=()=>{keys={};drag=null;joyX=joyY=0;releaseSteering()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused)menu(true)})
+document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused){if(typeof helios!=='undefined'&&helios.active)helios.close();menu(true)}})
 canvas.oncontextmenu=e=>{if(!s.walk)e.preventDefault()}
 function lensZoom(step){
  const space=!s.walk&&!s.trip&&s.h>55000
@@ -830,9 +845,16 @@ window.addEventListener('mouseup',e=>{
  if(e.button===0)keys.both=false
 })
 canvas.onpointerdown=e=>{
+ if(typeof helios!=='undefined'&&helios.active)return
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
  if(companions.pointer(e)||forge.pointer(e))return
+ if(s.walk&&trail.rifle&&e.button===2){giants.zoom();e.preventDefault();return}
+ if(s.walk&&trail.rifle&&e.pointerType==='touch'){
+  drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:true}
+  try{canvas.setPointerCapture(e.pointerId)}catch{}
+  return
+ }
  if(s.walk&&e.button===0&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.target&&fieldcraft.chop()))e.preventDefault()
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
@@ -852,7 +874,7 @@ document.addEventListener('mousemove',e=>{
   else releaseSteering()
  }
  if(s.walk&&!paused&&document.pointerLockElement===canvas){
-  s.yaw+=e.movementX*.0026;s.tilt=Math.max(-1.34,Math.min(1.28,s.tilt+e.movementY*.0026))
+  s.yaw+=e.movementX*(s.scoped?.00045:.0026);s.tilt=Math.max(-1.34,Math.min(1.28,s.tilt+e.movementY*(s.scoped?.00045:.0026)))
  }
 })
 canvas.onpointermove=e=>{
@@ -863,7 +885,7 @@ canvas.onpointermove=e=>{
  drag.x=e.clientX;drag.y=e.clientY
  if(Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>3)drag.moved=true
  if(s.walk){
-  s.yaw+=x*.0033;s.tilt=Math.max(-1.34,Math.min(1.28,s.tilt+y*.0033));return
+  s.yaw+=x*(s.scoped?.00056:.0033);s.tilt=Math.max(-1.34,Math.min(1.28,s.tilt+y*(s.scoped?.00056:.0033)));return
  }
  if(s.trip)return
  if(!drag.moved)return

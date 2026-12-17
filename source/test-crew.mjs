@@ -94,3 +94,27 @@ assert.equal(late.environment.sky[0],5)
 assert.deepEqual(returned.environment,late.environment)
 assert.equal((await enter(bob,envB)).environment.clock[0],1780000030000)
 console.log('Room forecast, late join, independent edits, accelerated and held sky passed')
+// Interleave multiple clients and replay the final hit. One identical
+// ordered stream must reach both original clients and a late arrival.
+const motionRoom='1b'.repeat(16),rockShot=[0,1,2,12,8,1.72,.55]
+const event=(pilot,events=[],eventCursor=0,extra={})=>go(pilot,0,0,{room:motionRoom,eventCursor,events,author:pilot,after:0,environment:{...envA,festive:true},...extra})
+const tree=[1,6.18,11.8,7.42,24,0,1,1,6,10,0]
+const events=Array.from({length:4},(_,i)=>[(90+i).toString().repeat(16),tree])
+const kit=[5,3,0,-.5,1,72],poses=[[3266112943,12,22,1,3,0,1,0]]
+const cut=await event(alice,events.slice(0,2),0,{kit,poses})
+const cut2=await event(bob,events.slice(2),cut.eventCursor,{environment:{...envB,festive:false}})
+assert.deepEqual(cut2.peers[0].state.slice(19),[kit,poses])
+assert(cut2.environment.festive)
+assert.equal(cut2.events.length,2)
+const shot=[['f9'.repeat(16),rockShot]]
+const stump=[events[3][0],6,11,0,50]
+const a28=await event(alice,shot,0,{edits:[stump],environment:{...envA,seasonEdit:true,festive:false}})
+const b28=await event(bob,shot,0,{edits:[stump]})
+assert.equal(a28.events.length,5)
+assert.deepEqual(a28.events,b28.events)
+assert.deepEqual(b28.edits,[stump])
+assert.equal(b28.environment.festive,false)
+assert.equal((await event(bob,[],b28.eventCursor)).events.length,0)
+assert.deepEqual((await event('77'.repeat(16))).events,b28.events)
+assert.equal((await event(alice,[],0,{room:'5a'.repeat(16)})).events.length,0)
+console.log('Shared axe strikes, idempotent stump and shot, late-join combat, equipment, close wildlife, seasonal setting and room isolation passed')

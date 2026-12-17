@@ -94,3 +94,51 @@ body.walking #hud #pilot{bottom:82px}
  #questArrow{top:125px;font-size:12px}#interact{top:55%}
 }
 @media(max-height:520px){#belt{bottom:12px}#questArrow{top:9px}body.walking #hud #pilot{bottom:67px}#interact{top:53%}}
+
+/* Flight instruments are read-only. The rail stays below the storm badge. */
+#pacing{position:absolute;right:var(--edge);top:126px;width:212px;box-sizing:border-box;padding:12px;border:var(--line);background:#051521d9;border-radius:15px;color:#9bb4c2;font:11px Mono;pointer-events:none;font-variant-numeric:tabular-nums}
+#pacing strong{font:22px Space;color:#fff}
+#pacing span{float:right;color:#ffd291;margin-top:7px}
+#pacing canvas{display:block;position:static!important;width:100%!important;height:55px!important;margin:6px auto;opacity:1!important}
+#pacing small{font:10px Mono;color:#cfdfec}
+#pacing .fpsKey{display:flex;gap:14px;margin-bottom:7px}
+#pacing b{font-weight:400;color:#77f9e2}
+#pacing b+b{color:#ffd291}
+#pacing em{font-style:normal;margin-left:auto}
+#hunt,#incoming{position:absolute;left:50%;transform:translateX(-50%);background:#071523e8;border:var(--line);border-radius:13px;padding:6px;align-items:center;color:#ffe4a9;display:flex;font:12px/1.5 Mono;text-align:center;gap:12px;white-space:pre}
+#hunt{bottom:84px}
+#hunt button,#relay button{padding:10px 14px;border-radius:10px;font:13px Space;background:#8ddaff1a;border:var(--line);color:#fff;pointer-events:auto}
+#hunt button:hover,#relay button:hover,#relay button[aria-pressed=true]{background:#c2edfc;color:#092332}
+#hunt span{min-width:192px}
+#incoming{top:24%;color:white;background:#8e2b17ef;border:1px solid #ffb65d;padding:9px 15px;font:14px Space}
+#incoming.clear{background:#103938ed;border-color:#7bffe1}
+#hud:has(#hunt:not([hidden])) #pilot,#hud:has(#hunt:not([hidden])) #aim{display:none!important}
+#belt button:nth-child(5) svg{fill:#fac377;stroke:#ffd096}
+body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!important}
+#relay[hidden]{display:none}
+#relay{position:absolute;inset:0;z-index:60;pointer-events:none;color:#f6fbff;background:linear-gradient(#020a1499,transparent 20%,transparent 72%,#030d1bdd);font:13px Mono}
+#relay header{position:absolute;inset:var(--edge) var(--edge) auto;display:flex;align-items:start;justify-content:space-between}
+#relay small{font:12px Mono;letter-spacing:.16em;color:#8ff8ff}
+#relay h2{font:clamp(19px,2.3vw,33px) Space;margin:6px 0}
+#rayData{position:absolute;top:calc(var(--edge) + 76px);left:var(--edge);font:12px/1.7 Mono;color:white;white-space:pre-line;text-shadow:0 1px 4px black}
+#relay footer{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center;width:min(720px,97vw)}
+#relay footer div{display:inline-flex;gap:6px;padding:6px;border:var(--line);border-radius:17px;background:#061523df}
+#relay p{background:#04111fc7;display:table;margin:0 auto 12px;padding:7px 12px;font:12px/1.6 Mono;color:#cbe0ec;border-radius:12px}
+#relay #rideCam{color:#142535;background:#ffda8d}
+#relay #rideCam:disabled{opacity:.48}
+#relay #endLink{background:#061523df}
+@media(max-width:850px),(pointer:coarse){
+ #pacing{top:106px;right:10px;transform:scale(.72);transform-origin:top right}
+ #hunt{bottom:148px;font-size:10px;gap:5px}
+ #hunt span{min-width:152px}
+ #hunt button,#relay button{font-size:12px;padding:9px}
+ #hud #useItem{bottom:220px;right:13px}
+ #belt{gap:2px}
+ #relay p{font-size:10px}
+}
+@media(max-height:520px){
+ #hunt{bottom:62px}
+ #hud #useItem{bottom:122px}
+ #pacing{transform:scale(.64);transform-origin:top right}
+ #rayData{top:calc(var(--edge) + 52px)}
+}

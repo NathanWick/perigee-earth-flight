@@ -7,9 +7,9 @@
 <title>Perigee · Expeditions</title>
 <link rel="icon" href="./favicon.svg">
 <link rel="stylesheet" href="./app.css?v=23">
-<link rel="stylesheet" href="./camp.css?v=27">
+<link rel="stylesheet" href="./camp.css?v=28">
 <link rel="stylesheet" href="./fieldguide.css?v=21">
-<link rel="stylesheet" href="./play.css?v=27">
+<link rel="stylesheet" href="./play.css?v=28">
 <link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=27">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
@@ -139,7 +139,7 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./boot.js?v=27" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./boot.js?v=28" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -154,7 +154,7 @@
  <button data-fly data-act="auto"><span id="menuLand"></span><kbd>L</kbd></button>
  <button data-act="exit"><span id="menuExit"></span><kbd>E</kbd></button>
  <button id="padTravel">Fast travel<kbd>U</kbd></button>
- <button data-act="atlasButton">Star atlas<kbd>N</kbd></button>
+ <button data-key="F6">Helios<kbd>F6</kbd></button><button data-act="atlasButton">Star atlas<kbd>N</kbd></button>
  <button id="padCrew">Co-op<kbd>O</kbd></button>
  <button data-act="jumpTo">Join friend<kbd>J</kbd></button>
  <button id="padShip">Ship settings<kbd>I</kbd></button>
@@ -169,7 +169,7 @@
 <div id="optionsPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Options</div>
  <div class="optionGrid">
- <button data-act="skyButton">Sky &amp; time<kbd>F7</kbd></button><button id="padWeather" title="Cycle weather">Dynamic</button>
+ <button data-key="Digit0" data-fly>Hover hold<kbd>0</kbd></button><button id="perfToggle">Frame graph<kbd>F3</kbd></button><button data-act="skyButton">Sky &amp; time<kbd>F7</kbd></button><button id="padWeather" title="Cycle weather">Dynamic</button>
  <button data-act="sound" id="menuSound">Sound</button><button data-act="full">Fullscreen<kbd>F</kbd></button>
  <button data-act="zoomOut">Zoom out<kbd>−</kbd></button><button data-act="zoomIn">Zoom in<kbd>+</kbd></button>
  <button id="christmas" aria-pressed="true">Christmas on</button><button id="adminButton">Performance<kbd>F8</kbd></button>
@@ -194,7 +194,7 @@ Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT clim
 <div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Zoom anywhere<kbd>Wheel / + −</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Weather · Rain, haboob, tornado, hail <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div>
 <div>Movement &amp; performance<kbd>F8</kbd></div><div>Pause / resume<kbd>P</kbd></div></section>
-<p>Hold L and click an animal to adopt it, or a painted egg to collect it. Press R to call your pets. Face a pine or forest trunk within 3.2 m and hold X or click to chop. Decorated firs count. Use G for built blocks. Z opens your backpack. T lights a torch. V uses three logs for a campfire. Stand close to a fire and open your backpack to rest in solo play. Press K to choose a herd of up to 500 followers, match a pet, or turn the herd off. Press K for companions and U to fast travel across Earth. Click to look around. Esc releases the mouse. Press G to terraform Earth. Q cycles blocks, finishes and ground brushes. Use V for slabs and slopes, T to rotate, or the Piece menu. Stack matching slabs or complementary slopes to fill a cell. Hold Shift for adjacent placement. Aim at the sloping face with its matching inverted piece to close the gap. Shift-scroll changes the material or brush size. Use 1–6 for materials and 7–0 to raise, lower, smooth or level. Set the radius with [ and ]. Hold R and move to sculpt. Left click or R to place or blast, right click or X to dig and Z to undo. Walk north through the manor to climb the snow peak. Visit the chalets to either side and the market to the south. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E. Press Space to lift off. Fly forward with W, back up with S and strafe with A or D. Hold Shift + Space to boost straight up. Hold Shift + W to boost forward. In space, aim with the mouse or arrows and fly with W. Release movement keys to hover. Drag to steer. Scroll or press + / − for a wider or closer view anywhere, including on foot. In low chase view this moves the camera boom. Turn off Level flight to fly toward your aim and use left-drag to look around. Tap L to land here, Y to return to Pinecrest or R to fly to orbit. Press I for armor, difficulty and flight settings. Use T for a fast landing. Press J to travel to a friend.</p>
+<p>On foot press 5 for Longshot. Press 5 again to find a giant, C or right-click for the scope, X or click to fire. Aim for the crown from 0.6–5.9 km. Keep moving when boulders come in. F3 toggles frame diagnostics. F6 opens the orbital mirror.</p><p>Hold L and click an animal to adopt it, or a painted egg to collect it. Press R to call your pets. Face a pine or forest trunk within 3.2 m and hold X or click to chop. Decorated firs count. Use G for built blocks. Z opens your backpack. T lights a torch. V uses three logs for a campfire. Stand close to a fire and open your backpack to rest in solo play. Press K to choose a herd of up to 500 followers, match a pet, or turn the herd off. Press K for companions and U to fast travel across Earth. Click to look around. Esc releases the mouse. Press G to terraform Earth. Q cycles blocks, finishes and ground brushes. Use V for slabs and slopes, T to rotate, or the Piece menu. Stack matching slabs or complementary slopes to fill a cell. Hold Shift for adjacent placement. Aim at the sloping face with its matching inverted piece to close the gap. Shift-scroll changes the material or brush size. Use 1–6 for materials and 7–0 to raise, lower, smooth or level. Set the radius with [ and ]. Hold R and move to sculpt. Left click or R to place or blast, right click or X to dig and Z to undo. Walk north through the manor to climb the snow peak. Visit the chalets to either side and the market to the south. Walk with WASD, hold Shift to build speed and press Space to jump. Board with E. Press Space to lift off. Fly forward with W, back up with S and strafe with A or D. Hold Shift + Space to boost straight up. Hold Shift + W to boost forward. In space, aim with the mouse or arrows and fly with W. Releasing thrust lets gravity pull you down. Press 0 for powered hover. Drag to steer. Scroll or press + / − for a wider or closer view anywhere, including on foot. In low chase view this moves the camera boom. Turn off Level flight to fly toward your aim and use left-drag to look around. Tap L to land here, Y to return to Pinecrest or R to fly to orbit. Press I for armor, difficulty and flight settings. Use T for a fast landing. Press J to travel to a friend.</p>
 </div></dialog>
 <dialog id="skyPanel">
 <form id="skySettings">
@@ -209,23 +209,23 @@ Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT clim
 </form></dialog>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=27"></script>
-<script src="./physics.js?v=27"></script>
-<script src="./universe.js?v=27"></script>
+<script src="./physics.js?v=28"></script>
+<script src="./universe.js?v=28"></script>
 <script src="./scene.js?v=27"></script>
 <script src="./wild.js?v=21"></script>
-<script src="./alpine.js?v=27"></script>
+<script src="./alpine.js?v=28"></script>
 <script src="./ecology.js?v=27"></script>
-<script src="./flight.js?v=27"></script>
+<script src="./flight.js?v=28"></script>
 <script src="./lives.js?v=21"></script>
-<script src="./tracking.js?v=23"></script>
-<script src="./expedition.js?v=27"></script>
-<script src="./forge.js?v=21"></script>
-<script src="./ship.js?v=27"></script>
+<script src="./tracking.js?v=28"></script>
+<script src="./expedition.js?v=28"></script>
+<script src="./forge.js?v=28"></script>
+<script src="./ship.js?v=28"></script>
 <script src="./reserves.js?v=21"></script>
-<script src="./herd.js?v=25"></script>
+<script src="./herd.js?v=28"></script>
 <script src="./companions.js?v=27"></script>
-<script src="./coop.js?v=27"></script>
-<script src="./camp.js?v=25"></script>
-<script src="./controller.js?v=27"></script>
+<script src="./session.js?v=28"></script><script src="./coop.js?v=28"></script>
+<script src="./camp.js?v=28"></script>
+<script src="./controller.js?v=28"></script>
 <script src="./admin.js?v=23"></script><script src="./sky-map.js"></script>
-<script src="./sky-display.js?v=27"></script><script src="./mirror.js?v=27"></script><script src="./trail.js?v=27"></script><script src="./play.js?v=27"></script></body></html>
+<script src="./sky-display.js?v=28"></script><script src="./mirror.js?v=28"></script><script src="./trail.js?v=28"></script><script src="./helios.js?v=28"></script><script src="./giants.js?v=28"></script><script src="./pacing.js?v=28"></script><script src="./play.js?v=28"></script></body></html>

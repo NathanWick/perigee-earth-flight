@@ -87,10 +87,18 @@ node source/profile.mjs recall --verify
 
 ### Free flight and expeditions
 
-Hold Shift with Space for a vertical burn, X to descend or WASD to fly. In space W follows pitch even with level assist. Steer with a drag or arrows. Release movement to brake. Controller RB or the touch Boost control works with movement. R still offers a parking orbit. Helios is a fictional geostationary mirror at longitude 12.1° E. Menu → Options shows range and bearing.
+Hold Shift with Space for a vertical burn, X to descend or WASD to fly. In space W follows pitch even with level assist. Steer with a drag or arrows. Release powered flight to coast and fall under gravity. The transit booster brakes away its extra drive speed on release. Press 0 to hold position. Controller RB or the touch Boost control works with movement. R still offers a parking orbit. Helios is a fictional geostationary mirror at longitude 12.1° E. Menu → Options shows range and bearing.
 
-On Earth press 1–4 or use the tray. X or click uses the selected item. Z opens the backpack and armor slots. Talk with F near a ranger. The gold arrow follows the current objective, then points back to the giver. A quest, armor and flask are local to the player. Wildlife and sentinels respawn. Quest combat does not target players or companions.
+On Earth press 1–5 or use the tray. X or click uses the selected item. Z opens the backpack and armor slots. Talk with F near a ranger. The gold arrow follows the current objective, then points back to the giver. A quest, armor and flask are local to the player. Wildlife and sentinels respawn. Quest combat does not target players or companions.
 
 Menu → Weather sets the event and intensity. Levels 1–5 are game settings. Co-op clock and forecast changes apply to the room. While connected, landing compression is local to the ship. The clock rate in Sky & time is shared.
 
 Rebuild the surface engine with source/forge.sh. Tests include source/test-globe.mjs, source/test-rangers.mjs, source/test-environment.mjs and source/test-crew.mjs (after building).
+
+### Summit guardians and Helios
+
+On foot, press 5 to equip Longshot. Use 5 again to frame the next guardian, C or right-click for the 6× scope and X or click to fire. The animated crown takes four hits at 0.6–5.9 km. A shell hit only alerts the giant. Get out of the marked impact zone before the boulder arrives. Controller users can hold RB and tap LB to equip or stow Longshot, then use R3 to locate, LT to scope and RT to fire. Use F3 or Options to show the FPS trace and the previous twelve seconds of play. Frame intervals and main thread work are measured on this device.
+
+F6 opens the Earth view from Helios. See both ray segments in Mirror & rays, then follow the reflected ray to Pinecrest. Earth eclipses interrupt the path. The slow-motion camera uses geometric optics in an Earth-fixed frame. The glow and path are visual guides. Atmosphere scattering and beam power are not calculated.
+
+A room keeps a separate ten-minute interaction history for combat, objectives and tree motion. The stump and voxel journal persists beyond that window. Nearby players on the same quest share objective credit and collect rewards separately. The closest 64 active wild poses per pilot are eligible for interpolation. Distant wildlife continues on its territory clock. Input and hits are client-reported, with ordered, deduplicated events. This is cooperative play without competitive anti-cheat.

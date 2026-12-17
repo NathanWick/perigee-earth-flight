@@ -12,7 +12,7 @@ for(const fps of [12,30,60,144]){
  const advance=(t,cmd={})=>{for(let i=0;i<Math.round(fps*t);i++)fly(q,1/fps,cmd)}
  const [x,y]=local(q.ship)
  board(q);close(local(q)[0],x);close(local(q)[1],y)
- liftOff(q);advance(2);assert(q.h>4&&q.h<6&&q.v===0)
+ liftOff(q);q.hold=true;advance(2);assert(q.h>4&&q.h<6&&q.v===0)
  advance(1,{lift:1});advance(1)
  const h=q.h
  assert(h>15)

@@ -94,12 +94,14 @@ const pad=(()=>{
    if(s.walk){
     if(pressed[0]&&!companions.armed)leap()
     if(pressed[12]){openPanel('reserves');return}
+    if(typeof trail!=='undefined'&&pressed[4]&&btn[5]){trail.select(trail.rifle?0:4);return}
     if(pressed[4]){openPanel('guideBook');return}
     if(s.body===0){
      if(typeof fieldcraft!=='undefined'&&!companions.armed){
       if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))return
       if(pressed[1]){fieldcraft.key('KeyT');return}
-      if(pressed[6]){fieldcraft.key('KeyV');return}
+      if(pressed[6]){if(typeof trail!=='undefined'&&trail.rifle)giants.zoom();else fieldcraft.key('KeyV');return}
+      if(pressed[11]&&typeof trail!=='undefined'&&trail.rifle){giants.locate();return}
      }
      if(pressed[11]){
       companions.call()
@@ -204,6 +206,7 @@ function showChristmas(){
 }
 $('christmas').onclick=()=>{
  festive=!festive;showChristmas()
+ if(typeof roomSky!=='undefined'&&room){roomSky.change('season');return}
  try{localStorage.setItem('perigee.winter',festive?'on':'off')}catch{}
 }
 showChristmas()

@@ -1,0 +1,82 @@
+// One timestamped event stream for interactions, separate from durable
+// construction. The server orders simultaneous strikes before simulation.
+const liveWorld=(()=>{
+ let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit
+ const handlers=new Map()
+ const now=()=>room?roomSky.now()/1000:s.time
+ function reset(){
+  pending=[];inflight=[];cursor=0;busy=false
+  if(m){m.clearDefeats();m.sharedCount(0)}
+  for(const f of handlers.values())f(null)
+ }
+ function post(payload){
+  const id=keygen()
+  if(room)pending.push([id,payload])
+  else dispatch(id,pilotId,now(),payload)
+ }
+ function dispatch(id,author,time,a){
+  handlers.get(a[0])?.(a,{id,author,time,mine:author===pilotId,age:Math.max(0,now()-time)})
+ }
+ function attach(module){
+  m=module
+  poses=new Float32Array(m.memory.buffer,m.poseData(),2048*9)
+  remote=new Float32Array(m.memory.buffer,m.sharedPoses(),256*9)
+  kit=new Float32Array(m.memory.buffer,m.crewKit(),55)
+ }
+ function packet(){
+  inflight=pending.slice(0,12)
+  const near=[]
+  if(m&&s.body===0&&s.walk){
+   const [x,y]=alpine.local(s),n=m.poseCount()
+   for(let i=0;i<n*9;i+=9){
+    const d=(poses[i+2]-x)**2+(poses[i+3]-y)**2
+    if(d<92*92)near.push([d,i])
+   }
+  }
+  near.sort((a,b)=>a[0]-b[0])
+  const list=near.slice(0,64).map(([,i])=>[poses[i]+65536*poses[i+1],...Array.from(poses.subarray(i+2,i+9),v=>Math.round(v*1000)/1000)])
+  const pack={kit:trail.kit(),poses:list,eventCursor:cursor,events:inflight}
+  // Preserve the complete set of pet packets first on unusually big saves.
+  return pack
+ }
+ function receive(data){
+  if(!data.events)return
+  pending.splice(0,inflight.length)
+  if(!m)return
+  for(const [id,pilot,stamp,a] of data.events)dispatch(id,pilot,stamp*.001,a)
+  cursor=data.eventCursor;busy=data.events.length===128
+ }
+ function guest(peer,k){
+  if(kit)kit.set(peer.a[19]?.slice(0,5)||[0,0,0,0,0],5*k)
+ }
+ // Deterministic authority per animal. The lowest nearby pilot ID supplies
+ // its transform. Blend successive snapshots across the network interval.
+ function animals(){
+  if(!m)return
+  let count=0
+  if(joined){
+   const done=new Set()
+   for(const id of [...peers.keys()].sort()){
+    if(id>=pilotId||count===256)break
+    const peer=peers.get(id),list=peer.a[20]
+    if(!list?.length)continue
+    const t=sat((performance.now()-peer.at)/320)
+    const prior=new Map((peer.from[20]||[]).map(o=>[o[0],o]))
+    for(const row of list){
+     const n=row[0]
+     if(done.has(n)||count===256)continue
+     done.add(n)
+     const a=prior.get(n)||row
+     const off=count++*9
+     remote[off]=n&65535;remote[off+1]=n>>>16
+     for(let j=1;j<=7;j++){
+      const diff=row[j]-a[j]
+      remote[off+j+1]=j===3||j===4?a[j]+t*Math.atan2(Math.sin(diff),Math.cos(diff)):a[j]+t*diff
+     }
+    }
+   }
+  }
+  m.sharedCount(count)
+ }
+ return {post,now,reset,receive,attach,packet,animals,guest,on:(id,f)=>handlers.set(id,f),queued:()=>busy||pending.length>0}
+})()

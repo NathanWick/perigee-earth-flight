@@ -837,15 +837,34 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
   tri(pts[0],pts[1],pts[2],colors[0],colors[1],colors[2]);
  }
 }
+extern float incr[PIX];
+#include "giants.h"
 void explorers(){
  for(int i=0;i<int(params[25])&&i<11;i++){
   float* q=params+26+6*i;
   float x=X+q[0],y=Y+q[1],z=elevation(x,y)+q[2],d=root(sq(q[0])+sq(q[1]));
   if(q[5]<1){spaceship(x,y,z+1.8f,q[3]);continue;}
   if(!visible({x,y,z+.9f},1.6f)||d<.3f)continue;
-  space({x,y,z},PI*.5f-q[3],1,d);
+  LocalRig local;space({x,y,z},PI*.5f-q[3],1,d);
+  auto kit=summits::kit[i];int tool=kit[0],armor=kit[1];
   V suit=rgb(0xe4e6df),blue=rgb(0x10777d),boot=rgb(0x142934);
   float swing=sin1(T*12)*sm(0,5,q[4]);
+  if(armor&2)blue=rgb(0xbd722c);
+  if(armor&4)boot=rgb(0x865136);
+  float swingTool=kit[2];
+  if(tool){
+   V hand=pos(.14f,-.31f,1.05f);
+   V aim=axisX*cos1(kit[3])-axisZ*sin1(kit[3]);
+   if(tool==5){
+    V p=pos(.2f,-.25f,1.39f);rod(p-aim*.27f,p+aim*1.23f,.062f,.033f,boot,7);
+    rod(p+axisZ*.11f,p+axisZ*.11f+aim*.4f,.055f,.062f,suit,6);
+   }else if(tool<3){
+    V p=hand+axisZ*(.72f-.51f*swingTool)+axisX*(.2f+.62f*swingTool);
+    rod(hand,p,.032f,.025f,tool==1?rgb(0x7d5136):suit,6);
+    if(tool==1)rod(p,p+axisX*.22f,.056f,.12f,blue);
+   }
+   if(kit[4]){V p=pos(.33f,.3f,1.44f);rod(pos(0,.31f,.78f),p,.029f,.043f,boot);grove::flame(p,.15f,.45f);}
+  }
   for(int j=-1;j<=1;j+=2){
    V foot=pos(swing*.29f*j,j*.115f,.106f);
    V knee=pos(.07f+j*swing*.15f,j*.115f,.43f);
@@ -857,7 +876,7 @@ void explorers(){
   }
   oval(pos(0,0,1.1f),{.19f,.25f,.37f},suit,9);
   oval(pos(-.175f,0,1.11f),{.123f,.22f,.279f},blue);
-  oval(pos(0,0,1.587f),{.22f,.218f,.23f},suit,9);
+  oval(pos(0,0,1.587f),{.22f,.218f,.23f},(armor&1)?rgb(0xc49458):suit,9);
   oval(pos(.117f,0,1.591f),{.14f,.196f,.126f},boot,9);
   oval(pos(.222f,.002f,1.618f),{.042f,.12f,.025f},rgb(0x7cfeff));
  }
@@ -960,7 +979,7 @@ void cast(){
  float sx=params[16]==1?X+params[17]:1e9f,sy=params[16]==1?Y+params[18]:1e9f;
  float ax=X-Z*sun.x/sun.z,ay=Y-Z*sun.y/sun.z;
  if(h>64){params[125]=params[126]=-1.e8f;return;}
- if(params[16]!=2&&!params[188]&&ab(lastSun.x-sun.x)+ab(lastSun.y-sun.y)+ab(lastSun.z-sun.z)<.004f&&rev==revision&&season==params[131]&&ab(ax-px)<5&&ab(ay-py)<5&&
+ if(params[16]!=2&&!params[188]&&!params[255]&&ab(lastSun.x-sun.x)+ab(lastSun.y-sun.y)+ab(lastSun.z-sun.z)<.004f&&rev==revision&&season==params[131]&&ab(ax-px)<5&&ab(ay-py)<5&&
     ab(shipX-sx)<.12f&&ab(shipY-sy)<.12f&&heading==params[19]){
   params[125]=lightX;params[126]=lightY;return;
  }
@@ -1060,7 +1079,7 @@ void raster(int start,int end){
       }
      }
      depth[k]=z;
-     image[k]=pack(paint);
+     image[k]=(verts[v].c>>24)==64?pack(paint)&0xffffff:pack(paint);
     }
    }
   }
@@ -1084,6 +1103,8 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  static int lightingTick=-1;static float priorAction=0;bool changedLight=false;
  if(params[170]){
   int tick=fl(params[175]*190);
+  static int lastFalls;
+  if(params[255]||lastFalls){changedLight=true;stored=false;lastFalls=params[255];}
   if(tick!=lightingTick||params[188]!=priorAction||(params[188]&&params[187]<1.55f)){
    priorAction=params[188];changedLight=true;
    lightingTick=tick;stored=false;sun={params[176],params[177],params[178]};
@@ -1132,18 +1153,18 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   }
  }
  memset(zoo::logbook,0,sizeof zoo::logbook);
- bonds::nWild=0;bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
+ bonds::nPub=0;bonds::nWild=0;bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
  if(h<210){bonds::draw();afterPets=count;fauna();}else afterPets=count;
  if(params[247])outposts::render();
- explorers();rubble();weather::render();winter::flurry();
+ explorers();summits::draw();rubble();weather::render();winter::flurry();
  if(params[170]){grove::action();grove::fires();if(count<CAP-6000)grove::hands();}
  if(!gpu){
   rev=0;raster(0,count);
   // Apply local lighting after the cached and moving depth layers agree.
-  if(params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f)){
+  if(params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f||params[252]||params[253]||params[25])){
    V tint=mix(V{.15f,.235f,.405f},V{1,1,1},params[174])+V{.23f,.05f,-.06f}*params[179];
    for(int j=0;j<H;j++)for(int i=0;i<W;i++){
-    int k=j*W+i;if(depth[k]<.00004f)continue;
+    int k=j*W+i;if(!(image[k]>>24)){image[k]|=0xff000000;continue;}if(depth[k]<.00004f)continue;
     float dist=1/depth[k],strength=0;
     if(dist<15&&(params[180]||params[192])){
      V ray=(front+right*((i+.5f-W*.5f)/fov)+up*((H*.5f-j-.5f)/fov))*dist;

@@ -30,7 +30,33 @@ const fieldcraft=(()=>{
   try{localStorage.setItem(bagKey,JSON.stringify({logs:logs+owed,torch}))}
   catch{notify('Backpack changes could not be saved')}
  }
- function attach(mesh,config){m=mesh;c=config}
+ let falling
+ const motions=new Map(),sharedHits=new Map()
+ function attach(mesh,config){m=mesh;c=config;falling=new Float32Array(m.memory.buffer,m.timberData(),12*13)}
+ // All players count hits in server order. The finishing strike is also
+ // the unique key of the durable stump, even if two axes land together.
+ if(typeof liveWorld!=='undefined')liveWorld.on(1,(a,event)=>{
+  if(!a){motions.clear();sharedHits.clear();scars.clear();m?.clearNotches();return}
+  const [,x,y,h,lo,hi,dir,best,u,v,z]=a,k=point(x,y)
+  const need=3+Math.floor(h/5),hits=1+(sharedHits.get(k)||0)
+  if(hits>need)return
+  sharedHits.set(k,hits);scars.set(k,hits)
+  const cut=hits===need,n=cut?Math.max(3,Math.floor(h/3)):0
+  if(cut&&!forge.campEdit(x,y,0,50,event.id))return
+  m.notch(x,y,dir,1/need)
+  if(event.age>(cut?3.4:.62))return
+  if(audio&&Math.hypot(...alpine.local(s).map((v,i)=>v-a[i+1]))<32)trailSound(cut?'crack':'chop')
+  const angle=cut?best:dir,mode=cut?2:1
+  if(event.mine&&s.walk&&s.body===0){
+   motions.delete(k)
+   if(cut){heldAxe=false;lockKey=null;logs+=owed;owed=n;save();tree=null}
+   action={key:k,x,y,h,lo,hi,angle,hits,need,n,mode,start:s.time-event.age}
+   impact=s.time
+  }else{
+   if(action?.key===k&&action.mode===1)action=null
+   motions.set(k,{start:event.time,values:[x,y,h,lo,0,mode,angle,n,hits,hi,u,v,z]})
+  }
+ })
  function clear(){
   m.clearGrove();fires.clear()
  }
@@ -44,7 +70,7 @@ const fieldcraft=(()=>{
  }
  function travel(){
   logs+=owed;owed=0
-  heldAxe=false;lockKey=null;near=spot=action=swing=tree=null;scars.clear();m?.clearNotches()
+  heldAxe=false;lockKey=null;near=spot=action=swing=tree=null;if(typeof room==='undefined'||!room){scars.clear();m?.clearNotches()}
   if(pack.open)close()
  }
  function sound(freq,length,volume){
@@ -85,10 +111,10 @@ const fieldcraft=(()=>{
   }
   tree=target;impact=s.time
   const n=++tree.hits,fall=n>=tree.need
-  if(audio)trailSound(fall?'crack':'chop',1-.02*tree.hits)
+  const online=typeof room!=='undefined'&&room
+  if(audio&&!online)trailSound(fall?'crack':'chop',1-.02*tree.hits)
   const dir=Math.atan2(tree.y-y,tree.x-x)
-  if(fall){
-   heldAxe=false;lockKey=null
+  if(fall||online){
    // Prefer a clear strip away from the pilot and nearby walls.
    let best=dir,reach=-1
    for(const delta of [0,.46,-.46,.91,-.91,1.31,-1.31]){
@@ -100,6 +126,12 @@ const fieldcraft=(()=>{
     }
     if(r>reach){reach=r;best=a}
    }
+   if(online){
+    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21]])
+    if(fall){heldAxe=false;lockKey=null}
+    return
+   }
+   heldAxe=false;lockKey=null
    if(!forge.campEdit(tree.x,tree.y,0,50))return
    m.notch(tree.x,tree.y,dir,1/tree.need)
    owed=Math.max(3,Math.floor(tree.h/3));save()
@@ -254,6 +286,14 @@ const fieldcraft=(()=>{
   if(action){
    c[169]=action.hi
    c.set([action.x,action.y,action.h,action.lo,age,action.mode,action.angle,action.n,action.hits],183)
+  }
+  c[255]=0
+  for(const [key,move] of motions){
+   const a=move.values,t=liveWorld.now()-move.start
+   if(t>(a[5]===2?3.4:.62)){motions.delete(key);continue}
+   if(c[255]===12||Math.hypot(a[0]-x,a[1]-y)>100)continue
+   a[4]=Math.max(0,t)
+   falling.set(a,13*c[255]++)
   }
   hud(on&&!panel)
  }

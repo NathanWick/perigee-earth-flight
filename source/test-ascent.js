@@ -16,7 +16,7 @@
   const yaw=q.yaw
   fly(q,1,{turn:1,lift:1})
   verify(q.h>START+1000&&q.yaw>yaw+.25,'climb and turn')
-  fly(q,3,{})
+  q.hold=true;fly(q,3,{})
   verify(q.v<1,'hover')
   const start=q.h
   fly(q,2,{lift:-1})

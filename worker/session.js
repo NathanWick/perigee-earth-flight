@@ -30,9 +30,16 @@ export async function sync(req,db,now=Date.now()){
  const herd=msg.herd??[]
  if(!Array.isArray(herd)||![0,101,301,501].includes(herd.length)||
     herd.some((v,i)=>!Number.isInteger(v)||(i?v<0||v>4294967295:v< -1||v>136)))return response({},400)
+ // The optional close-range stream follows the legacy pilot snapshot.
+ const kit=msg.kit,poses=msg.poses||[]
+ if(kit&&(!Array.isArray(kit)||kit.length!==6||kit.some(v=>!Number.isFinite(v)||Math.abs(v)>100)))return response({},400)
+ if(!Array.isArray(poses)||poses.length>72||poses.some(p=>!Array.isArray(p)||p.length!==8||
+     !Number.isInteger(p[0])||p[0]<1||p[0]>4294967295||p.some(v=>!Number.isFinite(v))||
+     Math.max(Math.abs(p[1]),Math.abs(p[2]))>30000000||p.slice(3).some(v=>Math.abs(v)>1e7)))return response({},400)
+ const snapshot=kit?[...state,pets,herd,kit,poses]:herd.length?[...state,pets,herd]:pets.length?[...state,pets]:state
  const seen=Number(msg.seen)&0x7ffffff
  const actions=[
-  sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(herd.length?[...state,pets,herd]:pets.length?[...state,pets]:state)),
+  sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(snapshot)),
   sql('SELECT pilot,stamp,state FROM pilots WHERE room=? AND stamp>? ORDER BY stamp DESC LIMIT 12',room,now-7500)
  ]
  // Keep clock and forecast independent. A weather edit must never
@@ -50,6 +57,9 @@ export async function sync(req,db,now=Date.now()){
   for(const k of ['clock','sky']){
    const v=k==='clock'&&live?[now,1,true]:e[k]
    actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment',k,now,JSON.stringify([...v,now]),e[k+'Edit']===true?1:0,now-60000))
+  }
+  if(typeof e.festive==='boolean'){
+   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment','festive',now,JSON.stringify(e.festive),e.seasonEdit===true?1:0,now-60000))
   }
   conditions=actions.length
   actions.push(sql('SELECT pilot,state FROM pilots WHERE room=?',room+':environment'))
@@ -86,14 +96,41 @@ export async function sync(req,db,now=Date.now()){
   actions.push(sql("SELECT seq,op,stamp FROM terrain WHERE room=? AND seq>? ORDER BY seq LIMIT 512",room,after))
   if(edits.length)actions.push(sql("SELECT token FROM terrain WHERE room=? AND token IN ("+edits.map(()=>"?").join(",")+")",room,...edits.map(e=>e[0])))
  }
+ // A separate, short-lived ordered room stream. Replaying a request after
+ // losing a response cannot duplicate a hit, a reward or a throw.
+ const editAck=actions.length-1
+ let eventRead=-1
+ if(msg.eventCursor!==undefined){
+  const {eventCursor,events}=msg
+  if(!Number.isSafeInteger(eventCursor)||eventCursor<0||!Array.isArray(events)||events.length>12)return response({},400)
+  const stream=room+':action'
+  for(const record of events){
+   if(!Array.isArray(record)||record.length!==2||!key.test(record[0]))return response({},400)
+   const [id,a]=record
+   if(!Array.isArray(a)||!Number.isInteger(a[0])||a.length!==[7,11,6,4][a[0]]||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
+   if(a[0]===0&&(!Number.isInteger(a[1])||Math.abs(a[1])>110000000||![0,1,2].includes(a[2])||Math.max(Math.abs(a[3]),Math.abs(a[4]))>30000000||Math.abs(a[5])>20000||Math.abs(a[6])>1))return response({},400)
+   if(a[0]===1&&(a[3]<1||a[3]>64||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.max(Math.abs(a[1]),Math.abs(a[2]))>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>3.6))return response({},400)
+   if(a[0]===2&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<0||a[3]<0||a[3]>136))return response({},400)
+   if(a[0]===3&&![0,1,2].includes(a[1]))return response({},400)
+   actions.push(sql('INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) VALUES(?,?,?,?,0,?)',stream,pilot,id,JSON.stringify(a),now))
+  }
+  eventRead=actions.length
+  actions.push(sql('SELECT seq,token,author,op,stamp FROM terrain WHERE room=? AND seq>? AND stamp>? ORDER BY seq LIMIT 128',stream,eventCursor,now-600000))
+  if(events.length&&(eventCursor%7===0||Math.random()<.05))actions.push(sql('DELETE FROM terrain WHERE room=? AND stamp<?',stream,now-600000))
+ }
  const result=await db.batch(actions)
  const patch={}
+ if(eventRead>=0){
+  const rows=result[eventRead].results
+  patch.events=rows.map(e=>[e.token,e.author,e.stamp,JSON.parse(e.op)])
+  patch.eventCursor=rows.at(-1)?.seq??msg.eventCursor
+ }
  if(conditions>=0)patch.environment=Object.fromEntries(result[conditions].results.map(v=>[v.pilot,JSON.parse(v.state)]))
  if(after!==undefined){
   const events=result[survey+1+edits.length].results
   patch.edits=events.map(e=>JSON.parse(e.op));patch.cursor=events.at(-1)?.seq??after
   patch.recent=events.filter(e=>e.stamp>=now-1800).map(e=>JSON.parse(e.op)[0])
-  patch.reject=edits.length?edits.map(e=>e[0]).filter(id=>!result.at(-1).results.some(e=>e.token===id)):[]
+  patch.reject=edits.length?edits.map(e=>e[0]).filter(id=>!result[editAck].results.some(e=>e.token===id)):[]
  }
  if(Math.random()<.01)await db.batch([sql('DELETE FROM pilots WHERE stamp<?',now-60000),sql('DELETE FROM surveys WHERE stamp<?',now-86400000)])
  const all=[]

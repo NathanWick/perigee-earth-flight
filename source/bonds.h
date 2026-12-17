@@ -12,6 +12,31 @@ Target wild[2048];int nWild;
 API(trailTargets) Target* trailTargets(){return wild;}
 API(trailCount) int trailCount(){return nWild;}
 U down[128];float returns[128];
+API(clearDefeats) void clearDefeats(){memset(returns,0,sizeof returns);}
+float published[2048][9],shared[256][9];
+int ids[512],nPub,nShared;
+API(poseCount) int poseCount(){return nPub;}
+API(poseData) float* poseData(){return published[0];}
+API(sharedPoses) float* shareData(){return shared[0];}
+API(sharedCount) void sharedCount(int n){
+ nShared=n;memset(ids,0,sizeof ids);
+ for(int i=0;i<n;i++){
+  int s=hash(U(shared[i][0])+65536*U(shared[i][1]))&511;
+  while(ids[s])s=(s+1)&511;
+  ids[s]=i+1;
+ }
+}
+float* other(U id){
+ if(nShared)for(int i=hash(id)&511;ids[i];i=(i+1)&511){
+  float *p=shared[ids[i]-1];if(U(p[0])+65536*U(p[1])==id)return p;
+ }
+ return nullptr;
+}
+void publish(U id,float x,float y,float yaw,float phase,float flight,float gait,float rest){
+ if(nPub>=2048)return;
+ float o[]={float(id&65535),float(id>>16),x,y,yaw,phase,flight,gait,rest};
+ memcpy(published[nPub++],o,sizeof o);
+}
 API(defeat) void defeat(U id,float until){
  int first=0;for(int i=0;i<128;i++)if(returns[i]<returns[first])first=i;
  down[first]=id;returns[first]=until;

@@ -23,7 +23,15 @@ bool suitable(int t,float x,float y){
  return r>.12f&&land(x,y)>.16f;
 }
 int groupSize(int t,U id){
- auto p=all[t];return p.lo+int(hash(id+471)%U(p.hi-p.lo+1));
+ auto p=all[t];
+ if(id==45121&&t==1)return 2; // A pair of elk visiting the green.
+ U span=p.hi-p.lo+1;
+ // Keep schools and insect colonies intact. Most land territories hold
+ // small families, with occasional large migrations in the open reserves.
+ U n=hash(id+471)%span;
+ if(!swims(t)&&p.home!=hive&&p.home!=mound&&p.home!=shoal&&p.hi>3&&rand1(id+34)<.78f)
+  n=mn(n,hash(id+735)%span);
+ return p.lo+int(n);
 }
 Site choose(int t){
  int area=all[t].area;
@@ -158,6 +166,8 @@ void colony(int t,Site p,bool primary){
  auto a=all[t];float k=sizeOf(t);
  bool water=swims(t),air=flies(t),bank=riverbank(t);
  int n=groupSize(t,p.id);
+ // A singleton wandering off a herd is common outside signature sites.
+ if(!primary&&p.id!=45121&&!water&&!air&&a.lo>1&&rand1(p.id+677)<.42f)n=1+int(rand1(p.id+31)*mn(3,a.hi));
  bool tracked=primary&&int(params[147])==t+1;
  if(h<65)shelters::draw(t,p.x,p.y,p.id,k);
  // Distant colonies update on staggered ticks. Interpolate their root
@@ -229,9 +239,16 @@ void colony(int t,Site p,bool primary){
   if(claimed||bonds::unavailable(key))continue;
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft;
+  int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
+  if(params[127]){
+   if(float *o=bonds::other(key)){
+    x=o[2];y=o[3];facing=o[4];phase=o[5];flight=o[6];motion=o[7];sharedRest=o[8];
+    // Continue from the last authoritative location if that pilot departs.
+    agent.x=x;agent.y=y;agent.yaw=facing;agent.phase=phase;
+   }
+   bonds::publish(key,x,y,facing,phase,flight,motion,sharedRest);
+  }
   float d=root(sq(x-X)+sq(y-Y));
-  int action=agent.action;
-  motion=agent.gait;
   if(tracked&&!live){
    params[148]=x;params[149]=y;params[156]=elevation(x,y)+flight+(water?.27f:.85f)*size;
    params[157]=action;
@@ -240,7 +257,7 @@ void colony(int t,Site p,bool primary){
   if(d<105&&bonds::nWild<2048)
    bonds::wild[bonds::nWild++]={key,t,x,y,elevation(x,y)+flight+size*.69f};
   if(d>91||!visible({x,y,elevation(x,y)+flight+.6f*size},size*2.35f+1))continue;
-  resting=agent.rest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
+  resting=sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
   crowdLOD=d>33||count>540000?2:d>17?1:0;
   // Do not scale an unbounded phase by a fluctuating rest weight.
@@ -278,7 +295,7 @@ void draw(){
  if((b.kind==1||b.kind==2||b.kind==4||b.kind==8||b.kind==7)&&ab(b.x)<415&&ab(b.y)<1140)migration::currents(b);
  // A wintering family on the village green, plus the rare summer
  // encounter on the north summit.
- colony(1,{-2.1f,8.7f,45121},false);
+ colony(1,{-11.1f,5.7f,45121},false);
  colony(26,{18,1558,9173},false);
  int focus=int(params[147])-1;
  if(focus>=0&&focus<N)colony(focus,places[focus],true);

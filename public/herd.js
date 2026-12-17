@@ -260,7 +260,7 @@ const animalMotion=(()=>{
 const herd=(()=>{
  const sizes=[0,100,300,500],key='perigee.herd.v1'
  const mixTypes=[101,104,3,100,0,123,108,113,103,8,111,112,4,107,6,118,119,135,105,102,120,121,109,7,116,124,132,122,110,106,136,9,125,114,5,117,115,2,126,1]
- let count=300,kind=-1,animals=[]
+ let count=0,kind=-1,animals=[]
  try{
   const v=JSON.parse(localStorage.getItem(key))
   if(v&&sizes.includes(v.count))count=v.count

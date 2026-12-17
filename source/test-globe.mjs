@@ -25,7 +25,7 @@ for(const fps of [12,30,60,144]){
  const run=(t,input={})=>{for(let i=0;i<fps*t;i++)fly(s,1/fps,input)}
  run(12,{level:true,lift:1,boost:true})
  assert(s.h>15000000&&s.v>2999000&&s.h<15200000)
- run(1);assert.equal(s.v,0)
+ run(1);assert(s.free&&s.v>0&&s.v<1&&dot(s.pos,s.vel)<0)
  console.log('12 s ascent + brake',fps,s.h)
  for(const [w,h] of [[1920,1080],[393,852],[1024,768],[2560,1080]]){
   W=w;H=h;const ratio=measure();assert(ratio>.48&&ratio<.55)
@@ -38,11 +38,12 @@ for(const fps of [12,30,60,144]){
  const pose=flightView(),lat=s.lat,h0=s.h
  run(2,{level:true,forward:1,boost:true})
  assert(Math.abs(s.lat-lat)>.01&&s.h<h0-100000)
- run(2);close(flightView().pitch,pose.pitch);assert.equal(s.v,0)
+ run(2);close(flightView().pitch,pose.pitch);assert(s.free&&dot(s.vel,s.pos)<0)
  run(17,{lift:-1,boost:true});assert(s.landed&&s.h===0&&s.v===0)
 }
 s=home();board(s);orbitAssist();fly(s,40,{})
-assert(!s.launch&&s.h===START)
+assert(!s.launch&&s.coast&&Math.abs(s.h-START)<.01)
+s.coast=false
 s.auto=s.fast=true;fly(s,100,{})
 assert(s.landed)
 console.log('Free boost, slow approach, steering, zoom, hover and landing passed')

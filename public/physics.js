@@ -93,14 +93,40 @@ function liftOff(q){
  if(typeof flightDeck!=='undefined'&&flightDeck.launchClear&&!flightDeck.launchClear(q))return false
  q.landingPlan=null
  q.landed=q.auto=q.coast=q.launch=q.fast=false
- q.vel=[0,0,0];q.v=0;q.riseTo=q.departure?26:4.5;q.elapsed=0
+ q.launchHold=true;q.free=false;q.brake=0; q.vel=[0,0,0];q.v=0;q.riseTo=q.departure?26:4.5;q.elapsed=0
 }
 function touchDown(q){
  q.landingPlan=q.departure=null;q.precision=false
- q.aimed=false;q.boostTime=0
+ q.free=q.hold=q.launchHold=false;q.brake=0;q.aimed=false;q.boostTime=0
  q.contactSpeed=q.v;q.vel=[0,0,0];q.v=q.h=q.riseTo=q.bank=q.thrust=q.pitch=q.turnPulse=0
  q.pos=mul(unit(q.pos),R)
  q.fast=q.auto=q.launch=q.coast=false;q.landed=true
+}
+// Gravity for an unpowered, airborne ship. Use the current body's GM
+// and radius even though the renderer uses a common reference sphere.
+const wells=[[R,MU],[1737400,4.90487e12],[3389500,4.28284e13],[2439700,2.2032e13],[6051800,3.24859e14],[69911000,1.266865e17],[58232000,3.79312e16],[25362000,5.79394e15],[24622000,6.836529e15],[695700000,1.3271244e20]]
+function well(id){return wells[id]||wells[typeof kind==='function'&&kind(id)===9?9:0]}
+function orbitalSpeed(q){const [radius,mu]=well(q.body);return Math.sqrt(mu/(radius+q.h))}
+function ballistic(q,dt){
+ const [radius,mu]=well(q.body),up=unit(q.pos),ground=q.body===0&&q.h<3500&&typeof alpine!=='undefined'
+ const floor=ground?alpine.height(q):0
+ const pos=mul(up,radius+q.h)
+ const g=mul(up,-mu/(radius+q.h)**2)
+ const next=add(add(pos,q.vel,dt),g,.5*dt*dt)
+ const radial=unit(next),r=length3(next)
+ q.vel=add(q.vel,add(g,radial,-mu/(r*r)),.5*dt)
+ // Thin air at altitude. Smooth quadratic drag at sea level.
+ if(q.body===0&&q.h<110000)q.vel=mul(q.vel,1/(1+.00038*Math.exp(-q.h/8300)*length3(q.vel)*dt))
+ q.v=length3(q.vel)
+ q.nose=unit(add(q.nose,radial,-dot(q.nose,radial)))
+ q.lat=Math.asin(radial[2]);q.lon=Math.atan2(radial[1],radial[0])
+ const axes=enu(radial)
+ q.yaw=Math.atan2(dot(q.nose,axes[0]),dot(q.nose,axes[1]))
+ q.h=r-radius+(ground?floor-alpine.height(q):0)
+ q.bank*=Math.exp(-dt*5);q.thrust*=Math.exp(-dt*6)
+ q.pos=mul(radial,R+q.h)
+ if(q.h<=.025&&solid(q.body)){touchDown(q);return}
+ if(!solid(q.body)&&q.h<110000){q.h=110000;q.pos=mul(radial,R+q.h);q.vel=mul(q.nose,orbitalSpeed(q));q.v=length3(q.vel);q.coast=true}
 }
 function mountStep(q,dt,input){
  if(q.departure){
@@ -137,6 +163,14 @@ function mountStep(q,dt,input){
  if(vertical<0)vertical=Math.max(vertical,-(2.6+h*1.9))
  if(!surface&&h<110000)vertical=Math.max(vertical,(110000-h)*.65)
  const active=!!(x||f||u||q.riseTo)
+ if(x||f||u)q.launchHold=false
+ // Boost is a powered transit drive. Its short cut-off burn sheds the
+ // drive speed (up to 3000 km/s) before relinquishing control to gravity.
+ if(power)q.brake=.91
+ else if(active)q.brake=0
+ else q.brake=Math.max(0,(q.brake||0)-dt)
+ q.free=!active&&!q.hold&&!q.launchHold&&!q.brake
+ if(q.free){ballistic(q,dt);return}
  const response=active?12:23
  const damp=(v,to)=>mix(v,to,1-Math.exp(-dt*response))
  const along=damp(dot(q.vel,q.nose),cruiseF),side=damp(dot(q.vel,east),strafe)
@@ -204,6 +238,7 @@ function advance(s,dt,input){
  if(s.walk){run(s,dt,input);return}
  if(s.trip){travel(s,dt);return}
  if(s.landed)return
+ if(s.auto||s.launch)s.free=false
  if(!solid(s.body)){
   if(s.h<180000){s.coast=false;s.auto=false}
  }
@@ -219,7 +254,7 @@ function advance(s,dt,input){
   const remaining=START-s.h
   const flight=smooth(10,START,s.h)
   let rise=Math.min(4+.77*s.h+.0015*s.h*s.h,120+1.78*s.h,2100+.9*s.h,87500,Math.sqrt(Math.max(0,42000*remaining)))
-  let along=mix(Math.min(360,2.2*s.h),Math.sqrt(MU/(R+START)),smooth(12000,START,s.h))
+  let along=mix(Math.min(360,2.2*s.h),orbitalSpeed({...s,h:START}),smooth(12000,START,s.h))
   along*=smooth(0,75000,remaining)
   s.launchTime=(s.launchTime||0)+dt
   rise*=smooth(0,.64,s.launchTime)
@@ -238,11 +273,13 @@ function advance(s,dt,input){
   s.thrust=mix(s.thrust,1-flight,1-Math.exp(-dt*3))
   if(s.h>=START-.01){
    s.h=START;s.pos=mul(normal,R+START)
-   s.launch=false;s.pitch=skyPitch(s.h);s.aimed=false;s.bank=s.thrust=0;s.v=0;s.vel=[0,0,0]
+   s.launch=false;s.pitch=skyPitch(s.h);s.aimed=false;s.bank=s.thrust=0;s.v=orbitalSpeed(s);s.vel=mul(s.nose,s.v);s.coast=true;s.hold=s.launchHold=false
   }
   return
  }
- if(!s.auto&&!s.coast){mountStep(s,dt,input);return}
+ if(s.coast&&(input.lift||input.forward||input.side))s.coast=false
+ if(s.coast&&!s.auto){ballistic(s,dt);return}
+ if(!s.auto){mountStep(s,dt,input);return}
  if(s.auto&&s.precision){
   const rate=Math.min(38,1.1+s.h*1.4)
   s.h=Math.max(0,s.h-rate*dt)
@@ -260,7 +297,7 @@ function advance(s,dt,input){
  s.nose=forward
  const target=approach(h)
  const vr=dot(up,s.vel),vt=dot(forward,s.vel),vs=dot(right,s.vel)
- const gravity=-MU/(r*r)
+ const gravity=-well(s.body)[1]/(well(s.body)[0]+h)**2
  const response=mix(3.6,1.3,smooth(500,3500,h))
  const speedRate=s.auto?mix(response,.5,smooth(6000,42000,h)):response
  // To hold altitude the radial force must supply the centripetal acceleration.
@@ -272,21 +309,10 @@ function advance(s,dt,input){
  const lift=-gravity-(vt*vt+vs*vs)/r+(vertical-vr)*response
  const axial=(target*Math.cos(s.pitch)*(1-settle)-vt)*speedRate+vt*vr/r
  const lateral=-vs*2.8
- let accel=s.coast?mul(up,gravity):add(add(mul(up,gravity+lift),forward,axial),right,lateral)
+ const accel=add(add(mul(up,gravity+lift),forward,axial),right,lateral)
  s.pos=add(add(s.pos,s.vel,dt),accel,.5*dt*dt)
- // Velocity Verlet conserves energy on long ballistic arcs.
- if(s.coast){
-  const nextGravity=mul(s.pos,-MU/length3(s.pos)**3)
-  s.vel=add(s.vel,add(accel,nextGravity),.5*dt)
- }else s.vel=add(s.vel,accel,dt)
+ s.vel=add(s.vel,accel,dt)
  s.h=length3(s.pos)-R;s.v=length3(s.vel)
- if(s.coast){
-  const radial=dot(s.vel,s.pos)/(R+s.h)
-  const along=add(s.vel,s.pos,-radial/(R+s.h))
-  if(length3(along)>.1)s.nose=unit(along)
-  s.pitch=Math.atan2(-radial,length3(along))
-  if(s.h<100000&&radial<0&&solid(s.body)){s.coast=false;s.auto=true;s.elapsed=0}
- }
  let normal=unit(s.pos),local=enu(normal)
  s.lat=Math.atan2(normal[2],Math.hypot(normal[0],normal[1]))
  s.lon=Math.atan2(normal[1],normal[0])

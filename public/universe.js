@@ -96,8 +96,8 @@ function landOnFoot(q){
  q.jump=q.jv=0;q.falling=false
 }
 function run(q,dt,c){
- q.yaw+=(c.look||0)*dt*2.15
- q.tilt=Math.max(-1.34,Math.min(1.28,q.tilt+(c.vertical||0)*1.7*dt))
+ q.yaw+=(c.look||0)*dt*(q.scoped?.32:2.15)
+ q.tilt=Math.max(-1.34,Math.min(1.28,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
  const f=c.forward||0,x=c.side||0
  const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0

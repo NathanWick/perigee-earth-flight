@@ -55,7 +55,7 @@ const playMenu=(()=>{
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
   $('mirrorData').textContent=here?solarMirror.info(flightView()):''
   $('quickTip').textContent=s.walk?(foot?fieldcraft.logs+' logs  ·  '+$('petCount').textContent+'  ·  '+$('sunClock').textContent:'On foot'):
-   s.trip?'Flying to '+titleOf(s.trip.to):pad.using?pad.legend('RB + RT to boost up · Release to hover'):mobileDisplay?'Hold Boost with Up, Down or the stick. Release to hover.':'Shift + Space to boost up, Shift + W to boost forward. Release to hover.'
+   s.trip?'Flying to '+titleOf(s.trip.to):pad.using?pad.legend('RB + RT to boost up · 0 for hover'):mobileDisplay?'Hold Boost with Up, Down or the stick. Use Hold to hover.':'Shift + Space to boost up, Shift + W to boost forward. 0 toggles hover.'
   page(help?'controlsPage':'')
  }
  function hud(){

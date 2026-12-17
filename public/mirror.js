@@ -25,7 +25,7 @@ const solarMirror=(()=>{
   return 'Helios · Orbital mirror   /   '+(visible?(shadow?'Earth shadow':'Sunlit'):'Behind Earth')+' · '+Math.round(distance/1000).toLocaleString()+' km · Bearing '+bearing+'° · Elevation '+Math.round(Math.asin(v[2])/RAD)+'°'
  }
  function draw(p){
-  if(p.body||s.trip)return
+  if(p.body||s.trip&&!p.mirror)return
   const {distance,n,local,v,visible,glint,shadow}=locate(p)
   if(!visible||distance<300000||(p.h<3000&&v[2]<.07))return
   const f=H/p.fov,center=toBasis(p.basis,v)
@@ -74,7 +74,7 @@ const solarMirror=(()=>{
    ctx.fillStyle='#fff6e8';ctx.fillRect(x-size*.61,y-.5,size*1.22,1)
   }
   ctx.restore()
-  if(!hidden&&p.h>100000&&Math.hypot(x-W/2,y-H/2)<H*.17)tag(x,y-r*.57,'Helios · '+Math.round(distance/1000).toLocaleString()+' km','#fff1cd')
+  if(!p.mirror&&!hidden&&p.h>100000&&Math.hypot(x-W/2,y-H/2)<H*.17)tag(x,y-r*.57,'Helios · '+Math.round(distance/1000).toLocaleString()+' km','#fff1cd')
  }
- return {draw,info,locate}
+ return {draw,info,locate,position,station,orbit,aim}
 })()

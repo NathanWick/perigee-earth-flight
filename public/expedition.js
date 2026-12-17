@@ -304,7 +304,7 @@ function expeditionHUD(){
  $('jumpTo').hidden=!room||!peers.size
  document.body.classList.toggle('withCrew',!$('jumpTo').hidden)
  $('planetName').textContent=titleOf(s.body)
- $('zone').textContent=travel?'Transit':foot?'On foot':s.landed?'Parked':s.launch?'Ascent':s.h>100000?'Orbit':s.auto?'Approach':s.v<.1?'Hover':'Flying'
+ $('zone').textContent=travel?'Transit':foot?'On foot':s.landed?'Parked':s.launch?'Ascent':s.coast?'Orbit':s.free?'Ballistic':s.h>100000?'Space':s.auto?'Approach':s.v<.1?'Hover':'Flying'
  $('altLabel').textContent=foot?'Ship range':'Altitude'
  const exitLabel=foot?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
  if($('exit').firstChild.nodeValue!==exitLabel+' ')$('exit').firstChild.nodeValue=exitLabel+' '

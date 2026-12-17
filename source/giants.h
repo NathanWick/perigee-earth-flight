@@ -1,0 +1,239 @@
+// World-space summit guardians. Draw after the static cache and against
+// the same depth buffer as the valley, clouds, forest, manors and explorers.
+namespace summits {
+constexpr int limit=12;
+float bodies[limit][16],shots[28][16],kit[11][5];
+int start[limit],stop[limit],gem[limit],endGem[limit],last;
+API(giantBuffer) float* bodyData(){return bodies[0];}
+API(stoneBuffer) float* shotData(){return shots[0];}
+API(crewKit) float* kitData(){return kit[0];}
+float k,age,throb;
+bool low;
+V basalt=rgb(0x403e48),slate=rgb(0x636476),sand=rgb(0xa4947b),deep=rgb(0x132633),teal=rgb(0x23525b);
+void beam(V a,V b,float r,float t,V col,int sides=6){
+ rod(a,b,k*r,k*t,col,low?4:sides);
+}
+void stone(V p,float a,float b,float h,V c,int n=6){
+ oval(p,{a,b,h},c,low?4:n);
+}
+// Alpha 64 is the renderer's emissive channel.
+void shine(int a){
+ for(int i=a;i<count;i++)verts[i].c=(verts[i].c&0xffffff)|0x40000000;
+}
+void jewel(V a,V size,V color,int n=6){
+ int from=count;float old=fade;fade*=.19f;
+ oval(a,size,color,n);shine(from);fade=old;
+}
+void spire(V a,V b,float r,V col){
+ int from=count;float old=fade;fade*=.36f;
+ beam(a,b,r,0,col,5);shine(from);fade=old;
+}
+void crown(V p,int id,bool alive){
+ gem[id]=count;V gold=rgb(0xffb13d);
+ beam(p-axisZ*68,p-axisZ*42,65,60,rgb(0x6b4130),10);
+ beam(p-axisZ*44,p-axisZ*37,63,65,gold,10);
+ beam(p-axisZ*38,p-axisZ*34,65,56,rgb(0xffdf91),10);
+ for(int i=0;i<7;i++){
+  float a=i*TAU/7;
+  V out=axisX*cos1(a)+axisY*sin1(a);
+  V tip=p+out*85+axisZ*(i%2?16:29);
+  beam(p+out*48-axisZ*50,tip,15,1,gold,5);
+  if(alive)jewel(tip,{5,5,7},rgb(0xffb847));
+ }
+ if(alive){
+  // Facet a floating ruby with a bright octagonal band and a white core.
+  p=p+axisZ*18;V a=p+axisZ*58,b=p-axisZ*51;
+  for(int i=0;i<8;i++){
+   float u=i*TAU/8,v=(i+1)*TAU/8;
+   V l=p+axisX*(cos1(u)*34)+axisY*(sin1(u)*34)+axisZ*8;
+   V r=p+axisX*(cos1(v)*34)+axisY*(sin1(v)*34)+axisZ*8;
+   U red=i%2?0xff263cff:0xff526eff;
+   face(l,r,b,red);face(l,r,a,i%3?0xff65cdff:0xffd5fcff);
+   V w=mix(l,r,.5f);
+   face(l,r,w+axisZ*5,0xffdeffff);
+  }
+  shine(gem[id]);
+ }
+ endGem[id]=count;
+}
+void arm(int side,bool rock,float wind,float t,V body,V accent){
+ float sign=side;
+ // The release point is also used by the ballistic path on every client.
+ float lift=side==1?sm(0,1.45f,wind)*(1-sm(1.60f,2.65f,wind)):0;
+ float fling=side==1?sm(.99f,1.6f,wind)*(1-sm(1.61f,2.65f,wind)):0;
+ float swing=sin1(t+side*1.3f)*19;
+ V a=pos(0,side*(rock?218:145),rock?675:576);
+ V b=mix(pos(51+swing,side*(rock?297:208),rock?468:455),pos(-118+fling*205,side*313,805),lift);
+ V c=mix(pos((rock?108:242)+swing,side*(rock?309:175),rock?291:428+swing),pos(-110+fling*313,side*248,955),lift);
+ beam(a,b,rock?114:74,rock?74:45,body,8);
+ beam(b,c,rock?99:61,rock?74:42,body,8);
+ stone(a,rock?149:90,rock?139:96,rock?129:97,body,8);
+ stone(b,rock?92:63,rock?91:61,rock?102:65,accent);
+ stone(c,rock?83:52,rock?77:48,rock?107:51,body,7);
+ for(int j=-1;j<=1;j++){
+  V f=c+axisY*(j*(rock?39:26))+axisX*(rock?44:29);
+  beam(f,f+axisX*22-axisZ*(rock?107:59),rock?27:13,rock?18:0,rock?slate:sand);
+ }
+ if(side==1&&wind>0&&wind<1.6f){
+  V d=c+axisZ*62;stone(d,52,49,55,slate,8);
+  stone(d+axisX*25,27,34,47,basalt);
+ }
+}
+void colossus(float *q,int id){
+ bool rock=q[5]==0;
+ float t=q[6],hit=sm(.7f,0,q[7]),death=q[8],wind=q[9];
+ float fall=sm(0,5.3f,death),sink=fall*1130;
+ k=q[3];float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
+ low=d>4100||params[144]==2;
+ if(d>7550||death>=6.7f||!visible({x,y,z+450*k},(rock?790:1460)*k))return;
+ space({x,y,z-sink*k},q[4],k,d);
+ fade=mn(.96f,fog(d)*.40f)+.65f*sm(4900,7550,d);fade=sat(fade);
+ float pulse=.5f+.5f*sin1(t*2.5f),bob=q[10],lean=q[11];
+ V primary=mix(rock?slate:teal,rgb(0xe0a171),hit*.46f),dark=rock?basalt:deep;
+ V glow=rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
+ start[id]=count;
+ for(int i=-1;i<=1;i+=2){
+  V knee=pos(81+i*29,i*126,206),ankle=pos(-i*34,i*157,28);
+  beam(pos(-25,93*i,421),knee,128,96,primary,9);
+  beam(knee,ankle,100,74,dark,8);stone(knee,111,102,134,primary,8);
+  stone(ankle,155,103,102,dark,7);
+  beam(ankle,ankle-axisZ*197,87,100,dark);
+  for(int j=-1;j<=1;j++)beam(ankle+axisY*(41*j)+axisX*87,ankle+axisY*(50*j)+axisX*195-axisZ*41,30,0,rock?slate:sand);
+ }
+ V belly=pos(-9,0,457+bob*.4f),chest=pos(lean,0,620+bob);
+ stone(belly,173,185,255,dark,10);stone(chest,174,rock?256:178,185,primary,10);
+ if(rock){
+  // Fractured plates, strata, a glowing rift and tiny pines growing out of scree.
+  for(int j=0;j<5;j++){
+   float u=405+j*68+bob;
+   for(int a=-1;a<=1;a+=2){
+    V ledge=pos(119+lean*.5f,a*(64+j*10),u+8*a);
+    stone(ledge,65,83+j*8,54,j%2?basalt:slate);
+    beam(ledge-axisZ*23,ledge+axisZ*31,68,58,j%2?rgb(0x747581):rgb(0x545967));
+    if(!low)spire(ledge+axisX*57-axisZ*17,ledge+axisX*72+axisY*(a*50)+axisZ*25,6,glow);
+   }
+  }
+  for(int a=-1;a<=1;a+=2)for(int j=0;j<6;j++){
+   V p=pos(-68+(j%2)*92,a*(111+j*39),670+bob);
+   float ht=103+rand1(j+543+a)*117;
+   beam(p,p+axisY*(a*51)+axisZ*ht,88,7,slate*(.85f+.12f*j));
+   beam(p+axisY*(a*33)+axisZ*(ht*.68f),p+axisY*(a*51)+axisZ*ht,34,6,rgb(0xd2deeb));
+   if(!low)for(int f=0;f<5;f++){
+    V tree=p+axisX*(82+f*3)+axisY*(a*f*7)+axisZ*41;
+    beam(tree,tree+axisZ*(18+rand1(f+j)*14),7,0,rgb(0x183c32),4);
+   }
+  }
+ }else{
+  V back=pos(-104,0,419);
+  for(int j=1;j<=17;j++){
+   float f=j/17.f;
+   V l=pos(-104-1130*f,294*f*sin1(t*.83f-2*f),57+362*sq(1-f)+67*f*f);
+   beam(back,l,132*(1-f)+9,132*(1-f),dark,8);
+   if(j<15)spire(l,l-axisX*37+axisZ*(208*(1-f)),42*(1-f),glow);
+   back=l;
+  }
+  for(int j=0;j<9;j++){
+   V p=pos(-146+sq(j-4.f)*3,0,444+j*51+bob);
+   float r=88+98*sin1(j*.39f);
+   V tip=p-axisX*r+axisZ*(r*.84f);
+   beam(p,tip,59,0,deep,6);
+   spire(mix(p,tip,.41f),tip+axisZ*14,31,glow);
+   for(int a=-1;a<=1;a+=2){
+    V v=p+axisY*(97*a);
+    beam(v,v-axisX*(r*.82f)+axisY*(a*75)+axisZ*(r*.5f),40,0,teal);
+   }
+  }
+  for(int j=0;j<7;j++)stone(pos(133+lean*.36f,0,402+j*47+bob),51,117-j*3,47,teal*(1.3f-.07f*j));
+ }
+ arm(1,rock,wind,t,primary,dark);arm(-1,rock,wind,t,primary,dark);
+ // Massive jaw, tusks, ridged brow and luminous recessed eyes.
+ V neck=pos(lean,0,775+bob),head=pos(lean+(rock?23:79),0,853+bob);
+ beam(chest,head,rock?154:139,94,dark,9);
+ stone(neck,137,144,143,primary,8);stone(head,124,112,117,dark,9);
+ V jaw=head+axisX*(rock?72:154)-axisZ*(47+8*pulse);
+ stone(jaw,rock?55:107,86,43,primary,7);
+ stone(head+axisX*(rock?80:140),rock?55:116,87,56,primary,8);
+ for(int a=-1;a<=1;a+=2){
+  V eye=head+axisX*119+axisY*(86*a)+axisZ*12;
+  jewel(eye,{27,23,14},glow);
+  beam(eye+axisZ*12+axisX*18,eye+axisY*(a*44)+axisZ*43-axisX*87,18,37,primary);
+  beam(head+axisY*(a*78),head-axisX*128+axisY*(a*167)+axisZ*128,39,1,rock?slate:sand);
+  if(!rock)for(int j=0;j<7;j++){
+   V tooth=jaw+axisY*(a*71)+axisZ*34+axisX*(j*19-58);
+   beam(tooth,tooth-axisZ*25,8,0,sand);
+  }
+ }
+ crown(head+axisZ*164,id,death<0);
+ stop[id]=count;
+ if(death>=0&&death<6.7f){
+  for(int i=0;i<92;i++){
+   float a=i*2.4f,b=rand1(i+283),r=death*(51+81*b);
+   V p=pos(cos1(a)*r,sin1(a)*r,994+sink+death*(132*b-55)-97*death*death);
+   if(death<3.8f)stone(p,8+12*b,8+11*b,12+b*26,i%5?primary:rgb(0xffac41),4);
+   if(death>.44f){float f=sm(6.7f,4,death)*sm(.44f,2,death),g=(34+87*b)*f;
+    stone(pos(cos1(a)*r,sin1(a)*r,sink+g*.6f),g*1.7f,g*1.7f,g,mix(sand,haze,.26f));}
+  }
+ }
+}
+void projectile(float *q){
+ V p={q[0],q[1],q[2]},landing={q[3],q[4],q[5]};
+ float t=q[6],a=q[7],r=q[8];
+ if(t<0)return;
+ float dist=root(sq(X-p.x)+sq(Y-p.y));
+ k=1;low=dist>1200;
+ space(p,a,1,dist);
+ if(t<=1){
+  stone(p,9,8.3f,8.6f,slate,8);
+  for(int i=0;i<8;i++){
+   V u=pos(5*cos1(i*2.4f),5*sin1(i*2.4f),sin1(a+i*2)*4);
+   stone(u,4,4,5,basalt*(1.3f+.2f*sin1(i)),5);
+   spire(u,u+axisZ*6,1.42f,rgb(0xff7739));
+  }
+  // Mark the fixed impact area in the actual ground plane.
+  if(sq(X-landing.x)+sq(Y-landing.y)<22500){
+   V prev;
+   for(int i=0;i<=44;i++){
+    V v=landing+V{r*cos1(TAU*i/44),r*sin1(TAU*i/44),0};
+    v.z=elevation(v.x,v.y)+.19f;
+    if(i){int b=count;rod(prev,v,.13f,.13f,rgb(0xff6128),4);shine(b);}
+    prev=v;
+   }
+  }
+ }else{
+  float elapsed=q[9],f=sm(1.9f,.4f,elapsed);
+  for(int j=0;j<42;j++){
+   float u=2.4f*j,b=rand1(j+45),r=(7+25*b)*elapsed;
+   V v=landing+V{r*cos1(u),r*sin1(u),mx(0,elapsed*(9+b*24)-17*sq(elapsed))};
+   float w=(.4f+b*1.6f)*f;
+   if(f>.001f)stone(v,w,w,w*1.35f,j%3?basalt:sand);
+  }
+ }
+}
+void draw(){
+ int n=mn(limit,params[252]);
+ for(int i=0;i<n;i++){
+  start[i]=stop[i]=gem[i]=endGem[i]=-1;
+  colossus(bodies[i],i);
+ }
+ for(int i=0;i<mn(28,params[253]);i++)projectile(shots[i]);
+ last=count;
+}
+// Intersect the actual view-space triangles, once per shot. Positive indices
+// identify the jewel only. Negative hits on the shell provoke retaliation.
+API(scopePick) int scopePick(){
+ float near=100000;int hit=-1;
+ for(int i=0;i<last;i+=3){
+  V a=verts[i].p,b=verts[i+1].p,c=verts[i+2].p;
+  if((a.x>0&&b.x>0&&c.x>0)||(a.x<0&&b.x<0&&c.x<0)||
+     (a.y>0&&b.y>0&&c.y>0)||(a.y<0&&b.y<0&&c.y<0))continue;
+  float l=b.x*c.y-c.x*b.y,m=c.x*a.y-a.x*c.y,n=a.x*b.y-b.x*a.y,den=l+m+n;
+  if(ab(den)<.00001f||l*den<0||m*den<0||n*den<0)continue;
+  float z=(a.z*l+b.z*m+c.z*n)/den;
+  if(z<near){near=z;hit=i;}
+ }
+ if(!gpu&&incr[(H/2)*W+W/2]>1/mx(.01f,near-2))return 0;
+ for(int j=0;j<mn(limit,params[252]);j++)if(hit>=start[j]&&hit<stop[j])
+  return hit>=gem[j]&&hit<endGem[j]?j+1:-j-1;
+ return 0;
+}
+}

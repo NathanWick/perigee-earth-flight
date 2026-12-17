@@ -1,6 +1,6 @@
 // Personal expedition progress is independent of the shared building journal.
 const trail=(()=>{
- const store='perigee.rangers.1',gear=['Axe','Sword','Flask','Torch'],parts=['Helm','Vest','Boots']
+ const store='perigee.rangers.1',gear=['Axe','Sword','Flask','Torch','Longshot'],parts=['Helm','Vest','Boots']
  const rangers=['Mira','Rowan','Ivo'],titles=['Water for the camp','A hunter’s trail','The lost arch']
  const requests=['Fill your flask at a spring or river and bring it back to me.','Hunt one wild red deer with your sword, then return to me.','Find a stone arch and survey it up close. Report back when you’re done.']
  const state={hand:0,armor:0,hp:100,full:false,done:[0,0,0],quest:null}
@@ -11,6 +11,7 @@ const trail=(()=>{
  'M5 27l6-6M6 16l10 10M10 18 22 4l6-1-1 6-13 13Z',
  'M13 4h6v7l6 6v7l-4 4H11l-4-4v-7l6-6zM8 19h16M12 6h8',
  'M13 16h6l-1 12h-4zM10 16h12M16 2c-1 6-7 6-5 11h10c3-5-2-6-2-8l-2 4z',
+ 'M3 25l7-7 4 1 9-9 2 2-8 9-2 6-3-1 1-5-7 7zm17-14 8-8m-9 4-7 7m-1-2 3 3m3-10 4 4',
  'M11 9V5h10v4M6 28V14q0-5 5-5h10q5 0 5 5v14zM6 18h20M11 22h10']
  const html=(tag,id,host,content='')=>{const el=document.createElement(tag);el.id=id;el.innerHTML=content;host.append(el);return el}
  const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',hud),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
@@ -18,7 +19,7 @@ const trail=(()=>{
  const gearBox=html('div','outfit',$('trailBag'))
  $('trailBag').querySelector('h2').after(gearBox)
  const story=html('div','mission',gearBox),arm=html('div','armorSlots',gearBox)
- const icons=arts.map((path,i)=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('1234Z'[i])+'</small>')
+ const icons=arts.map((path,i)=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('12345Z'[i])+'</small>')
  const enabled=()=>s.walk&&!s.trip&&!s.body&&!forge.enabled
  let m,c,scene,wild,sel,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
  const wounds=new Map(),guards=new Map(),down=new Map()
@@ -28,7 +29,7 @@ const trail=(()=>{
  }
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
-  use.textContent=['Chop','Swing','Fill','Torch'][state.hand]
+  use.textContent=['Chop','Swing','Fill','Torch','Fire'][state.hand]
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
   story.textContent='Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full flask':'Empty flask')+'\n'+(q?titles[q.job]+' · '+(q.ready?'Return to '+rangers[q.job]:requests[q.job]):'Talk to a ranger at Pinecrest or a trail camp.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
@@ -36,15 +37,16 @@ const trail=(()=>{
  }
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
  function select(i){
-  if(i===4){refresh();$('packOpen').click();return}
+  if(i===5){refresh();$('packOpen').click();return}
+  if(typeof giants!=='undefined')giants.equip(i,state.hand)
   state.hand=i
   if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
-  else notify(gear[i]+(i===1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
+  else if(i!==4)notify(gear[i]+(i===1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()
  }
  icons.forEach((icon,i)=>{
   const b=html('button','tool'+i,tray,icon)
-  b.title=(gear[i]||'Backpack')+' ('+'1234Z'[i]+')';b.setAttribute('aria-label',gear[i]||'Backpack')
+  b.title=(gear[i]||'Backpack')+' ('+'12345Z'[i]+')';b.setAttribute('aria-label',gear[i]||'Backpack')
   b.onclick=()=>select(i)
  })
  parts.forEach((part,i)=>{
@@ -130,6 +132,7 @@ const trail=(()=>{
  function complete(job){
   if(state.quest?.job!==job||state.quest.ready)return
   state.quest.ready=true;lastSearch=-3;save();refresh()
+  if(typeof room!=='undefined'&&room&&!assisting)liveWorld.post([3,job,...alpine.local(s)])
   notify('Objective complete · Return to '+rangers[job])
  }
  function converse(){
@@ -181,23 +184,59 @@ const trail=(()=>{
    best=score;victim=o
   }
   if(!victim)return
-  const o=victim,health=(wounds.get(o.id)??(o.kind===3?90:o.kind?100:60))-32
-  hitUntil=clock+.18
-  if(audio)trailSound('stone',1.37)
-  if(health>0){wounds.set(o.id,health);notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+health+' HP');return}
+  if(typeof room!=='undefined'&&room){
+   const base=sites.find(site=>site.id===victim.id)||victim
+   liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,base.x,base.y])
+   hitUntil=clock+.18
+   return
+  }
+  hurt(victim,true,0)
+ }
+ let assisting=false
+ function hurt(o,mine,age){
+  if((down.get(o.id)??-Infinity)>clock-age)return
+  const health=(wounds.get(o.id)??(o.kind===3?90:o.kind?100:60))-32
+  if(mine)hitUntil=clock+.18
+  if(mine&&audio)trailSound('stone',1.37)
+  if(health>0){wounds.set(o.id,health);if(mine)notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+health+' HP');return}
   wounds.delete(o.id)
   if(o.kind){
-   down.set(o.id,clock+(o.kind===3?65:12))
-   notify(o.kind===3?'Sentinel defeated':'Sparring over · Ranger resting')
+   down.set(o.id,clock-age+(o.kind===3?65:12))
+   if(mine)notify(o.kind===3?'Sentinel defeated':'Sparring over · Ranger resting')
   }else{
-   m.defeat(o.id,s.time+150)
-   notify(species[o.type]+' defeated')
-   if(o.type===0)complete(1)
+   down.set(o.id,clock-age+150);if(age<150)m.defeat(o.id,s.time+150-age)
+   if(mine)notify(species[o.type]+' defeated')
+   if(mine&&o.type===0)complete(1)
   }
+ }
+ if(typeof liveWorld!=='undefined'){
+  liveWorld.on(2,(a,event)=>{
+   if(!a){wounds.clear();guards.clear();down.clear();clock=0;swing=-2;lastWound=-10;struck=true;lastSearch=-3;return}
+   const [,kind,id,type,x,y]=a
+   hurt({id:kind?[kind,x,y].join(':'):id,kind,type,x,y},event.mine&&event.age<4,event.age)
+  })
+  liveWorld.on(3,(a,event)=>{
+   if(!a||event.mine||event.age>4||!enabled()||state.quest?.job!==a[1])return
+   const [x,y]=alpine.local(s)
+   if(Math.hypot(x-a[2],y-a[3])>100)return
+   if(a[1]===0)state.full=true
+   assisting=true;complete(a[1]);assisting=false
+  })
+ }
+ function blast(amount){
+  const dmg=Math.ceil(amount*(1-protection()/100))
+  state.hp-=dmg
+  if(state.hp<=0){state.hp=100;giants.stun();notify('Knocked down · Longshot disabled for 5 s')}
+  else notify('Boulder hit · −'+dmg+' HP')
+  save();refresh()
+ }
+ function kit(){
+  return [state.hand+1,state.armor,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
  }
  function action(){
   if(!enabled())return false
   if(state.hand===0)return false
+  if(state.hand===4){giants.fire();return true}
   if(state.hand===1){
    if(clock-swing>.49){swing=clock;struck=false;fieldcraft.swish()}
   }else if(state.hand===2){
@@ -209,7 +248,8 @@ const trail=(()=>{
  use.onclick=()=>{if(!action())fieldcraft.chop()}
  function keyDown(k){
   if(!enabled())return false
-  if(/^Digit[1-4]$/.test(k)){select(+k[5]-1);return true}
+  if(/^Digit[1-5]$/.test(k)){select(+k[5]-1);return true}
+  if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true
   if(k==='KeyF'&&nearest){converse();return true}
   if(k==='KeyZ')refresh()
   return k==='KeyX'&&action()
@@ -223,7 +263,16 @@ const trail=(()=>{
   if(!m||p.h>320||p.body!==0)return
   const dt=previous===s?Math.max(0,Math.min(.25,s.time-lastTime)):0
   if(previous!==s){swing=-2;struck=true;lastSearch=-3;key='';previous=s}
-  clock+=dt;lastTime=s.time
+  if(typeof room!=='undefined'&&room&&joined){
+   const instant=liveWorld.now()
+   if(Math.abs(instant-clock)>5){
+    const jump=instant-clock
+    for(const [id,value] of down)down.set(id,value+jump)
+    swing=-2;lastSearch=-3;struck=true
+   }
+   clock=instant
+  }else clock+=dt
+  lastTime=s.time
   locate(x,y)
   if(on){
    c[248]=state.hand+1
@@ -240,13 +289,19 @@ const trail=(()=>{
    if(item.kind===3){
     if(!guards.has(item.id))guards.set(item.id,{...item})
     o=guards.get(item.id)
-    const chase=on&&d<16,dx=(chase?x:item.x)-o.x,dy=(chase?y:item.y)-o.y
+    let goalX=x,goalY=y,targetD=on?d:Infinity,self=true
+    if(joined)for(const peer of peers.values()){
+     if(peer.a[0]!==0||peer.a[5]!==2)continue
+     const [u,v]=alpine.local({lat:peer.a[1],lon:peer.a[2]}),r=distance(item,u,v)
+     if(r<targetD){targetD=r;goalX=u;goalY=v;self=false}
+    }
+    const chase=targetD<16,dx=(chase?goalX:item.x)-o.x,dy=(chase?goalY:item.y)-o.y
     const dist=Math.hypot(dx,dy)
     if(dist>(chase?1.65:.3)){
      const step=Math.min(dist,dt*2.23)/dist,u=o.x+dx*step,v=o.y+dy*step
      const floor=m.elevation(u,v)
      if(Math.abs(floor-o.z)<.65){o.x=u;o.y=v;o.z=floor;motion=1}
-    }else if(chase&&clock-lastWound>1.55&&clear(o,x,y)){
+    }else if(chase&&self&&clock-lastWound>1.55&&clear(o,x,y)){
      lastWound=clock;state.hp-=Math.round(18*(1-protection()/100))
      if(state.hp<=0){state.hp=100;down.set(o.id,clock+35);notify('Knocked down · Recovered at the trail')}
      else notify('Sentinel attack · '+state.hp+' HP')
@@ -294,5 +349,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {attach,frame,draw,key:keyDown,action,refresh,hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {attach,frame,draw,key:keyDown,action,refresh,kit,blast,select,get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()
