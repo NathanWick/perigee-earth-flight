@@ -371,9 +371,9 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 #mapFault{position:fixed;z-index:76;top:12%;inset-inline:8%;margin:auto;width:fit-content;max-width:84vw;background:#152334;padding:16px;border:1px solid #ad8554;border-radius:16px}
 #inspector{padding:26px;width:min(530px,94vw);max-height:88dvh;background:#081727f7;overflow:auto;border:1px solid #365069;border-radius:22px;touch-action:pan-y}
 #inspector::backdrop{background:#010617ae;backdrop-filter:blur(6px)}
-#inspector .sheetTitle,#inspector .quality,#modelReport>div,#runtime>div{display:flex;justify-content:space-between;align-items:center;gap:16px}
+#inspector .sheetTitle,#inspector .quality,#behaviors>div,#modelReport>div,#runtime>div{display:flex;justify-content:space-between;align-items:center;gap:16px}
 #inspector .quality{margin:14px 0 6px;font-size:15px}
-#modelReport>div,#runtime>div{align-items:baseline;padding:5px 0;color:#9db4c9;font:14px/1.5 Inter}
+#behaviors>div,#modelReport>div,#runtime>div{align-items:baseline;padding:5px 0;color:#9db4c9;font:14px/1.5 Inter}
 #inspector strong{color:#eaf3ff;text-align:right;font-weight:400;max-width:64%;overflow-wrap:anywhere;user-select:text}
 #modelReport>div:last-of-type strong{font:11px/1.55 Mono}
 #inspector hr{margin:20px 0;border:0;border-top:1px solid #284257}

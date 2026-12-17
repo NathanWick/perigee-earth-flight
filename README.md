@@ -52,3 +52,25 @@ Use L to land on solid worlds, T for optional time compression, E to exit, recal
 O opens the co-op panel. Invitations use a random URL fragment. Each browser sends its own position, world, movement mode, time and survey flags while joined. D1 stores the latest snapshot per pilot. Short polling, visual interpolation, room isolation, manual regrouping and a merged survey support cooperative play. Server state is casual and client reported. Peers expire after 7.5 seconds without an update. Checklists expire after 24 hours without new sightings. The simulation and weather run on each device. Rooms do not grant access to the site itself.
 
 After building, run node source/test-crew.mjs to exercise the production Worker with two pilot IDs and an in-memory SQLite adapter.
+
+## Wildlife and companions
+
+Use Q to travel to an animal's habitat and watch the activity label. Walk slowly toward deer, then run closer and back away. Try Sungrass Plains after dark for lions and zebras. K shows a selected companion's current activity. R calls pets to the place where you whistled. F8 pauses the game and shows a breakdown of the last simulated neighbourhood.
+
+The territory clock in source/nature.h supplies an initial location and a broad feeding area. Local animals choose actions in source/minds.h from nearby players, weather, neighbours, predators, food, home distance and stamina. A spatial index holds the last completed frame. Decisions run less often than movement. An animal outside local simulation for more than three game seconds rejoins its territory routine. These decisions are procedural and local to each browser. Only deer and elk use the existing fitted hoof cycle up close.
+
+Personal pets use a bounded search around blocked paths. Temporary followers steer around neighbours and use a wider approach when recalled. Their routes and attention are transient. Existing owner, species, names, collars and herd preferences retain their save formats.
+
+Run from the project root with Zig 0.13, Node and Python with Pillow installed. The profiles time the CPU work to prepare a frame with the WebAssembly geometry path. They exclude browser rendering and GPU time.
+
+```sh
+sh source/forge.sh
+node source/test-decisions.mjs
+node source/test-routing.mjs
+node source/test-autonomy.mjs
+node source/test-pets.mjs
+node source/test-nature.mjs
+node source/profile.mjs motion --verify
+node source/profile.mjs pets --verify
+node source/profile.mjs recall --verify
+```

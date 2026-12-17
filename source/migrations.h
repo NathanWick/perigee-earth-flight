@@ -18,8 +18,8 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  float thick=elephant?.128f:bird?.016f:.057f;
  float lift=tall?1.42f:camel?.54f:zebra?.36f:bird?.57f:goat?.32f:elephant?.17f:croc?0:.11f;
  float graze=(bird||zebra||camel||goat)?feeding*.84f:0;
- float gait=sin1(phase*3.2f)*(.045f+.166f*speed);
- back*=1-.35f*resting;
+ float cycle=sm(.62f,1,speed);
+ back*=1-.35f*resting;back+=.017f*speed*sin1(phase*6.5f);
  V body=pos(0,0,back);
  bool near=d<49,mid=d<110;
  int n=near?7:4;
@@ -28,9 +28,10 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
   if(bird&&i<0)continue;
   float hip=bird?0:i*span*.62f,side=width*j*.63f;
-  V foot=pos(hip+gait*i*j,side,.04f);
-  foot.z=elevation(foot.x,foot.y)+(.026f+.135f*speed*mx(0,cos1(phase*3.2f)*i*j))*k;
-  V joint=pos(hip+.055f*i,side,back*.48f);
+  auto step=footfall(phase,i,j,speed,cycle);
+  V foot=pos(hip+step.reach,side,.04f);
+  foot.z=elevation(foot.x,foot.y)+(.026f+step.lift)*k;
+  V joint=pos(hip+.055f*i+step.reach*.43f,side,back*.48f+.38f*step.lift);
   V leg=bird?rgb(0xd85355):zebra?black:dark;
   if(near){
    rod(pos(hip,side,back),joint,k*thick*1.48f,k*thick,bird?leg:fur,5);
@@ -39,7 +40,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
   }else rod(pos(hip,side,back),foot,k*thick*1.4f,k*thick*.82f,leg,3);
  }
  float radius=elephant?.4f:bird?.077f:lion?.226f:.16f;
- V head=pos(span+.17f+lift*.24f+graze*.37f,0,mix(back+lift,.16f,graze)+.026f*sin1(phase));
+ V head=pos(span+.17f+lift*.24f+graze*.37f,headTurn,mix(back+lift,.16f,graze)+.024f*sin1(phase+T*2.2f));
  V base=pos(span*.62f,0,back+.02f);
  if(bird){
   V curve=mix(base,head,.55f)-axisX*.105f;

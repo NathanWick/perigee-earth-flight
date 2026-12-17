@@ -392,6 +392,7 @@ const alpine=(()=>{
   return [config[120],config[121]]
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
+  wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   get indoors(){return indoors},get severe(){return severe},height,local,shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

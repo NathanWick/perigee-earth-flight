@@ -9,34 +9,118 @@ const animalMotion=(()=>{
   return ((x^(x>>>16))>>>0)/4294967296
  }
  function sample(p){return mixSeed(p.key,++p.draw)}
+ // Only personal pets search a grid, and only on an obstructed sight line.
+ // A shared scratch buffer and a per-frame allowance bound a mass recall.
+ const side=29,area=side*side,mid=area>>1
+ const queue=new Int16Array(area),prev=new Int16Array(area)
+ let searches=0
+ function begin(){searches=3}
+ function clear(x,y,u,v,free){
+  const dx=u-x,dy=v-y,n=Math.ceil(Math.hypot(dx,dy)/.42)
+  for(let i=1;i<=n;i++)if(!free(x+dx*i/n,y+dy*i/n))return false
+  return true
+ }
+ function around(p,x,y,free){
+  searches--
+  const ox=Math.floor(p.x)-14+.5,oy=Math.floor(p.y)-14+.5
+  prev.fill(-1);queue[0]=mid;prev[mid]=mid
+  let n=1,best=mid,score=Infinity
+  for(let i=0;i<n&&i<550;i++){
+   const cell=queue[i],a=cell%side,b=cell/side|0
+   const gap=(ox+a-x)**2+(oy+b-y)**2
+   if(gap<score){score=gap;best=cell;if(gap<.5)break}
+   for(let j=0;j<4;j++){
+    const u=a+(j===0?1:j===1?-1:0),v=b+(j===2?1:j===3?-1:0)
+    if(u<0||v<0||u>=side||v>=side)continue
+    const k=u+side*v
+    if(prev[k]!==-1)continue
+    if(!free(ox+u,oy+v)){prev[k]=-2;continue}
+    queue[n++]=k;prev[k]=cell
+   }
+  }
+  if(best===mid)return null
+  // String-pull the grid path to avoid a series of right-angle turns.
+  const points=[]
+  for(let at=best;at!==mid;at=prev[at])points.push([ox+at%side,oy+Math.floor(at/side)])
+  return {points,x,y}
+ }
+ function navigate(p,now,free,dx,dy,r,left){
+  if(p.group||p.mode==='rest'||p.mode==='yield')return null
+  let path=p.route
+  if(path&&Math.hypot(path.x-p.gx,path.y-p.gy)>4){p.route=path=null;p.planAt=now}
+  if(now>=p.planAt){
+   const look=Math.min(1,Math.max(.1,left+.45)/Math.max(.01,r))
+   if(clear(p.x,p.y,p.x+dx*look,p.y+dy*look,free)){
+    p.route=path=null;p.planAt=now+.21
+   }else if(searches>0&&(!path||p.stuck>.08||now>p.replan)){
+    p.route=path=around(p,p.gx,p.gy,free);p.replan=now+1.65;p.planAt=now+.27
+   }else p.planAt=now+(path?.25:.085)
+   if(path){
+    const pts=path.points
+    for(let j=0;j<pts.length-1;j++){
+     if(clear(p.x,p.y,...pts[j],free)){pts.length=j+1;break}
+    }
+   }
+  }
+  if(!path)return null
+  const pts=path.points
+  while(pts.length){
+   const pt=pts.at(-1)
+   if(Math.hypot(p.x-pt[0],p.y-pt[1])>.34)return pt
+   pts.pop();p.planAt=now
+  }
+  p.route=null;return null
+ }
  function init(p,key,now,keep,extra){
   p.key=key;p.draw=0
   p.temper=sample(p);p.curiosity=sample(p)
+  p.dog=p.type>=100&&p.type<=103
+  p.cat=p.type>=104&&p.type<=106
+  p.air=p.type===10||p.type===11||p.type>=21&&p.type<=23||p.type>=79&&p.type<=86||p.type>=126&&p.type<=131
+  p.aquatic=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type===77
+  p.bypass=null;p.route=null;p.planAt=now;p.yawRate=p.weave=0;p.attention='rest'
   p.keep=keep
   p.comfort=keep+(p.group?2.2+extra:1.1+.92*p.temper+extra)
   p.engage=p.comfort+(p.group?3.7+3*p.curiosity:1.75+1.12*p.curiosity)
-  p.amble=.65+.7*p.temper
+  p.amble=(.65+.7*p.temper)*(p.dog?1.21:p.cat?.76:1)
   p.trot=2.85+1.23*sample(p)
   p.run=7.6+1.6*sample(p)+(p.type===1||p.type===7?.6:0)
   p.pace=0;p.motion=0;p.stuck=0;p.phase=sample(p)*6.28
   p.gx=p.x;p.gy=p.y;p.aim=p.a;p.mode='rest'
   p.eyes=now+.13+.54*sample(p);p.wait=now+1.2+5.1*sample(p)
   p.graze=p.glance=0;p.idle=now-sample(p)*1.7
-  p.dodge=0;p.whistle=null;p.phaseDebt=0;p.animDebt=0
+  p.dodge=0;p.whistle=null
  }
  function rest(p,now){
   p.mode='rest';p.gx=p.x;p.gy=p.y
-  p.aim=p.a;p.wait=now+2.1+sample(p)*5.1
+  p.route=null;p.aim=p.a
+  p.wait=now+1.85+sample(p)*(p.cat?7:p.dog?3.6:5.1)
+  const r=sample(p)
+  p.attention=r<(p.dog?.68:p.cat?.27:.53)?'inspect':r<.85?'watch':'rest'
+  if(p.attention==='watch')p.aim=turn(p.a+(sample(p)-.5)*1.9)
   p.idle=now
  }
  function plan(p,now,x,y,d,call,free){
   const pack=p.group
   if(call&&call!==p.whistle){
-   p.whistle=call
+   p.whistle=call;p.route=null;p.planAt=now
    // A whistle is one explicit rendezvous at a fixed spot. Walking away
    // from it does not drag a formation across the ground.
    if(pack){
     p.gx=p.meetX;p.gy=p.meetY;p.mode='called'
+    p.response=now+.44*p.curiosity
+    // If the direct route cuts through the caller, take a single waypoint
+    // on the nearer flank. The waypoint never moves with the player.
+    const dx=p.gx-p.x,dy=p.gy-p.y
+    const along=Math.min(1,Math.max(0,((call.x-p.x)*dx+(call.y-p.y)*dy)/(dx*dx+dy*dy||1)))
+    const rx=p.x+dx*along-call.x,ry=p.y+dy*along-call.y
+    const radius=6.3+p.temper*4.2,gap=Math.hypot(rx,ry)
+    p.bypass=null
+    if(gap<radius&&along>.03&&along<.98){
+     const a=gap>.12?Math.atan2(ry,rx):Math.atan2(-dx,dy)
+     const u=call.x+Math.cos(a)*radius*1.25,v=call.y+Math.sin(a)*radius*1.25
+     if(free(u,v))p.bypass=[u,v]
+    }
    }else{
     p.mode='come';p.gx=call.x;p.gy=call.y
     p.stop=Math.min(7.5,p.keep+.6+sample(p)*.9)
@@ -67,6 +151,7 @@ const animalMotion=(()=>{
   p.wait=now+2+5*sample(p)
   if(sample(p)<.26){
    // Pause to look around or watch the player without circling them.
+   p.attention='watch';p.idle=now
    p.aim=sample(p)<.6?Math.atan2(y-p.y,x-p.x):p.a+sample(p)*1.8-.9
    return
   }
@@ -75,12 +160,12 @@ const animalMotion=(()=>{
    const a=p.a+(sample(p)-.5)*4.7,r=.8+sample(p)*(pack?2.3:2.8)
    const u=p.x+Math.cos(a)*r,v=p.y+Math.sin(a)*r,range=Math.hypot(u-x,v-y)
    if(range<p.keep+.8||range>p.engage-.3||!free(u,v))continue
-   p.gx=u;p.gy=v;p.mode='browse';break
+   p.gx=u;p.gy=v;p.mode='browse';p.planAt=now;break
   }
  }
  function move(p,now,x,y,dt,call,free){
   if(!dt)return 0
-  const rx=p.x-x,ry=p.y-y,d=Math.hypot(rx,ry)
+  const rx=p.x-x,ry=p.y-y,d=Math.sqrt(rx*rx+ry*ry)
   plan(p,now,x,y,d,call,free)
   // Yield to an approaching player with one committed sidestep. Pick a
   // world point only once so backing up cannot spin the animal in place.
@@ -95,39 +180,49 @@ const animalMotion=(()=>{
    }
   }
   const returning=p.mode==='follow'||p.mode==='come'
-  const dx=p.gx-p.x,dy=p.gy-p.y,r=Math.hypot(dx,dy)
-  const left=r-(returning?p.stop:0)
+  const dx=p.gx-p.x,dy=p.gy-p.y,r=Math.sqrt(dx*dx+dy*dy)
+  let left=r-(returning?p.stop:0)
+  if(p.bypass&&(p.mode!=='called'||p.stuck>.09||Math.hypot(p.bypass[0]-p.x,p.bypass[1]-p.y)<1.4))p.bypass=null
+  const via=p.bypass||navigate(p,now,free,dx,dy,r,left)
+  if(via)left=Math.hypot(via[0]-p.x,via[1]-p.y)+(p.group?5:.35)
   if(p.mode!=='rest'&&(left<.14||returning&&d<=p.keep+.8)){
    const look=p.mode==='come'||p.mode==='called'
    rest(p,now)
    if(look)p.aim=Math.atan2(y-p.y,x-p.x)
   }
   const idle=p.mode==='rest',urgent=p.mode==='yield',whistled=p.mode==='called'||p.mode==='come'
-  const face=idle?p.aim:Math.atan2(dy,dx)
+  const face=idle?p.aim:via?Math.atan2(via[1]-p.y,via[0]-p.x):Math.atan2(dy,dx)+p.weave
   const delta=turn(face-p.a)
-  const maxTurn=dt*(urgent?10:(p.type===1||p.type===7?3.7:5.2)+p.temper*1.7)
-  p.a=turn(p.a+Math.max(-maxTurn,Math.min(maxTurn,delta)))
-  const speed=idle?0:urgent?6.8:whistled?10.8:p.mode==='browse'?p.amble:
+  const turnLimit=urgent?8:idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
+  const angular=Math.max(-turnLimit,Math.min(turnLimit,delta*(idle?3.6:7.8)))
+  const change=(urgent?55:idle?7.4:24)*dt
+  p.yawRate+=Math.max(-change,Math.min(change,angular-p.yawRate))
+  p.a=turn(p.a+p.yawRate*dt)
+  const speed=idle||p.mode==='called'&&now<p.response?0:urgent?6.8:whistled?10.6+p.temper*1.2:p.mode==='browse'?p.amble:
    p.trot+(p.run-p.trot)*Math.min(1,Math.max(0,(left-1.4)/3.4))
   const brake=Math.sqrt(2*10*Math.max(0,left))
-  const desired=Math.min(speed,brake)*Math.max(0,1-Math.abs(delta)*.67)
+  const desired=Math.min(speed,brake,via&&!p.group?3.3:Infinity)*Math.max(0,1-Math.abs(delta)*.61)
   p.pace+=Math.max(-14*dt,Math.min((urgent?16:9+p.temper*3)*dt,desired-p.pace))
   const stride=Math.min(p.pace*dt,idle?dt*1.1:Math.max(0,left))
   let walked=0
   if(stride>.00001){
    const dx=Math.cos(p.a)*stride,dy=Math.sin(p.a)*stride
    let u=p.x+dx,v=p.y+dy
-   if(!free(u,v)){
+   // Sweep both axes at a cell corner. Endpoint tests alone can cut
+   // through a solid corner even at normal walking speed.
+   const corner=Math.floor(u)!==Math.floor(p.x)&&Math.floor(v)!==Math.floor(p.y)
+   if(!free(u,v)||corner&&(!free(u,p.y)||!free(p.x,v))){
     if(Math.abs(dx)>.001&&free(u,p.y))v=p.y
     else if(Math.abs(dy)>.001&&free(p.x,v))u=p.x
     else u=p.x,v=p.y
    }
-   walked=Math.hypot(u-p.x,v-p.y)
+   walked=Math.sqrt((u-p.x)**2+(v-p.y)**2)
    p.x=u;p.y=v
   }
   if(stride>.002&&walked<stride*.15)p.stuck+=dt
   else p.stuck=0
-  if(p.stuck>.32){
+  if(!p.group&&p.stuck>.085)p.planAt=now
+  if(p.stuck>.32&&(p.group||!via)){
    // Try walking round the corner, never warp through a wall.
    const side=p.temper>.5?1:-1
    for(const j of [side,-side,1.6*side,-1.6*side]){
@@ -136,12 +231,13 @@ const animalMotion=(()=>{
    }
    p.stuck=0
   }
-  if(!p.group){
+  if(!p.group||idle){
    const pause=now-p.idle
-   const graze=idle&&!call&&pause>.55&&pause<3.7+p.curiosity*1.5&&Math.sin(p.idle*7+p.temper*23)>-.3
+   const graze=idle&&!call&&pause>.45&&pause<3.7+p.curiosity*1.5&&p.attention==='inspect'
    p.graze+=((graze?1:0)-p.graze)*(1-Math.exp(-dt*(graze?2.45:5.2)))
-   p.glance=(idle?.19:.035)*Math.sin(now*(1.12+p.curiosity)+p.temper*19)
-  }
+   const gaze=(idle?.147:.031)*Math.sin(now*(1.12+p.curiosity)+p.temper*19)+p.yawRate*.054
+   p.glance+=(Math.max(-.245,Math.min(.245,gaze))-p.glance)*Math.min(1,dt*6)
+  }else{p.graze*=Math.max(0,1-dt*6);p.glance*=Math.max(0,1-dt*5)}
   return walked
  }
  // On slower frames use multiple short steering steps to turn and brake,
@@ -155,12 +251,12 @@ const animalMotion=(()=>{
  }
  function animate(p,dt,walked,far){
   const speed=walked/Math.max(.001,dt)
-  p.motion+=(Math.min(1,speed/1.18)-p.motion)*(1-Math.exp(-dt*9))
+  p.motion+=(Math.min(1,speed/Math.max(.32,p.scale*.91))-p.motion)*(1-Math.exp(-dt*9))
   // Distance, not the player's stride clock, drives the feet.
   // Interpolate the stride between sparse behavior decisions.
-  p.phase+=dt*.24+Math.min(dt*5.3,walked*1.85/Math.max(.6,p.scale))
+  p.phase+=p.air||p.aquatic?dt*(.88+.36*p.motion):Math.min(dt*5.6,walked*2.18/Math.max(.28,p.scale))
  }
- return {init,move:advance,animate}
+ return {begin,init,move:advance,animate}
 })()
 // Transient followers have independent movement. Only two preferences
 // persist, so changing the size never rewrites the player's named companions.
@@ -187,7 +283,11 @@ const herd=(()=>{
   count=n;kind=t;animals.length=Math.min(animals.length,count)
   try{localStorage.setItem(key,JSON.stringify({count,kind}))}catch{}
  }
- const grid=new Map()
+ // 128 cells per axis span more than the entire follower neighbourhood.
+ // Only reset occupied buckets, with no per-frame map or list allocation.
+ const grid=new Int16Array(128*128),used=new Uint16Array(500)
+ let usedCount=0
+ const bucket=(x,y)=>(x&127)+((y&127)<<7)
  function move(mesh,x,y,dt,reset,call,push){
   if(!count)return
   const floor=Number.isFinite(s.feet)?s.feet:mesh.elevation(x,y)
@@ -196,7 +296,7 @@ const herd=(()=>{
    return mesh.elevation(u,w)<floor+1.25&&mesh.ceiling(u,w,floor)>=9999
   }
   const offset=typeof pilotId==='string'?parseInt(pilotId.slice(0,4),16)*.000096:0
-  grid.clear()
+  while(usedCount)grid[used[--usedCount]]=0
   for(let i=0;i<count;i++){
    const p=animals[i]??(animals[i]=animal(i,kind))
    const r=Math.sqrt(39+i*1.23)
@@ -210,29 +310,38 @@ const herd=(()=>{
     }
     return [u+Math.sin(b)*k,v+Math.cos(b)*k]
    }
-   if(reset||p.x==null||Math.hypot(p.x-x,p.y-y)>60){
+   if(reset||p.x==null||(p.x-x)**2+(p.y-y)**2>3600){
     const a=s.yaw+Math.PI+wrap(p.angle+offset)*(s.tracking?.45:.83)
     ;[p.x,p.y]=place(x,y,a,r)
     p.a=Math.atan2(y-p.y,x-p.x)+p.seed-.5
     animalMotion.init(p,0x357901+i,s.time,p.type===1?4.1:1.4+1.15*p.scale,Math.max(0,r-5.3)*(.7+.36*p.seed))
    }
    if(call&&call!==p.whistle){
-    ;[p.meetX,p.meetY]=place(call.x,call.y,call.angle+wrap(p.angle+offset)*.405,Math.sqrt(32+i*.97))
+    ;[p.meetX,p.meetY]=place(call.x,call.y,call.angle+wrap(p.angle+offset)*.452,Math.sqrt(90+i*2.24))
    }
    const prevX=p.x,prevY=p.y
    animalMotion.move(p,s.time,x,y,dt,call,free)
    // Local separation. Only check nearby animals, even with 500 followers.
    const col=Math.floor(p.x/1.7),row=Math.floor(p.y/1.7)
-   let ax=0,ay=0
+   let ax=0,ay=0,pass=0
+   const fx=p.pace>.32?Math.cos(p.a):0,fy=p.pace>.32?Math.sin(p.a):0
    for(let l=col-1;l<=col+1;l++)for(let m=row-1;m<=row+1;m++){
-    for(let other=grid.get(l+65536*m);other;other=other.next){
+    let index=grid[bucket(l,m)]
+    while(index){
+     const other=animals[index-1]
+     index=other.next
      const dx=p.x-other.x,dy=p.y-other.y,d2=dx*dx+dy*dy
      const gap=.48+.42*(p.scale+other.scale)
+     if(p.pace>.32&&d2<3.5&&d2>.04){
+      const ahead=-dx*fx-dy*fy,side=dx*fy-dy*fx
+      if(ahead>.12&&Math.abs(side)<gap)pass+=(side>0?-1:1)*(gap-Math.abs(side))*.37
+     }
      if(d2>=gap*gap)continue
      const d=Math.sqrt(d2)||.001,k=(gap-d)/d
      ax+=dx*k;ay+=dy*k
     }
    }
+   p.weave+=(Math.max(-.52,Math.min(.52,pass))-p.weave)*Math.min(1,dt*5)
    if(ax||ay){
     const k=Math.min(dt*9,1,dt*2.5/Math.hypot(ax,ay))
     if(free(p.x+ax*k,p.y+ay*k)){p.x+=ax*k;p.y+=ay*k}
@@ -246,9 +355,11 @@ const herd=(()=>{
      if(free(tx,ty)){p.x=tx;p.y=ty;break}
     }
    }
-   const cell=Math.floor(p.x/1.7)+65536*Math.floor(p.y/1.7)
-   p.next=grid.get(cell);grid.set(cell,p)
-   animalMotion.animate(p,dt,Math.hypot(p.x-prevX,p.y-prevY),(rx*rx+ry*ry)>256)
+   const cell=bucket(Math.floor(p.x/1.7),Math.floor(p.y/1.7))
+   p.next=grid[cell]
+   if(!p.next)used[usedCount++]=cell
+   grid[cell]=i+1
+   animalMotion.animate(p,dt,Math.sqrt((p.x-prevX)**2+(p.y-prevY)**2),(rx*rx+ry*ry)>256)
    push(p,-1)
   }
  }

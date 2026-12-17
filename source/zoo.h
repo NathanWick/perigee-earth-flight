@@ -17,7 +17,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  if(swimming)z+=k*((f==octopus||f==squid||f==jelly?.135f:f==seaTurtle||f==seal?-.08f:.059f)+.092f*wave);
  else if(afloat&&f!=seal&&f!=seaTurtle)z+=.28f*k+.69f+.10f*wave;
  if(fly)z+=loft>=0?loft:1.44f+.29f*wave;
- if(f==frog)z+=.43f*mx(0,wave);
+ if(f==frog)z+=.43f*mx(0,wave)*strideWeight;
  if(!visible({x,y,z+k*.3f},k*1.76f))return;
  // Broken arcs of foam stay at the surface as the animal bobs.
  if(!crowdLOD&&swimming&&d<28&&k>.36f){
@@ -125,7 +125,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
    }
    if(fly)for(int i=0;i<2;i++){
     float w=f==flutter?.87f:.71f;
-    V wing=pos(.16f-i*.46f,j*w,.39f+.45f*sin1(phase*13+i*.27f));
+    V wing=pos(.16f-i*.46f,j*w,.39f+.45f*(1-resting)*sin1(phase*13+i*.27f));
     V mid=pos(.18f-i*.31f,.06f*j,.38f);
     fin(mid,wing-axisX*.24f,wing+axisX*.21f,f==flutter?c:rgb(0xbeeffe));
     fin(wing-axisX*.24f,wing+axisX*.21f,wing+axisY*(j*.18f),m);
@@ -148,7 +148,11 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  float nose=winged?.16f:low?.58f:.48f;
  if(f==frog||f==hedgehog){back=.28f;neck=.35f;nose=.37f;}
  if(f==seal)back=.29f;
+ float breath=sin1(2.5f*T+phase);
  back*=1-.31f*resting;
+ if(!low&&!winged)back+=.018f*strideWeight*sin1(phase*6.5f)+.009f*breath;
+ neck+=.016f*breath+.03f*strideWeight*sin1(phase*6.5f-.6f);
+ if(f==dog||f==cat)neck-=feeding*.23f;
  neck*=1-.35f*resting-.32f*feeding;
  ball(0,0,back,winged?.31f:.545f,.285f,turtle?.39f:winged?.43f:.291f,c);
  if(turtle||f==hedgehog){
@@ -166,15 +170,19 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  }
  for(int j=-1;j<=1;j+=2){
   if(winged){
-   V tip=pos(-.31f,j*(fly?.85f:.39f),back+(fly?.41f*sway:-.23f));
+   V tip=pos(-.31f,j*(fly?.85f:.39f),back+(fly?.41f*sway*(1-resting):-.23f));
    fin(pos(.24f,j*.18f,back+.18f),tip,pos(-.27f,j*.12f,back),c);
    tube(pos(0,j*.12f,.38f),pos(.09f,j*.13f,.06f),.047f,.046f,m);
    ball(.13f,j*.13f,.054f,.146f,.066f,.042f,m);
   }else for(int i=-1;i<=1;i+=2){
-   float shift=.109f*(1-resting)*sin1(phase*3.8f+i*j*1.57f);
-   V base=pos(i*.32f,j*.17f,back),foot=pos(i*.32f+shift,j*(low?.38f:.19f),.063f);
+   auto step=footfall(phase,i,j,strideWeight,sm(.62f,1,strideWeight));
+   float shift=step.reach*(low?.53f:.86f);
+   V base=pos(i*.32f,j*.17f,back),foot=pos(i*.32f+shift,j*(low?.38f:.19f),.063f+step.lift);
    if(f==seaTurtle||f==seal)foot=pos(i*.41f,j*.61f,.17f+.13f*sway);
-   tube(base,foot,low?.124f:.104f,.062f,c);
+   if(!low&&!crowdLOD&&d<15){
+    V knee=pos(i*.27f+shift*.46f-i*.55f*step.lift,j*.18f,back*.5f+.03f+.38f*step.lift);
+    tube(base,knee,.113f,.076f,c);tube(knee,foot,.076f,.051f,m);
+   }else tube(base,foot,low?.124f:.104f,.062f,c);
    oval(foot,{.124f,.071f,.064f},m,5);
   }
   if(!winged&&!low){
@@ -186,8 +194,9 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  }
  if(!turtle&&!winged&&f!=frog){
   V p=pos(-.36f,0,back);
+  float wag=f==dog?.32f*sin1(phase+T*(bonds::active?6.4f:3.9f)):f==cat?.23f*sin1(phase+T*1.65f):.225f*wave;
   for(int i=1;i<=5;i++){
-   V q=pos(-.36f-i*(low?.21f:.117f),.225f*wave*i/5,back+i*(low?-.021f:.086f));
+   V q=pos(-.36f-i*(low?.21f:.117f),wag*i/5,back+i*(low?-.021f:.086f));
    tube(p,q,.028f*(6-i),.023f*(6-i),i%2?c:m);p=q;
   }
  }

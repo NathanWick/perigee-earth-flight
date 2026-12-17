@@ -53,6 +53,7 @@ const companions=(()=>{
   const side=i%2?1:-1
   const floor=Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y)
   const free=(u,w)=>{
+   if(!p.air&&mesh.petTrunk?.(u,w,Math.min(.49,p.scale*.28)))return false
    const z=mesh.footing(u,w,floor+1.05)
    return Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>1.27
   }
@@ -131,7 +132,7 @@ const companions=(()=>{
   return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p),p.x,p.y,p.a,p.motion])
  }
  function prepare(p,config,nearby){
-  labels=[];stepGrid.clear()
+  labels=[];stepGrid.clear();animalMotion.begin()
   const [x,y]=alpine.local(p)
   function push(r,owner){
    const j=labels.length*16
@@ -214,7 +215,8 @@ const companions=(()=>{
   $('herdMatch').setAttribute('aria-pressed',String(!!pet&&herd.kind===pet.type))
   $('herdHelp').textContent=(herd.count?herd.count+' · '+(herd.kind<0?'Mixed wildlife':species[herd.kind]):'Herd off')+'  /  '+records.length+(records.length===1?' personal pet':' personal pets')
   if(!pet)return
-  $('petKind').textContent=species[pet.type]
+  const activity=pet.route?'Finding a way around':pet.mode==='rest'?pet.attention==='inspect'?(pet.dog?'Sniffing':pet.cat?'Investigating':'Foraging'):pet.attention==='watch'?'Watching':'Resting':({follow:'Catching up',browse:'Exploring',come:'Answering your call',yield:'Making room'})[pet.mode]
+  $('petKind').textContent=species[pet.type]+(activity?' · '+activity:'')
   $('petName').value=pet.name
   for(const [j,b] of [...$('bands').children].entries())b.setAttribute('aria-pressed',String(j===pet.color))
  }

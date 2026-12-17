@@ -75,7 +75,32 @@ const scene=(i,mode,n,frames=60)=>{
  }
  console.log(JSON.stringify({i,mode,n,median:round(pct(ms,.5)),p95:round(pct(ms,.95)),cpu:round(mean(cpu)),herdJS:round(mean(herd)),tris:Math.round(mean(tris)),terrain:Math.round(mean(terrain)),meshMB:round(mean(upload)/1e6),wasmMB:round(m.memory.buffer.byteLength/1e6),heapMB:round(process.memoryUsage().heapUsed/1e6)}))
 }
-if(motion){scene(0,'walk',300,300);scene(3,'walk',500,300)}else if(process.argv[2]==='pets'){
+if(process.argv[2]==='recall'){
+ game.q=game.reservePoint(3);game.herd.set(500,-1)
+ const q=game.q,ms=[],tris=[],near=[],groups=[]
+ const [x,y]=game.local(q)
+ c[20]=c[128]=1;c[21]=m.elevation(x,y)
+ for(let j=-15;j<210;j++){
+  q.time=30+j/30
+  const p=game.view(q)
+  c.set([x,y,p.h,q.time,.18,.12,p.fov,...p.basis.flat(),0])
+  if(j===0)game.companions.call()
+  const start=performance.now()
+  game.companions.prepare(p,c,[])
+  m.render(1280,720,1,hull.length/16)
+  const elapsed=performance.now()-start
+  if(j<0)continue
+  const radii=game.herd.packet().slice(1).map(v=>Math.hypot((v&2047)-1024,((v>>>11)&2047)-1024)/16)
+  near.push(radii.filter(d=>d<5).length)
+  if(j>=140)groups.push(pct(radii,.1))
+  ms.push(elapsed);tris.push(m.triangles())
+ }
+ console.log('Whistle, 500 followers in Sungrass Plains',JSON.stringify({
+  median:round(pct(ms,.5)),p95:round(pct(ms,.95)),tris:Math.round(mean(tris)),
+  maxWithinFive:Math.max(...near),settledP10Distance:round(mean(groups))
+ }))
+ if(process.argv.includes('--verify'))assert(Math.max(...near)<25&&mean(groups)>9)
+}else if(motion){scene(0,'walk',300,300);scene(3,'walk',500,300)}else if(process.argv[2]==='pets'){
  game.q=game.reservePoint(0);game.herd.set(0,-1)
  let min=1e9,elk=1e9,pair=1e9,overlap=0
  for(let j=0;j<720;j++){

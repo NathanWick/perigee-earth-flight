@@ -595,7 +595,7 @@ void flora(){
 }
 // Each quadruped is posed in a local anatomical frame. Bend knees and hocks
 // separately and plant the feet on the elevation sampled under each hoof.
-float resting=0,feeding=0,loft=-1;
+float resting=0,feeding=0,loft=-1,strideWeight=1,headTurn=0;
 float angleOf(float y,float x){
  float a=ab(x),b=ab(y),u=mn(a,b)/mx(.0001f,mx(a,b)),r=u*(.9724f-.1919f*u*u);
  if(b>a)r=PI*.5f-r;
@@ -603,6 +603,17 @@ float angleOf(float y,float x){
  return y<0?-r:r;
 }
 #include "gait.h"
+// Stance moves backward by the distance the body advanced. The toe
+// leaves the ground only on the return stroke, in a four-beat walk
+// that converges toward diagonal pairs at a trot.
+struct Paw{float reach,lift;};
+Paw footfall(float phase,int fore,int side,float weight,float run){
+ float t=phase*(3.25f/TAU)+(side>0?.5f:0)+(fore>0?.26f+.24f*run:0);
+ t-=fl(t);
+ float swing=sat((t-.60f)*2.5f),lift=4*swing*(1-swing);
+ return {(.30f-t+swing*swing*(3-2*swing))*.886f*weight,
+         .123f*lift*lift*weight};
+}
 void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float z=bonds::ground(x,y),d=root(sq(x-X)+sq(y-Y));
  if(d>154||(!bonds::active&&z>terrainZ(x,y)+1.5f)||!visible({x,y,z+k*.85f},k*1.6f))return;
@@ -628,29 +639,31 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   oval(pos(.61f,0,back+(deer||horse?.39f:.05f)),{.26f,.19f,.23f},dark,4);
   if(bison)oval(pos(.29f,0,back+.14f),{.33f,.31f,.36f},dark,4);
   if(deer||horse)rod(pos(.35f,0,back),pos(.61f,0,back+.39f),k*.17f,k*.13f,fur,4);
-  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)rod(pos(i*.37f,j*.14f,back),pos(i*.37f+i*j*.13f*sin1(phase*3.25f),j*.14f,.02f),k*.083f,k*.044f,dark,3);
+  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)rod(pos(i*.37f,j*.14f,back),pos(i*.37f+i*j*.13f*sin1(phase*3.25f)*(bonds::active?bonds::active[8]:strideWeight),j*.14f,.02f),k*.083f,k*.044f,dark,3);
   return;
  }
  int n=d<38?8:5;
  if((type==0||type==1)&&d>9&&params[144]!=1)n=d>21?4:6;
- float gait=bonds::active?bonds::active[8]:.5f+.5f*sin1(phase*.42f),stride=sin1(phase*3.25f)*gait*(1-resting);
+ float gait=bonds::active?bonds::active[8]:strideWeight;
+ float run=sm(.64f,1,gait),breath=sin1(2.07f*T+phase);
  if(walk)gait=walk->weight*(1-resting);
  float back=(deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f)*(1-.41f*resting);
- if(walk)back+=.016f*gait*sin1(walk->phase*TAU*2);
+ back+=.016f*gait*sin1(walk?walk->phase*TAU*2:phase*6.5f)+.0085f*breath*(1-gait);
  float belly=deer?.24f:horse?.29f:fox||wolf?.16f:hare?.21f:.345f;
  float len=hare?.3f:.59f;
  float hip=len*.66f;
  contact(x,y,len*k*1.5f,.47f*k,d,z,rgb(0x444527));
  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
-  float b=hip*i+.145f*stride*i*j,thick=bear||bison?.112f:deer?.046f:.058f;
+  Paw step=walk?Paw{}:footfall(phase,i,j,gait,run);
+  float b=hip*i+step.reach*(hare?.56f:1),thick=bear||bison?.112f:deer?.046f:.058f;
   V cycle={};
   if(walk){
    cycle=gaitModel::pose(walk->phase+(i>0?.23f:0)+(j>0?.5f:0));
    b=hip*i+cycle.x*gait;
   }
   V heel=pos(b,j*.128f,.06f);
-  heel.z=elevation(heel.x,heel.y)+k*(.036f+gait*(walk?mx(0,cycle.y):.1f*mx(0,cos1(phase*3.25f)*i*j)));
-  V knee=pos((hip-.071f)*i-.049f*stride*i*j,j*.136f,back*.45f);
+  heel.z=elevation(heel.x,heel.y)+k*(.036f+(walk?gait*mx(0,cycle.y):step.lift));
+  V knee=pos((hip-.071f)*i+step.reach*.45f-i*step.lift*.4f,j*.136f,back*.45f+.42f*step.lift);
   if(walk)knee=pos(hip*i+cycle.x*gait*.5f-i*mix(.071f,cycle.z-cycle.x*.5f,gait),j*.136f,back*.48f+cycle.y*gait*.6f);
   V shoulder=pos(hip*i,j*.116f,back);
   rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
@@ -671,10 +684,10 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  // Per-pet idle cues arrive in the collar scratch slots before band()
  // writes its output. Deliberately keep footfalls and gaze independent.
  float browse=bonds::active?sat(bonds::active[11]):feeding;
- float glance=bonds::active?mx(-.25f,mn(.25f,bonds::active[12])):0;
+ float glance=bonds::active?mx(-.25f,mn(.25f,bonds::active[12])):headTurn;
  float graze=(deer||horse)&&!silver?.87f*browse:0;
  float neck=deer||horse?.59f:hare?.21f:.133f;
- float bend=.26f+.067f*sin1(phase)+1.94f*graze+(fox||wolf?.57f*browse:0);
+ float bend=.26f+.053f*sin1(phase*3.25f)*gait+.045f*breath+1.94f*graze+(fox||wolf?.57f*browse:0)+.064f*browse*sin1(5.1f*T+phase);
  V shoulder=pos(len*.73f,0,back+.045f);
  V head=pos(len*.78f+neck*sin1(bend),glance,back+neck*cos1(bend));
  rod(shoulder,head,.16f*k,.102f*k,stag?fur*.74f:fur,7);
@@ -685,7 +698,8 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  rod(head,muzzle,.112f*k,.072f*k,fur,7);
  oval(muzzle+axisX*.043f,{.068f,.075f,.049f},black,6);
  for(int j=-1;j<=1;j+=2){
-  V ear=head+axisY*(j*.192f)+axisX*(-.144f)+axisZ*(hare?.41f:.198f);
+  float flick=sm(.82f,1,sin1(2.3f*T+phase+1.2f*j))*.061f;
+  V ear=head+axisY*(j*(.192f+flick))+axisX*(-.144f+.51f*glance*j)+axisZ*((hare?.41f:.198f)-flick);
   rod(head+axisY*(j*.057f)+axisZ*.073f,ear,.071f*k,.006f*k,fur,6);
   V eye=head+axisY*(j*.11f)+axisZ*.029f+axisX*.065f;
   oval(eye,{.031f,.017f,.028f},black,6);
@@ -717,7 +731,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   }
  }
  V end=pos(-len,0,back+.08f);
- rod(end,end-axisX*(fox||wolf?.4f:.16f)+axisY*(bonds::active?(fox||wolf?.18f:.043f)*sin1(phase*1.8f+T*3.6f):0)+axisZ*(horse?-.66f:fox||wolf?-.23f:.12f),k*.088f,.02f*k,horse?black:deer||hare?cream:fur,6);
+ rod(end,end-axisX*(fox||wolf?.4f:.16f)+axisY*((fox||wolf?.18f:.057f)*sin1(phase*1.8f+T*3.6f))+axisZ*(horse?-.66f:fox||wolf?-.23f:.12f),k*.088f,.02f*k,horse?black:deer||hare?cream:fur,6);
 }
 void dolphin(float x,float y,float a,float t,U id){
  float d=root(sq(x-X)+sq(y-Y)),k=sm(154,93,d)*sm(210,100,h);

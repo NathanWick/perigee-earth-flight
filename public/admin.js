@@ -11,6 +11,8 @@
  <select id="surfaceChoice"><option value="auto">Automatic</option><option value="gpu">Prefer WebGL 2</option><option value="cpu">Software 3D</option></select></div>
  <p id="qualityNote"></p>
  <a id="benchmark" href="./lab.html" target="_blank" rel="noopener">Run surface benchmark ↗</a>
+ <hr><div class="topLine">NEARBY WILDLIFE</div><div id="behaviors"></div>
+ <p>Last surface frame, including animals outside your view. Decisions run at staggered intervals. Pets are counted separately.</p>
  <hr><div class="topLine">MOVEMENT WEIGHTS</div><div id="modelReport"></div>
  <p>Paths, habitats and group behavior are procedural. No other creature or NPC movement weights are loaded.</p>
  <button id="backGame">Resume game</button>`
@@ -36,6 +38,14 @@
  function display(){
   const m=state.model
   fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Last frame sample',$('renderer').textContent],['Recent median / p95',state.pacing||'Measuring…'],['Update & draw (main thread)',state.mainMs?state.mainMs.toFixed(1)+' ms':'Measuring…']])
+  const stats=alpine.wildlifeStats()
+  const names=['Resting','Exploring','Feeding','Going home','Fleeing','Sheltering','Alert','Stalking','Chasing','Regrouping','Investigating','Recovering','Traveling']
+  const visible=stats&&s.body===0&&s.h<210&&!s.trip
+  fill('behaviors',visible?[
+   ['Wild animals',stats[0]],['Decisions this frame',stats[1]],
+   ...names.map((name,i)=>[name,stats[2+i]]).filter(([,n])=>n>0),
+   ['Your companions',$('petCount').textContent==='Adopt'?'0':$('petCount').textContent]
+  ]:[['Wildlife','No nearby surface sample']])
   fill('modelReport',m?[
    [m.name,state.reason],['File',m.file+' · '+m.bytes+' B'],['Model',m.method],['Parameters',m.weights+' × float32'],['Outputs',m.outputs.join(', ')],
    ['Training source',m.source],['Fit / held out',m.train+' / '+m.validation+' poses'],

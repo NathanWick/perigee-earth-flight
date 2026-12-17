@@ -134,6 +134,7 @@ Routine route(int t,Site p,float time){
  int act=rest>.65f?0:eat>.23f?2:cycle>.7f&&!migrant?3:1;
  return {center,drive,rest,eat,path+PI*.5f,act};
 }
+#include "minds.h"
 API(scout) void scout(int t,float time){
  if(!territory(t))return;
  Routine r=route(t,places[t],time);
@@ -143,34 +144,13 @@ API(scout) void scout(int t,float time){
  }
  float x=r.center.x,y=r.center.y;
  if(!suitable(t,x,y)||modified(fl(x),fl(y))){x=places[t].x;y=places[t].y;}
+ // Revisit the actual lead animal when it is still being simulated.
+ auto &lead=minds::find(bonds::key(hash(places[t].id),t));
+ if(lead.id==bonds::key(hash(places[t].id),t)&&T-lead.stamp>=0&&T-lead.stamp<.8f){
+  x=lead.x;y=lead.y;
+ }
  params[159]=x;params[160]=y;
  params[161]=flies(t)?mix(shelters::perch(t)+.18f,t==10?13.7f:sizeOf(t)>.36f?3.7f:1.12f,1-r.rest):0;
-}
-// The route planner can change its mind when a path meets a column or
-// a player approaches. Ease a persistent world-space pose toward the new
-// goal. Never use the viewer's yaw or velocity as a position offset.
-struct Track { U key; float x,y,yaw,stamp,phase; };
-Track history[4096];
-void followPath(U key,float &x,float &y,float &yaw,float &phase,float travel,float speed){
- U slot=hash(key)&4095;
- for(U j=0;j<8;j++){
-  U i=(hash(key)+j)&4095;
-  if(history[i].key==key){slot=i;break;}
-  if(history[i].stamp<history[slot].stamp)slot=i;
- }
- auto &o=history[slot];
- float dt=T-o.stamp,dx=x-o.x,dy=y-o.y,d2=dx*dx+dy*dy;
- if(o.key!=key||dt<0||dt>.65f||d2>625)o={key,x,y,yaw,T,rand1(key)*TAU};
- else if(dt>.00001f){
-  float d=root(d2),w=mn(dt*11/(1+dt*11),speed*dt/mx(.001f,d));
-  float a=o.x+w*dx,b=o.y+w*dy;
-  if(!modified(fl(a),fl(b))){o.x=a;o.y=b;}
-  float delta=yaw-o.yaw;
-  o.yaw+=(delta-TAU*fl(.5f+delta/TAU))*mn(.95f,dt*6);
-  o.phase+=mn(dt*5,d*w*1.44f)+dt*(.09f+.16f*travel);
-  o.stamp=T;
- }
- x=o.x;y=o.y;yaw=o.yaw;phase=o.phase;
 }
 void colony(int t,Site p,bool primary){
  float d2=sq(X-p.x)+sq(Y-p.y);
@@ -201,12 +181,6 @@ void colony(int t,Site p,bool primary){
   r.heading=mix(r.heading,entry.right.heading,u);
  }else r=route(t,p,now);
  float spread=mx(.28f,mn(2.8f,k*1.55f))*(water?.67f:1);
- float influence=0;
- if((t>=13&&t<=15)&&!water){
-  V hunter=route(16,places[16],now).center,delta=r.center-hunter;
-  influence=sm(21,4,root(dot(delta,delta)));
-  if(influence>.01f)r.center=r.center+norm(delta)*(influence*8);
- }
  // Individuals head for food, return to their shelter, and rest. During
  // bad weather flying insects stay sheltered rather than circling overhead.
  if(air&&k<.5f&&wet>.55f){
@@ -232,47 +206,39 @@ void colony(int t,Site p,bool primary){
   float x=r.center.x+radius*cos1(spreadAngle),y=r.center.y+radius*sin1(spreadAngle);
   float motion=1-r.rest;
   float facing=r.heading+.21f*sin1(phase*.8f);
-  float alarm=0;
-  if(!water&&t!=26&&a.home!=lives::lodge){
-   auto avoid=[&](float u,float v,float speed){
-    float dx=x-u,dy=y-v,dist=root(dx*dx+dy*dy);
-    float pressure=sm(mn(4,k*2.8f)+mn(8,.51f*speed),.1f,dist);
-    if(pressure<=0)return;
-    x+=dx*pressure*3/mx(.3f,dist);y+=dy*pressure*3/mx(.3f,dist);
-    facing=angleOf(dy,dx);alarm=mx(alarm,pressure);
-   };
-   if(params[128])avoid(X,Y,params[129]);
-   for(int j=0;j<int(params[25]);j++){
-    float *q=params+26+j*6;if(q[5]>0)avoid(X+q[0],Y+q[1],q[4]);
-   }
-  }
-  // Keep schools submerged and shoreline colonies within the bank.
-  if(bank||water||shoreDistance(x,y)<0||modified(fl(x),fl(y))){
+  U key=bonds::key(id,t);
+  auto &memory=minds::find(key);
+  bool arrival=memory.id!=key||T<memory.stamp||T-memory.stamp>3;
+  // Moving targets only need validation at a decision boundary. A blocked
+  // goal must never remove an otherwise valid animal from the scene.
+  if((arrival||T>=memory.next)&&(bank||water||shoreDistance(x,y)<0||modified(fl(x),fl(y)))){
    float u=x-p.x,v=y-p.y;
    for(int j=0;j<9;j++){
     if(suitable(t,x,y)&&!modified(fl(x),fl(y)))break;
     float f=1-(j+1)/9.f;x=p.x+u*f;y=p.y+v*f;
    }
   }
-  if(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y)))continue;
-  if(i&&alarm==0&&r.rest>.75f)facing=spreadAngle;
-  if(!air&&!water)followPath(bonds::key(id,t),x,y,facing,phase,motion,6+mn(6,k*4));
+  if(arrival&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))))continue;
+  if(i&&r.rest>.75f)facing=spreadAngle;
   if(!tracked&&count>CAP-50000)break;
-  float d=root(sq(x-X)+sq(y-Y));
   float perch=shelters::perch(t);
   float flight=air?mix(perch+.18f+.05f*sin1(phase),k>.36f?3.7f+1.17f*sin1(phase*.77f):1.12f+.29f*sin1(phase*2),motion):0;
   if(t==10)flight+=10*motion;
-  int action=alarm>.01f||influence>.1f?4:r.action;
   bool claimed=false;
-  for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)if(bonds::identity(bonds::pets[j])==bonds::key(id,t)){claimed=true;break;}
+  for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)if(bonds::identity(bonds::pets[j])==key){claimed=true;break;}
   if(claimed)continue;
+  auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
+  x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft;
+  float d=root(sq(x-X)+sq(y-Y));
+  int action=agent.action;
+  motion=agent.gait;
   if(tracked&&!live){
    params[148]=x;params[149]=y;params[156]=elevation(x,y)+flight+(water?.27f:.85f)*size;
    params[157]=action;
   }
   live++;
   if(d>91||!visible({x,y,elevation(x,y)+flight+.6f*size},size*2.35f+1))continue;
-  resting=r.rest*(1-alarm);feeding=r.eat*(1-alarm);
+  resting=agent.rest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
   crowdLOD=d>33||count>540000?2:d>17?1:0;
   // Do not scale an unbounded phase by a fluctuating rest weight.
@@ -281,15 +247,15 @@ void colony(int t,Site p,bool primary){
   else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
   else if(t==12)dolphin(x,y,facing,phase,id);
   else if(t==24)salmon(x,y,facing,phase,id);
-  else if(air)migration::wings(x,y,elevation(x,y)+flight,facing,size,motion*sin1(phase*(k<.35f?17:6)),t,id);
-  else migration::creature(t,x,y,facing,size,phase,mx(motion*.55f,mx(alarm,influence)),id);
-  resting=feeding=0;loft=-1;crowdLOD=0;
+  else if(air)migration::wings(x,y,elevation(x,y)+flight,facing,size,(1-agent.rest)*sin1(phase*(k<.35f?17:6)),t,id);
+  else migration::creature(t,x,y,facing,size,phase,motion,id);
+  resting=feeding=headTurn=0;strideWeight=1;loft=-1;crowdLOD=0;
  }
  if(tracked)params[158]=live;
 }
 void draw(){
  init();now=params[127]?params[127]:T;migration::clock=now;
- params[158]=0;
+ params[158]=0;minds::begin();
  Habitat b=habitat(X,Y);
  if((b.kind==1||b.kind==2||b.kind==4||b.kind==8||b.kind==7)&&ab(b.x)<415&&ab(b.y)<1140)migration::currents(b);
  // A wintering family on the village green, plus the rare summer
@@ -315,5 +281,6 @@ void draw(){
    colony(t,{x,y,id},false);break;
   }
  }
+ minds::summary();
 }
 }
