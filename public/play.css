@@ -157,3 +157,17 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
  #cannon{bottom:76px}
  #hud:has(#cannon:not([hidden])) #hunt{bottom:125px}
 }
+
+#ranger{width:min(460px,92vw);background:#081623f7;border-color:#8cb7c757;box-shadow:0 18px 70px #00132160}
+#ranger small{font:12px Mono;letter-spacing:.1em}
+#ranger p{font-size:16px;line-height:1.5;margin:12px 0 17px;color:#eef7fd}
+#jobInfo{line-height:1.6;font-size:14px;white-space:pre-line;color:#b7e9f2;padding-left:13px;border-left:2px solid #79dbea8f}
+#ranger .pay{font-size:14px;color:#ffe2a0;margin:17px 0 23px}
+#ranger .jobButtons{display:flex;gap:8px;flex-wrap:wrap}
+#ranger button{font:14px Space;padding:12px 14px;border-radius:11px;margin:0}
+#ranger button[hidden],#questArrow i[hidden],#hud:has(#questArrow:not([hidden])) #course{display:none!important}
+#ranger #takeJob{font-weight:600}
+#ranger #takeJob:hover{background:#d1fbff}
+#ranger #later{background:transparent}
+#questArrow{font-size:14px;max-width:94vw}
+@media(max-width:500px){#ranger{padding:22px}#ranger #takeJob{width:100%}#questArrow{font-size:13px}#questArrow span{white-space:normal}}

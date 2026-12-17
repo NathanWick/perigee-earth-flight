@@ -60,6 +60,7 @@ const pad=(()=>{
    if(!pressed.some(Boolean)&&!x&&!y&&!look&&!pitch)return
    mode(true)
   }
+  if(pressed[9]&&paused&&$('ranger')?.open){$('later').click();return}
   if(pressed[9]){
    if(panel)openPanel('')
    else menu(!paused)
@@ -91,6 +92,7 @@ const pad=(()=>{
    trigger=0
    if(pressed[15]){openPanel('party');return}
    if(pressed[3]&&s.walk&&typeof giants!=='undefined'&&giants.interact('KeyE'))return
+   if(pressed[3]&&s.walk&&typeof trail!=='undefined'&&trail.key('KeyF'))return
    if(pressed[3]&&s.landed){surfaceMode();ready=false;return}
    if(s.walk){
     if(pressed[0]&&!companions.armed)leap()
@@ -144,15 +146,16 @@ const pad=(()=>{
   return {x,y,look,pitch,lift,boost:btn[10]||(!forge.enabled&&btn[5])}
  }
  function navigate(now,pressed,btn,x,y,scroll){
-  const dialog=paused?$('menu'):$('drawer')
-  const which=paused?'pause':panel
-  if(pressed[1]){paused?menu(false):openPanel('');ui='';return}
+  const quest=paused&&$('ranger')?.open
+  const dialog=quest?$('ranger'):paused?$('menu'):$('drawer')
+  const which=quest?'ranger':paused?'pause':panel
+  if(pressed[1]){quest?$('later').click():paused?menu(false):openPanel('');ui='';return}
   const choices=Array.from(dialog.querySelectorAll('button:not(:disabled), #petName')).filter(e=>e.getClientRects().length)
   if(!choices.length)return
   let current=document.activeElement
   const focus=e=>{e.focus({preventScroll:true});e.scrollIntoView({block:'nearest',inline:'nearest'})}
   if(ui!==which||!choices.includes(current)){
-   current=paused?$('resume'):choices.find(e=>e.id!=='close')||choices[0]
+   current=quest?$('takeJob'):paused?$('resume'):choices.find(e=>e.id!=='close')||choices[0]
    focus(current);ui=which;held=''
   }
   if(scroll)dialog.scrollTop+=scroll*21

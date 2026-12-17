@@ -290,10 +290,10 @@ function expeditionHUD(){
  $('bondButton').hidden=!(foot&&s.body===0)
  $('terrainStats').hidden=!(foot&&s.body===0)
  if(foot&&s.body===0){
-  const [x,y]=alpine.local(s),peak=Math.hypot(x,y-1550)
-  const bearing=(Math.round(Math.atan2(-x,1550-y)/RAD)+360)%360
+  const [x,y]=alpine.local(s),peak=Math.hypot(x-northSummit.x,y-northSummit.y)
+  const bearing=(Math.round(Math.atan2(northSummit.x-x,northSummit.y-y)/RAD)+360)%360
   const range=peak>=1000?(peak/1000).toFixed(2)+' km':Math.round(peak)+' m'
-  const marker=peak<19?'North summit':peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
+  const marker=peak<northSummit.radius?northSummit.name:peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
   const area=alpine.region(s)
   const place=area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green'
   $('summit').textContent=(place?place+'  ·  ':'')+Math.round(alpine.height(s))+' m elevation'+(!place&&marker?'  ·  '+marker:'')

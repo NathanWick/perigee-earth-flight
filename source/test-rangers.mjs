@@ -6,8 +6,9 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {attach,frame,draw,key:keyDown','return {state,aim,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
-const results=Function('m','c','$','document','localStorage','assert',lib+`
+const lib=['physics','universe','wild','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {attach,frame,draw,key:keyDown','return {state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
+const results=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
 const fieldcraft={lit:false,reward(n){stowed+=n},swish(){}}
 function notify(v){log=v}
@@ -28,19 +29,36 @@ function talk(x,y){
  assert(trail.key('KeyF'),'no giver '+x+','+y);$('takeJob').onclick()
 }
 frame(0,0)
+const before=m.worldRevision()
 talk(2,4)
 let q=trail.state.quest
 assert.equal(q.job,0)
-const spring=trail.aim(q,2,4)
-console.log('Nearest water at',spring.x,spring.y)
-frame(spring.x,spring.y);trail.key('Digit3');trail.key('KeyX')
+const bank=trail.aim(q,2,4)
+assert(bank&&m.freshWater(bank.x,bank.y)&&m.shoreDistance(bank.x,bank.y)<0)
+assert(trail.sites().every(o=>o.kind>=3)&&trail.sites().filter(o=>o.kind>=4).length===3)
+assert.equal(m.worldRevision(),before)
+console.log('Freshwater target',bank)
+trail.key('Digit3')
+for(const [x,y] of [[82,-3],[70,47],[7200,65],[0,0]]){
+ frame(x,y);trail.key('KeyX')
+ assert(!q.ready&&!trail.state.full,'should not fill here '+x+','+y)
+}
+frame(bank.x,bank.y)
+s.jump=7;trail.key('KeyX');assert(!q.ready);s.jump=0
+trail.key('KeyX')
 assert(q.ready&&trail.state.full)
 talk(2,4);assert.equal(stowed,3)
 $('armor1').onclick()
 assert.equal(trail.state.armor,2)
 talk(6,0);q=trail.state.quest;assert.equal(q.job,2)
-const arch=trail.aim(q,6,0);frame(arch.x,arch.y)
-assert(q.ready)
+const peak=trail.aim(q,6,0)
+assert.equal(peak,northSummit)
+frame(peak.x,peak.y)
+assert(!q.ready)
+s.jump=5;assert(!trail.key('KeyF'));s.jump=0
+assert(trail.key('KeyF'))
+assert(q.ready&&q.note.includes('652 m'))
+assert.equal(trail.aim(q,0,1550).x,6.8)
 talk(6,0);assert.equal(stowed,6)
 talk(-4,5);q=trail.state.quest
 assert.equal(q.job,1)
@@ -68,5 +86,71 @@ assert.equal(stowed,9)
 trail.key('Digit2');frame(2.65,4.1);trail.action();frame(2.65,4.1,.22)
 assert(log.includes('Mira')&&log.includes('HP'),log)
 console.log('Wild deer defeated, ranger hit, armor equipped, three quests returned, rewards '+stowed)
+assert.equal(m.worldRevision(),before)
+assert.deepEqual(trail.state.done,[1,1,1])
+// The same reserve exists with or without a job. Reuse an existing herd.
+function alternate(x,y){
+ frame(x,y);assert(trail.key('KeyF'));assert(!$('otherJob').hidden)
+ $('otherJob').onclick();$('takeJob').onclick()
+ return trail.state.quest
+}
+q=alternate(2,4)
+assert.equal(q.goal,8)
+frame(bank.x,bank.y);trail.key('Digit3');trail.key('KeyX');assert(!q.ready)
+const oasis=trail.aim(q,bank.x,bank.y)
+assert.equal(m.freshWater(oasis.x,oasis.y),7)
+frame(oasis.x,oasis.y);trail.key('KeyX')
+assert(q.ready&&trail.state.source===7)
+talk(2,4)
+for(const area of [1,4]){
+ talk(6,0)
+ q=trail.state.quest
+ const point=trail.aim(q,6,0)
+ assert.equal(point.name,reserves[area][0])
+ frame(point.x,point.y);assert(trail.key('KeyF'));assert(q.ready)
+ talk(6,0)
+}
+for(const type of [2,1,17]){
+ q=alternate(-4,5)
+ const ref=trail.aim(q,-4,5)
+ assert(ref)
+ frame(ref.x,ref.y-7)
+ frame(ref.x,ref.y-7)
+ let animal=trail.aim(q,ref.x,ref.y-7)
+ assert.equal(animal?.type,type,'expected a real animal for '+type)
+ const origin=[animal.x,animal.y-6]
+ s.yaw=Math.PI
+ for(let i=0;i<11;i++)frame(...origin)
+ assert(!q.ready)
+ for(let i=0;i<36&&!q.ready;i++){
+  animal=trail.aim(q,...origin)
+  s.yaw=Math.atan2(animal.x-origin[0],animal.y-origin[1])
+  s.tilt=Math.atan2(m.terrainLevel(...origin)+1.72-animal.z,Math.hypot(animal.x-origin[0],animal.y-origin[1]))
+  frame(...origin,.2)
+ }
+ assert(q.ready,'failed observation '+type+' '+$('questArrow').lastChild.textContent)
+ assert(trail.readAnimals().some(o=>o.id===animal.id))
+ talk(-4,5)
+}
+assert.equal(stowed,27)
+assert.equal(m.worldRevision(),before)
+console.log('All nine assignments, voluntary observation, direction, sample origin and no terrain writes passed')
+const dry=trail.water(0,0)
+m.edit(Math.floor(dry.x),Math.floor(dry.y),Math.round(dry.z),2)
+const next=trail.water(0,0)
+assert(next.x!==dry.x||next.y!==dry.y)
+assert(m.freshWater(next.x,next.y))
+console.log('Blocked bank redirects to another wet point')
+
 `)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert)
-assert.deepEqual(JSON.parse(data.get('perigee.rangers.1')).done,[1,1,1])
+assert.deepEqual(JSON.parse(data.get('perigee.rangers.1')).done,[2,4,3])
+for(const ready of [false,true]){
+ const saved={hand:2,armor:5,full:true,done:[3,2,4],hp:82,crowns:[{id:'x',name:'Cairn'}],quest:{job:2,x:220,y:-400,id:'6:220:-400',ready}}
+ const copy=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
+ let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false
+ function notify(){};const fieldcraft={lit:false}
+ trail.attach(m,c);return trail.state`)(m,c,$,{createElement:stub,body:stub()},{getItem:()=>JSON.stringify(saved)},assert)
+ assert.equal(copy.quest.goal,2);assert.equal(copy.quest.ready,ready);assert.equal(copy.quest.x,6.8)
+ for(const k of ['armor','full','hp','hand','done','crowns'])assert.deepEqual(copy[k],saved[k])
+}
+console.log('Active and completed older arch quests migrate to Pinecrest with gear and rewards intact')

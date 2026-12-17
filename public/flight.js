@@ -540,7 +540,7 @@ function tick(t){
    const aim=s.climb||forge.enabled||Math.hypot(x,y)<85||s.v<.2?0:-Math.atan(slope)*(slope>0?.87:.60)*(1-smooth(.40,1.2,Math.abs(s.tilt)))
    s.incline=mix(s.incline||0,aim,1-Math.exp(-step*4))
    if(Math.abs(s.incline-aim)<.0005)s.incline=aim
-   if(!s.summit&&Math.hypot(x,y-1550)<19){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
+   if(!s.summit&&Math.hypot(x-northSummit.x,y-northSummit.y)<northSummit.radius){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
   }
   if(climbing&&!s.launch&&!s.landed&&s.h>START-2){notify('Orbit reached · Circular free flight');displays()}
   if(travel&&!s.trip){
@@ -786,7 +786,7 @@ const handlers={Digit8:()=>{
 },Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
  if(['petName','speciesSearch'].includes(e.target.id)&&e.code!=='Escape')return
- if(e.metaKey||e.altKey||e.repeat||!started)return
+ if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code
  if(!paused&&!panel&&['Equal','Minus','NumpadAdd','NumpadSubtract','Backslash'].includes(k)&&!(forge.enabled&&['Equal','Minus'].includes(k))){
   lensZoom(k==='Backslash'?0:k==='Minus'||k==='NumpadSubtract'?1:-1)

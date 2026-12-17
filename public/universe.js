@@ -230,6 +230,7 @@ function driveView(q,p){
 // Every launch, including invitation links, begins in the same Earth clearing.
 // Spread arrivals around the trail so that two explorers never share a camera.
 const HOME_LAT=48.204*RAD,HOME_LON=12.1*RAD
+const northSummit={name:'North summit',x:0,y:1550,radius:19}
 function home(slot=0){
  const q=initial()
  setGeo(q,HOME_LAT,HOME_LON,0,0)

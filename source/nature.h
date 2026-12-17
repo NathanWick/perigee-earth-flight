@@ -288,6 +288,31 @@ int wildSpecies(int i,int j,float x,float y,U id,int kind){
  bool grazing=(i&1)==int(patch&1)&&(j&1)==int((patch>>1)&1);
  return pool[grazing?hash(id+55)%5:5+hash(id+65)%7];
 }
+// Pure territory lookup shared by rendering and the rangers. Looking up
+// tracks never materializes a herd, starts an AI tick or changes its pose.
+int localSpecies(int i,int j,float cx,float cy,float limit,Site &site){
+  U id=seed(i,j)^0xa957e1u;
+  float x=(i+.14f+.72f*rand1(id))*41,y=(j+.14f+.72f*rand1(id+3))*41;
+  if(sq(cx-x)+sq(cy-y)>limit||modified(fl(x),fl(y)))return -1;
+  site={x,y,id};
+  Habitat area=habitat(x,y);
+  if(sq(area.x)+sq(area.y)<sq(area.kind==9?174:88))return -1;
+  bool ocean=land(x,y)<.1f;
+  float bank=stream(area);
+  if(!ocean&&(!area.kind||(area.kind==9&&bank>5.5f)||(area.kind==2&&bank>12))){
+   int t=wildSpecies(i,j,x,y,id,area.kind);
+   return suitable(t,x,y)?t:-1;
+  }
+  int which=ocean?9:area.kind;
+  for(int m=0;m<N;m++){
+   int t=(id%N+m*37)%N;
+   if(t==26||all[t].area!=which||all[t].home==lives::lodge||!suitable(t,x,y))continue;
+   if(ocean&&!swims(t))continue;
+   return t;
+  }
+  return -1;
+}
+#include "fieldwork.h"
 void draw(){
  init();now=params[127]?params[127]:T;migration::clock=now;
  params[158]=0;minds::begin();
@@ -303,25 +328,9 @@ void draw(){
  // Stable satellite territories throughout the contiguous reserve regions.
  int a=fl(X/41),c=fl(Y/41);
  for(int i=a-3;i<=a+3;i++)for(int j=c-3;j<=c+3;j++){
-  U id=seed(i,j)^0xa957e1u;
-  float x=(i+.14f+.72f*rand1(id))*41,y=(j+.14f+.72f*rand1(id+3))*41;
-  if(sq(X-x)+sq(Y-y)>123*123||modified(fl(x),fl(y)))continue;
-  Habitat area=habitat(x,y);
-  if(sq(area.x)+sq(area.y)<sq(area.kind==9?174:88))continue;
-  bool ocean=land(x,y)<.1f;
-  float bank=stream(area);
-  if(!ocean&&(!area.kind||(area.kind==9&&bank>5.5f)||(area.kind==2&&bank>12))){
-   int t=wildSpecies(i,j,x,y,id,area.kind);
-   if(suitable(t,x,y))colony(t,{x,y,id},false);
-   continue;
-  }
-  int which=ocean?9:area.kind;
-  for(int m=0;m<N;m++){
-   int t=(id%N+m*37)%N;
-   if(t==26||all[t].area!=which||all[t].home==lives::lodge||!suitable(t,x,y))continue;
-   if(ocean&&!swims(t))continue;
-   colony(t,{x,y,id},false);break;
-  }
+  Site site;
+  int t=localSpecies(i,j,X,Y,123*123,site);
+  if(t>=0)colony(t,site,false);
  }
  minds::summary();
 }

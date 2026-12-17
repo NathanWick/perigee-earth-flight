@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="./app.css?v=23">
 <link rel="stylesheet" href="./camp.css?v=30">
 <link rel="stylesheet" href="./fieldguide.css?v=21">
-<link rel="stylesheet" href="./play.css?v=30">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=27">
+<link rel="stylesheet" href="./play.css?v=31">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=31">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -139,7 +139,7 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./boot.js?v=30" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./boot.js?v=31" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -190,7 +190,7 @@ On foot · RT chops a nearby tree, B toggles the torch and LT builds a campfire.
 Building · LB / RB cycle tools, Y switches groups, RT applies and LT digs. D-pad left / right change brush size. X undoes and B exits.
 
 Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit, down returns home and left changes camera. Y exits when parked or selects a star in orbit.</p>
-<h3>On foot</h3><p>1 axe · 2 sword · 3 flask · 4 torch. Use X or click. Open Z to wear armor. Approach a ranger and press F to take a quest. Follow the gold arrow and return for your reward.</p><h3>Keyboard &amp; mouse</h3>
+<h3>On foot</h3><p>1 axe · 2 sword · 3 flask · 4 torch. Use X or click. Open Z to wear armor. Speak to Mira, Rowan or Ivo at Pinecrest Green with F. The gold arrow follows real waterways, wild animals and survey routes. Read your notes in Z. Use U for fast travel. Return to the same ranger for your reward.</p><h3>Keyboard &amp; mouse</h3>
 <section><div>Star atlas / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Boost<kbd>Shift</kbd></div>
 <div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Zoom anywhere<kbd>Wheel / + −</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
@@ -212,15 +212,15 @@ Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT clim
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=30"></script>
 <script src="./physics.js?v=30"></script>
-<script src="./universe.js?v=30"></script>
+<script src="./universe.js?v=31"></script>
 <script src="./scene.js?v=30"></script>
 <script src="./wild.js?v=21"></script>
 <script src="./alpine.js?v=30"></script>
 <script src="./ecology.js?v=27"></script>
-<script src="./flight.js?v=30"></script>
+<script src="./flight.js?v=31"></script>
 <script src="./lives.js?v=21"></script>
 <script src="./tracking.js?v=30"></script>
-<script src="./expedition.js?v=30"></script>
+<script src="./expedition.js?v=31"></script>
 <script src="./forge.js?v=30"></script>
 <script src="./ship.js?v=30"></script>
 <script src="./reserves.js?v=21"></script>
@@ -228,6 +228,6 @@ Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT clim
 <script src="./companions.js?v=27"></script>
 <script src="./session.js?v=30"></script><script src="./coop.js?v=30"></script>
 <script src="./camp.js?v=30"></script>
-<script src="./controller.js?v=30"></script>
+<script src="./controller.js?v=31"></script>
 <script src="./admin.js?v=23"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=30"></script><script src="./sky-display.js?v=30"></script><script src="./mirror.js?v=30"></script><script src="./trail.js?v=30"></script><script src="./helios.js?v=30"></script><script src="./giants.js?v=30"></script><script src="./pacing.js?v=30"></script><script src="./play.js?v=30"></script></body></html>
+<script src="./sunset.js?v=30"></script><script src="./sky-display.js?v=30"></script><script src="./mirror.js?v=30"></script><script src="./trail.js?v=31"></script><script src="./helios.js?v=30"></script><script src="./giants.js?v=30"></script><script src="./pacing.js?v=30"></script><script src="./play.js?v=30"></script></body></html>

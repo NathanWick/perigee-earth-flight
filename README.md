@@ -89,7 +89,9 @@ node source/profile.mjs recall --verify
 
 Hold Shift with Space for a vertical burn, X to descend or WASD to fly. In space W follows pitch even with level assist. Steer with a drag or arrows. Release powered flight to coast and fall under gravity. The transit booster brakes away its extra drive speed on release. Press 0 to hold position. Controller RB or the touch Boost control works with movement. R still offers a parking orbit. Helios is a fictional geostationary mirror at longitude 12.1° E. Menu → Options shows range and bearing.
 
-On Earth press 1–5 or use the tray. X or click uses the selected item. Z opens the backpack and armor slots. Talk with F near a ranger. The gold arrow follows the current objective, then points back to the giver. A quest, armor and flask are local to the player. Wildlife and sentinels respawn. Quest combat does not target players or companions.
+On Earth press 1–5 or use the tray. X or click uses the selected item. Z opens the backpack and armor slots. Talk with F near a ranger. The gold arrow follows the current objective, then points back to the giver. A quest, armor and flask are local to the player. Wildlife and sentinels respawn. Quest combat excludes players and companions.
+
+Mira, Rowan and Ivo live on Pinecrest Green. Mira checks the terrain’s freshwater channel mask, bank access and flask origin. Rowan can send you hunting or ask you to observe a wild animal for two seconds within 15 metres. Wildlife navigation uses the renderer’s territory selection until a live animal takes over. Ivo uses the North summit and existing reserve overlooks. Stand there and press F to record the current terrain elevation. The backpack shows your assignment. Legacy survey jobs point to the summit and prior completed objectives remain claimable.
 
 Menu → Weather sets the event and intensity. Levels 1–5 are game settings. Co-op clock and forecast changes apply to the room. While connected, landing compression is local to the ship. The clock rate in Sky & time is shared.
 

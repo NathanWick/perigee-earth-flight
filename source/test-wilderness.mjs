@@ -9,6 +9,15 @@ import sys
 for n in ['earth-land','basin-land']:sys.stdout.buffer.write(Image.open('public/'+n+'.png').convert('RGB').getchannel('R').tobytes())`],{maxBuffer:5e6})
 new Uint8Array(m.memory.buffer,m.coast(),masks.length).set(masks)
 m.enableCoast();m.prepare();m.bake();m.seedVillage()
+const wet=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
+for(const area of [1,2,4,7,8]){
+ assert.equal(m.nearestWater(0,0,area),area)
+ assert.equal(m.freshWater(wet[0],wet[1]),area)
+}
+assert(!m.freshWater(82,-3))
+assert(!m.nearestWater(7200,0,9))
+for(const type of [0,1,2,17])assert(m.wildRange(type,0,0))
+console.log('Five watersheds and four wildlife habitats found using Earth coast masks')
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 c[20]=c[128]=c[170]=c[174]=1;c[173]=.44;c[177]=.6;c[178]=.8;c[144]=2
 const mobile=process.argv.includes('--software')
