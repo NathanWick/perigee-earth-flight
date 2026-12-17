@@ -84,3 +84,9 @@ node source/profile.mjs motion --verify
 node source/profile.mjs pets --verify
 node source/profile.mjs recall --verify
 ```
+
+### Full Earth
+
+In the ship, press R for parking orbit at 1,250 km. Press R again during ascent or at orbit to continue to 14,000 km. The Star atlas also offers Full Earth when Earth is selected. This uses the game's fictional transfer drive, with the camera at the ship. Enter approaches or holds, and [ and ] choose 1, 10, 50 or 200 km/s. Select a lower rate for an extended real-time view. Drag to steer, wheel to change the lens, and middle-click to look back down. Guidance stops at parking orbit. X descends manually and L starts normal landing guidance. Landing fast-forward remains on T. No preferences or saves are rewritten.
+
+Run `node source/test-globe.mjs` for flight, aspect ratio, timing, approach, Atlas and software silhouette checks.

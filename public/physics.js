@@ -39,7 +39,65 @@ function daylight(q){
  const hour=12+(q.lon-Math.atan2(sun[1],sun[0]))*12/Math.PI
  return {sun,days,origin,toSky,hour:(hour%24+24)%24}
 }
-const START=1250000
+const START=1250000,FULL_EARTH=14000000
+// An optional radial transfer beyond parking orbit. Move the actual ship in
+// metres. The globe, map, star field and the crew all use the same position.
+const approachSpeeds=[1000,10000,50000,200000]
+function leaveGlobe(q){
+ if(q.globeView){
+  q.pitch=Math.max(-1.38,Math.min(1.29,q.pitch-.54*smooth(8000,500000,q.h)))
+  q.globeView=null
+ }
+ q.wideNext=false
+}
+function frameEarth(q){
+ if(q.body||q.trip||q.walk||q.homing||q.h<START-1)return false
+ const lens=q.globeView?.lens??1, speed=q.globeView?.speed??2
+ const pitch=q.globeView?q.pitch:Math.min(Math.PI/2,q.pitch+.54+(q.orbitPitch||0))
+ const range=Math.max(0,FULL_EARTH-q.h)
+ q.globeView={speed,lens,approaching:false,arc:{h:q.h,range,pitch,lens,t:0,duration:1.1+6.9*Math.sqrt(range/(FULL_EARTH-START))}}
+ q.auto=q.coast=q.fast=q.launch=q.wideNext=false
+ q.pitch=pitch;q.orbitYaw=q.orbitPitch=q.bank=q.turnPulse=q.riseTo=0
+ q.vel=[0,0,0];q.v=q.thrust=0
+ return true
+}
+function stopTransfer(q){
+ const g=q.globeView
+ if(!g?.arc)return
+ g.arc=null;q.vel=[0,0,0];q.v=q.thrust=0
+}
+function globeStep(q,dt,input){
+ const g=q.globeView,a=g.arc
+ if(a&&(input.lift||input.side||input.forward||input.turn||input.pitch)){
+  stopTransfer(q);return false
+ }
+ if(a){
+  a.t=Math.min(a.duration,a.t+dt)
+  const t=a.t/a.duration,u=smooth(0,1,t)
+  const up=unit(q.pos)
+  q.h=a.h+a.range*u
+  q.v=a.range*6*t*(1-t)/a.duration
+  q.pos=mul(up,R+q.h);q.vel=mul(up,q.v)
+  q.pitch=mix(a.pitch,Math.PI/2,smooth(0,.8,t))
+  if(!a.zoomed)g.lens=mix(a.lens,1,u)
+  if(t>=1)stopTransfer(q)
+  return true
+ }
+ if(!g.approaching)return false
+ if(input.lift||input.forward||input.side){g.approaching=false;return false}
+ steerMount(q,(input.turn||0)*dt*1.3,(input.pitch||0)*dt)
+ const up=unit(q.pos),remaining=Math.max(0,q.h-START)
+ // Ease the selected rate, braking to hover well above the atmosphere.
+ const pace=approachSpeeds[g.speed]
+ const target=Math.min(pace,Math.sqrt(2*pace*remaining),remaining*3)
+ let sink=mix(-dot(up,q.vel),target,1-Math.exp(-dt*7))
+ if(remaining<=.1||sink*dt>=remaining){
+  sink=0;q.h=START;g.approaching=false
+ }else q.h-=sink*dt
+ q.pos=mul(up,R+q.h);q.vel=mul(up,-sink);q.v=Math.abs(sink)
+ q.bank*=Math.exp(-dt*6);q.thrust*=Math.exp(-dt*7)
+ return true
+}
 function initial(){
  return {body:0,walk:false,trip:null,pos:mul(startUp,R+START),vel:mul(originFrame[1],Math.sqrt(MU/(R+START))),nose:originFrame[1],
   lat:32.65*RAD,lon:12.1*RAD,yaw:0,h:START,v:Math.sqrt(MU/(R+START)),pitch:0,bank:0,time:0,auto:false,coast:false,landed:false,thrust:0,climate:0,cover:0,rain:0,charge:0,elapsed:0,fast:false,launch:false,accumulator:0}
@@ -80,7 +138,9 @@ function step(s,dt,input){
 // Integrate a damped velocity, transporting it around the planet after each step.
 function steerMount(q,yaw,pitch){
  q.yaw+=yaw
- q.pitch=Math.min(1.29,Math.max(-1.38,q.pitch+pitch))
+ const polar=q.globeView||q.body===0&&q.h>180000
+ const bias=q.globeView?0:.54*smooth(8000,500000,q.h)
+ q.pitch=polar?Math.min(Math.PI/2-bias,Math.max(-Math.PI/2-bias,q.pitch+pitch)):Math.min(1.29,Math.max(-1.38,q.pitch+pitch))
  q.turnPulse=Math.max(-1,Math.min(1,(q.turnPulse||0)+yaw*2.4))
  const frame=enu(unit(q.pos))
  q.nose=fromBasis(frame,[Math.sin(q.yaw),Math.cos(q.yaw),0])
@@ -175,6 +235,10 @@ function advance(s,dt,input){
   if(s.h<180000){s.coast=false;s.auto=false}
  }
  if(s.departure&&!flightDeck.checkLaunch(s))return
+ if(s.globeView){
+  if(s.auto||s.coast||s.body||s.h<180000)leaveGlobe(s)
+  else if(globeStep(s,dt,input))return
+ }
  if(s.auto)s.elapsed+=dt
  if(s.body===0&&s.auto&&(s.precision||s.h<140)&&typeof flightDeck!=='undefined'&&flightDeck.safeLand){
   flightDeck.safeLand(s,dt);return
@@ -206,6 +270,7 @@ function advance(s,dt,input){
   if(s.h>=START-.01){
    s.h=START;s.pos=mul(normal,R+START)
    s.launch=false;s.pitch=s.bank=s.thrust=0;s.v=0;s.vel=[0,0,0]
+   if(s.wideNext)frameEarth(s)
   }
   return
  }
@@ -268,7 +333,7 @@ function view(s){
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
  const pitch=s.cameraPitch??(s.walk?Math.max(-1.44,Math.min(1.43,s.tilt+(s.incline||0))):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
- const roll=-.105*high-.26*s.bank*smooth(25000,100000,h)
+ const roll=-.105*high*(s.trip?.fullEarth?1-smooth(.4,.9,s.trip.time/s.trip.duration):s.globeView?1-smooth(START,FULL_EARTH,s.h):1)-.26*s.bank*smooth(25000,100000,h)
  const yaw=s.yaw,cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
  const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
  const basis=[add(mul(right,Math.cos(roll)),up,Math.sin(roll)),add(mul(up,Math.cos(roll)),right,-Math.sin(roll)),front]

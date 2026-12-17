@@ -1,6 +1,6 @@
-importScripts('physics.js?v=21','universe.js?v=21')
+importScripts('physics.js?v=26','universe.js?v=26')
 // Compact atlases keep the same geographic extent and repeat periods.
-const compact=self.location.search==='?mobile'
+const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
 const tileBits=compact?10:11,tileSize=1<<tileBits,tileMask=tileSize-1,vaporSize=compact?768:1536
 let planet=0,paint=[1,1,1]
@@ -209,6 +209,8 @@ function local(p,weight,left=0,right=W){
 // endpoints of short spans need the inverse trig functions.
 function fillSky(p){
  const a=pixels.data,B=p.sky,yaw0=.5,invF=p.fov/H,air=1-Math.exp(-6*Math.exp(-p.h/10200))
+ const orbital=planet===0?smooth(150000,500000,p.h):0
+ const haloScale=95*Math.max(1,p.h/4000000)
  const tangent=Math.sqrt(p.h*(2*R+p.h))/(R+p.h),fwd=p.basis[2],right=p.basis[0],up=p.basis[1]
  for(let j=0;j<H;j++){
   let y=(H*.5-j)*invF,k=0,prevU=0,prevV=0,prevE=0
@@ -236,6 +238,15 @@ function fillSky(p){
     a[o]=mix(a[o],4+((c&255)-4)*b+190*air-180*l,alpha)
     a[o+1]=mix(a[o+1],6+((c>>8&255)-6)*b+212*air-155*l,alpha)
     a[o+2]=mix(a[o+2],13+((c>>16&255)-13)*b+230*air-120*l,alpha)
+    // Distance above the true tangent, including both sides and the
+    // lower rim when the entire globe is visible.
+    if(orbital&&prevE*haloScale<20){
+     // A skipped opaque span has no valid left endpoint to interpolate.
+     const u=(k-W*.5)*invF
+     const above=Math.max(0,(e+right[2]*u)/Math.sqrt(1+u*u+y*y)+tangent)
+     const rim=orbital*Math.exp(-above*haloScale*.76)
+     a[o]+=rim*(32+118*rim);a[o+1]+=rim*(112+99*rim);a[o+2]+=rim*217
+    }
     a[o+3]=255
    }
    prevU=u;prevV=v;prevE=el
@@ -255,6 +266,8 @@ function orbit(p){
  let K=h*(2*R+h)/(r*r),g=Math.sqrt(K),lon=p.lon/RAD,lat=p.lat/RAD
  let a=pixels.data,low=1-smooth(18000,98000,h),detail=1-smooth(10000,85000,h),clouds=smooth(75000,260000,h)
  let D=h*(2*R+h),S=R+h
+ const orbital=planet===0?smooth(150000,500000,h):0
+ const sunlight=p.sun[2],sunX=p.light[0],sunY=p.light[1],sunZ=p.light[2]
  a.fill(0)
  for(let i=0;i<W;i++){
   let x=(i-W*.5)/f,B=sa-ca*x*sr,A=ca*cr,den=A*A-K
@@ -263,15 +276,15 @@ function orbit(p){
   let horizon=edge*f+H*.5,y=Math.max(0,Math.ceil(horizon)),end=Math.min(H,y)
   let rim=f*(.012+.011*low)/Math.max(1,h/12000000)*Math.sqrt(1+x*x)
   let sunStrength=Math.max(0,p.light[2]-Math.abs(x*p.light[2]-p.light[0])*1.8)
-  for(let j=Math.max(0,(horizon-rim*10)|0);j<end;j++){
+  for(let j=Math.max(0,(horizon-rim*10)|0);j<end&&orbital<1;j++){
    let u=(horizon-j)/rim,z=1/(1+u*1.2),v=z*z
    let o=(i+j*W)*4
-   a[o]=16+221*v;a[o+1]=87+168*z;a[o+2]=255;a[o+3]=255*Math.min(1,1.85*v+.28*z)*smooth(10,5,u)*(1-.96*low)
+   a[o]=16+221*v;a[o+1]=87+168*z;a[o+2]=255;a[o+3]=255*Math.min(1,1.85*v+.28*z)*smooth(10,5,u)*(1-.96*low)*(1-orbital)
   }
   if(y>=H)continue
   let px=0,py=0,pm=0,pt=0,yy=y
   let spacing=detail>.4?3:6
-  for(;yy<=H+spacing;){
+  for(;y<bottom&&yy<=H+spacing;){
    let v=(yy-.5*H)/f,z=v*cr-x*sr,b=B+v*A
    let disc=Math.max(0,b*b-D/(S*S)*(1+x*x+v*v)),m=Math.sqrt(disc)
    let t=D/(S*(b+m)),right=(x*cr+v*sr)*t,ahead=(ca-sa*z)*t
@@ -298,6 +311,30 @@ function orbit(p){
      let air=low*(1-Math.exp(-pt*.000022*8150/h))
      red=mix(red,184,air);green=mix(green,207,air);blue=mix(blue,234,air)
     }
+    if(orbital){
+     // The intersection distance gives the surface normal in the local
+     // East/North/Up frame. Light it with the same sun as the star chart.
+     const down=(j-.5*H)/f
+     const mu=(r*sunlight+pt*(sunZ+x*sunX-down*sunY))/R
+     const face=sat(pm*r/R/Math.sqrt(1+x*x+down*down))
+     const day=smooth(-.155,.18,mu),lightness=day*(.56+.44*Math.sqrt(sat(mu)))
+     const soil=smooth(86,138,land),albedo=.77+land*.00135
+     const sand=smooth(39,25,Math.abs(py))*smooth(8,19,Math.abs(py))
+     const ice=smooth(64,81,Math.abs(py))
+     const veil=.54*c+.22*c*c
+     const glow=Math.max(0,city-12)*(1-.76*c)*(1-day)
+     let r0=mix(5+lightness*4,11+lightness*(61+107*sand)*albedo,soil)
+     let g0=mix(15+lightness*47,23+lightness*(92+47*sand)*albedo,soil)
+     let b0=mix(39+lightness*82,45+lightness*(48+36*sand)*albedo,soil)
+     const white=veil+(1-veil)*soil*ice
+     r0=mix(r0,28+lightness*228,white)+1.67*glow
+     g0=mix(g0,43+lightness*212,white)+1.04*glow
+     b0=mix(b0,72+lightness*183,white)+.44*glow
+     const scatter=1/(1+face*face*17),limb=1/(1+face*face*380)
+     red=mix(red,mix(r0,24+day*21,scatter)+limb*149,orbital)
+     green=mix(green,mix(g0,88+day*59,scatter)+limb*112,orbital)
+     blue=mix(blue,mix(b0,208+day*47,scatter)+limb*62,orbital)
+    }
     if(planet){
      const u=(px+planet*13)*15,v=py*16
      let noise=rock(u,v)/255
@@ -311,7 +348,7 @@ function orbit(p){
     a[o]=red;a[o+1]=green;a[o+2]=blue;a[o+3]=255
    }
    y=yy;px=u;py=w;pm=m;pt=t
-   yy+=yy-horizon<15?1:spacing
+   yy=Math.min(bottom,yy+(yy-horizon<15||bottom-yy<15?1:spacing))
   }
  }
 }

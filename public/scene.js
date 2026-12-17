@@ -208,8 +208,17 @@ const shaders = {
   vec3 n=normalize(radial),v=normalize(-local);
   float facing=max(0.,dot(n,v));
   float distanceM=length(local);
-  float mapScale=max(length(dFdx(coord)),length(dFdy(coord)));
-  vec3 map=sampleGlobe(coord,max(0.,log2(max(.000001,mapScale)*3500.)));
+  vec2 geo=coord;
+  if(state.x>150000.&&world.x<.5){
+   // Whole-Earth views can cross both poles. Interpolate a unit normal,
+   // then recover longitude per fragment instead of smearing the wrap.
+   float s=sin(state.y),c=cos(state.y);
+   geo=vec2(state.z+atan(n.x,n.z*c-n.y*s),asin(clamp(n.z*s+n.y*c,-1.,1.)));
+  }
+  vec2 gx=dFdx(geo),gy=dFdy(geo);
+  gx.x-=2.*PI*round(gx.x/(2.*PI));gy.x-=2.*PI*round(gy.x/(2.*PI));
+  float mapScale=max(length(gx),length(gy));
+  vec3 map=sampleGlobe(geo,max(0.,log2(max(.000001,mapScale)*3500.)));
   if(world.x==9.){
    vec2 uv=mapUV(coord)*vec2(13.,6.5)+vec2(state.w*.004,world.y);
    float cell=textureLod(vapor,uv,1.).r;
@@ -260,7 +269,7 @@ const shaders = {
   }
   vec3 cloudColor=mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day);
   float distant=smoothstep(75000.,260000.,state.x);
-  float orbitCloud=sampleGlobe(coord+vec2(-16.,-5.)*state.w/R,max(0.,log2(max(.000001,mapScale)*3500.))).r;
+  float orbitCloud=sampleGlobe(geo+vec2(-16.,-5.)*state.w/R,max(0.,log2(max(.000001,mapScale)*3500.))).r;
   base+=cloudColor*orbitCloud*(.66+.28*haze)*distant;
   float scatter=exp(-facing*3.35)*(1.-fine);
   base=mix(base,vec3(.076,.365,.79),scatter);
