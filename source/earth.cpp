@@ -1079,7 +1079,7 @@ void raster(int start,int end){
       }
      }
      depth[k]=z;
-     image[k]=(verts[v].c>>24)==64?pack(paint)&0xffffff:pack(paint);
+     image[k]=(verts[v].c>>24)==64&&params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f)?pack(paint)&0xffffff:pack(paint);
     }
    }
   }
@@ -1161,7 +1161,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  if(!gpu){
   rev=0;raster(0,count);
   // Apply local lighting after the cached and moving depth layers agree.
-  if(params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f||params[252]||params[253]||params[25])){
+  if(params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f)){
    V tint=mix(V{.15f,.235f,.405f},V{1,1,1},params[174])+V{.23f,.05f,-.06f}*params[179];
    for(int j=0;j<H;j++)for(int i=0;i<W;i++){
     int k=j*W+i;if(!(image[k]>>24)){image[k]|=0xff000000;continue;}if(depth[k]<.00004f)continue;

@@ -46,6 +46,20 @@ const roomSky=(()=>{
 function snapshot(){
  return [s.body,s.lat,s.lon,s.h,s.yaw,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
 }
+// A ship can fall while facing up. Replicate velocity in the local
+// tangent frame so quick travel preserves drift at the offset position.
+function flightMotion(q){
+ if(q.walk||q.trip||q.landed)return
+ const velocity=toBasis(enu(unit(q.pos)),q.vel)
+ return [...velocity,q.coast?2:q.hold||q.launchHold?1:0,q.brake||0]
+}
+function matchFlight(q,motion){
+ if(q.landed||!motion)return
+ const [e,n,u,state,brake]=motion
+ q.vel=fromBasis(enu(unit(q.pos)),[e,n,u]);q.v=length3(q.vel)
+ q.coast=state===2&&!q.launch&&!q.auto
+ q.hold=state===1;q.brake=brake
+}
 function crewUI(){
  $('host').hidden=!!room;$('online').hidden=!room
  $('crewCount').textContent=room?'Crew '+(peers.size+1):'Co-op'
@@ -86,6 +100,7 @@ function meet(id){
  }
  const space=mode?1:Math.max(3,Math.min(10000,speed*.05))
  if(!q.walk||!forge.joinFloor(q,peer.a[14]))displace(q,space*(Math.cos(yaw)*3-Math.sin(yaw)*6),space*(-Math.sin(yaw)*3-Math.cos(yaw)*6))
+ matchFlight(q,peer.a[21])
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join){
@@ -106,7 +121,7 @@ async function syncCrew(seq){
  const bits=scanMask&~previousBits
  try{
   const start=performance.now()
-  const msg={room,pilot:pilotId,state:snapshot(),environment:roomSky.packet(),pets:companions.packet().slice(0,256),herd:herd.packet(),wild:[...extraSightings],seen:bits,...forge.payload(),...liveWorld.packet()}
+  const msg={room,pilot:pilotId,state:snapshot(),motion:flightMotion(s),environment:roomSky.packet(),pets:companions.packet().slice(0,256),herd:herd.packet(),wild:[...extraSightings],seen:bits,...forge.payload(),...liveWorld.packet()}
   if(JSON.stringify(msg).length>65000)msg.poses=[]
   const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(msg),signal:AbortSignal.timeout(5500)})
   if(!res.ok)throw Error('Room unavailable')

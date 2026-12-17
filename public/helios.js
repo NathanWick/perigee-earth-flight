@@ -66,7 +66,7 @@ const helios=(()=>{
  function draw(p){
   const optics=solarMirror.locate(p),sun=p.solar.sun
   const {shadow,n,reflected}=optics
-  const angle=Math.acos(Math.min(1,Math.abs(dot(n,sun))))/RAD
+  const angle=v=>Math.acos(Math.max(-1,Math.min(1,dot(n,v))))/RAD
   const axes=enu(unit(p.eye))
   const project=pt=>{
    const rel=toBasis(axes,add(pt,p.eye,-1))
@@ -75,10 +75,10 @@ const helios=(()=>{
   const fmt=v=>Math.round(v).toLocaleString('en-US')
   const date=new Date(skyTime.utc).toISOString().slice(11,16)
   $('relayTitle').textContent=!mode?'Earth from Helios':mode===1?'Reflection path':elapsed>=17.25?'Pinecrest Green':'Following the beam'
-  $('rayData').textContent=date+' UTC   ·   '+(shadow?'EARTH SHADOW': 'SUNLIT')+'\n'+fmt(p.h/1000)+' km altitude'+(mode===0?'   ·   '+(Math.sqrt(MU/orbit)/1000).toFixed(2)+' km/s':'')
+  $('rayData').textContent=date+' UTC   ·   '+(shadow?'EARTH SHADOW': 'SUNLIT')+'\n'+(p.h<1000?fmt(p.h)+' m':fmt(p.h/1000)+' km')+' altitude'+(mode===0?'   ·   '+(Math.sqrt(MU/orbit)/1000).toFixed(2)+' km/s':'')
   $('rideCam').disabled=shadow
   $('pathData').textContent=shadow?'Earth blocks the Sun. Change the time with F7 after exiting.':
-   'Incidence '+angle.toFixed(1)+'°   /   Reflection '+angle.toFixed(1)+'°   ·   '+fmt(distance/1000)+' km to Pinecrest   ·   '+(transit*1000).toFixed(1)+' ms'+(mode===2?'   ·   Slow motion':'')
+   'Incidence '+angle(sun).toFixed(1)+'°   /   Reflection '+angle(reflected).toFixed(1)+'°   ·   '+fmt(distance/1000)+' km to Pinecrest   ·   '+(transit*1000).toFixed(1)+' ms'+(mode===2?(elapsed<17.25?'   ·   Slow motion':'   ·   At target'):'')
   ctx.save()
   function line(a,b,col){
    if(!a||!b)return
@@ -95,7 +95,14 @@ const helios=(()=>{
   const at=project(station),mirror=project(position)
   if(!shadow&&mode){
    if(mode===1||elapsed<3.4){
-    const source=project(add(position,sun,2800000))
+    // Clip the incoming ray in world space so its direction stays true
+    // even when the Sun lies behind the camera or outside the viewport.
+    let source=null
+    for(let len=2800000;len>110000;len*=.83){
+     const b=project(add(position,sun,len))
+     if(!b||b[0]<49*dpr||b[0]>W-49*dpr||b[1]<48*dpr||b[1]>H-72*dpr)continue
+     source=b;break
+    }
     line(source,mirror,'#ffbf50')
     line(mirror,project(add(position,n,1200000)),'#aac0ff')
     if(source)tag(source[0],source[1]-16*dpr,'Sunlight','#ffe3a0')
@@ -103,7 +110,18 @@ const helios=(()=>{
     solarMirror.draw(p)
    }
    const path=f=>project(add(station,reflected,-f))
-   const begin=mode===2&&elapsed>2.25?Math.min(distance,stage*1.6):distance
+   let begin=mode===2&&elapsed>2.25?Math.min(distance,stage*1.6):distance
+   // The camera passes the mirror during the chase. Start the line
+   // just in front of the near plane when the true origin is behind us.
+   if(!path(begin)){
+    let lo=0,hi=begin
+    for(let k=0;k<10;k++){
+     const mid=(lo+hi)*.5
+     if(path(mid))lo=mid
+     else hi=mid
+    }
+    begin=lo*.96
+   }
    line(path(begin),at,'#7ff8ff')
    const f=(performance.now()*.00078)%1
    for(let j=0;j<4;j++)spot(path(begin*(1-(j+f)/4)),6*dpr,'#afffff')

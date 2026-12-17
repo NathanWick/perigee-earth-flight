@@ -36,7 +36,12 @@ export async function sync(req,db,now=Date.now()){
  if(!Array.isArray(poses)||poses.length>72||poses.some(p=>!Array.isArray(p)||p.length!==8||
      !Number.isInteger(p[0])||p[0]<1||p[0]>4294967295||p.some(v=>!Number.isFinite(v))||
      Math.max(Math.abs(p[1]),Math.abs(p[2]))>30000000||p.slice(3).some(v=>Math.abs(v)>1e7)))return response({},400)
+ const motion=msg.motion
+ if(motion!==undefined&&(!Array.isArray(motion)||motion.length!==5||
+    motion.some(n=>!Number.isFinite(n)||Math.abs(n)>4000000)||
+    ![0,1,2].includes(motion[3])||motion[4]<0||motion[4]>1))return response({},400)
  const snapshot=kit?[...state,pets,herd,kit,poses]:herd.length?[...state,pets,herd]:pets.length?[...state,pets]:state
+ if(kit&&motion)snapshot.push(motion)
  const seen=Number(msg.seen)&0x7ffffff
  const actions=[
   sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(snapshot)),

@@ -104,6 +104,23 @@ const kit=[5,3,0,-.5,1,72],poses=[[3266112943,12,22,1,3,0,1,0]]
 const cut=await event(alice,events.slice(0,2),0,{kit,poses})
 const cut2=await event(bob,events.slice(2),cut.eventCursor,{environment:{...envB,festive:false}})
 assert.deepEqual(cut2.peers[0].state.slice(19),[kit,poses])
+const motion=[12,6,-110,0,0]
+await event(alice,[],0,{kit,poses:[],motion})
+assert.deepEqual((await event(bob)).peers[0].state[21],motion)
+const coopCode=read('public/coop.js','utf8')
+Function('assert',read('public/physics.js','utf8')+'\n'+read('public/universe.js','utf8')+'\n'+
+ coopCode.slice(coopCode.indexOf('function flightMotion'),coopCode.indexOf('function crewUI'))+`
+for(const coast of [true,false]){
+ const a=initial(),b=initial()
+ a.coast=coast
+ if(!coast)a.vel=fromBasis(enu(unit(a.pos)),[12,6,-110])
+ displace(b,2300,-860)
+ matchFlight(b,flightMotion(a))
+ fly(a,6,{});fly(b,6,{})
+ assert.equal(b.coast,coast)
+ assert(Math.abs(a.h-b.h)<.001&&Math.abs(a.v-b.v)<.001)
+ if(!coast)assert(b.h<START-660)
+}`)(assert)
 assert(cut2.environment.festive)
 assert.equal(cut2.events.length,2)
 const shot=[['f9'.repeat(16),rockShot]]

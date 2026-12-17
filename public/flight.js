@@ -448,7 +448,7 @@ function displays(){
  const speed=rate(s)>1?' · '+rate(s).toFixed(rate(s)<10?1:0)+'×':''
  const plan=s.landingPlan
  const phase=plan&&plan.t<plan.climb?'CLEARING OBSTACLE':plan&&plan.t<plan.climb+plan.travel?'PAD · '+Math.round(surfaceDelta(s,plan.toLat,plan.toLon)[2])+' m':s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?'ENTRY':'DESCENT'
- $('route').textContent=s.landed?'':s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?'ORBIT':!s.auto&&s.free?(dot(s.vel,s.pos)>0?'COASTING ↑':'FREE FALL ↓')+'  ·  0 HOLD':s.auto?phase+'  '+duration(s.elapsed)+speed:s.v<.1?'':s.boostTime&&s.thrust>.7?'BOOST':''
+ $('route').textContent=s.landed?'':s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?'ORBIT':!s.auto&&s.free?(dot(s.vel,s.pos)>0?'COASTING ↑':'FREE FALL ↓')+'  ·  0 HOLD':s.auto?phase+'  '+duration(s.elapsed)+speed:s.hold?'POWERED HOLD · 0 RELEASE':s.brake?'BRAKING':s.v<.1?'':s.boostTime&&s.thrust>.7?'BOOST':''
  expeditionHUD()
  if(typeof playMenu!=='undefined')playMenu.hud()
 
@@ -738,9 +738,10 @@ $('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
 $('restart').onclick=()=>{s=home();$('padWeather').textContent='Dynamic';flightDeck.repair();firstPerson=true;selectedBody=2;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
 function coast(){
  if(s.walk||s.trip||s.homing)return
- if(s.h<100000){notify('Coasting requires 100 km altitude');return}
+ const minimum=solid(s.body)?100000:110000
+ if(s.h<minimum){notify('Orbit requires '+minimum/1000+' km altitude');return}
  if(s.coast){manual();s.hold=true;notify('Orbit cancelled · Holding position');displays();return}
- s.launch=false;s.coast=true;s.auto=false;s.fast=false;s.bank=0;drag=null;keys={}
+ s.hold=s.free=s.launchHold=false;s.brake=0;s.launch=false;s.coast=true;s.auto=false;s.fast=false;s.bank=0;drag=null;keys={}
  s.v=orbitalSpeed(s);s.vel=mul(s.nose,s.v)
  notify(s.coast?'Engines off · Free orbit':'Flight assist on')
 }

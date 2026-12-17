@@ -82,6 +82,13 @@ for(const h of [200,5000,100000,1000000]){
  fly(q,1,{});assert(q.h<h&&q.v>6)
  q.hold=true;fly(q,2,{});const z=q.h;fly(q,1,{});assert.equal(z,q.h)
 }
-console.log('Unpowered descent, body-specific acceleration and powered hold passed')
+for(const id of [0,1,2,3,4]){
+ const q=home();q.body=id;q.jv=5.6
+ let high=0
+ for(let j=0;j<1000;j++){fly(q,DT,{});high=Math.max(high,q.jump);if(!q.jump)break}
+ assert(Math.abs(high-5.6**2/(2*localGravity(id)))<.001)
+ assert.equal(q.jump,0)
+}
+console.log('Unpowered descent, planetary jump arcs, body-specific acceleration and powered hold passed')
 `)(m,c,$,{body:stub(),createElement:stub},stub(),assert,{t:0,now(){return this.t}})
 

@@ -361,7 +361,7 @@ const forge=(()=>{
   dust=dust.filter(b=>{
    const t=p.time-b.t
    if(t<0||t>1.5)return false
-   const u=b.x+b.dx*t,v=b.y+b.dy*t,h=b.z+b.dz*t-10*t*t
+   const u=b.x+b.dx*t,v=b.y+b.dy*t,h=b.z+b.dz*t-.5*localGravity(p.body,b.z)*t*t
    if(t>.2&&m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h)))return false
    chips.set([u,v,h,b.scale*smooth(1.5,.70,t),t*6+b.dx,b.col],count++*6)
    return true

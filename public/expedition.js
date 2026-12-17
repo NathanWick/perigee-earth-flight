@@ -28,7 +28,7 @@ function walkInput(){
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
  boost:k.ShiftLeft||k.ShiftRight||k.dash}
 }
-function leap(){if(s.walk&&!s.jump&&!s.falling)s.jv=7.2}
+function leap(){if(s.walk&&!s.jump&&!s.falling)s.jv=5.6}
 function pointInView(p,e,n,z){
  const v=toBasis(p.basis,[e,n,z])
  if(v[2]<.1)return null

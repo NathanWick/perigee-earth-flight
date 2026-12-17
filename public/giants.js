@@ -170,7 +170,7 @@ const giants=(()=>{
    if(age<0)continue
    const a=age/r.duration,b=sat(a)
    const pos=r.start.map((v,i)=>mix(v,r.end[i],b))
-   pos[2]+=.5*(MU/(R+pos[2])**2)*r.duration**2*b*(1-b)
+   pos[2]+=.5*localGravity(0,pos[2])*r.duration**2*b*(1-b)
    if(c[253]<28)stones.set([...pos,...r.end,a,age*3,19,-dt],16*c[253]++)
    if(dt<=0&&!r.done){
     r.done=true

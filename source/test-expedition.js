@@ -8,7 +8,9 @@
  ok(station[2]>14&&station[2]<16,'ship position')
  step(q,2,{forward:1,boost:true})
  ok(q.v>600&&surfaceDelta(q,q.ship.lat,q.ship.lon)[2]>880,'sprint')
- q.jv=9.3;step(q,.5,{});ok(q.jump>2,'jump');step(q,1,{});ok(q.jump===0,'feet')
+ q.jv=9.3;step(q,.5,{});ok(Math.abs(q.jump-(9.3*.5-localGravity(0)*.125))<.001,'jump')
+ step(q,1,{});ok(q.jump>2&&q.jv<0,'descending')
+ step(q,.5,{});ok(q.jump===0,'feet')
  board(q)
  for(const id of [2,5,9,3551512,3551513,1,0]){
   ok(depart(q,id),'depart '+id)

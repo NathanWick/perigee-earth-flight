@@ -85,7 +85,7 @@ void treeAction(float *guest=nullptr){
  space(rootPoint,0,1,0);
  if(t<.59f)for(int i=0;i<12;i++){
   V p=rootPoint-axis*(radius+t*(.5f+rand1(i+5)*2))+side*((rand1(i+2)-.5f)*t*5);
-  p.z+=.72f+t*(1+rand1(i+30)*2.5f)-6*t*t;
+  p.z+=.72f+t*(1+rand1(i+30)*2.5f)-4.91f*t*t;
   if(p.z>z)rod(p,p+side*.068f,.023f,.007f,rgb(0xf2b66e),3);
  }
  if(!falling||t<1.46f)return;

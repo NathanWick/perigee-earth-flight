@@ -29,7 +29,7 @@ int groupSize(int t,U id){
  // Keep schools and insect colonies intact. Most land territories hold
  // small families, with occasional large migrations in the open reserves.
  U n=hash(id+471)%span;
- if(!swims(t)&&p.home!=hive&&p.home!=mound&&p.home!=shoal&&p.hi>3&&rand1(id+34)<.78f)
+ if(p.area!=3&&!swims(t)&&p.home!=hive&&p.home!=mound&&p.home!=shoal&&p.hi>3&&rand1(id+34)<.78f)
   n=mn(n,hash(id+735)%span);
  return p.lo+int(n);
 }
@@ -167,7 +167,7 @@ void colony(int t,Site p,bool primary){
  bool water=swims(t),air=flies(t),bank=riverbank(t);
  int n=groupSize(t,p.id);
  // A singleton wandering off a herd is common outside signature sites.
- if(!primary&&p.id!=45121&&!water&&!air&&a.lo>1&&rand1(p.id+677)<.42f)n=1+int(rand1(p.id+31)*mn(3,a.hi));
+ if(a.area!=3&&!primary&&p.id!=45121&&!water&&!air&&a.lo>1&&rand1(p.id+677)<.42f)n=1+int(rand1(p.id+31)*mn(3,a.hi));
  bool tracked=primary&&int(params[147])==t+1;
  if(h<65)shelters::draw(t,p.x,p.y,p.id,k);
  // Distant colonies update on staggered ticks. Interpolate their root

@@ -77,7 +77,7 @@ function slopeStep(q,dt,drive){
  if(g<(q.skid?.84:1.18)){q.skid=0;return}
  const ux=-gx/g,uy=-gy/g,along=q.east*ux+q.north*uy
  const tangent=Math.hypot(1,g)
- const slide=(q.skid||Math.max(0,along))+16*(g-.56)/tangent*dt
+ const slide=(q.skid||Math.max(0,along))+localGravity(q.body)*(g-.56)/tangent*dt
  q.skid=Math.min(17,slide)
  // Give the player lateral control to steer toward a ledge. Only an
  // intentional super sprint can run straight up a sheer face.
@@ -114,8 +114,11 @@ function run(q,dt,c){
  if(!q.falling)slopeStep(q,dt,drive)
  q.v=Math.hypot(q.east,q.north)
  q.stride+=Math.min(14,q.v*2.23)*dt
- if(q.falling)q.jv-=16*dt
- else if(q.jump>0||q.jv>0){q.jv-=dt*16;q.jump+=q.jv*dt;if(q.jump<=0)landOnFoot(q)}
+ if(q.falling||q.jump>0||q.jv>0){
+  const g=localGravity(q.body,q.jump)
+  q.jv-=dt*g
+  if(!q.falling){q.jump+=(q.jv+.5*dt*g)*dt;if(q.jump<=0)landOnFoot(q)}
+ }
  if(q.v<.012){q.v=q.east=q.north=0}
  q.zoom=mix(q.zoom||0,smooth(7,260,q.v),1-Math.exp(-dt*5))
  if(q.zoom<.0001)q.zoom=0
@@ -159,6 +162,7 @@ function depart(q,id){
  if(!validBody(id)||id===q.body||q.trip||q.walk)return false
  const inter=starOf(id)!==starOf(q.body)
  q.trip={from:q.body,to:id,time:0,duration:inter?22:16,lat:q.lat,lon:q.lon,yaw:q.yaw,h:q.h,pitch:view(q).pitch,bank:q.bank,v:q.v}
+ q.brake=0;q.launchHold=q.hold=q.free=false
  q.pan=q.tilt=q.pitch=q.riseTo=0;q.auto=q.launch=q.coast=q.fast=q.landed=false
  return true
 }

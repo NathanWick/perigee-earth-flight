@@ -93,7 +93,7 @@ function liftOff(q){
  if(typeof flightDeck!=='undefined'&&flightDeck.launchClear&&!flightDeck.launchClear(q))return false
  q.landingPlan=null
  q.landed=q.auto=q.coast=q.launch=q.fast=false
- q.launchHold=true;q.free=false;q.brake=0; q.vel=[0,0,0];q.v=0;q.riseTo=q.departure?26:4.5;q.elapsed=0
+ q.launchHold=true;q.free=q.hold=false;q.brake=0; q.vel=[0,0,0];q.v=0;q.riseTo=q.departure?26:4.5;q.elapsed=0
 }
 function touchDown(q){
  q.landingPlan=q.departure=null;q.precision=false
@@ -106,6 +106,7 @@ function touchDown(q){
 // and radius even though the renderer uses a common reference sphere.
 const wells=[[R,MU],[1737400,4.90487e12],[3389500,4.28284e13],[2439700,2.2032e13],[6051800,3.24859e14],[69911000,1.266865e17],[58232000,3.79312e16],[25362000,5.79394e15],[24622000,6.836529e15],[695700000,1.3271244e20]]
 function well(id){return wells[id]||wells[typeof kind==='function'&&kind(id)===9?9:0]}
+function localGravity(id,h=0){const [radius,mu]=well(id);return mu/(radius+h)**2}
 function orbitalSpeed(q){const [radius,mu]=well(q.body);return Math.sqrt(mu/(radius+q.h))}
 function ballistic(q,dt){
  const [radius,mu]=well(q.body),up=unit(q.pos),ground=q.body===0&&q.h<3500&&typeof alpine!=='undefined'
@@ -240,7 +241,7 @@ function advance(s,dt,input){
  if(s.landed)return
  if(s.auto||s.launch)s.free=false
  if(!solid(s.body)){
-  if(s.h<180000){s.coast=false;s.auto=false}
+  if(s.h<180000)s.auto=false
  }
  if(s.departure&&!flightDeck.checkLaunch(s))return
  if(s.auto)s.elapsed+=dt
@@ -297,7 +298,7 @@ function advance(s,dt,input){
  s.nose=forward
  const target=approach(h)
  const vr=dot(up,s.vel),vt=dot(forward,s.vel),vs=dot(right,s.vel)
- const gravity=-well(s.body)[1]/(well(s.body)[0]+h)**2
+ const gravity=-localGravity(s.body,h)
  const response=mix(3.6,1.3,smooth(500,3500,h))
  const speedRate=s.auto?mix(response,.5,smooth(6000,42000,h)):response
  // To hold altitude the radial force must supply the centripetal acceleration.
