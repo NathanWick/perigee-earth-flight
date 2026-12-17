@@ -18,7 +18,7 @@ function surfaceMode(){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
    notify(pad.using?pad.legend('Ship recalled · Y to board'):'Ship recalled · E to board')
-  }else{board(s);firstPerson=false;notify(pad.using?pad.legend('RT to climb · D-pad down for home'):'W to fly · Space to climb · Y for home')}
+  }else{board(s);if(typeof prepareFlight==='function')prepareFlight();firstPerson=false;notify(pad.using?pad.legend('RT to climb · D-pad down for home'):'W to fly · Space to climb · Y for home')}
  }
  displays()
 }
@@ -132,7 +132,7 @@ function addressAt(p,x,y){
  u=Math.max(0,Math.min(4607,u));row=Math.max(0,Math.min(2047,row))
  let id=row*4608+u
  if(!p.solar?.targets&&skyImage.naturalWidth){
-  skyRead.clearRect(0,0,25,25);skyRead.drawImage(skyImage,12-u,12-row)
+  skyRead.clearRect(0,0,25,25);skyRead.drawImage(skyImage,12-u,12-row,4608,2048)
   const a=skyRead.getImageData(0,0,25,25).data
   let best=-1
   for(let j=0;j<625;j++){

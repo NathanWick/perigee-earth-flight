@@ -12,6 +12,7 @@ const habitat=(()=>{
   const d=c.getContext('2d');d.drawImage(im,0,0)
   let data=d.getImageData(0,0,c.width,c.height).data,result=new Uint8Array(data.length/4)
   for(let i=0;i<result.length;i++)result[i]=data[i*4]
+  c.width=c.height=1
   return result
  }
  const load=Promise.all(['earth-land.png','basin-land.png'].map(read)).then(arr=>{

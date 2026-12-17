@@ -1,14 +1,36 @@
 'use strict'
-const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d')
+const mobileDisplay=earthBoot.state.mobile
+const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d',{alpha:!mobileDisplay})
+if(mobileDisplay){$('gpu').hidden=true;document.body.classList.add('lite')}
 let s=home(),keys={},drag=null,hidden=false,paused=false,firstPerson=true,started=false,audio=false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
 let gpuRender=null,ship,parked,worker,buffer,buffer2d,displayed,sceneCount=0,movement=0
+// On a phone, viewport chrome and rotation can send a burst of redundant
+// resizes. A canvas dimension assignment discards its pixels even at the
+// same size. Only commit a new backing store when we have a frame for it.
 function resize(){
- sw=innerWidth;sh=innerHeight;dpr=Math.min(worker||buffer?1:2,devicePixelRatio,2400/sw)
- W=canvas.width=Math.round(sw*dpr);H=canvas.height=Math.round(sh*dpr)
- let c=$('compass');c.width=c.clientWidth*2;c.height=c.clientHeight*2
- if(paused&&started)draw()
+ if(innerWidth<2||innerHeight<2)return
+ sw=innerWidth;sh=innerHeight
+ dpr=Math.min(mobileDisplay?1.5:worker||buffer?1:2,devicePixelRatio||1,2400/sw,
+   mobileDisplay?Math.sqrt(1000000/(sw*sh)):Infinity)
+ W=Math.max(1,Math.round(sw*dpr));H=Math.max(1,Math.round(sh*dpr))
+ const c=$('compass'),w=c.clientWidth*2,h=c.clientHeight*2
+ if(c.width!==w)c.width=w
+ if(c.height!==h)c.height=h
+ if(paused&&started&&!document.hidden)draw()
 }
-resize();onresize=resize
+function fitDisplay(){
+ if(canvas.width!==W)canvas.width=W
+ if(canvas.height!==H)canvas.height=H
+}
+let resizePending=false
+function requestResize(){
+ if(resizePending)return
+ resizePending=true
+ requestAnimationFrame(()=>{resizePending=false;resize()})
+}
+resize();onresize=requestResize
+canvas.addEventListener('contextrestored',()=>{if(started)draw()})
+window.addEventListener('pageshow',requestResize)
 function begin(){
  if(started)return
  started=true;setTimeout(()=>$('load')?.remove(),800)
@@ -21,6 +43,7 @@ function failure(e){earthBoot.fail(e instanceof Error?e:new Error(e?.message||St
 let pendingFlight=null
 function waitForMaps(callback){
  if(ready||gpuRender)return false
+ prepareFlight()
  if(pendingFlight){pendingFlight=null;notify('Flight cancelled');return true}
  pendingFlight={pilot:s,callback}
  notify('Preparing flight · Press again to cancel')
@@ -31,18 +54,24 @@ function flightReady(){
  pendingFlight=null
  if(order&&order.pilot===s&&!paused)order.callback()
 }
+let mapsStarted=false,softwareStarted=false,flightGL,holdingForMaps=false
 async function software(){
- if(worker)return
- gpuRender=null
+ if(softwareStarted)return
+ softwareStarted=true
+ gpuRender=null;frame=null
+ if(flightGL&&!flightGL.isContextLost())flightGL.getExtension('WEBGL_lose_context')?.loseContext()
+ flightGL=null
  $('gpu').hidden=true
- buffer=document.createElement('canvas');buffer.id='projected'
- $('alpine').before(buffer);buffer2d=buffer.getContext('2d',{alpha:false})
- dpr=Math.min(1,dpr);resize()
+ if(!mobileDisplay){
+  buffer=document.createElement('canvas');buffer.id='projected'
+  $('alpine').before(buffer);buffer2d=buffer.getContext('2d',{alpha:false})
+  resize()
+ }
  $('renderer').textContent='Software 3D'
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker('world.js?v=21')
+ worker=new Worker(mobileDisplay?'world.js?mobile':'world.js?v=22')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -52,13 +81,12 @@ async function software(){
   renderMS=mix(renderMS||40,performance.now()-renderStart,.2)
   if(scene)scene.close();scene=m.img;frame=m.p
   begin()
-  if(!paused){
-   if(alpine.weight(s)===1&&s.landed)return
-   // Deliver a completed sample if the display callback arrives late.
-   // Always consume a monotonic timespan exactly once.
-   if(performance.now()-lastTime>42 && !document.hidden)tick(performance.now())
-   requestScene()
-  }
+  if(paused){if(mobileDisplay&&alpine.weight(s)<1)draw();return}
+  if(alpine.weight(s)===1||document.hidden)return
+  // Deliver a completed sample if the display callback arrives late.
+  // Always consume a monotonic timespan exactly once.
+  if(performance.now()-lastTime>42)tick(performance.now())
+  requestScene()
  }
 }
 async function boot(){
@@ -66,15 +94,33 @@ async function boot(){
  if(earthBoot.stopped)return
  displays();begin()
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
- habitat.background()
- skyImage.src='galaxy.webp';shipImage.src='parked.png'
+ if(!mobileDisplay)prepareFlight()
+}
+function prepareFlight(){
+ if(mapsStarted)return
+ mapsStarted=true
+ loadFlight().catch(failure)
+}
+async function loadFlight(){
+ if(!mobileDisplay){habitat.background();skyImage.src='galaxy.webp'}
+ shipImage.src='parked.png'
  try{
-  let gl=$('gpu').getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
+  const gl=flightGL=$('gpu').getContext('webgl2',{alpha:false,antialias:false,
+   preserveDrawingBuffer:mobileDisplay,powerPreference:mobileDisplay?'default':'high-performance'})
   if(gl){
-   gpuRender=await buildRenderer(gl)
-   $('renderer').textContent='WebGL 2'
-   $('gpu').addEventListener('webglcontextlost',e=>{e.preventDefault();software().catch(failure)})
-   flightReady();return
+   gl.canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault()
+    if(!softwareStarted){
+     notify('Restoring flight view…')
+     software().catch(failure)
+    }
+   })
+   const render=await buildRenderer(gl)
+   if(!gl.isContextLost()&&!softwareStarted){
+    gpuRender=render
+    $('renderer').textContent='WebGL 2'
+    flightReady();return
+   }
   }
  }catch(e){console.warn(e)}
  await software()
@@ -123,7 +169,7 @@ function requestScene(){
  let turn=Math.max(Math.abs(s.bank),Math.abs((frame?.pitch??q.pitch)-q.pitch)*12)
  movement=Math.max(movement*.73,turn)
  q.fov*=mix(1.19,1.43,smooth(.02,.46,movement))
- let maxPixels=mix(160000,1360000,smooth(25000,185000,q.h))
+ let maxPixels=mix(160000,mobileDisplay?460000:1360000,smooth(25000,185000,q.h))
  let target=mix(maxPixels,Math.min(225000,maxPixels),smooth(.015,.28,movement))
  if(renderMS>39)target*=mix(1,.46,smooth(39,100,renderMS))
  if(s.landed)target=s.walk?130000:drag||steering?148000:510000
@@ -187,25 +233,79 @@ function flightView(){
  if(s.walk||s.trip)return driveView(s,view(s))
  return mountView(s,firstPerson,W/H)
 }
+// One visible, opaque canvas on mobile. Neither the GPU surface nor
+// the asynchronous flight renderer can independently flash over the other.
+// Keep the last complete frame if a replacement is still being prepared.
+function drawMobile(fresh,alpha){
+ let p=fresh,orbital=null
+ if(alpha<1){
+  prepareFlight()
+  if(gpuRender){
+   frame=fresh
+   try{
+    gpuRender(fresh,W,H,!firstPerson&&!s.walk)
+    if(flightGL.isContextLost()||!flightGL.drawingBufferWidth||!flightGL.drawingBufferHeight){
+     software().catch(failure);return
+    }
+    orbital=flightGL.canvas
+   }catch(e){console.warn(e);software().catch(failure);return}
+  }else{
+   requestScene()
+   if(scene){
+    orbital=scene
+    p={...frame,fov:fresh.fov,solar:fresh.solar}
+   }else if(alpha>0)alpha=1
+   else return
+  }
+ }
+ const ground=alpine.present(fresh,alpha)
+ if(alpha&&!ground)return
+ if(!orbital&&!ground)return
+ fitDisplay()
+ if(orbital){
+  if(orbital===scene){
+   // Crop worker overscan directly into the same frame as the HUD.
+   const w=scene.width,h=scene.height,k=Math.min(1,p.fov/frame.fov)
+   ctx.drawImage(scene,w*(1-k)/2,h*(1-k)/2,w*k,h*k,0,0,W,H)
+   if(displayed!==scene){displayed=scene;sceneCount++}
+   if(p.body!==0){const life=habitat.draw(p,W,H);if(life)ctx.drawImage(life,0,0,W,H)}
+  }else ctx.drawImage(orbital,0,0,W,H)
+ }
+ if(ground){
+  ctx.globalAlpha=alpha;ctx.drawImage(ground,0,0,W,H)
+  if(fresh.weather[1]>.02){
+   ctx.globalAlpha=alpha*.42*fresh.weather[1];ctx.fillStyle='#091320';ctx.fillRect(0,0,W,H)
+  }
+  ctx.globalAlpha=1
+ }
+ return alpha?fresh:p
+}
 function draw(){
  const fresh=flightView(),alpha=alpine.weight(fresh)
  let p=fresh
- ctx.clearRect(0,0,W,H)
- if(gpuRender){
-  frame=fresh
-  if(alpha<1)gpuRender(frame,W,H,!firstPerson&&!s.walk)
+ if(mobileDisplay){
+  if(fresh.body!==0&&!skyImage.src){habitat.background();skyImage.src='compact/galaxy.webp'}
+  p=drawMobile(fresh,alpha)
+  if(!p)return
  }else{
-  if(alpha<1)requestScene()
-  if(alpha<1&&scene){
-   const old=displaySoftware()
-   if(!alpha)p=old
-   if(p.body!==0){
-    const life=habitat.draw(p,W,H)
-    if(life)ctx.drawImage(life,0,0,W,H)
+  fitDisplay()
+  ctx.clearRect(0,0,W,H)
+  if(gpuRender){
+   frame=fresh
+   if(alpha<1)gpuRender(frame,W,H,!firstPerson&&!s.walk)
+  }else{
+   if(alpha<1)requestScene()
+   if(alpha<1&&scene){
+    const old=displaySoftware()
+    if(!alpha)p=old
+    if(p.body!==0){
+     const life=habitat.draw(p,W,H)
+     if(life)ctx.drawImage(life,0,0,W,H)
+    }
    }
   }
+  alpine.present(fresh,alpha)
  }
- alpine.present(fresh,alpha)
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha===0)flare(p)
  skyTargets(p)
@@ -387,6 +487,18 @@ function tick(t){
    if(!drag){s.orbitYaw=(s.orbitYaw||0)*d;s.orbitPitch=(s.orbitPitch||0)*d}
    if(s.landed)steerMount(s,ctrl.turn*dt*2.43,ctrl.pitch*dt*1.65)
    if(s.landed&&Math.hypot(joyX,joyY)>.1)flightKey('KeyW')
+  }
+  // Hold the simulation if the orbital view is recovering. Surface
+  // movement remains available during the initial flight-map download.
+  if(mobileDisplay&&!gpuRender&&!scene&&(s.body!==0||s.trip||s.h>1080)){
+   prepareFlight()
+   if(ready)requestScene()
+   if(!holdingForMaps&&!ready)notify('Holding position · Preparing flight maps…')
+   holdingForMaps=true;flightTap=null;return
+  }
+  if(holdingForMaps){
+   holdingForMaps=false
+   if($('note').textContent.startsWith('Holding position'))clearNotice()
   }
   const before=s.time,compressed=rate(s)>1,fullStep=dt
   if(flightTap&&flightTap.keys===keys&&!s.walk&&!s.landed&&!s.homing&&!s.trip){

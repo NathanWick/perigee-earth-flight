@@ -57,7 +57,9 @@ const alpine=(()=>{
   return Math.max(ray,low)
  }
  function setupGPU(canvas){
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:earthBoot.state.level===1,powerPreference:'high-performance'})
+  const mobile=earthBoot.state.mobile
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:!mobile&&earthBoot.state.level===1,
+   preserveDrawingBuffer:mobile,powerPreference:mobile?'default':'high-performance'})
   if(!gl)return null
   const program=gl.createProgram()
   function attach(type,src){
@@ -182,7 +184,9 @@ const alpine=(()=>{
   // Keep static color and depth together. The exact camera, light and edit
   // generation must match before this frame can reuse the previous drawing.
   let stored=null,valid=false,allocated=0,lastShadow=-1
-  let cache=gl.getParameter(gl.SAMPLES)===0&&gl.getParameter(gl.DEPTH_BITS)===24
+  // Mobile tile renderers can discard default framebuffer attachments
+  // between presents. Keep geometry reuse but draw the entire color pass.
+  let cache=!mobile&&gl.getParameter(gl.SAMPLES)===0&&gl.getParameter(gl.DEPTH_BITS)===24
   function target(w,h){
    if(stored&&stored.w===w&&stored.h===h)return
    if(stored){gl.deleteFramebuffer(stored.fb);gl.deleteRenderbuffer(stored.color);gl.deleteRenderbuffer(stored.depth)}
@@ -201,6 +205,7 @@ const alpine=(()=>{
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
   return (w,h,p,x,y)=>{
+   if(gl.isContextLost())return false
    m.render(w,h,1,nHull)
    const count=m.triangles()*3,first=m.first(),end=m.last()
    if(cache)target(w,h)
@@ -257,6 +262,7 @@ const alpine=(()=>{
     }
    }else{valid=false;paint()}
    gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,split,count-split)
+   return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
  function createScreen(){
@@ -264,7 +270,10 @@ const alpine=(()=>{
   screen.hidden=true
  }
  function fallback(){
-  screen.remove();createScreen()
+  const old=screen
+  old.remove();createScreen()
+  old.width=old.height=1
+  image=null
   pen=screen.getContext('2d',{alpha:false});renderer=null
  }
  async function init(){
@@ -279,7 +288,12 @@ const alpine=(()=>{
   createScreen()
   try{if(earthBoot.state.surface!=='cpu')renderer=setupGPU(screen)}catch(error){console.warn('Surface renderer',error)}
   if(!renderer)fallback()
-  else screen.addEventListener('webglcontextlost',e=>{e.preventDefault();if(screen===e.target)fallback()})
+  else screen.addEventListener('webglcontextlost',e=>{
+   e.preventDefault()
+   if(screen!==e.target)return
+   fallback();earthBoot.state.switched=true
+   if(typeof started!=='undefined'&&started&&paused)draw()
+  })
   earthBoot.finish()
  }
  function present(p,alpha){
@@ -287,24 +301,28 @@ const alpine=(()=>{
    if(typeof fieldcraft!=='undefined')fieldcraft.hide()
    sampleAt=0;screen.hidden=true;return
   }
-  screen.hidden=false;screen.style.opacity=alpha
+  const mobile=earthBoot.state.mobile
+  if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
   const [x,y]=local(p),shift=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0]
   const now=performance.now(),moving=p.speed>.3||!previous||previous.yaw!==p.yaw||previous.pitch!==p.pitch||p.h!==previous.h
   if(renderer&&slowSurface(now,!document.hidden&&!!p.walk,earthBoot.state.surface==='auto')){
    fallback()
-   screen.hidden=false;screen.style.opacity=alpha
+   if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
    earthBoot.state.switched=true
    notify('Slow graphics detected · Switched Earth to software 3D · F8 settings')
   }
   if(moving)wasMoving=now
   const active=now-wasMoving<350
   const level=earthBoot.state.level
-  document.body.classList.toggle('lite',!renderer||level===2)
-  const budget=renderer?[1550000,2550000,720000][level]:active?[p.walk?280000:225000,480000,180000][level]:[490000,1250000,280000][level]
+  document.body.classList.toggle('lite',mobile||!renderer||level===2)
+  // Keep one allocation while alternating between walking and resting.
+  const budget=mobile?(renderer?[700000,1000000,430000]:[240000,380000,160000])[level]:
+   renderer?[1550000,2550000,720000][level]:active?[p.walk?280000:225000,480000,180000][level]:[490000,1250000,280000][level]
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)
-  const w=Math.round(W*scale),h=Math.round(H*scale)
-  if(screen.width!==w||screen.height!==h){
-   screen.width=w;screen.height=h
+  const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
+  if(screen.width!==w||screen.height!==h||(!renderer&&!image)){
+   if(screen.width!==w)screen.width=w
+   if(screen.height!==h)screen.height=h
    if(!renderer)image=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),w*h*4),w,h)
   }
   previous=p
@@ -354,10 +372,18 @@ const alpine=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   companions.prepare(p,config,companionsNearby)
   let bits
-  if(renderer){renderer(w,h,p,x,y);bits=m.survey()}
-  else{bits=m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
+  if(renderer){
+   let rendered=false
+   try{rendered=renderer(w,h,p,x,y)}catch(error){console.warn('Switching surface renderer',error)}
+   if(!rendered){
+    fallback();earthBoot.state.switched=true
+    return present(p,alpha)
+   }
+   bits=m.survey()
+  }else{bits=m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
   const extra=new Uint32Array(m.memory.buffer,m.discoveries(),5)
   for(let i=0;i<species.length;i++)if((i<27?bits:extra[i>>5])&(1<<(i%32)))sight(i)
+  if(mobile)return screen
   screen.style.filter=p.weather[1]>.02?'brightness('+(1-.42*p.weather[1])+') saturate('+(1-.54*p.weather[1])+')':'none'
  }
  function deflect(q,dx,dy){

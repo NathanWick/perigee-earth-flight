@@ -2,10 +2,12 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const code=['physics','universe','world'].map(n=>read('public/'+n+'.js','utf8')).join('\n').split('\nonmessage=e=>')[0]
+for(const mobile of [false,true]){
+const dir=mobile?'compact/':''
 function texture(name){
  const raw=execFileSync('python3',['-c',`from PIL import Image
 import sys
-sys.stdout.buffer.write(Image.open('public/'+sys.argv[1]+'.webp').convert('RGBA').tobytes())`,name],{maxBuffer:125e6})
+sys.stdout.buffer.write(Image.open('public/'+sys.argv[1]+'.webp').convert('RGBA').tobytes())`,dir+name],{maxBuffer:125e6})
  return new Uint32Array(raw.buffer,raw.byteOffset,raw.byteLength/4)
 }
 Function('importScripts','self','loadTexture','assert',code+`
@@ -27,6 +29,7 @@ for(const fast of [false,true]){
    assert(!holes,'Empty pixels at '+q.h+' m: '+holes)
   }
  }
- console.log('18 horizon frames passed, fast = '+fast)
+ console.log('18 horizon frames passed, compact = '+compact+', fast = '+fast)
 }
-`)(()=>{},{location:{search:'?terrain'}},texture,assert)
+`)(()=>{},{location:{search:mobile?'?mobile':'?terrain'}},texture,assert)
+}

@@ -381,18 +381,20 @@ async function buildRenderer(gl){
  }
  let globeVAO=geometry(grid.vs,[[3,gl.FLOAT,false,0,0]],grid.ix)
  let max=gl.getParameter(gl.MAX_TEXTURE_SIZE)
+ const mobile=earthBoot.state.mobile
  const files=['earth','basin','range','relief','galaxy','vapor']
  // Two in flight, yield between uploads and avoid decoding every large map at once.
  let next=0
  async function upload(){
   while(next<files.length){
    const i=next++,name=files[i]
-   let blob=new Blob([await earthBoot.download(name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob)
+   let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob)
    let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2)?4096:8192)
    if(bmp.width>limit){
     let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:Math.round(bmp.height*limit/bmp.width),resizeQuality:'high'})
     bmp.close();bmp=small
    }
+   if(gl.isContextLost()){bmp.close();throw Error('Lost flight graphics while preparing maps')}
    gl.activeTexture(gl.TEXTURE0+i)
    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
@@ -403,7 +405,8 @@ async function buildRenderer(gl){
    await earthBoot.delay()
   }
  }
- await Promise.all([upload(),upload()])
+ if(mobile)await upload()
+ else await Promise.all([upload(),upload()])
  const mesh=earthBoot.hull,shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9]])
  if(gl.getError()!==gl.NO_ERROR)throw Error('GPU initialization failed')
  const wildlife=gl.createTexture()
@@ -429,9 +432,11 @@ async function buildRenderer(gl){
    }
   }else{index=stalls=0}
   last=now
-  const target=Math.min(1,Math.sqrt([2220000,3000000,900000][level]/(w*h)))*scale
+  const pixels=mobile?[700000,1000000,430000]:[2220000,3000000,900000]
+  const target=Math.min(1,Math.sqrt(pixels[level]/(w*h)))*scale
   const width=Math.round(target*w),height=Math.round(target*h)
-  if(gl.canvas.width!==width||gl.canvas.height!==height){gl.canvas.width=width;gl.canvas.height=height}
+  if(gl.canvas.width!==width)gl.canvas.width=width
+  if(gl.canvas.height!==height)gl.canvas.height=height
   gl.viewport(0,0,width,height)
   let aspect=w/h,basis=p.basis.flat(),sky=p.sky.flat()
   const set=({prog,loc},solid=false)=>{

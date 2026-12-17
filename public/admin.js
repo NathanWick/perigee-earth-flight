@@ -27,7 +27,10 @@
   state.level=level
   $('qualityChoice').value=String(level)
   $('surfaceChoice').value=state.surface
-  $('qualityNote').textContent=alpine.accelerated?['Balanced terrain and up to 1.55 million pixels.','Full terrain density and up to 2.55 million pixels.','Coarser terrain, simpler distant animals and up to 720,000 pixels.'][level]+' Resolution and detail update on resume. Renderer and antialiasing changes apply on reload.':'Software 3D uses a smaller frame for smoother motion. '+(state.switched?'Automatic mode detected slow frames. ':'')+'Renderer changes apply on reload.'
+  if(state.mobile){
+   const pixels=(alpine.accelerated?[700,1000,430]:[240,380,160])[level]
+   $('qualityNote').textContent='Mobile · Single display canvas · Up to '+pixels+'k surface pixels. Detail changes apply on resume. Renderer changes apply on reload.'
+  }else $('qualityNote').textContent=alpine.accelerated?['Balanced terrain and up to 1.55 million pixels.','Full terrain density and up to 2.55 million pixels.','Coarser terrain, simpler distant animals and up to 720,000 pixels.'][level]+' Resolution and detail update on resume. Renderer and antialiasing changes apply on reload.':'Software 3D uses a smaller frame for smoother motion. '+(state.switched?'Automatic mode detected slow frames. ':'')+'Renderer changes apply on reload.'
   $('benchmark').href='./lab.html?quality='+level
  }
  function display(){

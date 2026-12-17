@@ -67,3 +67,31 @@
 #shapes select,#shapeTurn{background:#102f40;border:1px solid #4b6b7a;padding:7px 9px;color:white;border-radius:9px;font:14px Inter,sans-serif;min-width:0}
 #shapes small{color:#9ef2d7;margin-left:auto;font:12px Mono,monospace}
 @media(max-width:520px),(max-height:560px){#shapes{margin:5px 0}#shapes small{display:none}#shapes select,#shapeTurn{padding:5px 6px}}
+/* Keep the mobile meters compact when the orientation changes.
+   An inherited bottom inset otherwise stretches them across the scene. */
+@media(max-width:850px) and (min-height:531px){
+ .walking #hud .meter{top:119px;bottom:auto}
+ .walking #hud #trailKit{top:190px}
+ .walking #hud #optics{top:77px;margin-top:0}
+ body:not(.walking) #hud #travelButton{top:227px;left:auto;right:var(--pad)}
+}
+@media(max-width:670px) and (min-height:531px){
+ #hud header{top:max(12px,env(safe-area-inset-top))}
+ #hud #course{width:28vw;top:58px;left:49%}
+ .walking #hud #terrainStats{top:85px;max-width:57vw;gap:5px}
+ .walking #hud #terrainStats span{font-size:11px}
+ .walking #hud #course{top:38px;width:23vw;left:51%}
+ .walking #hud #trailKit{top:237px}
+ body:not(.walking) #hud #travelButton{top:221px}
+}
+@media(max-height:530px){
+ .walking #hud .meter{top:65px;bottom:auto;padding-block:4px}
+ .walking #hud .meter .reading{margin:1px}
+ body:not(.walking) #hud #optics{top:161px}
+ body:not(.walking) #hud .meter{padding-block:5px}
+ .walking #hud #terrainStats{top:68px;left:50%;transform:translateX(-50%)}
+ #hud #location{top:42px}
+ .walking #hud #trailKit{top:127px}
+ .walking #hud #optics{top:171px;margin-top:0}
+ body:not(.walking) #hud #travelButton{left:auto;right:var(--pad);top:205px}
+}

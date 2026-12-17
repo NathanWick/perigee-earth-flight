@@ -6,6 +6,10 @@ const earthBoot=(()=>{
  const lab=!!el('preview')
  try{level=Number(localStorage.getItem('perigee.quality1'))||0}catch{}
  const state={model:null,reason:'Checking weights',prep:'Pending',started:0,level:[0,1,2].includes(level)?level:0}
+ // Pick the presentation path once. Rotation and expanding browser bars
+ // must never switch the rendering pipeline during play.
+ state.mobile=!lab&&!!(window.matchMedia?.('(pointer: coarse)').matches ||
+  window.navigator?.maxTouchPoints>0 || window.innerWidth<=850)
  state.surface='auto'
  try{
   const mode=localStorage.getItem('perigee.surface')

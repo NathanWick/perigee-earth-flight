@@ -1,11 +1,15 @@
 importScripts('physics.js?v=21','universe.js?v=21')
+// Compact atlases keep the same geographic extent and repeat periods.
+const compact=self.location.search==='?mobile'
+const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
+const tileBits=compact?10:11,tileSize=1<<tileBits,tileMask=tileSize-1,vaporSize=compact?768:1536
 let planet=0,paint=[1,1,1]
 let vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
  const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
  let dataBlob
  try{
-  const r=await fetch(name+'.webp',{signal:controller.signal})
+  const r=await fetch((compact?'compact/':'')+name+'.webp',{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
@@ -17,6 +21,19 @@ async function texture(name){
 let pool=[]
 const shard=self.location.search==='?terrain'
 async function init(){
+ if(compact){
+  // No copies of relief or land data in additional workers.
+  for(const name of ['basin','earth','range','relief','galaxy','vapor']){
+   const map=await texture(name)
+   if(name==='basin')zone=map
+   else if(name==='earth')globe=map
+   else if(name==='range')range=map
+   else if(name==='relief')stone=map
+   else if(name==='galaxy')galaxy=map
+   else vapor=map
+  }
+  postMessage({ready:true});return
+ }
  ;[range,stone,zone]=await Promise.all([texture('range'),texture('relief'),texture('basin')])
  ;[globe,galaxy,vapor]=await Promise.all([texture('earth'),texture('galaxy'),texture('vapor')])
  // Give helpers only the land mask and relief textures.
@@ -35,15 +52,15 @@ async function init(){
  }
  postMessage({ready:true})
 }
-if(!shard)init().catch(e=>postMessage({error:e.message}))
 // Packed linear interpolation. Texels encode cloud light, terrain, and city radiance.
 function blend(a,b,m){
  let t=m*256|0,rb=a&16711935,g=a&65280
  return ((rb+((((b&16711935)-rb)*t)>>8))&16711935)|((g+((((b&65280)-g)*t)>>8))&65280)
 }
 function sample(data,x,y){
- let j=x|0,k=y|0,i=j+k*6144,m=x-j
- return blend(blend(data[i],data[i+1],m),blend(data[i+6144],data[i+6145],m),y-k)
+ if(compact){x*=2047/6143;y*=data===zone?1365/4095:1023/3071}
+ let j=x|0,k=y|0,i=j+k*mapWidth,m=x-j
+ return blend(blend(data[i],data[i+1],m),blend(data[i+mapWidth],data[i+mapWidth+1],m),y-k)
 }
 let mask
 function sampleMask(x,y,offset){
@@ -66,15 +83,18 @@ function map(lon,lat){
  return q<=0?a:blend(a,z,q/3)
 }
 function rock(x,y){
- let a=Math.floor(x),b=Math.floor(y),u=a&2047,v=(b&2047)<<11,uu=(u+1)&2047,vv=(v+2048)&4194303
+ if(compact){x*=.5;y*=.5}
+ let a=Math.floor(x),b=Math.floor(y),u=a&tileMask,v=(b&tileMask)<<tileBits,uu=(u+1)&tileMask,vv=(v+tileSize)&(tileSize*tileSize-1)
  return mix(mix(stone[v+u]&255,stone[v+uu]&255,x-a),mix(stone[vv+u]&255,stone[vv+uu]&255,x-a),y-b)
 }
 function terrainLight(x,y){
- let a=Math.floor(x),b=Math.floor(y),u=a&2047,v=(b&2047)<<11,uu=(u+1)&2047,vv=(v+2048)&4194303
+ if(compact){x*=.5;y*=.5}
+ let a=Math.floor(x),b=Math.floor(y),u=a&tileMask,v=(b&tileMask)<<tileBits,uu=(u+1)&tileMask,vv=(v+tileSize)&(tileSize*tileSize-1)
  return blend(blend(range[v+u],range[v+uu],x-a),blend(range[vv+u],range[vv+uu],x-a),y-b)
 }
 function ridge(x,y){
- let a=Math.floor(x),b=Math.floor(y),u=a&2047,v=(b&2047)<<11,uu=(u+1)&2047,vv=(v+2048)&4194303
+ if(compact){x*=.5;y*=.5}
+ let a=Math.floor(x),b=Math.floor(y),u=a&tileMask,v=(b&tileMask)<<tileBits,uu=(u+1)&tileMask,vv=(v+tileSize)&(tileSize*tileSize-1)
  return mix(mix(range[v+u]&255,range[v+uu]&255,x-a),mix(range[vv+u]&255,range[vv+uu]&255,x-a),y-b)
 }
 // Terrain is projected front to back along each sight line. The same
@@ -133,7 +153,7 @@ function local(p,weight,left=0,right=W){
     let mountain=sat((grit-.28)*2.5+small*.009+(u-125)*.002)
     let tufts=0
     if(d<380){
-      let detail=stone[(Math.floor(x*29)&2047)+((Math.floor(y*29)&2047)<<11)]
+      let detail=stone[(Math.floor(x*(compact?14.5:29))&tileMask)+((Math.floor(y*(compact?14.5:29))&tileMask)<<tileBits)]
       tufts=(1-d/380)*(((detail>>8&255)-125)*.38+((detail>>16&255)-128)*.17)
       small+=tufts
     }
@@ -201,17 +221,17 @@ function fillSky(p){
     for(let a0=k;a0<i;a0++)if(a[(j*W+a0)*4+3]!==255){full=false;break}
     if(full){k=i;prevU=-1;continue}
    }
-   let x=(i-W*.5)*invF,n=1/Math.sqrt(1+x*x+y*y),v=(.5-(Math.asin(Math.max(-1,Math.min(1,(bz+B[0][2]*x)*n)))+.39)/2.79253)*2047
-   let u=(yaw0+Math.atan2(bx+B[0][0]*x,by+B[0][1]*x)/TAU)*4607,el=Math.max(0,(e+right[2]*x)*n+tangent)
+   let x=(i-W*.5)*invF,n=1/Math.sqrt(1+x*x+y*y),v=(.5-(Math.asin(Math.max(-1,Math.min(1,(bz+B[0][2]*x)*n)))+.39)/2.79253)*(skyHeight-1)
+   let u=(yaw0+Math.atan2(bx+B[0][0]*x,by+B[0][1]*x)/TAU)*(skyWidth-1),el=Math.max(0,(e+right[2]*x)*n+tangent)
    if(!i||prevU<0){prevU=u;prevV=v;prevE=el}
-   if(u-prevU>2304)prevU+=4608;if(u-prevU< -2304)prevU-=4608
+   if(u-prevU>(skyWidth*.5))prevU+=skyWidth;if(u-prevU< -(skyWidth*.5))prevU-=skyWidth
    let du=(u-prevU)*.125,dv=(v-prevV)*.125,de=(el-prevE)*.125
    for(;k<i&&k<W;k++,prevU+=du,prevV+=dv,prevE+=de){
     let o=(j*W+k)*4;if(a[o+3]===255)continue
-    let xu=prevU|0,yv=prevV|0,m=xu+yv*4608
+    let xu=prevU|0,yv=prevV|0,m=xu+yv*skyWidth
     let t=prevU-xu
-    let c=blend(blend(galaxy[m],galaxy[m+1],t),blend(galaxy[m+4608],galaxy[m+4609],t),prevV-yv)
-    let b=(planet===0?.09:1)*(1-air)*sat(Math.min(prevU,4607-prevU,prevV,2047-prevV)*.009)
+    let c=blend(blend(galaxy[m],galaxy[m+1],t),blend(galaxy[m+skyWidth],galaxy[m+skyWidth+1],t),prevV-yv)
+    let b=(planet===0?.09:1)*(1-air)*sat(Math.min(prevU,(skyWidth-1)-prevU,prevV,(skyHeight-1)-prevV)*.009)
     let l=air*Math.sqrt(sat(prevE)),alpha=1-a[o+3]/255
     a[o]=mix(a[o],4+((c&255)-4)*b+190*air-180*l,alpha)
     a[o+1]=mix(a[o+1],6+((c>>8&255)-6)*b+212*air-155*l,alpha)
@@ -298,8 +318,9 @@ function orbit(p){
 // Periodic weather atlas. Packed direct light and cloud water interpolate
 // together. In software, integrate one short sight line per 2x2 pixel block.
 function vaporAt(x,y){
- const i=Math.floor(x),j=Math.floor(y),k=((i%1536)+1536)%1536,l=((j%1536)+1536)%1536
- const u=(k+1)%1536,v=(l+1)%1536*1536,t=x-i,row=l*1536
+ if(compact){x*=.5;y*=.5}
+ const n=vaporSize,i=Math.floor(x),j=Math.floor(y),k=((i%n)+n)%n,l=((j%n)+n)%n
+ const u=(k+1)%n,v=(l+1)%n*n,t=x-i,row=l*n
  return blend(blend(vapor[row+k],vapor[row+u],t),blend(vapor[v+k],vapor[v+u],t),y-j)
 }
 function atmosphere(p){
@@ -400,3 +421,5 @@ onmessage=e=>{
  if(e.data.shared){vapor=e.data.vapor;mask=e.data.shared;stone=e.data.stone;range=e.data.range;return}
  draw(e.data).catch(e=>postMessage({error:e.message}))
 }
+
+if(!shard)init().catch(e=>postMessage({error:e.message}))
