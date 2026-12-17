@@ -2,7 +2,7 @@
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
  let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
- let indoors=false,severe=false,sampleAt=0,slowFrames=0,samples=0
+ let indoors=false,severe=false,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
  // multiple sustained misses to step down, a longer stable run to step up.
  // A healthy display locked to 60 Hz must not be treated as overloaded.
@@ -37,14 +37,18 @@ const alpine=(()=>{
   const dt=now-sampleAt
   if(!automatic||!visible||!sampleAt||dt>1800){
    sampleAt=visible&&automatic?now:0
-   samples=slowFrames=0
+   samples=slowFrames=chronic=checks=0
    return false
   }
   sampleAt=now
+  // Some emulated graphics drivers sustain 8–10 FPS without hitting
+  // the severe-stall cutoff. Require four poor windows in a row.
+  if(dt>85)chronic++
   if(dt>180)slowFrames++
   if(++samples<12)return false
-  const switchOver=slowFrames>=9
-  samples=slowFrames=0
+  checks=chronic>=9?checks+1:0
+  const switchOver=slowFrames>=9||checks>=4
+  samples=slowFrames=chronic=0
   return switchOver
  }
  const local=p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R]

@@ -6,6 +6,8 @@
 </style>
 <nav><small>PERIGEE &nbsp; / &nbsp; FLIGHT TESTS</small><a href="./lab.html">Run on this device ↗</a><a href="./">Open game</a></nav>
 <h1>Earth flight test report</h1>
+<h2>Software rendering · Release 33</h2>
+<p>On machines with very slow WebGL, Automatic can switch to the software renderer. That path now reuses scenery while moving. In a separate 288 × 192 Performance replay, median CPU time including software rasterization fell from 19.16 to 11.27 ms walking in Pinecrest and from 18.66 to 12.94 ms running. The 95th percentile for running was 21.53 ms, still outside the 16.7 ms frame budget. This test covered 100 frames after 12 warmup frames and excludes browser work.</p>
 <h2>On foot · Release 32</h2>
 <p>The surface renderer now keeps unchanged scenery on the GPU. Walking through Pinecrest Green required an average of 0.38 MB of new geometry per frame, down from 6.92 MB. Turning quickly brings more scenery into view and takes more time.</p>
 <section><table><thead><tr><th>Route</th><th>Median CPU time<br>31 → 32</th><th>95th percentile<br>31 → 32</th></tr></thead>

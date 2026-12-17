@@ -6,7 +6,7 @@ A first-person exploration game with cockpit and chase cameras. Use the Worker b
 
 F3 displays live frame pacing. F8 changes surface quality and shows the current resolution. Balanced and Performance can scale the world independently of the UI. The fixed-step simulation interpolates the on-foot camera at display time. WebGL keeps six world layers and the parked hull in separate GPU buffers. Changes to the world, lighting and view invalidate the affected layers.
 
-Run `node source/test-smooth.mjs` for motion and geometry checks. Run `node source/profile.mjs ground` to measure CPU preparation only (requires Python with Pillow). Set WASM to an older binary for comparison. For presented frame intervals, use `/lab.html` in the foreground and F3 during play.
+Run `node source/test-smooth.mjs` for motion and geometry checks. Run `node source/profile.mjs ground` to measure CPU preparation only (requires Python with Pillow). Set WASM to an older binary for comparison. Set SOFTWARE=1 to include software rasterization. QUALITY=2 WIDTH=288 HEIGHT=192 N=100 reproduces the small Performance test with that switch enabled. For presented frame intervals, use `/lab.html` in the foreground and F3 during play.
 
 ## Motion and rendering
 

@@ -56,7 +56,7 @@ const scene=(i,mode,n,frames=60)=>{
   c[20]=c[128]=1;c[21]=m.elevation(x,y)
   const h=perf.now();game.companions.prepare(p,c,[]);const u=perf.now()
   if(ground){c.set([1,-.6,-.42,.67,1,.45,-.6,-.42,.67],170);c[129]=q.v;c[248]=5}
-  m.render(path?1280:640,path?720:360,path,hull.length/16)
+  m.render(path?1280:Number(process.env.WIDTH||640),path?720:Number(process.env.HEIGHT||360),path,hull.length/16)
   let byteCount=(m.triangles()*3-(m.reused?.()||0))*16
   if(ranges){
    byteCount=(m.triangles()*3-m.stillEnd())*16

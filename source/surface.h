@@ -4,7 +4,7 @@
 namespace batches {
 enum Layer { Sky, Land, Blocks, Village, Trees, Grass, Size };
 struct Batch {
- V position,direction,side;
+ V position,tail,direction,side;
  float horizontal,vertical,time,rain,cover,quality,season,weather,flash;
  V light;
  U stamp;
@@ -44,12 +44,13 @@ void draw(){
  const float age[Size]={.29f,.26f,3,2,2,.45f};
  int next=-1;float worst=.68f;
  bool urgent=false;
- for(int i=0;i<Size;i++){
+ for(int i=0;i<(gpu?Size:Grass);i++){
   auto &b=batch[i];
-  V delta=eye-b.position+cameraTail;
+  V delta=(eye-b.position)+(cameraTail-b.tail);
   float turn=root(mx(dot(front-b.direction,front-b.direction),dot(right-b.side,right-b.side)));
   float spread=mx(0,mx(hf-b.horizontal,vf-b.vertical));
   float cost=mx(root(dot(delta,delta))/distance[i],(turn+spread)/angle[i]);
+  if(!gpu)cost*=2;
   cost=mx(cost,(T-b.time)/age[i]);
   if(!b.valid||T<b.time||params[144]!=b.quality||params[131]!=b.season||
       (i!=Sky&&b.stamp!=revision)||(i==Trees&&action)||
@@ -63,14 +64,15 @@ void draw(){
  // The driver receives only the rebuilt ranges. It retains the other VBOs.
  for(int i=0;i<Size;i++){
   ranges[i][0]=-1;
+  if(!gpu&&i==Grass)continue;
   if(load[i]<1&&(urgent||i!=next))continue;
   auto &b=batch[i];
-  b={eye+cameraTail,front,right,hf,vf,T,wet,cloud,params[144],params[131],params[134],params[245],grove::star,revision,true};
+  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],params[131],params[134],params[245],grove::star,revision,true};
   float extent=root(1+hf*hf+vf*vf);
-  float margin=angle[i]*extent;
+  float margin=angle[i]*extent*(gpu?1:.5f);
   float bound=mx(.54f,1-margin);
   aspect=(hf+margin)/bound;viewScale=(vf+margin)/bound;
-  guard=distance[i]*1.1f;
+  guard=distance[i]*(gpu?1.1f:.55f);
   int start=count;
   switch(i){
    case Sky: sky();nightSky();break;
@@ -88,7 +90,7 @@ void draw(){
  // Upload the original hull once. The GPU rotates, shades and projects
  // the parked craft. Only the contact patch and the shadow use the CPU.
  dynamicStart=count;parked[0]=0;
- if(params[16]==1){
+ if(gpu&&params[16]==1){
   float dx=params[17],dy=params[18],x=X+dx,y=Y+dy,d=root(dx*dx+dy*dy);
   if(d<1600){
    float z=elevation(x,y)+1.81f;

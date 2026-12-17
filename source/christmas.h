@@ -77,8 +77,9 @@ void wreath(float x,float y,float z,float r){
  V c={x,y,z};float d=root(sq(X-x)+sq(Y-y));
  space(c,0,r,d);
  V last=pos(1,0,0);
- for(int j=1;j<=32;j++){
-  float a=j*TAU/32;
+ int pieces=quick&&d>16*r?16:32;
+ for(int j=1;j<=pieces;j++){
+  float a=j*TAU/pieces;
   V p=pos(cos1(a),0,sin1(a));
   rod(last,p,r*.221f,r*.221f,fir*(j%2?.86f:1.16f),5);
   V tip=pos(1.32f*cos1(a+.095f),-.11f,1.32f*sin1(a+.095f));
@@ -93,8 +94,9 @@ void festoon(int x,int y,int z,int half,float sag){
  space({x+.5f,y-.19f,z+.53f},0,1,root(sq(X-x)+sq(Y-y)));
  V last=pos(-half,0,0);
  bool valid=false;
- for(int i=0;i<=half*6;i++){
-  float u=float(i)/(half*6),t=2*u-1;
+ int samples=half*(quick&&sq(X-x)+sq(Y-y)>625?3:6);
+ for(int i=0;i<=samples;i++){
+  float u=float(i)/samples,t=2*u-1;
   V p=pos(t*half,0,-sag*(1-t*t));
   bool ok=solidAt(fl(p.x),y,z);
   if(ok&&valid){

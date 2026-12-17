@@ -3,6 +3,7 @@ namespace rooms {
 void box(V c,float a,float b,float h,V tint){
  V u={a,0,0},v={0,b,0},w={0,0,h};
  auto side=[&](V p,V q,V r){
+  if(quick&&dot(eye-p,p-c)<-guard*root(dot(p-c,p-c)))return;
   surface(p-q-r,p+q-r,p+q+r,tint);surface(p+q+r,p-q+r,p-q-r,tint);
  };
  side(c+u,v,w);side(c-u,w,v);side(c+v,w,u);side(c-v,u,w);side(c+w,u,v);

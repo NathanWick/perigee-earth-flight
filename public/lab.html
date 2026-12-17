@@ -17,8 +17,8 @@ const localStorage={getItem(k){if(k==='perigee.bonds.v1')return JSON.stringify({
 let s,stats,qualityLevel=Number(new URLSearchParams(location.search).get('quality'))||0
 const forge={attach(m){m.seedVillage();stats=m},fragments(){return 0}}
 </script>
-<script src="boot.js?v=32"></script><script src="physics.js?v=32"></script><script src="universe.js"></script><script src="wild.js"></script><script src="ecology.js"></script>
-<script src="alpine.js?v=32"></script><script src="reserves.js"></script><script src="herd.js"></script><script src="companions.js?v=32"></script>
+<script src="boot.js?v=33"></script><script src="physics.js?v=32"></script><script src="universe.js"></script><script src="wild.js"></script><script src="ecology.js"></script>
+<script src="alpine.js?v=33"></script><script src="reserves.js"></script><script src="herd.js"></script><script src="companions.js?v=32"></script>
 <script src="instance-test.js"></script>
 <script>
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(r))
@@ -29,7 +29,7 @@ async function run(){
  await alpine.init()
  const screen=$('alpine'),gl=alpine.accelerated?screen.getContext('webgl2'):null
  const timer=gl?.getExtension('EXT_disjoint_timer_query_webgl2')
- const header=['Balanced','High','Performance'][qualityLevel]+' • '+(gl?'WebGL 2':'Software')+' • '+W+' × '+H+' • '+(performance.now()-start).toFixed(0)+' ms init • '+(stats.memory.buffer.byteLength/1048576).toFixed(1)+' MiB WASM'
+ const header=['Balanced','High','Performance'][qualityLevel]+' • '+(gl?'WebGL 2':'Software')+' • '+(gl?W+' × '+H:'scaled')+' • '+(performance.now()-start).toFixed(0)+' ms init • '+(stats.memory.buffer.byteLength/1048576).toFixed(1)+' MiB WASM'
  $('result').textContent=header+'\n'
  for(const [area,move,n] of [[0,1,0],[0,2,0],[0,3,0],[0,1,300],[3,1,500]]){
   s=reservePoint(area);s.time=42;s.climate=area?3:1;s.rain=area?.92:0;s.cover=area?.8:0
@@ -56,6 +56,7 @@ async function run(){
    const at=performance.now()
    alpine.present(view(s),1)
    if(j>=0)cpu.push(performance.now()-at)
+   if(!gl&&j===0)$('result').textContent=$('result').textContent.replace('scaled',earthBoot.state.surfaceSize)
    if(query){gl.endQuery(timer.TIME_ELAPSED_EXT);queries.push(query)}
   }
   for(const q of queries)gl.deleteQuery(q)

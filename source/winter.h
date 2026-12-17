@@ -2,6 +2,13 @@ namespace winter {
 // Faceted jewel lights and a dimensional, eight-point tree topper.
 void jewel(V p,float r,U color){
  V e={r,0,0},n={0,r,0},u={0,0,r};
+ // A tiny distant bulb is smaller than the facets of an octahedron.
+ // Keep its center and emissive material, using four faces instead.
+ if(quick&&!shadowPass&&!grove::bend&&dot(p-eye,p-eye)>sq(fov*r*.52f)){
+  U hi=(pack(rgb(color)*1.22f)&0xffffff)|0x40000000,lo=(pack(rgb(color))&0xffffff)|0x40000000;
+  V a=p+u,b=p+e-u*.7f,c=p+n-e*.7f-u*.7f,d=p-n-e*.7f-u*.7f;
+  face(a,b,c,hi);face(a,c,d,hi);face(a,d,b,hi);face(b,d,c,lo);return;
+ }
  for(int j=0;j<4;j++){
   face(p+e,p+n,p+u,(pack(rgb(color)*1.28f)&0xffffff)|0x40000000);
   face(p+n,p+e,p-u,(pack(rgb(color)*.92f)&0xffffff)|0x40000000);

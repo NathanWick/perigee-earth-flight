@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="./camp.css?v=30">
 <link rel="stylesheet" href="./fieldguide.css?v=21">
 <link rel="stylesheet" href="./play.css?v=32">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=32">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=33">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -139,7 +139,7 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./boot.js?v=32" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./boot.js?v=33" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -215,7 +215,7 @@ Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT clim
 <script src="./universe.js?v=31"></script>
 <script src="./scene.js?v=30"></script>
 <script src="./wild.js?v=21"></script>
-<script src="./alpine.js?v=32"></script>
+<script src="./alpine.js?v=33"></script>
 <script src="./ecology.js?v=27"></script>
 <script src="./flight.js?v=32"></script>
 <script src="./lives.js?v=21"></script>

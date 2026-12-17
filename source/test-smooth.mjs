@@ -102,3 +102,44 @@ frame(1);assert(frame().every(i=>i>=0))
 frame(0);assert(frame().every(i=>i>=0))
 console.log('Adaptive resolution, dynamic geometry, parked ship, building edit, tree action, turn, zoom, quality and renderer changes passed')
 
+
+// Exercise reuse, edits and recovery across the software buffer boundary.
+// Compare the moving view with a cold rebuild at the identical pose.
+Object.assign(s,home())
+function cpu(w=320,h=216){
+ const p=game.view(s),[x,y]=at(p),[u,v]=at(s.ship)
+ c.set([x,y,p.h,p.time,0,0,p.fov,...p.basis.flat(),1,u-x,v-y,s.ship.yaw])
+ c[21]=m.terrainLevel(x,y)
+ m.render(w,h,0,hull.length/16)
+ const pixels=new Uint32Array(m.memory.buffer,m.framebuffer(),w*h)
+ assert(pixels.every(p=>p>>>24===255))
+ assert(new Set(pixels.subarray(0,Math.min(pixels.length,w*120))).size>50)
+ return pixels.slice()
+}
+const offsets=()=>Array.from(ranges).filter((_,i)=>!(i%2)&&i<10)
+let worst=0
+for(let dir=0;dir<8;dir++){
+ s.yaw=dir*Math.PI/4
+ cpu()
+ s.yaw+=.006
+ s.time+=.016
+ s.lat+=.05/R
+ const warm=cpu()
+ assert(offsets().every(i=>i<0))
+ m.render(320,216,1,hull.length/16)
+ const cold=cpu()
+ let delta=0
+ for(let i=0;i<warm.length;i++){
+  let err=0
+  for(let j=0;j<24;j+=8)err+=Math.abs((warm[i]>>j&255)-(cold[i]>>j&255))
+  if(err>90)delta++
+ }
+ worst=Math.max(worst,delta/warm.length)
+ assert(worst<.05,'moving and cold views differ at '+worst)
+}
+m.edit(1,5,2,4);cpu()
+assert(offsets().slice(1).every(i=>i>=0))
+cpu(1000,500);cpu(1002,501);cpu(1000,500)
+assert(offsets().every(i=>i>=0))
+assert(frame().every(i=>i>=0))
+console.log('Software motion and cold rebuild across eight headings, edit, resize, return to GPU. Worst fraction above 90 RGB difference',worst)

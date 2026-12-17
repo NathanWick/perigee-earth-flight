@@ -368,6 +368,11 @@ void terrain(){
 V axisX={1,0,0},axisY={0,1,0},origin,axisZ={0,0,1};
 float fade=0,detail=1;
 int crowdLOD=0;
+// Decorative solids use fewer rings only at small screen sizes.
+bool smallProp(V p,float radius){
+ return guard>0&&quick&&!shadowPass&&!crowdLOD&&
+        dot(eye-p,eye-p)>sq(radius*fov*.155f);
+}
 void space(V p,float heading,float k,float d){
  float a=cos1(heading),b=sin1(heading);
  axisX={k*a,k*b,0};axisY={-k*b,k*a,0};axisZ={0,0,k};
@@ -382,6 +387,7 @@ void surface(V a,V b,V c,V col){
 }
 void rod(V a,V b,float r,float end,V col,int n=5){
  if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}
+ else if(n>3&&smallProp(a,mx(r,end)))n=3;
  V f=norm(b-a),l=norm(cross(f,ab(f.z)>.92f?V{0,1,0}:V{0,0,1})),t=cross(f,l);
  V p=a+l*r,q=b+l*end;
  for(int i=1;i<=n;i++){
@@ -395,7 +401,7 @@ void oval(V a,V size,V col,int n=7){
  if(crowdLOD){
   if(crowdLOD>1&&mx(size.x,mx(size.y,size.z))<.095f)return;
   n=crowdLOD>1?4:5;
- }
+ }else if(n>5&&smallProp(a,mx(size.x,mx(size.y,size.z))*root(dot(axisX,axisX))))n=5;
  V l=axisX*size.x,t=axisY*size.y,u=axisZ*size.z;
  V prev[5]={};int rows=n>=7?5:3;
  for(int i=0;i<=n;i++){
@@ -1062,9 +1068,17 @@ void cast(){
  if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
  shadowPass=false;
 }
+int cutX,cutY;
 void raster(int start,int end){
+ bool illumination=params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f);
  for(int v=start;v<end;v+=3){
   Point a=project(verts[v]),b=project(verts[v+1]),c=project(verts[v+2]);
+  if(quick){
+   float x0=mn(a.x,mn(b.x,c.x)),x1=mx(a.x,mx(b.x,c.x));
+   float y0=mn(a.y,mn(b.y,c.y)),y1=mx(a.y,mx(b.y,c.y));
+   if(x1<.499f||x0>W-.499f||y1<.5f||y0>H-.5f||
+      fl(y0+.5f)==fl(y1+.5f)||fl(x0+.499f)==fl(x1+.501f))continue;
+  }
   auto swap=[](Point &p,Point &q){Point u=p;p=q;q=u;};
   if(a.y>b.y)swap(a,b);if(a.y>c.y)swap(a,c);if(b.y>c.y)swap(b,c);
   float area=(b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y);
@@ -1076,6 +1090,9 @@ void raster(int start,int end){
   V dx=(b.color-a.color)*bX+(c.color-a.color)*cX;
   float ddy=(b.z-a.z)*bY+(c.z-a.z)*cY;
   V dy=(b.color-a.color)*bY+(c.color-a.color)*cY;
+  U ink=verts[v].c;
+  bool flat=quick&&v>=blockEnd&&ink==verts[v+1].c&&ink==verts[v+2].c;
+  U solid=(ink>>24)==64&&illumination?ink&0xffffff:ink|0xff000000;
   for(int side=0;side<2;side++){
    Point u=side?b:a,t=side?c:b;
    int low=mx(0,fl(u.y+.5f)),high=mn(H,fl(t.y+.5f));
@@ -1087,8 +1104,12 @@ void raster(int start,int end){
     int x=mx(0,fl(mn(x0,x1)+.499f)),last=mn(W,fl(mx(x0,x1)+.501f));
     if(last<=x)continue;
     float z=a.z+dz*(x+.5f-a.x)+ddy*y;
-    V col=a.color+dx*(x+.5f-a.x)+dy*y;
     int k=j*W+x;
+    if(flat){
+     for(;x<last;x++,k++,z+=dz)if(z>depth[k]){depth[k]=z;image[k]=solid;}
+     continue;
+    }
+    V col=a.color+dx*(x+.5f-a.x)+dy*y;
     for(;x<last;x++,k++,col=col+dx,z+=dz){
      if(z<=depth[k])continue;
 
@@ -1098,7 +1119,7 @@ void raster(int start,int end){
       V loc=eye+(front+right*((x+.5f-W*.5f)/fov)+up*((H*.5f-j-.5f)/fov))*dist;
       if(v<landEnd){
       if(used){
-       int a=int(fl(loc.x))-int(fl(X))+256,b=int(fl(loc.y))-int(fl(Y))+256;
+       int a=int(fl(loc.x))-cutX+256,b=int(fl(loc.y))-cutY+256;
        if(U(a)<512&&U(b)<512&&cuts[a+512*b])continue;
       }
       if(loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
@@ -1139,13 +1160,14 @@ void raster(int start,int end){
       }
      }
      depth[k]=z;
-     image[k]=(verts[v].c>>24)==64&&params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f)?pack(paint)&0xffffff:pack(paint);
+     image[k]=(ink>>24)==64&&illumination?pack(paint)&0xffffff:pack(paint);
     }
    }
   }
  }
 }
 #include "surface.h"
+#include "software.h"
 float key[22],cachedPose[13];
 int savedPart,staticEnd,afterPets;
 API(herdEnd) int herdEnd(){return afterPets;}
@@ -1191,31 +1213,40 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   for(int i=0;i<12;i++)if(cachedPose[i]!=params[100+i])reuse=false;
  }
  savedPart=0;
+ bool small=!gpu&&quick&&h<210&&params[16]!=2&&W*H<=software::pixels;
+ if(!small)software::reset();
+ cutX=fl(X);cutY=fl(Y);
  if(stream){
   batches::draw();staticEnd=batches::dynamicStart;
   // Do not pass retained ranges to the immediate flight renderer.
   lastPose=-1e9f;stored=false;
  }else{
- batches::invalidate();
+ if(!small)batches::invalidate();
  if(skip){count=savedPart=staticEnd;}else if(reuse){
   for(int i=0;i<W*H;i++){image[i]=cached[i];depth[i]=incr[i];}
  }else{
-  profile=params[144];params[140]=params[134];params[133]=params[131];params[123]=Z;sky();nightSky();landStart=count;terrain();landEnd=count;
+  profile=params[144];params[140]=params[134];params[133]=params[131];params[123]=Z;
+  bool direct=!(small&&software::scene());
+  if(direct){
+  sky();nightSky();landStart=count;terrain();landEnd=count;
   masonry();blockEnd=count;rooms::draw();
   if(h<1780)forestScene();
   if(h<36)flora();
   winter::square();
   drawShip();cast();
+  }
   if(gpu){
    staticEnd=count;lastPose=T;wetAt=wet;rev=revision;
    memcpy(pose,params,20*sizeof(float));pose[20]=W;pose[21]=H;pose[22]=Z;
   }else rev=0;
   if(!gpu){
+   if(direct){
    U clear=pack(haze);
    for(int i=0;i<W*H;i++){depth[i]=0;image[i]=clear;}
    if(quick){
     raster(landEnd,count);raster(landStart,landEnd);raster(0,landStart);
    }else raster(0,count);
+   }
    for(int i=0;i<W*H;i++){cached[i]=image[i];incr[i]=depth[i];}
    for(int i=0;i<20;i++)key[i]=params[i];key[20]=W;key[21]=H;
    if(params[16]==2){
