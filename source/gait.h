@@ -38,8 +38,8 @@ Motion& step(U id,float x,float y,float k,float heading){
   float speed=d/dt/mx(.18f,k),w=sat(speed*5);
   m.weight+=sat(14*dt)*(w-m.weight);
   m.phase+=mn(2.55f*dt,d/(.87f*mx(.18f,k)));m.phase-=fl(m.phase);
-  float target=speed>.06f?angleOf(dy,dx):heading;
-  float delta=target-m.yaw;
+  // External displacement can be sideways. Never rotate the torso to match it.
+  float delta=heading-m.yaw;
   m.yaw+=(delta-TAU*fl(delta/TAU+.5f))*sat(dt*(speed>.06f?10:2));
   m.x=x;m.y=y;m.t=T;
  }

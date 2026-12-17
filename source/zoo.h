@@ -159,14 +159,28 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
   for(int i=-2;i<=2;i++)ball(.168f*i,0,back+.16f,.044f,.28f-.027f*ab(i),.243f-.05f*ab(i),m);
  }else if(winged)ball(.175f,0,back,.161f,.22f,.31f,milk);
  else if(f!=seal&&crowdLOD<2)for(int i=-2;i<=2;i++)ball(i*.153f,0,back+.03f,.046f,.295f-.026f*ab(i),.28f-.037f*ab(i),m);
- tube(pos(.2f,0,back),pos(nose,0,neck),.201f,.158f,c);
- ball(nose,0,neck,.24f,.228f,.23f,f==owl?m:c);
- eyes(nose+.162f,.152f,neck+.052f,f==frog||f==owl?.077f:.043f);
- if(winged)tube(pos(nose+.16f,0,neck),pos(nose+(f==toucan?.78f:.47f),0,neck-.04f),.112f,.022f,m);
- else{
-  float snout=f==gator?.75f:f==dog?.338f:.24f;
-  ball(nose+snout*.73f,0,neck-.067f,snout*.69f,.144f,.11f,f==cat?milk:m);
-  ball(nose+snout*1.35f,0,neck-.02f,.056f,.08f,.047f,f==pig?m:ink);
+ {
+  auto look=encounter::gaze(x,y,a,seed);
+  encounter::Neck neckPose(.2f,look.angle*(low?.56f:1));
+  neck+=look.weight*feeding*.23f;
+  tube(pos(.2f,0,back),pos(nose,0,neck),.201f,.158f,c);
+  ball(nose,0,neck,.24f,.228f,.23f,f==owl?m:c);
+  eyes(nose+.162f,.152f,neck+.052f,f==frog||f==owl?.077f:.043f);
+  if(winged)tube(pos(nose+.16f,0,neck),pos(nose+(f==toucan?.78f:.47f),0,neck-.04f),.112f,.022f,m);
+  else{
+   float snout=f==gator?.75f:f==dog?.338f:.24f;
+   ball(nose+snout*.73f,0,neck-.067f,snout*.69f,.144f,.11f,f==cat?milk:m);
+   ball(nose+snout*1.35f,0,neck-.02f,.056f,.08f,.047f,f==pig?m:ink);
+  }
+  tag(nose-.042f,neck-.09f,.234f);
+  for(int j=-1;j<=1;j+=2){
+   if(!winged&&!low){
+    V ear=pos(nose-.024f,j*.14f,neck+.137f);
+    if(f==panda||f==bear)oval(ear+axisZ*.055f,{.101f,.097f,.111f},m,6);
+    else tube(ear,ear+axisY*(j*.093f)+axisZ*(f==goat||f==cow?.31f:.193f),.114f,.013f,m);
+   }
+   if(f==axolotl)for(int i=0;i<3;i++)tube(pos(.48f,.16f*j,.37f),pos(.25f+i*.134f,j*.47f,.43f+i*.064f),.055f,.017f,m);
+  }
  }
  for(int j=-1;j<=1;j+=2){
   if(winged){
@@ -185,12 +199,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
    }else tube(base,foot,low?.124f:.104f,.062f,c);
    oval(foot,{.124f,.071f,.064f},m,5);
   }
-  if(!winged&&!low){
-   V ear=pos(nose-.024f,j*.14f,neck+.137f);
-   if(f==panda||f==bear)oval(ear+axisZ*.055f,{.101f,.097f,.111f},m,6);
-   else tube(ear,ear+axisY*(j*.093f)+axisZ*(f==goat||f==cow?.31f:.193f),.114f,.013f,m);
-  }
-  if(f==axolotl)for(int i=0;i<3;i++)tube(pos(.48f,.16f*j,.37f),pos(.25f+i*.134f,j*.47f,.43f+i*.064f),.055f,.017f,m);
+
  }
  if(!turtle&&!winged&&f!=frog){
   V p=pos(-.36f,0,back);
@@ -204,6 +213,5 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
   V end=pos(-.46f,sin1(i*.19f),.4f+cos1(i*.19f));
   tube(pos(-.32f,0,.32f),end,.036f,.119f,m);oval(end,{.057f,.085f,.09f},c,5);
  }
- tag(nose-.042f,neck-.09f,.234f);
 }
 }

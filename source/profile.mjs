@@ -109,6 +109,7 @@ if(process.argv[2]==='recall'){
   q.v=j<480?5.2:0;q.east=-Math.sin(q.yaw)*q.v;q.north=-Math.cos(q.yaw)*q.v
   q.lat+=q.north/60/6371000;q.lon+=q.east/60/6371000/Math.cos(q.lat)
   const p=game.view(q),[x,y]=game.local(p)
+  c[21]=m.elevation(x,y)
   game.companions.prepare(p,c,[])
   const pets=game.companions.packet();assert.deepEqual(pets.map(p=>p.slice(0,5)),fixture)
   for(let i=0;i<pets.length;i++){
@@ -118,7 +119,7 @@ if(process.argv[2]==='recall'){
   }
  }
  console.log({min,elk,pair,overlap})
- if(process.argv.includes('--verify'))assert(min>2.4&&elk>3.6&&pair>1.19)
+ if(process.argv.includes('--verify'))assert(min<1&&elk<2&&pair>1.19&&overlap===0)
 }else{
  scene(0,'idle',300);scene(3,'idle',500);scene(0,'walk',300);scene(3,'walk',500);scene(3,'walk',0)
 }

@@ -602,6 +602,7 @@ float angleOf(float y,float x){
  if(x<0)r=PI-r;
  return y<0?-r:r;
 }
+#include "encounters.h"
 #include "gait.h"
 // Stance moves backward by the distance the body advanced. The toe
 // leaves the ground only on the return stroke, in a four-beat walk
@@ -628,8 +629,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  bool trained=(type==0||type==1)&&gaitModel::active&&d<42;
  gaitModel::Motion *walk=nullptr;
  if(trained){
-  U key=bonds::active?bonds::identity(bonds::active):id;
-  if(!key&&bonds::active)key=0x866ac000u+U((reinterpret_cast<__UINTPTR_TYPE__>(bonds::active)-reinterpret_cast<__UINTPTR_TYPE__>(bonds::pets))/64);
+  U key=encounter::identity(id);
   walk=&gaitModel::step(key,x,y,k,heading);heading=walk->yaw;
  }
  space({x,y,z},heading,k,d);
@@ -685,49 +685,54 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  // writes its output. Deliberately keep footfalls and gaze independent.
  float browse=bonds::active?sat(bonds::active[11]):feeding;
  float glance=bonds::active?mx(-.25f,mn(.25f,bonds::active[12])):headTurn;
- float graze=(deer||horse)&&!silver?.87f*browse:0;
- float neck=deer||horse?.59f:hare?.21f:.133f;
- float bend=.26f+.053f*sin1(phase*3.25f)*gait+.045f*breath+1.94f*graze+(fox||wolf?.57f*browse:0)+.064f*browse*sin1(5.1f*T+phase);
- V shoulder=pos(len*.73f,0,back+.045f);
- V head=pos(len*.78f+neck*sin1(bend),glance,back+neck*cos1(bend));
- rod(shoulder,head,.16f*k,.102f*k,stag?fur*.74f:fur,7);
- if(deer||horse)rod(shoulder+axisX*.104f,head+axisX*(.083f-.04f*graze),k*.083f,k*.05f,cream,5);
- bonds::band(shoulder,head,k*(deer||horse?.184f:bison||bear?.346f:.21f),k,.64f);
- V muzzle=head+axisY*(glance*.78f)+axisX*(.186f-.086f*graze)+axisZ*(-.081f-.133f*graze);
- oval(head,{bison?.235f:.16f,bison?.178f:.118f,bison?.256f:.16f},bison?dark:fur,n);
- rod(head,muzzle,.112f*k,.072f*k,fur,7);
- oval(muzzle+axisX*.043f,{.068f,.075f,.049f},black,6);
- for(int j=-1;j<=1;j+=2){
-  float flick=sm(.82f,1,sin1(2.3f*T+phase+1.2f*j))*.061f;
-  V ear=head+axisY*(j*(.192f+flick))+axisX*(-.144f+.51f*glance*j)+axisZ*((hare?.41f:.198f)-flick);
-  rod(head+axisY*(j*.057f)+axisZ*.073f,ear,.071f*k,.006f*k,fur,6);
-  V eye=head+axisY*(j*.11f)+axisZ*.029f+axisX*.065f;
-  oval(eye,{.031f,.017f,.028f},black,6);
-  if(detail>.5f)oval(eye+axisY*(j*.014f)+axisZ*.011f,{.009f,.007f,.008f},cream,4);
-  if(stag){
-   V root=head+axisZ*.093f+axisY*(j*.053f);
-   V base=root+axisX*(-.101f)+axisY*(j*.139f)+axisZ*.22f;
-   V tip=base+axisX*(-.122f)+axisY*(j*.137f)+axisZ*.243f;
-   V horn=rgb(silver?0x47ffed:0x694427);
-   if(silver){
-    tip=tip+axisZ*.2f+axisY*(.12f*j);
-    winter::jewel(tip,k*(.047f+.012f*cos1(T*4)),0x9afffb);
-    for(int i=0;i<6;i++){
-     float a=i*TAU/6+T*.65f;
-     winter::jewel(tip+axisX*(.17f*cos1(a))+axisY*(.15f*sin1(a))+axisZ*(.12f*sin1(2*a)),.018f*k,0xb2fffa);
+ {
+  auto look=encounter::gaze(x,y,heading,id);
+  encounter::Neck neckPose(len*.73f,look.angle);
+  browse*=1-.78f*look.weight;glance*=1-.91f*look.weight;
+  float graze=(deer||horse)&&!silver?.87f*browse:0;
+  float neck=deer||horse?.59f:hare?.21f:.133f;
+  float bend=.26f+.053f*sin1(phase*3.25f)*gait+.045f*breath+1.94f*graze+(fox||wolf?.57f*browse:0)+.064f*browse*sin1(5.1f*T+phase);
+  V shoulder=pos(len*.73f,0,back+.045f);
+  V head=pos(len*.78f+neck*sin1(bend),glance,back+neck*cos1(bend));
+  rod(shoulder,head,.16f*k,.102f*k,stag?fur*.74f:fur,7);
+  if(deer||horse)rod(shoulder+axisX*.104f,head+axisX*(.083f-.04f*graze),k*.083f,k*.05f,cream,5);
+  bonds::band(shoulder,head,k*(deer||horse?.184f:bison||bear?.346f:.21f),k,.64f);
+  V muzzle=head+axisY*(glance*.78f)+axisX*(.186f-.086f*graze)+axisZ*(-.081f-.133f*graze);
+  oval(head,{bison?.235f:.16f,bison?.178f:.118f,bison?.256f:.16f},bison?dark:fur,n);
+  rod(head,muzzle,.112f*k,.072f*k,fur,7);
+  oval(muzzle+axisX*.043f,{.068f,.075f,.049f},black,6);
+  for(int j=-1;j<=1;j+=2){
+   float flick=sm(.82f,1,sin1(2.3f*T+phase+1.2f*j))*.061f;
+   V ear=head+axisY*(j*(.192f+flick))+axisX*(-.144f+.51f*glance*j)+axisZ*((hare?.41f:.198f)-flick);
+   rod(head+axisY*(j*.057f)+axisZ*.073f,ear,.071f*k,.006f*k,fur,6);
+   V eye=head+axisY*(j*.11f)+axisZ*.029f+axisX*.065f;
+   oval(eye,{.031f,.017f,.028f},black,6);
+   if(detail>.5f)oval(eye+axisY*(j*.014f)+axisZ*.011f,{.009f,.007f,.008f},cream,4);
+   if(stag){
+    V root=head+axisZ*.093f+axisY*(j*.053f);
+    V base=root+axisX*(-.101f)+axisY*(j*.139f)+axisZ*.22f;
+    V tip=base+axisX*(-.122f)+axisY*(j*.137f)+axisZ*.243f;
+    V horn=rgb(silver?0x47ffed:0x694427);
+    if(silver){
+     tip=tip+axisZ*.2f+axisY*(.12f*j);
+     winter::jewel(tip,k*(.047f+.012f*cos1(T*4)),0x9afffb);
+     for(int i=0;i<6;i++){
+      float a=i*TAU/6+T*.65f;
+      winter::jewel(tip+axisX*(.17f*cos1(a))+axisY*(.15f*sin1(a))+axisZ*(.12f*sin1(2*a)),.018f*k,0xb2fffa);
+     }
     }
+    rod(root,base,.032f*k,.022f*k,horn,5);
+    rod(base,tip,.026f*k,.015f*k,horn,5);
+    for(int t=0;t<3;t++){
+     V start=mix(base,tip,t*.47f);
+     rod(start,start+axisX*(.128f-.025f*t)+axisZ*(.109f+.051f*t),.019f*k,.002f*k,horn*1.45f,4);
+    }
+    rod(tip,tip-axisX*.058f+axisZ*.158f,.014f*k,0,cream,4);
    }
-   rod(root,base,.032f*k,.022f*k,horn,5);
-   rod(base,tip,.026f*k,.015f*k,horn,5);
-   for(int t=0;t<3;t++){
-    V start=mix(base,tip,t*.47f);
-    rod(start,start+axisX*(.128f-.025f*t)+axisZ*(.109f+.051f*t),.019f*k,.002f*k,horn*1.45f,4);
+   if(bison||sheep||boar){
+    V a=head+axisY*(j*.139f);
+    rod(a,a+axisZ*.24f+axisY*(.16f*j),.063f*k,0,cream,6);
    }
-   rod(tip,tip-axisX*.058f+axisZ*.158f,.014f*k,0,cream,4);
-  }
-  if(bison||sheep||boar){
-   V a=head+axisY*(j*.139f);
-   rod(a,a+axisZ*.24f+axisY*(.16f*j),.063f*k,0,cream,6);
   }
  }
  V end=pos(-len,0,back+.08f);

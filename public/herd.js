@@ -14,7 +14,8 @@ const animalMotion=(()=>{
  const side=29,area=side*side,mid=area>>1
  const queue=new Int16Array(area),prev=new Int16Array(area)
  let searches=0
- function begin(){searches=3}
+ let touch
+ function begin(brush){searches=3;touch=brush}
  function clear(x,y,u,v,free){
   const dx=u-x,dy=v-y,n=Math.ceil(Math.hypot(dx,dy)/.42)
   for(let i=1;i<=n;i++)if(!free(x+dx*i/n,y+dy*i/n))return false
@@ -45,7 +46,7 @@ const animalMotion=(()=>{
   return {points,x,y}
  }
  function navigate(p,now,free,dx,dy,r,left){
-  if(p.group||p.mode==='rest'||p.mode==='yield')return null
+  if(p.group||p.mode==='rest')return null
   let path=p.route
   if(path&&Math.hypot(path.x-p.gx,path.y-p.gy)>4){p.route=path=null;p.planAt=now}
   if(now>=p.planAt){
@@ -79,7 +80,7 @@ const animalMotion=(()=>{
   p.air=p.type===10||p.type===11||p.type>=21&&p.type<=23||p.type>=79&&p.type<=86||p.type>=126&&p.type<=131
   p.aquatic=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type===77
   p.bypass=null;p.route=null;p.planAt=now;p.yawRate=p.weave=0;p.attention='rest'
-  p.keep=keep
+  p.stopRange=keep
   p.comfort=keep+(p.group?2.2+extra:1.1+.92*p.temper+extra)
   p.engage=p.comfort+(p.group?3.7+3*p.curiosity:1.75+1.12*p.curiosity)
   p.amble=(.65+.7*p.temper)*(p.dog?1.21:p.cat?.76:1)
@@ -89,7 +90,7 @@ const animalMotion=(()=>{
   p.gx=p.x;p.gy=p.y;p.aim=p.a;p.mode='rest'
   p.eyes=now+.13+.54*sample(p);p.wait=now+1.2+5.1*sample(p)
   p.graze=p.glance=0;p.idle=now-sample(p)*1.7
-  p.dodge=0;p.whistle=null
+  p.whistle=null
  }
  function rest(p,now){
   p.mode='rest';p.gx=p.x;p.gy=p.y
@@ -123,12 +124,12 @@ const animalMotion=(()=>{
     }
    }else{
     p.mode='come';p.gx=call.x;p.gy=call.y
-    p.stop=Math.min(7.5,p.keep+.6+sample(p)*.9)
+    p.stop=Math.min(7.5,p.stopRange+.6+sample(p)*.9)
    }
-   p.eyes=now+.12+.42*sample(p);p.dodge=0
+   p.eyes=now+.12+.42*sample(p)
    return
   }
-  if(now<p.eyes||now<p.dodge)return
+  if(now<p.eyes)return
   p.eyes=now+(pack?.26:.18)+sample(p)*(pack?.59:.24)
   if(p.mode==='called'||p.mode==='come'){
    if(call&&Math.hypot(call.x-x,call.y-y)<6)return
@@ -150,16 +151,16 @@ const animalMotion=(()=>{
   if(p.mode!=='rest'||now<p.wait||call)return
   p.wait=now+2+5*sample(p)
   if(sample(p)<.26){
-   // Pause to look around or watch the player without circling them.
+   // Only the head rig reacts to a nearby walker.
    p.attention='watch';p.idle=now
-   p.aim=sample(p)<.6?Math.atan2(y-p.y,x-p.x):p.a+sample(p)*1.8-.9
+   p.aim=p.a+sample(p)*1.8-.9
    return
   }
   // Investigate a patch anchored to the animal's own location.
   for(let j=0;j<5;j++){
    const a=p.a+(sample(p)-.5)*4.7,r=.8+sample(p)*(pack?2.3:2.8)
-   const u=p.x+Math.cos(a)*r,v=p.y+Math.sin(a)*r,range=Math.hypot(u-x,v-y)
-   if(range<p.keep+.8||range>p.engage-.3||!free(u,v))continue
+   const u=p.x+Math.cos(a)*r,v=p.y+Math.sin(a)*r
+   if(!free(u,v))continue
    p.gx=u;p.gy=v;p.mode='browse';p.planAt=now;break
   }
  }
@@ -167,42 +168,30 @@ const animalMotion=(()=>{
   if(!dt)return 0
   const rx=p.x-x,ry=p.y-y,d=Math.sqrt(rx*rx+ry*ry)
   plan(p,now,x,y,d,call,free)
-  // Yield to an approaching player with one committed sidestep. Pick a
-  // world point only once so backing up cannot spin the animal in place.
-  if(d<p.keep+.68&&now>=p.dodge&&p.mode!=='called'){
-   const a=Math.atan2(ry,rx),side=p.temper>.5?1:-1
-   for(const lateral of [side,-side,0]){
-    const u=p.x+1.6*Math.cos(a)-lateral*2.1*Math.sin(a)
-    const v=p.y+1.6*Math.sin(a)+lateral*2.1*Math.cos(a)
-    if(free(u,v)){
-     p.gx=u;p.gy=v;p.mode='yield';p.dodge=now+1.03;p.eyes=p.dodge;break
-    }
-   }
-  }
   const returning=p.mode==='follow'||p.mode==='come'
   const dx=p.gx-p.x,dy=p.gy-p.y,r=Math.sqrt(dx*dx+dy*dy)
   let left=r-(returning?p.stop:0)
   if(p.bypass&&(p.mode!=='called'||p.stuck>.09||Math.hypot(p.bypass[0]-p.x,p.bypass[1]-p.y)<1.4))p.bypass=null
   const via=p.bypass||navigate(p,now,free,dx,dy,r,left)
   if(via)left=Math.hypot(via[0]-p.x,via[1]-p.y)+(p.group?5:.35)
-  if(p.mode!=='rest'&&(left<.14||returning&&d<=p.keep+.8)){
+  if(p.mode!=='rest'&&(left<.14||returning&&d<=p.stopRange+.8)){
    const look=p.mode==='come'||p.mode==='called'
    rest(p,now)
    if(look)p.aim=Math.atan2(y-p.y,x-p.x)
   }
-  const idle=p.mode==='rest',urgent=p.mode==='yield',whistled=p.mode==='called'||p.mode==='come'
+  const idle=p.mode==='rest',whistled=p.mode==='called'||p.mode==='come'
   const face=idle?p.aim:via?Math.atan2(via[1]-p.y,via[0]-p.x):Math.atan2(dy,dx)+p.weave
   const delta=turn(face-p.a)
-  const turnLimit=urgent?8:idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
+  const turnLimit=idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
   const angular=Math.max(-turnLimit,Math.min(turnLimit,delta*(idle?3.6:7.8)))
-  const change=(urgent?55:idle?7.4:24)*dt
+  const change=(idle?7.4:24)*dt
   p.yawRate+=Math.max(-change,Math.min(change,angular-p.yawRate))
   p.a=turn(p.a+p.yawRate*dt)
-  const speed=idle||p.mode==='called'&&now<p.response?0:urgent?6.8:whistled?10.6+p.temper*1.2:p.mode==='browse'?p.amble:
+  const speed=idle||p.mode==='called'&&now<p.response?0:whistled?10.6+p.temper*1.2:p.mode==='browse'?p.amble:
    p.trot+(p.run-p.trot)*Math.min(1,Math.max(0,(left-1.4)/3.4))
   const brake=Math.sqrt(2*10*Math.max(0,left))
   const desired=Math.min(speed,brake,via&&!p.group?3.3:Infinity)*Math.max(0,1-Math.abs(delta)*.61)
-  p.pace+=Math.max(-14*dt,Math.min((urgent?16:9+p.temper*3)*dt,desired-p.pace))
+  p.pace+=Math.max(-14*dt,Math.min((9+p.temper*3)*dt,desired-p.pace))
   const stride=Math.min(p.pace*dt,idle?dt*1.1:Math.max(0,left))
   let walked=0
   if(stride>.00001){
@@ -243,10 +232,12 @@ const animalMotion=(()=>{
  // On slower frames use multiple short steering steps to turn and brake,
  // without letting a stutter push a fast animal through the next wall.
  function advance(p,now,x,y,dt,call,free){
-  if(dt<=.05)return move(p,now,x,y,dt,call,free)
+  if(!dt)return 0
   const count=Math.ceil(dt/.048),sub=dt/count
   let distance=0
   for(let i=count-1;i>=0;i--)distance+=move(p,now-i*sub,x,y,sub,call,free)
+  // Apply actual contact once per frame, never once per steering substep.
+  if(touch&&!p.air&&!p.aquatic&&Math.abs(p.x-x)<2&&Math.abs(p.y-y)<2)touch(p,free)
   return distance
  }
  function animate(p,dt,walked,far){
@@ -347,14 +338,6 @@ const herd=(()=>{
     if(free(p.x+ax*k,p.y+ay*k)){p.x+=ax*k;p.y+=ay*k}
    }
    const rx=p.x-x,ry=p.y-y
-   if(rx*rx+ry*ry<p.keep*p.keep){
-    const a=Math.atan2(ry,rx)
-    for(let j=0;j<12;j++){
-     const b=a+(j%2?1:-1)*Math.ceil(j/2)*.52
-     const tx=x+Math.cos(b)*p.keep,ty=y+Math.sin(b)*p.keep
-     if(free(tx,ty)){p.x=tx;p.y=ty;break}
-    }
-   }
    const cell=bucket(Math.floor(p.x/1.7),Math.floor(p.y/1.7))
    p.next=grid[cell]
    if(!p.next)used[usedCount++]=cell

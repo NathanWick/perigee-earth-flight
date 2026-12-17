@@ -1,0 +1,97 @@
+// One contact shape for pets, followers and wildlife. Only the portion of
+// a real footstep entering the animal's torso can produce displacement.
+// No residual velocity, separation spring, goal change or camera input.
+namespace encounter {
+float dx,dy,elapsed;
+bool walking;
+void begin(){
+ static float x,y,time;static bool foot;
+ elapsed=T-time;dx=X-x;dy=Y-y;
+ bool ground=params[128]&&h<2.25f;
+ walking=ground&&foot&&elapsed>0&&elapsed<=.35f&&(dx||dy)&&
+         dx*dx+dy*dy<=sq(elapsed*12+.025f);
+ x=X;y=Y;time=T;foot=ground;
+}
+// Horizontal capsule with a short spine and rounded ends. Return the
+// planar offset and distance, so the foot cycle can absorb a small step.
+V contact(float x,float y,float a,float k,float px,float py,float ux,float uy,float dt){
+ float f=cos1(a),g=sin1(a),length=mn(.78f,.34f*k),radius=mn(.79f,.21f+.265f*k);
+ float along=mx(-length,mn(length,(px-x)*f+(py-y)*g));
+ float nx=x+along*f-px,ny=y+along*g-py;
+ float d2=nx*nx+ny*ny;
+ if(d2>=radius*radius)return {};
+ float d=root(d2);
+ if(d<.0001f)return {};
+ float inward=(nx*ux+ny*uy)/d;
+ if(inward<=0)return {};
+ float n=mn(mn(.12f,dt*2.5f),mn(inward*.74f,radius-d));
+ return {nx*n/d,ny*n/d,n};
+}
+API(brush) int brush(float x,float y,float a,float k,float px,float py,float ux,float uy,float dt){
+ V n=contact(x,y,a,k,px,py,ux,uy,dt);
+ if(n.z<=0)return 0;
+ params[235]=n.x;params[236]=n.y;return 1;
+}
+U identity(U id){
+ if(!bonds::active)return id;
+ U owner=bonds::identity(bonds::active);
+ if(owner)return owner;
+ return 0x866ac000u+U((reinterpret_cast<__UINTPTR_TYPE__>(bonds::active)-reinterpret_cast<__UINTPTR_TYPE__>(bonds::pets))/64);
+}
+// Visual attention is independent of path planning and its random stream.
+// The head occasionally follows a passing walker, then resumes feeding.
+struct Look{U id;float t,angle,weight;};
+Look looks[512];
+Look gaze(float x,float y,float a,U id){
+ if(sq(x-X)+sq(y-Y)>49)return {};
+ U key=identity(id);
+ float dist2=36,dx=0,dy=0;
+ auto notice=[&](float u,float v,float z){
+  float d=sq(u-x)+sq(v-y);
+  if(d>=dist2||ab(origin.z-z)>2.1f)return;
+  int samples=int(root(d)*1.5f);
+  for(int j=1;j<samples;j++){
+   float t=float(j)/samples;
+   if(modified(fl(mix(x,u,t)),fl(mix(y,v,t))))return;
+  }
+  dist2=d;dx=u-x;dy=v-y;
+ };
+ if(params[128])notice(X,Y,Z-h);
+ for(int j=0;j<int(params[25])&&j<11;j++){
+  float *p=params+26+j*6;
+  if(p[5]&&sq(X+p[0]-x)+sq(Y+p[1]-y)<dist2)
+   notice(X+p[0],Y+p[1],elevation(X+p[0],Y+p[1])+p[2]);
+ }
+ float angle=angleOf(dy,dx)-a;
+ angle-=TAU*fl(.5f+angle/TAU);
+ float pulse=sin1(T*(.92f+.62f*rand1(key+17))+TAU*rand1(key));
+ float interest=sm(-.17f,.55f,pulse)*sm(36,6,dist2)*sm(.01f,.21f,dist2)*sm(3.03f,2.22f,ab(angle));
+ float target=interest*mx(-1.05f,mn(1.05f,angle));
+ U index=hash(key)&511,slot=index;
+ for(U j=0;j<4;j++){
+  U i=(index+j)&511;
+  if(looks[i].id==key){slot=i;break;}
+  if(looks[i].t<looks[slot].t)slot=i;
+ }
+ auto &m=looks[slot];float dt=T-m.t;
+ if(m.id!=key||dt<0||dt>.45f)m={key,T,0,0};
+ else{
+  float rate=mn(1,dt*5.4f);
+  m.angle+=mx(-dt*2.7f,mn(dt*2.7f,(target-m.angle)*rate));
+  m.weight+=rate*(interest-m.weight);m.t=T;
+ }
+ return m;
+}
+// Only affect neck, collar, ears, antlers and muzzle. Restore the torso
+// coordinate system before generating any legs, tail or body markings.
+struct Neck{
+ V p=origin,x=axisX,y=axisY;
+ Neck(float pivot,float yaw){
+  if(!yaw)return;
+  float c=cos1(yaw),s=sin1(yaw);
+  axisX=x*c+y*s;axisY=y*c-x*s;
+  origin=p+(x-axisX)*pivot;
+ }
+ ~Neck(){origin=p;axisX=x;axisY=y;}
+};
+}

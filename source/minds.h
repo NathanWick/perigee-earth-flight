@@ -43,6 +43,7 @@ Index data[2];int bank=0;
 int activity[13],decisions;
 float last=-10;
 void begin(){
+ encounter::begin();
  bank=1-bank;
  auto &out=data[bank];out.n=decisions=0;
  memset(out.head,0,sizeof out.head);memset(activity,0,sizeof activity);
@@ -71,28 +72,14 @@ bool openLine(float x,float y,float u,float v,float d){
  return true;
 }
 struct Sense{
- float threat=0,tx=0,ty=0,watch=0,look=0;
+ float threat=0,tx=0,ty=0;
  float spaceX=0,spaceY=0,avgX=0,avgY=0,flowX=0,flowY=0,friends=0;
  float rally=0,alarmX=0,alarmY=0;
  const Peer* prey=nullptr;
 };
 Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
  Sense s;
- float nerve=rand1(o.id+79),skittish=(t==0||t==1||t==6||t==15)?.98f:.68f;
- bool bold=all[t].home==lives::lodge||t==26||hunting(t);
- auto notice=[&](float x,float y,float speed){
-  float u=x-o.x,v=y-o.y,d=dist(u,v);
-  float start=(bold?1.4f:3.7f*skittish)+nerve+(young?1:0)+mn(6,speed*.71f);
-  if(d>start+5||!openLine(o.x,o.y,x,y,d))return;
-  float force=sm(start+.25f,.42f*start,d);
-  if(force>s.threat){s.threat=force;s.tx=x;s.ty=y;}
-  float interest=sm(start+5,start,d);
-  if(interest>s.watch){s.watch=interest;s.look=angleOf(v,u);}
- };
- if(params[128])notice(X,Y,params[129]);
- for(int j=0;j<int(params[25])&&j<11;j++){
-  float *p=params+26+j*6;if(p[5]>0)notice(X+p[0],Y+p[1],p[4]);
- }
+ // A walker is a visual cue, never an alarm or a steering target.
  auto &idx=data[1-bank];
  int col=int(fl(o.x/9)),row=int(fl(o.y/9)),span=close||hunting(t)?2:1;
  float best=325;
@@ -194,10 +181,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   o.quarry=p.id;
   float lead=rush?mn(.58f,d*.09f):.24f;
   goal(rush?Chase:Stalk,p.x+lead*p.dx,p.y+lead*p.dy,rush?run:stroll*.87f,.45f);
- }else if(s.watch>.04f&&o.action!=Watch&&T>=o.safe&&o.stamina>.34f&&!water){
-  o.look=s.look;o.safe=T+4+bold*4;stop(Watch,.63f+1.34f*bold);
  }else if(o.action==Watch&&waiting){
-  if(s.watch>.03f)o.look=s.look;
  }else if(s.friends&&dist(s.avgX,s.avgY)>(young?3.2f:7.7f)+k){
   goal(Regroup,o.x+.78f*s.avgX+s.flowX,o.y+.78f*s.avgY+s.flowY,stroll*1.86f,1.3f);
  }else if(sep>.53f&&o.action!=Regroup){
@@ -327,6 +311,15 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
     o.speed=0;o.stuck+=step;o.next=T;break;
    }
    o.x=u;o.y=v;travel+=stride;d=mx(0,d-stride);
+  }
+  if(!water&&!wing&&encounter::walking&&ab(o.x-X)<2&&ab(o.y-Y)<2){
+   V n=encounter::contact(o.x,o.y,o.yaw,k,X,Y,encounter::dx,encounter::dy,encounter::elapsed);
+   if(n.z>0){
+    float ground=terrainZ(o.x,o.y),u=o.x+n.x,v=o.y+n.y;
+    if(ab(ground-(Z-h))<.62f&&legal(t,u,v,ground,n.z,w,true)){
+     o.x=u;o.y=v;travel+=n.z;
+    }
+   }
   }
   o.stamp=T;
   float locomotion=sm(.035f,mx(.19f,.84f*k),travel/step);

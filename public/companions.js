@@ -39,7 +39,7 @@ const companions=(()=>{
  }
  let recallUntil=-1,rally=null
  const stepGrid=new Map()
- const clearance=p=>Math.min(6,Math.max(2.65,1.9+1.22*p.scale,p.type===1?4.7:0))
+ const arrivalRange=p=>Math.min(3.5,1.32+.83*p.scale)
  const gap=(a,b)=>Math.min(3.2,1.03+.49*(a.scale+b.scale))
  function call(){
   delete s.tracking
@@ -49,7 +49,7 @@ const companions=(()=>{
   openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
  }
  function follow(p,i,x,y,q,dt,reset){
-  const keep=clearance(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
+  const keep=arrivalRange(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
   const side=i%2?1:-1
   const floor=Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y)
   const free=(u,w)=>{
@@ -62,7 +62,7 @@ const companions=(()=>{
   if(arrival){
    // Once on arrival, distribute behind the landing point. Thereafter the
    // animal owns its world position and turns toward its own destination.
-   const r=keep+1.41+spread*.7
+   const r=keep+2.35+spread*.7
    const a=q.yaw+Math.PI+side*(.53+((i>>1)%4)*.63)+Math.floor(i/8)*2.4
    for(let j=0;j<20;j++){
     const b=a+(j%2?1:-1)*Math.ceil(j/2)*.39
@@ -78,8 +78,7 @@ const companions=(()=>{
   const prevX=p.x,prevY=p.y
   animalMotion.move(p,q.time,x,y,dt,call,free)
   if(dt||arrival){
-   // Every occupant stays in its bucket. Resolve the final step as well as
-   // the steering goal so a reversal cannot carry the camera into an elk.
+   // Only resolve pet-to-pet overlaps. A walker is never a grid obstacle.
    const bx=Math.floor(p.x/4),by=Math.floor(p.y/4)
    const neighbours=[]
    for(let u=bx-1;u<=bx+1;u++)for(let w=by-1;w<=by+1;w++){
@@ -94,17 +93,13 @@ const companions=(()=>{
      const k=(limit-d+.015)/(d||1),u=p.x+(d?a*k:side*limit),w=p.y+b*k
      if(free(u,w)){p.x=u;p.y=w;dirty=true}
     }
-    const a=Math.atan2(p.x-x,p.y-y)
-    if(Math.hypot(p.x-x,p.y-y)<keep){
-     p.x=x+Math.sin(a)*keep;p.y=y+Math.cos(a)*keep;dirty=true
-    }
     if(!dirty)break
    }
    // A wall can pin one companion between two others. Search outward from
    // its last step and accept the nearest open arc instead of the player.
-   const valid=(u,w)=>Math.hypot(u-x,w-y)>=keep-.001&&free(u,w)&&
+   const valid=(u,w)=>free(u,w)&&
     neighbours.every(o=>Math.hypot(u-o.x,w-o.y)>=.86*gap(p,o))
-   if(!valid(p.x,p.y)){
+   if(arrival&&!valid(p.x,p.y)){
     search:for(let r=.18;r<=8;r+=.24)for(let k=0;k<16;k++){
      const a=k*Math.PI/8+seed,u=p.x+r*Math.cos(a),w=p.y+r*Math.sin(a)
      if(valid(u,w)){p.x=u;p.y=w;break search}
@@ -132,7 +127,7 @@ const companions=(()=>{
   return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p),p.x,p.y,p.a,p.motion])
  }
  function prepare(p,config,nearby){
-  labels=[];stepGrid.clear();animalMotion.begin()
+  labels=[];stepGrid.clear()
   const [x,y]=alpine.local(p)
   function push(r,owner){
    const j=labels.length*16
@@ -149,6 +144,17 @@ const companions=(()=>{
   const recovering=crossed||previous?.player===s&&!!previous.crossed&&jump>=1
   if(reset)recallUntil=-1
   const dt=reset?0:Math.max(0,Math.min(.35,s.time-previous.time))
+  // No reaction to mouse movement, speed input, jumping or fast travel.
+  const elapsed=reset?0:s.time-previous.time
+  const contact=s.walk&&p.h<2.25&&elapsed>0&&elapsed<=.35&&jump>0&&jump<=elapsed*12+.025
+  const dx=contact?x-previous.x:0,dy=contact?y-previous.y:0
+  animalMotion.begin(contact?(r,free)=>{
+   if(!mesh.brush(r.x,r.y,r.a,r.scale,x,y,dx,dy,elapsed))return
+   const u=r.x+config[235],v=r.y+config[236],floor=config[21]
+   if(Math.abs(mesh.footing(r.x,r.y,floor+1.05)-floor)>.62||!free(u,v))return
+   if(mesh.petTrunk(u,v,Math.min(.49,r.scale*.28)))return
+   r.x=u;r.y=v
+  }:null)
   previous=s.walk?{player:s,x,y,time:s.time,crossed:recovering}:null
   records.forEach((r,i)=>{
    if(s.walk)follow(r,i,x,y,s,dt,reset)
@@ -215,7 +221,7 @@ const companions=(()=>{
   $('herdMatch').setAttribute('aria-pressed',String(!!pet&&herd.kind===pet.type))
   $('herdHelp').textContent=(herd.count?herd.count+' · '+(herd.kind<0?'Mixed wildlife':species[herd.kind]):'Herd off')+'  /  '+records.length+(records.length===1?' personal pet':' personal pets')
   if(!pet)return
-  const activity=pet.route?'Finding a way around':pet.mode==='rest'?pet.attention==='inspect'?(pet.dog?'Sniffing':pet.cat?'Investigating':'Foraging'):pet.attention==='watch'?'Watching':'Resting':({follow:'Catching up',browse:'Exploring',come:'Answering your call',yield:'Making room'})[pet.mode]
+  const activity=pet.route?'Finding a way around':pet.mode==='rest'?pet.attention==='inspect'?(pet.dog?'Sniffing':pet.cat?'Investigating':'Foraging'):pet.attention==='watch'?'Watching':'Resting':({follow:'Catching up',browse:'Exploring',come:'Answering your call'})[pet.mode]
   $('petKind').textContent=species[pet.type]+(activity?' · '+activity:'')
   $('petName').value=pet.name
   for(const [j,b] of [...$('bands').children].entries())b.setAttribute('aria-pressed',String(j===pet.color))

@@ -55,9 +55,11 @@ After building, run node source/test-crew.mjs to exercise the production Worker 
 
 ## Wildlife and companions
 
-Use Q to travel to an animal's habitat and watch the activity label. Walk slowly toward deer, then run closer and back away. Try Sungrass Plains after dark for lions and zebras. K shows a selected companion's current activity. R calls pets to the place where you whistled. F8 pauses the game and shows a breakdown of the last simulated neighbourhood.
+Use Q to travel to an animal's habitat and watch the activity label. Walk beside a deer and watch for a glance. Walk into its flank to give it a gentle nudge. Try Sungrass Plains after dark for lions and zebras. K shows a selected companion's current activity. R calls pets to the place where you whistled. F8 pauses the game and shows a breakdown of the last simulated neighbourhood.
 
-The territory clock in source/nature.h supplies an initial location and a broad feeding area. Local animals choose actions in source/minds.h from nearby players, weather, neighbours, predators, food, home distance and stamina. A spatial index holds the last completed frame. Decisions run less often than movement. An animal outside local simulation for more than three game seconds rejoins its territory routine. These decisions are procedural and local to each browser. Only deer and elk use the existing fitted hoof cycle up close.
+The territory clock in source/nature.h supplies an initial location and a broad feeding area. Local animals choose actions in source/minds.h from weather, neighbours, predators, food, home distance and stamina. A spatial index holds the last completed frame. Decisions run less often than movement. An animal outside local simulation for more than three game seconds rejoins its territory routine. These decisions are procedural and local to each browser. Only deer and elk use the existing fitted hoof cycle up close.
+
+Nearby players influence the neck pose separately from navigation. A local step into a ground animal can displace it only during inward contact. The shared capsule solver in source/encounters.h is used by both wildlife and companions. Stepping away or turning in place never creates a push. Pets still catch up over longer distances.
 
 Personal pets use a bounded search around blocked paths. Temporary followers steer around neighbours and use a wider approach when recalled. Their routes and attention are transient. Existing owner, species, names, collars and herd preferences retain their save formats.
 
@@ -66,6 +68,7 @@ Run from the project root with Zig 0.13, Node and Python with Pillow installed. 
 ```sh
 sh source/forge.sh
 node source/test-decisions.mjs
+node source/test-contact.mjs
 node source/test-routing.mjs
 node source/test-autonomy.mjs
 node source/test-pets.mjs
