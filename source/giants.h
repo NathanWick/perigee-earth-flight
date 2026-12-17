@@ -3,6 +3,8 @@
 namespace summits {
 constexpr int limit=12;
 float bodies[limit][16],shots[28][16],kit[11][5];
+float ridges[limit][25][4];
+API(ridgeData) float* ridgeData(){return ridges[0][0];}
 int start[limit],stop[limit],gem[limit],endGem[limit],last;
 API(giantBuffer) float* bodyData(){return bodies[0];}
 API(stoneBuffer) float* shotData(){return shots[0];}
@@ -85,7 +87,7 @@ void colossus(float *q,int id){
  float fall=sm(0,5.3f,death),sink=fall*1130;
  k=q[3];float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
  low=d>4100||params[144]==2;
- if(d>7550||death>=6.7f||!visible({x,y,z+450*k},(rock?790:1460)*k))return;
+ if(d>7550||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
  space({x,y,z-sink*k},q[4],k,d);
  fade=mn(.96f,fog(d)*.40f)+.65f*sm(4900,7550,d);fade=sat(fade);
  float pulse=.5f+.5f*sin1(t*2.5f),bob=q[10],lean=q[11];
@@ -93,11 +95,16 @@ void colossus(float *q,int id){
  V glow=rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
  start[id]=count;
  for(int i=-1;i<=1;i+=2){
-  V knee=pos(81+i*29,i*126,206),ankle=pos(-i*34,i*157,28);
+  float stride=sin1(q[12])*i*q[13],lift=mx(0,i*cos1(q[12]))*71*q[13],foot=q[i<0?14:15]+lift;
+  V knee=pos(81+i*29+stride*63,i*126,206+foot*.48f),ankle=pos(94*stride,i*151,24+foot);
   beam(pos(-25,93*i,421),knee,128,96,primary,9);
   beam(knee,ankle,100,74,dark,8);stone(knee,111,102,134,primary,8);
   stone(ankle,155,103,102,dark,7);
-  beam(ankle,ankle-axisZ*197,87,100,dark);
+  beam(ankle,ankle-axisZ*26,87,100,dark);
+  for(int j=0;j<4;j++){
+   V p=mix(ankle,knee,.21f+j*.197f);
+   stone(p+axisX*48,62,84,32,j%2?primary:dark,6);
+  }
   for(int j=-1;j<=1;j++)beam(ankle+axisY*(41*j)+axisX*87,ankle+axisY*(50*j)+axisX*195-axisZ*41,30,0,rock?slate:sand);
  }
  V belly=pos(-9,0,457+bob*.4f),chest=pos(lean,0,620+bob);
@@ -124,28 +131,9 @@ void colossus(float *q,int id){
    }
   }
  }else{
-  V back=pos(-104,0,419);
-  for(int j=1;j<=17;j++){
-   float f=j/17.f;
-   V l=pos(-104-1130*f,294*f*sin1(t*.83f-2*f),57+362*sq(1-f)+67*f*f);
-   beam(back,l,132*(1-f)+9,132*(1-f),dark,8);
-   if(j<15)spire(l,l-axisX*37+axisZ*(208*(1-f)),42*(1-f),glow);
-   back=l;
-  }
-  for(int j=0;j<9;j++){
-   V p=pos(-146+sq(j-4.f)*3,0,444+j*51+bob);
-   float r=88+98*sin1(j*.39f);
-   V tip=p-axisX*r+axisZ*(r*.84f);
-   beam(p,tip,59,0,deep,6);
-   spire(mix(p,tip,.41f),tip+axisZ*14,31,glow);
-   for(int a=-1;a<=1;a+=2){
-    V v=p+axisY*(97*a);
-    beam(v,v-axisX*(r*.82f)+axisY*(a*75)+axisZ*(r*.5f),40,0,teal);
-   }
-  }
   for(int j=0;j<7;j++)stone(pos(133+lean*.36f,0,402+j*47+bob),51,117-j*3,47,teal*(1.3f-.07f*j));
  }
- arm(1,rock,wind,t,primary,dark);arm(-1,rock,wind,t,primary,dark);
+ arm(1,rock,wind,t+q[12],primary,dark);arm(-1,rock,wind,t,primary,dark);
  // Massive jaw, tusks, ridged brow and luminous recessed eyes.
  V neck=pos(lean,0,775+bob),head=pos(lean+(rock?23:79),0,853+bob);
  beam(chest,head,rock?154:139,94,dark,9);
@@ -164,6 +152,32 @@ void colossus(float *q,int id){
   }
  }
  crown(head+axisZ*164,id,death<0);
+ // Each row has a level central foothold, sloping armor either
+ // side and bright seams outlining the climbable dorsal plates.
+ for(int j=1;j<=24;j++){
+  float *r=ridges[id][j-1],*s=ridges[id][j];
+  V a=pos(r[0],r[1],r[2]),b=pos(s[0],s[1],s[2]);
+  float w=r[3],v=s[3];
+  V col=primary*(.89f+.08f*sin1(j*57.2f));
+  beam(a-axisZ*w,b-axisZ*v,w*1.06f,v*1.06f,dark,9);
+  for(int side=-1;side<=1;side+=2){
+   V l=a+axisY*(w*side*.47f),m=b+axisY*(v*side*.47f);
+   V u=a+axisY*(w*side)-axisZ*(w*.62f),z=b+axisY*(v*side)-axisZ*(v*.62f);
+   surface(a,b,l,col);surface(l,b,m,col);
+   surface(l,m,u,col*.85f);surface(u,m,z,col*.85f);
+   if(!low){
+    V p=mix(l,u,.47f);
+    beam(p,p+axisY*(w*side*.35f)+axisZ*(w*.58f)-axisX*(.33f*w),w*.27f,.4f,rock?slate:deep,6);
+    int first=count;
+    beam(l,m,.29f,.32f,glow,4);shine(first);
+   }
+  }
+  if(!low)for(int n=1;n<6;n++){
+   float f=n/6.f; V p=mix(a,b,f)+axisZ*.035f;
+   float span=mix(w,v,f)*.44f;
+   beam(p-axisY*span,p+axisY*span,.069f,.063f,dark,4);
+  }
+ }
  stop[id]=count;
  if(death>=0&&death<6.7f){
   for(int i=0;i<92;i++){
@@ -178,6 +192,21 @@ void colossus(float *q,int id){
 void projectile(float *q){
  V p={q[0],q[1],q[2]},landing={q[3],q[4],q[5]};
  float t=q[6],a=q[7],r=q[8];
+ if(q[10]>0){
+  k=1;space(p,0,1,0);fade=.02f;
+  V last=p;int first=count;
+  int n=low?16:30;
+  for(int j=1;j<=n;j++){
+   float u=float(j)/n,e=u*(1-u)*175;
+   V point=mix(p,landing,u)+V{sin1(j*41+a),sin1(a+j*53),cos1(a+j*99)}*e;
+   V bright=q[10]==2?rgb(0xe4ffff):rgb(0x87cbff);
+   float power=q[10]==2?5:.59f;
+   beam(last,point,power,power,bright,5);
+   if(q[10]==2&&j%4==0)beam(point,point+V{62*sin1(a+j),-39,-67},2,.12f,rgb(0x4dceff));
+   last=point;
+  }
+  shine(first);return;
+ }
  if(t<0)return;
  float dist=root(sq(X-p.x)+sq(Y-p.y));
  k=1;low=dist>1200;
@@ -190,7 +219,7 @@ void projectile(float *q){
    spire(u,u+axisZ*6,1.42f,rgb(0xff7739));
   }
   // Mark the fixed impact area in the actual ground plane.
-  if(sq(X-landing.x)+sq(Y-landing.y)<22500){
+  if(!q[11]&&sq(X-landing.x)+sq(Y-landing.y)<22500){
    V prev;
    for(int i=0;i<=44;i++){
     V v=landing+V{r*cos1(TAU*i/44),r*sin1(TAU*i/44),0};

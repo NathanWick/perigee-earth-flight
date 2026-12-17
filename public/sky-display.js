@@ -82,6 +82,7 @@ const starChart=(()=>{
   rate.value=String(skyTime.speed);$('drawFigures').checked=skyTime.figures
   $('skyObserver').textContent=(s.lat/RAD).toFixed(3)+'°, '+(s.lon/RAD).toFixed(3)+'°  ·  '+(s.h/1000).toFixed(1)+' km above '+titleOf(s.body)
   $('skyStatus').textContent=room?'The date and clock speed apply to everyone in your crew. Constellation lines are personal.':!skyTime.available?'Astronomy unavailable. Approximate sky only.':s.body===0?'Earth orbit uses the camera position and UTC. The clock setting applies to your view.':'The real star chart is available in Earth orbit. Other worlds use simulated skies.'
+  $('sunsetHere').hidden=!!s.body||!!s.trip||!skyTime.available
   dialog.showModal()
  }
  const close=()=>{dialog.close();menu(false)}
@@ -90,6 +91,14 @@ const starChart=(()=>{
   close();notify('Sky · '+new Date(ms).toISOString().slice(0,16).replace('T',' ')+' UTC · '+(speed?speed+'×':'Held'))
  }
  $('skyButton').onclick=open;$('cancelSky').onclick=close
+ $('sunsetHere').onclick=()=>{
+  const start=Date.parse(field.value+'Z')
+  if(!Number.isFinite(start))return
+  const at=sunset.next(s,start)
+  if(!at){$('skyStatus').textContent='No sunset here in the next 24 hours. Try a lower latitude or altitude.';return}
+  field.value=new Date(at).toISOString().slice(0,16);rate.value='1'
+  $('skyStatus').textContent='Apply to set the next local sunset at 1×'+(room?' for the whole crew.':'.')+' Fly above 120 m and press F4 to follow it.'
+ }
  $('realTime').onclick=()=>save(Date.now(),1,true)
  $('skySettings').onsubmit=e=>{
   e.preventDefault()

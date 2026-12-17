@@ -90,6 +90,7 @@ const pad=(()=>{
   }else{
    trigger=0
    if(pressed[15]){openPanel('party');return}
+   if(pressed[3]&&s.walk&&typeof giants!=='undefined'&&giants.interact('KeyE'))return
    if(pressed[3]&&s.landed){surfaceMode();ready=false;return}
    if(s.walk){
     if(pressed[0]&&!companions.armed)leap()
@@ -119,6 +120,10 @@ const pad=(()=>{
      }
     }
    }else{
+    if(typeof giants!=='undefined'&&giants.canFly()){
+     if(pressed[10]){giants.fire();return}
+     if(pressed[3]&&!$('cannon').hidden){giants.locate();return}
+    }
     if(pressed[2]){guidance();ready=false;return}
     if(pressed[12]){orbitAssist();ready=false;return}
     if(pressed[13]){handlers.KeyY();ready=false;return}

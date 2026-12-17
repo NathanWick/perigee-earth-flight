@@ -46,6 +46,8 @@ const playMenu=(()=>{
   for(const b of all('[data-act="climb"],[data-act="exit"],[data-act="jumpTo"],[data-act="goHome"]')){
    const src=$(b.dataset.act);b.hidden=src.hidden||src.disabled||!!s.trip
   }
+  $('dropMode').hidden=s.walk||s.trip||!solid(s.body)||s.auto||s.launch||s.homing||s.h<=20000||!(s.free||s.coast)
+  $('dropMode').firstChild.nodeValue=s.coast?'Deorbit':s.fallFast?'Real time':'Fast fall'
   $('padTravel').hidden=!here
   $('menuLand').textContent=$('autoText').textContent
   $('menuExit').textContent=$('exit').firstChild.nodeValue.trim()

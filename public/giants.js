@@ -1,58 +1,130 @@
-// The two Pinecrest silhouettes are landmarks. Farther out, each 6.5 km
-// region has one seeded resident. No spawning relative to the crosshair.
+// Sparse, seeded territories plus optional summons. One timestamp drives
+// movement, climbable surfaces, weapon targeting and multiplayer replay.
 const giants=(()=>{
  const actors=new Map(),rocks=[],flashes=[],layer=document.createElement('div')
  const hp=4,range=600,reach=5900,reload=1.85,windup=1.60
  const names=['Cairn','Vesper'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+ let ridges,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
  let m,c,bodies,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
  layer.id='hunt';layer.hidden=true
  layer.innerHTML='<button id="findGiant">Locate</button><span></span><button id="rifleScope">Scope</button>'
  $('hud').append(layer)
  const status=layer.querySelector('span')
+ const route=document.createElement('button');route.id='tailAction';route.hidden=true;$('hud').append(route)
+ const cannon=document.createElement('button');cannon.id='cannon';cannon.hidden=true;$('hud').append(cannon)
  const alert=document.createElement('div');alert.id='incoming';alert.hidden=true;$('hud').append(alert)
  function attach(mesh,config){
   m=mesh;c=config
+  ridges=new Float32Array(m.memory.buffer,m.ridgeData(),12*25*4)
   bodies=new Float32Array(m.memory.buffer,m.giantBuffer(),12*16)
   stones=new Float32Array(m.memory.buffer,m.stoneBuffer(),28*16)
  }
- function actor(id){
+ function actor(id,spawn){
   if(actors.has(id))return actors.get(id)
   const n=Math.floor(id/10001)-5000,r=id%10001-5000
   const rand=j=>((Math.imul(id^j,19349663)>>>0)%997)/997
-  const [x,y,k,dir,kind]=id===1?[-1550,2400,1.12,-.44,0]:id===2?[1480,2230,1.06,-2.85,1]:
-    [(n+rand(521)*.38-.19)*6500,(r+rand(281)*.38-.19)*6500,.81+rand(18)*.48,TAU*rand(823),id&1]
-  const z=m.terrainLevel(x,y)-22
-  const o={id,x,y,k,dir,z,kind,name:names[kind],hp,last:-1e12,dead:-1e12,attack:-1e12,bearing:dir,seed:rand(328)*12}
+  const [x,y,k,dir,kind,born]=spawn||[(n+rand(521)*.48-.24)*6500,(r+rand(281)*.48-.24)*6500,.86+rand(18)*.39,TAU*rand(823),id&1,-1]
+  const o={id,x,y,homeX:x,homeY:y,k,dir,kind,born,name:names[kind],hp,locks:3,last:-1e12,dead:-1e12,attack:-1e12,bearing:dir,seed:rand(328)*12,spine:new Float32Array(100)}
   actors.set(id,o);return o
  }
+ // Arc across a stretch of terrain, pause, then loop back. The foot
+ // samples are separate so the knees articulate over ledges and gullies.
  function pose(o,t){
+  if(o.poseTime===t)return
+  o.poseTime=t
+  const time=t-(o.born<0?0:o.born),cycle=(time+(o.born<0?o.seed*23:0))%240
+  const travel=smooth(10,223,cycle),a=TAU*travel
+  const yaw=o.dir+a,cs=Math.cos(yaw),sn=Math.sin(yaw),arc=810
+  o.x=o.homeX+arc*(sn-Math.sin(o.dir));o.y=o.homeY+arc*(Math.cos(o.dir)-cs)
+  const base=m.terrainLevel(o.x,o.y),grade=m.terrainLevel(o.x+cs*210,o.y+sn*210)-base
+  const step=a*23,pace=smooth(11,50,cycle)*smooth(223,185,cycle)
+  // Choose the highest crest on this circuit. Begin the jump before it.
+  if(o.crest===undefined){
+   let high=-1e4
+   for(let j=0;j<=24;j++){
+    const b=TAU*smooth(10,223,53+j*5)
+    const v=m.terrainLevel(o.homeX+arc*(Math.sin(o.dir+b)-Math.sin(o.dir)),o.homeY+arc*(Math.cos(o.dir)-Math.cos(o.dir+b)))
+    if(v>high){high=v;o.crest=53+j*5}
+   }
+  }
+  const flight=cycle-o.crest,leap=Math.max(0,(100-flight*flight)*4.91)
+  const feet=[]
+  for(const i of [-1,1]){
+   const reach=i*94*Math.sin(step)*pace
+   feet.push(m.terrainLevel(o.x+o.k*(reach*cs-i*sn*151),o.y+o.k*(reach*sn+i*cs*151)))
+  }
+  const floor=.6*base+.2*(feet[0]+feet[1])
+  o.z=floor-22+leap;o.yaw=yaw
   const age=t-o.last,wind=t-o.attack,death=t-o.dead
-  if(age>240){o.hp=hp;o.dead=-1e12}
+  if(age>240){o.hp=hp;o.dead=-1e12;o.locks=3}
   const phase=t*.51+o.seed,hit=smooth(.78,0,age)
-  const yaw=o.dir+wrap(o.bearing-o.dir)*smooth(0,1.41,wind)*smooth(12,6,wind)
-  const lean=11*Math.sin(phase*.7)-hit*28,bob=10*Math.sin(phase)+hit*14
-  const ew=o.k*((o.kind?79:23)+lean)
-  o.eye=[o.x+ew*Math.cos(yaw),o.y+ew*Math.sin(yaw),o.z+(1035+bob)*o.k]
-  o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death,wind, bob,lean]
+  const lean=11*Math.sin(phase*.7)-hit*28+Math.max(-38,Math.min(67,grade*.42))+pace*25
+  const bob=10*Math.sin(phase)+hit*14+14*pace*Math.sin(step*2)-.06*leap
+  const ew=(o.kind?79:23)+lean
+  o.eye=[o.x+ew*o.k*cs,o.y+ew*o.k*sn,o.z+(1035+bob)*o.k]
+  o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death,wind,bob,lean,step,pace,...feet.map(v=>(v-floor)/o.k+leap*.22)]
+  // Continuous surface from the tail tip over the shoulders to the crown.
+  // The renderer consumes exactly these cross-sections.
+  const tailZ=m.terrainLevel(o.x-cs*1360*o.k,o.y-sn*1360*o.k)
+  for(let j=0;j<=24;j++){
+   const f=j/16,u=sat((j-16)/8)
+   let dx,dy,z,w
+   if(j<=16){
+    dx=-1360+1100*f
+    dy=88*Math.sin(Math.PI*f)*Math.sin(phase*.48-f*4)
+    const g=m.terrainLevel(o.x+o.k*(cs*dx-sn*dy),o.y+o.k*(sn*dx+cs*dy))
+    z=Math.max((g-o.z)/o.k+2*f,mix((tailZ+leap-o.z)/o.k+.42,556+bob*.4,f**1.46))
+    w=6+87*f
+   }else{
+    dx=mix(-260,ew-104,u*u);dy=0
+    z=mix(556+bob*.4,982+bob,1-(1-u)**1.5)+42*Math.sin(u*Math.PI)
+    w=90-66*u
+   }
+   o.spine.set([dx,dy,z,w],4*j)
+  }
+ }
+ function tread(o,j,offset=0){
+  const k=Math.min(23,Math.floor(j)),r=j-k,axis=i=>mix(o.spine[k*4+i],o.spine[k*4+4+i],r)
+  const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),x=axis(0),y=axis(1)+offset
+  return [o.x+o.k*(cs*x-sn*y),o.y+o.k*(sn*x+cs*y),o.z+o.k*axis(2),axis(3)]
+ }
+ function wildCell(id){
+  let h=Math.imul(id^(id>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b)
+  return ((h^(h>>>16))>>>0)%64===0
  }
  function populate(x,y,t){
-  const ix=Math.round(x/6500),iy=Math.round(y/6500)
-  const active=[]
-  function collect(id){
-   const o=actor(id),d=Math.hypot(x-o.x,y-o.y)
-   if(d>7550)return
+  const ix=Math.round(x/6500),iy=Math.round(y/6500),active=[]
+  function collect(o){
+   if(Math.hypot(x-o.homeX,y-o.homeY)>9420)return
    pose(o,t);if(!o.hp&&t-o.dead>=6.7)return
-   o.d=d;active.push(o)
+   o.d=Math.hypot(x-o.x,y-o.y)
+   if(o.d<7550)active.push(o)
   }
-  if(Math.abs(ix)<2&&Math.abs(iy)<2){collect(1);collect(2)}
-  for(let u=ix-1;u<=ix+1;u++)for(let v=iy-1;v<=iy+1;v++){
-   if(!u&&!v)continue
-   collect((5000+u)*10001+5000+v)
+  for(const [id,o] of actors)if(o.born>=0){
+   if(t-o.born>540&&s.climb?.id!==id)actors.delete(id)
+   else collect(o)
   }
-  if(actors.size>70)for(const [id,o] of actors)if(t-o.last>250&&!active.includes(o))actors.delete(id)
+  for(let u=ix-2;u<=ix+2;u++)for(let v=iy-2;v<=iy+2;v++){
+   const id=(5000+u)*10001+5000+v
+   if((Math.abs(u)>1||Math.abs(v)>1)&&wildCell(id))collect(actor(id))
+  }
+  if(actors.size>48)for(const [id,o] of actors)if(o.born<0&&t-o.last>250&&!active.includes(o))actors.delete(id)
   near=active.sort((a,b)=>a.d-b.d).slice(0,12)
   c[252]=near.length
-  near.forEach((o,i)=>bodies.set(o.row,i*16))
+  near.forEach((o,i)=>{bodies.set(o.row,i*16);ridges.set(o.spine,i*100)})
+ }
+ liveWorld.on(4,(a,event)=>{
+  if(!a||event.age>540)return
+  const [,id,x,y,k,dir,kind]=a
+  const o=actor(id,[x,y,k,dir,kind,event.time])
+  if(event.mine&&event.age<5){aimNext=id;notify(o.name+' summoned · '+(s.walk?'6 to reach tail · 5 for rifle':'5 to aim · F to fire'))}
+ })
+ function summon(kind=turn++%2){
+  if(!m||s.body||s.trip||s.homing||s.h>3200||s.climb)return notify('Summon on Earth below 3.2 km')
+  const [x,y]=alpine.local(s)
+  if([...actors.values()].filter(o=>o.born>=0&&liveWorld.now()-o.born<540&&o.hp).length>=3)return notify('Three giants already active · 5 to locate')
+  const dir=(s.walk&&Math.hypot(x,y)<48?-.53:Math.PI/2-s.yaw)+(turn>1?.52*(turn%3-1):0),id=70000000+Math.floor(Math.random()*30000000)
+  liveWorld.post([4,id,x+Math.cos(dir)*2150,y+Math.sin(dir)*2150,1.04,dir+Math.PI,kind])
  }
  function play(frequency,duration,volume){
   if(!audio||!ac)return
@@ -63,15 +135,29 @@ const giants=(()=>{
   osc.connect(gain);gain.connect(ac.destination);osc.start();osc.stop(start+duration)
  }
  function receive(a,event){
-  if(!a){stunned=-1e12;actors.clear();rocks.length=flashes.length=0;chosen=undefined;fireAt=-Infinity;return}
-  const [,id,quality,x,y,z,seed]=a,t=event.time,o=actor(id)
+  if(!a){if(s.climb)dismount();tailHint=null;stunned=-1e12;actors.clear();rocks.length=flashes.length=blasts.length=0;chosen=aimNext=undefined;fireAt=lastSlice=-Infinity;airgun=false;return}
+  const [,id,quality,x,y,z,seed]=a,t=event.time
+  if(id>=70000000&&!actors.has(id))return
+  const o=actor(id)
   pose(o,t)
   if(!o.hp)return
-  const [tx,ty,tz]=o.eye
+  if(quality===5||quality===6){
+   if(Math.hypot(x-o.x,y-o.y)>260||Math.abs(z-o.eye[2])>145)return
+   if(quality===5&&o.locks>0){
+    o.locks--;o.last=t
+    if(event.mine&&event.age<2){notify(o.locks?'Head strike · '+o.locks+(o.locks===1?' seal left':' seals left'):'Crown released · E to grab');play(542,.26,.18)}
+   }else if(quality===6&&o.locks===0){
+    o.dead=o.last=t;o.hp=0
+    if(event.mine&&event.age<10)trail.claim(o.name,event.id)
+    if(s.climb?.id===id)dismount()
+   }
+   return
+  }
+  const [tx,ty,tz]=o.eye,ship=quality>=3,gem=quality===2||quality===4
   const distance=Math.hypot(o.x-x,o.y-y)
-  if(distance>reach+1||distance<range-1)return
-  if(event.age<.52)flashes.push({t,x,y,z,tx,ty,tz:quality===2?tz:tz-267})
-  if(quality===2){
+  if(distance>reach+35||distance<range-35)return
+  if(event.age<.52)flashes.push({t,x,y,z,tx,ty,tz:gem?tz:tz-267})
+  if(gem){
    o.hp--;o.last=t
    if(event.age<4){
     if(!o.hp)notify(o.name+' · Crown shattered! The mountain falls.')
@@ -80,17 +166,17 @@ const giants=(()=>{
    }
    if(!o.hp){o.dead=t;return}
   }
-  // Commit before the wind-up. Even sprinting straight past a volley
-  // cannot pull the projectile around. Misses have a wider location error.
   if(t-o.attack<2.65)return
-  const angle=Math.atan2(y-o.y,x-o.x),error=(quality===2?5:12)*seed
+  const angle=Math.atan2(y-o.y,x-o.x),error=(gem?5:10)*seed
   const ex=x+Math.cos(19*seed)*error,ey=y+Math.sin(19*seed)*error
-  const end=[ex,ey,m.elevation(ex,ey)]
+  const floor=m.elevation(ex,ey)
+  const end=[ex,ey,ship?Math.max(z,floor):floor]
   o.attack=t;o.bearing=angle
-  const dx=Math.cos(angle),dy=Math.sin(angle)
+  const dx=Math.cos(o.yaw),dy=Math.sin(o.yaw)
   const start=[o.x+o.k*(203*dx-248*dy),o.y+o.k*(203*dy+248*dx),o.z+1017*o.k]
   const duration=3.6+distance/1180
-  if(event.age<windup+duration+1.9)rocks.push({t,start,end,duration,done:false,impact:t+windup+duration,owner:o})
+  if(event.age<windup+duration+2)rocks.push({t,start,end,duration,ship,done:false,impact:t+windup+duration,owner:o})
+  if(event.age<4)blasts.push({t,owner:o,end:[x,y,z],done:false})
  }
  liveWorld.on(0,receive)
  function aim(o,x,y,z){
@@ -108,16 +194,105 @@ const giants=(()=>{
   }
   return best
  }
- function locate(){
+ const canFly=()=>!s.walk&&!s.landed&&!s.auto&&!s.launch&&!s.homing&&!s.trip&&s.body===0&&s.h<3200
+ function locate(id){
   const available=near.filter(o=>o.hp&&o.d<=reach&&o.d>=range)
-  if(!available.length)return notify('Move to open ground · Find a crown 0.6–5.9 km away')
-  const o=available[(available.findIndex(o=>o.id===chosen)+1)%available.length]
+  if(!available.length)return notify('No giant nearby · F2 to summon')
+  const o=available.find(o=>o.id===id)||available[(available.findIndex(o=>o.id===chosen)+1)%available.length]
   chosen=o.id
   const a=aim(o,camera.x,camera.y,camera.z)
-  // Frame its face. The player still has to move up to the jewel.
-  s.yaw=a.yaw;s.tilt=a.pitch+.059-(s.incline||0)
-  s.scoped=scope=false
+  if(s.walk){
+   s.yaw=a.yaw;s.tilt=a.pitch+.059-(s.incline||0)
+   s.scoped=scope=false
+  }else if(canFly()){
+   airgun=true;s.duskCruise=null;s.aimed=true
+   s.orbitYaw=s.orbitPitch=s.lookTilt=0
+   const [x,y,z]=pilot()
+   const b=aim(o,x,y,z)
+   s.yaw=b.yaw;s.pitch=b.pitch-(firstPerson?0:.155)
+   steerMount(s,0,0)
+  }
  }
+ function pilot(){
+  const [x,y]=alpine.local(s)
+  return [x,y,alpine.height(s)+(s.walk?1.72+(s.jump||0):s.h+1.81)]
+ }
+ function place(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),s.yaw,0)}
+ function approachTail(){
+  const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
+  if(!o||!s.walk||s.body||s.trip||s.climb||forge.enabled)return notify('Summon a giant on foot first · F2')
+  pose(o,liveWorld.now())
+  const [x,y,z]=tread(o,0)
+  if(z-m.terrainLevel(x,y)>7)return notify('Giant airborne · Wait for touchdown')
+  chosen=o.id;place(x,y)
+  s.jump=s.east=s.north=s.jv=s.v=s.skid=0;s.falling=false;s.feet=undefined
+  tailHint=o;climb()
+ }
+ function climb(){
+  if(s.climb){
+   const o=actors.get(s.climb.id)
+   if(o&&s.climb.j>=23.8&&!o.locks){
+    liveWorld.post([0,o.id,6,...pilot(),0]);return
+   }
+   dismount();return
+  }
+  if(!tailHint||!s.walk||s.body||forge.enabled)return
+  const o=tailHint
+  s.climb={id:o.id,j:0,offset:0,yaw:o.yaw};s.yaw=Math.PI/2-o.yaw
+  s.tilt=-.13;s.jump=s.jv=s.skid=s.v=s.east=s.north=0;s.falling=false
+  scope=s.scoped=false;trail.select(1);s.feet=tread(o,0)[2]+.19
+  notify('Climbing '+o.name+' · W to ascend · Shift to run')
+ }
+ function dismount(){
+  if(!s.climb)return
+  const h=s.feet
+  s.climb=null;s.feet=undefined;s.east=s.north=s.v=s.jv=0
+  s.jump=Math.max(0,(h||0)-alpine.height(s))
+ }
+ function ride(dt,input){
+  const r=s.climb,o=actors.get(r.id)
+  if(!o||!o.hp||s.body){dismount();return false}
+  pose(o,liveWorld.now())
+  const dir=input.forward||0,side=input.side||0
+  s.v=Math.abs(dir)*(input.boost?84:17);s.stride+=s.v*dt*.36
+  const i=Math.min(23,Math.floor(r.j)),u=tread(o,i),v=tread(o,i+1)
+  const len=Math.max(1,Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]))
+  r.j=Math.max(0,Math.min(24,r.j+Math.sign(dir)*s.v*dt/len))
+  const width=tread(o,r.j)[3]*.38
+  r.offset=Math.max(-width,Math.min(width,r.offset-side*dt*9))
+  const [x,y,z]=tread(o,r.j,r.offset)
+  s.yaw+=wrap(r.yaw-o.yaw)+(input.look||0)*dt*2;r.yaw=o.yaw
+  s.tilt=Math.max(-1.4,Math.min(1.38,s.tilt+(input.vertical||0)*dt*1.6))
+  if(dir&&!input.vertical){
+   const tangent=Math.atan2(u[2]-v[2],Math.hypot(u[0]-v[0],u[1]-v[1]))
+   s.tilt=mix(s.tilt,mix(tangent+.09,-.42,smooth(22.4,23.95,r.j)),1-Math.exp(-dt*3.8))
+  }
+  s.incline=0;place(x,y);s.feet=z+.19
+  return true
+ }
+ function slash(){
+  if(!s.climb)return false
+  const o=actors.get(s.climb.id),t=liveWorld.now()
+  if(o&&s.climb.j>=23.8&&t-lastSlice>.44&&o.locks){
+   lastSlice=t;liveWorld.post([0,o.id,5,...pilot(),0])
+  }
+  return true
+ }
+ function interact(key){
+  if(key==='Digit6'&&s.walk&&!s.body&&!forge.enabled){approachTail();return true}
+  if(s.climb&&key==='Space'){dismount();s.jv=5.6;return true}
+  if(key==='KeyE'&&(s.climb||tailHint&&s.walk&&!forge.enabled)){climb();return true}
+  if(s.climb&&['KeyG','KeyU','KeyJ'].includes(key)){notify('Press E to let go first');return true}
+  if(!canFly())return false
+  if(key==='Digit5'){locate();return true}
+  if(key==='KeyF'){fire();return true}
+  return false
+ }
+ route.onclick=()=>s.climb||tailHint?climb():approachTail()
+ cannon.onclick=()=>fire()
+ handlers.F2=()=>summon()
+ handlers.Digit6=approachTail
+ handlers.Digit5=()=>{if(canFly())locate()}
  function equip(i,prior){
   if(i===4){
    if(prior===4)locate()
@@ -135,54 +310,113 @@ const giants=(()=>{
  }
  $('findGiant').onclick=locate;$('rifleScope').onclick=zoom
  function fire(){
-  if(!camera||!m||!trail.rifle||paused||panel)return
-  if(!scope){zoom();return}
-  if(!camera.scoped)return
+  const ship=canFly()
+  if(!camera||!m||(!ship&&!trail.rifle)||paused||panel||s.body||s.climb)return
   const t=liveWorld.now()
-  if(t-fireAt<reload||t<stunned)return
-  fireAt=t;play(184,.48,.28);play(910,.088,.11)
+  if(t-fireAt<(ship?1.2:reload)||t<stunned)return
+  fireAt=t;play(ship?92:184,.48,.28);play(910,.088,.11)
+  if(ship){airgun=true;volley=t}
   const hit=m.scopePick(),o=hit?near[Math.abs(hit)-1]:target()
   const {x,y,z}=camera
-  if(!o||!o.hp||(!hit&&aim(o,x,y,z).diff>.26))return notify('Miss · 5 to find another target')
-  if(o.d<range||o.d>reach)return notify('Outside Longshot range · Stand 0.6–5.9 km away')
-  if(!hit){notify('No clear hit · Find a clear sightline');return}
+  if(!ship&&typeof trail.shoot==='function'&&trail.shoot())return
+  if(!o||!o.hp||(!hit&&aim(o,x,y,z).diff>.26))return notify('Miss · 5 to locate · F2 to summon')
+  if(o.d<range||o.d>reach)return notify('Fire from 0.6–5.9 km away')
+  if(!hit){notify('No clear hit · Aim at the jewel');return}
   if(hit<0)notify('Stone armor · Aim higher at the crown jewel')
-  liveWorld.post([0,o.id,hit>0?2:1,x,y,z,Math.random()*2-1])
+  liveWorld.post([0,o.id,(ship?2:0)+(hit>0?2:1),...(ship?pilot():[x,y,z]),Math.random()*2-1])
  }
  function frame(p,x,y){
   const t=liveWorld.now()
   if(t<last-1&&!room)receive(null)
   last=t
-  const on=trail.rifle&&!panel
+  const ship=canFly(),on=trail.rifle&&!panel&&!s.climb
   if(!on||seen!==s)scope=s.scoped=false
   seen=s;camera={x,y,z:c[21]+p.h,scoped:!!(on&&scope)}
   c[254]=+camera.scoped
   c[252]=c[253]=0
-  layer.hidden=!on;alert.hidden=true
+  tailHint=null
+  layer.hidden=true;alert.hidden=route.hidden=cannon.hidden=true
   if(p.body!==0||p.h>7200)return
   populate(x,y,t)
-  let warning=Infinity,danger=false
+  if(aimNext&&near.some(o=>o.id===aimNext)){locate(aimNext);aimNext=undefined}
+  const victim=!s.walk?pilot():[x,y,c[21]+p.h]
+  if(s.walk&&!panel&&!forge.enabled){
+   tailHint=near.find(o=>{
+    if(!o.hp)return false
+    const [a,b,z]=tread(o,0)
+    return Math.hypot(a-x,b-y,z-victim[2])<15
+   })
+   route.classList.toggle('attached',!!(s.climb||tailHint))
+   if(s.climb){
+    const o=actors.get(s.climb.id)
+    if(o){
+     route.hidden=false
+     const j=s.climb.j
+     route.textContent=j>=23.8?o.locks?'Head · Sword 2 · X to slash · '+o.locks+(o.locks===1?' seal':' seals'):'Grab crown · E':
+      (j<16?'Tail':'Back')+' · '+Math.floor(j/24*100)+'% · W climb · Shift run · E release'
+    }
+   }else if(tailHint||on&&near.some(o=>o.hp)){
+    route.hidden=false;route.textContent=tailHint?'Climb tail · E':'Travel to tail · 6'
+   }
+  }
+  if(!ship||!near.some(o=>o.hp&&o.d<reach))airgun=false
+  if(ship&&!panel&&near.some(o=>o.hp&&o.d<reach)){
+   layer.hidden=cannon.hidden=false
+   cannon.textContent=t-fireAt<1.2?'Charging':'Fire · F'
+   $('rifleScope').hidden=true
+   $('findGiant').textContent='Aim · 5'
+   const o=near.find(o=>o.id===chosen&&o.hp)||near.find(o=>o.hp)
+   status.textContent=o.name+'  '+(o.d/1000).toFixed(2)+' km  '+'◆'.repeat(o.hp)+'◇'.repeat(hp-o.hp)+'\nTwin cannons · Target the crown'
+  }else if(on){
+   layer.hidden=!scope&&!near.some(o=>o.hp&&o.d<reach)
+   $('rifleScope').hidden=false;$('findGiant').textContent='Locate'
+  }
+  let warning=Infinity,danger=false,kind='BOULDER'
+  const damage=(d,amount,type)=>{
+   if(d>0)return
+   if(p.walk)trail.blast(amount)
+   else if(s.body===0&&!s.homing&&!s.trip)flightDeck.hit(s,amount,type)
+  }
+  // Swept collision prevents fast ships and low frame rates skipping a rock.
+  function separation(a,b){
+   const u=add(b,a,-1),v=add(victim,a,-1)
+   return length3(add(v,u,-sat(dot(v,u)/Math.max(.0001,dot(u,u)))))
+  }
   for(let j=rocks.length-1;j>=0;j--){
    const r=rocks[j],age=t-r.t-windup,dt=r.impact-t
    if(dt< -2||r.owner.dead>=r.t&&r.owner.dead<r.t+windup){rocks.splice(j,1);continue}
-   const d=Math.hypot(x-r.end[0],y-r.end[1])
-   if(p.walk&&dt>0&&dt<warning&&d<85){warning=dt;danger=d<19}
+   const d=length3(add(victim,r.end,-1))
+   if(dt>0&&dt<warning&&d<125){warning=dt;danger=d<21}
    if(age<0)continue
    const a=age/r.duration,b=sat(a)
    const pos=r.start.map((v,i)=>mix(v,r.end[i],b))
    pos[2]+=.5*localGravity(0,pos[2])*r.duration**2*b*(1-b)
-   if(c[253]<28)stones.set([...pos,...r.end,a,age*3,19,-dt],16*c[253]++)
-   if(dt<=0&&!r.done){
+   if(c[253]<28)stones.set([...pos,...r.end,a,age*3,19,-dt,0,+r.ship],16*c[253]++)
+   const gap=separation(r.prev||pos,pos);r.prev=pos
+   if(!r.done&&(dt<=0||gap<12&&!p.walk)){
     r.done=true
-    if(d<92&&dt> -1.1){
-     play(113,.9,.27)
-     if(p.walk&&d<19&&Math.abs(c[21]-r.end[2])<26)trail.blast(d<10?76:40)
+    if(dt> -1.1){
+     if(d<92)play(113,.9,.27)
+     damage(Math.min(gap-12,dt<=0?d-19:Infinity),p.walk?(d<10?76:40):86,'BOULDER')
     }
+   }
+  }
+  for(let i=blasts.length-1;i>=0;i--){
+   const b=blasts[i],age=t-b.t,o=b.owner
+   if(age>4.6||!o.hp){blasts.splice(i,1);continue}
+   if(age<2.2)continue
+   const mouth=add(o.eye,[Math.cos(o.yaw),Math.sin(o.yaw),-1],o.k*176)
+   const gap=separation(mouth,b.end),eta=3.9-age
+   if(c[253]<28)stones.set([...mouth,...b.end,0,(age*23)%20,0,0,eta<=0?2:1,0],16*c[253]++)
+   if(eta>0&&eta<warning&&gap<105){warning=eta;danger=gap<15;kind='LIGHTNING'}
+   if(eta<=0&&!b.done){
+    b.done=true;if(gap<100)play(517,.55,.2)
+    damage(gap-15,p.walk?32:43,'LIGHTNING')
    }
   }
   if(Number.isFinite(warning)){
    alert.hidden=false;alert.classList.toggle('clear',!danger)
-   alert.textContent=(danger?'BOULDER  ·  MOVE!':'OUTSIDE IMPACT')+'  '+warning.toFixed(1)+' s'
+   alert.textContent=(danger?kind+'  ·  MOVE!':'OUTSIDE IMPACT')+'  '+warning.toFixed(1)+' s'
   }
   if(!on)return
   const o=target(),wait=Math.max(stunned-t,reload-(t-fireAt))
@@ -192,7 +426,20 @@ const giants=(()=>{
   status.textContent=text+'\n'+(wait>0?'Cycling  '+wait.toFixed(1)+' s':scope?'X / click  ·  Fire at jewel':'5  Locate   ·   C  Scope')
  }
  function draw(p){
-  if(!m||s.body!==0||!s.walk||panel)return
+  if(!m||s.body!==0||panel)return
+  if(canFly()&&(!layer.hidden||airgun)){
+   const age=liveWorld.now()-volley
+   ctx.save();ctx.translate(W/2,H/2)
+   ctx.lineWidth=dpr*1.6;ctx.strokeStyle='#92f8ff';ctx.shadowColor='#092c46';ctx.shadowBlur=4*dpr
+   for(const side of [-1,1]){
+    ctx.beginPath();ctx.arc(0,0,13*dpr,side*1.57-.95,side*1.57+.95);ctx.stroke()
+    if(age>=0&&age<.26){
+     ctx.globalAlpha=smooth(.26,0,age);ctx.strokeStyle='#fff4ad';ctx.shadowColor='#ff6723'
+     ctx.lineWidth=3*dpr;ctx.beginPath();ctx.moveTo(side*W*.18,H*.27);ctx.lineTo(0,0);ctx.stroke()
+    }
+   }
+   ctx.fillStyle='white';ctx.fillRect(-dpr,-dpr,2*dpr,2*dpr);ctx.restore()
+  }
   const t=liveWorld.now(),{x,y,z}=camera||{}
   for(let i=flashes.length-1;i>=0;i--){
    const a=flashes[i],f=(t-a.t)/.52
@@ -200,7 +447,13 @@ const giants=(()=>{
    const l=pointInView(p,mix(a.x,a.tx,.05)-x,mix(a.y,a.ty,.05)-y,mix(a.z,a.tz,.05)-z),r=pointInView(p,a.tx-x,a.ty-y,a.tz-z)
    if(l&&r){ctx.save();ctx.strokeStyle='rgba(255,227,157,'+(1-f)+')';ctx.lineWidth=2*dpr;ctx.beginPath();ctx.moveTo(l[0],l[1]);ctx.lineTo(r[0],r[1]);ctx.stroke();ctx.restore()}
   }
-  if(!trail.rifle||!scope)return
+  if(!s.walk||!trail.rifle)return
+  if(!scope){
+   if(!layer.hidden){
+    ctx.save();ctx.beginPath();ctx.arc(W/2,H/2,2.2*dpr,0,TAU);ctx.fillStyle='#fff';ctx.strokeStyle='#09141c';ctx.lineWidth=1.1*dpr;ctx.fill();ctx.stroke();ctx.restore()
+   }
+   return
+  }
   const R=.466*Math.min(W,H)
   ctx.save();ctx.translate(W/2,H/2)
   ctx.fillStyle='rgba(1,6,12,.93)';ctx.beginPath();ctx.rect(-W,-H,W*2,H*2);ctx.arc(0,0,R,0,TAU);ctx.fill('evenodd')
@@ -217,6 +470,6 @@ const giants=(()=>{
   if(t-fireAt<.18){ctx.fillStyle='rgba(255,204,116,'+(.4*smooth(.18,0,t-fireAt))+')';ctx.fillRect(-W,-H,2*W,2*H)}
   ctx.restore()
  }
- function hide(){layer.hidden=alert.hidden=true;scope=s.scoped=false}
- return {frame,draw,attach,hide,equip,fire,key,zoom,locate,stun(){stunned=liveWorld.now()+5;scope=s.scoped=false}}
+ function hide(){layer.hidden=alert.hidden=cannon.hidden=route.hidden=true;tailHint=null;camera=null;scope=s.scoped=false}
+ return {frame,draw,attach,hide,equip,fire,key,zoom,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;scope=s.scoped=false}}
 })()

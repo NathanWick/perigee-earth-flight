@@ -3,7 +3,7 @@ const trail=(()=>{
  const store='perigee.rangers.1',gear=['Axe','Sword','Flask','Torch','Longshot'],parts=['Helm','Vest','Boots']
  const rangers=['Mira','Rowan','Ivo'],titles=['Water for the camp','A hunter’s trail','The lost arch']
  const requests=['Fill your flask at a spring or river and bring it back to me.','Hunt one wild red deer with your sword, then return to me.','Find a stone arch and survey it up close. Report back when you’re done.']
- const state={hand:0,armor:0,hp:100,full:false,done:[0,0,0],quest:null}
+ const state={hand:4,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
  try{Object.assign(state,JSON.parse(localStorage.getItem(store)||'{}'))}catch{}
  const save=()=>{try{localStorage.setItem(store,JSON.stringify(state))}catch{notify('Expedition progress could not be saved')}}
  const arts=[
@@ -32,7 +32,7 @@ const trail=(()=>{
   use.textContent=['Chop','Swing','Fill','Torch','Fire'][state.hand]
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
-  story.textContent='Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full flask':'Empty flask')+'\n'+(q?titles[q.job]+' · '+(q.ready?'Return to '+rangers[q.job]:requests[q.job]):'Talk to a ranger at Pinecrest or a trail camp.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
+  story.textContent=(state.crowns?.length?'Giant crowns · '+state.crowns.length+' · '+state.crowns.at(-1).name+'\n':'')+'Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full flask':'Empty flask')+'\n'+(q?titles[q.job]+' · '+(q.ready?'Return to '+rangers[q.job]:requests[q.job]):'Talk to a ranger at Pinecrest or a trail camp.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
   hp.textContent=state.hp+' HP  ·  '+protection()+'% armor'
  }
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
@@ -171,7 +171,32 @@ const trail=(()=>{
   }
   return Math.abs(to-z)<2.4
  }
+ function claim(name,id){
+  if(state.crowns.some(v=>v.id===id))return
+  state.crowns.push({name,id});save();refresh()
+  notify(name+' crown collected · Z for backpack')
+ }
+ function shoot(){
+  if(!enabled()||!m)return false
+  const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)
+  const ray=[c[13],c[14],c[15]]
+  let best=181,victim
+  for(const o of actors.concat(readAnimals())){
+   const v=[o.x-x,o.y-y,o.z+(o.kind?1.12:0)-z],d=dot(v,ray)
+   if(d<.6||d>best||length3(add(v,ray,-d))>(o.kind?.87:.79))continue
+   best=d;victim=o
+  }
+  if(!victim)return false
+  for(let t=.5;t<best-.55;t+=.44){
+   const u=x+t*ray[0],v=y+t*ray[1],h=z+t*ray[2]
+   if(h<m.terrainLevel(u,v)||m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h)))return false
+  }
+  const site=sites.find(a=>a.id===victim.id)||victim
+  liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,site.x,site.y])
+  hitUntil=clock+.18;return true
+ }
  function strike(x,y){
+  if(typeof giants!=='undefined'&&giants.slash())return
   let victim,best=Infinity
   const candidates=actors.concat(readAnimals())
   for(const o of candidates){
@@ -349,5 +374,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {attach,frame,draw,key:keyDown,action,refresh,kit,blast,select,get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {attach,frame,draw,key:keyDown,action,refresh,kit,blast,select,claim,shoot,get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

@@ -261,6 +261,12 @@ Surface colorAt(float x,float y,float z,float canopy){
   V water=mix(rgb(b0.kind==4?0x16487a:0x006984),rgb(0x49dace),sat(.67f+sm(-18,0,r)*.53f-.62f*b-.3f*a));
   float spec=sin1(2.4f*y+.47f*x+6*a+T*2.4f)*sin1(.93f*y+2*b+T);
   water=mix(water,rgb(0xcafff6),.72f*sm(.68f,1,spec)+.23f*sm(-3,0,r));
+  // Sun glitter follows the view-reflection vector on each wave.
+  V incident=norm(V{X-x,Y-y,Z-z}),nWave=norm(V{.031f*(a-.5f),.043f*spec,1});
+  V mirrored=nWave*(2*dot(nWave,incident))-incident;
+  float glint=sat(dot(mirrored,grove::star));
+  for(int j=0;j<6;j++)glint*=glint;
+  water=water+mix(V{217,221,192},V{330,149,45},grove::dusk)*(glint*sm(-.016f,.036f,grove::star.z)*(1-wet));
   float ratio=b0.w*sm(.4f,-.45f,r);
   color=mix(color,water,ratio);diffuse=diffuse*(1-ratio);
  }
@@ -907,7 +913,9 @@ V skyAt(float x,float y){
   sky=mix(night,sky,grove::daylight);
   sky=sky+V{151,55,12}*(grove::dusk*sm(.58f,0,t)*(.3f+.7f*day));
  }
- return mix(haze,sky,sm(-.041f,.175f,d.z));
+ V rim=mix(haze,sky,sm(-.041f,.175f,d.z));
+ float along=sm(.76f,1.f,day)*sm(.29f,.002f,ab(t));
+ return rim+V{113,49,9}*(grove::dusk*along*(1-wet))+V{270,178,81}*(sm(.9995f,.99995f,day)*sm(-.012f,.016f,grove::star.z)*(1-wet));
 }
 int landStart,landEnd,blockEnd;
 API(blockEnd) int blockStop(){return blockEnd;}
@@ -1100,14 +1108,14 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  grove::daylight=params[170]?params[174]:1;
  grove::dusk=params[170]?params[179]:0;
  grove::star=params[170]?V{params[171],params[172],params[173]}:norm(sun);
- static int lightingTick=-1;static float priorAction=0;bool changedLight=false;
+ static V previousSun={};static int lightingTick=-1;static float priorAction=0;bool changedLight=false;
  if(params[170]){
   int tick=fl(params[175]*190);
   static int lastFalls;
   if(params[255]||lastFalls){changedLight=true;stored=false;lastFalls=params[255];}
-  if(tick!=lightingTick||params[188]!=priorAction||(params[188]&&params[187]<1.55f)){
+  if(dot(previousSun-grove::star,previousSun-grove::star)>.00000024f||tick!=lightingTick||params[188]!=priorAction||(params[188]&&params[187]<1.55f)){
    priorAction=params[188];changedLight=true;
-   lightingTick=tick;stored=false;sun={params[176],params[177],params[178]};
+   previousSun=grove::star;lightingTick=tick;stored=false;sun={params[176],params[177],params[178]};
   }
   params[209]=sun.x/sun.z;params[210]=sun.y/sun.z;
  }

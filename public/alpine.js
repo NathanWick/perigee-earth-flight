@@ -28,7 +28,7 @@ const alpine=(()=>{
   if(!e&&!n&&p.walk===false)return m.terrainLevel(x,y)
   return m.elevation(x+e,y+n)
  }
- const weight=p=>m&&p.body===0?smooth(5600,3150,p.h):0
+ const weight=p=>m&&p.body===0?smooth(7400,1280,p.h):0
  // Inflate the landscape by the span of the hull, with a gradual
  // approach to slopes. Buildings are handled separately as breakable voxels.
  function clearance(q,ground){
@@ -385,11 +385,10 @@ const alpine=(()=>{
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(s.climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0
-  // Keep a positive projection height even at the horizon. At night
-  // the opposite, dimmer key stands in for the moon.
-  const sun=p.sun,sign=sun[2]<0?-1:1
-  const lamp=unit([sun[0]*sign,sun[1]*sign,Math.max(.24,Math.abs(sun[2]))])
-  config.set([1,...sun,smooth(-.155,.235,sun[2]),(p.solar.days%1)*TAU,...lamp,1-smooth(0,.225,Math.abs(sun[2]))],170)
+  // Keep the shadow projection finite through sunset without reversing it.
+  const sun=p.sun,sign=1
+  const lamp=unit([sun[0]*sign,sun[1]*sign,Math.max(.11,sun[2])])
+  config.set([1,...sun,smooth(-.096,.122,sun[2]),(p.solar.days%1)*TAU,...lamp,1-smooth(0,.157,Math.abs(sun[2]))],170)
   if(p.mirror){
    config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
   }else{

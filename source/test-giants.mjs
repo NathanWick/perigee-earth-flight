@@ -6,9 +6,9 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
 const code=['physics','universe','mirror','helios','session','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
- .replace('return {frame,draw,attach,hide,equip','return {actors,near:()=>near,rocks,frame,draw,attach,hide,equip')
+ .replace('return {frame,draw,attach,hide,equip','return {actors,actor,pose,wildCell,tread,near:()=>near,rocks,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','assert','performance','const handlers={};'+code+`
-let s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,hurt=0,keys,drag,joyX,joyY
+let alpine,flightDeck,firstPerson=true,s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,forge={enabled:false,active:()=>false},hurt=0,keys,drag,joyX,joyY
 const keygen=()=>'',trail={rifle:true,blast(v){hurt+=v}},notify=()=>{},W=680,H=410,waitForMaps=()=>false,openPanel=()=>{}
 const [lo,la]=[s.lon,s.lat]
 const skyTime={available:true,frame(q){return {sun:[Math.cos(lo),Math.sin(lo),0],days:0,toSky:x=>x}}}
@@ -31,6 +31,8 @@ function aim(i,t,offset=0,hw=1){
  frame(t,hw)
  return m.scopePick()
 }
+frame(1);assert.equal(giants.near().length,0)
+giants.actor(1,[-1550,2400,1.12,-.44,0,0]);giants.actor(2,[1480,2230,1.06,-2.85,1,0])
 frame(1);giants.zoom()
 for(const hw of [0,1])for(const id of [1,2]){
  const hit=aim(id,2,0,hw)
@@ -53,6 +55,10 @@ frame(51)
 assert(!giants.near().some(o=>o.id===1))
 frame(300);assert(giants.near().some(o=>o.id===1&&o.hp===4))
 console.log('CPU and GPU mesh picking, armor, cooldown, 4 crown hits, fixed aim, evasion, damage, death and regeneration passed')
+let population=0
+for(let id=50000000;id<50010000;id++)population+=Number(giants.wildCell(id))
+assert(population>100&&population<220)
+console.log('Wild territories per 10000 cells',population)
 const before=s.pos.slice()
 helios.open()
 const deck=helios.camera(),station=solarMirror.station
@@ -90,5 +96,26 @@ for(const id of [0,1,2,3,4]){
  assert.equal(q.jump,0)
 }
 console.log('Unpowered descent, planetary jump arcs, body-specific acceleration and powered hold passed')
+alpine={local:q=>[(q.lon-HOME_LON)*R*Math.cos(HOME_LAT),(q.lat-HOME_LAT)*R],height:q=>q.feet??m.terrainLevel(...alpine.local(q))}
+const hits=[],trophies=[]
+trail.select=i=>assert.equal(i,1)
+trail.claim=n=>trophies.push(n)
+s=home();s.time=310;giants.actors.clear();giants.summon(0);frame(311)
+assert.equal(giants.near().length,1)
+assert(giants.interact('Digit6'));assert(s.climb)
+fly(s,27,{boost:true,forward:1})
+assert(s.climb.j===24&&s.feet>850)
+for(let i=0;i<3;i++){assert(giants.slash());fly(s,.6,{})}
+assert(giants.interact('KeyE'));assert(!s.climb);assert.deepEqual(trophies,['Cairn'])
+console.log('Summon, 6, run along moving spine, 3 sword strikes, take crown passed')
+s=home();board(s);s.landed=false;setGeo(s,s.lat,s.lon,s.yaw,540);s.time=400
+flightDeck={hit(q,d,type){hits.push(type)}}
+giants.actors.clear();giants.summon(1);frame(401)
+const foe=giants.near()[0]
+liveWorld.post([0,foe.id,4,...alpine.local(s),alpine.height(s)+s.h+1.81,.1])
+assert.equal(foe.hp,3)
+frame(405);frame(giants.rocks.at(-1).impact+.05)
+assert.deepEqual(hits,['LIGHTNING','BOULDER'])
+console.log('Both retaliation types reached the stationary ship damage handler')
 `)(m,c,$,{body:stub(),createElement:stub},stub(),assert,{t:0,now(){return this.t}})
 

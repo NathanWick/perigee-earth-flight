@@ -112,7 +112,7 @@ body.walking #hud #pilot{bottom:82px}
 #hunt span{min-width:192px}
 #incoming{top:24%;color:white;background:#8e2b17ef;border:1px solid #ffb65d;padding:9px 15px;font:14px Space}
 #incoming.clear{background:#103938ed;border-color:#7bffe1}
-#hud:has(#hunt:not([hidden])) #pilot,#hud:has(#hunt:not([hidden])) #aim{display:none!important}
+#hud:has(#cannon:not([hidden])) #pilot,#hud:has(#hunt:not([hidden])) #aim{display:none!important}
 #belt button:nth-child(5) svg{fill:#fac377;stroke:#ffd096}
 body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!important}
 #relay[hidden]{display:none}
@@ -141,4 +141,19 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
  #hud #useItem{bottom:122px}
  #pacing{transform:scale(.64);transform-origin:top right}
  #rayData{top:calc(var(--edge) + 52px)}
+}
+#tailAction,#cannon{position:absolute;pointer-events:auto;left:50%;transform:translateX(-50%);bottom:158px;white-space:nowrap;color:#c4ffec;background:#09232dee;border:1px solid #7ddde872;border-radius:20px;padding:10px 16px;font:14px Space}
+#cannon{background:#ffdb9d;color:#211707;bottom:32px;min-width:118px}
+#tailAction[hidden],#cannon[hidden],#hunt[hidden],#incoming[hidden]{display:none!important}
+#hud:has(#cannon:not([hidden])) #condition:not([hidden]){display:block!important}
+#hud:has(#cannon:not([hidden])) #hunt{bottom:90px}
+#hud:has(#tailAction.attached:not([hidden])) #exit{display:none!important}
+#hud:has(#hunt[hidden]) #tailAction{bottom:94px}
+#hunt span{white-space:pre-line}
+#skyPanel .skyActions{flex-wrap:wrap}
+@media(max-width:850px),(pointer:coarse){
+ #tailAction{bottom:222px;font-size:12px}
+ #hud:has(#hunt[hidden]) #tailAction{bottom:134px}
+ #cannon{bottom:76px}
+ #hud:has(#cannon:not([hidden])) #hunt{bottom:125px}
 }

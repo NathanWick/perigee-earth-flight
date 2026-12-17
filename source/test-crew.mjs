@@ -135,3 +135,13 @@ assert.equal((await event(bob,[],b28.eventCursor)).events.length,0)
 assert.deepEqual((await event('77'.repeat(16))).events,b28.events)
 assert.equal((await event(alice,[],0,{room:'5a'.repeat(16)})).events.length,0)
 console.log('Shared axe strikes, idempotent stump and shot, late-join combat, equipment, close wildlife, seasonal setting and room isolation passed')
+const encounter=[
+ [4,73333333,2160,800,1.02,Math.PI,0],
+ ...[4,5,5,5,6].map(q=>[0,73333333,q,2100,800,1170,.2])
+].map((a,i)=>[('a'+i).repeat(16),a])
+const begin=await event(alice,encounter.slice(0,2),b28.eventCursor)
+const end=await event(bob,encounter.slice(2),begin.eventCursor)
+assert.deepEqual(end.events.map(x=>x[3]),encounter.slice(2).map(x=>x[1]))
+const replay=await event('78'.repeat(16),[],b28.eventCursor)
+assert.deepEqual(replay.events.map(x=>x[3]),encounter.map(x=>x[1]))
+console.log('Crew ordered summon, cannon hit, three sword strikes and claim for a late joiner')

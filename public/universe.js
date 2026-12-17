@@ -162,7 +162,7 @@ function depart(q,id){
  if(!validBody(id)||id===q.body||q.trip||q.walk)return false
  const inter=starOf(id)!==starOf(q.body)
  q.trip={from:q.body,to:id,time:0,duration:inter?22:16,lat:q.lat,lon:q.lon,yaw:q.yaw,h:q.h,pitch:view(q).pitch,bank:q.bank,v:q.v}
- q.brake=0;q.launchHold=q.hold=q.free=false
+ q.brake=0;q.fallFast=q.launchHold=q.hold=q.free=false
  q.pan=q.tilt=q.pitch=q.riseTo=0;q.auto=q.launch=q.coast=q.fast=q.landed=false
  return true
 }

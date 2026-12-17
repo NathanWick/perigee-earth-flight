@@ -50,7 +50,11 @@ function approach(h){return Math.min(cruise(h),1.8+.2*h,13+Math.sqrt(h*6)+h*.046
 // Optional time compression only scales the number of fixed simulation steps.
 // Approach the surface at 1x even if the player has left fast-forward on.
 function rate(s){
- return s.auto&&s.fast?1+55*smooth(3000,96000,s.h)+4*smooth(35,1500,s.h):1
+ if(s.fallFast&&s.free&&!s.walk&&!s.trip&&!s.auto&&!s.homing&&!s.landed&&!s.coast)return 1+79*smooth(20000,650000,s.h)
+ if(!s.auto||!s.fast)return 1
+ // Retain more actual flight samples in the middle atmosphere.
+ const high=1+55*smooth(3000,96000,s.h)+4*smooth(35,1500,s.h)
+ return Math.min(high,8+52*smooth(30000,410000,s.h))
 }
 function fly(s,seconds,ctrl){
  while(seconds>0){
@@ -97,7 +101,7 @@ function liftOff(q){
 }
 function touchDown(q){
  q.landingPlan=q.departure=null;q.precision=false
- q.free=q.hold=q.launchHold=false;q.brake=0;q.aimed=false;q.boostTime=0
+ q.fallFast=q.free=q.hold=q.launchHold=false;q.brake=0;q.aimed=false;q.boostTime=0
  q.contactSpeed=q.v;q.vel=[0,0,0];q.v=q.h=q.riseTo=q.bank=q.thrust=q.pitch=q.turnPulse=0
  q.pos=mul(unit(q.pos),R)
  q.fast=q.auto=q.launch=q.coast=false;q.landed=true
@@ -105,7 +109,32 @@ function touchDown(q){
 // Gravity for an unpowered, airborne ship. Use the current body's GM
 // and radius even though the renderer uses a common reference sphere.
 const wells=[[R,MU],[1737400,4.90487e12],[3389500,4.28284e13],[2439700,2.2032e13],[6051800,3.24859e14],[69911000,1.266865e17],[58232000,3.79312e16],[25362000,5.79394e15],[24622000,6.836529e15],[695700000,1.3271244e20]]
-function well(id){return wells[id]||wells[typeof kind==='function'&&kind(id)===9?9:0]}
+// Fictional worlds use a stable radius and bulk density per Atlas address.
+// A single-entry cache keeps the 120 Hz inner loop allocation-free here.
+let lastWorld,generatedWell
+function well(id){
+ if(wells[id])return wells[id]
+ if(!(id>=100)||typeof kind!=='function')return wells[0]
+ if(lastWorld===id)return generatedWell
+ lastWorld=id
+ const star=kind(id)===9
+ const scale=star?.7+.65*hash01(id+19):.45+.86*hash01(id+19)
+ const density=star?1/(scale*scale):.6+.64*hash01(id+913)
+ const [radius,gm]=wells[star?9:0]
+ return generatedWell=[radius*scale,gm*density*scale**3]
+}
+// One retrograde impulse. Aim the unpowered ellipse through the surface,
+// then leave the entire descent to the same integrator as manual flight.
+function deorbit(q){
+ if(!q.coast||!solid(q.body)||q.h<20000)return false
+ const [radius,gm]=well(q.body),apo=radius+q.h,peri=.72*radius
+ const target=Math.sqrt(2*gm*peri/(apo*(apo+peri)))
+ const up=unit(q.pos),track=unit(add(q.vel,up,-dot(q.vel,up)))
+ q.vel=mul(track,target);q.v=target
+ q.coast=q.hold=q.launchHold=false;q.riseTo=q.brake=0
+ q.fallFast=q.free=true
+ return true
+}
 function localGravity(id,h=0){const [radius,mu]=well(id);return mu/(radius+h)**2}
 function orbitalSpeed(q){const [radius,mu]=well(q.body);return Math.sqrt(mu/(radius+q.h))}
 function ballistic(q,dt){
@@ -161,17 +190,33 @@ function mountStep(q,dt,input){
  let vertical=speed*(u?u/mag*(h<65?.8:1):-a*Math.sin(pitch))
  if(u<0||h>=q.riseTo-.06)q.riseTo=0
  if(q.riseTo)vertical=Math.max(vertical,Math.min(10,(q.riseTo-h)*7))
- if(vertical<0)vertical=Math.max(vertical,-(2.6+h*1.9))
+ if(vertical<0){
+  const descent=mix(1.9,.73,smooth(1500,12500,h)*(1-smooth(320000,720000,h)))
+  vertical=Math.max(vertical,-(2.6+h*descent))
+ }
  if(!surface&&h<110000)vertical=Math.max(vertical,(110000-h)*.65)
  const active=!!(x||f||u||q.riseTo)
  if(x||f||u)q.launchHold=false
  // Boost is a powered transit drive. Its short cut-off burn sheds the
  // drive speed (up to 3000 km/s) before relinquishing control to gravity.
- if(power)q.brake=.91
+ if(power)q.brake=speed>500?.91:0
  else if(active)q.brake=0
  else q.brake=Math.max(0,(q.brake||0)-dt)
  q.free=!active&&!q.hold&&!q.launchHold&&!q.brake
- if(q.free){ballistic(q,dt);return}
+ if(q.free){
+  if(q.h<=20000)q.fallFast=false
+  ballistic(q,dt);return
+ }
+ q.fallFast=false
+ // A strafe or a horizontal burn has no vertical support. Apply its
+ // lateral thrust in the tangent plane and keep the full radial momentum.
+ if(!q.hold&&!q.riseTo&&!u&&!power&&q.h>30&&Math.abs(vertical)<.01&&(x||f)){
+  const along=dot(q.vel,q.nose),lateral=dot(q.vel,east)
+  const response=1-Math.exp(-4*dt)
+  q.vel=add(add(q.vel,q.nose,response*(cruiseF-along)),east,response*(strafe-lateral))
+  q.thrust=.38
+  ballistic(q,dt);return
+ }
  const response=active?12:23
  const damp=(v,to)=>mix(v,to,1-Math.exp(-dt*response))
  const along=damp(dot(q.vel,q.nose),cruiseF),side=damp(dot(q.vel,east),strafe)
@@ -183,7 +228,7 @@ function mountStep(q,dt,input){
  // Exact hover after the short release ease. No autonomous forward drive.
  if(!active&&Math.hypot(along,side,vz)<.025){q.vel=[0,0,0];q.v=0;return}
  const tangent=add(mul(q.nose,along),east,side)
- const normal=unit(add(old,tangent,dt/(R+h)))
+ const normal=unit(add(old,tangent,dt/(well(q.body)[0]+h)))
  q.nose=unit(add(q.nose,normal,-dot(q.nose,normal)))
  const frame=enu(normal)
  q.lat=Math.atan2(normal[2],Math.hypot(normal[0],normal[1]))
@@ -236,7 +281,16 @@ function advance(s,dt,input){
  const ease=1-Math.exp(-dt*.6)
  s.cover+=ease*(bias-s.cover);s.rain+=ease*(rain-s.rain)
  s.charge+=ease*((event===4||event===6?.35+.65*Math.min(1,force*2):event===0?smooth(.9,.99,phase):0)-s.charge)
- if(s.walk){run(s,dt,input);return}
+ if(s.walk){
+  if(s.climb&&typeof giants!=='undefined'&&giants.ride(dt,input))return
+  run(s,dt,input);return
+ }
+ if(s.duskCruise){
+  if(!s.launch&&!s.coast&&!s.trip&&!s.landed&&!s.homing&&!s.auto&&s.body===0&&!input.lift&&!input.forward&&!input.side&&!input.turn&&!input.pitch){
+   sunset.step(s,dt);return
+  }
+  s.duskCruise=null
+ }
  if(s.trip){travel(s,dt);return}
  if(s.landed)return
  if(s.auto||s.launch)s.free=false
@@ -346,3 +400,48 @@ function horizonY(A,B,K,x){
  let r=Math.sqrt(disc)
  return B>0?c/(A*B+r):(den>0?(r-A*B)/den:5)
 }
+
+// Optical depth along the actual spherical ray. Each altitude band has its
+// own air and aerosol density. Integrate chord lengths once per altitude,
+// then interpolate by ray angle in the shader or software worker.
+const airProfile=(()=>{
+ const edges=[0,350,800,1500,2400,3500,5000,6800,9000,12000,16000,21000,28000,37000,49000,64000,84000,108000]
+ const bands=edges.slice(1).map((b,i)=>{
+  const a=edges[i],density=H=>(Math.exp(-a/H)-Math.exp(-b/H))/(b-a)
+  return [a,b,density(8150),density(1450)]
+ })
+ const table=new Uint8Array(256*2*4)
+ let old=-1
+ function build(h){
+  h=Math.max(0,h)
+  if(old===h)return table
+  old=h
+  const r=R+h,limb=Math.sqrt(h*(2*R+h))/r
+  for(let i=0;i<512;i++){
+   const sky=i>=256,q=((i&255)/255)**2
+   // Impact parameter squared relative to the ground radius squared.
+   const dz=2*q*(R/r)**2-limb
+   const offset=sky?r*r*(limb-dz)*(limb+dz):-q*q*R*R
+   const center=sky?-r*dz:Math.sqrt(h*(2*R+h)-offset)
+   let air=0,dust=0,along=0
+   for(const [a,b,rho,fine] of bands){
+    const hi=b*(2*R+b)-offset
+    if(hi<=0)continue
+    const outer=Math.sqrt(hi),inner=Math.sqrt(Math.max(0,a*(2*R+a)-offset))
+    const start=Math.max(0,center-outer),end=Math.max(0,center-inner)
+    const out=sky?Math.max(0,center+outer)-Math.max(0,center+inner):0
+    const dx=end-start+out
+    air+=dx*rho;dust+=dx*fine
+    along+=rho*((end-start)*(start+end)+out*(2*(center+outer)-out))*.5
+   }
+   const j=i*4
+   // RGB transmission and the density-weighted distance to the scattering volume.
+   table[j]=Math.round(255*Math.exp(-.049*air-.042*dust))
+   table[j+1]=Math.round(255*Math.exp(-.109*air-.049*dust))
+   table[j+2]=Math.round(255*Math.exp(-.253*air-.056*dust))
+   table[j+3]=Math.round(255*sat(along/Math.max(air,1e-12)/r))
+  }
+  return table
+ }
+ return {build,bands:bands.length}
+})()

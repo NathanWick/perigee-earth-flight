@@ -33,8 +33,8 @@ const skyTime=(()=>{
   network={utc,since:performance.now()}
   update(0)
  }
- function frame(q){
-  const tick=Math.trunc(utc)
+ function frame(q,when=utc){
+  const tick=Math.trunc(when)
   if(!clock||clock.tick!==tick){
    const t=Astronomy.MakeTime(new Date(tick)),rot=Astronomy.Rotation_EQD_EQJ(t)
    const angle=Astronomy.SiderealTime(t)*Math.PI/12,c=Math.cos(angle),u=Math.sin(angle)

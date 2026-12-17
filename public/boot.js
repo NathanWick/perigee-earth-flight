@@ -108,7 +108,7 @@ const earthBoot=(()=>{
  }
  async function setup(){
   let got=[0,0,0]
-  const files=['earth3d.wasm?v=29','hull.bin','sward.webp']
+  const files=['earth3d.wasm?v=30','hull.bin','sward.webp']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[325000,1836672,740000][i]))
    show(2+got.reduce((a,b)=>a+b,0)*10,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
