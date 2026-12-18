@@ -3,12 +3,15 @@
 const fieldcraft=(()=>{
  const bagKey='perigee.pack.v1',fires=new Map(),scars=new Map()
  const goods={torches:0,axe:false,pick:false,spade:false,sword:false,copper:0,iron:0,quartz:0}
+ const minerals=['log','copper','iron','quartz'],drops=[],cracks=new Map()
+ const scope=()=>typeof room==='undefined'?'':room||''
  let snake=true
  let m,c,logs=0,torch=false,tree=null,action=null,swing=null,near=null
- let heldAxe=false,lockKey=null,impact=-100,spot=null,owed=0,player,clock=0,night=false,lastDisplay='',lastHint=''
+ let heldAxe=false,lockKey=null,impact=-100,spot=null,mine=null,debris=null,loot,nearDrop,player,clock=0,night=false,lastDisplay='',lastHint=''
  try{
   const bag=JSON.parse(localStorage.getItem(bagKey))
   if(bag&&Number.isSafeInteger(bag.logs)&&bag.logs>=0)logs=bag.logs
+  for(const d of bag?.drops||[])if(d.pose?.length===9&&d.pose.every(Number.isFinite))drops.push({pose:d.pose,world:d.world})
   torch=bag?.torch===true
   Object.assign(goods,bag?.goods||{})
  }catch{}
@@ -26,7 +29,7 @@ const fieldcraft=(()=>{
  $('hud').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Logs collect after the trunk splits. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Walk within 1.2 m of each split log. Hit stumps twice for one extra log. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  const recipes=[['torches','2 placeable torches',1],['axe','Carved axe',3],['pick','Wooden pickaxe',3],['spade','Wooden shovel',2],['sword','Hardwood sword',3]]
  const farm=new Set(),oreTaken=new Set(),craft=document.createElement('section')
@@ -59,16 +62,7 @@ const fieldcraft=(()=>{
   const a=Math.floor(x+u*reach),b=Math.floor(y+v*reach),z=m.footing(a+.5,b+.5,c[21]+1.26),key=point(a,b)
   if(i===5){
    if(!goods.pick)return notify('Craft a wooden pickaxe in your backpack · Z')
-   const view=new DataView(m.memory.buffer,m.oreList(),4096)
-   let best=3.45,hit
-   for(let n=0;n<m.oreCount();n++){
-    const off=n*16,ox=view.getInt32(off,true),oy=view.getInt32(off+4,true),kind=view.getInt32(off+8,true),oz=view.getFloat32(off+12,true)
-    const dx=ox+.5-x,dy=oy+.5-y,d=Math.hypot(dx,dy,oz-c[21])
-    if(d<best&&dx*u+dy*v>Math.hypot(dx,dy)*.74&&!oreTaken.has(point(ox,oy))){best=d;hit=[ox,oy,kind]}
-   }
-   if(!hit)return notify('Face exposed crystals within 3.4 m')
-   const [ox,oy,k]=hit,rock=['copper','iron','quartz'][k]
-   if(forge.campEdit(ox,oy,0,55)){goods[rock]++;sound(390,.16,.09);save();notify('+1 '+rock+' · '+goods[rock]+' in pack')}
+   if(!mine){mine={start:s.time,target:vein(x,y,u,v)}}
    return
   }
   if(Math.abs(z-c[21])>1.1||m.ceiling(a+.5,b+.5,z)<z+1.25)return notify('Aim at open ground nearby')
@@ -85,15 +79,82 @@ const fieldcraft=(()=>{
   }
  }
 
+ function vein(x,y,u,v){
+  const view=new DataView(m.memory.buffer,m.oreList(),4096)
+  let best=3.46,target
+  for(let n=0;n<m.oreCount();n++){
+   const off=n*16,a=view.getInt32(off,true),b=view.getInt32(off+4,true),kind=view.getInt32(off+8,true)+1,z=view.getFloat32(off+12,true)
+   const dx=a+.5-x,dy=b+.5-y,d=Math.hypot(dx,dy,z-c[21]),key=point(a,b)
+   const facing=(dx*u+dy*v)/Math.max(.01,Math.hypot(dx,dy))
+   if(d<=3.45&&facing>.68&&d+(1-facing)*3<best&&!oreTaken.has(key)){
+    target={a,b,kind,z,key};best=d+(1-facing)*3
+   }
+  }
+  return target
+ }
+ function scatter(x,y,z,kind){
+  const count=kind?2:1
+  for(let j=0;j<count;j++){
+   const a=x+(j?.52:-.37),b=y+(j?.39:.08),size=kind?.16:.2,len=kind?.1:.35
+   const g=m.footing(a,b,z+.9)
+   const u=Math.abs(g-z)<1.35?a:x,v=Math.abs(g-z)<1.35?b:y,h=(u===a?g:z)+size
+   drops.push({pose:[u-len,v,h,u+len,v,h,size,0,kind],world:scope(),bounce:s.time})
+  }
+  save()
+ }
+ function fracture(x,y,target){
+  if(!target||vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))?.key!==target.key)return notify('Face exposed crystals within 3.4 m')
+  const {a,b,z,kind,key}=target,hits=1+(cracks.get(key)||0)
+  if(!forge.campEdit(a,b,0,hits>=3?55:57+hits))return
+  debris={a,b,z,kind,time:s.time}
+  sound(hits>=3?425:930-hits*83,.22,.085);sound(156,.14,.06)
+  if(hits>=3)scatter(a+.5,b+.5,z,kind)
+  notify(minerals[kind]+' · '+(hits>=3?'Broken · walk up to the pieces':hits+'/3'))
+ }
+ function split(t){
+  m.splitPose(t.x,t.y,t.h,t.angle,t.n)
+  for(let j=0;j<t.n;j++)drops.push({pose:Array.from(loot.subarray(9*j,9*j+9)),world:scope(),tree:t})
+  save()
+ }
+ function collect(on,x,y){
+  let n=0,change=false,world=scope(),best=9
+  nearDrop=''
+  for(let j=drops.length-1;j>=0;j--){
+   const d=drops[j]
+   if(d.world!==world||s.body!==0)continue
+   if(action&&d.tree===action&&s.time-action.start<fallTime(action.h)+1.22)continue
+   d.tree=null
+   const [a,b,z,u,v,w,r,,kind]=d.pose
+   if(Math.abs(a-x)>96||Math.abs(b-y)>96){delete d.pull;continue}
+   const dx=u-a,dy=v-b,k=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)))
+   const dist=Math.hypot(x-a-k*dx,y-b-k*dy,(c[21]+(s.jump||0)+r-z-k*(w-z)))
+   const t=d.bounce==null?1:Math.min(1,(s.time-d.bounce)/.55)
+   if(!on||dist>6)delete d.pull
+   if(on&&dist<=1.2&&t>=1)d.pull??=s.time
+   const progress=d.pull==null?t-1:(s.time-d.pull)/.43
+   if(progress>=1){
+    if(kind)goods[minerals[kind]]++
+    else logs++
+    drops.splice(j,1);change=true
+    if(audio)trailSound('pickup',1+.04*(j%5))
+    notify('+1 '+minerals[kind]+' · '+(kind?goods[minerals[kind]]:logs)+' in pack')
+    continue
+   }
+   if(dist<best){best=dist;nearDrop=minerals[kind]+' · '+dist.toFixed(1)+' m · Walk within 1.2 m'}
+   if(n<128){loot.set(d.pose,n*9);loot[9*n+7]=progress;n++}
+  }
+  m.lootSize(n)
+  if(change)save()
+ }
  function save(){
-  // Award pending logs even when the page closes during the fall.
-  try{localStorage.setItem(bagKey,JSON.stringify({logs:logs+owed,torch,goods}))}
+
+  try{localStorage.setItem(bagKey,JSON.stringify({logs,torch,goods,drops:drops.map(({pose,world})=>({pose,world}))}))}
   catch{notify('Backpack changes could not be saved')}
  }
  const fallTime=h=>m?.fallSeconds?.(h)??1.46
  let falling
  const motions=new Map(),sharedHits=new Map()
- function attach(mesh,config){m=mesh;c=config;falling=new Float32Array(m.memory.buffer,m.timberData(),12*13)}
+ function attach(mesh,config){m=mesh;c=config;loot=new Float32Array(m.memory.buffer,m.lootBuffer(),128*9);falling=new Float32Array(m.memory.buffer,m.timberData(),12*13)}
  // All players count hits in server order. The finishing strike is also
  // the unique key of the durable stump, even if two axes land together.
  if(typeof liveWorld!=='undefined')liveWorld.on(1,(a,event)=>{
@@ -110,8 +171,9 @@ const fieldcraft=(()=>{
   const angle=cut?best:dir,mode=cut?2:1
   if(event.mine&&s.walk&&s.body===0){
    motions.delete(k)
-   if(cut){heldAxe=false;lockKey=null;logs+=owed;owed=n;save();tree=null}
+   if(cut){heldAxe=false;lockKey=null;tree=null}
    action={key:k,x,y,h,lo,hi,angle,hits,need,n,mode,start:s.time-event.age}
+   if(cut)split(action)
    impact=s.time
   }else{
    if(action?.key===k&&action.mode===1)action=null
@@ -119,7 +181,7 @@ const fieldcraft=(()=>{
   }
  })
  function clear(){
-  m.clearGrove();fires.clear();farm.clear();oreTaken.clear();m.clearField()
+  m.clearGrove();fires.clear();farm.clear();oreTaken.clear();cracks.clear();m.clearField()
  }
  function replay([token,x,y,z,op]){
   const k=point(x,y)
@@ -131,11 +193,13 @@ const fieldcraft=(()=>{
   else if(op===53)m.removeStump(x,y)
   else if(op===54)fires.set(k,{x:x+.5,y:y+.5,key:k,z:z*.5,post:true})
   else if(op===55){oreTaken.add(k);m.fieldEdit(x,y,op)}
+  else if(op===57)m.chipStump(x,y)
+  else if(op===58||op===59){cracks.set(k,op-57);m.fieldEdit(x,y,op)}
   else if(op===56){farm.add(k);m.fieldEdit(x,y,op)}
  }
- function travel(){
-  logs+=owed;owed=0
-  heldAxe=false;lockKey=null;near=spot=action=swing=tree=null;if(typeof room==='undefined'||!room){scars.clear();m?.clearNotches()}
+ function travel(id){
+  mine=debris=null;for(const d of drops){delete d.pull;delete d.bounce;delete d.tree}
+  heldAxe=false;lockKey=null;near=spot=action=swing=tree=null;if(id!==undefined){scars.clear();m?.clearNotches()}
   if(pack.open)close()
  }
  function sound(freq,length,volume){
@@ -149,7 +213,7 @@ const fieldcraft=(()=>{
   tree=null
   if(!eligible()||action?.mode===2)return
   if(!m.findTree(x,y,s.yaw,c[21],+festive)){
-   if(m.findStump(x,y,s.yaw,c[21]))tree={x:c[162],y:c[163],key:point(c[162],c[163]),stump:true,h:1,need:1,hits:0,f:c[167],d:c[168]}
+   if(m.findStump(x,y,s.yaw,c[21]))tree={x:c[162],y:c[163],key:point(c[162],c[163]),stump:true,h:1,need:2,hits:c[164],f:c[167],d:c[168]}
    return
   }
   const key=point(c[162],c[163])
@@ -183,8 +247,12 @@ const fieldcraft=(()=>{
   }
   if(target.stump){
    heldAxe=false
-   if(m.findStump(x,y,s.yaw,c[21])&&point(c[162],c[163])===target.key&&forge.campEdit(target.x,target.y,0,53)){
-    logs++;save();tree=null;notify('Stump cleared · +1 log')
+   if(m.findStump(x,y,s.yaw,c[21])&&point(c[162],c[163])===target.key){
+    const done=!!c[164]
+    if(!forge.campEdit(target.x,target.y,0,done?53:57))return
+    if(audio)trailSound(done?'crack':'chop')
+    if(done){scatter(target.x,target.y,m.elevation(target.x,target.y),0);tree=null}
+    notify(done?'Stump cleared · Collect the log':'Stump split · 1/2')
    }
    return
   }
@@ -218,8 +286,8 @@ const fieldcraft=(()=>{
    heldAxe=false;lockKey=null
    if(!forge.campEdit(tree.x,tree.y,contact*100,50))return
    m.setCut(tree.x,tree.y,contact);m.notch(tree.x,tree.y,dir,1/tree.need)
-   owed=Math.max(3,Math.floor(tree.h/3));save()
-   action={...tree,start:s.time,mode:2,angle:best,n:owed}
+   action={...tree,start:s.time,mode:2,angle:best,n:Math.max(3,Math.floor(tree.h/3))}
+   split(action)
    tree=null
   }else{
    m.setCut(tree.x,tree.y,contact);m.notch(tree.x,tree.y,dir,1/tree.need)
@@ -320,8 +388,8 @@ const fieldcraft=(()=>{
   const ready=tree&&tree.f>=.55&&tree.d<=3.2
   const hitText=clock&&s.time-impact<.32&&s.time>=impact
   hit.dataset.state=hitText?'impact':ready?'ready':'aim'
-  const hint=action?.mode===2?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Packing logs  ·  '+(action.n-owed)+'/'+action.n):tree?
-   (tree.stump?'Chop stump · +1 log':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+tree.hits+'/'+tree.need:''
+  const hint=action?.mode===2?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Walk up to each log'):tree?
+   (tree.stump?'Chop stump':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+tree.hits+'/'+tree.need:nearDrop||''
   if(!hint)hit.hidden=true
   if(lastHint!==hint){
    lastHint=hint
@@ -351,18 +419,15 @@ const fieldcraft=(()=>{
   if(action?.mode===2){
    const split=fallTime(action.h)
    if(age>=split&&!action.sound){if(audio)trailSound('timber');action.sound=true}
-   // Mirror the staggered tuck in grove::action. The saved total includes
-   // everything owed from the instant of felling, even on an interrupted trip.
-   let picked=0
-   while(owed&&age>=split+1.52+.36*(action.n-owed)/Math.max(1,action.n-1)){
-    logs++;owed--;picked++
-   }
-   if(picked){
-    if(audio)trailSound('pickup',1+.055*(action.n-owed))
-    $('packOpen').animate?.([{transform:'scale(1)'},{transform:'scale(1.09)',background:'#7c4c22'},{transform:'scale(1)'}],{duration:215})
-    if(!owed){notify('+'+action.n+' logs · '+logs+' in pack · V to build a campfire');save()}
-   }
   }
+  if(mine&&(!on||s.time-mine.start>=.215)){
+   if(on)fracture(x,y,mine.target)
+   mine=null
+  }
+  if(debris&&s.time-debris.time>.65)debris=null
+  m.rockStrike(debris?.a+.5||0,debris?.b+.5||0,debris?.z||0,debris?s.time-debris.time:-1,(debris?.kind||1)-1)
+  if(drops.length)collect(on,x,y)
+  else{nearDrop='';m.lootSize(0)}
   if(action&&age>(action.mode===2?fallTime(action.h)+1.94:.62)){
    action=null
   }

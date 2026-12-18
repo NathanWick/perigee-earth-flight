@@ -62,7 +62,8 @@ API(footing) float footing(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
  if(!c){
   auto p=hollows::site(x,y);
-  if(hollows::inside(p)&&below<hollows::roof(p)+1.25f&&land(x,y)>.92f)return hollows::floor(p.y);
+  int lane=hollows::passage(p,below,1.15f);
+  if(lane>=0&&land(x,y)>.92f)return hollows::floor(p.y,p,lane);
   return terrainZ(x,y);
  }
  for(int k=mn(c->top-1,fl(below));k>=c->base-LOW;k--){
@@ -76,7 +77,8 @@ API(ceiling) float ceiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));
  if(!c){
   auto p=hollows::site(x,y);
-  if(hollows::inside(p)&&feet<hollows::roof(p)&&land(x,y)>.92f)return hollows::roof(p);
+  int lane=hollows::passage(p,feet,.15f);
+  if(lane>=0&&land(x,y)>.92f)return hollows::roof(p,lane);
   return 10000;
  }
  for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++){

@@ -27,7 +27,7 @@ namespace cloudfield {
   };
   return mix(mix(read(i,j),read(i+1,j),x-i),mix(read(i,j+1),read(i+1,j+1),x-i),y-j)*(1.f/255);
  }
- float frontAt(float e,float n){
+ float frontAt(float e,float n,V *detail=nullptr){
   float x=e/period,y=n/period,u=x+.5f,v=.5f-2*y;u-=fl(u);
   float a=(u-148.f/360)*4,b=(v-.1f)*3;
   float w=sm(0,3,mn(90*mn(a,1-a),60*mn(b,1-b)));
@@ -35,19 +35,10 @@ namespace cloudfield {
   if(w>0)mass=mix(mass,macro(512*256,384,a,b),w);
   V bank=vapor(71*x-49*y,37*x+91*y);
   V billow=vapor(311*x+121*y+.14f*(bank.x-.5f),-93*x+369*y+.14f*(bank.z-.5f));
+  if(detail)*detail=billow;
   return .69f*mass+.31f*bank.x+.31f*(billow.x-.5f);
  }
  API(frontAt) float check(float e,float n){return frontAt(e,n);}
- // Cirrus travels higher and faster than the rain-bearing layer.
- float ice(V d){
-  if(!ready||cloud<-.95f||d.z<=0)return 0;
-  float b=(radius+h)*d.z;
-  float t=root(b*b+(10500-h)*(2*radius+h+10500))-b;
-  float x=(east+d.x*sec*t-11.2f*params[23])/96000;
-  float y=(north+d.y*t-3.5f*params[23])/96000;
-  float value=vapor((.49f*x+.89f*y)*.43f,(.49f*y-.89f*x)*2.8f).z;
-  return sm(.48f,.81f,value)*(.25f+.12f*wet)*sm(.01f,.22f,d.z);
- }
  // Same curved 1.8–5.7 km layer as flight. Only the lower portion of
  // this shell can be reached by the surface camera. Keep oblique rays.
  float through(V d,float &density,float &light){
@@ -61,13 +52,13 @@ namespace cloudfield {
   if(hi<=lo||lo>=145000)return 0;
   float mid=.5f*(lo+hi),dx=d.x*sec,dy=d.y;
   float e=east+dx*mid,n=north+dy*mid;
-  float cover=frontAt(e,n)+.56f*cloud;
+  V billow;float cover=frontAt(e,n,&billow)+.56f*cloud;
   float mask=sm(.018f,.54f,cover+.04f)*sm(165000,59000,mid);
   if(mask<=0)return 0;
-  float bias=.54f*(cover-.37f)+.36f*cloud;
+  float bias=.54f*(cover-.37f)+.36f*cloud+.24f*(billow.x-.5f);
   float u=e/96000,v=n/96000;
   V weather=vapor((.819f*u-.574f*v)*.273f+.18f,(.574f*u+.819f*v)*.273f+.71f);
-  float stratus=sm(.35f,.74f,weather.z),du=.115f*(weather.x-.5f),dv=.115f*(weather.z-.5f);
+  float stratus=sm(.35f,.74f,weather.z),du=.028f*(weather.x-.5f),dv=.028f*(weather.z-.5f);
   float trans=1,lit=0;
   int count=quick?2:4;
   float optical=mn(2.1f,(hi-lo)*.000182f)*6/count;
@@ -76,7 +67,7 @@ namespace cloudfield {
    float z=sat((h+t*(d.z+.5f*t*(1-d.z*d.z)/(radius+h))-1800)/3900);
    float a=(east+dx*t)/96000,c=(north+dy*t)/96000;
    float x=a+du+.029f*(z-.5f),y=c+dv-.011f*(z-.5f);
-   V f=vapor(x,y),p=vapor((.819f*a-.574f*c)*1.37f+.45f*du,(.574f*a+.819f*c)*.68f+.45f*dv);
+   V f=vapor(x,y),p=vapor((.819f*a-.574f*c)*1.08f+.45f*du,(.574f*a+.819f*c)*.96f+.45f*dv);
    float curls=vapor(x*5+.08f*z,y*5+.025f*z+params[23]*.00032f).z;
    float tower=sm(.26f,.78f,p.z+.32f*(weather.x-.5f));
    float center=mix(.35f+.24f*tower,.63f,stratus)+.12f*(f.z-.5f);
@@ -84,7 +75,7 @@ namespace cloudfield {
    float shape=mix(f.x,p.x,.23f+.38f*stratus)+bias+.24f*(curls-.48f)*(z+1.22f)+.14f*(f.z-.5f)+.09f*(weather.y-.5f)+.19f*(tower-.5f);
    float depth=optical*sm(.39f,.71f,shape-.98f*edge*edge)*sm(0,.11f,mn(z,1-z));
    float op=1-1/(1+depth*(1+.5f*depth));
-   lit+=trans*op*sat(.64f*mix(f.y,p.y,.35f)+.4f*z+.2f*curls-.25f*(1-z));
+   lit+=trans*op*sat(.42f*mix(f.y,p.y,.35f)+.27f*billow.y+.3f*z+.18f*curls-.25f*(1-z));
    trans*=1-op;
   }
   density=1-trans;

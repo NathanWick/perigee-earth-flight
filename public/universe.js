@@ -132,6 +132,7 @@ function run(q,dt,c){
  const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0
  let limit=drive?mix(12,620,smooth(.15,.66,q.dashTime)):5.25
+ if(drive&&c.padPower)limit=5.25+(7.25+6*smooth(.18,1.15,q.dashTime))*c.padPower**1.4
  // Slow the last few metres of a super sprint for a controllable crest.
  if(drive&&q.body===0&&typeof alpine!=='undefined'){
   const [e,n]=alpine.local(q)

@@ -25,7 +25,7 @@ function create(pilot){
   c[20]=c[128]=c[170]=c[174]=1;c[21]=wasm.elevation(x,y);c[177]=.6;c[178]=.8
   fieldcraft.frame(p,x,y);wasm.render(390,240,1,0)
  }
- return {show,kit:fieldcraft,forge,c,liveWorld,falls:new Float32Array(wasm.memory.buffer,wasm.timberData(),13)}
+ return {show,drops:()=>JSON.parse(localStorage.getItem("perigee.pack.v1")).drops,kit:fieldcraft,forge,c,liveWorld,falls:new Float32Array(wasm.memory.buffer,wasm.timberData(),13)}
  `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),storage,{},pilot)
 }
 const a=create('alice'),b=create('bob')
@@ -46,7 +46,7 @@ assert.deepEqual(a.forge.payload().edits,b.forge.payload().edits)
 for(const g of [a,b])g.show(15.8)
 assert(b.falls[4]>1.46&&b.falls[4]<3.4)
 for(const g of [a,b])g.show(18)
-assert.equal(a.kit.logs,4);assert.equal(b.kit.logs,0)
+assert.equal(a.drops().length,4);assert.equal(a.kit.logs,0);assert.equal(b.kit.logs,0)
 assert.equal(b.c[255],0)
 console.log('Two clients shared five alternating axe hits, one fall, identical angle, split timing and one log award')
 

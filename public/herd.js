@@ -170,11 +170,20 @@ const animalMotion=(()=>{
    p.gx=u;p.gy=v;p.mode='browse';p.planAt=now;break
   }
  }
+ // Game pacing in metres per second. Retain individual variation within a species.
+ const bursts=[6.6,6.15,4.1,5.65,6.8,4.6,5.85,7.75,5.25,4.45,7.6,1.1,6,3.5,5.35,6.85,7.2,5,2.8,4.8,5.45,6,5.7,1,3,4,6.2]
+ function escapePace(p){
+  return (bursts[p.type]??(p.air?5.1:p.aquatic?3.1:Math.min(5.25,1.2+p.scale*3.25)))*(.93+.14*p.temper)
+ }
  function move(p,now,x,y,dt,call,free){
   if(!dt)return 0
   const rx=p.x-x,ry=p.y-y,d=Math.sqrt(rx*rx+ry*ry)
   if(p.fright&&now<p.fright.end){
    const q=p.fright
+   if(q.rush&&Math.hypot(q.x-p.x,q.y-p.y)<4&&q.end-now>1.2){
+    q.dir+=(p.temper-.5)*.65
+    q.x=p.x+Math.cos(q.dir)*11;q.y=p.y+Math.sin(q.dir)*11;p.planAt=now
+   }
    p.gx=q.x;p.gy=q.y;p.mode='flee';p.weave=0
    if(q.kick>0){
     const k=Math.min(dt,q.kick)*q.kick*14,u=p.x+Math.cos(q.dir)*k,v=p.y+Math.sin(q.dir)*k
@@ -200,16 +209,16 @@ const animalMotion=(()=>{
   const face=idle?p.aim:via?Math.atan2(via[1]-p.y,via[0]-p.x):Math.atan2(dy,dx)+p.weave
   const delta=turn(face-p.a)
   const fleeing=p.mode==='flee'
-  const turnLimit=fleeing?8.15:idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
+  const turnLimit=fleeing?(5.65-.88*Math.min(2,p.scale))/(1+.09*p.pace):idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
   const angular=Math.max(-turnLimit,Math.min(turnLimit,delta*(idle?3.6:7.8)))
-  const change=(fleeing?62:idle?7.4:24)*dt
+  const change=(fleeing?22:idle?7.4:24)*dt
   p.yawRate+=Math.max(-change,Math.min(change,angular-p.yawRate))
   p.a=turn(p.a+p.yawRate*dt)
-  const speed=idle||p.mode==='called'&&now<p.response?0:whistled?10.6+p.temper*1.2:p.mode==='browse'?p.amble:
+  const speed=idle||p.mode==='called'&&now<p.response?0:fleeing?escapePace(p)*(.66+.34*Math.min(1,(p.fright.end-now)/1.4)):whistled?10.6+p.temper*1.2:p.mode==='browse'?p.amble:
    p.trot+(p.run-p.trot)*Math.min(1,Math.max(0,(left-1.4)/3.4))
   const brake=Math.sqrt(2*10*Math.max(0,left))
   const desired=Math.min(speed,brake,via&&!p.group?3.3:Infinity)*Math.max(0,1-Math.abs(delta)*.61)
-  p.pace+=Math.max(-14*dt,Math.min((fleeing?21:9+p.temper*3)*dt,desired-p.pace))
+  p.pace+=Math.max(-14*dt,Math.min((fleeing?6.5+.4*speed:9+p.temper*3)*dt,desired-p.pace))
   const stride=Math.min(p.pace*dt,idle?dt*1.1:Math.max(0,left))
   let walked=0
   if(stride>.00001){
@@ -255,7 +264,7 @@ const animalMotion=(()=>{
   let distance=0
   for(let i=count-1;i>=0;i--)distance+=move(p,now-i*sub,x,y,sub,call,free)
   // Apply actual contact once per frame, never once per steering substep.
-  if(touch&&!p.air&&!p.aquatic&&Math.abs(p.x-x)<2&&Math.abs(p.y-y)<2)touch(p,free)
+  if(touch&&p.mode!=='flee'&&!p.air&&!p.aquatic&&Math.abs(p.x-x)<2&&Math.abs(p.y-y)<2)touch(p,free)
   return distance
  }
  function animate(p,dt,walked,far){

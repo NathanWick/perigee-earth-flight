@@ -1,17 +1,18 @@
 // A world-anchored, streaming patch for nearby water. Keep the distant
 // land pass intact. Cache the static shoreline, never cache wave phase.
 namespace tide {
-constexpr int D=84;
-struct Node{int i,j; U stamp;float edge,z,bed;bool wide;};
+constexpr int D=100;
+struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;};
 Node cache[D][D];
 struct Point{V p; U color;bool water;};
 Point strip[2][D];
 int total;
 API(waveVertices) int waveVertices(){return total;}
-float crest(float x,float y,float edge,float t){
+float crest(float x,float y,float edge,float t,float warp){
  // Short waves refract into the beach. Long swells cross in deep water.
  float p=.60f*edge-2.34f*t+.68f*sin1(.22f*x+.092f*y-.5f*t);
- float a=sin1(p),b=sin1(.174f*x-.35f*y-1.95f*t);
+ float a=sin1(p),b=.68f*sin1(.174f*x-.35f*y-1.95f*t+warp)
+                    +.39f*sin1(.319f*x+.122f*y-1.77f*t-.68f*warp);
  return mix(b,a,sm(-31,-7,edge))+.22f*sin1(.93f*y+.34f*x-3.1f*t)+.18f*sin1(.68f*x-.56f*y-2.97f*t);
 }
 // Shallow rock outcrops and bent ribbons of eelgrass, attached to
@@ -50,28 +51,34 @@ void garden(){
 }
 void draw(){
  total=0;
- if(h>=58||count>CAP-54500||(land(X,Y)>.105f&&shoreDistance(X,Y)>93))return;
+ if(h>=145||count>CAP-75000||(land(X,Y)>.105f&&shoreDistance(X,Y)>150))return;
  if(h<18)garden();
  int start=count;
  float t=params[127]?params[127]:T;
- float step=mx(ab(X),ab(Y))>8300000?2.f:1.5f;
+ float step=2.f;
  int ii=fl(X/step)-D/2,jj=fl(Y/step)-D/2;
- float fade=sm(58,23,h);
+ float fade=sm(145,16,h);
+ // Below one step of packed opacity a patch has no visible contribution.
+ if(fade<.025f)return;
+ float reach=96;
+ while(reach>30&&fade*sm(96,26,reach-4)<.025f)reach-=2;
+ float clip=(reach+4)*(reach+4);
  for(int j=0;j<D;j++)for(int i=0;i<D;i++){
   int u=i+ii,v=j+jj;
   float x=u*step,y=v*step,d2=sq(x-X)+sq(y-Y);
   auto &p=strip[j&1][i];
+  if(d2>clip){p.water=false;p.p.z=-1e6f;continue;}
   auto &a=cache[U(u+33554432)%D][U(v+33554432)%D];
   if(a.stamp!=revision||a.i!=u||a.j!=v){
    float soil=land(x,y),edge=bankMeter(x,y,soil);
    bool wide=soil<.12f||habitat(x,y).kind==9;
-   a={u,v,revision,edge,edge<4?terrainZ(x,y):0,basinDepth(x,y,edge,soil<.12f),wide};
+   a={u,v,revision,edge,edge<4?terrainZ(x,y):0,basinDepth(x,y,edge,soil<.12f),4.4f*(noise(.025f*x,.025f*y)-.5f),wide};
    if(modified(fl(x),fl(y)))a.edge=100;
   }
-  p.water=a.edge<0&&d2<59*59;
-  if(a.edge<4&&d2<63*63&&visible({x,y,a.z},step*3)){
-   float f=fade*sm(59,38,root(d2)),edge=a.edge;
-   float wave=crest(x,y,edge,t);
+  p.water=a.edge<0&&d2<96*96;
+  if(a.edge<4&&d2<101*101&&visible({x,y,a.z},step*3)){
+   float f=fade*sm(96,26,root(d2)),edge=a.edge;
+   float wave=crest(x,y,edge,t,a.warp);
    float amp=(a.wide?.34f:.088f)*f*(1+.41f*wet);
    float strength=sm(.02f,1.48f,a.bed);
    float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave);
@@ -82,7 +89,9 @@ void draw(){
    float foam=spray*sm(.06f,.7f,noise(.84f*x-.54f*t,.78f*y+.35f*t));
    float glancing=1-sat(ab(Z-z)/root(.01f+d2+sq(Z-z)));
    float reflect=sq(glancing)*(.67f+.13f*wave);
-   float alpha=sat(.28f+sm(0,11,a.bed)*.33f+reflect+foam+1-f);
+   // Fade opacity as well as displacement. The old +1-f forced
+   // outlying triangles completely opaque at the boundary.
+   float alpha=f*sat(.33f+sm(0,11,a.bed)*.44f+reflect+foam);
    V tint=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,a.bed))*(1+.104f*wave);
    tint=mix(tint,Z>=z?mix(rgb(0x91c7df),haze,wet):rgb(0x7cd6dc),reflect);
    tint=mix(tint,rgb(0xf2fffb),foam);

@@ -59,6 +59,9 @@ padDevice.axes=[.5,-.75,.62,-.46]
 let c=step(10)
 assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&c.boost&&c.look>.3&&c.vertical<-.1)
 assert(game.s.v>0)
+padDevice.axes=[0,-1,0,0]
+for(let j=0;j<100;j++)step(6)
+assert(game.s.v>16&&game.s.v<19)
 padDevice.axes.fill(0)
 tap(0);assert(game.s.jump>0)
 tap(2);assert.equal(events.pop(),'KeyZ')
@@ -71,7 +74,10 @@ step(7);assert(!game.s.landed)
 padDevice.axes=[0,-1,.85,.4]
 c=step(7,5)
 assert(c.lift===1&&c.turn>0&&c.forward===1&&c.pitch>0&&c.boost)
-padDevice.axes.fill(0);assert.equal(step(6).lift,-1)
+padDevice.axes.fill(0);assert.equal(step(6).lift,-.54)
+padDevice.buttons[6].value=.5
+const half=game.step(t+=16).lift
+assert(half<0&&half>-.2)
 tap(2);tap(12);tap(13);tap(14)
 assert.deepEqual(events.splice(0),['land','orbit','home','camera'])
 tap(9);assert(game.paused)

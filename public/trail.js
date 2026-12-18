@@ -126,28 +126,44 @@ const trail=(()=>{
      const h=Math.min(left,1/90);left-=h
      // Damped roll about the body's long axis. Stop at the flank instead
      // of continuing through the floor. Ballistic translation uses metres.
+     // Sample the support under the torso, not just its centre. Project
+     // gravity down the tangent, with static and kinetic friction.
+     const contact=b.z<=b.base+.018&&b.vz<.38
+     let sliding=false
+     if(contact){
+      const r=Math.max(.18,Math.min(.8,b.scale*.52)),height=(x,y)=>m.footing(x,y,b.base+1.15)
+      const gx=(height(b.x+r,b.y)-height(b.x-r,b.y))/(2*r)
+      const gy=(height(b.x,b.y+r)-height(b.x,b.y-r))/(2*r)
+      const slope=Math.hypot(gx,gy),speed=Math.hypot(b.vx,b.vy)
+      sliding=slope>(speed>.09?.255:.36)&&slope<6
+      const g=9.81/(1+slope*slope)
+      if(sliding){b.vx-=gx*g*h;b.vy-=gy*g*h}
+      const drag=Math.max(0,1-h*(sliding?.245*g:4.6)/Math.max(.0001,Math.hypot(b.vx,b.vy))-.17*h)
+      b.vx*=drag;b.vy*=drag
+      b.vz=Math.min(0,b.vx*gx+b.vy*gy)
+     }
      const fx=b.x+h*b.vx,fy=b.y+h*b.vy
      const next=m.footing(fx,fy,b.z+.35)
      if(next<b.z+.22&&m.ceiling(fx,fy,next)>next+.58*b.scale){
       b.x=fx;b.y=fy;b.base=next
      }else b.vx=b.vy=0
      b.vz-=9.81*h;b.z+=b.vz*h
+     if(contact&&Math.abs(b.z-b.base)<.08){b.z=b.base;b.vz=0}
      b.spin+=(11*Math.cos(b.roll)/Math.max(.48,b.scale)-2.7*b.spin)*h
      b.roll+=b.spin*h
      if(b.roll>1.54){b.roll=1.54;b.spin*=-.14}
-     if(b.z<b.base){
+     if(b.z<=b.base){
       b.z=b.base;b.vz=b.vz< -1?-b.vz*.15:0
-      b.vx*=1-h*8;b.vy*=1-h*8
-      if(b.roll>1.51&&Math.abs(b.spin)<.18&&Math.hypot(b.vx,b.vy,b.vz)<.06)b.asleep=true
+      if(!sliding&&b.roll>1.51&&Math.abs(b.spin)<.18&&Math.hypot(b.vx,b.vy,b.vz)<.06)b.asleep=true
      }
     }
    }
    b.glance=b.side*b.roll;b.graze=Math.min(1,b.roll*.69);b.visualZ=b.z
-   if(distance(b,x,y)<154)push(b,-5)
+   if(!b.kind&&distance(b,x,y)<154)push(b,-5)
   }
  }
  function fall(o,src){
-  const a=o.a??0,k=o.k||1,dir=Math.atan2(o.y-src.y,o.x-src.x)
+  const a=o.a??o.facing??0,k=o.k||1,dir=Math.atan2(o.y-src.y,o.x-src.x)
   const base=m.footing(o.x,o.y,o.z+.25)
   const v=Math.min(4.2,1.9/Math.max(.42,k))+(o.ref?.pace||0)*.33
   if(bodies.length>=128){
@@ -525,7 +541,7 @@ const trail=(()=>{
   if(mine&&audio)trailSound('stone',1.37)
   if(health>0){injuries.set(o.id,health);if(mine)notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+health+' HP');return}
   injuries.delete(o.id)
-  if(!o.kind&&flags.falls&&age<2)fall(o,src)
+  if(flags.falls&&age<2)fall(o,src)
   if(o.ref){
    o.ref.down=true;scared.add(o.ref)
    if(mine){
@@ -735,6 +751,13 @@ const trail=(()=>{
    }
    const yaw=flags.people?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
    scene.set([o.kind,o.x,o.y,o.z,yaw,motion,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
+  }
+  for(let i=bodies.length-1;i>=0;i--){
+   const b=bodies[i]
+   if(!b.kind)continue
+   if(!(down.get(b.id)>clock)){bodies.splice(i,1);continue}
+   if(count<64&&distance(b,x,y)<154)
+    scene.set([b.kind,b.x,b.y,b.z,b.a,-Math.max(.001,b.roll),b.x-Math.fround(b.x),b.y-Math.fround(b.y)],count++*8)
   }
   c[247]=count
   if(!on){struck=true;watchTime=0;return}

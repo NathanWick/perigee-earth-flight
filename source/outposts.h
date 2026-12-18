@@ -11,14 +11,18 @@ void render(){
   float grow=sm(310,219,d)*sm(320,190,h);
   if(grow<.01f)continue;
   LocalRig tile;modelTail={q[6],q[7],0};
+  int start=count;bool fallen=q[5]<0;
+  if(fallen)rollBody=-q[5];
   space({x,y,z},a,grow,d);
+  rollBody=0;
   const V trim=rgb(0xeabb68),night=rgb(0x1a3041),cyan=rgb(0x71efed);
   if(kind>=3){
    // Ranger / sentinel. Separate limbs, visor, pack, boots and scarf.
    float stride=sin1(T*8)*q[5],bob=.023f*sin1(T*1.88f)+.038f*ab(stride);
    float lift=pose[i][0],signal=pose[i][1],duck=pose[i][2];bob-=duck*.29f;
+   if(fallen){stride=bob=lift=signal=duck=0;}
    V coat=kind==3?rgb(0xa34235):kind==4?rgb(0xd78234):kind==5?rgb(0x218b7c):rgb(0x555aaf);
-   contact(x,y,.39f,.27f,d,z,rgb(0x464635));
+   if(!fallen)contact(x,y,.39f,.27f,d,z,rgb(0x464635));
    for(int j=-1;j<=1;j+=2){
     V f=pos(j*.24f*stride,j*.129f,.095f+mx(0.f,j*stride)*.12f);
     rod(f,pos(0,j*.12f,.93f),.077f,.122f,night,6);
@@ -39,6 +43,7 @@ void render(){
    oval(pos(.14f,0,1.626f+bob),{.143f,.183f,.138f},night,9);
    oval(pos(.265f,0,1.652f+bob),{.029f,.118f,.029f},kind==3?trim:cyan,7);
   }
+  if(fallen)settleRig(start,x,y,1,z);
   modelTail={};
  }
 }

@@ -81,12 +81,29 @@ void stump(float x,float y,float height,float d){
  fade=fog(d);
  auto *mark=d<50?findMark(fl(x),fl(y),false):nullptr;
  float radius=.02227f*height;
+ if(cell(fl(x),fl(y)).chipped){
+  float h=kerf*.49f;
+  V base={x,y,z-.1f},tip={x,y,z+h},a,b;
+  for(int i=0;i<=sides;i++){
+   float t=TAU*i/sides;
+   V u={cos1(t)*radius,sin1(t)*radius,0};
+   V l=base+u,r=tip+u*.86f+V{0,0,kerf*(.12f*sin1(t*3)+.17f*rand1(i%sides))};
+   if(i){
+    surface(a,l,b,rgb(0x62381e));surface(b,l,r,rgb(0x855132));
+    surface(tip,b,r,rgb(i%3?0xffcb83:0xd58b42));
+    if(i%3==1)rod(r,r+u*.32f+V{0,0,kerf*.22f},radius*.21f,0,rgb(0xfad27f),4);
+   }
+   a=l;b=r;
+  }
+  return;
+ }
  V center={x,y,z+kerf};
- if(!mark){timber({x,y,z-.15f},center,radius*.94f);return;}
+ if(!mark||!mark->n){timber({x,y,z-.15f},center,radius*.94f);return;}
+ auto &final=mark->marks[layer(*mark,kerf)];
  V prev[4];
  for(int i=0;i<=sides;i++){
   int j=i%sides;
-  float yaw=TAU*j/sides,bite=mark->depth[j];
+  float yaw=TAU*j/sides,bite=final.depth[j];
   float half=mx(.002f,sm(0,.28f,bite)*.048f+mn(.27f,radius*.88f)*bite);
   V n={cos1(yaw),sin1(yaw),0},rim=center+V{0,0,.021f*sin1(yaw*5)};
   float r=mix(radius,.013f,(kerf+.45f)/(height+.45f));
@@ -101,6 +118,18 @@ void stump(float x,float y,float height,float d){
   for(int k=0;k<4;k++)prev[k]=p[k];
  }
 }
+float stopAngle(V rootPoint,V axis,float radius,float span){
+ // Find the first trunk contact along the slope, including uphill ridges.
+ float slope=-1.4f;
+ for(int j=2;j<=12;j++){
+  float r=span*j/12;
+  V p=rootPoint+axis*r;
+  slope=mx(slope,(terrainZ(p.x,p.y)+mn(radius,.25f)-rootPoint.z)/r);
+ }
+ float stop=PI*.5f-1.045f*slope/(1+.28f*slope*slope);
+ stop=mx(.39f,mn(2.51f,stop));
+ return stop;
+}
 void treeAction(float *guest=nullptr){
  if(!params[188]||h>50)return;
  float kerf=atHeight(params[183],params[184]);if(params[185]<=kerf)return;
@@ -111,15 +140,7 @@ void treeAction(float *guest=nullptr){
  V axis={cos1(params[189]),sin1(params[189]),0},side={axis.y,-axis.x,0};
  V rootPoint={x,y,z+kerf};
  float radius=ht*.022f,impact=fallSeconds(ht),span=mx(.2f,ht-kerf);
- // Find the first trunk contact along the slope, including uphill ridges.
- float slope=-1.4f;
- if(falling)for(int j=2;j<=12;j++){
-  float r=span*j/12;
-  V p=rootPoint+axis*r;
-  slope=mx(slope,(terrainZ(p.x,p.y)+mn(radius,.25f)-rootPoint.z)/r);
- }
- float stop=PI*.5f-1.045f*slope/(1+.28f*slope*slope);
- stop=mx(.39f,mn(2.51f,stop));
+ float stop=falling?stopAngle(rootPoint,axis,radius,span):0;
  if(!falling||t<impact){
   float q=sat(t/impact);
   // Increasing torque, followed by a small damped compression at contact.
@@ -147,18 +168,45 @@ void treeAction(float *guest=nullptr){
   V v=norm(mix(landed,axis,k)+side*((rand1(i+14)-.5f)*k*.57f));
   V b=c-v*(len*.467f),e=c+v*(len*.467f);
   b.z+=k*(terrainZ(b.x,b.y)+r-ground);e.z+=k*(terrainZ(e.x,e.y)+r-ground);
-  // Keep each log solid through the bounce, then lift, turn and tuck
-  // it under the right arm. The log leaves the frame before retirement.
-  float u=sat((a-.80f-.36f*i/mx(1,n-1))/.72f);
-  if(u>=1)continue;
+  if(a<1.22f)timber(b,e,r);
+ }
+}
+// Positions are computed once at felling, using the same terrain stop
+// angle and random offsets as the last sample of the bounce.
+float loot[128][9];int lootCount;
+API(lootBuffer) float* lootBuffer(){return loot[0];}
+API(lootSize) void lootSize(int n){lootCount=mn(128,n);}
+API(splitPose) void splitPose(float x,float y,float ht,float angle,int n){
+ float kerf=atHeight(x,y),r=mn(.25f,ht*.022f),span=mx(.2f,ht-kerf),len=span/mx(1,n);
+ V axis={cos1(angle),sin1(angle),0},side={axis.y,-axis.x,0},base={x,y,groundAt(x,y)+kerf};
+ float f=sin1(stopAngle(base,axis,ht*.022f,span));
+ for(int i=0;i<n&&i<128;i++){
+  V c=base+axis*(f*(i+.5f)*len+.25f*i)+side*(2*rand1(i+6)-1);
+  V v=norm(axis+side*((rand1(i+14)-.5f)*.57f))*(len*.467f);
+  V b=c-v,e=c+v;
+  float *p=loot[i];p[0]=b.x;p[1]=b.y;p[2]=terrainZ(b.x,b.y)+r;
+  p[3]=e.x;p[4]=e.y;p[5]=terrainZ(e.x,e.y)+r;p[6]=r;p[7]=p[8]=0;
+ }
+}
+void drawLoot(){
+ if(h>55||shadowPass)return;
+ for(int i=0;i<lootCount;i++){
+  float *p=loot[i];V b={p[0],p[1],p[2]},e={p[3],p[4],p[5]};
+  float r=p[6],u=p[7],len=root(dot(e-b,e-b));int kind=int(p[8]);
+  if(!visible((b+e)*.5f,len+1)&&u<=0)continue;
+  space(b,0,1,root(sq(b.x-X)+sq(b.y-Y)));
+  if(u<0){
+   float bounce=.34f*ab(sin1(PI*2*u))*(-u);
+   b.z+=bounce;e.z+=bounce;u=0;
+  }
   if(u>0){
    float pull=sm(0,.78f,u),pack=sm(.69f,1,u);
    float depth=1.24f-.33f*pack;
    V grip=eye+front*depth+right*(mn(.91f,aspect)*depth*(.37f+.17f*pack))
          -up*(viewScale*depth*(.34f+1.55f*pack));
-   if(guest)grip={guest[10],guest[11],guest[12]+1.16f};
+
    V mid=mix((b+e)*.5f,grip,pull);
-   mid.z+=sin1(PI*mn(1,u/.78f))*mn(1.84f,.53f+.105f*len*(i+1));
+   mid.z+=sin1(PI*mn(1,u/.78f))*mn(1.84f,.53f+.105f*len);
    V arm=right*(mn(.31f,aspect*.53f)*depth)+up*.071f+front*.036f;
    // Turn a solid section at a constant aspect ratio, even if its
    // original axis happens to point back along the forearm.
@@ -168,12 +216,21 @@ void treeAction(float *guest=nullptr){
    if(dot(start,arm)<-.8f*from*to)turn=turn+up*(sin1(PI*pull)*.65f);
    V half=norm(turn)*mix(from,to,pull);
    b=mid-half;e=mid+half;
-   timber(b,e,mix(r,.085f,pull));
-  }else timber(b,e,r);
+   r=mix(r,.085f,pull);
+  }
+  if(!kind)timber(b,e,r);
+  else{
+   V c=(b+e)*.5f,stone=kind==1?rgb(0xfe9652):kind==2?rgb(0xc5d8ef):rgb(0x7cf6dd);
+   oval(c,{r,r*.89f,r*.81f},stone*.65f,6);
+   for(int j=0;j<4;j++){
+    V dir={cos1(j*2.4f)*r,sin1(j*2.4f)*r,r*(j%2?.66f:1.24f)};
+    rod(c,c+dir,r*.56f,.01f,stone*(.93f+.19f*j),5);
+   }
+  }
  }
 }
 void action(){
- treeAction();
+ treeAction();drawLoot();
  if(!params[255])return;
  float copy[10];memcpy(copy,params+183,9*sizeof(float));copy[9]=params[169];
  for(int j=0;j<int(params[255]);j++){
@@ -239,7 +296,7 @@ API(findStump) int findStump(float x,float y,float yaw,float feet){
   float u=a+.5f-x,v=b+.5f-y,d=root(u*u+v*v);
   float f=(u*sin1(yaw)+v*cos1(yaw))/mx(.01f,d);
   if(d>best||(d>.9f&&f<.63f)||ab(terrainZ(a+.5f,b+.5f)-feet)>1.85f)continue;
-  params[162]=a+.5f;params[163]=b+.5f;params[167]=1;params[168]=d;best=d;
+  params[164]=p.chipped;params[162]=a+.5f;params[163]=b+.5f;params[167]=1;params[168]=d;best=d;
  }
  return best<3.21f;
 }

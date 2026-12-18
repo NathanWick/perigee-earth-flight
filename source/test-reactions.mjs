@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','herd','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {attach,frame,draw,key:keyDown','return {actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','herd','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {attach,frame,draw,key:keyDown','return {fall,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert','const trials={people:true};'+reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
@@ -67,7 +67,8 @@ assert.equal(trail.bodies.length,1)
 const old=pack.map(p=>p.y)
 for(let j=0;j<55;j++){s.time+=1/60;prep()}
 assert(pack.every((p,i)=>p.down||p.y>old[i]+1.5))
-assert(fire(trail.party[0]))
+// Outer runner is now behind a solid village block. Aim through the open lane.
+assert(trail.party.some(fire))
 assert.match(trail.chaseText(),/200 pts/)
 for(let j=0;j<360;j++){s.time+=1/60;prep()}
 for(const b of trail.bodies){assert(b.roll>1.49&&b.roll<=1.54&&b.z>=b.base);assert(b.asleep)}
@@ -93,4 +94,26 @@ trail.reportShot(0,0,1.72,false)
 for(let k=0;k<10;k++)frame(0,0,.05)
 assert(c[226]>0,'No wildlife fled '+c.slice(222,235))
 console.log('Wild reactions',c[226])
+for(const type of [10,1]){
+ const z=m.terrainLevel(0,6)
+ trail.fall({x:0,y:6,z:z+12,k:1,a:0,type},{x:-4,y:6})
+ const body=trail.bodies.at(-1)
+ for(let i=0;i<420;i++){s.time+=1/60;trail.populate(0,6,1/60,()=>{},()=>{})}
+ assert(body.asleep&&body.roll>1.49&&Math.abs(body.z-body.base)<.03)
+}
+let slope
+for(let x=800;x<1800&&!slope;x+=3)for(let y=70;y<1090;y+=6){
+ const z=m.terrainLevel(x,y),dx=m.terrainLevel(x+1,y)-z,dy=m.terrainLevel(x,y+1)-z
+ if(Math.hypot(dx,dy)>.54&&Math.hypot(dx,dy)<.85){slope={x,y,z,dx,dy};break}
+}
+assert(slope)
+{
+ const {x,y,z,dx,dy}=slope
+ trail.fall({x,y,z:z+.64,k:1,a:0,type:1},{x:x-dx,y:y-dy})
+ const b=trail.bodies.at(-1)
+ b.vx=b.vy=b.vz=0
+ for(let i=0;i<270;i++){s.time+=1/60;trail.populate(x,y,1/60,()=>{},()=>{})}
+ console.log('Unpowered slide',x,y,z-b.z,'m drop')
+ assert(b.z<z-.18)
+}
 `)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert)

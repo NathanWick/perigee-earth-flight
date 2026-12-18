@@ -32,10 +32,35 @@ for(const [x0,type] of [[-98304,2],[-131072,1]])for(const lane of [0,1])for(cons
  for(let j=0;j<=8448;j++){
   const y=sign===1?j/2:4224-j/2,x=m.tubePath(x0,y,lane)
   assert.equal(m.tube(x,y),type,x+" "+y)
-  const h=m.footing(x,y,(z??-40)+.8)
+  const h=m.footing(x,y,(z??m.terrainLevel(x0,sign===1?-.1:4224.1))+.8)
   assert(m.ceiling(x,y,h)-h>=3.49)
-  if(j)assert(Math.abs(z-h)<.15)
+  if(j)assert(Math.abs(z-h)<.15,[x0,sign,lane,y,z,h].join(','))
+  if(j===1408&&sign===1){
+   if(lane===0)globalThis.upper=h
+   else{
+    assert(globalThis.upper-h>15)
+    assert(m.solidAt(Math.floor(x),Math.floor(y),Math.floor(globalThis.upper-3)))
+    assert.equal(m.solidAt(Math.floor(x),Math.floor(y),Math.floor(h+1)),0)
+   }
+  }
   z=h
  }
 }
 console.log('Road samples',roads,'Both cave paths in both directions on two sites')
+
+const conf=new Float32Array(m.memory.buffer,m.config(),256)
+let natural=0
+for(let i=-16;i<-6;i++)for(let j=-6;j<=6;j++){
+ if(!m.caveMouth(i,j)||i===-8&&!j)continue
+ const [x,y]=conf.slice(162,164)
+ let z=m.terrainLevel(x,y-8)
+ for(let d=-7.75;d<=90;d+=.25){
+  const a=m.tubePath(x,y+d,0),h=m.footing(a,y+d,z+1)
+  assert(Math.abs(h-z)<.24,[x,y,d,h,z].join(','))
+  assert(m.ceiling(a,y+d,h)>h+2)
+  z=h
+ }
+ natural++
+}
+assert(natural>0)
+console.log(natural,'separate dry hillside entrances tested, plus stacked tunnels')

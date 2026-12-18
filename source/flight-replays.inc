@@ -16,8 +16,9 @@ boot=async function(){try{
   delta.x-=2.*PI*round(delta.x/(2.*PI));
   geo+=delta*(1.-smoothstep(10000.,43000.,d))*(1.-smoothstep(20000.,76000.,state.x));`)
  }
- const render41=await buildRenderer(gl)
- const w=W=query.has('measure')?272:540,h=H=query.has('measure')?153:304
+ // Lock the pixel grid while comparing consecutive replay frames.
+ const render41=await buildRenderer(gl,true)
+ const w=W=query.has('measure')?272:540,h=H=query.has('measure')?154:304
  const off=document.createElement('canvas');off.width=w;off.height=h
  const pen=off.getContext('2d',{willReadFrequently:true})
  firstPerson=query.has('first')
@@ -53,6 +54,80 @@ boot=async function(){try{
   let tile=document.createElement('label')
   tile.textContent=label;tile.append(frame);$('frames41').append(tile)
   return pen.getImageData(0,0,w,h).data
+ }
+ if(query.has('gallery')){
+  const shore=query.has('shore')
+  const gallery=$('frames41')
+  const style=document.createElement('style')
+  style.textContent='#capture41{background:#081524;color:#bddeed;padding:1.6vw;font:500 1vw system-ui} #message41{font:600 1.45vw system-ui;color:white;padding:0 0 1.3vw} #frames41{gap:1.3vw .7vw} #frames41 canvas{display:block;margin-top:.42vw;border-radius:.38vw} #frames41 label{font-variant-numeric:tabular-nums}'
+  document.head.append(style)
+  if(!shore)gallery.style.gridTemplateColumns='repeat(4,1fr)'
+  const rows=shore?[148,80,58,38,22,12,6,4,2]:[3630000,131200,63500,24500,7600,4300,1450,1.72]
+  output41.textContent='Rendering the diagnostic gallery'
+  for(const height of rows){
+   const foot=height===1.72
+   setGeo(s,foot?HOME_LAT:4.10406*RAD,foot?HOME_LON:-103.48114*RAD,foot?Math.PI:0,Math.max(0,height-6))
+   s.auto=false;s.fast=false;s.walk=foot;s.time=10;s.jump=0;s.tilt=-.41;s.feet=alpine.height({...s,walk:false})
+   skyRules.set(s,'calm',true,true)
+   for(const clear of shore?[true]:[false,true]){
+    trials.noClouds=clear
+    const state=flightView()
+    const p={...view({...s,cameraPitch:foot?-.41:shore?.72:height===1450?-.56:1.05}),weather:state.weather,noClouds:state.noClouds,h:height}
+    if(foot)p.ship=null
+    if(height<18000)for(let k=0;k<28;k++)alpine.survey(p)
+    const pix=pair(p,(height<1000?height+' m':height/1000+' km')+(shore?'':clear?'   /   No clouds':'   /   Clouds on'))
+    if(!pix.some((v,i)=>i%4===1&&v>55))throw Error('Empty preview '+height)
+    await new Promise(requestAnimationFrame)
+   }
+  }
+  output41.textContent=shore?'Perigee    /    Pacific descent':'Perigee    /    Same camera with and without clouds'
+  return
+ }
+ if(query.has('haze')){
+  const report=[]
+  for(const height of [2,160,1300]){
+   setGeo(s,HOME_LAT,HOME_LON,0,height)
+   const p=config(view({...s,cameraPitch:.095}));p.h=height
+   const first=pair(p,'Default '+height),second=pair({...p,aerial:false},'Disabled '+height)
+   const again=capture(p)
+   report.push([delta(first,second).toFixed(2),delta(first,again).toFixed(2)])
+  }
+  output41.textContent='Haze complete '+JSON.stringify(report);return
+ }
+ if(query.has('front')||query.has('wave')||query.has('clear')){
+  const clear=query.has('clear'),wave=query.has('wave')
+  const heights=clear?[3630000,1250000,700000,360000,190000,131200,93000,63500,35800,24400,14500,9000,6500,4713,2750,1447,680,320,120,22,6,1.72]:
+    wave?[148,105,82,58,38,22,12,6,2]:[180000,131200,96000,63500,49000,35000,19000,11000,5700,4200,3200,2450,1450,300,6]
+  const results=[]
+  for(const [j,height] of heights.entries()){
+   setGeo(s,4.10406*RAD,-103.48114*RAD,0,Math.max(0,height-6))
+   s.walk=height===1.72;s.auto=false;s.fast=false
+   if(s.walk){setGeo(s,HOME_LAT,HOME_LON,Math.PI,0);s.jump=0;s.feet=alpine.height({...s,walk:false});s.tilt=-.41}
+   const pitch=wave?.69:height<1800?-.5:1.05
+   let p=view({...s,cameraPitch:pitch});p.h=height;p.weather=wave?[-1,0,0,0]:[.08,0,0,0]
+   if(height<18000)for(let k=0;k<20;k++)alpine.survey(p)
+   if(clear){
+    skyRules.set(s,'calm',j%2===0,true);s.cover=.3;s.rain=.41
+    trials.noClouds=true
+    const actual=flightView()
+    if(!actual.noClouds||actual.fairClouds||actual.weather.join()!=='-1,0,0,0')throw Error('Cloud override '+height)
+    p={...p,weather:actual.weather,noClouds:true}
+    capture(p) // Populate the surface cache before the comparison.
+    const got=pair(p,'Clear '+height+' m')
+    trials.noClouds=false
+    const normal=flightView()
+    if(normal.noClouds||normal.weather[0]<-.95)throw Error('Cloud restore '+height)
+    const err=delta(got,capture({...p,weather:[-1,0,0,0]}))
+    if(err>.1)throw Error('Clear mismatch '+height+' '+err)
+    results.push(delta(got,capture({...p,noClouds:false,weather:[.34,0,0,0]})).toFixed(1))
+   }else{
+    const pix=pair(p,height+' m')
+    results.push(delta(pix,capture({...p,h:height+.05})).toFixed(2))
+   }
+   output41.textContent='Replay '+height
+   await new Promise(requestAnimationFrame)
+  }
+  output41.textContent='Replay complete · '+results.join(',');return
  }
  if(query.has('lake')){
   const lat=(90-106.5*180/1024)*RAD,lon=137.8125*RAD
@@ -127,13 +202,14 @@ boot=async function(){try{
   output41.textContent='Cloud difference to clear '+report.join(', ');return
  }
  if(query.has('bend')){
-  const heights=[12000,8000,4713,3601,3200,2700,2300,1447,780,220,40,6]
+  const colorado=query.has("colorado")
+  const heights=[...(colorado?[3630000,1250000,360000,131200,63500,24400]:[]),12000,8000,4713,3601,3200,2700,2300,1447,780,220,40,6]
   const report=[],frames=[],revisit=[]
-  const lat0=HOME_LAT+(137/(R)),lon0=HOME_LON+(-3600+67)/(R*Math.cos(HOME_LAT))
+  const lat0=HOME_LAT+(colorado?35300:137)/R,lon0=HOME_LON+(colorado?-257994:-3533)/(R*Math.cos(HOME_LAT))
   const focus={body:0,lat:lat0,lon:lon0,walk:false}
   const centre=alpine.height(focus)
   for(const [i,height] of [...heights,...heights.slice().reverse()].entries()){
-   const distance=height*.48
+   const distance=height>140000?0:height*.48
    setGeo(s,lat0-distance/R,lon0,0,height-6)
    const rise=height+alpine.height({...s,walk:false})-centre
    const p=config(view({...s,cameraPitch:Math.atan2(rise,distance)}))

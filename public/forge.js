@@ -25,7 +25,7 @@ const forge=(()=>{
   }
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
-   if(op[4]>=50&&op[4]<=56){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
+   if(op[4]>=50&&op[4]<=59){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
    else m.edit(...op.slice(1))
   }
   rendered=list
@@ -33,7 +33,7 @@ const forge=(()=>{
   if(!m.size())s.feet=undefined
  }
  function world(id,copy=false){
-  if(typeof fieldcraft!=='undefined')fieldcraft.travel()
+  if(typeof fieldcraft!=='undefined')fieldcraft.travel(id)
   shared=id;cursor=0;more=false;hold=null;dust=[];flash=null
   owned=new Set(read('mine'+id,[]))
   log=id?[]:read('solo',[])
@@ -108,7 +108,7 @@ const forge=(()=>{
   const [x,y]=alpine.local(q)
   const f=c.forward||0,r=c.side||0,l=c.lift||0,boost=c.boost
   let z=(q.feet??m.elevation(x,y))+q.jump
-  const k=1-Math.exp(-dt*10),pace=(boost?51:10.5)/Math.max(1,Math.hypot(f,r))
+  const k=1-Math.exp(-dt*10),pace=(boost?c.padPower?10.5+14*c.padPower:51:10.5)/Math.max(1,Math.hypot(f,r))
   q.east=mix(q.east,pace*(Math.sin(q.yaw)*f+Math.cos(q.yaw)*r),k)
   q.north=mix(q.north,pace*(Math.cos(q.yaw)*f-Math.sin(q.yaw)*r),k)
   if(l<=0)q.landLatch=false

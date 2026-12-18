@@ -1,7 +1,7 @@
 // Permanent changes use the terrain journal's integer cells. Transient
 // motion bends the same geometry that produced the standing tree.
 namespace grove {
-struct Cut{int x,y;bool used,removed;float height;};
+struct Cut{int x,y;bool used,removed,chipped;float height;};
 Cut table[16384];
 int total=0;
 API(clearGrove) void clear(){if(total){memset(table,0,sizeof table);total=0;}stored=false;++revision;}
@@ -14,6 +14,9 @@ API(fell) void remove(int x,int y){
  if(total>8192)return;
  Cut &c=cell(x,y);if(c.used)return;
  c={x,y,true};++total;stored=false;++revision;
+}
+API(chipStump) void chipStump(int x,int y){
+ auto &c=cell(x,y);if(c.used){c.chipped=true;stored=false;++revision;}
 }
 API(removeStump) void removeStump(int x,int y){
  Cut &c=cell(x,y);if(c.used){c.removed=true;stored=false;++revision;}

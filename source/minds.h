@@ -125,6 +125,10 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
  return s;
 }
 // A stimulus is a single world-space event, never a force relative to the player.
+float burst(int t,float k){
+ constexpr float speed[]={6.6f,6.15f,4.1f,5.65f,6.8f,4.6f,5.85f,7.75f,5.25f,4.45f,7.6f,1.1f,6,3.5f,5.35f,6.85f,7.2f,5,2.8f,4.8f,5.45f,6,5.7f,1,3,4,6.2f};
+ return t>=0&&t<27?speed[t]:mn(5.25f,1.2f+k*3.25f);
+}
 API(startle) int startle(U key,float x,float y,int severity,float k){
  Agent &o=find(key);
  if(o.id!=key||T-o.stamp>1)return 0;
@@ -133,7 +137,7 @@ API(startle) int startle(U key,float x,float y,int severity,float k){
  o.dx=cos1(a);o.dy=sin1(a);o.gx=o.x+r*o.dx;o.gy=o.y+r*o.dy;
  o.panic=T+(severity==1?2.45f:4.2f)+rand1(key+31);
  o.action=Flee;o.next=T;o.safe=o.panic+2;o.until=o.panic;o.stuck=0;
- o.desire=mn(10,mx(2.2f,k*7.8f));if(severity==3)o.shock=T+.21f;
+ o.desire=mn(6.8f,mx(1.5f,k*5.7f));if(severity==3)o.shock=T+.21f;
  return 1;
 }
 void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &r,bool young,bool close){
@@ -315,8 +319,13 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    float rate=limit(delta*6.5f,turnRate/(1+.064f*o.speed));
    o.turn+=limit(rate-o.turn,(fast?29:17)*slice);
    o.yaw=wrap(o.yaw+o.turn*slice);
+   if(o.action==Flee){
+    float cap=burst(t,k)*(.93f+.14f*rand1(o.id+41));
+    if(o.panic>T)o.desire=cap*(.72f+.28f*sat(o.panic-T));
+    else o.desire=mn(cap,o.desire);
+   }
    float cruise=walk?mn(o.desire,root(mx(0,9.5f*(d-.05f))))*sm(1.46f,.22f,ab(delta)):0;
-   o.speed+=mx(-10*slice,mn(cruise-o.speed,(fast?10:3.4f)*slice));
+   o.speed+=mx(-10*slice,mn(cruise-o.speed,(o.action==Flee?7.4f:fast?10:3.4f)*slice));
    float stride=o.speed*slice;
    if(stride<.00001f)continue;
    float u=o.x+stride*cos1(o.yaw),v=o.y+stride*sin1(o.yaw);

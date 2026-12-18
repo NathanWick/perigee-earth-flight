@@ -348,6 +348,7 @@ function mountStep(q,dt,input){
  const boost=pace*mix(2.5,3.8,smooth(8,140,h))
  const driveLimit=Math.min(3000000,2.35*h)*smooth(85,420,h)
  let speed=power?mix(boost,Math.max(boost,driveLimit),smooth(.12,1.1,q.boostTime)):pace
+ if(power&&input.padPower)speed=mix(pace,Math.max(1.75*pace,speed*.38),smooth(0,1.12,q.boostTime))
  // An unsteered vertical climb can keep the planet in sight. A pitch
  // input gives the pilot permanent control, including at either pole.
  if(!q.aimed&&u&&!f&&!x){

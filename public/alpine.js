@@ -195,13 +195,15 @@ const alpine=(()=>{
    uniform vec2 shadowOrigin,cutOrigin,fieldPhase;
    uniform float wet;
    uniform vec2 immersion;
+   uniform float airLayer;
    uniform vec3 solarRay;
    uniform vec2 sunSlope;
    uniform vec3 ambient;
    uniform vec3 held;
    uniform vec4 hearth[4];
    uniform int fireCount;
-   uniform highp sampler2D grass,rock,shadow,cuts,channels,district;
+   uniform highp sampler2D grass,rock,shadow,cuts,channels;
+   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float traced(vec2 pos,float scale){return 0.;}':earthChart.waterShader}
    out vec4 outColor;
    void main(){
     vec3 col=paint;
@@ -214,6 +216,8 @@ const alpine=(()=>{
      if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
      float t=length(delta.xy)*(mix(.000237,.000135,smoothstep(120.,1650.,camera.z))+.0005*wet);
      float fog=1.-(1.-smoothstep(4800.,9000.,length(delta.xy)))/(1.+t+t*t);
+     float veil=airLayer*.000096*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
+     fog=1.-(1.-fog)/(1.+veil);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
@@ -252,11 +256,12 @@ const alpine=(()=>{
      // until the native animated water can resolve both banks.
      float width=max(length(dFdx(delta.xy)),length(dFdy(delta.xy)));
      if(urban>0.&&dist>260.){
-      vec3 info=textureLod(district,city,log2(max(1.,width/128.))).rgb;
+      vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
       col=mix(col,mix(vec3(.23,.25,.275),haze,fog),min(.58,info.b*2.)*w);
       col=mix(col,mix(vec3(.055,.445,.58),haze,fog),min(1.,sqrt(info.g)*1.27)*w);
      }
+     if(dist>145.)col=mix(col,mix(vec3(.055,.452,.595),haze,fog),traced(world.xy,width)*smoothstep(145.,645.,dist));
      vec2 chart=(world.xy+vec2(6148.))/vec2(16384.,12288.);
      if(dist>300.&&all(greaterThan(chart,vec2(.0)))&&all(lessThan(chart,vec2(1.)))){
       float water=textureLod(channels,chart,log2(max(1.,width/8.))).r;
@@ -338,8 +343,12 @@ const alpine=(()=>{
       vec2 drift=texture(grass,uv/28.+vec2(t*.008,-t*.012)).rg-.47;
       uv+=drift*.78+vec2(.45*sin(.92*uv.y+t),.39*cos(.52*uv.x-.86*t));
       // Ripple normals, angle-dependent sky reflection and sun glitter.
-      vec2 ripples=vec2(sin(dot(uv,vec2(3.,4.))+2.9*t)+.54*sin(11.*uv.y+4.*t),
-       sin(dot(uv,vec2(-2.,6.))-4.*t)+.61*cos(9.*uv.x-5.*t));
+      float fine=1.-smoothstep(11.,48.,d);
+      vec2 slope=texture(grass,uv/13.+drift*.28-vec2(.027,.014)*t).rg-.46;
+      // Independent travelling wavelets ride the longer swell. Texture
+      // filtering attenuates distant facets instead of aliasing a sine lattice.
+      vec2 capillary=texture(grass,mat2(.22,.13,-.13,.22)*uv+slope*.25+vec2(.083,-.047)*t).rg-.46;
+      vec2 ripples=3.2*slope+fine*(3.9*capillary+vec2(.38,-.27)*sin(dot(uv,vec2(2.,3.))+2.9*t+drift.r*6.));
       vec3 normal=normalize(vec3(ripples*(.053+.05*wet),1.));
       vec3 r=reflect(ray,normal);
       float spec=pow(max(0.,dot(r,solarRay)),164.);
@@ -347,10 +356,10 @@ const alpine=(()=>{
       float foam=smoothstep(.51,.94,paint.r);
       float froth=smoothstep(.19,.55,paint.r+.11*ripples.x+drift.g*.71)*(1.-smoothstep(9.,25.,d));
       col=mix(col,ambient*vec3(.84,1.,.98),froth*.7);
-      col+=ambient*(.039*ripples.y+.061*grazing+foam*.063*ripples.x);
+      col+=ambient*(.026*ripples.y+.018*ripples.x+.061*grazing+foam*.063*ripples.x);
       col+=vec3(1.,.88,.7)*spec*1.25*smoothstep(.01,.24,solarRay.z)*(1.-wet);
       if(below>0.)col=mix(col,vec3(.6,.93,.96)*ambient,smoothstep(.40,.96,ray.z)*.83);
-      opacity=clamp((receiveSun*255.-10.)/40.+grazing*.43+foam*.2,.27,1.);
+      opacity=clamp((receiveSun*255.-10.)/40.*(1.+grazing*.43+foam*.2),0.,1.);
       opacity=mix(opacity,1.,smoothstep(0.,.56,below));
      }
      if(below>0.){
@@ -373,7 +382,7 @@ const alpine=(()=>{
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
   const immersion=loc('immersion'),solarRay=loc('solarRay')
-  const terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet')
+  const terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
   const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
   const immediate=gl.createBuffer()
@@ -507,7 +516,8 @@ const alpine=(()=>{
   gl.generateMipmap(gl.TEXTURE_2D)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.uniform1i(loc('channels'),4)
-  if(typeof earthChart!=='undefined'){earthChart.upload(gl,5);gl.uniform1i(loc('district'),5)}
+  const waterLoc=loc('riverCentre[0]'),chartHeight=loc('chartHeight'),regional=typeof earthChart!=='undefined'?earthChart.upload(gl,5):null
+  gl.uniform1i(loc('district'),5)
   const depths=texture(2,'shadow',512,m.shadows(),true)
   const cut=texture(3,'cuts',512,m.maskData(),true),origin=loc('shadowOrigin')
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
@@ -536,6 +546,7 @@ const alpine=(()=>{
   }
   return (w,h,p,x,y)=>{
    if(gl.isContextLost())return false
+   if(regional)regional(waterLoc,chartHeight,x,y,p.h)
    const ground=p.walk&&p.h<210&&config[16]!==2
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,ground?2:1,nHull,config)
    else m.render(w,h,ground?2:1,nHull)
@@ -554,7 +565,7 @@ const alpine=(()=>{
    gl.uniform2f(fieldPhase,x%1024,y%1024)
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
-   gl.uniform1f(rain,p.weather[1])
+   gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,+(p.aerial!==false))
    gl.uniform2f(immersion,p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
    gl.uniform3f(solarRay,config[171],config[172],config[173])
    const day=config[174]+.42*config[245],dusk=config[179]
@@ -668,6 +679,7 @@ const alpine=(()=>{
   earthBoot.state.adaptive=adapt
   previous=p
   config[144]=earthBoot.state.level
+  m.distanceHaze?.(+(p.aerial!==false))
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]
   config[243]=+(config[241]!==Math.fround(dx)||config[242]!==Math.fround(dy))
@@ -711,8 +723,8 @@ const alpine=(()=>{
   cell.wall-=(wt-cell.last)*(4+7*force);cell.last=wt
   if(cell.wall< -310)cell.wall=295
   const wall=sharedWeather?174-((age*(4+7*force))%484):cell.wall
-  config.set([climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
-  if(climate===6)config[4]=Math.max(.2+.45*force,config[4])
+  config.set([p.noClouds?0:climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
+  if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0
@@ -786,13 +798,14 @@ const alpine=(()=>{
  function gradient(q){
   if(!m)return null
   const [x,y]=local(q)
-  if(m.modified(Math.floor(x),Math.floor(y)))return null
+  if(m.modified(Math.floor(x),Math.floor(y))||q.feet!=null&&m.tube?.(x,y)&&q.feet<m.terrainLevel(x,y)-1)return null
   const span=.58
   return [(m.terrainLevel(x+span,y)-m.terrainLevel(x-span,y))/(span*2),
           (m.terrainLevel(x,y+span)-m.terrainLevel(x,y-span))/(span*2)]
  }
  function deflect(q,dx,dy){
   const [x,y]=local(q)
+  if(q.feet!=null&&m.tubeZone?.(x,y)&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
   m.slide(x,y,dx,dy)
   if(typeof fortress!=='undefined')return fortress.block(q,x,y,config[120],config[121])
   return [config[120],config[121]]

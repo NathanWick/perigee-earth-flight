@@ -107,7 +107,10 @@ const pad=(()=>{
      if(typeof fieldcraft!=='undefined'&&!companions.armed){
       if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))return
       if(pressed[1]&&!s.wings&&!s.swim){fieldcraft.key('KeyT');return}
-      if(pressed[6]){if(typeof trail!=='undefined'&&trail.rifle)giants.zoom();else fieldcraft.key('KeyV');return}
+      if(pressed[6]){
+       if(typeof trail!=='undefined'&&trail.rifle){giants.zoom();return}
+       if(!x&&!y){fieldcraft.key('KeyV');return}
+      }
       if(pressed[11]&&typeof trail!=='undefined'&&trail.rifle){giants.locate();return}
      }
      if(pressed[11]){
@@ -142,13 +145,14 @@ const pad=(()=>{
   }
   if(s.homing)return
   const pull=i=>Math.max(0,Math.min(1,((game.buttons[i]?.value||0)-.09)/.91))
-  const lift=s.walk?s.wings||s.swim?+btn[0]-btn[1]:0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],pull(6))
+  const lift=s.walk?s.wings||s.swim?+btn[0]-btn[1]:0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],.54*pull(6)**1.65)
   if(!s.walk){
    const drive=x||y||lift>0
    if((s.auto||s.launch||s.coast)&&(drive||lift||look||pitch))manual()
    if(s.landed&&drive)flightKey('KeyW')
   }
-  return {x,y,look,pitch,lift,boost:btn[10]||(!s.walk&&!forge.enabled&&btn[5])}
+  const run=s.walk&&!forge.enabled&&!(typeof trail!=='undefined'&&trail.rifle)?pull(6):0
+  return {x,y,look,pitch,lift,boost:btn[10]||(!s.walk&&!forge.enabled&&btn[5])||run>0,run:btn[10]?1:run}
  }
  function navigate(now,pressed,btn,x,y,scroll){
   const quest=paused&&$('ranger')?.open
@@ -191,6 +195,7 @@ const pad=(()=>{
  }
  function mixInput(c,v){
   if(!v)return
+  if(!c.boost&&v.boost)c.padPower=s.walk?v.run:1
   c.forward=cap(c.forward-v.y);c.side=cap(c.side+v.x);c.boost=c.boost||v.boost
   if(s.walk){if(s.wings||s.swim)c.lift=cap((c.lift||0)+v.lift);c.look=cap(c.look+v.look);c.vertical=cap(c.vertical+v.pitch)}
   else{c.turn=cap(c.turn+v.look);c.pitch=cap(c.pitch+v.pitch);c.lift=cap(c.lift+v.lift)}

@@ -2,32 +2,97 @@
 // a height datum with the trunk, with wide chambers where they reunite.
 namespace hollows {
 constexpr float length=4224;
-struct Site{float x,y;U id;bool lava;};
-Site site(float x,float y){
- int i=fl(x/32768+.5f),j=fl(y/32768+.5f);
+struct Site{float x,y;U id;bool lava;int i,j;};
+// A watershed selects a dry rock face with rising ground behind it.
+// Cache immutable geology, never camera or edited heights.
+struct Mouth {int i,j;float x,y;U id;bool valid,lava;};
+Mouth cache[1024];
+Mouth mouth(int i,int j){
  U id=seed(i,j);
- // Preserve the old settlement and regional relief.
- if(!i&&!j||district::weight(i*32768,j*32768)>.01f)return {1e6f,1e6f,id,false};
- return {x-i*32768,y-j*32768,id,bool((U(i)+j)&1)};
+ auto &m=cache[id&1023];
+ if(m.id==id&&m.i==i&&m.j==j&&m.id)return m;
+ m={i,j,0,0,id,false,bool(hash(id+33)&1)};
+ if(!j&&(i==-6||i==-8)){
+  // Stable entrance coordinates for the two named Atlas landmarks.
+  m.x=i*16384;m.valid=true;m.lava=i==-6;return m;
+ }
+ if(!i&&!j||rand1(id+315)<.43f)return m;
+ float best=5;
+ for(int a=0;a<14;a++){
+  float x=i*16384+fl(11000*(rand1(id+a*21)-.5f)),y=j*16384+fl(4200*rand1(id+a*31+4)-2400);
+  if(district::weight(x,y)>0||land(x,y)<.96f||land(x,y+length)<.96f)continue;
+  float z=sample(x,y),rise=sample(x,y+95)-z;
+  if(z>52||rise<4||district::channel(x,y)<250)continue;
+  float score=mn(50,rise)+mn(25,sample(x,y+600)*.14f)-ab(z-18)*.16f;
+  if(score<=best)continue;
+  bool dry=true;
+  for(int t=0;t<=length;t+=176)if(land(x,y+t)<.95f||district::channel(x,y+t)<135){dry=false;break;}
+  if(dry){m.x=x;m.y=y;m.valid=true;best=score;}
+ }
+ return m;
+}
+Site site(float x,float y){
+ // This cell is reserved for the settlement and has no tube survey.
+ if(ab(x)<8192&&ab(y)<8192)return {1e6f,1e6f,0,false};
+ int i=fl(x/16384+.5f),j=fl(y/16384+.5f);
+ Mouth m=mouth(i,j);
+ if(!m.valid)return {1e6f,1e6f,m.id,false};
+ return {x-m.x,y-m.y,m.id,m.lava,i,j};
 }
 float spine(float y,U id){
- return 30*sin1(y*.010f)+6*sin1(y*.034f)+18*sin1(y*.006f)*(2*rand1(id)-1);
+ return sm(0,110,length-y)*(9*sin1(y*.027f)*sin1(y*.003f+rand1(id)*6)+30*sin1(y*.010f)+6*sin1(y*.034f)+18*sin1(y*.006f)*(2*rand1(id)-1));
 }
 float offset(float y,U id){
  float wave=sin1(PI*y/704);
- return (48+14*rand1(id+61))*wave*ab(wave);
+ return (48+14*rand1(id+61)+6*sin1(y*.037f))*wave*ab(wave);
 }
-float floor(float y){
- return -38+7*sin1(.006f*y)+1.6f*sin1(.051f*y);
+// The same fault splits, dives through a lower stratum, passes BELOW
+// the upper corridor, then rejoins it in an eroded chamber.
+float separation(float y){
+ float f=y-1408*fl(y/1408);
+ return sm(205,487,mn(f,1408-f));
 }
-float width(float y,U id){return 5.6f+1.18f*sin1(y*.078f)+3.7f*sm(9,0,ab(offset(y,id)));}
-float gap(Site s){
- float d=s.x-spine(s.y,s.id);
- return mn(ab(d),ab(d-offset(s.y,s.id)))-width(s.y,s.id);
+// Follow the underside of the actual massif. Sweep both directions
+// to respect cover while keeping a walkable grade between saddles.
+struct Strata{U id;float z[265];};
+Strata beds[32];
+float floor(float y,Site s,int lane){
+ U id=s.id;
+ auto &b=beds[(id>>15)&31];
+ if(b.id!=id){
+  b.id=id;Mouth m=mouth(s.i,s.j);
+  for(int j=0;j<=264;j++){
+   float u=m.x+spine(16*j,id),v=m.y+16*j;
+   float z=mn(sample(u,v),sample(u+offset(j*16,id),v));
+   b.z[j]=z-16-19*sm(0,390,mn(16*j,4224-16*j));
+   if(j)b.z[j]=mn(b.z[j],b.z[j-1]+2.25f);
+  }
+  for(int j=263;j>=0;j--)b.z[j]=mn(b.z[j],b.z[j+1]+2.25f);
+ }
+ float v=mx(0,mn(263.99999f,y/16));int j=mn(263,fl(v));
+ float bed=mix(b.z[j],b.z[j+1],v-j)+.52f*sin1(.051f*y)+.6f*sin1(.022f*y+TAU*rand1(id+56));
+ return bed-lane*separation(y)*(18+1.3f*sin1(y*.016f));
 }
-bool zone(Site s){return ab(s.x)<156&&s.y>=-118&&s.y<=length+118;}
-float roof(Site s){return floor(s.y)+3.5f+sm(0,-5,gap(s))*(3+1.3f*sin1(.096f*s.y));}
+float width(float y,U id){
+ float chamber=sm(18,0,ab(offset(y,id)));
+ return 5.95f+1.16f*sin1(y*.078f)+1.2f*sin1(.021f*y+TAU*rand1(id+7))+4.5f*chamber;
+}
+float side(Site s,int lane){return ab(s.x-spine(s.y,s.id)-(lane?offset(s.y,s.id):0))-width(s.y,s.id);}
+float gap(Site s){return mn(side(s,0),side(s,1));}
+bool zone(Site s){return ab(s.x)<165&&s.y>=-155&&s.y<=length+155;}
 bool inside(Site s){return zone(s)&&s.y>=0&&s.y<=length&&gap(s)<0;}
+float roof(Site s,int lane){
+ float r=width(s.y,s.id),d=separation(s.y)>.5f?side(s,lane):gap(s);
+ float arch=root(sat(1-sq(1+d/r)));
+ float vault=3.15f+1.22f*sin1(s.y*.096f)+.38f*sin1(s.x*1.5f+s.y*.41f)+sm(7,11,r)*3.2f;
+ return floor(s.y,s,lane)+3.57f+arch*(vault+2.65f*(noise(s.x*.35f,s.y*.52f)-.55f));
+}
+int passage(Site s,float z,float reach){
+ if(!inside(s))return -1;
+ for(int lane=0;lane<2;lane++)
+  if(side(s,lane)<0&&z>=floor(s.y,s,lane)-reach&&z<roof(s,lane)+reach)return lane;
+ return -1;
+}
 API(tube) int tube(float x,float y){
  Site s=site(x,y);return inside(s)&&land(x,y)>.92f?(s.lava?2:1):0;
 }
@@ -38,12 +103,14 @@ API(tubeZone) int near(float x,float y){return zone(site(x,y));}
 float carve(float x,float y,float z){
  Site s=site(x,y);if(!zone(s))return z;
  float t=mn(s.y,length-s.y);
- if(t>=0)return mx(z,floor(s.y)+12*sm(12,0,gap(s)));
- // A ramp reaches the open end of the tube below the intact ridge.
- float w=sm(19,-.2f,gap(s))*sm(-118,-25,t);
- return mix(z,floor(s.y),w);
+ float bed=floor(s.y,s,0);
+ // Blend the exposed gully into the rock face before the roof closes.
+ float rim=sm(23,0,gap(s));
+ if(t>=0)return mx(z,bed+rim*(13+2*noise(.23f*x,.23f*y)));
+ float w=sm(25,-.2f,gap(s))*sm(-155,-18,t);
+ return mix(z,bed,w);
 }
 bool open(float x,float y,float z){
- Site s=site(x,y);return inside(s)&&z>=floor(s.y)&&z<roof(s)&&land(x,y)>.92f;
+ Site s=site(x,y);return passage(s,z,0)>=0&&land(x,y)>.92f;
 }
 }

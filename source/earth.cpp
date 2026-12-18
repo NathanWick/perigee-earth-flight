@@ -161,7 +161,10 @@ float baseTerrain(float x,float y){
   if(r<12)surface-=sm(12,-3,r)*1.8f;
  }
  if(soil>.92f)surface=hollows::carve(x,y,surface);
- return soil==1?surface:mix(.12f*sin1(x*.48f+y*.74f)+.052f*cos1(x*.8f-y*1.42f),surface,soil);
+ // The waterline must be shared by every grid. Short swells live only
+ // in the animated water mesh. Sampling them on the parent grids used
+ // to turn their crests into broad parallel bands.
+ return soil==1?surface:surface*soil;
 }
 #include "sculpt.h"
 #include "blocks.h"
@@ -206,10 +209,13 @@ V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu;U seen;
 V sun={-.62f,-.55f,.56f},haze;
+bool aerial=true;
 float dustDensity=0;
 float fog(float d){
  float q=d*(mix(.000237f,.000135f,sm(120,1650,Z))+.0005f*wet+dustDensity);
- return 1-(1-sm(4800,9000,d))/(1+q+q*q);
+ // Optical depth of a low layer of suspended aerosols, clearest above it.
+ float veil=aerial?.000096f*d*sm(240,1900,d)*(1-sm(180,3100,Z)):0;
+ return 1-(1-sm(4800,9000,d))/((1+q+q*q)*(1+veil));
 }
 V light(V color,float k){
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
@@ -297,8 +303,28 @@ float groundAt(float x,float y){
  }
  return terrainZ(x,y);
 }
+// Regional climate gradients are independent of the seasonal paint
+// on Pinecrest. Use the same masks for the map and tree distribution.
+float latitudeAt(float y){return ab(33.31f+y*.000008993216f);}
+float polar(float y){return sm(56,76,latitudeAt(y));}
+float dryland(float x,float y){
+ float lat=latitudeAt(y);
+ float arid=sm(11,25,lat)*sm(40,28,lat);
+ float rain=noise(.000013f*x+4,.000014f*y+2);
+ return sm(9000,18000,mx(ab(x),ab(y)))*arid*sm(.78f,.24f,rain);
+}
 float forest(float x,float y){
- return sat(.21f+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
+ float belt=sm(19,1,latitudeAt(y));
+ return (1-polar(y))*(1-.93f*dryland(x,y))*sat(.21f+.22f*belt+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
+}
+API(mapTerrain) U mapTerrain(float x,float y){
+ if(land(x,y)<.45f)return 0xff593214;
+ float z=terrainZ(x,y),height=sm(8,415,z);
+ float relief=mn(1.28f,mx(.55f,1+(terrainZ(x-24,y+16)-z)*.022f));
+ V base=mix(rgb(0x879755),rgb(0x235f43),forest(x,y));
+ base=mix(base,rgb(0xb59862),mx(dryland(x,y),district::weight(x,y)));
+ V rock=mix(base,rgb(0x877b6b),height);
+ return pack(mix(rock,rgb(0xe1f2f8),mx(sm(334,471,z),polar(y)))*relief);
 }
 float winterCover(float x,float y){return params[131]?0:sm(970,560,mx(ab(x),ab(y)));}
 // Cache the material and its lighting response, never the moving camera's
@@ -313,7 +339,8 @@ V seaColor(float x,float y,float near){
  float swell=noise(.00043f*x+.00031f*y,.00043f*y-.00031f*x);
  float shoal=noise(.00087f*x-.00037f*y,.00087f*y+.00037f*x);
  float blue=.14f+.51f*swell+.21f*shoal;
- if(near>0)blue+=near*(.36f*(noise(x*.0061f+42,y*.0061f)-.5f)+.13f*sin1(y*2+x));
+ blue+=.19f*(noise(x*.0061f+42,y*.0061f)-.5f);
+ if(near>0)blue+=near*.14f*(noise(.046f*x+.032f*y,.031f*y-.026f*x)-.5f);
  return mix(rgb(0x06476b),rgb(0x32b4bc),sat(blue));
 }
 Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
@@ -339,7 +366,8 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
  float trees=forest(x,y)*canopy*sm(376,226,z);
  color=mix(color,rgb(0x174536),trees*.97f);
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
- color=mix(color,rgb(0xf1f8ff),snow);
+ color=mix(color,mix(rgb(0xab7654),rgb(0xeaca97),b),dryland(x,y)*sm(310,80,z));
+ color=mix(color,rgb(0xf1f8ff),mx(snow,polar(y)));
  if(b0.w){
   // Feather biome paint independently of the fixed terrain and build grid.
   // Preserve each watercourse through the transition.
@@ -488,11 +516,11 @@ void terrain(){
     auto &anchor=fetch(level,ix-(i&1),iy-(j&1),step,paint);
     z=mix(z,anchor.z,factor);bed=mix(bed,anchor.depth,factor);if(paint)color=mix(color,anchor.material.lit(),factor);
    }
-   if(bed>0&&d<56&&h<58){
-    float f=sm(56,35,d)*sm(58,23,h);
+   if(bed>0&&d<78&&h<108){
+    float f=sm(78,22,d)*sm(108,15,h);
     z-=bed*f;
     V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(bed*.086f+.33f*noise(x*.122f,y*.122f)));
-    color=mix(color,sand,f*sm(0,.24f,bed));
+    color=mix(color,sand,f*f*sm(0,.24f,bed)*sm(12,3,bed));
    }
    V a={x,y,z-d*d/12742000};
    auto &p=grid[j+N][i+N];
@@ -628,12 +656,13 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  if(!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
  if(modified(fl(x),fl(y)))return;
- if(!shadowPass&&(d<610||(compact&&z>42)))z=groundAt(x,y);
+ float soilHeight=z;
+ if(!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
  Habitat b=habitat(x,y);
  if(ht>4&&b.kind&&b.kind!=4&&b.w>rand1(id+72)){canopy(b.kind,x,y,z,ht,d,id);return;}
  // Interleave wide deciduous crowns and slender birch stands outside town.
- if(ht<4||((id%11)<4&&sq(x)+sq(y)>sq(100)&&z<365&&forest(x,y)>.32f)){
+ if(ht<4||((id%11)<4&&sq(x)+sq(y)>sq(100)&&soilHeight<365&&forest(x,y)>.32f)){
   canopy(10+int((id>>7)%6),x,y,z,ht,d,id);return;
  }
  winter::ornaments(x,y,z,ht,id,d);
@@ -1174,7 +1203,7 @@ V skyAt(float x,float y){
  float t=mx(.005f,d.z),day=sat(dot(d,grove::star)),glow=sq(sq(sq(day)));
  V sky=mix(rgb(0xf5fbff),rgb(0x1876c0),sm(-.12f,.65f,t));
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
- sky=mix(sky,rgb(0xf2f6ff),cloudfield::ice(d));
+
  float density=0,light=.55f;
  float alpha=cloudfield::through(d,density,light);
  if(alpha>0){
@@ -1403,7 +1432,7 @@ void raster(int start,int end){
       }
      }
      if((ink>>24)>=10&&(ink>>24)<=50&&v>=blockEnd&&depth[k]>0)
-      paint=mix(unpack(image[k]),paint,sm(4,49,ink>>24));
+      paint=mix(unpack(image[k]),paint,(float(ink>>24)-10)/40);
      depth[k]=z;
      image[k]=(ink>>24)==64&&illumination?pack(paint)&0xffffff:pack(paint);
     }
@@ -1414,6 +1443,7 @@ void raster(int start,int end){
 #include "underground.h"
 #include "surface.h"
 #include "software.h"
+API(distanceHaze) void distanceHaze(int on){aerial=on!=0;}
 float key[22],cachedPose[13];
 int savedPart,staticEnd,afterPets;
 API(herdEnd) int herdEnd(){return afterPets;}
@@ -1434,6 +1464,11 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  grove::dusk=params[170]?params[179]:0;
  grove::star=params[170]?V{params[171],params[172],params[173]}:norm(sun);
  static V previousSun={};static int lightingTick=-1;static float priorAction=0;bool changedLight=false;
+ static bool priorHaze=true,priorClear=false;
+ if(priorHaze!=aerial||priorClear!=(cloud<-.95f)){
+  priorHaze=aerial;priorClear=cloud<-.95f;
+  changedLight=true;stored=false;batches::invalidate();
+ }
  if(params[170]){
   int tick=fl(params[175]*190);
   static int lastFalls;

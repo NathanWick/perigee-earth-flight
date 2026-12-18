@@ -11,7 +11,7 @@ function surfaceMode(){
  keys={};drag=null;joyX=joyY=0
  if(!s.walk){
   exitShip(s);firstPerson=true
-  notify(pad.using?pad.legend('Left stick to move · RB to sprint'):'WASD move  ·  Shift sprint  ·  Drag to look')
+  notify(pad.using?pad.legend('Left stick to move · LT to run'):'WASD move  ·  Shift sprint  ·  Drag to look')
  }else{
   const dist=surfaceDelta(s,s.ship.lat,s.ship.lon)[2]
   if(dist>17){
@@ -40,7 +40,7 @@ function wings(){
   s.wings=true;s.gliding=s.landLatch=false;s.falling=false;s.skid=s.dashTime=0
   s.jv=s.jump<.5?13:Math.max(0,s.jv)
   s.east=Math.max(-12,Math.min(12,s.east));s.north=Math.max(-12,Math.min(12,s.north))
-  notify(pad.using?pad.legend('Personal flight · A up · B down · RB boost'):mobileDisplay?'Hold Up or Down · Double tap Up to land':'Personal flight · Space up · X down · Shift boost · 0 land')
+  notify(pad.using?pad.legend('Personal flight · A up · B down · LT boost'):mobileDisplay?'Hold Up or Down · Double tap Up to land':'Personal flight · Space up · X down · Shift boost · 0 land')
  }
  displays()
 }

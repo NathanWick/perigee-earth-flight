@@ -69,7 +69,8 @@ for(let i=1;i<=5;i++){
    if(Math.abs(z-wasm.cutHeight(-10,8))<.036&&y<8&&y>7.65)depth=Math.max(depth,y-7.65)
   }
   console.log('Notch '+i,depth)
-  assert(depth>lastDepth+.012,'Trunk did not recede')
+  if(i===2)assert.equal(wasm.cutLayers(-10,8),2,'Moved cut erased earlier strike')
+  else assert(depth>lastDepth+.012,'Trunk did not recede')
   lastDepth=depth
  }
  frame(.31)
@@ -81,17 +82,20 @@ wasm.slide(-10,7,0,.85);assert(c[121]>.84)
 frame(.6);draw()
 frame(.64);draw()
 assert(c[187]>1.45&&c[190]===4)
-frame(1.46);draw();assert.equal(game.kit.logs,1)
-assert.equal(JSON.parse(data.get('perigee.pack.v1')).logs,4,'Interrupted pickup lost logs')
-frame(.12);draw();assert.equal(game.kit.logs,2)
-frame(.12);draw();assert.equal(game.kit.logs,3)
-frame(.3);assert.equal(game.kit.logs,4)
-console.log('Five swings, removal, trunk collision, split into four logs and delayed pickup passed')
+frame(4);draw();assert.equal(game.kit.logs,0)
 function reload(){
  wasm.resetWorld();wasm.clearGrove();c.fill(0);game=run()
 }
+const bag=()=>JSON.parse(data.get('perigee.pack.v1'))
+function gather(){
+ for(const {pose:[a,b,,u,v]} of bag().drops){game.at((a+u)/2,(b+v)/2);frame(.5)}
+ assert.equal(bag().drops.length,0)
+}
+assert.equal(bag().drops.length,4)
+reload();game.at(-10,5.8);assert.equal(game.kit.logs,0)
+gather();assert.equal(game.kit.logs,4)
+console.log('All four logs persisted through reload and collected only at close range')
 reload();game.at(-10,5.8)
-assert.equal(game.kit.logs,4)
 assert(game.kit.target?.stump)
 game.at(0,0);key('V');frame(.02)
 assert.equal(game.kit.logs,1,game.notice)
@@ -125,6 +129,7 @@ game.at(6.18,9.5);game.s.yaw=Math.PI;frame(.1)
 assert(!cut());assert.match(game.notice,/Turn/)
 game.s.yaw=0;frame(.1);key('X')
 for(let j=0;j<370;j++)frame(1/60)
+assert.equal(game.kit.logs,1);gather()
 assert.equal(game.kit.logs,4)
 reload();game.at(6.18,9.5);assert.equal(game.kit.logs,4)
 assert.notEqual(game.kit.target?.need,4)
@@ -133,7 +138,11 @@ game.at(-10,5.8)
 assert(game.kit.target?.stump)
 assert(cut())
 for(let i=0;i<40;i++)frame(1/60)
-assert.equal(game.kit.logs,5)
+assert.equal(game.kit.logs,4)
+reload();game.at(-10,5.8);assert.equal(game.kit.target.hits,1)
+assert(cut());frame(.27);frame(.89);draw()
+assert.equal(game.kit.logs,4)
+gather();assert.equal(game.kit.logs,5)
 reload();game.at(-10,5.8)
 assert(!game.kit.target?.stump)
 game.kit.reward(7)
@@ -159,9 +168,16 @@ const veins=new DataView(wasm.memory.buffer,wasm.oreList(),4096)
 let mined=false
 for(let j=0;j<wasm.oreCount();j++){
  const x=veins.getInt32(16*j,true),y=veins.getInt32(16*j+4,true)
- game.at(x+.5,y-.45);game.kit.useCraft(5)
- if(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz===1){mined=true;break}
+ game.at(x+.5,y-1.55);game.kit.useCraft(5);frame(.23)
+ if(!game.notice.includes('/3'))continue
+ for(let n=1;n<=2;n++){
+  frame(.28);draw();game.kit.useCraft(5);frame(.24)
+ }
+ frame(1);draw();mined=true;break
 }
 assert(mined)
-reload();assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,1)
-console.log('Placed torch, tilling grass, mined ore and saved goods passed')
+assert.equal(bag().drops.length,2)
+assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,0)
+gather()
+reload();assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,2)
+console.log('Three pickaxe impacts, two ore pieces, proximity pickup, inventory reload')

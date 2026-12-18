@@ -82,6 +82,58 @@ for f in load('az-water'):
    center={'Salt Riv':(-18000,13500),'Gila Riv':(-55000,6000),'Verde Riv':(-2500,29000)}.get(name,(0,0))
    labels[name]=min(pts+[labels.get(name,(1e7,1e7))],key=lambda v:math.dist(v,center))
 print('Rivers',len(segments),labels,flush=True)
+# Secondary gameplay hydrology. Flood only low-relief, enclosed DEM
+# contours which intersect a surveyed river, and reject through-valleys.
+from scipy.ndimage import label
+mapped=np.asarray(water.resize((1024,1024),Image.Resampling.BOX))>0
+used=np.zeros_like(mapped)
+for level in range(99,49,-1):
+ groups,count=label(zz<=level)
+ for pool in set(groups[mapped])-{0}:
+  basin=groups==pool
+  y,x=np.where(basin)
+  if not 43<=len(x)<1800 or min(x.min(),y.min())<12 or max(x.max(),y.max())>1011:continue
+  if zz[basin].min()<level-2 or used[basin].any() or (mapped&basin).sum()<10:continue
+  used|=basin
+  # Capsule rows group the wet pixels. One index then serves both the
+  # satellite coverage and walking/swimming queries at arbitrary zoom.
+  for j in np.unique(y):
+   stops=np.flatnonzero(np.diff(np.r_[0,basin[j],0]))
+   for a,b in stops.reshape(-1,2):
+    add(west+128*a+48,south+128*j+64,west+b*128-48,south+128*j+64,70,True)
+  print('Basin',level,len(x),X[y[len(x)//2],x[len(x)//2]],Y[y[len(x)//2],x[len(x)//2]])
+# Follow the DEM uphill from mapped channels, then reverse the path.
+# Only retain connected, descending mountain tributaries away from towns.
+from scipy.ndimage import maximum_filter
+occupied=maximum_filter(mapped|used,size=9)
+rng=np.random.default_rng(44)
+seeds=np.argwhere(mapped & (zz>=54) & (zz<=95))
+made=[]
+for j,i in rng.permutation(seeds):
+ if len(made)>=24:break
+ if not(30<i<994 and 30<j<994) or any((i-a)**2+(j-b)**2<60**2 for a,b in made):continue
+ steps=[(i,j)]
+ x,y=i,j
+ for _ in range(32):
+  options=[]
+  for u in range(x-1,x+2):
+   for v in range(y-1,y+2):
+    if (u,v) in steps or not (10<u<1013 and 10<v<1013) or occupied[v,u] and len(steps)>6:continue
+    climb=int(zz[v,u])-int(zz[y,x])
+    if not(0<=climb<=4) or (u-i)**2+(v-j)**2<=(x-i)**2+(y-j)**2:continue
+    # Prefer incised flow paths with higher neighbouring banks.
+    score=float(zz[v-1:v+2,u-1:u+2].mean())-int(zz[v,u])+.18*climb+rng.random()*.35
+    options.append((score,u,v))
+  if not options:break
+  _,x,y=max(options);steps.append((x,y))
+ if len(steps)>=14 and int(zz[y,x])-int(zz[j,i])>=12:
+  made.append((i,j))
+  # Snap the confluence to the actual centreline, not the raster centre.
+  start=(X[j,i],Y[j,i])
+  nearest=min((math.hypot(x-start[0],y-start[1]),x,y) for x,y,_,_,r in segments if r>0)
+  if nearest[0]>190:continue
+  emit([nearest[1:]]+[(X[b,a],Y[b,a]) for a,b in steps[1:]],12,True)
+  print('Tributary',len(steps),X[j,i],Y[j,i],X[y,x],Y[y,x])
 # Restrict minor roads to the metro grid. Preserve junctions and original street centrelines.
 for f in load('roads'):
  kind=f.record.MTFCC

@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=43':'world.js?v=43')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=44':'world.js?v=44')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  worker.postMessage({coast,islands,rivers:habitat.waterways()},[coast.buffer,islands.buffer])
  worker.onerror=failure
@@ -239,6 +239,11 @@ function plasma(p){
 function flightView(){
  const p=baseView()
  if(!p.body&&skyRules.calm&&skyRules.fair){p.weather=[0,0,0,0];p.fairClouds=true}
+ // Override only the camera. The co-op weather clock and storm state keep running.
+ if(typeof trials!=='undefined'){
+  p.aerial=trials.aerial!==false
+  if(trials.noClouds){p.weather=[-1,0,0,0];p.fairClouds=false;p.noClouds=true}
+ }
  if(p.body===0&&typeof weatherTime==='function')p.cloudTime=weatherTime(s)
  return typeof motionFx!=='undefined'?motionFx.camera(s,p):p
 }
@@ -401,7 +406,7 @@ function entry(p){
   // Peripheral light through the canopy. Never paint a third-person
   // silhouette on the cockpit glass.
   for(const k of [-1,1]){
-   ctx.globalAlpha=(k<0?s.glowL:s.glowR)*.55
+   ctx.globalAlpha=(k<0?s.glowL:s.glowR)*.23
    gradient(k<0?0:W,H*.68,Math.min(H,.5*W),[[0,'#ffa061a3'],[.5,'#f3672530'],[1,'#f5601b00']],1.8)
   }
  }else{
@@ -416,7 +421,7 @@ function entry(p){
   for(const k of [-1,1]){
    const glow=k<0?s.glowL:s.glowR
    if(glow<.001)continue
-   const points=[[0,5.65],[.66,3.52],[2.24,1.55],[3.66,.06],[5.05,-1.26],[6.57,-2.28]]
+   const points=[[5.55,-1.58],[6.27,-2.1],[7.02,-2.78]]
    for(let i=1;i<points.length;i++){
     const [x,y,f]=point(k*points[i-1][0],points[i-1][1],.15)
     const [u,v]=point(k*points[i][0],points[i][1],.15)
@@ -428,7 +433,7 @@ function entry(p){
    }
    for(let i=0;i<19;i++){
     let phase=(s.time*(1.8+.12*(i%5))+i*.618)%1
-    const w=3+3.53*((i*.732)%1),r=phase*7
+    const w=5.6+1.36*((i*.732)%1),r=phase*7
     let pos=add(add(fromBasis(pose.body,[k*(w+.137*r),3.35-w*.86,.27+.093*r]),pose.center),wind,-r)
     if(pos[2]<1)continue
     const f=H/(p.fov*pos[2])

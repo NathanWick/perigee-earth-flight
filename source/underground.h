@@ -1,4 +1,8 @@
 namespace hollows {
+API(caveMouth) int caveMouth(int i,int j){
+ auto m=mouth(i,j);params[162]=m.x;params[163]=m.y;return m.valid?1+m.lava:0;
+}
+
 struct Deposit{int x,y,kind;float z;};
 Deposit list[256];int total;
 API(oreList) Deposit* oreList(){return list;}
@@ -11,35 +15,69 @@ bool mined(int x,int y){
  for(int i=0;i<edited;i++)if(edits[i].action==55&&edits[i].x==x&&edits[i].y==y)return true;
  return false;
 }
+float impact[5]={0,0,0,-1,0};
+API(rockStrike) void rockStrike(float x,float y,float z,float t,int kind){
+ impact[0]=x;impact[1]=y;impact[2]=z;impact[3]=t;impact[4]=kind;
+}
+V mineral(int k){return k==0?rgb(0xef9866):k==1?rgb(0xc2d3e3):rgb(0x78ead9);}
 void ore(float x,float y,float z,U id){
  int a=fl(x),b=fl(y);if(mined(a,b)||total>=256)return;
- int kind=hash(id)%3;
+ int kind=hash(id)%3,hits=0;
+ for(int j=0;j<edited;j++)if(edits[j].x==a&&edits[j].y==b&&edits[j].action>=58)hits=mx(hits,edits[j].action-57);
  list[total++]={a,b,kind,z};
  if(!visible({a+.5f,b+.5f,z},1.55f))return;
  float d=root(sq(x-X)+sq(y-Y));
  space({a+.5f,b+.5f,z},rand1(id)*TAU,sm(60,39,d),d);
- V crystal=kind==0?rgb(0xef9866):kind==1?rgb(0xc2d3e3):rgb(0x78ead9);
- oval(pos(0,0,.16f),{.72f,.53f,.44f},rgb(0x414354),6);
- for(int j=0;j<8;j++){
-  V p=pos(.46f*cos1(j*2.4f),.36f*sin1(j*2.4f),.25f);
+ V crystal=mineral(kind);
+ float scale=1-hits*.14f;
+ axisZ=axisZ*scale;
+ oval(pos(0,0,.16f),{.72f*scale,.53f*scale,.44f},rgb(0x414354),6);
+ for(int k=0;k<hits;k++){
+  V last=pos(0,0,.61f);
+  for(int j=1;j<=5;j++){
+   float a=k*3.4f+.73f*sin1(j*7.f);
+   V next=pos(cos1(a)*.134f*j*scale,sin1(a)*.093f*j*scale,.62f-.013f*j*j);
+   rod(last,next,.039f,.024f,rgb(0x21191d),4);last=next;
+  }
+ }
+ for(int j=hits*2;j<8;j++){
+  V p=pos(.46f*scale*cos1(j*2.4f),.36f*scale*sin1(j*2.4f),.25f);
   rod(p,p+axisZ*(.17f+.34f*rand1(id+j))+axisX*(.22f*sin1(j)),.128f,.048f,crystal*(.82f+.3f*rand1(id+j)),5);
  }
 }
 void draw(){
  total=0;if(!params[128]||h>50)return;
+ float t=impact[3];
+ if(t>=0&&t<.65f){
+  V o={impact[0],impact[1],impact[2]+.38f};
+  space(o,0,1,1);
+  for(int k=0;k<16;k++){
+   float a=k*2.4f;
+   V v={cos1(a)*1.8f,sin1(a)*1.8f,1.1f+rand1(k+511)*2};
+   V q=o+v*t-V{0,0,4.91f*t*t};
+   if(q.z>o.z-.36f)rod(q,q+v*.031f,.035f,.013f,k%3?mineral(int(impact[4])):rgb(0xffdf94),4);
+  }
+ }
  Site p=site(X,Y);float x0=X-p.x,y0=Y-p.y;
  bool cave=zone(p)&&land(X,Y)>.92f;
  if(cave){
   int first=mx(0,fl((p.y-96)/2)*2),end=mn(length,p.y+96);
-  // Triangulate the union of both routes. No end caps at the streaming radius.
-  auto panel=[](V a,V b,V c,V d,V col){
-   U v=pack(col);face(a,b,c,v);face(c,d,a,v);
+  // Darkness beyond the torch range obscures only the unloaded continuation.
+  auto panel=[&](V a,V b,V c,V d,V col){
+   V mid=(a+b+c+d)*.25f;
+   float d2=dot(mid-eye,mid-eye),flame=params[180]>0?1:0;
+   float rim=sm(24,0,mn(mid.y-y0,length-(mid.y-y0)));
+   float look=ab(dot(norm(cross(b-a,c-a)),norm(eye-mid)));
+   float light=(.14f+.24f*rim+(.43f+.94f*flame)/(1+.022f*d2))*(.68f+.35f*look);
+   V rock=col*V{1,.87f,.72f}*light;
+   if(p.lava)rock=rock+V{61,12,2}*(sm(1.8f,-.3f,mid.z-floor(mid.y-y0,p,0))*(.6f+.4f*sin1(mid.y*.93f)));
+   U v=pack(mix(rock,rgb(0x090911),sm(1050,5950,d2)));face(a,b,c,v);face(c,d,a,v);
   };
   for(int j=first;j<end;j+=2){
    float s=spine(j,p.id),u=offset(j,p.id);
    float r=width(j,p.id);
-   float z=floor(j),zz=floor(j+2);
    for(int k=0;k<2;k++){
+    float z=floor(j,p,k),zz=floor(j+2,p,k);
     float m=s+(k?u:0),n=spine(j+2,p.id)+(k?offset(j+2,p.id):0);
     if(ab(p.x-m)>96)continue;
     float w=width(j+2,p.id),du=offset(j+2,p.id);
@@ -48,18 +86,37 @@ void draw(){
     fade=fog(18);
     auto pt=[&](float a,int row,float top){
      float y=j+row*2,b=row?n:m;
-     Site q={b+a*(row?w:r),y,p.id,p.lava};
+     Site q={b+a*(row?w:r),y,p.id,p.lava,p.i,p.j};
      float t=row?zz:z;
-     return V{x0+q.x,y0+y,mix(t,roof(q),top)};
+     return V{x0+q.x,y0+y,mix(t,roof(q,k),top)};
     };
     // A common floor at the junction keeps the two tunnels connected.
     float l=-1,f=1,ll=-1,ff=1;
-    if(ab(u)<2*r||ab(du)<2*w){
+    if(separation(j)<.01f&&(ab(u)<2*r||ab(du)<2*w)){
      if((u>=0)!=bool(k)){f=mn(1,ab(u)/2/r);ff=mn(1,ab(du)/2/w);}
      else{l=-mn(1,ab(u)/2/r);ll=-mn(1,ab(du)/2/w);}
     }
-    V floorCol=gravel*(.81f+.21f*rand1(p.id+j));
-    panel(pt(l,0,0),pt(f,0,0),pt(ff,1,0),pt(ll,1,0),floorCol);
+    if(j==0||j==length-2){
+     int endRow=j?1:0;
+     for(int u=0;u<12;u++){
+      V a=pt(mix(j?ll:l,j?ff:f,u/12.f),endRow,0),b=pt(mix(j?ll:l,j?ff:f,(u+1)/12.f),endRow,0);
+      V delta={0,j?2.2f:-2.2f,-.11f};
+      panel(a,b,b+delta,a+delta,gravel);
+     }
+    }
+    if((j==first&&j>0)||(j==end-2&&j<length-2)){
+     int row=j==first?0:1;
+     for(int i=0;i<6;i++){
+      float a=mix(row?ll:l,row?ff:f,i/6.f),b=mix(row?ll:l,row?ff:f,(i+1)/6.f);
+      panel(pt(a,row,0),pt(b,row,0),pt(b,row,1),pt(a,row,1),rgb(0x090911));
+     }
+    }
+    V floorCol=gravel*(.89f+.058f*rand1(p.id+j));
+    // Stratified ledges and veins follow the branch cross section.
+    for(int i=0;i<5;i++){
+     float a=i*.2f,b=a+.2f;
+     panel(pt(mix(l,f,a),0,0),pt(mix(l,f,b),0,0),pt(mix(ll,ff,b),1,0),pt(mix(ll,ff,a),1,0),floorCol*(.91f+.12f*rand1(p.id+5*j+i)));
+    }
     for(int i=0;i<6;i++){
      float a=i/6.f,b=(i+1)/6.f;
      V A=pt(mix(l,f,a),0,1),B=pt(mix(l,f,b),0,1),C=pt(mix(ll,ff,b),1,1),D=pt(mix(ll,ff,a),1,1);
@@ -72,14 +129,55 @@ void draw(){
     for(int side=-1;side<=1;side+=2){
      if((side<0?l>-.999f:f<.999f))continue;
      V a=pt(side,0,0),b=pt(side,1,0),c=pt(side,1,1),d=pt(side,0,1);
-     V shift={side*(.24f+.55f*rand1(p.id+j)),0,0};
-     V e=mix(a,d,.42f)+shift,g=mix(b,c,.42f)+V{side*(.24f+.55f*rand1(p.id+j+2)),0,0};
-     panel(a,b,g,e,rock*(.8f+.32f*rand1(j+3)));panel(e,g,c,d,rock*.68f);
+     // Fractured strata, fractured basalt and rock fans at the foot.
+     auto lip=[&](V lo,V hi,int row,int band){
+      float q=.2f*band,seed=rand1(p.id+row*33+band+side);
+      float jut=sin1(PI*q);
+      V edge=mix(lo,hi,q+.13f*(seed-.5f)*jut);
+      edge.x+=side*jut*(.9f*seed+.36f*sin1(row*.4f+band));
+      return edge;
+     };
+     for(int band=0;band<5;band++){
+      V l0=lip(a,d,j,band),l1=lip(b,c,j+2,band),h1=lip(b,c,j+2,band+1),h0=lip(a,d,j,band+1);
+      V strata=rock*(.72f+.51f*rand1(p.id+band*719+j/6));
+      panel(l0,l1,h1,h0,strata);
+      if(!band&&rand1(p.id+17*j+side)<.82f){
+       float f=rand1(p.id+j*19+side+band);
+       V center=mix(l0,l1,f)+(band?V{0,0,.95f}:V{0,0,.22f});
+       space(center,rand1(p.id+j+side)*TAU,1,0);
+       float w=.33f+f*1.28f;
+       V tone=mix(strata*(.36f+.56f*f),rgb(0x090911),sm(15,72,ab(j-p.y)));
+       oval(origin,{w,w*.81f,w*(band?.75f:.82f)},tone,5);
+       if(!band){
+        for(int chip=0;chip<5;chip++){
+         float size=.06f+.5f*rand1(j+chip+side);
+         V o=mix(a,b,chip*.2f)-V{side*(w+.4f+rand1(chip+j)),0,-.06f};
+         oval(o,{size,size*.88f,size*.72f},tone,4);
+        }
+       }
+      }
+     }
+     if(ab(j-p.y)<40){
+      for(int chip=0;chip<6;chip++){
+       U id=p.id+chip*37+j*117+side;
+       float part=rand1(id+10),size=.04f+.24f*sq(rand1(id+55));
+       V o=mix(a,b,part)-V{side*(1.5f+rand1(id)*r*.72f),0,0};
+       space(o,TAU*part,1,0);
+       oval(origin,{size,size*.78f,size*.43f},rock*(.4f+.55f*part),4);
+      }
+     }
      if(p.lava){
-      V v={0,0,.07f};
-      int start=count;
-      panel(a+v,b+v,b+v-V{side*.54f,0,0},a+v-V{side*.61f,0,0},rgb(0xff6a16)*(1+.15f*sin1(T+j)));
-      for(int t=start;t<count;t++)verts[t].c=(verts[t].c&0xffffff)|0x40000000;
+      auto pool=[&](V point,int row,float edge){
+       float width=.77f+.66f*sin1(row*.54f)+.47f*rand1(p.id+row);
+       return point+V{-side*(.78f+.35f*sin1(row*.66f)+edge*width),0,.08f};
+      };
+      for(int i=0;i<4;i++){
+       int start=count;
+       V a0=pool(a,j,i*.25f),a1=pool(a,j,(i+1)*.25f),b0=pool(b,j+2,i*.25f),b1=pool(b,j+2,(i+1)*.25f);
+       U col=pack(mix(rgb(0xc32409),rgb(0xffae25),(.71f+.26f*sin1(T*1.1f+j+i))*sm(1.9f,0,ab(i-1.5f))));
+       face(a0,a1,b0,col);face(b0,a1,b1,col);
+       for(int t=start;t<count;t++)verts[t].c=(verts[t].c&0xffffff)|0x40000000;
+      }
      }
     }
     if(j%24==0&&ab(p.y-j)<44)ore(x0+m+r*.64f,y0+j,z,p.id+j+17*k);
@@ -91,7 +189,11 @@ void draw(){
   float a=(i+rand1(id+282))*13,b=(j+rand1(id+27))*13;
   if(sq(X-a)+sq(Y-b)>3500||modified(fl(a),fl(b))||land(a,b)<.9f||shoreDistance(a,b)<1)continue;
   float z=terrainZ(a,b);
-  if(z>66||ab(terrainZ(a+2,b)-z)>.6f||habitat(a,b).kind==1)ore(a,b,z,id);
+  float grade=root(sq(terrainZ(a+2,b)-terrainZ(a-2,b))+sq(terrainZ(a,b+2)-terrainZ(a,b-2)))*.25f;
+  float relief=mx(ab(terrainZ(a+24,b)-z),ab(terrainZ(a,b+24)-z));
+  // Keep exposed veins on accessible rocky slopes and canyon ledges.
+  if(grade<1.18f&&(grade>.26f||relief>7||habitat(a,b).kind==1||z>90&&grade>.08f))
+   ore(a,b,terrainZ(fl(a)+.5f,fl(b)+.5f),id);
  }
  for(int i=0;i<edited;i++){
   auto p=edits[i];if(p.action!=56||sq(X-p.x)+sq(Y-p.y)>2500)continue;
