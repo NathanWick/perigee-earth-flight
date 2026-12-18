@@ -111,3 +111,11 @@ On foot, press 5 to equip Longshot. Use 5 again to frame the next guardian, C or
 F6 opens the Earth view from Helios. See both ray segments in Mirror & rays, then follow the reflected ray to Pinecrest. Earth eclipses interrupt the path. The slow-motion camera uses geometric optics in an Earth-fixed frame. The glow and path are visual guides. Atmosphere scattering and beam power are not calculated.
 
 A room keeps a separate ten-minute interaction history for combat, objectives and tree motion. The stump and voxel journal persists beyond that window. Nearby players on the same quest share objective credit and collect rewards separately. The closest 64 active wild poses per pilot are eligible for interpolation. Distant wildlife continues on its territory clock. Input and hits are client-reported, with ordered, deduplicated events. This is cooperative play without competitive anti-cheat.
+
+## Flight clarity and giant motion
+
+The day-colour texture is derived from NASA Earth Observatory Blue Marble Next Generation, obtained as bmng.jpg via matplotlib basemap-data 2.0.0. See https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/ for imagery credits. It provides broad land colour. The coastline, river index and generated elevations still control the game world. The filtered relief material from source/bake-slopes.py affects lighting only. F8 shows the last flight and surface buffer sizes.
+
+Summit guardians run on a shared analytic route clock. In the ordinary distant pose, five tail anchors and two body samples are cached. Each new foot target uses five probes once. Nearby climbing adds transverse support and the same animated cross sections feed both rendering and rider contact. Jumps use a scaled ballistic arc for gameplay. Tracks are local session effects limited to 768 distinct pads. Vegetation checks and collision use a spatial hash. Construction above ground is flattened in memory at the time of a step, without writing a permanent save operation. Joining after a footfall does not reconstruct past destruction. The ground imprint texture requires WebGL 2.
+
+Run node source/test-stride.mjs for contact, gait and destruction checks and node source/bench-giants.mjs for CPU timings on an isolated rig. Run node source/test-giants.mjs to exercise the riding, combat and recovery paths.

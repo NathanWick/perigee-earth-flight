@@ -260,10 +260,10 @@ V sun={-.62f,-.55f,.56f},haze;
 bool aerial=true;
 float dustDensity=0;
 float fog(float d){
- float q=d*(mix(.000237f,.000135f,sm(120,1650,Z))+.0005f*wet+dustDensity);
+ float q=d*(mix(.000115f,.000067f,sm(120,1650,Z))+.00058f*wet+dustDensity);
  // Optical depth of a low layer of suspended aerosols, clearest above it.
- float veil=aerial?.000096f*d*sm(240,1900,d)*(1-sm(180,3100,Z)):0;
- return 1-(1-sm(4800,9000,d))/((1+q+q*q)*(1+veil));
+ float veil=aerial?.000041f*d*sm(240,1900,d)*(1-sm(180,3100,Z)):0;
+ return 1-(1-sm(5500,9000,d))/((1+q+q*q)*(1+veil));
 }
 V light(V color,float k){
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
@@ -909,7 +909,7 @@ void flora(){
   U id=seed(i,j);
   float x=(i+rand1(id+1))*.5f,y=(j+rand1(id+2))*.5f;
   float d2=sq(x-X)+sq(y-Y);
-  if(d2>366||modified(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
+  if(d2>366||tracks::hit(x,y)||modified(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
   if(sculpt::offset(x,y)<-.03f)continue;
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)continue;
   float z=terrainZ(x,y);
@@ -966,7 +966,7 @@ void flora(){
  for(int j=ry-16;j<=ry+16;j++)for(int i=rx-16;i<=rx+16;i++){
   U id=seed(i,j);float x=(i+rand1(id))*9,y=(j+rand1(id+1))*9;
   float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
-  if(d>78||shoreDistance(x,y)<1||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
+  if(d>78||tracks::hit(x,y)||shoreDistance(x,y)<1||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
   if(sculpt::offset(x,y)<-.06f||hollows::near(x,y)&&rockCover(x,y)<=0)continue;
   float k=sm(.04f,.25f,land(x,y))*sm(36,14,h)*sm(78,46,d)*(.25f+1.3f*sq(rand1(id+3)));
   if(k<.005f)continue;

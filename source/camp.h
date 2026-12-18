@@ -75,7 +75,7 @@ void timber(V a,V b,float r){
  }
 }
 void stump(float x,float y,float height,float d){
- if(d>120||cell(fl(x),fl(y)).removed)return;
+ if(d>120||tracks::hit(x,y)||cell(fl(x),fl(y)).removed)return;
  float kerf=atHeight(x,y);
  float z=d<70?groundAt(x,y):terrainZ(x,y);
  fade=fog(d);

@@ -248,12 +248,23 @@ const alpine=(()=>{
    out vec3 paint,point;
    out float receiveSun;
    out vec3 pelage;
+   uniform vec4 titan[12];
    void main(){
     paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);
     if(pass==0&&color.a>.309&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
      pelage=vec3(float(bits&63)/15.,float((bits>>6)&31)*.1,float(1+(bits>>11)));
+     receiveSun=1.;
+    }
+    // Codes 66..77 tag only dynamic, non-emissive giant triangles.
+    // Anchor strata and scale direction to the actor, independent of view.
+    if(pass==0&&color.a>.257&&color.a<.304){
+     vec4 frame=titan[int(color.a*255.+.5)-66];
+     float family=floor(frame.w/16.),a=frame.w-16.*family;
+     vec3 d=axes*pos-frame.xyz;
+     vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy;
+     pelage=vec3(q.x*.65+q.y,d.z+.13*q.x,6.+family);
      receiveSun=1.;
     }
     point=pos;
@@ -285,6 +296,8 @@ const alpine=(()=>{
    precision highp int;
    in vec3 paint,point;
    in float receiveSun;
+   uniform sampler2D imprints;
+   uniform vec3 trackOrigin;
    in vec3 pelage;
    uniform vec3 camera;
    uniform mat3 axes;
@@ -302,7 +315,7 @@ const alpine=(()=>{
    uniform vec4 hearth[4];
    uniform int fireCount;
    uniform highp sampler2D grass,rock,shadow,cuts,channels;
-   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
+   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
    out vec4 outColor;
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
@@ -326,9 +339,9 @@ const alpine=(()=>{
      if(terrain==1){
      vec2 index=floor(vec2(delta.x/chartEast,delta.y)+cutOrigin)+256.;
      if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
-     float t=length(delta.xy)*(mix(.000237,.000135,smoothstep(120.,1650.,camera.z))+.0005*wet);
-     float fog=1.-(1.-smoothstep(4800.,9000.,length(delta.xy)))/(1.+t+t*t);
-     float veil=airLayer*.000096*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
+     float t=length(delta.xy)*(mix(.000115,.000067,smoothstep(120.,1650.,camera.z))+.00058*wet);
+     float fog=1.-(1.-smoothstep(5500.,9000.,length(delta.xy)))/(1.+t+t*t);
+     float veil=airLayer*.000041*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
      fog=1.-(1.-fog)/(1.+veil);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
@@ -364,10 +377,24 @@ const alpine=(()=>{
      vec2 chartRay=vec2(delta.x/chartEast,delta.y);
      vec2 pdx=dFdx(chartRay),pdy=dFdy(chartRay);
      float width=max(length(pdx),length(pdy));
+     if(dist>50.&&fog<.999){
+      vec3 key=normalize(vec3(sunSlope,1.));
+      float slopes=terrainLight(world.xy,width,dist,key,.38+.36*zoneMix);
+      col*=mix(1.,slopes,(1.-fog)*smoothstep(50.,460.,dist));
+     }
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
       col=mix(col,mix(vec3(.23,.25,.275),haze,fog),min(.58,info.b*2.)*w);
+     }
+     if(trackOrigin.z>0.){
+      vec2 uv=(world.xy-trackOrigin.xy)/4096.;
+      if(all(greaterThan(uv,vec2(.001)))&&all(lessThan(uv,vec2(.999)))){
+       float mark=textureLod(imprints,uv,0.).r;
+       float edge=smoothstep(.01,.19,mark)*(1.-smoothstep(.23,.49,mark));
+       vec3 soil=(col*.43+vec3(.12,.064,.029))*mix(1.25,.73,mark);
+       col=mix(col,soil,smoothstep(.28,.8,mark)*(1.-fog))+.054*edge*(1.-fog);
+      }
      }
      // Maintain the water material under the low-altitude surface rings.
      // Let the native animated surface and underwater lighting take over.
@@ -480,7 +507,30 @@ const alpine=(()=>{
       col=min(col,vec3(.76))+.24*shoulder/(.24+shoulder);
      }
     }
-    if(pelage.z>.5){
+    if(pelage.z>5.5){
+     vec2 p=pelage.xy;
+     float m=length(fwidth(p));
+     vec3 vein=texture(rock,p*vec2(.0028,.0054)).rgb;
+     float pits=texture(grass,mat2(.014,.007,-.007,.014)*p).g-.46;
+     float grain=dot(vein-vec3(.5),vec3(.52,.55,.46));
+     float fade=1.-smoothstep(7.,26.,m);
+     float band=sin(.33*p.y+2.3*vein.g+.28*sin(.037*p.x));
+     float patina=clamp(.56*grain+.47*pits,-.33,.27);
+     if(pelage.z<6.5){
+      col*=1.+patina+fade*(.064*band-.126*smoothstep(.87,1.,band));
+      col+=vec3(.056,.039,.018)*smoothstep(.52,.79,vein.g);
+     }else if(pelage.z<7.5){
+      vec2 scale=p/vec2(23.,14.);
+      scale.x+=.5*mod(floor(scale.y),2.);
+      vec2 q=fract(scale)-.5;
+      col*=1.+.6*patina+fade*(.1-.25*smoothstep(.36,.51,length(q))+.18*q.y);
+     }else{
+      vec3 normal=normalize(cross(dFdx(point),dFdy(point)));
+      float edge=1.-abs(dot(normal,normalize(point)));
+      col*=1.+patina*.3+fade*.045*band;
+      col+=vec3(.095,.126,.14)*edge*edge;
+     }
+    }else if(pelage.z>.5){
      // Fur follows the spine, feather barbs lean, scales interlock.
      vec2 uv=pelage.xy;
      float family=floor(pelage.z+.5);
@@ -561,6 +611,7 @@ const alpine=(()=>{
   const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
   const handoff=loc('handoff')
+  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
   const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -697,6 +748,9 @@ const alpine=(()=>{
   gl.uniform1i(loc('channels'),4)
   const waterLoc=loc('riverCentre[0]'),chartHeight=loc('chartHeight'),regional=typeof earthChart!=='undefined'?earthChart.upload(gl,5):null
   gl.uniform1i(loc('district'),5)
+  const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
   const depths=texture(2,'shadow',512,m.shadows(),true)
   const cut=texture(3,'cuts',512,m.maskData(),true),origin=loc('shadowOrigin')
   gl.clearColor(0,0,0,1)
@@ -745,6 +799,23 @@ const alpine=(()=>{
    gl.uniform2f(fieldPhase,x%1024,y%1024)
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
+   if(config[252]){
+    for(let i=0;i<config[252];i++){
+     const j=i*16,b=i*4
+     titan[b]=actors[j]-x;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
+     titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
+    }
+    gl.uniform4fv(giantLoc,titan)
+   }
+   const changed=m.updateTracks(x,y)
+   if(changed){
+    valid=false
+    gl.uniform3f(printLoc,m.trackOriginX(),m.trackOriginY(),changed)
+    if(changed>0){
+     gl.activeTexture(gl.TEXTURE6)
+     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,prints)
+    }
+   }
    gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
    gl.uniform1f(chartScaleLoc,p.walk?1:mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h)))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,+(p.aerial!==false))
@@ -852,7 +923,7 @@ const alpine=(()=>{
   document.body.classList.toggle('lite',mobile||!renderer||level===2||(p.walk&&level===0))
   // Keep one allocation while alternating between walking and resting.
   const budget=mobile?(renderer?[700000,1000000,430000]:[188000,380000,140000])[level]:
-   renderer?[1550000,2550000,720000][level]:active?[p.walk?195000:215000,480000,180000][level]:[490000,1250000,280000][level]
+   renderer?[2160000,3600000,720000][level]:active?[p.walk?195000:215000,480000,180000][level]:[490000,1250000,280000][level]
   const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))

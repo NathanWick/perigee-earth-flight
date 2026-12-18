@@ -4,7 +4,7 @@ const giants=(()=>{
  const actors=new Map(),rocks=[],flashes=[],layer=document.createElement('div')
  const hp=4,range=600,reach=5900,reload=1.85,windup=1.60
  const names=['Cairn','Vesper','Beacon'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
- let cross,feetData,ridges,palms,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
+ let cross,soleData,feetData,ridges,palms,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
  let m,c,bodies,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
  layer.id='hunt';layer.hidden=true
  layer.innerHTML='<button id="findGiant">Locate</button><span></span><button id="rifleScope">Scope</button>'
@@ -16,6 +16,7 @@ const giants=(()=>{
  const alert=document.createElement('div');alert.id='incoming';alert.hidden=true;$('hud').append(alert)
  function attach(mesh,config){
   m=mesh;c=config
+  soleData=new Float32Array(m.memory.buffer,m.soleData(),96)
   feetData=new Float32Array(m.memory.buffer,m.footData(),48)
   cross=new Float32Array(m.memory.buffer,m.crossData(),900)
   palms=new Float32Array(m.memory.buffer,m.handData(),12*4)
@@ -33,18 +34,38 @@ const giants=(()=>{
  }
  // Each actor owns its own terrain clock. Keep a continuous arc and exact
  // support contacts at display rate, even on frames with no height queries.
+ // About one full stride per second at cruise. Use the same analytic
+ // distance clock for rendering, future supports, riders and remote events.
+ const rate=7.5, arc=810, stride=TAU/23
+ function distance(o,t){
+  // Briefly brace during pickup. Accumulate the lost clock time so the
+  // route never snaps forward when the hand lifts or another rider boards.
+  const dt=Math.max(0,t-(o.brace??Infinity))
+  const wait=(o.delay||0)+(dt<.2?dt*dt*2.5:dt<2?dt-.1:dt<3?2.4-.5*(3-dt)**2:2.4)
+  const cycle=((t-(o.born<0?0:o.born)-wait)*rate+(o.born<0?o.seed*23:8))%240
+  const u=sat((cycle-10)/213),e=.18
+  return 23*(u<e?u*u/(2*e):u>1-e?1-e-(1-u)**2/(2*e):u-e*.5)/(1-e)
+ }
  function sampleBack(o,t,out){
-  const cycle=((t-(o.born<0?0:o.born))*1.85+(o.born<0?o.seed*23:8))%240
-  const a=TAU*smooth(10,223,cycle),cs=Math.cos(o.dir+a),sn=Math.sin(o.dir+a)
-  const x=o.homeX+810*(sn-Math.sin(o.dir)),y=o.homeY+810*(Math.cos(o.dir)-cs)
+  const a=stride*distance(o,t),cs=Math.cos(o.dir+a),sn=Math.sin(o.dir+a)
+  const x=o.homeX+arc*(sn-Math.sin(o.dir)),y=o.homeY+arc*(Math.cos(o.dir)-cs)
   out[34]=m.terrainLevel(x,y)
   out[35]=m.terrainLevel(x+cs*210,y+sn*210)-out[34]
-  for(let j=0;j<=16;j++){
+  const close=o.contact||s.climb?.id===o.id,inc=close?2:4
+  for(let j=0;j<=16;j+=inc){
    const f=j/16,dx=-1360+1100*f,dy=sway(f,t*.51+o.seed,dx)
    const u=x+o.k*(cs*dx-sn*dy),v=y+o.k*(sn*dx+cs*dy),r=o.k*(6+87*f)*.65
-   const l=m.terrainLevel(u+sn*r,v-cs*r),h=m.terrainLevel(u-sn*r,v+cs*r)
-   out[j]=Math.max((l+h)*.5,m.terrainLevel(u,v))
-   out[17+j]=Math.min(.32,Math.max(-.32,(h-l)/(2*r)))*(1-f)
+   out[j]=m.terrainLevel(u,v)
+   out[j+17]=0
+   if(close){
+    const l=m.terrainLevel(u+sn*r,v-cs*r),h=m.terrainLevel(u-sn*r,v+cs*r)
+    out[j]=Math.max((l+h)*.5,out[j])
+    out[17+j]=Math.min(.32,Math.max(-.32,(h-l)/(2*r)))*(1-f)
+   }
+   if(j)for(let i=1;i<inc;i++){
+    out[j-i]=mix(out[j],out[j-inc],i/inc)
+    out[j+17-i]=mix(out[j+17],out[j+17-inc],i/inc)
+   }
   }
  }
  function sway(f,phase,dx){
@@ -52,8 +73,8 @@ const giants=(()=>{
  }
  function rig(o,t){
   const rev=m.worldRevision(),near=s.climb?.id===o.id||o.contact||(o.reach!=null&&t-o.reach<8)
-  const interval=near?.05:o.d<1800?.1:o.d<3500?.25:.5
-  const r=o.rig??={a:new Float32Array(36),b:new Float32Array(36),legs:[{},{}],rev:-1,
+  const interval=near?.082:o.d<1800?.08:o.d<3500?.12:.18
+  const r=o.rig??={a:new Float32Array(36),b:new Float32Array(36),legs:[{},{}],soles:new Float32Array(8),rev:-1,
     floor:new Float32Array(36),cross:new Float32Array(75),feet:new Float32Array(4)}
   if(r.rev!==rev||t<r.t0||t>r.t1+interval){
    r.t0=t;r.t1=t+interval;r.rev=rev
@@ -66,57 +87,69 @@ const giants=(()=>{
   for(let j=0;j<36;j++)r.floor[j]=mix(r.a[j],r.b[j],u)
   return r
  }
- // A stance is fixed in world space. During swing only, the foot crosses
- // to the next footprint, lifting over the higher of heel and toe ground.
- function plant(o,r,i,a,cs,sn){
-  const side=i?1:-1,leg=r.legs[i],stride=TAU/23
-  const f=a/stride+(i?.77:.27),n=Math.floor(f),p=f-n
+ // Sample a footprint once on assignment. Hold its position AND heading
+ // through stance. Forward and lateral slopes are independent of body yaw.
+ function support(o,i,n){
+  const b=o.dir+Math.max(0,Math.min(23,n-(i?.5:0)))*stride,c=Math.cos(b),s=Math.sin(b)
+  const R=arc-(i?1:-1)*151*o.k
+  const x=o.homeX+R*s-arc*Math.sin(o.dir),y=o.homeY+arc*Math.cos(o.dir)-R*c
+  const u=o.k*113,v=o.k*73,h=m.terrainLevel(x,y)
+  const limit=a=>Math.max(-.82,Math.min(.82,a))
+  const pitch=limit((m.terrainLevel(x+c*u,y+s*u)-m.terrainLevel(x-c*u,y-s*u))/(2*u))
+  const roll=limit((m.terrainLevel(x-s*v,y+c*v)-m.terrainLevel(x+s*v,y-c*v))/(2*v))
+  return {x,y,h,b,pitch,roll}
+ }
+ function plant(o,r,i,d,cs,sn,tuck){
+  const leg=r.legs[i],f=d+(i?.77:.27),n=Math.floor(f),p=f-n
   if(leg.n!==n||leg.rev!==r.rev){
-   leg.n=n;leg.rev=r.rev
-   for(let j=0;j<2;j++){
-    const b=o.dir+Math.max(0,Math.min(23,n+j-(i?.5:0)))*stride,c=Math.cos(b),s=Math.sin(b)
-    const x=o.homeX+810*(s-Math.sin(o.dir))-side*151*o.k*s
-    const y=o.homeY+810*(Math.cos(o.dir)-c)+side*151*o.k*c
-    const h=Math.max(m.terrainLevel(x,y),m.terrainLevel(x+c*134*o.k,y+s*134*o.k))
-    leg[j]={x,y,h}
-   }
+   leg[0]=leg.n+1===n&&leg.rev===r.rev?leg[1]:support(o,i,n)
+   leg[1]=support(o,i,n+1);leg.n=n;leg.rev=r.rev
   }
   const u=smooth(i&&n===0?.77:.54,i&&n===23?.77:1,p),l=leg[0],h=leg[1]
   const x=mix(l.x,h.x,u)-o.x,y=mix(l.y,h.y,u)-o.y
-  r.feet[i*2]=(x*cs+y*sn)/o.k;r.feet[i*2+1]=(y*cs-x*sn)/o.k
-  leg.lift=4*u*(1-u)*(68+Math.abs(l.h-h.h)*.4/o.k)
+  r.feet[i*2]=mix((x*cs+y*sn)/o.k,i?-84:92,tuck)
+  r.feet[i*2+1]=mix((y*cs-x*sn)/o.k,i?142:-142,tuck)
+  r.soles[i*4]=(mix(l.b,h.b,u)-o.yaw)*(1-tuck)
+  r.soles[i*4+1]=mix(mix(l.pitch,h.pitch,u),i?-.41:.23,tuck)
+  r.soles[i*4+2]=mix(l.roll,h.roll,u)*(1-tuck)
+  leg.lift=4*u*(1-u)*(68+Math.abs(l.h-h.h)*.4/o.k)*(1-tuck)+(i?73:109)*tuck
   return mix(l.h,h.h,u)
  }
  function pose(o,t){
   if(o.poseTime===t)return
   o.poseTime=t
-  const time=t-(o.born<0?0:o.born),cycle=(time*1.85+(o.born<0?o.seed*23:8))%240
-  const travel=smooth(10,223,cycle),a=TAU*travel
-  const yaw=o.dir+a,cs=Math.cos(yaw),sn=Math.sin(yaw),arc=810
+  const d=distance(o,t),a=stride*d
+  const yaw=o.yaw=o.dir+a,cs=Math.cos(yaw),sn=Math.sin(yaw)
   o.x=o.homeX+arc*(sn-Math.sin(o.dir));o.y=o.homeY+arc*(Math.cos(o.dir)-cs)
   const r=rig(o,t),base=r.floor[34],grade=r.floor[35]
-  const step=a*23,pace=smooth(11,50,cycle)*smooth(223,185,cycle)
-  // Choose the highest crest on this circuit. Begin the jump before it.
+  const step=a*23,pace=smooth(0,2.55,d)*smooth(23,20.45,d)
+  // Crest scout is independent of the per-frame rig. Both ends of the
+  // ballistic span are double-support phases, in the constant-speed band.
   if(o.crest===undefined){
-   let high=-1e4
-   for(let j=0;j<=24;j++){
-    const b=TAU*smooth(10,223,53+j*5)
-    const v=m.terrainLevel(o.homeX+arc*(Math.sin(o.dir+b)-Math.sin(o.dir)),o.homeY+arc*(Math.cos(o.dir)-Math.cos(o.dir+b)))
-    if(v>high){high=v;o.crest=53+j*5}
+   let high=-Infinity
+   const at=n=>m.terrainLevel(o.homeX+arc*(Math.sin(o.dir+stride*n)-Math.sin(o.dir)),o.homeY+arc*(Math.cos(o.dir)-Math.cos(o.dir+stride*n)))
+   for(let j=4.75;j<=18.75;j+=2){
+    const v=at(j)
+    if(v>high){high=v;o.crest=j}
    }
+   o.take=at(o.crest-1.5);o.land=at(o.crest+1.5)
+   o.apex=Math.min(360,182*o.k+Math.max(0,high-(o.take+o.land)*.5))
   }
-  const flight=(cycle-o.crest)/1.85,leap=Math.max(0,(100-flight*flight)*4.91)
-  const left=plant(o,r,0,a,cs,sn),right=plant(o,r,1,a,cs,sn)
-  const floor=.6*base+.2*(left+right)
-  o.z=floor-22+leap;o.yaw=yaw
+  const flight=(d-o.crest+1.5)/3,u=sat(flight),air=4*u*(1-u)
+  const tuck=smooth(0,.79,air),compress=42*smooth(.125,0,Math.abs(flight+.045))+53*smooth(.13,0,Math.abs(flight-1.047))
+  const left=plant(o,r,0,d,cs,sn,tuck),right=plant(o,r,1,d,cs,sn,tuck)
+  const floor=.6*base+.2*(left+right)-compress*o.k
+  const leap=air*o.apex+tuck*(mix(o.take,o.land,u)-floor)
+  o.air=air;o.progress=d
+  o.z=floor-22+leap
   const age=t-o.last,wind=t-o.attack,death=t-o.dead
   if(age>240){o.hp=hp;o.dead=-1e12;o.locks=3}
   const phase=t*.51+o.seed,hit=smooth(.78,0,age)
   const lean=11*Math.sin(phase*.7)-hit*28+Math.max(-38,Math.min(67,grade*.42))+pace*25
-  const bob=10*Math.sin(phase)+hit*14+14*pace*Math.sin(step*2)-.06*leap
+  const bob=10*Math.sin(phase)+hit*14+12*pace*Math.sin(step*2)*(1-tuck)-22*air
   const ew=(o.kind?79:23)+lean
   o.eye=[o.x+ew*o.k*cs,o.y+ew*o.k*sn,o.z+(1035+bob)*o.k]
-  o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death,wind,bob,lean,step,pace,(left-floor+22)/o.k+r.legs[0].lift,(right-floor+22)/o.k+r.legs[1].lift]
+  o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death,wind,bob,lean,step,pace*(1-tuck),mix((left-floor+22)/o.k,22,tuck)+r.legs[0].lift,mix((right-floor+22)/o.k,22,tuck)+r.legs[1].lift]
   // Continuous surface from the tail tip over the shoulders to the crown.
   // The renderer consumes exactly these cross-sections.
   const tailZ=r.floor[0]
@@ -156,6 +189,32 @@ const giants=(()=>{
   let h=Math.imul(id^(id>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b)
   return ((h^(h>>>16))>>>0)%64===0
  }
+ // Only the world update can issue impacts. Targeting, replays and
+ // interpolation can evaluate pose at arbitrary times without side effects.
+ let impactAt=-1e8,force=0
+ function tremor(){
+  const dt=liveWorld.now()-impactAt
+  return dt<0||dt>.8?0:force*(1-dt/.8)**3
+ }
+ function impacts(o,t,x,y){
+  const r=o.rig,continuous=t>o.tick&&t-o.tick<.36,land=continuous&&o.wasAir&&!o.air
+  for(let i=0;i<2;i++){
+   const leg=r.legs[i],pad=leg[0]
+   if(continuous&&o.hp&&!o.air&&(land||!o.wasAir&&leg.n!==leg.prev&&o.progress<22.99)){
+    m.giantStep(pad.x,pad.y,pad.b,o.k)
+    leg.dust=t;leg.power=land?1:.64
+    const d=Math.hypot(x-pad.x,y-pad.y)
+    const strength=leg.power*smooth(1840,85,d)
+    if(strength>.005&&!s.climb){
+     force=Math.max(tremor(),strength);impactAt=t
+     if(!land||i===0)play(land?86:66,land?.81:.47,.17*strength)
+    }
+   }
+   leg.prev=leg.n
+   r.soles[i*4+3]=leg.dust===undefined?0:Math.max(0,1-(t-leg.dust)/.57)*leg.power
+  }
+  o.tick=t;o.wasAir=!!o.air
+ }
  function populate(x,y,t){
   const ix=Math.round(x/6500),iy=Math.round(y/6500),active=[]
   function collect(o){
@@ -183,7 +242,7 @@ const giants=(()=>{
   if(actors.size>48)for(const [id,o] of actors)if(o.born<0&&t-o.last>250&&!active.includes(o))actors.delete(id)
   near=active.sort((a,b)=>a.d-b.d).slice(0,12)
   c[252]=near.length
-  near.forEach((o,i)=>{feetData.set(o.rig.feet,i*4);cross.set(o.rig.cross,i*75);bodies.set(o.row,i*16);ridges.set(o.spine,i*100);if(o.reach!=null)palms.set(handPose(o,t),i*4);else palms[i*4+3]=0})
+  near.forEach((o,i)=>{impacts(o,t,x,y);soleData.set(o.rig.soles,i*8);feetData.set(o.rig.feet,i*4);cross.set(o.rig.cross,i*75);bodies.set(o.row,i*16);ridges.set(o.spine,i*100);if(o.reach!=null)palms.set(handPose(o,t),i*4);else palms[i*4+3]=0})
  }
  liveWorld.on(4,(a,event)=>{
   if(!a||event.age>540)return
@@ -313,7 +372,13 @@ const giants=(()=>{
   if(!a)return
   const o=actors.get(a[1])
   if(!o||!o.hp)return
-  if(o.reach==null||event.time-o.reach>40)o.reach=event.time
+  if(o.reach==null||event.time-o.reach>40){
+   o.reach=event.time
+   pose(o,event.time)
+   if(o.brace!=null)o.delay=(o.delay||0)+2.4
+   o.brace=o.air?undefined:event.time
+   o.rig.rev=-1
+  }
   if(!event.mine||event.age>5||!s.walk||s.body||s.climb||s.trip)return
   chosen=o.id
   s.climb={id:o.id,j:0,offset:0,yaw:o.yaw,hand:true,rise:0,a:0,b:-68}
@@ -639,5 +704,5 @@ const giants=(()=>{
   ctx.restore()
  }
  function hide(){layer.hidden=alert.hidden=cannon.hidden=palm.hidden=route.hidden=true;tailHint=null;camera=null;scope=s.scoped=false}
- return {frame,draw,attach,hide,equip,fire,key,zoom,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;scope=s.scoped=false}}
+ return {frame,draw,attach,hide,equip,tremor,fire,key,zoom,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;scope=s.scoped=false}}
 })()

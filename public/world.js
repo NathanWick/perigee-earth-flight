@@ -4,12 +4,12 @@ const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
 const tileBits=compact?10:11,tileSize=1<<tileBits,tileMask=tileSize-1,vaporSize=compact?768:1536
 let planet=0,paint=[1,1,1]
-let vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
+let earthDay,vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
  const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
  let dataBlob
  try{
-  const r=await fetch((compact&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp',{signal:controller.signal})
+  const r=await fetch((name==='earth-color'||compact&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp',{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
@@ -40,6 +40,7 @@ function filterFronts(){
 
 const shard=self.location.search.startsWith('?terrain')
 async function init(){
+ if(!compact)texture('earth-color').then(t=>{if(t.length===2048*1024)earthDay=t}).catch(()=>{})
  ;[uplands,valleys]=await Promise.all([texture('uplands'),texture('valleys')])
  if(compact){
   // No copies of relief or land data in additional workers.
@@ -61,7 +62,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=53')
+    let child=new Worker('world.js?terrain&v=54')
     child.postMessage({coast:coastData,islands,rivers,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -178,7 +179,7 @@ function local(p,weight,left=0,right=W){
   const u=x-i,v=y-j
   return (a[k]+(a[k+(u>v?1:128)]-a[k])*Math.abs(u-v)+(a[k+129]-a[k])*Math.min(u,v))*.125-2048
  }
- let fog=.000022*8150*(1-Math.exp(-h/8150))/h+.000083*Math.exp(-h/2200)
+ let fog=.000012*8150*(1-Math.exp(-h/8150))/h+.000031*Math.exp(-h/2200)
  const mu=p.sun[2],day=smooth(-.086,.118,mu),gold=Math.exp(-Math.abs(mu)*14)
  const lr=.125+.875*day+.37*gold,lg=.19+.81*day+.067*gold,lb=.32+.68*day-.08*gold
  let wet=p.weather[1],veil=wet*smooth(5500,1700,h),shade=1-wet*.29
@@ -294,9 +295,9 @@ function local(p,weight,left=0,right=W){
     }
     let light=1-Math.exp(-Math.sqrt(d*d+h*h)*fog-d*veil*.00056)
     if(valleyMix){
-     const q=d*(.000135+.0005*wet)
-     const depth=p.aerial===false?0:.000096*d*smooth(240,1900,d)*(1-smooth(180,3100,h))
-     light=mix(light,1-(1-smooth(4800,9000,d))/((1+q+q*q)*(1+depth)),valleyMix)
+     const q=d*(.000067+.00058*wet)
+     const depth=p.aerial===false?0:.000041*d*smooth(240,1900,d)*(1-smooth(180,3100,h))
+     light=mix(light,1-(1-smooth(5500,9000,d))/((1+q+q*q)*(1+depth)),valleyMix)
     }
     r=mix(r*shade,167-86*veil,light);g=mix(g*shade,197-94*veil,light);b=mix(b*shade,232-104*veil,light)
     if(!planet){
@@ -472,7 +473,7 @@ function orbit(p){
     let rr=21+top*157+hot*96,gg=103+top*132+hot*58,bb=213+top*73
     red=mix(red,rr,skyMix);green=mix(green,gg,skyMix);blue=mix(blue,bb,skyMix)
     if(low>0){
-     let air=low*(1-Math.exp(-pt*.000022*8150/h))
+     let air=low*(1-Math.exp(-pt*.000012*8150/h))
      red=mix(red,184,air);green=mix(green,207,air);blue=mix(blue,234,air)
     }
     if(orbital){
@@ -496,12 +497,18 @@ function orbit(p){
       const bright=lightness*relief*soil*(.69+(rock>>8&255)*.002)
       r0+=bright*(steep*42+snow*95);g0+=bright*(steep*24+snow*84);b0+=bright*(steep*49+snow*94)
      }
+     if(earthDay&&soil>.1){
+      const x=Math.floor((px+180)*2048/360)&2047,y=Math.max(0,Math.min(1023,Math.floor((90-py)*1024/180)))
+      const v=earthDay[(y<<11)+x],mixDay=soil*lightness*.56*smooth(52000,450000,h)
+      r0=mix(r0,(v&255)*lightness,mixDay);g0=mix(g0,((v>>8)&255)*lightness,mixDay);b0=mix(b0,((v>>16)&255)*lightness,mixDay)
+     }
      const white=veil+(1-veil)*soil*ice
      r0=mix(r0,28+lightness*228,white)+1.67*glow
      g0=mix(g0,43+lightness*212,white)+1.04*glow
      b0=mix(b0,72+lightness*183,white)+.44*glow
      const idx=4*Math.round(255*Math.sqrt(face))
-     const tr=optics[idx]/255,tg=optics[idx+1]/255,tb=optics[idx+2]/255
+     const air=1-.45*smooth(.07,.77,face)
+     const tr=1-(1-optics[idx]/255)*air,tg=1-(1-optics[idx+1]/255)*air,tb=1-(1-optics[idx+2]/255)*air
      const dusk=1/(1+mu*mu*280),sunlit=smooth(-.128,.118,mu)
      const direction=(sunZ+x*sunX-down*sunY)/Math.sqrt(1+x*x+down*down)
      const spec=(1-soil)*(1-c)*smooth(-.01,.027,mu)*sat((mu+face)/Math.sqrt(Math.max(.00001,2-2*direction)))**230

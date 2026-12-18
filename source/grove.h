@@ -21,7 +21,7 @@ API(chipStump) void chipStump(int x,int y){
 API(removeStump) void removeStump(int x,int y){
  Cut &c=cell(x,y);if(c.used){c.removed=true;stored=false;++revision;}
 }
-bool gone(float x,float y){return total&&cell(fl(x),fl(y)).used;}
+bool gone(float x,float y){return tracks::hit(x,y)||(total&&cell(fl(x),fl(y)).used);}
 constexpr float kerf=1.08f;
 API(fallSeconds) float fallSeconds(float h){return mx(1.01f,1.46f*root(mx(0,h-kerf)/(14-kerf)));}
 bool bend=false,severed=false;V pivot,dir;

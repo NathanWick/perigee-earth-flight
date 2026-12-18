@@ -25,6 +25,7 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
+#include "tracks.h"
 
 API(worldRevision) U worldRevision(){return revision;}
 B cuts[512*512];
@@ -46,7 +47,7 @@ Column* lookup(int x,int y){
 int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 namespace sanctuary {extern int last;}
 API(resetWorld) void resetWorld(){
- sanctuary::last=0;
+ tracks::reset();sanctuary::last=0;
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }
@@ -83,6 +84,7 @@ bool change(int x,int y,int z,int mat){
  if(!slots[idx]){
   int b=natural(x,y);
   if(used>=MAXCOL||z<b-LOW||z>=b+HIGH||(!mat&&z>=b))return false;
+  tracks::registerColumn(used,x,y);
   Column &c=columns[used];slots[idx]=++used;
   c.x=x;c.y=y;c.base=c.top=c.lo=c.hi=b;
   bool tube=hollows::tube(x+.5f,y+.5f)||strata::active;

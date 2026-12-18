@@ -105,7 +105,8 @@ const motionFx=(()=>{
    buffet(p)
    return p
   }
-  const quake=ground*(1-smooth(.2,9,q.walk?q.jump||0:q.h))
+  const step=typeof giants!=='undefined'&&giants.tremor&&!q.climb?giants.tremor():0
+  const quake=Math.max(ground,step)*(1-smooth(.2,9,q.walk?q.jump||0:q.h))
   if(!quake)return p
   const strength=quake*(steady?.09:1)
   const pulse=(x,y,z,phase)=>.52*Math.sin(x*t+phase)+.31*Math.sin(y*t)+.17*Math.cos(z*t)

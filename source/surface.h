@@ -34,6 +34,12 @@ void invalidate(){
 // reaches the edge, spreading refreshes across successive frames.
 void draw(){
  live=true;
+ if(tracks::dirty){
+  if(tracks::dirty&1)batch[Trees].valid=false;
+  if(tracks::dirty&2)batch[Grass].valid=false;
+  if(tracks::dirty&4)batch[Blocks].valid=batch[Village].valid=false;
+  tracks::dirty=0;
+ }
  const float hf=aspect,vf=viewScale;
 
  const bool action=params[188]!=lastCut||params[255]!=lastFall||

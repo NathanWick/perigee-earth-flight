@@ -1,13 +1,14 @@
 // One geographic index feeds the Atlas, the surface queries and the aerial survey.
 const earthChart=(()=>{
- let image,world,lines,heights,mat,mesh,enabled=false,basemap,packed=false
+ let image,world,facetMap,lines,heights,mat,mesh,enabled=false,basemap,packed=false
  const ox=-90112,oy=-40960,extent=131072
  async function load(download){
-  const [buf,img,net]=await Promise.all([download('drainage.bin?v=52'),download('district.png?v=45'),download('watershed.png?v=52')])
+  const [buf,img,net,facets]=await Promise.all([download('drainage.bin?v=52'),download('district.png?v=45'),download('watershed.png?v=52'),download('slopes.webp').catch(()=>null)])
   const bytes=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   if(bytes.byteLength!==13454236)throw Error('Incomplete river index')
   const decode=data=>createImageBitmap(new Blob([data],{type:'image/png'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
   ;[image,world]=await Promise.all([decode(img),decode(net)])
+  if(facets)facetMap=await createImageBitmap(new Blob([facets],{type:'image/webp'}),{colorSpaceConversion:'none'}).catch(()=>null)
   const c=document.createElement('canvas');c.width=2048;c.height=1536
   const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0)
   mat=g.getImageData(0,0,1024,1024).data
@@ -108,6 +109,39 @@ const earthChart=(()=>{
  uniform highp sampler2DArray district;
  uniform vec2 riverCentre[2];
  uniform float chartHeight;
+ // Unresolved facets contribute directional light only. Neither this
+ // lookup nor the satellite colour controls the water or collision masks.
+ vec3 strataBand(vec2 q,float pixel,float period){
+  float lod=log2(max(1.,pixel*(1024./period)));
+  return textureLod(district,vec3(fract(q/period),3.),lod).rgb*2.-1.;
+ }
+ float terrainLight(vec2 p,float px,float distanceM,vec3 sunDir,float ridge){
+  if(textureSize(district,0).z<4||px>4200.)return 1.;
+  // Incommensurate scales and rotations. Transform slopes back to east
+  // and north before lighting, so all wavelengths face the same sun.
+  mat2 a=mat2(.8,.6,-.6,.8),b=mat2(.384615,-.923077,.923077,.384615);
+  vec3 rough=vec3(0.);
+  if(distanceM>8000.){
+   vec3 high=strataBand(a*p,px,390000.);
+   high.xy=transpose(a)*high.xy;
+   rough+=high*smoothstep(8000.,76000.,distanceM);
+  }
+  if(px<500.){
+   vec3 medium=strataBand(b*p,px,49300.);
+   medium.xy=transpose(b)*medium.xy;
+   rough+=medium*(1.-smoothstep(110.,500.,px))*.84;
+  }
+  if(px<65.){
+   vec3 close=strataBand(p,px,5740.);
+   rough+=close*(1.-smoothstep(15.,65.,px))*.72;
+  }
+  float diffuse=-dot(rough.xy,sunDir.xy);
+  float occlusion=.15*min(rough.z,0.)+.068*max(rough.z,0.);
+  float gain=mix(.32,1.,clamp(ridge,0.,1.));
+  return 1.+gain*clamp(.34*diffuse+occlusion,-.53,.52);
+ }
+
+
  uvec4 waterBytes(ivec3 uv){
   return uvec4(texelFetch(district,uv,0)*255.+.5);
  }
@@ -217,12 +251,13 @@ const earthChart=(()=>{
  function upload(gl,unit){
   const target=gl.TEXTURE_2D_ARRAY,tex=gl.createTexture(),size=enabled?1024:1
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,tex)
-  gl.texStorage3D(target,enabled?11:1,gl.RGBA8,size,size,enabled?3:1)
+  gl.texStorage3D(target,enabled?11:1,gl.RGBA8,size,size,enabled?(facetMap?4:3):1)
   if(enabled){
+   if(facetMap)gl.texSubImage3D(target,0,0,0,3,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,facetMap)
    gl.texSubImage3D(target,0,0,0,0,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,mat)
    gl.texSubImage3D(target,0,0,0,2,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(endpoints.buffer))
   }
-  gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.REPEAT)
   gl.generateMipmap(target);gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   if(enabled)gl.texSubImage3D(target,1,0,0,1,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(bends.buffer))
   if(enabled)gl.texSubImage3D(target,1,0,0,2,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,profiles)

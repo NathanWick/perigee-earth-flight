@@ -13,8 +13,8 @@ void casing(V p,float x,float y,float h,float taper,V c){
  }
 }
 void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,float death){
- const V steel=mix(rgb(0x819db1),rgb(0xffb764),hit*.65f),edge=rgb(0xd0e0df),hinge=rgb(0x192f43);
- const V ochre=rgb(0xee682b),signal=rgb(0xffbb49),lit=rgb(0x69ffff)*(.91f+.09f*sin1(t*4));
+ const V steel=mix(rgb(0x70818a),rgb(0xffb764),hit*.65f),edge=rgb(0xd0e0df),hinge=rgb(0x192f43);
+ const V ochre=rgb(0xb96132),signal=rgb(0xffbb49),lit=rgb(0x69ffff)*(.91f+.09f*sin1(t*4));
  auto lamp=[](V p,float w,float h,V c){int a=count;casing(p,5,w,h,1,c);shine(a);};
  auto pin=[&](V p,float r,int side){
   V tip=p+axisY*(side*r);
@@ -56,9 +56,18 @@ void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,fl
   beam(ankle-axisX*68,knee-axisX*60,17,17,hinge);
   beam(ankle-axisX*68,mix(ankle,knee,.65f)-axisX*64,11,11,edge);
   pin(knee,66,s);casing(knee+axisX*45,36,59,46,.86f,ochre);
+  {
+  Sole pad(id,s,foot);pad.contact(true,hinge);
   casing(ankle+axisX*30-axisZ*32,134,83,33,.74f,hinge);
   casing(ankle+axisX*65-axisZ*14,100,79,27,.72f,steel);
   for(int j=-1;j<=1;j++)casing(ankle+axisX*151+axisY*(j*44)-axisZ*33,34,19,23,.62f,edge);
+  }
+  if(!farRig){
+   V shin=mix(ankle,knee,.43f);
+   casing(shin+axisX*54,27,49,64,.7f,steel);
+   for(int j=-2;j<=2;j++)casing(shin+axisX*79+axisZ*(j*13),5,36,3,1,hinge);
+   for(int j=-1;j<=1;j+=2)beam(ankle+axisY*(j*63),knee+axisY*(j*60),9,7,edge,7);
+  }
   float up=s==1?sm(0,1.45f,wind)*(1-sm(1.6f,2.65f,wind)):0;
   float pitch=sm(.99f,1.6f,wind),swing=17*sin1(t+s*1.23f)-stride*93;
   V shoulder=chest+axisY*(s*232)+axisZ*35;
