@@ -1,4 +1,4 @@
-importScripts('physics.js?v=37','universe.js?v=37')
+importScripts('physics.js?v=40','universe.js?v=39')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -43,7 +43,7 @@ async function init(){
   for(let i=0;i<globe.length;i++)shared[i+zone.length]=globe[i]>>8
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=30')
+    let child=new Worker('world.js?terrain&v=40')
     child.postMessage({shared,stone,range,vapor})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -276,7 +276,9 @@ function fillSky(p){
  }
 }
 function render(p){
- let weight=1-smooth(38000,173000,p.h)
+ // Retain one spherical ray solution for relief and coastlines until
+ // local terrain can be resolved. A planar pass here ghosts the globe.
+ let weight=1-smooth(38000,planet?173000:112000,p.h)
  if(weight<1)orbit(p)
  if(weight>0)local(p,weight)
  if(p.h>5500)fillSky(p)
@@ -289,6 +291,10 @@ function orbit(p){
  let a=pixels.data,low=1-smooth(18000,98000,h),detail=1-smooth(10000,85000,h),clouds=smooth(34000,345000,h)
  let D=h*(2*R+h),S=R+h
  const orbital=!planet,optics=airProfile.build(h)
+ const relief=orbital?smooth(21000,98000,h)*smooth(550000,225000,h):0
+ const regional=orbital&&p.weather[0]>=-.95?smooth(38000,117000,h)*smooth(530000,220000,h):0
+ const cloudR=R+3750,cloudD=(h-3750)*(S+cloudR)
+ const windX=16*p.time/(R*RAD),windY=5*p.time/(R*RAD)
  const sunlight=p.sun[2],sunX=p.light[0],sunY=p.light[1],sunZ=p.light[2]
  a.fill(0)
  for(let i=0;i<W;i++){
@@ -304,7 +310,7 @@ function orbit(p){
    a[o]=16+221*v;a[o+1]=87+168*z;a[o+2]=255;a[o+3]=255*Math.min(1,1.85*v+.28*z)*smooth(10,5,u)*(1-.96*low)*(1-orbital)
   }
   if(y>=H)continue
-  let px=0,py=0,pm=0,pt=0,yy=y
+  let px=0,py=0,pm=0,pt=0,yy=y,cx=0,cyGeo=0
   let spacing=detail>.4?3:6
   for(;y<bottom&&yy<=H+spacing;){
    let v=(yy-.5*H)/f,z=v*cr-x*sr,b=B+v*A
@@ -312,17 +318,34 @@ function orbit(p){
    let t=D/(S*(b+m)),right=(x*cr+v*sr)*t,ahead=(ca-sa*z)*t
    let east=right*cy+ahead*sy,north=ahead*cy-right*sy,d=S-b*t
    let u=lon+Math.atan2(east,d*cl-north*sl)/RAD,w=Math.asin(Math.min(1,Math.max(-1,(d*sl+north*cl)/R)))/RAD
-   if(yy===y){px=u;py=w;pm=m;pt=t}
+   // Intersect the 3.75 km cloud sphere at the ends of each short
+   // interpolation span, reusing the land ray for the direction.
+   let cu=u,cw=w
+   if(regional){
+    const tc=cloudD/(S*(b+Math.sqrt(Math.max(0,b*b-cloudD/(S*S)*(1+x*x+v*v)))))
+    const scale=tc/t,z0=S-b*tc
+    cu=lon+Math.atan2(east*scale,z0*cl-north*scale*sl)/RAD
+    cw=Math.asin(sat(.5+.5*(z0*sl+north*scale*cl)/cloudR)*2-1)/RAD
+   }
+   if(yy===y){px=u;py=w;pm=m;pt=t;cx=cu;cyGeo=cw}
+   if(cu-cx>180)cx+=360;if(cu-cx< -180)cx-=360
    if(u-px>180)px+=360;if(u-px< -180)px-=360
    let n=yy-y,inv=n?1/n:0,du=(u-px)*inv,dw=(w-py)*inv,dm=(m-pm)*inv,dt=(t-pt)*inv
-   for(let j=y;j<yy && j<bottom;j++,px+=du,py+=dw,pm+=dm,pt+=dt){
+   const dcx=(cu-cx)*inv,dcy=(cw-cyGeo)*inv
+   for(let j=y;j<yy && j<bottom;j++,px+=du,py+=dw,pm+=dm,pt+=dt,cx+=dcx,cyGeo+=dcy){
     let tex=map(px,py),c=(tex&255)/255,land=(tex>>8)&255,city=(tex>>16)&255
     let coast=sat((land-92)*.025),ct=coast*(land-92)*.006
     let light=Math.max(0,city-9)*(1-.83*c)*(1-.86*low)
     let haze=1/(1+pm*pm*14),hot=sunStrength*haze
     let tint=low+(1-low)*hot
     let red=3+ct*(17+44*low)+light*1.44,green=16+ct*(13+61*low)+light*.91,blue=38+land*.108+light*.38
-    c=clouds?(map(px-16*p.time/(R*RAD),py-5*p.time/(R*RAD))&255)/255*clouds:0
+    c=clouds&&p.weather[0]>=-.95?(map(px-windX,py-windY)&255)/255*clouds:0
+    if(regional){
+     const ex=cx-windX,ny=cyGeo-windY
+     const banks=vaporAt((71*ex-49*ny)*(1536/360),(37*ex+91*ny)*(1536/360))
+     const mass=.69*(map(ex,ny)&255)/255+.31*(banks&255)/255+.56*p.weather[0]
+     c=mix(c,smooth(.14,.88,mass)*(.86+.14*(banks>>8&255)/255),regional)
+    }
     let cloud=c*(.62+.38*haze)
     red+=cloud*(119+107*tint);green+=cloud*(139+77*tint);blue+=cloud*(153+49*tint)
     let skyMix=sat(haze*(.83+.16*hot))
@@ -348,6 +371,12 @@ function orbit(p){
      let r0=mix(5+lightness*4,11+lightness*(61+107*sand)*albedo,soil)
      let g0=mix(15+lightness*47,23+lightness*(92+47*sand)*albedo,soil)
      let b0=mix(39+lightness*82,45+lightness*(48+36*sand)*albedo,soil)
+     if(relief&&soil>0){
+      const rock=terrainLight((53*px-21*py)*(2048/360),(19*px+64*py)*(2048/360))
+      const steep=smooth(66,204,rock>>16&255),snow=smooth(176,240,rock&255)
+      const bright=lightness*relief*soil*(.69+(rock>>8&255)*.002)
+      r0+=bright*(steep*42+snow*95);g0+=bright*(steep*24+snow*84);b0+=bright*(steep*49+snow*94)
+     }
      const white=veil+(1-veil)*soil*ice
      r0=mix(r0,28+lightness*228,white)+1.67*glow
      g0=mix(g0,43+lightness*212,white)+1.04*glow
@@ -373,7 +402,7 @@ function orbit(p){
     let o=(j*W+i)*4
     a[o]=red;a[o+1]=green;a[o+2]=blue;a[o+3]=255
    }
-   y=yy;px=u;py=w;pm=m;pt=t
+   y=yy;px=u;py=w;pm=m;pt=t;cx=cu;cyGeo=cw
    yy=Math.min(bottom,yy+(yy-horizon<15||bottom-yy<15?1:spacing))
   }
  }
@@ -388,7 +417,7 @@ function vaporAt(x,y){
 }
 function atmosphere(p){
  if(p.weather[0]<-.95||planet&&planet!==11)return
- const h=p.h,near=smooth(380000,40000,h)
+ const h=p.h,near=smooth(380000,40000,h)*(planet?1:1-smooth(38000,117000,h))
  if(!near)return
  const [bias,rain,charge,flash]=p.weather,f=H/p.fov
  const x0=p.lon*R-16*p.time,y0=p.lat*R-5*p.time
@@ -419,6 +448,13 @@ function atmosphere(p){
     const regional=mix((weather&255)/255,macro,.57+.32*smooth(8000,180000,mid)),layer=(weather>>16&255)/255,stratus=smooth(.35,.74,layer)
     const du=(regional-.5)*176.64,dv=(layer-.5)*176.64
     const shift=mix(.29,.69,smooth(18000,145000,mid))*(regional-.35)+bias,side=smooth(-.7,.65,-z)
+    let envelope=1
+    if(!planet&&mid>8000){
+     const u=east/(.016*R*TAU),v=north/(.016*R*TAU)
+     const banks=vaporAt((71*u-49*v)*1536,(37*u+91*v)*1536)
+     const cover=.69*macro+.31*(banks&255)/255+.56*bias
+     envelope=mix(1,smooth(.05,.66,cover)*.97,smooth(8000,52000,mid))
+    }
     const stride=spread*len*.25
     let t=mid-1.5*stride
     for(let q=0;q<4&&trans>.025;q++,t+=stride){
@@ -437,7 +473,7 @@ function atmosphere(p){
      let lit=sat(mix(field>>8&255,plume>>8&255,.35)*.00251+.52*level+.2*curls+.15*side-.19*water-.08)
      light+=trans*op*lit;trans*=1-op
     }
-    fade=near*smooth(530000,170000,mid)
+    fade=near*smooth(530000,170000,mid)*envelope
    }
    const alpha=fade*(1-trans),mist=zoneRain*(.61+.39*smooth(.1,.6,-z))*(1-Math.exp(-far*.00056))
    if(alpha+mist<.001)continue

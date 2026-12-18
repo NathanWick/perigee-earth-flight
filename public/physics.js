@@ -89,7 +89,10 @@ function rate(s){
  if(!s.auto||!s.fast)return 1
  // Retain more actual flight samples in the middle atmosphere.
  const high=1+55*smooth(3000,96000,s.h)+4*smooth(35,1500,s.h)
- return Math.min(high,8+52*smooth(30000,410000,s.h))
+ // Ease into regional cloud parallax before reaching L05. Only the
+ // accelerated Earth approach changes, never the integrator or real time.
+ const span=s.body===0?mix(27,52,smooth(160000,235000,s.h)):52
+ return Math.min(high,8+span*smooth(30000,410000,s.h))
 }
 function fly(s,seconds,ctrl){
  while(seconds>0){

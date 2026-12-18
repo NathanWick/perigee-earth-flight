@@ -54,12 +54,26 @@ const shaders = {
   float root=sqrt(disc);
   return c>0.?root-b:-b-root;
  }
+ // The regional sheet and the resolved cloud volume share the same deck.
+ // Both fade over the same heights, independently of the diagnostic bands.
+ vec2 geoAt(vec3 normal){
+  float s=sin(state.y),c=cos(state.y);
+  return vec2(state.z+atan(normal.x,normal.z*c-normal.y*s),asin(clamp(normal.z*s+normal.y*c,-1.,1.)));
+ }
+ vec3 banksAt(vec2 geo,float lod){
+  return textureLod(vapor,mat2(71.,37.,-49.,91.)*(geo/(2.*PI)),max(0.,lod-1.45)).rgb;
+ }
+ float regionalWeight(float h){return smoothstep(38000.,117000.,h);}
  uniform vec4 weather; // cover bias, precipitation, electric activity, sun flash
  vec3 weatherPath(vec3 color,vec3 d,float farT){
   if(weather.x<-.95||(world.x>.5&&world.x!=11.))return color;
   float h=state.x;
   if(h>=380000.||(h>=10500.&&d.z>=0.))return color;
   float close=1.-smoothstep(40000.,380000.,h);
+  if(world.x==0.){
+   close*=1.-regionalWeight(h);
+   if(close<=0.)return color;
+  }
   float rain=weather.y;
   vec2 wind=vec2(-16.,-5.)*state.w;
   vec2 speed=d.xy/vec2(max(.12,cos(state.y)),1.);
@@ -97,6 +111,11 @@ const shaders = {
    vec3 frontMap=textureLod(vapor,rotate*uvMid*.273+vec2(.18,.71),3.4).rgb;
    float region=frontMap.r;
    vec2 weatherGeo=state.zy+(speed*middle+wind)/R;
+   float transition=world.x==0.?smoothstep(8000.,52000.,middle):0.;
+   if(transition>0.){
+    vec2 onSphere=geoAt(normalize(vec3(0.,0.,R+h)+d*middle))+wind/R;
+    weatherGeo=mix(weatherGeo,onSphere,transition);
+   }
    float synoptic=sampleGlobe(weatherGeo,max(0.,log2(max(1.,middle/70000.)))).r;
    region=mix(region,synoptic,.57+.32*smoothstep(8000.,180000.,middle));
    vec2 warp=(frontMap.rb-.5)*.115;
@@ -116,6 +135,14 @@ const shaders = {
    float footprint=clamp(log2(max(1.,middle*.000027/(.115+abs(slope)))),0.,5.5);
    float horizon=smoothstep(70000.,205000.,middle);
    bias=mix(bias,.12+weather.x,.54*horizon);
+   // Draw close billows inside the same large fronts visible in orbit.
+   // Don't fill every long oblique ray with a uniform white blanket.
+   if(transition>0.){
+    float mass=.69*synoptic+.31*banksAt(weatherGeo,footprint).r;
+    float cover=mass+.56*weather.x;
+    bias=mix(bias,.54*(cover-.54)+.22*weather.x,transition);
+    fade*=mix(1.,smoothstep(.05,.66,cover)*.97,transition);
+   }
    // When the depth spread contracts to zero the six samples are
    // identical. Fold them into one evaluation of Beer-Lambert opacity.
    float slices=spread==0.?1.:deckSamples;
@@ -258,7 +285,10 @@ const shaders = {
   ht=heightAt(offset,coord,shore,lod);
   ground=heightAt(tile,state.zy,smoothstep(.355,.557,sampleGlobe(state.zy,0.).g),0.);
   float amplitude=1.-smoothstep(120000.,550000.,h);
-  ht*=amplitude;ground*=amplitude;
+  ht*=amplitude;
+  // The orbital eye follows the reference sphere. Don't heave the whole
+  // planet up and down with individual summits under a fast-moving craft.
+  ground*=amplitude*(world.x==0.?1.-smoothstep(7500.,92000.,h):1.);
   ht=mix(ground,ht,max(smoothstep(25.,106.,h),smoothstep(34.,112.,arc)));
   }
   float drop=sin(.5*angle);
@@ -271,21 +301,49 @@ const shaders = {
  in vec2 coord,offset;
  in vec3 radial;
  out vec4 frag;
+ // Sample a wind-advected spherical layer between the orbital atlas and
+ // the close cloud marcher. Filter by ground footprint before thresholding.
+ vec3 regionalSky(vec3 base,vec3 v,vec2 geo,float scale,float mapLod,float day,float haze,float orbital){
+  float h=state.x;
+  float t=shell(3750.,-v.z,h);
+  vec2 flow=vec2(-16.,-5.)*state.w/R;
+  vec2 cloudGeo=geoAt(normalize(vec3(0.,0.,R+h)-v*t))+flow;
+  float cover=sampleGlobe(cloudGeo,mapLod).r;
+  float lod=clamp(log2(max(1.,scale*R/110.)),0.,7.);
+  // Integer longitude periods keep the field continuous at the date line.
+  vec2 uv=cloudGeo/(2.*PI);
+  vec3 banks=banksAt(cloudGeo,lod);
+  vec3 billow=textureLod(vapor,mat2(311.,-93.,121.,369.)*uv+.14*(banks.rb-.5),lod).rgb;
+  float mass=.69*cover+.31*banks.r+.31*(billow.r-.5);
+  float mask=smoothstep(.14,.88,mass+weather.x*.56);
+  float light=clamp(.32+.46*billow.g+.22*banks.g+.15*billow.r,0.,1.);
+  vec3 cloud=mix(vec3(.38,.506,.68),vec3(1.,.997,.987),light);
+  cloud*=mix(vec3(.09,.15,.27),vec3(1.),day)*(1.-.39*weather.y);
+  // Ground cloud shadows use the displaced sub-solar point, not the camera.
+  vec2 shadow=geo+flow+sun.xy*3750./(R*max(.18,sun.z)*vec2(max(.13,cos(geo.y)),1.));
+  float shade=sampleGlobe(shadow,mapLod).r;
+  vec3 shaded=base*(1.-.24*day*smoothstep(.16,.83,shade+weather.x*.56));
+  vec3 layer=mix(shaded,cloud,mask*.93);
+  float farView=smoothstep(220000.,530000.,h);
+  return mix(layer,base+mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day)*orbital*(.66+.28*haze),farView);
+ }
  void main(){
   vec3 n=normalize(radial),v=normalize(-local);
   float facing=max(0.,dot(n,v));
   float distanceM=length(local);
   vec2 geo=coord;
-  if(state.x>150000.&&world.x<.5){
-   // Whole-Earth views can cross both poles. Interpolate a unit normal,
-   // then recover longitude per fragment instead of smearing the wrap.
-   float s=sin(state.y),c=cos(state.y);
-   geo=vec2(state.z+atan(n.x,n.z*c-n.y*s),asin(clamp(n.z*s+n.y*c,-1.,1.)));
+  // Keep one spherical projection across the entire orbital approach.
+  // Only use interpolated coordinates for sub-texel precision up close.
+  if(world.x==0.&&state.x>8000.){
+   vec2 delta=geoAt(n)-coord;
+   delta.x-=2.*PI*round(delta.x/(2.*PI));
+   geo=coord+delta*smoothstep(8000.,36000.,state.x);
   }
   vec2 gx=dFdx(geo),gy=dFdy(geo);
   gx.x-=2.*PI*round(gx.x/(2.*PI));gy.x-=2.*PI*round(gy.x/(2.*PI));
   float mapScale=max(length(gx),length(gy));
-  vec3 map=sampleGlobe(geo,max(0.,log2(max(.000001,mapScale)*3500.)));
+  float mapLod=max(0.,log2(max(.000001,mapScale)*3500.));
+  vec3 map=sampleGlobe(geo,mapLod);
   if(world.x==9.){
    vec2 uv=mapUV(coord)*vec2(13.,6.5)+vec2(state.w*.004,world.y);
    float cell=textureLod(vapor,uv,1.).r;
@@ -309,10 +367,32 @@ const shaders = {
   vec3 base=mix(sea,mix(vec3(.044,.092,.17),vec3(.235,.317,.247),day)*(.78+map.g*.46),land);
   base+=vec3(1.58,.97,.42)*light;
   float fine=1.-smoothstep(14000.,285000.,state.x);
+  if(world.x==0.){
+   // Keep kilometre-scale geology tied to geography. Close ground tiles
+   // and their sub-metre grain are too small to resolve from orbit.
+   fine=1.-smoothstep(18000.,112000.,state.x);
+   float strength=smoothstep(21000.,98000.,state.x)*(1.-smoothstep(225000.,550000.,state.x));
+   if(strength>0.){
+    vec2 region=mat2(53.,19.,-21.,64.)*(geo/(2.*PI));
+    float lod=max(0.,log2(max(1.,mapScale*21500.)));
+    vec3 ridge=textureLod(rockMap,region,lod).rgb;
+    vec3 folds=textureLod(rockMap,mat2(191.,-63.,72.,178.)*(geo/(2.*PI))+.11*ridge.rb,lod+1.8).rgb;
+    float upland=smoothstep(.61,.92,map.g+.12*(ridge.r-.35));
+    float stone=smoothstep(.27,.78,ridge.b*.62+folds.b*.38)*upland;
+    vec3 hills=mix(vec3(.195,.296,.177),vec3(.50,.454,.359),stone);
+    hills*=.66+.26*ridge.g+.19*folds.g+.22*upland;
+    float snow=smoothstep(.74,.94,ridge.r*.68+folds.r*.32+.17*upland);
+    hills=mix(hills,vec3(.86,.904,.951),snow);
+    vec3 ocean=mix(vec3(.015,.115,.262),vec3(.049,.335,.403),smoothstep(.05,.38,map.g));
+    base=mix(base,mix(ocean,hills,land),strength*day);
+   }
+  }
   if(fine>0.){
   vec3 rock=texture(rockMap,offset/163840.).rgb;
-  vec3 grain=texture(noiseMap,offset*(.45/2048.)).rgb;
-  vec3 closeGrain=texture(noiseMap,offset*(18./2048.)).rgb;
+  // The fine noise atlas repeats every few kilometres. Drop its contrast
+  // as the projected grain becomes subpixel to avoid a distant grid.
+  vec3 grain=mix(texture(noiseMap,offset*(.45/2048.)).rgb,vec3(.5),smoothstep(2000.,29000.,distanceM));
+  vec3 closeGrain=mix(texture(noiseMap,offset*(18./2048.)).rgb,vec3(.5),smoothstep(200.,2750.,distanceM));
   vec3 norm=normalize(cross(dFdx(local),dFdy(local)));
   if(dot(norm,n)<0.)norm=-norm;
   float bright=.40+rock.g*.54+.29*max(0.,dot(norm,sun));
@@ -330,7 +410,7 @@ const shaders = {
   float column=8150.*(1.-exp(-state.x/8150.))*distanceM/max(1.,state.x);
   float air=1.-exp(-min(150000.,column)*.000022-distanceM*.000083*exp(-state.x/2200.));
   vec2 flow=(coord*R+vec2(-16.,-5.)*state.w+vec2(-1870.,3640.))/96000.;
-  float cover=textureLod(vapor,flow,1.).r+weather.x;
+  float cover=textureLod(vapor,flow,max(1.,log2(max(1.,mapScale*100000.)))).r+weather.x;
   canyon*=1.-.23*smoothstep(.43,.7,cover)-.26*weather.y;
   canyon=mix(canyon,vec3(.65,.776,.905)*(1.-.3*weather.y),air);
   base=mix(base,canyon*mix(vec3(.14,.21,.36),vec3(1.),day),fine);
@@ -338,7 +418,9 @@ const shaders = {
   vec3 cloudColor=mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day);
   float distant=smoothstep(34000.,345000.,state.x);
   float orbitCloud=weather.x<-.95?0.:sampleGlobe(geo+vec2(-16.,-5.)*state.w/R,max(0.,log2(max(.000001,mapScale)*3500.))).r;
-  base+=cloudColor*orbitCloud*(.66+.28*haze)*distant;
+  if(world.x==0.&&weather.x>=-.95&&state.x>38000.&&state.x<530000.){
+   base=mix(base,regionalSky(base,v,geo,mapScale,mapLod,day,haze,orbitCloud),regionalWeight(state.x));
+  }else if(world.x!=0.||state.x>=530000.)base+=cloudColor*orbitCloud*(.66+.28*haze)*distant;
   if(world.x==0.){
    vec3 H=normalize(sun+v+vec3(.00001));
    float gloss=pow(max(0.,dot(H,n)),235.);

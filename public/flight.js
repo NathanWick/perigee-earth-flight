@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=37':'world.js?v=37')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=40':'world.js?v=40')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
