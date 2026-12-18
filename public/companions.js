@@ -14,10 +14,10 @@ const companions=(()=>{
   const v=JSON.parse(localStorage.getItem(key))
   if(v&&Array.isArray(v.pets))records=v.pets.filter(row=>Array.isArray(row)&&Number.isInteger(row[0])&&species[row[1]]&&row[2]>0&&row[2]<4&&typeof row[3]==='string'&&colors[row[4]]).map(fromRecord)
   if(typeof park!=='undefined'&&Array.isArray(v?.homes)){
-   const map=new Map(records.map(p=>[p.id,p])),taken=new Set()
+   const map=new Map(records.map(p=>[p.id,p]))
    for(const row of v.homes)if(Array.isArray(row)){
     const [id,i]=row,p=map.get(id)
-    if(p&&park.vacant(i)&&!taken.has(i)&&p.house==null){p.house=i;taken.add(i)}
+    if(p&&park.vacant(i)&&p.house==null)p.house=i
    }
   }
   if(v&&Array.isArray(v.eggs))collected=new Set(v.eggs.slice(-4096).filter(Number.isInteger))
@@ -27,16 +27,44 @@ const companions=(()=>{
   catch{notify('Storage full · Changes kept until reload')}
  }
  const tenant=i=>records.find(r=>r.house===i)
+ function arrange(){
+  const groups=new Map()
+  for(const p of records)if(p.house!=null){
+   if(!groups.has(p.house))groups.set(p.house,[])
+   groups.get(p.house).push(p)
+  }
+  for(const group of groups.values())group.forEach((r,j)=>{r.penSlot=j;r.penCount=group.length})
+ }
+ arrange()
+ function houseAll(){
+  if(typeof park==='undefined')return
+  // Keep every existing assignment and use the least occupied pen first.
+  const free=park.types.map((t,i)=>t<0?i:-1).filter(i=>i>=0)
+  const sizes=park.types.map(()=>0)
+  for(const r of records)if(r.house!=null)sizes[r.house]++
+  let moved=0
+  for(const r of records)if(r.house==null){
+   r.house=free.reduce((a,b)=>sizes[a]<=sizes[b]?a:b)
+   sizes[r.house]++;moved++
+  }
+  if(moved){
+   arrange()
+   for(const p of records)park.pose(p,park.clock(s))
+   save()
+  }
+  if(herd.count)herd.parked(true)
+  refresh()
+ }
  function place(p,i){
   if(!records.includes(p)||!park.vacant(i)||tenant(i))return false
-  p.house=i
+  p.house=i;arrange()
   park.pose(p,s.time)
   save();refresh()
   return true
  }
  function reclaim(p){
   if(p?.house==null)return
-  delete p.house
+  delete p.house;delete p.penSlot;delete p.penCount;arrange()
   p.x=p.y=p.key=p.floor=p.visualZ=undefined
   save();refresh();openPanel('');notify(p.name+' is coming with you')
  }
@@ -60,6 +88,13 @@ const companions=(()=>{
   tails=m.petOffsets&&new Float32Array(m.memory.buffer,m.petOffsets(),8192)
   mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
   lookup=new Uint32Array(m.memory.buffer,m.eggBuffer(),8192)
+  // Run the move once. Reclaimed companions remain with their owner after a reload.
+  if(typeof park!=='undefined'){
+   try{
+    const version='perigee.zoo.settled.v1'
+    if(!localStorage.getItem(version)){houseAll();localStorage.setItem(version,'1')}
+   }catch{}
+  }
   syncEggs()
  }
  let recallUntil=-1,rally=null
@@ -68,7 +103,7 @@ const companions=(()=>{
  const gap=(a,b)=>Math.min(3.2,1.03+.49*(a.scale+b.scale))
  function call(){
   delete s.tracking
-  const total=records.filter(r=>r.house==null).length+herd.count
+  const total=records.filter(r=>r.house==null).length+(herd.inZoo?0:herd.count)
   if(!total){notify(records.length?'Use Companions to bring pets back from the zoo':'Adopt a companion in the field guide');return}
   recallUntil=s.time+7;const [x,y]=alpine.local(s);rally={x,y,angle:s.yaw}
   openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
@@ -215,7 +250,7 @@ const companions=(()=>{
    for(const data of peer.a[17]||[]){
     const [id,type,scale,name,color,u,v,a,motion,house]=data
     const old=prior.get(id)
-    const blend=old&&Math.hypot(old[5]-u,old[6]-v)<40?t:1
+    const blend=old&&old[9]===house&&Math.hypot(old[5]-u,old[6]-v)<40?t:1
     const memory=peer.strides??(peer.strides=new Map())
     const gait=memory.get(id)??{time:p.time,phase:(id%173)*.033}
     const pace=blend<1?mix(old[8],motion,t):motion
@@ -227,7 +262,8 @@ const companions=(()=>{
   }
   if(typeof spawnLife!=='undefined'&&p.body===0)spawnLife.populate(x,y,push)
   if(typeof park!=='undefined'&&p.body===0&&p.h<100)park.populate(x,y,clock,push)
-  if(s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
+  if(herd.inZoo&&p.body===0)herd.exhibit(x,y,clock,push)
+  else if(s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
   config[130]=labels.length
  }
@@ -246,7 +282,9 @@ const companions=(()=>{
  function refresh(){
   const roaming=records.filter(p=>p.house==null).length
   $('callPets').textContent=roaming===records.length?'Call all pets':'Call roaming pets'
-  $('petCount').textContent=herd.count?(roaming+herd.count)+' following':records.length?records.length+(records.length===1?' pet':' pets'):'Adopt'
+  $('houseAll').disabled=!roaming&&(!herd.count||herd.inZoo)
+  $('takeHerd').hidden=!herd.inZoo
+  $('petCount').textContent=herd.count&&!herd.inZoo?(roaming+herd.count)+' following':records.length?records.length+(records.length===1?' pet':' pets'):'Adopt'
   $('eggCount').textContent=collected.size
   $('bondButton').classList.toggle('hasPets',records.length+herd.count>0)
   $('bondButton').title=records.length?'Companions (K) · Hold L and click to add':'Hold L and click an animal or egg'
@@ -273,7 +311,7 @@ const companions=(()=>{
   $('herdMatch').disabled=!pet
   $('herdMatch').textContent=pet?'Match '+pet.name:'Match pet'
   $('herdMatch').setAttribute('aria-pressed',String(!!pet&&herd.kind===pet.type))
-  $('herdHelp').textContent=(herd.count?herd.count+' · '+(herd.kind<0?'Mixed wildlife':species[herd.kind]):'Herd off')+'  /  '+records.length+(records.length===1?' personal pet':' personal pets')
+  $('herdHelp').textContent=(herd.count?herd.count+(herd.inZoo?' in zoo':' following')+' · '+(herd.kind<0?'Mixed wildlife':species[herd.kind]):'Herd off')+'  /  '+records.length+(records.length===1?' personal pet':' personal pets')
   if(!pet)return
   const activity=pet.route?'Finding a way around':pet.mode==='rest'?pet.attention==='inspect'?(pet.dog?'Sniffing':pet.cat?'Investigating':'Foraging'):pet.attention==='watch'?'Watching':'Resting':({follow:'Catching up',browse:'Exploring',come:'Answering your call'})[pet.mode]
   $('petKind').textContent=species[pet.type]+(pet.house!=null?' · Zoo '+park.number(pet.house):activity?' · '+activity:'')
@@ -304,6 +342,8 @@ const companions=(()=>{
   return true
  }
  function bind(){
+  $('houseAll').onclick=()=>{houseAll();menu();notify('Moved to Pinecrest Zoo · Visit from the directory')}
+  $('takeHerd').onclick=()=>{herd.parked(false);menu()}
   refresh()
   for(const [i,[name,hex]] of colors.entries()){
    const b=document.createElement('button')

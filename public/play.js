@@ -72,7 +72,14 @@ const playMenu=(()=>{
   }
  }
  handlers.Backquote=()=>{if(s.walk&&!s.body&&!s.trip&&!s.climb){menu(true);page('animalsPage')}else notify('Explore Earth on foot to spawn animals')}
+ $('steady').checked=motionFx.steady
+ $('steady').onchange=()=>motionFx.reduce($('steady').checked)
+ $('quakeButton').onclick=()=>{
+  menu(false);motionFx.trigger(s,level)
+ }
  function weather(){
+  $('quakeButton').disabled=!!(s.body||s.trip||s.h>400)
+  $('quakeLabel').textContent=$('quakeButton').disabled?'Return to Earth’s surface':motionFx.level?'Stop shaking':'Trigger · Level '+level
   for(const b of $('skies').children)b.setAttribute('aria-pressed',!skyRules.calm&&+b.value===selected)
   for(const b of $('grades').children)b.setAttribute('aria-pressed',+b.value===level)
   $('gradeLabel').textContent=grades[level-1]
@@ -134,6 +141,10 @@ const playMenu=(()=>{
    const text=forecasts[id]+'  ·  Lv '+l
    if(tag.textContent!==text)tag.textContent=text
    tag.classList.toggle('extreme',l>=4)
+  }
+  if(motionFx.level){
+   tag.hidden=false;tag.textContent='Earthquake  ·  Lv '+motionFx.level
+   tag.classList.toggle('extreme',motionFx.level>=4)
   }
   const close=s.walk&&s.ship&&surfaceDelta(s,s.ship.lat,s.ship.lon)[2]<=17
   $('exit').classList.toggle('nearShip',!!close)

@@ -112,7 +112,7 @@ function run(q,dt,c){
   limit=Math.min(limit,17+603*smooth(22,210,Math.hypot(e,n-1550)))
  }
  const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
- const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?8:24))
+ const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
  q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
  q.north=mix(q.north,(f*Math.cos(q.yaw)-x*Math.sin(q.yaw))*speed,a)
  if(!q.falling)slopeStep(q,dt,drive)
@@ -186,7 +186,7 @@ function travel(q,dt){
  setGeo(q,lat,lon,yaw,h)
  if(u>=.9999999){
   q.trip=null;q.thrust=q.v=0;q.vel=[0,0,0]
-  q.elapsed=0;q.pitch=0
+  q.elapsed=0;q.pitch=0;q.lookTilt=.54;q.aimed=false;q.orbitYaw=q.orbitPitch=0
  }
 }
 function routePitch(b){
@@ -285,7 +285,9 @@ function mountView(q,inside,aspect){
  p.h=eye;p.anchor=ground;p.clearance=q.h
  p.bank=q.bank;p.fov+=.052*Math.max(0,q.thrust)*(1-high)
  if(!inside){
-  const lean=.41*q.bank*smooth(0,5,q.h),tilt=q.levelFlight&&manual?0:q.pitch*smooth(.5,10,q.h)
+  const sink=dot(q.vel,unit(q.pos)),track=Math.atan2(-sink,Math.max(1,dot(q.vel,q.nose)))
+  const lean=.41*q.bank*smooth(0,5,q.h),attitude=q.levelFlight&&manual?0:q.pitch*smooth(.5,10,q.h)
+  const tilt=mix(attitude,track,smooth(80,1300,q.v)*smooth(200,2400,q.h)*(q.auto||q.free?.72:.24))
   const c=Math.cos(q.yaw),s=Math.sin(q.yaw)
   const right=[c,-s,0],forward=[s*Math.cos(tilt),c*Math.cos(tilt),-Math.sin(tilt)],up=cross(right,forward)
   const body=[add(mul(right,Math.cos(lean)),up,-Math.sin(lean)),forward,add(mul(up,Math.cos(lean)),right,Math.sin(lean))]

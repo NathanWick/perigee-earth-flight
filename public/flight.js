@@ -54,7 +54,7 @@ function flightReady(){
  pendingFlight=null
  if(order&&order.pilot===s&&!paused)order.callback()
 }
-let mapsStarted=false,softwareStarted=false,flightGL,holdingForMaps=false
+let mapsStarted=false,softwareStarted=false,flightGL
 async function software(){
  if(softwareStarted)return
  softwareStarted=true
@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=30':'world.js?v=30')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=36':'world.js?v=36')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -83,9 +83,7 @@ async function software(){
   begin()
   if(paused){if(mobileDisplay&&alpine.weight(s)<1)draw();return}
   if(alpine.weight(s)===1||document.hidden)return
-  // Deliver a completed sample if the display callback arrives late.
-  // Always consume a monotonic timespan exactly once.
-  if(performance.now()-lastTime>42)tick(performance.now())
+  // Keep simulation and input on RAF. Never run a second tick from a worker event.
   requestScene()
  }
 }
@@ -95,6 +93,7 @@ async function boot(){
  displays();begin()
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  if(!mobileDisplay)prepareFlight()
+ else if(navigator.deviceMemory>=4&&window.requestIdleCallback)requestIdleCallback(prepareFlight,{timeout:4800})
 }
 function prepareFlight(){
  if(mapsStarted)return
@@ -235,6 +234,10 @@ function plasma(p){
  ctx.restore()
 }
 function flightView(){
+ const p=baseView()
+ return typeof motionFx!=='undefined'?motionFx.camera(s,p):p
+}
+function baseView(){
  if(typeof helios!=='undefined'&&helios.active)return helios.camera()
  if(s.walk||s.trip){
   const p=driveView(s,s.walk?walkingView(s):view(s))
@@ -264,7 +267,8 @@ function drawMobile(fresh,alpha){
    if(scene){
     orbital=scene
     p={...frame,fov:fresh.fov,solar:fresh.solar}
-   }else if(alpha>0)alpha=1
+   }else if(fresh.basis)orbital=provisional(fresh)
+   else if(alpha>0)alpha=1
    else return
   }
  }
@@ -290,6 +294,35 @@ function drawMobile(fresh,alpha){
  }
  return alpha?fresh:p
 }
+// Very small ray-cast surface while maps stream or WebGL recovers.
+// Keep current pose, horizon, illumination and input on the same tick.
+let previewSky
+function provisional(p){
+ if(!previewSky){
+  const layer=document.createElement('canvas');layer.width=224;layer.height=126
+  const pen=layer.getContext('2d')
+  previewSky={layer,pen,img:pen.createImageData(224,126)}
+ }
+ const {layer,pen,img}=previewSky,a=img.data
+ const [r,u,f]=p.basis,h=Math.max(1,p.h),R0=well(p.body)[0],alt=1+h/R0
+ const k=1-1/(alt*alt),fog=Math.exp(-h/27000),sun=p.sun
+ for(let j=0,l=0;j<126;j++){
+  const y=(.5-(j+.5)/126)*p.fov
+  for(let i=0;i<224;i++,l+=4){
+   const x=((i+.5)/224-.5)*p.fov*W/H
+   const z=(f[2]+x*r[2]+y*u[2])/Math.sqrt(1+x*x+y*y),disc=z*z-k
+   let v=fog*(.42+.38*Math.exp(-Math.abs(z)*7))*smooth(-.2,.12,sun[2])
+   if(z<0&&disc>=0){
+    const t=alt*(-z-Math.sqrt(disc))/Math.sqrt(1+x*x+y*y)
+    const mu=(alt*sun[2]+t*(p.light[2]+x*p.light[0]+y*p.light[1]))
+    v=.09+(.6+.28*Math.exp(-disc*19))*smooth(-.09,.3,mu)
+   }
+   a[l]=4+v*77;a[l+1]=9+v*165;a[l+2]=19+v*247;a[l+3]=255
+  }
+ }
+ pen.putImageData(img,0,0)
+ return layer
+}
 function draw(){
  const fresh=flightView(),alpha=alpine.weight(fresh)
  let p=fresh
@@ -305,6 +338,7 @@ function draw(){
    if(alpha<1)gpuRender(frame,W,H,!fresh.mirror&&!firstPerson&&!s.walk)
   }else{
    if(alpha<1)requestScene()
+   if(alpha<1&&!scene)ctx.drawImage(provisional(fresh),0,0,W,H)
    if(alpha<1&&scene){
     const old=displaySoftware()
     if(!alpha)p=old
@@ -342,7 +376,7 @@ function draw(){
 }
 function entry(){
  if(s.launch||s.body===1||s.body===3||dot(s.vel,s.pos)>0)return
- let heat=smooth(139000,80000,s.h)*smooth(28000,58000,s.h)*smooth(1100,3000,s.v)
+ let heat=smooth(132000,73000,s.h)*smooth(17000,39000,s.h)*smooth(1300,4500,s.v)*smooth(8,920,airLoad(s))
  if(heat===0)return
  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=heat*.74
  let n=H*Math.min(.3,W/H*.31),x=W*.5,y=H*.67
@@ -456,6 +490,14 @@ function displays(){
   const speed=dot(unit(s.pos),s.vel)
   $('route').textContent=(speed>0?'↑ ':'↓ ')+Math.abs(speed).toFixed(1)+' m/s  ·  '+localGravity(s.body,s.h).toFixed(2)+' m/s²  ·  '+(s.fallFast?Math.round(rate(s))+'×':s.h>20000?'8 Fast':'0 Hold')
  }
+ if(!s.landed&&!s.walk&&!s.trip&&!s.homing&&!s.launch&&!s.auto&&!s.coast&&!s.free&&s.h>80){
+  const descent=-dot(unit(s.pos),s.vel)
+  if(descent>3){
+   const label=s.h>120000?'APPROACH':s.h>12000?'ENTRY':s.h>1400?'DESCENT':'FINAL'
+   const speed=descent>1000?(descent/1000).toFixed(1)+' km/s':Math.round(descent)+' m/s'
+   $('route').textContent=label+'  ·  ↓ '+speed+'  ·  0 Hold'
+  }
+ }
  if(s.duskCruise)$('route').textContent='WEST · SOLAR CRUISE   F4'
  expeditionHUD()
  if(typeof playMenu!=='undefined')playMenu.hud()
@@ -503,6 +545,7 @@ function loop(timestamp){
 }
 function tick(t){
  const workStart=performance.now()
+ if(typeof costScope!=='undefined'&&costScope.on)costScope.begin(workStart)
  const gamepad=pad.poll(t);pad.display()
  let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
  if(!paused){
@@ -519,17 +562,9 @@ function tick(t){
    if(s.landed)steerMount(s,ctrl.turn*dt*2.43,ctrl.pitch*dt*1.65)
    if(s.landed&&Math.hypot(joyX,joyY)>.1)flightKey('KeyW')
   }
-  // Hold the simulation if the orbital view is recovering. Surface
-  // movement remains available during the initial flight-map download.
-  if(!gpuRender&&!scene&&(s.body!==0||s.trip||s.h>1080)){
+  if(!gpuRender&&!scene&&(s.body!==0||s.trip||s.h>180||s.launch)){
    prepareFlight()
    if(ready)requestScene()
-   if(!holdingForMaps&&!ready)notify('Holding position · Preparing flight maps…')
-   holdingForMaps=true;flightTap=null;return
-  }
-  if(holdingForMaps){
-   holdingForMaps=false
-   if($('note').textContent.startsWith('Holding position'))clearNotice()
   }
   const before=s.time,compressed=rate(s)>1,fullStep=dt
   if(flightTap&&flightTap.keys===keys&&!s.walk&&!s.landed&&!s.homing&&!s.trip){
@@ -542,6 +577,7 @@ function tick(t){
   }
   footTap=flightTap=null
   fly(s,dt,ctrl)
+  if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)
   if(typeof skyTime!=='undefined')skyTime.update(Math.max(0,s.time-before),compressed||s.time-before>fullStep+.015)
   if(s.walk&&s.body===0){
    const [x,y]=alpine.local(s),alt=alpine.height(s)
@@ -568,6 +604,7 @@ function tick(t){
    }
   }
   draw()
+  if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
   const elapsed=performance.now()-workStart
   if(typeof pacing!=='undefined')pacing.sample(t,elapsed)
   workSum+=elapsed
@@ -581,7 +618,7 @@ function tick(t){
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
  }
 }
-let currentSound,noiseBuffer,shower,rumble,brise,stepNoise,lastStep=-1,lastBird=0
+let currentSound,noiseBuffer,shower,rumble,buffet,sub,brise,stepNoise,lastStep=-1,lastBird=0
 let grit,fxBus,lastRock=0,lastImpact
 // Short, layered one-shots share the ambient noise buffer and mute bus.
 function trailSound(kind,pitch=1){
@@ -634,6 +671,7 @@ function setAudio(){
    src.connect(node);node.connect(vol);vol.connect(ac.destination)
    return vol.gain
   }
+  buffet=band(245);sub=band(47)
   currentSound=band(1040);shower=band(1650);rumble=band(64);brise=band(540);stepNoise=band(185);grit=band(1790)
  }
  ac.resume();audio=!audio;updateAudio()
@@ -663,6 +701,9 @@ function winterBells(enabled,now){
 function updateAudio(){
  if(!ac)return
  const active=audio&&!paused&&s.walk&&s.body===0,now=ac.currentTime
+ const listen=audio&&!paused&&typeof motionFx!=='undefined'
+ buffet.setTargetAtTime(listen?motionFx.air*.47:0,now,.14)
+ sub.setTargetAtTime(listen?motionFx.ground*1.7+motionFx.air*.63:0,now,.09)
  const village=active&&festive&&Math.hypot(...alpine.local(s))<70
  winterBells(village,now)
  const river=active?alpine.shore(s):9999
@@ -709,7 +750,8 @@ function manual(){
  if(noticeState)clearNotice()
  if(s.trip||s.walk||s.homing)return
  if(s.auto||s.launch||s.coast){
-  s.pitch=Math.max(-1.3,Math.min(1.3,view(s).pitch-(firstPerson?0:.155)*(1-smooth(10000,100000,s.h))))
+  s.pitch=Math.max(-1.43,Math.min(1.565,view(s).pitch-(firstPerson?0:.155)*(1-smooth(10000,100000,s.h))))
+  s.aimed=true
   s.riseTo=0
   notify('Manual flight')
  }
@@ -737,7 +779,7 @@ function guidance(){
 }
 function orbitAssist(){
  if(s.walk||s.trip||s.homing||s.launch||s.h>=START)return
- if(waitForMaps(orbitAssist))return
+ prepareFlight()
  keys={};drag=null;const parked=s.landed;s.landed=true
  if(takeoff(s)===false){s.landed=parked;displays();return}
  notify('Climbing to orbit');displays()
@@ -896,7 +938,7 @@ canvas.onpointerdown=e=>{
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   return
  }
- if(s.walk&&e.button===0&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.target&&fieldcraft.chop()))e.preventDefault()
+ if(s.walk&&e.button===0&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))e.preventDefault()
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}

@@ -45,7 +45,10 @@ const rock=giants.rocks[0],site=rock.end.slice()
 frame(5);assert(c[253]>0)
 x=70;frame(rock.impact+.13);assert.equal(hurt,0);assert.deepEqual(rock.end,site);x=0
 for(let i=0;i<4;i++){
- const t=15+9*i
+ // Faster orbits change the angle of the armor and the jump window.
+ // Reacquire a clear shot rather than firing through an occluding plate.
+ let t=Math.max(s.time+2,15+6*i)
+ while(t<49&&aim(1,t)<=0)t+=.5
  assert(aim(1,t)>0,'jewel occluded '+i)
  giants.fire();giants.fire()
  assert.equal(giants.actors.get(1).hp,3-i)
@@ -114,13 +117,29 @@ assert.equal(beacon.name,'Beacon')
 for(const hw of [0,1])assert(aim(beacon.id,352,0,hw)>0)
 assert(aim(beacon.id,352,-375)<0)
 console.log('Beacon summoned, crown targetable, armor immune')
-s=home();board(s);s.landed=false;setGeo(s,s.lat,s.lon,s.yaw,540);s.time=400
+for(let k=0;k<3;k++){
+ s=home();s.time=360+k*20;giants.actors.clear();x=y=0;giants.summon(k);frame(361+k*20)
+ assert(giants.interact('Digit7'));assert(s.climb.hand)
+ const ground=s.feet
+ fly(s,1,{});frame(s.time);assert(Math.abs(s.feet-ground)<12)
+ fly(s,6.5,{});frame(s.time)
+ const top=s.feet,hand=new Float32Array(m.memory.buffer,m.handData(),4)
+ assert(top-ground>650&&hand[3]===1)
+ const at=alpine.local(s),o=giants.near()[0]
+ assert(Math.abs(o.z+hand[2]*o.k+.16-top)<.5)
+ fly(s,6,{look:.4});frame(s.time)
+ const now=alpine.local(s)
+ assert(Math.hypot(now[0]-at[0],now[1]-at[1])>50)
+ assert(giants.interact('KeyE'));assert(!s.climb&&s.jump>400)
+}
+console.log('All three hand pickups, ascent, moving viewpoint and release passed')
+s=home();board(s);s.landed=false;setGeo(s,s.lat,s.lon,s.yaw,540);s.time=440
 flightDeck={hit(q,d,type){hits.push(type)}}
-giants.actors.clear();giants.summon(1);frame(401)
+giants.actors.clear();giants.summon(1);frame(441)
 const foe=giants.near()[0]
 liveWorld.post([0,foe.id,4,...alpine.local(s),alpine.height(s)+s.h+1.81,.1])
 assert.equal(foe.hp,3)
-frame(405);frame(giants.rocks.at(-1).impact+.05)
+frame(445);frame(giants.rocks.at(-1).impact+.05)
 assert.deepEqual(hits,['LIGHTNING','BOULDER'])
 console.log('Both retaliation types reached the stationary ship damage handler')
 `)(m,c,$,{body:stub(),createElement:stub},stub(),assert,{t:0,now(){return this.t}})

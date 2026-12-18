@@ -62,42 +62,73 @@ void timber(V a,V b,float r){
 }
 void stump(float x,float y,float height,float d){
  if(d>120)return;
- float z=terrainZ(x,y);
+ float z=d<70?groundAt(x,y):terrainZ(x,y);
  fade=fog(d);
- timber({x,y,z-.12f},{x,y,z+.38f},height*.024f);
+ auto *mark=d<50?findMark(fl(x),fl(y),false):nullptr;
+ float radius=.02227f*height;
+ V center={x,y,z+kerf};
+ if(!mark){timber({x,y,z-.15f},center,radius*.94f);return;}
+ V prev[4];
+ for(int i=0;i<=sides;i++){
+  int j=i%sides;
+  float yaw=TAU*j/sides,bite=mark->depth[j];
+  float half=mx(.002f,sm(0,.28f,bite)*.048f+mn(.27f,radius*.88f)*bite);
+  V n={cos1(yaw),sin1(yaw),0},rim=center+V{0,0,.021f*sin1(yaw*5)};
+  float r=mix(radius,.013f,(kerf+.45f)/(height+.45f));
+  V p[4]={{x+n.x*radius,y+n.y*radius,z-.17f},rim+n*r-V{0,0,half},rim+n*(r*(1-.79f*bite))-V{0,0,.18f*half},rim+n*(r*(1-bite))};
+  if(i){
+   for(int k=0;k<3;k++){
+    V c=rgb(k==0?0x70432a:k==1?0xffce82:0xcc782d);
+    surface(prev[k],p[k],prev[k+1],c);surface(p[k],p[k+1],prev[k+1],c);
+   }
+   surface(center,prev[3],p[3],rgb(j%4?0xe9ae68:0xf3c779));
+  }
+  for(int k=0;k<4;k++)prev[k]=p[k];
+ }
 }
 void treeAction(float *guest=nullptr){
  if(!params[188]||h>50)return;
- float x=params[183],y=params[184],ht=params[185],z=terrainZ(x,y),t=params[187];
+ float x=params[183],y=params[184],ht=params[185],z=shadowPass?terrainZ(x,y):groundAt(x,y),t=params[187];
  if(sq(x-X)+sq(y-Y)>100*100)return;
  U id=U(params[186])+(U(params[169])<<16);
  bool falling=params[188]==2;
  V axis={cos1(params[189]),sin1(params[189]),0},side={axis.y,-axis.x,0};
- V rootPoint={x,y,z+.36f};
- float radius=ht*.022f;
- if(!falling||t<1.46f){
-  float q=sat(t/1.32f);
-  float angle=falling?1.502f*q*q-.048f*sm(1.32f,1.44f,t):.038f*sin1(30*t)*sq(1-sat(t/.6f));
+ V rootPoint={x,y,z+kerf};
+ float radius=ht*.022f,impact=fallSeconds(ht),span=mx(.2f,ht-kerf);
+ // Find the first trunk contact along the slope, including uphill ridges.
+ float slope=-1.4f;
+ if(falling)for(int j=2;j<=12;j++){
+  float r=span*j/12;
+  V p=rootPoint+axis*r;
+  slope=mx(slope,(terrainZ(p.x,p.y)+mn(radius,.25f)-rootPoint.z)/r);
+ }
+ float stop=PI*.5f-1.045f*slope/(1+.28f*slope*slope);
+ stop=mx(.39f,mn(2.51f,stop));
+ if(!falling||t<impact){
+  float q=sat(t/impact);
+  // Increasing torque, followed by a small damped compression at contact.
+  float angle=falling?stop*(.16f*q+.41f*q*q+.43f*q*q*q):.028f*sin1(30*t)*sq(1-sat(t/.6f));
   sine=sin1(angle);cosine=cos1(angle);pivot=rootPoint;dir=axis;
-  bend=true;pineModel(x,y,ht,id,z);bend=false;
+  severed=falling;bend=true;pineModel(x,y,ht,id,z);bend=severed=false;
  }
  if(shadowPass)return;
  space(rootPoint,0,1,0);
  if(t<.59f)for(int i=0;i<12;i++){
   V p=rootPoint-axis*(radius+t*(.5f+rand1(i+5)*2))+side*((rand1(i+2)-.5f)*t*5);
-  p.z+=.72f+t*(1+rand1(i+30)*2.5f)-4.91f*t*t;
+  p.z+=t*(1+rand1(i+30)*2.5f)-4.91f*t*t;
   if(p.z>z)rod(p,p+side*.068f,.023f,.007f,rgb(0xf2b66e),3);
  }
- if(!falling||t<1.46f)return;
- float a=t-1.46f,r=mn(.25f,radius);
+ if(!falling||t<impact)return;
+ float a=t-impact,r=mn(.25f,radius);
  if(r<=.001f)return;
- int n=int(params[190]);float len=(ht-.7f)/mx(1,n);
+ int n=int(params[190]);float len=span/mx(1,n);
+ V landed=axis*sin1(stop)+V{0,0,cos1(stop)};
  for(int i=0;i<n;i++){
   float k=sm(0,.57f,a);
-  V c=rootPoint+axis*((i+.5f)*len+.25f*k*i)+side*(k*(rand1(i+6)-.5f)*2);
+  V c=rootPoint+landed*((i+.5f)*len)+axis*(.25f*k*i)+side*(k*(rand1(i+6)-.5f)*2);
   float ground=terrainZ(c.x,c.y)+r;
-  c.z=mix(rootPoint.z+.064f*(i+.5f)*len,ground,k)+.31f*ab(sin1(10*a))*sq(1-sat(a/1.22f));
-  V v=norm(axis+side*((rand1(i+14)-.5f)*k*.57f));
+  c.z=mix(c.z,ground,k)+.31f*ab(sin1(10*a))*sq(1-sat(a/1.22f));
+  V v=norm(mix(landed,axis,k)+side*((rand1(i+14)-.5f)*k*.57f));
   V b=c-v*(len*.467f),e=c+v*(len*.467f);
   b.z+=k*(terrainZ(b.x,b.y)+r-ground);e.z+=k*(terrainZ(e.x,e.y)+r-ground);
   // Keep each log solid through the bounce, then lift, turn and tuck
@@ -173,6 +204,7 @@ void fires(){
   flame(pos(0,0,.34f),1,c.x);
  }
 }
+#include "handSnake.h"
 void hands(){
  if(!params[128]||(!params[180]&&!params[182]&&!params[248]))return;
  LocalRig tile;modelTail=cameraTail;
@@ -190,17 +222,41 @@ void hands(){
    rod(q-right*.023f,q+right*.023f,.012f,.012f,rgb(0xa46b40),7);
   }
  };
+ // The hand translates. The tool rotates as a rigid body in a near-sagittal
+ // plane, crossing the sight line on the same frame as the gameplay hit.
+ auto stroke=[&](float t,float hit,V& g,V& axis,V& edge,V& cuff){
+  float wind=sm(0,hit*.49f,t)*(1-sm(hit*.49f,hit,t));
+  float drive=sm(hit*.49f,hit,t)*(1-sm(hit+.09f,.99f,t));
+  float follow=sm(hit,hit+.17f,t)*(1-sm(hit+.17f,.98f,t));
+  g=at(.45f+.067f*wind-.29f*drive,-.74f+.23f*wind+.36f*drive-.37f*follow+bob,.5f+.17f*drive);
+  cuff=at(.73f+.05f*wind-.34f*drive,-1.34f+.36f*wind+.46f*drive-.32f*follow,.36f+.08f*drive);
+  bool axe=params[248]!=2;
+  float ready=axe?1.01f:.88f,contact=axe?.58f:.315f;
+  float a=ready+(1.68f-ready)*wind+(contact-ready)*drive-(contact+.32f)*follow;
+  // Perspective converges toward the center. A neutral grip has to
+  // follow the grip ray so the blade doesn't appear to point left.
+  float restSide=(.45f*cos1(a)+.045f)*mn(.96f,aspect);
+  float hitSide=-.20f*mn(.96f,aspect);
+  axis=norm(up*sin1(a)+front*cos1(a)+right*(restSide+(hitSide-restSide)*drive));
+  V bit=front*sin1(a)-up*cos1(a)+right*((axe?.95f:.22f)*(1-drive)+.055f*drive);
+  edge=norm(bit-axis*dot(axis,bit));
+ };
  if(params[248]==5&&params[254]){modelTail={};return;}
  if(params[180]){
-  V g=at(-.59f,-.81f+bob,.44f),p=at(-.68f,-.02f+bob,.55f);
+  V g=at(-.59f,-.81f+bob,.44f),p=at(-.565f,-.07f+bob,.66f);
   rod(g+(g-p)*.34f,p,.022f,.027f,rgb(0x96542a),7);
   for(int i=0;i<6;i++)rod(mix(g,p,.68f+i*.05f),mix(g,p,.73f+i*.05f),.037f+i*.004f,.039f+i*.004f,rgb(i%2?0x4b3427:0xc8762e),9);
   glove(g,at(-.76f,-1.46f,.29f));
   flame(p,.16f,0);
  }
+ if(params[248]==6){
+  float size=mn(1.f,mn(aspect/.415f,viewScale/.55f));
+  handSnake(at(.54f,-.69f+bob,.65f),size);
+  modelTail={};return;
+ }
  if(params[248]==5){
   const float kick=params[249];
-  V g=at(.57f,-.93f+bob,.48f)-front*(.058f*kick),tip=at(.184f,-.182f+bob*.53f+kick*.225f,1.73f);
+  V g=at(.43f,-.89f+bob,.48f)-front*(.058f*kick),tip=at(.048f,-.062f+bob*.53f+kick*.225f,1.73f);
   V axis=norm(tip-g),side=norm(cross(axis,up)),top=norm(cross(side,axis));
   auto part=[&](float a,float b,float radius,V col,int n=8){rod(g+axis*a,g+axis*b,radius,radius,col,n);};
   V body=rgb(0x263747),bright=rgb(0xc38d55),dark=rgb(0x0e1825);
@@ -219,10 +275,9 @@ void hands(){
   glove(g+axis*.54f-side*.051f-top*.061f,at(-.12f,-1.52f,.41f));
   glove(g-top*.09f,at(.86f,-1.49f,.32f));
  }else if(params[248]==2){
-  float t=params[249],sweep=sm(.14f,.54f,t)*(1-sm(.54f,1,t)),wind=sm(0,.16f,t)*(1-sm(.16f,.36f,t));
-  V g=at(.49f+.14f*wind-.63f*sweep,-.82f+bob+.51f*sweep,.51f+.19f*sweep);
-  V tip=at(.73f+.27f*wind-1.55f*sweep,.54f+bob+.36f*wind-.48f*sweep,1.14f);
-  V u=norm(tip-g),side=norm(cross(u,front)),v=norm(cross(u,side));
+  V g,u,edge,cuff;
+  stroke(params[249],.164f/.49f,g,u,edge,cuff);
+  V tip=g+u*.855f,side=norm(cross(u,edge)),v=norm(cross(u,side));
   V base=g+u*.145f,neck=mix(base,tip,.76f),gold=rgb(0xecac48);
   rod(g-u*.15f,base,.024f,.025f,rgb(0x392837),8);
   rod(base-side*.124f,base+side*.124f,.021f,.021f,gold,6);
@@ -233,33 +288,47 @@ void hands(){
    face(a,b,c,color);face(b,d,c,color);face(d,b,tip,color);
   }
   rod(base+v*.018f,neck+v*.014f,.005f,.002f,rgb(0x6afff4),5);
-  glove(g,at(.72f-.63f*sweep,-1.3f,.35f));
+  glove(g,cuff);
  }else if(params[248]==3){
-  V p=at(.61f,-.65f+bob,.55f);
+  float dip=sm(0,.48f,params[249])*(1-sm(.48f,1,params[249]));
+  V p=at(.52f-.29f*dip,-.61f+bob+.19f*dip,.55f+.23f*dip),cap=norm(up+front*(.19f+1.22f*dip));
   oval(p,{.098f,.076f,.123f},rgb(params[250]?0x45cedf:0x889cab),9);
-  rod(p+up*.085f,p+up*.15f,.053f,.039f,rgb(0xbb833c),8);
+  rod(p+cap*.056f,p+cap*.127f,.065f,.034f,rgb(0x436477),10);
+  rod(p+cap*.117f,p+cap*.137f,.045f,.045f,rgb(0xd5ab63),10);
+  rod(p+cap*.137f,p+cap*.162f,.031f,.034f,rgb(0xbb833c),8);
   glove(p-up*.062f,at(.76f,-1.42f,.39f));
  }else if(params[182]){
-  float t=params[181],lift=sm(0,.27f,t)*(1-sm(.27f,.48f,t)),chop=sm(.28f,.49f,t)*(1-sm(.49f,.99f,t));
-  V g=at(.56f-.29f*chop,-.87f+bob+.19f*lift,.46f+.21f*chop);
-  V p=at(.67f+.1f*lift-.54f*chop,.07f+.5f*lift-.46f*chop+bob,.73f+.28f*chop);
-  V u=norm(p-g),d=norm(cross(u,front));
+  V g,u,d,cuff;
+  stroke(params[181],.218f/.502f,g,u,d,cuff);
+  V p=g+u*.522f;
   rod(g-u*.14f,p+u*.05f,.021f,.027f,rgb(0xc28245),9);
   rod(g-u*.12f,g+u*.11f,.026f,.026f,rgb(0x503126),9);
   V n=norm(cross(u,d));
   auto block=[&](float x,float y,float h1,float h2,V color){
+   float w0=x<0?.027f:x<.1f?.026f:x<.15f?.019f:.009f;
+   float w1=y<.1f?.026f:y<.15f?.019f:y<.165f?.009f:.002f;
    for(int j=-1;j<=1;j+=2){
-    V a=p+d*x-u*h1+n*(j*.027f),b=p+d*x+u*h1+n*(j*.027f);
-    V c=p+d*y-u*h2+n*(j*.014f),e=p+d*y+u*h2+n*(j*.014f);
+    V a=p+d*x-u*h1+n*(j*w0),b=p+d*x+u*h1+n*(j*w0);
+    V c=p+d*y-u*h2+n*(j*w1),e=p+d*y+u*h2+n*(j*w1);
     surface(a,b,c,color);surface(c,b,e,color);
     V f=p+d*x+u*(j*h1),q=p+d*y+u*(j*h2);
-    surface(f-n*.027f,f+n*.027f,q-n*.014f,color);surface(q-n*.014f,f+n*.027f,q+n*.014f,color);
+    surface(f-n*w0,f+n*w0,q-n*w1,color);surface(q-n*w1,f+n*w0,q+n*w1,color);
    }
   };
+  auto cap=[&](float x,float h,float w,V color){
+   V q=p+d*x,across=n*w,rise=u*h;
+   surface(q-across-rise,q+across-rise,q-across+rise,color);
+   surface(q+across-rise,q+across+rise,q-across+rise,color);
+  };
+  cap(-.067f,.052f,.027f,rgb(0x425d72));
   block(-.067f,.047f,.052f,.056f,rgb(0x395167));
-  block(.047f,.129f,.056f,.081f,rgb(0x627c8c));
-  block(.129f,.155f,.081f,.083f,rgb(0xe4eff0));
-  glove(g,at(.78f,-1.47f,.31f));
+  block(.047f,.122f,.056f,.086f,rgb(0x647f90));
+  block(.122f,.159f,.086f,.097f,rgb(0xc4d7df));
+  block(.159f,.17f,.097f,.095f,rgb(0xeefaff));
+  cap(.17f,.095f,.002f,rgb(0xf2fafa));
+  rod(g+u*.105f,g+u*.123f,.029f,.029f,rgb(0xcf8e45),9);
+  rod(p-u*.092f,p-u*.049f,.031f,.032f,rgb(0x33465a),9);
+  glove(g,cuff);
  }
  modelTail={};
 }

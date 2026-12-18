@@ -45,6 +45,11 @@ bool scene(){
    float za=dot(a,front),zb=dot(b,front),zc=dot(c,front);
    if(mx(za,mx(zb,zc))<.055f)continue;
    V u={dot(a,right),dot(a,up),za},v={dot(b,right),dot(b,up),zb},w={dot(c,right),dot(c,up),zc};
+   // Reject the guard band before sending any offscreen primitives to
+   // the rasterizer. Retain exact near clipping on straddling faces.
+   float far=mx(za,mx(zb,zc)),halfW=far*aspect,h=far*viewScale;
+   if(mn(u.x,mn(v.x,w.x))>halfW||mx(u.x,mx(v.x,w.x))<-halfW||
+      mn(u.y,mn(v.y,w.y))>h||mx(u.y,mx(v.y,w.y))<-h)continue;
    if(mn(za,mn(zb,zc))<.055f)tri(u,v,w,p[0].col,p[1].col,p[2].col);
    else emit(u,v,w,p[0].col,p[1].col,p[2].col);
   }

@@ -64,6 +64,7 @@ void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,fl
   V shoulder=chest+axisY*(s*232)+axisZ*35;
   V elbow=mix(pos(-35+swing,s*289,507+bob),pos(-118+pitch*205,s*313,805),up);
   V fist=mix(pos(54+swing*1.4f,s*313,303+bob+18*sin1(t)),pos(-110+pitch*313,s*248,955),up);
+  if(s<0&&openPalm(id,shoulder,elbow,fist,steel,ochre))continue;
   beam(shoulder,elbow,51,41,hinge,9);
   beam(shoulder+axisX*43,elbow+axisX*38,17,12,edge);
   casing(shoulder,103,91,70,.85f,ochre);

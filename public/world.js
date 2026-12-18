@@ -1,4 +1,4 @@
-importScripts('physics.js?v=30','universe.js?v=30')
+importScripts('physics.js?v=36','universe.js?v=36')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -387,7 +387,7 @@ function vaporAt(x,y){
  return blend(blend(vapor[row+k],vapor[row+u],t),blend(vapor[v+k],vapor[v+u],t),y-j)
 }
 function atmosphere(p){
- if(planet&&planet!==11)return
+ if(p.weather[0]<-.95||planet&&planet!==11)return
  const h=p.h,near=smooth(380000,40000,h)
  if(!near)return
  const [bias,rain,charge,flash]=p.weather,f=H/p.fov
@@ -422,17 +422,19 @@ function atmosphere(p){
     const stride=spread*len*.25
     let t=mid-1.5*stride
     for(let q=0;q<4&&trans>.025;q++,t+=stride){
-     const level=sat((h+slope*t-1800)/3900),edge=(level-mix(.44,.66,stratus))*(.82+.75*stratus)
+     const level=sat((h+slope*t-1800)/3900)
      const u=(x0+t*dirX)*.016,v=(y0+t*dirY)*.016
      const field=vaporAt(u+du+44.54*(level-.5),v+dv-16.9*(level-.5))
      const plume=vaporAt((u*.819-v*.574)*1.37+du*.45,(u*.574+v*.819)*.68+dv*.45)
      const water=mix(field&255,plume&255,.23+.38*stratus)/255
      if(water+shift<.225)continue
      const curls=(vaporAt(u*5+123*level,v*5+38*level+p.time*.49)>>16&255)/255
-     const shape=water+shift+.21*(curls-.48)+.11*((field>>16&255)/255-.5)
+     const tower=smooth(.26,.78,(plume>>16&255)/255+.32*(regional-.5))
+     const edge=(level-mix(.35+.24*tower,.63,stratus))*mix(1.62-.94*tower,1.92,stratus)
+     const shape=water+shift+(.25+.22*level)*(curls-.48)+.14*((field>>16&255)/255-.5)+.19*(tower-.5)
      const density=smooth(.39,.71,shape-.98*edge*edge)*smooth(0,.11,Math.min(level,1-level))
      let op=1-Math.exp(-Math.min(3.15,len*.000273)*density)
-     let lit=sat(mix(field>>8&255,plume>>8&255,.35)*.00251+.28*level+.2*curls+.15*side)
+     let lit=sat(mix(field>>8&255,plume>>8&255,.35)*.00251+.52*level+.2*curls+.15*side-.19*water-.08)
      light+=trans*op*lit;trans*=1-op
     }
     fade=near*smooth(530000,170000,mid)

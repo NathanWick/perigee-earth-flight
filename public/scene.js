@@ -66,6 +66,12 @@ const shaders = {
   vec2 here=(state.zy*R+wind)/96000.;
   float start=(h>=1800.&&h<=5700.)?0.:shell(h>5700.?5700.:1800.,d.z,h);
   float last=shell(h>5700.||(h>=1800.&&d.z<0.)?1800.:5700.,d.z,h);
+  // A grazing ray can miss the inner deck completely and leave via
+  // the far side of the outer shell. Keep that path through the cloud.
+  if(start>=0.&&h>=1800.&&last<0.){
+   float b=(R+h)*d.z;
+   last=sqrt(max(0.,b*b+(5700.-h)*(2.*R+5700.+h)))-b;
+  }
   float end=start<0.?-1.:min(min(farT,530000.),last);
   float slope=d.z+.5*(start+end)*(1.-d.z*d.z)/(R+h);
   // Thin ice clouds at a separate altitude and wind speed. Their
@@ -126,11 +132,19 @@ const shaders = {
     float curls=textureLod(vapor,uv*5.+vec2(.08*z,.025*z+state.w*.00032),footprint+1.2).b;
     float shape=mix(front.r,plume.r,.23+.38*stratus)+bias+.24*(curls-.48)+.14*(front.b-.5);
     shape+=.09*(frontMap.g-.5);
-    float edge=abs(z-mix(.44,.66,stratus))*(.82+.75*stratus);
+    float tower=smoothstep(.26,.78,plume.b+.32*(frontMap.r-.5));
+    float center=mix(.35+.24*tower,.63,stratus)+.12*(front.b-.5);
+    float edge=abs(z-center)*mix(1.62-.94*tower,1.92,stratus);
+    shape+=.24*(curls-.48)*(z+.22)+.19*(tower-.5);
     float density=smoothstep(.39-.12*horizon,.71+.12*horizon,shape-.98*edge*edge)*smoothstep(0.,.11,min(z,1.-z));
+    if(density<.002)continue;
     float opacity=1.-exp(-opticalStep*density);
     float lit=clamp(mix(front.g,plume.g,.35)*.64+.28*z+.2*curls+.15*side,0.,1.);
-    vec3 cloud=mix(vec3(.39,.49,.63),vec3(1.,.988,.963),lit);
+    float blocker=textureLod(vapor,uv+sun.xy*.021,footprint+.65).r;
+    float occlusion=smoothstep(.34,.79,blocker+bias)*(1.-z);
+    lit=clamp(lit+.24*(front.r-blocker)+.12*z-.36*occlusion,0.,1.);
+    vec3 cloud=mix(vec3(.33,.438,.583),vec3(1.,.988,.963),lit);
+    cloud+=vec3(.31,.24,.165)*scatter*(1.-density)*(1.-occlusion);
     cloud+=vec3(.3,.19,.085)*scatter*(1.2-lit);
     cloud*=1.-rain*(.53-.31*z);
     cloud+=weather.w*.54;
@@ -535,10 +549,10 @@ async function buildRenderer(gl){
   const pose=hullPose(p,aspect)
   set(earth)
   gl.uniform1f(earth.loc.footprint,showHull&&!p.walk?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
-  gl.bindVertexArray(globeVAO);gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
+  gl.bindVertexArray(globeVAO);if(typeof costScope!=='undefined'&&costScope.on)costScope.space(gl,'Planet / clouds',()=>gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0));else gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
   gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)
   // Sky fragments behind terrain are rejected before sampling the stars.
-  gl.depthFunc(gl.LEQUAL);set(stars);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)
+  gl.depthFunc(gl.LEQUAL);set(stars);if(typeof costScope!=='undefined'&&costScope.on)costScope.space(gl,'Sky / clouds',()=>gl.drawArrays(gl.TRIANGLES,0,3));else gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)
   const animals=p.body===0?null:habitat.draw(p,width,height)
   if(animals){
    gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)

@@ -33,7 +33,8 @@ const flightDeck=(()=>{
   try{localStorage.setItem('perigee.flight13',JSON.stringify(pref))}catch{}
  }
  function advance(q,dt){
-  if(q.landingPlan||q.departure)return
+  if(q.landingPlan)return
+  if(q.departure){checkLaunch(q);return}
   if(q.body===0&&q.h<95&&(q.v>.05||Math.abs(q.turnPulse)>.02||Math.abs(q.bank)>.05)){
    const contact=forge.shipImpact(q)
    if(contact){
@@ -75,15 +76,24 @@ const flightDeck=(()=>{
  }
  function launchClear(q){
   if(q.body!==0)return true
-  if(!forge.padClear(q,q.h))return hold(q,'Takeoff blocked overhead · Clear the roof or recall the ship in an open area')
-  q.departure={rev:forge.revision(),yaw:q.yaw}
+  q.departure={last:q.h,rev:-1}
   q.pitch=q.bank=q.turnPulse=0;q.levelFlight=true
   return true
  }
  function checkLaunch(q){
-  if(!q.departure)return true
   if(q.body!==0||q.h>=110){q.departure=null;return true}
-  if(q.yaw!==q.departure.yaw||forge.revision()!==q.departure.rev)return launchClear(q)
+  const a=q.departure
+  if(!a)return true
+  // Skip the sweep if already proven clear for this vertical column.
+  if(a.rev!==forge.revision()||a.yaw!==q.yaw||a.lat!==q.lat||a.lon!==q.lon){
+   a.yaw=q.yaw;a.lat=q.lat;a.lon=q.lon;a.rev=forge.revision()
+   a.clear=forge.landingClear(q)
+  }
+  if(!a.clear){
+   const n=forge.breakThrough(q,Math.max(0,Math.min(a.last,q.h)-.04),q.h+.14)
+   if(n){blockCount=(q.time-recent<.9?blockCount:0)+n;recent=q.time;a.rev=-1}
+  }
+  a.last=q.h
   return true
  }
  function safeLand(q,dt){

@@ -10,7 +10,7 @@ const code=['physics','universe'].map(src).join('\n')+'\n'+
  flight.slice(flight.indexOf('function flightView()'),flight.indexOf('function drawMobile('))
 Function('assert',code+`
 let W=1920,H=1080,firstPerson=false,s,pendingFlight=null,keys={},drag=null,joyX=0,joyY=0,noticeState=null
-const waitForMaps=()=>false,notify=()=>{},clearNotice=()=>{},displays=()=>{},$=()=>({})
+let preloads=0;const prepareFlight=()=>{preloads++},notify=()=>{},clearNotice=()=>{},displays=()=>{},$=()=>({})
 const close=(a,b,tol=.00001)=>assert(Math.abs(a-b)<tol,a+' vs '+b)
 function measure(){
  const p=flightView()
@@ -41,7 +41,7 @@ for(const fps of [12,30,60,144]){
  run(2);close(flightView().pitch,pose.pitch);assert(s.free&&dot(s.vel,s.pos)<0)
  run(17,{lift:-1,boost:true});assert(s.landed&&s.h===0&&s.v===0)
 }
-s=home();board(s);orbitAssist();fly(s,40,{})
+s=home();board(s);orbitAssist();assert(s.launch&&preloads===1);fly(s,40,{})
 assert(!s.launch&&s.coast&&Math.abs(s.h-START)<.01)
 s.coast=false
 s.auto=s.fast=true;fly(s,100,{})

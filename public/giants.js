@@ -4,17 +4,19 @@ const giants=(()=>{
  const actors=new Map(),rocks=[],flashes=[],layer=document.createElement('div')
  const hp=4,range=600,reach=5900,reload=1.85,windup=1.60
  const names=['Cairn','Vesper','Beacon'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
- let ridges,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
+ let ridges,palms,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
  let m,c,bodies,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
  layer.id='hunt';layer.hidden=true
  layer.innerHTML='<button id="findGiant">Locate</button><span></span><button id="rifleScope">Scope</button>'
  $('hud').append(layer)
  const status=layer.querySelector('span')
  const route=document.createElement('button');route.id='tailAction';route.hidden=true;$('hud').append(route)
+ const palm=document.createElement('button');palm.id='palmAction';palm.hidden=true;palm.textContent='Ride in hand · 7';palm.onclick=approachHand;$('hud').append(palm)
  const cannon=document.createElement('button');cannon.id='cannon';cannon.hidden=true;$('hud').append(cannon)
  const alert=document.createElement('div');alert.id='incoming';alert.hidden=true;$('hud').append(alert)
  function attach(mesh,config){
   m=mesh;c=config
+  palms=new Float32Array(m.memory.buffer,m.handData(),12*4)
   ridges=new Float32Array(m.memory.buffer,m.ridgeData(),12*25*4)
   bodies=new Float32Array(m.memory.buffer,m.giantBuffer(),12*16)
   stones=new Float32Array(m.memory.buffer,m.stoneBuffer(),28*16)
@@ -32,7 +34,7 @@ const giants=(()=>{
  function pose(o,t){
   if(o.poseTime===t)return
   o.poseTime=t
-  const time=t-(o.born<0?0:o.born),cycle=(time+(o.born<0?o.seed*23:0))%240
+  const time=t-(o.born<0?0:o.born),cycle=(time*1.85+(o.born<0?o.seed*23:8))%240
   const travel=smooth(10,223,cycle),a=TAU*travel
   const yaw=o.dir+a,cs=Math.cos(yaw),sn=Math.sin(yaw),arc=810
   o.x=o.homeX+arc*(sn-Math.sin(o.dir));o.y=o.homeY+arc*(Math.cos(o.dir)-cs)
@@ -47,7 +49,7 @@ const giants=(()=>{
     if(v>high){high=v;o.crest=53+j*5}
    }
   }
-  const flight=cycle-o.crest,leap=Math.max(0,(100-flight*flight)*4.91)
+  const flight=(cycle-o.crest)/1.85,leap=Math.max(0,(100-flight*flight)*4.91)
   const feet=[]
   for(const i of [-1,1]){
    const reach=i*94*Math.sin(step)*pace
@@ -111,13 +113,13 @@ const giants=(()=>{
   if(actors.size>48)for(const [id,o] of actors)if(o.born<0&&t-o.last>250&&!active.includes(o))actors.delete(id)
   near=active.sort((a,b)=>a.d-b.d).slice(0,12)
   c[252]=near.length
-  near.forEach((o,i)=>{bodies.set(o.row,i*16);ridges.set(o.spine,i*100)})
+  near.forEach((o,i)=>{bodies.set(o.row,i*16);ridges.set(o.spine,i*100);if(o.reach!=null)palms.set(handPose(o,t),i*4);else palms[i*4+3]=0})
  }
  liveWorld.on(4,(a,event)=>{
   if(!a||event.age>540)return
   const [,id,x,y,k,dir,kind]=a
   const o=actor(id,[x,y,k,dir,kind,event.time])
-  if(event.mine&&event.age<5){aimNext=id;notify(o.name+' summoned · '+(s.walk?'6 to reach tail · 5 for rifle':'5 to aim · F to fire'))}
+  if(event.mine&&event.age<5){aimNext=id;notify(o.name+' summoned · '+(s.walk?'7 ride in hand · 6 climb tail':'5 to aim · F to fire'))}
  })
  function summon(kind=turn++%2){
   if(!m||s.body||s.trip||s.homing||s.h>3200||s.climb)return notify('Summon on Earth below 3.2 km')
@@ -219,6 +221,37 @@ const giants=(()=>{
   return [x,y,alpine.height(s)+(s.walk?1.72+(s.jump||0):s.h+1.81)]
  }
  function place(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),s.yaw,0)}
+ // A rider and the drawn hand use one contact point, even during a leap.
+ function handPose(o,t){
+  const age=t-o.reach,up=smooth(2,7,age),dx=245,dy=-365
+  let z=795+o.row[10]*.47
+  if(up<1){
+   const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw)
+   const x=o.x+o.k*(dx*cs-dy*sn),y=o.y+o.k*(dy*cs+dx*sn)
+   const ground=(m.terrainLevel(x+sn*92*o.k,y-cs*92*o.k)-o.z)/o.k
+   z=mix(ground+.27,z,up)
+  }
+  return [dx,dy,z,smooth(0,1.62,age)]
+ }
+ function approachHand(){
+  const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
+  if(!o||!s.walk||s.body||s.trip||s.climb||forge.enabled)return notify('Summon a giant on foot first · F2')
+  if(liveWorld.now()-o.last<9)return notify('Let the giant settle first')
+  liveWorld.post([7,o.id])
+ }
+ liveWorld.on(7,(a,event)=>{
+  if(!a)return
+  const o=actors.get(a[1])
+  if(!o||!o.hp)return
+  if(o.reach==null||event.time-o.reach>40)o.reach=event.time
+  if(!event.mine||event.age>5||!s.walk||s.body||s.climb||s.trip)return
+  chosen=o.id
+  s.climb={id:o.id,j:0,offset:0,yaw:o.yaw,hand:true,rise:0}
+  s.wings=s.gliding=s.falling=scope=s.scoped=false
+  s.yaw=.32-o.yaw;s.tilt=-.76;s.jump=s.jv=s.skid=s.v=s.east=s.north=0
+  ride(.001,{})
+  notify(o.name+' offers a hand · Look around · E to release')
+ })
  function approachTail(){
   const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
   if(!o||!s.walk||s.body||s.trip||s.climb||forge.enabled)return notify('Summon a giant on foot first · F2')
@@ -255,6 +288,20 @@ const giants=(()=>{
   const r=s.climb,o=actors.get(r.id)
   if(!o||!o.hp||s.body){dismount();return false}
   pose(o,liveWorld.now())
+  if(r.hand){
+   const now=liveWorld.now(),up=smooth(2,7,now-o.reach),delta=up-r.rise
+   const [dx,dy,z]=handPose(o,now),cs=Math.cos(o.yaw),sn=Math.sin(o.yaw)
+   r.offset=Math.max(-18,Math.min(18,r.offset+dt*7*(input.forward||0)))
+   // Match the flat outer facet of the 16-sided hand pad. Leave only a
+   // boot length of rim visible below the camera on the lookout side.
+   const a=dx+r.offset,b=dy-93.32+.19891237*Math.abs(r.offset)
+   s.yaw+=wrap(r.yaw-o.yaw)+(input.look||0)*dt*2+delta*2.28
+   s.tilt=Math.max(-1.4,Math.min(1.38,s.tilt+(input.vertical||0)*dt*1.6+delta*1.14))
+   r.yaw=o.yaw;r.rise=up;s.incline=0
+   place(o.x+(a*cs-b*sn)*o.k,o.y+(a*sn+b*cs)*o.k)
+   s.feet=o.z+z*o.k+.16
+   return true
+  }
   const dir=input.forward||0,side=input.side||0
   s.v=Math.abs(dir)*(input.boost?84:17);s.stride+=s.v*dt*.36
   const i=Math.min(23,Math.floor(r.j)),u=tread(o,i),v=tread(o,i+1)
@@ -281,6 +328,7 @@ const giants=(()=>{
   return true
  }
  function interact(key){
+  if(key==='Digit7'&&s.walk&&!s.body&&!forge.enabled){approachHand();return true}
   if(key==='Digit6'&&s.walk&&!s.body&&!forge.enabled){approachTail();return true}
   if(s.climb&&key==='Space'){dismount();s.jv=5.6;return true}
   if(key==='KeyE'&&(s.climb||tailHint&&s.walk&&!forge.enabled)){climb();return true}
@@ -338,7 +386,7 @@ const giants=(()=>{
   c[254]=+camera.scoped
   c[252]=c[253]=0
   tailHint=null
-  layer.hidden=true;alert.hidden=route.hidden=cannon.hidden=true
+  layer.hidden=true;alert.hidden=palm.hidden=route.hidden=cannon.hidden=true
   if(p.body!==0||p.h>7200)return
   populate(x,y,t)
   if(aimNext&&near.some(o=>o.id===aimNext)){locate(aimNext);aimNext=undefined}
@@ -349,16 +397,17 @@ const giants=(()=>{
     const [a,b,z]=tread(o,0)
     return Math.hypot(a-x,b-y,z-victim[2])<15
    })
+   palm.hidden=!!s.climb||!near.some(o=>o.hp&&(o.d<2600||on))
    route.classList.toggle('attached',!!(s.climb||tailHint))
    if(s.climb){
     const o=actors.get(s.climb.id)
     if(o){
      route.hidden=false
      const j=s.climb.j
-     route.textContent=j>=23.8?o.locks?'Head · Sword 2 · X to slash · '+o.locks+(o.locks===1?' seal':' seals'):'Grab crown · E':
+     route.textContent=s.climb.hand?o.name+' · '+(s.climb.rise<1?'Boarding':'Riding')+' · E to let go':j>=23.8?o.locks?'Head · Sword 2 · X to slash · '+o.locks+(o.locks===1?' seal':' seals'):'Grab crown · E':
       (j<16?'Tail':'Back')+' · '+Math.floor(j/24*100)+'% · W climb · Shift run · E release'
     }
-   }else if(tailHint||on&&near.some(o=>o.hp)){
+   }else if(tailHint||!palm.hidden){
     route.hidden=false;route.textContent=tailHint?'Climb tail · E':'Travel to tail · 6'
    }
   }
@@ -473,6 +522,6 @@ const giants=(()=>{
   if(t-fireAt<.18){ctx.fillStyle='rgba(255,204,116,'+(.4*smooth(.18,0,t-fireAt))+')';ctx.fillRect(-W,-H,2*W,2*H)}
   ctx.restore()
  }
- function hide(){layer.hidden=alert.hidden=cannon.hidden=route.hidden=true;tailHint=null;camera=null;scope=s.scoped=false}
+ function hide(){layer.hidden=alert.hidden=cannon.hidden=palm.hidden=route.hidden=true;tailHint=null;camera=null;scope=s.scoped=false}
  return {frame,draw,attach,hide,equip,fire,key,zoom,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;scope=s.scoped=false}}
 })()

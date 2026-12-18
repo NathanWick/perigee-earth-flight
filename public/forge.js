@@ -314,6 +314,30 @@ const forge=(()=>{
   rendered.push(op);submit(op);burst(op)
   return {broken,material}
  }
+ function breakThrough(q,low,high){
+  if(!m||q.body!==0||low>110)return 0
+  const [x,y]=alpine.local(q),cell=new Int32Array(m.memory.buffer,m.contactCell(),4)
+  let damage=0
+  // Sweep only the section actually traversed by this step. Use the same
+  // replayable impact edits as normal collisions. Keep demolition undoable.
+  for(let n=0;n<6&&!m.launchSpan(x,y,q.yaw,low,high);n++){
+   const [i,j,z]=cell
+   if(log.length+pending.length>=8191)break
+   const count=m.edit(i,j,z,40)
+   if(!count)break
+   const op=[uuid(),i,j,z,40]
+   rendered.push(op);submit(op);damage+=count
+   if(!n)burst(op)
+  }
+  if(low<26){
+   for(let n=0;n<4&&m.treeSpan(x,y,q.yaw);n++){
+    const [i,j]=cell
+    if(!campEdit(i,j,0,50))break
+    m.fell(i,j);damage++
+   }
+  }
+  return damage
+ }
  function padClear(q,low=0,high=110){
   if(q.body!==0)return true
   return !!m&&!!m.clearSpan(...alpine.local(q),q.yaw,low,high)
@@ -561,5 +585,5 @@ const forge=(()=>{
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
  canvas.addEventListener('wheel',e=>{if(enabled&&e.shiftKey){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {soar,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {soar,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

@@ -12,15 +12,17 @@ const alpine=(()=>{
   return (t,quality,hardware,playing)=>{
    const profile=quality+3*Number(hardware),dt=t-last
    if(mode!==profile){mode=profile;rung=0;last=0}
-   if(!playing||!last||dt>250||dt<=0||quality===1){
+   if(!playing||!last||dt>1500||dt<=0||quality===1){
     last=playing?t:0;n=late=fast=clean=0
     return playing&&quality!==1?ratios[rung]:1
    }
    last=t
    if(dt>18.8)late++
    if(dt<12)fast++
-   if(++n===48){
-    if(late>=9||(fast>=21&&fast<38&&late>=4)){
+   // Respond to sustained stalls without waiting a second for a full window.
+   if(dt>50&&n>=5&&late>=5){n=late=fast=clean=0;rung=Math.min(hardware&&quality===0?2:3,rung+1)}
+   if(++n===(hardware?48:24)){
+    if(late>=(hardware?9:5)||(hardware&&fast>=21&&fast<38&&late>=4)){
      rung=Math.min(hardware&&quality===0?2:3,rung+1);clean=0
     }else if(late<3){
      if(++clean>=6){rung=Math.max(0,rung-1);clean=0}
@@ -320,7 +322,8 @@ const alpine=(()=>{
     gl.uniform1i(terrain,i===1||i===2?i:0)
     gl.uniformMatrix3fv(prior,false,obj.basis)
     gl.uniform3f(translation,i?obj.x-x:0,i?obj.y-y:0,i?obj.z-config[123]:0)
-    gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
+    if(typeof costScope!=='undefined'&&costScope.on)costScope.staticDraw(gl,i,obj.size)
+    else gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
    }
    background(idle,dirty,w,h,()=>{
     gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
@@ -336,7 +339,10 @@ const alpine=(()=>{
    gl.uniform1f(breeze,config[3]*2.1);drawLayer(5)
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
-   if(dynamic.size)gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
+   if(dynamic.size){
+    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0)
+    else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
+   }
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   }
   function texture(id,key,size,ptr,mask=false){
@@ -380,7 +386,8 @@ const alpine=(()=>{
   return (w,h,p,x,y)=>{
    if(gl.isContextLost())return false
    const ground=p.walk&&p.h<210&&config[16]!==2
-   m.render(w,h,ground?2:1,nHull)
+   if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,ground?2:1,nHull,config)
+   else m.render(w,h,ground?2:1,nHull)
    const count=m.triangles()*3,first=m.first(),end=m.last()
    gl.viewport(0,0,w,h)
    if(lastShadow!==m.shadowVersion()){
@@ -427,7 +434,9 @@ const alpine=(()=>{
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
    }
    valid=false;paint()
-   gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,split,count-split)
+   gl.uniform1i(terrain,0)
+   if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
+   else gl.drawArrays(gl.TRIANGLES,split,count-split)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
@@ -488,8 +497,8 @@ const alpine=(()=>{
   const level=earthBoot.state.level
   document.body.classList.toggle('lite',mobile||!renderer||level===2||(p.walk&&level===0))
   // Keep one allocation while alternating between walking and resting.
-  const budget=mobile?(renderer?[700000,1000000,430000]:[240000,380000,160000])[level]:
-   renderer?[1550000,2550000,720000][level]:active?[p.walk?280000:225000,480000,180000][level]:[490000,1250000,280000][level]
+  const budget=mobile?(renderer?[700000,1000000,430000]:[188000,380000,140000])[level]:
+   renderer?[1550000,2550000,720000][level]:active?[p.walk?195000:215000,480000,180000][level]:[490000,1250000,280000][level]
   const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
@@ -527,6 +536,7 @@ const alpine=(()=>{
   indoors=!!m.covered(x,y,config[21]+p.h)
   // Record the origin and direction once. Turning or walking cannot drag
   // an active funnel or dust front around the horizon.
+  if(typeof motionFx!=='undefined')m.quake(motionFx.ground,motionFx.age)
   const climate=stormKind(s),grade=stormLevel(s,climate),force=(grade-1)*.25
   config[244]=grade;config[245]=p.weather[3]
   const wt=weatherTime(s)
@@ -559,6 +569,7 @@ const alpine=(()=>{
   if(typeof park!=='undefined')park.lights(x,y,config)
   companions.prepare(p,config,companionsNearby)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
+  if(p.walk&&p.body===0&&!s.scoped&&!s.climb&&!forge.enabled&&typeof fieldcraft!=='undefined'&&fieldcraft.snake)config[248]=6
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined')giants.frame(p,x,y)
   }
@@ -571,7 +582,7 @@ const alpine=(()=>{
     return present(p,alpha)
    }
    bits=m.survey()
-  }else{bits=m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
+  }else{bits=typeof costScope!=='undefined'&&costScope.on?costScope.render(m,w,h,0,nHull,config):m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
   const extra=new Uint32Array(m.memory.buffer,m.discoveries(),5)
   for(let i=0;i<species.length;i++)if((i<27?bits:extra[i>>5])&(1<<(i%32)))sight(i)
   if(mobile)return screen

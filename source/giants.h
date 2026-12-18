@@ -3,6 +3,8 @@
 namespace summits {
 constexpr int limit=12;
 float bodies[limit][16],shots[28][16],kit[11][5];
+float palms[limit][4];
+API(handData) float* handData(){return palms[0];}
 float ridges[limit][25][4];
 API(ridgeData) float* ridgeData(){return ridges[0][0];}
 int start[limit],stop[limit],gem[limit],endGem[limit],last;
@@ -58,7 +60,36 @@ void crown(V p,int id,bool alive){
  }
  endGem[id]=count;
 }
-void arm(int side,bool rock,float wind,float t,V body,V accent){
+// Palm, knuckles and thumb share the same local contact plane as the rider.
+bool openPalm(int id,V shoulder,V elbow,V wrist,V body,V trim){
+ float *q=palms[id],amount=q[3];
+ if(amount<=0)return false;
+ V top=mix(wrist+axisZ*34,pos(q[0],q[1],q[2]),amount);
+ V heel=top-axisX*49-axisZ*38;
+ V hinge=mix(elbow,mix(shoulder,heel,.54f)-axisX*95-axisY*87-axisZ*83,amount);
+ beam(shoulder,hinge,83,60,body,9);stone(shoulder,98,92,92,trim);
+ stone(hinge,77,74,76,trim);beam(hinge,heel,70,47,body,9);
+ beam(mix(hinge,heel,.72f),mix(hinge,heel,.84f),63,61,trim,9);
+ beam(top-axisZ*62,top,69,94,body,16);
+ for(int i=0;i<16;i++){
+  float a=i*.3926991f,b=a+.3926991f;
+  V u=axisX*cos1(a)+axisY*sin1(a),v=axisX*cos1(b)+axisY*sin1(b);
+  surface(top,top+u*94,top+v*94,body);
+ }
+ for(int j=0;j<4;j++){
+  float h=j==1?112:j==2?98:j==0?88:68;
+  V a=top+axisX*54+axisY*((j-1.5f)*40)-axisZ*27;
+  V b=a+axisX*(h*.65f)+axisY*((j-1.5f)*6)+axisZ*10;
+  V e=b+axisX*(h*.39f)+axisZ*(19+10*amount);
+  beam(a,b,24,19,body,8);stone(b,20,20,20,trim);
+  beam(b,e,19,15,body,7);stone(e,15,15,15,trim);
+ }
+ V a=top+axisY*59-axisZ*32,b=a+axisY*66+axisX*16;
+ beam(a,b,34,27,body);stone(b,29,30,30,trim);
+ beam(b,b+axisX*61+axisZ*67,27,18,body);
+ return true;
+}
+void arm(int id,int side,bool rock,float wind,float t,V body,V accent){
  float sign=side;
  // The release point is also used by the ballistic path on every client.
  float lift=side==1?sm(0,1.45f,wind)*(1-sm(1.60f,2.65f,wind)):0;
@@ -67,6 +98,7 @@ void arm(int side,bool rock,float wind,float t,V body,V accent){
  V a=pos(0,side*(rock?218:145),rock?675:576);
  V b=mix(pos(51+swing,side*(rock?297:208),rock?468:455),pos(-118+fling*205,side*313,805),lift);
  V c=mix(pos((rock?108:242)+swing,side*(rock?309:175),rock?291:428+swing),pos(-110+fling*313,side*248,955),lift);
+ if(side<0&&openPalm(id,a,b,c,body,accent))return;
  beam(a,b,rock?114:74,rock?74:45,body,8);
  beam(b,c,rock?99:61,rock?74:42,body,8);
  stone(a,rock?149:90,rock?139:96,rock?129:97,body,8);
@@ -139,7 +171,7 @@ void colossus(float *q,int id){
  }else{
   for(int j=0;j<7;j++)stone(pos(133+lean*.36f,0,402+j*47+bob),51,117-j*3,47,teal*(1.3f-.07f*j));
  }
- arm(1,rock,wind,t+q[12],primary,dark);arm(-1,rock,wind,t,primary,dark);
+ arm(id,1,rock,wind,t+q[12],primary,dark);arm(id,-1,rock,wind,t,primary,dark);
  // Massive jaw, tusks, ridged brow and luminous recessed eyes.
  V neck=pos(lean,0,775+bob),head=pos(lean+(rock?23:79),0,853+bob);
  beam(chest,head,rock?154:139,94,dark,9);

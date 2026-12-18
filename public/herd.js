@@ -260,10 +260,10 @@ const animalMotion=(()=>{
 const herd=(()=>{
  const sizes=[0,100,300,500],key='perigee.herd.v1'
  const mixTypes=[101,104,3,100,0,123,108,113,103,8,111,112,4,107,6,118,119,135,105,102,120,121,109,7,116,124,132,122,110,106,136,9,125,114,5,117,115,2,126,1]
- let count=0,kind=-1,animals=[]
+ let count=0,kind=-1,animals=[],inZoo=false
  try{
   const v=JSON.parse(localStorage.getItem(key))
-  if(v&&sizes.includes(v.count))count=v.count
+  if(v&&sizes.includes(v.count)){count=v.count;inZoo=!!(count&&v.inZoo)}
   if(v&&Number.isInteger(v.kind)&&species[v.kind])kind=v.kind
  }catch{}
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -277,8 +277,27 @@ const herd=(()=>{
  function set(n,t){
   if(!sizes.includes(n)||!(t===-1||Number.isInteger(t)&&species[t]))return
   if(t!==kind)animals=[]
-  count=n;kind=t;animals.length=Math.min(animals.length,count)
+  count=n;kind=t;inZoo=false;animals.length=Math.min(animals.length,count)
   try{localStorage.setItem(key,JSON.stringify({count,kind}))}catch{}
+ }
+ function parked(value){
+  inZoo=!!(value&&count);animals=[]
+  try{localStorage.setItem(key,JSON.stringify({count,kind,inZoo}))}catch{}
+ }
+ // Shared deterministic rooftop assignments avoid clipping the existing
+ // follower packet's player-relative coordinates at 64 metres.
+ function exhibit(x,y,time,push,n=count,choice=kind,owner=-1){
+  if(Math.abs(x-280)>128||Math.abs(y)>138)return
+  for(let j=0;j<56;j++){
+   const house=(j*19+3)%56,[a,b]=park.center(house)
+   if(Math.hypot(a-x,b-y)>37)continue
+   const size=Math.ceil((n-j)/56)
+   for(let i=0;i<size;i++){
+    const r=animal(j+i*56,choice)
+    Object.assign(r,{house,penSlot:i,penCount:size,scale:Math.min(.86,r.scale)})
+    push(park.pose(r,time),owner)
+   }
+  }
  }
  // 128 cells per axis span more than the entire follower neighbourhood.
  // Only reset occupied buckets, with no per-frame map or list allocation.
@@ -355,6 +374,7 @@ const herd=(()=>{
  }
  // One 32-bit word per follower: two signed offsets at 1/16 m, yaw and gait.
  function packet(){
+  if(inZoo)return [kind,count]
   if(!count||!s.walk||s.body!==0||animals.length!==count)return []
   const [x,y]=alpine.local(s),clip=v=>Math.max(0,Math.min(2047,1024+Math.round(v*16)))
   const data=[kind]
@@ -364,6 +384,7 @@ const herd=(()=>{
  function remote(peer,index,t,push,x,y,localTime){
   const data=peer.a[18],old=peer.from[18]
   if(!data?.length)return
+  if(data.length===2)return exhibit(x,y,park.clock(s),push,data[1],data[0],index)
   const [u,v]=alpine.local({lon:peer.a[2],lat:peer.a[1]})
   if(Math.hypot(u-x,v-y)>130)return
   const [e,n]=alpine.local({lon:peer.from[2],lat:peer.from[1]})
@@ -383,5 +404,5 @@ const herd=(()=>{
    push(p,index)
   }
  }
- return {get count(){return count},get kind(){return kind},sizes,set,move,packet,remote}
+ return {parked,exhibit,get inZoo(){return inZoo},get count(){return count},get kind(){return kind},sizes,set,move,packet,remote}
 })()

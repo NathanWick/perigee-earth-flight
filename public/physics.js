@@ -157,6 +157,7 @@ function step(s,dt,input){
 // Integrate a damped velocity, transporting it around the planet after each step.
 function skyPitch(h){return .54*smooth(18000,470000,h)+(Math.PI/2-.54)*smooth(480000,5600000,h)}
 function steerMount(q,yaw,pitch){
+ if(q.lookTilt){q.pitch+=q.lookTilt;q.lookTilt=0}
  q.yaw+=yaw
  if(pitch)q.aimed=true
  const room=smooth(200,20000,q.h)
@@ -210,11 +211,27 @@ function deorbit(q){
 }
 function localGravity(id,h=0){const [radius,mu]=well(id);return mu/(radius+h)**2}
 function orbitalSpeed(q){const [radius,mu]=well(q.body);return Math.sqrt(mu/(radius+q.h))}
+// Dynamic pressure in Pa. The gust field is sampled in the local tangent
+// frame at the same fixed step as thrust, never from a camera frame.
+function airLoad(q){
+ if(q.h>128000||q.walk||q.trip||q.landed)return 0
+ const k=kind(q.body)
+ const density=k===0||k===11?1.225:k===2?.02:k===4?2.4:k===10||k===12||k===13?.68:0
+ return .5*density*q.v*q.v*Math.exp(-Math.max(0,q.h)/(k===2?11100:8200))
+}
+function gust(q){
+ if(q.h>112000||q.h<60||q.v<65)return 0
+ const force=smooth(75,1800,q.h)*smooth(300,26000,airLoad(q))
+ const phase=q.time*2.3+q.lat*617+q.lon*449
+ return force*(.66+.74*q.rain)*(3.8*Math.sin(phase)+2.5*Math.sin(phase*2.31))
+}
 function ballistic(q,dt){
  const [radius,mu]=well(q.body),up=unit(q.pos),ground=q.body===0&&q.h<3500&&typeof alpine!=='undefined'
  const floor=ground?alpine.height(q):0
  const pos=mul(up,radius+q.h)
  const g=mul(up,-mu/(radius+q.h)**2)
+ const buffeting=gust(q)
+ if(buffeting)q.vel=add(q.vel,cross(q.nose,up),buffeting*dt)
  const next=add(add(pos,q.vel,dt),g,.5*dt*dt)
  const radial=unit(next),r=length3(next)
  q.vel=add(q.vel,add(g,radial,-mu/(r*r)),.5*dt)
@@ -233,8 +250,10 @@ function ballistic(q,dt){
 }
 function mountStep(q,dt,input){
  if(q.departure){
-  if(q.h>=25.9||input.lift<0)q.departure=null
-  else input={level:true,lift:Math.max(0,input.lift||0),boost:input.boost}
+  if(q.h>=25.9||input.lift<0||input.forward||input.side){
+   q.departure=null
+   if(input.forward||input.side)q.riseTo=Math.min(4.5,q.riseTo||0)
+  }
  }
  q.levelFlight=!!input.level&&q.h<10000
  const turn=input.turn||0
@@ -252,12 +271,25 @@ function mountStep(q,dt,input){
  q.boostTime=power?Math.min(1.2,(q.boostTime||0)+dt):0
  const boost=pace*mix(2.5,3.8,smooth(8,140,h))
  const driveLimit=Math.min(3000000,2.35*h)*smooth(85,420,h)
- const speed=power?mix(boost,Math.max(boost,driveLimit),smooth(.12,1.1,q.boostTime)):pace
+ let speed=power?mix(boost,Math.max(boost,driveLimit),smooth(.12,1.1,q.boostTime)):pace
  // An unsteered vertical climb can keep the planet in sight. A pitch
  // input gives the pilot permanent control, including at either pole.
- if(!q.aimed&&u&&!f&&!x)q.pitch=skyPitch(h)
+ if(!q.aimed&&u&&!f&&!x){
+  // Only ease an untouched view. Never snap the pilot's aim to the horizon.
+  const target=u>0?skyPitch(h):mix(.16,1.31,smooth(80,16000,h))+.26*smooth(170000,2000000,h)
+  q.pitch=mix(q.pitch,target,1-Math.exp(-dt*(u>0?15:2.55)))
+ }
  const pitch=q.pitch*(input.level?smooth(10000,100000,h):1)
  const a=f*(f<0?.72:1)/mag
+ const closing=u?-u/mag:a*Math.sin(pitch)
+ // Level flight also acts as an approach governor. Limit *total* drive
+ // speed on descent, so a shallow approach cannot skip over the terrain.
+ const assist=input.level&&surface?smooth(.005,.36,closing):0
+ if(assist&&power){
+  const near=16+.38*h
+  const ceiling=mix(near,4300+.19*h,smooth(13000,52000,h))+.0000012*Math.max(0,h-90000)**2
+  speed=mix(speed,Math.min(speed,ceiling),assist)
+ }
  const cruiseF=speed*a*Math.cos(pitch)
  const strafe=speed*.89*x/mag
  let vertical=speed*(u?u/mag*(h<65?.8:1):-a*Math.sin(pitch))
@@ -265,7 +297,8 @@ function mountStep(q,dt,input){
  if(q.riseTo)vertical=Math.max(vertical,Math.min(10,(q.riseTo-h)*7))
  if(vertical<0){
   const descent=mix(1.9,.73,smooth(1500,12500,h)*(1-smooth(320000,720000,h)))
-  vertical=Math.max(vertical,-(2.6+h*descent))
+  const capture=2.5+.29*h+Math.max(0,h-120000)**2*.0000018
+  vertical=Math.max(vertical,-mix(2.6+h*descent,Math.min(capture,2.6+h*descent),assist))
  }
  if(!surface&&h<110000)vertical=Math.max(vertical,(110000-h)*.65)
  const active=!!(x||f||u||q.riseTo)
@@ -290,9 +323,11 @@ function mountStep(q,dt,input){
   q.thrust=.38
   ballistic(q,dt);return
  }
- const response=active?12:23
+ // Give flight mass at altitude and retain fine low-speed positioning.
+ const cushion=smooth(280,4800,h)
+ const response=active?mix(12,assist?5.1:6.6,cushion*(u>0?0:1)):mix(23,21,cushion)
  const damp=(v,to)=>mix(v,to,1-Math.exp(-dt*response))
- const along=damp(dot(q.vel,q.nose),cruiseF),side=damp(dot(q.vel,east),strafe)
+ const along=damp(dot(q.vel,q.nose),cruiseF),side=damp(dot(q.vel,east),strafe)+gust(q)*dt
  let vz=Math.max(-2.6-h*1.9,damp(dot(q.vel,old),vertical))
  const bank=Math.max(-1,Math.min(1,turn*.8+(q.turnPulse||0)+.58*x))
  q.turnPulse=(q.turnPulse||0)*Math.exp(-10*dt)
@@ -329,11 +364,23 @@ function mountStep(q,dt,input){
 // Levels are game intensity settings. Each event remembers its own grade.
 let sharedWeather=null
 function weatherTime(s){return sharedWeather?sharedWeather.time+(performance.now()-sharedWeather.at)/1000:s.time}
+// Rare dust fronts crossing the dune field and canyon. Use the same
+// regional field as the ground mesh; the timer is shared by crew members.
+function naturalStorm(q,wt){
+ const cycle=wt%440
+ if(cycle>322&&cycle<375)return 6
+ if(cycle<=160||cycle>=201||q.body!==0||q.h>3000||typeof alpine==='undefined')return 0
+ // At most one passage every four cycles, with deterministic gaps.
+ const pass=Math.floor(wt/440)
+ if(pass%4!==2||Math.sin(pass*85.13)<-.52)return 0
+ const area=alpine.region?.(q)
+ if(area!==1&&area!==7||alpine.shore(q)<12)return 0
+ return 5
+}
 function stormKind(s){
  if(skyRules.calm)return 1
  if(s.climate)return s.climate
- const t=weatherTime(s)%440
- return t>160&&t<201?5:t>322&&t<375?6:s.charge>.2?4:s.rain>.1?3:0
+ return naturalStorm(s,weatherTime(s))||(s.charge>.2?4:s.rain>.1?3:0)
 }
 function stormLevel(s,id){
  if(!s.climate&&id>=3){
@@ -350,7 +397,7 @@ function advance(s,dt,input){
  // A moving front in automatic mode. Manual forecasts have the same easing.
  const wt=weatherTime(s),cycle=wt%440
  const phase=sharedWeather?.5+.31*Math.sin(wt*.036)+.19*Math.sin(wt*.061):.5+.31*Math.sin(s.lon*44+s.lat*19+wt*.036)+.19*Math.sin(s.lat*58+wt*.061)
- const event=s.climate||((cycle>322&&cycle<375)?6:cycle>160&&cycle<201?5:0)
+ const event=s.climate||naturalStorm(s,wt)
  const force=(stormLevel(s,event)-1)*.25
  const bias=event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force
  const rain=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-(1-force)**1.65):0
@@ -374,7 +421,7 @@ function advance(s,dt,input){
  if(!solid(s.body)){
   if(s.h<180000)s.auto=false
  }
- if(s.departure&&!flightDeck.checkLaunch(s))return
+
  if(s.auto)s.elapsed+=dt
  if(s.body===0&&s.auto&&(s.precision||s.h<140)&&typeof flightDeck!=='undefined'&&flightDeck.safeLand){
   flightDeck.safeLand(s,dt);return
@@ -421,6 +468,7 @@ function advance(s,dt,input){
   if(!s.h){s.precision=false;touchDown(s)}
   return
  }
+ s.lookTilt=0
  const h=s.h,r=R+h,up=mul(s.pos,1/r)
  s.pitch=mix(s.pitch,guidePitch(h),1-Math.exp(-dt*1.82))
  s.bank*=Math.exp(-dt*6.1)
@@ -440,7 +488,7 @@ function advance(s,dt,input){
  const vertical=mix(-target*Math.sin(s.pitch),-sink,settle)
  const lift=-gravity-(vt*vt+vs*vs)/r+(vertical-vr)*response
  const axial=(target*Math.cos(s.pitch)*(1-settle)-vt)*speedRate+vt*vr/r
- const lateral=-vs*2.8
+ const lateral=-vs*2.8+gust(s)
  const accel=add(add(mul(up,gravity+lift),forward,axial),right,lateral)
  s.pos=add(add(s.pos,s.vel,dt),accel,.5*dt*dt)
  s.vel=add(s.vel,accel,dt)

@@ -39,6 +39,14 @@ const park=(()=>{
   r.x=x+(r.flock>1?(j-(r.flock-1)/2)*2.32:0)+radius*Math.sin(phi)
   r.y=y-(tiny?2.7:.51)+depth*Math.cos(phi)
   r.a=Math.atan2(-depth*Math.sin(phi),radius*Math.cos(phi))
+  if(r.penCount>1){
+   // Partition the usable floor. Each animal strolls inside its own patch.
+   const cols=Math.ceil(Math.sqrt(r.penCount)),rows=Math.ceil(r.penCount/cols)
+   const a=8/cols,b=8/rows,id=r.penSlot,turn=phi+id*2.4
+   r.x=x-4+(id%cols+.5)*a+.17*a*Math.sin(turn)
+   r.y=y-4+(Math.floor(id/cols)+.5)*b+.17*b*Math.cos(turn)
+   r.a=Math.atan2(-b*Math.sin(turn),a*Math.cos(turn))
+  }
   r.phase=phi*(wing?3:6)%(200*Math.PI);r.motion=Math.min(1,v*.63)
   r.graze=Math.max(0,.7-v);r.glance=Math.cos(slow*2.23)*.21
   return r

@@ -78,3 +78,10 @@ for(let i=0;i<12;i++){
 }
 await sharp({create:{width:F*3,height:G*4,channels:4,background:'#122133'}}).composite(pictures).webp({quality:94}).toFile('public/forecasts.webp')
 console.log('Gallery baked for '+count+' animals, nine forecasts and three giants')
+c.fill(0)
+c.set([0,0,1.72,2,0,0,1.25,...basis(.42),0])
+c[20]=c[128]=c[131]=c[132]=c[134]=c[144]=1
+c.set([1,...sun,1,.45,...sun],170)
+m.quake(1,2.16)
+m.render(F,G,0,0)
+await sharp(Buffer.from(new Uint8Array(m.memory.buffer,m.framebuffer(),F*G*4)),{raw:{width:F,height:G,channels:4}}).webp({quality:95}).toFile('public/tremor.webp')

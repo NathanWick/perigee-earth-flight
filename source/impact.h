@@ -28,7 +28,7 @@ API(shipHit) int shipHit(float x,float y,float z,float yaw,float pitch,float rol
 // Sweep the three level-flight envelopes analytically over a vertical segment.
 // This path is read-only, unlike a collision response. A thin roof between
 // physics frames must count. Include corner slope and holes at touchdown.
-API(clearSpan) int clearSpan(float x,float y,float a,float low,float high){
+int sweep(float x,float y,float a,float low,float high,bool terrain){
  float sy=sin1(a),cy=cos1(a),ground=terrainZ(x,y);
  auto obstacle=[&](int i,int j,int z,int code){
   contactCell[0]=i;contactCell[1]=j;contactCell[2]=z;contactCell[3]=code;return 0;
@@ -41,9 +41,9 @@ API(clearSpan) int clearSpan(float x,float y,float a,float low,float high){
   if(mn(core,mn(wing,tail))>=1)continue;
   auto c=lookup(i,j);
   float floor=c?c->base:terrainZ(i+.5f,j+.5f);
-  if(floor>ground+low+.48f||(low<.1f&&ab(floor-ground)>.84f))return obstacle(i,j,fl(floor),-1);
+  if(terrain&&(floor>ground+low+.48f||(low<.1f&&ab(floor-ground)>.84f)))return obstacle(i,j,fl(floor),-1);
   if(!c)continue;
-  if(low<.1f&&c->top<ground-1)return obstacle(i,j,c->top,-2);
+  if(terrain&&low<.1f&&c->top<ground-1)return obstacle(i,j,c->top,-2);
   for(int z=mx(c->base,fl(ground+low-.5f));z<c->top&&z<ground+high+5;z++){
    if(!built(c->get(z)))continue;
    float b=z+.5f-ground-1.81f;
@@ -56,6 +56,8 @@ API(clearSpan) int clearSpan(float x,float y,float a,float low,float high){
  }
  return 1;
 }
+API(clearSpan) int clearSpan(float x,float y,float yaw,float low,float high){return sweep(x,y,yaw,low,high,true);}
+API(launchSpan) int launchSpan(float x,float y,float yaw,float low,float high){return sweep(x,y,yaw,low,high,false);}
 // Flood components touching the wound. Anything connected to the ground
 // or continuing outside the local volume stays in place. Never carve soil.
 namespace fracture {

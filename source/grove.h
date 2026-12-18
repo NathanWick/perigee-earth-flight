@@ -16,9 +16,12 @@ API(fell) void remove(int x,int y){
  c={x,y,true};++total;stored=false;++revision;
 }
 bool gone(float x,float y){return total&&cell(fl(x),fl(y)).used;}
-bool bend=false;V pivot,dir;
+constexpr float kerf=1.08f;
+API(fallSeconds) float fallSeconds(float h){return mx(1.01f,1.46f*root((h-kerf)/(14-kerf)));}
+bool bend=false,severed=false;V pivot,dir;
 float sine,cosine;
 V rotate(V p){
+ if(!severed&&p.z<=pivot.z)return p;
  V r=p-pivot;float t=dot(r,dir);
  return p+dir*(t*(cosine-1)+r.z*sine)+V{0,0,r.z*(cosine-1)-t*sine};
 }

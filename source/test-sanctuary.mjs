@@ -8,7 +8,7 @@ const exp=read('public/expedition.js','utf8')
 const controls=exp.slice(exp.indexOf('function walkInput()'),exp.indexOf('function pointInView'))
 const key='perigee.bonds.v1'
 const legacy={pets:[[722,73,1.56,'Snap',2],[716,97,.9,'Needle',1]],eggs:[2,3,6]}
-const data=new Map([[key,JSON.stringify(legacy)]])
+const data=new Map([[key,JSON.stringify(legacy)],['perigee.zoo.settled.v1','1']])
 function game(){
  const stub=()=>({children:[],style:{setProperty(){}},dataset:{},classList:{add(){},remove(){},toggle(){}},append(...e){this.children.push(...e)},replaceChildren(...e){this.children=e},setAttribute(){},addEventListener(){}})
  const el={},$=id=>el[id]??=stub()
@@ -124,3 +124,13 @@ g.companions.menu();g.$('petList').children[0].onclick();g.$('bringPet').onclick
 assert.equal(g.companions.tenant(5),undefined)
 assert.deepEqual(JSON.parse(data.get(key)),{...legacy,homes:[]})
 console.log('All 56 visits, 194 bridge decks, 40 resident habitats, flight and landing, saved pets, housing and recall passed')
+data.delete('perigee.zoo.settled.v1')
+g=game()
+const migrated=JSON.parse(data.get(key))
+assert.deepEqual(migrated.pets,legacy.pets)
+assert.equal(new Set(migrated.homes.map(x=>x[1])).size,2)
+assert.equal(data.get('perigee.zoo.settled.v1'),'1')
+g.companions.menu();g.$('petList').children[0].onclick();g.$('bringPet').onclick()
+g=game()
+assert.equal(JSON.parse(data.get(key)).homes.length,1)
+console.log('Zoo move preserves pets and voluntary recall survives a reload')

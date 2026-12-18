@@ -39,7 +39,7 @@ void draw(){
  const bool action=params[188]!=lastCut||params[255]!=lastFall||
   (params[188]&&(params[183]!=lastX||params[184]!=lastY));
  lastCut=params[188];lastFall=params[255];lastX=params[183];lastY=params[184];
- const float distance[Size]={32,1.18f,1.32f,1.95f,2.65f,.82f};
+ const float distance[Size]={32,1.55f,1.68f,2.25f,3.f,1.12f};
  const float angle[Size]={.094f,.080f,.095f,.14f,.11f,.112f};
  const float age[Size]={.29f,.26f,3,2,2,.45f};
  int next=-1;float worst=.68f;
@@ -54,7 +54,7 @@ void draw(){
   cost=mx(cost,(T-b.time)/age[i]);
   if(!b.valid||T<b.time||params[144]!=b.quality||params[131]!=b.season||
       (i!=Sky&&b.stamp!=revision)||(i==Trees&&action)||
-      ab(wet-b.rain)>.055f||params[134]!=b.weather||ab(cloud-b.cover)>.075f||
+      ab(wet-b.rain)>(i==Sky?.055f:.12f)||params[134]!=b.weather||(i==Sky&&ab(cloud-b.cover)>.075f)||
       dot(grove::star-b.light,grove::star-b.light)>.00016f||(i==Sky&&ab(params[245]-b.flash)>.12f))cost=2;
   load[i]=cost;
   if(cost>=1)urgent=true;

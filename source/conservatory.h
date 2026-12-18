@@ -64,6 +64,19 @@ void galleries(){
    oval(hanger,{.24f,.24f,.24f},ivory,6);
    for(int v=firstBulb;v<count;v++)verts[v].c=0x4094e2ff;
   }
+  // Front and rear railings close the two previously open ends. Thin
+  // rails leave the animal visible from the continuous viewing walkway.
+  if(d<(quick?42:68))for(int side=-1;side<=1;side+=2){
+   V base=p+V{0,5.12f*side,15.29f},width={5,0,0};
+   for(int j=1;j<=3;j++){
+    V a=base+V{0,0,j*1.43f};
+    rod(a-width,a+width,j==3?.075f:.026f,j==3?.075f:.026f,j==3?brass:jade,4);
+   }
+   for(int j=-4;j<=4;j++){
+    V a=base+V{float(j),0,0};
+    rod(a,a+V{0,0,4.35f},.022f,.022f,j%2?jade:umber,4);
+   }
+  }
   // Striped shade canopies above the back third of each rooftop.
   for(int s=-1;s<=1;s+=2){
    V v=p+V{5.55f*s,0,19.65f},back={0,5.5f,0},a={0,d<145?2.4f:-5.5f,0};

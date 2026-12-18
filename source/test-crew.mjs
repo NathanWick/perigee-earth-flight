@@ -164,3 +164,7 @@ const additional=[['8b'.repeat(16),[5,73,2,3,0,.31,12345]],['8c'.repeat(16),[4,7
 await event(alice,additional)
 assert.deepEqual((await event(bob)).events.slice(-3).map(x=>x[3]),additional.map(x=>x[1]))
 console.log('Crew sky switches, Pee rain, animal spawn and adoption, Beacon passed')
+const ride=[['ab3745ae'.repeat(4),[6,5,19,2]],['99838ad9'.repeat(4),[7,71000123]]]
+await event(alice,ride)
+assert.deepEqual((await event(bob)).events.slice(-2).map(x=>x[3]),ride.map(x=>x[1]))
+console.log('Quake and giant hand events received by second pilot')

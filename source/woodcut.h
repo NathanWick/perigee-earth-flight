@@ -32,14 +32,14 @@ API(notch) void notch(float x,float y,float dir,float strength){
 }
 void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d){
  auto cut=marked&&d<50?findMark(fl(base.x),fl(base.y),false):nullptr;
- if(!cut){rod(base,top,r0,r1,bark,n);return;}
+ if(!cut&&!severed){rod(base,top,r0,r1,bark,n);return;}
  // Two sloping planes meet inside the trunk. There is no intact cylinder
  // behind the wound. Match the taper and lean of the original tree.
  V prev[7];float prevDepth=0;
  for(int i=0;i<=sides;i++){
   int j=i%sides;float yaw=j*TAU/sides;
   V normal={cos1(yaw),sin1(yaw),0};
-  float bite=cut->depth[j],height=z+1.08f+.021f*sin1(yaw*5);
+  float bite=cut?cut->depth[j]:0,height=z+kerf+.021f*sin1(yaw*5);
   float half=mx(.002f,sm(0,.28f,bite)*.048f+mn(.27f,r0*.88f)*bite);
   float levels[]={base.z,height-half,height-half*.18f,height,height+half*.17f,height+half,top.z};
   float depth[]={0,0,.79f*bite,bite,.82f*bite,0,0};
@@ -48,7 +48,14 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d){
    float u=sat((levels[k]-base.z)/(top.z-base.z));
    ring[k]=mix(base,top,u)+normal*(mix(r0,r1,u)*(1-depth[k]));
   }
-  if(i)for(int k=0;k<6;k++){
+  if(severed){
+   // Expose the heartwood on the moving section. Nothing below the
+   // middle ring of the existing wedge belongs to the falling mesh.
+   float u=sat((z+kerf-base.z)/(top.z-base.z));
+   V center=mix(base,top,u);
+   if(i)surface(center,ring[3],prev[3],rgb(0xe7a457));
+  }
+  if(i)for(int k=severed?3:0;k<6;k++){
    V color=bark;
    if(k>0&&k<5&&bite+prevDepth>.001f){
     color=rgb(k==1?0xffce82:k==2?0xcc782d:k==3?0x763617:0xe09a56);

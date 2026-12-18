@@ -2,6 +2,7 @@
 // ordered, room-scoped journal as the buildings, including late joins.
 const fieldcraft=(()=>{
  const bagKey='perigee.pack.v1',fires=new Map(),scars=new Map()
+ let snake=true
  let m,c,logs=0,torch=false,tree=null,action=null,swing=null,near=null
  let heldAxe=false,lockKey=null,impact=-100,spot=null,owed=0,player,clock=0,night=false,lastDisplay='',lastHint=''
  try{
@@ -23,13 +24,14 @@ const fieldcraft=(()=>{
  $('hud').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Logs collect after the trunk splits. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>V</kbd></button><p id="siteText"></p><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Logs collect after the trunk splits. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>V</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  function save(){
   // Award pending logs even when the page closes during the fall.
   try{localStorage.setItem(bagKey,JSON.stringify({logs:logs+owed,torch}))}
   catch{notify('Backpack changes could not be saved')}
  }
+ const fallTime=h=>m?.fallSeconds?.(h)??1.46
  let falling
  const motions=new Map(),sharedHits=new Map()
  function attach(mesh,config){m=mesh;c=config;falling=new Float32Array(m.memory.buffer,m.timberData(),12*13)}
@@ -44,7 +46,7 @@ const fieldcraft=(()=>{
   const cut=hits===need,n=cut?Math.max(3,Math.floor(h/3)):0
   if(cut&&!forge.campEdit(x,y,0,50,event.id))return
   m.notch(x,y,dir,1/need)
-  if(event.age>(cut?3.4:.62))return
+  if(event.age>(cut?fallTime(h)+1.94:.62))return
   if(audio&&Math.hypot(...alpine.local(s).map((v,i)=>v-a[i+1]))<32)trailSound(cut?'crack':'chop')
   const angle=cut?best:dir,mode=cut?2:1
   if(event.mine&&s.walk&&s.body===0){
@@ -88,11 +90,17 @@ const fieldcraft=(()=>{
  }
  function chop(){
   if(!m||!eligible()||panel||paused)return false
+  if(swing)return true
   if(!tree){
+   // An empty swing animates, but cannot acquire a hit after wind-up.
+   if(c?.[248]===1&&!snake){
+    swing={start:s.time,struck:true}
+    if(audio)trailSound('swing')
+    return true
+   }
    if(!action)notify('Axe · Aim at a pine or woodland trunk within 3.2 m · G for built blocks')
    return false
   }
-  if(swing)return true
   if(tree.f<.55){notify('Turn '+turnHint()+' toward the trunk');return false}
   if(tree.d>3.2){notify('Step closer to the trunk');return false}
   swing={key:tree.key,start:s.time,struck:false,tree:{...tree}}
@@ -184,7 +192,7 @@ const fieldcraft=(()=>{
   logs-=3;save();sound(520,.38,.095);notify('Campfire lit · Step closer and open your pack to rest')
  }
  function toggle(){
-  torch=!torch;save();notify(torch?'Torch lit':'Torch stowed')
+  snake=false;torch=!torch;save();notify(torch?'Torch lit':'Torch stowed')
  }
  function close(){pack.close();menu(false)}
  function backpack(){
@@ -195,6 +203,7 @@ const fieldcraft=(()=>{
   $('makeText').textContent=near?'Put out campfire':'Build campfire · 3 logs'
   $('makeFire').disabled=!near&&(!spot||logs<3)
   $('siteText').textContent=near?'The fire stays here until you put it out.':logs<3?'Gather '+(3-logs)+' more to build a campfire.':!spot?'Face level ground outdoors, away from trees.':'Place it three meters ahead on the ground.'
+  $('holdSnake').textContent=snake?'Put snake away':'Hold snake'
   $('torchText').textContent=torch?'Stow torch':'Light torch'
   $('waitFire').hidden=!near||joined||skyRules.dayLock
   $('waitFire').textContent=night?'Rest until morning':'Rest until nightfall'
@@ -234,7 +243,7 @@ const fieldcraft=(()=>{
   const ready=tree&&tree.f>=.55&&tree.d<=3.2
   const hitText=clock&&s.time-impact<.32&&s.time>=impact
   hit.dataset.state=hitText?'impact':ready?'ready':'aim'
-  const hint=action?.mode===2?(s.time-action.start<1.46?'Timber!':s.time-action.start<2.26?'Splitting '+action.n+' logs':'Packing logs  ·  '+(action.n-owed)+'/'+action.n):tree?
+  const hint=action?.mode===2?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Packing logs  ·  '+(action.n-owed)+'/'+action.n):tree?
    (tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+tree.hits+'/'+tree.need:''
   if(!hint)hit.hidden=true
   if(lastHint!==hint){
@@ -253,7 +262,7 @@ const fieldcraft=(()=>{
   if(!on||panel||paused)heldAxe=false
   if(!on)swing=null
   if(!swing&&heldAxe){
-   if(tree?.key===lockKey&&tree.f>=.55&&tree.d<=3.2)chop()
+   if(tree&&tree.key===lockKey&&tree.f>=.55&&tree.d<=3.2)chop()
    else heldAxe=false
   }
   if(swing){
@@ -263,11 +272,12 @@ const fieldcraft=(()=>{
   }
   const age=action?s.time-action.start:0
   if(action?.mode===2){
-   if(age>=1.46&&!action.sound){if(audio)trailSound('timber');action.sound=true}
+   const split=fallTime(action.h)
+   if(age>=split&&!action.sound){if(audio)trailSound('timber');action.sound=true}
    // Mirror the staggered tuck in grove::action. The saved total includes
    // everything owed from the instant of felling, even on an interrupted trip.
    let picked=0
-   while(owed&&age>=2.98+.36*(action.n-owed)/Math.max(1,action.n-1)){
+   while(owed&&age>=split+1.52+.36*(action.n-owed)/Math.max(1,action.n-1)){
     logs++;owed--;picked++
    }
    if(picked){
@@ -276,7 +286,7 @@ const fieldcraft=(()=>{
     if(!owed){notify('+'+action.n+' logs · '+logs+' in pack · V to build a campfire');save()}
    }
   }
-  if(action&&age>(action.mode===2?3.4:.62)){
+  if(action&&age>(action.mode===2?fallTime(action.h)+1.94:.62)){
    action=null
   }
   c[180]=on&&torch?1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10):0
@@ -290,7 +300,7 @@ const fieldcraft=(()=>{
   c[255]=0
   for(const [key,move] of motions){
    const a=move.values,t=liveWorld.now()-move.start
-   if(t>(a[5]===2?3.4:.62)){motions.delete(key);continue}
+   if(t>(a[5]===2?fallTime(a[2])+1.94:.62)){motions.delete(key);continue}
    if(c[255]===12||Math.hypot(a[0]-x,a[1]-y)>100)continue
    a[4]=Math.max(0,t)
    falling.set(a,13*c[255]++)
@@ -299,6 +309,7 @@ const fieldcraft=(()=>{
  }
  hit.onclick=chop;$('packOpen').onclick=backpack;$('lightHand').onclick=toggle
  $('makeFire').onclick=()=>{close();build()}
+ $('holdSnake').onclick=()=>{snake=!snake;close()}
  $('packTorch').onclick=()=>{close();toggle()}
  $('waitFire').onclick=()=>{
   if(!near||joined||skyRules.dayLock)return
@@ -316,5 +327,5 @@ const fieldcraft=(()=>{
    if(e.code==='KeyT'||e.code==='KeyV')key(e.code)
   }
  },true)
- return {get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
+ return {get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
 })()

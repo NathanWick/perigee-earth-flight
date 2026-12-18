@@ -74,10 +74,11 @@ const trail=(()=>{
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
  function select(i){
   if(i===5){refresh();$('packOpen').click();return}
+  if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
   state.hand=i
   if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
-  else if(i!==4)notify(gear[i]+(i===1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
+  else if(i!==4)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()
  }
  icons.forEach((icon,i)=>{
@@ -333,11 +334,13 @@ const trail=(()=>{
  }
  function action(){
   if(!enabled())return false
+  if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(state.hand===0)return false
   if(state.hand===4){giants.fire();return true}
   if(state.hand===1){
    if(clock-swing>.49){swing=clock;struck=false;fieldcraft.swish()}
   }else if(state.hand===2){
+   swing=clock;struck=true
    const area=atWater(...alpine.local(s)),q=state.quest
    if(!area)notify('Stand at an open freshwater bank or in the shallows')
    else if(q?.job===0&&!matches(goals[q.goal],area))notify('Mira needs water from Mirage Springs')

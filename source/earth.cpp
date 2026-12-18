@@ -443,6 +443,7 @@ namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 #include "winter.h"
 #include "christmas.h"
 #include "storms.h"
+#include "seismic.h"
 #include "rooms.h"
 #include "conservatory.h"
 #include "woodcut.h"
@@ -487,7 +488,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  if(d>90)z-=sm(90,330,d)*ht*.18f;
  V base={x,y,z-.44f-d*.005f},apex={x,y,z+ht};
  grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d);
- if(d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
+ if(!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
  float phase=rand1(id+10)*TAU;
  for(int tier=0;tier<7;tier++){
   float ratio=tier/7.f;
@@ -952,7 +953,10 @@ V skyAt(float x,float y){
  float t=mx(.005f,d.z),day=sat(dot(d,grove::star)),glow=sq(sq(sq(day)));
  V sky=mix(rgb(0xf5fbff),rgb(0x1876c0),sm(-.12f,.65f,t));
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
- float u=d.x*1.82f/t+X*.0005f-T*.006f,v=d.y*1.82f/t+Y*.0005f-T*.003f;
+ // Project through a curved, wind-driven layer. Oblique rays reach
+ // the horizon without the pinching of a flat plane at d.z == 0.
+ float dz=mx(240,3640-Z),range=2*dz/(t+root(t*t+dz*.000000314f));
+ float u=(X+d.x*range-T*13)*.0005f,v=(Y+d.y*range-T*6)*.0005f;
  float banks=noise(u*.41f+13,v*.29f-19);
  float skew=noise(.37f*v+.08f*u,.51f*u)-.5f;
  float a=.87f*u+.49f*v+1.7f*skew,b=.87f*v-.49f*u+1.48f*banks;
@@ -961,8 +965,15 @@ V skyAt(float x,float y){
  float veil=sm(.54f,.85f,noise(a*.8f+T*.002f,b*4.9f))*sm(.22f,.66f,t)*.24f;
  if(cloud>-.95f)sky=mix(sky,rgb(0xe0ebff),veil);
  density+=cloud*.55f;
- float alpha=sm(.48f,.66f,density)*sm(.02f,.27f,t);
- sky=mix(sky,mix(rgb(0xfffdf1),rgb(0x9bb3c7),sm(.6f,.88f,density)),alpha);
+ float billow=noise(a*1.8f+skew,b*1.3f+banks);
+ density+=.14f*(billow-.5f)+.1f*(banks-.5f);
+ float alpha=cloud>-.95f?sm(.455f,.632f,density)*sm(.008f,.2f,t)*(1-sm(2500,5000,Z)):0;
+ if(alpha>0){
+  V sun=grove::star;
+  float shade=noise(a+sun.x*.31f,b+sun.y*.31f);
+  float base=sat(sm(.47f,.84f,density)*.64f+(shade-billow)*.5f+.12f-.32f*glow);
+  sky=mix(sky,mix(rgb(0xfffef6),rgb(0x849eb7),base),alpha);
+ }
  sky=sky+V{164,98,38}*glow+V{255,222,155}*sq(sq(sq(glow)));
  sky=mix(sky,mix(rgb(0x8593a1),rgb(0x27384e),sm(.39f,.86f,density)),wet*.84f);
  sky=sky+V{79,98,125}*weather::pulse();
@@ -1112,13 +1123,16 @@ void raster(int start,int end){
      continue;
     }
     V col=a.color+dx*(x+.5f-a.x)+dy*y;
+    // Every fragment along a scanline shares this part of its world ray.
+    bool litSurface=v>=landStart&&v<blockEnd;
+    V line=litSurface?front+up*((H*.5f-j-.5f)/fov):V{};
     for(;x<last;x++,k++,col=col+dx,z+=dz){
      if(z<=depth[k])continue;
 
      V paint=col;
-     if(v>=landStart&&v<blockEnd&&z>.00023f){
+     if(litSurface&&z>.00023f&&(v<landEnd||((verts[v].c>>31)&&z>.015625f))){
       float dist=1/z;
-      V loc=eye+(front+right*((x+.5f-W*.5f)/fov)+up*((H*.5f-j-.5f)/fov))*dist;
+      V loc=eye+(line+right*((x+.5f-W*.5f)/fov))*dist;
       if(v<landEnd){
       if(used){
        int a=int(fl(loc.x))-cutX+256,b=int(fl(loc.y))-cutY+256;
@@ -1130,11 +1144,12 @@ void raster(int start,int end){
        float w=sm(1100,410,dist)*sm(29,46,loc.z)*sm(1800,1200,mx(ab(loc.x+3600),ab(loc.y)));
        paint=paint*(1+w*layer)+V{32,12,2}*w;
       }
+      if(loc.z>85){
       float zone=mx(ab(loc.x),ab(loc.y));
       float wild=mx(sm(1840,2290,mn(ab(loc.x-7200),ab(loc.x)+5400)),sm(1830,2210,ab(loc.y)));
       wild=mn(wild,sm(5400,5950,zone));
       float textureZone=mx(1-sm(1220,1800,zone),wild);
-      if(loc.z>85&&textureZone>0){
+      if(textureZone>0){
        float u=loc.x*.25f,v=loc.y*.25f;
        int i=fl(u),j=fl(v);
        auto tex=[](int i,int j){return unpack(stone[(i&2047)+((j&2047)<<11)]);};
@@ -1143,6 +1158,7 @@ void raster(int start,int end){
        float relief=(detail.x+detail.y+detail.z)/420.f;
        paint=paint*(1+sm(85,180,loc.z)*textureZone*(1-f)*.38f*(relief-.79f));
        paint=mix(paint,mix(detail,haze,fog(dist)),f);
+      }
       }
       if(!quick&&dist>65&&dist<6200){
        // World-anchored fine albedo between the trees and the aerial map.
@@ -1175,7 +1191,7 @@ int savedPart,staticEnd,afterPets;
 API(herdEnd) int herdEnd(){return afterPets;}
 API(reused) int reused(){return savedPart;}
 API(stillEnd) int stillEnd(){return staticEnd;}
-API(render) int render(int width,int height,int hardware,int hullCount){
+API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCount){
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
  bool stream=hardware==2&&params[128]&&params[16]!=2&&params[2]<210;
  compact=(stream||(!gpu&&params[128]))&&params[144]!=1;
@@ -1193,7 +1209,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   int tick=fl(params[175]*190);
   static int lastFalls;
   if(params[255]||lastFalls){changedLight=true;stored=false;lastFalls=params[255];}
-  if(dot(previousSun-grove::star,previousSun-grove::star)>.00000024f||tick!=lightingTick||params[188]!=priorAction||(params[188]&&params[187]<1.55f)){
+  if(dot(previousSun-grove::star,previousSun-grove::star)>.00000024f||tick!=lightingTick||params[188]!=priorAction||(params[188]&&params[187]<grove::fallSeconds(params[185])+.08f)){
    priorAction=params[188];changedLight=true;
    previousSun=grove::star;lightingTick=tick;stored=false;sun={params[176],params[177],params[178]};
   }
@@ -1261,12 +1277,33 @@ API(render) int render(int width,int height,int hardware,int hullCount){
  }
  memset(zoo::logbook,0,sizeof zoo::logbook);
  bonds::nPub=0;bonds::nWild=0;bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
- if(h<210){bonds::draw();afterPets=count;fauna();}else afterPets=count;
- if(params[247])outposts::render();
- explorers();summits::draw();rubble();weather::render();winter::flurry();
- if(params[170]){grove::action();grove::fires();if(count<CAP-6000)grove::hands();}
+ if(!gpu)rev=0;
+ return count;
+}
+// The regular and instrumented paths execute these exact same passes.
+// The profiler brackets individual calls without introducing clock imports.
+API(visualPass) int visualPass(int id){
+ switch(id){
+  case 0: if(h<210)bonds::draw();afterPets=count;break;
+  case 1: if(h<210)fauna();break;
+  case 2: if(params[247])outposts::render();explorers();break;
+  case 3: if(params[252]||params[253])summits::draw();break;
+  case 4: rubble();seismic::render();break;
+  case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
+  case 6: if(h<=1200&&params[134]==5)weather::haboob();break;
+  case 7: if(h<=1200){
+    if(params[134]==4||params[134]==6)weather::lightning();
+    weather::rain();
+   }
+   winter::flurry();break;
+  case 8: if(params[170]){grove::action();grove::fires();}break;
+  case 9: if(params[170]&&count<CAP-6000)grove::hands();break;
+ }
+ return count;
+}
+API(rasterPass) void rasterPass(int a,int b){if(!gpu&&b>a)raster(a,b);}
+API(finishFrame) int finishFrame(){
  if(!gpu){
-  rev=0;raster(0,count);
   // Apply local lighting after the cached and moving depth layers agree.
   if(params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f)){
    V tint=mix(V{.15f,.235f,.405f},V{1,1,1},params[174])+V{.23f,.05f,-.06f}*params[179];
@@ -1286,6 +1323,12 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   }
  }
  return seen;
+}
+API(render) int render(int w,int hgt,int hardware,int hullCount){
+ prepareFrame(w,hgt,hardware,hullCount);
+ for(int i=0;i<10;i++)visualPass(i);
+ if(!gpu)raster(0,count);
+ return finishFrame();
 }
 API(first) int first(){return landStart;}
 API(last) int last(){return landEnd;}

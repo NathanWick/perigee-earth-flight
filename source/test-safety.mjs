@@ -25,8 +25,13 @@ for(let fps of [12,30,60,144]){
  reset();liftOff(s);fly(s,3,{lift:1,level:true});assert(s.h>20);pristine()
 }
 reset();m.edit(14,5,12,2)
-assert.equal(liftOff(s),false);assert.equal(lib.takeoff(s),false);assert(s.landed&&s.notice.includes('blocked'));pristine()
-reset();liftOff(s);fly(s,.5,{level:true});m.edit(14,5,19,2);fly(s,.8,{level:true});assert(!s.v&&s.notice.includes('blocked'));pristine()
+liftOff(s);fly(s,2,{lift:1,level:true})
+assert(!s.landed&&s.h>12&&!m.solidAt(14,5,12))
+assert(JSON.parse(data.get('pg10:solo')).some(e=>e[4]===40))
+reset();m.edit(14,5,38,3);lib.takeoff(s);fly(s,3.5,{})
+assert(s.h>40&&!m.solidAt(14,5,38)&&s.launch)
+reset();liftOff(s);fly(s,.5,{level:true});m.edit(14,5,19,2);fly(s,.8,{level:true});fly(s,1.3,{level:true});assert(s.h>19&&!m.solidAt(14,5,19))
+data.delete('pg10:solo')
 function from(x,y,h){
  reset();setGeo(s,HOME_LAT,HOME_LON,0,h);displace(s,x,y);s.landed=false;s.auto=s.precision=true
 }
@@ -35,7 +40,7 @@ from(0,-75,29);fly(s,.4,{});m.edit(0,-75,7,3);fly(s,1,{});assert(!s.auto&&!s.lan
 from(0,-75,29);fly(s,16,{});assert(s.landed&&Math.abs(local(s)[1]+75)<.001);pristine()
 from(0,-100,40);for(let i=-74;i<=74;i+=2)for(let j=-74;j<=74;j+=2)m.edit(i,j-100,8,3)
 fly(s,.25,{});assert(!s.landed&&!s.auto&&s.h===40&&s.notice.includes('Cannot land'));pristine()
-console.log('Protected climbs, orbit, edited paths, clear and obstructed landings and no valid site passed.')
+console.log('Clear climbs, destructive takeoff, orbit, edited paths, clear and obstructed landings and no valid site passed.')
 
 // Revisit the four locations where v20 aborted at 140 m, independently
 // of any change to the ascent or braking trajectory.
