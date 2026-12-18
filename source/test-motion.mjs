@@ -93,3 +93,27 @@ for(const hand of [1,2]){
  console.log('Reticle-nearest vertex at contact',hand,p)
  assert(Math.abs(p.x)<.14&&Math.abs(p.y)<.16)
 }
+// A burst of inputs during a missed callback triggers at most one wake.
+// Check the live code in isolation with a virtual browser clock.
+const flight=read('public/flight.js','utf8')
+Function('assert',`
+const window={addEventListener(){}},document={hidden:false}
+let now=0,next=0,late,started=true,paused=false,panel='',lastTime=0,events=[]
+const performance={now:()=>now}
+function setTimeout(fn,delay){late=fn;next=now+delay;return 1}
+function clearTimeout(){late=null}
+function samplePlay(){}
+function requestAnimationFrame(){}
+function tick(t,early=false){assert(t>lastTime);lastTime=t;events.push([t,early])}
+`+flight.slice(flight.indexOf('let wakeTimer='),flight.indexOf('function tick(t,early'))+`
+const key={type:'keydown'}
+now=10;wakeForControl(key);loop(16)
+assert(!late)
+now=19;wakeForControl(key);wakeForControl(key)
+now=next;late();late=null
+now=100;wakeForControl(key);assert(!late)
+loop(50);loop(115)
+now=200;wakeForControl(key);paused=true;late()
+assert.deepEqual(events,[[16,false],[51,true],[115,false]])
+console.log('Stalled control wake, normal RAF, event coalescing and pause passed')
+`)(assert)

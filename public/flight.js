@@ -537,19 +537,39 @@ let lastHUD=0,windowStart=0,frameCount=0,workSum=0
 // Preserve short taps even when the software renderer is busy for the
 // entire press. Split the next step, never add extra simulation time.
 let flightTap=null,footTap=null
+// A display callback can be late even when simulation work is inexpensive.
+// A real control event may submit ONE early frame per stalled RAF interval.
+// Never spin a second loop or count that submission as an extra display frame.
+let wakeTimer=0,submitted=false,priorRAF=0,extraWork=0
+function wakeForControl(event){
+ if(wakeTimer||submitted||!started||paused||panel||document.hidden||event.repeat)return
+ if(event.type==='pointermove'&&!drag&&!document.pointerLockElement&&!event.buttons)return
+ const since=lastTime
+ wakeTimer=setTimeout(()=>{
+  wakeTimer=0
+  const now=performance.now()
+  if(submitted||paused||panel||document.hidden||lastTime!==since||now-lastTime<33)return
+  submitted=true
+  tick(now,true)
+ },Math.max(0,35-(performance.now()-lastTime)))
+}
+for(const type of ['keydown','keyup','pointerdown','pointermove','wheel','touchmove']){
+ window.addEventListener(type,wakeForControl,{capture:true,passive:true})
+}
 function loop(timestamp){
- // Let the display choose its cadence, including 144, 165 and 240 Hz.
- // RAF timestamps are stable even when a previous callback ran long.
+ if(wakeTimer){clearTimeout(wakeTimer);wakeTimer=0}
+ submitted=false
+ if(!paused&&priorRAF)samplePlay(timestamp-priorRAF)
+ priorRAF=paused?0:timestamp
  if(timestamp>lastTime)tick(timestamp)
  requestAnimationFrame(loop)
 }
-function tick(t){
+function tick(t,early=false){
  const workStart=performance.now()
  if(typeof costScope!=='undefined'&&costScope.on)costScope.begin(workStart)
  const gamepad=pad.poll(t);pad.display()
  let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
  if(!paused){
-  samplePlay(dt*1000)
   // Bound catch-up after a long stall to avoid running past a ledge.
   if(s.walk&&!s.trip)dt=Math.min(.20,dt)
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
@@ -606,8 +626,12 @@ function tick(t){
   draw()
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
   const elapsed=performance.now()-workStart
-  if(typeof pacing!=='undefined')pacing.sample(t,elapsed)
-  workSum+=elapsed
+  if(early){
+   extraWork+=elapsed
+   return
+  }
+  if(typeof pacing!=='undefined')pacing.sample(t,elapsed+extraWork)
+  workSum+=elapsed+extraWork;extraWork=0
   frameCount++
   if(t-windowStart>=1200){
    let ms=(t-windowStart)/Math.max(1,frameCount)

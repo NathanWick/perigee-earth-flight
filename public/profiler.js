@@ -23,7 +23,7 @@ const costScope=(()=>{
  handlers.F10=toggle;button.onclick=toggle
  for(const type of ['keydown','pointerdown','pointermove','touchmove']){
   window.addEventListener(type,e=>{
-   if(on&&!paused&&!panel&&input==null)input=e.timeStamp
+   if(on&&!paused&&!panel&&input==null&&(type!=='pointermove'||drag||e.buttons||document.pointerLockElement))input=e.timeStamp
   },{passive:true,capture:true})
  }
  function row(name){
