@@ -109,6 +109,7 @@ const pad=(()=>{
       if(pressed[1]&&!s.wings&&!s.swim){fieldcraft.key('KeyT');return}
       if(pressed[6]){
        if(typeof trail!=='undefined'&&trail.rifle){giants.zoom();return}
+       if(!x&&!y&&typeof trail!=='undefined'&&trail.spadeMode){trail.select(6);return}
        if(!x&&!y){fieldcraft.key('KeyV');return}
       }
       if(pressed[11]&&typeof trail!=='undefined'&&trail.rifle){giants.locate();return}

@@ -45,8 +45,13 @@ void ore(float x,float y,float z,U id){
   rod(p,p+axisZ*(.17f+.34f*rand1(id+j))+axisX*(.22f*sin1(j)),.128f,.048f,crystal*(.82f+.3f*rand1(id+j)),5);
  }
 }
+// Immutable vault vertices are expensive to survey. Keep a small
+// rolling window, applying the current edit field on every draw.
+struct CapPoint {V p;float cover,limit;};
+struct CapPatch {U id;int j;CapPoint nodes[5][9];};
+CapPatch vaults[96][2][6];
 void draw(){
- total=0;if(!params[128]||h>50)return;
+ total=0;if(h>140||(!params[128]&&!near(X,Y)))return;
  float t=impact[3];
  if(t>=0&&t<.65f){
   V o={impact[0],impact[1],impact[2]+.38f};
@@ -62,6 +67,8 @@ void draw(){
  bool cave=zone(p)&&land(X,Y)>.92f;
  if(cave){
   int first=mx(0,fl((p.y-96)/2)*2),end=mn(length,p.y+96);
+  float ventY=saddle(p),ventX=x0+axis(ventY,p);
+  bool daylight=ab(p.y-ventY)<114&&rockCover(ventX,y0+ventY)<=0;
   // Darkness beyond the torch range obscures only the unloaded continuation.
   auto panel=[&](V a,V b,V c,V d,V col){
    V mid=(a+b+c+d)*.25f;
@@ -69,16 +76,17 @@ void draw(){
    float rim=sm(24,0,mn(mid.y-y0,length-(mid.y-y0)));
    float look=ab(dot(norm(cross(b-a,c-a)),norm(eye-mid)));
    float light=(.14f+.24f*rim+(.43f+.94f*flame)/(1+.022f*d2))*(.68f+.35f*look);
-   V rock=col*V{1,.87f,.72f}*light;
+   float shaft=daylight?sm(23,0,root(sq(mid.y-y0-ventY)+sq(mid.x-ventX))):0;
+   V rock=col*V{1,.87f,.72f}*(light+shaft*.75f);
    if(p.lava)rock=rock+V{61,12,2}*(sm(1.8f,-.3f,mid.z-floor(mid.y-y0,p,0))*(.6f+.4f*sin1(mid.y*.93f)));
    U v=pack(mix(rock,rgb(0x090911),sm(1050,5950,d2)));face(a,b,c,v);face(c,d,a,v);
   };
   for(int j=first;j<end;j+=2){
-   float s=spine(j,p.id),u=offset(j,p.id);
+   float s=axis(j,p),u=offset(j,p.id);
    float r=width(j,p.id);
    for(int k=0;k<2;k++){
     float z=floor(j,p,k),zz=floor(j+2,p,k);
-    float m=s+(k?u:0),n=spine(j+2,p.id)+(k?offset(j+2,p.id):0);
+    float m=s+(k?u:0),n=axis(j+2,p)+(k?offset(j+2,p.id):0);
     if(ab(p.x-m)>96)continue;
     float w=width(j+2,p.id),du=offset(j+2,p.id);
     V rock=p.lava?rgb(0x413438):rgb(0x536877);
@@ -88,7 +96,7 @@ void draw(){
      float y=j+row*2,b=row?n:m;
      Site q={b+a*(row?w:r),y,p.id,p.lava,p.i,p.j};
      float t=row?zz:z;
-     return V{x0+q.x,y0+y,mix(t,roof(q,k),top)};
+     return V{x0+q.x,y0+y,top?mix(t,roof(q,k),top):t};
     };
     // A common floor at the junction keeps the two tunnels connected.
     float l=-1,f=1,ll=-1,ff=1;
@@ -120,7 +128,49 @@ void draw(){
     for(int i=0;i<6;i++){
      float a=i/6.f,b=(i+1)/6.f;
      V A=pt(mix(l,f,a),0,1),B=pt(mix(l,f,b),0,1),C=pt(mix(ll,ff,b),1,1),D=pt(mix(ll,ff,a),1,1);
-     panel(A,D,C,B,rock*(.42f+.26f*rand1(p.id+j+i)));
+     V tint=rock*(.42f+.26f*rand1(p.id+j+i));
+     // Refine only roofs that can intersect exposed ground. In a
+     // stacked crossing a cut in the upper roof cannot remove the lower.
+     bool nearCut=sculpt::nearby(A.x,A.y)&&(
+       sculpt::offset(A.x,A.y)<-1||sculpt::offset(B.x,B.y)<-1||
+       sculpt::offset(C.x,C.y)<-1||sculpt::offset(D.x,D.y)<-1);
+     if((ab(j-ventY)<=12||nearCut)&&visible((A+C)*.5f,14)){
+      auto &patch=vaults[(j/2)%96][k][i];
+      if(patch.id!=p.id||patch.j!=j){
+       patch.id=p.id;patch.j=j;
+       for(int v=0;v<=4;v++)for(int h=0;h<=8;h++){
+        V point=mix(mix(A,B,h/8.f),mix(D,C,h/8.f),v/4.f);
+        Site section={point.x-x0,point.y-y0,p.id,p.lava,p.i,p.j};
+        int lane=upper(section);
+        float limit=64,cover=64;
+        if(lane>=0&&(lane==k||separation(section.y)<.01f)){
+         float vault=roof(section,lane);
+         // Match the perimeter of the coarser wall panels exactly.
+         float refine=sm(0,1.05f,-gap(section))*sm(12,10,ab(section.y-ventY));
+         point.z=mix(point.z,vault,refine);
+         cover=surface(point.x,point.y,countryRock(point.x,point.y),section)-vault;
+         limit=thickness(section,lane,-.35f);
+        }
+        patch.nodes[v][h]={point,cover,limit};
+       }
+      }
+      Grid row[9]={};
+      for(int v=0;v<=4;v++){
+       Grid left={},prev={};
+       for(int h=0;h<=8;h++){
+        auto sample=patch.nodes[v][h];
+        V point=sample.p;
+        float thickness=mx(sample.limit,sample.cover+sculpt::offset(point.x,point.y));
+        float d=dot(point-eye,point-eye);
+        V tone=mix(tint*(.38f+sm(2,0,thickness)*.8f+(.4f+.7f*(params[180]>0))/(1+.02f*d)),rgb(0x090911),sm(1050,5950,d));
+        Grid here={toCam(point),tone,point,thickness};
+        if(h&&v){
+         clipRock(prev,left,here);clipRock(prev,here,row[h]);
+        }
+        prev=row[h];row[h]=here;left=here;
+       }
+      }
+     }else panel(A,D,C,B,tint);
      if(j==0||j>=length-2){
       if(j){A=D;B=C;}
       panel(A,B,V{B.x,B.y,terrainZ(B.x,B.y)+.08f},V{A.x,A.y,terrainZ(A.x,A.y)+.08f},rock*.72f);
@@ -184,6 +234,7 @@ void draw(){
    }
   }
  }
+ if(!params[128])return;
  if(Z>terrainZ(X,Y)-4)for(int i=int(fl(X/13))-5;i<=int(fl(X/13))+5;i++)for(int j=int(fl(Y/13))-5;j<=int(fl(Y/13))+5;j++){
   U id=seed(i,j);if(rand1(id+702)>.39f)continue;
   float a=(i+rand1(id+282))*13,b=(j+rand1(id+27))*13;

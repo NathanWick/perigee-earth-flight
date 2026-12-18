@@ -66,3 +66,53 @@ for(let i=-16;i<-6;i++)for(let j=-6;j<=6;j++){
 }
 assert(natural>0)
 console.log(natural,'separate dry hillside entrances tested, plus stacked tunnels')
+
+// A natural skylight and a thin, still intact cap, with real geography
+// loaded. Excavate without changing either of the underlying branches.
+const sx=-131052,sy=64,cap=m.terrainLevel(sx,sy)
+let exposed=0
+for(let y=2;y<4222;y+=2)if(m.rockCover(m.tubePath(-131072,y,0),y)<=0)exposed++
+assert(exposed>0)
+assert(m.rockCover(sx,sy)>1.4&&m.rockCover(sx,sy)<1.75)
+// Cast a vertical ray just off the grid diagonal through the actual
+// terrain triangles submitted to the GPU. A lower mesh alone cannot
+// pass this check. There must be no exterior face across the hole.
+function skinAcrossShaft(){
+ const config=new Float32Array(m.memory.buffer,m.config(),256)
+ config.set([sx,sy,4,1,0,0,1.25,1,0,0,0,1,0,0,0,-1,0])
+ config[20]=1;config[21]=cap;config[128]=1;config[131]=1
+ m.render(300,200,2,0)
+ const [start,count]=new Int32Array(m.memory.buffer,m.batches()+8,2)
+ assert(start>=0&&count>0)
+ const g=new Float32Array(m.memory.buffer,m.geometry()+16*start,4*count)
+ function edge(i,j){return (g[i]-.04)*(g[j+1]-.07)-(g[i+1]-.07)*(g[j]-.04)}
+ for(let i=0;i<g.length;i+=12){
+  const a=edge(i,i+4),b=edge(i+4,i+8),c=edge(i+8,i)
+  if(Math.abs(a+b+c)>.00001&&(Math.min(a,b,c)>=0||Math.max(a,b,c)<=0))return true
+ }
+ return false
+}
+assert(skinAcrossShaft())
+const floor=m.footing(sx,sy,cap-6)
+assert(floor<cap-10&&m.covered(sx,sy,floor+1.7))
+for(let i=0;i<4;i++){
+ assert(m.edit(sx,sy,-35,32)>0)
+ const z=m.terrainLevel(sx,sy)
+ assert(Math.abs(cap-(i+1)*.35-z)<.002)
+ assert.equal(m.footing(sx,sy,z+.05),z)
+ assert(m.ceiling(sx,sy,z)>9000)
+ assert.equal(m.footing(sx,sy,floor+.12),floor)
+}
+assert(m.edit(sx,sy,-35,32)>0)
+assert.equal(m.footing(sx,sy,cap+.1),floor)
+assert.equal(m.terrainLevel(sx,sy),floor)
+assert(!m.covered(sx,sy,floor+1.7))
+assert(!skinAcrossShaft())
+assert(m.ceiling(sx,sy,floor)>9000)
+assert.equal(m.solidAt(sx,sy,Math.floor(cap-4)),0)
+for(let i=0;i<5;i++)assert(m.edit(sx,sy,35,32)>0)
+assert(Math.abs(m.terrainLevel(sx,sy)-cap)<.001)
+assert.equal(m.footing(sx,sy,floor+.05),floor)
+assert(m.covered(sx,sy,floor+1.7))
+assert(skinAcrossShaft())
+console.log('Natural skylight, thin rock, excavation, footing, roof, weather cover and resealing passed')

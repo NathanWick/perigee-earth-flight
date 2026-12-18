@@ -51,12 +51,13 @@ const fieldcraft=(()=>{
   logs-=cost
   if(key==='torches')goods.torches+=2
   else goods[key]=true
-  $('result').textContent=label+' crafted · '+({torches:'Use slot 8',axe:'Cuts trees faster',pick:'Use slot 6 at ore',spade:'Use slot 7 on grass',sword:'Stronger strikes'})[key]
+  $('result').textContent=label+' crafted · '+({torches:'Use slot 8',axe:'Cuts trees faster',pick:'Use slot 6 at ore',spade:'Deeper scoops · Tap 7 again to change modes',sword:'Stronger strikes'})[key]
   save();stock()
  }
- function useCraft(i){
+ function useCraft(i,mode='Till'){
   if(!eligible()||panel)return
   if(i===8){build();return}
+  if(i===6&&mode!=='Till')return forge.scoop(mode==='Refill',goods.spade)
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   const reach=Math.max(1.05,Math.min(2.6,1.57/Math.tan(Math.max(.2,s.tilt||0))))
   const a=Math.floor(x+u*reach),b=Math.floor(y+v*reach),z=m.footing(a+.5,b+.5,c[21]+1.26),key=point(a,b)

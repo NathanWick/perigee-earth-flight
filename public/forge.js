@@ -70,6 +70,34 @@ const forge=(()=>{
   }
   update()
  }
+ // Resolve the same metre node for the preview, the stroke and replay.
+ // Looking steeply down deliberately targets the ground beneath the boots.
+ function spadePoint(){
+  const [x,y]=alpine.local(s),angle=s.tilt||0
+  const r=angle>=1?0:Math.min(2.2,1.55/Math.tan(Math.max(.35,angle)))
+  return [Math.round(x+Math.sin(s.yaw)*r),Math.round(y+Math.cos(s.yaw)*r)]
+ }
+ function scoop(fill,crafted){
+  if(!m||enabled||!s.walk||s.body!==0||s.trip||s.wings||s.swim||s.jump>.12||s.falling||s.climb)return notify('Stand on dry ground to dig')
+  if(log.length+pending.length>=8191)return notify('World edit limit reached')
+  const [x,y]=spadePoint(),[u,v]=alpine.local(s)
+  const z=m.terrainLevel(x,y),feet=s.feet??m.elevation(u,v),cover=m.rockCover(x,y)
+  if(m.ceiling(u,v,feet)<9999||m.rockCover(u,v)<=0)return notify('Cave rock · Use a pickaxe on ore')
+  if(m.soilAt(x,y)<.93||m.shoreDistance(x,y)<2)return notify('Dig clear of the waterline')
+  if(m.modified(x,y)||m.modified(x-1,y)||m.modified(x,y-1)||m.modified(x-1,y-1))return notify('Foundation here · Aim at open soil')
+  if(!fill&&cover<=0)return notify('Open cave · Step to the rim')
+  if(Math.abs(feet-z)>2.55&&!(fill&&cover<=0))return notify('Out of reach · Aim closer to your feet')
+  const cm=(fill?1:-1)*(crafted?50:35),op=[uuid(),x,y,cm,32]
+  if(!m.edit(x,y,cm,32))return notify(fill?'No excavated soil here':'Shovel depth reached · Refill or dig nearby')
+  if(s.feet==null)s.feet=feet
+  rendered.push(op);submit(op)
+  burst([op[0],x-.5,y-.5,z-.55,32])
+  const remaining=m.rockCover(x,y),depth=-m.soilChange(x,y)
+  if(!memoryOK)notify('Ground changed · Storage full, session only')
+  else if(remaining<=0)notify('Cave opened · T for torch')
+  else if(!fill&&remaining<=3)notify('Hollow below · '+Math.ceil(remaining*100)+' cm of cover')
+  else notify(depth<.001?'Ground restored':(fill?'Refilled · ':'Dug · ')+depth.toFixed(2)+' m deep')
+ }
  function campEdit(x,y,z,material,id=uuid()){
   if(material===50&&rendered.some(op=>op[4]===50&&op[1]===Math.floor(x)&&op[2]===Math.floor(y)))return true
   if(!m||log.length+pending.length>=8191){notify('World edit limit reached');return false}
@@ -95,7 +123,7 @@ const forge=(()=>{
   const [x,y]=alpine.local(q),prev=q.feet??m.elevation(x,y)
   let floor=m.footing(x,y,prev+.05)
   if(m.ceiling(x,y,floor)<floor+1.8)floor=m.elevation(x,y)
-  if(prev>floor+.1&&m.modified(Math.floor(x),Math.floor(y)))q.jump+=prev-floor
+  if(prev>floor+.035)q.jump=(q.jump||0)+prev-floor
   q.feet=floor
   const clearance=m.ceiling(x,y,floor)-floor-1.78
   if(q.jump>clearance){q.jump=Math.max(0,clearance);q.jv=Math.min(0,q.jv)}
@@ -551,7 +579,25 @@ const forge=(()=>{
   $('terraform').hidden=!allowed()
   if(!allowed()){if(enabled)close();if(s.body===0&&!s.trip)paintEffects(p);else{flash=null;dust=[]}return}
   paintEffects(p)
-  if(!enabled)return
+  if(!enabled){
+   const mode=typeof trail!=='undefined'?trail.spadeMode:null
+   if((mode==='Dig'||mode==='Refill')&&!panel&&!s.wings&&!s.swim&&s.tilt>.22){
+    const [i,j]=spadePoint(),[x,y]=alpine.local(p),eye=alpine.height(p)+p.h
+    const z=m.terrainLevel(i,j)
+    if(Math.abs(eye-z)<5&&m.shoreDistance(i,j)>1&&!m.modified(i,j)){
+     ctx.save();ctx.strokeStyle=mode==='Dig'?'#ffe7b2':'#8effd2';ctx.lineWidth=dpr*1.6
+     ctx.shadowColor='#1e1309';ctx.shadowBlur=3;ctx.beginPath()
+     for(let n=0;n<=24;n++){
+      const a=n*TAU/24,u=i+.79*Math.cos(a),v=j+.79*Math.sin(a)
+      const h=m.terrainLevel(u,v)
+      const q=pointInView(p,u-x,v-y,h+.05-eye)
+      if(q&&Math.abs(h-z)<1.3)(n%6?ctx.lineTo:ctx.moveTo).call(ctx,q[0],q[1])
+     }
+     ctx.stroke();ctx.restore()
+    }
+   }
+   return
+  }
   if(hold&&performance.now()>=hold.next){hold.next=performance.now()+180;apply(hold.dig)}
   aim=shaping()?groundTarget(p):target(p)
   if(aim)shaping()?groundOutline(p,aim):outline(p,aim)
@@ -585,5 +631,5 @@ const forge=(()=>{
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
  canvas.addEventListener('wheel',e=>{if(enabled&&e.shiftKey){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {soar,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {soar,scoop,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

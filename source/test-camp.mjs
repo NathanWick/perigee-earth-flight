@@ -26,7 +26,7 @@ const run=()=>{
   return p
  }
  function at(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0);s.tilt=.38;return frame()}
- return {s,kit:fieldcraft,forge,at,frame,$,get notice(){return notice}}
+ return {s,kit:fieldcraft,forge,at,frame,$,step:()=>run(s,1/120,{}),get notice(){return notice}}
  `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),storage,{})
 }
 let game=run()
@@ -181,3 +181,24 @@ assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,0)
 gather()
 reload();assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,2)
 console.log('Three pickaxe impacts, two ore pieces, proximity pickup, inventory reload')
+
+reload()
+const dig=()=>game.kit.useCraft(6,'Dig')
+game.at(0,0);game.s.tilt=1.25
+dig()
+assert.equal(wasm.terrainLevel(0,0),-.5,game.notice)
+assert.equal(game.s.feet,-.5)
+assert.equal(game.s.jump,.5)
+for(let i=0;i<80;i++)game.step()
+assert.equal(game.s.jump,0)
+reload()
+assert.equal(wasm.terrainLevel(0,0),-.5)
+game.forge.undo()
+assert.equal(wasm.terrainLevel(0,0),0)
+game.at(0,0)
+dig()
+assert.equal(wasm.terrainLevel(0,2),-.5)
+for(let i=0;i<80;i++)game.step()
+game.kit.useCraft(6,'Refill')
+assert.equal(wasm.terrainLevel(0,2),0)
+console.log('Underfoot scoop, gravity, save reload, undo, aimed scoop and refill passed')

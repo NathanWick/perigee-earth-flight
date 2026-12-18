@@ -70,6 +70,7 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
 }
 #belt,#questArrow,#interact,#useItem,#vitals{position:absolute;background:var(--glass);border:var(--line);border-radius:15px;display:flex;align-items:center;gap:5px;color:white;font:13px Space}
 #belt{bottom:max(17px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px}
+#belt[data-spade]::before{content:attr(data-spade);position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);white-space:pre;padding:6px 13px;border:1px solid #addced49;border-radius:20px;color:#c7f7ff;font:600 12px Mono,monospace;background:#061824ed;pointer-events:none}
 #belt button{position:relative;border:1px solid transparent;border-radius:10px;width:44px;height:42px;background:#aed3e90c;padding:4px}
 #belt svg{width:29px;height:29px;stroke:#aacedc;fill:#366581;stroke-width:1.7}
 #belt button:nth-child(2) svg{fill:#bedee7;stroke:#91cae8}

@@ -147,7 +147,6 @@ float land(float x,float y){
 API(soilAt) float soilAt(float x,float y){return land(x,y);}
 #include "district.h"
 #include "biomes.h"
-#include "hollows.h"
 // The frame around Gilbert stays at the saved village datum. Beyond the
 // district, broad relief comes from Earth, with the existing 4 m detail.
 float earthSurface(float x,float y,float surface){
@@ -156,7 +155,7 @@ float earthSurface(float x,float y,float surface){
  auto a=district::weatherAt(x,y);
  return mix(surface,.165f*a.elevation+surface*(.14f+.65f*sm(50,1550,a.elevation)),w);
 }
-float baseTerrain(float x,float y){
+float countryRock(float x,float y){
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
  float surface=sample(x,y)+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
@@ -165,7 +164,6 @@ float baseTerrain(float x,float y){
  float city=district::weight(x,y);
  if(city>0)surface=mix(surface,district::height(x,y),city);
  surface=earthSurface(x,y,surface);
- if(soil>.92f)surface=hollows::carve(x,y,surface);
  if(district::ready&&soil>0){
   auto w=district::at(x,y);
   if(w.water<w.span){
@@ -179,6 +177,10 @@ float baseTerrain(float x,float y){
  // in the animated water mesh. Sampling them on the parent grids used
  // to turn their crests into broad parallel bands.
  return soil==1?surface:surface*soil;
+}
+#include "hollows.h"
+float baseTerrain(float x,float y){
+ return hollows::surface(x,y,countryRock(x,y),hollows::site(x,y));
 }
 #include "sculpt.h"
 #include "blocks.h"
@@ -293,7 +295,21 @@ void tri(V a,V b,V c,U x,U y,U z){
 #include "sun.h"
 #include "grove.h"
 void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
-struct Grid{V p;V col;V local;};
+struct Grid{V p;V col;V local;float cover;};
+// Intersect triangles with the remaining rock slab, in 3D before
+// projection. Both faces of a breach stop at the zero-cover contour.
+void clipRock(Grid a,Grid b,Grid c){
+ Grid g[3]={a,b,c},out[4];int n=0;
+ for(int i=0,j=2;i<3;j=i++){
+  Grid u=g[j],v=g[i];
+  if((u.cover>0)!=(v.cover>0)){
+   float t=u.cover/(u.cover-v.cover);
+   out[n++]={mix(u.p,v.p,t),mix(u.col,v.col,t)};
+  }
+  if(v.cover>0)out[n++]=v;
+ }
+ for(int j=2;j<n;j++)tri(out[0].p,out[j-1].p,out[j].p,pack(out[0].col),pack(out[j-1].col),pack(out[j].col));
+}
 int N=36,firstRing=0;
 Grid grid[73][73];
 V lattice[11][73][73],corner[11];
@@ -426,6 +442,13 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   color=mix(color,mix(rgb(0x426436),rgb(0x97ad50),a),bank);
   color=mix(color,rgb(0xbfa77b),sm(7,1,network.water)*.71f);
  }
+ float dug=-sculpt::offset(x,y);
+ if(dug>.001f){
+  float grain=noise(x*1.81f,y*1.81f);
+  V earth=mix(rgb(0xb48453),rgb(0x74442d),grain);
+  V stone=mix(rgb(0x736354),rgb(0x403b3a),grain);
+  color=mix(color,mix(earth,stone,sm(.75f,2.6f,dug)),sm(.002f,.22f,dug));
+ }
  float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,mx(b0.w,sm(190,10,network.water)));
  ao=mix(ao,.86f,city);
  float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
@@ -488,6 +511,7 @@ namespace approach {
  }
 }
 void groundFace(Grid a,Grid b,Grid c){
+ if(a.cover<=0||b.cover<=0||c.cover<=0){clipRock(a,b,c);return;}
  // Keep the two open mouths free of vertical triangles where the
  // exterior lattice crosses from the ramp to the top of the arch.
  if(ab(a.local.z-b.local.z)+ab(a.local.z-c.local.z)>6){
@@ -507,13 +531,13 @@ void groundFace(Grid a,Grid b,Grid c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev;float z,until,canopy,season,depth;Surface material;};
+struct Sample {int x,y;U rev;float z,until,canopy,season,depth,cover;Surface material;};
 Sample samples[11][76][76];
 Sample& fetch(int level,int i,int j,float step,bool paint){
  Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
  float x=i*step,y=j*step;
  if(v.rev!=revision||v.x!=i||v.y!=j){
-  v.x=i;v.y=j;v.rev=revision;v.z=terrainZ(x,y);v.until=-1;v.depth=level<5?waterDepth(x,y):0;
+  v.x=i;v.y=j;v.rev=revision;auto q=hollows::column(x,y);v.z=q.skin;v.cover=q.cover;v.until=-1;v.depth=level<5?waterDepth(x,y):0;
  }
  if(paint){
   float canopy=sm(100,490,root(sq(x-X)+sq(y-Y)));
@@ -552,10 +576,10 @@ void terrain(){
     paint=side<aspect*along+step*18+ab(right.z)*(ab(Z)+1800);
    }
    auto &sample0=fetch(level,ix,iy,step,paint);
-   float z=sample0.z,bed=sample0.depth;V color=paint?sample0.material.lit():haze;
+   float z=sample0.z,bed=sample0.depth,cover=sample0.cover;V color=paint?sample0.material.lit():haze;
    if(factor>0&&((i|j)&1)){
     auto &anchor=fetch(level,ix-(i&1),iy-(j&1),step,paint);
-    z=mix(z,anchor.z,factor);bed=mix(bed,anchor.depth,factor);if(paint)color=mix(color,anchor.material.lit(),factor);
+    z=mix(z,anchor.z,factor);cover=mix(cover,anchor.cover,factor);bed=mix(bed,anchor.depth,factor);if(paint)color=mix(color,anchor.material.lit(),factor);
    }
    if(bed>0&&d<78&&h<108){
     float f=sm(78,22,d)*sm(108,15,h);
@@ -566,7 +590,7 @@ void terrain(){
    V a={x,y,z-d*d/12742000};
    auto &p=grid[j+N][i+N];
    lattice[level][j+N][i+N]=a;
-   p.p=toCam(a);p.local=a;
+   p.p=toCam(a);p.local=a;p.cover=cover;
    if(p.p.z>-step*6&&ab(p.p.x)<aspect*p.p.z+step*10&&ab(p.p.y)<p.p.z*viewScale+step*10)
     p.col=mix(paint?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,fog(d));
    else p.col=haze;
@@ -696,7 +720,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  if(d2>2240*2240)return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  if(!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
- if(modified(fl(x),fl(y)))return;
+ if(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0))return;
  float soilHeight=z;
  if(!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
@@ -866,7 +890,10 @@ void flora(){
   float x=(i+rand1(id+1))*.5f,y=(j+rand1(id+2))*.5f;
   float d2=sq(x-X)+sq(y-Y);
   if(d2>366||modified(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
-  float z=elevation(x,y);
+  if(sculpt::offset(x,y)<-.03f)continue;
+  auto ground=hollows::column(x,y);
+  if(ground.broken())continue;
+  float z=ground.skin;
   if(!visible({x,y,z},.7f))continue;
   float w=sm(.1f,.35f,land(x,y))*sm(366,67,d2)*sm(535,260,z)*sm(36,13,h);
   Habitat hb=habitat(x,y);
@@ -921,6 +948,7 @@ void flora(){
   U id=seed(i,j);float x=(i+rand1(id))*9,y=(j+rand1(id+1))*9;
   float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
   if(d>78||shoreDistance(x,y)<1||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
+  if(sculpt::offset(x,y)<-.06f||hollows::near(x,y)&&rockCover(x,y)<=0)continue;
   float k=sm(.04f,.25f,land(x,y))*sm(36,14,h)*sm(78,46,d)*(.25f+1.3f*sq(rand1(id+3)));
   if(k<.005f)continue;
   space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);

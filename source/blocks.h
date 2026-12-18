@@ -62,6 +62,9 @@ API(footing) float footing(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
  if(!c){
   auto p=hollows::site(x,y);
+  if(!hollows::inside(p))return terrainZ(x,y);
+  auto cut=hollows::column(x,y);
+  if(below>=cut.skin-.001f&&!cut.broken())return cut.skin;
   int lane=hollows::passage(p,below,1.15f);
   if(lane>=0&&land(x,y)>.92f)return hollows::floor(p.y,p,lane);
   return terrainZ(x,y);
@@ -78,7 +81,10 @@ API(ceiling) float ceiling(float x,float y,float feet){
  if(!c){
   auto p=hollows::site(x,y);
   int lane=hollows::passage(p,feet,.15f);
-  if(lane>=0&&land(x,y)>.92f)return hollows::roof(p,lane);
+  if(lane>=0&&land(x,y)>.92f){
+   auto cut=hollows::column(x,y);
+   if(lane!=cut.lane||(!cut.broken()&&feet<cut.skin-.001f))return hollows::roof(p,lane);
+  }
   return 10000;
  }
  for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++){
@@ -95,7 +101,11 @@ bool change(int x,int y,int z,int mat){
   if(used>=MAXCOL||z<b-LOW||z>=b+HIGH||(!mat&&z>=b))return false;
   Column &c=columns[used];slots[idx]=++used;
   c.x=x;c.y=y;c.base=c.top=c.lo=c.hi=b;
-  for(int j=0;j<LOW+HIGH;j++)c.cell[j]=j<LOW-3?7:j<LOW?6:0;
+  bool tube=hollows::tube(x+.5f,y+.5f);
+  for(int j=0;j<LOW+HIGH;j++){
+   int level=b+j-LOW;
+   c.cell[j]=j>=LOW||tube&&hollows::open(x+.5f,y+.5f,level+.5f)?0:j<LOW-3?7:6;
+  }
  }
  auto &c=columns[slots[idx]-1];
  if(z<c.base-LOW||z>=c.base+HIGH||c.get(z)==mat)return false;
@@ -109,7 +119,7 @@ bool change(int x,int y,int z,int mat){
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
  if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
- if(mat>=20&&mat<=31){stored=false;return sculpt::brush(x,y,z,mat);}
+ if(mat>=20&&mat<=32){stored=false;return sculpt::brush(x,y,z,mat);}
  if(partial(mat)){stored=false;return change(x,y,z,mat);}
  if(mat<0||mat>14||mat==6||mat==7)return 0;
  stored=false;

@@ -195,7 +195,7 @@ const earthChart=(()=>{
   packed=enabled
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,2048,1536,0,gl.RGBA,gl.UNSIGNED_BYTE,a)
  }
- const stops=[['Gilbert',0,0],['South Mountain',-29504,2496],['Salt River',-18037,13617],['Colorado',-257994,35300],['Gila',-52052,7957],['Verde',7297,28187],['Agua Fria',-54393,13567],['New River',-49797,25160],['Hassayampa',-89687,1587],['Ember Canyon',-3600,0],['Lava tubes',-98304,-8],['Quartz caves',-131072,-8],['Highland lake',11840,60224],['West lake',-45376,48064],['Lake Mead',-256276,316290],['Lake Powell',89234,430772],['Great Salt Lake',-65264,866019],['Dead Sea',13678084,-236809],['Colorado delta',-277089,-209046],['Colorado headwaters',548328,788830],['Bear River',83907,836414],['Snowmelt',549433,788660]]
+ const stops=[['Gilbert',0,0],['South Mountain',-29504,2496],['Salt River',-18037,13617],['Colorado',-257994,35300],['Gila',-52052,7957],['Verde',7297,28187],['Agua Fria',-54393,13567],['New River',-49797,25160],['Hassayampa',-89687,1587],['Ember Canyon',-3600,0],['Lava tubes',-98304,-8],['Quartz caves',-131072,-8],['Highland lake',11840,60224],['West lake',-45376,48064],['Lake Mead',-256276,316290],['Lake Powell',89234,430772],['Great Salt Lake',-65264,866019],['Dead Sea',13678084,-236809],['Colorado delta',-277089,-209046],['Colorado headwaters',548328,788830],['Bear River',83907,836414],['Snowmelt',549433,788660],['Thin roof',-131052,64]]
  function bind(){
   const canvas=$('cityMap'),g=canvas.getContext('2d'),panel=$('chartPanel')
   let waterOn=true,x=-21600,y=13700,span=108000,target=stops[0],gesture,dirty
@@ -269,6 +269,7 @@ const earthChart=(()=>{
    const bar=Math.pow(10,Math.floor(Math.log10(span/4)))
    g.fillStyle='#071925cf';g.fillRect(12,566,Math.max(128,bar*scale+28),56);g.fillStyle='#edf9ff';g.font='22px Inter,sans-serif';g.fillText(bar>=1000?bar/1000+' km':bar+' m',24,594);g.fillRect(24,605,bar*scale,4)
    $('geoLoc').textContent=name+'  ·  '+(HOME_LAT/RAD+ty/(R*RAD)).toFixed(4)+'°, '+(HOME_LON/RAD+tx/(R*RAD*Math.cos(HOME_LAT))).toFixed(4)+'°'
+   if(name==='Thin roof')$('geoLoc').textContent+=' · Quartz fault · Use 7 and dig straight down'
    if(name==='Lava tubes'||name==='Quartz caves')$('geoLoc').textContent+=' · Walk north 8 m · T to light your torch'
    $('geoGo').textContent='Travel to '+name
    for(const [i,b] of Array.from($('geoStops').children).entries())b.setAttribute('aria-pressed',String(target===stops[i]))
@@ -307,10 +308,10 @@ const earthChart=(()=>{
    const lat=HOME_LAT+b/R,lon=HOME_LON+a/(R*Math.cos(HOME_LAT))
    if(Math.abs(lat)>Math.PI*.5||Math.abs(lon)>Math.PI){$('geoLoc').textContent='Outside Earth · choose another point';return}
    const q=home()
-   setGeo(q,lat,lon,0,0);q.tilt=.13
+   setGeo(q,lat,lon,0,0);q.tilt=name==='Thin roof'?1.27:.13
    const pad={...q};displace(pad,14.8,5.45);q.ship={lat:pad.lat,lon:pad.lon,yaw:0}
    Object.assign(q,{time:s.time,climate:s.climate,cover:s.cover,rain:s.rain,charge:s.charge,visited:true})
-   pendingFlight=null;openPanel('');s=q;firstPerson=true;joyX=joyY=0;forge.settle(q);displays();notify(name+' · Earth')
+   pendingFlight=null;openPanel('');s=q;firstPerson=true;joyX=joyY=0;forge.settle(q);displays();notify(name==='Thin roof'?'Quartz fault · Shovel 7 · Dig with X':name+' · Earth')
   }
  }
  document.addEventListener('DOMContentLoaded',bind)

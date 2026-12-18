@@ -75,7 +75,10 @@ course('Colorado',[548328,788830],delta)
 course('Gila',[329202,29672],delta)
 course('Salt',[140260,48308],delta)
 course('Bear',[83907,836414],[-47422,907898])
-for(const [name,x,y] of stops.slice(12)){
+// Dry landmarks may follow the water survey in the Atlas.
+const reach=stops.findIndex(([name])=>name==='Snowmelt')
+assert(reach>=21)
+for(const [name,x,y] of stops.slice(12,reach+1)){
  const z=m.terrainLevel(x,y)
  console.log(name,m.channelDistance(x,y),z,m.waterDepth(x,y))
  assert(m.waterDepth(x,y)>0)

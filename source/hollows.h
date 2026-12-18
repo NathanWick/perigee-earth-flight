@@ -1,6 +1,6 @@
 // Sparse, deterministic tube systems under dry land. Every branch shares
 // a height datum with the trunk, with wide chambers where they reunite.
-float earthSurface(float,float,float);
+
 namespace hollows {
 constexpr float length=4224;
 struct Site{float x,y;U id;bool lava;int i,j;};
@@ -22,9 +22,9 @@ Mouth mouth(int i,int j){
  for(int a=0;a<14;a++){
   float x=i*16384+fl(11000*(rand1(id+a*21)-.5f)),y=j*16384+fl(4200*rand1(id+a*31+4)-2400);
   if(district::weight(x,y)>0||land(x,y)<.96f||land(x,y+length)<.96f)continue;
-  float z=sample(x,y),rise=sample(x,y+95)-z;
+  float z=sample(x,y),rise=countryRock(x,y+95)-countryRock(x,y);
   if(z>52||rise<4||district::channel(x,y)<250)continue;
-  float score=mn(50,rise)+mn(25,sample(x,y+600)*.14f)-ab(z-18)*.16f;
+  float score=mn(50,rise)+mn(25,countryRock(x,y+600)*.14f)-ab(z-18)*.16f;
   if(score<=best)continue;
   bool dry=true;
   for(int t=0;t<=length;t+=176)if(land(x,y+t)<.95f||district::channel(x,y+t)<135){dry=false;break;}
@@ -55,21 +55,59 @@ float separation(float y){
 }
 // Follow the underside of the actual massif. Sweep both directions
 // to respect cover while keeping a walkable grade between saddles.
-struct Strata{U id;float z[265];};
+// One geological survey per massif. Select a low saddle on each
+// section of the upper fault. The amount of remaining cover depends
+// on relief, fracturing and the thickness of the parent rock.
+struct Strata{U id;float z[265],trace[265],saddle[6],seal[6];};
 Strata beds[32];
-float floor(float y,Site s,int lane){
+Strata& strata(Site s){
  U id=s.id;
  auto &b=beds[(id>>15)&31];
  if(b.id!=id){
   b.id=id;Mouth m=mouth(s.i,s.j);
+  // Bias the fault toward competent, well-covered rock. Low-pass
+  // the cross-slope at the massif scale, keeping both portal aprons.
+  float drift=0;
   for(int j=0;j<=264;j++){
-   float u=m.x+spine(16*j,id),v=m.y+16*j;
-   float z=earthSurface(u,v,mn(sample(u,v),sample(u+offset(j*16,id),v)));
+   float x=m.x+spine(16*j,id),y=m.y+16*j;
+   float slope=countryRock(x+42,y)-countryRock(x-42,y);
+   drift=mix(drift,mx(-24,mn(24,slope*.87f)),.16f);
+   b.trace[j]=drift;
+  }
+  for(int j=264;j>=0;j--){
+   drift=mix(drift,b.trace[j],.16f);
+   b.trace[j]=drift*sm(110,320,16*mn(j,264-j));
+  }
+  for(int j=0;j<=264;j++){
+   float u=m.x+spine(16*j,id)+b.trace[j],v=m.y+16*j;
+   float z=mn(countryRock(u,v),countryRock(u+offset(j*16,id),v));
    b.z[j]=z-16-19*sm(0,390,mn(16*j,4224-16*j));
    if(j)b.z[j]=mn(b.z[j],b.z[j-1]+2.25f);
   }
   for(int j=263;j>=0;j--)b.z[j]=mn(b.z[j],b.z[j+1]+2.25f);
+  for(int k=0;k<6;k++){
+   float best=1e8f;
+   for(int j=44*k+4;j<=44*k+40;j++){
+    float y=16*j,x=m.x+spine(y,id)+b.trace[j];
+    float rock=countryRock(x,m.y+y);
+    float saddle=rock-.5f*(countryRock(x-24,m.y+y)+countryRock(x+24,m.y+y));
+    float score=rock-b.z[j]+.33f*saddle-.08f*ab(offset(y,id));
+    if(score<best){best=score;b.saddle[k]=y;}
+   }
+   b.seal[k]=.36f+1.5f*rand1(id+711+k)+.035f*(best-20);
+   if(k==int(hash(id+311)%6))b.seal[k]-=2.8f;
+  }
  }
+ return b;
+}
+float axis(float y,Site s){
+ // Preserve the high-frequency bends between survey sections.
+ auto &b=strata(s);
+ float f=mx(0,mn(264,y/16));int i=mn(263,fl(f));
+ return spine(y,s.id)+mix(b.trace[i],b.trace[i+1],f-i);
+}
+float floor(float y,Site s,int lane){
+ U id=s.id;auto &b=strata(s);
  float v=mx(0,mn(263.99999f,y/16));int j=mn(263,fl(v));
  float bed=mix(b.z[j],b.z[j+1],v-j)+.52f*sin1(.051f*y)+.6f*sin1(.022f*y+TAU*rand1(id+56));
  return bed-lane*separation(y)*(18+1.3f*sin1(y*.016f));
@@ -78,15 +116,28 @@ float width(float y,U id){
  float chamber=sm(18,0,ab(offset(y,id)));
  return 5.95f+1.16f*sin1(y*.078f)+1.2f*sin1(.021f*y+TAU*rand1(id+7))+4.5f*chamber;
 }
-float side(Site s,int lane){return ab(s.x-spine(s.y,s.id)-(lane?offset(s.y,s.id):0))-width(s.y,s.id);}
+float side(Site s,int lane){return ab(s.x-axis(s.y,s)-(lane?offset(s.y,s.id):0))-width(s.y,s.id);}
 float gap(Site s){return mn(side(s,0),side(s,1));}
 bool zone(Site s){return ab(s.x)<165&&s.y>=-155&&s.y<=length+155;}
 bool inside(Site s){return zone(s)&&s.y>=0&&s.y<=length&&gap(s)<0;}
+float surface(float x,float y,float z,Site s);
+float saddle(Site s){return strata(s).saddle[int(mn(5,mx(0,fl(s.y/704))))];}
 float roof(Site s,int lane){
  float r=width(s.y,s.id),d=separation(s.y)>.5f?side(s,lane):gap(s);
  float arch=root(sat(1-sq(1+d/r)));
  float vault=3.15f+1.22f*sin1(s.y*.096f)+.38f*sin1(s.x*1.5f+s.y*.41f)+sm(7,11,r)*3.2f;
- return floor(s.y,s,lane)+3.57f+arch*(vault+2.65f*(noise(s.x*.35f,s.y*.52f)-.55f));
+ float top=floor(s.y,s,lane)+3.57f+arch*(vault+2.65f*(noise(s.x*.35f,s.y*.52f)-.55f));
+ if((!lane||separation(s.y)<.01f)&&ab(s.y-saddle(s))<11){
+  float dx=s.x-axis(s.y,s),dy=s.y-saddle(s);
+  float r=root(sq(dx*.98f)+sq(dy*.68f))+.58f*(noise(s.x*.48f,s.y*.36f)-.5f);
+  float fault=sm(6.4f,1.65f,r)*sm(1.2f,3.1f,-d);
+  if(fault>0){
+   Mouth m=mouth(s.i,s.j);float x=m.x+s.x,y=m.y+s.y;
+   float seal=strata(s).seal[int(fl(s.y/704))]+.32f*(noise(s.x*.37f,s.y*.71f)-.5f);
+   top+=fault*mx(0,surface(x,y,countryRock(x,y),s)-top-seal);
+  }
+ }
+ return top;
 }
 int passage(Site s,float z,float reach){
  if(!inside(s))return -1;
@@ -98,18 +149,26 @@ API(tube) int tube(float x,float y){
  Site s=site(x,y);return inside(s)&&land(x,y)>.92f?(s.lava?2:1):0;
 }
 API(tubePath) float path(float x,float y,int lane){
- Site s=site(x,y);return x-s.x+spine(s.y,s.id)+(lane?offset(s.y,s.id):0);
+ Site s=site(x,y);if(!zone(s))return x;return x-s.x+axis(s.y,s)+(lane?offset(s.y,s.id):0);
 }
 API(tubeZone) int near(float x,float y){return zone(site(x,y));}
-float carve(float x,float y,float z){
- Site s=site(x,y);if(!zone(s))return z;
+float surface(float x,float y,float z,Site s){
+ if(!zone(s)||land(x,y)<=.92f)return z;
  float t=mn(s.y,length-s.y);
  float bed=floor(s.y,s,0);
  // Blend the exposed gully into the rock face before the roof closes.
  float rim=sm(23,0,gap(s));
+ // Leave the native ridge untouched wherever it already encloses
+ // the vault. Blend only the low saddles and entrance aprons.
  if(t>=0)return mx(z,bed+rim*(13+2*noise(.23f*x,.23f*y)));
  float w=sm(25,-.2f,gap(s))*sm(-155,-18,t);
  return mix(z,bed,w);
+}
+// The highest void can be in either branch. A crossing retains
+// the lower bed and its dividing rock even after a surface breach.
+int upper(Site s){
+ if(!inside(s))return -1;
+ return side(s,0)<0?0:1;
 }
 bool open(float x,float y,float z){
  Site s=site(x,y);return passage(s,z,0)>=0&&land(x,y)>.92f;

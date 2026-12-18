@@ -293,9 +293,13 @@ const trail=(()=>{
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
+ const spadeModes=['Dig','Refill','Till']
+ let spade=0,stroke=null
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
-  use.textContent=['Chop','Swing','Fill','Torch','Fire','Mine','Till','Place','Fire pit','Wings'][state.hand]
+  use.textContent=['Chop','Swing','Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]
+  if(state.hand===6)tray.setAttribute('data-spade',spadeModes[spade]+'  ·  '+(typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode'))
+  else tray.removeAttribute?.('data-spade')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
   story.textContent=(state.crowns?.length?'Giant crowns · '+state.crowns.length+' · '+state.crowns.at(-1).name+'\n':'')+'Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full flask':'Empty flask')+'\n'+(q?goals[q.goal].title+' · '+rangers[q.job]+'\n'+(q.change?q.change+'\n':'')+directions(q):'Talk to Mira, Rowan or Ivo on Pinecrest Green.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
@@ -307,8 +311,11 @@ const trail=(()=>{
 
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
+  stroke=null
+  if(i===6)spade=state.hand===6?(spade+1)%spadeModes.length:0
   state.hand=i
-  if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
+  if(i===6)notify(['Shovel · Look straight down to dig underfoot','Refill · Restore excavated earth','Till grass · Requires a wooden shovel'][spade])
+  else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i!==4)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()
  }
@@ -593,7 +600,11 @@ const trail=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(state.hand===9){handlers.Digit0();return true}
   if(state.hand>=5){
-   if(clock-swing>.46){swing=clock;struck=true;fieldcraft.swish();fieldcraft.useCraft(state.hand)}
+   if(clock-swing>.46){
+    swing=clock;struck=true;fieldcraft.swish()
+    if(state.hand===6)stroke={player:s,mode:spadeModes[spade]}
+    else fieldcraft.useCraft(state.hand)
+   }
    return true
   }
   if(state.hand===0)return false
@@ -760,7 +771,11 @@ const trail=(()=>{
     scene.set([b.kind,b.x,b.y,b.z,b.a,-Math.max(.001,b.roll),b.x-Math.fround(b.x),b.y-Math.fround(b.y)],count++*8)
   }
   c[247]=count
-  if(!on){struck=true;watchTime=0;return}
+  if(!on){stroke=null;struck=true;watchTime=0;return}
+  if(stroke&&clock-swing>=.18){
+   const hit=stroke;stroke=null
+   if(hit.player===s&&state.hand===6&&clock-swing<.8)fieldcraft.useCraft(6,hit.mode)
+  }
   if(!struck&&clock-swing>=.164){struck=true;strike(x,y)}
   if(nearest){
    talk.hidden=false;talk.textContent='Talk to '+rangers[nearest.kind-4]+' · F'
@@ -803,5 +818,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,refresh,kit,blast,select,cycle,claim,shoot,get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,refresh,kit,blast,select,cycle,claim,shoot,get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()
