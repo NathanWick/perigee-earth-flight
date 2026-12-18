@@ -3,7 +3,7 @@
 const giants=(()=>{
  const actors=new Map(),rocks=[],flashes=[],layer=document.createElement('div')
  const hp=4,range=600,reach=5900,reload=1.85,windup=1.60
- const names=['Cairn','Vesper'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+ const names=['Cairn','Vesper','Beacon'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
  let ridges,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
  let m,c,bodies,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
  layer.id='hunt';layer.hidden=true
@@ -124,7 +124,8 @@ const giants=(()=>{
   const [x,y]=alpine.local(s)
   if([...actors.values()].filter(o=>o.born>=0&&liveWorld.now()-o.born<540&&o.hp).length>=3)return notify('Three giants already active · 5 to locate')
   const dir=(s.walk&&Math.hypot(x,y)<48?-.53:Math.PI/2-s.yaw)+(turn>1?.52*(turn%3-1):0),id=70000000+Math.floor(Math.random()*30000000)
-  liveWorld.post([4,id,x+Math.cos(dir)*2150,y+Math.sin(dir)*2150,1.04,dir+Math.PI,kind])
+  const dist=kind===2?1660:2150
+  liveWorld.post([4,id,x+Math.cos(dir)*dist,y+Math.sin(dir)*dist,1.04,dir+Math.PI,kind])
  }
  function play(frequency,duration,volume){
   if(!audio||!ac)return
@@ -202,7 +203,7 @@ const giants=(()=>{
   chosen=o.id
   const a=aim(o,camera.x,camera.y,camera.z)
   if(s.walk){
-   s.yaw=a.yaw;s.tilt=a.pitch+.059-(s.incline||0)
+   s.yaw=a.yaw;s.tilt=a.pitch+(o.kind===2?.202:.059)-(s.incline||0)
    s.scoped=scope=false
   }else if(canFly()){
    airgun=true;s.duskCruise=null;s.aimed=true
@@ -292,6 +293,7 @@ const giants=(()=>{
  route.onclick=()=>s.climb||tailHint?climb():approachTail()
  cannon.onclick=()=>fire()
  handlers.F2=()=>summon()
+ handlers.Beacon=()=>summon(2)
  handlers.Digit6=approachTail
  handlers.Digit5=()=>{if(canFly())locate()}
  function equip(i,prior){

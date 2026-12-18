@@ -108,6 +108,12 @@ assert(s.climb.j===24&&s.feet>850)
 for(let i=0;i<3;i++){assert(giants.slash());fly(s,.6,{})}
 assert(giants.interact('KeyE'));assert(!s.climb);assert.deepEqual(trophies,['Cairn'])
 console.log('Summon, 6, run along moving spine, 3 sword strikes, take crown passed')
+s=home();s.time=350;giants.actors.clear();x=y=0;giants.summon(2);frame(351)
+const beacon=giants.near()[0]
+assert.equal(beacon.name,'Beacon')
+for(const hw of [0,1])assert(aim(beacon.id,352,0,hw)>0)
+assert(aim(beacon.id,352,-375)<0)
+console.log('Beacon summoned, crown targetable, armor immune')
 s=home();board(s);s.landed=false;setGeo(s,s.lat,s.lon,s.yaw,540);s.time=400
 flightDeck={hit(q,d,type){hits.push(type)}}
 giants.actors.clear();giants.summon(1);frame(401)

@@ -1,35 +1,104 @@
-// Keep one set of action handlers across hotkeys, the controller and the menu.
+// One menu for mouse, controller and touch. All thumbnails are baked
+// directly from the game's meshes and precipitation effects.
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const descriptions=['','','','Rain density, wind and splash size','Lightning frequency, rain and cloud cover','Dust wall height, speed and visibility','Funnel width, debris and wind','Ice size, impact bounce and wind']
- let selected,level
+ const pages={animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
+ let selected=0,level=3,category='All',cards=[]
  function page(id){
   for(const el of all('.menuPage'))el.hidden=el.id!==id
-  for(const k of ['quickTip','quickOptions','menuLinks'])$(k).hidden=!!id
+  for(const k of ['quickTip','quickOptions','menuLinks','worldTools'])$(k).hidden=!!id
+  $('title').textContent=pages[id]||(s.walk?'Explore':s.trip?'In transit':'Flight')
+  if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
+  if(id==='weatherPage')weather()
+  if(!id)rules()
   dialog.scrollTop=0
-  if(dialog.open)$(id||'quickOptions').querySelector('button:not([hidden])')?.focus()
+  if(dialog.open)$(id||'worldTools').querySelector('button:not([hidden])')?.focus()
  }
- function weather(){
-  for(const b of $('skies').children)b.setAttribute('aria-pressed',String(+b.value===selected))
-  for(const b of $('grades').children)b.setAttribute('aria-pressed',String(+b.value===level))
-  $('intensity').hidden=selected<3
-  $('gradeLabel').textContent=grades[level-1]
-  $('gradeHint').textContent=descriptions[selected]
+ function rules(){
+  $('alwaysDay').setAttribute('aria-checked',skyRules.dayLock)
+  $('noWeather').setAttribute('aria-checked',skyRules.calm)
+  $('padWeather').textContent=skyRules.calm?'Weather off':'Sky · '+forecasts[s.climate]
+  $('ruleStatus').textContent=(room?'Shared with your crew':'Saved on this device')+'  ·  '+(skyRules.dayLock?'Always day':'Day & night')+'  ·  '+(skyRules.calm?'No weather':forecasts[s.climate])
+  $('browseAnimals').disabled=!s.walk||s.trip||s.body!==0||!!s.climb
+  $('browseGiants').disabled=s.body!==0||!!s.trip||s.h>3200||!!s.climb||s.homing
  }
- function options(id,labels,start,choose){
-  labels.forEach((title,i)=>{
-   const b=document.createElement('button')
-   b.textContent=title;b.value=i+start;b.onclick=()=>{choose(+b.value);weather()}
-   $(id).appendChild(b)
+ $('alwaysDay').onclick=()=>{skyRules.set(s,'dayLock',!skyRules.dayLock);rules()}
+ $('noWeather').onclick=()=>{skyRules.set(s,'calm',!skyRules.calm);rules()}
+ function art(el,i,wide=false){
+  const cols=wide?3:12,rows=wide?4:12
+  el.style.backgroundPosition=(i%cols)*100/(cols-1)+'% '+Math.floor(i/cols)*100/(rows-1)+'%'
+ }
+ function card(label,i,wide,choose){
+  const button=document.createElement('button')
+  const pic=document.createElement('i')
+  pic.className=wide?'panorama':'portrait'
+  pic.setAttribute('aria-hidden','true')
+  art(pic,i,wide);button.append(pic,lineElement('span',label))
+  button.onclick=choose
+  button.setAttribute('aria-label',(wide&&i<9?'Apply ':wide?'Summon ':'Spawn ')+label)
+  return button
+ }
+ function animals(){
+  if(!cards.length){
+   for(const group of groups){
+    const b=lineElement('button',group)
+    b.onclick=()=>{category=group;animals();dialog.scrollTop=0}
+    $('habitats').append(b)
+   }
+   cards=species.map((name,i)=>card(name,i,false,()=>{
+    menu(false);spawnLife.place(i)
+   }))
+   $('animalGrid').replaceChildren(...cards)
+  }
+  for(const b of $('habitats').children)b.setAttribute('aria-pressed',b.textContent===category)
+  const fold=v=>v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  const q=fold($('spawnSearch').value.trim())
+  let n=0
+  cards.forEach((b,i)=>{
+   b.hidden=category!=='All'&&category!==family(i)||!fold(species[i]).includes(q)
+   if(!b.hidden)n++
   })
+  $('animalTotal').textContent=n+' / '+species.length+' SPECIES'
+  $('nothingFound').hidden=n>0
  }
- options('skies',forecasts,0,k=>{selected=k;level=stormLevel(s,k)})
- options('grades',[1,2,3,4,5],1,n=>level=n)
- $('applyWeather').onclick=()=>{
-  if(selected>=3)(s.grades??={})[selected]=level
-  menu(false);setForecast(selected)
+ $('spawnSearch').oninput=()=>{animals();dialog.scrollTop=0}
+ $('spawnSearch').onkeydown=e=>{
+  if(e.key==='Enter'){
+   e.preventDefault()
+   const list=cards.filter(b=>!b.hidden)
+   if(list.length===1)list[0].click()
+   else list[0]?.focus()
+  }
  }
+ handlers.Backquote=()=>{if(s.walk&&!s.body&&!s.trip&&!s.climb){menu(true);page('animalsPage')}else notify('Explore Earth on foot to spawn animals')}
+ function weather(){
+  for(const b of $('skies').children)b.setAttribute('aria-pressed',!skyRules.calm&&+b.value===selected)
+  for(const b of $('grades').children)b.setAttribute('aria-pressed',+b.value===level)
+  $('gradeLabel').textContent=grades[level-1]
+  $('activeSky').textContent=skyRules.calm?'WEATHER OFF':forecasts[selected].toUpperCase()+(selected>=3?' · LEVEL '+stormLevel(s,selected):'')
+  $('weatherHelp').textContent=(skyRules.calm?'Selecting a picture turns weather back on':'Choose a picture to change the sky')+(room?' for the whole crew.':'.')
+ }
+ grades.forEach((title,i)=>{
+  const b=lineElement('button',String(i+1))
+  b.title=title;b.value=i+1;b.onclick=()=>{level=i+1;weather()}
+  $('grades').append(b)
+ })
+ forecasts.forEach((label,i)=>{
+  const b=card(label,i,true,()=>{
+   if(i>=3)(s.grades??={})[i]=level
+   menu(false);setForecast(i)
+  })
+  b.value=i;$('skies').append(b)
+ })
+ for(const [i,name] of ['Cairn','Vesper','Beacon'].entries()){
+  const b=card(name,i+9,true,()=>{menu(false);giants.summon(i)})
+  b.append(lineElement('small',['Stone giant','Thunder beast','Steel giant'][i]))
+  $('giantGrid').append(b)
+ }
+ art($('browseAnimals').firstElementChild,1)
+ art($('browseSkies').firstElementChild,6,true)
+ art($('browseGiants').firstElementChild,11,true)
  for(const b of all('[data-page]'))b.onclick=()=>page(b.dataset.page)
  for(const b of all('[data-act],[data-key]'))b.onclick=()=>{
   menu(false)
@@ -38,8 +107,7 @@ const playMenu=(()=>{
  }
  function show(help){
   if(panel)openPanel('')
-  $('applyWeather').textContent=room?'Apply to crew':'Apply weather'
-  selected=s.climate;level=stormLevel(s,selected);weather()
+  selected=s.climate;level=selected>=3?stormLevel(s,selected):3;weather()
   const here=s.body===0&&!s.trip,foot=here&&s.walk
   for(const b of all('[data-foot]'))b.hidden=!foot
   for(const b of all('[data-fly]'))b.hidden=s.walk||!!s.trip
@@ -52,7 +120,6 @@ const playMenu=(()=>{
   $('menuLand').textContent=$('autoText').textContent
   $('menuExit').textContent=$('exit').firstChild.nodeValue.trim()
   $('menuSound').textContent=audio?'Sound on':'Sound off'
-  $('padWeather').textContent='Sky · '+forecasts[selected]
   $('menuPlanet').textContent='PERIGEE   /   '+titleOf(s.body).toUpperCase()
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
   $('mirrorData').textContent=here?solarMirror.info(flightView()):''

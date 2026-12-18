@@ -26,7 +26,42 @@ function orbitPosition(id,days){
  if(id===1){x+=.00257*Math.cos(days*TAU/27.32);y+=.00257*Math.sin(days*TAU/27.32)}
  return [x,y*.9175,y*.3978]
 }
+// Local preferences seed new crews. Received rules never overwrite a
+// player's solo preferences, and changing the forecast never changes UTC.
+const skyRules=(()=>{
+ const saved='perigee.sky.v1',rules={dayLock:false,calm:false}
+ function reset(){
+  let v={}
+  try{v=JSON.parse(localStorage.getItem(saved))||{}}catch{}
+  for(const k of Object.keys(rules))rules[k]=v[k]===true
+ }
+ function apply(q){
+  if(rules.calm){q.cover=-1;q.rain=q.charge=0;q.storm=null}
+  if(rules.dayLock&&q.duskCruise){q.duskCruise=null;q.hold=true}
+ }
+ function set(q,k,on,remote=false){
+  if(!Object.hasOwn(rules,k)||typeof on!=='boolean'||rules[k]===on)return
+  rules[k]=on
+  if(k==='calm')q.storm=null
+  apply(q)
+  if(remote)return
+  if(typeof room!=='undefined'&&room)roomSky.change(k)
+  else try{localStorage.setItem(saved,JSON.stringify(rules))}catch{}
+ }
+ reset()
+ return {set,reset,apply,get dayLock(){return rules.dayLock},get calm(){return rules.calm}}
+})()
 function daylight(q){
+ const frame=clockSky(q)
+ if(!skyRules.dayLock)return frame
+ // Keep local lighting, the planetary terminator, the mirror and the
+ // apparent sun aligned. The clock and all non-solar objects still run.
+ const sun=fromBasis(enu(unit(q.pos)),unit([-.42,-.44,.79]))
+ const targets=frame.targets?.slice()
+ if(targets)targets[9]=frame.toSky(sun)
+ return {...frame,sun,targets}
+}
+function clockSky(q){
  if(typeof skyTime!=='undefined'&&skyTime.available&&q.body===0)return skyTime.frame(q)
  const sync=typeof joined!=='undefined'&&joined
  const days=typeof skyTime!=='undefined'?skyTime.utc/86400000:(sync?Date.now()/1000:q.time+campTimeShift)/86400
@@ -295,6 +330,7 @@ function mountStep(q,dt,input){
 let sharedWeather=null
 function weatherTime(s){return sharedWeather?sharedWeather.time+(performance.now()-sharedWeather.at)/1000:s.time}
 function stormKind(s){
+ if(skyRules.calm)return 1
  if(s.climate)return s.climate
  const t=weatherTime(s)%440
  return t>160&&t<201?5:t>322&&t<375?6:s.charge>.2?4:s.rain>.1?3:0
@@ -309,16 +345,19 @@ function stormLevel(s,id){
 function flashPeriod(s){return 19.1-1.8*stormLevel(s,s.climate)}
 function advance(s,dt,input){
  s.time+=dt
+ if(skyRules.calm){s.cover=-1;s.rain=s.charge=0}
+ else{
  // A moving front in automatic mode. Manual forecasts have the same easing.
  const wt=weatherTime(s),cycle=wt%440
  const phase=sharedWeather?.5+.31*Math.sin(wt*.036)+.19*Math.sin(wt*.061):.5+.31*Math.sin(s.lon*44+s.lat*19+wt*.036)+.19*Math.sin(s.lat*58+wt*.061)
  const event=s.climate||((cycle>322&&cycle<375)?6:cycle>160&&cycle<201?5:0)
  const force=(stormLevel(s,event)-1)*.25
  const bias=event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force
- const rain=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7?.27+.73*(1-(1-force)**1.65):0
+ const rain=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-(1-force)**1.65):0
  const ease=1-Math.exp(-dt*.6)
  s.cover+=ease*(bias-s.cover);s.rain+=ease*(rain-s.rain)
  s.charge+=ease*((event===4||event===6?.35+.65*Math.min(1,force*2):event===0?smooth(.9,.99,phase):0)-s.charge)
+ }
  if(s.walk){
   if(s.climb&&typeof giants!=='undefined'&&giants.ride(dt,input))return
   run(s,dt,input);return
@@ -429,7 +468,7 @@ function view(s){
  const since=(weatherTime(s)+3.03)%flashPeriod(s)
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235+.145*(s.zoom||0):1.17)*(s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+ return {body:s.body,walk:s.walk,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235+.145*(s.zoom||0):1.17)*(s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
   sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
 }
 function horizonY(A,B,K,x){

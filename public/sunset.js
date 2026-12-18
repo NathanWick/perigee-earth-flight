@@ -31,6 +31,7 @@ const sunset=(()=>{
   a.pitch=-Math.asin(Math.max(-1,Math.min(1,local[2])))+.025
  }
  function start(){
+  if(skyRules.dayLock)return notify('Turn off Always day in the menu to chase sunset')
   if(s.walk||s.body||s.landed||s.trip||s.auto||s.launch||s.homing||s.h<120)return notify('Use manual flight above 120 m on Earth')
   if(s.duskCruise){s.duskCruise=null;s.hold=true;notify('Cruise off · Powered hold');return}
   const sun=toBasis(enu(unit(s.pos)),daylight(s).sun)

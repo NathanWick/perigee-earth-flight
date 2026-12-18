@@ -81,6 +81,7 @@ void arm(int side,bool rock,float wind,float t,V body,V accent){
   stone(d+axisX*25,27,34,47,basalt);
  }
 }
+#include "beacon.h"
 void colossus(float *q,int id){
  bool rock=q[5]==0;
  float t=q[6],hit=sm(.7f,0,q[7]),death=q[8],wind=q[9];
@@ -94,6 +95,11 @@ void colossus(float *q,int id){
  V primary=mix(rock?slate:teal,rgb(0xe0a171),hit*.46f),dark=rock?basalt:deep;
  V glow=rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
  start[id]=count;
+ bool metal=q[5]==2;
+ if(metal){
+  primary=rgb(0x738b9c);dark=rgb(0x213849);glow=rgb(0xffb441);
+  beacon(q,id,wind,t,bob,lean,hit,death);
+ }else{
  for(int i=-1;i<=1;i+=2){
   float stride=sin1(q[12])*i*q[13],lift=mx(0,i*cos1(q[12]))*71*q[13],foot=q[i<0?14:15]+lift;
   V knee=pos(81+i*29+stride*63,i*126,206+foot*.48f),ankle=pos(94*stride,i*151,24+foot);
@@ -152,6 +158,7 @@ void colossus(float *q,int id){
   }
  }
  crown(head+axisZ*164,id,death<0);
+ }
  // Each row has a level central foothold, sloping armor either
  // side and bright seams outlining the climbable dorsal plates.
  for(int j=1;j<=24;j++){
@@ -167,7 +174,8 @@ void colossus(float *q,int id){
    surface(l,m,u,col*.85f);surface(u,m,z,col*.85f);
    if(!low){
     V p=mix(l,u,.47f);
-    beam(p,p+axisY*(w*side*.35f)+axisZ*(w*.58f)-axisX*(.33f*w),w*.27f,.4f,rock?slate:deep,6);
+    if(metal)beam(l,m,4,4,rgb(0xe17b3e),4);
+    else beam(p,p+axisY*(w*side*.35f)+axisZ*(w*.58f)-axisX*(.33f*w),w*.27f,.4f,rock?slate:deep,6);
     int first=count;
     beam(l,m,.29f,.32f,glow,4);shine(first);
    }

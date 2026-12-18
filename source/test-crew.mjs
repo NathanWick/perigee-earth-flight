@@ -152,3 +152,15 @@ const tasks=Array.from({length:9},(_,goal)=>[('c'+goal).repeat(16),[3,goal,21,70
 await event(alice,tasks,replay.eventCursor)
 assert.deepEqual((await event(bob,[],replay.eventCursor)).events.map(e=>e[3]),tasks.map(e=>e[1]))
 console.log('All nine objective IDs round-trip between crew members')
+await enter(alice,{...envA,calm:true,dayLock:true,dayLockEdit:true,calmEdit:true})
+const calm=(await enter(bob,{...envB,dayLock:false,calm:false})).environment
+assert(calm.dayLock&&calm.calm)
+await enter(bob,{...envB,sky:[8,5,0,0,0],skyEdit:true,calm:false,calmEdit:true})
+const yellow=(await enter(alice,envA)).environment
+assert.equal(yellow.calm,false)
+assert.equal(yellow.dayLock,true)
+assert.deepEqual(yellow.sky.slice(0,2),[8,5])
+const additional=[['8b'.repeat(16),[5,73,2,3,0,.31,12345]],['8c'.repeat(16),[4,71000123,2000,60,1,0,2]],['8d'.repeat(16),[5,-1,0,0,0,0,12345]]]
+await event(alice,additional)
+assert.deepEqual((await event(bob)).events.slice(-3).map(x=>x[3]),additional.map(x=>x[1]))
+console.log('Crew sky switches, Pee rain, animal spawn and adoption, Beacon passed')

@@ -196,7 +196,7 @@ const fieldcraft=(()=>{
   $('makeFire').disabled=!near&&(!spot||logs<3)
   $('siteText').textContent=near?'The fire stays here until you put it out.':logs<3?'Gather '+(3-logs)+' more to build a campfire.':!spot?'Face level ground outdoors, away from trees.':'Place it three meters ahead on the ground.'
   $('torchText').textContent=torch?'Stow torch':'Light torch'
-  $('waitFire').hidden=!near||joined
+  $('waitFire').hidden=!near||joined||skyRules.dayLock
   $('waitFire').textContent=night?'Rest until morning':'Rest until nightfall'
   $('campTime').textContent=clock+'  ·  '+(typeof skyTime!=='undefined'?'Local solar time · F7 for date and speed':'Earth turns in real time.')
   pack.showModal()
@@ -301,7 +301,7 @@ const fieldcraft=(()=>{
  $('makeFire').onclick=()=>{close();build()}
  $('packTorch').onclick=()=>{close();toggle()}
  $('waitFire').onclick=()=>{
-  if(!near||joined)return
+  if(!near||joined||skyRules.dayLock)return
   if(typeof skyTime!=='undefined')skyTime.rest(s,night?9:21)
   else campTimeShift+=3600*(((night?9:21)-daylight(s).hour+24)%24)
   close()

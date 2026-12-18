@@ -7,7 +7,7 @@ API(covered) int covered(float x,float y,float eyeZ){return modified(fl(x),fl(y)
 void rain(){
  params[141]=params[142]=0;
  if(h>480||wet<.025f)return;
- bool hail=params[134]==7;
+ bool hail=params[134]==7,yellow=params[134]==8;
  float f=force(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*now()));
  // Wet weather stays in world space. Hail bounces above the surface
  // and rain breaks into little spray fans only at exposed impact points.
@@ -31,12 +31,13 @@ void rain(){
    float k=(hail?.012f+.027f*f:.036f+.06f*f)*sm(1,.56f,t);
    if(p0.z<.34f)continue;
    V arm={k,0,0},tip={0,k*(hail?1.f:.64f),0};
-   U glint=hail?0xfffff9e5:0xffd1bbac;
+   U glint=yellow?0xff30e7ff:hail?0xfffff9e5:0xffd1bbac;
    tri(p0-arm,p0+arm,p0+tip,glint,glint,glint);
    if(hail)tri(p0-arm,p0+arm,p0-tip,glint,glint,glint);
    continue;
   }
   float r=(hail?.011f+.029f*f:.0034f+.0025f*f)*sm(.43f,2,v.z)*sm(11,8,v.z);
+  if(yellow)r*=1.85f;
   V a={r,0,0};
   if(hail){
    V b={0,r*1.14f,0},peak=v+V{r*.14f,r*.09f,-r};
@@ -47,7 +48,7 @@ void rain(){
   }
   float streak=.099f+.095f*f+rand1(id)*.087f;
   V end=v+projectRay({-gust*streak*.083f,-streak*.047f,streak});
-  U color=hail?0xfffffefd:0xffe2cdb5;
+  U color=yellow?(i%3?0xff19e5ff:0xff62fbff):0xffe2cdb5;
   tri(v-a,v+a,end+a,color,color,color);tri(end+a,end-a,v-a,color,color,color);
   params[141]++;
  }

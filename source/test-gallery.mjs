@@ -1,0 +1,62 @@
+import {readFileSync as read} from 'node:fs'
+import assert from 'node:assert/strict'
+const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+m.prepare();m.bake();m.seedVillage();m.seedPark()
+const c=new Float32Array(m.memory.buffer,m.config(),256)
+const p=new Float32Array(m.memory.buffer,m.petBuffer(),16)
+const item=new Uint32Array(m.memory.buffer,m.itemBuffer(),2)
+const exp=read('public/expedition.js','utf8')
+const lib=['physics','universe','alpine','wild','spawn'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ .replace('let m,config,nHull','let m=wasm,config=values,nHull')
+ +exp.slice(exp.indexOf('function family(i)'),exp.indexOf('// These are the same homes'))
+let time=1,replay,notice
+const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
+const world={now:()=>time,on:(n,f)=>{assert.equal(n,5);replay=f},post:a=>replay(a,{time,age:0})}
+const g=Function('wasm','values','localStorage','liveWorld','notify',lib+`
+ let s=home(),room='',joined=false,mobileDisplay=false,pad={using:false}
+ spawnLife.attach(wasm)
+ return {s,view,fly,skyRules,stormKind,spawnLife,species,setGeo}
+`)(m,c,storage,world,text=>notice=text)
+const {s,view,fly,skyRules,stormKind,spawnLife,species}=g
+const visitor=()=>{
+ let o
+ spawnLife.populate(0,0,(r,owner)=>{assert.equal(owner,-4);o=r})
+ return o
+}
+assert.equal(species.length,137)
+for(let i=0;i<species.length;i++){
+ replay(null);s.yaw=0
+ spawnLife.place(i)
+ const r=visitor()
+ assert.equal(r?.type,i,notice)
+ assert(r.y>0&&r.scale>0&&Math.abs(r.x)<r.y)
+ const v=view(s)
+ c.set([0,0,v.h,1,0,0,v.fov,...v.basis.flat(),0])
+ c[20]=c[128]=c[130]=c[131]=c[132]=1
+ p.set([r.id&65535,r.id>>>16,i,r.x,r.y,r.a,r.scale,0,0,0,-4,0,0,r.z,-1,0])
+ m.render(320,200,i%2,0)
+ assert.equal(item[0],r.id,'selection '+species[i])
+ assert.equal(item[1],i)
+ spawnLife.adopt(r.id)
+ assert.equal(visitor(),undefined)
+}
+spawnLife.place(73);time+=12;assert(visitor());time+=169;assert(!visitor())
+assert.equal(data.size,0)
+console.log('137 animals spawn in front of player, register as selectable, leave on adoption or time out without changing saves')
+s.climate=6;s.rain=s.charge=1
+skyRules.set(s,'dayLock',true);skyRules.set(s,'calm',true)
+const start=s.time
+for(const lon of [-3,0,1,2.7]){
+ g.setGeo(s,s.lat,lon,s.yaw,0)
+ fly(s,.5,{})
+ assert(view(s).sun[2]>.7)
+ assert.deepEqual(view(s).weather,[-1,0,0,0])
+ assert.equal(stormKind(s),1)
+}
+assert(s.time>start)
+skyRules.set(s,'calm',false,true);skyRules.set(s,'dayLock',false,true)
+assert(!skyRules.dayLock&&!skyRules.calm)
+skyRules.reset();assert(skyRules.dayLock&&skyRules.calm)
+skyRules.set(s,'calm',false);s.climate=8;fly(s,4,{})
+assert.equal(stormKind(s),8);assert(s.rain>.5);assert(skyRules.dayLock)
+console.log('Weather off, daylight, crew isolation, preferences and yellow rain passed')

@@ -1,0 +1,80 @@
+// Bake the selector from the production meshes and storm renderer.
+// No live preview cameras, extra WebGL contexts or network image services.
+import {readFileSync as read} from 'node:fs'
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+m.prepare();m.bake()
+const f=(ptr,n)=>new Float32Array(m.memory.buffer,ptr,n)
+const c=f(m.config(),256),p=f(m.petBuffer(),16)
+const count=Function(read('public/wild.js','utf8')+';return species.length')()
+const basis=t=>[1,0,0,0,Math.sin(t),Math.cos(t),0,Math.cos(t),-Math.sin(t)]
+const sun=[.46,-.62,.64]
+c.set([0,-5,2.15,.65,0,0,1.6,...basis(.2),0])
+c[20]=c[128]=c[130]=c[131]=c[132]=c[134]=c[144]=1
+c.set([1,...sun,1,.45,...sun],170)
+const w=184,h=122,columns=12
+const sheet=Buffer.alloc(w*h*columns*Math.ceil(count/columns)*4)
+// Project one articulated rig in isolation. Normalizing the bounding box
+// keeps an insect as legible as a whale. Use depth, not triangle order.
+function specimen(i){
+ p.set([0,0,i,0,0,-.47,1,.78,.22,0,-3,0,0,0,-1,0])
+ m.render(320,240,0,0)
+ const v=f(m.geometry(),m.herdEnd()*4),u=new Uint32Array(v.buffer,v.byteOffset,v.length)
+ assert(v.length>0,'missing model '+i)
+ const X=[],Y=[]
+ for(let j=0;j<v.length;j+=4){X.push(v[j]/v[j+2]);Y.push(-v[j+1]/v[j+2])}
+ const l=Math.min(...X),t=Math.min(...Y),r=Math.max(...X),b=Math.max(...Y)
+ const W=w*3,H=h*3,k=Math.min(.84*W/(r-l),.82*H/(b-t))
+ const pixels=Buffer.alloc(W*H*4),z=new Float32Array(W*H)
+ for(let a=0;a<X.length;a++){X[a]=W/2+k*(X[a]-(r+l)*.5);Y[a]=H/2+k*(Y[a]-(t+b)*.5)}
+ for(let a=0;a<X.length;a+=3){
+  const B=a+1,C=a+2,x=X[a],y=Y[a],ux=X[B]-x,uy=Y[B]-y,vx=X[C]-x,vy=Y[C]-y,det=ux*vy-uy*vx
+  if(Math.abs(det)<.0001)continue
+  const minX=Math.floor(Math.min(x,X[B],X[C])),maxX=Math.ceil(Math.max(x,X[B],X[C]))
+  const minY=Math.floor(Math.min(y,Y[B],Y[C])),maxY=Math.ceil(Math.max(y,Y[B],Y[C]))
+  for(let j=minY;j<=maxY;j++)for(let n=minX;n<=maxX;n++){
+   const d=((n-x)*vy-(j-y)*vx)/det,e=((j-y)*ux-(n-x)*uy)/det
+   if(d<0||e<0||d+e>1)continue
+   const id=j*W+n,depth=(1-d-e)/v[a*4+2]+d/v[B*4+2]+e/v[C*4+2]
+   if(z[id]>=depth)continue
+   z[id]=depth;pixels.writeUInt32LE((u[a*4+3]|0xff000000)>>>0,id*4)
+  }
+ }
+ assert(z.some(n=>n>0),'empty portrait '+i)
+ return sharp(pixels,{raw:{width:W,height:H,channels:4}}).resize(w,h).raw().toBuffer()
+}
+async function bake(){
+ for(let i=0;i<count;i++){
+  const pic=await specimen(i)
+  for(let j=0;j<h;j++)pic.copy(sheet,4*w*((Math.floor(i/columns)*h+j)*columns+i%columns),4*w*j,4*w*(j+1))
+ }
+ await sharp(sheet,{raw:{width:w*columns,height:h*Math.ceil(count/columns),channels:4}}).webp({quality:91}).toFile('public/animals.webp')
+}
+if(!process.argv.includes('--sky'))await bake()
+const F=384,G=216
+const pictures=[]
+for(let i=0;i<12;i++){
+ const giant=i>=9,kind=giant?1:i
+ const tilt=giant?-.36:i===6?-.39:i===4?-.33:i===5?-.12:-.19
+ const wet=[0,0,0,.86,.68,0,.46,.95,.96][kind]
+ c.set([0,0,1.72,2.85,wet,kind===1?-1:kind===0?0:kind===2?.24:.48,giant?.81:1.17,...basis(tilt),0])
+ if(giant){
+  const a=-.53,u=Math.cos(a),v=Math.sin(a),ct=Math.cos(tilt),st=Math.sin(tilt)
+  c[2]=86;c.set([v,-u,0,u*st,v*st,ct,u*ct,v*ct,-st],7)
+ }
+ c[130]=0;c[144]=1;c[132]=+(kind===1)
+ c.set([kind,95,i===4?-60:-4,148,0],134);c[244]=4;c[245]=+(kind===4)*.34;c[246]=4
+ c[252]=+giant
+ if(giant){
+  f(m.giantBuffer(),16).set([1530,-896,m.terrainLevel(1530,-896)-25,1,2.24,i-9,1,10,-1,30,0,7,0,.2,0,0])
+  const r=f(m.ridgeData(),100)
+  for(let j=0;j<=24;j++)r.set([-1360+1330*j/24,0,26+955*j/24,8+76*Math.sin(Math.PI*j/26)],4*j)
+ }
+ m.render(F,G,0,0)
+ const raw={width:F,height:G,channels:4}
+ const frame=Buffer.from(new Uint8Array(m.memory.buffer,m.framebuffer(),F*G*4))
+ pictures.push({input:frame,raw,left:i%3*F,top:Math.floor(i/3)*G})
+}
+await sharp({create:{width:F*3,height:G*4,channels:4,background:'#122133'}}).composite(pictures).webp({quality:94}).toFile('public/forecasts.webp')
+console.log('Gallery baked for '+count+' animals, nine forecasts and three giants')

@@ -13,7 +13,7 @@ const game=Function('assert',['physics','universe','mirror'].map(js).join('\n')+
  const b=solarMirror.locate(p)
  assert(b.shadow&&!b.glint)
  p.lon+=Math.PI;assert(!solarMirror.locate(p).visible)
- for(let id=3;id<8;id++){
+ for(let id=3;id<9;id++){
   let previous=0
   for(let level=1;level<=5;level++){
    const q=initial();q.climate=id;q.grades={[id]:level};q.landed=true;fly(q,12,{})
@@ -27,7 +27,7 @@ const game=Function('assert',['physics','universe','mirror'].map(js).join('\n')+
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
-for(let id=3;id<8;id++){
+for(let id=3;id<9;id++){
  const frames=[]
  for(let level=1;level<=5;level++){
   c.set([0,0,1.72,4,id===5?0:.16*level,.45,1.235,1,0,0,0,-.14944,.98877,0,.98877,.14944])

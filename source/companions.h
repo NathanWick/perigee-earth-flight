@@ -6,6 +6,9 @@ void draw(){
   float x=p[3],y=p[4],a=p[5],k=p[6],phase=p[7];
   if(sq(X-x)+sq(Y-y)>110*110)continue;
   int type=p[2];
+  bool spawned=p[10]==-4;
+  int firstSpawn=count;
+  if(spawned&&(!visible({x,y,p[13]+1.f},4*k+2)||unavailable(identity(p))))continue;
   bool follower=!identity(p)&&p[10]!=-3;
   if(follower){
    // Reserve geometry for the environment, wild animals and weather.
@@ -57,6 +60,9 @@ void draw(){
    }else migration::wings(x,y,z,a,k,sin1(T*(type==23?17:8)),type,0);
   }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
+  if(spawned&&count>firstSpawn&&nItems<4096){
+   items[nItems++]={identity(p),type,x,y,k,a,firstSpawn,count};
+  }
   modelTail={};active=nullptr;crowdLOD=0;strideWeight=1;headTurn=feeding=0;
  }
 }

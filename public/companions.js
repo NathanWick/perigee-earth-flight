@@ -164,8 +164,9 @@ const companions=(()=>{
    // Slots 13 and 14 are input until the renderer writes the collar.
    // Smooth stair steps, with a tight bound on the separation from terrain.
    const housed=r.house!=null
-   const placed=(owner===-1||housed)&&Number.isFinite(r.x)
-   if(housed){
+   const placed=(owner===-1||owner===-4||housed)&&Number.isFinite(r.x)
+   if(owner===-4)r.visualZ=r.z
+   else if(housed){
     r.visualZ=mesh.footing(r.x,r.y,15.06)
    }else if(placed){
     if(reset){r.floor=undefined;r.visualZ=undefined}
@@ -224,6 +225,7 @@ const companions=(()=>{
     push({id,type,scale,name,color,house,x:blend<1?mix(old[5],u,t):u,y:blend<1?mix(old[6],v,t):v,a:heading,phase:gait.phase,motion:pace},index)
    }
   }
+  if(typeof spawnLife!=='undefined'&&p.body===0)spawnLife.populate(x,y,push)
   if(typeof park!=='undefined'&&p.body===0&&p.h<100)park.populate(x,y,clock,push)
   if(s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
@@ -297,6 +299,7 @@ const companions=(()=>{
   const scale=view.getFloat32(16,true),a=view.getFloat32(20,true)
   if(type===512){hatch(id);if(!keys.KeyL)arm(false);return true}
   if(records.some(p=>p.id===id))return true
+  if(typeof spawnLife!=='undefined')spawnLife.adopt(id)
   sight(type);adopt(type,id,scale,x,y,a)
   return true
  }

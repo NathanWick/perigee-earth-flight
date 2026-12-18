@@ -8,9 +8,9 @@ function callsign(id){return names[parseInt(id.slice(0,2),16)%names.length]+' '+
 // Only explicit edits write room settings. Rejoining and ordinary movement
 // seed missing state but cannot stamp over the active clock or weather.
 const roomSky=(()=>{
- let revision={clock:0,sky:0,season:0},sent,actor,stamp,offset
+ let revision={clock:0,sky:0,season:0,calm:0,dayLock:0},sent,actor,stamp,offset
  function reset(){
-  revision={clock:0,sky:0,season:0};stamp=actor=offset=undefined
+  revision={clock:0,sky:0,season:0,calm:0,dayLock:0};skyRules.reset();skyRules.apply(s);stamp=actor=offset=undefined
   sharedWeather=null;skyTime.link(null);s.storm=null;liveWorld.reset()
   try{festive=localStorage.getItem('perigee.winter')!=='off';showChristmas()}catch{}
  }
@@ -18,7 +18,7 @@ const roomSky=(()=>{
  function packet(){
   const [x,y]=alpine.local(s)
   sent={...revision}
-  return {festive,seasonEdit:!!sent.season,clock:[skyTime.utc,skyTime.speed,skyTime.follow],sky:[s.climate,stormLevel(s,s.climate),x,y,Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw))],clockEdit:!!sent.clock,skyEdit:!!sent.sky}
+  return {calm:skyRules.calm,dayLock:skyRules.dayLock,calmEdit:!!sent.calm,dayLockEdit:!!sent.dayLock,festive,seasonEdit:!!sent.season,clock:[skyTime.utc,skyTime.speed,skyTime.follow],sky:[s.climate,stormLevel(s,s.climate),x,y,Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw))],clockEdit:!!sent.clock,skyEdit:!!sent.sky}
  }
  function receive(data,start){
   if(!data.environment)return
@@ -30,6 +30,11 @@ const roomSky=(()=>{
   if(sent.season===revision.season&&typeof data.environment.festive==='boolean'){
    revision.season=0
    if(festive!==data.environment.festive){festive=data.environment.festive;showChristmas()}
+  }
+  for(const key of ['calm','dayLock']){
+   if(sent[key]===revision[key]&&typeof data.environment[key]==='boolean'){
+    revision[key]=0;skyRules.set(s,key,data.environment[key],true)
+   }
   }
   if(sent.sky!==revision.sky)return
   revision.sky=0

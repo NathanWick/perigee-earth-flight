@@ -1,0 +1,99 @@
+// Temporary wildlife shares the same articulated rigs and hit test as pets.
+// Only deliberate adoption writes to the companion save.
+const spawnLife=(()=>{
+ const animals=new Map(),lifetime=180,limit=48
+ let mesh
+ const scale=t=>wildlife[t-27]?.[2]??[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35][t]
+ const clearance=t=>[13,14].includes(t)?4.1:family(t)==='Birds'?2.5:Math.max(1,1.6*scale(t))
+ const radius=t=>Math.min(1.55,Math.max(.25,scale(t)*.58))
+ function findFloor(x,y,z,t){
+  const h=mesh.footing(x,y,z+.85)
+  if(Math.abs(h-z)>1.25||mesh.ceiling(x,y,h)-h<clearance(t))return
+  const r=radius(t)
+  if(mesh.petTrunk?.(x,y,r))return
+  for(const [a,b] of [[r,0],[-r,0],[0,r],[0,-r]]){
+   const v=mesh.footing(x+a,y+b,h+.65)
+   if(Math.abs(v-h)>.8||mesh.ceiling(x+a,y+b,v)-v<clearance(t))return
+  }
+  return h
+ }
+ function place(t){
+  if(!mesh||!s.walk||s.body||s.climb||s.trip||s.jump>32)return notify('Spawn from Earth on foot or fly lower than 32 m')
+  const [x,y]=alpine.local(s),z=alpine.height(s),k=scale(t)
+  const size=family(t),tiny=size==='Bugs'||[94,96,97,98].includes(t)
+  const d=tiny?2.5:Math.max(3.6,2.85*k,[13,14].includes(t)?7:0)
+  // Test the line of sight and the complete footprint before placing.
+  for(const extra of [0,1.65,-.85,3.4,5])for(const angle of [0,-.28,.28,-.52,.52]){
+   const yaw=s.yaw+angle,dist=d+extra
+   const u=x+Math.sin(yaw)*dist,v=y+Math.cos(yaw)*dist
+   let floor=z,ok=true
+   for(let j=.2;j<dist;j+=.2){
+    const a=mix(x,u,j/dist),b=mix(y,v,j/dist),h=mesh.footing(a,b,floor+.86)
+    if(Math.abs(h-floor)>1.25||mesh.ceiling(a,b,h)<h+1.4||mesh.petTrunk?.(a,b,.15)){ok=false;break}
+    floor=h
+   }
+   if(!ok)continue
+   const h=findFloor(u,v,floor,t)
+   if(h==null)continue
+   const now=liveWorld.now()
+   if([...animals.values()].some(a=>now-a.born<lifetime&&Math.hypot(a.x-u,a.y-v)<radius(a.type)+radius(t)+.24))continue
+   const id=1+Math.floor(Math.random()*4294967294)
+   const a=Math.atan2(Math.sin(-yaw-.55),Math.cos(-yaw-.55))
+   liveWorld.post([5,t,u,v,h,a,id])
+   const flying=size==='Birds'||[11,23,79,80,81].includes(t)
+   const center=flying?1.55:tiny?.24:t===14?2.2:t===13?1.5:Math.min(1.18,.72*k)
+   s.tilt=Math.min(1.27,Math.atan2(z+1.72+s.jump-h-center,dist))-(s.incline||0)
+   s.yaw=yaw
+   notify(species[t]+' · '+(joined?'Shared with crew':'Nearby for 3 min')+' · '+(mobileDisplay?'Tap Adopt to keep':pad.using?pad.legend('X to adopt'):'L + click to adopt'))
+   return
+  }
+  notify('No open space ahead · Face a wider clearing')
+ }
+ liveWorld.on(5,(a,event)=>{
+  if(!a){animals.clear();return}
+  const [,type,x,y,z,heading,id]=a
+  if(type===-1){animals.delete(id);return}
+  if(event.age>lifetime||animals.has(id))return
+  if(animals.size>=limit)animals.delete(animals.keys().next().value)
+  const r={id,type,scale:scale(type),name:species[type],visitor:true,resident:true,color:0,born:event.time,x,y,z,a:heading,
+   cx:x,cy:y,cz:z,start:heading,motion:0,phase:0}
+  // A short wandering path fixed at spawn, shared by late joiners too.
+  // Shorten the circuit near walls rather than walking through them.
+  r.range=Math.min(2.7,1.05+r.scale)
+  if(mesh)for(let n=0;n<3&&r.range;n++){
+   let ok=true
+   for(let j=0;j<16;j++){
+    const b=j*Math.PI/8
+    if(findFloor(x+r.range*Math.cos(b),y+r.range*Math.sin(b),z,type)==null){ok=false;break}
+   }
+   if(ok)break
+   r.range=n===2?0:r.range*.53
+  }
+  animals.set(id,r)
+ })
+ function populate(x,y,push){
+  if(!animals.size)return
+  const now=liveWorld.now()
+  for(const [id,r] of animals){
+   const age=now-r.born
+   if(age>lifetime||age< -1){animals.delete(id);continue}
+   if(Math.hypot(r.cx-x,r.cy-y)>86)continue
+   const t=Math.max(0,age-3)*(.41+.12*(id%5)),u=t-.91*Math.sin(t)
+   const a=r.start,dx=r.range*Math.sin(u),dy=.36*r.range*Math.sin(2*u)
+   const px=r.cx+dx*Math.cos(a)-dy*Math.sin(a),py=r.cy+dx*Math.sin(a)+dy*Math.cos(a)
+   const floor=findFloor(px,py,r.cz,r.type)
+   r.motion=0;r.glance=.21*Math.sin(age*1.6)
+   if(floor!=null){
+    r.x=px;r.y=py;r.z=floor
+    r.a=a+Math.atan2(.72*Math.cos(2*u),Math.cos(u))*smooth(0,1.6,t)
+    r.motion=Math.min(1,(1-.91*Math.cos(t))*r.range*.56)*smooth(0,.7,t)
+    r.phase=u*r.range*3
+   }
+   push(r,-4)
+  }
+ }
+ function adopt(id){
+  if(animals.delete(id)&&room)liveWorld.post([5,-1,0,0,0,0,id])
+ }
+ return {attach:m=>mesh=m,place,adopt,populate}
+})()

@@ -56,13 +56,16 @@ export async function sync(req,db,now=Date.now()){
   if(!Array.isArray(e.clock)||e.clock.length!==3||!Array.isArray(e.sky)||e.sky.length!==5)return response({},400)
   const [utc,speed,live]=e.clock,[kind,level,x,y,bearing]=e.sky
   if(!Number.isFinite(utc)||utc<Date.UTC(1900,0,1)||utc>=Date.UTC(2101,0,1)||![0,1,60,600,3600].includes(speed)||typeof live!=='boolean'||
-     !Number.isInteger(kind)||kind<0||kind>7||!Number.isInteger(level)||level<1||level>5||
+     !Number.isInteger(kind)||kind<0||kind>8||!Number.isInteger(level)||level<1||level>5||
      ![x,y,bearing].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>30000000||Math.abs(bearing)>10)return response({},400)
   // One namespaced row per setting, using the existing room snapshot store.
   // Refresh the expiry timestamp, retaining the original reference instant.
   for(const k of ['clock','sky']){
    const v=k==='clock'&&live?[now,1,true]:e[k]
    actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment',k,now,JSON.stringify([...v,now]),e[k+'Edit']===true?1:0,now-60000))
+  }
+  for(const k of ['calm','dayLock'])if(typeof e[k]==='boolean'){
+   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment',k,now,JSON.stringify(e[k]),e[k+'Edit']===true?1:0,now-60000))
   }
   if(typeof e.festive==='boolean'){
    actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment','festive',now,JSON.stringify(e.festive),e.seasonEdit===true?1:0,now-60000))
@@ -113,9 +116,10 @@ export async function sync(req,db,now=Date.now()){
   for(const record of events){
    if(!Array.isArray(record)||record.length!==2||!key.test(record[0]))return response({},400)
    const [id,a]=record
-   if(!Array.isArray(a)||!Number.isInteger(a[0])||a.length!==[7,11,6,4,7][a[0]]||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
+   if(!Array.isArray(a)||!Number.isInteger(a[0])||a.length!==[7,11,6,4,7,7][a[0]]||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
    if(a[0]===0&&(!Number.isInteger(a[1])||Math.abs(a[1])>110000000||![0,1,2,3,4,5,6].includes(a[2])||Math.max(Math.abs(a[3]),Math.abs(a[4]))>30000000||Math.abs(a[5])>20000||Math.abs(a[6])>1))return response({},400)
-   if(a[0]===4&&(!Number.isSafeInteger(a[1])||a[1]<70000000||a[1]>=100000000||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||a[4]<.8||a[4]>1.3||Math.abs(a[5])>1000||![0,1].includes(a[6])))return response({},400)
+   if(a[0]===4&&(!Number.isSafeInteger(a[1])||a[1]<70000000||a[1]>=100000000||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||a[4]<.8||a[4]>1.3||Math.abs(a[5])>1000||![0,1,2].includes(a[6])))return response({},400)
+   if(a[0]===5&&(!Number.isInteger(a[1])||a[1]<-1||a[1]>136||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||Math.abs(a[4])>20000||Math.abs(a[5])>7||!Number.isInteger(a[6])||a[6]<1))return response({},400)
    if(a[0]===1&&(a[3]<1||a[3]>64||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.max(Math.abs(a[1]),Math.abs(a[2]))>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>3.6))return response({},400)
    if(a[0]===2&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<0||a[3]<0||a[3]>136))return response({},400)
    if(a[0]===3&&![0,1,2,3,4,5,6,7,8].includes(a[1]))return response({},400)

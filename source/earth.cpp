@@ -959,7 +959,7 @@ V skyAt(float x,float y){
  float density=noise(a,b)*.43f+noise(u*2.17f,v*2.17f)*.22f+noise(a*4.13f,b*3.63f)*.115f
               +noise(u*10.2f,v*12.1f)*.06f+banks*.19f;
  float veil=sm(.54f,.85f,noise(a*.8f+T*.002f,b*4.9f))*sm(.22f,.66f,t)*.24f;
- sky=mix(sky,rgb(0xe0ebff),veil);
+ if(cloud>-.95f)sky=mix(sky,rgb(0xe0ebff),veil);
  density+=cloud*.55f;
  float alpha=sm(.48f,.66f,density)*sm(.02f,.27f,t);
  sky=mix(sky,mix(rgb(0xfffdf1),rgb(0x9bb3c7),sm(.6f,.88f,density)),alpha);

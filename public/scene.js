@@ -56,7 +56,7 @@ const shaders = {
  }
  uniform vec4 weather; // cover bias, precipitation, electric activity, sun flash
  vec3 weatherPath(vec3 color,vec3 d,float farT){
-  if(world.x>.5&&world.x!=11.)return color;
+  if(weather.x<-.95||(world.x>.5&&world.x!=11.))return color;
   float h=state.x;
   if(h>=380000.||(h>=10500.&&d.z>=0.))return color;
   float close=1.-smoothstep(40000.,380000.,h);
@@ -289,7 +289,7 @@ const shaders = {
   float mu=dot(n,sun);
   float day=smoothstep(-.065,.095,mu);
   float haze=exp(-facing*4.7);
-  float cloud=map.r;
+  float cloud=weather.x<-.95?0.:map.r;
   float light=max(0.,map.b-.033)*(1.-.8*cloud)*(1.-day*.995);
   vec3 sea=mix(vec3(.01,.05,.133),vec3(.022,.25,.396),day);
   vec3 base=mix(sea,mix(vec3(.044,.092,.17),vec3(.235,.317,.247),day)*(.78+map.g*.46),land);
@@ -323,7 +323,7 @@ const shaders = {
   }
   vec3 cloudColor=mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day);
   float distant=smoothstep(34000.,345000.,state.x);
-  float orbitCloud=sampleGlobe(geo+vec2(-16.,-5.)*state.w/R,max(0.,log2(max(.000001,mapScale)*3500.))).r;
+  float orbitCloud=weather.x<-.95?0.:sampleGlobe(geo+vec2(-16.,-5.)*state.w/R,max(0.,log2(max(.000001,mapScale)*3500.))).r;
   base+=cloudColor*orbitCloud*(.66+.28*haze)*distant;
   if(world.x==0.){
    vec3 H=normalize(sun+v+vec3(.00001));

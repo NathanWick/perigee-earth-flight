@@ -1,0 +1,66 @@
+/* Photos are all sampled at their native aspect ratio from two atlases. */
+#menu:has(.gallery:not([hidden])){width:min(844px,95vw);scroll-padding-top:186px}
+#menu:has(#weatherPage:not([hidden])),#menu:has(#giantsPage:not([hidden])){width:min(698px,95vw);scroll-padding-top:10px}
+#skySwitches,#galleryLinks,.photoCards{display:grid;gap:9px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#skySwitches{grid-template-columns:repeat(2,minmax(0,1fr))}
+#skySwitches button{border-radius:12px;gap:8px;justify-content:flex-start;font:14px Space;min-height:45px;padding:8px 11px}
+#skySwitches svg{width:18px;height:18px;color:#b6d0dc;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#skySwitches i{margin-left:auto;width:30px;height:17px;background:#5d7485;position:relative;border-radius:12px;flex:none}
+#skySwitches i:after{content:'';position:absolute;left:3px;top:3px;width:11px;height:11px;background:#eaf4fa;border-radius:50%;transition:transform .16s}
+#skySwitches [aria-checked=true]{background:#174451;border-color:#61e4d7;color:#a1fff0}
+#skySwitches [aria-checked=true] i{background:#6deddb}
+#skySwitches [aria-checked=true] i:after{background:#092333;transform:translateX(13px)}
+#skySwitches [aria-checked=true] svg{color:#ffe29b}
+#ruleStatus{font:12px/1.4 Inter;color:#bed4e1;margin:9px 1px 14px}
+#galleryLinks{margin:0 0 14px}
+#galleryLinks button,.photoCards button{display:flex;flex-direction:column;justify-content:flex-start;border-radius:13px;padding:0;overflow:hidden;cursor:pointer;background:#132f42;border:1px solid #aacbdb38}
+#galleryLinks strong,.photoCards span{padding:9px 4px;font:15px/1.22 Space}
+#galleryLinks button:disabled{opacity:.42;cursor:default}
+#galleryLinks button:hover,.photoCards button:hover,#menu .photoCards [aria-pressed=true]{border-color:#82f1de;background:#1b4d58}
+#galleryLinks i,.photoCards i{display:block;position:relative;flex:none;width:100%;overflow:hidden;isolation:isolate}
+.portrait{aspect-ratio:184/122;background:radial-gradient(ellipse at 46% 75%,#638885,#305467 62%,#204257)}
+.portrait:before{content:'';position:absolute;bottom:5%;left:26%;width:48%;height:9%;background:#071c2961;border-radius:50%;filter:blur(4px);z-index:-1}
+.portrait:after,.panorama:after{content:'';position:absolute;inset:0;background-position:inherit;background-repeat:no-repeat;transition:transform .2s}
+.portrait:after{background-image:url(./animals.webp);background-size:1200% 1200%;filter:drop-shadow(0 5px 4px #00131c48)}
+.panorama{aspect-ratio:16/9;background-color:#153348}
+.panorama:after{background-image:url(./forecasts.webp);background-size:300% 400%}
+#galleryLinks .portrait{aspect-ratio:16/9}
+#galleryLinks .portrait:after{inset:-9% 0}
+#menu button:is(:hover,:focus-visible) :is(.portrait,.panorama):after{transform:scale(1.055)}
+.galleryBar,#habitats{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.galleryBar{justify-content:space-between;margin:14px 0 8px}
+.galleryBar span{font:12px Mono;letter-spacing:.07em;color:#8deddc}
+.galleryBar button,#habitats button{padding:8px 12px;color:#daebf3;font-size:13px}
+.galleryHelp,#nothingFound{font:14px/1.5 Inter;color:#c2dbe7;margin:10px 0 13px}
+#spawnSearch{background:#07172799;color:white;width:100%;border-radius:11px;border:1px solid #94cdec50;padding:12px 14px;font:16px Inter;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#spawnSearch::placeholder{color:#adc9d6}
+#habitats{padding:11px 0 13px}
+#animalGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+#animalGrid span{font:14px/1.2 Inter;margin:auto}
+#animalGrid button:nth-child(4n+1) i{background:radial-gradient(ellipse at 50% 60%,#947b60,#594d47)}
+#animalGrid button:nth-child(4n+2) i{background:radial-gradient(ellipse at 50% 60%,#6f91ae,#274e71)}
+#animalGrid button:nth-child(4n+3) i{background:radial-gradient(ellipse at 50% 60%,#87a995,#325d58)}
+.galleryTop{position:sticky;top:-25px;background:linear-gradient(#102738 96%,transparent);z-index:1;padding:4px 0 5px}
+#intensity{display:flex;justify-content:space-between;align-items:center;margin:9px 0 17px;gap:10px}
+#intensity h3{margin:0;font:15px Space}
+#intensity #gradeLabel{float:none;display:block;margin-top:5px}
+#intensity #grades{width:52%}
+#giantGrid small{padding:0 4px 13px;color:#bde7f0;font-size:13px}
+#giantGrid span{padding-bottom:4px;font-size:19px}
+@media(max-width:700px){#animalGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:530px){
+ #animalGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #skySwitches,#galleryLinks,.photoCards{gap:6px}
+ #skySwitches button{font-size:13px;gap:6px;padding:7px}
+ #skySwitches svg{display:none}
+ .galleryTop{top:-19px}
+ #habitats{flex-wrap:nowrap;overflow:auto;touch-action:pan-x}
+ #habitats button{white-space:nowrap;padding:8px 10px}
+ #galleryLinks strong,.photoCards span,#animalGrid span{font-size:13px}
+ #intensity #grades{width:62%;gap:5px}
+ #intensity h3{font-size:13px}
+ #intensity #gradeLabel{font-size:12px}
+ #skies{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #giantGrid{grid-template-columns:1fr}
+}
+@media(max-height:600px){.galleryTop{position:static}}

@@ -134,7 +134,7 @@ API(animalAt) int pick(float ax,float ay,float tolerance){
  return -1;
 }
 void band(V start,V end,float radius,float k,float fraction){
- if(!active||!identity(active))return;
+ if(!active||active[10]==-4||!identity(active))return;
  V center=mix(start,end,fraction),dir=norm(end-start);
  V side=norm(cross(dir,ab(dir.z)>.9f?V{1,0,0}:V{0,0,1}));
  V down=cross(dir,side);if(down.z>0)down=down*(-1);

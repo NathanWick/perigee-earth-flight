@@ -769,11 +769,13 @@ function toggleHover(){
  manual();s.launchHold=false;s.hold=!s.hold
  notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
 }
-const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm','Haboob','Tornado','Hail']
+const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm','Haboob','Tornado','Hail','Pee rain']
 function changeWeather(){
+ if(skyRules.calm)return notify('Weather off · Open Weather in the menu to change it')
  setForecast((s.climate+1)%forecasts.length)
 }
 function setForecast(index){
+ if(skyRules.calm)skyRules.set(s,'calm',false)
  s.climate=index;s.storm=null
  if(typeof roomSky!=='undefined')roomSky.change('sky')
  $('weather').title='Weather · '+forecasts[s.climate]+' (B)'
@@ -797,9 +799,10 @@ const handlers={Digit8:()=>{
  s.fallFast=!s.fallFast;notify(s.fallFast?'Accelerated free fall · 8 for real time':'Real time')
 },Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
- if(['petName','speciesSearch'].includes(e.target.id)&&e.code!=='Escape')return
+ if(['petName','speciesSearch','spawnSearch'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code
+ if(!paused&&k==='F2'&&e.shiftKey){e.preventDefault();handlers.Beacon();return}
  if(!paused&&!panel&&['Equal','Minus','NumpadAdd','NumpadSubtract','Backslash'].includes(k)&&!(forge.enabled&&['Equal','Minus'].includes(k))){
   lensZoom(k==='Backslash'?0:k==='Minus'||k==='NumpadSubtract'?1:-1)
   e.preventDefault();return
