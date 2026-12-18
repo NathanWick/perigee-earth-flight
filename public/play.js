@@ -18,6 +18,8 @@ const playMenu=(()=>{
  }
  function rules(){
   $('alwaysDay').setAttribute('aria-checked',skyRules.dayLock)
+  $('fairClouds').hidden=!skyRules.calm
+  $('fairClouds').setAttribute('aria-checked',skyRules.fair)
   $('noWeather').setAttribute('aria-checked',skyRules.calm)
   $('padWeather').textContent=skyRules.calm?'Weather off':'Sky · '+forecasts[s.climate]
   $('ruleStatus').textContent=(room?'Shared with your crew':'Saved on this device')+'  ·  '+(skyRules.dayLock?'Always day':'Day & night')+'  ·  '+(skyRules.calm?'No weather':forecasts[s.climate])
@@ -25,6 +27,7 @@ const playMenu=(()=>{
   $('browseGiants').disabled=s.body!==0||!!s.trip||s.h>3200||!!s.climb||s.homing
  }
  $('alwaysDay').onclick=()=>{skyRules.set(s,'dayLock',!skyRules.dayLock);rules()}
+ $('fairClouds').onclick=()=>{skyRules.clouds(!skyRules.fair);rules()}
  $('noWeather').onclick=()=>{skyRules.set(s,'calm',!skyRules.calm);rules()}
  function art(el,i,wide=false){
   const cols=wide?3:12,rows=wide?4:12
@@ -122,6 +125,7 @@ const playMenu=(()=>{
   for(const b of all('[data-act="climb"],[data-act="exit"],[data-act="jumpTo"],[data-act="goHome"]')){
    const src=$(b.dataset.act);b.hidden=src.hidden||src.disabled||!!s.trip
   }
+  $('menuRate').hidden=!landingSpeed.available()
   $('dropMode').hidden=s.walk||s.trip||!solid(s.body)||s.auto||s.launch||s.homing||s.h<=20000||!(s.free||s.coast)
   $('dropMode').firstChild.nodeValue=s.coast?'Deorbit':s.fallFast?'Real time':'Fast fall'
   $('padTravel').hidden=!here
@@ -132,7 +136,7 @@ const playMenu=(()=>{
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
   $('mirrorData').textContent=here?solarMirror.info(flightView()):''
   $('quickTip').textContent=s.walk?(foot?fieldcraft.logs+' logs  ·  '+$('petCount').textContent+'  ·  '+$('sunClock').textContent:'On foot'):
-   s.trip?'Flying to '+titleOf(s.trip.to):pad.using?pad.legend('RB + RT to boost up · 0 for hover'):mobileDisplay?'Hold Boost with Up, Down or the stick. Use Hold to hover.':'Shift + Space to boost up, Shift + W to boost forward. 0 toggles hover.'
+   s.trip?'Flying to '+titleOf(s.trip.to):landingSpeed.available()?'Tap → for landing speed and Land directly below. Hold → to steer.':pad.using?pad.legend('RB + RT to boost up · 0 for hover'):mobileDisplay?'Hold Boost with Up, Down or the stick. Use Hold to hover.':'Shift + Space to boost up, Shift + W to boost forward. 0 toggles hover.'
   page(help?'controlsPage':'')
  }
  function hud(){

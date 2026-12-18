@@ -15,10 +15,63 @@ const shaders = {
  uniform vec2 tile;
  uniform vec4 survey; // ground metres from patch centre, weight, actual eye reference
  uniform highp usampler2D reliefPatch;
+ uniform highp sampler2D surfaceTint,coastWorld,coastBasin;
+ // The two R8 masks are the actual ground physics masks, in texel-centre
+ // coordinates. The regional chart has 4x longitude and 3x latitude scale.
+ uniform highp sampler2D islandChart,uplands,valleys,channels;
+ uniform vec4 chartOrigin; // metre frame, plus precision-preserving periodic origin
+ float island(vec2 uv,bool regional){
+  vec2 q=uv*vec2(6144.,regional?4096.:3072.);
+  ivec2 cell=ivec2(floor(q/16.));
+  ivec2 at=ivec2(cell.x*2,cell.y+(regional?192:0));
+  int i=int(round(255.*texelFetch(islandChart,at,0).r))+
+        int(round(255.*texelFetch(islandChart,at+ivec2(1,0),0).r))*256-1;
+  if(i<0)return 0.;
+  vec2 addr=vec2(i%42,i/42)*18.+vec2(1.,449.)+mod(q,16.);
+  return textureLod(islandChart,addr/vec2(768.,1024.),0.).r;
+ }
+ float groundCover(vec2 geo,vec2 metres,float footprintM){
+  if(world.x!=0.)return 1.;
+  // The active ground mesh is in tangent metres. Interpolate longitude
+  // around the antimeridian along the short arc, never across the world.
+  float d=length(metres);
+  vec2 tangent=state.zy+metres/vec2(.666480425*R,R);
+  vec2 delta=tangent-geo;
+  delta.x-=2.*PI*round(delta.x/(2.*PI));
+  geo+=delta*(1.-smoothstep(10000.,43000.,d))*(1.-smoothstep(20000.,76000.,state.x));
+  vec2 uv=vec2(fract(.5+geo.x/(2.*PI)),clamp(.5-geo.y/PI,.000001,.999999));
+  vec2 r=(uv-vec2(148./360.,.1))*vec2(4.,3.);
+  bool regional=all(greaterThan(r,vec2(.001)))&&all(lessThan(r,vec2(.999)));
+  float texel=regional?6500.:19500.;
+  float size=footprintM/texel;
+  float average=0.;
+  if(size>.28){
+   float lod=log2(max(2.,size));
+   average=regional?textureLod(coastBasin,r,lod).r:textureLod(coastWorld,uv,lod).r;
+   if(size>=1.8)return average;
+  }
+  float v=regional?textureLod(coastBasin,r,0.).r:textureLod(coastWorld,uv,0.).r;
+  if(v<.71)v=max(v,island(regional?r:uv,regional));
+  return mix(smoothstep(80./255.,181./255.,v),average,smoothstep(.28,1.8,size));
+ }
+ // Bake the same metre lattice that terrainZ and colorAt use. The local
+ // watersheds override the periodic field only inside their actual extent.
+ vec4 terrainMap(vec2 metres,float lod){
+  vec2 p=chartOrigin.xy+metres;
+  vec2 m=min(p+vec2(6144.),vec2(10240.,6144.)-p);
+  float w=smoothstep(30.,640.,min(m.x,m.y));
+  vec4 a=vec4(0.);
+  if(w<1.)a=textureLod(uplands,(chartOrigin.zw+metres+8.)/8192.,lod);
+  if(w>0.)a=mix(a,textureLod(valleys,(p+vec2(6152.))/vec2(16384.,12288.),lod),w);
+  return a;
+ }
+ float fieldWeight(float d){
+  return (1.-smoothstep(12500.,41500.,state.x))*(1.-smoothstep(6900.,17700.,d));
+ }
  // Bilinear height from the same data as the walkable terrain.
  vec2 approachHeight(vec2 eastNorth){
   vec2 q=(survey.xy+eastNorth)/128.+64.;
-  float w=survey.z*(1.-smoothstep(2200.,4930.,length(eastNorth)));
+  float w=survey.z*(1.-smoothstep(3600.,5580.,length(eastNorth)));
   if(w<=0.)return vec2(0.);
   ivec2 i=ivec2(floor(clamp(q,0.,126.)));
   vec2 f=fract(q);
@@ -304,7 +357,7 @@ const shaders = {
  void main(){
   float h=state.x;
   float extent=R*(acos(R/(R+h))+.039);
-  float start=max(28.,.54*h);
+  float start=max(28.,h*mix(.26,.54,smoothstep(8000.,36000.,h)));
   float arc=start*(exp(disk.z*log(1.+extent/start))-1.);
   float angle=arc/R;
   radial=vec3(disk.xy*sin(angle),cos(angle));
@@ -314,18 +367,30 @@ const shaders = {
   float ht=0.,ground=0.;
   terrainSample=vec2(0.);
   if(state.x<550000.){
-  float shore=smoothstep(.355,.557,sampleGlobe(coord,0.).g);
+  float shore=groundCover(coord,radial.xy*R,0.);
   float lod=max(0.,log2(max(1.,arc/4400.)));
   ht=heightAt(offset,coord,shore,lod);
-  ground=heightAt(tile,state.zy,smoothstep(.355,.557,sampleGlobe(state.zy,0.).g),0.);
+  ground=heightAt(tile,state.zy,groundCover(state.zy,vec2(0.),0.),0.);
   float amplitude=1.-smoothstep(120000.,550000.,h);
   ht*=amplitude;
   // The orbital eye follows the reference sphere. Don't heave the whole
   // planet up and down with individual summits under a fast-moving craft.
   ground*=amplitude*(world.x==0.?1.-smoothstep(7500.,92000.,h):1.);
+  if(world.x==0.&&h<41500.){
+   float k=fieldWeight(arc);
+   if(k>0.){
+    // Gradually prefilter relief at the radial mesh spacing. Sharp ridges
+    // sampled beyond Nyquist produced vertical combs in the snow.
+    float spacing=(start+arc)*log(1.+extent/start)/160.;
+    float z=(terrainMap(radial.xy*R,log2(max(1.,spacing/19.))).a*255.-32.)*5.;
+    ht=mix(ht,z*shore,k);
+   }
+   float z0=(terrainMap(vec2(0.),0.).a*255.-32.)*5.;
+   ground=mix(ground,z0*groundCover(state.zy,vec2(0.),0.),fieldWeight(0.));
+  }
   if(survey.z>0.){
    terrainSample=approachHeight(radial.xy*R);
-   ht=mix(ht,terrainSample.x,terrainSample.y);
+   ht=mix(ht,terrainSample.x,terrainSample.y*.11);
    ground=mix(ground,survey.w,survey.z);
   }
   ht=mix(ground,ht,max(smoothstep(25.,106.,h),smoothstep(34.,112.,arc)));
@@ -396,7 +461,7 @@ const shaders = {
    float band=sin(147.*coord.y+var*3.)*.17+sin(65.*coord.y+var)*.12;
    frag=vec4(mix(paint,vec3(.98,.94,.85),.25+band+.18*var)*(.38+.65*facing),1.);return;
   }
-  float land=smoothstep(.355,.557,map.g);
+  float land=groundCover(geo,local.xy,mapScale*R);
   float mu=dot(n,sun);
   float day=smoothstep(-.065,.095,mu);
   float haze=exp(-facing*4.7);
@@ -442,18 +507,46 @@ const shaders = {
   vec3 hill=mix(vec3(.235,.323,.176),vec3(.495,.47,.43),stony);
   hill=mix(hill,vec3(.90,.94,1.),smoothstep(.70,.89,rock.r+grain.g*.055));
   hill=hill*bright+vec3(.039,.064,.097)+.18*(grain.r-.45)+.15*(closeGrain.g-.5);
-  vec2 waterUV=offset*(92./163840.)+state.w*vec2(.003,-.002);
-  vec3 wave=texture(noiseMap,waterUV).rgb+texture(noiseMap,waterUV*2.5-state.w*.009).rgb-1.;
-  vec3 ocean=mix(vec3(.018,.138,.252),vec3(.085,.38,.45),.5+.26*wave.r+.22*wave.g);
-  ocean+=vec3(.32,.39,.45)*pow(1.-max(0.,dot(v,normalize(n+.073*wave))),4.);
-  vec3 canyon=mix(ocean,hill,land);
+  // Low-frequency swells have independent directions and scales.
+  // At high slant ranges even these are averaged across the pixel.
+  vec2 waterUV=offset/163840.;
+  vec2 swell=texture(noiseMap,mat2(17.,11.,-11.,17.)*waterUV+state.w*.0008).rg;
+  vec2 wave=texture(noiseMap,mat2(39.,-26.,26.,39.)*waterUV-state.w*.0013).rg;
+  float ripple=(swell.r-.5)*.23+(wave.g-.5)*.12;
+  ripple*=1.-smoothstep(25.,120.,mapScale*R);
+  float fres=pow(clamp(1.-dot(n,v),0.,1.),4.);
+  vec3 ocean=mix(vec3(.019,.175,.307),vec3(.177,.638,.684),.54+ripple);
+  ocean+=vec3(.22,.29,.34)*fres;
+  float shoreDetail=world.x==0.?1.-smoothstep(26000.,106000.,distanceM):0.;
+  vec3 sand=mix(vec3(.84,.747,.562),vec3(.924,.854,.684),grain.r);
+  float matchLand=world.x==0.?fieldWeight(length(local.xy)):0.;
+  if(matchLand>0.&&land>.07){
+   vec4 matched=terrainMap(local.xy,log2(max(1.,mapScale*R/16.)));
+   hill=mix(hill,matched.rgb+(grain.r-.5)*.075,matchLand);
+  }
+  vec3 beach=mix(ocean,mix(sand,hill,smoothstep(.07,.32,land)),smoothstep(.002,.08,land));
+  vec3 canyon=mix(mix(ocean,hill,land),beach,shoreDetail);
   if(terrainSample.y>0.){
-   float high=smoothstep(285.,525.,terrainSample.x+52.*(grain.r-.5));
-   vec3 forest=mix(vec3(.235,.362,.183),vec3(.48,.525,.25),grain.r);
-   vec3 slope=mix(forest,vec3(.46,.44,.39),smoothstep(.08,.38,1.-norm.z));
-   slope=mix(slope,vec3(.83,.903,.97),high);
-   slope*=.72+.44*max(0.,dot(norm,sun));
-   canyon=mix(canyon,mix(ocean,slope,land),terrainSample.y);
+   // Same diffuse colours, coastline, forest, snow and slopes as the
+   // walkable surface. No second shoreline in the height transition.
+   vec2 xy=(survey.xy+local.xy)/16384.+vec2(64.5/128.);
+   vec3 material=textureLod(surfaceTint,xy,clamp(log2(max(1.,mapScale*R/128.)),0.,6.)).rgb;
+   float detail=(grain.r-.5)*.12*smoothstep(.16,.55,land);
+   float localStrength=mix(1.,.14,smoothstep(.08,.4,land));
+   // A narrow river can span less than one survey texel. Keep the
+   // high-resolution watercourse visible through the entire approach.
+   localStrength*=1.-smoothstep(.14,.35,canyon.b-canyon.r)*smoothstep(.25,.8,land);
+   canyon=mix(canyon,material+detail,terrainSample.y*localStrength);
+  }
+  // Filter the fraction of each cell occupied by a channel. Averaging
+  // a signed distance before applying a cutoff loses thin tributaries.
+  vec2 riverUV=(chartOrigin.xy+local.xy+vec2(6148.))/vec2(16384.,12288.);
+  if(matchLand>0.&&all(greaterThan(riverUV,vec2(0.)))&&all(lessThan(riverUV,vec2(1.)))){
+   float water=textureLod(channels,riverUV,log2(max(1.,mapScale*R/8.))).r;
+   // Keep subpixel channels discernible at reduced dynamic resolution.
+   // Remap partial coverage only. Zero remains zero on both banks.
+   water=mix(water,sqrt(water),smoothstep(14.,64.,mapScale*R));
+   canyon=mix(canyon,vec3(.055,.59,.67),matchLand*water);
   }
   // Integrate an exponential density profile. High empty space contributes
   // no extra fog just because the camera is a long way from the ground.
@@ -601,10 +694,15 @@ async function buildRenderer(gl){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','survey','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','survey','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'airDepth'),7)
   gl.uniform1i(gl.getUniformLocation(prog,'reliefPatch'),8)
+  gl.uniform1i(gl.getUniformLocation(prog,'surfaceTint'),9)
+  gl.uniform1i(gl.getUniformLocation(prog,'coastWorld'),10)
+  gl.uniform1i(gl.getUniformLocation(prog,'coastBasin'),11)
+  for(const [unit,key] of [[12,'islandChart'],[13,'uplands'],[14,'valleys'],[15,'channels']])
+   gl.uniform1i(gl.getUniformLocation(prog,key),unit)
   return {prog,loc}
  }
  const earth=program('earth'),stars=program('sky'),hull=program('hull'),life=program('life')
@@ -652,6 +750,45 @@ async function buildRenderer(gl){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
  gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16UI,128,128)
+ // Reuse the masks that were decoded for the surface at boot.
+ const coast=alpine.coast(),areas=await habitat.area()
+ for(const [unit,w,offset] of [[10,2048,0],[11,1536,2048*1024]]){
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  // Build the mip chain from measured land fractions. The unfiltered
+  // level retains the exact collision mask (including its thresholds).
+  gl.pixelStorei(gl.UNPACK_ROW_LENGTH,3584)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,w,1024,0,gl.RED,gl.UNSIGNED_BYTE,areas,unit===10?0:2048)
+  gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0)
+  gl.generateMipmap(gl.TEXTURE_2D)
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,w,1024,gl.RED,gl.UNSIGNED_BYTE,coast,offset)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+ }
+ gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,768,1024,0,gl.RED,gl.UNSIGNED_BYTE,alpine.islands())
+ for(const [unit,name] of [[13,'uplands'],[14,'valleys']]){
+  const data=await earthBoot.download(name+'.webp')
+  const bmp=await createImageBitmap(new Blob([data],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp)
+  bmp.close();gl.generateMipmap(gl.TEXTURE_2D)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+  await earthBoot.delay()
+ }
+ gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())
+ gl.generateMipmap(gl.TEXTURE_2D)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+ if(gl.getError()!==gl.NO_ERROR)throw Error('Terrain chart upload failed')
+ const tint=gl.createTexture()
+ gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,tint)
+ gl.texStorage2D(gl.TEXTURE_2D,8,gl.RGBA8,128,128)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
  let surveyId=-1
  const optical=gl.createTexture()
  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,optical)
@@ -707,11 +844,18 @@ async function buildRenderer(gl){
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE)
   const pose=hullPose(p,aspect)
   set(earth)
+  if(!p.body){
+   const [x,y]=alpine.local(p)
+   gl.uniform4f(earth.loc.chartOrigin,x,y,x%8192,y%8192)
+  }
   const patchData=typeof alpine!=='undefined'&&alpine.survey?alpine.survey(p):null
   if(patchData){
    if(surveyId!==patchData.id){
     gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,patch)
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,128,128,gl.RED_INTEGER,gl.UNSIGNED_SHORT,patchData.data)
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,tint)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,128,128,gl.RGBA,gl.UNSIGNED_BYTE,patchData.color)
+    gl.generateMipmap(gl.TEXTURE_2D)
     surveyId=patchData.id
    }
    gl.uniform4f(earth.loc.survey,patchData.dx,patchData.dy,patchData.weight,patchData.eye)

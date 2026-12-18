@@ -71,7 +71,9 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=41':'world.js?v=41')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=42':'world.js?v=42')
+ const coast=alpine.coast().slice(),islands=alpine.islands().slice()
+ worker.postMessage({coast,islands,rivers:habitat.waterways()},[coast.buffer,islands.buffer])
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -236,6 +238,7 @@ function plasma(p){
 }
 function flightView(){
  const p=baseView()
+ if(!p.body&&skyRules.calm&&skyRules.fair){p.weather=[0,0,0,0];p.fairClouds=true}
  if(p.body===0&&typeof weatherTime==='function')p.cloudTime=weatherTime(s)
  return typeof motionFx!=='undefined'?motionFx.camera(s,p):p
 }
@@ -476,6 +479,11 @@ function checkNotice(){
 }
 const decimal=new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}),integer=new Intl.NumberFormat('en-US',{maximumFractionDigits:0})
 function duration(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+function driveStatus(q){
+ if(q.boostTime)return 'BOOST'
+ if(q.hold)return 'POWERED HOLD · 0 RELEASE'
+ return q.brake&&q.v>.1?'BRAKING':''
+}
 function displays(){
  checkNotice()
  if(typeof skyTime!=='undefined'){
@@ -494,13 +502,14 @@ function displays(){
  document.body.classList.toggle('guiding',s.auto)
  $('autoText').textContent=s.landed?'Take off':s.launch?'Fly manually':s.auto?'Abort landing':s.body===0&&s.h<400?'Safe land in place':'Land on Earth'
  $('fast').hidden=!s.auto||s.h<=35
+ landingSpeed.update()
  $('fastText').textContent=s.fast?'Real time':'Fast-forward'
  const coord=(v,a,b)=>Math.abs(v/RAD).toFixed(3)+'°'+(v>=0?a:b)
  const site=coord(s.lat,'N','S')+'  '+coord(s.lon,'E','W')
  const speed=rate(s)>1?' · '+rate(s).toFixed(rate(s)<10?1:0)+'×':''
  const plan=s.landingPlan
- const phase=plan&&plan.t<plan.climb?'CLEARING OBSTACLE':plan&&plan.t<plan.climb+plan.travel?'PAD · '+Math.round(surfaceDelta(s,plan.toLat,plan.toLon)[2])+' m':s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?'ENTRY':'DESCENT'
- $('route').textContent=s.landed?'':s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?(solid(s.body)?'ORBIT · 8 DEORBIT':'ORBIT'):!s.auto&&s.free?(dot(s.vel,s.pos)>0?'COASTING ↑':'FREE FALL ↓')+'  ·  0 HOLD':s.auto?phase+'  '+duration(s.elapsed)+speed:s.hold?'POWERED HOLD · 0 RELEASE':s.brake?'BRAKING':s.v<.1?'':s.boostTime&&s.thrust>.7?'BOOST':''
+ const phase=plan&&plan.t<plan.climb?'CLEARING OBSTACLE':plan&&plan.t<plan.climb+plan.travel?'PAD · '+Math.round(surfaceDelta(s,plan.toLat,plan.toLon)[2])+' m':s.h<35?'GEAR DOWN':s.h<1500?'FINAL APPROACH':s.h<100000?(s.columnTarget?'LAND BELOW':'ENTRY'):'DESCENT'
+ $('route').textContent=s.landed?'':s.launch?(START-s.h<13000?'BRAKING · '+integer.format(Math.ceil(START-s.h))+' m TO ORBIT':s.h<12500?'CLIMB · '+integer.format(s.h)+' m':'TO ORBIT  ·  '+Math.floor(s.h/START*100)+'%'):s.coast?(solid(s.body)?'ORBIT · 8 DEORBIT':'ORBIT'):!s.auto&&s.free?(dot(s.vel,s.pos)>0?'COASTING ↑':'FREE FALL ↓')+'  ·  0 HOLD':s.auto?phase+'  '+duration(s.elapsed)+speed:driveStatus(s)
  if(s.free&&!s.landed&&!s.auto&&!s.launch&&!s.trip&&!s.homing&&!s.coast){
   const speed=dot(unit(s.pos),s.vel)
   $('route').textContent=(speed>0?'↑ ':'↓ ')+Math.abs(speed).toFixed(1)+' m/s  ·  '+localGravity(s.body,s.h).toFixed(2)+' m/s²  ·  '+(s.fallFast?Math.round(rate(s))+'×':s.h>20000?'8 Fast':'0 Hold')
@@ -767,6 +776,7 @@ function updateAudio(){
  wind.frequency.setTargetAtTime(300+1100*smooth(85000,0,s.h)+240*s.thrust,ac.currentTime,.25)
 }
 function menu(v,help=false){
+ if(v)landingSpeed.close()
  if(v&&document.pointerLockElement)document.exitPointerLock()
  if(typeof pacing!=='undefined')pacing.invalidate()
  if(typeof costScope!=='undefined')costScope.invalidate()
@@ -784,7 +794,7 @@ function manual(){
   notify('Manual flight')
  }
  if(s.launch&&s.departure)s.departure=null
- s.landingPlan=null;s.precision=false
+ s.landingPlan=null;s.precision=false;s.columnTarget=null
  s.fast=s.coast=s.auto=s.launch=false
 }
 function guidance(){
@@ -796,7 +806,7 @@ function guidance(){
   notify(pad.using?'Left stick to fly · Right stick to steer':'WASD to fly · Right-drag to steer')
  }else if(s.launch||s.auto)manual()
  else{
-  s.coast=false;s.riseTo=0;s.elapsed=0;s.auto=true;s.fast=false;keys={};drag=null
+  s.coast=false;s.riseTo=0;s.elapsed=0;s.auto=true;s.fast=false;s.fastCap=0;s.columnTarget=null;keys={};drag=null
   // Hand the descent controller a velocity it can arrest.
   if(s.v>30000){s.vel=mul(s.vel,30000/s.v);s.v=30000}
   s.precision=s.h<400
@@ -815,10 +825,92 @@ function orbitAssist(){
 function fastForward(){
  if(s.homing||s.landed||s.launch||s.h<=35||s.trip||!solid(s.body))return
  if(!s.auto)guidance()
- s.fast=!s.fast;displays()
+ s.fastCap=0;s.fast=!s.fast;displays()
  notify(s.fast?'Fast-forward · Slows near the surface':'Real time')
 }
 $('fast').onclick=fastForward
+const landingSpeed=(()=>{
+ const box=$('landingSpeed'),choices=Array.from($('rateChoices').children),rates=[1,2,4,8,0]
+ let cursor=0,timer=null,wasAuto=false,vertical=false
+ function available(){
+  return !s.walk&&!s.trip&&!s.landed&&!s.launch&&!s.homing&&s.h>35&&solid(s.body)&&
+   !(typeof helios!=='undefined'&&helios.active)
+ }
+ function close(){clearTimeout(timer);timer=null;box.hidden=true}
+ function show(){
+  const active=s.auto?rates.indexOf(s.fast?s.fastCap||0:1):-1
+  $('rateTitle').textContent=wasAuto?'Landing speed':'Start guided landing'
+  $('ratePath').hidden=s.body!==0||s.precision||!!s.landingPlan
+  $('ratePath').setAttribute('aria-checked',String(vertical))
+  $('ratePath').lastElementChild.textContent=vertical?'On':'Off'
+  $('rateHelp').textContent=pad.using?pad.legend('← → Speed   ↑ ↓ Path   A Apply'):'← → Speed   ↑ ↓ Path   Enter Apply'
+  choices.forEach((b,i)=>{
+   b.classList.toggle('cursor',i===cursor)
+   b.setAttribute('aria-pressed',String(i===active))
+  })
+ }
+ function open(){
+  if(!available()||paused||panel)return
+  if(document.pointerLockElement)document.exitPointerLock()
+  wasAuto=!!s.auto;vertical=!!(s.auto&&s.columnTarget)
+  cursor=wasAuto&&s.fast?rates.indexOf(s.fastCap||0):0
+  if(cursor<0)cursor=0
+  box.hidden=false;show()
+ }
+ function apply(i){
+  close()
+  if(!available()||paused||panel||!!s.auto!==wasAuto)return
+  if(!s.auto)guidance()
+  if(!s.auto)return
+  if(vertical&&!s.columnTarget)s.columnStart=s.time
+  if(!s.landingPlan&&!s.precision&&s.body===0)s.columnTarget=vertical?(s.columnTarget||unit(s.pos)):null
+  s.fastCap=rates[i];s.fast=rates[i]!==1
+  displays()
+  notify(s.fast?'Up to '+(s.fastCap||60)+'× · Slows near touchdown':'Landing · Real time')
+ }
+ function key(k){
+  if(box.hidden){
+   if(k!=='ArrowRight'||!available())return false
+   // A tap never cancels guidance. Holding keeps the existing steering.
+   timer=setTimeout(()=>{
+    timer=null
+    if(paused||panel||!available())return
+    keys.ArrowRight=true;keys.ArrowRightStart=performance.now();flightKey('ArrowRight')
+   },180)
+   return true
+  }
+  if(k==='Escape'){close();return true}
+  if(k==='Enter'||k==='NumpadEnter'){apply(cursor);return true}
+  if((k==='ArrowUp'||k==='ArrowDown')&&!$('ratePath').hidden){
+   vertical=!vertical;show();return true
+  }
+  if(k.startsWith('Arrow')){
+   cursor=(cursor+rates.length+(['ArrowDown','ArrowLeft'].includes(k)?-1:1))%rates.length
+   show();return true
+  }
+  close();return false
+ }
+ function padInput(edge){
+  if(box.hidden){
+   if(!edge[15]||!available())return false
+   open();return true
+  }
+  if(edge[0])apply(cursor)
+  else if(edge[1])close()
+  else if(edge[12]||edge[13])key('ArrowDown')
+  else if(edge[15])key('ArrowRight')
+  else if(edge[13]||edge[14])key('ArrowLeft')
+  else if(edge.some(Boolean)){close();return false}
+  else return false
+  return true
+ }
+ $('rateClose').onclick=close
+ $('ratePath').onclick=()=>key('ArrowUp')
+ choices.forEach((b,i)=>b.onclick=()=>apply(i))
+ return {available,open,close,key,padInput,
+  update(){if(!box.hidden&&(!available()||paused||panel||wasAuto!==!!s.auto))close()},
+  release(){if(timer===null)return false;close();open();return true}}
+})()
 async function full(){
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
@@ -855,7 +947,7 @@ function setForecast(index){
 }
 $('padWeather').onclick=$('weather').onclick=changeWeather
 $('climb').onclick=orbitAssist
-const handlers={Digit8:()=>{
+const handlers={LandingSpeed:()=>landingSpeed.open(),Digit8:()=>{
  if(s.walk||s.landed||s.trip||s.auto||s.homing||s.launch||!solid(s.body))return
  if(s.coast){
   const pitch=view(s).pitch
@@ -872,6 +964,7 @@ window.onkeydown=e=>{
  if(['petName','speciesSearch','spawnSearch'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code
+ if(!paused&&!panel&&!forge.enabled&&landingSpeed.key(k)){e.preventDefault();return}
  if(!paused&&k==='F2'&&e.shiftKey){e.preventDefault();handlers.Beacon();return}
  if(!paused&&!panel&&['Equal','Minus','NumpadAdd','NumpadSubtract','Backslash'].includes(k)&&!(forge.enabled&&['Equal','Minus'].includes(k))){
   lensZoom(k==='Backslash'?0:k==='Minus'||k==='NumpadSubtract'?1:-1)
@@ -900,6 +993,7 @@ window.onkeydown=e=>{
  }
 }
 window.onkeyup=e=>{
+ if(e.code==='ArrowRight'&&landingSpeed.release())return
  const k=e.code,start=keys[k+'Start']
  if(keys[k]&&start>=lastTime&&s.walk&&!paused&&!panel&&!footTap&&/^(Key[WASD]|Arrow.*)$/.test(k)){
   // A complete tap between display frames still earns a simulation step.
@@ -910,7 +1004,7 @@ window.onkeyup=e=>{
  }
  keys[k]=false
 }
-window.onblur=()=>{keys={};drag=null;joyX=joyY=0;releaseSteering()}
+window.onblur=()=>{landingSpeed.close();keys={};drag=null;joyX=joyY=0;releaseSteering()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused){if(typeof helios!=='undefined'&&helios.active)helios.close();menu(true)}})
 canvas.oncontextmenu=e=>{if(!s.walk)e.preventDefault()}
 function lensZoom(step){

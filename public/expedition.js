@@ -282,6 +282,7 @@ const journal=(()=>{
 })()
 $('speciesSearch').oninput=()=>{category='All';journal()}
 function openPanel(next){
+ if(next&&typeof landingSpeed!=='undefined')landingSpeed.close()
  if(typeof companions!=='undefined')companions.arm(false)
  if(next)forge.close()
  if(document.pointerLockElement)document.exitPointerLock()

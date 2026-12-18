@@ -59,3 +59,21 @@ for(let [x,y] of [[1015241.2976651463, 838076.2535523566], [1258795.2621632991, 
  }
 }
 console.log('All four v20 steep terrain aborts diverted and landed safely')
+const chart=execFileSync('python3',['-c',`from PIL import Image
+import sys
+sys.stdout.buffer.write(Image.open('public/islands.png').convert('L').tobytes())`])
+new Uint8Array(m.memory.buffer,m.islands(),chart.length).set(chart)
+const start=[44.39502*Math.PI/180,14.794434*Math.PI/180]
+for(const cap of [1,2,4,8,0]){
+ reset();setGeo(s,...start,.15,9100)
+ s.landed=false;s.auto=true;s.precision=false;s.fast=cap!==1;s.fastCap=cap
+ s.columnStart=s.time;s.columnTarget=s.pos.map(v=>v/(6371000+9100))
+ s.vel=s.nose.map(v=>v*300);s.v=300
+ const [x,y]=local(s)
+ assert(m.soilAt(x,y)>.99&&m.terrainLevel(x,y)>.2)
+ for(let n=0;n<6000&&!s.landed&&s.auto;n++)fly(s,1/30,{})
+ const [u,v]=local(s)
+ assert(s.landed&&forge.landingClear(s)&&m.soilAt(u,v)>.3,JSON.stringify([s.notice,s.h,u-x,v-y]))
+ assert(Math.hypot(u-x,v-y)<500)
+ console.log('Island from 9100 m, cap',cap||'Max','safe touchdown offset',Math.hypot(u-x,v-y).toFixed(2),'m')
+}

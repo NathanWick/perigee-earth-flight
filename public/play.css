@@ -183,3 +183,18 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 #palmAction[hidden]{display:none!important}
 #hud:has(#hunt[hidden]) #palmAction{bottom:143px}
 @media(max-width:720px){#palmAction{bottom:266px;font-size:12px}#hud:has(#hunt[hidden]) #palmAction{bottom:178px}}
+
+#hud #landingSpeed{pointer-events:auto;position:absolute;left:50%;top:clamp(82px,17vh,175px);transform:translateX(-50%);width:min(342px,94vw);padding:10px 14px 14px;box-sizing:border-box;border:1px solid #b5ddff45;border-radius:17px;background:#071927f7;color:#edfaff;box-shadow:0 12px 36px #00192d42;z-index:20}
+#landingSpeed>div{display:flex;align-items:center;justify-content:space-between;gap:6px;font:16px Space}
+#landingSpeed #rateClose{background:transparent;border:0;padding:2px 7px;font:21px Space;color:#b3cad6}
+#landingSpeed #rateChoices{margin:9px 0 12px}
+#rateChoices button{font:15px Mono;padding:10px 0;border-radius:9px;background:#142f41;border:1px solid #b3eaff33;flex:1;justify-content:center}
+#rateChoices button[aria-pressed=true]{border-color:#8aefff}
+#rateChoices button.cursor,#rateChoices button:hover{background:#95eaff;color:#042335}
+#landingSpeed small{display:block;text-align:center;font:12px Mono;color:#afcddb;white-space:pre}
+#skySwitches #fairClouds{grid-column:1/-1}
+@media(max-height:500px){#hud #landingSpeed{top:48px}}
+
+#landingSpeed #ratePath{display:flex;justify-content:space-between;width:100%;margin:0 0 12px;border-radius:9px;padding:8px 11px;font:14px Space}
+#landingSpeed #ratePath b{color:#b0c2d4;font:12px Mono}
+#landingSpeed #ratePath[aria-checked=true] b{color:#7dffde}

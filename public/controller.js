@@ -90,6 +90,7 @@ const pad=(()=>{
    if(!action)trigger=0
   }else{
    trigger=0
+   if(typeof landingSpeed!=='undefined'&&landingSpeed.padInput(pressed))return
    if(pressed[15]){openPanel('party');return}
    if(pressed[3]&&s.walk&&typeof giants!=='undefined'&&giants.interact('KeyE'))return
    if(pressed[3]&&s.walk&&typeof trail!=='undefined'&&trail.key('KeyF'))return
@@ -97,8 +98,11 @@ const pad=(()=>{
    if(s.walk){
     if(pressed[0]&&!companions.armed)leap()
     if(pressed[12]){openPanel('reserves');return}
-    if(typeof trail!=='undefined'&&pressed[4]&&btn[5]){trail.select(trail.rifle?0:4);return}
-    if(pressed[4]){openPanel('guideBook');return}
+    if(pressed[4]||pressed[5]){
+     if(btn[4]&&btn[5]||s.body!==0||typeof trail==='undefined')openPanel('guideBook')
+     else trail.cycle(pressed[4]?-1:1)
+     if(panel)return
+    }
     if(s.body===0){
      if(typeof fieldcraft!=='undefined'&&!companions.armed){
       if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))return
@@ -143,7 +147,7 @@ const pad=(()=>{
    if((s.auto||s.launch||s.coast)&&(drive||lift||look||pitch))manual()
    if(s.landed&&drive)flightKey('KeyW')
   }
-  return {x,y,look,pitch,lift,boost:btn[10]||(!forge.enabled&&btn[5])}
+  return {x,y,look,pitch,lift,boost:btn[10]||(!s.walk&&!forge.enabled&&btn[5])}
  }
  function navigate(now,pressed,btn,x,y,scroll){
   const quest=paused&&$('ranger')?.open
@@ -193,9 +197,9 @@ const pad=(()=>{
  function display(){
   if(!active)return
   const desc=panel==='bonds'?'D-pad  Choose herd     A  Select     B  Back':panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
-   s.walk&&s.wings?'A  Up    B  Down    RB  Boost    A twice  Land':s.walk?'A  Jump    RB  Sprint    X  Adopt    Y  Ship    ←  Herd    R3  Call    Start  Menu':
+   s.walk&&s.wings?'A  Up    B  Down    L3  Boost    LB / RB  Item    A twice  Land':s.walk?'LB / RB  Item    A  Jump    L3  Sprint    X  Adopt    Y  Ship    R3  Call':
    s.trip?'Start  Menu':s.landed?'RT  Lift off     Y  Exit     ↑  Orbit     View  Atlas':
-   'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     Start  Menu'
+   'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     →  Landing speed'
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
   $('padHints').hidden=paused||forge.enabled
  }

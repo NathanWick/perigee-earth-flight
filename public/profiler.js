@@ -101,8 +101,9 @@ const costScope=(()=>{
   const route=[alpha<1?'Globe '+backend+' '+Math.round(100*(1-alpha))+'%':'',alpha>0?'Surface '+local+' '+Math.round(100*alpha)+'%':''].filter(Boolean).join(' · ')
   const m=h=>h>=10000?(h/1000).toFixed(1)+' km':Math.round(h)+' m'
   const older=alpha<1&&orbitalH!=null&&Math.abs(orbitalH-p.h)>1?' · map '+classify(orbitalH)[0]+' '+m(orbitalH):''
-  const weather=p.weather[0]<-.95?'Weather off':'Cloud layers on'
-  trace.innerHTML='<strong>'+code+'</strong> '+title+' · '+m(p.h)+' eye<br>'+route+'<br>'+weather+older+'<br><small>Recent  '+history.join(' → ')+'</small>'
+  const position=Number.isFinite(p.lat+p.lon)?(p.lat/RAD).toFixed(5)+'°  '+(p.lon/RAD).toFixed(5)+'°':''
+  const weather=p.fairClouds?'Weather off · Clouds on':p.weather[0]<-.95?'Weather off':'Cloud layers on'
+  trace.innerHTML='<strong>'+code+'</strong> '+title+' · '+m(p.h)+' eye<br>'+route+'<br>'+weather+older+'<br>'+position+'<br><small>Recent  '+history.join(' → ')+'</small>'
  }
  function bounds(name,verts,a,b,w,h,config){
   const r=rows.get(name)

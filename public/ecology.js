@@ -4,7 +4,7 @@ const habitat=(()=>{
  const layer=document.createElement('canvas'),g=layer.getContext('2d')
  const random=x=>{x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return ((x^(x>>>16))>>>0)/4294967296}
  const variant=(i,j)=>Math.imul(5699,i)^Math.imul(3797,j)
- let pine,ridge,land,region,loaded=false,anchor=null,lastFrame=null
+ let pine,ridge,land,region,islands,waterways,loaded=false,anchor=null,lastFrame=null
  const read=async url=>{
   let im=new Image();im.src=url;await im.decode()
   if(url==='pines.webp')return im
@@ -15,8 +15,8 @@ const habitat=(()=>{
   c.width=c.height=1
   return result
  }
- const load=Promise.all(['earth-land.png','basin-land.png'].map(read)).then(arr=>{
-  ;[land,region]=arr
+ const load=Promise.all(['earth-land.png','basin-land.png','islands.png','waterways.png'].map(read)).then(arr=>{
+  ;[land,region,islands,waterways]=arr
  }).catch(e=>console.warn('Coast unavailable',e))
  let extra
  function background(){
@@ -179,7 +179,7 @@ const habitat=(()=>{
   out.set(land);out.set(region,2048*1024)
   return true
  }
- return {draw,load,background,copyCoast,valley:()=>false}
+ return {draw,load,background,copyCoast,area:()=>read('coast-area.png'),waterways:()=>waterways,islands:()=>islands,valley:()=>false}
 })()
 // Local side-on rig measured in metres. Gait, ears, head and antlers share
 // the neck pivot so that grazing and alert poses use the same skeleton.

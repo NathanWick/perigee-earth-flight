@@ -233,12 +233,11 @@ void hands(){
   bool axe=params[248]!=2;
   float ready=axe?1.01f:.88f,contact=axe?.58f:.315f;
   float a=ready+(1.68f-ready)*wind+(contact-ready)*drive-(contact+.32f)*follow;
-  // Perspective converges toward the center. A neutral grip has to
-  // follow the grip ray so the blade doesn't appear to point left.
-  float restSide=(.45f*cos1(a)+.045f)*mn(.96f,aspect);
+  // Turn the right-hand axe inward at rest. Keep the strike on target.
+  float restSide=(.45f*cos1(a)+(axe?-.071f:.045f))*mn(.96f,aspect);
   float hitSide=-.20f*mn(.96f,aspect);
   axis=norm(up*sin1(a)+front*cos1(a)+right*(restSide+(hitSide-restSide)*drive));
-  V bit=front*sin1(a)-up*cos1(a)+right*((axe?.95f:.22f)*(1-drive)+.055f*drive);
+  V bit=front*sin1(a)-up*cos1(a)+right*((axe?-.19f:.22f)*(1-drive)+.055f*drive);
   edge=norm(bit-axis*dot(axis,bit));
  };
  if(params[248]==5&&params[254]){modelTail={};return;}

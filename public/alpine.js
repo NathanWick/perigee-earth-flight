@@ -71,28 +71,31 @@ const alpine=(()=>{
  function survey(p){
   if(!m||p.body||p.h>22000){current=pending=null;confidence=0;return null}
   const [x,y]=local(p),revision=m.worldRevision()
+  const sun=p.sun||[-.62,-.55,.56],bare=+(typeof festive!=='undefined'&&!festive)
   const outside=q=>!q||Math.max(Math.abs(x-q.x),Math.abs(y-q.y))>2060
-  if(outside(current)||current.rev!==revision){
+  const relight=q=>q.bare!==bare||Math.abs(q.sun[2]-sun[2])>.08||Math.abs(q.sun[0]-sun[0])>.13||Math.abs(q.sun[1]-sun[1])>.13
+  if(pending||outside(current)||current.rev!==revision||relight(current)){
    if(!pending||Math.max(Math.abs(x-pending.x),Math.abs(y-pending.y))>4500){
     pending={x:Math.round(x/2048)*2048,y:Math.round(y/2048)*2048,rev:revision,
-     data:new Uint16Array(128*128),row:0,serial:++serial}
+     row:0,serial:++serial,bare,sun:sun.slice()}
    }
+   // Bake the material and the height of each sample in one WASM call.
+   // Publish a complete tile at once. Keep storage stable during the bake.
    const q=pending,end=Math.min(128,q.row+8)
-   for(;q.row<end;q.row++){
-    const north=q.y+(q.row-64)*128
-    for(let i=0;i<128;i++){
-     const z=m.terrainLevel(q.x+(i-64)*128,north)
-     q.data[q.row*128+i]=Math.max(0,Math.min(65535,Math.round((z+2048)*8)))
-    }
+   m.approachRows(q.row,end,q.x,q.y,...q.sun,q.bare,128)
+   q.row=end
+   if(end===128){
+    q.data=new Uint16Array(m.memory.buffer,m.approachHeights(),16384).slice()
+    q.color=new Uint8Array(m.memory.buffer,m.approachColors(),65536).slice()
+    current=q;pending=null
    }
-   if(end===128){current=q;pending=null}
   }
   if(!current)return null
   const dx=x-current.x,dy=y-current.y
   if(Math.max(Math.abs(dx),Math.abs(dy))>7900){confidence=0;return null}
   confidence=Math.min(1,confidence+.055)
   const weight=smooth(16800,3800,p.h)*smooth(7600,3100,Math.max(Math.abs(dx),Math.abs(dy)))*smooth(0,1,confidence)
-  return {dx,dy,data:current.data,id:current.serial,weight,eye:height(p)}
+  return {dx,dy,data:current.data,color:current.color,id:current.serial,weight,eye:height(p)}
  }
  // Inflate the landscape by the span of the hull, with a gradual
  // approach to slopes. Buildings are handled separately as breakable voxels.
@@ -187,7 +190,7 @@ const alpine=(()=>{
    uniform vec3 held;
    uniform vec4 hearth[4];
    uniform int fireCount;
-   uniform highp sampler2D grass,rock,shadow,cuts;
+   uniform highp sampler2D grass,rock,shadow,cuts,channels;
    out vec4 outColor;
    void main(){
     vec3 col=paint;
@@ -230,6 +233,15 @@ const alpine=(()=>{
      float blade=dot(fibre-vec3(.43,.45,.23),vec3(.35,.34,.1));
      col*=1.+closeUp*(clamp(.43*(tuft.g-.45)+blade+.27*(grit-.45),-.28,.29)
              +vec3(.12,-.09,-.18)*(tuft.r-tuft.b-.2));
+     // Far triangles may span a whole stream. Recover its coverage
+     // until the native animated water can resolve both banks.
+     float width=max(length(dFdx(delta.xy)),length(dFdy(delta.xy)));
+     vec2 chart=(world.xy+vec2(6148.))/vec2(16384.,12288.);
+     if(dist>300.&&all(greaterThan(chart,vec2(.0)))&&all(lessThan(chart,vec2(1.)))){
+      float water=textureLod(channels,chart,log2(max(1.,width/8.))).r;
+      water=mix(water,sqrt(water),smoothstep(14.,64.,width));
+      col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water*smoothstep(300.,1100.,dist));
+     }
      }
      vec2 bias=vec2(0.);
      if(terrain==2){
@@ -406,6 +418,11 @@ const alpine=(()=>{
    return data
   }
   texture(0,'grass',1024,m.grass());texture(1,'rock',2048,m.rock())
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())
+  gl.generateMipmap(gl.TEXTURE_2D)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+  gl.uniform1i(loc('channels'),4)
   const depths=texture(2,'shadow',512,m.shadows(),true)
   const cut=texture(3,'cuts',512,m.maskData(),true),origin=loc('shadowOrigin')
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
@@ -661,7 +678,7 @@ const alpine=(()=>{
   return [config[120],config[121]]
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
-  survey,gradient,wildlifeStats:()=>config?.slice(220,235),
+  survey,islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   get indoors(){return indoors},get severe(){return severe},height,local,shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

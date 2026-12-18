@@ -1,4 +1,4 @@
-importScripts('physics.js?v=40','universe.js?v=39')
+importScripts('physics.js?v=42','universe.js?v=42')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -9,7 +9,7 @@ async function texture(name){
  const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
  let dataBlob
  try{
-  const r=await fetch((compact?'compact/':'')+name+'.webp',{signal:controller.signal})
+  const r=await fetch((compact&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp',{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
@@ -40,6 +40,7 @@ function filterFronts(){
 
 const shard=self.location.search.startsWith('?terrain')
 async function init(){
+ ;[uplands,valleys]=await Promise.all([texture('uplands'),texture('valleys')])
  if(compact){
   // No copies of relief or land data in additional workers.
   for(const name of ['basin','earth','range','relief','galaxy','vapor']){
@@ -58,13 +59,10 @@ async function init(){
  filterFronts()
  // Give helpers only the land mask and relief textures.
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
-  let shared=new Uint8Array(6144*(4096+3072))
-  for(let i=0;i<zone.length;i++)shared[i]=zone[i]>>8
-  for(let i=0;i<globe.length;i++)shared[i+zone.length]=globe[i]>>8
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=41')
-    child.postMessage({shared,stone,range,vapor})
+    let child=new Worker('world.js?terrain&v=42')
+    child.postMessage({coast:coastData,islands,rivers,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
    }catch(e){break}
@@ -82,21 +80,46 @@ function sample(data,x,y){
  let j=x|0,k=y|0,i=j+k*mapWidth,m=x-j
  return blend(blend(data[i],data[i+1],m),blend(data[i+mapWidth],data[i+mapWidth+1],m),y-k)
 }
-let mask
-function sampleMask(x,y,offset){
- let j=x|0,k=y|0,i=j+k*6144+offset,m=x-j
- return mix(mix(mask[i],mask[i+1],m),mix(mask[i+6144],mask[i+6145],m),y-k)|0
+// Same texel centres, separate regional chart, and sparse high-resolution
+// islands as the surface engine. This replaces the 44 MB helper mask.
+let coastData,islands,uplands,valleys,rivers
+function coverage(lon,lat){
+ if(planet)return 1
+ if(!coastData)return smooth(91,142,map(lon,lat)>>8&255)
+ let u=lon/360+.5,v=Math.min(.999999,Math.max(.000001,.5-lat/180))
+ u-=Math.floor(u)
+ const a=4*(u-148/360),b=3*(v-.1),basin=a>.001&&a<.999&&b>.001&&b<.999
+ if(basin){u=a;v=b}
+ const w=basin?1536:2048,x=u*w-.5,y=Math.max(0,Math.min(1022.999,v*1024-.5))
+ const lo=Math.floor(x),l=lo<0?w-1:lo,r=l===w-1?0:l+1,top=Math.floor(y),k=(basin?2097152:0)+top*w
+ const data=coastData
+ let value=mix(mix(data[k+l],data[k+r],x-lo),mix(data[k+l+w],data[k+r+w],x-lo),y-top)
+ if(value<181&&islands){
+  const cx=u*6144,cy=v*(basin?4096:3072),i=Math.floor(cx/16),j=Math.floor(cy/16)
+  const addr=(j+(basin?192:0))*768+i*2,index=islands[addr]+islands[addr+1]*256-1
+  if(index>=0){
+   const fx=cx+.5-i*16,fy=cy+.5-j*16
+   const idx=(448+18*Math.floor(index/42)+Math.floor(fy))*768+18*(index%42)+Math.floor(fx)
+   value=Math.max(value,mix(mix(islands[idx],islands[idx+1],fx%1),mix(islands[idx+768],islands[idx+769],fx%1),fy%1))
+  }
+ }
+ return smooth(80,181,value)
+}
+// Return elevation in the top byte and material in the low three bytes.
+function terrainField(x,y){
+ const region=x>=-6080&&x<10176&&Math.abs(y)<6080
+ const field=region?valleys:uplands
+ const a=(x+(region?6144:0))/16,b=(y+(region?6144:0))/16
+ const i=Math.floor(a),j=Math.floor(b),k=region?i:i&511,l=region?k+1:(k+1)&511
+ const top=region?1024*j:(j&511)*512,bot=region?top+1024:(top+512)&262143
+ const A=field[top+k],B=field[top+l],C=field[bot+k],D=field[bot+l],u=a-i,v=b-j
+ const z=mix(mix(A>>>24,B>>>24,u),mix(C>>>24,D>>>24,u),v)
+ return blend(blend(A,B,u),blend(C,D,u),v)|(Math.round(z)<<24)
 }
 function map(lon,lat){
  if(planet)return 255<<8
  if(lon>180)lon-=360;if(lon< -180)lon+=360
  let q=Math.min(lon+32,58-lon,72-lat,lat-12)
- if(mask){
-   let z=q>0?sampleMask((lon+32)*(6143/90),(72-lat)*(4095/60),0):0
-   if(q>=3)return z<<8
-   let a=sampleMask((lon+180)*(6143/360),(90-lat)*(3071/180),6144*4096)
-   return (q<=0?a:mix(a,z,q/3))<<8
- }
  let z=q>0?sample(zone,(lon+32)*(6143/90),(72-lat)*(4095/60)):0
  if(q>=3)return z
  let a=sample(globe,(lon+180)*(6143/360),(90-lat)*(3071/180))
@@ -128,9 +151,13 @@ function local(p,weight,left=0,right=W){
  function elevation(x,y,land){
   return land*(ridge(x*.0125,y*.0125)*3.706+rock(x*.45,y*.45)*.02745+rock(x*5,y*5)*.0015)
  }
- let base=map(lon,lat),coast=smooth(91,142,base>>8&255)
+ let coast=coverage(lon,lat)
+ const ox=(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),oy=(p.lat-HOME_LAT)*R
+ const matchEye=!planet&&valleys?smooth(41500,12500,h):0
  const patch=p.survey,weightLocal=patch?.weight||0,valleyMix=planet?0:smooth(5900,1450,h)
- let eye=(weightLocal?mix(elevation(X,Y,coast),patch.eye,weightLocal):elevation(X,Y,coast))+h
+ let eye=elevation(X,Y,coast)
+ if(matchEye)eye=mix(eye,((terrainField(ox,oy)>>>24)-32)*5*coast,matchEye)
+ eye=(weightLocal?mix(eye,patch.eye,weightLocal):eye)+h
  function surveyed(e,n){
   const x=(patch.dx+e)/128+64,y=(patch.dy+n)/128+64
   const i=Math.floor(x),j=Math.floor(y),k=i+128*j,a=patch.data
@@ -161,18 +188,24 @@ function local(p,weight,left=0,right=W){
    let lateral=rx*(d*ca+lastH*sa)
    let q=(d*d+lateral*lateral)/(2*R)
    let x=X+(d*dx+rx2*lastH)*sc,y=Y+d*dy+ry2*lastH
-   if(d>45 && (n%5===0 || ls<1&&ls>0))ls=smooth(91,142,(map(x/(RAD*R)-180,y/(RAD*R)-90)>>8)&255)
+   const east=(x-X)/sc,north=y-Y,dist=Math.sqrt(east*east+north*north)
+   if(n%4===0||dist<12000||ls>0&&ls<1){
+    const t=smooth(10000,43000,dist)*smooth(76000,20000,h)+smooth(20000,76000,h)
+    ls=coverage(lon+east*mix(1/.666480425,sc,t)/(R*RAD),lat+north/(R*RAD))
+   }
    // Filter each frequency by screen footprint, including straight down.
    const metres=nz*mpp
    let near=sat(1-d*.0004)*smooth(.65,.17,metres),mid=sat(1-d*.000075)*smooth(7,1.8,metres)
    let u=ls>0&&mid>0?rock(x*.45,y*.45):120,v=ls>0&&near>0?rock(x*5,y*5):120
    let height=eye+q
    if(ls>0)height-=ls*(ridge(x*.0125,y*.0125)*3.706+mix(120,u,mid)*.02745+mix(120,v,near)*.0015)
+   const match=ls>0?matchEye*smooth(17700,6900,dist):0
+   const field=match?terrainField(ox+east,oy+north):0
+   if(match)height=mix(height,eye+q-((field>>>24)-32)*5*ls,match)
    let approach=0,relief=0
-   if(weightLocal&&d<4930){
-    const e=(x-X)/sc,north=y-Y
-    approach=weightLocal*smooth(4930,2200,Math.sqrt(e*e+north*north))
-    if(approach){relief=surveyed(e,north);height=mix(height,eye+q-relief,approach)}
+   if(weightLocal&&d<5580){
+    approach=weightLocal*smooth(5580,3600,dist)
+    if(approach){relief=surveyed(east,north);height=mix(height,eye+q-relief,approach*.11)}
    }
    if(d<112&&h<106)height=mix(h+q,height,Math.max(smooth(25,106,h),smooth(34,112,d)))
    lastH=lastH*.52+height*.48
@@ -199,15 +232,32 @@ function local(p,weight,left=0,right=W){
     let G1=(98+mountain*38+small+high*86)*bright
     let B1=(59+mountain*70+small+high*108)*bright
     let r=R1,g=G1,b=B1
-    if(ls<1){let wave=rock(x*.56+p.time*.84,y*2.2+p.time*2)
-    let spec=(wave-127)*.14+(rock(x*7-p.time*4,y*16+p.time*7)-128)*.17*fine
-    let glow=Math.max(0,spec-14)*5*(.52+.48*Math.sin(.00013*y))+13*mark
-    r=mix(14+spec+glow,R1,ls);g=mix(74+spec+glow+17*ls,G1,ls);b=mix(115+spec+glow,B1,ls)}
-    if(approach){
-     const snow=smooth(285,525,relief)
-     r=mix(r,78+135*snow+small*.5,approach)
-     g=mix(g,107+126*snow+small*.5,approach)
-     b=mix(b,58+184*snow+small*.5,approach)
+    if(match){
+     r=mix(r,field&255,match);g=mix(g,field>>8&255,match);b=mix(b,field>>16&255,match)
+    }
+    if(ls<1){
+     const spec=(rock(x*.002+p.time*.03,y*.003+p.time*.04)-127)*.09*smooth(110,22,metres)
+     const t=smooth(.002,.08,ls),dry=smooth(.07,.32,ls)
+     r=mix(26+spec,mix(228,r,dry),t)
+     g=mix(109+spec,mix(206,g,dry),t)
+     b=mix(131+spec,mix(155,b,dry),t)
+    }
+    if(approach&&patch.color){
+     const ex=(patch.dx+east)/128+64,ny=(patch.dy+north)/128+64
+     const i=Math.floor(ex),j=Math.floor(ny),k=(i+j*128)*4,c=patch.color
+     if(i>=0&&i<127&&j>=0&&j<127){
+      const tint=t=>mix(mix(c[k+t],c[k+t+4],ex-i),mix(c[k+512+t],c[k+516+t],ex-i),ny-j)
+      const q=approach*(1-.86*smooth(.08,.4,ls))
+      r=mix(r,tint(0),q);g=mix(g,tint(1),q);b=mix(b,tint(2),q)
+     }
+    }
+    if(match&&rivers){
+     const cx=(ox+east+6144)/8,cy=(oy+north+6144)/8
+     if(cx>=0&&cy>=0&&cx<2047&&cy<1535){
+      const idx=Math.floor(cx)+Math.floor(cy)*2048
+      const water=match*mix(mix(rivers[idx],rivers[idx+1],cx%1),mix(rivers[idx+2048],rivers[idx+2049],cx%1),cy%1)/255
+      r=mix(r,19,water);g=mix(g,143,water);b=mix(b,160,water)
+     }
     }
     if(d<84000){
      const cloud=(vaporAt(x*.016-wX,y*.016-wY)&255)/255+p.weather[0]
@@ -374,6 +424,7 @@ function orbit(p){
    const dcx=(cu-cx)*inv,dcy=(cw-cyGeo)*inv
    for(let j=y;j<yy && j<bottom;j++,px+=du,py+=dw,pm+=dm,pt+=dt,cx+=dcx,cyGeo+=dcy){
     let tex=map(px,py),c=(tex&255)/255,land=(tex>>8)&255,city=(tex>>16)&255
+    if(orbital&&coastData)land=55+coverage(px,py)*155
     let coast=sat((land-92)*.025),ct=coast*(land-92)*.006
     let light=Math.max(0,city-9)*(1-.83*c)*(1-.86*low)
     let haze=1/(1+pm*pm*14),hot=sunStrength*haze
@@ -587,7 +638,12 @@ async function draw(p){
  postMessage({img,p},[img])
 }
 onmessage=e=>{
- if(e.data.shared){vapor=e.data.vapor;mask=e.data.shared;stone=e.data.stone;range=e.data.range;return}
+ if(e.data.coast){
+  coastData=e.data.coast;islands=e.data.islands;rivers=e.data.rivers
+  if(shard)({vapor,stone,range,uplands,valleys}=e.data)
+  else for(const child of pool)child.postMessage({...e.data,stone,range,vapor,uplands,valleys})
+  return
+ }
  draw(e.data).catch(e=>postMessage({error:e.message}))
 }
 

@@ -9,10 +9,10 @@
 <link rel="stylesheet" href="./app.css?v=23">
 <link rel="stylesheet" href="./camp.css?v=30">
 <link rel="stylesheet" href="./fieldguide.css?v=21">
-<link rel="stylesheet" href="./play.css?v=38">
+<link rel="stylesheet" href="./play.css?v=42">
 <link rel="stylesheet" href="./sanctuary.css?v=34">
 <link rel="stylesheet" href="./gallery.css?v=37"><link rel="stylesheet" href="./fortress.css?v=37">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=41">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=42">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -65,6 +65,14 @@
 </section>
 <div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="wingDown" hidden>Down</button><button id="jump">Jump</button></div>
 <div class="hints" id="flightHints"><div><kbd>WASD</kbd>Fly</div><div>Right-drag to steer</div><div><kbd>Space</kbd>Up</div><div><kbd>X</kbd>Down</div><div><kbd>Shift</kbd>Boost</div><div><kbd>V</kbd>View</div></div>
+<section id="landingSpeed" hidden aria-label="Landing speed">
+ <div><b id="rateTitle">Landing speed</b><button id="rateClose" aria-label="Close landing speed">×</button></div>
+ <div id="rateChoices" role="group" aria-label="Speed limit">
+  <button>1×</button><button>2×</button><button>4×</button><button>8×</button><button>Max</button>
+ </div>
+ <button id="ratePath" role="switch" aria-checked="false"><span>Land directly below</span><b>Off</b></button>
+ <small id="rateHelp"></small>
+</section>
 <div id="padHints" hidden></div>
 <div id="footHints" class="hints"><div id="lookHint">Click to look</div><div><kbd>WASD</kbd>Move</div><div><kbd>Shift</kbd>Super sprint</div><div><kbd>Space</kbd><span id="jumpTip">Jump</span></div><div><kbd>0</kbd><span id="flightTip">Fly</span></div><div><kbd>L</kbd> + click Adopt</div><div><kbd>Q</kbd>Field guide</div></div>
 <div id="touch"><button id="boost">Boost</button><button id="descend">Down</button><button id="ascend">Up</button></div>
@@ -156,7 +164,7 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./boot.js?v=41" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./boot.js?v=42" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -164,6 +172,7 @@
  <div id="skySwitches">
   <button id="alwaysDay" role="switch" aria-checked="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Always day<i></i></button>
   <button id="noWeather" role="switch" aria-checked="false"><svg viewBox="0 0 24 24"><path d="M5 17a4 4 0 011-8 6 6 0 0111 0 4 4 0 011 8H5zM4 21 20 3"/></svg>Weather off<i></i></button>
+  <button hidden id="fairClouds" role="switch" aria-checked="true" title="Local display only">Show clouds without storms<i></i></button>
  </div>
  <p id="ruleStatus" aria-live="polite"></p>
  <div id="galleryLinks">
@@ -187,6 +196,7 @@
  <button data-foot data-act="goZoo">Pinecrest Zoo</button>
  <button id="padTravel">Fast travel<kbd>U</kbd></button>
  <button data-foot data-key="Digit6">Reach tail<kbd>6</kbd></button>
+ <button id="menuRate" data-fly data-key="LandingSpeed">Landing speed<kbd>→</kbd></button>
  <button data-fly data-key="Digit8" id="dropMode">Free fall<kbd>8</kbd></button><button data-fly data-key="F4">Chase sunset<kbd>F4</kbd></button>
  <button data-key="F6">Helios<kbd>F6</kbd></button><button data-act="atlasButton">Star atlas<kbd>N</kbd></button>
  <button id="padCrew">Co-op<kbd>O</kbd></button>
@@ -238,13 +248,13 @@
 <div class="sectionTitle"><button data-page="">‹ Back</button>Controls</div>
 <h3>Controller</h3>
 <small id="padState">Press a button on a connected controller</small>
-<p id="padGuide">Left stick moves. Right stick looks or steers. Hold RB to boost. Start pauses, View opens the atlas and D-pad right opens co-op. Navigate menus with the D-pad, A to select and B to go back. Scroll with the right stick.
+<p id="padGuide">Left stick moves. Right stick looks or steers. Hold RB to boost the ship. Start pauses, View opens the atlas and D-pad right opens co-op on foot or landing speed in flight. Navigate menus with the D-pad, A to select and B to go back. Scroll with the right stick.
 
-On foot · RT chops a nearby tree, B toggles the torch and LT builds a campfire. Double tap A to fly or land, hold A to climb and B to descend. A jumps, Y boards or recalls your ship, X adopts or collects. Click the right stick to call pets. D-pad up opens fast travel, left manages your herd and companions and down opens building. LB opens the field guide.
+On foot · RT chops a nearby tree, B toggles the torch and LT builds a campfire. Double tap A to fly or land, hold A to climb and B to descend. A jumps, Y boards or recalls your ship, X adopts or collects. Click the right stick to call pets. D-pad up opens fast travel, left manages your herd and companions and down opens building. LB and RB cycle items. Press both together for the field guide. Hold L3 to sprint.
 
 Building · LB / RB cycle tools, Y switches groups, RT applies and LT digs. D-pad left / right change brush size. X undoes and B exits.
 
-Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit, down returns home and left changes camera. Y exits when parked or selects a star in orbit.</p>
+Flight · Tap Right Arrow or D-pad right to pick a landing speed. Hold RB with RT to boost upward or with the stick to fly fast. RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit, down returns home and left changes camera. Y exits when parked or selects a star in orbit.</p>
 <h3>Personal flight &amp; Pinecrest Zoo</h3><p>While on foot, press 0 or double tap Jump to fly. Hold Space to climb, X to descend and Shift to boost. Press 0 to land. Use U for Pinecrest Zoo and its directory. In Companions (K), select a pet and choose Move to zoo or Bring with me.</p><h3>On foot</h3><p>1 axe · 2 sword · 3 flask · 4 torch. Use X or click. Open Z to wear armor. Speak to Mira, Rowan or Ivo at Pinecrest Green with F. The gold arrow follows real waterways, wild animals and survey routes. Read your notes in Z. Use U for fast travel. Return to the same ranger for your reward.</p><h3>Keyboard &amp; mouse</h3>
 <section><div>Star atlas / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Boost<kbd>Shift</kbd></div>
@@ -266,16 +276,16 @@ Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT clim
 </form></dialog>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=37"></script>
-<script src="./physics.js?v=40"></script>
-<script src="./universe.js?v=39"></script>
-<script src="./scene.js?v=41"></script>
+<script src="./physics.js?v=42"></script>
+<script src="./universe.js?v=42"></script>
+<script src="./scene.js?v=42"></script>
 <script src="./wild.js?v=37"></script>
-<script src="./alpine.js?v=41"></script>
-<script src="./ecology.js?v=37"></script>
-<script src="./flight.js?v=41"></script>
+<script src="./alpine.js?v=42"></script>
+<script src="./ecology.js?v=42"></script>
+<script src="./flight.js?v=42"></script>
 <script src="./lives.js?v=37"></script>
 <script src="./tracking.js?v=37"></script>
-<script src="./expedition.js?v=37"></script>
+<script src="./expedition.js?v=42"></script>
 <script src="./forge.js?v=39"></script>
 <script src="./ship.js?v=37"></script>
 <script src="./reserves.js?v=37"></script>
@@ -284,6 +294,6 @@ Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT clim
 <script src="./companions.js?v=37"></script>
 <script src="./session.js?v=37"></script><script src="./coop.js?v=37"></script>
 <script src="./camp.js?v=37"></script>
-<script src="./controller.js?v=37"></script>
+<script src="./controller.js?v=42"></script>
 <script src="./admin.js?v=38"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=37"></script><script src="./sky-display.js?v=37"></script><script src="./mirror.js?v=37"></script><script src="./trail.js?v=37"></script><script src="./helios.js?v=37"></script><script src="./giants.js?v=39"></script><script src="./pacing.js?v=38"></script><script src="./spawn.js?v=39"></script><script src="./profiler.js?v=41"></script><script src="./inertia.js?v=37"></script><script src="./play.js?v=37"></script><script src="./siege.js?v=37"></script><script src="./fortress.js?v=37"></script></body></html>
+<script src="./sunset.js?v=37"></script><script src="./sky-display.js?v=42"></script><script src="./mirror.js?v=37"></script><script src="./trail.js?v=42"></script><script src="./helios.js?v=37"></script><script src="./giants.js?v=39"></script><script src="./pacing.js?v=38"></script><script src="./spawn.js?v=39"></script><script src="./profiler.js?v=42"></script><script src="./inertia.js?v=37"></script><script src="./play.js?v=42"></script><script src="./siege.js?v=37"></script><script src="./fortress.js?v=37"></script></body></html>

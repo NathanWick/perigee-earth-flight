@@ -257,6 +257,11 @@ function mountView(q,inside,aspect){
  const high=smooth(10000,100000,q.h),wide=smooth(180000,4900000,q.h)
  const base=manual?(inside?0:.155)*(1-high):.16
  let pitch=Math.max(-mix(1.43,Math.PI/2,high),Math.min(mix(1.44,Math.PI/2,high),angle+base+(q.orbitPitch||0)))
+ if(q.auto&&q.columnTarget){
+  // Hold the target in view as descent braking removes lateral drift.
+  const t=smooth(0,1.3,q.time-q.columnStart)*smooth(12,160,q.h)
+  pitch=mix(pitch,(inside?1.54:1.3)+(q.orbitPitch||0),t)
+ }
  const ground=q.body===0&&typeof alpine!=='undefined'?alpine.height(q):0
  const lens=mix(inside?q.lens||1:1,q.spaceLens||1,high)*globeLens(q.h,aspect)
  const camera={...q,yaw:heading,bank:0,lens}

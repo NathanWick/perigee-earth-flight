@@ -72,6 +72,7 @@ const trail=(()=>{
   hp.textContent=state.hp+' HP  ·  '+protection()+'% armor'
  }
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
+ function cycle(dir){select((state.hand+dir+gear.length)%gear.length)}
  function select(i){
   if(i===5){refresh();$('packOpen').click();return}
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
@@ -521,5 +522,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {attach,frame,draw,key:keyDown,action,refresh,kit,blast,select,claim,shoot,get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {attach,frame,draw,key:keyDown,action,refresh,kit,blast,select,cycle,claim,shoot,get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

@@ -18,6 +18,7 @@ const game=Function('navigator','document','$','events',`
  let panel='',paused=false
  const forge={active:()=>false,enabled:false,key(k){if(k==='KeyG')this.enabled=true;events.push(k)},close(){this.enabled=false},stroke(d){events.push(d?'dig':'place')},cycle(i){events.push(i)},undo(){events.push('undo')}}
  const companions={call(){events.push('recall')},arm(v){this.armed=v},pointer(e){events.push([e.clientX,e.clientY])}}
+ const trail={key(){return false},action(){return false},cycle(i){events.push('slot'+i)}}
  const handlers={KeyY:()=>events.push('home'),KeyV:()=>events.push('camera')}
  function openPanel(p){panel=p}
  function menu(v){paused=v}
@@ -54,7 +55,7 @@ padDevice.axes=[0,-1,0,.04]
 for(let i=0;i<30;i++)step()
 assert.equal(game.s.tilt,heldAim)
 padDevice.axes=[.5,-.75,.62,-.46]
-let c=step(5)
+let c=step(10)
 assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&c.boost&&c.look>.3&&c.vertical<-.1)
 assert(game.s.v>0)
 padDevice.axes.fill(0)
@@ -91,7 +92,9 @@ assert($('padHints').textContent.includes('△')&&$('padHints').textContent.incl
 tap(14);assert.equal(game.panel,'bonds')
 tap(1);tap(17);assert.equal(game.panel,'bonds')
 tap(1);tap(11);assert.equal(events.pop(),'recall')
-tap(4);assert.equal(game.panel,'guideBook')
+tap(4);assert.equal(events.pop(),'slot-1')
+assert(!step(5).boost);assert.equal(events.pop(),'slot1')
+step();step(4,5);step();assert.equal(game.panel,'guideBook')
 tap(1);tap(9);assert(game.paused)
 console.log('DualSense glyphs, D-pad, touchpad, recall and Options passed')
 console.log('Gamepad movement, dead zone, jumping, leashing, building, flight, menus, focus loss and disconnect passed')

@@ -29,6 +29,13 @@ function orbitPosition(id,days){
 // Local preferences seed new crews. Received rules never overwrite a
 // player's solo preferences, and changing the forecast never changes UTC.
 const skyRules=(()=>{
+ // Clear-weather cloud visibility is a local rendering preference.
+ let fair=true
+ try{fair=localStorage.getItem('perigee.fairClouds')!=='off'}catch{}
+ function clouds(on){
+  fair=!!on
+  try{localStorage.setItem('perigee.fairClouds',fair?'on':'off')}catch{}
+ }
  const saved='perigee.sky.v1',rules={dayLock:false,calm:false}
  function reset(){
   let v={}
@@ -49,7 +56,7 @@ const skyRules=(()=>{
   else try{localStorage.setItem(saved,JSON.stringify(rules))}catch{}
  }
  reset()
- return {set,reset,apply,get dayLock(){return rules.dayLock},get calm(){return rules.calm}}
+ return {set,reset,apply,clouds,get fair(){return fair},get dayLock(){return rules.dayLock},get calm(){return rules.calm}}
 })()
 function daylight(q){
  const frame=clockSky(q)
@@ -92,7 +99,7 @@ function rate(s){
  // Ease into regional cloud parallax before reaching L05. Only the
  // accelerated Earth approach changes, never the integrator or real time.
  const span=s.body===0?mix(27,52,smooth(160000,235000,s.h)):52
- return Math.min(high,8+span*smooth(30000,410000,s.h))
+ return Math.min(s.fastCap||Infinity,high,8+span*smooth(30000,410000,s.h))
 }
 function fly(s,seconds,ctrl){
  while(seconds>0){
@@ -472,7 +479,7 @@ function advance(s,dt,input){
  }
  s.lookTilt=0
  const h=s.h,r=R+h,up=mul(s.pos,1/r)
- s.pitch=mix(s.pitch,guidePitch(h),1-Math.exp(-dt*1.82))
+ s.pitch=mix(s.pitch,s.columnTarget?1.53:guidePitch(h),1-Math.exp(-dt*1.82))
  s.bank*=Math.exp(-dt*6.1)
  s.thrust*=Math.exp(-dt*3)
  const forward=unit(add(s.nose,up,-dot(s.nose,up))),right=cross(forward,up)
@@ -489,8 +496,17 @@ function advance(s,dt,input){
  const sink=Math.min(1.8+.2*h,.55+.4*h)
  const vertical=mix(-target*Math.sin(s.pitch),-sink,settle)
  const lift=-gravity-(vt*vt+vs*vs)/r+(vertical-vr)*response
- const axial=(target*Math.cos(s.pitch)*(1-settle)-vt)*speedRate+vt*vr/r
- const lateral=-vs*2.8+gust(s)
+ // Optional ground lock. Brake into the original Earth radial rather
+ // than continuously acquiring the next point under a moving ship.
+ let along=target*Math.cos(s.pitch)*(1-settle),across=0
+ if(s.columnTarget){
+  const goal=s.columnTarget,k=Math.min(.9,speedRate*.48)*r
+  const limit=Math.max(120,target)
+  along=Math.max(-limit,Math.min(limit,k*dot(goal,forward)))
+  across=Math.max(-limit,Math.min(limit,k*dot(goal,right)))
+ }
+ const axial=(along-vt)*speedRate+vt*vr/r
+ const lateral=(across-vs)*2.8+gust(s)
  const accel=add(add(mul(up,gravity+lift),forward,axial),right,lateral)
  s.pos=add(add(s.pos,s.vel,dt),accel,.5*dt*dt)
  s.vel=add(s.vel,accel,dt)

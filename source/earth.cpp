@@ -105,6 +105,21 @@ API(bake) void bake(){bakeRows(0,DIM);}
 // Shared geographic masks supply a continuous coastline for the flight map.
 B shore[3584*1024];bool coastReady;
 API(coast) B* coast(){return shore;}
+// The top 448 rows index 16x16 high-resolution tiles in the remaining
+// rows. A one-texel gutter keeps interpolation continuous across tile edges.
+B islands[768*1024];
+API(islands) B* islandData(){return islands;}
+float islet(float u,float v,bool basin){
+ float x=u*6144,y=v*(basin?4096:3072);
+ int i=mn(383,fl(x/16)),j=mn(basin?255:191,fl(y/16));
+ B *at=islands+(j+(basin?192:0))*768+2*i;
+ int idx=at[0]+256*at[1]-1;
+ if(idx<0)return 0;
+ x+=.5f-i*16;y+=.5f-j*16;
+ int a=fl(x),b=fl(y);
+ B *p=islands+(448+18*(idx/42)+b)*768+18*(idx%42)+a;
+ return mix(mix(p[0],p[1],x-a),mix(p[768],p[769],x-a),y-b);
+}
 API(enableCoast) void enableCoast(){coastReady=true;}
 float land(float x,float y){
  if(!coastReady)return 1;
@@ -119,8 +134,11 @@ float land(float x,float y){
  float p=i-lo,q=j-row;
  if(lo<0)lo=width-1;if(hi==width)hi=0;
  B* src=shore+(local?2097152:0)+row*width;
- return sm(80,181,mix(mix(src[lo],src[hi],p),mix(src[lo+width],src[hi+width],p),q));
+ float value=mix(mix(src[lo],src[hi],p),mix(src[lo+width],src[hi+width],p),q);
+ if(value<181)value=mx(value,islet(local?a:u,local?b:v,local));
+ return sm(80,181,value);
 }
+API(soilAt) float soilAt(float x,float y){return land(x,y);}
 #include "biomes.h"
 float baseTerrain(float x,float y){
  float rough=sm(19,95,x*x+y*y);
@@ -216,13 +234,13 @@ void tri(V a,V b,V c,U x,U y,U z){
 #include "grove.h"
 void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;};
-int N=36;
+int N=36,firstRing=0;
 Grid grid[73][73];
 V lattice[11][73][73],corner[11];
 // Find the drawn surface directly under a root, including the moving part
 // of each grid ring. Interpolate along the actual diagonal of its triangle.
 float groundAt(float x,float y){
- for(int l=0;l<11;l++){
+ for(int l=firstRing;l<11;l++){
   V c=corner[l];float u=(x-c.x)/c.z,v=(y-c.y)/c.z;
   if(u<0||v<0||u>=2*N||v>=2*N)continue;
   for(int j=int(v);j<=int(v)+1&&j<2*N;j++)for(int i=int(u);i<=int(u)+1&&i<2*N;i++){
@@ -250,7 +268,18 @@ struct Surface{
  V base,diffuse,normal;
  V lit() const {return base+diffuse*sat(dot(normal,sun));}
 };
-Surface colorAt(float x,float y,float z,float canopy){
+// Short waves belong to close views only. Their phase aliases against
+// the 32–512 m grids when sampled at distant mesh vertices.
+V seaColor(float x,float y,float near){
+ float swell=noise(.00043f*x+.00031f*y,.00043f*y-.00031f*x);
+ float shoal=noise(.00087f*x-.00037f*y,.00087f*y+.00037f*x);
+ float blue=.14f+.51f*swell+.21f*shoal;
+ if(near>0)blue+=near*(.36f*(noise(x*.0061f+42,y*.0061f)-.5f)+.13f*sin1(y*2+x));
+ return mix(rgb(0x06476b),rgb(0x32b4bc),sat(blue));
+}
+Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
+ float soil=land(x,y);
+ if(soil==0)return {seaColor(x,y,fineWater),{},{0,0,1}};
 
  float gx=(sample(x+4,y)-sample(x-4,y))*.125f,gy=(sample(x,y+4)-sample(x,y-4))*.125f;
  Habitat b0=habitat(x,y);
@@ -267,7 +296,14 @@ Surface colorAt(float x,float y,float z,float canopy){
  color=mix(color,rgb(0x174536),trees*.97f);
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  color=mix(color,rgb(0xf1f8ff),snow);
- if(b0.w)color=mix(color,wildTint(b0,z,a,b,1-n.z),b0.w);
+ if(b0.w){
+  // Feather biome paint independently of the fixed terrain and build grid.
+  // Preserve each watercourse through the transition.
+  float radius=root(sq(b0.x)+sq(b0.y));
+  float edge=radius+380*(noise(x*.0021f,y*.0021f)-.5f)+135*(b-.5f);
+  float blend=mx(sm(1810,670,edge),sm(105,8,stream(b0)));
+  color=mix(color,wildTint(b0,z,a,b,1-n.z),b0.w*blend);
+ }
  color=mix(color,mix(rgb(0xc1d8f1),rgb(0xfaffff),a),winterCover(x,y)*sm(.5f,.84f,n.z));
  float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,b0.w);
  float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
@@ -276,24 +312,54 @@ Surface colorAt(float x,float y,float z,float canopy){
  if(b0.w&&stream(b0)<1){
   float r=stream(b0);
   V water=mix(rgb(b0.kind==4?0x16487a:0x006984),rgb(0x49dace),sat(.67f+sm(-18,0,r)*.53f-.62f*b-.3f*a));
-  float spec=sin1(2.4f*y+.47f*x+6*a+T*2.4f)*sin1(.93f*y+2*b+T);
+  float spec=fineWater*sin1(2.4f*y+.47f*x+6*a+T*2.4f)*sin1(.93f*y+2*b+T);
   water=mix(water,rgb(0xcafff6),.72f*sm(.68f,1,spec)+.23f*sm(-3,0,r));
   // Sun glitter follows the view-reflection vector on each wave.
   V incident=norm(V{X-x,Y-y,Z-z}),nWave=norm(V{.031f*(a-.5f),.043f*spec,1});
   V mirrored=nWave*(2*dot(nWave,incident))-incident;
-  float glint=sat(dot(mirrored,grove::star));
+  float glint=fineWater*sat(dot(mirrored,grove::star));
   for(int j=0;j<6;j++)glint*=glint;
   water=water+mix(V{217,221,192},V{330,149,45},grove::dusk)*(glint*sm(-.016f,.036f,grove::star.z)*(1-wet));
   float ratio=b0.w*sm(.4f,-.45f,r);
   color=mix(color,water,ratio);diffuse=diffuse*(1-ratio);
  }
- float soil=land(x,y);
  if(soil<1){
-  V sea=mix(rgb(0x06476b),rgb(0x32b4bc),sat(.24f+.53f*b+.29f*sin1(y*2+x+.86f*b)));
+  V sea=seaColor(x,y,fineWater);
   color=mix(sea,mix(rgb(0xe4ce9b),color,sm(.07f,.32f,soil)),sm(.002f,.08f,soil));
   diffuse=diffuse*(sm(.07f,.32f,soil)*sm(.002f,.08f,soil));
  }
  return {color,diffuse,n};
+}
+// Export the actual walkable surface's diffuse colour and elevation
+// together. The sky, camera fog and shadow maps are deliberately absent.
+namespace approach {
+ unsigned short heights[128*128];
+ U colors[128*128];
+ API(approachHeights) unsigned short* elevationBuffer(){return heights;}
+ API(approachColors) U* materialBuffer(){return colors;}
+ API(approachRows) void rows(int first,int end,float x0,float y0,float sx,float sy,float sz,int bare,int spacing){
+  if(!spacing)spacing=128;
+  float old=params[131];params[131]=bare;
+  V lamp=norm({sx,sy,mx(.11f,sz)});
+  for(int j=first;j<end;j++)for(int i=0;i<128;i++){
+   float x=x0+(i-64)*spacing,y=y0+(j-64)*spacing,z=terrainZ(x,y);
+   auto sample=colorAt(x,y,z,1,0);
+   V lit=sample.base+sample.diffuse*sat(dot(sample.normal,lamp));
+   // The close renderer blends in its 4 m rock/snow texture on
+   // unzoned slopes. Retain the same summit footprint in the flight map.
+   if(spacing==16){
+    float zone=mx(ab(x),ab(y));
+    float wild=mx(sm(1840,2290,ab(x-7200)),sm(1830,2210,ab(y)));
+    float rock=sm(210,455,z)*.88f*mx(1-sm(1220,1800,zone),mn(wild,sm(5400,5950,zone)));
+    U packed=stone[(int(x/4)&mask)+((int(y/4)&mask)<<11)];
+    lit=mix(lit,V{float(packed&255),float((packed>>8)&255),float((packed>>16)&255)},rock);
+   }
+   int k=i+j*128;
+   heights[k]=int(mx(0,mn(65535,fl((z+2048)*8+.5f))));
+   colors[k]=pack(lit);
+  }
+  params[131]=old;
+ }
 }
 void groundFace(Grid a,Grid b,Grid c){
  V n=norm(cross(b.local-a.local,c.local-a.local));
@@ -317,7 +383,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  if(paint){
   float canopy=sm(100,490,root(sq(x-X)+sq(y-Y)));
   if(T>=v.until||ab(canopy-v.canopy)>.018f||params[131]!=v.season||T+6<v.until){
-   v.material=colorAt(x,y,v.z,canopy);v.canopy=canopy;v.season=params[131];
+   v.material=colorAt(x,y,v.z,canopy,sm(8,1,step));v.canopy=canopy;v.season=params[131];
    v.until=T+(shoreDistance(x,y)<1?.05f:3+2*rand1(seed(i,j)));
   }
  }
@@ -325,16 +391,22 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
 }
 void terrain(){
  N=quick?18:params[144]==2?24:params[144]==1?36:30;
- float step=.5f,px=0,py=0;
- for(int level=0;level<11;level++,step*=2){
+ // Retire subpixel rings as the camera climbs. Morph the last fine
+ // vertices onto their parent before letting the parent fill the centre.
+ firstRing=0;
+ while(firstRing<5&&h>=float(170<<firstRing))firstRing++;
+ float step=.5f*(1<<firstRing),px=0,py=0;
+ for(int level=firstRing;level<11;level++,step*=2){
+  float limit=float(170<<level);
+  float collapse=level==firstRing&&level<5?sm(limit*.71f,limit,h):0;
   float cx=fl(X/(step*2))*step*2,cy=fl(Y/(step*2))*step*2;
-  float hole=(level?N*step*.5f:0);
+  float hole=(level>firstRing?N*step*.5f:0);
   corner[level]={cx-N*step,cy-N*step,step};
   for(int j=-N;j<=N;j++)for(int i=-N;i<=N;i++){
    float x=cx+i*step,y=cy+j*step;
    if(ab(x-px)<hole&&ab(y-py)<hole)continue;
    float dist=mx(ab(x-X),ab(y-Y))/step;
-   float factor=sm(N-12,N-2,dist);
+   float factor=mx(collapse,sm(N-12,N-2,dist));
    x-=(i&1)*step*factor;y-=(j&1)*step*factor;
    float d=root(sq(x-X)+sq(y-Y));
    int ix=int(cx/step)+i,iy=int(cy/step)+j;
@@ -1025,7 +1097,14 @@ void nightSky(){
  }
 }
 void sky(){
- int nx=quick?68:compact?98:126,ny=quick?42:compact?60:78;
+ // Clear air needs a smooth gradient and a sun disc, not a full
+ // cumulus mesh. Cull the sky above a downward-facing frustum.
+ if(front.z+ab(right.z)*aspect+ab(up.z)*viewScale<-.35f&&h<4000){
+  V a={-aspect*70500,-viewScale*70500,70000},b={-a.x,a.y,a.z},c={a.x,-a.y,a.z},d={b.x,c.y,a.z};
+  U col=pack(haze);emit(a,b,d,col,col,col);emit(d,c,a,col,col,col);return;
+ }
+ bool clearAir=cloud<-.95f&&h>300;
+ int nx=clearAir?54:quick?68:compact?98:126,ny=clearAir?34:quick?42:compact?60:78;
  Grid row[141]={},prev={};
  for(int j=0;j<=ny;j++){
   Grid old={};
