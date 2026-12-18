@@ -14,11 +14,12 @@ Column& load(int i,int j){
 // Sparse surface nets. Keep the save's air intervals, but contour all their
 // crossings together. A vertex belongs to the entire neighbourhood of an
 // edge, including the sky side of a hole and any passages below it.
+#include "flowstone.h"
 namespace stonework {
 constexpr int maxPoints=49152,maxFaces=57344;
 constexpr int infinity=10000000;
 struct Run {int lo,hi,next;float floor,roof,grade;};
-struct Tile {int first;bool patch,lava;float skin;};
+struct Tile {int first;bool patch,lava;float skin,line,water,light;};
 struct Node {
  V p,adj,normal;
  int next;
@@ -59,15 +60,15 @@ void gather(int x,int y,bool patch=false){
   cuts[256+x+512*(256+y)]=255;
   t.patch=true;
  }
- t.lava=c.lava;t.skin=c.skin;
+ t.lava=c.lava;t.skin=c.skin;t.line=c.line;t.water=c.water;t.light=c.light;
  int n=c.n-!patch;
  for(int j=n-1;j>=0;j--){
   auto a=c.air[j];bool skyward=a.hi==sky;
   if(!skyward){
-   if(a.hi<Z-32||a.lo>Z+32)continue;
+   if(a.hi<Z-32||a.lo>Z+32&&(c.line< -1e6f||a.lo>Z+65))continue;
    // The other bands are behind solid rock. An excavated column
    // always keeps its passages, including the view up a deep shaft.
-   if(!deep&&!find(x+ox,y+oy)&&!hollows::tube(x+ox+.5f,y+oy+.5f))continue;
+   if(!deep&&!find(x+ox,y+oy)&&c.line< -1e6f&&!hollows::tube(x+ox+.5f,y+oy+.5f))continue;
   }
   int hi=skyward?infinity:int(fl(a.hi+.5f));
   if(j+1<c.n)hi=mn(hi,fl(c.air[j+1].lo+.5f)-1);
@@ -190,9 +191,13 @@ void shade(){
   float strata=noise(.29f*x+.11f*y,.39f*z-.22f*y);
   float seam=noise(x*.88f-z*.21f,y*.81f+z*.69f);
   float band=sin1(2.32f*z+.24f*x+.35f*y+strata*3+.51f*seam);
+  // Eroded folds follow the vertical fractures across multiple layers.
+  const auto &local=tile(v.x,v.y);
+  bool folded=!deep&&local.first&&local.line> -1e6f&&!find(v.x+ox,v.y+oy);
+  float fold=folded?sm(.65f,.15f,ab(n.z))*(noise(.46f*x+z*.043f,.49f*y+z*.092f)-.5f):0;
   float wall=sm(.97f,.43f,n.z);
   // Weathering follows the rock rather than an individual cell.
-  if(!v.pin&&v.supports!=4)p=p+n*((strata-.5f)*.37f+(seam-.5f)*.19f+band*.062f)*(.16f+.84f*wall);
+  if(!v.pin&&v.supports!=4)p=p+n*((strata-.5f)*.37f+(seam-.5f)*.19f+fold*.53f+band*.062f)*(.16f+.84f*wall);
   // Keep the empty space in a narrow dig open for the player's head.
   if(!v.pin){
    p.x=v.x+mx(-.34f,mn(.34f,p.x-v.x));
@@ -201,13 +206,21 @@ void shade(){
   V delta={p.x-(X-ox),p.y-(Y-oy),p.z-Z};
   V ray=geographic(delta-cameraTail);
   float d2=dot(ray,ray),depth=mx(0,v.skin-z);
-  V col=mix(v.lava?rgb(0x473737):rgb(0x525e6a),v.lava?rgb(0xa76a4b):rgb(0xc0ada0),sat(.15f+.61f*strata+.23f*band+.19f*seam));
+  V col=mix(v.lava?rgb(0x473737):rgb(0x525e6a),v.lava?rgb(0xa76a4b):rgb(0xc0ada0),sat(.15f+.61f*strata+.23f*band+.19f*seam+.68f*fold));
   V sunlit=V{.87f,.9f,.95f}*(.29f+.71f*sat(dot(n,sun)*.73f+.33f));
   float exposure=sm(17,0,depth);
   float incidence=sat(.45f-dot(n,ray)*.6f/root(.1f+d2));
   float occlusion=sat(.4f+.6f*root(dot(v.normal,v.normal))/v.degree);
   V bounce=V{.72f,.82f,1.f}*(.18f+.08f*n.z)+V{1,.86f,.69f}*((.22f+.42f*incidence)/(1+d2*.013f));
   V lit=col*mix(bounce,sunlit,exposure)*occlusion;
+  if(!deep&&depth>.4f){
+   auto &q=tile(v.x,v.y);
+   if(q.first&&q.line> -1e6f){
+    float bounce=sm(-12,1,q.water);
+    lit=lit+flowstone::light(col,q.light,bounce,seam,z-q.line,n)*(sm(.4f,4,depth)*occlusion);
+    lit=lit+V{9,15,23}*(sm(5,28,root(d2))*root(q.light));
+   }
+  }
   if(v.lava)lit=lit+V{28,7,1}*sat(n.z);
   float edge=v.pin?1:sm(1.8f,.08f,depth)*sm(-.06f,.73f,n.z)*sm(1.4f,3.8f,v.supports);
   if(edge>0){
@@ -218,7 +231,15 @@ void shade(){
   // 216..240 is a rock material tag and a daylight value. Sun
   // shadows stay on exposed rock and never project trees through a roof.
   U alpha=edge>0?240+U(12*edge+.5f):216+U(24*exposure+.5f);
-  v.ink=(pack(mix(lit,rgb(0x0b0f19),(deep?sm(490,1089,d2):sm(680,2370,d2))*(1-exposure)))&0xffffff)|(alpha<<24);
+  // At a distance retain some wall relief in the reflected blue light.
+  float mist=(deep?sm(490,1089,d2):sm(1200,2850,d2))*(1-exposure);
+  V fog=rgb(0x0b0f19);
+  if(!deep&&!v.lava){
+   float cool=sm(4,19,depth)*(.46f+.54f*incidence);
+   fog=fog+V{5,14,17}*(cool*(.51f+.62f*strata+.24f*band));
+   lit=lit+V{4,11,14}*(cool*sm(15,43,root(d2)));
+  }
+  v.ink=(pack(mix(lit,fog,mist))&0xffffff)|(alpha<<24);
   v.normal=projectRay(n);v.p=projectRay(ray);
  }
 }
@@ -267,6 +288,20 @@ void draw(){
    tri(c.p,d.p,a.p,c.ink,d.ink,a.ink);
   }
  }
+ if(!deep&&hollows::near(X,Y)){
+  ++flowstone::stamp;
+  for(int a=0;a<nq&&count<CAP-30000;a++){
+   int k=queue[a],x=ox+ix(k),y=oy+iy(k);
+   const auto &c=load(x,y);
+   if(c.water> -2&&ab(c.line-Z)<47)flowstone::liquid(x,y);
+   U id=seed(x,y);
+   if(c.water> -4&&c.water<.4f&&(id>>24)<59)flowstone::cobbles(x,y,c,id);
+   if((id&255)>13||sq(x-X)+sq(y-Y)>2401)continue;
+   auto s=hollows::site(x+.5f,y+.5f);
+   if(!hollows::inside(s))continue;
+   flowstone::deposits(x,y,c,id,hollows::floor(s.y,s,0));
+  }
+ }
 }
 }
 void cell(int x,int y){stonework::gather(x-ox,y-oy);}
@@ -281,7 +316,7 @@ void mesh(){
  stonework::begin();
  bool &deep=stonework::deep;
  deep=Z<skin(X,Y)-2||cut(X,Y);
- if(deep&&(!in||Z<hollows::floor(p.y,p,1)-3)){
+ if(deep&&(!in||Z<hollows::floor(p.y,p,1)-9)){
   for(int j=oy-34;j<=oy+34;j++)for(int i=ox-34;i<=ox+34;i++){
    Span a;
    bool possible=false;
@@ -297,8 +332,14 @@ void mesh(){
    if(y<0||y>=hollows::length)continue;
    float x=X-p.x+hollows::axis(y,p),r=hollows::width(y,p.id);
    float u=hollows::offset(y,p.id);
-   for(int i=mx(ox-radius+1,fl(x+mn(0,u)-r));i<ox+radius&&i<x+mx(0,u)+r;i++){
-    if(mn(ab(i+.5f-x),ab(i+.5f-x-u))>=r)continue;
+   auto s=p;s.y=y;
+   const auto &row=hollows::survey(s);
+   float limit=row.lip>.5f?126*row.dir:0;
+   for(int i=mx(ox-radius+1,fl(x+mn(limit,mn(0,u))-r-19));i<ox+radius&&i<x+mx(limit,mx(0,u))+r+19;i++){
+    if(mn(ab(i+.5f-x),ab(i+.5f-x-u))>=r){
+     s.x=i+.5f-(X-p.x);
+     if(!hollows::wing(s))continue;
+    }
     cell(i,j);
    }
   }

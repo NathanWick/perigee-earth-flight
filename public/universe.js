@@ -100,7 +100,7 @@ function landOnFoot(q){
 function swimStep(q,dt,c){
  const depth=alpine.water(q)
  if(depth<.025||q.jump>.01||q.falling||q.jv>0){
-  if(q.swim){q.swim=false;q.dive=0;q.feet=undefined}
+  if(q.swim){q.swim=false;q.dive=0;if(!alpine.inGallery?.(q))q.feet=undefined}
   return false
  }
  const f=c.forward||0,r=c.side||0,l=c.lift||0,fast=c.boost

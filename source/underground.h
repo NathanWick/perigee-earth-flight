@@ -69,7 +69,8 @@ void draw(){
     for(int side=-1;side<=1;side+=2){
      if(separation(j)<.01f&&ab(offset(j,p.id))<2*r&&((side==1)==((offset(j,p.id)>=0)!=bool(k))))continue;
      V a={x0+m+side*(r-.63f),y0+j,z},b={x0+n+side*(w-.63f),y0+j+2,zz};
-     if(strata::cut(a.x,a.y)||strata::cut(b.x,b.y))continue;
+     // A missing bank is a junction. Keep passage mouths clear.
+     if(strata::cut(a.x,a.y)||strata::cut(b.x,b.y)||(!k&&wing(site(a.x+side*1.9f,a.y))))continue;
      if(visible(a,3)){
       U id=p.id+17*j+side;
       space(a,rand1(id)*TAU,1,0);

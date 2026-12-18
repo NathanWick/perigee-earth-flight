@@ -55,6 +55,21 @@ const alpine=(()=>{
   return switchOver
  }
  const local=p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R]
+ // A flooded gallery can be underneath dry terrain. Resolve the water
+ // plane and the bottom in the player's current vertical interval only.
+ function caveLine(q,x,y){
+  return Number.isFinite(q.feet)&&m?.caveWater?m.caveWater(x,y,q.feet):-1e7
+ }
+ function water(q){
+  if(!m)return 0
+  const [x,y]=local(q),z=caveLine(q,x,y)
+  if(z> -1e6)return Math.max(0,z-m.footing(x,y,z+.25))
+  return m.waterDepth(x,y)
+ }
+ function line(q){
+  const [x,y]=local(q),z=caveLine(q,x,y)
+  return z> -1e6?Math.max(z,m.footing(x,y,z+.25)):m.terrainLevel(x,y)
+ }
  function height(p,e=0,n=0){
   if(!m||p.body!==0)return 0
   const [x,y]=local(p)
@@ -195,6 +210,7 @@ const alpine=(()=>{
    uniform vec2 shadowOrigin,cutOrigin,fieldPhase;
    uniform float wet,chartEast;
    uniform vec2 immersion;
+   uniform vec4 caveLight;
    uniform float airLayer;
    uniform vec3 solarRay;
    uniform vec2 sunSlope;
@@ -219,6 +235,7 @@ const alpine=(()=>{
    }
    void main(){
     vec3 col=paint;
+    bool spring=terrain==2&&receiveSun>.821&&receiveSun<.843;
     if(terrain!=0){
      vec3 delta=axes*point;
      vec3 world=camera+vec3(delta.x/chartEast,delta.yz);
@@ -289,7 +306,26 @@ const alpine=(()=>{
       // Eroded rock has its own range in the material byte. Both
       // oblique projections include height, so vertical cuts get the
       // same fine detail as floors without stretching a ground texture.
-      if(receiveSun>.84&&receiveSun<.994){
+      if(spring){
+       float flow=clamp((receiveSun*255.-210.)*.25,0.,1.);
+       vec2 uv=fieldPhase+delta.xy;
+       float t=immersion.y;
+       uv.y-=t*(.067+.52*flow);
+       vec2 bend=texture(grass,uv/27.+vec2(t*.012,0.)).rg-.48;
+       vec2 rip=texture(grass,uv*vec2(.078,.21)+.43*bend).rg-.48;
+       float wave=texture(grass,uv*vec2(.18,.49)+rip*.41+vec2(-t*.037,t*.046)).g;
+       vec3 ray=normalize(delta);
+       vec3 n=normalize(vec3(.18*rip+.075*bend,1.));
+       vec3 reflection=reflect(ray,n);
+       float fresnel=pow(1.-abs(dot(ray,n)),3.);
+       float sparkle=pow(max(0.,dot(reflection,normalize(vec3(-.37,.76,.4)))),49.);
+       float caustic=smoothstep(.61,.91,wave+.54*rip.r+.27*bend.r);
+       col=col*(.77+.51*wave+.18*rip.x)+vec3(.46,.68,.69)*caustic*(.21+.64*fresnel+.15*flow);
+       col+=vec3(.29,.47,.53)*(fresnel*(.27+.59*wave)+sparkle*.52);
+       if(immersion.x>0.)col+=vec3(.06,.15,.15)*max(0.,ray.z);
+       openSky=0.;
+      }
+      if(receiveSun>.845&&receiveSun<.994){
        openSky=clamp((receiveSun*255.-216.)/24.,0.,1.);
        float edge=smoothstep(240.,252.,receiveSun*255.);
        vec3 p=vec3(fieldPhase+vec2(delta.x/chartEast,delta.y),world.z);
@@ -306,6 +342,19 @@ const alpine=(()=>{
        col*=clamp(1.+w*(layer+.50*ridges.r+detail),.52,1.48);
        if(edge>0.)col*=mix(vec3(1.),soilGrain(delta.xy,dist),edge);
        col+=w*(1.-openSky)*vec3(.045,.024,.008)*max(0.,grit.r+ridges.b);
+      }
+      if(caveLight.w>0.&&receiveSun>.82&&receiveSun<.994){
+       vec2 tilt=vec2(.146,-.072);
+       vec2 path=delta.xy+tilt*delta.z;
+       vec2 lamp=caveLight.xy+tilt*(21.4+caveLight.z);
+       float k=dot(path,lamp)/(.001+dot(path,path)),s=clamp(k,0.,1.);
+       vec2 span=path*s-lamp;
+       float l=s*delta.z-caveLight.z,wide=1.62-smoothstep(1.,21.,l)*.62;
+       float d=dot(span,span)/wide;
+       float beam=1.-smoothstep(0.,31.,d)+.33*(1.-smoothstep(0.,108.,d));
+       beam*=caveLight.w*(.58+.42*smoothstep(0.,16.,l))*smoothstep(-2.,.15,l)*smoothstep(0.,5.,dist)*smoothstep(-.22,.22,k)*(1.-smoothstep(.78,1.28,k));
+       col+=vec3(.26,.416,.49)*beam;
+       if(spring)col+=vec3(.27,.47,.57)*caveLight.w*(1.-smoothstep(0.,7.,distance(caveLight.xy,delta.xy)));
       }
       vec3 n=cross(dFdx(delta),dFdy(delta));
       float slope=dot(n,vec3(sunSlope,1.));
@@ -339,7 +388,7 @@ const alpine=(()=>{
        energy+=hearth[k].w*amp*amp*1.77;
       }
      }
-     float light=min(energy,1.85)*(1.-.72*ambient.r);
+     float light=min(energy,1.85)*(terrain==2&&receiveSun>.82&&receiveSun<.946?1.45:1.-.72*ambient.r);
      if(receiveSun<.245||receiveSun>.255){
       col=col*ambient+(col+.065)*vec3(.70,.39,.143)*light;
       // Soft highlight rolloff keeps snow and pale clothing legible.
@@ -417,7 +466,8 @@ const alpine=(()=>{
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
-  const immersion=loc('immersion'),solarRay=loc('solarRay')
+  const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
+  const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
   const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -603,6 +653,7 @@ const alpine=(()=>{
    gl.uniform3f(camera,x,y,config[123])
    gl.uniform1f(chartScaleLoc,p.walk?1:mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h)))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,+(p.aerial!==false))
+   gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
    gl.uniform2f(immersion,p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
    gl.uniform3f(solarRay,config[171],config[172],config[173])
    const day=config[174]+.42*config[245],dusk=config[179]
@@ -850,9 +901,13 @@ const alpine=(()=>{
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   survey,islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
-  get indoors(){return indoors},get severe(){return severe},height,local,water:q=>m?.waterDepth(...local(q))||0,line:q=>m.terrainLevel(...local(q)),
+  get indoors(){return indoors},get severe(){return severe},height,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q))),
   swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy
+   if(caveLine(q,x,y)> -1e6){
+    const z=m.footing(a,b,q.feet+.9)
+    return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8&&!m.modified(Math.floor(a),Math.floor(b))
+   }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
   },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

@@ -119,7 +119,8 @@ float width(float y,U id){
 float side(Site s,int lane){return ab(s.x-axis(s.y,s)-(lane?offset(s.y,s.id):0))-width(s.y,s.id);}
 float gap(Site s){return mn(side(s,0),side(s,1));}
 bool zone(Site s){return ab(s.x)<165&&s.y>=-155&&s.y<=length+155;}
-bool inside(Site s){return zone(s)&&s.y>=0&&s.y<=length&&gap(s)<0;}
+#include "karst.h"
+bool inside(Site s){return zone(s)&&s.y>=0&&s.y<=length&&(gap(s)<0||wing(s));}
 float surface(float x,float y,float z,Site s);
 float saddle(Site s){return strata(s).saddle[int(mn(5,mx(0,fl(s.y/704))))];}
 float roof(Site s,int lane){
@@ -169,7 +170,7 @@ float surface(float x,float y,float z,Site s){
 // the lower bed and its dividing rock even after a surface breach.
 int upper(Site s){
  if(!inside(s))return -1;
- return side(s,0)<0?0:1;
+ return side(s,0)<0||wing(s)?0:1;
 }
 bool open(float x,float y,float z){
  Site s=site(x,y);return passage(s,z,0)>=0&&land(x,y)>.92f;

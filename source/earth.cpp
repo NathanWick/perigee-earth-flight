@@ -1400,6 +1400,35 @@ void cast(){
  shadowPass=false;
 }
 int cutX,cutY;
+// Sunlit dust in a shaft. Integrate a soft column only over the visible
+// part of the ray, up to the first rock or the water, never through walls.
+V skylight;float skylightPower;
+API(caveGlow) float* caveGlow(){return &skylight.x;}
+API(caveStrength) float caveStrength(){return skylightPower;}
+void locateSkylight(){
+ skylightPower=0;
+ if(h>118)return;
+ auto s=hollows::site(X,Y);if(!hollows::zone(s)||s.y<0||s.y>=hollows::length)return;
+ const auto &p=hollows::survey(s);
+ if(!p.window||ab(p.dy)>67)return;
+ s.y+=6-p.dy;
+ const auto &r=hollows::survey(s);
+ float dx=r.centre+r.shaft*r.dir-s.x,dy=6-p.dy;
+ if(sq(dx)+sq(dy)>62*62)return;
+ skylight={dx,dy,r.level-Z};
+ float top=countryRock(X+dx,Y+dy);
+ skylightPower=sm(top,top-3,Z)*sm(r.level-1.1f,r.level+.23f,Z)*sm(62,42,root(dx*dx+dy*dy));
+}
+float radiance(V end){
+ float x=end.x+.146f*end.z,y=end.y-.072f*end.z;
+ float u=skylight.x+3.12f+.146f*skylight.z,v=skylight.y-1.55f-.072f*skylight.z;
+ float k=(x*u+y*v)/(.001f+x*x+y*y),s=sat(k);
+ float d=sq(x*s-u)+sq(y*s-v);
+ float l=s*end.z-skylight.z,wide=1+sm(21,1,l)*.62f;
+ float light=sm(31*wide,0,d)+.33f*sm(108*wide,0,d);
+ float shaft=sm(0,16,l)*.42f+.58f;
+ return skylightPower*light*shaft*sm(-2,.15f,l)*sm(0,5,root(dot(end,end)))*sm(-.22f,.22f,k)*sm(1.28f,.78f,k);
+}
 void raster(int start,int end){
  bool illumination=params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f);
  for(int v=start;v<end;v+=3){
@@ -1431,6 +1460,7 @@ void raster(int start,int end){
    if(ab(d)>.0000001f)bias=N*(-sun.z/(6*d));
   }
   U ink=verts[v].c;
+  bool karstLake=v>=landEnd&&v<blockEnd&&(ink>>24)>=210&&(ink>>24)<=214;
   bool rockFace=v>=landEnd&&v<blockEnd&&(ink>>24)>=216&&(ink>>24)<=252;
   float tagX=(b.tag-a.tag)*bX+(c.tag-a.tag)*cX;
   float tagY=(b.tag-a.tag)*bY+(c.tag-a.tag)*cY;
@@ -1498,7 +1528,19 @@ void raster(int start,int end){
       }
       float tag=rockFace?a.tag+(x+.5f-a.x)*tagX+y*tagY:255;
       float margin=rockFace?sm(240,252,tag):1;
-      if(dist<76&&margin>0){
+      if(karstLake){
+       float speed=.07f+.55f*((ink>>24)-210)*.25f;
+       float x=(int(eye.x)&1023)+(eye.x-int(eye.x))+local.x,y=loc.y;
+       float bend=noise(x*1.37f+.13f*T,y*1.61f-T*speed)-.5f;
+       float r=noise(x*2.75f+T*.16f+bend,(y-T*speed)*4.4f+bend*.8f);
+       float wave=noise(x*5.35f+1.41f*r,(y+T*.19f)*11.7f+bend);
+       float angle=sm(.75f,.02f,ab(local.z)/dist);
+       float glitter=sm(.69f,.97f,r*.58f+wave*.42f);
+       float mirror=sm(.36f,.86f,noise(local.x*.12f+2*bend+wave*.48f,local.y*.17f+wave*.43f));
+       float shaft=skylightPower*sm(53,0,sq(local.x-skylight.x)+sq(local.y-skylight.y));
+       paint=paint*(.78f+.24f*wave+.27f*r-.35f*mirror*angle)+V{124,174,192}*(glitter*(.26f+.58f*angle)+angle*(.028f+.107f*mirror)+shaft*(.36f+.45f*r));
+      }
+      if(dist<76&&margin>0&&!karstLake){
       float u=(eye.x-int(eye.x)+local.x)*107,v=(eye.y-int(eye.y)+local.y)*107;
       int i=fl(u),j=fl(v),ix=i+(int(eye.x)&1023)*107,iy=j+(int(eye.y)&1023)*107;
       auto tex=[](int a,int b){return float(sward[(a&1023)+((b&1023)<<10)]&255);};
@@ -1516,7 +1558,8 @@ void raster(int start,int end){
        float grit=rockNoise<43008,39936>(42*u+27*loc.z,39*v0-24*loc.z)-.5f;
        paint=paint*(1+(1-margin)*sm(52,10,dist)*(.23f*p+.31f*grain+layer+.32f*grit*sm(17,3,dist)));
       }
-      if(dist<64&&(verts[v].c>>31)){
+      if(skylightPower>0&&(rockFace||karstLake))paint=paint+V{66,106,125}*radiance(local);
+      if(dist<64&&(verts[v].c>>31)&&!karstLake){
        float d=occlusion({eye.x,eye.y,loc.z},dist,local,bias)*(v>=landEnd?.68f:1.f);
        if(rockFace)d*=sat((tag-216)/24);
        paint=paint*V{1-.59f*d,1-.49f*d,1-.32f*d};
@@ -1550,7 +1593,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  cloudfield::origin();
  Z=(params[20]?params[21]:elevation(X,Y))+h;
  cameraTail={params[241],params[242],0};
- eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
+ eye={X,Y,Z};locateSkylight();viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  grove::daylight=params[170]?params[174]:1;
  grove::dusk=params[170]?params[179]:0;

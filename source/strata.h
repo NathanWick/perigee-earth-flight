@@ -75,7 +75,7 @@ int excavate(int x,int y,int cm,int op){
  return result;
 }
 struct Column {
- float skin;
+ float skin,line,water,stream,light;
  bool breach,lava;
  int n;
  Span air[maxCuts+7];
@@ -101,17 +101,40 @@ bool pocket(int i,int j,int k,float skin,Span &s){
 }
 int band(float z){return int(fl((z+36)/48));}
 Column section(int i,int j,int slice){
- Column c;
+ Column c{};c.water=-100;c.line=-1e7f;
  float x=i+.5f,y=j+.5f;
  auto s=hollows::site(x,y);
  float rock=hollows::surface(x,y,countryRock(x,y),s);
  c.skin=rock+sculpt::offset(x,y);c.n=0;c.lava=false;
- if(hollows::inside(s)&&land(x,y)>.92f){
+ if(hollows::zone(s)&&s.y>=0&&s.y<=hollows::length&&land(x,y)>.92f){
   c.lava=s.lava;
-  for(int k=0;k<2;k++)if(hollows::side(s,k)<0){
-   float a=hollows::floor(s.y-.5f,s,k),b=hollows::floor(s.y+.5f,s,k);
-   float roof=hollows::roof(s,k);
-   c.add({(a+b)*.5f,roof,b-a});
+  bool trunk=hollows::side(s,0)<0,extension=hollows::wing(s);
+  if(trunk||extension){
+   float a=hollows::floor(s.y-.5f,s,0),b=hollows::floor(s.y+.5f,s,0);
+   float bed=(a+b)*.5f,roof=trunk?hollows::roof(s,0):bed;
+   float grade=b-a;
+   if(extension){
+    auto &row=hollows::survey(s);
+    auto g=hollows::gallery(row,s.x);
+    float u=(s.x-row.centre)*row.dir;
+    // Keep the main paths and the historic thin roofs intact.
+    if(u>3&&(!trunk||g.shore> -5)){
+     bed=g.bed;
+     if(g.shore> -6)grade=0;
+    }
+    float envelope=rock-2.9f;
+    if(g.throat<6)envelope=mix(envelope,rock+1.1f,sm(6,3,g.throat));
+    float ceiling=mn(g.ceiling,envelope);
+    if(g.throat<7)ceiling=mix(ceiling,envelope,sm(7,3,g.throat));
+    float width=sm(-.5f,3.5f,g.edge);
+    roof=mx(roof,mix(bed+3.1f,ceiling,width));
+    c.line=g.water;c.water=g.shore;c.light=g.light;c.stream=g.stream;
+   }
+   if(roof>bed+2.1f)c.add({bed,roof,grade});
+  }
+  if(hollows::side(s,1)<0){
+   float a=hollows::floor(s.y-.5f,s,1),b=hollows::floor(s.y+.5f,s,1);
+   c.add({(a+b)*.5f,hollows::roof(s,1),b-a});
   }
  }
  // Retain the stone between surveyed routes. Deeper rock and all
