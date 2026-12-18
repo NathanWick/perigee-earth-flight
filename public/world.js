@@ -19,7 +19,26 @@ async function texture(name){
  return data
 }
 let pool=[]
-const shard=self.location.search==='?terrain'
+// A low-pass copy of the wind warp stops a one-pixel camera move from
+// sampling unrelated billows. Prepare once on the flight worker only.
+let fronts
+function filterFronts(){
+ const stride=compact?4:8
+ fronts=new Uint32Array(192*192)
+ for(let j=0;j<192;j++)for(let i=0;i<192;i++){
+  let r=0,g=0,b=0
+  for(let v=0;v<stride;v++){
+   let k=((j*stride+v)*vaporSize+i*stride)
+   for(let u=0;u<stride;u++){
+    const c=vapor[k++];r+=c&255;g+=(c>>8)&255;b+=(c>>16)&255
+   }
+  }
+  const f=1/(stride*stride)
+  fronts[j*192+i]=Math.round(r*f)|(Math.round(g*f)<<8)|(Math.round(b*f)<<16)
+ }
+}
+
+const shard=self.location.search.startsWith('?terrain')
 async function init(){
  if(compact){
   // No copies of relief or land data in additional workers.
@@ -32,10 +51,11 @@ async function init(){
    else if(name==='galaxy')galaxy=map
    else vapor=map
   }
-  postMessage({ready:true});return
+  filterFronts();postMessage({ready:true});return
  }
  ;[range,stone,zone]=await Promise.all([texture('range'),texture('relief'),texture('basin')])
  ;[globe,galaxy,vapor]=await Promise.all([texture('earth'),texture('galaxy'),texture('vapor')])
+ filterFronts()
  // Give helpers only the land mask and relief textures.
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   let shared=new Uint8Array(6144*(4096+3072))
@@ -43,7 +63,7 @@ async function init(){
   for(let i=0;i<globe.length;i++)shared[i+zone.length]=globe[i]>>8
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=40')
+    let child=new Worker('world.js?terrain&v=41')
     child.postMessage({shared,stone,range,vapor})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -109,12 +129,20 @@ function local(p,weight,left=0,right=W){
   return land*(ridge(x*.0125,y*.0125)*3.706+rock(x*.45,y*.45)*.02745+rock(x*5,y*5)*.0015)
  }
  let base=map(lon,lat),coast=smooth(91,142,base>>8&255)
- let eye=elevation(X,Y,coast)+h
+ const patch=p.survey,weightLocal=patch?.weight||0,valleyMix=planet?0:smooth(5900,1450,h)
+ let eye=(weightLocal?mix(elevation(X,Y,coast),patch.eye,weightLocal):elevation(X,Y,coast))+h
+ function surveyed(e,n){
+  const x=(patch.dx+e)/128+64,y=(patch.dy+n)/128+64
+  const i=Math.floor(x),j=Math.floor(y),k=i+128*j,a=patch.data
+  if(i<0||i>=127||j<0||j>=127)return patch.eye
+  return mix(mix(a[k],a[k+1],x-i),mix(a[k+128],a[k+129],x-i),y-j)*.125-2048
+ }
  let fog=.000022*8150*(1-Math.exp(-h/8150))/h+.000083*Math.exp(-h/2200)
  const mu=p.sun[2],day=smooth(-.086,.118,mu),gold=Math.exp(-Math.abs(mu)*14)
  const lr=.125+.875*day+.37*gold,lg=.19+.81*day+.067*gold,lb=.32+.68*day-.08*gold
  let wet=p.weather[1],veil=wet*smooth(5500,1700,h),shade=1-wet*.29
- const wX=(Math.PI*R+16*p.time+1870)*.016,wY=(Math.PI*.5*R+5*p.time-3640)*.016
+ const shadow=3750/Math.max(.18,mu),time=p.cloudTime??p.time
+ const wX=(Math.PI*R+16*time-p.sun[0]*shadow*sc)*.016,wY=(Math.PI*.5*R+5*time-p.sun[1]*shadow)*.016
  let mpp=1/f,trial=h/(.5*p.fov*ca+sa)
  if(trial<0){trial=h}
  if(weight===1)a.fill(0)
@@ -134,10 +162,18 @@ function local(p,weight,left=0,right=W){
    let q=(d*d+lateral*lateral)/(2*R)
    let x=X+(d*dx+rx2*lastH)*sc,y=Y+d*dy+ry2*lastH
    if(d>45 && (n%5===0 || ls<1&&ls>0))ls=smooth(91,142,(map(x/(RAD*R)-180,y/(RAD*R)-90)>>8)&255)
-   let near=sat(1-d*.0004),mid=sat(1-d*.000075)
+   // Filter each frequency by screen footprint, including straight down.
+   const metres=nz*mpp
+   let near=sat(1-d*.0004)*smooth(.65,.17,metres),mid=sat(1-d*.000075)*smooth(7,1.8,metres)
    let u=ls>0&&mid>0?rock(x*.45,y*.45):120,v=ls>0&&near>0?rock(x*5,y*5):120
    let height=eye+q
    if(ls>0)height-=ls*(ridge(x*.0125,y*.0125)*3.706+mix(120,u,mid)*.02745+mix(120,v,near)*.0015)
+   let approach=0,relief=0
+   if(weightLocal&&d<4930){
+    const e=(x-X)/sc,north=y-Y
+    approach=weightLocal*smooth(4930,2200,Math.sqrt(e*e+north*north))
+    if(approach){relief=surveyed(e,north);height=mix(height,eye+q-relief,approach)}
+   }
    if(d<112&&h<106)height=mix(h+q,height,Math.max(smooth(25,106,h),smooth(34,112,d)))
    lastH=lastH*.52+height*.48
    let z=d*ca+height*sa,row=H*.5+f*(ca*height-sa*d)/z
@@ -148,15 +184,15 @@ function local(p,weight,left=0,right=W){
     let point=terrainLight(x*.0125,y*.0125)
     let bright=(point>>8&255)*.00315+.37,grit=(point>>16&255)*.007
     let small=(u-123)*.31*mid+(v-125)*.13*near
-    let fine=sat(1-d*.00017)
+    let fine=sat(1-d*.00017)*smooth(.25,.04,metres)
     if(fine>0){let dirt=rock(x*48,y*48)
     small+=fine*((dirt-123)*.18+(rock(x*330,y*330)-128)*.12)}
     let high=sat((point&255)*.021-3.25+small*.007)
     let mountain=sat((grit-.28)*2.5+small*.009+(u-125)*.002)
     let tufts=0
-    if(d<380){
+    if(d<380&&metres<.3){
       let detail=stone[(Math.floor(x*(compact?14.5:29))&tileMask)+((Math.floor(y*(compact?14.5:29))&tileMask)<<tileBits)]
-      tufts=(1-d/380)*(((detail>>8&255)-125)*.38+((detail>>16&255)-128)*.17)
+      tufts=smooth(.3,.06,metres)*(1-d/380)*(((detail>>8&255)-125)*.38+((detail>>16&255)-128)*.17)
       small+=tufts
     }
     let R1=(78+mountain*59+small+high*77)*bright
@@ -167,12 +203,22 @@ function local(p,weight,left=0,right=W){
     let spec=(wave-127)*.14+(rock(x*7-p.time*4,y*16+p.time*7)-128)*.17*fine
     let glow=Math.max(0,spec-14)*5*(.52+.48*Math.sin(.00013*y))+13*mark
     r=mix(14+spec+glow,R1,ls);g=mix(74+spec+glow+17*ls,G1,ls);b=mix(115+spec+glow,B1,ls)}
+    if(approach){
+     const snow=smooth(285,525,relief)
+     r=mix(r,78+135*snow+small*.5,approach)
+     g=mix(g,107+126*snow+small*.5,approach)
+     b=mix(b,58+184*snow+small*.5,approach)
+    }
     if(d<84000){
      const cloud=(vaporAt(x*.016-wX,y*.016-wY)&255)/255+p.weather[0]
      const shadeFactor=1-.23*smooth(.43,.7,cloud)*smooth(84000,50000,d)
      r*=shadeFactor;g*=shadeFactor;b*=shadeFactor
     }
     let light=1-Math.exp(-Math.sqrt(d*d+h*h)*fog-d*veil*.00056)
+    if(valleyMix){
+     const q=d*(.000135+.0005*wet)
+     light=mix(light,1-(1-smooth(4800,9000,d))/(1+q+q*q),valleyMix)
+    }
     r=mix(r*shade,167-86*veil,light);g=mix(g*shade,197-94*veil,light);b=mix(b*shade,232-104*veil,light)
     if(!planet){
      // Reflect the local light along the water plane, with a wider
@@ -190,28 +236,22 @@ function local(p,weight,left=0,right=W){
     let tint=weight===1?1:weight*(1-smooth(110000,270000,d)*smooth(38000,54000,h))
     for(let j=end;j<edge;j++){
      let o=(j*W+i)*4
+     // Use identical interpolation in both paths. Switching from flat
+     // spans to gradients at full weight made the 38 km boundary flash.
+     const k=(j-end)*dr,rr=mix(r,pr,k),gg=mix(g,pg,k),bb=mix(b,pb,k)
      if(weight===1){
-      const k=(j-end)*dr
-      a[o]=mix(r,pr,k);a[o+1]=mix(g,pg,k);a[o+2]=mix(b,pb,k);a[o+3]=255
+      a[o]=rr;a[o+1]=gg;a[o+2]=bb;a[o+3]=255
       continue
      }
-     a[o]=mix(a[o],r,tint);a[o+1]=mix(a[o+1],g,tint);a[o+2]=mix(a[o+2],b,tint);a[o+3]=mix(a[o+3],255,tint)
+     a[o]=mix(a[o],rr,tint);a[o+1]=mix(a[o+1],gg,tint);a[o+2]=mix(a[o+2],bb,tint);a[o+3]=mix(a[o+3],255,tint)
     }
     pr=r;pg=g;pb=b;edge=end;if(edge===0)break
    }
    d+=dz
   }
-  // Each worker fills its own sky above the terrain silhouette. No transparent
-  // gaps that would leave old projected pixels in the display buffer.
-  if(h<=5500&&edge>0){
-   for(let j=0;j<edge;j++){
-    const ry=(.5*H-j)/f,up=ca*ry-sa,front=ca+sa*ry
-    const el=sat(up/Math.sqrt(1+rx*rx+ry*ry)+Math.sqrt(2*h/R))
-    const k=Math.sqrt(el),o=(j*W+i)*4
-    a[o]=(194-180*k)*lr;a[o+1]=(218-155*k)*lg;a[o+2]=(243-111*k)*lb
-    a[o+3]=253
-   }
-  }
+  // All sky pixels take the same optical path down to the surface.
+  // Clear the unfilled part of this column even when reusing a worker.
+  if(weight===1)for(let j=0;j<edge;j++)a[(j*W+i)*4+3]=0
  }
 }
 // Perspective mapping into a fixed celestial reference frame. Only the
@@ -281,7 +321,7 @@ function render(p){
  let weight=1-smooth(38000,planet?173000:112000,p.h)
  if(weight<1)orbit(p)
  if(weight>0)local(p,weight)
- if(p.h>5500)fillSky(p)
+ fillSky(p)
  ctx.putImageData(pixels,0,0)
 }
 function orbit(p){
@@ -292,9 +332,9 @@ function orbit(p){
  let D=h*(2*R+h),S=R+h
  const orbital=!planet,optics=airProfile.build(h)
  const relief=orbital?smooth(21000,98000,h)*smooth(550000,225000,h):0
- const regional=orbital&&p.weather[0]>=-.95?smooth(38000,117000,h)*smooth(530000,220000,h):0
+ const regional=orbital&&p.weather[0]>=-.95?smooth(38000,117000,h):0
  const cloudR=R+3750,cloudD=(h-3750)*(S+cloudR)
- const windX=16*p.time/(R*RAD),windY=5*p.time/(R*RAD)
+ const windX=16*(p.cloudTime??p.time)/(R*RAD),windY=5*(p.cloudTime??p.time)/(R*RAD)
  const sunlight=p.sun[2],sunX=p.light[0],sunY=p.light[1],sunZ=p.light[2]
  a.fill(0)
  for(let i=0;i<W;i++){
@@ -339,12 +379,11 @@ function orbit(p){
     let haze=1/(1+pm*pm*14),hot=sunStrength*haze
     let tint=low+(1-low)*hot
     let red=3+ct*(17+44*low)+light*1.44,green=16+ct*(13+61*low)+light*.91,blue=38+land*.108+light*.38
-    c=clouds&&p.weather[0]>=-.95?(map(px-windX,py-windY)&255)/255*clouds:0
+    c=!orbital&&clouds&&p.weather[0]>=-.95?(map(px-windX,py-windY)&255)/255*clouds:0
     if(regional){
      const ex=cx-windX,ny=cyGeo-windY
-     const banks=vaporAt((71*ex-49*ny)*(1536/360),(37*ex+91*ny)*(1536/360))
-     const mass=.69*(map(ex,ny)&255)/255+.31*(banks&255)/255+.56*p.weather[0]
-     c=mix(c,smooth(.14,.88,mass)*(.86+.14*(banks>>8&255)/255),regional)
+     const mass=weatherFront(ex,ny)+.56*p.weather[0]
+     c=regional*smooth(.14,.88,mass)*.96*(1-.39*p.weather[1])
     }
     let cloud=c*(.62+.38*haze)
     red+=cloud*(119+107*tint);green+=cloud*(139+77*tint);blue+=cloud*(153+49*tint)
@@ -409,31 +448,53 @@ function orbit(p){
 }
 // Periodic weather atlas. Packed direct light and cloud water interpolate
 // together. In software, integrate one short sight line per 2x2 pixel block.
-function vaporAt(x,y){
- if(compact){x*=.5;y*=.5}
- const n=vaporSize,i=Math.floor(x),j=Math.floor(y),k=((i%n)+n)%n,l=((j%n)+n)%n
+function vaporAt(x,y,coarse=false){
+ const data=coarse?fronts:vapor,n=coarse?192:vaporSize
+ if(coarse){x*=.125;y*=.125}
+ else if(compact){x*=.5;y*=.5}
+ x-=.5;y-=.5
+ const i=Math.floor(x),j=Math.floor(y),k=((i%n)+n)%n,l=((j%n)+n)%n
  const u=(k+1)%n,v=(l+1)%n*n,t=x-i,row=l*n
- return blend(blend(vapor[row+k],vapor[row+u],t),blend(vapor[v+k],vapor[v+u],t),y-j)
+ return blend(blend(data[row+k],data[row+u],t),blend(data[v+k],data[v+u],t),y-j)
+}
+// Longitude periods are integers so the envelope wraps at the date line.
+// The same two displaced frequency bands feed the flight and surface skies.
+function weatherFront(lon,lat){
+ const u=lon/360,v=lat/360
+ const bank=vaporAt((71*u-49*v)*1536,(37*u+91*v)*1536)
+ const billow=vaporAt((311*u+121*v+.14*((bank&255)/255-.5))*1536,
+                     (-93*u+369*v+.14*((bank>>16&255)/255-.5))*1536)
+ return .69*(map(lon,lat)&255)/255+.31*(bank&255)/255+.31*((billow&255)/255-.5)
 }
 function atmosphere(p){
  if(p.weather[0]<-.95||planet&&planet!==11)return
- const h=p.h,near=smooth(380000,40000,h)*(planet?1:1-smooth(38000,117000,h))
+ const h=p.h,near=planet?smooth(380000,40000,h):1-smooth(38000,117000,h)
  if(!near)return
+ if(!fronts)filterFronts()
  const [bias,rain,charge,flash]=p.weather,f=H/p.fov
- const x0=p.lon*R-16*p.time,y0=p.lat*R-5*p.time
+ const time=p.cloudTime??p.time,x0=p.lon*R-16*time,y0=p.lat*R-5*time
  const sc=1/Math.max(.12,Math.cos(p.lat)),a=pixels.data,[right,up,fw]=p.basis
  const zoneRain=rain*smooth(5500,1700,h)
+ const radius=R+h,cl=Math.cos(p.lat),sl=Math.sin(p.lat)
+ const inner=(1800-h)*(radius+R+1800),outer=(5700-h)*(radius+R+5700),land=h*(radius+R)
  const block=2
  for(let j=0;j<H;j+=block){
   let y=(H*.5-j-.5)/f
   for(let i=0;i<W;i+=block){
    const x=(i+.5-W*.5)/f,m=1/Math.sqrt(1+x*x+y*y)
    const z=(fw[2]+x*right[2]+y*up[2])*m
-   if(h<1800&&z<-.02)continue
-   let far=z<-.001?Math.min(600000,h/-z):600000
-   const slope=z+.5*Math.min(160000,far)*(1-z*z)/R,inv=1/(Math.abs(slope)+.00001)
-   const start=Math.max(0,(slope<0?h-5700:1800-h)*inv)
-   const end=Math.min(far,530000,(slope<0?h-1800:5700-h)*inv)
+   const b=radius*z,disc=b*b-land
+   const far=b<0&&disc>=0?Math.min(600000,land/(-b+Math.sqrt(disc))):600000
+   const bottom=b*b+inner,top=b*b+outer
+   // Intersect the same two shells, including rays starting in the volume.
+   let start=0,end=0
+   if(top>=0&&(b<0||h<5700)){
+    const edge=Math.sqrt(top)
+    if(h>5700)start=-b-edge
+    if(h<1800)start=-b+Math.sqrt(bottom)
+    end=Math.min(far,530000,h>=1800&&b<0&&bottom>=0?-b-Math.sqrt(bottom):-b+edge)
+   }
+   if(end<=start&&!zoneRain)continue
    let trans=1,light=0,fade=0
    const sunRay=(p.light[2]+x*p.light[0]+y*p.light[1])*m
    const mu=p.sun[2]+.026+sunRay*sat(((end+start)*.5)/R)
@@ -443,36 +504,39 @@ function atmosphere(p){
     const mid=(start+end)*.5,dirX=(fw[0]+x*right[0]+y*up[0])*m*sc,dirY=(fw[1]+x*right[1]+y*up[1])*m
     const len=end-start,spread=smooth(125000,11000,mid)
     const east=(x0+dirX*mid)*.016,north=(y0+dirY*mid)*.016
-    const weather=vaporAt((east*.819-north*.574)*.273+276.48,(east*.574+north*.819)*.273+1090.56)
-    const macro=(map(east/(.016*R*RAD),Math.max(-90,Math.min(90,north/(.016*R*RAD))))&255)/255
-    const regional=mix((weather&255)/255,macro,.57+.32*smooth(8000,180000,mid)),layer=(weather>>16&255)/255,stratus=smooth(.35,.74,layer)
+    const weather=vaporAt((east*.819-north*.574)*.273+276.48,(east*.574+north*.819)*.273+1090.56,true)
+    const regional=(weather&255)/255,layer=(weather>>16&255)/255,stratus=smooth(.35,.74,layer)
     const du=(regional-.5)*176.64,dv=(layer-.5)*176.64
-    const shift=mix(.29,.69,smooth(18000,145000,mid))*(regional-.35)+bias,side=smooth(-.7,.65,-z)
-    let envelope=1
-    if(!planet&&mid>8000){
-     const u=east/(.016*R*TAU),v=north/(.016*R*TAU)
-     const banks=vaporAt((71*u-49*v)*1536,(37*u+91*v)*1536)
-     const cover=.69*macro+.31*(banks&255)/255+.56*bias
-     envelope=mix(1,smooth(.05,.66,cover)*.97,smooth(8000,52000,mid))
+    let lon=east/(.016*R*RAD),lat=north/(.016*R*RAD)
+    if(mid>16000){
+     const ex=dirX*mid/sc,ny=dirY*mid,up=radius+z*mid
+     const w=smooth(16000,62000,mid)
+     lon=mix(lon,(p.lon+Math.atan2(ex,up*cl-ny*sl)-16*time/R)/RAD,w)
+     lat=mix(lat,(Math.asin(Math.max(-1,Math.min(1,(up*sl+ny*cl)/Math.sqrt(ex*ex+ny*ny+up*up))))-5*time/R)/RAD,w)
     }
-    const stride=spread*len*.25
+    const cover=weatherFront(lon,Math.min(90,Math.max(-90,lat)))+.56*bias
+    const envelope=smooth(.018,.54,cover+.04)*smooth(0,180,len)
+    const shift=.54*(cover-.37)+.36*bias,side=smooth(-.7,.65,-z)
+    const stride=spread*len*.25,detail=smooth(240,22,mid*block/f)
+    const sheet=smooth(26500,130000,mid),alpha=.93*smooth(.14,.88,cover)
     let t=mid-1.5*stride
-    for(let q=0;q<4&&trans>.025;q++,t+=stride){
-     const level=sat((h+slope*t-1800)/3900)
+    for(let q=0;q<4&&trans>.025&&sheet<1&&envelope>0;q++,t+=stride){
+     const level=sat((h+t*(z+.5*t*(1-z*z)/radius)-1800)/3900)
      const u=(x0+t*dirX)*.016,v=(y0+t*dirY)*.016
      const field=vaporAt(u+du+44.54*(level-.5),v+dv-16.9*(level-.5))
      const plume=vaporAt((u*.819-v*.574)*1.37+du*.45,(u*.574+v*.819)*.68+dv*.45)
      const water=mix(field&255,plume&255,.23+.38*stratus)/255
-     if(water+shift<.225)continue
-     const curls=(vaporAt(u*5+123*level,v*5+38*level+p.time*.49)>>16&255)/255
+     if(water+shift<.02)continue
+     const curls=detail?mix(.48,(vaporAt((u+du+44.54*(level-.5))*5+123*level,(v+dv-16.9*(level-.5))*5+38*level+time*.49)>>16&255)/255,detail):.48
      const tower=smooth(.26,.78,(plume>>16&255)/255+.32*(regional-.5))
-     const edge=(level-mix(.35+.24*tower,.63,stratus))*mix(1.62-.94*tower,1.92,stratus)
-     const shape=water+shift+(.25+.22*level)*(curls-.48)+.14*((field>>16&255)/255-.5)+.19*(tower-.5)
+     const edge=(level-mix(.35+.24*tower,.63,stratus)-.12*((field>>16&255)/255-.5))*mix(1.62-.94*tower,1.92,stratus)
+     const shape=water+shift+.09*((weather>>8&255)/255-.5)+(.2928+.24*level)*(curls-.48)+.14*((field>>16&255)/255-.5)+.19*(tower-.5)
      const density=smooth(.39,.71,shape-.98*edge*edge)*smooth(0,.11,Math.min(level,1-level))
      let op=1-Math.exp(-Math.min(3.15,len*.000273)*density)
      let lit=sat(mix(field>>8&255,plume>>8&255,.35)*.00251+.52*level+.2*curls+.15*side-.19*water-.08)
      light+=trans*op*lit;trans*=1-op
     }
+    trans=mix(trans,1-alpha,sheet);light=mix(light,.78*alpha,sheet)
     fade=near*smooth(530000,170000,mid)*envelope
    }
    const alpha=fade*(1-trans),mist=zoneRain*(.61+.39*smooth(.1,.6,-z))*(1-Math.exp(-far*.00056))
@@ -483,7 +547,6 @@ function atmosphere(p){
    let cb=(160*alpha+87*k)*tint+alpha*flash*135
    for(let yy=j;yy<j+block&&yy<H;yy++)for(let xx=i;xx<i+block&&xx<W;xx++){
     let o=(yy*W+xx)*4
-    if(h<=5500&&a[o+3]===255&&(h<1800||z>=0))continue
     a[o]=mix(a[o]*(1-alpha)+cr*lr,81*lr+flash*90,mist)
     a[o+1]=mix(a[o+1]*(1-alpha)+cg*lg,103*lg+flash*90,mist)
     a[o+2]=mix(a[o+2]*(1-alpha)+cb*lb,128*lb+flash*90,mist)
@@ -518,7 +581,7 @@ async function draw(p){
      ctx.drawImage(parts[i],x,0,len,H,x,0,len,H);parts[i].close()
     }
   }
-  {pixels=ctx.getImageData(0,0,W,H);if(p.h>5500)fillSky(p);atmosphere(p);ctx.putImageData(pixels,0,0)}
+  {pixels=ctx.getImageData(0,0,W,H);fillSky(p);atmosphere(p);ctx.putImageData(pixels,0,0)}
  }else{render(p);if(p.h<380000){atmosphere(p);ctx.putImageData(pixels,0,0)}}
  const img=surface.transferToImageBitmap()
  postMessage({img,p},[img])

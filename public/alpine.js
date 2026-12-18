@@ -62,7 +62,38 @@ const alpine=(()=>{
   if(!e&&!n&&p.walk===false)return m.terrainLevel(x,y)
   return m.elevation(x+e,y+n)
  }
- const weight=p=>m&&p.body===0?smooth(7400,1280,p.h):0
+ // Keep the volume in front of the ship until it clears the upper deck.
+ const weight=p=>m&&p.body===0?smooth(3600,1280,p.h):0
+ // Survey a stable 128 m lattice, including biome changes and sculpted
+ // terrain. The next patch overlaps the old one by more than the visible
+ // radius. No partial rows, moving texture coordinates or synchronous bake.
+ let current=null,pending=null,serial=0,confidence=0
+ function survey(p){
+  if(!m||p.body||p.h>22000){current=pending=null;confidence=0;return null}
+  const [x,y]=local(p),revision=m.worldRevision()
+  const outside=q=>!q||Math.max(Math.abs(x-q.x),Math.abs(y-q.y))>2060
+  if(outside(current)||current.rev!==revision){
+   if(!pending||Math.max(Math.abs(x-pending.x),Math.abs(y-pending.y))>4500){
+    pending={x:Math.round(x/2048)*2048,y:Math.round(y/2048)*2048,rev:revision,
+     data:new Uint16Array(128*128),row:0,serial:++serial}
+   }
+   const q=pending,end=Math.min(128,q.row+8)
+   for(;q.row<end;q.row++){
+    const north=q.y+(q.row-64)*128
+    for(let i=0;i<128;i++){
+     const z=m.terrainLevel(q.x+(i-64)*128,north)
+     q.data[q.row*128+i]=Math.max(0,Math.min(65535,Math.round((z+2048)*8)))
+    }
+   }
+   if(end===128){current=q;pending=null}
+  }
+  if(!current)return null
+  const dx=x-current.x,dy=y-current.y
+  if(Math.max(Math.abs(dx),Math.abs(dy))>7900){confidence=0;return null}
+  confidence=Math.min(1,confidence+.055)
+  const weight=smooth(16800,3800,p.h)*smooth(7600,3100,Math.max(Math.abs(dx),Math.abs(dy)))*smooth(0,1,confidence)
+  return {dx,dy,data:current.data,id:current.serial,weight,eye:height(p)}
+ }
  // Inflate the landscape by the span of the hull, with a gradual
  // approach to slopes. Buildings are handled separately as breakable voxels.
  function clearance(q,ground){
@@ -167,8 +198,8 @@ const alpine=(()=>{
      if(terrain==1){
      vec2 index=floor(delta.xy+cutOrigin)+256.;
      if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
-     float t=dist*(.000237+.0005*wet);
-     float fog=1.-(1.-smoothstep(3600.,9000.,dist))/(1.+t+t*t);
+     float t=length(delta.xy)*(mix(.000237,.000135,smoothstep(120.,1650.,camera.z))+.0005*wet);
+     float fog=1.-(1.-smoothstep(4800.,9000.,length(delta.xy)))/(1.+t+t*t);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
@@ -535,6 +566,7 @@ const alpine=(()=>{
   const dx=x-config[0],dy=y-config[1]
   config[243]=+(config[241]!==Math.fround(dx)||config[242]!==Math.fround(dy))
   config[241]=dx;config[242]=dy
+  config[23]=p.cloudTime??p.time
   config[20]=+!!(p.walk||Number.isFinite(p.anchor));config[21]=height(p);config[22]=p.clearance??p.h
   if(!p.walk&&!firstPerson){
    const pose=hullPose(p,w/h)
@@ -629,7 +661,7 @@ const alpine=(()=>{
   return [config[120],config[121]]
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
-  gradient,wildlifeStats:()=>config?.slice(220,235),
+  survey,gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   get indoors(){return indoors},get severe(){return severe},height,local,shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

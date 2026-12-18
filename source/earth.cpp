@@ -153,7 +153,10 @@ float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu;U seen;
 V sun={-.62f,-.55f,.56f},haze;
 float dustDensity=0;
-float fog(float d){float q=d*(.000237f+.0005f*wet+dustDensity);return 1-(1-sm(3600,9000,d))/(1+q+q*q);}
+float fog(float d){
+ float q=d*(mix(.000237f,.000135f,sm(120,1650,Z))+.0005f*wet+dustDensity);
+ return 1-(1-sm(4800,9000,d))/(1+q+q*q);
+}
 V light(V color,float k){
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
 }
@@ -961,32 +964,19 @@ void explorers(){
   oval(pos(.222f,.002f,1.618f),{.042f,.12f,.025f},rgb(0x7cfeff));
  }
 }
+#include "weather-field.h"
 V skyAt(float x,float y){
  V d=norm(front+right*x+up*y);
  if(d.z<-.041f)return haze;
  float t=mx(.005f,d.z),day=sat(dot(d,grove::star)),glow=sq(sq(sq(day)));
  V sky=mix(rgb(0xf5fbff),rgb(0x1876c0),sm(-.12f,.65f,t));
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
- // Project through a curved, wind-driven layer. Oblique rays reach
- // the horizon without the pinching of a flat plane at d.z == 0.
- float dz=mx(240,3640-Z),range=2*dz/(t+root(t*t+dz*.000000314f));
- float u=(X+d.x*range-T*13)*.0005f,v=(Y+d.y*range-T*6)*.0005f;
- float banks=noise(u*.41f+13,v*.29f-19);
- float skew=noise(.37f*v+.08f*u,.51f*u)-.5f;
- float a=.87f*u+.49f*v+1.7f*skew,b=.87f*v-.49f*u+1.48f*banks;
- float density=noise(a,b)*.43f+noise(u*2.17f,v*2.17f)*.22f+noise(a*4.13f,b*3.63f)*.115f
-              +noise(u*10.2f,v*12.1f)*.06f+banks*.19f;
- float veil=sm(.54f,.85f,noise(a*.8f+T*.002f,b*4.9f))*sm(.22f,.66f,t)*.24f;
- if(cloud>-.95f)sky=mix(sky,rgb(0xe0ebff),veil);
- density+=cloud*.55f;
- float billow=noise(a*1.8f+skew,b*1.3f+banks);
- density+=.14f*(billow-.5f)+.1f*(banks-.5f);
- float alpha=cloud>-.95f?sm(.455f,.632f,density)*sm(.008f,.2f,t)*(1-sm(2500,5000,Z)):0;
+ sky=mix(sky,rgb(0xf2f6ff),cloudfield::ice(d));
+ float density=0,light=.55f;
+ float alpha=cloudfield::through(d,density,light);
  if(alpha>0){
-  V sun=grove::star;
-  float shade=noise(a+sun.x*.31f,b+sun.y*.31f);
-  float base=sat(sm(.47f,.84f,density)*.64f+(shade-billow)*.5f+.12f-.32f*glow);
-  sky=mix(sky,mix(rgb(0xfffef6),rgb(0x849eb7),base),alpha);
+  V cloudLight=mix(rgb(0x546f95),rgb(0xfffcf6),light)+V{69,45,24}*(glow*(1-.5f*density));
+  sky=mix(sky,cloudLight,alpha);
  }
  sky=sky+V{164,98,38}*glow+V{255,222,155}*sq(sq(sq(glow)));
  sky=mix(sky,mix(rgb(0x8593a1),rgb(0x27384e),sm(.39f,.86f,density)),wet*.84f);
@@ -1222,6 +1212,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  compact=(stream||(!gpu&&params[128]))&&params[144]!=1;
  quick=compact&&(params[144]==2||params[129]>55||!gpu);
  X=params[0];Y=params[1];h=params[2];T=params[3];wet=params[4];cloud=params[5];
+ cloudfield::origin();
  Z=(params[20]?params[21]:elevation(X,Y))+h;
  cameraTail={params[241],params[242],0};
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);

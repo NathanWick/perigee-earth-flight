@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=40':'world.js?v=40')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=41':'world.js?v=41')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -180,6 +180,7 @@ function requestScene(){
  budget=mix(budget,target,target<budget?.96:.18)
  let factor=Math.min(1,Math.sqrt(budget/W/H))
  q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
+ if(!q.body&&q.h<22000&&alpine.survey)q.survey=alpine.survey(q)
  renderStart=performance.now();rendering=true;worker.postMessage({...q,solar:undefined})
 }
 // Lens sprites are immutable. Scale their cached pixels rather than building
@@ -235,6 +236,7 @@ function plasma(p){
 }
 function flightView(){
  const p=baseView()
+ if(p.body===0&&typeof weatherTime==='function')p.cloudTime=weatherTime(s)
  return typeof motionFx!=='undefined'?motionFx.camera(s,p):p
 }
 function baseView(){

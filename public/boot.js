@@ -107,13 +107,13 @@ const earthBoot=(()=>{
   }catch(e){state.reason='Procedural fallback · '+e.message}
  }
  async function setup(){
-  let got=[0,0,0]
-  const files=['earth3d.wasm?v=37','hull.bin','sward.webp']
+  let got=[0,0,0,0]
+  const files=['earth3d.wasm?v=41','hull.bin','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
-   got[i]=Math.min(1,b/(size||[325000,1836672,740000][i]))
-   show(2+got.reduce((a,b)=>a+b,0)*10,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
+   got[i]=Math.min(1,b/(size||[600000,1836672,740000,425984][i]))
+   show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
   }))
-  const [code,model,grass]=await Promise.all(load)
+  const [code,model,grass,clouds]=await Promise.all(load)
   if(model.byteLength!==1836672)throw Error('Incomplete ship mesh')
   hull=model
   show(33,'Compiling the surface engine','WebAssembly')
@@ -133,6 +133,9 @@ const earthBoot=(()=>{
   await habitat.load
   if(!habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))throw Error('Coast data unavailable')
   m.enableCoast()
+  if(clouds.byteLength!==425984)throw Error('Incomplete atmospheric field')
+  new Uint8Array(m.memory.buffer,m.weatherField(),clouds.byteLength).set(new Uint8Array(clouds))
+  m.weatherReady()
   new Uint8Array(m.memory.buffer,m.hull(),model.byteLength).set(new Uint8Array(model))
   const bmp=await createImageBitmap(new Blob([grass],{type:'image/webp'}))
   if(bmp.width!==1024||bmp.height!==1024)throw Error('Invalid ground texture')

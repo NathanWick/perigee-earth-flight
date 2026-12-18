@@ -54,6 +54,7 @@ const worker=src('world').split('\nonmessage=e=>')[0]
 Function('assert','importScripts','self',src('physics')+'\n'+src('universe')+'\n'+worker+`
 const q=initial()
 map=()=>0x50852e
+vaporAt=()=>0x808080
 let total=0,errors=0
 for(const [w,h] of [[270,152],[158,326]]){
  W=w;H=h;pixels={data:new Uint8ClampedArray(4*w*h)}

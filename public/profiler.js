@@ -82,7 +82,7 @@ const costScope=(()=>{
  }
  // Stable reporting bands follow the shader breakpoints. These are
  // identifiers for overlapping layers, not steps in the flight physics.
- const bands=[[550000,'Orbital globe'],[380000,'Relief begins'],[345000,'Cloud shell'],[285000,'Orbital clouds'],[173000,'Regional detail'],[120000,'Relief blend'],[98000,'Air column'],[40000,'High atmosphere'],[34000,'Cloud blend'],[14000,'Atmospheric haze'],[10500,'High terrain'],[7400,'Cirrus'],[5700,'Surface blend'],[3500,'Upper cloud deck'],[1800,'Lower cloud deck'],[1280,'Below clouds'],[210,'Local terrain'],[36,'Trees & buildings'],[-Infinity,'Ground detail']]
+ const bands=[[550000,'Orbital globe'],[380000,'Relief begins'],[345000,'Cloud shell'],[285000,'Orbital clouds'],[173000,'Regional detail'],[120000,'Relief blend'],[98000,'Air column'],[40000,'High atmosphere'],[34000,'Cloud blend'],[14000,'Atmospheric haze'],[10500,'High terrain'],[7400,'Cirrus'],[5700,'Cloud approach'],[3500,'Upper cloud deck'],[1800,'Lower deck / surface'],[1280,'Below clouds'],[210,'Local terrain'],[36,'Trees & buildings'],[-Infinity,'Ground detail']]
  function classify(h){
   const index=bands.findIndex(([z])=>h>=z)
   return ['L'+String(index).padStart(2,'0'),bands[index][1]]
