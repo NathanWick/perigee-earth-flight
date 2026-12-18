@@ -1,5 +1,3 @@
-// Mesh exposed rock, including sky-facing cuts, into the retained block
-// buffer. Closed spans can share x,y without sharing a floor or ceiling.
 namespace strata {
 constexpr int radius=54;
 struct Cell {U rev;int x,y,layer;Column c;};
@@ -13,108 +11,265 @@ Column& load(int i,int j){
  }
  return q.c;
 }
-void quad(V a,V b,V c,V d,V tint){
- U ink=pack(tint);
- V v=toCam(a),w=toCam(b),u=toCam(c),t=toCam(d);
- tri(v,w,u,ink,ink,ink);tri(v,u,t,ink,ink,ink);
-}
+// Sparse surface nets. Keep the save's air intervals, but contour all their
+// crossings together. A vertex belongs to the entire neighbourhood of an
+// edge, including the sky side of a hole and any passages below it.
+namespace stonework {
+constexpr int maxPoints=49152,maxFaces=57344;
+constexpr int infinity=10000000;
+struct Run {int lo,hi,next;float floor,roof,grade;};
+struct Tile {int first;bool patch,lava;float skin;};
+struct Node {
+ V p,adj,normal;
+ int next;
+ int x,y,k;
+ float skin;
+ U ink;
+ int degree,supports;
+ float bed;
+ bool pin,lava;
+};
+struct Face {int a,b,c,d;};
+Tile tiles[128*128];
+Run runs[32768];
+Node nodes[maxPoints];
+Face faces[maxFaces];
+int countP,breaches[128*128];
+int heads[128*128],queue[128*128],nr,nn,nf,nq;
 bool deep;
-bool eligible(int i,int j){
- return ab(i-ox)<radius&&ab(j-oy)<radius&&
-  (deep||find(i,j)||hollows::tube(i+.5f,j+.5f));
+int index(int x,int y){return (x&127)+128*(y&127);}
+Tile& tile(int x,int y){return tiles[index(x,y)];}
+void begin(){
+ for(auto &v:tiles)v.first=0,v.patch=false;
+ for(int &v:heads)v=0;
+ nr=nn=nf=nq=countP=0;
 }
-// Slope floor planes in the direction of the passage. Voxel steps,
-// shafts, junctions and arches are differences of neighbouring spans.
-void cell(int i,int j){
- if(modified(i,j))return;
- auto &c=load(i,j);
- if(c.breach)cuts[256+i-ox+512*(256+j-oy)]=255;
- int n=c.n-!c.breach;
- if(!n)return;
- V E={1,0,0},N={0,1,0};
- float x=i,y=j;
- float d2=sq(x+.5f-X)+sq(y+.5f-Y);
- U id=seed(i,j);
- float variation=.92f+.16f*rand1(id);
- V rock=c.lava?rgb(0x78544a):rgb(0x78828a);
- V shale=c.lava?rgb(0x4f3430):rgb(0x525868);
- V soil=rgb(0x906343);
- auto tone=[&](float z,float weight){
-  float dep=c.skin-z;
-  float sun=sm(12,0,dep)*.47f+(c.breach?.24f:0);
-  float bounce=.16f+.35f/(1+.039f*(d2+sq(Z-z)));
-  float warm=sm(.3f,4.7f,dep);
-  float band=sm(-.96f,.99f,sin1(z*1.8f+.19f*x+.08f*y)+.47f*rand1(id+int(fl(z))));
-  V col=mix(soil,mix(shale,rock,band),warm);
-  V lit=col*((sun+bounce)*variation*weight);
-  return mix(lit,rgb(0x090b13),sm(750,2420,d2));
+// Register only occupied depth bands. Even a long hole uses a single
+// run. A closed roof keeps at least one sample of solid rock above it.
+void gather(int x,int y,bool patch=false){
+ if(modified(x+ox,y+oy))return;
+ auto &t=tile(x,y);
+ if(t.first&&(!patch||t.patch))return;
+ const auto &c=load(x+ox,y+oy);
+ bool queued=t.first;
+ t.first=0;
+ bool aperture=c.breach;
+ patch|=aperture;
+ if(patch){
+  cuts[256+x+512*(256+y)]=255;
+  t.patch=true;
+ }
+ t.lava=c.lava;t.skin=c.skin;
+ int n=c.n-!patch;
+ for(int j=n-1;j>=0;j--){
+  auto a=c.air[j];bool skyward=a.hi==sky;
+  if(!skyward){
+   if(a.hi<Z-32||a.lo>Z+32)continue;
+   // The other bands are behind solid rock. An excavated column
+   // always keeps its passages, including the view up a deep shaft.
+   if(!deep&&!find(x+ox,y+oy)&&!hollows::tube(x+ox+.5f,y+oy+.5f))continue;
+  }
+  int hi=skyward?infinity:int(fl(a.hi+.5f));
+  if(j+1<c.n)hi=mn(hi,fl(c.air[j+1].lo+.5f)-1);
+  int lo=mn(hi-1,fl(a.lo+.5f));
+  if(nr>=32766)return;
+  if(!queued&&!t.first)queue[nq++]=index(x,y);
+  runs[++nr]={lo,hi,t.first,a.lo,a.hi,a.grade};
+  t.first=nr;
+ }
+ if(aperture)breaches[countP++]=index(x,y);
+}
+int ix(int k){return ((k+64)&127)-64;}
+int iy(int k){return ix(k>>7);}
+int add(int x,int y,int k,V centre,const Tile &t,bool pin=false){
+ int &first=heads[index(x,y)];
+ int a=first;
+ while(a&&nodes[a].k!=k)a=nodes[a].next;
+ if(!a){
+  if(nn==maxPoints-1)return 0;
+  a=++nn;
+  nodes[a]={{},{},{},first,x,y,k,0,0,0,0,0,false,false};
+  first=a;
+ }
+ Node &v=nodes[a];
+ v.p=v.p+centre;v.skin+=t.skin;v.degree++;
+ v.pin|=pin;v.lava|=t.lava;
+ return a;
+}
+void face(int a,int b,int c,int d,bool flip){
+ if(!a||!b||!c||!d||nf==maxFaces)return;
+ faces[nf++]=flip?Face{a,d,c,b}:Face{a,b,c,d};
+}
+bool rim(int i,int j){
+ return !tile(i,j).patch||!tile(i-1,j).patch||!tile(i,j-1).patch||!tile(i-1,j-1).patch;
+}
+void cap(int x,int y,int k,float z,const Tile &t,bool roof,bool apron,float grade=0){
+ V hit={x+.5f,y+.5f,z};
+ auto corner=[&](int i,int j){
+  int idx=add(i,j,k,hit,t,apron&&rim(i,j));
+  if(!roof){
+   auto &v=nodes[idx];
+   v.supports++;v.bed+=z+(j-y-.5f)*grade;
+  }
+  return idx;
  };
- for(int k=0;k<n;k++){
-  Span r=c.air[k];
-  bool open=r.hi==sky;
-  if(!open&&!deep&&!hollows::tube(x+.5f,y+.5f)&&!find(i,j))continue;
-  float stop=open?mx(c.skin+4,groundAt(x+.5f,y+.5f)+2):r.hi;
-  if(stop<Z-95||r.lo>Z+95)continue;
-  if(!visible({x+.5f,y+.5f,(r.lo+stop)*.5f},1.5f+(stop-r.lo)*.5f))continue;
-  V a={x,y,r.lo-r.grade*.5f},b=a+N+V{0,0,r.grade};
-  if(Z+guard+1>r.lo){
-   V floor=tone(r.lo,1.15f);
-   if(c.lava)floor=floor+V{28,6,1};
-   quad(a,a+E,b+E,b,floor);
-  }
-  if(!open&&Z-guard<r.hi+.1f){
-   V v={x,y,r.hi};
-   quad(v,v+N,v+N+E,v+E,tone(r.hi,.53f));
-  }
-  for(int u=0;u<4;u++){
-   int dx=u==0?1:u==1?-1:0,dy=u==2?1:u==3?-1:0;
-   V e={x+float(dx>0),y+float(dy>0),0},v=dx?N:E;
-   if((X-e.x)*dx+(Y-e.y)*dy>guard+.12f)continue;
-   float t=dy*.5f,base=r.lo+t*r.grade;
-   float start=base;
-   auto wall=[&](float lo,float hi,bool outside=false){
-    if(hi<=lo+.0002f)return;
-    // A tall shaft is compressed to one run in storage. Subdivide
-    // only the visible wall into strata for lighting and nearby detail.
-    float dz=dx&&lo==base?r.grade*.5f:0;
-    float z=lo;
-    for(int step=0;z<hi&&step<37;step++){
-     float next=(step>=35||z>=Z+16)?hi:mn(hi,mx(Z-16,fl(z+1.15f)));
-     float top0=next,top1=next;
-     if(outside&&next==hi){
-      // Continue into the solid by a small amount at the irregular
-      // contact with the exterior mesh, even as its distant LOD changes.
-      top0=mx(z,groundAt(e.x,e.y)+.12f);
-      top1=mx(z,groundAt(e.x+v.x,e.y+v.y)+.12f);
-     }
-     V l=e+V{0,0,z-dz},r0=e+v+V{0,0,z+dz};
-     V tint=tone((z+next)*.5f,(dx?.86f:1.04f)*(.9f+.18f*rand1(id+int(fl(z))*109)));
-     quad(l,r0,e+v+V{0,0,top1},e+V{0,0,top0},tint);
-     z=next;dz=0;
-    }
-   };
-   int l=i+dx,m=j+dy;
-   if(!eligible(l,m)){
-    if(open){
-     float edge=mx(groundAt(e.x,e.y),groundAt(e.x+v.x,e.y+v.y));
-     wall(start,mx(edge+.06f,start+.01f),true);
-    }else wall(start,stop);
-    continue;
+ face(corner(x,y),corner(x+1,y),corner(x+1,y+1),corner(x,y+1),roof);
+}
+void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t){
+ if(hi<=lo)return;
+ int i=x+(dx>0),j=y+(dy>0),u=dy!=0,v=dx!=0;
+ for(int z=lo;z<hi;){
+  // Away from the eye compress long uninterrupted runs of rock.
+  int end=z+1;
+  if(z<Z-40||z>Z+40)end=mn(hi,z+1+int(ab(z-Z)*.08f));
+  V hit={i+.5f*u,j+.5f*v,(z+end)*.5f};
+  face(add(i,j,z,hit,t),add(i+u,j+v,z,hit,t),add(i+u,j+v,end,hit,t),add(i,j,end,hit,t),dx>0||dy<0);
+  z=end;
+ }
+}
+void connect(int x,int y){
+ auto &t=tile(x,y);
+ for(int a=t.first;a;a=runs[a].next){
+  auto &r=runs[a];bool open=r.hi==infinity;
+  cap(x,y,r.lo,r.floor,t,false,open,r.grade);
+  if(!open)cap(x,y,r.hi,r.roof,t,true,false);
+  for(int side=0;side<4;side++){
+   int dx=side==0?1:side==1?-1:0,dy=side==2?1:side==3?-1:0;
+   auto &q=tile(x+dx,y+dy);
+   if(open&&!q.patch)continue;
+   int z=r.lo;
+   for(int b=q.first;b&&z<r.hi;b=runs[b].next){
+    auto &p=runs[b];
+    if(p.hi<=z)continue;
+    strip(x,y,dx,dy,z,mn(p.lo,r.hi),t);
+    if(p.hi>z)z=p.hi;
    }
-   auto &other=load(l,m);
-   for(int j=0;j<other.n&&start<stop;j++){
-    auto f=other.air[j];
-    float low=f.lo-t*f.grade;
-    if(f.hi<=start)continue;
-    bool contact=f.hi==sky&&!other.breach&&open;
-    if(contact)low=mx(groundAt(e.x,e.y),groundAt(e.x+v.x,e.y+v.y))+.06f;
-    wall(start,contact?mx(low,start+.01f):mn(stop,low),contact);
-    start=mx(start,f.hi);
-   }
-   wall(start,stop);
+   if(!open)strip(x,y,dx,dy,z,r.hi,t);
   }
  }
 }
+void smooth(){
+ // Average crossings, then relax the shared edge loops. Work in
+ // metre offsets so the mesh stays precise at planetary coordinates.
+ for(int i=1;i<=nn;i++){
+  auto &v=nodes[i];
+  v.skin/=v.degree;
+  v.p=v.p*(1.f/v.degree);
+  if(v.pin)v.p={float(v.x),float(v.y),groundAt(v.x+ox,v.y+oy)};
+  else if(v.supports==4)v.p={float(v.x),float(v.y),v.bed*.25f};
+ }
+ for(int step=0;step<2;step++){
+  for(int j=0;j<nf;j++){
+   auto f=faces[j];auto &a=nodes[f.a],&b=nodes[f.b],&c=nodes[f.c],&d=nodes[f.d];
+   V e=a.p+c.p,g=b.p+d.p;
+   a.adj=a.adj+g;c.adj=c.adj+g;
+   b.adj=b.adj+e;d.adj=d.adj+e;
+  }
+  for(int i=1;i<=nn;i++){
+   auto &v=nodes[i];
+   if(!v.pin&&v.supports!=4){
+    V avg=v.adj*(.5f/v.degree);
+    // Limit relaxation near narrow seams and freshly opened roofs.
+    V d=avg-v.p;
+    v.p=v.p+d*(.56f/mx(1,root(dot(d,d))*1.8f));
+   }
+   v.adj={};
+  }
+ }
+}
+void shade(){
+ for(int j=0;j<nf;j++){
+  auto f=faces[j];auto &a=nodes[f.a],&b=nodes[f.b],&c=nodes[f.c],&d=nodes[f.d];
+  V n=norm(cross(c.p-a.p,d.p-b.p));
+  a.normal=a.normal+n;b.normal=b.normal+n;c.normal=c.normal+n;d.normal=d.normal+n;
+ }
+ for(int i=1;i<=nn;i++){
+  auto &v=nodes[i];
+  V n=norm(v.normal),p=v.p;
+  float x=p.x+ox,y=p.y+oy,z=p.z;
+  float strata=noise(.29f*x+.11f*y,.39f*z-.22f*y);
+  float seam=noise(x*.88f-z*.21f,y*.81f+z*.69f);
+  float band=sin1(2.32f*z+.24f*x+.35f*y+strata*3+.51f*seam);
+  float wall=sm(.97f,.43f,n.z);
+  // Weathering follows the rock rather than an individual cell.
+  if(!v.pin&&v.supports!=4)p=p+n*((strata-.5f)*.37f+(seam-.5f)*.19f+band*.062f)*(.16f+.84f*wall);
+  // Keep the empty space in a narrow dig open for the player's head.
+  if(!v.pin){
+   p.x=v.x+mx(-.34f,mn(.34f,p.x-v.x));
+   p.y=v.y+mx(-.34f,mn(.34f,p.y-v.y));
+  }
+  V delta={p.x-(X-ox),p.y-(Y-oy),p.z-Z};
+  V ray=geographic(delta-cameraTail);
+  float d2=dot(ray,ray),depth=mx(0,v.skin-z);
+  V col=mix(v.lava?rgb(0x473737):rgb(0x525e6a),v.lava?rgb(0xa76a4b):rgb(0xc0ada0),sat(.15f+.61f*strata+.23f*band+.19f*seam));
+  V sunlit=V{.87f,.9f,.95f}*(.29f+.71f*sat(dot(n,sun)*.73f+.33f));
+  float exposure=sm(17,0,depth);
+  float incidence=sat(.45f-dot(n,ray)*.6f/root(.1f+d2));
+  float occlusion=sat(.4f+.6f*root(dot(v.normal,v.normal))/v.degree);
+  V bounce=V{.72f,.82f,1.f}*(.18f+.08f*n.z)+V{1,.86f,.69f}*((.22f+.42f*incidence)/(1+d2*.013f));
+  V lit=col*mix(bounce,sunlit,exposure)*occlusion;
+  if(v.lava)lit=lit+V{28,7,1}*sat(n.z);
+  float edge=v.pin?1:sm(1.8f,.08f,depth)*sm(-.06f,.73f,n.z)*sm(1.4f,3.8f,v.supports);
+  if(edge>0){
+   V soil=colorAt(ox+p.x,oy+p.y,z,0).lit();
+   float slope=sm(.015f,.45f,1-n.z);
+   lit=mix(lit,soil*(1+slope*(.22f*dot(n,sun)-.08f)),edge);
+  }
+  // 216..240 is a rock material tag and a daylight value. Sun
+  // shadows stay on exposed rock and never project trees through a roof.
+  U alpha=edge>0?240+U(12*edge+.5f):216+U(24*exposure+.5f);
+  v.ink=(pack(mix(lit,rgb(0x0b0f19),(deep?sm(490,1089,d2):sm(680,2370,d2))*(1-exposure)))&0xffffff)|(alpha<<24);
+  v.normal=projectRay(n);v.p=projectRay(ray);
+ }
+}
+// Tangent-plane interpolation along shared edges. Density falls with
+// distance. Two adjoining faces always choose the same edge midpoint.
+struct Mid {V p;U ink;};
+U halfTint(U a,U b){return (a&b)+(((a^b)&0xfefefefe)>>1);}
+Mid half(const Node &a,const Node &b){
+ V d=b.p-a.p,p=(a.p+b.p)*.5f;
+ if(a.pin&&b.pin){
+  float x=.5f*(a.x+b.x)+ox,y=.5f*(a.y+b.y)+oy;
+  p=toCam({x,y,groundAt(x,y)});
+ }else if(a.supports!=4||b.supports!=4){
+  V bend=b.normal*dot(b.normal,d)-a.normal*dot(a.normal,d);
+  p=p+bend*(.122f*sm(216,40,dot(p,p))/mx(1,root(dot(bend,bend))*.61f));
+ }
+ return {p,halfTint(a.ink,b.ink)};
+}
+void draw(){
+ // Pull a narrow apron of the existing hillside into the mesh so
+ // the underground and surface triangles can meet around a curved lip.
+ for(int n=0;n<countP;n++){
+  int x=ix(breaches[n]),y=iy(breaches[n]);
+  for(int j=y-2;j<=y+2;j++)for(int i=x-2;i<=x+2;i++)
+   if(ab(i)<=radius&&ab(j)<=radius&&!tile(i,j).patch)gather(i,j,true);
+ }
+ if(!nq)return;
+ for(int a=0;a<nq;a++){
+  int k=queue[a];connect(ix(k),iy(k));
+ }
+ smooth();shade();
+ for(int j=0;j<nf;j++){
+  auto f=faces[j];auto &a=nodes[f.a],&b=nodes[f.b],&c=nodes[f.c],&d=nodes[f.d];
+  V core=(a.p+b.p+c.p+d.p)*.25f;
+  if((a.pin||b.pin||c.pin||d.pin||dot(core,core)<324)&&core.z>-3-guard){
+   Mid ab=half(a,b),bc=half(b,c),cd=half(c,d),da=half(d,a);
+   core=(ab.p+bc.p+cd.p+da.p)*.25f;
+   U tint=halfTint(ab.ink,cd.ink);
+   auto corner=[&](const Node &v,Mid from,Mid to){
+    tri(from.p,v.p,core,from.ink,v.ink,tint);
+    tri(v.p,to.p,core,v.ink,to.ink,tint);
+   };
+   corner(a,da,ab);corner(b,ab,bc);corner(c,bc,cd);corner(d,cd,da);
+  }else{
+   tri(a.p,b.p,c.p,a.ink,b.ink,c.ink);
+   tri(c.p,d.p,a.p,c.ink,d.ink,a.ink);
+  }
+ }
+}
+}
+void cell(int x,int y){stonework::gather(x-ox,y-oy);}
 void mesh(){
  if(h>230&&!params[128])return;
  ox=fl(X);oy=fl(Y);slice=band(Z);
@@ -123,15 +278,17 @@ void mesh(){
  if(!in&&!active)return;
  // Only the two strata within sight of the eye are needed. A cavity
  // more than one band away is separated by solid rock.
+ stonework::begin();
+ bool &deep=stonework::deep;
  deep=Z<skin(X,Y)-2||cut(X,Y);
  if(deep&&(!in||Z<hollows::floor(p.y,p,1)-3)){
-  for(int j=oy-radius+1;j<oy+radius;j++)for(int i=ox-radius+1;i<ox+radius;i++){
+  for(int j=oy-34;j<=oy+34;j++)for(int i=ox-34;i<=ox+34;i++){
    Span a;
    bool possible=false;
-   for(int k=slice-1;k<=slice+1&&!possible;k++)possible=pocket(i,j,k,sky,a);
+   for(int k=slice-1;k<=slice+1&&!possible;k++)if(ab(k*48-19-Z)<46)possible=pocket(i,j,k,sky,a);
    if(possible||find(i,j)||hollows::tube(i+.5f,j+.5f))cell(i,j);
   }
-  return;
+  stonework::draw();return;
  }
  deep=false;
  if(in){
@@ -150,5 +307,6 @@ void mesh(){
   Drill &d=digs[a];if(!d.n||ab(d.x-ox)>=radius||ab(d.y-oy)>=radius)continue;
   if(!in||!hollows::tube(d.x+.5f,d.y+.5f))cell(d.x,d.y);
  }
+ stonework::draw();
 }
 }

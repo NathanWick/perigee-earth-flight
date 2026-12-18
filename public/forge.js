@@ -231,6 +231,15 @@ const forge=(()=>{
    const modified=cut(a,b),edge=modified||cut(x,y)
    const floor=m.footing(a,b,feet+q.jump+1.025)
    if(edge&&(floor>feet+q.jump+1.03||m.ceiling(a,b,floor)<Math.max(floor,feet+q.jump)+1.78))return false
+   // Leave head clearance for the curved rock between air samples.
+   // Only test the leading edge so a player against a wall can slide out.
+   const eye=Math.max(floor,feet+q.jump)+1.65
+   if(edge&&m.buriedDepth?.(a,b,eye)>.03&&!m.modified(Math.floor(a),Math.floor(b))){
+    const i=Math.floor(a),j=Math.floor(b)
+    const k=Math.floor(a+Math.sign(u)*.35),l=Math.floor(b+Math.sign(v)*.35)
+    const rock=(x,y)=>!m.modified(x,y)&&m.solidAt(x,y,Math.floor(eye))
+    if((k!==i&&rock(k,j))||(l!==j&&rock(i,l))||(k!==i&&l!==j&&rock(k,l)))return false
+   }
    if(edge&&floor!==feet){
     q.jump=Math.max(0,q.jump+feet-floor)
     if(q.jump===0)q.jv=0

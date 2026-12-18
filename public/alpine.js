@@ -205,6 +205,18 @@ const alpine=(()=>{
    uniform highp sampler2D grass,rock,shadow,cuts,channels;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float traced(vec2 pos,float scale){return 0.;} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
    out vec4 outColor;
+   vec3 soilGrain(vec2 offset,float dist){
+     vec2 patchUV=(fieldPhase+offset)/1024.;
+     vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
+     vec2 flow=vec2(tuft.g-tuft.b,tuft.r-tuft.g);
+     vec2 weave=mat2(97.,51.,-51.,97.)*patchUV+.008*flow;
+     vec3 fibre=texture(grass,weave).rgb;
+     float grit=texture(grass,mat2(173.,-237.,237.,173.)*patchUV).g;
+     float closeUp=1.-smoothstep(6.,78.,dist);
+     float blade=dot(fibre-vec3(.43,.45,.23),vec3(.35,.34,.1));
+     return 1.+closeUp*(clamp(.43*(tuft.g-.45)+blade+.27*(grit-.45),-.28,.29)
+             +vec3(.12,-.09,-.18)*(tuft.r-tuft.b-.2));
+   }
    void main(){
     vec3 col=paint;
     if(terrain!=0){
@@ -246,16 +258,7 @@ const alpine=(()=>{
      // frequencies below are integer windings of the same 1024 m torus.
      // Wrap the camera in JS double precision, then add local rays. Rotate
      // and bend the fine fibres with the coarse layer to break up tiling.
-     vec2 patchUV=(fieldPhase+delta.xy)/1024.;
-     vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
-     vec2 flow=vec2(tuft.g-tuft.b,tuft.r-tuft.g);
-     vec2 weave=mat2(97.,51.,-51.,97.)*patchUV+.008*flow;
-     vec3 fibre=texture(grass,weave).rgb;
-     float grit=texture(grass,mat2(173.,-237.,237.,173.)*patchUV).g;
-     float closeUp=1.-smoothstep(6.,78.,dist);
-     float blade=dot(fibre-vec3(.43,.45,.23),vec3(.35,.34,.1));
-     col*=1.+closeUp*(clamp(.43*(tuft.g-.45)+blade+.27*(grit-.45),-.28,.29)
-             +vec3(.12,-.09,-.18)*(tuft.r-tuft.b-.2));
+     col*=soilGrain(delta.xy,dist);
      // Far triangles may span a whole stream. Recover its coverage
      // until the native animated water can resolve both banks.
      float width=max(length(dFdx(delta.xy)),length(dFdy(delta.xy)));
@@ -281,7 +284,29 @@ const alpine=(()=>{
      }
      }
      vec2 bias=vec2(0.);
+     float openSky=1.;
      if(terrain==2){
+      // Eroded rock has its own range in the material byte. Both
+      // oblique projections include height, so vertical cuts get the
+      // same fine detail as floors without stretching a ground texture.
+      if(receiveSun>.84&&receiveSun<.994){
+       openSky=clamp((receiveSun*255.-216.)/24.,0.,1.);
+       float edge=smoothstep(240.,252.,receiveSun*255.);
+       vec3 p=vec3(fieldPhase+vec2(delta.x/chartEast,delta.y),world.z);
+       vec2 a=vec2(.0625*p.x+.03125*p.y,.03125*p.y-.017*p.z);
+       vec2 b=vec2(.09375*p.y-.0625*p.x,.085*p.z+.015625*p.y);
+       vec3 ridges=texture(grass,a*.125).rgb-vec3(.44,.48,.20);
+       vec3 grit=texture(grass,b+.024*ridges.rg).rgb-vec3(.44,.48,.20);
+       vec3 grain=texture(grass,vec2(.3125*p.x+.52*p.z,.390625*p.y-.26*p.z)).rgb-vec3(.44,.48,.20);
+       float fold=6.7*p.z+.0122718463*(29.*p.x+19.*p.y)+5.*ridges.g+1.1*grit.r;
+       float vein=smoothstep(.75,1.,cos(fold));
+       float layer=.12*sin(fold*.5)-.20*vein;
+       float detail=.49*grit.g+.35*grain.r+.24*grain.b;
+       float w=(1.-edge)*(1.-smoothstep(17.,54.,dist));
+       col*=clamp(1.+w*(layer+.50*ridges.r+detail),.52,1.48);
+       if(edge>0.)col*=mix(vec3(1.),soilGrain(delta.xy,dist),edge);
+       col+=w*(1.-openSky)*vec3(.045,.024,.008)*max(0.,grit.r+ridges.b);
+      }
       vec3 n=cross(dFdx(delta),dFdy(delta));
       float slope=dot(n,vec3(sunSlope,1.));
       if(abs(slope)>1.e-12)bias=-n.xy/(6.*slope);
@@ -295,7 +320,7 @@ const alpine=(()=>{
       vec4 offsets=vec4(0.,bias.x,bias.y,bias.x+bias.y)-dot(bias,f);
       vec4 occ=step(vec4(world.z+.115)+clamp(offsets,0.,.85),depth);
       float shade=mix(mix(occ.x,occ.y,f.x),mix(occ.z,occ.w,f.x),f.y)*(1.-smoothstep(31.,41.,edge))*(1.-smoothstep(33.,64.,dist))*(1.-.68*wet);
-      col*=1.-vec3(.59,.49,.32)*shade*(terrain==2?.68:1.);
+      col*=1.-vec3(.59,.49,.32)*shade*openSky*(terrain==2?.68:1.);
      }
     }
     if(point.z<25000.){

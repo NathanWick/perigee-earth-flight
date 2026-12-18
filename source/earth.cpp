@@ -27,6 +27,14 @@ float noise(float x,float y){
  int i=fl(x),j=fl(y);float u=sm(0,1,x-i),v=sm(0,1,y-j);
  return mix(mix(seed(i,j),seed(i+1,j),u),mix(seed(i,j+1),seed(i+1,j+1),u),v)*(1.f/4294967296.f);
 }
+// Rock detail must stay fixed when the camera crosses its 1024 m
+// origin. Wrap lattice indices, never the interpolated noise value.
+template<int X,int Y>
+float rockNoise(float x,float y){
+ int i=fl(x),j=fl(y);float u=sm(0,1,x-i),v=sm(0,1,y-j);
+ auto at=[](int a,int b){return seed((a%X+X)%X,(b%Y+Y)%Y);};
+ return mix(mix(at(i,j),at(i+1,j),u),mix(at(i,j+1),at(i+1,j+1),u),v)*(1.f/4294967296.f);
+}
 struct V{
  float x,y,z;
  V operator+(V b)const{return {x+b.x,y+b.y,z+b.z};}
@@ -1348,11 +1356,11 @@ void sky(){
   }
  }
 }
-struct Point{float x,y,z;V color;};
+struct Point{float x,y,z;V color;float tag;};
 V unpack(U c){return {float(c&255),float(c>>8&255),float(c>>16&255)};}
 Point project(Vert a){
  float z=1/a.p.z;
- return {W*.5f+a.p.x*fov*z,H*.5f-a.p.y*fov*z,z,unpack(a.c)};
+ return {W*.5f+a.p.x*fov*z,H*.5f-a.p.y*fov*z,z,unpack(a.c),float(a.c>>24)};
 }
 float incr[PIX];
 U cached[PIX],sward[1024*1024];
@@ -1423,6 +1431,9 @@ void raster(int start,int end){
    if(ab(d)>.0000001f)bias=N*(-sun.z/(6*d));
   }
   U ink=verts[v].c;
+  bool rockFace=v>=landEnd&&v<blockEnd&&(ink>>24)>=216&&(ink>>24)<=252;
+  float tagX=(b.tag-a.tag)*bX+(c.tag-a.tag)*cX;
+  float tagY=(b.tag-a.tag)*bY+(c.tag-a.tag)*cY;
   bool flat=quick&&v>=blockEnd&&ink==verts[v+1].c&&ink==verts[v+2].c;
   U solid=(ink>>24)==64&&illumination?ink&0xffffff:ink|0xff000000;
   for(int side=0;side<2;side++){
@@ -1484,17 +1495,30 @@ void raster(int start,int end){
        float grain=noise(loc.x*.12f,loc.y*.12f)+.51f*noise(loc.x*.032f,loc.y*.032f)-.755f;
        paint=paint*(1+.23f*grain*sm(65,225,dist)*sm(6200,1800,dist));
       }
-      if(dist<76){
+      }
+      float tag=rockFace?a.tag+(x+.5f-a.x)*tagX+y*tagY:255;
+      float margin=rockFace?sm(240,252,tag):1;
+      if(dist<76&&margin>0){
       float u=(eye.x-int(eye.x)+local.x)*107,v=(eye.y-int(eye.y)+local.y)*107;
       int i=fl(u),j=fl(v),ix=i+(int(eye.x)&1023)*107,iy=j+(int(eye.y)&1023)*107;
       auto tex=[](int a,int b){return float(sward[(a&1023)+((b&1023)<<10)]&255);};
       float detail=mix(mix(tex(ix,iy),tex(ix+1,iy),u-i),mix(tex(ix,iy+1),tex(ix+1,iy+1),u-i),v-j)-110.f;
       float strength=sm(76,7,dist);
-      paint=paint*(1+detail*.0035f*strength);
+      paint=paint*(1+detail*.0035f*strength*margin);
       }
+      if(rockFace&&dist<52&&margin<1){
+       float u=(int(eye.x)&1023)+(eye.x-int(eye.x))+local.x;
+       float v0=(int(eye.y)&1023)+(eye.y-int(eye.y))+local.y;
+       float p=rockNoise<544,464>(.53125f*u+.31f*loc.z,.453125f*v0-.32f*loc.z)-.5f;
+       float grain=rockNoise<6464,7296>(6.3125f*u-4.5f*loc.z,7.125f*v0+4.8f*loc.z)-.5f;
+       float band=loc.z*6.7f+(TAU/1024)*(58*u+38*v0)+2.1f*p+.62f*grain;
+       float layer=.095f*sin1(.5f*band)-.174f*sm(.75f,1,cos1(band));
+       float grit=rockNoise<43008,39936>(42*u+27*loc.z,39*v0-24*loc.z)-.5f;
+       paint=paint*(1+(1-margin)*sm(52,10,dist)*(.23f*p+.31f*grain+layer+.32f*grit*sm(17,3,dist)));
       }
       if(dist<64&&(verts[v].c>>31)){
        float d=occlusion({eye.x,eye.y,loc.z},dist,local,bias)*(v>=landEnd?.68f:1.f);
+       if(rockFace)d*=sat((tag-216)/24);
        paint=paint*V{1-.59f*d,1-.49f*d,1-.32f*d};
       }
      }
