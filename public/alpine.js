@@ -201,6 +201,7 @@ const alpine=(()=>{
     gl_Position=vec4(point.xy*focal,.1-point.z,point.z);
    }`)
   attach(gl.FRAGMENT_SHADER,`
+   precision highp int;
    in vec3 paint,point;
    in float receiveSun;
    in vec3 pelage;
@@ -219,7 +220,7 @@ const alpine=(()=>{
    uniform vec4 hearth[4];
    uniform int fireCount;
    uniform highp sampler2D grass,rock,shadow,cuts,channels;
-   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float traced(vec2 pos,float scale){return 0.;} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
+   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
    out vec4 outColor;
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
@@ -278,7 +279,9 @@ const alpine=(()=>{
      col*=soilGrain(delta.xy,dist);
      // Far triangles may span a whole stream. Recover its coverage
      // until the native animated water can resolve both banks.
-     float width=max(length(dFdx(delta.xy)),length(dFdy(delta.xy)));
+     vec2 chartRay=vec2(delta.x/chartEast,delta.y);
+     vec2 pdx=dFdx(chartRay),pdy=dFdy(chartRay);
+     float width=max(length(pdx),length(pdy));
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
@@ -287,10 +290,9 @@ const alpine=(()=>{
      // Maintain the water material under the low-altitude surface rings.
      // Let the native animated surface and underwater lighting take over.
      if(dist>48.&&immersion.x<.01){
-      vec3 water=drainage(world.xy,width,false);
+      vec3 water=drainage(world.xy,width,false,pdx,pdy);
       float river=water.x;
-      float shallows=smoothstep(-44.,0.,water.y);
-      vec3 stream=mix(vec3(.024,.32,.439),vec3(.14,.625,.623),clamp(.21+.45*grain+.66*shallows,0.,1.));
+      vec3 stream=streamTint(water.y,grain);
       col=mix(col,mix(stream,haze,fog),river*.94*smoothstep(48.,118.,dist));
      }
      vec2 chart=(world.xy+vec2(6148.))/vec2(16384.,12288.);

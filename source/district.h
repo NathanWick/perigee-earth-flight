@@ -1,7 +1,7 @@
 // Coordinate system and file format in geography.py. Neither a road nor a
 // stream is selected by camera radius. Only the width filter varies with LOD.
 namespace district {
-U bytes[3250000];
+U bytes[3700000];
 const short *profiles;
 extern bool ready;float weight(float,float);
 B climate[2048*1536*2];
@@ -57,10 +57,19 @@ Layer at(float x,float y){
   U start=table[3*i+1],n=table[3*i+2];
   for(U j=start;j<start+n;j++){
    auto p=(const int*)(bytes+4+5*refs[j]);
-   float a=x-p[0],b=y-p[1],u=p[2]-p[0],v=p[3]-p[1],r=p[4];
+   float a=x-p[0],b=y-p[1],u=p[2]-p[0],v=p[3]-p[1],r=p[4]<0?p[4]:p[4]&2047;
    float t=sat((u*a+v*b)/(u*u+v*v)),d=root(sq(a-t*u)+sq(b-t*v));
    if(r>0){
-    if(r<160&&d<r+240)r*=1+.087f*sin1(.0039f*x+.0047f*y)+.045f*sin1(-.011f*x+.013f*y)+.018f*sin1(.037f*x+.029f*y);
+    // Bend the actual wet strip and its valley together. Endpoints,
+    // confluences, roads and the local survey remain exact.
+    if(p[4]>2047&&t>0&&t<1&&d<r+1950){
+     float len=root(u*u+v*v),m=t*(1-t);
+     float k=.016f*(mix((p[4]>>11)&255,p[4]>>19,t)-127);
+     float wave=sin1(.0033f*t*len+float(p[0]&255)*.061f);
+     float offset=r*m*(k+4.25f*m*wave)*(1-sm(1300,1950,d-r));
+     d=ab((b*u-a*v)/len-offset);
+    }
+    if(r<160&&d<r+240)r*=1+(1-sm(96,240,d-r))*(.087f*sin1(.0039f*x+.0047f*y)+.045f*sin1(-.011f*x+.013f*y)+.018f*sin1(.037f*x+.029f*y));
     // The outline is the union of the wet strips. Inside the union use
     // the closest centreline, so a wide trunk cannot lift a tributary.
     if(l.water>0?d-r<l.water:(d<=r&&d<axis)){

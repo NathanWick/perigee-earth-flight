@@ -100,3 +100,20 @@ for(const [name,x,y] of stops.slice(14,18)){
   assert(Math.abs(m.terrainLevel(x+dx,y)-level)<.1,name)
  }
 }
+
+// Repeat the paper's transect across the new bend. Check against the
+// actual wet material, including the waterline used by the player.
+const [_,east,north]=stops.find(s=>s[0]==='Ridge bend')
+assert.equal(m.waterDepth(east,north),0)
+let wet=0
+for(let i=-800;i<800;i++){
+ const y=574255+(i+.5)*.5
+ const inside=m.channelDistance(east,y)<0
+ if(inside){
+  wet+=.5
+  assert(Math.abs(m.terrainLevel(east,y)-568.1875)<.08)
+  assert(m.waterDepth(east,y)>0)
+ }
+}
+assert(wet>=205&&wet<=208)
+console.log('Ridge bend',wet,'metres, surveyed waypoint dry')

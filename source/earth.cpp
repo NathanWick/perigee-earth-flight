@@ -196,8 +196,11 @@ float countryRock(float x,float y){
   if(w.water<w.span){
    float d=mx(0,w.water),u=d/w.span;
    float bank=sm(0,14,d)*1.6f+mn(d*.035f,21);
-   float slope=mx(0,surface-w.level-bank);
-   surface=w.level+bank+sm(0,.74f,u)*slope+sm(.68f,1,u)*mn(0,surface-w.level-bank);
+   // Ease into a floodplain, letting a tall wall recede farther.
+   // Keep this in sync with valleyFloor in chart.js.
+   float rise=surface-w.level-bank;
+   float shoulder=mix(.39f,.98f,sm(24,360,rise));
+   surface=w.level+bank+rise*(rise>0?sm(0,shoulder,u):sm(.68f,1,u));
   }
  }
  // The waterline must be shared by every grid. Short swells live only

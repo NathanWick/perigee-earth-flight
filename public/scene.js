@@ -19,7 +19,7 @@ const shaders = {
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
  uniform highp sampler2D islandChart,uplands,valleys,channels;
-${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float traced(vec2 pos,float scale){return 0.;} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec2 p,float z){return z;}':earthChart.waterShader}
+${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
@@ -105,9 +105,6 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
  // uses this conversion. It only maps the terrain grids back to physical ENU.
  vec2 chartStep(vec2 en){
   return en*vec2(.835711526/max(.175,cos(state.y)),1.);
- }
- float fieldWeight(float d){
-  return (1.-smoothstep(12500.,41500.,state.x))*(1.-smoothstep(6900.,17700.,d));
  }
  // Bilinear height from the same data as the walkable terrain.
  vec2 approachHeight(vec2 eastNorth){
@@ -378,6 +375,9 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
  out vec2 offset;
  out vec3 radial;
  out vec2 terrainSample;
+ out vec2 chartDelta;
+ out float valleyZ;
+ out vec2 reliefSlope;
  // The difference of two geodetic coordinates, evaluated in the tangent
  // frame to retain the fractional texel when the camera is metres away.
  vec2 deltaGeo(vec3 n){
@@ -405,7 +405,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    h=h*h/7.;
    raw=mix(raw,.165*h*soil+raw*(.14+.65*smoothstep(50.,1550.,h)),w);
   }
-  return valleyFloor(p,raw/max(soil,.001))*soil;
+  return raw;
  }
  float heightAt(vec2 at,vec2 uv,float land,float lod){
   float m=textureLod(rockMap,at/163840.,max(0.,lod)).r;
@@ -424,40 +424,72 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   vec2 dg=deltaGeo(radial);
   coord=state.zy+dg;
   offset=tile+dg*R;
+  // Keep shading, height and channel samples locked to the same address.
+  // Near the eye match the tangent plane of the walking renderer. Correct
+  // curvature by distance along the ground, independent of flight altitude.
+  chartDelta=mix(chartStep(radial.xy*R),dg*vec2(.835711526,1.)*R,smoothstep(5000.,22000.,arc));
+  valleyZ=0.;
+  reliefSlope=vec2(0.);
   float ht=0.,ground=0.;
   terrainSample=vec2(0.);
   if(state.x<550000.){
   float shore=groundCover(coord,radial.xy*R,0.);
-  float lod=max(0.,log2(max(1.,arc/4400.)));
-  ht=heightAt(offset,coord,shore,lod);
-  ground=heightAt(tile,state.zy,groundCover(state.zy,vec2(0.),0.),0.);
   float amplitude=1.-smoothstep(120000.,550000.,h);
-  ht*=amplitude;
-  // The orbital eye follows the reference sphere. Don't heave the whole
-  // planet up and down with individual summits under a fast-moving craft.
-  ground*=amplitude*(world.x==0.?1.-smoothstep(5500.,24000.,h):1.);
-  if(world.x==0.&&h<41500.){
-   float k=fieldWeight(arc);
-   if(k>0.){
-    // Gradually prefilter relief at the radial mesh spacing. Sharp ridges
-    // sampled beyond Nyquist produced vertical combs in the snow.
-    float spacing=(start+arc)*log(1.+extent/start)/160.;
-    float z=(terrainMap(chartStep(radial.xy*R),log2(max(1.,spacing/19.))).a*255.-32.)*5.;
-    ht=mix(ht,z*shore,k);
-   }
-   float z0=(terrainMap(vec2(0.),0.).a*255.-32.)*5.;
-   ground=mix(ground,z0*groundCover(state.zy,vec2(0.),0.)*(1.-smoothstep(5500.,24000.,h)),fieldWeight(0.));
-  }
+  float eyeSoil=groundCover(state.zy,vec2(0.),0.);
   if(world.x==0.&&textureSize(district,0).x>1){
-   vec2 point=chartOrigin.xy+mix(chartStep(radial.xy*R),dg*vec2(.835711526,1.)*R,smoothstep(5500.,32500.,h));
-   float activeWeight=1.-smoothstep(120000.,550000.,h);
-   if(shore>0.)ht=mix(ht,watershedHeight(point,coord,ht,shore),activeWeight);
-   if(h<24000.)ground=watershedHeight(chartOrigin.xy,state.zy,ground,groundCover(state.zy,vec2(0.),0.))*(1.-smoothstep(5500.,24000.,h));
-  }
-  if(survey.z>0.){
-   terrainSample=approachHeight(chartStep(radial.xy*R));
-   ht=mix(ht,terrainSample.x,terrainSample.y*.11);
-   ground=mix(ground,survey.w,survey.z);
+   vec2 point=chartOrigin.xy+chartDelta;
+   // Filter the uncut height first. Filtering across carved banks instead
+   // would raise the channel at coarse levels. The 128 m approach patch
+   // is already conditioned, so only add its residual away from a bank.
+   float spacing=max(arc*.01636,(start+arc)*log(1.+extent/start)/160.);
+   float lod=log2(max(1.,spacing/18.));
+   if(shore>0.){
+    float z=(terrainMap(chartDelta,lod).a*255.-32.)*5.;
+    vec3 ch=drainage(point,1.,true);
+    ht=valleyFloor(ch,watershedHeight(point,coord,z,1.))*shore;
+    valleyZ=ht;
+    // Light a filtered patch of actual valley wall. A single face normal
+    // would show the spokes of the orbital grid. Sample across the bank
+    // only where the local section can actually influence the slope.
+    float nearSlope=.62*(1.-smoothstep(3500.,16600.,length(vec2(h,arc))));
+    float valleyLight=1.-smoothstep(360.,1650.,ch.y);
+    if(h<62000.&&max(nearSlope,valleyLight)>.001){
+     float stepM=clamp(spacing*.93,64.,760.);
+     vec2 e=vec2(stepM,0.);
+     vec2 dz=vec2(terrainMap(chartDelta+e,lod).a,terrainMap(chartDelta+e.yx,lod).a);
+     dz=(dz*255.-32.)*5.;
+     dz.x=watershedHeight(point+e,coord+e/R,dz.x,1.);
+     dz.y=watershedHeight(point+e.yx,coord+e.yx/R,dz.y,1.);
+     if(ch.y<ch.z){
+      dz.x=valleyFloor(drainage(point+e,1.,true),dz.x);
+      dz.y=valleyFloor(drainage(point+e.yx,1.,true),dz.y);
+     }
+     reliefSlope=clamp((dz-ht/max(.001,shore))/stepM,vec2(-1.3),vec2(1.3))*
+        smoothstep(.58,1.,shore)*max(nearSlope,valleyLight)*(1.-smoothstep(26000.,62000.,h));
+    }
+    if(survey.z>0.){
+     terrainSample=approachHeight(chartDelta);
+     ht=mix(ht,terrainSample.x,terrainSample.y*.11*smoothstep(0.,180.,ch.y));
+    }
+    ht*=amplitude;
+   }
+   if(h<24000.&&eyeSoil>0.){
+    float z0=(terrainMap(vec2(0.),0.).a*255.-32.)*5.;
+    ground=valleyFloor(drainage(chartOrigin.xy,1.,true),watershedHeight(chartOrigin.xy,state.zy,z0,1.))*eyeSoil;
+    ground=mix(ground,survey.w,survey.z)*(1.-smoothstep(5500.,24000.,h));
+   }
+  }else{
+   float lod=max(0.,log2(max(1.,arc/4400.)));
+   ht=heightAt(offset,coord,shore,lod)*amplitude;
+   ground=heightAt(tile,state.zy,eyeSoil,0.)*amplitude;
+   if(world.x==0.){
+    ground*=1.-smoothstep(5500.,24000.,h);
+    if(survey.z>0.){
+     terrainSample=approachHeight(chartDelta);
+     ht=mix(ht,terrainSample.x,terrainSample.y*.11);
+     ground=mix(ground,survey.w,survey.z);
+    }
+   }
   }
   ht=mix(ground,ht,max(smoothstep(25.,106.,h),smoothstep(34.,112.,arc)));
   }
@@ -471,6 +503,9 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
  in vec2 coord,offset;
  in vec3 radial;
  in vec2 terrainSample;
+ in vec2 chartDelta;
+ in float valleyZ;
+ in vec2 reliefSlope;
  out vec4 frag;
  // Sample a wind-advected spherical layer between the orbital atlas and
  // the close cloud marcher. Filter by ground footprint before thresholding.
@@ -509,6 +544,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    delta.x-=2.*PI*round(delta.x/(2.*PI));
    geo=coord+delta*smoothstep(8000.,36000.,state.x);
   }
+  vec2 pdx=dFdx(chartDelta),pdy=dFdy(chartDelta);
   vec2 gx=dFdx(geo),gy=dFdy(geo);
   gx.x-=2.*PI*round(gx.x/(2.*PI));gy.x-=2.*PI*round(gy.x/(2.*PI));
   // Equirectangular UV derivatives grow as sec(latitude). Filter local
@@ -548,6 +584,8 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   }
   base+=vec3(1.58,.97,.42)*light;
   float fine=1.-smoothstep(14000.,285000.,state.x);
+  float riverAir=0.,riverShadow=1.;
+  vec3 airColor=vec3(0.);
   if(world.x==0.){
    // Keep kilometre-scale geology tied to geography. Close ground tiles
    // and their sub-metre grain are too small to resolve from orbit.
@@ -558,11 +596,13 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
     float lod=max(0.,log2(max(1.,mapScale*21500.)));
     vec3 ridge=textureLod(rockMap,region,lod).rgb;
     vec3 folds=textureLod(rockMap,mat2(191.,-63.,72.,178.)*(geo/(2.*PI))+.11*ridge.rb,lod+1.8).rgb;
-    float upland=smoothstep(.61,.92,map.g+.12*(ridge.r-.35));
+    vec2 environment=textureLod(channels,mapUV(geo),log2(max(1.,mapScale*R/13000.))).ba;
+    float relief=environment.x*environment.x*(255.*255./7.);
+    float upland=smoothstep(200.,3100.,relief);
     float stone=smoothstep(.27,.78,ridge.b*.62+folds.b*.38)*upland;
     vec3 hills=mix(vec3(.195,.296,.177),vec3(.50,.454,.359),stone);
     hills*=.66+.26*ridge.g+.19*folds.g+.22*upland;
-    float snow=smoothstep(.74,.94,ridge.r*.68+folds.r*.32+.17*upland);
+    float snow=smoothstep(-240.,490.,relief-max(0.,4950.-2856.*geo.y*geo.y)+(folds.r-.5)*400.);
     hills=mix(hills,vec3(.86,.904,.951),snow);
     vec3 ocean=mix(vec3(.015,.115,.262),vec3(.049,.335,.403),smoothstep(.05,.38,map.g));
     base=mix(base,mix(ocean,hills,land),strength*day);
@@ -596,8 +636,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   ocean+=vec3(.22,.29,.34)*fres;
   float shoreDetail=world.x==0.?1.-smoothstep(26000.,106000.,distanceM):0.;
   vec3 sand=mix(vec3(.84,.747,.562),vec3(.924,.854,.684),grain.r);
-  vec2 chartDelta=chartStep(radial.xy*R);
-  float matchLand=world.x==0.?fieldWeight(length(local.xy)):0.;
+  float matchLand=world.x==0.?1.-smoothstep(5200.,33500.,distanceM):0.;
   if(matchLand>0.&&land>.07){
    vec4 matched=terrainMap(chartDelta,log2(max(1.,mapScale*R/16.)));
    hill=mix(hill,matched.rgb+(grain.r-.5)*.075,matchLand);
@@ -608,15 +647,30 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    vec2 env=textureLod(channels,mapUV(geo),log2(max(1.,mapScale*R/13000.))).ba;
    float altitude=env.x*env.x*(255.*255./7.);
    float frost=max(0.,4950.-2856.*geo.y*geo.y);
-   float ridge=0.;
-   if(altitude>frost-1850.)ridge=max(0.,(terrainMap(chartDelta,log2(max(1.,mapScale*R/16.))).a*255.-32.)*5.)*1.35;
+   // A low valley between snow-covered ridges must stay low when tinted.
+   float ridge=1.35*(valleyZ-.165*altitude)/(.14+.65*smoothstep(50.,1550.,altitude));
+   ridge=clamp(ridge,-1650.,1720.);
    float cold=smoothstep(frost-230.,frost+420.,altitude+ridge+(grain.r-.5)*620.-(1.-norm.z)*950.);
    float dry=(1.-smoothstep(.14,.48,env.y))*(1.-smoothstep(1300.,2900.,altitude));
-   vec3 meadow=mix(vec3(.48,.51,.29),vec3(.18,.36,.24),env.y);
-   meadow=mix(meadow,vec3(.77,.57,.34),dry)*(.73+.47*grain.r);
-   vec3 bio=mix(meadow,min(hill,vec3(.64,.635,.59)),.36+.44*stony);
+   // Vary soils on a different scale from the repeating local relief.
+   // Slopes and snow stay tied to the actual valley cross-section.
+   float mottled=textureLod(noiseMap,mat2(.83,.55,-.55,.83)*p/38700.,log2(max(1.,mapScale*R/23.))).b;
+   vec3 meadow=mix(vec3(.495,.492,.27),vec3(.138,.325,.206),clamp(env.y+.36*(mottled-.5),0.,1.));
+   meadow=mix(meadow,vec3(.77,.57,.34),dry)*(.67+.53*grain.r+.20*(mottled-.5));
+   float incline=length(reliefSlope);
+   vec3 crag=mix(vec3(.315,.297,.263),vec3(.573,.552,.49),stony);
+   vec3 bio=mix(meadow,crag,smoothstep(.11,.59,incline+.17*(stony-.5))*.82);
+   // Beyond the valley, interpolate toward regional geology and avoid
+   // multiplying repeated microrelief into a grid of identical shadows.
+   float regional=smoothstep(4300.,18400.,distanceM);
+   vec3 strata=textureLod(rockMap,mat2(.82,-.57,.57,.82)*p/134000.,log2(max(1.,mapScale*R/46.))).rgb;
+   vec3 regionalBase=mix(meadow,crag,smoothstep(.24,.85,strata.b)*.80);
+   regionalBase*=.65+.72*strata.g;
+   bio=mix(bio,mix(min(hill,vec3(.63,.61,.56)),regionalBase,regional),.22+.25*stony);
    bio=mix(bio,vec3(.80,.889,.985)*(.47+.49*bright+.18*grain.g),cold);
-   hill=mix(hill,bio,w);
+   vec3 slopeNormal=normalize(vec3(-reliefSlope*1.23,1.));
+   float sidelight=clamp(1.+.67*(dot(slopeNormal,sun)-sun.z),.60,1.32);
+   hill=mix(hill,bio*sidelight,w);
   }
   vec3 beach=mix(ocean,mix(sand,hill,smoothstep(.07,.32,land)),smoothstep(.002,.08,land));
   vec3 canyon=mix(mix(ocean,hill,land),beach,shoreDetail);
@@ -667,28 +721,38 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   air=mix(air,valley,valleyMix);
   vec2 flow=(coord*R+vec2(-16.,-5.)*cloudTime+sun.xy*3750./(max(.18,sun.z)*vec2(max(.12,cos(coord.y)),1.)))/96000.;
   float cover=textureLod(vapor,flow,max(1.,log2(max(1.,mapScale*100000.)))).r+weather.x;
-  canyon*=1.-.23*smoothstep(.43,.7,cover)-.26*weather.y;
-  canyon=mix(canyon,mix(vec3(.65,.776,.905),vec3(.757,.851,.918),valleyMix)*(1.-.3*weather.y),air);
+  riverShadow=1.-.23*smoothstep(.43,.7,cover)-.26*weather.y;
+  airColor=mix(vec3(.65,.776,.905),vec3(.757,.851,.918),valleyMix)*(1.-.3*weather.y);
+  riverAir=air*fine;
+  canyon=mix(canyon*riverShadow,airColor,air);
   base=mix(base,canyon*mix(vec3(.14,.21,.36),vec3(1.),day),fine);
   }
   if(world.x==0.&&land>.002){
    vec2 uv=vec2(fract(.5+geo.x/(2.*PI)),.5-geo.y/PI);
    float orbital=textureLod(channels,uv,log2(max(1.,mapScale*R/15300.))).g;
-   vec2 exact=vec2((geo.x+1.9503391165920876)*.835711526,geo.y-0.5813691738393112)*R;
-   vec2 loc=chartOrigin.xy+chartStep(radial.xy*R);
-   vec2 address=mix(loc,exact,smoothstep(5500.,32500.,state.x));
-   float px=clamp(mapScale*R,.3*distanceM*lens.y/max(deckHeight,1.),4.*distanceM*lens.y/max(deckHeight,1.));
-   float farWeight=max(smoothstep(3000.,8500.,px),smoothstep(870000.,1150000.,length(address-chartOrigin.xy)));
-   vec3 basinSample=drainage(address,px,false);
-   float flowCoverage=mix(basinSample.x,min(.46,orbital*.69),farWeight);
+   vec2 address=chartOrigin.xy+chartDelta;
+   float px=max(length(pdx),length(pdy));
+   float farWeight=max(smoothstep(2800.,9200.,px),smoothstep(880000.,1150000.,length(chartDelta)));
+   vec3 basinSample=vec3(0.,9999.,0.);
+   if(farWeight<1.)basinSample=drainage(address,px,false,pdx,pdy);
+   float flowCoverage=mix(basinSample.x,min(.31,orbital*.46),farWeight);
    float coverageWeight=smoothstep(.002,.06,land)*(1.-smoothstep(8000000.,22000000.,state.x));
-   vec3 blue=mix(vec3(.045,.46,.60),vec3(.026,.203,.321),smoothstep(4800.,89000.,state.x));
-   float bank=(1.-smoothstep(8.,110.,basinSample.y))*(1.-smoothstep(25.,105.,px));
-   float shallows=smoothstep(-44.,1.,basinSample.y)*(1.-smoothstep(30.,120.,px));
-   float mottling=textureLod(noiseMap,address/5000.,log2(max(1.,px*.4))).g;
-   blue=mix(blue,vec3(.114,.576,.597),shallows*.67)+.055*(mottling-.5);
-   base=mix(base,mix(vec3(.165,.285,.123),vec3(.405,.462,.247),mottling)*(.19+.81*day),bank*coverageWeight*.65);
-   base=mix(base,blue*(.19+.81*day),min(.95,flowCoverage*.98)*coverageWeight);
+   // Reuse the ground material and apply the valley's illumination and
+   // air column to both banks. A distant strand cannot shine through fog.
+   float bank=(1.-smoothstep(8.,210.,basinSample.y))*(1.-smoothstep(58.,260.,px));
+   if(bank+flowCoverage>0.){
+    float grain=textureLod(noiseMap,address/5000.,log2(max(1.,px*.4))).g-.5;
+    vec3 blue=mix(streamTint(basinSample.y,grain),vec3(.045,.186,.238),smoothstep(38.,520.,px));
+    float bar=textureLod(noiseMap,address/28600.,log2(max(1.,px*.072))).r;
+    float shoal=(1.-smoothstep(0.,4.+smoothstep(.27,.76,bar+.33*grain)*35.,abs(basinSample.y)))*
+      (1.-smoothstep(4.,36.,px))*smoothstep(.24,.68,bar+.38*grain);
+    vec3 rim=mix(vec3(.142,.255,.146)+.25*grain,vec3(.692,.61,.413),shoal);
+    blue=mix(blue,rim,shoal*.57);
+    vec3 illumination=mix(vec3(.14,.21,.36),vec3(1.),day);
+    float shade=mix(1.,riverShadow,fine);
+    base=mix(base,mix(rim*shade,airColor,riverAir)*illumination,bank*coverageWeight*(.36+.37*bar));
+    base=mix(base,mix(blue*shade,airColor,riverAir)*illumination,flowCoverage*.94*coverageWeight);
+   }
   }
   vec3 cloudColor=mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day);
   float distant=smoothstep(34000.,345000.,state.x);
