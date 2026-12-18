@@ -80,39 +80,120 @@ const alpine=(()=>{
  }
  // Keep the volume in front of the ship until it clears the upper deck.
  const weight=p=>m&&p.body===0?smooth(3600,1280,p.h):0
- // Survey a stable 128 m lattice, including biome changes and sculpted
- // terrain. The next patch overlaps the old one by more than the visible
- // radius. No partial rows, moving texture coordinates or synchronous bake.
- let current=null,pending=null,serial=0,confidence=0
+ // Exact nested lattices in the same metre chart as the surface renderer.
+ // Only one slice (1,024 points) per frame, including during a fast descent.
+ const bands=[[128,22000,16800,3800],[32,14500,11500,3500],[8,8200,5800,1950]]
+   .map(([step,start,far,near])=>({step,start,far,near,ready:null,job:null,fade:0}))
+ let serial=0,lastEye=null
  function survey(p){
-  if(!m||p.body||p.h>22000){current=pending=null;confidence=0;return null}
-  const [x,y]=local(p),revision=m.worldRevision()
-  const sun=p.sun||[-.62,-.55,.56],bare=+(typeof festive!=='undefined'&&!festive)
-  const outside=q=>!q||Math.max(Math.abs(x-q.x),Math.abs(y-q.y))>2060
-  const relight=q=>q.bare!==bare||Math.abs(q.sun[2]-sun[2])>.08||Math.abs(q.sun[0]-sun[0])>.13||Math.abs(q.sun[1]-sun[1])>.13
-  if(pending||outside(current)||current.rev!==revision||relight(current)){
-   if(!pending||Math.max(Math.abs(x-pending.x),Math.abs(y-pending.y))>4500){
-    pending={x:Math.round(x/2048)*2048,y:Math.round(y/2048)*2048,rev:revision,
-     row:0,serial:++serial,bare,sun:sun.slice()}
+  const [x,y]=local(p)
+  const active=m&&!p.body&&p.h<=22000
+  const revision=active?m.worldRevision():0,sun=p.sun||[-.62,-.55,.56]
+  const bare=+(typeof festive!=='undefined'&&!festive)
+  let budget=1024
+  const result=[]
+  for(const b of bands){
+   const s=b.step
+   if(!active||p.h>b.start){
+    b.ready=b.job=null;b.fade=0;result.push(null);continue
    }
-   // Bake the material and the height of each sample in one WASM call.
-   // Publish a complete tile at once. Keep storage stable during the bake.
-   const q=pending,end=Math.min(128,q.row+8)
-   m.approachRows(q.row,end,q.x,q.y,...q.sun,q.bare,128)
-   q.row=end
-   if(end===128){
-    q.data=new Uint16Array(m.memory.buffer,m.approachHeights(),16384).slice()
-    q.color=new Uint8Array(m.memory.buffer,m.approachColors(),65536).slice()
-    current=q;pending=null
+   const offset=t=>Math.max(Math.abs(t.x-x),Math.abs(t.y-y))/s
+   if(b.ready&&(offset(b.ready)>61||b.ready.rev!==revision)){b.ready=null;b.fade=0}
+   if(b.job&&(offset(b.job)>46||b.job.rev!==revision))b.job=null
+   const a=b.ready
+   const relight=a&&(bare!==a.bare||sun.some((v,i)=>Math.abs(v-a.sun[i])>(i===2?.08:.13)))
+   if(budget&&!b.job&&(!a||offset(a)>16||relight)){
+    const moving=lastEye&&Math.max(Math.abs(x-lastEye.x),Math.abs(y-lastEye.y))<3*s
+    const reuse=moving&&a&&!relight
+    // Estimate the centre at publication. A shifted page needs only its
+    // exposed strips, usually four frames vs sixteen for a full survey.
+    const center=(v,old)=>{
+     const ahead=moving?Math.max(-28*s,Math.min(28*s,(v-old)*(reuse?5:16))):0
+     return Math.round((v+ahead)/(16*s))*(16*s)
+    }
+    const t=b.job={x:center(x,lastEye?.x),y:center(y,lastEye?.y),rev:revision,
+      sun:reuse?a.sun:sun.slice(),bare,id:++serial,data:new Uint16Array(16384),color:new Uint8Array(65536),rects:[]}
+    const add=(x0,x1,y0,y1)=>{if(x1>x0&&y1>y0)t.rects.push({x0,x1,y0,y1})}
+    if(reuse){
+     const dx=(t.x-a.x)/s,dy=(t.y-a.y)/s
+     const l=Math.max(0,-dx),r=Math.min(128,128-dx),u=Math.max(0,-dy),v=Math.min(128,128-dy)
+     for(let j=u;j<v;j++){
+      const i=j*128+l,k=i+dx+128*dy
+      t.data.set(a.data.subarray(k,k+r-l),i)
+      t.color.set(a.color.subarray(4*k,4*(k+r-l)),4*i)
+     }
+     add(0,128,0,u);add(0,128,v,128);add(0,l,u,v);add(r,128,u,v)
+    }else add(0,128,0,128)
    }
+   if(budget&&b.job){
+    const t=b.job
+    while(t.rects.length){
+     const rect=t.rects[0],{x0,x1,y0,y1}=rect,w=x1-x0
+     if(budget<w)break
+     const end=Math.min(y1,y0+Math.floor(budget/w))
+     m.approachRows(y0,end,t.x,t.y,...t.sun,t.bare,s,x0,x1)
+     const z=new Uint16Array(m.memory.buffer,m.approachHeights(),16384)
+     const rgb=new Uint8Array(m.memory.buffer,m.approachColors(),65536)
+     for(let j=y0;j<end;j++){
+      const i=j*128+x0
+      t.data.set(z.subarray(i,i+w),i)
+      t.color.set(rgb.subarray(4*i,4*(i+w)),4*i)
+     }
+     budget-=w*(end-y0)
+     rect.y0=end
+     if(end===y1)t.rects.shift()
+    }
+    if(!t.rects.length){b.ready=t;b.job=null}
+   }
+   const t=b.ready
+   if(!t){result.push(null);continue}
+   b.fade=Math.min(1,b.fade+.065)
+   const weight=smooth(b.far,b.near,p.h)*smooth(61,32,offset(t))*smooth(0,1,b.fade)
+   result.push({dx:x-t.x,dy:y-t.y,step:s,id:t.id,data:t.data,color:t.color,weight})
   }
-  if(!current)return null
-  const dx=x-current.x,dy=y-current.y
-  if(Math.max(Math.abs(dx),Math.abs(dy))>7900){confidence=0;return null}
-  confidence=Math.min(1,confidence+.055)
-  const weight=smooth(16800,3800,p.h)*smooth(7600,3100,Math.max(Math.abs(dx),Math.abs(dy)))*smooth(0,1,confidence)
-  return {dx,dy,data:current.data,color:current.color,id:current.serial,weight,eye:height(p)}
+  lastEye=active?{x,y}:null
+  if(!result[0])return null
+  return {...result[0],eye:height(p),children:result.slice(1)}
  }
+ // The far field is a reduction of the *uncarved* four-metre height
+ // samples used by countryRock. Carry the extrema separately so a single
+ // summit doesn't vanish into the mean. Filter channels after reduction.
+ async function reliefPyramid(upload,pause){
+  const src=new Float32Array(m.memory.buffer,m.reliefData(),2048*2048)
+  let prev
+  for(let size=512,level=0;size;size>>=1,level++){
+   const data=new Uint8Array(size*size*4)
+   for(let j=0;j<size;j++){
+    for(let i=0;i<size;i++){
+     let sum=0,lo=Infinity,hi=-Infinity
+     if(!level){
+      for(let v=0;v<4;v++){
+       let a=(j*4+v)*2048+i*4
+       for(let u=0;u<4;u++){
+        const z=src[a+u]
+        sum+=z;lo=Math.min(lo,z);hi=Math.max(hi,z)
+       }
+      }
+      sum/=16
+     }else{
+      for(let v=0;v<2;v++)for(let u=0;u<2;u++){
+       const k=((j*2+v)*size*2+i*2+u)*4
+       sum+=(prev[k]*256+prev[k+1])/32-256
+       lo=Math.min(lo,prev[k+2]*5-256);hi=Math.max(hi,prev[k+3]*5-256)
+      }
+      sum/=4
+     }
+     const k=(j*size+i)*4,a=Math.max(0,Math.min(65535,Math.round((sum+256)*32)))
+     data[k]=a>>8;data[k+1]=a&255
+     data[k+2]=Math.max(0,Math.floor((lo+256)/5));data[k+3]=Math.min(255,Math.ceil((hi+256)/5))
+    }
+    if(size>=256&&j%96===95)await pause()
+   }
+   upload(level,size,data);prev=data
+  }
+ }
+
+
  // Inflate the landscape by the span of the hull, with a gradual
  // approach to slopes. Buildings are handled separately as breakable voxels.
  function clearance(q,ground){
@@ -142,7 +223,7 @@ const alpine=(()=>{
  }
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:!mobile&&earthBoot.state.level===1,
+  const gl=canvas.getContext('webgl2',{alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
    preserveDrawingBuffer:mobile,powerPreference:mobile?'default':'high-performance'})
   if(!gl)return null
   const program=gl.createProgram()
@@ -210,6 +291,7 @@ const alpine=(()=>{
    uniform int terrain;
    uniform vec2 shadowOrigin,cutOrigin,fieldPhase;
    uniform float wet,chartEast;
+   uniform vec2 handoff;
    uniform vec2 immersion;
    uniform vec4 caveLight;
    uniform float airLayer;
@@ -462,7 +544,15 @@ const alpine=(()=>{
       col=mix(col,mix(blue,lit,atten),smoothstep(0.,.4,below)*smoothstep(.19,.78,d));
      }
     }
-    outColor=vec4(col,opacity);
+    // During the overlap, the close mesh takes over first beneath
+    // the eye, then progressively farther out. At either endpoint this
+    // leaves a fully opaque canvas. Waves only render below the overlap.
+    float visibility=1.;
+    if(handoff.y>0.){
+     float range=length(point)/max(1.,handoff.x);
+     visibility-=handoff.y*smoothstep(1.04,3.65,range);
+    }
+    outColor=vec4(col,opacity)*visibility;
    }`)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
@@ -470,6 +560,7 @@ const alpine=(()=>{
   const loc=k=>gl.getUniformLocation(program,k)
   const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
+  const handoff=loc('handoff')
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
   const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -608,6 +699,7 @@ const alpine=(()=>{
   gl.uniform1i(loc('district'),5)
   const depths=texture(2,'shadow',512,m.shadows(),true)
   const cut=texture(3,'cuts',512,m.maskData(),true),origin=loc('shadowOrigin')
+  gl.clearColor(0,0,0,1)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
   // Keep static color and depth together. The exact camera, light and edit
   // generation must match before this frame can reuse the previous drawing.
@@ -653,6 +745,7 @@ const alpine=(()=>{
    gl.uniform2f(fieldPhase,x%1024,y%1024)
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
+   gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
    gl.uniform1f(chartScaleLoc,p.walk?1:mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h)))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,+(p.aerial!==false))
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
@@ -740,6 +833,9 @@ const alpine=(()=>{
    if(typeof giants!=='undefined')giants.hide()
    sampleAt=0;screen.hidden=true;return
   }
+  // Ascending from the surface, fill the same pages before the first
+  // globe pixel is visible. Walking stays completely off the survey path.
+  if(alpha===1&&!p.walk&&p.h>360)survey(p)
   const mobile=earthBoot.state.mobile
   if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
   const [x,y]=local(p),shift=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0]
@@ -901,7 +997,7 @@ const alpine=(()=>{
   return [config[120],config[121]]
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
-  survey,islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
+  survey,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   get indoors(){return indoors},get severe(){return severe},height,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q))),
   swimClear(q,dx,dy){

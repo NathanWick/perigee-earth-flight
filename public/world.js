@@ -61,7 +61,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=48')
+    let child=new Worker('world.js?terrain&v=53')
     child.postMessage({coast:coastData,islands,rivers,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -170,11 +170,13 @@ function local(p,weight,left=0,right=W){
  let eye=elevation(X,Y,coast)
  if(matchEye)eye=mix(eye,((terrainField(ox,oy)>>>24)-32)*5*coast,matchEye)
  eye=(weightLocal?mix(eye,patch.eye,weightLocal):eye)*(planet?1:smooth(24000,5500,h))+h
- function surveyed(e,n){
-  const x=(patch.dx+e)/128+64,y=(patch.dy+n)/128+64
+ const pages=weightLocal?[patch,...(patch.children||[])]:[],weights=[0,0,0]
+ function surveyed(patch,e,n){
+  const x=(patch.dx+e)/patch.step+64,y=(patch.dy+n)/patch.step+64
   const i=Math.floor(x),j=Math.floor(y),k=i+128*j,a=patch.data
   if(i<0||i>=127||j<0||j>=127)return patch.eye
-  return mix(mix(a[k],a[k+1],x-i),mix(a[k+128],a[k+129],x-i),y-j)*.125-2048
+  const u=x-i,v=y-j
+  return (a[k]+(a[k+(u>v?1:128)]-a[k])*Math.abs(u-v)+(a[k+129]-a[k])*Math.min(u,v))*.125-2048
  }
  let fog=.000022*8150*(1-Math.exp(-h/8150))/h+.000083*Math.exp(-h/2200)
  const mu=p.sun[2],day=smooth(-.086,.118,mu),gold=Math.exp(-Math.abs(mu)*14)
@@ -214,10 +216,22 @@ function local(p,weight,left=0,right=W){
    const match=ls>0?matchEye*smooth(17700,6900,dist):0
    const field=match?terrainField(ox+chartE,oy+north):0
    if(match)height=mix(height,eye+q-((field>>>24)-32)*5*ls,match)
-   let approach=0,relief=0
-   if(weightLocal&&d<5580){
-    approach=weightLocal*smooth(5580,3600,Math.hypot(chartE,north))
-    if(approach){relief=surveyed(chartE,north);height=mix(height,eye+q-relief,approach*.11)}
+   let approach=0
+   if(weightLocal&&dist<5700&&ls>.18){
+    const radius=Math.hypot(chartE,north)
+    for(let l=0;l<pages.length;l++){
+     const t=pages[l]
+     weights[l]=0
+     if(!t?.weight||radius>=44*t.step)continue
+     const edge=Math.max(Math.abs(t.dx+chartE),Math.abs(t.dy+north))/t.step
+     const a=t.weight*smooth(44,26,radius/t.step)*smooth(63,60,edge)*smooth(6,2,metres/t.step)*smooth(.18,.96,ls)
+     const v=l===0?mix(.24,1,smooth(19,105,metres)):l===1?mix(.72,1,smooth(8,24,metres)):1
+     weights[l]=a*v
+     if(weights[l]>0){
+      height=mix(height,eye+q-surveyed(t,chartE,north),weights[l])
+      approach=l+1
+     }
+    }
    }
    if(d<112&&h<106)height=mix(h+q,height,Math.max(smooth(25,106,h),smooth(34,112,d)))
    lastH=lastH*.52+height*.48
@@ -254,17 +268,19 @@ function local(p,weight,left=0,right=W){
      g=mix(109+spec,mix(206,g,dry),t)
      b=mix(131+spec,mix(155,b,dry),t)
     }
-    if(approach&&patch.color){
-     const ex=(patch.dx+chartE)/128+64,ny=(patch.dy+north)/128+64
+    for(let l=0;l<approach;l++){
+     const patch=pages[l]
+     if(!weights[l]||!patch?.color)continue
+     const ex=(patch.dx+chartE)/patch.step+64,ny=(patch.dy+north)/patch.step+64
      const i=Math.floor(ex),j=Math.floor(ny),k=(i+j*128)*4,c=patch.color
      if(i>=0&&i<127&&j>=0&&j<127){
       const tint=t=>mix(mix(c[k+t],c[k+t+4],ex-i),mix(c[k+512+t],c[k+516+t],ex-i),ny-j)
-      const q=approach*(1-.86*smooth(.08,.4,ls))
+      const q=weights[l]
       r=mix(r,tint(0),q);g=mix(g,tint(1),q);b=mix(b,tint(2),q)
      }
     }
     if(match&&rivers){
-     const cx=(ox+east+6144)/8,cy=(oy+north+6144)/8
+     const cx=(ox+chartE+6144)/8,cy=(oy+north+6144)/8
      if(cx>=0&&cy>=0&&cx<2047&&cy<1535){
       const idx=Math.floor(cx)+Math.floor(cy)*2048
       const water=match*mix(mix(rivers[idx],rivers[idx+1],cx%1),mix(rivers[idx+2048],rivers[idx+2049],cx%1),cy%1)/255

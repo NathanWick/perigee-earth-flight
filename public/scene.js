@@ -13,12 +13,13 @@ const shaders = {
  uniform vec3 sun;
  uniform highp sampler2D worldMap, basin, rockMap, noiseMap, milky;
  uniform vec2 tile;
- uniform vec4 survey; // ground metres from patch centre, weight, actual eye reference
- uniform highp usampler2D reliefPatch;
- uniform highp sampler2D surfaceTint,coastWorld,coastBasin;
+ uniform vec4 survey,detail32,detail8; // ground metres from patch centre, weight, actual eye reference
+ uniform highp usampler2DArray reliefPatch;
+ uniform highp sampler2DArray surfaceTint,uplands;
+ uniform highp sampler2D coastWorld,coastBasin;
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
- uniform highp sampler2D islandChart,uplands,valleys,channels;
+ uniform highp sampler2D islandChart,valleys,channels;
 ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
  uniform vec4 entryHeat;uniform vec2 shock;
@@ -84,12 +85,26 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
  }
  // Bake the same metre lattice that terrainZ and colorAt use. The local
  // watersheds override the periodic field only inside their actual extent.
- vec4 terrainMap(vec2 metres,float lod){
+ vec4 terrainMap(vec2 metres,float lod,bool paintColour){
   vec2 p=chartOrigin.xy+metres;
   vec2 m=min(p+vec2(6144.),vec2(10240.,6144.)-p);
   float w=smoothstep(30.,640.,min(m.x,m.y));
   vec4 a=vec4(0.);
-  if(w<1.)a=textureLod(uplands,(chartOrigin.zw+metres+8.)/8192.,lod);
+  if(w<1.){
+   vec2 at=chartOrigin.zw+metres;
+   if(paintColour)a=textureLod(uplands,vec3((at+8.)/8192.,0.),lod);
+   else{
+    // A mean of samples 0,4,8,12 lives at 6 m, two metres
+    // before the texel centre. The offset holds through all mip levels.
+    vec4 h=textureLod(uplands,vec3((at+2.)/8192.,1.),lod)*255.;
+    float z=dot(h.rg,vec2(256.,1.))/32.-256.;
+    // Keep a little of an unresolved ridge without raising the entire
+    // tile, or changing its datum. Never extrapolate outside the range.
+    float residual=(h.b+h.a)*2.5-256.-z;
+    z+=clamp(residual,-35.,35.)*.18*smoothstep(0.,2.,lod)*(1.-smoothstep(4.,7.,lod));
+    a.a=(z/5.+32.)/255.;
+   }
+  }
   if(w>0.)a=mix(a,textureLod(valleys,(p+vec2(6152.))/vec2(16384.,12288.),lod),w);
   float city=districtWeight(p);
   if(city>0.){
@@ -101,21 +116,37 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
   }
   return a;
  }
+ vec4 terrainMap(vec2 metres,float lod){return terrainMap(metres,lod,false);}
  // Local asset addresses are chart metres. The angular sea mask never
  // uses this conversion. It only maps the terrain grids back to physical ENU.
  vec2 chartStep(vec2 en){
   return en*vec2(.835711526/max(.175,cos(state.y)),1.);
  }
- // Bilinear height from the same data as the walkable terrain.
- vec2 approachHeight(vec2 eastNorth){
-  vec2 q=(survey.xy+eastNorth)/128.+64.;
-  float w=survey.z*(1.-smoothstep(3600.,5580.,length(eastNorth)));
+ // Resolve a finer grid only within the common area of neighbouring
+ // pages. Storage origin is independent of the radial fade. Use the
+ // same split diagonal as the surface mesh at every spatial frequency.
+ vec2 gridHeight(vec2 metres,vec4 page,float pitchM,int layer,float spacing){
+  if(page.z<=0.)return vec2(0.);
+  vec2 pos=(page.xy+metres)/pitchM;
+  float w=page.z*(1.-smoothstep(26.,44.,length(metres)/pitchM))
+    *(1.-smoothstep(60.,63.,max(abs(pos.x),abs(pos.y))))
+    *(1.-smoothstep(2.,6.,spacing/pitchM));
   if(w<=0.)return vec2(0.);
-  ivec2 i=ivec2(floor(clamp(q,0.,126.)));
+  vec2 q=pos+64.;
+  ivec2 i=ivec2(floor(q));
   vec2 f=fract(q);
-  float a=float(texelFetch(reliefPatch,i,0).r),b=float(texelFetch(reliefPatch,i+ivec2(1,0),0).r);
-  float c=float(texelFetch(reliefPatch,i+ivec2(0,1),0).r),d=float(texelFetch(reliefPatch,i+1,0).r);
-  return vec2(mix(mix(a,b,f.x),mix(c,d,f.x),f.y)*.125-2048.,w);
+  float a=float(texelFetch(reliefPatch,ivec3(i,layer),0).r);
+  float d=float(texelFetch(reliefPatch,ivec3(i+1,layer),0).r);
+  ivec2 side=f.x>f.y?ivec2(1,0):ivec2(0,1);
+  float b=float(texelFetch(reliefPatch,ivec3(i+side,layer),0).r);
+  float z=a+(b-a)*abs(f.x-f.y)+(d-a)*min(f.x,f.y);
+  return vec2(z*.125-2048.,w);
+ }
+ vec3 gridTint(vec3 prev,vec2 metres,vec4 page,float pitchM,int layer,float pixel,float w){
+  if(w<=0.)return prev;
+  vec2 uv=((page.xy+metres)/pitchM+64.5)/128.;
+  vec3 c=textureLod(surfaceTint,vec3(uv,float(layer)),clamp(log2(max(1.,pixel/pitchM)),0.,4.)).rgb;
+  return mix(prev,c,w);
  }
  vec2 mapUV(vec2 geo){
    return vec2(fract(geo.x/(2.*PI)+.5),clamp(.5-geo.y/PI,0.0001,.9999));
@@ -374,7 +405,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
  out vec2 coord;
  out vec2 offset;
  out vec3 radial;
- out vec2 terrainSample;
+ out vec3 terrainSample;
  out vec2 chartDelta;
  out float valleyZ;
  out vec2 reliefSlope, floodplain;
@@ -432,7 +463,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
   reliefSlope=vec2(0.);
   floodplain=vec2(0.);
   float ht=0.,ground=0.;
-  terrainSample=vec2(0.);
+  terrainSample=vec3(0.);
   if(state.x<550000.){
   float shore=groundCover(coord,radial.xy*R,0.);
   float amplitude=1.-smoothstep(120000.,550000.,h);
@@ -440,10 +471,12 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
   if(world.x==0.&&textureSize(district,0).x>1){
    vec2 point=chartOrigin.xy+chartDelta;
    // Filter the uncut height first. Filtering across carved banks instead
-   // would raise the channel at coarse levels. The 128 m approach patch
-   // is already conditioned, so only add its residual away from a bank.
+   // would raise the channel at coarse levels. Survey grids include
+   // the channel, so keep the analytic bank where a grid undersamples it.
    float spacing=max(arc*.01636,(start+arc)*log(1.+extent/start)/160.);
-   float lod=log2(max(1.,spacing/18.));
+   float pixel=length(vec2(h,arc))*lens.y/max(deckHeight,1.);
+   spacing=max(spacing,pixel);
+   float lod=log2(max(1.,spacing/16.));
    if(shore>0.){
     float z=(terrainMap(chartDelta,lod).a*255.-32.)*5.;
     vec3 ch=drainage(point,1.,true);
@@ -474,8 +507,17 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
         smoothstep(.58,1.,shore)*max(nearSlope,valleyLight)*(1.-smoothstep(26000.,62000.,h));
     }
     if(survey.z>0.){
-     terrainSample=approachHeight(chartDelta);
-     ht=mix(ht,terrainSample.x,terrainSample.y*.11*smoothstep(0.,180.,ch.y));
+     vec2 a=gridHeight(chartDelta,survey,128.,0,spacing);
+     vec2 b=gridHeight(chartDelta,detail32,32.,1,spacing);
+     vec2 c=gridHeight(chartDelta,detail8,8.,2,spacing);
+     // Fade a coarse residual out again where the filtered four-metre
+     // field resolves more detail. Leave the finest nested page intact.
+     vec3 w=vec3(a.y,b.y,c.y)*smoothstep(vec3(0.),vec3(160.,40.,10.),vec3(ch.y));
+     w.x*=mix(.24,1.,smoothstep(19.,105.,spacing));
+     w.y*=mix(.72,1.,smoothstep(8.,24.,spacing));
+     terrainSample=w*smoothstep(.18,.96,shore);
+     ht=mix(mix(mix(ht,a.x,terrainSample.x),b.x,terrainSample.y),c.x,terrainSample.z);
+     valleyZ=ht;
     }
     ht*=amplitude;
    }
@@ -490,11 +532,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
    ground=heightAt(tile,state.zy,eyeSoil,0.)*amplitude;
    if(world.x==0.){
     ground*=1.-smoothstep(5500.,24000.,h);
-    if(survey.z>0.){
-     terrainSample=approachHeight(chartDelta);
-     ht=mix(ht,terrainSample.x,terrainSample.y*.11);
-     ground=mix(ground,survey.w,survey.z);
-    }
+    if(survey.z>0.)ground=mix(ground,survey.w,survey.z);
    }
   }
   ht=mix(ground,ht,max(smoothstep(25.,106.,h),smoothstep(34.,112.,arc)));
@@ -508,7 +546,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
  in vec3 local;
  in vec2 coord,offset;
  in vec3 radial;
- in vec2 terrainSample;
+ in vec3 terrainSample;
  in vec2 chartDelta;
  in float valleyZ;
  in vec2 reliefSlope, floodplain;
@@ -595,20 +633,25 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
   if(world.x==0.){
    // Keep kilometre-scale geology tied to geography. Close ground tiles
    // and their sub-metre grain are too small to resolve from orbit.
-   fine=1.-smoothstep(18000.,112000.,state.x);
-   float strength=smoothstep(21000.,98000.,state.x)*(1.-smoothstep(225000.,mix(550000.,2100000.,enhanced),state.x));
+   fine=1.-smoothstep(18000.,112000.,distanceM);
+   float strength=smoothstep(21000.,98000.,distanceM)*(1.-smoothstep(225000.,mix(550000.,2100000.,enhanced),distanceM));
    if(strength>0.){
-    vec2 region=mat2(53.,19.,-21.,64.)*(geo/(2.*PI));
-    float lod=max(0.,log2(max(1.,mapScale*21500.)));
-    vec3 ridge=textureLod(rockMap,region,lod).rgb;
-    vec3 folds=textureLod(rockMap,mat2(191.,-63.,72.,178.)*(geo/(2.*PI))+.11*ridge.rb,lod+1.8).rgb;
-    vec2 environment=textureLod(channels,mapUV(geo),log2(max(1.,mapScale*R/13000.))).ba;
+    // Same regional relief, moisture and frost line as earthSurface.
+    // Broad contours come from the planet, never a second noise domain.
+    vec2 uv=mapUV(geo);
+    float l=log2(max(1.,mapScale*R/13000.));
+    vec2 environment=textureLod(channels,uv,l).ba;
     float relief=environment.x*environment.x*(255.*255./7.);
+    vec2 dx=vec2(exp2(l)/2048.,0.);
+    vec2 side=vec2(textureLod(channels,uv+dx,l).b,textureLod(channels,uv-dx.yx,l).b);
+    vec2 slope=(side*side*(255.*255./7.)-relief)/exp2(l);
     float upland=smoothstep(200.,3100.,relief);
-    float stone=smoothstep(.27,.78,ridge.b*.62+folds.b*.38)*upland;
-    vec3 hills=mix(vec3(.195,.296,.177),vec3(.50,.454,.359),stone);
-    hills*=.66+.26*ridge.g+.19*folds.g+.22*upland;
-    float snow=smoothstep(-240.,490.,relief-max(0.,4950.-2856.*geo.y*geo.y)+(folds.r-.5)*400.);
+    float dry=(1.-smoothstep(.14,.48,environment.y))*(1.-smoothstep(1300.,2900.,relief));
+    vec3 hills=mix(vec3(.38,.414,.205),vec3(.115,.265,.175),environment.y);
+    hills=mix(hills,vec3(.71,.53,.33),dry);
+    hills=mix(hills,vec3(.47,.43,.37),upland*.74);
+    hills*=clamp(.93+dot(-slope,sun.xy)*.00045,.64,1.35);
+    float snow=smoothstep(-230.,420.,relief-max(0.,4950.-2856.*geo.y*geo.y));
     hills=mix(hills,vec3(.86,.904,.951),snow);
     vec3 ocean=mix(vec3(.015,.115,.262),vec3(.049,.335,.403),smoothstep(.05,.38,map.g));
     base=mix(base,mix(ocean,hills,land),strength*day);
@@ -644,7 +687,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
   vec3 sand=mix(vec3(.84,.747,.562),vec3(.924,.854,.684),grain.r);
   float matchLand=world.x==0.?1.-smoothstep(5200.,33500.,distanceM):0.;
   if(matchLand>0.&&land>.07){
-   vec4 matched=terrainMap(chartDelta,log2(max(1.,mapScale*R/16.)));
+   vec4 matched=terrainMap(chartDelta,log2(max(1.,mapScale*R/16.)),true);
    hill=mix(hill,matched.rgb+(grain.r-.5)*.075,matchLand);
   }
   if(world.x==0.&&land>.01&&textureSize(district,0).x>1){
@@ -654,7 +697,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
    float altitude=env.x*env.x*(255.*255./7.);
    float frost=max(0.,4950.-2856.*geo.y*geo.y);
    // A low valley between snow-covered ridges must stay low when tinted.
-   float ridge=1.35*(valleyZ-.165*altitude)/(.14+.65*smoothstep(50.,1550.,altitude));
+   float ridge=max(0.,valleyZ-.165*altitude)*1.75;
    ridge=clamp(ridge,-1650.,1720.);
    float cold=smoothstep(frost-230.,frost+420.,altitude+ridge+(grain.r-.5)*620.-(1.-norm.z)*950.);
    float dry=(1.-smoothstep(.14,.48,env.y))*(1.-smoothstep(1300.,2900.,altitude));
@@ -669,9 +712,9 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
    // Beyond the valley, interpolate toward regional geology and avoid
    // multiplying repeated microrelief into a grid of identical shadows.
    float regional=smoothstep(4300.,18400.,distanceM);
-   vec3 strata=textureLod(rockMap,mat2(.82,-.57,.57,.82)*p/134000.,log2(max(1.,mapScale*R/46.))).rgb;
-   vec3 regionalBase=mix(meadow,crag,smoothstep(.24,.85,strata.b)*.80);
-   regionalBase*=.65+.72*strata.g;
+   float rockCoverage=smoothstep(85.,680.,ridge+incline*440.);
+   vec3 regionalBase=mix(meadow,crag,rockCoverage*.80);
+   regionalBase*=.90+.18*mottled;
    // A generic crag texture can paint a continuous ridge across an
    // excavated saddle. Use measured relief and alluvium in that strip.
    float valley=floodplain.x*mix(.29,1.,smoothstep(3400.,10500.,state.x));
@@ -692,17 +735,12 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
   }
   vec3 beach=mix(ocean,mix(sand,hill,smoothstep(.07,.32,land)),smoothstep(.002,.08,land));
   vec3 canyon=mix(mix(ocean,hill,land),beach,shoreDetail);
-  if(terrainSample.y>0.){
-   // Same diffuse colours, coastline, forest, snow and slopes as the
-   // walkable surface. No second shoreline in the height transition.
-   vec2 xy=(survey.xy+chartDelta)/16384.+vec2(64.5/128.);
-   vec3 material=textureLod(surfaceTint,xy,clamp(log2(max(1.,mapScale*R/128.)),0.,6.)).rgb;
-   float detail=(grain.r-.5)*.12*smoothstep(.16,.55,land);
-   float localStrength=mix(1.,.14,smoothstep(.08,.4,land));
-   // A narrow river can span less than one survey texel. Keep the
-   // high-resolution watercourse visible through the entire approach.
-   localStrength*=1.-smoothstep(.14,.35,canyon.b-canyon.r)*smoothstep(.25,.8,land);
-   canyon=mix(canyon,material+detail,terrainSample.y*localStrength);
+  if(any(greaterThan(terrainSample,vec3(0.)))){
+   float pixel=max(length(pdx),length(pdy));
+   vec3 w=terrainSample*(1.-smoothstep(.12,.76,floodplain.x));
+   canyon=gridTint(canyon,chartDelta,survey,128.,0,pixel,w.x);
+   canyon=gridTint(canyon,chartDelta,detail32,32.,1,pixel,w.y);
+   canyon=gridTint(canyon,chartDelta,detail8,8.,2,pixel,w.z);
   }
   // Filter the fraction of each cell occupied by a channel. Averaging
   // a signed distance before applying a cutoff loses thin tributaries.
@@ -953,7 +991,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'district'),6)
   gl.uniform1i(gl.getUniformLocation(prog,'airDepth'),7)
@@ -1006,10 +1044,10 @@ async function buildRenderer(gl,fixedResolution=false){
  const mesh=earthBoot.hull,shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9]])
  if(gl.getError()!==gl.NO_ERROR)throw Error('GPU initialization failed')
  const patch=gl.createTexture()
- gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,patch)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
- gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16UI,128,128)
+ gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D_ARRAY,patch)
+ gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+ gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+ gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R16UI,128,128,3)
  // Reuse the masks that were decoded for the surface at boot.
  const coast=alpine.coast(),areas=await habitat.area()
  for(const [unit,w,offset] of [[10,2048,0],[11,1536,2048*1024]]){
@@ -1032,10 +1070,17 @@ async function buildRenderer(gl,fixedResolution=false){
  for(const [unit,name] of [[13,'uplands'],[14,'valleys']]){
   const data=await earthBoot.download(name+'.webp')
   const bmp=await createImageBitmap(new Blob([data],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
-  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp)
-  bmp.close();gl.generateMipmap(gl.TEXTURE_2D)
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+  const target=unit===13?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,gl.createTexture())
+  if(unit===13){
+   gl.texStorage3D(target,10,gl.RGBA8,512,512,2)
+   gl.texSubImage3D(target,0,0,0,0,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,bmp)
+  }else gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp)
+  bmp.close();gl.generateMipmap(target)
+  if(unit===13)await alpine.reliefPyramid((level,n,data)=>{
+   gl.texSubImage3D(target,level,0,0,1,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,data)
+  },earthBoot.delay)
+  gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   await earthBoot.delay()
  }
  gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
@@ -1046,12 +1091,12 @@ async function buildRenderer(gl,fixedResolution=false){
  if(gl.getError()!==gl.NO_ERROR)throw Error('Terrain chart upload failed')
  const cityTex=typeof earthChart!=='undefined'?earthChart.upload(gl,6):null
  const tint=gl.createTexture()
- gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,tint)
- gl.texStorage2D(gl.TEXTURE_2D,8,gl.RGBA8,128,128)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
- let surveyId=-1
+ gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
+ gl.texStorage3D(gl.TEXTURE_2D_ARRAY,8,gl.RGBA8,128,128,3)
+ gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+ const surveyId=[-1,-1,-1],names=['survey','detail32','detail8']
  const optical=gl.createTexture()
  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,optical)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
@@ -1118,17 +1163,21 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.uniform4f(earth.loc.chartOrigin,x,y,x%8192,y%8192)
   }
   const patchData=typeof alpine!=='undefined'&&alpine.survey?alpine.survey(p):null
-  if(patchData){
-   if(surveyId!==patchData.id){
-    gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,patch)
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,128,128,gl.RED_INTEGER,gl.UNSIGNED_SHORT,patchData.data)
-    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,tint)
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,128,128,gl.RGBA,gl.UNSIGNED_BYTE,patchData.color)
-    gl.generateMipmap(gl.TEXTURE_2D)
-    surveyId=patchData.id
+  let dirty=false
+  for(let i=0;i<3;i++){
+   const page=i?patchData?.children[i-1]:patchData
+   const loc=earth.loc[names[i]]
+   if(!page){gl.uniform4f(loc,0,0,0,0);continue}
+   if(surveyId[i]!==page.id){
+    gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D_ARRAY,patch)
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,128,128,1,gl.RED_INTEGER,gl.UNSIGNED_SHORT,page.data)
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,128,128,1,gl.RGBA,gl.UNSIGNED_BYTE,page.color)
+    surveyId[i]=page.id;dirty=true
    }
-   gl.uniform4f(earth.loc.survey,patchData.dx,patchData.dy,patchData.weight,patchData.eye)
-  }else gl.uniform4f(earth.loc.survey,0,0,0,0)
+   gl.uniform4f(loc,page.dx,page.dy,page.weight,patchData.eye)
+  }
+  if(dirty)gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
   gl.uniform1f(earth.loc.footprint,showHull&&!p.walk?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
   gl.bindVertexArray(globeVAO);if(typeof costScope!=='undefined'&&costScope.on)costScope.space(gl,'Planet / clouds',()=>gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0));else gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
   gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)

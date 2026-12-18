@@ -499,11 +499,13 @@ namespace approach {
  U colors[128*128];
  API(approachHeights) unsigned short* elevationBuffer(){return heights;}
  API(approachColors) U* materialBuffer(){return colors;}
- API(approachRows) void rows(int first,int end,float x0,float y0,float sx,float sy,float sz,int bare,int spacing){
+ API(approachRows) void rows(int first,int end,float x0,float y0,float sx,float sy,float sz,int bare,int spacing,int left,int right){
   if(!spacing)spacing=128;
+  if(!right)right=128; // Full rows for the offline bake.
+  if(left<0||left>=right||right>128||first<0||end>128)return;
   float old=params[131];params[131]=bare;
   V lamp=norm({sx,sy,mx(.11f,sz)});
-  for(int j=first;j<end;j++)for(int i=0;i<128;i++){
+  for(int j=first;j<end;j++)for(int i=left;i<right;i++){
    float x=x0+(i-64)*spacing,y=y0+(j-64)*spacing,z=terrainZ(x,y);
    auto sample=colorAt(x,y,z,1,0);
    V lit=sample.base+sample.diffuse*sat(dot(sample.normal,lamp));
@@ -557,6 +559,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  }
  return v;
 }
+API(drawHeight) float drawHeight(float x,float y){return groundAt(x,y);}
 void terrain(){
  N=quick?18:params[144]==2?24:params[144]==1?36:30;
  // Retire subpixel rings as the camera climbs. Morph the last fine
@@ -574,8 +577,9 @@ void terrain(){
    float x=cx+i*step,y=cy+j*step;
    if(ab(x-px)<hole&&ab(y-py)<hole)continue;
    float dist=mx(ab(x-X),ab(y-Y))/step;
-   float factor=mx(collapse,sm(N-12,N-2,dist));
-   x-=(i&1)*step*factor;y-=(j&1)*step*factor;
+   // Keep every vertex in planet coordinates. At every shared boundary
+   // the fine triangles become subdivisions of the exact parent surface.
+   float factor=level==10?0:mx(collapse,sm(mx(N-12,N*.5f+2),N-2,dist));
    float d=root(sq((x-X)*chartEast)+sq(y-Y));
    int ix=int(cx/step)+i,iy=int(cy/step)+j;
    bool paint=params[145]==1||front.x*(x-X)*chartEast+front.y*(y-Y)>-step*9-ab(front.z)*(ab(Z)+1800);
@@ -587,8 +591,14 @@ void terrain(){
    auto &sample0=fetch(level,ix,iy,step,paint);
    float z=sample0.z,bed=sample0.depth,cover=sample0.cover;V color=paint?sample0.material.lit():haze;
    if(factor>0&&((i|j)&1)){
-    auto &anchor=fetch(level,ix-(i&1),iy-(j&1),step,paint);
-    z=mix(z,anchor.z,factor);cover=mix(cover,anchor.cover,factor);bed=mix(bed,anchor.depth,factor);if(paint)color=mix(color,anchor.material.lit(),factor);
+    // Horizontal, vertical, or the SW -> NE diagonal used by groundFace.
+    int u=i&1,v=j&1;
+    auto &lo=fetch(level+1,(ix-u)/2,(iy-v)/2,step*2,paint);
+    auto &hi=fetch(level+1,(ix+u)/2,(iy+v)/2,step*2,paint);
+    z=mix(z,(lo.z+hi.z)*.5f,factor);
+    cover=mix(cover,(lo.cover+hi.cover)*.5f,factor);
+    bed=mix(bed,(lo.depth+hi.depth)*.5f,factor);
+    if(paint)color=mix(color,(lo.material.lit()+hi.material.lit())*.5f,factor);
    }
    if(bed>0&&d<78&&h<108){
     float f=sm(78,22,d)*sm(108,15,h);

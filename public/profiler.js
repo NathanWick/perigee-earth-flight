@@ -106,7 +106,9 @@ const costScope=(()=>{
   const older=alpha<1&&orbitalH!=null&&Math.abs(orbitalH-p.h)>1?' · map '+classify(orbitalH)[0]+' '+m(orbitalH):''
   const position=Number.isFinite(p.lat+p.lon)?(p.lat/RAD).toFixed(5)+'°  '+(p.lon/RAD).toFixed(5)+'°':''
   const weather=p.noClouds?'No clouds · Dev Lab':p.fairClouds?'Weather off · Clouds on':p.weather[0]<-.95?'Weather off':'Cloud layers on'
-  trace.innerHTML='<strong>'+code+'</strong> '+title+' · '+m(p.h)+' eye<br>'+route+'<br>'+weather+older+'<br>'+position+'<br><small>Recent  '+history.join(' → ')+'</small>'
+  const grids=alpha<1&&p.h<=22000&&alpine.refinement
+  const detail=grids?.length?'<br>Survey ready · '+grids.join(' / ')+' m':''
+  trace.innerHTML='<strong>'+code+'</strong> '+title+' · '+m(p.h)+' eye<br>'+route+detail+'<br>'+weather+older+'<br>'+position+'<br><small>Recent  '+history.join(' → ')+'</small>'
  }
  function bounds(name,verts,a,b,w,h,config){
   const r=rows.get(name)
