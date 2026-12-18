@@ -24,7 +24,7 @@ float lastFall,lastCut,lastX,lastY;
 // only, even when none of their VBOs were uploaded on the latest frame.
 // Do not advance the simulation or retain a second CPU copy of the world.
 void pickScene(){
- masonry();rooms::draw();winter::square();forestScene();drawShip();
+ masonry();rooms::draw();sanctuary::galleries();winter::square();forestScene();drawShip();
 }
 void invalidate(){
  if(live)for(auto &b:batch)b.valid=false;
@@ -60,6 +60,12 @@ void draw(){
   if(cost>=1)urgent=true;
   if(cost>worst){worst=cost;next=i;}
  }
+ // Keep the transition between full houses and their distant shells
+ // atomic. Both layers must use the same test origin.
+ if(sanctuary::open()&&ab(X-280)<160&&ab(Y)<166&&
+    (load[Blocks]>=1||load[Village]>=1||(!urgent&&(next==Blocks||next==Village)))){
+  load[Blocks]=load[Village]=1;urgent=true;
+ }
  // Static data and the dynamic tail occupy disjoint ranges in this frame.
  // The driver receives only the rebuilt ranges. It retains the other VBOs.
  for(int i=0;i<Size;i++){
@@ -78,7 +84,7 @@ void draw(){
    case Sky: sky();nightSky();break;
    case Land: terrain();break;
    case Blocks: masonry();break;
-   case Village: rooms::draw();winter::square();break;
+   case Village: rooms::draw();sanctuary::galleries();winter::square();break;
    case Trees:forestScene();break;
    case Grass:if(h<36)flora();break;
   }

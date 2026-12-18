@@ -296,7 +296,7 @@ const alpine=(()=>{
   const priorState=new Float32Array(20)
   const drawOrder=[2,3,4,1,0],breeze=loc('breeze')
   function drawGround(x,y,count,w,h){
-   const idle=config[129]<.01&&!config[180]&&!config[192]&&!config[188]&&!config[255]&&config[245]<.005
+   const idle=config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
    let dirty=lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
    if(idle){
     for(let i=6;i<20;i++)if(config[i]!==priorState[i])dirty=true
@@ -404,7 +404,7 @@ const alpine=(()=>{
    for(let i=0;i<config[192];i++){
     const k=i*4
     lights[k]=config[193+k]-x;lights[k+1]=config[194+k]-y
-    lights[k+2]=config[195+k]+.67-config[123];lights[k+3]=config[196+k]
+    lights[k+2]=config[195+k]+.67-config[123];lights[k+3]=Math.abs(config[196+k])
    }
    if(config[192])gl.uniform4fv(hearth,lights)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
@@ -555,6 +555,7 @@ const alpine=(()=>{
    config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
+  if(typeof park!=='undefined')park.lights(x,y,config)
   companions.prepare(p,config,companionsNearby)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
   if(typeof liveWorld!=='undefined')liveWorld.animals()

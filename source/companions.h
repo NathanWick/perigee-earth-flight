@@ -2,11 +2,11 @@ namespace bonds {
 void draw(){
  for(int i=0;i<nPets;i++){
   float *p=pets[i];p[15]=0;
-  if(p[10]<-1)continue;
+  if(p[10]==-2)continue;
   float x=p[3],y=p[4],a=p[5],k=p[6],phase=p[7];
   if(sq(X-x)+sq(Y-y)>110*110)continue;
   int type=p[2];
-  bool follower=!identity(p);
+  bool follower=!identity(p)&&p[10]!=-3;
   if(follower){
    // Reserve geometry for the environment, wild animals and weather.
    if(count>CAP-195000)continue;
@@ -21,6 +21,14 @@ void draw(){
    float near=params[144]==2?4:6,far=params[144]==2?8:12;
    crowdLOD=d2>far*far||p[10]>=0||count>515000?2:d2>near*near?1:0;
    if(params[145]==2)crowdLOD=0;
+  }
+  // The resident has no collar, owner, adoption ray or combat handle.
+  if(p[10]==-3){
+   if(!visible({x,y,p[13]+1.1f},3.4f))continue;
+   crowdLOD=sq(X-x)+sq(Y-y)>sq(25)?1:0;
+   if(sq(X-x)+sq(Y-y)<sq(22)&&Z>14.5f&&visible({x,y,p[13]+.45f},.65f)){
+    if(type<27)seen|=1u<<type;else zoo::logbook[type/32]|=1u<<(type%32);
+   }
   }
   LocalRig tile;modelTail={tails[i][0],tails[i][1],0};active=p;
   strideWeight=p[8];feeding=sat(p[11]);headTurn=mx(-.25f,mn(.25f,p[12]));

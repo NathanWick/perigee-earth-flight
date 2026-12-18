@@ -15,7 +15,7 @@ return {s,home,forge,fly,local:alpine.local,displace,height:alpine.height}`)(
  m,params,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)})
 const {s,home,forge,fly,local,displace,height}=game
 const n=m.size()
-assert(n>4000&&n<9000)
+assert(n>4000&&n<9000+16384)
 for(let i=0;i<12;i++){
  const q=home(i)
  for(let j=0;j<900&&local(q)[1]<61;j++)fly(q,1/60,{forward:1,boost:i%2})
@@ -44,9 +44,9 @@ for(const sign of [-1,1]){
 }
 assert.equal(m.solidAt(0,30,14),11)
 assert(m.edit(0,30,14,0));assert.equal(m.solidAt(0,30,14),0)
-m.resetWorld();m.seedVillage();assert.equal(m.solidAt(0,30,14),11)
+m.resetWorld();m.seedVillage();m.seedPark();assert.equal(m.solidAt(0,30,14),11)
 for(let id=9;id<=14;id++)assert(m.edit(52,id,0,id))
-m.resetWorld();m.seedVillage()
+m.resetWorld();m.seedVillage();m.seedPark()
 forge.key('Digit7');forge.key('KeyR')
 assert(Math.abs(m.terrainLevel(0,5)-1.2)<.01,'single brush must apply once')
 forge.key('KeyZ')

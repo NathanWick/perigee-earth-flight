@@ -102,7 +102,7 @@ const pad=(()=>{
     if(s.body===0){
      if(typeof fieldcraft!=='undefined'&&!companions.armed){
       if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))return
-      if(pressed[1]){fieldcraft.key('KeyT');return}
+      if(pressed[1]&&!s.wings){fieldcraft.key('KeyT');return}
       if(pressed[6]){if(typeof trail!=='undefined'&&trail.rifle)giants.zoom();else fieldcraft.key('KeyV');return}
       if(pressed[11]&&typeof trail!=='undefined'&&trail.rifle){giants.locate();return}
      }
@@ -137,7 +137,7 @@ const pad=(()=>{
   }
   if(s.homing)return
   const pull=i=>Math.max(0,Math.min(1,((game.buttons[i]?.value||0)-.09)/.91))
-  const lift=s.walk?0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],pull(6))
+  const lift=s.walk?s.wings?+btn[0]-btn[1]:0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],pull(6))
   if(!s.walk){
    const drive=x||y||lift>0
    if((s.auto||s.launch||s.coast)&&(drive||lift||look||pitch))manual()
@@ -187,13 +187,13 @@ const pad=(()=>{
  function mixInput(c,v){
   if(!v)return
   c.forward=cap(c.forward-v.y);c.side=cap(c.side+v.x);c.boost=c.boost||v.boost
-  if(s.walk){c.look=cap(c.look+v.look);c.vertical=cap(c.vertical+v.pitch)}
+  if(s.walk){if(s.wings)c.lift=cap((c.lift||0)+v.lift);c.look=cap(c.look+v.look);c.vertical=cap(c.vertical+v.pitch)}
   else{c.turn=cap(c.turn+v.look);c.pitch=cap(c.pitch+v.pitch);c.lift=cap(c.lift+v.lift)}
  }
  function display(){
   if(!active)return
   const desc=panel==='bonds'?'D-pad  Choose herd     A  Select     B  Back':panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
-   s.walk?'A  Jump    RB  Sprint    X  Adopt    Y  Ship    ←  Herd    R3  Call    Start  Menu':
+   s.walk&&s.wings?'A  Up    B  Down    RB  Boost    A twice  Land':s.walk?'A  Jump    RB  Sprint    X  Adopt    Y  Ship    ←  Herd    R3  Call    Start  Menu':
    s.trip?'Start  Menu':s.landed?'RT  Lift off     Y  Exit     ↑  Orbit     View  Atlas':
    'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     Start  Menu'
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}

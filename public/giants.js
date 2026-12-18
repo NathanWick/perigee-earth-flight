@@ -238,6 +238,7 @@ const giants=(()=>{
   }
   if(!tailHint||!s.walk||s.body||forge.enabled)return
   const o=tailHint
+  s.wings=s.gliding=false
   s.climb={id:o.id,j:0,offset:0,yaw:o.yaw};s.yaw=Math.PI/2-o.yaw
   s.tilt=-.13;s.jump=s.jv=s.skid=s.v=s.east=s.north=0;s.falling=false
   scope=s.scoped=false;trail.select(1);s.feet=tread(o,0)[2]+.19

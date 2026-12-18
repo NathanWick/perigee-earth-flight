@@ -133,6 +133,7 @@ float baseTerrain(float x,float y){
 #include "sculpt.h"
 #include "blocks.h"
 #include "village.h"
+#include "sanctuary.h"
 constexpr int CAP=1000000,PIX=1600*1000;
 struct Vert{V p;U c;};
 struct Hull{short x,y,z;signed char nx,ny,nz;B gear,unused[2],r,g,b,a;};
@@ -443,6 +444,7 @@ namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 #include "christmas.h"
 #include "storms.h"
 #include "rooms.h"
+#include "conservatory.h"
 #include "woodcut.h"
 #include "canopy.h"
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
@@ -1229,7 +1231,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
   bool direct=!(small&&software::scene());
   if(direct){
   sky();nightSky();landStart=count;terrain();landEnd=count;
-  masonry();blockEnd=count;rooms::draw();
+  masonry();blockEnd=count;rooms::draw();sanctuary::galleries();
   if(h<1780)forestScene();
   if(h<36)flora();
   winter::square();
@@ -1276,7 +1278,7 @@ API(render) int render(int width,int height,int hardware,int hullCount){
      if(params[180])strength=1.35f*sq(sat(1-dot(ray,ray)/88));
      for(int t=0;t<int(params[192])&&t<4;t++){
       float *l=params+193+4*t;V a=eye+ray-V{l[0],l[1],l[2]+.67f};
-      strength+=l[3]*1.77f*sq(sat(1-dot(a,a)/55));
+      strength+=ab(l[3])*1.77f*sq(sat(1-dot(a,a)/55));
      }
     }
     image[k]=pack(unpack(image[k])*(tint+V{.70f,.39f,.143f}*(mn(1.85f,strength)*(1-.72f*tint.x))));

@@ -16,7 +16,7 @@ float bottomAt(int m,float u,float v){
 float topAt(int m,float u,float v){
  int form=formOf(m);return !form||form>=8?1:sliceHeight(form,u,v);
 }
-constexpr int MAXCOL=81920,LOW=48,HIGH=80;
+constexpr int MAXCOL=81920+16384,LOW=48,HIGH=80;
 struct Column{
  int x,y,base,top,lo,hi;
  B cell[LOW+HIGH];
@@ -44,7 +44,9 @@ Column* lookup(int x,int y){
  int k=slots[hashSlot(x,y)];return k?columns+k-1:nullptr;
 }
 int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
+namespace sanctuary {extern int last;}
 API(resetWorld) void resetWorld(){
+ sanctuary::last=0;
  ++revision;sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }

@@ -807,6 +807,7 @@ window.onkeydown=e=>{
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
+ if(!paused&&!panel&&s.walk&&s.wings&&k==='KeyX'&&!forge.enabled){keys.KeyX=true;e.preventDefault();return}
  if(!paused&&!panel&&typeof giants!=='undefined'&&giants.interact(k)){e.preventDefault();return}
  if(!paused&&!panel&&typeof trail!=='undefined'&&trail.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&!forge.enabled&&fieldcraft.key(k)){e.preventDefault();return}

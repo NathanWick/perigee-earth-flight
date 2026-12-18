@@ -157,7 +157,9 @@ void flame(V p,float size,float seedValue){
 }
 void fires(){
  for(int j=0;j<int(params[192])&&j<4;j++){
-  auto v=params+193+4*j;V c={v[0],v[1],v[2]};
+  auto v=params+193+4*j;
+  if(v[3]<0)continue; // Steady exhibit lamp shares the light list only.
+  V c={v[0],v[1],v[2]};
   float d=root(dot(c-eye,c-eye));if(!visible(c,2))continue;
   space(c,0,1,d);
   for(int i=0;i<12;i++){

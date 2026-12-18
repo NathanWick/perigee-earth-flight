@@ -1,0 +1,39 @@
+#zooFeature{position:relative;isolation:isolate;border-radius:15px;margin-bottom:12px;background:#0a2b35 url(./zoo.webp) center 55%/cover}
+#goZoo{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:24px 18px;text-align:left;gap:5px;border-radius:inherit;background:linear-gradient(95deg,#051b27fa 4%,#082735dc 31%,#0f25490d 76%)}
+#goZoo strong{font:28px Space;letter-spacing:-.035em}
+#drawer #goZoo small{color:#82f3d6}
+#goZoo span{font-size:14px;color:#e0f0ff}
+#mapZoo{position:absolute;right:13px;bottom:14px;background:#082532ed;font:14px Space;border-color:#a5e2cf9e}
+#mapZoo,#petZoo,#housePet,#bringPet,#zooFilters button,.zooFooter button,#wingDown{padding:11px 14px}
+#mapZoo:hover,#mapZoo:focus-visible{background:#105156}
+#drawer:has(#zooMap:not([hidden])){width:min(706px,93vw);max-height:calc(100dvh - 118px)}
+#zooIntro{color:#d3e6f3;line-height:1.5}
+#zooFilters,.zooFooter{display:flex;gap:6px;font-size:14px}
+#zooFilters{margin:10px 0 14px}
+#zooFilters [aria-pressed=true],#bringPet{background:#91ecd9;color:#092438}
+#zooHouses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#zooHouses p{grid-column:1/-1}
+#zooHouses button{display:grid;grid-template-columns:auto 1fr auto;text-align:left;gap:11px;min-height:56px;border-radius:11px;font:15px Space;padding:9px 12px;overflow-wrap:anywhere}
+#zooHouses b{font:14px Mono;color:#a0dff2}
+#zooHouses button small{letter-spacing:0;font-size:12px}
+#zooHouses .free{border:1px dashed #f9c76a88}
+#zooHouses .free b,#zooHouses .free small{color:#ffd88a}
+#zooHouses .tenant,#housePet,#petZoo{color:#a5ffec;background:#127d7826;border-color:#64ecce66}
+#zooHouses button:hover,#petZoo:hover,#housePet:hover{background:#21536a}
+.zooFooter{position:sticky;bottom:-22px;justify-content:space-between;padding:14px 0;background:linear-gradient(transparent,#091827 17%)}
+.zooFooter button{gap:7px}
+#petZoo,#housePet,#bringPet{width:100%;font:15px Space;margin:8px 0 0}
+#petZoo{margin:0 0 14px}
+#wingDown{font-size:14px}
+#wingDown[hidden],#bringPet[hidden],#zooFilters[hidden]{display:none!important}
+@media(max-width:660px){
+ #zooHouses{grid-template-columns:1fr}
+ #drawer:has(#zooMap:not([hidden])){padding:14px;top:64px;max-height:calc(100dvh - 81px)}
+ .zooFooter{bottom:-14px}
+ #goZoo{padding:16px 13px 66px;background:linear-gradient(100deg,#051b27f7 8%,#102a3bba 62%,transparent)}
+ #mapZoo{left:13px;right:auto}
+}
+@media(max-width:385px){
+ .walking #walkControls{inset:auto 3vw 3.5vh;gap:5px}
+ #walkControls #dash,#walkControls #jump,#wingDown{padding:12px 9px}
+}

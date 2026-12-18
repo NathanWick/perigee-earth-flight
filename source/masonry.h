@@ -10,7 +10,10 @@ void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
  m=matOf(m);
  float k=sat(dot(n,sun)*.83f+.17f);
  V tint=light(color,.23f+.77f*k);
- if(n.z>0&&a.z>0&&m!=11&&winterCover(a.x,a.y)>0&&elevation(a.x+.5f,a.y+.5f)<=a.z+.02f)tint=mix(tint,rgb(0xeaf4ff),winterCover(a.x,a.y));
+ // Heated roof gardens keep their pool, sand and turf clear of snow.
+ bool garden=a.z==15&&sanctuary::open()&&a.x>=215&&a.x<=345&&a.y>=-75&&a.y<=75&&
+  (int(a.x)-215)%20<=10&&(int(a.y)+75)%20<=10;
+ if(!garden&&n.z>0&&a.z>0&&m!=11&&winterCover(a.x,a.y)>0&&elevation(a.x+.5f,a.y+.5f)<=a.z+.02f)tint=mix(tint,rgb(0xeaf4ff),winterCover(a.x,a.y));
  if(m==11)tint=rgb(0xffde81);
  if(m==13)tint=color*(.69f+.095f*(int(a.z+1)%4));
  V base=mix(tint,haze,fog(dist));
@@ -106,7 +109,20 @@ void masonry(){
  if(!used)return;
  if(!shadowPass)memset(cuts,0,sizeof cuts);
  int ox=int(fl(X)),oy=int(fl(Y));
+ // Do not traverse the zoo's voxel interiors when only the skyline
+ // is visible. The same bounds select the distant pavilion meshes.
+ int group=0;
  for(int t=0;t<used;t++){
+  if(sanctuary::open()&&t==sanctuary::first[group]){
+   while(group<sanctuary::houses){
+    int k=group++;
+    float x=sanctuary::cx(k)+.5f,y=sanctuary::cy(k)+.5f;
+    if(sq(x-X)+sq(y-Y)+sq(Z-14)<sq(shadowPass?78:62))break;
+    t=sanctuary::first[group];
+   }
+   if(t==sanctuary::first[sanctuary::houses]&&sq(X-280)+sq(Y+84)>sq(155))t=sanctuary::last;
+   if(t>=used)break;
+  }
   auto &c=columns[t];int i=c.x,j=c.y;
   int a=i-ox+256,b=j-oy+256;
   // Keep large player-built silhouettes on the skyline beyond the

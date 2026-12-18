@@ -61,7 +61,7 @@ function exitShip(q){
 function board(q){
  if(!q.walk)return
  const a=q.ship
- q.skid=0;q.falling=false;q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
+ q.wings=q.gliding=false;q.skid=0;q.falling=false;q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
  setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=q.lookTilt=0
  q.vel=[0,0,0]
 }
@@ -98,6 +98,10 @@ function landOnFoot(q){
 function run(q,dt,c){
  q.yaw+=(c.look||0)*dt*(q.scoped?.32:2.15)
  q.tilt=Math.max(-1.34,Math.min(1.28,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
+ if(q.wings&&q.body===0&&typeof forge!=='undefined'&&forge.soar){
+  forge.soar(q,dt,c)
+  return
+ }
  const f=c.forward||0,x=c.side||0
  const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read(process.env.WASM||'public/earth3d.wasm'))).exports
-m.prepare();m.bake();m.seedVillage()
+m.prepare();m.bake();m.seedVillage();m.seedPark?.()
 if(m.gaitEnable){
  const b=read('public/deer-walk.f32');new Uint8Array(m.memory.buffer,m.gaitPtr(),b.length).set(b);assert(m.gaitEnable(1))
 }
@@ -10,7 +10,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map(),el={}
 const $=id=>el[id]??={children:[],append(e){this.children.push(e)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}}
 const doc={createElement:()=>({...$('stub')}),body:$('body')}
-const code=['physics','universe','alpine','wild','reserves','herd','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
+const code=['physics','universe','alpine','wild','reserves','herd','sanctuary','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
 const run=()=>Function('wasm','values','$','document','window','localStorage',`
  let handlers={},keys={KeyL:true},panel='',s,canvas={getBoundingClientRect:()=>({left:0,top:0,width:900,height:600})}
  function notify(){}
@@ -18,7 +18,7 @@ const run=()=>Function('wasm','values','$','document','window','localStorage',`
  function lineElement(){return {...$('stub')}}
  `+code+`
  s=home();companions.attach(wasm)
- return {herd,companions,local:alpine.local,fly,view,reservePoint,get q(){return s},set q(p){s=p}} `)(m,c,$,doc,{addEventListener(){}},{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)})
+ return {park,herd,companions,local:alpine.local,fly,view,reservePoint,get q(){return s},set q(p){s=p}} `)(m,c,$,doc,{addEventListener(){}},{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)})
 let game=run()
 // Run from repo root. All data here are disposable in-memory fixtures.
 import {performance as perf} from 'node:perf_hooks'
@@ -42,6 +42,12 @@ const scene=(i,mode,n,frames=60)=>{
  let last=new Map(),total=0,maxStep=0,largestTurn=0,spikes=0
  const seen=new Set()
  game.q=game.reservePoint(i);game.herd.set(n,-1)
+ if(process.env.ZOO&&i===0){
+  const [x,y]=game.park.center(3)
+  game.q.lat+=(y-6.45)/6371000
+  game.q.lon+=x/6371000/Math.cos(game.q.lat)
+  game.q.feet=15;game.q.tilt=.17
+ }
  const q=game.q,ms=[],cpu=[],herd=[],tris=[],upload=[],terrain=[]
  c[134]=i?3:1;c[132]=+!i;c[144]=Number(process.env.QUALITY||0);c[145]=Number(process.env.TEST||0)
  for(let j=-12;j<frames;j++){

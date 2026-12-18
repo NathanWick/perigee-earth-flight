@@ -26,9 +26,33 @@ function walkInput(){
  const k=keys
  return {forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
+ lift:s.wings?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyX||k.ControlLeft||k.ControlRight||k.downWing)):0,
  boost:k.ShiftLeft||k.ShiftRight||k.dash}
 }
-function leap(){if(s.walk&&!s.jump&&!s.falling)s.jv=5.6}
+function wings(){
+ if(!s.walk||s.trip||s.body!==0||s.climb){notify('Start personal flight on Earth, off the ship and giants');return}
+ if(panel)openPanel('')
+ if(s.wings&&!s.gliding){
+  s.gliding=true;s.landLatch=true
+  notify(pad.using?pad.legend('Landing · A to climb again'):mobileDisplay?'Landing · Tap Up to climb again':'Landing · Space to climb again')
+ }else{
+  s.wings=true;s.gliding=s.landLatch=false;s.falling=false;s.skid=s.dashTime=0
+  s.jv=s.jump<.5?13:Math.max(0,s.jv)
+  s.east=Math.max(-12,Math.min(12,s.east));s.north=Math.max(-12,Math.min(12,s.north))
+  notify(pad.using?pad.legend('Personal flight · A up · B down · RB boost'):mobileDisplay?'Hold Up or Down · Double tap Up to land':'Personal flight · Space up · X down · Shift boost · 0 land')
+ }
+ displays()
+}
+let jumpActor,lastJump=-Infinity
+function leap(){
+ if(!s.walk||s.climb||panel||paused)return
+ const t=performance.now()
+ if(s.body===0&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
+ jumpActor=s;lastJump=t
+ if(!s.wings&&!s.jump&&!s.falling)s.jv=5.6
+}
+const shipHover=handlers.Digit0
+handlers.Digit0=()=>s.walk?wings():shipHover()
 function pointInView(p,e,n,z){
  const v=toBasis(p.basis,[e,n,z])
  if(v[2]<.1)return null
@@ -263,12 +287,13 @@ function openPanel(next){
  if(document.pointerLockElement)document.exitPointerLock()
  panel=next;keys={};drag=null
  $('drawer').hidden=!panel
- for(const id of ['atlas','party','guideBook','hangar','reserves','bonds'])$(id).hidden=id!==panel
+ for(const id of ['atlas','party','guideBook','hangar','reserves','bonds','zooMap'])$(id).hidden=id!==panel
  if(!panel)return
  $('drawerTitle').textContent=panel==='atlas'?'Star atlas':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':panel==='reserves'?'Fast travel':panel==='bonds'?'Companions':'Field guide'
  $('drawerTag').textContent=panel==='atlas'?'NAVIGATION':'EXPEDITION'
  if(panel==='bonds')companions.menu()
  if(panel==='reserves')listReserves()
+ if(panel==='zooMap')park.render()
  if(panel==='hangar')flightDeck.refresh()
  if(panel==='atlas')listAtlas()
  if(panel==='party')crewUI()
@@ -295,8 +320,8 @@ function expeditionHUD(){
   const range=peak>=1000?(peak/1000).toFixed(2)+' km':Math.round(peak)+' m'
   const marker=peak<northSummit.radius?northSummit.name:peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
   const area=alpine.region(s)
-  const place=area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green'
-  $('summit').textContent=(place?place+'  ·  ':'')+Math.round(alpine.height(s))+' m elevation'+(!place&&marker?'  ·  '+marker:'')
+  const place=park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green')
+  $('summit').textContent=(place?place+'  ·  ':'')+(s.wings?Math.round(s.jump)+' m above ground':Math.round(alpine.height(s))+' m elevation')+(!place&&marker?'  ·  '+marker:'')
  }
  $('exit').hidden=!s.landed
  $('climb').hidden=s.walk||s.launch||s.auto||travel||s.h>=START-1
@@ -304,8 +329,16 @@ function expeditionHUD(){
  $('jumpTo').hidden=!room||!peers.size
  document.body.classList.toggle('withCrew',!$('jumpTo').hidden)
  $('planetName').textContent=titleOf(s.body)
- $('zone').textContent=travel?'Transit':foot?'On foot':s.landed?'Parked':s.launch?'Ascent':s.coast?'Orbit':s.free?'Ballistic':s.h>100000?'Space':s.auto?'Approach':s.v<.1?'Hover':'Flying'
- $('altLabel').textContent=foot?'Ship range':'Altitude'
+ $('zone').textContent=travel?'Transit':foot?s.wings?s.gliding?'Landing':'Personal flight':'On foot':s.landed?'Parked':s.launch?'Ascent':s.coast?'Orbit':s.free?'Ballistic':s.h>100000?'Space':s.auto?'Approach':s.v<.1?'Hover':'Flying'
+ const airborne=!!(foot&&s.wings)
+ $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
+ if($('wingDown').hidden===airborne){
+  $('wingDown').hidden=!airborne
+  $('jump').textContent=airborne?'Up':'Jump'
+  $('flightTip').textContent=airborne?'Land':'Fly'
+  $('jumpTip').textContent=airborne?'Up · X down':'Jump'
+  $('wingMenu').textContent=airborne?'Land on foot':'Personal flight'
+ }
  const exitLabel=foot?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
  if($('exit').firstChild.nodeValue!==exitLabel+' ')$('exit').firstChild.nodeValue=exitLabel+' '
  if(!foot){
@@ -322,7 +355,13 @@ function expeditionHUD(){
   $('hs').style.setProperty('--level',sat(d/500)*100+'%')
   $('ss').style.setProperty('--level',sat(s.v/620)*100+'%')
   $('route').textContent=s.v>40?'SUPER SPRINT':d>17?'SHIP  ·  '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
-   $('route').hidden=!$('route').textContent
+  if(airborne){
+   $('height').textContent=integer.format(s.jump);$('hu').textContent='m'
+   $('hs').style.setProperty('--level',sat(s.jump/175)*100+'%')
+   $('ss').style.setProperty('--level',sat(s.v/51)*100+'%')
+   $('route').textContent=s.gliding?'LANDING':s.jump>=174.9?'FLIGHT LIMIT':s.v>18?'BOOST':''
+  }
+  $('route').hidden=!$('route').textContent
  }else if(travel){
   $('autoText').textContent='Flying to '+titleOf(s.trip.to)
   $('route').textContent='DRIVE  ·  '+Math.ceil(s.trip.duration-s.trip.time)+' s'
@@ -336,7 +375,10 @@ $('crewButton').onclick=()=>togglePanel('party')
 $('close').onclick=()=>openPanel('')
 $('engage').onclick=()=>launchDrive(selectedBody)
 $('exit').onclick=surfaceMode
-$('jump').onpointerdown=leap
+$('jump').onpointerdown=e=>{leap();keys.upWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
+$('jump').onlostpointercapture=()=>keys.upWing=false
+$('wingDown').onpointerdown=e=>{keys.downWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
+$('wingDown').onlostpointercapture=()=>keys.downWing=false
 $('dash').onpointerdown=e=>{keys.dash=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('dash').onlostpointercapture=()=>keys.dash=false
 $('stick').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);$('stick').onpointermove(e)}

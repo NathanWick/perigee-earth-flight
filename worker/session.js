@@ -20,7 +20,8 @@ export async function sync(req,db,now=Date.now()){
  const pets=msg.pets??[]
  if(!Array.isArray(pets)||pets.length>256)return response({},400)
  for(const row of pets){
-  if(!Array.isArray(row)||row.length!==9)return response({},400)
+  if(!Array.isArray(row)||(row.length!==9&&row.length!==10))return response({},400)
+  if(row.length===10&&(!Number.isInteger(row[9])||row[9]<0||row[9]>=56))return response({},400)
   const [id,type,k,name,color,x,y,a,motion]=row
   if(!Number.isInteger(id)||id<=0||id>4294967295||!Number.isInteger(type)||type<0||type>136||
      !Number.isInteger(color)||color<0||color>5||typeof name!=='string'||name.length>24||

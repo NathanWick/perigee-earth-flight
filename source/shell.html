@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="./camp.css?v=30">
 <link rel="stylesheet" href="./fieldguide.css?v=21">
 <link rel="stylesheet" href="./play.css?v=32">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=33">
+<link rel="stylesheet" href="./sanctuary.css?v=34">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=34">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -61,10 +62,10 @@
  <div id="brushHint" hidden></div>
  <div class="editkeys"><button id="applyEdit">Place <kbd>R</kbd></button><button id="dig">Dig <kbd>X</kbd></button><button id="undoEdit">Undo <kbd>Z</kbd></button><button id="closeEdit">Done <kbd>G</kbd></button></div>
 </section>
-<div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="jump">Jump</button></div>
+<div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="wingDown" hidden>Down</button><button id="jump">Jump</button></div>
 <div class="hints" id="flightHints"><div><kbd>WASD</kbd>Fly</div><div>Right-drag to steer</div><div><kbd>Space</kbd>Up</div><div><kbd>X</kbd>Down</div><div><kbd>Shift</kbd>Boost</div><div><kbd>V</kbd>View</div></div>
 <div id="padHints" hidden></div>
-<div id="footHints" class="hints"><div id="lookHint">Click to look</div><div><kbd>WASD</kbd>Move</div><div><kbd>Shift</kbd>Super sprint</div><div><kbd>Space</kbd>Jump</div><div><kbd>L</kbd> + click Adopt</div><div><kbd>Q</kbd>Field guide</div></div>
+<div id="footHints" class="hints"><div id="lookHint">Click to look</div><div><kbd>WASD</kbd>Move</div><div><kbd>Shift</kbd>Super sprint</div><div><kbd>Space</kbd><span id="jumpTip">Jump</span></div><div><kbd>0</kbd><span id="flightTip">Fly</span></div><div><kbd>L</kbd> + click Adopt</div><div><kbd>Q</kbd>Field guide</div></div>
 <div id="touch"><button id="boost">Boost</button><button id="descend">Down</button><button id="ascend">Up</button></div>
 </div>
 <aside id="drawer" hidden>
@@ -80,6 +81,7 @@
  <label id="nudgeLabel"><input type="checkbox" id="petNudge"> Nudge pets on contact</label>
 </section>
 <div id="petActions"><button id="callPets">Call all pets</button><button id="findPets">Adopt from guide</button></div>
+<button id="petZoo">Zoo directory</button>
 <div id="petList"></div>
 <form id="petEdit" hidden>
  <div id="petKind"></div>
@@ -88,6 +90,8 @@
  <label>COLLAR COLOR</label>
  <div id="bands" role="group" aria-label="Collar color"></div>
  <button id="petSave" type="submit">Save &amp; roam</button>
+ <button id="housePet" type="button">Move to zoo</button>
+ <button id="bringPet" type="button" hidden>Bring with me</button>
  <button id="petRelease" type="button">Release to the wild</button>
 </form>
 <button id="pickPet">Select an animal or egg</button>
@@ -117,8 +121,18 @@
 <div class="link"><input id="invite" readonly><button id="copy">Copy</button></div>
 <div id="pilots"></div><button id="leave">Leave room</button></div>
 </div>
+<div id="zooMap" hidden>
+ <p id="zooIntro"></p>
+ <div id="zooFilters"><button value="all">All</button><button value="free">Open</button><button value="mine">My pets</button></div>
+ <div id="zooHouses"></div>
+ <div class="zooFooter"><button id="zooBack">Back</button><button id="zooManage">Companions <kbd>K</kbd></button></div>
+</div>
 <div id="reserves" hidden>
 <p>Pick a destination to arrive on foot with your ship nearby. Each photo shows the view from the trail.</p>
+<div id="zooFeature">
+ <button id="goZoo"><small>PINECREST &nbsp; / &nbsp; 56 HOUSES</small><strong>Pinecrest Zoo</strong><span>Visit the alligator habitat</span></button>
+ <button id="mapZoo">Zoo directory</button>
+</div>
 <div id="trails"></div>
 <button id="wildGuide">Wildlife field guide <kbd>Q</kbd></button>
 </div>
@@ -139,7 +153,7 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./boot.js?v=33" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./boot.js?v=34" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -147,12 +161,14 @@
  <button data-foot data-act="packOpen">Backpack<kbd>Z</kbd></button>
  <button data-foot data-act="terraform">Build<kbd>G</kbd></button>
  <button data-foot data-act="bondButton">Companions<kbd>K</kbd></button>
+ <button data-foot data-key="Digit0"><span id="wingMenu">Personal flight</span><kbd>0</kbd></button>
  <button data-foot data-key="KeyQ">Field guide<kbd>Q</kbd></button>
  <button data-fly data-key="KeyV">Camera<kbd>V</kbd></button>
  <button data-fly data-act="goHome">Fly home<kbd>Y</kbd></button>
  <button data-fly data-act="climb">Orbit assist<kbd>R</kbd></button>
  <button data-fly data-act="auto"><span id="menuLand"></span><kbd>L</kbd></button>
  <button data-act="exit"><span id="menuExit"></span><kbd>E</kbd></button>
+ <button data-foot data-act="goZoo">Pinecrest Zoo</button>
  <button id="padTravel">Fast travel<kbd>U</kbd></button>
  <button data-key="F2">Summon giant<kbd>F2</kbd></button><button data-foot data-key="Digit6">Reach tail<kbd>6</kbd></button>
  <button data-fly data-key="Digit8" id="dropMode">Free fall<kbd>8</kbd></button><button data-fly data-key="F4">Chase sunset<kbd>F4</kbd></button>
@@ -185,12 +201,12 @@
 <small id="padState">Press a button on a connected controller</small>
 <p id="padGuide">Left stick moves. Right stick looks or steers. Hold RB to boost. Start pauses, View opens the atlas and D-pad right opens co-op. Navigate menus with the D-pad, A to select and B to go back. Scroll with the right stick.
 
-On foot · RT chops a nearby tree, B toggles the torch and LT builds a campfire. A jumps, Y boards or recalls your ship, X adopts or collects. Click the right stick to call pets. D-pad up opens fast travel, left manages your herd and companions and down opens building. LB opens the field guide.
+On foot · RT chops a nearby tree, B toggles the torch and LT builds a campfire. Double tap A to fly or land, hold A to climb and B to descend. A jumps, Y boards or recalls your ship, X adopts or collects. Click the right stick to call pets. D-pad up opens fast travel, left manages your herd and companions and down opens building. LB opens the field guide.
 
 Building · LB / RB cycle tools, Y switches groups, RT applies and LT digs. D-pad left / right change brush size. X undoes and B exits.
 
 Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit, down returns home and left changes camera. Y exits when parked or selects a star in orbit.</p>
-<h3>On foot</h3><p>1 axe · 2 sword · 3 flask · 4 torch. Use X or click. Open Z to wear armor. Speak to Mira, Rowan or Ivo at Pinecrest Green with F. The gold arrow follows real waterways, wild animals and survey routes. Read your notes in Z. Use U for fast travel. Return to the same ranger for your reward.</p><h3>Keyboard &amp; mouse</h3>
+<h3>Personal flight &amp; Pinecrest Zoo</h3><p>While on foot, press 0 or double tap Jump to fly. Hold Space to climb, X to descend and Shift to boost. Press 0 to land. Use U for Pinecrest Zoo and its directory. In Companions (K), select a pet and choose Move to zoo or Bring with me.</p><h3>On foot</h3><p>1 axe · 2 sword · 3 flask · 4 torch. Use X or click. Open Z to wear armor. Speak to Mira, Rowan or Ivo at Pinecrest Green with F. The gold arrow follows real waterways, wild animals and survey routes. Read your notes in Z. Use U for fast travel. Return to the same ranger for your reward.</p><h3>Keyboard &amp; mouse</h3>
 <section><div>Star atlas / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Boost<kbd>Shift</kbd></div>
 <div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Zoom anywhere<kbd>Wheel / + −</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
@@ -212,22 +228,23 @@ Flight · Hold RB with RT to boost upward or with the stick to fly fast. RT clim
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=30"></script>
 <script src="./physics.js?v=32"></script>
-<script src="./universe.js?v=31"></script>
+<script src="./universe.js?v=34"></script>
 <script src="./scene.js?v=30"></script>
 <script src="./wild.js?v=21"></script>
-<script src="./alpine.js?v=33"></script>
+<script src="./alpine.js?v=34"></script>
 <script src="./ecology.js?v=27"></script>
-<script src="./flight.js?v=32"></script>
+<script src="./flight.js?v=34"></script>
 <script src="./lives.js?v=21"></script>
 <script src="./tracking.js?v=30"></script>
-<script src="./expedition.js?v=31"></script>
-<script src="./forge.js?v=30"></script>
+<script src="./expedition.js?v=34"></script>
+<script src="./forge.js?v=34"></script>
 <script src="./ship.js?v=30"></script>
 <script src="./reserves.js?v=21"></script>
 <script src="./herd.js?v=30"></script>
-<script src="./companions.js?v=32"></script>
+<script src="./sanctuary.js?v=34"></script>
+<script src="./companions.js?v=34"></script>
 <script src="./session.js?v=30"></script><script src="./coop.js?v=30"></script>
 <script src="./camp.js?v=30"></script>
-<script src="./controller.js?v=31"></script>
+<script src="./controller.js?v=34"></script>
 <script src="./admin.js?v=32"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=30"></script><script src="./sky-display.js?v=30"></script><script src="./mirror.js?v=30"></script><script src="./trail.js?v=31"></script><script src="./helios.js?v=30"></script><script src="./giants.js?v=30"></script><script src="./pacing.js?v=30"></script><script src="./play.js?v=30"></script></body></html>
+<script src="./sunset.js?v=30"></script><script src="./sky-display.js?v=30"></script><script src="./mirror.js?v=30"></script><script src="./trail.js?v=31"></script><script src="./helios.js?v=30"></script><script src="./giants.js?v=34"></script><script src="./pacing.js?v=30"></script><script src="./play.js?v=30"></script></body></html>

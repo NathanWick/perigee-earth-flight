@@ -20,7 +20,7 @@ const forge=(()=>{
   for(const op of combined)if(op.length===2)removed.add(op[1])
   const list=combined.filter(e=>e.length===5&&!removed.has(e[0]))
   if(rendered.length>list.length||rendered.some((e,i)=>e[0]!==list[i][0])){
-   m.resetWorld();m.seedVillage();rendered=[]
+   m.resetWorld();m.seedVillage();m.seedPark?.();rendered=[]
    if(typeof fieldcraft!=='undefined')fieldcraft.clear()
   }
   for(let i=rendered.length;i<list.length;i++){
@@ -46,7 +46,7 @@ const forge=(()=>{
   s.feet=undefined
   update()
  }
- function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);m.seedVillage();update()}
+ function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);m.seedVillage();m.seedPark?.();update()}
  function payload(){return {after:cursor,author,edits:pending.slice(0,24)}}
  function receive(data){
   if(!data.edits)return
@@ -99,6 +99,52 @@ const forge=(()=>{
   q.feet=floor
   const clearance=m.ceiling(x,y,floor)-floor-1.78
   if(q.jump>clearance){q.jump=Math.max(0,clearance);q.jv=Math.min(0,q.jv)}
+ }
+ // Personal flight shares the walking camera, gear and 120 Hz simulation.
+ // Preserve world altitude when passing over a wall or a drop. Sweep the
+ // whole body through the same voxel columns used for walking and jumping.
+ function soar(q,dt,c){
+  if(!m)return
+  const [x,y]=alpine.local(q)
+  const f=c.forward||0,r=c.side||0,l=c.lift||0,boost=c.boost
+  let z=(q.feet??m.elevation(x,y))+q.jump
+  const k=1-Math.exp(-dt*10),pace=(boost?51:10.5)/Math.max(1,Math.hypot(f,r))
+  q.east=mix(q.east,pace*(Math.sin(q.yaw)*f+Math.cos(q.yaw)*r),k)
+  q.north=mix(q.north,pace*(Math.cos(q.yaw)*f-Math.sin(q.yaw)*r),k)
+  if(l<=0)q.landLatch=false
+  if(l>0&&!q.landLatch)q.gliding=false
+  const soft=Math.min(1,q.jump/4)
+  const rise=q.gliding?-Math.min(16,2+q.jump*1.9):l>0?l*(boost?32:8):l<0?l*(2+soft*(boost?25:7)):0
+  q.jv=mix(q.jv,rise,k)
+  if(Math.abs(q.jv)<.015)q.jv=0
+  q.skid=0;q.falling=false;q.dashTime=0
+  let a=x,b=y
+  const steps=Math.ceil(Math.max(1,Math.hypot(q.east,q.north)*dt/.24))
+  function moveTo(u,v){
+   const floor=m.footing(u,v,z+.02)
+   if(floor>z+.02||m.ceiling(u,v,floor)<z+1.78)return false
+   a=u;b=v
+   return true
+  }
+  const dx=q.east*dt/steps,dy=q.north*dt/steps
+  for(let i=0;i<steps;i++){
+   if(dx&&!moveTo(a+dx,b))q.east=0
+   if(dy&&!moveTo(a,b+dy))q.north=0
+  }
+  if(a!==x||b!==y)displace(q,a-x,b-y)
+  q.feet=m.footing(a,b,z+.02)
+  const top=m.ceiling(a,b,q.feet)-1.79
+  let next=z+q.jv*dt
+  if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
+  // A gentle ceiling keeps the ship useful for orbital travel.
+  if(next>q.feet+175){next=Math.max(q.feet+175,z-12*dt);q.jv=Math.min(q.jv,0)}
+  q.jump=Math.max(0,next-q.feet)
+  if(!q.jump&&q.jv<=0){
+   q.jv=0
+   if(l<0||q.gliding){q.gliding=q.wings=false;q.east*=.22;q.north*=.22}
+  }
+  q.v=Math.hypot(q.east,q.north,q.jv)
+  q.zoom=mix(q.zoom||0,boost&&q.v>15?.45:0,k)
  }
  function joinFloor(q,offset){
   if(!m||q.body!==0)return false
@@ -445,6 +491,7 @@ const forge=(()=>{
  function key(k){
   if(!allowed())return false
   if(k==='KeyG'){enabled?close():open();return true}
+  if(k==='Digit0'&&!enabled)return false
   if(/^Digit[0-9]$/.test(k)){
    if(!enabled)open()
    const n=+k.slice(-1)||10
@@ -514,5 +561,5 @@ const forge=(()=>{
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
  canvas.addEventListener('wheel',e=>{if(enabled&&e.shiftKey){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {soar,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0,queued:()=>more||pending.length,get enabled(){return enabled}}
 })()
