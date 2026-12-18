@@ -26,7 +26,7 @@ float stream(Habitat b){
  default:return 9999;
  }
 }
-API(shoreDistance) float shoreDistance(float x,float y){return stream(habitat(x,y));}
+API(shoreDistance) float shoreDistance(float x,float y){return mn(stream(habitat(x,y)),district::channel(x,y));}
 float wildGround(Habitat b,float z){
  if(!b.w)return z;
  float x=b.x,y=b.y,r=stream(b),d=mx(0,r);

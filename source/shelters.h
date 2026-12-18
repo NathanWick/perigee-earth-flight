@@ -42,7 +42,10 @@ void draw(int type,float x,float y,U id,float k){
   // supporting a hanging colony. The fork leaves the entrance unobscured.
   bool bees=home==lives::hive;
   V root=pos(-.61f,.03f,-.29f),fork=pos(-.52f,0,1.03f),crown=pos(-.79f,.17f,2.47f);
-  stem(root,fork,.16f,.11f,bark);
+  grove::perchAt(root.x,root.y,id);
+  if(grove::gone(root.x,root.y)){grove::stump(root.x,root.y,3.16f,d);return;}
+  if(grove::active(root.x,root.y))return;
+  grove::trunk(root,fork,.105f,.074f,bark,near?6:4,z,d);
   stem(fork,crown,.115f,.046f,bark);
   V start=bees?pos(-.68f,.1f,1.8f):fork,limb=pos(.38f,0,bees?1.98f:1.29f);
   stem(start,limb,.082f,.028f,bark*1.23f);

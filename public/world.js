@@ -1,4 +1,4 @@
-importScripts('physics.js?v=42','universe.js?v=42')
+importScripts('physics.js?v=43','universe.js?v=43')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -61,7 +61,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=42')
+    let child=new Worker('world.js?terrain&v=43')
     child.postMessage({coast:coastData,islands,rivers,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -146,7 +146,7 @@ function local(p,weight,left=0,right=W){
  let h=p.h,lat=p.lat/RAD,lon=p.lon/RAD
  let X=(lon+180)*(RAD*R),Y=(lat+90)*(RAD*R)
  let sy=Math.sin(p.yaw),cy=Math.cos(p.yaw),ca=Math.cos(p.pitch),sa=Math.sin(p.pitch)
- let f=H/p.fov,sc=1/Math.max(.22,Math.cos(p.lat)),D=Math.sqrt(2*h*R)+175000
+ let f=H/p.fov,sc=1/Math.max(.01,Math.cos(p.lat)),D=Math.sqrt(2*h*R)+175000
  let a=pixels.data,half=W*.5
  function elevation(x,y,land){
   return land*(ridge(x*.0125,y*.0125)*3.706+rock(x*.45,y*.45)*.02745+rock(x*5,y*5)*.0015)
@@ -157,7 +157,7 @@ function local(p,weight,left=0,right=W){
  const patch=p.survey,weightLocal=patch?.weight||0,valleyMix=planet?0:smooth(5900,1450,h)
  let eye=elevation(X,Y,coast)
  if(matchEye)eye=mix(eye,((terrainField(ox,oy)>>>24)-32)*5*coast,matchEye)
- eye=(weightLocal?mix(eye,patch.eye,weightLocal):eye)+h
+ eye=(weightLocal?mix(eye,patch.eye,weightLocal):eye)*(planet?1:smooth(24000,5500,h))+h
  function surveyed(e,n){
   const x=(patch.dx+e)/128+64,y=(patch.dy+n)/128+64
   const i=Math.floor(x),j=Math.floor(y),k=i+128*j,a=patch.data
@@ -189,9 +189,9 @@ function local(p,weight,left=0,right=W){
    let q=(d*d+lateral*lateral)/(2*R)
    let x=X+(d*dx+rx2*lastH)*sc,y=Y+d*dy+ry2*lastH
    const east=(x-X)/sc,north=y-Y,dist=Math.sqrt(east*east+north*north)
+   const chartE=east*.835711526*sc
    if(n%4===0||dist<12000||ls>0&&ls<1){
-    const t=smooth(10000,43000,dist)*smooth(76000,20000,h)+smooth(20000,76000,h)
-    ls=coverage(lon+east*mix(1/.666480425,sc,t)/(R*RAD),lat+north/(R*RAD))
+    ls=coverage(lon+east*sc/(R*RAD),lat+north/(R*RAD))
    }
    // Filter each frequency by screen footprint, including straight down.
    const metres=nz*mpp
@@ -200,12 +200,12 @@ function local(p,weight,left=0,right=W){
    let height=eye+q
    if(ls>0)height-=ls*(ridge(x*.0125,y*.0125)*3.706+mix(120,u,mid)*.02745+mix(120,v,near)*.0015)
    const match=ls>0?matchEye*smooth(17700,6900,dist):0
-   const field=match?terrainField(ox+east,oy+north):0
+   const field=match?terrainField(ox+chartE,oy+north):0
    if(match)height=mix(height,eye+q-((field>>>24)-32)*5*ls,match)
    let approach=0,relief=0
    if(weightLocal&&d<5580){
-    approach=weightLocal*smooth(5580,3600,dist)
-    if(approach){relief=surveyed(east,north);height=mix(height,eye+q-relief,approach*.11)}
+    approach=weightLocal*smooth(5580,3600,Math.hypot(chartE,north))
+    if(approach){relief=surveyed(chartE,north);height=mix(height,eye+q-relief,approach*.11)}
    }
    if(d<112&&h<106)height=mix(h+q,height,Math.max(smooth(25,106,h),smooth(34,112,d)))
    lastH=lastH*.52+height*.48
@@ -243,7 +243,7 @@ function local(p,weight,left=0,right=W){
      b=mix(131+spec,mix(155,b,dry),t)
     }
     if(approach&&patch.color){
-     const ex=(patch.dx+east)/128+64,ny=(patch.dy+north)/128+64
+     const ex=(patch.dx+chartE)/128+64,ny=(patch.dy+north)/128+64
      const i=Math.floor(ex),j=Math.floor(ny),k=(i+j*128)*4,c=patch.color
      if(i>=0&&i<127&&j>=0&&j<127){
       const tint=t=>mix(mix(c[k+t],c[k+t+4],ex-i),mix(c[k+512+t],c[k+516+t],ex-i),ny-j)

@@ -18,6 +18,7 @@ const game=Function('navigator','document','$','events',`
  let panel='',paused=false
  const forge={active:()=>false,enabled:false,key(k){if(k==='KeyG')this.enabled=true;events.push(k)},close(){this.enabled=false},stroke(d){events.push(d?'dig':'place')},cycle(i){events.push(i)},undo(){events.push('undo')}}
  const companions={call(){events.push('recall')},arm(v){this.armed=v},pointer(e){events.push([e.clientX,e.clientY])}}
+ const fieldcraft={key(k){events.push(k)}}
  const trail={key(){return false},action(){return false},cycle(i){events.push('slot'+i)}}
  const handlers={KeyY:()=>events.push('home'),KeyV:()=>events.push('camera')}
  function openPanel(p){panel=p}
@@ -60,7 +61,7 @@ assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&c.boost&&
 assert(game.s.v>0)
 padDevice.axes.fill(0)
 tap(0);assert(game.s.jump>0)
-tap(2);assert.deepEqual(events.pop(),[450,300])
+tap(2);assert.equal(events.pop(),'KeyZ')
 tap(12);assert.equal(game.panel,'reserves')
 tap(1);assert.equal(game.panel,'')
 tap(13);tap(5);step(7);step(7);step();tap(6);tap(2)

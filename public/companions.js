@@ -109,26 +109,30 @@ const companions=(()=>{
   openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
  }
  function follow(p,i,x,y,q,dt,reset){
+  const fish=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type===77
+  const swimming=fish&&mesh.waterDepth&&(mesh.waterDepth(x,y)>0||mesh.shoreDistance(x,y)<18||mesh.waterDepth(p.x??x,p.y??y)>0)
   const keep=arrivalRange(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
   const side=i%2?1:-1
   // A pet that is downstairs stays downstairs when the pilot climbs.
   const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>58
   const floor=(!arrival?p.floor:null)??(Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y))
   const free=(u,w)=>{
+   if(swimming&&mesh.waterDepth)return mesh.waterDepth(u,w)>.42+.75*p.scale
    if(!p.air&&mesh.petTrunk?.(u,w,Math.min(.49,p.scale*.28)))return false
    const z=mesh.footing(u,w,floor+.82)
    return Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>Math.min(3,Math.max(.64,1.4*p.scale))
   }
   const spread=Math.min(24,Math.sqrt(i)*.86)
-  if(arrival){
+  if(arrival||swimming&&!free(p.x,p.y)&&q.time>=(p.checkWater??0)){
+   if(swimming)p.checkWater=q.time+.65
    p.floor=undefined;p.visualZ=undefined
    // Once on arrival, distribute behind the landing point. Thereafter the
    // animal owns its world position and turns toward its own destination.
    const r=keep+2.35+spread*.7
-   const a=q.yaw+Math.PI+side*(.53+((i>>1)%4)*.63)+Math.floor(i/8)*2.4
+   const a=(swimming?seed*6.28:q.yaw)+Math.PI+side*(.53+((i>>1)%4)*.63)+Math.floor(i/8)*2.4
    for(let j=0;j<20;j++){
     const b=a+(j%2?1:-1)*Math.ceil(j/2)*.39
-    p.x=x+Math.sin(b)*(r+j*.09);p.y=y+Math.cos(b)*(r+j*.09)
+    p.x=x+Math.sin(b)*(r+j*(swimming?.88:.09));p.y=y+Math.cos(b)*(r+j*(swimming?.88:.09))
     if(free(p.x,p.y))break
    }
    p.a=Math.atan2(y-p.y,x-p.x)+seed-.5
@@ -192,15 +196,20 @@ const companions=(()=>{
  }
  function prepare(p,config,nearby){
   labels=[];stepGrid.clear()
+  const watch=typeof trail!=='undefined'&&trail.beginParty
+  if(watch)trail.beginParty()
   const [x,y]=alpine.local(p)
   function push(r,owner){
+   if(r.down&&owner!==-5)return
+   // Reserve the original packet index for saved pets even on dry land.
+   if(r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&(r.type===12||r.type===24||r.type>=27&&r.type<=58||r.type===77)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
    const j=labels.length*16
    if(j>=slots.length)return
    // Slots 13 and 14 are input until the renderer writes the collar.
    // Smooth stair steps, with a tight bound on the separation from terrain.
    const housed=r.house!=null
-   const placed=(owner===-1||owner===-4||housed)&&Number.isFinite(r.x)
-   if(owner===-4)r.visualZ=r.z
+   const placed=(owner===-5||owner===-1||owner===-4||housed)&&Number.isFinite(r.x)
+   if(owner===-4||owner===-5)r.visualZ=r.z
    else if(housed){
     r.visualZ=mesh.footing(r.x,r.y,15.06)
    }else if(placed){
@@ -212,6 +221,7 @@ const companions=(()=>{
    }
    slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,housed?Math.min(1.6,r.scale):r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
+   if(watch&&placed)trail.listMember(r,owner)
    labels.push(r)
   }
   if(previous&&p.time<previous.time)recallUntil=-1
@@ -238,6 +248,7 @@ const companions=(()=>{
   const clock=typeof park!=='undefined'?park.clock(p):p.time
   let walking=0
   records.forEach(r=>{
+   if(r.down)return
    if(r.house!=null){
     park.pose(r,clock);push(r,-1)
     return
@@ -265,6 +276,7 @@ const companions=(()=>{
   if(herd.inZoo&&p.body===0)herd.exhibit(x,y,clock,push)
   else if(s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
+  if(watch&&p.body===0)trail.populate(x,y,dt,push,follow)
   config[130]=labels.length
  }
  function draw(p){
@@ -337,6 +349,7 @@ const companions=(()=>{
   const scale=view.getFloat32(16,true),a=view.getFloat32(20,true)
   if(type===512){hatch(id);if(!keys.KeyL)arm(false);return true}
   if(records.some(p=>p.id===id))return true
+  if(typeof trail!=="undefined"&&trail.captureAllowed&&!trail.captureAllowed(id,x,y))return true
   if(typeof spawnLife!=='undefined')spawnLife.adopt(id)
   sight(type);adopt(type,id,scale,x,y,a)
   return true

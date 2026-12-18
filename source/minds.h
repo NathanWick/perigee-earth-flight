@@ -7,7 +7,7 @@ struct Agent{
  U id; float x,y,yaw,stamp,phase;
  float gx,gy,look,speed,turn,gait,rest,eat,gaze,loft;
  float next,until,safe,winded,stamina,avoid,steer,stuck,desire;
- U serial,quarry; int action;
+ U serial,quarry; int action; float panic,shock,dx,dy;
 };
 constexpr U total=4096;
 Agent cache[total];
@@ -124,8 +124,21 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
  }
  return s;
 }
+// A stimulus is a single world-space event, never a force relative to the player.
+API(startle) int startle(U key,float x,float y,int severity,float k){
+ Agent &o=find(key);
+ if(o.id!=key||T-o.stamp>1)return 0;
+ float a=angleOf(o.y-y,o.x-x)+.88f*(rand1(key+89)-.5f);
+ float r=severity==1?15:26;
+ o.dx=cos1(a);o.dy=sin1(a);o.gx=o.x+r*o.dx;o.gy=o.y+r*o.dy;
+ o.panic=T+(severity==1?2.45f:4.2f)+rand1(key+31);
+ o.action=Flee;o.next=T;o.safe=o.panic+2;o.until=o.panic;o.stuck=0;
+ o.desire=mn(10,mx(2.2f,k*7.8f));if(severity==3)o.shock=T+.21f;
+ return 1;
+}
 void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &r,bool young,bool close){
  decisions++;
+ if(o.panic>T){o.next=T+.145f;return;}
  auto s=scan(o,t,home.id,k,young,close);
  const bool water=swims(t),air=flies(t),hunter=hunting(t);
  const float bold=rand1(o.id+79),toHome=dist(o.x-home.x,o.y-home.y);
@@ -270,6 +283,11 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   o.next=T+.24f*random(o);o.action=r.action;
   // Allow time for the full local neighbourhood to enter the index.
  }else if(dt>.00001f){
+  if(o.shock>T){
+   float kick=mn(dt,.06f)*(o.shock-T)*13/mx(.65f,k);
+   float a=o.x+kick*o.dx,b=o.y+kick*o.dy;
+   if(legal(t,a,b,terrainZ(o.x,o.y),kick,k*.26f,true)){o.x=a;o.y=b;}
+  }
   bool think=T>=o.next;
   if(think)chooseGoal(o,t,home,k,x,y,r,young,close);
   float dx=o.gx-o.x,dy=o.gy-o.y,d=dist(dx,dy);

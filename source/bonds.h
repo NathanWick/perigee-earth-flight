@@ -11,7 +11,13 @@ struct Target {U id;int type;float x,y,z;};
 Target wild[2048];int nWild;
 API(trailTargets) Target* trailTargets(){return wild;}
 API(trailCount) int trailCount(){return nWild;}
+bool extended=false;
+API(wideWild) void wideWild(int v){extended=v;}
+API(revive) void revive(U id);
+float sizes[2048][2];
+API(trailSizes) float* trailSizes(){return sizes[0];}
 U down[128];float returns[128];
+void revive(U id){for(int i=0;i<128;i++)if(down[i]==id)returns[i]=0;}
 API(clearDefeats) void clearDefeats(){memset(returns,0,sizeof returns);}
 float published[2048][9],shared[256][9];
 int ids[512],nPub,nShared;
@@ -134,7 +140,7 @@ API(animalAt) int pick(float ax,float ay,float tolerance){
  return -1;
 }
 void band(V start,V end,float radius,float k,float fraction){
- if(!active||active[10]==-4||!identity(active))return;
+ if(!active||active[10]<=-4||!identity(active))return;
  V center=mix(start,end,fraction),dir=norm(end-start);
  V side=norm(cross(dir,ab(dir.z)>.9f?V{1,0,0}:V{0,0,1}));
  V down=cross(dir,side);if(down.z>0)down=down*(-1);

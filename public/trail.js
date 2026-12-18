@@ -1,6 +1,6 @@
 // Personal expedition progress is independent of the shared building journal.
 const trail=(()=>{
- const store='perigee.rangers.1',gear=['Axe','Sword','Flask','Torch','Longshot'],parts=['Helm','Vest','Boots']
+ const store='perigee.rangers.1',gear=['Axe','Sword','Flask','Torch','Longshot','Pickaxe','Shovel','Place torch','Campfire','Flight pack'],parts=['Helm','Vest','Boots']
  const rangers=['Mira','Rowan','Ivo']
  // Coordinates of the original residents on Pinecrest Green. All three
  // exist whether or not a quest has been read. IDs stay stable across saves.
@@ -47,25 +47,239 @@ const trail=(()=>{
  'M13 4h6v7l6 6v7l-4 4H11l-4-4v-7l6-6zM8 19h16M12 6h8',
  'M13 16h6l-1 12h-4zM10 16h12M16 2c-1 6-7 6-5 11h10c3-5-2-6-2-8l-2 4z',
  'M3 25l7-7 4 1 9-9 2 2-8 9-2 6-3-1 1-5-7 7zm17-14 8-8m-9 4-7 7m-1-2 3 3m3-10 4 4',
- 'M11 9V5h10v4M6 28V14q0-5 5-5h10q5 0 5 5v14zM6 18h20M11 22h10']
+ 'M5 27 20 10M9 5Q20 4 27 20L18 12Z',
+ 'M7 26 20 13M19 14 16 9 25 4 29 8 24 16Z',
+ 'M15 27h3V15h-3ZM12 13Q8 10 16 2Q26 13 20 13ZM6 25h6m-3-3v6',
+ 'M4 26 27 21M27 26 5 21M13 19Q7 15 17 3Q18 10 22 12Q24 17 19 19Z',
+ 'M10 8h12v17H10ZM6 9h4v12H4ZM22 9h4l2 12h-6ZM12 26v4m8-4v4']
  const html=(tag,id,host,content='')=>{const el=document.createElement(tag);el.id=id;el.innerHTML=content;host.append(el);return el}
  const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',hud),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
  const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · 3 logs and full health</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="later">Close</button></div>')
  const gearBox=html('div','outfit',$('trailBag'))
  $('trailBag').querySelector('h2').after(gearBox)
  const story=html('div','mission',gearBox),arm=html('div','armorSlots',gearBox)
- const icons=arts.map((path,i)=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('12345Z'[i])+'</small>')
+ const icons=arts.map((path,i)=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('1234567890'[i])+'</small>')
  const enabled=()=>s.walk&&!s.trip&&!s.body&&!forge.enabled
  let m,c,scene,wild,field,waterCache,watchTime=0,watchId=0,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
  const wounds=new Map(),guards=new Map(),down=new Map()
+ // Independent observers use the same immutable stimulus. No polling the player's
+ // velocity or permanent avoidance radius. The observer can be any NPC.
+ const flags=typeof trials==='undefined'?{}:trials
+ const online=()=>typeof room!=='undefined'&&!!room
+ const bodies=[],scared=new Set(),party=[],labWounds=new Map()
+ let dims,gestures,marked,pack=[],serial=0,points=0,groupType=-1
+ const chase=()=>!!flags.risk&&!online()
+ function restoreParty(){
+  for(const r of scared){
+   if(r.mode==='flee'||r.down){r.mode='rest';r.gx=r.x;r.gy=r.y;r.wait=s.time+.24;r.aim=r.a;r.pace=r.motion=0}
+   delete r.fright;r.down=false
+  }
+  for(let i=bodies.length-1;i>=0;i--)if(bodies[i].ref)bodies.splice(i,1)
+  party.length=0;scared.clear();labWounds.clear()
+  pack.length=points=0;groupType=-1
+ }
+ function chaseText(){
+  let left=0
+  if(groupType>=0)for(const o of party)if(o.type===groupType&&!o.ref.down)left++
+  return points+' pts   ·   '+(groupType<0?'Pet chase':species[groupType]+'  '+left+' left')
+ }
+ function resetExperiments(){
+  for(const b of bodies){if(b.ref)b.ref.down=false;else if(!online()){m?.revive(b.id);down.delete(b.id)}}
+  restoreParty()
+  scared.clear();bodies.length=pack.length=0;marked=null;guards.clear();labWounds.clear()
+ }
+ function option(name,on){
+  if(name==='reset'){resetExperiments();return}
+  if(name==='risk'&&!on)restoreParty()
+  if(name==='people')guards.clear()
+  if(name==='range')m?.wideWild(+on)
+  if(name==='people'&&!on){guards.clear();gestures?.fill(0)}
+  if(name==='tag')marked=null
+  if(name==='herd'){
+   const [x,y]=alpine.local(s),a=s.yaw
+   for(let i=0;i<8;i++){
+    const l=6+Math.floor(i/4)*3,u=(i%4-1.5)*2.22
+    const p={type:0,id:0,group:true,color:0,trial:true,seed:i/9,scale:.98+i*.018,phase:i*.3,
+     x:x+Math.sin(a)*l+Math.cos(a)*u,y:y+Math.cos(a)*l-Math.sin(a)*u,a:Math.PI/2-a}
+    animalMotion.init(p,49080+i,s.time,3,6);pack.push(p)
+   }
+  }
+ }
+ function listMember(r,owner){
+  if((owner===-1||owner===-4)&&r.house==null&&!r.down&&Number.isFinite(r.x)){
+   if(!r.combatKey)r.combatKey='local/'+(++serial)
+   party.push({ref:r,id:r.combatKey,x:r.x,y:r.y,z:r.visualZ+r.scale*.69,type:r.type,k:r.scale,a:r.a})
+  }
+ }
+ function beginParty(){party.length=0}
+ function populate(x,y,dt,push,follow){
+  if(online()&&(points||pack.length||labWounds.size))restoreParty()
+  if(!online()&&s.walk)for(let i=0;i<pack.length;i++){
+   const r=pack[i];if(r.down)continue
+   follow(r,i,x,y,s,dt,false);push(r,-1)
+  }
+  for(const b of bodies){
+   if(b.ref&&online())continue
+   if(!b.asleep){
+    let left=Math.min(.28,Math.max(0,s.time-b.stamp));b.stamp=s.time
+    while(left>1e-6){
+     const h=Math.min(left,1/90);left-=h
+     // Damped roll about the body's long axis. Stop at the flank instead
+     // of continuing through the floor. Ballistic translation uses metres.
+     const fx=b.x+h*b.vx,fy=b.y+h*b.vy
+     const next=m.footing(fx,fy,b.z+.35)
+     if(next<b.z+.22&&m.ceiling(fx,fy,next)>next+.58*b.scale){
+      b.x=fx;b.y=fy;b.base=next
+     }else b.vx=b.vy=0
+     b.vz-=9.81*h;b.z+=b.vz*h
+     b.spin+=(11*Math.cos(b.roll)/Math.max(.48,b.scale)-2.7*b.spin)*h
+     b.roll+=b.spin*h
+     if(b.roll>1.54){b.roll=1.54;b.spin*=-.14}
+     if(b.z<b.base){
+      b.z=b.base;b.vz=b.vz< -1?-b.vz*.15:0
+      b.vx*=1-h*8;b.vy*=1-h*8
+      if(b.roll>1.51&&Math.abs(b.spin)<.18&&Math.hypot(b.vx,b.vy,b.vz)<.06)b.asleep=true
+     }
+    }
+   }
+   b.glance=b.side*b.roll;b.graze=Math.min(1,b.roll*.69);b.visualZ=b.z
+   if(distance(b,x,y)<154)push(b,-5)
+  }
+ }
+ function fall(o,src){
+  const a=o.a??0,k=o.k||1,dir=Math.atan2(o.y-src.y,o.x-src.x)
+  const base=m.footing(o.x,o.y,o.z+.25)
+  const v=Math.min(4.2,1.9/Math.max(.42,k))+(o.ref?.pace||0)*.33
+  if(bodies.length>=128){
+   const old=bodies.shift()
+   if(!old.ref){m.revive(old.id);down.delete(old.id)}
+  }
+  bodies.push({...o,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,stamp:s.time,
+   z:Math.max(base,o.z-.69*k),vx:v*Math.cos(dir),vy:v*Math.sin(dir),vz:.46,roll:0,spin:1.52,side:Math.sin(dir-a)>0?-1:1,a})
+ }
+ function sees(o,v,d){
+  const n=Math.max(2,Math.ceil(d*1.6)),z=o.z+(o.kind?1.55:.23),h=v.z+(v.kind?1.12:0)
+  for(let i=1;i<n;i++){
+   const f=i/n,x=mix(o.x,v.x,f),y=mix(o.y,v.y,f),a=mix(z,h,f)
+   if(m.terrainLevel(x,y)>a||m.solidAt(Math.floor(x),Math.floor(y),Math.floor(a)))return false
+  }
+  return true
+ }
+ function respond(src,victim){
+  const sound=!victim
+  const alarm=!!victim?.ref&&chase()
+  if((sound?flags.sound:flags.fear||flags.falls||alarm)&&(!sound||Math.abs(src.z-c[21])<190)){
+   const list=readAnimals().concat(party)
+   for(const o of list){
+    if(o.ref?.down||down.get(o.id)>clock)continue
+    const direct=victim&&o.id===victim.id
+    const p=victim||src,d=Math.hypot(p.x-o.x,p.y-o.y,p.z-o.z)
+    const group=victim&&victim.ref&&o.ref&&o.type===victim.type
+    if(sound?d>(src.ship?175:106):!direct&&!(group&&alarm)&&(!flags.fear||d>36||!sees(o,p,d)))continue
+    const severity=direct?3:sound?1:2
+    const origin=!direct&&victim&&!group?victim:src
+    if(o.ref){
+     const r=o.ref
+     if(r.fright?.end>s.time&&r.fright.severity>severity)continue
+     const dir=Math.atan2(o.y-origin.y,o.x-origin.x)+.97*((r.temper??.5)-.5)
+     const rush=group&&alarm
+     const range=rush?34+9*(r.temper??.5):severity===1?16:27
+     if(rush)r.mode='flee'
+     r.fright={severity,rush,end:s.time+(rush?7.8:sound?2.75:4.8),x:o.x+range*Math.cos(dir),y:o.y+range*Math.sin(dir),dir,kick:direct?.21:0}
+     r.bypass=r.route=null;r.planAt=s.time;scared.add(r)
+    }else m.startle(o.id,origin.x,origin.y,severity,o.k||1)
+   }
+  }
+  if(flags.people)for(const o of actors){
+   const p=victim||src,d=distance(o,p.x,p.y)
+   if(o===victim||victim?.id===o.id)alertActor(o,src,4)
+   else if(sound?Math.hypot(d,o.z-p.z)<88:d<34&&sees(o,p,d))alertActor(o,src,sound?2:3)
+  }
+ }
+ function reportShot(x,y,z,ship){
+  const src={x,y,z,ship}
+  respond(src)
+  if(online()&&(flags.sound||flags.people))liveWorld.post([8,x,y,z,+ship])
+ }
+ function alertActor(o,src,rank,direct=false){
+  if(o.until>clock&&o.rank>=rank)return
+  const brave=o.resolve,armed=o.kind===3
+  const yieldNow=rank===1&&direct&&brave<.62
+  const signal=rank===1&&!direct&&brave>.63
+  const cautious=rank===2&&armed&&distance(o,src.x,src.y)>27
+  o.rank=rank;o.until=clock+(rank===1?1.8:3.8+brave*1.6)
+  o.mode=yieldNow?'Hands up':signal?'Warning':cautious?'Investigating':rank===1&&armed?'Guarding':'Retreating'
+  o.gx=o.x;o.gy=o.y;o.source=src
+  if(yieldNow)return
+  const a=Math.atan2(o.y-src.y,o.x-src.x)
+  if(signal||cautious){o.gx-=Math.cos(a)*2.6;o.gy-=Math.sin(a)*2.6;return}
+  let best=-1
+  for(let j=0;j<9;j++){
+   const b=a+(j%2?1:-1)*Math.ceil(j*.5)*.38+.2*(brave-.5)
+   let z=o.z
+   for(let k=1;k<=26;k++){
+    const x=o.x+Math.cos(b)*k*.48,y=o.y+Math.sin(b)*k*.48,h=m.footing(x,y,z+.61)
+    if(Math.abs(h-z)>.59||m.ceiling(x,y,h)<h+1.87||m.petTrunk(x,y,.31))break
+    z=h
+    if(k%5)continue
+    const hidden=k>5&&!sees({x,y,z,kind:o.kind},src,Math.min(38,distance(src,x,y)))
+    const score=k*.42*Math.cos(b-a)+(hidden?16:0)
+    if(score>best){best=score;o.gx=x;o.gy=y;o.mode=hidden?'Taking cover':'Retreating'}
+   }
+  }
+ }
+ function think(o,item,x,y,dt,index){
+  const d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)}
+  if(state.hand===4&&enabled()&&!panel&&d<32&&d>.35){
+   const v=[o.x-x,o.y-y,o.z+1.18-src.z],ray=[c[13],c[14],c[15]],along=dot(v,ray)
+   const aimed=along>0&&length3(add(v,ray,-along))<.76+d*.018&&sees(o,src,d)
+   o.aim=aimed?(o.aim||0)+dt:0
+   if(o.aim>.19){
+    alertActor(o,src,1,true)
+    if(o.rank===1)o.until=clock+1.8
+    if(o.aim>.39&&o.aim-dt<=.39)for(const peer of guards.values()){
+     const d=distance(o,peer.x,peer.y)
+     if(peer!==o&&d<26&&sees(peer,o,d)&&sees(peer,src,distance(peer,x,y)))alertActor(peer,src,1)
+    }
+   }
+  }else o.aim=0
+  const active=o.until>clock
+  if(!active){o.mode='';o.rank=0}
+  const gx=active?o.gx:item.x,gy=active?o.gy:item.y
+  const dx=gx-o.x,dy=gy-o.y,r=Math.hypot(dx,dy)
+  let moving=0
+  if(r>.06&&(active||o.kind!==3)){
+   const step=Math.min(r,dt*(active?(o.mode==='Warning'?1.52:4.35):1.75))/r
+   const a=o.x+dx*step,b=o.y+dy*step,z=m.footing(a,b,o.z+.68)
+   if(Math.abs(z-o.z)<.74&&m.ceiling(a,b,z)>z+1.8&&!m.petTrunk(a,b,.23)){o.x=a;o.y=b;o.z=z;moving=1}
+  }
+  const look=moving?Math.atan2(dy,dx):Math.atan2(y-o.y,x-o.x)
+  o.facing+=(Math.atan2(Math.sin(look-o.facing),Math.cos(look-o.facing)))*(1-Math.exp(-dt*9))
+  const wave=!active&&o.kind!==3&&d<5&&d>1.5&&clock%9<1.45
+  const pose=[o.mode==='Hands up',wave||o.mode==='Warning',active&&!moving&&o.rank>=2]
+  for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+pose[i]-gestures[j])*(1-Math.exp(-dt*9))}
+  return moving
+ }
+ function combatants(){
+  const list=actors.concat(readAnimals()).filter(o=>!(down.get(o.id)>clock))
+  if(!online()&&flags.risk)for(const o of party)if(!o.ref.down)list.push(o)
+  return list
+ }
+ function captureAllowed(id,x,y){
+  if(!flags.tag||online())return true
+  if(marked===id&&distance({x,y},...alpine.local(s))<=6){marked=null;return true}
+  notify('Mark with Longshot, then L + click within 6 m');return false
+ }
  function attach(mesh,config){
+  dims=new Float32Array(mesh.memory.buffer,mesh.trailSizes(),4096)
+  gestures=new Float32Array(mesh.memory.buffer,mesh.trailGestures(),192)
   m=mesh;c=config;scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
-  use.textContent=['Chop','Swing','Fill','Torch','Fire'][state.hand]
+  use.textContent=['Chop','Swing','Fill','Torch','Fire','Mine','Till','Place','Fire pit','Wings'][state.hand]
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
   story.textContent=(state.crowns?.length?'Giant crowns · '+state.crowns.length+' · '+state.crowns.at(-1).name+'\n':'')+'Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full flask':'Empty flask')+'\n'+(q?goals[q.goal].title+' · '+rangers[q.job]+'\n'+(q.change?q.change+'\n':'')+directions(q):'Talk to Mira, Rowan or Ivo on Pinecrest Green.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
@@ -74,7 +288,7 @@ const trail=(()=>{
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
  function cycle(dir){select((state.hand+dir+gear.length)%gear.length)}
  function select(i){
-  if(i===5){refresh();$('packOpen').click();return}
+
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
   state.hand=i
@@ -84,7 +298,7 @@ const trail=(()=>{
  }
  icons.forEach((icon,i)=>{
   const b=html('button','tool'+i,tray,icon)
-  b.title=(gear[i]||'Backpack')+' ('+'12345Z'[i]+')';b.setAttribute('aria-label',gear[i]||'Backpack')
+  b.title=(gear[i]||'Backpack')+' ('+'1234567890'[i]+')';b.setAttribute('aria-label',gear[i]||'Backpack')
   b.onclick=()=>select(i)
  })
  parts.forEach((part,i)=>{
@@ -147,12 +361,12 @@ const trail=(()=>{
   for(let i=0;i<m.trailCount();i++){
    const j=i*20
    if(id!==undefined&&wild.getUint32(j,true)!==id)continue
-   list.push({id:wild.getUint32(j,true),type:wild.getInt32(j+4,true),x:wild.getFloat32(j+8,true),y:wild.getFloat32(j+12,true),z:wild.getFloat32(j+16,true)})
+   list.push({id:wild.getUint32(j,true),type:wild.getInt32(j+4,true),x:wild.getFloat32(j+8,true),y:wild.getFloat32(j+12,true),z:wild.getFloat32(j+16,true),k:dims[2*i],a:dims[2*i+1]})
   }
   return list
  }
  function aim(q,x,y){
-  if(q.ready)return {...residents[q.job],name:'Return to '+rangers[q.job]}
+  if(q.ready)return {...(guards.get(residents[q.job].id)||residents[q.job]),name:'Return to '+rangers[q.job]}
   const g=goals[q.goal]
   if(g.job===0){
    const o=water(x,y,g.basin)
@@ -256,7 +470,7 @@ const trail=(()=>{
   const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)
   const ray=[c[13],c[14],c[15]]
   let best=181,victim
-  for(const o of actors.concat(readAnimals())){
+  for(const o of combatants()){
    const v=[o.x-x,o.y-y,o.z+(o.kind?1.12:0)-z],d=dot(v,ray)
    if(d<.6||d>best||length3(add(v,ray,-d))>(o.kind?.87:.79))continue
    best=d;victim=o
@@ -266,6 +480,12 @@ const trail=(()=>{
    const u=x+t*ray[0],v=y+t*ray[1],h=z+t*ray[2]
    if(h<m.terrainLevel(u,v)||m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h)))return false
   }
+  if(!online()&&flags.tag&&!victim.kind){
+   if(!victim.ref){marked=victim.id;notify('Tagged '+species[victim.type]+' · L + click within 6 m')}
+   else notify('Capture mode · Aim at wild animals')
+   return true
+  }
+  if(victim.ref){hurt(victim,true,0,true);return true}
   const site=sites.find(a=>a.id===victim.id)||victim
   liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,site.x,site.y])
   hitUntil=clock+.18;return true
@@ -273,7 +493,7 @@ const trail=(()=>{
  function strike(x,y){
   if(typeof giants!=='undefined'&&giants.slash())return
   let victim,best=Infinity
-  const candidates=actors.concat(readAnimals())
+  const candidates=combatants()
   for(const o of candidates){
    const d=distance(o,x,y)
    if(d>3.35)continue
@@ -293,25 +513,44 @@ const trail=(()=>{
   hurt(victim,true,0)
  }
  let assisting=false
- function hurt(o,mine,age){
+ function hurt(o,mine,age,rifle=false){
+  if(o.ref&&(!chase()||o.ref.down))return
   if((down.get(o.id)??-Infinity)>clock-age)return
-  const health=(wounds.get(o.id)??(o.kind===3?90:o.kind?100:60))-32
+  o=o.ref?o:o.kind?actors.find(v=>v.id===o.id)||o:readAnimals(o.id)[0]||o
+  const [x,y]=alpine.local(s),src={x,y,z:c[21]+1.72}
+  if(age<1.3)respond(src,o)
+  const injuries=o.ref?labWounds:wounds
+  const health=rifle&&o.ref?0:(injuries.get(o.id)??(o.kind===3?90:o.kind?100:60))-(mine&&!online()&&state.hand===1&&fieldcraft.goods?.sword?48:32)
   if(mine)hitUntil=clock+.18
   if(mine&&audio)trailSound('stone',1.37)
-  if(health>0){wounds.set(o.id,health);if(mine)notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+health+' HP');return}
-  wounds.delete(o.id)
+  if(health>0){injuries.set(o.id,health);if(mine)notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+health+' HP');return}
+  injuries.delete(o.id)
+  if(!o.kind&&flags.falls&&age<2)fall(o,src)
+  if(o.ref){
+   o.ref.down=true;scared.add(o.ref)
+   if(mine){
+    groupType=o.type;hitUntil=clock+.18
+    if(rifle){points+=100;notify('+100  ·  '+chaseText())}
+    else notify('Companion down · Reset in Dev lab')
+   }
+   return
+  }
   if(o.kind){
    down.set(o.id,clock-age+(o.kind===3?65:12))
    if(mine)notify(o.kind===3?'Sentinel defeated':'Sparring over · Ranger resting')
   }else{
-   down.set(o.id,clock-age+150);if(age<150)m.defeat(o.id,s.time+150-age)
+   const life=flags.falls&&!online()?1e9:150
+   down.set(o.id,clock-age+life);if(age<life)m.defeat(o.id,s.time+life-age)
    if(mine)notify(species[o.type]+' defeated')
    if(mine&&o.type===0)complete(1,'Wild red deer taken')
   }
  }
  if(typeof liveWorld!=='undefined'){
+  liveWorld.on(8,(a,event)=>{
+   if(a&&!event.mine&&event.age<2)respond({x:a[1],y:a[2],z:a[3],ship:a[4]})
+  })
   liveWorld.on(2,(a,event)=>{
-   if(!a){wounds.clear();guards.clear();down.clear();clock=0;swing=-2;lastWound=-10;struck=true;lastSearch=-3;return}
+   if(!a){resetExperiments();wounds.clear();guards.clear();down.clear();clock=0;swing=-2;lastWound=-10;struck=true;lastSearch=-3;return}
    const [,kind,id,type,x,y]=a
    hurt({id:kind?[kind,x,y].join(':'):id,kind,type,x,y},event.mine&&event.age<4,event.age)
   })
@@ -336,6 +575,11 @@ const trail=(()=>{
  function action(){
   if(!enabled())return false
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
+  if(state.hand===9){handlers.Digit0();return true}
+  if(state.hand>=5){
+   if(clock-swing>.46){swing=clock;struck=true;fieldcraft.swish();fieldcraft.useCraft(state.hand)}
+   return true
+  }
   if(state.hand===0)return false
   if(state.hand===4){giants.fire();return true}
   if(state.hand===1){
@@ -356,10 +600,11 @@ const trail=(()=>{
  use.onclick=()=>{if(!action())fieldcraft.chop()}
  function keyDown(k){
   if(!enabled())return false
-  if(/^Digit[1-5]$/.test(k)){select(+k[5]-1);return true}
+  if(/^Digit[1-9]$/.test(k)){select(+k[5]-1);return true}
   if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true
   if(k==='KeyF'&&takeReading())return true
   if(k==='KeyF'&&nearest){converse();return true}
+  if(k==='KeyV'&&typeof handlers!=='undefined'){handlers.KeyV();return true}
   if(k==='KeyZ')refresh()
   return k==='KeyX'&&action()
  }
@@ -447,7 +692,7 @@ const trail=(()=>{
   lastTime=s.time
   locate(x,y)
   if(on){
-   c[248]=state.hand+1
+   c[248]=state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
    c[250]=+state.full
    if(state.hand===0)c[182]=1
@@ -458,7 +703,11 @@ const trail=(()=>{
    const d=distance(item,x,y)
    if(d>310||down.get(item.id)>clock||count>=64)continue
    let o=item,motion=0
-   if(item.kind===3){
+   if(flags.people){
+    if(!guards.has(item.id))guards.set(item.id,{...item,facing:Math.atan2(y-item.y,x-item.x),resolve:item.kind===3?.86:Math.abs(Math.sin(item.x*1.27+item.y*.66))})
+    o=guards.get(item.id);motion=think(o,item,x,y,dt,count)
+   }
+   if(item.kind===3&&!o.mode){
     if(!guards.has(item.id))guards.set(item.id,{...item})
     o=guards.get(item.id)
     let goalX=x,goalY=y,targetD=on?d:Infinity,self=true
@@ -482,9 +731,9 @@ const trail=(()=>{
    }
    if(item.kind>=3){
     actors.push(o)
-    if(o.kind>=4&&d<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y)))nearest=o
+    if(o.kind>=4&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y)))nearest=o
    }
-   const yaw=o.kind>=3?Math.atan2(y-o.y,x-o.x):0
+   const yaw=flags.people?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
    scene.set([o.kind,o.x,o.y,o.z,yaw,motion,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   c[247]=count
@@ -507,12 +756,21 @@ const trail=(()=>{
   }
   if(!enabled()||hidden||panel)return
   const [x,y]=alpine.local(p)
+  if(flags.tag&&marked&&!online()){
+   const v=readAnimals(marked)[0]
+   if(v){
+    const pt=pointInView(p,v.x-x,v.y-y,v.z+1.2-c[21]-p.h)
+    const side=Math.sin(Math.atan2(v.x-x,v.y-y)-s.yaw)>0?'→ ':'← '
+    tag(pt?.[0]??W*.5,pt?.[1]??H*.29,(pt?'':side)+species[v.type]+' · '+Math.ceil(distance(v,x,y))+' m','#adffe8')
+   }
+  }
   for(const o of actors){
    const d=distance(o,x,y)
    if(d>32||d<1||!clear(o,x,y))continue
    const pt=pointInView(p,o.x-x,o.y-y,o.z+2.17-c[21]-p.h)
    if(!pt||pt[1]<86*dpr)continue
    let label=o.kind===3?'Sentinel':rangers[o.kind-4]+'  ·  '+['Water','Wildlife','Survey'][o.kind-4]
+   if(o.mode)label=(o.kind===3?"Sentinel":rangers[o.kind-4])+" · "+o.mode
    if(wounds.has(o.id))label+='  '+wounds.get(o.id)+' HP'
    tag(pt[0],pt[1],label,o.kind===3?'#ffac92':'#ffde8f')
   }
@@ -522,5 +780,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {attach,frame,draw,key:keyDown,action,refresh,kit,blast,select,cycle,claim,shoot,get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,refresh,kit,blast,select,cycle,claim,shoot,get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

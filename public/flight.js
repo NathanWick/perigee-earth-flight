@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=42':'world.js?v=42')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=43':'world.js?v=43')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  worker.postMessage({coast,islands,rivers:habitat.waterways()},[coast.buffer,islands.buffer])
  worker.onerror=failure
@@ -378,7 +378,7 @@ function draw(){
  if(typeof trail!=='undefined')trail.draw(p)
  if(typeof giants!=='undefined')giants.draw(p)
  speedFX(p)
- if(!s.trip&&!s.walk)entry()
+ if(!s.trip&&!s.walk)entry(p)
  if(!firstPerson&&!s.walk){
   if(!gpuRender&&alpha<1){
    if(!ship){ship=new Image();ship.src='ship.png';parked=new Image();parked.src='parked.png'}
@@ -392,22 +392,50 @@ function draw(){
  compass()
  return sceneSource(alpha,before)
 }
-function entry(){
- if(s.launch||s.body===1||s.body===3||dot(s.vel,s.pos)>0)return
- let heat=smooth(132000,73000,s.h)*smooth(17000,39000,s.h)*smooth(1300,4500,s.v)*smooth(8,920,airLoad(s))
- if(heat===0)return
- ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=heat*.74
- let n=H*Math.min(.3,W/H*.31),x=W*.5,y=H*.67
- for(let k of [-1,1]){
-  gradient(x+k*n*.8,y,n*.77,[[0,'#ffb255ae'],[.36,'#ff5a1459'],[1,'#ff3e0600']],.37,k*1.0)
-  gradient(x+k*n*.94,y+34,n*.56,[[0,'#ffb547b9'],[.19,'#ff731563'],[1,'#ff2c0000']],.095,k*1.13)
- }
- for(let j=0;j<72;j++){
-  let f=(s.time*(.94+.4*Math.sin(j*31))+j*.797)%1,k=j%2?1:-1
-  let a=k*(n*(.62+.26*Math.cos(j*1332))+.65*f*H),b=H*(f*.55-.109+.11*Math.sin(j*1134))
-  ctx.globalAlpha=heat*Math.sin(f*Math.PI)*.62
-  ctx.strokeStyle=j%4?'#ff8139':'#fffac6';ctx.lineWidth=1.5*dpr
-  ctx.beginPath();ctx.moveTo(x+a,y+b);ctx.lineTo(x+a+k*H*.065,y+b+H*.055);ctx.stroke()
+function entry(p){
+ if(!(s.gas>.001)||p.mirror)return
+ ctx.save()
+ ctx.globalCompositeOperation='lighter'
+ const pose=p.mountPose
+ if(!pose){
+  // Peripheral light through the canopy. Never paint a third-person
+  // silhouette on the cockpit glass.
+  for(const k of [-1,1]){
+   ctx.globalAlpha=(k<0?s.glowL:s.glowR)*.55
+   gradient(k<0?0:W,H*.68,Math.min(H,.5*W),[[0,'#ffa061a3'],[.5,'#f3672530'],[1,'#f5601b00']],1.8)
+  }
+ }else{
+  const point=(x,y,z)=>{
+   const a=add(fromBasis(pose.body,[x,y,z]),pose.center)
+   const f=H/(p.fov*Math.max(1,a[2]))
+   return [W*.5+a[0]*f,H*.5-a[1]*f,f]
+  }
+  // Camera-space projection of a short luminous shock layer. The wake
+  // convects opposite the actual velocity, including sideslip.
+  const up=unit(s.pos),wind=toBasis(p.basis,toBasis(enu(up),unit(s.vel)))
+  for(const k of [-1,1]){
+   const glow=k<0?s.glowL:s.glowR
+   if(glow<.001)continue
+   const points=[[0,5.65],[.66,3.52],[2.24,1.55],[3.66,.06],[5.05,-1.26],[6.57,-2.28]]
+   for(let i=1;i<points.length;i++){
+    const [x,y,f]=point(k*points[i-1][0],points[i-1][1],.15)
+    const [u,v]=point(k*points[i][0],points[i][1],.15)
+    const l=Math.hypot(u-x,v-y),a=Math.atan2(v-y,u-x)
+    ctx.globalAlpha=glow*.52
+    gradient((x+u)/2,(y+v)/2,l*.91,[[0,'#ffe2aaeb'],[.31,'#ff81317a'],[1,'#ff470500']],Math.min(1,1.36*f/Math.max(1,l)),a)
+    ctx.globalAlpha=glow*.79
+    gradient((x+u)/2,(y+v)/2,l*.81,[[0,'#fff6cfef'],[.43,'#ffa7549d'],[1,'#ff844800']],Math.min(.34,.19*f/Math.max(1,l)),a)
+   }
+   for(let i=0;i<19;i++){
+    let phase=(s.time*(1.8+.12*(i%5))+i*.618)%1
+    const w=3+3.53*((i*.732)%1),r=phase*7
+    let pos=add(add(fromBasis(pose.body,[k*(w+.137*r),3.35-w*.86,.27+.093*r]),pose.center),wind,-r)
+    if(pos[2]<1)continue
+    const f=H/(p.fov*pos[2])
+    ctx.globalAlpha=.17*glow*Math.sin(phase*Math.PI)
+    gradient(W/2+pos[0]*f,H/2-pos[1]*f,f*.72,[[0,'#ffaf65cf'],[1,'#ff550500']],1.5)
+   }
+  }
  }
  ctx.restore()
 }
@@ -959,7 +987,7 @@ const handlers={LandingSpeed:()=>landingSpeed.open(),Digit8:()=>{
  }
  if(!s.free||s.h<20000)return notify('Release thrust above 20 km for accelerated free fall')
  s.fallFast=!s.fallFast;notify(s.fallFast?'Accelerated free fall · 8 for real time':'Real time')
-},Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk)return;firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
+},Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk){s.third=!s.third;notify(s.third?'Third person':'First person');return}firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
  if(['petName','speciesSearch','spawnSearch'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
@@ -973,7 +1001,7 @@ window.onkeydown=e=>{
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
- if(!paused&&!panel&&s.walk&&s.wings&&k==='KeyX'&&!forge.enabled){keys.KeyX=true;e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&(s.wings||s.swim)&&k==='KeyX'&&!forge.enabled){keys.KeyX=true;e.preventDefault();return}
  if(!paused&&!panel&&typeof giants!=='undefined'&&giants.interact(k)){e.preventDefault();return}
  if(!paused&&!panel&&typeof trail!=='undefined'&&trail.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&!forge.enabled&&fieldcraft.key(k)){e.preventDefault();return}

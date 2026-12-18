@@ -1,7 +1,7 @@
 // Each entry is a real view in the continuous Earth height field.
 // [name, subtitle, east, north, heading, downward angle, featured species]
 const reserves=[
- ['Pinecrest Green','Village · Mountain trail',0,0,0,-.163,[0,1,10]],
+ ['Pinecrest Green','Gilbert, Arizona · Village & zoo',0,0,0,-.163,[0,1,10]],
  ['Ember Canyon','Sandstone · River overlook',-3516,0,-.85,.45,[20,8,24]],
  ['Rosewater Delta','Wetlands · Flamingo colony',3576,0,1.05,.105,[17,18,42,73]],
  ['Sungrass Plains','Savanna · Elephant families',0,-3618,0,.025,[13,14,15,16]],

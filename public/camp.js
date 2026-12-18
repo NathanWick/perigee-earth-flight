@@ -2,6 +2,7 @@
 // ordered, room-scoped journal as the buildings, including late joins.
 const fieldcraft=(()=>{
  const bagKey='perigee.pack.v1',fires=new Map(),scars=new Map()
+ const goods={torches:0,axe:false,pick:false,spade:false,sword:false,copper:0,iron:0,quartz:0}
  let snake=true
  let m,c,logs=0,torch=false,tree=null,action=null,swing=null,near=null
  let heldAxe=false,lockKey=null,impact=-100,spot=null,owed=0,player,clock=0,night=false,lastDisplay='',lastHint=''
@@ -9,6 +10,7 @@ const fieldcraft=(()=>{
   const bag=JSON.parse(localStorage.getItem(bagKey))
   if(bag&&Number.isSafeInteger(bag.logs)&&bag.logs>=0)logs=bag.logs
   torch=bag?.torch===true
+  Object.assign(goods,bag?.goods||{})
  }catch{}
  const point=(x,y)=>Math.floor(x)+','+Math.floor(y)
  const eligible=()=>s.walk&&s.body===0&&!s.trip&&!forge.enabled
@@ -24,11 +26,68 @@ const fieldcraft=(()=>{
  $('hud').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Logs collect after the trunk splits. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>V</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Logs collect after the trunk splits. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
+ const recipes=[['torches','2 placeable torches',1],['axe','Carved axe',3],['pick','Wooden pickaxe',3],['spade','Wooden shovel',2],['sword','Hardwood sword',3]]
+ const farm=new Set(),oreTaken=new Set(),craft=document.createElement('section')
+ craft.id='recipes'
+ craft.innerHTML='<h3>Workbench</h3><p id="stock"></p><div>'+recipes.map(([key,label,cost])=>'<button id="make'+key+'">'+label+'<small>'+cost+' log'+(cost===1?'':'s')+'</small></button>').join('')+'</div><p id="result"></p>'
+ pack.append(craft)
+ function stock(){
+  $('stock').textContent=logs+' logs · '+goods.torches+' torches · '+goods.copper+' copper · '+goods.iron+' iron · '+goods.quartz+' quartz'
+  for(const [key,label,cost] of recipes){
+   const done=key!=='torches'&&goods[key]
+   const b=$('make'+key)
+   b.disabled=!!done||logs<cost
+   b.innerHTML=label+'<small>'+(done?'Equipped':cost+' log'+(cost===1?'':'s'))+'</small>'
+  }
+  $('woodTotal').textContent=logs
+ }
+ for(const [key,label,cost] of recipes)$('make'+key).onclick=()=>{
+  if(logs<cost||key!=='torches'&&goods[key])return
+  logs-=cost
+  if(key==='torches')goods.torches+=2
+  else goods[key]=true
+  $('result').textContent=label+' crafted · '+({torches:'Use slot 8',axe:'Cuts trees faster',pick:'Use slot 6 at ore',spade:'Use slot 7 on grass',sword:'Stronger strikes'})[key]
+  save();stock()
+ }
+ function useCraft(i){
+  if(!eligible()||panel)return
+  if(i===8){build();return}
+  const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
+  const reach=Math.max(1.05,Math.min(2.6,1.57/Math.tan(Math.max(.2,s.tilt||0))))
+  const a=Math.floor(x+u*reach),b=Math.floor(y+v*reach),z=m.footing(a+.5,b+.5,c[21]+1.26),key=point(a,b)
+  if(i===5){
+   if(!goods.pick)return notify('Craft a wooden pickaxe in your backpack · Z')
+   const view=new DataView(m.memory.buffer,m.oreList(),4096)
+   let best=3.45,hit
+   for(let n=0;n<m.oreCount();n++){
+    const off=n*16,ox=view.getInt32(off,true),oy=view.getInt32(off+4,true),kind=view.getInt32(off+8,true),oz=view.getFloat32(off+12,true)
+    const dx=ox+.5-x,dy=oy+.5-y,d=Math.hypot(dx,dy,oz-c[21])
+    if(d<best&&dx*u+dy*v>Math.hypot(dx,dy)*.74&&!oreTaken.has(point(ox,oy))){best=d;hit=[ox,oy,kind]}
+   }
+   if(!hit)return notify('Face exposed crystals within 3.4 m')
+   const [ox,oy,k]=hit,rock=['copper','iron','quartz'][k]
+   if(forge.campEdit(ox,oy,0,55)){goods[rock]++;sound(390,.16,.09);save();notify('+1 '+rock+' · '+goods[rock]+' in pack')}
+   return
+  }
+  if(Math.abs(z-c[21])>1.1||m.ceiling(a+.5,b+.5,z)<z+1.25)return notify('Aim at open ground nearby')
+  if(i===6){
+   if(!goods.spade)return notify('Craft a wooden shovel in your backpack · Z')
+   if(farm.has(key))return notify('Already tilled')
+   if(!m.grassland(a,b))return notify('Till only open, level grass')
+   if(forge.campEdit(a,b,0,56)){sound(130,.18,.07);notify('Soil tilled')}
+  }
+  if(i===7){
+   if(!goods.torches)return notify('Craft torches with one log · Z')
+   if(fires.has(key)||m.waterDepth(a+.5,b+.5)>0||m.shoreDistance(a+.5,b+.5)<0)return notify('Choose a dry empty spot')
+   if(forge.campEdit(a,b,Math.round(z*2),54)){goods.torches--;save();notify('Torch placed · '+goods.torches+' left')}
+  }
+ }
+
  function save(){
   // Award pending logs even when the page closes during the fall.
-  try{localStorage.setItem(bagKey,JSON.stringify({logs:logs+owed,torch}))}
+  try{localStorage.setItem(bagKey,JSON.stringify({logs:logs+owed,torch,goods}))}
   catch{notify('Backpack changes could not be saved')}
  }
  const fallTime=h=>m?.fallSeconds?.(h)??1.46
@@ -39,13 +98,13 @@ const fieldcraft=(()=>{
  // the unique key of the durable stump, even if two axes land together.
  if(typeof liveWorld!=='undefined')liveWorld.on(1,(a,event)=>{
   if(!a){motions.clear();sharedHits.clear();scars.clear();m?.clearNotches();return}
-  const [,x,y,h,lo,hi,dir,best,u,v,z]=a,k=point(x,y)
+  const [,x,y,h,lo,hi,dir,best,u,v,z,contact=1.08]=a,k=point(x,y)
   const need=3+Math.floor(h/5),hits=1+(sharedHits.get(k)||0)
   if(hits>need)return
   sharedHits.set(k,hits);scars.set(k,hits)
   const cut=hits===need,n=cut?Math.max(3,Math.floor(h/3)):0
-  if(cut&&!forge.campEdit(x,y,0,50,event.id))return
-  m.notch(x,y,dir,1/need)
+  if(cut&&!forge.campEdit(x,y,contact*100,50,event.id))return
+  m.setCut(x,y,contact);m.notch(x,y,dir,1/need)
   if(event.age>(cut?fallTime(h)+1.94:.62))return
   if(audio&&Math.hypot(...alpine.local(s).map((v,i)=>v-a[i+1]))<32)trailSound(cut?'crack':'chop')
   const angle=cut?best:dir,mode=cut?2:1
@@ -60,15 +119,19 @@ const fieldcraft=(()=>{
   }
  })
  function clear(){
-  m.clearGrove();fires.clear()
+  m.clearGrove();fires.clear();farm.clear();oreTaken.clear();m.clearField()
  }
  function replay([token,x,y,z,op]){
   const k=point(x,y)
   if(op===50){
-   m.fell(x,y);scars.delete(k)
+   m.fell(x,y);if(z>0)m.setCut(x,y,z*.01);scars.delete(k)
    if(action?.key===k&&action.mode===1)action=null
   }else if(op===51)fires.set(k,{x:x+.5,y:y+.5,key:k})
   else if(op===52)fires.delete(k)
+  else if(op===53)m.removeStump(x,y)
+  else if(op===54)fires.set(k,{x:x+.5,y:y+.5,key:k,z:z*.5,post:true})
+  else if(op===55){oreTaken.add(k);m.fieldEdit(x,y,op)}
+  else if(op===56){farm.add(k);m.fieldEdit(x,y,op)}
  }
  function travel(){
   logs+=owed;owed=0
@@ -84,9 +147,13 @@ const fieldcraft=(()=>{
  }
  function scan(x,y){
   tree=null
-  if(!eligible()||action?.mode===2||!m.findTree(x,y,s.yaw,c[21],+festive))return
+  if(!eligible()||action?.mode===2)return
+  if(!m.findTree(x,y,s.yaw,c[21],+festive)){
+   if(m.findStump(x,y,s.yaw,c[21]))tree={x:c[162],y:c[163],key:point(c[162],c[163]),stump:true,h:1,need:1,hits:0,f:c[167],d:c[168]}
+   return
+  }
   const key=point(c[162],c[163])
-  tree={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166],f:c[167],d:c[168],need:3+Math.floor(c[164]/5),hits:scars.get(key)||0}
+  tree={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166],f:c[167],d:c[168],need:3+Math.floor(c[164]/5)-(goods.axe&&!joined?1:0),hits:scars.get(key)||0}
  }
  function chop(){
   if(!m||!eligible()||panel||paused)return false
@@ -114,14 +181,23 @@ const fieldcraft=(()=>{
   if(Math.hypot(target.x-x,target.y-y)>3.45||!eligible()){
    heldAxe=false;return notify('Swing missed · Move within 3.2 m')
   }
+  if(target.stump){
+   heldAxe=false
+   if(m.findStump(x,y,s.yaw,c[21])&&point(c[162],c[163])===target.key&&forge.campEdit(target.x,target.y,0,53)){
+    logs++;save();tree=null;notify('Stump cleared · +1 log')
+   }
+   return
+  }
   if(!m.findTree(x,y,Math.atan2(target.x-x,target.y-y),c[21],+festive)||point(c[162],c[163])!==target.key){
    heldAxe=false;return notify('Trunk blocked or already cut')
   }
+  const contact=m.axeContact(x,y,c[21]+1.72+(s.jump||0),s.yaw,s.tilt||0,target.x,target.y,target.h)
+  if(contact<=0){heldAxe=false;notify('Swing missed · Face the trunk and adjust height');return}
   tree=target;impact=s.time
   const n=++tree.hits,fall=n>=tree.need
   const online=typeof room!=='undefined'&&room
   if(audio&&!online)trailSound(fall?'crack':'chop',1-.02*tree.hits)
-  const dir=Math.atan2(tree.y-y,tree.x-x)
+  const dir=c[124]
   if(fall||online){
    // Prefer a clear strip away from the pilot and nearby walls.
    let best=dir,reach=-1
@@ -135,18 +211,18 @@ const fieldcraft=(()=>{
     if(r>reach){reach=r;best=a}
    }
    if(online){
-    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21]])
+    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact])
     if(fall){heldAxe=false;lockKey=null}
     return
    }
    heldAxe=false;lockKey=null
-   if(!forge.campEdit(tree.x,tree.y,0,50))return
-   m.notch(tree.x,tree.y,dir,1/tree.need)
+   if(!forge.campEdit(tree.x,tree.y,contact*100,50))return
+   m.setCut(tree.x,tree.y,contact);m.notch(tree.x,tree.y,dir,1/tree.need)
    owed=Math.max(3,Math.floor(tree.h/3));save()
    action={...tree,start:s.time,mode:2,angle:best,n:owed}
    tree=null
   }else{
-   m.notch(tree.x,tree.y,dir,1/tree.need)
+   m.setCut(tree.x,tree.y,contact);m.notch(tree.x,tree.y,dir,1/tree.need)
    scars.set(tree.key,n)
    action={...tree,start:s.time,mode:1,angle:dir,n:0}
   }
@@ -158,13 +234,13 @@ const fieldcraft=(()=>{
    const d2=(f.x-x)**2+(f.y-y)**2
    if(d2>10000)continue
    f.d=d2;list.push(f)
-   if(d2<2.25**2&&(!near||near.d>d2))near=f
+   if(!f.post&&d2<2.25**2&&(!near||near.d>d2))near=f
   }
   list.sort((a,b)=>a.d-b.d)
   c[192]=Math.min(4,list.length)
   for(let i=0;i<c[192];i++){
    const f=list[i],t=s.time+f.x
-   c.set([f.x,f.y,m.elevation(f.x,f.y),1+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],193+4*i)
+   c.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],193+4*i)
   }
   spot=null
   if(!eligible()||near||logs<3)return
@@ -199,6 +275,7 @@ const fieldcraft=(()=>{
   if(!eligible()||panel)return
   menu(true);$('menu').close()
   if(typeof trail!=='undefined')trail.refresh()
+  stock()
   $('woodTotal').textContent=logs
   $('makeText').textContent=near?'Put out campfire':'Build campfire · 3 logs'
   $('makeFire').disabled=!near&&(!spot||logs<3)
@@ -244,7 +321,7 @@ const fieldcraft=(()=>{
   const hitText=clock&&s.time-impact<.32&&s.time>=impact
   hit.dataset.state=hitText?'impact':ready?'ready':'aim'
   const hint=action?.mode===2?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Packing logs  ·  '+(action.n-owed)+'/'+action.n):tree?
-   (tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+tree.hits+'/'+tree.need:''
+   (tree.stump?'Chop stump · +1 log':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+tree.hits+'/'+tree.need:''
   if(!hint)hit.hidden=true
   if(lastHint!==hint){
    lastHint=hint
@@ -289,7 +366,7 @@ const fieldcraft=(()=>{
   if(action&&age>(action.mode===2?fallTime(action.h)+1.94:.62)){
    action=null
   }
-  c[180]=on&&torch?1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10):0
+  c[180]=on&&torch&&!(s.swim&&s.dive>-.06)?1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10):0
   c[181]=swing?Math.min(1,(s.time-swing.start)/.502):0
   c[182]=+(on&&!!(tree||swing))
   c[188]=0
@@ -327,5 +404,5 @@ const fieldcraft=(()=>{
    if(e.code==='KeyT'||e.code==='KeyV')key(e.code)
   }
  },true)
- return {get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
+ return {goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
 })()

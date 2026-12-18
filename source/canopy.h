@@ -6,6 +6,15 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
  if(kind==6)leaf=mix(rgb(0xc52e1b),rgb(0xffc02a),rand1(id+3));
  if(kind==3)leaf=mix(rgb(0x4c5120),rgb(0xb2ac29),rand1(id+6));
  bool palm=kind==9||kind==2||kind==7,flat=kind==3||kind==5,cactus=kind==1;
+ if(kind>=10){
+  // White birch, aspen, oak, willow, maple and columnar poplar.
+  int i=kind-10;
+  constexpr U palette[]={0x78a13d,0xb9b64c,0x3e7135,0x668947,0xcf602f,0x456c35};
+  leaf=rgb(palette[i])*(.82f+.37f*rand1(id+39));
+  if(i<2)bark=rgb(0xcac6aa);
+  if(i==2)flat=true;
+  if(i==0||i==5){axisX=axisX*.60f;axisY=axisY*.64f;axisZ=axisZ*1.12f;}
+ }
  if(cactus){
   axisZ.z*=.52f;
   V green=rgb(0x578952);
@@ -47,6 +56,16 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
   float a=i*2.4f,spread=flat?.4f:.2f;
   V p=pos(lean+spread*cos1(a),spread*sin1(a),.67f+.04f*i-(flat?.02f:.13f));
   rod(pos(0,0,.32f),p,k*.023f,k*.009f,bark,4);
+  if(kind==13&&d<90)for(int j=0;j<3;j++){
+   V end=p+axisX*(.13f*cos1(a+j*.5f))+axisY*(.15f*sin1(a+j*.5f))-axisZ*(.23f+rand1(id+i*3+j)*.24f);
+   surface(p-axisX*.06f,p+axisX*.056f,end,leaf*(.83f+j*.16f));
+   surface(p-axisY*.069f,p+axisY*.049f,end,leaf*.95f);
+  }
+  if((kind==10||kind==11)&&d<43){
+   float f=.13f+i*.059f;
+   V scar=mix(origin,top,f);
+   rod(scar,scar+axisZ*.008f,k*(.036f-.019f*f),k*(.036f-.019f*f),rgb(0x463a34),6);
+  }
   oval(p,{.19f,.18f,flat?.1f:.183f},leaf*(.75f+.09f*i),n);
  }
 }

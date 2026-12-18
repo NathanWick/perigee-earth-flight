@@ -18,7 +18,7 @@ bool flies(int t){return t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&
 bool riverbank(int t){return t==17||t==18||t==65||t==73||t==76||t==85||t==86||t==124||t==125||t==133||t==134;}
 bool suitable(int t,float x,float y){
  float r=shoreDistance(x,y);
- if(swims(t))return r<-.26f-.62f*sizeOf(t)||land(x,y)<.1f;
+ if(swims(t))return waterDepth(x,y)>.42f+.75f*sizeOf(t);
  if(riverbank(t)&&r<9998)return r>=-.22f&&r<5.5f;
  return r>.12f&&land(x,y)>.16f;
 }
@@ -106,7 +106,7 @@ API(territory) int territory(int t){
 }
 void salmon(float x,float y,float a,float phase,U id){
  float pulse=mx(0,sin1(phase*1.8f));
- V p={x,y,terrainZ(x,y)+pulse*pulse*.43f};
+ V p={x,y,terrainZ(x,y)+diveLevel(x,y,1,phase)};
  if(!visible(p,.91f))return;
  bonds::Capture fish(id,24,x,y,1,a);if(fish.skip)return;
  if(sq(x-X)+sq(y-Y)<2025)seen|=1<<24;
@@ -162,7 +162,7 @@ API(scout) void scout(int t,float time){
 }
 void colony(int t,Site p,bool primary){
  float d2=sq(X-p.x)+sq(Y-p.y);
- if(d2>sq(114+all[t].radius))return;
+ if(d2>sq((bonds::extended?176:114)+all[t].radius))return;
  auto a=all[t];float k=sizeOf(t);
  bool water=swims(t),air=flies(t),bank=riverbank(t);
  int n=groupSize(t,p.id);
@@ -249,25 +249,29 @@ void colony(int t,Site p,bool primary){
    bonds::publish(key,x,y,facing,phase,flight,motion,sharedRest);
   }
   float d=root(sq(x-X)+sq(y-Y));
+  if(water)flight=diveLevel(x,y,size,phase)-size*.69f;
   if(tracked&&!live){
-   params[148]=x;params[149]=y;params[156]=elevation(x,y)+flight+(water?.27f:.85f)*size;
+   params[148]=x;params[149]=y;params[156]=elevation(x,y)+flight+(water?.69f:.85f)*size;
    params[157]=action;
   }
   live++;
-  if(d<105&&bonds::nWild<2048)
-   bonds::wild[bonds::nWild++]={key,t,x,y,elevation(x,y)+flight+size*.69f};
-  if(d>91||!visible({x,y,elevation(x,y)+flight+.6f*size},size*2.35f+1))continue;
+  if(d<(bonds::extended?152:105)&&bonds::nWild<2048){
+   auto dim=bonds::sizes[bonds::nWild];dim[0]=size;dim[1]=facing;
+   bonds::wild[bonds::nWild++]={key,t,x,y,elevation(x,y)+flight+size*.69f};}
+  if(d>(bonds::extended?150:91)||!visible({x,y,elevation(x,y)+flight+.6f*size},size*2.35f+1))continue;
   resting=sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
   crowdLOD=d>33||count>540000?2:d>17?1:0;
   // Do not scale an unbounded phase by a fluctuating rest weight.
-  size*=sm(91,63,d);
+  size*=bonds::extended?sm(150,124,d):sm(91,63,d);
+  int skinStart=count;
   if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
   else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
   else if(t==12)dolphin(x,y,facing,phase,id);
   else if(t==24)salmon(x,y,facing,phase,id);
   else if(air)migration::wings(x,y,elevation(x,y)+flight,facing,size,(1-agent.rest)*sin1(phase*(k<.35f?17:6)),t,id);
   else migration::creature(t,x,y,facing,size,phase,motion,id);
+  if(count>skinStart)coat(skinStart,t,x,y,elevation(x,y)+flight,facing,size);
   resting=feeding=headTurn=0;strideWeight=1;loft=-1;crowdLOD=0;
  }
  if(tracked)params[158]=live;
@@ -327,9 +331,10 @@ void draw(){
  for(int i=0;i<N;i++)if(i!=focus)colony(i,places[i],true);
  // Stable satellite territories throughout the contiguous reserve regions.
  int a=fl(X/41),c=fl(Y/41);
- for(int i=a-3;i<=a+3;i++)for(int j=c-3;j<=c+3;j++){
+ int reach=bonds::extended?5:3;
+ for(int i=a-reach;i<=a+reach;i++)for(int j=c-reach;j<=c+reach;j++){
   Site site;
-  int t=localSpecies(i,j,X,Y,123*123,site);
+  int t=localSpecies(i,j,X,Y,bonds::extended?184*184:123*123,site);
   if(t>=0)colony(t,site,false);
  }
  minds::summary();

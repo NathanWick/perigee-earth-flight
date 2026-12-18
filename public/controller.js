@@ -106,7 +106,7 @@ const pad=(()=>{
     if(s.body===0){
      if(typeof fieldcraft!=='undefined'&&!companions.armed){
       if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))return
-      if(pressed[1]&&!s.wings){fieldcraft.key('KeyT');return}
+      if(pressed[1]&&!s.wings&&!s.swim){fieldcraft.key('KeyT');return}
       if(pressed[6]){if(typeof trail!=='undefined'&&trail.rifle)giants.zoom();else fieldcraft.key('KeyV');return}
       if(pressed[11]&&typeof trail!=='undefined'&&trail.rifle){giants.locate();return}
      }
@@ -118,6 +118,7 @@ const pad=(()=>{
      if(pressed[14]){openPanel('bonds');return}
      if(pressed[13]){forge.key('KeyG');return}
      if(pressed[1])companions.arm(false)
+     if(pressed[2]&&!companions.armed&&typeof fieldcraft!=='undefined'){fieldcraft.key('KeyZ');ready=false;return}
      if(pressed[2]||pressed[7]||pressed[0]&&companions.armed){
       companions.arm(true)
       companions.pointer({button:0,pointerType:'gamepad',clientX:innerWidth/2,clientY:innerHeight/2,preventDefault(){}})
@@ -141,7 +142,7 @@ const pad=(()=>{
   }
   if(s.homing)return
   const pull=i=>Math.max(0,Math.min(1,((game.buttons[i]?.value||0)-.09)/.91))
-  const lift=s.walk?s.wings?+btn[0]-btn[1]:0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],pull(6))
+  const lift=s.walk?s.wings||s.swim?+btn[0]-btn[1]:0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],pull(6))
   if(!s.walk){
    const drive=x||y||lift>0
    if((s.auto||s.launch||s.coast)&&(drive||lift||look||pitch))manual()
@@ -191,13 +192,13 @@ const pad=(()=>{
  function mixInput(c,v){
   if(!v)return
   c.forward=cap(c.forward-v.y);c.side=cap(c.side+v.x);c.boost=c.boost||v.boost
-  if(s.walk){if(s.wings)c.lift=cap((c.lift||0)+v.lift);c.look=cap(c.look+v.look);c.vertical=cap(c.vertical+v.pitch)}
+  if(s.walk){if(s.wings||s.swim)c.lift=cap((c.lift||0)+v.lift);c.look=cap(c.look+v.look);c.vertical=cap(c.vertical+v.pitch)}
   else{c.turn=cap(c.turn+v.look);c.pitch=cap(c.pitch+v.pitch);c.lift=cap(c.lift+v.lift)}
  }
  function display(){
   if(!active)return
   const desc=panel==='bonds'?'D-pad  Choose herd     A  Select     B  Back':panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
-   s.walk&&s.wings?'A  Up    B  Down    L3  Boost    LB / RB  Item    A twice  Land':s.walk?'LB / RB  Item    A  Jump    L3  Sprint    X  Adopt    Y  Ship    R3  Call':
+   s.walk&&s.swim?'A  Rise    B  Dive    L3  Swim fast':s.walk&&s.wings?'A  Up    B  Down    L3  Boost    LB / RB  Item    A twice  Land':s.walk?'LB / RB  Item    A  Jump    L3  Sprint    X  Inventory    Y  Ship    R3  Call':
    s.trip?'Start  Menu':s.landed?'RT  Lift off     Y  Exit     ↑  Orbit     View  Atlas':
    'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     →  Landing speed'
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}

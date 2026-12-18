@@ -51,7 +51,7 @@ API(resetWorld) void resetWorld(){
  memset(cuts,0,sizeof cuts);
 }
 API(solidAt) int solidAt(int x,int y,int z){
- auto c=lookup(x,y);return c?c->get(z):z<natural(x,y)?7:0;
+ auto c=lookup(x,y);return c?c->get(z):hollows::open(x+.5f,y+.5f,z+.5f)?0:z<natural(x,y)?7:0;
 }
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr;}
 API(elevation) float elevation(float x,float y){
@@ -60,7 +60,11 @@ API(elevation) float elevation(float x,float y){
 }
 API(footing) float footing(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
- if(!c)return terrainZ(x,y);
+ if(!c){
+  auto p=hollows::site(x,y);
+  if(hollows::inside(p)&&below<hollows::roof(p)+1.25f&&land(x,y)>.92f)return hollows::floor(p.y);
+  return terrainZ(x,y);
+ }
  for(int k=mn(c->top-1,fl(below));k>=c->base-LOW;k--){
   int m=c->get(k);if(!m)continue;
   float z=k+topAt(m,x-c->x,y-c->y);
@@ -69,7 +73,12 @@ API(footing) float footing(float x,float y,float below){
  return c->base-LOW;
 }
 API(ceiling) float ceiling(float x,float y,float feet){
- auto c=lookup(fl(x),fl(y));if(!c)return 10000;
+ auto c=lookup(fl(x),fl(y));
+ if(!c){
+  auto p=hollows::site(x,y);
+  if(hollows::inside(p)&&feet<hollows::roof(p)&&land(x,y)>.92f)return hollows::roof(p);
+  return 10000;
+ }
  for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++){
   int m=c->get(k);if(!m)continue;
   float hi=k+topAt(m,x-c->x,y-c->y),lo=k+bottomAt(m,x-c->x,y-c->y);

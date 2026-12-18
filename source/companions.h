@@ -4,12 +4,18 @@ void draw(){
   float *p=pets[i];p[15]=0;
   if(p[10]==-2)continue;
   float x=p[3],y=p[4],a=p[5],k=p[6],phase=p[7];
-  if(sq(X-x)+sq(Y-y)>110*110)continue;
+  bool fallen=p[10]==-5;
+  if(sq(X-x)+sq(Y-y)>(fallen||extended?155*155:110*110))continue;
+  if(fallen&&(!visible({x,y,p[13]+.6f*k},k*3+2)||count>CAP-120000))continue;
   int type=p[2];
   bool spawned=p[10]==-4;
   int firstSpawn=count;
-  if(spawned&&(!visible({x,y,p[13]+1.f},4*k+2)||unavailable(identity(p))))continue;
-  bool follower=!identity(p)&&p[10]!=-3;
+  if(spawned){
+   bool aquatic=type==12||type==24||(type>=27&&type<=58)||type==77;
+   float center=p[13]+(aquatic?diveLevel(x,y,k,phase):1.f);
+   if(!visible({x,y,center},4*k+2)||unavailable(identity(p)))continue;
+  }
+  bool follower=!fallen&&!identity(p)&&p[10]!=-3;
   if(follower){
    // Reserve geometry for the environment, wild animals and weather.
    if(count>CAP-195000)continue;
@@ -34,12 +40,15 @@ void draw(){
    }
   }
   LocalRig tile;modelTail={tails[i][0],tails[i][1],0};active=p;
+  float coatGround=p[14]==-1?p[13]:terrainZ(x,y);
   strideWeight=p[8];feeding=sat(p[11]);headTurn=mx(-.25f,mn(.25f,p[12]));
+  float time=T;
+  if(fallen){T=0;foldBody=mx(.001f,p[11]);rollBody=p[12];feeding=headTurn=0;p[11]=p[12]=0;crowdLOD=sq(X-x)+sq(Y-y)>35*35?2:0;}
   if(type>=27)zoo::show(type,x,y,a,phase,k,0);
   else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
   else if(type==12)dolphin(x,y,a,phase,0);
   else if(type==24){
-   space({x,y,ground(x,y)+.56f+.15f*sin1(T*4)},a,k,0);
+   space({x,y,ground(x,y)+diveLevel(x,y,1,phase)},a,k,0);
    oval(origin,{.41f,.069f,.102f},rgb(0xf77554),6);
    rod(origin,pos(.42f,0,0),.105f,.035f,rgb(0x627872),5);
    face(pos(-.32f,0,0),pos(-.59f,0,.17f),pos(-.59f,0,-.17f),pack(rgb(0x844133)));
@@ -60,6 +69,16 @@ void draw(){
    }else migration::wings(x,y,z,a,k,sin1(T*(type==23?17:8)),type,0);
   }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
+  if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k);
+  if(fallen){
+   // Translate the rotated rig as a unit onto its support plane. Preserve
+   // joint lengths even for arbitrary catalogued animal shapes.
+   V vertical=projectRay({0,0,1});float low=1e8f;
+   for(int j=firstSpawn;j<count;j++)low=mn(low,dot(verts[j].p,vertical));
+   float lift=p[13]-eye.z-cameraTail.z-low+.009f;
+   for(int j=firstSpawn;j<count;j++)verts[j].p=verts[j].p+vertical*lift;
+   T=time;rollBody=foldBody=0;
+  }
   if(spawned&&count>firstSpawn&&nItems<4096){
    items[nItems++]={identity(p),type,x,y,k,a,firstSpawn,count};
   }

@@ -3,7 +3,7 @@
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={castlesPage:'Castles',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
+ const pages={labPage:'Dev lab',castlesPage:'Castles',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
  let selected=0,level=3,category='All',cards=[]
  function page(id){
   for(const el of all('.menuPage'))el.hidden=el.id!==id

@@ -108,7 +108,8 @@ const earthBoot=(()=>{
  }
  async function setup(){
   let got=[0,0,0,0]
-  const files=['earth3d.wasm?v=42','hull.bin','sward.webp','weather-field.bin']
+  const chart=typeof earthChart==='undefined'?null:earthChart.load(download).catch(e=>{console.warn('Regional geography unavailable',e);return null})
+  const files=['earth3d.wasm?v=43','hull.bin','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,1836672,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
@@ -134,6 +135,7 @@ const earthBoot=(()=>{
   if(!habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))throw Error('Coast data unavailable')
   new Uint8Array(m.memory.buffer,m.islands(),768*1024).set(habitat.islands())
   m.enableCoast()
+  if(chart&&await chart)earthChart.attach(m,await chart)
   if(clouds.byteLength!==425984)throw Error('Incomplete atmospheric field')
   new Uint8Array(m.memory.buffer,m.weatherField(),clouds.byteLength).set(new Uint8Array(clouds))
   m.weatherReady()

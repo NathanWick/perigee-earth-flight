@@ -173,7 +173,18 @@ const animalMotion=(()=>{
  function move(p,now,x,y,dt,call,free){
   if(!dt)return 0
   const rx=p.x-x,ry=p.y-y,d=Math.sqrt(rx*rx+ry*ry)
-  plan(p,now,x,y,d,call,free)
+  if(p.fright&&now<p.fright.end){
+   const q=p.fright
+   p.gx=q.x;p.gy=q.y;p.mode='flee';p.weave=0
+   if(q.kick>0){
+    const k=Math.min(dt,q.kick)*q.kick*14,u=p.x+Math.cos(q.dir)*k,v=p.y+Math.sin(q.dir)*k
+    if(free(u,v)){p.x=u;p.y=v}
+    q.kick-=dt
+   }
+  }else{
+   if(p.mode==='flee'){p.fright=null;rest(p,now);p.wait=now+.48;p.eyes=now+.38}
+   plan(p,now,x,y,d,call,free)
+  }
   const returning=p.mode==='follow'||p.mode==='come'
   const dx=p.gx-p.x,dy=p.gy-p.y,r=Math.sqrt(dx*dx+dy*dy)
   let left=r-(returning?p.stop:0)
@@ -188,16 +199,17 @@ const animalMotion=(()=>{
   const idle=p.mode==='rest',whistled=p.mode==='called'||p.mode==='come'
   const face=idle?p.aim:via?Math.atan2(via[1]-p.y,via[0]-p.x):Math.atan2(dy,dx)+p.weave
   const delta=turn(face-p.a)
-  const turnLimit=idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
+  const fleeing=p.mode==='flee'
+  const turnLimit=fleeing?8.15:idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
   const angular=Math.max(-turnLimit,Math.min(turnLimit,delta*(idle?3.6:7.8)))
-  const change=(idle?7.4:24)*dt
+  const change=(fleeing?62:idle?7.4:24)*dt
   p.yawRate+=Math.max(-change,Math.min(change,angular-p.yawRate))
   p.a=turn(p.a+p.yawRate*dt)
   const speed=idle||p.mode==='called'&&now<p.response?0:whistled?10.6+p.temper*1.2:p.mode==='browse'?p.amble:
    p.trot+(p.run-p.trot)*Math.min(1,Math.max(0,(left-1.4)/3.4))
   const brake=Math.sqrt(2*10*Math.max(0,left))
   const desired=Math.min(speed,brake,via&&!p.group?3.3:Infinity)*Math.max(0,1-Math.abs(delta)*.61)
-  p.pace+=Math.max(-14*dt,Math.min((9+p.temper*3)*dt,desired-p.pace))
+  p.pace+=Math.max(-14*dt,Math.min((fleeing?21:9+p.temper*3)*dt,desired-p.pace))
   const stride=Math.min(p.pace*dt,idle?dt*1.1:Math.max(0,left))
   let walked=0
   if(stride>.00001){
@@ -315,6 +327,7 @@ const herd=(()=>{
   while(usedCount)grid[used[--usedCount]]=0
   for(let i=0;i<count;i++){
    const p=animals[i]??(animals[i]=animal(i,kind))
+   if(p.down)continue
    const r=Math.sqrt(39+i*1.23)
    // Distribution is only used for arrival in a new area or a whistle.
    // It is never recomputed from a moving formation.

@@ -7,35 +7,21 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  LocalRig tile;
  auto animal=animals[t-27];Rig f=animal.rig;
  float d=root(sq(X-x)+sq(Y-y));
- if(d>88||k<.01f)return;
- bool afloat=f<=squid||f==seaTurtle||f==seal;
+ if(d>(bonds::extended?155:88)||k<.01f)return;
+ bool afloat=f<=seaTurtle||f==seal||f==axolotl||f==gator;
  bool fly=(f>=bee&&f<=dragonfly)||(f>=owl&&f<=bird);
  float ground=bonds::ground(x,y);
  if(!bonds::active&&modified(fl(x),fl(y)))return;
  float z=ground;
  float wave=sin1(phase*3),sway=sin1(phase*5);
- bool swimming=afloat&&shoreDistance(x,y)<0;
- if(swimming)z+=k*((f==octopus||f==squid||f==jelly?.135f:f==seaTurtle||f==seal?-.08f:.059f)+.092f*wave);
- else if(afloat&&f!=seal&&f!=seaTurtle)z+=.28f*k+.69f+.10f*wave;
+ bool swimming=afloat&&waterDepth(x,y)>0;
+ if(swimming)z+=diveLevel(x,y,k,phase);
  if(fly)z+=loft>=0?loft:1.44f+.29f*wave;
  if(f==frog)z+=.43f*mx(0,wave)*strideWeight;
  if(!visible({x,y,z+k*.3f},k*1.76f))return;
- // Broken arcs of foam stay at the surface as the animal bobs.
- if(!crowdLOD&&swimming&&d<28&&k>.36f){
-  space({x,y,ground+.025f},a,k,d);
-  float width=(f==ray||f==octopus?.69f:.35f)+.05f*wave;
-  for(int j=-1;j<=1;j+=2)for(int i=0;i<10;i++){
-   float u=i*.255f+.1f*wave,v=u+.258f;
-   if(i==6||i==8)continue;
-   V p=pos(.88f*cos1(u),j*width*sin1(u),0);
-   V q=pos(.88f*cos1(v),j*width*sin1(v),0);
-   V r=pos(.94f*cos1(v),j*(width+.027f)*sin1(v),0);
-   face(p,q,r,pack(rgb(0x98e4de)));
-  }
- }
  bonds::Capture capture(seed,t,x,y,k,a);if(capture.skip)return;
  if(!bonds::active&&d<36&&visible({x,y,z+k*.34f},k*.45f))logbook[t/32]|=1u<<(t%32);
- if(!bonds::active)k*=sm(88,51,d);
+ if(!bonds::active&&!bonds::extended)k*=sm(88,51,d);
  space({x,y,z},a,k,d);
  V c=rgb(animal.color),m=rgb(animal.accent),ink=rgb(0x121729),milk=rgb(0xfaf5df);
  int sides=d>16?5:8;

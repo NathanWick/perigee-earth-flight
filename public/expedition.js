@@ -26,10 +26,11 @@ function walkInput(){
  const k=keys
  return {forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
- lift:s.wings?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyX||k.ControlLeft||k.ControlRight||k.downWing)):0,
+ lift:s.wings||s.swim?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyX||k.ControlLeft||k.ControlRight||k.downWing)):0,
  boost:k.ShiftLeft||k.ShiftRight||k.dash}
 }
 function wings(){
+ if(s.swim){if(s.dive>0)return notify('Surface before taking off');s.swim=false;s.feet=undefined;s.dive=0}
  if(!s.walk||s.trip||s.body!==0||s.climb){notify('Start personal flight on Earth, off the ship and giants');return}
  if(panel)openPanel('')
  if(s.wings&&!s.gliding){
@@ -45,6 +46,8 @@ function wings(){
 }
 let jumpActor,lastJump=-Infinity
 function leap(){
+ if(s.swim)return
+ if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
  const t=performance.now()
  if(s.body===0&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
@@ -54,7 +57,8 @@ function leap(){
 const shipHover=handlers.Digit0
 handlers.Digit0=()=>s.walk?wings():shipHover()
 function pointInView(p,e,n,z){
- const v=toBasis(p.basis,[e,n,z])
+ const d=p.shoulder
+ const v=toBasis(p.basis,d?[e-d[0],n-d[1],z-d[2]]:[e,n,z])
  if(v[2]<.1)return null
  const k=H/p.fov/v[2]
  return [W*.5+k*v[0],H*.5-k*v[1],k]
@@ -321,7 +325,7 @@ function expeditionHUD(){
   const range=peak>=1000?(peak/1000).toFixed(2)+' km':Math.round(peak)+' m'
   const marker=peak<northSummit.radius?northSummit.name:peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
   const area=alpine.region(s)
-  const place=park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green')
+  const place=park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green · Gilbert')
   $('summit').textContent=(place?place+'  ·  ':'')+(s.wings?Math.round(s.jump)+' m above ground':Math.round(alpine.height(s))+' m elevation')+(!place&&marker?'  ·  '+marker:'')
  }
  $('exit').hidden=!s.landed
@@ -330,10 +334,13 @@ function expeditionHUD(){
  $('jumpTo').hidden=!room||!peers.size
  document.body.classList.toggle('withCrew',!$('jumpTo').hidden)
  $('planetName').textContent=titleOf(s.body)
- $('zone').textContent=travel?'Transit':foot?s.wings?s.gliding?'Landing':'Personal flight':'On foot':s.landed?'Parked':s.launch?'Ascent':s.coast?'Orbit':s.free?'Ballistic':s.h>100000?'Space':s.auto?'Approach':s.v<.1?'Hover':'Flying'
+ $('zone').textContent=travel?'Transit':foot?s.swim?s.dive>.05?'Diving':s.dive<-.5?'Wading':'Swimming':s.wings?s.gliding?'Landing':'Personal flight':'On foot':s.landed?'Parked':s.launch?'Ascent':s.coast?'Orbit':s.free?'Ballistic':s.h>100000?'Space':s.auto?'Approach':s.v<.1?'Hover':'Flying'
  const airborne=!!(foot&&s.wings)
  $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
- if($('wingDown').hidden===airborne){
+ if(s.swim){
+  $('summit').textContent=(s.dive>0?s.dive.toFixed(1)+' m deep':'Surface')+'  ·  '+(pad.using?pad.legend('A rise · B dive'):mobileDisplay?'Up · Down':'Space rise · X dive')
+  $('wingDown').hidden=false;$('jump').textContent='Up';$('jumpTip').textContent='Rise · X dive'
+ }else if($('wingDown').hidden===airborne){
   $('wingDown').hidden=!airborne
   $('jump').textContent=airborne?'Up':'Jump'
   $('flightTip').textContent=airborne?'Land':'Fly'

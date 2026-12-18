@@ -82,6 +82,12 @@ API(prepareRows) void prepareRows(int first,int last){
   height+=bed+sm(300,1300,d)*6*noise(x*.036f,y*.036f);
   float summit=root(x*x+sq(y-1550));
   height=mix(652-.002f*sq(summit),height,sm(17,83,summit));
+  // Soft limit the high frequency contribution, not the low-frequency
+  // peak shape. Preserve the survey summit and the village's level pad.
+  if(height>310&&summit>100){
+   float band=mx(0,ab(patch-.6f)-.37f);
+   height-=sm(310,530,height)*mn(17,band*42)*sm(100,240,summit);
+  }
   relief[((j+1024)&mask)*DIM+((i+1024)&mask)]=mix(height,215+72*a*b+90*(a+b+1),rim);
  }
 }
@@ -123,8 +129,8 @@ float islet(float u,float v,bool basin){
 API(enableCoast) void enableCoast(){coastReady=true;}
 float land(float x,float y){
  if(!coastReady)return 1;
- float u=.533611111f+x/(TAU*6371000*.666480425f);
- float v=.2322f-y/(PI*6371000);
+ float u=.189593889f+x/(TAU*6371000*.835711526f);
+ float v=.314944444f-y/(PI*6371000);
  u-=fl(u);v=sat(v);
  float a=4*(u-148.f/360),b=3*(v-.1f);
  bool local=a>.001f&&a<.999f&&b>.001f&&b<.999f;
@@ -139,17 +145,47 @@ float land(float x,float y){
  return sm(80,181,value);
 }
 API(soilAt) float soilAt(float x,float y){return land(x,y);}
+#include "district.h"
 #include "biomes.h"
+#include "hollows.h"
 float baseTerrain(float x,float y){
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
  float surface=sample(x,y)+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
  surface*=sm(72,130,mx(ab(x),ab(y)));
  surface=wildGround(habitat(x,y),surface);
+ float city=district::weight(x,y);
+ if(city>0)surface=mix(surface,district::height(x,y),city);
+ if(district::ready&&soil>.2f){
+  float r=district::channel(x,y);
+  if(r<12)surface-=sm(12,-3,r)*1.8f;
+ }
+ if(soil>.92f)surface=hollows::carve(x,y,surface);
  return soil==1?surface:mix(.12f*sin1(x*.48f+y*.74f)+.052f*cos1(x*.8f-y*1.42f),surface,soil);
 }
 #include "sculpt.h"
 #include "blocks.h"
+// The survey and flight floor keep reporting the waterline. Derive a
+// separate bathymetric profile from the very same shoreline and channels.
+float bankMeter(float x,float y,float soil){
+ return soil<.12f?(soil-.046f)*2200:shoreDistance(x,y);
+}
+float basinDepth(float x,float y,float edge,bool sea){
+ if(edge>=0)return 0;
+ bool broad=sea||habitat(x,y).kind==9;
+ float floor=broad?11.7f:3.35f;
+ return mn(-edge*(broad?.245f:.42f),floor*(.78f+.34f*noise(.041f*x,.041f*y))+.41f*noise(.27f*x,.27f*y));
+}
+API(waterDepth) float waterDepth(float x,float y){
+ float soil=land(x,y);
+ if(modified(fl(x),fl(y)))return 0;
+ return basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+}
+API(diveLevel) float diveLevel(float x,float y,float k,float phase){
+ float depth=waterDepth(x,y);
+ // Separate cruising depths, always clear of the seabed.
+ return -mn(depth*.72f,.68f+k*.64f+depth*(.28f+.13f*sin1(phase*.52f)));
+}
 #include "village.h"
 #include "sanctuary.h"
 constexpr int CAP=1000000,PIX=1600*1000;
@@ -180,7 +216,10 @@ V light(V color,float k){
 }
 V projectRay(V d){return {dot(d,right),dot(d,up),dot(d,front)};}
 V cameraTail;
-V toCam(V v){return projectRay((v-eye)-cameraTail);}
+float chartEast=1;
+API(chartScale) void chartScale(float x){chartEast=x;}
+V geographic(V d){d.x*=chartEast;return d;}
+V toCam(V v){return projectRay(geographic((v-eye)-cameraTail));}
 // Build small parts in metres relative to the local camera tile. At the
 // opposite side of Earth a float world coordinate can be two metres wide.
 V modelTile,modelTail;
@@ -189,7 +228,7 @@ struct LocalRig {
  LocalRig(){modelTile={X,Y,0};}
  ~LocalRig(){modelTile=oldTile;}
 };
-V modelCam(V v){return projectRay((v-(eye-modelTile))+(modelTail-cameraTail));}
+V modelCam(V v){return projectRay(geographic((v-(eye-modelTile))+(modelTail-cameraTail)));}
 float guard=0;
 bool quick=false,compact=false;
 bool visible(V p,float r){
@@ -283,6 +322,11 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
 
  float gx=(sample(x+4,y)-sample(x-4,y))*.125f,gy=(sample(x,y+4)-sample(x,y-4))*.125f;
  Habitat b0=habitat(x,y);
+ float city=district::weight(x,y);
+ if(city>0){
+  gx=(district::height(x+24,y)-district::height(x-24,y))/48;
+  gy=(district::height(x,y+24)-district::height(x,y-24))/48;
+ }
  if(b0.w||sculpt::nearby(x,y)){
   gx=(terrainZ(x+.6f,y)-terrainZ(x-.6f,y))/1.2f;
   gy=(terrainZ(x,y+.6f)-terrainZ(x,y-.6f))/1.2f;
@@ -305,12 +349,21 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   color=mix(color,wildTint(b0,z,a,b,1-n.z),b0.w*blend);
  }
  color=mix(color,mix(rgb(0xc1d8f1),rgb(0xfaffff),a),winterCover(x,y)*sm(.5f,.84f,n.z));
+ auto network=district::at(x,y);
+ if(city>0){
+  V desert=mix(rgb(0xa87354),rgb(0xe6bf91),.34f+.34f*b+.24f*a);
+  desert=mix(desert,rgb(0x805446),sm(.03f,.19f,1-n.z)*.72f+sm(50,500,z)*.22f);
+  color=mix(color,desert,city);
+ }
+ if(network.road<1)color=mix(color,rgb(0x48525b),sm(.85f,-.85f,network.road));
+ if(network.water<15)color=mix(color,rgb(0x769455),sm(15,3,network.water));
  float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,b0.w);
+ ao=mix(ao,.86f,city);
  float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
  V diffuse=color*V{.71f,.57f,.38f}*((.3f+.7f*ao)*exposure);
  color=light(color,0)*exposure;
- if(b0.w&&stream(b0)<1){
-  float r=stream(b0);
+ if((b0.w&&stream(b0)<1)||network.water<1){
+  float r=mn(stream(b0),network.water);
   V water=mix(rgb(b0.kind==4?0x16487a:0x006984),rgb(0x49dace),sat(.67f+sm(-18,0,r)*.53f-.62f*b-.3f*a));
   float spec=fineWater*sin1(2.4f*y+.47f*x+6*a+T*2.4f)*sin1(.93f*y+2*b+T);
   water=mix(water,rgb(0xcafff6),.72f*sm(.68f,1,spec)+.23f*sm(-3,0,r));
@@ -320,7 +373,7 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   float glint=fineWater*sat(dot(mirrored,grove::star));
   for(int j=0;j<6;j++)glint*=glint;
   water=water+mix(V{217,221,192},V{330,149,45},grove::dusk)*(glint*sm(-.016f,.036f,grove::star.z)*(1-wet));
-  float ratio=b0.w*sm(.4f,-.45f,r);
+  float ratio=(network.water<1?1:b0.w)*sm(.4f,-.45f,r);
   color=mix(color,water,ratio);diffuse=diffuse*(1-ratio);
  }
  if(soil<1){
@@ -347,7 +400,7 @@ namespace approach {
    V lit=sample.base+sample.diffuse*sat(dot(sample.normal,lamp));
    // The close renderer blends in its 4 m rock/snow texture on
    // unzoned slopes. Retain the same summit footprint in the flight map.
-   if(spacing==16){
+   if(spacing==16&&district::weight(x,y)<.01f){
     float zone=mx(ab(x),ab(y));
     float wild=mx(sm(1840,2290,ab(x-7200)),sm(1830,2210,ab(y)));
     float rock=sm(210,455,z)*.88f*mx(1-sm(1220,1800,zone),mn(wild,sm(5400,5950,zone)));
@@ -357,11 +410,24 @@ namespace approach {
    int k=i+j*128;
    heights[k]=int(mx(0,mn(65535,fl((z+2048)*8+.5f))));
    colors[k]=pack(lit);
+   if(spacing>=64){
+    float water=district::channel(x,y);
+    colors[k]=(colors[k]&0xffffffu)|(U(255*sm(68,-48,water))<<24);
+   }
   }
   params[131]=old;
  }
 }
 void groundFace(Grid a,Grid b,Grid c){
+ // Keep the two open mouths free of vertical triangles where the
+ // exterior lattice crosses from the ramp to the top of the arch.
+ if(ab(a.local.z-b.local.z)+ab(a.local.z-c.local.z)>6){
+  auto p=hollows::site(a.local.x,a.local.y);
+  if(hollows::zone(p)&&(ab(p.y)<12||ab(p.y-hollows::length)<12)&&hollows::gap(p)<2){
+   float l=mn(a.local.y,mn(b.local.y,c.local.y)),r=mx(a.local.y,mx(b.local.y,c.local.y)),o=a.local.y-p.y;
+   if(l<o&&r>=o||l<=o+hollows::length&&r>o+hollows::length)return;
+  }
+ }
  V n=norm(cross(b.local-a.local,c.local-a.local));
  if(n.z<0)n=n*(-1);
  // Vertex normals and the baked slope map carry the distant lighting.
@@ -372,13 +438,13 @@ void groundFace(Grid a,Grid b,Grid c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev;float z,until,canopy,season;Surface material;};
+struct Sample {int x,y;U rev;float z,until,canopy,season,depth;Surface material;};
 Sample samples[11][76][76];
 Sample& fetch(int level,int i,int j,float step,bool paint){
  Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
  float x=i*step,y=j*step;
  if(v.rev!=revision||v.x!=i||v.y!=j){
-  v.x=i;v.y=j;v.rev=revision;v.z=terrainZ(x,y);v.until=-1;
+  v.x=i;v.y=j;v.rev=revision;v.z=terrainZ(x,y);v.until=-1;v.depth=level<5?waterDepth(x,y):0;
  }
  if(paint){
   float canopy=sm(100,490,root(sq(x-X)+sq(y-Y)));
@@ -408,19 +474,25 @@ void terrain(){
    float dist=mx(ab(x-X),ab(y-Y))/step;
    float factor=mx(collapse,sm(N-12,N-2,dist));
    x-=(i&1)*step*factor;y-=(j&1)*step*factor;
-   float d=root(sq(x-X)+sq(y-Y));
+   float d=root(sq((x-X)*chartEast)+sq(y-Y));
    int ix=int(cx/step)+i,iy=int(cy/step)+j;
-   bool paint=params[145]==1||front.x*(x-X)+front.y*(y-Y)>-step*9-ab(front.z)*(ab(Z)+1800);
+   bool paint=params[145]==1||front.x*(x-X)*chartEast+front.y*(y-Y)>-step*9-ab(front.z)*(ab(Z)+1800);
    if(paint&&params[145]!=1&&ab(right.z)<.01f){
-    float along=front.x*(x-X)+front.y*(y-Y)+ab(front.z)*(ab(Z)+1800);
-    float side=ab(right.x*(x-X)+right.y*(y-Y));
+    float along=front.x*(x-X)*chartEast+front.y*(y-Y)+ab(front.z)*(ab(Z)+1800);
+    float side=ab(right.x*(x-X)*chartEast+right.y*(y-Y));
     paint=side<aspect*along+step*18+ab(right.z)*(ab(Z)+1800);
    }
    auto &sample0=fetch(level,ix,iy,step,paint);
-   float z=sample0.z;V color=paint?sample0.material.lit():haze;
+   float z=sample0.z,bed=sample0.depth;V color=paint?sample0.material.lit():haze;
    if(factor>0&&((i|j)&1)){
     auto &anchor=fetch(level,ix-(i&1),iy-(j&1),step,paint);
-    z=mix(z,anchor.z,factor);if(paint)color=mix(color,anchor.material.lit(),factor);
+    z=mix(z,anchor.z,factor);bed=mix(bed,anchor.depth,factor);if(paint)color=mix(color,anchor.material.lit(),factor);
+   }
+   if(bed>0&&d<56&&h<58){
+    float f=sm(56,35,d)*sm(58,23,h);
+    z-=bed*f;
+    V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(bed*.086f+.33f*noise(x*.122f,y*.122f)));
+    color=mix(color,sand,f*sm(0,.24f,bed));
    }
    V a={x,y,z-d*d/12742000};
    auto &p=grid[j+N][i+N];
@@ -449,10 +521,17 @@ bool smallProp(V p,float radius){
  return guard>0&&quick&&!shadowPass&&!crowdLOD&&
         dot(eye-p,eye-p)>sq(radius*fov*.155f);
 }
+float rollBody=0,foldBody=0;
 void space(V p,float heading,float k,float d){
  float a=cos1(heading),b=sin1(heading);
  axisX={k*a,k*b,0};axisY={-k*b,k*a,0};axisZ={0,0,k};
- origin=p-modelTile;fade=fog(d);detail=sm(74,12,d);
+ origin=p-modelTile;fade=fog(d);
+ if(rollBody!=0){
+  V side=axisY,top=axisZ;
+  axisY=side*cos1(rollBody)+top*sin1(rollBody);
+  axisZ=top*cos1(rollBody)-side*sin1(rollBody);
+  origin=origin+(top-axisZ)*.62f;
+ }detail=sm(74,12,d);
 }
 V pos(float a,float b,float z){return origin+axisX*a+axisY*b+axisZ*z;}
 U tint(V col,float l){return pack(mix(light(col,l),haze,fade));}
@@ -502,6 +581,7 @@ float supportAt(float x,float y,float z,float reach){
 }
 bool hallPass=false;
 void contact(float x,float y,float w,float len,float d,float z,V col){
+ if(foldBody>0)return;
  if(hallPass||shadowPass||d>92||h>45)return;
  x-=modelTile.x;y-=modelTile.y;
  V c={x,y,z+.034f};
@@ -516,6 +596,23 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
 }
 namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 #include "bonds.h"
+// Bake a small rig-aligned material coordinate into the dynamic colour
+// stream. RGB retains 6 bits per component. No new draw or texture atlas.
+void coat(int start,int type,float x,float y,float z,float yaw,float size){
+ if(!gpu||size<=.025f||sq(x-X)+sq(y-Y)>sq(31))return;
+ U category=(type>=27&&type<=58||type==12||type==24)?1:
+  type>=59&&type<=97?2:(type>=10&&type<=11||type>=21&&type<=23||type>=123&&type<=132)?3:0;
+ float a=cos1(yaw),b=sin1(yaw);
+ V anchor=toCam({x,y,z}),dir=projectRay({a,b,0}),side=projectRay({-b,a,.0f}),top=projectRay({0,0,1});
+ float scale=1.f/size;
+ for(int i=start;i<count;i++){
+  auto &p=verts[i];V delta=p.p-anchor;
+  float l=dot(delta,dir)*scale,s=dot(delta,side)*scale,h=dot(delta,top)*scale;
+  U u=U(mx(0,mn(63,32+l*15+s*3))),v=U(mx(0,mn(31,(category==1?16:7)+h*10+s*6)));
+  U bits=u+64*v+2048*category;
+  p.c=(p.c&0xfcfcfc)|((bits&3)<<0)|((bits&12)<<6)|((bits&48)<<12)|((80+(bits>>6))<<24);
+ }
+}
 #include "winter.h"
 #include "christmas.h"
 #include "storms.h"
@@ -534,7 +631,11 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  if(!shadowPass&&(d<610||(compact&&z>42)))z=groundAt(x,y);
  if(shadowPass)d=15;
  Habitat b=habitat(x,y);
- if(b.kind&&b.kind!=4&&b.w>rand1(id+72)){canopy(b.kind,x,y,z,ht,d,id);return;}
+ if(ht>4&&b.kind&&b.kind!=4&&b.w>rand1(id+72)){canopy(b.kind,x,y,z,ht,d,id);return;}
+ // Interleave wide deciduous crowns and slender birch stands outside town.
+ if(ht<4||((id%11)<4&&sq(x)+sq(y)>sq(100)&&z<365&&forest(x,y)>.32f)){
+  canopy(10+int((id>>7)%6),x,y,z,ht,d,id);return;
+ }
  winter::ornaments(x,y,z,ht,id,d);
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
@@ -629,6 +730,10 @@ bool firAt(int i,int j,Fir &p){
  Cell &entry=cells[(i&255)+((j&255)<<8)];
  if(!entry.state||entry.i!=i||entry.j!=j){
   entry.i=i;entry.j=j;entry.rev=0;entry.state=placeFir(i,j,entry.tree)?2:1;
+  if(entry.state==2&&district::ready){
+   float x=entry.tree.x,y=entry.tree.y;auto line=district::at(x,y);
+   if(line.road<1||line.water<0||district::weight(x,y)>.55f&&rand1(seed(i,j))>.036f)entry.state=1;
+  }
  }
  p=entry.tree;return entry.state==2;
 }
@@ -749,7 +854,25 @@ void flora(){
   float k=sm(.04f,.25f,land(x,y))*sm(36,14,h)*sm(78,46,d)*(.25f+1.3f*sq(rand1(id+3)));
   if(k<.005f)continue;
   space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
-  oval(origin,{1,.74f,.61f},mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),5);
+  if((id%7)<3&&z<325&&waterDepth(x,y)==0){
+   V green=mix(rgb(0x235834),rgb(0x89903f),rand1(id+6));
+   if(id%7==2){
+    for(int j=0;j<12;j++){
+     float a=j*2.4f,l=.26f+.53f*rand1(id+j+11);
+     V p=pos(.13f*cos1(a),.13f*sin1(a),.05f),w=axisY*(.045f*cos1(a))-axisX*(.045f*sin1(a));
+     V q=pos(.42f*cos1(a),.42f*sin1(a),l);
+     surface(p-w,p+w,q,green*(.77f+.05f*j));
+     if(j%3==0)rod(q,q+axisZ*.13f,.026f*k,.009f*k,rgb(0xdaba73),3);
+    }
+   }else{
+    oval(pos(0,0,.34f),{.58f,.53f,.55f},green,5);
+    for(int j=0;j<4;j++){
+     V tip=pos(.53f*cos1(j*2.4f),.46f*sin1(j*2.4f),.41f+.2f*rand1(id+j+95));
+     oval(tip,{.38f,.39f,.32f},green*(.73f+.14f*j),4);
+     if(d<17&&id%7)oval(tip+axisZ*.31f,{.057f,.061f,.052f},rgb(0xe84638),4);
+    }
+   }
+  }else oval(origin,{1,.74f,.61f},mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),5);
  }
 }
 // Each quadruped is posed in a local anatomical frame. Bend knees and hocks
@@ -781,11 +904,11 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  if(record.skip)return;
  bool silver=type==26,stag=type==1||silver,deer=type<2||silver,bison=type==2,fox=type==3,wolf=type==4,bear=type==5,hare=type==6,horse=type==7,sheep=type==8,boar=type==9;
  if(!bonds::active&&d<43&&visible({x,y,z+k*.75f},.1f))seen|=1<<type;
- float growth=sm(154,100,d)*sm(210,100,h);
+ float growth=(bonds::extended?1:sm(154,100,d))*sm(210,100,h);
  k*=growth;if(k<.002f)return;
  constexpr U coat[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,0x998171,0x92512c,0xe1dbc0,0x674335};
  V fur=rgb(silver?0xdce6f5:coat[type]),cream=rgb(0xf5dfb4),black=rgb(0x231b1a),dark=fur*.55f;
- bool trained=(type==0||type==1)&&gaitModel::active&&d<42;
+ bool trained=!foldBody&&(type==0||type==1)&&gaitModel::active&&d<42;
  gaitModel::Motion *walk=nullptr;
  if(trained){
   U key=encounter::identity(id);
@@ -825,6 +948,14 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   V knee=pos((hip-.071f)*i+step.reach*.45f-i*step.lift*.4f,j*.136f,back*.45f+.42f*step.lift);
   if(walk)knee=pos(hip*i+cycle.x*gait*.5f-i*mix(.071f,cycle.z-cycle.x*.5f,gait),j*.136f,back*.48f+cycle.y*gait*.6f);
   V shoulder=pos(hip*i,j*.116f,back);
+  if(foldBody>0){
+   // Constrain each limb to its sagittal plane. The opposing hinges
+   // have constant bone lengths and stop short of straight or fully folded.
+   float a=i*(.12f+foldBody*(.44f+.065f*j)),b=-i*(.15f+foldBody*(.85f+.085f*j));
+   float l=back*.49f;
+   knee=shoulder+axisX*(l*sin1(a))-axisZ*(l*cos1(a));
+   heel=knee+axisX*(l*sin1(b))-axisZ*(l*cos1(b));
+  }
   rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
   rod(knee,heel,k*thick,k*thick*.67f,dark,4);
   oval(heel,{.071f,.05f,.047f},black,5);
@@ -845,7 +976,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float browse=bonds::active?sat(bonds::active[11]):feeding;
  float glance=bonds::active?mx(-.25f,mn(.25f,bonds::active[12])):headTurn;
  {
-  auto look=encounter::gaze(x,y,heading,id);
+  auto look=encounter::gaze(x,y,heading,id);if(foldBody)look.angle=0;
   encounter::Neck neckPose(len*.73f,look.angle);
   browse*=1-.78f*look.weight;glance*=1-.91f*look.weight;
   float graze=(deer||horse)&&!silver?.87f*browse:0;
@@ -899,7 +1030,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
 }
 void dolphin(float x,float y,float a,float t,U id){
  float d=root(sq(x-X)+sq(y-Y)),k=sm(154,93,d)*sm(210,100,h);
- V p={x,y,bonds::active?bonds::ground(x,y)+.73f+.17f*sin1(t*2):elevation(x,y)+.075f+.38f*sin1(t*2)};
+ V p={x,y,bonds::ground(x,y)+diveLevel(x,y,1,t)};
  if(k<.01f||!visible(p,2))return;
  bonds::Capture record(id,12,x,y,k,a);if(record.skip)return;
  LocalRig tile;space(p,a,k,d);p=origin;
@@ -1271,6 +1402,8 @@ void raster(int start,int end){
        paint=paint*V{1-.59f*d,1-.49f*d,1-.32f*d};
       }
      }
+     if((ink>>24)>=10&&(ink>>24)<=50&&v>=blockEnd&&depth[k]>0)
+      paint=mix(unpack(image[k]),paint,sm(4,49,ink>>24));
      depth[k]=z;
      image[k]=(ink>>24)==64&&illumination?pack(paint)&0xffffff:pack(paint);
     }
@@ -1278,6 +1411,7 @@ void raster(int start,int end){
   }
  }
 }
+#include "underground.h"
 #include "surface.h"
 #include "software.h"
 float key[22],cachedPose[13];
@@ -1289,7 +1423,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
  bool stream=hardware==2&&params[128]&&params[16]!=2&&params[2]<210;
  compact=(stream||(!gpu&&params[128]))&&params[144]!=1;
- quick=compact&&(params[144]==2||params[129]>55||!gpu);
+ quick=compact&&(params[144]==2||!gpu);
  X=params[0];Y=params[1];h=params[2];T=params[3];wet=params[4];cloud=params[5];
  cloudfield::origin();
  Z=(params[20]?params[21]:elevation(X,Y))+h;
@@ -1377,13 +1511,14 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
 }
 // The regular and instrumented paths execute these exact same passes.
 // The profiler brackets individual calls without introducing clock imports.
+#include "water.h"
 API(visualPass) int visualPass(int id){
  switch(id){
   case 0: if(h<210)bonds::draw();afterPets=count;break;
   case 1: if(h<210)fauna();break;
   case 2: if(params[247])outposts::render();explorers();break;
   case 3: if(params[252]||params[253])summits::draw();break;
-  case 4: rubble();seismic::render();break;
+  case 4: hollows::draw();rubble();seismic::render();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){
@@ -1392,11 +1527,13 @@ API(visualPass) int visualPass(int id){
    }
    winter::flurry();break;
   case 8: if(params[170]){grove::action();grove::fires();}break;
-  case 9: if(params[170]&&count<CAP-6000)grove::hands();break;
+  case 9: tide::draw();if(params[170]&&count<CAP-6000)grove::hands();break;
  }
  return count;
 }
 API(rasterPass) void rasterPass(int a,int b){if(!gpu&&b>a)raster(a,b);}
+float submerged;
+API(waterEye) void waterEye(float depth){submerged=depth;}
 API(finishFrame) int finishFrame(){
  if(!gpu){
   // Apply local lighting after the cached and moving depth layers agree.
@@ -1414,6 +1551,22 @@ API(finishFrame) int finishFrame(){
      }
     }
     image[k]=pack(unpack(image[k])*(tint+V{.70f,.39f,.143f}*(mn(1.85f,strength)*(1-.72f*tint.x))));
+   }
+  }
+  if(submerged>0){
+   float light=(.26f+.74f*grove::daylight)/(1+.049f*submerged);
+   float transition=sm(0,.4f,submerged);
+   // Depth buffer stores reciprocal metres. Use it directly so this
+   // fallback needs no ray march or second framebuffer.
+   for(int row=0;row<H;row++){
+    float u=front.z+up.z*((H*.5f-row)/fov);
+    V fog=mix(rgb(0x05263f),rgb(0x188897),sm(-.6f,.8f,u))*light;
+    for(int i=row*W;i<(row+1)*W;i++){
+     float d=depth[i];if(d>2.6f)continue;
+     V c=unpack(image[i]);
+     V atten={d/(d+.22f),d/(d+.068f),d/(d+.045f)};
+     image[i]=pack(mix(c,fog+(c*V{.78f,.99f,1}-fog)*atten,transition));
+    }
    }
   }
  }

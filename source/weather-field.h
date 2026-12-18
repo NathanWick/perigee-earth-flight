@@ -8,9 +8,9 @@ namespace cloudfield {
  API(weatherField) B* address(){return data;}
  API(weatherReady) void enableWeatherField(){ready=true;}
  void origin(){
-  east=X/.666480425f+12.1f*(period/360)-16*params[23];
-  north=Y+48.204f*(period/360)-5*params[23];
-  sec=1/mx(.12f,cos1(Y/radius+48.204f*(TAU/360)));
+  east=X/.835711526f-111.7462f*(period/360)-16*params[23];
+  north=Y+33.3100f*(period/360)-5*params[23];
+  sec=1/mx(.12f,cos1(Y/radius+33.3100f*(TAU/360)));
  }
  float macro(int offset,int width,float u,float v){
   float x=u*width-.5f,y=mn(254.999f,mx(0,v*256-.5f));

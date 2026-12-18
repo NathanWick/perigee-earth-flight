@@ -132,6 +132,24 @@ for(let k=0;k<3;k++){
  fly(s,6,{look:.4});frame(s.time)
  const now=alpine.local(s)
  assert(Math.hypot(now[0]-at[0],now[1]-at[1])>50)
+ const from=s.climb.a,side=s.climb.b
+ fly(s,.61,{forward:1,side:.65,vertical:.45});assert(Math.hypot(s.climb.a-from,s.climb.b-side)>4)
+ const tilt=s.tilt
+ fly(s,.05,{});assert.equal(tilt,s.tilt)
+ giants.interact('Space');fly(s,.16,{})
+ giants.interact('Space');fly(s,.16,{})
+ giants.interact('Space');giants.interact('Space')
+ assert.equal(s.climb.air.count,3)
+ let maxH=0
+ for(let tick=0;tick<1600&&s.climb?.air;tick++){
+  const p=s.climb.air
+  maxH=Math.max(p.z,maxH)
+  const dx=o.spine[96]-p.a,dy=o.spine[97]-p.b
+  s.yaw=Math.atan2(dx,dy)-o.yaw
+  fly(s,1/60,{forward:Math.min(1,Math.hypot(dx,dy)/16)})
+ }
+ console.log('Jump test',k,s.climb?.j,maxH)
+ assert(s.climb&&!s.climb.hand&&s.climb.j>23.6)
  assert(giants.interact('KeyE'));assert(!s.climb&&s.jump>400)
 }
 console.log('All three hand pickups, ascent, moving viewpoint and release passed')

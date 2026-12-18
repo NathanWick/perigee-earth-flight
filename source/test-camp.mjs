@@ -15,7 +15,7 @@ const run=()=>{
  function notify(t){notice=t}
  function menu(v){paused=v}
  `+code.replace('let m,config,nHull','let m=wasm,config=c,nHull')+`
- s=home();fieldcraft.attach(wasm,c);forge.attach(wasm)
+ campTimeShift=8*3600;s=home();fieldcraft.attach(wasm,c);forge.attach(wasm)
  function frame(dt=0){
   s.time+=dt
   const p=view(s),[x,y]=alpine.local(s)
@@ -66,7 +66,7 @@ for(let i=1;i<=5;i++){
    if(Math.abs(verts[j])>.001||verts[j+2]>3)continue
    const y=5.8+verts[j+1]*p.basis[1][1]+verts[j+2]*p.basis[2][1]
    const z=p.h+verts[j+1]*p.basis[1][2]+verts[j+2]*p.basis[2][2]+c[21]
-   if(Math.abs(z-1.08)<.036&&y<8&&y>7.65)depth=Math.max(depth,y-7.65)
+   if(Math.abs(z-wasm.cutHeight(-10,8))<.036&&y<8&&y>7.65)depth=Math.max(depth,y-7.65)
   }
   console.log('Notch '+i,depth)
   assert(depth>lastDepth+.012,'Trunk did not recede')
@@ -92,7 +92,7 @@ function reload(){
 }
 reload();game.at(-10,5.8)
 assert.equal(game.kit.logs,4)
-assert.equal(game.kit.target,null)
+assert(game.kit.target?.stump)
 game.at(0,0);key('V');frame(.02)
 assert.equal(game.kit.logs,1,game.notice)
 assert.equal(c[192],1)
@@ -115,7 +115,7 @@ console.log('Saved cuts, fire placement, rest, night light, extinguish, torch an
 reload();game.at(fx,fy-1.85);assert.equal(c[192],0)
 assert.equal(game.kit.logs,1);assert(c[180]>1)
 game.forge.world('room');game.at(-10,5.8);assert(game.kit.target)
-game.forge.world('');game.at(-10,5.8);assert.equal(game.kit.target,null)
+game.forge.world('');game.at(-10,5.8);assert(game.kit.target?.stump)
 console.log('World isolation and persistent inventory passed')
 
 // Seasonal pines by the manor share the same input and persistence.
@@ -129,3 +129,39 @@ assert.equal(game.kit.logs,4)
 reload();game.at(6.18,9.5);assert.equal(game.kit.logs,4)
 assert.notEqual(game.kit.target?.need,4)
 console.log('Seasonal fir, reach, wrong direction, hold X, log count and reload passed')
+game.at(-10,5.8)
+assert(game.kit.target?.stump)
+assert(cut())
+for(let i=0;i<40;i++)frame(1/60)
+assert.equal(game.kit.logs,5)
+reload();game.at(-10,5.8)
+assert(!game.kit.target?.stump)
+game.kit.reward(7)
+for(const name of ['axe','torches','spade','pick','sword'])game.$('make'+name).onclick()
+assert.equal(game.kit.logs,0)
+reload()
+assert.equal(game.kit.goods.torches,2)
+for(const name of ['axe','spade','pick','sword'])assert(game.kit.goods[name])
+console.log('One-time stump, workbench costs and tools after reload passed')
+game.at(0,0);game.kit.useCraft(7)
+assert.equal(game.kit.goods.torches,1,game.notice)
+reload();game.at(0,0);frame(.1)
+assert.equal(c[192],1)
+for(let x=64;x<280;x+=2){
+ if(!wasm.grassland(x,2))continue
+ game.at(x+.3,0);game.kit.useCraft(6)
+ if(game.notice==='Soil tilled')break
+}
+assert.equal(game.notice,'Soil tilled')
+game.at(-3516,0);draw()
+assert(wasm.oreCount()>0)
+const veins=new DataView(wasm.memory.buffer,wasm.oreList(),4096)
+let mined=false
+for(let j=0;j<wasm.oreCount();j++){
+ const x=veins.getInt32(16*j,true),y=veins.getInt32(16*j+4,true)
+ game.at(x+.5,y-.45);game.kit.useCraft(5)
+ if(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz===1){mined=true;break}
+}
+assert(mined)
+reload();assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,1)
+console.log('Placed torch, tilling grass, mined ore and saved goods passed')

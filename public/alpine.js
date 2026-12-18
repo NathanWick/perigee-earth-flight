@@ -1,6 +1,7 @@
 // One surface model feeds the CPU and GPU. The on-foot camera and all
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
+ let avatar
  let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
  let indoors=false,severe=false,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -150,8 +151,15 @@ const alpine=(()=>{
    uniform vec3 camera;
    out vec3 paint,point;
    out float receiveSun;
+   out vec3 pelage;
    void main(){
-    paint=color.rgb;receiveSun=color.a;
+    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);
+    if(pass==0&&color.a>.309&&color.a<.815){
+     ivec4 v=ivec4(color*255.+.5);
+     int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
+     pelage=vec3(float(bits&63)/15.,float((bits>>6)&31)*.1,float(1+(bits>>11)));
+     receiveSun=1.;
+    }
     point=pos;
     if(pass==1||pass==3){
      vec3 delta=prior*pos+translation;
@@ -180,17 +188,20 @@ const alpine=(()=>{
   attach(gl.FRAGMENT_SHADER,`
    in vec3 paint,point;
    in float receiveSun;
+   in vec3 pelage;
    uniform vec3 camera;
    uniform mat3 axes;
    uniform int terrain;
    uniform vec2 shadowOrigin,cutOrigin,fieldPhase;
    uniform float wet;
+   uniform vec2 immersion;
+   uniform vec3 solarRay;
    uniform vec2 sunSlope;
    uniform vec3 ambient;
    uniform vec3 held;
    uniform vec4 hearth[4];
    uniform int fireCount;
-   uniform highp sampler2D grass,rock,shadow,cuts,channels;
+   uniform highp sampler2D grass,rock,shadow,cuts,channels,district;
    out vec4 outColor;
    void main(){
     vec3 col=paint;
@@ -214,6 +225,10 @@ const alpine=(()=>{
      float zone=max(abs(world.x),abs(world.y));
      float wild=max(smoothstep(1840.,2290.,abs(world.x-7200.)),smoothstep(1830.,2210.,abs(world.y)));
      float zoneMix=max(1.-smoothstep(1220.,1800.,zone),min(wild,smoothstep(5400.,5950.,zone)));
+     vec2 city=(world.xy+vec2(90112.,40960.))/131072.;
+     vec2 margin=min(city,1.-city);
+     float urban=smoothstep(0.,5900.,min(margin.x,margin.y)*131072.)*smoothstep(6000.,10800.,max(abs(world.x-1800.)-1800.,abs(world.y)))*step(2.,float(textureSize(district,0).x));
+     zoneMix*=1.-urban;
      float rockWeight=smoothstep(210.,455.,world.z)*(.42+.46*smoothstep(8.,88.,dist))*zoneMix;
      col*=1.+smoothstep(85.,180.,world.z)*zoneMix*(1.-rockWeight)*.38*(dot(stone,vec3(.607))-.79);
      col=mix(col,mix(stone,haze,fog),rockWeight);
@@ -236,6 +251,12 @@ const alpine=(()=>{
      // Far triangles may span a whole stream. Recover its coverage
      // until the native animated water can resolve both banks.
      float width=max(length(dFdx(delta.xy)),length(dFdy(delta.xy)));
+     if(urban>0.&&dist>260.){
+      vec3 info=textureLod(district,city,log2(max(1.,width/128.))).rgb;
+      float w=urban*smoothstep(260.,1300.,dist);
+      col=mix(col,mix(vec3(.23,.25,.275),haze,fog),min(.58,info.b*2.)*w);
+      col=mix(col,mix(vec3(.055,.445,.58),haze,fog),min(1.,sqrt(info.g)*1.27)*w);
+     }
      vec2 chart=(world.xy+vec2(6148.))/vec2(16384.,12288.);
      if(dist>300.&&all(greaterThan(chart,vec2(.0)))&&all(lessThan(chart,vec2(1.)))){
       float water=textureLod(channels,chart,log2(max(1.,width/8.))).r;
@@ -285,12 +306,73 @@ const alpine=(()=>{
       col=min(col,vec3(.76))+.24*shoulder/(.24+shoulder);
      }
     }
-    outColor=vec4(col,1.);
+    if(pelage.z>.5){
+     // Fur follows the spine, feather barbs lean, scales interlock.
+     vec2 uv=pelage.xy;
+     float family=floor(pelage.z+.5);
+     float fade=1.-smoothstep(6.,30.,point.z);
+     vec2 q=uv*vec2(19.,29.);
+     q.x+=.5*mod(floor(q.y),2.);
+     vec2 cell=fract(q)-.5;
+     float grains=texture(grass,uv*vec2(.32,1.28)).g-.46;
+     float coat=.095*sin(12.*uv.x+2.7*cos(8.*uv.y))+.55*grains;
+     if(family==1.)coat+=.069*sin(192.*uv.y+5.*sin(22.*uv.x)+grains*4.);
+     else if(family==4.)coat+=.113*sin(91.*uv.x+63.*uv.y+3.6*abs(sin(17.*uv.y)));
+     else {
+      float rim=smoothstep(.31,.49,length(cell));
+      coat+=.105-.19*rim+.12*cell.y;
+      if(family==2.)col+=vec3(.015,.061,.071)*max(0.,1.-2.*length(cell))*fade;
+     }
+     col*=1.+clamp(coat,-.34,.31)*fade;
+    }
+    float opacity=1.;
+    bool sea=receiveSun>.036&&receiveSun<.201&&terrain==0;
+    if(sea||immersion.x>0.){
+     vec3 path=axes*point;
+     float d=length(path);
+     vec3 ray=path/max(.01,d);
+     vec2 uv=fieldPhase+path.xy;
+     float t=immersion.y;
+     float below=immersion.x;
+     if(sea){
+      vec2 drift=texture(grass,uv/28.+vec2(t*.008,-t*.012)).rg-.47;
+      uv+=drift*.78+vec2(.45*sin(.92*uv.y+t),.39*cos(.52*uv.x-.86*t));
+      // Ripple normals, angle-dependent sky reflection and sun glitter.
+      vec2 ripples=vec2(sin(dot(uv,vec2(3.,4.))+2.9*t)+.54*sin(11.*uv.y+4.*t),
+       sin(dot(uv,vec2(-2.,6.))-4.*t)+.61*cos(9.*uv.x-5.*t));
+      vec3 normal=normalize(vec3(ripples*(.053+.05*wet),1.));
+      vec3 r=reflect(ray,normal);
+      float spec=pow(max(0.,dot(r,solarRay)),164.);
+      float grazing=pow(1.-min(1.,abs(dot(normal,ray))),4.);
+      float foam=smoothstep(.51,.94,paint.r);
+      float froth=smoothstep(.19,.55,paint.r+.11*ripples.x+drift.g*.71)*(1.-smoothstep(9.,25.,d));
+      col=mix(col,ambient*vec3(.84,1.,.98),froth*.7);
+      col+=ambient*(.039*ripples.y+.061*grazing+foam*.063*ripples.x);
+      col+=vec3(1.,.88,.7)*spec*1.25*smoothstep(.01,.24,solarRay.z)*(1.-wet);
+      if(below>0.)col=mix(col,vec3(.6,.93,.96)*ambient,smoothstep(.40,.96,ray.z)*.83);
+      opacity=clamp((receiveSun*255.-10.)/40.+grazing*.43+foam*.2,.27,1.);
+      opacity=mix(opacity,1.,smoothstep(0.,.56,below));
+     }
+     if(below>0.){
+      vec2 p=uv+path.z*vec2(.28,.18);
+      vec2 h=p+vec2(.29*sin(2.24*p.y+t),.35*cos(1.68*p.x-.85*t));
+      float c=sin(3.2*h.x+t)+cos(3.69*h.y-.68*t)+sin(2.44*(h.x+h.y)+.84*t);
+      float caustic=(1.-smoothstep(.025,.37,abs(c)))*(.48+.52*sin(1.47*p.x+.66*t))*(1.-smoothstep(9.,21.,d));
+      vec3 atten=exp(-vec3(.145,.047,.033)*d);
+      vec3 blue=mix(vec3(.013,.16,.26),vec3(.085,.53,.6),smoothstep(-.62,.85,ray.z));
+      float shafts=pow(.5+.5*sin(17.*ray.x+13.*ray.y+.54*t+sin(21.*ray.y+t)),4.);
+      blue*=ambient*(.98+.26*shafts)*exp(-.052*below);
+      vec3 lit=col*(vec3(.84,.98,1.)+caustic*.38)*(1.-.31*smoothstep(0.,13.,below));
+      col=mix(col,mix(blue,lit,atten),smoothstep(0.,.4,below)*smoothstep(.19,.78,d));
+     }
+    }
+    outColor=vec4(col,opacity);
    }`)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
+  const immersion=loc('immersion'),solarRay=loc('solarRay')
   const terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet')
   const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -401,8 +483,10 @@ const alpine=(()=>{
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
+    if(m.waveVertices()){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
     if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0)
     else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
+    if(m.waveVertices())gl.disable(gl.BLEND)
    }
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   }
@@ -423,6 +507,7 @@ const alpine=(()=>{
   gl.generateMipmap(gl.TEXTURE_2D)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.uniform1i(loc('channels'),4)
+  if(typeof earthChart!=='undefined'){earthChart.upload(gl,5);gl.uniform1i(loc('district'),5)}
   const depths=texture(2,'shadow',512,m.shadows(),true)
   const cut=texture(3,'cuts',512,m.maskData(),true),origin=loc('shadowOrigin')
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
@@ -470,6 +555,8 @@ const alpine=(()=>{
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
    gl.uniform1f(rain,p.weather[1])
+   gl.uniform2f(immersion,p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
+   gl.uniform3f(solarRay,config[171],config[172],config[173])
    const day=config[174]+.42*config[245],dusk=config[179]
    gl.uniform2f(slope,config[209],config[210])
    gl.uniform3f(ambient,.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk)
@@ -502,8 +589,10 @@ const alpine=(()=>{
    }
    valid=false;paint()
    gl.uniform1i(terrain,0)
+   if(m.waveVertices()){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
    else gl.drawArrays(gl.TRIANGLES,split,count-split)
+   if(m.waveVertices())gl.disable(gl.BLEND)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
@@ -638,7 +727,7 @@ const alpine=(()=>{
   if(typeof park!=='undefined')park.lights(x,y,config)
   companions.prepare(p,config,companionsNearby)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
-  if(p.walk&&p.body===0&&!s.scoped&&!s.climb&&!forge.enabled&&typeof fieldcraft!=='undefined'&&fieldcraft.snake)config[248]=6
+  if(p.walk&&!p.swim&&p.body===0&&!s.scoped&&!s.climb&&!forge.enabled&&typeof fieldcraft!=='undefined'&&fieldcraft.snake)config[248]=6
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
    const sample=typeof costScope!=='undefined'&&costScope.on,at=sample?performance.now():0
@@ -646,10 +735,41 @@ const alpine=(()=>{
    if(sample&&config[252])costScope.measure('Giant motion',performance.now()-at)
   }
   }
+  // The surface mesh is indexed in chart metres, unlike the globe.
+  // Render it at its real east-west scale in flight. Preserve local units
+  // at walking height for the block grid, contact and the avatar.
+  m.chartScale?.(p.walk?1:mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h)))
+  let renderX=x,renderY=y
+  if(m.playerPose){
+   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),10)
+   avatar.fill(0)
+   if(p.walk&&!p.mirror){
+    const third=s.third&&!s.scoped&&!forge.enabled
+    const [r,u,f]=p.basis
+    let t=0,dx=0,dy=0,dz=0
+    if(third){
+     const off=add(add(mul(f,-3.75),r,.64),u,.36)
+     for(let j=1;j<=24;j++){
+      const k=j/24,a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+k*off[2]
+      if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.footing(a,b,z)>z-.18||m.ceiling(a,b,z-.17)<z+.18)break
+      t=k
+     }
+     if(t>.24){
+      p.shoulder=[dx,dy,dz]=mul(off,t)
+      renderX=x+dx;renderY=y+dy
+      config[0]=renderX;config[1]=renderY;config[2]+=dz
+      config[241]=renderX-config[0];config[242]=renderY-config[1]
+      config[17]-=dx;config[18]-=dy
+     }
+    }
+    avatar.set([1,dx,dy,dz,+(t>.24),s.stride||0,s.v||0,+(s.jump>.12),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
+   }
+  }
   let bits
+  m.waterEye(p.swim?Math.max(0,p.dive+p.h-config[2]):0)
   if(renderer){
    let rendered=false
-   try{rendered=renderer(w,h,p,x,y)}catch(error){console.warn('Switching surface renderer',error)}
+   try{rendered=renderer(w,h,p,renderX,renderY)}catch(error){console.warn('Switching surface renderer',error)}
    if(!rendered){
     fallback();earthBoot.state.switched=true
     return present(p,alpha)
@@ -680,5 +800,9 @@ const alpine=(()=>{
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   survey,islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
-  get indoors(){return indoors},get severe(){return severe},height,local,shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
+  get indoors(){return indoors},get severe(){return severe},height,local,water:q=>m?.waterDepth(...local(q))||0,line:q=>m.terrainLevel(...local(q)),
+  swimClear(q,dx,dy){
+   const [x,y]=local(q),a=x+dx,b=y+dy
+   return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
 })()

@@ -15,26 +15,36 @@ const world={now:()=>time,on:(n,f)=>{assert.equal(n,5);replay=f},post:a=>replay(
 const g=Function('wasm','values','localStorage','liveWorld','notify',lib+`
  let s=home(),room='',joined=false,mobileDisplay=false,pad={using:false}
  spawnLife.attach(wasm)
- return {s,view,fly,skyRules,stormKind,spawnLife,species,setGeo}
+ return {local:alpine.local,lagoon(wet){setGeo(s,HOME_LAT+(wet?28:0)/R,HOME_LON+(wet?7200:0)/(R*Math.cos(HOME_LAT)),0,0)},s,view,fly,skyRules,stormKind,spawnLife,species,setGeo}
 `)(m,c,storage,world,text=>notice=text)
 const {s,view,fly,skyRules,stormKind,spawnLife,species}=g
 const visitor=()=>{
  let o
- spawnLife.populate(0,0,(r,owner)=>{assert.equal(owner,-4);o=r})
+ spawnLife.populate(...g.local(s),(r,owner)=>{assert.equal(owner,-4);o=r})
  return o
 }
 assert.equal(species.length,137)
 for(let i=0;i<species.length;i++){
  replay(null);s.yaw=0
+ const aquatic=i===12||i===24||i>=27&&i<=58||i===77
+ g.lagoon(aquatic)
+ const [x,y]=g.local(s)
  spawnLife.place(i)
  const r=visitor()
  assert.equal(r?.type,i,notice)
- assert(r.y>0&&r.scale>0&&Math.abs(r.x)<r.y)
+ assert(r.y>y&&r.scale>0&&Math.abs(r.x-x)<r.y-y)
+ if(aquatic){assert(m.waterDepth(r.x,r.y)>0);assert(m.diveLevel(r.x,r.y,r.scale,0)<0)}
  const v=view(s)
- c.set([0,0,v.h,1,0,0,v.fov,...v.basis.flat(),0])
+ c[21]=m.terrainLevel(x,y)
+ c.set([x,y,v.h,1,0,0,v.fov,...v.basis.flat(),0])
  c[20]=c[128]=c[130]=c[131]=c[132]=1
  p.set([r.id&65535,r.id>>>16,i,r.x,r.y,r.a,r.scale,0,0,0,-4,0,0,r.z,-1,0])
- m.render(320,200,i%2,0)
+ m.render(320,200,1,0)
+ const range=new Uint32Array(m.memory.buffer,m.itemBuffer(),8)
+ assert.equal(range[0],r.id)
+ const mask=new Uint8Array(m.memory.buffer,m.geometry()+range[6]*16,(range[7]-range[6])*16)
+ assert(mask[15]>=80&&mask[15]<=207,'surface material '+species[i])
+ if(i%2===0)m.render(320,200,0,0)
  assert.equal(item[0],r.id,'selection '+species[i])
  assert.equal(item[1],i)
  spawnLife.adopt(r.id)

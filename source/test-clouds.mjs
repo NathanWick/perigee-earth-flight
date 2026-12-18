@@ -74,7 +74,7 @@ for(const fast of [false,true]){
   if(h===173000)entered=frames
   if(h===120000){
    const seconds=(frames-entered)/30
-   assert(fast?seconds>1.3&&seconds<1.6:seconds>19.5&&seconds<19.8)
+   assert(fast?seconds>.63&&seconds<.8:seconds>9.8&&seconds<10.1)
    console.log('L05 duration',seconds.toFixed(2),'s, fast = '+fast)
   }
   for(const pitch of [.04,.18]){

@@ -6,7 +6,9 @@ const spawnLife=(()=>{
  const scale=t=>wildlife[t-27]?.[2]??[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35][t]
  const clearance=t=>[13,14].includes(t)?4.1:family(t)==='Birds'?2.5:Math.max(1,1.6*scale(t))
  const radius=t=>Math.min(1.55,Math.max(.25,scale(t)*.58))
+ const aquatic=t=>t===12||t===24||t>=27&&t<=58||t===77
  function findFloor(x,y,z,t){
+  if(aquatic(t)&&mesh.waterDepth(x,y)<.42+.75*scale(t))return
   const h=mesh.footing(x,y,z+.85)
   if(Math.abs(h-z)>1.25||mesh.ceiling(x,y,h)-h<clearance(t))return
   const r=radius(t)
@@ -19,11 +21,11 @@ const spawnLife=(()=>{
  }
  function place(t){
   if(!mesh||!s.walk||s.body||s.climb||s.trip||s.jump>32)return notify('Spawn from Earth on foot or fly lower than 32 m')
-  const [x,y]=alpine.local(s),z=alpine.height(s),k=scale(t)
+  const [x,y]=alpine.local(s),z=s.swim?alpine.line(s):alpine.height(s),k=scale(t)
   const size=family(t),tiny=size==='Bugs'||[94,96,97,98].includes(t)
   const d=tiny?2.5:Math.max(3.6,2.85*k,[13,14].includes(t)?7:0)
   // Test the line of sight and the complete footprint before placing.
-  for(const extra of [0,1.65,-.85,3.4,5])for(const angle of [0,-.28,.28,-.52,.52]){
+  for(const extra of aquatic(t)?[0,1.65,-.85,3.4,5,8,11,15,21]:[0,1.65,-.85,3.4,5])for(const angle of [0,-.28,.28,-.52,.52]){
    const yaw=s.yaw+angle,dist=d+extra
    const u=x+Math.sin(yaw)*dist,v=y+Math.cos(yaw)*dist
    let floor=z,ok=true
@@ -41,12 +43,13 @@ const spawnLife=(()=>{
    const a=Math.atan2(Math.sin(-yaw-.55),Math.cos(-yaw-.55))
    liveWorld.post([5,t,u,v,h,a,id])
    const flying=size==='Birds'||[11,23,79,80,81].includes(t)
-   const center=flying?1.55:tiny?.24:t===14?2.2:t===13?1.5:Math.min(1.18,.72*k)
-   s.tilt=Math.min(1.27,Math.atan2(z+1.72+s.jump-h-center,dist))
+   const center=aquatic(t)?mesh.diveLevel(u,v,k,0):flying?1.55:tiny?.24:t===14?2.2:t===13?1.5:Math.min(1.18,.72*k)
+   s.tilt=Math.min(1.27,Math.atan2(alpine.height(s)+1.72+s.jump-h-center,dist))
    s.yaw=yaw
    notify(species[t]+' · '+(joined?'Shared with crew':'Nearby for 3 min')+' · '+(mobileDisplay?'Tap Adopt to keep':pad.using?pad.legend('X to adopt'):'L + click to adopt'))
    return
   }
+  if(aquatic(t))return notify('Face deep water · Try U → Pearl Lagoon')
   notify('No open space ahead · Face a wider clearing')
  }
  liveWorld.on(5,(a,event)=>{
@@ -78,6 +81,17 @@ const spawnLife=(()=>{
    const age=now-r.born
    if(age>lifetime||age< -1){animals.delete(id);continue}
    if(Math.hypot(r.cx-x,r.cy-y)>86)continue
+   if(r.fright){
+    const q=r.fright,dt=Math.max(0,Math.min(.16,s.time-(q.last??s.time)))
+    q.last=s.time
+    const a=q.dir-r.a;r.a+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*6)
+    const step=dt*Math.max(.8,Math.min(8,r.scale*7)),u=r.x+Math.cos(r.a)*step,v=r.y+Math.sin(r.a)*step
+    const z=findFloor(u,v,r.z,r.type)
+    if(z!=null){r.x=u;r.y=v;r.z=z;r.phase+=step*2.2;r.motion=1}
+    else q.dir+=.78
+    if(s.time>q.end){r.fright=null;r.cx=r.x;r.cy=r.y;r.cz=r.z;r.range=0;r.start=r.a;r.motion=0}
+    push(r,-4);continue
+   }
    const t=Math.max(0,age-3)*(.41+.12*(id%5)),u=t-.91*Math.sin(t)
    const a=r.start,dx=r.range*Math.sin(u),dy=.36*r.range*Math.sin(2*u)
    const px=r.cx+dx*Math.cos(a)-dy*Math.sin(a),py=r.cy+dx*Math.sin(a)+dy*Math.cos(a)

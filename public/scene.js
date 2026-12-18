@@ -19,6 +19,19 @@ const shaders = {
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
  uniform highp sampler2D islandChart,uplands,valleys,channels;
+ uniform highp sampler2D district;
+ uniform float enhanced;
+ uniform vec4 entryHeat;uniform vec2 shock;
+ float cloudOpacity(float h){
+  float scatter=smoothstep(16000.,47000.,h)*(1.-smoothstep(98000.,220000.,h));
+  return .93-scatter*.31*enhanced;
+ }
+ float districtWeight(vec2 p){
+  vec2 uv=(p+vec2(90112.,40960.))/131072.;
+  vec2 edge=min(uv,1.-uv);
+  return smoothstep(0.,5900.,min(edge.x,edge.y)*131072.)*smoothstep(6000.,10800.,max(abs(p.x-1800.)-1800.,abs(p.y)))*step(2.,float(textureSize(district,0).x));
+ }
+ vec3 districtTile(vec2 p,float lod){return textureLod(district,(p+vec2(90112.,40960.))/131072.,lod).rgb;}
  uniform vec4 chartOrigin; // metre frame, plus precision-preserving periodic origin
  float island(vec2 uv,bool regional){
   vec2 q=uv*vec2(6144.,regional?4096.:3072.);
@@ -32,13 +45,9 @@ const shaders = {
  }
  float groundCover(vec2 geo,vec2 metres,float footprintM){
   if(world.x!=0.)return 1.;
-  // The active ground mesh is in tangent metres. Interpolate longitude
-  // around the antimeridian along the short arc, never across the world.
-  float d=length(metres);
-  vec2 tangent=state.zy+metres/vec2(.666480425*R,R);
-  vec2 delta=tangent-geo;
-  delta.x-=2.*PI*round(delta.x/(2.*PI));
-  geo+=delta*(1.-smoothstep(10000.,43000.,d))*(1.-smoothstep(20000.,76000.,state.x));
+  // geodetic coverage
+  // coord and geoAt both locate the actual surface point on the sphere.
+  // Never interpolate a UV with one relative to the moving home latitude.
   vec2 uv=vec2(fract(.5+geo.x/(2.*PI)),clamp(.5-geo.y/PI,.000001,.999999));
   vec2 r=(uv-vec2(148./360.,.1))*vec2(4.,3.);
   bool regional=all(greaterThan(r,vec2(.001)))&&all(lessThan(r,vec2(.999)));
@@ -63,7 +72,20 @@ const shaders = {
   vec4 a=vec4(0.);
   if(w<1.)a=textureLod(uplands,(chartOrigin.zw+metres+8.)/8192.,lod);
   if(w>0.)a=mix(a,textureLod(valleys,(p+vec2(6152.))/vec2(16384.,12288.),lod),w);
+  float city=districtWeight(p);
+  if(city>0.){
+   vec3 info=districtTile(p,max(0.,lod-3.));
+   float z=info.r*2040.-384.;
+   vec3 desert=mix(vec3(.71,.574,.40),vec3(.47,.288,.19),smoothstep(15.,460.,z));
+   desert=mix(desert,vec3(.215,.233,.25),min(.68,info.b*2.2));
+   a=mix(a,vec4(desert,(z/5.+32.)/255.),city);
+  }
   return a;
+ }
+ // Local asset addresses are chart metres. The angular sea mask never
+ // uses this conversion. It only maps the terrain grids back to physical ENU.
+ vec2 chartStep(vec2 en){
+  return en*vec2(.835711526/max(.175,cos(state.y)),1.);
  }
  float fieldWeight(float d){
   return (1.-smoothstep(12500.,41500.,state.x))*(1.-smoothstep(6900.,17700.,d));
@@ -182,8 +204,10 @@ const shaders = {
    vec3 frontMap=textureLod(vapor,rotate*uvMid*.273+vec2(.18,.71),3.4).rgb;
    vec2 flatGeo=state.zy+speed*middle/R;
    vec2 spherical=middle>16000.?geoAt(normalize(vec3(0.,0.,R+h)+d*middle)):flatGeo;
+   spherical.x+=2.*PI*round((flatGeo.x-spherical.x)/(2.*PI));
    vec2 weatherGeo=mix(flatGeo,spherical,smoothstep(16000.,62000.,middle))+wind/R;
-   float synoptic=sampleGlobe(weatherGeo,max(0.,log2(max(1.,middle/70000.)))).r;
+   float rayFoot=middle*lens.y/max(deckHeight,1.)/max(.18,abs(slope));
+   float synoptic=sampleGlobe(weatherGeo,log2(max(1.,rayFoot/12000.))).r;
    vec2 warp=(frontMap.rb-.5)*.115;
    float stratus=smoothstep(.35,.74,frontMap.b);
    float fade=close*(1.-smoothstep(170000.,530000.,middle));
@@ -215,7 +239,7 @@ const shaders = {
    // identical. Fold them into one evaluation of Beer-Lambert opacity.
    float slices=spread==0.?1.:deckSamples;
    float sheet=smoothstep(26500.,130000.,middle);
-   float opticalStep=min(2.1,len*.000182)*6./slices;
+   float opticalStep=min(2.1,len*.000182)*6./slices*mix(cloudOpacity(h)/.93,1.,rain);
    for(int i=0;i<6;i++){
     if(float(i)>=slices||sheet>=1.||fade<=0.)break;
     float k=(float(i)+.5)/slices;
@@ -259,7 +283,7 @@ const shaders = {
     float light=clamp(.32+.46*billow.g+.22*banks.g+.15*billow.r,0.,1.);
     vec3 top=mix(vec3(.38,.506,.68),vec3(1.,.997,.987),light);
     top=mix(top,vec3(.69,.795,.917),haze)*daylightAt(mu+.026)*(1.-.39*rain);
-    resolved=mix(resolved,mix(color,top,.93*smoothstep(.14,.88,cover)),sheet);
+    resolved=mix(resolved,mix(color,top,mix(cloudOpacity(h),.93,rain)*smoothstep(.14,.88,cover)),sheet);
    }
    color=mix(color,resolved,fade);
   }
@@ -375,21 +399,21 @@ const shaders = {
   ht*=amplitude;
   // The orbital eye follows the reference sphere. Don't heave the whole
   // planet up and down with individual summits under a fast-moving craft.
-  ground*=amplitude*(world.x==0.?1.-smoothstep(7500.,92000.,h):1.);
+  ground*=amplitude*(world.x==0.?1.-smoothstep(5500.,24000.,h):1.);
   if(world.x==0.&&h<41500.){
    float k=fieldWeight(arc);
    if(k>0.){
     // Gradually prefilter relief at the radial mesh spacing. Sharp ridges
     // sampled beyond Nyquist produced vertical combs in the snow.
     float spacing=(start+arc)*log(1.+extent/start)/160.;
-    float z=(terrainMap(radial.xy*R,log2(max(1.,spacing/19.))).a*255.-32.)*5.;
+    float z=(terrainMap(chartStep(radial.xy*R),log2(max(1.,spacing/19.))).a*255.-32.)*5.;
     ht=mix(ht,z*shore,k);
    }
    float z0=(terrainMap(vec2(0.),0.).a*255.-32.)*5.;
-   ground=mix(ground,z0*groundCover(state.zy,vec2(0.),0.),fieldWeight(0.));
+   ground=mix(ground,z0*groundCover(state.zy,vec2(0.),0.)*(1.-smoothstep(5500.,24000.,h)),fieldWeight(0.));
   }
   if(survey.z>0.){
-   terrainSample=approachHeight(radial.xy*R);
+   terrainSample=approachHeight(chartStep(radial.xy*R));
    ht=mix(ht,terrainSample.x,terrainSample.y*.11);
    ground=mix(ground,survey.w,survey.z);
   }
@@ -428,7 +452,7 @@ const shaders = {
   vec2 shadow=geo+flow+sun.xy*3750./(R*max(.18,sun.z)*vec2(max(.13,cos(geo.y)),1.));
   float shade=sampleGlobe(shadow,mapLod).r;
   vec3 shaded=base*(1.-.24*day*smoothstep(.16,.83,shade+weather.x*.56));
-  vec3 layer=mix(shaded,cloud,mask*.93);
+  vec3 layer=mix(shaded,cloud,mask*mix(cloudOpacity(h),.93,weather.y));
   return layer;
  }
  void main(){
@@ -445,8 +469,11 @@ const shaders = {
   }
   vec2 gx=dFdx(geo),gy=dFdy(geo);
   gx.x-=2.*PI*round(gx.x/(2.*PI));gy.x-=2.*PI*round(gy.x/(2.*PI));
-  float mapScale=max(length(gx),length(gy));
-  float mapLod=max(0.,log2(max(.000001,mapScale)*3500.));
+  // Equirectangular UV derivatives grow as sec(latitude). Filter local
+  // materials using their actual ground footprint, even near the poles.
+  vec2 metric=vec2(max(.012,cos(geo.y)),1.);
+  float mapScale=max(length(gx*metric),length(gy*metric));
+  float mapLod=max(0.,log2(max(.000001,max(length(gx),length(gy)))*3500.));
   vec3 map=sampleGlobe(geo,mapLod);
   if(world.x==9.){
    vec2 uv=mapUV(coord)*vec2(13.,6.5)+vec2(state.w*.004,world.y);
@@ -475,7 +502,7 @@ const shaders = {
    // Keep kilometre-scale geology tied to geography. Close ground tiles
    // and their sub-metre grain are too small to resolve from orbit.
    fine=1.-smoothstep(18000.,112000.,state.x);
-   float strength=smoothstep(21000.,98000.,state.x)*(1.-smoothstep(225000.,550000.,state.x));
+   float strength=smoothstep(21000.,98000.,state.x)*(1.-smoothstep(225000.,mix(550000.,2100000.,enhanced),state.x));
    if(strength>0.){
     vec2 region=mat2(53.,19.,-21.,64.)*(geo/(2.*PI));
     float lod=max(0.,log2(max(1.,mapScale*21500.)));
@@ -519,9 +546,10 @@ const shaders = {
   ocean+=vec3(.22,.29,.34)*fres;
   float shoreDetail=world.x==0.?1.-smoothstep(26000.,106000.,distanceM):0.;
   vec3 sand=mix(vec3(.84,.747,.562),vec3(.924,.854,.684),grain.r);
+  vec2 chartDelta=chartStep(radial.xy*R);
   float matchLand=world.x==0.?fieldWeight(length(local.xy)):0.;
   if(matchLand>0.&&land>.07){
-   vec4 matched=terrainMap(local.xy,log2(max(1.,mapScale*R/16.)));
+   vec4 matched=terrainMap(chartDelta,log2(max(1.,mapScale*R/16.)));
    hill=mix(hill,matched.rgb+(grain.r-.5)*.075,matchLand);
   }
   vec3 beach=mix(ocean,mix(sand,hill,smoothstep(.07,.32,land)),smoothstep(.002,.08,land));
@@ -529,7 +557,7 @@ const shaders = {
   if(terrainSample.y>0.){
    // Same diffuse colours, coastline, forest, snow and slopes as the
    // walkable surface. No second shoreline in the height transition.
-   vec2 xy=(survey.xy+local.xy)/16384.+vec2(64.5/128.);
+   vec2 xy=(survey.xy+chartDelta)/16384.+vec2(64.5/128.);
    vec3 material=textureLod(surfaceTint,xy,clamp(log2(max(1.,mapScale*R/128.)),0.,6.)).rgb;
    float detail=(grain.r-.5)*.12*smoothstep(.16,.55,land);
    float localStrength=mix(1.,.14,smoothstep(.08,.4,land));
@@ -540,13 +568,30 @@ const shaders = {
   }
   // Filter the fraction of each cell occupied by a channel. Averaging
   // a signed distance before applying a cutoff loses thin tributaries.
-  vec2 riverUV=(chartOrigin.xy+local.xy+vec2(6148.))/vec2(16384.,12288.);
+  vec2 riverUV=(chartOrigin.xy+chartDelta+vec2(6148.))/vec2(16384.,12288.);
   if(matchLand>0.&&all(greaterThan(riverUV,vec2(0.)))&&all(lessThan(riverUV,vec2(1.)))){
    float water=textureLod(channels,riverUV,log2(max(1.,mapScale*R/8.))).r;
    // Keep subpixel channels discernible at reduced dynamic resolution.
    // Remap partial coverage only. Zero remains zero on both banks.
    water=mix(water,sqrt(water),smoothstep(14.,64.,mapScale*R));
    canyon=mix(canyon,vec3(.055,.59,.67),matchLand*water);
+  }
+  vec2 districtPos=chartOrigin.xy+chartDelta;
+  float metro=districtWeight(districtPos)*step(world.x,.1);
+  if(metro>0.){
+   vec3 info=districtTile(districtPos,log2(max(1.,mapScale*R/128.)));
+   float hgt=info.r*2040.-384.;
+   float gradient=districtTile(districtPos+vec2(192.,128.),0.).r-info.r;
+   vec3 sandRock=mix(vec3(.69,.545,.385),vec3(.47,.279,.189),smoothstep(15.,440.,hgt));
+   sandRock*=clamp(.99-gradient*4.,.62,1.33)+.1*(grain.g-.5);
+   canyon=mix(canyon,sandRock,metro*(1.-matchLand));
+   canyon=mix(canyon,vec3(.2,.225,.24),min(.64,info.b*2.1)*metro);
+   canyon=mix(canyon,vec3(.055,.445,.58),metro*min(1.,sqrt(info.g)*1.27));
+  }
+  if(terrainSample.y>0.&&world.x==0.){
+   vec2 uv=(survey.xy+chartDelta)/16384.+vec2(64.5/128.);
+   float river=textureLod(surfaceTint,uv,clamp(log2(max(1.,mapScale*R/128.)),0.,6.)).a;
+   canyon=mix(canyon,vec3(.048,.46,.605),river*terrainSample.y);
   }
   // Integrate an exponential density profile. High empty space contributes
   // no extra fog just because the camera is a long way from the ground.
@@ -564,6 +609,14 @@ const shaders = {
   canyon*=1.-.23*smoothstep(.43,.7,cover)-.26*weather.y;
   canyon=mix(canyon,mix(vec3(.65,.776,.905),vec3(.757,.851,.918),valleyMix)*(1.-.3*weather.y),air);
   base=mix(base,canyon*mix(vec3(.14,.21,.36),vec3(1.),day),fine);
+  }
+  if(world.x==0.&&land>.14&&state.x>15500.){
+   // The wide chart is a filtered drawing of the same centrelines. Drop
+   // it before its coarse raster would be visible as a second river.
+   vec2 uv=vec2(fract(.5+geo.x/(2.*PI)),.5-geo.y/PI);
+   float river=textureLod(channels,uv,log2(max(1.,mapScale*R/15300.))).g;
+   float w=smoothstep(15500.,82000.,state.x)*(1.-smoothstep(2900000.,13500000.,state.x));
+   base=mix(base,vec3(.044,.244,.37),w*day*min(.72,river*.78)*land);
   }
   vec3 cloudColor=mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day);
   float distant=smoothstep(34000.,345000.,state.x);
@@ -619,7 +672,7 @@ const shaders = {
  layout(location=2)in vec4 albedo;layout(location=3)in float gear;
  uniform mat3 body;
  uniform vec3 center;
- out vec3 N,P;out vec4 material;
+ out vec3 N,P,panel;out vec4 material;
  void main(){
   vec3 pt=pos*.00025;
   if(gear>.5){
@@ -628,7 +681,7 @@ const shaders = {
    pt.z*=extend;
    pt.x*=mix(.72,1.,extend);
   }
-  N=body*normal;P=body*pt+center;material=albedo;
+  panel=pt;N=body*normal;P=body*pt+center;material=albedo;
   if(albedo.b>albedo.r&&albedo.a>.01){
    float hot=smoothstep(6.,16.,state.x);
    material.rgb*=.11+.89*hot;material.a*=hot;
@@ -636,7 +689,11 @@ const shaders = {
   gl_Position=project(P);
  }`,
  hullFS:`
- in vec3 N,P;in vec4 material;out vec4 frag;
+ uniform mat3 body;in vec3 N,P,panel;in vec4 material;
+ float seam(float p,float width){
+  float aa=max(.0002,fwidth(p));
+  return (1.-smoothstep(width-aa,width+aa,abs(p)))*(1.-smoothstep(.028,.12,aa));
+ }out vec4 frag;
  void main(){
   vec3 n=normalize(N),v=normalize(-P);
   vec3 key=normalize(transpose(basis)*sun+vec3(-.2,.64,-.33));
@@ -645,6 +702,37 @@ const shaders = {
   vec3 lighting=env+vec3(.74,.51,.28)*beam;
   vec3 c=material.rgb*lighting;
   c+=vec3(.6,.8,1.)*(.29*pow(1.-max(dot(n,v),0.),4.)+.4*pow(max(0.,dot(reflect(-key,n),v)),28.));
+  if(enhanced>.5){
+   vec3 lightDir=normalize(transpose(basis)*sun);
+   vec2 q=vec2(abs(panel.x),panel.y);
+   float ndv=max(0.,dot(n,v)),rim=pow(1.-ndv,3.);
+   float metal=1.-smoothstep(.19,.45,material.r);
+   float wing=smoothstep(1.72,2.34,q.x);
+   float run=q.y+q.x*.64;
+   float line=seam(fract(run*.79+.5)-.5,.006)+seam(q.x-2.29,.012)+seam(q.x-3.38,.009);
+   float rivets=seam(fract(q.x*3.6)-.5,.045)*seam(fract(run*.79+.46)-.5,.014);
+   float stripe=seam(run+.41,.034)*wing;
+   vec3 skyFill=mix(vec3(.17,.235,.32),vec3(.51,.57,.65),smoothstep(-.35,.86,n.y));
+   float reflection=clamp(dot(reflect(-lightDir,n),v),0.,1.);
+   vec3 sheen=vec3(1.,.862,.68)*(.36*pow(reflection,30.)+.65*pow(reflection,134.));
+   vec3 paintLight=material.rgb*(skyFill+vec3(.81,.68,.51)*max(0.,dot(n,lightDir)));
+   paintLight*=1.-.34*min(line,1.)*wing-.42*stripe-.18*rivets;
+   c=mix(c,paintLight+sheen,.73);
+   c+=vec3(.24,.51,.8)*rim*(.41+.56*metal);
+   float nav=smoothstep(3.57,3.73,q.x)*seam(q.y+2.85,.087);
+   c+=nav*(panel.x<0.?vec3(1.,.05,.02):vec3(.04,1.,.58));
+  }
+  // Approximate the swept leading boundary of hull.bin in model metres.
+  float span=abs(panel.x),side=step(0.,panel.x);
+  float chine=panel.y+.87*span-3.16;
+  float wingEdge=smoothstep(1.75,2.55,span)*smoothstep(-.96,-.07,chine);
+  float nose=smoothstep(2.4,5.29,panel.y);
+  float edgeTemp=mix(entryHeat.z,entryHeat.w,side);
+  float temp=mix(mix(entryHeat.x,edgeTemp,wingEdge),entryHeat.y,nose);
+  float emission=smoothstep(790.,1570.,temp);
+  vec3 incandescence=vec3(1.,.055+.58*smoothstep(1180.,2300.,temp),.025+.37*smoothstep(1600.,2600.,temp));
+  c=mix(c,c*.26+incandescence,emission);
+  c+=vec3(1.,.46,.18)*mix(shock.x,shock.y,side)*max(nose,wingEdge)*(.26+.48*abs(dot(n,body[1])));
   c+=material.rgb*material.a*2.4;
   frag=vec4(c,1.);
  }`
@@ -694,8 +782,9 @@ async function buildRenderer(gl){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','survey','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['entryHeat','shock','enhanced','basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','survey','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
+  gl.uniform1i(gl.getUniformLocation(prog,'district'),6)
   gl.uniform1i(gl.getUniformLocation(prog,'airDepth'),7)
   gl.uniform1i(gl.getUniformLocation(prog,'reliefPatch'),8)
   gl.uniform1i(gl.getUniformLocation(prog,'surfaceTint'),9)
@@ -779,10 +868,12 @@ async function buildRenderer(gl){
   await earthBoot.delay()
  }
  gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
- gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())
+ if(typeof earthChart!=='undefined')earthChart.channels(gl,habitat.waterways())
+ else gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())
  gl.generateMipmap(gl.TEXTURE_2D)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
  if(gl.getError()!==gl.NO_ERROR)throw Error('Terrain chart upload failed')
+ const cityTex=typeof earthChart!=='undefined'?earthChart.upload(gl,6):null
  const tint=gl.createTexture()
  gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,tint)
  gl.texStorage2D(gl.TEXTURE_2D,8,gl.RGBA8,128,128)
@@ -832,6 +923,11 @@ async function buildRenderer(gl){
   let aspect=w/h,basis=p.basis.flat(),sky=p.sky.flat()
   const set=({prog,loc},solid=false)=>{
    gl.useProgram(prog)
+   if(loc.entryHeat){
+    gl.uniform4f(loc.entryHeat,p.skin||290,p.tip||290,p.port||290,p.starboard||290)
+    gl.uniform2f(loc.shock,p.glowL||0,p.glowR||0)
+   }
+   if(loc.enhanced)gl.uniform1f(loc.enhanced,typeof trials!=='undefined'&&trials.classic?0:1)
    if(loc.deckHeight)gl.uniform1f(loc.deckHeight,height)
    if(loc.cloudTime)gl.uniform1f(loc.cloudTime,p.cloudTime??p.time)
    if(loc.deckSamples)gl.uniform1f(loc.deckSamples,level===2||mobile?4:6)
@@ -844,6 +940,7 @@ async function buildRenderer(gl){
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE)
   const pose=hullPose(p,aspect)
   set(earth)
+  if(cityTex){gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,cityTex)}
   if(!p.body){
    const [x,y]=alpine.local(p)
    gl.uniform4f(earth.loc.chartOrigin,x,y,x%8192,y%8192)
@@ -868,7 +965,7 @@ async function buildRenderer(gl){
   const animals=p.body===0?null:habitat.draw(p,width,height)
   if(animals){
    gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
-   set(life);gl.activeTexture(gl.TEXTURE6)
+   set(life);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,wildlife)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,animals)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST)

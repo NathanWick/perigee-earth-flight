@@ -53,7 +53,7 @@ function surfaceDelta(q,lat,lon){
 }
 function exitShip(q){
  if(!q.landed||q.walk)return
- q.feet=undefined;q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
+ q.swim=false;q.dive=0;q.feet=undefined;q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
  q.ship={lat:q.lat,lon:q.lon,yaw:q.yaw}
  displace(q,-12*Math.sin(q.yaw)-9*Math.cos(q.yaw),-12*Math.cos(q.yaw)+9*Math.sin(q.yaw))
  q.skid=0;q.falling=false;q.v=0;q.jump=0;q.jv=0;q.stride=0;q.east=0;q.north=0
@@ -61,7 +61,7 @@ function exitShip(q){
 function board(q){
  if(!q.walk)return
  const a=q.ship
- q.wings=q.gliding=false;q.skid=0;q.falling=false;q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
+ q.swim=false;q.dive=0;q.wings=q.gliding=false;q.skid=0;q.falling=false;q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
  setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=q.lookTilt=0
  q.vel=[0,0,0]
 }
@@ -95,6 +95,31 @@ function landOnFoot(q){
  if(q.jv< -3.5){q.impactSpeed=-q.jv;q.impactTime=q.time}
  q.jump=q.jv=0;q.falling=false
 }
+// Motion follows the resolved waterline at each tick. A swimmer can
+// hold a chosen depth and will be lifted out by a rising bottom.
+function swimStep(q,dt,c){
+ const depth=alpine.water(q)
+ if(depth<.025||q.jump>.01||q.falling||q.jv>0){
+  if(q.swim){q.swim=false;q.dive=0;q.feet=undefined}
+  return false
+ }
+ const f=c.forward||0,r=c.side||0,l=c.lift||0,fast=c.boost
+ const speed=(fast?6.4:3.35)/Math.max(1,Math.hypot(f,r))
+ const k=1-Math.exp(-dt*8)
+ q.east=mix(Math.max(-8,Math.min(8,q.east)),(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*speed,k)
+ q.north=mix(Math.max(-8,Math.min(8,q.north)),(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*speed,k)
+ q.v=Math.hypot(q.east,q.north);q.stride+=q.v*dt
+ q.skid=q.dashTime=q.jump=q.jv=0
+ const dx=q.east*dt,dy=q.north*dt
+ if(q.v>.001&&alpine.swimClear(q,dx,dy))displace(q,dx,dy)
+ const bed=alpine.water(q),top=alpine.line(q)
+ const limit=bed-1.72
+ if(!q.swim)q.dive=Math.min(-.46,limit)
+ q.swim=true
+ q.dive=Math.min(limit,Math.max(-.46,q.dive-l*dt*(fast?5:2.75)))
+ q.feet=top-1.72-q.dive
+ return true
+}
 function run(q,dt,c){
  q.yaw+=(c.look||0)*dt*(q.scoped?.32:2.15)
  q.tilt=Math.max(-1.34,Math.min(1.28,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
@@ -102,6 +127,7 @@ function run(q,dt,c){
   forge.soar(q,dt,c)
   return
  }
+ if(q.body===0&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
  const f=c.forward||0,x=c.side||0
  const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0
@@ -177,7 +203,7 @@ function travel(q,dt){
  q.body=arrival?b.to:b.from
  let h=(home+3500)*Math.exp(Math.log((farRange+3500)/(home+3500))*k)-3500
  const lat=arrival?(q.body===0?32.65*RAD:(hash01(q.body+36)-.5)*1.32):b.lat
- const lon=arrival?(q.body===0?12.1*RAD:hash01(q.body)*TAU-Math.PI):b.lon
+ const lon=arrival?(q.body===0?-111.7462*RAD:hash01(q.body)*TAU-Math.PI):b.lon
  const yaw=arrival?0:b.yaw
  q.bank=b.bank*(1-smooth(0,.1,u));q.thrust=smooth(0,.22,u)*smooth(1,.78,u)
  q.v=Math.abs(h-q.h)/dt
@@ -231,7 +257,7 @@ function driveView(q,p){
 
 // Every launch, including invitation links, begins in the same Earth clearing.
 // Spread arrivals around the trail so that two explorers never share a camera.
-const HOME_LAT=48.204*RAD,HOME_LON=12.1*RAD
+const HOME_LAT=33.3100*RAD,HOME_LON=-111.7462*RAD
 const northSummit={name:'North summit',x:0,y:1550,radius:19}
 function home(slot=0){
  const q=initial()
@@ -285,13 +311,14 @@ function mountView(q,inside,aspect){
  }
  camera.cameraPitch=pitch
  const p=view(camera)
+ p.skin=q.skin;p.tip=q.tip;p.port=q.port;p.starboard=q.starboard;p.glowL=q.glowL;p.glowR=q.glowR
  p.h=eye;p.anchor=ground;p.clearance=q.h
  p.bank=q.bank;p.fov+=.052*Math.max(0,q.thrust)*(1-high)
  if(!inside){
   const sink=dot(q.vel,unit(q.pos)),track=Math.atan2(-sink,Math.max(1,dot(q.vel,q.nose)))
-  const lean=.41*q.bank*smooth(0,5,q.h),attitude=q.levelFlight&&manual?0:q.pitch*smooth(.5,10,q.h)
-  const tilt=mix(attitude,track,smooth(80,1300,q.v)*smooth(200,2400,q.h)*(q.auto||q.free?.72:.24))
-  const c=Math.cos(q.yaw),s=Math.sin(q.yaw)
+  const lean=q.attitude?.bank??.41*q.bank*smooth(0,5,q.h),attitude=q.levelFlight&&manual?0:q.pitch*smooth(.5,10,q.h)
+  const tilt=q.attitude?.pitch??mix(attitude,track,smooth(80,1300,q.v)*smooth(200,2400,q.h)*(q.auto||q.free?.72:.24))
+  const actual=q.attitude?.yaw??q.yaw,c=Math.cos(actual),s=Math.sin(actual)
   const right=[c,-s,0],forward=[s*Math.cos(tilt),c*Math.cos(tilt),-Math.sin(tilt)],up=cross(right,forward)
   const body=[add(mul(right,Math.cos(lean)),up,-Math.sin(lean)),forward,add(mul(up,Math.cos(lean)),right,Math.sin(lean))]
   p.mountPose={body:body.map(v=>toBasis(p.basis,v)),center:toBasis(p.basis,delta)}

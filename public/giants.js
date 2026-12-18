@@ -316,11 +316,11 @@ const giants=(()=>{
   if(o.reach==null||event.time-o.reach>40)o.reach=event.time
   if(!event.mine||event.age>5||!s.walk||s.body||s.climb||s.trip)return
   chosen=o.id
-  s.climb={id:o.id,j:0,offset:0,yaw:o.yaw,hand:true,rise:0}
+  s.climb={id:o.id,j:0,offset:0,yaw:o.yaw,hand:true,rise:0,a:0,b:-68}
   s.wings=s.gliding=s.falling=scope=s.scoped=false
-  s.yaw=.32-o.yaw;s.tilt=-.76;s.jump=s.jv=s.skid=s.v=s.east=s.north=0
+  s.yaw=2.87-o.yaw;s.tilt=.05;s.jump=s.jv=s.skid=s.v=s.east=s.north=0
   ride(.001,{})
-  notify(o.name+' offers a hand · Look around · E to release')
+  notify(o.name+' · Walk freely · Jump up to three times · E to release')
  })
  function approachTail(){
   const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
@@ -335,7 +335,7 @@ const giants=(()=>{
  function climb(){
   if(s.climb){
    const o=actors.get(s.climb.id)
-   if(o&&s.climb.j>=23.8&&!o.locks){
+   if(o&&!s.climb.air&&s.climb.j>=23.8&&!o.locks){
     liveWorld.post([0,o.id,6,...pilot(),0]);return
    }
    dismount();return
@@ -352,24 +352,56 @@ const giants=(()=>{
   if(!s.climb)return
   const h=s.feet
   s.climb=null;s.feet=undefined;s.east=s.north=s.v=s.jv=0
-  s.jump=Math.max(0,(h||0)-alpine.height(s))
+  s.jump=Math.max(0,(h||0)-alpine.height(s));s.falling=s.jump>0
  }
  function ride(dt,input){
   const r=s.climb,o=actors.get(r.id)
   if(!o||!o.hp||s.body){dismount();return false}
   pose(o,liveWorld.now())
-  if(r.hand){
-   const now=liveWorld.now(),up=smooth(2,7,now-o.reach),delta=up-r.rise
-   const [dx,dy,z]=handPose(o,now),cs=Math.cos(o.yaw),sn=Math.sin(o.yaw)
-   r.offset=Math.max(-18,Math.min(18,r.offset+dt*7*(input.forward||0)))
-   // Match the flat outer facet of the 16-sided hand pad. Leave only a
-   // boot length of rim visible below the camera on the lookout side.
-   const a=dx+r.offset,b=dy-93.32+.19891237*Math.abs(r.offset)
-   s.yaw+=wrap(r.yaw-o.yaw)+(input.look||0)*dt*2+delta*2.28
-   s.tilt=Math.max(-1.4,Math.min(1.38,s.tilt+(input.vertical||0)*dt*1.6+delta*1.14))
-   r.yaw=o.yaw;r.rise=up
-   place(o.x+(a*cs-b*sn)*o.k,o.y+(a*sn+b*cs)*o.k)
-   s.feet=o.z+z*o.k+.16
+  if(r.hand||r.air){
+   const t=liveWorld.now(),cs=Math.cos(o.yaw),sn=Math.sin(o.yaw)
+   const palm=o.reach!=null?handPose(o,t):null
+   s.yaw+=wrap(r.yaw-o.yaw)+(input.look||0)*dt*2
+   s.tilt=Math.max(-1.49,Math.min(1.49,s.tilt+(input.vertical||0)*dt*1.7))
+   r.yaw=o.yaw;r.rise=palm?smooth(2,7,t-o.reach):0
+   const f=input.forward||0,l=input.side||0,n=Math.max(1,Math.hypot(l,f)),angle=s.yaw+o.yaw
+   const v=(f*Math.sin(angle)+l*Math.cos(angle))/n,w=(f*Math.cos(angle)-l*Math.sin(angle))/n
+   const put=(a,b,z)=>{place(o.x+(a*cs-b*sn)*o.k,o.y+(a*sn+b*cs)*o.k);s.feet=o.z+z*o.k+.16}
+   if(r.air){
+    const p=r.air,speed=input.boost?85:52,g=9.81/o.k,old=p.z
+    p.va=mix(p.va,v*speed,1-Math.exp(-dt*6));p.vb=mix(p.vb,w*speed,1-Math.exp(-dt*6))
+    p.a+=p.va*dt;p.b+=p.vb*dt;p.z+=dt*(p.vz-.5*g*dt);p.vz-=dt*g
+    s.v=Math.hypot(p.va,p.vb)*o.k
+    put(p.a,p.b,p.z)
+    if(p.vz>0)return true
+    // Sweep against the same animated spine segments used to render
+    // the giant. Only catch downward crossings within the local width.
+    for(let j=23;j>=0;j--){
+     const k=4*j,a=o.spine[k],b=o.spine[k+1]
+     const x=o.spine[k+4]-a,y=o.spine[k+5]-b
+     const u=sat(((p.a-a)*x+(p.b-b)*y)/Math.max(.001,x*x+y*y))
+     const side=-(p.a-a)*y/Math.hypot(x,y)+(p.b-b)*x/Math.hypot(x,y)
+     const gap=Math.hypot(p.a-a-u*x,p.b-b-u*y)
+     if(gap>Math.max(j>=22?31:4,o.spine[k+3]*.46))continue
+     const z=mix(o.spine[k+2],o.spine[k+6],u)
+     if(p.z>z+.45||old<z-1.8)continue
+     r.air=null;r.hand=false;r.j=j+u;r.offset=side
+     const at=tread(o,r.j,r.offset);place(at[0],at[1]);s.feet=at[2]+.19;s.v=0
+     notify(r.j>23.8?'Head · Sword 2 · X to slash':'Back · W toward the head');return true
+    }
+    if(palm&&p.z<=palm[2]+.35&&old>=palm[2]-2&&Math.hypot(p.a-palm[0],p.b-palm[1])<92){
+     r.hand=true;r.air=null;r.a=p.a-palm[0];r.b=p.b-palm[1];s.v=0
+     put(p.a,p.b,palm[2]);return true
+    }
+    const [x,y]=alpine.local(s)
+    if(s.feet<m.terrainLevel(x,y)+1||p.z< -250){dismount();s.jv=0}
+    return true
+   }
+   const speed=input.boost?43:9
+   r.a+=dt*speed*v;r.b+=dt*speed*w
+   const root=Math.max(1,Math.hypot(r.a,r.b)/91)
+   r.a/=root;r.b/=root;s.v=Math.hypot(v,w)*speed*o.k;s.stride+=s.v*dt*1.45
+   put(palm[0]+r.a,palm[1]+r.b,palm[2])
    return true
   }
   const dir=input.forward||0,side=input.side||0
@@ -388,15 +420,30 @@ const giants=(()=>{
  function slash(){
   if(!s.climb)return false
   const o=actors.get(s.climb.id),t=liveWorld.now()
-  if(o&&s.climb.j>=23.8&&t-lastSlice>.44&&o.locks){
+  if(o&&!s.climb.air&&s.climb.j>=23.8&&t-lastSlice>.44&&o.locks){
    lastSlice=t;liveWorld.post([0,o.id,5,...pilot(),0])
   }
   return true
  }
  function interact(key){
-  if(key==='Digit7'&&s.walk&&!s.body&&!forge.enabled){approachHand();return true}
-  if(key==='Digit6'&&s.walk&&!s.body&&!forge.enabled){approachTail();return true}
-  if(s.climb&&key==='Space'){dismount();s.jv=5.6;return true}
+  if(key==='Digit7'&&near.length&&s.walk&&!s.body&&!forge.enabled){approachHand();return true}
+  if(key==='Digit6'&&near.length&&s.walk&&!s.body&&!forge.enabled){approachTail();return true}
+  if(s.climb&&key==='Space'){
+   const r=s.climb,o=actors.get(r.id)
+   if(!o)return true
+   if(!r.air){
+    const [x,y]=alpine.local(s),dx=(x-o.x)/o.k,dy=(y-o.y)/o.k
+    const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw)
+    r.air={a:cs*dx+sn*dy,b:cs*dy-sn*dx,z:(s.feet-o.z)/o.k,vz:0,va:0,vb:0,count:0}
+   }
+   const p=r.air
+   if(p.count<3){
+    // A powered impulse, then a gravity arc in the moving giant frame.
+    p.vz=Math.min(94,Math.max(0,p.vz)+(p.count?29:43));p.count++
+    notify('Jump '+p.count+'/3 · Steer toward the head or back')
+   }
+   return true
+  }
   if(key==='KeyE'&&(s.climb||tailHint&&s.walk&&!forge.enabled)){climb();return true}
   if(s.climb&&['KeyG','KeyU','KeyJ'].includes(key)){notify('Press E to let go first');return true}
   if(!canFly())return false
@@ -412,7 +459,8 @@ const giants=(()=>{
  handlers.Digit5=()=>{if(canFly())locate()}
  function equip(i,prior){
   if(i===4){
-   if(prior===4)locate()
+   if(trail.chase)notify('Pet chase · X or click to shoot · C to scope')
+   else if(prior===4)locate()
    else notify('Longshot · 5 to locate · C to scope · Aim at the glowing jewel')
   }else scope=s.scoped=false
  }
@@ -430,12 +478,14 @@ const giants=(()=>{
   const ship=canFly()
   if(!camera||!m||(!ship&&!trail.rifle)||paused||panel||s.body||s.climb)return
   const t=liveWorld.now()
-  if(t-fireAt<(ship?1.2:reload)||t<stunned)return
+  if(t-fireAt<(ship?1.2:trail.chase?.52:reload)||t<stunned)return
   fireAt=t;play(ship?92:184,.48,.28);play(910,.088,.11)
   if(ship){airgun=true;volley=t}
   const hit=m.scopePick(),o=hit?near[Math.abs(hit)-1]:target()
   const {x,y,z}=camera
+  trail.reportShot?.(x,y,z,ship)
   if(!ship&&typeof trail.shoot==='function'&&trail.shoot())return
+  if(!ship&&trail.chase)return notify('Miss · '+trail.chaseText())
   if(!o||!o.hp||(!hit&&aim(o,x,y,z).diff>.26))return notify('Miss · 5 to locate · F2 to summon')
   if(o.d<range||o.d>reach)return notify('Fire from 0.6–5.9 km away')
   if(!hit){notify('No clear hit · Aim at the jewel');return}
@@ -470,7 +520,7 @@ const giants=(()=>{
     if(o){
      route.hidden=false
      const j=s.climb.j
-     route.textContent=s.climb.hand?o.name+' · '+(s.climb.rise<1?'Boarding':'Riding')+' · E to let go':j>=23.8?o.locks?'Head · Sword 2 · X to slash · '+o.locks+(o.locks===1?' seal':' seals'):'Grab crown · E':
+     route.textContent=s.climb.air?'Jump '+s.climb.air.count+'/3 · Steer in air':s.climb.hand?o.name+' · WASD walk · Space ×3 · E release':j>=23.8?o.locks?'Head · Sword 2 · X to slash · '+o.locks+(o.locks===1?' seal':' seals'):'Grab crown · E':
       (j<16?'Tail':'Back')+' · '+Math.floor(j/24*100)+'% · W climb · Shift run · E release'
     }
    }else if(tailHint||!palm.hidden){
@@ -537,11 +587,11 @@ const giants=(()=>{
    alert.textContent=(danger?kind+'  ·  MOVE!':'OUTSIDE IMPACT')+'  '+warning.toFixed(1)+' s'
   }
   if(!on)return
-  const o=target(),wait=Math.max(stunned-t,reload-(t-fireAt))
+  const o=target(),wait=Math.max(stunned-t,(trail.chase?.52:reload)-(t-fireAt))
   c[249]=smooth(.35,0,t-fireAt)
   $('rifleScope').textContent=scope?'Unscope':'Scope'
-  const text=o?o.name+'  ·  '+(o.d/1000).toFixed(2)+' km   '+('◆'.repeat(o.hp)+'◇'.repeat(hp-o.hp)):'No crown in range'
-  status.textContent=text+'\n'+(wait>0?'Cycling  '+wait.toFixed(1)+' s':scope?'X / click  ·  Fire at jewel':'5  Locate   ·   C  Scope')
+  const text=trail.chase?trail.chaseText():o?o.name+'  ·  '+(o.d/1000).toFixed(2)+' km   '+('◆'.repeat(o.hp)+'◇'.repeat(hp-o.hp)):'No crown in range'
+  status.textContent=text+'\n'+(wait>0?'Cycling  '+wait.toFixed(1)+' s':trail.chase?'X / click  ·  Fire      C  Scope':scope?'X / click  ·  Fire at jewel':'5  Locate   ·   C  Scope')
  }
  function draw(p){
   if(!m||s.body!==0||panel)return

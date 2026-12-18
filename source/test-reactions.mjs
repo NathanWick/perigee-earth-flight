@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+m.prepare();m.bake();m.seedVillage()
+const c=new Float32Array(m.memory.buffer,m.config(),256)
+const data=new Map()
+const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
+const els={},$=id=>els[id]??=stub()
+const lib=['physics','universe','wild','herd','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {attach,frame,draw,key:keyDown','return {actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
+const results=Function('m','c','$','document','localStorage','assert','const trials={people:true};'+reserveData+lib+`
+let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
+const fieldcraft={lit:false,reward(n){stowed+=n},swish(){}}
+function notify(v){log=v}
+function menu(v){paused=v}
+const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
+trail.attach(m,c)
+function frame(x,y,dt=.3){
+ s.time+=dt;s.lat=HOME_LAT+y/R;s.lon=HOME_LON+x/(R*Math.cos(HOME_LAT))
+ const p=view(s)
+ c.set([x,y,1.72,s.time,0,0,p.fov,...p.basis.flat()])
+ c[20]=1;c[21]=m.terrainLevel(x,y);c[128]=1
+ trail.frame(p,x,y)
+ m.render(480,272,1,0)
+ assert(m.triangles()<333333)
+}
+s.yaw=0;frame(0,0)
+let person=trail.actors().find(o=>o.kind>=4)
+assert(person)
+s.yaw=Math.atan2(person.x,person.y)
+s.tilt=Math.atan2(.6,Math.hypot(person.x,person.y))
+for(let j=0;j<12;j++)frame(0,0,.05)
+console.log('Threat',person.mode)
+assert(person.mode)
+const before=[person.x,person.y]
+trail.hurt(person,true,0)
+assert(person.rank===4)
+for(let j=0;j<18;j++)frame(0,0,.05)
+assert(Math.hypot(person.x-before[0],person.y-before[1])>.4)
+s.tilt=.13;s.yaw=0;frame(0,-34)
+const source={x:0,y:-34,z:c[21]+1.72}
+const prep=(dt=1/60)=>{
+ trail.beginParty()
+ function push(o,owner){o.visualZ=m.footing(o.x,o.y,2);trail.listMember(o,owner)}
+ trail.populate(0,-34,dt,push,(r,i,x,y,q,dt)=>{
+  const moved=animalMotion.move(r,q.time,x,y,dt,null,()=>true)
+  animalMotion.animate(r,dt,moved,false)
+ })
+}
+trials.risk=trials.falls=true
+trail.option('herd',true);prep()
+assert.equal(trail.party.length,8)
+let pack=trail.pack.slice(),first=trail.party[1]
+const other={type:1,id:2,scale:1,x:5,y:-34,visualZ:0}
+trail.listMember(other,-1)
+function fire(o){
+ c.set(unit([o.x-source.x,o.y-source.y,o.z-source.z]),13)
+ trail.reportShot(source.x,source.y,source.z,false)
+ return trail.shoot()
+}
+assert(fire(first))
+assert(!other.fright)
+assert(first.ref.down)
+assert.equal(pack.filter(p=>!p.down&&p.mode==='flee').length,7)
+assert.match(trail.chaseText(),/100 pts/)
+assert.equal(trail.bodies.length,1)
+const old=pack.map(p=>p.y)
+for(let j=0;j<55;j++){s.time+=1/60;prep()}
+assert(pack.every((p,i)=>p.down||p.y>old[i]+1.5))
+assert(fire(trail.party[0]))
+assert.match(trail.chaseText(),/200 pts/)
+for(let j=0;j<360;j++){s.time+=1/60;prep()}
+for(const b of trail.bodies){assert(b.roll>1.49&&b.roll<=1.54&&b.z>=b.base);assert(b.asleep)}
+assert.equal(trail.bodies.length,2)
+console.log('Two scored Longshot hits and seven immediate runners, unrelated elk unaffected, bodies settled')
+trials.risk=false;trail.option('risk',false)
+assert(pack.every(p=>!p.down&&!p.fright))
+assert.equal(trail.bodies.length,0)
+assert.match(trail.chaseText(),/0 pts/)
+trials.sound=true;trials.fear=true
+const group=[{type:1,x:42,y:-28},{type:4,x:43,y:-28},{type:1,x:1,y:180}]
+for(const p of group)trail.listMember(Object.assign(p,{visualZ:m.terrainLevel(p.x,p.y),scale:1}),-1)
+trail.reportShot(0,-34,1.72,false)
+assert(group[0].fright&&group[1].fright&&!group[2].fright)
+trail.respond(source,trail.party[0])
+
+assert(group[0].fright.severity===3&&group[1].fright.severity===2&&!group[2].fright)
+console.log('Hearing a missed shot, witnessing an injury, direct hit and remote negative control passed')
+frame(0,0)
+const live=trail.readAnimals()
+assert(live.length)
+trail.reportShot(0,0,1.72,false)
+for(let k=0;k<10;k++)frame(0,0,.05)
+assert(c[226]>0,'No wildlife fled '+c.slice(222,235))
+console.log('Wild reactions',c[226])
+`)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert)

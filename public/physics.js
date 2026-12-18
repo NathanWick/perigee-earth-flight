@@ -116,6 +116,73 @@ function takeoff(s){
 }
 // Fixed 120 Hz collisions, separate from the display cadence. Remember
 // the endpoints of the last step, never a predicted collision position.
+// Unit inertia with bounded angular acceleration. Euler angles are relative
+// to the transported local tangent. The steering cue remains independent.
+function dynamics(q,dt){
+ if(q.walk||q.trip){q.attitude=null;heating(q,dt,0,0,0);return}
+ const speed=Math.hypot(...q.vel),up=unit(q.pos),sink=-dot(q.vel,up)
+ // Fly slightly nose-high to expose the underside during hypersonic entry.
+ const aoa=.26*smooth(1750,4950,speed)*smooth(1e-7,1e-5,airDensity(q))*smooth(0,.32,sink/Math.max(1,speed))
+ const desired=Math.atan2(sink,Math.max(1,dot(q.vel,q.nose)))-aoa
+ const tracking=smooth(55,950,speed)*smooth(80,1050,q.h)
+ const angle=mix(q.levelFlight&&!q.auto?0:q.pitch,desired,tracking*(q.free||q.auto?.86:.44))
+ const limit=smooth(0,14,q.h)
+ const a=q.attitude??(q.attitude={pitch:0,rate:0,bank:0,roll:0,yaw:q.yaw,turn:0})
+ function torque(key,rate,demand,accel,max,frequency){
+  const err=demand-a[key],delta=key==='yaw'?Math.atan2(Math.sin(err),Math.cos(err)):err
+  const impulse=frequency*frequency*delta-2*frequency*a[rate]
+  a[rate]=Math.min(max,Math.max(-max,a[rate]+dt*Math.min(accel,Math.max(-accel,impulse))))
+  a[key]+=dt*a[rate]
+ }
+ torque('pitch','rate',angle*limit,3.55,1.21,7.4)
+ torque('bank','roll',q.bank*.48*limit,5.8,1.64,8.9)
+ torque('yaw','turn',q.yaw,11,3.2,12)
+ if(q.landed){a.pitch=a.rate=a.bank=a.roll=a.turn=0;a.yaw=q.yaw}
+ // Velocity components in the ship frame, independent of chase camera.
+ const dy=a.yaw-q.yaw,along=dot(q.vel,q.nose),side=dot(q.vel,cross(q.nose,up))
+ const axial=along*Math.cos(dy)+side*Math.sin(dy)
+ const across=side*Math.cos(dy)-along*Math.sin(dy)
+ const normal=axial*Math.sin(a.pitch)-sink*Math.cos(a.pitch)
+ const scale=1/Math.max(1,speed)
+ heating(q,dt,speed,(axial*Math.cos(a.pitch)+sink*Math.sin(a.pitch))*scale,
+  (across*Math.cos(a.bank)-normal*Math.sin(a.bank))*scale)
+}
+// Earth 0–150 km, 10 km knots. US Standard Atmosphere 1976,
+// NASA report 20070032693 table 4.1.1. Interpolate log density.
+const airTable=[1.225,.4135,.08891,.01841,.003996,.001027,.0003097,8.283e-5,1.846e-5,3.416e-6,5.604e-7,9.708e-8,2.222e-8,8.152e-9,3.831e-9,2.076e-9].map(Math.log)
+const airTemp=[288.1,223.3,216.6,226.5,250.3,270.6,247,219.6,198.6,186.9,195.1,240,360,469.3,559.6,634.4]
+function airDensity(q){
+ if(q.h>=160000||q.trip)return 0
+ const k=kind(q.body),h=Math.max(0,q.h)
+ if(!k){
+  const t=h*.0001,i=Math.min(14,Math.floor(t))
+  return Math.exp(mix(airTable[i],airTable[i+1],t-i))*(1-smooth(150000,160000,h))
+ }
+ const density=k===11?1.225:k===2?.02:k===4?2.4:k===10||k===12||k===13?.68:0
+ return density*Math.exp(-h/(k===2?11100:8200))*(1-smooth(130000,160000,h))
+}
+// Sutton–Graves stagnation point estimate (SI, Earth coefficient).
+// Assumed nose 0.85 m, rounded swept edges 0.16 m. Only the velocity
+// normal to each swept edge contributes to its convective heat input.
+// The drive can exceed atmospheric model validity, so bound the proxy.
+function heating(q,dt,speed,axial,side){
+ const rho=airDensity(q),t=Math.min(15,Math.max(0,q.h*.0001)),i=Math.min(14,t|0)
+ const air=mix(airTemp[i],airTemp[i+1],t-i)
+ const v=Math.min(13000,speed)
+ const flux=1.74153e-4*Math.sqrt(rho/.85)*v*v*v*smooth(600,1650,v)
+ const conv=63*Math.sqrt(rho/1.225)
+ const cool=(k,load,mass)=>Math.max(150,Math.min(2900,k+dt*(load-.86*5.670374e-8*(k**4-220**4)-conv*(k-air))/mass))
+ const edge=k=>Math.max(0,.768*axial+k*.64*side)
+ const left=edge(-1),right=edge(1),face=Math.max(0,axial)
+ q.skin=cool(q.skin??290,flux*.17,13200)
+ q.tip=cool(q.tip??290,flux*face**3,5400)
+ q.port=cool(q.port??290,flux*2.305*left**3,3600)
+ q.starboard=cool(q.starboard??290,flux*2.305*right**3,3600)
+ q.edge=Math.max(q.port,q.starboard)
+ q.gas=smooth(2900,5800,v)*smooth(12500,390000,flux)*smooth(2e-8,1.2e-6,rho)
+ q.glowL=q.gas*sat(left*1.3);q.glowR=q.gas*sat(right*1.3)
+ q.flux=flux
+}
 const footFrames=new WeakMap()
 function walkStep(s,input){
  let a=footFrames.get(s)
@@ -153,10 +220,13 @@ function walkingView(s){
 function step(s,dt,input){
  s.accumulator+=dt
  while(s.accumulator+1e-12>=DT){
-  if(s.walk&&!s.homing&&!s.trip)walkStep(s,input)
-  else if(s.homing&&!s.trip)flightDeck.navigate(s,DT)
+  if(s.walk&&!s.homing&&!s.trip){
+   walkStep(s,input);if(s.edge||s.tip)heating(s,DT,0,0,0)
+  }
+  else if(s.homing&&!s.trip){flightDeck.navigate(s,DT);dynamics(s,DT)}
   else{
    advance(s,DT,input)
+   dynamics(s,DT)
    if(!s.walk&&!s.trip&&!s.landed&&!s.homing&&typeof flightDeck!=='undefined')flightDeck.advance(s,DT)
   }
   s.accumulator-=DT
@@ -223,10 +293,7 @@ function orbitalSpeed(q){const [radius,mu]=well(q.body);return Math.sqrt(mu/(rad
 // Dynamic pressure in Pa. The gust field is sampled in the local tangent
 // frame at the same fixed step as thrust, never from a camera frame.
 function airLoad(q){
- if(q.h>128000||q.walk||q.trip||q.landed)return 0
- const k=kind(q.body)
- const density=k===0||k===11?1.225:k===2?.02:k===4?2.4:k===10||k===12||k===13?.68:0
- return .5*density*q.v*q.v*Math.exp(-Math.max(0,q.h)/(k===2?11100:8200))
+ return q.walk||q.landed?0:.5*airDensity(q)*q.v*q.v
 }
 function gust(q){
  if(q.h>112000||q.h<60||q.v<65)return 0
@@ -245,7 +312,7 @@ function ballistic(q,dt){
  const radial=unit(next),r=length3(next)
  q.vel=add(q.vel,add(g,radial,-mu/(r*r)),.5*dt)
  // Thin air at altitude. Smooth quadratic drag at sea level.
- if(q.body===0&&q.h<110000)q.vel=mul(q.vel,1/(1+.00038*Math.exp(-q.h/8300)*length3(q.vel)*dt))
+ if(q.body===0&&q.h<110000)q.vel=mul(q.vel,1/(1+.00038*airDensity(q)/1.225*length3(q.vel)*dt))
  q.v=length3(q.vel)
  q.nose=unit(add(q.nose,radial,-dot(q.nose,radial)))
  q.lat=Math.asin(radial[2]);q.lon=Math.atan2(radial[1],radial[0])
@@ -288,7 +355,7 @@ function mountStep(q,dt,input){
   const target=u>0?skyPitch(h):mix(.16,1.31,smooth(80,16000,h))+.26*smooth(170000,2000000,h)
   q.pitch=mix(q.pitch,target,1-Math.exp(-dt*(u>0?15:2.55)))
  }
- const pitch=q.pitch*(input.level?smooth(10000,100000,h):1)
+ const pitch=(q.attitude?.pitch??q.pitch)*(input.level?smooth(10000,100000,h):1)
  const a=f*(f<0?.72:1)/mag
  const closing=u?-u/mag:a*Math.sin(pitch)
  // Level flight also acts as an approach governor. Limit *total* drive
@@ -484,7 +551,9 @@ function advance(s,dt,input){
  s.thrust*=Math.exp(-dt*3)
  const forward=unit(add(s.nose,up,-dot(s.nose,up))),right=cross(forward,up)
  s.nose=forward
- const target=approach(h)
+ // Carry orbital energy into the thin upper atmosphere. Taper the
+ // guided braking schedule back into the original approach by 28 km.
+ const target=approach(h)+(!s.body&&s.auto?(Math.min(7600,orbitalSpeed(s))-approach(h))*smooth(28000,105000,h):0)
  const vr=dot(up,s.vel),vt=dot(forward,s.vel),vs=dot(right,s.vel)
  const gravity=-localGravity(s.body,h)
  const response=mix(3.6,1.3,smooth(500,3500,h))
@@ -536,7 +605,7 @@ function view(s){
  const since=(weatherTime(s)+3.03)%flashPeriod(s)
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+ return {body:s.body,walk:s.walk,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
   sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
 }
 function horizonY(A,B,K,x){

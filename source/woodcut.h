@@ -2,7 +2,7 @@
 // use the existing shared felling journal. No geometry is stored per frame.
 namespace grove {
 constexpr int sides=20;
-struct Notch{int x,y;bool used;float depth[sides];};
+struct Notch{int x,y;bool used;float depth[sides],height;};
 Notch marks[512];int marked;
 Notch* findMark(int x,int y,bool add){
  U slot=seed(x,y)&511;
@@ -15,6 +15,18 @@ Notch* findMark(int x,int y,bool add){
   if(m.x==x&&m.y==y)return &m;
  }
  return nullptr;
+}
+API(setCut) void setCut(float x,float y,float z){
+ if(z<.18f||z>4.f)return;
+ auto &cut=cell(fl(x),fl(y));
+ if(cut.used)cut.height=z;
+ else if(auto *m=findMark(fl(x),fl(y),true))m->height=z;
+}
+API(cutHeight) float atHeight(float x,float y){
+ auto &cut=cell(fl(x),fl(y));
+ if(cut.used&&cut.height)return cut.height;
+ auto *m=marked?findMark(fl(x),fl(y),false):nullptr;
+ return m&&m->height?m->height:kerf;
 }
 API(clearNotches) void resetMarks(){
  if(marked){memset(marks,0,sizeof marks);marked=0;stored=false;++revision;}
@@ -35,6 +47,7 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d){
  if(!cut&&!severed){rod(base,top,r0,r1,bark,n);return;}
  // Two sloping planes meet inside the trunk. There is no intact cylinder
  // behind the wound. Match the taper and lean of the original tree.
+ float kerf=atHeight(base.x,base.y);
  V prev[7];float prevDepth=0;
  for(int i=0;i<=sides;i++){
   int j=i%sides;float yaw=j*TAU/sides;

@@ -1,6 +1,7 @@
 // Only independently existing rangers and sentinels use this pass.
 namespace outposts {
-float objects[64][8];
+float objects[64][8],pose[64][3];
+API(trailGestures) float* trailGestures(){return pose[0];}
 API(trailObjects) float* trailBuffer(){return objects[0];}
 void render(){
  for(int i=0;i<int(params[247])&&i<64;i++){
@@ -15,6 +16,7 @@ void render(){
   if(kind>=3){
    // Ranger / sentinel. Separate limbs, visor, pack, boots and scarf.
    float stride=sin1(T*8)*q[5],bob=.023f*sin1(T*1.88f)+.038f*ab(stride);
+   float lift=pose[i][0],signal=pose[i][1],duck=pose[i][2];bob-=duck*.29f;
    V coat=kind==3?rgb(0xa34235):kind==4?rgb(0xd78234):kind==5?rgb(0x218b7c):rgb(0x555aaf);
    contact(x,y,.39f,.27f,d,z,rgb(0x464635));
    for(int j=-1;j<=1;j+=2){
@@ -22,7 +24,11 @@ void render(){
     rod(f,pos(0,j*.12f,.93f),.077f,.122f,night,6);
     oval(f,{.16f,.096f,.10f},night,6);
     V hand=pos(.09f-stride*.22f*j,.31f*j,.88f+bob);
-    rod(pos(0,j*.21f,1.32f+bob),hand,.106f,.073f,coat,7);
+    float raise=mx(lift,j>0?signal:0);
+    V joint=pos(.04f-stride*.11f*j,(.265f+.16f*raise)*j,1.10f+bob+.25f*raise);
+    hand=mix(hand,pos(.145f,(.44f+signal*.08f*sin1(T*9))*j,1.61f+bob),raise);
+    rod(pos(0,j*.21f,1.32f+bob),joint,.106f,.081f,coat,7);
+    rod(joint,hand,.086f,.073f,coat,7);
     oval(hand,{.086f,.08f,.105f},night,6);
     if(j==1&&kind==3)rod(hand,hand+axisX*.54f+axisZ*.28f,.046f,.008f,trim,4);
    }

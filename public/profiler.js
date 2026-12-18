@@ -35,6 +35,9 @@ const costScope=(()=>{
  hud.append(trace,live,table);trace.id='layerTrace';live.id='livePace'
  function pace(value,worst,hitch){
   live.textContent=value+' fps · 250 ms     Worst 2s  '+worst
+  if(typeof s!=='undefined'&&!s.walk&&!s.trip&&s.tip){
+   live.textContent+='\nEst. nose '+Math.round(s.tip)+' K · L '+Math.round(s.port)+' / R '+Math.round(s.starboard)+' K\nStagnation '+(s.flux*.001).toFixed(1)+' kW/m²'
+  }
   live.classList.toggle('hitch',hitch)
  }
  function invalidate(){prev=undefined;input=null;live.textContent=''}
