@@ -98,11 +98,17 @@ body.walking #hud #pilot{bottom:82px}
 
 /* Flight instruments are read-only. The rail stays below the storm badge. */
 #pacing{position:absolute;right:var(--edge);top:126px;width:212px;box-sizing:border-box;padding:12px;border:var(--line);background:#051521d9;border-radius:15px;color:#9bb4c2;font:11px Mono;pointer-events:none;font-variant-numeric:tabular-nums}
-#pacing strong{font:22px Space;color:#fff}
-#pacing span{float:right;color:#ffd291;margin-top:7px}
+#pacing strong{font:700 23px Space;color:#fff;font-variant-numeric:tabular-nums}
+#pacing .fpsLive{white-space:nowrap}
+#pacing .fpsPeak{display:flex;align-items:baseline;justify-content:space-between;margin:0 -5px 6px;padding:5px;border-radius:5px;font-size:10px;background:#9cbddd10;color:#c9dfe9}
+#pacing .fpsPeak b{color:#edf8fc;font-weight:400}
+#pacing.hitch .fpsPeak{background:#ff754326;color:#ffbd9d}
+#pacing.hitch .fpsPeak b,#pacing.hitch strong,#livePace.hitch{color:#ff997b}
+#livePace{color:#8ef8db;margin-bottom:6px;white-space:pre}
+#pacing span{float:right;color:#a5d6e2;margin-top:8px;font-size:10px}
 #pacing canvas{display:block;position:static!important;width:100%!important;height:55px!important;margin:6px auto;opacity:1!important}
 #pacing small{font:10px Mono;color:#cfdfec}
-#pacing .fpsKey{display:flex;gap:14px;margin-bottom:7px}
+#pacing .fpsKey{display:flex;gap:10px;margin-bottom:7px}
 #pacing b{font-weight:400;color:#77f9e2}
 #pacing b+b{color:#ffd291}
 #pacing em{font-style:normal;margin-left:auto}

@@ -37,7 +37,7 @@
  }
  function display(){
   const m=state.model
-  fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Surface resolution',(state.surfaceSize||'—')+(state.level===1?' · fixed':' · adaptive')],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Last frame sample',$('renderer').textContent],['Recent median / p95',state.pacing||'Measuring…'],['Update & draw (main thread)',state.mainMs?state.mainMs.toFixed(1)+' ms':'Measuring…']])
+  fill('runtime',[['Surface',alpine.accelerated?'WebGL 2':'Software'],['Surface resolution',(state.surfaceSize||'—')+(state.level===1?' · fixed':' · adaptive')],['Earth setup',state.started.toFixed(0)+' ms · '+state.prep],['WASM allocation',(state.wasm/1048576).toFixed(1)+' MiB'],['Scene rate',$('renderer').textContent],['20s median / p95',state.pacing||'Measuring…'],['20s update & draw (main thread)',state.mainMs?state.mainMs.toFixed(1)+' ms':'Measuring…']])
   const stats=alpine.wildlifeStats()
   const names=['Resting','Exploring','Feeding','Going home','Fleeing','Sheltering','Alert','Stalking','Chasing','Regrouping','Investigating','Recovering','Traveling']
   const visible=stats&&s.body===0&&s.h<210&&!s.trip

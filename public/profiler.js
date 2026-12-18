@@ -31,8 +31,13 @@ const costScope=(()=>{
  const samples=[]
  let clock=0,prev,bin,history=[],lastCode='',lastStage=-1e9
  const trace=document.createElement('section'),table=document.createElement('div')
- hud.append(trace,table);trace.id='layerTrace'
- function invalidate(){prev=undefined;input=null}
+ const live=document.createElement('div')
+ hud.append(trace,live,table);trace.id='layerTrace';live.id='livePace'
+ function pace(value,worst,hitch){
+  live.textContent=value+' fps · 250 ms     Worst 2s  '+worst
+  live.classList.toggle('hitch',hitch)
+ }
+ function invalidate(){prev=undefined;input=null;live.textContent=''}
  document.addEventListener('visibilitychange',invalidate)
  function bucket(t){
   if(prev!=null)clock+=Math.max(0,t-prev)
@@ -203,5 +208,5 @@ const costScope=(()=>{
    '<small>Share of measured game main-thread time<br>'+foot+'<br>Last input → draw submitted '+fmt(latency)+' ms<br>Outlines estimate pass bounds</small>'
   last=now
  }
- return {get on(){return on},begin,end,measure,landing,invalidate,render,staticDraw,draw,space}
+ return {get on(){return on},begin,end,measure,pace,landing,invalidate,render,staticDraw,draw,space}
 })()

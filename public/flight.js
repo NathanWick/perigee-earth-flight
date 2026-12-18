@@ -3,7 +3,7 @@ const mobileDisplay=earthBoot.state.mobile
 const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d',{alpha:!mobileDisplay})
 if(mobileDisplay){$('gpu').hidden=true;document.body.classList.add('lite')}
 let s=home(),keys={},drag=null,hidden=false,paused=false,firstPerson=true,started=false,audio=false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
-let gpuRender=null,ship,parked,worker,buffer,buffer2d,displayed,sceneCount=0,movement=0
+let gpuRender=null,ship,parked,worker,buffer,buffer2d,displayed,movement=0
 // On a phone, viewport chrome and rotation can send a burst of redundant
 // resizes. A canvas dimension assignment discards its pixels even at the
 // same size. Only commit a new backing store when we have a frame for it.
@@ -135,7 +135,7 @@ function displaySoftware(){
   if(buffer.width!==scene.width||buffer.height!==scene.height){
    buffer.width=scene.width;buffer.height=scene.height
   }
-  buffer2d.globalCompositeOperation="copy";buffer2d.drawImage(scene,0,0);displayed=scene;sceneCount++
+  buffer2d.globalCompositeOperation="copy";buffer2d.drawImage(scene,0,0);displayed=scene
  }
  let p=flightView(),f=sh/p.fov,wide=frame.fov/p.fov,aspect=sw/sh
  const b=frame.basis,mx=aspect*p.fov*.5,my=p.fov*.5
@@ -281,7 +281,7 @@ function drawMobile(fresh,alpha){
    // Crop worker overscan directly into the same frame as the HUD.
    const w=scene.width,h=scene.height,k=Math.min(1,p.fov/frame.fov)
    ctx.drawImage(scene,w*(1-k)/2,h*(1-k)/2,w*k,h*k,0,0,W,H)
-   if(displayed!==scene){displayed=scene;sceneCount++}
+   displayed=scene
    if(p.body!==0){const life=habitat.draw(p,W,H);if(life)ctx.drawImage(life,0,0,W,H)}
   }else ctx.drawImage(orbital,0,0,W,H)
  }
@@ -323,8 +323,16 @@ function provisional(p){
  pen.putImageData(img,0,0)
  return layer
 }
+// The dominant world layer determines scene FPS during a blend. Repainting
+// the HUD or reprojecting a stale orbital bitmap isn't a new world render.
+function sceneSource(alpha,before){
+ if(alpha>=.5)return alpine.accelerated?'Surface WebGL':'Surface CPU'
+ if(gpuRender)return flightGL&&!flightGL.isContextLost()?'Flight WebGL':null
+ if(!scene)return alpha>0?(alpine.accelerated?'Surface WebGL':'Surface CPU'):'Preview'
+ return displayed!==before?'Flight worker':null
+}
 function draw(){
- const fresh=flightView(),alpha=alpine.weight(fresh)
+ const fresh=flightView(),alpha=alpine.weight(fresh),before=displayed
  let p=fresh
  if(mobileDisplay){
   if(fresh.body!==0&&!skyImage.src){habitat.background();skyImage.src='compact/galaxy.webp'}
@@ -354,7 +362,7 @@ function draw(){
   const warm=!gpuRender&&!scene
   costScope.landing(fresh,alpha,gpuRender?'GL':warm?'Preview':'CPU',!gpuRender&&scene?frame?.h:null)
  }
- if(fresh.mirror){helios.draw(p.mirror?p:fresh);return}
+ if(fresh.mirror){helios.draw(p.mirror?p:fresh);return sceneSource(alpha,before)}
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  if(typeof solarMirror!=='undefined')solarMirror.draw(p)
@@ -377,6 +385,7 @@ function draw(){
  }
  precipitation(ctx,p,W,H,s.v)
  compass()
+ return sceneSource(alpha,before)
 }
 function entry(){
  if(s.launch||s.body===1||s.body===3||dot(s.vel,s.pos)>0)return
@@ -528,23 +537,14 @@ function recenter(){
  s.aimed=true;s.pitch=s.h>100000?Math.PI/2:0;s.orbitYaw=s.orbitPitch=0
 }
 
-const recentFrames=new Float32Array(240)
-let sampleCount=0
-function samplePlay(interval){
- if(!(interval>0&&interval<2500))return
- recentFrames[sampleCount++%recentFrames.length]=interval
- if(sampleCount%12!==0||typeof earthBoot==='undefined')return
- const n=Math.min(sampleCount,recentFrames.length),times=recentFrames.slice(0,n).sort()
- earthBoot.state.pacing=n+' frames · '+times[n>>1].toFixed(1)+' / '+times[Math.floor(n*.95)].toFixed(1)+' ms'
-}
-let lastHUD=0,windowStart=0,frameCount=0,workSum=0
+let lastHUD=0
 // Preserve short taps even when the software renderer is busy for the
 // entire press. Split the next step, never add extra simulation time.
 let flightTap=null,footTap=null
 // A display callback can be late even when simulation work is inexpensive.
 // A real control event may submit ONE early frame per stalled RAF interval.
 // Never spin a second loop or count that submission as an extra display frame.
-let wakeTimer=0,submitted=false,priorRAF=0,extraWork=0
+let wakeTimer=0,submitted=false,extraWork=0,earlyScene=null
 function wakeForControl(event){
  if(wakeTimer||submitted||!started||paused||panel||document.hidden||event.repeat)return
  if(event.type==='pointermove'&&!drag&&!document.pointerLockElement&&!event.buttons)return
@@ -562,11 +562,18 @@ for(const type of ['keydown','keyup','pointerdown','pointermove','wheel','touchm
 }
 function loop(timestamp){
  if(wakeTimer){clearTimeout(wakeTimer);wakeTimer=0}
+ const submittedEarly=submitted
  submitted=false
- if(!paused&&priorRAF)samplePlay(timestamp-priorRAF)
- priorRAF=paused?0:timestamp
  if(timestamp>lastTime)tick(timestamp)
+ else if(submittedEarly&&!paused)reportFrame(null,0)
  requestAnimationFrame(loop)
+}
+// Read the monotonic clock after drawing. RAF timestamps can predate a
+// long task in this very frame. Coalesce an early input draw and the
+// scheduled draw into at most one update per browser display opportunity.
+function reportFrame(source,elapsed){
+ if(typeof pacing!=='undefined')pacing.sample(performance.now(),elapsed+extraWork,source||earlyScene)
+ earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
  if(typeof fortress!=='undefined'&&fortress.active){lastTime=t;fortress.tick(t);return}
@@ -628,23 +635,15 @@ function tick(t,early=false){
     tone.connect(gain);gain.connect(ac.destination);tone.start();tone.stop(start+.45)
    }
   }
-  draw()
+  const source=draw()
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
   if(typeof fortress!=='undefined'&&fortress.approach(s))return
   const elapsed=performance.now()-workStart
   if(early){
-   extraWork+=elapsed
+   extraWork+=elapsed;earlyScene=source
    return
   }
-  if(typeof pacing!=='undefined')pacing.sample(t,elapsed+extraWork)
-  workSum+=elapsed+extraWork;extraWork=0
-  frameCount++
-  if(t-windowStart>=1200){
-   let ms=(t-windowStart)/Math.max(1,frameCount)
-   $('renderer').textContent=((alpine.weight(s)?alpine.accelerated:gpuRender)?'WebGL 2':'Software 3D')+' · '+Math.round(1000/ms)+' fps · '+Math.round(ms)+' ms'+(gpuRender||alpine.weight(s)?'':' / '+(sceneCount*1000/(t-windowStart)).toFixed(1)+' scene fps')
-   if(typeof earthBoot!=='undefined')earthBoot.state.mainMs=workSum/frameCount
-   windowStart=t;frameCount=0;sceneCount=workSum=0
-  }
+  reportFrame(source,elapsed)
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio()}
  }
 }
@@ -773,7 +772,7 @@ function menu(v,help=false){
  if(v&&document.pointerLockElement)document.exitPointerLock()
  if(typeof pacing!=='undefined')pacing.invalidate()
  if(typeof costScope!=='undefined')costScope.invalidate()
- paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=workSum=0;keys={};drag=null;updateAudio()
+ paused=v;lastTime=performance.now();earlyScene=null;extraWork=0;keys={};drag=null;updateAudio()
  if(v){playMenu.show(help);$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
 function manual(){
