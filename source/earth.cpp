@@ -127,6 +127,12 @@ float islet(float u,float v,bool basin){
  return mix(mix(p[0],p[1],x-a),mix(p[768],p[769],x-a),y-b);
 }
 API(enableCoast) void enableCoast(){coastReady=true;}
+// A cubic B-spline reconstruction near mixed pixels rounds raster
+// corners. Keep the source classification of isolated land and water.
+float cubic(float a,float b,float c,float d,float f){
+ float s=1-f;
+ return (a*s*s*s+b*(4-6*f*f+3*f*f*f)+c*(4-6*s*s+3*s*s*s)+d*f*f*f)/6;
+}
 float land(float x,float y){
  if(!coastReady)return 1;
  float u=.189593889f+x/(TAU*6371000*.835711526f);
@@ -141,8 +147,21 @@ float land(float x,float y){
  if(lo<0)lo=width-1;if(hi==width)hi=0;
  B* src=shore+(local?2097152:0)+row*width;
  float value=mix(mix(src[lo],src[hi],p),mix(src[lo+width],src[hi+width],p),q);
+ if(value>0&&value<255){
+  int l=lo?lo-1:width-1,r=hi==width-1?0:hi+1;
+  auto line=[&](int offset){
+   B *row=src+offset*width;
+   return cubic(row[l],row[lo],row[hi],row[r],p);
+  };
+  float filtered=cubic(line(row?-1:0),line(0),line(1),line(row<1022?2:1),q);
+  value=mix(value,filtered,sm(0,58,value)*sm(255,197,value));
+ }
  if(value<181)value=mx(value,islet(local?a:u,local?b:v,local));
- return sm(80,181,value);
+ if(value<=65||value>=196)return value>=196?1:0;
+ // Bends in the tidal edge are anchored in longitude and latitude.
+ // Integer longitudinal frequencies make the dateline continuous.
+ float bend=6*sin1(TAU*(733*u-361*v))+1.5f*sin1(TAU*(1591*u+1793*v));
+ return sm(80,181,value+bend);
 }
 API(soilAt) float soilAt(float x,float y){return land(x,y);}
 #include "district.h"
@@ -182,6 +201,7 @@ float countryRock(float x,float y){
 float baseTerrain(float x,float y){
  return hollows::surface(x,y,countryRock(x,y),hollows::site(x,y));
 }
+U revision=1;
 #include "sculpt.h"
 #include "blocks.h"
 // The survey and flight floor keep reporting the waterline. Derive a
@@ -296,20 +316,6 @@ void tri(V a,V b,V c,U x,U y,U z){
 #include "grove.h"
 void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;float cover;};
-// Intersect triangles with the remaining rock slab, in 3D before
-// projection. Both faces of a breach stop at the zero-cover contour.
-void clipRock(Grid a,Grid b,Grid c){
- Grid g[3]={a,b,c},out[4];int n=0;
- for(int i=0,j=2;i<3;j=i++){
-  Grid u=g[j],v=g[i];
-  if((u.cover>0)!=(v.cover>0)){
-   float t=u.cover/(u.cover-v.cover);
-   out[n++]={mix(u.p,v.p,t),mix(u.col,v.col,t)};
-  }
-  if(v.cover>0)out[n++]=v;
- }
- for(int j=2;j<n;j++)tri(out[0].p,out[j-1].p,out[j].p,pack(out[0].col),pack(out[j-1].col),pack(out[j].col));
-}
 int N=36,firstRing=0;
 Grid grid[73][73];
 V lattice[11][73][73],corner[11];
@@ -511,16 +517,8 @@ namespace approach {
  }
 }
 void groundFace(Grid a,Grid b,Grid c){
- if(a.cover<=0||b.cover<=0||c.cover<=0){clipRock(a,b,c);return;}
- // Keep the two open mouths free of vertical triangles where the
- // exterior lattice crosses from the ramp to the top of the arch.
- if(ab(a.local.z-b.local.z)+ab(a.local.z-c.local.z)>6){
-  auto p=hollows::site(a.local.x,a.local.y);
-  if(hollows::zone(p)&&(ab(p.y)<12||ab(p.y-hollows::length)<12)&&hollows::gap(p)<2){
-   float l=mn(a.local.y,mn(b.local.y,c.local.y)),r=mx(a.local.y,mx(b.local.y,c.local.y)),o=a.local.y-p.y;
-   if(l<o&&r>=o||l<=o+hollows::length&&r>o+hollows::length)return;
-  }
- }
+ // Apertures are cut by the same metre mask as voxel buildings.
+ // Keep the exterior continuous until the corresponding walls are resident.
  V n=norm(cross(b.local-a.local,c.local-a.local));
  if(n.z<0)n=n*(-1);
  // Vertex normals and the baked slope map carry the distant lighting.
@@ -537,7 +535,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
  float x=i*step,y=j*step;
  if(v.rev!=revision||v.x!=i||v.y!=j){
-  v.x=i;v.y=j;v.rev=revision;auto q=hollows::column(x,y);v.z=q.skin;v.cover=q.cover;v.until=-1;v.depth=level<5?waterDepth(x,y):0;
+  v.x=i;v.y=j;v.rev=revision;v.z=baseTerrain(x,y)+sculpt::offset(x,y);v.cover=1;v.until=-1;v.depth=level<5?waterDepth(x,y):0;
  }
  if(paint){
   float canopy=sm(100,490,root(sq(x-X)+sq(y-Y)));
@@ -605,6 +603,7 @@ void terrain(){
   px=cx;py=cy;
  }
 }
+namespace strata {void mesh();}
 #include "masonry.h"
 V axisX={1,0,0},axisY={0,1,0},origin,axisZ={0,0,1};
 float fade=0,detail=1;
@@ -891,9 +890,8 @@ void flora(){
   float d2=sq(x-X)+sq(y-Y);
   if(d2>366||modified(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
   if(sculpt::offset(x,y)<-.03f)continue;
-  auto ground=hollows::column(x,y);
-  if(ground.broken())continue;
-  float z=ground.skin;
+  if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)continue;
+  float z=terrainZ(x,y);
   if(!visible({x,y,z},.7f))continue;
   float w=sm(.1f,.35f,land(x,y))*sm(366,67,d2)*sm(535,260,z)*sm(36,13,h);
   Habitat hb=habitat(x,y);
@@ -1455,8 +1453,8 @@ void raster(int start,int end){
       float dist=1/z;
       V local=(line+right*((x+.5f-W*.5f)/fov))*dist+cameraTail,loc=eye+local;
       if(v<landEnd){
-      if(used){
-       int a=int(fl((eye.x-cutX)+local.x))+256,b=int(fl((eye.y-cutY)+local.y))+256;
+      {
+       int a=int(fl((eye.x-cutX)+local.x/chartEast))+256,b=int(fl((eye.y-cutY)+local.y))+256;
        if(U(a)<512&&U(b)<512&&cuts[a+512*b])continue;
       }
       if(loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
@@ -1509,6 +1507,7 @@ void raster(int start,int end){
   }
  }
 }
+#include "rockmesh.h"
 #include "underground.h"
 #include "surface.h"
 #include "software.h"

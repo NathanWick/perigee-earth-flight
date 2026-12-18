@@ -21,37 +21,9 @@ float offset(float x,float y){
  return mix(mix(at(i,j).dz,at(i+1,j).dz,x-i),mix(at(i,j+1).dz,at(i+1,j+1).dz,x-i),y-j);
 }
 }
-// Vertical cut through the same immutable fault system and editable
-// exterior. A negative cover is a real opening, not a lower height map
-// smeared across the chamber. Keep the buried bed in a separate span.
-namespace hollows {
-struct Rock {
- float skin,cover,bed;
- int lane;
- bool broken()const{return lane>=0&&cover<=0;}
- float ground()const{return broken()?bed:skin;}
-};
-float thickness(Site s,int k,float cover){
- float edge=mn(mn(s.y,length-s.y),-side(s,k));
- return mx(cover,mx(1.05f-edge,-.35f));
-}
-Rock column(float x,float y){
- Site s=site(x,y);
- float skin=surface(x,y,countryRock(x,y),s)+sculpt::offset(x,y);
- int k=upper(s);
- if(k<0||land(x,y)<=.92f)return {skin,64,skin,-1};
- float vault=roof(s,k);
- // Preserve the jamb and the web between levels. Excavation can
- // remove the cap, never the bed or another branch below it.
- float cover=thickness(s,k,skin-vault);
- return {vault+cover,cover,floor(s.y,s,k),k};
-}
-}
-API(terrainLevel) float terrainZ(float x,float y){return hollows::column(x,y).ground();}
-API(rockCover) float rockCover(float x,float y){
- auto q=hollows::column(x,y);
- return q.lane<0?10000:q.cover;
-}
+#include "strata.h"
+API(terrainLevel) float terrainZ(float x,float y){return strata::ground(x,y);}
+API(rockCover) float rockCover(float x,float y){return strata::cover(x,y);}
 API(soilChange) float soilChange(float x,float y){return sculpt::offset(x,y);}
 extern "C" int modified(int,int);
 namespace sculpt {
@@ -62,7 +34,11 @@ int brush(int x,int y,int cm,int id){
   if((cm!=-35&&cm!=-50&&cm!=35&&cm!=50)||land(x,y)<.93f||shoreDistance(x,y)<2)return 0;
   if(modified(x,y)||modified(x-1,y)||modified(x,y-1)||modified(x-1,y-1))return 0;
   float dz=at(x,y).dz;
-  if(cm>0?dz>=-.001f:dz<=-2.999f||hollows::column(x,y).broken())return 0;
+  if(cm<0&&(dz<=-2.999f||strata::cut(x,y)||rockCover(x,y)<=0))
+   return strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,33);
+  if(cm>0&&strata::cut(x,y))
+   return strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,35);
+  if(cm>0&&dz>=-.001f)return 0;
  }
  // Calculate the entire dab before writing any samples so smoothing has no directional bias.
  Node pending[441];int n=0,extra=0;
@@ -85,7 +61,7 @@ int brush(int x,int y,int cm,int id){
    // Backfill only reverses missing soil. It cannot create a mound.
    float next=old+cm*.01f*(1-sm(.34f,.91f,d));
    dz=cm<0?mn(old,mx(-3,next)):mx(old,mn(0,next));
-   if(cm<0&&hollows::column(i,j).broken())continue;
+   if(cm<0&&rockCover(i,j)<=0)continue;
   }
   if(ab(dz-old)<.0001f)continue;
   if(!at(i,j).used)extra++;

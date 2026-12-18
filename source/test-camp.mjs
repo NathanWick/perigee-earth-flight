@@ -202,3 +202,38 @@ for(let i=0;i<80;i++)game.step()
 game.kit.useCraft(6,'Refill')
 assert.equal(wasm.terrainLevel(0,2),0)
 console.log('Underfoot scoop, gravity, save reload, undo, aimed scoop and refill passed')
+// Follow actual controls and 120 Hz gravity through previously sampled rock.
+reload()
+let hole,base,bed
+for(let i=34;i<160&&!hole;i++){
+ const h=wasm.terrainLevel(i,76)
+ if(Math.abs(h)>3||wasm.shoreDistance(i,76)<3||wasm.modified(i,76))continue
+ const z=wasm.footing(i,76,-14)
+ if(z<-14&&z>-25&&wasm.ceiling(i,76,z)<-6){hole=i;base=h;bed=z}
+}
+assert(hole)
+game.at(hole,76)
+game.s.tilt=1.3
+game.forge.settle(game.s)
+let drop=0,initial=game.s.feet
+console.log('deep cave',hole,base,bed,initial)
+for(let i=0;i<64;i++){
+ const h=game.s.feet
+ dig()
+ if(game.s.jump>2)drop++
+ for(let t=0;t<240&&(game.s.jump>0||t<3);t++)game.step()
+
+ assert(game.s.feet<h-.3,'Stuck at '+h+' '+game.notice)
+}
+assert(game.s.feet<bed-5&&drop>=1)
+const deep=game.s.feet
+game.s.tilt=0
+dig()
+console.log('wall',game.notice)
+assert.equal(game.notice,'Passage cut · T for torch')
+assert(Math.abs(wasm.footing(hole,77.5,deep+.6)-deep)<.01)
+assert(wasm.ceiling(hole,77.5,deep)>deep+2)
+assert(wasm.ceiling(hole,77.5,deep)<deep+3)
+reload()
+assert(Math.abs(wasm.footing(hole,77.5,deep+.3)-deep)<.01)
+console.log('Fall, deep continuation, lateral excavation and replay passed')

@@ -9,10 +9,10 @@
 <link rel="stylesheet" href="./app.css?v=45">
 <link rel="stylesheet" href="./camp.css?v=45">
 <link rel="stylesheet" href="./fieldguide.css?v=21">
-<link rel="stylesheet" href="./play.css?v=47">
+<link rel="stylesheet" href="./play.css?v=48">
 <link rel="stylesheet" href="./sanctuary.css?v=34">
 <link rel="stylesheet" href="./gallery.css?v=37"><link rel="stylesheet" href="./fortress.css?v=37">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=47">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=48">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -171,8 +171,8 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./chart.js?v=47"></script>
-<script src="./boot.js?v=47" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./chart.js?v=48"></script>
+<script src="./boot.js?v=48" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -269,7 +269,7 @@ Building · LB / RB cycle tools, Y switches groups, RT applies and LT digs. D-pa
 
 Flight · Tap Right Arrow or D-pad right to pick a landing speed. Hold RB with RT to boost upward or with the stick to fly fast. RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit, down returns home and left changes camera. Y exits when parked or selects a star in orbit.</p>
 <h3>Tools and camera</h3><p>V switches between first and third person. Z or Square opens the pack and workbench. Cycle tools with L1 and R1. Use 6 to mine, 7 for the shovel, 8 to plant a torch and 9 to build a campfire. Use the axe on a stump for another log.</p>
-<h3>Digging</h3><p>Equip 7 and click, press X or squeeze RT. Look straight down to dig underfoot. Aim farther out to shape the ground ahead. Tap 7 again or tap LT while stationary to cycle Dig, Refill and Till. A crafted wooden shovel cuts deeper and tills grass. Dig up to 3 m in dry soil. Try Earth map → Thin roof to break into the Quartz caves. T lights your torch.</p>
+<h3>Digging</h3><p>Equip 7 and click, press X or squeeze RT. Look straight down to dig underfoot. Aim farther out to shape the ground ahead. Tap 7 again or tap LT while stationary to cycle Dig, Refill and Till. A crafted wooden shovel cuts deeper and tills grass. Keep digging through soil and rock. Below ground, face a wall to tunnel sideways. Use your flight pack to climb out. Try Earth map → Thin roof to break into the Quartz caves. T lights your torch.</p>
 <h3>Swimming</h3><p>Try U → Pearl Lagoon and walk forward. Hold X or Ctrl to dive and Space to surface. On a controller hold B to dive or A to rise. Shift swims faster.</p><h3>Personal flight &amp; Pinecrest Zoo</h3><p>While on foot, press 0 or double tap Jump to fly. Hold Space to climb, X to descend and Shift to boost. Press 0 to land. Use U for Pinecrest Zoo and its directory. In Companions (K), select a pet and choose Move to zoo or Bring with me.</p><h3>On foot</h3><p>1 axe · 2 sword · 3 flask · 4 torch. Use X or click. Open Z to wear armor. Speak to Mira, Rowan or Ivo at Pinecrest Green with F. The gold arrow follows real waterways, wild animals and survey routes. Read your notes in Z. Use U for fast travel. Return to the same ranger for your reward.</p><h3>Keyboard &amp; mouse</h3>
 <section><div>Star atlas / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Boost<kbd>Shift</kbd></div>
@@ -293,15 +293,15 @@ Flight · Tap Right Arrow or D-pad right to pick a landing speed. Hold RB with R
 <script src="./sky-time.js?v=37"></script>
 <script src="./physics.js?v=45"></script>
 <script src="./universe.js?v=45"></script>
-<script src="./scene.js?v=45"></script>
+<script src="./scene.js?v=48"></script>
 <script src="./wild.js?v=37"></script>
-<script src="./alpine.js?v=45"></script>
+<script src="./alpine.js?v=48"></script>
 <script src="./ecology.js?v=45"></script>
-<script src="./flight.js?v=46"></script>
+<script src="./flight.js?v=48"></script>
 <script src="./lives.js?v=37"></script>
 <script src="./tracking.js?v=37"></script>
 <script src="./expedition.js?v=45"></script>
-<script src="./forge.js?v=47"></script>
+<script src="./forge.js?v=48"></script>
 <script src="./ship.js?v=37"></script>
 <script src="./reserves.js?v=45"></script>
 <script src="./trials.js?v=46"></script>
@@ -309,7 +309,7 @@ Flight · Tap Right Arrow or D-pad right to pick a landing speed. Hold RB with R
 <script src="./sanctuary.js?v=37"></script>
 <script src="./companions.js?v=45"></script>
 <script src="./session.js?v=45"></script><script src="./coop.js?v=45"></script>
-<script src="./camp.js?v=47"></script>
-<script src="./controller.js?v=47"></script>
+<script src="./camp.js?v=48"></script>
+<script src="./controller.js?v=48"></script>
 <script src="./admin.js?v=38"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=37"></script><script src="./sky-display.js?v=45"></script><script src="./mirror.js?v=37"></script><script src="./trail.js?v=47"></script><script src="./helios.js?v=37"></script><script src="./giants.js?v=45"></script><script src="./pacing.js?v=38"></script><script src="./spawn.js?v=45"></script><script src="./profiler.js?v=45"></script><script src="./inertia.js?v=46"></script><script src="./play.js?v=45"></script><script src="./siege.js?v=37"></script><script src="./fortress.js?v=37"></script></body></html>
+<script src="./sunset.js?v=37"></script><script src="./sky-display.js?v=45"></script><script src="./mirror.js?v=37"></script><script src="./trail.js?v=48"></script><script src="./helios.js?v=37"></script><script src="./giants.js?v=45"></script><script src="./pacing.js?v=38"></script><script src="./spawn.js?v=45"></script><script src="./profiler.js?v=45"></script><script src="./inertia.js?v=46"></script><script src="./play.js?v=45"></script><script src="./siege.js?v=37"></script><script src="./fortress.js?v=37"></script></body></html>

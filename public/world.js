@@ -61,7 +61,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=45')
+    let child=new Worker('world.js?terrain&v=48')
     child.postMessage({coast:coastData,islands,rivers,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -83,6 +83,10 @@ function sample(data,x,y){
 // Same texel centres, separate regional chart, and sparse high-resolution
 // islands as the surface engine. This replaces the 44 MB helper mask.
 let coastData,islands,uplands,valleys,rivers
+function shoreCubic(a,b,c,d,f){
+ const s=1-f
+ return (a*s*s*s+b*(4-6*f*f+3*f*f*f)+c*(4-6*s*s+3*s*s*s)+d*f*f*f)/6
+}
 function coverage(lon,lat){
  if(planet)return 1
  if(!coastData)return smooth(91,142,map(lon,lat)>>8&255)
@@ -94,6 +98,12 @@ function coverage(lon,lat){
  const lo=Math.floor(x),l=lo<0?w-1:lo,r=l===w-1?0:l+1,top=Math.floor(y),k=(basin?2097152:0)+top*w
  const data=coastData
  let value=mix(mix(data[k+l],data[k+r],x-lo),mix(data[k+l+w],data[k+r+w],x-lo),y-top)
+ if(value>0&&value<255){
+  const left=l?l-1:w-1,right=r===w-1?0:r+1
+  const line=i=>shoreCubic(data[i+left],data[i+l],data[i+r],data[i+right],x-lo)
+  const b=shoreCubic(line(top?k-w:k),line(k),line(k+w),line(top<1022?k+2*w:k+w),y-top)
+  value=mix(value,b,smooth(0,58,value)*smooth(255,197,value))
+ }
  if(value<181&&islands){
   const cx=u*6144,cy=v*(basin?4096:3072),i=Math.floor(cx/16),j=Math.floor(cy/16)
   const addr=(j+(basin?192:0))*768+i*2,index=islands[addr]+islands[addr+1]*256-1
@@ -103,7 +113,9 @@ function coverage(lon,lat){
    value=Math.max(value,mix(mix(islands[idx],islands[idx+1],fx%1),mix(islands[idx+768],islands[idx+769],fx%1),fy%1))
   }
  }
- return smooth(80,181,value)
+ if(value<=65||value>=196)return value>=196?1:0
+ const s=lon/360+.5,t=.5-lat/180
+ return smooth(80,181,value+6*Math.sin(TAU*(733*s-361*t))+1.5*Math.sin(TAU*(1591*s+1793*t)))
 }
 // Return elevation in the top byte and material in the low three bytes.
 function terrainField(x,y){

@@ -25,7 +25,7 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
-U revision=1;
+
 API(worldRevision) U worldRevision(){return revision;}
 B cuts[512*512];
 API(maskData) B* maskData(){return cuts;}
@@ -47,11 +47,11 @@ int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 namespace sanctuary {extern int last;}
 API(resetWorld) void resetWorld(){
  sanctuary::last=0;
- ++revision;sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
+ ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }
 API(solidAt) int solidAt(int x,int y,int z){
- auto c=lookup(x,y);return c?c->get(z):hollows::open(x+.5f,y+.5f,z+.5f)?0:z<natural(x,y)?7:0;
+ auto c=lookup(x,y);return c?c->get(z):strata::solid(x,y,z+.5f)?7:0;
 }
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr;}
 API(elevation) float elevation(float x,float y){
@@ -60,15 +60,7 @@ API(elevation) float elevation(float x,float y){
 }
 API(footing) float footing(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
- if(!c){
-  auto p=hollows::site(x,y);
-  if(!hollows::inside(p))return terrainZ(x,y);
-  auto cut=hollows::column(x,y);
-  if(below>=cut.skin-.001f&&!cut.broken())return cut.skin;
-  int lane=hollows::passage(p,below,1.15f);
-  if(lane>=0&&land(x,y)>.92f)return hollows::floor(p.y,p,lane);
-  return terrainZ(x,y);
- }
+ if(!c)return strata::foot(x,y,below);
  for(int k=mn(c->top-1,fl(below));k>=c->base-LOW;k--){
   int m=c->get(k);if(!m)continue;
   float z=k+topAt(m,x-c->x,y-c->y);
@@ -78,15 +70,7 @@ API(footing) float footing(float x,float y,float below){
 }
 API(ceiling) float ceiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));
- if(!c){
-  auto p=hollows::site(x,y);
-  int lane=hollows::passage(p,feet,.15f);
-  if(lane>=0&&land(x,y)>.92f){
-   auto cut=hollows::column(x,y);
-   if(lane!=cut.lane||(!cut.broken()&&feet<cut.skin-.001f))return hollows::roof(p,lane);
-  }
-  return 10000;
- }
+ if(!c)return strata::ceiling(x,y,feet);
  for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++){
   int m=c->get(k);if(!m)continue;
   float hi=k+topAt(m,x-c->x,y-c->y),lo=k+bottomAt(m,x-c->x,y-c->y);
@@ -101,10 +85,10 @@ bool change(int x,int y,int z,int mat){
   if(used>=MAXCOL||z<b-LOW||z>=b+HIGH||(!mat&&z>=b))return false;
   Column &c=columns[used];slots[idx]=++used;
   c.x=x;c.y=y;c.base=c.top=c.lo=c.hi=b;
-  bool tube=hollows::tube(x+.5f,y+.5f);
+  bool tube=hollows::tube(x+.5f,y+.5f)||strata::active;
   for(int j=0;j<LOW+HIGH;j++){
    int level=b+j-LOW;
-   c.cell[j]=j>=LOW||tube&&hollows::open(x+.5f,y+.5f,level+.5f)?0:j<LOW-3?7:6;
+   c.cell[j]=j>=LOW||tube&&!strata::solid(x,y,level+.5f)?0:j<LOW-3?7:6;
   }
  }
  auto &c=columns[slots[idx]-1];
@@ -119,6 +103,7 @@ bool change(int x,int y,int z,int mat){
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
  if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
+ if(mat>=33&&mat<=35){stored=false;return strata::excavate(x,y,z,mat);}
  if(mat>=20&&mat<=32){stored=false;return sculpt::brush(x,y,z,mat);}
  if(partial(mat)){stored=false;return change(x,y,z,mat);}
  if(mat<0||mat>14||mat==6||mat==7)return 0;

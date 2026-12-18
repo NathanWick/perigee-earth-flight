@@ -110,8 +110,8 @@ void cutPiece(V p,int code,V col,float d){
  }
 }
 void masonry(){
+ if(!shadowPass){memset(cuts,0,sizeof cuts);strata::mesh();}
  if(!used)return;
- if(!shadowPass)memset(cuts,0,sizeof cuts);
  int ox=int(fl(X)),oy=int(fl(Y));
  // Do not traverse the zoo's voxel interiors when only the skyline
  // is visible. The same bounds select the distant pavilion meshes.

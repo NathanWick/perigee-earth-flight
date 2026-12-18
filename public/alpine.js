@@ -212,7 +212,7 @@ const alpine=(()=>{
      vec3 world=camera+vec3(delta.x/chartEast,delta.yz);
      float dist=length(point);
      if(terrain==1){
-     vec2 index=floor(delta.xy+cutOrigin)+256.;
+     vec2 index=floor(vec2(delta.x/chartEast,delta.y)+cutOrigin)+256.;
      if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
      float t=length(delta.xy)*(mix(.000237,.000135,smoothstep(120.,1650.,camera.z))+.0005*wet);
      float fog=1.-(1.-smoothstep(4800.,9000.,length(delta.xy)))/(1.+t+t*t);
@@ -810,14 +810,14 @@ const alpine=(()=>{
  function gradient(q){
   if(!m)return null
   const [x,y]=local(q)
-  if(m.modified(Math.floor(x),Math.floor(y))||q.feet!=null&&m.tube?.(x,y)&&q.feet<m.terrainLevel(x,y)-1)return null
+  if(m.modified(Math.floor(x),Math.floor(y))||m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return null
   const span=.58
   return [(m.terrainLevel(x+span,y)-m.terrainLevel(x-span,y))/(span*2),
           (m.terrainLevel(x,y+span)-m.terrainLevel(x,y-span))/(span*2)]
  }
  function deflect(q,dx,dy){
   const [x,y]=local(q)
-  if(q.feet!=null&&m.tubeZone?.(x,y)&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
+  if(m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
   m.slide(x,y,dx,dy)
   if(typeof fortress!=='undefined')return fortress.block(q,x,y,config[120],config[121])
   return [config[120],config[121]]

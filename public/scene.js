@@ -43,6 +43,17 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   vec2 addr=vec2(i%42,i/42)*18.+vec2(1.,449.)+mod(q,16.);
   return textureLod(islandChart,addr/vec2(768.,1024.),0.).r;
  }
+ // Fold the four cubic basis weights into pairs of linear taps.
+ // Identical B-spline and shore bends to the WASM and worker samples.
+ float roundCoast(highp sampler2D atlas,vec2 uv){
+  vec2 size=vec2(textureSize(atlas,0));
+  vec2 p=uv*size-.5,t=fract(p),s=1.-t;
+  vec2 a=s*s*s/6.,b=(4.-6.*t*t+3.*t*t*t)/6.;
+  vec2 c=(4.-6.*s*s+3.*s*s*s)/6.,d=t*t*t/6.;
+  vec2 lo=(floor(p)-.5+b/(a+b))/size,hi=(floor(p)+1.5+d/(c+d))/size;
+  return mix(mix(textureLod(atlas,lo,0.).r,textureLod(atlas,vec2(hi.x,lo.y),0.).r,c.x+d.x),
+    mix(textureLod(atlas,vec2(lo.x,hi.y),0.).r,textureLod(atlas,hi,0.).r,c.x+d.x),c.y+d.y);
+ }
  float groundCover(vec2 geo,vec2 metres,float footprintM){
   if(world.x!=0.)return 1.;
   // geodetic coverage
@@ -60,7 +71,15 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    if(size>=1.8)return average;
   }
   float v=regional?textureLod(coastBasin,r,0.).r:textureLod(coastWorld,uv,0.).r;
+  if(v>0.&&v<1.){
+   float b=regional?roundCoast(coastBasin,r):roundCoast(coastWorld,uv);
+   v=mix(v,b,smoothstep(0.,58./255.,v)*smoothstep(0.,58./255.,1.-v));
+  }
   if(v<.71)v=max(v,island(regional?r:uv,regional));
+  if(v>65./255.&&v<196./255.){
+   vec2 a=vec2(dot(uv,vec2(733.,-361.)),dot(uv,vec2(1591.,1793.)));
+   v+=dot(sin(a*(2.*PI)),vec2(6.,1.5))/255.;
+  }
   return mix(smoothstep(80./255.,181./255.,v),average,smoothstep(.28,1.8,size));
  }
  // Bake the same metre lattice that terrainZ and colorAt use. The local

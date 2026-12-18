@@ -75,8 +75,8 @@ for(let y=2;y<4222;y+=2)if(m.rockCover(m.tubePath(-131072,y,0),y)<=0)exposed++
 assert(exposed>0)
 assert(m.rockCover(sx,sy)>1.4&&m.rockCover(sx,sy)<1.75)
 // Cast a vertical ray just off the grid diagonal through the actual
-// terrain triangles submitted to the GPU. A lower mesh alone cannot
-// pass this check. There must be no exterior face across the hole.
+// terrain triangles and the 1 m aperture mask submitted to the GPU.
+// Both the software rasterizer and GLSL discard masked land pixels.
 function skinAcrossShaft(){
  const config=new Float32Array(m.memory.buffer,m.config(),256)
  config.set([sx,sy,4,1,0,0,1.25,1,0,0,0,1,0,0,0,-1,0])
@@ -84,6 +84,17 @@ function skinAcrossShaft(){
  m.render(300,200,2,0)
  const [start,count]=new Int32Array(m.memory.buffer,m.batches()+8,2)
  assert(start>=0&&count>0)
+ const mask=new Uint8Array(m.memory.buffer,m.maskData(),512*512)
+ if(mask[256+512*256]){
+  // Require real geometry at the bottom of the opening.
+  const [at,num]=new Int32Array(m.memory.buffer,m.batches()+16,2)
+  assert(at>=0&&num>0)
+  const rock=new Float32Array(m.memory.buffer,m.geometry()+16*at,num*4)
+  let bed=false
+  for(let k=0;k<rock.length;k+=4)if(Math.abs(rock[k])<.01&&Math.abs(rock[k+1])<.01&&Math.abs(rock[k+2]-(cap+4-floor))<.03)bed=true
+  assert(bed,'No visible floor below the opening')
+  return false
+ }
  const g=new Float32Array(m.memory.buffer,m.geometry()+16*start,4*count)
  function edge(i,j){return (g[i]-.04)*(g[j+1]-.07)-(g[i+1]-.07)*(g[j]-.04)}
  for(let i=0;i<g.length;i+=12){

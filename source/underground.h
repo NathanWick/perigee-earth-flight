@@ -45,11 +45,6 @@ void ore(float x,float y,float z,U id){
   rod(p,p+axisZ*(.17f+.34f*rand1(id+j))+axisX*(.22f*sin1(j)),.128f,.048f,crystal*(.82f+.3f*rand1(id+j)),5);
  }
 }
-// Immutable vault vertices are expensive to survey. Keep a small
-// rolling window, applying the current edit field on every draw.
-struct CapPoint {V p;float cover,limit;};
-struct CapPatch {U id;int j;CapPoint nodes[5][9];};
-CapPatch vaults[96][2][6];
 void draw(){
  total=0;if(h>140||(!params[128]&&!near(X,Y)))return;
  float t=impact[3];
@@ -66,154 +61,25 @@ void draw(){
  Site p=site(X,Y);float x0=X-p.x,y0=Y-p.y;
  bool cave=zone(p)&&land(X,Y)>.92f;
  if(cave){
-  int first=mx(0,fl((p.y-96)/2)*2),end=mn(length,p.y+96);
-  float ventY=saddle(p),ventX=x0+axis(ventY,p);
-  bool daylight=ab(p.y-ventY)<114&&rockCover(ventX,y0+ventY)<=0;
-  // Darkness beyond the torch range obscures only the unloaded continuation.
-  auto panel=[&](V a,V b,V c,V d,V col){
-   V mid=(a+b+c+d)*.25f;
-   float d2=dot(mid-eye,mid-eye),flame=params[180]>0?1:0;
-   float rim=sm(24,0,mn(mid.y-y0,length-(mid.y-y0)));
-   float look=ab(dot(norm(cross(b-a,c-a)),norm(eye-mid)));
-   float light=(.14f+.24f*rim+(.43f+.94f*flame)/(1+.022f*d2))*(.68f+.35f*look);
-   float shaft=daylight?sm(23,0,root(sq(mid.y-y0-ventY)+sq(mid.x-ventX))):0;
-   V rock=col*V{1,.87f,.72f}*(light+shaft*.75f);
-   if(p.lava)rock=rock+V{61,12,2}*(sm(1.8f,-.3f,mid.z-floor(mid.y-y0,p,0))*(.6f+.4f*sin1(mid.y*.93f)));
-   U v=pack(mix(rock,rgb(0x090911),sm(1050,5950,d2)));face(a,b,c,v);face(c,d,a,v);
-  };
-  for(int j=first;j<end;j+=2){
-   float s=axis(j,p),u=offset(j,p.id);
-   float r=width(j,p.id);
-   for(int k=0;k<2;k++){
-    float z=floor(j,p,k),zz=floor(j+2,p,k);
-    float m=s+(k?u:0),n=axis(j+2,p)+(k?offset(j+2,p.id):0);
-    if(ab(p.x-m)>96)continue;
-    float w=width(j+2,p.id),du=offset(j+2,p.id);
-    V rock=p.lava?rgb(0x413438):rgb(0x536877);
-    V gravel=p.lava?rgb(0x53423c):rgb(0x57605c);
-    fade=fog(18);
-    auto pt=[&](float a,int row,float top){
-     float y=j+row*2,b=row?n:m;
-     Site q={b+a*(row?w:r),y,p.id,p.lava,p.i,p.j};
-     float t=row?zz:z;
-     return V{x0+q.x,y0+y,top?mix(t,roof(q,k),top):t};
-    };
-    // A common floor at the junction keeps the two tunnels connected.
-    float l=-1,f=1,ll=-1,ff=1;
-    if(separation(j)<.01f&&(ab(u)<2*r||ab(du)<2*w)){
-     if((u>=0)!=bool(k)){f=mn(1,ab(u)/2/r);ff=mn(1,ab(du)/2/w);}
-     else{l=-mn(1,ab(u)/2/r);ll=-mn(1,ab(du)/2/w);}
-    }
-    if(j==0||j==length-2){
-     int endRow=j?1:0;
-     for(int u=0;u<12;u++){
-      V a=pt(mix(j?ll:l,j?ff:f,u/12.f),endRow,0),b=pt(mix(j?ll:l,j?ff:f,(u+1)/12.f),endRow,0);
-      V delta={0,j?2.2f:-2.2f,-.11f};
-      panel(a,b,b+delta,a+delta,gravel);
-     }
-    }
-    if((j==first&&j>0)||(j==end-2&&j<length-2)){
-     int row=j==first?0:1;
-     for(int i=0;i<6;i++){
-      float a=mix(row?ll:l,row?ff:f,i/6.f),b=mix(row?ll:l,row?ff:f,(i+1)/6.f);
-      panel(pt(a,row,0),pt(b,row,0),pt(b,row,1),pt(a,row,1),rgb(0x090911));
-     }
-    }
-    V floorCol=gravel*(.89f+.058f*rand1(p.id+j));
-    // Stratified ledges and veins follow the branch cross section.
-    for(int i=0;i<5;i++){
-     float a=i*.2f,b=a+.2f;
-     panel(pt(mix(l,f,a),0,0),pt(mix(l,f,b),0,0),pt(mix(ll,ff,b),1,0),pt(mix(ll,ff,a),1,0),floorCol*(.91f+.12f*rand1(p.id+5*j+i)));
-    }
-    for(int i=0;i<6;i++){
-     float a=i/6.f,b=(i+1)/6.f;
-     V A=pt(mix(l,f,a),0,1),B=pt(mix(l,f,b),0,1),C=pt(mix(ll,ff,b),1,1),D=pt(mix(ll,ff,a),1,1);
-     V tint=rock*(.42f+.26f*rand1(p.id+j+i));
-     // Refine only roofs that can intersect exposed ground. In a
-     // stacked crossing a cut in the upper roof cannot remove the lower.
-     bool nearCut=sculpt::nearby(A.x,A.y)&&(
-       sculpt::offset(A.x,A.y)<-1||sculpt::offset(B.x,B.y)<-1||
-       sculpt::offset(C.x,C.y)<-1||sculpt::offset(D.x,D.y)<-1);
-     if((ab(j-ventY)<=12||nearCut)&&visible((A+C)*.5f,14)){
-      auto &patch=vaults[(j/2)%96][k][i];
-      if(patch.id!=p.id||patch.j!=j){
-       patch.id=p.id;patch.j=j;
-       for(int v=0;v<=4;v++)for(int h=0;h<=8;h++){
-        V point=mix(mix(A,B,h/8.f),mix(D,C,h/8.f),v/4.f);
-        Site section={point.x-x0,point.y-y0,p.id,p.lava,p.i,p.j};
-        int lane=upper(section);
-        float limit=64,cover=64;
-        if(lane>=0&&(lane==k||separation(section.y)<.01f)){
-         float vault=roof(section,lane);
-         // Match the perimeter of the coarser wall panels exactly.
-         float refine=sm(0,1.05f,-gap(section))*sm(12,10,ab(section.y-ventY));
-         point.z=mix(point.z,vault,refine);
-         cover=surface(point.x,point.y,countryRock(point.x,point.y),section)-vault;
-         limit=thickness(section,lane,-.35f);
-        }
-        patch.nodes[v][h]={point,cover,limit};
-       }
-      }
-      Grid row[9]={};
-      for(int v=0;v<=4;v++){
-       Grid left={},prev={};
-       for(int h=0;h<=8;h++){
-        auto sample=patch.nodes[v][h];
-        V point=sample.p;
-        float thickness=mx(sample.limit,sample.cover+sculpt::offset(point.x,point.y));
-        float d=dot(point-eye,point-eye);
-        V tone=mix(tint*(.38f+sm(2,0,thickness)*.8f+(.4f+.7f*(params[180]>0))/(1+.02f*d)),rgb(0x090911),sm(1050,5950,d));
-        Grid here={toCam(point),tone,point,thickness};
-        if(h&&v){
-         clipRock(prev,left,here);clipRock(prev,here,row[h]);
-        }
-        prev=row[h];row[h]=here;left=here;
-       }
-      }
-     }else panel(A,D,C,B,tint);
-     if(j==0||j>=length-2){
-      if(j){A=D;B=C;}
-      panel(A,B,V{B.x,B.y,terrainZ(B.x,B.y)+.08f},V{A.x,A.y,terrainZ(A.x,A.y)+.08f},rock*.72f);
-     }
-    }
+  int first=mx(0,fl((p.y-52)/2)*2),end=mn(length,p.y+52);
+  for(int j=first;j<end;j+=2)for(int k=0;k<2;k++){
+    float m=axis(j,p)+(k?offset(j,p.id):0),n=axis(j+2,p)+(k?offset(j+2,p.id):0);
+    float r=width(j,p.id),w=width(j+2,p.id),z=floor(j,p,k),zz=floor(j+2,p,k);
+    if(ab(p.x-m)>54||ab(Z-z)>62)continue;
     for(int side=-1;side<=1;side+=2){
-     if((side<0?l>-.999f:f<.999f))continue;
-     V a=pt(side,0,0),b=pt(side,1,0),c=pt(side,1,1),d=pt(side,0,1);
-     // Fractured strata, fractured basalt and rock fans at the foot.
-     auto lip=[&](V lo,V hi,int row,int band){
-      float q=.2f*band,seed=rand1(p.id+row*33+band+side);
-      float jut=sin1(PI*q);
-      V edge=mix(lo,hi,q+.13f*(seed-.5f)*jut);
-      edge.x+=side*jut*(.9f*seed+.36f*sin1(row*.4f+band));
-      return edge;
-     };
-     for(int band=0;band<5;band++){
-      V l0=lip(a,d,j,band),l1=lip(b,c,j+2,band),h1=lip(b,c,j+2,band+1),h0=lip(a,d,j,band+1);
-      V strata=rock*(.72f+.51f*rand1(p.id+band*719+j/6));
-      panel(l0,l1,h1,h0,strata);
-      if(!band&&rand1(p.id+17*j+side)<.82f){
-       float f=rand1(p.id+j*19+side+band);
-       V center=mix(l0,l1,f)+(band?V{0,0,.95f}:V{0,0,.22f});
-       space(center,rand1(p.id+j+side)*TAU,1,0);
-       float w=.33f+f*1.28f;
-       V tone=mix(strata*(.36f+.56f*f),rgb(0x090911),sm(15,72,ab(j-p.y)));
-       oval(origin,{w,w*.81f,w*(band?.75f:.82f)},tone,5);
-       if(!band){
-        for(int chip=0;chip<5;chip++){
-         float size=.06f+.5f*rand1(j+chip+side);
-         V o=mix(a,b,chip*.2f)-V{side*(w+.4f+rand1(chip+j)),0,-.06f};
-         oval(o,{size,size*.88f,size*.72f},tone,4);
-        }
-       }
-      }
-     }
-     if(ab(j-p.y)<40){
-      for(int chip=0;chip<6;chip++){
-       U id=p.id+chip*37+j*117+side;
-       float part=rand1(id+10),size=.04f+.24f*sq(rand1(id+55));
-       V o=mix(a,b,part)-V{side*(1.5f+rand1(id)*r*.72f),0,0};
-       space(o,TAU*part,1,0);
-       oval(origin,{size,size*.78f,size*.43f},rock*(.4f+.55f*part),4);
+     if(separation(j)<.01f&&ab(offset(j,p.id))<2*r&&((side==1)==((offset(j,p.id)>=0)!=bool(k))))continue;
+     V a={x0+m+side*(r-.63f),y0+j,z},b={x0+n+side*(w-.63f),y0+j+2,zz};
+     if(strata::cut(a.x,a.y)||strata::cut(b.x,b.y))continue;
+     if(visible(a,3)){
+      U id=p.id+17*j+side;
+      space(a,rand1(id)*TAU,1,0);
+      V col=mix(rgb(p.lava?0x644338:0x596677),rgb(0x090b13),sm(7,39,ab(j-p.y)));
+      float size=.18f+.61f*rand1(id+14);
+      oval(a,{size,size*.87f,size*.94f},col*.56f,6);
+      for(int chip=0;chip<5;chip++){
+       float s=.047f+.14f*rand1(id+chip);
+       V q=mix(a,b,chip*.2f)-V{side*(size+rand1(id+chip)*1.37f),0,0};
+       oval(q,{s,s*.93f,s*.65f},col*(.39f+.28f*rand1(id+chip+10)),5);
       }
      }
      if(p.lava){
@@ -230,9 +96,8 @@ void draw(){
       }
      }
     }
-    if(j%24==0&&ab(p.y-j)<44)ore(x0+m+r*.64f,y0+j,z,p.id+j+17*k);
+    if(j%24==0&&ab(p.y-j)<44&&!strata::cut(x0+m+r*.64f,y0+j))ore(x0+m+r*.64f,y0+j,z,p.id+j+17*k);
    }
-  }
  }
  if(!params[128])return;
  if(Z>terrainZ(X,Y)-4)for(int i=int(fl(X/13))-5;i<=int(fl(X/13))+5;i++)for(int j=int(fl(Y/13))-5;j<=int(fl(Y/13))+5;j++){

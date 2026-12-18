@@ -3,7 +3,7 @@ float now(){return params[251]>0?params[251]:T;}
 float force(){return params[244]?sat((params[244]-1)*.25f):.5f;}
 float pulse(){return params[245];}
 float dust(){return params[134]==5?(.48f+.52f*force())*sm(95,0,params[135])*sm(-260,-95,params[135]):0;}
-API(covered) int covered(float x,float y,float eyeZ){return (modified(fl(x),fl(y))||hollows::near(x,y))&&elevation(x,y)>eyeZ;}
+API(covered) int covered(float x,float y,float eyeZ){return (modified(fl(x),fl(y))||hollows::near(x,y)||strata::active)&&elevation(x,y)>eyeZ;}
 void rain(){
  params[141]=params[142]=0;
  if(h>480||wet<.025f)return;

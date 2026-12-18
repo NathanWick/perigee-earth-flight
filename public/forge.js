@@ -77,24 +77,54 @@ const forge=(()=>{
   const r=angle>=1?0:Math.min(2.2,1.55/Math.tan(Math.max(.35,angle)))
   return [Math.round(x+Math.sin(s.yaw)*r),Math.round(y+Math.cos(s.yaw)*r)]
  }
+ function digTarget(fill,crafted){
+  const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
+  let [x,y]=spadePoint()
+  const below=m.ceiling(u,v,feet)<9999,deep=below||m.shaftAt(u,v)||m.rockCover(u,v)<=0
+  // At depth a horizontal stroke cuts a two-metre-wide walking passage.
+  // Find its first solid wall, never a remote surface above the player.
+  if(!fill&&s.tilt<.64&&deep){
+   const dx=Math.sin(s.yaw),dy=Math.cos(s.yaw)
+   for(let d=.25;d<=3.1;d+=.125){
+    const a=u+dx*d,b=v+dy*d,h=m.footing(a,b,feet+.6)
+    if(h<=feet+.6&&m.ceiling(a,b,h)>feet+1.8)continue
+    x=Math.floor(a)+(dx>0?1:0);y=Math.floor(b)+(dy>0?1:0)
+    if(Math.abs(dx)<.35)x=Math.round(a)
+    if(Math.abs(dy)<.35)y=Math.round(b)
+    return {x,y,z:feet,op:34,value:Math.round(feet*100)}
+   }
+   return {error:'Aim at a nearby wall or look down'}
+  }
+  const down=s.tilt>=1
+  const z=down?feet:m.footing(x,y,feet+.75)
+  const cm=(fill?1:-1)*(crafted?50:35)
+  const shaft=m.shaftAt(x,y)
+  if(!down&&Math.abs(feet-z)>2.55&&!(fill&&m.rockCover(x,y)<=0))return {error:'Out of reach · Aim closer'}
+  if(shaft||!fill&&(below||m.rockCover(x,y)<=0||m.soilChange(x,y)<=-2.999)){
+   if(!fill&&!down&&Math.abs(feet-z)>1.5)return {error:'Look down to deepen this shaft'}
+   return {x,y,z,op:fill?35:33,value:Math.round(z*100)+cm}
+  }
+  if(fill&&below)return {error:'Refill excavated ground from its floor or rim'}
+  return {x,y,z,op:32,value:cm}
+ }
  function scoop(fill,crafted){
   if(!m||enabled||!s.walk||s.body!==0||s.trip||s.wings||s.swim||s.jump>.12||s.falling||s.climb)return notify('Stand on dry ground to dig')
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
-  const [x,y]=spadePoint(),[u,v]=alpine.local(s)
-  const z=m.terrainLevel(x,y),feet=s.feet??m.elevation(u,v),cover=m.rockCover(x,y)
-  if(m.ceiling(u,v,feet)<9999||m.rockCover(u,v)<=0)return notify('Cave rock · Use a pickaxe on ore')
+  const {x,y,z,op:kind,value,error}=digTarget(fill,crafted)
+  if(error)return notify(error)
   if(m.soilAt(x,y)<.93||m.shoreDistance(x,y)<2)return notify('Dig clear of the waterline')
   if(m.modified(x,y)||m.modified(x-1,y)||m.modified(x,y-1)||m.modified(x-1,y-1))return notify('Foundation here · Aim at open soil')
-  if(!fill&&cover<=0)return notify('Open cave · Step to the rim')
-  if(Math.abs(feet-z)>2.55&&!(fill&&cover<=0))return notify('Out of reach · Aim closer to your feet')
-  const cm=(fill?1:-1)*(crafted?50:35),op=[uuid(),x,y,cm,32]
-  if(!m.edit(x,y,cm,32))return notify(fill?'No excavated soil here':'Shovel depth reached · Refill or dig nearby')
+  const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
+  const op=[uuid(),x,y,value,kind]
+  if(!m.edit(x,y,value,kind))return notify(fill?'No excavated soil here':'Aim at solid ground nearby')
   if(s.feet==null)s.feet=feet
   rendered.push(op);submit(op)
-  burst([op[0],x-.5,y-.5,z-.55,32])
+  burst([op[0],x-.5,y-.5,z+(kind===34?.55:-.55),32])
   const remaining=m.rockCover(x,y),depth=-m.soilChange(x,y)
   if(!memoryOK)notify('Ground changed · Storage full, session only')
-  else if(remaining<=0)notify('Cave opened · T for torch')
+  else if(kind===34)notify('Passage cut · T for torch')
+  else if(s.jump>1.1||!fill&&kind===32&&remaining<=0)notify('Cave opened · T for torch')
+  else if(kind!==32)notify((fill?'Refilled':'Dug')+' · '+m.buriedDepth(x,y,m.footing(x,y,z+.65)).toFixed(1)+' m below ground')
   else if(!fill&&remaining<=3)notify('Hollow below · '+Math.ceil(remaining*100)+' cm of cover')
   else notify(depth<.001?'Ground restored':(fill?'Refilled · ':'Dug · ')+depth.toFixed(2)+' m deep')
  }
@@ -190,7 +220,8 @@ const forge=(()=>{
  function move(q,dx,dy){
   let [x,y]=alpine.local(q)
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.37))
-  const cut=(a,b)=>m.modified(Math.floor(a),Math.floor(b))||m.tubeZone?.(a,b)
+  const buried=q.feet!=null&&q.feet<m.terrainLevel(x,y)-1
+  const cut=(a,b)=>buried||m.modified(Math.floor(a),Math.floor(b))||m.tubeZone?.(a,b)||m.shaftAt?.(a,b)
   let near=cut(x,y)
   for(let i=1;!near&&i<=n;i++)near=cut(x+i*dx/n,y+i*dy/n)
   if(!near)return false
@@ -583,13 +614,13 @@ const forge=(()=>{
    const mode=typeof trail!=='undefined'?trail.spadeMode:null
    if((mode==='Dig'||mode==='Refill')&&!panel&&!s.wings&&!s.swim&&s.tilt>.22){
     const [i,j]=spadePoint(),[x,y]=alpine.local(p),eye=alpine.height(p)+p.h
-    const z=m.terrainLevel(i,j)
+    const z=m.footing(i,j,eye-.76)
     if(Math.abs(eye-z)<5&&m.shoreDistance(i,j)>1&&!m.modified(i,j)){
      ctx.save();ctx.strokeStyle=mode==='Dig'?'#ffe7b2':'#8effd2';ctx.lineWidth=dpr*1.6
      ctx.shadowColor='#1e1309';ctx.shadowBlur=3;ctx.beginPath()
      for(let n=0;n<=24;n++){
       const a=n*TAU/24,u=i+.79*Math.cos(a),v=j+.79*Math.sin(a)
-      const h=m.terrainLevel(u,v)
+      const h=m.footing(u,v,eye-.76)
       const q=pointInView(p,u-x,v-y,h+.05-eye)
       if(q&&Math.abs(h-z)<1.3)(n%6?ctx.lineTo:ctx.moveTo).call(ctx,q[0],q[1])
      }

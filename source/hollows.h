@@ -155,14 +155,15 @@ API(tubeZone) int near(float x,float y){return zone(site(x,y));}
 float surface(float x,float y,float z,Site s){
  if(!zone(s)||land(x,y)<=.92f)return z;
  float t=mn(s.y,length-s.y);
- float bed=floor(s.y,s,0);
- // Blend the exposed gully into the rock face before the roof closes.
- float rim=sm(23,0,gap(s));
- // Leave the native ridge untouched wherever it already encloses
- // the vault. Blend only the low saddles and entrance aprons.
- if(t>=0)return mx(z,bed+rim*(13+2*noise(.23f*x,.23f*y)));
- float w=sm(25,-.2f,gap(s))*sm(-155,-18,t);
- return mix(z,bed,w);
+ float bed=floor(s.y,s,0),dist=gap(s);
+ float ridge=mx(z,bed+sm(22,0,dist)*(13+2*noise(.23f*x,.23f*y)));
+ // The talus continues up over the passage. Where it intersects the
+ // air volume the common cell boundary forms the entrance, including
+ // its two shoulders. No discontinuity or vertical plane at t=0.
+ if(t>24)return ridge;
+ float lip=sm(1,16,t+3.6f*(noise(.17f*x,.11f*y)-.5f)+sm(-8,0,dist)*4);
+ float bank=sm(-.4f,18,dist)*(1.0f+.23f*(noise(.08f*x,.22f*y)-.5f));
+ return mix(z,mix(bed,ridge,sat(bank+(1-bank)*lip)),sm(-155,-18,t));
 }
 // The highest void can be in either branch. A crossing retains
 // the lower bed and its dividing rock even after a surface breach.

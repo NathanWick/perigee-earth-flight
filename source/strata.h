@@ -1,0 +1,169 @@
+// Sparse solid Earth. Each square metre is a vertical run of rock
+// minus a sorted union of air spans. Only player cuts are serialized.
+// The same half-open spans drive collision, exposure, and meshing.
+extern "C" int modified(int,int);
+namespace strata {
+constexpr float sky=1e7f;
+struct Span {float lo,hi,grade;};
+constexpr int maxCuts=12;
+struct Drill {int x,y,n;Span gaps[maxCuts];};
+Drill digs[32768];
+int bins[65536],active;
+int slot(int i,int j){
+ int k=seed(i,j)&65535;
+ while(bins[k]){
+  auto &a=digs[bins[k]-1];
+  if(a.x==i&&a.y==j)break;
+  k=(k+1)&65535;
+ }
+ return k;
+}
+Drill* find(int i,int j){
+ if(!active)return nullptr;
+ int t=bins[slot(i,j)];return t?&digs[t-1]:nullptr;
+}
+API(shaftAt) int cut(float x,float y){
+ auto a=find(fl(x),fl(y));return a&&a->n;
+}
+void clear(){if(active)memset(bins,0,sizeof bins);active=0;}
+// Adjacent cuts touch, so digging a kilometre straight down still
+// needs just one span per affected column, regardless of depth.
+void insert(Span *p,int &n,Span a){
+ int i=0;
+ while(i<n&&p[i].hi<a.lo-.001f)i++;
+ int k=i;
+ while(k<n&&p[k].lo<=a.hi+.001f){
+  if(p[k].lo<a.lo){a.lo=p[k].lo;a.grade=p[k].grade;}
+  a.hi=mx(a.hi,p[k].hi);k++;
+ }
+ if(k==i){for(int j=n;j>i;j--)p[j]=p[j-1];n++;}
+ else{for(int j=k;j<n;j++)p[i+1+j-k]=p[j];n-=k-i-1;}
+ p[i]=a;
+}
+int excavate(int x,int y,int cm,int op){
+ if(cm< -637100000||cm>900000||active>32764)return 0;
+ float z=cm*.01f;
+ int result=0;
+ for(int j=y-1;j<=y;j++)for(int i=x-1;i<=x;i++){
+  if(modified(i,j)||land(i+.5f,j+.5f)<.93f||shoreDistance(i+.5f,j+.5f)<.5f)continue;
+  int k=slot(i,j);
+  if(!bins[k]){
+   if(op==35)continue;
+   auto &d=digs[active];d.x=i;d.y=j;d.n=0;bins[k]=++active;
+  }
+  auto &d=digs[bins[k]-1];
+  if(op==35){
+   for(int t=0;t<d.n;t++){
+    auto &r=d.gaps[t];
+    if(z<=r.lo+.001f||z>r.lo+1.6f)continue;
+    if(z>=r.hi-.001f||z>=baseTerrain(x,y)+sculpt::offset(x,y)-.001f){d.n--;for(int a=t;a<d.n;a++)d.gaps[a]=d.gaps[a+1];}
+    else r.lo=z;
+    result++;break;
+   }
+  }else{
+   float high=z+(op==34?2.65f:.88f);
+   bool contained=false,joins=false;
+   for(int t=0;t<d.n;t++){
+    auto r=d.gaps[t];
+    contained|=z>=r.lo&&high<=r.hi;
+    joins|=z<=r.hi&&high>=r.lo;
+   }
+   if(contained||(!joins&&d.n==maxCuts))continue;
+   insert(d.gaps,d.n,{z,high,0});result++;
+  }
+ }
+ return result;
+}
+struct Column {
+ float skin;
+ bool breach,lava;
+ int n;
+ Span air[maxCuts+7];
+ void add(Span a){insert(air,n,a);}
+ Span top()const{return air[n-1];}
+ float base(Span a,float y)const{return a.lo+a.grade*(y-fl(y)-.5f);}
+};
+// Sample only nearby depth bands. The void field depends on world
+// coordinates and unedited overburden, never on a dig or camera seed.
+bool pocket(int i,int j,int k,float skin,Span &s){
+ float z=k*48.f-19;
+ if(z+8>=skin)return false;
+ float a=i*.046f+float((hash(k+55)&2047)),b=j*.046f+float((hash(k+106)&2047));
+ float w=noise(a*.44f,b*.44f);
+ float vein=noise(a+w*1.3f,b-.9f*w);
+ float room=sm(.52f,.84f,w);
+ float width=.114f+room*.16f-ab(vein-.5f)+.09f*(noise(a*2.7f,b*2.7f)-.5f);
+ if(width<=0)return false;
+ float bed=z+fl(5*w+3*noise(a*.74f,b*.74f))-3;
+ float roof=mn(skin-5,bed+3+fl(7*sm(0,.19f,width)+3*room));
+ if(roof<bed+2.5f)return false;
+ s={bed,roof,0};return true;
+}
+int band(float z){return int(fl((z+36)/48));}
+Column section(int i,int j,int slice){
+ Column c;
+ float x=i+.5f,y=j+.5f;
+ auto s=hollows::site(x,y);
+ float rock=hollows::surface(x,y,countryRock(x,y),s);
+ c.skin=rock+sculpt::offset(x,y);c.n=0;c.lava=false;
+ if(hollows::inside(s)&&land(x,y)>.92f){
+  c.lava=s.lava;
+  for(int k=0;k<2;k++)if(hollows::side(s,k)<0){
+   float a=hollows::floor(s.y-.5f,s,k),b=hollows::floor(s.y+.5f,s,k);
+   float roof=hollows::roof(s,k);
+   c.add({(a+b)*.5f,roof,b-a});
+  }
+ }
+ // Retain the stone between surveyed routes. Deeper rock and all
+ // other dry land can carry the branching fracture field.
+ for(int t=slice-1;t<=slice+1;t++){
+  Span a;
+  if(pocket(i,j,t,rock,a)&&(!hollows::zone(s)||a.hi<hollows::floor(s.y,s,1)-5))c.add(a);
+ }
+ auto d=find(i,j);
+ if(d)for(int k=0;k<d->n;k++)c.add(d->gaps[k]);
+ c.add({c.skin,sky,0});
+ c.breach=c.top().lo<c.skin-.001f;
+ return c;
+}
+float skin(float x,float y){return baseTerrain(x,y)+sculpt::offset(x,y);}
+API(buriedDepth) float buriedDepth(float x,float y,float z){return mx(0,baseTerrain(x,y)-z);}
+float ground(float x,float y){
+ if(cut(x,y)||hollows::tube(fl(x)+.5f,fl(y)+.5f)){
+  auto c=section(fl(x),fl(y),band(skin(x,y)));
+  if(c.breach)return c.base(c.top(),y);
+ }
+ return skin(x,y);
+}
+float cover(float x,float y){
+ float h=skin(x,y);
+ auto c=section(fl(x),fl(y),band(h));
+ if(c.breach)return -1;
+ if(c.n<2)return 10000;
+ return c.skin-c.air[c.n-2].hi;
+}
+float foot(float x,float y,float at){
+ float h=skin(x,y);
+ if(!cut(x,y)&&!hollows::tube(fl(x)+.5f,fl(y)+.5f)&&at>h-4)return h;
+ auto c=section(fl(x),fl(y),band(at));
+ for(int i=c.n-2;i>=0;i--){
+  auto r=c.air[i];float z=c.base(r,y);
+  if(at>=z-1.05f&&at<r.hi)return z;
+ }
+ return c.breach?c.base(c.top(),y):h;
+}
+float ceiling(float x,float y,float z){
+ if(!cut(x,y)&&!hollows::tube(fl(x)+.5f,fl(y)+.5f)&&z>skin(x,y)-4)return 10000;
+ auto c=section(fl(x),fl(y),band(z));
+ for(int i=0;i<c.n-1;i++){
+  auto a=c.air[i];
+  if(z>=c.base(a,y)-.12f&&z<a.hi)return a.hi;
+ }
+ return 10000;
+}
+bool solid(int i,int j,float z){
+ auto c=section(i,j,band(z));
+ for(int k=0;k<c.n;k++)if(z>=c.air[k].lo&&z<c.air[k].hi)return false;
+ return true;
+}
+}
