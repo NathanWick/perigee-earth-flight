@@ -49,6 +49,10 @@ function tap(i){step(i);step()}
 padDevice.axes=[.03,-.12,.1,.082]
 assert.equal(step().forward,0)
 assert(!classes.has('gamepad'))
+const heldAim=game.s.tilt
+padDevice.axes=[0,-1,0,.04]
+for(let i=0;i<30;i++)step()
+assert.equal(game.s.tilt,heldAim)
 padDevice.axes=[.5,-.75,.62,-.46]
 let c=step(5)
 assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&c.boost&&c.look>.3&&c.vertical<-.1)

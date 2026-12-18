@@ -144,7 +144,6 @@ const forge=(()=>{
    if(l<0||q.gliding){q.gliding=q.wings=false;q.east*=.22;q.north*=.22}
   }
   q.v=Math.hypot(q.east,q.north,q.jv)
-  q.zoom=mix(q.zoom||0,boost&&q.v>15?.45:0,k)
  }
  function joinFloor(q,offset){
   if(!m||q.body!==0)return false
@@ -510,7 +509,7 @@ const forge=(()=>{
  function open(){
   if(!allowed())return
   if(panel)openPanel('')
-  enabled=true;s.tilt=Math.max(.32,s.tilt);s.incline=0
+  enabled=true;s.tilt=Math.max(.32,s.tilt)
   document.body.classList.add('editing');$('workbench').hidden=false;select(tool)
  }
  function key(k){

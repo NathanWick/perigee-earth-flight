@@ -77,6 +77,7 @@ Run from the project root with Zig 0.13, Node and Python with Pillow installed. 
 sh source/forge.sh
 node source/test-wilderness.mjs --software
 node source/test-slopes.mjs
+node source/test-walk-camera.mjs
 node source/test-animals-under-roof.mjs
 node source/test-camp.mjs
 node source/test-sounds.mjs

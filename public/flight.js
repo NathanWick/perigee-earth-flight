@@ -611,15 +611,11 @@ function tick(t,early=false){
   fly(s,dt,ctrl)
   if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)
   if(typeof skyTime!=='undefined')skyTime.update(Math.max(0,s.time-before),compressed||s.time-before>fullStep+.015)
-  if(s.walk&&s.body===0){
-   const [x,y]=alpine.local(s),alt=alpine.height(s)
-   const step=Math.min(.12,dt)
-   const ahead=12+smooth(16,320,s.v)*58
-   const slope=(alpine.height(s,Math.sin(s.yaw)*ahead,Math.cos(s.yaw)*ahead)-alt)/ahead
-   const aim=s.climb||forge.enabled||Math.hypot(x,y)<85||s.v<.2?0:-Math.atan(slope)*(slope>0?.87:.60)*(1-smooth(.40,1.2,Math.abs(s.tilt)))
-   s.incline=mix(s.incline||0,aim,1-Math.exp(-step*4))
-   if(Math.abs(s.incline-aim)<.0005)s.incline=aim
-   if(!s.summit&&Math.hypot(x-northSummit.x,y-northSummit.y)<northSummit.radius){s.summit=true;notify('North summit  ·  '+Math.round(alt)+' m')}
+  if(s.walk&&s.body===0&&!s.summit){
+   const [x,y]=alpine.local(s)
+   if(Math.hypot(x-northSummit.x,y-northSummit.y)<northSummit.radius){
+    s.summit=true;notify('North summit  ·  '+Math.round(alpine.height(s))+' m')
+   }
   }
   if(climbing&&!s.launch&&!s.landed&&s.h>START-2){notify('Orbit reached · Circular free flight');displays()}
   if(travel&&!s.trip){

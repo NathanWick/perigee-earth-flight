@@ -106,7 +106,9 @@ trail.claim=n=>trophies.push(n)
 s=home();s.time=310;giants.actors.clear();giants.summon(0);frame(311)
 assert.equal(giants.near().length,1)
 assert(giants.interact('Digit6'));assert(s.climb)
+const climbPitch=s.tilt
 fly(s,27,{boost:true,forward:1})
+assert.equal(s.tilt,climbPitch)
 assert(s.climb.j===24&&s.feet>850)
 for(let i=0;i<3;i++){assert(giants.slash());fly(s,.6,{})}
 assert(giants.interact('KeyE'));assert(!s.climb);assert.deepEqual(trophies,['Cairn'])

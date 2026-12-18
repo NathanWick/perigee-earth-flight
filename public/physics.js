@@ -111,7 +111,7 @@ function walkStep(s,input){
  let a=footFrames.get(s)
  if(!a){a={};footFrames.set(s,a)}
  const feet=s.feet,up=s.jump
- a.lat=s.lat;a.lon=s.lon;a.stride=s.stride;a.height=up
+ a.lat=s.lat;a.lon=s.lon;a.height=up
  const yaw=s.yaw,tilt=s.tilt
  advance(s,DT,input)
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
@@ -136,7 +136,6 @@ function walkingView(s){
  const q=a.preview??=Object.create(s)
  q.lat=mix(a.lat,s.lat,f);q.lon=mix(a.lon,s.lon,f)
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
- q.stride=mix(a.stride,s.stride,f)
  q.jump=mix(a.height,s.jump-a.lag,f)
  q.time=s.time-(1-f)*DT
  return view(q)
@@ -503,10 +502,12 @@ function advance(s,dt,input){
 
 }
 function view(s){
- const h=s.walk?1.72+s.jump+.024*Math.sin(s.stride)*smooth(0,4,s.v)*smooth(40,12,s.v)*(Math.abs(s.jump)>.065||s.skid||s.falling?0:1):s.h+6,high=smooth(8000,500000,h)
+ // Footing, stair smoothing and jumps set eye height. Looking and
+ // zooming stay independent of terrain grade, gait and movement speed.
+ const h=s.walk?1.72+s.jump:s.h+6,high=smooth(8000,500000,h)
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
- const pitch=s.cameraPitch??(s.walk?Math.max(-1.44,Math.min(1.43,s.tilt+(s.incline||0))):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
+ const pitch=s.cameraPitch??(s.walk?Math.max(-1.44,Math.min(1.43,s.tilt)):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
  const roll=-.105*high*(1-smooth(START,5500000,h))-.26*s.bank*smooth(25000,100000,h)
  const yaw=s.yaw,cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
  const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
@@ -516,7 +517,7 @@ function view(s){
  const since=(weatherTime(s)+3.03)%flashPeriod(s)
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235+.145*(s.zoom||0):1.17)*(s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+ return {body:s.body,walk:s.walk,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
   sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
 }
 function horizonY(A,B,K,x){

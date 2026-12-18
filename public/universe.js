@@ -124,8 +124,6 @@ function run(q,dt,c){
   if(!q.falling){q.jump+=(q.jv+.5*dt*g)*dt;if(q.jump<=0)landOnFoot(q)}
  }
  if(q.v<.012){q.v=q.east=q.north=0}
- q.zoom=mix(q.zoom||0,smooth(7,260,q.v),1-Math.exp(-dt*5))
- if(q.zoom<.0001)q.zoom=0
  const sculpted=q.body===0&&typeof forge!=='undefined'&&forge.active()
  if(sculpted)forge.settle(q)
  else q.feet=undefined

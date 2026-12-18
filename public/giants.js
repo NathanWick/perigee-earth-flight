@@ -275,7 +275,7 @@ const giants=(()=>{
   chosen=o.id
   const a=aim(o,camera.x,camera.y,camera.z)
   if(s.walk){
-   s.yaw=a.yaw;s.tilt=a.pitch+(o.kind===2?.202:.059)-(s.incline||0)
+   s.yaw=a.yaw;s.tilt=a.pitch+(o.kind===2?.202:.059)
    s.scoped=scope=false
   }else if(canFly()){
    airgun=true;s.duskCruise=null;s.aimed=true
@@ -367,7 +367,7 @@ const giants=(()=>{
    const a=dx+r.offset,b=dy-93.32+.19891237*Math.abs(r.offset)
    s.yaw+=wrap(r.yaw-o.yaw)+(input.look||0)*dt*2+delta*2.28
    s.tilt=Math.max(-1.4,Math.min(1.38,s.tilt+(input.vertical||0)*dt*1.6+delta*1.14))
-   r.yaw=o.yaw;r.rise=up;s.incline=0
+   r.yaw=o.yaw;r.rise=up
    place(o.x+(a*cs-b*sn)*o.k,o.y+(a*sn+b*cs)*o.k)
    s.feet=o.z+z*o.k+.16
    return true
@@ -382,11 +382,7 @@ const giants=(()=>{
   const [x,y,z]=tread(o,r.j,r.offset)
   s.yaw+=wrap(r.yaw-o.yaw)+(input.look||0)*dt*2;r.yaw=o.yaw
   s.tilt=Math.max(-1.4,Math.min(1.38,s.tilt+(input.vertical||0)*dt*1.6))
-  if(dir&&!input.vertical){
-   const tangent=Math.atan2(u[2]-v[2],Math.hypot(u[0]-v[0],u[1]-v[1]))
-   s.tilt=mix(s.tilt,mix(tangent+.09,-.42,smooth(22.4,23.95,r.j)),1-Math.exp(-dt*3.8))
-  }
-  s.incline=0;place(x,y);s.feet=z+.19
+  place(x,y);s.feet=z+.19
   return true
  }
  function slash(){

@@ -42,7 +42,7 @@ const spawnLife=(()=>{
    liveWorld.post([5,t,u,v,h,a,id])
    const flying=size==='Birds'||[11,23,79,80,81].includes(t)
    const center=flying?1.55:tiny?.24:t===14?2.2:t===13?1.5:Math.min(1.18,.72*k)
-   s.tilt=Math.min(1.27,Math.atan2(z+1.72+s.jump-h-center,dist))-(s.incline||0)
+   s.tilt=Math.min(1.27,Math.atan2(z+1.72+s.jump-h-center,dist))
    s.yaw=yaw
    notify(species[t]+' · '+(joined?'Shared with crew':'Nearby for 3 min')+' · '+(mobileDisplay?'Tap Adopt to keep':pad.using?pad.legend('X to adopt'):'L + click to adopt'))
    return
