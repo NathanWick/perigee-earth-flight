@@ -10,7 +10,7 @@ const trials=(()=>{
  ['falls','Impact physics','Hits cause recoil. Keep the last 128 fallen animals for this session.','M6 21h8m-3-6 9 6-9 6m12-7 6 6 10-5 4 7-14 5-8-5zm4 12-3 5m13-7 4 6M7 39h39'],
  ['range','Distant wildlife','Extend the wildlife view from 91 to 150 m. May cost frames.','M5 34l14-21 11 16 6-8 11 13H5Zm9-13 5 2 5-2m9-9a4 4 0 1 0 8 0a4 4 0 1 0-8 0'],
  ['tag','Live capture','Solo. Tag one wild animal with 5, follow it, then L + click within 6 m to adopt.','M8 19v-8h9m18 0h9v8m0 11v8h-9m-18 0H8v-8M19 24l5 5 10-11'],
- ['classic','Classic shading','Compare cloud opacity, hull details and chase camera sway.','M26 6l5 14 14 12-15-3-4 9-4-9-15 3 14-12Z M21 36l-2 5m12-5 2 5']
+ ['classic','Classic shading','Compare cloud opacity, hull details and ship vibration.','M26 6l5 14 14 12-15-3-4 9-4-9-15 3 14-12Z M21 36l-2 5m12-5 2 5']
  ]
  const cards=$('labCards'),buttons=[]
  function set(name,on){

@@ -155,6 +155,33 @@ boot=async function(){try{
   }
   output41.textContent='L09 widths '+results.join(' · ');return
  }
+ if(query.has('buffet')){
+  // Freeze the simulation, vary only the vibration clock. Unchanged
+  // background pixels catch unintended movement beyond the pose math.
+  while(s.h>18000)step(s,DT,{})
+  const results=[]
+  for(const inside of [false,true]){
+   firstPerson=inside
+   const display=()=>config(motionFx.camera(s,mountView(s,inside,w/h)))
+   for(let i=0;i<90;i++)motionFx.update(s,1/60)
+   const ref=capture(display())
+   let moving=0,outer=0
+   for(let i=0;i<5;i++){
+    for(let k=0;k<5;k++)motionFx.update(s,1/60)
+    const next=capture(display())
+    for(let j=0;j<ref.length;j+=4){
+     if(ref[j]===next[j]&&ref[j+1]===next[j+1]&&ref[j+2]===next[j+2])continue
+     const x=(j/4)%w,y=Math.floor(j/4/w)
+     if(inside||x<.25*w||x>.75*w||y<.28*h||y>.96*h)outer++
+     moving++
+    }
+   }
+   results.push((inside?'Cockpit':'Chase')+' changed '+moving+' outside hull '+outer)
+   if(outer||(!inside&&!moving))throw Error(results.join(' / '))
+  }
+  output41.textContent='Stable entry view · '+results.join(' / ')
+  return
+ }
  if(query.has('flight')){
   for(const km of [120,80,69,54,38,22]){
    while(s.h>km*1000)step(s,DT,{})

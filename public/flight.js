@@ -388,7 +388,7 @@ function draw(){
   if(!gpuRender&&alpha<1){
    if(!ship){ship=new Image();ship.src='ship.png';parked=new Image();parked.src='parked.png'}
    if(ship.naturalWidth&&parked.naturalWidth){
-    ctx.save();ctx.globalAlpha=1-alpha;jet();ctx.restore()
+    ctx.save();ctx.globalAlpha=1-alpha;jet(fresh.buffet);ctx.restore()
    }
   }
   if(gpuRender&&!s.coast&&!s.free&&!alpha)plasma(frame)
@@ -444,12 +444,14 @@ function entry(p){
  }
  ctx.restore()
 }
-function jet(){
+function jet(buffet){
  const near=smooth(72,12,s.h),l=smooth(0,10,s.h),wide=smooth(180000,4900000,s.h)
- let power=Math.max(0,s.thrust)*l,sway=Math.sin(s.time*1.13)
+ let power=Math.max(0,s.thrust)*l
  let size=Math.min(W*.63,H*.584)*(1-power*.13)*(1-.62*wide),bank=s.bank*(1-near)
- let cx=W*.5+bank*size*.077,cy=H*mix(.664+.148*wide,.575,near)+l*(size*.006*sway+size*.038*s.pitch)*(1-near)
- ctx.save();ctx.translate(cx,cy);ctx.rotate(.47*bank+sway*.009*l)
+ let cx=W*.5+bank*size*.077,cy=H*mix(.664+.148*wide,.575,near)+l*size*.038*s.pitch*(1-near)
+ // The sprite spans the same 14 m as the 3-D hull.
+ if(buffet){cx+=size*buffet.right/14;cy-=size*buffet.rise/14}
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(.47*bank+(buffet?.roll||0))
  ctx.scale(size/720,size/720)
  if(s.h<34){
   ctx.globalAlpha=smooth(34,0,s.h)/(1+s.h*.23)
