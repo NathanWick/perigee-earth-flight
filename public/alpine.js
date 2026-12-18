@@ -193,7 +193,7 @@ const alpine=(()=>{
    uniform mat3 axes;
    uniform int terrain;
    uniform vec2 shadowOrigin,cutOrigin,fieldPhase;
-   uniform float wet;
+   uniform float wet,chartEast;
    uniform vec2 immersion;
    uniform float airLayer;
    uniform vec3 solarRay;
@@ -203,13 +203,13 @@ const alpine=(()=>{
    uniform vec4 hearth[4];
    uniform int fireCount;
    uniform highp sampler2D grass,rock,shadow,cuts,channels;
-   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float traced(vec2 pos,float scale){return 0.;}':earthChart.waterShader}
+   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float traced(vec2 pos,float scale){return 0.;} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
    out vec4 outColor;
    void main(){
     vec3 col=paint;
     if(terrain!=0){
      vec3 delta=axes*point;
-     vec3 world=camera+delta;
+     vec3 world=camera+vec3(delta.x/chartEast,delta.yz);
      float dist=length(point);
      if(terrain==1){
      vec2 index=floor(delta.xy+cutOrigin)+256.;
@@ -235,6 +235,10 @@ const alpine=(()=>{
      zoneMix*=1.-urban;
      float rockWeight=smoothstep(210.,455.,world.z)*(.42+.46*smoothstep(8.,88.,dist))*zoneMix;
      col*=1.+smoothstep(85.,180.,world.z)*zoneMix*(1.-rockWeight)*.38*(dot(stone,vec3(.607))-.79);
+     // The far rock texture contains baked snow from the old repeated
+     // terrain. Use it for grain only where the climate has its own colour.
+     float climate=smoothstep(10500.,26500.,zone)*(1.-urban);
+     rockWeight*=1.-climate;
      col=mix(col,mix(stone,haze,fog),rockWeight);
      float grain=texture(grass,world.xy/1970.).r+.51*texture(grass,world.xy/5760.).r-.65;
      col*=1.+.37*grain*smoothstep(65.,225.,dist)*(1.-smoothstep(1800.,6200.,dist));
@@ -259,9 +263,16 @@ const alpine=(()=>{
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
       col=mix(col,mix(vec3(.23,.25,.275),haze,fog),min(.58,info.b*2.)*w);
-      col=mix(col,mix(vec3(.055,.445,.58),haze,fog),min(1.,sqrt(info.g)*1.27)*w);
      }
-     if(dist>145.)col=mix(col,mix(vec3(.055,.452,.595),haze,fog),traced(world.xy,width)*smoothstep(145.,645.,dist));
+     // Maintain the water material under the low-altitude surface rings.
+     // Let the native animated surface and underwater lighting take over.
+     if(dist>48.&&immersion.x<.01){
+      vec3 water=drainage(world.xy,width,false);
+      float river=water.x;
+      float shallows=smoothstep(-44.,0.,water.y);
+      vec3 stream=mix(vec3(.024,.32,.439),vec3(.14,.625,.623),clamp(.21+.45*grain+.66*shallows,0.,1.));
+      col=mix(col,mix(stream,haze,fog),river*.94*smoothstep(48.,118.,dist));
+     }
      vec2 chart=(world.xy+vec2(6148.))/vec2(16384.,12288.);
      if(dist>300.&&all(greaterThan(chart,vec2(.0)))&&all(lessThan(chart,vec2(1.)))){
       float water=textureLod(channels,chart,log2(max(1.,width/8.))).r;
@@ -382,7 +393,7 @@ const alpine=(()=>{
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
   const immersion=loc('immersion'),solarRay=loc('solarRay')
-  const terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
+  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
   const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
   const immediate=gl.createBuffer()
@@ -565,6 +576,7 @@ const alpine=(()=>{
    gl.uniform2f(fieldPhase,x%1024,y%1024)
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
+   gl.uniform1f(chartScaleLoc,p.walk?1:mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h)))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,+(p.aerial!==false))
    gl.uniform2f(immersion,p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
    gl.uniform3f(solarRay,config[171],config[172],config[173])

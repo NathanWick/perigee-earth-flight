@@ -1,0 +1,99 @@
+import {readFileSync as read} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import assert from 'node:assert/strict'
+const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+const mono=(name,mode='L')=>execFileSync('python3',['-c','from PIL import Image;import sys;sys.stdout.buffer.write(Image.open("public/"+sys.argv[1]).convert(sys.argv[2]).tobytes())',name,mode],{maxBuffer:12e6})
+const coast=Buffer.concat(['earth-land.png','basin-land.png'].map(name=>mono(name)))
+const islands=mono('islands.png'),rivers=mono('waterways.png')
+new Uint8Array(m.memory.buffer,m.coast(),coast.length).set(coast)
+m.enableCoast();m.prepare()
+import {gunzipSync} from 'node:zlib'
+new Uint8Array(m.memory.buffer,m.islands(),islands.length).set(islands)
+const net=gunzipSync(read('public/drainage.bin'))
+new Uint8Array(m.memory.buffer,m.lineIndex(),net.length).set(net)
+const dem=mono("district.png","RGB").filter((v,i)=>i%3===0)
+new Uint8Array(m.memory.buffer,m.cityDEM(),dem.length).set(dem)
+const grid=mono('watershed.png','RGB').filter((v,i)=>i%3!==0)
+new Uint8Array(m.memory.buffer,m.climateGrid(),grid.length).set(grid)
+assert(m.openChart(net.length))
+m.bake();m.seedVillage()
+const stops=Function('return '+read("public/chart.js","utf8").match(/const stops=(.*)/)[1])()
+// Read topology independently from the CPU collision queries. Trace the
+// same physical route through mapped junctions, including lake centre lines.
+const [count,bins,refs]=new Uint32Array(net.buffer,net.byteOffset,3)
+const lines=new Int32Array(net.buffer,net.byteOffset+16,count*5)
+const offsets=16+count*20+bins*12+refs*4
+const levels=new Int16Array(net.buffer,net.byteOffset+offsets,(net.length-offsets)/2)
+const key=(x,y)=>x*33554432+y
+const graph=new Map()
+function node(x,y,h){
+ const id=key(x,y)
+ if(!graph.has(id))graph.set(id,{x,y,h:h/16,to:[]})
+ const n=graph.get(id)
+ assert.equal(n.h,h/16)
+ return n
+}
+for(let i=0;i<levels.length/2;i++){
+ const k=i*5
+ assert(lines[k+4]>0)
+ const a=node(lines[k],lines[k+1],levels[i*2]),b=node(lines[k+2],lines[k+3],levels[i*2+1])
+ if(a.h>=b.h)a.to.push(b)
+ if(b.h>=a.h)b.to.push(a)
+}
+function course(name,start,end){
+ const a=graph.get(key(...start)),b=graph.get(key(...end))
+ assert(a&&b,name)
+ const queue=[a],parent=new Map([[a,null]])
+ for(const p of queue){
+  if(p===b)break
+  for(const q of p.to)if(!parent.has(q)){parent.set(q,p);queue.push(q)}
+ }
+ assert(parent.has(b),name+' has no continuous downstream path')
+ const route=[]
+ for(let p=b;p;p=parent.get(p))route.unshift(p)
+ let last=Infinity,up=0,error=0,miss=0,total=0,where=[]
+ for(let i=1;i<route.length;i++){
+  const p=route[i-1],q=route[i]
+  const n=Math.max(1,Math.ceil(Math.hypot(p.x-q.x,p.y-q.y)/100))
+  for(let j=0;j<=n;j++){
+   const x=p.x+(q.x-p.x)*j/n,y=p.y+(q.y-p.y)*j/n
+   const z=m.terrainLevel(x,y)
+   const ref=p.h+(q.h-p.h)*j/n
+   if(z-last>up){up=z-last;where=[x,y,z,last]}
+   if(!(m.waterDepth(x,y)>0))miss++
+   error=Math.max(error,Math.abs(z-ref))
+   last=z;total++
+  }
+ }
+ console.log(name,route.length,total,'wet misses',miss,'max rise',up,'at',where,'error',error)
+ assert.equal(miss,0)
+ assert(up<.001,name+' uphill at '+where)
+}
+const delta=[-277089,-209046]
+course('Snowmelt',[549433,788660],[548328,788830])
+course('Colorado',[548328,788830],delta)
+course('Gila',[329202,29672],delta)
+course('Salt',[140260,48308],delta)
+course('Bear',[83907,836414],[-47422,907898])
+for(const [name,x,y] of stops.slice(12)){
+ const z=m.terrainLevel(x,y)
+ console.log(name,m.channelDistance(x,y),z,m.waterDepth(x,y))
+ assert(m.waterDepth(x,y)>0)
+}
+const centre=m.terrainLevel(-257985,36700)
+for(const bank of [-258200,-257785]){
+ assert(m.terrainLevel(bank,36700)>centre+2)
+ assert.equal(m.waterDepth(bank,36700),0)
+}
+let wetWidth=0
+for(let x=-258200;x<=-257785;x++)if(m.waterDepth(x,36700)>0)wetWidth++
+console.log('Colorado ground section',wetWidth,'metres')
+assert(wetWidth>180&&wetWidth<210)
+assert.equal(m.terrainLevel(...delta),0)
+for(const [name,x,y] of stops.slice(14,18)){
+ const level=m.terrainLevel(x,y)
+ for(const dx of [-500,-250,250,500]){
+  assert(m.waterDepth(x+dx,y)>0,name)
+  assert(Math.abs(m.terrainLevel(x+dx,y)-level)<.1,name)
+ }
+}

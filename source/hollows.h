@@ -1,5 +1,6 @@
 // Sparse, deterministic tube systems under dry land. Every branch shares
 // a height datum with the trunk, with wide chambers where they reunite.
+float earthSurface(float,float,float);
 namespace hollows {
 constexpr float length=4224;
 struct Site{float x,y;U id;bool lava;int i,j;};
@@ -63,7 +64,7 @@ float floor(float y,Site s,int lane){
   b.id=id;Mouth m=mouth(s.i,s.j);
   for(int j=0;j<=264;j++){
    float u=m.x+spine(16*j,id),v=m.y+16*j;
-   float z=mn(sample(u,v),sample(u+offset(j*16,id),v));
+   float z=earthSurface(u,v,mn(sample(u,v),sample(u+offset(j*16,id),v)));
    b.z[j]=z-16-19*sm(0,390,mn(16*j,4224-16*j));
    if(j)b.z[j]=mn(b.z[j],b.z[j-1]+2.25f);
   }

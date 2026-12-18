@@ -1,11 +1,11 @@
 // One geographic index feeds the Atlas, the surface queries and the aerial survey.
 const earthChart=(()=>{
- let image,world,lines,heights,mat,mesh,enabled=false,basemap
+ let image,world,lines,heights,mat,mesh,enabled=false,basemap,packed=false
  const ox=-90112,oy=-40960,extent=131072
  async function load(download){
-  const [buf,img,net]=await Promise.all([download('drainage.bin?v=44'),download('district.png?v=44'),download('watershed.png?v=44')])
+  const [buf,img,net]=await Promise.all([download('drainage.bin?v=45'),download('district.png?v=45'),download('watershed.png?v=45')])
   const bytes=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  if(bytes.byteLength!==8746912)throw Error('Incomplete river index')
+  if(bytes.byteLength!==12333672)throw Error('Incomplete river index')
   const decode=data=>createImageBitmap(new Blob([data],{type:'image/png'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
   ;[image,world]=await Promise.all([decode(img),decode(net)])
   const c=document.createElement('canvas');c.width=2048;c.height=1536
@@ -14,8 +14,7 @@ const earthChart=(()=>{
   g.drawImage(world,0,0);const w=g.getImageData(0,0,2048,1536).data
   heights=new Uint8Array(1024*1024)
   for(let i=0;i<heights.length;i++)heights[i]=mat[i*4]
-  world.close();world=new Uint8Array(2048*1536)
-  for(let i=0;i<world.length;i++)world[i]=w[i*4]
+  world.close();world=w
   c.width=c.height=1
   return bytes
  }
@@ -24,93 +23,179 @@ const earthChart=(()=>{
   new Uint8Array(m.memory.buffer,m.lineIndex(),bytes.byteLength).set(new Uint8Array(bytes))
   new Uint8Array(m.memory.buffer,m.cityDEM(),heights.length).set(heights)
   if(!m.openChart(bytes.byteLength))throw Error('Invalid river table')
+  const climate=new Uint8Array(m.memory.buffer,m.climateGrid(),2048*1536*2)
+  for(let j=0;j<climate.length;j+=2){climate[j]=world[2*j+1];climate[j+1]=world[2*j+2]}
+  const [count,slots,n]=new Uint32Array(bytes,0,3)
+  profiles=new Uint8Array(512*512*4)
+  profiles.set(new Uint8Array(bytes,16+count*20+slots*12+n*4))
   mesh=m;enabled=true
   lines=new Int32Array(m.memory.buffer,m.lineIndex()+16,new Uint32Array(bytes)[0]*5)
   heights=null
   buildBins()
  }
- // Four world-aligned coverage grids. Only redraw after crossing a
- // snap boundary. The lower two grids feed the walking renderer too.
- const bins=new Map(),scales=[24,144,864,5184],step=196608
+ // Spatial pages only choose candidates. The GPU intersects the exact same
+ // metre-space capsules as district::at, including round joins and end caps.
+ const bins=new Map(),step=196608,scales=[512,6144]
+ let endpoints,profiles
  function buildBins(){
   bins.clear()
+  endpoints=new Int32Array(1024*1024)
+  let count=0
   for(let i=0;i<lines.length;i+=5){
-   if(lines[i+4]<=0)continue
+   const radius=lines[i+4]
+   if(radius<=0)continue
+   if(count>=262144||radius>2047)throw Error('Water geometry exceeds page capacity')
    const key=Math.floor(lines[i]/step)+512*Math.floor(lines[i+1]/step)
    if(!bins.has(key))bins.set(key,[])
-   bins.get(key).push(i)
+   for(let j=0;j<4;j++)endpoints[count*4+j]=lines[i+j]
+   const local=lines[i]>=-90112&&lines[i]<=40960&&lines[i+1]>=-40960&&lines[i+1]<=90112
+   bins.get(key).push((local?1<<29:0)|(radius<<18)|count++)
   }
  }
- function paths(ctx,x,y,unit){
-  const half=256*unit,reach=half+35000,groups=new Map()
-  ctx.fillStyle='#000';ctx.fillRect(0,0,512,512)
+ const heads=new Uint32Array(512*512),refs=new Uint32Array(512*512),candidates=[]
+ function page(x,y,unit){
+  const reach=unit*256+42000
+  heads.fill(0);candidates.length=0
   for(let i=Math.floor((x-reach)/step);i<=Math.floor((x+reach)/step);i++)
   for(let j=Math.floor((y-reach)/step);j<=Math.floor((y+reach)/step);j++){
    const ids=bins.get(i+512*j)
    if(!ids)continue
-   for(const k of ids){
-    const a=lines[k]-x,b=lines[k+1]-y,c=lines[k+2]-x,d=lines[k+3]-y,r=lines[k+4]
-    if(Math.min(a,c)>half+r||Math.max(a,c)<-half-r||Math.min(b,d)>half+r||Math.max(b,d)<-half-r)continue
-    if(!groups.has(r))groups.set(r,new Path2D())
-    const q=groups.get(r)
-    q.moveTo(256+a/unit,256+b/unit);q.lineTo(256+c/unit,256+d/unit)
+   for(const ref of ids){
+    const k=(ref&262143)*4
+    const a=(endpoints[k]-x)/unit+256,b=(endpoints[k+1]-y)/unit+256
+    const c=(endpoints[k+2]-x)/unit+256,d=(endpoints[k+3]-y)/unit+256
+    const r=(((ref>>>18)&2047)+120)/unit+.5
+    const lo=Math.max(0,Math.floor(Math.min(b,d)-r)),hi=Math.min(511,Math.floor(Math.max(b,d)+r))
+    if(lo>hi||Math.min(a,c)-r>=512||Math.max(a,c)+r<0)continue
+    for(let row=lo;row<=hi;row++){
+     const t1=b===d?0:Math.min(1,Math.max(0,(row-r-b)/(d-b)))
+     const t2=b===d?1:Math.min(1,Math.max(0,(row+1+r-b)/(d-b)))
+     const u=a+(c-a)*t1,v=a+(c-a)*t2
+     const left=Math.max(0,Math.floor(Math.min(u,v)-r)),right=Math.min(511,Math.floor(Math.max(u,v)+r))
+     if(left>right)continue
+     const first=row*512+left,last=row*512+right
+     candidates.push(first,last,ref)
+     for(let p=first;p<=last;p++)heads[p]++
+    }
    }
   }
-  ctx.lineCap='round';ctx.strokeStyle='#fff'
-  for(const [r,q] of groups){ctx.lineWidth=Math.max(1.45,2*r/unit);ctx.stroke(q)}
+  let n=0
+  for(let i=0;i<heads.length;i++)if(heads[i]){
+   const len=heads[i]
+   heads[i]=(len<<19)|n;n+=len
+  }
+  if(n>refs.length)throw Error('Water page overflow')
+  for(let j=0;j<candidates.length;j+=3){
+   for(let p=candidates[j];p<=candidates[j+1];p++)refs[heads[p]++&524287]=candidates[j+2]
+  }
+  return Math.ceil(n/512)
  }
  const waterShader=`
  uniform highp sampler2DArray district;
- uniform vec2 riverCentre[4];
+ uniform vec2 riverCentre[2];
  uniform float chartHeight;
- float traced(vec2 position,float pixel){
-  float weight=0.,water=0.;
-  for(int i=0;i<4;i++){
-   float metres=24.*pow(6.,float(i));
-   vec2 uv=(position-riverCentre[i])/(512.*metres);
-   float level=(1.-smoothstep(.31,.47,max(abs(uv.x),abs(uv.y))))*(1.-smoothstep(.9,3.6,pixel/metres));
-   level*=1.-smoothstep(2450.,4200.,chartHeight/metres);
-   if(level>.001){
-    vec2 offset=vec2(i%2,i/2);
-    float v=textureLod(district,vec3((offset+uv+.5)*.5,1.),0.).r;
-    water+=(1.-weight)*level*v;
-    weight+=(1.-weight)*level;
-    if(weight>.999)break;
+ uvec4 waterBytes(ivec3 uv){
+  return uvec4(texelFetch(district,uv,0)*255.+.5);
+ }
+ uint waterID(uvec4 b){return b.x+(b.y<<8)+(b.z<<16);}
+ int riverCoord(ivec2 uv){
+  uvec4 b=waterBytes(ivec3(uv,2));
+  return int(waterID(b)+(b.w<<24));
+ }
+ vec3 drainage(vec2 position,float pixel,bool carve){
+  vec3 channel=vec3(0.,9999.,0.);
+  if(chartHeight<0.)return channel;
+  // A cell contains every segment within half a cell of its boundary.
+  // Both pages give identical results throughout their overlap.
+  vec2 d=position-riverCentre[0];
+  int i=!carve&&max(abs(d.x),abs(d.y))<130000.&&pixel<500.?0:1;
+  if(i==1)d=position-riverCentre[1];
+  float unit=i==0?512.:6144.;
+  ivec2 cell=ivec2(floor(d/unit))+256;
+  if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,ivec2(512))))return channel;
+  int left=i*512;
+  uvec4 head=waterBytes(ivec3(cell.x+left,cell.y,1));
+  int count=int(head.w*32u+(head.z>>3));
+  if(count==0)return channel;
+  int end=int(waterID(head)&524287u);
+  float water=0.,aa=clamp(pixel,1.,unit),axis=99999.;
+  for(int j=end-count;j<end;j++){
+   uvec4 ref=waterBytes(ivec3(left+(j&511),512+(j>>9),1));
+   int k=int(waterID(ref)&262143u);
+   ivec2 t=ivec2(4*(k&255),k>>8);
+   vec2 a=vec2(riverCoord(t),riverCoord(t+ivec2(1,0)));
+   vec2 b=vec2(riverCoord(t+ivec2(2,0)),riverCoord(t+ivec2(3,0)));
+   vec2 v=b-a,w=position-a;
+   float t0=clamp(dot(w,v)/max(1.,dot(v,v)),0.,1.);
+   float dist=length(w-v*t0);
+   float r=float((ref.z>>2)+((ref.w&31u)<<6));
+   if(dist<r+240.&&r<160.){
+    // Shared bank undulations stay anchored in chart metres.
+    r*=1.+.087*sin(dot(position,vec2(.0039,.0047)))+.045*sin(dot(position,vec2(-.011,.013)))+.018*sin(dot(position,vec2(.037,.029)));
    }
+   if(carve){
+    float span=(ref.w&32u)!=0u?130.:1950.;
+    if(channel.y>0.?dist-r<min(channel.y,span):(dist<=r&&dist<axis)){
+     uvec4 h=uvec4(texelFetch(district,ivec3(k&511,k>>9,2),1)*255.+.5);
+     vec2 levels=vec2(h.xz+(h.yw<<8));
+     levels-=step(32768.,levels)*65536.;
+     axis=dist;channel=vec3(mix(levels.x,levels.y,t0)*.0625,min(channel.y,dist-r),span);
+    }else if(dist<=r)channel.y=min(channel.y,dist-r);
+    continue;
+   }
+   // Integrate the two banks across a pixel. Boost contrast only on
+   // unresolved channels without moving either bank outwards.
+   channel.y=min(channel.y,dist-r);
+   float f=clamp(.5+(r-dist)/aa,0.,1.)-clamp(.5-(r+dist)/aa,0.,1.);
+   water=max(water,mix(f,sqrt(f),smoothstep(r*1.5,r*5.,aa)));
+   // All overlapping segments contribute to bank depth, even after saturation.
   }
-  return clamp(water,0.,1.);
+  return carve?channel:vec3(water,channel.y,0.);
+ }
+ float traced(vec2 position,float pixel){return drainage(position,pixel,false).x;}
+ float valleyFloor(vec2 position,float height){
+  vec3 ch=drainage(position,1.,true);
+  if(ch.y>=ch.z)return height;
+  float d=max(0.,ch.y),u=d/ch.z;
+  float bank=ch.x+smoothstep(0.,14.,d)*1.6+min(d*.035,21.);
+  return mix(bank,height,height>bank?smoothstep(0.,.74,u):smoothstep(.68,1.,u));
  }
  `
  function upload(gl,unit){
   const target=gl.TEXTURE_2D_ARRAY,tex=gl.createTexture(),size=enabled?1024:1
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,tex)
-  gl.texStorage3D(target,enabled?11:1,gl.RGBA8,size,size,2)
-  if(enabled)gl.texSubImage3D(target,0,0,0,0,1024,1024,1,gl.RGBA,gl.UNSIGNED_BYTE,mat)
+  gl.texStorage3D(target,enabled?11:1,gl.RGBA8,size,size,enabled?3:1)
+  if(enabled){
+   gl.texSubImage3D(target,0,0,0,0,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,mat)
+   gl.texSubImage3D(target,0,0,0,2,size,size,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(endpoints.buffer))
+  }
   gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.generateMipmap(target);gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
-  const centers=new Float32Array(8).fill(1e9)
-  const tmp=document.createElement('canvas');tmp.width=tmp.height=512
-  const ctx=tmp.getContext('2d',{alpha:false})
+  if(enabled)gl.texSubImage3D(target,1,0,0,2,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,profiles)
+  const centers=new Float32Array(4).fill(1e9)
   return (loc,heightLoc,x,y,h)=>{
-   gl.uniform1f(heightLoc,h)
+   gl.uniform1f(heightLoc,enabled?Math.max(0,h):-1)
    gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,tex)
-   if(enabled)for(let i=0;i<4;i++){
-    const u=scales[i],snap=96*u
-    if(h>u*4200||unit===5&&i>1)continue
+   if(enabled&&h<22000000)for(let i=0;i<(unit===5?1:2);i++){
+    const u=scales[i],snap=64*u
     if(Math.max(Math.abs(x-centers[2*i]),Math.abs(y-centers[2*i+1]))<snap)continue
     const a=centers[2*i]=Math.round(x/snap)*snap,b=centers[2*i+1]=Math.round(y/snap)*snap
-    paths(ctx,a,b,u)
-    gl.texSubImage3D(target,0,(i%2)*512,(i>>1)*512,1,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,tmp)
+    const rows=page(a,b,u)
+    gl.texSubImage3D(target,0,i*512,0,1,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(heads.buffer))
+    if(rows)gl.texSubImage3D(target,0,i*512,512,1,512,rows,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(refs.buffer))
    }
    gl.uniform2fv(loc,centers)
   }
  }
  function channels(gl,data){
-  const a=new Uint8Array(data.length*2)
-  for(let i=0;i<data.length;i++){a[i*2]=data[i];a[i*2+1]=enabled?world[i]:0}
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,2048,1536,0,gl.RG,gl.UNSIGNED_BYTE,a)
+  const a=enabled?world:new Uint8Array(data.length*4)
+  if(!packed)for(let i=0;i<data.length;i++){
+   const j=i*4;a[j+3]=a[j+2];a[j+2]=a[j+1];a[j+1]=a[j];a[j]=data[i]
+  }
+  packed=enabled
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,2048,1536,0,gl.RGBA,gl.UNSIGNED_BYTE,a)
  }
- const stops=[['Gilbert',0,0],['South Mountain',-29504,2496],['Salt River',-18037,13617],['Colorado',-257994,35300],['Gila',-52052,7957],['Verde',7297,28187],['Agua Fria',-54393,13567],['New River',-49797,25160],['Hassayampa',-89687,1587],['Ember Canyon',-3600,0],['Lava tubes',-98304,-8],['Quartz caves',-131072,-8],['Highland lake',11840,60224],['West lake',-45376,48064]]
+ const stops=[['Gilbert',0,0],['South Mountain',-29504,2496],['Salt River',-18037,13617],['Colorado',-257994,35300],['Gila',-52052,7957],['Verde',7297,28187],['Agua Fria',-54393,13567],['New River',-49797,25160],['Hassayampa',-89687,1587],['Ember Canyon',-3600,0],['Lava tubes',-98304,-8],['Quartz caves',-131072,-8],['Highland lake',11840,60224],['West lake',-45376,48064],['Lake Mead',-256276,316290],['Lake Powell',89234,430772],['Great Salt Lake',-65264,866019],['Dead Sea',13678084,-236809],['Colorado delta',-277089,-209046],['Colorado headwaters',548328,788830],['Bear River',83907,836414],['Snowmelt',549433,788660]]
  function bind(){
   const canvas=$('cityMap'),g=canvas.getContext('2d'),panel=$('chartPanel')
   let waterOn=true,x=-21600,y=13700,span=108000,target=stops[0],gesture,dirty
@@ -150,8 +235,8 @@ const earthChart=(()=>{
    const layers=[new Path2D(),new Path2D(),new Path2D()]
    for(let j=0;j<lines.length;j+=5){
     const a=lines[j],b=lines[j+1],c=lines[j+2],d=lines[j+3],r=lines[j+4]
-    if(!waterOn&&r>0||r<0&&span>300000||Math.min(a,c)>x+span/2||Math.max(a,c)<x-span/2||Math.min(b,d)>y+span*.4||Math.max(b,d)<y-span*.4)continue
-    if(r>0&&span<65000&&r*2*scale>3.5){
+    if(!waterOn&&r>0||r<0&&span>300000||Math.min(a,c)>x+span/2+Math.abs(r)||Math.max(a,c)<x-span/2-Math.abs(r)||Math.min(b,d)>y+span*.4+Math.abs(r)||Math.max(b,d)<y-span*.4-Math.abs(r))continue
+    if(r>0&&r*2*scale>3.5){
      g.lineWidth=2*r*scale;g.strokeStyle='#44c7df';g.lineCap='round';g.beginPath()
      g.moveTo(u(a),v(b));g.lineTo(u(c),v(d));g.stroke();continue
     }

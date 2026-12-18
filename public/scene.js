@@ -19,7 +19,7 @@ const shaders = {
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
  uniform highp sampler2D islandChart,uplands,valleys,channels;
-${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float traced(vec2 pos,float scale){return 0.;}':earthChart.waterShader}
+${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float traced(vec2 pos,float scale){return 0.;} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec2 p,float z){return z;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
@@ -75,7 +75,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   float city=districtWeight(p);
   if(city>0.){
    vec3 info=districtTile(p,max(0.,lod-3.));
-   float z=info.r*2040.-384.;
+   float z=max(info.r*336.6,info.r*2040.-321.);
    vec3 desert=mix(vec3(.71,.574,.40),vec3(.47,.288,.19),smoothstep(15.,460.,z));
    desert=mix(desert,vec3(.215,.233,.25),min(.68,info.b*2.2));
    a=mix(a,vec4(desert,(z/5.+32.)/255.),city);
@@ -377,6 +377,17 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   float c=texelFetch(rockMap,(i+ivec2(0,1))&mask,0).r,d=texelFetch(rockMap,(i+1)&mask,0).r;
   return mix(mix(a,b,t.x),mix(c,d,t.x),t.y);
  }
+ // The coarse elevation and water budget are the same samples the
+ // surface engine uses. Preserve the original residual detail on slopes.
+ float watershedHeight(vec2 p,vec2 geo,float raw,float soil){
+  float w=smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)))*(1.-districtWeight(p));
+  if(w>0.){
+   float h=textureLod(channels,mapUV(geo),0.).b*255.;
+   h=h*h/7.;
+   raw=mix(raw,.165*h*soil+raw*(.14+.65*smoothstep(50.,1550.,h)),w);
+  }
+  return valleyFloor(p,raw/max(soil,.001))*soil;
+ }
  float heightAt(vec2 at,vec2 uv,float land,float lod){
   float m=textureLod(rockMap,at/163840.,max(0.,lod)).r;
   if(lod<1.)m=mix(elevation(at),m,smoothstep(0.,1.,lod));
@@ -417,6 +428,12 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    }
    float z0=(terrainMap(vec2(0.),0.).a*255.-32.)*5.;
    ground=mix(ground,z0*groundCover(state.zy,vec2(0.),0.)*(1.-smoothstep(5500.,24000.,h)),fieldWeight(0.));
+  }
+  if(world.x==0.&&textureSize(district,0).x>1){
+   vec2 point=chartOrigin.xy+mix(chartStep(radial.xy*R),dg*vec2(.835711526,1.)*R,smoothstep(5500.,32500.,h));
+   float activeWeight=1.-smoothstep(120000.,550000.,h);
+   if(shore>0.)ht=mix(ht,watershedHeight(point,coord,ht,shore),activeWeight);
+   if(h<24000.)ground=watershedHeight(chartOrigin.xy,state.zy,ground,groundCover(state.zy,vec2(0.),0.))*(1.-smoothstep(5500.,24000.,h));
   }
   if(survey.z>0.){
    terrainSample=approachHeight(chartStep(radial.xy*R));
@@ -566,6 +583,22 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    vec4 matched=terrainMap(chartDelta,log2(max(1.,mapScale*R/16.)));
    hill=mix(hill,matched.rgb+(grain.r-.5)*.075,matchLand);
   }
+  if(world.x==0.&&land>.01&&textureSize(district,0).x>1){
+   vec2 p=chartOrigin.xy+chartDelta;
+   float w=smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)))*(1.-districtWeight(p));
+   vec2 env=textureLod(channels,mapUV(geo),log2(max(1.,mapScale*R/13000.))).ba;
+   float altitude=env.x*env.x*(255.*255./7.);
+   float frost=max(0.,4950.-2856.*geo.y*geo.y);
+   float ridge=0.;
+   if(altitude>frost-1850.)ridge=max(0.,(terrainMap(chartDelta,log2(max(1.,mapScale*R/16.))).a*255.-32.)*5.)*1.35;
+   float cold=smoothstep(frost-230.,frost+420.,altitude+ridge+(grain.r-.5)*620.-(1.-norm.z)*950.);
+   float dry=(1.-smoothstep(.14,.48,env.y))*(1.-smoothstep(1300.,2900.,altitude));
+   vec3 meadow=mix(vec3(.48,.51,.29),vec3(.18,.36,.24),env.y);
+   meadow=mix(meadow,vec3(.77,.57,.34),dry)*(.73+.47*grain.r);
+   vec3 bio=mix(meadow,min(hill,vec3(.64,.635,.59)),.36+.44*stony);
+   bio=mix(bio,vec3(.80,.889,.985)*(.47+.49*bright+.18*grain.g),cold);
+   hill=mix(hill,bio,w);
+  }
   vec3 beach=mix(ocean,mix(sand,hill,smoothstep(.07,.32,land)),smoothstep(.002,.08,land));
   vec3 canyon=mix(mix(ocean,hill,land),beach,shoreDetail);
   if(terrainSample.y>0.){
@@ -594,18 +627,12 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   float metro=districtWeight(districtPos)*step(world.x,.1);
   if(metro>0.){
    vec3 info=districtTile(districtPos,log2(max(1.,mapScale*R/128.)));
-   float hgt=info.r*2040.-384.;
+   float hgt=max(info.r*336.6,info.r*2040.-321.);
    float gradient=districtTile(districtPos+vec2(192.,128.),0.).r-info.r;
    vec3 sandRock=mix(vec3(.69,.545,.385),vec3(.47,.279,.189),smoothstep(15.,440.,hgt));
    sandRock*=clamp(.99-gradient*4.,.62,1.33)+.1*(grain.g-.5);
    canyon=mix(canyon,sandRock,metro*(1.-matchLand));
    canyon=mix(canyon,vec3(.2,.225,.24),min(.64,info.b*2.1)*metro);
-   canyon=mix(canyon,vec3(.055,.445,.58),metro*min(1.,sqrt(info.g)*1.27));
-  }
-  if(terrainSample.y>0.&&world.x==0.){
-   vec2 uv=(survey.xy+chartDelta)/16384.+vec2(64.5/128.);
-   float river=textureLod(surfaceTint,uv,clamp(log2(max(1.,mapScale*R/128.)),0.,6.)).a;
-   canyon=mix(canyon,vec3(.048,.46,.605),river*terrainSample.y);
   }
   // Integrate an exponential density profile. High empty space contributes
   // no extra fog just because the camera is a long way from the ground.
@@ -625,18 +652,24 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   canyon=mix(canyon,mix(vec3(.65,.776,.905),vec3(.757,.851,.918),valleyMix)*(1.-.3*weather.y),air);
   base=mix(base,canyon*mix(vec3(.14,.21,.36),vec3(1.),day),fine);
   }
-  if(world.x==0.&&land>.1){
+  if(world.x==0.&&land>.002){
    vec2 uv=vec2(fract(.5+geo.x/(2.*PI)),.5-geo.y/PI);
    float orbital=textureLod(channels,uv,log2(max(1.,mapScale*R/15300.))).g;
    vec2 exact=vec2((geo.x+1.9503391165920876)*.835711526,geo.y-0.5813691738393112)*R;
-   vec2 loc=chartOrigin.xy+chartStep(local.xy);
+   vec2 loc=chartOrigin.xy+chartStep(radial.xy*R);
    vec2 address=mix(loc,exact,smoothstep(5500.,32500.,state.x));
-   float px=mapScale*R;
-   float farWeight=max(smoothstep(4600.,15400.,px),smoothstep(880000.,1190000.,length(address-chartOrigin.xy)));
-   float flowCoverage=mix(traced(address,px),min(.88,orbital*1.42),farWeight);
-   float coverageWeight=smoothstep(420.,1600.,distanceM)*land*(1.-smoothstep(8000000.,22000000.,state.x));
+   float px=clamp(mapScale*R,.3*distanceM*lens.y/max(deckHeight,1.),4.*distanceM*lens.y/max(deckHeight,1.));
+   float farWeight=max(smoothstep(3000.,8500.,px),smoothstep(870000.,1150000.,length(address-chartOrigin.xy)));
+   vec3 basinSample=drainage(address,px,false);
+   float flowCoverage=mix(basinSample.x,min(.46,orbital*.69),farWeight);
+   float coverageWeight=smoothstep(.002,.06,land)*(1.-smoothstep(8000000.,22000000.,state.x));
    vec3 blue=mix(vec3(.045,.46,.60),vec3(.026,.203,.321),smoothstep(4800.,89000.,state.x));
-   base=mix(base,blue*(.19+.81*day),min(.86,flowCoverage*.94)*coverageWeight);
+   float bank=(1.-smoothstep(8.,110.,basinSample.y))*(1.-smoothstep(25.,105.,px));
+   float shallows=smoothstep(-44.,1.,basinSample.y)*(1.-smoothstep(30.,120.,px));
+   float mottling=textureLod(noiseMap,address/5000.,log2(max(1.,px*.4))).g;
+   blue=mix(blue,vec3(.114,.576,.597),shallows*.67)+.055*(mottling-.5);
+   base=mix(base,mix(vec3(.165,.285,.123),vec3(.405,.462,.247),mottling)*(.19+.81*day),bank*coverageWeight*.65);
+   base=mix(base,blue*(.19+.81*day),min(.95,flowCoverage*.98)*coverageWeight);
   }
   vec3 cloudColor=mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day);
   float distant=smoothstep(34000.,345000.,state.x);

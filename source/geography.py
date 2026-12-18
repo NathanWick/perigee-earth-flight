@@ -43,7 +43,7 @@ def add(x,y,a,b,r,local):
  if r>0:
   wide.line([((lon+u/dx+180)*2048/360,(90-lat-v/dy)*1536/180) for u,v in [(x,y),(a,b)]],min(255,70+r))
  idx=len(segments);segments.append((x,y,a,b,r))
- pad=abs(r)+14
+ pad=abs(r)+(14 if r<0 else 1950 if not local else 130)
  for i in range((min(x,a)-pad)//tile,(max(x,a)+pad)//tile+1):
   for j in range((min(y,b)-pad)//tile,(max(y,b)+pad)//tile+1):
    key=(i+2048)+4096*(j+2048)+(1<<25)*local
@@ -56,19 +56,26 @@ def paths(obj):
  for i,j in zip(obj.parts,list(obj.parts[1:])+[len(obj.points)]):
   if j-i>=2:yield LineString([((x-lon)*dx,(y-lat)*dy) for x,y,*_ in obj.points[i:j]])
 def load(file):return shapefile.Reader(str(base/(file+'.zip'))).iterShapeRecords()
+import runoff
+fields=runoff.relief(base)
 for f in load('rivers'):
  name=f.record.name
  r=int(max(38,165-14*int(f.record.scalerank)))
  for p in paths(f.shape):
   if name=='Gila' and p.bounds[0]<0:
    from shapely.geometry import box
-   p=p.difference(box(west,-160000,east,100000))
+   p=p.difference(box(west,south,east,north))
   for l in get_parts(p):
    if l.is_empty:continue
-   emit(list(l.simplify(130 if name=='Colorado' else 395).coords),r,False)
+   pts=list(l.simplify(110 if name=='Colorado' else 205).coords)
+   if name in ('Colorado','Bear','Gila','Verde','Green','San Juan','Salt','Little Colorado') and -700000<l.bounds[0]<1350000 and -650000<l.bounds[1]<1500000:
+    pts=runoff.bends(pts)
+   emit(pts,r,False)
    if name=='Colorado' and l.bounds[0]<0 and l.bounds[2]>-500000:
     labels['Colorado']=min(l.coords,key=lambda v:math.hypot(v[0]+258000,v[1]-35000))
  totals['global']+=1
+runoff.feeders(segments,fields,add)
+global_end=len(segments)
 print('Global',len(segments),labels,flush=True)
 for f in load('az-water'):
  name=f.record.FULLNAME
@@ -134,6 +141,9 @@ for j,i in rng.permutation(seeds):
   if nearest[0]>190:continue
   emit([nearest[1:]]+[(X[b,a],Y[b,a]) for a,b in steps[1:]],12,True)
   print('Tributary',len(steps),X[j,i],Y[j,i],X[y,x],Y[y,x])
+pools=runoff.lakes(load,add,fields)
+runoff.reconnect(load,segments,dem,add)
+profiles=runoff.profile(segments,fields,add,pools,dem,labels,global_end)
 # Restrict minor roads to the metro grid. Preserve junctions and original street centrelines.
 for f in load('roads'):
  kind=f.record.MTFCC
@@ -154,7 +164,8 @@ for k,v in bins.items():
  while table[i,0]:i=(i+1)%slots
  table[i]=k,len(ids),len(v);ids.extend(v)
 data=struct.pack('<4I',len(segments),slots,len(ids),32-int(math.log2(slots)))+np.asarray(segments,'<i4').tobytes()+table.tobytes()+np.asarray(ids,'<u4').tobytes()
+data+=profiles.tobytes()
 print('index bytes',len(data),flush=True)
 (out/'drainage.bin').write_bytes(gzip.compress(data,6,mtime=0))
-world.save(out/'watershed.png')
+Image.merge('RGB',(world,Image.fromarray(fields[0]),Image.fromarray(fields[1]))).save(out/'watershed.png')
 Image.merge('RGB',(Image.fromarray(zz),water.resize((1024,1024),Image.Resampling.BOX),roads.resize((1024,1024),Image.Resampling.BOX))).save(out/'district.png')

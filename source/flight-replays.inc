@@ -17,6 +17,10 @@ boot=async function(){try{
   geo+=delta*(1.-smoothstep(10000.,43000.,d))*(1.-smoothstep(20000.,76000.,state.x));`)
  }
  // Lock the pixel grid while comparing consecutive replay frames.
+ // Read actual fragment coverage and the ground length per screen pixel
+ // from the compiled flight shader, independent of weather and lighting.
+ if(query.has('width'))shaders.earthFS=shaders.earthFS.replace('float coverageWeight=',`frag=vec4(flowCoverage,floor(abs(dFdx(address.x)))/255.,fract(abs(dFdx(address.x))),1.);return;
+   float coverageWeight=`)
  const render41=await buildRenderer(gl,true)
  const w=W=query.has('measure')?272:540,h=H=query.has('measure')?154:304
  const off=document.createElement('canvas');off.width=w;off.height=h
@@ -201,9 +205,64 @@ boot=async function(){try{
   }
   output41.textContent='Cloud difference to clear '+report.join(', ');return
  }
+ if(query.has('riverViews')){
+  const root=$('frames41')
+  root.style.cssText='display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:10px 18px'
+  $('capture41').style.cssText='background:#0b1b27;color:#e0fbff;font:600 15px Inter,sans-serif'
+  output41.style.cssText='padding:18px 18px 4px;letter-spacing:2px;text-transform:uppercase'
+  const stop=earthChart.stops.find(x=>x[0]===(query.get('stop')||'Colorado'))
+  const lat=HOME_LAT+stop[2]/R,lon=HOME_LON+stop[1]/(R*Math.cos(HOME_LAT))
+  const centre=alpine.height({lat,lon,body:0,walk:false})
+  for(const height of (query.get('h')||'23300,20500,18000,3700,424,169').split(',').map(Number)){
+   const d=height*(+(query.get('angle')||.48))
+   setGeo(s,lat-d/R,lon,0,height-6)
+   const rise=height+alpine.height({...s,walk:false})-centre
+   const p=config(view({...s,cameraPitch:Math.atan2(rise,d)}))
+   p.fov=.915
+   for(let k=0;k<40;k++)alpine.survey(p)
+   const tile=document.createElement('div')
+   const frame=document.createElement('canvas');frame.width=w;frame.height=h
+   snapshot(p)
+   frame.getContext('2d').drawImage(off,0,0)
+   const label=document.createElement('div')
+   label.style.cssText='padding:10px 2px'
+   label.textContent=height>=1000?height/1000+' km':height+' m'
+   tile.append(frame,label);root.append(tile)
+   await new Promise(requestAnimationFrame)
+  }
+  output41.textContent='Perigee   /   '+stop[0]+'   ·   fixed target   /   descent'
+  return
+ }
+ if(query.has('width')){
+  const heights=[27000,24400,23300,22500,21500,20500,19500,18500,18000,17000,15500,13000,9000,6000,3700]
+  const lat0=HOME_LAT+36700/R,lon0=HOME_LON-257985/(R*Math.cos(HOME_LAT))
+  const result=[]
+  for(const slope of (query.get('angles')||'0,.21,.48,1.55').split(',').map(Number)){
+   let widths=[],maxReturn=0
+   for(const height of [...heights,...heights.slice().reverse()]){
+    const distance=height*slope
+    setGeo(s,lat0-distance/R,lon0,0,height-6)
+    const p=config(view({...s,cameraPitch:Math.atan2(height,distance)}))
+    p.fov=h*1.17/(+query.get('rows')||1280)
+    const pixels=capture(p)
+    let metres=0
+    for(let y=h/2-2;y<h/2+2;y++)for(let x=w/2-60;x<w/2+60;x++){
+     const k=4*(y*w+x)
+     metres+=pixels[k]*(pixels[k+1]+pixels[k+2]/255)/(255*4)
+    }
+    widths.push(Math.round(metres))
+    output41.textContent='Sweep '+slope+' '+widths.length+' '+result.join(' / ')
+    if(widths.length%4===0)await new Promise(requestAnimationFrame)
+   }
+   const descent=widths.splice(0,heights.length)
+   widths.reverse().forEach((v,i)=>maxReturn=Math.max(maxReturn,Math.abs(v-descent[i])))
+   result.push(slope+' ['+descent.join(',')+'] max return '+maxReturn)
+  }
+  output41.textContent='Widths '+result.join(' / ');return
+ }
  if(query.has('bend')){
   const colorado=query.has("colorado")
-  const heights=[...(colorado?[3630000,1250000,360000,131200,63500,24400]:[]),12000,8000,4713,3601,3200,2700,2300,1447,780,220,40,6]
+  const heights=[...(colorado?[3630000,1250000,360000,131200,63500,24400,23300,21000,18000]:[]),12000,8000,4713,3601,3200,2700,2300,1447,780,424,169,40,6]
   const report=[],frames=[],revisit=[]
   const lat0=HOME_LAT+(colorado?35300:137)/R,lon0=HOME_LON+(colorado?-257994:-3533)/(R*Math.cos(HOME_LAT))
   const focus={body:0,lat:lat0,lon:lon0,walk:false}

@@ -1,12 +1,34 @@
 // Coordinate system and file format in geography.py. Neither a road nor a
 // stream is selected by camera radius. Only the width filter varies with LOD.
 namespace district {
-U bytes[2250000]; B dem[1024*1024];bool ready;
+U bytes[3250000];
+const short *profiles;
+extern bool ready;float weight(float,float);
+B climate[2048*1536*2];
+API(climateGrid) B* climateGrid(){return climate;}
+struct Air {float elevation,wet;};
+Air weatherAt(float x,float y){
+ if(!ready)return {0,.5f};
+ float u=(.189593889f+x/(TAU*6371000*.835711526f))*2048-.5f;
+ float v=mx(0,mn(1534.99f,(.314944444f-y/(PI*6371000))*1536-.5f));
+ int i=fl(u),j=int(v);
+ B *a=climate+2*((i&2047)+2048*j),*b=climate+2*(((i+1)&2047)+2048*j);
+ float p=u-i,q=v-j;
+ float m=mix(mix(a[0],b[0],p),mix(a[4096],b[4096],p),q);
+ return {m*m/7,mix(mix(a[1],b[1],p),mix(a[4097],b[4097],p),q)/255};
+}
+float earthWeight(float x,float y){return ready?sm(10500,26500,mx(ab(x),ab(y)))*(1-weight(x,y)):0;}
+ B dem[1024*1024];bool ready;
 API(lineIndex) U* index(){return bytes;}
 API(cityDEM) B* districtRelief(){return dem;}
 API(openChart) int load(U size){
- if(size>sizeof bytes||size<16||bytes[0]>250000||bytes[1]!=262144||bytes[2]>900000||bytes[3]!=14)return 0;
- ready=4*(4+5*bytes[0]+3*bytes[1]+bytes[2])==size;
+ if(size>sizeof bytes||size<16||bytes[0]>350000||bytes[1]!=262144||bytes[2]>1250000||bytes[3]!=14)return 0;
+ U offset=4+5*bytes[0]+3*bytes[1]+bytes[2];
+ if(offset*4>size)return 0;
+ U water=0;
+ while(water<bytes[0]&&int(bytes[8+5*water])>0)water++;
+ profiles=(const short*)(bytes+offset);
+ ready=(offset+water)*4==size;
  return ready;
 }
 float weight(float x,float y){
@@ -18,11 +40,12 @@ float height(float x,float y){
  float u=(x+90112)/128-.5f,v=(y+40960)/128-.5f;
  u=mn(1022.999f,mx(0,u));v=mn(1022.999f,mx(0,v));
  int i=u,j=v;B *p=dem+i+j*1024;
- return mix(mix(p[0],p[1],u-i),mix(p[1024],p[1025],u-i),v-j)*8-384;
+ float h=mix(mix(p[0],p[1],u-i),mix(p[1024],p[1025],u-i),v-j)*8;
+ return mx(.165f*h,h-321);
 }
-struct Layer{float water=9999,road=9999;};
+struct Layer{float water=9999,road=9999,level=0,span=0;};
 Layer at(float x,float y){
- Layer l;
+ Layer l;float axis=99999;
  if(!ready||ab(x)<500&&ab(y)<350)return l;
  const U *table=bytes+4+5*bytes[0],*refs=table+3*bytes[1];
  for(int layer=0;layer<2;layer++){
@@ -36,7 +59,16 @@ Layer at(float x,float y){
    auto p=(const int*)(bytes+4+5*refs[j]);
    float a=x-p[0],b=y-p[1],u=p[2]-p[0],v=p[3]-p[1],r=p[4];
    float t=sat((u*a+v*b)/(u*u+v*v)),d=root(sq(a-t*u)+sq(b-t*v));
-   if(r>0)l.water=mn(l.water,d-r);
+   if(r>0){
+    if(r<160&&d<r+240)r*=1+.087f*sin1(.0039f*x+.0047f*y)+.045f*sin1(-.011f*x+.013f*y)+.018f*sin1(.037f*x+.029f*y);
+    // The outline is the union of the wet strips. Inside the union use
+    // the closest centreline, so a wide trunk cannot lift a tributary.
+    if(l.water>0?d-r<l.water:(d<=r&&d<axis)){
+     auto h=profiles+2*refs[j];
+     axis=d;l.level=mix(h[0],h[1],t)*.0625f;l.span=layer?130:1950;
+    }
+    l.water=mn(l.water,d-r);
+   }
    else l.road=mn(l.road,d+r);
   }
  }

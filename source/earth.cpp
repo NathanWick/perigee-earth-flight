@@ -148,6 +148,14 @@ API(soilAt) float soilAt(float x,float y){return land(x,y);}
 #include "district.h"
 #include "biomes.h"
 #include "hollows.h"
+// The frame around Gilbert stays at the saved village datum. Beyond the
+// district, broad relief comes from Earth, with the existing 4 m detail.
+float earthSurface(float x,float y,float surface){
+ float w=district::earthWeight(x,y);
+ if(w<=0)return surface;
+ auto a=district::weatherAt(x,y);
+ return mix(surface,.165f*a.elevation+surface*(.14f+.65f*sm(50,1550,a.elevation)),w);
+}
 float baseTerrain(float x,float y){
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
@@ -156,11 +164,17 @@ float baseTerrain(float x,float y){
  surface=wildGround(habitat(x,y),surface);
  float city=district::weight(x,y);
  if(city>0)surface=mix(surface,district::height(x,y),city);
- if(district::ready&&soil>.2f){
-  float r=district::channel(x,y);
-  if(r<12)surface-=sm(12,-3,r)*1.8f;
- }
+ surface=earthSurface(x,y,surface);
  if(soil>.92f)surface=hollows::carve(x,y,surface);
+ if(district::ready&&soil>0){
+  auto w=district::at(x,y);
+  if(w.water<w.span){
+   float d=mx(0,w.water),u=d/w.span;
+   float bank=sm(0,14,d)*1.6f+mn(d*.035f,21);
+   float slope=mx(0,surface-w.level-bank);
+   surface=w.level+bank+sm(0,.74f,u)*slope+sm(.68f,1,u)*mn(0,surface-w.level-bank);
+  }
+ }
  // The waterline must be shared by every grid. Short swells live only
  // in the animated water mesh. Sampling them on the parent grids used
  // to turn their crests into broad parallel bands.
@@ -171,7 +185,8 @@ float baseTerrain(float x,float y){
 // The survey and flight floor keep reporting the waterline. Derive a
 // separate bathymetric profile from the very same shoreline and channels.
 float bankMeter(float x,float y,float soil){
- return soil<.12f?(soil-.046f)*2200:shoreDistance(x,y);
+ // Keep the river open across the sand band until it joins the sea.
+ return soil<.12f?mn((soil-.046f)*2200,district::channel(x,y)):shoreDistance(x,y);
 }
 float basinDepth(float x,float y,float edge,bool sea){
  if(edge>=0)return 0;
@@ -311,11 +326,24 @@ float dryland(float x,float y){
  float lat=latitudeAt(y);
  float arid=sm(11,25,lat)*sm(40,28,lat);
  float rain=noise(.000013f*x+4,.000014f*y+2);
- return sm(9000,18000,mx(ab(x),ab(y)))*arid*sm(.78f,.24f,rain);
+ float dry=sm(9000,18000,mx(ab(x),ab(y)))*arid*sm(.78f,.24f,rain);
+ float w=district::earthWeight(x,y);
+ if(w>0){
+  auto a=district::weatherAt(x,y);
+  dry=mix(dry,sm(.48f,.14f,a.wet)*sm(2900,1300,a.elevation)*(1-polar(y)),w);
+ }
+ return dry;
 }
 float forest(float x,float y){
  float belt=sm(19,1,latitudeAt(y));
- return (1-polar(y))*(1-.93f*dryland(x,y))*sat(.21f+.22f*belt+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
+ float canopy=(1-polar(y))*(1-.93f*dryland(x,y));
+ float w=district::earthWeight(x,y);
+ if(w>0){
+  auto a=district::weatherAt(x,y);
+  float snowLine=mx(600,4950-.87f*sq(latitudeAt(y)));
+  canopy*=mix(1,sm(snowLine,snowLine-800,a.elevation)*(.34f+.75f*a.wet),w);
+ }
+ return canopy*sat(.21f+.22f*belt+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
 }
 API(mapTerrain) U mapTerrain(float x,float y){
  if(land(x,y)<.45f)return 0xff593214;
@@ -324,7 +352,9 @@ API(mapTerrain) U mapTerrain(float x,float y){
  V base=mix(rgb(0x879755),rgb(0x235f43),forest(x,y));
  base=mix(base,rgb(0xb59862),mx(dryland(x,y),district::weight(x,y)));
  V rock=mix(base,rgb(0x877b6b),height);
- return pack(mix(rock,rgb(0xe1f2f8),mx(sm(334,471,z),polar(y)))*relief);
+ float line=mx(0,4950-.87f*sq(latitudeAt(y)));
+ float ice=mix(sm(334,471,z),sm(line-340,line+270,district::weatherAt(x,y).elevation),district::earthWeight(x,y));
+ return pack(mix(rock,rgb(0xe1f2f8),mx(ice,polar(y)))*relief);
 }
 float winterCover(float x,float y){return params[131]?0:sm(970,560,mx(ab(x),ab(y)));}
 // Cache the material and its lighting response, never the moving camera's
@@ -362,6 +392,13 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
  float a=noise(x*.047f,y*.047f),b=noise(x*.0061f+42,y*.0061f);
  float rock=sm(.11f,.51f,1-n.z+z*.00049f+.14f*a);
  float snow=sm(310,480,z+b*125+a*52-(1-n.z)*281);
+ float climate=district::earthWeight(x,y);
+ if(climate>0){
+  float frost=mx(0,4950-.87f*sq(latitudeAt(y)));
+  float base=district::weatherAt(x,y).elevation;
+  float ridge=mx(0,z-.165f*base)*1.75f;
+  snow=mix(snow,sm(frost-230,frost+420,base+ridge+680*(b-.5f)+260*(a-.5f)-(1-n.z)*1250),climate);
+ }
  V color=mix(rgb(0x658438),rgb(0xd3c45a),a*.61f+b*.36f);
  float trees=forest(x,y)*canopy*sm(376,226,z);
  color=mix(color,rgb(0x174536),trees*.97f);
@@ -384,8 +421,12 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   color=mix(color,desert,city);
  }
  if(network.road<1)color=mix(color,rgb(0x48525b),sm(.85f,-.85f,network.road));
- if(network.water<15)color=mix(color,rgb(0x769455),sm(15,3,network.water));
- float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,b0.w);
+ if(network.water<110){
+  float bank=sm(110,5,network.water)*(.52f+.38f*b)*(1-snow*.7f);
+  color=mix(color,mix(rgb(0x426436),rgb(0x97ad50),a),bank);
+  color=mix(color,rgb(0xbfa77b),sm(7,1,network.water)*.71f);
+ }
+ float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,mx(b0.w,sm(190,10,network.water)));
  ao=mix(ao,.86f,city);
  float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
  V diffuse=color*V{.71f,.57f,.38f}*((.3f+.7f*ao)*exposure);
@@ -428,7 +469,7 @@ namespace approach {
    V lit=sample.base+sample.diffuse*sat(dot(sample.normal,lamp));
    // The close renderer blends in its 4 m rock/snow texture on
    // unzoned slopes. Retain the same summit footprint in the flight map.
-   if(spacing==16&&district::weight(x,y)<.01f){
+   if(spacing==16&&district::weight(x,y)<.01f&&district::channel(x,y)>2){
     float zone=mx(ab(x),ab(y));
     float wild=mx(sm(1840,2290,ab(x-7200)),sm(1830,2210,ab(y)));
     float rock=sm(210,455,z)*.88f*mx(1-sm(1220,1800,zone),mn(wild,sm(5400,5950,zone)));
@@ -824,7 +865,7 @@ void flora(){
   U id=seed(i,j);
   float x=(i+rand1(id+1))*.5f,y=(j+rand1(id+2))*.5f;
   float d2=sq(x-X)+sq(y-Y);
-  if(d2>366||modified(fl(x),fl(y)))continue;
+  if(d2>366||modified(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
   float z=elevation(x,y);
   if(!visible({x,y,z},.7f))continue;
   float w=sm(.1f,.35f,land(x,y))*sm(366,67,d2)*sm(535,260,z)*sm(36,13,h);
@@ -879,7 +920,7 @@ void flora(){
  for(int j=ry-16;j<=ry+16;j++)for(int i=rx-16;i<=rx+16;i++){
   U id=seed(i,j);float x=(i+rand1(id))*9,y=(j+rand1(id+1))*9;
   float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
-  if(d>78||stream(habitat(x,y))<0||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
+  if(d>78||shoreDistance(x,y)<1||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
   float k=sm(.04f,.25f,land(x,y))*sm(36,14,h)*sm(78,46,d)*(.25f+1.3f*sq(rand1(id+3)));
   if(k<.005f)continue;
   space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
