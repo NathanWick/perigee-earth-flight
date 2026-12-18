@@ -174,13 +174,14 @@ float land(float x,float y){
 API(soilAt) float soilAt(float x,float y){return land(x,y);}
 #include "district.h"
 #include "biomes.h"
+#include "peaks.h"
 // The frame around Gilbert stays at the saved village datum. Beyond the
 // district, broad relief comes from Earth, with the existing 4 m detail.
 float earthSurface(float x,float y,float surface){
  float w=district::earthWeight(x,y);
  if(w<=0)return surface;
  auto a=district::weatherAt(x,y);
- return mix(surface,.165f*a.elevation+surface*(.14f+.65f*sm(50,1550,a.elevation)),w);
+ return mountains(x,y,mix(surface,.165f*a.elevation+surface*(.14f+.65f*sm(50,1550,a.elevation)),w));
 }
 float countryRock(float x,float y){
  float rough=sm(19,95,x*x+y*y);
@@ -227,7 +228,10 @@ float basinDepth(float x,float y,float edge,bool sea){
  float floor=broad?11.7f:3.35f;
  return mn(-edge*(broad?.245f:.42f),floor*(.78f+.34f*noise(.041f*x,.041f*y))+.41f*noise(.27f*x,.27f*y));
 }
+#include "drainage.h"
 API(waterDepth) float waterDepth(float x,float y){
+ auto f=runoff::sample(x,y);
+ if(f.depth>=0)return f.depth;
  float soil=land(x,y);
  if(modified(fl(x),fl(y)))return 0;
  return basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
@@ -430,6 +434,7 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   float frost=mx(0,4950-.87f*sq(latitudeAt(y)));
   float base=district::weatherAt(x,y).elevation;
   float ridge=mx(0,z-.165f*base)*1.75f;
+  base=mx(z,base+mn(0,sculpt::offset(x,y)));
   snow=mix(snow,sm(frost-230,frost+420,base+ridge+680*(b-.5f)+260*(a-.5f)-(1-n.z)*1250),climate);
  }
  V color=mix(rgb(0x658438),rgb(0xd3c45a),a*.61f+b*.36f);
@@ -471,8 +476,9 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
  float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
  V diffuse=color*V{.71f,.57f,.38f}*((.3f+.7f*ao)*exposure);
  color=light(color,0)*exposure;
- if((b0.w&&stream(b0)<1)||network.water<1){
-  float r=mn(stream(b0),network.water);
+ auto flow=runoff::sample(x,y);
+ if(flow.depth>=0?flow.depth>.001f:(b0.w&&stream(b0)<1)||network.water<1){
+  float r=flow.depth>=0?-mx(.55f,flow.depth*4):mn(stream(b0),network.water);
   V water=mix(rgb(b0.kind==4?0x16487a:0x006984),rgb(0x49dace),sat(.67f+sm(-18,0,r)*.53f-.62f*b-.3f*a));
   float spec=fineWater*sin1(2.4f*y+.47f*x+6*a+T*2.4f)*sin1(.93f*y+2*b+T);
   water=mix(water,rgb(0xcafff6),.72f*sm(.68f,1,spec)+.23f*sm(-3,0,r));
@@ -482,7 +488,7 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   float glint=fineWater*sat(dot(mirrored,grove::star));
   for(int j=0;j<6;j++)glint*=glint;
   water=water+mix(V{217,221,192},V{330,149,45},grove::dusk)*(glint*sm(-.016f,.036f,grove::star.z)*(1-wet));
-  float ratio=(network.water<1?1:b0.w)*sm(.4f,-.45f,r);
+  float ratio=(flow.depth>=0||network.water<1?1:b0.w)*sm(.4f,-.45f,r);
   color=mix(color,water,ratio);diffuse=diffuse*(1-ratio);
  }
  if(soil<1){
@@ -506,7 +512,7 @@ namespace approach {
   float old=params[131];params[131]=bare;
   V lamp=norm({sx,sy,mx(.11f,sz)});
   for(int j=first;j<end;j++)for(int i=left;i<right;i++){
-   float x=x0+(i-64)*spacing,y=y0+(j-64)*spacing,z=terrainZ(x,y);
+   float x=x0+(i-64)*spacing,y=y0+(j-64)*spacing,z=freeSurface(x,y);
    auto sample=colorAt(x,y,z,1,0);
    V lit=sample.base+sample.diffuse*sat(dot(sample.normal,lamp));
    // The close renderer blends in its 4 m rock/snow texture on
@@ -514,12 +520,12 @@ namespace approach {
    if(spacing==16&&district::weight(x,y)<.01f&&district::channel(x,y)>2){
     float zone=mx(ab(x),ab(y));
     float wild=mx(sm(1840,2290,ab(x-7200)),sm(1830,2210,ab(y)));
-    float rock=sm(210,455,z)*.88f*mx(1-sm(1220,1800,zone),mn(wild,sm(5400,5950,zone)));
+    float rock=sm(210,455,z)*sm(2500,1200,z)*(1-district::earthWeight(x,y))*.88f*mx(1-sm(1220,1800,zone),mn(wild,sm(5400,5950,zone)));
     U packed=stone[(int(x/4)&mask)+((int(y/4)&mask)<<11)];
     lit=mix(lit,V{float(packed&255),float((packed>>8)&255),float((packed>>16)&255)},rock);
    }
    int k=i+j*128;
-   heights[k]=int(mx(0,mn(65535,fl((z+2048)*8+.5f))));
+   heights[k]=int(mx(0,mn(65535,fl((z>5632?61440+(z-5632):(z+2048)*8)+.5f))));
    colors[k]=pack(lit);
    if(spacing>=64){
     float water=district::channel(x,y);
@@ -548,13 +554,13 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
  float x=i*step,y=j*step;
  if(v.rev!=revision||v.x!=i||v.y!=j){
-  v.x=i;v.y=j;v.rev=revision;v.z=baseTerrain(x,y)+sculpt::offset(x,y);v.cover=1;v.until=-1;v.depth=level<5?waterDepth(x,y):0;
+  v.x=i;v.y=j;v.rev=revision;v.z=baseTerrain(x,y)+sculpt::offset(x,y)+runoff::sample(x,y).lift;v.cover=1;v.until=-1;v.depth=level<5?waterDepth(x,y):0;
  }
  if(paint){
   float canopy=sm(100,490,root(sq(x-X)+sq(y-Y)));
   if(T>=v.until||ab(canopy-v.canopy)>.018f||params[131]!=v.season||T+6<v.until){
    v.material=colorAt(x,y,v.z,canopy,sm(8,1,step));v.canopy=canopy;v.season=params[131];
-   v.until=T+(shoreDistance(x,y)<1?.05f:3+2*rand1(seed(i,j)));
+   v.until=T+(wetEdge(x,y)<1?.05f:3+2*rand1(seed(i,j)));
   }
  }
  return v;

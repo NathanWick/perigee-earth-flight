@@ -61,7 +61,7 @@ assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&c.boost&&
 assert(game.s.v>0)
 padDevice.axes=[0,-1,0,0]
 for(let j=0;j<100;j++)step(6)
-assert(game.s.v>16&&game.s.v<19)
+assert(Math.abs(game.s.v-8.1)<.02)
 padDevice.axes.fill(0)
 tap(0);assert(game.s.jump>0)
 tap(2);assert.equal(events.pop(),'KeyZ')

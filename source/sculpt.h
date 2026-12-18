@@ -22,7 +22,7 @@ float offset(float x,float y){
 }
 }
 #include "strata.h"
-API(terrainLevel) float terrainZ(float x,float y){return strata::ground(x,y);}
+float terrainZ(float x,float y){return strata::ground(x,y);}
 API(rockCover) float rockCover(float x,float y){return strata::cover(x,y);}
 API(soilChange) float soilChange(float x,float y){return sculpt::offset(x,y);}
 extern "C" int modified(int,int);
@@ -31,7 +31,7 @@ int brush(int x,int y,int cm,int id){
  bool hand=id==32;
  int mode=(id-20)/3,size=(id-20)%3,r=size==0?3:size==1?6:10;
  if(hand){
-  if((cm!=-35&&cm!=-50&&cm!=35&&cm!=50)||land(x,y)<.93f||shoreDistance(x,y)<2)return 0;
+  if((cm!=-35&&cm!=-50&&cm!=35&&cm!=50)||land(x,y)<.93f||shoreDistance(x,y)<-1.5f)return 0;
   if(modified(x,y)||modified(x-1,y)||modified(x,y-1)||modified(x-1,y-1))return 0;
   float dz=at(x,y).dz;
   if(cm<0&&(dz<=-2.999f||strata::cut(x,y)||rockCover(x,y)<=0))
@@ -45,7 +45,7 @@ int brush(int x,int y,int cm,int id){
  for(int j=y-r;j<=y+r;j++)for(int i=x-r;i<=x+r;i++){
   float d=root(sq(i-x)+sq(j-y))/r;
   if(d>=1||modified(i,j)||modified(i-1,j)||modified(i,j-1)||modified(i-1,j-1))continue;
-  if(hand&&(land(i,j)<.93f||shoreDistance(i,j)<.5f))continue;
+  if(hand&&(land(i,j)<.93f||shoreDistance(i,j)<-1.5f))continue;
   float b=baseTerrain(i,j),old=at(i,j).dz,h=b+old;
   float delta=mode==0?1.2f:-1.2f;
   if(mode==2){

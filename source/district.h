@@ -86,7 +86,10 @@ Layer at(float x,float y){
     // the closest centreline, so a wide trunk cannot lift a tributary.
     if(l.water>0?d-r<l.water:(d<=r&&d<axis)){
      auto h=profiles+2*refs[j];
-     axis=d;l.level=mix(h[0],h[1],t)*.0625f;l.span=layer?130:1950;
+     axis=d;// Negative codes reserve one-third metre precision for high headwaters.
+     auto metres=[](int k){return k<0?-k/3.f:k*.0625f;};
+     l.level=mix(metres(h[0]),metres(h[1]),t);
+     l.span=layer?130:(h[0]<0||h[1]<0)?850:1950;
     }
     l.water=mn(l.water,d-r);
    }

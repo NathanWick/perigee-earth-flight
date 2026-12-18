@@ -358,7 +358,7 @@ const alpine=(()=>{
      vec2 margin=min(city,1.-city);
      float urban=smoothstep(0.,5900.,min(margin.x,margin.y)*131072.)*smoothstep(6000.,10800.,max(abs(world.x-1800.)-1800.,abs(world.y)))*step(2.,float(textureSize(district,0).x));
      zoneMix*=1.-urban;
-     float rockWeight=smoothstep(210.,455.,world.z)*(.42+.46*smoothstep(8.,88.,dist))*zoneMix;
+     float rockWeight=(1.-smoothstep(1200.,2500.,world.z))*smoothstep(210.,455.,world.z)*(.42+.46*smoothstep(8.,88.,dist))*zoneMix;
      col*=1.+smoothstep(85.,180.,world.z)*zoneMix*(1.-rockWeight)*.38*(dot(stone,vec3(.607))-.79);
      // The far rock texture contains baked snow from the old repeated
      // terrain. Use it for grain only where the climate has its own colour.

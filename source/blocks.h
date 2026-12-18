@@ -25,6 +25,7 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
+namespace runoff {void reset();void changed(int,int,int);void touch(int,int);}
 #include "tracks.h"
 
 API(worldRevision) U worldRevision(){return revision;}
@@ -47,7 +48,7 @@ Column* lookup(int x,int y){
 int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 namespace sanctuary {extern int last;}
 API(resetWorld) void resetWorld(){
- tracks::reset();sanctuary::last=0;
+ runoff::reset();tracks::reset();sanctuary::last=0;
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }
@@ -105,8 +106,16 @@ bool change(int x,int y,int z,int mat){
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
  if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
- if(mat>=33&&mat<=35){stored=false;return strata::excavate(x,y,z,mat);}
- if(mat>=20&&mat<=32){stored=false;return sculpt::brush(x,y,z,mat);}
+ if(mat>=20&&mat<=35){
+  stored=false;
+  int n=mat>=33?strata::excavate(x,y,z,mat):sculpt::brush(x,y,z,mat);
+  if(n){
+   if(mat<=32)runoff::changed(x,y,mat==32?3:(mat-20)%3==2?10:(mat-20)%3==1?6:3);
+   else runoff::touch(x,y);
+  }
+  return n;
+ }
+ runoff::touch(x,y);
  if(partial(mat)){stored=false;return change(x,y,z,mat);}
  if(mat<0||mat>14||mat==6||mat==7)return 0;
  stored=false;

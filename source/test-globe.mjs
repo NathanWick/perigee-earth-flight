@@ -23,10 +23,10 @@ function measure(){
 for(const fps of [12,30,60,144]){
  s=home();board(s);liftOff(s)
  const run=(t,input={})=>{for(let i=0;i<fps*t;i++)fly(s,1/fps,input)}
- run(12,{level:true,lift:1,boost:true})
- assert(s.h>15000000&&s.v>2999000&&s.h<15200000)
+ run(39.05,{level:true,lift:1,boost:true})
+ assert(s.h>15000000&&Math.abs(s.v-1850000)<1&&s.h<15200000)
  run(1);assert(s.free&&s.v>0&&s.v<1&&dot(s.pos,s.vel)<0)
- console.log('12 s ascent + brake',fps,s.h)
+ console.log('39 s ascent + brake',fps,s.h)
  for(const [w,h] of [[1920,1080],[393,852],[1024,768],[2560,1080]]){
   W=w;H=h;const ratio=measure();assert(ratio>.48&&ratio<.55)
  }
@@ -39,7 +39,8 @@ for(const fps of [12,30,60,144]){
  run(2,{level:true,forward:1,boost:true})
  assert(Math.abs(s.lat-lat)>.01&&s.h<h0-100000)
  run(2);close(flightView().pitch,pose.pitch);assert(s.free&&dot(s.vel,s.pos)<0)
- run(17,{lift:-1,boost:true});assert(s.landed&&s.h===0&&s.v===0)
+ run(17,{lift:-1,boost:true});assert(s.h>100000&&!s.landed)
+ run(100,{lift:-1,boost:true});assert(s.landed&&s.h===0&&s.v===0)
 }
 s=home();board(s);orbitAssist();assert(s.launch&&preloads===1);fly(s,40,{})
 assert(!s.launch&&s.coast&&Math.abs(s.h-START)<.01)

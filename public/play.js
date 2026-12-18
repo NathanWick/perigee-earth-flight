@@ -136,7 +136,7 @@ const playMenu=(()=>{
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
   $('mirrorData').textContent=here?solarMirror.info(flightView()):''
   $('quickTip').textContent=s.walk?(foot?fieldcraft.logs+' logs  ·  '+$('petCount').textContent+'  ·  '+$('sunClock').textContent:'On foot'):
-   s.trip?'Flying to '+titleOf(s.trip.to):landingSpeed.available()?'Tap → for landing speed and Land directly below. Hold → to steer.':pad.using?pad.legend('RB + RT to boost up · 0 for hover'):mobileDisplay?'Hold Boost with Up, Down or the stick. Use Hold to hover.':'Shift + Space to boost up, Shift + W to boost forward. 0 toggles hover.'
+   s.trip?'Flying to '+titleOf(s.trip.to):landingSpeed.available()?'Tap → for landing speed and Land directly below. Hold → to steer.':pad.using?pad.legend('RB + RT to boost up · 0 for hover'):mobileDisplay?'Hold Boost with Up, Down or the stick. Use Hold to hover.':'Hold Shift to boost. Double-tap and hold Shift to go faster. 0 toggles hover.'
   page(help?'controlsPage':'')
  }
  function hud(){

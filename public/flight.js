@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=54':'world.js?v=54')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=55':'world.js?v=55')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  worker.postMessage({coast,islands,rivers:habitat.waterways()},[coast.buffer,islands.buffer])
  worker.onerror=failure
@@ -515,7 +515,7 @@ function checkNotice(){
 const decimal=new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}),integer=new Intl.NumberFormat('en-US',{maximumFractionDigits:0})
 function duration(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
 function driveStatus(q){
- if(q.boostTime)return 'BOOST'
+ if(q.boostTime)return q.extraDrive?'BOOST +':'BOOST'
  if(q.hold)return 'POWERED HOLD · 0 RELEASE'
  return q.brake&&q.v>.1?'BRAKING':''
 }
@@ -562,11 +562,17 @@ function displays(){
  if(typeof playMenu!=='undefined')playMenu.hud()
 
 }
+function shiftPress(k,now){
+ if(k!=='ShiftLeft'&&k!=='ShiftRight'||keys.ShiftLeft||keys.ShiftRight)return
+ const elapsed=now-(keys.shiftTap??-Infinity)
+ keys.quick=elapsed>0&&elapsed<=330
+ keys.shiftTap=keys.quick?undefined:now
+}
 function navInput(){
  const move=walkInput()
  if(s.walk)return move
  return {level:flightDeck.settings.level,forward:keys.both?1:move.forward,side:move.side,turn:move.look,pitch:move.vertical,
-  lift:Number(!!keys.Space)-Number(!!(keys.KeyX||keys.ControlLeft||keys.ControlRight)),boost:move.boost}
+  lift:Number(!!keys.Space)-Number(!!(keys.KeyX||keys.ControlLeft||keys.ControlRight)),boost:move.boost,quick:move.quick}
 }
 function flightKey(key){
  if(s.trip||s.walk||s.homing)return
@@ -1022,7 +1028,7 @@ window.onkeydown=e=>{
  if(handlers[k]){handlers[k]();e.preventDefault();return}
  if(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space','KeyX','ControlLeft','ControlRight'].includes(k)){
   if(s.trip||panel||s.homing)return
-  e.preventDefault();keys[k]=true;keys[k+"Start"]=e.timeStamp
+  e.preventDefault();shiftPress(k,e.timeStamp);keys[k]=true;keys[k+"Start"]=e.timeStamp
   if(s.walk){if(k==='Space')leap();return}
   flightKey(k)
  }

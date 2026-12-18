@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perigee · Terrain tests</title>
+<style>
+@font-face{font-family:Grotesk;src:url(/SpaceGrotesk_700Bold.woff)}
+@font-face{font-family:Mono;src:url(/DMMono_400Regular.woff)}
+@font-face{font-family:Inter;src:url(/Inter_400Regular.woff)}
+*{box-sizing:border-box}
+body{margin:0;background:#09121a;color:#effbff;font:16px/1.55 Inter,sans-serif}
+main{width:min(1024px,93%);margin:auto}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:22px 0;border-bottom:1px solid #324451}
+strong{font:20px Grotesk,sans-serif;letter-spacing:4px}
+strong:before{content:"◬";color:#81ece6;margin-right:12px}
+header a{color:#8eebe2;text-decoration:none}
+section{padding:28px 0 44px;border-bottom:1px solid #324451}
+h1,h2{font:clamp(25px,4vw,40px)/1.1 Grotesk,sans-serif;margin:0}
+p{color:#bdcdd9;max-width:70ch}
+small{font:13px Mono,monospace;color:#8eebe2}
+nav{justify-content:flex-start;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+button{background:#122534;color:#dfedf5;border:1px solid #395066;font:15px Inter,sans-serif;padding:10px 18px;border-radius:24px;cursor:pointer}
+button[aria-pressed=true]{background:#98ede1;color:#031b23;border-color:#98ede1}
+button:focus-visible,a:focus-visible{outline:3px solid #ffc56a}
+img{display:block;width:100%;height:auto;border-radius:14px}
+figure{margin:0}
+figcaption{font:14px/1.6 Mono,monospace;color:#a6bfce;margin-top:12px}
+@media(max-width:640px){.row{align-items:start;flex-direction:column-reverse}button{padding:10px 13px}header a{font-size:14px}}
+</style>
+<main>
+<header><strong>PERIGEE</strong><a href="/">Open game ↗</a></header>
+<section>
+<div class="row"><h1>Changing the shoreline</h1><small>01 / PEARL LAGOON</small></div>
+<p>Switch between three views from the same camera. Lowering the shore connects the lagoon to a new basin. Raising the bank cuts off its supply.</p>
+<nav aria-label="Lagoon test">
+<button data-key="lagoon" aria-pressed="false">Original</button>
+<button data-key="pool" aria-pressed="true">Channel open</button>
+<button data-key="dam" aria-pressed="false">Bank raised</button>
+</nav>
+<figure><a href="/field55/pool.png"><img width="704" height="442" src="/field55/pool.png" alt="A channel leads from the lagoon to a pool between two raised banks"></a>
+<figcaption aria-live="polite">A 36 m cut fills the basin to 5.91 m at the center.</figcaption></figure>
+</section>
+<section>
+<div class="row"><h2>Where the water starts</h2><small>02 / HIMALAYAS</small></div>
+<p>The first pass left a steep cut where an old stream crossed the new mountain. Compare that view with the revised course from the same angle.</p>
+<nav aria-label="Mountain test">
+<button data-key="cut" aria-pressed="false">First pass</button>
+<button data-key="summit" aria-pressed="true">Rerouted</button>
+<button data-key="everest" aria-pressed="false">Everest</button>
+</nav>
+<figure><a href="/field55/summit.png"><img width="864" height="540" loading="lazy" src="/field55/summit.png" alt="A snow-covered slope above a descending stream on Himalchuli"></a>
+<figcaption aria-live="polite">Himalchuli · The new tributary joins the existing river lower on the slope.</figcaption></figure>
+</section>
+<p>Fixed-camera captures from Perigee’s terrain renderers. The lagoon uses the software renderer. The mountain views use the flight shaders. The game models local water at equilibrium, so the pool clears immediately when sealed.</p>
+</main>
+<script>
+const labels={
+ lagoon:['Undisturbed sand at the edge of the lagoon','Before digging, the ground behind the shore is dry.'],
+ pool:['A channel leads from the lagoon to a pool between two raised banks','A 36 m cut fills the basin to 5.91 m at the center.'],
+ dam:['A raised bank separates the water from the dry depression','The pool is dry after four passes with the Raise brush.'],
+ cut:['A deep trough cuts into a snow-covered mountain','Himalchuli · An old course carved a cliff high into the summit.'],
+ summit:['A snow-covered slope above a descending stream on Himalchuli','Himalchuli · The new tributary joins the existing river lower on the slope.'],
+ everest:['Snow-covered ridges on the approach to Everest','Everest · The summit reaches 8,848 m in the game.']
+}
+for(const section of document.querySelectorAll('section')){
+ const buttons=section.querySelectorAll('button'),image=section.querySelector('img')
+ for(const button of buttons)button.onclick=()=>{
+  const key=button.dataset.key
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b===button))
+  image.src=section.querySelector('a').href='/field55/'+key+'.png'
+  image.alt=labels[key][0];section.querySelector('figcaption').textContent=labels[key][1]
+ }
+}
+</script>
+</html>

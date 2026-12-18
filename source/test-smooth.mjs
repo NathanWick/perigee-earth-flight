@@ -13,7 +13,7 @@ for(const hz of [60,90,120,144,165,240]){
   const p=walkingView(s)
   if(i>hz){
    const step=(p.lat-prev.lat)*R
-   assert(Math.abs(step*hz-5.25)<.0002,'uneven movement at '+hz+' Hz')
+   assert(Math.abs(step*hz-4.32)<.0002,'uneven movement at '+hz+' Hz')
   }
   prev=p
  }

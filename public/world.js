@@ -1,4 +1,4 @@
-importScripts('physics.js?v=45','universe.js?v=45')
+importScripts('physics.js?v=55','universe.js?v=55')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -62,7 +62,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=54')
+    let child=new Worker('world.js?terrain&v=55')
     child.postMessage({coast:coastData,islands,rivers,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -177,7 +177,8 @@ function local(p,weight,left=0,right=W){
   const i=Math.floor(x),j=Math.floor(y),k=i+128*j,a=patch.data
   if(i<0||i>=127||j<0||j>=127)return patch.eye
   const u=x-i,v=y-j
-  return (a[k]+(a[k+(u>v?1:128)]-a[k])*Math.abs(u-v)+(a[k+129]-a[k])*Math.min(u,v))*.125-2048
+  const decode=x=>x+Math.max(0,x-61440)*7,base=decode(a[k])
+  return (base+(decode(a[k+(u>v?1:128)])-base)*Math.abs(u-v)+(decode(a[k+129])-base)*Math.min(u,v))*.125-2048
  }
  let fog=.000012*8150*(1-Math.exp(-h/8150))/h+.000031*Math.exp(-h/2200)
  const mu=p.sun[2],day=smooth(-.086,.118,mu),gold=Math.exp(-Math.abs(mu)*14)

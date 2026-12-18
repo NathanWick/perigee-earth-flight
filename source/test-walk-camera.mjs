@@ -49,7 +49,7 @@ const run=(name,i,y,keys,seconds,hz=60,stick=0)=>{
  console.log(name,'pitch change in degrees',lo.toFixed(2),hi.toFixed(2))
  return s
 }
-assert(run('Pinecrest to summit',0,0,{KeyW:true,ShiftLeft:true},6).summit)
+assert(run('Pinecrest to summit',0,0,{KeyW:true,ShiftLeft:true},470).summit)
 run('Hillside walk',0,1040,{KeyW:true},2,144)
 run('Canyon edge',1,0,{KeyW:true},2,30)
 run('Downhill stick',4,0,{},2,90,-1)
@@ -57,7 +57,12 @@ run('Reverse and strafe',0,1110,{KeyS:true,KeyA:true},1,120)
 assert(worst<1e-8,'locomotion rotated the camera')
 
 const s=game.start(0,0,0),forward={KeyW:true}
-for(let i=0;i<72;i++)assert.equal(game.frame(forward,1000/60).h,1.72)
+const gait=Array.from({length:72},()=>game.frame(forward,1000/60).h-1.72)
+assert(Math.max(...gait)>.01&&Math.min(...gait)<-.01)
+assert(gait.every(d=>Math.abs(d)<.015))
+s.third=true
+for(let i=0;i<12;i++)assert.equal(game.frame(forward,1000/60).h,1.72)
+s.third=false
 const before=s.tilt
 for(let i=0;i<12;i++)game.frame({...forward,ArrowDown:true},1000/60)
 const aim=s.tilt
@@ -77,4 +82,4 @@ for(let i=0;i<120;i++){
  high=Math.max(high,p.h)
 }
 assert(high>3&&s.jump===0)
-console.log('Steady eye height on flat ground, manual aim, lens, scope, jump and landing passed')
+console.log('Subtle vertical-only gait on flat ground, manual aim, lens, scope, jump and landing passed')

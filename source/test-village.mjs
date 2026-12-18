@@ -18,7 +18,7 @@ const n=m.size()
 assert(n>4000&&n<9000+16384)
 for(let i=0;i<12;i++){
  const q=home(i)
- for(let j=0;j<900&&local(q)[1]<61;j++)fly(q,1/60,{forward:1,boost:i%2})
+ for(let j=0;j<1100&&local(q)[1]<61;j++)fly(q,1/60,{forward:1,boost:i%2})
  assert(local(q)[1]>60,'Blocked at '+local(q)+' slot '+i)
  assert(Math.abs(height(q))<.01)
 }

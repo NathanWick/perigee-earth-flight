@@ -8,7 +8,7 @@ const {home,local,height,fly,view,board,takeoff}=Function('wasm','values',lib.re
 for(const slot of [0,1,2,5,10]){
  const q=home(slot)
  let last=0,peak=0
- for(let i=0;i<600;i++){
+ for(let i=0;i<60*480;i++){
   fly(q,1/60,{forward:1,boost:true})
   const [x,y]=local(q)
   let z=height(q)

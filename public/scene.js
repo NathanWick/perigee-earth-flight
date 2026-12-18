@@ -22,7 +22,7 @@ const shaders = {
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
  uniform highp sampler2D islandChart,valleys,channels;
-${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
+${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform highp sampler2DArray district; float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
@@ -141,6 +141,8 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
   float d=float(texelFetch(reliefPatch,ivec3(i+1,layer),0).r);
   ivec2 side=f.x>f.y?ivec2(1,0):ivec2(0,1);
   float b=float(texelFetch(reliefPatch,ivec3(i+side,layer),0).r);
+  // Reserve the last 4096 codes for summits, in whole metres.
+  a+=max(0.,a-61440.)*7.;b+=max(0.,b-61440.)*7.;d+=max(0.,d-61440.)*7.;
   float z=a+(b-a)*abs(f.x-f.y)+(d-a)*min(f.x,f.y);
   return vec2(z*.125-2048.,w);
  }
@@ -438,7 +440,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    h=h*h/7.;
    raw=mix(raw,.165*h*soil+raw*(.14+.65*smoothstep(50.,1550.,h)),w);
   }
-  return raw;
+  return mountains(p,raw);
  }
  float heightAt(vec2 at,vec2 uv,float land,float lod){
   float m=textureLod(rockMap,at/163840.,max(0.,lod)).r;
@@ -488,6 +490,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
     // Carry the actual width of the valley and the removed overburden
     // through the same triangles as terrain, including subpixel rivers.
     float weight=(1.-smoothstep(0.,max(1.,ch.z),ch.y))*smoothstep(.68,1.,shore);
+    if(ch.z==850.)weight*=.28;
     floodplain=vec2(weight,weight*clamp((rawHeight-ht)/220.,0.,1.));
     // Light a filtered patch of actual valley wall. A single face normal
     // would show the spokes of the orbital grid. Sample across the bank
@@ -654,7 +657,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    float proximity=1.-smoothstep(1600000.,4300000.,distanceM);
    float l=log2(max(1.,mapScale*R/13000.));
    vec2 environment=textureLod(channels,uv,l).ba;
-   float relief=environment.x*environment.x*(255.*255./7.);
+   float relief=mountains(chartOrigin.xy+chartDelta,environment.x*environment.x*(255.*255./7.));
    float upland=smoothstep(200.,3100.,relief);
    float dry=(1.-smoothstep(.14,.48,environment.y))*(1.-smoothstep(1300.,2900.,relief));
    vec3 hills=mix(vec3(.39,.42,.22),vec3(.12,.26,.16),environment.y);
@@ -718,7 +721,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float 
    vec2 p=chartOrigin.xy+chartDelta;
    float w=smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)))*(1.-districtWeight(p));
    vec2 env=textureLod(channels,mapUV(geo),log2(max(1.,mapScale*R/13000.))).ba;
-   float altitude=env.x*env.x*(255.*255./7.);
+   float altitude=mountains(p,env.x*env.x*(255.*255./7.));
    float frost=max(0.,4950.-2856.*geo.y*geo.y);
    // A low valley between snow-covered ridges must stay low when tinted.
    // Do not let the repeating fine lattice produce a grid of snow

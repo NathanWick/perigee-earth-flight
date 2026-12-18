@@ -6,8 +6,12 @@
  exitShip(q)
  const station=surfaceDelta(q,q.ship.lat,q.ship.lon)
  ok(station[2]>14&&station[2]<16,'ship position')
+ const start={lat:q.lat,lon:q.lon}
  step(q,2,{forward:1,boost:true})
- ok(q.v>600&&surfaceDelta(q,q.ship.lat,q.ship.lon)[2]>880,'sprint')
+ const d=surfaceDelta(q,start.lat,start.lon)[2]
+ ok(Math.abs(q.v-5.62)<.01&&d>10&&d<11.3,'run')
+ step(q,1,{forward:1,boost:true,quick:true})
+ ok(Math.abs(q.v-8.10)<.01,'sprint')
  q.jv=9.3;step(q,.5,{});ok(Math.abs(q.jump-(9.3*.5-localGravity(0)*.125))<.001,'jump')
  step(q,1,{});ok(q.jump>2&&q.jv<0,'descending')
  step(q,.5,{});ok(q.jump===0,'feet')

@@ -1,8 +1,8 @@
 // A world-anchored, streaming patch for nearby water. Keep the distant
 // land pass intact. Cache the static shoreline, never cache wave phase.
 namespace tide {
-constexpr int D=100;
-struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;};
+constexpr int D=196;
+struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;};
 Node cache[D][D];
 struct Point{V p; U color;bool water;};
 Point strip[2][D];
@@ -28,7 +28,7 @@ void garden(){
   if(d>19||count>CAP-55000)continue;
   float depth=waterDepth(x,y);
   if(depth<1.4f)continue;
-  V base={x,y,terrainZ(x,y)-depth-.17f};
+  V base={x,y,freeSurface(x,y)-depth-.17f};
   if(!visible(base,2.4f))continue;
   float k=sm(19,12,d)*(.55f+.73f*rand1(id+5));
   space(base,rand1(id+6)*TAU,k,d);
@@ -51,34 +51,54 @@ void garden(){
 }
 void draw(){
  total=0;
- if(h>=145||count>CAP-75000||(land(X,Y)>.105f&&shoreDistance(X,Y)>150))return;
+ if(h>=145||count>CAP-75000||(land(X,Y)>.105f&&wetEdge(X,Y)>150&&!sculpt::nearby(X,Y)))return;
  if(h<18)garden();
  int start=count;
  float t=params[127]?params[127]:T;
- float step=2.f;
- int ii=fl(X/step)-D/2,jj=fl(Y/step)-D/2;
+ // One-metre edits can otherwise fall between both wave vertices.
+ bool fine=runoff::tiles&&runoff::index(fl(X),fl(Y))>=0;
+ float step=fine?1.f:2.f;int dim=fine?D:100;
+ int ii=fl(X/step)-dim/2,jj=fl(Y/step)-dim/2;
  float fade=sm(145,16,h);
  // Below one step of packed opacity a patch has no visible contribution.
  if(fade<.025f)return;
  float reach=96;
  while(reach>30&&fade*sm(96,26,reach-4)<.025f)reach-=2;
  float clip=(reach+4)*(reach+4);
- for(int j=0;j<D;j++)for(int i=0;i<D;i++){
+ for(int j=0;j<dim;j++)for(int i=0;i<dim;i++){
   int u=i+ii,v=j+jj;
   float x=u*step,y=v*step,d2=sq(x-X)+sq(y-Y);
   auto &p=strip[j&1][i];
   if(d2>clip){p.water=false;p.p.z=-1e6f;continue;}
   auto &a=cache[U(u+33554432)%D][U(v+33554432)%D];
-  if(a.stamp!=revision||a.i!=u||a.j!=v){
+  if(a.stamp!=revision||a.i!=int(x)||a.j!=int(y)){
    float soil=land(x,y),edge=bankMeter(x,y,soil);
    bool wide=soil<.12f||habitat(x,y).kind==9;
-   a={u,v,revision,edge,edge<4?terrainZ(x,y):0,basinDepth(x,y,edge,soil<.12f),4.4f*(noise(.025f*x,.025f*y)-.5f),wide};
+   auto flow=runoff::sample(x,y);
+   if(flow.depth>=0)edge=flow.depth>.001f?-mx(.5f,flow.depth*3):.8f;
+   a={int(x),int(y),revision,edge,edge<4?freeSurface(x,y):0,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),4.4f*(noise(.025f*x,.025f*y)-.5f),wide,{}};
+   if(flow.depth>0)a.current=runoff::current(int(x),int(y));
+   if(flow.depth==0){
+    // Stop the water at the bank instead of bending it up the wall.
+    float head=-50000;
+    for(int k=0;k<4;k++){
+     int px=int(x)+runoff::dx[k],py=int(y)+runoff::dy[k];
+     int n=runoff::index(px,py);
+     if(n>=0)head=mx(head,runoff::cells[n].head);
+    }
+    if(head> -50000)a.z=mn(a.z,head+.08f);
+   }
    if(modified(fl(x),fl(y)))a.edge=100;
   }
   p.water=a.edge<0&&d2<96*96;
   if(a.edge<4&&d2<101*101&&visible({x,y,a.z},step*3)){
    float f=fade*sm(96,26,root(d2)),edge=a.edge;
    float wave=crest(x,y,edge,t,a.warp);
+   float current=root(dot(a.current,a.current));
+   if(current>.03f){
+    float phase=(a.current.x*x+a.current.y*y)/current;
+    wave=mix(wave,sin1(2.24f*(phase-t*current)+a.warp),sm(0,1,current)*.74f);
+   }
    float amp=(a.wide?.34f:.088f)*f*(1+.41f*wet);
    float strength=sm(.02f,1.48f,a.bed);
    float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave);

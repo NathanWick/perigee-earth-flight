@@ -11,14 +11,14 @@ function surfaceMode(){
  keys={};drag=null;joyX=joyY=0
  if(!s.walk){
   exitShip(s);firstPerson=true
-  notify(pad.using?pad.legend('Left stick to move · LT to run'):'WASD move  ·  Shift sprint  ·  Drag to look')
+  notify(pad.using?pad.legend('Left stick to move · LT to run'):'WASD move  ·  Shift run  ·  Double-tap and hold Shift to sprint')
  }else{
   const dist=surfaceDelta(s,s.ship.lat,s.ship.lon)[2]
   if(dist>17){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
    notify(pad.using?pad.legend('Ship recalled · Y to board'):'Ship recalled · E to board')
-  }else{board(s);if(typeof prepareFlight==='function')prepareFlight();firstPerson=false;notify(pad.using?pad.legend('Hold RB + RT to boost up'):(mobileDisplay?'Hold Boost + Up to reach space':'Hold Shift + Space to boost up  ·  Shift + W to fly'))}
+  }else{board(s);if(typeof prepareFlight==='function')prepareFlight();firstPerson=false;notify(pad.using?pad.legend('Hold RB + RT to boost up'):(mobileDisplay?'Hold Boost + Up to reach space':'Shift + Space to climb  ·  Double-tap and hold Shift for extra boost'))}
  }
  displays()
 }
@@ -27,7 +27,7 @@ function walkInput(){
  return {forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
  lift:s.wings||s.swim?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyX||k.ControlLeft||k.ControlRight||k.downWing)):0,
- boost:k.ShiftLeft||k.ShiftRight||k.dash}
+ boost:k.ShiftLeft||k.ShiftRight||k.dash,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
 }
 function wings(){
  if(s.swim){if(s.dive>0)return notify('Surface before taking off');s.swim=false;s.feet=undefined;s.dive=0}
@@ -362,7 +362,7 @@ function expeditionHUD(){
   $('hu').textContent=d>=1000?'km':'m'
   $('hs').style.setProperty('--level',sat(d/500)*100+'%')
   $('ss').style.setProperty('--level',sat(s.v/620)*100+'%')
-  $('route').textContent=s.v>40?'SUPER SPRINT':d>17?'SHIP  ·  '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
+  $('route').textContent=s.v>6.5&&!s.wings&&!s.swim&&!s.falling?'SPRINT':d>17?'SHIP  ·  '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
   if(airborne){
    $('height').textContent=integer.format(s.jump);$('hu').textContent='m'
    $('hs').style.setProperty('--level',sat(s.jump/175)*100+'%')

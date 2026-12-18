@@ -112,7 +112,7 @@ const forge=(()=>{
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
   const {x,y,z,op:kind,value,error}=digTarget(fill,crafted)
   if(error)return notify(error)
-  if(m.soilAt(x,y)<.93||m.shoreDistance(x,y)<2)return notify('Dig clear of the waterline')
+  if(m.soilAt(x,y)<.93)return notify('Dig on the land side of the ocean')
   if(m.modified(x,y)||m.modified(x-1,y)||m.modified(x,y-1)||m.modified(x-1,y-1))return notify('Foundation here · Aim at open soil')
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   const op=[uuid(),x,y,value,kind]
@@ -122,6 +122,7 @@ const forge=(()=>{
   burst([op[0],x-.5,y-.5,z+(kind===34?.55:-.55),32])
   const remaining=m.rockCover(x,y),depth=-m.soilChange(x,y)
   if(!memoryOK)notify('Ground changed · Storage full, session only')
+  else if(kind===32&&m.waterDepth(x,y)>.02)notify('Channel connected · '+m.waterDepth(x,y).toFixed(2)+' m of water')
   else if(kind===34)notify('Passage cut · T for torch')
   else if(s.jump>1.1||!fill&&kind===32&&remaining<=0)notify('Cave opened · T for torch')
   else if(kind!==32)notify((fill?'Refilled':'Dug')+' · '+m.buriedDepth(x,y,m.footing(x,y,z+.65)).toFixed(1)+' m below ground')
@@ -457,6 +458,10 @@ const forge=(()=>{
     return
    }
    if(hold)hold.painted=true
+   if(m.waterDepth(x,y)>.02&&(!hold||!hold.wet)){
+    if(hold)hold.wet=true
+    notify('Water reached the cut · '+m.waterDepth(x,y).toFixed(2)+' m deep')
+   }
    const op=[uuid(),x,y,z,k]
    rendered.push(op);submit(op)
    return
@@ -671,5 +676,19 @@ const forge=(()=>{
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
  canvas.addEventListener('wheel',e=>{if(enabled&&e.shiftKey){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
- return {soar,scoop,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
+ // Map redrawing is explicit. Only revisit tiles touched by the existing
+ // journal, never scan planetary terrain every frame.
+ function soilTiles(fn){
+  const seen=new Set()
+  for(const [,x,y,,mat] of rendered){
+   if(mat<20||mat>32)continue
+   const r=mat===32?8:[8,11,15][(mat-20)%3]
+   for(let i=(x-r)>>3;i<=(x+r)>>3;i++)for(let j=(y-r)>>3;j<=(y+r)>>3;j++){
+    const key=i+','+j
+    if(seen.has(key))continue
+    seen.add(key);fn(i*8,j*8)
+   }
+  }
+ }
+ return {soilTiles,soar,scoop,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

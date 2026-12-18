@@ -188,9 +188,14 @@ function walkStep(s,input){
  let a=footFrames.get(s)
  if(!a){a={};footFrames.set(s,a)}
  const feet=s.feet,up=s.jump
- a.lat=s.lat;a.lon=s.lon;a.height=up
+ a.lat=s.lat;a.lon=s.lon;a.height=up;a.phase=s.stride||0;a.bob0=a.bob||0
  const yaw=s.yaw,tilt=s.tilt
  advance(s,DT,input)
+ // Absorb footfalls in the vertical camera offset only. Never feed it
+ // back into aiming, collision, targeting, hand position or physics.
+ const contact=!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
+ const gain=contact?smooth(.15,3,s.v)*mix(.013,.027,smooth(4,8,s.v)):0
+ a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
  a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
  // Ease the eye across stair risers. Keep the physical boot location,
@@ -215,7 +220,10 @@ function walkingView(s){
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
  q.jump=mix(a.height,s.jump-a.lag,f)
  q.time=s.time-(1-f)*DT
- return view(q)
+ const p=view(q)
+ if(!s.third&&!s.swim&&!s.wings&&!s.scoped)
+  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))
+ return p
 }
 function step(s,dt,input){
  s.accumulator+=dt
@@ -345,10 +353,15 @@ function mountStep(q,dt,input){
  // and ramps back in after a tap, even in space.
  const power=input.boost&&(f||x||u)
  q.boostTime=power?Math.min(1.2,(q.boostTime||0)+dt):0
- const boost=pace*mix(2.5,3.8,smooth(8,140,h))
- const driveLimit=Math.min(3000000,2.35*h)*smooth(85,420,h)
- let speed=power?mix(boost,Math.max(boost,driveLimit),smooth(.12,1.1,q.boostTime)):pace
- if(power&&input.padPower)speed=mix(pace,Math.max(1.75*pace,speed*.38),smooth(0,1.12,q.boostTime))
+ // Travel scales with clearance above the local body. No orbital or
+ // atmospheric thresholds switch speeds instantaneously.
+ q.extraDrive=!!(power&&input.quick)
+ const gain=q.extraDrive?1.36:1
+ const clear=Math.max(0,h)
+ const deep=smooth(85000,950000,clear)
+ const target=Math.min(1850000,pace*1.68+clear*(.16+.59*deep))
+ let speed=power?mix(pace,target*gain,smooth(0,.86,q.boostTime)):pace
+ if(power&&input.padPower)speed=mix(pace,speed,.8)
  // An unsteered vertical climb can keep the planet in sight. A pitch
  // input gives the pilot permanent control, including at either pole.
  if(!q.aimed&&u&&!f&&!x){
@@ -377,11 +390,15 @@ function mountStep(q,dt,input){
   const capture=2.5+.29*h+Math.max(0,h-120000)**2*.0000018
   vertical=Math.max(vertical,-mix(2.6+h*descent,Math.min(capture,2.6+h*descent),assist))
  }
+ // Bound the *real* closing rate too, including momentum on a turn
+ // from fast transit. Leave time to steer through the last few kilometres.
+ const approach=(2.45+clear*(.109+.104*deep))*gain
+ if(vertical<0)vertical=Math.max(vertical,-approach*(power?1:.74))
  if(!surface&&h<110000)vertical=Math.max(vertical,(110000-h)*.65)
  const active=!!(x||f||u||q.riseTo)
  if(x||f||u)q.launchHold=false
  // Boost is a powered transit drive. Its short cut-off burn sheds the
- // drive speed (up to 3000 km/s) before relinquishing control to gravity.
+ // drive speed before relinquishing control to gravity.
  if(power)q.brake=speed>500?.91:0
  else if(active)q.brake=0
  else q.brake=Math.max(0,(q.brake||0)-dt)
@@ -405,7 +422,7 @@ function mountStep(q,dt,input){
  const response=active?mix(12,assist?5.1:6.6,cushion*(u>0?0:1)):mix(23,21,cushion)
  const damp=(v,to)=>mix(v,to,1-Math.exp(-dt*response))
  const along=damp(dot(q.vel,q.nose),cruiseF),side=damp(dot(q.vel,east),strafe)+gust(q)*dt
- let vz=Math.max(-2.6-h*1.9,damp(dot(q.vel,old),vertical))
+ let vz=Math.max(power?-1.08*approach:-2.6-h*1.9,damp(dot(q.vel,old),vertical))
  const bank=Math.max(-1,Math.min(1,turn*.8+(q.turnPulse||0)+.58*x))
  q.turnPulse=(q.turnPulse||0)*Math.exp(-10*dt)
  q.bank=mix(q.bank,bank,1-Math.exp(-dt*9))

@@ -80,7 +80,7 @@ function slopeStep(q,dt,drive){
  const slide=(q.skid||Math.max(0,along))+localGravity(q.body)*(g-.56)/tangent*dt
  q.skid=Math.min(17,slide)
  // Give the player lateral control to steer toward a ledge. Only an
- // intentional super sprint can run straight up a sheer face.
+ // intentional sprint can run straight up a sheer face.
  const side=Math.max(-2.8,Math.min(2.8,q.north*ux-q.east*uy))
  q.east=q.skid*ux-side*uy;q.north=q.skid*uy+side*ux
  // Beyond a cliff lip the ground no longer supports the player. Retain
@@ -131,13 +131,8 @@ function run(q,dt,c){
  const f=c.forward||0,x=c.side||0
  const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0
- let limit=drive?mix(12,620,smooth(.15,.66,q.dashTime)):5.25
- if(drive&&c.padPower)limit=5.25+(7.25+6*smooth(.18,1.15,q.dashTime))*c.padPower**1.4
- // Slow the last few metres of a super sprint for a controllable crest.
- if(drive&&q.body===0&&typeof alpine!=='undefined'){
-  const [e,n]=alpine.local(q)
-  limit=Math.min(limit,17+603*smooth(22,210,Math.hypot(e,n-1550)))
- }
+ // Metres per second. Double tap, then hold for the faster gait.
+ const limit=drive?(c.padPower?4.32+3.78*c.padPower**1.4:c.quick?8.10:5.62):4.32
  const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
  q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
