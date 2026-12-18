@@ -84,7 +84,7 @@ void draw(){
    case Sky: sky();nightSky();break;
    case Land: terrain();break;
    case Blocks: masonry();break;
-   case Village: rooms::draw();sanctuary::galleries();winter::square();break;
+   case Village: keeps::draw();rooms::draw();sanctuary::galleries();winter::square();break;
    case Trees:forestScene();break;
    case Grass:if(h<36)flora();break;
   }

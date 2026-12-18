@@ -339,6 +339,7 @@ const forge=(()=>{
   return damage
  }
  function padClear(q,low=0,high=110){
+  if(!q.body&&low<68&&typeof fortress!=='undefined'&&fortress.blockedPad(...alpine.local(q)))return false
   if(q.body!==0)return true
   return !!m&&!!m.clearSpan(...alpine.local(q),q.yaw,low,high)
  }

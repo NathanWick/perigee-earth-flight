@@ -3,8 +3,9 @@
 float shade[512*512],lightX,lightY;
 bool shadowPass;
 API(shadows) float* shadows(){return shade;}
-V projectSun(V p){
- return {(p.x-p.z*(sun.x/sun.z))*6-lightX,(p.y-p.z*(sun.y/sun.z))*6-lightY,p.z};
+V projectSun(V p,V local={}){
+ return {float(double(p.x)*6-lightX)+(local.x-p.z*(sun.x/sun.z))*6,
+         float(double(p.y)*6-lightY)+(local.y-p.z*(sun.y/sun.z))*6,p.z};
 }
 void castFace(V a,V b,V c){
  a=projectSun(a);b=projectSun(b);c=projectSun(c);
@@ -25,11 +26,13 @@ void castFace(V a,V b,V c){
   }
  }
 }
-float occlusion(V p,float d){
- V uv=projectSun(p);
+float occlusion(V p,float d,V local={},V bias={}){
+ V uv=projectSun(p,local);
  float x=uv.x-.5f,y=uv.y-.5f;
  int i=fl(x),j=fl(y);if(U(i)>=511||U(j)>=511)return 0;
  int k=j*512+i;float z=p.z+.115f;
- float oc=mix(mix(shade[k]>z,shade[k+1]>z,x-i),mix(shade[k+512]>z,shade[k+513]>z,x-i),y-j);
+ float u=x-i,v=y-j,off=-bias.x*u-bias.y*v;
+ auto tap=[&](int a,float h){return float(shade[a]>z+mn(.85f,mx(0,h)));};
+ float oc=mix(mix(tap(k,off),tap(k+1,off+bias.x),u),mix(tap(k+512,off+bias.y),tap(k+513,off+bias.x+bias.y),u),v);
  return oc*sm(41,31,mx(ab(x-256),ab(y-256))/6)*sm(64,33,d)*(1-.68f*wet);
 }

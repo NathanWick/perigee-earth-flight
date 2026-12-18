@@ -17,7 +17,7 @@ API(fell) void remove(int x,int y){
 }
 bool gone(float x,float y){return total&&cell(fl(x),fl(y)).used;}
 constexpr float kerf=1.08f;
-API(fallSeconds) float fallSeconds(float h){return mx(1.01f,1.46f*root((h-kerf)/(14-kerf)));}
+API(fallSeconds) float fallSeconds(float h){return mx(1.01f,1.46f*root(mx(0,h-kerf)/(14-kerf)));}
 bool bend=false,severed=false;V pivot,dir;
 float sine,cosine;
 V rotate(V p){

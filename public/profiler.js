@@ -18,7 +18,7 @@ const costScope=(()=>{
   if(!on){
    for(const [gl,data] of timers)for(const q of data.pending)gl.deleteQuery(q.id)
    timers.clear();rows.clear();latency=null;input=null
-  }else{stamp=0;last=0;frame=0}
+  }else{stamp=0;last=0;frame=0;clock=0;bin=null;samples.length=0;prev=null;lastCode='';history=[];trace.replaceChildren();table.replaceChildren()}
  }
  handlers.F10=toggle;button.onclick=toggle
  for(const type of ['keydown','pointerdown','pointermove','touchmove']){
@@ -26,13 +26,78 @@ const costScope=(()=>{
    if(on&&!paused&&!panel&&input==null&&(type!=='pointermove'||drag||e.buttons||document.pointerLockElement))input=e.timeStamp
   },{passive:true,capture:true})
  }
+ // 20 seconds of active play in 200ms buckets. Passes that did not
+ // run contribute zero to the average, including cached scenery.
+ const samples=[]
+ let clock=0,prev,bin,history=[],lastCode='',lastStage=-1e9
+ const trace=document.createElement('section'),table=document.createElement('div')
+ hud.append(trace,table);trace.id='layerTrace'
+ function invalidate(){prev=undefined;input=null}
+ document.addEventListener('visibilitychange',invalidate)
+ function bucket(t){
+  if(prev!=null)clock+=Math.max(0,t-prev)
+  prev=t
+  if(!bin||clock-bin.at>=200){
+   bin={at:clock,frames:0,main:0,passes:new Map()};samples.push(bin)
+   while(samples[0].at<=clock-20000)samples.shift()
+  }
+ }
  function row(name){
-  if(!rows.has(name))rows.set(name,{name,ms:0,gpu:null,tris:0})
+  if(!rows.has(name))rows.set(name,{name,tris:0})
   const r=rows.get(name);r.seen=frame;return r
  }
- function measure(name,ms,n=0){
+ function point(name){
+  let p=bin.passes.get(name)
+  if(!p)bin.passes.set(name,p={ms:0,gpu:0,n:0})
+  return p
+ }
+ function measure(name,ms,n){
+  if(!bin)return
   const r=row(name)
-  r.ms=r.done?mix(r.ms,ms,.16):ms;r.done=true;r.tris=Math.round(n/3)
+  point(name).ms+=ms
+  if(n!=null)r.tris=Math.round(n/3)
+ }
+ function summary(){
+  let main=0,frames=0
+  const result=new Map()
+  for(const b of samples){
+   frames+=b.frames;main+=b.main
+   for(const [name,p] of b.passes){
+    let tot=result.get(name)
+    if(!tot)result.set(name,tot={...rows.get(name),ms:0,gpu:0,n:0})
+    tot.ms+=p.ms;tot.gpu+=p.gpu;tot.n+=p.n
+   }
+  }
+  let other=main
+  for(const r of result.values()){
+   other-=r.ms;r.percent=100*r.ms/Math.max(.001,main);r.ms/=frames;r.gpu=r.n?r.gpu/r.n:null
+  }
+  if(other>.001)result.set('Other',{name:'Other game work',percent:100*other/main,ms:other/frames})
+  return {list:[...result.values()],ms:main/frames}
+ }
+ // Stable reporting bands follow the shader breakpoints. These are
+ // identifiers for overlapping layers, not steps in the flight physics.
+ const bands=[[550000,'Orbital globe'],[380000,'Relief begins'],[345000,'Cloud shell'],[285000,'Orbital clouds'],[173000,'Regional detail'],[120000,'Relief blend'],[98000,'Air column'],[40000,'High atmosphere'],[34000,'Cloud blend'],[14000,'Atmospheric haze'],[10500,'High terrain'],[7400,'Cirrus'],[5700,'Surface blend'],[3500,'Upper cloud deck'],[1800,'Lower cloud deck'],[1280,'Below clouds'],[210,'Local terrain'],[36,'Trees & buildings'],[-Infinity,'Ground detail']]
+ function classify(h){
+  const index=bands.findIndex(([z])=>h>=z)
+  return ['L'+String(index).padStart(2,'0'),bands[index][1]]
+ }
+ function landing(p,alpha,backend,orbitalH){
+  if(p.walk||p.body!==0||p.mirror||s.trip){
+   if(lastCode){lastCode='';history=[];trace.replaceChildren()}
+   return
+  }
+  const [code,title]=classify(p.h)
+  const changed=code!==lastCode
+  if(changed){lastCode=code;history.push(code);if(history.length>5)history.shift()}
+  if(!changed&&frameStart-lastStage<115)return
+  lastStage=frameStart
+  const local=alpine.accelerated?'GL':'CPU'
+  const route=[alpha<1?'Globe '+backend+' '+Math.round(100*(1-alpha))+'%':'',alpha>0?'Surface '+local+' '+Math.round(100*alpha)+'%':''].filter(Boolean).join(' · ')
+  const m=h=>h>=10000?(h/1000).toFixed(1)+' km':Math.round(h)+' m'
+  const older=alpha<1&&orbitalH!=null&&Math.abs(orbitalH-p.h)>1?' · map '+classify(orbitalH)[0]+' '+m(orbitalH):''
+  const weather=p.weather[0]<-.95?'Weather off':'Cloud layers on'
+  trace.innerHTML='<strong>'+code+'</strong> '+title+' · '+m(p.h)+' eye<br>'+route+'<br>'+weather+older+'<br><small>Recent  '+history.join(' → ')+'</small>'
  }
  function bounds(name,verts,a,b,w,h,config){
   const r=rows.get(name)
@@ -48,7 +113,7 @@ const costScope=(()=>{
   r.box=u>l&&v>t?[sat(l-.01),sat(t-.01),sat(u+.01),sat(v+.01)]:null
  }
  function begin(t){
-  frame++;frameStart=t;pick=t-stamp>165
+  frame++;frameStart=t;bucket(t);pick=t-stamp>360||frame===1
   if(pick)stamp=t
   for(const [gl,data] of timers){
    if(!data.pending.length)continue
@@ -60,7 +125,7 @@ const costScope=(()=>{
     const r=rows.get(q.name)
     if(!bad&&r){
      const ms=gl.getQueryParameter(q.id,gl.QUERY_RESULT)/1e6
-     r.gpu=r.gpu==null?ms:mix(r.gpu,ms,.38)
+     const sample=point(q.name);sample.gpu+=ms;sample.n++
     }
     gl.deleteQuery(q.id)
    }
@@ -78,7 +143,7 @@ const costScope=(()=>{
    const b=range[i+1]=m.visualPass(i)
    if(!hw)m.rasterPass(a,b)
    const ms=performance.now()-now
-   if(b>a||ms>.07){
+   if(b>a||ms>0){
     measure(name,ms,b-a)
     if(pick)bounds(name,verts,a,b,w,h,config)
    }
@@ -101,13 +166,14 @@ const costScope=(()=>{
  }
  function staticDraw(gl,i,n){
   const name=terrain[i]
-  const r=row(name);r.tris=Math.round(n/3)
+  const a=performance.now()
   timed(gl,name,()=>gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0))
+  measure(name,performance.now()-a,n)
  }
  function draw(gl,start){
   for(let i=0;i<labels.length;i++){
    const n=range[i+1]-range[i]
-   if(n>0)timed(gl,labels[i],()=>gl.drawArrays(gl.TRIANGLES,range[i]-range[0]+start,n))
+   if(n>0){const t=performance.now();timed(gl,labels[i],()=>gl.drawArrays(gl.TRIANGLES,range[i]-range[0]+start,n));measure(labels[i],performance.now()-t)}
   }
  }
  function space(gl,name,fn){
@@ -119,22 +185,23 @@ const costScope=(()=>{
  function end(start){
   const now=performance.now()
   if(input!=null){latency=now-input;input=null}
+  bin.frames++;bin.main+=now-start
   if(!pick)return
-  const list=[...rows.values()].filter(r=>frame-r.seen<3)
+  const {list,ms}=summary()
   const gpu=mode==='WebGL'&&[...timers.values()].some(d=>d.ext)
-  const score=r=>Math.max(r.ms,gpu?r.gpu||0:0)
+  const score=r=>r.percent
   list.sort((a,b)=>score(b)-score(a))
   const hot=list.filter(r=>r.box&&r.seen===frame&&r.tris&&score(r)>=.005).slice(0,4)
-  const top=list.slice(0,5)
-  for(const r of list)if((hot.includes(r)||['Tornado','Haboob','Quake / debris'].includes(r.name))&&!top.includes(r))top.push(r)
+  const top=list.slice(0,6)
+  for(const r of list)if((hot.includes(r)||r.seen===frame&&r.tris&&['Tornado','Haboob','Quake / debris'].includes(r.name))&&!top.includes(r))top.push(r)
   layer.innerHTML=hot.map(({box:[x,y,u,v],name},i)=>
    '<div style="color:'+hue[i]+';left:'+x*100+'%;top:'+y*100+'%;width:'+(u-x)*100+'%;height:'+(v-y)*100+'%"><span>'+name+'</span></div>').join('')
   const foot=gpu?'GPU queries · results delayed':mode==='Software'?'CPU includes software raster':'GPU timing unavailable'
-  hud.innerHTML='<b>VISUAL COSTS · F10</b> <em>'+fmt(now-start)+' ms main</em>'+
-   '<table><tr><th>Pass</th><th>CPU ms</th><th>GPU ms</th><th>Tris</th></tr>'+
-   top.map(r=>'<tr style="color:'+(hue[hot.indexOf(r)]||'#e7f1fa')+'"><td>'+r.name+'</td><td>'+fmt(r.done?r.ms:null)+'</td><td>'+fmt(gpu?r.gpu:null)+'</td><td>'+(r.tris?r.tris.toLocaleString():'—')+'</td></tr>').join('')+'</table>'+
-   '<small>'+foot+'<br>Last input → draw submitted '+fmt(latency)+' ms<br>Outlines estimate pass bounds</small>'
+  table.innerHTML='<b>F10 · '+Math.min(20,clock/1000).toFixed(1)+' s AVG</b> <em>'+fmt(ms)+' ms main</em>'+
+   '<table><tr><th>Pass</th><th>Main %</th><th>CPU ms</th><th>GPU ms</th><th>Tris</th></tr>'+
+   top.map(r=>'<tr style="color:'+(hue[hot.indexOf(r)]||'#e7f1fa')+'"><td>'+r.name+'</td><td>'+r.percent.toFixed(1)+'%</td><td>'+fmt(r.ms)+'</td><td>'+fmt(gpu?r.gpu:null)+'</td><td>'+(r.seen===frame&&r.tris?r.tris.toLocaleString():'—')+'</td></tr>').join('')+'</table>'+
+   '<small>Share of measured game main-thread time<br>'+foot+'<br>Last input → draw submitted '+fmt(latency)+' ms<br>Outlines estimate pass bounds</small>'
   last=now
  }
- return {get on(){return on},begin,end,render,staticDraw,draw,space}
+ return {get on(){return on},begin,end,measure,landing,invalidate,render,staticDraw,draw,space}
 })()

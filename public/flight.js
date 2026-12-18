@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=36':'world.js?v=36')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=37':'world.js?v=37')
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -350,6 +350,10 @@ function draw(){
   }
   alpine.present(fresh,alpha)
  }
+ if(typeof costScope!=='undefined'&&costScope.on){
+  const warm=!gpuRender&&!scene
+  costScope.landing(fresh,alpha,gpuRender?'GL':warm?'Preview':'CPU',!gpuRender&&scene?frame?.h:null)
+ }
  if(fresh.mirror){helios.draw(p.mirror?p:fresh);return}
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
@@ -565,6 +569,7 @@ function loop(timestamp){
  requestAnimationFrame(loop)
 }
 function tick(t,early=false){
+ if(typeof fortress!=='undefined'&&fortress.active){lastTime=t;fortress.tick(t);return}
  const workStart=performance.now()
  if(typeof costScope!=='undefined'&&costScope.on)costScope.begin(workStart)
  const gamepad=pad.poll(t);pad.display()
@@ -625,6 +630,7 @@ function tick(t,early=false){
   }
   draw()
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
+  if(typeof fortress!=='undefined'&&fortress.approach(s))return
   const elapsed=performance.now()-workStart
   if(early){
    extraWork+=elapsed
@@ -766,6 +772,7 @@ function updateAudio(){
 function menu(v,help=false){
  if(v&&document.pointerLockElement)document.exitPointerLock()
  if(typeof pacing!=='undefined')pacing.invalidate()
+ if(typeof costScope!=='undefined')costScope.invalidate()
  paused=v;lastTime=performance.now();windowStart=lastTime;frameCount=0;sceneCount=workSum=0;keys={};drag=null;updateAudio()
  if(v){playMenu.show(help);$('menu').showModal();$('resume').focus()}else $('menu').close()
 }

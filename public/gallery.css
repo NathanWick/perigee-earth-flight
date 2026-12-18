@@ -86,3 +86,8 @@ body.profiling #pacing{visibility:hidden}
 #costRects span{background:#081723e8;position:absolute;top:0;left:0;padding:2px 7px;font-weight:bold;white-space:nowrap}
 body:has(dialog[open]) :is(#costRects,#liveCosts){visibility:hidden}
 @media(max-width:760px){#liveCosts{transform:scale(.72);transform-origin:right top;top:15%;right:4px}}
+
+#liveCosts{font-variant-numeric:tabular-nums;width:min(393px,96vw);top:15%;box-sizing:border-box}
+#layerTrace:not(:empty){padding-bottom:9px;margin-bottom:8px;border-bottom:1px solid #a0eddc40;line-height:1.68;color:#d8eef8}
+#layerTrace strong{font-size:16px;color:#ffce7c}
+@media(max-width:760px),(max-height:580px){#liveCosts{font-size:11px;transform:scale(.76);transform-origin:top right;top:10%;width:380px}#liveCosts td,#liveCosts th{padding-left:5px}}

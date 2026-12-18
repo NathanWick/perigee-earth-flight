@@ -27,6 +27,10 @@ void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
   tri(toCam(c),toCam(d),toCam(a),hi,hi,lo);
  }else quad(a,b,c,d,base);
  if(dist>(quick?15:44)||cut)return;
+ // Millimetre inlays need the precision of the eye frame, even on the
+ // far side of the planet. Keep the base quad's exact projected edge.
+ LocalRig local;
+ a=a-modelTile;b=b-modelTile;c=c-modelTile;d=d-modelTile;
  if(m==12&&n.z>=0&&dist<33){
   // Low-poly leafy sprigs and clusters of blooms on the faces of topiary.
   V u=b-a,v=d-a;
@@ -178,9 +182,10 @@ void masonry(){
     V tint=material(m?m:other,i,j,z);
     panel(p,p+across,p+across+U0,p+U0,m?dir:dir*(-1),tint,d,m?m:other);
     if(!shadowPass&&dot(eye-p,dir)>-guard&&d<(quick?12:compact?22:28)&&m>0&&m<6){
+     LocalRig rig;
      auto trim=[&](float u,float v,float w,float h,V color){
-      V q=p+dir*.004f+across*u+U0*v;
-      U ink=pack(light(color,sat(dot(dir,sun)+.31f)));
+      V q=(p-modelTile)+dir*.005f+across*u+U0*v;
+      U ink=pack(light(color,.23f+.77f*sat(dot(dir,sun)*.83f+.17f)));
       face(q,q+across*w,q+U0*h,ink);face(q+across*w,q+U0*h,q+across*w+U0*h,ink);
      };
      if(m==4){
@@ -197,10 +202,14 @@ void masonry(){
    }
    if(!adj){
     V p=edge+V{0,0,float(level)},q=p+across;
+    // Match both half-metre edges of the terrain lattice at the rim.
+    for(int half=0;half<2;half++){
+    p=edge+V{0,0,float(level)}+across*(.5f*half);q=p+across*.5f;
     V u=p,v=q;u.z=groundAt(u.x,u.y);v.z=groundAt(v.x,v.y);
     if(ab(u.z-p.z)+ab(v.z-p.z)>.001f){
      U col=pack(mix(rgb(0x825634),haze,far));
      face(p,q,v,col);face(p,v,u,col);
+    }
     }
    }
   }

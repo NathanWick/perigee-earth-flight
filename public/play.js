@@ -3,7 +3,7 @@
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
+ const pages={castlesPage:'Castles',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
  let selected=0,level=3,category='All',cards=[]
  function page(id){
   for(const el of all('.menuPage'))el.hidden=el.id!==id
@@ -11,6 +11,7 @@ const playMenu=(()=>{
   $('title').textContent=pages[id]||(s.walk?'Explore':s.trip?'In transit':'Flight')
   if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
   if(id==='weatherPage')weather()
+  if(id==='castlesPage')fortress.cards()
   if(!id)rules()
   dialog.scrollTop=0
   if(dialog.open)$(id||'worldTools').querySelector('button:not([hidden])')?.focus()
@@ -151,5 +152,5 @@ const playMenu=(()=>{
   $('condition').classList.toggle('alert',!!$('damage').textContent)
   $('auto').classList.toggle('prompt',!!(!s.walk&&!s.trip&&(s.landed||s.auto||s.launch||s.h<90)))
  }
- return {show,hud}
+ return {show,hud,page}
 })()

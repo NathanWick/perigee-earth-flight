@@ -404,5 +404,5 @@ const herd=(()=>{
    push(p,index)
   }
  }
- return {parked,exhibit,get inZoo(){return inZoo},get count(){return count},get kind(){return kind},sizes,set,move,packet,remote}
+ return {squad:()=>inZoo?[]:Array.from({length:count},(_,i)=>{const {type,scale}=animal(i,kind);return {type,scale,name:species[type]}}),parked,exhibit,get inZoo(){return inZoo},get count(){return count},get kind(){return kind},sizes,set,move,packet,remote}
 })()

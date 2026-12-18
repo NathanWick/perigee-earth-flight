@@ -122,8 +122,7 @@ const alpine=(()=>{
     if(pass==1||pass==3){
      vec3 delta=prior*pos+translation;
      if(pass==3&&color.a<1.){
-      vec2 here=camera.xy+delta.xy;
-      delta.x+=.31875*color.a*sin(breeze+dot(vec2(.37,.64),here));
+      delta.x+=.31875*color.a*sin(breeze+dot(vec2(.37,.64),delta.xy));
       receiveSun=1.;
      }
      point=transpose(axes)*delta;
@@ -150,14 +149,14 @@ const alpine=(()=>{
    uniform vec3 camera;
    uniform mat3 axes;
    uniform int terrain;
-   uniform vec2 shadowOrigin,cutOrigin;
+   uniform vec2 shadowOrigin,cutOrigin,fieldPhase;
    uniform float wet;
    uniform vec2 sunSlope;
    uniform vec3 ambient;
    uniform vec3 held;
    uniform vec4 hearth[4];
    uniform int fireCount;
-   uniform sampler2D grass,rock,shadow,cuts;
+   uniform highp sampler2D grass,rock,shadow,cuts;
    out vec4 outColor;
    void main(){
     vec3 col=paint;
@@ -166,7 +165,7 @@ const alpine=(()=>{
      vec3 world=camera+delta;
      float dist=length(point);
      if(terrain==1){
-     vec2 index=floor(world.xy)-cutOrigin+256.;
+     vec2 index=floor(delta.xy+cutOrigin)+256.;
      if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
      float t=dist*(.000237+.0005*wet);
      float fog=1.-(1.-smoothstep(3600.,9000.,dist))/(1.+t+t*t);
@@ -186,16 +185,35 @@ const alpine=(()=>{
      col=mix(col,mix(stone,haze,fog),rockWeight);
      float grain=texture(grass,world.xy/1970.).r+.51*texture(grass,world.xy/5760.).r-.65;
      col*=1.+.37*grain*smoothstep(65.,225.,dist)*(1.-smoothstep(1800.,6200.,dist));
-     float detail=texture(grass,world.xy*(107./1024.)).r-.43;
-     col*=1.+detail*.92*(1.-smoothstep(7.,76.,dist));
+     // The global camera may be millions of metres from Pinecrest. All
+     // frequencies below are integer windings of the same 1024 m torus.
+     // Wrap the camera in JS double precision, then add local rays. Rotate
+     // and bend the fine fibres with the coarse layer to break up tiling.
+     vec2 patchUV=(fieldPhase+delta.xy)/1024.;
+     vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
+     vec2 flow=vec2(tuft.g-tuft.b,tuft.r-tuft.g);
+     vec2 weave=mat2(97.,51.,-51.,97.)*patchUV+.008*flow;
+     vec3 fibre=texture(grass,weave).rgb;
+     float grit=texture(grass,mat2(173.,-237.,237.,173.)*patchUV).g;
+     float closeUp=1.-smoothstep(6.,78.,dist);
+     float blade=dot(fibre-vec3(.43,.45,.23),vec3(.35,.34,.1));
+     col*=1.+closeUp*(clamp(.43*(tuft.g-.45)+blade+.27*(grit-.45),-.28,.29)
+             +vec3(.12,-.09,-.18)*(tuft.r-tuft.b-.2));
      }
-     vec2 uv=(world.xy-sunSlope*world.z)*6.-shadowOrigin-.5;
+     vec2 bias=vec2(0.);
+     if(terrain==2){
+      vec3 n=cross(dFdx(delta),dFdy(delta));
+      float slope=dot(n,vec3(sunSlope,1.));
+      if(abs(slope)>1.e-12)bias=-n.xy/(6.*slope);
+     }
+     vec2 uv=(delta.xy-sunSlope*world.z)*6.+shadowOrigin-.5;
      float edge=max(abs(uv.x-256.),abs(uv.y-256.))/6.;
      if(edge<41.&&dist<64.&&receiveSun>.6){
       ivec2 st=ivec2(floor(uv));
       vec2 f=fract(uv);
       vec4 depth=vec4(texelFetch(shadow,st,0).r,texelFetch(shadow,st+ivec2(1,0),0).r,texelFetch(shadow,st+ivec2(0,1),0).r,texelFetch(shadow,st+ivec2(1),0).r);
-      vec4 occ=step(vec4(world.z+.115),depth);
+      vec4 offsets=vec4(0.,bias.x,bias.y,bias.x+bias.y)-dot(bias,f);
+      vec4 occ=step(vec4(world.z+.115)+clamp(offsets,0.,.85),depth);
       float shade=mix(mix(occ.x,occ.y,f.x),mix(occ.z,occ.w,f.x),f.y)*(1.-smoothstep(31.,41.,edge))*(1.-smoothstep(33.,64.,dist))*(1.-.68*wet);
       col*=1.-vec3(.59,.49,.32)*shade*(terrain==2?.68:1.);
      }
@@ -241,7 +259,7 @@ const alpine=(()=>{
   // Independent static buffers. Upload only when a layer's visibility
   // bounds, lighting or world contents changed. The dynamic stream carries
   // wildlife, companions, interactions, hands, storms and other players.
-  const pass=loc('pass'),prior=loc('prior'),translation=loc('translation'),craft=loc('craft[0]'),cutOrigin=loc('cutOrigin')
+  const pass=loc('pass'),prior=loc('prior'),translation=loc('translation'),craft=loc('craft[0]'),cutOrigin=loc('cutOrigin'),fieldPhase=loc('fieldPhase')
   const spans=new Int32Array(m.memory.buffer,m.batches(),12)
   const parked=new Float32Array(m.memory.buffer,m.parked(),16)
   const bytes=new Uint8Array(m.memory.buffer,m.geometry(),16000000)
@@ -327,7 +345,7 @@ const alpine=(()=>{
    }
    background(idle,dirty,w,h,()=>{
     gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
-    gl.uniform2f(cutOrigin,Math.floor(layers[2].x),Math.floor(layers[2].y))
+    gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder)drawLayer(i)
     gl.uniform1i(terrain,0)
@@ -336,7 +354,7 @@ const alpine=(()=>{
      gl.bindVertexArray(vehicle.array);gl.drawElements(gl.TRIANGLES,nHull,gl.UNSIGNED_INT,0)
     }
    })
-   gl.uniform1f(breeze,config[3]*2.1);drawLayer(5)
+   gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI));drawLayer(5)
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
@@ -399,7 +417,8 @@ const alpine=(()=>{
     gl.activeTexture(gl.TEXTURE3)
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,cut)
    }
-   gl.uniform2f(origin,config[125],config[126])
+   gl.uniform2f(origin,x*6-config[125],y*6-config[126])
+   gl.uniform2f(fieldPhase,x%1024,y%1024)
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
    gl.uniform1f(rain,p.weather[1])
@@ -419,7 +438,7 @@ const alpine=(()=>{
     drawGround(x,y,count,w,h)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
    }
-   gl.uniform2f(cutOrigin,Math.floor(x),Math.floor(y))
+   gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
    const saved=m.reused(),split=m.stillEnd(),blocks=m.blockEnd()
    if(count*16>allocated){
     allocated=Math.ceil(count*16/1048576)*1048576
@@ -462,6 +481,7 @@ const alpine=(()=>{
   forge.attach(m)
   if(typeof liveWorld!=='undefined')liveWorld.attach(m)
   if(typeof giants!=='undefined')giants.attach(m,config)
+  if(typeof fortress!=='undefined')fortress.attach(m)
   earthBoot.show(97,'Starting the renderer','Preparing the first view')
   await earthBoot.delay()
   createScreen()
@@ -571,7 +591,11 @@ const alpine=(()=>{
   if(typeof trail!=='undefined')trail.frame(p,x,y)
   if(p.walk&&p.body===0&&!s.scoped&&!s.climb&&!forge.enabled&&typeof fieldcraft!=='undefined'&&fieldcraft.snake)config[248]=6
   if(typeof liveWorld!=='undefined')liveWorld.animals()
-  if(typeof giants!=='undefined')giants.frame(p,x,y)
+  if(typeof giants!=='undefined'){
+   const sample=typeof costScope!=='undefined'&&costScope.on,at=sample?performance.now():0
+   giants.frame(p,x,y)
+   if(sample&&config[252])costScope.measure('Giant motion',performance.now()-at)
+  }
   }
   let bits
   if(renderer){
@@ -601,6 +625,7 @@ const alpine=(()=>{
  function deflect(q,dx,dy){
   const [x,y]=local(q)
   m.slide(x,y,dx,dy)
+  if(typeof fortress!=='undefined')return fortress.block(q,x,y,config[120],config[121])
   return [config[120],config[121]]
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},

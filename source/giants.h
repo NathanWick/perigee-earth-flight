@@ -3,7 +3,9 @@
 namespace summits {
 constexpr int limit=12;
 float bodies[limit][16],shots[28][16],kit[11][5];
-float palms[limit][4];
+float palms[limit][4],feet[limit][4],crosses[limit][25][3];
+API(footData) float* footData(){return feet[0];}
+API(crossData) float* crossData(){return crosses[0][0];}
 API(handData) float* handData(){return palms[0];}
 float ridges[limit][25][4];
 API(ridgeData) float* ridgeData(){return ridges[0][0];}
@@ -12,13 +14,18 @@ API(giantBuffer) float* bodyData(){return bodies[0];}
 API(stoneBuffer) float* shotData(){return shots[0];}
 API(crewKit) float* kitData(){return kit[0];}
 float k,age,throb;
-bool low;
+bool low,farRig;
+float range2(V p){V v=p-(eye-modelTile);return dot(v,v);}
+int facets(V p,int n){
+ float d=range2(p);
+ return d>1390*1390?4:d>680*680?mn(n,5):n;
+}
 V basalt=rgb(0x403e48),slate=rgb(0x636476),sand=rgb(0xa4947b),deep=rgb(0x132633),teal=rgb(0x23525b);
 void beam(V a,V b,float r,float t,V col,int sides=6){
- rod(a,b,k*r,k*t,col,low?4:sides);
+ rod(a,b,k*r,k*t,col,facets((a+b)*.5f,sides));
 }
 void stone(V p,float a,float b,float h,V c,int n=6){
- oval(p,{a,b,h},c,low?4:n);
+ oval(p,{a,b,h},c,facets(p,n));
 }
 // Alpha 64 is the renderer's emissive channel.
 void shine(int a){
@@ -42,7 +49,7 @@ void crown(V p,int id,bool alive){
   V out=axisX*cos1(a)+axisY*sin1(a);
   V tip=p+out*85+axisZ*(i%2?16:29);
   beam(p+out*48-axisZ*50,tip,15,1,gold,5);
-  if(alive)jewel(tip,{5,5,7},rgb(0xffb847));
+  if(alive&&!farRig)jewel(tip,{5,5,7},rgb(0xffb847));
  }
  if(alive){
   // Facet a floating ruby with a bright octagonal band and a white core.
@@ -119,7 +126,8 @@ void colossus(float *q,int id){
  float t=q[6],hit=sm(.7f,0,q[7]),death=q[8],wind=q[9];
  float fall=sm(0,5.3f,death),sink=fall*1130;
  k=q[3];float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
- low=d>4100||params[144]==2;
+ low=d>1180*k||params[144]==2;
+ farRig=d>3500*k&&!params[254];
  if(d>7550||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
  space({x,y,z-sink*k},q[4],k,d);
  fade=mn(.96f,fog(d)*.40f)+.65f*sm(4900,7550,d);fade=sat(fade);
@@ -133,13 +141,13 @@ void colossus(float *q,int id){
   beacon(q,id,wind,t,bob,lean,hit,death);
  }else{
  for(int i=-1;i<=1;i+=2){
-  float stride=sin1(q[12])*i*q[13],lift=mx(0,i*cos1(q[12]))*71*q[13],foot=q[i<0?14:15]+lift;
-  V knee=pos(81+i*29+stride*63,i*126,206+foot*.48f),ankle=pos(94*stride,i*151,24+foot);
+  float *f=feet[id]+(i<0?0:2);float stride=f[0]/113,foot=q[i<0?14:15];
+  V knee=pos(81+i*29+stride*63,i*126,206+foot*.48f),ankle=pos(f[0],f[1],101+foot);
   beam(pos(-25,93*i,421),knee,128,96,primary,9);
   beam(knee,ankle,100,74,dark,8);stone(knee,111,102,134,primary,8);
   stone(ankle,155,103,102,dark,7);
   beam(ankle,ankle-axisZ*26,87,100,dark);
-  for(int j=0;j<4;j++){
+  if(!farRig)for(int j=0;j<4;j++){
    V p=mix(ankle,knee,.21f+j*.197f);
    stone(p+axisX*48,62,84,32,j%2?primary:dark,6);
   }
@@ -149,7 +157,7 @@ void colossus(float *q,int id){
  stone(belly,173,185,255,dark,10);stone(chest,174,rock?256:178,185,primary,10);
  if(rock){
   // Fractured plates, strata, a glowing rift and tiny pines growing out of scree.
-  for(int j=0;j<5;j++){
+  for(int j=0;j<5;j+=farRig?2:1){
    float u=405+j*68+bob;
    for(int a=-1;a<=1;a+=2){
     V ledge=pos(119+lean*.5f,a*(64+j*10),u+8*a);
@@ -159,10 +167,11 @@ void colossus(float *q,int id){
    }
   }
   for(int a=-1;a<=1;a+=2)for(int j=0;j<6;j++){
+   if(farRig&&(j==1||j==4))continue;
    V p=pos(-68+(j%2)*92,a*(111+j*39),670+bob);
    float ht=103+rand1(j+543+a)*117;
    beam(p,p+axisY*(a*51)+axisZ*ht,88,7,slate*(.85f+.12f*j));
-   beam(p+axisY*(a*33)+axisZ*(ht*.68f),p+axisY*(a*51)+axisZ*ht,34,6,rgb(0xd2deeb));
+   if(!farRig)beam(p+axisY*(a*33)+axisZ*(ht*.68f),p+axisY*(a*51)+axisZ*ht,34,6,rgb(0xd2deeb));
    if(!low)for(int f=0;f<5;f++){
     V tree=p+axisX*(82+f*3)+axisY*(a*f*7)+axisZ*41;
     beam(tree,tree+axisZ*(18+rand1(f+j)*14),7,0,rgb(0x183c32),4);
@@ -184,7 +193,7 @@ void colossus(float *q,int id){
   jewel(eye,{27,23,14},glow);
   beam(eye+axisZ*12+axisX*18,eye+axisY*(a*44)+axisZ*43-axisX*87,18,37,primary);
   beam(head+axisY*(a*78),head-axisX*128+axisY*(a*167)+axisZ*128,39,1,rock?slate:sand);
-  if(!rock)for(int j=0;j<7;j++){
+  if(!rock&&!farRig)for(int j=0;j<7;j++){
    V tooth=jaw+axisY*(a*71)+axisZ*34+axisX*(j*19-58);
    beam(tooth,tooth-axisZ*25,8,0,sand);
   }
@@ -193,29 +202,33 @@ void colossus(float *q,int id){
  }
  // Each row has a level central foothold, sloping armor either
  // side and bright seams outlining the climbable dorsal plates.
- for(int j=1;j<=24;j++){
-  float *r=ridges[id][j-1],*s=ridges[id][j];
+ const int step=farRig?2:1;
+ for(int j=step;j<=24;j+=step){
+  float *r=ridges[id][j-step],*s=ridges[id][j];
   V a=pos(r[0],r[1],r[2]),b=pos(s[0],s[1],s[2]);
   float w=r[3],v=s[3];
+  auto lateral=[&](int i){auto t=crosses[id][i];return axisX*t[0]+axisY*t[1]+axisZ*t[2];};
+  V A=lateral(j-step),B=lateral(j);
+  float refine=sm(700,280,root(range2((a+b)*.5f))/k);
   V col=primary*(.89f+.08f*sin1(j*57.2f));
   beam(a-axisZ*w,b-axisZ*v,w*1.06f,v*1.06f,dark,9);
   for(int side=-1;side<=1;side+=2){
-   V l=a+axisY*(w*side*.47f),m=b+axisY*(v*side*.47f);
-   V u=a+axisY*(w*side)-axisZ*(w*.62f),z=b+axisY*(v*side)-axisZ*(v*.62f);
+   V l=a+A*(w*side*.47f),m=b+B*(v*side*.47f);
+   V u=a+A*(w*side)-axisZ*(w*.62f),z=b+B*(v*side)-axisZ*(v*.62f);
    surface(a,b,l,col);surface(l,b,m,col);
    surface(l,m,u,col*.85f);surface(u,m,z,col*.85f);
-   if(!low){
+   if(refine>.001f){
     V p=mix(l,u,.47f);
     if(metal)beam(l,m,4,4,rgb(0xe17b3e),4);
-    else beam(p,p+axisY*(w*side*.35f)+axisZ*(w*.58f)-axisX*(.33f*w),w*.27f,.4f,rock?slate:deep,6);
+    else beam(p,p+(A*(w*side*.35f)+axisZ*(w*.58f)-axisX*(.33f*w))*refine,w*.27f*refine,.4f,rock?slate:deep,6);
     int first=count;
     beam(l,m,.29f,.32f,glow,4);shine(first);
    }
   }
-  if(!low)for(int n=1;n<6;n++){
+  if(refine>.6f)for(int n=1;n<6;n++){
    float f=n/6.f; V p=mix(a,b,f)+axisZ*.035f;
    float span=mix(w,v,f)*.44f;
-   beam(p-axisY*span,p+axisY*span,.069f,.063f,dark,4);
+   V side=mix(A,B,f);beam(p-side*span,p+side*span,.069f,.063f,dark,4);
   }
  }
  stop[id]=count;

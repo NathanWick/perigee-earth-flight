@@ -1,0 +1,51 @@
+#gateCards{display:grid;gap:10px}
+#menu #gateCards button{display:flex;flex-flow:column;align-items:flex-start;gap:3px;min-height:109px;padding:15px 21px;text-align:left;background-size:cover;background-position:center 48%;border-radius:13px;box-shadow:inset 0 0 0 1px #dab68264}
+#gateCards small,#siegeHall small{letter-spacing:.13em;font:600 11px/1.4 Mono,monospace;text-transform:uppercase;color:#ffda94}
+#gateCards b{font:600 24px Georgia,serif}
+#gateCards span{font-size:13px;color:#cbe7f8}
+#gateCards button:is(:hover,:focus-visible){outline:2px solid #ffde9c}
+#keepsTravel,#keepHint{background:#16172bf0;border:1px solid #ffdc94;color:#ffe0a4;padding:12px 19px;border-radius:24px;font-weight:700}
+#keepHint{position:absolute;pointer-events:auto;left:50%;top:24%;transform:translateX(-50%);white-space:nowrap}
+#siegeHall{position:fixed;inset:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;background:#120e17;border:none;color:white;font-family:system-ui,sans-serif;border-radius:0;touch-action:none}
+#siegeHall::before,#siegeHall::after{content:"";position:absolute;inset:0;pointer-events:none}
+#siegeHall::before{background:var(--art) center/cover;filter:blur(15px) brightness(.47);transform:scale(1.1)}
+#siegeHall::after{background:linear-gradient(#0b0a15ed,transparent 22%,transparent 78%,#090912 100%);box-shadow:inset 0 0 10vw #0c0c16aa}
+#battleBoard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--art) center/100% 100%;touch-action:none;cursor:crosshair;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.siegeTitle,#siegeOrders,#ordersTip,#outcome{position:absolute;z-index:1}
+.siegeTitle{inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:clamp(12px,3vh,36px) 4%;text-shadow:0 1px 7px black}
+#siegeHall h2{font:500 clamp(24px,3.2vw,53px)/1.1 Georgia,serif;letter-spacing:.015em;margin:0;color:#fff4dc}
+#siegeHall button,#keepRound{background:#100f20dc;border-radius:9px;border:1px solid #d4ba8982;color:#fcf3de;padding:12px 19px;font-size:14px;font-weight:600;white-space:nowrap}
+#siegeHall button:hover:not(:disabled){border-color:#ffd78d;filter:brightness(1.2)}
+#siegeHall button:disabled{opacity:.55}
+#keepRound{position:absolute;left:50%;transform:translateX(-50%);font:600 13px Mono,monospace;letter-spacing:.05em;color:#ffdc9d}
+#siegeOrders,#outcome{bottom:5%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:clamp(8px,2vw,34px);padding:12px 16px;background:linear-gradient(120deg,#132439f7,#11101cf7 60%);border:1px solid #e3bf808c;border-radius:16px;box-shadow:0 8px 35px #04041077}
+#siegeOrders{max-width:98vw}
+#siegeOrders b{font-size:16px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:19vw}
+.unitCard{display:flex;align-items:center;gap:1vw;color:#8effeb}
+.unitCard>div,.versus{min-width:min(10vw,144px)}
+#siegeHall .unitCard button{padding:6px 13px;font-size:23px}
+#siegeHall .unitCard small{color:#ceefea;letter-spacing:0}
+#siegeHall #fightRound,#siegeHall #returnKeep{background:linear-gradient(#ffe5a6,#e1ae61);color:#261410;padding:15px 22px}
+#ordersTip{bottom:1.7%;text-align:center;width:100%;font-size:clamp(12px,1.02vw,16px);color:#dcdbe6;text-shadow:0 1px 3px #000}
+#outcome{display:block;top:50%;bottom:auto;text-align:center;transform:translate(-50%,-50%);padding:36px;width:min(92vw,470px)}
+#outcome h2{padding:16px 0}
+#outcome p{color:#cfdbe6;margin:0 auto 24px}
+#outcome button{margin:4px}
+#outcome[hidden]{display:none}
+@media(max-width:730px),(max-height:610px){
+ #siegeOrders{width:96%;justify-content:space-around;gap:4px;padding:6px 5px;bottom:2%}
+ #siegeHall #fightRound,#siegeHall button,#keepRound{font-size:12px;padding:10px 9px}
+ #siegeOrders b{font-size:12px;max-width:24vw}
+ #siegeOrders small{letter-spacing:0;font-size:10px}
+ #siegeHall .unitCard button{padding:3px 7px}
+ #ordersTip,.siegeTitle kbd{display:none}
+ .siegeTitle{padding:9px 2%}
+ #siegeHall h2{font-size:22px}
+}
+@media(max-width:540px){
+ #keepRound{top:76px}
+ #siegeOrders{bottom:6%;flex-wrap:wrap;gap:9px;padding:11px}
+ #siegeOrders b{max-width:40vw}
+ #siegeHall #fightRound{width:100%}
+ #ordersTip{display:block;font-size:11px;bottom:1%;padding:0 8px}
+}

@@ -425,8 +425,9 @@ float supportAt(float x,float y,float z,float reach){
  float floor=footing(x+modelTile.x,y+modelTile.y,z+reach);
  return mx(z-reach,mn(z+reach,floor));
 }
+bool hallPass=false;
 void contact(float x,float y,float w,float len,float d,float z,V col){
- if(shadowPass||d>92||h>45)return;
+ if(hallPass||shadowPass||d>92||h>45)return;
  x-=modelTile.x;y-=modelTile.y;
  V c={x,y,z+.034f};
  float reach=mn(.38f,.065f+w*.28f);
@@ -445,6 +446,7 @@ namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 #include "storms.h"
 #include "seismic.h"
 #include "rooms.h"
+#include "keeps.h"
 #include "conservatory.h"
 #include "woodcut.h"
 #include "canopy.h"
@@ -530,6 +532,7 @@ constexpr Fir trees[]={{-11,13,17},{-10,8,14},{-19,10,11},{-18,21,13},{18,22,14}
 bool placeFir(int i,int j,Fir &tree){
  U id=seed(i,j);
  float x=(i+.07f+rand1(id+1)*.86f)*19,y=(j+.07f+rand1(id+2)*.86f)*19;
+ if(keeps::treeless(x,y))return false;
  if((ab(x)<45&&ab(y)<57)||(ab(x)<9&&y>0&&y<165))return false;
  Habitat b=habitat(x,y);
  if(b.w>rand1(id+72)){
@@ -605,6 +608,7 @@ void forestScene(){
  }
 }
 void flora(){
+ LocalRig rig;
  if(winterCover(X,Y)>.985f)return;
  int cx=fl(X*2),cy=fl(Y*2);
  for(int j=cy-39;j<=cy+39;j++)for(int i=cx-39;i<=cx+39;i++){
@@ -624,13 +628,13 @@ void flora(){
   if(w<.001f)continue;
   float len=w*(.09f+.36f*rand1(id+3))*(.42f+noise(x*.58f,y*.58f));
   float sway=guard?0:.15f*sin1(T*2.1f+.37f*x+y*.64f);
-  V tint1=mix(rgb(0x436021),rgb(0xbec24b),rand1(id+9));
+  V tint1=mix(rgb(0x587025),rgb(0xbac649),rand1(id+9));
   if(hb.kind==3||hb.kind==5||hb.kind==6)tint1=mix(rgb(0x97742e),rgb(0xf3cc66),rand1(id+9));
   if(hb.kind==2&&stream(hb)<3)len*=3;
   int blades=quick?4:compact&&d2>130?6:10;
   for(int k=0;k<blades;k++){
    float a=id%100+2.4f*k,u=cos1(a),v=sin1(a);
-   V p={x+.115f*u,y+.115f*v,z-.045f};
+   V p={x-X+.115f*u,y-Y+.115f*v,z-.045f};
    float l=len*(.45f+.64f*rand1(id+11+k)),w0=.019f*w;
    V top=p+V{l*(.35f*u+sway),l*.33f*v,l};
    V edge={-v*w0,u*w0,0};
@@ -638,12 +642,22 @@ void flora(){
    // Store tip length in the otherwise opaque grass attribute so the
    // vertex shader can bend each blade continuously between refreshes.
    if(guard)tip=(tip&0xffffff)|(U(mn(254,l*120))<<24);
-   tri(toCam(p+edge),toCam(p-edge),toCam(top),pack(tint1*.62f),pack(tint1*.64f),tip);
+   // Curved, tapered ribbons near the eye. Keep a single triangle for
+   // distant blades. The bend shrinks to zero at the shared silhouette.
+   if(!quick&&d2<30&&l>.07f){
+    float wind=sm(30,5,d2),width=.48f+.17f*wind;
+    V mid=mix(p,top,.52f)-V{u,v,-.26f}*(wind*l*.129f);
+    V a=modelCam(p+edge),b=modelCam(p-edge);
+    V c=modelCam(mid+edge*width),d=modelCam(mid-edge*width);
+    U base=pack(tint1*.77f),blade=pack(tint1*1.025f);
+    if(guard)blade=(blade&0xffffff)|(U(mn(254,l*49))<<24);
+    tri(a,b,c,base,base,blade);tri(b,d,c,base,blade,blade);tri(c,d,modelCam(top),blade,blade,tip);
+   }else tri(modelCam(p+edge),modelCam(p-edge),modelCam(top),pack(tint1*.77f),pack(tint1*.79f),tip);
   }
   if(rand1(id+122)<.23f&&d2<232){
    float a=sm(232,83,d2)*w;
-   V top={x+sway*len,y,z+len*1.13f};
-   V stem={x,y,z-.08f};
+   V top={x-X+sway*len,y-Y,z+len*1.13f};
+   V stem={x-X,y-Y,z-.08f};
    rod(stem,top,.007f*a,.004f*a,rgb(0x66862a),3);
    V petals=rgb((id&3)==0?0xff8334:(id&3)==1?0xfff9df:(id&3)==2?0xffcd34:0xa799ff);
    for(int k=0;k<6;k++){
@@ -1103,6 +1117,15 @@ void raster(int start,int end){
   V dx=(b.color-a.color)*bX+(c.color-a.color)*cX;
   float ddy=(b.z-a.z)*bY+(c.z-a.z)*cY;
   V dy=(b.color-a.color)*bY+(c.color-a.color)*cY;
+  // Slope of this face in the shadow map. Compare all taps to their
+  // own point on the wall so grazing light cannot stripe flat masonry.
+  V bias={};
+  if(v>=landEnd&&v<blockEnd){
+   auto n=cross(verts[v+1].p-verts[v].p,verts[v+2].p-verts[v].p);
+   V N=right*n.x+up*n.y+front*n.z;
+   float d=dot(N,sun);
+   if(ab(d)>.0000001f)bias=N*(-sun.z/(6*d));
+  }
   U ink=verts[v].c;
   bool flat=quick&&v>=blockEnd&&ink==verts[v+1].c&&ink==verts[v+2].c;
   U solid=(ink>>24)==64&&illumination?ink&0xffffff:ink|0xff000000;
@@ -1132,10 +1155,10 @@ void raster(int start,int end){
      V paint=col;
      if(litSurface&&z>.00023f&&(v<landEnd||((verts[v].c>>31)&&z>.015625f))){
       float dist=1/z;
-      V loc=eye+(line+right*((x+.5f-W*.5f)/fov))*dist;
+      V local=(line+right*((x+.5f-W*.5f)/fov))*dist+cameraTail,loc=eye+local;
       if(v<landEnd){
       if(used){
-       int a=int(fl(loc.x))-cutX+256,b=int(fl(loc.y))-cutY+256;
+       int a=int(fl((eye.x-cutX)+local.x))+256,b=int(fl((eye.y-cutY)+local.y))+256;
        if(U(a)<512&&U(b)<512&&cuts[a+512*b])continue;
       }
       if(loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
@@ -1166,14 +1189,16 @@ void raster(int start,int end){
        paint=paint*(1+.23f*grain*sm(65,225,dist)*sm(6200,1800,dist));
       }
       if(dist<76){
-      int ix=fl(loc.x*107),iy=fl(loc.y*107);
-      float detail=(sward[(ix&1023)+((iy&1023)<<10)]&255)-110.f;
+      float u=(eye.x-int(eye.x)+local.x)*107,v=(eye.y-int(eye.y)+local.y)*107;
+      int i=fl(u),j=fl(v),ix=i+(int(eye.x)&1023)*107,iy=j+(int(eye.y)&1023)*107;
+      auto tex=[](int a,int b){return float(sward[(a&1023)+((b&1023)<<10)]&255);};
+      float detail=mix(mix(tex(ix,iy),tex(ix+1,iy),u-i),mix(tex(ix,iy+1),tex(ix+1,iy+1),u-i),v-j)-110.f;
       float strength=sm(76,7,dist);
       paint=paint*(1+detail*.0035f*strength);
       }
       }
       if(dist<64&&(verts[v].c>>31)){
-       float d=occlusion(loc,dist)*(v>=landEnd?.68f:1.f);
+       float d=occlusion({eye.x,eye.y,loc.z},dist,local,bias)*(v>=landEnd?.68f:1.f);
        paint=paint*V{1-.59f*d,1-.49f*d,1-.32f*d};
       }
      }
@@ -1247,7 +1272,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   bool direct=!(small&&software::scene());
   if(direct){
   sky();nightSky();landStart=count;terrain();landEnd=count;
-  masonry();blockEnd=count;rooms::draw();sanctuary::galleries();
+  masonry();blockEnd=count;rooms::draw();sanctuary::galleries();keeps::draw();
   if(h<1780)forestScene();
   if(h<36)flora();
   winter::square();
@@ -1333,3 +1358,4 @@ API(render) int render(int w,int hgt,int hardware,int hullCount){
 API(first) int first(){return landStart;}
 API(last) int last(){return landEnd;}
 API(survey) int survey(){return seen;}
+#include "champions.h"

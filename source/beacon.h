@@ -48,8 +48,8 @@ void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,fl
   casing(ear,47,17,44,1,ochre);
   V tip=ear-axisX*93+axisY*(s*57)+axisZ*(s>0?158:114);
   beam(ear,tip,13,5,edge);jewel(tip,{7,7,12},signal);
-  float stride=sin1(q[12])*s*q[13],lift=mx(0,s*cos1(q[12]))*71*q[13],foot=q[s<0?14:15]+lift;
-  V knee=pos(65+stride*54,s*133,237+foot*.46f),ankle=pos(94*stride,s*151,84+foot);
+  float *f=feet[id]+(s<0?0:2);float stride=f[0]/113,foot=q[s<0?14:15];
+  V knee=pos(65+stride*54,s*133,237+foot*.46f),ankle=pos(f[0],f[1],65+foot);
   V upper=hip+axisY*(104*s);
   beam(upper,knee,65,55,hinge,8);beam(mix(upper,knee,.15f),mix(upper,knee,.71f),73,64,steel,8);
   beam(ankle,knee,71,57,steel,8);

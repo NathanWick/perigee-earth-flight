@@ -87,7 +87,7 @@ void stump(float x,float y,float height,float d){
  }
 }
 void treeAction(float *guest=nullptr){
- if(!params[188]||h>50)return;
+ if(!params[188]||h>50||params[185]<=kerf)return;
  float x=params[183],y=params[184],ht=params[185],z=shadowPass?terrainZ(x,y):groundAt(x,y),t=params[187];
  if(sq(x-X)+sq(y-Y)>100*100)return;
  U id=U(params[186])+(U(params[169])<<16);

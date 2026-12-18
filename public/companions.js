@@ -398,6 +398,6 @@ const companions=(()=>{
   window.addEventListener('keyup',e=>{if(e.code==='KeyL')arm(false)})
   window.addEventListener('blur',()=>arm(false))
  }
- return {tenant,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
+ return {squad:()=>records.filter(p=>p.house==null).map(({name,type,scale})=>({name,type,scale})),tenant,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
 })()
 companions.bind()
