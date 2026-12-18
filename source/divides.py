@@ -3,8 +3,6 @@ drainage.bin path (the v50 index is also valid). Needs numpy, scipy, PIL, node.
 Optional second argument saves paired sections for regression analysis.
 """
 from pathlib import Path
-from subprocess import check_output
-from scipy.ndimage import map_coordinates
 from PIL import Image,ImageDraw
 import sys, gzip, math, struct
 import numpy as np
@@ -18,25 +16,7 @@ refs=np.frombuffer(data,'<u4',nrefs,16+n*20+slots*12)
 levels=np.frombuffer(data,'<i2',offset=16+n*20+slots*12+nrefs*4).reshape(-1,2)
 nw=len(levels)
 assert nw==225780 and np.all(v[:nw,4]>0)
-planet=Image.open(pub/'watershed.png')
-weather=np.array(planet.getchannel(1),dtype='f')
-coast=np.array(Image.open(pub/'earth-land.png').convert('L'),dtype='f')
-t=np.frombuffer(check_output(['node','-e',"""
-const m=new WebAssembly.Instance(new WebAssembly.Module(require('fs').readFileSync('public/earth3d.wasm'))).exports
-m.prepare()
-require('fs').writeFileSync(1,new Uint8Array(m.memory.buffer,m.reliefData(),2048*2048*4))
-"""]),'<f4').reshape(2048,2048)
-def uv(x,y):
- return .189593889+x/(math.tau*6371000*.835711526),.314944444-y/(math.pi*6371000)
-def sample(src,x,y):
- return map_coordinates(src,[y,x],order=1,mode='grid-wrap')
-def field(x,y):
- u,b=uv(x,y)
- m=sample(weather,u*2048-.5,b*1536-.5)**2/7
- a=np.clip((m-50)/1500,0,1)
- return m*.165+sample(t,x/4,y/4)*(.14+.65*a*a*(3-2*a))
-def cost(z):
- return np.maximum(z,-1.25*z)
+from river_field import planet, field, uv, sample, coast, cost
 def route(ids):
  # Sample the cost of each station on the strip. Only interior steps
  # can move. A turn must earn back both the detour and its lateral shift.

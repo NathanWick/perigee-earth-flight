@@ -3,7 +3,7 @@ const earthChart=(()=>{
  let image,world,lines,heights,mat,mesh,enabled=false,basemap,packed=false
  const ox=-90112,oy=-40960,extent=131072
  async function load(download){
-  const [buf,img,net]=await Promise.all([download('drainage.bin?v=51'),download('district.png?v=45'),download('watershed.png?v=51')])
+  const [buf,img,net]=await Promise.all([download('drainage.bin?v=52'),download('district.png?v=45'),download('watershed.png?v=52')])
   const bytes=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   if(bytes.byteLength!==13454236)throw Error('Incomplete river index')
   const decode=data=>createImageBitmap(new Blob([data],{type:'image/png'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
@@ -67,7 +67,10 @@ const earthChart=(()=>{
     const k=(ref&262143)*4
     const a=(endpoints[k]-x)/unit+256,b=(endpoints[k+1]-y)/unit+256
     const c=(endpoints[k+2]-x)/unit+256,d=(endpoints[k+3]-y)/unit+256
-    const r=(((ref>>>18)&2047)+120)/unit+.5
+    // Include the entire bent axis, even if the straight chord misses this cell.
+    const code=bends[k>>2]
+    const excursion=code>>19?32*Math.max(Math.abs((code&63)-32),Math.abs((code>>6&63)-32),Math.abs((code>>12&63)-32)):0
+    const r=(((ref>>>18)&2047)+120+excursion)/unit+.5
     const lo=Math.max(0,Math.floor(Math.min(b,d)-r)),hi=Math.min(511,Math.floor(Math.max(b,d)+r))
     if(lo>hi||Math.min(a,c)-r>=512||Math.max(a,c)+r<0)continue
     for(let row=lo;row<=hi;row++){
@@ -93,6 +96,14 @@ const earthChart=(()=>{
   }
   return Math.ceil(n/512)
  }
+ function routeOffset(code,t,L,x){
+  const r=code&2047,m=t*(1-t)
+  const wave=r*4.25*m*m*Math.sin(.0033*t*L+(x&255)*.061)
+  if(code<1073741824)return code>2047?wave+r*m*.016*(((code>>11)&255)*(1-t)+(code>>19)*t-127):0
+  const a=((code>>11&63)-32)*32,b=((code>>17&63)-32)*32,c=((code>>23&63)-32)*32
+  const knots=[-a,0,a,b,c,0,-c],j=Math.floor(4*t+.5),u=4*t-j
+  return wave+.5*(.5-u)**2*knots[j]+(.75-u*u)*knots[j+1]+.5*(.5+u)**2*knots[j+2]
+ }
  const waterShader=`
  uniform highp sampler2DArray district;
  uniform vec2 riverCentre[2];
@@ -104,6 +115,17 @@ const earthChart=(()=>{
  int riverCoord(ivec2 uv){
   uvec4 b=waterBytes(ivec3(uv,2));
   return int(waterID(b)+(b.w<<24));
+ }
+ float valleyPath(uint code,float t){
+  vec3 q=(vec3(uvec3(code,code>>6,code>>12)&63u)-32.)*32.;
+  float f=t*4.;
+  if(f<.5)return q.x*f;
+  if(f>=3.5)return q.z*(4.-f);
+  if(f<1.5){q=vec3(0.,q.xy);f-=1.;}
+  else if(f<2.5)f-=2.;
+  else{q=vec3(q.yz,0.);f-=3.;}
+  vec2 w=vec2(.5-f,.5+f);
+  return q.y+.5*dot(q.xz-q.yy,w*w);
  }
  vec3 drainage(vec2 position,float pixel,bool carve,vec2 dx,vec2 dy){
   vec3 channel=vec3(0.,9999.,0.);
@@ -136,15 +158,15 @@ const earthChart=(()=>{
    vec2 perp=w-v*t0;
    float dist=length(perp);
    float r=float((ref.z>>2)+((ref.w&31u)<<6));
-   // The first two bytes in the spare mip encode cubic end slopes.
-   // Identical chart-space curve in district::at and the Earth map.
-   if(r>=22.&&r<160.&&t0>0.&&t0<1.&&dist<r+(carve?1950.:min(pixel,6144.)+160.)){
-    vec2 control=floor(texelFetch(district,ivec3(k&511,k>>9,1),1).rg*255.+.5);
-    if(control.x>0.){
+   // Bit 19 distinguishes relief-fitted offsets from legacy end slopes.
+   if(r>=22.&&r<=165.&&t0>0.&&t0<1.&&dist<r+(carve?1950.:min(pixel,6144.)+1150.)){
+    uvec4 control=uvec4(texelFetch(district,ivec3(k&511,k>>9,1),1)*255.+.5);
+    uint code=waterID(control);
+    if(code!=0u){
      float len=length(v),m=t0*(1.-t0);
-     float slope=.016*(mix(control.x,control.y,t0)-127.);
+     float path=code>=524288u?valleyPath(code,t0):r*m*.016*(mix(float(control.x),float(control.y),t0)-127.);
      float wave=sin(.0033*t0*len+float(int(a.x)&255)*.061);
-     float bend=r*m*(slope+4.25*m*wave)*(1.-smoothstep(1300.,1950.,dist-r));
+     float bend=(path+r*4.25*m*m*wave)*(1.-smoothstep(1240.,1950.,dist-r));
      perp-=vec2(-v.y,v.x)*(bend/len);
      dist=length(perp);
     }
@@ -227,7 +249,7 @@ const earthChart=(()=>{
   packed=enabled
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,2048,1536,0,gl.RGBA,gl.UNSIGNED_BYTE,a)
  }
- const stops=[['Gilbert',0,0],['South Mountain',-29504,2496],['Salt River',-18037,13617],['Colorado',-257994,35300],['Gila',-52052,7957],['Verde',7297,28187],['Agua Fria',-54393,13567],['New River',-49797,25160],['Hassayampa',-89687,1587],['Ember Canyon',-3600,0],['Lava tubes',-98304,-8],['Quartz caves',-131072,-8],['Highland lake',11840,60224],['West lake',-45376,48064],['Lake Mead',-256276,316290],['Lake Powell',89234,430772],['Great Salt Lake',-65264,866019],['Dead Sea',13678084,-236809],['Colorado delta',-277089,-209046],['Colorado headwaters',548328,788830],['Bear River',83907,836414],['Snowmelt',549433,788660],['Ridge bend',588311,574110],['Thin roof',-131052,64],['Cathedral lake',-131060,129,37,-.32,-.16],['Spring run',-131081,64,41,.11,.04]]
+ const stops=[['Gilbert',0,0],['South Mountain',-29504,2496],['Salt River',-18037,13617],['Colorado',-257994,35300],['Gila',-52052,7957],['Verde',7297,28187],['Agua Fria',-54393,13567],['New River',-49797,25160],['Hassayampa',-89687,1587],['Ember Canyon',-3600,0],['Lava tubes',-98304,-8],['Quartz caves',-131072,-8],['Highland lake',11840,60224],['West lake',-45376,48064],['Lake Mead',-256276,316290],['Lake Powell',89234,430772],['Great Salt Lake',-65264,866019],['Dead Sea',13678084,-236809],['Colorado delta',-277089,-209046],['Colorado headwaters',548328,788830],['Bear River',83907,836414],['Snowmelt',549433,788660],['Ridge bend',588311,574110],['Gila overlook',169794,-38706],['Thin roof',-131052,64],['Cathedral lake',-131060,129,37,-.32,-.16],['Spring run',-131081,64,41,.11,.04]]
  function bind(){
   const canvas=$('cityMap'),g=canvas.getContext('2d'),panel=$('chartPanel')
   let waterOn=true,x=-21600,y=13700,span=108000,target=stops[0],gesture,dirty
@@ -267,15 +289,15 @@ const earthChart=(()=>{
    const layers=[new Path2D(),new Path2D(),new Path2D()]
    for(let j=0;j<lines.length;j+=5){
     const a=lines[j],b=lines[j+1],c=lines[j+2],d=lines[j+3],code=lines[j+4],r=code<0?code:code&2047
-    if(!waterOn&&r>0||r<0&&span>300000||Math.min(a,c)>x+span/2+Math.abs(r)||Math.max(a,c)<x-span/2-Math.abs(r)||Math.min(b,d)>y+span*.4+Math.abs(r)||Math.max(b,d)<y-span*.4-Math.abs(r))continue
+    const pad=Math.abs(r)+(code>=1073741824?1024:0)
+    if(!waterOn&&r>0||r<0&&span>300000||Math.min(a,c)>x+span/2+pad||Math.max(a,c)<x-span/2-pad||Math.min(b,d)>y+span*.4+pad||Math.max(b,d)<y-span*.4-pad)continue
     const trace=path=>{
      path.moveTo(u(a),v(b))
-     if(code>2047&&r*scale>.45){
+     if(code>2047&&pad*scale>.45){
       const dx=c-a,dy=d-b,L=Math.hypot(dx,dy)
       const n=Math.min(128,Math.max(8,Math.ceil(L/115)))
       for(let h=1;h<n;h++){
-       const t=h/n,m=t*(1-t),k=.016*(((code>>11)&255)*(1-t)+(code>>19)*t-127)
-       const s=r*m*(k+4.25*m*Math.sin(.0033*t*L+(a&255)*.061))/L
+       const t=h/n,s=routeOffset(code,t,L,a)/L
        path.lineTo(u(a+t*dx-s*dy),v(b+t*dy+s*dx))
       }
      }
@@ -315,6 +337,7 @@ const earthChart=(()=>{
    g.fillStyle='#071925cf';g.fillRect(12,566,Math.max(128,bar*scale+28),56);g.fillStyle='#edf9ff';g.font='22px Inter,sans-serif';g.fillText(bar>=1000?bar/1000+' km':bar+' m',24,594);g.fillRect(24,605,bar*scale,4)
    $('geoLoc').textContent=name+'  ·  '+(HOME_LAT/RAD+ty/(R*RAD)).toFixed(4)+'°, '+(HOME_LON/RAD+tx/(R*RAD*Math.cos(HOME_LAT))).toFixed(4)+'°'
    if(target.length>3)$('geoLoc').textContent+=' · Inside Quartz caves · T for torch · Space rise / X dive'
+   if(name==='Gila overlook')$('geoLoc').textContent+=' · Ship at 18 km · Hold on · X to descend'
    if(name==='Thin roof')$('geoLoc').textContent+=' · Quartz fault · Use 7 and dig straight down'
    if(name==='Lava tubes'||name==='Quartz caves')$('geoLoc').textContent+=' · Walk north 8 m · T to light your torch'
    $('geoGo').textContent='Travel to '+name
@@ -324,7 +347,7 @@ const earthChart=(()=>{
   function zoom(f){span=Math.max(1200,Math.min(35000000,span*f));draw()}
   for(const stop of stops){
    const b=document.createElement('button');b.textContent=stop[0]
-   b.onclick=()=>{target=stop;x=stop[1];y=stop[2];span=stop===stops[0]?32000:stops.indexOf(stop)>=9?4200:20000;draw()}
+   b.onclick=()=>{target=stop;x=stop[1];y=stop[2];span=stop[0]==='Gila overlook'?44000:stop===stops[0]?32000:stops.indexOf(stop)>=9?4200:20000;draw()}
    $('geoStops').append(b)
   }
   $('geoWater').onclick=()=>{
@@ -353,6 +376,14 @@ const earthChart=(()=>{
    if(target===stops[0])return visitReserve(0)
    const lat=HOME_LAT+b/R,lon=HOME_LON+a/(R*Math.cos(HOME_LAT))
    if(Math.abs(lat)>Math.PI*.5||Math.abs(lon)>Math.PI){$('geoLoc').textContent='Outside Earth · choose another point';return}
+   if(name==='Gila overlook'){
+    const q=initial()
+    setGeo(q,lat,lon,0,18000)
+    Object.assign(q,{hold:true,vel:[0,0,0],v:0,pitch:1.073,time:s.time,climate:s.climate,cover:s.cover,rain:s.rain,charge:s.charge,visited:true})
+    pendingFlight=null;openPanel('');s=q;keys={};drag=null;firstPerson=false;joyX=joyY=0
+    displays();notify('Gila overlook · Holding at 18 km · X to descend')
+    return
+   }
    const q=home()
    const underground=target.length>3
    setGeo(q,lat,lon,target[4]??0,0);q.tilt=target[5]??(name==='Thin roof'?1.27:.13)
@@ -367,5 +398,5 @@ const earthChart=(()=>{
   }
  }
  document.addEventListener('DOMContentLoaded',bind)
- return {load,attach,upload,waterShader,channels,stops,get enabled(){return enabled}}
+ return {load,attach,upload,waterShader,routeOffset,channels,stops,get enabled(){return enabled}}
 })()

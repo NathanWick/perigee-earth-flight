@@ -377,7 +377,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
  out vec2 terrainSample;
  out vec2 chartDelta;
  out float valleyZ;
- out vec2 reliefSlope;
+ out vec2 reliefSlope, floodplain;
  // The difference of two geodetic coordinates, evaluated in the tangent
  // frame to retain the fractional texel when the camera is metres away.
  vec2 deltaGeo(vec3 n){
@@ -430,6 +430,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
   chartDelta=mix(chartStep(radial.xy*R),dg*vec2(.835711526,1.)*R,smoothstep(5000.,22000.,arc));
   valleyZ=0.;
   reliefSlope=vec2(0.);
+  floodplain=vec2(0.);
   float ht=0.,ground=0.;
   terrainSample=vec2(0.);
   if(state.x<550000.){
@@ -446,13 +447,18 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
    if(shore>0.){
     float z=(terrainMap(chartDelta,lod).a*255.-32.)*5.;
     vec3 ch=drainage(point,1.,true);
-    ht=valleyFloor(ch,watershedHeight(point,coord,z,1.))*shore;
+    float rawHeight=watershedHeight(point,coord,z,1.);
+    ht=valleyFloor(ch,rawHeight)*shore;
     valleyZ=ht;
+    // Carry the actual width of the valley and the removed overburden
+    // through the same triangles as terrain, including subpixel rivers.
+    float weight=(1.-smoothstep(0.,max(1.,ch.z),ch.y))*smoothstep(.68,1.,shore);
+    floodplain=vec2(weight,weight*clamp((rawHeight-ht)/220.,0.,1.));
     // Light a filtered patch of actual valley wall. A single face normal
     // would show the spokes of the orbital grid. Sample across the bank
     // only where the local section can actually influence the slope.
     float nearSlope=.62*(1.-smoothstep(3500.,16600.,length(vec2(h,arc))));
-    float valleyLight=1.-smoothstep(360.,1650.,ch.y);
+    float valleyLight=1.-smoothstep(680.,1950.,ch.y);
     if(h<62000.&&max(nearSlope,valleyLight)>.001){
      float stepM=clamp(spacing*.93,64.,760.);
      vec2 e=vec2(stepM,0.);
@@ -505,7 +511,7 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
  in vec2 terrainSample;
  in vec2 chartDelta;
  in float valleyZ;
- in vec2 reliefSlope;
+ in vec2 reliefSlope, floodplain;
  out vec4 frag;
  // Sample a wind-advected spherical layer between the orbital atlas and
  // the close cloud marcher. Filter by ground footprint before thresholding.
@@ -666,10 +672,22 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
    vec3 strata=textureLod(rockMap,mat2(.82,-.57,.57,.82)*p/134000.,log2(max(1.,mapScale*R/46.))).rgb;
    vec3 regionalBase=mix(meadow,crag,smoothstep(.24,.85,strata.b)*.80);
    regionalBase*=.65+.72*strata.g;
-   bio=mix(bio,mix(min(hill,vec3(.63,.61,.56)),regionalBase,regional),.22+.25*stony);
-   bio=mix(bio,vec3(.80,.889,.985)*(.47+.49*bright+.18*grain.g),cold);
+   // A generic crag texture can paint a continuous ridge across an
+   // excavated saddle. Use measured relief and alluvium in that strip.
+   float valley=floodplain.x*mix(.29,1.,smoothstep(3400.,10500.,state.x));
+   float wall=smoothstep(.04,.28,incline);
+   float bench=valley*(1.-wall);
+   float detail=(grain.r-.5)*.18+(mottled-.5)*.16;
+   vec3 silt=mix(vec3(.345,.38,.19),vec3(.625,.48,.303),dry)+detail;
+   vec3 bedrock=mix(vec3(.32,.31,.27),vec3(.535,.377,.24),dry)+detail;
+   bio=mix(bio,mix(min(hill,vec3(.63,.61,.56)),regionalBase,regional),(.22+.25*stony)*(1.-valley));
+   bio=mix(bio,silt,.48*bench);
+   bio=mix(bio,bedrock,wall*valley*.73);
+   float iceLight=mix(bright,.94+detail,valley);
+   bio=mix(bio,vec3(.80,.889,.985)*(.47+.49*iceLight+.18*grain.g),cold);
    vec3 slopeNormal=normalize(vec3(-reliefSlope*1.23,1.));
-   float sidelight=clamp(1.+.67*(dot(slopeNormal,sun)-sun.z),.60,1.32);
+   float sidelight=clamp(1.+(.67+.95*valley)*(dot(slopeNormal,sun)-sun.z),.42,1.45);
+   sidelight*=1.-.19*floodplain.y;
    hill=mix(hill,bio*sidelight,w);
   }
   vec3 beach=mix(ocean,mix(sand,hill,smoothstep(.07,.32,land)),smoothstep(.002,.08,land));
@@ -739,17 +757,24 @@ ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; vec3 s
    float coverageWeight=smoothstep(.002,.06,land)*(1.-smoothstep(8000000.,22000000.,state.x));
    // Reuse the ground material and apply the valley's illumination and
    // air column to both banks. A distant strand cannot shine through fog.
-   float bank=(1.-smoothstep(8.,210.,basinSample.y))*(1.-smoothstep(58.,260.,px));
+   float bank=(1.-smoothstep(8.,245.,basinSample.y))*(1.-smoothstep(68.,260.,px));
    if(bank+flowCoverage>0.){
     float grain=textureLod(noiseMap,address/5000.,log2(max(1.,px*.4))).g-.5;
     vec3 blue=mix(streamTint(basinSample.y,grain),vec3(.045,.186,.238),smoothstep(38.,520.,px));
     float bar=textureLod(noiseMap,address/28600.,log2(max(1.,px*.072))).r;
     float shoal=(1.-smoothstep(0.,4.+smoothstep(.27,.76,bar+.33*grain)*35.,abs(basinSample.y)))*
       (1.-smoothstep(4.,36.,px))*smoothstep(.24,.68,bar+.38*grain);
+    float exposure=smoothstep(1800.,12500.,state.x)*(1.-smoothstep(45000.,115000.,state.x));
+    float gravel=smoothstep(.32,.65,bar+.22*grain);
+    // Break up the edge with sediment fans and riparian growth. The
+    // footprint filter still integrates the original physical width.
+    bank*=.33+.67*(1.-smoothstep(25.,65.+170.*gravel,basinSample.y));
     vec3 rim=mix(vec3(.142,.255,.146)+.25*grain,vec3(.692,.61,.413),shoal);
+    rim=mix(rim,mix(vec3(.215,.297,.154),vec3(.627,.493,.309),gravel),exposure*.72);
+    blue=mix(blue,vec3(.198,.311,.278)+.078*grain,exposure*(.22+.61*gravel));
     blue=mix(blue,rim,shoal*.57);
     vec3 illumination=mix(vec3(.14,.21,.36),vec3(1.),day);
-    float shade=mix(1.,riverShadow,fine);
+    float shade=mix(1.,riverShadow,fine)*(1.-.18*floodplain.y);
     base=mix(base,mix(rim*shade,airColor,riverAir)*illumination,bank*coverageWeight*(.36+.37*bar));
     base=mix(base,mix(blue*shade,airColor,riverAir)*illumination,flowCoverage*.94*coverageWeight);
    }

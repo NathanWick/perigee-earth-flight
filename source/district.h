@@ -43,6 +43,18 @@ float height(float x,float y){
  float h=mix(mix(p[0],p[1],u-i),mix(p[1024],p[1025],u-i),v-j)*8;
  return mx(.165f*h,h-321);
 }
+// Odd continuation at each end pins position exactly and gives a
+// continuous first derivative at the three interior controls.
+float valleyPath(int code,float t){
+ float a=(((code>>11)&63)-32)*32,b=(((code>>17)&63)-32)*32,c=(((code>>23)&63)-32)*32;
+ float f=t*4;
+ if(f<.5f)return a*f;
+ if(f>=3.5f)return c*(4-f);
+ if(f<1.5f){c=b;b=a;a=0;f-=1;}
+ else if(f<2.5f)f-=2;
+ else{a=b;b=c;c=0;f-=3;}
+ return b+.5f*((a-b)*sq(.5f-f)+(c-b)*sq(.5f+f));
+}
 struct Layer{float water=9999,road=9999,level=0,span=0;};
 Layer at(float x,float y){
  Layer l;float axis=99999;
@@ -64,9 +76,9 @@ Layer at(float x,float y){
     // confluences, roads and the local survey remain exact.
     if(p[4]>2047&&t>0&&t<1&&d<r+1950){
      float len=root(u*u+v*v),m=t*(1-t);
-     float k=.016f*(mix((p[4]>>11)&255,p[4]>>19,t)-127);
+     float route=p[4]>>30?valleyPath(p[4],t):r*m*.016f*(mix((p[4]>>11)&255,p[4]>>19,t)-127);
      float wave=sin1(.0033f*t*len+float(p[0]&255)*.061f);
-     float offset=r*m*(k+4.25f*m*wave)*(1-sm(1300,1950,d-r));
+     float offset=(route+r*4.25f*m*m*wave)*(1-sm(1240,1950,d-r));
      d=ab((b*u-a*v)/len-offset);
     }
     if(r<160&&d<r+240)r*=1+(1-sm(96,240,d-r))*(.087f*sin1(.0039f*x+.0047f*y)+.045f*sin1(-.011f*x+.013f*y)+.018f*sin1(.037f*x+.029f*y));

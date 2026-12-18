@@ -25,7 +25,8 @@ const lines=new Int32Array(net.buffer,net.byteOffset+16,count*5)
 const offsets=16+count*20+bins*12+refs*4
 const levels=new Int16Array(net.buffer,net.byteOffset+offsets,(net.length-offsets)/2)
 const key=(x,y)=>x*33554432+y
-const graph=new Map()
+const graph=new Map(),edges=new Map()
+const {routeOffset}=Function('document',read('public/chart.js','utf8')+'\nreturn earthChart')({addEventListener(){}})
 function node(x,y,h){
  const id=key(x,y)
  if(!graph.has(id))graph.set(id,{x,y,h:h/16,to:[]})
@@ -37,6 +38,8 @@ for(let i=0;i<levels.length/2;i++){
  const k=i*5
  assert(lines[k+4]>0)
  const a=node(lines[k],lines[k+1],levels[i*2]),b=node(lines[k+2],lines[k+3],levels[i*2+1])
+ // Preserve the survey orientation even on reaches traversed backwards.
+ edges.set(key(a.x,a.y)+'/'+key(b.x,b.y),i)
  if(a.h>=b.h)a.to.push(b)
  if(b.h>=a.h)b.to.push(a)
 }
@@ -54,9 +57,16 @@ function course(name,start,end){
  let last=Infinity,up=0,error=0,miss=0,total=0,where=[]
  for(let i=1;i<route.length;i++){
   const p=route[i-1],q=route[i]
-  const n=Math.max(1,Math.ceil(Math.hypot(p.x-q.x,p.y-q.y)/100))
+  const id=key(p.x,p.y),to=key(q.x,q.y)
+  const fwd=edges.get(id+'/'+to)
+  const k=5*(fwd??edges.get(to+'/'+id))
+  const dx=lines[k+2]-lines[k],dy=lines[k+3]-lines[k+1],L=Math.hypot(dx,dy)
+  const n=Math.max(1,Math.ceil(L/75))
   for(let j=0;j<=n;j++){
-   const x=p.x+(q.x-p.x)*j/n,y=p.y+(q.y-p.y)*j/n
+   // Trace the actual Atlas path. A chord can pass 1 km outside a bend.
+   const t=fwd===undefined?1-j/n:j/n
+   const d=routeOffset(lines[k+4],t,L,lines[k])/L
+   const x=p.x+(q.x-p.x)*j/n-d*dy,y=p.y+(q.y-p.y)*j/n+d*dx
    const z=m.terrainLevel(x,y)
    const ref=p.h+(q.h-p.h)*j/n
    if(z-last>up){up=z-last;where=[x,y,z,last]}
@@ -117,3 +127,24 @@ for(let i=-800;i<800;i++){
 }
 assert(wet>=205&&wet<=208)
 console.log('Ridge bend',wet,'metres, surveyed waypoint dry')
+
+// Verify every relief-fitted reach against the actual wasm spatial index.
+// The Atlas works in doubles while the game quantizes to float metres.
+let curved=0,checks=0,furthest=0
+for(let k=0;k<levels.length/2*5;k+=5){
+ const code=lines[k+4]
+ if(code<1073741824)continue
+ const x=lines[k],y=lines[k+1],dx=lines[k+2]-x,dy=lines[k+3]-y,L=Math.hypot(dx,dy)
+ assert.equal(routeOffset(code,0,L,x),0)
+ assert.equal(routeOffset(code,1,L,x),0)
+ for(let j=1;j<16;j++){
+  const t=j/16,move=routeOffset(code,t,L,x)
+  furthest=Math.max(furthest,Math.abs(move))
+  const d=m.channelDistance(x+dx*t-move*dy/L,y+dy*t+move*dx/L)
+  assert(d<=0,'Dry Atlas centre at reach '+k/5+' station '+j)
+  checks++
+ }
+ curved++
+}
+assert(curved>50000&&furthest>800&&furthest<1024)
+console.log('Atlas / WASM',curved,'reaches',checks,'wet station checks',furthest,'m maximum bend')
