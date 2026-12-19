@@ -1,5 +1,7 @@
 # Perigee
 
+[Start here](HANDOFF.md) for setup, the v73 baseline, the unfinished v74 branch and test status.
+
 A first-person exploration game with cockpit and chase cameras. Use the Worker build for multiplayer. The Worker serves the game shell at the root and synchronizes crew state through a D1 binding. WebGL 2 is preferred. The fallback requires OffscreenCanvas, Web Workers and WebP. Press F8 to check the renderer and recent frame timings. The software path reports camera draws and new scene images separately.
 
 ## Ground performance
