@@ -53,16 +53,13 @@ float relief[DIM*DIM];
 U stone[DIM*DIM];
 API(rock) U* rock(){return stone;}
 float raw(int i,int j){return relief[((j&mask)<<11)+(i&mask)];}
-float sample(float x,float y){
- x*=.25f;y*=.25f;int i=fl(x),j=fl(y);
- return mix(mix(raw(i,j),raw(i+1,j),x-i),mix(raw(i,j+1),raw(i+1,j+1),x-i),y-j);
-}
+#include "relief.h"
 float cone(float x,float y,float a,float b,float peak,float width){
  return peak*mx(0,1-root(sq(x-a)+sq(y-b))/width);
 }
 API(reliefData) float* reliefData(){return relief;}
 API(prepareRows) void prepareRows(int first,int last){
- // A continuous periodic elevation field. The peaks are part of this mesh.
+ // The source survey wraps. The assembled world uses geology::field.
  for(int j=first;j<last;j++)for(int i=0;i<DIM;i++){
   float x=(i-1024)*4,y=(j-1024)*4;
   float a=cos1(x*TAU/8192),b=cos1(y*TAU/8192);
@@ -186,10 +183,10 @@ float earthSurface(float x,float y,float surface){
  auto a=district::weatherAt(x,y,false);
  return mountains(x,y,mix(surface,.165f*a.elevation+surface*(.14f+.65f*sm(50,1550,a.elevation)),w));
 }
-float countryRock(float x,float y){
+float countryRock(float x,float y,bool originalSurvey=false){
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
- float surface=sample(x,y)+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
+ float surface=(originalSurvey?geology::atlas(x,y):sample(x,y))+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
  surface*=sm(72,130,mx(ab(x),ab(y)));
  surface=wildGround(habitat(x,y),surface);
  float city=district::weight(x,y);
@@ -560,8 +557,10 @@ namespace approach {
     float zone=mx(ab(x),ab(y));
     float wild=mx(sm(1840,2290,ab(x-7200)),sm(1830,2210,ab(y)));
     float rock=sm(210,455,z)*sm(2500,1200,z)*(1-district::earthWeight(x,y))*.88f*mx(1-sm(1220,1800,zone),mn(wild,sm(5400,5950,zone)));
-    U packed=stone[(int(x/4)&mask)+((int(y/4)&mask)<<11)];
-    lit=mix(lit,V{float(packed&255),float((packed>>8)&255),float((packed>>16)&255)},rock);
+    if(rock>0)lit=mix(lit,geology::field(x,y,[](float a,float b){
+     U packed=stone[(int(a/4)&mask)+((int(b/4)&mask)<<11)];
+     return V{float(packed&255),float((packed>>8)&255),float((packed>>16)&255)};
+    }),rock);
    }
    int k=i+j*128;
    heights[k]=int(mx(0,mn(65535,fl((z>5632?61440+(z-5632):(z+2048)*8)+.5f))));
@@ -1628,10 +1627,12 @@ void raster(int start,int end){
       wild=mn(wild,sm(5400,5950,zone));
       float textureZone=mx(1-sm(1220,1800,zone),wild)*(1-district::earthWeight(loc.x,loc.y))*(1-district::weight(loc.x,loc.y));
       if(textureZone>0){
-       float u=loc.x*.25f,v=loc.y*.25f;
+       V detail=geology::field(loc.x,loc.y,[](float x,float y){
+       float u=x*.25f,v=y*.25f;
        int i=fl(u),j=fl(v);
        auto tex=[](int i,int j){return unpack(stone[(i&2047)+((j&2047)<<11)]);};
-       V detail=mix(mix(tex(i,j),tex(i+1,j),u-i),mix(tex(i,j+1),tex(i+1,j+1),u-i),v-j);
+       return mix(mix(tex(i,j),tex(i+1,j),u-i),mix(tex(i,j+1),tex(i+1,j+1),u-i),v-j);
+       });
        float f=sm(210,455,loc.z)*(.42f+.46f*sm(8,88,dist))*textureZone;
        float relief=(detail.x+detail.y+detail.z)/420.f;
        paint=paint*(1+sm(85,180,loc.z)*textureZone*(1-f)*.38f*(relief-.79f));

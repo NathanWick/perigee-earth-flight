@@ -155,11 +155,60 @@ float mountains(vec2 p,float base){
  uniform vec2 riverCentre[2];
  uniform float chartHeight;
  uniform vec4 terrainTune;
+ // Same global chart as source/relief.h. Evaluate the addresses once,
+ // then reuse them for average height, material coverage and normals.
+ struct RockChart {vec3 a,b,c; vec4 weight; vec2 raw;};
+ vec2 rockRotation(float code){
+  int r=int(code);
+  float k=float((r>>2)-(r>>9)*256)*(.41421356/128.);
+  vec2 axis=vec2(1.-k*k,2.*k)*(((r&2)!=0?-1.:1.)/(1.+k*k));
+  return (r&1)!=0?vec2(-axis.y,axis.x):axis;
+ }
+ vec3 rockSite(vec2 p,ivec2 ij,out float weight){
+  vec2 d=p-vec2(3072+4096*ij.x+2048*ij.y,2368+3584*ij.y);
+  uvec2 key=uvec2(ij-ivec2(322,50));
+  uint h=key.x*0x63641363u+key.y*0x9e3779b1u;
+  h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;
+  float rot=float(h>>22);
+  float t=max(0.,.75-dot(d,d)/16777216.);
+  weight=t*t;
+  vec2 phase=vec2(7168.,1344.)+4.*vec2(h&2047u,(h>>11)&2047u);
+  vec2 unitX=rockRotation(rot);
+  return vec3(phase+mat2(unitX,-unitX.y,unitX.x)*d,rot);
+ }
+ RockChart rockChart(vec2 p){
+  float zone=max(abs(p.x),abs(p.y));
+  float mouth=max(min(abs(p.x+98304.),abs(p.x+131072.)),abs(p.y-2112.)-2112.);
+  float w=smoothstep(10500.,16500.,zone)*smoothstep(900.,3300.,mouth);
+  if(w==0.)return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);
+  float q=(p.y-2368.)/3584.;
+  vec2 cell=vec2((p.x-3072.)/4096.-.5*q,q);
+  ivec2 ij=ivec2(floor(cell));
+  int upper=int(dot(fract(cell),vec2(1.))>1.);
+  vec3 k;
+  vec3 a=rockSite(p,ij+ivec2(upper),k.x);
+  vec3 b=rockSite(p,ij+ivec2(1,0),k.y);
+  vec3 c=rockSite(p,ij+ivec2(0,1),k.z);
+  return RockChart(a,b,c,vec4(k*(w/dot(k,vec3(1.))),1.-w),p);
+ }
+ vec4 groundSlope(vec4 encoded,float rotation){
+  vec2 d=encoded.xy-128./255.;
+  vec2 unitX=rockRotation(rotation);
+  encoded.xy=mat2(unitX.x,-unitX.y,unitX.y,unitX.x)*d+128./255.;
+  return encoded;
+ }
  // Unresolved facets contribute directional light only. Neither this
  // lookup nor the satellite colour controls the water or collision masks.
  vec3 strataBand(vec2 q,float pixel,float period){
   float lod=log2(max(1.,pixel*(1024./period)));
-  return textureLod(district,vec3(fract(q/period),3.),lod).rgb*2.-1.;
+  // Two independent orientations prevent the unresolved drainage
+  // texture from reintroducing a larger repeat over the native slopes.
+  vec2 u=q/period;
+  mat2 spin=mat2(.93232735,.36161543,-.36161543,.93232735);
+  vec3 a=textureLod(district,vec3(fract(u),3.),lod).rgb*2.-1.;
+  vec3 b=textureLod(district,vec3(fract(spin*u*1.137+.394),3.),lod+.185).rgb*2.-1.;
+  b.xy=transpose(spin)*b.xy;
+  return .66*(a+b);
  }
  float formLight(vec4 sampleZ,vec3 sunDir,float px){
   vec4 h=(sampleZ*255.-128.)/127.;
@@ -167,7 +216,7 @@ float mountains(vec2 p,float base){
   float crest=.16*h.z+.12*h.w;
   // Repeating local relief becomes subordinate to geographic relief
   // in a wide footprint. The transition is continuous between levels.
-  return clamp(.45*slope+crest,-.27,.25)*mix(1.,.37,smoothstep(24.,285.,px));
+  return clamp(.45*slope+crest,-.27,.25)*mix(1.,.52,smoothstep(28.,360.,px))*(1.-smoothstep(320.,2700.,px));
  }
  float terrainLight(vec2 p,float px,float distanceM,vec3 sunDir,float ridge){
   if(textureSize(district,0).z<4||px>4200.)return 1.;

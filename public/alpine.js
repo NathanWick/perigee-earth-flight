@@ -389,7 +389,7 @@ const alpine=(()=>{
    uniform vec4 hearth[4];
    uniform int fireCount;
    uniform highp sampler2D grass,rock,shadow,cuts,channels,forms;
-   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
+   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
    out vec4 outColor;
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
@@ -424,7 +424,14 @@ const alpine=(()=>{
       float w=(1.-smoothstep(410.,1100.,dist))*smoothstep(29.,46.,world.z)*(1.-smoothstep(1200.,1800.,max(abs(world.x+3600.),abs(world.y))));
       col=col*(1.+w*layer)+vec3(.125,.047,.008)*w;
      }
-     vec3 stone=texture(rock,(world.xy+2.)/8192.).rgb;
+     RockChart sites=rockChart(world.xy);
+     vec4 sw=sites.weight;
+     float rockLod=log2(max(1.,max(length(dFdx(delta.xy)),length(dFdy(delta.xy)))/4.));
+     vec3 stone=vec3(0.);
+     if(sw.w>0.)stone+=sw.w*textureLod(rock,(world.xy+2.)/8192.,rockLod).rgb;
+     if(sw.w<1.)stone+=sw.x*textureLod(rock,(sites.a.xy+2.)/8192.,rockLod).rgb
+       +sw.y*textureLod(rock,(sites.b.xy+2.)/8192.,rockLod).rgb
+       +sw.z*textureLod(rock,(sites.c.xy+2.)/8192.,rockLod).rgb;
      float zone=max(abs(world.x),abs(world.y));
      float wild=max(smoothstep(1840.,2290.,abs(world.x-7200.)),smoothstep(1830.,2210.,abs(world.y)));
      float zoneMix=max(1.-smoothstep(1220.,1800.,zone),min(wild,smoothstep(5400.,5950.,zone)));
@@ -455,7 +462,12 @@ const alpine=(()=>{
       vec3 key=normalize(vec3(sunSlope,1.));
       float slopes=terrainLight(world.xy,width,dist,key,.38+.36*zoneMix);
       if(climate>0.){
-       vec4 shape=textureLod(forms,(world.xy+2.)/8192.,log2(max(1.,width/16.)));
+       float lod=log2(max(1.,width/16.));
+       vec4 shape=vec4(0.);
+       if(sw.w>0.)shape+=sw.w*textureLod(forms,(world.xy+2.)/8192.,lod);
+       if(sw.w<1.)shape+=sw.x*groundSlope(textureLod(forms,(sites.a.xy+2.)/8192.,lod),sites.a.z)
+          +sw.y*groundSlope(textureLod(forms,(sites.b.xy+2.)/8192.,lod),sites.b.z)
+          +sw.z*groundSlope(textureLod(forms,(sites.c.xy+2.)/8192.,lod),sites.c.z);
        slopes*=1.+formLight(shape,key,width)*climate*smoothstep(110.,660.,dist);
       }
       col*=mix(1.,slopes,(1.-fog)*smoothstep(50.,460.,dist));

@@ -23,7 +23,7 @@ const shaders = {
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
  uniform highp sampler2D islandChart,valleys,channels;
-${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform vec4 terrainTune; uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
+${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform vec4 terrainTune; uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
@@ -86,20 +86,31 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   }
   return mix(smoothstep(80./255.,181./255.,v),average,smoothstep(.28,1.8,size));
  }
- // Bake the same metre lattice that terrainZ and colorAt use. The local
- // watersheds override the periodic field only inside their actual extent.
+ // Keep the XYZ survey registered as the projected footprint changes.
+ vec4 reliefFetch(vec3 site,float layer,float lod){
+  float centre=layer==0.?8.:2.;
+  vec4 t=textureLod(uplands,vec3((site.xy+centre)/8192.,layer),lod);
+  return layer==3.?groundSlope(t,site.z):t;
+ }
+ vec4 reliefBlend(RockChart r,float layer,float lod){
+  vec4 w=r.weight;
+  if(w.w>=1.)return reliefFetch(vec3(r.raw,0.),layer,lod);
+  vec4 value=w.x*reliefFetch(r.a,layer,lod)+w.y*reliefFetch(r.b,layer,lod)+w.z*reliefFetch(r.c,layer,lod);
+  if(w.w>0.)value+=w.w*reliefFetch(vec3(r.raw,0.),layer,lod);
+  return value;
+ }
  vec4 terrainMap(vec2 metres,float lod,bool paintColour){
   vec2 p=chartOrigin.xy+metres;
   vec2 m=min(p+vec2(6144.),vec2(10240.,6144.)-p);
   float w=smoothstep(30.,640.,min(m.x,m.y));
   vec4 a=vec4(0.);
   if(w<1.){
-   vec2 at=chartOrigin.zw+metres;
-   if(paintColour)a=textureLod(uplands,vec3((at+8.)/8192.,0.),lod);
+   RockChart sites=rockChart(p);
+   if(paintColour)a=reliefBlend(sites,0.,lod);
    else{
     // A mean of samples 0,4,8,12 lives at 6 m, two metres
     // before the texel centre. The offset holds through all mip levels.
-    vec4 h=textureLod(uplands,vec3((at+2.)/8192.,1.),lod)*255.;
+    vec4 h=reliefBlend(sites,1.,lod)*255.;
     float z=dot(h.rg,vec2(256.,1.))/32.-256.;
     // Keep a little of an unresolved ridge without raising the entire
     // tile, or changing its datum. Never extrapolate outside the range.
@@ -715,7 +726,20 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
     vec2 axes=cells/vec2(2.*PI,PI);
     float footprint=max(length(gx*axes),length(gy*axes));
     float level=log2(max(1.,footprint));
+    // Integrate the area-weighted colour and its land fraction
+    // together. At map scale the four bilinear taps form a cubic
+    // B-spline, avoiding visible corners at the coarse sample centres.
     vec4 sum=textureLod(landSamples,uv,level);
+    float soften=smoothstep(65.,390.,pixel)*(1.-smoothstep(.4,1.,footprint));
+    if(soften>0.){
+     vec2 f=fract(uv*cells-.5),g=1.-f;
+     vec2 a=g*g*g/6.,b=(4.-6.*f*f+3.*f*f*f)/6.;
+     vec2 d=f*f*f/6.,c=(4.-6.*g*g+3.*g*g*g)/6.;
+     vec2 lo=uv+(-1.+b/(a+b)-f)/cells,hi=uv+(1.+d/(c+d)-f)/cells;
+     vec4 mean0=mix(textureLod(landSamples,lo,0.),textureLod(landSamples,vec2(hi.x,lo.y),0.),c.x+d.x);
+     vec4 mean1=mix(textureLod(landSamples,vec2(lo.x,hi.y),0.),textureLod(landSamples,hi,0.),c.x+d.x);
+     sum=mix(sum,mix(mean0,mean1,c.y+d.y),soften);
+    }
     vec3 mean=sum.rgb/max(.001,sum.a);
     vec2 dt=vec2(.56,.43)*exp2(level)/cells;
     vec4 plus=textureLod(landSamples,uv+dt,level),minus=textureLod(landSamples,uv-dt,level);
@@ -742,24 +766,27 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    vec2 address=chartOrigin.xy+chartDelta;
    float natural=smoothstep(10500.,26500.,max(abs(address.x),abs(address.y)))*(1.-districtWeight(address));
    if(land>.01&&natural>0.){
-    vec3 site=vec3((chartOrigin.zw+chartDelta+2.)/8192.,2.);
+    RockChart sites=rockChart(address);
     float footprint=max(length(pdx),length(pdy));
     float lod=log2(max(1.,footprint/16.));
-    vec4 agg=textureLod(uplands,site,lod);
-    vec4 coarse=textureLod(uplands,site,lod+2.);
-    vec4 area=textureLod(uplands,site,9.);
+    vec4 agg=reliefBlend(sites,2.,lod);
+    vec4 coarse=reliefBlend(sites,2.,lod+2.);
+    vec4 area=textureLod(uplands,vec3(.5,.5,2.),9.);
     // A bounded centre-surround residual restores edges lost to the
     // reconstruction filter. The coarsest footprint has zero residual.
     vec4 delta=agg-area+clamp(.30*(agg-coarse),vec4(-.062),vec4(.062));
     // Keep both levels centred on the same ground point. As pixels
     // widen, favour the signed detail above the local parent mean.
     delta=mix(delta,1.18*(agg-coarse)+.19*(coarse-area),smoothstep(6.,70.,footprint));
-    vec4 shape=textureLod(uplands,vec3(site.xy,3.),lod);
+    vec4 shape=reliefBlend(sites,3.,lod);
     formShade=1.+natural*formLight(shape,sun,footprint)*mix(.66,1.,smoothstep(30.,1100.,relief));
     float canopy=delta.r*leafArea;
     vec3 exposed=mix(vec3(.175,.124,.125),vec3(.053,.041,.015),dry);
     vec3 facet=vec3(.068,.034,.089)*delta.g+vec3(.14,.125,.12)*delta.b-vec3(.115)*delta.a;
-    subgrid=natural*(1.-snow*.86)*(canopy*exposed+facet);
+    // Keep the measured slope, but let patches of exposed rock
+    // converge towards their surroundings before they become pinpoints.
+    float contrast=1.-.46*smoothstep(19.,108.,footprint);
+    subgrid=natural*(1.-snow*.86)*(canopy*exposed+facet)*contrast*(1.-smoothstep(160.,1170.,footprint));
     landTone=clamp(landTone+subgrid,0.,1.);
    }
    float lightFactor=.48+.56*sqrt(max(0.,mu));
@@ -1220,7 +1247,7 @@ async function buildRenderer(gl,fixedResolution=false){
  const files=['earth','basin','range','relief','galaxy','vapor']
  // Two in flight, yield between uploads and avoid decoding every large map at once.
  let next=0,starAtlas,dayAtlas,coverAtlas
- const coverDownload=earthBoot.download('ground-cover.webp?v=69').catch(()=>null)
+ const coverDownload=earthBoot.download('ground-cover.webp?v=72').catch(()=>null)
  async function upload(){
   while(next<files.length){
    const i=next++,name=files[i]

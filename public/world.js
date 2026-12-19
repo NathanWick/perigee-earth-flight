@@ -1,4 +1,4 @@
-importScripts('physics.js?v=70','universe.js?v=70')
+importScripts('physics.js?v=70','universe.js?v=71')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -9,7 +9,7 @@ async function texture(name){
  const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
  let dataBlob
  try{
-  const r=await fetch((name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp',{signal:controller.signal})
+  const r=await fetch((name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp'+(name==='ground-cover'?'?v=72':''),{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
@@ -63,7 +63,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=70')
+    let child=new Worker('world.js?terrain&v=72')
     child.postMessage({coast:coastData,islands,rivers,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -97,13 +97,61 @@ function shapeAt(level,x,y,sun){
  return mix(mix(shadeCell(z,4*(a+l),sun),shadeCell(z,4*(a+r),sun),x-i),
   mix(shadeCell(z,4*(b+l),sun),shadeCell(z,4*(b+r),sun),x-i),y-j)
 }
-function formLight(x,y,px,sun){
+function atlasShade(x,y,px,sun){
  const lod=Math.log2(Math.max(1,px/16)),level=Math.floor(lod)
- if(level>=9)return 1
+ if(level>=9)return 0
  const fine=shapeAt(level,x,y,sun)
  const shade=lod?mix(fine,shapeAt(level+1,x,y,sun),lod-level):fine
- return 1+Math.min(.25,Math.max(-.27,shade))*mix(1,.37,smooth(24,285,px))
+ return shade
 }
+// The software globe uses the same world-space addresses as relief.h.
+// Reuse this scratch buffer for the colour, height and signed slope.
+const taps=new Float64Array(20)
+let lastRockX,lastRockY,siteCount=0
+function rockSites(x,y){
+ if(lastRockX===x&&lastRockY===y)return siteCount
+ lastRockX=x;lastRockY=y
+ const edge=Math.max(Math.abs(x),Math.abs(y))
+ const mouth=Math.max(Math.min(Math.abs(x+98304),Math.abs(x+131072)),Math.abs(y-2112)-2112)
+ const mixIn=smooth(10500,16500,edge)*smooth(900,3300,mouth)
+ let n=0
+ if(mixIn>0){
+  const q=(y-2368)/3584,p=(x-3072)/4096-.5*q
+  const i=Math.floor(p),j=Math.floor(q),s=+(p-i+q-j>1)
+  let sum=0
+  for(let k=0;k<3;k++){
+   const a=i+(k===0?s:+(k===1)),b=j+(k===0?s:+(k===2))
+   const u=x-(3072+a*4096+b*2048),v=y-(2368+b*3584)
+   const t=.75-(u*u+v*v)/16777216
+   if(t<=0)continue
+   let h=Math.imul(a-322,0x63641363)+Math.imul(b-50,0x9e3779b1)
+   h=Math.imul(h^h>>>16,0x7feb352d);h=Math.imul(h^h>>>15,0x846ca68b);h^=h>>>16
+   const r=h>>>22,tan=(h>>24)*(.41421356/128),f=(r&2?-1:1)/(1+tan*tan)
+   const cs=(1-tan*tan)*f,sn=2*tan*f
+   const ca=r&1?-sn:cs,sa=r&1?cs:sn
+   taps[n++]=7168+4*(h&2047)+ca*u-sa*v
+   taps[n++]=1344+4*(h>>>11&2047)+sa*u+ca*v
+   taps[n++]=ca;taps[n++]=t*t;taps[n++]=sa;sum+=t*t
+  }
+  for(let k=3;k<n;k+=5)taps[k]*=mixIn/sum
+ }
+ if(mixIn<1){taps[n++]=x;taps[n++]=y;taps[n++]=1;taps[n++]=1-mixIn;taps[n++]=0}
+ return siteCount=n
+}
+const rotatedSun=[0,0]
+function formLight(x,y,px,sun){
+ if(px>=2700)return 1
+ const n=rockSites(x,y)
+ let shade=0
+ for(let k=0;k<n;k+=5){
+  const cs=taps[k+2],sn=taps[k+4]
+  rotatedSun[0]=cs*sun[0]-sn*sun[1]
+  rotatedSun[1]=sn*sun[0]+cs*sun[1]
+  shade+=taps[k+3]*atlasShade(taps[k],taps[k+1],px,rotatedSun)
+ }
+ return 1+Math.min(.25,Math.max(-.27,shade))*mix(1,.52,smooth(28,360,px))*(1-smooth(320,2700,px))
+}
+
 function shoreCubic(a,b,c,d,f){
  const s=1-f
  return (a*s*s*s+b*(4-6*f*f+3*f*f*f)+c*(4-6*s*s+3*s*s*s)+d*f*f*f)/6
@@ -141,6 +189,17 @@ function coverage(lon,lat){
 // Return elevation in the top byte and material in the low three bytes.
 function terrainField(x,y){
  const region=x>=-6080&&x<10176&&Math.abs(y)<6080
+ if(region)return terrainTexel(x,y,true)
+ const n=rockSites(x,y)
+ if(n===5)return terrainTexel(taps[0],taps[1],false)
+ let r=0,g=0,b=0,z=0
+ for(let k=0;k<n;k+=5){
+  const val=terrainTexel(taps[k],taps[k+1],false),w=taps[k+3]
+  r+=w*(val&255);g+=w*((val>>>8)&255);b+=w*((val>>>16)&255);z+=w*(val>>>24)
+ }
+ return Math.round(r)|(Math.round(g)<<8)|(Math.round(b)<<16)|(Math.round(z)<<24)
+}
+function terrainTexel(x,y,region){
  const field=region?valleys:uplands
  const a=(x+(region?6144:0))/16,b=(y+(region?6144:0))/16
  const i=Math.floor(a),j=Math.floor(b),k=region?i:i&511,l=region?k+1:(k+1)&511

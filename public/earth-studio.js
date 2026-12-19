@@ -2,7 +2,8 @@
 // The inspection camera never becomes a player, ship, save or network pose.
 window.earthStudio=(()=>{
  const panel=document.createElement('dialog'),sites=earthChart.stops.filter(a=>a.length===3)
- for(const [name,lat,lon] of [['Sonoran foothills',33.68,-112.55],['Sahara',23.4,12.6],['Amazon',-3.3,-62.5],['Greenland ice',74,-43],['High Plains',36.1371,-102.3404],['Prairie ridge · L16',34.93717,-96.41830],['Prairie ridge · L14',34.92893,-96.41805]]){
+ for(const [name,lat,lon] of [['Sonoran foothills',33.68,-112.55],['Sahara',23.4,12.6],['Amazon',-3.3,-62.5],['Greenland ice',74,-43],['High Plains',36.1371,-102.3404],['Prairie ridge · L16',34.93717,-96.41830],['Prairie ridge · L14',34.92893,-96.41805],
+   ['New England · L01',44.45504,-72.11389],['New England · L07',44.21633,-71.52497],['New England · L11',44.22699,-71.52584]]){
   sites.push([name,(lon*Math.PI/180-HOME_LON)*R*Math.cos(HOME_LAT),(lat*Math.PI/180-HOME_LAT)*R])
  }
  panel.id='earthStudio';panel.setAttribute('aria-label','Earth Studio')
@@ -45,7 +46,15 @@ window.earthStudio=(()=>{
   else{
    const [,x,y]=sites[Number(v)]
    lat=HOME_LAT+y/R;lon=HOME_LON+x/(R*Math.cos(HOME_LAT))
-   if(sites[Number(v)][0].startsWith('Prairie ridge')){
+   const place=sites[Number(v)][0]
+   if(place.startsWith('New England')){
+    for(const [k,n] of [['pitch',90],['heading',0]]){
+     const el=$('es'+k);el.value=n;el.previousElementSibling.value=n+'°'
+    }
+    $('esair').checked=$('escloud').checked=false;$('essun').checked=true
+    zoom(({L01:503000,L07:51980,L11:8200})[place.slice(-3)])
+   }
+   if(place.startsWith('Prairie ridge')){
     for(const [k,n] of [['pitch',48],['heading',0]]){
      const el=$('es'+k);el.value=n;el.previousElementSibling.value=n+'°'
     }

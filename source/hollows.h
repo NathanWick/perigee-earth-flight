@@ -22,9 +22,11 @@ Mouth mouth(int i,int j){
  for(int a=0;a<14;a++){
   float x=i*16384+fl(11000*(rand1(id+a*21)-.5f)),y=j*16384+fl(4200*rand1(id+a*31+4)-2400);
   if(district::weight(x,y)>0||land(x,y)<.96f||land(x,y+length)<.96f)continue;
-  float z=sample(x,y),rise=countryRock(x,y+95)-countryRock(x,y);
+  // Saved portals are selected by the original survey. The apron,
+  // ceiling and all strata below use the reconstructed physical heights.
+  float z=geology::atlas(x,y),rise=countryRock(x,y+95,true)-countryRock(x,y,true);
   if(z>52||rise<4||district::channel(x,y)<250)continue;
-  float score=mn(50,rise)+mn(25,countryRock(x,y+600)*.14f)-ab(z-18)*.16f;
+  float score=mn(50,rise)+mn(25,countryRock(x,y+600,true)*.14f)-ab(z-18)*.16f;
   if(score<=best)continue;
   bool dry=true;
   for(int t=0;t<=length;t+=176)if(land(x,y+t)<.95f||district::channel(x,y+t)<135){dry=false;break;}

@@ -71,7 +71,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=70':'world.js?v=70')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=72':'world.js?v=72')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  worker.postMessage({coast,islands,forms:alpine.landforms(),rivers:habitat.waterways()},[coast.buffer,islands.buffer])
  worker.onerror=failure
