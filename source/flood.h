@@ -93,6 +93,21 @@ API(floodFocus) void focus(int x,int y){
  ox=x-half;oy=y-half;
  memset(patch,0,sizeof patch);
 }
+// A tin holds 12 L. Deposit into the actual wet cell rather than rounding
+// a hand pour up to an entire cubic metre or scaling a flood footprint.
+constexpr float tin=.012f;
+API(spillTin) int spillTin(int x,int y){
+ if(ab(float(x))>30000000||ab(float(y))>11000000||modified(x,y))return 0;
+ if(!on){on=true;focus(x,y);}
+ int k=id(x,y,true);if(k<0)return 0;
+ height(k);list(k);pool[k].water+=tin;patches[k>>6].stamp=++epoch;wake();
+ return 1;
+}
+API(scoopTin) int scoopTin(int x,int y){
+ int k=id(x,y);
+ if(k<0||pool[k].water<tin)return 0;
+ pool[k].water-=tin;patches[k>>6].stamp=++epoch;wake();return 1;
+}
 float releaseRate(int amount){return amount/(amount<=120?52.f:amount<=700?92.f:132.f);}
 API(pourWater) int pour(int x,int y,int amount){
  if(count>=12||amount<1||amount>3000||ab(float(x))>30000000||ab(float(y))>11000000)return 0;

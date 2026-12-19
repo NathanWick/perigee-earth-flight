@@ -62,12 +62,12 @@ function createRafts(mesh,scope){
   }
   save()
  }
- function plan(x,y,z,dir,beam,seat,flat){
+ function plan(x,y,z,dir,beam,seat,flat,fine=false){
   const [line,depth]=water(x,y,z)
   const wet=depth>.09&&Math.abs(line-z)<4.5
   if(!flat&&!wet&&!seat)return
   let g=seat?.raft
-  if(!seat){
+  if(!seat&&!fine){
    // A little aim tolerance lets a second board catch a drifting edge.
    let best=1.08
    for(const group of groups)for(const t of group.parts){
@@ -92,13 +92,14 @@ function createRafts(mesh,scope){
     if(d<.08)base=Math.max(base,bed+.12)
    }
   }
-  dir&=7
+  dir=(dir%8+8)%8
   const u=Math.cos(dir*Math.PI/8)*beam.len*.5,v=-Math.sin(dir*Math.PI/8)*beam.len*.5
   const mid=g?.z??base
   const meta=Math.round(base*100)*16777216+(36<<16)+((17+dir)<<11)+Math.round(beam.len*100)
   const pose=[x-u,y-v,mid,x+u,y+v,mid,.36,beam.bark,7]
   pose[15]=+!!seat
-  return {edit:[Math.round(100*X),Math.round(100*Y),meta,63],pose,snap:!!seat,board:true,wet:g?.float??wet}
+  const edit=fine||!Number.isInteger(dir)?[Math.round(100*X)*512+Math.round(dir*22.5),Math.round(100*Y)*256+90,Math.round(base*100)*16777216+(36<<16)+(17<<11)+Math.round(beam.len*100),233]:[Math.round(100*X),Math.round(100*Y),meta,63]
+  return {edit,pose,snap:!!seat,board:true,wet:g?.float??wet}
  }
  function deck(x,y,z){
   for(const g of groups){

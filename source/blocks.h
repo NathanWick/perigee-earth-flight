@@ -47,8 +47,9 @@ Column* lookup(int x,int y){
 }
 int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 namespace sanctuary {extern int last;}
+namespace joinery {void reset();}
 API(resetWorld) void resetWorld(){
- runoff::reset();tracks::reset();sanctuary::last=0;
+ runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }
@@ -127,6 +128,7 @@ int embankment(int x,int y,int heading){
 #include "impact.h"
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
+ if(mat==38){if(z!=35&&z!=50)return 0;stored=false;int n=sculpt::brush(x,y,z,mat);if(n)runoff::changed(x,y,3);return n;}
  if(mat==37){stored=false;int n=sculpt::brush(x,y,0,mat);if(n)runoff::changed(x,y,10);return n;}
  if(mat==36){stored=false;return embankment(x,y,z);}
  if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}

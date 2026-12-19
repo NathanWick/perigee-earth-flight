@@ -62,7 +62,7 @@ const fieldcraft=(()=>{
  $('hud').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold click, X or RT. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Press / with the axe for lighter carving strokes. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Trim fallen crowns for kindling. Strip three sections, then aim the axe. The gold line shows the cut and both lengths. Click or RT cuts, pieces up to 2 m go in your pack when you walk close or press F or △. F or △ lifts longer beams, / or LT makes firewood. Aim at water to float a beam or use a raft plank below. Click or RT on a plank to lash another log beside it. Walk onto the deck to ride. On land, / or LT cycles through beam, post and plank. One kindling replaces one campfire log.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold click, X or RT. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Press / with the axe for lighter carving strokes. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Trim fallen crowns for kindling. Strip three sections, then aim the axe. The gold line shows the cut and both lengths. Click or RT cuts, pieces up to 2 m go in your pack when you walk close or press F or △. F or △ lifts longer beams, / or LT makes firewood. Aim at water to float a beam or use a raft plank below. Click or RT on a plank to lash another log beside it. Walk onto the deck to ride. On land, / or LT cycles through beam, post and plank. Press R to pin the preview. Nudge with arrows, turn with [ ], tilt with comma and period. Hold Shift for 1 cm or 1°. Press R again to aim freely. One kindling replaces one campfire log.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  const recipes=[['plank','Raft plank',1],['torches','2 placeable torches',1],['axe','Carved axe',3],['pick','Wooden pickaxe',3],['spade','Wooden shovel',2],['sword','Hardwood sword',3]]
  const farm=new Set(),oreTaken=new Set(),craft=document.createElement('section')
@@ -95,27 +95,17 @@ const fieldcraft=(()=>{
   $('result').textContent=label+' crafted · '+({torches:'Slot 8 · Aim at a wall or floor',axe:'Cuts trees faster',pick:'Use slot 6 at ore',spade:'Deeper scoops · Tap 7 again to change modes',sword:'Stronger strikes'})[key]
   save();stock()
  }
- function useCraft(i,mode='Till'){
+ function useCraft(i,mode='Dig'){
   if(!eligible()||panel)return
   if(i===8){build();return}
-  if(i===6&&(mode==='Dam'||mode==='Raise'))return forge.buildEarth(mode==='Dam')
-  if(i===6&&mode!=='Till')return forge.scoop(mode==='Refill',goods.spade,mode==='Steps')
+  if(i===6)return forge.workShovel(mode,goods.spade)
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
-  const reach=Math.max(1.05,Math.min(2.6,1.57/Math.tan(Math.max(.2,s.tilt||0))))
-  const a=Math.floor(x+u*reach),b=Math.floor(y+v*reach),z=m.footing(a+.5,b+.5,c[21]+1.26),key=point(a,b)
   if(i===5){
    if(!goods.pick)return notify('Craft a wooden pickaxe in your backpack · Z')
    if(!mine){mine={start:s.time,target:vein(x,y,u,v)}}
    return
   }
   if(i===7)return mountTorch(x,y,u,v)
-  if(Math.abs(z-c[21])>1.1||m.ceiling(a+.5,b+.5,z)<z+1.25)return notify('Aim at open ground nearby')
-  if(i===6){
-   if(!goods.spade)return notify('Craft a wooden shovel in your backpack · Z')
-   if(farm.has(key))return notify('Already tilled')
-   if(!m.grassland(a,b))return notify('Till only open, level grass')
-   if(forge.campEdit(a,b,0,56)){sound(130,.18,.07);notify('Soil tilled')}
-  }
  }
  // Store centimetres plus two direction bytes in the existing integer edit
  // journal. Older vertical posts (54) retain their original coordinates.
@@ -240,6 +230,16 @@ const fieldcraft=(()=>{
  const measure=cm=>(cm/100).toFixed(2)+' m'
  const tau=2*Math.PI,barks=[0x70432a,0x693c25,0xcac6aa,0x755137]
  const whole=()=>typeof trials!=='undefined'&&trials.timber
+ // Reserved outside the two signed words of a player timber address.
+ const settlement=-2200000000
+ let fine=null
+ function stockPiece(index){
+  const ptr=m.stockData?.(index)
+  if(!ptr)return
+  const p=new Float32Array(m.memory.buffer,ptr,10),pose=Array.from(p.subarray(0,9))
+  const ids=[settlement,index],cm=Math.round(100*Math.hypot(p[3]-p[0],p[4]-p[1],p[5]-p[2]))
+  return {key:timberId(ids),ids,pose,cm,r:p[6],bark:p[7],profile:p[9],stage:3,placed:true,stock:true}
+ }
  let stems,dirty=false,vertical=false,preview=null,focus=null
  const axeOut=()=>typeof trail==='undefined'||trail.axe
  const carrying=()=>goods.beam?.world===scope()?goods.beam:null
@@ -288,16 +288,32 @@ const fieldcraft=(()=>{
   }
   if(op===232){
    const key=timberId([x,y])
+   if(x===settlement){
+    const part=stockPiece(y)
+    if(!part||z>=part.cm||z< -1||!m.unfastenStock(y))return
+    beams.set(key,part)
+   }
    const t=beams.get(key)||Array.from(fallen.values()).find(a=>timberId(a.ids)===key)
    if(!t||t.stage!==3||z>=t.cm||z< -1||z<=0&&!t.placed)return
    const p=t.placed?t.pose:trunkPose(t)
    t.stage=4
-   if(t.board)rafts.remove(t)
+   if(t.board)rafts?.remove(t)
    if(z>0){
     const cut=p.slice(0,3).map((val,i)=>val+(p[i+3]-val)*z/t.cm)
     member(address(token),[...p.slice(0,3),...cut,t.r,t.bark,4],z,true)
     member(address(token,1),[...cut,...p.slice(3,6),t.r,t.bark,4],t.cm-z,true)
    }
+   return
+  }
+  if(op===233){
+   const a=Math.floor(x/512),b=Math.floor(y/256),heading=x-512*a,tilt=y-256*b-90
+   const base=Math.floor(z/16777216),meta=z-base*16777216,cm=meta%2048,r=((meta>>16)&63)/100
+   const board=((meta>>11)&31)===17
+   if(!cm||r<.05||heading>359||Math.abs(tilt)>90||board&&tilt)return
+   const len=cm*.01,dir=heading/22.5,angle=tilt*tau/360,ids=address(token)
+   const [u,v]=axis(dir,len*Math.cos(angle)),w=len*Math.sin(angle)
+   member(ids,[a/100-u,b/100-v,base/100,a/100+u,b/100+v,base/100+w,r,barks[meta>>>22],board?6:4],cm)
+   if(board)rafts?.add(beams.get(timberId(ids)),dir)
    return
   }
   const base=Math.floor(z/16777216),meta=z-base*16777216
@@ -316,7 +332,7 @@ const fieldcraft=(()=>{
    notify('+1 kindling · '+(stage===3?'Stem cleared · Aim to cut':(3-stage)+' branch groups left'))
   }else if(stage===5){
    goods.beam={len:t.cm/100,r:t.r,bark:t.bark,board:!!t.board,world:scope()}
-   vertical=false;notify('Carrying '+(t.cm/100).toFixed(2)+' m timber · Aim to place')
+   fine=null;vertical=false;notify('Carrying '+(t.cm/100).toFixed(2)+' m timber · Aim to place')
   }else{
    const [a,b,z,u,v]=t.placed?t.pose:trunkPose(t),n=t.placed?Math.floor((t.cm+(goods.offcuts||0))/300):Math.max(2,Math.floor(t.h/3))
    if(t.placed)goods.offcuts=(t.cm+(goods.offcuts||0))%300
@@ -362,12 +378,12 @@ const fieldcraft=(()=>{
   return {X,Y,d,f,score:enter+Math.max(0,gap-p[6])*22}
  }
  function planBeam(x,y,b){
-  let dir=vertical?16:Math.round(s.yaw*16/tau)&15
+  let dir=vertical?16:fine?fine.yaw/22.5:Math.round(s.yaw*16/tau)&15
   const d=Math.max(s.swim?.9:1.45,Math.min(s.swim?2.85:5.2,(s.swim?.46:1.68)/Math.tan(Math.max(.12,s.tilt||0))))
-  let X=Math.round((x+Math.sin(s.yaw)*d)*4)/4,Y=Math.round((y+Math.cos(s.yaw)*d)*4)/4
+  let X=fine?fine.x:Math.round((x+Math.sin(s.yaw)*d)*100)/100,Y=fine?fine.y:Math.round((y+Math.cos(s.yaw)*d)*100)/100
   let seat=null,support=null,best=Infinity
   const aimX=X,aimY=Y
-  for(const t of beams.values()){
+  if(!fine)for(const t of beams.values()){
    const p=t.pose
    if(t.stage!==3||Math.abs(x-p[0])>27||Math.abs(y-p[1])>27)continue
    const hit=sight(p,x,y,5.4,.19)
@@ -381,37 +397,67 @@ const fieldcraft=(()=>{
    const f=(align||horizontal<.01) ? .5 : Math.min(1,Math.round(hit.f*horizontal*4)/Math.max(1,Math.round(horizontal*4)))
    X=p[0]+(p[3]-p[0])*f;Y=p[1]+(p[4]-p[1])*f
   }
-  if(!vertical&&rafts&&(support?.board||!support||b.board)){
-   const plan=rafts.plan(aimX,aimY,s.feet??c[21],dir,b,support?.board?support:null,b.board)
+  if(!vertical&&rafts&&(!fine||!fine.tilt)&&(support?.board||!support||b.board)){
+   const plan=rafts.plan(aimX,aimY,s.feet??c[21],dir,b,support?.board?support:null,b.board,!!fine)
    if(plan)return plan
   }
   X=Math.round(X*100)/100;Y=Math.round(Y*100)/100
-  const [u,v]=axis(dir,b.len)
+  const pitch=vertical?Math.PI/2:fine&&!b.board?fine.tilt*tau/360:0
+  const rise=b.len*Math.sin(pitch)
+  const [u,v]=axis(dir,b.len*Math.cos(pitch))
   let z=-1e8
   const n=vertical?1:Math.ceil(b.len/.14)
   for(let i=0;i<=n;i++){
    const a=X+u*(2*i/n-1),q=Y+v*(2*i/n-1)
-   z=Math.max(z,m.elevation(a,q))
+   const under=(s.feet??c[21])
+   const foot=m.footing?.(a,q,under+2.05)??m.elevation(a,q)
+   z=Math.max(z,foot-rise*i/n)
    for(const t of beams.values()){
     const p=t.pose
     if(t.stage!==3||Math.abs(a-p[0])>22||Math.abs(q-p[1])>22)continue
     const [j,k]=nearestOn(p,a,q)
     if(Math.hypot(j-a,k-q)<p[6]+b.r){
      const cap=Math.hypot(p[0]-p[3],p[1]-p[4])<.01?0:p[6]
-     z=Math.max(z,Math.max(p[5],p[2])+cap)
+     const f=nearestOn(p,a,q)[2]
+     z=Math.max(z,(cap?p[2]+(p[5]-p[2])*f:Math.max(p[5],p[2]))+cap-rise*i/n)
     }
    }
   }
   z=Math.round((z+(vertical?0:b.r))*100)/100
   const data=Math.round(z*100)*16777216+(Math.max(0,barks.indexOf(b.bark))<<22)+(Math.round(b.r*100)<<16)+(dir<<11)+Math.round(b.len*100)
-  const pose=[X-u,Y-v,z,X+u,Y+v,z+(vertical?b.len:0),b.r,b.bark,5]
+  const pose=[X-u,Y-v,z,X+u,Y+v,z+rise,b.r,b.bark,5]
   pose[15]=+!!seat
-  return {edit:[Math.round(X*100),Math.round(Y*100),data,63],pose,snap:!!seat}
+  const edit=fine&&!vertical?[Math.round(X*100)*512+fine.yaw,Math.round(Y*100)*256+90+fine.tilt,
+   Math.round(z*100)*16777216+(Math.max(0,barks.indexOf(b.bark))<<22)+(Math.round(b.r*100)<<16)+Math.round(b.len*100),233]:
+   [Math.round(X*100),Math.round(Y*100),data,63]
+  return {edit,pose,snap:!!seat}
+ }
+ // Pin the ghost in world space to keep small movements independent of
+ // mouse sensitivity. Ground contact is recomputed for every nudge.
+ function adjust(k,small=false){
+  if(!carrying()||!axeOut()||!eligible()||panel||paused)return false
+  if(k==='KeyR'&&fine){fine=null;preview=null;return true}
+  if(!['KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','BracketLeft','BracketRight','Comma','Period'].includes(k))return false
+  const [x,y]=alpine.local(s)
+  if(!fine){
+   const p=planBeam(x,y,carrying()).pose
+   const yaw=vertical?s.yaw:Math.atan2(p[1]-p[4],p[3]-p[0])
+   fine={x:(p[0]+p[3])/2,y:(p[1]+p[4])/2,yaw:(Math.round(yaw*360/tau)%360+360)%360,tilt:0}
+  }
+  const n=small?1:5
+  const side=(k==='ArrowRight')-(k==='ArrowLeft'),along=(k==='ArrowUp')-(k==='ArrowDown')
+  const u=Math.sin(s.yaw),v=Math.cos(s.yaw)
+  const X=Math.round(fine.x*100+n*(u*along+v*side))/100,Y=Math.round(fine.y*100+n*(v*along-u*side))/100
+  if(Math.hypot(X-x,Y-y)<6){fine.x=X;fine.y=Y}
+  fine.yaw=(fine.yaw+n*((k==='BracketRight')-(k==='BracketLeft'))+360)%360
+  if(!vertical&&!carrying().board)fine.tilt=Math.min(85,Math.max(-85,fine.tilt+n*((k==='Period')-(k==='Comma'))))
+  preview=null;return true
  }
  function beamKey(k){
   if(!eligible()||!axeOut()||panel||paused)return false
   if(carrying()){
    if(k==='Slash'){
+    if(fine)fine.tilt=0
     const item=carrying()
     if(item.board){item.board=false;vertical=false}
     else if(vertical){vertical=false;item.board=true}
@@ -419,9 +465,11 @@ const fieldcraft=(()=>{
     preview=null;save();return true
    }
    if(k!=='KeyF'&&k!=='KeyX')return false
-   const next=planBeam(...alpine.local(s),carrying())
+   const [x,y]=alpine.local(s)
+   if(fine&&Math.hypot(fine.x-x,fine.y-y)>6){notify('Out of reach · R to release aim');return true}
+   const next=planBeam(x,y,carrying())
    if(forge.campEdit(...next.edit)){
-    delete goods.beam;preview=null;save()
+    delete goods.beam;fine=null;preview=null;save()
     notify(next.board?(next.snap?'Plank lashed · Walk onto the deck':'Plank set · Aim and click with a log to widen it'):vertical?'Timber post set':'Beam placed')
    }
    return true
@@ -525,6 +573,14 @@ const fieldcraft=(()=>{
     tree={wood:t,key:'log'+t.key,x:a,y:j,d,f:1,stage:t.stage,hits:t.stage,need:3}
    }
   }
+  if(use&&!b&&m.stockNearby&&n<256){
+   const list=new Int32Array(m.memory.buffer,m.stockNearby(x,y,c[21]+(s.jump||0)+1.72),384)
+   for(let j=1;j<=list[0];j++){
+    const t=stockPiece(list[j])
+    if(t)measureStem(t,t.pose)
+   }
+   if(focus?.stock){selected=n;const guide=focus.pose.slice();guide[8]=8;draw(guide)}
+  }
   if(selected>=0){
    if(swing?.tree?.wood===focus)tree.cm=swing.tree.cm
    stems[16*selected+14]=tree.cm/focus.cm
@@ -532,9 +588,10 @@ const fieldcraft=(()=>{
   m.stemSize(n,+dirty);dirty=false
  }
  function woodHint(){
-  if(preview?.board)return (preview.snap?'Lash beside raft':preview.wet?'Float plank':'Lay plank')+(pad.using?' · RT':' · Click')
+  if(preview&&fine)return (pad.using?'D-pad move · LB/RB turn · R3 release':'Arrows move · [ ] turn · , . tilt · Shift fine · R release')+' · '+fine.yaw+'° / '+fine.tilt+'°'
+  if(preview?.board)return (preview.snap?'Lash beside raft':preview.wet?'Float plank':'Lay plank')+(pad.using?' · R3 adjust · RT':' · R adjust · Click')
   if(focus?.board)return focus.raft.parts.size+' plank deck · '+(pad.using?'RT':'Click')+' add log · '+(pad.using?'△':'F')+' lift'
-  if(preview)return (preview.snap?'Snap · ':'')+measure(Math.round(carrying().len*100))+(vertical?' post':' beam')+' · '+(pad.using?'LT rotate · RT place':'/ rotate · Click to place')
+  if(preview)return (preview.snap?'Snap · ':'')+measure(Math.round(carrying().len*100))+(vertical?' post':' beam')+' · '+(pad.using?'LT shape · R3 adjust · RT place':'/ shape · R adjust · Click to place')
   if(focus?.stage===3&&tree?.wood){
    if(focus.loose)return measure(focus.cm)+' log · '+(pad.using?'△':'F')+' pick up · Walk within 1.2 m'
    const label=tree.cm?measure(tree.cm)+' + '+measure(focus.cm-tree.cm)+(pad.using?' · RT cut':' · Click to cut'):measure(focus.cm)
@@ -628,7 +685,7 @@ const fieldcraft=(()=>{
  }
  function replay([token,x,y,z,op]){
   const k=point(x,y)
-  if(op>=61&&op<=63||op===232)return replayWood(x,y,z,op,token)
+  if(op>=61&&op<=63||op===232||op===233)return replayWood(x,y,z,op,token)
   if(op===50){
    m.fell(x,y);if(z>0)m.setCut(x,y,z*.01);scars.delete(k)
    if(action?.key===k&&action.mode===1)action=null
@@ -644,7 +701,7 @@ const fieldcraft=(()=>{
  }
  function travel(id){
   for(const [key,move] of motions)if(move.local)motions.delete(key)
-  landing.clear();focus=preview=null;mine=debris=null;for(const d of drops){delete d.pull;delete d.bounce;delete d.tree}
+  landing.clear();fine=null;focus=preview=null;mine=debris=null;for(const d of drops){delete d.pull;delete d.bounce;delete d.tree}
   releaseAxe();near=spot=action=swing=tree=null;if(id!==undefined){scars.clear();m?.clearNotches()}
   if(pack.open)close()
  }
@@ -685,7 +742,7 @@ const fieldcraft=(()=>{
     if(audio)trailSound('swing')
     return true
    }
-   if(!action)notify('Axe · Aim at a pine or woodland trunk within 3.2 m · G for built blocks')
+   if(!action)notify('Axe · Aim at a pine or woodland trunk within 3.2 m · F to lift timber')
    return false
   }
   if(tree.f<.55){notify('Turn '+turnHint()+' toward the trunk');return false}
@@ -989,5 +1046,5 @@ const fieldcraft=(()=>{
    if(e.code==='KeyT'||e.code==='KeyV')key(e.code)
   }
  },true)
- return {flush(){if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,rewardWood,restoreCuts,stumpLog,goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
+ return {adjust,get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,rewardWood,restoreCuts,stumpLog,goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
 })()

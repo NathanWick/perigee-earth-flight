@@ -217,3 +217,42 @@ frame(.02);draw();assert.equal(stem()[8],7)
 assert(cut());frame(.02);draw();assert.equal(stem()[8],6)
 console.log('Floating timber, lashing, boarding, drift, reload, obstacle and dismount passed')
 }
+// Both authored sites expose structural stock to the very same hand-tool
+// interactions, centi­metre journal and cut replay as a felled tree.
+wasm.resetWorld();restore(new Map())
+assert(wasm.stockCount()>1000)
+function piece(i){
+ const ptr=wasm.stockData(i)
+ return ptr&&Array.from(new Float32Array(wasm.memory.buffer,ptr,10))
+}
+function findStock(zoo){
+ for(let i=0;i<wasm.stockCount();i++){
+  const p=piece(i)
+  if(!p||p[0]>200!==zoo||p[9]!==1||p[5]-p[2]<3||p[2]<(zoo?9:0))continue
+  if(!zoo&&Math.abs(p[0])>38)continue
+  const v=Math.min(.5,1.65/(p[5]-p[2]))
+  aim(p,v,2.1)
+  if(game.kit.target?.wood?.stock&&game.kit.target.wood.ids[1]===i)return i
+ }
+ assert.fail('Aim must find a removable '+(zoo?'zoo':'town')+' upright')
+}
+const house=findStock(false)
+assert(game.kit.beamKey('KeyF'));assert(game.kit.goods.beam)
+assert(!piece(house))
+game.at(0,0);game.s.tilt=.62;frame(.02)
+assert(game.kit.adjust('KeyR'));assert(game.kit.adjust('ArrowRight',true))
+assert(game.kit.adjust('BracketRight',true));assert(game.kit.adjust('Period',true))
+frame(.04)
+const pinned=stem()
+assert(game.kit.beamKey('KeyF'));assert(!game.kit.goods.beam)
+const all=JSON.parse(data.get('pg10:solo'))
+assert.equal(all.at(-1)[4],233)
+wasm.resetWorld();restore(new Map(data));game.at(0,0);frame(.03);draw()
+assert(!piece(house))
+for(let k=0;k<6;k++)assert(Math.abs(pinned[k]-stem()[k])<.006,[k,pinned,stem()])
+const pen=findStock(true)
+const len=size(piece(pen))
+const atCut=swing()
+assert(atCut>0&&atCut<len);assert(!piece(pen))
+wasm.resetWorld();restore(new Map(data));assert(!piece(pen))
+console.log('Lifted town post, nudged by 1 cm, turned and tilted by 1°, crosscut zoo post, reloaded both sites')

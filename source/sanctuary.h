@@ -46,7 +46,7 @@ void house(int i){
    tile(x+side*4-1,y+s*5,10,3,1,piece(Oak,2));
   }
  }
- // Make both bridge decks from editable blocks, each span exactly once.
+ // Build both timber bridge decks, each span exactly once.
  if(i%7!=6)for(int z=9;z<=14;z+=5)tile(x+8,y-1,z,5,3,z==9?Stone:Oak);
  if(i<49)for(int z=9;z<=14;z+=5)tile(x-1,y+8,z,3,5,z==9?Stone:Oak);
  if(i<7){
@@ -64,7 +64,7 @@ API(seedPark) void seedPark(){
  // Access road under the front flight of steps.
  tile(219,-85,9,123,3,Stone);
  for(int s=-1;s<=1;s+=2)lamp(280+5*s,-84,10,7);
- last=used;
+ last=used;joinery::assemble(first[0],last);
  ++revision;stored=false;
 }
 }

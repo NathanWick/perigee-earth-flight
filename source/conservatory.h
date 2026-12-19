@@ -51,7 +51,7 @@ void galleries(){
   if(d>1800)continue;
   space(p,0,1,d);
   V trim=i%7==2||i%7==4?rgb(0xa6412a):i%7==3?jade:rgb(0x248994);
-  if(d>=62)shell(i,p,d,trim);
+  if(d>=62)shell(i,p,d,rgb(0x875232));
   if(d<62&&!solidAt(x,y,14))continue;
   float high=i==3?24:21.7f;
   V ridge=p+V{0,0,high};

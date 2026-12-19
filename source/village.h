@@ -1,5 +1,4 @@
-// The settlement is an initial set of craftable blocks. User operations run
-// after this blueprint, so a wall can be mined or replaced just like any build.
+// Authored floor plan. Compile into addressable posts, beams and boards.
 namespace lodge {
 enum {Air=0,Turf=1,Stone,Oak,Brick,Copper,Lime=9,Slate,Light,Hedge,Pane,Pool};
 void set(int x,int y,int z,int m){change(x,y,z,m);}
@@ -306,4 +305,4 @@ void town(){
  post(0,y,19,2,Light);
 }
 }
-API(seedVillage) void seedVillage(){lodge::town();}
+API(seedVillage) void seedVillage(){if(joinery::townEnd)return;int begin=used;lodge::town();joinery::assemble(begin,used);joinery::townEnd=joinery::total;}

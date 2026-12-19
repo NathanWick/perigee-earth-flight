@@ -264,6 +264,13 @@ void drawStems(){
   int stage=int(p[8]);
   if(stage>=5&&shadowPass)continue;
   if(d>210||len<.005f||(!shadowPass&&!visible((a+b)*.5f,len*.72f+2)))continue;
+  if(stage==8){
+   if(p[14]>0&&p[14]<1){
+    V c=mix(a,b,p[14]),v=norm(b-a)*.026f;
+    space(a,0,1,d);rod(c-v,c+v,r+.024f,r+.024f,rgb(0xffcf52),16);
+   }
+   continue;
+  }
   if(stage==6||stage==7){space(a,0,1,d);deckPlank(a,b,stage==7,p[15]>.5f);continue;}
   if(stage<3&&d<96){
    float x=p[9],y=p[10],z=shadowPass?terrainZ(x,y):groundAt(x,y);
@@ -578,10 +585,18 @@ void hands(){
  }else if(params[248]==3){
   float dip=sm(0,.48f,params[249])*(1-sm(.48f,1,params[249]));
   V p=at(.52f-.29f*dip,-.61f+bob+.19f*dip,.55f+.23f*dip),cap=norm(up+front*(.19f+1.22f*dip));
-  oval(p,{.098f,.076f,.123f},rgb(params[250]?0x45cedf:0x889cab),9);
-  rod(p+cap*.056f,p+cap*.127f,.065f,.034f,rgb(0x436477),10);
-  rod(p+cap*.117f,p+cap*.137f,.045f,.045f,rgb(0xd5ab63),10);
-  rod(p+cap*.137f,p+cap*.162f,.031f,.034f,rgb(0xbb833c),8);
+  V bottom=p-cap*.103f,rim=p+cap*.115f,side=norm(cross(cap,right));
+  rod(bottom,rim,.084f,.106f,rgb(0x7794a4),18);
+  rod(rim-cap*.01f,rim+cap*.005f,.111f,.111f,rgb(0xffd398),18);
+  rod(bottom,bottom+cap*.012f,.089f,.089f,rgb(0x324459),18);
+  rod(rim,rim-cap*.06f,.103f,.092f,rgb(0x2d4253),16);
+  rod(rim-cap*(params[250]?.012f:.06f),rim-cap*(params[250]?.013f:.061f),.101f,0,rgb(params[250]?0x41d5ef:0x172b38),18);
+  V point=p-side*.09f;
+  for(int i=1;i<=10;i++){
+   float t=.314159f*i;
+   V next=p-side*(.09f*cos1(t))+cap*(.17f*sin1(t));
+   rod(point,next,.006f,.006f,rgb(0xddac6b),5);point=next;
+  }
   glove(p-up*.062f,at(.76f,-1.42f,.39f));
  }else if(params[182]){
   V g,u,d,cuff;

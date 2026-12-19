@@ -3,7 +3,7 @@
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
+ const pages={changesPage:'What’s new',worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
  const distance=$('renderDistance')
  if(distance&&typeof earthBoot!=='undefined'){
   const saved=Number.parseInt((()=>{try{return (globalThis.worldVault||localStorage).getItem('perigee.renderDistance')}catch{}})(),10)

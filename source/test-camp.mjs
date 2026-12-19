@@ -178,12 +178,14 @@ const anchors=new Float32Array(wasm.memory.buffer,wasm.torchBuffer(),193)
 assert.equal(anchors[0],1)
 assert(Math.abs(anchors[3]-wasm.footing(anchors[1],anchors[2],1.2))<.015)
 assert(anchors[6]>.82)
-for(let x=64;x<280;x+=2){
- if(!wasm.grassland(x,2))continue
- game.at(x+.3,0);game.kit.useCraft(6)
- if(game.notice==='Soil tilled')break
-}
-assert.equal(game.notice,'Soil tilled')
+// The three-mode shovel can also build above the original ground plane.
+game.at(0,0)
+const originalSoil=wasm.terrainLevel(0,3)
+game.kit.useCraft(6,'Fill')
+assert(wasm.terrainLevel(0,3)>originalSoil)
+game.kit.useCraft(6,'Level')
+assert(Math.abs(wasm.terrainLevel(0,3)-wasm.terrainLevel(0,0))<.01)
+game.forge.undo();game.forge.undo()
 game.at(-3516,0);draw()
 assert(wasm.oreCount()>0)
 const veins=new DataView(wasm.memory.buffer,wasm.oreList(),4096)
@@ -221,7 +223,7 @@ game.at(0,0)
 dig()
 assert.equal(wasm.terrainLevel(0,3),-.5)
 for(let i=0;i<80;i++)game.step()
-game.kit.useCraft(6,'Refill')
+game.kit.useCraft(6,'Fill')
 assert.equal(wasm.terrainLevel(0,3),0)
 console.log('Underfoot scoop, gravity, save reload, undo, aimed scoop and refill passed')
 // Follow actual controls and 120 Hz gravity through previously sampled rock.
@@ -284,8 +286,7 @@ game.frame()
 assert(c[1]<76.6,'can back out alongside a curved wall')
 console.log('Fall, deep continuation, lateral excavation, replay and wall clearance passed')
 
-// Dig a real shaft, raise the gaze for the first tread, then select
-// Steps and walk each cut with the regular walking integrator.
+// Dig a real shaft and aim up to cut stairs without leaving Dig.
 reload()
 game.at(0,0)
 game.s.tilt=1.25
@@ -298,8 +299,8 @@ assert(bottom===-5)
 console.log('Stairwell bottom',bottom)
 let climbed=0
 for(let n=0;n<12;n++){
- game.s.tilt=n===0?-.26:.12
- game.kit.useCraft(6,n===0?'Dig':'Steps')
+ game.s.tilt=-.26
+ game.kit.useCraft(6,'Dig')
  assert.match(game.notice,/Step cut/)
  for(let j=0;j<104;j++)game.step({forward:1})
  game.frame()

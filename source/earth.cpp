@@ -249,6 +249,7 @@ API(diveLevel) float diveLevel(float x,float y,float k,float phase){
  // Separate cruising depths, always clear of the seabed.
  return -mn(depth*.72f,.68f+k*.64f+depth*(.28f+.13f*sin1(phase*.52f)));
 }
+#include "joinery.h"
 #include "village.h"
 #include "sanctuary.h"
 constexpr int CAP=1000000,PIX=1600*1000;
@@ -784,6 +785,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size){
 #include "christmas.h"
 #include "storms.h"
 #include "seismic.h"
+#include "timber-town.h"
 #include "rooms.h"
 #include "keeps.h"
 #include "conservatory.h"

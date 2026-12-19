@@ -1,6 +1,6 @@
 // Personal expedition progress is independent of the shared building journal.
 const trail=(()=>{
- const store='perigee.rangers.1',gear=['Axe','Sword','Flask','Torch','Longshot','Pickaxe','Shovel','Place torch','Campfire','Flight pack'],parts=['Helm','Vest','Boots']
+ const store='perigee.rangers.1',gear=['Axe','Sword','Water tin','Torch','Longshot','Pickaxe','Shovel','Place torch','Campfire','Flight pack'],parts=['Helm','Vest','Boots']
  const rangers=['Mira','Rowan','Ivo']
  // Coordinates of the original residents on Pinecrest Green. All three
  // exist whether or not a quest has been read. IDs stay stable across saves.
@@ -11,7 +11,7 @@ const trail=(()=>{
  // Goal numbers also identify the exact objective in the shared event log.
  // The first three retain the original save format and reward counters.
  const goals=[
-  {job:0,title:'Water for the camp',action:'Fill flask',request:'The cooking pot is empty. Bring back fresh water from a river or the desert oasis. Leave the salt water in the lagoon.'},
+  {job:0,title:'Water for the camp',action:'Fill water tin',request:'The cooking pot is empty. Bring back fresh water from a river or the desert oasis. Leave the salt water in the lagoon.'},
   {job:1,title:'A hunter’s trail',type:0,action:'Hunt red deer',request:'The camp needs venison. Follow a wild red deer and take it with your sword or Longshot. Leave the tame ones alone.'},
   {job:2,title:'Above Pinecrest',site:0,action:'Survey the summit',request:'We need the height of the ridge north of the manor. Get your boots on the North summit and take a reading.'},
   {job:1,title:'Along the shallows',type:17,action:'Watch a flamingo',request:'I’m keeping a count of the birds at Rosewater Delta. Get a clear look at a wild flamingo without hurting it.'},
@@ -19,7 +19,7 @@ const trail=(()=>{
   {job:1,title:'At the treeline',type:1,action:'Watch an elk',request:'I’ve seen elk come down from the woods. See if you can spot one of the wild ones from the trail.'},
   {job:2,title:'Above the bend',site:1,action:'Survey the overlook',request:'The river cuts deep into Ember Canyon. Take a reading from the sandstone overlook on the east bank.'},
   {job:2,title:'The ice line',site:4,action:'Survey the gorge',request:'We need another reading above the ice at Frostcut Gorge. Stand at the trailhead on the rim.'},
-  {job:0,title:'Oasis water',basin:7,action:'Sample the oasis',request:'The trail crew needs a water sample from the oasis at Mirage Springs. Fill your flask there.'}
+  {job:0,title:'Oasis water',basin:7,action:'Sample the oasis',request:'The trail crew needs a water sample from the oasis at Mirage Springs. Fill your water tin there.'}
  ]
  const where=i=>i===-1?'Underground spring':reserves[i][0]
  const surveySite=i=>i?{name:where(i),x:reserves[i][2],y:reserves[i][3],radius:12}:northSummit
@@ -28,7 +28,7 @@ const trail=(()=>{
  const state={hand:-1,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
  try{Object.assign(state,JSON.parse((globalThis.worldVault||localStorage).getItem(store)||'{}'))}catch{}
  const save=()=>{try{(globalThis.worldVault||localStorage).setItem(store,JSON.stringify(state))}catch{notify('Expedition progress could not be saved')}}
- // Keep rewards, full flasks, equipment, crowns and ready turn-ins.
+ // Keep rewards, full water tins, equipment, crowns and ready turn-ins.
  // A retired trail camp now routes to that ranger's permanent home.
  if(state.quest){
   const q=state.quest,home=residents[q.job]
@@ -307,9 +307,9 @@ const trail=(()=>{
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
- const spadeModes=['Dig','Raise','Dam','Refill','Till','Steps']
- let spade=0,stroke=null,engrave=false,readAt=-1
- const aerial=()=>enabled()&&state.hand===6&&[0,1,3].includes(spade)&&forge.aerial?.()
+ const spadeModes=['Dig','Fill','Level']
+ let spade=[0,1,2].includes(state.shovel)?state.shovel:0,stroke=null,engrave=false,readAt=-1
+ const aerial=()=>enabled()&&state.hand===6&&forge.aerial?.()
  let holding=null,lastWide=false
  function shovelHint(line=''){
   const hint=spadeModes[spade]+'  ·  '+(aerial()?(typeof pad!=='undefined'&&pad.using?'Hold RT':'Hold click')+'  ·  20 m wide · 120 m reach':typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode')
@@ -340,13 +340,14 @@ const trail=(()=>{
  }
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
-  use.textContent=[engrave?'Carve':'Chop','Swing','Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]||'Equip'
+  use.textContent=[engrave?'Carve':'Chop','Swing',state.full?'Pour':'Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]||'Equip'
   if(state.hand===6){readAt=-1;shovelHint()}
+  else if(state.hand===2)tray.setAttribute('data-spade',state.full?'Water tin · 12 L · X or RT to pour':'Water tin · Empty · X or RT near water')
   else if(!state.hand&&engrave)tray.setAttribute('data-spade','Carve  ·  / or LT to chop')
   else tray.removeAttribute?.('data-spade')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
-  story.textContent=(state.crowns?.length?'Giant crowns · '+state.crowns.length+' · '+state.crowns.at(-1).name+'\n':'')+'Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full flask':'Empty flask')+'\n'+(q?goals[q.goal].title+' · '+rangers[q.job]+'\n'+(q.change?q.change+'\n':'')+directions(q):'Talk to Mira, Rowan or Ivo on Pinecrest Green.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
+  story.textContent=(state.crowns?.length?'Giant crowns · '+state.crowns.length+' · '+state.crowns.at(-1).name+'\n':'')+'Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full water tin':'Empty water tin')+'\n'+(q?goals[q.goal].title+' · '+rangers[q.job]+'\n'+(q.change?q.change+'\n':'')+directions(q):'Talk to Mira, Rowan or Ivo on Pinecrest Green.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
   hp.textContent=state.hp+' HP  ·  '+protection()+'% armor'
  }
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
@@ -360,7 +361,7 @@ const trail=(()=>{
   if(i===6)spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%spadeModes.length:0
   if(i!==0)engrave=false
   state.hand=i
-  if(i===6)notify(['Dig · Look down for a shaft, up for steps','Raise · Add earth wherever you aim','Dam · Face across the water to lay a 12 × 2 m stone wall','Refill · Restore excavated earth','Till grass · Requires a wooden shovel','Steps · Face a wall, cut a step and walk up'][spade])
+  if(i===6){state.shovel=spade;notify(['Dig · Look down for a shaft, up for steps','Fill · Add soil or backfill a hole','Level · Match the ground beneath your feet'][spade])}
   else if(!i)notify('Axe · Hold click, X or RT to chop · / or LT to carve')
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i!==4)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
@@ -418,6 +419,18 @@ const trail=(()=>{
   }
   return area
  }
+ function gatherWater(x,y){
+  const area=atWater(x,y)
+  if(area)return area
+  const floor=s.feet??c[21],below=m.ceiling(x,y,floor)<9999
+  for(let k=0;k<10;k++){
+   const u=x+Math.sin(s.yaw)*k*.23,v=y+Math.cos(s.yaw)*k*.23
+   const z=m.footing(u,v,floor+1.1)
+   if(m.modified(Math.floor(u),Math.floor(v))||Math.abs(z-floor)>1.4||m.ceiling(u,v,z)<floor+.9)break
+   if(below?m.scoopTinBelow(Math.floor(u),Math.floor(v),z+.05):m.scoopTin(Math.round(u),Math.round(v)))return -1
+  }
+  return 0
+ }
  function atWater(x,y){
   if(s.climb||s.falling||s.jump>.1)return 0
   const here=reachable(x,y,x,y)
@@ -446,7 +459,7 @@ const trail=(()=>{
    const o=water(x,y,g.basin)
    if(!o)return null
    const near=s.walk&&distance(o,x,y)<6
-   return {...o,name:near?(atWater(x,y)===o.area?'Fill flask · 3 + X':'Approach the water'):where(o.area)+' · Water'}
+   return {...o,name:near?(atWater(x,y)===o.area?'Fill water tin · 3 + X':'Approach the water'):where(o.area)+' · Water'}
   }
   if(g.job===2)return surveySite(g.site)
   // Prefer a real individual from the live simulation. Keep tracking that
@@ -470,7 +483,7 @@ const trail=(()=>{
  function directions(q){
   const g=goals[q.goal]
   if(q.ready)return (q.note?q.note+'\n':'')+'Report to '+rangers[q.job]+' on Pinecrest Green.'
-  if(g.job===0)return (g.basin?where(g.basin):'Fresh water')+' · Stand at the bank, select the flask with 3 and press X.'
+  if(g.job===0)return (g.basin?where(g.basin):'Fresh water')+' · Stand at the bank, select the water tin with 3 and press X.'
   if(g.job===2)return surveySite(g.site).name+' · Stand on the ground inside the survey area and press F.'
   if(observed(g))return 'Face a wild '+species[g.type].toLowerCase()+' within 15 m for two seconds. Keep it in sight.'
   return 'Hunt a wild red deer with the sword (2) or Longshot (5). Use X or click.'
@@ -515,7 +528,7 @@ const trail=(()=>{
      notify('Quest complete · +3 logs · Full health')
     }else if(!same){
      state.quest={job,goal,x:npc.x,y:npc.y,id:npc.id,ready:supplied}
-     notify(supplied?'Flask ready · Talk to Mira':g.title)
+     notify(supplied?'Tin ready · Talk to Mira':g.title)
     }
     trackReset();save();refresh()
    }
@@ -672,13 +685,20 @@ const trail=(()=>{
    if(clock-swing>.49){swing=clock;struck=false;fieldcraft.swish()}
   }else if(state.hand===2){
    swing=clock;struck=true
-   const area=atWater(...alpine.local(s)),q=state.quest
+   if(state.full){
+    if(waterLab.spill()){
+     state.full=false;state.source=0
+     if(state.quest?.job===0){state.quest.ready=false;delete state.quest.note;trackReset()}
+     save();refresh()
+    }
+    return true
+   }
+   const area=gatherWater(...alpine.local(s)),q=state.quest
    if(!area)notify('Stand at an open freshwater bank or in the shallows')
-   else if(q?.job===0&&!matches(goals[q.goal],area))notify('Mira needs water from Mirage Springs')
    else{
     state.full=true;state.source=area
-    if(q?.job===0&&!q.ready)complete(q.goal,'Water from '+where(area))
-    else{save();refresh();notify('Flask filled · '+where(area))}
+    if(q?.job===0&&!q.ready&&matches(goals[q.goal],area))complete(q.goal,'Water from '+where(area))
+    else{save();refresh();notify('Tin filled · 12 L · Use again to pour')}
    }
   }else fieldcraft.key('KeyT')
   return true
@@ -691,7 +711,7 @@ const trail=(()=>{
  if(typeof fieldcraft!=='undefined')fieldcraft.axeButton?.(use,action)
  function keyDown(k){
   if(!enabled())return false
-  if(state.hand===0&&(k==='Slash'||k==='KeyF')&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k))return true
+  if(state.hand===0&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k))return true
   if(k==='Slash'&&state.hand===0){
    fieldcraft.releaseAxe?.();engrave=!engrave;refresh()
    notify(engrave?'Carve · Move between strokes for shallow marks':'Chop · Deepen a notch to fell')
@@ -793,7 +813,7 @@ const trail=(()=>{
   locate(x,y)
   if(on){
    if(holding)action()
-   if(state.hand===6&&(spade===1||spade===2))checkDam(x,y,wide)
+   if(state.hand===6&&spade===1)checkDam(x,y,wide)
    c[248]=state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
    c[250]=+state.full
@@ -893,5 +913,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {flush:save,attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get axe(){return enabled()&&state.hand===0},get carving(){return state.hand===0&&engrave},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {flush:save,attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get axe(){return enabled()&&state.hand===0},get carving(){return state.hand===0&&engrave},get tin(){return enabled()&&state.hand===2},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

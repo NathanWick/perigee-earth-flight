@@ -223,7 +223,7 @@ void clearDose(){
  finite=false;quiet=0;
 }
 float top(const Layer &a){return mn(a.roof-.015f,a.n.level+a.extra);}
-API(pourBelow) int pourBelow(int x,int y,float z,int amount){
+int addDose(int x,int y,float z,int amount,bool tin){
  if(amount<1||amount>3000||ab(float(x))>30000000||ab(float(y))>11000000)return 0;
  refresh();
  Layer *target=nullptr;
@@ -235,9 +235,20 @@ API(pourBelow) int pourBelow(int x,int y,float z,int amount){
  });
  if(!target)return 0;
  if(!flood::on){flood::on=true;flood::focus(x,y);}
- target->remaining+=amount;target->rate+=flood::releaseRate(amount);
+ if(tin)target->extra+=flood::tin;
+ else {target->remaining+=amount;target->rate+=flood::releaseRate(amount);}
  finite=true;quiet=0;
  return 1;
+}
+API(pourBelow) int pourBelow(int x,int y,float z,int amount){return addDose(x,y,z,amount,false);}
+API(spillTinBelow) int spillTinBelow(int x,int y,float z){return addDose(x,y,z,1,true);}
+API(scoopTinBelow) int scoopTinBelow(int x,int y,float z){
+ int ok=0;
+ each(x,y,[&](Layer &a){
+  if(ok||a.n.bed>z+.3f||a.roof<=z||a.extra<flood::tin)return;
+  a.extra-=flood::tin;quiet=0;ok=1;
+ });
+ return ok;
 }
 void exchange(){
  float moved=0;

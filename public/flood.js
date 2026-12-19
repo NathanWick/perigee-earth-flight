@@ -19,7 +19,7 @@ const waterLab=(()=>{
  }
  function toggle(v){
   mode=v
-  if(!mode)clear()
+  // Turning off the overlay does not drain water in the world.
   display()
  }
  function drop(){
@@ -95,9 +95,47 @@ const waterLab=(()=>{
   if(forge.enabled)forge.close()
   trail.select(6,b.dataset.shovel)
  }
- return {snapshot:()=>({mode,size,origin}),restore(v){
+ let pour=null
+ function spill(){
+  const m=alpine.hydro(),[u,v]=alpine.local(s),floor=s.feet??m.elevation(u,v)
+  if(s.wings||s.swim||s.jump>.12){notify('Stand on solid ground to pour');return false}
+  const below=m.ceiling(u,v,floor)<9999,reach=Math.min(2.8,Math.max(.85,1.6/Math.tan(Math.max(.1,s.tilt))))
+  let hit
+  for(let r=.25;r<=reach+.125;r+=.125){
+   const a=u+Math.sin(s.yaw)*r,b=v+Math.cos(s.yaw)*r
+   const x=below?Math.floor(a):Math.round(a),y=below?Math.floor(b):Math.round(b)
+   const h=floor+1.62-r*Math.tan(Math.max(.05,s.tilt)),z=m.footing(a,b,floor+1.45)
+   if(m.modified(x,y)||z>h+.12||m.ceiling(a,b,z)<h)break
+   if(r>=.5&&Math.abs(z-floor)<2.4)hit={x,y,z}
+  }
+  if(!hit){notify('Aim at open soil within reach');return false}
+  const {x,y,z}=hit
+  if(!(below?m.spillTinBelow(x,y,z+.08):m.spillTin(x,y))){notify('Cannot pour here · Tin still full');return false}
+  pour={x:x+(below?.5:0),y:y+(below?.5:0),z:below?z:m.terrainLevel(x,y),start:s.time}
+  if(mode){origin=last=[x,y];row=next=0;map.hidden=true;m.floodFocus(x,y)}
+  notify('Poured 12 L · Tin empty')
+  return true
+ }
+ function drawTin(p){
+  if(!pour||s.time<pour.start||s.time-pour.start>1.18)return
+  const [x,y]=alpine.local(p),age=s.time-pour.start
+  const a=pointInView(p,pour.x-x,pour.y-y,pour.z-alpine.height(p)-p.h)
+  if(!a)return
+  ctx.save();ctx.fillStyle='#a5eaff';ctx.strokeStyle='#8ee1ff'
+  for(let j=0;j<38;j++){
+   const t=(age-j*.014)/.42
+   if(t<0||t>1.5)continue
+   const f=Math.min(1,t),k=Math.max(0,t-1)
+   const u=W*.69+(a[0]-W*.69)*f+dpr*Math.sin(j*91)*(1+30*k)
+   const v=H*.74+(a[1]-H*.74)*f*f+dpr*(45*k*k-29*k)
+   ctx.globalAlpha=.8*(1-2*k);ctx.beginPath();ctx.arc(u,v,dpr*(j%2?2:1.5),0,Math.PI*2);ctx.fill()
+  }
+  if(age>.37){ctx.globalAlpha=Math.max(0,1.15-age);ctx.lineWidth=1.3*dpr;ctx.beginPath();ctx.ellipse(a[0],a[1],32*dpr*age,9*dpr*age,0,0,Math.PI*2);ctx.stroke()}
+  ctx.restore()
+ }
+ return {spill,drawTin,snapshot:()=>({mode,size,origin,last}),restore(v){
   mode=!!v?.mode;size=Number.isFinite(v?.size)&&v.size>0&&v.size<=1000000?v.size:600
   origin=Array.isArray(v?.origin)&&v.origin.length===2&&v.origin.every(Number.isFinite)?v.origin:null
-  last=null;row=next=0;map.hidden=true;display()
+  last=v?.last?.length===2&&v.last.every(Number.isFinite)?v.last:origin;row=next=0;map.hidden=true;display()
  },monitor,drop,display,get active(){return mode&&!s.trip&&!s.body}}
 })()

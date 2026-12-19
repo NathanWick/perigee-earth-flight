@@ -1087,6 +1087,7 @@ const handlers={LandingSpeed:()=>landingSpeed.open(),Digit8:()=>{
 },Course:toggleCourse,Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk){s.third=!s.third;notify(s.third?'Third person':'First person');return}firstPerson=!firstPerson;s.freeLook=false;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
  if(['petName','speciesSearch','spawnSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
+ if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!paused&&!panel&&!forge.enabled&&fieldcraft.adjust?.(e.code,e.shiftKey)){e.preventDefault();return}
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code
  if(!paused&&!panel&&!forge.enabled&&landingSpeed.key(k)){e.preventDefault();return}

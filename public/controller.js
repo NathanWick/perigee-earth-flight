@@ -109,6 +109,13 @@ const pad=(()=>{
    if(typeof landingSpeed!=='undefined'&&landingSpeed.padInput(pressed))return
    if(pressed[12]&&typeof waterLab!=='undefined'&&waterLab.active){waterLab.drop();return}
    if(pressed[15]){openPanel('party');return}
+   if(s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.adjust){
+    if(pressed[11]&&fieldcraft.adjust('KeyR'))return
+    if(fieldcraft.adjusting){
+     const j=[12,13,14,15,4,5,1,2].findIndex(i=>pressed[i])
+     if(j>=0){fieldcraft.adjust(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','BracketLeft','BracketRight','Comma','Period'][j],!!btn[10]);return}
+    }
+   }
    if(pressed[3]&&s.walk&&typeof giants!=='undefined'&&giants.interact('KeyE'))return
    if(pressed[3]&&s.walk&&typeof trail!=='undefined'&&trail.key('KeyF'))return
    if(pressed[3]&&s.landed){

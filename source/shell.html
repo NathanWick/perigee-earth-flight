@@ -13,9 +13,9 @@
 <link rel="stylesheet" href="./play.css?v=60">
 <link rel="stylesheet" href="./sanctuary.css?v=34">
 <link rel="stylesheet" href="./gallery.css?v=56"><link rel="stylesheet" href="./navigation.css?v=66">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=73">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=74">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
-<link rel="stylesheet" href="./worlds.css?v=73">
+<link rel="stylesheet" href="./worlds.css?v=74">
 </head>
 <body class="parked walking">
 <canvas id="gpu" aria-hidden="true"></canvas>
@@ -55,15 +55,13 @@
 <button id="bondButton" hidden aria-label="Companions and egg collection"><svg viewBox="0 0 24 24"><ellipse cx="5" cy="10" rx="2" ry="2.6"/><ellipse cx="19" cy="10" rx="2" ry="2.6"/><ellipse cx="9.2" cy="5.2" rx="2" ry="2.8"/><ellipse cx="14.8" cy="5.2" rx="2" ry="2.8"/><path d="M4.8 18c0-2.6 4.6-7.1 7.2-7.1s7.2 4.5 7.2 7.1c0 4-4.1 2.2-7.2 2.2S4.8 22 4.8 18Z"/></svg><span id="petCount">Adopt</span><kbd>K</kbd></button>
 <div id="leashPrompt" hidden><span class="keyOnly">Click an animal to adopt it or an egg to collect it</span><span class="padOnly">Aim at an animal or egg and press the bottom face button</span></div>
 <button id="travelButton" title="Earth fast travel (U)"><svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2ZM8 3v15m8-12v15"/></svg>Fast travel <kbd>U</kbd></button>
-<button id="terraform" hidden title="Terraform (G)"><svg viewBox="0 0 24 24"><path d="M12 1 22 6.5v11L12 23 2 17.5v-11zM2 6.5 12 12l10-5.5M12 12v11"/></svg>Terraform <kbd>G</kbd></button>
+<button id="terraform" hidden title="Geoform (G)"><svg viewBox="0 0 24 24"><path d="m1 20 8-14 5 9 3-5 6 10zM5 13l4 1 2-3"/></svg>Geoform <kbd>G</kbd></button>
 <section id="workbench" hidden>
- <div id="toolTabs" title="Switch tools with Q"><button>Blocks</button><button>Finishes</button><button>Shape ground</button></div>
  <div class="toolstatus"><span id="targetInfo">Aim at ground</span><span id="saved"></span></div>
  <div id="materials"></div>
- <div id="shapes"><label for="shapeSelect">Piece</label><select id="shapeSelect"><option value="0">Full block</option><option value="1">¼ slab</option><option value="2">½ slab</option><option value="3">¾ slab</option><option value="4">Slope</option><option value="5">Inverted slope</option></select><button id="shapeTurn">Rise east · T</button><small id="shapeHelp">V · Shape</small></div>
  <div id="brushSize" hidden><button id="smaller" aria-label="Smaller brush">−</button><span id="radius"></span><button id="larger" aria-label="Larger brush">+</button></div>
  <div id="brushHint" hidden></div>
- <div class="editkeys"><button id="applyEdit">Place <kbd>R</kbd></button><button id="dig">Dig <kbd>X</kbd></button><button id="undoEdit">Undo <kbd>Z</kbd></button><button id="closeEdit">Done <kbd>G</kbd></button></div>
+ <div class="editkeys"><button id="applyEdit">Raise <kbd>R</kbd></button><button id="dig">Lower <kbd>X</kbd></button><button id="undoEdit">Undo <kbd>Z</kbd></button><button id="closeEdit">Done <kbd>G</kbd></button></div>
 </section>
 <div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="wingDown" hidden>Down</button><button id="jump">Jump</button></div>
 <div class="hints" id="flightHints"><div><kbd>WASD</kbd>Fly</div><div>Right-drag to steer</div><div>Left-drag to look</div><div><kbd>Q</kbd>Course</div><div><kbd>Space</kbd>Up</div><div><kbd>X</kbd>Down</div><div><kbd>Shift</kbd>Boost</div><div><kbd>V</kbd>View</div></div>
@@ -125,7 +123,7 @@
  <p id="difficultyNote"></p>
  <button id="level" data-icon="plane" role="switch"><span>Level flight<em>Right-drag to steer. Space climbs and X descends.</em></span><i></i></button>
  <button id="heavy" data-icon="shield" role="switch"><span>Heavy armor<em>Absorbs 81% of damage until depleted.</em></span><i></i></button>
- <button id="invulnerable" data-icon="star" role="switch"><span>Invincible<em>Crash through blocks without taking damage.</em></span><i></i></button>
+ <button id="invulnerable" data-icon="star" role="switch"><span>Invincible<em>Crash through structures without taking damage.</em></span><i></i></button>
  <button id="deckHome" data-icon="home">Land at Pinecrest &amp; repair</button>
  <button id="repair" data-icon="wrench">Repair ship</button>
  <p>Press Z to undo the last impact. At zero hull, rescue brings your ship home.</p>
@@ -194,9 +192,37 @@
  <button data-icon="pin" data-act="jumpTo">Join friend<kbd>J</kbd></button>
 </div>
 <div id="menuLinks">
+ <button data-page="changesPage" id="changeLogButton">What’s new</button>
  <button data-icon="settings" data-page="optionsPage">Settings</button>
  <button data-icon="pad" data-page="controlsPage">Controls</button>
  <button data-icon="lab" data-page="labPage">Dev lab</button>
+</div>
+<div id="changesPage" class="menuPage" hidden>
+ <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
+ <div class="changes">
+  <article data-release="74">
+   <h3>Timber &amp; earthworks</h3>
+   <p>Town and zoo timbers can be cut or lifted. Block building is gone. <b>G</b> opens geoforming.</p>
+   <p>Carry a log and press <b>R</b> to pin it. Arrows move, <b>[ ]</b> turn, <b>, .</b> tilt. Hold Shift for 1 cm or 1°.</p>
+   <p><b>7</b> cycles Dig, Fill and Level with an animated preview. <b>3</b> equips the water tin. Use it to fill or pour.</p>
+  </article>
+  <article data-release="73">
+   <h3>Saved worlds</h3>
+   <p>Save, branch or export a world. Unfinished water flow resumes when you return.</p>
+  </article>
+  <article data-release="72">
+   <h3>Earth Studio</h3>
+   <p>Reduced repeating terrain patterns and kept ridges visible across zoom levels.</p>
+  </article>
+  <article data-release="71">
+   <h3>Rafts &amp; cave lakes</h3>
+   <p>Lash planks together and ride the current. Cave water follows newly dug channels.</p>
+  </article>
+  <article data-release="70">
+   <h3>Touchdown &amp; woodcutting</h3>
+   <p>Landing legs adjust to slopes. Hold the axe to chop and collect short offcuts.</p>
+  </article>
+ </div>
 </div>
 <div id="worldFiles" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Solo play</div>
@@ -242,7 +268,7 @@
  <div class="sectionTitle"><button data-page="">‹ Back</button><span id="gearLabel"></span></div>
  <div class="optionGrid">
  <button data-icon="pack" data-foot data-act="packOpen">Backpack<kbd>Z</kbd></button>
- <button data-icon="box" data-foot data-act="terraform">Build<kbd>G</kbd></button>
+ <button data-icon="box" data-foot data-act="terraform">Geoform<kbd>G</kbd></button>
  <button data-icon="paw" data-foot data-act="bondButton">Companions<kbd>K</kbd></button>
  <button data-icon="wing" data-foot data-key="Digit0"><span id="wingMenu">Personal flight</span><kbd>0</kbd></button>
  <button data-icon="book" data-foot data-key="KeyQ">Field guide<kbd>Q</kbd></button>
@@ -265,8 +291,8 @@
  <div class="waterChoices"><button data-rain="100">Pool<small>100 m³</small></button><button data-rain="600" aria-pressed="true">Surge<small>600 m³</small></button><button data-rain="2400">Deluge<small>2,400 m³</small></button></div>
  <div class="optionGrid"><button id="rainGo">Enable &amp; drop water</button><button id="rainSwitch">Enable water mode</button><button id="rainReset">Clear water</button></div>
  <p>Press <b>.</b> or D-pad up to drop again. While enabled, this replaces the up shortcut for travel or orbit. Water keeps flowing beyond the map. Walk or fly along its path to follow it. To drain a pool, dig through the rim toward lower ground. Hover low or wade to reach the bank. Temporary water clears when disabled or on leaving the world. If the simulation area fills, use Clear water to start again.</p>
- <div data-foot><h3>Earthworks</h3><div class="waterChoices"><button data-shovel="Dig">Dig</button><button data-shovel="Raise">Raise</button><button data-shovel="Dam">Dam</button></div>
- <p>Use Raise to build up a riverbed, or Dam for a 12 × 2 m stone wall. Join both banks. The lake rises to the lowest crossing, then spills. Watch the shovel gauge, stack the wall and extend its ends uphill to raise the lake. Downstream pools and tributaries can stay wet. Use Build to lower earth or remove blocks.</p></div>
+ <div data-foot><h3>Earthworks</h3><div class="waterChoices"><button data-shovel="Dig">Dig</button><button data-shovel="Fill">Fill</button><button data-shovel="Level">Level</button></div>
+ <p>Press 7 to switch shovel modes. Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet. G opens the larger brushes.</p></div>
 </div>
 <div id="labPage" class="menuPage gallery" hidden>
  <div class="galleryBar"><button data-page="">‹ Back</button><button id="runTrial">Herd test</button><button id="endTrial">Reset</button></div>
@@ -331,7 +357,7 @@ On foot, use LB / RB to change tools, RT to use, X for inventory and Y for your 
 
 In the ship, RT rises and LT descends. Push forward and click R3 to lock course and look around. Click R3 again to release. X lands. D-pad up goes to orbit, down flies home, right adjusts landing speed. Use A to fire at giants while airborne.</p></details>
 <details><summary data-icon="keys">Keyboard &amp; mouse</summary>
-<section><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Build<kbd>G</kbd></div></section>
+<section><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Geoform<kbd>G</kbd></div></section>
 <section><div>Planets / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Run / boost<kbd>Shift</kbd></div><div>Sprint / extra boost<kbd>Shift ×2, hold</kbd></div>
 <div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Zoom anywhere<kbd>Wheel / + −</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
@@ -355,32 +381,32 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <small>Astronomy Engine · XHIP stars and d3-celestial figures</small>
 </form></dialog>
 <template id="gameFiles">
-<script src="./chart.js?v=73"></script>
-<script src="./boot.js?v=73"></script>
+<script src="./chart.js?v=74"></script>
+<script src="./boot.js?v=74"></script>
 <script src="./astronomy.min.js"></script>
-<script src="./sky-time.js?v=73"></script>
-<script src="./physics.js?v=73"></script>
-<script src="./universe.js?v=73"></script>
-<script src="./scene.js?v=73"></script>
-<script src="./wild.js?v=73"></script>
-<script src="./alpine.js?v=73"></script>
-<script src="./ecology.js?v=73"></script>
-<script src="./flight.js?v=73"></script>
-<script src="./lives.js?v=73"></script>
-<script src="./tracking.js?v=73"></script>
-<script src="./expedition.js?v=73"></script>
-<script src="./forge.js?v=73"></script>
-<script src="./ship.js?v=73"></script>
-<script src="./reserves.js?v=73"></script>
-<script src="./trials.js?v=73"></script>
-<script src="./herd.js?v=73"></script>
-<script src="./sanctuary.js?v=73"></script>
-<script src="./companions.js?v=73"></script>
-<script src="./session.js?v=73"></script><script src="./coop.js?v=73"></script>
-<script src="./rafts.js?v=73"></script>
-<script src="./camp.js?v=73"></script>
-<script src="./controller.js?v=73"></script>
-<script src="./admin.js?v=73"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=73"></script><script src="./sky-display.js?v=73"></script><script src="./trail.js?v=73"></script><script src="./giants.js?v=73"></script><script src="./pacing.js?v=73"></script><script src="./spawn.js?v=73"></script><script src="./profiler.js?v=73"></script><script src="./inertia.js?v=73"></script><script src="./play.js?v=73"></script><script src="./flood.js?v=73"></script><script src="./earth-studio.js?v=73"></script><script src="./worlds.js?v=73"></script>
+<script src="./sky-time.js?v=74"></script>
+<script src="./physics.js?v=74"></script>
+<script src="./universe.js?v=74"></script>
+<script src="./scene.js?v=74"></script>
+<script src="./wild.js?v=74"></script>
+<script src="./alpine.js?v=74"></script>
+<script src="./ecology.js?v=74"></script>
+<script src="./flight.js?v=74"></script>
+<script src="./lives.js?v=74"></script>
+<script src="./tracking.js?v=74"></script>
+<script src="./expedition.js?v=74"></script>
+<script src="./forge.js?v=74"></script>
+<script src="./ship.js?v=74"></script>
+<script src="./reserves.js?v=74"></script>
+<script src="./trials.js?v=74"></script>
+<script src="./herd.js?v=74"></script>
+<script src="./sanctuary.js?v=74"></script>
+<script src="./companions.js?v=74"></script>
+<script src="./session.js?v=74"></script><script src="./coop.js?v=74"></script>
+<script src="./rafts.js?v=74"></script>
+<script src="./camp.js?v=74"></script>
+<script src="./controller.js?v=74"></script>
+<script src="./admin.js?v=74"></script><script src="./sky-map.js"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=74"></script><script src="./trail.js?v=74"></script><script src="./giants.js?v=74"></script><script src="./pacing.js?v=74"></script><script src="./spawn.js?v=74"></script><script src="./profiler.js?v=74"></script><script src="./inertia.js?v=74"></script><script src="./play.js?v=74"></script><script src="./flood.js?v=74"></script><script src="./earth-studio.js?v=74"></script><script src="./worlds.js?v=74"></script>
 </template>
-<script src="./world-vault.js?v=73" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>
+<script src="./world-vault.js?v=74" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>

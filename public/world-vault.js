@@ -34,6 +34,7 @@ function openWorldVault(env){
  function validEdit(op){
   if(!Array.isArray(op)||op.length!==5||!/^[a-f\d]{32}$/.test(op[0])||!op.slice(1).every(Number.isSafeInteger))return false
   const [,x,y,z,m]=op
+  if(m===233)return Math.abs(x)<=1230000000000&&Math.abs(y)<=615000000000&&Math.abs(z)<=15000000000000
   if([60,61,62,63,232].includes(m))return Math.abs(x)<=(m===61?1230000000000:2400000000)&&Math.abs(y)<=2400000000&&Math.abs(z)<=42000000000000&&
    (m!==61||z>=0&&x-Math.floor(x/512)*512>=18)&&(m!==62||z>=1&&z<=5)&&(m!==232||z>=-1&&z<=2046)
   return Math.abs(x)<=16000000&&Math.abs(y)<=16000000&&m>=0&&m<232&&Math.abs(z)<=(m>=33&&m<=35?637100000:m>=20&&m<32?400000:4000)

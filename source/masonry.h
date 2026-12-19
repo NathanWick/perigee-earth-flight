@@ -112,6 +112,7 @@ void cutPiece(V p,int code,V col,float d){
 void masonry(){
  if(!shadowPass){memset(cuts,0,sizeof cuts);strata::mesh();}
  if(!used)return;
+ joinery::draw();
  int ox=int(fl(X)),oy=int(fl(Y));
  // Do not traverse the zoo's voxel interiors when only the skyline
  // is visible. The same bounds select the distant pavilion meshes.
@@ -132,7 +133,7 @@ void masonry(){
   // Keep large player-built silhouettes on the skyline beyond the
   // high-resolution excavation mask.
   if(U(a)>=512||U(b)>=512){
-   if(!shadowPass&&c.top>c.base){
+   if(!shadowPass&&c.top>c.base&&!joinery::built(&c,c.top-1)){
     float dist=root(sq(i-X)+sq(j-Y));
     if(dist<1850&&visible({i+.5f,j+.5f,float(c.top)},c.top-c.base+3)){
      V p={float(i),float(j),groundAt(i+.5f,j+.5f)-.55f},e={1,0,0},n={0,1,0};
@@ -158,7 +159,7 @@ void masonry(){
   V E={1,0,0},N={0,1,0},U0={0,0,1};
   float far=fog(d);
   for(int z=mn(c.top,c.lo)-1;z<c.top;z++){
-   int m=c.get(z);if(!m)continue;
+   int m=c.get(z);if(!m||joinery::built(&c,z))continue;
    if(d<125&&obscuresShip({x+.5f,y+.5f,z+.5f}))continue;
    V p={x,y,float(z)},q=p+U0;
    V col=material(m,i,j,z);
@@ -176,7 +177,7 @@ void masonry(){
    int start=mn(c.lo,adj?adj->lo:level)-1;
    for(int z=start;z<mx(c.top,level);z++){
     int m=c.get(z),other=adj?adj->get(z):z<level&&(!cave||strata::solid(i+dx,j+dy,z+.5f))?6:0;
-    if(m>=64)continue;
+    if(m>=64||joinery::built(&c,z))continue;
     if(adj?(!m||(other&&other<64)):(bool(m)==bool(other)))continue;
     if(d<125&&obscuresShip({x+.5f,y+.5f,z+.5f}))continue;
     V p=edge+V{0,0,float(z)};

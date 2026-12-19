@@ -28,8 +28,9 @@ API(soilChange) float soilChange(float x,float y){return sculpt::offset(x,y);}
 extern "C" int modified(int,int);
 namespace sculpt {
 int brush(int x,int y,int cm,int id){
- bool hand=id==32;
+ bool hand=id==32||id==38;
  int mode=(id-20)/3,size=(id-20)%3,r=size==0?3:size==1?6:10;
+ if(id==38)r=3;
  if(id==37)r=10; // Wide aerial backfill only restores missing soil.
  if(hand){
   if((cm!=-35&&cm!=-50&&cm!=35&&cm!=50)||land(x,y)<.93f||shoreDistance(x,y)<-1.5f)return 0;
@@ -39,7 +40,7 @@ int brush(int x,int y,int cm,int id){
    return strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,33);
   if(cm>0&&strata::cut(x,y))
    return strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,35);
-  if(cm>0&&dz>=-.001f)return 0;
+  if(id==32&&cm>0&&dz>=-.001f)return 0;
  }
  // Calculate the entire dab before writing any samples so smoothing has no directional bias.
  Node pending[441];int n=0,extra=0;
@@ -60,9 +61,9 @@ int brush(int x,int y,int cm,int id){
   if(id==37)dz=mx(old,mn(0,old+1.2f*f));
   if(hand){
    // A boot-width flat centre, rounded shoulders and shallow scoops.
-   // Backfill only reverses missing soil. It cannot create a mound.
+   // Older backfill strokes stop at the base soil line. Fill can raise it.
    float next=old+cm*.01f*(1-sm(.34f,.91f,d));
-   dz=cm<0?mn(old,mx(-3,next)):mx(old,mn(0,next));
+   dz=id==38?mn(90,next):cm<0?mn(old,mx(-3,next)):mx(old,mn(0,next));
    if(cm<0&&rockCover(i,j)<=0)continue;
   }
   if(ab(dz-old)<.0001f)continue;

@@ -6,14 +6,11 @@ const forge=(()=>{
  function read(k,def){try{return JSON.parse((globalThis.worldVault||localStorage).getItem('pg10:'+k))??def}catch{return def}}
  function save(k,v){try{(globalThis.worldVault||localStorage).setItem('pg10:'+k,JSON.stringify(v))}catch{memoryOK=false}}
  const author=read('author',uuid());save('author',author)
- let m,enabled=false,tool=0,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false,hold=null
+ let m,enabled=false,tool=12,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false,hold=null
  let dust=[],flash=null,aim=null,chips
- const names=['Turf','Stone','Wood','Brick','Alloy','TNT','Limestone','Slate','Lantern','Hedge','Glass','Pool tile','Raise','Lower','Smooth','Level']
- const ids=[1,2,3,4,5,8,9,10,11,12,13,14]
- const paints=['#90c557','#a5b2c4','#dda669','#db7256','#55dacf','#ff5736','#ffe9bd','#687894','#ffce65','#429e5d','#5499c9','#4ed9df']
- const radii=[3,6,10],last=[0,6,12]
- let size=1,group=0
- const shaping=()=>tool>=12
+ const names={12:'Raise',13:'Lower',14:'Smooth',15:'Level'}
+ const radii=[3,6,10]
+ let size=1
  function update(){
   if(!m)return
   const removed=new Set(),combined=shared?[...log,...pending]:log
@@ -27,7 +24,7 @@ const forge=(()=>{
   }
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
-   if(op[4]>=50&&op[4]<=63||op[4]===232){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
+   if(op[4]>=50&&op[4]<=63||op[4]===232||op[4]===233){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
    else m.edit(...op.slice(1))
   }
   if(snapshot)m.restoreFlow(snapshot)
@@ -45,7 +42,7 @@ const forge=(()=>{
   pending=id?read('queue'+id,[]):[]
   if(copy){
    // Preserve structural identities when exporting solo builds to a room.
-   pending=rendered.map(e=>[[61,63,232].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
+   pending=rendered.map(e=>[[61,63,232,233].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
    for(const op of pending)owned.add(op[0])
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
@@ -193,68 +190,45 @@ const forge=(()=>{
   return null
  }
  let warnedFlow=false
- function airStroke(kind){
-  const point=airPoint()
-  if(!point)return notify('Aim at open land within 120 m')
-  const [x,y]=point.hit,op=[uuid(),x,y,0,kind]
-  if(!m.edit(x,y,0,kind))return notify(kind===37?'No excavated soil here':'No room to shape terrain')
-  rendered.push(op);submit(op)
-  burst([op[0],x-.5,y-.5,m.elevation(x,y)-.5,32])
-  if(!memoryOK)notify('Storage full · Session only')
-  else if(m.flowLimited?.()&&!warnedFlow){
-   warnedFlow=true
-   notify('Water simulation limit reached · New channels may have reduced flow detail')
-  }
- }
- function buildEarth(dam){
-  if(!m||enabled||!s.walk||s.body!==0||s.trip||s.climb)return notify('Build on Earth')
-  if(log.length+pending.length>=8191)return notify('World edit limit reached')
-  if(!dam&&aerial())return airStroke(22)
+ // One targeting path for input and the animated shovel reticle.
+ function shovelTarget(mode,crafted){
+  const fill=mode==='Fill',level=mode==='Level'
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
-  const h=Math.round(s.yaw*2/Math.PI)&3
-  if(m.ceiling(u,v,feet)<9999||swimmingBelow()){
-   // Build into the same solid columns the water solver inspects.
-   const a=[0,1,0,-1][h],b=[1,0,-1,0][h],ops=[]
-   for(let i=dam?-6:-1;i<(dam?6:1);i++)for(let j=2;j<=3;j++){
-    const x=Math.floor(u)+a*j+b*i,y=Math.floor(v)+b*j-a*i
-    const floor=m.footing(x+.5,y+.5,feet+1.15)
-    if(floor>feet+1.16||floor<feet-4.6||m.ceiling(x+.5,y+.5,floor)<floor+1.1)continue
-    const z=Math.floor(floor+.5)
-    if(m.solidAt(x,y,z)||m.solidAt(x,y,z+1))continue
-    ops.push([uuid(),x,y,z,dam?2:1])
+  if(aerial()){
+   const at=airPoint()
+   if(!at)return {error:'Aim at land within 120 m'}
+   const [x,y]=at.hit,z=m.terrainLevel(x,y)
+   return {x,y,z,op:level?31:fill?22:25,value:level?Math.round(m.terrainLevel(u,v)*100):0,wide:true}
+  }
+  let t=digTarget(fill||level,crafted,false)
+  if(t.error)return t
+  if(m.soilAt(t.x,t.y)<.93)return {error:'Aim at soil on land'}
+  if(m.modified(t.x,t.y)||m.modified(t.x-1,t.y)||m.modified(t.x,t.y-1)||m.modified(t.x-1,t.y-1))return {error:'Foundation here · Aim at open soil'}
+  if(level){
+   const dz=feet-t.z
+   if(t.op===35){
+    if(Math.abs(dz)>.8)return {error:'Move closer to the floor to level it'}
+    return {...t,op:dz<0?33:35,value:Math.round(feet*100)}
    }
-   if(log.length+pending.length+ops.length>8191)return notify('World edit limit reached')
-   let built=0
-   for(const op of ops)if(m.edit(...op.slice(1))){rendered.push(op);submit(op);built++}
-   return notify(built?(dam?'Stone dam':'Raised bed')+' · '+built+' blocks · Stack to close gaps':'Move closer to a clear bed')
+   return {...t,op:29,value:Math.round(feet*100)}
   }
-  let [x,y]=spadePoint()
-  if(dam){
-   x=Math.floor(u)+[0,2,0,-2][h]
-   y=Math.floor(v)+[2,0,-2,0][h]
-  }
-  const op=[uuid(),x,y,dam?h:0,dam?36:20]
-  if(!m.edit(...op.slice(1)))return notify('No room · Aim at open ground')
-  rendered.push(op);submit(op)
-  if(!s.swim&&!s.wings&&s.feet!=null&&Math.hypot(x-u,y-v)<2.3)settle(s)
-  burst([op[0],x-.5,y-.5,m.elevation(x,y)-.5,32])
-  const d=m.waterDepth(x,y)
-  notify(!memoryOK?'Storage full · Session only':dam?'Stone dam · '+['North','East','South','West'][h]+' · Repeat to stack':d>.02?'Earth raised · '+d.toFixed(1)+' m below water':'Earth raised · Repeat to build higher')
+  if(fill&&t.op===32)t.op=38
+  return t
  }
- function scoop(fill,crafted,steps=false){
-  if(!m||enabled||!s.walk||s.body!==0||s.trip||s.climb||!s.wings&&!s.swim&&(s.jump>.12||s.falling))return notify('Land or hover low to dig')
+ function workShovel(mode,crafted){
+  if(!m||enabled||!s.walk||s.body!==0||s.trip||s.climb||!s.wings&&!s.swim&&(s.jump>.12||s.falling))return notify('Land or hover low to shape soil')
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
-  if(!steps&&aerial())return airStroke(fill?37:25)
-  const {x,y,z,op:kind,value,error,steps:stair}=digTarget(fill,crafted,steps)
-  if(error)return notify(error)
-  if(m.soilAt(x,y)<.93)return notify('Dig on the land side of the ocean')
-  if(m.modified(x,y)||m.modified(x-1,y)||m.modified(x,y-1)||m.modified(x-1,y-1))return notify('Foundation here · Aim at open soil')
+  const t=shovelTarget(mode,crafted)
+  if(t.error)return notify(t.error)
+  const {x,y,z,op:kind,value,steps:stair}=t,fill=mode==='Fill'
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   const op=[uuid(),x,y,value,kind]
-  if(!m.edit(x,y,value,kind))return notify(fill?'No excavated soil here':'Aim at solid ground nearby')
+  if(!m.edit(x,y,value,kind))return notify(mode==='Level'?'Already level or obstructed':'Aim at open soil nearby')
   if(s.feet==null&&!s.swim)s.feet=feet
   rendered.push(op);submit(op)
-  burst([op[0],x-.5,y-.5,z+(kind===34?.55:-.55),32])
+  if(!t.wide)burst([op[0],x-.5,y-.5,z+(kind===34?.55:-.55),32])
+  if(mode==='Level')return notify('Leveled to '+(value/100).toFixed(2)+' m')
+  if(t.wide||kind===38)return notify((fill?'Filled':'Dug')+' · '+m.terrainLevel(x,y).toFixed(2)+' m')
   const remaining=m.rockCover(x,y),depth=-m.soilChange(x,y)
   if(!memoryOK)notify('Ground changed · Storage full, session only')
   else if(!fill&&kind===32&&m.floodAt&&[0,1,-1,2,-2].some(d=>m.floodAt(x+d,y)>.001||m.floodAt(x,y+d)>.001))notify('Bank lowered · Keep cutting toward lower ground')
@@ -432,62 +406,6 @@ const forge=(()=>{
   }
   ctx.restore()
  }
- // Packed forms retain the original one-byte cell, one-metre footprint
- // and one journal operation. Match the exact half space used by masonry.
- const forms=['Block','¼ slab','½ slab','¾ slab','Slope','Inverted slope']
- const form=k=>k<64?0:1+(k-64)%12,base=k=>k<64?k:1+Math.floor((k-64)/12)
- const piece=(mat,shape)=>shape?64+(mat-1)*12+shape-1:mat
- let shape=0,facing=0
- const chosen=()=>shape<4?shape:(shape===4?4:8)+facing
- const labelOf=k=>form(k)<4?forms[form(k)]:forms[form(k)<8?4:5]
- function formPanel(){
-  $('shapes').hidden=shaping()||tool===5
-  $('shapeSelect').value=String(shape)
-  $('shapeTurn').hidden=shape<4
-  $('shapeTurn').textContent='Rise '+['east','north','west','south'][facing]+' · T'
-  $('shapeHelp').textContent=shape===0?'V · Shape':'Shift · Adjacent'
- }
- function rotate(){facing=(facing+1)%4;formPanel()}
- $('shapeSelect').onchange=e=>{shape=Number(e.target.value);formPanel();e.target.blur?.()}
- $('shapeTurn').onclick=rotate
- function design(a){
-  const value=m.solidAt(...a.hit),old=form(value),mat=ids[tool],f=chosen()
-  if(mat===8)return [a.hit,8]
-  if(old&&base(value)===mat&&f&&!(typeof keys!=='undefined'&&(keys.ShiftLeft||keys.ShiftRight))){
-   if(f<4&&old<4&&old+f<=4)
-    return [a.hit,piece(mat,old+f===4?0:old+f)]
-   if(old>=4&&f>=4&&Math.abs(old-f)===4)return [a.hit,mat]
-  }
-  return [a.add,piece(mat,f)]
- }
- function target(p){
-  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
-  const dir=p.basis[2],pos=[x+1e-5,y+1e-5,z],cell=pos.map(Math.floor)
-  const step=dir.map(Math.sign),delta=dir.map(d=>d?Math.abs(1/d):Infinity)
-  const next=dir.map((d,i)=>d?(cell[i]+(d>0?1:0)-pos[i])/d:Infinity)
-  for(let i=0;i<48;i++){
-   const a=next.indexOf(Math.min(...next)),d=next[a]
-   if(d>22)return null
-   const add=cell.slice()
-   cell[a]+=step[a];next[a]+=delta[a]
-   const value=m.solidAt(...cell)
-   if(!value)continue
-   if(value<64)return {hit:cell,add,d,axis:a,side:step[a]}
-   const f=form(value),end=Math.min(22,...next)
-   const plane=t=>{
-    const u=pos[0]+dir[0]*t-cell[0],v=pos[1]+dir[1]*t-cell[1]
-    const z=pos[2]+dir[2]*t-cell[2],top=f<4?f*.25:[u,v,1-u,1-v][f%4]
-    return f>=8?top-z:z-top
-   }
-   const near=plane(d),far=plane(end)
-   if(near<=1e-6)return {hit:cell,add,d,axis:a,side:step[a]}
-   if(far<=0){
-    const above=cell.slice();above[2]+=f>=8?-1:1
-    return {hit:cell,add:above,d:d+(end-d)*near/(near-far),axis:2,side:f>=8?1:-1}
-   }
-  }
-  return null
- }
  function sound(blast){
   if(!audio||!ac||!noiseBuffer)return
   const t=ac.currentTime,g=ac.createGain(),f=ac.createBiquadFilter(),n=ac.createBufferSource()
@@ -587,7 +505,6 @@ const forge=(()=>{
  function apply(dig=false){
   if(!enabled||paused||panel||!s.walk||s.body!==0)return
   if(log.length+pending.length>=8191||m.size()>81840){hold=null;return notify('World capacity reached')}
-  if(shaping()){
    const a=groundTarget(view(s))
    if(!a){if(!hold?.anchor)notify('Aim at open ground within 30 m');return}
    const [x,y,cm]=a.hit
@@ -605,22 +522,6 @@ const forge=(()=>{
    }
    const op=[uuid(),x,y,z,k]
    rendered.push(op);submit(op)
-   return
-  }
-  const a=target(view(s))
-  if(!a){hold=null;return notify('Aim at a surface within 22 m')}
-  const [cell,k]=dig?[a.hit,0]:design(a)
-  const [x,y,z]=cell,[px,py]=alpine.local(s)
-  if(cell!==a.hit&&k&&k!==8&&m.solidAt(x,y,z)){hold=null;return notify('Cell occupied · Match the slab material or fit the opposite slope')}
-  const feet=alpine.height(s)+s.jump
-  if(k>0&&k!==8&&px>x-.22&&px<x+1.22&&py>y-.22&&py<y+1.22&&feet<z+1&&feet+1.8>z){
-   hold=null;return notify('Step back to build here')
-  }
-  const op=[uuid(),x,y,z,k]
-  // Reject empty or out-of-range operations before sending them to the crew.
-  if(!m.edit(x,y,z,k)){hold=null;return notify('Build or dig limit reached')}
-  rendered.push(op);submit(op)
-  if(k===0||k===8)burst(op);else sound(false)
  }
  function paintEffects(p){
   if(!flash&&!dust.length)return
@@ -652,66 +553,19 @@ const forge=(()=>{
   })
   return count
  }
- function outline(p,a){
-  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
-  const [cell,code]=design(a)
-  if(tool!==5&&(code>=64||cell===a.hit)){
-   const f=form(code),lo=[],hi=[]
-   for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-    const cut=f<4?f/4:[u,v,1-u,1-v][f%4]
-    const pt=h=>pointInView(p,cell[0]+u-x,cell[1]+v-y,cell[2]+h-z)
-    lo.push(pt(f>=8?cut:0));hi.push(pt(!f||f>=8?1:cut))
-   }
-   ctx.save();ctx.lineWidth=dpr*1.65;ctx.strokeStyle='#a4ffec';ctx.fillStyle='#76ffe024'
-   for(const poly of [lo,hi,...lo.map((v,i)=>[v,lo[(i+1)%4],hi[(i+1)%4],hi[i]])]){
-    if(!poly.every(Boolean))continue
-    ctx.beginPath();for(const v of poly)ctx.lineTo(...v);ctx.closePath();ctx.stroke();ctx.fill()
-   }
-   ctx.restore();return
-  }
-  const [i,j,k]=a.hit,pts=[]
-  for(let n=0;n<8;n++)pts.push(pointInView(p,i+(n&1)-x,j+((n>>1)&1)-y,k+((n>>2)&1)-z))
-  const color=tool===5?'#ff954b':'#98f6ff'
-  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=1.7*dpr;ctx.shadowBlur=5;ctx.shadowColor='#092432'
-  const face=[[0,2,6,4],[0,1,5,4],[0,1,3,2]][a.axis]
-  const front=face.map(n=>pts[n+(a.side<0?1<<a.axis:0)])
-  if(front.every(Boolean)){
-   ctx.beginPath();for(const q of front)ctx.lineTo(q[0],q[1]);ctx.closePath()
-   ctx.fillStyle=color+'3b';ctx.fill();ctx.stroke()
-  }
-  if(tool===5){
-   ctx.setLineDash([5*dpr,5*dpr]);ctx.beginPath()
-   let start=true
-   for(let n=0;n<=64;n++){
-    const t=TAU*n/64,u=i+.5+4.9*Math.cos(t),v=j+.5+4.9*Math.sin(t)
-    const pt=pointInView(p,u-x,v-y,m.elevation(u,v)+.06-z)
-    if(pt){if(start)ctx.moveTo(pt[0],pt[1]);else ctx.lineTo(pt[0],pt[1]);start=false}else start=true
-   }
-   ctx.stroke()
-  }
-  ctx.restore()
- }
  function select(index){
-  tool=index;hold=null;group=Math.floor(tool/6);last[group]=tool
-  const buttons=$('materials').children
-  for(let i=0;i<buttons.length;i++){
-   buttons[i].hidden=Math.floor(i/6)!==group
-   buttons[i].setAttribute('aria-pressed',String(i===tool))
-  }
-  for(let i=0;i<3;i++)$('toolTabs').children[i].setAttribute('aria-pressed',String(i===group))
-  formPanel()
-  $('brushSize').hidden=!shaping()
-  $('applyEdit').firstChild.nodeValue=shaping()?names[tool]+' ':tool===5?'Blast ':'Place '
-  $('dig').firstChild.nodeValue=shaping()?'Lower ':'Dig '
-  $('brushHint').hidden=!shaping()
-  $('brushHint').textContent=tool===15?'Hold and drag to match the starting height':'Hold to sculpt · Aim at grass or soil'
+  tool=index;hold=null
+  for(const b of $('materials').children)b.setAttribute('aria-pressed',String(+b.dataset.mat===tool))
+  $('brushSize').hidden=$('brushHint').hidden=false
+  $('applyEdit').firstChild.nodeValue=names[tool]+' '
+  $('dig').firstChild.nodeValue='Lower '
+  $('brushHint').textContent=tool===15?'Drag to match the starting height':'Hold to sculpt · Q cycles brushes'
  }
  function resize(d){
   size=(size+d+3)%3;hold=null
   $('radius').textContent=radii[size]+' m radius'
  }
  function begin(dig,key){
-  if(!dig&&tool===5){apply(false);return}
   hold={dig,key,next:performance.now()+360}
   apply(dig)
  }
@@ -729,18 +583,11 @@ const forge=(()=>{
  function key(k){
   if(!allowed())return false
   if(k==='KeyG'){enabled?close():open();return true}
-  if(k==='Digit0'&&!enabled)return false
-  if(/^Digit[0-9]$/.test(k)){
-   if(!enabled)open()
-   const n=+k.slice(-1)||10
-   select(n>=7?n+5:(group===1?6:0)+n-1);return true
-  }
   if(!enabled)return false
-  if(k==='KeyV'&&!shaping()&&tool!==5){shape=(shape+1)%forms.length;formPanel()}
-  else if(k==='KeyT'&&!shaping())rotate()
+  if(/^Digit[1-4]$/.test(k))select(11+Number(k.slice(-1)))
   else if(k==='KeyZ')undo()
-  else if(k==='KeyQ')select(last[(group+1)%3])
-  else if(shaping()&&['BracketLeft','Minus','BracketRight','Equal'].includes(k))resize(k==='BracketLeft'||k==='Minus'?-1:1)
+  else if(k==='KeyQ')select(12+(tool-11)%4)
+  else if(['BracketLeft','Minus','BracketRight','Equal'].includes(k))resize(k==='BracketLeft'||k==='Minus'?-1:1)
   else if(k==='KeyR'||k==='KeyX')begin(k==='KeyX',k)
   else if(k==='Escape')close()
   else return false
@@ -761,87 +608,71 @@ const forge=(()=>{
   }
   return true
  }
+ function shovelCursor(p,mode,t){
+  const dig=mode==='Dig',level=mode==='Level',phase=s.time*1.8%1
+  const col=t.error?'#ff927d':level?'#ffe391':dig?'#ffbe88':'#89f8dc'
+  if(t.wide)groundOutline(p,{hit:[t.x,t.y]},level?15:dig?13:12,10)
+  else if(!t.error){
+   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+   const goal=level?t.value/100:t.op===34?t.z+.25:t.op===33||t.op===35?t.value/100:t.z+t.value/100
+   const ring=(height,alpha)=>{
+    ctx.save();ctx.strokeStyle=col;ctx.lineWidth=1.6*dpr;ctx.globalAlpha=alpha;ctx.beginPath()
+    let started=false
+    for(let j=0;j<=40;j++){
+     const r=level?1.32:.78,a=j*Math.PI/20
+     const pt=pointInView(p,t.x+r*Math.cos(a)-x,t.y+r*Math.sin(a)-y,height-z+.04)
+     if(!pt){started=false;continue}
+     if(started)ctx.lineTo(pt[0],pt[1]);else ctx.moveTo(pt[0],pt[1])
+     started=true
+    }
+    ctx.stroke();ctx.restore()
+   }
+   ring(t.z,.46);ring(goal,.8);ring(t.z+(goal-t.z)*phase,1-phase*.65)
+  }
+  ctx.save();ctx.translate(W/2,H/2);ctx.scale(dpr,dpr)
+  ctx.shadowBlur=4;ctx.shadowColor='#061622';ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle=col
+  ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,11,0,TAU);ctx.stroke()
+  ctx.beginPath()
+  if(t.error){ctx.moveTo(-4,-4);ctx.lineTo(4,4);ctx.moveTo(4,-4);ctx.lineTo(-4,4)}
+  else if(level){
+   for(const sign of [-1,1]){ctx.moveTo(-6,sign*(6-4*phase));ctx.lineTo(6,sign*(6-4*phase))}
+  }else{
+   const dir=dig?1:-1,k=dir*(8*phase-2)
+   ctx.moveTo(-5,k-4*dir);ctx.lineTo(0,k);ctx.lineTo(5,k-4*dir)
+  }
+  ctx.stroke();ctx.font='bold 12px Inter';ctx.textAlign='center'
+  const label=t.error?'Out of reach':level?'Level · '+(t.value/100).toFixed(2)+' m':t.op===34?t.steps?'Dig step':'Dig passage':mode+' · '+(t.wide?'1.2 m':fieldcraft.goods.spade?'50 cm':'35 cm')
+  ctx.fillText(label,0,31);ctx.restore()
+ }
  function draw(p){
   $('terraform').hidden=!allowed()
   if(!allowed()){if(enabled)close();if(s.body===0&&!s.trip)paintEffects(p);else{flash=null;dust=[]}return}
   paintEffects(p)
   if(!enabled){
-   const mode=typeof trail!=='undefined'?trail.spadeMode:null
-   if(!panel&&aerial()&&['Dig','Raise','Refill'].includes(mode)){
-    const t=airPoint()
-    if(t)groundOutline(p,t,mode==='Dig'?13:12,10)
-    if(t&&mode==='Raise'){
-     const [a,b]=t.hit,status=m.riverStatus?.(a,b)
-     if(status===3||status===4){
-      const i=m.riverLip(a,b,0),j=m.riverLip(a,b,1),[x,y]=alpine.local(p)
-      const at=pointInView(p,i-x,j-y,m.terrainLevel(i,j)+.45-alpine.height(p)-p.h)
-      if(at){
-       ctx.save();ctx.translate(at[0],at[1]);ctx.scale(dpr,dpr)
-       ctx.lineWidth=2;ctx.strokeStyle=status===4?'#ffae73':'#ffdf91'
-       ctx.shadowBlur=4;ctx.shadowColor='#102536'
-       ctx.beginPath();ctx.moveTo(-6,-12);ctx.lineTo(0,-6);ctx.lineTo(6,-12);ctx.stroke()
-       ctx.beginPath();ctx.arc(0,0,3,0,TAU);ctx.stroke();ctx.restore()
-      }
-     }
-    }
-    return
-   }
-   if((mode==='Steps'||mode==='Dig'&&s.tilt<-.12)&&!panel&&!s.wings&&!s.swim){
-    const t=digTarget(false,false,mode==='Steps')
-    if(t.steps){
-     const [x,y]=alpine.local(p),eye=alpine.height(p)+p.h
-     const sx=Math.sin(s.yaw),sy=Math.cos(s.yaw)
-     ctx.save();ctx.strokeStyle='#94fbe8';ctx.lineWidth=2*dpr
-     ctx.shadowColor='#09241c';ctx.shadowBlur=3;ctx.beginPath()
-     for(const [r,h] of [[-.49,0],[0,.32],[.49,0]]){
-      const q=pointInView(p,t.x-x+sy*r,t.y-y-sx*r,t.z+1.12+h-eye)
-      if(q)(r<0?ctx.moveTo:ctx.lineTo).call(ctx,q[0],q[1])
-     }
-     ctx.stroke();ctx.restore()
-    }
-   }else if((mode==='Dig'||mode==='Refill')&&!panel&&s.tilt>.16){
-    const bank=(s.wings||s.swim)&&!swimmingBelow()?bankTarget():null
-    if(bank?.error)return
-    const [i,j]=bank?[bank.x,bank.y]:spadePoint(),[x,y]=alpine.local(p),eye=alpine.height(p)+p.h
-    const z=bank?bank.z:m.footing(i,j,eye-.76)
-    if(Math.abs(eye-z)<5&&m.soilAt(i,j)>=.93&&!m.modified(i,j)){
-     ctx.save();ctx.strokeStyle=mode==='Dig'?'#ffe7b2':'#8effd2';ctx.lineWidth=dpr*1.6
-     ctx.shadowColor='#1e1309';ctx.shadowBlur=3;ctx.beginPath()
-     for(let n=0;n<=24;n++){
-      const a=n*TAU/24,u=i+.79*Math.cos(a),v=j+.79*Math.sin(a)
-      const h=Math.max(m.footing(u,v,eye-.76),m.terrainLevel(u,v))
-      const q=pointInView(p,u-x,v-y,h+.05-eye)
-      if(q&&Math.abs(h-z)<1.3)(n%6?ctx.lineTo:ctx.moveTo).call(ctx,q[0],q[1])
-     }
-     ctx.stroke();ctx.restore()
-    }
+   if(!panel&&typeof trail!=='undefined'){
+    const mode=trail.spadeMode
+    if(mode)shovelCursor(p,mode,shovelTarget(mode,fieldcraft.goods.spade))
+    if(trail.tin)waterLab.drawTin(p)
    }
    return
   }
   if(hold&&performance.now()>=hold.next){hold.next=performance.now()+180;apply(hold.dig)}
-  aim=shaping()?groundTarget(p):target(p)
-  if(aim)shaping()?groundOutline(p,aim):outline(p,aim)
+  aim=groundTarget(p)
+  if(aim)groundOutline(p,aim)
   ctx.save();ctx.fillStyle='#fff';ctx.strokeStyle='#082033a0';ctx.lineWidth=dpr*2;ctx.beginPath()
   ctx.arc(W/2,H/2,2.6*dpr,0,TAU);ctx.stroke();ctx.fill();ctx.restore()
-  const item=aim&&!shaping()?m.solidAt(...aim.hit):0
-  const under=(names[ids.indexOf(base(item))]||'Ground')+(item>=64?' '+labelOf(item):'')
-  const label=shaping()?(aim?names[tool]+' · '+(m.terrainLevel(...aim.hit)).toFixed(1)+' m':'Aim at open ground'):aim?under+' · '+aim.d.toFixed(1)+' m'+(tool===5?' · 5 m blast':''):'Aim closer · 22 m max'
+  const label=aim?names[tool]+' · '+m.terrainLevel(...aim.hit).toFixed(1)+' m':'Aim at open ground'
   const status=!memoryOK?'Session only':shared?(pending.length?'Saving…':more?'Syncing…':joined?'Crew saved':'Connecting…'):'Local save'
   if($('targetInfo').textContent!==label)$('targetInfo').textContent=label
   if($('saved').textContent!==status)$('saved').textContent=status
  }
- names.forEach((name,i)=>{
-  const b=document.createElement('button')
-  const n=i>=12?(i-5)%10:i%6+1
+ for(let i=12;i<=15;i++){
+  const b=document.createElement('button'),n=i-11,name=names[i]
   b.title=name+' ('+n+')';b.dataset.mat=i
-  if(i>=12){
    const paths=['M3 30Q18 14 33 30 M18 19V4m-7 7 7-7 7 7','M3 24Q18 39 33 24 M18 4v15m-7-7 7 7 7-7','M2 26Q10 12 18 20T34 14 M4 10H30','M2 26H34M8 6v12m-5-5 5 5 5-5m15-7v12m-5-5 5 5 5-5']
    b.innerHTML='<small>'+n+'</small><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="none" stroke="#8be6ed" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="'+paths[i-12]+'"/></svg>'+name
-  }else
-  b.innerHTML='<small>'+n+'</small><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="'+paints[i]+'" d="M18 1 35 10v18l-17 9-17-9V10z"/><path fill="#fff4" d="M1 10 18 1l17 9-17 9z"/><path fill="#00112255" d="M18 19l17-9v18l-17 9z"/>'+(i===5?'<path fill="#fff1d2" d="M1 16l17 9 17-9v6l-17 9-17-9z"/>':'')+'</svg>'+name
   b.onclick=()=>select(i);$('materials').append(b)
- })
- for(let i=0;i<3;i++)$('toolTabs').children[i].onclick=()=>select(last[i])
+ }
  $('smaller').onclick=()=>resize(-1);$('larger').onclick=()=>resize(1);resize(0)
  window.addEventListener('keyup',e=>{if(hold?.key===e.code)hold=null})
  $('terraform').onclick=open;$('dig').onclick=()=>apply(true);$('undoEdit').onclick=undo
@@ -850,13 +681,13 @@ const forge=(()=>{
  window.addEventListener('pointerup',()=>hold=null)
  document.addEventListener('pointerlockchange',()=>hold=null)
  canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
- canvas.addEventListener('wheel',e=>{if(enabled&&e.shiftKey){e.preventDefault();shaping()?resize(-Math.sign(e.deltaY)):select(group*6+(tool+Math.sign(e.deltaY)+6)%6)}},{passive:false})
+ canvas.addEventListener('wheel',e=>{if(enabled&&e.shiftKey){e.preventDefault();resize(-Math.sign(e.deltaY))}},{passive:false})
  // Map redrawing is explicit. Only revisit tiles touched by the existing
  // journal, never scan planetary terrain every frame.
  function soilTiles(fn){
   const seen=new Set()
   for(const [,x,y,,mat] of rendered){
-   if(mat<20||mat>32&&mat!==36&&mat!==37)continue
+   if(mat<20||mat>32&&mat!==36&&mat!==37&&mat!==38)continue
    const r=mat===36?23:mat===32?8:[8,11,15][(mat-20)%3]
    for(let i=(x-r)>>3;i<=(x+r)>>3;i++)for(let j=(y-r)>>3;j<=(y+r)>>3;j++){
     const key=i+','+j
@@ -865,5 +696,5 @@ const forge=(()=>{
    }
   }
  }
- return {soilTiles,aerial,airPoint,soar,scoop,buildEarth,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {soilTiles,aerial,airPoint,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,cycle(delta){select(12+(tool-8+delta)%4)},stroke:apply,get explosive(){return false},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
 })()
