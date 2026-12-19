@@ -16,7 +16,7 @@ function resize(){
  const c=$('compass'),w=c.clientWidth*2,h=c.clientHeight*2
  if(c.width!==w)c.width=w
  if(c.height!==h)c.height=h
- if(paused&&started&&!document.hidden)draw()
+ if(paused&&started&&!document.hidden){if(globalThis.earthStudio?.active)earthStudio.refresh();else draw()}
 }
 function fitDisplay(){
  if(canvas.width!==W)canvas.width=W
@@ -83,7 +83,7 @@ async function software(){
   renderMS=mix(renderMS||40,performance.now()-renderStart,.2)
   if(scene)scene.close();scene=m.img;frame=m.p
   begin()
-  if(paused){if(mobileDisplay&&alpine.weight(s)<1)draw();return}
+  if(paused){if(globalThis.earthStudio?.active)return earthStudio.refresh(false);if(mobileDisplay&&alpine.weight(s)<1)draw();return}
   if(alpine.weight(s)===1||document.hidden)return
   // Keep simulation and input on RAF. Never run a second tick from a worker event.
   requestScene()
@@ -237,6 +237,7 @@ function plasma(p){
  ctx.restore()
 }
 function flightView(){
+ if(globalThis.earthStudio?.active&&earthStudio.pose)return {...earthStudio.pose}
  const p=baseView()
  if(!p.body&&skyRules.calm&&skyRules.fair){p.weather=[0,0,0,0];p.fairClouds=true}
  // Override only the camera. The co-op weather clock and storm state keep running.
@@ -266,7 +267,7 @@ function drawMobile(fresh,alpha){
   if(gpuRender){
    frame=fresh
    try{
-    gpuRender(fresh,W,H,!fresh.mirror&&!firstPerson&&!s.walk)
+    gpuRender(fresh,W,H,!fresh.tune&&!fresh.mirror&&!firstPerson&&!s.walk)
     if(flightGL.isContextLost()||!flightGL.drawingBufferWidth||!flightGL.drawingBufferHeight){
      software().catch(failure);return
     }
@@ -664,6 +665,7 @@ function reportFrame(source,elapsed){
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
+ if(globalThis.earthStudio?.active){lastTime=t;earthStudio.render(t);return}
  const workStart=performance.now()
  if(typeof costScope!=='undefined'&&costScope.on)costScope.begin(workStart)
  const gamepad=pad.poll(t);pad.display()
@@ -851,6 +853,7 @@ function updateAudio(){
  wind.frequency.setTargetAtTime(300+1100*smooth(85000,0,s.h)+240*s.thrust,ac.currentTime,.25)
 }
 function menu(v,help=false){
+ if(globalThis.earthStudio?.active)return
  if(v)landingSpeed.close()
  if(v&&document.pointerLockElement)document.exitPointerLock()
  if(typeof pacing!=='undefined')pacing.invalidate()

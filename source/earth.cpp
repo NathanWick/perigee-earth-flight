@@ -172,6 +172,9 @@ float land(float x,float y){
  return sm(80,181,value+bend);
 }
 API(soilAt) float soilAt(float x,float y){return land(x,y);}
+// Temporary offsets while the simulation is paused in Earth Studio.
+// Same order as the terrainTune uniform. Zero is the gameplay recipe.
+float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "district.h"
 #include "biomes.h"
 #include "peaks.h"
@@ -191,9 +194,10 @@ float countryRock(float x,float y){
  surface=wildGround(habitat(x,y),surface);
  float city=district::weight(x,y);
  if(city>0)surface=mix(surface,district::height(x,y),city);
- surface=earthSurface(x,y,surface);
+ surface=earthSurface(x,y,surface)*(1+reliefBias);
  if(district::ready&&soil>0){
   auto w=district::at(x,y);
+  w.span*=1+valleyBias;
   if(w.water<w.span){
    float d=mx(0,w.water),u=d/w.span;
    float bank=sm(0,14,d)*1.6f+mn(d*.035f,21);
@@ -214,6 +218,11 @@ float baseTerrain(float x,float y){
  return hollows::surface(x,y,countryRock(x,y),hollows::site(x,y));
 }
 U revision=1;
+API(tuneEarth) void tuneEarth(float relief,float width,float frost,float valley){
+ if(reliefBias==relief&&widthBias==width&&frostBias==frost&&valleyBias==valley)return;
+ reliefBias=relief;widthBias=width;frostBias=frost;valleyBias=valley;
+ ++revision;
+}
 #include "sculpt.h"
 #include "blocks.h"
 // The survey and flight floor keep reporting the waterline. Derive a
@@ -367,7 +376,7 @@ float latitudeAt(float y){return ab(33.31f+y*.000008993216f);}
 // Use the same rain budget, snow line and polar cap as the globe shader.
 // Low boreal forest can remain green below the local snow line.
 float polar(float y){return sm(70,81,latitudeAt(y));}
-float frostLine(float y){return mx(0,4950-.87f*sq(latitudeAt(y)));}
+float frostLine(float y){return mx(0,4950+frostBias-.87f*sq(latitudeAt(y)));}
 float aridity(float y,district::Air a){return sm(.48f,.14f,a.wet)*sm(2900,1300,a.elevation)*(1-polar(y));}
 float dryland(float x,float y){
  float lat=latitudeAt(y);
@@ -439,7 +448,7 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
  V n=norm({-gx,-gy,1});
  float a=noise(x*.047f,y*.047f),b=noise(x*.0061f+42,y*.0061f);
  float rock=sm(.11f,.51f,1-n.z+z*.00049f+.14f*a);
- float snow=sm(310,480,z+b*125+a*52-(1-n.z)*281);
+ float snow=sm(310,480,z-frostBias*.10f+b*125+a*52-(1-n.z)*281);
  float climate=district::earthWeight(x,y),wet=.5f,high=0;
  if(climate>0){
   float frost=frostLine(y);

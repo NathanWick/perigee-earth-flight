@@ -22,7 +22,7 @@ const shaders = {
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
  uniform highp sampler2D islandChart,valleys,channels;
-${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
+${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform vec4 terrainTune; uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
@@ -456,7 +456,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    h=h*h/7.;
    raw=mix(raw,.165*h*soil+raw*(.14+.65*smoothstep(50.,1550.,h)),w);
   }
-  return mountains(p,raw);
+  return mountains(p,raw)*(1.+terrainTune.x);
  }
  float heightAt(vec2 at,vec2 uv,float land,float lod){
   float m=textureLod(rockMap,at/163840.,max(0.,lod)).r;
@@ -673,14 +673,14 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float proximity=1.-smoothstep(1600000.,4300000.,distanceM);
    float l=log2(max(1.,mapScale*R/13000.));
    vec2 environment=textureLod(channels,uv,l).ba;
-   float relief=mountains(chartOrigin.xy+chartDelta,environment.x*environment.x*(255.*255./7.));
+   float relief=(1.+terrainTune.x)*mountains(chartOrigin.xy+chartDelta,environment.x*environment.x*(255.*255./7.));
    float upland=smoothstep(200.,3100.,relief);
    float dry=(1.-smoothstep(.14,.48,environment.y))*(1.-smoothstep(1300.,2900.,relief));
    vec3 hills=mix(vec3(.39,.42,.22),vec3(.12,.26,.16),environment.y);
    hills=mix(hills,vec3(.68,.49,.30),dry);
    hills=mix(hills,vec3(.47,.43,.37),upland*.74);
    float cap=smoothstep(70.,81.,abs(degrees(geo.y)));
-   float snow=max(cap,smoothstep(-230.,420.,relief-max(0.,4950.-2856.*geo.y*geo.y)));
+   float snow=max(cap,smoothstep(-230.,420.,relief-max(0.,4950.+terrainTune.z-2856.*geo.y*geo.y)));
    hills=mix(hills,vec3(.86,.904,.951),snow);
    // The day texture is a colour reference only. Preserve the solar
    // terminator, city lights and the separate moving cloud field.
@@ -747,8 +747,8 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    vec2 p=chartOrigin.xy+chartDelta;
    float w=smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)))*(1.-districtWeight(p));
    vec2 env=textureLod(channels,mapUV(geo),log2(max(1.,mapScale*R/13000.))).ba;
-   float altitude=mountains(p,env.x*env.x*(255.*255./7.));
-   float frost=max(0.,4950.-2856.*geo.y*geo.y);
+   float altitude=(1.+terrainTune.x)*mountains(p,env.x*env.x*(255.*255./7.));
+   float frost=max(0.,4950.+terrainTune.z-2856.*geo.y*geo.y);
    // A low valley between snow-covered ridges must stay low when tinted.
    // Do not let the repeating fine lattice produce a grid of snow
    // caps once a summit is too small to carry meaningful relief.
@@ -887,7 +887,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float farWeight=max(smoothstep(2800.,9200.,px),smoothstep(880000.,1150000.,length(chartDelta)));
    vec3 basinSample=vec3(0.,9999.,0.);
    if(farWeight<1.)basinSample=drainage(address,px,false,pdx,pdy);
-   float flowCoverage=mix(basinSample.x,min(.31,orbital*.46),farWeight);
+   float flowCoverage=mix(basinSample.x,min(.31,orbital*.46*(1.+terrainTune.y)),farWeight);
    float coverageWeight=smoothstep(.002,.06,land)*(1.-smoothstep(8000000.,22000000.,state.x));
    // Reuse the ground material and apply the valley's illumination and
    // air column to both banks. A distant strand cannot shine through fog.
@@ -1092,7 +1092,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['hasColour','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['terrainTune','hasColour','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'earthColour'),4)
   gl.uniform1i(gl.getUniformLocation(prog,'district'),6)
@@ -1270,6 +1270,7 @@ async function buildRenderer(gl,fixedResolution=false){
     gl.uniform4f(loc.entryHeat,p.skin||290,p.tip||290,p.port||290,p.starboard||290)
     gl.uniform2f(loc.shock,p.glowL||0,p.glowR||0)
    }
+   if(loc.terrainTune)gl.uniform4fv(loc.terrainTune,p.tune||[0,0,0,0])
    if(loc.airLayer)gl.uniform1f(loc.airLayer,+(p.aerial!==false))
    if(loc.enhanced)gl.uniform1f(loc.enhanced,typeof trials!=='undefined'&&trials.classic?0:1)
    if(loc.deckHeight)gl.uniform1f(loc.deckHeight,height)

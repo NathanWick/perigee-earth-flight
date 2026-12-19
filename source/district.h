@@ -82,6 +82,7 @@ Layer at(float x,float y){
      d=ab((b*u-a*v)/len-offset);
     }
     if(r<160&&d<r+240)r*=1+(1-sm(96,240,d-r))*(.087f*sin1(.0039f*x+.0047f*y)+.045f*sin1(-.011f*x+.013f*y)+.018f*sin1(.037f*x+.029f*y));
+    r*=1+widthBias;
     // The outline is the union of the wet strips. Inside the union use
     // the closest centreline, so a wide trunk cannot lift a tributary.
     if(l.water>0?d-r<l.water:(d<=r&&d<axis)){

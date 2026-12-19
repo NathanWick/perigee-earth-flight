@@ -109,3 +109,35 @@
 [data-icon="shake"]{--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' fill='none' d='M7 4h10v16H7ZM3 8l-1 8m19-8 1 8'/%3E%3C/svg%3E")}
 [data-icon="keys"]{--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' fill='none' d='M2 5h20v14H2Zm4 4h.1m4 0h.1m4 0h.1m4 0h.1M7 15h10'/%3E%3C/svg%3E")}
 [data-icon="plus"]{--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' fill='none' d='M18 10a8 8 0 1 0-16 0 8 8 0 1 0 16 0m-2 6 6 6M6 10h8M10 6v8'/%3E%3C/svg%3E")}
+
+#studioLaunch{display:flex;align-items:center;width:100%;padding:13px 16px;gap:12px;margin-top:14px;color:#caffff;background:linear-gradient(105deg,#114950,#122c40);border:1px solid #65d5dc82;border-radius:15px}
+#studioLaunch span{margin-left:auto;font:12px Mono,monospace;color:#94e6ec}
+.inspectingEarth :is(#hud,#shade,#pacing,#liveCosts,#costRects,#tally,#reticle){visibility:hidden!important}
+#earthStudio,#earthStudio::backdrop{background:none;backdrop-filter:none;border:0;box-shadow:none}
+#earthStudio{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;color:#f3f9ff;font:14px Inter,sans-serif;overflow:hidden}
+#studioView{position:absolute;inset:0;cursor:grab;touch-action:none}
+#studioView:active{cursor:grabbing}
+#studioPin{pointer-events:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1.5px solid #fff;border-radius:50%;width:9px;height:9px;box-shadow:0 0 0 1px #11263a88,0 0 9px #0007}
+#earthStudio section{position:absolute;left:16px;top:16px;background:#081926f5;border:1px solid #c2ebff47;box-shadow:0 10px 45px #06111e52;border-radius:21px;padding:15px 18px 12px;box-sizing:border-box;width:min(320px,100vw - 32px);max-height:calc(100% - 32px);overflow-y:auto;scrollbar-width:thin;text-align:left;overscroll-behavior:contain}
+#earthStudio header,#earthStudio .studyPair{display:flex;gap:6px;align-items:center;justify-content:space-between}
+#earthStudio header span{font:11px Mono,monospace;letter-spacing:1.6px;margin-right:auto;color:#7fe8ed}
+#earthStudio h2{font:25px Space,sans-serif;margin:5px 0 12px;letter-spacing:-.5px}
+#earthStudio button,#earthStudio select{font:13px Inter,sans-serif;color:#f3f9ff;display:block;padding:7px 10px;min-height:30px;background:#1a3244;border-radius:9px;border:1px solid #cee4fa32;cursor:pointer}
+#earthStudio select{min-width:0;max-width:100%}
+#earthStudio button:is(:hover,[aria-pressed=true]){background:#98ecf4;color:#082130}
+#earthStudio .studyPair>*{flex:auto}
+#earthStudio strong{font:15px Mono,monospace;color:#8df5fa;text-align:right;white-space:nowrap}
+#earthStudio input{accent-color:#77e4ee;cursor:pointer;margin:0}
+#earthStudio input[type=range]{display:block;width:100%;height:18px;margin:4px 0 8px;padding:0}
+#earthStudio #scaleStudio{margin:9px 0}
+#earthStudio #moreStudio{margin-top:10px}
+#earthStudio.folded :is(#moreStudio,h2){display:none}
+#earthStudio.folded header{margin-bottom:10px}
+#earthStudio label{display:block;font:13px Inter,sans-serif;cursor:pointer}
+#earthStudio .studyPair label{display:flex;gap:6px;align-items:center;margin:5px 0 14px;justify-content:center}
+#earthStudio output{float:right;color:#a1ebed;font:13px Mono,monospace}
+#studioMix{background:#6589bb;height:4px;border-radius:3px;margin:13px 0 8px;overflow:hidden}
+#studioMix b{display:block;height:100%;float:right;background:#72e1d1}
+#studioReading{white-space:pre-line;color:#b8d5e8;font:12px/1.45 Mono,monospace;margin-bottom:15px}
+#earthStudio p{font:12px/1.5 Inter,sans-serif;margin:10px 0 0;color:#9ab9ca}
+@media(max-width:660px){#earthStudio section{top:auto;bottom:10px;left:10px;max-height:49%;width:calc(100% - 20px);padding:12px 15px}#earthStudio h2{display:none}#earthStudio header{margin-bottom:9px}}

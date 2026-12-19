@@ -214,5 +214,5 @@ const costScope=(()=>{
    '<small>Share of measured game main-thread time<br>'+foot+'<br>Last input → draw submitted '+fmt(latency)+' ms<br>Outlines estimate pass bounds</small>'
   last=now
  }
- return {get on(){return on},begin,end,measure,pace,landing,invalidate,render,staticDraw,draw,space}
+ return {get on(){return on},bands,classify,begin,end,measure,pace,landing,invalidate,render,staticDraw,draw,space}
 })()

@@ -79,7 +79,7 @@ const alpine=(()=>{
   return m.elevation(x+e,y+n)
  }
  // Keep the volume in front of the ship until it clears the upper deck.
- const weight=p=>m&&p.body===0?smooth(3600,1280,p.h):0
+ const weight=p=>m&&p.body===0?smooth(3600,1280,p.h/(p.blendScale||1)):0
  // Exact nested lattices in the same metre chart as the surface renderer.
  // Only one slice (1,024 points) per frame, including during a fast descent.
  const bands=[[128,22000,16800,3800],[32,14500,11500,3500],[8,8200,5800,1950]]
@@ -746,7 +746,7 @@ const alpine=(()=>{
   gl.generateMipmap(gl.TEXTURE_2D)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.uniform1i(loc('channels'),4)
-  const waterLoc=loc('riverCentre[0]'),chartHeight=loc('chartHeight'),regional=typeof earthChart!=='undefined'?earthChart.upload(gl,5):null
+  const tuning=loc('terrainTune'),waterLoc=loc('riverCentre[0]'),chartHeight=loc('chartHeight'),regional=typeof earthChart!=='undefined'?earthChart.upload(gl,5):null
   gl.uniform1i(loc('district'),5)
   const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
@@ -780,6 +780,7 @@ const alpine=(()=>{
   }
   return (w,h,p,x,y)=>{
    if(gl.isContextLost())return false
+   if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
    const ground=p.walk&&p.h<210&&config[16]!==2
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,ground?2:1,nHull,config)
@@ -967,7 +968,7 @@ const alpine=(()=>{
   config[241]=dx;config[242]=dy
   config[23]=p.cloudTime??p.time
   config[20]=+!!(p.walk||Number.isFinite(p.anchor));config[21]=height(p);config[22]=p.clearance??p.h
-  if(!p.walk&&!firstPerson){
+  if(!p.walk&&!firstPerson&&!p.tune){
    const pose=hullPose(p,w/h)
    config[16]=2
    config.set([...pose.center,...pose.body.flat()],100)
@@ -1013,7 +1014,7 @@ const alpine=(()=>{
   const sun=p.sun,sign=1
   const lamp=unit([sun[0]*sign,sun[1]*sign,Math.max(.11,sun[2])])
   config.set([1,...sun,smooth(-.096,.122,sun[2]),(p.solar.days%1)*TAU,...lamp,1-smooth(0,.157,Math.abs(sun[2]))],170)
-  if(p.mirror){
+  if(p.mirror||p.tune){
    config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)

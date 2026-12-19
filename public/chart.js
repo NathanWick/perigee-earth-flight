@@ -154,6 +154,7 @@ float mountains(vec2 p,float base){
  uniform highp sampler2DArray district;
  uniform vec2 riverCentre[2];
  uniform float chartHeight;
+ uniform vec4 terrainTune;
  // Unresolved facets contribute directional light only. Neither this
  // lookup nor the satellite colour controls the water or collision masks.
  vec3 strataBand(vec2 q,float pixel,float period){
@@ -277,6 +278,7 @@ float mountains(vec2 p,float base){
     // Shared bank undulations stay anchored in chart metres.
     r*=1.+(1.-smoothstep(96.,240.,dist-r))*(.087*sin(dot(position,vec2(.0039,.0047)))+.045*sin(dot(position,vec2(-.011,.013)))+.018*sin(dot(position,vec2(.037,.029))));
    }
+   r*=1.+terrainTune.y;
    if(carve){
     float span=(ref.w&32u)!=0u?130.:1950.;
     if(channel.y>0.?dist-r<min(channel.y,span):(dist<=r&&dist<axis)){
@@ -319,6 +321,7 @@ float mountains(vec2 p,float base){
   return mix(vec3(.038,.187,.248),vec3(.201,.476,.435),clamp(.21+.49*grain+(.39+.34*grain)*shoal,0.,1.));
  }
  float valleyFloor(vec3 ch,float height){
+  ch.z*=1.+terrainTune.w;
   if(ch.y>=ch.z)return height;
   float d=max(0.,ch.y),u=d/ch.z;
   float bank=ch.x+smoothstep(0.,14.,d)*1.6+min(d*.035,21.);
