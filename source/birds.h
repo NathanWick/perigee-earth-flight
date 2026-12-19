@@ -48,7 +48,7 @@ if(f>=penguin&&f<=peacock){
  }
  for(int j=-1;j<=1;j+=2){
   float y=j*w*.858f;
-  if(fly&&(loft<0||loft>.12f)&&resting<.84f){
+  if(!foldBody&&fly&&(loft<0||loft>.12f)&&resting<.84f){
    V shoulder=pos(.107f,y,h+.097f),elbow=pos(-.081f,y+j*.326f,h+.217f+.29f*beat),tip=pos(-.321f,y+j*.699f,h+.118f+.562f*beat);
    V back=pos(-.291f,y,h-.059f);
    fin(shoulder,elbow,back,c);fin(elbow,tip,back,c*.88f);

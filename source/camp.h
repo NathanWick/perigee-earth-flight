@@ -230,7 +230,40 @@ void flame(V p,float size,float seedValue){
  }
  for(int j=start;j<count;j++)verts[j].c=(verts[j].c&0xffffff)|0x40000000;
 }
+// Resolve continuous ground and partial blocks, then the same air runs
+// used for the excavated and generated cavern walls.
+API(torchSolid) int torchSolid(float x,float y,float z){
+ int i=fl(x),j=fl(y);
+ if(auto c=lookup(i,j)){
+  int h=fl(z),m=c->get(h);
+  return m&&z-h>=bottomAt(m,x-i,y-j)&&z-h<topAt(m,x-i,y-j);
+ }
+ z-=runoff::floorShift(x,y);
+ if(!strata::cut(x,y)&&!hollows::tube(i+.5f,j+.5f)&&z>strata::skin(x,y)-4)
+  return z<=strata::skin(x,y);
+ auto col=strata::section(i,j,strata::band(z));
+ for(int n=0;n<col.n;n++){
+  auto a=col.air[n];
+  float base=n==col.n-1&&!col.breach?strata::skin(x,y):col.base(a,y);
+  if(z>base&&z<a.hi)return 0;
+ }
+ return 1;
+}
+float fixtures[1+32*6];
+API(torchBuffer) float* torchBuffer(){return fixtures;}
 void fires(){
+ // Lights use the nearest four emitters. Mounts remain visible beyond that.
+ for(int j=0;j<mn(32,fixtures[0]);j++){
+  auto p=fixtures+1+6*j;
+  V base={p[0],p[1],p[2]},arm={p[3],p[4],p[5]};
+  if(!visible(base,1.6f))continue;
+  space(base,0,1,root(dot(base-eye,base-eye)));
+  rod(base-arm*.075f,base+arm*.92f,.042f,.049f,rgb(0x985733),7);
+  rod(base-arm*.038f,base+arm*.13f,.086f,.069f,rgb(0x544439),8);
+  rod(base+arm*.73f,base+arm,.072f,.08f,rgb(0x482c20),7);
+  rod(base+arm*.80f,base+arm*.85f,.075f,.076f,rgb(0xdb9348),7);
+  flame(base+arm,.43f,base.x+base.y*.23f);
+ }
  for(int j=0;j<int(params[192])&&j<4;j++){
   auto v=params+193+4*j;
   if(v[3]<0)continue; // Steady exhibit lamp shares the light list only.

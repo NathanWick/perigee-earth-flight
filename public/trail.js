@@ -118,8 +118,15 @@ const trail=(()=>{
    const r=pack[i];if(r.down)continue
    follow(r,i,x,y,s,dt,false);push(r,-1)
   }
+  const terrainRev=bodies.length?m.worldRevision():0
   for(const b of bodies){
    if(b.ref&&online())continue
+   // Excavation can remove a support even after the body has gone to sleep.
+   if(b.revision!==terrainRev){
+    b.revision=terrainRev
+    const surface=m.footing(b.x,b.y,b.z+.36)
+    if(Math.abs(surface-b.base)>.008){b.asleep=false;b.base=surface;b.stamp=s.time}
+   }
    if(!b.asleep){
     let left=Math.min(.28,Math.max(0,s.time-b.stamp));b.stamp=s.time
     while(left>1e-6){
@@ -148,17 +155,24 @@ const trail=(()=>{
       b.x=fx;b.y=fy;b.base=next
      }else b.vx=b.vy=0
      b.vz-=9.81*h;b.z+=b.vz*h
+     if(b.z<=b.base&&b.vz<-.95){
+      // A short, damped hinge impulse travels into the limbs on contact.
+      b.kick=Math.min(1,b.kick+Math.min(14,-b.vz)*.069)
+      b.spin+=Math.min(1.4,-b.vz*.17)*(1-b.roll/1.54)
+     }
+     b.kick*=Math.exp(-h*5.2);b.age+=h
      if(contact&&Math.abs(b.z-b.base)<.08){b.z=b.base;b.vz=0}
      b.spin+=(11*Math.cos(b.roll)/Math.max(.48,b.scale)-2.7*b.spin)*h
      b.roll+=b.spin*h
      if(b.roll>1.54){b.roll=1.54;b.spin*=-.14}
      if(b.z<=b.base){
       b.z=b.base;b.vz=b.vz< -1?-b.vz*.15:0
-      if(!sliding&&b.roll>1.51&&Math.abs(b.spin)<.18&&Math.hypot(b.vx,b.vy,b.vz)<.06)b.asleep=true
+      if(!sliding&&b.kick<.01&&b.roll>1.51&&Math.abs(b.spin)<.18&&Math.hypot(b.vx,b.vy,b.vz)<.06)b.asleep=true
      }
     }
    }
    b.glance=b.side*b.roll;b.graze=Math.min(1,b.roll*.69);b.visualZ=b.z
+   b.motion=b.asleep?0:b.kick*Math.sin(b.age*19)
    if(!b.kind&&distance(b,x,y)<154)push(b,-5)
   }
  }
@@ -170,7 +184,7 @@ const trail=(()=>{
    const old=bodies.shift()
    if(!old.ref){m.revive(old.id);down.delete(old.id)}
   }
-  bodies.push({...o,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,stamp:s.time,
+  bodies.push({...o,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
    z:Math.max(base,o.z-.69*k),vx:v*Math.cos(dir),vy:v*Math.sin(dir),vz:.46,roll:0,spin:1.52,side:Math.sin(dir-a)>0?-1:1,a})
  }
  function sees(o,v,d){

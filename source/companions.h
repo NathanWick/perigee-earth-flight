@@ -1,24 +1,73 @@
 void settleRig(int firstSpawn,float x,float y,float k,float bottom){
-   // Fit a rigid local frame to the rendered terrain, then resolve the
-   // deepest contact over the actual mesh. Work camera-relative for precision.
-   float r=mn(.8f,mx(.18f,k*.52f)),floor=groundAt(x,y);
-   bool natural=ab(footing(x,y,bottom+.24f)-floor)<.55f&&!modified(fl(x),fl(y));
-   float air=natural?mx(0,bottom-footing(x,y,bottom+.24f)):0;
-   float contact=natural?sm(.68f,.04f,air):0;
-   float gx=(groundAt(x+r,y)-groundAt(x-r,y))*contact/(2*r*chartEast);
-   float gy=(groundAt(x,y+r)-groundAt(x,y-r))*contact/(2*r);
-   V normal=norm({-gx,-gy,1}),east=norm({1,0,gx}),north=cross(normal,east);
-   V vertical=projectRay({0,0,1}),pivot=toCam({x,y,bottom});
-   float lift=-1e8f;
-   for(int j=firstSpawn;j<count;j++){
-    V &v=verts[j].p,d=v-pivot;
-    V q=east*dot(d,projectRay({1,0,0}))+north*dot(d,projectRay({0,1,0}))+normal*dot(d,vertical);
-    v=pivot+projectRay(q);
-    float height=natural?groundAt(x+q.x/chartEast,y+q.y)-floor:0;
-    lift=mx(lift,height-q.z);
+ if(firstSpawn==count)return;
+ float r=mn(.8f,mx(.18f,k*.52f)),floor=groundAt(x,y);
+ float base=footing(x,y,bottom+.24f),air=mx(0,bottom-base);
+ bool natural=ab(base-floor)<.55f&&!modified(fl(x),fl(y));
+ // Use the actual mesh in open terrain. In a cave, on stairs or on a
+ // roof, sample the solid interval supporting the body, never the sky.
+ if(!natural)floor=base;
+ auto support=[&](float u,float v){
+  if(natural)return groundAt(x+u/chartEast,y+v)-floor;
+  float z=footing(x+u/chartEast,y+v,bottom+.38f)-floor;
+  return z>.39f?0.f:mx(-k,z);
+ };
+ float contact=sm(.68f,.04f,air);
+ float gx=(support(r,0)-support(-r,0))*contact/(2*r);
+ float gy=(support(0,r)-support(0,-r))*contact/(2*r);
+ V vertical=projectRay({0,0,1}),east=projectRay({1,0,0}),north=projectRay({0,1,0});
+ V pivot=toCam({x,y,bottom})+projectRay(geographic(modelTail));
+ // A single lowest point (e.g. an antler) can leave the whole torso
+ // suspended. Find the least lift for a small bounded rotation about the
+ // mass centre. Use a sparse set of extreme contacts for the fit, then
+ // resolve every vertex of the final rigid transform against the ground.
+ V bin[16];for(auto &b:bin)b.z=1e7f;
+ float lowX=1e7f,highX=-1e7f,lowY=1e7f,highY=-1e7f;
+ for(int j=firstSpawn;j<count;j++){
+  V d=verts[j].p-pivot,q={dot(d,east),dot(d,north),dot(d,vertical)};
+  verts[j].p=q;
+  lowX=mn(lowX,q.x);highX=mx(highX,q.x);lowY=mn(lowY,q.y);highY=mx(highY,q.y);
+  int i=int(sat(.5f+q.x/(2.6f*k))*3.999f)+4*int(sat(.5f+q.y/(2.6f*k))*3.999f);
+  if(q.z<bin[i].z)bin[i]=q;
+ }
+ if(contact>.005f){
+  float bx=gx,by=gy,vx=gx,vy=gy;
+  float cx=.39f*(highX+lowX),cy=.39f*(highY+lowY),best=1e7f;
+  for(auto &q:bin)if(q.z<1e6f)q.z-=support(q.x,q.y);
+  for(int n=0;n<12;n++){
+   float cost=-1e7f;V arm{};
+   for(auto q:bin)if(q.z<1e6f){
+    float t=-q.z-vx*(q.x-cx)-vy*(q.y-cy);
+    if(t>cost){arm=q;cost=t;}
    }
-   lift+=.006f+(natural?floor+air-bottom:0);
-   for(int j=firstSpawn;j<count;j++)verts[j].p=verts[j].p+vertical*lift;
+   if(cost<best){best=cost;gx=vx;gy=vy;}
+   float speed=.29f/(mx(.15f,k)*(1+n*.62f));
+   vx=bx+mx(-.28f,mn(.28f,vx-bx+(arm.x-cx)*speed));
+   vy=by+mx(-.28f,mn(.28f,vy-by+(arm.y-cy)*speed));
+  }
+  float settle=contact*sm(.38f,1.42f,ab(rollBody));
+  gx=mix(bx,gx,settle);gy=mix(by,gy,settle);
+ }
+ V normal=norm({-gx,-gy,1}),u=norm({1,0,gx}),v=cross(normal,u);
+ float lift=-1e8f;
+ // Expensive interval queries are bounded per nearby non-terrain body.
+ float grid[9][9];
+ if(!natural&&contact>0)for(int a=0;a<9;a++)for(int b=0;b<9;b++)grid[a][b]=support((a-4)*.36f*k,(b-4)*.36f*k);
+ for(int j=firstSpawn;j<count;j++){
+  V d=verts[j].p,q=u*d.x+v*d.y+normal*d.z;
+  verts[j].p=pivot+projectRay(q);
+  float z=0;
+  if(contact>0){
+   if(natural)z=support(q.x,q.y);
+   else{
+    float a=mx(0,mn(7.999f,4+q.x/(.36f*k))),b=mx(0,mn(7.999f,4+q.y/(.36f*k)));
+    int i=int(a),l=int(b);
+    z=mix(mix(grid[i][l],grid[i+1][l],a-i),mix(grid[i][l+1],grid[i+1][l+1],a-i),b-l);
+   }
+  }
+  lift=mx(lift,contact*z-q.z);
+ }
+ lift+=.002f+floor+air-bottom;
+ for(int j=firstSpawn;j<count;j++)verts[j].p=verts[j].p+vertical*lift;
 }
 namespace bonds {
 void draw(){
@@ -65,7 +114,7 @@ void draw(){
   float coatGround=p[14]==-1?p[13]:terrainZ(x,y);
   strideWeight=p[8];feeding=sat(p[11]);headTurn=mx(-.25f,mn(.25f,p[12]));
   float time=T;
-  if(fallen){T=0;foldBody=mx(.001f,p[11]);rollBody=p[12];feeding=headTurn=0;p[11]=p[12]=0;crowdLOD=sq(X-x)+sq(Y-y)>35*35?2:0;}
+  if(fallen){T=0;flail=p[8];strideWeight=p[8]=0;foldBody=mx(.001f,p[11]);rollBody=p[12];feeding=headTurn=0;p[11]=p[12]=0;crowdLOD=sq(X-x)+sq(Y-y)>35*35?2:0;}
   if(type>=27)zoo::show(type,x,y,a,phase,k,0);
   else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
   else if(type==12)dolphin(x,y,a,phase,0);
@@ -86,11 +135,11 @@ void draw(){
      if(fallen){
       // Fold the humerus back, then hinge the primaries alongside the
       // torso. An extended vertical wing must not prop up a resting bird.
-      float t=sm(.05f,.84f,foldBody);
+      float t=sm(.05f,.84f,foldBody)*(1+.065f*flail*j);
       V shoulder=pos(.13f,.055f*j,.03f);
-      V elbow=shoulder+axisX*(-.36f*sin1(t*1.43f))+axisY*(j*.36f*cos1(t*1.43f));
-      V wrist=elbow+axisX*(.31f*sin1(t*1.45f))+axisY*(j*.31f*cos1(t*1.45f));
-      V tip=wrist-axisX*(.55f*sin1(.35f+t*1.12f))+axisY*(j*.55f*cos1(.35f+t*1.12f));
+      V elbow=shoulder+axisX*(-.36f*sin1(t*1.535f))+axisY*(j*.36f*cos1(t*1.535f));
+      V wrist=elbow+axisX*(.31f*sin1(t*1.53f))+axisY*(j*.31f*cos1(t*1.53f));
+      V tip=wrist-axisX*(.55f*sin1(.35f+t*1.20f))+axisY*(j*.55f*cos1(.35f+t*1.20f));
       rod(shoulder,elbow,k*.072f,k*.061f,c);rod(elbow,wrist,k*.064f,k*.048f,c);
       for(int i=0;i<5;i++){
        V feather=mix(wrist,elbow,.12f*i);
@@ -113,7 +162,7 @@ void draw(){
   if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k);
   if(fallen){
    settleRig(firstSpawn,x,y,k,p[13]);
-   T=time;rollBody=foldBody=0;
+   T=time;rollBody=foldBody=flail=0;
   }
   if(spawned&&count>firstSpawn&&nItems<4096){
    items[nItems++]={identity(p),type,x,y,k,a,firstSpawn,count};

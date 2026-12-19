@@ -678,7 +678,7 @@ bool smallProp(V p,float radius){
  return guard>0&&quick&&!shadowPass&&!crowdLOD&&
         dot(eye-p,eye-p)>sq(radius*fov*.155f);
 }
-float rollBody=0,foldBody=0;
+float rollBody=0,foldBody=0,flail=0;
 void space(V p,float heading,float k,float d){
  float a=cos1(heading),b=sin1(heading);
  axisX={k*a,k*b,0};axisY={-k*b,k*a,0};axisZ={0,0,k};
@@ -1128,10 +1128,15 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   if(foldBody>0){
    // Constrain each limb to its sagittal plane. The opposing hinges
    // have constant bone lengths and stop short of straight or fully folded.
-   float a=i*(.12f+foldBody*(.44f+.065f*j)),b=-i*(.15f+foldBody*(.85f+.085f*j));
+   float a=i*(.12f+foldBody*(.44f+.065f*j)+.28f*flail*j),b=-i*(.15f+foldBody*(.85f+.085f*j)-.20f*flail*j);
    float l=back*.49f;
-   knee=shoulder+axisX*(l*sin1(a))-axisZ*(l*cos1(a));
-   heel=knee+axisX*(l*sin1(b))-axisZ*(l*cos1(b));
+   // Rotate in the hip socket toward the dependent side. Preserve both
+   // segment lengths and keep the upper pair from sticking straight out.
+   float lay=(rollBody>0?1.f:-1.f)*sm(.23f,1.f,foldBody);
+   float lean=lay*mx(.02f,.156f-.090f*j*lay)*mn(1.5f,.9f/back);
+   V down=axisZ*cos1(lean)+axisY*sin1(lean);
+   knee=shoulder+axisX*(l*sin1(a))-down*(l*cos1(a));
+   heel=knee+axisX*(l*sin1(b))-down*(l*cos1(b));
   }
   rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
   rod(knee,heel,k*thick,k*thick*.67f,dark,4);
@@ -1165,7 +1170,10 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   float neck=deer||horse?.59f:hare?.21f:.133f;
   float bend=.26f+.053f*sin1(phase*3.25f)*gait+.045f*breath+1.94f*graze+(fox||wolf?.57f*browse:0)+.064f*browse*sin1(5.1f*T+phase);
   V shoulder=pos(len*.73f,0,back+.045f);
-  V head=pos(len*.78f+neck*sin1(bend),glance,back+neck*cos1(bend));
+  float lay=(rollBody>0?1.f:-1.f)*sm(.05f,1.f,foldBody);
+  bend+=foldBody*(.58f+.19f*flail);
+  float droop=lay*(stag?-.07f:.15f);
+  V head=pos(len*.78f+neck*sin1(bend)*cos1(droop),glance-neck*sin1(droop),back+neck*cos1(bend)*cos1(droop));
   rod(shoulder,head,.16f*k,.102f*k,stag?fur*.74f:fur,7);
   if(deer||horse)rod(shoulder+axisX*.104f,head+axisX*(.083f-.04f*graze),k*.083f,k*.05f,cream,5);
   bonds::band(shoulder,head,k*(deer||horse?.184f:bison||bear?.346f:.21f),k,.64f);
@@ -1655,6 +1663,8 @@ void raster(int start,int end){
      }
      if((ink>>24)>=10&&(ink>>24)<=50&&v>=blockEnd&&depth[k]>0)
       paint=mix(unpack(image[k]),paint,(float(ink>>24)-10)/40);
+     if((ink>>24)>=52&&(ink>>24)<=62&&v>=blockEnd&&params[134]==6)
+      paint=mix(unpack(image[k]),paint,.13f+.065f*((ink>>24)-52));
      depth[k]=z;
      image[k]=(ink>>24)==64&&illumination?pack(paint)&0xffffff:pack(paint);
     }

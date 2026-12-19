@@ -27,7 +27,7 @@ const forge=(()=>{
   }
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
-   if(op[4]>=50&&op[4]<=59){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
+   if(op[4]>=50&&op[4]<=60){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
    else m.edit(...op.slice(1))
   }
   if(snapshot)m.restoreFlow(snapshot)

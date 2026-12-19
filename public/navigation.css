@@ -118,9 +118,9 @@
 #studioView{position:absolute;inset:0;cursor:grab;touch-action:none}
 #studioView:active{cursor:grabbing}
 #studioPin{pointer-events:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1.5px solid #fff;border-radius:50%;width:9px;height:9px;box-shadow:0 0 0 1px #11263a88,0 0 9px #0007}
-#earthStudio section{position:absolute;left:16px;top:16px;background:#081926f5;border:1px solid #c2ebff47;box-shadow:0 10px 45px #06111e52;border-radius:21px;padding:15px 18px 12px;box-sizing:border-box;width:min(320px,100vw - 32px);max-height:calc(100% - 32px);overflow-y:auto;scrollbar-width:thin;text-align:left;overscroll-behavior:contain}
-#earthStudio header,#earthStudio .studyPair{display:flex;gap:6px;align-items:center;justify-content:space-between}
-#earthStudio header span{font:11px Mono,monospace;letter-spacing:1.6px;margin-right:auto;color:#7fe8ed}
+#earthStudio aside{position:absolute;left:16px;top:16px;background:#081926f5;border:1px solid #c2ebff47;box-shadow:0 10px 45px #06111e52;border-radius:21px;padding:15px 18px 12px;box-sizing:border-box;width:min(366px,100vw - 32px);max-height:calc(100% - 32px);overflow:auto;scrollbar-width:thin;text-align:left;overscroll-behavior:contain}
+#earthStudio .studioHeader,#earthStudio .studyPair{display:flex;gap:6px;align-items:center;justify-content:space-between}
+#earthStudio .studioHeader span{font:11px Mono,monospace;letter-spacing:1.6px;margin-right:auto;color:#7fe8ed}
 #earthStudio h2{font:25px Space,sans-serif;margin:5px 0 12px;letter-spacing:-.5px}
 #earthStudio button,#earthStudio select{font:13px Inter,sans-serif;color:#f3f9ff;display:block;padding:7px 10px;min-height:30px;background:#1a3244;border-radius:9px;border:1px solid #cee4fa32;cursor:pointer}
 #earthStudio select{min-width:0;max-width:100%}
@@ -132,7 +132,7 @@
 #earthStudio #scaleStudio{margin:9px 0}
 #earthStudio #moreStudio{margin-top:10px}
 #earthStudio.folded :is(#moreStudio,h2){display:none}
-#earthStudio.folded header{margin-bottom:10px}
+#earthStudio.folded .studioHeader{margin-bottom:10px}
 #earthStudio label{display:block;font:13px Inter,sans-serif;cursor:pointer}
 #earthStudio .studyPair label{display:flex;gap:6px;align-items:center;margin:5px 0 14px;justify-content:center}
 #earthStudio output{float:right;color:#a1ebed;font:13px Mono,monospace}
@@ -140,4 +140,25 @@
 #studioMix b{display:block;height:100%;float:right;background:#72e1d1}
 #studioReading{white-space:pre-line;color:#b8d5e8;font:12px/1.45 Mono,monospace;margin-bottom:15px}
 #earthStudio p{font:12px/1.5 Inter,sans-serif;margin:10px 0 0;color:#9ab9ca}
-@media(max-width:660px){#earthStudio section{top:auto;bottom:10px;left:10px;max-height:49%;width:calc(100% - 20px);padding:12px 15px}#earthStudio h2{display:none}#earthStudio header{margin-bottom:9px}}
+@media(max-width:660px){#earthStudio aside{top:auto;bottom:10px;left:10px;max-height:49%;width:calc(100% - 20px);padding:12px 15px}#earthStudio h2{display:none}#earthStudio .studioHeader{margin-bottom:9px}}
+
+#earthStudio .studioHeader{position:sticky;top:-15px;z-index:2;margin:-15px -18px 8px;padding:12px 18px 9px;background:#0a1e2c;border-bottom:1px solid #bbe0ec22}
+#earthStudio :is(#downStudio,#upStudio){flex:0 0 35px;padding-inline:0}
+#earthStudio #siteStudio{flex:1 1 0;width:0;min-width:0}
+#earthStudio #eyeStudio{flex:none}
+#earthStudio #bandStudio{flex:1 1 0;width:0;min-width:0;text-overflow:ellipsis}
+#earthStudio .studyPair button{white-space:nowrap}
+#earthStudio #adjustStudio{display:grid;gap:1px}
+#earthStudio #adjustStudio label{min-width:0}
+#earthStudio #adjustStudio input{box-sizing:border-box;min-width:0;max-width:100%}
+@media(max-height:870px) and (min-width:661px){
+ #earthStudio #adjustStudio{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+ #earthStudio #adjustStudio label:nth-child(5){grid-column:1/-1}
+ #earthStudio aside{width:min(428px,48vw)}
+ #earthStudio #adjustStudio label{font-size:12px}
+}
+@media(max-width:660px){
+ #earthStudio .studioHeader{top:-12px;margin:-12px -15px 9px;padding:9px 15px}
+ #earthStudio #adjustStudio input{height:25px}
+ #earthStudio #studioPin{z-index:-1}
+}

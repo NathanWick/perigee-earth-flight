@@ -12,7 +12,7 @@ window.earthStudio=(()=>{
   ['heading','Heading',0,359,0,1,'°']]
  panel.innerHTML=`
  <div id="studioView" aria-label="Drag to pan and scroll to zoom"></div>
- <section><header><span>PERIGEE &nbsp; / &nbsp; DEV LAB</span><button id="foldStudio" aria-expanded="true" aria-label="Collapse controls">−</button><button id="quitStudio">Exit</button></header>
+ <aside><div class="studioHeader"><span>PERIGEE &nbsp; / &nbsp; DEV LAB</span><button id="foldStudio" aria-expanded="true" aria-label="Collapse controls">−</button><button id="quitStudio">Exit</button></div>
  <h2>Earth Studio</h2>
  <div class="studyPair"><select id="siteStudio" aria-label="View location"><option value="">Current position</option>${places}<option value="pan" hidden>Custom position</option></select><strong id="eyeStudio"></strong></div>
  <input id="scaleStudio" type="range" aria-label="Altitude" min="0" max="10000" step="1">
@@ -22,7 +22,7 @@ window.earthStudio=(()=>{
  <div id="adjustStudio">${sliders.map(([name,label,min,max,value,step,unit])=>`<label>${label}<output></output><input type="range" id="es${name}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`).join('')}</div>
  <div class="studyPair"><label><input id="esair" type="checkbox" checked>Haze</label><label><input id="escloud" type="checkbox">Clouds</label><label><input id="essun" type="checkbox" checked>Daylight</label></div>
  <div class="studyPair"><button id="baseStudio" aria-pressed="false">Compare defaults</button><button id="resetStudio">Reset</button></div>
- <p>Drag to pan · Scroll to zoom · Esc to return<br>Local preview only. River paths stay fixed.</p></div></section>
+ <p>Drag to pan · Scroll to zoom · Esc to return<br>Local preview only. River paths stay fixed.</p></div></aside>
  <div id="studioPin" aria-hidden="true"></div>`
  document.body.append(panel)
  const floor=1.72,ceiling=16000000,span=Math.log(ceiling/floor),radians=Math.PI/180

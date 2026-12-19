@@ -139,9 +139,14 @@ void wings(float x,float y,float z,float a,float k,float flap,int type,U signatu
  for(int j=-1;j<=1;j+=2){
   V v=pos(-.23f,0,0),u=pos(.31f,0,0);
   V elbow=pos(.18f,j*.56f,.13f+.3f*flap),tip=pos(-.27f,j*(1.13f-.22f*ab(flap)),flap*.87f);
+  if(foldBody){
+   float bend=foldBody*(1.47f+.08f*flail);
+   elbow=pos(.18f-.56f*sin1(bend),j*(.08f+.48f*cos1(bend)),.13f);
+   tip=pos(-.27f-.7f*sin1(bend),j*(.09f+1.04f*cos1(bend)),.08f);
+  }
   face(u,v,elbow,pack(mix(c,haze,fade)));
   face(elbow,tip,v,pack(mix(parrot?rgb(0x1863e1):butterfly?rgb(0x302329):c*.7f,haze,fade)));
-  if(parrot||butterfly)face(elbow,tip,pos(.44f,.79f*j,.65f*flap),pack(parrot?rgb(0xffcc17):c));
+  if(!foldBody&&(parrot||butterfly))face(elbow,tip,pos(.44f,.79f*j,.65f*flap),pack(parrot?rgb(0xffcc17):c));
  }
 }
 void currents(Habitat b){

@@ -84,7 +84,7 @@ const fieldcraft=(()=>{
   logs-=cost
   if(key==='torches')goods.torches+=2
   else goods[key]=true
-  $('result').textContent=label+' crafted · '+({torches:'Use slot 8',axe:'Cuts trees faster',pick:'Use slot 6 at ore',spade:'Deeper scoops · Tap 7 again to change modes',sword:'Stronger strikes'})[key]
+  $('result').textContent=label+' crafted · '+({torches:'Slot 8 · Aim at a wall or floor',axe:'Cuts trees faster',pick:'Use slot 6 at ore',spade:'Deeper scoops · Tap 7 again to change modes',sword:'Stronger strikes'})[key]
   save();stock()
  }
  function useCraft(i,mode='Till'){
@@ -100,6 +100,7 @@ const fieldcraft=(()=>{
    if(!mine){mine={start:s.time,target:vein(x,y,u,v)}}
    return
   }
+  if(i===7)return mountTorch(x,y,u,v)
   if(Math.abs(z-c[21])>1.1||m.ceiling(a+.5,b+.5,z)<z+1.25)return notify('Aim at open ground nearby')
   if(i===6){
    if(!goods.spade)return notify('Craft a wooden shovel in your backpack · Z')
@@ -107,11 +108,49 @@ const fieldcraft=(()=>{
    if(!m.grassland(a,b))return notify('Till only open, level grass')
    if(forge.campEdit(a,b,0,56)){sound(130,.18,.07);notify('Soil tilled')}
   }
-  if(i===7){
-   if(!goods.torches)return notify('Craft torches with one log · Z')
-   if(fires.has(key)||m.waterDepth(a+.5,b+.5)>0||m.shoreDistance(a+.5,b+.5)<0)return notify('Choose a dry empty spot')
-   if(forge.campEdit(a,b,Math.round(z*2),54)){goods.torches--;save();notify('Torch placed · '+goods.torches+' left')}
+ }
+ // Store centimetres plus two direction bytes in the existing integer edit
+ // journal. Older vertical posts (54) retain their original coordinates.
+ function fixture(x,y,z){
+  const cm=Math.floor(z/65536),code=z-cm*65536,a=(code>>8)*Math.PI/128,b=(code&255)*Math.PI/510
+  return {x:x/100,y:y/100,z:cm/100,post:true,arm:[.86*Math.cos(b)*Math.cos(a),.86*Math.cos(b)*Math.sin(a),.86*Math.sin(b)]}
+ }
+ function mountTorch(x,y,u,v){
+  if(!goods.torches)return notify('Craft torches with one log · Z')
+  const eye=c[21]+1.72+(s.jump||0),solid=m.torchSolid
+  function trace(pitch){
+   const ray=[u*Math.cos(pitch),v*Math.cos(pitch),-Math.sin(pitch)]
+   const at=r=>[x+r*ray[0],y+r*ray[1],eye+r*ray[2]]
+   for(let d=.1;d<=4.81;d+=.05){
+    if(!solid(...at(d)))continue
+    let a=d-.05,b=d
+    for(let i=0;i<10;i++){
+     const t=(a+b)*.5
+     if(solid(...at(t)))b=t;else a=t
+    }
+    if(a<.18)return null
+    const [X,Y,Z]=at(a)
+    // Integrate normals over a small contact disk to avoid a one-axis
+    // answer on diagonal walls, grass slopes and the edge of a block.
+    let nx=0,ny=0,nz=0
+    for(let i=0;i<48;i++){
+     const dz=(i+.5)/24-1,w=Math.sqrt(1-dz*dz),dx=w*Math.cos(i*2.39996),dy=w*Math.sin(i*2.39996)
+     if(solid(X+.085*dx,Y+.085*dy,Z+.085*dz)){nx-=dx;ny-=dy;nz-=dz}
+    }
+    const n=Math.hypot(nx,ny,nz)
+    if(n<1||nz<-.62*n)return null
+    const angle=Math.round(Math.atan2(ny,nx)*128/Math.PI)&255
+    const tilt=nz>.88*n?255:Math.round(510/Math.PI*Math.max(.39,Math.min(1.42,Math.atan2(nz+.96*n,Math.hypot(nx,ny)))))
+    return [Math.round(100*X),Math.round(100*Y),Math.round(100*Z)*65536+angle*256+tilt]
+   }
   }
+  const aim=s.tilt||0,edit=trace(aim)??(aim>=-.05&&aim<.42?trace(.64):null)
+  if(!edit)return notify('Aim at a wall or floor within 4.8 m')
+  const f=fixture(...edit),[dx,dy,dz]=f.arm
+  for(let t=.12;t<=1.15;t+=.08)if(solid(f.x+dx*t,f.y+dy*t,f.z+dz*t))return notify('Make room above the torch')
+  if(m.waterDepth(f.x,f.y)>.02&&f.z<m.terrainLevel(f.x,f.y)&&f.z>m.terrainLevel(f.x,f.y)-m.waterDepth(f.x,f.y)-.05)return notify('Choose a dry spot')
+  for(const other of fires.values())if(Math.hypot(f.x-other.x,f.y-other.y,f.z-(other.z??m.elevation(other.x,other.y)))<.45)return notify('Too close to another light')
+  if(forge.campEdit(...edit,60)){goods.torches--;save();notify('Torch placed · '+goods.torches+' left')}
  }
 
  function vein(x,y,u,v){
@@ -244,6 +283,7 @@ const fieldcraft=(()=>{
   else if(op===52)fires.delete(k)
   else if(op===53)m.removeStump(x,y)
   else if(op===54)fires.set(k,{x:x+.5,y:y+.5,key:k,z:z*.5,post:true})
+  else if(op===60)fires.set(token,fixture(x,y,z))
   else if(op===55){oreTaken.add(k);m.fieldEdit(x,y,op)}
   else if(op===57)m.chipStump(x,y)
   else if(op===58||op===59){cracks.set(k,op-57);m.fieldEdit(x,y,op)}
@@ -265,19 +305,13 @@ const fieldcraft=(()=>{
  function scan(x,y){
   tree=null
   if(!eligible())return
-  // The axe makes contact 218 ms into its swing. Allow a stroke that
-  // will land at impact, independently of log bounce / pickup timing.
-  const fallingHere=action?.mode===2
-  const canStrike=!fallingHere||s.time-action.start+.218>=fallTime(action.h)
+  // The cut creates a stump immediately. Falling timber is a separate body.
   const trunk=m.findTree(x,y,s.yaw,c[21],+festive)
-  const trunkData=trunk&&fallingHere&&!canStrike&&c.slice(162,169)
-  if((fallingHere||!trunk||c[167]<.55||c[168]>3.2)&&m.findStump(x,y,s.yaw,c[21])&&
-     (canStrike||point(c[162],c[163])!==action.key)){
+  if((action?.mode===2||!trunk||c[167]<.55||c[168]>3.2)&&m.findStump(x,y,s.yaw,c[21])){
    tree={x:c[162],y:c[163],key:point(c[162],c[163]),stump:true,h:1,need:c[165],hits:c[164],f:c[167],d:c[168]}
    return
   }
   if(!trunk)return
-  if(trunkData)c.set(trunkData,162)
   const key=point(c[162],c[163])
   const need=m.cutResistance(c[162],c[163],c[164])-(goods.axe&&!scope()?1:0)
   const depth=scars.get(key)||0
@@ -285,7 +319,10 @@ const fieldcraft=(()=>{
  }
  function chop(){
   if(!m||!eligible()||panel||paused)return false
-  if(swing)return true
+  if(swing){
+   if(swing.struck&&swing.key!=null&&s.time-swing.start>.25)swing.buffered=true
+   return true
+  }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
    if(c?.[248]===1&&!snake){
@@ -310,12 +347,11 @@ const fieldcraft=(()=>{
    heldAxe=false;return notify('Swing missed · Move within 3.2 m')
   }
   if(target.stump){
-   heldAxe=false
    if(m.findStump(x,y,s.yaw,c[21])&&point(c[162],c[163])===target.key){
     const done=!!c[164]||c[165]===1
     if(!forge.campEdit(target.x,target.y,1,done?53:57))return
     if(audio)trailSound(done?'crack':'chop')
-    if(done)tree=null
+    if(done){tree=null;heldAxe=false;lockKey=null}
     notify(done?(target.need===1?'Low stump cleared · One log':'Stump cleared · Second log'):'First log cut · One swing left')
    }
    return
@@ -366,13 +402,22 @@ const fieldcraft=(()=>{
   for(const f of fires.values()){
    const d2=(f.x-x)**2+(f.y-y)**2
    if(d2>10000)continue
-   f.d=d2;list.push(f)
+   f.d=d2+(f.z!=null?(f.z-c[21])**2:0);list.push(f)
    if(!f.post&&d2<2.25**2&&(!near||near.d>d2))near=f
   }
   list.sort((a,b)=>a.d-b.d)
+  const mounts=new Float32Array(m.memory.buffer,m.torchBuffer(),193)
+  mounts[0]=0
+  for(const f of list)if(f.arm&&mounts[0]<32){
+   mounts.set([f.x,f.y,f.z,...f.arm],1+6*mounts[0]++)
+  }
   c[192]=Math.min(4,list.length)
   for(let i=0;i<c[192];i++){
    const f=list[i],t=s.time+f.x
+   if(f.arm){
+    c.set([f.x+f.arm[0],f.y+f.arm[1],f.z+f.arm[2]-.62,-2.4-.08*Math.sin(10*t)],193+4*i)
+    continue
+   }
    c.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],193+4*i)
   }
   spot=null
@@ -478,7 +523,11 @@ const fieldcraft=(()=>{
   if(swing){
    const t=s.time-swing.start
    if(t>=.218&&!swing.struck){swing.struck=true;strike(x,y)}
-   if(t>=.502)swing=null
+   if(t>=.502){
+    const queued=swing.buffered&&swing.key===tree?.key
+    swing=null
+    if(queued&&tree?.stump&&!heldAxe)chop()
+   }
   }
   const age=action?s.time-action.start:0
   if(action?.mode===2){

@@ -550,6 +550,27 @@ const alpine=(()=>{
      col*=1.+clamp(coat,-.34,.31)*fade;
     }
     float opacity=1.;
+    // Storm triangles carry optical density in a reserved vertex range.
+    if(terrain==0&&receiveSun>.202&&receiveSun<.245){
+     vec3 w=axes*point;
+     vec2 cell=(w.xy+fieldPhase)*.015625+vec2(.021,-.013)*w.z;
+     float curl=texture(rock,cell+vec2(-.063,.029)*immersion.y).g;
+     float density=(receiveSun*255.-52.)*.065+.13;
+     opacity=clamp(density*(.68+.69*curl),.065,.81);
+     col*=.87+curl*.29;
+    }
+    // Low mist has its own wind drift. Keep the near field crisp and
+    // suppress it indoors, in caves, underwater and above the valleys.
+    if(airLayer>0.&&terrain==1&&immersion.x<=0.&&camera.z<1850.&&length(point)>46.){
+     vec3 delta=axes*point;
+     float d=length(delta);
+     vec2 site=(fieldPhase+delta.xy)/1024.;
+     float drift=texture(grass,site*2.+vec2(.002,.0008)*immersion.y).g;
+     float patchy=smoothstep(.17,.73,drift+.17*sin(site.x*18.849556+site.y*37.699112+.07*immersion.y));
+     float layer=(1.-smoothstep(40.,335.,delta.z))*(1.-smoothstep(280.,1850.,camera.z));
+     float fog=layer*smoothstep(46.,520.,d)*(1.-smoothstep(1700.,5300.,d))*(.029+.154*wet)*(.45+.77*patchy);
+     col=mix(col,mix(vec3(.71,.821,.89),vec3(.56,.63,.68),wet)*ambient,fog);
+    }
     bool sea=receiveSun>.036&&receiveSun<.201&&terrain==0;
     if(sea||immersion.x>0.){
      vec3 path=axes*point;
@@ -722,10 +743,10 @@ const alpine=(()=>{
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
-    if(m.waveVertices()){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+    if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
     if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0)
     else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
-    if(m.waveVertices())gl.disable(gl.BLEND)
+    if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
    }
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   }
@@ -855,10 +876,10 @@ const alpine=(()=>{
    }
    valid=false;paint()
    gl.uniform1i(terrain,0)
-   if(m.waveVertices()){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+   if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
    else gl.drawArrays(gl.TRIANGLES,split,count-split)
-   if(m.waveVertices())gl.disable(gl.BLEND)
+   if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }

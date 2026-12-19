@@ -9,6 +9,7 @@ const {trials,skyRules,flightView,s}=Function('$','document',
  file('physics')+'\n'+file('universe')+'\n'+file('trials')+'\n'+viewer+
  '\nconst s=initial(),trail={option(){}};function baseView(){return view(s)};return {trials,skyRules,flightView,s}')(find,{createElement:element})
 const button=name=>ui.labCards.children.find(n=>n.innerHTML.includes('<strong>'+name+'</strong>'))
+assert(trials.falls&&trials.fear&&trials.sound&&!trials.risk)
 const cloud=button('No clouds'),haze=button('Distance haze')
 assert.equal(cloud.attributes['aria-pressed'],'false')
 assert.equal(haze.attributes['aria-pressed'],'true')

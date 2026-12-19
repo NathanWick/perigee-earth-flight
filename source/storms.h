@@ -57,6 +57,8 @@ void cyclone(){
  float x=params[136],y=params[137],z=terrainZ(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
  if(sq(X-x)+sq(Y-y)>2000*2000)return;
  auto axis=[&](float u){return V{x+u*(13+8*sin1(u*6+t*.47f)),y+u*8*cos1(t*.36f+u*4),z+u*(94+88*f)};};
+ // A single camera-facing layer avoids stacking the far and near
+ // sides into an opaque cylinder. Codes 52..62 carry density.
  V ring[29]={};
  for(int row=0;row<=38;row++){
   float u=row/38.f,r=span*(1.35f+6*f*f+8*u+25*u*u*u+53*sm(.87f,1,u)+10*sm(.17f,0,u));
@@ -69,11 +71,26 @@ void cyclone(){
    float band=.13f*cos1(4*a+32*u-6*t)+.08f*sin1(7*a+90*u-8*t);
    V col=mix(rgb(0x896d52),rgb(0x637383),sm(.01f,.32f,u))*(.74f-.3f*f+.36f*cos1(a+.82f)+.56f*scud+band);
    col=col+V{97,128,175}*(pulse()*sm(.12f,.94f,u));
-   if(row&&i){
-    face(prev,prior,p,pack(col));face(p,prior,ring[i],pack(col*1.05f));
+   float facing=((X-c.x)*cos1(a-.1122f)+(Y-c.y)*sin1(a-.1122f))/mx(r,root(sq(X-c.x)+sq(Y-c.y)));
+   if(row&&i&&(facing>-.06f||sq(X-c.x)+sq(Y-c.y)<sq(r))){
+    float density=(.37f+.27f*f+.48f*scud+band)*(.26f+.74f*sm(-.05f,.59f,facing));
+    density*=.49f+.51f*sm(0,.11f,u);
+    U ink=(pack(mix(col,haze,fog(root(sq(X-x)+sq(Y-y)))*.44f))&0xffffff)|(U(52+10*sat(density))<<24);
+    face(prev,prior,p,ink);face(p,prior,ring[i],ink);
    }
    prev=p;prior=ring[i];ring[i]=p;
   }
+ }
+ // Broken wisps rising around the core and the skirt of ground dust.
+ for(int i=0;i<200;i++){
+  float u=rand1(i+311)+t*(.081f+.025f*rand1(i+20));u-=fl(u);
+  float a=TAU*rand1(i+901)+t*(1.77f+.46f*rand1(i))+u*3;
+  float r=span*(2.3f+6*f*f+9*u+25*u*u*u+14*sm(.21f,0,u))*(1+.41f*rand1(i+54));
+  V radial={cos1(a),sin1(a),0},sweep=V{-sin1(a),cos1(a),.42f}*(r*.19f+1.6f);
+  V p=axis(u)+radial*r;
+  V up={0,0,1.1f+1.5f*rand1(i+444)};
+  U ink=(pack(mix(rgb(0x98765d),rgb(0x9dacb8),sm(.02f,.32f,u)))&0xffffff)|0x34000000;
+  face(p-sweep,p+up,p+sweep,ink);
  }
  for(int i=0;i<170+670*f;i++){
   float u=t*.175f+rand1(i+78);u-=fl(u);

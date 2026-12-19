@@ -1,6 +1,6 @@
 // Session-only switches. A test herd never enters the companion save or network roster.
 const trials=(()=>{
- const flags={aerial:true},choices=[
+ const defaults={aerial:true,sound:true,fear:true,falls:true},flags={...defaults},choices=[
  ['noClouds','No clouds','Clear the sky and cloud shadows from orbit to touchdown. Local view only.','M12 33a8 8 0 1 1 2-16 12 12 0 0 1 23 4 6 6 0 0 1 2 12H12M7 6l38 36'],
  ['aerial','Distance haze','A thin blue haze separates distant ridges. Disable for terrain checks.','M4 27l12-14 8 9 9-14 14 19M10 30h33M5 36h25m5 0h11M13 41h24'],
  ['people','Threat response','Aim 5 at a person. Watch their hands, route and witnesses.','M15 36v-9l-6-8m6 8 7-10m-7 12v6m-3-16a3 3 0 1 1 6 0a3 3 0 1 1-6 0M33 34l4-9 5 1 3 6m-9-7-6 3m5-8a3 3 0 1 1 6 0a3 3 0 1 1-6 0'],
@@ -32,7 +32,7 @@ const trials=(()=>{
  }
  refresh()
  function reset(){
-  for(const [k] of choices)set(k,k==='aerial')
+  for(const [k] of choices)set(k,!!defaults[k])
   trail.option('reset',false)
   $('trialTip').textContent='Tests cleared · Default play restored'
  }
