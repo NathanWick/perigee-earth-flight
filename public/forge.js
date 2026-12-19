@@ -36,6 +36,7 @@ const forge=(()=>{
   if(!m.size())s.feet=undefined
  }
  function world(id,copy=false){
+  warnedFlow=false
   m?.clearFlood?.()
   if(typeof fieldcraft!=='undefined')fieldcraft.travel(id)
   shared=id;cursor=0;more=false;hold=null;dust=[];flash=null
@@ -179,6 +180,7 @@ const forge=(()=>{
   }
   return null
  }
+ let warnedFlow=false
  function airStroke(kind){
   const point=airPoint()
   if(!point)return notify('Aim at open land within 120 m')
@@ -187,6 +189,10 @@ const forge=(()=>{
   rendered.push(op);submit(op)
   burst([op[0],x-.5,y-.5,m.elevation(x,y)-.5,32])
   if(!memoryOK)notify('Storage full · Session only')
+  else if(m.flowLimited?.()&&!warnedFlow){
+   warnedFlow=true
+   notify('Water simulation limit reached · New channels may have reduced flow detail')
+  }
  }
  function buildEarth(dam){
   if(!m||enabled||!s.walk||s.body!==0||s.trip||s.climb)return notify('Build on Earth')

@@ -123,7 +123,7 @@ void extend(int &size){
  for(int q=0;q<n;q++){
   int id=order[q];
   if(steps[id]<=2)tile[id].bank=true;
-  if(steps[id]>=19)continue;
+  if(steps[id]>=28)continue;
   for(int k=0;k<4;k++){
    int x=tile[id].x+dx[k],y=tile[id].y+dy[k],a=get(x,y);
    if(a<0){

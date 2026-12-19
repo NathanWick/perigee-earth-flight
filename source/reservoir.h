@@ -37,6 +37,17 @@ struct Pool {
 Pool pool[N];int active[N],num;
 struct Shelf {int x,y,owner,next;float threshold;};
 Shelf shelves[limit];int used,buckets[32768];
+// On a breach the fine reach recedes over time. Keep the surrounding
+// four-metre contours on that same clock, even if the dam no longer exists.
+struct Drawdown{int x,y,next;float level;};
+Drawdown tail[limit];int previous,links[32768];
+float recession,remaining;
+float outgoing(int x,int y){
+ if(!previous)return dry;
+ for(int i=links[seed(x,y)&32767]-1;i>=0;i=tail[i].next)
+  if(tail[i].x==x&&tail[i].y==y)return tail[i].level-recession;
+ return dry;
+}
 // Multiple paths may reach the same shelf. Always admit at the lowest
 // connecting contour, even after restacking changes the search order.
 int order[limit+1],slot[limit],queued;
@@ -73,7 +84,37 @@ float height(int x,int y){
  if(!r.known||r.a!=x||r.b!=y)r={x,y,baseTerrain(x*4+2,y*4+2),true};
  return r.h;
 }
-void clear(){if(used)memset(buckets,0,sizeof buckets);used=num=0;}
+void clear(){
+ if(used)memset(buckets,0,sizeof buckets);
+ if(previous)memset(links,0,sizeof links);
+ used=num=previous=0;recession=remaining=0;
+}
+void retain(int x,int y,float level){
+ if(level<=height(x,y)-2)return;
+ int &slot=links[bucket(x,y)];
+ for(int i=slot-1;i>=0;i=tail[i].next){
+  if(tail[i].x!=x||tail[i].y!=y)continue;
+  tail[i].level=mx(tail[i].level,level);return;
+ }
+ if(previous>=limit)return;
+ tail[previous]={x,y,slot-1,level};slot=++previous;
+}
+void remember(){
+ if(!live){clear();return;}
+ if(previous)memset(links,0,sizeof links);
+ int saved=previous;previous=0;
+ for(int i=0;i<saved;i++){
+  auto s=tail[i];retain(s.x,s.y,s.level-recession);
+ }
+ for(int i=0;i<used;i++){
+  auto &s=shelves[i];float z=pool[s.owner].level;
+  if(z+.38f>=s.threshold)retain(s.x,s.y,z);
+ }
+ remaining=recession=0;
+ for(int i=0;i<previous;i++)remaining=mx(remaining,tail[i].level-height(tail[i].x,tail[i].y)+2);
+ if(used)memset(buckets,0,sizeof buckets);
+ used=num=0;
+}
 void add(int x,int y,float via,int owner){
  auto &p=pool[owner];
  if(get(x>>1,y>>1)>=0)return;
@@ -94,7 +135,7 @@ void add(int x,int y,float via,int owner){
 // Continue connected contour bands past the metre grid. No coarse sample
 // can bridge from one side of a fine edit tile to the other.
 void rebuild(){
- clear();
+ remember();
  for(int t=0;t<tiles;t++){
   auto &g=meter[t];
   if(g.station<0||(g.station>>6)!=t||g.diverts)continue;
@@ -130,13 +171,21 @@ void rebuild(){
   }
  }
 }
-void tick(float dt){for(int a=0;a<num;a++)pool[active[a]].tick(dt);}
+void tick(float dt){
+ for(int a=0;a<num;a++)pool[active[a]].tick(dt);
+ if(previous){
+  recession+=dt*.55f;
+  if(recession>=remaining){memset(links,0,sizeof links);previous=0;}
+ }
+}
 float surface(float x,float y){
- if(!used)return dry;
- int j=lookupShelf(int(fl(x))>>2,int(fl(y))>>2);
- if(j<0)return dry;
+ if(!used&&!previous)return dry;
+ int u=int(fl(x))>>2,v=int(fl(y))>>2;
+ float old=outgoing(u,v);
+ int j=lookupShelf(u,v);
+ if(j<0)return old;
  auto &s=shelves[j];float z=pool[s.owner].level;
- return z+.38f>=s.threshold?z:dry;
+ return z+.38f>=s.threshold?mx(old,z):old;
 }
 API(lakeSize) int shelfCount(){return used;}
 API(lakeCrest) float crest(int x,int y){

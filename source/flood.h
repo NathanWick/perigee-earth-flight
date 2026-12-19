@@ -3,7 +3,7 @@
 namespace flood {
 constexpr int width=161,half=width/2,total=width*width,capacity=2048;
 struct Cell{
- float base,water,delta,u,v;
+ float base,water,delta,u,v,support;
  U revision;
  bool wall,surveyed,wet,listed;
 };
@@ -69,7 +69,7 @@ float height(int x,int y,Cell &p){
   p.base=c?float(c->top):terrainZ(x,y);
  }
  int i=tiles?index(x,y):-1;
- return i>=0?cells[i].level:p.base;
+ return p.support=i>=0?cells[i].level:p.base;
 }
 float height(int k){
  auto &a=patches[k>>6];
@@ -124,6 +124,53 @@ void emit(){
   s.amount-=rate;
   if(s.amount<.0001f)s=sources[--count];
  }
+}
+// A moving solid displaces finite pours, too. Relax only the affected
+// columns and their downhill faces. Transfer equal volumes, stop at
+// intact banks, and leave ordinary transport to the next fixed tick.
+void rebed(){
+ if(!on||!size)return;
+ int n=0;
+ static int work[capacity*64];
+ static float ceiling[capacity*64];
+ for(int i=0;i<size;i++){
+  int k=active[i];auto &p=pool[k];
+  float old=p.support,base=p.base;
+  if(height(k)<=old+.0001f||p.base<=base+.0001f)continue;
+  ceiling[k]=old+p.water;
+  work[n++]=k;
+ }
+ if(!n)return;
+ for(int round=0;round<24;round++){
+  bool moved=false;
+  for(int i=0;i<n;i++){
+   int k=work[i];auto &a=patches[k>>6];auto &p=pool[k];
+   float z=p.support+p.water,excess=mn(p.water,z-ceiling[k]);
+   if(excess<.000001f)continue;
+   int x=a.x*8+(k&7),y=a.y*8+((k>>3)&7);
+   float sum=0,w[4];int to[4];
+   for(int j=0;j<4;j++){
+    int b=to[j]=id(x+dx[j],y+dy[j],true);
+    w[j]=b<0?0:mx(0,z-height(b)-pool[b].water);
+    sum+=w[j];
+   }
+   if(sum<=.00001f)continue;
+   float scale=mn(.19f,excess/sum);
+   for(int j=0;j<4;j++)if(w[j]>0){
+    int b=to[j];list(b);
+    float flux=w[j]*scale;
+    p.delta-=flux;pool[b].delta+=flux;
+    patches[b>>6].stamp=patches[k>>6].stamp=epoch+1;
+   }
+   moved=true;
+  }
+  if(!moved)break;
+  for(int i=0;i<size;i++){
+   auto &p=pool[active[i]];
+   p.water=mx(0,p.water+p.delta);p.delta=0;
+  }
+ }
+ ++epoch;wake();
 }
 bool tick(){
  emit();

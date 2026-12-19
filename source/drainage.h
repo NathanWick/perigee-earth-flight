@@ -12,11 +12,27 @@ U epoch=1;
 void schedule();void update();
 int moving[N*64],movingCount;
 float remainder;
-namespace river {namespace lake{void clear();} extern int halo;void init(int);}
+namespace river {namespace lake{void clear();float surface(float,float);} extern int halo;void init(int);}
 namespace reach{void reset();}
+namespace flood{extern bool on;void rebed();}
+// Keep a compact footprint for inland edits. Only connected waterways
+// need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
+struct Footprint{int x,y,next;bool idle;};
+Footprint inland[65536];int buckets[8192],recorded;
+bool limited;
+int footprint(int x,int y,bool add=false){
+ int &b=buckets[seed(x,y)&8191];
+ for(int p=b;p;p=inland[p-1].next)
+  if(inland[p-1].x==x&&inland[p-1].y==y)return p-1;
+ if(!add||recorded==65536)return -1;
+ inland[recorded]={x,y,b,true};b=++recorded;return recorded-1;
+}
+API(flowLimited) int hydraulicLimit(){return limited;}
 void reset(){
  reach::reset();river::lake::clear();
- river::halo=0;
+ river::halo=0;limited=false;
+ if(recorded)memset(buckets,0,sizeof buckets);
+ recorded=0;
  if(tiles)memset(table,0,sizeof table);
  tiles=movingCount=0;pending=false;remainder=0;++epoch;
 }
@@ -30,15 +46,38 @@ int get(int i,int j,bool add=false){
  for(int a=0;a<64;a++){auto &n=cells[id*64+a];n.depth=-1;n.front=0;n.level=dry;}
  return id;
 }
+constexpr int dx[]={1,-1,0,0},dy[]={0,0,1,-1};
 void changed(int x,int y,int r){
+ int left=(x-r-5)>>3,right=(x+r+5)>>3,low=(y-r-5)>>3,high=(y+r+5)>>3;
+ bool connected=false;
+ for(int j=low;j<=high;j++)for(int i=left;i<=right;i++){
+  int u=i*8+4,v=j*8+4;
+  if(get(i,j)>=0||land(u,v)<.12f||shoreDistance(u,v)<11||
+     river::lake::surface(u,v)>dry)connected=true;
+  for(int k=0;k<4&&!connected;k++)if(get(i+dx[k],j+dy[k])>=0)connected=true;
+  if(footprint(i,j,true)<0)connected=true;
+ }
+ if(!connected){pending|=flood::on;return;}
  pending=true;
- for(int j=(y-r-5)>>3;j<=(y+r+5)>>3;j++)
-  for(int i=(x-r-5)>>3;i<=(x+r+5)>>3;i++){
-   int b=get(i,j);
-   if(b>=0&&!tile[b].core)river::halo--;
-   if(b<0)b=get(i,j,true);
-   if(b>=0)tile[b].dirty=tile[b].core=true;
+ int n=0;
+ auto activate=[&](int i,int j){
+  int b=get(i,j);
+  if(b>=0&&!tile[b].core)river::halo--;
+  if(b<0)b=get(i,j,true);
+  if(b<0){limited=true;return;}
+  tile[b].dirty=tile[b].core=true;
+  int a=footprint(i,j);
+  if(a>=0)inland[a].idle=false;
+  queue[n++]=b;
+ };
+ for(int j=low;j<=high;j++)for(int i=left;i<=right;i++)activate(i,j);
+ for(int q=0;q<n;q++){
+  auto &t=tile[queue[q]];
+  for(int k=0;k<4;k++){
+   int a=footprint(t.x+dx[k],t.y+dy[k]);
+   if(a>=0&&inland[a].idle)activate(inland[a].x,inland[a].y);
   }
+ }
 }
 int index(int x,int y){
  int k=get(x>>3,y>>3);return k<0?-1:k*64+(y&7)*8+(x&7);
@@ -46,7 +85,7 @@ int index(int x,int y){
 void touch(int x,int y){
  if(tiles&&index(x,y)>=0)changed(x,y,1);
 }
-constexpr int dx[]={1,-1,0,0},dy[]={0,0,1,-1};
+
 int neighbour(int i,int j){
  int x=(i&7)+dx[j],y=((i>>3)&7)+dy[j];
  if(U(x)<8&&U(y)<8)return (i&~63)+y*8+x;
@@ -92,7 +131,13 @@ void refresh(int id){
    else n.bed+=b->top-b->base;
   }
   if(strata::cut(x,y))n.bed=mn(n.bed,strata::ground(x,y));
-  n.level=fresh?(n.depth>.001f?mx(n.bed,n.z):n.bed):mx(n.bed,mn(n.level,n.bed+previous));
+  // Keep a waterline, never a column of water glued to a rising bed.
+  // When refining a reservoir, inherit the previous coarse stage.
+  if(fresh){
+   float surface=river::lake::surface(x,y);
+   if(n.depth>.001f)surface=mx(surface,n.z);
+   n.level=mx(n.bed,surface);
+  }else n.level=mx(n.bed,mn(n.level,n.bed+previous));
   if(n.depth>.001f)t.wet=true;
  }
 }
@@ -115,10 +160,13 @@ void solve(int first){
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.head=dry;n.slot=0;n.spill=-dry;
   if(!supplied)continue;
+  // A free river boundary discharges at its waterline, not at the
+  // bottom of the channel. For an impoundment the downstream side
+  // still needs the bare-bed saddle to compute its residual ponds.
   // Priority flood from the exterior. The first path to reach a
   // depression gives its lowest escape saddle, including new outlets.
   if((i&7)==0||(i&7)==7||(i&56)==0||(i&56)==56)
-   for(int a=0;a<4;a++)if(neighbour(i,a)<0){n.spill=n.bed;put(i,false);break;}
+   for(int a=0;a<4;a++)if(neighbour(i,a)<0){n.spill=(n.depth>.001f&&cut.high<0)?mx(n.z,n.bed):n.bed;put(i,false);break;}
  }
  river::resetGauge(size);
  if(!supplied)return;
@@ -127,7 +175,11 @@ void solve(int first){
   for(int j=0;j<4;j++){
    int id=neighbour(i,j);if(id<0)continue;
    Node &n=cells[id];if(n.slot)continue;
-   n.spill=mx(n.bed,cells[i].spill);put(id,false);
+   // Crossing an undammed channel means discharging against the
+   // local tailwater. A distant low outlet cannot lower the bank
+   // through several hundred metres of already full river.
+   float floor=n.depth>.001f&&cut.high<0?mx(n.bed,n.z):n.bed;
+   n.spill=mx(floor,cells[i].spill);put(id,false);
   }
  }
  river::solve(size,cut);
@@ -154,7 +206,10 @@ void solve(int first){
    auto &n=cells[a];if(n.slot<0||n.bed>=p.head-.012f||n.depth>.001f)continue;
    // Prefer steeper exits, keep pools level, limit flow depth on slopes.
    float drop=mx(0,p.spill-n.spill),loss=mn(.38f,.34f*mx(0,grade-drop));
-   float h=mn(p.head-loss,n.spill+.17f+mn(.23f,.3f*drop));
+   // A submerged basin fills to its connecting contour. Only a
+   // moving sheet over a shallow sill needs extra flow depth.
+   float film=mix(.012f,.17f+mn(.23f,.3f*drop),sm(.055f,0,n.spill-n.bed));
+   float h=mn(p.head-loss,n.spill+film);
    if(h<=n.bed+.012f||h<=n.head)continue;
    n.head=h;put(a,true);
   }
@@ -166,7 +221,7 @@ void update(){
  for(int i=0;i<tiles;i++)tile[i].seen=false;
  for(int i=0;i<tiles;i++)if(tile[i].dirty&&!tile[i].seen)solve(i);
  river::lake::rebuild();reach::sync();
- schedule();busy=false;
+ schedule();flood::rebed();busy=false;
 }
 // Keep the priority flood as the equilibrium solution. A newly opened
 // channel must be reached over a wet edge before it can start filling.
@@ -242,12 +297,13 @@ API(flowStep) int flowStep(float seconds){
  update();
  reach::step(mn(.35f,mx(0,seconds)));
  flood::advance(seconds);
- if(!movingCount){remainder=0;return 0;}
+ if(!movingCount&&!river::lake::previous){remainder=0;return 0;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=1.f/30;
  if(remainder<dt)return movingCount;
  bool changed=false;
- while(remainder>=dt&&movingCount){
+ while(remainder>=dt&&(movingCount||river::lake::previous)){
+  changed|=river::lake::previous>0;
   remainder-=dt;river::lake::tick(dt);
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];
@@ -347,6 +403,13 @@ V current(int x,int y){
   int a=neighbour(i,k);if(a<0)continue;
   auto &b=cells[a];if(b.head<=b.bed+.001f)continue;
   float drop=mx(0,n.level-b.level);
+  // The natural river has centimetre ripples. Use the two-metre
+  // grade through open faces so a ripple cannot reverse a current.
+  if(ab(n.level-b.level)<.13f&&b.level>b.bed+.001f){
+   int j=neighbour(a,k);
+   if(j>=0&&cells[j].level>cells[j].bed+.001f)
+    drop=mx(0,.5f*(n.level-cells[j].level));
+  }
   d.x+=dx[k]*drop;d.y+=dy[k]*drop;
  }
  float slope=root(dot(d,d));
@@ -358,7 +421,10 @@ struct Sample{float depth,lift;};
 Sample point(int x,int y){
  int a=index(x,y);
  if(a<0)return {-1,0};
- auto &n=cells[a];float d=mx(0,n.level-n.bed);
+ auto &n=cells[a];
+ // Preserve the exact surveyed depth before a wave reaches this tile.
+ if(n.level==n.z&&n.bed==n.z-n.depth)return {n.depth,0};
+ float d=mx(0,n.level-n.bed);
  // A filled column is dry. Do not pull the water mesh at the
  // neighbouring wet bank down to the old river bottom.
  if(n.depth>0&&n.bed>n.z&&lookup(x,y))
@@ -381,7 +447,7 @@ Sample baseline(float x,float y){
  if(busy)return {-1,0};
  if(pending)update();
  auto a=localSample(x,y);
- if(a.depth<0&&river::lake::used){
+ if(a.depth<0&&(river::lake::used||river::lake::previous)){
   float pool=river::lake::surface(x,y);
   if(pool>dry){
    float z=terrainZ(x,y);
@@ -389,6 +455,16 @@ Sample baseline(float x,float y){
     float d=basinDepth(x,y,shoreDistance(x,y),false);
     return {d+pool-z,pool-z};
    }
+  }
+ }
+ // At capacity, retain the unedited hydraulic datum. An unsupported
+ // earthwork may displace water, but must never lift an entire river.
+ if(limited&&a.depth<0&&sculpt::nearby(x,y)){
+  float dz=sculpt::offset(x,y);
+  if(dz!=0){
+   float soil=land(x,y),d=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+   if(d>0){float left=mx(0,d-dz);return {left,left-d};}
+   return {0,0};
   }
  }
  if(!reach::near(x,y))return a;

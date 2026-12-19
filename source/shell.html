@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="./play.css?v=60">
 <link rel="stylesheet" href="./sanctuary.css?v=34">
 <link rel="stylesheet" href="./gallery.css?v=56"><link rel="stylesheet" href="./navigation.css?v=66">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=67">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=68">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -180,7 +180,7 @@
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
 <script src="./chart.js?v=63"></script>
-<script src="./boot.js?v=67" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./boot.js?v=68" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -347,7 +347,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./lives.js?v=37"></script>
 <script src="./tracking.js?v=37"></script>
 <script src="./expedition.js?v=62"></script>
-<script src="./forge.js?v=67"></script>
+<script src="./forge.js?v=68"></script>
 <script src="./ship.js?v=62"></script>
 <script src="./reserves.js?v=45"></script>
 <script src="./trials.js?v=67"></script>
