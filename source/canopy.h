@@ -54,22 +54,41 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
   }
   return;
  }
- int n=5;
+ int n=lod<45?7:5;
  V center=top+axisZ*(.08f-.045f*(1-branch));
  float width=flat?.56f:.33f,depth=flat?.205f:.343f;
- V high=center+axisZ*depth,low=center-axisZ*depth,prev;
- for(int j=0;j<=6;j++){
-  float a=j*TAU/6;
-  V p=center+(axisX*cos1(a)+axisY*sin1(a))*(width*(.92f+.13f*rand1(id+j%6)));
-  if(j){surface(prev,p,high,leaf);surface(p,prev,low,leaf*.84f);}
-  prev=p;
+ // A broken outline, a broad shoulder and a cooler underside. Retain
+ // the same asymmetry when the smaller clusters recede into this crown.
+ V high=center+axisZ*depth+axisX*.037f,low=center-axisZ*depth,prev={},last={};
+ float shoulder=sm(680,136,lod);
+ for(int j=0;j<=7;j++){
+  int index=j%7;
+  float a=index*TAU/7,noise=rand1(id+index);
+  V radial=(axisX*cos1(a)+axisY*sin1(a))*(width*(.79f+.23f*noise));
+  V p=center+radial-axisZ*(depth*(.13f+.24f*noise)*shoulder);
+  V q=mix(p,center+radial*(.63f+.22f*noise)+axisZ*(depth*(.43f+.31f*rand1(id+91+index))),shoulder);
+  if(j){
+   surface(last,q,high,leaf*(1.04f+.13f*noise));
+   if(shoulder>0){surface(prev,p,last,leaf*.92f);surface(last,p,q,leaf);}
+   surface(p,prev,low,leaf*.71f);
+  }
+  prev=p;last=q;
  }
  if(branch<.001f)return;
  for(int i=0;i<6;i++){
-  float a=i*2.4f,spread=flat?.4f:.2f;
+  float a=i*2.4f,spread=(flat?.393f:.214f)*(.81f+.35f*rand1(id+i+127));
   V p=pos(lean+spread*cos1(a),spread*sin1(a),.67f+.04f*i-(flat?.02f:.13f));
   p=mix(center,p,branch);
-  rod(pos(0,0,.32f),p,k*.023f*branch,k*.009f*branch,bark,4);
+  V fork=pos(0,0,.29f+i*.03f);
+  V elbow=mix(fork,p,.53f)-axisZ*(.047f*branch);
+  rod(fork,elbow,k*.023f*branch,k*.015f*branch,bark,5);
+  rod(elbow,p,k*.015f*branch,k*.006f*branch,bark*1.1f,4);
+  float twig=sm(83,35,lod);
+  if(twig>0){
+   V tip=p+(axisX*cos1(a+1.21f)+axisY*sin1(a+1.21f))*(.165f*twig)+axisZ*((.028f+.065f*rand1(id+i+212))*twig);
+   rod(elbow,tip,.009f*k*twig,.003f*k*twig,bark,4);
+   oval(tip,V{.139f,.125f,flat?.083f:.136f}*twig,mix(leaf,rgb(0xffde79),.094f)*(.91f+.067f*i),6);
+  }
   if(kind==13&&d<90)for(int j=0;j<3;j++){
    V end=p+(axisX*(.13f*cos1(a+j*.5f))+axisY*(.15f*sin1(a+j*.5f))-axisZ*(.23f+rand1(id+i*3+j)*.24f))*sm(90,42,d);
    surface(p-axisX*.06f,p+axisX*.056f,end,leaf*(.83f+j*.16f));
@@ -80,6 +99,6 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
    V scar=mix(origin,top,f);
    rod(scar,scar+axisZ*.008f,k*(.036f-.019f*f),k*(.036f-.019f*f),rgb(0x463a34),6);
   }
-  oval(p,V{.19f,.18f,flat?.1f:.183f}*branch,leaf*(.75f+.09f*i),n);
+  oval(p,V{.215f,.195f,flat?.119f:.209f}*(branch*(.91f+.18f*rand1(id+i+224))),leaf*(.78f+.083f*i),n);
  }
 }

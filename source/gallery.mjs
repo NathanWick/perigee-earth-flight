@@ -52,6 +52,7 @@ async function bake(){
  await sharp(sheet,{raw:{width:w*columns,height:h*Math.ceil(count/columns),channels:4}}).webp({quality:91}).toFile('public/animals.webp')
 }
 if(!process.argv.includes('--sky'))await bake()
+if(process.argv.includes('--animals')){console.log('Baked '+count+' animal portraits');process.exit(0)}
 const F=384,G=216
 const pictures=[]
 for(let i=0;i<12;i++){

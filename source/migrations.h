@@ -77,7 +77,17 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
     if(goat)rod(horn,horn-axisX*.29f-axisZ*.15f,.041f*k,0,black);
    }
    if(!mid)continue;
-   oval(head+axisY*(radius*.845f*j)+axisX*(radius*.42f)+axisZ*.028f,{.024f,.024f,.025f},black,4);
+   V eye=head+axisY*(radius*.845f*j)+axisX*(radius*.42f)+axisZ*.028f;
+   oval(eye,{.024f,.024f,.025f},black,4);
+   if(!bird&&d<15&&!crowdLOD){
+    oval(eye+axisY*(.016f*j)+axisZ*.012f,{.009f,.009f,.009f},bone,5);
+    if(lion)oval(mouth+axisY*(.052f*j)-axisZ*.018f,{.074f,.069f,.054f},bone,6);
+    if(tall)oval(head+axisZ*.244f+axisY*(.08f*j),{.044f,.04f,.043f},dark,5);
+    if(croc)for(int u=1;u<=5;u++){
+     V p=head+axisX*(u*.093f)+axisY*(j*(.122f-.012f*u));
+     rod(p,p-axisZ*.055f,.014f*k,.001f*k,bone,4);
+    }
+   }
    if(tall)for(int u=0;u<9;u++){
       V p=mix(base,head,(u+1)*.1f);
       oval(p+axisY*(j*(.22f-.01f*u)),{.072f,.033f,.063f},rgb(0x944619),4);
@@ -119,6 +129,10 @@ void wings(float x,float y,float z,float a,float k,float flap,int type,U signatu
  V c=rgb(type==10?0x432d23:type==11?0xff9632:coats[type-13]);
  if(d<65&&!butterfly){
   oval(p,{.47f,.116f,.135f},c,4);
+  if(d<24){
+   oval(pos(.348f,0,.06f),{.154f,.143f,.146f},type==10?rgb(0xfff6d9):c,7);
+   for(int j=-1;j<=1;j+=2)oval(pos(.418f,.115f*j,.094f),{.034f,.024f,.031f},rgb(0x161627),6);
+  }
   rod(pos(.33f,0,0),pos(.62f,0,-.02f),.096f*k,.01f*k,rgb(0xffbd38),4);
   rod(pos(-.32f,0,0),pos(-1.1f,0,-.32f),.112f*k,.013f*k,parrot?rgb(0x1843ab):c,3);
  }

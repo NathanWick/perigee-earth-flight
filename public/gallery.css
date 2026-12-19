@@ -21,7 +21,7 @@
 .portrait{aspect-ratio:184/122;background:radial-gradient(ellipse at 46% 75%,#638885,#305467 62%,#204257)}
 .portrait:before{content:'';position:absolute;bottom:5%;left:26%;width:48%;height:9%;background:#071c2961;border-radius:50%;filter:blur(4px);z-index:-1}
 .portrait:after,.panorama:after{content:'';position:absolute;inset:0;background-position:inherit;background-repeat:no-repeat;transition:transform .2s}
-.portrait:after{background-image:url(./animals.webp);background-size:1200% 1200%;filter:drop-shadow(0 5px 4px #00131c48)}
+.portrait:after{background-image:url(./animals.webp?v=56);background-size:1200% 1200%;filter:drop-shadow(0 5px 4px #00131c48)}
 .panorama{aspect-ratio:16/9;background-color:#153348}
 .panorama:after{background-image:url(./forecasts.webp);background-size:300% 400%}
 #galleryLinks .portrait{aspect-ratio:16/9}

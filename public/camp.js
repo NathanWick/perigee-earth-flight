@@ -29,7 +29,7 @@ const fieldcraft=(()=>{
  $('hud').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Walk within 1.2 m of each split log. Hit stumps twice for one extra log. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Walk within 1.2 m of each split log. Chop a stump twice. Each swing drops one more log. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  const recipes=[['torches','2 placeable torches',1],['axe','Carved axe',3],['pick','Wooden pickaxe',3],['spade','Wooden shovel',2],['sword','Hardwood sword',3]]
  const farm=new Set(),oreTaken=new Set(),craft=document.createElement('section')
@@ -93,13 +93,18 @@ const fieldcraft=(()=>{
   }
   return target
  }
- function scatter(x,y,z,kind){
+ function stumpLog(x,y,op){
+  // Clear the remaining wood. Drop each section on its own side.
+  scatter(x,y,m.elevation(x,y),0,op===53?1:-1)
+ }
+ function scatter(x,y,z,kind,side=0){
   const count=kind?2:1
   for(let j=0;j<count;j++){
-   const a=x+(j?.52:-.37),b=y+(j?.39:.08),size=kind?.16:.2,len=kind?.1:.35
+   const a=x+(side?.749*side:j?.52:-.37),b=y+(side?.042:j?.39:.08),size=kind?.16:.2,len=kind?.1:.35
    const g=m.footing(a,b,z+.9)
    const u=Math.abs(g-z)<1.35?a:x,v=Math.abs(g-z)<1.35?b:y,h=(u===a?g:z)+size
-   drops.push({pose:[u-len,v,h,u+len,v,h,size,0,kind],world:scope(),bounce:s.time})
+   const dx=side?.269:len,dy=side?-.224*side:0
+   drops.push({pose:[u-dx,v-dy,h,u+dx,v+dy,h,size,0,kind],world:scope(),bounce:s.time})
   }
   save()
  }
@@ -250,10 +255,10 @@ const fieldcraft=(()=>{
    heldAxe=false
    if(m.findStump(x,y,s.yaw,c[21])&&point(c[162],c[163])===target.key){
     const done=!!c[164]
-    if(!forge.campEdit(target.x,target.y,0,done?53:57))return
+    if(!forge.campEdit(target.x,target.y,1,done?53:57))return
     if(audio)trailSound(done?'crack':'chop')
-    if(done){scatter(target.x,target.y,m.elevation(target.x,target.y),0);tree=null}
-    notify(done?'Stump cleared · Collect the log':'Stump split · 1/2')
+    if(done)tree=null
+    notify(done?'Stump cleared · Second log':'First log cut · One swing left')
    }
    return
   }
@@ -470,5 +475,5 @@ const fieldcraft=(()=>{
    if(e.code==='KeyT'||e.code==='KeyV')key(e.code)
   }
  },true)
- return {goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
+ return {stumpLog,goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
 })()

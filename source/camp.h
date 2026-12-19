@@ -81,24 +81,37 @@ void stump(float x,float y,float height,float d){
  fade=fog(d);
  auto *mark=d<50?findMark(fl(x),fl(y),false):nullptr;
  float radius=.02227f*height;
- if(cell(fl(x),fl(y)).chipped){
-  float h=kerf*.49f;
-  V base={x,y,z-.1f},tip={x,y,z+h},a,b;
+ if(d<14)contact(x,y,1.47f*radius,1.39f*radius,d,z,rgb(0x30361e));
+ // A short bevel and a shallow bite on the strike side. The cambium
+ // and growth rings follow the same angled cut plane as the outer bark.
+ bool half=cell(fl(x),fl(y)).chipped;
+ if(half||!mark||!mark->n){
+  float h=kerf*(half?.51f:1.f),lip=mn(.12f*h,.23f*radius);
+  V center={x,y,z+h},prev[10];
+  U id=seed(fl(x),fl(y));
   for(int i=0;i<=sides;i++){
-   float t=TAU*i/sides;
-   V u={cos1(t)*radius,sin1(t)*radius,0};
-   V l=base+u,r=tip+u*.86f+V{0,0,kerf*(.12f*sin1(t*3)+.17f*rand1(i%sides))};
+   int j=i%sides;
+   float a=TAU*j/sides,q=rand1(id+j),ny=sin1(a),nx=cos1(a);
+   float r=radius*(.96f+.058f*q),bite=half?sm(.43f,.98f,-ny):0;
+   V u={nx*r,ny*r,0},v=u*.91f+V{0,0,half?r*(.095f*nx+.058f*ny):0};
+   V rim=center+v*(.89f-.132f*bite)-V{0,0,.93f*lip*bite};
+   V ring[]={V{x,y,z-.17f}+u*(1.26f+.32f*q),V{x,y,z+.23f*h}+u*1.06f,
+    center+v-V{0,0,lip*(.47f+.98f*bite)},rim,center+v*(.79f-.086f*bite)-V{0,0,.19f*lip*bite},center+v*.69f,
+    center+v*.63f,center+v*.42f,center+v*.35f,center+v*.13f};
+   constexpr U tint[]={0x59351e,0x744329,0xc37e43,0xffdb92,0xf1b96a,0xc78947,0xf4bc72,0xd38f48,0xffca79};
    if(i){
-    surface(a,l,b,rgb(0x62381e));surface(b,l,r,rgb(0x855132));
-    surface(tip,b,r,rgb(i%3?0xffcb83:0xd58b42));
-    if(i%3==1)rod(r,r+u*.32f+V{0,0,kerf*.22f},radius*.21f,0,rgb(0xfad27f),4);
+    for(int n=0;n<9;n++){
+     V shade=rgb(tint[n])*(n<2?.78f+.43f*q:1.f);
+     surface(prev[n],ring[n],prev[n+1],shade);surface(prev[n+1],ring[n],ring[n+1],shade);
+    }
+    surface(center,prev[9],ring[9],rgb(0xdc9650));
    }
-   a=l;b=r;
+   for(int l=0;l<10;l++)prev[l]=ring[l];
   }
   return;
  }
  V center={x,y,z+kerf};
- if(!mark||!mark->n){timber({x,y,z-.15f},center,radius*.94f);return;}
+
  auto &final=mark->marks[layer(*mark,kerf)];
  V prev[4];
  for(int i=0;i<=sides;i++){
@@ -218,7 +231,13 @@ void drawLoot(){
    b=mid-half;e=mid+half;
    r=mix(r,.085f,pull);
   }
-  if(!kind)timber(b,e,r);
+  if(!kind){
+   if(p[7]==0&&len<1.1f&&!shadowPass){
+    V mid=(b+e)*.5f;
+    contact(mid.x,mid.y,.391f,.264f,root(sq(mid.x-X)+sq(mid.y-Y)),mid.z-r,rgb(0x373b24));
+   }
+   timber(b,e,r);
+  }
   else{
    V c=(b+e)*.5f,stone=kind==1?rgb(0xfe9652):kind==2?rgb(0xc5d8ef):rgb(0x7cf6dd);
    oval(c,{r,r*.89f,r*.81f},stone*.65f,6);

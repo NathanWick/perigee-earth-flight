@@ -788,14 +788,22 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d);
  if(!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
  float phase=rand1(id+10)*TAU;
+ if(d<35&&!grove::severed&&!shadowPass){
+  float g=sm(35,18,d);
+  for(int j=0;j<5;j++){
+   float a=1.257f*j+phase;
+   V v={cos1(a),sin1(a),0},p={x,y,z};
+   rod(p+v*(.67f*trunk)+V{0,0,trunk*3*g},p+v*(2.52f*trunk*g)-V{0,0,trunk*.5f},.57f*trunk*g,.28f*trunk*g,bark*.79f,5);
+  }
+ }
  for(int tier=0;tier<7;tier++){
   float ratio=tier/7.f;
   float growth=tier%2==1?canopy:tier==0||tier==4?sm(345,196,d):1;
   if(growth<.002f)continue;
-  float bottom=(.175f+.696f*ratio)*ht;
+  float bottom=(.19f+.678f*ratio+.027f*rand1(id+33+tier))*ht;
   float span=ht*(.199f-.158f*ratio)*(.91f+.22f*rand1(id+tier))*growth*far;
   V peak={x,y,z+bottom+ht*mn(1-bottom/ht,.285f-ratio*.102f)};
-  int sides=quick&&d>45?3:compact&&d>112?4:5;
+  int sides=quick&&d>45?3:compact&&d>112?4:5+int((id+tier)%3);
   V first={},prev={},edge={};
   V under={x,y,z+bottom+ht*.026f};
   for(int i=0;i<=sides*2;i++){
@@ -838,10 +846,10 @@ bool placeFir(int i,int j,Fir &tree){
   if(ab(terrainZ(x+1,y)-terrainZ(x-1,y))+ab(terrainZ(x,y+1)-terrainZ(x,y-1))>2.1f)return false;
   if(ab(b.x)<9&&b.y<24&&b.y>-43&&b.kind!=7)return false;
   if(b.kind==7&&ab(b.x)<8&&b.y<0)return false;
-  tree={x,y,6+rand1(id+4)*9};return true;
+  tree={x,y,(b.kind==1?6.f:8.f)+rand1(id+4)*(b.kind==1?9.f:7.f)};return true;
  }
  if(rand1(id+3)>.86f*forest(x,y)*sm(460,330,sample(x,y))*sm(.2f,.68f,land(x,y)))return false;
- tree={x,y,7+rand1(id+4)*13};return true;
+ tree={x,y,8.5f+rand1(id+4)*10.5f};return true;
 }
 // Retain a complete visibility diameter of forest cells across frames.
 struct Cell {int i,j;Fir tree;B state;U rev;float z;};
@@ -1093,6 +1101,11 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
    oval(pos(ax,j*.195f,back+.091f+.029f*sin1(i*5)),{.021f,.018f,.017f},cream,4);
   }
  }
+ if(d<17&&!crowdLOD){
+  if(sheep)for(int i=0;i<6;i++)oval(pos(-.365f+i*.14f,0,back+.138f),{.189f,.283f,.254f},fur*(.938f+.083f*rand1(i)),6);
+  if(fox||wolf)oval(pos(.29f,0,back-.039f),{.198f,.187f,.202f},cream,7);
+  if(hare)oval(pos(-len,0,back+.054f),{.111f,.11f,.11f},cream,7);
+ }
  if(bison||bear)oval(pos(.31f,0,back+.09f),{.367f,.346f,.42f},dark,n);
  // Per-pet idle cues arrive in the collar scratch slots before band()
  // writes its output. Deliberately keep footfalls and gaze independent.
@@ -1118,6 +1131,12 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
    float flick=sm(.82f,1,sin1(2.3f*T+phase+1.2f*j))*.061f;
    V ear=head+axisY*(j*(.192f+flick))+axisX*(-.144f+.51f*glance*j)+axisZ*((hare?.41f:.198f)-flick);
    rod(head+axisY*(j*.057f)+axisZ*.073f,ear,.071f*k,.006f*k,fur,6);
+   if(d<16&&!crowdLOD){
+    if(hare)rod(head+axisY*(.08f*j)+axisZ*.086f+axisX*.052f,ear+axisX*.018f-axisZ*.05f,.042f*k,.008f*k,rgb(0xc4766e),5);
+    if(bear)oval(head+axisY*(.134f*j)+axisZ*.139f,{.085f,.084f,.082f},dark,6);
+    if(fox||wolf)oval(head+axisY*(j*.102f)+axisX*.061f-axisZ*.03f,{.089f,.055f,.056f},cream,6);
+    if(boar)rod(muzzle+axisY*(.066f*j),muzzle+axisY*(.114f*j)+axisZ*.116f,.036f*k,.003f*k,cream,5);
+   }
    V eye=head+axisY*(j*.11f)+axisZ*.029f+axisX*.065f;
    oval(eye,{.031f,.017f,.028f},black,6);
    if(detail>.5f)oval(eye+axisY*(j*.014f)+axisZ*.011f,{.009f,.007f,.008f},cream,4);
@@ -1142,14 +1161,18 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
     }
     rod(tip,tip-axisX*.058f+axisZ*.158f,.014f*k,0,cream,4);
    }
-   if(bison||sheep||boar){
+   if(bison||sheep){
     V a=head+axisY*(j*.139f);
     rod(a,a+axisZ*.24f+axisY*(.16f*j),.063f*k,0,cream,6);
    }
   }
  }
  V end=pos(-len,0,back+.08f);
- rod(end,end-axisX*(fox||wolf?.4f:.16f)+axisY*((fox||wolf?.18f:.057f)*sin1(phase*1.8f+T*3.6f))+axisZ*(horse?-.66f:fox||wolf?-.23f:.12f),k*.088f,.02f*k,horse?black:deer||hare?cream:fur,6);
+ if(fox||wolf){
+  V mid=end-axisX*.282f+axisY*(.146f*sin1(phase*1.8f+T*3.6f))-axisZ*.163f;
+  rod(end,mid,k*.068f,k*.129f,fur,7);
+  rod(mid,mid-axisX*.251f-axisZ*.094f,k*.13f,.009f*k,fox?cream:dark,7);
+ }else rod(end,end-axisX*(fox||wolf?.4f:.16f)+axisY*((fox||wolf?.18f:.057f)*sin1(phase*1.8f+T*3.6f))+axisZ*(horse?-.66f:fox||wolf?-.23f:.12f),k*.088f,.02f*k,horse?black:deer||hare?cream:fur,6);
 }
 void dolphin(float x,float y,float a,float t,U id){
  float d=root(sq(x-X)+sq(y-Y)),k=sm(154,93,d)*sm(210,100,h);

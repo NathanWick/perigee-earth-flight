@@ -39,7 +39,7 @@ const forge=(()=>{
   log=id?[]:read('solo',[])
   pending=id?read('queue'+id,[]):[]
   if(copy){
-   pending=rendered.map(e=>[uuid(),...e.slice(1)])
+   pending=rendered.map(e=>[uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
    for(const op of pending)owned.add(op[0])
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
@@ -54,6 +54,11 @@ const forge=(()=>{
   if(!data.edits.length&&!data.reject.length)return
   const ack=new Set(data.reject)
   for(const op of data.edits){
+   // Two clients can swing in the same frame. Only the earliest
+   // accepted cut of each half earns a drop. Never reward a replay.
+   if((op[4]===53||op[4]===57)&&op[3]===1&&pending.some(p=>p[0]===op[0])&&
+      !log.some(p=>p[1]===op[1]&&p[2]===op[2]&&(p[4]===op[4]||p[4]===53)))
+    fieldcraft.stumpLog(op[1]+.5,op[2]+.5,op[4])
    ack.add(op[0]);log.push(op)
    if(m&&(op[4]===8||op[4]>=40&&op[4]<50)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===0)burst(op)
   }
@@ -132,7 +137,10 @@ const forge=(()=>{
  function campEdit(x,y,z,material,id=uuid()){
   if(material===50&&rendered.some(op=>op[4]===50&&op[1]===Math.floor(x)&&op[2]===Math.floor(y)))return true
   if(!m||log.length+pending.length>=8191){notify('World edit limit reached');return false}
-  submit([id,Math.floor(x),Math.floor(y),Math.round(z),material])
+  const a=Math.floor(x),b=Math.floor(y)
+  if((material===53||material===57)&&rendered.some(p=>p[1]===a&&p[2]===b&&(p[4]===53||p[4]===material)))return false
+  submit([id,a,b,Math.round(z),material])
+  if(!shared&&(material===53||material===57))fieldcraft.stumpLog(a+.5,b+.5,material)
   return true
  }
  function undo(impactOnly=false){
