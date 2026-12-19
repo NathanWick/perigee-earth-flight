@@ -3,10 +3,10 @@
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
+ const pages={worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
  const distance=$('renderDistance')
  if(distance&&typeof earthBoot!=='undefined'){
-  const saved=Number.parseInt((()=>{try{return localStorage.getItem('perigee.renderDistance')}catch{}})(),10)
+  const saved=Number.parseInt((()=>{try{return (globalThis.worldVault||localStorage).getItem('perigee.renderDistance')}catch{}})(),10)
   distance.value=Number.isFinite(saved)?saved:earthBoot.state.mobile?100:110
   const setRange=()=>{
    const pct=Number(distance.value)
@@ -14,7 +14,7 @@ const playMenu=(()=>{
    $('distanceRead').textContent=pct+'% · '+(pct*.0224).toFixed(1)+' km trees'
    distance.setAttribute('aria-valuetext',pct+' percent')
   }
-  distance.oninput=()=>{setRange();try{localStorage.setItem('perigee.renderDistance',distance.value)}catch{}}
+  distance.oninput=()=>{setRange();try{(globalThis.worldVault||localStorage).setItem('perigee.renderDistance',distance.value)}catch{}}
   setRange()
  }
  let selected=0,level=3,category='All',cards=[]
@@ -32,6 +32,7 @@ const playMenu=(()=>{
   for(const el of all('.menuPage'))el.hidden=el.id!==id
   for(const k of ['quickTip','quickOptions','menuLinks'])$(k).hidden=!!id
   $('title').textContent=pages[id]||(s.walk?'Explore':s.trip?'In transit':'Flight')
+  if(id==='worldFiles')globalThis.worlds?.show()
   if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
   if(id==='weatherPage')weather()
   if(!id||id==='worldTools')rules()

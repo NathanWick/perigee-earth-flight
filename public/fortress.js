@@ -3,7 +3,7 @@
 const fortress=(()=>{
  let m,gates,g,roster,near=-1,clock=0,start=0,last=0,reform=0,hover=-1,dragCell
  const halls=siege.halls,crests=[],storage='perigee.crests.v1'
- try{const v=JSON.parse(localStorage.getItem(storage));halls.forEach((_,i)=>{if(v?.includes(i))crests.push(i)})}catch{}
+ try{const v=JSON.parse((globalThis.worldVault||localStorage).getItem(storage));halls.forEach((_,i)=>{if(v?.includes(i))crests.push(i)})}catch{}
  function attach(mesh){
   m=mesh;gates=new Float32Array(m.memory.buffer,m.gates(),6)
   roster=new Float32Array(m.memory.buffer,m.champions(),420)
@@ -132,7 +132,7 @@ const fortress=(()=>{
    let stored=true
    if(fresh){
     crests.push(g.id)
-    try{localStorage.setItem(storage,JSON.stringify(crests))}catch{stored=false}
+    try{(globalThis.worldVault||localStorage).setItem(storage,JSON.stringify(crests))}catch{stored=false}
    }
    $('outcome').hidden=false
    $('resultCrest').textContent=halls[g.id].name+'  /  '+g.round+' rounds'

@@ -1,0 +1,214 @@
+// A save contains the player's changes and simulation state, never a copy
+// of the continental rasters, the renderer heap, or a multiplayer room.
+globalThis.worlds=(()=>{
+ const vault=worldVault,by=id=>document.getElementById(id)
+ let loaded=false,suspended=false,switching=false,busy=false,flushing=false,timer,mode,needsSound=false
+ let lastError='',lastSolo
+ const title=()=>{by('worldLabel').textContent=vault.current.name}
+ const status=text=>{by('worldMessage').textContent=text}
+ const when=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Unsaved'
+ const solo=()=>loaded&&!suspended&&!room&&!switching
+ const error=e=>e.name==='QuotaExceededError'?'Storage full. Export a backup file now.':e.message||'Could not save your world.'
+ function report(e){
+  const message=error(e)
+  if(lastError!==message)notify(message)
+  lastError=message;status(message);by('worldLabel').textContent='Save failed · Open for details'
+ }
+ function waterSnapshot(){
+  const m=alpine.hydro(),blocks=[]
+  for(let k=0;k<8;k++){
+   const n=m.saveWater(k)
+   if(!n&&!k)return null
+   blocks.push(new Uint8Array(m.memory.buffer,m.waterPort(),n*32).slice())
+  }
+  return blocks
+ }
+ function resumeWater(blocks){
+  if(!blocks)return
+  const m=alpine.hydro()
+  for(let k=0;k<8;k++){
+   const a=blocks[k]
+   if(!(a instanceof Uint8Array)||a.length%32||a.length>131072*32)throw Error('Damaged water record')
+   new Uint8Array(m.memory.buffer,m.waterPort(),a.length).set(a)
+   if(!m.loadWater(k,a.length/32))throw Error('Water record could not be applied')
+  }
+  m.loadWater(8,0)
+ }
+ const scalars=q=>Object.fromEntries(Object.entries(q).filter(([,v])=>typeof v==='boolean'||Number.isFinite(v)))
+ function pilot(q){
+  const out=scalars(q)
+  for(const k of ['pos','vel','nose','columnTarget'])if(Array.isArray(q[k])&&q[k].length===3&&q[k].every(Number.isFinite))out[k]=[...q[k]]
+  for(const k of ['ship','trip','landingPlan','departure','homing','duskCruise'])if(q[k])out[k]=scalars(q[k])
+  // Re-evaluate the path and pad clearance when resuming a return flight.
+  if(out.homing)out.homing={emergency:!!out.homing.emergency}
+  return out
+ }
+ function validate(r){
+  if(!r)return
+  const q=r.player,geo=o=>o&&Math.abs(o.lat)<=1.571&&Math.abs(o.lon)<=4*Math.PI&&Number.isFinite(o.yaw)
+  if(!geo(q)||!validBody(q.body)||!['h','v','pitch','time'].every(k=>Number.isFinite(q[k]))||
+     !['pos','vel','nose'].every(k=>Array.isArray(q[k])&&q[k].length===3&&q[k].every(x=>Number.isFinite(x)&&Math.abs(x)<1e18))||
+     (q.walk&&!geo(q.ship))||q.trip&&(!validBody(q.trip.from)||!validBody(q.trip.to)||!geo(q.trip)||!(q.trip.duration>0))||
+     !Array.isArray(r.seen)||r.seen.length>10000||!r.sky||!(r.sky.utc>=Date.UTC(1800,0)&&r.sky.utc<Date.UTC(2101,0))||!Number.isFinite(r.sky.speed))
+   throw Error('Invalid pilot or clock data. Your world is unchanged.')
+ }
+ function capture(){
+  flushing=true
+  try{
+   fieldcraft.flush();trail.flush()
+   return {entries:vault.snapshot(),water:waterSnapshot(),runtime:{
+    player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio||needsSound,
+    seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
+    flood:waterLab.snapshot()
+   }}
+  }finally{flushing=false}
+ }
+ function apply(data){
+  const r=data.runtime
+  if(r){
+   validate(r)
+   s=Object.assign(home(),pilot(r.player))
+   if(!s.walk&&!s.landed&&!r.player.ship)s.ship=null
+   if(!Number.isInteger(s.climate)||s.climate<0||s.climate>=forecasts.length)s.climate=0
+   flightDeck.restoreHull(r.hull)
+   firstPerson=r.firstPerson!==false
+   needsSound=!!r.sound&&!audio
+   const {utc,speed,follow,figures}=r.sky
+   skyTime.set(follow?Date.now():utc,speed,!!follow);skyTime.figures=!!figures
+   sightings.clear();scanMask=0;extraSightings.clear()
+   for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id)
+   waterLab.restore(r.flood)
+  }
+  resumeWater(data.water)
+ }
+ function soundOn(e){
+  if(!needsSound||!e.isTrusted)return
+  needsSound=false
+  if(!audio&&!e.target.closest?.('#sound'))setAudio()
+ }
+ window.addEventListener('pointerdown',soundOn,true)
+ window.addEventListener('keydown',soundOn,true)
+ function restore(){
+  if(!suspended&&!room){
+   try{apply(vault.current)}catch(e){
+    lastError=e.message+' · Restored the saved terrain and pack. Check your position.'
+    setTimeout(()=>notify(lastError),950)
+   }
+  }
+  loaded=true;title()
+ }
+ function saved(w){
+  lastError='';title()
+  by('worldStatus').textContent='Saved here · '+when(w.updated)
+  return w
+ }
+ function save(name){
+  if(!solo())return Promise.reject(Error('Return to solo play to save a world.'))
+  clearTimeout(timer)
+  return vault.commit(capture(),name).then(saved)
+ }
+ function auto(){
+  if(!solo()||busy||globalThis.earthStudio?.active)return
+  try{save().catch(report)}catch(e){report(e)}
+ }
+ vault.onChange=()=>{
+  if(!solo()||flushing||busy)return
+  clearTimeout(timer);timer=setTimeout(auto,850)
+ }
+ setInterval(()=>{if(!document.hidden&&!paused)auto()},12000)
+ window.addEventListener('pagehide',auto)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)auto()})
+ function pauseSolo(){
+  if(suspended)return
+  if(solo()){
+   lastSolo=capture()
+   vault.commit(lastSolo).then(saved,report)
+  }
+  suspended=true;vault.active=false
+ }
+ function resumeSolo(){
+  if(!suspended)return
+  suspended=false;vault.active=true
+  apply(lastSolo||vault.current);lastSolo=null
+  displays()
+ }
+ const actions=['saveWorld','freshWorld','copyWorld','renameWorld','importWorld','exportWorld','worldConfirm']
+ async function show(){
+  const w=vault.current
+  by('worldPrompt').hidden=true
+  by('worldCurrent').textContent=w.name
+  by('worldStatus').textContent=solo()?'Autosave · '+when(w.updated):'Co-op expedition'
+  status(solo()?lastError:'Leave co-op to manage your solo worlds.')
+  for(const id of actions)by(id).disabled=!solo()
+  const m=alpine.hydro(),bits=m.waterWork()
+  by('waterStatus').textContent=bits&16?'Water reached the simulation limit':bits&2?'Flow moving through '+(m.waterTravel()/1000).toFixed(1)+' km of river':bits&4?'Cave water flowing':bits&9?'Water settling':'Water at equilibrium'
+  const shelf=by('worldShelf');shelf.replaceChildren()
+  for(const other of (await vault.list()).sort((a,b)=>b.updated-a.updated)){
+   if(other.id===w.id)continue
+   const b=document.createElement('button'),info=document.createElement('span'),label=document.createElement('strong'),line=document.createElement('small')
+   label.textContent=other.name
+   line.textContent=when(other.updated)+' · '+other.edits+' edits · '+other.pets+' pets'
+   info.append(label,line);b.append(info,'Load ›');b.disabled=!solo()
+   b.onclick=()=>run(async()=>{await save();go(other.id)})
+   shelf.append(b)
+  }
+ }
+ function go(id){
+  vault.select(id);switching=true;clearTimeout(timer)
+  status('Opening world…');location.reload()
+ }
+ async function run(fn){
+  if(busy||!solo())return
+  busy=true;status('')
+  try{await fn()}catch(e){status(error(e))}finally{busy=false}
+ }
+ function ask(which){
+  mode=which;status('')
+  const copy=mode==='copy',fresh=mode==='fresh',name=vault.current.name
+  by('worldQuestion').textContent=fresh?'Start with your ship and an empty pack. This world stays saved.':copy?'Continue in a separate copy of this world.':'Rename this world'
+  by('worldConfirm').textContent=fresh?'Start world':copy?'Save as':'Rename'
+  by('worldPrompt').hidden=false
+  const input=by('worldName')
+  input.value=fresh?'New world':copy?name.slice(0,42)+' copy':name
+  input.focus();input.select()
+ }
+ by('worldName').onkeydown=e=>{
+  e.stopPropagation()
+  if(e.key==='Enter')by('worldConfirm').click()
+  if(e.key==='Escape'){e.preventDefault();by('worldCancel').click()}
+ }
+ by('worldCancel').onclick=()=>{by('worldPrompt').hidden=true;by('freshWorld').focus()}
+ by('copyWorld').onclick=()=>ask('copy')
+ by('renameWorld').onclick=()=>ask('rename')
+ by('freshWorld').onclick=()=>ask('fresh')
+ by('saveWorld').onclick=()=>run(async()=>{await save();await show();status('World saved.')})
+ by('worldConfirm').onclick=()=>run(async()=>{
+  const name=by('worldName').value.trim()
+  if(!name)throw Error('Enter a world name.')
+  if(mode==='rename'){await save(name);await show();return}
+  if(mode==='copy'){
+   const snapshot=capture()
+   try{await vault.commit(snapshot)}catch(e){if(!e.message.includes('Another tab'))throw e}
+   go((await vault.create(name,snapshot)).id);return
+  }
+  await save();go((await vault.create(name)).id)
+ })
+ by('exportWorld').onclick=()=>run(()=>{
+  const w={...vault.current,...capture()},a=document.createElement('a')
+  a.download=w.name.replace(/[^\p{L}\p{N} _.-]/gu,'_')+'.perigee.json'
+  a.href=URL.createObjectURL(new Blob([vault.portable(w)],{type:'application/json'}))
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  status('Export requested · '+a.download)
+ })
+ by('importWorld').onclick=()=>by('worldInput').click()
+ by('worldInput').onchange=()=>run(async()=>{
+  const picker=by('worldInput'),file=picker.files[0];picker.value=''
+  if(!file)return
+  if(file.size>32*1024*1024)throw Error('This file exceeds the 32 MB import limit.')
+  const {name,...data}=vault.unpack(await file.text())
+  validate(data.runtime)
+  await save();go((await vault.create(name,data)).id)
+ })
+ title()
+ return {show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto}
+})()

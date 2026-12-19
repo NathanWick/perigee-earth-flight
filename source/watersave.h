@@ -1,0 +1,143 @@
+// Save physical quantities by metre address. Heap slots, link indices,
+// velocities derived from terrain and renderer memory never go in a file.
+// Replay the edit journal at equilibrium first, then overlay the unfinished
+// wave fronts, delayed outlet history and water from finite releases.
+namespace runoff { namespace saves {
+namespace shelf=river::lake;
+struct Row{int x,y;float a,b,c,d,e,f;};
+constexpr int capacity=N*64;
+Row rows[capacity];
+API(waterPort) Row* port(){return rows;}
+API(waterWork) int work(){
+ update();passage::refresh();
+ return (movingCount||shelf::previous?1:0)|(reach::active?2:0)|
+  (passage::inFlight||(passage::finite&&passage::quiet<30)?4:0)|
+  (flood::awake||flood::count?8:0)|((limited||reach::clipped||flood::limited)?16:0);
+}
+API(waterTravel) float distance(){
+ float d=0;for(int i=0;i<reach::count;i++)d=mx(d,reach::sources[i].span);
+ return d;
+}
+API(saveWater) int write(int k){
+ int len=0;
+ if(k==0){
+  int state=work();
+  if(!state&&!flood::on&&!passage::finite)return 0;
+  rows[len++]={state,flood::on?1:0,remainder,passage::clock,flood::time,flood::escaped,float(flood::quiet),float(passage::quiet)};
+ }else if(k==1){
+  for(int j=0;j<movingCount;j++){
+   int i=moving[j];auto &n=cells[i];auto &r=river::state[i];
+   rows[len++]={river::px(i),river::py(i),n.level,n.front,r.delay,r.refill,n.bed,n.head};
+  }
+ }else if(k==2){
+  for(int j=0;j<shelf::num;j++){
+   auto &p=shelf::pool[shelf::active[j]];
+   rows[len++]={river::px(p.station),river::py(p.station),p.level,float(p.clock)};
+  }
+ }else if(k==3){
+  for(int j=0;j<shelf::previous;j++){
+   auto &s=shelf::tail[j];rows[len++]={s.x,s.y,s.level-shelf::recession};
+  }
+ }else if(k==4&&reach::active){
+  for(int j=0;j<reach::count;j++){
+   auto &s=reach::sources[j];
+   for(int t=0;t<s.events;t++){
+    auto &e=s.history[t];
+    rows[len++]={s.first,t,s.x,s.y,s.origin,float(e.at-reach::now),e.target};
+   }
+  }
+ }else if(k==5){
+  for(int j=0;j<passage::size;j++){
+   auto &v=passage::layer[j];auto &n=v.n;
+   if(!v.extra&&!v.remaining&&n.level==n.head&&n.front==0)continue;
+   rows[len++]={v.x,v.y,n.bed,n.level,n.front,v.extra,v.remaining,v.rate};
+  }
+ }else if(k==6&&flood::on){
+  for(int j=0;j<flood::used*64;j++){
+   auto &p=flood::pool[j];if(p.water<=0)continue;
+   auto &a=flood::patches[j>>6];
+   rows[len++]={a.x*8+(j&7),a.y*8+((j>>3)&7),p.water,p.u,p.v};
+  }
+ }else if(k==7&&flood::on){
+  for(int j=0;j<flood::count;j++){
+   auto &s=flood::sources[j];rows[len++]={s.x,s.y,s.radius,s.amount,s.perTick};
+  }
+ }
+ return len;
+}
+int flags;
+API(loadWater) int read(int k,int len){
+ if(k<0||k>8||len<0||len>capacity)return 0;
+ if(k==0){
+  if(len!=1)return 0;
+  auto r=rows[0];flags=r.x;
+  if(flags<0||flags>31||r.y<0||r.y>1)return 0;
+  update();passage::refresh();
+  flood::clearFlood();flood::on=r.y;flood::awake=flags&8;
+  flood::lastEdit=revision;flood::escaped=mx(0,r.d);
+  flood::time=mn(flowDt,mx(0,r.c));flood::quiet=int(mx(0,mn(30,r.e)));
+  remainder=mn(flowDt,mx(0,r.a));passage::clock=mn(flowDt,mx(0,r.b));
+  passage::quiet=int(mx(0,mn(30,r.f)));
+  if(flags&2){reach::keep=false;reach::reset();}
+  limited|=(flags&16)!=0;
+  return 1;
+ }
+ if(k==8){
+  if(flags&2){reach::rebuild();reach::active=reach::count>0;reach::version++;}
+  schedule();passage::schedule();stored=false;++epoch;
+  return 1;
+ }
+ for(int j=0;j<len;j++){
+  auto r=rows[j];int x=r.x,y=r.y;
+  if(x< -30000000||x>30000000||y< -16000000||y>16000000)return 0;
+  if(k==1){
+   int i=index(x,y);if(i<0)continue;
+   auto &n=cells[i];auto &s=river::state[i];
+   if(ab(n.bed-r.e)>.1f)continue;
+   n.level=mx(n.bed,mn(15000,r.a));n.front=sat(r.b);
+   s.delay=mn(3600,mx(0,r.c));s.refill=mn(3600,mx(0,r.d));
+   tile[i>>6].stamp=epoch+1;
+  }else if(k==2){
+   int i=index(x,y);if(i<0||river::meter[i>>6].station!=i)continue;
+   auto &p=shelf::pool[i>>6];if(p.station!=i)continue;
+   p.level=mx(p.datum,mn(r.a,p.sill+100));p.clock=mx(0,mn(r.b,1e6f));
+  }else if(k==3){
+   if(ab(float(x))>7500000||ab(float(y))>4000000)return 0;
+   shelf::retain(x,y,r.a);
+   shelf::remaining=mx(shelf::remaining,r.a-shelf::height(x,y)+2);
+  }else if(k==4){
+   if(!(flags&2)||x<0||x>=reach::reserve+reach::routes||y<0||y>=48||
+      (x<reach::reserve&&!district::ready)||r.c<0||r.c>50000000||
+      ab(r.a)>30000000||ab(r.b)>16000000||ab(r.d)>1e7f)return 0;
+   if(!y){
+    if(reach::count==reach::maxSources)return 0;
+    auto &s=reach::sources[reach::count++];s={};s.first=x;s.x=r.a;s.y=r.b;s.origin=r.c;
+   }
+   if(!reach::count)return 0;
+   auto &s=reach::sources[reach::count-1];
+   if(s.events!=y||s.first!=x)return 0;
+   s.history[s.events++]={reach::now+r.d,sat(r.e)};
+  }else if(k==5){
+   if(ab(r.a)>20000||ab(r.b)>20000||r.d<0||r.d>1e6f||r.e<0||r.e>1e6f||r.f<0)return 0;
+   passage::gather(x,y,r.a-.01f,r.a+.1f,false,true);
+   passage::each(x,y,[&](passage::Layer &a){
+    if(ab(a.n.bed-r.a)>.02f)return;
+    a.n.level=mn(a.roof-.015f,mx(r.a,r.b));a.n.front=sat(r.c);
+    a.extra=r.d;a.remaining=r.e;a.rate=r.f;
+    passage::finite|=r.d>0||r.e>0;
+   });
+  }else if(k==6){
+   if(!flood::on||r.a<0||r.a>1.e6f)return 0;
+   int i=flood::id(x,y,true);if(i<0)return 0;
+   auto &p=flood::pool[i];p.water=r.a;p.u=r.b;p.v=r.c;flood::list(i);
+   flood::patches[i>>6].stamp=epoch+1;
+  }else if(k==7){
+   if(!flood::on||flood::count>=12||r.a<1||r.a>9||r.b<0||r.b>3001||r.c<=0||r.c>24)return 0;
+   int b=int(r.a);
+   for(int j=-b;j<=b;j++)for(int i=-b;i<=b;i++)if(flood::id(x+i,y+j,true)<0)return 0;
+   flood::sources[flood::count++]={x,y,r.a,r.b,r.c};
+  }
+ }
+ return 1;
+}
+}}

@@ -4,7 +4,7 @@ const earthBoot=(()=>{
  const el=id=>document.getElementById(id),start=performance.now()
  let pulse=start,done=false,stopped=false,stage='Loading the surface engine',hull,level=0
  const lab=!!el('preview')
- try{level=Number(localStorage.getItem('perigee.quality1'))||0}catch{}
+ try{level=Number((globalThis.worldVault||localStorage).getItem('perigee.quality1'))||0}catch{}
  const state={model:null,reason:'Checking weights',prep:'Pending',started:0,level:[0,1,2].includes(level)?level:0}
  // Pick the presentation path once. Rotation and expanding browser bars
  // must never switch the rendering pipeline during play.
@@ -12,7 +12,7 @@ const earthBoot=(()=>{
   window.navigator?.maxTouchPoints>0 || window.innerWidth<=850)
  state.surface='auto'
  try{
-  const mode=localStorage.getItem('perigee.surface')
+  const mode=(globalThis.worldVault||localStorage).getItem('perigee.surface')
   if(mode==='gpu'||mode==='cpu')state.surface=mode
  }catch{}
  const show=(value,title,detail='')=>{
@@ -109,7 +109,7 @@ const earthBoot=(()=>{
  async function setup(){
   let got=[0,0,0,0]
   const chart=typeof earthChart==='undefined'?null:earthChart.load(download).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=72','hull.bin','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm?v=73','hull.bin','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,1836672,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')

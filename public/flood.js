@@ -95,5 +95,9 @@ const waterLab=(()=>{
   if(forge.enabled)forge.close()
   trail.select(6,b.dataset.shovel)
  }
- return {monitor,drop,display,get active(){return mode&&!s.trip&&!s.body}}
+ return {snapshot:()=>({mode,size,origin}),restore(v){
+  mode=!!v?.mode;size=Number.isFinite(v?.size)&&v.size>0&&v.size<=1000000?v.size:600
+  origin=Array.isArray(v?.origin)&&v.origin.length===2&&v.origin.every(Number.isFinite)?v.origin:null
+  last=null;row=next=0;map.hidden=true;display()
+ },monitor,drop,display,get active(){return mode&&!s.trip&&!s.body}}
 })()

@@ -25,9 +25,9 @@ const trail=(()=>{
  const surveySite=i=>i?{name:where(i),x:reserves[i][2],y:reserves[i][3],radius:12}:northSummit
  const observed=g=>g.job===1&&g.type!==0
  const matches=(g,area)=>!g.basin||area===g.basin
- const state={hand:4,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
- try{Object.assign(state,JSON.parse(localStorage.getItem(store)||'{}'))}catch{}
- const save=()=>{try{localStorage.setItem(store,JSON.stringify(state))}catch{notify('Expedition progress could not be saved')}}
+ const state={hand:-1,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
+ try{Object.assign(state,JSON.parse((globalThis.worldVault||localStorage).getItem(store)||'{}'))}catch{}
+ const save=()=>{try{(globalThis.worldVault||localStorage).setItem(store,JSON.stringify(state))}catch{notify('Expedition progress could not be saved')}}
  // Keep rewards, full flasks, equipment, crowns and ready turn-ins.
  // A retired trail camp now routes to that ranger's permanent home.
  if(state.quest){
@@ -340,7 +340,7 @@ const trail=(()=>{
  }
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
-  use.textContent=[engrave?'Carve':'Chop','Swing','Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]
+  use.textContent=[engrave?'Carve':'Chop','Swing','Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]||'Equip'
   if(state.hand===6){readAt=-1;shovelHint()}
   else if(!state.hand&&engrave)tray.setAttribute('data-spade','Carve  ·  / or LT to chop')
   else tray.removeAttribute?.('data-spade')
@@ -648,6 +648,7 @@ const trail=(()=>{
  }
  function action(){
   if(!enabled())return false
+  if(state.hand<0){select(0);return true}
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(state.hand===9){handlers.Digit0();return true}
   if(state.hand>=5){
@@ -892,5 +893,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get axe(){return enabled()&&state.hand===0},get carving(){return state.hand===0&&engrave},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {flush:save,attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get axe(){return enabled()&&state.hand===0},get carving(){return state.hand===0&&engrave},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

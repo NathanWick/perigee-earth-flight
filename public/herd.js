@@ -286,7 +286,7 @@ const herd=(()=>{
  const mixTypes=[101,104,3,100,0,123,108,113,103,8,111,112,4,107,6,118,119,135,105,102,120,121,109,7,116,124,132,122,110,106,136,9,125,114,5,117,115,2,126,1]
  let count=0,kind=-1,animals=[],inZoo=false
  try{
-  const v=JSON.parse(localStorage.getItem(key))
+  const v=JSON.parse((globalThis.worldVault||localStorage).getItem(key))
   if(v&&sizes.includes(v.count)){count=v.count;inZoo=!!(count&&v.inZoo)}
   if(v&&Number.isInteger(v.kind)&&species[v.kind])kind=v.kind
  }catch{}
@@ -302,11 +302,11 @@ const herd=(()=>{
   if(!sizes.includes(n)||!(t===-1||Number.isInteger(t)&&species[t]))return
   if(t!==kind)animals=[]
   count=n;kind=t;inZoo=false;animals.length=Math.min(animals.length,count)
-  try{localStorage.setItem(key,JSON.stringify({count,kind}))}catch{}
+  try{(globalThis.worldVault||localStorage).setItem(key,JSON.stringify({count,kind}))}catch{}
  }
  function parked(value){
   inZoo=!!(value&&count);animals=[]
-  try{localStorage.setItem(key,JSON.stringify({count,kind,inZoo}))}catch{}
+  try{(globalThis.worldVault||localStorage).setItem(key,JSON.stringify({count,kind,inZoo}))}catch{}
  }
  // Shared deterministic rooftop assignments avoid clipping the existing
  // follower packet's player-relative coordinates at 64 metres.

@@ -206,10 +206,10 @@ void sync(){
   while(s.events&&s.history[s.events-1].at>now)s.events--;
   s.emit(now,0);
  }
- if(count){active=true;painted=now;++version;}
+ if(count){active=live;painted=now;++version;}
 }
 void step(float dt){
- if(!count)return;
+ if(!count||!active)return;
  now+=dt;
  if(!active||now-painted<.096)return;
  painted=now;active=false;bool removed=false;

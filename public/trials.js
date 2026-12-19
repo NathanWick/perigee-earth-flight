@@ -1,4 +1,4 @@
-// Session-only switches. A test herd never enters the companion save or network roster.
+// Per-world switches. A test herd never enters the companion save or network roster.
 const trials=(()=>{
  const defaults={timber:true,aerial:true,sound:true,fear:true,falls:true},flags={...defaults},choices=[
  ['timber','Whole trees','Trim crowns, cut to length and lift with F / △. Set timber on water to start a raft. Turn off to split trees into logs automatically.','M5 31h40v8H5zM9 26l12-13h-6L25 3l10 10h-5l12 13zM23 26v4m5-4v4M11 31v8m26-8v8'],
@@ -13,12 +13,16 @@ const trials=(()=>{
  ['tag','Live capture','Solo. Tag one wild animal with 5, follow it, then L + click within 6 m to adopt.','M8 19v-8h9m18 0h9v8m0 11v8h-9m-18 0H8v-8M19 24l5 5 10-11'],
  ['classic','Classic shading','Compare cloud opacity, hull details and ship vibration.','M26 6l5 14 14 12-15-3-4 9-4-9-15 3 14-12Z M21 36l-2 5m12-5 2 5']
  ]
+ const prefs='perigee.trials.v1'
+ const saved=JSON.parse(globalThis.worldVault?.getItem(prefs)||'{}')
+ for(const [k] of choices)if(typeof saved[k]==='boolean')flags[k]=saved[k]
  const cards=$('labCards'),buttons=[]
  function set(name,on){
   if(flags[name]===on)return
   if(on&&name==='tag')set('risk',false)
   if(on&&name==='risk')set('tag',false)
   flags[name]=on
+  globalThis.worldVault?.setItem(prefs,JSON.stringify(flags))
   if(typeof trail!=='undefined')trail.option?.(name,on)
   refresh()
  }
@@ -28,7 +32,7 @@ const trials=(()=>{
  for(const [name,title,desc,d] of choices){
   const b=document.createElement('button')
   b.innerHTML='<svg viewBox="0 0 52 48" aria-hidden="true"><path fill="currentColor" opacity=".15" d="M0 34 9 22 16 30 30 16 52 36V48H0Z"/><path d="'+d+'" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span><strong>'+title+'</strong>'+desc+'</span><b></b>'
-  b.onclick=()=>{set(name,!flags[name]);$('trialTip').textContent=title+(flags[name]?' enabled':' disabled')+' · Local to this tab'}
+  b.onclick=()=>{set(name,!flags[name]);$('trialTip').textContent=title+(flags[name]?' enabled':' disabled')+' · Saved with this world'}
   buttons.push(b);cards.append(b)
  }
  refresh()

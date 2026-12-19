@@ -1,0 +1,182 @@
+// Select the journal before any of the game systems read their preferences.
+// Room queues and the multiplayer author identity are never portable.
+function openWorldVault(env){
+ const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1']
+ const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,2048,65536,6144,32768,131072,12]
+ const uuid=()=>env.crypto.randomUUID()
+ const check=ok=>{if(!ok)throw Error('Invalid or incompatible Perigee file. Your world is unchanged.')}
+ const clean=name=>String(name||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,48)
+ const parse=str=>JSON.parse(str,(k,v)=>{
+  check(!['__proto__','constructor','prototype'].includes(k)&&!(typeof v==='number'&&!Number.isFinite(v)))
+  return v
+ })
+ function encode(a){
+  let s=''
+  for(let i=0;i<a.length;i+=16384)s+=String.fromCharCode(...a.subarray(i,i+16384))
+  return btoa(s)
+ }
+ function decode(s,k){
+  check(typeof s==='string'&&s.length<=Math.ceil(limits[k]*32/3)*4)
+  const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+  check(!(bytes.length%32)&&bytes.length<=limits[k]*32&&(k!==0||bytes.length===32))
+  const floats=new Float32Array(bytes.buffer),ints=new Int32Array(bytes.buffer)
+  for(let j=0;j<ints.length;j+=8){
+   check(Math.abs(ints[j])<=30000000&&Math.abs(ints[j+1])<=16000000)
+   for(let p=j+2;p<j+8;p++)check(Math.abs(floats[p])<5e8)
+  }
+  if(!k)check(ints[0]>=0&&ints[0]<=31&&(ints[1]===0||ints[1]===1))
+  return bytes
+ }
+ function portable(w){
+  return JSON.stringify({format:'Perigee',version:1,base:73,name:w.name,entries:w.entries,runtime:w.runtime,water:w.water?.map(encode)||null})
+ }
+ const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
+ function validEdit(op){
+  if(!Array.isArray(op)||op.length!==5||!/^[a-f\d]{32}$/.test(op[0])||!op.slice(1).every(Number.isSafeInteger))return false
+  const [,x,y,z,m]=op
+  if([60,61,62,63,232].includes(m))return Math.abs(x)<=(m===61?1230000000000:2400000000)&&Math.abs(y)<=2400000000&&Math.abs(z)<=42000000000000&&
+   (m!==61||z>=0&&x-Math.floor(x/512)*512>=18)&&(m!==62||z>=1&&z<=5)&&(m!==232||z>=-1&&z<=2046)
+  return Math.abs(x)<=16000000&&Math.abs(y)<=16000000&&m>=0&&m<232&&Math.abs(z)<=(m>=33&&m<=35?637100000:m>=20&&m<32?400000:4000)
+ }
+ function unpack(str){
+  const f=parse(str)
+  check(f?.format==='Perigee'&&f.version===1&&f.base===73&&clean(f.name)&&obj(f.entries)&&(!f.runtime||obj(f.runtime)))
+  for(const [k,v] of Object.entries(f.entries)){
+   check(keys.has(k)&&typeof v==='string')
+   if(['pg.fps','perigee.quality1','perigee.surface','perigee.renderDistance','perigee.steady','perigee.winter','perigee.fairClouds','perigee.nudge.v1','perigee.zoo.settled.v1'].includes(k)){check(v.length<50);continue}
+   const data=parse(v)
+   if(k==='pg10:solo')check(Array.isArray(data)&&data.length<=65536&&data.every(validEdit))
+   else if(['perigee.crests.v1','perigee.axe.v1'].includes(k))check(Array.isArray(data))
+   else check(obj(data))
+   if(k==='perigee.rangers.1'){
+    check(Number.isInteger(data.hand)&&data.hand>=-1&&data.hand<=9&&Array.isArray(data.done)&&data.done.length===3&&data.done.every(Number.isSafeInteger)&&Array.isArray(data.crowns))
+    if(data.quest)check([0,1,2].includes(data.quest.job)&&Number.isInteger(data.quest.goal)&&data.quest.goal>=0&&data.quest.goal<=8)
+   }
+   if(k==='perigee.bonds.v1')check(Array.isArray(data.pets)&&data.pets.length<=4096&&data.pets.every(p=>Array.isArray(p)&&typeof p[3]==='string'&&p[3].length<=128))
+   if(k==='perigee.pack.v1')check(obj(data.goods)&&Number.isSafeInteger(data.logs)&&data.logs>=0&&(!data.drops||Array.isArray(data.drops)))
+   if(k==='perigee.raftMotion.v1')check(Object.values(data).every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)))
+  }
+  check(!f.water||Array.isArray(f.water)&&f.water.length===8)
+  return {name:clean(f.name),entries:f.entries,runtime:f.runtime,water:f.water?.map(decode)||null}
+ }
+ let db,current,change,entries,queue,active=true
+ const read=(type,key)=>{try{return env[type].getItem(key)}catch{return null}}
+ function select(id){
+  let linked=false
+  for(const t of ['sessionStorage','localStorage'])try{env[t].setItem(pointer,id);linked=true}catch{}
+  if(!linked)throw Error('Browser storage is blocked. Allow site data to switch worlds.')
+ }
+ const summary=w=>({id:w.id,name:w.name,updated:w.updated,revision:w.revision,edits:JSON.parse(w.entries['pg10:solo']||'[]').length,pets:JSON.parse(w.entries['perigee.bonds.v1']||'{}')?.pets?.length||0})
+ function local(id){
+  const row=read('localStorage',prefix+id)
+  if(!row)return null
+  const w=JSON.parse(row)
+  if(w.water)w.water=w.water.map(decode)
+  return w
+ }
+ function get(store,id){
+  if(!db){
+   if(id)return local(id)
+   const list=[],ls=env.localStorage
+   for(let i=0;i<ls.length;i++){
+    const k=ls.key(i)
+    if(k.startsWith(prefix))list.push(summary(local(k.slice(prefix.length))))
+   }
+   return list
+  }
+  return new Promise((resolve,reject)=>{
+   const data=db.transaction(store).objectStore(store),q=id?data.get(id):data.getAll()
+   q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)
+  })
+ }
+ const conflict=()=>Error('Another tab saved this world. Use Save as to keep your version.')
+ function write(row){
+  const w={...row,revision:row.revision+1,updated:Date.now()}
+  const info=summary(w)
+  if(!db){
+   if((local(w.id)?.revision||0)!==row.revision)throw conflict()
+   env.localStorage.setItem(prefix+w.id,JSON.stringify({...w,water:w.water?.map(encode)||null}))
+   return w
+  }
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['data','list'],'readwrite'),store=tx.objectStore('data'),list=tx.objectStore('list')
+   let error
+   const q=list.get(w.id)
+   q.onsuccess=()=>{
+    if((q.result?.revision||0)!==row.revision){error=conflict();tx.abort();return}
+    store.put(w);list.put(info)
+   }
+   tx.oncomplete=()=>resolve(w)
+   tx.onabort=()=>reject(error||tx.error||Error('Storage unavailable'))
+  })
+ }
+ async function open(){
+  if(env.indexedDB){
+   db=await new Promise((resolve,reject)=>{
+    const req=env.indexedDB.open('Perigee.worlds',1)
+    req.onupgradeneeded=()=>{for(const s of ['data','list'])req.result.createObjectStore(s,{keyPath:'id'})}
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
+   }).catch(()=>null)
+  }
+  const id=read('sessionStorage',pointer)||read('localStorage',pointer)
+  current=await get('data',id||'first')||await get('data','first')
+  if(!current){
+   const legacy={}
+   for(const k of names){const v=read('localStorage',k);if(v!=null)legacy[k]=v}
+   const initial={id:'first',revision:0,name:'Pinecrest',entries:legacy,runtime:null,water:null}
+   try{current=await write(initial)}catch{current=await get('data','first')||initial}
+  }
+  entries={...current.entries}
+  try{select(current.id)}catch{}
+ }
+ // Serialize writes per tab. The revision guard also protects against a
+ // stale autosave from a second tab or a page restored from browser history.
+ function enqueue(task){
+  const run=queue?queue.then(task,task):Promise.resolve().then(task)
+  queue=run
+  run.then(clear,clear)
+  function clear(){if(queue===run)queue=null}
+  return run
+ }
+ function commit(snapshot,name){
+  const data={...snapshot,entries:{...entries}}
+  return enqueue(async()=>current=await write({...current,...data,name:clean(name)||current.name}))
+ }
+ async function create(name,data){
+  name=clean(name)
+  if(!name)throw Error('Enter a world name.')
+  const names=(await get('list')).map(w=>w.name.toLowerCase())
+  let unique=name
+  for(let n=2;names.includes(unique.toLowerCase());n++)unique=name.slice(0,42)+' ('+n+')'
+  return write({id:uuid(),revision:0,name:unique,entries:{},runtime:null,water:null,...data})
+ }
+ return {open,select,commit,create,portable,unpack,list:()=>get('list'),get current(){return current},
+  set onChange(fn){change=fn},set active(v){active=v},
+  getItem(k){return keys.has(k)?entries[k]??null:read('localStorage',k)},
+  setItem(k,v){
+   if(!keys.has(k)){env.localStorage.setItem(k,v);return}
+   if(!active||entries[k]===String(v))return
+   entries[k]=String(v);change?.()
+  },snapshot:()=>({...entries})}
+}
+
+if(typeof document!=='undefined'){
+ globalThis.worldVault=openWorldVault(globalThis)
+ ;(async()=>{
+  try{
+   await worldVault.open()
+   const files=document.getElementById('gameFiles').content.querySelectorAll('script')
+   await Promise.all([...files].map(file=>new Promise((ok,fail)=>{
+    const tag=document.createElement('script')
+    tag.async=false;tag.src=file.getAttribute('src')
+    tag.onload=ok;tag.onerror=()=>fail(Error('Could not load '+tag.getAttribute('src')))
+    document.head.append(tag)
+   })))
+   document.dispatchEvent(new Event('perigeeready'))
+  }catch(e){
+   document.getElementById('phase').textContent='Could not open your world'
+   document.getElementById('stepInfo').textContent=e.message
+   const button=document.getElementById('retry');button.hidden=false;button.onclick=()=>location.reload()
+  }
+ })()
+}

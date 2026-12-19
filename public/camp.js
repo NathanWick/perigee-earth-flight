@@ -5,14 +5,14 @@ const fieldcraft=(()=>{
  const goods={kindling:0,torches:0,axe:false,pick:false,spade:false,sword:false,copper:0,iron:0,quartz:0}
  const minerals=['log','copper','iron','quartz'],drops=[],cracks=new Map()
  const scope=()=>typeof room==='undefined'?'':room||''
- let snake=true
+ let snake=false
  let m,c,logs=0,torch=false,tree=null,action=null,swing=null,near=null
  let heldAxe=null,lockKey=null,notchAim=null,impact=-100,spot=null,mine=null,debris=null,loot,nearDrop,player,clock=0,night=false,lastDisplay='',lastHint=''
  try{
-  const bag=JSON.parse(localStorage.getItem(bagKey))
+  const bag=JSON.parse((globalThis.worldVault||localStorage).getItem(bagKey))
   if(bag&&Number.isSafeInteger(bag.logs)&&bag.logs>=0)logs=bag.logs
   for(const d of bag?.drops||[])if(d.pose?.length===9&&d.pose.every(Number.isFinite))drops.push({pose:d.pose,world:d.world,bark:d.bark})
-  torch=bag?.torch===true
+  snake=bag?.snake===true;torch=bag?.torch===true
   Object.assign(goods,bag?.goods||{})
  }catch{}
  const point=(x,y)=>Math.floor(x)+','+Math.floor(y)
@@ -20,13 +20,13 @@ const fieldcraft=(()=>{
  // solo needs a local record of the angle and depth of unfinished cuts.
  const cutKey='perigee.axe.v1',cuts=new Map()
  function saveCuts(){
-  try{localStorage.setItem(cutKey,JSON.stringify([...cuts.values()]))}
+  try{(globalThis.worldVault||localStorage).setItem(cutKey,JSON.stringify([...cuts.values()]))}
   catch{notify('Storage full · New axe marks are session only')}
  }
  function restoreCuts(){
   cuts.clear();scars.clear();m.clearNotches()
   let saved
-  try{saved=JSON.parse(localStorage.getItem(cutKey))}catch{}
+  try{saved=JSON.parse((globalThis.worldVault||localStorage).getItem(cutKey))}catch{}
   if(!Array.isArray(saved))return
   for(const row of saved){
    if(!Array.isArray(row)||row.length<6||row.length%3||!row.every(Number.isFinite))continue
@@ -581,7 +581,7 @@ const fieldcraft=(()=>{
  }
  function save(){
 
-  try{localStorage.setItem(bagKey,JSON.stringify({logs,torch,goods,drops:drops.map(({pose,world,bark})=>({pose,world,bark}))}))}
+  try{(globalThis.worldVault||localStorage).setItem(bagKey,JSON.stringify({logs,torch,snake,goods,drops:drops.map(({pose,world,bark})=>({pose,world,bark}))}))}
   catch{notify('Backpack changes could not be saved')}
  }
  const fallTime=h=>m?.fallSeconds?.(h)??1.46
@@ -989,5 +989,5 @@ const fieldcraft=(()=>{
    if(e.code==='KeyT'||e.code==='KeyV')key(e.code)
   }
  },true)
- return {raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,rewardWood,restoreCuts,stumpLog,goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
+ return {flush(){if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,rewardWood,restoreCuts,stumpLog,goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
 })()

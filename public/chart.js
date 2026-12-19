@@ -646,6 +646,6 @@ float mountains(vec2 p,float base){
    pendingFlight=null;openPanel('');s=q;firstPerson=true;joyX=joyY=0;forge.settle(q);displays();notify(name==='Thin roof'?'Quartz fault · Shovel 7 · Dig with X':name+' · Earth')
   }
  }
- document.addEventListener('DOMContentLoaded',bind)
+ document.addEventListener(globalThis.worldVault?'perigeeready':'DOMContentLoaded',bind)
  return {load,attach,upload,waterShader,routeOffset,channels,stops,get enabled(){return enabled}}
 })()

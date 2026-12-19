@@ -10,8 +10,8 @@ const companions=(()=>{
  }
  function basic(p){return [p.id,p.type,p.scale,p.name,p.color]}
  try{
-  nudge=localStorage.getItem('perigee.nudge.v1')==='1'
-  const v=JSON.parse(localStorage.getItem(key))
+  nudge=(globalThis.worldVault||localStorage).getItem('perigee.nudge.v1')==='1'
+  const v=JSON.parse((globalThis.worldVault||localStorage).getItem(key))
   if(v&&Array.isArray(v.pets))records=v.pets.filter(row=>Array.isArray(row)&&Number.isInteger(row[0])&&species[row[1]]&&row[2]>0&&row[2]<4&&typeof row[3]==='string'&&colors[row[4]]).map(fromRecord)
   if(typeof park!=='undefined'&&Array.isArray(v?.homes)){
    const map=new Map(records.map(p=>[p.id,p]))
@@ -23,7 +23,7 @@ const companions=(()=>{
   if(v&&Array.isArray(v.eggs))collected=new Set(v.eggs.slice(-4096).filter(Number.isInteger))
  }catch{}
  function save(){
-  try{localStorage.setItem(key,JSON.stringify({pets:records.map(basic),homes:records.filter(r=>r.house!=null).map(r=>[r.id,r.house]),eggs:[...collected].slice(-4096)}))}
+  try{(globalThis.worldVault||localStorage).setItem(key,JSON.stringify({pets:records.map(basic),homes:records.filter(r=>r.house!=null).map(r=>[r.id,r.house]),eggs:[...collected].slice(-4096)}))}
   catch{notify('Storage full · Changes kept until reload')}
  }
  const tenant=i=>records.find(r=>r.house===i)
@@ -92,7 +92,7 @@ const companions=(()=>{
   if(typeof park!=='undefined'){
    try{
     const version='perigee.zoo.settled.v1'
-    if(!localStorage.getItem(version)){houseAll();localStorage.setItem(version,'1')}
+    if(!(globalThis.worldVault||localStorage).getItem(version)){houseAll();(globalThis.worldVault||localStorage).setItem(version,'1')}
    }catch{}
   }
   syncEggs()
@@ -393,7 +393,7 @@ const companions=(()=>{
   $('petNudge').checked=nudge
   $('petNudge').onchange=()=>{
    nudge=$('petNudge').checked
-   try{localStorage.setItem('perigee.nudge.v1',nudge?'1':'0')}catch{}
+   try{(globalThis.worldVault||localStorage).setItem('perigee.nudge.v1',nudge?'1':'0')}catch{}
   }
   $('callPets').onclick=call
   $('findPets').onclick=()=>openPanel('guideBook')

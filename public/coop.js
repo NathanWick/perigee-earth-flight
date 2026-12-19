@@ -12,7 +12,7 @@ const roomSky=(()=>{
  function reset(){
   revision={clock:0,sky:0,season:0,calm:0,dayLock:0};skyRules.reset();skyRules.apply(s);stamp=actor=offset=undefined
   sharedWeather=null;skyTime.link(null);s.storm=null;liveWorld.reset()
-  try{festive=localStorage.getItem('perigee.winter')!=='off';showChristmas()}catch{}
+  try{festive=(globalThis.worldVault||localStorage).getItem('perigee.winter')!=='off';showChristmas()}catch{}
  }
  function change(k){if(room)revision[k]++}
  function packet(){
@@ -109,6 +109,7 @@ function meet(id){
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join){
+ globalThis.worlds?.pauseSolo()
  roomSky.reset();forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
  netState='Connecting to expedition…';sequence++
  history.replaceState(null,'',location.pathname+'#crew='+key)
@@ -119,7 +120,7 @@ function leaveRoom(){
  const body=JSON.stringify({room,pilot:pilotId,leave:true})
  fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
  roomSky.reset();forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
- history.replaceState(null,'',location.pathname);crewUI()
+ history.replaceState(null,'',location.pathname);crewUI();globalThis.worlds?.resumeSolo()
 }
 async function syncCrew(seq){
  if(seq!==sequence||!room)return
@@ -231,4 +232,4 @@ function quickTravel(){
 handlers.KeyJ=quickTravel
 $('jumpTo').onclick=quickTravel
 const inviteKey=location.hash.match(/^#crew=([a-f0-9]{32})$/)
-if(inviteKey)window.addEventListener('DOMContentLoaded',()=>startRoom(inviteKey[1],true),{once:true})
+if(inviteKey)document.addEventListener(globalThis.worldVault?'perigeeready':'DOMContentLoaded',()=>startRoom(inviteKey[1],true),{once:true})

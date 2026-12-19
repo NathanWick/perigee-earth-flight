@@ -3,8 +3,8 @@
 const forge=(()=>{
  const uuid=()=>crypto.randomUUID().replaceAll('-','')
  let memoryOK=true
- function read(k,def){try{return JSON.parse(localStorage.getItem('pg10:'+k))??def}catch{return def}}
- function save(k,v){try{localStorage.setItem('pg10:'+k,JSON.stringify(v))}catch{memoryOK=false}}
+ function read(k,def){try{return JSON.parse((globalThis.worldVault||localStorage).getItem('pg10:'+k))??def}catch{return def}}
+ function save(k,v){try{(globalThis.worldVault||localStorage).setItem('pg10:'+k,JSON.stringify(v))}catch{memoryOK=false}}
  const author=read('author',uuid());save('author',author)
  let m,enabled=false,tool=0,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false,hold=null
  let dust=[],flash=null,aim=null,chips

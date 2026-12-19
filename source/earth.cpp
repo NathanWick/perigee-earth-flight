@@ -243,6 +243,7 @@ API(waterDepth) float waterDepth(float x,float y){
  return basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
 }
 #include "passage.h"
+#include "watersave.h"
 API(diveLevel) float diveLevel(float x,float y,float k,float phase){
  float depth=waterDepth(x,y);
  // Separate cruising depths, always clear of the seabed.

@@ -3,7 +3,7 @@
 function createRafts(mesh,scope){
  const groups=new Set(),spacing=.735,storage='perigee.raftMotion.v1'
  let sample,elapsed=0,saveTime=0,rider=null,positions={}
- try{positions=JSON.parse(localStorage.getItem(storage))||{}}catch{}
+ try{positions=JSON.parse((globalThis.worldVault||localStorage).getItem(storage))||{}}catch{}
  function water(x,y,z){
   const m=mesh(),pointer=m.waterMotion(x,y,z)
   sample??=new Float32Array(m.memory.buffer,pointer,4)
@@ -19,7 +19,7 @@ function createRafts(mesh,scope){
  function save(){
   if(scope())return
   for(const g of groups)for(const t of g.parts)positions[t.key]=[g.dx,g.dy,g.z]
-  try{localStorage.setItem(storage,JSON.stringify(positions))}catch{}
+  try{(globalThis.worldVault||localStorage).setItem(storage,JSON.stringify(positions))}catch{}
  }
  function add(t,dir){
   const a=dir*Math.PI/8,p=t.pose

@@ -112,8 +112,8 @@ const pacing=(()=>{
   pane.hidden=!on;toggle.setAttribute('aria-pressed',String(on))
   toggle.firstChild.nodeValue=on?'Hide graph':'Frame graph'
  }
- try{show((localStorage.getItem('pg.fps')??(innerWidth<760?'off':'on'))==='on')}catch{show(true)}
- handlers.F3=toggle.onclick=()=>{show(pane.hidden);try{localStorage.setItem('pg.fps',pane.hidden?'off':'on')}catch{}}
+ try{show(((globalThis.worldVault||localStorage).getItem('pg.fps')??(innerWidth<760?'off':'on'))==='on')}catch{show(true)}
+ handlers.F3=toggle.onclick=()=>{show(pane.hidden);try{(globalThis.worldVault||localStorage).setItem('pg.fps',pane.hidden?'off':'on')}catch{}}
  document.addEventListener('visibilitychange',invalidate)
  function graph(r){
   const bins=r.bins,end=bins[bins.length-1].t

@@ -92,6 +92,7 @@ async function software(){
 async function boot(){
  await alpine.init()
  if(earthBoot.stopped)return
+ globalThis.worlds?.restore()
  displays();begin()
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  if(!mobileDisplay)prepareFlight()
@@ -126,7 +127,7 @@ async function loadFlight(){
  }catch(e){console.warn(e)}
  await software()
 }
-document.addEventListener('DOMContentLoaded',()=>boot().catch(failure),{once:true})
+document.addEventListener(globalThis.worldVault?'perigeeready':'DOMContentLoaded',()=>boot().catch(failure),{once:true})
 // Each worker image represents a pinhole camera with an overscan margin.
 // Reproject its rays with the latest orientation on every display tick.
 // The inverse corner test keeps all four screen corners inside the buffer.
@@ -739,7 +740,7 @@ function tick(t,early=false){
    fly(s,pulse,footTap.ctrl);dt-=pulse
   }
   footTap=flightTap=null
-  if(s.body===0)alpine.flowStep?.(fullStep)
+  alpine.flowStep?.(fullStep)
   if(!s.walk&&!s.body&&!s.trip)fieldcraft.raftStep?.(s,fullStep,{})
   if(typeof waterLab!=="undefined")waterLab.monitor(t)
   fly(s,dt,ctrl)
@@ -899,7 +900,7 @@ function updateAudio(){
 }
 function menu(v,help=false){
  if(globalThis.earthStudio?.active)return
- if(v){landingSpeed.close();fieldcraft.releaseAxe()}
+ if(v){landingSpeed.close();fieldcraft.releaseAxe();globalThis.worlds?.auto()}
  if(v&&document.pointerLockElement)document.exitPointerLock()
  if(typeof pacing!=='undefined')pacing.invalidate()
  if(typeof costScope!=='undefined')costScope.invalidate()
@@ -1085,7 +1086,7 @@ const handlers={LandingSpeed:()=>landingSpeed.open(),Digit8:()=>{
  s.fallFast=!s.fallFast;notify(s.fallFast?'Accelerated free fall · 8 for real time':'Real time')
 },Course:toggleCourse,Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk){s.third=!s.third;notify(s.third?'Third person':'First person');return}firstPerson=!firstPerson;s.freeLook=false;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
- if(['petName','speciesSearch','spawnSearch'].includes(e.target.id)&&e.code!=='Escape')return
+ if(['petName','speciesSearch','spawnSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code
  if(!paused&&!panel&&!forge.enabled&&landingSpeed.key(k)){e.preventDefault();return}

@@ -31,15 +31,15 @@ function orbitPosition(id,days){
 const skyRules=(()=>{
  // Clear-weather cloud visibility is a local rendering preference.
  let fair=true
- try{fair=localStorage.getItem('perigee.fairClouds')!=='off'}catch{}
+ try{fair=(globalThis.worldVault||localStorage).getItem('perigee.fairClouds')!=='off'}catch{}
  function clouds(on){
   fair=!!on
-  try{localStorage.setItem('perigee.fairClouds',fair?'on':'off')}catch{}
+  try{(globalThis.worldVault||localStorage).setItem('perigee.fairClouds',fair?'on':'off')}catch{}
  }
  const saved='perigee.sky.v1',rules={dayLock:false,calm:false}
  function reset(){
   let v={}
-  try{v=JSON.parse(localStorage.getItem(saved))||{}}catch{}
+  try{v=JSON.parse((globalThis.worldVault||localStorage).getItem(saved))||{}}catch{}
   for(const k of Object.keys(rules))rules[k]=v[k]===true
  }
  function apply(q){
@@ -53,7 +53,7 @@ const skyRules=(()=>{
   apply(q)
   if(remote)return
   if(typeof room!=='undefined'&&room)roomSky.change(k)
-  else try{localStorage.setItem(saved,JSON.stringify(rules))}catch{}
+  else try{(globalThis.worldVault||localStorage).setItem(saved,JSON.stringify(rules))}catch{}
  }
  reset()
  return {set,reset,apply,clouds,get fair(){return fair},get dayLock(){return rules.dayLock},get calm(){return rules.calm}}

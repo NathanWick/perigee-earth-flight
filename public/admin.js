@@ -76,11 +76,11 @@
  $('backGame').onclick=()=>close(true)
  $('surfaceChoice').onchange=e=>{
   state.surface=e.target.value
-  try{localStorage.setItem('perigee.surface',state.surface)}catch{}
+  try{(globalThis.worldVault||localStorage).setItem('perigee.surface',state.surface)}catch{}
  }
  $('qualityChoice').onchange=e=>{
   setQuality(Number(e.target.value))
-  try{localStorage.setItem('perigee.quality1',String(state.level))}catch{}
+  try{(globalThis.worldVault||localStorage).setItem('perigee.quality1',String(state.level))}catch{}
  }
  modal.oncancel=e=>{e.preventDefault();close(false)}
  window.addEventListener('keydown',e=>{

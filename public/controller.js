@@ -270,7 +270,7 @@ const pad=(()=>{
  return {poll,mixInput,display,legend,get using(){return active}}
 })()
 let festive=true
-try{festive=localStorage.getItem('perigee.winter')!=='off'}catch{}
+try{festive=(globalThis.worldVault||localStorage).getItem('perigee.winter')!=='off'}catch{}
 function showChristmas(){
  document.body.classList.toggle('festive',festive)
  $('christmas').textContent=festive?'Christmas on':'Christmas off'
@@ -279,7 +279,7 @@ function showChristmas(){
 $('christmas').onclick=()=>{
  festive=!festive;showChristmas()
  if(typeof roomSky!=='undefined'&&room){roomSky.change('season');return}
- try{localStorage.setItem('perigee.winter',festive?'on':'off')}catch{}
+ try{(globalThis.worldVault||localStorage).setItem('perigee.winter',festive?'on':'off')}catch{}
 }
 showChristmas()
 for(const [id,name] of [['padShip','hangar'],['padCrew','party'],['padTravel','reserves']]){

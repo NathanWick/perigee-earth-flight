@@ -3,8 +3,8 @@
 const motionFx=(()=>{
  let steady=false,t=0,air=0,level=0,age=0,ground=0,actor,manual,load=0,response=0
  let throttle=0,silenced=-1
- try{steady=(localStorage.getItem('perigee.steady')??String(matchMedia('(prefers-reduced-motion: reduce)').matches))==='true'}catch{}
- function reduce(v){steady=v;try{localStorage.setItem('perigee.steady',String(v))}catch{}}
+ try{steady=((globalThis.worldVault||localStorage).getItem('perigee.steady')??String(matchMedia('(prefers-reduced-motion: reduce)').matches))==='true'}catch{}
+ function reduce(v){steady=v;try{(globalThis.worldVault||localStorage).setItem('perigee.steady',String(v))}catch{}}
  function tremor(wt){
   const n=Math.floor(wt/1380)
   const seed=(Math.sin(132.54*n+31.21)+1)*.5

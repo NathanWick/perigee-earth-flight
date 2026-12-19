@@ -13,8 +13,9 @@
 <link rel="stylesheet" href="./play.css?v=60">
 <link rel="stylesheet" href="./sanctuary.css?v=34">
 <link rel="stylesheet" href="./gallery.css?v=56"><link rel="stylesheet" href="./navigation.css?v=66">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=71">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=73">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
+<link rel="stylesheet" href="./worlds.css?v=73">
 </head>
 <body class="parked walking">
 <canvas id="gpu" aria-hidden="true"></canvas>
@@ -179,8 +180,6 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./chart.js?v=72"></script>
-<script src="./boot.js?v=72" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -188,6 +187,7 @@
  <button id="padTravel"><strong>Travel</strong><small>Earth · Map · Planets</small><kbd>U</kbd></button>
  <button class="scenic" data-page="worldTools"><strong>World</strong><small>Wildlife &amp; weather</small></button>
  <button class="scenic" data-page="gearPage"><strong id="gearTitle">On foot</strong><small id="gearAbout">Tools &amp; companions</small></button>
+ <button id="worldButton" data-page="worldFiles"><strong>Saved worlds</strong><small id="worldLabel">Pinecrest</small><span aria-hidden="true">›</span></button>
  <button data-icon="ship" data-act="exit"><span id="menuExit"></span><kbd>E</kbd></button>
  <button data-icon="down" data-fly data-act="auto"><span id="menuLand"></span><kbd>L</kbd></button>
  <button data-icon="crew" id="padCrew">Co-op<kbd>O</kbd></button>
@@ -197,6 +197,25 @@
  <button data-icon="settings" data-page="optionsPage">Settings</button>
  <button data-icon="pad" data-page="controlsPage">Controls</button>
  <button data-icon="lab" data-page="labPage">Dev lab</button>
+</div>
+<div id="worldFiles" class="menuPage" hidden>
+ <div class="sectionTitle"><button data-page="">‹ Back</button>Solo play</div>
+ <section id="worldCard">
+  <small id="worldStatus" role="status"></small>
+  <strong id="worldCurrent"></strong>
+  <div id="waterStatus"></div>
+  <div class="worldRow"><button id="saveWorld">Save now</button><button id="copyWorld">Save as…</button><button id="renameWorld">Rename</button></div>
+ </section>
+ <div class="worldRow"><button id="freshWorld">+ New world</button><button id="exportWorld">Export file</button><button id="importWorld">Import file</button></div>
+ <input type="file" id="worldInput" hidden accept=".json,application/json">
+ <div id="worldPrompt" hidden>
+  <label for="worldName" id="worldQuestion">World name</label>
+  <input type="text" id="worldName" maxlength="48" autocomplete="off" spellcheck="false">
+  <div class="worldRow"><button id="worldCancel">Cancel</button><button id="worldConfirm">Create</button></div>
+ </div>
+ <div id="worldMessage" role="alert"></div>
+ <div id="worldShelf"></div>
+ <p>Worlds autosave in this browser. Export a file to keep a backup or move to another device. Loading a world saves this one first.</p>
 </div>
 <div id="worldTools" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>World</div>
@@ -335,28 +354,33 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <div class="skyActions"><button type="button" id="sunsetHere">Next sunset</button><button type="button" id="realTime">Use current UTC</button><button type="submit">Apply</button></div>
 <small>Astronomy Engine · XHIP stars and d3-celestial figures</small>
 </form></dialog>
+<template id="gameFiles">
+<script src="./chart.js?v=73"></script>
+<script src="./boot.js?v=73"></script>
 <script src="./astronomy.min.js"></script>
-<script src="./sky-time.js?v=37"></script>
-<script src="./physics.js?v=70"></script>
-<script src="./universe.js?v=71"></script>
-<script src="./scene.js?v=72"></script>
-<script src="./wild.js?v=37"></script>
-<script src="./alpine.js?v=72"></script>
-<script src="./ecology.js?v=45"></script>
-<script src="./flight.js?v=72"></script>
-<script src="./lives.js?v=37"></script>
-<script src="./tracking.js?v=37"></script>
-<script src="./expedition.js?v=62"></script>
-<script src="./forge.js?v=71"></script>
-<script src="./ship.js?v=70"></script>
-<script src="./reserves.js?v=45"></script>
-<script src="./trials.js?v=71"></script>
-<script src="./herd.js?v=62"></script>
-<script src="./sanctuary.js?v=37"></script>
-<script src="./companions.js?v=45"></script>
-<script src="./session.js?v=45"></script><script src="./coop.js?v=45"></script>
-<script src="./rafts.js?v=71"></script>
-<script src="./camp.js?v=71"></script>
-<script src="./controller.js?v=70"></script>
-<script src="./admin.js?v=54"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=37"></script><script src="./sky-display.js?v=58"></script><script src="./trail.js?v=71"></script><script src="./giants.js?v=58"></script><script src="./pacing.js?v=38"></script><script src="./spawn.js?v=45"></script><script src="./profiler.js?v=63"></script><script src="./inertia.js?v=70"></script><script src="./play.js?v=62"></script><script src="./flood.js?v=71"></script><script src="./earth-studio.js?v=72"></script></body></html>
+<script src="./sky-time.js?v=73"></script>
+<script src="./physics.js?v=73"></script>
+<script src="./universe.js?v=73"></script>
+<script src="./scene.js?v=73"></script>
+<script src="./wild.js?v=73"></script>
+<script src="./alpine.js?v=73"></script>
+<script src="./ecology.js?v=73"></script>
+<script src="./flight.js?v=73"></script>
+<script src="./lives.js?v=73"></script>
+<script src="./tracking.js?v=73"></script>
+<script src="./expedition.js?v=73"></script>
+<script src="./forge.js?v=73"></script>
+<script src="./ship.js?v=73"></script>
+<script src="./reserves.js?v=73"></script>
+<script src="./trials.js?v=73"></script>
+<script src="./herd.js?v=73"></script>
+<script src="./sanctuary.js?v=73"></script>
+<script src="./companions.js?v=73"></script>
+<script src="./session.js?v=73"></script><script src="./coop.js?v=73"></script>
+<script src="./rafts.js?v=73"></script>
+<script src="./camp.js?v=73"></script>
+<script src="./controller.js?v=73"></script>
+<script src="./admin.js?v=73"></script><script src="./sky-map.js"></script>
+<script src="./sunset.js?v=73"></script><script src="./sky-display.js?v=73"></script><script src="./trail.js?v=73"></script><script src="./giants.js?v=73"></script><script src="./pacing.js?v=73"></script><script src="./spawn.js?v=73"></script><script src="./profiler.js?v=73"></script><script src="./inertia.js?v=73"></script><script src="./play.js?v=73"></script><script src="./flood.js?v=73"></script><script src="./earth-studio.js?v=73"></script><script src="./worlds.js?v=73"></script>
+</template>
+<script src="./world-vault.js?v=73" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>

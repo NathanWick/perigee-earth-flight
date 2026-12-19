@@ -4,7 +4,7 @@ const flightDeck=(()=>{
  const scales=[.62,1,1.65]
  let pref={mode:0,level:true,heavy:true,invulnerable:false}
  try{
-  const saved=JSON.parse(localStorage.getItem('perigee.flight13')||'{}')
+  const saved=JSON.parse((globalThis.worldVault||localStorage).getItem('perigee.flight13')||'{}')
   if([0,1,2].includes(saved.mode))pref.mode=saved.mode
   // Retain the old challenge preference only when round-tripping existing saves.
   if(typeof saved.training==="boolean")pref.training=saved.training
@@ -31,7 +31,7 @@ const flightDeck=(()=>{
  }
  function configure(key,value){
   pref[key]=value
-  try{localStorage.setItem('perigee.flight13',JSON.stringify(pref))}catch{}
+  try{(globalThis.worldVault||localStorage).setItem('perigee.flight13',JSON.stringify(pref))}catch{}
  }
  function advance(q,dt){
   if(q.landingPlan)return
@@ -217,7 +217,7 @@ const flightDeck=(()=>{
   $('repair').disabled=!s.landed||hp===100&&plate===100
   $('repair').textContent=s.landed?'Repair ship':'Land to repair'
  }
- return {launchClear,checkLaunch,safeLand,get settings(){return pref},get condition(){return {hp,plate,recover}},advance,hit,repair,configure,returnHome,cancel,navigate,display,draw,refresh}
+ return {restoreHull(v){if(v&&Number.isFinite(v.hp)&&Number.isFinite(v.plate)){hp=Math.max(0,Math.min(100,v.hp));plate=Math.max(0,Math.min(100,v.plate));recover=!!v.recover}},launchClear,checkLaunch,safeLand,get settings(){return pref},get condition(){return {hp,plate,recover}},advance,hit,repair,configure,returnHome,cancel,navigate,display,draw,refresh}
 })()
 function dockAtHome(){
  if(s.trip||s.homing)return
