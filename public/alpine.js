@@ -160,22 +160,48 @@ const alpine=(()=>{
  // summit doesn't vanish into the mean. Filter channels after reduction.
  async function reliefPyramid(upload,pause){
   const src=new Float32Array(m.memory.buffer,m.reliefData(),2048*2048)
-  let prev
+  // Classify each 4 m sample BEFORE filtering. Averaging heights first
+  // would flatten steep facets, then falsely admit trees on the crags.
+  const stone=new Uint32Array(m.memory.buffer,m.rock(),2048*2048)
+  let prev,materials
   for(let size=512,level=0;size;size>>=1,level++){
-   const data=new Uint8Array(size*size*4)
+   const data=new Uint8Array(size*size*4),out=new Uint8Array(data.length)
    for(let j=0;j<size;j++){
     for(let i=0;i<size;i++){
      let sum=0,lo=Infinity,hi=-Infinity
+     const k=(j*size+i)*4
+     let bare=0,rough=0,shine=0,mean=0
      if(!level){
       for(let v=0;v<4;v++){
        let a=(j*4+v)*2048+i*4
        for(let u=0;u<4;u++){
-        const z=src[a+u]
+        const index=a+u,z=src[index],shade=stone[index]
+        const row=index&~2047
+        const gx=(src[row+((index+1)&2047)]-src[row+((index-1)&2047)])*.125
+        const gy=(src[(index+2048)&4194303]-src[(index-2048)&4194303])*.125
+        const tilt=1-1/Math.sqrt(1+gx*gx+gy*gy)
+        bare+=smooth(330,460,z)
+        rough+=smooth(.10,.60,tilt+.07)
+        shine+=((shade&255)+(shade>>8&255)+(shade>>16&255))/765
+        mean+=tilt
         sum+=z;lo=Math.min(lo,z);hi=Math.max(hi,z)
        }
       }
       sum/=16
+      out[k]=Math.round(bare*255/16);out[k+1]=Math.round(rough*255/16)
+      out[k+2]=Math.round(shine*255/16);out[k+3]=Math.round(mean*255/16)
      }else{
+      // Centred binomial low-pass with wrap at the relief period. The
+      // four weights sum to 8, preserving area and the centre of mass.
+      const mask=2*size-1
+      for(let v=-1;v<=2;v++)for(let u=-1;u<=2;u++){
+       const n=(((2*j+v)&mask)*size*2+((2*i+u)&mask))*4
+       const w=(u===0||u===1?3:1)*(v===0||v===1?3:1)
+       bare+=materials[n]*w;rough+=materials[n+1]*w
+       shine+=materials[n+2]*w;mean+=materials[n+3]*w
+      }
+      out[k]=Math.round(bare/64);out[k+1]=Math.round(rough/64)
+      out[k+2]=Math.round(shine/64);out[k+3]=Math.round(mean/64)
       for(let v=0;v<2;v++)for(let u=0;u<2;u++){
        const k=((j*2+v)*size*2+i*2+u)*4
        sum+=(prev[k]*256+prev[k+1])/32-256
@@ -183,13 +209,13 @@ const alpine=(()=>{
       }
       sum/=4
      }
-     const k=(j*size+i)*4,a=Math.max(0,Math.min(65535,Math.round((sum+256)*32)))
+     const a=Math.max(0,Math.min(65535,Math.round((sum+256)*32)))
      data[k]=a>>8;data[k+1]=a&255
      data[k+2]=Math.max(0,Math.floor((lo+256)/5));data[k+3]=Math.min(255,Math.ceil((hi+256)/5))
     }
-    if(size>=256&&j%96===95)await pause()
+    if(size>=256&&j%24===23)await pause()
    }
-   upload(level,size,data);prev=data
+   upload(level,size,data,out);prev=data;materials=out
   }
  }
 

@@ -2,7 +2,7 @@
 // The inspection camera never becomes a player, ship, save or network pose.
 window.earthStudio=(()=>{
  const panel=document.createElement('dialog'),sites=earthChart.stops.filter(a=>a.length===3)
- for(const [name,lat,lon] of [['Sonoran foothills',33.68,-112.55],['Sahara',23.4,12.6],['Amazon',-3.3,-62.5],['Greenland ice',74,-43]]){
+ for(const [name,lat,lon] of [['Sonoran foothills',33.68,-112.55],['Sahara',23.4,12.6],['Amazon',-3.3,-62.5],['Greenland ice',74,-43],['High Plains',36.1371,-102.3404],['Prairie ridge · L16',34.93717,-96.41830],['Prairie ridge · L14',34.92893,-96.41805]]){
   sites.push([name,(lon*Math.PI/180-HOME_LON)*R*Math.cos(HOME_LAT),(lat*Math.PI/180-HOME_LAT)*R])
  }
  panel.id='earthStudio';panel.setAttribute('aria-label','Earth Studio')
@@ -45,6 +45,12 @@ window.earthStudio=(()=>{
   else{
    const [,x,y]=sites[Number(v)]
    lat=HOME_LAT+y/R;lon=HOME_LON+x/(R*Math.cos(HOME_LAT))
+   if(sites[Number(v)][0].startsWith('Prairie ridge')){
+    for(const [k,n] of [['pitch',48],['heading',0]]){
+     const el=$('es'+k);el.value=n;el.previousElementSibling.value=n+'°'
+    }
+    zoom(sites[Number(v)][0].endsWith('L16')?1120:3170)
+   }
   }
   refresh()
  }
@@ -126,7 +132,7 @@ window.earthStudio=(()=>{
  }
  $('scanStudio').onclick=()=>{
   if(scan)return
-  scan={i:0,height,done:false,start:performance.now()}
+  scan={i:costScope.bands.length-1,height,done:false,start:performance.now()}
   const site=$('siteStudio').selectedOptions[0].textContent
   sheet.width=2400;sheet.height=1216
   const g=sheet.getContext('2d')
@@ -137,10 +143,11 @@ window.earthStudio=(()=>{
   g.fillText((lat/radians).toFixed(4)+'°  '+(lon/radians).toFixed(4)+'°',1944,1042)
   g.fillText('Tilt '+val('pitch')+'°   Heading '+val('heading')+'°',1944,1080)
   g.fillText(($('escloud').checked?'Clouds on':'Clear')+'   '+($('esair').checked?'Haze on':'Haze off'),1944,1118)
+  g.fillText('Relief '+(compare?100:val('relief'))+'%   Snow '+(compare?0:val('snow'))+' m',1944,1156)
   $('saveSheet').disabled=true;review.hidden=false;pan=null
   panel.querySelector('aside').inert=viewport.inert=true
   $('reviewSite').textContent='Preparing the globe…'
-  $('closeReview').focus();layer(0)
+  $('closeReview').focus();layer(scan.i)
  }
  function record(p,a,t){
   if(!scan||scan.done)return
@@ -164,12 +171,12 @@ window.earthStudio=(()=>{
   g.fillText(costScope.bands[i][1],left+64,top+290,264)
   g.font='20px monospace';g.textAlign='right'
   g.fillText($('eyeStudio').textContent,left+466,top+290);g.textAlign='left'
-  if(++scan.i===costScope.bands.length){
+  if(--scan.i<0){
    scan.done=true;$('reviewSite').textContent='All levels · Select a frame to inspect'
    $('saveSheet').disabled=false;return
   }
-  $('reviewSite').textContent='Capturing '+(i+2)+' of '+costScope.bands.length
-  scan.start=t;layer(i+1)
+  $('reviewSite').textContent='Capturing '+(costScope.bands.length-scan.i)+' of '+costScope.bands.length
+  scan.start=t;layer(scan.i)
  }
  function render(t){
   if(scan?.done||document.hidden||(!dirty&&t>until)||t-latest<30)return

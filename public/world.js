@@ -4,12 +4,12 @@ const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
 const tileBits=compact?10:11,tileSize=1<<tileBits,tileMask=tileSize-1,vaporSize=compact?768:1536
 let planet=0,paint=[1,1,1]
-let earthDay,vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
+let earthDay,surveyColour,vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
  const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
  let dataBlob
  try{
-  const r=await fetch((name==='earth-color'||compact&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp',{signal:controller.signal})
+  const r=await fetch((name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp',{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
@@ -40,6 +40,7 @@ function filterFronts(){
 
 const shard=self.location.search.startsWith('?terrain')
 async function init(){
+ if(!shard)texture('ground-cover').then(t=>{if(t.length===2048*1536)surveyColour=t}).catch(()=>{})
  if(!compact)texture('earth-color').then(t=>{if(t.length===2048*1024)earthDay=t}).catch(()=>{})
  ;[uplands,valleys]=await Promise.all([texture('uplands'),texture('valleys')])
  if(compact){
@@ -502,6 +503,16 @@ function orbit(p){
       const x=Math.floor((px+180)*2048/360)&2047,y=Math.max(0,Math.min(1023,Math.floor((90-py)*1024/180)))
       const v=earthDay[(y<<11)+x],mixDay=soil*lightness*.56*smooth(52000,450000,h)
       r0=mix(r0,(v&255)*lightness,mixDay);g0=mix(g0,((v>>8)&255)*lightness,mixDay);b0=mix(b0,((v>>16)&255)*lightness,mixDay)
+     }
+     if(surveyColour&&soil>.01){
+      const x=(px+180)*2048/360-.5,y=Math.max(0,Math.min(1534.999,(90-py)*1536/180-.5))
+      const i=Math.floor(x),j=Math.floor(y),f=x-i,t=y-j
+      const a=surveyColour[(j<<11)+(i&2047)],b=surveyColour[(j<<11)+((i+1)&2047)]
+      const c0=surveyColour[((j+1)<<11)+(i&2047)],e=surveyColour[((j+1)<<11)+((i+1)&2047)]
+      const average=k=>mix(mix((a>>>k)&255,(b>>>k)&255,f),mix((c0>>>k)&255,(e>>>k)&255,f),t)
+      const area=average(24),w=soil*smooth(10,140,area)*.87
+      const gain=lightness*255/Math.max(1,area)
+      r0=mix(r0,average(0)*gain,w);g0=mix(g0,average(8)*gain,w);b0=mix(b0,average(16)*gain,w)
      }
      const white=veil+(1-veil)*soil*ice
      r0=mix(r0,28+lightness*228,white)+1.67*glow

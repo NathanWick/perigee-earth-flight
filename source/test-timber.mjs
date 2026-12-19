@@ -64,7 +64,7 @@ for(let i=1;i<=3;i++){
  if(i===1){restore(new Map(data));approach();assert.equal(stems[8],1)}
 }
 const cleared=new Map(data)
-assert(cut());frame(.24);frame(.32);draw()
+assert(game.kit.beamKey('Slash'));frame(.24);frame(.32);draw()
 const pile=JSON.parse(data.get('perigee.pack.v1')).drops
 assert.equal(pile.length,4);assert(!game.kit.target?.wood)
 for(const {pose:[x,y]} of pile){game.at(x,y);frame(.6);frame(.6)}
@@ -83,3 +83,52 @@ for(const post of [false,true]){
  assert(dy<.44)
 }
 console.log('Trim, reload, split, kindle, carry, place, collision and replay OK')
+// Cut wherever the preview is on a stripped log. Move both halves,
+// click one on top of the other, and re-cut the upper member in place.
+restore(cleared)
+function aim(p,f,d=1.98){
+ const X=p[0]+(p[3]-p[0])*f,Y=p[1]+(p[4]-p[1])*f,Z=p[2]+(p[5]-p[2])*f
+ game.at(X,Y-d)
+ game.s.yaw=0;game.s.tilt=Math.atan2(c[21]+1.72-Z,d);frame(.05);draw()
+}
+const stem=(k=0)=>Array.from(stems.slice(16*k,16*k+16))
+const size=p=>Math.round(100*Math.hypot(p[0]-p[3],p[1]-p[4],p[2]-p[5]))
+function swing(){
+ const part=game.kit.target.cm
+ assert(cut());frame(.24);frame(.32);draw()
+ return part
+}
+aim([a,b,z,u,v,w],.42)
+const pin=stems[14]
+assert(pin>.39&&pin<.45)
+const start=swing()
+assert.equal(start,Math.round(pin*length*100))
+const left=stem(),right=stem(1)
+assert.equal(size(left),start);assert.equal(size(left)+size(right),Math.round(100*length))
+assert.deepEqual(left.slice(3,6),right.slice(0,3))
+aim(left,.5);assert(game.kit.beamKey('KeyF'))
+assert.equal(game.kit.goods.beam.len,start/100)
+game.at(0,0);frame(.05);assert(cut());frame(.1);draw()
+const rail=stem(1)
+aim(right,.55);assert(game.kit.beamKey('KeyF'))
+aim(rail,.5)
+assert.equal(stems[15],1,'no support snap')
+assert(cut());frame(.05);draw()
+const top=stem(1)
+assert(Math.abs((top[2]-rail[2])-rail[6]-top[6])<.015)
+assert(Math.abs(top[1]-rail[1])<.005)
+restore(new Map(data));aim(top,.38)
+assert.equal(stem(1)[8],4);assert(stem(1)[14]>.34&&stem(1)[14]<.42)
+const second=swing()
+assert.equal(size(stem(1)),second)
+assert.equal(size(stem(1))+size(stem(2)),size(top))
+assert.equal(size(stem()),size(rail))
+aim(stem(1),.45);assert(game.kit.beamKey('KeyF'))
+game.at(0,-8);game.s.tilt=.6;assert(game.kit.beamKey('Slash'));assert(cut())
+frame(.06);draw()
+const upright=stem(2)
+assert(upright[5]>upright[2])
+aim(upright,.5);assert(stem(2)[14]>.3&&stem(2)[14]<.7)
+const postCut=swing()
+assert.equal(size(stem(2)),postCut);assert.equal(size(stem(3))+postCut,second)
+console.log('Cut lengths, stack, reload, upper crosscut and upright cut passed',start,second,postCut)

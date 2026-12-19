@@ -27,7 +27,7 @@ const forge=(()=>{
   }
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
-   if(op[4]>=50&&op[4]<=63){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
+   if(op[4]>=50&&op[4]<=63||op[4]===232){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
    else m.edit(...op.slice(1))
   }
   if(snapshot)m.restoreFlow(snapshot)
@@ -44,7 +44,8 @@ const forge=(()=>{
   log=id?[]:read('solo',[])
   pending=id?read('queue'+id,[]):[]
   if(copy){
-   pending=rendered.map(e=>[uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
+   // Preserve structural identities when exporting solo builds to a room.
+   pending=rendered.map(e=>[[61,63,232].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
    for(const op of pending)owned.add(op[0])
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
@@ -71,6 +72,8 @@ const forge=(()=>{
     fieldcraft.stumpLog(op[1]+.5,op[2]+.5,op[4])
    if(op[4]===62&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===62&&a[1]===op[1]&&a[2]===op[2]&&a[3]>=Math.min(4,op[3])))
     fieldcraft.rewardWood(op[1],op[2],op[3])
+   if(op[4]===232&&op[3]<=0&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===232&&a[1]===op[1]&&a[2]===op[2]))
+    fieldcraft.collectPiece(op[1],op[2],op[3])
    ack.add(op[0]);log.push(op)
    if(m&&(op[4]===8||op[4]>=40&&op[4]<50)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===0)burst(op)
   }
@@ -250,7 +253,7 @@ const forge=(()=>{
  }
  function undo(impactOnly=false){
   hold=null
-  const op=rendered.findLast(e=>(e[4]<50||e[4]>=64)&&(!shared||owned.has(e[0])))
+  const op=rendered.findLast(e=>(e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   dust=[];flash=null
   if(shared)submit([uuid(),op[0]])

@@ -7,7 +7,7 @@ extern bool ready;float weight(float,float);
 B climate[2048*1536*2];
 API(climateGrid) B* climateGrid(){return climate;}
 struct Air {float elevation,wet;};
-Air weatherAt(float x,float y){
+Air weatherAt(float x,float y,bool ecological=true){
  if(!ready)return {0,.5f};
  float u=(.189593889f+x/(TAU*6371000*.835711526f))*2048-.5f;
  float v=mx(0,mn(1534.99f,(.314944444f-y/(PI*6371000))*1536-.5f));
@@ -15,7 +15,7 @@ Air weatherAt(float x,float y){
  B *a=climate+2*((i&2047)+2048*j),*b=climate+2*(((i+1)&2047)+2048*j);
  float p=u-i,q=v-j;
  float m=mix(mix(a[0],b[0],p),mix(a[4096],b[4096],p),q);
- return {m*m/7,mix(mix(a[1],b[1],p),mix(a[4097],b[4097],p),q)/255};
+ return {m*m/7*(ecological?1+reliefBias:1),mix(mix(a[1],b[1],p),mix(a[4097],b[4097],p),q)/255};
 }
 float earthWeight(float x,float y){return ready?sm(10500,26500,mx(ab(x),ab(y)))*(1-weight(x,y)):0;}
  B dem[1024*1024];bool ready;

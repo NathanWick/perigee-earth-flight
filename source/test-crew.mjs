@@ -174,8 +174,8 @@ console.log('Quake and giant hand events received by second pilot')
 const wholeStrike=[...tree,1.01,0,1]
 await event(alice,[['6e67711f'.repeat(4),wholeStrike]])
 assert.deepEqual((await event(bob)).events.at(-1)[3],wholeStrike)
-const members=[[612*512+101,1180,24*2097152+742*1024,61],[6,11,1,62],[350,-450,160*16777216+450,63]]
+const members=[[612*512+101,1180,24*2097152+742*1024,61],[6,11,1,62],[350,-450,160*16777216+450,63],[11982,-731,221,232],[11983,-732,0,232]]
 const timberOps=members.map((row,i)=>[('55df92a'+i).repeat(4),...row])
 await put(alice,timberOps)
-assert.deepEqual((await put(bob)).edits.slice(-3),timberOps)
+assert.deepEqual((await put(bob)).edits.slice(-timberOps.length),timberOps)
 console.log('Shared whole-tree strike, settled stem, trimming and building replicated')

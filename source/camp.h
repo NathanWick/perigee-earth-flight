@@ -215,7 +215,7 @@ void drawStems(){
   float r=p[6],len=root(dot(b-a,b-a)),d=root(sq(X-a.x)+sq(Y-a.y));
   int stage=int(p[8]);
   if(stage==5&&shadowPass)continue;
-  if(d>210||len<.04f||(!shadowPass&&!visible((a+b)*.5f,len*.72f+2)))continue;
+  if(d>210||len<.005f||(!shadowPass&&!visible((a+b)*.5f,len*.72f+2)))continue;
   if(stage<3&&d<96){
    float x=p[9],y=p[10],z=shadowPass?terrainZ(x,y):groundAt(x,y);
    V v=(b-a)*(1/len);
@@ -228,11 +228,19 @@ void drawStems(){
   }else{
    space(a,0,1,d);
    if(stage==5){
-    V tint=rgb(0x53e5cc);
+    V tint=rgb(p[15]>.5f?0xffce73:0x53e5cc);
     rod(a,b,r,r,tint*.73f,9);
     V cap=(b-a)*(.033f/len);
     rod(a-cap,a,r*1.06f,r*1.06f,tint,9);rod(b,b+cap,r*1.06f,r*1.06f,tint,9);
-   }else timber(a,b,r,U(p[7]));
+   }else{
+    timber(a,b,r,U(p[7]));
+    // The preview lives on the same axis as the split, including posts.
+    if(!shadowPass&&p[14]>0&&p[14]<1){
+     V center=a+(b-a)*p[14],u=(b-a)*(mn(.028f,len*.025f)/len);
+     rod(center-u,center+u,r+.012f,r+.012f,rgb(0x4e2615),12);
+     rod(center-u*.57f,center+u*.57f,r+.019f,r+.019f,rgb(0xffcd54),12);
+    }
+   }
   }
  }
 }

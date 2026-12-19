@@ -183,7 +183,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 float earthSurface(float x,float y,float surface){
  float w=district::earthWeight(x,y);
  if(w<=0)return surface;
- auto a=district::weatherAt(x,y);
+ auto a=district::weatherAt(x,y,false);
  return mountains(x,y,mix(surface,.165f*a.elevation+surface*(.14f+.65f*sm(50,1550,a.elevation)),w));
 }
 float countryRock(float x,float y){
