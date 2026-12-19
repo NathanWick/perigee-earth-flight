@@ -11,7 +11,7 @@ const starChart=(()=>{
   return [name,paths,unit(paths.flat().reduce((a,b)=>add(a,b),[0,0,0]))]
  })
  function draw(p,edge){
-  if(p.body||!p.solar?.targets)return
+  if(!p.sky)return
   const [r,u,f]=p.sky,lift=fromBasis(p.sky,p.basis.map(v=>v[2])),scale=H/p.fov
   const labels=[]
   const projector=v=>{
@@ -21,7 +21,7 @@ const starChart=(()=>{
   }
   ctx.save()
   const opacity=ctx.globalAlpha
-  if(!hidden&&skyTime.figures){
+  if(!p.transit&&!p.body&&p.solar?.targets&&!hidden&&skyTime.figures){
    ctx.lineWidth=dpr;ctx.strokeStyle='#87c9ff68';ctx.beginPath()
    for(const [name,paths,center] of groups){
     const mid=projector(center)
@@ -44,17 +44,21 @@ const starChart=(()=>{
    }
    ctx.stroke()
   }
+  const shimmer=!(typeof motionFx!=='undefined'&&motionFx.steady)&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const tick=p.time||0
   for(const v of stars){
    const z=dot(f,v)
    if(z<.12||dot(v,lift)<-edge+.002)continue
    const x=W*.5+scale*dot(r,v)/z,y=H*.5-scale*dot(u,v)/z
    if(x<0||x>W||y<0||y>H)continue
-   const a=v[3],size=dpr*Math.max(.85,2.94-a*.41)
+   const a=v[3],seed=v[0]*291+v[2]*157
+   const phase=shimmer&&a<4.9&&Math.sin(seed)>.09?Math.sin(seed+tick*(1.2+Math.abs(v[1])*2.8))*.17+.1*Math.sin(seed*5+tick*3.7):0
+   const size=dpr*Math.max(.89,2.89-a*.404)*(1+.28*phase)
    ctx.fillStyle=v[4]>.92?'#ffdfa9':v[4]<.1?'#c2ddff':'#fffef5'
    if(a<2){
-    ctx.globalAlpha=.13*opacity;ctx.beginPath();ctx.arc(x,y,size*1.95,0,TAU);ctx.fill()
+    ctx.globalAlpha=.155*(1+phase)*opacity;ctx.beginPath();ctx.arc(x,y,size*1.95,0,TAU);ctx.fill()
    }
-   ctx.globalAlpha=opacity*Math.min(1,1.38-a*.174)
+   ctx.globalAlpha=opacity*sat((1.38-a*.174)*(1+phase))
    ctx.fillRect(x-size/2,y-size/2,size,size)
   }
   ctx.globalAlpha=opacity;ctx.font=13*dpr+'px Mono,monospace';ctx.textAlign='center';ctx.fillStyle='#c0e3ff';ctx.shadowBlur=dpr*3;ctx.shadowColor='#020711'

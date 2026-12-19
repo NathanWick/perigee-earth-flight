@@ -41,6 +41,6 @@ Function('assert',src('physics')+'\n'+src('universe')+'\n'+flight.slice(flight.i
  assert(draw()>0)
  water=1;assert.equal(draw(),0);water=0
  touchDown(s);assert(draw()>0)
- s.time+=1.6;assert.equal(draw(),0)
+ s.time+=1.6;assert(draw()>0);s.time+=.9;assert.equal(draw(),0)
  console.log('Projected dust visible on approach, suppressed over water, settled after contact')
 `)(assert)

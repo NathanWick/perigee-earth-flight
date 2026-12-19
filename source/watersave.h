@@ -4,13 +4,22 @@
 // wave fronts, delayed outlet history and water from finite releases.
 namespace runoff { namespace saves {
 namespace shelf=river::lake;
+// Water journals predate the new tributaries. Keep the five reserve IDs
+// fixed on disk even as new survey reaches are appended in memory.
+constexpr int oldReserve=262067;
+int storedReach(int id){
+ return id>=reach::reserve?oldReserve+id-reach::reserve:id>=oldReserve?id+reach::routes:id;
+}
+int liveReach(int id){
+ return id<oldReserve?id:id<oldReserve+reach::routes?reach::reserve+id-oldReserve:id-reach::routes;
+}
 struct Row{int x,y;float a,b,c,d,e,f;};
 constexpr int capacity=N*64;
 Row rows[capacity];
 API(waterPort) Row* port(){return rows;}
 API(waterWork) int work(){
  update();passage::refresh();
- return (movingCount||shelf::previous?1:0)|(reach::active?2:0)|
+ return (movingCount||shelf::previous||shelf::filling()?1:0)|(reach::active?2:0)|
   (passage::inFlight||(passage::finite&&passage::quiet<30)?4:0)|
   (flood::awake||flood::count?8:0)|((limited||reach::clipped||flood::limited)?16:0);
 }
@@ -23,7 +32,7 @@ API(saveWater) int write(int k){
  if(k==0){
   int state=work();
   if(!state&&!flood::on&&!passage::finite)return 0;
-  rows[len++]={state,flood::on?1:0,remainder,passage::clock,flood::time,flood::escaped,float(flood::quiet),float(passage::quiet)};
+  rows[len++]={state,flood::on?1:0,remainder,passage::clock,flood::time,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
  }else if(k==1){
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];auto &r=river::state[i];
@@ -43,7 +52,7 @@ API(saveWater) int write(int k){
    auto &s=reach::sources[j];
    for(int t=0;t<s.events;t++){
     auto &e=s.history[t];
-    rows[len++]={s.first,t,s.x,s.y,s.origin,float(e.at-reach::now),e.target};
+    rows[len++]={storedReach(s.first),t,s.x,s.y,s.origin,float(e.at-reach::now),e.target};
    }
   }
  }else if(k==5){
@@ -106,6 +115,7 @@ API(loadWater) int read(int k,int len){
    shelf::retain(x,y,r.a);
    shelf::remaining=mx(shelf::remaining,r.a-shelf::height(x,y)+2);
   }else if(k==4){
+   x=liveReach(x);
    if(!(flags&2)||x<0||x>=reach::reserve+reach::routes||y<0||y>=48||
       (x<reach::reserve&&!district::ready)||r.c<0||r.c>50000000||
       ab(r.a)>30000000||ab(r.b)>16000000||ab(r.d)>1e7f)return 0;

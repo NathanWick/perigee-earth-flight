@@ -74,6 +74,43 @@ int excavate(int x,int y,int cm,int op){
  }
  return result;
 }
+// A single replayable stroke in the same sparse air columns used for
+// tunnelling. Preflight the full footprint before touching any rock.
+int chamber(int x,int y,int cm){
+ if(cm< -637100000||cm>900000||ab(float(x))>30000000||ab(float(y))>15000000)return 0;
+ float base=cm*.01f;
+ if(baseTerrain(x,y)-base<6)return 0;
+ struct Slot{int i,j;Span span;};
+ Slot plan[75*75];int count=0,extra=0;
+ for(int j=y-37;j<=y+37;j++)for(int i=x-37;i<=x+37;i++){
+  float a=i+.5f,b=j+.5f;
+  float d=sq(a-x)+sq(b-y);
+  if(d>37*37||modified(i,j)||land(a,b)<.93f)continue;
+  float radius=35+4*(noise(a*.16f,b*.16f)-.5f);
+  if(d>=radius*radius)continue;
+  float height=3.8f+26*root(1-d/(radius*radius))+2*(noise(a*.07f,b*.07f)-.5f);
+  float top=mn(base+height,baseTerrain(a,b)+sculpt::offset(a,b)-3);
+  if(top<base+2.4f)continue;
+  auto *old=find(i,j);
+  if(!old)extra++;
+  else{
+   bool full=false,joins=false;
+   for(int k=0;k<old->n;k++){
+    auto g=old->gaps[k];full|=g.lo<=base&&g.hi>=top;joins|=g.lo<=top&&g.hi>=base;
+   }
+   if(full)continue;
+   if(!joins&&old->n==maxCuts)return 0;
+  }
+  plan[count++]={i,j,{base,top,0}};
+ }
+ if(active+extra>32768)return 0;
+ for(int n=0;n<count;n++){
+  auto &a=plan[n];int &index=bins[slot(a.i,a.j)];
+  if(!index){index=++active;auto &d=digs[index-1];d.x=a.i;d.y=a.j;d.n=0;}
+  auto &d=digs[index-1];insert(d.gaps,d.n,a.span);
+ }
+ return count;
+}
 struct Column {
  float skin,line,water,stream,light;
  bool breach,lava;

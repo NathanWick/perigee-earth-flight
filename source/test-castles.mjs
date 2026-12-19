@@ -57,7 +57,7 @@ for(let i=0;i<6;i+=2){
  for(const boost of [false,true]){
   const q=controls.at(x,y-44)
   let entered=false
-  for(let j=0;j<640&&!entered;j++){
+  for(let j=0;j<1300&&!entered;j++){
    controls.fly(q,1/60,{forward:1,boost})
    entered=controls.fortress.approach(q)
   }

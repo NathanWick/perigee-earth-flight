@@ -7,8 +7,10 @@ V projectSun(V p,V local={}){
  return {float(double(p.x)*6-lightX)+(local.x-p.z*(sun.x/sun.z))*6,
          float(double(p.y)*6-lightY)+(local.y-p.z*(sun.y/sun.z))*6,p.z};
 }
-void castFace(V a,V b,V c){
- a=projectSun(a);b=projectSun(b);c=projectSun(c);
+void castFace(V a,V b,V c,V tile={}){
+ auto project=[&](V p){return projectSun({tile.x,tile.y,p.z},p);};
+ if(tile.x||tile.y){a=project(a);b=project(b);c=project(c);}
+ else{a=projectSun(a);b=projectSun(b);c=projectSun(c);}
  auto swap=[](V &p,V &q){if(p.y>q.y){V t=p;p=q;q=t;}};
  swap(a,b);swap(b,c);swap(a,b);
  if(c.y<0||a.y>=512||c.y==a.y)return;

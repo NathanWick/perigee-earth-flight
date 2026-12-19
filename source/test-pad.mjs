@@ -17,7 +17,8 @@ const game=Function('navigator','document','$','events',`
  let keys={},joyX=0,joyY=0,pendingFlight,drag,firstPerson,mobileDisplay=false
  const window={addEventListener(){}},innerWidth=900,innerHeight=600,started=true,flightDeck={advance(){},settings:{level:true}}
  let panel='',paused=false
- const forge={active:()=>false,enabled:false,key(k){if(k==='KeyG')this.enabled=true;events.push(k)},close(){this.enabled=false},stroke(d){events.push(d?'dig':'place')},cycle(i){events.push(i)},undo(){events.push('undo')}}
+ const earthChart={padMap(t){if(t===0){openPanel('chartPanel');return true}return false}}
+ const forge={active:()=>false}
  const companions={call(){events.push('recall')},arm(v){this.armed=v},pointer(e){events.push([e.clientX,e.clientY])}}
  const fieldcraft={key(k){events.push(k)}}
  const trail={key(){return false},action(){return false},cycle(i){events.push('slot'+i)}}
@@ -62,7 +63,7 @@ let c=step()
 assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&!c.boost&&c.look>.3&&c.vertical<-.1)
 padDevice.axes=[0,-1,0,0]
 for(let j=0;j<40;j++)step(6)
-assert(Math.abs(game.s.v-6.5)<.02,'LT must not sprint')
+assert(Math.abs(game.s.v-3.2)<.02,'LT must not sprint')
 padDevice.axes.fill(0);step()
 padDevice.axes[1]=-1;step()
 padDevice.axes.fill(0);step()
@@ -76,28 +77,34 @@ padDevice.axes[1]=-1
 assert(step().boost,'run survives stopping')
 tap(10)
 for(let j=0;j<40;j++)step()
-assert(Math.abs(game.s.v-6.5)<.02)
+assert(Math.abs(game.s.v-3.2)<.02)
 padDevice.axes.fill(0)
 console.log('L3 press, hold, idle and toggle off passed')
 tap(0);assert(game.s.jump>0)
+let peak=0
+for(let i=0;i<55;i++){step();peak=Math.max(peak,game.s.jump)}
+assert(peak>.72&&peak<.75&&game.s.jump===0,'Single jump height and touchdown')
 tap(2);assert.equal(events.pop(),'KeyZ')
-tap(12);assert.equal(game.panel,'reserves')
-tap(1);assert.equal(game.panel,'')
-tap(13);tap(5);step(7);step(7);step();tap(6);tap(2)
-assert.deepEqual(events.splice(0),['KeyG',1,'place','dig','undo'])
-tap(1)
-// Recall while using both sticks and a held movement key. Keep looking
-// and board without ever returning the sticks to their dead zones.
+tap(12);tap(13);assert.equal(game.panel,'')
+step(4,5);game.step(t+=999);assert($('padWheel').hidden);step();step()
+assert.deepEqual(events.splice(0),[])
+// A move with no target must leave the ship parked where it was.
 game.s.ship.lat+=0.0001
-game.keys.KeyW=true
-padDevice.axes=[0,-.82,.7,.4]
-let recall=step(3)
-assert(game.s.walk&&game.keys.KeyW&&recall.look>0&&recall.forward>0,'recall dropped controls')
-assert(step().look>0)
-assert(step(3).turn>0&&!game.s.walk&&game.s.landed,'board should preserve look')
-assert(step().turn>0&&game.s.landed,'old walk input launched the ship')
-step(7);assert(!game.s.landed,'new throttle should launch without neutral')
-console.log('Recall, turn, board, launch without releasing sticks passed')
+const oldShip={...game.s.ship}
+tap(3);assert.deepEqual(game.s.ship,oldShip);assert(game.s.walk)
+function wheel(dir){
+ step(4,5);game.step(t+=999);assert($('padWheel').hidden);game.step(t+=1)
+ assert(!$('padWheel').hidden)
+ step(4,5,dir);step();step()
+ assert($('padWheel').hidden)
+}
+wheel(12);assert.equal(game.panel,'reserves');tap(1)
+wheel(13);assert(game.s.walk&&game.s.ship.lat!==oldShip.lat)
+wheel(13);assert(game.s.exitHop?.boarding)
+for(let j=0;j<165;j++)step()
+assert(!game.s.walk&&game.s.landed)
+step(7);assert(!game.s.landed)
+console.log('Y left the ship alone, wheel recalled and boarded, then RT launched')
 padDevice.axes=[0,-1,.85,.4]
 c=step(7,5)
 assert(c.lift===1&&c.turn>0&&c.forward===1&&c.pitch>0&&c.boost)
@@ -132,13 +139,13 @@ assert(!game.paused)
 Object.assign(game.s,{walk:true,body:0,landed:true})
 step()
 assert(classes.has('dualsense')&&$('padState').textContent.includes('DualSense'))
-assert($('padHints').textContent.includes('△')&&$('padHints').textContent.includes('R3'))
-tap(14);assert.equal(game.panel,'bonds')
-tap(1);tap(17);assert.equal(game.panel,'bonds')
+assert($('padHints').textContent.includes('△')&&$('padHints').textContent.includes('L1'))
+wheel(14);assert.equal(game.panel,'bonds')
+tap(1);tap(17);assert.equal(game.panel,'chartPanel')
 tap(1);tap(11);assert.equal(events.pop(),'recall')
 tap(4);assert.equal(events.pop(),'slot-1')
-assert(!step(5).boost);assert.equal(events.pop(),'slot1')
-step();step(4,5);step();assert.equal(game.panel,'guideBook')
+assert(!step(5).boost);step();assert.equal(events.pop(),'slot1')
+wheel(15);assert.equal(game.panel,'party')
 tap(1);tap(9);assert(game.paused)
 console.log('DualSense glyphs, D-pad, touchpad, recall and Options passed')
 console.log('Gamepad movement, dead zone, jumping, leashing, building, flight, menus, focus loss and disconnect passed')

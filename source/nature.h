@@ -84,7 +84,7 @@ Site choose(int t){
   float a=2.39996f*j,d=j*.55f,px=x+u+cos1(a)*d,py=y+v+sin1(a)*d;
   if((swims(t)||riverbank(t))&&j>28){
    float w=v+83*(rand1(id+17*j)-.5f);
-   py=y+w;px=x+bend(w)*(area==2?.63f:area==8?.55f:area==4?.48f:1)+(rand1(id+33*j)-.5f)*50;
+   py=y+w;px=x+reserveAxis(area,w)+(rand1(id+33*j)-.5f)*50;
    if(area==9){px=x+u;py=y+2+16*rand1(id+j);}
   }
   if(!suitable(t,px,py)||modified(fl(px),fl(py)))continue;
@@ -92,6 +92,19 @@ Site choose(int t){
   return {px,py,id};
  }
  return {x+u,y+v,id};
+}
+Site atHome(int t,Site p){
+ if(!shelters::livesInTree(t))return p;
+ auto& b=shelters::branch(p.x,p.y,p.id);
+ return {b.x,b.y,p.id};
+}
+API(nestSite) int nestSite(int t,float x,float y,U id){
+ if(t<0||t>=N||!shelters::livesInTree(t))return 0;
+ auto& b=shelters::branch(x,y,id);
+ if(!b.tree.h)return 0;
+ params[150]=b.x;params[151]=b.y;params[152]=b.height;
+ params[153]=b.tree.x;params[154]=b.tree.y;params[155]=b.tree.h;
+ return 1;
 }
 void init(){
  if(ready)return;
@@ -145,7 +158,8 @@ Routine route(int t,Site p,float time){
 #include "minds.h"
 API(scout) void scout(int t,float time){
  if(!territory(t))return;
- Routine r=route(t,places[t],time);
+ Site p=atHome(t,places[t]);
+ Routine r=route(t,p,time);
  if(flies(t)&&sizeOf(t)<.5f&&wet>.55f){
   r.rest=mx(r.rest,sm(.55f,.94f,wet));
   r.center=mix(r.center,V{places[t].x,places[t].y,0},r.rest);
@@ -158,7 +172,7 @@ API(scout) void scout(int t,float time){
   x=lead.x;y=lead.y;
  }
  params[159]=x;params[160]=y;
- params[161]=flies(t)?mix(shelters::perch(t)+.18f,t==10?13.7f:sizeOf(t)>.36f?3.7f:1.12f,1-r.rest):0;
+ params[161]=flies(t)?mix(shelters::perch(t,p.id)+.18f,t==10?13.7f:sizeOf(t)>.36f?3.7f:1.12f,1-r.rest):0;
 }
 void colony(int t,Site p,bool primary){
  float d2=sq(X-p.x)+sq(Y-p.y);
@@ -169,6 +183,7 @@ void colony(int t,Site p,bool primary){
  // A singleton wandering off a herd is common outside signature sites.
  if(a.area!=3&&!primary&&p.id!=45121&&!water&&!air&&a.lo>1&&rand1(p.id+677)<.42f)n=1+int(rand1(p.id+31)*mn(3,a.hi));
  bool tracked=primary&&int(params[147])==t+1;
+ p=atHome(t,p);
  if(h<65)shelters::draw(t,p.x,p.y,p.id,k);
  // Distant colonies update on staggered ticks. Interpolate their root
  // motion between anchors, keeping close animals and tracking live.
@@ -211,7 +226,9 @@ void colony(int t,Site p,bool primary){
   if(n==1||(!i&&p.id==45121))radius=0;
   if(a.home==den||a.home==lives::lodge||a.home==lives::rock||a.home==burrow)radius+=r.rest*(.49f+k*.56f);
   if(t==26)radius=0;
-  if(air&&shelters::perch(t)>0&&r.rest>.04f)radius*=1-.51f*r.rest;
+  bool branch=air&&shelters::livesInTree(t)&&shelters::perch(t,p.id)>0;
+  if(branch)radius=mix(radius,i?mn(1.28f,.26f*root(i)):0,sm(.3f,.85f,r.rest));
+  else if(air&&shelters::perch(t,p.id)>0&&r.rest>.04f)radius*=1-.51f*r.rest;
   if(p.id==45121&&i>0)radius*=1.5f;
   float x=r.center.x+radius*cos1(spreadAngle),y=r.center.y+radius*sin1(spreadAngle);
   float motion=1-r.rest;
@@ -231,14 +248,15 @@ void colony(int t,Site p,bool primary){
   if(arrival&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))))continue;
   if(i&&r.rest>.75f)facing=spreadAngle;
   if(!tracked&&count>CAP-50000)break;
-  float perch=shelters::perch(t);
+  float perch=shelters::perch(t,p.id);
+  if(air&&!perch&&shelters::livesInTree(t))perch=3.2f;
   float flight=air?mix(perch+.18f+.05f*sin1(phase),k>.36f?3.7f+1.17f*sin1(phase*.77f):1.12f+.29f*sin1(phase*2),motion):0;
   if(t==10)flight+=10*motion;
   bool claimed=false;
   for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)if(bonds::identity(bonds::pets[j])==key){claimed=true;break;}
   if(claimed||bonds::unavailable(key))continue;
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
-  x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft;
+  x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft+agent.airZ;
   int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
   if(params[127]){
    if(float *o=bonds::other(key)){
@@ -268,12 +286,16 @@ void colony(int t,Site p,bool primary){
   // Do not scale an unbounded phase by a fluctuating rest weight.
   size*=bonds::extended?sm(150,124,d):sm(91,63,d);
   int skinStart=count;
+  // Ground animals are rigged at their actual footing. Translate their
+  // whole skin by the tracked lift, including the selectable triangles.
+  if(!air&&!water)modelTail.z+=flight;
   if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
   else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
   else if(t==12)dolphin(x,y,facing,phase,id);
   else if(t==24)salmon(x,y,facing,phase,id);
   else if(air)migration::wings(x,y,elevation(x,y)+flight,facing,size,(1-agent.rest)*sin1(phase*(k<.35f?17:6)),t,id);
   else migration::creature(t,x,y,facing,size,phase,motion,id);
+  if(!air&&!water)modelTail.z-=flight;
   if(count>skinStart)coat(skinStart,t,x,y,elevation(x,y)+flight,facing,size);
   resting=feeding=headTurn=0;strideWeight=1;loft=-1;crowdLOD=0;
  }

@@ -6,8 +6,8 @@ struct Vertex{int x,y;U frame;Grid point;};
 Vertex cache[256][256];
 // Surface pigments depend on the bed and wetness band. Keep wave phase
 // in the dynamic overlay. Moving water does not rebake the whole slope.
-struct Pigment {int x,y,band;U stamp;float season;Surface s;};
-Pigment paint[128][128];
+struct Pigment {int x,y,band;U stamp;float season;WaterPaint ground;};
+Pigment paint[256][256];
 U frame;
 bool active(int x,int y){
  int k=runoff::get(x>>3,y>>3);
@@ -22,7 +22,9 @@ float weight(int x,int y){
  return sm(255,174,mx(ab(X-x),ab(Y-y)))*sm(396,210,h);
 }
 bool refine(int x,int y,int span){
- if(!runoff::tiles||h>=396||span<=1||span>16||ab(x-X)>255+span||ab(y-Y)>255+span)return false;
+ if(h>=396||span<=1||span>16||ab(x-X)>255+span||ab(y-Y)>255+span)return false;
+ if(landing::blend&&mx(ab(x-landing::x),ab(y-landing::y))<13+span)return true;
+ if(!runoff::tiles)return false;
  for(int j=y;j<y+span;j+=8)for(int i=x;i<x+span;i+=8)
   if(active(i,j))return true;
  return false;
@@ -30,7 +32,7 @@ bool refine(int x,int y,int span){
 Grid vertex(int x,int y,Grid parent){
  auto &v=cache[x&255][y&255];
  if(v.frame==frame&&v.x==x&&v.y==y)return v.point;
- float k=weight(x,y);
+ float k=runoff::tiles?weight(x,y):0;
  if(k>0){
   auto &node=runoff::cells[runoff::index(x,y)];
   auto f=runoff::sample(x,y);
@@ -38,33 +40,44 @@ Grid vertex(int x,int y,Grid parent){
   float z=node.z+sculpt::offset(x,y)+f.lift;
   // The water pass samples this exact same bed. Fade the floor down
   // only where waves are visible so the far river retains its colour.
-  auto &p=paint[x&127][y&127];
-  int band=f.depth>.28f?32+int(mn(15,f.depth*2)):int(mx(0,f.depth)*100);
+  auto &p=paint[x&255][y&255];
+  int band=siltBand(f);
   if(p.x!=x||p.y!=y||p.stamp!=revision||p.band!=band||p.season!=params[131])
-   p={x,y,band,revision,params[131],colorAt(x,y,z,sm(100,490,d),0)};
-  V col=p.s.lit();
+   p={x,y,band,revision,params[131],groundPaint(x,y,z-f.lift,sm(100,490,d),0,f)};
+  V col=p.ground.shade(x,y,z,0,f).lit();
   if(f.depth>0&&d<78&&h<108){
    float a=sm(78,22,d)*sm(108,15,h);
    z-=a*f.depth;
    V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(f.depth*.086f+.33f*noise(x*.122f,y*.122f)));
    col=mix(col,sand,a*a*sm(0,.24f,f.depth)*sm(12,3,f.depth));
   }
+  parent.cover=mix(parent.cover,chartWater(f),k);
   parent.local.z=mix(parent.local.z,z-d2/12742000,k);
-  parent.p=toCam(parent.local);
+  parent.p=terrainCam(parent.local);
   parent.col=mix(parent.col,mix(col,haze,fog(d)),k);
+ }
+ float pad=landing::blend?landing::weight(x,y):0;
+ if(pad>0){
+  float d2=sq((x-X)*chartEast)+sq(y-Y);
+  auto &sample=fetch(1,x,y,1,false);
+  float z=sample.z-sample.depth*sm(78,22,root(d2))*sm(108,15,h);
+  parent.local.z=mix(parent.local.z,z-d2/12742000,pad);
+  parent.p=terrainCam(parent.local);
  }
  v={x,y,frame,parent};return parent;
 }
 void draw(Grid a,Grid b,Grid c,Grid e,int span){
- int x=int(a.local.x),y=int(a.local.y);
+ int x=int(a.local.x)+int(terrainOrigin.x),y=int(a.local.y)+int(terrainOrigin.y);
  Grid row[2][17];
  for(int j=0;j<=span;j++)for(int i=0;i<=span;i++){
   float f=float(mn(i,j))/span,g=float(ab(i-j))/span;
   auto &side=i>=j?b:c;
   Grid p;
   p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
-  p.p=toCam(p.local);p.cover=1;
+  p.p=terrainCam(p.local);
+  p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
   p.col=a.col+(e.col-a.col)*f+(side.col-a.col)*g;
+  p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
   auto &curr=row[j&1],&prev=row[1-(j&1)];
   curr[i]=vertex(x+i,y+j,p);
   if(!j||!i)continue;
@@ -72,10 +85,103 @@ void draw(Grid a,Grid b,Grid c,Grid e,int span){
   groundFace(prev[i-1],curr[i],curr[i-1]);
  }
 }
+// Flight rings can be wider than a tributary. Refine the material and
+// bed together at 4 m along natural banks, leaving the live hydraulic
+// mesh in charge of player edits. Vertices fade to the parent triangle
+// before leaving the refinement band.
+bool riverCell(float x,float y,float span){
+ if(span<8||span>64||h>4100||mx(ab(x-X),ab(y-Y))>1960+span)return false;
+ auto b=habitat(x,y);
+ if(b.w>0&&(b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<51+2.5f*span)return true;
+ if(!runoff::tiles&&!runoff::reach::count&&!runoff::flood::on)return false;
+ if(b.kind==0&&runoff::reach::near(x,y)&&district::ready&&district::at(x,y).water<48+2*span)return true;
+ if(runoff::river::lake::surface(x,y)>runoff::dry)return true;
+ for(int j=int(y-span/2);j<=y+span/2;j+=8)for(int i=int(x-span/2);i<=x+span/2;i+=8)
+  if(active(i,j)||runoff::flood::stamp(i,j))return true;
+ return false;
+}
+// The flight rings cover nearly four kilometres. A small direct-mapped
+// texture thrashed on opposite bends. Index a whole 4 km window, spending
+// a full pigment record only on actual river vertices. Dry samples are a
+// shared sentinel. Page tags and owner checks make wraparound harmless.
+struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;};
+struct Page{int x,y;U rev;float season;bool survey;unsigned short slot[16][16];};
+Page pages[64][64];
+RiverNode banks[65535];
+int cursor;
+RiverNode* riverNode(int x,int y){
+ int i=x>>6,j=y>>6;
+ auto &p=pages[i&63][j&63];
+ bool survey=runoff::reach::near(x,y)&&district::ready;
+ if(p.rev!=revision||p.x!=i||p.y!=j||p.season!=params[131]||p.survey!=survey){
+  p.rev=revision;p.x=i;p.y=j;p.season=params[131];p.survey=survey;
+  memset(p.slot,0,sizeof p.slot);
+ }
+ auto &slot=p.slot[(x>>2)&15][(y>>2)&15];
+ // Only shelf and flood edges can turn previously dry land into water
+ // between terrain edits. The local core is fixed by the edit revision.
+ bool pond=runoff::river::lake::surface(x,y)>runoff::dry||runoff::flood::stamp(x,y);
+ if(slot==65535&&!pond)return nullptr;
+ auto *old=slot&&slot<65535?&banks[slot]:nullptr;
+ bool fresh=!old||old->x!=x||old->y!=y;
+ if(fresh){
+  auto area=habitat(x,y);
+  float bank=area.w*sm(48,23,stream(area));
+  if(!area.kind&&survey)bank=mx(bank,sm(48,23,district::at(x,y).water));
+  if(active(x,y))bank=1;
+  if(!pond&&!bank){slot=65535;return nullptr;}
+  if(++cursor==65535)cursor=1;
+  slot=cursor;old=&banks[slot];old->x=x;old->y=y;old->bank=bank;
+  old->bed=baseTerrain(x,y)+sculpt::offset(x,y);
+ }
+ auto &v=*old;
+ if(!v.bank&&!pond)return nullptr;
+ U flow=runoff::stamp(x,y);
+ if(fresh||flow!=v.flow){
+  v.flow=flow;
+  auto water=runoff::sample(x,y);
+  v.z=v.bed+water.lift;v.cover=chartWater(water);
+  if(fresh||v.band!=siltBand(water)){
+   v.ground=groundPaint(x,y,v.bed,1,0,water);v.band=siltBand(water);
+  }
+  v.s=v.ground.shade(x,y,v.z,0,water);
+ }
+ return old;
+}
+void river(Grid a,Grid b,Grid c,Grid e,int span){
+ Grid row[2][17];
+ int n=span/4;
+ for(int j=0;j<=n;j++)for(int i=0;i<=n;i++){
+  float f=mn(i,j)/n,g=ab(i-j)/n;
+  auto &side=i>=j?b:c;
+  Grid p;
+  p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
+  p.col=a.col+(e.col-a.col)*f+(side.col-a.col)*g;
+  p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
+  int x=p.local.x+terrainOrigin.x,y=p.local.y+terrainOrigin.y;
+  float r=mx(ab(x-X),ab(y-Y));
+  float strength=mx(sm(4*N,6*N,r),sm(220,510,h));
+  if(strength>0&&r<1880){
+   float d2=sq(x-X)+sq(y-Y),d=root(d2);
+   float k=sm(1880,1140,d)*sm(4100,3100,h)*strength;
+   if(k>0)if(auto v=riverNode(x,y)){
+    if(v->bank<1&&runoff::river::lake::surface(x,y)<=runoff::dry&&!runoff::flood::stamp(x,y))k*=v->bank;
+    p.cover=mix(p.cover,v->cover,k);
+    p.local.z=mix(p.local.z,v->z-d2/12742000,k);
+    p.col=mix(p.col,mix(v->s.lit(),haze,fog(d)),k);
+   }
+  }
+  p.p=terrainCam(p.local);
+  auto &curr=row[j&1],&prev=row[1-(j&1)];
+  curr[i]=p;
+  if(!i||!j)continue;
+  groundFace(prev[i-1],prev[i],curr[i]);groundFace(prev[i-1],curr[i],curr[i-1]);
+ }
+}
 // Expose precisely the same triangulation for anchors and diagnostics.
-bool read(float x,float y,float &z){
- if(!frame||!runoff::tiles)return false;
- int i=fl(x),j=fl(y);
+bool read(double x,double y,float &z){
+ if(!frame||(!runoff::tiles&&!landing::blend))return false;
+ int i=__builtin_floor(x),j=__builtin_floor(y);
  float u=x-i,v=y-j;
  auto get=[&](int x,int y,float &h){
   auto &a=cache[x&255][y&255];

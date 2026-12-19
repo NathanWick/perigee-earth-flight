@@ -78,20 +78,41 @@ Layer at(float x,float y){
      float len=root(u*u+v*v),m=t*(1-t);
      float route=p[4]>>30?valleyPath(p[4],t):r*m*.016f*(mix((p[4]>>11)&255,p[4]>>19,t)-127);
      float wave=sin1(.0033f*t*len+float(p[0]&255)*.061f);
+     float phase=t*len/mx(325,r*5)+float(p[0]&255)*.13f;
+     wave+=sm(3600,7900,len)*(1-sm(600,850,ab(route)))*
+      (2.2f*sin1(phase+.62f*sin1(phase*.47f))+.56f*sin1(phase*2.32f));
      float offset=(route+r*4.25f*m*m*wave)*(1-sm(1240,1950,d-r));
-     d=ab((b*u-a*v)/len-offset);
+     // Scale the local wavelength to the channel, not the length of
+     // the survey chord. Both paths share the same station, head and
+     // downstream loss. Taper to the surveyed axis at every junction.
+     float lateral=(b*u-a*v)/len-offset;
+     d=ab(lateral);
+     if(len>18*r&&r<=165&&d<r+280){
+      float u0=t*len/mx(58,2.35f*r)+(p[0]&127)*.17f;
+      float f=sm(18*r,34*r,len)*sm(0,4*r,mn(t,1-t)*len)*(1-sm(570,795,ab(offset)));
+      float meander=mn(92,1.44f*r)*f*(sin1(u0+.68f*sin1(.37f*u0))+.21f*sin1(2.16f*u0));
+      lateral-=meander;d=ab(lateral);
+      if(r<=62&&(p[0]&7)<3){
+       float split=f*sm(.02f,.85f,sin1(u0*.46f));
+       float other=ab(lateral-((p[0]&8)?1.f:-1.f)*r*2.9f*split);
+       d=mn(d,other+.48f*r);
+      }
+     }
     }
     if(r<160&&d<r+240)r*=1+(1-sm(96,240,d-r))*(.087f*sin1(.0039f*x+.0047f*y)+.045f*sin1(-.011f*x+.013f*y)+.018f*sin1(.037f*x+.029f*y));
     r*=1+widthBias;
     // The outline is the union of the wet strips. Inside the union use
     // the closest centreline, so a wide trunk cannot lift a tributary.
-    if(l.water>0?d-r<l.water:(d<=r&&d<axis)){
+    // Prefer a surveyed headwater on its own centreline. Far from
+    // the origin one float ULP can exceed a metre at a crossing.
+    float rank=refs[j]>=262067&&d<=mx(ab(x),ab(y))*1.19e-7f?-.01f:d;
+    if(l.water>0?d-r<l.water:(d<=r&&rank<axis)){
      auto h=profiles+2*refs[j];
      l.reach=refs[j];l.t=t;
-     axis=d;// Negative codes reserve one-third metre precision for high headwaters.
+     axis=rank;// Negative codes reserve one-third metre precision for high headwaters.
      auto metres=[](int k){return k<0?-k/3.f:k*.0625f;};
      l.level=mix(metres(h[0]),metres(h[1]),t);
-     l.span=layer?130:(h[0]<0||h[1]<0)?850:1950;
+     l.span=layer?130:refs[j]>=262067?360:(h[0]<0||h[1]<0)?850:1950;
     }
     l.water=mn(l.water,d-r);
    }

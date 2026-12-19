@@ -157,7 +157,7 @@ void currents(Habitat b){
  for(int row=cy-55;row<=cy+55;row++)for(int i=0;i<30;i++){
   U id=seed(i,row+int(fl(flow/4)));
   float y=row*4+rand1(id)*4-(flow-fl(flow/4)*4);
-  float x=bend(y)*(b.kind==2?.63f:b.kind==8?.55f:b.kind==4?.48f:1)+(rand1(id+7)-.5f)*48;
+  float x=reserveAxis(b.kind,y)+(rand1(id+7)-.5f)*48;
   if(b.kind==7)x*=2;
   float shore=stream({b.kind,x,y,1});
   if(shore>-.5f)continue;

@@ -46,7 +46,7 @@ for(const fps of [12,30,60,144]){
  const a=local(q)
  advance(1,{forward:-1});advance(1)
  assert(local(q)[1]<a[1])
- advance(10,{lift:-1});assert(q.landed)
+ advance(11,{lift:-1});assert(q.landed)
  exitShip(q);assert(q.walk)
  console.log('Lift, hover, reverse, strafe, camera orbit, climb, touchdown at',fps,'fps')
 }

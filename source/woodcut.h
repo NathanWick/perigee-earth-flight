@@ -53,7 +53,7 @@ API(cutHeight) float atHeight(float x,float y){
  return m&&m->height?m->height:kerf;
 }
 API(clearNotches) void resetMarks(){
- if(marked){memset(marks,0,sizeof marks);marked=0;stored=false;++revision;}
+ if(marked){memset(marks,0,sizeof marks);marked=0;stored=false;++treeStamp;}
 }
 API(notch) float notch(float x,float y,float dir,float strength){
  Notch *history=findMark(fl(x),fl(y),true);if(!history)return -1;
@@ -71,7 +71,7 @@ API(notch) float notch(float x,float y,float dir,float strength){
   m->depth[j]=mn(.92f,m->depth[j]+.92f*bite);
   if(dot>.962f)score=mx(score,m->depth[j]/.92f);
  }
- stored=false;++revision;return score;
+ stored=false;++treeStamp;return score;
 }
 // A blade removes a wedge. The profile is the maximum of all the
 // wedges at this angle. A new strike cannot put wood back into a cut.
@@ -131,7 +131,13 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
  float x=base.x+modelTile.x,y=base.y+modelTile.y;
  auto cut=marked&&d<90?findMark(fl(x),fl(y),false):nullptr;
  if(!stump&&!severed&&(!cut||!cut->n)){
-  rod(base,top,r0,r1,bark,d<7?sides:n);return;
+  // Retain the round silhouette through the branch and crown transitions.
+  const int segments=d<9?sides:d<32?14:d<68?10:d<140?8:6;
+  rod(base,top,r0,r1,bark,shadowPass?n:segments,true);return;
+ }
+ if(stump){
+  auto &root=cell(fl(x),fl(y));
+  root.cx=x;root.cy=y;root.radius=r0;
  }
  bool chipped=stump&&cell(fl(x),fl(y)).chipped;
  float kerf=mn(top.z-z-.001f,atHeight(x,y)*(chipped?.51f:1.f));
@@ -159,7 +165,7 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
   if(foot){
    s.split(0);s.split(.42f*collar);s.split(collar);
    float flute=.5f+.5f*cos1(5*yaw+.7f);
-   flare=.13f+.53f*flute*flute+.08f*rand1(451+j);
+   flare=.16f+.38f*flute*flute+.045f*rand1(451+j);
   }
   for(int k=0;k<s.count;k++){
    float f=along(s.height[k]);
@@ -170,7 +176,10 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
   if(foot){
    float X0=p[0].x+modelTile.x,Y0=p[0].y+modelTile.y;
    float soil=shadowPass?terrainZ(X0,Y0):groundAt(X0,Y0);
-   p[0].z=mn(base.z,soil-.09f);
+   // Extend each root straight into its own patch of soil. Keep the
+   // lower ring below the next profile even on a steep downhill side.
+   p[0].z=mn(p[1].z-.04f,soil-.12f);
+   p[0].x=p[1].x;p[0].y=p[1].y;
    if(i)surface(bottom,p[0],lastFoot,bark*.56f);
    lastFoot=p[0];
   }

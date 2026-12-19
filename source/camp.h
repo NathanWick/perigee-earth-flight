@@ -35,7 +35,7 @@ API(treeSpan) int treeSpan(float x,float y,float yaw){
  for(int i=fl((x-10)/19);i<=fl((x+10)/19);i++){
   Fir p;if(firAt(i,j,p)&&obstruct(p))return 1;
  }
- return 0;
+ return woodland::visit(x,y,10,[&](Fir p,U){return obstruct(p);});
 }
 API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
  float best=1e6f;
@@ -63,29 +63,65 @@ API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
  for(int i=a-1;i<=a+1;i++)for(int j=b-1;j<=b+1;j++){
   Fir t;if(firAt(i,j,t))check(t,seed(i,j));
  }
+ woodland::visit(x,y,5,[&](Fir p,U id){check(p,id);return false;});
  return best<1e5f;
 }
-void timber(V a,V b,float r,U bark=0x673822){
- V u=norm(b-a);
- rod(a,b,r,r*.97f,rgb(bark),9);
- for(int i=-1;i<=1;i+=2){
-  V end=i<0?a:b;
-  rod(end,end+u*(i*.003f),r*.95f,0,rgb(0xe7aa61),10);
-  rod(end+u*(i*.004f),end+u*(i*.007f),r*.64f,0,rgb(0xb87540),9);
-  rod(end+u*(i*.008f),end+u*(i*.011f),r*.46f,0,rgb(0xffc277),8);
+void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings=true){
+ // Use the same rim for bark and end grain. Separate cones used to
+ // leave holes and an inside-out sliver around the lower end of posts.
+ V u=norm(b-a),side=norm(cross(u,ab(u.z)>.92f?V{0,1,0}:V{0,0,1})),up=cross(u,side);
+ if(roll){
+  side=side*cos1(roll)+up*sin1(roll);
+  up=cross(u,side);
+ }
+ // Cached world geometry keeps both sides within its movement
+ // margin. A loose log can discard its hidden end and back facets.
+ V camera=(eye-modelTile)+(cameraTail-modelTail);
+ float along=dot(camera-a,u),end=dot(camera-b,u);
+ bool capA=shadowPass?dot(sun,u)<0:along<=guard;
+ bool capB=shadowPass?dot(sun,u)>=0:end>=-guard;
+ V last=side*r;
+ for(int i=1;i<=sides;i++){
+  float theta=TAU*(i%sides)/sides;
+  V next=(side*cos1(theta)+up*sin1(theta))*r;
+  // Cylindrical shading keeps the crown legible even against a wall
+  // of matching logs in diffuse, overcast light.
+  V outward=(last+next)*(.5f/r);
+  V tint=rgb(bark)*(.89f+.19f*outward.z+.11f*rand1(i*107+bark));
+  if(shadowPass||dot(camera-a-last,outward)>=-guard){
+   surface(a+last,a+next,b+last,tint);
+   surface(b+last,a+next,b+next,tint);
+  }
+  for(int j=0;j<2;j++){
+   if(j?!capB:!capA)continue;
+   V end=j?b:a,outer=j?last:next,inner=j?next:last;
+   if(shadowPass||!rings){surface(end,end+outer,end+inner,rgb(0xdb9a58));continue;}
+   constexpr float ring[]={1,.90f,.68f,.57f,.31f,0};
+   constexpr U grain[]={0x854725,0xefbc76,0xb56a38,0xf6c77f,0xd78c49};
+   for(int k=0;k<5;k++){
+    V l=end+outer*ring[k],q=end+inner*ring[k],m=end+outer*ring[k+1];
+    surface(l,q,m,rgb(grain[k]));
+    if(k<4)surface(m,q,end+inner*ring[k+1],rgb(grain[k]));
+   }
+  }
+  last=next;
  }
 }
-float stopAngle(V rootPoint,V axis,float radius,float span){
+float stopAngle(V rootPoint,V axis,float radius,float span,float crown=0){
  // Find the first trunk contact along the slope, including uphill ridges.
  float slope=-1.4f;
- for(int j=2;j<=12;j++){
-  float r=span*j/12;
+ for(int j=2;j<=36;j++){
+  float f=j/36.f,r=span*f;
+  float clearance=mn(radius,.25f)+crown*sm(.14f,.62f,f)*sm(1.12f,.78f,f);
   V p=rootPoint+axis*r;
-  slope=mx(slope,(terrainZ(p.x,p.y)+mn(radius,.25f)-rootPoint.z)/r);
+  slope=mx(slope,(terrainZ(p.x,p.y)+clearance-rootPoint.z)/r);
  }
  float stop=PI*.5f-1.045f*slope/(1+.28f*slope*slope);
  stop=mx(.39f,mn(2.51f,stop));
  return stop;
+}
+API(fallStop) float fallStop(float x,float y,float ht,float cut,float angle){
+ return stopAngle({x,y,terrainZ(x,y)+cut},{cos1(angle),sin1(angle),0},ht*.022f,mx(.2f,ht-cut),.11f*ht);
 }
 void treeAction(float *guest=nullptr){
  if(!params[188]||h>50)return;
@@ -97,7 +133,7 @@ void treeAction(float *guest=nullptr){
  V axis={cos1(params[189]),sin1(params[189]),0},side={axis.y,-axis.x,0};
  V rootPoint={x,y,z+kerf};
  float radius=ht*.022f,impact=fallSeconds(ht),span=mx(.2f,ht-kerf);
- float stop=falling?stopAngle(rootPoint,axis,radius,span):0;
+ float stop=falling?stopAngle(rootPoint,axis,radius,span,params[190]?0:.11f*ht):0;
  if(!falling||t<impact){
   float q=sat(t/impact);
   // Increasing torque, followed by a small damped compression at contact.
@@ -114,7 +150,9 @@ void treeAction(float *guest=nullptr){
   bend=severed=false;
  }
  if(shadowPass)return;
+ LocalRig tile;
  space(rootPoint,0,1,0);
+ rootPoint=rootPoint-modelTile;
  if(t<.59f)for(int i=0;i<12;i++){
   V p=rootPoint-axis*(radius+t*(.5f+rand1(i+5)*2))+side*((rand1(i+2)-.5f)*t*5);
   p.z+=t*(1+rand1(i+30)*2.5f)-4.91f*t*t;
@@ -128,11 +166,11 @@ void treeAction(float *guest=nullptr){
  for(int i=0;i<n;i++){
   float k=sm(0,.57f,a);
   V c=rootPoint+landed*((i+.5f)*len)+axis*(.25f*k*i)+side*(k*(rand1(i+6)-.5f)*2);
-  float ground=terrainZ(c.x,c.y)+r;
+  float ground=terrainZ(c.x+modelTile.x,c.y+modelTile.y)+r;
   c.z=mix(c.z,ground,k)+.31f*ab(sin1(10*a))*sq(1-sat(a/1.22f));
   V v=norm(mix(landed,axis,k)+side*((rand1(i+14)-.5f)*k*.57f));
   V b=c-v*(len*.467f),e=c+v*(len*.467f);
-  b.z+=k*(terrainZ(b.x,b.y)+r-ground);e.z+=k*(terrainZ(e.x,e.y)+r-ground);
+  b.z+=k*(terrainZ(b.x+modelTile.x,b.y+modelTile.y)+r-ground);e.z+=k*(terrainZ(e.x+modelTile.x,e.y+modelTile.y)+r-ground);
   if(a<1.22f)timber(b,e,r,logBark(x,y,ht,params[186],params[169]));
  }
 }
@@ -159,7 +197,10 @@ void drawLoot(){
   float *p=loot[i];V b={p[0],p[1],p[2]},e={p[3],p[4],p[5]};
   float r=p[6],u=p[7],len=root(dot(e-b,e-b));int kind=int(p[8]);
   if(!visible((b+e)*.5f,len+1)&&u<=0)continue;
+  LocalRig tile;
   space(b,0,1,root(sq(b.x-X)+sq(b.y-Y)));
+  b=b-modelTile;e=e-modelTile;
+  if(len<.001f){b.x-=r;e.x+=r;len=2*r;}
   if(u<0){
    float bounce=.34f*ab(sin1(PI*2*u))*(-u);
    b.z+=bounce;e.z+=bounce;u=0;
@@ -167,7 +208,7 @@ void drawLoot(){
   if(u>0){
    float pull=sm(0,.78f,u),pack=sm(.69f,1,u),shrink=sm(0,.54f,u);
    float depth=1.24f-.33f*pack;
-   V grip=eye+front*depth+right*(mn(.91f,aspect)*depth*(.37f+.17f*pack))
+   V grip=(eye-modelTile)+cameraTail+front*depth+right*(mn(.91f,aspect)*depth*(.37f+.17f*pack))
          -up*(viewScale*depth*(.34f+1.55f*pack));
 
    V mid=mix((b+e)*.5f,grip,pull);
@@ -188,7 +229,7 @@ void drawLoot(){
   if(kind<=0){
    if(p[7]==0&&len<1.1f&&!shadowPass){
     V mid=(b+e)*.5f;
-    contact(mid.x,mid.y,.391f,.264f,root(sq(mid.x-X)+sq(mid.y-Y)),mid.z-r,rgb(0x373b24));
+    contact(mid.x+modelTile.x,mid.y+modelTile.y,.391f,.264f,root(sq(mid.x)+sq(mid.y)),mid.z-r,rgb(0x373b24));
    }
    int start=count;
    timber(b,e,r,kind<0?U(-kind):0x673822);
@@ -211,17 +252,37 @@ void drawLoot(){
 }
 // A settled stem has one transform for bark, branches, crown and shadows.
 // Client supplies nearby pieces only. Rows also describe posts and sills.
-float stems[256][16];int stemCount;
+constexpr int maxStems=2048;
+float stems[maxStems][16],fractions[maxStems][4];int stemCount;
+U woodStamp;
+API(stemCapacity) int stemCapacity(){return maxStems;}
+// Broad phase for vegetation footprints. Never walk every player-made
+// piece for every site in an entire forest. Hash collisions only add tests.
+B occupied[128*128];
+int bucket(int x,int y){return (x&127)+128*(y&127);}
+// Residuals are for rendering only. Keep the original coordinates for
+// physics, grass clearance, shadows, saves and legacy clients.
+API(stemFractions) float* stemFractions(){return fractions[0];}
 API(stemData) float* stemData(){return stems[0];}
 API(stemSize) void stemSize(int n,int changed){
- stemCount=mn(256,mx(0,n));
- if(changed){stored=false;++revision;}
+ int next=mn(maxStems,mx(0,n));
+ if(!changed&&next==stemCount)return;
+ stemCount=next;
+ // Motion is local to the timber and its shadow. Terrain, underground
+ // columns and distant forests keep their own independent revision.
+ ++woodStamp;stored=false;
+ memset(occupied,0,sizeof occupied);
+ for(int j=0;j<next;j++){
+  auto p=stems[j];if(p[8]!=4)continue;
+  float w=p[6]+.55f;
+  int l=fl((mn(p[0],p[3])-w)*.125f),r=fl((mx(p[0],p[3])+w)*.125f);
+  int b=fl((mn(p[1],p[4])-w)*.125f),t=fl((mx(p[1],p[4])+w)*.125f);
+  for(int y=b;y<=t&&y-b<128;y++)for(int x=l;x<=r&&x-l<128;x++)occupied[bucket(x,y)]=1;
+ }
 }
 // A hewn plank with sapwood edges, growth lines and two rope lashings.
 void deckPlank(V a,V b,bool preview,bool linked){
- LocalRig local;
- if(shadowPass)modelTile={};
- a=a-modelTile;b=b-modelTile;
+ // drawStems supplies local endpoints, including sub-metre residuals.
  V along=norm(b-a),side={-along.y,along.x,0},up={0,0,1};
  float length=root(dot(b-a,b-a));
  auto at=[&](float f,float y,float z){return mix(a,b,f)+side*y+up*z;};
@@ -256,34 +317,136 @@ void deckPlank(V a,V b,bool preview,bool linked){
    rod(at(f,j*.362f,.14f),at(f,j*.362f,-.107f),.051f,.051f,rgb(0xb3925d),5);
  }
 }
+// Board faces and turned stock share the harvested bark family.
+V heartwood(U bark){
+ return rgb(bark==0xcac6aa?0xe6c28b:bark==0x693c25?0xb46642:bark==0x755137?0xb98a58:0xd69a54);
+}
+// The two ends of a sawn spindle retain their original stations along
+// the lathe bed. A crosscut clips the profile instead of stretching it.
+void turnedWood(V a,V b,float *p,float len){
+ V u=norm(b-a),side=norm(cross(u,ab(u.z)>.92f?V{0,1,0}:V{0,0,1})),up=cross(u,side);
+ V wood=heartwood(U(p[7]));
+ float r=p[6],lo=p[10],length=p[11],hi=lo+len;
+ constexpr float stops[]={0,.07f,.085f,.10f,.115f,.135f,.15f,.20f,.80f,.85f,.865f,.885f,.90f,.915f,.93f,1};
+ constexpr float radius[]={1,1,.8f,.8f,1,1,.92f,.78f,.78f,.92f,1,1,.8f,.8f,1,1};
+ for(int i=1;i<16;i++){
+  float s=stops[i-1]*length,t=stops[i]*length;
+  float x=mx(lo,s),y=mn(hi,i==15?hi:t);
+  if(y<=x)continue;
+  auto size=[&](float v){return r*(radius[i-1]+(radius[i]-radius[i-1])*(v-s)/(t-s));};
+  V start=a+u*(x-lo),end=a+u*(y-lo);
+  float w=size(x),h=size(y);
+  bool groove=i==3||i==13;
+  rod(start,end,w,h,wood*(groove?.55f:i==5||i==11?1.13f:1.f),12,true);
+  if(shadowPass)continue;
+  for(int j=0;j<2;j++){
+   if(j?y<hi:x>lo)continue;
+   V center=j?b:a,last=side*(j?h:w);
+   for(int k=1;k<=12;k++){
+    float theta=TAU*(k%12)/12;
+    V next=(side*cos1(theta)+up*sin1(theta))*(j?h:w);
+    surface(center,center+(j?last:next),center+(j?next:last),wood*1.16f);
+    last=next;
+   }
+  }
+ }
+}
+// Width and thickness rotate with the board, even for a vertical wall.
+void sawnBoard(V a,V b,float *p){
+ V side={p[9],p[10],p[11]},up=norm(cross(b-a,side));
+ float w=p[6],t=p[12];
+ auto at=[&](float f,float y,float z){return mix(a,b,f)+side*y+up*z;};
+ auto quad=[](V a,V b,V c,V d,V col){surface(a,b,c,col);surface(a,c,d,col);};
+ V face=heartwood(U(p[7])),end=face*1.16f,edge=face*.68f;
+ for(int i=-1;i<=1;i+=2){
+  float f=i<0?0:1;
+  quad(at(f,-w,-t),at(f,i*w,-i*t),at(f,w,t),at(f,-i*w,i*t),end);
+  quad(at(0,i*w,-i*t),at(0,i*w,i*t),at(1,i*w,i*t),at(1,i*w,-i*t),edge);
+  for(int j=0;j<4;j++){
+   float y=(j-2)*.5f*w;
+   quad(at(0,i*y,i*t),at(1,i*y,i*t),at(1,i*(y+w*.5f),i*t),at(0,i*(y+w*.5f),i*t),face*(.89f+.16f*rand1(j+21)));
+  }
+  if(!shadowPass){
+   surface(at(.08f,-.66f*w,i*(t+.002f)),at(.86f,-.6f*w,i*(t+.002f)),at(.28f,-.55f*w,i*(t+.002f)),edge);
+   auto band=[&](float f,V col){
+    float h=i*(t+.006f),y=i*(w+.006f);
+    rod(at(f,-w,h),at(f,w,h),.014f,.014f,col,5);
+    rod(at(f,y,-t),at(f,y,t),.014f,.014f,col,5);
+   };
+   if(p[14]>0&&p[14]<1)band(p[14],rgb(0xffcf52));
+   if(p[8]==5||p[15]==2){
+    V tint=rgb(p[15]==1?0xffbd55:0x79cbb7);
+    band(.025f,tint);band(.975f,tint);
+   }
+  }
+ }
+}
 void drawStems(){
  if(!stemCount||h>320)return;
  for(int j=0;j<stemCount&&count<CAP-6500;j++){
   auto p=stems[j];V a={p[0],p[1],p[2]},b={p[3],p[4],p[5]};
-  float r=p[6],len=root(dot(b-a,b-a)),d=root(sq(X-a.x)+sq(Y-a.y));
-  int stage=int(p[8]);
+  float r=p[6],d=root(sq(X-a.x)+sq(Y-a.y));
+  int stage=int(p[8]);V centre=(a+b)*.5f;
+  LocalRig tile;
+  auto t=fractions[j];
+  a=(a-modelTile)+V{t[0],t[1],0};b=(b-modelTile)+V{t[2],t[3],0};
+  float len=root(dot(b-a,b-a));
   if(stage>=5&&shadowPass)continue;
-  if(d>210||len<.005f||(!shadowPass&&!visible((a+b)*.5f,len*.72f+2)))continue;
-  if(stage==8){
-   if(p[14]>0&&p[14]<1){
-    V c=mix(a,b,p[14]),v=norm(b-a)*.026f;
-    space(a,0,1,d);rod(c-v,c+v,r+.024f,r+.024f,rgb(0xffcf52),16);
+  if(d>210||len<.005f||(!shadowPass&&!visible(centre,len*.72f+2)))continue;
+  // The HUD projects the translucent skin and the exact outline. Keep
+  // solid end trim in the depth buffer, without a solid core hiding the joint.
+  if((stage==5&&!p[13])||stage==7){
+   space(centre,0,1,d);
+   V tint=rgb(p[15]>.5f?0xffbd55:0x79cbb7);
+   if(p[12]>0||stage==7){
+    V u=(stage==7?norm(cross({0,0,1},b-a)):V{p[9],p[10],p[11]})*r;
+    V w=norm(cross(b-a,u))*(stage==7?.12f:p[12]);
+    for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+     V k=i==1?a:b;
+     rod(k-u+w*j,k+u+w*j,.013f,.013f,tint,4);
+     rod(k-w+u*j,k+w+u*j,.013f,.013f,tint,4);
+    }
+   }else{
+    V cap=(b-a)*(mn(.033f,.1f*len)/len);
+    rod(a,a+cap,r,r,tint,10);rod(b-cap,b,r,r,tint,10);
    }
    continue;
   }
-  if(stage==6||stage==7){space(a,0,1,d);deckPlank(a,b,stage==7,p[15]>.5f);continue;}
+  if((stage==4||stage==5)&&p[12]>0){space(centre,0,1,d);sawnBoard(a,b,p);continue;}
+  if(stage==8){
+   if(p[14]>0&&p[14]<1){
+    V c=mix(a,b,p[14]),v=norm(b-a)*.026f;
+    space(centre,0,1,d);
+    if(p[12]>0){
+     V side={p[9],p[10],p[11]},u=side*(r+.006f),w=norm(cross(b-a,side))*(p[12]+.006f);
+     for(int i=-1;i<=1;i+=2){
+      rod(c-u+w*i,c+u+w*i,.016f,.016f,rgb(0xffcf52),5);
+      rod(c-w+u*i,c+w+u*i,.016f,.016f,rgb(0xffcf52),5);
+     }
+    }else rod(c-v,c+v,r+.024f,r+.024f,rgb(0xffcf52),16);
+   }
+   continue;
+  }
+  if(stage==6||stage==7){space(centre,0,1,d);deckPlank(a,b,stage==7,p[15]>.5f);continue;}
   if(stage<3&&d<96){
    float x=p[9],y=p[10],z=shadowPass?terrainZ(x,y):groundAt(x,y);
    V v=(b-a)*(1/len);
    sine=root(v.x*v.x+v.y*v.y);cosine=v.z;
    dir={v.x/mx(.001f,sine),v.y/mx(.001f,sine),0};
-   pivot={x,y,z+atHeight(x,y)};restShift=a-pivot;
+   pivot={x-modelTile.x,y-modelTile.y,z+atHeight(x,y)};restShift=a-pivot;
    bend=severed=true;trim=stage;
    pineModel(x,y,p[11],U(p[12])+(U(p[13])<<16),terrainZ(x,y));
    trim=0;bend=severed=false;restShift={};
   }else{
-   space(a,0,1,d);
-   if(stage==5){
+   space(centre,0,1,d);
+   if(stage>=4&&p[9]==-1){
+    turnedWood(a,b,p,len);
+    if(!shadowPass&&stage==5){
+     V tint=rgb(p[15]>.5f?0xffbd55:0x79cbb7);
+     rod(a,mix(a,b,.025f),r*1.03f,r*1.03f,tint,12);
+     rod(mix(a,b,.975f),b,r*1.03f,r*1.03f,tint,12);
+    }
+   }else if(stage==5){
     // Keep the bark and grain lit like the settled piece. Limit the
     // placement indicator to the collars instead of tinting the whole log.
     V tint=rgb(p[15]>.5f?0xffbd55:0x79cbb7);
@@ -291,12 +454,18 @@ void drawStems(){
     V cap=(b-a)*(.033f/len);
     rod(a-cap,a,r*1.06f,r*1.06f,tint,9);rod(b,b+cap,r*1.06f,r*1.06f,tint,9);
    }else{
-    timber(a,b,r,U(p[7]));
+    // Keep a circular section even when the ends are only a few
+    // pixels wide. Only sub-pixel annual rings can merge at distance.
+    float pixels=r*fov/mx(.2f,d-len);
+    timber(a,b,r,U(p[7]),stage==4?p[13]:0,pixels>4?16:12,pixels>3);
+   }
+   if(stage!=5){
+    if(!shadowPass&&p[15]==2)rod(a,mix(a,b,.035f),r+.018f,r+.018f,rgb(0x79cbb7),10);
     // The preview lives on the same axis as the split, including posts.
     if(!shadowPass&&p[14]>0&&p[14]<1){
      V center=a+(b-a)*p[14],u=(b-a)*(mn(.028f,len*.025f)/len);
-     rod(center-u,center+u,r+.012f,r+.012f,rgb(0x4e2615),12);
-     rod(center-u*.57f,center+u*.57f,r+.019f,r+.019f,rgb(0xffcd54),12);
+     rod(center-u,center+u,r+.005f,r+.005f,rgb(0x4e2615),12);
+     rod(center-u*.55f,center+u*.55f,r+.009f,r+.009f,rgb(0xffcd54),12);
     }
    }
   }
@@ -335,6 +504,7 @@ void flame(V p,float size,float seedValue){
 // Resolve continuous ground and partial blocks, then the same air runs
 // used for the excavated and generated cavern walls.
 API(torchSolid) int torchSolid(float x,float y,float z){
+ if(framewood::solid(x,y,z))return 1;
  int i=fl(x),j=fl(y);
  if(auto c=lookup(i,j)){
   int h=fl(z),m=c->get(h);
@@ -351,9 +521,24 @@ API(torchSolid) int torchSolid(float x,float y,float z){
  }
  return 1;
 }
-float fixtures[1+32*6];
+// Inventory and the inspector must never target geology through a build.
+API(surfaceMaterial) int surfaceMaterial(float x,float y,float z){
+ if(framewood::solid(x,y,z))return geology::Timber;
+ if(lookup(fl(x),fl(y)))return geology::Masonry;
+ return materialAt(x,y,z);
+}
+float fixtures[1+32*6],dart[7];
+API(slingBolt) float* slingBolt(){return dart;}
+bool relight;
+API(lampChanged) void lampChanged(){relight=true;stored=false;}
 API(torchBuffer) float* torchBuffer(){return fixtures;}
 void fires(){
+ if(dart[0]){
+  V p={dart[1],dart[2],dart[3]},tail={dart[4],dart[5],dart[6]};
+  space(p,0,1,root(dot(p-eye,p-eye)));
+  rod(tail,p,.023f,.046f,rgb(0xbc743a),6);
+  flame(p,.28f,p.z);
+ }
  // Lights use the nearest four emitters. Mounts remain visible beyond that.
  for(int j=0;j<mn(32,fixtures[0]);j++){
   auto p=fixtures+1+6*j;
@@ -399,10 +584,11 @@ API(findStump) int findStump(float x,float y,float yaw,float feet){
  float best=3.21f;
  for(int a=fl(x)-4;a<=fl(x)+4;a++)for(int b=fl(y)-4;b<=fl(y)+4;b++){
   auto &p=cell(a,b);if(!p.used||p.removed)continue;
-  float u=a+.5f-x,v=b+.5f-y,d=root(u*u+v*v);
+  float tx=p.radius?p.cx:a+.5f,ty=p.radius?p.cy:b+.5f;
+  float u=tx-x,v=ty-y,d=root(u*u+v*v);
   float f=(u*sin1(yaw)+v*cos1(yaw))/mx(.01f,d);
   if(d>best||(d>.9f&&f<.63f)||ab(terrainZ(a+.5f,b+.5f)-feet)>1.85f)continue;
-  params[165]=p.height>0&&p.height<=.5f?1:2;params[164]=p.chipped;params[162]=a+.5f;params[163]=b+.5f;params[167]=1;params[168]=d;best=d;
+  params[165]=p.height>0&&p.height<=.5f?1:2;params[164]=p.chipped;params[162]=tx;params[163]=ty;params[166]=p.radius;params[167]=1;params[168]=d;best=d;
  }
  return best<3.21f;
 }
@@ -447,50 +633,113 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
    if(h<.18f||h>(height<4?1.f:mn(3.6f,height-.3f)))continue;
    radius=mix(radius,.013f,(h+.45f)/(height+.45f))+.025f;
    if(sq(dx-p.x)+sq(dy-p.y)>sq(radius))continue;
-   params[124]=angleOf(dy-p.y,dx-p.x);return h;
+   params[124]=angleOf(dy-p.y,dx-p.x);params[119]=radius-.025f;return h;
   }
  }
  return -1;
 }
-float pilot[10];
+// Body flags, camera offset, third person, stride, speed, jump, tools,
+// then the flight blend and the two travel angles in radians.
+// Wing transfer adds airborne tuck, arm sweep and landing compression.
+float pilot[16];
 API(playerPose) float* playerPose(){return pilot;}
 void legs(V o){
  V r=norm(V{right.x,right.y,0}),f={-r.y,r.x,0},u={0,0,1};
  V suit=rgb(0x274255),panel=rgb(0x85aab2),dark=rgb(0x112435),gold=rgb(0xec803c);
- float stride=sm(.17f,4,pilot[6]);
- V hip=o-u*.82f-f*.089f;
+ // Rotate the whole suit from upright into the direction of travel.
+ // The camera and collisions stay independent of the visual pose.
+ float fly=pilot[10],stride=sm(.17f,4,pilot[6])*(1-pilot[7]);
+ if(fly>0||pilot[11]){
+  float turn=pilot[11],lean=pilot[12];
+  V travel=f*cos1(turn)+r*sin1(turn);
+  r=r*cos1(turn)-f*sin1(turn);
+  f=travel*cos1(lean)-u*sin1(lean);
+  u=travel*sin1(lean)+u*cos1(lean);
+  o=o+u*(.77f*fly)-V{0,0,.755f*fly};
+ }
+ axisX=f;axisY=r;axisZ=u;
+ float tuck=pilot[13],sweep=pilot[14],bend=pilot[15];
+ o=o-u*(.225f*bend)+f*(.09f*bend);
+ V hip=o-u*.82f-f*(pilot[4]?.08f:.332f);
  for(int k=-1;k<=1;k+=2){
   V a=hip+r*(k*.125f);
   float phase=sin1(pilot[5])*stride*k,upstep=mx(0,k*cos1(pilot[5]))*stride;
   V b=a-u*.37f+f*(.125f+.155f*phase+.13f*upstep+.09f*pilot[7]);
   V c=a-u*(.789f-.18f*upstep-.105f*pilot[7])+f*(.07f+.34f*phase);
-  rod(a,b,.127f,.098f,suit,7);rod(b,c,.107f,.072f,dark,7);
+  if(bend||tuck){
+   b=b+f*(.17f*bend+.12f*tuck)+u*(.11f*bend+tuck*(.08f+.065f*k));
+   c=c+u*(.225f*bend+.12f*tuck)+f*(tuck*(.172f*k-.09f)-.09f*bend);
+  }
+  // From eye height, give the pilot a slight forward lean. Keep the
+  // soles beneath the eyes so the belt, knees and toes are all visible.
+  if(!pilot[4]){
+   b=b+f*.042f+r*(.026f*k);
+   c=c+f*.235f+r*(.044f*k);
+  }
+  if(fly>0){
+   b=mix(b,a-u*.39f+f*(.024f-.014f*k),fly);
+   c=mix(c,a-u*(.797f+.035f*k)-f*(.052f-.045f*k)-r*(.027f*k),fly);
+  }
+  oval(a,{.128f,.127f,.125f},suit,9);
+  oval(b,{.11f,.105f,.11f},dark,8);
+  rod(a,b,.127f,.098f,suit,9);rod(b,c,.107f,.072f,dark,7);
   rod(mix(b,c,.16f),mix(b,c,.66f),.109f,.096f,panel,7);
-  rod(b,b+f*.105f,.115f,.084f,gold,7);
-  rod(c-f*.063f,c+f*.19f,.103f,.087f,dark,7);
-  rod(c+f*.153f,c+f*.208f,.092f,.076f,suit,7);
-  if(pilot[4]&&k==-1&&params[180]==0){
+  rod(b,b+f*.102f,.115f,.084f,gold,7);
+  V toe=norm(f*(1-.61f*fly)-u*(.86f*fly));
+  oval(c,{.102f,.094f,.103f},dark,8);
+  rod(c-toe*.063f,c+toe*.19f,.103f,.087f,dark,8);
+  oval(c+toe*.158f,{.064f,.088f,.08f},suit,9);
+  if(fly>0){
+   V shoulder=o+r*(k*.282f)-u*.308f;
+   float stretch=2.6f-2.94f*fly;
+   V reach=norm(u*cos1(stretch)+f*sin1(stretch)+r*(k*.19f));
+   V elbow=shoulder+reach*.332f+r*(.044f*k);
+   V fist=elbow+reach*.382f-r*(.071f*k)+f*.022f;
+   oval(shoulder,{.126f,.124f,.133f},panel,9);
+   rod(shoulder,elbow,.115f,.088f,suit,9);
+   oval(elbow,{.089f,.09f,.09f},dark,8);
+   rod(elbow,fist,.093f,.066f,panel,9);
+   rod(mix(elbow,fist,.61f),mix(elbow,fist,.78f),.086f,.083f,gold,9);
+   oval(fist,{.088f,.083f,.109f},dark,9);
+   oval(fist+u*.041f,{.084f,.089f,.06f},suit,8);
+  }else if(pilot[4]&&(k==-1?params[180]==0:!params[248]&&!params[182])){
    V a=o+r*(k*.296f)-u*.294f,b=a-u*.31f-f*(.05f+.12f*phase);
-   rod(a,b,.11f,.085f,suit,7);rod(b,b+f*(.21f-.165f*phase)-u*.222f,.084f,.06f,panel,7);
+   b=b+r*(.24f*k*tuck)+u*(.20f*tuck)+f*(.165f*sweep-.14f*bend);
+   V hand=b+f*(.21f-.165f*phase)+u*(.26f*sweep-.222f+.15f*bend)+r*(.115f*k*tuck);
+   rod(a,b,.11f,.085f,suit,7);rod(b,hand,.084f,.06f,panel,7);
+   oval(hand,{.077f,.071f,.086f},dark,8);
   }
  }
- if(!pilot[4])return;
+ // Closed hips and a tapered jacket cover the open tops of the thighs.
+ oval(hip,{.156f,.247f,.143f},suit,11);
+ if(!pilot[4]){
+  V waist=hip+u*.085f-f*.032f;
+  oval(waist+u*.075f-f*.005f,{.184f,.253f,.194f},suit,12);
+  rod(waist-u*.045f,waist+u*.045f,.212f,.209f,dark,14);
+  V buckle=waist+f*.206f;
+  rod(buckle-r*.056f,buckle+r*.056f,.044f,.044f,panel,8);
+  rod(buckle-r*.03f,buckle+r*.03f,.047f,.047f,gold,8);
+  return;
+ }
  rod(hip,o-u*.26f,.21f,.287f,suit,9);
  rod(hip,hip+u*.109f,.245f,.228f,dark,9);
  rod(o-u*.33f-r*.316f,o-u*.33f+r*.316f,.125f,.125f,panel,8);
- V back=o-f*.228f;
+ V back=o-f*(.228f-.085f*fly);
  rod(back-u*.695f,back-u*.275f,.174f,.177f,dark,7);
  for(int i=0;i<3;i++)rod(back-u*(.411f+.062f*i),back-u*(.433f+.062f*i),.18f,.18f,i?panel:gold,7);
+ // Lift the chin toward the horizon and keep the helmet clear of the pack.
+ o=o-f*(.168f*fly);
  oval(o-u*.075f,{.176f,.174f,.213f},panel,9);
- oval(o+f*.081f-u*.053f,{.154f,.152f,.124f},rgb(0x12374b),8);
+ oval(o+f*.081f+u*(.10f*fly-.053f),{.154f,.152f,.124f},rgb(0x12374b),8);
  rod(o-u*.236f,o-u*.20f,.156f,.156f,gold,9);
 }
-void hands(){
+void handGeometry(){
  if(!params[128])return;
  LocalRig tile;modelTail=cameraTail;
  V body=eye-modelTile-V{pilot[1],pilot[2],pilot[3]};
  space(eye,0,1,0);
  if(pilot[0]&&(pilot[4]||front.z<-.42f))legs(body);
+ if(pilot[10]>0){modelTail={};return;}
  auto at=[&](float a,float b,float depth){
   return body+front*depth+right*(a*depth*mn(aspect,.96f))+up*(b*depth*viewScale);
  };
@@ -518,7 +767,9 @@ void hands(){
  };
  if(params[248]==5&&params[254]){modelTail={};return;}
  if(params[180]){
-  V g=at(-.59f,-.81f+bob,.44f),p=at(-.565f,-.07f+bob,.66f);
+  // Lift the first-person grip, framing the flame between map and sight.
+  V g=pilot[4]?at(-.59f,-.81f+bob,.44f):at(-.52f,-.61f+bob,.44f);
+  V p=pilot[4]?at(-.565f,-.07f+bob,.66f):at(-.465f,.13f+bob,.66f);
   rod(g+(g-p)*.34f,p,.022f,.027f,rgb(0x96542a),7);
   for(int i=0;i<6;i++)rod(mix(g,p,.68f+i*.05f),mix(g,p,.73f+i*.05f),.037f+i*.004f,.039f+i*.004f,rgb(i%2?0x4b3427:0xc8762e),9);
   glove(g,at(-.76f,-1.46f,.29f));
@@ -549,7 +800,44 @@ void hands(){
   rod(mount+axis*.21f,mount+axis*.21f+top*.09f,.046f,.038f,body,10);
   glove(g+axis*.54f-side*.051f-top*.061f,at(-.12f,-1.52f,.41f));
   glove(g-top*.09f,at(.86f,-1.49f,.32f));
- }else if(params[248]>=7&&params[248]<=10){
+ }else if(params[248]==12){
+  float kick=sm(.24f,0,params[249]);
+  V g=at(.43f,-.79f+bob,.55f),fork=g+up*.167f+front*.088f;
+  V cradle=fork-front*(.24f*(1-kick)+.021f);
+  rod(g-up*.085f,fork,.029f,.036f,rgb(0x9b5427),8);
+  for(int sign=-1;sign<=1;sign+=2){
+   V p=fork+right*(sign*.089f)+up*.116f;
+   rod(fork,p,.026f,.018f,rgb(0xb76d38),7);
+   rod(mix(fork,p,.72f),p,.026f,.026f,rgb(0x38cabc),8);
+   rod(p,cradle,.008f,.011f,rgb(0xeec483),6);
+  }
+  oval(cradle,{.042f,.031f,.03f},rgb(0x56271e),7);
+  if(!dart[0]){
+   V head=cradle+front*.38f;
+   rod(cradle,head,.015f,.028f,rgb(0xb06539),7);
+   rod(head-front*.076f,head,.034f,.042f,rgb(0xed9d44),7);
+   flame(head,.13f,0);
+  }
+  glove(g,at(.75f,-1.48f,.36f));
+ }else if(params[248]==10){
+  // Keep the emitter and the projected beam on the same sightline.
+  V hand=at(.59f,-.83f+bob,.43f),base=at(.57f,-.62f,.46f),tip=at(.31f,-.33f,.91f);
+  auto section=[&](float a,float b,float r,float d,int color){
+   rod(mix(base,tip,a),mix(base,tip,b),r,d,rgb(color),10);
+  };
+  rod(hand-up*.081f,base,.042f,.046f,rgb(0x242f47),7);
+  section(-.14f,.17f,.065f,.089f,0x334662);
+  section(.17f,.24f,.09f,.09f,0xff6638);
+  section(.24f,.84f,.082f,.043f,0x102037);
+  for(int j=0;j<4;j++){
+   float a=.33f+.114f*j,r=.086f-.009f*j;
+   section(a,a+.05f,r,r,j==3?0xffcf78:0xff5330);
+  }
+  section(.8f,.96f,.056f,.061f,0x455773);
+  section(.96f,1.f,.059f,.037f,0xff6638);
+  section(1.f,1.02f,.028f,.02f,0xfff7c4);
+  glove(hand,at(.71f,-1.4f,.36f));
+ }else if(params[248]>=7&&params[248]<=9){
   V g,u,bit,cuff;stroke(params[249],.164f/.49f,g,u,bit,cuff);
   V end=g+u*.59f,across=norm(cross(u,bit)),wood=rgb(0xb87b42);
   rod(g-u*.16f,end,.021f,.036f,wood,8);
@@ -565,7 +853,6 @@ void hands(){
     rod(p-u*.12f,p+u*(.184f-.017f*k*k),.034f,.026f,wood*(1+.059f*k),5);
    }
   }else if(params[248]==9)flame(end,.19f,0);
-  else timber(g-u*.13f,end,.068f);
   glove(g,cuff);
  }else if(params[248]==2){
   V g,u,edge,cuff;
@@ -600,7 +887,20 @@ void hands(){
   glove(p-up*.062f,at(.76f,-1.42f,.39f));
  }else if(params[182]){
   V g,u,d,cuff;
-  stroke(params[181],.218f/.502f,g,u,d,cuff);
+  float hit=.218f/.502f,t=params[181];
+  stroke(t,hit,g,u,d,cuff);
+  // Bring the centre of the cutting edge onto the marked ray at contact.
+  // Move the grip and cuff together, keeping the axe rigid throughout.
+  if(params[118]&&t>0&&t<hit+.16f){
+   V ray={params[115],params[116],params[117]};
+   float depth=dot(ray,front);
+   if(depth>.12f){
+    V edge=g-body+u*.522f+d*.17f;
+    V correction=ray*mn(1.f,dot(edge,front)/depth)-edge;
+    correction=correction*(sm(.47f*hit,hit,t)*sm(hit+.16f,hit,t));
+    g=g+correction;cuff=cuff+correction;
+   }
+  }
   V p=g+u*.522f;
   rod(g-u*.14f,p+u*.05f,.021f,.027f,rgb(0xc28245),9);
   rod(g-u*.12f,g+u*.11f,.026f,.026f,rgb(0x503126),9);
@@ -632,5 +932,19 @@ void hands(){
   glove(g,cuff);
  }
  modelTail={};
+}
+void hands(){
+ // A manual lens change only magnifies the world. Cull and pose the
+ // foreground at its normal lens, then submit it in the shared buffer.
+ // Both renderers project these vertices with the world focal length.
+ constexpr float normal=.6175f;
+ if(!params[128]||pilot[4]||viewScale==normal){handGeometry();return;}
+ int first=count;
+ float saved=viewScale,wide=aspect;
+ viewScale=normal;aspect=normal*W/H;
+ handGeometry();
+ viewScale=saved;aspect=wide;
+ float ratio=saved/normal;
+ for(int i=first;i<count;i++){verts[i].p.x*=ratio;verts[i].p.y*=ratio;}
 }
 }

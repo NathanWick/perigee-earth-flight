@@ -111,23 +111,10 @@ void cutPiece(V p,int code,V col,float d){
 }
 void masonry(){
  if(!shadowPass){memset(cuts,0,sizeof cuts);strata::mesh();}
+ framewood::draw();
  if(!used)return;
- joinery::draw();
  int ox=int(fl(X)),oy=int(fl(Y));
- // Do not traverse the zoo's voxel interiors when only the skyline
- // is visible. The same bounds select the distant pavilion meshes.
- int group=0;
  for(int t=0;t<used;t++){
-  if(sanctuary::open()&&t==sanctuary::first[group]){
-   while(group<sanctuary::houses){
-    int k=group++;
-    float x=sanctuary::cx(k)+.5f,y=sanctuary::cy(k)+.5f;
-    if(sq(x-X)+sq(y-Y)+sq(Z-14)<sq(shadowPass?78:62))break;
-    t=sanctuary::first[group];
-   }
-   if(t==sanctuary::first[sanctuary::houses]&&sq(X-280)+sq(Y+84)>sq(155))t=sanctuary::last;
-   if(t>=used)break;
-  }
   auto &c=columns[t];int i=c.x,j=c.y;
   int a=i-ox+256,b=j-oy+256;
   // Keep large player-built silhouettes on the skyline beyond the

@@ -337,7 +337,8 @@ console.log('Concurrent stump hits and journal replay passed')
 // A half-chopped solo tree must survive a complete WASM marks reset,
 // an unrelated world load and a return to solo, exactly once.
 game.forge.world('')
-game.at(148.781036,405.139476)
+// Reference pale-bark stand after mixed-species distribution.
+game.at(171.334564,353.013794-2.23)
 const selected=game.kit.target
 assert(selected&&selected.h>12)
 assert(cut());frame(.25);frame(.64)

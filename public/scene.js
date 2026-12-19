@@ -399,8 +399,8 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec2 uv=vec2(atan(st.x,st.y)/(2.*PI)+.5,.5-(asin(st.z)+.39)/2.79253);
   // Fade the seam and the poles where right ascension is undefined.
   float border=smoothstep(0.,.075,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
-  vec3 stars=mix(vec3(.014,.022,.052),textureLod(milky,uv,world.x==0.?4.:0.).rgb,border);
-  if(world.x==0.)stars=vec3(.009,.017,.042)+min(stars*.20,vec3(.035,.045,.067));
+  vec3 stars=mix(vec3(.014,.022,.052),textureLod(milky,uv,0.).rgb,border);
+  stars=vec3(.005,.011,.026)+max(vec3(0.),stars-vec3(.017,.019,.03))*.72;
   float elev=clamp(above,0.,1.);
   vec3 skyTint=mix(vec3(.76,.855,.953),vec3(.046,.24,.51),pow(elev,.51));
   float rim=exp(-max(0.,above)*95.*max(1.,h/4000000.));
@@ -410,8 +410,11 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   skyTint=mix(vec3(.03,.065,.155),skyTint,daylight);
   skyTint+=vec3(.62,.21,.056)*exp(-abs(sun.z)*9.-elev*5.)*(.2+.8*max(dot(sun,d),0.));
   vec3 c=mix(stars,skyTint,air)+stars*(1.-daylight)*air*.47;
-  c+=(1.-air)*vec3(.16,.52,1.)*(rim+.25*exp(-elev*23.*max(1.,h/4000000.)));
-  c+=(1.-air)*vec3(.66,.52,.33)*rim*rim;
+  // Only illuminated gas scatters at the tangent. Do not outline rock.
+  vec3 normal=normalize(vec3(0.,0.,1.)+d*limb);
+  float glowSide=smoothstep(-.06,.55,dot(normal,sun));
+  float density=world.x==1.||world.x==3.?0.:world.x==2.?.09:.22;
+  c+=(1.-air)*mix(paint,vec3(.72,.83,1.),.34)*density*rim*rim*glowSide;
   float glow=pow(max(0.,dot(d,sun)),12.);
   c+=air*vec3(.28,.155,.057)*glow;
   if(world.x==0.){
@@ -461,12 +464,32 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  }
  // The coarse elevation and water budget are the same samples the
  // surface engine uses. Preserve the original residual detail on slopes.
+ // Same lattice, interpolation and wavelengths as uplandsAt in earth.cpp.
+ float rangeSeed(ivec2 p){
+  uint n=uint(p.x)*0x63641363u+uint(p.y)*0x9e3779b1u;
+  n^=n>>16;n*=0x7feb352du;n^=n>>15;n*=0x846ca68bu;n^=n>>16;
+  return float(n)/4294967296.;
+ }
+ float rangeNoise(vec2 p){
+  ivec2 i=ivec2(floor(p));vec2 u=smoothstep(0.,1.,fract(p));
+  return mix(mix(rangeSeed(i),rangeSeed(i+ivec2(1,0)),u.x),
+             mix(rangeSeed(i+ivec2(0,1)),rangeSeed(i+1),u.x),u.y);
+ }
+ float uplandsAt(vec2 p,float h){
+  float hill=smoothstep(45.,540.,h),alpine=smoothstep(480.,2500.,h);
+  if(hill<=0.)return 0.;
+  float a=rangeNoise(p/2816.),b=rangeNoise(mat2(.8,.6,-.6,.8)*p/960.);
+  float crown=smoothstep(.17,.88,.72*a+.28*b);
+  float mouth=max(min(abs(p.x+98304.),abs(p.x+131072.)),abs(p.y-2112.)-2112.);
+  float weight=smoothstep(10500.,16500.,max(abs(p.x),abs(p.y)))*smoothstep(900.,3300.,mouth);
+  return weight*hill*((54.+329.*alpine)*crown+(22.+45.*alpine)*b);
+ }
  float watershedHeight(vec2 p,vec2 geo,float raw,float soil){
   float w=smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)))*(1.-districtWeight(p));
   if(w>0.){
    float h=textureLod(channels,mapUV(geo),0.).b*255.;
    h=h*h/7.;
-   raw=mix(raw,.165*h*soil+raw*(.14+.65*smoothstep(50.,1550.,h)),w);
+   raw=mix(raw,(.165*h+uplandsAt(p,h))*soil+raw*(.14+.65*smoothstep(50.,1550.,h)),w);
   }
   return mountains(p,raw)*(1.+terrainTune.x);
  }
@@ -641,7 +664,9 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    vec2 uv=mapUV(coord)*vec2(3.,10.)+vec2(state.w*.003,world.y);
    float var=textureLod(vapor,uv,1.5).r;
    float band=sin(147.*coord.y+var*3.)*.17+sin(65.*coord.y+var)*.12;
-   frag=vec4(mix(paint,vec3(.98,.94,.85),.25+band+.18*var)*(.38+.65*facing),1.);return;
+   float sunlight=dot(n,sun);
+   float light=.13+.32*smoothstep(-.16,.29,sunlight)+.72*sqrt(max(0.,sunlight));
+   frag=vec4(mix(paint,vec3(.98,.94,.85),.25+band+.18*var)*light*(.73+.27*facing),1.);return;
   }
   float land=groundCover(geo,local.xy,mapScale*R);
   float mu=dot(n,sun);
@@ -945,7 +970,6 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    sandRock*=slopeShade+.10*(grain.g-.5);
    canyon*=mix(1.,slopeShade,metro*.7);
    canyon=mix(canyon,sandRock,metro*(1.-matchLand));
-   canyon=mix(canyon,vec3(.2,.225,.24),min(.64,info.b*2.1)*metro);
   }
   if(world.x==0.&&land>.04){
    vec2 p=chartOrigin.xy+chartDelta;
@@ -1071,9 +1095,10 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    vec3 stone=textureLod(rockMap,uv,1.).rgb;
    float value=dot(base,vec3(.27,.60,.13));
    vec3 terrain=mix(vec3(.06,.045,.06),paint,clamp(value*2.2,.05,1.15));
-   vec3 orbit=paint*(.28+.72*facing)*(.55+.66*stone.g+.32*stone.r);
-   base=mix(orbit,terrain,fine)*mix(vec3(.13,.21,.4),vec3(1.),day);
-   base+=vec3(.3,.33,.37)*exp(-facing*9.)*(1.-fine);
+   vec3 orbit=paint*(.72+.28*facing)*(.55+.66*stone.g+.32*stone.r);
+   vec3 daylight=mix(vec3(.105,.12,.16),vec3(.48+.67*sqrt(max(0.,mu))),smoothstep(-.14,.19,mu));
+   base=mix(orbit*daylight,terrain*mix(vec3(.13,.21,.4),vec3(1.),day),fine);
+   if(world.x!=1.&&world.x!=3.)base+=paint*.13*exp(-facing*6.)*(1.-fine)*smoothstep(.02,.6,mu);
   }
   if(footprint>0.&&state.x<38.){
    vec2 plane=vec2(dot(local.xy,basis[0].xy),dot(local.xy,normalize(basis[2].xy))-footprint);
@@ -1478,7 +1503,7 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST)
   }
-  if(p.walk&&p.ship){
+  if(p.walk&&p.ship&&!p.surfaceCrew){
    const [x,y,d]=surfaceDelta(p,p.ship.lat,p.ship.lon)
    if(d<130&&d>1.6){
     const ang=p.ship.yaw

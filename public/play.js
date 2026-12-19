@@ -162,9 +162,9 @@ const playMenu=(()=>{
   $('menuLand').textContent=$('autoText').textContent
   $('menuExit').textContent=$('exit').firstChild.nodeValue.trim()
   $('menuSound').textContent=audio?'Sound on':'Sound off'
-  $('menuPlanet').textContent='PERIGEE   /   '+titleOf(s.body).toUpperCase()
+  $('menuPlanet').textContent=titleOf(s.body).toUpperCase()
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
-  $('quickTip').textContent=s.walk?(foot?fieldcraft.logs+' logs  ·  '+$('petCount').textContent+'  ·  '+$('sunClock').textContent:'On foot'):
+  $('quickTip').textContent=s.walk?(foot?(fieldcraft.unlimited?'Dev · ∞':fieldcraft.logs)+' logs  ·  '+$('petCount').textContent+'  ·  '+$('sunClock').textContent:'On foot'):
    s.trip?'Flying to '+titleOf(s.trip.to):s.landed?'Parked  ·  '+titleOf(s.body):s.course?'Course locked':'In flight  ·  '+titleOf(s.body)
   page(help?'controlsPage':'')
  }

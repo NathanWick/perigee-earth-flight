@@ -37,7 +37,7 @@ const wildlifeTrail=(()=>{
   if(!s.tracking)return
   const {i,hx,hy}=s.tracking,[x,y]=alpine.local(p)
   if(!s.walk||s.body!==0||Math.hypot(hx-x,hy-y)>100){delete s.tracking;return}
-  if(hidden||panel||forge.enabled)return
+  if(hidden||panel)return
   const data=alpine.sighting(),profile=lifeProfiles[i]
   const [u,v,z,state,count]=data
   const activity=['Resting','Exploring',i===83?'Seeking a mate':foods[profile.food],'Returning home','Fleeing','Sheltering','On alert','Stalking','Chasing','Regrouping','Investigating','Catching breath','Traveling'][state]

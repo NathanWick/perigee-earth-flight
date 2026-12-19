@@ -1,15 +1,33 @@
 // Keep species selection independent of the camera and action pose.
 int treeKind(float x,float y,float ht,U id,float soil){
  Habitat b=habitat(x,y);
- if(ht>4&&b.kind&&b.kind!=4&&b.w>rand1(id+72))return b.kind;
+ // Patches share the same dominant species. Occasional neighbours
+ // follow the local moisture, with willows favouring low banks.
+ float chance=rand1(id+19);
+ float stand=noise(x*.013f+11,y*.013f-29);
+ if(ht>4&&b.kind&&b.w>rand1(id+72)){
+  if(b.kind==4)return soil<205&&chance<.19f?10:0;
+  if(b.kind==6)return chance<.58f?6:stand>.54f?11:chance<.84f?14:12;
+  if(b.kind==8)return chance<.2f?2:stand>.49f?8:12;
+  if(b.kind==2&&chance>.36f)return stream(b)<30?13:stand>.5f?12:15;
+  if(b.kind==9&&chance>.78f)return 12;
+  return b.kind;
+ }
  if(ht>=4&&district::earthWeight(x,y)>.5f){
   auto air=district::weatherAt(x,y);
   if(latitudeAt(y)<21&&air.elevation<1750&&air.wet>.54f)
    return (id%7==0)?2:((id%4)==1?13:12);
   if(air.wet<.39f&&air.elevation<1600)return 3;
  }
- if(ht<4||((id%11)<4&&sq(x)+sq(y)>sq(100)&&soil<365&&forest(x,y)>.32f))
-  return 10+int((id>>7)%6);
+ if(ht<4)return 10+int((id>>7)%6);
+ if(sq(x)+sq(y)>sq(46)&&soil<365){
+  if(district::ready&&district::channel(x,y)<28&&chance<.71f)return 13;
+  float mixed=sm(.22f,.69f,stand)*.77f+.14f;
+  if(chance<mixed*sm(365,175,soil)){
+   float patch=noise(.023f*x+83,.023f*y+41)+.17f*(rand1(id+46)-.5f);
+   return patch<.23f?15:patch<.44f?10:patch<.74f?12:11;
+  }
+ }
  return 0;
 }
 U treeBark(int kind){
@@ -20,23 +38,21 @@ API(logBark) int logBark(float x,float y,float ht,int lo,int hi){
  U id=U(lo)+(U(hi)<<16);
  return treeBark(ht<4?-1:treeKind(x,y,ht,id,terrainZ(x,y)));
 }
+V treeLeaf(int kind,U id){
+ if(!kind)return mix(rgb(0x0b4539),rgb(0x639541),rand1(id+61)*.82f);
+ if(kind==6)return mix(rgb(0xc52e1b),rgb(0xffc02a),rand1(id+3));
+ if(kind==3)return mix(rgb(0x4c5120),rgb(0xb2ac29),rand1(id+6));
+ if(kind<10)return mix(rgb(0x1e6937),rgb(0x91bb39),rand1(id+9));
+ constexpr U palette[]={0x78a13d,0xb9b64c,0x3e7135,0x668947,0xcf602f,0x456c35};
+ return rgb(palette[kind-10])*(.82f+.37f*rand1(id+39));
+}
 void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
  float k=ht*sm(2240,1360,d/rangeScale)*sm(1780,710,h/rangeScale);
  if(k<.06f)return;
  space({x,y,z},id%23,k,d);
- V bark=rgb(treeBark(kind)),leaf=mix(rgb(0x1e6937),rgb(0x91bb39),rand1(id+9));
- if(kind==6)leaf=mix(rgb(0xc52e1b),rgb(0xffc02a),rand1(id+3));
- if(kind==3)leaf=mix(rgb(0x4c5120),rgb(0xb2ac29),rand1(id+6));
- bool palm=kind==9||kind==2||kind==7,flat=kind==3||kind==5,cactus=kind==1;
- if(kind>=10){
-  // White birch, aspen, oak, willow, maple and columnar poplar.
-  int i=kind-10;
-  constexpr U palette[]={0x78a13d,0xb9b64c,0x3e7135,0x668947,0xcf602f,0x456c35};
-  leaf=rgb(palette[i])*(.82f+.37f*rand1(id+39));
-
-  if(i==2)flat=true;
-  if(i==0||i==5){axisX=axisX*.60f;axisY=axisY*.64f;axisZ=axisZ*1.12f;}
- }
+ V bark=rgb(treeBark(kind)),leaf=treeLeaf(kind,id);
+ bool palm=kind==9||kind==2||kind==7,flat=kind==3||kind==5||kind==12,cactus=kind==1;
+ if(kind==10||kind==15){axisX=axisX*.60f;axisY=axisY*.64f;axisZ=axisZ*1.12f;}
  if(cactus){
   axisZ.z*=.52f;
   V green=rgb(0x578952);
@@ -94,7 +110,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
    }
   }
  }
- if(stump)return;
+ if(stump||weather::bare(x,y))return;
  if(palm){
   // Keep the broad fans at distance, fold intermediate fronds away.
   for(int i=0;i<10-grove::trim*3;i++){
@@ -139,8 +155,8 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
   p=mix(center,p,branch);
   V fork=pos(0,0,.29f+i*.03f);
   V elbow=mix(fork,p,.53f)-axisZ*(.047f*branch);
-  rod(fork,elbow,k*.023f*branch,k*.015f*branch,bark,5);
-  rod(elbow,p,k*.015f*branch,k*.006f*branch,bark*1.1f,4);
+  rod(fork,elbow,k*.023f*branch,k*.015f*branch,bark,lod<40?8:6,true);
+  rod(elbow,p,k*.015f*branch,k*.006f*branch,bark*1.1f,lod<40?7:5,true);
   float twig=sm(83,35,lod);
   if(twig>0){
    V tip=p+(axisX*cos1(a+1.21f)+axisY*sin1(a+1.21f))*(.165f*twig)+axisZ*((.028f+.065f*rand1(id+i+212))*twig);

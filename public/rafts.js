@@ -1,6 +1,6 @@
 // Rafts use the persistent timber journal. Store each plank in assembly
 // coordinates, so a later lashing still fits after the current moves it.
-function createRafts(mesh,scope){
+function createRafts(mesh,scope,beach,woodIndex=()=>0){
  const groups=new Set(),spacing=.735,storage='perigee.raftMotion.v1'
  let sample,elapsed=0,saveTime=0,rider=null,positions={}
  try{positions=JSON.parse((globalThis.worldVault||localStorage).getItem(storage))||{}}catch{}
@@ -9,7 +9,110 @@ function createRafts(mesh,scope){
   sample??=new Float32Array(m.memory.buffer,pointer,4)
   return sample
  }
+ // After an explicit binding the deck can include perpendicular planks,
+ // railings and walls. Only the low, flat raft boards supply buoyancy.
+ // Apply the resulting displacement to the entire rigid assembly.
+ function rig(list,key){
+  const deck=list.filter(t=>t.hull&&Math.abs(t.pose[5]-t.pose[2])<.02&&Math.abs(t.pose[11])<.02)
+  if(!deck.length)return
+  const start=Math.min(...deck.map(t=>t.pose[2]))
+  const parts=new Set()
+  for(const t of deck){
+   const p=t.pose
+   if(p[2]>start+.12)continue
+   const len=Math.hypot(p[3]-p[0],p[4]-p[1])
+   parts.add({x:(p[0]+p[3])/2,y:(p[1]+p[4])/2,ax:(p[3]-p[0])/len,ay:(p[4]-p[1])/len,cm:t.cm})
+  }
+  const prior=scope()?null:positions[key]
+  const [dx,dy,z]=prior?.length===3&&prior.every(Number.isFinite)?prior:[0,0,start]
+  const points=new Set(list.map(t=>t.pose))
+  for(const t of list)if(t.hinge)points.add(t.hinge.ends)
+  const g={key,list,points,dx,dy,z,u:0,v:0,parts,age:0,float:false,last:[0,0,start]}
+  for(const t of list)t.rig=g
+  groups.add(g);sync(g)
+ }
+ // Ordinary timber supplies displacement too. Solve the submerged
+ // cylinder segments and rectangular sections for the weight of the
+ // whole assembly (550 kg/m³ timber, 1000 kg/m³ water, 65 kg rider).
+ function hull(list){
+  if(!list.length||list.some(t=>!t.placed||t.stage!==3||t.stock||t.rig||t.board))return
+  const parts=new Set()
+  let volume=0,base=Infinity,top=-Infinity
+  for(const {pose:p,cm} of list){
+   const [x,y,z,u,v,w,r]=p,len=Math.hypot(u-x,v-y,w-z),half=p[12]||r
+   const size=len*(p[12]?4*r*half:Math.PI*r*r)
+   volume+=size
+   if(!len||Math.abs(w-z)>.035*len||p[12]&&Math.abs(p[11])>.05)continue
+   const mid=(z+w)*.5
+   parts.add({x:(x+u)/2,y:(y+v)/2,ax:(u-x)/len,ay:(v-y)/len,cm,r,half,mid,size,round:!p[12]})
+   base=Math.min(base,mid-half);top=Math.max(top,mid+half)
+  }
+  if(!parts.size||top-base>1.05)return
+  // Leave the tallest courses out of the deck footprint. Raised
+  // members still add their full mass and their actual displacement.
+  const deck=new Set([...parts].filter(p=>p.mid-p.half<base+.12))
+  function displaced(line){
+   let total=0
+   for(const p of parts){
+    const d=Math.max(-1,Math.min(1,(line-p.mid)/p.half))
+    total+=p.size*(p.round?.5+(Math.asin(d)+d*Math.sqrt(1-d*d))/Math.PI:.5+.5*d)
+   }
+   return total
+  }
+  function draft(load){
+   let lo=base,hi=top
+   for(let j=0;j<16;j++){
+    const mid=(hi+lo)*.5
+    if(displaced(mid)<load)lo=mid
+    else hi=mid
+   }
+   return hi-base
+  }
+  const mass=.55*volume
+  if(displaced(top)<mass)return
+  const unloaded=draft(mass),loaded=draft(mass+.065)
+  return {parts:deck,base,unloaded,loaded,ride:loaded<top-base-.01}
+ }
+ function afloat(list){
+  const hullData=hull(list)
+  if(!hullData||!mesh().waterMotion)return false
+  const {parts,unloaded,base}=hullData
+  for(const t of parts){
+   for(const k of [-.48,0,.48]){
+    const [line,depth]=water(t.x+t.ax*t.cm*.01*k,t.y+t.ay*t.cm*.01*k,t.mid)
+    if(depth<unloaded+.025||Math.abs(line-base)>.32)return false
+   }
+  }
+  return true
+ }
+ function launch(list,key){
+  const h=hull(list)
+  if(!h)return
+  const prior=scope()?null:positions[key]
+  const [dx,dy,z]=prior?.length===3&&prior.every(Number.isFinite)?prior:[0,0,h.base]
+  const points=new Set(list.map(t=>t.pose))
+  for(const t of list)if(t.hinge)points.add(t.hinge.ends)
+  const g={...h,key,list,points,dx,dy,z,u:0,v:0,vz:0,age:0,float:true,last:[0,0,h.base],natural:true}
+  for(const t of list)t.rig=g
+  groups.add(g);sync(g)
+ }
+ function unrig(g){
+  if(!g)return
+  groups.delete(g)
+  if(rider===g)rider=null
+  if(!scope())delete positions[g.key]
+  for(const t of g.list)t.rig=null
+ }
  function sync(g){
+  if(g.points){
+   const next=[g.dx,g.dy,g.z]
+   for(let j=0;j<3;j++){
+    const d=next[j]-g.last[j]
+    if(d)for(const p of g.points){p[j]+=d;p[j+3]+=d}
+   }
+   g.last=next
+   return
+  }
   for(const t of g.parts){
    const p=t.pose,u=t.ax*t.cm/200,v=t.ay*t.cm/200
    p[0]=t.x+g.dx-u;p[1]=t.y+g.dy-v;p[2]=g.z
@@ -18,7 +121,10 @@ function createRafts(mesh,scope){
  }
  function save(){
   if(scope())return
-  for(const g of groups)for(const t of g.parts)positions[t.key]=[g.dx,g.dy,g.z]
+  for(const g of groups){
+   if(g.points)positions[g.key]=[g.dx,g.dy,g.z]
+   else for(const t of g.parts)positions[t.key]=[g.dx,g.dy,g.z]
+  }
   try{(globalThis.worldVault||localStorage).setItem(storage,JSON.stringify(positions))}catch{}
  }
  function add(t,dir){
@@ -70,7 +176,7 @@ function createRafts(mesh,scope){
   if(!seat&&!fine){
    // A little aim tolerance lets a second board catch a drifting edge.
    let best=1.08
-   for(const group of groups)for(const t of group.parts){
+   for(const group of groups)if(!group.points)for(const t of group.parts){
     const d=Math.hypot(x-t.x-group.dx,y-t.y-group.dy,group.z-z)
     if(d<best){g=group;seat=t;best=d}
    }
@@ -95,18 +201,22 @@ function createRafts(mesh,scope){
   dir=(dir%8+8)%8
   const u=Math.cos(dir*Math.PI/8)*beam.len*.5,v=-Math.sin(dir*Math.PI/8)*beam.len*.5
   const mid=g?.z??base
-  const meta=Math.round(base*100)*16777216+(36<<16)+((17+dir)<<11)+Math.round(beam.len*100)
+  const stock=(woodIndex(beam.bark)<<22)+(36<<16)
+  const meta=Math.round(base*100)*16777216+stock+((17+dir)<<11)+Math.round(beam.len*100)
   const pose=[x-u,y-v,mid,x+u,y+v,mid,.36,beam.bark,7]
   pose[15]=+!!seat
-  const edit=fine||!Number.isInteger(dir)?[Math.round(100*X)*512+Math.round(dir*22.5),Math.round(100*Y)*256+90,Math.round(base*100)*16777216+(36<<16)+(17<<11)+Math.round(beam.len*100),233]:[Math.round(100*X),Math.round(100*Y),meta,63]
+  const edit=fine||!Number.isInteger(dir)?[Math.round(100*X)*512+Math.round(dir*22.5),Math.round(100*Y)*256+90,Math.round(base*100)*16777216+stock+(17<<11)+Math.round(beam.len*100),233]:[Math.round(100*X),Math.round(100*Y),meta,63]
   return {edit,pose,snap:!!seat,board:true,wet:g?.float??wet}
  }
  function deck(x,y,z){
   for(const g of groups){
-   if(Math.abs(z-g.z)>1.68)continue
+   if(g.points&&!g.float||g.natural&&!g.ride||Math.abs(z-g.z)>1.68)continue
    for(const t of g.parts){
     const u=x-t.x-g.dx,v=y-t.y-g.dy
-    if(Math.abs(u*t.ax+v*t.ay)<=t.cm*.005+.055&&Math.abs(v*t.ax-u*t.ay)<.437)return g
+    if(Math.abs(u*t.ax+v*t.ay)<=t.cm*.005+.055&&Math.abs(v*t.ax-u*t.ay)<(t.r||.36)+.077){
+     g.deckHeight=g.natural?t.mid-g.base+t.half:.12
+     return g
+    }
    }
   }
  }
@@ -120,16 +230,32 @@ function createRafts(mesh,scope){
    }else highest=Math.max(highest,z)
   }
   g.age+=dt
+  if(g.natural&&count!==g.parts.size){
+   g.u=g.v=0
+   if((g.dryTime=(g.dryTime||0)+dt)>.36&&beach)beach(g.list[0])
+   return
+  }
+  g.dryTime=0
   g.float=count>0&&level/count>highest+.02
   if(!g.float){
-   if(Math.abs(highest-g.z)<2)g.z=highest+.12
+   if(!g.points&&Math.abs(highest-g.z)<2)g.z=highest+.12
    g.u=g.v=0;sync(g);return
   }
-  const target=level/count+.025+.018*Math.sin(g.age*2.8)-(g===rider?.032/Math.sqrt(g.parts.size):0)
-  g.z=mix(g.z,target,1-Math.exp(-dt*5))
+  const swell=.018*Math.sin(g.age*2.8)
+  if(g.natural){
+   const target=level/count+swell-(g===rider?g.loaded:g.unloaded)
+   g.vz+=(42*(target-g.z)-8*g.vz)*dt
+   g.z+=g.vz*dt
+  }else{
+   const target=level/count+.025+swell-(g===rider?.032/Math.sqrt(g.parts.size):0)
+   g.z=mix(g.z,target,1-Math.exp(-dt*5))
+  }
   // Current accelerates the assembly, and hull drag damps it in pools.
   const a=1-Math.exp(-dt*1.8),gain=smooth(.55,2.4,g.age)/count
   g.u=mix(g.u,east*gain,a);g.v=mix(g.v,north*gain,a)
+  const first=g.parts.values().next().value
+  const air=first&&typeof alpine!=='undefined'&&alpine.gust?.(first.x+g.dx,first.y+g.dy)
+  if(air){g.u+=air[0]*a*.41;g.v+=air[1]*a*.41}
   const dx=g.u*dt,dy=g.v*dt
   if(Math.hypot(dx,dy)>.00001){
    const clear=(u,v)=>{
@@ -139,7 +265,7 @@ function createRafts(mesh,scope){
       const d=t.cm*.01*(j/n-.5)
       const x=t.x+g.dx+u+t.ax*d,y=t.y+g.dy+v+t.ay*d
       const [z,h]=water(x,y,g.z)
-      if(h<.075||Math.abs(z-g.z)>.58||mesh().ceiling(x,y,g.z-.055)<g.z+.18)return false
+      if(h<(g.natural?g.loaded+.025:.075)||Math.abs(z-g.z)>(g.natural?g.loaded+.58:.58)||mesh().ceiling(x,y,g.z-.055)<g.z+.18)return false
      }
     }
     return true
@@ -165,9 +291,9 @@ function createRafts(mesh,scope){
   if(!here){rider=null;return false}
   const dx=here.dx-oldX,dy=here.dy-oldY
   if(here!==rider&&q.falling&&(q.feet??here.z)+q.jump>here.z+.22)return false
-  if(here!==rider&&here.float)notify('Aboard · '+here.parts.size+' plank'+(here.parts.size===1?'':'s')+' · Walk off to swim')
+  if(here!==rider&&here.float)notify((here.natural?'Aboard · Timber raft':'Aboard · '+here.parts.size+' plank'+(here.parts.size===1?'':'s'))+' · Walk off to swim')
   rider=here
-  q.feet=here.z+.12;q.swim=false;q.dive=q.skid=0
+  q.feet=here.z+here.deckHeight;q.swim=false;q.dive=q.skid=0
   const f=ctrl.forward||0,r=ctrl.side||0,speed=(ctrl.boost?5.2:2.85)/Math.max(1,Math.hypot(f,r))
   const ease=1-Math.exp(-dt*21)
   q.east=mix(q.east||0,(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*speed,ease)
@@ -183,5 +309,5 @@ function createRafts(mesh,scope){
   return true
  }
  function clear(){save();groups.clear();rider=null;elapsed=0}
- return {add,remove,plan,step,clear,save}
+ return {add,remove,plan,step,clear,save,rig,unrig,afloat,launch}
 }

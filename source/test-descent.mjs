@@ -29,7 +29,9 @@ for(const fast of [false,true]){
   fly(q,1/30,{})
   const v=mountView(q,false,16/9)
   const alpha=alpine.weight(v)
-  const tile=alpha<1?alpine.survey(v):null
+  // The scene requests the survey during the overlap. The surface
+  // renderer keeps streaming it above 360 m after taking over.
+  const tile=alpha<1||v.h>360?alpine.survey(v):null
   if(tile&&tile.id!==last){last=tile.id;patches++}
   if(v.h>1500&&v.h<4800)assert(tile&&tile.weight>.84)
   assert(Number.isFinite(v.h+alpha+v.pitch))

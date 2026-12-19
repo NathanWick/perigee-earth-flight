@@ -6,11 +6,11 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {attach,frame,draw,key:keyDown','return {state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
-const fieldcraft={lit:false,reward(n){stowed+=n},swish(){}}
+const waterLab={spill:()=>true},fieldcraft={lit:false,reward(n){stowed+=n},swish(){}}
 function notify(v){log=v}
 function menu(v){paused=v}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
@@ -99,7 +99,7 @@ assert.equal(q.goal,8)
 frame(bank.x,bank.y);trail.key('Digit3');trail.key('KeyX');assert(!q.ready)
 const oasis=trail.aim(q,bank.x,bank.y)
 assert.equal(m.freshWater(oasis.x,oasis.y),7)
-frame(oasis.x,oasis.y);trail.key('KeyX')
+frame(oasis.x,oasis.y);if(trail.state.full)trail.key('KeyX');trail.key('KeyX')
 assert(q.ready&&trail.state.source===7)
 talk(2,4)
 for(const area of [1,4]){

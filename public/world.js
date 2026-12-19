@@ -1,4 +1,4 @@
-importScripts('physics.js?v=70','universe.js?v=71')
+importScripts('physics.js?v=87','universe.js?v=87')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -9,7 +9,7 @@ async function texture(name){
  const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
  let dataBlob
  try{
-  const r=await fetch((name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp'+(name==='ground-cover'?'?v=72':''),{signal:controller.signal})
+  const r=await fetch((name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp'+(name==='ground-cover'?'?v=72':name==='valleys'?'?v=81':''),{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
@@ -63,7 +63,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=72')
+    let child=new Worker('world.js?terrain&v=87')
     child.postMessage({coast:coastData,islands,rivers,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -449,7 +449,7 @@ function fillSky(p){
     let xu=prevU|0,yv=prevV|0,m=xu+yv*skyWidth
     let t=prevU-xu
     let c=blend(blend(galaxy[m],galaxy[m+1],t),blend(galaxy[m+skyWidth],galaxy[m+skyWidth+1],t),prevV-yv)
-    let b=(planet===0?.09:1)*(1-air)*sat(Math.min(prevU,(skyWidth-1)-prevU,prevV,(skyHeight-1)-prevV)*.009)
+    let b=.71*(1-air)*sat(Math.min(prevU,(skyWidth-1)-prevU,prevV,(skyHeight-1)-prevV)*.009)
     let l=air*Math.sqrt(sat(prevE)),alpha=1-a[o+3]/255
     a[o]=mix(a[o],4+((c&255)-4)*b+190*air-180*l,alpha)
     a[o+1]=mix(a[o+1],6+((c>>8&255)-6)*b+212*air-155*l,alpha)
@@ -510,7 +510,7 @@ function orbit(p){
   let horizon=edge*f+H*.5,y=Math.max(0,Math.ceil(horizon)),end=Math.min(H,y)
   let rim=f*(.012+.011*low)/Math.max(1,h/12000000)*Math.sqrt(1+x*x)
   let sunStrength=Math.max(0,p.light[2]-Math.abs(x*p.light[2]-p.light[0])*1.8)
-  for(let j=Math.max(0,(horizon-rim*10)|0);j<end&&orbital<1;j++){
+  for(let j=Math.max(0,(horizon-rim*10)|0);j<end&&orbital<1&&(!planet||h<98000);j++){
    let u=(horizon-j)/rim,z=1/(1+u*1.2),v=z*z
    let o=(i+j*W)*4
    a[o]=16+221*v;a[o+1]=87+168*z;a[o+2]=255;a[o+3]=255*Math.min(1,1.85*v+.28*z)*smooth(10,5,u)*(1-.96*low)*(1-orbital)
@@ -619,6 +619,12 @@ function orbit(p){
      if(planet>=5&&planet<=8)lum=(.46+.58*pm)*(.93+.21*Math.sin(py*2.56+noise*2)+.13*Math.cos(py*1.13))
      const energy=planet===9?94+184*noise+rock(u*3+p.time*5,v)*.26:0
      if(planet===9)lum=.41
+     else{
+      const down=(j-.5*H)/f,mu=(r*sunlight+pt*(sunZ+x*sunX-down*sunY))/R
+      const face=sat(pm*r/R/Math.sqrt(1+x*x+down*down))
+      const lit=.12+.34*smooth(-.16,.27,mu)+.71*Math.sqrt(sat(mu))
+      lum*=mix(1,lit*(.71+.29*face)/(.42+.61*pm),smooth(35000,158000,h))
+     }
      red=lum*255*paint[0]+energy;green=lum*255*paint[1]+energy*.77;blue=lum*255*paint[2]+energy*.44
     }
     let o=(j*W+i)*4

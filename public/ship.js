@@ -109,9 +109,7 @@ const flightDeck=(()=>{
    const alt=a.climb?mix(a.h,a.high,smooth(0,a.climb,a.t)):a.high
    setGeo(q,mix(a.lat,a.toLat,u),a.lon+Math.atan2(Math.sin(a.toLon-a.lon),Math.cos(a.toLon-a.lon))*u,a.yaw,alt)
   }else{
-   // Flare into the last metre so the suspension can settle.
-   const rate=Math.min(38,.44+q.h*mix(1.02,1.4,smooth(1,13,q.h)))
-   setGeo(q,a.toLat,a.toLon,a.yaw,Math.max(0,q.h-rate*dt))
+   setGeo(q,a.toLat,a.toLon,a.yaw,flareStep(q.h,dt))
   }
   q.vel=mul(add(q.pos,prev,-1),1/dt);q.v=length3(q.vel)
   if(q.h<=0&&a.t>=a.climb+a.travel)touchDown(q)
@@ -167,15 +165,17 @@ const flightDeck=(()=>{
   // Bounded acceleration at both joins. Blend the high arc into a slow
   // flare, without the logarithmic dive's initial altitude collapse.
   const fall=1-down
-  const alt=down?high*fall*mix(1,fall,smooth(120,4000,high)):mix(h,high,up)
+  const duration=climb+travel+land+flareSeconds
+  const flare=flareHeight*(Math.max(0,duration-t)/flareSeconds)**2
+  const alt=down?high*fall*mix(1,fall,smooth(120,4000,high))+down*flare:mix(h,high,up)
   route.stage=t<climb?'CLIMB':t<climb+travel?'TRANSIT':alt>55?'DESCENT':'TOUCHDOWN'
-  route.left=Math.ceil(Math.max(0,climb+travel+land-t))
+  route.left=Math.ceil(Math.max(0,duration-t))
   const old=q.pos
   setGeo(q,mix(lat,dest.lat,u),lon+delta*u,yaw+turn*u,alt)
   q.vel=mul(add(q.pos,old,-1),1/dt);q.v=length3(q.vel)
   q.bank*=Math.exp(-dt*6);q.pitch=mix(q.pitch,.32*(1-down),1-Math.exp(-dt*4))
-  q.thrust=.38*(1-down);route.progress=t/(climb+travel+land)
-  if(down>=1){
+  q.thrust=.38*(1-down);route.progress=sat(t/duration)
+  if(t>=duration){
    setGeo(q,dest.lat,dest.lon,dest.yaw,0)
    touchDown(q);q.homing=null;repair();q.docked=true
   }

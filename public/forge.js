@@ -6,11 +6,13 @@ const forge=(()=>{
  function read(k,def){try{return JSON.parse((globalThis.worldVault||localStorage).getItem('pg10:'+k))??def}catch{return def}}
  function save(k,v){try{(globalThis.worldVault||localStorage).setItem('pg10:'+k,JSON.stringify(v))}catch{memoryOK=false}}
  const author=read('author',uuid());save('author',author)
- let m,enabled=false,tool=12,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false,hold=null
- let dust=[],flash=null,aim=null,chips
- const names={12:'Raise',13:'Lower',14:'Smooth',15:'Level'}
- const radii=[3,6,10]
- let size=1
+ let m,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false
+ let dust=[],flash=null,chips
+ function seed(){
+  const historic=(x,y)=>x===-2200000000&&y>=0&&y<65536
+  if(shared||log.some(([,x,y,z,op])=>historic(x,y)||op===234&&Array.isArray(z)&&historic(z[1],z[2])))m.archiveStock?.()
+  m.seedVillage();m.seedPark?.()
+ }
  function update(){
   if(!m)return
   const removed=new Set(),combined=shared?[...log,...pending]:log
@@ -19,12 +21,12 @@ const forge=(()=>{
   let snapshot=0
   if(rendered.length>list.length||rendered.some((e,i)=>e[0]!==list[i][0])){
    snapshot=m.snapshotFlow?.()||0
-   m.resetWorld();m.seedVillage();m.seedPark?.();rendered=[]
+   m.resetWorld();seed();rendered=[]
    if(typeof fieldcraft!=='undefined')fieldcraft.clear()
   }
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
-   if(op[4]>=50&&op[4]<=63||op[4]===232||op[4]===233){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
+   if(op[4]>=50&&op[4]<=63||op[4]===232||op[4]===233||op[4]===234||op[4]===235){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
    else m.edit(...op.slice(1))
   }
   if(snapshot)m.restoreFlow(snapshot)
@@ -36,23 +38,24 @@ const forge=(()=>{
   warnedFlow=false
   m?.clearFlood?.()
   if(typeof fieldcraft!=='undefined')fieldcraft.travel(id)
-  shared=id;cursor=0;more=false;hold=null;dust=[];flash=null
+  shared=id;cursor=0;more=false;dust=[];flash=null
   owned=new Set(read('mine'+id,[]))
   log=id?[]:read('solo',[])
   pending=id?read('queue'+id,[]):[]
   if(copy){
    // Preserve structural identities when exporting solo builds to a room.
-   pending=rendered.map(e=>[[61,63,232,233].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
+   pending=rendered.map(e=>[[60,61,63,232,233,234,235].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
    for(const op of pending)owned.add(op[0])
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
   s.feet=undefined
+  if(shared&&!rendered.length)m.archiveStock?.()
   m.liveFlow?.(0)
   update()
   if(!id&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
   m.liveFlow?.(1)
  }
- function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);m.seedVillage();m.seedPark?.();update()
+ function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);seed();update()
   if(!shared&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
  }
  function payload(){return {after:cursor,author,edits:pending.slice(0,24)}}
@@ -69,6 +72,9 @@ const forge=(()=>{
     fieldcraft.stumpLog(op[1]+.5,op[2]+.5,op[4])
    if(op[4]===62&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===62&&a[1]===op[1]&&a[2]===op[2]&&a[3]>=Math.min(4,op[3])))
     fieldcraft.rewardWood(op[1],op[2],op[3])
+   if(op[4]===234&&op[3][0]===8&&pending.some(a=>a[0]===op[0])&&
+      !log.some(a=>a[4]===234&&a[3][0]===8&&a[1]===op[1]&&a[2]===op[2]&&a[3][1]===op[3][1]))
+    fieldcraft.collectBrush(op[3][2])
    if(op[4]===232&&op[3]<=0&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===232&&a[1]===op[1]&&a[2]===op[2]))
     fieldcraft.collectPiece(op[1],op[2],op[3])
    ack.add(op[0]);log.push(op)
@@ -175,7 +181,7 @@ const forge=(()=>{
  }
  // The first two metres keep the narrow bank tool for opening small pools.
  // Both the reticle and the journal stroke use the pilot's exact sightline.
- function aerial(){return !!(s.walk&&s.wings&&!s.swim&&s.jump>=2&&!s.body&&!s.climb&&!s.trip&&!enabled)}
+ function aerial(){return !!(s.walk&&s.wings&&!s.swim&&s.jump>=2&&!s.body&&!s.climb&&!s.trip)}
  function airPoint(){
   const [x,y]=alpine.local(s),eye=(s.feet??m.elevation(x,y))+s.jump+1.72
   const tilt=s.tilt||0,u=Math.sin(s.yaw)*Math.cos(tilt),v=Math.cos(s.yaw)*Math.cos(tilt),w=Math.sin(tilt)
@@ -192,13 +198,18 @@ const forge=(()=>{
  let warnedFlow=false
  // One targeting path for input and the animated shovel reticle.
  function shovelTarget(mode,crafted){
-  const fill=mode==='Fill',level=mode==='Level'
+  if(mode==='Cavern'){
+   const [u,v]=alpine.local(s),z=s.feet??m.elevation(u,v)
+   if(s.wings||s.swim||m.buriedDepth(u,v,z)<6||m.ceiling(u,v,z)>9999)return {error:'Stand underground · 6 m of cover'}
+   return {x:Math.round(u+Math.sin(s.yaw)*13),y:Math.round(v+Math.cos(s.yaw)*13),z,op:39,value:Math.round(z*100)}
+  }
+  const fill=mode==='Fill'||mode==='Raise',level=mode==='Level'
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   if(aerial()){
    const at=airPoint()
    if(!at)return {error:'Aim at land within 120 m'}
    const [x,y]=at.hit,z=m.terrainLevel(x,y)
-   return {x,y,z,op:level?31:fill?22:25,value:level?Math.round(m.terrainLevel(u,v)*100):0,wide:true}
+   return {x,y,z,op:level?31:mode==='Refill'?37:fill?22:25,value:level?Math.round(m.terrainLevel(u,v)*100):0,wide:true}
   }
   let t=digTarget(fill||level,crafted,false)
   if(t.error)return t
@@ -215,18 +226,59 @@ const forge=(()=>{
   if(fill&&t.op===32)t.op=38
   return t
  }
+ // Explicit site preparation reuses the six-metre Level stroke.
+ // Only shallow changes to clear, unbuilt land are eligible here.
+ function levelSite(a,b,z){
+  const x=Math.round(a),y=Math.round(b),cm=Math.round(z*100)
+  if(!m||!s.walk||s.body||s.trip||Math.abs(cm)>400000)return
+  for(let j=y-6;j<=y+6;j++)for(let i=x-6;i<=x+6;i++){
+   if(Math.hypot(i-x,j-y)>=6)continue
+   if(m.modified(i,j))continue // The soil brush preserves authored cells.
+   if(m.shaftAt(i,j)||m.soilAt(i,j)<.93||m.waterDepth(i,j)>.025||Math.abs(m.terrainLevel(i,j)-z)>1.5)
+    return notify('Protected or steep site · Use shovel Level on open soil')
+  }
+  if(log.length+pending.length>=8191)return notify('World edit limit reached')
+  if(!m.edit(x,y,cm,30))return notify('Already level or obstructed')
+  const op=[uuid(),x,y,cm,30]
+  rendered.push(op);submit(op)
+  fieldcraft.wakeGround?.(x,y,7)
+  notify('Soil leveled · Check the preview')
+ }
+ // Use the same journal, undo and water wake as hand excavation.
+ function mineFace(t){
+  if(!m||!s.walk||s.body||s.trip||s.climb||t.d>3.5||log.length+pending.length>=8191)return false
+  const x=Math.round(t.i),y=Math.round(t.j)
+  if(m.modified(Math.floor(t.i),Math.floor(t.j)))return notify('Build protected')
+  const surface=t.depth<3&&m.rockCover(x,y)>0&&!m.shaftAt(x,y)&&
+   Math.abs(m.elevation(x,y)-t.z)<.7&&m.ceiling(...alpine.local(s),s.feet??m.elevation(...alpine.local(s)))>9999
+  const kind=surface?32:33,value=surface?-50:Math.round((t.z-.44)*100)
+  if(!m.edit(x,y,value,kind))return notify('Cannot mine here · Aim at open rock')
+  const op=[uuid(),x,y,value,kind]
+  rendered.push(op);submit(op)
+  fieldcraft.wakeGround?.(x,y,3)
+  const reward=fieldcraft.awardSample(op,t.id,t.z)
+  burst([op[0],t.i-.5,t.j-.5,t.z-.5,32])
+  notify(reward||'Rock cut')
+  return true
+ }
  function workShovel(mode,crafted){
-  if(!m||enabled||!s.walk||s.body!==0||s.trip||s.climb||!s.wings&&!s.swim&&(s.jump>.12||s.falling))return notify('Land or hover low to shape soil')
+  if(!m||!s.walk||s.body!==0||s.trip||s.climb||!s.wings&&!s.swim&&(s.jump>.12||s.falling))return notify('Land or hover low to shape soil')
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
   const t=shovelTarget(mode,crafted)
   if(t.error)return notify(t.error)
   const {x,y,z,op:kind,value,steps:stair}=t,fill=mode==='Fill'
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
+  const harvest=mode==='Dig'&&!t.wide&&[32,33,34].includes(kind)
+  const sampleZ=kind===34?z+1.3:z
+  const id=harvest?m.surfaceMaterial?.(x,y,sampleZ):0
   const op=[uuid(),x,y,value,kind]
-  if(!m.edit(x,y,value,kind))return notify(mode==='Level'?'Already level or obstructed':'Aim at open soil nearby')
+  if(!m.edit(x,y,value,kind))return notify(mode==='Cavern'?'Too little solid cover or excavation full':mode==='Level'?'Already level or obstructed':'Aim at open soil nearby')
   if(s.feet==null&&!s.swim)s.feet=feet
   rendered.push(op);submit(op)
+  if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(x,y,t.wide?11:3)
   if(!t.wide)burst([op[0],x-.5,y-.5,z+(kind===34?.55:-.55),32])
+  const reward=id&&typeof fieldcraft!=='undefined'&&fieldcraft.awardSample?.(op,id,sampleZ)
+  if(kind===39)return notify('Chamber opened · Press 8 twice for the torch sling')
   if(mode==='Level')return notify('Leveled to '+(value/100).toFixed(2)+' m')
   if(t.wide||kind===38)return notify((fill?'Filled':'Dug')+' · '+m.terrainLevel(x,y).toFixed(2)+' m')
   const remaining=m.rockCover(x,y),depth=-m.soilChange(x,y)
@@ -239,22 +291,28 @@ const forge=(()=>{
   else if(!s.wings&&s.jump>1.1||!fill&&kind===32&&remaining<=0)notify('Cave opened · T for torch')
   else if(kind!==32)notify((fill?'Refilled':'Dug')+' · '+m.buriedDepth(x,y,m.footing(x,y,z+.65)).toFixed(1)+' m deep · Aim up for steps')
   else if(!fill&&remaining<=3)notify('Hollow below · '+Math.ceil(remaining*100)+' cm of cover')
-  else notify(depth<.001?'Ground restored':(fill?'Refilled · ':'Dug · ')+depth.toFixed(2)+' m deep')
+  else notify(reward?reward+' · '+depth.toFixed(2)+' m deep':depth<.001?'Ground restored':(fill?'Refilled · ':'Dug · ')+depth.toFixed(2)+' m deep')
  }
  function campEdit(x,y,z,material,id=uuid()){
   if(material===50&&rendered.some(op=>op[4]===50&&op[1]===Math.floor(x)&&op[2]===Math.floor(y)))return true
   if(!m||log.length+pending.length>=8191){notify('World edit limit reached');return false}
   const a=Math.floor(x),b=Math.floor(y)
   if((material===53||material===57)&&rendered.some(p=>p[1]===a&&p[2]===b&&(p[4]===53||p[4]===material)))return false
-  submit([id,a,b,Math.round(z),material])
+  if(material===234&&z[0]===8&&rendered.some(p=>p[4]===234&&p[3][0]===8&&p[1]===a&&p[2]===b&&p[3][1]===z[1]))return false
+  const wake=typeof fieldcraft!=='undefined'&&fieldcraft.prepareWood?.(a,b,z,material)
+  submit([id,a,b,material===234||material===235?z:Math.round(z),material])
+  if(wake)wake()
+  if(!shared&&material===234&&z[0]===8)fieldcraft.collectBrush(z[2])
   if(!shared&&(material===53||material===57))fieldcraft.stumpLog(a+.5,b+.5,material)
   return true
  }
  function undo(impactOnly=false){
-  hold=null
-  const op=rendered.findLast(e=>(e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
+  const removing=impactOnly==='remove'
+  const op=rendered.findLast(e=>(removing?e[4]===235:e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
+  if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   dust=[];flash=null
+  if(typeof fieldcraft!=='undefined')fieldcraft.undoSample?.(op[0])
   if(shared)submit([uuid(),op[0]])
   else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
   notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':'Edit undone')
@@ -265,49 +323,104 @@ const forge=(()=>{
   if(!Number.isFinite(q.feet))return 0
   return q.feet-m.elevation(...alpine.local(q))
  }
+ function deck(x,y,floor,limit){
+  return typeof fieldcraft==='undefined'?floor:fieldcraft.timberFloor?.(x,y,floor,limit)??floor
+ }
+ // A cave is an opening in the terrain. Sweep the same column
+ // intervals as the terrain mesh, in chart metres even at high latitude.
+ function cavity(x,y){
+  return !!m?.rockStep&&!m.modified(Math.floor(x),Math.floor(y))&&!m.frameAt?.(x,y)&&(m.tubeZone(x,y)||m.shaftAt(x,y))
+ }
+ function roofLimit(x,y,z){
+  if(typeof fieldcraft==='undefined')return Infinity
+  // Start below the head so a fast upward step still sees a thin plank.
+  return (fieldcraft.timberCeiling?.(x,y,z)??Infinity)-1.78
+ }
+ // A saved point from an earlier floor sampler can straddle a wall
+ // by a fraction of a metre. Resolve an existing overlap only, within
+ // the same gallery. Never attempt this on a rejected destination.
+ function recoverFooting(q,x,y,z){
+  if(!Number.isFinite(z)||!cavity(x,y)||m.shaftAt(x,y)||!m.tubeZone(x,y)||m.rockStep(x,y,z,.52)<1e6)return false
+  for(const r of [.12,.25,.39,.55,.76])for(let i=0;i<8;i++){
+   const dx=r*Math.sin(i*Math.PI/4),dy=r*Math.cos(i*Math.PI/4)
+   const ground=m.rockStep(x+dx,y+dy,z,.52)
+   if(Math.abs(ground-z)>.53||m.rockTop()<Math.max(ground,z)+1.96)continue
+   chartMove(q,dx,dy)
+   q.feet=ground;q.jump=Math.max(0,z-ground)
+   return true
+  }
+  return false
+ }
  function settle(q){
   const [x,y]=alpine.local(q),prev=q.feet??m.elevation(x,y)
-  let floor=m.footing(x,y,prev+.05)
-  if(m.ceiling(x,y,floor)<floor+1.8)floor=m.elevation(x,y)
-  if(prev>floor+.035)q.jump=(q.jump||0)+prev-floor
+  const rock=cavity(x,y)
+  let floor=rock?m.rockStep(x,y,prev,.52):m.footing(x,y,prev+.05)
+  if(floor>1e6&&Number.isFinite(q.feet)){if(rock)recoverFooting(q,x,y,prev+(q.jump||0));q.jv=Math.min(0,q.jv);return}
+  if(floor>1e6||!rock&&m.ceiling(x,y,floor)<floor+1.8)floor=m.elevation(x,y)
+  floor=deck(x,y,floor,prev+Math.max(q.jump||0,q.feet==null?.46:.05))
+  if(Math.abs(prev-floor)>.0001)q.jump=Math.max(0,(q.jump||0)+prev-floor)
   q.feet=floor
-  const clearance=m.ceiling(x,y,floor)-floor-1.78
+  let clearance=(rock?m.rockTop():m.ceiling(x,y,floor))-floor-(rock?1.95:1.78)
+  if(q.jv>0)clearance=Math.min(clearance,roofLimit(x,y,floor+q.jump)-floor)
   if(q.jump>clearance){q.jump=Math.max(0,clearance);q.jv=Math.min(0,q.jv)}
  }
  // Personal flight shares the walking camera, gear and 120 Hz simulation.
  // Preserve world altitude when passing over a wall or a drop. Sweep the
  // whole body through the same voxel columns used for walking and jumping.
  function soar(q,dt,c){
-  if(!m)return
-  const [x,y]=alpine.local(q)
+  const terrain=q.body===0
+  if(terrain&&!m)return
+  const [x,y]=terrain?alpine.local(q):[0,0]
   const f=c.forward||0,r=c.side||0,l=c.lift||0,boost=c.boost
-  let z=(q.feet??m.elevation(x,y))+q.jump
-  const k=1-Math.exp(-dt*10),pace=(boost?c.padPower?10.5+14*c.padPower:51:10.5)/Math.max(1,Math.hypot(f,r))
+  let z=(terrain?(q.feet??m.elevation(x,y)):0)+q.jump
+  const precision=buildPace(q)
+  const k=1-Math.exp(-dt*(precision?28:10))
+  const pace=(precision||(boost?c.padPower?10.5+14*c.padPower:51:10.5))/Math.max(1,Math.hypot(f,r))
   q.east=mix(q.east,pace*(Math.sin(q.yaw)*f+Math.cos(q.yaw)*r),k)
   q.north=mix(q.north,pace*(Math.cos(q.yaw)*f-Math.sin(q.yaw)*r),k)
   if(l<=0)q.landLatch=false
   if(l>0&&!q.landLatch)q.gliding=false
   const soft=Math.min(1,q.jump/4)
-  const rise=q.gliding?-Math.min(16,2+q.jump*1.9):l>0?l*(boost?32:8):l<0?l*(2+soft*(boost?25:7)):0
+  const rise=q.gliding?-Math.min(16,2+q.jump*1.9):precision?l*precision:l>0?l*(boost?32:8):l<0?l*(2+soft*(boost?25:7)):0
   q.jv=mix(q.jv,rise,k)
+  if(precision){
+   const scale=Math.max(1,Math.hypot(q.east,q.north,q.gliding?0:q.jv)/precision)
+   q.east/=scale;q.north/=scale
+   if(!q.gliding)q.jv/=scale
+  }
+  const wind=terrain&&alpine.gust?.(x,y,q.jump)
+  if(wind&&!alpine.belowRock(q)){
+   q.east+=k*wind[0];q.north+=k*wind[1];q.jv+=k*wind[2]*.42
+  }
   if(Math.abs(q.jv)<.015)q.jv=0
   q.skid=0;q.falling=false;q.dashTime=0
   let a=x,b=y
-  const steps=Math.ceil(Math.max(1,Math.hypot(q.east,q.north)*dt/.24))
+  const rock=terrain&&cavity(x,y)
+  const steps=Math.ceil(Math.max(1,Math.hypot(q.east,q.north)*dt/.21))
   function moveTo(u,v){
-   const floor=m.footing(u,v,z+.02)
-   if(floor>z+.02||m.ceiling(u,v,floor)<z+1.78)return false
+   if(!terrain){a=u;b=v;return true}
+   const stone=cavity(u,v)
+   const floor=stone?m.rockStep(u,v,z,.04):m.footing(u,v,z+.02)
+   if(floor>z+.041||(stone?m.rockTop():m.ceiling(u,v,floor))<z+(stone?1.96:1.78))return false
    a=u;b=v
    return true
   }
-  const dx=q.east*dt/steps,dy=q.north*dt/steps
   for(let i=0;i<steps;i++){
+   let dx=q.east*dt/steps,dy=q.north*dt/steps
+   if(terrain&&typeof fieldcraft!=='undefined'&&fieldcraft.timberBlock){
+    ;[dx,dy]=fieldcraft.timberBlock(q,a,b,dx,dy)
+    q.east=dx*steps/dt;q.north=dy*steps/dt
+   }
    if(dx&&!moveTo(a+dx,b))q.east=0
    if(dy&&!moveTo(a,b+dy))q.north=0
   }
-  if(a!==x||b!==y)displace(q,a-x,b-y)
-  q.feet=m.footing(a,b,z+.02)
-  const top=m.ceiling(a,b,q.feet)-1.79
+  chartMove(q,a-x,b-y)
+  const stone=terrain&&cavity(a,b)
+  const floor=stone?m.rockStep(a,b,z,.04):terrain?m.footing(a,b,z+.02):0
+  if(floor>1e6){if(rock)recoverFooting(q,x,y,z);q.jv=0;return}
+  q.feet=terrain?deck(a,b,floor,z+.02):0
+  let top=stone?m.rockTop()-1.96:terrain?m.ceiling(a,b,q.feet)-1.79:Infinity
+  if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z))
   let next=z+q.jv*dt
   if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
   // A gentle ceiling keeps the ship useful for orbital travel.
@@ -328,35 +441,41 @@ const forge=(()=>{
   for(const [dx,dy] of [[1.7,0],[-1.7,0],[0,1.7],[0,-1.7],[1,1],[-1,-1],[0,0]]){
    const h=m.footing(x+dx,y+dy,floor+1.01)
    if(Math.abs(h-floor)>.2||m.ceiling(x+dx,y+dy,h)<h+1.8)continue
-   displace(q,dx,dy);q.feet=h;return true
+   chartMove(q,dx,dy);q.feet=h;return true
   }
   return false
  }
  // Each collision step is shorter than half a cell even at super sprint.
  function move(q,dx,dy){
   let [x,y]=alpine.local(q)
-  const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.37))
+  const rock=cavity(x,y)
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/(rock?.22:.37)))
   const buried=q.feet!=null&&q.feet<m.terrainLevel(x,y)-1
-  const cut=(a,b)=>buried||m.modified(Math.floor(a),Math.floor(b))||m.tubeZone?.(a,b)||m.shaftAt?.(a,b)
-  let near=cut(x,y)
-  for(let i=1;!near&&i<=n;i++)near=cut(x+i*dx/n,y+i*dy/n)
+  const cut=(a,b)=>buried||m.frameAt?.(a,b)||m.modified(Math.floor(a),Math.floor(b))||m.tubeZone?.(a,b)||m.shaftAt?.(a,b)
+  let near=cut(x,y)||feetOnDeck(x,y)
+  function feetOnDeck(a,b){return deck(a,b,-Infinity,(q.feet??m.elevation(a,b))+q.jump+timberStep(q))>-Infinity}
+  for(let i=1;!near&&i<=n;i++)near=cut(x+i*dx/n,y+i*dy/n)||feetOnDeck(x+i*dx/n,y+i*dy/n)
   if(!near)return false
   let feet=q.feet,ex=0,ny=0
   function step(u,v){
    let a=x+u,b=y+v
    const modified=cut(a,b),edge=modified||cut(x,y)
-   const floor=m.footing(a,b,feet+q.jump+1.025)
-   if(edge&&(floor>feet+q.jump+1.03||m.ceiling(a,b,floor)<Math.max(floor,feet+q.jump)+1.78))return false
+   const stone=cavity(a,b)
+   const level=feet+q.jump
+   const ground=stone?m.rockStep(a,b,level,1.025):m.footing(a,b,level+1.025)
+   if(ground>1e6)return false
+   const floor=deck(a,b,ground,level+timberStep(q))
+   if(edge&&(floor>level+1.03||(stone?m.rockTop():m.ceiling(a,b,floor))<Math.max(floor,level)+(stone?1.89:1.78)))return false
    // Leave head clearance for the curved rock between air samples.
    // Only test the leading edge so a player against a wall can slide out.
    const eye=Math.max(floor,feet+q.jump)+1.65
-   if(edge&&m.buriedDepth?.(a,b,eye)>.03&&!m.modified(Math.floor(a),Math.floor(b))){
+   if(!stone&&edge&&m.buriedDepth?.(a,b,eye)>.03&&!m.modified(Math.floor(a),Math.floor(b))){
     const i=Math.floor(a),j=Math.floor(b)
     const k=Math.floor(a+Math.sign(u)*.35),l=Math.floor(b+Math.sign(v)*.35)
     const rock=(x,y)=>!m.modified(x,y)&&m.solidAt(x,y,Math.floor(eye))
     if((k!==i&&rock(k,j))||(l!==j&&rock(i,l))||(k!==i&&l!==j&&rock(k,l)))return false
    }
-   if(edge&&floor!==feet){
+   if(floor!==feet){
     q.jump=Math.max(0,q.jump+feet-floor)
     if(q.jump===0)q.jv=0
    }
@@ -366,33 +485,14 @@ const forge=(()=>{
   for(let i=0;i<n;i++){
    if(!step(dx/n,dy/n)){if(dx)step(dx/n,0);if(dy)step(0,dy/n)}
   }
-  displace(q,ex,ny);q.feet=feet
+  chartMove(q,ex,ny);q.feet=feet
   return true
  }
- // March the continuous surface separately from the block grid. A held
- // stroke keeps its centre while the hill beneath the cursor changes.
- function groundTarget(p){
-  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
-  if(hold?.anchor&&Math.hypot(x-hold.x,y-hold.y)<.1&&Math.hypot(p.yaw-hold.yaw,p.pitch-hold.pitch)<.003)return hold.anchor
-  const [u,v,w]=p.basis[2]
-  for(let d=.1;d<=30;d+=.1){
-   const a=x+u*d,b=y+v*d,h=z+w*d,i=Math.floor(a),j=Math.floor(b)
-   if(m.modified(i,j)){
-    if(m.solidAt(i,j,Math.floor(h)))return null
-   }else if(h<=m.terrainLevel(a,b)){
-    const cx=Math.round(a),cy=Math.round(b)
-    const hit={hit:[cx,cy,Math.round(m.terrainLevel(cx,cy)*100)],d}
-    if(hold)Object.assign(hold,{anchor:hit,x,y,yaw:p.yaw,pitch:p.pitch})
-    return hit
-   }
-  }
-  return null
- }
- function groundOutline(p,a,action=tool,radius=radii[size]){
+ function groundOutline(p,a,col){
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h,[i,j]=a.hit
-  ctx.save();ctx.strokeStyle=['#a1ffd5','#ffbc89','#a6e5ff','#ffe9ab'][action-12]
+  ctx.save();ctx.strokeStyle=col
   ctx.shadowBlur=4;ctx.shadowColor='#062230';ctx.lineWidth=2*dpr
-  for(const r of [radius,.26]){
+  for(const r of [10,.26]){
    ctx.beginPath()
    let start=true
    for(let n=0;n<=100;n++){
@@ -431,7 +531,7 @@ const forge=(()=>{
  function shipImpact(q){
   if(!m||q.body!==0||q.h>94)return
   const [x,y]=alpine.local(q)
-  if(!m.shipHit(x,y,alpine.height(q)+q.h+1.81,q.yaw,q.levelFlight?0:q.pitch*smooth(.5,10,q.h),.41*q.bank*smooth(0,5,q.h)))return
+  if(!m.shipHit(x,y,alpine.height(q)+shipHeight(q),q.yaw,q.levelFlight?0:q.pitch*smooth(.5,10,q.h),.41*q.bank*smooth(0,5,q.h)))return
   const [i,j,z,material]=new Int32Array(m.memory.buffer,m.contactCell(),4)
   const k=q.v>32?42:q.v>10?41:40
   if(log.length+pending.length>=8191){notify('World full · Cannot break more blocks');return}
@@ -439,6 +539,7 @@ const forge=(()=>{
   if(!broken)return
   const op=[uuid(),i,j,z,k]
   rendered.push(op);submit(op);burst(op)
+  if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(i,j,3)
   return {broken,material}
  }
  function breakThrough(q,low,high){
@@ -454,6 +555,7 @@ const forge=(()=>{
    if(!count)break
    const op=[uuid(),i,j,z,40]
    rendered.push(op);submit(op);damage+=count
+   if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(i,j,4)
    if(!n)burst(op)
   }
   if(low<26){
@@ -502,27 +604,6 @@ const forge=(()=>{
   }
   return null
  }
- function apply(dig=false){
-  if(!enabled||paused||panel||!s.walk||s.body!==0)return
-  if(log.length+pending.length>=8191||m.size()>81840){hold=null;return notify('World capacity reached')}
-   const a=groundTarget(view(s))
-   if(!a){if(!hold?.anchor)notify('Aim at open ground within 30 m');return}
-   const [x,y,cm]=a.hit
-   if(hold&&hold.level===undefined)hold.level=cm
-   const k=20+3*(dig?1:tool-12)+size,z=tool===15?(hold?.level??cm):0
-   if(!m.edit(x,y,z,k)){
-    if(!hold?.anchor||!hold.painted)notify('No change · Try open ground or a larger brush')
-    if(hold)hold.painted=true
-    return
-   }
-   if(hold)hold.painted=true
-   if(m.waterDepth(x,y)>.02&&(!hold||!hold.wet)){
-    if(hold)hold.wet=true
-    notify('Water reached the cut · '+m.waterDepth(x,y).toFixed(2)+' m deep')
-   }
-   const op=[uuid(),x,y,z,k]
-   rendered.push(op);submit(op)
- }
  function paintEffects(p){
   if(!flash&&!dust.length)return
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
@@ -553,66 +634,11 @@ const forge=(()=>{
   })
   return count
  }
- function select(index){
-  tool=index;hold=null
-  for(const b of $('materials').children)b.setAttribute('aria-pressed',String(+b.dataset.mat===tool))
-  $('brushSize').hidden=$('brushHint').hidden=false
-  $('applyEdit').firstChild.nodeValue=names[tool]+' '
-  $('dig').firstChild.nodeValue='Lower '
-  $('brushHint').textContent=tool===15?'Drag to match the starting height':'Hold to sculpt · Q cycles brushes'
- }
- function resize(d){
-  size=(size+d+3)%3;hold=null
-  $('radius').textContent=radii[size]+' m radius'
- }
- function begin(dig,key){
-  hold={dig,key,next:performance.now()+360}
-  apply(dig)
- }
- const allowed=()=>s.walk&&s.body===0&&!s.trip
- function close(){
-  enabled=false;hold=null
-  document.body.classList.remove('editing');$('workbench').hidden=true
- }
- function open(){
-  if(!allowed())return
-  if(panel)openPanel('')
-  enabled=true;s.tilt=Math.max(.32,s.tilt)
-  document.body.classList.add('editing');$('workbench').hidden=false;select(tool)
- }
- function key(k){
-  if(!allowed())return false
-  if(k==='KeyG'){enabled?close():open();return true}
-  if(!enabled)return false
-  if(/^Digit[1-4]$/.test(k))select(11+Number(k.slice(-1)))
-  else if(k==='KeyZ')undo()
-  else if(k==='KeyQ')select(12+(tool-11)%4)
-  else if(['BracketLeft','Minus','BracketRight','Equal'].includes(k))resize(k==='BracketLeft'||k==='Minus'?-1:1)
-  else if(k==='KeyR'||k==='KeyX')begin(k==='KeyX',k)
-  else if(k==='Escape')close()
-  else return false
-  return true
- }
- function pointer(e){
-  if(!enabled||e.pointerType!=='mouse')return false
-  if(document.pointerLockElement!==canvas){
-   if(e.button===2){apply(true);return true}
-   const x=e.clientX,y=e.clientY
-   window.addEventListener('pointerup',up=>{
-    if(Math.hypot(up.clientX-x,up.clientY-y)<6)apply(false)
-   },{once:true})
-   return false
-  }
-  if(e.button===0||e.button===2){
-   begin(e.button===2)
-  }
-  return true
- }
  function shovelCursor(p,mode,t){
   const dig=mode==='Dig',level=mode==='Level',phase=s.time*1.8%1
   const col=t.error?'#ff927d':level?'#ffe391':dig?'#ffbe88':'#89f8dc'
-  if(t.wide)groundOutline(p,{hit:[t.x,t.y]},level?15:dig?13:12,10)
-  else if(!t.error){
+  if(t.wide)groundOutline(p,{hit:[t.x,t.y]},col)
+  else if(!t.error&&t.op!==39){
    const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
    const goal=level?t.value/100:t.op===34?t.z+.25:t.op===33||t.op===35?t.value/100:t.z+t.value/100
    const ring=(height,alpha)=>{
@@ -641,47 +667,17 @@ const forge=(()=>{
    ctx.moveTo(-5,k-4*dir);ctx.lineTo(0,k);ctx.lineTo(5,k-4*dir)
   }
   ctx.stroke();ctx.font='bold 12px Inter';ctx.textAlign='center'
-  const label=t.error?'Out of reach':level?'Level · '+(t.value/100).toFixed(2)+' m':t.op===34?t.steps?'Dig step':'Dig passage':mode+' · '+(t.wide?'1.2 m':fieldcraft.goods.spade?'50 cm':'35 cm')
+  const label=mode==='Cavern'?t.error||'Carve ahead · 70 m across':t.error?'Out of reach':level?'Level · '+(t.value/100).toFixed(2)+' m':t.op===34?t.steps?'Dig step':'Dig passage':mode+' · '+(t.wide?'1.2 m':fieldcraft.goods.spade?'50 cm':'35 cm')
   ctx.fillText(label,0,31);ctx.restore()
  }
  function draw(p){
-  $('terraform').hidden=!allowed()
-  if(!allowed()){if(enabled)close();if(s.body===0&&!s.trip)paintEffects(p);else{flash=null;dust=[]}return}
+  if(s.body!==0||s.trip){flash=null;dust=[];return}
   paintEffects(p)
-  if(!enabled){
-   if(!panel&&typeof trail!=='undefined'){
-    const mode=trail.spadeMode
-    if(mode)shovelCursor(p,mode,shovelTarget(mode,fieldcraft.goods.spade))
-    if(trail.tin)waterLab.drawTin(p)
-   }
-   return
-  }
-  if(hold&&performance.now()>=hold.next){hold.next=performance.now()+180;apply(hold.dig)}
-  aim=groundTarget(p)
-  if(aim)groundOutline(p,aim)
-  ctx.save();ctx.fillStyle='#fff';ctx.strokeStyle='#082033a0';ctx.lineWidth=dpr*2;ctx.beginPath()
-  ctx.arc(W/2,H/2,2.6*dpr,0,TAU);ctx.stroke();ctx.fill();ctx.restore()
-  const label=aim?names[tool]+' · '+m.terrainLevel(...aim.hit).toFixed(1)+' m':'Aim at open ground'
-  const status=!memoryOK?'Session only':shared?(pending.length?'Saving…':more?'Syncing…':joined?'Crew saved':'Connecting…'):'Local save'
-  if($('targetInfo').textContent!==label)$('targetInfo').textContent=label
-  if($('saved').textContent!==status)$('saved').textContent=status
+  if(!s.walk||panel||typeof trail==='undefined')return
+  const mode=trail.spadeMode
+  if(mode)shovelCursor(p,mode,shovelTarget(mode,fieldcraft.goods.spade))
+  if(trail.tin)waterLab.drawTin(p)
  }
- for(let i=12;i<=15;i++){
-  const b=document.createElement('button'),n=i-11,name=names[i]
-  b.title=name+' ('+n+')';b.dataset.mat=i
-   const paths=['M3 30Q18 14 33 30 M18 19V4m-7 7 7-7 7 7','M3 24Q18 39 33 24 M18 4v15m-7-7 7 7 7-7','M2 26Q10 12 18 20T34 14 M4 10H30','M2 26H34M8 6v12m-5-5 5 5 5-5m15-7v12m-5-5 5 5 5-5']
-   b.innerHTML='<small>'+n+'</small><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="none" stroke="#8be6ed" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="'+paths[i-12]+'"/></svg>'+name
-  b.onclick=()=>select(i);$('materials').append(b)
- }
- $('smaller').onclick=()=>resize(-1);$('larger').onclick=()=>resize(1);resize(0)
- window.addEventListener('keyup',e=>{if(hold?.key===e.code)hold=null})
- $('terraform').onclick=open;$('dig').onclick=()=>apply(true);$('undoEdit').onclick=undo
- $('applyEdit').onclick=()=>apply(false);$('closeEdit').onclick=close
- window.addEventListener('blur',()=>hold=null)
- window.addEventListener('pointerup',()=>hold=null)
- document.addEventListener('pointerlockchange',()=>hold=null)
- canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
- canvas.addEventListener('wheel',e=>{if(enabled&&e.shiftKey){e.preventDefault();resize(-Math.sign(e.deltaY))}},{passive:false})
  // Map redrawing is explicit. Only revisit tiles touched by the existing
  // journal, never scan planetary terrain every frame.
  function soilTiles(fn){
@@ -696,5 +692,5 @@ const forge=(()=>{
    }
   }
  }
- return {soilTiles,aerial,airPoint,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,cycle(delta){select(12+(tool-8+delta)%4)},stroke:apply,get explosive(){return false},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {mineFace,levelSite,soilTiles,aerial,airPoint,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
 })()

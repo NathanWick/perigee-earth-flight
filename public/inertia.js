@@ -103,7 +103,7 @@ const motionFx=(()=>{
   if(p.mirror||q.trip||q.scoped)return p
   if(!q.walk&&!q.landed){
    buffet(p)
-   if(!steady&&q.body===0&&q.h<72&&!q.launch&&(q.auto||q.homing||q.precision||dot(q.vel,unit(q.pos))<-.05)){
+   if(!steady&&solid(q.body)&&q.h<72&&!q.launch&&(q.auto||q.homing||q.precision||dot(q.vel,unit(q.pos))<-.05)){
     // Slow, uneven thruster corrections damp out before the feet take load.
     const gain=smooth(.16,3.8,q.h)*(1-smooth(19,72,q.h))
     const roll=gain*(.027*Math.sin(3.45*t)+.011*Math.cos(6.2*t))

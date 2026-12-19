@@ -1,10 +1,11 @@
 // Permanent changes use the terrain journal's integer cells. Transient
 // motion bends the same geometry that produced the standing tree.
 namespace grove {
-struct Cut{int x,y;bool used,removed,chipped;float height;};
+U treeStamp=1;
+struct Cut{int x,y;bool used,removed,chipped;float height,cx,cy,radius;};
 Cut table[16384];
 int total=0;
-API(clearGrove) void clear(){if(total){memset(table,0,sizeof table);total=0;}stored=false;++revision;}
+API(clearGrove) void clear(){if(total){memset(table,0,sizeof table);total=0;}stored=false;++treeStamp;}
 Cut& cell(int x,int y){
  U k=seed(x,y)&16383;
  while(table[k].used&&(table[k].x!=x||table[k].y!=y))k=(k+1)&16383;
@@ -13,13 +14,13 @@ Cut& cell(int x,int y){
 API(fell) void remove(int x,int y){
  if(total>8192)return;
  Cut &c=cell(x,y);if(c.used)return;
- c={x,y,true};++total;stored=false;++revision;
+ c={x,y,true};++total;stored=false;++treeStamp;
 }
 API(chipStump) void chipStump(int x,int y){
- auto &c=cell(x,y);if(c.used){c.chipped=true;stored=false;++revision;}
+ auto &c=cell(x,y);if(c.used){c.chipped=true;stored=false;++treeStamp;}
 }
 API(removeStump) void removeStump(int x,int y){
- Cut &c=cell(x,y);if(c.used){c.removed=true;stored=false;++revision;}
+ Cut &c=cell(x,y);if(c.used){c.removed=true;stored=false;++treeStamp;}
 }
 bool gone(float x,float y){return tracks::hit(x,y)||(total&&cell(fl(x),fl(y)).used);}
 constexpr float kerf=1.08f;
@@ -29,7 +30,14 @@ float sine,cosine;
 V rotate(V p){
  if(!severed&&p.z<=pivot.z)return p;
  V r=p-pivot;float t=dot(r,dir);
- return p+restShift+dir*(t*(cosine-1)+r.z*sine)+V{0,0,r.z*(cosine-1)-t*sine};
+ V out=p+restShift+dir*(t*(cosine-1)+r.z*sine)+V{0,0,r.z*(cosine-1)-t*sine};
+ // Flexible shoots compress against the actual drawn slope. Rigid
+ // support along the stem is solved independently of the camera.
+ if(severed&&sine>.35f&&out.z<pivot.z+5){
+  float floor=groundAt(out.x+modelTile.x,out.y+modelTile.y);
+  out.z=mx(out.z,floor+.018f);
+ }
+ return out;
 }
 float falls[12][13];
 API(timberData) float* timberData(){return falls[0];}

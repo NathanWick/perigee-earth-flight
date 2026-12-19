@@ -4,25 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#030712">
-<title>Perigee · Expeditions</title>
-<link rel="icon" href="./favicon.svg">
-<link rel="stylesheet" href="./app.css?v=45">
-<link rel="stylesheet" href="./camp.css?v=70">
+<title>No Man’s Craft</title>
+<link rel="icon" href="./favicon.svg?v=100">
+<link rel="preload" as="image" href="./no-mans-craft.webp">
+<link rel="stylesheet" href="./app.css?v=100">
+<link rel="stylesheet" href="./camp.css?v=90">
 <link rel="stylesheet" href="./fieldguide.css?v=21">
 <link rel="stylesheet" href="./flood.css?v=58">
-<link rel="stylesheet" href="./play.css?v=60">
-<link rel="stylesheet" href="./sanctuary.css?v=34">
-<link rel="stylesheet" href="./gallery.css?v=56"><link rel="stylesheet" href="./navigation.css?v=66">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=74">
+<link rel="stylesheet" href="./play.css?v=100">
+<link rel="stylesheet" href="./sanctuary.css?v=90">
+<link rel="stylesheet" href="./gallery.css?v=56"><link rel="stylesheet" href="./navigation.css?v=95">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=100">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 <link rel="stylesheet" href="./worlds.css?v=74">
 </head>
 <body class="parked walking">
+<div id="geoFilm" hidden role="dialog" aria-modal="true" aria-label="Earth fast travel">
+ <div class="travelTag"><span>NO MAN’S CRAFT &nbsp; / &nbsp; EARTH</span><strong id="geoPhase"></strong><small id="geoTo"></small></div>
+ <div class="travelBar"><i id="geoProgress"></i></div>
+ <div class="travelControls"><button id="geoStop">Cancel</button><button id="geoSkip">Skip flight &nbsp; ›</button></div>
+</div>
 <canvas id="gpu" aria-hidden="true"></canvas>
 <canvas id="space" aria-label="Explore Earth. Click to look around, or drag to steer."></canvas>
 <div id="shade"></div>
 <div id="hud">
-<header><div class="brand"><svg width="44" height="40" viewBox="0 0 44 40" fill="white"><path d="M1 35 21 2 25 9 10 32Z M14 30 27 12 42 35 33 32 26 22 22 28Z"/><path fill="#73e4ff" d="m16 35 10-10 2.8 5Z"/></svg>PERIGEE</div>
+<header><div class="brand"><img src="./no-mans-craft.webp" width="1200" height="533" alt="No Man’s Craft" draggable="false"></div>
 <nav>
 <button id="atlasButton" aria-label="Open travel" title="Travel · Planets (N)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-35 12 12)"/><circle cx="12" cy="12" r="7.2"/><path d="M19 1v5m-2.5-2.5h5"/></svg><span>Travel</span></button>
 <button id="crewButton" aria-label="Online co-op" title="Co-op (O)"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.4"/><path d="M2 20v-2a6.8 6.8 0 0 1 14 0v2M16 4q6 3 0 6m2 3q4 1 4 7"/></svg><span id="crewCount">Co-op</span></button><button hidden id="jumpTo" title="Quick travel to crew (J)" aria-label="Quick travel to crew"><svg viewBox="0 0 24 24"><path d="m3 12 18-9-9 18-2-7Z"/></svg><kbd>J</kbd></button><button id="weather" title="Weather · Dynamic (B)" aria-label="Change weather"><svg viewBox="0 0 24 24"><path d="M5.5 19a4.5 4.5 0 0 1-.2-9 6 6 0 0 1 11.6 1.1A4 4 0 1 1 18 19Z"/><path d="M14 6a3.7 3.7 0 0 1 6 4M17.5 2v1M22 4l-.7.8"/></svg></button><button id="guide" title="Flight controls (C)" aria-label="Flight controls"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.25M10 9h.25M14 9h.25M18 9h.25M6 12h.25M10 12h.25M14 12h.25M18 12h.25M8.5 15h7"/></svg></button>
@@ -34,6 +40,15 @@
 <svg id="aim" viewBox="0 0 108 58" stroke="white" fill="none" stroke-width="1.5"><path d="M10 29h19l5 5m64-5H79l-5 5M44 19a14 14 0 0 1 20 0M44 39a14 14 0 0 0 20 0"/><circle cx="54" cy="29" r="2" fill="white" stroke="none"/></svg>
 <button id="location" title="Open travel"><i></i><span id="planetName">Earth</span><small id="zone">On foot</small></button>
 <div id="terrainStats" hidden><svg viewBox="0 0 26 21"><path d="M1 18L10 4l9 14ZM14 10l4-6 7 14h-6M6 11l4 1 2-3"/></svg><span id="summit"></span></div>
+<section id="miniMap" aria-label="Earth minimap" hidden>
+ <button id="miniOpen" title="Open Earth map · Right-click or hold a spot to fly" aria-label="Open Earth map"><canvas id="miniView" width="360" height="216"></canvas></button>
+ <div id="miniTools">
+  <button id="miniOut" aria-label="Zoom minimap out">−</button>
+  <button id="miniScale" title="Show all of Earth">World</button>
+  <button id="miniIn" aria-label="Zoom minimap in">+</button>
+ </div>
+ <button id="miniFold" title="Hide minimap" aria-label="Hide minimap" aria-expanded="true" aria-controls="miniOpen miniTools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+</section>
 <button id="condition" title="Ship settings (I)" hidden>
  <span id="deckStatus"></span><span class="gauge">Hull<i><b id="hullBar"></b></i><strong id="hullValue"></strong></span>
  <span class="gauge">Armor<i><b id="armorBar"></b></i><strong id="armorValue"></strong></span>
@@ -51,18 +66,10 @@
 <div class="reading"><span id="speed">0</span><span id="speedUnit">m/s</span></div><div class="scale" id="ss"></div></div>
 <div id="pilot"><div id="landingActions"><button hidden id="exit">Board ship <kbd>E</kbd></button><button id="auto"><svg viewBox="0 0 24 24"><path d="m4 7 8 5 8-5M4 13l8 5 8-5"/></svg><span id="autoText">Land on Earth</span><kbd>L</kbd></button>
 <button id="goHome" hidden title="Auto-land at Pinecrest (Y)"><svg viewBox="0 0 24 24"><path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/></svg>Home <kbd>Y</kbd></button>
-<button hidden id="climb">To orbit <kbd>R</kbd></button><button id="fast" hidden><span id="fastText">Fast-forward</span><kbd>T</kbd></button></div><div id="route"></div></div>
+<button hidden id="climb">To orbit <kbd>R</kbd></button><button id="fast" hidden><span id="fastText">Fast-forward</span><kbd>T</kbd></button></div><div id="route"></div><div id="toolHint"></div></div>
 <button id="bondButton" hidden aria-label="Companions and egg collection"><svg viewBox="0 0 24 24"><ellipse cx="5" cy="10" rx="2" ry="2.6"/><ellipse cx="19" cy="10" rx="2" ry="2.6"/><ellipse cx="9.2" cy="5.2" rx="2" ry="2.8"/><ellipse cx="14.8" cy="5.2" rx="2" ry="2.8"/><path d="M4.8 18c0-2.6 4.6-7.1 7.2-7.1s7.2 4.5 7.2 7.1c0 4-4.1 2.2-7.2 2.2S4.8 22 4.8 18Z"/></svg><span id="petCount">Adopt</span><kbd>K</kbd></button>
 <div id="leashPrompt" hidden><span class="keyOnly">Click an animal to adopt it or an egg to collect it</span><span class="padOnly">Aim at an animal or egg and press the bottom face button</span></div>
 <button id="travelButton" title="Earth fast travel (U)"><svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2ZM8 3v15m8-12v15"/></svg>Fast travel <kbd>U</kbd></button>
-<button id="terraform" hidden title="Geoform (G)"><svg viewBox="0 0 24 24"><path d="m1 20 8-14 5 9 3-5 6 10zM5 13l4 1 2-3"/></svg>Geoform <kbd>G</kbd></button>
-<section id="workbench" hidden>
- <div class="toolstatus"><span id="targetInfo">Aim at ground</span><span id="saved"></span></div>
- <div id="materials"></div>
- <div id="brushSize" hidden><button id="smaller" aria-label="Smaller brush">−</button><span id="radius"></span><button id="larger" aria-label="Larger brush">+</button></div>
- <div id="brushHint" hidden></div>
- <div class="editkeys"><button id="applyEdit">Raise <kbd>R</kbd></button><button id="dig">Lower <kbd>X</kbd></button><button id="undoEdit">Undo <kbd>Z</kbd></button><button id="closeEdit">Done <kbd>G</kbd></button></div>
-</section>
 <div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="wingDown" hidden>Down</button><button id="jump">Jump</button></div>
 <div class="hints" id="flightHints"><div><kbd>WASD</kbd>Fly</div><div>Right-drag to steer</div><div>Left-drag to look</div><div><kbd>Q</kbd>Course</div><div><kbd>Space</kbd>Up</div><div><kbd>X</kbd>Down</div><div><kbd>Shift</kbd>Boost</div><div><kbd>V</kbd>View</div></div>
 <section id="landingSpeed" hidden aria-label="Landing speed">
@@ -79,6 +86,46 @@
  <button id="rainFire"><span id="rainChoice"></span><kbd id="rainHotkey">.</kbd></button>
 </aside>
 <div id="padHints" hidden></div>
+<div id="wheelHold" hidden>Quick actions<i><b id="wheelProgress"></b></i></div>
+<div id="padWheel" role="group" aria-label="Quick actions" hidden>
+ <div data-page-id="explore" data-action="up" data-kind="nav" style="left:50.00%;top:11.50%"><svg viewBox="0 0 24 24"><path d="M2 11 22 2l-9 20-2-9zM11 13 22 2"/></svg><span>Travel</span></div>
+ <div data-page-id="explore" data-action="river" data-kind="warp" style="left:69.25%;top:16.66%"><svg viewBox="0 0 24 24"><path d="M5 2c19 4-14 12 2 20M13 2c18 6-10 11 5 20"/></svg><span>Riverbank</span></div>
+ <div data-page-id="explore" data-action="cave" data-kind="warp" style="left:83.34%;top:30.75%"><svg viewBox="0 0 24 24"><path d="M2 20 5 8l6-5 7 3 4 14h-6l-1-8-3-2-3 2-1 8Z"/></svg><span>Cave</span></div>
+ <div data-page-id="explore" data-action="right" data-kind="crew" style="left:88.50%;top:50.00%"><svg viewBox="0 0 24 24"><path d="M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M1 21v-2a7 6 0 0 1 14 0v2m1-18a4 4 0 0 1 0 8m1 3q6 0 6 7"/></svg><span>Co-op</span></div>
+ <div data-page-id="explore" data-action="lava" data-kind="warp" style="left:83.34%;top:69.25%"><svg viewBox="0 0 24 24"><path d="M2 21 9 9h6l7 12ZM6 16l4-2 2 2 3-3 4 3M9 5 7 2m5 3V2m3 3 3-3"/></svg><span>Lava tube</span></div>
+ <div data-page-id="explore" data-action="mountain" data-kind="warp" style="left:69.25%;top:83.34%"><svg viewBox="0 0 24 24"><path d="M2 20 11 3l5 9 2-3 5 11ZM7 11l3 1 2-3 4 4"/></svg><span>Mountain</span></div>
+ <div data-page-id="explore" data-action="down" data-kind="pilot" style="left:50.00%;top:88.50%"><svg viewBox="0 0 24 24"><path d="M9 14v-4q0-6 3-9 3 3 3 9v4l5 4v3l-6-2h-4l-6 2v-3zM10 10h4M12 21v2"/></svg><span id="wheelShip">Ship</span></div>
+ <div data-page-id="explore" data-action="desert" data-kind="warp" style="left:30.75%;top:83.34%"><svg viewBox="0 0 24 24"><path d="M2 22h20M11 22V4a2 2 0 0 1 4 0v10q4 0 4-4V8M11 16q-7 0-7-6V7"/></svg><span>Desert</span></div>
+ <div data-page-id="explore" data-action="coast" data-kind="warp" style="left:16.66%;top:69.25%"><svg viewBox="0 0 24 24"><path d="M3 15q12-2 14-12 8 7 1 12M13 15q1-5 6-6M2 19q3 3 6 0 4 3 8 0 3 3 6 0"/></svg><span>Coast</span></div>
+ <div data-page-id="explore" data-action="left" data-kind="crew" style="left:11.50%;top:50.00%"><svg viewBox="0 0 24 24"><path d="M5 18q7-15 14 0 0 4-7 2-7 2-7-2ZM3 8v3m5-8v3m8-3v3m5 2v3"/></svg><span>Pets</span></div>
+ <div data-page-id="explore" data-action="forest" data-kind="warp" style="left:16.66%;top:30.75%"><svg viewBox="0 0 24 24"><path d="M9 3 3 12h3l-4 6h14l-4-6h3ZM9 18v4m7-16 5 7h-2l3 5h-3m-2 0v4"/></svg><span>Forest</span></div>
+ <div data-page-id="explore" data-action="land" data-kind="warp" style="left:30.75%;top:16.66%"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg><span>Random land</span></div>
+ <div data-page-id="tools" data-action="map" data-kind="nav" style="left:50.00%;top:11.50%" hidden><svg viewBox="0 0 24 24"><path d="M2 5l6-3 8 3 6-3v17l-6 3-8-3-6 3ZM8 2v17M16 5v17"/></svg><span>Map</span></div>
+ <div data-page-id="tools" data-action="atlas" data-kind="nav" style="left:69.25%;top:16.66%" hidden><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM5 10C-9 23 23 12 22 7q0-2-4-1"/></svg><span>Planets</span></div>
+ <div data-page-id="tools" data-action="cavern" data-kind="warp" style="left:83.34%;top:30.75%" hidden><svg viewBox="0 0 24 24"><path d="M2 21 4 7l8-4 7 4 3 14h-5l-1-8-3 2-2-5-4 11Z"/></svg><span>Great cave</span></div>
+ <div data-page-id="tools" data-action="view" data-kind="view" style="left:88.50%;top:50.00%" hidden><svg viewBox="0 0 24 24"><path d="M2 6h6l2-3h4l2 3h6v14H2ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Camera</span></div>
+ <div data-page-id="tools" data-action="sound" data-kind="view" style="left:83.34%;top:69.25%" hidden><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14"/></svg><span>Sound</span></div>
+ <div data-page-id="tools" data-action="fps" data-kind="view" style="left:69.25%;top:83.34%" hidden><svg viewBox="0 0 24 24"><path d="M3 21V3M3 21h18M6 15l4-5 4 3 7-9"/></svg><span>Inspect</span></div>
+ <div data-page-id="tools" data-action="guide" data-kind="crew" style="left:50.00%;top:88.50%" hidden><svg viewBox="0 0 24 24"><path d="M2 4q6-2 10 1 4-3 10-1v15q-6-2-10 1-4-3-10-1ZM12 5v15"/></svg><span>Field guide</span></div>
+ <div data-page-id="tools" data-action="zoo" data-kind="crew" style="left:30.75%;top:83.34%" hidden><svg viewBox="0 0 24 24"><path d="M2 19 7 4l5 4 5-4 5 15ZM10 13h.2m4 0h.2M11 16h2"/></svg><span>Zoo map</span></div>
+ <div data-page-id="tools" data-action="animals" data-kind="crew" style="left:16.66%;top:69.25%" hidden><svg viewBox="0 0 24 24"><path d="M4 17q8-15 16 0 0 5-8 2-8 3-8-2ZM3 8l1 3m4-8v4m8-4v4m5 1-1 3"/></svg><span>Animals</span></div>
+ <div data-page-id="tools" data-action="weather" data-kind="world" style="left:11.50%;top:50.00%" hidden><svg viewBox="0 0 24 24"><path d="M6 15a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1 0 8ZM7 18l-1 3m6-3-1 3m6-3-1 3"/></svg><span>Weather</span></div>
+ <div data-page-id="tools" data-action="water" data-kind="world" style="left:16.66%;top:30.75%" hidden><svg viewBox="0 0 24 24"><path d="M12 2Q-4 22 12 22T12 2ZM9 15q0 3 3 3"/></svg><span>Earthworks</span></div>
+ <div data-page-id="tools" data-action="lab" data-kind="world" style="left:30.75%;top:16.66%" hidden><svg viewBox="0 0 24 24"><path d="M8 2h8m-6 0v7L3 21h18L14 9V2M7 15h10"/></svg><span>Dev lab</span></div>
+ <div data-page-id="flight" data-action="orbit" data-kind="pilot" style="left:50.00%;top:11.50%" hidden><svg viewBox="0 0 24 24"><path d="M5 16Q6 4 21 3q-1 15-13 16ZM3 21l2-2M13 9l2 2"/></svg><span>Launch</span></div>
+ <div data-page-id="flight" data-action="coast" data-kind="pilot" style="left:69.25%;top:16.66%" hidden><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM5 10C-9 23 23 12 22 7q0-2-4-1"/></svg><span>Orbit</span></div>
+ <div data-page-id="flight" data-action="course" data-kind="pilot" style="left:83.34%;top:30.75%" hidden><svg viewBox="0 0 24 24"><path d="M12 2l9 19-9-5-9 5ZM12 2v13"/></svg><span>Course</span></div>
+ <div data-page-id="flight" data-action="hover" data-kind="pilot" style="left:88.50%;top:50.00%" hidden><svg viewBox="0 0 24 24"><path d="M4 11h16M9 3l3 3 3-3m-6 17 3-3 3 3"/></svg><span>Hover</span></div>
+ <div data-page-id="flight" data-action="rate" data-kind="pilot" style="left:83.34%;top:69.25%" hidden><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0ZM12 14l4-6"/></svg><span>Land speed</span></div>
+ <div data-page-id="flight" data-action="fast" data-kind="pilot" style="left:69.25%;top:83.34%" hidden><svg viewBox="0 0 24 24"><path d="M5 5l7 6 7-6M5 13l7 6 7-6"/></svg><span>Fast land</span></div>
+ <div data-page-id="flight" data-action="base" data-kind="nav" style="left:50.00%;top:88.50%" hidden><svg viewBox="0 0 24 24"><path d="M2 11 12 2l10 9M5 9v12h14V9m-9 12v-7h4v7"/></svg><span>Go home</span></div>
+ <div data-page-id="flight" data-action="fall" data-kind="pilot" style="left:30.75%;top:83.34%" hidden><svg viewBox="0 0 24 24"><path d="M12 2v15m-6-6 6 6 6-6M4 21h16"/></svg><span>Free fall</span></div>
+ <div data-page-id="flight" data-action="center" data-kind="view" style="left:16.66%;top:69.25%" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v6m0 10v6M1 12h6m10 0h6"/></svg><span>Recenter</span></div>
+ <div data-page-id="flight" data-action="hangar" data-kind="pilot" style="left:11.50%;top:50.00%" hidden><svg viewBox="0 0 24 24"><path d="M14 3a6 6 0 0 0-7 8L2 17l5 5 6-6a6 6 0 0 0 8-7l-5 3-4-4Z"/></svg><span>Ship setup</span></div>
+ <div data-page-id="flight" data-action="levelFly" data-kind="pilot" style="left:16.66%;top:30.75%" hidden><svg viewBox="0 0 24 24"><path d="M2 12h7l3 3 3-3h7M5 6h14M7 20h10"/></svg><span>Level flight</span></div>
+ <div data-page-id="flight" data-action="repair" data-kind="pilot" style="left:30.75%;top:16.66%" hidden><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></svg><span>Repair</span></div>
+ <div class="hub"><small id="wheelType"></small><strong id="wheelHelp"></strong><span id="wheelTip"></span><small id="wheelNext"></small><small id="wheelCancel"></small></div>
+</div>
 <div id="footHints" class="hints"><div id="lookHint">Click to look</div><div><kbd>WASD</kbd>Move</div><div><kbd>Shift</kbd>Run</div><div><kbd>Space</kbd><span id="jumpTip">Jump</span></div><div><kbd>0</kbd><span id="flightTip">Fly</span></div><div><kbd>L</kbd> + click Adopt</div><div><kbd>Q</kbd>Field guide</div></div>
 <div id="touch"><button id="boost">Boost</button><button id="descend">Down</button><button id="ascend">Up</button></div>
 </div>
@@ -129,10 +176,13 @@
  <p>Press Z to undo the last impact. At zero hull, rescue brings your ship home.</p>
 </div>
 <div id="chartPanel" hidden>
-<div id="geoTools"><button id="geoZoomOut" aria-label="Zoom map out">−</button><button id="geoHome">Gilbert</button><button id="geoWater" aria-pressed="true">Water ✓</button><button id="geoHere">Locate me</button><button id="geoZoomIn" aria-label="Zoom map in">+</button></div>
-<canvas width="800" height="632" id="cityMap" aria-label="Earth river map, drag to explore"></canvas>
-<div id="geoLoc"></div>
-<div id="geoStops"></div><button id="geoGo" data-icon="pin">Visit selected point</button>
+<div id="geoPosition"><canvas id="geoInset" width="240" height="144" aria-hidden="true"></canvas><div><strong id="geoYou"></strong><span id="geoRange"></span></div></div>
+<div id="geoTools"><button id="geoZoomOut" aria-label="Zoom map out">−</button><button id="geoWorld">World</button><button id="geoHome">Gilbert</button><button id="geoWater" aria-pressed="true">Water ✓</button><button id="geoHere">Locate me</button><button id="geoZoomIn" aria-label="Zoom map in">+</button></div>
+<div id="geoPlane"><canvas width="800" height="632" id="cityMap" aria-label="Earth river map, drag to explore"></canvas><i id="mapCursor"></i></div>
+<div id="padAtlasHint"></div>
+<div id="pinActions"><div id="geoLoc"></div>
+<button id="geoGo" data-icon="pin" hidden>Visit selected point</button></div>
+<h3 class="namedStops">Named destinations</h3><div id="geoStops"></div>
 <details><summary>Scale &amp; sources</summary><p>Approximate relief and waterways. Natural Earth 1:10m river network, Census TIGER/Line 2024 Maricopa river and selected road centerlines, Mapzen Terrain Tiles via AWS. Roads use estimated widths. Light blue lines show waterways. Three upland lakes and smaller tributaries follow the terrain model and are approximate game features. Water is permanent in game. The Gilbert reserve keeps its original fantasy terrain.</p></details></div>
 <div id="atlas" hidden>
 <p>Choose a destination below or pick a star in the sky.</p>
@@ -153,7 +203,15 @@
  <div class="zooFooter"><button id="zooBack">Back</button><button id="zooManage">Companions <kbd>K</kbd></button></div>
 </div>
 <div id="reserves" hidden>
-<p>Travel instantly on foot with your ship nearby.</p>
+<section id="scout" aria-label="Explore Earth">
+ <button data-explore="land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg>Random land</button>
+ <span id="scoutStatus" role="status">Worldwide shuffle · Each button finds a new place.</span>
+ <div>
+  <button data-explore="river">Riverbank</button><button data-explore="cave">Cave</button><button data-explore="cavern">Great cavern</button><button data-explore="lava">Lava tube</button>
+  <button data-explore="forest">Forest</button><button data-explore="mountain">Mountain</button><button data-explore="desert">Desert</button><button data-explore="coast">Coast</button>
+ </div>
+</section>
+<h3 class="namedStops">Named destinations</h3>
 <div id="zooFeature">
  <button id="goZoo"><small>PINECREST &nbsp; / &nbsp; 56 HOUSES</small><strong>Pinecrest Zoo</strong><span>Visit the alligator habitat</span></button>
  <button id="mapZoo">Zoo directory</button>
@@ -170,7 +228,7 @@
 </div></aside>
 <div id="load">
  <div class="startCard">
- <div class="topLine">PERIGEE <span>EARTH FLIGHT</span></div>
+ <img src="./no-mans-craft.webp" width="1200" height="533" alt="No Man’s Craft" draggable="false">
  <h2 id="phase" role="status">Preparing Earth</h2>
  <progress id="progress" aria-label="Preparation progress" value="1" max="100"></progress>
  <p id="stepInfo">Loading the surface engine</p>
@@ -179,7 +237,7 @@
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
 <dialog id="menu">
-<header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
+<header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><img src="./no-mans-craft.webp" width="1200" height="533" alt="No Man’s Craft" draggable="false"><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
 <div id="quickOptions">
  <button id="padTravel"><strong>Travel</strong><small>Earth · Map · Planets</small><kbd>U</kbd></button>
@@ -200,9 +258,161 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="100">
+   <h3>No Man’s Craft</h3>
+   <p>New name, same worlds. Your builds and saved games are right where you left them.</p>
+   <p>Grab a placed piece with △, Y or Lift. It stays where you touched it until you move. Build in first person with a steady view, or switch to third person to see the whole piece.</p>
+  </article>
+  <article data-release="99">
+   <h3>Steadier steps</h3>
+   <p>Walk at a gentler pace. Carrying wood or using Bind slows you down on foot and in flight. Use Adjust for smaller movements.</p>
+   <p>Step onto a low log, jump a small obstacle or lift above a wall in flight. A normal jump stays below a cabin wall. The first-person torch sits higher beside your view.</p>
+  </article>
+  <article data-release="98">
+   <h3>Steady ground</h3>
+   <p>Walk across snowy slopes and distant forests without strips of ground folding up or dropping away. Ore deposits and collectible eggs keep their shape far from home.</p>
+  </article>
+  <article data-release="97">
+   <h3>Fit both ends</h3>
+   <p>Carry a log into a gap between posts. Look for two gold checks, then press R2 or RT to fit both ends. Pull away to release. The camera shows your character while you move the piece.</p>
+   <p>Tree trunks, axe cuts and fallen timber keep their shape far from home. Dams stay visible as you back away. Fill raises a dry riverbed without bringing back the current.</p>
+   <p>Fast travel lifts you in three bursts, pausing at 20 feet, 200 feet and the overhead view. Watch the same stops in reverse as you arrive.</p>
+  </article>
+  <article data-release="96">
+   <h3>Doors, logs and larger builds</h3>
+   <p>Doors and walls stay visible on larger sites. Round beams keep their shape across detail settings. Camera turns favor nearby construction, including pieces you added last.</p>
+   <p>Moving wood updates its own shadow without rebuilding the surrounding terrain. Trees, rocks and bushes respond to the Arc beam with separate scenery updates.</p>
+  </article>
+  <article data-release="95">
+   <h3>Room to build</h3>
+   <p>Lift a wall and the camera eases back to show both ends. Logs have round bark and cut rings. While flying with timber, hold × or ○ (A or B) to rise or descend. Tap to join or cancel. The axe always chops at full strength.</p>
+   <p>Hold the Arc beam and sweep across trees, bushes, loose rocks or timber. Undo brings the last object back. A tap on a gold joint still detaches it.</p>
+   <p>Open a floating map with the touchpad or View. Hold L1 + R1 and follow the blue rim to explore a random destination. Enjoy the slower climb or skip straight to arrival.</p>
+   <p>Walk into caves from the surface. A rock ceiling stops personal flight. Underground views reuse the surrounding rock as you turn and bring the outside back into view at openings.</p>
+  </article>
+  <article data-release="94">
+   <h3>In your hands</h3>
+   <p>Lift timber with △ or Y. Turn with the right stick, or hold L1 or LB and move that stick to turn and tilt in place. Release to carry on. Choose One piece before Copy to take just one board from a wall.</p>
+   <p>Aim between posts. Near matches fit the gap. Long beams leave ends to trim. For short ones, aim toward the post you want to attach to.</p>
+   <p>Slot 9 equips the Arc beam. Hold R2, RT or click to sweep through objects. Tap gold joints to detach. Use Undo to bring a piece back.</p>
+   <p>Double-tap the big Earth map or press R3 to fly. Right-click or hold a point on the minimap for the same trip. Enjoy the slower climb through Earth Studio.</p>
+   <p>Inspect ground with F3. Mine exposed veins and dig for samples. Watch for heavy landing rain and tornadoes strong enough to lift loose timber and topple trees.</p>
+  </article>
+  <article data-release="93">
+   <h3>River bends and great caverns</h3>
+   <p>Hold L1 + R1 or LB + RB for a second on foot or aboard ship. Tap □ or X to switch wheels. Blue destinations find new places on Earth. Gold shortcuts control the ship.</p>
+   <p>Press the touchpad or View for the full map. Pan with a stick, zoom with the triggers, then select twice to fly. Riverbank now searches for bends, junctions and split channels.</p>
+   <p>Explore new entrances and enormous chambers. Equip the torch in slot 8, then tap again or press LT for the sling. Fire with RT. Cycle the shovel in slot 7 to Cavern to hollow out deep rock.</p>
+   <p>Higher rolling hills give mountain ranges more depth. Landing jets kick up dust that follows the terrain and respects the ship silhouette.</p>
+  </article>
+  <article data-release="92">
+   <h3>Grab, fit and explore</h3>
+   <p>Press △ or Y to grab wood where you aim. Drag it by that point. Edges catch gently and release as you pull away. With Auto on, aim a beam between upright posts. When both ends light up, press R2 or RT to fit it.</p>
+   <p>Tap the Earth map and choose Fly to pin. Hold both bumpers for a second to find a riverbank, cave or other destination. Each river trip picks the next kind of bank.</p>
+   <p>Dam fronts reuse terrain detail. Short interruptions fade after reopening while lasting changes continue downstream.</p>
+  </article>
+  <article data-release="91">
+   <h3>Where on Earth?</h3>
+   <p>Press U and pick a feature to explore a new region. Each search skips the area around Gilbert and your recent discoveries.</p>
+   <p>Find the mint arrow on the minimap. Switch between <b>World</b> and <b>Nearby</b>, use − and + to zoom, or tap the map for coordinates and distance from Gilbert.</p>
+  </article>
+  <article data-release="90">
+   <h3>Timber town &amp; Earth explorer</h3>
+   <p>Open Travel with U. Pick <b>Random land</b> or search for a riverbank, cave, lava tube, forest, mountain, desert or coast. Arrive on foot with your ship nearby.</p>
+   <p>Explore the new inn, cabins and the timber bridges at Pinecrest Zoo. Take a board or beam with the axe and use it in your next build.</p>
+   <p>Walk onto logs, land on roofs and use slot 8 to mount torches on top or along the sides of wood.</p>
+   <p>Press <b>L3</b> while moving wood to stand it up or lay it down. Keep aiming to slide it into place.</p>
+  </article>
+  <article data-release="89">
+   <h3>Woodshop</h3>
+   <p>Slide a post into a corner. Look for both contact marks. If the ceiling is low, choose <b>Trim</b> to fit a new pillar, then Place.</p>
+   <p>Aim the axe at a stripped log or a separate board. Open <b>Woodshop</b> with G or L3. Try a rip saw, hand plane or lathe. Choose your size, check the preview and tap Make. Match wood colours in the backpack.</p>
+   <p>On joined wood, choose <b>One piece</b> to cut only the outlined piece. Press / or LT to switch back to Group. Look for the gold bands before you swing.</p>
+  </article>
+  <article data-release="88">
+   <h3>Rafts and running water</h3>
+   <p>Bind two or three logs side by side on land. Lift the bundle and set it on deep water. Step on to ride the current. Walk off to swim.</p>
+   <p><b>Side</b> and <b>Corner</b> now start on the side you aim at. Flip switches sides. Released wood falls, rolls and tips. Support a heavy overhang with posts or level the site.</p>
+   <p>Fly away from a dam and return to check the level. Watch the exposed riverbed move downstream as the pool fills, then follow the water returning after it spills.</p>
+  </article>
+  <article data-release="87">
+   <h3>Pull two walls together</h3>
+   <p>Open <b>Bind</b> and choose <b>Point to point</b>. Tap the spot that stays put (A), then the spot that moves (B). Check the mint preview and tap <b>Join</b>. Switch <b>Snap ends</b> to <b>Exact</b> for a precise spot on a face.</p>
+   <p>Fly low over mountains or walk around your ship on Mars. Look for nests in the forest canopy and street signs at Gilbert intersections.</p>
+  </article>
+  <article data-release="86">
+   <h3>From mountain streams to the stars</h3>
+   <p>Look for branching streams fed by upland rain and snowmelt. Follow them downstream to the old river network.</p>
+   <p>Ships cruise a little faster. Hold boost for a quicker approach. Look for changing starlight and the sunlit side of your next planet earlier in the trip.</p>
+  </article>
+  <article data-release="85">
+   <h3>From one log to a cabin</h3>
+   <p>Copy any log in a wall and choose <b>Stack on top</b>. Choose <b>Side by side</b> to widen a roof. Copy an L and choose <b>Join both</b> to close the square at the same height.</p>
+   <p>Aim the axe at a wall. Choose <b>Roof</b> to cover a small room, or <b>Doorway</b> to cut just that wall. Check the highlighted wood before you confirm. Bind reaches 14 m in flight.</p>
+  </article>
+  <article data-release="84">
+   <h3>Soft landings across the Atlas</h3>
+   <p>Release thrust on approach and let the landing jets slow your ship. Watch the legs extend and kick up rust-red dust on Mars, silver grit on Luna or frost on a glacial world.</p>
+   <p>Press E or Triangle beside your ship to vault onto the wing and board. Press again when parked to jump down. Double jump to fly on any solid world.</p>
+  </article>
+  <article data-release="83">
+   <h3>Build a square</h3>
+   <p>Copy a straight wall or a joined corner, choose Square and check the outline before building. Dev lab has unlimited materials for solo worlds.</p>
+   <p>Lift wood and choose Lock height (G or D-pad down) to slide without climbing. Aim a corner at its opposite and Join both. Use Upright or Stand on end, then Adjust to rotate around X, Y or Z.</p>
+  </article>
+  <article data-release="82">
+   <h3>Take it apart</h3>
+   <p>Select the Arc beam and tap a gold joint to separate the pieces. Or aim at the joint and use RT. Undo puts it back.</p>
+   <p>Clear bushes with the axe for kindling. A crafted pickaxe breaks small surface rocks for stone.</p>
+  </article>
+  <article data-release="81">
+   <h3>Copy your work</h3>
+   <p>Aim the axe at a joined wall and press C or D-pad up. The Copy button shows the log cost. Tap ×1 or press LT to queue up to four copies. Place each one where you like. Cancel keeps all unused logs.</p>
+   <p>Pin with Adjust and choose a turning axis for 45° steps. Join touching faces at any angle. Cut through bound logs to trim the edge in one stroke.</p>
+   <h3>River country</h3>
+   <p>Mixed woodlands stay visible during descent. Falling trees rest on their branches and settle as you trim them.</p>
+   <p>Follow the water north from the canyon. Tributaries cut through ridges, braids wrap around islands and twisting bends widen into the floodplain.</p>
+  </article>
+  <article data-release="80">
+   <h3>Through the woods</h3>
+   <p>Follow the edge of Pinecrest to find dense stands, clearings, ferns, berry thickets and rocky slopes. New trees use the same axe, collision and save systems as the original grove.</p>
+   <p>The ground has a finer weave and richer colours. In winter, look for snow caps on the bushes and stones.</p>
+  </article>
+  <article data-release="79">
+   <h3>Cabins and quick actions</h3>
+   <p>Stack aligns a tilted wall to its support. Aim along a beam to slide it, then Join to keep it together. Loose logs can roll downhill. Use posts under long overhangs.</p>
+   <p>Slot 9 removes one highlighted piece or wild animal. Use Backspace or Square / X to undo. Build campfires from the backpack.</p>
+   <p>Triangle / Y lifts the wood you aim at or boards a nearby ship in view. Exit for a short hop off the wing.</p>
+   <p>Hold <b>L1 + R1</b> or <b>LB + RB</b> for one second on foot. Point toward Travel, Ship, Companions or Co-op, then release. Tap one bumper to change tools.</p>
+   <p>Use the shovel in slot 7 to dig, fill or level soil. Your previous terrain changes stay in the world.</p>
+  </article>
+  <article data-release="78">
+   <h3>Soft landings and easier building</h3>
+   <p>Longer landing legs reach down to the ground. The ship slows over the last 2.6 seconds, kicks up dust and stays put as you look around.</p>
+   <p>Follow the gold mark to chop. Slide along a beam to position your next piece. Tap <b>90°</b> while snapped to make a corner.</p>
+   <p>On foot, <b>Y / △</b> lifts wood with any tool. D-pad right builds and left binds. Follow the button hints to rotate, adjust and join.</p>
+  </article>
+  <article data-release="77">
+   <h3>Bind two pieces</h3>
+   <p>Pick <b>Bind</b> on the belt or press <b>Shift+B</b>. Tap two touching pieces, then tap <b>Join</b>. Drag to look around. Back undoes a choice and Done returns to the axe.</p>
+   <p>After a cut, the halves settle a little apart so you can see which one to lift. They stay close enough to bind again.</p>
+  </article>
+  <article data-release="76">
+   <h3>Snap together</h3>
+   <p>With the axe out, tap <b>Build</b> to use a log. Drag to aim the glowing preview. Gold shows a snap. Choose <b>Join</b> to bind the pieces or <b>Place</b> to keep them separate.</p>
+   <p>Use <b>Snap</b> for stacks, longer beams, side-by-side rows or corners. Pick <b>Adjust</b> to fine-tune a piece in place.</p>
+   <p>Boost in third-person flight to stretch out into the wind. Look down in first person to see your suit and boots.</p>
+  </article>
+  <article data-release="75">
+   <h3>Timber joinery</h3>
+   <p>Equip the axe. Press <b>B</b> on one log, then <b>B</b> on touching timber to bind them. Click to cut through all the gold marks. <b>Backspace</b> detaches a piece.</p>
+   <p><b>F</b> lifts a build. Let it follow the ground or pin with <b>R</b>. Arrows move, brackets turn, comma and period tilt, semicolon and apostrophe roll. Page Up/Down changes height. Shift gives finer steps. Click to place or Backspace to cancel a group move.</p>
+   <p>On a controller, hold L3 and use Y / △ to bind, X / □ to detach and A / × to open. Pin with R3, then hold L3 and use the bumpers to roll or D-pad up/down to lift.</p>
+   <p>Press <b>B</b> while carrying a log to saw a plank. <b>Z</b> opens the workbench for pillars, fences, doors, gates and wooden tracks. Aim at a door or gate with the axe and press <b>Enter</b> to swing it.</p>
+  </article>
   <article data-release="74">
    <h3>Timber &amp; earthworks</h3>
-   <p>Town and zoo timbers can be cut or lifted. Block building is gone. <b>G</b> opens geoforming.</p>
+   <p>Town and zoo timbers can be cut or lifted. Use the shovel to reshape soil.</p>
    <p>Carry a log and press <b>R</b> to pin it. Arrows move, <b>[ ]</b> turn, <b>, .</b> tilt. Hold Shift for 1 cm or 1°.</p>
    <p><b>7</b> cycles Dig, Fill and Level with an animated preview. <b>3</b> equips the water tin. Use it to fill or pour.</p>
   </article>
@@ -268,7 +478,6 @@
  <div class="sectionTitle"><button data-page="">‹ Back</button><span id="gearLabel"></span></div>
  <div class="optionGrid">
  <button data-icon="pack" data-foot data-act="packOpen">Backpack<kbd>Z</kbd></button>
- <button data-icon="box" data-foot data-act="terraform">Geoform<kbd>G</kbd></button>
  <button data-icon="paw" data-foot data-act="bondButton">Companions<kbd>K</kbd></button>
  <button data-icon="wing" data-foot data-key="Digit0"><span id="wingMenu">Personal flight</span><kbd>0</kbd></button>
  <button data-icon="book" data-foot data-key="KeyQ">Field guide<kbd>Q</kbd></button>
@@ -292,7 +501,7 @@
  <div class="optionGrid"><button id="rainGo">Enable &amp; drop water</button><button id="rainSwitch">Enable water mode</button><button id="rainReset">Clear water</button></div>
  <p>Press <b>.</b> or D-pad up to drop again. While enabled, this replaces the up shortcut for travel or orbit. Water keeps flowing beyond the map. Walk or fly along its path to follow it. To drain a pool, dig through the rim toward lower ground. Hover low or wade to reach the bank. Temporary water clears when disabled or on leaving the world. If the simulation area fills, use Clear water to start again.</p>
  <div data-foot><h3>Earthworks</h3><div class="waterChoices"><button data-shovel="Dig">Dig</button><button data-shovel="Fill">Fill</button><button data-shovel="Level">Level</button></div>
- <p>Press 7 to switch shovel modes. Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet. G opens the larger brushes.</p></div>
+ <p>Press 7 to switch shovel modes. Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet.</p></div>
 </div>
 <div id="labPage" class="menuPage gallery" hidden>
  <div class="galleryBar"><button data-page="">‹ Back</button><button id="runTrial">Herd test</button><button id="endTrial">Reset</button></div>
@@ -351,14 +560,19 @@
 <details open><summary data-icon="pad">Controller</summary>
 <p id="padGuide">Move with the left stick and look with the right. Click L3 to toggle running or ship boost. Hold RB during ship boost for extra speed.
 
-Start opens the menu. View opens Travel. Use the D-pad to navigate, A to select and B to go back. Scroll with the right stick.
+Start opens the menu. Touchpad or View opens the full Earth map. Use the D-pad to navigate, A to select and B to go back. Scroll with the right stick.
 
-On foot, use LB / RB to change tools, RT to use, X for inventory and Y for your ship. Tap A twice to fly or land. Hold A to rise or B to descend. At rest LT changes shovel mode.
+On foot, tap LB / RB to change tools, RT to use, X for inventory and Y to lift wood with any tool. On foot or aboard ship, hold LB + RB for one second. Tap X for the next wheel. Blue destinations teleport you, purple opens navigation, gold controls the ship and pink opens social or wildlife actions. Point with either stick or the D-pad, then release to choose. Up opens Travel, down boards or recalls the ship, left opens Companions and right opens Co-op. B cancels.
+
+Press D-pad right to build or left to bind. With the axe aimed at a wall, press down for Doorway or Roof. X switches when both fit. Use left or right to shift an opening, A to confirm or B to cancel. Use RT to select two touching pieces and A to join. In Bind, press down for Point to point. Pick the fixed spot first, then the moving spot. Up toggles end snapping. X goes back. While carrying, press L3 to stand wood up or level it and keep aiming. X turns 90°, RB changes snap, LT changes shape, A joins and Y or RT places. B cancels. Use the D-pad to nudge or R3 to adjust. While adjusting, LT changes axis, left and right nudge and RB switches between fine and coarse steps.
+
+ Tap A twice to fly or land. Hold A to rise or B to descend. At rest LT changes shovel mode.
 
 In the ship, RT rises and LT descends. Push forward and click R3 to lock course and look around. Click R3 again to release. X lands. D-pad up goes to orbit, down flies home, right adjusts landing speed. Use A to fire at giants while airborne.</p></details>
 <details><summary data-icon="keys">Keyboard &amp; mouse</summary>
-<section><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Geoform<kbd>G</kbd></div></section>
+<section><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Shovel<kbd>7</kbd></div></section>
 <section><div>Planets / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
+<div>Bind<kbd>Shift+B</kbd></div><div>Point to point in Bind<kbd>G</kbd></div><div>Snap ends / exact<kbd>V</kbd></div><div>Confirm bind<kbd>Enter</kbd></div>
 <div>Run / boost<kbd>Shift</kbd></div><div>Sprint / extra boost<kbd>Shift ×2, hold</kbd></div>
 <div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Zoom anywhere<kbd>Wheel / + −</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Weather · Rain, haboob, tornado, hail <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div>
@@ -371,7 +585,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 </div></dialog>
 <dialog id="skyPanel">
 <form id="skySettings">
-<div class="topLine">PERIGEE <span>OBSERVATORY</span><button type="button" aria-label="Close sky settings" id="cancelSky">×</button></div>
+<div class="topLine">NO MAN’S CRAFT <span>OBSERVATORY</span><button type="button" aria-label="Close sky settings" id="cancelSky">×</button></div>
 <h2>Sky &amp; time</h2><p id="skyObserver"></p>
 <label>Date and time · UTC<input id="utcInput" type="datetime-local" required min="1900-01-01T00:00" max="2100-12-31T23:59"></label>
 <label>Sky clock<select id="clockSpeed"><option value="0">Hold this time</option><option value="1">1× · Real time</option><option value="60">60× · One minute per second</option><option value="600">600× · Ten minutes per second</option><option value="3600">3,600× · One hour per second</option></select></label>
@@ -381,32 +595,36 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <small>Astronomy Engine · XHIP stars and d3-celestial figures</small>
 </form></dialog>
 <template id="gameFiles">
-<script src="./chart.js?v=74"></script>
-<script src="./boot.js?v=74"></script>
+<script src="./junctions.js?v=87"></script>
+<script src="./chart.js?v=97"></script>
+<script src="./boot.js?v=100"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=74"></script>
-<script src="./physics.js?v=74"></script>
-<script src="./universe.js?v=74"></script>
-<script src="./scene.js?v=74"></script>
+<script src="./physics.js?v=94"></script>
+<script src="./universe.js?v=99"></script>
+<script src="./scene.js?v=93"></script>
 <script src="./wild.js?v=74"></script>
-<script src="./alpine.js?v=74"></script>
-<script src="./ecology.js?v=74"></script>
-<script src="./flight.js?v=74"></script>
+<script src="./alpine.js?v=100"></script>
+<script src="./ecology.js?v=87"></script>
+<script src="./flight.js?v=100"></script>
 <script src="./lives.js?v=74"></script>
-<script src="./tracking.js?v=74"></script>
-<script src="./expedition.js?v=74"></script>
-<script src="./forge.js?v=74"></script>
-<script src="./ship.js?v=74"></script>
-<script src="./reserves.js?v=74"></script>
-<script src="./trials.js?v=74"></script>
-<script src="./herd.js?v=74"></script>
+<script src="./tracking.js?v=79"></script>
+<script src="./expedition.js?v=99"></script>
+<script src="./forge.js?v=99"></script>
+<script src="./ship.js?v=78"></script>
+<script src="./reserves.js?v=95"></script>
+<script src="./trials.js?v=83"></script>
+<script src="./herd.js?v=99"></script>
 <script src="./sanctuary.js?v=74"></script>
-<script src="./companions.js?v=74"></script>
+<script src="./companions.js?v=94"></script>
 <script src="./session.js?v=74"></script><script src="./coop.js?v=74"></script>
-<script src="./rafts.js?v=74"></script>
-<script src="./camp.js?v=74"></script>
-<script src="./controller.js?v=74"></script>
-<script src="./admin.js?v=74"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=74"></script><script src="./trail.js?v=74"></script><script src="./giants.js?v=74"></script><script src="./pacing.js?v=74"></script><script src="./spawn.js?v=74"></script><script src="./profiler.js?v=74"></script><script src="./inertia.js?v=74"></script><script src="./play.js?v=74"></script><script src="./flood.js?v=74"></script><script src="./earth-studio.js?v=74"></script><script src="./worlds.js?v=74"></script>
+<script src="./rafts.js?v=94"></script>
+<script src="./joinery.js?v=97"></script>
+<script src="./timber-physics.js?v=100"></script>
+<script src="./builder.js?v=95"></script>
+<script src="./camp.js?v=100"></script>
+<script src="./controller.js?v=95"></script>
+<script src="./admin.js?v=100"></script><script src="./sky-map.js"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=86"></script><script src="./trail.js?v=100"></script><script src="./giants.js?v=93"></script><script src="./pacing.js?v=94"></script><script src="./spawn.js?v=79"></script><script src="./profiler.js?v=74"></script><script src="./inertia.js?v=84"></script><script src="./play.js?v=100"></script><script src="./flood.js?v=79"></script><script src="./earth-studio.js?v=100"></script><script src="./worlds.js?v=84"></script>
 </template>
-<script src="./world-vault.js?v=74" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>
+<script src="./world-vault.js?v=100" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>

@@ -1,6 +1,6 @@
 // Personal expedition progress is independent of the shared building journal.
 const trail=(()=>{
- const store='perigee.rangers.1',gear=['Axe','Sword','Water tin','Torch','Longshot','Pickaxe','Shovel','Place torch','Campfire','Flight pack'],parts=['Helm','Vest','Boots']
+ const store='perigee.rangers.1',gear=['Axe','Sword','Water tin','Torch','Longshot','Pickaxe','Shovel','Place torch','Arc beam','Flight pack','Binding tool'],parts=['Helm','Vest','Boots']
  const rangers=['Mira','Rowan','Ivo']
  // Coordinates of the original residents on Pinecrest Green. All three
  // exist whether or not a quest has been read. IDs stay stable across saves.
@@ -50,7 +50,7 @@ const trail=(()=>{
  'M5 27 20 10M9 5Q20 4 27 20L18 12Z',
  'M7 26 20 13M19 14 16 9 25 4 29 8 24 16Z',
  'M15 27h3V15h-3ZM12 13Q8 10 16 2Q26 13 20 13ZM6 25h6m-3-3v6',
- 'M4 26 27 21M27 26 5 21M13 19Q7 15 17 3Q18 10 22 12Q24 17 19 19Z',
+ 'M3 22 12 13l7 7-9 9-2-5ZM11 10l3-3 11 11-3 3ZM19 11l9-9m-6 12 7-5m-13-1 5-6',
  'M10 8h12v17H10ZM6 9h4v12H4ZM22 9h4l2 12h-6ZM12 26v4m8-4v4']
  const html=(tag,id,host,content='')=>{const el=document.createElement(tag);el.id=id;el.innerHTML=content;host.append(el);return el}
  const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',hud),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
@@ -59,13 +59,15 @@ const trail=(()=>{
  $('trailBag').querySelector('h2').after(gearBox)
  const story=html('div','mission',gearBox),arm=html('div','armorSlots',gearBox)
  const icons=arts.map((path,i)=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('1234567890'[i])+'</small>')
- const enabled=()=>s.walk&&!s.trip&&!s.body&&!forge.enabled
+ icons.push('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M7 11l-2 2a4.25 4.25 0 0 0 6 6l2-2m-2-10 2-2a4.25 4.25 0 1 1 6 6l-2 2"/></svg><span>Bind</span>')
+ const enabled=()=>s.walk&&!s.trip&&!s.body
  let m,c,scene,wild,field,waterCache,watchTime=0,watchId=0,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
  const wounds=new Map(),guards=new Map(),down=new Map()
  // Independent observers use the same immutable stimulus. No polling the player's
  // velocity or permanent avoidance radius. The observer can be any NPC.
  const flags=typeof trials==='undefined'?{}:trials
  const online=()=>typeof room!=='undefined'&&!!room
+ let phases
  const bodies=[],scared=new Set(),party=[],labWounds=new Map()
  let dims,gestures,marked,pack=[],serial=0,points=0,groupType=-1
  const chase=()=>!!flags.risk&&!online()
@@ -251,12 +253,49 @@ const trail=(()=>{
     const x=o.x+Math.cos(b)*k*.48,y=o.y+Math.sin(b)*k*.48,h=m.footing(x,y,z+.61)
     if(Math.abs(h-z)>.59||m.ceiling(x,y,h)<h+1.87||m.petTrunk(x,y,.31))break
     z=h
-    if(k%5)continue
+    if(k>2&&k%4)continue
     const hidden=k>5&&!sees({x,y,z,kind:o.kind},src,Math.min(38,distance(src,x,y)))
     const score=k*.42*Math.cos(b-a)+(hidden?16:0)
     if(score>best){best=score;o.gx=x;o.gy=y;o.mode=hidden?'Taking cover':'Retreating'}
    }
   }
+ }
+ // Integrate positions in world metres. A fast turn costs speed, and
+ // stride phase follows actual displacement even on a blocked route.
+ function walkActor(o,gx,gy,pace,dt,stop=0){
+  let travel=0
+  const gap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+  const clearStep=(a,b)=>{
+   const z=m.footing(a,b,o.z+.53)
+   return Math.abs(z-o.z)<.54&&m.ceiling(a,b,z)>z+1.82&&!m.petTrunk(a,b,.23)?z:null
+  }
+  for(let left=dt;left>1e-6;){
+   const h=Math.min(left,1/40);left-=h
+   const d=distance(o,gx,gy)-stop
+   if(d<=.035){o.speed=0;break}
+   const goal=Math.atan2(gy-o.y,gx-o.x)
+   const room=Math.min(d,.36+.12*(o.speed||0))
+   let direction
+   for(const j of [0,1,-1,2,-2,3,-3,4,-4]){
+    const a=goal+(o.avoid||1)*j*.42
+    if(clearStep(o.x+room*Math.cos(a),o.y+room*Math.sin(a))==null)continue
+    direction=a
+    if(j<0)o.avoid=-(o.avoid||1)
+    break
+   }
+   if(direction==null){o.speed=0;break}
+   o.facing??=direction
+   const turn=gap(direction-o.facing)
+   o.facing+=Math.max(-6*h,Math.min(6*h,turn))
+   const target=Math.min(pace,Math.sqrt(10*d))*Math.max(.14,Math.cos(turn))
+   o.speed=(o.speed||0)+Math.max(-7*h,Math.min(5.6*h,target-(o.speed||0)))
+   const step=Math.min(d,h*o.speed)
+   const x=o.x+step*Math.cos(direction),y=o.y+step*Math.sin(direction),z=clearStep(x,y)
+   if(z==null){o.speed=0;break}
+   o.x=x;o.y=y;o.z=z;travel+=step
+  }
+  o.phase=((o.phase||0)+travel*4.25)%TAU
+  return dt?Math.min(1,travel/(dt*2.45)):0
  }
  function think(o,item,x,y,dt,index){
   const d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)}
@@ -275,16 +314,19 @@ const trail=(()=>{
   }else o.aim=0
   const active=o.until>clock
   if(!active){o.mode='';o.rank=0}
-  const gx=active?o.gx:item.x,gy=active?o.gy:item.y
-  const dx=gx-o.x,dy=gy-o.y,r=Math.hypot(dx,dy)
-  let moving=0
-  if(r>.06&&(active||o.kind!==3)){
-   const step=Math.min(r,dt*(active?(o.mode==='Warning'?1.52:4.35):1.75))/r
-   const a=o.x+dx*step,b=o.y+dy*step,z=m.footing(a,b,o.z+.68)
-   if(Math.abs(z-o.z)<.74&&m.ceiling(a,b,z)>z+1.8&&!m.petTrunk(a,b,.23)){o.x=a;o.y=b;o.z=z;moving=1}
+  const retreat=active&&(o.mode==='Retreating'||o.mode==='Taking cover')
+  if(retreat&&d<3.5&&clock>=(o.planAt||0)&&
+     (distance(o,o.gx,o.gy)<1.3||(o.gx-o.x)*(o.x-x)+(o.gy-o.y)*(o.y-y)<0||!o.speed)){
+   const rank=o.rank
+   o.until=0;alertActor(o,src,rank,true);o.planAt=clock+.45
   }
-  const look=moving?Math.atan2(dy,dx):Math.atan2(y-o.y,x-o.x)
-  o.facing+=(Math.atan2(Math.sin(look-o.facing),Math.cos(look-o.facing)))*(1-Math.exp(-dt*9))
+  // An idle sentinel has a separate patrol goal. Never integrate both.
+  const moving=!active&&o.kind===3?0:walkActor(o,active?o.gx:item.x,active?o.gy:item.y,
+   !active?1.55:retreat?3.35+.34*o.resolve:1.6,dt)
+  if(!moving&&!(o.kind===3&&!active)){
+   const angle=Math.atan2(y-o.y,x-o.x)-o.facing
+   o.facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*6))
+  }
   const wave=!active&&o.kind!==3&&d<5&&d>1.5&&clock%9<1.45
   const pose=[o.mode==='Hands up',wave||o.mode==='Warning',active&&!moving&&o.rank>=2]
   for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+pose[i]-gestures[j])*(1-Math.exp(-dt*9))}
@@ -300,20 +342,37 @@ const trail=(()=>{
   if(marked===id&&distance({x,y},...alpine.local(s))<=6){marked=null;return true}
   notify('Mark with Longshot, then L + click within 6 m');return false
  }
+ let bound=false
  function attach(mesh,config){
+  if(!bound&&typeof fieldcraft!=='undefined'){fieldcraft.axeButton?.(use,action);bound=true}
   dims=new Float32Array(mesh.memory.buffer,mesh.trailSizes(),4096)
+  phases=mesh.trailPhases?new Float32Array(mesh.memory.buffer,mesh.trailPhases(),64):null
   gestures=new Float32Array(mesh.memory.buffer,mesh.trailGestures(),192)
   m=mesh;c=config;scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
- const spadeModes=['Dig','Fill','Level']
- let spade=[0,1,2].includes(state.shovel)?state.shovel:0,stroke=null,engrave=false,readAt=-1
- const aerial=()=>enabled()&&state.hand===6&&forge.aerial?.()
- let holding=null,lastWide=false
+ const spadeModes=['Dig','Fill','Level','Cavern']
+ let sling=false
+ let spade=[0,1,2].includes(state.shovel)?state.shovel:0,stroke=null,readAt=-1
+ const aerial=()=>enabled()&&state.hand===6&&spade!==3&&forge.aerial?.()
+ let holding=null,lastWide=false,beam=null
+ function stopBeam(source){
+  if(!source||beam?.source===source)beam=null
+ }
+ function fireBeam(source){
+  if(state.hand!==8||!enabled()||paused||panel)return false
+  beam={source,owner:s,at:s.time}
+  if(fieldcraft.removeTarget(false,true)==='joint')stopBeam()
+  return true
+ }
+ function toolHint(text){
+  const row=$('toolHint')
+  if(row.textContent!==text)row.textContent=text
+ }
  function shovelHint(line=''){
   const hint=spadeModes[spade]+'  ·  '+(aerial()?(typeof pad!=='undefined'&&pad.using?'Hold RT':'Hold click')+'  ·  20 m wide · 120 m reach':typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode')
-  tray.setAttribute('data-spade',line?line+'\n'+hint:hint)
+  toolHint(line?line+'\n'+hint:hint)
  }
  function checkDam(x,y,wide){
   if(clock<readAt&&readAt-clock<.25)return
@@ -340,11 +399,11 @@ const trail=(()=>{
  }
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
-  use.textContent=[engrave?'Carve':'Chop','Swing',state.full?'Pour':'Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]||'Equip'
+  use.textContent=['Chop','Swing',state.full?'Pour':'Fill','Torch','Fire','Mine',spadeModes[spade],sling?'Launch':'Place','Fire','Wings','Select'][state.hand]||'Equip'
   if(state.hand===6){readAt=-1;shovelHint()}
-  else if(state.hand===2)tray.setAttribute('data-spade',state.full?'Water tin · 12 L · X or RT to pour':'Water tin · Empty · X or RT near water')
-  else if(!state.hand&&engrave)tray.setAttribute('data-spade','Carve  ·  / or LT to chop')
-  else tray.removeAttribute?.('data-spade')
+  else if(state.hand===7)toolHint((sling?'Torch sling · Aim a little high':'Place torch')+(typeof pad!=='undefined'&&pad.using?' · RT use   LT switch':' · X use   8 switch'))
+  else if(state.hand===2)toolHint(state.full?'Water tin · 12 L · X or RT to pour':'Water tin · Empty · X or RT near water')
+  else toolHint('')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
   story.textContent=(state.crowns?.length?'Giant crowns · '+state.crowns.length+' · '+state.crowns.at(-1).name+'\n':'')+'Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full water tin':'Empty water tin')+'\n'+(q?goals[q.goal].title+' · '+rangers[q.job]+'\n'+(q.change?q.change+'\n':'')+directions(q):'Talk to Mira, Rowan or Ivo on Pinecrest Green.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
@@ -355,21 +414,24 @@ const trail=(()=>{
  function select(i,chosen){
 
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
+  if((i===10||state.hand===10)&&typeof fieldcraft!=='undefined')fieldcraft.bindingChanged?.(i===10)
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
-  stroke=holding=null
+  stroke=holding=beam=null
   if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.()
-  if(i===6)spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%spadeModes.length:0
-  if(i!==0)engrave=false
+  sling=i===7&&state.hand===7&&!sling
+  if(i===6)spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%(s.wings?3:spadeModes.length):0
   state.hand=i
-  if(i===6){state.shovel=spade;notify(['Dig · Look down for a shaft, up for steps','Fill · Add soil or backfill a hole','Level · Match the ground beneath your feet'][spade])}
-  else if(!i)notify('Axe · Hold click, X or RT to chop · / or LT to carve')
+  if(i===6){state.shovel=spade;notify(['Dig · Look down for a shaft, up for steps','Fill · Add soil or backfill a hole','Level · Match the ground beneath your feet','Cavern · Underground only · Opens a 70 m chamber'][spade])}
+  else if(!i)notify(typeof pad!=='undefined'&&pad.using?pad.legend('Axe · Hold RT to chop'):'Axe · Hold click or X to chop')
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
-  else if(i!==4)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
+  else if(i===7)notify(sling?'Torch sling · Aim at a wall or floor · 84 m range':'Place torch · Press again for sling')
+  else if(i===8)notify('Arc beam · Sweep to clear trees, rocks & objects · Tap a gold joint to detach')
+  else if(i!==4&&i!==10)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()
  }
  icons.forEach((icon,i)=>{
   const b=html('button','tool'+i,tray,icon)
-  b.title=(gear[i]||'Backpack')+' ('+'1234567890'[i]+')';b.setAttribute('aria-label',gear[i]||'Backpack')
+  b.title=gear[i]+' ('+(i===10?'Shift+B':'1234567890'[i])+')';b.setAttribute('aria-label',gear[i])
   b.onclick=()=>select(i)
  })
  parts.forEach((part,i)=>{
@@ -657,12 +719,17 @@ const trail=(()=>{
   save();refresh()
  }
  function kit(){
-  return [state.hand+1,state.armor,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
+  return [state.hand===10?0:state.hand+1,state.armor,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
  }
  function action(){
   if(!enabled())return false
   if(state.hand<0){select(0);return true}
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
+  if(state.hand===10)return fieldcraft.bindAction()
+  if(state.hand===8){
+   fieldcraft.removeTarget()
+   return true
+  }
   if(state.hand===9){handlers.Digit0();return true}
   if(state.hand>=5){
    if(aerial()){
@@ -675,7 +742,7 @@ const trail=(()=>{
    if(clock-swing>.46){
     swing=clock;struck=true;fieldcraft.swish()
     if(state.hand===6)stroke={player:s,mode:spadeModes[spade]}
-    else fieldcraft.useCraft(state.hand)
+    else fieldcraft.useCraft(state.hand,sling?'Sling':'Place')
    }
    return true
   }
@@ -704,19 +771,24 @@ const trail=(()=>{
   return true
  }
  function press(){
+  if(state.hand===8)return fireBeam('pointer')
   if(aerial())holding=s
   return action()
  }
- for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,()=>holding=null)
- if(typeof fieldcraft!=='undefined')fieldcraft.axeButton?.(use,action)
+ for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,()=>{holding=null;stopBeam(event==='blur'?null:'pointer')})
+ globalThis.addEventListener?.('keyup',e=>{if(e.code==='KeyX')stopBeam('key')})
  function keyDown(k){
   if(!enabled())return false
-  if(state.hand===0&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k))return true
-  if(k==='Slash'&&state.hand===0){
-   fieldcraft.releaseAxe?.();engrave=!engrave;refresh()
-   notify(engrave?'Carve · Move between strokes for shallow marks':'Chop · Deepen a notch to fell')
-   return true
+  if(state.hand===8&&k==='KeyX')return beam?.source==='key'||fireBeam('key')
+  if(state.hand===8&&k==='Backspace'){forge.undo('remove');return true}
+  if(state.hand===10){
+   if(k==='KeyG')return fieldcraft.bindAction('mode')
+   if(k==='KeyV')return fieldcraft.bindAction('ends')
+   if(['KeyB','KeyX','Enter'].includes(k))return fieldcraft.bindAction('enter')
+   if(k==='Backspace')return fieldcraft.bindAction('back')
+   if(k==='Escape')return fieldcraft.bindAction('done')
   }
+  if(state.hand===0&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k,k==='KeyF'&&fieldcraft.target?.wood?.placed))return true
   if(/^Digit[1-9]$/.test(k)){select(+k[5]-1);return true}
   if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true
   if(k==='KeyF'&&takeReading())return true
@@ -796,6 +868,9 @@ const trail=(()=>{
   c[247]=c[248]=0;nearest=null
   const wide=on&&!!aerial()
   if(!wide||paused||holding!==s)holding=null
+  if(beam){
+   if(!on||paused||s!==beam.owner||state.hand!==8||document.hidden)stopBeam()
+  }
   if(lastWide!==wide){lastWide=wide;if(on&&state.hand===6)shovelHint()}
   if(!m||p.h>320||p.body!==0){watchTime=0;return}
   const dt=previous===s?Math.max(0,Math.min(.25,s.time-lastTime)):0
@@ -814,9 +889,10 @@ const trail=(()=>{
   if(on){
    if(holding)action()
    if(state.hand===6&&spade===1)checkDam(x,y,wide)
-   c[248]=state.hand<5?state.hand+1:state.hand+2
+   c[248]=sling?12:state.hand===10?0:state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
    c[250]=+state.full
+   if(state.hand===5)toolHint(fieldcraft.rockHint)
    if(state.hand===0)c[182]=1
    else{$('chop').hidden=true;c[182]=0}
   }
@@ -841,9 +917,7 @@ const trail=(()=>{
     const chase=targetD<16,dx=(chase?goalX:item.x)-o.x,dy=(chase?goalY:item.y)-o.y
     const dist=Math.hypot(dx,dy)
     if(dist>(chase?1.65:.3)){
-     const step=Math.min(dist,dt*2.23)/dist,u=o.x+dx*step,v=o.y+dy*step
-     const floor=m.elevation(u,v)
-     if(Math.abs(floor-o.z)<.65){o.x=u;o.y=v;o.z=floor;motion=1}
+     motion=walkActor(o,goalX,goalY,chase?2.23:1.6,dt,chase?1.64:.28)
     }else if(chase&&self&&clock-lastWound>1.55&&clear(o,x,y)){
      lastWound=clock;state.hp-=Math.round(18*(1-protection()/100))
      if(state.hp<=0){state.hp=100;down.set(o.id,clock+35);notify('Knocked down · Recovered at the trail')}
@@ -852,11 +926,19 @@ const trail=(()=>{
     }
    }
    if(item.kind>=3){
+    if(typeof blowLoose==='function'&&(o.windHeight||alpine.funnel)){
+     if(o===item){
+      if(!guards.has(item.id))guards.set(item.id,{...item})
+      o=guards.get(item.id)
+     }
+     if(blowLoose(o,dt,m,o.z))o.z=m.elevation(o.x,o.y)
+    }
     actors.push(o)
     if(o.kind>=4&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y)))nearest=o
    }
-   const yaw=flags.people?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
-   scene.set([o.kind,o.x,o.y,o.z,yaw,motion,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
+   const yaw=flags.people||motion?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
+   if(phases)phases[count]=o.phase||0
+   scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,motion,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   for(let i=bodies.length-1;i>=0;i--){
    const b=bodies[i]
@@ -913,5 +995,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {flush:save,attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get axe(){return enabled()&&state.hand===0},get carving(){return state.hand===0&&engrave},get tin(){return enabled()&&state.hand===2},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {flush:save,attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,fireBeam,stopBeam,get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return enabled()&&state.hand===5},get removing(){return enabled()&&state.hand===8},get binding(){return enabled()&&state.hand===10},get axe(){return enabled()&&state.hand===0},get tin(){return enabled()&&state.hand===2},get torchTool(){return enabled()&&state.hand===7},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

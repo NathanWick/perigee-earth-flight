@@ -74,7 +74,7 @@ const fortress=(()=>{
  }
  function approach(q){
   let id=-1
-  if(gates&&q.walk&&!q.body&&!q.climb&&!q.trip&&!panel&&!paused&&!forge.enabled&&q.jump<6){
+  if(gates&&q.walk&&!q.body&&!q.climb&&!q.trip&&!panel&&!paused&&q.jump<6){
    const [x,y]=alpine.local(q)
    for(let i=0;i<6;i+=2){
     const a=Math.abs(x-gates[i]),b=y-gates[i+1]
@@ -155,7 +155,7 @@ const fortress=(()=>{
  window.addEventListener('keydown',e=>{
   const key=e.code
   if(!g){
-   if(near<0||paused||panel||!s.walk||forge.enabled||key!=='Enter'||e.repeat)return
+   if(near<0||paused||panel||!s.walk||key!=='Enter'||e.repeat)return
    e.preventDefault();e.stopImmediatePropagation();enter(near);return
   }
   if(e.metaKey||e.ctrlKey||e.altKey)return

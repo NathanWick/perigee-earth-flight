@@ -1,4 +1,4 @@
-// Exercise the actual Raise tool and solo journal on Ember Canyon's
+// Replay legacy Raise and Dam edits in the solo journal on Ember Canyon's
 // south-flowing river. Coordinates in scene metres, north is positive.
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -18,15 +18,7 @@ function boot(){
  function notify(t){}
  `+code.replace('let m,config,nHull','let m=wasm,config=c')+`
  s=home();fieldcraft.attach(wasm,c);forge.attach(wasm);wasm.liveFlow(1)
- return {forge,raise(x){
-  setGeo(s,HOME_LAT,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
-  s.tilt=1.1;s.feet=undefined;s.jump=0
-  fieldcraft.useCraft(6,'Raise')
- },dam(x){
-  setGeo(s,HOME_LAT+.25/R,HOME_LON+(x-1.75)/(R*Math.cos(HOME_LAT)),Math.PI/2,0)
-  s.tilt=1.1;s.feet=undefined;s.jump=0
-  fieldcraft.useCraft(6,'Dam')
- }}
+ return {forge,raise(x){forge.campEdit(x,0,0,20)},dam(x){forge.campEdit(x,0,1,36)}}
  `)(wasm,new Float32Array(wasm.memory.buffer,wasm.config(),256),$,
  {...stub(),body:stub(),createElement:stub},stub(),stub(),store,{})
 }
@@ -126,4 +118,4 @@ assert(height(5)>ref[3]+.9)
 step(25)
 assert.equal(wasm.riverStatus(x,0),4)
 assert(depth(0,0)>.1&&depth(-5,0)>.1)
-console.log('Dam tool, stacking, partial, closed, downstream delay, persistence, undo, 120 Hz, breach, bypass and overtopping passed')
+console.log('Dam journal, stacking, partial, closed, downstream delay, persistence, undo, 120 Hz, breach, bypass and overtopping passed')

@@ -92,7 +92,6 @@ const waterLab=(()=>{
  for(const b of document.querySelectorAll('[data-rain]'))b.onclick=()=>{size=+b.dataset.rain;display()}
  for(const b of document.querySelectorAll('[data-shovel]'))b.onclick=()=>{
   menu(false)
-  if(forge.enabled)forge.close()
   trail.select(6,b.dataset.shovel)
  }
  let pour=null

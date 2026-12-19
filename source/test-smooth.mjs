@@ -2,7 +2,7 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const js=name=>read('public/'+name+'.js','utf8')
-const game=Function(js('physics')+'\n'+js('universe')+';return {home,fly,walkingView,view,R,HOME_LON,HOME_LAT}')()
+const game=Function(js('physics')+'\n'+js('universe')+';return {home,fly,walkingView,view,R,HOME_LON,HOME_LAT,exitShip,board,facingShip,setGeo}')()
 const {home,fly,walkingView,R}=game
 const at=q=>[(q.lon-game.HOME_LON)*R*Math.cos(game.HOME_LAT),(q.lat-game.HOME_LAT)*R]
 for(const hz of [60,90,120,144,165,240]){
@@ -13,7 +13,7 @@ for(const hz of [60,90,120,144,165,240]){
   const p=walkingView(s)
   if(i>hz){
    const step=(p.lat-prev.lat)*R
-   assert(Math.abs(step*hz-6.5)<.0002,'uneven movement at '+hz+' Hz')
+   assert(Math.abs(step*hz-3.2)<.0002,'uneven movement at '+hz+' Hz')
   }
   prev=p
  }
@@ -28,6 +28,20 @@ for(const hz of [60,90,120,144,165,240]){
  assert.equal(walkingView(s).lat,s.lat)
 }
 console.log('Steady walking and turns at six display cadences, immediate mouse aim, teleport reset')
+for(const lat of [-70,0,33.31,65,76]){
+ const q=home()
+ game.board(q)
+ game.setGeo(q,lat*Math.PI/180,game.HOME_LON,0,0)
+ game.exitShip(q)
+ assert(game.facingShip(q))
+ assert(Math.abs(Math.hypot(...at(q).map((v,i)=>v-at(q.ship)[i]))-Math.hypot(4.8,1.6))<.001)
+ q.yaw=0
+ fly(q,1,{side:1})
+ const x=at(q)[0]
+ fly(q,1,{side:1})
+ assert(Math.abs(at(q)[0]-x-3.2)<.001,'east speed at '+lat)
+}
+console.log('Consistent ship exit and lateral walking speed at five latitudes')
 const alpine=Function(js('alpine').replace('return {scout(i,time)','return {resolution,scout(i,time)')+';return alpine')()
 const scale=alpine.resolution()
 let t=1

@@ -2,7 +2,7 @@
 ;(()=>{
  const modal=document.createElement('dialog')
  modal.id='inspector'
- modal.innerHTML=`<div class="topLine">PERIGEE <span>ADMIN</span></div>
+ modal.innerHTML=`<div class="topLine">NO MAN’S CRAFT <span>ADMIN</span></div>
  <div class="sheetTitle"><h2>Movement &amp; performance</h2><button id="closeAdmin" aria-label="Close admin">×</button></div>
  <div id="runtime"></div>
  <div class="quality"><label for="qualityChoice">World detail</label>

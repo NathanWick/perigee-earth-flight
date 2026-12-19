@@ -42,6 +42,7 @@ void egg(float x,float y,U n){
  V base={x,y,elevation(x,y)};
  if(!visible(base,.92f))return;
  float k=.38f*sm(54,28,d);
+ LocalRig rig;
  space(base,0,k,d);
  contact(x,y,k*.85f,k*.65f,d,base.z,rgb(0x4f4f2f));
  bonds::Capture record(n,512,x,y,k,0);

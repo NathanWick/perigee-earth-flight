@@ -20,7 +20,7 @@ m.bake();m.seedVillage()
 // Real drainage table, no mocked flow or terrain. Observe the two GPU
 // uploads independently, including removal of old changes after refill.
 const chart=Function('document',read('public/chart.js','utf8').replace('return {load,attach,',
-  'return {init(m){mesh=m;enabled=true;lines=new Int32Array(m.memory.buffer,m.lineIndex()+16,5*new Uint32Array(m.memory.buffer,m.lineIndex(),1)[0]);buildBins()},load,attach,')+'\nreturn earthChart')({addEventListener(){}})
+  'return {init(m){mesh=m;enabled=true;profiles=new Uint8Array((262144+32768)*4);lines=new Int32Array(m.memory.buffer,m.lineIndex()+16,5*new Uint32Array(m.memory.buffer,m.lineIndex(),1)[0]);buildBins()},load,attach,')+'\nreturn earthChart')({addEventListener(){}})
 chart.init(m)
 function renderer(){
  const codes=new Uint8Array(512*512),ramp=new Uint8Array(37*1024)
@@ -52,6 +52,8 @@ assert.equal(m.riverStatus(...dam),3)
 const tiles=m.flowTiles()
 assert(m.riverRoutes()>1000)
 tick(3)
+assert(m.riverFronts()>0&&m.riverAffected()<m.riverRoutes()/10,'distant reaches should be asleep')
+console.log('Early wave',m.riverFronts(),'moving of',m.riverRoutes(),'routed')
 assert.equal(depth(local),before[0])
 tick(22)
 assert.equal(depth(local),0)
@@ -74,6 +76,8 @@ assert(m.riverExtent(...dam)>550000)
 console.log('Salt to delta',m.riverExtent(...dam),'metres, local tiles',tiles)
 tick(100)
 assert.equal(m.riverRoutes(),0)
+assert.equal(m.riverFronts(),0)
+assert.equal(m.riverAffected(),0)
 assert.equal(m.riverLoss(...delta),0)
 assert.equal(flight().codes.some(Boolean),false)
 assert.equal(ground().codes.some(Boolean),false)
@@ -91,7 +95,16 @@ tick(5)
 assert(z(5)>17.4&&z(5)<natural)
 assert.equal(z(300),natural)
 assert(m.lakeCrest(...gorge)>5.8)
+// Move the renderer well outside the entire reserve during impoundment.
+const c=new Float32Array(m.memory.buffer,m.config(),256)
+function look(x,y,h){
+ c.set([x,y,h,1,0,-1,1.1,1,0,0,0,.91,.415,0,.415,-.91,0])
+ c[20]=c[128]=c[131]=1;c[21]=m.terrainLevel(x,y)
+ m.render(320,180,0,0)
+}
+look(55000,65000,4000)
 tick(35)
+look(0,3370,530)
 assert.equal(m.riverStatus(...gorge),3)
 assert(m.riverLoss(...down)>.9&&depth(down)<.05)
 assert(flight().ramp[35*1024+Math.round(2100/8)]>200)
@@ -114,3 +127,48 @@ assert.equal(m.lakeSize(),0)
 assert.equal(m.riverRoutes(),0)
 assert.equal(z(300),natural)
 assert(!ground().ramp.subarray(32*1024).some(Boolean))
+
+// A brief breach must not reset the downstream water instantly. Once
+// its recovery has caught up, retire it before the far end of the route.
+m.liveFlow(1)
+const x=-3600,naturalTail=m.waterDepth(x,-5)
+for(let i=-24;i<=24;i+=2)for(let j=0;j<3;j++)m.edit(x+i,0,0,20)
+tick(2)
+assert(m.waterDepth(x,-5)<naturalTail-.5)
+for(let i=-4;i<=4;i+=2)for(let j=0;j<3;j++)m.edit(x+i,0,0,23)
+tick(1)
+assert(m.riverFronts()>0&&m.waterDepth(x,-5)<naturalTail)
+tick(34)
+assert.equal(m.riverRoutes(),0)
+assert.equal(m.riverAffected(),0)
+assert.equal(m.riverFronts(),0)
+assert.equal(m.waterWork()&2,0)
+assert.equal(m.waterDepth(x,-5),naturalTail)
+console.log('Short interruption recovered and released downstream work')
+
+// Fill on a reach already cut off by a distant dam must raise the bed,
+// never activate the surveyed supply just because a local tile woke up.
+for(const regional of [false,true]){
+ m.resetWorld()
+ m.liveFlow(1)
+ const [x,y]=regional?local:down
+ if(regional)wall(...dam,-59,64,4,0)
+ else wall(...gorge,-24,12,6)
+ tick(regional?25:40)
+ const bed=m.terrainLevel(x,y)
+ assert(m.riverLoss(x,y)>.99&&m.waterDepth(x,y)<.001)
+ for(let i=1;i<=2;i++){
+  assert(m.edit(x,y,0,22))
+  for(const delay of [0,1]){
+   tick(delay)
+   assert(m.riverLoss(x,y)>.99)
+   assert(m.impounded(x,y)<0)
+   assert(m.waterDepth(x,y)<.001,'raising a dry channel restored flow')
+   assert(Math.abs(m.terrainLevel(x,y)-bed-1.2*i)<.01)
+   assert(Math.abs(m.elevation(x,y)-bed-1.2*i)<.01)
+  }
+ }
+ tick(160)
+ assert(m.waterDepth(x,y)>.5,'real refill failed to reach the raised bed')
+}
+console.log('Cut-off surveyed and mountain rivers stayed dry through two fills and resumed after overflow')

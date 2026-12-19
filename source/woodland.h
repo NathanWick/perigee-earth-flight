@@ -1,0 +1,78 @@
+// Retain the original 19 m tree lattice and all of its journal addresses.
+// A finer population fills sheltered pockets, leaving ridges, verges,
+// meadows, shorelines and the village flight corridor open.
+namespace woodland {
+constexpr int spacing=5;
+struct Plot{int i,j;Fir tree;U id;int state;};
+Plot plots[256*256];
+float cover(float x,float y){
+ float warp=16*(noise(.021f*x+64,.021f*y)-.5f);
+ float gap=noise(.027f*(x+warp),.035f*(y-warp)+34);
+ float fringe=noise(.084f*x+32,.067f*y+84);
+ float belt=sm(170,95,ab(x))*sm(160,60,ab(y))*sm(45,62,ab(x));
+ float density=mx(forest(x,y),.92f*belt);
+ return sm(.26f,.82f,density)*sm(.24f,.62f,.76f*gap+.24f*fringe);
+}
+bool site(float x,float y){
+ if((ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y))return false;
+ if(district::ready){
+  if(district::weight(x,y)>.16f)return false;
+  auto line=district::at(x,y);
+  if(line.road<3||line.water<1)return false;
+ }
+ return true;
+}
+bool populate(Plot &p){
+ U id=p.id;
+ float x=spacing*(p.i+.26f+.48f*rand1(id+1)),y=spacing*(p.j+.26f+.48f*rand1(id+2));
+ if(!site(x,y))return false;
+ float density=cover(x,y);
+ auto b=habitat(x,y);
+ if(b.w>.25f){
+  if(b.kind==4||b.kind==1||stream(b)<2||sq(b.x)+sq(b.y)<sq(38))return false;
+  if(b.kind==2||b.kind==9||b.kind==6)density=mx(density,.81f*sm(.27f,.62f,noise(.025f*x,.024f*y)));
+  else density*=.33f;
+ }
+ if(rand1(id+3)>.94f*density||land(x,y)<.67f||sample(x,y)>393)return false;
+ if(ab(terrainZ(x+1,y)-terrainZ(x-1,y))+ab(terrainZ(x,y+1)-terrainZ(x,y-1))>1.8f)return false;
+ for(int j=fl((y-3)/19);j<=fl((y+3)/19);j++)for(int i=fl((x-3)/19);i<=fl((x+3)/19);i++){
+  Fir a;if(firAt(i,j,a)&&sq(a.x-x)+sq(a.y-y)<8)return false;
+ }
+ float age=rand1(id+4);
+ p.tree={x,y,5.1f+age*(6.2f+6.5f*density)+1.7f*noise(x*.1f,y*.08f)};
+ return true;
+}
+// Nearby placed timber from a pre-expansion world takes precedence.
+bool builtOver(float x,float y);
+Plot *at(int i,int j){
+ auto &p=plots[(U(i)&255)+256*(U(j)&255)];
+ int base=district::ready?3:1;
+ if(p.i!=i||p.j!=j||p.state<base||p.state>base+1){
+  p.i=i;p.j=j;p.id=hash(seed(i,j)^0xa3719bu);
+  p.state=base+int(populate(p));
+ }
+ if(p.state==base)return nullptr;
+ auto t=p.tree;
+ if(modified(fl(t.x),fl(t.y))||builtOver(t.x,t.y))return nullptr;
+ return &p;
+}
+template<typename Test> bool visit(float x,float y,float reach,Test test){
+ for(int j=fl((y-reach)/spacing);j<=fl((y+reach)/spacing);j++)
+ for(int i=fl((x-reach)/spacing);i<=fl((x+reach)/spacing);i++)
+  if(auto p=at(i,j))if(test(p->tree,p->id))return true;
+ return false;
+}
+void draw();
+void floor();
+}
+
+// Travel uses the same live tree sites as drawing and harvesting.
+API(groveCount) int groveCount(float x,float y){
+ int n=0;
+ woodland::visit(x,y,23,[&](Fir p,U){
+  if(sq(p.x-x)+sq(p.y-y)<=529&&!grove::gone(p.x,p.y))++n;
+  return n>=8;
+ });
+ return n;
+}
+API(dryness) float dryness(float x,float y){return dryland(x,y);}

@@ -9,6 +9,8 @@ function run(fetch){
  return {api,elements,advance(ms){now+=ms;watch()},abort(){timeout()},retry(re){assert.equal(elements.retry.hidden,false);assert.match(elements.stepInfo.textContent,re);elements.retry.onclick();assert.equal(reload,1)}}
 }
 const quiet=run()
+quiet.advance(30000)
+assert.equal(quiet.api.stopped,false,'Waiting for game scripts must not time out the engine')
 quiet.api.show(50,'Preparing surface','500 rows')
 quiet.advance(21000)
 assert(quiet.elements.retry.hidden)
@@ -69,3 +71,9 @@ assert(!slowSurface(t+=30,false,true))
 for(let i=0;i<48;i++)assert(!slowSurface(t+=100,true,true))
 assert(slowSurface(t+=100,true,true))
 console.log('Slow surface fallback excludes transient stalls, manual preference and background tabs')
+assert(!slowSurface(t+=25,false,true))
+assert(!slowSurface(t+=25,true,true))
+assert(!slowSurface(t+=2300,true,true))
+assert(!slowSurface(t+=16,true,true))
+for(let i=0;i<3;i++)assert(!slowSurface(t+=2050,true,true))
+assert(slowSurface(t+=2050,true,true),'repeated emulated frames over 1.8 s must not reset detection')

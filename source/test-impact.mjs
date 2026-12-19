@@ -24,11 +24,11 @@ function impact(god){
  console.log('Collision at',local(s),'swept hits',log.length,d.condition)
  assert(log.length>0&&log.every(op=>op[4]>=40&&op[4]<=42))
  assert.equal(m.solidAt(0,25,6),0)
- assert.equal(m.solidAt(0,25,0),9)
+ assert.equal(m.solidAt(0,25,0),3)
  if(god)assert.equal(d.condition.hp,100)
  else assert(d.condition.hp<100&&d.condition.plate<100)
  for(const _ of log)forge.undo(true)
- assert.equal(m.solidAt(0,25,6),10)
+ assert.equal(m.solidAt(0,25,6),3)
 }
 impact(false);impact(true)
 d.configure('invulnerable',false)

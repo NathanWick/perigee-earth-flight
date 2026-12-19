@@ -2,17 +2,46 @@ namespace weather {
 float now(){return params[251]>0?params[251]:T;}
 float force(){return params[244]?sat((params[244]-1)*.25f):.5f;}
 float pulse(){return params[245];}
+// Horizontal air speed and upward acceleration. The footprint is the
+// rendered funnel, with a quieter eye and a broader inflow at high grade.
+V gust(float x,float y,float h){
+ if(params[134]!=6||h>110||h< -1)return {};
+ float dx=params[136]-x,dy=params[137]-y,g=force();
+ float span=27+g*49,r2=dx*dx+dy*dy;
+ if(r2>=span*span)return {};
+ float d=root(.5f+r2),a=sm(span,4,d)*sm(110,42,h);
+ float swirl=(8+g*26)*a/d,pull=(4+12*g)*a/d;
+ float lift=(9+32*g)*sm(span*.64f,2,d)*sm(30+g*46,5,h);
+ return {dx*pull+dy*swirl,dy*pull-dx*swirl,lift};
+}
+V flow;
+API(windAt) V* windAt(float x,float y,float height){
+ flow=gust(x,y,height);return &flow;
+}
+// Loss of foliage is local to this storm session. Whole-tree falls
+// go through the ordinary persistent timber journal.
+U stripped[2048];
+void resetFoliage(){memset(stripped,0,sizeof stripped);}
+U scar(float x,float y){return seed(fl(x),fl(y))|1;}
+API(stripLeaves) void stripLeaves(float x,float y){
+ U id=scar(x,y);
+ if(stripped[id%2048]!=id){stripped[id%2048]=id;stored=false;revision++;}
+}
+bool bare(float x,float y){
+ U id=scar(x,y);return stripped[id%2048]==id;
+}
 float dust(){return params[134]==5?(.48f+.52f*force())*sm(95,0,params[135])*sm(-260,-95,params[135]):0;}
 API(covered) int covered(float x,float y,float eyeZ){return (modified(fl(x),fl(y))||hollows::near(x,y)||strata::active)&&elevation(x,y)>eyeZ;}
 void rain(){
  params[141]=params[142]=0;
  if(h>480||wet<.025f)return;
  bool hail=params[134]==7,yellow=params[134]==8;
+ float approach=params[16]==2?sm(165,15,params[22]):0;
  float f=force(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*now()));
  // Wet weather stays in world space. Hail bounces above the surface
  // and rain breaks into little spray fans only at exposed impact points.
  auto wrap=[](float v){return v-22*fl((v+11)/22);};
- for(int i=0;i<4500;i++){
+ for(int i=0;i<4500+1800*approach;i++){
   U id=hash(i+341);
   if(rand1(id+5)>wet)continue;
   float x=X+wrap(22*rand1(id+1)+now()*(1.2f+f*5.2f)+.65f*sin1(1.7f*now())-X);
@@ -38,6 +67,7 @@ void rain(){
   }
   float r=(hail?.011f+.029f*f:.0034f+.0025f*f)*sm(.43f,2,v.z)*sm(11,8,v.z);
   if(yellow)r*=1.85f;
+  if(!hail)r*=1+.76f*approach;
   V a={r,0,0};
   if(hail){
    V b={0,r*1.14f,0},peak=v+V{r*.14f,r*.09f,-r};
@@ -46,9 +76,9 @@ void rain(){
    tri(v-a,v-b,peak,shade,shade,lit);tri(v-b,v+a,peak,shade,shade,lit);
    params[141]++;continue;
   }
-  float streak=.099f+.095f*f+rand1(id)*.087f;
+  float streak=(.099f+.095f*f+rand1(id)*.087f)*(1+approach*(1.2f+.6f*f));
   V end=v+projectRay({-gust*streak*.083f,-streak*.047f,streak});
-  U color=yellow?(i%3?0xff19e5ff:0xff62fbff):0xffe2cdb5;
+  U color=yellow?(i%3?0xff19e5ff:0xff62fbff):approach>.25f?0xffffebd5:0xffe2cdb5;
   tri(v-a,v+a,end+a,color,color,color);tri(end+a,end-a,v-a,color,color,color);
   params[141]++;
  }
@@ -80,6 +110,14 @@ void cyclone(){
    }
    prev=p;prior=ring[i];ring[i]=p;
   }
+ }
+ // Torn leaves follow the same circulation as the dust skirt.
+ for(int i=0;i<128;i++){
+  float u=rand1(i+55)+t*.23f;u-=fl(u);
+  float a=2.4f*i+t*3.1f,r=(3+17*rand1(i))*span;
+  V p=axis(u*.26f)+V{r*cos1(a),r*sin1(a),0};
+  V l={.22f*sin1(a),-.22f*cos1(a),.09f},w={.09f*cos1(a),.09f*sin1(a),.105f*sin1(7*t+a)};
+  face(p-l,p+w,p+l,pack(rgb(i%2?0xbeba61:0x649847)));
  }
  // Broken wisps rising around the core and the skirt of ground dust.
  for(int i=0;i<200;i++){

@@ -4,9 +4,13 @@
 struct Row {
  U id;float y,centre,dir,bed,phase,dy,radius,reach,loft,flow,level;
  float trib,braid,spur,lip,pool,waterWidth,channel,shaft;
- bool wet,window;
+ bool wet,window,giant;
 };
 Row rows[512];
+bool giant(U id,int j){
+ // Some massifs never develop a great hall. Others have one or more.
+ return rand1(id+1748)>.32f&&rand1(hash(id+U(j)*1597)+446)<.135f;
+}
 const Row& survey(Site s){
  int j=int(fl(s.y/352));
  U id=hash(s.id+U(j)*1597);
@@ -16,7 +20,7 @@ const Row& survey(Site s){
  bool first=!j&&s.i==-8&&!s.j;
  auto random=[&](int k){return rand1(id+k);};
  float mid=352*j+(first?157:143+59*random(1));
- p.phase=TAU*random(2);p.dy=s.y-mid;
+ p.giant=!first&&giant(s.id,j);p.phase=TAU*random(2);p.dy=s.y-mid;
  float t=p.dy,f=s.y-352*j;
  p.radius=first?36:21+19*random(3);
  p.reach=first?49:31+24*random(4);p.loft=first?25:15+16*random(5);
@@ -66,6 +70,16 @@ Gallery gallery(const Row &p,float x){
  if(rand1(p.id+84)<.78f||p.wet)fork=mx(fork,mn(2.21f-ab(u-p.spur),mn(t-3,133-t)));
  fork+=corrugation*.31f;
  float grotto=lens(u-p.trib,t-83,9+3*sin1(w),12)+corrugation;
+ // Preserve the older wet basin and its branches. A rarer collapse
+ // expands around them, nearly 200 m across, through a connecting arch.
+ float great=-1000;
+ if(p.giant){
+  float a=105+10*rand1(p.id+85),b=119+11*rand1(p.id+87);
+  great=lens(u-11+6*sin1(t*.061f+w),t,a,b)+corrugation*2.7f;
+  // Leave isolated load-bearing rock away from the normal walking path.
+  float stack=lens(u+51+5*sin1(w),t-23,6.1f,10.4f)-corrugation;
+  great=mn(great,-stack);
+ }
  float hall=mx(room,recess);
  float pier=lens(u-.32f*p.radius,t-9,2.25f,3.8f)-.46f*corrugation;
  if(u>4&&wet< -2.5f){
@@ -73,7 +87,7 @@ Gallery gallery(const Row &p,float x){
   float column=lens(u-1.46f*p.radius,t+4,3.75f,6.5f)-.76f*corrugation;
   hall=mn(hall,-column);
  }
- float wide=mx(hall,grotto);
+ float wide=mx(great,mx(hall,grotto));
  float margin=mn(mx(wide,mx(feeder,fork)),(p.lip-.5f)*20);
  float dome=root(sm(-2,p.radius*.86f,room));
  float drip=1.93f*(stone-.5f)+1.04f*(joint-.5f);
@@ -81,6 +95,7 @@ Gallery gallery(const Row &p,float x){
                       4.3f+6.3f*sm(-2,8,grotto)),
                mx(5.8f+14*sm(-3,15,recess),5.2f+p.loft*dome));
  roof=mx(roof,4.5f+3*sm(0,5,feeder));
+ if(great>0)roof=mx(roof,5+sm(0,46,great)*(46+16*rand1(p.id+171)));
  roof+=.88f*sin1(.35f*t+.53f*u)*sm(2,11,wide);
  float ground=p.bed+sm(4,14,u)*(.86f*sin1(t*.14f+w)+.46f*sin1(.29f*u-.07f*t)+.41f*(stone-.5f));
  if(p.wet){
@@ -99,7 +114,7 @@ bool wing(Site s){
  if(!zone(s)||s.y<15||s.y>=length-15)return false;
  const Row &p=survey(s);
  float u=(s.x-p.centre)*p.dir;
- if(u< -19||u>=126||p.lip<=.5f)return false;
+ if(u<(p.giant?-126:-19)||u>=126||p.lip<=.5f)return false;
  int x=int(fl(s.x)),y=int(fl(s.y));
  if(s.x!=x+.5f||s.y!=y+.5f)return gallery(p,s.x).edge>0;
  auto &cell=footprint[(x&127)+128*(y&127)];

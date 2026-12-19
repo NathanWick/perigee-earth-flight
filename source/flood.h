@@ -15,7 +15,7 @@ struct Source{int x,y;float radius,amount,perTick;};
 Source sources[12];
 int ox,oy,count,quiet;
 bool on,awake,limited;
-float time,escaped;
+float time;double escaped;
 U lastEdit;
 int id(int x,int y,bool create=false){
  if(!on)return -1;
@@ -194,6 +194,23 @@ float transfer(float depth,float drop){
  if(drop<=.00002f)return 0;
  return mn(.119f*drop,mn(.24f*depth,root(19.62f*mx(depth,drop))*depth/30));
 }
+// A finite release joins the receiving river or sea. Regulated pools,
+// excavated channels and a temporarily dry riverbed still hold their dose.
+bool receiving(int k,int x,int y){
+ auto &p=pool[k];
+ if(p.wall||modified(x,y)||index(x,y)>=0)return false;
+ if(!p.surveyed){
+  float soil=land(x,y);
+  p.wet=bankMeter(x,y,soil)<0;p.surveyed=true;
+ }
+ if(!p.wet||river::lake::surface(x,y)>dry)return false;
+ float soil=land(x,y);
+ if(soil<.12f)return true;
+ auto b=habitat(x,y);
+ if(reach::streamId(b)<0&&(!district::ready||district::at(x,y).reach<0))return false;
+ float blend=0,edge=0;
+ return !reach::near(x,y)||reach::at(x,y,blend,edge)*blend<.99f;
+}
 bool tick(){
  emit();
  // Read old heads for all four faces, then apply equal and opposite
@@ -207,6 +224,9 @@ bool tick(){
   auto &a=patches[k>>6];
   int u=k&7,v=(k>>3)&7;
   float z=height(k);
+  if(receiving(k,a.x*8+u,a.y*8+v)){
+   p.delta-=d;escaped+=d;moved+=d;continue;
+  }
   for(int j=0;j<4;j++){
    int x=u+dx[j],y=v+dy[j];
    int b=U(x)<8&&U(y)<8?(k&~63)+8*y+x:id(a.x*8+x,a.y*8+y,true);
@@ -228,7 +248,7 @@ bool tick(){
    p.water=mx(0,p.water+p.delta);p.delta=0;
   }
   if(p.water>=.000001f)active[n++]=k;
-  else p.listed=false;
+  else p.listed=false; // retain even a dormant film in the volume ledger
  }
  size=n;
  // Steady flow through a chain of cells can have almost no *net*

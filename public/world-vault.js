@@ -4,7 +4,7 @@ function openWorldVault(env){
  const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,2048,65536,6144,32768,131072,12]
  const uuid=()=>env.crypto.randomUUID()
- const check=ok=>{if(!ok)throw Error('Invalid or incompatible Perigee file. Your world is unchanged.')}
+ const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
  const clean=name=>String(name||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,48)
  const parse=str=>JSON.parse(str,(k,v)=>{
   check(!['__proto__','constructor','prototype'].includes(k)&&!(typeof v==='number'&&!Number.isFinite(v)))
@@ -32,8 +32,27 @@ function openWorldVault(env){
  }
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
  function validEdit(op){
-  if(!Array.isArray(op)||op.length!==5||!/^[a-f\d]{32}$/.test(op[0])||!op.slice(1).every(Number.isSafeInteger))return false
+  if(!Array.isArray(op)||op.length!==5||!/^[a-f\d]{32}$/.test(op[0]))return false
   const [,x,y,z,m]=op
+  if(m===235)return [x,y].every(Number.isSafeInteger)&&Array.isArray(z)&&z.every(Number.isSafeInteger)&&(
+   z.length===1&&([0,4].includes(z[0])&&Math.max(Math.abs(x),Math.abs(y))<=2400000000||
+    z[0]===1&&x>=0&&x<=65535&&y>=0&&y<=65535||[2,3,8].includes(z[0])&&Math.abs(x)<=30000000&&Math.abs(y)<=16000000)||
+   z.length===2&&z[0]===7&&(z[1]===0||z[1]===1)&&Math.max(Math.abs(x),Math.abs(y))<=10000000||
+   z.length===3&&z[0]===6&&[x,y,z[1],z[2]].every(n=>Math.abs(n)<=2400000000)||
+   z.length===2&&z[0]===5&&z[1]>=-1500&&z[1]<=4000&&Math.max(Math.abs(x),Math.abs(y))<=16000000)
+  if(m===234)return Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&Math.abs(x)<=2400000000&&Math.abs(y)<=2400000000&&
+   Array.isArray(z)&&(z[0]===10&&z.length===4&&z[1]>=5&&Math.abs(z[2])<=1024&&z[3]>=1&&z[1]+z[3]<=192||
+     [18,19].includes(z[0])&&z.length===10&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&
+      [-1,0,1].includes(z[6])&&z[7]>=10&&z[7]<=2047&&z[8]>=1&&z[8]<=64&&z[9]>=0&&z[9]<=0xffffff||
+     z[0]===17&&z.length===7&&z.slice(1,4).every(n=>Math.abs(n)<=20000)&&z.slice(4).every(n=>Math.abs(n)<=861)||
+     z[0]===16&&z.length===4&&[0,1,2].includes(z[1])&&[0,1].includes(z[2])&&z[3]>=10&&z[3]<=2047||
+     z[0]===15&&[4,7].includes(z.length)&&z[1]>0&&z[1]<=2046&&[0,1].includes(z[2])&&z[3]>=2&&z[3]<192||
+     z[0]===13&&z.length===2&&z[1]>0&&z[1]<=192||z[0]===14&&z.length===4||
+     z[0]===12&&z.length===11&&z[3]>0&&z[4]>0&&z[3]+z[4]<=192&&z.slice(5).every(n=>Math.abs(n)<=11000)||
+     z[0]===11&&z.length===3&&z[1]>=8&&z[2]>0&&z[1]+z[2]<=192||
+     z[0]===9&&z.length===5&&z[1]>=2&&[1,3].includes(z[2])&&z[1]*(z[2]+1)<=192||z[0]===8&&z.length===3&&[0,1].includes(z[1])&&[0,1].includes(z[2])&&Math.max(Math.abs(x),Math.abs(y))<=10000000||[9,1,2,7,11,1,7][z[0]]===z.length||z[0]===20&&z.length===8&&z[7]===1||z[0]===7&&z.length===8&&z[7]>0&&z[7]<=192||z.at(-1)===1000&&(z[0]===3&&z.length===8||z[0]===4&&z.length===12)||[1,5].includes(z[0])&&z.length===4||z[0]===2&&(z.length===5||[3,6].includes(z.length)&&[1,2].includes(z[2])&&z[1]>0&&z[1]<=2046))&&z.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=30000000000)
+  if(!op.slice(1).every(Number.isSafeInteger))return false
+  if(m===39)return Math.abs(x)<=30000000&&Math.abs(y)<=15000000&&z>=-637100000&&z<=900000
   if(m===233)return Math.abs(x)<=1230000000000&&Math.abs(y)<=615000000000&&Math.abs(z)<=15000000000000
   if([60,61,62,63,232].includes(m))return Math.abs(x)<=(m===61?1230000000000:2400000000)&&Math.abs(y)<=2400000000&&Math.abs(z)<=42000000000000&&
    (m!==61||z>=0&&x-Math.floor(x/512)*512>=18)&&(m!==62||z>=1&&z<=5)&&(m!==232||z>=-1&&z<=2046)
@@ -50,7 +69,7 @@ function openWorldVault(env){
    else if(['perigee.crests.v1','perigee.axe.v1'].includes(k))check(Array.isArray(data))
    else check(obj(data))
    if(k==='perigee.rangers.1'){
-    check(Number.isInteger(data.hand)&&data.hand>=-1&&data.hand<=9&&Array.isArray(data.done)&&data.done.length===3&&data.done.every(Number.isSafeInteger)&&Array.isArray(data.crowns))
+    check(Number.isInteger(data.hand)&&data.hand>=-1&&data.hand<=10&&Array.isArray(data.done)&&data.done.length===3&&data.done.every(Number.isSafeInteger)&&Array.isArray(data.crowns))
     if(data.quest)check([0,1,2].includes(data.quest.job)&&Number.isInteger(data.quest.goal)&&data.quest.goal>=0&&data.quest.goal<=8)
    }
    if(k==='perigee.bonds.v1')check(Array.isArray(data.pets)&&data.pets.length<=4096&&data.pets.every(p=>Array.isArray(p)&&typeof p[3]==='string'&&p[3].length<=128))
@@ -164,17 +183,37 @@ function openWorldVault(env){
 if(typeof document!=='undefined'){
  globalThis.worldVault=openWorldVault(globalThis)
  ;(async()=>{
+  let slow,failed=false
   try{
    await worldVault.open()
    const files=document.getElementById('gameFiles').content.querySelectorAll('script')
+   const detail=document.getElementById('stepInfo'),retry=document.getElementById('retry')
+   let loaded=0
+   function progress(){
+    clearTimeout(slow)
+    if(failed||typeof earthBoot!=='undefined'&&earthBoot.stopped)return
+    retry.hidden=true
+    detail.textContent='Loading game scripts · '+loaded+' / '+files.length
+    // A slow script can still finish. Offer a retry without cancelling startup.
+    if(loaded===files.length)return
+    slow=setTimeout(()=>{
+     detail.textContent+=' · Waiting for '+files[loaded].getAttribute('src').split('?')[0]
+     retry.hidden=false
+     retry.onclick=()=>location.reload()
+    },22000)
+   }
+   progress()
    await Promise.all([...files].map(file=>new Promise((ok,fail)=>{
     const tag=document.createElement('script')
     tag.async=false;tag.src=file.getAttribute('src')
-    tag.onload=ok;tag.onerror=()=>fail(Error('Could not load '+tag.getAttribute('src')))
+    tag.onload=()=>{loaded++;progress();ok()}
+    tag.onerror=()=>fail(Error('Could not load '+tag.getAttribute('src')))
     document.head.append(tag)
    })))
    document.dispatchEvent(new Event('perigeeready'))
   }catch(e){
+   failed=true
+   clearTimeout(slow)
    document.getElementById('phase').textContent='Could not open your world'
    document.getElementById('stepInfo').textContent=e.message
    const button=document.getElementById('retry');button.hidden=false;button.onclick=()=>location.reload()

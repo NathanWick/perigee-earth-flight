@@ -10,7 +10,7 @@ const [n,slots,refs]=new Uint32Array(data.buffer,data.byteOffset,3)
 const lines=new Int32Array(data.buffer,data.byteOffset+16,n*5)
 const water=(data.length-16-n*20-slots*12-refs*4)/4
 chart.setup(lines)
-assert(water<262144)
+assert(water>262144&&water<=262144+32768)
 let rounded=0
 for(let i=0;i<water;i++){
  const code=lines[i*5+4]
@@ -31,7 +31,7 @@ for(const unit of [512,6144]){
   const node=chart.heads[id],end=node&524287
   const joins=[]
   for(let j=end-(node>>>19);j<end;j++){
-   const ref=chart.refs[j],i=ref&262143
+   const ref=chart.refs[j],i=(ref&262143)+((ref>>>30)<<18)
    assert(i<water)
    const k=i*5
    assert.equal((ref>>>18)&2047,lines[k+4]&2047)

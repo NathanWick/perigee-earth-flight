@@ -171,6 +171,14 @@ void rebuild(){
   }
  }
 }
+// Storage can keep filling even after the last one-metre cell settles.
+bool filling(){
+ for(int j=0;j<num;j++){
+  auto &p=pool[active[j]];
+  if(ab(p.level-p.sill-.14f)>.0005f)return true;
+ }
+ return false;
+}
 void tick(float dt){
  for(int a=0;a<num;a++)pool[active[a]].tick(dt);
  if(previous){

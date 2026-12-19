@@ -1,6 +1,7 @@
 // Only independently existing rangers and sentinels use this pass.
 namespace outposts {
-float objects[64][8],pose[64][3];
+float objects[64][8],pose[64][3],phase[64];
+API(trailPhases) float* trailPhases(){return phase;}
 API(trailGestures) float* trailGestures(){return pose[0];}
 API(trailObjects) float* trailBuffer(){return objects[0];}
 void render(){
@@ -18,7 +19,7 @@ void render(){
   const V trim=rgb(0xeabb68),night=rgb(0x1a3041),cyan=rgb(0x71efed);
   if(kind>=3){
    // Ranger / sentinel. Separate limbs, visor, pack, boots and scarf.
-   float stride=sin1(T*8)*q[5],bob=.023f*sin1(T*1.88f)+.038f*ab(stride);
+   float stride=sin1(phase[i])*q[5],bob=.023f*sin1(T*1.88f)+.038f*ab(stride);
    float lift=pose[i][0],signal=pose[i][1],duck=pose[i][2];bob-=duck*.29f;
    if(fallen){stride=bob=lift=signal=duck=0;}
    V coat=kind==3?rgb(0xa34235):kind==4?rgb(0xd78234):kind==5?rgb(0x218b7c):rgb(0x555aaf);

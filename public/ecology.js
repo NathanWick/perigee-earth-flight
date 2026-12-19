@@ -15,7 +15,7 @@ const habitat=(()=>{
   c.width=c.height=1
   return result
  }
- const load=Promise.all(['earth-land.png','basin-land.png','islands.png','waterways.png'].map(read)).then(arr=>{
+ const load=Promise.all(['earth-land.png','basin-land.png','islands.png','waterways.png?v=81'].map(read)).then(arr=>{
   ;[land,region,islands,waterways]=arr
  }).catch(e=>console.warn('Coast unavailable',e))
  let extra
@@ -52,6 +52,7 @@ const habitat=(()=>{
    return [w*.5+(x*right[0]+y*right[1]+z*right[2])*k,h*.5-(x*up[0]+y*up[1]+z*up[2])*k,k,depth]
   }
   function ground(x,y){
+   if(p.surfaceCrew)return alpine.height(p,x,y)-p.datum-p.h
    const d=Math.hypot(x,y)
    return (height(X+x/cos,Y+y)-base)*Math.max(smooth(34,112,d),smooth(25,106,p.h))-p.h
   }

@@ -16,8 +16,8 @@ window.earthStudio=(()=>{
   ['heading','Heading',0,359,0,1,'°']]
  panel.innerHTML=`
  <div id="studioView" aria-label="Drag to pan and scroll to zoom"></div>
- <aside><div class="studioHeader"><span>PERIGEE &nbsp; / &nbsp; DEV LAB</span><button id="foldStudio" aria-expanded="true" aria-label="Collapse controls">−</button><button id="quitStudio">Exit</button></div>
- <h2>Earth Studio</h2>
+ <aside><div class="studioHeader"><span>NO MAN’S CRAFT &nbsp; / &nbsp; DEV LAB</span><button id="foldStudio" aria-expanded="true" aria-label="Collapse controls">−</button><button id="quitStudio">Exit</button></div>
+ <h2>Earth Studio</h2><button id="studioVisit">Fly to this location</button>
  <div class="studyPair"><select id="siteStudio" aria-label="View location"><option value="">Current position</option>${places}<option value="pan" hidden>Custom position</option></select><strong id="eyeStudio"></strong></div>
  <input id="scaleStudio" type="range" aria-label="Altitude" min="0" max="10000" step="1">
  <div class="studyPair"><button id="lowStudio">Ground</button><button id="midStudio">3 km</button><button id="highStudio">Orbit</button></div>
@@ -130,7 +130,7 @@ window.earthStudio=(()=>{
   sheet.toBlob(file=>{
    if(!file)return
    const a=document.createElement('a')
-   a.href=URL.createObjectURL(file);a.download='Perigee-altitudes.png';a.click()
+   a.href=URL.createObjectURL(file);a.download='No-Mans-Craft-altitudes.png';a.click()
    setTimeout(()=>URL.revokeObjectURL(a.href),5000)
   })
  }
@@ -147,7 +147,7 @@ window.earthStudio=(()=>{
   const g=sheet.getContext('2d')
   g.fillStyle='#091925';g.fillRect(0,0,sheet.width,sheet.height)
   g.fillStyle='#83ecda';g.font='bold 27px sans-serif'
-  g.fillText('PERIGEE   /   '+site,1944,992,430)
+  g.fillText('NO MAN’S CRAFT   /   '+site,1944,992,430)
   g.font='22px monospace';g.fillStyle='#e3eef6'
   g.fillText((lat/radians).toFixed(4)+'°  '+(lon/radians).toFixed(4)+'°',1944,1042)
   g.fillText('Tilt '+val('pitch')+'°   Heading '+val('heading')+'°',1944,1080)
@@ -187,12 +187,24 @@ window.earthStudio=(()=>{
   $('reviewSite').textContent='Capturing '+(costScope.bands.length-scan.i)+' of '+costScope.bands.length
   scan.start=t;layer(scan.i)
  }
+ // Shared inspection lens. Read-only map views never apply the lab sliders
+ // to physics or dispatch movement, vehicle or multiplayer events.
+ function surveyCamera(lat,lon,height,heading=0,pitch=Math.PI/2,day=true){
+  const q={...s,walk:false,feet:undefined,ship:null,body:0,trip:null,swim:false,dive:0,landed:false,bank:0,v:0,pitch:0,thrust:0,lens:1,cameraPitch:pitch}
+  setGeo(q,lat,lon,heading,height-6)
+  const p=view(q)
+  p.noClouds=true;p.aerial=false;p.weather=[-1,0,0,0];p.cloudTime=p.time
+  if(day){p.sun=unit([-.58,.43,.69]);p.light=toBasis(p.basis,p.sun)}
+  return p
+ }
+ function mapSample(mesh,x,y){
+  return mesh.studioPixel?.(x,y)??mesh.mapTerrain(x,y)
+ }
  function render(t){
   if(scan?.done||document.hidden||(!dirty&&t>until)||t-latest<30)return
   latest=t;dirty=false
-  const m=alpine.hydro(),q={...s,walk:false,feet:undefined,ship:null,body:0,trip:null,swim:false,dive:0,landed:false,bank:0,v:0,pitch:0,thrust:0,lens:1,cameraPitch:val('pitch')*radians}
-  setGeo(q,lat,lon,val('heading')*radians,height-6)
-  const p=pose=view(q)
+  const m=alpine.hydro()
+  const p=pose=surveyCamera(lat,lon,height,val('heading')*radians,val('pitch')*radians,false)
   p.tune=compare?[0,0,0,0]:[val('relief')/100-1,val('channel')/100-1,val('snow'),val('valley')/100-1]
   m.tuneEarth(...p.tune)
   p.blendScale=compare?1:val('blend')/100
@@ -260,5 +272,9 @@ window.earthStudio=(()=>{
   e.stopImmediatePropagation()
   if(type==='keydown'&&e.key==='Escape'){e.preventDefault();if(scan)finishScan();else close()}
  },true)
- return {get active(){return active},get pose(){return pose},render,refresh}
+ $('studioVisit').onclick=()=>{
+  if(s.homing||s.trip)return notify('Finish the current flight first')
+  close();earthChart.visit(lat,lon)
+ }
+ return {surveyCamera,mapSample,get active(){return active},get pose(){return pose},render,refresh}
 })()

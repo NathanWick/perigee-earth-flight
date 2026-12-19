@@ -11,7 +11,7 @@ function render(mode,down,ox=.63){
  p[128]=1;p[243]=1;p[241]=(x+ox)-p[0];p[242]=0
  m.render(w,h,mode,0)
 }
-const data=new Uint32Array(m.memory.buffer,m.grass(),1024**2)
+const data=new Uint32Array(m.memory.buffer,m.grass(),2048**2)
 for(let i=0;i<data.length;i++)data[i]=Math.imul(1737991,i^(i>>>11))>>>0
 render(0,Math.PI/2)
 const img=new Uint32Array(m.memory.buffer,m.framebuffer(),w*h)

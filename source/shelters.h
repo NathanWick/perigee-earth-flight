@@ -4,7 +4,44 @@ namespace shelters {
 constexpr V bark=rgb(0x755137),twig=rgb(0xb08045),straw=rgb(0xe8c273),
  leaf=rgb(0x6f9c3a),shade=rgb(0x17151b),slate=rgb(0x706b69);
 
-float perch(int type){
+// A home is a branch of the same live tree that the axe can target.
+// Its address belongs to the animal's territory, independent of the eye.
+struct Branch {U id;Fir tree;float x,y,height,checked;};
+Branch hosts[1024];
+bool livesInTree(int t){
+ auto type=lives::all[t].home;
+ return type==lives::nest||type==lives::roost;
+}
+Branch& branch(float x,float y,U id){
+ auto& b=hosts[hash(id)&1023];
+ auto alive=[](Fir p){
+  return p.h>=5&&!modified(fl(p.x),fl(p.y))&&!grove::gone(p.x,p.y)&&!grove::active(p.x,p.y)&&!woodland::builtOver(p.x,p.y);
+ };
+ if(b.id==id&&(b.tree.h?alive(b.tree):T>=b.checked&&T-b.checked<1))return b;
+ float best=64*64;
+ b={id,{},x,y,0,T};
+ auto consider=[&](Fir tree){
+  float d=sq(tree.x-x)+sq(tree.y-y);
+  if(d>=best||!alive(tree))return false;
+  float a=TAU*rand1(id+401),r=mn(1.83f,.147f*tree.h);
+  float u=tree.x+r*cos1(a),v=tree.y+r*sin1(a);
+  float z=terrainZ(tree.x,tree.y)+.42f*tree.h-elevation(u,v);
+  if(z<1.72f||modified(fl(u),fl(v)))return false;
+  b={id,tree,u,v,z,T};best=d;
+  return false;
+ };
+ for(auto tree:trees)consider(tree);
+ for(int j=fl((y-64)/19);j<=fl((y+64)/19);j++)for(int i=fl((x-64)/19);i<=fl((x+64)/19);i++){
+  Fir p;if(firAt(i,j,p))consider(p);
+ }
+ woodland::visit(x,y,mn(48,root(best)),[&](Fir p,U){return consider(p);});
+ return b;
+}
+
+float perch(int type,U id){
+ if(livesInTree(type)){
+  auto& b=hosts[hash(id)&1023];return b.id==id?b.height:0;
+ }
  auto a=lives::all[type].home;
  return (a==lives::nest||a==lives::roost||a==lives::hive)?1.42f:0.f;
 }
@@ -18,7 +55,8 @@ void draw(int type,float x,float y,U id,float k){
  float d=root(sq(x-X)+sq(y-Y)+sq(z-Z)),f=sm(55,38,d);
  if(f<.004f)return;
  bool near=d<16,mid=d<26;
- bool perched=perch(type)>0;
+ bool perched=perch(type,id)>0;
+ if(livesInTree(type)&&!perched)return;
  float size=f*(perched?1.f:mn(1.6f,mx(.61f,.48f+.59f*k))*(.92f+.15f*rand1(id+47)));
  space({x,y,z},TAU*rand1(id+401),size,d);
  int n=near?7:5;
@@ -39,9 +77,14 @@ void draw(int type,float x,float y,U id,float k){
   }
  };
  if(perched){
-  // Forked sapling, a short low branch for the nest, or a high one
-  // supporting a hanging colony. The fork leaves the entrance unobscured.
+  // The old hive remains the home of the ground-level bee colony.
   bool bees=home==lives::hive;
+  if(!bees){
+   auto &b=hosts[hash(id)&1023];
+   float level=elevation(x,y)+b.height;
+   space({x,y,level-1.42f},TAU*rand1(id+401),1,d);
+   stem({b.tree.x,b.tree.y,level-.79f},pos(.22f,0,1.28f),.105f,.034f,bark);
+  }else{
   V root=pos(-.61f,.03f,-.29f),fork=pos(-.52f,0,1.03f),crown=pos(-.79f,.17f,2.47f);
   grove::perchAt(root.x,root.y,id,x,y,type);
   if(!grove::bend&&grove::gone(root.x,root.y)){
@@ -61,6 +104,7 @@ void draw(int type,float x,float y,U id,float k){
   if(mid){
    ball(-.31f,.46f,2.47f,.58f,.51f,.4f,foliage*1.29f);
    if(!grove::severed)for(int j=-1;j<=1;j+=2)stem(pos(-.6f,0,.29f),pos(-.69f,.4f*j,-.05f),.082f,.018f,bark);
+  }
   }
   if(bees){
    V honey=type==81?rgb(0xb3a190):rgb(0xefaa31);

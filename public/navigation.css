@@ -169,3 +169,101 @@
 #studioReview #saveSheet:disabled{opacity:.42}
 #studioReview #reviewSheet{position:static;width:min(100%,186vh - 128px);height:auto;cursor:zoom-in;flex:none;display:block}
 @media(max-width:660px){#studioReview .reviewBar{flex-wrap:wrap}#studioReview #reviewSite{width:100%}#studioReview #reviewSheet{min-width:640px;align-self:flex-start}}
+
+/* The HUD and travel drawer share the same north-up Earth view. */
+#miniMap{position:absolute;top:120px;left:var(--edge);width:clamp(164px,15vw,210px);border:var(--line);border-radius:15px;background:#061b2be8;box-shadow:0 3px 13px #00122645;padding:4px;overflow:hidden}
+#miniMap button{border:none;background:transparent;font:14px Space;border-radius:10px}
+#miniMap button:hover,#miniMap button:focus-visible{background:#25536b}
+#miniMap button:disabled{opacity:.35;cursor:default}
+#miniMap #miniOpen,#miniView{display:block;width:100%;padding:0;overflow:hidden}
+#miniMap #miniOpen:hover{outline:1px solid #84efd6}
+#miniTools{display:grid;grid-template-columns:1fr 2fr 1fr;gap:2px;padding:3px 31px 0 0}
+#miniTools button{height:33px;padding:0;color:#dbf4ff;font:21px Space}
+#miniTools #miniScale{font:14px Space;color:#91ffe2;background:#163949}
+#miniTools #miniScale:hover{background:#225365}
+#miniMap #miniFold{position:absolute;right:4px;bottom:4px;background:#102e42;color:#fff;width:29px;height:33px}
+#miniFold svg{fill:none;stroke:currentColor;stroke-width:2.4;width:18px}
+#miniMap:has(#miniOpen[hidden]){width:auto;border-radius:12px;padding:0}
+#miniMap #miniFold[aria-expanded=false]{position:static;width:82px;height:35px;gap:5px}
+#miniFold[aria-expanded=false] svg{transform:rotate(180deg)}
+#miniFold[aria-expanded=false]:after{content:'Map'}
+#geoPosition{display:flex;align-items:center;gap:13px;background:#051827;border-radius:13px;padding:7px 10px;font:13px/1.45 Mono}
+#geoPosition strong{display:block;color:#8cffe3;font:15px/1.45 Space}
+#geoPosition span{color:#ffd997;font-size:12px}
+#geoInset{width:96px;border-radius:7px}
+#chartPanel #geoTools button[aria-pressed=true]{color:#89f5da;border-color:#63d9c0a3}
+#chartPanel #geoTools button:disabled{opacity:.4}
+#geoGo{margin-top:6px}
+#reserves .namedStops,#chartPanel .namedStops{font:15px Space;margin:21px 0 8px;color:#cceaf4}
+@media(max-width:850px),(pointer:coarse){
+ #miniMap{width:150px;top:132px}
+ body:not(.walking) #miniMap{top:177px}
+ #miniMap #miniFold{height:36px}
+ #miniTools button{height:36px}
+ #miniTools #miniScale{font-size:13px}
+}
+@media(max-width:540px){
+ #geoPosition{gap:8px;padding:6px}
+ #geoInset{width:77px}
+ #geoPosition strong{font-size:13px}
+ #geoPosition span{font-size:11px}
+ #chartPanel #geoTools{display:grid;grid-template-columns:repeat(3,1fr)}
+ #chartPanel #geoTools button{padding:6px 3px}
+}
+@media(max-height:530px){
+ #miniMap,body:not(.walking) #miniMap{width:144px;top:110px}
+
+}
+@media(min-width:541px) and (max-height:940px){
+ #drawer:has(#chartPanel:not([hidden])){top:12px;max-height:calc(100dvh - 24px);padding:16px}
+ #drawer:has(#chartPanel:not([hidden])) .drawerTitle{height:52px;justify-content:flex-end}
+ #drawer:has(#chartPanel:not([hidden])) .drawerTitle>div{display:none}
+ #drawer:has(#chartPanel:not([hidden])) #travelTabs{margin:-52px 44px 9px 0}
+ #chartPanel #cityMap{width:min(100%,max(300px,calc(126.5dvh - 345px)));margin:auto}
+}
+#hud #miniMap[data-compact]{width:82px;padding:0;border-radius:12px}
+#miniMap[data-compact] :is(#miniView,#miniTools,#miniFold){display:none}
+#miniMap[data-compact] #miniOpen{height:35px;color:#9bffde}
+#miniMap[data-compact] #miniOpen::after{content:"Map ↗"}
+#pinActions{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;background:#071c2bf7;border-radius:12px;padding:6px 9px;margin-top:7px}
+#pinActions #geoLoc{margin:0;flex:auto;line-height:1.4}
+#chartPanel #pinActions #geoGo{width:auto;min-width:108px;max-width:54%;margin:0;padding:9px 12px;flex:none;justify-content:center}
+#geoFilm{position:fixed;inset:0;z-index:12000;overflow:hidden;isolation:isolate;background:#061929;color:white}
+#miniOpen{touch-action:none;-webkit-touch-callout:none}
+.travelTag,.travelControls{position:absolute;left:50%;transform:translateX(-50%);border-radius:22px;background:#031624e3;border:1px solid #caefff42;box-shadow:0 10px 50px #00112155;text-align:center}
+.travelTag{top:max(5%,env(safe-area-inset-top));padding:15px 26px;white-space:nowrap;font:11px Space;letter-spacing:.22em;color:#88fce2}
+.travelTag strong,.travelTag small{display:block;letter-spacing:normal}
+.travelTag strong{font:700 24px Inter;margin:5px 0;color:white}
+.travelTag small{font:13px Space;color:#d8efff}
+.travelControls{bottom:max(6%,env(safe-area-inset-bottom));display:flex;gap:6px;padding:6px}
+.travelControls button{border-radius:16px;padding:13px 20px;white-space:nowrap;font:600 15px Inter;color:white;background:transparent;border:0}
+.travelControls #geoSkip{color:#041929;background:#86ffe4}
+.travelBar{position:absolute;bottom:0;left:0;width:100%;height:5px;background:#031624e0}
+.travelBar i{display:block;height:100%;background:#86ffe4;transform-origin:left}
+body.pinFlight #geoFilm{background:transparent}
+body.pinFlight :is(#hud,#drawer,#pacing,#padHints){visibility:hidden}
+#padAtlasHint,#mapCursor{display:none}
+#drawer.bigMap:has(#chartPanel:not([hidden])){position:fixed;padding:clamp(8px,1.5vmin,15px);display:grid;place-items:center;width:fit-content;max-width:97vw;max-height:96dvh}
+#drawer.bigMap :is(.drawerTitle,#travelTabs,#geoTools,#geoPosition,#geoStops,.namedStops,details){display:none!important}
+#drawer.bigMap #geoPlane{position:relative;width:min(89vw,max(260px,calc((95dvh - 125px)*1.26582)));margin:auto}
+#drawer.bigMap #cityMap{width:100%;box-shadow:0 0 0 1px #86e7ff40,0 11px 45px #00101d88}
+#drawer.bigMap #pinActions{position:static;margin:5px auto 0;min-height:40px;justify-content:center;width:min(88vw,740px)}
+#drawer.bigMap #geoLoc{flex:0 1 auto;font:14px Space;text-align:center;color:#c3e7f6}
+#drawer.bigMap #padAtlasHint{display:block;color:#90ffe5;text-align:center;font:600 clamp(11px,1.5vw,16px) Inter;white-space:pre-wrap;line-height:1.5;margin:9px auto 0}
+#drawer.bigMap #mapCursor{display:block;position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:30px;height:30px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 1px 2px #061929aa,inset 0 0 0 1px #061929aa}
+#mapCursor::before,#mapCursor::after{content:'';position:absolute;top:50%;left:50%;width:44px;height:2px;transform:translate(-50%,-50%);background:linear-gradient(90deg,#fff 38%,transparent 38% 62%,#fff 62%);filter:drop-shadow(0 1px 1px #041929)}
+#mapCursor::after{transform:translate(-50%,-50%) rotate(90deg)}
+
+/* Float the atlas over the paused scene and retain a visible horizon. */
+#drawer:has(#chartPanel:not([hidden])){
+ inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:30;
+ width:min(93vw,740px,calc(55dvh + 240px));max-height:92dvh;
+ background:linear-gradient(150deg,#15364afb,#061829f5 72%);
+ border:1px solid #a8edff52;box-shadow:0 18px 65px #0009,0 0 0 150vmax #03152252
+}
+#drawer.bigMap #chartPanel{max-width:89vw}
+#drawer.bigMap #cityMap{border-radius:12px}
+#drawer.bigMap #pinActions{width:100%}
+#drawer.bigMap #padAtlasHint{max-width:100%;font-size:clamp(11px,1.7vmin,15px)}
+#drawer:not(.bigMap):has(#chartPanel:not([hidden])) #pinActions{bottom:0}
+body:has(#chartPanel:not([hidden])) #hud{visibility:hidden}

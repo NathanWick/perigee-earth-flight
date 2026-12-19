@@ -77,7 +77,7 @@ assert(lights[192]===2&&lights[196]>.91&&lights[200]<0)
 lights[174]=1;park.lights(280.5,-75.95,lights)
 assert.equal(lights[192],2)
 park.travel(3)
-assert(!forge.key('Digit0'))
+assert(!forge.key)
 g.handlers.Digit0()
 const q=g.q
 q.yaw=0

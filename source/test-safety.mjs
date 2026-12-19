@@ -18,7 +18,7 @@ assert(forge.padClear(v),'Initial pad obstructed')
 const pos=local(v)
 
 const reset=()=>{m.resetWorld();m.seedVillage();Object.assign(s,home(),{departure:null,landingPlan:null});board(s);d.repair()}
-const pristine=()=>{assert.equal(d.condition.hp,100);assert.equal(d.condition.plate,100);assert.equal(data.get('pg10:solo'),undefined);assert.equal(m.solidAt(0,25,6),10)}
+const pristine=()=>{assert.equal(d.condition.hp,100);assert.equal(d.condition.plate,100);assert.equal(data.get('pg10:solo'),undefined);assert.equal(m.solidAt(0,25,6),3)}
 for(let fps of [12,30,60,144]){
  reset();lib.takeoff(s);for(let f=0;f<fps*28;f++)fly(s,1/fps,{})
  assert(s.h>300000);pristine()
@@ -48,7 +48,7 @@ const coast=execFileSync('python3',['-c',`from PIL import Image
 import sys
 for n in ['earth-land','basin-land']:sys.stdout.buffer.write(Image.open('public/'+n+'.png').convert('RGB').getchannel('R').tobytes())`],{maxBuffer:5e6})
 new Uint8Array(m.memory.buffer,m.coast(),coast.length).set(coast)
-for(let [x,y] of [[1015241.2976651463, 838076.2535523566], [1258795.2621632991, 261348.1128942468], [1250303.5417802474, -49271.634366492384], [-1199154.849211695, 525256.2336178361]]){
+for(let [x,y] of [[1015241.2976651463, 838076.2535523566], [-978, 649], [1250303.5417802474, -49271.634366492384], [-1199154.849211695, 525256.2336178361]]){
  for(const precision of [false,true]){
  reset();setGeo(s,HOME_LAT+y/6371000,HOME_LON+x/(6371000*Math.cos(HOME_LAT)),0,139.99)
  s.landed=false;s.auto=true;s.fast=!precision;s.precision=precision
@@ -58,7 +58,7 @@ for(let [x,y] of [[1015241.2976651463, 838076.2535523566], [1258795.2621632991, 
  fly(s,60,{});assert(s.landed&&forge.landingClear(s));pristine()
  }
 }
-console.log('All four v20 steep terrain aborts diverted and landed safely')
+console.log('Four steep terrain aborts diverted and landed safely')
 m.enableCoast() // Only the island cases use absolute geographic data. The old local steep slopes predate relocation.
 const chart=execFileSync('python3',['-c',`from PIL import Image
 import sys

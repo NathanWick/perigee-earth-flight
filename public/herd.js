@@ -82,13 +82,15 @@ const animalMotion=(()=>{
   p.bypass=null;p.route=null;p.planAt=now;p.yawRate=p.weave=0;p.attention='rest'
   p.stopRange=keep
   p.comfort=keep+(p.group?2.2+extra:1.1+.92*p.temper+extra)
-  p.engage=p.comfort+(p.group?3.7+3*p.curiosity:2.55+1.12*p.curiosity)
   if(!p.group){
    // Catch up only after losing ground. The destination can be close
    // without creating a distance the pet must maintain afterwards.
    p.stopRange=.43+.37*p.scale
    p.comfort=p.stopRange+.84+.64*p.temper+extra*.5
   }
+  // Use the animal's own comfort radius so it notices a walking
+  // player leaving before a change of pace opens a large gap.
+  p.engage=p.comfort+(p.group?3.7+3*p.curiosity:2.55+1.12*p.curiosity)
   p.amble=(.65+.7*p.temper)*(p.dog?1.21:p.cat?.76:1)
   p.trot=2.85+1.23*sample(p)
   p.run=7.6+1.6*sample(p)+(p.type===1||p.type===7?.6:0)

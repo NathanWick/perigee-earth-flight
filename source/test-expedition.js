@@ -5,7 +5,8 @@
  ok(q.landed,'landing')
  exitShip(q)
  const station=surfaceDelta(q,q.ship.lat,q.ship.lon)
- ok(station[2]>14&&station[2]<16,'ship position')
+ ok(station[2]>4.6&&station[2]<7&&facingShip(q),'ship position')
+ q.yaw+=Math.PI;ok(!facingShip(q),'leave the ship behind')
  const start={lat:q.lat,lon:q.lon}
  step(q,2,{forward:1,boost:true})
  const d=surfaceDelta(q,start.lat,start.lon)[2]

@@ -15,19 +15,17 @@ return {s,home,forge,fly,local:alpine.local,displace,height:alpine.height}`)(
  m,params,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)})
 const {s,home,forge,fly,local,displace,height}=game
 s.tilt=.32
-forge.key('KeyG');forge.key('Digit3');forge.key('KeyV')
 for(const code of [88,89,90,3]){
- forge.stroke(false)
+ forge.campEdit(0,5,0,code)
  assert.deepEqual(JSON.parse(data.get('pg10:solo')).at(-1).slice(1),[0,5,0,code]);assert.equal(m.solidAt(0,5,0),code)
 }
 
 forge.undo();assert.equal(m.solidAt(0,5,0),90)
 forge.world('test');forge.world('');assert.equal(m.solidAt(0,5,0),90)
 forge.undo();forge.undo();forge.undo()
-for(let i=0;i<3;i++)forge.key('KeyV')
-forge.key('KeyT');forge.stroke(false)
+forge.campEdit(0,5,0,92)
 assert.equal(m.solidAt(0,5,0),92)
-forge.key('KeyV');forge.stroke(false)
+forge.campEdit(0,5,0,3)
 assert.equal(m.solidAt(0,5,0),3)
 m.edit(50,2,0,91)
 assert.equal(m.elevation(50.25,2.5),.25)

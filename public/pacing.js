@@ -99,6 +99,8 @@ const pacing=(()=>{
  pane.id='pacing'
  pane.setAttribute('aria-label','Scene frame rate and recent stalls')
  pane.innerHTML='<div class="fpsLive"><strong>—</strong> FPS <span>LIVE · 250 ms</span></div><canvas width="372" height="110" aria-label="Current and previous 20 seconds of scene FPS. Coral marks show slow frames."></canvas><div class="fpsKey"><b>20s —</b><b>Prev —</b><em>F3</em></div><div class="fpsPeak">Worst 2s <b>—</b></div><small>Measuring frame time…</small>'
+ const sampleLabel=document.createElement('div')
+ sampleLabel.id='groundSample';pane.append(sampleLabel)
  $('hud').append(pane)
  const ctx=pane.querySelector('canvas').getContext('2d'),n=pane.querySelector('strong'),avg=pane.querySelector('.fpsKey b'),old=pane.querySelector('.fpsKey b+b'),low=pane.querySelector('.fpsPeak b'),stats=pane.querySelector('small')
  const fps=x=>x==null?'—':x.toFixed(1),ms=x=>x>=100?Math.round(x):x.toFixed(1)
@@ -147,6 +149,7 @@ const pacing=(()=>{
   const diagnostic=typeof costScope!=='undefined'&&costScope.on
   if(diagnostic)costScope.pace(value,worst,hitch)
   if(!pane.hidden&&!diagnostic){
+   sampleLabel.textContent=typeof fieldcraft!=='undefined'?fieldcraft.inspectText?.()||'':''
    n.textContent=value
    low.textContent=worst+' · '+fps(1000/r.peak)+' fps'
    pane.classList.toggle('hitch',hitch)

@@ -167,39 +167,6 @@ header,.hints,#location,#course{filter:none;text-shadow:0 1px 4px #142331}
 #terrainStats svg{width:19px;fill:none;stroke:#a6f0ff;stroke-width:1.6}
 #terrainStats span{font:13px Mono;color:#e9f9ff}
 @media(max-width:760px){#terrainStats{top:86px;font-size:12px}}
-#terraform{position:absolute;top:calc(clamp(22px,4.25vh,50px) + 121px);left:var(--pad);padding:9px 14px;gap:9px;font:14px Space;background:#071b2d88;backdrop-filter:blur(12px)}
-#terraform svg{color:#a4efff;width:18px;height:18px}
-#terraform:hover{background:#124052}
-.editing.walking #footHints,.editing.walking #pilot,.editing.walking #aim,.editing #terraform{display:none}
-#workbench{position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);border:1px solid #baf2ff45;border-radius:18px;padding:12px;background:#061525da;box-shadow:0 8px 35px #05182842;backdrop-filter:blur(13px);width:min(474px,96vw);pointer-events:auto}
-.toolstatus,#materials,.editkeys{display:flex;align-items:center;gap:6px;justify-content:space-between}
-.toolstatus{font:13px Mono,monospace;color:#edfaff;padding:0 5px 10px}
-#saved{color:#94e5cf;font-size:12px}
-#materials button{font:13px Space;position:relative;flex:1;flex-direction:column;border-radius:10px;height:75px;background:#ffffff09;gap:5px;padding:0;min-width:0}
-#materials button:hover,.editkeys button:hover{background:#42677c8f}
-#materials button[aria-pressed=true]{background:#54dbff29;border-color:#9defff;color:#bef4ff;box-shadow:inset 0 0 0 1px #9defff}
-#materials button[data-mat="5"][aria-pressed=true]{background:#ff703733;color:#ffbe8a;border-color:#ff9758;box-shadow:inset 0 0 0 1px #ff9758}
-#materials svg{width:33px;height:33px;stroke:none}
-#materials small{position:absolute;left:5px;top:4px;font:11px Mono;color:#c2d3db}
-.editkeys{margin-top:9px}
-.editkeys button{flex:1;gap:7px;padding:7px 2px;font:14px Space;border-radius:8px}
-.editkeys #applyEdit{background:#b0f2ff;color:#082235}
-.editkeys #applyEdit kbd{color:inherit;border-color:#0b546c42}
-@media(max-width:850px),(pointer:coarse){#workbench{bottom:10px}.editing .meter{display:none}.editing.walking #walkControls{bottom:264px}#terraform{top:190px}#materials button{height:63px;font-size:12px}.editkeys kbd,#terraform kbd{display:none}#materials svg{width:25px;height:25px}.toolstatus{font-size:12px}}
-@media(max-height:530px){#workbench{width:min(370px,55vw);padding:7px}#materials button{height:55px}#terraform{top:129px}.editing.walking #walkControls{bottom:10px}}
-
-#toolTabs,#brushSize{display:flex;align-items:center;justify-content:center;gap:5px}
-#toolTabs{margin-bottom:10px;padding:3px;background:#0003;border-radius:11px}
-#toolTabs button{flex:1;border:0;font:14px Space;border-radius:9px;padding:7px 1px;background:transparent}
-#toolTabs button[aria-pressed=true]{background:#326076;color:#edfeff}
-#toolTabs button:hover,#brushSize button:hover{background:#2d4d62}
-#brushSize{margin-top:8px;font:13px Mono;gap:12px}
-#brushSize button{background:#ffffff13;border-radius:8px;width:40px;height:28px;font-size:18px}
-#brushHint{text-align:center;margin:7px 0 4px;color:#b7dbec;font:13px Space}
-#workbench [hidden]{display:none!important}
-#materials button[data-mat="6"]{font-size:11px}
-@media(max-width:500px){#toolTabs button,.toolstatus{font-size:11px}#materials button[data-mat="6"]{font-size:9px}}
-@media(max-height:570px){#brushHint{display:none}#workbench{bottom:4px}#toolTabs{margin:0 0 3px}.toolstatus{padding-bottom:4px}#materials button{height:45px}#materials svg{height:21px}#brushSize{margin:2px}.editkeys{margin-top:4px}}
 @media(min-width:851px) and (pointer:fine){
  .parked:not(.walking) #flightHints{display:flex}
  .parked:not(.walking) #pilot{bottom:calc(clamp(34px,6vh,82px) + 52px)}
@@ -262,9 +229,7 @@ header,.hints,#location,#course{filter:none;text-shadow:0 1px 4px #142331}
 #travelButton{position:absolute;left:var(--pad);top:calc(clamp(22px,4.25vh,50px) + 121px);background:#09233fcc;backdrop-filter:blur(12px);padding:9px 14px;gap:9px;font:14px Space;border-color:#9ae8fa99}
 #travelButton svg{color:var(--cyan);width:18px;height:18px}
 #travelButton:hover,#wildGuide:hover,#wildReturn:hover{background:#15475c}
-#terraform{left:calc(var(--pad) + 164px)}
 body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
-.editing #travelButton{display:none}
 #drawer:has(#reserves:not([hidden])){width:min(726px,93vw);max-height:calc(100dvh - 116px)}
 #reserves p{line-height:1.5;color:#c6ddec}
 #trails{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -277,13 +242,12 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 #trails button em{display:block;color:#e3f0fd;font:13px Inter;line-height:1.35;margin-top:2px}
 #trails button small{position:absolute;top:9px;left:9px;border-radius:6px;background:#031521d9;padding:4px 7px;color:#cbf8ff;font:12px Mono;letter-spacing:0}
 #wildGuide,#wildReturn{background:#122f46;width:100%;font:15px Space;gap:9px;padding:11px;margin-top:15px}
-@media(max-width:850px),(pointer:coarse){#travelButton{top:190px}#travelButton kbd{display:none}#terraform{left:calc(var(--pad) + 138px)}}
+@media(max-width:850px),(pointer:coarse){#travelButton{top:190px}#travelButton kbd{display:none}}
 @media(max-width:660px){#trails{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#drawer:has(#reserves:not([hidden])){padding:14px;top:64px;max-height:calc(100dvh - 81px)}#trails button{padding:9px}#trails button span{font-size:16px}#trails button em{font-size:12px}}
 @media(max-height:530px){#travelButton{top:129px}body:not(.walking) #travelButton{top:195px}}
 #bondButton{position:absolute;top:calc(clamp(22px,4.25vh,50px) + 121px);left:calc(var(--pad) + 328px);background:#0c2038bd;border-color:#a0e9fe8a;font:14px Space;gap:8px;backdrop-filter:blur(12px);padding:9px 14px}
 #bondButton svg{height:18px;width:18px;color:var(--cyan)}
 #bondButton.hasPets,#bondButton:hover,.leashing #bondButton{background:#0c464bda;color:#a3ffec;border-color:#85fff1b3}
-.editing #bondButton{display:none}
 #leashPrompt{position:absolute;top:61%;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;text-align:center;font:14px Space;padding:10px 16px;border-radius:14px;background:#06172dea;color:#bffef4;border:1px solid #9bfbee80}
 .leashing.walking #aim{box-sizing:content-box;outline:2px solid #91ffed;outline-offset:5px}
 .leashing #space{cursor:crosshair}
@@ -325,13 +289,12 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 .gamepad :is(button,input):focus{outline:3px solid #ffe08a!important;outline-offset:2px;box-shadow:0 0 10px #ffc96c65}
 .gamepad #aim{top:50%}
 #padHints{position:absolute;bottom:3vh;left:50%;transform:translateX(-50%);max-width:70%;text-align:center;white-space:pre-wrap;font:14px Mono,monospace;color:white;border-radius:16px;background:#071522bc;padding:7px 15px;width:max-content}
-.gamepad #workbench:before{display:block;content:"LB / RB   Tool      Y   Group      D-pad   Radius";text-align:center;font:13px Mono;color:#ffe0a4;margin:4px 0 9px}
 .festive.walking #location,.festive.walking #terrainStats,.festive.walking .brand,.festive.walking .hints{text-shadow:0 1px 4px #031726,0 1px 8px #081721}
 .festive.walking #shade{background:linear-gradient(#06193380,transparent 21%,transparent 68%,#001226ab 97%),radial-gradient(ellipse at center,transparent 52%,#05172b4a)}
 .festive.walking #exit{background:#9b1732;color:white;border:1px solid #ffc897;box-shadow:0 3px 15px #24081244}
 .festive.walking #exit:hover{background:#bb2945}
-.festive.walking :is(#bondButton,#travelButton,#terraform,nav button){background:#073833b5;border-color:#eef2d457}
-.festive.walking :is(#bondButton,#travelButton,#terraform,nav button):hover{background:#075449}
+.festive.walking :is(#bondButton,#travelButton,nav button){background:#073833b5;border-color:#eef2d457}
+.festive.walking :is(#bondButton,#travelButton,nav button):hover{background:#075449}
 @media(max-width:800px){#padHints{font-size:12px;bottom:8px;max-width:92%;white-space:normal}}
 .padOnly,.gamepad .keyOnly{display:none!important}
 .gamepad .padOnly{display:block!important}
@@ -352,7 +315,6 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 #herdBox button[aria-pressed=true]{color:#071e2e;background:#a8eeff}
 #herdBox button:disabled{opacity:.45}
 #herdHelp{font:12px Mono;color:#c5e3f4}
-.gamepad.dualsense #workbench:before{content:"L1 / R1   Tool      △   Group      D-pad   Radius"}
 @media(min-width:1100px){
  .gamepad #drawer{width:clamp(414px,32vw,610px)}
  .gamepad #drawer button,.gamepad #quickOptions button,.gamepad #padGuide,.gamepad #padHints{font-size:clamp(16px,1.08vw,26px)}
@@ -360,7 +322,11 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
  .gamepad #herdCaption{font-size:clamp(19px,1.25vw,30px)}
 }
 #load{z-index:80;background:radial-gradient(ellipse at 50% 125%,#18607c,#0b223b 41%,#030912 80%);letter-spacing:0;text-transform:none}
-.startCard{width:min(420px,84vw);text-align:left}
+.startCard{width:min(380px,84vw);text-align:center}
+.startCard img{display:block;width:min(115%,90vw,76dvh);height:auto;position:relative;left:50%;transform:translateX(-50%);margin-bottom:clamp(12px,5dvh,52px);filter:drop-shadow(0 10px 30px #00758f40)}
+#load .startCard h2{font-size:clamp(18px,3.5vw,24px);margin:0 0 18px}
+#load .startCard button{margin:auto}
+@media(max-height:390px){.startCard img{max-width:52dvh}#load .startCard p{min-height:0;margin:8px 0}}
 .topLine{display:flex;align-items:center;gap:16px;color:#92f1d9;font:13px Mono;letter-spacing:.19em}
 .topLine span{color:#92a8bd;border-left:1px solid #496679;padding-left:16px}
 .startCard h2,#inspector h2{font:clamp(23px,4vw,30px)/1.2 Space;letter-spacing:-.03em;margin:16px 0 18px}

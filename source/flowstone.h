@@ -21,7 +21,24 @@ API(caveWater) float level(float x,float y,float feet){
 }
 // Only moving or excavated parts of the lake need a dynamic mesh. The
 // original unedited shore and karst spring stay in the cached rock batch.
+// Spire tips are rebuilt with the stone. Droplets use the live frame
+// clock and hit the higher of the bed and the pool, with no fluid source.
+struct Drip{V tip;float period,phase,landing;};
+Drip points[128];int drops;
+API(caveDrips) int dripCount(){return drops;}
 void channels(){
+ if(params[128])for(int j=0;j<drops&&count<CAP-600;j++){
+  auto &a=points[j];V p=a.tip;
+  float time=T+a.phase;
+  time-=a.period*fl(time/a.period);
+  p.z-=4.905f*time*time;
+  if(p.z<a.landing||!visible(p,.2f))continue;
+  float d=root(dot(p-eye,p-eye));if(d>38)continue;
+  space(p,0,1,d);
+  float r=.016f+.0011f*d;
+  rod(p,p+V{0,0,.042f+.12f*time},r,r*.43f,rgb(0x98caca),5);
+ }
+
  namespace flow=runoff::passage;
  flow::refresh();
  for(int i=0;i<flow::size&&count<CAP-5000;i++){
@@ -218,6 +235,12 @@ void deposits(int x,int y,const Column &c,U id,float bed){
   float height=size*(k?.26f+.66f*rand1(code+2):1);
   float width=mn(.92f,.065f+height*(.067f+.092f*rand1(code+33)));
   spire({x+.5f+dx,y+.5f+dy,rootZ},roof-height-rootZ,width*1.34f,code,c.light,c.lava);
+  if(!k&&!c.lava&&rand1(code+46)<.39f&&drops<128){
+   float lean=width*1.34f*(rand1(code+22)-.5f)*.67f;
+   float stop=c.water>0?mx(lo,c.line):lo;
+   points[drops++]={{x+.5f+dx+lean,y+.5f+dy+lean*sin1(3),roof-height},
+    root(mx(0,roof-height-stop)/4.905f)+1.3f+2.8f*rand1(code+97),13*rand1(code+77),stop};
+  }
   if(c.water<0&&rand1(code+45)<.51f){
    float tip=mn(.7f,height*.36f);
    spire({x+.5f+dx,y+.5f+dy,lo-.18f},tip+.18f,mn(.48f,width),code+47,c.light,c.lava);

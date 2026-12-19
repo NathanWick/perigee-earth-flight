@@ -43,24 +43,139 @@ function displace(q,e,n){
  const lon=q.lon+e/(R*Math.max(.00001,Math.cos((q.lat+lat)/2)))
  setGeo(q,Math.asin(Math.sin(lat)),Math.atan2(Math.sin(lon),Math.cos(lon)),q.yaw,q.h)
 }
+// Earth collisions, timber and the walking camera all use the same
+// fixed-scale chart. Apply exactly the displacement that was swept.
+function chartMove(q,dx,dy){
+ if(!dx&&!dy)return
+ if(q.body!==0)return displace(q,dx,dy)
+ let lat=q.lat+dy/R,lon=q.lon+dx/(R*Math.cos(HOME_LAT))
+ if(Math.abs(lat)>Math.PI/2)lat=Math.asin(Math.sin(lat))
+ if(Math.abs(lon)>Math.PI)lon=Math.atan2(Math.sin(lon),Math.cos(lon))
+ setGeo(q,lat,lon,q.yaw,q.h)
+}
+function buildPace(q){
+ if(q.body!==0||typeof fieldcraft==='undefined'||!(fieldcraft.placing||fieldcraft.binding))return 0
+ return fieldcraft.adjusting ? .65 : 1.35
+}
+function timberStep(q,grounded=.46){
+ // The small airborne tolerance only covers rounding at a contact.
+ return (q.wings||q.jump>0||q.jv>0||q.falling) ? .02 : grounded
+}
 function surfaceDelta(q,lat,lon){
  const dy=lat-q.lat,dx=lon-q.lon
+ // Nearby objects and the parked hull are drawn in chart metres.
+ // Keep long-range navigation and orbital distances on the sphere.
+ if(q.walk&&q.body===0){
+  const east=dx*R*Math.cos(HOME_LAT),north=dy*R,d=Math.hypot(east,north)
+  if(d<1600)return [east,north,d]
+ }
  const x=Math.sin(dx)*Math.cos(lat)
  const y=Math.sin(lat)*Math.cos(q.lat)-Math.cos(lat)*Math.sin(q.lat)*Math.cos(dx)
  const dist=2*R*Math.asin(Math.min(1,Math.sqrt(Math.sin(dy/2)**2+Math.cos(lat)*Math.cos(q.lat)*Math.sin(dx/2)**2)))
  const k=dist/Math.max(1e-12,Math.hypot(x,y))
  return [x*k,y*k,dist]
 }
-function exitShip(q){
+// Use the same bearing for the hint and Triangle. The ship can only be
+// recalled through an explicit action, never by missing a move target.
+function facingShip(q){
+ if(!q.walk||!q.ship||!q.landed||q.wings||q.climb||q.trip||q.exitHop)return false
+ const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
+ if(d>11||d<.01)return false
+ const ahead=e*Math.sin(q.yaw)+n*Math.cos(q.yaw)
+ if(ahead<.65*d||Math.abs(e*Math.cos(q.yaw)-n*Math.sin(q.yaw))>4.7)return false
+ const ship={...q.ship,h:0,walk:false,body:q.body}
+ const ground=typeof alpine==='undefined'?0:alpine.height(ship)-alpine.height(q)
+ const h=1.72+(q.jump||0)-Math.tan(q.tilt)*ahead-ground
+ return h>=-.4&&h<=shipHeight(ship)+2
+}
+function exitShip(q,animate=false){
  if(!q.landed||q.walk)return
  q.swim=false;q.dive=0;q.feet=undefined;q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
  q.ship={lat:q.lat,lon:q.lon,yaw:q.yaw}
- displace(q,-12*Math.sin(q.yaw)-9*Math.cos(q.yaw),-12*Math.cos(q.yaw)+9*Math.sin(q.yaw))
+ // Jump from the leading edge of a wing. Prefer a clear level patch
+ // outside the 4.6 m hull collider, then try the opposite wing.
+ const a=q.yaw,s=Math.sin(a),c=Math.cos(a)
+ const offset=(r,f)=>[r*c+f*s,f*c-r*s]
+ const earth=q.body===0&&typeof alpine!=='undefined'
+ const ground=typeof alpine!=='undefined'?alpine.height(q):0
+ let best
+ for(const [r,f] of [[4.8,1.6],[-4.8,1.6],[5.6,.4],[-5.6,.4],[4,3.6],[-4,3.6],[6.4,2],[-6.4,2]]){
+  const [e,n]=offset(r,f)
+  const z=typeof alpine!=='undefined'?alpine.height(q,e,n):0
+  const score=Math.abs(z-ground)+Math.hypot(r,f)*.11+(earth&&alpine.exitBlocked?.(q,e,n,z)?100:0)
+  if(!best||best.score>score)best={r,f,e,n,z,score}
+ }
+ const {r,e,n,z}=best
+ q.yaw=q.footYaw=Math.atan2(-e,-n)
+ q.tilt=-.12
+ chartMove(q,e,n)
  q.skid=0;q.falling=false;q.v=0;q.jump=0;q.jv=0;q.stride=0;q.east=0;q.north=0
+ if(animate&&best.score<100)wingTransfer(q,false)
+}
+// One reversible path with stable geographic endpoints. Walk down the
+// canopy, push off the wing and flex on contact. Boarding boosts back
+// up to the wing, plants both boots, then crosses to the cockpit.
+function wingTransfer(q,boarding){
+ const ship={...q.ship,body:q.body,h:0,walk:false}
+ const [west,south,d]=surfaceDelta(q,ship.lat,ship.lon)
+ const e=-west,n=-south
+ const floor=typeof alpine!=='undefined'?alpine.height(q):0
+ const base=typeof alpine!=='undefined'?alpine.height(ship):0
+ const z=floor+(q.jump||0),rise=base+shipHeight(ship)+.24-z
+ if(d>17.01||rise<.15||rise>8||q.climb||q.swim)return false
+ const c=Math.cos(ship.yaw),s=Math.sin(ship.yaw),side=e*c-n*s<0?-1:1
+ const u=3.86*side*c-.16*s,v=-3.86*side*s-.16*c
+ const g=localGravity(q.body),kick=1.55*Math.sqrt(g/9.81)
+ const arc=(kick+Math.sqrt(kick*kick+2*g*rise))/g
+ const stride=.72,settle=.32
+ q.exitHop={boarding,lat:ship.lat,lon:ship.lon,e,n,z,rise,u,v,
+  startE:side*1.04*c+1.12*s,startN:-side*1.04*s+1.12*c,
+  g,kick,arc,stride,settle,duration:stride+arc+settle,age:0}
+ q.wings=q.gliding=q.falling=q.scoped=false
+ q.skid=q.east=q.north=q.v=0
+ q.exitTime=undefined
+ stepExit(q,0)
+ return true
+}
+function stepExit(q,dt){
+ const a=q.exitHop
+ if(!a)return false
+ a.age=Math.min(a.duration,a.age+dt)
+ const t=a.boarding?a.duration-a.age:a.age,dir=a.boarding?-1:1
+ const leg=smooth(0,a.stride,t)
+ const air=Math.min(a.arc,Math.max(0,t-a.stride)),f=air/a.arc
+ const plant=Math.max(0,t-a.stride-a.arc)/a.settle
+ const e=mix(mix(a.startE,a.u,leg),a.e,f),n=mix(mix(a.startN,a.v,leg),a.n,f)
+ // Keep the camera outboard of the wing, independent of the astronaut.
+ const view=Math.atan2(-a.e,-a.n)
+ q.yaw=view+Math.sin(Math.PI*t/a.duration)*.44
+ q.tilt=.38-.19*f-.31*smooth(0,1,plant)
+ q.lat=a.lat;q.lon=a.lon;chartMove(q,e,n)
+ q.feet=a.z
+ const hatch=1-smooth(0,.24,leg)
+ q.jump=Math.max(0,a.rise+1.04*(1-leg)+a.kick*air-.5*a.g*air*air-1.32*hatch)
+ q.jv=dir*(a.kick-a.g*air)
+ q.stride=leg*3.7*Math.PI*dir
+ q.v=4*Math.sin(Math.PI*leg)
+ const toWing=Math.atan2(dir*(a.u-a.startE),dir*(a.v-a.startN))
+ const across=Math.atan2(dir*(a.e-a.u),dir*(a.n-a.v))
+ const turn=(a,b,k)=>a+k*Math.atan2(Math.sin(b-a),Math.cos(b-a))
+ a.facing=turn(turn(toWing,across,smooth(.66,1,leg)),view,smooth(.72,1,f))
+ a.tuck=Math.sin(Math.PI*f)
+ a.sweep=dir*Math.sin(2*Math.PI*f)
+ a.bend=.92*hatch+.62*smooth(.70,1,leg)*(1-smooth(0,.14,f))+
+  .91*smooth(.94,1,f)*(1-smooth(.16,1,plant))
+ if(a.age>=a.duration){
+  q.exitHop=null;q.stride=q.v=0
+  if(a.boarding)board(q)
+  else{landOnFoot(q);q.exitTime=q.time}
+ }
+ return true
 }
 function board(q){
  if(!q.walk)return
  const a=q.ship
+ q.exitHop=null;q.exitTime=undefined;q.feet=undefined
  q.swim=false;q.dive=0;q.wings=q.gliding=false;q.skid=0;q.falling=false;q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
  setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=q.lookTilt=0
  q.vel=[0,0,0]
@@ -111,7 +226,7 @@ function swimStep(q,dt,c){
  q.v=Math.hypot(q.east,q.north);q.stride+=q.v*dt
  q.skid=q.dashTime=q.jump=q.jv=0
  const dx=q.east*dt,dy=q.north*dt
- if(q.v>.001&&alpine.swimClear(q,dx,dy))displace(q,dx,dy)
+ if(q.v>.001&&alpine.swimClear(q,dx,dy))chartMove(q,dx,dy)
  const bed=alpine.water(q),top=alpine.line(q)
  const limit=bed-1.72
  if(!q.swim)q.dive=Math.min(-.46,limit)
@@ -121,26 +236,38 @@ function swimStep(q,dt,c){
  return true
 }
 function run(q,dt,c){
+ if(q.exitHop&&stepExit(q,dt))return
  q.yaw+=(c.look||0)*dt*(q.scoped?.32:2.15)
- q.tilt=Math.max(-1.34,Math.min(1.28,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
- if(q.wings&&q.body===0&&typeof forge!=='undefined'&&forge.soar){
+ q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
+ if(q.wings&&solid(q.body)&&typeof forge!=='undefined'&&forge.soar){
   forge.soar(q,dt,c)
   return
  }
  if(q.body===0&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
  if(q.body===0&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
  const f=c.forward||0,x=c.side||0
- const drive=c.boost&&(f||x)
+ const precision=buildPace(q)
+ const drive=!precision&&c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0
  // Metres per second. Double tap, then hold for the faster gait.
- const limit=drive?(c.quick?16:11):6.5
+ const limit=precision||(drive?(c.quick?16:11):3.2)
  const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
  q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
  q.north=mix(q.north,(f*Math.cos(q.yaw)-x*Math.sin(q.yaw))*speed,a)
+ if(precision&&!q.falling){
+  const scale=Math.max(1,Math.hypot(q.east,q.north)/limit)
+  q.east/=scale;q.north/=scale
+ }
+ if(!q.body&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
+  const air=alpine.gust(...alpine.local(q),q.jump)
+  if(air&&!alpine.belowRock(q)){
+   q.east+=a*air[0];q.north+=a*air[1]
+   q.jv=Math.min(21,q.jv+dt*(air[2]-.88*q.jv))
+  }
+ }
  if(!q.falling)slopeStep(q,dt,drive)
  q.v=Math.hypot(q.east,q.north)
- q.stride+=Math.min(14,q.v*2.23)*dt
  if(q.falling||q.jump>0||q.jv>0){
   const g=localGravity(q.body,q.jump)
   q.jv-=dt*g
@@ -160,8 +287,16 @@ function run(q,dt,c){
    }
   }
   let dx=q.east*dt,dy=q.north*dt
-  if(q.body===0&&typeof alpine!=='undefined'){
+  const terrain=q.body===0&&typeof alpine!=='undefined'
+  if(terrain){
    ;[dx,dy]=alpine.deflect(q,dx,dy)
+   // A wall removes the blocked velocity, including the walking bob.
+   if(Math.hypot(dx,dy)<q.v*dt-1e-8){
+    q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
+   }
+  }
+  q.stride+=Math.min(14,q.v*2.23)*dt
+  if(terrain){
    if(sculpted&&forge.move(q,dx,dy)){
     if(q.falling){
      q.jump+=q.jv*dt
@@ -179,13 +314,14 @@ function run(q,dt,c){
     dx*=factor;dy*=factor
    }
   }
-  displace(q,dx,dy);q.feet=undefined
+  chartMove(q,dx,dy);q.feet=undefined
  }
 }
-const farRange=8e8
+const farRange=3.4e8
 function depart(q,id){
  if(!validBody(id)||id===q.body||q.trip||q.walk)return false
  const inter=starOf(id)!==starOf(q.body)
+ q.flare=false
  q.trip={from:q.body,to:id,time:0,duration:inter?22:16,lat:q.lat,lon:q.lon,yaw:q.yaw,h:q.h,pitch:view(q).pitch,bank:q.bank,v:q.v}
  q.brake=0;q.fallFast=q.launchHold=q.hold=q.free=false
  q.pan=q.tilt=q.pitch=q.riseTo=0;q.auto=q.launch=q.coast=q.fast=q.landed=false
@@ -273,6 +409,9 @@ function home(slot=0){
 function globeLens(h,aspect){
  return mix(1,1/Math.min(1,Math.max(.2,aspect)),smooth(START,6500000,h))
 }
+function shipHeight(q){
+ return q.h+(q.body===0&&q.h<16&&typeof alpine!=='undefined'&&alpine.ride?alpine.ride(q):mix(3.25,1.81,smooth(4,16,q.h)))
+}
 function mountView(q,inside,aspect){
  const manual=!q.auto&&!q.launch&&!q.coast&&!q.homing
  const heading=q.yaw+(q.orbitYaw||0)
@@ -287,21 +426,22 @@ function mountView(q,inside,aspect){
  }
  // Lower the automatic chase boom to show the legs clearing their bays.
  // The normal obstruction check below still has the final say.
- if(!inside&&q.body===0&&(q.auto||q.homing||q.landed)){
+ if(!inside&&solid(q.body)&&(q.auto||q.homing||q.landed||q.flare)){
   const framing=1-smooth(29,105,q.h)
   const approach=mix(-.052,-.24,smooth(0,12,q.h))
   pitch=mix(pitch,approach+(q.orbitPitch||0),framing)
  }
- const ground=q.body===0&&typeof alpine!=='undefined'?alpine.height(q):0
+ const ground=typeof alpine!=='undefined'?alpine.height(q):0
  const lens=mix(inside?q.lens||1:1,q.spaceLens||1,high)*globeLens(q.h,aspect)
  const camera={...q,yaw:heading,bank:0,lens}
- const vertical=q.h+1.81
+ const vertical=shipHeight(q)
+ const chartEast=mix(1,Math.max(.175,Math.cos(q.lat))/Math.cos(HOME_LAT),smooth(45,480,q.h))
  const boom=Math.max(19/aspect,q.zoomDistance||28)*(1+.08*Math.max(0,q.thrust))*mix(1,2.65,wide)/mix(1,q.spaceLens||1,high)
  let eye=vertical+1.35,delta
  if(!inside){
   const margin=mix(.125,Math.atan(.325*1.17*lens),wide)
   let ray=pitch+margin
-  if(q.h<150&&q.body===0&&typeof alpine!=='undefined'&&alpine.boom){
+  if(q.h<150&&typeof alpine!=='undefined'&&alpine.boom){
    ray=alpine.boom(q,heading,boom,ray,ground+vertical)
    pitch=ray-margin
   }else if(q.h<150){
@@ -311,12 +451,17 @@ function mountView(q,inside,aspect){
   const back=boom*Math.cos(ray)
   eye=vertical+boom*Math.sin(ray)
   delta=[Math.sin(heading)*back,Math.cos(heading)*back,vertical-eye]
-  displace(camera,-delta[0],-delta[1])
+  // Ground objects use the surface chart, not great-circle metres.
+  // Invert that exact projection so an orbit always closes on the ship.
+  if(q.body===0&&q.h<480)
+   setGeo(camera,q.lat-delta[1]/R,q.lon-delta[0]/(R*Math.cos(HOME_LAT)*chartEast),heading,q.h)
+  else displace(camera,-delta[0],-delta[1])
  }
  camera.cameraPitch=pitch
  const p=view(camera)
  p.skin=q.skin;p.tip=q.tip;p.port=q.port;p.starboard=q.starboard;p.glowL=q.glowL;p.glowR=q.glowR
  p.h=eye;p.anchor=ground;p.clearance=q.h
+ if(q.body===0&&q.h<480){p.chartEast=chartEast;p.hullOrigin=[(q.lon-HOME_LON)*R*Math.cos(HOME_LAT),(q.lat-HOME_LAT)*R]}
  p.bank=q.bank;p.fov+=.052*Math.max(0,q.thrust)*(1-high)
  if(!inside){
   const sink=dot(q.vel,unit(q.pos)),track=Math.atan2(-sink,Math.max(1,dot(q.vel,q.nose)))

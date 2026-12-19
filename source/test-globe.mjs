@@ -9,7 +9,7 @@ const code=['physics','universe'].map(src).join('\n')+'\n'+
  flight.slice(flight.indexOf('function lensZoom('),flight.indexOf("canvas.addEventListener('wheel'"))+
  flight.slice(flight.indexOf('function flightView()'),flight.indexOf('function drawMobile('))
 Function('assert',code+`
-let W=1920,H=1080,firstPerson=false,s,pendingFlight=null,keys={},drag=null,joyX=0,joyY=0,noticeState=null
+const alpine={spaceCamera(){},height(){return 0}};let W=1920,H=1080,firstPerson=false,s,pendingFlight=null,keys={},drag=null,joyX=0,joyY=0,noticeState=null
 let preloads=0;const prepareFlight=()=>{preloads++},notify=()=>{},clearNotice=()=>{},displays=()=>{},$=()=>({})
 const close=(a,b,tol=.00001)=>assert(Math.abs(a-b)<tol,a+' vs '+b)
 function measure(){
@@ -23,10 +23,10 @@ function measure(){
 for(const fps of [12,30,60,144]){
  s=home();board(s);liftOff(s)
  const run=(t,input={})=>{for(let i=0;i<fps*t;i++)fly(s,1/fps,input)}
- run(39.05,{level:true,lift:1,boost:true})
- assert(s.h>15000000&&Math.abs(s.v-1850000)<1&&s.h<15200000)
+ run(36.24,{level:true,lift:1,boost:true})
+ assert(s.h>15000000&&Math.abs(s.v-2016500)<1&&s.h<15200000)
  run(1);assert(s.free&&s.v>0&&s.v<1&&dot(s.pos,s.vel)<0)
- console.log('39 s ascent + brake',fps,s.h)
+ console.log('36.24 s ascent + brake',fps,s.h)
  for(const [w,h] of [[1920,1080],[393,852],[1024,768],[2560,1080]]){
   W=w;H=h;const ratio=measure();assert(ratio>.48&&ratio<.55)
  }

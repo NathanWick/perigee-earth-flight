@@ -291,7 +291,7 @@ const giants=(()=>{
   osc.type='triangle';osc.frequency.setValueAtTime(frequency,start)
   osc.frequency.exponentialRampToValueAtTime(34,start+duration)
   gain.gain.setValueAtTime(volume,start);gain.gain.exponentialRampToValueAtTime(.0001,start+duration)
-  osc.connect(gain);gain.connect(ac.destination);osc.start();osc.stop(start+duration)
+  osc.connect(gain);gain.connect(outsideBus);osc.start();osc.stop(start+duration)
  }
  function receive(a,event){
   if(!a){if(s.climb)dismount();tailHint=null;stunned=-1e12;actors.clear();rocks.length=flashes.length=blasts.length=0;chosen=aimNext=undefined;fireAt=lastSlice=-Infinity;airgun=false;return}
@@ -374,7 +374,7 @@ const giants=(()=>{
  }
  function pilot(){
   const [x,y]=alpine.local(s)
-  return [x,y,alpine.height(s)+(s.walk?1.72+(s.jump||0):s.h+1.81)]
+  return [x,y,alpine.height(s)+(s.walk?1.72+(s.jump||0):shipHeight(s))]
  }
  function place(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),s.yaw,0)}
  // A rider and the drawn hand use one contact point, even during a leap.
@@ -391,7 +391,7 @@ const giants=(()=>{
  }
  function approachHand(){
   const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
-  if(!o||!s.walk||s.body||s.trip||s.climb||forge.enabled)return notify('Summon a giant on foot first · F2')
+  if(!o||!s.walk||s.body||s.trip||s.climb)return notify('Summon a giant on foot first · F2')
   if(liveWorld.now()-o.last<9)return notify('Let the giant settle first')
   liveWorld.post([7,o.id])
  }
@@ -416,7 +416,7 @@ const giants=(()=>{
  })
  function approachTail(){
   const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
-  if(!o||!s.walk||s.body||s.trip||s.climb||forge.enabled)return notify('Summon a giant on foot first · F2')
+  if(!o||!s.walk||s.body||s.trip||s.climb)return notify('Summon a giant on foot first · F2')
   pose(o,liveWorld.now())
   const [x,y,z]=tread(o,0)
   if(z-m.terrainLevel(x,y)>7)return notify('Giant airborne · Wait for touchdown')
@@ -432,7 +432,7 @@ const giants=(()=>{
    }
    dismount();return
   }
-  if(!tailHint||!s.walk||s.body||forge.enabled)return
+  if(!tailHint||!s.walk||s.body)return
   const o=tailHint
   s.wings=s.gliding=false
   s.climb={id:o.id,j:0,offset:0,yaw:o.yaw};s.yaw=Math.PI/2-o.yaw
@@ -521,8 +521,8 @@ const giants=(()=>{
   return true
  }
  function interact(key){
-  if(key==='Digit7'&&near.length&&s.walk&&!s.body&&!forge.enabled){approachHand();return true}
-  if(key==='Digit6'&&near.length&&s.walk&&!s.body&&!forge.enabled){approachTail();return true}
+  if(key==='Digit7'&&near.length&&s.walk&&!s.body){approachHand();return true}
+  if(key==='Digit6'&&near.length&&s.walk&&!s.body){approachTail();return true}
   if(s.climb&&key==='Space'){
    const r=s.climb,o=actors.get(r.id)
    if(!o)return true
@@ -539,7 +539,7 @@ const giants=(()=>{
    }
    return true
   }
-  if(key==='KeyE'&&(s.climb||tailHint&&s.walk&&!forge.enabled)){climb();return true}
+  if(key==='KeyE'&&(s.climb||tailHint&&s.walk)){climb();return true}
   if(s.climb&&['KeyG','KeyU','KeyJ'].includes(key)){notify('Press E to let go first');return true}
   if(!canFly())return false
   if(key==='Digit5'){locate();return true}
@@ -602,7 +602,7 @@ const giants=(()=>{
   populate(x,y,t)
   if(aimNext&&near.some(o=>o.id===aimNext)){locate(aimNext);aimNext=undefined}
   const victim=!s.walk?pilot():[x,y,c[21]+p.h]
-  if(s.walk&&!panel&&!forge.enabled){
+  if(s.walk&&!panel){
    tailHint=near.find(o=>{
     if(!o.hp)return false
     const [a,b,z]=tread(o,0)

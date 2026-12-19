@@ -20,7 +20,7 @@ m.bake();m.seedVillage()
 const sc=Math.PI*6371000/180
 const lines=new Int32Array(net.buffer,net.byteOffset+16,net.readUInt32LE(0)*5)
 const nodes=JSON.parse(read('source/melt.json'))
-const end=(nodes.at(-1)[1]+nodes.at(-1)[2])
+const end=(net.length-16-lines.byteLength-net.readUInt32LE(4)*12-net.readUInt32LE(8)*4)/4
 const profiles=new Int16Array(net.buffer,net.byteOffset+net.length-4*end,end*2)
 const decode=n=>n<0?-n/3:n/16
 let total=0,miss=0,rise=0,err=0

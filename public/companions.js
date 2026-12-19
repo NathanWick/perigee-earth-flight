@@ -194,7 +194,10 @@ const companions=(()=>{
   if(!s.walk||s.body!==0)return []
   return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p),p.x,p.y,p.a,p.motion,...(p.house!=null?[p.house]:[])])
  }
+ let windAt
  function prepare(p,config,nearby){
+  const windDt=Math.min(.14,Math.max(0,p.time-(windAt??p.time)))
+  windAt=p.time
   labels=[];stepGrid.clear()
   const watch=typeof trail!=='undefined'&&trail.beginParty
   if(watch)trail.beginParty()
@@ -218,6 +221,12 @@ const companions=(()=>{
     r.floor=z
     const lag=Math.max(-.27,Math.min(.27,(r.visualZ??z)-z))
     r.visualZ=z+lag*Math.exp(-dt*19)
+   }
+   if(placed&&!housed&&owner!==-5&&typeof blowLoose==='function'&&
+     blowLoose(r,windDt,mesh,r.visualZ,.7+.3*r.scale)){
+    const floor=mesh.elevation(r.x,r.y)
+    r.visualZ=floor+r.windHeight
+    if(owner===-4){r.cx=r.x;r.cy=r.y;r.cz=r.z=floor;r.range=0}
    }
    slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,housed?Math.min(1.6,r.scale):r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}

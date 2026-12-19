@@ -13,16 +13,16 @@ Habitat habitat(float x,float y){
  return {ids[4+i+3*j],x,y,w};
 }
 API(region) int region(float x,float y){return habitat(x,y).kind;}
-float bend(float y){return 62*sin1(.007f*y)+20*sin1(.016f*y);}
+#include "tributaries.h"
 float stream(Habitat b){
- float x=b.x,y=b.y,k=bend(y);
+ float x=b.x,y=b.y;
  switch(b.kind){
  case 9:return root(sq(x*.78f)+sq(y-135))-133+3*sin1(x*.074f);
- case 1:return ab(x-k)-19-4*sin1(y*.034f);
- case 2:return mn(ab(x-.63f*k)-19-6*sin1(y*.026f),ab(x-96+63*sin1(.008f*y))-8);
- case 4:return ab(x-.48f*k)-10;
+ case 1:return tributaries::bank(1,x,y,ab(x-reserveAxis(1,y))-19-4*sin1(y*.034f));
+ case 2:return tributaries::bank(2,x,y,mn(ab(x-reserveAxis(2,y))-19-6*sin1(y*.026f),ab(x-96+63*sin1(.008f*y))-8));
+ case 4:return tributaries::bank(4,x,y,ab(x-reserveAxis(4,y))-10);
  case 7:return root(sq(x*.78f)+sq(y*.68f))-47-5*sin1(.068f*y);
- case 8:return ab(x-.55f*k)-8-2*sin1(.08f*y);
+ case 8:return tributaries::bank(8,x,y,ab(x-reserveAxis(8,y))-8-2*sin1(.08f*y));
  default:return 9999;
  }
 }
@@ -60,6 +60,11 @@ float wildGround(Habitat b,float z){
  }
  }
  float river=b.kind==1||b.kind==2||b.kind==4||b.kind==8?.009f*y:0;
+ if(river&&d>12&&ab(y)>205){
+  // Ridged octaves follow the same rock fields used to route the forks.
+  float folds=sq(1-ab(2*broad-1))+.47f*sq(1-ab(2*m-1))+.19f*sq(1-ab(2*fine-1));
+  s+=sm(205,420,ab(y))*sm(12,170,d)*folds*(b.kind==4?47:b.kind==2?12:26);
+ }
  float ripple=.038f*sin1(1.25f*y+.48f*x)+.019f*sin1(2.5f*y-.4f*x);
  return mix(z,17+river+s+mix(ripple,(fine-.5f)*.48f,sm(0,5,d)),b.w);
 }

@@ -36,8 +36,10 @@ let maxStep=0,peak=0,updates=0,agents=0,drift=0,glance=0
 // the camera as a walker. Approach without contact, then turn and back up.
 for(let i=1;i<=136;i++){
  const dist=Math.max(1.35,5.5-Math.min(i,136-i)*.19)
- // Approach from the north. The southern path runs into another deer.
- const x=a.x,y=a.y+dist,yaw=Math.PI+.16*Math.sin(i*.14)
+ // North now brushes a second deer on steps 12–13. Approach from
+ // the northwest to isolate attention from physical herd contact.
+ const bearing=-.45
+ const x=a.x+dist*Math.sin(bearing),y=a.y+dist*Math.cos(bearing),yaw=Math.PI+bearing+.16*Math.sin(i*.14)
  const args=[0,10+i*step,x,y,6,1,yaw]
  const b=frame(...args),ref=observer.frame(...args)
  maxStep=Math.max(maxStep,Math.hypot(a.x-b.x,a.y-b.y))

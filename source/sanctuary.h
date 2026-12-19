@@ -10,7 +10,7 @@ int accent(int i){
  constexpr int color[]={Copper,Brick,Oak,Hedge,Slate,Brick,Copper};
  return color[i%7];
 }
-bool open(){return last&&used>=last;}
+bool open(){return framewood::complete;}
 void house(int i){
  int x=cx(i),y=cy(i),trim=accent(i);
  tile(x-7,y-7,9,15,15,Stone);
@@ -57,8 +57,8 @@ void house(int i){
   for(int s=-1;s<=1;s+=2)lamp(x+s*3,y-12,10,3);
  }
 }
-API(seedPark) void seedPark(){
- if(open())return;
+void archivePark(){
+ if(last)return;
  for(int i=0;i<houses;i++){first[i]=used;house(i);}
  first[houses]=used;
  // Access road under the front flight of steps.

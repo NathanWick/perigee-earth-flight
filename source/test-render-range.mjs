@@ -12,8 +12,12 @@ function trip(scale){
  assert(Math.abs(m.renderRange(scale)-2240*scale)<.1)
  const revision=m.worldRevision()
  let trees=0,land=0,grass=0,count=0
- for(let j=0;j<90;j++){
-  c[1]+=.22;c[3]+=1/30
+ // Finish with a stationary sample at exactly the same endpoint.
+ // While moving, the scheduler refreshes land at different points on
+ // each run. A detailed riverbank can enter the last metre of view.
+ for(let j=0;j<=90;j++){
+  if(j<90){c[1]+=.22;c[3]+=1/30}
+  else c[3]+=1
   m.render(1280,720,2,0)
   if(layers[8]>=0){trees+=layers[9];count++}
   if(layers[2]>=0)land=Math.max(land,layers[3])

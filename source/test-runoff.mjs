@@ -1,49 +1,57 @@
+import {readFileSync as read} from 'node:fs'
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-const m=new WebAssembly.Instance(new WebAssembly.Module(readFileSync('public/earth3d.wasm'))).exports
-m.prepare();m.bake()
-const c=new Float32Array(m.memory.buffer,m.config(),256)
-function mesh(){
- c.set([7200,-36,14,1,0,-1,1.2,1,0,0,0,1,0,0,0,-1,0])
- c[20]=1;c[21]=m.terrainLevel(7200,-36)
- m.render(512,360,1,0)
- const end=m.triangles()*3,n=m.waveVertices()
- const v=new Float32Array(m.memory.buffer,m.geometry()+(end-n)*16,n*4)
- let inside=0
- for(let i=0;i<v.length;i+=4)
-  if(Math.hypot(v[i],v[i+1])<3&&Math.abs(v[i+2]-14)<.5)inside++
- return inside
+const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+const mono=(name,mode='L')=>execFileSync('python3',['-c','from PIL import Image;import sys;sys.stdout.buffer.write(Image.open("public/"+sys.argv[1]).convert(sys.argv[2]).tobytes())',name,mode],{maxBuffer:12e6})
+const coast=Buffer.concat(['earth-land.png','basin-land.png'].map(name=>mono(name)))
+const islands=mono('islands.png'),rivers=mono('waterways.png')
+new Uint8Array(m.memory.buffer,m.coast(),coast.length).set(coast)
+m.enableCoast();m.prepare()
+import {gunzipSync} from 'node:zlib'
+new Uint8Array(m.memory.buffer,m.islands(),islands.length).set(islands)
+const net=gunzipSync(read('public/drainage.bin'))
+new Uint8Array(m.memory.buffer,m.lineIndex(),net.length).set(net)
+const dem=mono("district.png","RGB").filter((v,i)=>i%3===0)
+new Uint8Array(m.memory.buffer,m.cityDEM(),dem.length).set(dem)
+const grid=mono('watershed.png','RGB').filter((v,i)=>i%3!==0)
+new Uint8Array(m.memory.buffer,m.climateGrid(),grid.length).set(grid)
+assert(m.openChart(net.length))
+m.bake();m.seedVillage()
+const [total,slots,refs]=new Uint32Array(net.buffer,net.byteOffset,3)
+const offset=16+total*20+slots*12+refs*4
+const lines=new Int32Array(net.buffer,net.byteOffset+16,total*5)
+const profiles=new Int16Array(net.buffer,net.byteOffset+offset,(net.length-offset)/2)
+const node=(x,y)=>x+','+y
+const lower=new Map(),parents=new Map()
+const old=262067
+for(let k=0;k<old;k++){
+ const [x,y,u,v]=lines.subarray(k*5,k*5+4)
+ lower.set(node(x,y),profiles[2*k])
+ lower.set(node(u,v),profiles[2*k+1])
 }
-const edit=(...op)=>assert(m.edit(...op),'rejected '+op)
-const depth=()=>m.waterDepth(7200,-36)
-const cut=[]
-for(let i=36;i>=-4;i-=2)cut.push([7200,-i,Math.round((16.6-i*.06)*100),30])
-cut.splice(10,0,[7200,-36,1100,31])
-const record=()=>Array.from({length:41},(_,j)=>[m.waterDepth(7200,4-j),m.terrainLevel(7200,4-j)])
-assert.equal(depth(),0)
-assert.equal(mesh(),0)
-for(const op of cut.slice(0,-5))edit(...op)
-assert.equal(depth(),0,'closed basin must stay dry')
-for(const op of cut.slice(-5))edit(...op)
-const state=record()
-assert(state.every(([d])=>d>.01))
-assert(depth()>5.8&&depth()<6.1)
-assert(m.flowNorth(7200,3)<0)
-assert(m.shoreDistance(7200,-36)<0)
-assert(mesh()>24,'water absent from rendered basin')
-console.log('Connected depth',depth(),'wave vertices in basin',mesh(),'tiles',m.flowTiles())
-for(let j=0;j<4;j++)edit(7200,-15,0,21)
-assert.equal(depth(),0)
-assert.equal(mesh(),0)
-assert(m.waterDepth(7200,-5)>0)
-m.resetWorld()
-assert.equal(m.flowTiles(),0)
-for(const op of cut)edit(...op)
-assert.deepEqual(record(),state)
-assert(mesh()>24)
-m.resetWorld()
-// Standard half-metre shovel cuts from an existing shoreline into dry land.
-for(let i=6;i>=-3;i--)edit(7200,-i,-50,32)
-assert(m.waterDepth(7200,-5)>.01)
-console.log('Dry barrier, connected trench, dam, visual surface, reset, edit replay and shovel passed')
-
+let count=0,wet=0,up=0,branch=0,bad=0
+const cells=new Set()
+for(let k=old;k<profiles.length/2;k++){
+ const [x,y,u,v]=lines.subarray(k*5,k*5+4)
+ const a=profiles[2*k],b=profiles[2*k+1]
+ assert(a>b&&b>0)
+ const to=node(u,v)
+ assert.equal(lower.get(to),b)
+ lower.set(node(x,y),a)
+ if(!parents.has(to))parents.set(to,0)
+ if(parents.get(to)===1)branch++
+ parents.set(to,parents.get(to)+1)
+ cells.add(Math.floor(x/1e6)+','+Math.floor(y/1e6))
+ let last=Infinity
+ for(let j=0;j<=10;j++){
+  const f=j/10,px=x+f*(u-x),py=y+f*(v-y)
+  const z=m.terrainLevel(px,py)
+  wet+=+(m.waterDepth(px,py)>0)
+  up=Math.max(up,z-last);last=z;count++
+  if(Math.abs(z-(a+f*(b-a))/16)>.55)bad++
+ }
+}
+console.log({count,wet,up,branch,bad,regions:cells.size})
+assert.equal(wet,count)
+assert(up<1&&bad===0)
+assert(branch>500&&cells.size>40)

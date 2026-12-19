@@ -60,7 +60,7 @@ bool scene(){
  cutX=maskX;cutY=maskY;
  layer(Blocks);landStart=landEnd=0;blockEnd=count;raster(0,count);
  count=blockEnd=0;
- layer(Village);layer(Trees);drawShip();if(h<36)flora();raster(0,count);
+ layer(Village);layer(Trees);if(!insideRock){drawShip();if(h<36)flora();}raster(0,count);
  count=0;layer(Land);landEnd=blockEnd=count;raster(0,count);
  count=landEnd=blockEnd=0;layer(Sky);raster(0,count);
  count=0;

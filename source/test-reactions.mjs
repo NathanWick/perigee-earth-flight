@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','herd','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {attach,frame,draw,key:keyDown','return {fall,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','herd','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,fall,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert','const trials={people:true};'+reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
@@ -14,7 +14,7 @@ const fieldcraft={lit:false,reward(n){stowed+=n},swish(){}}
 function notify(v){log=v}
 function menu(v){paused=v}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
-trail.attach(m,c)
+trail.attach(m,c);trail.select(4)
 function frame(x,y,dt=.3){
  s.time+=dt;s.lat=HOME_LAT+y/R;s.lon=HOME_LON+x/(R*Math.cos(HOME_LAT))
  const p=view(s)
@@ -37,12 +37,21 @@ trail.hurt(person,true,0)
 assert(person.rank===4)
 for(let j=0;j<18;j++)frame(0,0,.05)
 assert(Math.hypot(person.x-before[0],person.y-before[1])>.4)
+// The settlement now has a timber barrier between the old firing line
+// and the first deer. Test that shot too, then move the trial to open ground.
 s.tilt=.13;s.yaw=0;frame(0,-34)
-const source={x:0,y:-34,z:c[21]+1.72}
+assert(m.solidAt(-1,-30,0))
+trail.beginParty()
+trail.listMember({type:0,id:10,scale:1,x:-1.11,y:-28,visualZ:0},-1)
+const blocked=trail.party[0]
+c.set(unit([blocked.x,blocked.y+34,blocked.z-c[21]-1.72]),13)
+assert.equal(trail.shoot(),false,'Shot went through a village timber')
+frame(0,-48)
+const source={x:0,y:-48,z:c[21]+1.72}
 const prep=(dt=1/60)=>{
  trail.beginParty()
  function push(o,owner){o.visualZ=m.footing(o.x,o.y,2);trail.listMember(o,owner)}
- trail.populate(0,-34,dt,push,(r,i,x,y,q,dt)=>{
+ trail.populate(source.x,source.y,dt,push,(r,i,x,y,q,dt)=>{
   const moved=animalMotion.move(r,q.time,x,y,dt,null,()=>true)
   animalMotion.animate(r,dt,moved,false)
  })
@@ -51,7 +60,7 @@ trials.risk=trials.falls=true
 trail.option('herd',true);prep()
 assert.equal(trail.party.length,8)
 let pack=trail.pack.slice(),first=trail.party[1]
-const other={type:1,id:2,scale:1,x:5,y:-34,visualZ:0}
+const other={type:1,id:2,scale:1,x:5,y:source.y,visualZ:0}
 trail.listMember(other,-1)
 function fire(o){
  c.set(unit([o.x-source.x,o.y-source.y,o.z-source.z]),13)
@@ -67,7 +76,7 @@ assert.equal(trail.bodies.length,1)
 const old=pack.map(p=>p.y)
 for(let j=0;j<55;j++){s.time+=1/60;prep()}
 assert(pack.every((p,i)=>p.down||p.y>old[i]+1.5))
-// Outer runner is now behind a solid village block. Aim through the open lane.
+// Aim through an open lane at a second runner.
 assert(trail.party.some(fire))
 assert.match(trail.chaseText(),/200 pts/)
 for(let j=0;j<360;j++){s.time+=1/60;prep()}
@@ -79,9 +88,9 @@ assert(pack.every(p=>!p.down&&!p.fright))
 assert.equal(trail.bodies.length,0)
 assert.match(trail.chaseText(),/0 pts/)
 trials.sound=true;trials.fear=true
-const group=[{type:1,x:42,y:-28},{type:4,x:43,y:-28},{type:1,x:1,y:180}]
+const group=[{type:1,x:42,y:source.y+6},{type:4,x:43,y:source.y+6},{type:1,x:1,y:180}]
 for(const p of group)trail.listMember(Object.assign(p,{visualZ:m.terrainLevel(p.x,p.y),scale:1}),-1)
-trail.reportShot(0,-34,1.72,false)
+trail.reportShot(source.x,source.y,source.z,false)
 assert(group[0].fright&&group[1].fright&&!group[2].fright)
 trail.respond(source,trail.party[0])
 

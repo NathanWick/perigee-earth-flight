@@ -8,6 +8,7 @@ struct Agent{
  float gx,gy,look,speed,turn,gait,rest,eat,gaze,loft;
  float next,until,safe,winded,stamina,avoid,steer,stuck,desire;
  U serial,quarry; int action; float panic,shock,dx,dy;
+ float airZ,airV;
 };
 constexpr U total=4096;
 Agent cache[total];
@@ -178,6 +179,9 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   // Keep running past the first instant of safety.
  }else if(o.action==Flee){
   o.look=o.yaw+(bold>.5f?1:-1)*1.38f;stop(Watch,.85f+bold);
+ }else if(air&&shelters::livesInTree(t)&&shelters::perch(t,home.id)>0&&(r.rest>.65f||bad)){
+  if(dist(o.x-x,o.y-y)>.18f)goal(Home,x,y,stroll*1.65f,.35f);
+  else stop(bad?Cover:Rest,.8f);
  }else if(bad&&!water){
   if(toHome>mx(1.8f,k*2.5f))goal(Cover,home.x+.3f*(x-home.x),home.y+.3f*(y-home.y),stroll*1.65f,1);
   else stop(Cover,.8f);
@@ -235,7 +239,8 @@ bool trunk(float x,float y,float width){
   for(auto f:trees)if(near(f))return true;
   if(!params[131]&&(near({-6.18f,11.8f,7.42f})||near({6.18f,11.8f,7.42f})))return true;
  }
- Fir f;return firAt(fl(x/19),fl(y/19),f)&&near(f);
+ Fir f;if(firAt(fl(x/19),fl(y/19),f)&&near(f))return true;
+ return woodland::visit(x,y,width+.54f,[&](Fir p,U){return near(p);});
 }
 API(petTrunk) int petTrunk(float x,float y,float width){return trunk(x,y,width);}
 bool legal(int t,float x,float y,float z,float stride,float w,bool careful){
@@ -363,9 +368,19 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   if(wing){
    float alt=height;
    if(o.action==Flee)alt=mx(alt,1.81f+1.85f*k);
-   if(o.action==Cover)alt=shelters::perch(t)+.18f;
+   if(o.action==Cover&&shelters::perch(t,home.id)>0)alt=shelters::perch(t,home.id)+.18f;
    o.loft+=limit(alt-o.loft,step*(k>.4f?4.5f:1.65f));
   }
+ }
+ if(!water&&(params[134]==6||o.airZ>0)&&!fresh&&dt>0){
+  float age=mn(.2f,dt);
+  V air=weather::gust(o.x,o.y,o.airZ);
+  float drag=1/mx(1,.52f+k*.5f);
+  float a=o.x+air.x*age*drag,b=o.y+air.y*age*drag;
+  if(o.airZ>2||(!modified(fl(a),fl(b))&&shoreDistance(a,b)>-.5f)){o.x=a;o.y=b;}
+  o.airV+=age*(air.z*drag-9.81f-1.3f*o.airV);
+  o.airZ=mx(0,o.airZ+age*o.airV);
+  if(o.airZ<=0)o.airV=0;
  }
  activity[o.action]++;
  data[bank].add(o,home.id,t,k);

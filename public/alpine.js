@@ -1,9 +1,9 @@
 // One surface model feeds the CPU and GPU. The on-foot camera and all
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
- let avatar
+ let avatar,waterDebt=0,hydraulicCPU=0
  let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
- let indoors=false,severe=false,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
+ let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
  // multiple sustained misses to step down, a longer stable run to step up.
  // A healthy display locked to 60 Hz must not be treated as overloaded.
@@ -11,7 +11,7 @@ const alpine=(()=>{
   let last=0,n=0,late=0,fast=0,rung=0,clean=0,mode=-1
   const ratios=[1,.82,.68,.55]
   return (t,quality,hardware,playing)=>{
-   const profile=quality+3*Number(hardware),dt=t-last
+   const profile=quality+3*Number(hardware),dt=Math.max(1,t-last-hydraulicCPU)
    if(mode!==profile){mode=profile;rung=0;last=0}
    if(!playing||!last||dt>1500||dt<=0||quality===1){
     last=playing?t:0;n=late=fast=clean=0
@@ -37,13 +37,18 @@ const alpine=(()=>{
  // Some browsers emulate WebGL in software. Observe actual presentation
  // intervals. One shader compile, paused tab or time jump cannot trigger this.
  function slowSurface(now,visible,automatic){
-  const dt=now-sampleAt
-  if(!automatic||!visible||!sampleAt||dt>1800){
+  const dt=now-sampleAt-hydraulicCPU
+  if(!automatic||!visible||!sampleAt){
    sampleAt=visible&&automatic?now:0
-   samples=slowFrames=chronic=checks=0
+   stalled=samples=slowFrames=chronic=checks=0
    return false
   }
   sampleAt=now
+  // Repeated multi-second frames on an emulated GPU are real
+  // presentation stalls. A single compilation pause is insufficient.
+  stalled=dt>=550?stalled+1:0
+  if(stalled>=4)return true
+  if(dt>1800){samples=slowFrames=chronic=checks=0;return false}
   // Some emulated graphics drivers sustain 8–10 FPS without hitting
   // the severe-stall cutoff. Require four poor windows in a row.
   if(dt>85)chronic++
@@ -54,6 +59,8 @@ const alpine=(()=>{
   samples=slowFrames=chronic=0
   return switchOver
  }
+ const ride=q=>m?.landingHeight?.(...local(q),q.yaw,q.h)??3.25
+ const chartScale=p=>p.walk?1:p.chartEast??mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h))
  const local=p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R]
  // A flooded gallery can be underneath dry terrain. Resolve the water
  // plane and the bottom in the player's current vertical interval only.
@@ -74,16 +81,33 @@ const alpine=(()=>{
   if(z> -1e6)return Math.max(z,m.footing(x,y,z+.025))
   return underground(q,x,y)?m.footing(x,y,q.feet+.98):m.terrainLevel(x,y)
  }
+ // Keep sub-centimetre camera motion even when the longitude is
+ // millions of metres away from zero. Each chart spans 8 km.
+ function chart(p){
+  const a=p.lon*R,b=p.lat*R,i=Math.floor(a/8192),j=Math.floor(b/8192)
+  return [i,j,a-i*8192,b-j*8192,Math.max(.18,Math.cos(p.lat))]
+ }
+ // Keep the fractional eye position through the WASM boundary once
+ // float coordinates are spaced a few centimetres or more apart.
+ function walkingGround(x,y){
+  return m.walkHeight&&Math.max(Math.abs(x),Math.abs(y))>=524288?m.walkHeight(x,y):m.elevation(x,y)
+ }
  function height(p,e=0,n=0){
-  if(!m||p.body!==0)return 0
+  if(!m)return 0
+  if(p.body){
+   if(!m.otherFloor||!solid(p.body))return 0
+   const [i,j,x,y,c]=chart(p)
+   return m.otherFloor(p.body,i,j,x+e/c,y+n)
+  }
   const [x,y]=local(p)
   if(!e&&!n&&Number.isFinite(p.anchor))return p.anchor
   if(!e&&!n&&p.walk&&Number.isFinite(p.feet))return p.feet
   if(!e&&!n&&p.walk===false)return m.terrainLevel(x,y)
-  return m.elevation(x+e,y+n)
+  const z=p.walk?walkingGround(x+e,y+n):m.elevation(x+e,y+n)
+  return p.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x+e,y+n,z):z
  }
  // Keep the volume in front of the ship until it clears the upper deck.
- const weight=p=>m&&p.body===0?smooth(3600,1280,p.h/(p.blendScale||1)):0
+ const weight=p=>m&&p.body===0?smooth(8200,4750,p.h/(p.blendScale||1)):0
  // Exact nested lattices in the same metre chart as the surface renderer.
  // Only one slice (1,024 points) per frame, including during a fast descent.
  const bands=[[128,22000,16800,3800],[32,14500,11500,3500],[8,8200,5800,1950]]
@@ -271,6 +295,7 @@ const alpine=(()=>{
  // Inflate the landscape by the span of the hull, with a gradual
  // approach to slopes. Buildings are handled separately as breakable voxels.
  function clearance(q,ground){
+  if(q.body)return 0
   if(!m)return 0
   const [x,y]=local(q)
   let limit=0
@@ -288,7 +313,7 @@ const alpine=(()=>{
   const [x,y]=local(q),a=Math.sin(heading),b=Math.cos(heading)
   let low=-1.48
   for(let i=1;i<=Math.ceil(length);i++){
-   const h=m.terrainLevel(x-i*a,y-i*b)+1.15-z
+   const h=(q.body?height(q,-i*a,-i*b):m.terrainLevel(x-i*a,y-i*b))+1.15-z
    if(i*i+h*h>length*length&&h<0)continue
    if(h>0&&i<5)continue
    low=Math.max(low,Math.atan2(h,i))
@@ -300,6 +325,12 @@ const alpine=(()=>{
   const gl=canvas.getContext('webgl2',{alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
    preserveDrawingBuffer:mobile,powerPreference:mobile?'default':'high-performance'})
   if(!gl)return null
+  // Avoid seconds-long frames on software WebGL. Explicit GPU mode
+  // still lets a player opt in, including on emulated adapters.
+  if(earthBoot.state.surface==='auto'){
+   const info=gl.getExtension?.('WEBGL_debug_renderer_info')
+   if(info&&/SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))return null
+  }
   const program=gl.createProgram()
   function attach(type,src){
    const shader=gl.createShader(type)
@@ -488,9 +519,12 @@ const alpine=(()=>{
      }
      // Maintain the water material under the low-altitude surface rings.
      // Let the native animated surface and underwater lighting take over.
-     if(dist>48.&&immersion.x<.01){
+     // Terrain vertices carry live hydraulic coverage in alpha 240..255.
+     // Neither survey may overwrite a dry crest as the camera backs up.
+     float surveyWater=clamp((receiveSun*255.-240.)/15.,0.,1.);
+     if(dist>48.&&immersion.x<.01&&surveyWater>0.){
       vec3 water=drainage(world.xy,width,false,pdx,pdy);
-      float river=water.x;
+      float river=water.x*surveyWater;
       vec3 stream=streamTint(water.y,grain);
       col=mix(col,mix(stream,haze,fog),river*.94*smoothstep(48.,118.,dist));
      }
@@ -498,7 +532,7 @@ const alpine=(()=>{
      if(dist>300.&&all(greaterThan(chart,vec2(.0)))&&all(lessThan(chart,vec2(1.)))){
       float water=textureLod(channels,chart,log2(max(1.,width/8.))).r;
       water=mix(water,sqrt(water),smoothstep(14.,64.,width))*reserveSupply(world.xy);
-      col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water*smoothstep(300.,1100.,dist));
+      col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water*surveyWater*smoothstep(300.,1100.,dist));
      }
      }
      vec2 bias=vec2(0.);
@@ -852,6 +886,7 @@ const alpine=(()=>{
    }
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   }
+  const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic')
   function texture(id,key,size,ptr,mask=false){
    gl.activeTexture(gl.TEXTURE0+id)
    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
@@ -859,7 +894,10 @@ const alpine=(()=>{
    gl.texImage2D(gl.TEXTURE_2D,0,id===2?gl.R32F:mask?gl.R8:gl.RGBA,size,size,0,mask?gl.RED:gl.RGBA,id===2?gl.FLOAT:gl.UNSIGNED_BYTE,data)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mask?gl.NEAREST:gl.LINEAR_MIPMAP_LINEAR)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,mask?gl.NEAREST:gl.LINEAR)
-   if(!mask)gl.generateMipmap(gl.TEXTURE_2D)
+   if(!mask){
+    gl.generateMipmap(gl.TEXTURE_2D)
+    if(anisotropy)gl.texParameterf(gl.TEXTURE_2D,anisotropy.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+   }
    gl.uniform1i(loc(key),id)
    return data
   }
@@ -868,7 +906,7 @@ const alpine=(()=>{
   landforms().forEach((data,i)=>gl.texSubImage2D(gl.TEXTURE_2D,i,0,0,512>>i,512>>i,gl.RGBA,gl.UNSIGNED_BYTE,data))
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.uniform1i(loc('forms'),7)
-  texture(0,'grass',1024,m.grass());texture(1,'rock',2048,m.rock())
+  texture(0,'grass',2048,m.grass());texture(1,'rock',2048,m.rock())
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())
   gl.generateMipmap(gl.TEXTURE_2D)
@@ -911,8 +949,13 @@ const alpine=(()=>{
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
    const ground=p.walk&&p.h<210&&config[16]!==2
+   // Mesh generation in hardware mode has no per-pixel cost. Do not
+   // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
+   const meter=ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
+   const mark=meter?performance.now():0
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,ground?2:1,nHull,config)
    else m.render(w,h,ground?2:1,nHull)
+   if(meter)hydraulicCPU+=Math.max(0,performance.now()-mark-4)
    const count=m.triangles()*3,first=m.first(),end=m.last()
    gl.viewport(0,0,w,h)
    if(lastShadow!==m.shadowVersion()){
@@ -946,7 +989,7 @@ const alpine=(()=>{
     }
    }
    gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
-   gl.uniform1f(chartScaleLoc,p.walk?1:mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h)))
+   gl.uniform1f(chartScaleLoc,chartScale(p))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,+(p.aerial!==false))
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
    gl.uniform2f(immersion,p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
@@ -1048,6 +1091,92 @@ const alpine=(()=>{
   m.visualPass(3)
   return titanRange()
  }
+ // One camera and pose for both the Earth scene and the other worlds.
+ function pilotPose(p){
+  avatar??=new Float32Array(m.memory.buffer,m.playerPose(),16)
+  avatar.fill(0)
+  if(!p.walk||p.mirror)return
+  const hop=s.exitHop
+  const blend=hop?1:s.exitTime!=null?1-smooth(0,.37,s.time-s.exitTime):0
+  const third=(s.third||blend>.01)&&!s.scoped
+  const [r,u,f]=p.basis
+  const speed=Math.hypot(s.east,s.north)
+  const fly=third&&s.wings&&!s.gliding&&!s.swim?smooth(11,23,s.v)*smooth(0,1.6,s.jump):0
+  let off=third?mul(add(add(mul(f,-3.75-fly*.52),r,.64+fly*.11),u,.36-fly*.12),s.third?1:blend):null
+  if(off&&s.third&&p.buildBack>3.75)off=add(off,f,3.75-p.buildBack)
+  return {hop,speed,fly,off}
+ }
+ function suitPose({hop,fly,speed},off){
+  avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,+(s.jump>.12&&!hop),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
+  if(hop&&off){
+   avatar[11]=hop.facing-s.yaw
+   avatar.set([hop.tuck,hop.sweep,hop.bend],13)
+   config[248]=config[180]=config[182]=0
+  }else if(off&&fly>0){
+   const turn=speed>.1?Math.atan2(s.east,s.north)-s.yaw:0
+   avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(speed,s.jv+speed*.23)],10)
+  }
+ }
+ function spaceCamera(p){
+  if(!p.body||!solid(p.body)||!m?.surfaceCrew||s.trip||p.mirror||p.tune||p.h>=8200)return
+  p.surfaceCrew=true
+  p.crust=smooth(8200,4750,p.h)
+  p.datum=p.walk?(s.exitHop?s.feet:height(p)):height(s)
+  if(!p.walk)return
+  const pose=pilotPose(p)
+  if(pose.off){
+   const [e,n,z]=pose.off
+   const limit=height(p,e,n)+.25-p.datum-p.h
+   pose.off[2]=Math.max(z,limit)
+   p.lon+=e/(R*Math.max(.00001,Math.cos(p.lat)))
+   p.lat+=n/R;p.h+=pose.off[2]
+  }
+  p.suit=pose
+ }
+ let layer,ink,pixels
+ function surfaceCrew(p){
+  const [x,y,d]=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0,0]
+  const mode=p.mountPose?2:p.ship&&d<=135?1:0
+  const scale=Math.min(1,1000/W,680/H,Math.sqrt((p.speed>2?310000:520000)/(W*H)))
+  const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
+  if(!layer)layer=document.createElement('canvas')
+  if(!pixels||layer.width!==w||layer.height!==h){
+   layer.width=w;layer.height=h;ink=layer.getContext('2d')
+   pixels=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),w*h*4),w,h)
+  }
+  const old=config.slice()
+  const [east,north,a,b,c]=chart(p)
+  const [e,n]=p.mountPose?fromBasis(p.basis,p.mountPose.center):[x,y]
+  config.set([a,b,p.h,p.time,0,-1,p.fov,...p.basis.flat(),mode,e,n,p.ship?.yaw??s.yaw,1,p.datum,p.clearance||0])
+  config.set([a+e/c,b+n,+!!mode,...worldRGB(p.body).map(t=>t*255),c,mode===1?height({...p.ship,body:p.body}):0],112)
+  if(p.mountPose)config.set([...p.mountPose.center,...p.mountPose.body.flat()],100)
+  config[170]=config[180]=config[182]=config[248]=0
+  config.set(p.sun,171)
+  avatar??=new Float32Array(m.memory.buffer,m.playerPose(),16)
+  avatar.fill(0)
+  if(p.suit)suitPose(p.suit,p.suit.off)
+  m.surfaceCrew(w,h,nHull,p.body,kind(p.body),east,north)
+  config.set(old)
+  ink.putImageData(pixels,0,0)
+  ctx.save();ctx.globalAlpha=p.crust;ctx.drawImage(layer,0,0,W,H)
+  if(kind(p.body)===11){
+   const life=habitat.draw(p,W,H)
+   if(life)ctx.drawImage(life,0,0,W,H)
+  }
+  ctx.restore()
+ }
+ function intersection(p,x,y){
+  if(!m.streetSign||typeof junctions==='undefined')return
+  let best=110**2,cross
+  if(p.h<86&&Math.max(Math.abs(x),Math.abs(y))<11200)for(const row of junctions){
+   const d=(row[0]+5-x)**2+(row[1]+5-y)**2
+   if(d<best){best=d;cross=row}
+  }
+  if(!cross){m.streetSign(0,0);return}
+  const [a,b,street,avenue]=cross
+  const z=m.streetSign(a+5,b+5)
+  if(z>-1e7&&best<24**2)p.street=[a+5-x,b+5-y,z+2.68-p.h-height(p),street,avenue]
+ }
  function present(p,alpha){
   latestTitan=null
   if(!alpha){
@@ -1061,9 +1190,11 @@ const alpine=(()=>{
   if(alpha===1&&!p.walk&&p.h>360)survey(p)
   const mobile=earthBoot.state.mobile
   if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
-  const [x,y]=local(p),shift=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0]
+  const [x,y]=local(p),origin=p.ship?local(p.ship):p.hullOrigin
+  intersection(p,x,y)
+  const shift=p.ship?[origin[0]-x,origin[1]-y]:[0,0]
   const now=performance.now(),moving=p.speed>.3||!previous||previous.yaw!==p.yaw||previous.pitch!==p.pitch||p.h!==previous.h
-  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&typeof started!=='undefined'&&started,earthBoot.state.surface==='auto')){
+  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto')){
    fallback()
    if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
    earthBoot.state.switched=true
@@ -1077,6 +1208,7 @@ const alpine=(()=>{
   const budget=mobile?(renderer?[700000,1000000,430000]:[188000,380000,140000])[level]:
    renderer?[2160000,3600000,720000][level]:active?[p.walk?195000:215000,480000,180000][level]:[490000,1250000,280000][level]
   const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
+  hydraulicCPU=0
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
   if(screen.width!==w||screen.height!==h||(!renderer&&!image)){
@@ -1101,6 +1233,9 @@ const alpine=(()=>{
    config[16]=2
    config.set([...pose.center,...pose.body.flat()],100)
   }
+  // Keep the original hull coordinates out of the view-space round trip.
+  config[114]=+(!!origin&&!!config[16])
+  if(config[114])config.set(origin,112)
   let count=0
   const companionsNearby=[]
   if(joined)for(const peer of peers.values()){
@@ -1149,7 +1284,8 @@ const alpine=(()=>{
   if(typeof park!=='undefined')park.lights(x,y,config)
   companions.prepare(p,config,companionsNearby)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
-  if(p.walk&&!p.swim&&p.body===0&&!s.scoped&&!s.climb&&!forge.enabled&&typeof fieldcraft!=='undefined'&&fieldcraft.snake)config[248]=6
+  if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
+  if(p.walk&&!p.swim&&p.body===0&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake)config[248]=6
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
    const sample=typeof costScope!=='undefined'&&costScope.on,at=sample?performance.now():0
@@ -1160,31 +1296,29 @@ const alpine=(()=>{
   // The surface mesh is indexed in chart metres, unlike the globe.
   // Render it at its real east-west scale in flight. Preserve local units
   // at walking height for the block grid, contact and the avatar.
-  m.chartScale?.(p.walk?1:mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h)))
+  m.chartScale?.(chartScale(p))
   let renderX=x,renderY=y
   if(m.playerPose){
-   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),10)
-   avatar.fill(0)
-   if(p.walk&&!p.mirror){
-    const third=s.third&&!s.scoped&&!forge.enabled
-    const [r,u,f]=p.basis
-    let t=0,dx=0,dy=0,dz=0
-    if(third){
-     const off=add(add(mul(f,-3.75),r,.64),u,.36)
-     for(let j=1;j<=24;j++){
-      const k=j/24,a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+k*off[2]
+   const pose=pilotPose(p)
+   if(pose){
+    const {off}=pose
+    let t=0
+    if(off){
+     const samples=Math.max(24,Math.ceil(Math.hypot(...off)*5))
+     for(let j=1;j<=samples;j++){
+      const k=j/samples,a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+k*off[2]
       if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.footing(a,b,z)>z-.18||m.ceiling(a,b,z-.17)<z+.18)break
       t=k
      }
      if(t>.24){
-      p.shoulder=[dx,dy,dz]=mul(off,t)
+      const [dx,dy,dz]=p.shoulder=mul(off,t)
       renderX=x+dx;renderY=y+dy
       config[0]=renderX;config[1]=renderY;config[2]+=dz
       config[241]=renderX-config[0];config[242]=renderY-config[1]
       config[17]-=dx;config[18]-=dy
      }
     }
-    avatar.set([1,dx,dy,dz,+(t>.24),s.stride||0,s.v||0,+(s.jump>.12),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
+    suitPose(pose,p.shoulder)
    }
   }
   let bits
@@ -1211,23 +1345,58 @@ const alpine=(()=>{
   const [x,y]=local(q)
   if(m.modified(Math.floor(x),Math.floor(y))||m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return null
   const span=.58
-  return [(m.terrainLevel(x+span,y)-m.terrainLevel(x-span,y))/(span*2),
-          (m.terrainLevel(x,y+span)-m.terrainLevel(x,y-span))/(span*2)]
+  const sample=m.walkHeight&&Math.max(Math.abs(x),Math.abs(y))>=524288?m.walkHeight:m.terrainLevel
+  return [(sample(x+span,y)-sample(x-span,y))/(span*2),
+          (sample(x,y+span)-sample(x,y-span))/(span*2)]
  }
  function deflect(q,dx,dy){
   const [x,y]=local(q)
-  if(m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
   if(typeof fieldcraft!=="undefined"&&fieldcraft.timberBlock)[dx,dy]=fieldcraft.timberBlock(q,x,y,dx,dy)
+  if(m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
   m.slide(x,y,dx,dy)
   if(typeof fortress!=='undefined')return fortress.block(q,x,y,config[120],config[121])
   return [config[120],config[121]]
  }
+ function exitBlocked(q,e,n,z){
+  if(!m)return false
+  const [x,y]=local(q),a=x+e,b=y+n
+  if(m.ceiling(a,b,z)<z+1.92||m.petTrunk(a,b,.42)||m.waterDepth(a,b)>.28)return true
+  for(const [u,v] of [[.4,0],[-.4,0],[0,.4],[0,-.4]])if(Math.abs(m.elevation(a+u,b+v)-z)>.42)return true
+  return false
+ }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
-  flowStep(dt){return m?.flowStep?.(dt)},
+  // The visible funnel and gameplay sample the same world-space field.
+  get funnel(){return config?.[134]===6&&s.body===0&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
+  gust(x,y,h=0){
+   if(config?.[134]!==6||!m?.windAt||s.body||s.trip||stormKind(s)!==6||h>110||
+      Math.abs(x-config[136])>77||Math.abs(y-config[137])>77)return
+   const air=new Float32Array(m.memory.buffer,m.windAt(x,y,h),3)
+   if(air[0]||air[1]||air[2])return air
+  },
+  belowRock(q){
+   if(!q.walk||q.body||!m||!Number.isFinite(q.feet))return false
+   const [x,y]=local(q),z=q.feet+(q.jump||0)
+   return m.buriedDepth(x,y,z+1.65)>.05&&m.ceiling(x,y,z)<9999
+  },
+  // Retain elapsed play time independently of camera, planet and the
+  // movement clamp. Bound work per frame after a long tab suspension.
+  flowStep(dt){
+   if(!m?.flowStep)return
+   const mark=performance.now()
+   waterDebt+=Math.max(0,dt)
+   let result
+   for(let i=0;waterDebt>0&&i<4;i++){
+    const step=Math.min(.25,waterDebt)
+    result=m.flowStep(step);waterDebt-=step
+    if(waterDebt>0&&m.waterWork&&!(m.waterWork()&15)){waterDebt=0;break}
+   }
+   hydraulicCPU+=performance.now()-mark
+   return result
+  },
   survey,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
-  get indoors(){return indoors},get severe(){return severe},height,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
+  exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy
    if(caveLine(q,x,y)> -1e6){
@@ -1235,5 +1404,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,spaceCamera,surfaceCrew,deflect,get accelerated(){return !!renderer}}
 })()

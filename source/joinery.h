@@ -1,6 +1,5 @@
-// The settlement plan retains its metre addresses for old journals, paths,
-// wildlife and ship contacts. Compile occupied runs into individual timbers
-// before replay. Only the resulting members can be lifted or crosscut.
+// Legacy members exist only while replaying older timber operations.
+// Live stock uses the oriented parts in framework.h.
 namespace joinery {
 struct Member{int x,y,z,len,axis,mat,profile;bool removed;};
 constexpr int maxParts=49152;
@@ -11,7 +10,6 @@ constexpr U colors[]={0x70432a,0x693c25,0xcac6aa,0x755137};
 U bit(int z){return U(z+1)<32?1u<<(z+1):0;}
 bool built(Column *c,int z){return c&&bool(mask[c-columns]&bit(z));}
 void reset(){total=townEnd=0;memset(mask,0,sizeof mask);}
-void draw();
 bool structural(int m){
  int k=matOf(m);
  return k==2||k==3||k==4||k==5||k==9||k==10;
@@ -79,38 +77,50 @@ V start(const Member &t){
 }
 float radius(const Member &t){return t.profile==1?.46f:t.profile==0?.505f:mn(.49f,thickness(t)*.5f);}
 U color(const Member &t){return colors[t.mat==4?1:t.mat==10?3:t.mat==9?3:0];}
-float out[10];int candidates[384];
-API(stockCount) int stockCount(){return total;}
+// Old journals used positive addresses below 65536. Preserve their
+// original dimensions solely to reconstruct already harvested timber.
+float out[14];int candidates[384];
+API(stockCount) int stockCount(){return framewood::total;}
+API(stockBase) int stockBase(){return framewood::base;}
 API(stockData) float* stockData(int id){
- if(U(id)>=U(total)||!intact(stock[id]))return nullptr;
+ memset(out,0,sizeof out);
+ if(id>=framewood::base){
+  int i=id-framewood::base;
+  if(i>=framewood::total||framewood::parts[i].removed)return nullptr;
+  auto &t=framewood::parts[i];
+  out[0]=t.a.x;out[1]=t.a.y;out[2]=t.a.z;out[3]=t.b.x;out[4]=t.b.y;out[5]=t.b.z;
+  out[6]=t.w;out[7]=float(t.bark);out[8]=4;out[9]=t.style;
+  if(t.t){out[10]=t.side.x;out[11]=t.side.y;out[12]=t.side.z;out[13]=t.t;}
+  return out;
+ }
+ if(U(id)>=U(total)||stock[id].removed)return nullptr;
  auto &t=stock[id];V a=start(t),b=a+direction(t)*t.len;
  out[0]=a.x;out[1]=a.y;out[2]=a.z;out[3]=b.x;out[4]=b.y;out[5]=b.z;
  out[6]=radius(t);out[7]=float(color(t));out[8]=4;out[9]=t.profile;
  return out;
 }
-API(stockNearby) int* stockNearby(float x,float y,float z){
+API(stockCell) int stockCell(int x,int y,int z){return framewood::solid(x+.5f,y+.5f,z,1);}
+API(stockNearby) int* stockNearby(float x,float y,float z,int wide){
+ float range=wide?12:4;
  int n=0;
- if(ab(y)<110&&(ab(x)<62||ab(x-280)<95)){
-  int first=x<100?0:townEnd,last=x<100?townEnd:total;
+ if(ab(y)<110&&(ab(x)<66||ab(x-280)<100)){
+  int first=x<100?0:framewood::townEnd,last=x<100?framewood::townEnd:framewood::total;
+  V p={x,y,z};
   for(int i=first;i<last&&n<383;i++){
-   auto &t=stock[i];if(t.removed)continue;
-   if(x<t.x-4||y<t.y-4||z<t.z-5||x>t.x+(t.axis==0?t.len:1)+4||
-    y>t.y+(t.axis==1?t.len:1)+4||z>t.z+(t.axis==2?t.len:1)+5)continue;
-   candidates[++n]=i;
+   auto &t=framewood::parts[i];if(t.removed)continue;
+   V v=p-t.center;
+   if(dot(v,v)>sq(range+t.length*.5f+t.w+t.t))continue;
+   V d=v-t.axis*mx(-t.length*.5f,mn(t.length*.5f,dot(v,t.axis)));
+   if(dot(d,d)<=sq(range+t.w+t.t))candidates[++n]=framewood::base+i;
   }
  }
  candidates[0]=n;return candidates;
 }
 API(unfastenStock) int unfastenStock(int id){
- if(U(id)>=U(total)||!intact(stock[id]))return 0;
- auto &t=stock[id];t.removed=true;
+ if(!stockData(id))return 0;
+ if(id>=framewood::base)framewood::parts[id-framewood::base].removed=true;
+ else stock[id].removed=true;
  ++revision;stored=false;
- for(int j=0;j<t.len;j++){
-  int x=t.x+(t.axis==0?j:0),y=t.y+(t.axis==1?j:0),z=t.z+(t.axis==2?j:0);
-  change(x,y,z,0);mask[lookup(x,y)-columns]&=~bit(z);
-  runoff::touch(x,y);
-  if(shoreDistance(x,y)<2)runoff::changed(x,y,2);
- }
  return 1;
 }
 }

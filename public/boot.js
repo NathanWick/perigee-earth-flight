@@ -2,7 +2,7 @@
 // group blocks walking. Each active request has its own inactivity deadline.
 const earthBoot=(()=>{
  const el=id=>document.getElementById(id),start=performance.now()
- let pulse=start,done=false,stopped=false,stage='Loading the surface engine',hull,level=0
+ let pulse=null,done=false,stopped=false,stage='Loading the surface engine',hull,level=0
  const lab=!!el('preview')
  try{level=Number((globalThis.worldVault||localStorage).getItem('perigee.quality1'))||0}catch{}
  const state={model:null,reason:'Checking weights',prep:'Pending',started:0,level:[0,1,2].includes(level)?level:0}
@@ -38,7 +38,8 @@ const earthBoot=(()=>{
   el('retry').hidden=false;el('retry').focus()
  }
  const watch=setInterval(()=>{
-  if(done||stopped)return
+  // The ordered script loader can still be waiting for perigeeready.
+  if(done||stopped||pulse===null)return
   if(performance.now()-pulse>22000)fail(Error('No progress for 22 seconds'))
  },1000)
  if(!lab){
@@ -107,9 +108,10 @@ const earthBoot=(()=>{
   }catch(e){state.reason='Procedural fallback · '+e.message}
  }
  async function setup(){
+  show(2,'Loading the surface engine','Requesting Earth files')
   let got=[0,0,0,0]
   const chart=typeof earthChart==='undefined'?null:earthChart.load(download).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=74','hull.bin','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm?v=100','hull.bin','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,1836672,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
@@ -142,9 +144,10 @@ const earthBoot=(()=>{
   new Uint8Array(m.memory.buffer,m.hull(),model.byteLength).set(new Uint8Array(model))
   const bmp=await createImageBitmap(new Blob([grass],{type:'image/webp'}))
   if(bmp.width!==1024||bmp.height!==1024)throw Error('Invalid ground texture')
-  const temp=document.createElement('canvas');temp.width=temp.height=1024
-  const g=temp.getContext('2d');g.drawImage(bmp,0,0);bmp.close()
-  new Uint8Array(m.memory.buffer,m.grass(),4194304).set(g.getImageData(0,0,1024,1024).data)
+  const temp=document.createElement('canvas');temp.width=temp.height=2048
+  const g=temp.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,2048,2048);bmp.close()
+  new Uint8Array(m.memory.buffer,m.grass(),16777216).set(g.getImageData(0,0,2048,2048).data)
+  m.weaveGrass()
   temp.width=0;temp.height=0
   show(93,'Restoring Pinecrest','Buildings and companions')
   await delay()

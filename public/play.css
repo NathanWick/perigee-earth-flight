@@ -1,11 +1,10 @@
 /* Show only actions that are useful at the current position. */
 :root{--edge:clamp(16px,2.5vw,44px);--glass:#061421cb;--line:1px solid #c6efff36}
-body #hud :is(nav button:not(#pause),#optics,#bondButton,#travelButton,#terraform,#trailKit,#footHints,#flightHints,#padHints,#climb,#goHome,.scale,.meter svg),
+body #hud :is(nav button:not(#pause),#optics,#bondButton,#travelButton,#trailKit,#footHints,#flightHints,#padHints,#climb,#goHome,.scale,.meter svg),
 body #hud #condition:not(.critical):not(.alert),body #hud #auto:not(.prompt),body #hud #exit:not(.nearShip),
 body.walking #hud :is(.meter,#route,#course),body #hud #route:empty{display:none!important}
 body #hud header{inset:max(16px,env(safe-area-inset-top)) var(--edge) auto}
-#hud .brand{font:16px Space,sans-serif;gap:9px;letter-spacing:.19em;text-shadow:0 1px 5px #001431}
-#hud .brand svg{width:30px;height:32px}
+#hud .brand img{display:block;width:min(100px,29vw);height:auto;filter:drop-shadow(0 2px 3px #00152780)}
 body #hud #pause{display:flex;width:auto;height:40px;padding:0 15px;gap:9px;font:14px Space;background:var(--glass);border:var(--line)}
 #hud #pause svg{stroke:currentColor;stroke-width:2;fill:none;width:17px}
 #hud #pause:hover,#hud #landingActions button:hover{background:#15546c}
@@ -29,7 +28,10 @@ body #hud #landingActions kbd{font:13px Mono;color:var(--cyan);border-color:#8ed
 body #hud #route{background:var(--glass);color:#acf0ff;border:var(--line);border-radius:22px;padding:6px 12px;font:12px Mono;bottom:calc(100% + 9px)}
 body #hud #note,body #hud #lensValue{top:19%;left:50%;font:14px Inter;letter-spacing:0;text-transform:none;border-radius:14px;max-width:min(480px,64vw)}
 body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,#122b3d,#081625 70%);border:var(--line);border-radius:24px;max-height:91dvh;overflow:auto;touch-action:pan-y}
-#menu .menuTop{position:static;filter:none}
+#menu .menuTop{position:static;filter:none;gap:8px}
+#menu .menuTop img{width:min(130px,30vw);height:auto;min-width:0}
+#menu .menuTop #resume{flex-shrink:0}
+@media(max-width:365px){#menu .menuTop img{display:none}}
 #menu .menuTop small{display:block;color:#9adbea;letter-spacing:.16em;font:11px Mono}
 #menu #title{font:31px Space;margin:3px 0 0;letter-spacing:-.03em}
 #menu #resume,#menu #applyWeather{font:15px Space;padding:10px 16px;color:#061e2b;background:#a3edff;gap:5px;border:0}
@@ -70,7 +72,10 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
 }
 #belt,#questArrow,#interact,#useItem,#vitals{position:absolute;background:var(--glass);border:var(--line);border-radius:15px;display:flex;align-items:center;gap:5px;color:white;font:13px Space}
 #belt{bottom:max(17px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px}
-#belt[data-spade]::before{content:attr(data-spade);text-align:center;position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);white-space:pre;padding:6px 13px;border:1px solid #addced49;border-radius:20px;color:#c7f7ff;font:600 12px/1.5 Mono,monospace;background:#061824ed;pointer-events:none}
+/* Walking actions stack in natural height order. A river gauge can add
+   two lines to the tool hint without covering the boarding button. */
+#toolHint{display:none}
+body.walking #hud:has(#belt:not([hidden])) #toolHint:not(:empty){display:block;box-sizing:border-box;max-width:94vw;text-align:center;white-space:pre-wrap;text-wrap:balance;padding:6px 13px;border:1px solid #addced49;border-radius:20px;color:#c7f7ff;font:600 12px/1.5 Mono,monospace;background:#061824ed;pointer-events:none}
 #belt button{position:relative;border:1px solid transparent;border-radius:10px;width:44px;height:42px;background:#aed3e90c;padding:4px}
 #belt svg{width:29px;height:29px;stroke:#aacedc;fill:#366581;stroke-width:1.7}
 #belt button:nth-child(2) svg{fill:#bedee7;stroke:#91cae8}
@@ -87,7 +92,7 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
 #mission{font:14px/1.65 Inter;color:#c3dbe4;white-space:pre-line}
 #trailBag #armorSlots{display:flex;gap:6px;margin-top:12px}
 #trailBag #armorSlots button{flex:1;margin:0;padding:10px 6px;font:13px Space;justify-content:center;border-radius:11px}
-body.walking #hud #pilot{bottom:82px}
+body.walking #hud #pilot{bottom:calc(max(17px,env(safe-area-inset-bottom)) + 64px);row-gap:8px}
 #hud #useItem{display:none}
 @media(max-width:850px),(pointer:coarse){
  #belt{bottom:100px}#belt button{width:38px;height:37px}
@@ -95,7 +100,7 @@ body.walking #hud #pilot{bottom:82px}
  body.walking #hud #pilot{bottom:160px}#vitals{bottom:154px;font-size:11px}
  #questArrow{top:125px;font-size:12px}#interact{top:55%}
 }
-@media(max-height:520px){#belt{bottom:12px}#questArrow{top:9px}body.walking #hud #pilot{bottom:67px}#interact{top:53%}}
+@media(max-height:520px){#belt{bottom:12px}#questArrow{top:9px}body.walking #hud #pilot{bottom:74px;row-gap:6px}#interact{top:53%}}
 
 /* Flight instruments are read-only. The rail stays below the storm badge. */
 #pacing{position:absolute;right:var(--edge);top:126px;width:212px;box-sizing:border-box;padding:12px;border:var(--line);background:#051521d9;border-radius:15px;color:#9bb4c2;font:11px Mono;pointer-events:none;font-variant-numeric:tabular-nums}
@@ -234,3 +239,130 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 #optionsPage #renderDistance{display:block;box-sizing:border-box;width:100%;cursor:pointer;accent-color:#81eadb;margin:6px 0;height:26px}
 #renderDistance:focus-visible{outline:2px solid #ffdc99;outline-offset:3px;border-radius:7px}
 #distanceTip{display:block;line-height:1.35;color:#c1d5df}
+
+/* The binding tool sits after the ten numbered slots. */
+#belt #tool10{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:57px;background:#123e46;border-color:#59ab9f;color:#9ef8e1;font:600 11px/1 Space,system-ui}
+#belt #tool10 svg,#bindDock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#belt #tool10:is(:hover,[aria-pressed=true]){background:#81f6d5;border-color:#c6fff0;color:#083035}
+#bindDock{position:absolute;bottom:calc(max(17px,env(safe-area-inset-bottom)) + 65px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;box-sizing:border-box;max-width:calc(100vw - 16px);padding:10px 12px;background:linear-gradient(145deg,#113142fa,#051522fa);border:1px solid #96e8d68a;border-radius:19px;box-shadow:0 6px 25px #03122266;color:#f7fdff;pointer-events:auto;font:14px Space,system-ui;touch-action:manipulation;user-select:none;z-index:4}
+#bindDock{width:max-content}
+#bindDock[hidden],#bindDock button[hidden]{display:none}
+#bindDock .bindModes{display:flex;gap:5px;white-space:nowrap}
+#bindDock button[aria-pressed=true]{color:#87ffe1;border-color:#73eecd;background:#12615d70}
+@media(max-width:790px){
+ #bindDock{width:min(365px,96vw);display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:6px;padding:8px}
+ #bindDock .bindSteps{justify-self:center}
+ #bindDock .bindCopy{grid-column:span 2;min-width:0}
+ #bindDock .bindModes{grid-column:1/-1}
+ #bindDock .bindModes button{flex:1;min-height:35px}
+}
+#bindDock .bindSteps{display:flex;align-items:center;gap:3px}
+#bindDock b{display:grid;place-items:center;width:28px;height:28px;line-height:1;border:1px dashed #a1bfce;color:#bdccdb;border-radius:50%}
+#bindDock i{height:2px;width:11px;background:#658494;border-radius:5px}
+#bindDock[data-step="0"] b:first-child,#bindDock[data-step="1"] b:last-child{border:2px solid #79f6d4;color:#80ffdc}
+#bindDock:not([data-step="0"]) b:first-child{color:#073130;background:#7dffdc;border-color:transparent}
+#bindDock:is([data-step="2"],[data-step=joined]) b:last-child{background:#ffce68;color:#321800;border-color:transparent}
+#bindDock:is([data-step="2"],[data-step=joined]) i{background:#ffce68}
+#bindDock .bindCopy{display:grid;gap:2px;min-width:158px;text-align:left;padding:0 5px}
+#bindDock strong{font-size:15px;color:#a1ffe9}
+#bindDock span{font:13px/1.3 Inter,system-ui;color:#f5fbff}
+#bindDock[data-warning=yes] span{color:#ffbf94}
+#bindDock button{border-radius:12px;min-height:43px;padding:7px 12px;color:#effaff;background:#1b3a4c;display:flex;gap:6px;align-items:center;justify-content:center;font:600 14px Space,system-ui;border:1px solid #739fb84d}
+#bindDock button:disabled{opacity:.45;cursor:default}
+#bindDock button:not(:disabled):hover{filter:brightness(1.18)}
+#bindDock button[data-key=join]:enabled{background:#ffce68;color:#251607}
+#bindDock[data-step=joined]{border-color:#ffce68}
+body:has(#bindDock:not([hidden])) :is(#chop,#exit,#interact,#useItem,#pacing,#questArrow,#footHints){display:none!important}
+body:has(#bindDock:not([hidden])) #space{cursor:crosshair}
+@media(max-width:590px){
+ #belt:has(#tool10){gap:1px;padding:4px}
+ #belt:has(#tool10) button{width:calc((100vw - 63px)/10);max-width:44px;min-width:0}
+ #belt #tool10{width:41px;font-size:10px}
+ #bindDock button{padding:6px}
+}
+@media(min-height:521px) and (max-width:850px),(min-height:521px) and (pointer:coarse){
+ #bindDock{bottom:161px}
+}
+@media(max-height:520px){
+ #bindDock{bottom:68px;gap:5px;padding:6px;max-width:calc(100vw - 130px)}
+ #bindDock button{padding:4px 8px;min-height:34px;font-size:12px}
+ #bindDock .bindSteps{display:none}
+ #bindDock .bindCopy{min-width:130px}
+ #bindDock span{font-size:12px}
+}
+@media(max-height:520px) and (max-width:790px){
+ #bindDock .bindCopy{grid-column:1/-1;text-align:center}
+ #bindDock strong{display:none}
+ #bindDock{max-width:calc(100vw - 24px)}
+}
+/* Controller labels live with the action, including in shoulder view. */
+body.gamepad.walking #hud #padHints:not([hidden]){
+ display:block!important;pointer-events:none;bottom:auto;top:65px;max-width:58vw;width:max-content;
+ padding:7px 13px;border-radius:20px;border:var(--line);background:#061d2aec;color:#e3fafa;
+ font:600 13px Space,system-ui;white-space:pre-wrap
+}
+body.gamepad.walking #hud:has(#joinTools[data-mode=place]:not([hidden]),#bindDock:not([hidden])) #padHints{visibility:hidden}
+body.gamepad #joinTools button{flex-wrap:wrap;gap:6px;padding:7px 10px}
+body.gamepad #joinTools kbd{display:inline-flex;align-items:center;justify-content:center;border:1px solid currentColor;
+ border-radius:7px;min-width:18px;height:19px;padding:0 3px;font:700 12px Space,system-ui;color:inherit}
+body.gamepad #joinTools .actions{flex-wrap:wrap}
+body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,system-ui}
+#padWheel:not([hidden]){
+ position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+ width:min(84vmin,432px);aspect-ratio:1;display:grid;place-items:center;z-index:12;border-radius:50%;
+ background:radial-gradient(circle,#0a263bf5 31%,#315369dd 31.5%,#0b263cf7 32%,#041725f5 68%,#608097 69%,transparent 69.4%);
+ box-shadow:0 5px 90px #0007;color:#e2f6ff;font:600 clamp(12px,2.8vmin,17px) Space,system-ui;pointer-events:none
+}
+#padWheel div{position:absolute;display:flex;flex-direction:column;align-items:center;gap:5px;justify-content:center;border-radius:22px;height:23%;width:33%}
+#wheelHold:not([hidden]){position:absolute;top:60%;left:50%;transform:translateX(-50%);z-index:11;font:600 14px Space,system-ui;
+ background:#0a2133f2;border:var(--line);color:white;padding:11px 16px;border-radius:14px;text-align:center;pointer-events:none}
+#wheelHold i{display:block;margin-top:7px;width:132px;height:4px;background:#bafffe30;border-radius:4px;overflow:hidden}
+#wheelProgress{display:block;height:100%;background:#82f6d5}
+#padWheel svg{width:clamp(22px,5vmin,32px);height:clamp(22px,5vmin,32px);stroke:#81f5da;fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7}
+body:has(#padWheel:not([hidden])) #hud :is(#joinTools,#bindDock,#chop,#aim,#exit,#note,#interact){visibility:hidden}
+#padWheel div[data-action]{transform:translate(-50%,-50%);width:18%;height:18%;border-radius:50%;font-size:clamp(10px,2.3vmin,12px);text-align:center;line-height:1.04;gap:3px}
+#padWheel div[data-action] svg{width:clamp(20px,5vmin,28px);height:clamp(20px,5vmin,28px)}
+#padWheel div[aria-current=true]{background:#92ffdf;color:#062435;box-shadow:0 0 20px #72f7ce3b}
+#padWheel div[aria-current=true] svg{stroke:currentColor}
+#padWheel .hub{width:42%;color:#8ffbe3;text-align:center}
+#padWheel .hub strong{font:clamp(15px,3.7vmin,22px) Space}
+#padWheel small,#wheelTip{color:#b8d2da;font-size:.8em}
+#hud:has(#padWheel:not([hidden])) :is(#miniMap,#pacing,#questArrow,#belt){visibility:hidden!important}
+@media(max-width:420px),(max-height:420px){#padWheel:not([hidden]){width:94vmin}#padWheel div[data-action] span{font-size:9px}}
+@media(max-width:840px),(max-height:540px){
+ body.gamepad.walking #hud #padHints:not([hidden]){top:9px;max-width:52vw;font-size:11px;padding:5px 7px;white-space:normal}
+ body.gamepad #joinTools button{font-size:12px;gap:3px;padding:4px;min-height:36px}
+ body.gamepad #joinTools{bottom:10px}
+}
+#belt #tool8 svg{fill:#ac463b;stroke:#ffb898}
+#removeBar{position:absolute;bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:4px 4px 4px 14px;border:1px solid #ff9a796b;border-radius:28px;background:#171d27ed;color:#ffbc9f;white-space:nowrap;font:600 14px Space;pointer-events:auto}
+#removeBar[hidden]{display:none}
+#removeBar button{font:600 13px Space;padding:7px 12px;border-radius:20px;color:white;background:#ffffff17}
+#pilot #removeBar{position:static;transform:none;max-width:94vw;white-space:normal}
+#jointPins{position:absolute;inset:0;pointer-events:none}
+#jointPins button{position:absolute;display:grid;place-items:center;width:27px;height:27px;padding:0;transform:translate(-50%,-50%);border:none;border-radius:50%;pointer-events:auto;background:transparent;cursor:pointer}
+#jointPins button[hidden],#jointPins[hidden]{display:none}
+#jointPins button::before{content:"";width:14px;height:14px;background:linear-gradient(135deg,#ffcb61 41%,#5b3417 43% 56%,#ffcb61 58%);border-radius:50%;border:2px solid #fff3c4;box-shadow:0 0 0 2px #251705,0 2px 7px #000b}
+#jointPins button:is(:hover,:focus-visible,[data-active=true])::before{width:21px;height:21px;box-shadow:0 0 0 2px #251705,0 0 0 5px #7cffdd}
+#padWheel [data-action][hidden]{display:none}
+#padWheel[data-kind],#padWheel [data-kind]{--key:#8bf7d2}
+#padWheel[data-kind=warp],#padWheel [data-kind=warp]{--key:#78d6ff}
+#padWheel[data-kind=nav],#padWheel [data-kind=nav]{--key:#c8abff}
+#padWheel[data-kind=crew],#padWheel [data-kind=crew]{--key:#ffadc9}
+#padWheel[data-kind=pilot],#padWheel [data-kind=pilot]{--key:#ffd27c}
+#padWheel[data-kind=world],#padWheel [data-kind=world]{--key:#b6ed80}
+#padWheel div[data-action]{color:var(--key);background:#193549aa;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 23%,transparent)}
+#padWheel div[data-action] svg{stroke:currentColor}
+#padWheel div[data-action][aria-disabled=true]{opacity:.46}
+#padWheel div[data-action][aria-current=true]{background:var(--key);color:#061f33;opacity:1;box-shadow:0 0 18px color-mix(in srgb,var(--key) 29%,transparent)}
+#padWheel .hub{gap:.6vmin;height:43%;font-size:clamp(11px,2.5vmin,16px);color:#fff}
+#padWheel #wheelType{color:var(--key);font-size:.7em;letter-spacing:.09em;text-transform:uppercase}
+#padWheel #wheelNext{color:white;background:#29465b;padding:4px 9px;border-radius:12px}
+#padWheel .hub strong{font-size:clamp(13px,3.7vmin,21px);line-height:1.08}
+#groundSample:not(:empty){margin-top:8px;border-top:1px solid #84cddd42;padding-top:7px;color:#9efce0;line-height:1.4}
+#padWheel{--warp:#78d6ff;--nav:#c8abff;--crew:#ffadc9;--pilot:#ffd27c;--world:#b6ed80;--view:#8bf7d2}
+#padWheel::before{
+ content:"";position:absolute;inset:-.9%;border-radius:50%;
+ background:conic-gradient(from -15deg,var(--sectors,transparent));
+ mask:radial-gradient(closest-side,transparent calc(100% - 6px),black calc(100% - 5px),black calc(100% - 1px),transparent)
+}

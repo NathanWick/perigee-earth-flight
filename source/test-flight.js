@@ -8,7 +8,7 @@ for(let fps of [25,30,60,120]){
   let p=view(s)
   for(let x of [-1,-.5,0,.5,1])check(Number.isFinite(horizonY(Math.cos(p.pitch)*Math.cos(p.roll),Math.sin(p.pitch)-Math.cos(p.pitch)*x*Math.sin(p.roll),1-(R/(R+p.h))**2,x)),'invalid limb')
  }
- check(s.landed && s.v===0 && Math.abs(s.time-341.46)<.4,'landing');console.log(fps,s.time)
+ check(s.landed && s.v===0 && Math.abs(s.time-340.98)<.4,'landing');console.log(fps,s.time)
  check(s.contactSpeed<.7,'fast touchdown')
  let fixed=s.pos.slice()
  step(s,5,{boost:true,pitch:-1,turn:1})
@@ -45,7 +45,7 @@ for(let fps of [12,60,144]){
   if(state.h<35)check(rate(state)===1,'fast final approach')
   fly(state,1/fps,ctrl);wall+=1/fps
  }
- check(state.landed&&state.v===0&&state.h===0&&Math.abs(state.time-341.46)<.12,'time compression')
+ check(state.landed&&state.v===0&&state.h===0&&Math.abs(state.time-340.98)<.12,'time compression')
  console.log('Compressed landing',fps,wall,state.time,state.contactSpeed)
  for(let round=0;round<3;round++){
   takeoff(state);fly(state,5,ctrl)
@@ -78,5 +78,5 @@ while(!normal.landed&&normal.time<400){
  check(Math.abs(p.fov-previous.fov)<1e-10,'lens discontinuity')
  previous=p
 }
-check(normal.landed&&Math.abs(normal.time-341.46)<.1,'storm timing')
+check(normal.landed&&Math.abs(normal.time-340.98)<.1,'storm timing')
 console.log('Continuous lens and attitude through storm landing',normal.time)

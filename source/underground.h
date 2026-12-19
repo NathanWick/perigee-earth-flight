@@ -3,6 +3,13 @@ API(caveMouth) int caveMouth(int i,int j){
  auto m=mouth(i,j);params[162]=m.x;params[163]=m.y;return m.valid?1+m.lava:0;
 }
 
+API(greatHall) int hall(int i,int j){
+ auto m=mouth(i,j);if(!m.valid)return 0;
+ for(int k=0;k<12;k++)if(giant(m.id,k)&&!(i==-8&&!j&&!k))
+  return k*352+int(143+59*rand1(hash(m.id+U(k)*1597)+1));
+ return 0;
+}
+API(cavePortal) int portalType(int i,int j){auto m=mouth(i,j);return m.valid?portal(0,m.id):-1;}
 struct Deposit{int x,y,kind;float z;};
 Deposit list[256];int total;
 API(oreList) Deposit* oreList(){return list;}
@@ -27,7 +34,11 @@ void ore(float x,float y,float z,U id){
  list[total++]={a,b,kind,z};
  if(!visible({a+.5f,b+.5f,z},1.55f))return;
  float d=root(sq(x-X)+sq(y-Y));
+ LocalRig rig;
  space({a+.5f,b+.5f,z},rand1(id)*TAU,sm(60,39,d),d);
+ // Match the half-metre centre used by the mining reticle.
+ origin.x=(a-int(X))+.5f-(X-int(X));
+ origin.y=(b-int(Y))+.5f-(Y-int(Y));
  V crystal=mineral(kind);
  float scale=1-hits*.14f;
  axisZ=axisZ*scale;
@@ -110,7 +121,7 @@ void draw(){
   float relief=mx(ab(terrainZ(a+24,b)-z),ab(terrainZ(a,b+24)-z));
   // Keep exposed veins on accessible rocky slopes and canyon ledges.
   if(grade<1.18f&&(grade>.26f||relief>7||habitat(a,b).kind==1||z>90&&grade>.08f))
-   ore(a,b,terrainZ(fl(a)+.5f,fl(b)+.5f),id);
+   ore(a,b,drawHeight(double(fl(a))+.5,double(fl(b))+.5),id);
  }
  for(int i=0;i<edited;i++){
   auto p=edits[i];if(p.action!=56||sq(X-p.x)+sq(Y-p.y)>2500)continue;

@@ -54,4 +54,14 @@ for(const amount of [100,600,2400]){
  assert(Math.abs(m.floodVolume()+m.floodOut()-amount)<.02)
  m.clearFlood()
 }
+// A release in an unaltered river joins the natural water supply,
+ // closes the finite event and leaves the original bed height intact.
+m.resetWorld();m.liveFlow(1)
+const original=m.waterDepth(-3600,0)
+assert(original>1&&m.pourWater(-3600,0,100))
+step(6)
+assert(m.floodOut()>99.99&&m.floodVolume()<.01)
+assert.equal(m.waterWork()&8,0)
+assert.equal(m.waterDepth(-3600,0),original)
+console.log('River receipt and sleeping confirmed')
 console.log('River dam + breach, finite volume, arrival order, readout and all pour sizes passed')

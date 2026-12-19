@@ -1,4 +1,4 @@
-#zooFeature{position:relative;isolation:isolate;border-radius:15px;margin-bottom:12px;background:#0a2b35 url(./zoo.webp) center 55%/cover}
+#zooFeature{position:relative;isolation:isolate;border-radius:15px;margin-bottom:12px;background:#0a2b35 url(./zoo.webp?v=90) center 55%/cover}
 #goZoo{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:24px 18px;text-align:left;gap:5px;border-radius:inherit;background:linear-gradient(95deg,#051b27fa 4%,#082735dc 31%,#0f25490d 76%)}
 #goZoo strong{font:28px Space;letter-spacing:-.035em}
 #drawer #goZoo small{color:#82f3d6}

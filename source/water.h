@@ -108,14 +108,22 @@ void draw(){
   U stamp=fine||runoff::reach::count?runoff::stamp(x,y):0;
   if(a.stamp!=revision||a.i!=int(x)||a.j!=int(y)||flowStamp!=stamp){
    flowStamp=stamp;
-   float soil=land(x,y),edge=bankMeter(x,y,soil);
+   float soil=land(x,y);
    bool wide=soil<.12f||habitat(x,y).kind==9;
    auto flow=runoff::sample(x,y);
-   if(flow.depth>=0)edge=flow.depth>.001f?-mx(.5f,flow.depth*3):.8f;
-   a={int(x),int(y),revision,edge,edge<4?freeSurface(x,y):0,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),4.4f*(noise(.025f*x,.025f*y)-.5f),wide,{}};
+   float edge=flow.depth>=0?(flow.depth>.001f?-mx(.5f,flow.depth*3):.8f):bankMeter(x,y,soil);
+   int index=runoff::index(int(x),int(y));
+   // The solver already owns the bed and level for this metre. Avoid
+   // surveying its river and geology again for every wave vertex.
+   float z=0;
+   if(edge<4){
+    z=index>=0?runoff::cells[index].z+sculpt::offset(x,y):terrainZ(x,y);
+    z+=flow.lift;
+   }
+   a={int(x),int(y),revision,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),4.4f*(noise(.025f*x,.025f*y)-.5f),wide,{}};
    if(flow.depth>0)a.current=runoff::current(int(x),int(y));
    if(flow.depth>=0){
-    int index=runoff::index(int(x),int(y));
+
     if(index>=0){
      auto &node=runoff::cells[index];if(flow.lift>=-.001f)a.z=node.level+runoff::flood::water(x,y);
      if(node.depth<=.001f)a.wide=false;

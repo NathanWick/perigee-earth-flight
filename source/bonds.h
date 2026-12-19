@@ -47,7 +47,18 @@ API(defeat) void defeat(U id,float until){
  int first=0;for(int i=0;i<128;i++)if(returns[i]<returns[first])first=i;
  down[first]=id;returns[first]=until;
 }
+// Permanent world removals are independent of temporary hunt cooldowns.
+// There are fewer than 8192 journal edits, so this table stays below 50%.
+U erased[16384];
+int eraseSlot(U id){
+ int i=hash(id)&16383;
+ while(erased[i]&&erased[i]!=id)i=(i+1)&16383;
+ return i;
+}
+API(eraseAnimal) void eraseAnimal(U id){if(id)erased[eraseSlot(id)]=id;}
+API(clearErased) void clearErased(){memset(erased,0,sizeof erased);}
 bool unavailable(U id){
+ if(id&&erased[eraseSlot(id)])return true;
  for(int i=0;i<128;i++)if(down[i]==id&&returns[i]>T)return true;
  return false;
 }
@@ -97,12 +108,14 @@ float intersect(int i,float u,float v){
  float sum=wa+wb+wc;
  return ab(sum)<1e-12f?1e9f:(wa*a.z+wb*b.z+wc*c.z)/sum;
 }
+float pickedDepth;
+API(animalDepth) float animalDepth(){return pickedDepth;}
 API(animalAt) int pick(float ax,float ay,float tolerance){
  if(ax<0||ax>1||ay<0||ay>1||!nItems)return -1;
  struct Restore{int before=count;~Restore(){count=before;}} restore;
  bool prepared=false;
  // Include a little grace around small wings and gaps between legs.
- for(int pass=0;pass<17;pass++){
+ for(int pass=0;pass<(tolerance>0?17:1);pass++){
   float r=pass?pass<=8?tolerance*.45f:tolerance:0;
   float x=W*ax+cos1(PI*.25f*pass)*r*H,y=H*ay+sin1(PI*.25f*pass)*r*H;
   if(x<0||x>=W||y<0||y>=H)continue;
@@ -135,7 +148,7 @@ API(animalAt) int pick(float ax,float ay,float tolerance){
    float inv=depth[int(y)*W+int(x)];
    blocked=inv>0&&1/inv<dist-.12f;
   }
-  if(!blocked)return found;
+  if(!blocked){pickedDepth=dist;return found;}
  }
  return -1;
 }

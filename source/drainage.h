@@ -327,13 +327,13 @@ API(flowStep) int flowStep(float seconds){
  reach::step(mn(.35f,mx(0,seconds)));
  flood::advance(seconds);
  int underground=passage::advance(seconds);
- if(!movingCount&&!river::lake::previous){remainder=0;return underground;}
+ if(!movingCount&&!river::lake::previous&&!river::lake::filling()){remainder=0;return underground;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=flowDt;
  if(remainder<dt)return movingCount+underground;
  bool changed=false;
- while(remainder>=dt&&(movingCount||river::lake::previous)){
-  changed|=river::lake::previous>0;
+ while(remainder>=dt&&(movingCount||river::lake::previous||river::lake::filling())){
+  changed|=river::lake::previous>0||river::lake::filling();
   remainder-=dt;river::lake::tick(dt);
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];
@@ -393,7 +393,7 @@ API(flowStep) int flowStep(float seconds){
   }
   movingCount=out;
  }
- if(changed){stored=false;++epoch;}
+ if(changed)++epoch;
  return movingCount+underground;
 }
 U stamp(float x,float y){
@@ -401,7 +401,7 @@ U stamp(float x,float y){
  U mark=a<0?0:tile[a].stamp;
  U wet=flood::stamp(fl(x),fl(y));if(wet>mark)mark=wet;
  if(a<0&&river::lake::surface(x,y)>dry)mark^=epoch;
- if(reach::near(x,y))mark^=reach::version*2654435761u;
+ if(reach::count)mark^=reach::wetStamp(x,y);
  return mark;
 }
 
@@ -489,14 +489,18 @@ Sample baseline(float x,float y){
  int i=index(fl(x),fl(y));
  if(i>=0){
   auto &n=cells[i];
-  if(n.bed>n.z-n.depth+.01f||n.head>n.z+.01f)return a;
+  // A real upstream pool sets its own stage. Merely changing the bed
+  // downstream must not restore the channel's original supply.
+  if(n.head>n.z+.01f||lookup(fl(x),fl(y)))return a;
  }
  // Remove water from the surface down. Higher banks emerge first.
  // Fade out the local spill detail before its solver boundary.
  float depth=basinDepth(x,y,edge,false);
  float drop=mn(depth,loss*4.25f);
  if(a.depth>=0){
-  float extra=mx(0,drop+a.lift)*blend;
+  // lift is relative to *edited* terrain. Compare levels in the same
+  // datum before lowering the surface, then stop at the actual bed.
+  float extra=mn(a.depth,mx(0,drop+sculpt::offset(x,y)+a.lift)*blend);
   return {mx(0,a.depth-extra),a.lift-extra};
  }
  return {depth-drop*blend,-drop*blend};
@@ -531,7 +535,7 @@ API(impounded) int impounded(float x,float y){
  int i=index(fl(x),fl(y));
  if(i>=0){
   auto &n=cells[i];
-  if(n.level>n.bed+.01f)return 1;
+  if(baseline(x,y).depth>.01f)return 1;
   if(n.depth>.001f)return -1;
   return 0;
  }

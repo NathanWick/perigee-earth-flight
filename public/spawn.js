@@ -85,10 +85,13 @@ const spawnLife=(()=>{
     const q=r.fright,dt=Math.max(0,Math.min(.16,s.time-(q.last??s.time)))
     q.last=s.time
     const a=q.dir-r.a;r.a+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*6)
-    const step=dt*Math.max(.8,Math.min(8,r.scale*7)),u=r.x+Math.cos(r.a)*step,v=r.y+Math.sin(r.a)*step
+    const top=Math.max(.8,Math.min(5.2,r.scale*4.3))
+    const target=top*Math.max(0,Math.cos(a))*Math.min(1,Math.max(0,(q.end-s.time)/.75))
+    q.speed=(q.speed||0)+Math.max(-9*dt,Math.min(6*dt,target-(q.speed||0)))
+    const step=dt*q.speed,u=r.x+Math.cos(r.a)*step,v=r.y+Math.sin(r.a)*step
     const z=findFloor(u,v,r.z,r.type)
-    if(z!=null){r.x=u;r.y=v;r.z=z;r.phase+=step*2.2;r.motion=1}
-    else q.dir+=.78
+    if(z!=null){r.x=u;r.y=v;r.z=z;r.phase+=step*2.2;r.motion=Math.min(1,q.speed/1.6)}
+    else{q.speed=0;q.dir+=.78}
     if(s.time>q.end){r.fright=null;r.cx=r.x;r.cy=r.y;r.cz=r.z;r.range=0;r.start=r.a;r.motion=0}
     push(r,-4);continue
    }

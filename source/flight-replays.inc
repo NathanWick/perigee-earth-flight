@@ -84,7 +84,7 @@ boot=async function(){try{
     await new Promise(requestAnimationFrame)
    }
   }
-  output41.textContent=shore?'Perigee    /    Pacific descent':'Perigee    /    Same camera with and without clouds'
+  output41.textContent=shore?'No Man’s Craft    /    Pacific descent':'No Man’s Craft    /    Same camera with and without clouds'
   return
  }
  if(query.has('haze')){
@@ -257,7 +257,7 @@ boot=async function(){try{
    tile.append(frame,label);root.append(tile)
    await new Promise(requestAnimationFrame)
   }
-  output41.textContent='Perigee   /   '+stop[0]+'   ·   fixed target   /   descent'
+  output41.textContent='No Man’s Craft   /   '+stop[0]+'   ·   fixed target   /   descent'
   return
  }
  if(query.has('width')){

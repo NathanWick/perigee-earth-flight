@@ -14,7 +14,7 @@ function part(file,a,b){
 const game=Function('wasm','values',[
  js('physics'),js('universe'),part('reserves','const reserves=', 'function visitReserve'),
  js('alpine').replace('let m,config,nHull','let m=wasm,config=values,nHull'),
- 'const liveWorld={on(){}}',js('inertia'),
+ 'const fieldcraft={},liveWorld={on(){}}',js('inertia'),
  part('expedition','function walkInput()', 'function wings()'),
  part('flight','function navInput()', 'function flightKey('),
  part('flight','function flightView()', 'function drawMobile('),
@@ -83,3 +83,13 @@ for(let i=0;i<120;i++){
 }
 assert(high>3&&s.jump===0)
 console.log('Subtle vertical-only gait on flat ground, manual aim, lens, scope, jump and landing passed')
+
+// The input and view clamps must agree. A smaller view clamp leaves the
+// pilot looking above their feet even as actions aim straight down.
+s.scoped=false
+for(let i=0;i<90;i++)game.frame({ArrowDown:true},1000/60)
+const down=game.frame({},1000/60)
+assert.equal(down.pitch,s.tilt)
+assert(down.basis[2][2]<-.999)
+assert.equal(down.fov,zoomed.fov)
+console.log('Full downward look preserves the aim ray and chosen lens')

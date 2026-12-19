@@ -18,6 +18,8 @@ API(parked) float* shipParams(){return parked;}
 bool live=false;
 int dynamicStart;
 float load[Size];
+bool hidden[Size],insideRock,panorama;
+API(interiorPass) int interiorPass(){return insideRock&&live;}
 
 float lastFall,lastCut,lastX,lastY;
 // A click is infrequent. Reconstruct opaque occluders for that click
@@ -33,7 +35,29 @@ void invalidate(){
 // Buffer a guard band outside the viewport. Refresh before the camera
 // reaches the edge, spreading refreshes across successive frames.
 void draw(){
+ const bool resumed=!live;
  live=true;
+ // A roof alone is insufficient. A skylight, tunnel mouth, excavated
+ // shaft or thin rock must show the same exterior as the surface.
+ bool priorDome=panorama;
+ panorama=gpu&&strata::stonework::underground();
+ if(priorDome!=panorama)batch[Blocks].valid=false;
+ float clearance=strata::stonework::exitDistance();
+ insideRock=clearance>35;
+ // Bring layers back at different distances before the opening reaches
+ // the nearby field. A jump outside the retained area restores all now.
+ const float warm[Size]={47,44,0,38,41,35};
+ // Refresh vegetation exclusion footprints when construction settles.
+ // Coalesce intermediate movement and still apply the last change.
+ static U trunks,shrubs;
+ if(trunks!=grove::treeStamp){trunks=grove::treeStamp;batch[Trees].valid=false;}
+ if(shrubs!=woodland::brushStamp){shrubs=woodland::brushStamp;batch[Grass].valid=false;}
+ static U planted;
+ static float plantedAt;
+ if(planted!=grove::woodStamp&&(T<plantedAt||T-plantedAt>.34f||!planted)){
+  planted=grove::woodStamp;plantedAt=T;
+  batch[Trees].valid=batch[Grass].valid=false;
+ }
  if(tracks::dirty){
   if(tracks::dirty&1)batch[Trees].valid=false;
   if(tracks::dirty&2)batch[Grass].valid=false;
@@ -45,19 +69,29 @@ void draw(){
  const bool action=params[188]!=lastCut||params[255]!=lastFall||
   (params[188]&&(params[183]!=lastX||params[184]!=lastY));
  lastCut=params[188];lastFall=params[255];lastX=params[183];lastY=params[184];
- const float distance[Size]={32,1.55f,1.68f,2.25f,3.f,1.12f};
- const float angle[Size]={.094f,.080f,.095f,.14f,.11f,.112f};
+ const float distance[Size]={32,1.55f,insideRock?3.f:1.68f,2.25f,3.f,1.12f};
+ const float angle[Size]={.15f,.129f,insideRock?.23f:.095f,.14f,.11f,.112f};
  const float age[Size]={.29f,.26f,3,2,2,.45f};
  int next=-1;float worst=.68f;
  bool urgent=false;
  for(int i=0;i<(gpu?Size:Grass);i++){
   auto &b=batch[i];
+  bool sleep=i!=Blocks&&clearance>warm[i]+(hidden[i]?0:2);
+  if(sleep){
+   load[i]=resumed||!hidden[i]?2:0;
+   hidden[i]=true;b.valid=false;
+   continue;
+  }
+  hidden[i]=false;
   V delta=(eye-b.position)+(cameraTail-b.tail);
   float turn=root(mx(dot(front-b.direction,front-b.direction),dot(right-b.side,right-b.side)));
   float spread=mx(0,mx(hf-b.horizontal,vf-b.vertical));
-  float cost=mx(root(dot(delta,delta))/distance[i],(turn+spread)/angle[i]);
+  // A full local rock shell can turn through 360 degrees on the GPU.
+  // No view-dependent clipping is baked into that buffer.
+  bool dome=i==Blocks&&panorama;
+  float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/distance[i],(turn+spread)/angle[i]);
   if(!gpu)cost*=2;
-  cost=mx(cost,(T-b.time)/age[i]);
+  if(!dome)cost=mx(cost,(T-b.time)/age[i]);
   if(!b.valid||T<b.time||params[144]!=b.quality||params[131]!=b.season||
       (i!=Sky&&b.stamp!=revision)||(i==Trees&&action)||
       ab(wet-b.rain)>(i==Sky?.055f:.12f)||params[134]!=b.weather||(i==Sky&&ab(cloud-b.cover)>.075f)||
@@ -77,6 +111,10 @@ void draw(){
  for(int i=0;i<Size;i++){
   ranges[i][0]=-1;
   if(!gpu&&i==Grass)continue;
+  if(hidden[i]){
+   if(load[i]>0){ranges[i][0]=count;ranges[i][1]=0;}
+   continue;
+  }
   if(load[i]<1&&(urgent||i!=next))continue;
   auto &b=batch[i];
   b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],params[131],params[134],params[245],grove::star,revision,true};
@@ -89,7 +127,10 @@ void draw(){
   switch(i){
    case Sky: sky();nightSky();break;
    case Land: terrain();break;
-   case Blocks: masonry();break;
+   case Blocks:
+    if(panorama)guard=130;
+    masonry();
+    break;
    case Village: keeps::draw();rooms::draw();sanctuary::galleries();winter::square();break;
    case Trees:forestScene();break;
    case Grass:if(h<36)flora();break;
@@ -102,10 +143,11 @@ void draw(){
  // Upload the original hull once. The GPU rotates, shades and projects
  // the parked craft. Articulated legs share the dynamic triangle pass.
  dynamicStart=count;parked[0]=0;
- if(gpu&&params[16]==1){
+ if(gpu&&!insideRock&&params[16]==1){
   float dx=params[17],dy=params[18],x=X+dx,y=Y+dy,d=root(dx*dx+dy*dy);
   if(d<1600){
-   float z=elevation(x,y)+1.81f;
+   if(params[114]){x=params[112];y=params[113];}
+   float z=landing::parkedZ(x,y,params[19]);
    V center=toCam({x,y,z});
    // A conservative bounding sphere, using the actual view-plane slopes.
    if(center.z> -10&&ab(center.x)<center.z*hf+10*root(1+hf*hf)&&
@@ -120,7 +162,7 @@ void draw(){
    }
   }
  }
- cast();
+ if(insideRock)params[125]=params[126]=-1.e8f;else cast();
 }
 }
 

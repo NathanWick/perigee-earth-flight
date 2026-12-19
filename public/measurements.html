@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Perigee · Flight test report</title>
+<title>No Man’s Craft · Flight test report</title>
 <style>
 @font-face{font-family:Space;src:url(SpaceGrotesk_700Bold.woff)}
 *{box-sizing:border-box}body{background:#071322;color:#b8c8d6;margin:clamp(18px,5vw,62px) auto;max-width:940px;padding:0 22px 52px;font:16px/1.6 system-ui}h1,h2,strong,th{color:#f5f8ff}h1,h2{font-family:Space;line-height:1.14}h1{font-size:clamp(34px,6vw,52px);margin:22px 0}h2{margin:36px 0 12px}nav,small{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;color:#81eed8}a{color:#81eed8}section{overflow:auto;border-radius:12px;background:#0e2033;margin:18px 0}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:11px 14px;text-align:right;white-space:nowrap;border-bottom:1px solid #284259}th:first-child,td:first-child{text-align:left}th{background:#19324a}small{font-weight:bold;letter-spacing:.14em;font-size:12px}aside{padding:14px 20px;border-left:3px solid #eca75a;background:#182636;color:#f7d8b7}
 </style>
-<nav><small>PERIGEE &nbsp; / &nbsp; FLIGHT TESTS</small><a href="./lab.html">Run on this device ↗</a><a href="./">Open game</a></nav>
+<nav><small>NO MAN’S CRAFT &nbsp; / &nbsp; FLIGHT TESTS</small><a href="./lab.html">Run on this device ↗</a><a href="./">Open game</a></nav>
 <h1>Earth flight test report</h1>
 <h2>Software rendering · Release 33</h2>
 <p>On machines with very slow WebGL, Automatic can switch to the software renderer. That path now reuses scenery while moving. In a separate 288 × 192 Performance replay, median CPU time including software rasterization fell from 19.16 to 11.27 ms walking in Pinecrest and from 18.66 to 12.94 ms running. The 95th percentile for running was 21.53 ms, still outside the 16.7 ms frame budget. This test covered 100 frames after 12 warmup frames and excludes browser work.</p>

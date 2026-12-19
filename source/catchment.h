@@ -26,7 +26,7 @@ bool flatAxis(float x,float y,float &u,float &v){
 // elevations descend toward negative local Y. Integrate their actual bends.
 float course[5][451];
 float reserveX(int k,float y){
- return k==2?96-63*sin1(.008f*y):bend(y)*(k==0?1:k==1?.63f:k==3?.48f:.55f);
+ return k==2?96-63*sin1(.008f*y):reserveAxis(k==0?1:k==1?2:k==3?4:8,y);
 }
 int streamId(Habitat b){
  switch(b.kind){
@@ -53,10 +53,28 @@ struct Event{double at;float target;};
 struct Source{
  int first,events;bool matched;float x,y,origin,span;
  Event history[48];
- float value(double at)const{
+ // River time is compressed. Give the restored supply a modest closing
+ // speed relative to the gap. A continuing deficit has no trailing edge.
+ // Evaluate from the journal, so a checkpoint needs no extra state.
+ double quietAfter(int i)const{
+  if(history[i].target!=0)return 1e30;
+  int start=i;
+  while(start>0&&history[start-1].target>0)--start;
+  return history[i].at+8+12*(history[i].at-history[start].at);
+ }
+ float value(double at,double time)const{
   for(int i=events-1;i>=0;i--)if(at>=history[i].at){
    float b=history[i].target,a=i?history[i-1].target:0;
-   return mix(a,b,sat(float(at-history[i].at)/(b>a?4.25f:2.8f)));
+   float level=mix(a,b,sat(float(at-history[i].at)/(b>a?4.25f:2.8f)));
+   // A short interruption disperses as the two fronts catch up. Only
+   // fade this episode, never an independent later closure or tributary.
+   for(int j=i;j<events;j++)if(!history[j].target){
+    double end=quietAfter(j);
+    if(time>=end)return 0;
+    double life=end-history[j].at;
+    return level*sm(0,float(life*.5),float(end-time));
+   }
+   return level;
   }
   return 0;
  }
@@ -136,6 +154,7 @@ void trace(int owner){
   // Width is a proxy for relative discharge at confluences. Only
   // the removed fraction is inherited by the receiving channel.
   float share=l.share*width(l.id)/mx(width(l.id),incoming);
+  if(share<.0001f)continue; // less than half a millimetre of drawdown
   for(int j=0;j<n;j++){
    int id=next[j],old=find(id,owner);
    if(old<0)add(id,owner,end,length(id),share);
@@ -146,9 +165,71 @@ void trace(int owner){
   }
  }
 }
+// Each entry covers one wetting or drying interval. Distant segments
+// wait on a time heap and settled segments retain only their final state.
+// These indices are transient. Save files contain the source events.
+struct Arrival {double start,finish;int link;};
+Arrival agenda[maxLinks+1],fronts[maxLinks];
+int waiting,running;
+int affected[maxLinks],slot[maxLinks],affectedCount;
+void show(int i,bool visible){
+ int &pos=slot[i];
+ if(visible&&!pos){affected[affectedCount]=i;pos=++affectedCount;}
+ else if(!visible&&pos){
+  int moved=affected[--affectedCount];affected[pos-1]=moved;slot[moved]=pos;pos=0;
+ }
+}
+void plan(int i){
+ auto &l=links[i];auto &s=sources[l.owner];
+ float first=delay(mx(0,l.from)),last=delay(l.from+l.span);
+ // The far end has already received every event before this one.
+ float steady=0;
+ for(int j=0;j<s.events;j++){
+  auto e=s.history[j];
+  double end=e.at+last+(e.target>steady?4.25:2.8);
+  for(int r=j;r<s.events;r++)if(!s.history[r].target){
+   double tail=s.quietAfter(r);
+   if(end>tail)end=tail;
+   break;
+  }
+  if(e.at+first>=end){steady=0;continue;}
+  if(now>=end){steady=e.target;continue;}
+  Arrival a={e.at+first,end,i};
+  if(a.start<=now){fronts[running++]=a;show(i,true);return;}
+  int p=++waiting;
+  while(p>1&&agenda[p/2].start>a.start){agenda[p]=agenda[p/2];p/=2;}
+  agenda[p]=a;break;
+ }
+ show(i,steady*l.share>=.0001f);
+}
+void scheduleFronts(){
+ waiting=running=affectedCount=0;
+ memset(slot,0,total*sizeof(int));
+ for(int i=0;i<total;i++)plan(i);
+}
+void advanceFronts(){
+ for(int j=running-1;j>=0;j--)if(fronts[j].finish<=now){
+  int i=fronts[j].link;fronts[j]=fronts[--running];plan(i);
+ }
+ while(waiting&&agenda[1].start<=now){
+  int i=agenda[1].link,p=1;
+  auto a=agenda[waiting--];
+  while(p*2<=waiting){
+   int q=p*2;
+   if(q<waiting&&agenda[q+1].start<agenda[q].start)q++;
+   if(agenda[q].start>=a.start)break;
+   agenda[p]=agenda[q];p=q;
+  }
+  agenda[p]=a;
+  plan(i);
+ }
+}
+API(riverFronts) int frontsInFlight(){return running;}
+API(riverAffected) int affectedLinks(){return affectedCount;}
 void rebuild(){
  memset(occupied,0,sizeof occupied);memset(head,0,sizeof head);total=0;clipped=false;
  for(int i=0;i<count;i++)trace(i);
+ scheduleFronts();
 }
 void reset(){
  if(keep){keep=false;return;}
@@ -206,22 +287,39 @@ void sync(){
   while(s.events&&s.history[s.events-1].at>now)s.events--;
   s.emit(now,0);
  }
- if(count){active=live;painted=now;++version;}
+ if(count){scheduleFronts();active=live;painted=now;++version;}
+}
+// The survey overlay travels globally. Rebuild nearby topography only
+// when a moving reach intersects the local bank mesh (including its
+// final refresh). A page can contain many unrelated, resting reaches.
+bool frontInView(){
+ if(!near(X,Y))return false;
+ for(int j=0;j<running;j++){
+  auto &l=links[fronts[j].link];
+  if(l.id>=reserve){
+   auto &s=sources[l.owner];
+   if(ab(X-s.x)<2300&&Y<s.y+2100&&Y>s.y-5700)return true;
+  }else{
+   auto a=line(l.id);float r=2100+width(l.id);
+   if(X>=mn(a[0],a[2])-r&&X<=mx(a[0],a[2])+r&&Y>=mn(a[1],a[3])-r&&Y<=mx(a[1],a[3])+r)return true;
+  }
+ }
+ return false;
 }
 void step(float dt){
  if(!count||!active)return;
  now+=dt;
  if(!active||now-painted<.096)return;
- painted=now;active=false;bool removed=false;
+ painted=now;active=false;bool removed=false,visible=frontInView();
  for(int j=0;j<count;){
   auto &s=sources[j];auto &last=s.history[s.events-1];
-  if(now-last.at<delay(s.span)+5)active=true;
+  if(now-last.at<delay(s.span)+5&&now<s.quietAfter(s.events-1))active=true;
   else if(last.target==0){s=sources[--count];removed=true;continue;}
   j++;
  }
- if(removed)rebuild();
+ if(removed)rebuild();else advanceFronts();
  ++version;
- if(!count||near(X,Y)){stored=false;++epoch;}
+ if(visible||frontInView())++epoch;
 }
 // Sample the history at arrival time, so a second edit cannot pop the
 // far end back to normal. 't' is measured in original survey orientation.
@@ -231,7 +329,7 @@ float loss(int id,float t,float *blend=nullptr){
   auto &l=links[j];if(l.id!=id)continue;
   float d=l.from+(id>=reserve?t:along(id,t)*l.span);
   if(d<=0)continue;
-  float v=sources[l.owner].value(now-delay(d));
+  float v=sources[l.owner].value(now-delay(d),now);
   if(blend)*blend=mx(*blend,sm(67,113,d));
   reduction=mx(reduction,v*l.share);
  }
@@ -247,6 +345,31 @@ float at(float x,float y,float &blend,float &edge){
  auto w=district::at(x,y);if(w.reach<0||w.water>=0)return 0;
  edge=w.water;
  return loss(w.reach,w.t,&blend);
+}
+// Cache only the survey address. The depth is sampled at the travelling
+// front's current time. Keeping this stamp local avoids rebuilding every
+// mountain in a four-kilometre page whenever a wave moves by a metre.
+struct Address{int x,y,id;float t;bool valid;};
+Address samples[131072],waves[196][196];
+Address& lookupAddress(int u,int v){
+ if(ab(u-X)<97&&ab(v-Y)<97)return waves[U(u+33554432)%196][U(v+33554432)%196];
+ return samples[seed(u,v)&131071];
+}
+U wetStamp(float x,float y){
+ if(!near(x,y))return 0;
+ int u=fl(x),v=fl(y);
+ auto &a=lookupAddress(u,v);
+ if(!a.valid||a.x!=u||a.y!=v){
+  a={u,v,-1,0,true};
+  auto b=habitat(u,v);
+  int k=streamId(b);
+  if(k>=0&&stream(b)<1){a.id=reserve+k;a.t=station(k,b.y);}
+  else if(district::ready){
+   auto w=district::at(u,v);
+   if(w.water<1){a.id=w.reach;a.t=w.t;}
+  }else a.valid=false;
+ }
+ return a.id<0?0:U(.5f+loss(a.id,a.t)*4096)*2654435761u;
 }
 API(riverRoutes) int routesActive(){update();return total;}
 API(riverExtent) float extent(int x,int y){
@@ -281,13 +404,21 @@ API(riverAtlas) int atlas(){
  last=version;entries=0;
  int cursor=0;
  memset(ramp+32,0,1024*routes);
- for(int i=0;i<total;i++){
-  auto &l=links[i];int k=l.id;
+ for(int i=0;i<affectedCount;i++){
+  auto &l=links[affected[i]];int k=l.id;
   if(k>=reserve){
    int a=k-reserve;
    for(int u=0;u<=450;u++)ramp[32+a][u]=B(loss(k,course[a][u])*255+.5f);
    continue;
   }
+  // Multiple impoundments may share this link. Sample their combined
+  // effect once, including the case where its first owner is still asleep.
+  bool prior=false;
+  for(int j=head[bucket(k)]-1;j>=0;j=links[j].next){
+   if(j==affected[i])break;
+   if(links[j].id==k&&slot[j]){prior=true;break;}
+  }
+  if(prior)continue;
   float start=loss(k,0),end=loss(k,1);
   bool varies=ab(start-end)>.001f;
   // A short-lived interruption can be entirely within a long link.
@@ -296,6 +427,7 @@ API(riverAtlas) int atlas(){
    for(int j=head[bucket(k)]-1;j>=0&&!varies;j=links[j].next){
     auto &m=links[j];if(m.id!=k)continue;
     auto &s=sources[m.owner];
+    lo=now-delay(m.from+m.span);hi=now-delay(mx(0,m.from));
     for(int a=0;a<s.events;a++){
      double t=s.history[a].at;
      if(t<=hi&&t+4.3>=lo){varies=true;break;}

@@ -25,7 +25,7 @@ for(const [name,x,y] of stops.slice(2,9)){
 }
 console.log('South Mountain',m.terrainLevel(-29504,2496),'Village',m.solidAt(0,25,6))
 assert(m.terrainLevel(-29504,2496)>340)
-assert.equal(m.solidAt(0,25,6),10)
+assert.equal(m.solidAt(0,25,6),3)
 let roads=0
 for(let x=-38000;x<5000;x+=3)if(m.roadDistance(x,14100)<0)roads++
 assert(roads>100)
@@ -127,3 +127,58 @@ assert.equal(m.footing(sx,sy,floor+.05),floor)
 assert(m.covered(sx,sy,floor+1.7))
 assert(skinAcrossShaft())
 console.log('Natural skylight, thin rock, excavation, footing, roof, weather cover and resealing passed')
+
+// Search with the same world chart, cave survey and standing volumes as Travel.
+{
+ const lib=['physics','universe','chart','reserves'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ let seed=937
+ const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ const {find,local,distance}=Function('m','random','const document={addEventListener(){}},handlers={},$=()=>document;'+lib+
+   ';return {distance:earthChart.distance,find:earthScout(m,random),local:q=>[(q.lon-HOME_LON)*R*Math.cos(HOME_LAT),(q.lat-HOME_LAT)*R]}')(m,rand)
+ for(const k of ['land','river','cave','lava','forest','mountain','desert','coast']){
+  const spots=new Set(),recent=[]
+  assert(distance({lat:0,lon:Math.PI-.01},{lat:0,lon:-Math.PI+.01})<130000)
+  for(let i=0;i<24000&&spots.size<5;i++){
+   const q=find(k,recent)
+   if(!q)continue
+   assert(distance(q)>=1200000&&recent.every(p=>distance(q,p)>=1200000),k)
+   recent.push(q)
+   const [x,y]=local(q),[px,py]=local(q.ship)
+   assert(q.walk&&q.body===0&&m.waterDepth(x,y)<=.001&&m.soilAt(x,y)>.046)
+   assert(m.clearSpan(px,py,q.yaw,0,110)&&!m.treeSpan(px,py,q.yaw))
+   assert(m.waterDepth(px,py)<=.001)
+   if(k==='river'){
+    const a=x+Math.sin(q.yaw)*10,b=y+Math.cos(q.yaw)*10
+    assert(m.channelDistance(a,b)<0&&m.waterDepth(a,b)>.2)
+   }
+   if(k==='cave'||k==='lava')assert.equal(m.tube(x,y+8),k==='cave'?1:2)
+   if(k==='forest')assert(m.groveCount(x,y)>=7)
+   if(k==='mountain')assert(m.terrainLevel(x,y)>=400)
+   if(k==='desert')assert(m.dryness(x,y)>=.72)
+   if(k==='coast')assert(m.soilAt(x,y)<.5)
+   spots.add([Math.floor(x/1000),Math.floor(y/1000)].join(','))
+  }
+  assert.equal(spots.size,5,k)
+ }
+ console.log('40 random Earth arrivals across eight features with dry ground and clear ship sites passed')
+}
+
+// Survey and dig agree on the mineral, including below the original surface.
+const snow=m.elevation(0,1550)
+assert.equal(m.surfaceMaterial(0,1550,snow),8)
+const mineX=-131073,mineY=107,mineFloor=m.footing(mineX,mineY,39)
+assert.equal(m.surfaceMaterial(mineX,mineY,mineFloor),3)
+assert(m.buriedDepth(mineX,mineY,mineFloor)>12)
+const veins=new Set()
+for(let x=-131120;x<-131000;x+=2)for(let z=3;z<34;z++)
+ veins.add(m.materialAt(x,112,z))
+for(const ore of [1,2,3])assert(veins.has(ore))
+const stormParams=new Float32Array(m.memory.buffer,m.config(),256)
+const wind=(x,h)=>[...new Float32Array(m.memory.buffer,m.windAt(x,10,h),3)]
+stormParams[134]=6;stormParams[136]=100;stormParams[137]=10;stormParams[244]=5
+assert(wind(107,0)[2]>20&&wind(107,0)[2]>wind(130,0)[2])
+assert.deepEqual(wind(107,120),[0,0,0])
+assert.deepEqual(wind(181,0),[0,0,0])
+stormParams[134]=1
+assert.deepEqual(wind(107,0),[0,0,0])
+console.log('Ground samples, deep veins and tornado falloff passed')

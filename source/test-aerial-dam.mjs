@@ -40,3 +40,28 @@ assert.equal(m.riverStatus(x,0),3)
 assert(d(-10,-15)<.05)
 assert(m.riverGauge(x,0)>5)
 console.log('Side spill, delayed return and bank extensions passed')
+
+// Survey material starts entering the GPU render at 48 m. Keep the dry
+// terrain mask as a crest crosses each mesh ring, even in a high view.
+for(const range of [45,68,120,170,215]){
+ c.set([x,-range,range,2,0,-1,1.12,1,0,0,0,.707,.707,0,.707,-.707,0])
+ c[20]=c[128]=c[131]=1;c[21]=17
+ m.render(660,382,2,0)
+ const ranges=new Int32Array(m.memory.buffer,m.batches(),12)
+ const start=m.last()?m.first():ranges[2],count=m.last()?m.last()-start:ranges[3]
+ assert(start>=0&&count>0)
+ const v=new Float32Array(m.memory.buffer,m.geometry()+16*start,4*count)
+ const rgba=new Uint32Array(v.buffer,v.byteOffset,v.length)
+ let dry=0,wet=0
+ for(let k=0;k<v.length;k+=4){
+  const u=v[k],y=(v[k+2]+v[k+1])/1.414-range
+  if(Math.abs(u)>4)continue
+  if(Math.abs(y)<.15){
+   assert(rgba[k+3]>>>24<=241,'river overlay on dry crest at '+range)
+   dry++
+  }
+  if(Math.abs(y-16)<.15&&rgba[k+3]>>>24===255)wet++
+ }
+ assert(dry&&wet,'missing crest or reservoir at '+range)
+}
+console.log('Dry crest and wet reservoir kept separate through 215 m of camera travel')

@@ -8,11 +8,11 @@ API(shipHit) int shipHit(float x,float y,float z,float yaw,float pitch,float rol
  float nearest=1;
  for(int i=fl(x)-8;i<=fl(x)+8;i++)for(int j=fl(y)-8;j<=fl(y)+8;j++){
   auto c=lookup(i,j);
-  if(!c||c->top<=c->base||c->top<z-8||c->base>z+8)continue;
+  if(!framewood::nearby(i+.5f,j+.5f)&&(!c||c->top<=c->base||c->top<z-8||c->base>z+8))continue;
   float dx=i+.5f-x,dy=j+.5f-y,r=dx*cy-dy*sy,f=dx*sy+dy*cy;
   if(dx*dx+dy*dy>72)continue;
-  for(int k=mx(c->base,fl(z)-8);k<mn(c->top,fl(z)+9);k++){
-   int mat=c->get(k);if(!built(mat))continue;
+  for(int k=fl(z)-8;k<fl(z)+9;k++){
+   int mat=solidAt(i,j,k);if(!built(mat))continue;
    float dz=k+.5f-z,t=f*cp-dz*sp,u=dz*cp+f*sp;
    float a=r*cr-u*sr,h=u*cr+r*sr;
    float core=sq(a/2.25f)+sq((t-.25f)/5.65f)+sq((h-.12f)/1.48f);
@@ -28,8 +28,12 @@ API(shipHit) int shipHit(float x,float y,float z,float yaw,float pitch,float rol
 // Sweep the three level-flight envelopes analytically over a vertical segment.
 // This path is read-only, unlike a collision response. A thin roof between
 // physics frames must count. Include corner slope and holes at touchdown.
+namespace landing {extern "C" float ride(float,float,float,float);}
 int sweep(float x,float y,float a,float low,float high,bool terrain){
  float sy=sin1(a),cy=cos1(a),ground=terrainZ(x,y);
+ // Preserve the full lower sweep for the outriggers. Cover the raised
+ // cabin as well during the portion of launch with gear extended.
+ float top=high+landing::ride(x,y,a,high);
  auto obstacle=[&](int i,int j,int z,int code){
   contactCell[0]=i;contactCell[1]=j;contactCell[2]=z;contactCell[3]=code;return 0;
  };
@@ -42,16 +46,16 @@ int sweep(float x,float y,float a,float low,float high,bool terrain){
   auto c=lookup(i,j);
   float floor=c?c->base:terrainZ(i+.5f,j+.5f);
   if(terrain&&(floor>ground+low+.48f||(low<.1f&&ab(floor-ground)>.84f)))return obstacle(i,j,fl(floor),-1);
-  if(!c)continue;
-  if(terrain&&low<.1f&&c->top<ground-1)return obstacle(i,j,c->top,-2);
-  for(int z=mx(c->base,fl(ground+low-.5f));z<c->top&&z<ground+high+5;z++){
-   if(!built(c->get(z)))continue;
-   float b=z+.5f-ground-1.81f;
+  if(!c&&!framewood::nearby(i+.5f,j+.5f))continue;
+  if(c&&terrain&&low<.1f&&c->top<ground-1)return obstacle(i,j,c->top,-2);
+  for(int z=mx(floor,fl(ground+low-.5f));z<mx(c?c->top:floor,32)&&z<ground+top+3;z++){
+   int mat=solidAt(i,j,z);if(!built(mat))continue;
+   float b=z+.5f-ground;
    auto hit=[&](float footprint,float shift,float radius){
-    float delta=mx(0,mx(low+shift-b,b-high-shift));
+    float delta=mx(0,mx(low+1.81f+shift-b,b-top-shift));
     return footprint+sq(delta/radius)<1;
    };
-   if(hit(core,.12f,1.63f)||hit(wing,0,1.05f)||hit(tail,.8f,1.74f))return obstacle(i,j,z,c->get(z));
+   if(hit(core,.12f,1.63f)||hit(wing,0,1.05f)||hit(tail,.8f,1.74f))return obstacle(i,j,z,mat);
   }
  }
  return 1;
@@ -65,7 +69,7 @@ constexpr int S=41,H=20,L=S*S*S;
 B visited[L];int queue[L];
 int smash(int x,int y,int z,int level){
  int radius=level==40?3:level==41?5:7;
- int total=0;
+ int total=framewood::impact({x+.5f,y+.5f,z+.5f},radius);
  for(int i=-radius;i<=radius;i++)for(int j=-radius;j<=radius;j++){
   auto c=lookup(x+i,y+j);if(!c)continue;
   for(int k=-radius;k<=radius;k++){

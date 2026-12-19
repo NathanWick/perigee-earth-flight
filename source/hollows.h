@@ -114,9 +114,18 @@ float floor(float y,Site s,int lane){
  float bed=mix(b.z[j],b.z[j+1],v-j)+.52f*sin1(.051f*y)+.6f*sin1(.022f*y+TAU*rand1(id+56));
  return bed-lane*separation(y)*(18+1.3f*sin1(y*.016f));
 }
+// Keep the surveyed approach and the two named landmarks. Each end
+// has its own fracture pattern, keyed only by the geological site.
+int portal(float y,U id){
+ if(id==seed(-8,0)||id==seed(-6,0))return 0;
+ return 1+int(hash(id+(y>length/2?2819:137))%4);
+}
 float width(float y,U id){
  float chamber=sm(18,0,ab(offset(y,id)));
- return 5.95f+1.16f*sin1(y*.078f)+1.2f*sin1(.021f*y+TAU*rand1(id+7))+4.5f*chamber;
+ float lip=sm(72,0,mn(y,length-y));
+ int kind=lip?portal(y,id):0;
+ float flare=kind==1?8:kind==2?-4:kind==3?3:0;
+ return lip*flare+5.95f+1.16f*sin1(y*.078f)+1.2f*sin1(.021f*y+TAU*rand1(id+7))+4.5f*chamber;
 }
 float side(Site s,int lane){return ab(s.x-axis(s.y,s)-(lane?offset(s.y,s.id):0))-width(s.y,s.id);}
 float gap(Site s){return mn(side(s,0),side(s,1));}
@@ -130,6 +139,12 @@ float roof(Site s,int lane){
  float arch=root(sat(1-sq(1+d/r)));
  float vault=3.15f+1.22f*sin1(s.y*.096f)+.38f*sin1(s.x*1.5f+s.y*.41f)+sm(7,11,r)*3.2f;
  float top=floor(s.y,s,lane)+3.57f+arch*(vault+2.65f*(noise(s.x*.35f,s.y*.52f)-.55f));
+ float depth=mn(s.y,length-s.y);
+ if(depth<65){
+  int k=portal(s.y,s.id);
+  float bias=sm(65,0,depth)*arch;
+  top+=bias*(k==2?9:k==3?6*sm(-8,7,s.x-axis(s.y,s)):k==4?-1.5f:0);
+ }
  if((!lane||separation(s.y)<.01f)&&ab(s.y-saddle(s))<11){
   float dx=s.x-axis(s.y,s),dy=s.y-saddle(s);
   float r=root(sq(dx*.98f)+sq(dy*.68f))+.58f*(noise(s.x*.48f,s.y*.36f)-.5f);
@@ -156,17 +171,40 @@ API(tubePath) float path(float x,float y,int lane){
 }
 API(tubeZone) int near(float x,float y){return zone(site(x,y));}
 float surface(float x,float y,float z,Site s){
+ // A distant edge of a cave apron can overlap an unrelated river.
+ // Preserve the waterline and blend the rock back in along its bank.
  if(!zone(s)||land(x,y)<=.92f)return z;
+ float coast=district::channel(x,y);
+ if(coast<=0)return z;
  float t=mn(s.y,length-s.y);
  float bed=floor(s.y,s,0),dist=gap(s);
  float ridge=mx(z,bed+sm(22,0,dist)*(13+2*noise(.23f*x,.23f*y)));
  // The talus continues up over the passage. Where it intersects the
  // air volume the common cell boundary forms the entrance, including
  // its two shoulders. No discontinuity or vertical plane at t=0.
- if(t>24)return ridge;
+ if(t>78)return mix(z,ridge,sm(0,24,coast));
+ int k=portal(s.y,s.id);
+ if(k){
+  // Wind-scoured arch, long open ravine, tilted cliff and rock slot.
+  // Keep the approach underfoot continuous right through the mouth.
+  float dx=s.x-axis(s.y,s),rough=noise(.12f*x,.14f*y)-.5f;
+  float side=dx*((s.id&1)?1.f:-1.f);
+  float ramp=sm(-155,-18,t);
+  float crest=k==1?18:k==2?36:k==3?43:24;
+  float ledge=k==1?11:k==2?39:k==3?7:19;
+  float face=t+rough*(k==4?10:4)+(k==3?.84f*side:0);
+  float lip=sm(k==3?1.f:2.f,ledge,face);
+  float approach=sm(12,2,t)*sm(13,6,ab(s.x));
+  lip=mix(lip,sm(2,ledge,t),approach);
+  float wall=sm(k==2?-1.f:.2f,k==2?7.f:16.f,dist)*(1-approach);
+  float relief=sm(78,25,t)*sm(42,0,dist);
+  float cap=mx(ridge,bed+(crest+5*rough)*relief);
+  return mix(z,mix(bed,cap,sat(lip+wall*(1-lip))),ramp*sm(0,24,coast));
+ }
+ if(t>24)return mix(z,ridge,sm(0,24,coast));
  float lip=sm(1,16,t+3.6f*(noise(.17f*x,.11f*y)-.5f)+sm(-8,0,dist)*4);
  float bank=sm(-.4f,18,dist)*(1.0f+.23f*(noise(.08f*x,.22f*y)-.5f));
- return mix(z,mix(bed,ridge,sat(bank+(1-bank)*lip)),sm(-155,-18,t));
+ return mix(z,mix(bed,ridge,sat(bank+(1-bank)*lip)),sm(-155,-18,t)*sm(0,24,coast));
 }
 // The highest void can be in either branch. A crossing retains
 // the lower bed and its dividing rock even after a surface breach.

@@ -31,7 +31,7 @@ namespace runoff {namespace passage{void altered(int,int,int);}float floorShift(
 API(worldRevision) U worldRevision(){return revision;}
 B cuts[512*512];
 API(maskData) B* maskData(){return cuts;}
-API(size) int size(){return used;}
+API(size) int size(){return used+framewood::total;}
 int hashSlot(int x,int y){
  int i=seed(x,y)&262143;
  while(slots[i]){
@@ -48,20 +48,25 @@ Column* lookup(int x,int y){
 int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 namespace sanctuary {extern int last;}
 namespace joinery {void reset();}
+namespace weather {void resetFoliage();}
 API(resetWorld) void resetWorld(){
- runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
+ weather::resetFoliage();
+ framewood::reset();runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }
 API(solidAt) int solidAt(int x,int y,int z){
+ if(int wood=framewood::solid(x+.5f,y+.5f,z,1))return wood;
  auto c=lookup(x,y);return c?c->get(z):strata::solid(x,y,z+.5f)?7:0;
 }
-API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr;}
-API(elevation) float elevation(float x,float y){
+API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y);}
+API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr||framewood::solid(x+.5f,y+.5f,-50,110);}
+float terrainTop(float x,float y){
  auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y)+runoff::floorShift(x,y);
  return c->top-1+topAt(c->get(c->top-1),x-c->x,y-c->y);
 }
-API(footing) float footing(float x,float y,float below){
+API(elevation) float elevation(float x,float y){return framewood::floor(x,y,1e8f,terrainTop(x,y));}
+API(terrainFoot) float terrainFoot(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
  if(!c){
   float shift=runoff::floorShift(x,y);
@@ -74,7 +79,9 @@ API(footing) float footing(float x,float y,float below){
  }
  return c->base-LOW;
 }
-API(ceiling) float ceiling(float x,float y,float feet){
+API(stockFloor) float stockFloor(float x,float y,float below){return framewood::floor(x,y,below,-1e9f);}
+API(footing) float footing(float x,float y,float below){return framewood::floor(x,y,below,terrainFoot(x,y,below));}
+float terrainCeiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));
  if(!c)return strata::ceiling(x,y,feet-runoff::floorShift(x,y));
  for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++){
@@ -84,6 +91,7 @@ API(ceiling) float ceiling(float x,float y,float feet){
  }
  return 10000;
 }
+API(ceiling) float ceiling(float x,float y,float feet){return framewood::ceiling(x,y,feet,terrainCeiling(x,y,feet));}
 bool change(int x,int y,int z,int mat){
  int idx=hashSlot(x,y);
  if(!slots[idx]){
@@ -128,6 +136,7 @@ int embankment(int x,int y,int heading){
 #include "impact.h"
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
+ if(mat==39){stored=false;return strata::chamber(x,y,z);}
  if(mat==38){if(z!=35&&z!=50)return 0;stored=false;int n=sculpt::brush(x,y,z,mat);if(n)runoff::changed(x,y,3);return n;}
  if(mat==37){stored=false;int n=sculpt::brush(x,y,0,mat);if(n)runoff::changed(x,y,10);return n;}
  if(mat==36){stored=false;return embankment(x,y,z);}
