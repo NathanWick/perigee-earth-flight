@@ -685,6 +685,7 @@ const trail=(()=>{
  use.onclick=()=>{if(!action())fieldcraft.chop()}
  function keyDown(k){
   if(!enabled())return false
+  if(state.hand===0&&(k==='Slash'||k==='KeyF')&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k))return true
   if(k==='Slash'&&state.hand===0){
    engrave=!engrave;refresh()
    notify(engrave?'Carve · Move between strokes for shallow marks':'Chop · Deepen a notch to fell')

@@ -1110,6 +1110,7 @@ const alpine=(()=>{
  function deflect(q,dx,dy){
   const [x,y]=local(q)
   if(m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
+  if(typeof fieldcraft!=="undefined"&&fieldcraft.timberBlock)[dx,dy]=fieldcraft.timberBlock(q,x,y,dx,dy)
   m.slide(x,y,dx,dy)
   if(typeof fortress!=='undefined')return fortress.block(q,x,y,config[120],config[121])
   return [config[120],config[121]]

@@ -842,7 +842,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   }
  }
  if(stump)return;
- for(int tier=0;tier<7;tier++){
+ for(int tier=0;tier<7-grove::trim*2;tier++){
   float ratio=tier/7.f;
   float growth=tier%2==1?canopy:tier==0||tier==4?sm(345,196,lod):1;
   if(growth<.002f)continue;

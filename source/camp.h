@@ -200,8 +200,44 @@ void drawLoot(){
   }
  }
 }
+// A settled stem has one transform for bark, branches, crown and shadows.
+// Client supplies nearby pieces only. Rows also describe posts and sills.
+float stems[256][16];int stemCount;
+API(stemData) float* stemData(){return stems[0];}
+API(stemSize) void stemSize(int n,int changed){
+ stemCount=mn(256,mx(0,n));
+ if(changed){stored=false;++revision;}
+}
+void drawStems(){
+ if(!stemCount||h>320)return;
+ for(int j=0;j<stemCount&&count<CAP-6500;j++){
+  auto p=stems[j];V a={p[0],p[1],p[2]},b={p[3],p[4],p[5]};
+  float r=p[6],len=root(dot(b-a,b-a)),d=root(sq(X-a.x)+sq(Y-a.y));
+  int stage=int(p[8]);
+  if(stage==5&&shadowPass)continue;
+  if(d>210||len<.04f||(!shadowPass&&!visible((a+b)*.5f,len*.72f+2)))continue;
+  if(stage<3&&d<96){
+   float x=p[9],y=p[10],z=shadowPass?terrainZ(x,y):groundAt(x,y);
+   V v=(b-a)*(1/len);
+   sine=root(v.x*v.x+v.y*v.y);cosine=v.z;
+   dir={v.x/mx(.001f,sine),v.y/mx(.001f,sine),0};
+   pivot={x,y,z+atHeight(x,y)};restShift=a-pivot;
+   bend=severed=true;trim=stage;
+   pineModel(x,y,p[11],U(p[12])+(U(p[13])<<16),terrainZ(x,y));
+   trim=0;bend=severed=false;restShift={};
+  }else{
+   space(a,0,1,d);
+   if(stage==5){
+    V tint=rgb(0x53e5cc);
+    rod(a,b,r,r,tint*.73f,9);
+    V cap=(b-a)*(.033f/len);
+    rod(a-cap,a,r*1.06f,r*1.06f,tint,9);rod(b,b+cap,r*1.06f,r*1.06f,tint,9);
+   }else timber(a,b,r,U(p[7]));
+  }
+ }
+}
 void action(){
- treeAction();drawLoot();
+ treeAction();drawLoot();drawStems();
  if(!params[255])return;
  float copy[10];memcpy(copy,params+183,9*sizeof(float));copy[9]=params[169];
  for(int j=0;j<int(params[255]);j++){

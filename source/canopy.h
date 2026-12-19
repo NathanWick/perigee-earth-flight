@@ -97,7 +97,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
  if(stump)return;
  if(palm){
   // Keep the broad fans at distance, fold intermediate fronds away.
-  for(int i=0;i<10;i++){
+  for(int i=0;i<10-grove::trim*3;i++){
    float frond=i%2?sm(440,170,lod):1;
    if(frond<=0)continue;
    float a=i*2.4f;
@@ -114,6 +114,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
  int n=lod<45?7:5;
  V center=top+axisZ*(.08f-.045f*(1-branch));
  float width=flat?.56f:.33f,depth=flat?.205f:.343f;
+ if(grove::trim){width*=1-.31f*grove::trim;depth*=1-.32f*grove::trim;}
  // A broken outline, a broad shoulder and a cooler underside. Retain
  // the same asymmetry when the smaller clusters recede into this crown.
  V high=center+axisZ*depth+axisX*.037f,low=center-axisZ*depth,prev={},last={};
@@ -132,7 +133,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
   prev=p;last=q;
  }
  if(branch<.001f)return;
- for(int i=0;i<6;i++){
+ for(int i=0;i<6-grove::trim*2;i++){
   float a=i*2.4f,spread=(flat?.393f:.214f)*(.81f+.35f*rand1(id+i+127));
   V p=pos(lean+spread*cos1(a),spread*sin1(a),.67f+.04f*i-(flat?.02f:.13f));
   p=mix(center,p,branch);

@@ -24,12 +24,12 @@ API(removeStump) void removeStump(int x,int y){
 bool gone(float x,float y){return tracks::hit(x,y)||(total&&cell(fl(x),fl(y)).used);}
 constexpr float kerf=1.08f;
 API(fallSeconds) float fallSeconds(float h){return mx(1.01f,1.46f*root(mx(0,h-kerf)/(14-kerf)));}
-bool bend=false,severed=false;V pivot,dir;
+bool bend=false,severed=false;V pivot,dir,restShift;int trim;
 float sine,cosine;
 V rotate(V p){
  if(!severed&&p.z<=pivot.z)return p;
  V r=p-pivot;float t=dot(r,dir);
- return p+dir*(t*(cosine-1)+r.z*sine)+V{0,0,r.z*(cosine-1)-t*sine};
+ return p+restShift+dir*(t*(cosine-1)+r.z*sine)+V{0,0,r.z*(cosine-1)-t*sine};
 }
 float falls[12][13];
 API(timberData) float* timberData(){return falls[0];}

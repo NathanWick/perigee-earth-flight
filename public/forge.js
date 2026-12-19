@@ -27,7 +27,7 @@ const forge=(()=>{
   }
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
-   if(op[4]>=50&&op[4]<=60){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
+   if(op[4]>=50&&op[4]<=63){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
    else m.edit(...op.slice(1))
   }
   if(snapshot)m.restoreFlow(snapshot)
@@ -68,6 +68,8 @@ const forge=(()=>{
    if((op[4]===53||op[4]===57)&&op[3]===1&&pending.some(p=>p[0]===op[0])&&
       !log.some(p=>p[1]===op[1]&&p[2]===op[2]&&(p[4]===op[4]||p[4]===53)))
     fieldcraft.stumpLog(op[1]+.5,op[2]+.5,op[4])
+   if(op[4]===62&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===62&&a[1]===op[1]&&a[2]===op[2]&&a[3]>=Math.min(4,op[3])))
+    fieldcraft.rewardWood(op[1],op[2],op[3])
    ack.add(op[0]);log.push(op)
    if(m&&(op[4]===8||op[4]>=40&&op[4]<50)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===0)burst(op)
   }

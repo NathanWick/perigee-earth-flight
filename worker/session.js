@@ -96,11 +96,13 @@ export async function sync(req,db,now=Date.now()){
     actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost) SELECT ?,?,?,?,0 WHERE EXISTS(SELECT 1 FROM terrain WHERE room=? AND author=? AND token=?) AND (SELECT count(*) FROM terrain WHERE room=?)<8192",room,author,id,JSON.stringify(edit),room,author,x,room))
    }else{
     const brush=Number.isInteger(m)&&m>=20&&m<=31
+    const timber=m===61||m===62||m===63
     const torch=m===60
     const tunnel=m===33||m===34||m===35
     const scoop=m===37&&z===0||m===36&&z>=0&&z<=3||m===32&&(Math.abs(z)===35||Math.abs(z)===50)
     const cut=Number.isInteger(m)&&m>=64&&m<232&&(m-64)%12!==11&&(m<124||m>=160)
-    if(edit.length!==5||![x,y,z].every(Number.isSafeInteger)||(torch?(Math.abs(x)>2400000000||Math.abs(y)>2400000000||Math.abs(z)>42000000000000):Math.abs(x)>16000000||Math.abs(y)>16000000||(tunnel?(z< -637100000||z>900000):brush?(z< -200000||z>400000):(z< -1500||z>4000||!scoop&&!cut&&![0,1,2,3,4,5,8,9,10,11,12,13,14,40,41,42,50,51,52,53,54,55,56,57,58,59].includes(m)))))return response({},400)
+    if(edit.length!==5||![x,y,z].every(Number.isSafeInteger)||(timber?(Math.abs(x)>(m===61?1230000000000:2400000000)||Math.abs(y)>2400000000||
+      (m===61?(z<0||x-Math.floor(x/512)*512<18):m===62?(z<1||z>5):Math.abs(z)>15000000000000)):torch?(Math.abs(x)>2400000000||Math.abs(y)>2400000000||Math.abs(z)>42000000000000):Math.abs(x)>16000000||Math.abs(y)>16000000||(tunnel?(z< -637100000||z>900000):brush?(z< -200000||z>400000):(z< -1500||z>4000||!scoop&&!cut&&![0,1,2,3,4,5,8,9,10,11,12,13,14,40,41,42,50,51,52,53,54,55,56,57,58,59].includes(m)))))return response({},400)
     const cost=m===8?69:m>=40&&m<=42?8:1
     actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) SELECT ?,?,?,?,?,? WHERE (SELECT COALESCE(sum(cost),0) FROM terrain WHERE room=?)<=? AND (SELECT count(*) FROM terrain WHERE room=?)<8192",room,author,id,JSON.stringify(edit),cost,now,room,65536-cost,room))
    }
@@ -119,7 +121,7 @@ export async function sync(req,db,now=Date.now()){
   for(const record of events){
    if(!Array.isArray(record)||record.length!==2||!key.test(record[0]))return response({},400)
    const [id,a]=record
-   if(!Array.isArray(a)||!Number.isInteger(a[0])||(a.length!==[7,11,6,4,7,7,4,2,5][a[0]]&&!(a[0]===1&&(a.length===12||a.length===13&&a[12]===1)&&a[11]>=.18&&a[11]<=3.6))||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
+   if(!Array.isArray(a)||!Number.isInteger(a[0])||(a.length!==[7,11,6,4,7,7,4,2,5][a[0]]&&!(a[0]===1&&(a.length===12||a.length===13&&a[12]===1||a.length===14&&a[13]===1&&[0,1].includes(a[12]))&&a[11]>=.18&&a[11]<=3.6))||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
    if(a[0]===0&&(!Number.isInteger(a[1])||Math.abs(a[1])>110000000||![0,1,2,3,4,5,6].includes(a[2])||Math.max(Math.abs(a[3]),Math.abs(a[4]))>30000000||Math.abs(a[5])>20000||Math.abs(a[6])>1))return response({},400)
    if(a[0]===4&&(!Number.isSafeInteger(a[1])||a[1]<70000000||a[1]>=100000000||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||a[4]<.8||a[4]>1.3||Math.abs(a[5])>1000||![0,1,2].includes(a[6])))return response({},400)
    if(a[0]===8&&(Math.max(Math.abs(a[1]),Math.abs(a[2]))>30000000||Math.abs(a[3])>50000000||![0,1].includes(a[4])))return response({},400)
