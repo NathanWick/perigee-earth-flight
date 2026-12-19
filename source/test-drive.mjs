@@ -8,10 +8,10 @@ let keys={KeyW:true},s=home(),joyX=0,joyY=0,flightDeck={advance(){},settings:{le
 function press(k,t){shiftPress(k,t);keys[k]=true}
 press('ShiftRight',104)
 assert(navInput().boost&&!navInput().quick)
-fly(s,1,navInput());assert(Math.abs(s.v-6.5)<.01)
+fly(s,1,navInput());assert(Math.abs(s.v-11)<.01)
 keys.ShiftRight=false;press('ShiftLeft',290)
 assert(navInput().quick)
-fly(s,1,navInput());assert(Math.abs(s.v-12.8)<.01)
+fly(s,1,navInput());assert(Math.abs(s.v-16)<.01)
 keys.ShiftLeft=false;assert(!navInput().quick)
 press('ShiftLeft',1500);assert(!navInput().quick)
 keys.ShiftLeft=false;press('ShiftLeft',2180);assert(!navInput().quick)

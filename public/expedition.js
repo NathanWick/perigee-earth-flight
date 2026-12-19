@@ -16,13 +16,13 @@ function surfaceMode(){
  }
  if(!s.walk){
   exitShip(s);firstPerson=true
-  notify(pad.using?pad.legend('Push left stick twice to run · Hold L3 to sprint'):'WASD move  ·  Shift run  ·  Double-tap and hold Shift to sprint')
+  notify(pad.using?pad.legend('Click L3 to toggle running'):'WASD move  ·  Shift run  ·  Double-tap and hold Shift to sprint')
  }else{
   if(recall){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
    notify(pad.using?pad.legend('Ship recalled · Y to board'):'Ship recalled · E to board')
-  }else{board(s);if(typeof prepareFlight==='function')prepareFlight();firstPerson=false;notify(pad.using?pad.legend('Hold RB + RT to boost up'):(mobileDisplay?'Hold Boost + Up to reach space':'Shift + Space to climb  ·  Double-tap and hold Shift for extra boost'))}
+  }else{board(s);if(typeof prepareFlight==='function')prepareFlight();firstPerson=false;notify(pad.using?pad.legend('Click L3 to boost · RT to climb'):(mobileDisplay?'Hold Boost + Up to reach space':'Shift + Space to climb  ·  Double-tap and hold Shift for extra boost'))}
  }
  displays()
 }
@@ -191,14 +191,21 @@ function listAtlas(){
  const id=selectedBody,info=document.createElement('div')
  info.append(lineElement('strong',titleOf(id)),lineElement('span',describe(id)))
  $('featured').replaceChildren(glyph(id),info)
- $('engage').disabled=s.walk||!!s.trip||s.body===id
- $('engage').textContent=s.walk?'Board your ship first':s.trip?'In transit':s.body===id?'Current location':'Fly to '+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s'
+ const reason=s.trip?'In transit':s.homing?'Returning home':s.climb?'Dismount first':s.body===id?'Current location':''
+ $('engage').disabled=!!reason
+ $('engage').textContent=reason||((s.walk?'Board & fly to ':'Fly to ')+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s')
  const list=$('worldList');list.replaceChildren()
  let entries=[...new Set([...systemMembers(id),...systemMembers(s.body),0,100+4*3450132])]
  for(const body of entries){
   let row=document.createElement('button');row.className='destination'+(body===id?' selected':'')
   row.append(glyph(body),lineElement('span',titleOf(body)),lineElement('small',body===s.body?'Here':solid(body)?'Landable':'Orbit'))
-  row.onclick=()=>{choose(body);$('drawer').scrollTop=0};list.append(row)
+  row.setAttribute('aria-pressed',String(body===id))
+  row.onclick=()=>{
+   choose(body)
+   if(!$('engage').disabled)$('engage').focus({preventScroll:true})
+   else $('worldList').querySelector('.selected')?.focus({preventScroll:true})
+   $('drawer').scrollTop=0
+  };list.append(row)
  }
 }
 let category='All'
@@ -296,23 +303,30 @@ function openPanel(next){
  if(document.pointerLockElement)document.exitPointerLock()
  panel=next;keys={};drag=null
  $('drawer').hidden=!panel
- for(const id of ['atlas','party','guideBook','hangar','reserves','bonds','zooMap'])$(id).hidden=id!==panel
+ for(const id of ['atlas','chartPanel','party','guideBook','hangar','reserves','bonds','zooMap'])$(id).hidden=id!==panel
  if(!panel)return
- $('drawerTitle').textContent=panel==='atlas'?'Star atlas':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':panel==='reserves'?'Fast travel':panel==='bonds'?'Companions':'Field guide'
- $('drawerTag').textContent=panel==='atlas'?'NAVIGATION':'EXPEDITION'
+ const travel=['atlas','chartPanel','reserves'].includes(panel)
+ $('travelTabs').hidden=!travel
+ if(travel)for(const tab of $('travelTabs').children)tab.setAttribute('aria-pressed',String(tab.dataset.route===panel))
+ $('drawerTitle').textContent=travel?'Travel':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':panel==='bonds'?'Companions':'Field guide'
+ $('drawerTag').textContent=travel?'NAVIGATION':'EXPEDITION'
  if(panel==='bonds')companions.menu()
  if(panel==='reserves')listReserves()
+ if(travel)$('drawerTag').textContent='FROM  /  '+titleOf(s.body).toUpperCase()
  if(panel==='zooMap')park.render()
  if(panel==='hangar')flightDeck.refresh()
  if(panel==='atlas')listAtlas()
  if(panel==='party')crewUI()
  if(panel==='guideBook')journal()
  $('drawer').scrollTop=0
+ if(travel)$('travelTabs').querySelector('[aria-pressed=true]').focus({preventScroll:true})
 }
 function togglePanel(id){openPanel(panel===id?'':id)}
 function launchDrive(id){
- if(s.homing)return
- if(!s.walk&&waitForMaps(()=>launchDrive(id)))return
+ if(!validBody(id)||s.homing||s.trip||s.climb||id===s.body)return
+ if(waitForMaps(()=>{if(panel==='atlas'&&selectedBody===id)launchDrive(id)}))return
+ if(s.walk)board(s)
+ joyX=joyY=0
  if(!depart(s,id))return
  firstPerson=false;keys={};drag=null;openPanel('');displays()
  notify('Drive engaged · '+titleOf(id))
@@ -377,12 +391,17 @@ function expeditionHUD(){
  }else if(travel){
   $('autoText').textContent='Flying to '+titleOf(s.trip.to)
   $('route').textContent='DRIVE  ·  '+Math.ceil(s.trip.duration-s.trip.time)+' s'
- }else if(!landable){$('autoText').textContent='Star atlas';$('route').textContent='ORBIT ONLY'}
+ }else if(!landable){$('autoText').textContent='Travel';$('route').textContent='ORBIT ONLY'}
  else if(!s.landed&&!s.launch&&!s.auto)$('autoText').textContent=s.body===0&&s.h<400?'Safe land in place':'Land on '+titleOf(s.body)
  if(panel==='guideBook')journal()
  flightDeck.display()
 }
-$('atlasButton').onclick=$('location').onclick=()=>togglePanel('atlas')
+$('atlasButton').onclick=()=>togglePanel('atlas')
+$('location').onclick=()=>togglePanel(s.body===0?'reserves':'atlas')
+for(const route of ['atlas','reserves']){
+ const tab=$('travelTabs').querySelector('[data-route="'+route+'"]')
+ tab.onclick=()=>openPanel(route)
+}
 $('crewButton').onclick=()=>togglePanel('party')
 $('close').onclick=()=>openPanel('')
 $('engage').onclick=()=>launchDrive(selectedBody)

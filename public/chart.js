@@ -545,8 +545,8 @@ float mountains(vec2 p,float base){
   }
   $('geoHere').onclick=()=>{if(!s.body){[x,y]=alpine.local(s);span=19000;draw()}}
   $('geoHome').onclick=()=>{x=-21600;y=13700;span=108000;target=stops[0];draw()}
-  $('openChart').onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)draw()}
-  $('zoomIn').onclick=()=>zoom(.5);$('zoomOut').onclick=()=>zoom(2)
+  $('openChart').onclick=()=>{openPanel('chartPanel');draw()}
+  $('geoZoomIn').onclick=()=>zoom(.5);$('geoZoomOut').onclick=()=>zoom(2)
   canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.32:.76)}
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);gesture=[e.clientX,e.clientY,x,y]}
   canvas.onpointermove=e=>{if(gesture){const f=span/canvas.clientWidth;x=gesture[2]-(e.clientX-gesture[0])*f;y=gesture[3]+(e.clientY-gesture[1])*f;draw()}}

@@ -97,7 +97,7 @@ export async function sync(req,db,now=Date.now()){
    }else{
     const brush=Number.isInteger(m)&&m>=20&&m<=31
     const tunnel=m===33||m===34||m===35
-    const scoop=m===36&&z>=0&&z<=3||m===32&&(Math.abs(z)===35||Math.abs(z)===50)
+    const scoop=m===37&&z===0||m===36&&z>=0&&z<=3||m===32&&(Math.abs(z)===35||Math.abs(z)===50)
     const cut=Number.isInteger(m)&&m>=64&&m<232&&(m-64)%12!==11&&(m<124||m>=160)
     if(edit.length!==5||![x,y,z].every(Number.isSafeInteger)||Math.abs(x)>16000000||Math.abs(y)>16000000||(tunnel?(z< -637100000||z>900000):brush?(z< -200000||z>400000):(z< -1500||z>4000||!scoop&&!cut&&![0,1,2,3,4,5,8,9,10,11,12,13,14,40,41,42,50,51,52,53,54,55,56,57,58,59].includes(m))))return response({},400)
     const cost=m===8?69:m>=40&&m<=42?8:1

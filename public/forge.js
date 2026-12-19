@@ -161,9 +161,35 @@ const forge=(()=>{
   if(fill&&below)return {error:'Refill excavated ground from its floor or rim'}
   return {x,y,z,op:32,value:cm}
  }
+ // The first two metres keep the narrow bank tool for opening small pools.
+ // Both the reticle and the journal stroke use the pilot's exact sightline.
+ function aerial(){return !!(s.walk&&s.wings&&!s.swim&&s.jump>=2&&!s.body&&!s.climb&&!s.trip&&!enabled)}
+ function airPoint(){
+  const [x,y]=alpine.local(s),eye=(s.feet??m.elevation(x,y))+s.jump+1.72
+  const tilt=s.tilt||0,u=Math.sin(s.yaw)*Math.cos(tilt),v=Math.cos(s.yaw)*Math.cos(tilt),w=Math.sin(tilt)
+  if(tilt<.04||m.ceiling(x,y,eye-1.72)<9999)return null
+  for(let d=.5;d<=120;d+=.5){
+   const a=x+u*d,b=y+v*d,z=eye-w*d
+   if(m.modified(Math.floor(a),Math.floor(b))&&m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z)))return null
+   if(z>m.terrainLevel(a,b))continue
+   const i=Math.round(a),j=Math.round(b)
+   return m.soilAt(i,j)>=.93&&!m.modified(i,j)?{hit:[i,j],d}:null
+  }
+  return null
+ }
+ function airStroke(kind){
+  const point=airPoint()
+  if(!point)return notify('Aim at open land within 120 m')
+  const [x,y]=point.hit,op=[uuid(),x,y,0,kind]
+  if(!m.edit(x,y,0,kind))return notify(kind===37?'No excavated soil here':'No room to shape terrain')
+  rendered.push(op);submit(op)
+  burst([op[0],x-.5,y-.5,m.elevation(x,y)-.5,32])
+  if(!memoryOK)notify('Storage full · Session only')
+ }
  function buildEarth(dam){
   if(!m||enabled||!s.walk||s.body!==0||s.trip||s.climb)return notify('Build on Earth')
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
+  if(!dam&&aerial())return airStroke(22)
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   if(m.ceiling(u,v,feet)<9999&&!s.swim)return notify('Build on the surface')
   const h=Math.round(s.yaw*2/Math.PI)&3
@@ -183,6 +209,7 @@ const forge=(()=>{
  function scoop(fill,crafted,steps=false){
   if(!m||enabled||!s.walk||s.body!==0||s.trip||s.climb||!s.wings&&!s.swim&&(s.jump>.12||s.falling))return notify('Land or hover low to dig')
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
+  if(!steps&&aerial())return airStroke(fill?37:25)
   const {x,y,z,op:kind,value,error,steps:stair}=digTarget(fill,crafted,steps)
   if(error)return notify(error)
   if(m.soilAt(x,y)<.93)return notify('Dig on the land side of the ocean')
@@ -351,11 +378,11 @@ const forge=(()=>{
   }
   return null
  }
- function groundOutline(p,a){
+ function groundOutline(p,a,action=tool,radius=radii[size]){
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h,[i,j]=a.hit
-  ctx.save();ctx.strokeStyle=['#a1ffd5','#ffbc89','#a6e5ff','#ffe9ab'][tool-12]
+  ctx.save();ctx.strokeStyle=['#a1ffd5','#ffbc89','#a6e5ff','#ffe9ab'][action-12]
   ctx.shadowBlur=4;ctx.shadowColor='#062230';ctx.lineWidth=2*dpr
-  for(const r of [radii[size],.26]){
+  for(const r of [radius,.26]){
    ctx.beginPath()
    let start=true
    for(let n=0;n<=100;n++){
@@ -704,6 +731,11 @@ const forge=(()=>{
   paintEffects(p)
   if(!enabled){
    const mode=typeof trail!=='undefined'?trail.spadeMode:null
+   if(!panel&&aerial()&&['Dig','Raise','Refill'].includes(mode)){
+    const t=airPoint()
+    if(t)groundOutline(p,t,mode==='Dig'?13:12,10)
+    return
+   }
    if((mode==='Steps'||mode==='Dig'&&s.tilt<-.12)&&!panel&&!s.wings&&!s.swim){
     const t=digTarget(false,false,mode==='Steps')
     if(t.steps){
@@ -774,7 +806,7 @@ const forge=(()=>{
  function soilTiles(fn){
   const seen=new Set()
   for(const [,x,y,,mat] of rendered){
-   if(mat<20||mat>32&&mat!==36)continue
+   if(mat<20||mat>32&&mat!==36&&mat!==37)continue
    const r=mat===36?23:mat===32?8:[8,11,15][(mat-20)%3]
    for(let i=(x-r)>>3;i<=(x+r)>>3;i++)for(let j=(y-r)>>3;j<=(y+r)>>3;j++){
     const key=i+','+j
@@ -783,5 +815,5 @@ const forge=(()=>{
    }
   }
  }
- return {soilTiles,soar,scoop,buildEarth,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {soilTiles,aerial,soar,scoop,buildEarth,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

@@ -126,6 +126,7 @@ int embankment(int x,int y,int heading){
 #include "impact.h"
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
+ if(mat==37){stored=false;int n=sculpt::brush(x,y,0,mat);if(n)runoff::changed(x,y,10);return n;}
  if(mat==36){stored=false;return embankment(x,y,z);}
  if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
  if(mat>=20&&mat<=35){

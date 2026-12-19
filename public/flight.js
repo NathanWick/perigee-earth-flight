@@ -248,7 +248,6 @@ function flightView(){
  return typeof motionFx!=='undefined'?motionFx.camera(s,p):p
 }
 function baseView(){
- if(typeof helios!=='undefined'&&helios.active)return helios.camera()
  if(s.walk||s.trip){
   const p=driveView(s,s.walk?walkingView(s):view(s))
   if(s.walk&&s.scoped&&!s.trip&&!forge.enabled)p.fov/=6
@@ -372,10 +371,8 @@ function draw(){
   const warm=!gpuRender&&!scene
   costScope.landing(fresh,alpha,gpuRender?'GL':warm?'Preview':'CPU',!gpuRender&&scene?frame?.h:null)
  }
- if(fresh.mirror){helios.draw(p.mirror?p:fresh);return sceneSource(alpha,before)}
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
- if(typeof solarMirror!=='undefined')solarMirror.draw(p)
  skyTargets(p)
  if(s.walk)craftOnFoot(p)
  drawPeers(p)
@@ -667,7 +664,6 @@ function reportFrame(source,elapsed){
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
- if(typeof fortress!=='undefined'&&fortress.active){lastTime=t;fortress.tick(t);return}
  const workStart=performance.now()
  if(typeof costScope!=='undefined'&&costScope.on)costScope.begin(workStart)
  const gamepad=pad.poll(t);pad.display()
@@ -679,7 +675,6 @@ function tick(t,early=false){
   pad.mixInput(ctrl,gamepad)
   courseInput(s,ctrl,dt)
   if(s.duskCruise)sunset.track(s)
-  if(typeof helios!=='undefined'&&helios.active)ctrl={}
   if(!s.walk&&!s.trip&&!s.homing){
    if(s.landed)steerMount(s,ctrl.turn*dt*2.43,ctrl.pitch*dt*1.65)
    if(s.landed&&Math.hypot(joyX,joyY)>.1)flightKey('KeyW')
@@ -725,7 +720,6 @@ function tick(t,early=false){
   }
   const source=draw()
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
-  if(typeof fortress!=='undefined'&&fortress.approach(s))return
   const elapsed=performance.now()-workStart
   if(early){
    extraWork+=elapsed;earlyScene=source
@@ -915,8 +909,7 @@ const landingSpeed=(()=>{
  const box=$('landingSpeed'),choices=Array.from($('rateChoices').children),rates=[1,2,4,8,0]
  let cursor=0,timer=null,wasAuto=false,vertical=false
  function available(){
-  return !s.walk&&!s.trip&&!s.landed&&!s.launch&&!s.homing&&s.h>35&&solid(s.body)&&
-   !(typeof helios!=='undefined'&&helios.active)
+  return !s.walk&&!s.trip&&!s.landed&&!s.launch&&!s.homing&&s.h>35&&solid(s.body)
  }
  function close(){clearTimeout(timer);timer=null;box.hidden=true}
  function show(){
@@ -996,7 +989,7 @@ const landingSpeed=(()=>{
 async function full(){
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
-$('resume').onclick=()=>menu(false);$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();menu(false)}
+$('resume').onclick=()=>menu(false);$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();if(!playMenu.back())menu(false)}
 $('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
 $('restart').onclick=()=>{s=home();$('padWeather').textContent='Dynamic';flightDeck.repair();firstPerson=true;selectedBody=2;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
 function coast(){
@@ -1064,7 +1057,7 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&forge.key(k)){e.preventDefault();return}
  if(k==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
  if(!paused&&panel&&k==='Escape'){openPanel('');return}
- if(!paused&&panel==='atlas'&&k==='Enter'){e.preventDefault();launchDrive(selectedBody);return}
+ if(panel&&(k==='Enter'||k==='Space')&&$('drawer').contains(document.activeElement))return
  if(k==='KeyP'||(k==='Escape'&&!paused)){menu(!paused);return}
  if(paused)return
  if(panel&&['KeyE','KeyL','KeyR','KeyT','KeyW','KeyA','KeyS','KeyD','Space','KeyX'].includes(k))openPanel('')
@@ -1089,7 +1082,7 @@ window.onkeyup=e=>{
  keys[k]=false
 }
 window.onblur=()=>{landingSpeed.close();keys={};drag=null;joyX=joyY=0;releaseSteering()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused){if(typeof helios!=='undefined'&&helios.active)helios.close();menu(true)}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused){menu(true)}})
 canvas.oncontextmenu=e=>{if(!s.walk)e.preventDefault()}
 function lensZoom(step){
  const space=!s.walk&&!s.trip&&s.h>55000
@@ -1134,7 +1127,6 @@ window.addEventListener('mouseup',e=>{
  if(e.button===0)keys.both=false
 })
 canvas.onpointerdown=e=>{
- if(typeof helios!=='undefined'&&helios.active)return
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
  if(companions.pointer(e)||forge.pointer(e))return
@@ -1144,7 +1136,7 @@ canvas.onpointerdown=e=>{
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   return
  }
- if(s.walk&&e.button===0&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))e.preventDefault()
+ if(s.walk&&e.button===0&&((typeof trail!=='undefined'&&trail.press())||fieldcraft.chop()))e.preventDefault()
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}

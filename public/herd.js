@@ -136,7 +136,7 @@ const animalMotion=(()=>{
    return
   }
   if(now<p.eyes)return
-  p.eyes=now+(pack?.26:.18)+sample(p)*(pack?.59:.24)
+  p.eyes=now+(!pack&&d>p.engage?.08+.07*sample(p):(pack?.26:.18)+sample(p)*(pack?.59:.24))
   if(p.mode==='called'||p.mode==='come'){
    if(call&&Math.hypot(call.x-x,call.y-y)<6)return
    rest(p,now)
@@ -216,9 +216,12 @@ const animalMotion=(()=>{
   p.a=turn(p.a+p.yawRate*dt)
   const speed=idle||p.mode==='called'&&now<p.response?0:fleeing?escapePace(p)*(.66+.34*Math.min(1,(p.fright.end-now)/1.4)):whistled?10.6+p.temper*1.2:p.mode==='browse'?p.amble:
    p.trot+(p.run-p.trot)*Math.min(1,Math.max(0,(left-1.4)/3.4))
-  const brake=Math.sqrt(2*10*Math.max(0,left))
-  const desired=Math.min(speed,brake,via&&!p.group?3.3:Infinity)*Math.max(0,1-Math.abs(delta)*.61)
-  p.pace+=Math.max(-14*dt,Math.min((fleeing?6.5+.4*speed:9+p.temper*3)*dt,desired-p.pace))
+  // Faster players can leave a large gap. Accelerate only during pursuit,
+  // without coupling nearby animals to the player's speed or heading.
+  const catchup=returning&&!p.group?Math.min(1,Math.max(0,(d-p.comfort-1)/4)):0
+  const brake=Math.sqrt(2*(10+7*catchup)*Math.max(0,left))
+  const desired=Math.min(speed+6*catchup,brake,via&&!p.group?3.3:Infinity)*Math.max(0,1-Math.abs(delta)*.61)
+  p.pace+=Math.max(-14*dt,Math.min((fleeing?6.5+.4*speed:9+p.temper*3+7*catchup)*dt,desired-p.pace))
   const stride=Math.min(p.pace*dt,idle?dt*1.1:Math.max(0,left))
   let walked=0
   if(stride>.00001){

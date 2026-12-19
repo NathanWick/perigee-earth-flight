@@ -53,7 +53,7 @@ for(const [body,h] of [[0,17],[0,START],[2,3000]]){
  s.body=body;s.landed=false
  setGeo(s,.31,.42,-.9,h);d.returnHome(s);verifyDock()
 }
-liftOff(s);fly(s,5,{level:true});d.configure('training',true)
-fly(s,5,{level:true});assert(d.condition.hp<100)
+d.repair();liftOff(s);fly(s,5,{level:true});d.configure('training',true)
+fly(s,25,{level:true});assert.equal(d.condition.hp,100);assert.equal(d.condition.plate,100)
 d.configure('training',false)
-console.log('Impact, armor, drone, difficulty, emergency recovery, home approach and other-planet return passed')
+console.log('Impact, armor, retired drone, difficulty, emergency recovery, home approach and other-planet return passed')

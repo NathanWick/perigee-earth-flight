@@ -3,7 +3,7 @@
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={waterPage:'Earthworks',labPage:'Dev lab',castlesPage:'Castles',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
+ const pages={waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
  const distance=$('renderDistance')
  if(distance&&typeof earthBoot!=='undefined'){
   const saved=Number.parseInt((()=>{try{return localStorage.getItem('perigee.renderDistance')}catch{}})(),10)
@@ -18,16 +18,25 @@ const playMenu=(()=>{
   setRange()
  }
  let selected=0,level=3,category='All',cards=[]
+ let activePage=''
+ const parent={animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
+ function back(){
+  if(!activePage)return false
+  const from=activePage
+  page(parent[from]||'')
+  dialog.querySelector('[data-page="'+from+'"]')?.focus()
+  return true
+ }
  function page(id){
+  activePage=id
   for(const el of all('.menuPage'))el.hidden=el.id!==id
-  for(const k of ['quickTip','quickOptions','menuLinks','worldTools'])$(k).hidden=!!id
+  for(const k of ['quickTip','quickOptions','menuLinks'])$(k).hidden=!!id
   $('title').textContent=pages[id]||(s.walk?'Explore':s.trip?'In transit':'Flight')
   if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
   if(id==='weatherPage')weather()
-  if(id==='castlesPage')fortress.cards()
-  if(!id)rules()
+  if(!id||id==='worldTools')rules()
   dialog.scrollTop=0
-  if(dialog.open)$(id||'worldTools').querySelector('button:not([hidden])')?.focus()
+  if(dialog.open)$(id||'quickOptions').querySelector('button:not([hidden])')?.focus()
  }
  function rules(){
   $('alwaysDay').setAttribute('aria-checked',skyRules.dayLock)
@@ -123,7 +132,7 @@ const playMenu=(()=>{
  art($('browseAnimals').firstElementChild,1)
  art($('browseSkies').firstElementChild,6,true)
  art($('browseGiants').firstElementChild,11,true)
- for(const b of all('[data-page]'))b.onclick=()=>page(b.dataset.page)
+ for(const b of all('[data-page]'))b.onclick=()=>b.dataset.page?page(b.dataset.page):back()
  for(const b of all('[data-act],[data-key]'))b.onclick=()=>{
   menu(false)
   if(b.dataset.key)handlers[b.dataset.key]()
@@ -138,19 +147,24 @@ const playMenu=(()=>{
   for(const b of all('[data-act="climb"],[data-act="exit"],[data-act="jumpTo"],[data-act="goHome"]')){
    const src=$(b.dataset.act);b.hidden=src.hidden||src.disabled||!!s.trip
   }
+  const actions=[...all('#quickOptions [data-icon]')].filter(b=>!b.hidden)
+  actions.forEach((b,i)=>b.classList.toggle('solo',i===actions.length-1&&actions.length%2===1))
   $('menuRate').hidden=!landingSpeed.available()
   $('dropMode').hidden=s.walk||s.trip||!solid(s.body)||s.auto||s.launch||s.homing||s.h<=20000||!(s.free||s.coast)
   $('dropMode').firstChild.nodeValue=s.coast?'Deorbit':s.fallFast?'Real time':'Fast fall'
-  $('padTravel').hidden=!here
+  $('gearTitle').textContent=foot?'On foot':s.walk?'Camera':'Flight'
+  $('gearLabel').textContent=foot?'Tools & companions':'Pilot controls'
+  $('gearAbout').textContent=foot?'Tools & companions':s.walk?'Change view':'Pilot controls'
+  $('gearTitle').parentElement.hidden=!!s.trip
+  $('gearTitle').parentElement.classList.toggle('pilotCard',!foot)
   if(typeof waterLab!=='undefined'){$('waterMenu').hidden=!here;waterLab.display()}
   $('menuLand').textContent=$('autoText').textContent
   $('menuExit').textContent=$('exit').firstChild.nodeValue.trim()
   $('menuSound').textContent=audio?'Sound on':'Sound off'
   $('menuPlanet').textContent='PERIGEE   /   '+titleOf(s.body).toUpperCase()
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
-  $('mirrorData').textContent=here?solarMirror.info(flightView()):''
   $('quickTip').textContent=s.walk?(foot?fieldcraft.logs+' logs  ·  '+$('petCount').textContent+'  ·  '+$('sunClock').textContent:'On foot'):
-   s.trip?'Flying to '+titleOf(s.trip.to):landingSpeed.available()?'Tap → for landing speed and Land directly below. Hold → to steer.':pad.using?pad.legend('RB + RT to boost up · 0 for hover'):mobileDisplay?'Hold Boost with Up, Down or the stick. Use Hold to hover.':'Hold Shift to boost. Double-tap and hold Shift to go faster. 0 toggles hover.'
+   s.trip?'Flying to '+titleOf(s.trip.to):s.landed?'Parked  ·  '+titleOf(s.body):s.course?'Course locked':'In flight  ·  '+titleOf(s.body)
   page(help?'controlsPage':'')
  }
  function hud(){
@@ -170,5 +184,5 @@ const playMenu=(()=>{
   $('condition').classList.toggle('alert',!!$('damage').textContent)
   $('auto').classList.toggle('prompt',!!(!s.walk&&!s.trip&&(s.landed||s.auto||s.launch||s.h<90)))
  }
- return {show,hud,page}
+ return {show,hud,page,back}
 })()

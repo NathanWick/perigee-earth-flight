@@ -2,13 +2,15 @@
 const flightDeck=(()=>{
  const modes=['Explorer','Pilot','Expert']
  const scales=[.62,1,1.65]
- let pref={mode:0,level:true,heavy:true,invulnerable:false,training:false}
+ let pref={mode:0,level:true,heavy:true,invulnerable:false}
  try{
   const saved=JSON.parse(localStorage.getItem('perigee.flight13')||'{}')
   if([0,1,2].includes(saved.mode))pref.mode=saved.mode
-  for(const key of ['heavy','level','invulnerable','training'])if(typeof saved[key]==='boolean')pref[key]=saved[key]
+  // Retain the old challenge preference only when round-tripping existing saves.
+  if(typeof saved.training==="boolean")pref.training=saved.training
+  for(const key of ['heavy','level','invulnerable'])if(typeof saved[key]==='boolean')pref[key]=saved[key]
  }catch{}
- let hp=100,plate=100,last=-100,recent=-100,blockCount=0,warning='',pulse=null,next=0,recover=false
+ let hp=100,plate=100,last=-100,recent=-100,blockCount=0,warning='',recover=false
  const maxArmor=()=>pref.heavy?120:50
  function hit(q,amount,type){
   last=q.time
@@ -25,11 +27,10 @@ const flightDeck=(()=>{
   }
  }
  function repair(){
-  hp=plate=100;recover=false;pulse=null;last=recent=-100;blockCount=0;warning=''
+  hp=plate=100;recover=false;last=recent=-100;blockCount=0;warning=''
  }
  function configure(key,value){
   pref[key]=value
-  if(!pref.training){pulse=null;next=0}
   try{localStorage.setItem('perigee.flight13',JSON.stringify(pref))}catch{}
  }
  function advance(q,dt){
@@ -48,22 +49,6 @@ const flightDeck=(()=>{
      }
     }
    }
-  }
-  if(q.homing||q.auto||q.launch||q.coast||!pref.training||q.h<3||q.h>3500||q.body!==0){
-   pulse=null;next=q.time+3;return
-  }
-  // Optional solo training drone. Each visible pulse flies toward the position
-  // occupied when the warning began. Moving off that point dodges the hit.
-  if(!next||next>q.time+16)next=q.time+3
-  if(!pulse&&q.time>=next){
-   const [x,y]=alpine.local(q),z=q.h+alpine.height(q)+1.81
-   pulse={x,y,z,yaw:q.yaw,t:q.time,duration:[2.5,1.95,1.4][pref.mode]}
-  }
-  if(pulse&&q.time>=pulse.t+pulse.duration){
-   const [x,y]=alpine.local(q)
-   if(Math.hypot(x-pulse.x,y-pulse.y,q.h+alpine.height(q)+1.81-pulse.z)<4.6)hit(q,26,'PULSE')
-   else{warning='DODGED';last=q.time}
-   pulse=null;next=q.time+[7,5,3][pref.mode]
   }
  }
  function hold(q,message){
@@ -147,7 +132,6 @@ const flightDeck=(()=>{
   q.landed=q.coast=q.auto=q.fast=q.launch=q.precision=false
   q.orbitYaw=q.orbitPitch=q.lookTilt=q.riseTo=0
   q.departure=q.landingPlan=null;q.homing={emergency}
-  pulse=null
   if(typeof keys!=='undefined'){keys={};drag=null;joyX=joyY=0}
  }
  function cancel(q){
@@ -195,33 +179,9 @@ const flightDeck=(()=>{
    touchDown(q);q.homing=null;repair();q.docked=true
   }
  }
- function drone(p){
-  if(!pulse||s.walk||s.trip||s.landed||s.body!==0)return
-  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
-  const t=sat((p.time-pulse.t)/pulse.duration),k=1-sat((t-.34)/.66)
-  const dx=pulse.x-x,dy=pulse.y-y,dz=pulse.z-z
-  const a=pulse.yaw+.20,f=38*Math.sin(a),g=38*Math.cos(a)
-  const target=pointInView(p,dx+f,dy+g,dz+7)
-  ctx.save()
-  if(target){
-   const [u,v,r]=target
-   ctx.save();ctx.translate(u,v);ctx.scale(r,r)
-   ctx.shadowColor='#ff482f';ctx.shadowBlur=16;ctx.strokeStyle='#ff9670';ctx.lineWidth=.1
-   ctx.fillStyle='#23344e'
-   ctx.beginPath();ctx.moveTo(-1.7,-.47);ctx.lineTo(-.45,-.25);ctx.lineTo(0,-.64);ctx.lineTo(.45,-.25);ctx.lineTo(1.7,-.47);ctx.lineTo(0,.76);ctx.closePath();ctx.fill();ctx.stroke()
-   ctx.fillStyle='#fff5ca';ctx.beginPath();ctx.arc(0,0,.21,0,TAU);ctx.fill();ctx.restore()
-  }
-  const shot=pointInView(p,dx+f*k,dy+g*k,dz+7*k)
-  if(shot){
-   ctx.beginPath();ctx.fillStyle='#ffdbc8';ctx.shadowColor='#ff3300';ctx.shadowBlur=18
-   ctx.arc(shot[0],shot[1],Math.min(65,shot[2]*(.14+.32*t)),0,TAU);ctx.fill()
-  }
-  ctx.restore()
- }
  function draw(p){
-  drone(p)
   const t=s.time-last
-  if(t<0||t>.45||s.walk||warning==='DODGED')return
+  if(t<0||t>.45||s.walk)return
   const edge=ctx.createRadialGradient(W/2,H/2,H*.21,W/2,H/2,Math.hypot(W,H)*.5)
   edge.addColorStop(0,'transparent');edge.addColorStop(1,pref.invulnerable?'#52eaff':'#ff4f25')
   ctx.save();ctx.globalAlpha=.80*(1-t/.45)**2;ctx.fillStyle=edge;ctx.fillRect(0,0,W,H);ctx.restore()
@@ -239,7 +199,7 @@ const flightDeck=(()=>{
   $('condition').classList.toggle('critical',hp<=30)
   const active=s.time-last<1.65&&s.time>=last
   const impact=s.time-recent<2.65&&s.time>=recent
-  $('damage').textContent=route?(recover?'DISABLED · RECOVERY':'RETURNING HOME'):pulse?'DRONE · MOVE TO EVADE':(active?warning:'')+(impact?(active?' · ':'')+blockCount+' BLOCKS':'')
+  $('damage').textContent=route?(recover?'DISABLED · RECOVERY':'RETURNING HOME'):(active?warning:'')+(impact?(active?' · ':'')+blockCount+' BLOCKS':'')
   if(route&&!s.trip){
    $('zone').textContent='Returning'
    $('auto').hidden=$('climb').hidden=true
@@ -250,7 +210,7 @@ const flightDeck=(()=>{
  function refresh(){
   for(const b of $('levels').children)b.setAttribute('aria-pressed',String(+b.value===pref.mode))
   $('difficultyNote').textContent=['Relaxed flight · 62% damage','Standard flight · 100% damage','High stakes · 165% damage'][pref.mode]
-  for(const k of ['level','heavy','invulnerable','training'])$(k).setAttribute('aria-checked',String(pref[k]))
+  for(const k of ['level','heavy','invulnerable'])$(k).setAttribute('aria-checked',String(pref[k]))
   $('deckHome').disabled=s.walk||!!s.trip||!!s.homing
   $('deckHome').textContent=s.walk?'Board your ship to fly home':s.homing?'Returning to Pinecrest':'Land at Pinecrest & repair'
   $('repair').disabled=!s.landed||hp===100&&plate===100
@@ -272,7 +232,7 @@ function bindShip(){
  for(const button of $('levels').children)button.onclick=()=>{
   flightDeck.configure('mode',Number(button.value));flightDeck.refresh()
  }
- for(const k of ['level','heavy','invulnerable','training'])$(k).onclick=()=>{
+ for(const k of ['level','heavy','invulnerable'])$(k).onclick=()=>{
   flightDeck.configure(k,!flightDeck.settings[k]);flightDeck.refresh()
  }
  Object.assign(handlers,{KeyI:$('shipPanel').onclick,Home:dockAtHome,KeyY:dockAtHome,KeyZ:()=>{if(!s.walk&&!s.trip&&s.body===0)forge.undo(true)}})

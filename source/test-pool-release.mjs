@@ -14,11 +14,11 @@ const dig=Function('wasm','c','$','document','window','canvas','localStorage','h
  function notify(t){msg=t}
  `+code.replace('let m,config,nHull','let m=wasm,config=c')+`
  s=home();fieldcraft.attach(wasm,c);forge.attach(wasm);wasm.liveFlow(1)
- return (x,y,h=0,mode='hover',pitch=1.16)=>{
+ return (x,y,h=0,mode='hover',pitch=1.16,action='Dig')=>{
   setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
   s.wings=mode==='hover';s.swim=mode==='wade'
   s.tilt=pitch;s.feet=wasm.elevation(x,y);s.jump=h
-  fieldcraft.useCraft(6,'Dig')
+  fieldcraft.useCraft(6,action)
   return msg
  }
  `)(wasm,new Float32Array(wasm.memory.buffer,wasm.config(),256),$,
@@ -38,7 +38,7 @@ step(60);mass(4)
 assert.equal(downstream(),0)
 const lip=()=>wasm.elevation(x,y+4),before=lip()
 assert(water(0,0)>.08)
-dig(x,y+4,10)
+dig(x,y+4,140)
 assert.equal(lip(),before,'a distant flyby must not dig')
 const message=dig(x,y+4)
 assert(Math.abs(before-lip()-.35)<.001,message)
@@ -99,3 +99,19 @@ step(3);mass(104)
 assert(wasm.floodAt(farX,farY)>.01)
 assert(!wasm.floodLimited())
 console.log(beyond,'m³ past the old simulation edge. Map, second pour and earlier pool passed')
+
+const latest=()=>JSON.parse(storage.get('pg10:solo')).at(-1)
+
+dig(500,200,30,'hover',.7)
+const [,cx,cy,,op]=latest()
+assert.equal(op,25)
+assert(cy>220&&cy<270)
+assert(wasm.soilChange(cx,cy)<-1.19&&wasm.soilChange(cx+7,cy)<-.1)
+assert.equal(wasm.soilChange(cx+11,cy),0)
+dig(500,200,30,'hover',.7,'Refill')
+assert.equal(latest()[4],37)
+assert(wasm.soilChange(cx,cy)>-.25&&wasm.soilChange(cx,cy)<=0)
+dig(500,200,30,'hover',.7,'Raise')
+assert.equal(latest()[4],22)
+assert(wasm.soilChange(cx,cy)>.75)
+console.log('Personal flight 30 m above ground, ranged dig, backfill and raise passed')

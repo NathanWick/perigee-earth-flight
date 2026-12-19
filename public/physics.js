@@ -194,7 +194,7 @@ function walkStep(s,input){
  // Absorb footfalls in the vertical camera offset only. Never feed it
  // back into aiming, collision, targeting, hand position or physics.
  const contact=!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
- const gain=contact?smooth(.15,3,s.v)*mix(.013,.027,smooth(4,8,s.v)):0
+ const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v)):0
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
  a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
@@ -361,7 +361,11 @@ function mountStep(q,dt,input){
  const deep=smooth(85000,950000,clear)
  const target=Math.min(1850000,pace*1.68+clear*(.16+.59*deep))
  let speed=power?mix(pace,target*gain,smooth(0,.86,q.boostTime)):pace
- if(power&&input.padPower)speed=mix(pace,speed,.8)
+ // L3 scales horizontal cruise before approach and vertical safety limits.
+ if(power&&input.shipBoost){
+  const floorSpeed=pace*(input.quick?4:2)
+  speed=mix(pace,Math.max(target*gain,floorSpeed),smooth(0,.86,q.boostTime))
+ }else if(power&&input.padPower)speed=mix(pace,speed,.8)
  // An unsteered vertical climb can keep the planet in sight. A pitch
  // input gives the pilot permanent control, including at either pole.
  if(!q.aimed&&u&&!f&&!x){

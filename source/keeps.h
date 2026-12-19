@@ -1,6 +1,7 @@
 // Gate origins in the same local metre frame as the survey sites. The near
 // arch stays open down to the terrain. No edits are added to the voxel log.
 namespace keeps {
+constexpr bool enabled=false;
 constexpr float site[][2]={{-268,136},{3660,3630},{120,-3570}};
 API(gates) const float *gates(){return site[0];}
 bool inside(float x,float y){
@@ -8,6 +9,7 @@ bool inside(float x,float y){
  return false;
 }
 bool treeless(float x,float y){
+ if(!enabled)return false;
  if(inside(x,y))return true;
  for(auto &p:site)if(ab(x-p[0])<15&&y>p[1]-68&&y<p[1])return true;
  return false;
@@ -72,7 +74,7 @@ void turret(float x,float y,float r,float z,bool cap,int id){
  }
 }
 void draw(){
- if(h>2400)return;
+ if(!enabled||h>2400)return;
  for(int id=0;id<3;id++){
   float x=site[id][0],y=site[id][1];
   dist=root(sq(x-X)+sq(y-Y)+h*h);

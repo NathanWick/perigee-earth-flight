@@ -295,8 +295,10 @@ const trail=(()=>{
  }
  const spadeModes=['Dig','Raise','Dam','Refill','Till','Steps']
  let spade=0,stroke=null,engrave=false,readAt=-1
+ const aerial=()=>enabled()&&state.hand===6&&[0,1,3].includes(spade)&&forge.aerial?.()
+ let holding=null,lastWide=false
  function shovelHint(line=''){
-  const hint=spadeModes[spade]+'  ·  '+(typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode')
+  const hint=spadeModes[spade]+'  ·  '+(aerial()?(typeof pad!=='undefined'&&pad.using?'Hold RT':'Hold click')+'  ·  20 m wide · 120 m reach':typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode')
   tray.setAttribute('data-spade',line?line+'\n'+hint:hint)
  }
  function checkDam(x,y){
@@ -334,7 +336,7 @@ const trail=(()=>{
 
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
-  stroke=null
+  stroke=holding=null
   if(i===6)spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%spadeModes.length:0
   if(i!==0)engrave=false
   state.hand=i
@@ -625,6 +627,13 @@ const trail=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(state.hand===9){handlers.Digit0();return true}
   if(state.hand>=5){
+   if(aerial()){
+    if(clock-swing>=.16){
+     swing=clock;struck=true;stroke=null
+     fieldcraft.swish();fieldcraft.useCraft(6,spadeModes[spade])
+    }
+    return true
+   }
    if(clock-swing>.46){
     swing=clock;struck=true;fieldcraft.swish()
     if(state.hand===6)stroke={player:s,mode:spadeModes[spade]}
@@ -649,6 +658,11 @@ const trail=(()=>{
   }else fieldcraft.key('KeyT')
   return true
  }
+ function press(){
+  if(aerial())holding=s
+  return action()
+ }
+ for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,()=>holding=null)
  use.onclick=()=>{if(!action())fieldcraft.chop()}
  function keyDown(k){
   if(!enabled())return false
@@ -734,6 +748,9 @@ const trail=(()=>{
   hp.hidden=!on||state.hp===100
   talk.hidden=way.hidden=true
   c[247]=c[248]=0;nearest=null
+  const wide=on&&!!aerial()
+  if(!wide||paused||holding!==s)holding=null
+  if(lastWide!==wide){lastWide=wide;if(on&&state.hand===6)shovelHint()}
   if(!m||p.h>320||p.body!==0){watchTime=0;return}
   const dt=previous===s?Math.max(0,Math.min(.25,s.time-lastTime)):0
   if(previous!==s){swing=-2;struck=true;trackReset();key=null;previous=s}
@@ -749,7 +766,8 @@ const trail=(()=>{
   lastTime=s.time
   locate(x,y)
   if(on){
-   if(state.hand===6&&(spade===1||spade===2))checkDam(x,y)
+   if(holding)action()
+   if(!wide&&state.hand===6&&(spade===1||spade===2))checkDam(x,y)
    c[248]=state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
    c[250]=+state.full
@@ -849,5 +867,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,refresh,kit,blast,select,cycle,claim,shoot,get axe(){return enabled()&&state.hand===0},get carving(){return state.hand===0&&engrave},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get axe(){return enabled()&&state.hand===0},get carving(){return state.hand===0&&engrave},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

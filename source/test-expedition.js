@@ -9,9 +9,9 @@
  const start={lat:q.lat,lon:q.lon}
  step(q,2,{forward:1,boost:true})
  const d=surfaceDelta(q,start.lat,start.lon)[2]
- ok(Math.abs(q.v-6.5)<.01&&d>12&&d<13.1,'run')
+ ok(Math.abs(q.v-11)<.01&&d>20&&d<22.1,'run')
  step(q,1,{forward:1,boost:true,quick:true})
- ok(Math.abs(q.v-12.8)<.01,'sprint')
+ ok(Math.abs(q.v-16)<.01,'sprint')
  q.jv=9.3;step(q,.5,{});ok(Math.abs(q.jump-(9.3*.5-localGravity(0)*.125))<.001,'jump')
  step(q,1,{});ok(q.jump>2&&q.jv<0,'descending')
  step(q,.5,{});ok(q.jump===0,'feet')

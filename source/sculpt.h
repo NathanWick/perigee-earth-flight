@@ -30,6 +30,7 @@ namespace sculpt {
 int brush(int x,int y,int cm,int id){
  bool hand=id==32;
  int mode=(id-20)/3,size=(id-20)%3,r=size==0?3:size==1?6:10;
+ if(id==37)r=10; // Wide aerial backfill only restores missing soil.
  if(hand){
   if((cm!=-35&&cm!=-50&&cm!=35&&cm!=50)||land(x,y)<.93f||shoreDistance(x,y)<-1.5f)return 0;
   if(modified(x,y)||modified(x-1,y)||modified(x,y-1)||modified(x-1,y-1))return 0;
@@ -56,6 +57,7 @@ int brush(int x,int y,int cm,int id){
   if(mode==3)delta=cm*.01f-h;
   float f=1-sm(mode==3?.44f:.03f,1,d);
   float dz=mn(90,mx(-60,old+delta*f));
+  if(id==37)dz=mx(old,mn(0,old+1.2f*f));
   if(hand){
    // A boot-width flat centre, rounded shoulders and shallow scoops.
    // Backfill only reverses missing soil. It cannot create a mound.
