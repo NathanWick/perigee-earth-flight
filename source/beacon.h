@@ -38,18 +38,20 @@ void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,fl
  jewel(engine+axisX*31,{15,41,42},lit,10);
  V head=pos(79+lean,0,864+bob);
  beam(chest+axisZ*87,head,68,53,hinge,10);
+ { Nod tilt(id,t);
  casing(head,86,105,77,.85f,hinge);
  casing(head+axisZ*55,104,121,35,.72f,steel);
  casing(head+axisX*52-axisZ*35,48,88,22,.8f,steel);
  lamp(head+axisX*89,92,11,lit);
  lamp(head+axisX*100-axisZ*37,31,4,signal);
+ }
  for(int s=-1;s<=1;s+=2){
   V ear=head+axisY*(s*102);
   casing(ear,47,17,44,1,ochre);
   V tip=ear-axisX*93+axisY*(s*57)+axisZ*(s>0?158:114);
   beam(ear,tip,13,5,edge);jewel(tip,{7,7,12},signal);
   float *f=feet[id]+(s<0?0:2);float stride=f[0]/113,foot=q[s<0?14:15];
-  V knee=pos(65+stride*54,s*133,237+foot*.46f),ankle=pos(f[0],f[1],65+foot);
+  V knee=pos(65+inspect[id]*60+stride*54,s*133,237+foot*.46f),ankle=pos(f[0],f[1],65+foot);
   V upper=hip+axisY*(104*s);
   beam(upper,knee,65,55,hinge,8);beam(mix(upper,knee,.15f),mix(upper,knee,.71f),73,64,steel,8);
   beam(ankle,knee,71,57,steel,8);

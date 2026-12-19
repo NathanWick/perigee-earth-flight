@@ -2,6 +2,12 @@
 int treeKind(float x,float y,float ht,U id,float soil){
  Habitat b=habitat(x,y);
  if(ht>4&&b.kind&&b.kind!=4&&b.w>rand1(id+72))return b.kind;
+ if(ht>=4&&district::earthWeight(x,y)>.5f){
+  auto air=district::weatherAt(x,y);
+  if(latitudeAt(y)<21&&air.elevation<1750&&air.wet>.54f)
+   return (id%7==0)?2:((id%4)==1?13:12);
+  if(air.wet<.39f&&air.elevation<1600)return 3;
+ }
  if(ht<4||((id%11)<4&&sq(x)+sq(y)>sq(100)&&soil<365&&forest(x,y)>.32f))
   return 10+int((id>>7)%6);
  return 0;
@@ -53,7 +59,8 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
   V a=axisX*(.026f*(1-close)),b=axisY*(.026f*(1-close));
   surface(origin-a,origin+a,top,bark);surface(origin-b,origin+b,top,bark);
  }
- if(close>.001f)grove::trunk(pos(0,0,-.08f),top,k*.035f*close,k*.014f*close,bark,d<90?7:4,z,d,stump);
+ float wood=k*grove::girth(x,y,ht);
+ if(close>.001f)grove::trunk(pos(0,0,-.08f),top,wood*.035f*close,wood*.014f*close,bark,d<90?7:4,z,d,stump);
  // Small horizontal lenticels follow the taper of the original trunk.
  // Clip individual marks at the wound instead of hiding a whole band.
  if((kind==10||kind==11)&&d<36&&!shadowPass){
@@ -70,7 +77,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
    V prev={};
    for(int j=0;j<5;j++){
     float t=a+width*(j*.5f-1);
-    V q=mid+V{cos1(t),sin1(t),0}*(k*(.035f-.021f*u)+.003f);
+    V q=mid+V{cos1(t),sin1(t),0}*(wood*(.035f-.021f*u)+.003f);
     if(j){
      int side=int(t*grove::sides/TAU+grove::sides+.5f)%grove::sides;
      bool cut=false;

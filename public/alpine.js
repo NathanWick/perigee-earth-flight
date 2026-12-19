@@ -898,7 +898,29 @@ const alpine=(()=>{
   })
   earthBoot.finish()
  }
+ // Reuse the exact surface triangles in the globe pass. Above the
+ // overlap, ask WASM for the rig alone without rebuilding ground tiles.
+ let latestTitan
+ function titanRange(){
+  const n=m.titanLimit()-m.titanFirst()
+  return n?new Uint8Array(m.memory.buffer,m.geometry()+16*m.titanFirst(),16*n):null
+ }
+ function flightGiants(p,w,h){
+  if(!m||p.body||p.mirror||p.h>=10500||p.h<=1280||typeof giants==='undefined')return
+  if(p.h<3600)return latestTitan
+  const [x,y]=local(p)
+  config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])
+  config[20]=1;config[21]=height(p);config[241]=x-config[0];config[242]=y-config[1]
+  giants.frame(p,x,y)
+  if(!config[252])return
+  config.set([1,...p.sun,smooth(-.096,.122,p.sun[2]),0,...unit([p.sun[0],p.sun[1],Math.max(.11,p.sun[2])]),0],170)
+  m.chartScale(Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT))
+  m.prepareFrame(w,h,3,0)
+  m.visualPass(3)
+  return titanRange()
+ }
  function present(p,alpha){
+  latestTitan=null
   if(!alpha){
    if(typeof fieldcraft!=='undefined')fieldcraft.hide()
    if(typeof trail!=='undefined')trail.hide()
@@ -1046,6 +1068,7 @@ const alpine=(()=>{
    }
    bits=m.survey()
   }else{bits=typeof costScope!=='undefined'&&costScope.on?costScope.render(m,w,h,0,nHull,config):m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
+  if(p.h>1280&&config[252])latestTitan=titanRange()
   const extra=new Uint32Array(m.memory.buffer,m.discoveries(),5)
   for(let i=0;i<species.length;i++)if((i<27?bits:extra[i>>5])&(1<<(i%32)))sight(i)
   if(mobile)return screen
@@ -1069,6 +1092,7 @@ const alpine=(()=>{
   return [config[120],config[121]]
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
+  hydro:()=>m,flightGiants,
   flowStep(dt){return m?.flowStep?.(dt)},
   survey,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],

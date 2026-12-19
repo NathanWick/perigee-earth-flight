@@ -293,12 +293,13 @@ const trail=(()=>{
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
- const spadeModes=['Dig','Refill','Till','Steps']
- let spade=0,stroke=null
+ const spadeModes=['Dig','Raise','Dam','Refill','Till','Steps']
+ let spade=0,stroke=null,engrave=false
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
-  use.textContent=['Chop','Swing','Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]
+  use.textContent=[engrave?'Carve':'Chop','Swing','Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]
   if(state.hand===6)tray.setAttribute('data-spade',spadeModes[spade]+'  ·  '+(typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode'))
+  else if(!state.hand&&engrave)tray.setAttribute('data-spade','Carve  ·  / or LT to chop')
   else tray.removeAttribute?.('data-spade')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
@@ -307,14 +308,16 @@ const trail=(()=>{
  }
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
  function cycle(dir){select((state.hand+dir+gear.length)%gear.length)}
- function select(i){
+ function select(i,chosen){
 
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
   stroke=null
-  if(i===6)spade=state.hand===6?(spade+1)%spadeModes.length:0
+  if(i===6)spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%spadeModes.length:0
+  if(i!==0)engrave=false
   state.hand=i
-  if(i===6)notify(['Dig · Look down for a shaft, up for steps','Refill · Restore excavated earth','Till grass · Requires a wooden shovel','Steps · Face a wall, cut a step and walk up'][spade])
+  if(i===6)notify(['Dig · Look down for a shaft, up for steps','Raise · Add earth wherever you aim','Dam · Face across the water to lay a 12 × 2 m stone wall','Refill · Restore excavated earth','Till grass · Requires a wooden shovel','Steps · Face a wall, cut a step and walk up'][spade])
+  else if(!i)notify('Axe · Focus on one cut · / or LT to carve')
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i!==4)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()
@@ -627,6 +630,11 @@ const trail=(()=>{
  use.onclick=()=>{if(!action())fieldcraft.chop()}
  function keyDown(k){
   if(!enabled())return false
+  if(k==='Slash'&&state.hand===0){
+   engrave=!engrave;refresh()
+   notify(engrave?'Carve · Move between strokes for shallow marks':'Chop · Deepen a notch to fell')
+   return true
+  }
   if(/^Digit[1-9]$/.test(k)){select(+k[5]-1);return true}
   if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true
   if(k==='KeyF'&&takeReading())return true
@@ -818,5 +826,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,refresh,kit,blast,select,cycle,claim,shoot,get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,refresh,kit,blast,select,cycle,claim,shoot,get axe(){return enabled()&&state.hand===0},get carving(){return state.hand===0&&engrave},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

@@ -3,7 +3,7 @@ const earthChart=(()=>{
  let image,world,facetMap,lines,heights,mat,mesh,enabled=false,basemap,packed=false
  const ox=-90112,oy=-40960,extent=131072
  async function load(download){
-  const [buf,img,net,facets]=await Promise.all([download('drainage.bin?v=55'),download('district.png?v=45'),download('watershed.png?v=55'),download('slopes.webp').catch(()=>null)])
+  const [buf,img,net,facets]=await Promise.all([download('drainage.bin?v=55'),download('district.png?v=45'),download('watershed.png?v=58'),download('slopes.webp').catch(()=>null)])
   const bytes=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   if(bytes.byteLength!==13462304)throw Error('Incomplete river index')
   const decode=data=>createImageBitmap(new Blob([data],{type:'image/png'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'})

@@ -79,12 +79,16 @@ void refresh(int id){
   }
   float previous=n.level==dry?0:mx(0,n.level-n.bed);
   n.bed=n.z+sculpt::offset(x,y)-n.depth;
-  if(auto b=lookup(x,y))n.bed=mx(n.bed,b->top);
+  if(auto b=lookup(x,y)){
+   if(b->top>b->base)n.bed=mx(n.bed,b->top);
+   else n.bed+=b->top-b->base;
+  }
   if(strata::cut(x,y))n.bed=mn(n.bed,strata::ground(x,y));
   n.level=mx(n.bed,mn(n.level,n.bed+previous));
   if(n.depth>.001f)t.wet=true;
  }
 }
+#include "backwater.h"
 void solve(int first){
  int size=1;queue[0]=first;tile[first].seen=true;bool supplied=false;
  for(int q=0;q<size;q++){
@@ -114,11 +118,12 @@ void solve(int first){
    n.spill=mx(n.bed,cells[i].spill);put(id,false);
   }
  }
+ backwater(size);
  // Supply must be connected to a wetted bed. Below-sea-level pits
  // isolated by dry ridges cannot produce water.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;
-  if(n.depth>.001f&&n.z>n.bed+.001f){n.head=n.z;put(i,true);}
+  if(n.depth>.001f&&n.z>n.bed+.001f){n.head=mx(n.z,n.head);put(i,true);}
  }
  while(len){
   int i=pop(true);auto &p=cells[i];
@@ -153,7 +158,8 @@ void schedule(){
  for(int i=0;i<tiles*64;i++){
   auto &n=cells[i];
   float target=mx(n.bed,n.head);
-  if(!live||n.depth>.001f||ab(n.level-target)<.0005f){
+  if(n.depth>.001f&&target>=n.z)n.level=mx(n.z,n.level);
+  if(!live||ab(n.level-target)<.0005f){
    n.level=target;n.front=0;continue;
   }
   if(n.head<=n.bed&&n.level<=n.bed+.001f){n.level=n.bed;n.front=0;continue;}
@@ -198,9 +204,11 @@ API(restoreFlow) void restoreFlow(int count){
  }
  schedule();stored=false;++epoch;
 }
+#include "flood.h"
 API(flowStep) int flowStep(float seconds){
  if(!live)return 0;
  update();
+ flood::advance(seconds);
  if(!movingCount){remainder=0;return 0;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=1.f/30;
@@ -212,6 +220,11 @@ API(flowStep) int flowStep(float seconds){
    int i=moving[j];auto &n=cells[i];
    float goal=mx(n.head,n.bed),depth=n.level-n.bed;
    n.next=n.level;
+   if(n.depth>.001f){
+    // Back up over time, then let the reservoir empty through a breach.
+    n.next=n.level+mx(-dt*.45f,mn(dt*.18f,goal-n.level));
+    continue;
+   }
    if(n.level>goal){
     // Recession dries shallow margins first. A new solid wall itself
     // displaces the water immediately in refresh().
@@ -254,13 +267,18 @@ API(flowStep) int flowStep(float seconds){
  return movingCount;
 }
 U stamp(float x,float y){
- int a=get(int(fl(x))>>3,int(fl(y))>>3);return a<0?0:tile[a].stamp;
+ int a=get(int(fl(x))>>3,int(fl(y))>>3);
+ U mark=a<0?0:tile[a].stamp;
+ if(flood::id(fl(x),fl(y))>=0)mark=mark>flood::generation?mark:flood::generation;
+ return mark;
 }
 
 // Estimate the current on a wet surface from the downhill differences
 // between its connected neighbours. The pool itself remains level.
 V current(int x,int y){
- int i=index(x,y);if(i<0||busy)return {};
+ if(busy)return {};
+ if(flood::water(x,y)>.001f)return flood::velocity(x,y);
+ int i=index(x,y);if(i<0)return {};
  update();auto &n=cells[i];
  if(n.level<=n.bed+.001f)return {};
  V d={};
@@ -280,9 +298,12 @@ Sample point(int x,int y){
  int a=index(x,y);
  if(a<0)return {-1,0};
  auto &n=cells[a];float d=mx(0,n.level-n.bed);
+ // A filled column is dry. Do not pull the water mesh at the
+ // neighbouring wet bank down to the old river bottom.
+ if(d<.0001f&&n.depth>0&&n.bed>n.z&&lookup(x,y))return {0,0};
  return {d,d-n.depth};
 }
-Sample sample(float x,float y){
+Sample baseline(float x,float y){
  if(!tiles||busy)return {-1,0};
  int i=fl(x),j=fl(y);
  if(index(i,j)<0)return {-1,0};
@@ -293,6 +314,21 @@ Sample sample(float x,float y){
  float u=x-i,v=y-j;
  return {mix(mix(a.depth,b.depth,u),mix(c.depth,d.depth,u),v),
          mix(mix(a.lift,b.lift,u),mix(c.lift,d.lift,u),v)};
+}
+Sample sample(float x,float y){
+ auto a=baseline(x,y);
+ if(!flood::on||busy)return a;
+ int i=fl(x),j=fl(y);
+ float u=x-i,v=y-j;
+ float rain=mix(mix(flood::water(i,j),flood::water(i+1,j),u),
+                mix(flood::water(i,j+1),flood::water(i+1,j+1),u),v);
+ if(rain<.0001f)return a;
+ if(a.depth<0){
+  float soil=land(x,y);
+  a.depth=modified(i,j)?0:basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+ }
+ a.depth+=rain;a.lift+=rain;
+ return a;
 }
 API(flowTiles) int flowTiles(){return tiles;}
 API(flowSpill) float flowSpill(int x,int y){update();int a=index(x,y);return a<0?dry:cells[a].spill;}

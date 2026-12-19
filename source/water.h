@@ -72,7 +72,7 @@ void draw(){
  total=0;
  if(h>=145||count>CAP-75000)return;
  // Include a visible edited shore even when the camera is outside its tile.
- bool fine=false;
+ bool fine=runoff::flood::on&&ab(X-runoff::flood::ox-runoff::flood::half)<180&&ab(Y-runoff::flood::oy-runoff::flood::half)<180;
  if(runoff::tiles){
   runoff::update();
   for(int j=int(fl(Y-96))>>3;!fine&&j<=(int(fl(Y+96))>>3);j++)
@@ -117,11 +117,15 @@ void draw(){
    if(flow.depth>=0){
     int index=runoff::index(int(x),int(y));
     if(index>=0){
-     auto &node=runoff::cells[index];a.z=node.level;
+     auto &node=runoff::cells[index];a.z=node.level+runoff::flood::water(x,y);
      if(node.depth<=.001f)a.wide=false;
     }
    }
-   if(modified(fl(x),fl(y)))a.edge=100;
+   if(modified(fl(x),fl(y))){
+    float top=runoff::flood::water(x,y);
+    if(top>.001f)a.z=elevation(x,y)+top;
+    else if(flow.depth<=.001f)a.edge=100;
+   }
   }
   p.water=a.edge<0&&d2<96*96;
   if(fine&&!p.water){

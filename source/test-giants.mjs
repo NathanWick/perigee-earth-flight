@@ -162,5 +162,32 @@ assert.equal(foe.hp,3)
 frame(445);frame(giants.rocks.at(-1).impact+.05)
 assert.deepEqual(hits,['LIGHTNING','BOULDER'])
 console.log('Both retaliation types reached the stationary ship damage handler')
+giants.actors.clear()
+for(let k=0;k<3;k++){
+ const o=giants.actor(84+k,[0,0,1,0,k,500])
+ giants.pose(o,500)
+ const start=o.eye[2]
+ giants.pose(o,530.8)
+ assert(o.inspect>.95&&o.row[10]<-110&&o.row[11]>90)
+ assert(o.rig.legs.every(l=>l.lift<.001))
+ assert(Math.hypot(o.x,o.y)>1800,'Returned to the same circular track')
+ const end=[o.x,o.y]
+ giants.pose(o,531.5);assert(Math.hypot(o.x-end[0],o.y-end[1])<.002)
+ giants.pose(o,536);assert.equal(o.inspect,0)
+ giants.pose(o,564);assert(Math.hypot(o.x-end[0],o.y-end[1])>1500)
+ giants.actors.clear()
+}
+const beacon2=giants.actor(99,[0,0,1,0,2,580])
+for(const altitude of [2500,3601,6500,8700,10100]){
+ s.time=580.1
+ c.set([0,0,altitude,s.time,0,-1,1.2,1,0,0,0,1,0,0,0,-1,0])
+ c[20]=1;c[21]=0
+ giants.frame({...view(s),h:altitude},0,0)
+ assert(c[252]>0)
+ m.prepareFrame(640,360,altitude<3600?1:3,0)
+ m.visualPass(3)
+ assert(m.titanLimit()-m.titanFirst()>300)
+}
+console.log('Multi-leg routes, planted inspection pauses and flight geometry at 2.5 to 10.1 km passed')
 `)(m,c,$,{body:stub(),createElement:stub},stub(),assert,{t:0,now(){return this.t}})
 

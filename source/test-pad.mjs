@@ -28,6 +28,7 @@ const game=Function('navigator','document','$','events',`
  function guidance(){events.push('land')}
  function flightKey(){liftOff(s)}
  function manual(){s.auto=false}
+ function notify(){}
  function recenter(){}
  function fastForward(){}
  function aimTarget(){}
@@ -39,7 +40,7 @@ const game=Function('navigator','document','$','events',`
  return {s,get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
   const v=pad.poll(t);pad.display()
   const c=navInput();pad.mixInput(c,v)
-  if(!paused)fly(s,.016,c)
+  if(!paused){courseInput(s,c,.016);fly(s,.016,c)}
   return c
  }}`)(navigator,document,$,events)
 let t=0
@@ -60,8 +61,22 @@ let c=step(10)
 assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&c.boost&&c.look>.3&&c.vertical<-.1)
 assert(game.s.v>0)
 padDevice.axes=[0,-1,0,0]
-for(let j=0;j<100;j++)step(6)
+for(let j=0;j<60;j++)step(10)
+assert(Math.abs(game.s.v-5.62)<.02)
+for(let j=0;j<25;j++)step()
+assert(Math.abs(game.s.v-5.62)<.02)
+tap(10)
+for(let j=0;j<40;j++)step(6)
+assert(Math.abs(game.s.v-4.32)<.02,'LT must not sprint')
+tap(10);tap(10)
+for(let j=0;j<60;j++)step()
 assert(Math.abs(game.s.v-8.1)<.02)
+padDevice.axes.fill(0)
+for(let j=0;j<40;j++)step()
+assert(game.s.v<.01)
+padDevice.axes[1]=-1
+assert(step().quick)
+tap(10);assert(!step().boost)
 padDevice.axes.fill(0)
 tap(0);assert(game.s.jump>0)
 tap(2);assert.equal(events.pop(),'KeyZ')
@@ -75,6 +90,13 @@ padDevice.axes=[0,-1,.85,.4]
 c=step(7,5)
 assert(c.lift===1&&c.turn>0&&c.forward===1&&c.pitch>0&&c.boost)
 padDevice.axes.fill(0);assert.equal(step(6).lift,-.54)
+Object.assign(game.s,{h:1000,launch:false,auto:false,coast:false,landed:false,hold:false})
+padDevice.axes[1]=-1
+tap(11);assert(game.s.course)
+padDevice.axes=[0,0,.86,-.41]
+c=step();assert(c.forward===1&&c.pitch===0&&c.turn===0&&game.s.orbitYaw>.01)
+padDevice.axes.fill(0);tap(11);assert(!game.s.course)
+console.log('Forward + R3 engages course, pan independent, R3 releases')
 padDevice.buttons[6].value=.5
 const half=game.step(t+=16).lift
 assert(half<0&&half>-.2)

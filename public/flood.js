@@ -1,0 +1,76 @@
+// Inspection lens for the actual metre-grid simulation. It stays over
+// the drop site so a passing ship can watch the wave from any altitude.
+const waterLab=(()=>{
+ const box=$('floodHud'),map=$('floodMap'),pen=map.getContext('2d')
+ let mode=false,size=600,origin=null,last=null,row=0,next=0
+ const amount=()=>size.toLocaleString('en-US')+' m³'
+ function display(){
+  $('rainSwitch').textContent=mode?'Disable water mode':'Enable water mode'
+  $('rainChoice').textContent='Drop '+amount()
+  $('rainHotkey').textContent=pad.using?'↑':'.'
+  $('rainStart').textContent=mode?'Water god · On':'Water god'
+  for(const b of document.querySelectorAll('[data-rain]'))b.setAttribute('aria-pressed',String(+b.dataset.rain===size))
+  box.hidden=!mode||!!s.body||!!s.trip
+ }
+ function clear(){
+  alpine.hydro()?.clearFlood()
+  last=origin=null;row=next=0;map.hidden=true
+  $('rainRead').textContent='Ready · Earth'
+ }
+ function toggle(v){
+  mode=v
+  if(!mode)clear()
+  display()
+ }
+ function drop(){
+  if(!started||s.body!==0||s.trip||paused||panel)return
+  const m=alpine.hydro()
+  if(!m?.pourWater)return notify('Earth is still loading')
+  const [u,v]=alpine.local(s)
+  const distance=s.walk?Math.min(14,Math.max(3,2/Math.tan(Math.max(.14,s.tilt||0)))):0
+  const x=Math.round(u+Math.sin(s.yaw)*distance),y=Math.round(v+Math.cos(s.yaw)*distance)
+  if(!m.pourWater(x,y,size))return notify('Wait a moment for the current release')
+  if(!origin||Math.max(Math.abs(x-origin[0]),Math.abs(y-origin[1]))>62){
+   origin=[x,y];row=0;map.hidden=true
+  }
+  last=[x,y];next=0
+  notify(amount()+(s.walk?' · '+distance.toFixed(0)+' m ahead':' · Released below ship'))
+ }
+ function monitor(t){
+  if(!mode)return
+  box.hidden=!!(s.body||s.trip||panel)
+  if(box.hidden||!origin||t<next)return
+  const m=alpine.hydro(),ptr=m.floodMap(row,8)
+  if(!ptr){clear();return}
+  row+=8
+  if(row<161)return
+  row=0;next=t+65
+  map.hidden=false
+  pen.putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer,ptr,161*161*4),161,161),0,0)
+  const x=80+last[0]-origin[0],y=80-last[1]+origin[1]
+  pen.beginPath();pen.arc(x,y,4,0,Math.PI*2)
+  pen.lineWidth=1.5;pen.strokeStyle='#fff';pen.stroke()
+  const [u,v]=alpine.local(s)
+  pen.save();pen.translate(80+u-origin[0],80-v+origin[1]);pen.rotate(s.yaw)
+  pen.beginPath();pen.moveTo(0,-6);pen.lineTo(-4,4);pen.lineTo(0,2);pen.lineTo(4,4);pen.closePath()
+  pen.fillStyle='#ffdb8f';pen.strokeStyle='#182838';pen.stroke();pen.fill();pen.restore()
+  $('rainRead').textContent='N ↑  ·  '+Math.round(m.floodVolume()).toLocaleString('en-US')+' m³ here'
+ }
+ function settings(){
+  if(!paused)menu(true)
+  playMenu.page('waterPage')
+ }
+ handlers.Period=()=>{if(!paused&&!panel&&!s.trip&&!s.body)mode?drop():settings()}
+ $('rainSwitch').onclick=()=>{toggle(!mode);menu(false)}
+ $('rainGo').onclick=()=>{toggle(true);menu(false);drop()}
+ $('rainFire').onclick=drop
+ $('rainRead').onclick=settings
+ $('rainReset').onclick=()=>{clear();menu(false);notify('Released water cleared')}
+ for(const b of document.querySelectorAll('[data-rain]'))b.onclick=()=>{size=+b.dataset.rain;display()}
+ for(const b of document.querySelectorAll('[data-shovel]'))b.onclick=()=>{
+  menu(false)
+  if(forge.enabled)forge.close()
+  trail.select(6,b.dataset.shovel)
+ }
+ return {monitor,drop,display,get active(){return mode&&!s.trip&&!s.body}}
+})()

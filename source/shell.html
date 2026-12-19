@@ -9,10 +9,11 @@
 <link rel="stylesheet" href="./app.css?v=45">
 <link rel="stylesheet" href="./camp.css?v=45">
 <link rel="stylesheet" href="./fieldguide.css?v=21">
+<link rel="stylesheet" href="./flood.css?v=58">
 <link rel="stylesheet" href="./play.css?v=48">
 <link rel="stylesheet" href="./sanctuary.css?v=34">
 <link rel="stylesheet" href="./gallery.css?v=56"><link rel="stylesheet" href="./fortress.css?v=37">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=57">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=58">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin">
 </head>
 <body class="parked walking">
@@ -73,6 +74,11 @@
  <button id="ratePath" role="switch" aria-checked="false"><span>Land directly below</span><b>Off</b></button>
  <small id="rateHelp"></small>
 </section>
+<aside id="floodHud" hidden>
+ <canvas id="floodMap" width="161" height="161" hidden aria-label="Water depth around the release"></canvas>
+ <button id="rainRead" title="Water settings">Ready · Earth</button>
+ <button id="rainFire"><span id="rainChoice"></span><kbd id="rainHotkey">.</kbd></button>
+</aside>
 <div id="padHints" hidden></div>
 <div id="footHints" class="hints"><div id="lookHint">Click to look</div><div><kbd>WASD</kbd>Move</div><div><kbd>Shift</kbd>Run</div><div><kbd>Space</kbd><span id="jumpTip">Jump</span></div><div><kbd>0</kbd><span id="flightTip">Fly</span></div><div><kbd>L</kbd> + click Adopt</div><div><kbd>Q</kbd>Field guide</div></div>
 <div id="touch"><button id="boost">Boost</button><button id="descend">Down</button><button id="ascend">Up</button></div>
@@ -171,8 +177,8 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
-<script src="./chart.js?v=55"></script>
-<script src="./boot.js?v=57" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
+<script src="./chart.js?v=58"></script>
+<script src="./boot.js?v=58" onerror="document.getElementById('phase').textContent='Earth loader unavailable';document.getElementById('stepInfo').textContent='Check your connection and retry.';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><button id="resume">Resume <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></header>
 <p id="quickTip"></p>
@@ -190,6 +196,7 @@
  </div>
 </div>
 <div id="quickOptions">
+ <button id="waterMenu" data-page="waterPage"><span id="rainStart">Water god</span><kbd>.</kbd></button>
  <button data-page="castlesPage" id="browseKeeps">Castles <span>♜</span></button>
  <button data-foot data-act="packOpen">Backpack<kbd>Z</kbd></button>
  <button data-foot data-act="terraform">Build<kbd>G</kbd></button>
@@ -213,6 +220,15 @@
  <button id="padShip">Ship settings<kbd>I</kbd></button>
 </div>
 <div id="menuLinks"><button data-page="labPage">Dev lab</button><button data-page="optionsPage">Options</button><button data-page="controlsPage">Controls</button></div>
+<div id="waterPage" class="menuPage" hidden>
+ <div class="sectionTitle"><button data-page="">‹ Back</button>Water god</div>
+ <p>Flood the ground ahead of you or release water directly below your ship. Watch turquoise water spread on a north-up map, 161 m across. Your marker is gold.</p>
+ <div class="waterChoices"><button data-rain="100">Pool<small>100 m³</small></button><button data-rain="600" aria-pressed="true">Surge<small>600 m³</small></button><button data-rain="2400">Deluge<small>2,400 m³</small></button></div>
+ <div class="optionGrid"><button id="rainGo">Enable &amp; drop water</button><button id="rainSwitch">Enable water mode</button><button id="rainReset">Clear water</button></div>
+ <p>Press <b>.</b> or D-pad up to drop again. While enabled, this replaces the up shortcut for travel or orbit. Test water is local. It drains at the map edge and clears when disabled or dropped far away.</p>
+ <div data-foot><h3>Earthworks</h3><div class="waterChoices"><button data-shovel="Dig">Dig</button><button data-shovel="Raise">Raise</button><button data-shovel="Dam">Dam</button></div>
+ <p>Aim across a river and use the shovel to place a 12 × 2 m stone dam along the nearest compass axis. Repeat to stack. Walk out to extend the wall. Use Build to remove blocks or undo. Earthworks save with your world.</p></div>
+</div>
 <div id="labPage" class="menuPage gallery" hidden>
  <div class="galleryBar"><button data-page="">‹ Back</button><button id="runTrial">Herd test</button><button id="endTrial">Reset</button></div>
  <p class="galleryHelp" id="trialTip">Local experiments · Only distance haze starts on. Herd test adds eight temporary deer on foot. Reset clears test bodies and restores followers.</p>
@@ -264,13 +280,13 @@
 <small id="padState">Press a button on a connected controller</small>
 <p id="padGuide">Left stick moves. Right stick looks or steers. Hold RB to boost the ship. Start pauses, View opens the atlas and D-pad right opens co-op on foot or landing speed in flight. Navigate menus with the D-pad, A to select and B to go back. Scroll with the right stick.
 
-On foot · RT chops a nearby tree, B toggles the torch. LT while moving runs, LT at rest builds a campfire. Double tap A to fly or land, hold A to climb and B to descend. A jumps, Y boards or recalls your ship, X adopts or collects. Click the right stick to call pets. D-pad up opens fast travel, left manages your herd and companions and down opens building. LB and RB cycle items. Press both together for the field guide. Hold L3 to sprint.
+On foot · RT chops a nearby tree, B toggles the torch. Click L3 to toggle running. Double-click L3 for fast sprint. Click once to walk. At rest LT cycles shovel modes or builds a campfire. Double tap A to fly or land, hold A to climb and B to descend. A jumps, Y boards or recalls your ship, X adopts or collects. Click the right stick to call pets. D-pad up opens fast travel, left manages your herd and companions and down opens building. LB and RB cycle items. Press both together for the field guide.
 
 Building · LB / RB cycle tools, Y switches groups, RT applies and LT digs. D-pad left / right change brush size. X undoes and B exits.
 
 Flight · Press Q above 30 m to keep flying forward. Left-drag to look around. Middle-click to center or right-drag to steer. On a controller, push forward and click R3 to engage, then use the right stick to look. Press Q or R3 again, brake, strafe or change height to release. Tap Right Arrow or D-pad right to pick a landing speed. Hold RB with RT to boost upward or with the stick to fly fast. RT climbs, LT descends, X lands or takes off. D-pad up flies to orbit, down returns home and left changes camera. Y exits when parked or selects a star in orbit.</p>
-<h3>Tools and camera</h3><p>V switches between first and third person. Z or Square opens the pack and workbench. Cycle tools with L1 and R1. Use 6 to mine, 7 for the shovel, 8 to plant a torch and 9 to build a campfire. Use the axe on a stump for another log.</p>
-<h3>Digging</h3><p>Equip 7 and click, press X or squeeze RT. Look straight down to dig underfoot. Aim farther out to shape the ground ahead. Tap 7 again or tap LT while stationary to cycle Dig, Refill, Till and Steps. A crafted wooden shovel cuts deeper and tills grass. Keep digging through soil and rock. Below ground, aim level to tunnel sideways. To climb out, aim slightly up at a wall in Dig mode or select Steps. Cut a step, walk onto it and repeat. Try Earth map → Thin roof to break into the Quartz caves. T lights your torch.</p>
+<h3>Tools and camera</h3><p>V switches between first and third person. Z or Square opens the pack and workbench. Cycle tools with L1 and R1. Use 6 to mine, 7 for the shovel, 8 to plant a torch and 9 to build a campfire. Axe hits deepen a local notch. Work one spot to fell the tree. Press / or tap LT at rest with the axe to toggle carving. A low cut leaves one stump log. Above 50 cm, clear two logs in two swings.</p>
+<h3>Digging</h3><p>Equip 7 and click, press X or squeeze RT. Look straight down to dig underfoot. Aim farther out to shape the ground ahead. Tap 7 again or tap LT while stationary to cycle Dig, Raise, Dam, Refill, Till and Steps. Raise builds mounds above ground. Dam lays stone from the bank out across the water. Use Menu → Water god to test the dam. A crafted wooden shovel cuts deeper and tills grass. Keep digging through soil and rock. Below ground, aim level to tunnel sideways. To climb out, aim slightly up at a wall in Dig mode or select Steps. Cut a step, walk onto it and repeat. Try Earth map → Thin roof to break into the Quartz caves. T lights your torch.</p>
 <h3>Swimming</h3><p>Try U → Pearl Lagoon and walk forward. Hold X or Ctrl to dive and Space to surface. On a controller hold B to dive or A to rise. Shift swims faster.</p><h3>Personal flight &amp; Pinecrest Zoo</h3><p>While on foot, press 0 or double tap Jump to fly. Hold Space to climb, X to descend and Shift to boost. Press 0 to land. Use U for Pinecrest Zoo and its directory. In Companions (K), select a pet and choose Move to zoo or Bring with me.</p><h3>On foot</h3><p>1 axe · 2 sword · 3 flask · 4 torch. Use X or click. Open Z to wear armor. Speak to Mira, Rowan or Ivo at Pinecrest Green with F. The gold arrow follows real waterways, wild animals and survey routes. Read your notes in Z. Use U for fast travel. Return to the same ranger for your reward.</p><h3>Keyboard &amp; mouse</h3>
 <section><div>Star atlas / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Run / boost<kbd>Shift</kbd></div><div>Sprint / extra boost<kbd>Shift ×2, hold</kbd></div>
@@ -294,15 +310,15 @@ Flight · Press Q above 30 m to keep flying forward. Left-drag to look around. M
 <script src="./sky-time.js?v=37"></script>
 <script src="./physics.js?v=55"></script>
 <script src="./universe.js?v=55"></script>
-<script src="./scene.js?v=55"></script>
+<script src="./scene.js?v=58"></script>
 <script src="./wild.js?v=37"></script>
-<script src="./alpine.js?v=57"></script>
+<script src="./alpine.js?v=58"></script>
 <script src="./ecology.js?v=45"></script>
-<script src="./flight.js?v=57"></script>
+<script src="./flight.js?v=58"></script>
 <script src="./lives.js?v=37"></script>
 <script src="./tracking.js?v=37"></script>
 <script src="./expedition.js?v=55"></script>
-<script src="./forge.js?v=57"></script>
+<script src="./forge.js?v=58"></script>
 <script src="./ship.js?v=37"></script>
 <script src="./reserves.js?v=45"></script>
 <script src="./trials.js?v=46"></script>
@@ -310,7 +326,7 @@ Flight · Press Q above 30 m to keep flying forward. Left-drag to look around. M
 <script src="./sanctuary.js?v=37"></script>
 <script src="./companions.js?v=45"></script>
 <script src="./session.js?v=45"></script><script src="./coop.js?v=45"></script>
-<script src="./camp.js?v=57"></script>
-<script src="./controller.js?v=57"></script>
+<script src="./camp.js?v=58"></script>
+<script src="./controller.js?v=58"></script>
 <script src="./admin.js?v=54"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=37"></script><script src="./sky-display.js?v=55"></script><script src="./mirror.js?v=37"></script><script src="./trail.js?v=57"></script><script src="./helios.js?v=37"></script><script src="./giants.js?v=54"></script><script src="./pacing.js?v=38"></script><script src="./spawn.js?v=45"></script><script src="./profiler.js?v=53"></script><script src="./inertia.js?v=54"></script><script src="./play.js?v=55"></script><script src="./siege.js?v=37"></script><script src="./fortress.js?v=37"></script></body></html>
+<script src="./sunset.js?v=37"></script><script src="./sky-display.js?v=58"></script><script src="./mirror.js?v=37"></script><script src="./trail.js?v=58"></script><script src="./helios.js?v=37"></script><script src="./giants.js?v=58"></script><script src="./pacing.js?v=38"></script><script src="./spawn.js?v=45"></script><script src="./profiler.js?v=53"></script><script src="./inertia.js?v=54"></script><script src="./play.js?v=58"></script><script src="./flood.js?v=58"></script><script src="./siege.js?v=37"></script><script src="./fortress.js?v=37"></script></body></html>

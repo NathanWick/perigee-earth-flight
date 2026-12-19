@@ -358,7 +358,11 @@ float groundAt(float x,float y){
 // Regional climate gradients are independent of the seasonal paint
 // on Pinecrest. Use the same masks for the map and tree distribution.
 float latitudeAt(float y){return ab(33.31f+y*.000008993216f);}
-float polar(float y){return sm(56,76,latitudeAt(y));}
+// Use the same rain budget, snow line and polar cap as the globe shader.
+// Low boreal forest can remain green below the local snow line.
+float polar(float y){return sm(70,81,latitudeAt(y));}
+float frostLine(float y){return mx(0,4950-.87f*sq(latitudeAt(y)));}
+float aridity(float y,district::Air a){return sm(.48f,.14f,a.wet)*sm(2900,1300,a.elevation)*(1-polar(y));}
 float dryland(float x,float y){
  float lat=latitudeAt(y);
  float arid=sm(11,25,lat)*sm(40,28,lat);
@@ -367,7 +371,7 @@ float dryland(float x,float y){
  float w=district::earthWeight(x,y);
  if(w>0){
   auto a=district::weatherAt(x,y);
-  dry=mix(dry,sm(.48f,.14f,a.wet)*sm(2900,1300,a.elevation)*(1-polar(y)),w);
+  dry=mix(dry,aridity(y,a),w);
  }
  return dry;
 }
@@ -377,8 +381,9 @@ float forest(float x,float y){
  float w=district::earthWeight(x,y);
  if(w>0){
   auto a=district::weatherAt(x,y);
-  float snowLine=mx(600,4950-.87f*sq(latitudeAt(y)));
-  canopy*=mix(1,sm(snowLine,snowLine-800,a.elevation)*(.34f+.75f*a.wet),w);
+  float snowLine=mx(600,frostLine(y));
+  float moisture=sm(.115f,.48f,a.wet);
+  canopy*=mix(1,sm(snowLine,snowLine-800,a.elevation)*(.34f+.75f*a.wet)*moisture,w);
  }
  return canopy*sat(.21f+.22f*belt+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
 }
@@ -389,8 +394,8 @@ API(mapTerrain) U mapTerrain(float x,float y){
  V base=mix(rgb(0x879755),rgb(0x235f43),forest(x,y));
  base=mix(base,rgb(0xb59862),mx(dryland(x,y),district::weight(x,y)));
  V rock=mix(base,rgb(0x877b6b),height);
- float line=mx(0,4950-.87f*sq(latitudeAt(y)));
- float ice=mix(sm(334,471,z),sm(line-340,line+270,district::weatherAt(x,y).elevation),district::earthWeight(x,y));
+ float line=frostLine(y);
+ float ice=mix(sm(334,471,z),sm(line-230,line+420,mx(z,district::weatherAt(x,y).elevation)),district::earthWeight(x,y));
  return pack(mix(rock,rgb(0xe1f2f8),mx(ice,polar(y)))*relief);
 }
 float winterCover(float x,float y){return params[131]?0:sm(970,560,mx(ab(x),ab(y)));}
@@ -429,19 +434,26 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
  float a=noise(x*.047f,y*.047f),b=noise(x*.0061f+42,y*.0061f);
  float rock=sm(.11f,.51f,1-n.z+z*.00049f+.14f*a);
  float snow=sm(310,480,z+b*125+a*52-(1-n.z)*281);
- float climate=district::earthWeight(x,y);
+ float climate=district::earthWeight(x,y),wet=.5f,high=0;
  if(climate>0){
-  float frost=mx(0,4950-.87f*sq(latitudeAt(y)));
-  float base=district::weatherAt(x,y).elevation;
+  float frost=frostLine(y);
+  auto weather=district::weatherAt(x,y);
+  float base=weather.elevation;
+  wet=weather.wet;high=sm(1850,3550,base);
+  rock=mix(rock,sm(.10f,.60f,1-n.z+.29f*high+.14f*a),climate);
   float ridge=mx(0,z-.165f*base)*1.75f;
   base=mx(z,base+mn(0,sculpt::offset(x,y)));
   snow=mix(snow,sm(frost-230,frost+420,base+ridge+680*(b-.5f)+260*(a-.5f)-(1-n.z)*1250),climate);
  }
  V color=mix(rgb(0x658438),rgb(0xd3c45a),a*.61f+b*.36f);
- float trees=forest(x,y)*canopy*sm(376,226,z);
+ if(climate>0){
+  V grass=mix(rgb(0xa9a855),rgb(0x407535),sat(wet+.48f*(b-.5f)+.23f*(a-.5f)));
+  color=mix(color,grass,climate);
+ }
+ float trees=forest(x,y)*canopy*mix(sm(376,226,z),1-high,climate);
  color=mix(color,rgb(0x174536),trees*.97f);
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
- color=mix(color,mix(rgb(0xab7654),rgb(0xeaca97),b),dryland(x,y)*sm(310,80,z));
+ color=mix(color,mix(rgb(0xab7654),rgb(0xeaca97),b),dryland(x,y)*mix(sm(310,80,z),.98f-.45f*rock,climate));
  color=mix(color,rgb(0xf1f8ff),mx(snow,polar(y)));
  if(b0.w){
   // Feather biome paint independently of the fixed terrain and build grid.
@@ -553,7 +565,7 @@ Sample samples[11][76][76];
 Sample& fetch(int level,int i,int j,float step,bool paint){
  Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
  float x=i*step,y=j*step;
- U flow=runoff::tiles?runoff::stamp(x,y):0;
+ U flow=runoff::tiles||runoff::flood::on?runoff::stamp(x,y):0;
  if(v.rev!=revision||v.x!=i||v.y!=j||v.flow!=flow){
   v.flow=flow;
   v.x=i;v.y=j;v.rev=revision;v.z=baseTerrain(x,y)+sculpt::offset(x,y)+runoff::sample(x,y).lift;v.cover=1;v.until=-1;v.depth=level<5?waterDepth(x,y):0;
@@ -775,7 +787,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(d>=end||h>=570)return;
  float far=sm(end,quick?93:compact?168:290,d)*sm(570,195,h);
  float canopy=sm(quick?110:204,54,d),close=sm(quick?64:105,30,d);
- float trunk=ht*.017f*far;
+ float trunk=ht*.017f*far*grove::girth(x,y,ht);
  fade=mix(fog(d),.25f,1-far);
  V bark=rgb(treeBark(0));
  V col=mix(rgb(0x103a34),rgb(0x598047),rand1(id+61)*.82f);
@@ -878,7 +890,7 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
 API(slide) void slide(float x,float y,float dx,float dy){
  auto avoid=[&](Fir p){
   if(grove::gone(p.x,p.y)||modified(fl(p.x),fl(p.y)))return;
-  float a=x-p.x,b=y-p.y,r=.31f+.021f*p.h;
+  float a=x-p.x,b=y-p.y,r=.31f+.021f*p.h*grove::girth(p.x,p.y,p.h);
   float along=a*dx+b*dy;if(along>=0)return;
   float t=sat(-along/mx(.0000001f,dx*dx+dy*dy));
   float u=a+t*dx,v=b+t*dy;
@@ -1551,7 +1563,7 @@ void raster(int start,int end){
       float zone=mx(ab(loc.x),ab(loc.y));
       float wild=mx(sm(1840,2290,mn(ab(loc.x-7200),ab(loc.x)+5400)),sm(1830,2210,ab(loc.y)));
       wild=mn(wild,sm(5400,5950,zone));
-      float textureZone=mx(1-sm(1220,1800,zone),wild);
+      float textureZone=mx(1-sm(1220,1800,zone),wild)*(1-district::earthWeight(loc.x,loc.y))*(1-district::weight(loc.x,loc.y));
       if(textureZone>0){
        float u=loc.x*.25f,v=loc.y*.25f;
        int i=fl(u),j=fl(v);
@@ -1662,6 +1674,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  dustDensity=.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),.42f+.56f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
+ if(hardware==3){params[123]=Z;rev=0;lastPose=-1e9f;stored=false;return 0;}
  static U waterEpoch;
  if(waterEpoch!=runoff::epoch){waterEpoch=runoff::epoch;changedLight=true;batches::batch[batches::Land].valid=false;}
  bool skip=gpu&&params[245]<.01f&&!changedLight&&!params[243]&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
@@ -1727,12 +1740,15 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
 // The regular and instrumented paths execute these exact same passes.
 // The profiler brackets individual calls without introducing clock imports.
 #include "water.h"
+int titanBegin,titanEnd;
+API(titanFirst) int titanFirst(){return titanBegin;}
+API(titanLimit) int titanLimit(){return titanEnd;}
 API(visualPass) int visualPass(int id){
  switch(id){
   case 0: if(h<210)bonds::draw();afterPets=count;break;
   case 1: if(h<210)fauna();break;
   case 2: if(params[247])outposts::render();explorers();break;
-  case 3: if(params[252]||params[253])summits::draw();break;
+  case 3: titanBegin=count;if(params[252]||params[253])summits::draw();titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;

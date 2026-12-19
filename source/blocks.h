@@ -102,9 +102,28 @@ bool change(int x,int y,int z,int mat){
  while(c.top>c.base-LOW&&!c.get(c.top-1))c.top--;
  return true;
 }
+// Two wide to seal the seam between adjacent blocks. Never replace a building.
+int embankment(int x,int y,int heading){
+ if(U(heading)>3||used>MAXCOL-24)return 0;
+ constexpr int east[]={0,1,0,-1},north[]={1,0,-1,0};
+ int u=east[heading],v=north[heading],placed=0;
+ for(int j=0;j<12;j++)for(int i=0;i<2;i++){
+  int a=x+u*j+v*i,b=y+v*j-u*i;
+  auto *c=lookup(a,b);
+  int z=natural(a,b);
+  if(c){
+   if(c->top>z&&c->get(c->top-1)!=2)continue;
+   z=mx(z,c->top);
+  }
+  if(change(a,b,z,2))placed++;
+ }
+ if(placed)runoff::changed(x+u*6,y+v*6,18);
+ return placed;
+}
 #include "impact.h"
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
+ if(mat==36){stored=false;return embankment(x,y,z);}
  if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
  if(mat>=20&&mat<=35){
   stored=false;
@@ -119,7 +138,11 @@ API(edit) int edit(int x,int y,int z,int mat){
  if(partial(mat)){stored=false;return change(x,y,z,mat);}
  if(mat<0||mat>14||mat==6||mat==7)return 0;
  stored=false;
- if(mat!=8)return change(x,y,z,mat);
+ if(mat!=8){
+  bool done=change(x,y,z,mat);
+  if(done&&shoreDistance(x,y)<2)runoff::changed(x,y,2);
+  return done;
+ }
  int total=0;
  for(int j=-5;j<=5;j++)for(int i=-5;i<=5;i++){
   int r=24-i*i-j*j;if(r<0)continue;

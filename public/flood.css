@@ -1,0 +1,13 @@
+#waterPage .waterChoices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+#waterPage .waterChoices button{padding:14px 4px;justify-content:center;flex-direction:column;gap:4px}
+#waterPage small{font:12px Mono;color:#a3c4db}
+#waterPage button[aria-pressed=true],#hud #rainFire,#waterPage #rainGo{background:#12515b;border-color:#60e6da;color:#c1fff8}
+#waterPage p{line-height:1.52;font-size:14px;color:#c1d8e4}
+#waterPage .optionGrid{grid-template-columns:1fr 1fr}
+#waterPage #rainGo{grid-column:1/-1;justify-content:center}
+#hud #floodHud{position:absolute;left:var(--edge);top:51%;transform:translateY(-50%);overflow:hidden;border:var(--line);border-radius:16px;background:#051724df;padding:7px;width:clamp(142px,15vw,193px);pointer-events:auto;box-shadow:0 5px 15px #06122236}
+#hud #floodHud button{border-radius:10px;width:100%;justify-content:center;font-size:13px;min-height:32px;padding:4px 2px;gap:5px}
+#hud #rainRead{background:none;color:#b5e6f3;font:11px Mono;border:none}
+#hud #floodMap{position:static;width:100%;height:auto;border-radius:9px;aspect-ratio:1}
+#hud #rainHotkey{display:inline}
+@media(max-height:570px),(max-width:660px){#hud #floodHud{width:119px;left:8px;top:46%;padding:4px}#hud #floodHud button{font-size:11px}#hud #floodMap{width:84px;margin:0 13px}}

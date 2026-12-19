@@ -36,6 +36,7 @@ const forge=(()=>{
   if(!m.size())s.feet=undefined
  }
  function world(id,copy=false){
+  m?.clearFlood?.()
   if(typeof fieldcraft!=='undefined')fieldcraft.travel(id)
   shared=id;cursor=0;more=false;hold=null;dust=[];flash=null
   owned=new Set(read('mine'+id,[]))
@@ -130,6 +131,25 @@ const forge=(()=>{
   }
   if(fill&&below)return {error:'Refill excavated ground from its floor or rim'}
   return {x,y,z,op:32,value:cm}
+ }
+ function buildEarth(dam){
+  if(!m||enabled||!s.walk||s.body!==0||s.trip||s.wings||s.climb)return notify('Stand or wade on Earth')
+  if(log.length+pending.length>=8191)return notify('World edit limit reached')
+  const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
+  if(m.ceiling(u,v,feet)<9999&&!s.swim)return notify('Build on the surface')
+  const h=Math.round(s.yaw*2/Math.PI)&3
+  let [x,y]=spadePoint()
+  if(dam){
+   x=Math.floor(u)+[0,2,0,-2][h]
+   y=Math.floor(v)+[2,0,-2,0][h]
+  }
+  const op=[uuid(),x,y,dam?h:0,dam?36:20]
+  if(!m.edit(...op.slice(1)))return notify('No room · Aim at open ground')
+  rendered.push(op);submit(op)
+  if(!s.swim&&s.feet!=null&&Math.hypot(x-u,y-v)<2.3)settle(s)
+  burst([op[0],x-.5,y-.5,m.elevation(x,y)-.5,32])
+  const d=m.waterDepth(x,y)
+  notify(!memoryOK?'Storage full · Session only':dam?'Stone dam · '+['North','East','South','West'][h]+' · Repeat to stack':d>.02?'Earth raised · '+d.toFixed(1)+' m below water':'Earth raised · Repeat to build higher')
  }
  function scoop(fill,crafted,steps=false){
   if(!m||enabled||!s.walk||s.body!==0||s.trip||s.wings||s.swim||s.jump>.12||s.falling||s.climb)return notify('Stand on dry ground to dig')
@@ -722,8 +742,8 @@ const forge=(()=>{
  function soilTiles(fn){
   const seen=new Set()
   for(const [,x,y,,mat] of rendered){
-   if(mat<20||mat>32)continue
-   const r=mat===32?8:[8,11,15][(mat-20)%3]
+   if(mat<20||mat>32&&mat!==36)continue
+   const r=mat===36?23:mat===32?8:[8,11,15][(mat-20)%3]
    for(let i=(x-r)>>3;i<=(x+r)>>3;i++)for(let j=(y-r)>>3;j<=(y+r)>>3;j++){
     const key=i+','+j
     if(seen.has(key))continue
@@ -731,5 +751,5 @@ const forge=(()=>{
    }
   }
  }
- return {soilTiles,soar,scoop,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {soilTiles,soar,scoop,buildEarth,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

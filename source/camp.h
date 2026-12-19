@@ -267,7 +267,7 @@ API(findStump) int findStump(float x,float y,float yaw,float feet){
   float u=a+.5f-x,v=b+.5f-y,d=root(u*u+v*v);
   float f=(u*sin1(yaw)+v*cos1(yaw))/mx(.01f,d);
   if(d>best||(d>.9f&&f<.63f)||ab(terrainZ(a+.5f,b+.5f)-feet)>1.85f)continue;
-  params[164]=p.chipped;params[162]=a+.5f;params[163]=b+.5f;params[167]=1;params[168]=d;best=d;
+  params[165]=p.height>0&&p.height<=.5f?1:2;params[164]=p.chipped;params[162]=a+.5f;params[163]=b+.5f;params[167]=1;params[168]=d;best=d;
  }
  return best<3.21f;
 }
@@ -305,7 +305,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
   for(int j=-4;j<=4;j++){
    V p=hand+axis*(.522f+j*.02375f)+edge*.17f;
    float reach=mx(.02f,root(p.x*p.x+p.y*p.y));
-   float radius=.02227f*height;
+   float radius=.02227f*height*girth(tx,ty,height);
    if(reach<.86f*mn(1.f,d))continue;
    p=p*mn(3.35f,mx(.08f,(d-radius*.74f)/reach));
    float h=z+p.z-floor;

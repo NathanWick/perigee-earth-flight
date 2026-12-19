@@ -1,14 +1,24 @@
 // Local damage is independent of the short shake animation. Finished trees
 // use the existing shared felling journal. No geometry is stored per frame.
 namespace grove {
-constexpr int sides=20;
+constexpr int sides=20,rings=48;
+// A deterministic girth on the original forest coordinates. Keep the
+// home grove and nest saplings compatible with old builds.
+float girth(float x,float y,float ht){
+ if(ht<4||x*x+y*y<10000)return 1;
+ float t=rand1(seed(fl(x),fl(y))+03571);
+ return .94f+.69f*t*t;
+}
+API(cutResistance) int resistance(float x,float y,float ht){
+ return 3+int(fl(ht*girth(x,y,ht)/5));
+}
 struct Scar{float depth[sides],height;};
-struct Notch{int x,y;bool used;int n;float height;Scar marks[10];};
+struct Notch{int x,y;bool used;int n;float height;Scar marks[rings];};
 int layer(Notch &m,float z){
  int k=0;
  while(k<m.n&&m.marks[k].height<z-.045f)k++;
  if(k<m.n&&m.marks[k].height<=z+.045f)return k;
- if(m.n==10)return k<10?k:9;
+ if(m.n==rings)return -1;
  for(int i=m.n;i>k;i--)m.marks[i]=m.marks[i-1];
  m.marks[k]={{},z};m.n++;return k;
 }
@@ -45,22 +55,28 @@ API(cutHeight) float atHeight(float x,float y){
 API(clearNotches) void resetMarks(){
  if(marked){memset(marks,0,sizeof marks);marked=0;stored=false;++revision;}
 }
-API(notch) void notch(float x,float y,float dir,float strength){
- Notch *history=findMark(fl(x),fl(y),true);if(!history)return;
- auto *m=&history->marks[layer(*history,atHeight(x,y))];
+API(notch) float notch(float x,float y,float dir,float strength){
+ Notch *history=findMark(fl(x),fl(y),true);if(!history)return -1;
+ float score=0;
+ bool fine=strength<0;
+ int band=layer(*history,atHeight(x,y));if(band<0)return -1;
+ auto *m=&history->marks[band];
  for(int j=0;j<sides;j++){
   // The wedge faces the actual axe strike. Working round the tree cuts
   // the opposite side without rotating or erasing the first cut.
   float dot=-cos1(dir-TAU*j/sides);
-  float bite=sm(.06f,.91f,dot)*strength*(1.09f+.13f*rand1(j+57));
-  m->depth[j]=mn(.92f,m->depth[j]+bite);
+  // Penetration belongs to this part of the actual mesh. A light
+  // engraving stroke removes a narrower sliver from the same surface.
+  float bite=sm(fine?.853f:.48f,.962f,dot)*ab(strength);
+  m->depth[j]=mn(.92f,m->depth[j]+.92f*bite);
+  if(dot>.962f)score=mx(score,m->depth[j]/.92f);
  }
- stored=false;++revision;
+ stored=false;++revision;return score;
 }
 // A blade removes a wedge. The profile is the maximum of all the
 // wedges at this angle. A new strike cannot put wood back into a cut.
 // The two slopes are linear, so only tips, edges and crossings matter.
-constexpr int rings=10;
+
 struct Section {
  float height[4*rings+2],depth[4*rings+2];int count;
  void add(float z,float d){

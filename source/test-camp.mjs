@@ -51,12 +51,12 @@ game.at(-10,5.8)
 assert(game.kit.target&&game.kit.target.h===14)
 wasm.slide(-10,7,0,.85);const blocked=c[121];assert(blocked<.8)
 let lastDepth=0
-for(let i=1;i<=5;i++){
+for(let i=1;i<=6;i++){
  assert(cut());frame(.24);draw()
- if(i<5){
+ if(i<6){
   assert.equal(game.kit.logs,0)
   assert.equal(c[188],1)
-  assert.equal(game.kit.target.hits,i)
+  assert.equal(game.kit.target.hits,i===1?1:i-1)
   // Let the shake end. Read the inside V of the wound from the actual
   // stationary mesh in world coordinates. Each hit must remove more wood.
   const p=frame(.66);draw()
@@ -322,7 +322,7 @@ game.forge.world('');game.at(bx,by-2.23)
 assert.equal(wasm.cutLayers(bx,by),1)
 assert.equal(game.kit.target.hits,1)
 game.s.tilt=.29
-for(let j=1;j<selected.need;j++){
+for(let j=0;j<selected.need;j++){
  assert(cut());frame(.25);draw();frame(.65)
 }
 assert.equal(c[188],2)
@@ -333,3 +333,30 @@ wasm.clearNotches();reload();game.at(bx,by-2.23)
 assert(game.kit.target.stump)
 assert.equal(wasm.cutLayers(bx,by),count)
 console.log('Persistent pale bark, partial strokes, felling and stump replay passed')
+
+// Shallow marks on distinct parts of the trunk must not add to one cut.
+for(let i=0;i<18;i++){
+ wasm.setCut(117,120,.24+.087*i)
+ assert(wasm.notch(117,120,i*.36,.2)<.201)
+}
+assert.equal(wasm.cutLayers(117,120),18)
+wasm.setCut(117,120,.24)
+assert(wasm.notch(117,120,Math.PI,-.055)<.06)
+assert(wasm.notch(117,120,0,.2)>.39)
+console.log('Independent strikes and shallow engraving passed')
+game.at(-28,36.8);game.s.yaw=0;game.s.jump=0;frame()
+const pine=game.kit.target
+assert(pine&&!pine.stump)
+let low=0
+for(let tilt=.1;tilt<1.5;tilt+=.005){
+ const h=wasm.axeContact(-28,36.8,c[21]+1.72,0,tilt,pine.x,pine.y,pine.h)
+ if(h>.22&&h<.44){low=tilt;break}
+}
+assert(low>0)
+game.s.tilt=low;frame(.1)
+for(let i=0;i<pine.need;i++){assert(cut());frame(.25);frame(.64)}
+frame(4);frame(.02)
+assert(game.kit.target?.stump&&game.kit.target.need===1)
+assert(cut());frame(.25);frame(.64)
+assert(!game.kit.target?.stump)
+console.log('Low cut left a single removable stump section')

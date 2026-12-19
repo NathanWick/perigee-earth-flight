@@ -261,6 +261,7 @@ function baseView(){
 // Keep the last complete frame if a replacement is still being prepared.
 function drawMobile(fresh,alpha){
  let p=fresh,orbital=null
+ const ground=alpine.present(fresh,alpha)
  if(alpha<1){
   prepareFlight()
   if(gpuRender){
@@ -282,7 +283,6 @@ function drawMobile(fresh,alpha){
    else return
   }
  }
- const ground=alpine.present(fresh,alpha)
  if(alpha&&!ground)return
  if(!orbital&&!ground)return
  fitDisplay()
@@ -351,6 +351,7 @@ function draw(){
  }else{
   fitDisplay()
   ctx.clearRect(0,0,W,H)
+  alpine.present(fresh,alpha)
   if(gpuRender){
    frame=fresh
    if(alpha<1)gpuRender(frame,W,H,!fresh.mirror&&!firstPerson&&!s.walk)
@@ -366,7 +367,6 @@ function draw(){
     }
    }
   }
-  alpine.present(fresh,alpha)
  }
  if(typeof costScope!=='undefined'&&costScope.on){
   const warm=!gpuRender&&!scene
@@ -699,6 +699,7 @@ function tick(t,early=false){
   }
   footTap=flightTap=null
   if(s.body===0)alpine.flowStep?.(fullStep)
+  if(typeof waterLab!=="undefined")waterLab.monitor(t)
   fly(s,dt,ctrl)
   if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)
   if(typeof skyTime!=='undefined')skyTime.update(Math.max(0,s.time-before),compressed||s.time-before>fullStep+.015)

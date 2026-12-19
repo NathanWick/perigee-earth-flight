@@ -353,6 +353,22 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
      ((lens.w+lens.z)*p.z-2.*lens.w*lens.z)/(lens.w-lens.z),p.z);
  }
  `,
+ titanVS:`
+ layout(location=0) in vec3 vertex;
+ layout(location=1) in vec4 tint;
+ out vec3 point,metalTint;
+ void main(){point=vertex;metalTint=tint.rgb;gl_Position=project(vertex);}
+ `,
+ titanFS:`
+ in vec3 point,metalTint;
+ out vec4 frag;
+ void main(){
+  float distanceM=length(point);
+  vec3 color=metalTint*mix(vec3(.21,.30,.47),vec3(1.),smoothstep(-.096,.122,sun.z));
+  color=weatherPath(color,basis*normalize(point),distanceM);
+  frag=vec4(color,1.-smoothstep(8100.,10500.,state.x));
+ }
+ `,
  skyVS:`
  out vec3 ray;
  void main(){
@@ -663,11 +679,21 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    vec3 hills=mix(vec3(.39,.42,.22),vec3(.12,.26,.16),environment.y);
    hills=mix(hills,vec3(.68,.49,.30),dry);
    hills=mix(hills,vec3(.47,.43,.37),upland*.74);
-   float snow=smoothstep(-230.,420.,relief-max(0.,4950.-2856.*geo.y*geo.y));
+   float cap=smoothstep(70.,81.,abs(degrees(geo.y)));
+   float snow=max(cap,smoothstep(-230.,420.,relief-max(0.,4950.-2856.*geo.y*geo.y)));
    hills=mix(hills,vec3(.86,.904,.951),snow);
    // The day texture is a colour reference only. Preserve the solar
    // terminator, city lights and the separate moving cloud field.
    vec3 landTone=mix(hills,earth*vec3(1.10,1.14,1.15)+vec3(.018,.014,.008),quality*mix(.32,.94,smoothstep(70000.,720000.,distanceM)));
+   // Keep the photographic contrast, but let ground cover constrain the
+   // hue when a bright desert, a glacier or forest disagrees with it.
+   float regionY=dot(landTone,vec3(.25,.64,.11));
+   vec3 adjusted=hills*clamp(regionY/max(.08,dot(hills,vec3(.25,.64,.11))),.74,1.28);
+   float disagree=max(snow*(1.-smoothstep(.56,.86,regionY)),max(
+    dry*smoothstep(-.08,.04,landTone.g-landTone.r),
+    smoothstep(.47,.79,environment.y)*(1.-snow)*smoothstep(-.04,.105,landTone.r-landTone.g)));
+   landTone=mix(landTone,adjusted,.11+.65*disagree);
+   landTone=mix(landTone,vec3(.86,.904,.951),.48*snow*(1.-smoothstep(.56,.86,regionY)));
    float lightFactor=.48+.56*sqrt(max(0.,mu));
    if(proximity>0.&&land>0.){
     vec2 dx=vec2(exp2(l)/2048.,0.);
@@ -729,6 +755,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float ridge=max(0.,valleyZ-.165*altitude)*1.75*(1.-smoothstep(6100.,22500.,distanceM));
    ridge=clamp(ridge,-1650.,1720.);
    float cold=smoothstep(frost-230.,frost+420.,altitude+ridge+(grain.r-.5)*620.-min(.9,dot(reliefSlope,reliefSlope)) *580.);
+   cold=max(cold,smoothstep(70.,81.,abs(degrees(geo.y))));
    float dry=(1.-smoothstep(.14,.48,env.y))*(1.-smoothstep(1300.,2900.,altitude));
    // Vary soils on a different scale from the repeating local relief.
    // Slopes and snow stay tied to the actual valley cross-section.
@@ -1078,7 +1105,12 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.uniform1i(gl.getUniformLocation(prog,key),unit)
   return {prog,loc}
  }
- const earth=program('earth'),stars=program('sky'),hull=program('hull'),life=program('life')
+ const earth=program('earth'),stars=program('sky'),hull=program('hull'),life=program('life'),warden=program('titan')
+ const guardians=gl.createVertexArray(),guardianBuffer=gl.createBuffer()
+ gl.bindVertexArray(guardians);gl.bindBuffer(gl.ARRAY_BUFFER,guardianBuffer)
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0)
+ gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
+ gl.bindVertexArray(null)
  const grid=globeGrid()
  function geometry(data,attrs,index){
   let vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -1281,6 +1313,21 @@ async function buildRenderer(gl,fixedResolution=false){
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,starAtlas)
   // Sky fragments behind terrain are rejected before sampling the stars.
   gl.depthFunc(gl.LEQUAL);set(stars);if(typeof costScope!=='undefined'&&costScope.on)costScope.space(gl,'Sky / clouds',()=>gl.drawArrays(gl.TRIANGLES,0,3));else gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)
+  const rig=typeof alpine!=='undefined'&&alpine.flightGiants?.(p,width,height)
+  if(rig){
+   set(warden)
+   gl.bindVertexArray(guardians);gl.bindBuffer(gl.ARRAY_BUFFER,guardianBuffer)
+   gl.bufferData(gl.ARRAY_BUFFER,rig,gl.DYNAMIC_DRAW)
+   const vertices=rig.byteLength/16
+   if(p.h>8100){
+    // Resolve self-occlusion first to avoid seeing through the shell.
+    gl.colorMask(false,false,false,false);gl.drawArrays(gl.TRIANGLES,0,vertices)
+    gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL)
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+   }
+   gl.drawArrays(gl.TRIANGLES,0,vertices)
+   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS)
+  }
   const animals=p.body===0?null:habitat.draw(p,width,height)
   if(animals){
    gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)

@@ -3,7 +3,7 @@
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={labPage:'Dev lab',castlesPage:'Castles',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
+ const pages={waterPage:'Earthworks',labPage:'Dev lab',castlesPage:'Castles',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
  let selected=0,level=3,category='All',cards=[]
  function page(id){
   for(const el of all('.menuPage'))el.hidden=el.id!==id
@@ -129,6 +129,7 @@ const playMenu=(()=>{
   $('dropMode').hidden=s.walk||s.trip||!solid(s.body)||s.auto||s.launch||s.homing||s.h<=20000||!(s.free||s.coast)
   $('dropMode').firstChild.nodeValue=s.coast?'Deorbit':s.fallFast?'Real time':'Fast fall'
   $('padTravel').hidden=!here
+  if(typeof waterLab!=='undefined'){$('waterMenu').hidden=!here;waterLab.display()}
   $('menuLand').textContent=$('autoText').textContent
   $('menuExit').textContent=$('exit').firstChild.nodeValue.trim()
   $('menuSound').textContent=audio?'Sound on':'Sound off'

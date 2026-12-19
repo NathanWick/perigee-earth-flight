@@ -181,6 +181,17 @@ struct Sole {
  }
  ~Sole(){axisX=x;axisY=y;axisZ=z;}
 };
+float inspect[limit];
+API(inspectData) float* inspectData(){return inspect;}
+// Pitch only the face. The crown socket remains on the climbing frame.
+struct Nod{
+ V x=axisX,z=axisZ;
+ Nod(int i,float t){
+  float a=inspect[i]*(.87f+.052f*sin1(t*3));
+  axisX=x*cos1(a)-z*sin1(a);axisZ=z*cos1(a)+x*sin1(a);
+ }
+ ~Nod(){axisX=x;axisZ=z;}
+};
 #include "beacon.h"
 void colossus(float *q,int id){
  bool rock=q[5]==0;
@@ -189,9 +200,9 @@ void colossus(float *q,int id){
  k=q[3];float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
  low=d>1180*k||params[144]==2;
  farRig=d>3500*k&&!params[254];
- if(d>7550||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
+ if(d>12000||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
  space({x,y,z-sink*k},q[4],k,d);
- fade=mn(.96f,fog(d)*.40f)+.65f*sm(4900,7550,d);fade=sat(fade);
+ fade=mn(.96f,fog(d)*.29f)+.77f*sm(8300,12000,d);fade=sat(fade);
  float pulse=.5f+.5f*sin1(t*2.5f),bob=q[10],lean=q[11];
  V primary=mix(rock?slate:teal,rgb(0xe0a171),hit*.46f),dark=rock?basalt:deep;
  V glow=rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
@@ -203,7 +214,7 @@ void colossus(float *q,int id){
  }else{
  for(int i=-1;i<=1;i+=2){
   float *f=feet[id]+(i<0?0:2);float stride=f[0]/113,foot=q[i<0?14:15];
-  V knee=pos(81+i*29+stride*63,i*126,206+foot*.48f),ankle=pos(f[0],f[1],101+foot);
+  V knee=pos(81+inspect[id]*55+i*29+stride*63,i*126,206+foot*.48f),ankle=pos(f[0],f[1],101+foot);
   beam(pos(-25,93*i,421),knee,128,96,primary,9);
   beam(knee,ankle,100,74,dark,8);stone(knee,111,102,134,primary,8);
   Sole pad(id,i,foot);pad.contact(false,dark);
@@ -251,6 +262,7 @@ void colossus(float *q,int id){
  V neck=pos(lean,0,775+bob),head=pos(lean+(rock?23:79),0,853+bob);
  beam(chest,head,rock?154:139,94,dark,9);
  stone(neck,137,144,143,primary,8);stone(head,124,112,117,dark,9);
+ { Nod tilt(id,t);
  V jaw=head+axisX*(rock?72:154)-axisZ*(47+8*pulse);
  stone(jaw,rock?55:107,86,43,primary,7);
  stone(head+axisX*(rock?80:140),rock?55:116,87,56,primary,8);
@@ -269,6 +281,7 @@ void colossus(float *q,int id){
    V tooth=jaw+axisY*(a*71)+axisZ*34+axisX*(j*19-58);
    beam(tooth,tooth-axisZ*25,8,0,sand);
   }
+ }
  }
  crown(head+axisZ*164,id,death<0);
  }

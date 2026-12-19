@@ -29,21 +29,25 @@ const fieldcraft=(()=>{
   try{saved=JSON.parse(localStorage.getItem(cutKey))}catch{}
   if(!Array.isArray(saved))return
   for(const row of saved){
-   if(!Array.isArray(row)||row.length<6||row.length>33||row.length%3||!row.every(Number.isFinite))continue
+   if(!Array.isArray(row)||row.length<6||row.length%3||!row.every(Number.isFinite))continue
    const [x,y]=row,k=point(x,y)
    cuts.set(k,row)
+   let depth=0
    for(let i=3;i<row.length;i+=3){
-    m.setCut(x,y,row[i]);m.notch(x,y,row[i+1],row[i+2])
+    m.setCut(x,y,row[i]);depth=m.notch(x,y,row[i+1],row[i+2])
    }
-   scars.set(k,row.length/3-1)
+   scars.set(k,depth)
   }
  }
- function recordCut(t,height,dir){
+ function recordCut(t,height,dir,strength){
   const row=cuts.get(t.key)||[t.x,t.y,m.logBark(t.x,t.y,t.h,t.lo,t.hi)]
-  row.push(height,dir,1/t.need)
+  m.setCut(t.x,t.y,height)
+  const depth=m.notch(t.x,t.y,dir,strength)
+  if(depth<0)return depth
+  row.push(height,dir,strength)
   cuts.set(t.key,row)
-  m.setCut(t.x,t.y,height);m.notch(t.x,t.y,dir,1/t.need)
   saveCuts()
+  return depth
  }
  const eligible=()=>s.walk&&s.body===0&&!s.trip&&!forge.enabled
  const fireIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-1 6-6 8-6 12a6 6 0 0 0 12 0c0-3-1-5-3-7l-.3 4c-2-1-1-6-2.7-9Z"/><path d="M4 22l16-3M4 19l16 3"/></svg>'
@@ -58,7 +62,7 @@ const fieldcraft=(()=>{
  $('hud').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Walk within 1.2 m of each split log. Chop a stump twice. Each swing drops one more log. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2>Backpack</h2><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold X or click repeatedly. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Press / with the axe for lighter carving strokes. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Crafted wood uses G instead.</p><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  const recipes=[['torches','2 placeable torches',1],['axe','Carved axe',3],['pick','Wooden pickaxe',3],['spade','Wooden shovel',2],['sword','Hardwood sword',3]]
  const farm=new Set(),oreTaken=new Set(),craft=document.createElement('section')
@@ -86,6 +90,7 @@ const fieldcraft=(()=>{
  function useCraft(i,mode='Till'){
   if(!eligible()||panel)return
   if(i===8){build();return}
+  if(i===6&&(mode==='Dam'||mode==='Raise'))return forge.buildEarth(mode==='Dam')
   if(i===6&&mode!=='Till')return forge.scoop(mode==='Refill',goods.spade,mode==='Steps')
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   const reach=Math.max(1.05,Math.min(2.6,1.57/Math.tan(Math.max(.2,s.tilt||0))))
@@ -191,19 +196,21 @@ const fieldcraft=(()=>{
  }
  const fallTime=h=>m?.fallSeconds?.(h)??1.46
  let falling
- const motions=new Map(),sharedHits=new Map()
+ const motions=new Map(),sharedHits=new Set()
  function attach(mesh,config){m=mesh;c=config;loot=new Float32Array(m.memory.buffer,m.lootBuffer(),128*9);falling=new Float32Array(m.memory.buffer,m.timberData(),12*13)}
- // All players count hits in server order. The finishing strike is also
+ // All players remove wood in server order. The finishing strike is also
  // the unique key of the durable stump, even if two axes land together.
  if(typeof liveWorld!=='undefined')liveWorld.on(1,(a,event)=>{
   if(!a){motions.clear();sharedHits.clear();scars.clear();m?.clearNotches();return}
   const [,x,y,h,lo,hi,dir,best,u,v,z,contact=1.08]=a,k=point(x,y)
-  const need=3+Math.floor(h/5),hits=1+(sharedHits.get(k)||0)
-  if(hits>need)return
-  sharedHits.set(k,hits);scars.set(k,hits)
-  const cut=hits===need,n=cut?Math.max(3,Math.floor(h/3)):0
+  if(sharedHits.has(k))return
+  const need=m.cutResistance(x,y,h)
+  m.setCut(x,y,contact)
+  const depth=m.notch(x,y,dir,a[12]?-.055:1/need),hits=depth*need
+  scars.set(k,depth)
+  const cut=depth>=.9999,n=cut?Math.max(3,Math.floor(h/3)):0
   if(cut&&!forge.campEdit(x,y,contact*100,50,event.id))return
-  m.setCut(x,y,contact);m.notch(x,y,dir,1/need)
+  if(cut)sharedHits.add(k)
   if(event.age>(cut?fallTime(h)+1.94:.62))return
   if(audio&&Math.hypot(...alpine.local(s).map((v,i)=>v-a[i+1]))<32)trailSound(cut?'crack':'chop')
   const angle=cut?best:dir,mode=cut?2:1
@@ -250,12 +257,16 @@ const fieldcraft=(()=>{
  function scan(x,y){
   tree=null
   if(!eligible()||action?.mode===2)return
-  if(!m.findTree(x,y,s.yaw,c[21],+festive)){
-   if(m.findStump(x,y,s.yaw,c[21]))tree={x:c[162],y:c[163],key:point(c[162],c[163]),stump:true,h:1,need:2,hits:c[164],f:c[167],d:c[168]}
+  const trunk=m.findTree(x,y,s.yaw,c[21],+festive)
+  if((!trunk||c[167]<.55||c[168]>3.2)&&m.findStump(x,y,s.yaw,c[21])){
+   tree={x:c[162],y:c[163],key:point(c[162],c[163]),stump:true,h:1,need:c[165],hits:c[164],f:c[167],d:c[168]}
    return
   }
+  if(!trunk)return
   const key=point(c[162],c[163])
-  tree={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166],f:c[167],d:c[168],need:3+Math.floor(c[164]/5)-(goods.axe&&!joined?1:0),hits:scars.get(key)||0}
+  const need=m.cutResistance(c[162],c[163],c[164])-(goods.axe&&!scope()?1:0)
+  const depth=scars.get(key)||0
+  tree={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166],f:c[167],d:c[168],need,depth,hits:Math.round(depth*need)}
  }
  function chop(){
   if(!m||!eligible()||panel||paused)return false
@@ -272,7 +283,7 @@ const fieldcraft=(()=>{
   }
   if(tree.f<.55){notify('Turn '+turnHint()+' toward the trunk');return false}
   if(tree.d>3.2){notify('Step closer to the trunk');return false}
-  swing={key:tree.key,start:s.time,struck:false,tree:{...tree}}
+  swing={key:tree.key,start:s.time,struck:false,tree:{...tree,carve:typeof trail!=='undefined'&&trail.carving}}
   if(audio)trailSound('swing')
   return true
  }
@@ -286,11 +297,11 @@ const fieldcraft=(()=>{
   if(target.stump){
    heldAxe=false
    if(m.findStump(x,y,s.yaw,c[21])&&point(c[162],c[163])===target.key){
-    const done=!!c[164]
+    const done=!!c[164]||c[165]===1
     if(!forge.campEdit(target.x,target.y,1,done?53:57))return
     if(audio)trailSound(done?'crack':'chop')
     if(done)tree=null
-    notify(done?'Stump cleared · Second log':'First log cut · One swing left')
+    notify(done?(target.need===1?'Low stump cleared · One log':'Stump cleared · Second log'):'First log cut · One swing left')
    }
    return
   }
@@ -300,10 +311,12 @@ const fieldcraft=(()=>{
   const contact=m.axeContact(x,y,c[21]+1.72+(s.jump||0),s.yaw,s.tilt||0,target.x,target.y,target.h)
   if(contact<=0){heldAxe=false;notify('Swing missed · Face the trunk and adjust height');return}
   tree=target;impact=s.time
-  const n=++tree.hits,fall=n>=tree.need
-  const online=typeof room!=='undefined'&&room
+  const online=scope(),dir=c[124]
+  const depth=online?0:recordCut(tree,contact,dir,tree.carve?-.055:1/tree.need)
+  if(depth<0){heldAxe=false;return notify('No room for new marks')}
+  const fall=depth>=.9999
+  if(!online){tree.depth=depth;tree.hits=Math.round(depth*tree.need)}
   if(audio&&!online)trailSound(fall?'crack':'chop',1-.02*tree.hits)
-  const dir=c[124]
   if(fall||online){
    // Prefer a clear strip away from the pilot and nearby walls.
    let best=dir,reach=-1
@@ -317,19 +330,16 @@ const fieldcraft=(()=>{
     if(r>reach){reach=r;best=a}
    }
    if(online){
-    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact])
-    if(fall){heldAxe=false;lockKey=null}
+    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(tree.carve?[1]:[])])
     return
    }
    heldAxe=false;lockKey=null
    if(!forge.campEdit(tree.x,tree.y,contact*100,50))return
-   recordCut(tree,contact,dir)
    action={...tree,start:s.time,mode:2,angle:best,n:Math.max(3,Math.floor(tree.h/3))}
    split(action)
    tree=null
   }else{
-   recordCut(tree,contact,dir)
-   scars.set(tree.key,n)
+   scars.set(tree.key,depth)
    action={...tree,start:s.time,mode:1,angle:dir,n:0}
   }
  }
@@ -427,12 +437,12 @@ const fieldcraft=(()=>{
   const hitText=clock&&s.time-impact<.32&&s.time>=impact
   hit.dataset.state=hitText?'impact':ready?'ready':'aim'
   const hint=action?.mode===2?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Walk up to each log'):tree?
-   (tree.stump?'Chop stump':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+tree.hits+'/'+tree.need:nearDrop||''
+   (tree.stump?'Chop stump':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+(tree.stump?tree.hits+'/'+tree.need:'Last cut '+Math.round(tree.depth*100)+'%'):nearDrop||''
   if(!hint)hit.hidden=true
   if(lastHint!==hint){
    lastHint=hint
    $('chopText').textContent=hint
-   $('chopBar').style.width=(tree?tree.hits/tree.need*100:100)+'%'
+   $('chopBar').style.width=(tree?(tree.depth??tree.hits/tree.need)*100:100)+'%'
   }
  }
  function frame(p,x,y){
