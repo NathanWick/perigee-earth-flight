@@ -305,8 +305,17 @@ const trail=(()=>{
   const i=Math.round(x),j=Math.round(y)
   const status=m.riverStatus?.(i,j)
   if(!status)return shovelHint()
-  const level='  ·  +'+m.riverGauge(i,j).toFixed(2)+' m'
-  shovelHint(['','River open · Check for gaps','Dam holding'+level,'Filling to spill'+level,'Spilling over'+level,'Flow diverted'][status])
+  if(status===1)return shovelHint('River open · Check for gaps')
+  if(status===5)return shovelHint('Flow diverted')
+  const rise=m.riverGauge(i,j),sill=m.lakeCrest?.(i,j)||0,front=m.riverExtent?.(i,j)||0
+  const path=front>=1000?(front/1000).toFixed(1)+' km':Math.floor(front)+' m'
+  const room=Math.max(0,sill-rise)
+  const dx=(m.riverLip?.(i,j,0)??i)-i,dy=(m.riverLip?.(i,j,1)??j)-j
+  const metres=Math.round(Math.hypot(dx,dy))
+  const bearing=['N','NE','E','SE','S','SW','W','NW'][Math.round(Math.atan2(dx,dy)*4/Math.PI)&7]
+  const low=metres<2?'here':metres+' m '+bearing
+  const label=status===4?'Spilling · Raise wall '+low:status===3?'Filling · '+room.toFixed(2)+' m to spill · '+low:'Dam holding'
+  shovelHint(label+'\nLake +'+rise.toFixed(2)+' m'+(front>2?'  ·  Downstream ↓ '+path:''))
  }
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))

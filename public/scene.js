@@ -22,7 +22,7 @@ const shaders = {
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
  uniform highp sampler2D islandChart,valleys,channels;
-${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform highp sampler2DArray district; float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
+${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
@@ -809,7 +809,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float water=textureLod(channels,riverUV,log2(max(1.,mapScale*R/8.))).r;
    // Keep subpixel channels discernible at reduced dynamic resolution.
    // Remap partial coverage only. Zero remains zero on both banks.
-   water=mix(water,sqrt(water),smoothstep(14.,64.,mapScale*R));
+   water=mix(water,sqrt(water),smoothstep(14.,64.,mapScale*R))*reserveSupply(chartOrigin.xy+chartDelta);
    canyon=mix(canyon,vec3(.055,.59,.67),matchLand*water);
   }
   vec2 districtPos=chartOrigin.xy+chartDelta;

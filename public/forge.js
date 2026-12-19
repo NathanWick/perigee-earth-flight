@@ -133,7 +133,7 @@ const forge=(()=>{
   return {x,y,z,op:32,value:cm}
  }
  function buildEarth(dam){
-  if(!m||enabled||!s.walk||s.body!==0||s.trip||s.wings||s.climb)return notify('Stand or wade on Earth')
+  if(!m||enabled||!s.walk||s.body!==0||s.trip||s.climb)return notify('Build on Earth')
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   if(m.ceiling(u,v,feet)<9999&&!s.swim)return notify('Build on the surface')
@@ -146,7 +146,7 @@ const forge=(()=>{
   const op=[uuid(),x,y,dam?h:0,dam?36:20]
   if(!m.edit(...op.slice(1)))return notify('No room · Aim at open ground')
   rendered.push(op);submit(op)
-  if(!s.swim&&s.feet!=null&&Math.hypot(x-u,y-v)<2.3)settle(s)
+  if(!s.swim&&!s.wings&&s.feet!=null&&Math.hypot(x-u,y-v)<2.3)settle(s)
   burst([op[0],x-.5,y-.5,m.elevation(x,y)-.5,32])
   const d=m.waterDepth(x,y)
   notify(!memoryOK?'Storage full · Session only':dam?'Stone dam · '+['North','East','South','West'][h]+' · Repeat to stack':d>.02?'Earth raised · '+d.toFixed(1)+' m below water':'Earth raised · Repeat to build higher')

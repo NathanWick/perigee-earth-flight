@@ -21,7 +21,7 @@ API(logBark) int logBark(float x,float y,float ht,int lo,int hi){
  return treeBark(ht<4?-1:treeKind(x,y,ht,id,terrainZ(x,y)));
 }
 void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
- float k=ht*sm(2240,1470,d)*sm(1780,710,h);
+ float k=ht*sm(2240,1360,d/rangeScale)*sm(1780,710,h/rangeScale);
  if(k<.06f)return;
  space({x,y,z},id%23,k,d);
  V bark=rgb(treeBark(kind)),leaf=mix(rgb(0x1e6937),rgb(0x91bb39),rand1(id+9));
@@ -52,7 +52,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
  V top=pos(lean,0,palm?.93f:.68f);
  // One crown in world space. Branches withdraw into this volume before
  // culling. Stagger by tree so a stand never changes detail as a unit.
- float lod=mx(d,h*.59f)*(.88f+rand1(id+57)*.24f);
+ float lod=mx(d,h*.59f)/rangeScale*(.88f+rand1(id+57)*.24f);
  float branch=sm(quick?143:224,quick?62:99,lod);
  float close=sm(265,95,lod);
  if(close<1&&!stump){

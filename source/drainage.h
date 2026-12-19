@@ -12,8 +12,10 @@ U epoch=1;
 void schedule();void update();
 int moving[N*64],movingCount;
 float remainder;
-namespace river {extern int halo;void init(int);}
+namespace river {namespace lake{void clear();} extern int halo;void init(int);}
+namespace reach{void reset();}
 void reset(){
+ reach::reset();river::lake::clear();
  river::halo=0;
  if(tiles)memset(table,0,sizeof table);
  tiles=movingCount=0;pending=false;remainder=0;++epoch;
@@ -95,6 +97,7 @@ void refresh(int id){
  }
 }
 #include "backwater.h"
+#include "catchment.h"
 void solve(int first){
  int size=1;queue[0]=first;tile[first].seen=true;bool supplied=false;
  for(int q=0;q<size;q++){
@@ -162,6 +165,7 @@ void update(){
  busy=true;pending=false;
  for(int i=0;i<tiles;i++)tile[i].seen=false;
  for(int i=0;i<tiles;i++)if(tile[i].dirty&&!tile[i].seen)solve(i);
+ river::lake::rebuild();reach::sync();
  schedule();busy=false;
 }
 // Keep the priority flood as the equilibrium solution. A newly opened
@@ -205,6 +209,7 @@ API(snapshotFlow) int snapshotFlow(){
   }
   if(wet){p.x=tile[t].x;p.y=tile[t].y;count++;}
  }
+ reach::keep=count>0&&reach::count>0;
  return count;
 }
 API(restoreFlow) void restoreFlow(int count){
@@ -229,12 +234,13 @@ API(restoreFlow) void restoreFlow(int count){
   }
   tile[t].stamp=epoch+1;
  }
- schedule();stored=false;++epoch;
+ river::lake::rebuild();reach::sync();schedule();stored=false;++epoch;
 }
 #include "flood.h"
 API(flowStep) int flowStep(float seconds){
  if(!live)return 0;
  update();
+ reach::step(mn(.35f,mx(0,seconds)));
  flood::advance(seconds);
  if(!movingCount){remainder=0;return 0;}
  remainder+=mn(.35f,mx(0,seconds));
@@ -242,11 +248,21 @@ API(flowStep) int flowStep(float seconds){
  if(remainder<dt)return movingCount;
  bool changed=false;
  while(remainder>=dt&&movingCount){
-  remainder-=dt;
+  remainder-=dt;river::lake::tick(dt);
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];
    float goal=mx(n.head,n.bed),depth=n.level-n.bed;
    n.next=n.level;
+   auto &r=river::state[i];
+   if(r.pool){
+    auto &p=river::lake::pool[r.pool-1];
+    float stage=p.level>=r.threshold?p.level:n.bed;
+    if(r.side==river::Inlet)stage=mx(n.z,stage);
+    // Fill newly connected coves from the sill instead of teleporting
+    // their entire water column in a single frame.
+    n.next=n.level+mx(-.65f*dt,mn(1.8f*dt,mx(n.bed,stage)-n.level));
+    continue;
+   }
    if(n.depth>.001f){
     auto &r=river::state[i];
     if(r.refill>0){r.refill-=dt;goal=r.pond;}
@@ -300,6 +316,8 @@ U stamp(float x,float y){
  int a=get(int(fl(x))>>3,int(fl(y))>>3);
  U mark=a<0?0:tile[a].stamp;
  if(flood::id(fl(x),fl(y))>=0)mark=mark>flood::generation?mark:flood::generation;
+ if(a<0&&river::lake::surface(x,y)>dry)mark^=epoch;
+ if(reach::near(x,y))mark^=reach::version*2654435761u;
  return mark;
 }
 
@@ -334,8 +352,8 @@ Sample point(int x,int y){
   return {d,d>.001f?n.level-n.z-sculpt::offset(x,y):0};
  return {d,d-n.depth};
 }
-Sample baseline(float x,float y){
- if(!tiles||busy)return {-1,0};
+Sample localSample(float x,float y){
+ if(!tiles)return {-1,0};
  int i=fl(x),j=fl(y);
  if(index(i,j)<0)return {-1,0};
  update();Sample a=point(i,j);
@@ -345,6 +363,39 @@ Sample baseline(float x,float y){
  float u=x-i,v=y-j;
  return {mix(mix(a.depth,b.depth,u),mix(c.depth,d.depth,u),v),
          mix(mix(a.lift,b.lift,u),mix(c.lift,d.lift,u),v)};
+}
+Sample baseline(float x,float y){
+ if(busy)return {-1,0};
+ if(pending)update();
+ auto a=localSample(x,y);
+ if(a.depth<0&&river::lake::used){
+  float pool=river::lake::surface(x,y);
+  if(pool>dry){
+   float z=terrainZ(x,y);
+   if(pool>z){
+    float d=basinDepth(x,y,shoreDistance(x,y),false);
+    return {d+pool-z,pool-z};
+   }
+  }
+ }
+ if(!reach::near(x,y))return a;
+ float blend=0,edge=0;
+ float loss=reach::at(x,y,blend,edge);
+ if(loss<=0||blend<=0||land(x,y)<.12f)return a;
+ int i=index(fl(x),fl(y));
+ if(i>=0){
+  auto &n=cells[i];
+  if(n.bed>n.z-n.depth+.01f||n.head>n.z+.01f)return a;
+ }
+ // Remove water from the surface down. Higher banks emerge first.
+ // Fade out the local spill detail before its solver boundary.
+ float depth=basinDepth(x,y,edge,false);
+ float drop=mn(depth,loss*4.25f);
+ if(a.depth>=0){
+  float extra=mx(0,drop+a.lift)*blend;
+  return {mx(0,a.depth-extra),a.lift-extra};
+ }
+ return {depth-drop*blend,-drop*blend};
 }
 Sample sample(float x,float y){
  auto a=baseline(x,y);
@@ -364,9 +415,24 @@ Sample sample(float x,float y){
 // Walk on exposed sediment instead of hovering at the old waterline.
 // Do not change the geologic reference used by the terrain editor.
 float floorShift(float x,float y){
- if(!tiles||busy)return 0;
+ if((!tiles&&!reach::count)||busy)return 0;
  auto a=baseline(x,y);
  return a.depth<0?0:mn(0,a.lift);
+}
+// The canvas map queries only modified water. Untouched land does not
+// require a terrain evaluation and keeps its original coverage.
+API(impounded) int impounded(float x,float y){
+ if(!tiles)return 0;
+ if(pending)update();
+ int i=index(fl(x),fl(y));
+ if(i>=0){
+  auto &n=cells[i];
+  if(n.level>n.bed+.01f)return 1;
+  if(n.depth>.001f)return -1;
+  return 0;
+ }
+ float top=river::lake::surface(x,y);
+ return top>dry&&top>terrainZ(x,y)?1:0;
 }
 API(flowTiles) int flowTiles(){return tiles;}
 API(flowSpill) float flowSpill(int x,int y){update();int a=index(x,y);return a<0?dry:cells[a].spill;}

@@ -315,7 +315,7 @@ const alpine=(()=>{
    uniform vec4 hearth[4];
    uniform int fireCount;
    uniform highp sampler2D grass,rock,shadow,cuts,channels;
-   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
+   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
    out vec4 outColor;
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
@@ -407,7 +407,7 @@ const alpine=(()=>{
      vec2 chart=(world.xy+vec2(6148.))/vec2(16384.,12288.);
      if(dist>300.&&all(greaterThan(chart,vec2(.0)))&&all(lessThan(chart,vec2(1.)))){
       float water=textureLod(channels,chart,log2(max(1.,width/8.))).r;
-      water=mix(water,sqrt(water),smoothstep(14.,64.,width));
+      water=mix(water,sqrt(water),smoothstep(14.,64.,width))*reserveSupply(world.xy);
       col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water*smoothstep(300.,1100.,dist));
      }
      }
@@ -959,6 +959,7 @@ const alpine=(()=>{
   earthBoot.state.adaptive=adapt
   previous=p
   config[144]=earthBoot.state.level
+  m.renderRange?.(earthBoot.state.range||1)
   m.distanceHaze?.(+(p.aerial!==false))
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]

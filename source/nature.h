@@ -264,7 +264,7 @@ void colony(int t,Site p,bool primary){
   if(d>(bonds::extended?150:91)||!visible({x,y,elevation(x,y)+flight+.6f*size},size*2.35f+1))continue;
   resting=sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
-  crowdLOD=d>33||count>540000?2:d>17?1:0;
+  crowdLOD=d>33*rangeScale||count>540000?2:d>17*rangeScale?1:0;
   // Do not scale an unbounded phase by a fluctuating rest weight.
   size*=bonds::extended?sm(150,124,d):sm(91,63,d);
   int skinStart=count;

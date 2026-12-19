@@ -55,7 +55,7 @@ float valleyPath(int code,float t){
  else{a=b;b=c;c=0;f-=3;}
  return b+.5f*((a-b)*sq(.5f-f)+(c-b)*sq(.5f+f));
 }
-struct Layer{float water=9999,road=9999,level=0,span=0;};
+struct Layer{float water=9999,road=9999,level=0,span=0,t=0;int reach=-1;};
 Layer at(float x,float y){
  Layer l;float axis=99999;
  if(!ready||ab(x)<500&&ab(y)<350)return l;
@@ -86,6 +86,7 @@ Layer at(float x,float y){
     // the closest centreline, so a wide trunk cannot lift a tributary.
     if(l.water>0?d-r<l.water:(d<=r&&d<axis)){
      auto h=profiles+2*refs[j];
+     l.reach=refs[j];l.t=t;
      axis=d;// Negative codes reserve one-third metre precision for high headwaters.
      auto metres=[](int k){return k<0?-k/3.f:k*.0625f;};
      l.level=mix(metres(h[0]),metres(h[1]),t);

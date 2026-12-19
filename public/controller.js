@@ -1,8 +1,31 @@
 // Browser standard gamepad layout. Keep per-pad edges independent of keyboard state.
 const pad=(()=>{
  let index=-1,prev=[],active=false,held='',repeatAt=0,ui='',lastHint='',nextPaint=0,trigger=0,ready=true
- let gait=0,lastClick=-Infinity
- function walkReset(){gait=0;lastClick=-Infinity}
+ let running=false,pushed=false,lastPush=-Infinity,lastClick=-Infinity,stillSince=-1,ux=0,uy=0
+ function walkReset(){running=pushed=false;lastPush=lastClick=-Infinity;stillSince=-1}
+ // Require a return through neutral and two deliberate pushes in a similar
+ // direction. A quick turn through centre should preserve the current pace.
+ function gait(now,x,y,click){
+  const strength=Math.hypot(x,y)
+  if(strength<.18){
+   pushed=false
+   if(stillSince<0)stillSince=now
+   if(now-stillSince>160)running=false
+  }else{
+   if(stillSince>=0&&now-stillSince>160)running=false
+   stillSince=-1
+  }
+  if(strength>=.64&&!pushed){
+   pushed=true
+   if(now-lastPush<=380&&x*ux+y*uy>.72*strength)running=true
+   ux=x/strength;uy=y/strength;lastPush=now
+  }
+  // Also accept a double stick click for players who keep it deflected.
+  if(click&&strength>=.18){
+   if(now-lastClick<=340)running=true
+   lastClick=now
+  }
+ }
  let connected=false,ps=false,suggest=0
  const hints=[['exit','Y'],['bondButton','←'],['travelButton','↑'],['terraform','↓'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB'],['applyEdit','RT'],['dig','LT'],['undoEdit','X'],['closeEdit','B']]
  const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Create'}
@@ -64,6 +87,7 @@ const pad=(()=>{
    if(!pressed.some(Boolean)&&!x&&!y&&!look&&!pitch)return
    mode(true)
   }
+  if(paused||panel||pressed[9])walkReset()
   if(pressed[9]&&paused&&$('ranger')?.open){$('later').click();return}
   if(pressed[9]){
    if(panel)openPanel('')
@@ -75,12 +99,7 @@ const pad=(()=>{
    trigger=0;return
   }
   ui='';held=''
-  if(s.walk&&!s.wings&&!s.swim&&!s.trip&&pressed[10]){
-   const twice=now-lastClick<=350
-   gait=twice?2:gait?0:1
-   lastClick=twice?-Infinity:now
-   if(typeof notify==='function')notify(['Walk','Run · Tap L3 again for sprint','Sprint · L3 to walk'][gait])
-  }
+  if(s.walk&&!s.wings&&!s.swim&&!s.trip)gait(now,x,y,pressed[10])
   if(pressed[8]){openPanel('atlas');return}
   // Chromium may expose a separate DualSense touchpad button.
   if(ps&&pressed[17]&&s.walk&&s.body===0&&!forge.enabled){openPanel('bonds');return}
@@ -167,17 +186,15 @@ const pad=(()=>{
    if((s.auto||s.launch||s.coast)&&(drive||lift||look||pitch))manual()
    if(s.landed&&drive)flightKey('KeyW')
   }
-  // Ship and personal-flight controls stay momentary. A latched gait
-  // changes the speed limit only, never the stick direction or magnitude.
-  const run=s.walk&&(s.wings||s.swim)?+btn[10]:gait
-  return {x,y,look,pitch,lift,boost:!s.walk?(btn[10]||btn[5]):run>0,quick:gait===2}
+  const run=s.wings||s.swim?btn[10]:running
+  return {x,y,look,pitch,lift,boost:!s.walk?(btn[10]||btn[5]):run,quick:running&&btn[10]}
  }
  function navigate(now,pressed,btn,x,y,scroll){
   const quest=paused&&$('ranger')?.open
   const dialog=quest?$('ranger'):paused?$('menu'):$('drawer')
   const which=quest?'ranger':paused?'pause':panel
   if(pressed[1]){quest?$('later').click():paused?menu(false):openPanel('');ui='';return}
-  const choices=Array.from(dialog.querySelectorAll('button:not(:disabled), #petName')).filter(e=>e.getClientRects().length)
+  const choices=Array.from(dialog.querySelectorAll('button:not(:disabled), #petName, #renderDistance')).filter(e=>e.getClientRects().length)
   if(!choices.length)return
   let current=document.activeElement
   const focus=e=>{e.focus({preventScroll:true});e.scrollIntoView({block:'nearest',inline:'nearest'})}
@@ -191,6 +208,10 @@ const pad=(()=>{
   if(dir&&(held!==dir||now>=repeatAt)){
    repeatAt=now+(held===dir?142:365);held=dir
    const delta=dir==='left'||dir==='up'?-1:1
+   if(current.id==='renderDistance'&&(dir==='left'||dir==='right')){
+    current.value=Number(current.value)+10*delta
+    current.oninput();return
+   }
    if(current.id==='petName'&&(dir==='left'||dir==='right')){
     const names=['Holly','Comet','Pippin','Frost','Pepper','Noel','Maple','Juniper','Star','Willow']
     suggest=(suggest+names.length+delta)%names.length;current.value=names[suggest];return
@@ -224,7 +245,7 @@ const pad=(()=>{
  function display(){
   if(!active)return
   const desc=panel==='bonds'?'D-pad  Choose herd     A  Select     B  Back':panel?'D-pad  Navigate     A  Select     B  Back':forge.enabled?'LB / RB  Tool     Y  Group     RT / LT  Use     X  Undo     B  Done':
-   s.walk&&s.swim?'A  Rise    B  Dive    L3  Swim fast':s.walk&&s.wings?'A  Up    B  Down    L3  Boost    LB / RB  Item    A twice  Land':s.walk?'LB / RB  Item    A  Jump    L3  Run / ×2 Sprint    X  Inventory    Y  Ship    R3  Call':
+   s.walk&&s.swim?'A  Rise    B  Dive    L3  Swim fast':s.walk&&s.wings?'A  Up    B  Down    L3  Boost    LB / RB  Item    A twice  Land':s.walk?'LB / RB  Item    A  Jump    Stick ×2  Run    Hold L3  Sprint    X  Inventory    Y  Ship    R3  Call':
    s.trip?'Start  Menu':s.landed?'RT  Lift off     Y  Exit     ↑  Orbit     View  Atlas':
    s.course?'Right stick  Look around     R3  Release course':
    'RT / LT  Up / down     RB  Boost     X  Land     ←  Camera     Forward + R3  Lock course'

@@ -132,7 +132,7 @@ function run(q,dt,c){
  const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0
  // Metres per second. Double tap, then hold for the faster gait.
- const limit=drive?(c.padPower?4.32+3.78*c.padPower**1.4:c.quick?8.10:5.62):4.32
+ const limit=drive?(c.padPower?4.32+3.78*c.padPower**1.4:c.quick?12.8:6.5):4.32
  const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
  q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)

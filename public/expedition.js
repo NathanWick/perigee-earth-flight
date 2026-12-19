@@ -11,7 +11,7 @@ function surfaceMode(){
  keys={};drag=null;joyX=joyY=0
  if(!s.walk){
   exitShip(s);firstPerson=true
-  notify(pad.using?pad.legend('Left stick to move · LT to run'):'WASD move  ·  Shift run  ·  Double-tap and hold Shift to sprint')
+  notify(pad.using?pad.legend('Push left stick twice to run · Hold L3 to sprint'):'WASD move  ·  Shift run  ·  Double-tap and hold Shift to sprint')
  }else{
   const dist=surfaceDelta(s,s.ship.lat,s.ship.lon)[2]
   if(dist>17){

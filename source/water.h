@@ -105,7 +105,7 @@ void draw(){
   if(d2>clip){p.water=false;p.p.z=-1e6f;continue;}
   auto &a=cache[U(u+33554432)%D][U(v+33554432)%D];
   U &flowStamp=lastFlow[U(u+33554432)%D][U(v+33554432)%D];
-  U stamp=fine?runoff::stamp(x,y):0;
+  U stamp=fine||runoff::reach::count?runoff::stamp(x,y):0;
   if(a.stamp!=revision||a.i!=int(x)||a.j!=int(y)||flowStamp!=stamp){
    flowStamp=stamp;
    float soil=land(x,y),edge=bankMeter(x,y,soil);
@@ -117,11 +117,11 @@ void draw(){
    if(flow.depth>=0){
     int index=runoff::index(int(x),int(y));
     if(index>=0){
-     auto &node=runoff::cells[index];a.z=node.level+runoff::flood::water(x,y);
+     auto &node=runoff::cells[index];if(flow.lift>=-.001f)a.z=node.level+runoff::flood::water(x,y);
      if(node.depth<=.001f)a.wide=false;
     }
    }
-   if(modified(fl(x),fl(y))){
+   if(modified(fl(x),fl(y))&&flow.depth<=.001f){
     float top=runoff::flood::water(x,y);
     if(top>.001f)a.z=elevation(x,y)+top;
     else if(flow.depth<=.001f)a.edge=100;

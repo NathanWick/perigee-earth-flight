@@ -4,6 +4,19 @@ const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
  const pages={waterPage:'Earthworks',labPage:'Dev lab',castlesPage:'Castles',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Options'}
+ const distance=$('renderDistance')
+ if(distance&&typeof earthBoot!=='undefined'){
+  const saved=Number.parseInt((()=>{try{return localStorage.getItem('perigee.renderDistance')}catch{}})(),10)
+  distance.value=Number.isFinite(saved)?saved:earthBoot.state.mobile?100:110
+  const setRange=()=>{
+   const pct=Number(distance.value)
+   earthBoot.state.range=pct/100
+   $('distanceRead').textContent=pct+'% · '+(pct*.0224).toFixed(1)+' km trees'
+   distance.setAttribute('aria-valuetext',pct+' percent')
+  }
+  distance.oninput=()=>{setRange();try{localStorage.setItem('perigee.renderDistance',distance.value)}catch{}}
+  setRange()
+ }
  let selected=0,level=3,category='All',cards=[]
  function page(id){
   for(const el of all('.menuPage'))el.hidden=el.id!==id

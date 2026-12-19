@@ -332,6 +332,12 @@ void tri(V a,V b,V c,U x,U y,U z){
 void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;float cover;};
 int N=36,firstRing=0;
+float rangeScale=1;
+API(renderRange) float renderRange(float scale){
+ float value=mn(1.5f,mx(.7f,scale));
+ if(value!=rangeScale){rangeScale=value;++revision;stored=false;}
+ return 2240*value;
+}
 Grid grid[73][73];
 V lattice[11][73][73],corner[11];
 // Find the drawn surface directly under a root, including the moving part
@@ -572,7 +578,7 @@ Sample samples[11][76][76];
 Sample& fetch(int level,int i,int j,float step,bool paint){
  Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
  float x=i*step,y=j*step;
- U flow=runoff::tiles||runoff::flood::on?runoff::stamp(x,y):0;
+ U flow=runoff::tiles||runoff::reach::count||runoff::flood::on?runoff::stamp(x,y):0;
  if(v.rev!=revision||v.x!=i||v.y!=j||v.flow!=flow){
   v.flow=flow;
   v.x=i;v.y=j;v.rev=revision;v.z=baseTerrain(x,y)+sculpt::offset(x,y)+runoff::sample(x,y).lift;v.cover=1;v.until=-1;v.depth=level<5?waterDepth(x,y):0;
@@ -589,13 +595,15 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
 API(drawHeight) float drawHeight(float x,float y){return groundAt(x,y);}
 void terrain(){
  N=quick?18:params[144]==2?24:params[144]==1?36:30;
+ // Keep even ring boundaries aligned. 73 vertices across is the mesh limit.
+ N=int(mn(36,mx(18,2*fl(.5f+N*.5f*rangeScale))));
  // Retire subpixel rings as the camera climbs. Morph the last fine
  // vertices onto their parent before letting the parent fill the centre.
  firstRing=0;
- while(firstRing<5&&h>=float(170<<firstRing))firstRing++;
+ while(firstRing<5&&h>=rangeScale*float(170<<firstRing))firstRing++;
  float step=.5f*(1<<firstRing),px=0,py=0;
  for(int level=firstRing;level<11;level++,step*=2){
-  float limit=float(170<<level);
+  float limit=rangeScale*float(170<<level);
   float collapse=level==firstRing&&level<5?sm(limit*.71f,limit,h):0;
   float cx=fl(X/(step*2))*step*2,cy=fl(Y/(step*2))*step*2;
   float hole=(level>firstRing?N*step*.5f:0);
@@ -764,7 +772,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size){
 #include "canopy.h"
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false){
  float d2=sq(x-X)+sq(y-Y);
- if(d2>2240*2240)return;
+ if(d2>sq(2240*rangeScale))return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  if(!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
  if(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0))return;
@@ -776,10 +784,11 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(!stump)winter::ornaments(x,y,z,ht,id,d);
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
- float outer=sm(2240,1470,d)*sm(1780,710,h);
+ float lod=d/rangeScale,alt=h/rangeScale;
+ float outer=sm(2240,1360,lod)*sm(1780,710,alt);
  // Let the same silhouette take over before branchlets become subpixel.
  float from=quick?76:compact?142:225,to=quick?155:compact?260:423;
- float outerScale=outer*mx(sm(from,to,d),sm(80,360,h));
+ float outerScale=outer*mx(sm(from,to,lod),sm(80,360,alt));
  if(!stump&&outerScale>.001f){
   float w=ht*.181f*outerScale;
   V top={x,y,z+ht*.92f*outerScale},base={x,y,z-ht*.19f};
@@ -791,9 +800,9 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   face(top,base-east,base-north,two);face(top,base-north,base+east,one);
  }
  float end=quick?192:compact?300:585;
- if(d>=end||h>=570)return;
- float far=sm(end,quick?93:compact?168:290,d)*sm(570,195,h);
- float canopy=sm(quick?110:204,54,d),close=sm(quick?64:105,30,d);
+ if(lod>=end||alt>=570)return;
+ float far=sm(end,quick?93:compact?168:290,lod)*sm(570,195,alt);
+ float canopy=sm(quick?110:204,54,lod),close=sm(quick?64:105,30,lod);
  float trunk=ht*.017f*far*grove::girth(x,y,ht);
  fade=mix(fog(d),.25f,1-far);
  V bark=rgb(treeBark(0));
@@ -817,7 +826,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(stump)return;
  for(int tier=0;tier<7;tier++){
   float ratio=tier/7.f;
-  float growth=tier%2==1?canopy:tier==0||tier==4?sm(345,196,d):1;
+  float growth=tier%2==1?canopy:tier==0||tier==4?sm(345,196,lod):1;
   if(growth<.002f)continue;
   float bottom=(.19f+.678f*ratio+.027f*rand1(id+33+tier))*ht;
   float span=ht*(.199f-.158f*ratio)*(.91f+.22f*rand1(id+tier))*growth*far;
@@ -872,9 +881,12 @@ bool placeFir(int i,int j,Fir &tree){
 }
 // Retain a complete visibility diameter of forest cells across frames.
 struct Cell {int i,j;Fir tree;B state;U rev;float z;};
-Cell cells[256*256];
+// Fit the complete 3.36 km radius at 19 m spacing without aliasing
+// opposite edges of the moving cache.
+Cell cells[384*384];
+Cell &forestCell(int i,int j){return cells[(i+3840000)%384+384*((j+3840000)%384)];}
 bool firAt(int i,int j,Fir &p){
- Cell &entry=cells[(i&255)+((j&255)<<8)];
+ Cell &entry=forestCell(i,j);
  if(!entry.state||entry.i!=i||entry.j!=j){
   entry.i=i;entry.j=j;entry.rev=0;entry.state=placeFir(i,j,entry.tree)?2:1;
   if(entry.state==2&&district::ready){
@@ -922,14 +934,16 @@ void forestScene(){
  if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
  for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
  int cx=fl(X/19),cy=fl(Y/19);
- for(int j=cy-119;j<=cy+119;j++)for(int i=cx-119;i<=cx+119;i++){
+ float reach=2240*rangeScale+15;
+ int r=int(reach/19)+1;
+ for(int j=cy-r;j<=cy+r;j++)for(int i=cx-r;i<=cx+r;i++){
   float dx=i*19+9.5f-X,dy=j*19+9.5f-Y;
-  if(dx*dx+dy*dy>2255*2255)continue;
+  if(dx*dx+dy*dy>reach*reach)continue;
   float look=front.x*dx+front.y*dy;
   float margin=(ab(front.z)*aspect+ab(right.z))*(Z+540)+60;
   if(ab(right.x*dx+right.y*dy)>look*aspect+margin)continue;
   Fir p;if(firAt(i,j,p)){
-   auto &v=cells[(i&255)+((j&255)<<8)];
+   auto &v=forestCell(i,j);
    if(v.rev!=revision){v.rev=revision;v.z=terrainZ(p.x,p.y);}
    pine(p.x,p.y,p.h,seed(i,j),v.z);
   }
@@ -939,10 +953,13 @@ void flora(){
  LocalRig rig;
  if(winterCover(X,Y)>.985f)return;
  int cx=fl(X*2),cy=fl(Y*2);
- for(int j=cy-39;j<=cy+39;j++)for(int i=cx-39;i<=cx+39;i++){
+ float scale=root(rangeScale);
+ int r=int(39*scale)+1;
+ for(int j=cy-r;j<=cy+r;j++)for(int i=cx-r;i<=cx+r;i++){
   U id=seed(i,j);
   float x=(i+rand1(id+1))*.5f,y=(j+rand1(id+2))*.5f;
   float d2=sq(x-X)+sq(y-Y);
+  d2/=rangeScale;
   if(d2>366||tracks::hit(x,y)||modified(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
   if(sculpt::offset(x,y)<-.03f)continue;
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)continue;
@@ -1000,9 +1017,9 @@ void flora(){
  for(int j=ry-16;j<=ry+16;j++)for(int i=rx-16;i<=rx+16;i++){
   U id=seed(i,j);float x=(i+rand1(id))*9,y=(j+rand1(id+1))*9;
   float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
-  if(d>78||tracks::hit(x,y)||shoreDistance(x,y)<1||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
+  if(d>78*rangeScale||tracks::hit(x,y)||shoreDistance(x,y)<1||modified(fl(x),fl(y))||!visible({x,y,z},2)||x*x+y*y<510)continue;
   if(sculpt::offset(x,y)<-.06f||hollows::near(x,y)&&rockCover(x,y)<=0)continue;
-  float k=sm(.04f,.25f,land(x,y))*sm(36,14,h)*sm(78,46,d)*(.25f+1.3f*sq(rand1(id+3)));
+  float k=sm(.04f,.25f,land(x,y))*sm(36,14,h)*sm(78,46,d/rangeScale)*(.25f+1.3f*sq(rand1(id+3)));
   if(k<.005f)continue;
   space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
   if((id%7)<3&&z<325&&waterDepth(x,y)==0){
@@ -1712,7 +1729,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   if(direct){
   sky();nightSky();landStart=count;terrain();landEnd=count;
   masonry();blockEnd=count;rooms::draw();sanctuary::galleries();keeps::draw();
-  if(h<1780)forestScene();
+  if(h<1780*rangeScale)forestScene();
   if(h<36)flora();
   winter::square();
   drawShip();cast();

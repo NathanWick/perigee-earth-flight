@@ -29,7 +29,7 @@ const earthChart=(()=>{
   const [count,slots,n]=new Uint32Array(bytes,0,3)
   profiles=new Uint8Array(512*512*4)
   profiles.set(new Uint8Array(bytes,16+count*20+slots*12+n*4))
-  mesh=m;enabled=true
+  mesh=m;enabled=true;snapshot=null
   lines=new Int32Array(m.memory.buffer,m.lineIndex()+16,new Uint32Array(bytes)[0]*5)
   heights=null
   buildBins()
@@ -206,6 +206,29 @@ float mountains(vec2 p,float base){
   vec2 w=vec2(.5-f,.5+f);
   return q.y+.5*dot(q.xz-q.yy,w*w);
  }
+ // Flow changes use the spare alpha byte beside a link's bend data.
+ // Mip 2 has 128 moving profiles and five independent reserve streams.
+ float lossByte(int index){
+  vec4 b=texelFetch(district,ivec3((index>>2)&255,index>>10,1),2);
+  return b[index&3];
+ }
+ float reserveSupply(vec2 p){
+  if(chartHeight<0.)return 1.;
+  ivec2 zone=ivec2(floor(p/3600.+.5));
+  vec2 q=p-vec2(zone)*3600.;
+  int row=-1;
+  if(zone==ivec2(-1,0))row=32;
+  if(zone==ivec2(1,0)){
+   float bend=62.*sin(.007*q.y)+20.*sin(.016*q.y);
+   row=abs(q.x-.63*bend)-19.-6.*sin(.026*q.y)<=abs(q.x-96.+63.*sin(.008*q.y))-8.?33:34;
+  }
+  if(zone==ivec2(0,1))row=35;
+  if(zone==ivec2(-1,1))row=36;
+  if(row<0)return 1.;
+  float at=clamp((1800.-q.y)/8.,0.,450.);
+  int k=row*1024+int(at);
+  return 1.-mix(lossByte(k),lossByte(k+1),fract(at));
+ }
  vec3 drainage(vec2 position,float pixel,bool carve,vec2 dx,vec2 dy){
   vec3 channel=vec3(0.,9999.,0.);
   if(chartHeight<0.)return channel;
@@ -268,6 +291,12 @@ float mountains(vec2 p,float base){
     }else if(dist<=r)channel.y=min(channel.y,dist-r);
     continue;
    }
+   int lossCode=int(texelFetch(district,ivec3(k&511,k>>9,1),1).w*255.+.5);
+   if(lossCode!=0){
+    float deficit=lossCode<128?float(lossCode)/127.:lossByte((lossCode-128)*256+int(t0*255.+.5));
+    if(deficit>=.999)continue;
+    r*=1.-deficit;
+   }
    // Integrate the two banks across a pixel. Boost contrast only on
    // unresolved channels without moving either bank outwards.
    channel.y=min(channel.y,dist-r);
@@ -297,6 +326,20 @@ float mountains(vec2 p,float base){
   return mix(bank,height,height>bank?smoothstep(0.,shoulder,u):smoothstep(.68,1.,u));
  }
  `
+ // Share one WASM snapshot across WebGL contexts and the canvas Atlas.
+ // Never rewrite the immutable survey or allocate a second planet map.
+ let snapshot
+ function riverState(){
+  const version=mesh?.riverVersion?.()||0
+  if(snapshot?.version===version)return snapshot
+  const count=mesh?.riverAtlas?.()||0,codes=new Map()
+  if(count){
+   const data=new Uint32Array(mesh.memory.buffer,mesh.riverCodes(),count)
+   for(const entry of data)codes.set(entry&0xffffff,entry>>>24)
+  }
+  const ramp=version?new Uint8Array(mesh.memory.buffer,mesh.riverProfiles(),37*1024):new Uint8Array(37*1024)
+  return snapshot={version,codes,ramp}
+ }
  function upload(gl,unit){
   const target=gl.TEXTURE_2D_ARRAY,tex=gl.createTexture(),size=enabled?1024:1
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,tex)
@@ -310,10 +353,28 @@ float mountains(vec2 p,float base){
   gl.generateMipmap(target);gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   if(enabled)gl.texSubImage3D(target,1,0,0,1,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(bends.buffer))
   if(enabled)gl.texSubImage3D(target,1,0,0,2,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,profiles)
-  const centers=new Float32Array(4).fill(1e9)
+  const centers=new Float32Array(4).fill(1e9),scratch=new Uint32Array(512)
+  let prior
+  function writeFlow(state){
+   const dirty=new Set()
+   for(const [k,code] of state.codes)if(prior?.codes.get(k)!==code)dirty.add(k>>9)
+   if(prior)for(const k of prior.codes.keys())if(!state.codes.has(k))dirty.add(k>>9)
+   for(const row of dirty){
+    const base=row*512
+    scratch.set(bends.subarray(base,base+512))
+    for(let j=0;j<512;j++)scratch[j]|=(state.codes.get(base+j)||0)<<24
+    gl.texSubImage3D(target,1,0,row,1,512,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(scratch.buffer))
+   }
+   gl.texSubImage3D(target,2,0,0,1,256,37,1,gl.RGBA,gl.UNSIGNED_BYTE,state.ramp)
+   prior=state
+  }
   return (loc,heightLoc,x,y,h)=>{
    gl.uniform1f(heightLoc,enabled?Math.max(0,h):-1)
    gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,tex)
+   if(enabled&&h<22000000){
+    const state=riverState()
+    if(prior!==state)writeFlow(state)
+   }
    if(enabled&&h<22000000)for(let i=0;i<(unit===5?1:2);i++){
     const u=scales[i],snap=64*u
     if(Math.max(Math.abs(x-centers[2*i]),Math.abs(y-centers[2*i+1]))<snap)continue
@@ -370,11 +431,30 @@ float mountains(vec2 p,float base){
    }
    if(span>=50000)g.drawImage(basemap,u(ox),v(oy+extent),extent*scale,extent*scale)
    const [name,tx,ty]=target
+   const {codes,ramp}=riverState()
    const layers=[new Path2D(),new Path2D(),new Path2D()]
    for(let j=0;j<lines.length;j+=5){
     const a=lines[j],b=lines[j+1],c=lines[j+2],d=lines[j+3],code=lines[j+4],r=code<0?code:code&2047
     const pad=Math.abs(r)+(code>=1073741824?1024:0)
     if(!waterOn&&r>0||r<0&&span>300000||Math.min(a,c)>x+span/2+pad||Math.max(a,c)<x-span/2-pad||Math.min(b,d)>y+span*.4+pad||Math.max(b,d)<y-span*.4-pad)continue
+    const loss=r>0?codes.get(j/5):0
+    if(loss){
+     const dx=c-a,dy=d-b,L=Math.hypot(dx,dy)
+     const n=loss>=128?128:Math.min(128,Math.max(8,Math.ceil(L/115)))
+     let lastX=u(a),lastY=v(b)
+     g.lineCap='round';g.strokeStyle='#44c7df'
+     for(let h=1;h<=n;h++){
+      const t=h/n,s=L&&code>2047?routeOffset(code,t,L,a)/L:0
+      const nextX=u(a+t*dx-s*dy),nextY=v(b+t*dy+s*dx)
+      const fraction=loss<128?loss/127:ramp[(loss-128)*256+Math.round(255*(h-.5)/n)]/255
+      if(fraction<1){
+       g.lineWidth=Math.max(3.5,2*r*scale)*(1-fraction)
+       g.beginPath();g.moveTo(lastX,lastY);g.lineTo(nextX,nextY);g.stroke()
+      }
+      lastX=nextX;lastY=nextY
+     }
+     continue
+    }
     const trace=path=>{
      path.moveTo(u(a),v(b))
      if(code>2047&&pad*scale>.45){
@@ -399,7 +479,17 @@ float mountains(vec2 p,float base){
    // Plot the fantasy reserve water from the actual 8 m coverage raster.
    if(waterOn&&span<40000&&Math.abs(x)<30000&&Math.abs(y)<30000){
     const a=habitat.waterways();g.fillStyle='#46daed'
-    for(let j=0;j<1536;j++)for(let i=0;i<2048;i++)if(a[i+2048*j]>95)g.fillRect(u(i*8-6148),v(j*8-6140),Math.max(1,8*scale),Math.max(1,8*scale))
+    for(let j=0;j<1536;j++)for(let i=0;i<2048;i++)if(a[i+2048*j]>95&&(!mesh.riverLoss||mesh.riverLoss(i*8-6148,j*8-6148)<.98))g.fillRect(u(i*8-6148),v(j*8-6140),Math.max(1,8*scale),Math.max(1,8*scale))
+   }
+   // Sample the full backwater, including its coarse outer shelves.
+   if(waterOn&&span<24000&&mesh.lakeSize?.()&&mesh.impounded){
+    const res=span<2000?2:3
+    for(let row=0;row<height;row+=res)for(let col=0;col<width;col+=res){
+     const wet=mesh.impounded(x+(col+res/2-width/2)/scale,y-(row+res/2-height/2)/scale)
+     if(!wet)continue
+     g.fillStyle=wet>0?'#4fd6ff':'#988262'
+     g.fillRect(col,row,res,res)
+    }
    }
    // At street scale overwrite cached coverage with the solved water
    // and the exposed bed. This also clears old water under raised banks.

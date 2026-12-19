@@ -181,7 +181,7 @@ void masonry(){
     V p=edge+V{0,0,float(z)};
     V tint=material(m?m:other,i,j,z);
     panel(p,p+across,p+across+U0,p+U0,m?dir:dir*(-1),tint,d,m?m:other);
-    if(!shadowPass&&dot(eye-p,dir)>-guard&&d<(quick?12:compact?22:28)&&m>0&&m<6){
+    if(!shadowPass&&dot(eye-p,dir)>-guard&&d<rangeScale*(quick?12:compact?22:28)&&m>0&&m<6){
      LocalRig rig;
      auto trim=[&](float u,float v,float w,float h,V color){
       V q=(p-modelTile)+dir*.005f+across*u+U0*v;

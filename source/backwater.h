@@ -1,6 +1,7 @@
 // The unedited channel is a bed and an initial condition. When an edit
 // separates two reaches, only the uphill one still has a river feeding it.
 // All searches share the metre lattice used by sculpt, collision and tide.
+namespace reach{bool flatAxis(float,float,float&,float&);}
 namespace river {
 constexpr int capacity=N*64;
 enum Side : B {Land,Channel,Inlet,Outlet};
@@ -9,6 +10,8 @@ struct State {
  int distance;
  Side side;
  bool downstream;
+ int pool;
+ float threshold;
 };
 State state[capacity];
 int path[capacity];
@@ -29,23 +32,36 @@ bool running(int i){
  return ((b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<0)
      ||district::channel(x,y)<0;
 }
-struct Cut{int high=-1,low=-1;float datum=0,level=0;bool diversion=false;};
+struct Cut{int high=-1,low=-1;float datum=0,level=0,x=0,y=0;bool diversion=false;};
 Cut partition(int size){
  Cut cut;
- bool wall=false;
+ int wall=-1;
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &s=state[i];
-  s.side=Land;
+  s.side=Land;s.pool=0;
   if(cells[i].depth<=.001f)continue;
   s.side=Channel;
-  if(!open(i)){wall=true;continue;}
+  if(!open(i)){wall=i;continue;}
   if(cells[i].depth>.15f&&edge(i)){
    if(cut.high<0||cells[i].z>cells[cut.high].z)cut.high=i;
    if(cut.low<0||cells[i].z<cells[cut.low].z)cut.low=i;
   }
  }
- if(!wall||cut.high<0||cells[cut.high].z-cells[cut.low].z<.0005f||
-    !running(cut.high)||!running(cut.low))return {};
+ if(wall<0||cut.high<0||!running(cut.high)||!running(cut.low))return {};
+ if(cells[cut.high].z-cells[cut.low].z<.001f){
+  // A metre-scale patch may fall entirely on one quantized contour.
+  // Take the surveyed downstream direction, excluding lakes and sea.
+  float u,v,lo=1e9f,hi=-1e9f;
+  if(!reach::flatAxis(px(wall),py(wall),u,v))return {};
+  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+   int i=queue[q]*64+j;
+   if(cells[i].depth<=.15f||!open(i)||!edge(i))continue;
+   float along=(px(i)-px(wall))*u+(py(i)-py(wall))*v;
+   if(along<lo){lo=along;cut.high=i;}
+   if(along>hi){hi=along;cut.low=i;}
+  }
+  if(hi-lo<6)return {};
+ }
  // Trace open water, including gaps left between brush strokes.
  auto fill=[](int start,Side to){
   int n=1;path[0]=start;state[start].side=to;
@@ -67,12 +83,12 @@ Cut partition(int size){
   for(int k=0;k<4;k++){
    int b=neighbour(i,k);
    if(b>=0&&state[b].side==Channel&&!open(b)){
-    path[n++]=i;sum+=cells[i].z;level+=cells[i].level;break;
+    path[n++]=i;cut.x+=px(i);cut.y+=py(i);sum+=cells[i].z;level+=cells[i].level;break;
    }
   }
  }
  if(!n)return {};
- cut.datum=sum/n;cut.level=level/n;
+ cut.x/=n;cut.y/=n;cut.datum=sum/n;cut.level=level/n;
  // A fork may carry the inlet away without feeding the blocked arm.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;
@@ -130,8 +146,9 @@ void extend(int &size){
 }
 constexpr float rise=.14f;
 // One gauge per connected edit group. Positions are in the world frame.
-struct Gauge{int station;float datum,crest;bool spills,diverts;};
+struct Gauge{int station;float datum,crest;bool spills,diverts;float x,y,passing,wait;int lip;};
 Gauge meter[N];
+#include "reservoir.h"
 void resetGauge(int size){
  bool work=false;
  for(int q=0;q<size&&!work;q++)if(tile[queue[q]].core&&tile[queue[q]].wet)
@@ -155,10 +172,15 @@ API(riverGauge) float gauge(int x,int y){
  auto &g=meter[t];if(g.station<0)return 0;
  return mx(0,cells[g.station].level-g.datum);
 }
+API(riverLip) int lip(int x,int y,int axis){
+ update();
+ int t=get(x>>3,y>>3);
+ if(t<0||meter[t].station<0||meter[t].lip<0)return axis?y:x;
+ return axis?py(meter[t].lip):px(meter[t].lip);
+}
 void solve(int size,Cut cut){
  if(cut.high<0)return;
- float high=cells[cut.high].z,low=cells[cut.low].z;
- if(high-low<.001f)return;
+
  // Minimax flood from the downstream reach. A ditch around either bank
  // is an outlet too. Preserve the original spill field for isolated pools.
  len=0;
@@ -166,16 +188,17 @@ void solve(int size,Cut cut){
   int i=queue[q]*64+j;auto &n=cells[i];auto &s=state[i];
   s.spill=n.spill;n.spill=-dry;n.slot=0;
   if(s.side==Outlet){
-   n.spill=n.bed;put(i,false);
+   path[i]=i;n.spill=n.bed;put(i,false);
   }
  }
- float saddle=-dry;
+ float saddle=-dry;int lipAt=-1;
  while(len){
   int i=pop(false);
-  if(state[i].side==Inlet){saddle=cells[i].spill;break;}
+  if(state[i].side==Inlet){saddle=cells[i].spill;lipAt=path[i];break;}
   for(int j=0;j<4;j++){
    int a=neighbour(i,j);
    if(a<0||cells[a].slot)continue;
+   path[a]=cells[a].bed>=cells[i].spill?a:path[i];
    cells[a].spill=mx(cells[a].bed,cells[i].spill);put(a,false);
   }
  }
@@ -184,11 +207,13 @@ void solve(int size,Cut cut){
   int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;n.spill=state[i].spill;
  }
  if(saddle<=cut.datum+.0005f)return;
- float supply=cut.diversion?cut.datum:high;
+ // A continuously supplied river stores water up to the lowest escape
+ // pass, even when the inflow crosses the local tile boundary below it.
+ float supply=cut.diversion?cut.datum:saddle+.14f;
  float crest=mn(supply,saddle);
  // Once the lowest saddle is submerged it can carry a limited flow.
  // Estimate the available cross section from head above that saddle.
- float overflow=mn(.12f,mx(0,supply-saddle));
+ float overflow=mn(.14f,mx(0,supply-saddle));
  float stage=crest+overflow;
  int station=-1;
  float fillTime=mx(0,crest-cut.level)/rise;
@@ -206,7 +231,9 @@ void solve(int size,Cut cut){
   // Fade disturbances into the open boundary, never at a tile edge.
   float reach=sm(174,122,s.distance);
   s.pond=mix(n.z,pond,reach);
-  float through=overflow>0?mn(n.z,pond+.62f*root(overflow)):pond;
+  // A free overfall is shallow at the toe. As stored inflow starts
+  // spilling, the original discharge recovers down the channel.
+  float through=overflow>0?mix(mn(n.z,pond+.86f*root(overflow)),n.z,sm(5,40,s.distance)):pond;
   n.head=mix(n.z,through,reach);
   float lag=mx(0,s.distance-2)/10;
   if(!s.downstream)s.delay=lag;
@@ -214,21 +241,32 @@ void solve(int size,Cut cut){
   else s.refill=0;
   s.downstream=true;
  }
- for(int q=0;q<size;q++)meter[queue[q]]={station,cut.datum,crest,overflow>0,cut.diversion};
- // Wet only terrain reachable from the reservoir. A bank lower than
- // its stage floods, a hollow behind a higher ridge remains dry.
- int n=0;
+ if(station<0)return;
+ for(int q=0;q<size;q++)meter[queue[q]]={station,cut.datum,crest,overflow>0,cut.diversion,cut.x,cut.y,overflow>0?3.35f:0.f,fillTime,lipAt};
+ if(cut.diversion)return;
+ // Flood from upstream in order of entry height. Remember each cell's
+ // minimum connecting pass so dry hollows wait for the rim to be reached.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
-  int i=queue[q]*64+j;
-  if(state[i].side==Inlet&&cells[i].bed<stage)path[n++]=i;
+  int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;
+  if(state[i].side!=Inlet||n.bed>=stage)continue;
+  n.spill=n.bed;put(i,false);
  }
- for(int a=0;a<n;a++)for(int k=0;k<4;k++){
-  int i=neighbour(path[a],k);if(i<0)continue;
-  auto &b=cells[i];
-  if(state[i].side==Inlet||state[i].side==Outlet||b.bed>=stage-.002f||b.head>=stage)continue;
-  b.head=stage;
-  if(b.depth>.001f)state[i].delay=mx(0,b.level-cut.level)/rise;
-  path[n++]=i;
+ while(len){
+  int i=pop(false);auto &n=cells[i];auto &s=state[i];
+  s.pool=(station>>6)+1;s.threshold=n.spill;s.delay=s.refill=0;
+  n.head=s.side==Inlet?mx(n.z,stage):stage;
+  for(int k=0;k<4;k++){
+   int a=neighbour(i,k);if(a<0||state[a].side==Outlet)continue;
+   auto &b=cells[a];if(b.slot||b.bed>=stage-.002f)continue;
+   b.spill=mx(n.spill,b.bed);
+   // Do not flood the entire downstream plain through an overtopped
+   // crest. Beyond the lip only the downhill outflow is supplied.
+   if(b.spill>=crest-.001f&&b.bed<crest-.2f)continue;
+   put(a,false);
+  }
+ }
+ for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+  int i=queue[q]*64+j;cells[i].spill=state[i].spill;cells[i].slot=0;
  }
 }
 }
