@@ -14,7 +14,7 @@ void draw(int type,float x,float y,U id,float k){
  if(home==lives::shoal||(home==lives::range&&lives::all[type].area==9)||sq(x-X)+sq(y-Y)>55*55||modified(fl(x),fl(y))||count>CAP-20000)return;
  if(sculpt::offset(x,y)<-.08f||hollows::near(x,y)&&rockCover(x,y)<=0)return;
  float z=groundAt(x,y);
- if(!visible({x,y,z+1},3.9f))return;
+ if(!grove::bend&&!visible({x,y,z+1},3.9f))return;
  float d=root(sq(x-X)+sq(y-Y)+sq(z-Z)),f=sm(55,38,d);
  if(f<.004f)return;
  bool near=d<16,mid=d<26;
@@ -43,9 +43,13 @@ void draw(int type,float x,float y,U id,float k){
   // supporting a hanging colony. The fork leaves the entrance unobscured.
   bool bees=home==lives::hive;
   V root=pos(-.61f,.03f,-.29f),fork=pos(-.52f,0,1.03f),crown=pos(-.79f,.17f,2.47f);
-  grove::perchAt(root.x,root.y,id);
-  if(grove::gone(root.x,root.y)){grove::stump(root.x,root.y,3.16f,d);return;}
-  if(grove::active(root.x,root.y))return;
+  grove::perchAt(root.x,root.y,id,x,y,type);
+  if(!grove::bend&&grove::gone(root.x,root.y)){
+   if(!tracks::hit(root.x,root.y)&&!grove::cell(fl(root.x),fl(root.y)).removed)
+    grove::trunk(root,fork,.105f,.074f,bark,near?6:4,z,d,true);
+   return;
+  }
+  if(!grove::bend&&grove::active(root.x,root.y))return;
   grove::trunk(root,fork,.105f,.074f,bark,near?6:4,z,d);
   stem(fork,crown,.115f,.046f,bark);
   V start=bees?pos(-.68f,.1f,1.8f):fork,limb=pos(.38f,0,bees?1.98f:1.29f);
@@ -56,7 +60,7 @@ void draw(int type,float x,float y,U id,float k){
   ball(-1.34f,-.25f,1.98f,.56f,.56f,.39f,foliage*1.25f);
   if(mid){
    ball(-.31f,.46f,2.47f,.58f,.51f,.4f,foliage*1.29f);
-   for(int j=-1;j<=1;j+=2)stem(pos(-.6f,0,.29f),pos(-.69f,.4f*j,-.05f),.082f,.018f,bark);
+   if(!grove::severed)for(int j=-1;j<=1;j+=2)stem(pos(-.6f,0,.29f),pos(-.69f,.4f*j,-.05f),.082f,.018f,bark);
   }
   if(bees){
    V honey=type==81?rgb(0xb3a190):rgb(0xefaa31);

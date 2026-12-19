@@ -1,15 +1,16 @@
 float angleOf(float y,float x);
+namespace shelters {void draw(int,float,float,U,float);}
 namespace grove {
 // Populated by visible local territories. Reuse the same cut journal,
 // stump and swept axe contact as the procedural forest.
-struct NestTree{Fir p;U id;float time;};
+struct NestTree{Fir p;U id;float time,cx,cy;int type;};
 NestTree perches[128];
-void perchAt(float x,float y,U id){
+void perchAt(float x,float y,U id,float cx,float cy,int type){
  if(sq(x-X)+sq(y-Y)>144)return;
  U slot=hash(id)&127;
  for(int j=0;j<6;j++){
   auto &p=perches[(slot+j)&127];
-  if(!p.p.h||p.id==id||ab(T-p.time)>1){p={{x,y,3.16f},id,T};return;}
+  if(!p.p.h||p.id==id||ab(T-p.time)>1){p={{x,y,3.16f},id,T,cx,cy,type};return;}
  }
 }
 // Query the actual forest cache. Return the nearest trunk within reach,
@@ -64,71 +65,14 @@ API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
  }
  return best<1e5f;
 }
-void timber(V a,V b,float r){
+void timber(V a,V b,float r,U bark=0x673822){
  V u=norm(b-a);
- rod(a,b,r,r*.97f,rgb(0x673822),9);
+ rod(a,b,r,r*.97f,rgb(bark),9);
  for(int i=-1;i<=1;i+=2){
   V end=i<0?a:b;
   rod(end,end+u*(i*.003f),r*.95f,0,rgb(0xe7aa61),10);
   rod(end+u*(i*.004f),end+u*(i*.007f),r*.64f,0,rgb(0xb87540),9);
   rod(end+u*(i*.008f),end+u*(i*.011f),r*.46f,0,rgb(0xffc277),8);
- }
-}
-void stump(float x,float y,float height,float d){
- if(d>120||tracks::hit(x,y)||cell(fl(x),fl(y)).removed)return;
- float kerf=atHeight(x,y);
- float z=d<70?groundAt(x,y):terrainZ(x,y);
- fade=fog(d);
- auto *mark=d<50?findMark(fl(x),fl(y),false):nullptr;
- float radius=.02227f*height;
- if(d<14)contact(x,y,1.47f*radius,1.39f*radius,d,z,rgb(0x30361e));
- // A short bevel and a shallow bite on the strike side. The cambium
- // and growth rings follow the same angled cut plane as the outer bark.
- bool half=cell(fl(x),fl(y)).chipped;
- if(half||!mark||!mark->n){
-  float h=kerf*(half?.51f:1.f),lip=mn(.12f*h,.23f*radius);
-  V center={x,y,z+h},prev[10];
-  U id=seed(fl(x),fl(y));
-  for(int i=0;i<=sides;i++){
-   int j=i%sides;
-   float a=TAU*j/sides,q=rand1(id+j),ny=sin1(a),nx=cos1(a);
-   float r=radius*(.96f+.058f*q),bite=half?sm(.43f,.98f,-ny):0;
-   V u={nx*r,ny*r,0},v=u*.91f+V{0,0,half?r*(.095f*nx+.058f*ny):0};
-   V rim=center+v*(.89f-.132f*bite)-V{0,0,.93f*lip*bite};
-   V ring[]={V{x,y,z-.17f}+u*(1.26f+.32f*q),V{x,y,z+.23f*h}+u*1.06f,
-    center+v-V{0,0,lip*(.47f+.98f*bite)},rim,center+v*(.79f-.086f*bite)-V{0,0,.19f*lip*bite},center+v*.69f,
-    center+v*.63f,center+v*.42f,center+v*.35f,center+v*.13f};
-   constexpr U tint[]={0x59351e,0x744329,0xc37e43,0xffdb92,0xf1b96a,0xc78947,0xf4bc72,0xd38f48,0xffca79};
-   if(i){
-    for(int n=0;n<9;n++){
-     V shade=rgb(tint[n])*(n<2?.78f+.43f*q:1.f);
-     surface(prev[n],ring[n],prev[n+1],shade);surface(prev[n+1],ring[n],ring[n+1],shade);
-    }
-    surface(center,prev[9],ring[9],rgb(0xdc9650));
-   }
-   for(int l=0;l<10;l++)prev[l]=ring[l];
-  }
-  return;
- }
- V center={x,y,z+kerf};
-
- auto &final=mark->marks[layer(*mark,kerf)];
- V prev[4];
- for(int i=0;i<=sides;i++){
-  int j=i%sides;
-  float yaw=TAU*j/sides,bite=final.depth[j];
-  float half=mx(.002f,sm(0,.28f,bite)*.048f+mn(.27f,radius*.88f)*bite);
-  V n={cos1(yaw),sin1(yaw),0},rim=center+V{0,0,.021f*sin1(yaw*5)};
-  float r=mix(radius,.013f,(kerf+.45f)/(height+.45f));
-  V p[4]={{x+n.x*radius,y+n.y*radius,z-.17f},rim+n*r-V{0,0,half},rim+n*(r*(1-.79f*bite))-V{0,0,.18f*half},rim+n*(r*(1-bite))};
-  if(i){
-   for(int k=0;k<3;k++){
-    V c=rgb(k==0?0x70432a:k==1?0xffce82:0xcc782d);
-    surface(prev[k],p[k],prev[k+1],c);surface(p[k],p[k+1],prev[k+1],c);
-   }
-   surface(center,prev[3],p[3],rgb(j%4?0xe9ae68:0xf3c779));
-  }
-  for(int k=0;k<4;k++)prev[k]=p[k];
  }
 }
 float stopAngle(V rootPoint,V axis,float radius,float span){
@@ -159,7 +103,15 @@ void treeAction(float *guest=nullptr){
   // Increasing torque, followed by a small damped compression at contact.
   float angle=falling?stop*(.16f*q+.41f*q*q+.43f*q*q*q):.028f*sin1(30*t)*sq(1-sat(t/.6f));
   sine=sin1(angle);cosine=cos1(angle);pivot=rootPoint;dir=axis;
-  severed=falling;bend=true;pineModel(x,y,ht,id,z);bend=severed=false;
+  severed=falling;bend=true;
+  // Keep the same nest, fork and leaves during both the shake and fall.
+  bool drawn=false;
+  if(ht<4)for(auto &p:perches){
+   if(!p.p.h||p.id!=id||ab(p.p.x-x)+ab(p.p.y-y)>.05f)continue;
+   shelters::draw(p.type,p.cx,p.cy,id,1);drawn=true;break;
+  }
+  if(!drawn)pineModel(x,y,ht,id,terrainZ(x,y));
+  bend=severed=false;
  }
  if(shadowPass)return;
  space(rootPoint,0,1,0);
@@ -181,7 +133,7 @@ void treeAction(float *guest=nullptr){
   V v=norm(mix(landed,axis,k)+side*((rand1(i+14)-.5f)*k*.57f));
   V b=c-v*(len*.467f),e=c+v*(len*.467f);
   b.z+=k*(terrainZ(b.x,b.y)+r-ground);e.z+=k*(terrainZ(e.x,e.y)+r-ground);
-  if(a<1.22f)timber(b,e,r);
+  if(a<1.22f)timber(b,e,r,logBark(x,y,ht,params[186],params[169]));
  }
 }
 // Positions are computed once at felling, using the same terrain stop
@@ -231,12 +183,12 @@ void drawLoot(){
    b=mid-half;e=mid+half;
    r=mix(r,.085f,pull);
   }
-  if(!kind){
+  if(kind<=0){
    if(p[7]==0&&len<1.1f&&!shadowPass){
     V mid=(b+e)*.5f;
     contact(mid.x,mid.y,.391f,.264f,root(sq(mid.x-X)+sq(mid.y-Y)),mid.z-r,rgb(0x373b24));
    }
-   timber(b,e,r);
+   timber(b,e,r,kind<0?U(-kind):0x673822);
   }
   else{
    V c=(b+e)*.5f,stone=kind==1?rgb(0xfe9652):kind==2?rgb(0xc5d8ef):rgb(0x7cf6dd);
@@ -357,7 +309,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
    if(reach<.86f*mn(1.f,d))continue;
    p=p*mn(3.35f,mx(.08f,(d-radius*.74f)/reach));
    float h=z+p.z-floor;
-   if(h<.18f||h>mn(3.6f,height-.3f))continue;
+   if(h<.18f||h>(height<4?1.f:mn(3.6f,height-.3f)))continue;
    radius=mix(radius,.013f,(h+.45f)/(height+.45f))+.025f;
    if(sq(dx-p.x)+sq(dy-p.y)>sq(radius))continue;
    params[124]=angleOf(dy-p.y,dx-p.x);return h;

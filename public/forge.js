@@ -19,7 +19,9 @@ const forge=(()=>{
   const removed=new Set(),combined=shared?[...log,...pending]:log
   for(const op of combined)if(op.length===2)removed.add(op[1])
   const list=combined.filter(e=>e.length===5&&!removed.has(e[0]))
+  let snapshot=0
   if(rendered.length>list.length||rendered.some((e,i)=>e[0]!==list[i][0])){
+   snapshot=m.snapshotFlow?.()||0
    m.resetWorld();m.seedVillage();m.seedPark?.();rendered=[]
    if(typeof fieldcraft!=='undefined')fieldcraft.clear()
   }
@@ -28,6 +30,7 @@ const forge=(()=>{
    if(op[4]>=50&&op[4]<=59){if(typeof fieldcraft!=='undefined')fieldcraft.replay(op)}
    else m.edit(...op.slice(1))
   }
+  if(snapshot)m.restoreFlow(snapshot)
   rendered=list
   if(s.walk&&s.body===0&&m.size())settle(s)
   if(!m.size())s.feet=undefined
@@ -44,9 +47,14 @@ const forge=(()=>{
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
   s.feet=undefined
+  m.liveFlow?.(0)
   update()
+  if(!id&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
+  m.liveFlow?.(1)
  }
- function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);m.seedVillage();m.seedPark?.();update()}
+ function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);m.seedVillage();m.seedPark?.();update()
+  if(!shared&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
+ }
  function payload(){return {after:cursor,author,edits:pending.slice(0,24)}}
  function receive(data){
   if(!data.edits)return
@@ -79,26 +87,37 @@ const forge=(()=>{
  // Looking steeply down deliberately targets the ground beneath the boots.
  function spadePoint(){
   const [x,y]=alpine.local(s),angle=s.tilt||0
-  const r=angle>=1?0:Math.min(2.2,1.55/Math.tan(Math.max(.35,angle)))
+  const r=angle>=1?0:Math.min(2.75,1.55/Math.tan(Math.max(.35,angle)))
   return [Math.round(x+Math.sin(s.yaw)*r),Math.round(y+Math.cos(s.yaw)*r)]
  }
- function digTarget(fill,crafted){
+ function digTarget(fill,crafted,steps){
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   let [x,y]=spadePoint()
   const below=m.ceiling(u,v,feet)<9999,deep=below||m.shaftAt(u,v)||m.rockCover(u,v)<=0
   // At depth a horizontal stroke cuts a two-metre-wide walking passage.
   // Find its first solid wall, never a remote surface above the player.
-  if(!fill&&s.tilt<.64&&deep){
+  // A slight upward aim in a shaft cuts a tread. Steps also works
+  // at level gaze, so you can keep the same heading as you walk out.
+  steps=steps||(!fill&&s.tilt<-.12&&(deep||m.soilChange(u,v)<-.45))
+  if(steps||!fill&&s.tilt<.64&&deep){
    const dx=Math.sin(s.yaw),dy=Math.cos(s.yaw)
-   for(let d=.25;d<=3.1;d+=.125){
-    const a=u+dx*d,b=v+dy*d,h=m.footing(a,b,feet+.6)
-    if(h<=feet+.6&&m.ceiling(a,b,h)>feet+1.8)continue
+   let floor=feet
+   for(let d=.25;d<=3.5;d+=.125){
+    const a=u+dx*d,b=v+dy*d,h=m.footing(a,b,floor+.6)
+    if(h<=floor+.6&&m.ceiling(a,b,h)>Math.max(floor,h)+1.8){
+     if(steps){
+      if(h<floor-.72)return {error:'Gap ahead · Face a solid wall'}
+      floor=h
+     }
+     continue
+    }
     x=Math.floor(a)+(dx>0?1:0);y=Math.floor(b)+(dy>0?1:0)
     if(Math.abs(dx)<.35)x=Math.round(a)
     if(Math.abs(dy)<.35)y=Math.round(b)
-    return {x,y,z:feet,op:34,value:Math.round(feet*100)}
+    const z=steps?floor+.52:feet
+    return {x,y,z,op:34,value:Math.round(z*100),steps}
    }
-   return {error:'Aim at a nearby wall or look down'}
+   return {error:steps?'Walk forward to the next wall':'Aim at a nearby wall or look down'}
   }
   const down=s.tilt>=1
   const z=down?feet:m.footing(x,y,feet+.75)
@@ -112,10 +131,10 @@ const forge=(()=>{
   if(fill&&below)return {error:'Refill excavated ground from its floor or rim'}
   return {x,y,z,op:32,value:cm}
  }
- function scoop(fill,crafted){
+ function scoop(fill,crafted,steps=false){
   if(!m||enabled||!s.walk||s.body!==0||s.trip||s.wings||s.swim||s.jump>.12||s.falling||s.climb)return notify('Stand on dry ground to dig')
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
-  const {x,y,z,op:kind,value,error}=digTarget(fill,crafted)
+  const {x,y,z,op:kind,value,error,steps:stair}=digTarget(fill,crafted,steps)
   if(error)return notify(error)
   if(m.soilAt(x,y)<.93)return notify('Dig on the land side of the ocean')
   if(m.modified(x,y)||m.modified(x-1,y)||m.modified(x,y-1)||m.modified(x-1,y-1))return notify('Foundation here · Aim at open soil')
@@ -128,9 +147,10 @@ const forge=(()=>{
   const remaining=m.rockCover(x,y),depth=-m.soilChange(x,y)
   if(!memoryOK)notify('Ground changed · Storage full, session only')
   else if(kind===32&&m.waterDepth(x,y)>.02)notify('Channel connected · '+m.waterDepth(x,y).toFixed(2)+' m of water')
+  else if(stair)notify('Step cut · Walk forward and dig again')
   else if(kind===34)notify('Passage cut · T for torch')
   else if(s.jump>1.1||!fill&&kind===32&&remaining<=0)notify('Cave opened · T for torch')
-  else if(kind!==32)notify((fill?'Refilled':'Dug')+' · '+m.buriedDepth(x,y,m.footing(x,y,z+.65)).toFixed(1)+' m below ground')
+  else if(kind!==32)notify((fill?'Refilled':'Dug')+' · '+m.buriedDepth(x,y,m.footing(x,y,z+.65)).toFixed(1)+' m deep · Aim up for steps')
   else if(!fill&&remaining<=3)notify('Hollow below · '+Math.ceil(remaining*100)+' cm of cover')
   else notify(depth<.001?'Ground restored':(fill?'Refilled · ':'Dug · ')+depth.toFixed(2)+' m deep')
  }
@@ -634,7 +654,20 @@ const forge=(()=>{
   paintEffects(p)
   if(!enabled){
    const mode=typeof trail!=='undefined'?trail.spadeMode:null
-   if((mode==='Dig'||mode==='Refill')&&!panel&&!s.wings&&!s.swim&&s.tilt>.22){
+   if((mode==='Steps'||mode==='Dig'&&s.tilt<-.12)&&!panel&&!s.wings&&!s.swim){
+    const t=digTarget(false,false,mode==='Steps')
+    if(t.steps){
+     const [x,y]=alpine.local(p),eye=alpine.height(p)+p.h
+     const sx=Math.sin(s.yaw),sy=Math.cos(s.yaw)
+     ctx.save();ctx.strokeStyle='#94fbe8';ctx.lineWidth=2*dpr
+     ctx.shadowColor='#09241c';ctx.shadowBlur=3;ctx.beginPath()
+     for(const [r,h] of [[-.49,0],[0,.32],[.49,0]]){
+      const q=pointInView(p,t.x-x+sy*r,t.y-y-sx*r,t.z+1.12+h-eye)
+      if(q)(r<0?ctx.moveTo:ctx.lineTo).call(ctx,q[0],q[1])
+     }
+     ctx.stroke();ctx.restore()
+    }
+   }else if((mode==='Dig'||mode==='Refill')&&!panel&&!s.wings&&!s.swim&&s.tilt>.22){
     const [i,j]=spadePoint(),[x,y]=alpine.local(p),eye=alpine.height(p)+p.h
     const z=m.footing(i,j,eye-.76)
     if(Math.abs(eye-z)<5&&m.shoreDistance(i,j)>1&&!m.modified(i,j)){

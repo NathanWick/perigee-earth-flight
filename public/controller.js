@@ -141,7 +141,10 @@ const pad=(()=>{
     if(pressed[14])handlers.KeyV()
     if(pressed[4]){fastForward();return}
     if(pressed[3]&&!s.landed){aimTarget(innerWidth/2,innerHeight/2);return}
-    if(pressed[11])recenter()
+    if(pressed[11]){
+     if(s.course||(!s.landed&&y<-.3&&s.h>=30))toggleCourse()
+     else recenter()
+    }
    }
   }
   if(s.homing)return

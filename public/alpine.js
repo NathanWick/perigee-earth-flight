@@ -881,6 +881,7 @@ const alpine=(()=>{
   if(typeof trail!=='undefined')trail.attach(m,config)
   if(typeof fieldcraft!=='undefined')fieldcraft.attach(m,config)
   forge.attach(m)
+  m.liveFlow?.(1)
   if(typeof liveWorld!=='undefined')liveWorld.attach(m)
   if(typeof giants!=='undefined')giants.attach(m,config)
   if(typeof fortress!=='undefined')fortress.attach(m)
@@ -1068,6 +1069,7 @@ const alpine=(()=>{
   return [config[120],config[121]]
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
+  flowStep(dt){return m?.flowStep?.(dt)},
   survey,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   get indoors(){return indoors},get severe(){return severe},height,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q))),

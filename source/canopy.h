@@ -1,8 +1,24 @@
-void canopy(int kind,float x,float y,float z,float ht,float d,U id){
+// Keep species selection independent of the camera and action pose.
+int treeKind(float x,float y,float ht,U id,float soil){
+ Habitat b=habitat(x,y);
+ if(ht>4&&b.kind&&b.kind!=4&&b.w>rand1(id+72))return b.kind;
+ if(ht<4||((id%11)<4&&sq(x)+sq(y)>sq(100)&&soil<365&&forest(x,y)>.32f))
+  return 10+int((id>>7)%6);
+ return 0;
+}
+U treeBark(int kind){
+ if(kind==10||kind==11)return 0xcac6aa;
+ return kind==0?0x70432a:kind==-1?0x755137:0x693c25;
+}
+API(logBark) int logBark(float x,float y,float ht,int lo,int hi){
+ U id=U(lo)+(U(hi)<<16);
+ return treeBark(ht<4?-1:treeKind(x,y,ht,id,terrainZ(x,y)));
+}
+void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
  float k=ht*sm(2240,1470,d)*sm(1780,710,h);
  if(k<.06f)return;
  space({x,y,z},id%23,k,d);
- V bark=rgb(0x693c25),leaf=mix(rgb(0x1e6937),rgb(0x91bb39),rand1(id+9));
+ V bark=rgb(treeBark(kind)),leaf=mix(rgb(0x1e6937),rgb(0x91bb39),rand1(id+9));
  if(kind==6)leaf=mix(rgb(0xc52e1b),rgb(0xffc02a),rand1(id+3));
  if(kind==3)leaf=mix(rgb(0x4c5120),rgb(0xb2ac29),rand1(id+6));
  bool palm=kind==9||kind==2||kind==7,flat=kind==3||kind==5,cactus=kind==1;
@@ -11,7 +27,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
   int i=kind-10;
   constexpr U palette[]={0x78a13d,0xb9b64c,0x3e7135,0x668947,0xcf602f,0x456c35};
   leaf=rgb(palette[i])*(.82f+.37f*rand1(id+39));
-  if(i<2)bark=rgb(0xcac6aa);
+
   if(i==2)flat=true;
   if(i==0||i==5){axisX=axisX*.60f;axisY=axisY*.64f;axisZ=axisZ*1.12f;}
  }
@@ -33,11 +49,45 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
  float lod=mx(d,h*.59f)*(.88f+rand1(id+57)*.24f);
  float branch=sm(quick?143:224,quick?62:99,lod);
  float close=sm(265,95,lod);
- if(close<1){
+ if(close<1&&!stump){
   V a=axisX*(.026f*(1-close)),b=axisY*(.026f*(1-close));
   surface(origin-a,origin+a,top,bark);surface(origin-b,origin+b,top,bark);
  }
- if(close>.001f)grove::trunk(pos(0,0,-.08f),top,k*.035f*close,k*.014f*close,bark,d<90?7:4,z,d);
+ if(close>.001f)grove::trunk(pos(0,0,-.08f),top,k*.035f*close,k*.014f*close,bark,d<90?7:4,z,d,stump);
+ // Small horizontal lenticels follow the taper of the original trunk.
+ // Clip individual marks at the wound instead of hiding a whole band.
+ if((kind==10||kind==11)&&d<36&&!shadowPass){
+  auto *m=grove::marked?grove::findMark(fl(x),fl(y),false):nullptr;
+  V base=pos(0,0,-.08f);
+  float kerf=grove::atHeight(x,y)*(stump&&grove::cell(fl(x),fl(y)).chipped?.51f:1.f);
+  for(int i=0;i<58;i++){
+   float u=.102f+.65f*rand1(id+11*i),a=TAU*rand1(id+11*i+1);
+   V mid=mix(base,top,u);float height=mid.z-z;
+   if((stump&&height>kerf-.024f)||(grove::severed&&height<kerf+.024f))continue;
+   float width=.086f+.34f*rand1(id+11*i+2);
+   float size=.006f+.016f*rand1(id+11*i+3);
+   V col=mix(bark,rgb(0x382d2a),.29f+.54f*rand1(id+11*i+4));
+   V prev={};
+   for(int j=0;j<5;j++){
+    float t=a+width*(j*.5f-1);
+    V q=mid+V{cos1(t),sin1(t),0}*(k*(.035f-.021f*u)+.003f);
+    if(j){
+     int side=int(t*grove::sides/TAU+grove::sides+.5f)%grove::sides;
+     bool cut=false;
+     if(m)for(int l=0;l<m->n;l++){
+      auto &w=m->marks[l];
+      if(ab(w.height-height)<.36f*mx(w.depth[side],w.depth[(side+1)%grove::sides])+.033f)cut=true;
+     }
+     if(!cut){
+      V r={0,0,size*(j==1||j==4?.4f:1)};
+      surface(prev-r,q-r,prev+r,col);surface(prev+r,q-r,q+r,col);
+     }
+    }
+    prev=q;
+   }
+  }
+ }
+ if(stump)return;
  if(palm){
   // Keep the broad fans at distance, fold intermediate fronds away.
   for(int i=0;i<10;i++){
@@ -93,11 +143,6 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id){
    V end=p+(axisX*(.13f*cos1(a+j*.5f))+axisY*(.15f*sin1(a+j*.5f))-axisZ*(.23f+rand1(id+i*3+j)*.24f))*sm(90,42,d);
    surface(p-axisX*.06f,p+axisX*.056f,end,leaf*(.83f+j*.16f));
    surface(p-axisY*.069f,p+axisY*.049f,end,leaf*.95f);
-  }
-  if((kind==10||kind==11)&&d<43){
-   float f=.13f+i*.059f;
-   V scar=mix(origin,top,f);
-   rod(scar,scar+axisZ*.008f,k*(.036f-.019f*f),k*(.036f-.019f*f),rgb(0x463a34),6);
   }
   oval(p,V{.215f,.195f,flat?.119f:.209f}*(branch*(.91f+.18f*rand1(id+i+224))),leaf*(.78f+.083f*i),n);
  }

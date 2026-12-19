@@ -548,12 +548,14 @@ void groundFace(Grid a,Grid b,Grid c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev;float z,until,canopy,season,depth,cover;Surface material;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;};
 Sample samples[11][76][76];
 Sample& fetch(int level,int i,int j,float step,bool paint){
  Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
  float x=i*step,y=j*step;
- if(v.rev!=revision||v.x!=i||v.y!=j){
+ U flow=runoff::tiles?runoff::stamp(x,y):0;
+ if(v.rev!=revision||v.x!=i||v.y!=j||v.flow!=flow){
+  v.flow=flow;
   v.x=i;v.y=j;v.rev=revision;v.z=baseTerrain(x,y)+sculpt::offset(x,y)+runoff::sample(x,y).lift;v.cover=1;v.until=-1;v.depth=level<5?waterDepth(x,y):0;
  }
  if(paint){
@@ -741,7 +743,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size){
 #include "conservatory.h"
 #include "woodcut.h"
 #include "canopy.h"
-void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
+void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false){
  float d2=sq(x-X)+sq(y-Y);
  if(d2>2240*2240)return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
@@ -750,20 +752,16 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  float soilHeight=z;
  if(!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
- Habitat b=habitat(x,y);
- if(ht>4&&b.kind&&b.kind!=4&&b.w>rand1(id+72)){canopy(b.kind,x,y,z,ht,d,id);return;}
- // Interleave wide deciduous crowns and slender birch stands outside town.
- if(ht<4||((id%11)<4&&sq(x)+sq(y)>sq(100)&&soilHeight<365&&forest(x,y)>.32f)){
-  canopy(10+int((id>>7)%6),x,y,z,ht,d,id);return;
- }
- winter::ornaments(x,y,z,ht,id,d);
+ int kind=treeKind(x,y,ht,id,soilHeight);
+ if(kind){canopy(kind,x,y,z,ht,d,id,stump);return;}
+ if(!stump)winter::ornaments(x,y,z,ht,id,d);
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
  float outer=sm(2240,1470,d)*sm(1780,710,h);
  // Let the same silhouette take over before branchlets become subpixel.
  float from=quick?76:compact?142:225,to=quick?155:compact?260:423;
  float outerScale=outer*mx(sm(from,to,d),sm(80,360,h));
- if(outerScale>.001f){
+ if(!stump&&outerScale>.001f){
   float w=ht*.181f*outerScale;
   V top={x,y,z+ht*.92f*outerScale},base={x,y,z-ht*.19f};
   V east={w,0,0},north={0,w,0};
@@ -779,23 +777,25 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f){
  float canopy=sm(quick?110:204,54,d),close=sm(quick?64:105,30,d);
  float trunk=ht*.017f*far;
  fade=mix(fog(d),.25f,1-far);
- V bark=rgb(0x70432a);
+ V bark=rgb(treeBark(0));
  V col=mix(rgb(0x103a34),rgb(0x598047),rand1(id+61)*.82f);
  // Collapse fine branches inside the distant crown.
  z-=ht*(1-far);
  if(d>90)z-=sm(90,330,d)*ht*.18f;
  V base={x,y,z-.44f-d*.005f},apex={x,y,z+ht};
- grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d);
+ grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d,stump);
  if(!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
  float phase=rand1(id+10)*TAU;
  if(d<35&&!grove::severed&&!shadowPass){
   float g=sm(35,18,d);
+  if(stump)g=mn(g,grove::atHeight(x,y)*(grove::cell(fl(x),fl(y)).chipped?.45f:.95f)/(3.57f*trunk));
   for(int j=0;j<5;j++){
    float a=1.257f*j+phase;
    V v={cos1(a),sin1(a),0},p={x,y,z};
    rod(p+v*(.67f*trunk)+V{0,0,trunk*3*g},p+v*(2.52f*trunk*g)-V{0,0,trunk*.5f},.57f*trunk*g,.28f*trunk*g,bark*.79f,5);
   }
  }
+ if(stump)return;
  for(int tier=0;tier<7;tier++){
   float ratio=tier/7.f;
   float growth=tier%2==1?canopy:tier==0||tier==4?sm(345,196,d):1;
@@ -868,7 +868,8 @@ bool firAt(int i,int j,Fir &p){
 #include "camp.h"
 void pine(float x,float y,float ht,U id,float ground=-1e8f){
  if(grove::gone(x,y)){
-  if(!shadowPass)grove::stump(x,y,ht,root(sq(x-X)+sq(y-Y)));
+  if(!tracks::hit(x,y)&&!grove::cell(fl(x),fl(y)).removed&&sq(x-X)+sq(y-Y)<120*120)
+   pineModel(x,y,ht,id,ground,true);
   return;
  }
  if(!grove::active(x,y))pineModel(x,y,ht,id,ground);
@@ -1661,6 +1662,8 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  dustDensity=.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),.42f+.56f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
+ static U waterEpoch;
+ if(waterEpoch!=runoff::epoch){waterEpoch=runoff::epoch;changedLight=true;batches::batch[batches::Land].valid=false;}
  bool skip=gpu&&params[245]<.01f&&!changedLight&&!params[243]&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
  if(skip)for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&pose[i]!=params[i])skip=false;
  bool reuse=params[245]<.01f&&!params[243]&&profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;

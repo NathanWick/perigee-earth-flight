@@ -293,7 +293,7 @@ const trail=(()=>{
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
- const spadeModes=['Dig','Refill','Till']
+ const spadeModes=['Dig','Refill','Till','Steps']
  let spade=0,stroke=null
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
@@ -314,7 +314,7 @@ const trail=(()=>{
   stroke=null
   if(i===6)spade=state.hand===6?(spade+1)%spadeModes.length:0
   state.hand=i
-  if(i===6)notify(['Shovel · Look straight down to dig underfoot','Refill · Restore excavated earth','Till grass · Requires a wooden shovel'][spade])
+  if(i===6)notify(['Dig · Look down for a shaft, up for steps','Refill · Restore excavated earth','Till grass · Requires a wooden shovel','Steps · Face a wall, cut a step and walk up'][spade])
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i!==4)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()

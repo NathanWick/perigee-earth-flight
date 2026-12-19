@@ -14,11 +14,11 @@ int layer(Notch &m,float z){
 }
 API(cutLayers) int cutLayers(float x,float y);
 
-Notch marks[512];int marked;
+Notch marks[2048];int marked;
 Notch* findMark(int x,int y,bool add){
- U slot=seed(x,y)&511;
- for(int i=0;i<512;i++){
-  auto &m=marks[(slot+i)&511];
+ U slot=seed(x,y)&2047;
+ for(int i=0;i<2048;i++){
+  auto &m=marks[(slot+i)&2047];
   if(!m.used){
    if(!add)return nullptr;
    m={x,y,true,{}};marked++;return &m;
@@ -57,56 +57,116 @@ API(notch) void notch(float x,float y,float dir,float strength){
  }
  stored=false;++revision;
 }
-void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d){
- auto cut=marked&&d<50?findMark(fl(base.x),fl(base.y),false):nullptr;
- if(!cut&&!severed){rod(base,top,r0,r1,bark,n);return;}
- // Two sloping planes meet inside the trunk. There is no intact cylinder
- // behind the wound. Match the taper and lean of the original tree.
- float kerf=atHeight(base.x,base.y);
- n=cut?cut->n:0;
- // Disjoint rings leave bark between strikes at different heights.
- for(int layer=0;layer<mx(1,n);layer++){
- auto *w=n?&cut->marks[layer]:nullptr;
- float centerZ=w?w->height:kerf;
- if(severed&&centerZ<kerf-.045f)continue;
- bool first=severed?centerZ<=kerf+.045f:layer==0;
- float lo=first?base.z:z+.5f*(cut->marks[layer-1].height+centerZ);
- float hi=layer+1==n||!n?top.z:z+.5f*(cut->marks[layer+1].height+centerZ);
- if(lo>=top.z||hi<=base.z)continue;
- V prev[7];float prevDepth=0;
- for(int i=0;i<=sides;i++){
-  int j=i%sides;float yaw=j*TAU/sides;
-  V normal={cos1(yaw),sin1(yaw),0};
-  float bite=w?w->depth[j]:0,limit=mx(.001f,mn(z+centerZ-lo,hi-z-centerZ));
-  float height=z+centerZ+mn(.021f,limit*.15f)*sin1(yaw*5);
-  float half=mx(.002f,sm(0,.28f,bite)*.048f+mn(.27f,r0*.88f)*bite);
-  half=mn(half,limit*.8f);
-  float levels[]={lo,height-half,height-half*.18f,height,height+half*.17f,height+half,hi};
-  float depth[]={0,0,.79f*bite,bite,.82f*bite,0,0};
-  V ring[7];
-  for(int k=0;k<7;k++){
-   float u=sat((levels[k]-base.z)/(top.z-base.z));
-   ring[k]=mix(base,top,u)+normal*(mix(r0,r1,u)*(1-depth[k]));
-  }
-  if(severed&&first){
-   // Expose the heartwood on the moving section. Nothing below the
-   // middle ring of the existing wedge belongs to the falling mesh.
-   float u=sat((z+kerf-base.z)/(top.z-base.z));
-   V center=mix(base,top,u);
-   if(i)surface(center,ring[3],prev[3],rgb(0xe7a457));
-  }
-  if(i)for(int k=severed&&first?3:0;k<6;k++){
-   V color=bark;
-   if(k>0&&k<5&&bite+prevDepth>.001f){
-    color=rgb(k==1?0xffce82:k==2?0xcc782d:k==3?0x763617:0xe09a56);
-    color=color*(.91f+.18f*rand1(j+32));
-   }
-   surface(prev[k],ring[k],prev[k+1],color);
-   surface(prev[k+1],ring[k],ring[k+1],color);
-  }
-  for(int k=0;k<7;k++)prev[k]=ring[k];
-  prevDepth=bite;
+// A blade removes a wedge. The profile is the maximum of all the
+// wedges at this angle. A new strike cannot put wood back into a cut.
+// The two slopes are linear, so only tips, edges and crossings matter.
+constexpr int rings=10;
+struct Section {
+ float height[4*rings+2],depth[4*rings+2];int count;
+ void add(float z,float d){
+  if(count&&z<=height[count-1]+.00001f)return;
+  height[count]=z;depth[count++]=d;
  }
+};
+void profile(Section &s,Notch *m,int j,float lo,float hi,float width){
+ int n=m?m->n:0;
+ float a[rings+2],b[rings+2];
+ a[0]=lo;b[0]=0;
+ for(int i=0;i<n;i++){
+  const auto &w=m->marks[i];
+  a[i+1]=w.height;b[i+1]=w.depth[j];
+ }
+ a[n+1]=hi;b[n+1]=0;
+ // Extend the deeper flank of each V across shallower nearby hits.
+ for(int i=2;i<=n;i++)b[i]=mx(b[i],b[i-1]-(a[i]-a[i-1])/width);
+ for(int i=n-1;i>=1;i--)b[i]=mx(b[i],b[i+1]-(a[i+1]-a[i])/width);
+ auto amount=[&](float z){
+  float d=0;
+  for(int i=1;i<=n;i++)d=mx(d,b[i]-ab(z-a[i])/width);
+  return d;
+ };
+ s.count=0;s.add(lo,amount(lo));
+ for(int i=0;i<=n;i++){
+  // Skip marks outside the surviving piece, but keep their flanks.
+  float u=i?a[i]:mn(lo,a[1]),v=i<n?a[i+1]:mx(hi,a[i]);
+  if(v<=lo||u>=hi)continue;
+  float end=u+b[i]*width,start=v-b[i+1]*width;
+  if(end<start){
+   if(end>lo&&end<hi)s.add(end,0);
+   if(start>lo&&start<hi)s.add(start,0);
+  }else if(i>0&&i<n){
+   float mid=(end+start)*.5f;
+   if(mid>lo&&mid<hi)s.add(mid,mx(0,(end-mid)/width));
+  }
+  if(i<n&&v>lo&&v<hi)s.add(v,b[i+1]);
+ }
+ s.add(hi,amount(hi));
+}
+
+void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stump=false){
+ float x=base.x+modelTile.x,y=base.y+modelTile.y;
+ auto cut=marked&&d<90?findMark(fl(x),fl(y),false):nullptr;
+ if(!stump&&!severed&&(!cut||!cut->n)){
+  rod(base,top,r0,r1,bark,d<7?sides:n);return;
+ }
+ bool chipped=stump&&cell(fl(x),fl(y)).chipped;
+ float kerf=mn(top.z-z-.001f,atHeight(x,y)*(chipped?.51f:1.f));
+ float lo=severed?kerf:base.z-z,hi=stump?kerf:top.z-z;
+ if(hi<=lo)return;
+ auto along=[&](float t){return sat((z+t-base.z)/(top.z-base.z));};
+ V center=mix(base,top,along(kerf));
+ if(bend)pivot=center;
+ // Each angular column is evaluated just once. Stitch neighbouring
+ // profiles in height order, including asymmetric strikes around a trunk.
+ Section columns[2];V verts[2][4*rings+2],lastRim={};
+ for(int i=0;i<=sides;i++){
+  int j=i%sides;
+  float yaw=j*TAU/sides;
+  V normal={cos1(yaw),sin1(yaw),0};
+  auto &s=columns[i&1],&prev=columns[(i+1)&1];
+  V *p=verts[i&1],*q=verts[(i+1)&1];
+  profile(s,cut,j,lo,hi,mn(.36f,.083f+.88f*r0));
+  for(int k=0;k<s.count;k++){
+   float f=along(s.height[k]);
+   float r=mix(r0,r1,f)*(1-s.depth[k]);
+   p[k]=mix(base,top,f)+normal*r;
+  }
+  if(chipped){
+   float bite=sm(.43f,.98f,-normal.y);
+   V &edge=p[s.count-1];
+   edge=center+(edge-center)*(.97f-.14f*bite);
+   edge.z+=mn(.17f*hi,.08f*r0)*(normal.x-.55f*bite);
+  }
+  if(i){
+   int a=0,b=0;
+   while(a+1<prev.count||b+1<s.count){
+    bool left=b+1==s.count||(a+1<prev.count&&prev.height[a+1]<=s.height[b+1]);
+    float delta=left?prev.depth[a+1]-prev.depth[a]:s.depth[b+1]-s.depth[b];
+    V shade=bark;
+    if(ab(delta)>.0001f){
+     float bite=mx(mx(prev.depth[a],s.depth[b]),left?prev.depth[a+1]:s.depth[b+1]);
+     shade=mix(rgb(delta>0?0xfbc377:0xe69d60),rgb(0x97451f),bite*.78f)*(.94f+.12f*rand1(j+32));
+    }
+    surface(q[a],p[b],left?q[a+1]:p[b+1],shade);
+    if(left)a++;else b++;
+   }
+  }
+  if(!stump&&!severed)continue;
+  V edge=p[stump?s.count-1:0];
+  if(i){
+   if(severed)surface(center,edge,lastRim,rgb(0xe7a457));
+   else{
+    constexpr float widths[]={1,.9f,.71f,.65f,.43f,.37f,.12f};
+    constexpr U grain[]={0xe39953,0xffd58a,0xc98946,0xf7bd70,0xcf8544,0xffcf83};
+    V a=lastRim,b=edge;
+    for(int l=1;l<7;l++){
+     V u=mix(center,lastRim,widths[l]),v=mix(center,edge,widths[l]);
+     surface(a,b,u,rgb(grain[l-1]));surface(u,b,v,rgb(grain[l-1]));a=u;b=v;
+    }
+    surface(center,a,b,rgb(0xd8884a));
+   }
+  }
+  lastRim=edge;
  }
 }
 }

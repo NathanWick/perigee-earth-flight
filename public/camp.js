@@ -11,11 +11,40 @@ const fieldcraft=(()=>{
  try{
   const bag=JSON.parse(localStorage.getItem(bagKey))
   if(bag&&Number.isSafeInteger(bag.logs)&&bag.logs>=0)logs=bag.logs
-  for(const d of bag?.drops||[])if(d.pose?.length===9&&d.pose.every(Number.isFinite))drops.push({pose:d.pose,world:d.world})
+  for(const d of bag?.drops||[])if(d.pose?.length===9&&d.pose.every(Number.isFinite))drops.push({pose:d.pose,world:d.world,bark:d.bark})
   torch=bag?.torch===true
   Object.assign(goods,bag?.goods||{})
  }catch{}
  const point=(x,y)=>Math.floor(x)+','+Math.floor(y)
+ // The multiplayer strike stream already has ordering and replay. Only
+ // solo needs a local record of the angle and depth of unfinished cuts.
+ const cutKey='perigee.axe.v1',cuts=new Map()
+ function saveCuts(){
+  try{localStorage.setItem(cutKey,JSON.stringify([...cuts.values()]))}
+  catch{notify('Storage full · New axe marks are session only')}
+ }
+ function restoreCuts(){
+  cuts.clear();scars.clear();m.clearNotches()
+  let saved
+  try{saved=JSON.parse(localStorage.getItem(cutKey))}catch{}
+  if(!Array.isArray(saved))return
+  for(const row of saved){
+   if(!Array.isArray(row)||row.length<6||row.length>33||row.length%3||!row.every(Number.isFinite))continue
+   const [x,y]=row,k=point(x,y)
+   cuts.set(k,row)
+   for(let i=3;i<row.length;i+=3){
+    m.setCut(x,y,row[i]);m.notch(x,y,row[i+1],row[i+2])
+   }
+   scars.set(k,row.length/3-1)
+  }
+ }
+ function recordCut(t,height,dir){
+  const row=cuts.get(t.key)||[t.x,t.y,m.logBark(t.x,t.y,t.h,t.lo,t.hi)]
+  row.push(height,dir,1/t.need)
+  cuts.set(t.key,row)
+  m.setCut(t.x,t.y,height);m.notch(t.x,t.y,dir,1/t.need)
+  saveCuts()
+ }
  const eligible=()=>s.walk&&s.body===0&&!s.trip&&!forge.enabled
  const fireIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-1 6-6 8-6 12a6 6 0 0 0 12 0c0-3-1-5-3-7l-.3 4c-2-1-1-6-2.7-9Z"/><path d="M4 22l16-3M4 19l16 3"/></svg>'
  const packIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6V4c0-2 8-2 8 0v2M4 19V9c0-5 16-5 16 0v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 11h16M8 10v3m8-3v3M8 17h8"/></svg>'
@@ -57,7 +86,7 @@ const fieldcraft=(()=>{
  function useCraft(i,mode='Till'){
   if(!eligible()||panel)return
   if(i===8){build();return}
-  if(i===6&&mode!=='Till')return forge.scoop(mode==='Refill',goods.spade)
+  if(i===6&&mode!=='Till')return forge.scoop(mode==='Refill',goods.spade,mode==='Steps')
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   const reach=Math.max(1.05,Math.min(2.6,1.57/Math.tan(Math.max(.2,s.tilt||0))))
   const a=Math.floor(x+u*reach),b=Math.floor(y+v*reach),z=m.footing(a+.5,b+.5,c[21]+1.26),key=point(a,b)
@@ -95,16 +124,18 @@ const fieldcraft=(()=>{
  }
  function stumpLog(x,y,op){
   // Clear the remaining wood. Drop each section on its own side.
-  scatter(x,y,m.elevation(x,y),0,op===53?1:-1)
+  const k=point(x,y)
+  scatter(x,y,m.elevation(x,y),0,op===53?1:-1,scope()?undefined:cuts.get(k)?.[2])
+  if(!scope()&&op===53&&cuts.delete(k))saveCuts()
  }
- function scatter(x,y,z,kind,side=0){
+ function scatter(x,y,z,kind,side=0,bark){
   const count=kind?2:1
   for(let j=0;j<count;j++){
    const a=x+(side?.749*side:j?.52:-.37),b=y+(side?.042:j?.39:.08),size=kind?.16:.2,len=kind?.1:.35
    const g=m.footing(a,b,z+.9)
    const u=Math.abs(g-z)<1.35?a:x,v=Math.abs(g-z)<1.35?b:y,h=(u===a?g:z)+size
    const dx=side?.269:len,dy=side?-.224*side:0
-   drops.push({pose:[u-dx,v-dy,h,u+dx,v+dy,h,size,0,kind],world:scope(),bounce:s.time})
+   drops.push({pose:[u-dx,v-dy,h,u+dx,v+dy,h,size,0,kind],world:scope(),bark,bounce:s.time})
   }
   save()
  }
@@ -119,7 +150,8 @@ const fieldcraft=(()=>{
  }
  function split(t){
   m.splitPose(t.x,t.y,t.h,t.angle,t.n)
-  for(let j=0;j<t.n;j++)drops.push({pose:Array.from(loot.subarray(9*j,9*j+9)),world:scope(),tree:t})
+  const bark=m.logBark(t.x,t.y,t.h,t.lo,t.hi)
+  for(let j=0;j<t.n;j++)drops.push({pose:Array.from(loot.subarray(9*j,9*j+9)),world:scope(),tree:t,bark})
   save()
  }
  function collect(on,x,y){
@@ -147,14 +179,14 @@ const fieldcraft=(()=>{
     continue
    }
    if(dist<best){best=dist;nearDrop=minerals[kind]+' · '+dist.toFixed(1)+' m · Walk within 1.2 m'}
-   if(n<128){loot.set(d.pose,n*9);loot[9*n+7]=progress;n++}
+   if(n<128){loot.set(d.pose,n*9);loot[9*n+7]=progress;if(!kind&&d.bark>0&&d.bark<=0xffffff)loot[9*n+8]=-d.bark;n++}
   }
   m.lootSize(n)
   if(change)save()
  }
  function save(){
 
-  try{localStorage.setItem(bagKey,JSON.stringify({logs,torch,goods,drops:drops.map(({pose,world})=>({pose,world}))}))}
+  try{localStorage.setItem(bagKey,JSON.stringify({logs,torch,goods,drops:drops.map(({pose,world,bark})=>({pose,world,bark}))}))}
   catch{notify('Backpack changes could not be saved')}
  }
  const fallTime=h=>m?.fallSeconds?.(h)??1.46
@@ -291,12 +323,12 @@ const fieldcraft=(()=>{
    }
    heldAxe=false;lockKey=null
    if(!forge.campEdit(tree.x,tree.y,contact*100,50))return
-   m.setCut(tree.x,tree.y,contact);m.notch(tree.x,tree.y,dir,1/tree.need)
+   recordCut(tree,contact,dir)
    action={...tree,start:s.time,mode:2,angle:best,n:Math.max(3,Math.floor(tree.h/3))}
    split(action)
    tree=null
   }else{
-   m.setCut(tree.x,tree.y,contact);m.notch(tree.x,tree.y,dir,1/tree.need)
+   recordCut(tree,contact,dir)
    scars.set(tree.key,n)
    action={...tree,start:s.time,mode:1,angle:dir,n:0}
   }
@@ -475,5 +507,5 @@ const fieldcraft=(()=>{
    if(e.code==='KeyT'||e.code==='KeyV')key(e.code)
   }
  },true)
- return {stumpLog,goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
+ return {restoreCuts,stumpLog,goods,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){logs+=n;save()},attach,frame,clear,replay,travel,key,chop,hide:()=>hud(false),get logs(){return logs},get target(){return tree}}
 })()

@@ -26,7 +26,7 @@ const run=()=>{
   return p
  }
  function at(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0);s.tilt=.38;return frame()}
- return {s,kit:fieldcraft,forge,at,frame,$,step:()=>run(s,1/120,{}),get notice(){return notice}}
+ return {s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
  `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),storage,{})
 }
 let game=run()
@@ -201,10 +201,10 @@ game.forge.undo()
 assert.equal(wasm.terrainLevel(0,0),0)
 game.at(0,0)
 dig()
-assert.equal(wasm.terrainLevel(0,2),-.5)
+assert.equal(wasm.terrainLevel(0,3),-.5)
 for(let i=0;i<80;i++)game.step()
 game.kit.useCraft(6,'Refill')
-assert.equal(wasm.terrainLevel(0,2),0)
+assert.equal(wasm.terrainLevel(0,3),0)
 console.log('Underfoot scoop, gravity, save reload, undo, aimed scoop and refill passed')
 // Follow actual controls and 120 Hz gravity through previously sampled rock.
 reload()
@@ -253,6 +253,36 @@ game.frame()
 assert(c[1]<76.6,'can back out alongside a curved wall')
 console.log('Fall, deep continuation, lateral excavation, replay and wall clearance passed')
 
+// Dig a real shaft, raise the gaze for the first tread, then select
+// Steps and walk each cut with the regular walking integrator.
+reload()
+game.at(0,0)
+game.s.tilt=1.25
+for(let swipe=0;swipe<10;swipe++){
+ dig()
+ for(let i=0;i<85;i++)game.step()
+}
+const bottom=game.s.feet
+assert(bottom===-5)
+console.log('Stairwell bottom',bottom)
+let climbed=0
+for(let n=0;n<12;n++){
+ game.s.tilt=n===0?-.26:.12
+ game.kit.useCraft(6,n===0?'Dig':'Steps')
+ assert.match(game.notice,/Step cut/)
+ for(let j=0;j<104;j++)game.step({forward:1})
+ game.frame()
+ const height=game.s.feet??wasm.footing(c[0],c[1],0)
+ climbed++
+ assert(height>=bottom+.52*climbed-.02)
+ if(height>=-.01)break
+}
+assert(climbed>=8&&c[1]>17&&game.s.feet==null&&wasm.footing(c[0],c[1],0)===0)
+assert(!game.s.jump&&!game.s.wings)
+reload()
+assert(Math.abs(wasm.footing(0,1.5,bottom+.7)-(bottom+.52))<.02)
+console.log('Cut stairs, climbed out on foot, reloaded treads')
+
 // Two clients can queue the same swing before they see each other's edits.
 // Award the collectible to the first cut in journal order, once per half.
 game.forge.world('wood-test')
@@ -272,3 +302,34 @@ game.forge.world('wood-test')
 accept(['fell',-10,8,99,50],cutOp('remote-half',57),cutOp('local-half',57),cutOp('local-base',53))
 assert.equal(bag().drops.length,n+1)
 console.log('Concurrent stump hits and journal replay passed')
+// A half-chopped solo tree must survive a complete WASM marks reset,
+// an unrelated world load and a return to solo, exactly once.
+game.forge.world('')
+game.at(148.781036,405.139476)
+const selected=game.kit.target
+assert(selected&&selected.h>12)
+assert(cut());frame(.25);frame(.64)
+const {x:bx,y:by}=selected
+assert.equal(wasm.cutLayers(bx,by),1)
+const firstCut=wasm.cutHeight(bx,by)
+assert.equal(wasm.logBark(bx,by,selected.h,selected.lo,selected.hi),0xcac6aa)
+wasm.clearNotches();reload()
+game.at(bx,by-2.23)
+assert.equal(game.kit.target.hits,1)
+assert.equal(wasm.cutHeight(bx,by),firstCut)
+game.forge.world('isolated');assert.equal(wasm.cutLayers(bx,by),0)
+game.forge.world('');game.at(bx,by-2.23)
+assert.equal(wasm.cutLayers(bx,by),1)
+assert.equal(game.kit.target.hits,1)
+game.s.tilt=.29
+for(let j=1;j<selected.need;j++){
+ assert(cut());frame(.25);draw();frame(.65)
+}
+assert.equal(c[188],2)
+assert(wasm.cutLayers(bx,by)>=2)
+assert(bag().drops.some(d=>d.bark===0xcac6aa))
+const count=wasm.cutLayers(bx,by)
+wasm.clearNotches();reload();game.at(bx,by-2.23)
+assert(game.kit.target.stump)
+assert.equal(wasm.cutLayers(bx,by),count)
+console.log('Persistent pale bark, partial strokes, felling and stump replay passed')

@@ -557,6 +557,8 @@ function displays(){
    $('route').textContent=label+'  ·  ↓ '+speed+'  ·  0 Hold'
   }
  }
+ if(s.course)$('route').textContent=pad.using?'COURSE LOCK · R3 Release':'COURSE LOCK · Q Release'
+ else if(s.freeLook&&!s.landed&&!s.auto&&!s.homing&&!s.launch&&!s.coast)$('route').textContent='FREE LOOK · Middle-click to center'
  if(s.duskCruise)$('route').textContent='WEST · SOLAR CRUISE   F4'
  expeditionHUD()
  if(typeof playMenu!=='undefined')playMenu.hud()
@@ -574,6 +576,42 @@ function navInput(){
  return {level:flightDeck.settings.level,forward:keys.both?1:move.forward,side:move.side,turn:move.look,pitch:move.vertical,
   lift:Number(!!keys.Space)-Number(!!(keys.KeyX||keys.ControlLeft||keys.ControlRight)),boost:move.boost,quick:move.quick}
 }
+// The camera stores a relative pose. It never supplies a heading to the
+// flight integrator, including on the frame that releases free look.
+function panShip(q,x,y){
+ q.freeLook=true
+ const yaw=(q.orbitYaw||0)+x
+ q.orbitYaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))
+ const base=q.pitch+(q.lookTilt||0)
+ q.orbitPitch=Math.max(-1.565-base,Math.min(1.565-base,(q.orbitPitch||0)+y))
+}
+function courseInput(q,c,dt){
+ if(q.walk||q.trip||q.homing||q.launch||q.landed||q.auto||q.coast||q.duskCruise||q.h<25){
+  if(q.course)q.course=q.freeLook=false
+  if(q.walk||q.trip||q.homing){q.freeLook=false;q.orbitYaw=q.orbitPitch=0;return}
+ }
+ if(q.course){
+  if(c.forward<-.05||Math.abs(c.side)>.08||Math.abs(c.lift)>.08){
+   q.course=q.freeLook=false
+  }else{
+   if(c.turn||c.pitch)panShip(q,c.turn*dt*2.43,c.pitch*dt*1.65)
+   c.turn=c.pitch=0;c.forward=1
+  }
+ }else if(c.turn||c.pitch)q.freeLook=false
+ if(!q.freeLook){
+  const d=Math.exp(-Math.min(dt,.15)*9)
+  q.orbitYaw=(q.orbitYaw||0)*d;q.orbitPitch=(q.orbitPitch||0)*d
+  if(Math.abs(q.orbitYaw)+Math.abs(q.orbitPitch)<.0001)q.orbitYaw=q.orbitPitch=0
+ }
+}
+function toggleCourse(){
+ if(s.course){s.course=s.freeLook=false;notify('Course released · Manual flight');return}
+ if(s.walk||s.landed||s.homing||s.auto||s.trip||s.launch||s.coast||s.h<30||s.duskCruise)
+  return notify('Fly manually above 30 m to hold a course')
+ manual()
+ s.course=true;s.aimed=true;s.hold=false;s.riseTo=0
+ notify(pad.using?'Course locked · Right stick looks · R3 releases':'Course locked · Left-drag to look · Q releases')
+}
 function flightKey(key){
  if(s.trip||s.walk||s.homing)return
  if(s.landed){
@@ -585,6 +623,7 @@ function flightKey(key){
 }
 function recenter(){
  if(s.walk||s.trip)return
+ if(s.freeLook||s.course){s.freeLook=false;return}
  manual()
  s.aimed=true;s.pitch=s.h>100000?Math.PI/2:0;s.orbitYaw=s.orbitPitch=0
 }
@@ -638,11 +677,10 @@ function tick(t,early=false){
   if(s.walk&&!s.trip)dt=Math.min(.20,dt)
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   pad.mixInput(ctrl,gamepad)
+  courseInput(s,ctrl,dt)
   if(s.duskCruise)sunset.track(s)
   if(typeof helios!=='undefined'&&helios.active)ctrl={}
   if(!s.walk&&!s.trip&&!s.homing){
-   const d=Math.exp(-Math.min(dt,.15)*9)
-   if(!drag){s.orbitYaw=(s.orbitYaw||0)*d;s.orbitPitch=(s.orbitPitch||0)*d}
    if(s.landed)steerMount(s,ctrl.turn*dt*2.43,ctrl.pitch*dt*1.65)
    if(s.landed&&Math.hypot(joyX,joyY)>.1)flightKey('KeyW')
   }
@@ -660,6 +698,7 @@ function tick(t,early=false){
    fly(s,pulse,footTap.ctrl);dt-=pulse
   }
   footTap=flightTap=null
+  if(s.body===0)alpine.flowStep?.(fullStep)
   fly(s,dt,ctrl)
   if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)
   if(typeof skyTime!=='undefined')skyTime.update(Math.max(0,s.time-before),compressed||s.time-before>fullStep+.015)
@@ -825,6 +864,7 @@ function menu(v,help=false){
  if(v){playMenu.show(help);$('menu').showModal();$('resume').focus()}else $('menu').close()
 }
 function manual(){
+ if(s.auto||s.launch||s.coast)s.freeLook=false
  s.duskCruise=null;s.fallFast=false
  if(noticeState)clearNotice()
  if(s.trip||s.walk||s.homing)return
@@ -968,6 +1008,7 @@ function coast(){
  notify(s.coast?'Engines off · Free orbit':'Flight assist on')
 }
 function toggleHover(){
+ s.course=s.freeLook=false
  if(s.walk||s.landed||s.trip||s.homing)return
  manual();s.launchHold=false;s.hold=!s.hold
  notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
@@ -1000,7 +1041,7 @@ const handlers={LandingSpeed:()=>landingSpeed.open(),Digit8:()=>{
  }
  if(!s.free||s.h<20000)return notify('Release thrust above 20 km for accelerated free fall')
  s.fallFast=!s.fallFast;notify(s.fallFast?'Accelerated free fall · 8 for real time':'Real time')
-},Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk){s.third=!s.third;notify(s.third?'Third person':'First person');return}firstPerson=!firstPerson;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
+},Course:toggleCourse,Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk){s.third=!s.third;notify(s.third?'Third person':'First person');return}firstPerson=!firstPerson;s.freeLook=false;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
  if(['petName','speciesSearch','spawnSearch'].includes(e.target.id)&&e.code!=='Escape')return
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
@@ -1011,6 +1052,7 @@ window.onkeydown=e=>{
   lensZoom(k==='Backslash'?0:k==='Minus'||k==='NumpadSubtract'?1:-1)
   e.preventDefault();return
  }
+ if(k==='KeyQ'&&!paused&&!panel&&!s.walk&&!s.landed){e.preventDefault();toggleCourse();return}
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
@@ -1075,8 +1117,8 @@ function releaseSteering(){
 function mouseSteer(x,y){
  if(s.homing||!x&&!y)return
  manual()
- steerMount(s,x*.0044+(s.orbitYaw||0),y*.0038+(s.orbitPitch||0))
- s.orbitYaw=s.orbitPitch=0
+ s.freeLook=false
+ steerMount(s,x*.0044,y*.0038)
 }
 canvas.addEventListener('mousedown',e=>{
  if(paused||panel||s.walk||s.trip)return
@@ -1109,7 +1151,7 @@ canvas.onpointerdown=e=>{
  if(!s.walk&&e.button===0&&document.pointerLockElement===canvas&&giants.canFly()){giants.fire();return}
  if(document.pointerLockElement===canvas)return
  try{canvas.setPointerCapture(e.pointerId)}catch{}
- drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:e.button===2||e.pointerType!=='mouse'||firstPerson}
+ drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:e.button===2||(e.pointerType!=='mouse'&&!s.course)}
 }
 canvas.onpointerup=e=>{
  if(drag&&!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<5&&!s.landed&&e.button===0){
@@ -1139,13 +1181,8 @@ canvas.onpointermove=e=>{
  }
  if(s.trip)return
  if(!drag.moved)return
- if(e.buttons&2||drag.steer||flightDeck.settings.level||s.h>55000){
-  mouseSteer(x,y)
- }else{
-  s.orbitYaw=(s.orbitYaw||0)+x*.005
-  s.orbitYaw=Math.atan2(Math.sin(s.orbitYaw),Math.cos(s.orbitYaw))
-  s.orbitPitch=Math.max(-1.3,Math.min(1.3,(s.orbitPitch||0)+y*.004))
- }
+ if(e.buttons&2||drag.steer)mouseSteer(x,y)
+ else panShip(s,x*.005,y*.004)
 }
 canvas.onlostpointercapture=()=>{drag=null}
 for(const [id,code] of [['boost','ShiftLeft'],['ascend','Space'],['descend','KeyX']]){

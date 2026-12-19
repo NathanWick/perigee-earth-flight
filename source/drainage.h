@@ -3,14 +3,18 @@
 namespace runoff {
 constexpr int N=2048;
 constexpr float dry=-50000;
-struct Tile{int x,y,next;bool dirty,seen,wet;};
-struct Node{float z,depth,bed,spill,head;int slot;};
+struct Tile{int x,y,next;bool dirty,seen,wet;U stamp;};
+struct Node{float z,depth,bed,spill,head,level,next,front;int slot;};
 Tile tile[N];Node cells[N*64];
 int table[4096],tiles,queue[N],heap[N*64+1],len;
-bool pending,busy;
+bool pending,busy,live;
+U epoch=1;
+void schedule();void update();
+int moving[N*64],movingCount;
+float remainder;
 void reset(){
  if(tiles)memset(table,0,sizeof table);
- tiles=0;pending=false;
+ tiles=movingCount=0;pending=false;remainder=0;++epoch;
 }
 int get(int i,int j,bool add=false){
  int &p=table[seed(i,j)&4095];
@@ -19,7 +23,7 @@ int get(int i,int j,bool add=false){
  }
  if(!add||tiles==N)return -1;
  int id=tiles++;tile[id]={i,j,p,true,false,false};p=id+1;
- for(int a=0;a<64;a++)cells[id*64+a].depth=-1;
+ for(int a=0;a<64;a++){auto &n=cells[id*64+a];n.depth=-1;n.front=0;n.level=dry;}
  return id;
 }
 void changed(int x,int y,int r){
@@ -73,9 +77,11 @@ void refresh(int id){
    n.depth=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
    n.z=baseTerrain(x,y);
   }
+  float previous=n.level==dry?0:mx(0,n.level-n.bed);
   n.bed=n.z+sculpt::offset(x,y)-n.depth;
   if(auto b=lookup(x,y))n.bed=mx(n.bed,b->top);
   if(strata::cut(x,y))n.bed=mn(n.bed,strata::ground(x,y));
+  n.level=mx(n.bed,mn(n.level,n.bed+previous));
   if(n.depth>.001f)t.wet=true;
  }
 }
@@ -137,19 +143,131 @@ void update(){
  busy=true;pending=false;
  for(int i=0;i<tiles;i++)tile[i].seen=false;
  for(int i=0;i<tiles;i++)if(tile[i].dirty&&!tile[i].seen)solve(i);
- busy=false;
+ schedule();busy=false;
 }
+// Keep the priority flood as the equilibrium solution. A newly opened
+// channel must be reached over a wet edge before it can start filling.
+// All reads in one substep see the old level (no scan-direction bias).
+void schedule(){
+ movingCount=0;
+ for(int i=0;i<tiles*64;i++){
+  auto &n=cells[i];
+  float target=mx(n.bed,n.head);
+  if(!live||n.depth>.001f||ab(n.level-target)<.0005f){
+   n.level=target;n.front=0;continue;
+  }
+  if(n.head<=n.bed&&n.level<=n.bed+.001f){n.level=n.bed;n.front=0;continue;}
+  moving[movingCount++]=i;
+ }
+}
+API(liveFlow) void liveFlow(int enabled){
+ update();live=enabled!=0;remainder=0;
+ if(!live)schedule();
+}
+// Rebuilding the journal (undo or co-op reconciliation) must not
+// empty existing pools and start every wave again. Save only the wet
+// edited tiles and restore their levels at matching world coordinates.
+struct PriorWater{int x,y;float level[64];};
+PriorWater prior[N];
+API(snapshotFlow) int snapshotFlow(){
+ if(!live)return 0;
+ update();
+ int count=0;
+ for(int t=0;t<tiles;t++){
+  auto &p=prior[count];bool wet=false;
+  for(int j=0;j<64;j++){
+   auto &n=cells[t*64+j];float d=n.level-n.bed;
+   p.level[j]=d>.001f&&n.depth<=.001f?n.level:dry;
+   wet|=p.level[j]!=dry;
+  }
+  if(wet){p.x=tile[t].x;p.y=tile[t].y;count++;}
+ }
+ return count;
+}
+API(restoreFlow) void restoreFlow(int count){
+ if(!live||count<=0||count>N)return;
+ update();
+ for(int i=0;i<count;i++){
+  auto &p=prior[i];int t=get(p.x,p.y);
+  if(t<0)continue;
+  for(int j=0;j<64;j++){
+   auto &n=cells[t*64+j];float h=p.level[j];
+   if(h>n.bed&&n.depth<=.001f)n.level=h;
+  }
+  tile[t].stamp=epoch+1;
+ }
+ schedule();stored=false;++epoch;
+}
+API(flowStep) int flowStep(float seconds){
+ if(!live)return 0;
+ update();
+ if(!movingCount){remainder=0;return 0;}
+ remainder+=mn(.35f,mx(0,seconds));
+ constexpr float dt=1.f/30;
+ if(remainder<dt)return movingCount;
+ bool changed=false;
+ while(remainder>=dt&&movingCount){
+  remainder-=dt;
+  for(int j=0;j<movingCount;j++){
+   int i=moving[j];auto &n=cells[i];
+   float goal=mx(n.head,n.bed),depth=n.level-n.bed;
+   n.next=n.level;
+   if(n.level>goal){
+    // Recession dries shallow margins first. A new solid wall itself
+    // displaces the water immediately in refresh().
+    n.next=mx(goal,n.level-dt*(.33f+.57f*root(depth)));continue;
+   }
+   float supply=dry,excess=0;
+   for(int k=0;k<4;k++){
+    int p=neighbour(i,k);if(p<0)continue;
+    auto &b=cells[p];
+    if(b.level<=b.bed+.005f||b.head<n.head-.001f)continue;
+    supply=mx(supply,b.level);
+    excess=mx(excess,b.level-b.bed);
+   }
+   // The original water level and downhill spill bound the surge.
+   // Head difference accelerates the advancing front. A narrow lip
+   // spreads more slowly than the release of a deep reservoir.
+   if(supply<=n.level+.00001f)continue;
+   float head=mx(0,supply-n.level);
+   if(depth<.001f&&n.front<1){
+    n.front=mn(1,n.front+dt*mn(10.f,1.45f+root(9.81f*excess)+.64f*root(19.62f*head)));
+    if(n.front<1)continue;
+   }
+   float rise=dt*(.37f+.9f*root(9.81f*head)+.28f*root(excess));
+   n.next=mn(mn(goal,supply),n.level+rise);
+  }
+  int out=0;
+  for(int j=0;j<movingCount;j++){
+   int i=moving[j];auto &n=cells[i];
+   bool done=ab(n.next-mx(n.head,n.bed))<.00025f;
+   if(done){n.next=mx(n.head,n.bed);n.front=0;}
+   else moving[out++]=i;
+   if(n.level!=n.next){
+    n.level=n.next;changed=true;
+    tile[i>>6].stamp=epoch+1;
+   }
+  }
+  movingCount=out;
+ }
+ if(changed){stored=false;++epoch;}
+ return movingCount;
+}
+U stamp(float x,float y){
+ int a=get(int(fl(x))>>3,int(fl(y))>>3);return a<0?0:tile[a].stamp;
+}
+
 // Estimate the current on a wet surface from the downhill differences
 // between its connected neighbours. The pool itself remains level.
 V current(int x,int y){
  int i=index(x,y);if(i<0||busy)return {};
  update();auto &n=cells[i];
- if(n.head<=n.bed+.012f)return {};
+ if(n.level<=n.bed+.001f)return {};
  V d={};
  for(int k=0;k<4;k++){
   int a=neighbour(i,k);if(a<0)continue;
-  auto &b=cells[a];if(b.head<=b.bed+.012f)continue;
-  float drop=mx(0,n.head-b.head);
+  auto &b=cells[a];if(b.head<=b.bed+.001f)continue;
+  float drop=mx(0,n.level-b.level);
   d.x+=dx[k]*drop;d.y+=dy[k]*drop;
  }
  float slope=root(dot(d,d));
@@ -161,7 +279,7 @@ struct Sample{float depth,lift;};
 Sample point(int x,int y){
  int a=index(x,y);
  if(a<0)return {-1,0};
- auto &n=cells[a];float d=mx(0,n.head-n.bed);
+ auto &n=cells[a];float d=mx(0,n.level-n.bed);
  return {d,d-n.depth};
 }
 Sample sample(float x,float y){

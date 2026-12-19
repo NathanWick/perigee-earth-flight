@@ -4,7 +4,26 @@ namespace tide {
 constexpr int D=196;
 struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;};
 Node cache[D][D];
-struct Point{V p; U color;bool water;};
+struct Point{V p; U color;bool water;float z,bed;};
+// A wet/dry edge ends where the bed meets the water plane. In particular
+// a dry vertex diagonal to the only wet corner never supplies a height.
+void shore(Point a,Point b,Point c){
+ if(!a.water&&!b.water&&!c.water)return;
+ if(a.water&&b.water&&c.water){tri(a.p,b.p,c.p,a.color,b.color,c.color);return;}
+ auto edge=[](Point wet,Point bank){
+  float d=mx(.012f,wet.z-wet.bed);
+  float u=mn(.975f,d/(d+mx(.005f,bank.bed-wet.z)));
+  V bankAtWater=bank.p+projectRay({0,0,wet.z-bank.z});
+  wet.p=mix(wet.p,bankAtWater,u);
+  return wet;
+ };
+ Point v[]={a,b,c},out[4];int n=0;
+ for(int i=0,j=2;i<3;j=i++){
+  if(v[i].water!=v[j].water)out[n++]=v[i].water?edge(v[i],v[j]):edge(v[j],v[i]);
+  if(v[i].water)out[n++]=v[i];
+ }
+ for(int i=2;i<n;i++)tri(out[0].p,out[i-1].p,out[i].p,out[0].color,out[i-1].color,out[i].color);
+}
 Point strip[2][D];
 int total;
 API(waveVertices) int waveVertices(){return total;}
@@ -51,12 +70,26 @@ void garden(){
 }
 void draw(){
  total=0;
- if(h>=145||count>CAP-75000||(land(X,Y)>.105f&&wetEdge(X,Y)>150&&!sculpt::nearby(X,Y)))return;
+ if(h>=145||count>CAP-75000)return;
+ // Include a visible edited shore even when the camera is outside its tile.
+ bool fine=false;
+ if(runoff::tiles){
+  runoff::update();
+  for(int j=int(fl(Y-96))>>3;!fine&&j<=(int(fl(Y+96))>>3);j++)
+   for(int i=int(fl(X-96))>>3;i<=(int(fl(X+96))>>3);i++){
+    int id=runoff::get(i,j);
+    if(id>=0&&(runoff::tile[id].wet||runoff::cells[id*64].spill<-runoff::dry)){
+     fine=true;break;
+    }
+   }
+ }
+ if(!fine&&land(X,Y)>.105f&&wetEdge(X,Y)>150&&!sculpt::nearby(X,Y))return;
  if(h<18)garden();
+ static U lastFlow[D][D];
  int start=count;
  float t=params[127]?params[127]:T;
  // One-metre edits can otherwise fall between both wave vertices.
- bool fine=runoff::tiles&&runoff::index(fl(X),fl(Y))>=0;
+
  float step=fine?1.f:2.f;int dim=fine?D:100;
  int ii=fl(X/step)-dim/2,jj=fl(Y/step)-dim/2;
  float fade=sm(145,16,h);
@@ -71,27 +104,29 @@ void draw(){
   auto &p=strip[j&1][i];
   if(d2>clip){p.water=false;p.p.z=-1e6f;continue;}
   auto &a=cache[U(u+33554432)%D][U(v+33554432)%D];
-  if(a.stamp!=revision||a.i!=int(x)||a.j!=int(y)){
+  U &flowStamp=lastFlow[U(u+33554432)%D][U(v+33554432)%D];
+  U stamp=fine?runoff::stamp(x,y):0;
+  if(a.stamp!=revision||a.i!=int(x)||a.j!=int(y)||flowStamp!=stamp){
+   flowStamp=stamp;
    float soil=land(x,y),edge=bankMeter(x,y,soil);
    bool wide=soil<.12f||habitat(x,y).kind==9;
    auto flow=runoff::sample(x,y);
    if(flow.depth>=0)edge=flow.depth>.001f?-mx(.5f,flow.depth*3):.8f;
    a={int(x),int(y),revision,edge,edge<4?freeSurface(x,y):0,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),4.4f*(noise(.025f*x,.025f*y)-.5f),wide,{}};
    if(flow.depth>0)a.current=runoff::current(int(x),int(y));
-   if(flow.depth==0){
-    // Stop the water at the bank instead of bending it up the wall.
-    float head=-50000;
-    for(int k=0;k<4;k++){
-     int px=int(x)+runoff::dx[k],py=int(y)+runoff::dy[k];
-     int n=runoff::index(px,py);
-     if(n>=0)head=mx(head,runoff::cells[n].head);
+   if(flow.depth>=0){
+    int index=runoff::index(int(x),int(y));
+    if(index>=0){
+     auto &node=runoff::cells[index];a.z=node.level;
+     if(node.depth<=.001f)a.wide=false;
     }
-    if(head> -50000)a.z=mn(a.z,head+.08f);
    }
    if(modified(fl(x),fl(y)))a.edge=100;
   }
   p.water=a.edge<0&&d2<96*96;
-  if(a.edge<4&&d2<101*101&&visible({x,y,a.z},step*3)){
+  if(fine&&!p.water){
+   p.z=p.bed=a.z;p.p=toCam({x,y,a.z-d2/12742000});p.color=0;
+  }else if(a.edge<4&&d2<101*101&&visible({x,y,a.z},step*3)){
    float f=fade*sm(96,26,root(d2)),edge=a.edge;
    float wave=crest(x,y,edge,t,a.warp);
    float current=root(dot(a.current,a.current));
@@ -103,10 +138,14 @@ void draw(){
    float strength=sm(.02f,1.48f,a.bed);
    float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave);
    if(edge>0)z-=edge*.17f;
-   p.p=toCam({x,y,z-d2/12742000});
+   p.z=z;p.bed=a.z-a.bed;p.p=toCam({x,y,z-d2/12742000});
    float breaker=sm(-18,-4,edge)*sm(.56f,1.12f,wave);
    float spray=sat(breaker*.92f+sm(-2.1f,0,edge+.61f*wave)*.87f);
    float foam=spray*sm(.06f,.7f,noise(.84f*x-.54f*t,.78f*y+.35f*t));
+   if(fine&&a.bed>.001f){
+    // Transient whitewater on descending reaches and the advancing front.
+    foam=mx(foam,.72f*sm(.33f,2.6f,current)*sm(.21f,.76f,noise(x*.93f+t,y*1.35f-.51f*t)));
+   }
    float glancing=1-sat(ab(Z-z)/root(.01f+d2+sq(Z-z)));
    float reflect=sq(glancing)*(.67f+.13f*wave);
    // Fade opacity as well as displacement. The old +1-f forced
@@ -120,6 +159,7 @@ void draw(){
   if(!i||!j)continue;
   Point &b=strip[(j-1)&1][i-1],&c=strip[(j-1)&1][i],&e=strip[j&1][i-1];
   if(!(b.water||c.water||e.water||p.water)||mn(mn(p.p.z,b.p.z),mn(c.p.z,e.p.z))< -99999)continue;
+  if(fine){shore(b,c,p);shore(b,p,e);continue;}
   tri(b.p,c.p,p.p,b.color,c.color,p.color);tri(b.p,p.p,e.p,b.color,p.color,e.color);
  }
  total=count-start;
