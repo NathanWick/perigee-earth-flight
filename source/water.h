@@ -72,7 +72,7 @@ void draw(){
  total=0;
  if(h>=145||count>CAP-75000)return;
  // Include a visible edited shore even when the camera is outside its tile.
- bool fine=runoff::flood::on&&ab(X-runoff::flood::ox-runoff::flood::half)<180&&ab(Y-runoff::flood::oy-runoff::flood::half)<180;
+ bool fine=runoff::flood::near(X,Y);
  if(runoff::tiles){
   runoff::update();
   for(int j=int(fl(Y-96))>>3;!fine&&j<=(int(fl(Y+96))>>3);j++)

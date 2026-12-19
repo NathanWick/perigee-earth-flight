@@ -1,6 +1,7 @@
 // Browser standard gamepad layout. Keep per-pad edges independent of keyboard state.
 const pad=(()=>{
  let index=-1,prev=[],active=false,held='',repeatAt=0,ui='',lastHint='',nextPaint=0,trigger=0,ready=true
+ let boarding=null
  let running=false,pushed=false,lastPush=-Infinity,lastClick=-Infinity,stillSince=-1,ux=0,uy=0
  function walkReset(){running=pushed=false;lastPush=lastClick=-Infinity;stillSince=-1}
  // Require a return through neutral and two deliberate pushes in a similar
@@ -124,7 +125,18 @@ const pad=(()=>{
    if(pressed[15]){openPanel('party');return}
    if(pressed[3]&&s.walk&&typeof giants!=='undefined'&&giants.interact('KeyE'))return
    if(pressed[3]&&s.walk&&typeof trail!=='undefined'&&trail.key('KeyF'))return
-   if(pressed[3]&&s.landed){surfaceMode();ready=false;return}
+   if(pressed[3]&&s.landed){
+    const walking=s.walk
+    surfaceMode()
+    // A held walk stick or held tool trigger must not launch the ship.
+    // Only gate those axes, never the camera, next press or other inputs.
+    if(walking!==s.walk){
+     walkReset()
+     boarding=s.walk?null:{x,y,stick:!!(x||y),lift:btn[0]||game.buttons[7].value>.09}
+     return {x:0,y:0,look,pitch,lift:0,boost:false,quick:false}
+    }
+    // Recall kept us on foot. Continue through normal stick polling.
+   }
    if(s.walk){
     if(pressed[0]&&!companions.armed)leap()
     if(pressed[12]){openPanel('reserves');return}
@@ -180,7 +192,14 @@ const pad=(()=>{
   }
   if(s.homing)return
   const pull=i=>Math.max(0,Math.min(1,((game.buttons[i]?.value||0)-.09)/.91))
-  const lift=s.walk?s.wings||s.swim?+btn[0]-btn[1]:0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],.54*pull(6)**1.65)
+  let lift=s.walk?s.wings||s.swim?+btn[0]-btn[1]:0:Math.max(+btn[0],pull(7))-Math.max(+btn[1],.54*pull(6)**1.65)
+  if(s.walk||!s.landed)boarding=null
+  if(boarding){
+   if(!lift||pressed[0]||pressed[7])boarding.lift=false
+   if(boarding.lift)lift=0
+   if(!x&&!y||Math.hypot(x-boarding.x,y-boarding.y)>.22)boarding.stick=false
+   if(boarding.stick)x=y=0
+  }
   if(!s.walk){
    const drive=x||y||lift>0
    if((s.auto||s.launch||s.coast)&&(drive||lift||look||pitch))manual()

@@ -4,17 +4,21 @@ skyPatch.width=skyPatch.height=25
 const shipImage=new Image()
 const skyRead=skyPatch.getContext('2d',{willReadFrequently:true})
 function surfaceMode(){
- if(document.pointerLockElement)document.exitPointerLock()
  if(!s.landed||s.trip)return
  forge.close()
  pendingFlight=null
- keys={};drag=null;joyX=joyY=0
+ // Recall only relocates the parked ship. Preserve held keys, touch
+ // movement and pointer lock until the player actually changes seats.
+ const recall=s.walk&&surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17
+ if(!recall){
+  if(document.pointerLockElement)document.exitPointerLock()
+  keys={};drag=null;joyX=joyY=0
+ }
  if(!s.walk){
   exitShip(s);firstPerson=true
   notify(pad.using?pad.legend('Push left stick twice to run · Hold L3 to sprint'):'WASD move  ·  Shift run  ·  Double-tap and hold Shift to sprint')
  }else{
-  const dist=surfaceDelta(s,s.ship.lat,s.ship.lon)[2]
-  if(dist>17){
+  if(recall){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
    notify(pad.using?pad.legend('Ship recalled · Y to board'):'Ship recalled · E to board')

@@ -1,40 +1,67 @@
-// A local finite volume experiment on top of the permanent drainage solution.
-// One square metre per sample. An excess depth of one metre is one cubic metre.
-// Slots are terrain samples, not journal entries. They survive an undo.
+// One metre per sample. The 161 m inspection map is a window, not a
+// boundary. Allocate 8 m squares along the actual path of the water.
 namespace flood {
-constexpr int width=161,half=width/2,total=width*width;
-constexpr int step[]={1,-1,width,-width};
+constexpr int width=161,half=width/2,total=width*width,capacity=2048;
 struct Cell{
  float base,water,delta,u,v;
  U revision;
- bool wall,surveyed,wet;
+ bool wall,surveyed,wet,listed;
 };
-Cell patch[total];
+struct Patch{int x,y,next;U stamp;};
+Patch patches[capacity];
+Cell pool[capacity*64];
+int chain[4096],used,active[capacity*64],size;
 struct Source{int x,y;float radius,amount,perTick;};
 Source sources[12];
 int ox,oy,count,quiet;
-bool on,awake;
+bool on,awake,limited;
 float time,escaped;
-U generation,lastEdit;
-int id(int x,int y){
- if(!on||U(x-ox)>=width||U(y-oy)>=width)return -1;
- return (y-oy)*width+x-ox;
+U lastEdit;
+int id(int x,int y,bool create=false){
+ if(!on)return -1;
+ int u=x>>3,v=y>>3,local=(y&7)*8+(x&7);
+ int &slot=chain[seed(u,v)&4095];
+ for(int p=slot;p;p=patches[p-1].next){
+  auto &a=patches[p-1];
+  if(a.x==u&&a.y==v)return (p-1)*64+local;
+ }
+ if(!create)return -1;
+ if(used>=capacity){limited=true;return -1;}
+ patches[used]={u,v,slot,0};
+ slot=++used;
+ return (used-1)*64+local;
 }
-bool inside(int k){return k>width&&k<total-width&&k%width&&k%width<width-1;}
-void invalidate(){
- stored=false;
- // Include old bounds in invalidation when the local patch is moved.
- generation=++epoch;
+bool near(float x,float y,float radius=100){
+ if(!on)return false;
+ for(int i=0;i<used;i++){
+  auto &a=patches[i];
+  if(ab(x-(a.x*8+4))<=radius+4&&ab(y-(a.y*8+4))<=radius+4)return true;
+ }
+ return false;
 }
+U stamp(int x,int y){
+ int k=id(x,y);
+ return k<0?0:patches[k>>6].stamp;
+}
+void list(int k){
+ if(pool[k].listed)return;
+ active[size++]=k;pool[k].listed=true;
+}
+void wake(){awake=true;quiet=0;}
+void levelChanged(int x,int y){
+ if(!on||awake)return;
+ // A dam or river can keep receding after the original edit.
+ if(id(x,y)>=0){wake();return;}
+ for(int j=0;j<4;j++)if(id(x+dx[j],y+dy[j])>=0){wake();return;}
+}
+API(floodLimited) int full(){return limited;}
 API(clearFlood) void clearFlood(){
  if(!on)return;
- on=awake=false;count=quiet=0;time=escaped=0;
- memset(patch,0,sizeof patch);
- invalidate();
+ on=awake=limited=false;count=quiet=0;time=escaped=0;
+ memset(pool,0,used*64*sizeof(Cell));memset(chain,0,sizeof chain);
+ size=used=0;stored=false;++epoch;
 }
-float height(int k){
- auto &p=patch[k];
- int x=ox+k%width,y=oy+k/width;
+float height(int x,int y,Cell &p){
  if(p.revision!=revision){
   p.revision=revision;p.surveyed=false;
   auto *c=lookup(x,y);
@@ -44,22 +71,37 @@ float height(int k){
  int i=tiles?index(x,y):-1;
  return i>=0?cells[i].level:p.base;
 }
-float volume(int k){return k<0?0:patch[k].water;}
+float height(int k){
+ auto &a=patches[k>>6];
+ return height(8*a.x+(k&7),8*a.y+((k>>3)&7),pool[k]);
+}
+float volume(int k){return k<0?0:pool[k].water;}
 API(floodAt) float water(int x,int y){return volume(id(x,y));}
 API(floodVolume) float remaining(){
  if(!on)return 0;
  double sum=0;
- for(auto &p:patch)sum+=p.water;
+ for(int j=0;j<used*64;j++)sum+=pool[j].water;
  return sum;
 }
 API(floodOut) float outflow(){return escaped;}
+Cell patch[total];
+API(floodNear) int nearby(int x,int y){return near(x,y,70);}
+API(floodFocus) void focus(int x,int y){
+ if(!on||ab(float(x))>30000000||ab(float(y))>11000000)return;
+ if(ox==x-half&&oy==y-half)return;
+ ox=x-half;oy=y-half;
+ memset(patch,0,sizeof patch);
+}
 API(pourWater) int pour(int x,int y,int amount){
  if(count>=12||amount<1||amount>3000||ab(float(x))>30000000||ab(float(y))>11000000)return 0;
- if(on&&(ab(x-ox-half)>half-18||ab(y-oy-half)>half-18))clearFlood();
- if(!on){ox=x-half;oy=y-half;on=true;}
  float r=amount<=120?2.5f:amount<=700?5.f:9.f;
+ if(!on){on=true;ox=x;oy=y;focus(x,y);}
+ // Reserve the full footprint before accepting any part of a dose.
+ for(int j=-int(r);j<=int(r);j++)for(int i=-int(r);i<=int(r);i++)
+  if(id(x+i,y+j,true)<0)return 0;
+ if(ab(x-ox-half)>half-18||ab(y-oy-half)>half-18)focus(x,y);
  sources[count++]={x,y,r,float(amount),amount/(amount<=120?52.f:amount<=700?92.f:132.f)};
- awake=true;quiet=0;
+ wake();
  return 1;
 }
 // Emit a short broad cascade. Normalize even next to a wall, skipping
@@ -72,11 +114,11 @@ void emit(){
   auto weight=[&](int u,int v){return mx(0,1-(u*u+v*v)/sq(s.radius));};
   for(int v=-reach;v<=reach;v++)for(int u=-reach;u<=reach;u++){
    int k=id(s.x+u,s.y+v);height(k);
-   if(!patch[k].wall)norm+=weight(u,v);
+   if(!pool[k].wall)norm+=weight(u,v);
   }
   for(int v=-reach;v<=reach;v++)for(int u=-reach;u<=reach;u++){
-   auto &p=patch[id(s.x+u,s.y+v)];
-   if(!p.wall&&norm>0)p.water+=rate*weight(u,v)/norm;
+   int k=id(s.x+u,s.y+v);auto &p=pool[k];
+   if(!p.wall&&norm>0&&weight(u,v)>0){list(k);p.water+=rate*weight(u,v)/norm;patches[k>>6].stamp=epoch+1;}
   }
   if(!norm)escaped+=rate;
   s.amount-=rate;
@@ -85,47 +127,64 @@ void emit(){
 }
 bool tick(){
  emit();
- // Read only old levels. Each face moves water downhill, at a bounded
- // gravity-wave speed. Outflow cannot exceed the donor's volume, and
- // four neighbours together cannot invert a level difference.
- for(int k=width+1;k<total-width;k++){
-  auto &p=patch[k];float d=p.water;
-  if(d<.00001f)continue;
-  float z=height(k)+d;
+ // Read old heads for all four faces, then apply equal and opposite
+ // transfers together. New receivers start donating on the next tick.
+ const int donors=size;
+ float moved=0;
+ for(int i=0;i<donors;i++){
+  int k=active[i];auto &p=pool[k];float d=p.water;
   p.u=p.v=0;
+  if(d<.000001f)continue;
+  auto &a=patches[k>>6];
+  int u=k&7,v=(k>>3)&7;
+  float z=height(k);
   for(int j=0;j<4;j++){
-   int b=k+step[j];auto &q=patch[b];
-   float dh=z-height(b)-q.water;
-   if(dh<.00012f)continue;
-   float flux=mn(.119f*dh,mn(.24f*d,root(19.62f*dh)*d/30));
-   p.delta-=flux;
-   if(inside(b))q.delta+=flux;else escaped+=flux;
-   if(j<2)p.u+=dx[j]*flux;else p.v+=dy[j]*flux;
+   int x=u+dx[j],y=v+dy[j];
+   int b=U(x)<8&&U(y)<8?(k&~63)+8*y+x:id(a.x*8+x,a.y*8+y,true);
+   if(b<0)continue; // Budget boundary is closed. Never erase a pool.
+   auto &q=pool[b];
+   // Subtract terrain before adding depth to keep thin films at high altitude.
+   float dh=(z-height(b))+(d-q.water);
+   if(dh<=.00002f)continue;
+   float flux=mn(.119f*dh,mn(.24f*d,root(19.62f*mx(d,dh))*d/30));
+   p.delta-=flux;q.delta+=flux;list(b);moved+=flux;
+   p.u+=dx[j]*flux;p.v+=dy[j]*flux;
   }
  }
- float peak=0;
- for(auto &p:patch)if(p.delta){
-  peak=mx(peak,ab(p.delta));
-  p.water=mx(0,p.water+p.delta);p.delta=0;
+ int n=0;
+ for(int i=0;i<size;i++){
+  int k=active[i];auto &p=pool[k];
+  if(p.delta){
+   patches[k>>6].stamp=epoch+1;
+   p.water=mx(0,p.water+p.delta);p.delta=0;
+  }
+  if(p.water>=.000001f)active[n++]=k;
+  else p.listed=false;
  }
- quiet=count||peak>.00028f?0:quiet+1;
+ size=n;
+ // Steady flow through a chain of cells can have almost no *net*
+ // change per cell. Sleep only when face transport has also stopped.
+ quiet=count||moved>.000025f?0:quiet+1;
  return quiet<30;
 }
 void advance(float dt){
  if(!on)return;
- if(lastEdit!=revision){lastEdit=revision;awake=true;quiet=0;}
+ if(lastEdit!=revision){lastEdit=revision;wake();}
  if(!awake)return;
  time+=mn(.35f,mx(0,dt));
  if(time<1.f/30)return;
  while(time>=1.f/30&&awake){time-=1.f/30;awake=tick();}
  if(!awake)time=0;
- invalidate();
+ stored=false;++epoch;
 }
 V velocity(int x,int y){
  int k=id(x,y);if(k<0||!awake)return {};
- auto &p=patch[k];
+ auto &p=pool[k];
  if(p.water<.001f)return {};
  return V{p.u,p.v,0}*(30/mx(.025f,p.water));
+}
+float survey(int k){
+ return height(ox+k%width,oy+k/width,patch[k]);
 }
 // North-up readout. Survey a few rows at a time, reusing physics samples.
 U raster[total];
@@ -134,8 +193,8 @@ API(floodMap) U* map(int start,int rows){
  update();
  for(int j=mx(0,start);j<mn(width,start+mn(rows,width));j++)for(int i=0;i<width;i++){
   int k=(width-1-j)*width+i;
-  float z=height(k),slope=0;
-  if(i&&j)slope=height(k-1)+height(k+width)-2*z;
+  float z=survey(k),slope=0;
+  if(i&&j)slope=survey(k-1)+survey(k+width)-2*z;
   auto &p=patch[k];
   int a=index(ox+i,oy+width-1-j);
   float d=a<0?0:cells[a].level-cells[a].bed;
@@ -149,6 +208,7 @@ API(floodMap) U* map(int start,int rows){
   }
   float g=mn(158,mx(32,78+slope*55));
   U c=p.wall?0x91caff:d>.005f?0x814422:U(g*.73f)+(U(g)<<8)+(U(g*.93f)<<16);
+  p.water=water(ox+i,oy+width-1-j);
   if(p.water>.003f){
    float a=sat(p.water*.73f);
    c=U(68-46*a)+(U(241-125*a)<<8)+(252<<16);

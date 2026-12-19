@@ -165,7 +165,7 @@ const fieldcraft=(()=>{
   for(let j=drops.length-1;j>=0;j--){
    const d=drops[j]
    if(d.world!==world||s.body!==0)continue
-   if(action&&d.tree===action&&s.time-action.start<fallTime(action.h)+1.22)continue
+   if(d.tree&&s.time-d.tree.start<fallTime(d.tree.h)+1.22)continue
    d.tree=null
    const [a,b,z,u,v,w,r,,kind]=d.pose
    if(Math.abs(a-x)>96||Math.abs(b-y)>96){delete d.pull;continue}
@@ -197,6 +197,12 @@ const fieldcraft=(()=>{
  const fallTime=h=>m?.fallSeconds?.(h)??1.46
  let falling
  const motions=new Map(),sharedHits=new Set()
+ // A new trunk can shake while the previous one is still toppling.
+ function continueFall(){
+  const a=action
+  if(a?.mode!==2)return
+  motions.set(a.key,{local:a,start:a.start,values:[a.x,a.y,a.h,a.lo,0,2,a.angle,a.n,a.hits,a.hi,0,0,0]})
+ }
  function attach(mesh,config){m=mesh;c=config;loot=new Float32Array(m.memory.buffer,m.lootBuffer(),128*9);falling=new Float32Array(m.memory.buffer,m.timberData(),12*13)}
  // All players remove wood in server order. The finishing strike is also
  // the unique key of the durable stump, even if two axes land together.
@@ -217,6 +223,7 @@ const fieldcraft=(()=>{
   if(event.mine&&s.walk&&s.body===0){
    motions.delete(k)
    if(cut){heldAxe=false;lockKey=null;tree=null}
+   continueFall()
    action={key:k,x,y,h,lo,hi,angle,hits,need,n,mode,start:s.time-event.age}
    if(cut)split(action)
    impact=s.time
@@ -243,6 +250,7 @@ const fieldcraft=(()=>{
   else if(op===56){farm.add(k);m.fieldEdit(x,y,op)}
  }
  function travel(id){
+  for(const [key,move] of motions)if(move.local)motions.delete(key)
   mine=debris=null;for(const d of drops){delete d.pull;delete d.bounce;delete d.tree}
   heldAxe=false;lockKey=null;near=spot=action=swing=tree=null;if(id!==undefined){scars.clear();m?.clearNotches()}
   if(pack.open)close()
@@ -256,13 +264,20 @@ const fieldcraft=(()=>{
  }
  function scan(x,y){
   tree=null
-  if(!eligible()||action?.mode===2)return
+  if(!eligible())return
+  // The axe makes contact 218 ms into its swing. Allow a stroke that
+  // will land at impact, independently of log bounce / pickup timing.
+  const fallingHere=action?.mode===2
+  const canStrike=!fallingHere||s.time-action.start+.218>=fallTime(action.h)
   const trunk=m.findTree(x,y,s.yaw,c[21],+festive)
-  if((!trunk||c[167]<.55||c[168]>3.2)&&m.findStump(x,y,s.yaw,c[21])){
+  const trunkData=trunk&&fallingHere&&!canStrike&&c.slice(162,169)
+  if((fallingHere||!trunk||c[167]<.55||c[168]>3.2)&&m.findStump(x,y,s.yaw,c[21])&&
+     (canStrike||point(c[162],c[163])!==action.key)){
    tree={x:c[162],y:c[163],key:point(c[162],c[163]),stump:true,h:1,need:c[165],hits:c[164],f:c[167],d:c[168]}
    return
   }
   if(!trunk)return
+  if(trunkData)c.set(trunkData,162)
   const key=point(c[162],c[163])
   const need=m.cutResistance(c[162],c[163],c[164])-(goods.axe&&!scope()?1:0)
   const depth=scars.get(key)||0
@@ -335,11 +350,13 @@ const fieldcraft=(()=>{
    }
    heldAxe=false;lockKey=null
    if(!forge.campEdit(tree.x,tree.y,contact*100,50))return
+   continueFall()
    action={...tree,start:s.time,mode:2,angle:best,n:Math.max(3,Math.floor(tree.h/3))}
    split(action)
    tree=null
   }else{
    scars.set(tree.key,depth)
+   continueFall()
    action={...tree,start:s.time,mode:1,angle:dir,n:0}
   }
  }
@@ -436,7 +453,7 @@ const fieldcraft=(()=>{
   const ready=tree&&tree.f>=.55&&tree.d<=3.2
   const hitText=clock&&s.time-impact<.32&&s.time>=impact
   hit.dataset.state=hitText?'impact':ready?'ready':'aim'
-  const hint=action?.mode===2?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Walk up to each log'):tree?
+  const hint=action?.mode===2&&!ready?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Walk up to each log'):tree?
    (tree.stump?'Chop stump':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'RT · Chop':'Hold X / click · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+(tree.stump?tree.hits+'/'+tree.need:'Last cut '+Math.round(tree.depth*100)+'%'):nearDrop||''
   if(!hint)hit.hidden=true
   if(lastHint!==hint){
@@ -489,7 +506,11 @@ const fieldcraft=(()=>{
   }
   c[255]=0
   for(const [key,move] of motions){
-   const a=move.values,t=liveWorld.now()-move.start
+   const a=move.values,t=(move.local?s.time:liveWorld.now())-move.start
+   if(move.local&&!move.local.sound&&t>=fallTime(a[2])){
+    if(audio)trailSound('timber')
+    move.local.sound=true
+   }
    if(t>(a[5]===2?fallTime(a[2])+1.94:.62)){motions.delete(key);continue}
    if(c[255]===12||Math.hypot(a[0]-x,a[1]-y)>100)continue
    a[4]=Math.max(0,t)

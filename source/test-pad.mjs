@@ -14,7 +14,8 @@ const $=id=>{
 }
 const flight=source('flight'),exp=source('expedition')
 const game=Function('navigator','document','$','events',`
- const window={addEventListener(){}},innerWidth=900,innerHeight=600,started=true,keys={},joyX=0,joyY=0,flightDeck={advance(){},settings:{level:true}}
+ let keys={},joyX=0,joyY=0,pendingFlight,drag,firstPerson,mobileDisplay=false
+ const window={addEventListener(){}},innerWidth=900,innerHeight=600,started=true,flightDeck={advance(){},settings:{level:true}}
  let panel='',paused=false
  const forge={active:()=>false,enabled:false,key(k){if(k==='KeyG')this.enabled=true;events.push(k)},close(){this.enabled=false},stroke(d){events.push(d?'dig':'place')},cycle(i){events.push(i)},undo(){events.push('undo')}}
  const companions={call(){events.push('recall')},arm(v){this.armed=v},pointer(e){events.push([e.clientX,e.clientY])}}
@@ -24,7 +25,7 @@ const game=Function('navigator','document','$','events',`
  function openPanel(p){panel=p}
  function menu(v){paused=v}
  function orbitAssist(){events.push('orbit')}
- function surfaceMode(){if(s.walk)board(s);else exitShip(s)}
+ function displays(){}
  function guidance(){events.push('land')}
  function flightKey(){liftOff(s)}
  function manual(){s.auto=false}
@@ -32,12 +33,12 @@ const game=Function('navigator','document','$','events',`
  function recenter(){}
  function fastForward(){}
  function aimTarget(){}
- `+source('physics')+'\n'+source('universe')+'\n'+exp.slice(exp.indexOf('function walkInput'),exp.indexOf('function pointInView'))+
+ `+source('physics')+'\n'+source('universe')+'\n'+exp.slice(exp.indexOf('function surfaceMode'),exp.indexOf('function pointInView'))+
  flight.slice(flight.indexOf('function navInput'),flight.indexOf('function flightKey'))+
  source('controller')+`
  let s=home()
  $('resume').onclick=()=>menu(false)
- return {s,get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
+ return {s,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
   const v=pad.poll(t);pad.display()
   const c=navInput();pad.mixInput(c,v)
   if(!paused){courseInput(s,c,.016);fly(s,.016,c)}
@@ -93,8 +94,19 @@ tap(12);assert.equal(game.panel,'reserves')
 tap(1);assert.equal(game.panel,'')
 tap(13);tap(5);step(7);step(7);step();tap(6);tap(2)
 assert.deepEqual(events.splice(0),['KeyG',1,'place','dig','undo'])
-tap(1);tap(3);assert(!game.s.walk)
-step(7);assert(!game.s.landed)
+tap(1)
+// Recall while using both sticks and a held movement key. Keep looking
+// and board without ever returning the sticks to their dead zones.
+game.s.ship.lat+=0.0001
+game.keys.KeyW=true
+padDevice.axes=[0,-.82,.7,.4]
+let recall=step(3)
+assert(game.s.walk&&game.keys.KeyW&&recall.look>0&&recall.forward>0,'recall dropped controls')
+assert(step().look>0)
+assert(step(3).turn>0&&!game.s.walk&&game.s.landed,'board should preserve look')
+assert(step().turn>0&&game.s.landed,'old walk input launched the ship')
+step(7);assert(!game.s.landed,'new throttle should launch without neutral')
+console.log('Recall, turn, board, launch without releasing sticks passed')
 padDevice.axes=[0,-1,.85,.4]
 c=step(7,5)
 assert(c.lift===1&&c.turn>0&&c.forward===1&&c.pitch>0&&c.boost)

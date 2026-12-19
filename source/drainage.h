@@ -304,6 +304,7 @@ API(flowStep) int flowStep(float seconds){
    else moving[out++]=i;
    if(n.level!=n.next){
     n.level=n.next;changed=true;
+    if(flood::on&&!flood::awake)flood::levelChanged(tile[i>>6].x*8+(i&7),tile[i>>6].y*8+((i>>3)&7));
     tile[i>>6].stamp=epoch+1;
    }
   }
@@ -315,7 +316,7 @@ API(flowStep) int flowStep(float seconds){
 U stamp(float x,float y){
  int a=get(int(fl(x))>>3,int(fl(y))>>3);
  U mark=a<0?0:tile[a].stamp;
- if(flood::id(fl(x),fl(y))>=0)mark=mark>flood::generation?mark:flood::generation;
+ U wet=flood::stamp(fl(x),fl(y));if(wet>mark)mark=wet;
  if(a<0&&river::lake::surface(x,y)>dry)mark^=epoch;
  if(reach::near(x,y))mark^=reach::version*2654435761u;
  return mark;

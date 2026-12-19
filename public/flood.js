@@ -1,5 +1,5 @@
-// Inspection lens for the actual metre-grid simulation. It stays over
-// the drop site so a passing ship can watch the wave from any altitude.
+// The lens follows an explorer tracking a spill. A passing ship can
+// still watch the release site from any altitude.
 const waterLab=(()=>{
  const box=$('floodHud'),map=$('floodMap'),pen=map.getContext('2d')
  let mode=false,size=600,origin=null,last=null,row=0,next=0
@@ -29,7 +29,7 @@ const waterLab=(()=>{
   const [u,v]=alpine.local(s)
   const distance=s.walk?Math.min(14,Math.max(3,2/Math.tan(Math.max(.14,s.tilt||0)))):0
   const x=Math.round(u+Math.sin(s.yaw)*distance),y=Math.round(v+Math.cos(s.yaw)*distance)
-  if(!m.pourWater(x,y,size))return notify('Wait a moment for the current release')
+  if(!m.pourWater(x,y,size))return notify(m.floodLimited()?'Water area full · Clear water to restart':'Wait a moment for the current release')
   if(!origin||Math.max(Math.abs(x-origin[0]),Math.abs(y-origin[1]))>62){
    origin=[x,y];row=0;map.hidden=true
   }
@@ -40,7 +40,12 @@ const waterLab=(()=>{
   if(!mode)return
   box.hidden=!!(s.body||s.trip||panel)
   if(box.hidden||!origin||t<next)return
-  const m=alpine.hydro(),ptr=m.floodMap(row,8)
+  const m=alpine.hydro(),[u,v]=alpine.local(s)
+  if(!row&&s.walk&&Math.max(Math.abs(u-origin[0]),Math.abs(v-origin[1]))>52&&m.floodNear(u,v)){
+   origin=[Math.round(u),Math.round(v)]
+   m.floodFocus(...origin)
+  }
+  const ptr=m.floodMap(row,8)
   if(!ptr){clear();return}
   row+=8
   if(row<161)return
@@ -50,11 +55,10 @@ const waterLab=(()=>{
   const x=80+last[0]-origin[0],y=80-last[1]+origin[1]
   pen.beginPath();pen.arc(x,y,4,0,Math.PI*2)
   pen.lineWidth=1.5;pen.strokeStyle='#fff';pen.stroke()
-  const [u,v]=alpine.local(s)
   pen.save();pen.translate(80+u-origin[0],80-v+origin[1]);pen.rotate(s.yaw)
   pen.beginPath();pen.moveTo(0,-6);pen.lineTo(-4,4);pen.lineTo(0,2);pen.lineTo(4,4);pen.closePath()
   pen.fillStyle='#ffdb8f';pen.strokeStyle='#182838';pen.stroke();pen.fill();pen.restore()
-  $('rainRead').textContent='N ↑  ·  '+Math.round(m.floodVolume()).toLocaleString('en-US')+' m³ here'
+  $('rainRead').textContent=m.floodLimited()?'Area full · Clear water':'N ↑  ·  '+m.floodVolume().toLocaleString('en-US',{maximumFractionDigits:1})+' m³ total'
  }
  function settings(){
   if(!paused)menu(true)
