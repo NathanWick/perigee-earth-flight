@@ -137,3 +137,44 @@ for(const [name,x,y,z] of stops.filter(t=>t.length>3)){
  console.log(name,'liquid vertices',water,'dripstone',spires)
  assert(water>300&&spires>300&&m.triangles()<300000)
 }
+
+// Cut a level trench outside the generated lake. The dry gap must
+// isolate it until breached. A second tunnel under the trench stays dry.
+{
+ const X=x0,Y=157
+ const water=(i,z=32)=>m.caveWater(X+i+.5,Y+.5,z)
+ const step=sec=>{for(let i=0;i<sec*30;i++)m.flowStep(1/30)}
+ const trench=(start,end,z=3200)=>{for(let i=start;i>=end;i-=2)assert(m.edit(X+i,Y+1,z,34))}
+ m.resetWorld();m.liveFlow(1)
+ trench(37,23);step(3)
+ assert(water(32)<-1e6)
+ trench(21,19);step(.5)
+ assert(water(20)>32.1&&water(36)<-1e6)
+ step(6)
+ const line=water(36)
+ assert(line>33&&Math.abs(line-water(20))<.02)
+ trench(31,31,2300);step(2)
+ assert(water(30,23)<-1e6&&water(30)>33)
+ assert(m.waterDepth(X+30.5,Y+.5)<.005)
+ const token=m.snapshotFlow()
+ m.resetWorld();trench(37,19);trench(31,31,2300);m.restoreFlow(token)
+ assert(Math.abs(water(36)-line)<.02)
+ const wall=mat=>{
+  for(let y=Y;y<=Y+1;y++)for(let z=32;z<34;z++)assert(m.edit(X+30,y,z,mat))
+  step(6)
+ }
+ wall(2)
+ assert(water(24)>33&&water(36)<-1e6)
+ wall(0)
+ assert(water(36)>33)
+ for(let j=0;j<4;j++)assert(m.edit(X+27,Y+1,3250+j*50,35))
+ step(6)
+ assert(water(24)>33&&water(36)<-1e6)
+ m.resetWorld()
+ assert(m.pourBelow(X+27,Y,35,120))
+ step(6)
+ assert(Math.abs(m.floodVolume()-120)<.05&&water(27,35)>35)
+ m.clearFlood()
+ assert.equal(m.floodVolume(),0)
+ console.log('Lake breach, isolated layers, replay, dam, removal, refill and conservative pour passed')
+}

@@ -740,6 +740,7 @@ function tick(t,early=false){
   }
   footTap=flightTap=null
   if(s.body===0)alpine.flowStep?.(fullStep)
+  if(!s.walk&&!s.body&&!s.trip)fieldcraft.raftStep?.(s,fullStep,{})
   if(typeof waterLab!=="undefined")waterLab.monitor(t)
   fly(s,dt,ctrl)
   if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)

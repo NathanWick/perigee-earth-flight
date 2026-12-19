@@ -60,15 +60,19 @@ const alpine=(()=>{
  function caveLine(q,x,y){
   return Number.isFinite(q.feet)&&m?.caveWater?m.caveWater(x,y,q.feet):-1e7
  }
+ function underground(q,x,y){
+  return Number.isFinite(q.feet)&&(m?.ceiling?.(x,y,q.feet)<9999||m?.ceiling?.(x,y,q.feet+.92)<9999)
+ }
  function water(q){
   if(!m)return 0
   const [x,y]=local(q),z=caveLine(q,x,y)
-  if(z> -1e6)return Math.max(0,z-m.footing(x,y,z+.25))
-  return m.waterDepth(x,y)
+  if(z> -1e6)return Math.max(0,z-m.footing(x,y,z+.025))
+  return underground(q,x,y)?0:m.waterDepth(x,y)
  }
  function line(q){
   const [x,y]=local(q),z=caveLine(q,x,y)
-  return z> -1e6?Math.max(z,m.footing(x,y,z+.25)):m.terrainLevel(x,y)
+  if(z> -1e6)return Math.max(z,m.footing(x,y,z+.025))
+  return underground(q,x,y)?m.footing(x,y,q.feet+.98):m.terrainLevel(x,y)
  }
  function height(p,e=0,n=0){
   if(!m||p.body!==0)return 0
@@ -401,8 +405,8 @@ const alpine=(()=>{
    }
    void main(){
     vec3 col=paint;
-    bool spring=terrain==2&&receiveSun>.821&&receiveSun<.843;
-    if(terrain!=0){
+    bool spring=terrain!=1&&receiveSun>.821&&receiveSun<.843;
+    if(terrain!=0||spring){
      vec3 delta=axes*point;
      vec3 world=camera+vec3(delta.x/chartEast,delta.yz);
      float dist=length(point);
@@ -487,7 +491,7 @@ const alpine=(()=>{
      }
      vec2 bias=vec2(0.);
      float openSky=1.;
-     if(terrain==2){
+     if(terrain==2||spring){
       // Eroded rock has its own range in the material byte. Both
       // oblique projections include height, so vertical cuts get the
       // same fine detail as floors without stretching a ground texture.
@@ -495,7 +499,13 @@ const alpine=(()=>{
        float flow=clamp((receiveSun*255.-210.)*.25,0.,1.);
        vec2 uv=fieldPhase+delta.xy;
        float t=immersion.y;
-       uv.y-=t*(.067+.52*flow);
+       vec2 current=vec2(0.,1.);
+       if(terrain==0){
+        int dir=int(round(flow*4.));
+        current=dir==1?vec2(1.,0.):dir==2?vec2(-1.,0.):dir==4?vec2(0.,-1.):current;
+        flow=step(1.,float(dir));
+       }
+       uv-=current*t*(.067+.52*flow);
        vec2 bend=texture(grass,uv/27.+vec2(t*.012,0.)).rg-.48;
        vec2 rip=texture(grass,uv*vec2(.078,.21)+.43*bend).rg-.48;
        float wave=texture(grass,uv*vec2(.18,.49)+rip*.41+vec2(-t*.037,t*.046)).g;
@@ -1205,12 +1215,12 @@ const alpine=(()=>{
   flowStep(dt){return m?.flowStep?.(dt)},
   survey,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
-  get indoors(){return indoors},get severe(){return severe},height,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q))),
+  get indoors(){return indoors},get severe(){return severe},height,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy
    if(caveLine(q,x,y)> -1e6){
     const z=m.footing(a,b,q.feet+.9)
-    return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8&&!m.modified(Math.floor(a),Math.floor(b))
+    return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
   },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,deflect,get accelerated(){return !!renderer}}

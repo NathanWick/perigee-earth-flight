@@ -172,9 +172,10 @@ void masonry(){
    V edge={x+(dx==1),y+(dy==1),0};
    auto adj=lookup(i+dx,j+dy);
    int level=adj?adj->top:natural(i+dx,j+dy);
+   bool cave=!adj&&c.lo<c.base&&(strata::cut(i+dx,j+dy)||hollows::tube(i+dx+.5f,j+dy+.5f));
    int start=mn(c.lo,adj?adj->lo:level)-1;
    for(int z=start;z<mx(c.top,level);z++){
-    int m=c.get(z),other=adj?adj->get(z):z<level?6:0;
+    int m=c.get(z),other=adj?adj->get(z):z<level&&(!cave||strata::solid(i+dx,j+dy,z+.5f))?6:0;
     if(m>=64)continue;
     if(adj?(!m||(other&&other<64)):(bool(m)==bool(other)))continue;
     if(d<125&&obscuresShip({x+.5f,y+.5f,z+.5f}))continue;

@@ -127,6 +127,7 @@ function run(q,dt,c){
   forge.soar(q,dt,c)
   return
  }
+ if(q.body===0&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
  if(q.body===0&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
  const f=c.forward||0,x=c.side||0
  const drive=c.boost&&(f||x)

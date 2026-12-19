@@ -56,6 +56,7 @@ void levelChanged(int x,int y){
 }
 API(floodLimited) int full(){return limited;}
 API(clearFlood) void clearFlood(){
+ passage::clearDose();
  if(!on)return;
  on=awake=limited=false;count=quiet=0;time=escaped=0;
  memset(pool,0,used*64*sizeof(Cell));memset(chain,0,sizeof chain);
@@ -79,7 +80,7 @@ float volume(int k){return k<0?0:pool[k].water;}
 API(floodAt) float water(int x,int y){return volume(id(x,y));}
 API(floodVolume) float remaining(){
  if(!on)return 0;
- double sum=0;
+ double sum=passage::volume();
  for(int j=0;j<used*64;j++)sum+=pool[j].water;
  return sum;
 }
@@ -92,6 +93,7 @@ API(floodFocus) void focus(int x,int y){
  ox=x-half;oy=y-half;
  memset(patch,0,sizeof patch);
 }
+float releaseRate(int amount){return amount/(amount<=120?52.f:amount<=700?92.f:132.f);}
 API(pourWater) int pour(int x,int y,int amount){
  if(count>=12||amount<1||amount>3000||ab(float(x))>30000000||ab(float(y))>11000000)return 0;
  float r=amount<=120?2.5f:amount<=700?5.f:9.f;
@@ -100,7 +102,7 @@ API(pourWater) int pour(int x,int y,int amount){
  for(int j=-int(r);j<=int(r);j++)for(int i=-int(r);i<=int(r);i++)
   if(id(x+i,y+j,true)<0)return 0;
  if(ab(x-ox-half)>half-18||ab(y-oy-half)>half-18)focus(x,y);
- sources[count++]={x,y,r,float(amount),amount/(amount<=120?52.f:amount<=700?92.f:132.f)};
+ sources[count++]={x,y,r,float(amount),releaseRate(amount)};
  wake();
  return 1;
 }
@@ -172,6 +174,11 @@ void rebed(){
  }
  ++epoch;wake();
 }
+// Equal-and-opposite volume exchange across a one-metre open face.
+float transfer(float depth,float drop){
+ if(drop<=.00002f)return 0;
+ return mn(.119f*drop,mn(.24f*depth,root(19.62f*mx(depth,drop))*depth/30));
+}
 bool tick(){
  emit();
  // Read old heads for all four faces, then apply equal and opposite
@@ -193,7 +200,7 @@ bool tick(){
    // Subtract terrain before adding depth to keep thin films at high altitude.
    float dh=(z-height(b))+(d-q.water);
    if(dh<=.00002f)continue;
-   float flux=mn(.119f*dh,mn(.24f*d,root(19.62f*mx(d,dh))*d/30));
+   float flux=transfer(d,dh);
    p.delta-=flux;q.delta+=flux;list(b);moved+=flux;
    p.u+=dx[j]*flux;p.v+=dy[j]*flux;
   }
@@ -255,7 +262,7 @@ API(floodMap) U* map(int start,int rows){
   }
   float g=mn(158,mx(32,78+slope*55));
   U c=p.wall?0x91caff:d>.005f?0x814422:U(g*.73f)+(U(g)<<8)+(U(g*.93f)<<16);
-  p.water=water(ox+i,oy+width-1-j);
+  p.water=water(ox+i,oy+width-1-j)+passage::mapDepth(ox+i,oy+width-1-j);
   if(p.water>.003f){
    float a=sat(p.water*.73f);
    c=U(68-46*a)+(U(241-125*a)<<8)+(252<<16);

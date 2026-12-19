@@ -245,6 +245,7 @@ API(waterDepth) float waterDepth(float x,float y){
  if(modified(fl(x),fl(y)))return 0;
  return basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
 }
+#include "passage.h"
 API(diveLevel) float diveLevel(float x,float y,float k,float phase){
  float depth=waterDepth(x,y);
  // Separate cruising depths, always clear of the seabed.
@@ -1822,7 +1823,7 @@ API(visualPass) int visualPass(int id){
    }
    winter::flurry();break;
   case 8: if(params[170]){grove::action();grove::fires();}break;
-  case 9: tide::draw();if(params[170]&&count<CAP-6000)grove::hands();break;
+  case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<CAP-6000)grove::hands();break;
  }
  return count;
 }

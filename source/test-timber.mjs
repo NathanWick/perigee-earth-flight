@@ -6,9 +6,9 @@ wasm.prepare();wasm.bake()
 const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
-const code=['physics','universe','alpine','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','forge','rafts','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const run=()=>{
- const el={},$=id=>el[id]??=stub()
+ const events={},el={},$=id=>el[id]??=stub()
  $('toolTabs').children=[stub(),stub(),stub()]
  return Function('wasm','c','$','document','window','canvas','localStorage','handlers',`
  const trials={timber:true};let audio=false,panel='',paused=false,joined=false,festive=true,pad={using:false},s,notice
@@ -26,8 +26,8 @@ const run=()=>{
   return p
  }
  function at(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0);s.tilt=.38;return frame()}
- return {s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
- `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),storage,{})
+ return {leave:()=>window.events.pagehide(),s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
+ `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},{events,addEventListener:(k,f)=>events[k]=f},stub(),storage,{})
 }
 let game=run()
 const cut=()=>game.kit.chop()
@@ -166,3 +166,54 @@ for(const input of ['key','p9','pad']){
  assert.equal(stems[8],0)
 }
 console.log('Single reward for F and proximity pickup, hold/release for key, pointer and pad passed')
+
+{
+// Craft, place and lash actual inventory boards on Ember Canyon water.
+restore(new Map())
+game.at(-3600,-2);game.s.feet=17;game.s.tilt=.73;game.kit.reward(3)
+game.$('makeplank').onclick()
+frame(.03);draw()
+assert.equal(stem()[8],7)
+assert(cut())
+frame(.1);draw()
+assert.equal(stem()[8],6)
+assert(game.kit.target?.wood?.board)
+for(let i=0;i<2;i++){
+ assert(cut());frame(.05);draw()
+}
+assert.equal(game.kit.logs,0)
+assert.equal(game.kit.target.wood.raft.parts.size,3)
+const origin=stem()
+const here=()=>[(game.s.lon+111.7462*Math.PI/180)*6371000*Math.cos(33.31*Math.PI/180),(game.s.lat-33.31*Math.PI/180)*6371000]
+game.at((origin[0]+origin[3])/2,(origin[1]+origin[4])/2)
+game.s.feet=15.74;game.s.swim=true;game.s.dive=-.46
+for(let i=0;i<120*14;i++){
+ game.step()
+ if(i%240===0)frame(.01)
+ assert(!game.s.swim)
+}
+frame(.02);draw()
+assert(stem()[1]<origin[1]-8)
+assert(Math.abs(game.s.feet-stem()[2]-.12)<.015)
+for(const k of [1,2])assert(Math.abs(Math.abs(stem(k)[1]-stem()[1])/.735-Math.round(Math.abs(stem(k)[1]-stem()[1])/.735))<.02)
+const [rx,ry]=here(),before=stem()
+game.leave()
+restore(new Map(data));game.at(rx,ry);game.s.feet=17
+frame(.02);draw()
+assert(Math.hypot(stem()[0]-before[0],stem()[1]-before[1])<.04)
+const wall=Math.floor(ry)-5
+for(let x=Math.floor(rx)-15;x<rx+15;x++)assert(wasm.edit(x,wall,17,2))
+for(let i=0;i<120*8;i++)game.step()
+frame(.02);draw()
+console.log('wall',wall,ry,here(),stem().slice(0,3))
+assert(here()[1]>wall+.8)
+for(let i=0;i<160;i++)game.step({side:1})
+assert(game.s.swim)
+wasm.resetWorld()
+restore(cleared);approach()
+assert(game.kit.beamKey('KeyF'))
+game.at(-3600,-2);game.s.feet=17;game.s.tilt=.73
+frame(.02);draw();assert.equal(stem()[8],7)
+assert(cut());frame(.02);draw();assert.equal(stem()[8],6)
+console.log('Floating timber, lashing, boarding, drift, reload, obstacle and dismount passed')
+}

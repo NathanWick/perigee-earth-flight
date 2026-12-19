@@ -27,9 +27,28 @@ const waterLab=(()=>{
   const m=alpine.hydro()
   if(!m?.pourWater)return notify('Earth is still loading')
   const [u,v]=alpine.local(s)
-  const distance=s.walk?Math.min(14,Math.max(3,2/Math.tan(Math.max(.14,s.tilt||0)))):0
-  const x=Math.round(u+Math.sin(s.yaw)*distance),y=Math.round(v+Math.cos(s.yaw)*distance)
-  if(!m.pourWater(x,y,size))return notify(m.floodLimited()?'Water area full · Clear water to restart':'Wait a moment for the current release')
+  let distance=s.walk?Math.min(14,Math.max(3,2/Math.tan(Math.max(.14,s.tilt||0)))):0
+  let x=Math.round(u+Math.sin(s.yaw)*distance),y=Math.round(v+Math.cos(s.yaw)*distance)
+  const below=s.walk&&Number.isFinite(s.feet)&&m.ceiling?.(u,v,s.feet)<9999
+  if(below){
+   let placed=false
+   // Trace out from the eye. Stop at the first solid span, even when
+   // a second open gallery lies immediately beyond the wall.
+   const targets=[]
+   for(let d=0;d<distance+.5;d+=.5){
+    const range=Math.min(distance,d)
+    const a=Math.floor(u+Math.sin(s.yaw)*range),b=Math.floor(v+Math.cos(s.yaw)*range)
+    const eye=s.feet+1.72-Math.tan(Math.max(0,s.tilt||0))*range
+    const bed=m.footing(a+.5,b+.5,eye+.35)
+    if(bed>eye+.35||m.ceiling(a+.5,b+.5,bed)<Math.max(eye,bed+.45))break
+    targets.push([a,b,bed,range])
+    if(eye<=bed)break
+   }
+   for(const [a,b,bed,range] of targets.reverse()){
+    if(m.pourBelow(a,b,bed+.08,size)){x=a;y=b;distance=range;placed=true;break}
+   }
+   if(!placed)return notify('Aim at an open cave floor')
+  }else if(!m.pourWater(x,y,size))return notify(m.floodLimited()?'Water area full · Clear water to restart':'Wait a moment for the current release')
   if(!origin||Math.max(Math.abs(x-origin[0]),Math.abs(y-origin[1]))>62){
    origin=[x,y];row=0;map.hidden=true
   }

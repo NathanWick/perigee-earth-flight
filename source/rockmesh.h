@@ -293,7 +293,7 @@ void draw(){
   for(int a=0;a<nq&&count<CAP-30000;a++){
    int k=queue[a],x=ox+ix(k),y=oy+iy(k);
    const auto &c=load(x,y);
-   if(c.water> -2&&ab(c.line-Z)<47)flowstone::liquid(x,y);
+   if(c.water> -2&&ab(c.line-Z)<47&&(!cut(x,y)||!runoff::passage::at(x,y,c.line)))flowstone::liquid(x,y);
    U id=seed(x,y);
    if(c.water> -4&&c.water<.4f&&(id>>24)<59)flowstone::cobbles(x,y,c,id);
    if((id&255)>13||sq(x-X)+sq(y-Y)>2401)continue;

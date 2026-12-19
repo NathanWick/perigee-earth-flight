@@ -115,8 +115,16 @@ const forge=(()=>{
    return {x,y,z}
   }
  }
+ // The surface target is often many metres above the swimmer. Find
+ // the bed in the occupied air interval, even in a newly cut channel.
+ function swimmingBelow(){
+  if(!s.swim||!Number.isFinite(s.feet))return false
+  const [x,y]=alpine.local(s)
+  return m.ceiling(x,y,s.feet)<9999||m.caveWater?.(x,y,s.feet)>-1e6
+ }
  function digTarget(fill,crafted,steps){
-  if(s.wings||s.swim){
+  const submerged=swimmingBelow()
+  if((s.wings||s.swim)&&!submerged){
    if(steps)return {error:'Land to cut steps'}
    const t=bankTarget()
    if(t.error)return t
@@ -156,7 +164,8 @@ const forge=(()=>{
    return {error:steps?'Walk forward to the next wall':'Aim at a nearby wall or look down'}
   }
   const down=s.tilt>=1
-  const z=down?feet:m.footing(x,y,feet+.75)
+  const z=down&&!submerged?feet:m.footing(x,y,feet+.75)
+  if(submerged&&Math.abs(feet+1.72-z)>4.55)return {error:'Dive closer to the bed'}
   const cm=(fill?1:-1)*(crafted?50:35)
   const shaft=m.shaftAt(x,y)
   if(!down&&Math.abs(feet-z)>2.55&&!(fill&&m.rockCover(x,y)<=0))return {error:'Out of reach · Aim closer'}
@@ -202,8 +211,23 @@ const forge=(()=>{
   if(log.length+pending.length>=8191)return notify('World edit limit reached')
   if(!dam&&aerial())return airStroke(22)
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
-  if(m.ceiling(u,v,feet)<9999&&!s.swim)return notify('Build on the surface')
   const h=Math.round(s.yaw*2/Math.PI)&3
+  if(m.ceiling(u,v,feet)<9999||swimmingBelow()){
+   // Build into the same solid columns the water solver inspects.
+   const a=[0,1,0,-1][h],b=[1,0,-1,0][h],ops=[]
+   for(let i=dam?-6:-1;i<(dam?6:1);i++)for(let j=2;j<=3;j++){
+    const x=Math.floor(u)+a*j+b*i,y=Math.floor(v)+b*j-a*i
+    const floor=m.footing(x+.5,y+.5,feet+1.15)
+    if(floor>feet+1.16||floor<feet-4.6||m.ceiling(x+.5,y+.5,floor)<floor+1.1)continue
+    const z=Math.floor(floor+.5)
+    if(m.solidAt(x,y,z)||m.solidAt(x,y,z+1))continue
+    ops.push([uuid(),x,y,z,dam?2:1])
+   }
+   if(log.length+pending.length+ops.length>8191)return notify('World edit limit reached')
+   let built=0
+   for(const op of ops)if(m.edit(...op.slice(1))){rendered.push(op);submit(op);built++}
+   return notify(built?(dam?'Stone dam':'Raised bed')+' · '+built+' blocks · Stack to close gaps':'Move closer to a clear bed')
+  }
   let [x,y]=spadePoint()
   if(dam){
    x=Math.floor(u)+[0,2,0,-2][h]
@@ -235,6 +259,7 @@ const forge=(()=>{
   if(!memoryOK)notify('Ground changed · Storage full, session only')
   else if(!fill&&kind===32&&m.floodAt&&[0,1,-1,2,-2].some(d=>m.floodAt(x+d,y)>.001||m.floodAt(x,y+d)>.001))notify('Bank lowered · Keep cutting toward lower ground')
   else if(kind===32&&m.waterDepth(x,y)>.02)notify('Channel connected · '+m.waterDepth(x,y).toFixed(2)+' m of water')
+  else if(kind>=33&&!fill&&m.caveWater?.(x-.5,y-.5,value/100)>value/100+.02)notify('Water reached the cut')
   else if(stair)notify('Step cut · Walk forward and dig again')
   else if(kind===34)notify('Passage cut · T for torch')
   else if(!s.wings&&s.jump>1.1||!fill&&kind===32&&remaining<=0)notify('Cave opened · T for torch')
@@ -775,7 +800,7 @@ const forge=(()=>{
      ctx.stroke();ctx.restore()
     }
    }else if((mode==='Dig'||mode==='Refill')&&!panel&&s.tilt>.16){
-    const bank=s.wings||s.swim?bankTarget():null
+    const bank=(s.wings||s.swim)&&!swimmingBelow()?bankTarget():null
     if(bank?.error)return
     const [i,j]=bank?[bank.x,bank.y]:spadePoint(),[x,y]=alpine.local(p),eye=alpine.height(p)+p.h
     const z=bank?bank.z:m.footing(i,j,eye-.76)

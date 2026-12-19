@@ -14,6 +14,11 @@ int moving[N*64],movingCount;
 float remainder;
 namespace river {namespace lake{void clear();float surface(float,float);} extern int halo;void init(int);}
 namespace reach{void reset();}
+namespace passage{
+ void reset();void refresh();void settle();int advance(float);
+ bool snapshot();void restore();
+ float volume();void clearDose();float mapDepth(int,int);
+}
 namespace flood{extern bool on;void rebed();}
 // Keep a compact footprint for inland edits. Only connected waterways
 // need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
@@ -29,7 +34,7 @@ int footprint(int x,int y,bool add=false){
 }
 API(flowLimited) int hydraulicLimit(){return limited;}
 void reset(){
- reach::reset();river::lake::clear();
+ passage::reset();reach::reset();river::lake::clear();
  river::halo=0;limited=false;
  if(recorded)memset(buckets,0,sizeof buckets);
  recorded=0;
@@ -241,7 +246,8 @@ void schedule(){
 }
 API(liveFlow) void liveFlow(int enabled){
  update();live=enabled!=0;remainder=0;
- if(!live)schedule();
+ passage::refresh();
+ if(!live){schedule();passage::settle();}
 }
 // Rebuilding the journal (undo or co-op reconciliation) must not
 // empty existing pools and start every wave again. Include the exposed
@@ -265,10 +271,11 @@ API(snapshotFlow) int snapshotFlow(){
   if(wet){p.x=tile[t].x;p.y=tile[t].y;count++;}
  }
  reach::keep=count>0&&reach::count>0;
- return count;
+ return count+(passage::snapshot()?N+1:0);
 }
 API(restoreFlow) void restoreFlow(int count){
- if(!live||count<=0||count>N)return;
+ if(!live||count<=0||count>2*N+1)return;
+ if(count>N){count-=N+1;passage::restore();if(!count)return;}
  // Keep the reach for the returning wave after removing a dam. Do not
  // allocate new soil edits or change the journal.
  for(int i=0;i<count&&river::halo<N/2;i++){
@@ -292,22 +299,45 @@ API(restoreFlow) void restoreFlow(int count){
  river::lake::rebuild();reach::sync();schedule();stored=false;++epoch;
 }
 #include "flood.h"
+// Open channels above or below ground use the same wetting front,
+// acceleration by head difference and recession on a disconnected bed.
+constexpr float flowDt=1.f/30;
+void advanceChannel(Node &n,float goal,float supply,float excess,float dt){
+ float depth=n.level-n.bed;
+ if(n.level>goal){
+    // Recession dries shallow margins first. A new solid wall itself
+    // displaces the water immediately in refresh().
+    n.next=mx(goal,n.level-dt*(.33f+.57f*root(depth)));return;
+   }
+   // The original water level and downhill spill bound the surge.
+   // Head difference accelerates the advancing front. A narrow lip
+   // spreads more slowly than the release of a deep reservoir.
+   if(supply<=n.level+.00001f)return;
+   float head=mx(0,supply-n.level);
+   if(depth<.001f&&n.front<1){
+    n.front=mn(1,n.front+dt*mn(10.f,1.45f+root(9.81f*excess)+.64f*root(19.62f*head)));
+    if(n.front<1)return;
+   }
+   float rise=dt*(.37f+.9f*root(9.81f*head)+.28f*root(excess));
+   n.next=mn(mn(goal,supply),n.level+rise);
+}
 API(flowStep) int flowStep(float seconds){
  if(!live)return 0;
  update();
  reach::step(mn(.35f,mx(0,seconds)));
  flood::advance(seconds);
- if(!movingCount&&!river::lake::previous){remainder=0;return 0;}
+ int underground=passage::advance(seconds);
+ if(!movingCount&&!river::lake::previous){remainder=0;return underground;}
  remainder+=mn(.35f,mx(0,seconds));
- constexpr float dt=1.f/30;
- if(remainder<dt)return movingCount;
+ constexpr float dt=flowDt;
+ if(remainder<dt)return movingCount+underground;
  bool changed=false;
  while(remainder>=dt&&(movingCount||river::lake::previous)){
   changed|=river::lake::previous>0;
   remainder-=dt;river::lake::tick(dt);
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];
-   float goal=mx(n.head,n.bed),depth=n.level-n.bed;
+   float goal=mx(n.head,n.bed);
    n.next=n.level;
    auto &r=river::state[i];
    if(r.pool){
@@ -339,11 +369,6 @@ API(flowStep) int flowStep(float seconds){
     n.next=n.level+mx(-dt*speed,mn(dt*speed,goal-n.level));
     continue;
    }
-   if(n.level>goal){
-    // Recession dries shallow margins first. A new solid wall itself
-    // displaces the water immediately in refresh().
-    n.next=mx(goal,n.level-dt*(.33f+.57f*root(depth)));continue;
-   }
    float supply=dry,excess=0;
    for(int k=0;k<4;k++){
     int p=neighbour(i,k);if(p<0)continue;
@@ -352,17 +377,7 @@ API(flowStep) int flowStep(float seconds){
     supply=mx(supply,b.level);
     excess=mx(excess,b.level-b.bed);
    }
-   // The original water level and downhill spill bound the surge.
-   // Head difference accelerates the advancing front. A narrow lip
-   // spreads more slowly than the release of a deep reservoir.
-   if(supply<=n.level+.00001f)continue;
-   float head=mx(0,supply-n.level);
-   if(depth<.001f&&n.front<1){
-    n.front=mn(1,n.front+dt*mn(10.f,1.45f+root(9.81f*excess)+.64f*root(19.62f*head)));
-    if(n.front<1)continue;
-   }
-   float rise=dt*(.37f+.9f*root(9.81f*head)+.28f*root(excess));
-   n.next=mn(mn(goal,supply),n.level+rise);
+   advanceChannel(n,goal,supply,excess,dt);
   }
   int out=0;
   for(int j=0;j<movingCount;j++){
@@ -379,7 +394,7 @@ API(flowStep) int flowStep(float seconds){
   movingCount=out;
  }
  if(changed){stored=false;++epoch;}
- return movingCount;
+ return movingCount+underground;
 }
 U stamp(float x,float y){
  int a=get(int(fl(x))>>3,int(fl(y))>>3);

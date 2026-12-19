@@ -3,10 +3,105 @@
 namespace flowstone {
 constexpr float dry=-1.e7f;
 API(caveWater) float level(float x,float y,float feet){
- if(!hollows::near(x,y))return dry;
+ auto *v=runoff::passage::at(fl(x),fl(y),feet);
+ if(v){
+  float z=runoff::passage::top(*v);
+  if(v->external&&v->extra<.005f)return dry;
+  return z>v->n.bed+.005f&&feet<z+3.5f?z:dry;
+ }
+ if(!hollows::near(x,y)||modified(fl(x),fl(y)))return dry;
  const auto c=section(fl(x),fl(y),band(feet));
- if(c.water< -1||feet>c.line+3.5f||feet<c.line-8||modified(fl(x),fl(y)))return dry;
- return hollows::survey(hollows::site(x,y)).level;
+ if(c.water< -1||feet>c.line+3.5f||feet<c.line-8)return dry;
+ for(int i=0;i<c.n;i++){
+  auto a=c.air[i];
+  if(feet>=a.lo-1.04f&&feet<a.hi&&c.line>a.lo&&c.line<a.hi)
+   return hollows::survey(hollows::site(x,y)).level;
+ }
+ return dry;
+}
+// Only moving or excavated parts of the lake need a dynamic mesh. The
+// original unedited shore and karst spring stay in the cached rock batch.
+void channels(){
+ namespace flow=runoff::passage;
+ flow::refresh();
+ for(int i=0;i<flow::size&&count<CAP-5000;i++){
+  auto &a=flow::layer[i];auto &n=a.n;
+  float line=flow::top(a);
+  if(((a.external||(!a.edited&&a.source>n.bed))&&a.extra<.005f)||line-n.bed<.005f||
+     ab(a.x-X)>55||ab(a.y-Y)>55||ab(line-Z)>54)continue;
+  float x=a.x,y=a.y,z=line;
+  if(!visible({x+.5f,y+.5f,z},1.4f))continue;
+  float edge[4]={z,z,z,z},speed=.015f;
+  int dir=0;
+  for(int k=0;k<4;k++){
+   flow::each(a.x+runoff::dx[k],a.y+runoff::dy[k],[&](flow::Layer &b){
+    float top=flow::sharedTop(a,b,z);
+    if(top<=b.n.bed||flow::top(b)>=z)return;
+    edge[k]=mx(z-2.f,flow::top(b));
+    if(z-edge[k]>speed){speed=z-edge[k];dir=k+1;}
+   });
+  }
+  float depth=z-n.bed;
+  V col=mix(V{44,136,131},V{8,61,78},sm(.03f,2.9f,depth))*(.72f+.17f*noise(x*.28f,y*.25f));
+  col=col+V{33,49,51}*sm(.03f,.58f,speed);
+  U tint=(pack(col)&0xffffff)|(U(210+dir)<<24);
+  V p[4]={{x,y,z},{x+1,y,z},{x+1,y+1,z},{x,y+1,z}};
+  face(p[0],p[1],p[2],tint);face(p[0],p[2],p[3],tint);
+  // Close the step where the flow descends to a lower cell.
+  constexpr int corner[4]={1,3,2,0};
+  for(int k=0;k<4;k++)if(z-edge[k]>.002f){
+   V u=p[corner[k]],v=p[(corner[k]+1)&3],fall={0,0,z-edge[k]};
+   face(v,u,u-fall,tint);face(u-fall,v-fall,v,tint);
+  }
+ }
+}
+// East, north and height use the same chart as the player and the
+// survey. A still lake has no drift. A diverted reach uses the solved
+// velocity before consulting the geographic downstream direction.
+float motion[4];
+API(waterMotion) float* waterMotion(float x,float y,float feet){
+ int i=fl(x),j=fl(y);
+ float z=level(x,y,feet);
+ V v={};
+ if(z>dry+.01f){
+  motion[0]=z;motion[1]=mx(0,z-footing(x,y,z+.025f));
+  auto *a=runoff::passage::at(i,j,feet);
+  if(a)for(int k=0;k<4;k++){
+   int dx=runoff::dx[k],dy=runoff::dy[k];
+   runoff::passage::each(i+dx,j+dy,[&](runoff::passage::Layer &b){
+    if(runoff::passage::sharedTop(*a,b,z)<=b.n.bed)return;
+    float drop=mx(0,z-runoff::passage::top(b));
+    v.x+=dx*drop;v.y+=dy*drop;
+   });
+  }
+  if(dot(v,v)>.0001f)v=norm(v)*mn(2.4f,root(19.62f*root(dot(v,v))));
+  else if(hollows::near(x,y)){
+   auto c=section(i,j,band(z));
+   if(c.water>0&&c.stream>.01f){
+    auto s=hollows::site(x,y);
+    auto course=[&](float d){auto p=s;p.y+=d;auto &r=hollows::survey(p);return r.centre+r.channel*r.dir;};
+    v=norm({course(1)-course(-1),2,0})*(1.16f*c.stream);
+   }
+  }
+ }else if(ceiling(x,y,feet)<9999){
+  motion[0]=footing(x,y,feet+.85f);motion[1]=0;
+ }else{
+  motion[0]=freeSurface(x,y);motion[1]=waterDepth(x,y);
+  if(motion[1]>.03f){
+   v=runoff::current(i,j);
+   auto b=habitat(x,y);int k=runoff::reach::streamId(b);
+   int id=runoff::index(i,j);
+   bool retained=id>=0&&(runoff::river::state[id].pool||runoff::cells[id].level>runoff::cells[id].z+.06f);
+   if(!retained&&dot(v,v)<.0001f&&land(x,y)>.12f){
+    if(k>=0&&stream(b)<0){
+     float x0=runoff::reach::reserveX(k,b.y-2),x1=runoff::reach::reserveX(k,b.y+2);
+     v=norm({x0-x1,-4,0})*1.42f;
+    }else if(district::channel(x,y)<0&&runoff::reach::flatAxis(x,y,v.x,v.y))v=v*1.28f;
+   }
+  }
+ }
+ motion[2]=v.x;motion[3]=v.y;
+ return motion;
 }
 V light(V rgb0,float light,float wet,float pattern,float z,V normal){
  float facing=sat(.47f+.42f*normal.z+.26f*normal.y+.22f*normal.x);

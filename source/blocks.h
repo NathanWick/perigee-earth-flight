@@ -25,7 +25,7 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
-namespace runoff {float floorShift(float,float);void reset();void changed(int,int,int);void touch(int,int);}
+namespace runoff {namespace passage{void altered(int,int,int);}float floorShift(float,float);void reset();void changed(int,int,int);void touch(int,int);}
 #include "tracks.h"
 
 API(worldRevision) U worldRevision(){return revision;}
@@ -100,6 +100,7 @@ bool change(int x,int y,int z,int mat){
  auto &c=columns[slots[idx]-1];
  if(z<c.base-LOW||z>=c.base+HIGH||c.get(z)==mat)return false;
  c.cell[z-c.base+LOW]=mat;
+ if(z<c.base&&((!mat&&z+1<c.base)||strata::cut(x,y)||hollows::tube(x+.5f,y+.5f)))runoff::passage::altered(x,y,z);
  c.lo=mn(c.lo,z);c.hi=mx(c.hi,z+1);
  c.top=mx(c.top,z+1);
  while(c.top>c.base-LOW&&!c.get(c.top-1))c.top--;
@@ -134,7 +135,7 @@ API(edit) int edit(int x,int y,int z,int mat){
   int n=mat>=33?strata::excavate(x,y,z,mat):sculpt::brush(x,y,z,mat);
   if(n){
    if(mat<=32)runoff::changed(x,y,mat==32?3:(mat-20)%3==2?10:(mat-20)%3==1?6:3);
-   else runoff::touch(x,y);
+   else runoff::changed(x,y,1);
   }
   return n;
  }

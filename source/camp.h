@@ -217,14 +217,54 @@ API(stemSize) void stemSize(int n,int changed){
  stemCount=mn(256,mx(0,n));
  if(changed){stored=false;++revision;}
 }
+// A hewn plank with sapwood edges, growth lines and two rope lashings.
+void deckPlank(V a,V b,bool preview,bool linked){
+ LocalRig local;
+ if(shadowPass)modelTile={};
+ a=a-modelTile;b=b-modelTile;
+ V along=norm(b-a),side={-along.y,along.x,0},up={0,0,1};
+ float length=root(dot(b-a,b-a));
+ auto at=[&](float f,float y,float z){return mix(a,b,f)+side*y+up*z;};
+ auto quad=[](V a,V b,V c,V d,V col){surface(a,b,c,col);surface(a,c,d,col);};
+ V sap=rgb(0xd49a59),bark=rgb(0x693a21),top=preview?rgb(0xdeb679):rgb(0xc58a49);
+ V rim=preview?rgb(linked?0xffcc66:0x60e6ca):sap;
+ for(int i=-1;i<=1;i+=2){
+  float u=i*.36f,v=i*.316f;
+  quad(at(0,u,-.119f),at(1,u,-.119f),at(1,u,.074f),at(0,u,.074f),bark);
+  quad(at(0,u,.074f),at(1,u,.074f),at(1,v,.12f),at(0,v,.12f),rim);
+  float f=i<0?0:1;
+  quad(at(f,-.36f,-.119f),at(f,.36f,-.119f),at(f,.36f,.076f),at(f,-.36f,.076f),sap);
+  quad(at(f,-.36f,.076f),at(f,.36f,.076f),at(f,.316f,.12f),at(f,-.316f,.12f),rim);
+ }
+ quad(at(0,.36f,-.119f),at(1,.36f,-.119f),at(1,-.36f,-.119f),at(0,-.36f,-.119f),bark);
+ for(int i=0;i<6;i++){
+  float y=-.316f+.632f*i/6;
+  quad(at(0,y,.12f),at(1,y,.12f),at(1,y+.632f/6,.12f),at(0,y+.632f/6,.12f),top*(.91f+.14f*rand1(i+54)));
+  if(!shadowPass){
+   y+=.025f+.046f*rand1(i+14);
+   float t=.32f*rand1(i+42);
+   surface(at(t,y,.121f),at(t+.62f,y+.015f,.121f),at(t+.18f,y+.013f,.121f),top*.71f);
+  }
+ }
+ if(!shadowPass)for(int k=0;k<2;k++){
+  float f=k?.81f:.19f;
+  for(int j=-1;j<=1;j++){
+   float t=f+.036f*j/mx(.4f,length);
+   rod(at(t,-.374f,.135f),at(t,.374f,.135f),.022f,.022f,j==0?rgb(0x654531):rgb(0xe1bd86),6);
+  }
+  for(int j=-1;j<=1;j+=2)
+   rod(at(f,j*.362f,.14f),at(f,j*.362f,-.107f),.051f,.051f,rgb(0xb3925d),5);
+ }
+}
 void drawStems(){
  if(!stemCount||h>320)return;
  for(int j=0;j<stemCount&&count<CAP-6500;j++){
   auto p=stems[j];V a={p[0],p[1],p[2]},b={p[3],p[4],p[5]};
   float r=p[6],len=root(dot(b-a,b-a)),d=root(sq(X-a.x)+sq(Y-a.y));
   int stage=int(p[8]);
-  if(stage==5&&shadowPass)continue;
+  if(stage>=5&&shadowPass)continue;
   if(d>210||len<.005f||(!shadowPass&&!visible((a+b)*.5f,len*.72f+2)))continue;
+  if(stage==6||stage==7){space(a,0,1,d);deckPlank(a,b,stage==7,p[15]>.5f);continue;}
   if(stage<3&&d<96){
    float x=p[9],y=p[10],z=shadowPass?terrainZ(x,y):groundAt(x,y);
    V v=(b-a)*(1/len);

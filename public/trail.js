@@ -21,7 +21,7 @@ const trail=(()=>{
   {job:2,title:'The ice line',site:4,action:'Survey the gorge',request:'We need another reading above the ice at Frostcut Gorge. Stand at the trailhead on the rim.'},
   {job:0,title:'Oasis water',basin:7,action:'Sample the oasis',request:'The trail crew needs a water sample from the oasis at Mirage Springs. Fill your flask there.'}
  ]
- const where=i=>reserves[i][0]
+ const where=i=>i===-1?'Underground spring':reserves[i][0]
  const surveySite=i=>i?{name:where(i),x:reserves[i][2],y:reserves[i][3],radius:12}:northSummit
  const observed=g=>g.job===1&&g.type!==0
  const matches=(g,area)=>!g.basin||area===g.basin
@@ -404,13 +404,17 @@ const trail=(()=>{
   return point
  }
  function reachable(x,y,u,v){
-  const area=m.freshWater(u,v)
+  const foot=c[21]+(s.jump||0)
+  const line=m.caveWater?.(u,v,foot)??-1e7
+  const below=line> -1e6
+  if(!below&&m.ceiling?.(x,y,foot)<9999)return 0
+  const area=below?-1:m.freshWater(u,v)
   if(!area)return 0
-  const foot=c[21]+(s.jump||0),z=m.terrainLevel(u,v)
+  const z=below?line:m.terrainLevel(u,v)
   if(Math.abs(foot-z)>1.55)return 0
   for(let i=1;i<=8;i++){
    const f=i/9,a=mix(x,u,f),b=mix(y,v,f),h=mix(foot+1.2,z+.15,f)
-   if(m.terrainLevel(a,b)>h+.1||m.modified(Math.floor(a),Math.floor(b))&&m.solidAt(Math.floor(a),Math.floor(b),Math.floor(h)))return 0
+   if(below?m.solidAt(Math.floor(a),Math.floor(b),Math.floor(h)):m.terrainLevel(a,b)>h+.1||m.modified(Math.floor(a),Math.floor(b))&&m.solidAt(Math.floor(a),Math.floor(b),Math.floor(h)))return 0
   }
   return area
  }
@@ -418,7 +422,7 @@ const trail=(()=>{
   if(s.climb||s.falling||s.jump>.1)return 0
   const here=reachable(x,y,x,y)
   if(here)return here
-  if(m.shoreDistance(x,y)>4)return 0
+  if(m.shoreDistance(x,y)>4&&!(m.ceiling?.(x,y,c[21])<9999))return 0
   for(let i=1;i<=3;i++)for(let j=0;j<16;j++){
    const a=j*TAU/16,f=.8*i
    const area=reachable(x,y,x+Math.cos(a)*f,y+Math.sin(a)*f)
