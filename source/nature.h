@@ -106,7 +106,7 @@ API(territory) int territory(int t){
 }
 void salmon(float x,float y,float a,float phase,U id){
  float pulse=mx(0,sin1(phase*1.8f));
- V p={x,y,terrainZ(x,y)+diveLevel(x,y,1,phase)};
+ V p={x,y,freeSurface(x,y)+diveLevel(x,y,1,phase)};
  if(!visible(p,.91f))return;
  bonds::Capture fish(id,24,x,y,1,a);if(fish.skip)return;
  if(sq(x-X)+sq(y-Y)<2025)seen|=1<<24;
@@ -249,7 +249,10 @@ void colony(int t,Site p,bool primary){
    bonds::publish(key,x,y,facing,phase,flight,motion,sharedRest);
   }
   float d=root(sq(x-X)+sq(y-Y));
-  if(water)flight=diveLevel(x,y,size,phase)-size*.69f;
+  if(water){
+   if(waterDepth(x,y)<.42f+.75f*size)continue;
+   flight=diveLevel(x,y,size,phase)-size*.69f+(freeSurface(x,y)-elevation(x,y));
+  }
   if(tracked&&!live){
    params[148]=x;params[149]=y;params[156]=elevation(x,y)+flight+(water?.69f:.85f)*size;
    params[157]=action;

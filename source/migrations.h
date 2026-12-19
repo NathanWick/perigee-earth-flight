@@ -159,6 +159,10 @@ void currents(Habitat b){
   x+=x0;y+=y0;
   float d=root(sq(x-X)+sq(y-Y));
   if(d>220||modified(fl(x),fl(y)))continue;
+  // Current flecks belong to moving water. They must not cross a dry
+  // channel, a raised wall, or a still pool behind a dam.
+  auto water=runoff::sample(x,y);
+  if(water.depth>=0&&(water.depth<.18f||ab(water.lift)>.075f))continue;
   V p={x,y,groundAt(x,y)+.046f};
   if(!visible(p,2))continue;
   float k=sm(220,115,d)*(.23f+.77f*sq(sin1(id%99+clock*1.18f)));

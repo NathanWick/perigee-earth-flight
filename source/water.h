@@ -150,11 +150,12 @@ void draw(){
     // Transient whitewater on descending reaches and the advancing front.
     foam=mx(foam,.72f*sm(.33f,2.6f,current)*sm(.21f,.76f,noise(x*.93f+t,y*1.35f-.51f*t)));
    }
+   if(fine)foam*=sm(.025f,.31f,a.bed);
    float glancing=1-sat(ab(Z-z)/root(.01f+d2+sq(Z-z)));
    float reflect=sq(glancing)*(.67f+.13f*wave);
    // Fade opacity as well as displacement. The old +1-f forced
    // outlying triangles completely opaque at the boundary.
-   float alpha=f*sat(.33f+sm(0,11,a.bed)*.44f+reflect+foam);
+   float alpha=f*sm(0,.085f,a.bed)*sat(.33f+sm(0,11,a.bed)*.44f+reflect+foam);
    V tint=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,a.bed))*(1+.104f*wave);
    tint=mix(tint,Z>=z?mix(rgb(0x91c7df),haze,wet):rgb(0x7cd6dc),reflect);
    tint=mix(tint,rgb(0xf2fffb),foam);

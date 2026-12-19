@@ -33,6 +33,8 @@ API(wildRange) int wildRange(int t,float x,float y){
 // Wet channel interiors only. Exclude the ocean, lagoon, dry blend
 // margins and individual water cells covered by player construction.
 API(freshWater) int freshWater(float x,float y){
+ auto flow=runoff::sample(x,y);
+ if(flow.depth>=0&&flow.depth<.1f)return 0;
  Habitat b=habitat(x,y);
  if(district::channel(x,y)<-.55f&&!modified(fl(x),fl(y))&&land(x,y)>.6f)return 1;
  if(b.kind==9||b.w<.94f||stream(b)>-.55f||modified(fl(x),fl(y))||land(x,y)<.6f)return 0;

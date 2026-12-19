@@ -61,7 +61,7 @@ U key(U n,int type){return hash(n+0x914ab33u*U(type+1))|1u;}
 U identity(float *p){return U(p[0])+(U(p[1])<<16);}
 // A companion can walk on an upper floor or under the mansion roof.
 float ground(float x,float y){
- if(!active)return modified(fl(x),fl(y))?footing(x,y,terrainZ(x,y)+.6f):terrainZ(x,y);
+ if(!active)return modified(fl(x),fl(y))?footing(x,y,terrainZ(x,y)+.6f):elevation(x,y);
  if(active[14]==-1)return active[13];
  int owner=active[10];
  float floor=params[21];

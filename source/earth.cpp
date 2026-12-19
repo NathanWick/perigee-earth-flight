@@ -483,12 +483,18 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   V stone=mix(rgb(0x736354),rgb(0x403b3a),grain);
   color=mix(color,mix(earth,stone,sm(.75f,2.6f,dug)),sm(.002f,.22f,dug));
  }
+ auto flow=runoff::sample(x,y);
+ // Damp sand and gravel reveal the shape of an exposed channel.
+ if(flow.lift<-.05f&&flow.depth>=0&&flow.depth<.28f){
+  float grit=noise(.61f*x,.61f*y)*.4f+.6f*a;
+  V silt=mix(rgb(0x795543),rgb(0xcaa374),grit);
+  color=mix(color,silt,sm(-.05f,-1.7f,flow.lift));
+ }
  float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,mx(b0.w,sm(190,10,network.water)));
  ao=mix(ao,.86f,city);
  float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
  V diffuse=color*V{.71f,.57f,.38f}*((.3f+.7f*ao)*exposure);
  color=light(color,0)*exposure;
- auto flow=runoff::sample(x,y);
  if(flow.depth>=0?flow.depth>.001f:(b0.w&&stream(b0)<1)||network.water<1){
   float r=flow.depth>=0?-mx(.55f,flow.depth*4):mn(stream(b0),network.water);
   V water=mix(rgb(b0.kind==4?0x16487a:0x006984),rgb(0x49dace),sat(.67f+sm(-18,0,r)*.53f-.62f*b-.3f*a));
@@ -501,6 +507,7 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   for(int j=0;j<6;j++)glint*=glint;
   water=water+mix(V{217,221,192},V{330,149,45},grove::dusk)*(glint*sm(-.016f,.036f,grove::star.z)*(1-wet));
   float ratio=(flow.depth>=0||network.water<1?1:b0.w)*sm(.4f,-.45f,r);
+  if(flow.depth>=0)ratio*=sm(0,.19f,flow.depth);
   color=mix(color,water,ratio);diffuse=diffuse*(1-ratio);
  }
  if(soil<1){
@@ -1189,7 +1196,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
 }
 void dolphin(float x,float y,float a,float t,U id){
  float d=root(sq(x-X)+sq(y-Y)),k=sm(154,93,d)*sm(210,100,h);
- V p={x,y,bonds::ground(x,y)+diveLevel(x,y,1,t)};
+ V p={x,y,(bonds::active?bonds::ground(x,y):freeSurface(x,y))+diveLevel(x,y,1,t)};
  if(k<.01f||!visible(p,2))return;
  bonds::Capture record(id,12,x,y,k,a);if(record.skip)return;
  LocalRig tile;space(p,a,k,d);p=origin;

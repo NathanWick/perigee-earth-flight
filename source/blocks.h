@@ -25,7 +25,7 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
-namespace runoff {void reset();void changed(int,int,int);void touch(int,int);}
+namespace runoff {float floorShift(float,float);void reset();void changed(int,int,int);void touch(int,int);}
 #include "tracks.h"
 
 API(worldRevision) U worldRevision(){return revision;}
@@ -57,12 +57,15 @@ API(solidAt) int solidAt(int x,int y,int z){
 }
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr;}
 API(elevation) float elevation(float x,float y){
- auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y);
+ auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y)+runoff::floorShift(x,y);
  return c->top-1+topAt(c->get(c->top-1),x-c->x,y-c->y);
 }
 API(footing) float footing(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
- if(!c)return strata::foot(x,y,below);
+ if(!c){
+  float shift=runoff::floorShift(x,y);
+  return strata::foot(x,y,below-shift)+shift;
+ }
  for(int k=mn(c->top-1,fl(below));k>=c->base-LOW;k--){
   int m=c->get(k);if(!m)continue;
   float z=k+topAt(m,x-c->x,y-c->y);
@@ -72,7 +75,7 @@ API(footing) float footing(float x,float y,float below){
 }
 API(ceiling) float ceiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));
- if(!c)return strata::ceiling(x,y,feet);
+ if(!c)return strata::ceiling(x,y,feet-runoff::floorShift(x,y));
  for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++){
   int m=c->get(k);if(!m)continue;
   float hi=k+topAt(m,x-c->x,y-c->y),lo=k+bottomAt(m,x-c->x,y-c->y);

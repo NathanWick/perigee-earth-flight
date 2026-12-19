@@ -294,11 +294,24 @@ const trail=(()=>{
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
  const spadeModes=['Dig','Raise','Dam','Refill','Till','Steps']
- let spade=0,stroke=null,engrave=false
+ let spade=0,stroke=null,engrave=false,readAt=-1
+ function shovelHint(line=''){
+  const hint=spadeModes[spade]+'  ·  '+(typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode')
+  tray.setAttribute('data-spade',line?line+'\n'+hint:hint)
+ }
+ function checkDam(x,y){
+  if(clock<readAt&&readAt-clock<.25)return
+  readAt=clock+.2
+  const i=Math.round(x),j=Math.round(y)
+  const status=m.riverStatus?.(i,j)
+  if(!status)return shovelHint()
+  const level='  ·  +'+m.riverGauge(i,j).toFixed(2)+' m'
+  shovelHint(['','River open · Check for gaps','Dam holding'+level,'Filling to spill'+level,'Spilling over'+level,'Flow diverted'][status])
+ }
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
   use.textContent=[engrave?'Carve':'Chop','Swing','Fill','Torch','Fire','Mine',spadeModes[spade],'Place','Fire pit','Wings'][state.hand]
-  if(state.hand===6)tray.setAttribute('data-spade',spadeModes[spade]+'  ·  '+(typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode'))
+  if(state.hand===6){readAt=-1;shovelHint()}
   else if(!state.hand&&engrave)tray.setAttribute('data-spade','Carve  ·  / or LT to chop')
   else tray.removeAttribute?.('data-spade')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
@@ -727,6 +740,7 @@ const trail=(()=>{
   lastTime=s.time
   locate(x,y)
   if(on){
+   if(state.hand===6&&(spade===1||spade===2))checkDam(x,y)
    c[248]=state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
    c[250]=+state.full

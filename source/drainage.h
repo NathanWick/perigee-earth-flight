@@ -3,7 +3,7 @@
 namespace runoff {
 constexpr int N=2048;
 constexpr float dry=-50000;
-struct Tile{int x,y,next;bool dirty,seen,wet;U stamp;};
+struct Tile{int x,y,next;bool dirty,seen,wet,core;U stamp;};
 struct Node{float z,depth,bed,spill,head,level,next,front;int slot;};
 Tile tile[N];Node cells[N*64];
 int table[4096],tiles,queue[N],heap[N*64+1],len;
@@ -12,7 +12,9 @@ U epoch=1;
 void schedule();void update();
 int moving[N*64],movingCount;
 float remainder;
+namespace river {extern int halo;void init(int);}
 void reset(){
+ river::halo=0;
  if(tiles)memset(table,0,sizeof table);
  tiles=movingCount=0;pending=false;remainder=0;++epoch;
 }
@@ -22,7 +24,7 @@ int get(int i,int j,bool add=false){
   auto &t=tile[k-1];if(t.x==i&&t.y==j)return k-1;
  }
  if(!add||tiles==N)return -1;
- int id=tiles++;tile[id]={i,j,p,true,false,false};p=id+1;
+ int id=tiles++;tile[id]={i,j,p,true,false,false,0};p=id+1;river::init(id);
  for(int a=0;a<64;a++){auto &n=cells[id*64+a];n.depth=-1;n.front=0;n.level=dry;}
  return id;
 }
@@ -30,7 +32,10 @@ void changed(int x,int y,int r){
  pending=true;
  for(int j=(y-r-5)>>3;j<=(y+r+5)>>3;j++)
   for(int i=(x-r-5)>>3;i<=(x+r+5)>>3;i++){
-   int b=get(i,j,true);if(b>=0)tile[b].dirty=true;
+   int b=get(i,j);
+   if(b>=0&&!tile[b].core)river::halo--;
+   if(b<0)b=get(i,j,true);
+   if(b>=0)tile[b].dirty=tile[b].core=true;
   }
 }
 int index(int x,int y){
@@ -72,19 +77,20 @@ void refresh(int id){
  auto &t=tile[id];t.dirty=false;t.wet=false;
  for(int a=0;a<64;a++){
   int x=t.x*8+(a&7),y=t.y*8+(a>>3);Node &n=cells[id*64+a];
-  if(n.depth<0){
+  bool fresh=n.depth<0;
+  if(fresh){
    float soil=land(x,y);
    n.depth=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
    n.z=baseTerrain(x,y);
   }
-  float previous=n.level==dry?0:mx(0,n.level-n.bed);
+  float previous=fresh?0:mx(0,n.level-n.bed);
   n.bed=n.z+sculpt::offset(x,y)-n.depth;
   if(auto b=lookup(x,y)){
    if(b->top>b->base)n.bed=mx(n.bed,b->top);
    else n.bed+=b->top-b->base;
   }
   if(strata::cut(x,y))n.bed=mn(n.bed,strata::ground(x,y));
-  n.level=mx(n.bed,mn(n.level,n.bed+previous));
+  n.level=fresh?(n.depth>.001f?mx(n.bed,n.z):n.bed):mx(n.bed,mn(n.level,n.bed+previous));
   if(n.depth>.001f)t.wet=true;
  }
 }
@@ -100,6 +106,8 @@ void solve(int first){
    if(a>=0&&!tile[a].seen){tile[a].seen=true;queue[size++]=a;}
   }
  }
+ auto cut=river::partition(size);
+ if(cut.high>=0){river::extend(size);cut=river::partition(size);}
  len=0;
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.head=dry;n.slot=0;n.spill=-dry;
@@ -109,6 +117,7 @@ void solve(int first){
   if((i&7)==0||(i&7)==7||(i&56)==0||(i&56)==56)
    for(int a=0;a<4;a++)if(neighbour(i,a)<0){n.spill=n.bed;put(i,false);break;}
  }
+ river::resetGauge(size);
  if(!supplied)return;
  while(len){
   int i=pop(false);
@@ -118,12 +127,17 @@ void solve(int first){
    n.spill=mx(n.bed,cells[i].spill);put(id,false);
   }
  }
- backwater(size);
+ river::solve(size,cut);
  // Supply must be connected to a wetted bed. Below-sea-level pits
  // isolated by dry ridges cannot produce water.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;
-  if(n.depth>.001f&&n.z>n.bed+.001f){n.head=mx(n.z,n.head);put(i,true);}
+  if(n.depth>.001f&&n.z>n.bed+.001f&&n.head==dry)n.head=n.z;
+  auto &r=river::state[i];
+  if(r.downstream&&(cut.high<0||river::meter[first].station<0||r.side!=river::Outlet)){
+   r.delay=mx(0,r.distance-2)/10;r.refill=0;r.downstream=false;
+  }else if(!r.downstream&&n.head<=n.z)r.delay=0;
+  if(n.head>n.bed+.001f)put(i,true);
  }
  while(len){
   int i=pop(true);auto &p=cells[i];
@@ -158,9 +172,9 @@ void schedule(){
  for(int i=0;i<tiles*64;i++){
   auto &n=cells[i];
   float target=mx(n.bed,n.head);
-  if(n.depth>.001f&&target>=n.z)n.level=mx(n.z,n.level);
-  if(!live||ab(n.level-target)<.0005f){
-   n.level=target;n.front=0;continue;
+  auto &r=river::state[i];
+  if(!live||(r.refill<=0&&ab(n.level-target)<.0005f)){
+   n.level=target;n.front=r.delay=r.refill=0;continue;
   }
   if(n.head<=n.bed&&n.level<=n.bed+.001f){n.level=n.bed;n.front=0;continue;}
   moving[movingCount++]=i;
@@ -171,9 +185,9 @@ API(liveFlow) void liveFlow(int enabled){
  if(!live)schedule();
 }
 // Rebuilding the journal (undo or co-op reconciliation) must not
-// empty existing pools and start every wave again. Save only the wet
-// edited tiles and restore their levels at matching world coordinates.
-struct PriorWater{int x,y;float level[64];};
+// empty existing pools and start every wave again. Include the exposed
+// downstream bed, so undoing a cut sends a new wave through the reach.
+struct PriorWater{int x,y;float level[64],lag[64];};
 PriorWater prior[N];
 API(snapshotFlow) int snapshotFlow(){
  if(!live)return 0;
@@ -183,7 +197,10 @@ API(snapshotFlow) int snapshotFlow(){
   auto &p=prior[count];bool wet=false;
   for(int j=0;j<64;j++){
    auto &n=cells[t*64+j];float d=n.level-n.bed;
-   p.level[j]=d>.001f&&n.depth<=.001f?n.level:dry;
+   auto &r=river::state[t*64+j];
+   bool change=n.depth>.001f?ab(n.level-mx(n.z,n.bed))>.001f:d>.001f;
+   p.level[j]=change?n.level:dry;
+   p.lag[j]=r.downstream?mx(0,r.distance-2)/10:-1;
    wet|=p.level[j]!=dry;
   }
   if(wet){p.x=tile[t].x;p.y=tile[t].y;count++;}
@@ -192,13 +209,23 @@ API(snapshotFlow) int snapshotFlow(){
 }
 API(restoreFlow) void restoreFlow(int count){
  if(!live||count<=0||count>N)return;
+ // Keep the reach for the returning wave after removing a dam. Do not
+ // allocate new soil edits or change the journal.
+ for(int i=0;i<count&&river::halo<N/2;i++){
+  auto &p=prior[i];
+  if(get(p.x,p.y)<0&&get(p.x,p.y,true)>=0){river::halo++;pending=true;}
+ }
  update();
  for(int i=0;i<count;i++){
   auto &p=prior[i];int t=get(p.x,p.y);
   if(t<0)continue;
   for(int j=0;j<64;j++){
    auto &n=cells[t*64+j];float h=p.level[j];
-   if(h>n.bed&&n.depth<=.001f)n.level=h;
+   if(h==dry)continue;
+   n.level=mx(n.bed,h);
+   auto &r=river::state[t*64+j];
+   if(p.lag[j]>=0&&!r.downstream)r.delay=p.lag[j];
+   else r.delay=0;
   }
   tile[t].stamp=epoch+1;
  }
@@ -221,8 +248,11 @@ API(flowStep) int flowStep(float seconds){
    float goal=mx(n.head,n.bed),depth=n.level-n.bed;
    n.next=n.level;
    if(n.depth>.001f){
-    // Back up over time, then let the reservoir empty through a breach.
-    n.next=n.level+mx(-dt*.45f,mn(dt*.18f,goal-n.level));
+    auto &r=river::state[i];
+    if(r.refill>0){r.refill-=dt;goal=r.pond;}
+    if(r.delay>0){r.delay-=dt;continue;}
+    float speed=r.downstream?.81f:n.level<n.z-.001f?1.25f:goal<n.level?.55f:river::rise;
+    n.next=n.level+mx(-dt*speed,mn(dt*speed,goal-n.level));
     continue;
    }
    if(n.level>goal){
@@ -253,7 +283,7 @@ API(flowStep) int flowStep(float seconds){
   int out=0;
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];
-   bool done=ab(n.next-mx(n.head,n.bed))<.00025f;
+   bool done=river::state[i].refill<=0&&ab(n.next-mx(n.head,n.bed))<.00025f;
    if(done){n.next=mx(n.head,n.bed);n.front=0;}
    else moving[out++]=i;
    if(n.level!=n.next){
@@ -300,7 +330,8 @@ Sample point(int x,int y){
  auto &n=cells[a];float d=mx(0,n.level-n.bed);
  // A filled column is dry. Do not pull the water mesh at the
  // neighbouring wet bank down to the old river bottom.
- if(d<.0001f&&n.depth>0&&n.bed>n.z&&lookup(x,y))return {0,0};
+ if(n.depth>0&&n.bed>n.z&&lookup(x,y))
+  return {d,d>.001f?n.level-n.z-sculpt::offset(x,y):0};
  return {d,d-n.depth};
 }
 Sample baseline(float x,float y){
@@ -329,6 +360,13 @@ Sample sample(float x,float y){
  }
  a.depth+=rain;a.lift+=rain;
  return a;
+}
+// Walk on exposed sediment instead of hovering at the old waterline.
+// Do not change the geologic reference used by the terrain editor.
+float floorShift(float x,float y){
+ if(!tiles||busy)return 0;
+ auto a=baseline(x,y);
+ return a.depth<0?0:mn(0,a.lift);
 }
 API(flowTiles) int flowTiles(){return tiles;}
 API(flowSpill) float flowSpill(int x,int y){update();int a=index(x,y);return a<0?dry:cells[a].spill;}

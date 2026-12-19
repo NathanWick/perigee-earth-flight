@@ -15,7 +15,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  float z=ground;
  float wave=sin1(phase*3),sway=sin1(phase*5);
  bool swimming=afloat&&waterDepth(x,y)>0;
- if(swimming)z+=diveLevel(x,y,k,phase);
+ if(swimming)z=(bonds::active?ground:freeSurface(x,y))+diveLevel(x,y,k,phase);
  if(fly)z+=loft>=0?loft:1.44f+.29f*wave;
  if(f==frog)z+=.43f*mx(0,wave)*strideWeight;
  if(!visible({x,y,z+k*.3f},k*1.76f))return;

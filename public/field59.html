@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ember Canyon · Perigee field test 59</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+@font-face{font-family:Grotesk;src:url(/SpaceGrotesk_700Bold.woff)}
+@font-face{font-family:Mono;src:url(/DMMono_400Regular.woff)}
+@font-face{font-family:Inter;src:url(/Inter_400Regular.woff)}
+*{box-sizing:border-box}
+body{margin:0;background:#07131b;color:#effbff;font:16px/1.5 Inter,sans-serif}
+main{width:min(1160px,92%);margin:auto;padding-bottom:48px}
+header,header strong{display:flex;align-items:center;gap:12px}
+header{padding:18px 0;border-bottom:1px solid #29404b;justify-content:space-between}
+strong{letter-spacing:4px;font:18px Grotesk,sans-serif}
+header img{width:27px}
+header a{color:#99eee5;text-decoration:none;font-size:15px}
+section{padding:28px 0 12px}
+h1,h2{font:clamp(30px,4vw,46px)/1.13 Grotesk,sans-serif;margin:7px 0}
+h2{font-size:26px}
+p,figcaption{color:#c3d6de;margin:8px 0 20px}
+small,b{font:14px Mono,monospace;color:#9ef6df}
+.pair,.seq{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.seq{grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+figure{margin:0;position:relative}
+figure img{width:100%;height:auto;aspect-ratio:1.6;display:block;border-radius:12px}
+b{display:inline-block;background:#07131bef;padding:6px 12px;position:absolute;top:12px;left:12px;border-radius:8px;pointer-events:none}
+.pair figure:first-child b{color:#ffd590}
+figcaption{font-size:15px;margin:11px 0}
+.seq figcaption{font-size:14px}
+footer{margin-top:16px;border-top:1px solid #29404b;color:#9eb7c6;padding-top:20px;font:13px/1.7 Mono,monospace}
+a:focus-visible{outline:3px solid #ffd590}
+@media(max-width:800px){.seq{grid-template-columns:repeat(2,1fr)}.pair{grid-template-columns:1fr}header strong{font-size:15px}section{padding-top:18px}b{font-size:12px;left:8px;top:8px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong><img alt="" src="/favicon.svg"> PERIGEE</strong><a href="/">Play Perigee ↗</a></header>
+<section>
+<small>FIELD TEST 59 &nbsp; / &nbsp; EMBER CANYON</small>
+<h1>Fifteen seconds after closing the dam</h1>
+<p>Both runs used the same raised earth and camera position. The river flows from the top of the frame toward you.</p>
+<div class="pair">
+<figure><a href="/field59/previous-15.png"><img src="/field59/previous-15.png" alt="Water remains on both sides of the raised-earth dam in version 58."></a><b>V58 · Before</b><figcaption>The channel kept refilling below the dam.</figcaption></figure>
+<figure><a href="/field59/live-15.png"><img src="/field59/live-15.png" alt="The water backs up behind the dam. Isolated pools remain in the exposed bed below."></a><b>V59 · After</b><figcaption>The upstream pool spreads. Low spots in the exposed bed hold water.</figcaption></figure>
+</div>
+</section>
+<section>
+<h2>From closure to breach</h2>
+<div class="seq">
+<figure><a href="/field59/live-0.png"><img src="/field59/live-0.png" alt="Wall has just closed across the channel."></a><b>Closed</b><figcaption>Water remains on both sides at first.</figcaption></figure>
+<figure><a href="/field59/live-5.png"><img src="/field59/live-5.png" alt="Water receding below the upstream pool."></a><b>5 s later</b><figcaption>The bed starts to emerge downstream.</figcaption></figure>
+<figure><a href="/field59/live-17.png"><img src="/field59/live-17.png" alt="Water returns through a gap in the middle of the dam."></a><b>Breach +2 s</b><figcaption>A cut in the centre lets water through.</figcaption></figure>
+<figure><a href="/field59/live-32.png"><img src="/field59/live-32.png" alt="Refilled channel downstream of the opening."></a><b>Breach +17 s</b><figcaption>The channel fills again.</figcaption></figure>
+</div>
+</section>
+<footer>Fixed-camera captures from the game’s software renderer, with the HUD hidden. Select any frame for full resolution. This test used a separate world.</footer>
+</main>
+</body>
+</html>
