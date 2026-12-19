@@ -12,9 +12,11 @@ struct State {
  bool downstream;
  int pool;
  float threshold;
+ // Actual route over/around the wall and back to the original bed.
+ int feeder,arrival;
 };
 State state[capacity];
-int path[capacity];
+int path[capacity],towardOutlet[capacity];
 void init(int id){for(int j=0;j<64;j++)state[id*64+j]={};}
 int px(int i){return tile[i>>6].x*8+(i&7);}
 int py(int i){return tile[i>>6].y*8+((i>>3)&7);}
@@ -38,7 +40,7 @@ Cut partition(int size){
  int wall=-1;
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &s=state[i];
-  s.side=Land;s.pool=0;
+  s.side=Land;s.pool=0;s.feeder=s.arrival=-1;
   if(cells[i].depth<=.001f)continue;
   s.side=Channel;
   if(!open(i)){wall=i;continue;}
@@ -120,6 +122,7 @@ void extend(int &size){
  }
  for(int q=0;q<n;q++){
   int id=order[q];
+  if(steps[id]<=2)tile[id].bank=true;
   if(steps[id]>=19)continue;
   for(int k=0;k<4;k++){
    int x=tile[id].x+dx[k],y=tile[id].y+dy[k],a=get(x,y);
@@ -188,7 +191,7 @@ void solve(int size,Cut cut){
   int i=queue[q]*64+j;auto &n=cells[i];auto &s=state[i];
   s.spill=n.spill;n.spill=-dry;n.slot=0;
   if(s.side==Outlet){
-   path[i]=i;n.spill=n.bed;put(i,false);
+   path[i]=i;towardOutlet[i]=-1;n.spill=n.bed;put(i,false);
   }
  }
  float saddle=-dry;int lipAt=-1;
@@ -198,7 +201,7 @@ void solve(int size,Cut cut){
   for(int j=0;j<4;j++){
    int a=neighbour(i,j);
    if(a<0||cells[a].slot)continue;
-   path[a]=cells[a].bed>=cells[i].spill?a:path[i];
+   towardOutlet[a]=i;path[a]=cells[a].bed>=cells[i].spill?a:path[i];
    cells[a].spill=mx(cells[a].bed,cells[i].spill);put(a,false);
   }
  }
@@ -206,7 +209,19 @@ void solve(int size,Cut cut){
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;n.spill=state[i].spill;
  }
- if(saddle<=cut.datum+.0005f)return;
+ if(lipAt<0||saddle<=cut.datum+.0005f)return;
+ // Keep the descending part of the minimax path. A spill around a
+ // shoulder must enter the channel there, not across the whole toe.
+ int exit=lipAt,travel=0;
+ while(towardOutlet[exit]>=0){
+  exit=towardOutlet[exit];travel++;
+ }
+ int queueEnd=1;path[0]=exit;state[exit].arrival=travel;
+ for(int q=0;q<queueEnd;q++)for(int k=0;k<4;k++){
+  int a=neighbour(path[q],k);
+  if(a<0||state[a].side!=Outlet||state[a].arrival>=0)continue;
+  state[a].arrival=state[path[q]].arrival+1;path[queueEnd++]=a;
+ }
  // A continuously supplied river stores water up to the lowest escape
  // pass, even when the inflow crosses the local tile boundary below it.
  float supply=cut.diversion?cut.datum:saddle+.14f;
@@ -234,6 +249,8 @@ void solve(int size,Cut cut){
   // A free overfall is shallow at the toe. As stored inflow starts
   // spilling, the original discharge recovers down the channel.
   float through=overflow>0?mix(mn(n.z,pond+.86f*root(overflow)),n.z,sm(5,40,s.distance)):pond;
+  // Keep the outlet dry until the connecting cascade actually arrives.
+  s.feeder=exit;
   n.head=mix(n.z,through,reach);
   float lag=mx(0,s.distance-2)/10;
   if(!s.downstream)s.delay=lag;
@@ -244,6 +261,15 @@ void solve(int size,Cut cut){
  if(station<0)return;
  for(int q=0;q<size;q++)meter[queue[q]]={station,cut.datum,crest,overflow>0,cut.diversion,cut.x,cut.y,overflow>0?3.35f:0.f,fillTime,lipAt};
  if(cut.diversion)return;
+ // Connect the saddle to the downstream river with a shallow spillway.
+ // Each step is bounded by the lowest remaining pass. Keep the donor
+ // link even across raised cells that were originally part of the river.
+ for(int i=lipAt;i!=exit;){
+  int a=towardOutlet[i];auto &n=cells[a];
+  state[a].feeder=i;
+  n.head=mx(n.head,mn(stage,mx(n.bed+.14f,n.spill+.07f)));
+  i=a;
+ }
  // Flood from upstream in order of entry height. Remember each cell's
  // minimum connecting pass so dry hollows wait for the rim to be reached.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
@@ -256,7 +282,7 @@ void solve(int size,Cut cut){
   s.pool=(station>>6)+1;s.threshold=n.spill;s.delay=s.refill=0;
   n.head=s.side==Inlet?mx(n.z,stage):stage;
   for(int k=0;k<4;k++){
-   int a=neighbour(i,k);if(a<0||state[a].side==Outlet)continue;
+   int a=neighbour(i,k);if(a<0||state[a].side==Outlet||state[a].feeder>=0)continue;
    auto &b=cells[a];if(b.slot||b.bed>=stage-.002f)continue;
    b.spill=mx(n.spill,b.bed);
    // Do not flood the entire downstream plain through an overtopped

@@ -3,7 +3,7 @@
 namespace runoff {
 constexpr int N=2048;
 constexpr float dry=-50000;
-struct Tile{int x,y,next;bool dirty,seen,wet,core;U stamp;};
+struct Tile{int x,y,next;bool dirty,seen,wet,core;U stamp;bool bank;};
 struct Node{float z,depth,bed,spill,head,level,next,front;int slot;};
 Tile tile[N];Node cells[N*64];
 int table[4096],tiles,queue[N],heap[N*64+1],len;
@@ -263,9 +263,21 @@ API(flowStep) int flowStep(float seconds){
     n.next=n.level+mx(-.65f*dt,mn(1.8f*dt,mx(n.bed,stage)-n.level));
     continue;
    }
+   if(r.feeder>=0&&r.side!=river::Outlet){
+    auto &parent=cells[r.feeder];
+    // Wait for real overtopping before wetting the next metre. Dry
+    // disconnected reaches after restacking, even during a live edit.
+    if(parent.level<=parent.bed+.002f||parent.level<=n.bed)goal=n.bed;
+    else goal=mn(goal,parent.level);
+    n.next=n.level+mx(-.82f*dt,mn(2.2f*dt,goal-n.level));
+    continue;
+   }
    if(n.depth>.001f){
-    auto &r=river::state[i];
     if(r.refill>0){r.refill-=dt;goal=r.pond;}
+    if(r.feeder>=0){
+     auto &supply=cells[r.feeder];
+     if(supply.level<=supply.bed+.002f)goal=r.pond;
+    }
     if(r.delay>0){r.delay-=dt;continue;}
     float speed=r.downstream?.81f:n.level<n.z-.001f?1.25f:goal<n.level?.55f:river::rise;
     n.next=n.level+mx(-dt*speed,mn(dt*speed,goal-n.level));

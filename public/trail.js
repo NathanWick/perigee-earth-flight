@@ -315,9 +315,14 @@ const trail=(()=>{
   const hint=spadeModes[spade]+'  ·  '+(aerial()?(typeof pad!=='undefined'&&pad.using?'Hold RT':'Hold click')+'  ·  20 m wide · 120 m reach':typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode')
   tray.setAttribute('data-spade',line?line+'\n'+hint:hint)
  }
- function checkDam(x,y){
+ function checkDam(x,y,wide){
   if(clock<readAt&&readAt-clock<.25)return
   readAt=clock+.2
+  if(wide){
+   const hit=forge.airPoint?.()?.hit
+   if(!hit)return shovelHint()
+   x=hit[0];y=hit[1]
+  }
   const i=Math.round(x),j=Math.round(y)
   const status=m.riverStatus?.(i,j)
   if(!status)return shovelHint()
@@ -330,7 +335,7 @@ const trail=(()=>{
   const metres=Math.round(Math.hypot(dx,dy))
   const bearing=['N','NE','E','SE','S','SW','W','NW'][Math.round(Math.atan2(dx,dy)*4/Math.PI)&7]
   const low=metres<2?'here':metres+' m '+bearing
-  const label=status===4?'Spilling · Raise wall '+low:status===3?'Filling · '+room.toFixed(2)+' m to spill · '+low:'Dam holding'
+  const label=status===4?'Overflow · Raise '+low:status===3?'Holding · '+room.toFixed(2)+' m to spill · '+low:'Dam holding'
   shovelHint(label+'\nLake +'+rise.toFixed(2)+' m'+(front>2?'  ·  Downstream ↓ '+path:''))
  }
  function refresh(){
@@ -781,7 +786,7 @@ const trail=(()=>{
   locate(x,y)
   if(on){
    if(holding)action()
-   if(!wide&&state.hand===6&&(spade===1||spade===2))checkDam(x,y)
+   if(state.hand===6&&(spade===1||spade===2))checkDam(x,y,wide)
    c[248]=state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
    c[250]=+state.full

@@ -734,6 +734,20 @@ const forge=(()=>{
    if(!panel&&aerial()&&['Dig','Raise','Refill'].includes(mode)){
     const t=airPoint()
     if(t)groundOutline(p,t,mode==='Dig'?13:12,10)
+    if(t&&mode==='Raise'){
+     const [a,b]=t.hit,status=m.riverStatus?.(a,b)
+     if(status===3||status===4){
+      const i=m.riverLip(a,b,0),j=m.riverLip(a,b,1),[x,y]=alpine.local(p)
+      const at=pointInView(p,i-x,j-y,m.terrainLevel(i,j)+.45-alpine.height(p)-p.h)
+      if(at){
+       ctx.save();ctx.translate(at[0],at[1]);ctx.scale(dpr,dpr)
+       ctx.lineWidth=2;ctx.strokeStyle=status===4?'#ffae73':'#ffdf91'
+       ctx.shadowBlur=4;ctx.shadowColor='#102536'
+       ctx.beginPath();ctx.moveTo(-6,-12);ctx.lineTo(0,-6);ctx.lineTo(6,-12);ctx.stroke()
+       ctx.beginPath();ctx.arc(0,0,3,0,TAU);ctx.stroke();ctx.restore()
+      }
+     }
+    }
     return
    }
    if((mode==='Steps'||mode==='Dig'&&s.tilt<-.12)&&!panel&&!s.wings&&!s.swim){
@@ -815,5 +829,5 @@ const forge=(()=>{
    }
   }
  }
- return {soilTiles,aerial,soar,scoop,buildEarth,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
+ return {soilTiles,aerial,airPoint,soar,scoop,buildEarth,campEdit,cycle(delta){const n=shaping()?4:6;select(group*6+(tool-group*6+delta+n)%n)},stroke:apply,get explosive(){return tool===5},attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,key,close,pointer,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length,get enabled(){return enabled}}
 })()

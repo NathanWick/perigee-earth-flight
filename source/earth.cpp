@@ -351,7 +351,9 @@ Grid grid[73][73];
 V lattice[11][73][73],corner[11];
 // Find the drawn surface directly under a root, including the moving part
 // of each grid ring. Interpolate along the actual diagonal of its triangle.
+namespace bankMesh {bool read(float,float,float&);}
 float groundAt(float x,float y){
+ float localZ;if(bankMesh::read(x,y,localZ))return localZ;
  for(int l=firstRing;l<11;l++){
   V c=corner[l];float u=(x-c.x)/c.z,v=(y-c.y)/c.z;
   if(u<0||v<0||u>=2*N||v>=2*N)continue;
@@ -602,7 +604,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  return v;
 }
 API(drawHeight) float drawHeight(float x,float y){return groundAt(x,y);}
+#include "riverbank.h"
 void terrain(){
+ ++bankMesh::frame;
  N=quick?18:params[144]==2?24:params[144]==1?36:30;
  // Keep even ring boundaries aligned. 73 vertices across is the mesh limit.
  N=int(mn(36,mx(18,2*fl(.5f+N*.5f*rangeScale))));
@@ -624,6 +628,7 @@ void terrain(){
    // Keep every vertex in planet coordinates. At every shared boundary
    // the fine triangles become subdivisions of the exact parent surface.
    float factor=level==10?0:mx(collapse,sm(mx(N-12,N*.5f+2),N-2,dist));
+   if(runoff::tiles&&step==1&&h<396)factor*=1-bankMesh::weight(int(x),int(y));
    float d=root(sq((x-X)*chartEast)+sq(y-Y));
    int ix=int(cx/step)+i,iy=int(cy/step)+j;
    bool paint=params[145]==1||front.x*(x-X)*chartEast+front.y*(y-Y)>-step*9-ab(front.z)*(ab(Z)+1800);
@@ -663,7 +668,9 @@ void terrain(){
    if(ab(x-px)<hole&&ab(y-py)<hole)continue;
    Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
    if(params[145]!=1&&(a.p.z<-5*step||ab(a.p.x)>a.p.z*aspect+step*9||ab(a.p.y)>a.p.z*viewScale+step*9))continue;
-   groundFace(a,b,e);groundFace(a,e,c);
+   if(bankMesh::refine(int(a.local.x),int(a.local.y),int(step)))
+    bankMesh::draw(a,b,c,e,int(step));
+   else{groundFace(a,b,e);groundFace(a,e,c);}
   }
   px=cx;py=cy;
  }

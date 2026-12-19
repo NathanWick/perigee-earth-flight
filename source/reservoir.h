@@ -126,7 +126,7 @@ void rebuild(){
   g.wait=meter[g.station>>6].wait;
   for(int i=t*64;i<t*64+64;i++){
    auto &s=state[i];
-   if(s.downstream)s.refill=g.wait+mx(0,s.distance-2)/10;
+   if(s.downstream)s.refill=g.wait+mx(0,s.arrival)/10;
   }
  }
 }
