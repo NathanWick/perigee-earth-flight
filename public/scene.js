@@ -639,14 +639,11 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   float light=max(0.,map.b-.033)*(1.-.8*cloud)*(1.-day*.995);
   vec3 sea=mix(vec3(.01,.05,.133),vec3(.022,.25,.396),day);
   vec3 base=mix(sea,mix(vec3(.044,.092,.17),vec3(.235,.317,.247),day)*(.78+map.g*.46),land);
-  if(world.x==0.){
-   float lat=abs(geo.y);
-   float tropics=1.-smoothstep(.035,.39,lat);
-   float belt=smoothstep(.20,.436,lat)*(1.-smoothstep(.49,.704,lat));
-   float dry=belt*smoothstep(.34,.68,map.g);
-   base=mix(base,mix(vec3(.1,.295,.19),vec3(.63,.49,.301),dry),day*land*max(.46*tropics,dry*.7));
-   base=mix(base,vec3(.78,.86,.91),day*land*smoothstep(.977,1.34,lat));
-  }
+  // Keep the same land material under every refinement. The global
+  // moisture field was calibrated against the day mosaic in cover.py.
+  vec3 surfaceCover=vec3(0.);
+  vec2 climate=vec2(0.);
+  float dryness=0.,leafArea=0.,treeLimit=0.;
   base+=vec3(1.58,.97,.42)*light;
   float fine=1.-smoothstep(14000.,285000.,state.x);
   float riverAir=0.,riverShadow=1.;
@@ -669,22 +666,33 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    // The imagery and the game's shore grid differ in resolution. Ignore
    // ocean-coloured texels over land and let the coastline decide.
    float quality=hasColour*(1.-smoothstep(.026,.105,albedo.b-albedo.g));
-   float strength=smoothstep(9000.,95000.,distanceM);
+   float strength=1.;
    float proximity=1.-smoothstep(1600000.,4300000.,distanceM);
    float l=log2(max(1.,mapScale*R/13000.));
    vec2 environment=textureLod(channels,uv,l).ba;
    float relief=(1.+terrainTune.x)*mountains(chartOrigin.xy+chartDelta,environment.x*environment.x*(255.*255./7.));
    float upland=smoothstep(200.,3100.,relief);
-   float dry=(1.-smoothstep(.14,.48,environment.y))*(1.-smoothstep(1300.,2900.,relief));
-   vec3 hills=mix(vec3(.39,.42,.22),vec3(.12,.26,.16),environment.y);
-   hills=mix(hills,vec3(.68,.49,.30),dry);
-   hills=mix(hills,vec3(.47,.43,.37),upland*.74);
+   climate=environment;
    float cap=smoothstep(70.,81.,abs(degrees(geo.y)));
-   float snow=max(cap,smoothstep(-230.,420.,relief-max(0.,4950.+terrainTune.z-2856.*geo.y*geo.y)));
+   float frost=max(0.,4950.+terrainTune.z-2856.*geo.y*geo.y);
+   float snow=max(cap,smoothstep(-230.,420.,relief-frost));
+   // Match earth.cpp vegetation potential. A sub-pixel stand contributes
+   // its expected crown cover. Sparse scrub never fills a whole cell.
+   float dry=(1.-smoothstep(.14,.48,environment.y))*(1.-smoothstep(1300.,2900.,relief))*(1.-cap);
+   dryness=dry;
+   float belt=1.-smoothstep(1.,19.,abs(degrees(geo.y)));
+   treeLimit=(1.-cap)*(1.-smoothstep(max(600.,frost)-800.,max(600.,frost),relief));
+   float woods=treeLimit*(1.-.93*dry)*(.34+.75*environment.y)*smoothstep(.115,.48,environment.y);
+   leafArea=clamp(woods*(.55+.22*belt),0.,1.);
+   vec3 cover=mix(vec3(.662,.659,.333),vec3(.251,.459,.208),environment.y);
+   cover=mix(cover,vec3(.090,.271,.212),.70*leafArea);
+   cover=mix(cover,vec3(.79,.623,.46),dry*.98);
+   surfaceCover=cover;
+   vec3 hills=mix(cover,vec3(.49,.46,.411),upland*.68);
    hills=mix(hills,vec3(.86,.904,.951),snow);
    // The day texture is a colour reference only. Preserve the solar
    // terminator, city lights and the separate moving cloud field.
-   vec3 landTone=mix(hills,earth*vec3(1.10,1.14,1.15)+vec3(.018,.014,.008),quality*mix(.32,.94,smoothstep(70000.,720000.,distanceM)));
+   vec3 landTone=mix(hills,earth*vec3(1.10,1.14,1.15)+vec3(.018,.014,.008),quality*mix(.43,.94,smoothstep(4.1,5.95,log(max(distanceM,1.)*.001)/log(10.))));
    // Keep the photographic contrast, but let ground cover constrain the
    // hue when a bright desert, a glacier or forest disagrees with it.
    float regionY=dot(landTone,vec3(.25,.64,.11));
@@ -746,7 +754,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   if(world.x==0.&&land>.01&&textureSize(district,0).x>1){
    vec2 p=chartOrigin.xy+chartDelta;
    float w=smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)))*(1.-districtWeight(p));
-   vec2 env=textureLod(channels,mapUV(geo),log2(max(1.,mapScale*R/13000.))).ba;
+   vec2 env=climate;
    float altitude=(1.+terrainTune.x)*mountains(p,env.x*env.x*(255.*255./7.));
    float frost=max(0.,4950.+terrainTune.z-2856.*geo.y*geo.y);
    // A low valley between snow-covered ridges must stay low when tinted.
@@ -756,14 +764,17 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    ridge=clamp(ridge,-1650.,1720.);
    float cold=smoothstep(frost-230.,frost+420.,altitude+ridge+(grain.r-.5)*620.-min(.9,dot(reliefSlope,reliefSlope)) *580.);
    cold=max(cold,smoothstep(70.,81.,abs(degrees(geo.y))));
-   float dry=(1.-smoothstep(.14,.48,env.y))*(1.-smoothstep(1300.,2900.,altitude));
+   float dry=dryness;
    // Vary soils on a different scale from the repeating local relief.
    // Slopes and snow stay tied to the actual valley cross-section.
    float mottled=textureLod(noiseMap,mat2(.83,.55,-.55,.83)*p/38700.,log2(max(1.,mapScale*R/23.))).b;
-   vec3 meadow=mix(vec3(.495,.492,.27),vec3(.138,.325,.206),clamp(env.y+.36*(mottled-.5),0.,1.));
-   meadow=mix(meadow,vec3(.77,.57,.34),dry)*(.67+.53*grain.r+.20*(mottled-.5));
+   // Resolve clumps and slopes as detail, never as a new biome.
+   // High frequency soil variation is approximately zero mean.
+   float patchiness=(mottled-.5)*leafArea;
+   vec3 meadow=surfaceCover*(.98+.24*(grain.r-.5)+.18*(mottled-.5)-.32*patchiness);
    float incline=length(reliefSlope);
    vec3 crag=mix(vec3(.315,.297,.263),vec3(.573,.552,.49),stony);
+   crag=mix(crag,vec3(.66,.471,.324),.82*dry);
    vec3 bio=mix(meadow,crag,smoothstep(.11,.59,incline+.17*(stony-.5))*.82);
    // Beyond the valley, interpolate toward regional geology and avoid
    // multiplying repeated microrelief into a grid of identical shadows.
@@ -779,10 +790,10 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float detail=(grain.r-.5)*.18+(mottled-.5)*.16;
    vec3 silt=mix(vec3(.345,.38,.19),vec3(.625,.48,.303),dry)+detail;
    vec3 bedrock=mix(vec3(.32,.31,.27),vec3(.535,.377,.24),dry)+detail;
-   bio=mix(bio,mix(min(hill,vec3(.63,.61,.56)),regionalBase,regional),(.22+.25*stony)*(1.-valley));
+   bio=mix(bio,regionalBase,(.17+.20*regional)*(1.-valley));
    // As the local footprints shrink, use a gradually increasing
    // fraction of the same continental colour that is seen from orbit.
-   bio=mix(bio,base,day*.40*smoothstep(17500.,64000.,distanceM)*(1.-valley));
+   bio=mix(bio,base,day*.59*smoothstep(2500.,72000.,distanceM)*(1.-valley));
    bio=mix(bio,silt,.48*bench);
    bio=mix(bio,bedrock,wall*valley*.73);
    float iceLight=mix(bright,.94+detail,valley);
@@ -797,7 +808,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   if(any(greaterThan(terrainSample,vec3(0.)))){
    float pixel=max(length(pdx),length(pdy));
    vec3 w=terrainSample*(1.-smoothstep(.12,.76,floodplain.x));
-   w*=vec3(.18,.35,.83);
+   w*=vec3(.43,.63,.92);
    canyon=gridTint(canyon,chartDelta,survey,128.,0,pixel,w.x);
    canyon=gridTint(canyon,chartDelta,detail32,32.,1,pixel,w.y);
    canyon=gridTint(canyon,chartDelta,detail8,8.,2,pixel,w.z);

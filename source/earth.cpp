@@ -467,7 +467,9 @@ Surface colorAt(float x,float y,float z,float canopy,float fineWater=1){
   V grass=mix(rgb(0xa9a855),rgb(0x407535),sat(wet+.48f*(b-.5f)+.23f*(a-.5f)));
   color=mix(color,grass,climate);
  }
- float trees=forest(x,y)*canopy*mix(sm(376,226,z),1-high,climate);
+ // Use the same eligibility as placeFir. A high ridge with no trees
+ // must not become a green slope as the forest meshes recede.
+ float trees=forest(x,y)*canopy*mix(sm(376,226,z),.72f*sm(460,330,sample(x,y))*sm(.2f,.68f,soil),climate);
  color=mix(color,rgb(0x174536),trees*.97f);
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  color=mix(color,mix(rgb(0xab7654),rgb(0xeaca97),b),dryland(x,y)*mix(sm(310,80,z),.98f-.45f*rock,climate));
@@ -986,6 +988,15 @@ void flora(){
   if(hb.w>.5f){
    if(stream(hb)<.3f||hb.kind==4)continue;
    if(hb.kind==1||hb.kind==7)w*=rand1(id+17)<.09f?.54f:0;
+  }
+  if(hb.w<.5f&&district::ready){
+   // Thin out ground plants on bare soil, ice and exposed rock. Use
+   // one patch threshold per clump, rather than scaling blades to zero.
+   auto a=district::weatherAt(x,y);
+   float bare=mx(polar(y),sm(frostLine(y)-320,frostLine(y)+120,a.elevation));
+   float growth=mix(1,(1-bare)*(.013f+.987f*sm(.055f,.405f,a.wet)),district::earthWeight(x,y));
+   growth*=1-.93f*district::weight(x,y);
+   if(rand1(id+31)>growth)continue;
   }
   w*=1-winterCover(x,y);
   if(w<.001f)continue;

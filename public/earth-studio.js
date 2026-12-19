@@ -2,6 +2,9 @@
 // The inspection camera never becomes a player, ship, save or network pose.
 window.earthStudio=(()=>{
  const panel=document.createElement('dialog'),sites=earthChart.stops.filter(a=>a.length===3)
+ for(const [name,lat,lon] of [['Sonoran foothills',33.68,-112.55],['Sahara',23.4,12.6],['Amazon',-3.3,-62.5],['Greenland ice',74,-43]]){
+  sites.push([name,(lon*Math.PI/180-HOME_LON)*R*Math.cos(HOME_LAT),(lat*Math.PI/180-HOME_LAT)*R])
+ }
  panel.id='earthStudio';panel.setAttribute('aria-label','Earth Studio')
  const layers=costScope.bands.map(([z,label],i)=>'<option value="'+i+'">L'+String(i).padStart(2,'0')+' · '+label+'</option>').join('')
  const places=sites.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')
@@ -22,8 +25,11 @@ window.earthStudio=(()=>{
  <div id="adjustStudio">${sliders.map(([name,label,min,max,value,step,unit])=>`<label>${label}<output></output><input type="range" id="es${name}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`).join('')}</div>
  <div class="studyPair"><label><input id="esair" type="checkbox" checked>Haze</label><label><input id="escloud" type="checkbox">Clouds</label><label><input id="essun" type="checkbox" checked>Daylight</label></div>
  <div class="studyPair"><button id="baseStudio" aria-pressed="false">Compare defaults</button><button id="resetStudio">Reset</button></div>
+ <button id="scanStudio">Review all 19 levels</button>
  <p>Drag to pan · Scroll to zoom · Esc to return<br>Local preview only. River paths stay fixed.</p></div></aside>
- <div id="studioPin" aria-hidden="true"></div>`
+ <div id="studioPin" aria-hidden="true"></div>
+ <div id="studioReview" hidden><div class="reviewBar"><strong id="reviewSite"></strong><button id="saveSheet">Save PNG</button><button id="closeReview">Back to Studio</button></div>
+ <canvas id="reviewSheet" width="1" height="1" aria-label="Altitude comparison. Select a view to inspect that layer."></canvas></div>`
  document.body.append(panel)
  const floor=1.72,ceiling=16000000,span=Math.log(ceiling/floor),radians=Math.PI/180
  let active=false,pose,lat,lon,height,until,latest=0,dirty=true,pan,compare=false,previousScene
@@ -84,6 +90,7 @@ window.earthStudio=(()=>{
  }
  function close(){
   if(!active)return
+  if(scan)finishScan()
   active=false;pan=null;pose=null
   alpine.hydro().tuneEarth(0,0,0,0)
   if(gpuRender)frame=previousScene
@@ -91,8 +98,81 @@ window.earthStudio=(()=>{
   panel.close();document.body.classList.remove('inspectingEarth')
   menu(false)
  }
+ let scan=null
+ const sheet=$('reviewSheet'),review=$('studioReview')
+ function finishScan(index=-1){
+  if(!scan)return
+  const restore=scan.height
+  scan=null;review.hidden=true
+  panel.querySelector('aside').inert=viewport.inert=false
+  sheet.width=sheet.height=1
+  if(index>=0&&index<costScope.bands.length)layer(index)
+  else zoom(restore)
+ }
+ $('closeReview').onclick=()=>finishScan()
+ $('saveSheet').onclick=()=>{
+  if(!scan?.done)return
+  sheet.toBlob(file=>{
+   if(!file)return
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(file);a.download='Perigee-altitudes.png';a.click()
+   setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+  })
+ }
+ sheet.onclick=e=>{
+  if(!scan?.done)return
+  const cell=Math.floor(e.offsetX/sheet.clientWidth*5)+5*Math.floor(e.offsetY/sheet.clientHeight*4)
+  if(cell<19)finishScan(cell)
+ }
+ $('scanStudio').onclick=()=>{
+  if(scan)return
+  scan={i:0,height,done:false,start:performance.now()}
+  const site=$('siteStudio').selectedOptions[0].textContent
+  sheet.width=2400;sheet.height=1216
+  const g=sheet.getContext('2d')
+  g.fillStyle='#091925';g.fillRect(0,0,sheet.width,sheet.height)
+  g.fillStyle='#83ecda';g.font='bold 27px sans-serif'
+  g.fillText('PERIGEE   /   '+site,1944,992,430)
+  g.font='22px monospace';g.fillStyle='#e3eef6'
+  g.fillText((lat/radians).toFixed(4)+'°  '+(lon/radians).toFixed(4)+'°',1944,1042)
+  g.fillText('Tilt '+val('pitch')+'°   Heading '+val('heading')+'°',1944,1080)
+  g.fillText(($('escloud').checked?'Clouds on':'Clear')+'   '+($('esair').checked?'Haze on':'Haze off'),1944,1118)
+  $('saveSheet').disabled=true;review.hidden=false;pan=null
+  panel.querySelector('aside').inert=viewport.inert=true
+  $('reviewSite').textContent='Preparing the globe…'
+  $('closeReview').focus();layer(0)
+ }
+ function record(p,a,t){
+  if(!scan||scan.done)return
+  if(!gpuRender&&a<1&&(!frame?.tune||Math.abs(frame.h-p.h)>.01)){
+   if(t-scan.start>12000){$('reviewSite').textContent='Globe unavailable · Return and retry';scan.done=true;return}
+   refresh();return
+  }
+  const i=scan.i,g=sheet.getContext('2d'),left=i%5*480,top=Math.floor(i/5)*304
+  function copy(view,weight){
+   const r=Math.min(view.width/474,view.height/262),w=474*r,h=262*r
+   g.globalAlpha=weight;g.drawImage(view,(view.width-w)/2,(view.height-h)/2,w,h,left+3,top,474,262);g.globalAlpha=1
+  }
+  if(mobileDisplay)copy(canvas,1)
+  else{
+   if(a<1)copy(gpuRender?flightGL.canvas:canvas,1)
+   if(a>0)copy($('alpine'),a)
+  }
+  g.font='bold 21px monospace';g.fillStyle='#86ebd7'
+  g.fillText('L'+String(i).padStart(2,'0'),left+8,top+290)
+  g.fillStyle='#eff7ff';g.font='20px sans-serif'
+  g.fillText(costScope.bands[i][1],left+64,top+290,264)
+  g.font='20px monospace';g.textAlign='right'
+  g.fillText($('eyeStudio').textContent,left+466,top+290);g.textAlign='left'
+  if(++scan.i===costScope.bands.length){
+   scan.done=true;$('reviewSite').textContent='All levels · Select a frame to inspect'
+   $('saveSheet').disabled=false;return
+  }
+  $('reviewSite').textContent='Capturing '+(i+2)+' of '+costScope.bands.length
+  scan.start=t;layer(i+1)
+ }
  function render(t){
-  if(document.hidden||(!dirty&&t>until)||t-latest<30)return
+  if(scan?.done||document.hidden||(!dirty&&t>until)||t-latest<30)return
   latest=t;dirty=false
   const m=alpine.hydro(),q={...s,walk:false,feet:undefined,ship:null,body:0,trip:null,swim:false,dive:0,landed:false,bank:0,v:0,pitch:0,thrust:0,lens:1,cameraPitch:val('pitch')*radians}
   setGeo(q,lat,lon,val('heading')*radians,height-6)
@@ -108,13 +188,28 @@ window.earthStudio=(()=>{
   const engine=a===1?'':gpuRender?'':ready?' · Software globe (limited)':' · Loading globe…'
   if(!ready&&!gpuRender&&a<1)refresh()
   $('studioReading').textContent='Globe '+(100-pct)+'%   /   Surface '+pct+'%'+engine+'\n'+(lat/radians).toFixed(5)+'°  '+(lon/radians).toFixed(5)+'°\nGround '+m.terrainLevel(x,y).toFixed(1)+' m   ·   Water '+m.waterDepth(x,y).toFixed(2)+' m'
-  if(mobileDisplay){drawMobile(p,a);return}
-  fitDisplay();ctx.clearRect(0,0,W,H);alpine.present(p,a)
-  if(a>=1)return
-  if(gpuRender){gpuRender(p,W,H,false);return}
-  if(t<until)requestScene()
-  if(scene&&frame?.tune)displaySoftware()
-  else ctx.drawImage(provisional(p),0,0,W,H)
+  // Prepare the real nested survey before recording each frame. Keep
+  // this work in short slices so Back and Esc remain responsive.
+  if(scan&&a<1&&p.h<=22000&&gpuRender){
+   const start=performance.now()
+   while(!alpine.surveyReady(p)){
+    alpine.survey(p)
+    if(performance.now()-start>10){refresh();return}
+   }
+  }
+  if(mobileDisplay)drawMobile(p,a)
+  else{
+   fitDisplay();ctx.clearRect(0,0,W,H);alpine.present(p,a)
+   if(a<1){
+    if(gpuRender)gpuRender(p,W,H,false)
+    else{
+     if(t<until)requestScene()
+     if(scene&&frame?.tune)displaySoftware()
+     else ctx.drawImage(provisional(p),0,0,W,H)
+    }
+   }
+  }
+  if(scan)record(p,a,t)
  }
  $('studioLaunch').onclick=open
  $('quitStudio').onclick=close
@@ -147,7 +242,7 @@ window.earthStudio=(()=>{
  for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
   if(!active)return
   e.stopImmediatePropagation()
-  if(type==='keydown'&&e.key==='Escape'){e.preventDefault();close()}
+  if(type==='keydown'&&e.key==='Escape'){e.preventDefault();if(scan)finishScan();else close()}
  },true)
  return {get active(){return active},get pose(){return pose},render,refresh}
 })()
