@@ -78,7 +78,15 @@ API(notch) float notch(float x,float y,float dir,float strength){
 // The two slopes are linear, so only tips, edges and crossings matter.
 
 struct Section {
- float height[4*rings+2],depth[4*rings+2];int count;
+ float height[4*rings+6],depth[4*rings+6];int count;
+ void split(float z){
+  if(z<=height[0]||z>=height[count-1])return;
+  int k=1;while(height[k]<z)k++;
+  if(height[k]-z<.001f||z-height[k-1]<.001f)return;
+  float f=(z-height[k-1])/(height[k]-height[k-1]);
+  for(int i=count;i>k;i--){height[i]=height[i-1];depth[i]=depth[i-1];}
+  height[k]=z;depth[k]=mix(depth[k-1],depth[k+1],f);count++;
+ }
  void add(float z,float d){
   if(count&&z<=height[count-1]+.00001f)return;
   height[count]=z;depth[count++]=d;
@@ -132,9 +140,14 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
  auto along=[&](float t){return sat((z+t-base.z)/(top.z-base.z));};
  V center=mix(base,top,along(kerf));
  if(bend)pivot=center;
+ // Root flares are part of the same bark mesh as the V cut. Separate
+ // cylinders used to protrude through low wounds and leave open ends.
+ const bool foot=!severed&&(stump||cut)&&d<90;
+ const float collar=mn(r0*1.48f,mx(.035f,hi*.63f));
+ V lastFoot={},bottom={base.x,base.y,base.z-.12f};
  // Each angular column is evaluated just once. Stitch neighbouring
  // profiles in height order, including asymmetric strikes around a trunk.
- Section columns[2];V verts[2][4*rings+2],lastRim={};
+ Section columns[2];V verts[2][4*rings+6],lastRim={};
  for(int i=0;i<=sides;i++){
   int j=i%sides;
   float yaw=j*TAU/sides;
@@ -142,10 +155,24 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
   auto &s=columns[i&1],&prev=columns[(i+1)&1];
   V *p=verts[i&1],*q=verts[(i+1)&1];
   profile(s,cut,j,lo,hi,mn(.36f,.083f+.88f*r0));
+  float flare=0;
+  if(foot){
+   s.split(0);s.split(.42f*collar);s.split(collar);
+   float flute=.5f+.5f*cos1(5*yaw+.7f);
+   flare=.13f+.53f*flute*flute+.08f*rand1(451+j);
+  }
   for(int k=0;k<s.count;k++){
    float f=along(s.height[k]);
    float r=mix(r0,r1,f)*(1-s.depth[k]);
+   if(foot)r*=1+flare*sq(sat(1-s.height[k]/collar))*(1-s.depth[k]);
    p[k]=mix(base,top,f)+normal*r;
+  }
+  if(foot){
+   float X0=p[0].x+modelTile.x,Y0=p[0].y+modelTile.y;
+   float soil=shadowPass?terrainZ(X0,Y0):groundAt(X0,Y0);
+   p[0].z=mn(base.z,soil-.09f);
+   if(i)surface(bottom,p[0],lastFoot,bark*.56f);
+   lastFoot=p[0];
   }
   if(chipped){
    float bite=sm(.43f,.98f,-normal.y);
@@ -159,6 +186,10 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
     bool left=b+1==s.count||(a+1<prev.count&&prev.height[a+1]<=s.height[b+1]);
     float delta=left?prev.depth[a+1]-prev.depth[a]:s.depth[b+1]-s.depth[b];
     V shade=bark;
+    if(foot){
+     float level=(prev.height[a]+s.height[b]+(left?prev.height[a+1]:s.height[b+1]))/3;
+     shade=shade*((.86f+.21f*rand1(j+47))*(.69f+.31f*sm(-.08f,collar,level)));
+    }
     if(ab(delta)>.0001f){
      float bite=mx(mx(prev.depth[a],s.depth[b]),left?prev.depth[a+1]:s.depth[b+1]);
      shade=mix(rgb(delta>0?0xfbc377:0xe69d60),rgb(0x97451f),bite*.78f)*(.94f+.12f*rand1(j+32));

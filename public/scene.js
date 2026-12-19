@@ -23,7 +23,7 @@ const shaders = {
  // The two R8 masks are the actual ground physics masks, in texel-centre
  // coordinates. The regional chart has 4x longitude and 3x latitude scale.
  uniform highp sampler2D islandChart,valleys,channels;
-${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform vec4 terrainTune; uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
+${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform vec4 terrainTune; uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
@@ -645,6 +645,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec3 surfaceCover=vec3(0.),groundMean=vec3(0.);
   float surveyTrust=0.;
   vec3 subgrid=vec3(0.);
+  float formShade=1.;
   vec2 climate=vec2(0.);
   float dryness=0.,leafArea=0.,treeLimit=0.;
   base+=vec3(1.58,.97,.42)*light;
@@ -750,26 +751,11 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
     // A bounded centre-surround residual restores edges lost to the
     // reconstruction filter. The coarsest footprint has zero residual.
     vec4 delta=agg-area+clamp(.30*(agg-coarse),vec4(-.062),vec4(.062));
-    // An exact local footprint fits inside one 8192 m relief period.
-    // Beyond it, reconstruct the regional distribution of the same
-    // samples. A direct lookup there would repeat a whole mountain in
-    // rows. The tap offsets are fixed to the land, independent of the eye,
-    // heading and altitude. Keep point sampling through the inner survey.
-    float regionalKernel=smoothstep(3750.,8450.,length(chartDelta));
-    if(regionalKernel>0.&&lod<9.){
-     vec2 q=address/8192.;
-     vec2 skew=mat2(.80,.60,-.60,.80)*q;
-     vec2 drift=vec2(sin(dot(q,vec2(1.51,3.62)))+sin(dot(q,vec2(2.64,-.83))),
-                     sin(dot(q,vec2(-3.68,1.12)))+sin(dot(q,vec2(.64,2.17))));
-     // Orthogonal, incommensurate taps in a single local catchment.
-     // Filter the offset samples as well to avoid repeating subpixel peaks.
-     float wide=min(9.,lod+.72);
-     vec4 r0=textureLod(uplands,vec3(site.xy+.30*drift,2.),wide);
-     vec4 r1=textureLod(uplands,vec3(skew+.14*drift.yx,2.),wide);
-     vec4 r2=textureLod(uplands,vec3(mat2(.37,-.94,.94,.37)*q-.19*drift,2.),wide);
-     vec4 group=(r0*.40+r1*.33+r2*.27)-area;
-     delta=mix(delta,group*mix(.68,1.13,upland),regionalKernel);
-    }
+    // Keep both levels centred on the same ground point. As pixels
+    // widen, favour the signed detail above the local parent mean.
+    delta=mix(delta,1.18*(agg-coarse)+.19*(coarse-area),smoothstep(6.,70.,footprint));
+    vec4 shape=textureLod(uplands,vec3(site.xy,3.),lod);
+    formShade=1.+natural*formLight(shape,sun,footprint)*mix(.66,1.,smoothstep(30.,1100.,relief));
     float canopy=delta.r*leafArea;
     vec3 exposed=mix(vec3(.175,.124,.125),vec3(.053,.041,.015),dry);
     vec3 facet=vec3(.068,.034,.089)*delta.g+vec3(.14,.125,.12)*delta.b-vec3(.115)*delta.a;
@@ -778,13 +764,22 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    }
    float lightFactor=.48+.56*sqrt(max(0.,mu));
    if(proximity>0.&&land>0.){
-    vec2 dx=vec2(exp2(l)/2048.,0.);
-    vec2 side=vec2(textureLod(channels,uv+dx,l).b,textureLod(channels,uv-dx.yx,l).b);
-    vec2 slope=(side*side*(255.*255./7.)-relief)/exp2(l);
+    // At regional scales resolve the geographic DEM in both directions
+    // and compare with its parent. Clamp latitude, wrap longitude.
+    vec2 texel=exp2(l)/vec2(textureSize(channels,0));
+    vec2 east=vec2(texel.x,0.),north=vec2(0.,texel.y);
+    vec4 edge=vec4(textureLod(channels,uv+east,l).b,textureLod(channels,uv-east,l).b,
+      textureLod(channels,vec2(uv.x,max(.0,uv.y-north.y)),l).b,
+      textureLod(channels,vec2(uv.x,min(.999999,uv.y+north.y)),l).b);
+    edge*=edge*(255.*255./7.);
+    vec2 slope=(edge.xz-edge.yw)*.5/exp2(l);
+    float parent=textureLod(channels,uv,l+1.65).b;
+    float crest=(environment.x*environment.x-parent*parent)*(255.*255./7.)/exp2(l);
     float escarpment=smoothstep(130.,950.,length(slope));
     float reliefDetail=terrainLight(chartOrigin.xy+chartDelta,pixel,distanceM,sun,max(.38,max(upland,escarpment)));
-    float largeShade=clamp(1.+dot(-slope,sun.xy)*.00034,.64,1.35);
-    landTone*=mix(1.,reliefDetail*largeShade,proximity);
+    float largeShade=clamp(1.+dot(-slope,sun.xy)*.00034+.00013*crest,.64,1.35);
+    formShade*=mix(1.,largeShade,proximity);
+    landTone*=mix(1.,reliefDetail,proximity)*formShade;
    }
    float seaBlue=hasColour*smoothstep(.015,.095,albedo.b-albedo.r);
    vec3 marine=mix(vec3(.013,.083,.19),vec3(.055,.285,.325),smoothstep(.08,.46,map.g));
@@ -914,9 +909,12 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float hgt=max(info.r*336.6,info.r*2040.-321.);
    vec2 sampleWidth=vec2(max(128.,mapScale*R),0.);
    float mip=log2(sampleWidth.x/128.);
-   vec2 gradient=(vec2(districtTile(districtPos+sampleWidth,mip).r,districtTile(districtPos+sampleWidth.yx,mip).r)-info.r)*2040./sampleWidth.x;
+   vec2 highSide=vec2(districtTile(districtPos+sampleWidth,mip).r,districtTile(districtPos+sampleWidth.yx,mip).r);
+   vec2 lowSide=vec2(districtTile(districtPos-sampleWidth,mip).r,districtTile(districtPos-sampleWidth.yx,mip).r);
+   vec2 gradient=(highSide-lowSide)*1020./sampleWidth.x;
+   float crest=(info.r-.25*dot(highSide+lowSide,vec2(1.)))*2040./sampleWidth.x;
    vec3 sandRock=mix(vec3(.69,.545,.385),vec3(.47,.279,.189),smoothstep(15.,440.,hgt));
-   float slopeShade=clamp(1.-dot(gradient,sun.xy)*1.31,.54,1.37);
+   float slopeShade=clamp(1.-dot(gradient,sun.xy)*1.31+.75*crest,.54,1.37);
    sandRock*=slopeShade+.10*(grain.g-.5);
    canyon*=mix(1.,slopeShade,metro*.7);
    canyon=mix(canyon,sandRock,metro*(1.-matchLand));
@@ -927,7 +925,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float pixels=max(length(pdx),length(pdy));
    // Derive light from the actual 16 m ground heights per fragment.
    // Filter out the large repeating hills away from the local biome.
-   float closeSlope=(1.-smoothstep(5500.,19500.,distanceM))*(1.-metro);
+   float closeSlope=(1.-smoothstep(10500.,26500.,max(abs(p.x),abs(p.y))))*(1.-metro)*(1.-smoothstep(320.,1300.,pixels));
    float ridgeGain=smoothstep(.02,.41,length(reliefSlope));
    float rockShade=1.;
    if(closeSlope>.001){
@@ -948,7 +946,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float g=terrainLight(p,pixels,distanceM,sun,max(ridgeGain,.41*(1.-metro)));
    float dryBank=1.-smoothstep(.16,.96,floodplain.x);
    float reflectance=smoothstep(.51,.88,dot(canyon,vec3(.28,.57,.15)));
-   float direct=mix(1.,g*rockShade,1.-.55*reflectance);
+   float direct=mix(1.,g*rockShade*formShade,1.-.55*reflectance);
    canyon*=mix(1.,direct,smoothstep(.25,.92,land)*dryBank);
   }
   // Integrate an exponential density profile. High empty space contributes
@@ -1309,11 +1307,12 @@ async function buildRenderer(gl,fixedResolution=false){
   const target=unit===13?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,gl.createTexture())
   if(unit===13){
-   gl.texStorage3D(target,10,gl.RGBA8,512,512,3)
+   gl.texStorage3D(target,10,gl.RGBA8,512,512,4)
    gl.texSubImage3D(target,0,0,0,0,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,bmp)
   }else gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp)
   bmp.close();gl.generateMipmap(target)
   if(unit===13)await alpine.reliefPyramid((level,n,data,materials)=>{
+   gl.texSubImage3D(target,level,0,0,3,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,alpine.landforms()[level])
    gl.texSubImage3D(target,level,0,0,2,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,materials)
    gl.texSubImage3D(target,level,0,0,1,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,data)
   },earthBoot.delay)

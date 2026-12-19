@@ -356,11 +356,12 @@ const trail=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
   stroke=holding=null
+  if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.()
   if(i===6)spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%spadeModes.length:0
   if(i!==0)engrave=false
   state.hand=i
   if(i===6)notify(['Dig · Look down for a shaft, up for steps','Raise · Add earth wherever you aim','Dam · Face across the water to lay a 12 × 2 m stone wall','Refill · Restore excavated earth','Till grass · Requires a wooden shovel','Steps · Face a wall, cut a step and walk up'][spade])
-  else if(!i)notify('Axe · Focus on one cut · / or LT to carve')
+  else if(!i)notify('Axe · Hold click, X or RT to chop · / or LT to carve')
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i!==4)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()
@@ -682,12 +683,12 @@ const trail=(()=>{
   return action()
  }
  for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,()=>holding=null)
- use.onclick=()=>{if(!action())fieldcraft.chop()}
+ if(typeof fieldcraft!=='undefined')fieldcraft.axeButton?.(use,action)
  function keyDown(k){
   if(!enabled())return false
   if(state.hand===0&&(k==='Slash'||k==='KeyF')&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k))return true
   if(k==='Slash'&&state.hand===0){
-   engrave=!engrave;refresh()
+   fieldcraft.releaseAxe?.();engrave=!engrave;refresh()
    notify(engrave?'Carve · Move between strokes for shallow marks':'Chop · Deepen a notch to fell')
    return true
   }

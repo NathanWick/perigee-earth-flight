@@ -132,3 +132,37 @@ aim(upright,.5);assert(stem(2)[14]>.3&&stem(2)[14]<.7)
 const postCut=swing()
 assert.equal(size(stem(2)),postCut);assert.equal(size(stem(3))+postCut,second)
 console.log('Cut lengths, stack, reload, upper crosscut and upright cut passed',start,second,postCut)
+// Short crosscuts are available immediately and give a single item.
+// Test both pickup paths and durable removal on the very same saved cut.
+restore(cleared)
+aim([a,b,z,u,v,w],.107)
+const short=swing(),bit=stem()
+assert(short>50&&short<=200)
+const halves=new Map(data)
+for(const walk of [false,true]){
+ restore(halves)
+ aim(bit,.5)
+ assert(game.kit.target?.wood?.loose)
+ if(walk)game.at(bit[0],bit[1])
+ else assert(game.kit.beamKey('KeyF'))
+ frame(.11);draw()
+ assert.equal(game.kit.logs,1);assert(!game.kit.goods.beam)
+ restore(new Map(data));game.at(bit[0],bit[1]);frame(.5);draw()
+ assert.equal(game.kit.logs,1);assert.equal(size(stem()),Math.round(length*100)-short)
+}
+for(const input of ['key','p9','pad']){
+ restore(new Map())
+ game.at(-10,5.8)
+ assert(game.kit.holdAxe(input))
+ frame(.23);draw()
+ game.kit.releaseAxe(input)
+ for(let i=0;i<7;i++){frame(.15);draw()}
+ assert.equal(game.kit.target.hits,1)
+ assert(game.kit.holdAxe(input))
+ game.kit.releaseAxe('other')
+ for(let i=0;i<26;i++){game.s.tilt=.38+.005*Math.sin(i);frame(.09);draw()}
+ assert.equal(c[188],2)
+ frame(2);draw()
+ assert.equal(stems[8],0)
+}
+console.log('Single reward for F and proximity pickup, hold/release for key, pointer and pad passed')

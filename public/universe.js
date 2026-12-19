@@ -284,6 +284,13 @@ function mountView(q,inside,aspect){
   const t=smooth(0,1.3,q.time-q.columnStart)*smooth(12,160,q.h)
   pitch=mix(pitch,(inside?1.54:1.3)+(q.orbitPitch||0),t)
  }
+ // Lower the automatic chase boom to show the legs clearing their bays.
+ // The normal obstruction check below still has the final say.
+ if(!inside&&q.body===0&&(q.auto||q.homing||q.landed)){
+  const framing=1-smooth(29,105,q.h)
+  const approach=mix(-.052,-.24,smooth(0,12,q.h))
+  pitch=mix(pitch,approach+(q.orbitPitch||0),framing)
+ }
  const ground=q.body===0&&typeof alpine!=='undefined'?alpine.height(q):0
  const lens=mix(inside?q.lens||1:1,q.spaceLens||1,high)*globeLens(q.h,aspect)
  const camera={...q,yaw:heading,bank:0,lens}

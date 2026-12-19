@@ -1,4 +1,4 @@
-importScripts('physics.js?v=55','universe.js?v=55')
+importScripts('physics.js?v=70','universe.js?v=70')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -63,8 +63,8 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=55')
-    child.postMessage({coast:coastData,islands,rivers,stone,range,vapor,uplands,valleys})
+    let child=new Worker('world.js?terrain&v=70')
+    child.postMessage({coast:coastData,islands,rivers,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
    }catch(e){break}
@@ -84,7 +84,26 @@ function sample(data,x,y){
 }
 // Same texel centres, separate regional chart, and sparse high-resolution
 // islands as the surface engine. This replaces the 44 MB helper mask.
-let coastData,islands,uplands,valleys,rivers
+let coastData,islands,uplands,valleys,rivers,forms
+// Trilinear counterpart to the globe's landform sampler.
+function shadeCell(data,i,sun){
+ return ((data[i]-128)*(-.45*sun[0])+(data[i+1]-128)*(-.45*sun[1])+
+  (data[i+2]-128)*.16+(data[i+3]-128)*.12)/127
+}
+function shapeAt(level,x,y,sun){
+ const z=forms[level],n=512>>level,mask=n-1
+ x=(x+2)*n/8192-.5;y=(y+2)*n/8192-.5
+ const i=Math.floor(x),j=Math.floor(y),a=(j&mask)*n,b=((j+1)&mask)*n,l=i&mask,r=(i+1)&mask
+ return mix(mix(shadeCell(z,4*(a+l),sun),shadeCell(z,4*(a+r),sun),x-i),
+  mix(shadeCell(z,4*(b+l),sun),shadeCell(z,4*(b+r),sun),x-i),y-j)
+}
+function formLight(x,y,px,sun){
+ const lod=Math.log2(Math.max(1,px/16)),level=Math.floor(lod)
+ if(level>=9)return 1
+ const fine=shapeAt(level,x,y,sun)
+ const shade=lod?mix(fine,shapeAt(level+1,x,y,sun),lod-level):fine
+ return 1+Math.min(.25,Math.max(-.27,shade))*mix(1,.37,smooth(24,285,px))
+}
 function shoreCubic(a,b,c,d,f){
  const s=1-f
  return (a*s*s*s+b*(4-6*f*f+3*f*f*f)+c*(4-6*s*s+3*s*s*s)+d*f*f*f)/6
@@ -281,6 +300,12 @@ function local(p,weight,left=0,right=W){
       const q=weights[l]
       r=mix(r,tint(0),q);g=mix(g,tint(1),q);b=mix(b,tint(2),q)
      }
+    }
+    if(forms&&!planet&&ls>.25){
+     const ax=ox+chartE,ay=oy+north
+     const strength=smooth(10500,26500,Math.max(Math.abs(ax),Math.abs(ay)))*smooth(.25,.92,ls)
+     const light=mix(1,formLight(ax,ay,Math.max(metres,metres*nz/(h+d*.085)),p.sun),strength)
+     r*=light;g*=light;b*=light
     }
     if(match&&rivers){
      const cx=(ox+chartE+6144)/8,cy=(oy+north+6144)/8
@@ -688,7 +713,7 @@ async function draw(p){
 }
 onmessage=e=>{
  if(e.data.coast){
-  coastData=e.data.coast;islands=e.data.islands;rivers=e.data.rivers
+  coastData=e.data.coast;islands=e.data.islands;rivers=e.data.rivers;forms=e.data.forms
   if(shard)({vapor,stone,range,uplands,valleys}=e.data)
   else for(const child of pool)child.postMessage({...e.data,stone,range,vapor,uplands,valleys})
   return

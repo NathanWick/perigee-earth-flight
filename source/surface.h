@@ -100,7 +100,7 @@ void draw(){
  params[123]=Z;
  landStart=landEnd=blockEnd=0;
  // Upload the original hull once. The GPU rotates, shades and projects
- // the parked craft. Only the contact patch and the shadow use the CPU.
+ // the parked craft. Articulated legs share the dynamic triangle pass.
  dynamicStart=count;parked[0]=0;
  if(gpu&&params[16]==1){
   float dx=params[17],dy=params[18],x=X+dx,y=Y+dy,d=root(dx*dx+dy*dy);
@@ -110,10 +110,11 @@ void draw(){
    // A conservative bounding sphere, using the actual view-plane slopes.
    if(center.z> -10&&ab(center.x)<center.z*hf+10*root(1+hf*hf)&&
       ab(center.y)<center.z*vf+10*root(1+vf*vf)){
-    fade=mix(fog(d),1,sm(1150,1600,d));contact(x,y,4.4f,2.3f,d,z-1.8f,rgb(0x35331d));
+    fade=mix(fog(d),1,sm(1150,1600,d));
     V r=norm({cos1(params[19]),-sin1(params[19]),0});
+    landing::draw({dx,dy,z},r,{-r.y,r.x,0},{0,0,1},0,d);
     parked[0]=.00025f*sm(1600,1300,d);parked[1]=r.x;parked[2]=r.y;parked[3]=fade;
-    parked[4]=dx;parked[5]=dy;parked[6]=z+.056f-Z;
+    parked[4]=dx;parked[5]=dy;parked[6]=z-Z;
     parked[8]=sun.x;parked[9]=sun.y;parked[10]=sun.z;
     parked[12]=haze.x;parked[13]=haze.y;parked[14]=haze.z;
    }

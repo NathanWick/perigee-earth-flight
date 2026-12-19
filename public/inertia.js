@@ -103,6 +103,23 @@ const motionFx=(()=>{
   if(p.mirror||q.trip||q.scoped)return p
   if(!q.walk&&!q.landed){
    buffet(p)
+   if(!steady&&q.body===0&&q.h<72&&!q.launch&&(q.auto||q.homing||q.precision||dot(q.vel,unit(q.pos))<-.05)){
+    // Slow, uneven thruster corrections damp out before the feet take load.
+    const gain=smooth(.16,3.8,q.h)*(1-smooth(19,72,q.h))
+    const roll=gain*(.027*Math.sin(3.45*t)+.011*Math.cos(6.2*t))
+    const pitch=gain*(.014*Math.cos(4.23*t)+.008*Math.sin(7.4*t))
+    const rise=gain*(.091*Math.sin(4.6*t)+.023*Math.cos(9.1*t))
+    if(p.mountPose){
+     const pose=p.mountPose
+     rotate(pose.body,0,2,-roll);rotate(pose.body,1,2,-pitch)
+     pose.center=add(pose.center,pose.body[2],rise)
+    }else{
+     const turn=[[1,0,0],[0,1,0],[0,0,1]]
+     rotate(turn,0,1,-.42*roll);rotate(turn,2,1,-.5*pitch)
+     for(const key of ['basis','sky'])p[key]=turn.map(v=>fromBasis(p[key],v))
+     p.light=toBasis(turn,p.light);p.h+=rise*.5;p.roll+=.42*roll;p.pitch+=.5*pitch
+    }
+   }
    return p
   }
   const step=typeof giants!=='undefined'&&giants.tremor&&!q.climb?giants.tremor():0

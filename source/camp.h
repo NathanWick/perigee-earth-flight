@@ -165,13 +165,13 @@ void drawLoot(){
    b.z+=bounce;e.z+=bounce;u=0;
   }
   if(u>0){
-   float pull=sm(0,.78f,u),pack=sm(.69f,1,u);
+   float pull=sm(0,.78f,u),pack=sm(.69f,1,u),shrink=sm(0,.54f,u);
    float depth=1.24f-.33f*pack;
    V grip=eye+front*depth+right*(mn(.91f,aspect)*depth*(.37f+.17f*pack))
          -up*(viewScale*depth*(.34f+1.55f*pack));
 
    V mid=mix((b+e)*.5f,grip,pull);
-   mid.z+=sin1(PI*mn(1,u/.78f))*mn(1.84f,.53f+.105f*len);
+   mid.z+=sin1(PI*mn(1,u/.78f))*mn(.76f,.31f+.085f*len);
    V arm=right*(mn(.31f,aspect*.53f)*depth)+up*.071f+front*.036f;
    // Turn a solid section at a constant aspect ratio, even if its
    // original axis happens to point back along the forearm.
@@ -179,16 +179,25 @@ void drawLoot(){
    float from=root(dot(start,start)),to=root(dot(arm,arm));
    V turn=mix(start*(1/from),arm*(1/to),pull);
    if(dot(start,arm)<-.8f*from*to)turn=turn+up*(sin1(PI*pull)*.65f);
-   V half=norm(turn)*mix(from,to,pull);
+   // Shrink before passing the near plane. A full-size end cap
+   // used to fill the frame and flash as it crossed the camera.
+   V half=norm(turn)*mix(from,mn(from,to),shrink);
    b=mid-half;e=mid+half;
-   r=mix(r,.085f,pull);
+   r=mix(r,mn(r,.083f),shrink);
   }
   if(kind<=0){
    if(p[7]==0&&len<1.1f&&!shadowPass){
     V mid=(b+e)*.5f;
     contact(mid.x,mid.y,.391f,.264f,root(sq(mid.x-X)+sq(mid.y-Y)),mid.z-r,rgb(0x373b24));
    }
+   int start=count;
    timber(b,e,r,kind<0?U(-kind):0x673822);
+   // Ease out of ground shadow reception as timber approaches the
+   // hand. Day/night ambient and nearby torchlight still apply.
+   if(u>0&&gpu){
+    U tag=U(155+34*(1-sm(.05f,.63f,u)))<<24;
+    for(int i=start;i<count;i++)verts[i].c=(verts[i].c&0xffffff)|tag;
+   }
   }
   else{
    V c=(b+e)*.5f,stone=kind==1?rgb(0xfe9652):kind==2?rgb(0xc5d8ef):rgb(0x7cf6dd);
@@ -228,8 +237,10 @@ void drawStems(){
   }else{
    space(a,0,1,d);
    if(stage==5){
-    V tint=rgb(p[15]>.5f?0xffce73:0x53e5cc);
-    rod(a,b,r,r,tint*.73f,9);
+    // Keep the bark and grain lit like the settled piece. Limit the
+    // placement indicator to the collars instead of tinting the whole log.
+    V tint=rgb(p[15]>.5f?0xffbd55:0x79cbb7);
+    timber(a,b,r,U(p[7]));
     V cap=(b-a)*(.033f/len);
     rod(a-cap,a,r*1.06f,r*1.06f,tint,9);rod(b,b+cap,r*1.06f,r*1.06f,tint,9);
    }else{

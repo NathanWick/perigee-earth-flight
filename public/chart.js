@@ -161,16 +161,24 @@ float mountains(vec2 p,float base){
   float lod=log2(max(1.,pixel*(1024./period)));
   return textureLod(district,vec3(fract(q/period),3.),lod).rgb*2.-1.;
  }
+ float formLight(vec4 sampleZ,vec3 sunDir,float px){
+  vec4 h=(sampleZ*255.-128.)/127.;
+  float slope=-dot(h.xy,sunDir.xy);
+  float crest=.16*h.z+.12*h.w;
+  // Repeating local relief becomes subordinate to geographic relief
+  // in a wide footprint. The transition is continuous between levels.
+  return clamp(.45*slope+crest,-.27,.25)*mix(1.,.37,smoothstep(24.,285.,px));
+ }
  float terrainLight(vec2 p,float px,float distanceM,vec3 sunDir,float ridge){
   if(textureSize(district,0).z<4||px>4200.)return 1.;
   // Incommensurate scales and rotations. Transform slopes back to east
   // and north before lighting, so all wavelengths face the same sun.
   mat2 a=mat2(.8,.6,-.6,.8),b=mat2(.384615,-.923077,.923077,.384615);
   vec3 rough=vec3(0.);
-  if(distanceM>8000.){
+  if(px>3.){
    vec3 high=strataBand(a*p,px,390000.);
    high.xy=transpose(a)*high.xy;
-   rough+=high*smoothstep(8000.,76000.,distanceM);
+   rough+=high*smoothstep(3.,76.,px)*(1.-smoothstep(2200.,4200.,px));
   }
   if(px<500.){
    vec3 medium=strataBand(b*p,px,49300.);

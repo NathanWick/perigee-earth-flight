@@ -3,7 +3,8 @@ const pad=(()=>{
  let index=-1,prev=[],active=false,held='',repeatAt=0,ui='',lastHint='',nextPaint=0,trigger=0,ready=true
  let boarding=null
  let running=false,owner=null,travelMode='',raking=false
- function walkReset(){running=false;raking=false}
+ function releaseTrigger(){if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pad')}
+ function walkReset(){running=false;raking=false;releaseTrigger()}
  let connected=false,ps=false,suggest=0
  const hints=[['exit','Y'],['bondButton','←'],['travelButton','↑'],['terraform','↓'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB'],['applyEdit','RT'],['dig','LT'],['undoEdit','X'],['closeEdit','B']]
  const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Create'}
@@ -31,6 +32,7 @@ const pad=(()=>{
   if(!on)$('padHints').hidden=true
  }
  function disconnect(){
+  releaseTrigger()
   if(active&&started&&!paused)menu(true)
   mode(false);index=-1;connected=false;prev=[];held=''
   $('padState').textContent='Press a button on a connected controller'
@@ -51,6 +53,7 @@ const pad=(()=>{
    $('padGuide').textContent=legend($('padGuide').dataset.copy)
   }
   const btn=Array.from(game.buttons,b=>b.pressed||b.value>.52)
+  if(!btn[7]||panel||paused||forge.enabled||companions.armed)releaseTrigger()
   const edge=i=>btn[i]&&!prev[i]
   const pressed=btn.map((_,i)=>edge(i))
   prev=btn
@@ -133,7 +136,7 @@ const pad=(()=>{
       if(s.wings&&typeof trail!=='undefined'&&trail.aerial){
        if(pressed[7])raking=true
        if(raking&&btn[7])trail.action()
-      }else if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.chop()))return
+      }else if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.holdAxe('pad')))return
       if(pressed[1]&&!s.wings&&!s.swim){fieldcraft.key('KeyT');return}
       if(pressed[6]){
        if(typeof trail!=='undefined'&&trail.rifle){giants.zoom();return}

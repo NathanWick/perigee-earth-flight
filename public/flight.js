@@ -71,9 +71,9 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=69':'world.js?v=69')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=70':'world.js?v=70')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
- worker.postMessage({coast,islands,rivers:habitat.waterways()},[coast.buffer,islands.buffer])
+ worker.postMessage({coast,islands,forms:alpine.landforms(),rivers:habitat.waterways()},[coast.buffer,islands.buffer])
  worker.onerror=failure
  worker.onmessage=e=>{
   let m=e.data
@@ -341,6 +341,49 @@ function sceneSource(alpha,before){
  if(!scene)return alpha>0?(alpine.accelerated?'Surface WebGL':'Surface CPU'):'Preview'
  return displayed!==before?'Flight worker':null
 }
+// Dust stays in ground coordinates while the pilot orbits the hull.
+// A single cached feathered sprite keeps close passes inexpensive on mobile.
+let dustCloud
+function landingDust(p){
+ if(s.body!==0||s.walk||s.trip||s.h>16||p.tune||p.mirror||globalThis.earthStudio?.active)return
+ const age=s.landed?s.time-s.touchTime:0
+ if(s.landed&&!(age>=0&&age<1.45))return
+ const m=alpine.hydro()
+ if(!m)return
+ const [x,y]=alpine.local(s),z=alpine.height(s)
+ const power=(1-smooth(1.6,16,s.h))*(1-smooth(0,1.45,age))*(1-.86*sat(p.weather[1]))
+ if(power<.01||m.waterDepth(x,y)>.06)return
+ if(!dustCloud){
+  dustCloud=document.createElement('canvas');dustCloud.width=dustCloud.height=96
+  const a=dustCloud.getContext('2d'),g=a.createRadialGradient(48,48,0,48,48,48)
+  g.addColorStop(0,'#ddbf96');g.addColorStop(.48,'#c9a87988');g.addColorStop(1,'#b5936a00')
+  a.fillStyle=g;a.fillRect(0,0,96,96)
+ }
+ const f=H/p.fov,pose=p.mountPose,eye=pose?fromBasis(p.basis,pose.center):[0,0,0]
+ const light=.22+.78*smooth(-.15,.34,p.sun[2]),time=s.time
+ ctx.save();ctx.fillStyle='#93663a'
+ for(let i=0;i<80;i++){
+  const phase=(time*(.51+.033*(i%9))+i*.6180339)%1
+  const a=i*2.3999632,dist=1.68+phase*(6.7+i%6)+age*1.6
+  const dx=dist*Math.cos(a)+phase*phase*1.13,dy=dist*Math.sin(a)
+  const dz=m.terrainLevel(x+dx,y+dy)-z
+  if(Math.abs(dz)>3||m.waterDepth(x+dx,y+dy)>.04)continue
+  const grit=i%4===0,lift=.12+(grit?.69:.28+.12*(i%7))*Math.sin(Math.PI*phase)
+  const [u,v,d]=toBasis(p.basis,[eye[0]+dx,eye[1]+dy,dz+lift-p.h])
+  if(d<1||Math.abs(u)>d*(W/f*.5+.62)||Math.abs(v)>d*1.15)continue
+  // Skip the far half behind the fuselage at eye level.
+  if(pose&&d>pose.center[2]&&Math.abs(u-pose.center[0])<4.6&&v>pose.center[1]-1.3)continue
+  const k=f/d,cx=W*.5+k*u,cy=H*.5-k*v
+  const fade=power*light*smooth(0,.15,phase)*(1-smooth(.29,1,phase))
+  if(grit){
+   ctx.globalAlpha=.77*fade;ctx.fillRect(cx,cy,Math.max(1,k*.036),Math.max(1,k*.024))
+  }else{
+   const r=k*(.62+phase*2.1)
+   ctx.globalAlpha=.32*fade;ctx.drawImage(dustCloud,cx-r,cy-r*.54,2*r,1.08*r)
+  }
+ }
+ ctx.restore()
+}
 function draw(){
  const fresh=flightView(),alpha=alpine.weight(fresh),before=displayed
  let p=fresh
@@ -372,6 +415,7 @@ function draw(){
   const warm=!gpuRender&&!scene
   costScope.landing(fresh,alpha,gpuRender?'GL':warm?'Preview':'CPU',!gpuRender&&scene?frame?.h:null)
  }
+ landingDust(fresh)
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  skyTargets(p)
@@ -854,7 +898,7 @@ function updateAudio(){
 }
 function menu(v,help=false){
  if(globalThis.earthStudio?.active)return
- if(v)landingSpeed.close()
+ if(v){landingSpeed.close();fieldcraft.releaseAxe()}
  if(v&&document.pointerLockElement)document.exitPointerLock()
  if(typeof pacing!=='undefined')pacing.invalidate()
  if(typeof costScope!=='undefined')costScope.invalidate()
@@ -1139,7 +1183,7 @@ canvas.onpointerdown=e=>{
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   return
  }
- if(s.walk&&e.button===0&&((typeof trail!=='undefined'&&trail.press())||fieldcraft.chop()))e.preventDefault()
+ if(s.walk&&e.button===0&&((typeof trail!=='undefined'&&trail.press())||fieldcraft.holdAxe('p'+e.pointerId)))e.preventDefault()
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}

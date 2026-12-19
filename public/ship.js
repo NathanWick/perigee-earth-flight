@@ -109,7 +109,8 @@ const flightDeck=(()=>{
    const alt=a.climb?mix(a.h,a.high,smooth(0,a.climb,a.t)):a.high
    setGeo(q,mix(a.lat,a.toLat,u),a.lon+Math.atan2(Math.sin(a.toLon-a.lon),Math.cos(a.toLon-a.lon))*u,a.yaw,alt)
   }else{
-   const rate=Math.min(38,1.1+q.h*1.4)
+   // Flare into the last metre so the suspension can settle.
+   const rate=Math.min(38,.44+q.h*mix(1.02,1.4,smooth(1,13,q.h)))
    setGeo(q,a.toLat,a.toLon,a.yaw,Math.max(0,q.h-rate*dt))
   }
   q.vel=mul(add(q.pos,prev,-1),1/dt);q.v=length3(q.vel)

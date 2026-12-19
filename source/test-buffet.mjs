@@ -56,8 +56,13 @@ for(const fps of [30,60,120]){
   for(const inside of [false,true]){
    const base=mountView(q,inside,1.6)
    const p=fx.camera(q,mountView(q,inside,1.6))
-   // All camera transforms, sky orientation, lights, zoom and location.
-   for(const k of ['pitch','yaw','roll','basis','sky','sun','light','fov','lat','lon','h'])assert.deepEqual(p[k],base[k])
+   for(const k of ['yaw','sun','fov','lat','lon'])assert.deepEqual(p[k],base[k])
+   if(inside&&!q.landed&&q.h<72){
+    // Final approach has a small, damped cockpit response.
+    assert(Math.abs(p.roll-base.roll)<.017&&Math.abs(p.pitch-base.pitch)<.012)
+    assert(Math.abs(p.h-base.h)<.06)
+    for(const axis of [...p.basis,...p.sky])assert(Math.abs(dot(axis,axis)-1)<1e-7)
+   }else for(const k of ['pitch','roll','basis','sky','light','h'])assert.deepEqual(p[k],base[k])
    if(inside||q.landed||q.h>=160000){assert.equal(p.buffet,undefined);continue}
    if(!p.buffet)continue
    const a=wing(p.mountPose),b=wing(base.mountPose)
@@ -67,5 +72,5 @@ for(const fps of [30,60,120]){
   }
  }
  assert(q.landed&&active&&peak>1&&peak<20)
- console.log(fps+' Hz guided descent, '+frames+' frames, zero camera deviation, peak wingtip displacement '+peak.toFixed(2)+' px at 1080p')
+ console.log(fps+' Hz guided descent, '+frames+' frames, steady chase camera, peak wingtip displacement '+peak.toFixed(2)+' px at 1080p')
 }

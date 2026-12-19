@@ -261,6 +261,7 @@ function liftOff(q){
  q.launchHold=true;q.free=q.hold=false;q.brake=0; q.vel=[0,0,0];q.v=0;q.riseTo=q.departure?26:4.5;q.elapsed=0
 }
 function touchDown(q){
+ q.touchTime=q.time
  q.landingPlan=q.departure=null;q.precision=false
  q.fallFast=q.free=q.hold=q.launchHold=false;q.brake=0;q.aimed=false;q.boostTime=0
  q.contactSpeed=q.v;q.vel=[0,0,0];q.v=q.h=q.riseTo=q.bank=q.thrust=q.pitch=q.turnPulse=0

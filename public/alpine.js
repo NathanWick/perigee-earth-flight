@@ -158,6 +158,50 @@ const alpine=(()=>{
  // The far field is a reduction of the *uncarved* four-metre height
  // samples used by countryRock. Carry the extrema separately so a single
  // summit doesn't vanish into the mean. Filter channels after reduction.
+ // Store signed slope and prominence per footprint. A ridge keeps its
+ // position and sign as the footprint grows. Differencing AFTER filtering
+ // avoids averaging away opposing faces or leaving isolated bright specks.
+ let shapeMips
+ function landforms(){
+  if(shapeMips)return shapeMips
+  const raw=new Float32Array(m.memory.buffer,m.reliefData(),2048*2048)
+  let prev
+  const levels=[]
+  const encode=v=>128+Math.round(Math.max(-1,Math.min(1,v))*127)
+  for(let n=512;n;n>>=1){
+   const z=new Float32Array(n*n),mask=2*n-1,dx=8192/n
+   const out=new Uint8Array(n*n*4)
+   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    let sum=0
+    if(!prev){
+     for(let y=0;y<4;y++){
+      const k=(4*j+y)*2048+4*i
+      sum+=raw[k]+raw[k+1]+raw[k+2]+raw[k+3]
+     }
+     sum/=16
+    }else{
+     for(let y=-1;y<=2;y++){
+      const a=((2*j+y)&mask)*2*n,x=2*i
+      sum+=(prev[a+((x-1)&mask)]+3*(prev[a+x]+prev[a+x+1])+prev[a+((x+2)&mask)])*(y===0||y===1?3:1)
+     }
+     sum/=64
+    }
+    z[j*n+i]=sum
+   }
+   const at=(i,j)=>z[(j&(n-1))*n+(i&(n-1))]
+   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=j*n+i,w=at(i-1,j),e=at(i+1,j),s=at(i,j-1),b=at(i,j+1)
+    out[k*4]=encode((e-w)*.5/dx)
+    out[k*4+1]=encode((b-s)*.5/dx)
+    out[k*4+2]=encode((4*z[k]-w-e-s-b)/dx)
+    // A second, broader support preserves crests whose two flanks
+    // would otherwise resolve as a single zero-gradient texel.
+    out[k*4+3]=encode((4*z[k]-at(i-4,j)-at(i+4,j)-at(i,j-4)-at(i,j+4))/(4*dx))
+   }
+   levels.push(out);prev=z
+  }
+  return shapeMips=levels
+ }
  async function reliefPyramid(upload,pause){
   const src=new Float32Array(m.memory.buffer,m.reliefData(),2048*2048)
   // Classify each 4 m sample BEFORE filtering. Averaging heights first
@@ -340,8 +384,8 @@ const alpine=(()=>{
    uniform vec3 held;
    uniform vec4 hearth[4];
    uniform int fireCount;
-   uniform highp sampler2D grass,rock,shadow,cuts,channels;
-   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
+   uniform highp sampler2D grass,rock,shadow,cuts,channels,forms;
+   ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);}':earthChart.waterShader}
    out vec4 outColor;
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
@@ -406,6 +450,10 @@ const alpine=(()=>{
      if(dist>50.&&fog<.999){
       vec3 key=normalize(vec3(sunSlope,1.));
       float slopes=terrainLight(world.xy,width,dist,key,.38+.36*zoneMix);
+      if(climate>0.){
+       vec4 shape=textureLod(forms,(world.xy+2.)/8192.,log2(max(1.,width/16.)));
+       slopes*=1.+formLight(shape,key,width)*climate*smoothstep(110.,660.,dist);
+      }
       col*=mix(1.,slopes,(1.-fog)*smoothstep(50.,460.,dist));
      }
      if(urban>0.&&dist>260.){
@@ -506,6 +554,7 @@ const alpine=(()=>{
       vec4 offsets=vec4(0.,bias.x,bias.y,bias.x+bias.y)-dot(bias,f);
       vec4 occ=step(vec4(world.z+.115)+clamp(offsets,0.,.85),depth);
       float shade=mix(mix(occ.x,occ.y,f.x),mix(occ.z,occ.w,f.x),f.y)*(1.-smoothstep(31.,41.,edge))*(1.-smoothstep(33.,64.,dist))*(1.-.68*wet);
+      if(receiveSun>.605&&receiveSun<.743)shade*=smoothstep(155.,189.,receiveSun*255.);
       col*=1.-vec3(.59,.49,.32)*shade*openSky*(terrain==2?.68:1.);
      }
     }
@@ -672,6 +721,11 @@ const alpine=(()=>{
   // wildlife, companions, interactions, hands, storms and other players.
   const pass=loc('pass'),prior=loc('prior'),translation=loc('translation'),craft=loc('craft[0]'),cutOrigin=loc('cutOrigin'),fieldPhase=loc('fieldPhase')
   const spans=new Int32Array(m.memory.buffer,m.batches(),12)
+  // Gear is the final tagged range in the packed hull. Both paths draw
+  // the independently sprung assembly in the dynamic pass instead.
+  const packedHull=new Uint8Array(m.memory.buffer,m.hull(),16*nHull)
+  let shellCount=nHull
+  while(shellCount&&packedHull[16*(shellCount-1)+9])shellCount--
   const parked=new Float32Array(m.memory.buffer,m.parked(),16)
   const bytes=new Uint8Array(m.memory.buffer,m.geometry(),16000000)
   const indices=new Uint32Array(m.memory.buffer,m.framebuffer(),1000000)
@@ -762,7 +816,7 @@ const alpine=(()=>{
     gl.uniform1i(terrain,0)
     if(parked[0]>0){
      gl.uniform1i(pass,2);gl.uniform4fv(craft,parked)
-     gl.bindVertexArray(vehicle.array);gl.drawElements(gl.TRIANGLES,nHull,gl.UNSIGNED_INT,0)
+     gl.bindVertexArray(vehicle.array);gl.drawElements(gl.TRIANGLES,shellCount,gl.UNSIGNED_INT,0)
     }
    })
    gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI));drawLayer(5)
@@ -787,6 +841,11 @@ const alpine=(()=>{
    gl.uniform1i(loc(key),id)
    return data
   }
+  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+  gl.texStorage2D(gl.TEXTURE_2D,10,gl.RGBA8,512,512)
+  landforms().forEach((data,i)=>gl.texSubImage2D(gl.TEXTURE_2D,i,0,0,512>>i,512>>i,gl.RGBA,gl.UNSIGNED_BYTE,data))
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+  gl.uniform1i(loc('forms'),7)
   texture(0,'grass',1024,m.grass());texture(1,'rock',2048,m.rock())
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())
@@ -1144,7 +1203,7 @@ const alpine=(()=>{
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
   flowStep(dt){return m?.flowStep?.(dt)},
-  survey,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
+  survey,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   get indoors(){return indoors},get severe(){return severe},height,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q))),
   swimClear(q,dx,dy){

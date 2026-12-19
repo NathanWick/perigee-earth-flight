@@ -830,11 +830,10 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(d>90)z-=sm(90,330,d)*ht*.18f;
  V base={x,y,z-.44f-d*.005f},apex={x,y,z+ht};
  grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d,stump);
- if(!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
+ if(!stump&&!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
  float phase=rand1(id+10)*TAU;
- if(d<35&&!grove::severed&&!shadowPass){
+ if(d<35&&!stump&&!grove::severed&&!shadowPass&&!grove::cutLayers(x,y)){
   float g=sm(35,18,d);
-  if(stump)g=mn(g,grove::atHeight(x,y)*(grove::cell(fl(x),fl(y)).chipped?.45f:.95f)/(3.57f*trunk));
   for(int j=0;j<5;j++){
    float a=1.257f*j+phase;
    V v={cos1(a),sin1(a),0},p={x,y,z};
@@ -1277,6 +1276,7 @@ void fauna(){
  if(h<64)winter::hunt();
  nature::draw();
 }
+#include "landing.h"
 void spaceship(float x,float y,float z,float a,bool chase=false){
  float d=root(sq(x-X)+sq(y-Y));
  if(d>1600||(!shadowPass&&!visible({x,y,z},12)))return;
@@ -1285,14 +1285,17 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
   if(p.z< -10||ab(p.x)>p.z*aspect+10*root(1+aspect*aspect)||ab(p.y)>p.z*viewScale+10*root(1+viewScale*viewScale))return;
  }
  V r=norm({cos1(a),-sin1(a),0}),f={-r.y,r.x,0},u={0,0,1};
- V base={x,y,z+.056f};
+ V base={x,y,z};
  if(chase){
   auto axis=[](int i){return right*params[i]+up*params[i+1]+front*params[i+2];};
   base=eye+axis(100);
   r=axis(103);f=axis(106);u=axis(109);
   if(!params[20])base.z+=sm(60,6,h)*(elevation(base.x,base.y)-elevation(X,Y));
  }
- fade=chase?0:mix(fog(d),1,sm(1150,1600,d));if(!chase)contact(x,y,4.4f,2.3f,d,z-1.8f,rgb(0x35331d));
+ fade=chase?0:mix(fog(d),1,sm(1150,1600,d));
+ V gearOffset=chase?right*params[100]+up*params[101]+front*params[102]+V{0,0,eye.z}:V{x-X,y-Y,z};
+ if(!chase&&params[16]==1&&x==X+params[17]&&y==Y+params[18])gearOffset={params[17],params[18],z};
+ landing::draw(gearOffset,r,f,u,chase?params[22]:0,d);
  // Apply tiny hull offsets only after removing the camera position.
  if(!shadowPass){
   if(chase)base=right*params[100]+up*params[101]+front*params[102];
@@ -1308,6 +1311,7 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
  if(parked&&bodyCount==nHull&&lastHeading==a&&ab(lastWet-wet)<.05f&&
     dot(lastLight-sun,lastLight-sun)<.0001f&&dot(lastEye-base,lastEye-base)<9){
   for(int i=0;i+2<nHull;i+=3){
+   if(craft[i].gear)continue;
    auto p=body+i;
    tri(projectRay(base+p[0].p),projectRay(base+p[1].p),projectRay(base+p[2].p),p[0].c,p[1].c,p[2].c);
   }
@@ -1315,6 +1319,7 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
  }
  if(parked){bodyCount=nHull;lastEye=base;lastHeading=a;lastLight=sun;lastWet=wet;}
  for(int i=0;i+2<nHull;i+=3){
+  if(craft[i].gear)continue;
   if(shadowPass&&!chase){
    auto vertex=[&](int k){
     auto &v=craft[k];
@@ -1322,12 +1327,10 @@ void spaceship(float x,float y,float z,float a,bool chase=false){
    };
    castFace(vertex(i),vertex(i+1),vertex(i+2));continue;
   }
-  float extend=chase&&craft[i].gear?sm(136,35,params[22]):1;
-  if(extend==0)continue;
   V pts[3];U colors[3];
   for(int j=0;j<3;j++){
    Hull &v=craft[i+j];
-   V p=base+(r*(v.x*mix(.72f,1,extend))+f*v.y+u*(v.z*extend))*(.00025f*sm(1600,1300,d));
+   V p=base+(r*v.x+f*v.y+u*v.z)*(.00025f*sm(1600,1300,d));
    V n=(r*v.nx+f*v.ny+u*v.nz)*(1/127.f);
    pts[j]=shadowPass?p:projectRay(p);
    float k=sat(dot(n,sun)*.65f+.34f+n.z*.27f);
