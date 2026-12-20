@@ -111,17 +111,18 @@ const earthBoot=(()=>{
   show(2,'Loading the surface engine','Requesting Earth files')
   let got=[0,0,0,0]
   const chart=typeof earthChart==='undefined'?null:earthChart.load(download).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=100','hull.bin','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm?v=130','hull.bin?v=117','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
-   got[i]=Math.min(1,b/(size||[600000,1836672,740000,425984][i]))
+   got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
   }))
   const [code,model,grass,clouds]=await Promise.all(load)
-  if(model.byteLength!==1836672)throw Error('Incomplete ship mesh')
+  if(model.byteLength!==2045568)throw Error('Incomplete ship mesh')
   hull=model
   show(33,'Compiling the surface engine','WebAssembly')
   const {module,instance}=await WebAssembly.instantiate(code,{})
   const m=instance.exports
+  m.worldStreams(+(globalThis.worldVault?.current?.streams===1))
   state.wasm=m.memory.buffer.byteLength
   void trainData(m)
   try{await geometry(module,m);state.prep='Worker'}

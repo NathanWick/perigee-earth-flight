@@ -63,6 +63,7 @@ for(let i=0;i<2;i++){
 }
 m.resetWorld();m.seedVillage();frame(2);frame(2)
 game.companions.pointer(find(512));frame();assert.equal($('eggCount').textContent,1)
+assert(!items().some(e=>e.id===egg.id),'collected painted egg must stay gone')
 const chosen=items().find(e=>e.type===1)
 game.companions.pointer(find(1));$('petName').value='Willow';$('bands').children[1].onclick()
 $('petEdit').onsubmit({preventDefault(){}})
@@ -84,6 +85,7 @@ for(const cmd of [{forward:1},{forward:1,look:.43},{forward:1,boost:true},{}]){
 }
 game.q=game.reservePoint(3);frame();verify()
 game=atGreen();frame();verify();assert.equal($('eggCount').textContent,1)
+assert(!items().some(e=>e.id===egg.id),'collected painted egg must stay gone')
 game.companions.menu();$('petRelease').onclick();frame()
 assert.equal(game.companions.packet().length,0)
 assert(items().some(e=>e.id===chosen.id))

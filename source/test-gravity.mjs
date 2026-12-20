@@ -13,12 +13,19 @@ const make=()=>{
 const shop=timberWorkshop(g,options),list=make()
 const sim=timberPhysics(g,shop,beams,()=>({footing}),(t,data)=>{moves.push(data);shop.replay(t.ids,data,'physics')})
 sim.wake(list[0]);sim.tick(0)
-let spin=0
-for(let i=1;i<=fps*7;i++){sim.tick(i/fps);spin=Math.max(spin,Math.abs(list[0].spin||0))}
+let spin=0,restMin=Infinity,restMax=-Infinity
+for(let i=1;i<=fps*7;i++){
+ sim.tick(i/fps);spin=Math.max(spin,Math.abs(list[0].spin||0))
+ if(i>=fps*5){
+  restMin=Math.min(restMin,list[0].pose[2])
+  restMax=Math.max(restMax,list[0].pose[2])
+ }
+}
+const sleeping=!sim.moving
 sim.flush()
 const replay=make()
 for(const a of moves)shop.replay([0,1],a,'physics')
-return {poses:list.map(t=>t.pose),replay:replay.map(t=>t.pose),moves,spin}
+return {poses:list.map(t=>t.pose),replay:replay.map(t=>t.pose),moves,spin,sleeping,rock:restMax-restMin}
 `)
 const hill=(x,y)=>Math.max(0,4-y*.38)
 const log=[-1,0,6,1,0,6,.2,0,4]
@@ -36,6 +43,24 @@ assert.deepEqual(fall.poses,fall.replay)
 const safe=simulate([post(0),beam,post(2.8)],()=>0,60)
 assert.equal(safe.moves.length,0)
 console.log('Roll, support polygon, tipping and journal replay passed')
+
+// A long falling log can cross the ground with its far tip in one step.
+// Inspect every display sample before flush, which would hide a live wobble.
+for(const [len,angle,grade] of [[3,.7,0],[5,.47,0],[7,.27,0],[7,-.27,0],[5,.7,.03]]){
+ const x=len*.5*Math.cos(angle),z=len*.5*Math.sin(angle),h=1+Math.abs(z)
+ let reference
+ for(const fps of [120,60,24]){
+  const v=simulate([[-x,0,h-z,x,0,h+z,.18,0,4]],x=>x*grade,fps)
+  assert(v.rock<.001,'Resting tip oscillated by '+v.rock+' m')
+  assert(v.sleeping&&v.moves.length===1,'Expected a single settled transform')
+  const [a,,u,b,,w]=v.poses[0]
+  assert(Math.abs(u-a*grade-.18)<.025&&Math.abs(w-b*grade-.18)<.025)
+  assert.deepEqual(v.poses,v.replay)
+  if(reference)assert.deepEqual(v.poses,reference)
+  reference=v.poses
+ }
+}
+console.log('Angled falls settle at both ends without a repeating pivot')
 
 // A shallow overlap must never let interior courses take turns raising
 // each other. Simulate both update orders and a stack falling onto another.

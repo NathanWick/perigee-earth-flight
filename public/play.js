@@ -3,23 +3,48 @@
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={changesPage:'What’s new',worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
- const distance=$('renderDistance')
- if(distance&&typeof earthBoot!=='undefined'){
-  const saved=Number.parseInt((()=>{try{return (globalThis.worldVault||localStorage).getItem('perigee.renderDistance')}catch{}})(),10)
-  distance.value=Number.isFinite(saved)?saved:earthBoot.state.mobile?100:110
-  const setRange=()=>{
-   const pct=Number(distance.value)
-   earthBoot.state.range=pct/100
-   $('distanceRead').textContent=pct+'% · '+(pct*.0224).toFixed(1)+' km trees'
-   distance.setAttribute('aria-valuetext',pct+' percent')
+ const pages={fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
+ function distanceSetting(id,output,state,initial,describe){
+  const input=$(id),key='perigee.'+id
+  if(!input||typeof earthBoot==='undefined')return
+  let saved
+  try{saved=Number.parseInt((globalThis.worldVault||localStorage).getItem(key),10)}catch{}
+  // Keep the previous visibility preference independent of mesh detail.
+  input.value=Number.isFinite(saved)?saved:initial
+  const apply=()=>{
+   const pct=Number(input.value)
+   earthBoot.state[state]=pct/100
+   $(output).textContent=describe(pct)
+   input.setAttribute('aria-valuetext',pct+' percent')
   }
-  distance.oninput=()=>{setRange();try{(globalThis.worldVault||localStorage).setItem('perigee.renderDistance',distance.value)}catch{}}
-  setRange()
+  input.oninput=()=>{apply();try{(globalThis.worldVault||localStorage).setItem(key,input.value)}catch{}}
+  apply()
+ }
+ if(typeof earthBoot!=='undefined'){
+  const tint=$('targetTint')
+  if(tint){
+   const setting='nmc.targetTint',state=earthBoot.state
+   function display(){
+    tint.setAttribute('aria-pressed',String(state.highlight))
+    tint.textContent='Target outline · '+(state.highlight?'On':'Off')
+   }
+   state.highlight=true
+   try{state.highlight=localStorage.getItem(setting)!=='0'}catch{}
+   tint.onclick=()=>{
+    state.highlight=!state.highlight
+    try{localStorage.setItem(setting,state.highlight?'1':'0')}catch{}
+    display()
+   }
+   display()
+  }
+  distanceSetting('renderDistance','distanceRead','range',earthBoot.state.mobile?100:110,
+   pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
+  distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')
+  distanceSetting('treeDetailDistance','treeDetailRead','treeRange',earthBoot.state.mobile?100:130,pct=>pct+'%')
  }
  let selected=0,level=3,category='All',cards=[]
  let activePage=''
- const parent={animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
+ const parent={editPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
  function back(){
   if(!activePage)return false
   const from=activePage
@@ -32,12 +57,102 @@ const playMenu=(()=>{
   for(const el of all('.menuPage'))el.hidden=el.id!==id
   for(const k of ['quickTip','quickOptions','menuLinks'])$(k).hidden=!!id
   $('title').textContent=pages[id]||(s.walk?'Explore':s.trip?'In transit':'Flight')
+  if(id==='editPage')worldEdits.open()
   if(id==='worldFiles')globalThis.worlds?.show()
   if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
   if(id==='weatherPage')weather()
   if(!id||id==='worldTools')rules()
   dialog.scrollTop=0
-  if(dialog.open)$(id||'quickOptions').querySelector('button:not([hidden])')?.focus()
+  if(dialog.open){
+   $(id||'quickOptions').querySelector('button:not([hidden])')?.focus()
+   if(typeof itemDial!=='undefined')pickPage(id)
+  }
+ }
+ // Picker pages open on the same actions as their full lists. Keep
+ // search, advanced controls and all existing shortcuts available.
+ function pickPage(id){
+  const exit=()=>back()
+  // Reuse each button's handler so that a wheel observes the same locks,
+  // world rules and resource costs as the list underneath it.
+  function action(b,name,icon,again=false){
+   return {name,icon,disabled:b.disabled,choose:()=>{
+    b.click()
+    if(again&&dialog.open&&activePage===id)pickPage(id)
+   }}
+  }
+  if(id==='worldTools'){
+   const items=Array.from(all('#galleryLinks button'),b=>({
+    ...action(b,b.querySelector('strong').textContent),art:b.firstElementChild,
+    note:b.disabled?'Unavailable here':'Open'
+   }))
+   for(const b of all('#worldTools .optionGrid button')){
+    if(!b.hidden)items.push(action(b,b.firstChild.textContent,b.dataset.icon,true))
+   }
+   items.push({name:'Sky rules',icon:'sun',children:[
+    ['alwaysDay','Always day','sun'],['noWeather','No weather','cloud'],['fairClouds','Fair clouds','cloud']
+   ].filter(([key])=>!$(key).hidden).map(([key,name,icon])=>({
+    ...action($(key),name,icon,true),note:$(key).getAttribute('aria-checked')==='true'?'Turn off':'Turn on'
+   }))})
+   itemDial.show({title:'World',items,exit})
+  }else if(id==='waterPage'){
+   const items=Array.from(all('[data-rain]'),b=>({name:b.firstChild.textContent,icon:'drop',
+    note:'Drop '+b.querySelector('small').textContent,choose:()=>{b.click();$('rainGo').click()}}))
+   if(s.walk)for(const b of all('[data-shovel]'))items.push({...action(b,b.textContent,'layers'),note:'Equip shovel'})
+   items.push(action($('rainSwitch'),$('rainSwitch').textContent,'settings'),
+    action($('rainReset'),'Clear water','minus'))
+   itemDial.show({title:'Earthworks',items,exit,listName:'All controls'})
+  }else if(id==='labPage'){
+   const items=[action($('openEdits'),'World edits','layers'),action($('studioLaunch'),'Earth Studio','map')]
+   const wildlife=new Set(['people','sound','fear','risk','falls','range','tag'])
+   const flags=Array.from($('labCards').children,b=>({
+    wildlife:wildlife.has(b.dataset.trial),
+    ...action(b,b.querySelector('strong').textContent,null,true),art:b.firstElementChild,
+    note:b.getAttribute('aria-pressed')==='true'?'Turn off':'Turn on'
+   }))
+   items.push({name:'World tests',icon:'lab',children:flags.filter(v=>!v.wildlife)},
+    {name:'Wildlife tests',icon:'paw',children:flags.filter(v=>v.wildlife)})
+   for(const b of all('#labPage .optionGrid button'))items.push(action(b,b.firstChild.textContent,b.dataset.icon))
+   items.push(action($('runTrial'),'Herd test','crew',true),action($('endTrial'),'Reset tests','minus',true))
+   itemDial.show({title:'Dev lab',items,exit,listName:'All controls'})
+  }else if(id==='gearPage'){
+   const items=Array.from(all('#gearPage .optionGrid button')).filter(b=>!b.hidden).map(b=>{
+    const name=b.cloneNode(true)
+    name.querySelector('kbd')?.remove()
+    return {name:name.textContent.trim(),icon:b.dataset.icon,disabled:b.disabled,choose:()=>b.click()}
+   })
+   itemDial.show({title:$('gearLabel').textContent,items,exit})
+  }else if(id==='animalsPage'){
+   const items=groups.slice(1).map(name=>{
+    const animals=cards.flatMap((b,i)=>family(i)===name?[{name:species[i],art:b.firstElementChild,
+     note:eggMode?'Equip egg':'Spawn now',choose:()=>b.click()}]:[]).sort((a,b)=>a.name.localeCompare(b.name))
+    const children=[]
+    // Keep a family of any size legible, with balanced alphabetical rings.
+    const size=Math.ceil(animals.length/Math.ceil(animals.length/9))
+    for(let i=0;i<animals.length;i+=size){
+     const part=animals.slice(i,i+size)
+     children.push({name:part[0].name+' – '+part.at(-1).name,short:part[0].name.slice(0,2)+' – '+part.at(-1).name.slice(0,2),
+      children:part,art:part[0].art,note:part.length+' species'})
+    }
+    return {name,children:children.length===1?animals:children,note:animals.length+' species',art:animals[0]?.art}
+   }).filter(o=>o.children.length)
+   itemDial.show({title:eggMode?'Spawn eggs':'Animals',items,exit,listName:'Search',
+    list:()=>{category='All';animals();$('spawnSearch').focus()},
+    alternate:{name:eggMode?'Spawn now':'Use eggs',choose:()=>{chooseMode(!eggMode);pickPage(id)}}})
+  }else if(id==='giantsPage'){
+   const items=Array.from($('giantGrid').children,b=>({name:b.querySelector('span').textContent,
+    art:b.firstElementChild,note:b.querySelector('small').textContent,choose:()=>b.click()}))
+   itemDial.show({title:'Summon a giant',items,exit})
+  }else if(id==='weatherPage'){
+   const items=Array.from($('skies').children,(b,i)=>{
+    const opt={name:forecasts[i],art:b.firstElementChild}
+    if(i<3)opt.choose=()=>b.click()
+    else opt.children=grades.map((name,j)=>({name,art:opt.art,note:'Apply · Level '+(j+1),choose:()=>{
+     $('grades').children[j].click();b.click()
+    }}))
+    return opt
+   })
+   itemDial.show({title:'Weather',items,exit,detail:room?'Whole crew':'Local sky',listName:'All controls'})
+  }
  }
  function rules(){
   $('alwaysDay').setAttribute('aria-checked',skyRules.dayLock)
@@ -66,6 +181,17 @@ const playMenu=(()=>{
   button.setAttribute('aria-label',(wide&&i<9?'Apply ':wide?'Summon ':'Spawn ')+label)
   return button
  }
+ let eggMode=false
+ function chooseMode(eggs){
+  eggMode=eggs
+  $('instantSpawn').setAttribute('aria-pressed',String(!eggs))
+  $('chooseEgg').setAttribute('aria-pressed',String(eggs))
+  $('animalGrid').dataset.eggs=String(eggs)
+  $('spawnHelp').textContent=eggs?'Pick a reusable egg. Aim and use it to hatch a visitor for 3 minutes. Adopt it to keep it.':'Choose an animal to spawn it ahead of you for 3 minutes. Adopt it to keep it.'
+  animals()
+ }
+ $('instantSpawn').onclick=()=>chooseMode(false)
+ $('chooseEgg').onclick=()=>chooseMode(true)
  function animals(){
   if(!cards.length){
    for(const group of groups){
@@ -74,7 +200,9 @@ const playMenu=(()=>{
     $('habitats').append(b)
    }
    cards=species.map((name,i)=>card(name,i,false,()=>{
-    menu(false);spawnLife.place(i)
+    menu(false)
+    if(eggMode)trail.select(11,i)
+    else spawnLife.place(i)
    }))
    $('animalGrid').replaceChildren(...cards)
   }
@@ -83,6 +211,7 @@ const playMenu=(()=>{
   const q=fold($('spawnSearch').value.trim())
   let n=0
   cards.forEach((b,i)=>{
+   b.setAttribute('aria-label',eggMode?species[i]+' spawn egg':'Spawn '+species[i])
    b.hidden=category!=='All'&&category!==family(i)||!fold(species[i]).includes(q)
    if(!b.hidden)n++
   })
@@ -181,9 +310,9 @@ const playMenu=(()=>{
    tag.classList.toggle('extreme',motionFx.level>=4)
   }
   const close=s.walk&&s.ship&&surfaceDelta(s,s.ship.lat,s.ship.lon)[2]<=17
-  $('exit').classList.toggle('nearShip',!!close)
+  $('exit').classList.toggle('nearShip',!!close||!!s.riding)
   $('condition').classList.toggle('alert',!!$('damage').textContent)
   $('auto').classList.toggle('prompt',!!(!s.walk&&!s.trip&&(s.landed||s.auto||s.launch||s.h<90)))
  }
- return {show,hud,page,back}
+ return {show,hud,page,back,eggs(){chooseMode(true);page('animalsPage')}}
 })()

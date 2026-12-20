@@ -2,6 +2,7 @@
 // Beyond it only downstream links of changed rivers need state. Survey
 // coordinates and profile heights always come from the existing chart.
 namespace reach {
+using watershed::Id;
 #include "directions.inc"
 constexpr int reserve=reaches, routes=5, maxSources=128, maxLinks=32768, bins=8192;
 const int *line(int k){return (const int*)(district::bytes+4+5*k);}
@@ -13,8 +14,21 @@ float length(int k){
 float width(int k){return line(k)[4]&2047;}
 float along(int k,float t){return reverse(k)?1-t:t;}
 bool flatAxis(float x,float y,float &u,float &v){
+ auto b=habitat(x,y);
+ if((b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<0){
+  u=reserveAxis(b.kind,b.y-1)-reserveAxis(b.kind,b.y+1);v=-2;
+  float length=root(u*u+4);u/=length;v/=length;return true;
+ }
  if(!district::ready)return false;
- int id=district::at(x,y).reach;
+ auto sample=district::at(x,y);
+ if(sample.reach>=watershed::first){
+  auto &e=watershed::arc(sample.reach);
+  int a=1;while(a<watershed::parts&&e.s[a]<sample.t)++a;
+  float size=e.s[a]-e.s[a-1];
+  u=(e.x[a]-e.x[a-1])/size;v=(e.y[a]-e.y[a-1])/size;
+  return true;
+ }
+ int id=sample.reach;
  // Wide horizontal lake swaths lack a fluvial downstream axis.
  if(id<0||id>=reaches||width(id)>165)return false;
  auto a=line(id);if(a[1]==a[3]&&width(id)==70)return false;
@@ -51,30 +65,50 @@ float station(int k,float y){
 float delay(float d){float u=mx(0,d-190);return mn(d,190)*.1f+u/(10+.009f*u)+u/4000;}
 struct Event{double at;float target;};
 struct Source{
- int first,events;bool matched;float x,y,origin,span;
+ Id first;int events;bool matched;float x,y,origin,span;
  Event history[48];
- // River time is compressed. Give the restored supply a modest closing
- // speed relative to the gap. A continuing deficit has no trailing edge.
- // Evaluate from the journal, so a checkpoint needs no extra state.
+ // Once the dam opens the higher head makes the refill front move
+ // 13/12 as fast as the loss of supply, in river time. The two meet
+ // when transit = 13 * closure duration. Use this same timing for
+ // sampling, scheduling and rendering, including restored journals.
+ double arrival(int i,double transit)const{
+  return history[i].at+(history[i].target?transit:refillDelay(transit));
+ }
  double quietAfter(int i)const{
-  if(history[i].target!=0)return 1e30;
   int start=i;
   while(start>0&&history[start-1].target>0)--start;
-  return history[i].at+8+12*(history[i].at-history[start].at);
+  return history[i].at+closureScale*(history[i].at-history[start].at);
  }
- float value(double at,double time)const{
-  for(int i=events-1;i>=0;i--)if(at>=history[i].at){
-   float b=history[i].target,a=i?history[i-1].target:0;
-   float level=mix(a,b,sat(float(at-history[i].at)/(b>a?4.25f:2.8f)));
-   // A short interruption disperses as the two fronts catch up. Only
-   // fade this episode, never an independent later closure or tributary.
-   for(int j=i;j<events;j++)if(!history[j].target){
-    double end=quietAfter(j);
-    if(time>=end)return 0;
-    double life=end-history[j].at;
-    return level*sm(0,float(life*.5),float(end-time));
-   }
-   return level;
+ double finish(int i,double transit)const{
+  double end=arrival(i,transit)+(history[i].target?4.25:2.8);
+  for(int j=i;j<events;j++)if(!history[j].target){
+   double meet=quietAfter(j);
+   if(end>meet)end=meet;
+   break;
+  }
+  return end;
+ }
+ bool travelling(double time)const{
+  double last=delay(span);
+  // A second, shorter interruption may clear before the first.
+  for(int i=events-1;i>=0;i--)if(time<finish(i,last))return true;
+  return false;
+ }
+ float value(double transit,double time)const{
+  for(int i=events-1;i>=0;i--){
+   auto &e=history[i];
+   double start=arrival(i,transit);
+   if(time<start)continue;
+   float prior=i?history[i-1].target:0;
+   if(e.target)return mix(prior,e.target,sat(float((time-start)/4.25)));
+   if(!prior)return 0;
+   // Closures shorter than the drain ramp leave a shallow pulse.
+   // Begin recovery at the actual deficit, never jump to a dry bed.
+   double width=start-arrival(i-1,transit);
+   if(width<=0){--i;continue;}
+   double end=finish(i,transit);
+   if(time>=end)return 0;
+   return prior*sat(float(width/4.25))*float((end-time)/(end-start));
   }
   return 0;
  }
@@ -84,7 +118,7 @@ struct Source{
   history[events++]={time,target};
  }
 };
-struct Link{int id,next,owner;float from,span,share;};
+struct Link{Id id;int next,owner;float from,span,share,entry;};
 Source sources[maxSources];int count;
 Link links[maxLinks];int total,head[bins];
 double now,painted;
@@ -100,16 +134,16 @@ void cover(int x,int y,int a,int b,int pad){
   for(int i=(int(mn(x,a))-pad)>>12;i<=(int(mx(x,a))+pad)>>12;i++)
    occupied[seed(i,j)&65535]=1;
 }
-int bucket(int id){return hash(id)&(bins-1);}
-int find(int id,int owner){
+int bucket(Id id){return hash(U(id)^U(id>>32))&(bins-1);}
+int find(Id id,int owner){
  for(int j=head[bucket(id)]-1;j>=0;j=links[j].next)
   if(links[j].id==id&&links[j].owner==owner)return j;
  return -1;
 }
-void add(int id,int owner,float from,float span,float share){
+void add(Id id,int owner,float from,float span,float share,float entry=0){
  if(total==maxLinks){clipped=true;return;}
  int &first=head[bucket(id)];
- links[total]={id,first-1,owner,from,span,share};first=++total;
+ links[total]={id,first-1,owner,from,span,share,entry};first=++total;
 }
 // Shared vertices only. A crossing with no surveyed junction cannot
 // redirect a river. Consult both the global and fine regional index.
@@ -132,14 +166,52 @@ template<class F>void adjacent(int x,int y,F visit){
 void trace(int owner){
  auto &s=sources[owner];int a=total;
  s.span=0;
- if(s.first>=reserve){
+ if(s.first>=watershed::first){
+  // Follow the identical downhill edges used to cut the bed. The local
+  // dam solver owns the pool. Only the loss of inflow travels downstream.
+  Id id=s.first;
+  float from=-s.origin,share=1;
+  while(id>=watershed::first){
+   auto &e=watershed::arc(id);
+   if(!e.next||share<.0001f)return;
+   if(total>=maxLinks){clipped=true;return;}
+   add(id,owner,from,e.length(),share);
+   cover(e.minX,e.minY,e.maxX,e.maxY,48);
+   from+=e.length();s.span=mx(s.span,from);
+   auto &q=watershed::point(watershed::east(e.next),watershed::north(e.next));
+   if(e.outlet){
+    auto w=district::survey(e.x[watershed::parts],e.y[watershed::parts]);
+    if(w.water>0||w.reach<0||w.reach>=reaches)return;
+    // Enter the existing continental graph at the actual station,
+    // with dilution by the receiving river's independent supply.
+    int k=w.reach;
+    a=total;
+    float entry=along(k,w.t)*length(k);
+    add(k,owner,from-entry,length(k),share*e.r1/(width(k)+e.r1),entry);
+    break;
+   }
+   float inflow=0;
+   int x=watershed::east(e.next),y=watershed::north(e.next);
+   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    if(!i&&!j)continue;
+    auto &n=watershed::route(x+i,y+j);
+    if(n.dx==-i&&n.dy==-j&&n.id!=id){
+     float supply=watershed::collect(x+i,y+j);
+     if(supply>=watershed::threshold)inflow+=supply;
+    }
+   }
+   float supply=watershed::collect(watershed::east(id),watershed::north(id));
+   share*=supply/(supply+inflow);
+   id=e.next;
+  }
+ }else if(s.first>=reserve){
   int k=s.first-reserve;
   float end=station(k,-1800);
   cover(s.x,s.y-3600,s.x,s.y,256);
   add(s.first,owner,-s.origin,end,1);
   s.span=end-s.origin;return;
  }
- add(s.first,owner,-s.origin,length(s.first),1);
+ else add(s.first,owner,-s.origin,length(s.first),1);
  for(int i=a;i<total;i++){
   auto l=links[i];auto q=line(l.id);
   cover(q[0],q[1],q[2],q[3],q[4]>2047?2100:int(width(l.id))+48);
@@ -171,6 +243,29 @@ void trace(int owner){
 struct Arrival {double start,finish;int link;};
 Arrival agenda[maxLinks+1],fronts[maxLinks];
 int waiting,running;
+// Bounds change when the front enters or leaves a link. Do not sample
+// distant beds, resolve procedural arcs or scan the route every frame.
+WaterBounds movingArea,deferred;
+double nextBoundary;
+void footprint(){
+ movingArea={};
+ nextBoundary=waiting?agenda[1].start:1e30;
+ for(int j=0;j<running;j++){
+  auto &a=fronts[j];
+  if(a.finish<nextBoundary)nextBoundary=a.finish;
+  auto &l=links[a.link];
+  if(l.id>=watershed::first){
+   auto &e=watershed::arc(l.id);
+   movingArea.include(e.minX,e.minY,48);movingArea.include(e.maxX,e.maxY,48);
+  }else if(l.id>=reserve){
+   auto &s=sources[l.owner];
+   movingArea.include(s.x,s.y,256);movingArea.include(s.x,s.y-3600,256);
+  }else{
+   auto p=line(l.id);float pad=p[4]>2047?2100:width(l.id)+48;
+   movingArea.include(p[0],p[1],pad);movingArea.include(p[2],p[3],pad);
+  }
+ }
+}
 int affected[maxLinks],slot[maxLinks],affectedCount;
 void show(int i,bool visible){
  int &pos=slot[i];
@@ -186,15 +281,10 @@ void plan(int i){
  float steady=0;
  for(int j=0;j<s.events;j++){
   auto e=s.history[j];
-  double end=e.at+last+(e.target>steady?4.25:2.8);
-  for(int r=j;r<s.events;r++)if(!s.history[r].target){
-   double tail=s.quietAfter(r);
-   if(end>tail)end=tail;
-   break;
-  }
-  if(e.at+first>=end){steady=0;continue;}
+  double start=s.arrival(j,first),end=s.finish(j,last);
+  if(start>=end){steady=0;continue;}
   if(now>=end){steady=e.target;continue;}
-  Arrival a={e.at+first,end,i};
+  Arrival a={start,end,i};
   if(a.start<=now){fronts[running++]=a;show(i,true);return;}
   int p=++waiting;
   while(p>1&&agenda[p/2].start>a.start){agenda[p]=agenda[p/2];p/=2;}
@@ -206,6 +296,7 @@ void scheduleFronts(){
  waiting=running=affectedCount=0;
  memset(slot,0,total*sizeof(int));
  for(int i=0;i<total;i++)plan(i);
+ footprint();
 }
 void advanceFronts(){
  for(int j=running-1;j>=0;j--)if(fronts[j].finish<=now){
@@ -223,28 +314,32 @@ void advanceFronts(){
   agenda[p]=a;
   plan(i);
  }
+ footprint();
 }
 API(riverFronts) int frontsInFlight(){return running;}
 API(riverAffected) int affectedLinks(){return affectedCount;}
 void rebuild(){
- memset(occupied,0,sizeof occupied);memset(head,0,sizeof head);total=0;clipped=false;
+ ++layout;memset(occupied,0,sizeof occupied);memset(head,0,sizeof head);total=0;clipped=false;
  for(int i=0;i<count;i++)trace(i);
  scheduleFronts();
 }
 void reset(){
  if(keep){keep=false;return;}
  if(count){count=0;rebuild();version++;}
- now=painted=0;active=false;
+ now=painted=0;active=false;deferred={};
 }
 void updateSource(const river::Gauge &g){
  float x=g.x,y=g.y,origin=0;
- auto b=habitat(x,y);int k=streamId(b),first=-1;
+ auto b=habitat(x,y);int k=streamId(b);Id first=-1;
  if(k>=0&&stream(b)<1){
   first=reserve+k;origin=station(k,b.y);
  }else if(district::ready){
   auto w=district::at(x,y);
-  if(w.reach<0||w.reach>=reaches||w.water>2)return;
-  first=w.reach;origin=along(first,w.t)*length(first);
+  if(w.reach<0||w.water>2)return;
+  first=w.reach;
+  if(first>=watershed::first)origin=w.t;
+  else if(first<reaches)origin=along(first,w.t)*length(first);
+  else return;
  }else return;
  int owner=-1;
  for(int j=0;j<count;j++){
@@ -289,87 +384,108 @@ void sync(){
  }
  if(count){scheduleFronts();active=live;painted=now;++version;}
 }
-// The survey overlay travels globally. Rebuild nearby topography only
-// when a moving reach intersects the local bank mesh (including its
-// final refresh). A page can contain many unrelated, resting reaches.
-bool frontInView(){
- if(!near(X,Y))return false;
- for(int j=0;j<running;j++){
-  auto &l=links[fronts[j].link];
-  if(l.id>=reserve){
-   auto &s=sources[l.owner];
-   if(ab(X-s.x)<2300&&Y<s.y+2100&&Y>s.y-5700)return true;
-  }else{
-   auto a=line(l.id);float r=2100+width(l.id);
-   if(X>=mn(a[0],a[2])-r&&X<=mx(a[0],a[2])+r&&Y>=mn(a[1],a[3])-r&&Y<=mx(a[1],a[3])+r)return true;
-  }
- }
- return false;
+// Presentation LOD. An unseen pulse is just its source history, route
+// and next transition. A visit to any missed part (even after the front
+// passed) publishes the current profile once, without replaying frames.
+void publish(){deferred={};++version;}
+API(riverSnapshot) void snapshot(){
+ if(deferred.west<=deferred.east)publish();
+}
+API(riverView) void view(float x,float y,float radius){
+ observer={x,y,radius,true};
+ if(observer.sees(deferred)){publish();++epoch;}
+ if(fineBehind&&observer.sees(fineArea)){fineBehind=false;++epoch;}
 }
 void step(float dt){
  if(!count||!active)return;
  now+=dt;
- if(!active||now-painted<.096)return;
- painted=now;active=false;bool removed=false,visible=frontInView();
+ if(now-painted<.096)return;
+ painted=now;
+ // Nothing entered or left a link. No heap update, terrain invalidation
+ // or texture generation until an arrival or a change of viewpoint.
+ if(running&&now<nextBoundary&&!observer.sees(movingArea)){
+  deferred.merge(movingArea);return;
+ }
+ auto changed=movingArea;
+ active=false;bool removed=false;
  for(int j=0;j<count;){
   auto &s=sources[j];auto &last=s.history[s.events-1];
-  if(now-last.at<delay(s.span)+5&&now<s.quietAfter(s.events-1))active=true;
+  if(s.travelling(now))active=true;
   else if(last.target==0){s=sources[--count];removed=true;continue;}
   j++;
  }
- if(removed)rebuild();else advanceFronts();
- ++version;
- if(visible||frontInView())++epoch;
+ if(removed)rebuild();else if(now>=nextBoundary)advanceFronts();
+ changed.merge(movingArea);
+ if(observer.sees(changed)||removed||!active)publish();
+ else deferred.merge(changed);
+ if(observer.set?observer.sees(changed):changed.overlaps(X,Y,2100))++epoch;
 }
 // Sample the history at arrival time, so a second edit cannot pop the
 // far end back to normal. 't' is measured in original survey orientation.
-float loss(int id,float t,float *blend=nullptr){
+float loss(Id id,float t,float *blend=nullptr){
  float reduction=0;
  for(int j=head[bucket(id)]-1;j>=0;j=links[j].next){
   auto &l=links[j];if(l.id!=id)continue;
-  float d=l.from+(id>=reserve?t:along(id,t)*l.span);
+  float station=id>=reserve?t:along(id,t)*l.span;
+  if(station<l.entry)continue;
+  float d=l.from+station;
   if(d<=0)continue;
-  float v=sources[l.owner].value(now-delay(d),now);
+  float v=sources[l.owner].value(delay(d),now);
   if(blend)*blend=mx(*blend,sm(67,113,d));
   reduction=mx(reduction,v*l.share);
  }
  return reduction;
 }
+// Cache only the survey address. The depth is sampled at the travelling
+// front's current time. Keeping this stamp local avoids rebuilding every
+// mountain in a four-kilometre page whenever a wave moves by a metre.
+struct Address{int x,y;Id id;float t,edge;bool valid,local;};
+Address samples[131072],waves[196][196];
+Address& lookupAddress(int u,int v){
+ if(ab(u-X)<97&&ab(v-Y)<97)return waves[U(u+33554432)%196][U(v+33554432)%196];
+ return samples[seed(u,v)&131071];
+}
+Address& address(int u,int v){
+ auto &a=lookupAddress(u,v);
+ bool local=watershed::eligible(u,v);
+ if(!a.valid||a.x!=u||a.y!=v||a.local!=local){
+  a={u,v,-1,0,0,district::ready,local};
+  auto b=habitat(u,v);
+  int k=streamId(b);
+  if(k>=0&&stream(b)<1){a.id=reserve+k;a.t=station(k,b.y);a.edge=stream(b);}
+  else if(district::ready){
+   auto w=district::at(u,v);
+   if(w.water<1){a.id=w.reach;a.t=w.t;a.edge=w.water;}
+  }
+ }
+ return a;
+}
 float at(float x,float y,float &blend,float &edge){
- auto b=habitat(x,y);
- int k=streamId(b);
- if(k>=0&&stream(b)<0){
-  edge=stream(b);return loss(reserve+k,station(k,b.y),&blend);
+ // Meter-aligned vertices share the address already used for their
+ // wetness stamp. Fractional samples keep exact bank intersections.
+ if(x==fl(x)&&y==fl(y)){
+  auto &a=address(x,y);
+  if(a.id<0)return 0;
+  if(a.edge<0){edge=a.edge;return loss(a.id,a.t,&blend);}
+  if(a.id<reserve||a.id>=watershed::first)return 0;
+ }else{
+  auto b=habitat(x,y);
+  int k=streamId(b);
+  if(k>=0&&stream(b)<0){
+   edge=stream(b);return loss(reserve+k,station(k,b.y),&blend);
+  }
  }
  if(!district::ready)return 0;
  auto w=district::at(x,y);if(w.reach<0||w.water>=0)return 0;
  edge=w.water;
  return loss(w.reach,w.t,&blend);
 }
-// Cache only the survey address. The depth is sampled at the travelling
-// front's current time. Keeping this stamp local avoids rebuilding every
-// mountain in a four-kilometre page whenever a wave moves by a metre.
-struct Address{int x,y,id;float t;bool valid;};
-Address samples[131072],waves[196][196];
-Address& lookupAddress(int u,int v){
- if(ab(u-X)<97&&ab(v-Y)<97)return waves[U(u+33554432)%196][U(v+33554432)%196];
- return samples[seed(u,v)&131071];
-}
-U wetStamp(float x,float y){
+U wetStamp(float x,float y,bool &watch){
  if(!near(x,y))return 0;
- int u=fl(x),v=fl(y);
- auto &a=lookupAddress(u,v);
- if(!a.valid||a.x!=u||a.y!=v){
-  a={u,v,-1,0,true};
-  auto b=habitat(u,v);
-  int k=streamId(b);
-  if(k>=0&&stream(b)<1){a.id=reserve+k;a.t=station(k,b.y);}
-  else if(district::ready){
-   auto w=district::at(u,v);
-   if(w.water<1){a.id=w.reach;a.t=w.t;}
-  }else a.valid=false;
- }
- return a.id<0?0:U(.5f+loss(a.id,a.t)*4096)*2654435761u;
+ auto &a=address(fl(x),fl(y));
+ if(a.id<0||!head[bucket(a.id)])return 0;
+ watch=true;
+ return U(.5f+loss(a.id,a.t)*4096)*2654435761u;
 }
 API(riverRoutes) int routesActive(){update();return total;}
 API(riverExtent) float extent(int x,int y){
@@ -405,7 +521,9 @@ API(riverAtlas) int atlas(){
  int cursor=0;
  memset(ramp+32,0,1024*routes);
  for(int i=0;i<affectedCount;i++){
-  auto &l=links[affected[i]];int k=l.id;
+  auto &l=links[affected[i]];
+  if(l.id>=watershed::first)continue; // procedural banks use the terrain mesh
+  int k=l.id;
   if(k>=reserve){
    int a=k-reserve;
    for(int u=0;u<=450;u++)ramp[32+a][u]=B(loss(k,course[a][u])*255+.5f);
@@ -423,14 +541,12 @@ API(riverAtlas) int atlas(){
   bool varies=ab(start-end)>.001f;
   // A short-lived interruption can be entirely within a long link.
   if(!varies&&l.span>25){
-   double lo=now-delay(l.from+l.span),hi=now-delay(mx(0,l.from));
    for(int j=head[bucket(k)]-1;j>=0&&!varies;j=links[j].next){
     auto &m=links[j];if(m.id!=k)continue;
     auto &s=sources[m.owner];
-    lo=now-delay(m.from+m.span);hi=now-delay(mx(0,m.from));
+    float first=delay(mx(0,m.from)),last=delay(m.from+m.span);
     for(int a=0;a<s.events;a++){
-     double t=s.history[a].at;
-     if(t<=hi&&t+4.3>=lo){varies=true;break;}
+     if(s.arrival(a,first)<=now&&now<s.finish(a,last)){varies=true;break;}
     }
    }
   }

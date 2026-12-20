@@ -25,7 +25,7 @@ function world(walking){
    if(type===0&&u===x&&v===y)return {k,a,verts:new Float32Array(m.memory.buffer,m.geometry()+first*16,(last-first)*4)}
   }
  }
- return {frame,mesh,c,movedIntoBlock:b=>m.modified(Math.floor(b.x),Math.floor(b.y))}
+ return {frame,mesh,c,pilot:(...args)=>{walking=true;m.contactPilot(...args)},movedIntoBlock:b=>m.modified(Math.floor(b.x),Math.floor(b.y))}
 }
 const {frame,mesh,c,movedIntoBlock}=world(true),observer=world(false)
 let a=frame(0,10,0,-9),origin=a
@@ -69,9 +69,12 @@ assert(glance>.08&&glance<1.5,'Expected a visible glance')
 const deer=frame(0,28,0,-9)
 observer.frame(0,28,0,-9)
 const angle=mesh(deer).a,normal=[-Math.sin(angle),Math.cos(angle)]
+// The same view crosses the deer in both runs. The second player's
+// actual feet stay put while their third-person camera moves.
 const offsets=[]
 for(const [i,d] of [.56,.39,.39,.51].entries()){
  const args=[0,28+(1+i)*.025,deer.x+d*normal[0],deer.y+d*normal[1],6]
+ observer.pilot(0,-9,0,1)
  const b=frame(...args),ref=observer.frame(...args)
  offsets.push((b.x-ref.x)*normal[0]+(b.y-ref.y)*normal[1])
  assert.equal(ref.action,b.action)

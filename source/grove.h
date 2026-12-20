@@ -3,16 +3,17 @@
 namespace grove {
 U treeStamp=1;
 struct Cut{int x,y;bool used,removed,chipped;float height,cx,cy,radius;};
-Cut table[16384];
+constexpr int cutSlots=131072;
+Cut table[cutSlots];
 int total=0;
 API(clearGrove) void clear(){if(total){memset(table,0,sizeof table);total=0;}stored=false;++treeStamp;}
 Cut& cell(int x,int y){
- U k=seed(x,y)&16383;
- while(table[k].used&&(table[k].x!=x||table[k].y!=y))k=(k+1)&16383;
+ U k=seed(x,y)&(cutSlots-1);
+ while(table[k].used&&(table[k].x!=x||table[k].y!=y))k=(k+1)&(cutSlots-1);
  return table[k];
 }
 API(fell) void remove(int x,int y){
- if(total>8192)return;
+ if(total>=cutSlots*3/4)return;
  Cut &c=cell(x,y);if(c.used)return;
  c={x,y,true};++total;stored=false;++treeStamp;
 }

@@ -148,9 +148,21 @@ for(const [name,x,y,z] of stops.filter(t=>t.length>3)){
  m.resetWorld();m.liveFlow(1)
  trench(37,23);step(3)
  assert(water(32)<-1e6)
- trench(21,19);step(.5)
+ trench(21,19)
+ assert(m.waterWork()&4)
+ const reserve=m.floodVolume()
+ step(.5)
  assert(water(20)>32.1&&water(36)<-1e6)
- step(6)
+ const wall=mat=>{
+  for(let y=Y;y<=Y+1;y++)for(let z=32;z<34;z++)assert(m.edit(X+30,y,z,mat))
+  step(6)
+ }
+ // Close ahead of the wave. A wall must stop it until reopened.
+ wall(2);step(10)
+ assert(water(24)>33&&water(36)<-1e6)
+ wall(0)
+ assert(water(36)>32&&water(36)<water(20))
+ step(240)
  const line=water(36)
  assert(line>33&&Math.abs(line-water(20))<.02)
  trench(31,31,2300);step(2)
@@ -159,21 +171,30 @@ for(const [name,x,y,z] of stops.filter(t=>t.length>3)){
  const token=m.snapshotFlow()
  m.resetWorld();trench(37,19);trench(31,31,2300);m.restoreFlow(token)
  assert(Math.abs(water(36)-line)<.02)
- const wall=mat=>{
-  for(let y=Y;y<=Y+1;y++)for(let z=32;z<34;z++)assert(m.edit(X+30,y,z,mat))
-  step(6)
- }
+ // Closing a full, blind trench traps the water already downstream.
+ // Neither a solid wall nor a soil deposit can delete that volume.
+ const mass=m.floodVolume()
  wall(2)
- assert(water(24)>33&&water(36)<-1e6)
+ assert(water(24)>33&&water(30)<-1e6&&water(36)>33)
  wall(0)
  assert(water(36)>33)
  for(let j=0;j<4;j++)assert(m.edit(X+27,Y+1,3250+j*50,35))
  step(6)
- assert(water(24)>33&&water(36)<-1e6)
+ assert(water(24)>33&&water(26)<-1e6&&water(36)>33)
+ assert(m.floodVolume()>=mass-.01)
  m.resetWorld()
  assert(m.pourBelow(X+27,Y,35,120))
  step(6)
- assert(Math.abs(m.floodVolume()-120)<.05&&water(27,35)>35)
+ // This pour reaches the lake, which brings its original contents
+ // into the same volume ledger. Nothing else should be added.
+ assert(Math.abs(m.floodVolume()-reserve-120)<.05&&water(27,35)>35)
+ m.clearFlood()
+ assert(m.floodVolume()>=reserve&&m.floodVolume()<reserve+120)
+ // Isolated rock below the trench still holds just the poured dose.
+ m.resetWorld();trench(37,23,2300)
+ assert(m.pourBelow(X+27,Y,23.1,120))
+ step(6)
+ assert(Math.abs(m.floodVolume()-120)<.05&&water(27,23)>23)
  m.clearFlood()
  assert.equal(m.floodVolume(),0)
  console.log('Lake breach, isolated layers, replay, dam, removal, refill and conservative pour passed')

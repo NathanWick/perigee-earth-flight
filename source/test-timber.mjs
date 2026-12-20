@@ -331,7 +331,7 @@ for(const [name,count,cost] of [['sawn',1,1],['pillar',1,1],['fence',4,3],['door
  if(name==='door'||name==='gate'){
   const leaf=stem(4),post=stem(0)
   const t=target(leaf)
-  assert(t.hinge);beamKey('Enter');frame()
+  assert(t.hinge);beamKey('Enter');frame(.55)
   assert(t.hinge.open)
   assert.deepEqual(stem(0).slice(0,6),post.slice(0,6))
   const open=stem(4)
@@ -340,7 +340,7 @@ for(const [name,count,cost] of [['sawn',1,1],['pillar',1,1],['fence',4,3],['door
   assert.deepEqual(stem(4).slice(0,6),open.slice(0,6))
   game.at(open[0]+1.9,open[1]);game.s.yaw=-Math.PI/2
   game.s.tilt=Math.atan2(c[21]+1.72-(open[2]+open[5])/2,1.9);frame()
-  beamKey('Enter');frame()
+  beamKey('Enter');frame(.55)
   assert(distance(stem(4),leaf)<.001)
  }
 }

@@ -102,6 +102,35 @@ assert.equal(stem(42)[8],4)
 restore(new Map(data));aim(.7,y,1.26)
 assert.equal(game.kit.target.wood.cm,150)
 console.log('One gold band, one cut in a 42-member cabin, 41 original members intact after impact')
+// Two single cuts through the original automatic seam. Either sawing
+// direction must free just the window plug, also after journal replay.
+for(const sign of [-1,1]){
+ restore(before)
+ aim(sign*.5,y,1.26)
+ assert.match(dock().innerHTML,/pieceKey.*groupKey/)
+ tap('only')
+ assert(game.kit.chop());frame(.25);frame(.32)
+ aim(-sign*.5,y,1.26)
+ assert(game.kit.target.single)
+ assert(game.kit.chop());frame(.25);frame(.32)
+ rest()
+ for(const reload of [false,true]){
+  if(reload)restore(new Map(data))
+  aim(0,y,1.26)
+  const plug=game.kit.target.wood
+  assert.equal(plug.cm,100)
+  assert(!plug.group)
+  assert(game.kit.padMove())
+  frame(.08)
+  assert.match(text(),/Move · 1 pc/)
+  game.kit.padBuild('cancel')
+  for(const side of [-1,1]){
+   aim(side,y,1.26)
+   assert.equal(game.kit.target.wood.group.size,43)
+  }
+ }
+}
+console.log('Two cuts in either direction free a single window section, with the rest of the room joined')
 // Stand inside facing the far corner. The wall is 2.88 m high.
 restore(before);game.trials.materials=true
 aim(0,y,1.26)

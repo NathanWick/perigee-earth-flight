@@ -12,6 +12,14 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0){
  // After an explicit binding the deck can include perpendicular planks,
  // railings and walls. Only the low, flat raft boards supply buoyancy.
  // Apply the resulting displacement to the entire rigid assembly.
+ function rigPoints(list){
+  const points=new Set(list.map(t=>t.pose))
+  for(const t of list){
+   if(t.hinge)points.add(t.hinge.ends)
+   if(t.control&&t===t.item.list[t.control.ids[0]])points.add(t.control.axis)
+  }
+  return points
+ }
  function rig(list,key){
   const deck=list.filter(t=>t.hull&&Math.abs(t.pose[5]-t.pose[2])<.02&&Math.abs(t.pose[11])<.02)
   if(!deck.length)return
@@ -25,8 +33,7 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0){
   }
   const prior=scope()?null:positions[key]
   const [dx,dy,z]=prior?.length===3&&prior.every(Number.isFinite)?prior:[0,0,start]
-  const points=new Set(list.map(t=>t.pose))
-  for(const t of list)if(t.hinge)points.add(t.hinge.ends)
+  const points=rigPoints(list)
   const g={key,list,points,dx,dy,z,u:0,v:0,parts,age:0,float:false,last:[0,0,start]}
   for(const t of list)t.rig=g
   groups.add(g);sync(g)
@@ -90,8 +97,7 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0){
   if(!h)return
   const prior=scope()?null:positions[key]
   const [dx,dy,z]=prior?.length===3&&prior.every(Number.isFinite)?prior:[0,0,h.base]
-  const points=new Set(list.map(t=>t.pose))
-  for(const t of list)if(t.hinge)points.add(t.hinge.ends)
+  const points=rigPoints(list)
   const g={...h,key,list,points,dx,dy,z,u:0,v:0,vz:0,age:0,float:true,last:[0,0,h.base],natural:true}
   for(const t of list)t.rig=g
   groups.add(g);sync(g)
@@ -300,7 +306,8 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0){
   q.north=mix(q.north,(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*speed,ease)
   q.v=Math.hypot(q.east,q.north);q.stride+=q.v*dt
   if(q.jump>0||q.jv>0||q.falling){
-   q.jv-=9.81*dt;q.jump+=q.jv*dt
+   const g=footGravity(q)
+   q.jv-=g*dt;q.jump+=(q.jv+.5*g*dt)*dt
    if(q.jump<=0)landOnFoot(q)
   }
   const u=dx+q.east*dt,v=dy+q.north*dt

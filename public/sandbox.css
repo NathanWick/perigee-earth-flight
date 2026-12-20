@@ -1,0 +1,31 @@
+#menu #fieldButton{color:#97ffdf;border-color:#5ae0c574;background:#133c42}
+#stationNote{color:#b5d5df;line-height:1.45;margin:6px 3px 16px}
+#menu #fieldActions{margin-bottom:12px}
+#menu #fieldHome{grid-column:1/-1}
+#stationList{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#menu #stationList button{display:flex;align-items:flex-start;justify-content:flex-start;padding:14px 12px;gap:12px;border:1px solid #92dbec35;background:linear-gradient(125deg,#113447,#0c2433);text-align:left;white-space:normal}
+#menu #stationList button:is(:hover,:focus-visible,[aria-current]){border-color:#76ead4;background:#184552}
+#stationList svg{width:32px;flex:none;color:#86f3d9;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#stationList button:nth-child(n+3) svg{color:#84ceff}
+#stationList button:nth-child(even):is(:nth-child(2),:nth-child(8)) svg{color:#ffc585}
+#stationList span{font:13px/1.38 Inter,system-ui;color:#bcd4df}
+#stationList small{display:block;font:11px Mono,monospace;color:#8cdddf}
+#stationList strong{display:block;font:19px/1.28 Space,system-ui;color:white;margin:3px 0 5px}
+#hud #station{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);padding:7px 9px;width:328px;box-sizing:border-box;border:1px solid #78d3e254;border-radius:16px;background:#051925ef;pointer-events:auto}
+#hud #station div{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#hud #station strong{color:#fff;font:16px Space,system-ui}
+#hud #station output{display:block;padding:6px 0 10px;font:12px Mono,monospace;color:#bdecf5;text-align:center}
+#hud #station button{display:block;padding:7px 10px;min-height:32px;border-radius:10px;font:600 13px Inter,system-ui}
+#hud #station #stationChoose,#hud #station #stationClose{background:none;color:#9fe6e3;border:none;padding:3px;font-size:12px}
+#hud #station #stationRun{background:#86f1d1;color:#04242f;flex:1}
+#hud #station #stationRun:disabled{background:#173645;color:#a1cfdb}
+#hud #station button:hover{border-color:white;filter:brightness(1.15)}
+@media(max-width:960px),(max-height:620px){
+ #hud #station{top:5px;width:274px;padding:4px 6px}
+ #hud #station button{min-height:24px;font-size:12px;padding:4px 5px}
+ #hud #station output{font-size:11px;padding:3px 0 6px}
+}
+@media(max-width:680px){
+ #stationList{grid-template-columns:1fr}
+ #hud #station{top:74px;width:min(90vw,292px)}
+}

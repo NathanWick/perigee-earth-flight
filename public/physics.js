@@ -69,7 +69,7 @@ function daylight(q){
  return {...frame,sun,targets}
 }
 function clockSky(q){
- if(typeof skyTime!=='undefined'&&skyTime.available&&q.body===0)return skyTime.frame(q)
+ if(typeof skyTime!=='undefined'&&skyTime.available&&(q.body===0||q.body===1))return skyTime.frame(q)
  const sync=typeof joined!=='undefined'&&joined
  const days=typeof skyTime!=='undefined'?skyTime.utc/86400000:(sync?Date.now()/1000:q.time+campTimeShift)/86400
  const id=q.body,spin=days*TAU/(spinPeriod[id]??(.9+(id%5)*.24))-.39
@@ -125,7 +125,15 @@ function dynamics(q,dt){
  const aoa=.26*smooth(1750,4950,speed)*smooth(1e-7,1e-5,airDensity(q))*smooth(0,.32,sink/Math.max(1,speed))
  const desired=Math.atan2(sink,Math.max(1,dot(q.vel,q.nose)))-aoa
  const tracking=smooth(55,950,speed)*smooth(80,1050,q.h)
- const angle=mix(q.levelFlight&&!q.auto?0:q.pitch,desired,tracking*(q.free||q.auto?.86:.44))
+ let angle=mix(q.levelFlight&&!q.auto?0:q.pitch,desired,tracking*(q.free||q.auto?.86:.44))
+ // A steep unpowered descent should still read as falling at low speed.
+ // Trim the hull toward its path, without steering the pilot's view or
+ // changing the ballistic trajectory. Unwind before the landing gear loads.
+ if((q.free||q.coast)&&solid(q.body)&&sink>0&&!q.auto&&!q.launch&&!q.homing){
+  const fall=smooth(1,10,sink)*smooth(3600,500,q.h)*smooth(5,29,q.h)
+  const dip=Math.min(.21,Math.asin(Math.min(1,sink/Math.max(1,speed))))
+  angle+=fall*Math.min(.21,Math.max(0,dip-angle))
+ }
  const limit=smooth(0,14,q.h)
  const a=q.attitude??(q.attitude={pitch:0,rate:0,bank:0,roll:0,yaw:q.yaw,turn:0})
  function torque(key,rate,demand,accel,max,frequency){
@@ -193,7 +201,7 @@ function walkStep(s,input){
  advance(s,DT,input)
  // Absorb footfalls in the vertical camera offset only. Never feed it
  // back into aiming, collision, targeting, hand position or physics.
- const contact=!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
+ const contact=!s.riding&&!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
  const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v)):0
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
@@ -225,6 +233,37 @@ function walkingView(s){
   p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))
  return p
 }
+// The nozzle servo follows the commanded flight mode, never the camera.
+// Zero is aft along the fuselage, pi/2 directs the jets under the wings.
+function vectorDrive(q,input,dt){
+ if(q.landed||q.walk){q.nozzle=Math.PI/2;q.burn=0;return}
+ const climb=input.lift||0,forward=input.forward||0,side=input.side||0
+ const idle=q.coast||q.free&&!q.flare
+ const pad=smooth(125,12,q.h)
+ let angle=0,power=sat(q.thrust||0)
+ if(q.trip){angle=0}
+ else if(idle){power=0;angle=pad*Math.PI/2}
+ else if(q.flare||q.riseTo){angle=Math.PI/2;power=Math.max(.46,power)}
+ else if(q.launch||q.auto||q.homing){
+  const approach=smooth(2600,45,q.h)
+  angle=approach*Math.PI/2
+  power=Math.max(power,.54*approach)
+ }else{
+  const horizontal=Math.hypot(forward,side)
+  // A supported hover needs lift. A fall without thrust does not.
+  const support=pad*((q.hold||q.launchHold||horizontal||climb)?.4:0)
+  const lift=Math.max(support,climb,climb<0?pad*.27:0)
+  angle=lift?Math.atan2(lift,horizontal):0
+  if(forward<0)angle=Math.PI*.57
+  if(climb<0&&!horizontal)power=lift*.67
+  else if(!horizontal&&!climb)power=support*.68
+ }
+ // Trim for hull pitch during vertical manoeuvres. The joint has a
+ // small reverse range for braking and cannot turn through the wing.
+ angle=Math.min(Math.PI*.61,Math.max(0,angle+(q.attitude?.pitch||0)*smooth(.4,1.56,angle)))
+ q.nozzle=mix(q.nozzle??angle,angle,1-Math.exp(-dt*6.4))
+ q.burn=mix(q.burn||0,power,1-Math.exp(-dt*(power?11:7)))
+}
 function step(s,dt,input){
  s.accumulator+=dt
  while(s.accumulator+1e-12>=DT){
@@ -237,6 +276,7 @@ function step(s,dt,input){
    dynamics(s,DT)
    if(!s.walk&&!s.trip&&!s.landed&&!s.homing&&typeof flightDeck!=='undefined')flightDeck.advance(s,DT)
   }
+  if(!s.walk)vectorDrive(s,input,DT)
   s.accumulator-=DT
  }
 }
@@ -256,7 +296,7 @@ function steerMount(q,yaw,pitch){
 function liftOff(q){
  if(!q.landed||q.walk||q.trip)return
  if(typeof flightDeck!=='undefined'&&flightDeck.launchClear&&!flightDeck.launchClear(q))return false
- q.landingPlan=null
+ q.landingEye=undefined;q.landingPlan=null
  q.landed=q.auto=q.coast=q.launch=q.fast=false
  q.launchHold=true;q.free=q.hold=false;q.brake=0; q.vel=[0,0,0];q.v=0;q.riseTo=q.departure?26:4.5;q.elapsed=0
 }
@@ -349,6 +389,10 @@ function ballistic(q,dt){
  const sink=-dot(up,q.vel),gap=Math.max(0,q.h-flareHeight)
  const limit=Math.hypot(2*flareHeight/flareSeconds,Math.sqrt(48*gap),.8*gap)
  const impact=sink+dt*localGravity(q.body,q.h)
+ if(q.landingEye==null&&solid(q.body)&&impact>0&&(impact>=limit||q.h<=flareHeight)){
+  // Passive touchdown can begin between two rendered frames.
+  q.landingEye=q.pitch+(q.lookTilt||0)+(typeof firstPerson!=='undefined'&&firstPerson?0:.155)*(1-smooth(10000,100000,q.h))
+ }
  q.flare=solid(q.body)&&impact>0&&(impact>=limit||q.h<=flareHeight)
  if(q.flare){
   const next=q.h>flareHeight?q.h-limit*dt:
@@ -457,6 +501,7 @@ function mountStep(q,dt,input){
  if(power)q.brake=speed>500?.91:0
  else if(active)q.brake=0
  else q.brake=Math.max(0,(q.brake||0)-dt)
+ if(active)q.landingEye=undefined
  q.flare=false
  q.free=!active&&!q.hold&&!q.launchHold&&!q.brake
  if(q.free){
@@ -674,7 +719,7 @@ function advance(s,dt,input){
 function view(s){
  // Footing, stair smoothing and jumps set eye height. Looking and
  // zooming stay independent of terrain grade, gait and movement speed.
- const h=s.walk?1.72+s.jump:s.h+6,high=smooth(8000,500000,h)
+ const h=s.walk?(s.riding&&!s.swim?s.riding.eye:1.72)+s.jump:s.h+6,high=smooth(8000,500000,h)
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
  const pitch=s.cameraPitch??(s.walk?Math.max(-1.44,Math.min(1.54,s.tilt)):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
@@ -687,8 +732,8 @@ function view(s){
  const since=(weatherTime(s)+3.03)%flashPeriod(s)
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
-  sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch}
+ return {body:s.body,walk:s.walk,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+  sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch,nozzle:s.nozzle??(s.h<12?Math.PI/2:0),burn:s.burn??0}
 }
 function horizonY(A,B,K,x){
  let den=A*A-K,c=K*(1+x*x)-B*B,disc=K*(B*B+den*(1+x*x))

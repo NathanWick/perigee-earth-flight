@@ -12,13 +12,22 @@ const basis=t=>[1,0,0,0,Math.sin(t),Math.cos(t),0,Math.cos(t),-Math.sin(t)]
 const sun=[.46,-.62,.64]
 c.set([0,-5,2.15,.65,0,0,1.6,...basis(.2),0])
 c[20]=c[128]=c[130]=c[131]=c[132]=c[134]=c[144]=1
+c[145]=3 // isolated portraits omit the floor shadow
 c.set([1,...sun,1,.45,...sun],170)
 const w=184,h=122,columns=12
 const sheet=Buffer.alloc(w*h*columns*Math.ceil(count/columns)*4)
 // Project one articulated rig in isolation. Normalizing the bounding box
 // keeps an insect as legible as a whale. Use depth, not triangle order.
 function specimen(i){
- p.set([0,0,i,0,0,-.47,1,.78,.22,0,-3,0,0,0,-1,0])
+ // Face forward for a tail fan or spread wings. Sample an upstroke
+ // rather than an edge-on membrane for insects and soaring birds.
+ const spread=[10,11,21,22,23,33,34,79,80,81,82,83,84,85,86,130,132].includes(i)
+ // Sample the open part of each idle cycle. This is a photograph of
+ // the same rig at a different instant, with no portrait-only geometry.
+ c[3]=[2,13,59,118,128].includes(i)?.28:.65
+ const pose=[11,23].includes(i)?2.14:[10,21,22].includes(i)?1.44:
+  i>=79&&i<=81?.314:i>=82&&i<=84?.065:i===85||i===86?.447:.78
+ p.set([0,0,i,0,0,spread?-1.13:-.63,1,pose,.22,0,-3,0,0,0,-1,0])
  m.render(320,240,0,0)
  const v=f(m.geometry(),m.herdEnd()*4),u=new Uint32Array(v.buffer,v.byteOffset,v.length)
  assert(v.length>0,'missing model '+i)

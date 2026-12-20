@@ -6,12 +6,39 @@ const src=n=>read('public/'+n+'.js','utf8')
 const flight=src('flight')
 const code=['physics','universe'].map(src).join('\n')+'\n'+
  flight.slice(flight.indexOf('function orbitAssist()'),flight.indexOf('function fastForward()'))+
- flight.slice(flight.indexOf('function lensZoom('),flight.indexOf("canvas.addEventListener('wheel'"))+
+ flight.slice(flight.indexOf('function lensZoom('),flight.indexOf('// Relative motion lets'))+
  flight.slice(flight.indexOf('function flightView()'),flight.indexOf('function drawMobile('))
-Function('assert',code+`
+const listeners={}
+const canvas={addEventListener:(name,fn)=>listeners[name]=fn}
+Function('assert','canvas','listeners',code+`
 const alpine={spaceCamera(){},height(){return 0}};let W=1920,H=1080,firstPerson=false,s,pendingFlight=null,keys={},drag=null,joyX=0,joyY=0,noticeState=null
 let preloads=0;const prepareFlight=()=>{preloads++},notify=()=>{},clearNotice=()=>{},displays=()=>{},$=()=>({})
 const close=(a,b,tol=.00001)=>assert(Math.abs(a-b)<tol,a+' vs '+b)
+// Exercise the actual input listener and the projection used to draw.
+const panel='',paused=false
+const wheel=(deltaY,extra={})=>listeners.wheel({deltaY,preventDefault(){},...extra})
+s=home()
+for(const third of [false,true])for(const wings of [false,true]){
+ s.third=third;s.wings=wings
+ for(const d of [-.2,-1,-3,-120,1,45])wheel(d)
+ const p=flightView()
+ close(p.fov,1.235)
+ close(2*Math.atan(p.fov/2)*180/Math.PI,63.39,.04)
+}
+assert(s.walkDistance<3.75)
+lensZoom(0);close(s.walkDistance,3.75)
+s.third=s.wings=false
+lensZoom(-1);assert(flightView().fov<1.235)
+s.third=true;close(flightView().fov,1.235);s.third=false;lensZoom(0)
+s.scoped=true;close(flightView().fov,1.235/6)
+s.scoped=false;close(flightView().fov,1.235)
+board(s);firstPerson=true
+close(flightView().fov,1.17)
+lensZoom(-1);assert(flightView().fov<1.17)
+exitShip(s);close(flightView().fov,1.235)
+board(s);firstPerson=false
+wheel(-100);assert(s.zoomDistance<28);lensZoom(0)
+console.log('Normal walk, flight, build and cockpit lenses stay independent of incidental scrolling')
 function measure(){
  const p=flightView()
  for(const axis of p.basis)close(length3(axis),1)
@@ -31,7 +58,18 @@ for(const fps of [12,30,60,144]){
   W=w;H=h;const ratio=measure();assert(ratio>.48&&ratio<.55)
  }
  const before=measure(),pos=s.pos.slice()
- lensZoom(-1);assert(measure()>before);lensZoom(0);close(measure(),before)
+ const old=flightView(),span=p=>14/(p.mountPose.center[2]*p.fov)
+ lensZoom(-1)
+ close(span(flightView()),span(old))
+ s.time+=.095
+ const halfway=span(flightView())
+ s.time+=.105
+ const near=flightView()
+ close(measure(),before);close(near.fov,old.fov)
+ assert(span(near)>span(old)*1.1&&halfway>span(old)&&halfway<span(near))
+ lensZoom(1);lensZoom(1);s.time+=.2;close(measure(),before)
+ assert(span(flightView())<span(old)*.91)
+ lensZoom(0);s.time+=.2;close(measure(),before);close(span(flightView()),span(old))
  assert.deepEqual(s.pos,pos)
  run(4,{lift:-1});assert(s.h<length3(pos)-R-13000);assert(measure()>before)
  steerMount(s,.91,-1.1)
@@ -48,7 +86,7 @@ s.coast=false
 s.auto=s.fast=true;fly(s,100,{})
 assert(s.landed)
 console.log('Free boost, slow approach, steering, zoom, hover and landing passed')
-`)(assert)
+`)(assert,canvas,listeners)
 // Check every software pixel against the analytic ray/sphere intersection.
 // Use a constant terrain sample so this isolates geometry from the atlases.
 const worker=src('world').split('\nonmessage=e=>')[0]

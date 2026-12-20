@@ -1,0 +1,91 @@
+#menu:has(#editPage:not([hidden])){width:min(95vw,920px);padding:18px 24px}
+#menu:has(#editPage:not([hidden])) .menuTop img{width:140px}
+#editPage .editLayout{display:grid;grid-template-columns:1.5fr 1fr;gap:22px}
+#editPage .editBar,#editKey{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:9px 0;flex-wrap:wrap}
+#editPage button,#menu #openEdits{display:flex;align-items:center;justify-content:center;background:#153447;border:1px solid #30526a;color:#e7f8ff;border-radius:10px;min-height:36px;font:600 14px Space;padding:7px 11px;gap:8px}
+#editPage button:hover,#menu #openEdits:hover{background:#1a4957}
+#editPage button[aria-pressed=true],#menu #shipLightSettings button[aria-pressed=true]{background:#164747;color:#9dffea;border-color:#6df2d5}
+#editPage button:disabled{opacity:.45}
+#menu #openEdits,#editLog button{width:100%;margin:5px 0;justify-content:space-between}
+#menu #openEdits{min-height:48px;margin:9px 0}
+#editPage #visitEdit{width:100%;background:#86f6df;color:#07212b}
+#editLayers button{flex:1}
+#editPage .editMap{position:relative;border-radius:13px;overflow:hidden;border:1px solid #446676}
+#editMap{width:100%;display:block;cursor:crosshair}
+#editScale,#editPage .north{position:absolute;background:#061921c9;padding:5px 8px;border-radius:6px;font:12px Mono;color:white;pointer-events:none}
+#editScale{bottom:8px;left:8px}
+#editPage .north{top:8px;right:8px}
+#editLocation,#editSlice,#editKey,#editLog small,#menu #openEdits span{font:12px/1.4 Mono;color:#b8d4e6}
+#editKey span:before,#editLog button:before{display:inline-block;content:"";width:9px;height:9px;border-radius:50%;background:var(--type);margin-right:5px}
+#editLog small{margin-left:auto}
+#shipLightSettings label{margin-top:12px}
+@media(max-width:700px){
+ #editPage .editLayout{grid-template-columns:1fr;gap:0}
+ #menu:has(#editPage:not([hidden])){padding:14px}
+ #editPage .editBar button{font-size:12px;padding:6px}
+}
+
+/* One compact flight readout. The map gets the opposite corner. */
+body #hud header{justify-content:flex-end;left:auto}
+#fieldStatus{position:absolute;right:var(--edge);top:66px;display:grid;grid-template-columns:auto auto;align-items:center;gap:5px 11px;max-width:min(38vw,390px);border:var(--line);border-radius:13px;background:var(--glass);padding:8px 12px}
+body #hud #fieldStatus :is(#location,#terrainStats,#severe){position:static;inset:auto;max-width:none;margin:0;background:none;border:0;padding:0;border-radius:0;transform:none;line-height:1.3;text-align:right;white-space:normal}
+body #hud #fieldStatus #location{display:flex;justify-content:flex-end;flex-wrap:wrap;font:13px Space;gap:4px 7px}
+body #hud #fieldStatus #zone{font:12px Mono}
+body #hud #fieldStatus #severe{font:12px Mono;justify-self:end}
+body #hud #fieldStatus #terrainStats{grid-column:1/-1;grid-row:2;justify-content:flex-end;gap:6px}
+#fieldStatus #terrainStats svg{flex:none;width:15px}
+#fieldStatus #terrainStats span{font:11px Mono}
+#fieldStatus #lakeGauge{grid-column:1/-1;justify-self:end;color:#93f5f0;font:11px Mono}
+#fieldStatus:has(#severe[hidden]){grid-template-columns:1fr}
+body #hud #miniMap:not([data-compact]):has(#miniOpen:not([hidden])){width:clamp(218px,21vw,322px)}
+body #hud #miniMap{left:var(--edge)}
+body #hud #condition:not([hidden]){top:24px}
+body #hud #pacing{top:var(--instrumentTop,150px)}
+body #hud #joinTools[data-mode="ready"]{display:none!important}
+body #hud #joinTools[data-mode="select"] [data-key="build"]{display:none}
+body #hud #contextAction{align-self:center;border-radius:15px;border:1px solid #7fedd578;color:#b5ffed;font:600 14px Space;max-width:min(82vw,460px);padding:8px 14px;background:#06222df0;text-align:center}
+body.gamepad.walking #hud #padHints:not([hidden]){top:20px;max-width:39vw}
+#hud:has(#padWheel:not([hidden])) #fieldStatus{visibility:hidden}
+body.gamepad :is(dialog,#drawer) :focus-visible,body.gamepad :is(dialog,#drawer) :focus{outline:3px solid #ffde8c;outline-offset:2px}
+@media(max-width:780px),(max-height:480px){
+ #fieldStatus{top:56px;right:10px;padding:6px 9px;gap:4px 6px;max-width:43vw}
+ body #hud #fieldStatus :is(#planetName,#zone,#severe,#summit){font-size:10px}
+ body #hud #miniMap:not([data-compact]):has(#miniOpen:not([hidden])){width:clamp(150px,31vw,198px)}
+ body #hud #contextAction{padding:6px 9px;font-size:12px}
+}
+@media(max-width:480px){
+ #fieldStatus{display:flex;flex-direction:column;align-items:end}
+ body #hud #pacing{transform:scale(.65);transform-origin:top right}
+ body.gamepad.walking #hud #padHints:not([hidden]){display:none!important}
+}
+#menu #padText,#drawer #padText{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));position:sticky;bottom:0;z-index:50;gap:4px;background:#061727;padding:10px;border-radius:14px;box-shadow:0 0 12px #081829}
+#padText output,#padText button:last-child{grid-column:1/-1}
+#padText output{overflow:hidden;background:#204154;color:#fff;min-height:25px;padding:7px 10px;border-radius:8px;font:15px Mono}
+body.gamepad #padText button{justify-content:center;font:12px Space;min-width:0;padding:6px 0;min-height:32px;margin:0;border-radius:6px;color:white;background:#173951}
+body.gamepad #padText button:focus{background:#ffe197;color:#0a2131}
+
+/* Contextual actions share the HUD's flowing stack, above the tool belt. */
+body.walking #hud #pilot :is(#interact,#objectUse,#padHints){
+ position:static;transform:none;pointer-events:auto;border-radius:16px;
+ color:#f1fffc;border:1px solid #7fedd587;background:#072333ed;
+ padding:9px 15px;font:600 clamp(13px,1.05vw,17px) Space;max-width:92vw;
+ white-space:normal;text-align:center
+}
+body.walking #hud #pilot #contextAction:not([hidden]){
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+ gap:7px 12px;pointer-events:auto;max-width:min(94vw,645px);padding:6px 10px;
+ box-shadow:0 3px 14px #00151e40;white-space:normal
+}
+#pilot #contextAction strong{padding-inline:4px;color:white}
+#pilot #contextAction :is(button,span){font:inherit;display:flex;align-items:center;gap:6px}
+#pilot #contextAction button{padding:6px 11px 6px 7px;border:0;background:#87f5d5;color:#04252d;border-radius:10px}
+#pilot #contextAction button:hover{background:#cafff0}
+#pilot #contextAction kbd{
+ display:inline-grid;place-items:center;padding:3px 5px;min-width:24px;
+ color:#fff;font:700 14px Space;background:#143c50;border-radius:7px;
+ border:1px solid #87dbe7;border-bottom-width:2px
+}
+body.walking #hud:has(#contextAction:not([hidden])) :is(#exit,#toolHint,#padHints),
+body.walking #hud:has(#joinTools[data-mode=select]:not([hidden])) #padHints,
+body.walking #hud:has(#objectUse:not([hidden]),#interact:not([hidden])) :is(#exit,#toolHint){display:none!important}
+#pilot #contextAction button+button{background:#184555;color:#e0fffc}

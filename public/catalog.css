@@ -1,0 +1,90 @@
+body:has(#itemDial[open]) :is(#trailBag,#menu)[open]{visibility:hidden}
+#itemDial::backdrop{background:#03112069;backdrop-filter:blur(3px)}
+#itemDial{
+ --size:min(91vw,calc(100dvh - 118px),660px);--mint:#8cffe2;
+ padding:0;overflow:visible;background:none;color:#f5faff;border:0;box-shadow:none;
+ width:min(96vw,max(440px,var(--size)));max-width:100vw;max-height:100dvh;
+ margin:auto;user-select:none;font:14px/1.2 Inter,system-ui
+}
+#itemDial :is(header,footer){
+ position:static;display:flex;align-items:center;justify-content:space-between;gap:6px;border-radius:22px;
+ padding:4px;color:#f4fcff;background:#061a28f5;border:1px solid #a6daf94d;min-height:34px
+}
+#itemDial header strong{font:clamp(13px,2.2vh,19px)/1.15 Space,system-ui;text-align:center}
+#itemDial button{
+ cursor:pointer;color:inherit;background:#183649;border:1px solid #73bad655;
+ font:600 13px/1.2 Inter,system-ui;min-width:0;min-height:0;padding:7px 12px;border-radius:20px
+}
+#itemDial button:is(:hover,:focus-visible){border-color:var(--mint);color:var(--mint)}
+#itemDial button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+#itemDial footer{font:12px Inter,system-ui;color:#cce2eb}
+#dialKeys{flex:1;text-align:center}
+#itemDial #dialAlt{color:var(--mint)}
+#dialFace{
+ position:relative;margin:7px auto;width:var(--size);height:var(--size);container-type:inline-size;
+ border-radius:50%;box-sizing:border-box;isolation:isolate;touch-action:none;
+ background:radial-gradient(closest-side,#143951,#071c30 54%,#10344afc 55%,#0b2236fa 73%,#061422fa 74%);box-shadow:0 10px 60px #0007
+}
+#dialFace::before,#dialFace::after{
+ content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none
+}
+#dialFace::before{
+ background:conic-gradient(var(--sectors));
+ mask:radial-gradient(closest-side,transparent 54%,#0001 55%,#0003 73%,#0006 74%,#0003 75%,#0002 97%,black 97.5%)
+}
+#dialFace::after{
+ background:conic-gradient(from calc(var(--aim) - var(--slice)/2),color-mix(in srgb,var(--key) 23%,transparent) 0 var(--slice),transparent var(--slice));
+ mask:radial-gradient(closest-side,transparent 54%,black 55%)
+}
+#dialFace .wheelNeedle{position:absolute;inset:0;transform:rotate(var(--aim));z-index:3;pointer-events:none}
+#dialFace .wheelNeedle svg{position:absolute;top:21%;left:47.6%;width:4.8%;filter:drop-shadow(0 .4cqw .4cqw #0009)}
+#itemDial #dialChoices button,#itemDial #dialHub{
+ position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;flex-direction:column;
+ color:#edf6ff;background:none;border-color:transparent;text-align:center;gap:.7cqw;z-index:1
+}
+#itemDial #dialChoices button{padding:0;width:21%;height:19%;border-radius:30%;font:600 clamp(10px,2.62cqw,17px)/1.05 Inter,system-ui}
+#dialChoices button span{text-wrap:balance;max-width:100%;text-shadow:0 1px 3px #031422}
+#itemDial #dialFace[data-dense=true] #dialChoices button{width:19%;font-size:clamp(10px,2.36cqw,16px)}
+#dialChoices .dialBadge{
+ display:grid;place-items:center;flex:none;color:var(--tint);width:12cqw;height:12cqw;background:#143047;border-radius:50%;
+ box-shadow:inset 0 0 0 .24cqw color-mix(in srgb,var(--tint) 60%,transparent),0 .5cqw 1cqw #031522a0
+}
+#dialFace[data-dense=true] .dialBadge{width:10.4cqw;height:10.4cqw}
+#itemDial #dialChoices button[aria-current=true]{color:var(--tint)}
+#dialChoices [aria-current=true] .dialBadge{
+ background:var(--tint);color:#062230;
+ box-shadow:inset 0 0 0 .4cqw #ffffff99,0 0 2.6cqw color-mix(in srgb,var(--tint) 65%,transparent)
+}
+#itemDial #dialChoices button:is(:focus-visible,:hover){outline:none;border-color:transparent}
+#dialChoices button[aria-disabled=true]:not([aria-current=true]){opacity:.56}
+#dialChoices .dialBadge svg{display:block;width:110%;max-height:100%;filter:drop-shadow(0 .4cqw .4cqw #0207129c);stroke:initial}
+#dialChoices .dialBadge i{display:block;position:relative;width:94%;height:94%;border-radius:50%;overflow:hidden}
+#dialChoices .dialBadge .portrait::after{inset:9% -10%}
+#dialChoices .dialBadge[data-icon]::before{width:63%;height:63%;background:currentColor}
+#itemDial #dialHub{
+ left:50%;top:50%;width:53%;aspect-ratio:1;padding:4%;gap:1.4cqw;
+ border-radius:50%;border:1px solid #62dbc899;background:radial-gradient(ellipse at top,#143c4a,#04131f);
+ box-shadow:0 0 0 1cqw #051622,0 0 0 1.2cqw #80d5e134
+}
+#dialHub strong{font:clamp(15px,4.8cqw,30px)/1.08 Space,system-ui;text-wrap:balance}
+#dialHub small{font:600 clamp(10px,2.3cqw,14px) Inter,system-ui;color:#9fc9da;letter-spacing:.06em;text-transform:uppercase}
+#dialHub span{font:600 clamp(11px,2.7cqw,17px)/1.15 Inter,system-ui;color:var(--key);text-wrap:balance}
+#dialHub:disabled span{color:#ffd083}
+#dialHub .dialSample{order:-1;width:20cqw;height:12cqw;flex:none}
+#dialHub .dialBadge{display:grid;place-items:center;width:100%;height:100%;color:var(--key)}
+#dialHub .dialBadge svg{width:100%;height:100%;filter:drop-shadow(0 .6cqw .6cqw #001525)}
+#dialHub .dialBadge i{display:block;position:relative;width:100%;height:100%;overflow:hidden;border-radius:3cqw}
+#dialHub .dialBadge::before{width:12cqw;height:12cqw;background:currentColor}
+@media(max-width:440px),(max-height:485px){#dialHub .dialSample{width:16cqw;height:9cqw}}
+@media(max-width:500px),(max-height:485px){
+ #itemDial :is(header,footer){min-height:28px;font-size:11px}
+ #itemDial button{padding:6px 9px;font-size:12px}
+ #dialFace{margin:4px auto}
+}
+@media(max-height:405px){
+ #itemDial{--size:calc(100dvh - 52px)}
+ #itemDial footer{position:absolute;left:calc(50% + var(--size)/2);bottom:8px}
+ #dialKeys,#itemDial footer:not(:has(button:not([hidden]))){display:none}
+ #dialChoices button span{display:none}
+ #dialChoices .dialBadge{width:13cqw;height:13cqw}
+}

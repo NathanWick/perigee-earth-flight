@@ -2,7 +2,7 @@
 [data-icon]::before{content:'';display:inline-block;width:20px;height:20px;flex:none;background:var(--picColor,#9ae7ed);mask:var(--pic) center/contain no-repeat;vertical-align:middle}
 #menu #quickOptions,#menu .optionGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #menu :is(#quickOptions,.optionGrid) button[data-icon],#hangar button[data-icon]{gap:9px;justify-content:flex-start;line-height:1.26}
-#menu button[data-icon] kbd,#hangar button[data-icon] i,#distanceRead{margin-left:auto}
+#menu button[data-icon] kbd,#hangar button[data-icon] i,#optionsPage .rangeSetting output{margin-left:auto}
 #menu #quickOptions #padTravel,#menu #quickOptions .scenic{
  position:relative;isolation:isolate;overflow:hidden;flex-direction:column;align-items:flex-start;justify-content:flex-end;
  padding:15px;gap:4px;min-height:110px;border-radius:15px;border-color:#c5ebff45;
@@ -177,11 +177,7 @@
 #miniMap button:disabled{opacity:.35;cursor:default}
 #miniMap #miniOpen,#miniView{display:block;width:100%;padding:0;overflow:hidden}
 #miniMap #miniOpen:hover{outline:1px solid #84efd6}
-#miniTools{display:grid;grid-template-columns:1fr 2fr 1fr;gap:2px;padding:3px 31px 0 0}
-#miniTools button{height:33px;padding:0;color:#dbf4ff;font:21px Space}
-#miniTools #miniScale{font:14px Space;color:#91ffe2;background:#163949}
-#miniTools #miniScale:hover{background:#225365}
-#miniMap #miniFold{position:absolute;right:4px;bottom:4px;background:#102e42;color:#fff;width:29px;height:33px}
+#miniMap #miniFold{position:absolute;right:8px;top:8px;background:#071e30cf;color:#fff;width:30px;height:30px}
 #miniFold svg{fill:none;stroke:currentColor;stroke-width:2.4;width:18px}
 #miniMap:has(#miniOpen[hidden]){width:auto;border-radius:12px;padding:0}
 #miniMap #miniFold[aria-expanded=false]{position:static;width:82px;height:35px;gap:5px}
@@ -199,8 +195,6 @@
  #miniMap{width:150px;top:132px}
  body:not(.walking) #miniMap{top:177px}
  #miniMap #miniFold{height:36px}
- #miniTools button{height:36px}
- #miniTools #miniScale{font-size:13px}
 }
 @media(max-width:540px){
  #geoPosition{gap:8px;padding:6px}
@@ -222,7 +216,7 @@
  #chartPanel #cityMap{width:min(100%,max(300px,calc(126.5dvh - 345px)));margin:auto}
 }
 #hud #miniMap[data-compact]{width:82px;padding:0;border-radius:12px}
-#miniMap[data-compact] :is(#miniView,#miniTools,#miniFold){display:none}
+#miniMap[data-compact] :is(#miniView,#miniFold){display:none}
 #miniMap[data-compact] #miniOpen{height:35px;color:#9bffde}
 #miniMap[data-compact] #miniOpen::after{content:"Map ↗"}
 #pinActions{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;background:#071c2bf7;border-radius:12px;padding:6px 9px;margin-top:7px}
@@ -267,3 +261,6 @@ body.pinFlight :is(#hud,#drawer,#pacing,#padHints){visibility:hidden}
 #drawer.bigMap #padAtlasHint{max-width:100%;font-size:clamp(11px,1.7vmin,15px)}
 #drawer:not(.bigMap):has(#chartPanel:not([hidden])) #pinActions{bottom:0}
 body:has(#chartPanel:not([hidden])) #hud{visibility:hidden}
+
+#drawer .orb.luna{background:radial-gradient(circle at 38% 35%,transparent 39%,#0a172b30 60%,#030816c9 77%),url(compact/lunar.jpg) center / 260% auto;box-shadow:inset 1px 1px 2px #ffffff40,0 0 14px #9cd6ff35}
+#drawer #findMoon{width:100%;margin:-4px 0 14px;min-height:40px;color:#b7e2f5;font:14px Space}

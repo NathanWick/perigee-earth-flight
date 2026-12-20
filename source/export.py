@@ -17,5 +17,5 @@ with open("public/hull.bin","wb") as out:
    for idx in tri.loops:
     pos=ob.matrix_world @ mesh.vertices[mesh.loops[idx].vertex_index].co
     norm=ob.matrix_world.to_3x3() @ mesh.corner_normals[idx].vector
-    out.write(struct.pack('<3h3b3B4B',*(round(v*4000) for v in pos),*(round(v*127) for v in norm),o.get('gear',0),0,0,*rgba))
+    out.write(struct.pack('<3h3b3B4B',*(round(v*4000) for v in pos),*(round(v*127) for v in norm),o.get('gear',0),o.get('nozzle',0),0,*rgba))
   ob.to_mesh_clear()

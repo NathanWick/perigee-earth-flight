@@ -28,6 +28,7 @@ function trip(scale){
  assert(count>2)
  return [Math.round(trees/count/3),land/3,grass/3]
 }
-const near=trip(.7),medium=trip(1.1),far=trip(1.5)
-console.log('Trees, terrain, grass triangle counts across the same 19.8 m run',near,medium,far)
+const near=trip(.7),medium=trip(1.1),far=trip(1.5),ultra=trip(2)
+console.log('Trees, terrain, grass triangle counts across the same 19.8 m run',near,medium,far,ultra)
 for(let i=0;i<3;i++)assert(near[i]<medium[i]&&medium[i]<=far[i])
+assert(ultra[0]>far[0], '200% should show more distant crowns')

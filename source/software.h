@@ -33,13 +33,19 @@ bool scene(){
  U clear=pack(haze);
  for(int i=0;i<W*H;i++){depth[i]=0;image[i]=clear;}
  count=0;
+ interaction::used=0;
  // Reproject into the real current view. Only triangles that cross the
  // near plane need polygon clipping. Pixel coverage handles the edges.
  auto layer=[&](int idx){
   V d=idx==Sky?V{}:(batch[idx].position-eye)+(batch[idx].tail-cameraTail);
   auto src=layers[idx];
   int n=sizes[idx];
+  auto pick=idx==Trees&&interaction::kind==1?
+   interaction::scene[0].find(interaction::x,interaction::y):interaction::Range{};
+  int start=-1;
   for(int j=0;j<n;j+=3){
+   if(j==pick.start&&pick.end>j)start=count;
+   if(j==pick.end&&start>=0)interaction::add(start,count);
    auto p=src+j;
    V a=p[0].p+d,b=p[1].p+d,c=p[2].p+d;
    float za=dot(a,front),zb=dot(b,front),zc=dot(c,front);
@@ -53,6 +59,7 @@ bool scene(){
    if(mn(za,mn(zb,zc))<.055f)tri(u,v,w,p[0].col,p[1].col,p[2].col);
    else emit(u,v,w,p[0].col,p[1].col,p[2].col);
   }
+  if(start>=0&&pick.end==n)interaction::add(start,count);
  };
  // Render each layer separately so large player builds cannot steal
  // space from another layer or from animals, weapons and weather.
@@ -61,6 +68,7 @@ bool scene(){
  layer(Blocks);landStart=landEnd=0;blockEnd=count;raster(0,count);
  count=blockEnd=0;
  layer(Village);layer(Trees);if(!insideRock){drawShip();if(h<36)flora();}raster(0,count);
+ interaction::used=0;
  count=0;layer(Land);landEnd=blockEnd=count;raster(0,count);
  count=landEnd=blockEnd=0;layer(Sky);raster(0,count);
  count=0;

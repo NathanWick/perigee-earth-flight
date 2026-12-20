@@ -5,15 +5,19 @@ struct Probe {int x,y,layer;U rev;Column column;};
 Probe probes[256];
 float cap;
 API(rockTop) float rockTop(){return cap;}
+const Column& probe(int i,int j,float z){
+ auto &v=probes[(i&15)+16*(j&15)];
+ int k=band(z);
+ U rev=bedCache::at(i,j);
+ if(v.rev!=rev||v.x!=i||v.y!=j||v.layer!=k)
+  v={i,j,k,rev,section(i,j,k)};
+ return v.column;
+}
+#include "dig-preview.h"
 API(rockStep) float rockStep(double x,double y,float z,float climb){
  int a=__builtin_floor(x),b=__builtin_floor(y);
  auto sample=[&](int i,int j,float rise,float &roof){
-  int k=band(z);
-  auto &v=probes[(i&15)+16*(j&15)];
-  if(v.rev!=revision||v.x!=i||v.y!=j||v.layer!=k){
-   v={i,j,k,revision,section(i,j,k)};
-  }
-  auto &c=v.column;
+  const auto &c=probe(i,j,z);
   for(int n=c.n-1;n>=0;n--){
    auto r=c.air[n];
    float base=r.lo+r.grade*(mx(0,mn(1,float(y-j)))-.5f);
@@ -29,35 +33,102 @@ API(rockStep) float rockStep(double x,double y,float z,float climb){
  if(floor>=sky||cap<mx(floor,z)+1.81f)return sky;
  // Overlap the adjacent columns touched by the player's shoulders.
  // The extra inset covers the smoothed, rounded edges of the mesh.
- const float radius=.35f;
+ // The shovel cuts 52 cm stairs. Use the same tolerance on a
+ // standing shoulder, the downward sweep and the first flight tick.
+ constexpr float radius=.35f,tread=.53f;
+ float support=floor;
  for(int j=int(__builtin_floor(y-radius));j<=int(__builtin_floor(y+radius));j++)
  for(int i=int(__builtin_floor(x-radius));i<=int(__builtin_floor(x+radius));i++){
   if(a==i&&b==j)continue;
   float u=mx(0,ab(float(x-i)-.5f)-.5f),v=mx(0,ab(float(y-j)-.5f)-.5f);
   if(u*u+v*v>radius*radius)continue;
   float roof=sky;
-  if(sample(i,j,mx(.44f,climb),roof)>=sky||roof<mx(floor,z)+1.81f)return sky;
+  float lip=sample(i,j,mx(tread,climb),roof);
+  if(lip>=sky)return sky;
+  // A drop remains supported by its rim until the full footprint
+  // clears it. Otherwise gravity can pull the shoulders into the
+  // cliff and make every subsequent escape step fail the same probe.
+  // Restrict rim support to excavations. Procedural cave mouths
+  // already blend their shoulder columns into a walkable grade.
+  if(lip>floor+tread&&cut(x,y)){
+   if(lip>z+.04f)return sky;
+   support=mx(support,lip);
+  }
   cap=mn(cap,roof);
  }
- return floor;
+ return cap>=mx(support,z)+1.81f?support:sky;
 }
 
-constexpr int radius=54;
+// Leave the contour stencil and its guard ring inside the 128² address map.
+constexpr int radius=60;
 struct Cell {U rev;int x,y,layer;Column c;};
 Cell window[128*128];
 int slice,ox,oy;
 Column& load(int i,int j){
  Cell &q=window[(i&127)+128*(j&127)];
- if(q.rev!=revision||q.x!=i||q.y!=j||q.layer!=slice){
-  q.x=i;q.y=j;q.layer=slice;q.rev=revision;
+ U rev=bedCache::at(i,j);
+ if(q.rev!=rev||q.x!=i||q.y!=j||q.layer!=slice){
+  q.x=i;q.y=j;q.layer=slice;q.rev=rev;
   q.c=section(i,j,slice);
  }
  return q.c;
 }
+#include "flowstone.h"
+// Open water uses a continuous bed, but a shaft has a vertical bank.
+// Interpolating depth across that bank and adding it to the unsmoothed
+// floor drops the eye through the mesh. Resolve the same absolute stage
+// as tide::draw, in the air interval occupied by the swimmer.
+float swimFloor,swimLine;
+API(swimFloor) float getSwimFloor(){return swimFloor;}
+API(swimLine) float getSwimLine(){return swimLine;}
+API(swimBounds) int swimBounds(double x,double y,float feet){
+ if(!active)return 0;
+ int a=__builtin_floor(x),b=__builtin_floor(y);
+ bool near=false;
+ for(int j=b-1;j<=b+1&&!near;j++)for(int i=a-1;i<=a+1;i++)if(find(i,j)){near=true;break;}
+ if(!near||modified(a,b))return 0;
+ if(feet==sky)feet=terrainZ(x,y);
+ // 34 cm of sidewall relaxation plus clearance for the near plane.
+ constexpr float radius=.47f;
+ cap=sky;swimFloor=-sky;swimLine=-sky;
+ if(runoff::pending)runoff::update();
+ for(int j=int(__builtin_floor(y-radius));j<=int(__builtin_floor(y+radius));j++)
+ for(int i=int(__builtin_floor(x-radius));i<=int(__builtin_floor(x+radius));i++){
+  const auto &c=probe(i,j,feet);
+  bool centre=i==a&&j==b;
+  int n=c.n-1;
+  // A water source above a tunnel must never pull the camera through its roof.
+  for(int t=0;t<c.n-1;t++)if(feet>=c.air[t].lo-1.04f&&feet<c.air[t].hi){n=t;break;}
+  auto r=c.air[n];
+  float floor=r.lo+r.grade*(sat(float(y-j))-.5f);
+  float line=-sky;
+  if(r.hi==sky){
+   int k=runoff::index(i,j);
+   if(k>=0){
+    const auto &node=runoff::cells[k];
+    auto f=runoff::sample(i,j);
+    if(!c.breach)floor-=node.depth;
+    if(f.depth>.001f)line=node.bed+f.depth;
+   }else if(!c.breach){
+    float depth=waterDepth(i,j);
+    if(depth>.001f){line=freeSurface(i,j);floor=line-depth;}
+   }
+  }
+  if(centre){
+   auto *v=runoff::passage::at(i,j,feet);
+   if(v&&(!v->external||v->extra>.005f)&&runoff::passage::top(*v)>v->n.bed+.005f)
+    line=runoff::passage::top(*v);
+   else if(!v&&r.hi<sky&&c.water>=-1&&c.line>floor&&c.line<r.hi)line=c.line;
+   swimLine=line;
+  }
+  swimFloor=mx(swimFloor,floor);cap=mn(cap,r.hi);
+ }
+ return 1;
+}
+
 // Sparse surface nets. Keep the save's air intervals, but contour all their
 // crossings together. A vertex belongs to the entire neighbourhood of an
 // edge, including the sky side of a hole and any passages below it.
-#include "flowstone.h"
 namespace stonework {
 constexpr int maxPoints=81920,maxFaces=90112;
 constexpr int infinity=10000000;
@@ -73,7 +144,9 @@ struct Node {
  float bed;
  bool pin,lava;
 };
-struct Face {int a,b,c,d;};
+// Welding uses integer heights. Preserve the physical interval separately:
+// several ledges can round to the same metre in a carved pillar.
+struct Face {int a,b,c,d;float bottom,top;};
 Tile tiles[128*128];
 Run runs[32768];
 Node nodes[maxPoints];
@@ -152,6 +225,9 @@ void gather(int x,int y,bool patch=false){
   }
   int hi=skyward?infinity:int(fl(a.hi+.5f));
   if(j+1<c.n)hi=mn(hi,fl(c.air[j+1].lo+.5f)-1);
+  // An air run thinner than a metre may itself have been moved down
+  // to keep its ceiling. Never weld the next exposed ledge through it.
+  if(t.first)hi=mn(hi,runs[t.first].lo-1);
   int lo=mn(hi-1,fl(a.lo+.5f));
   if(nr>=32766)return;
   if(!queued&&!t.first)queue[nq++]=index(x,y);
@@ -177,9 +253,9 @@ int add(int x,int y,int k,V centre,const Tile &t,bool pin=false){
  v.pin|=pin;v.lava|=t.lava;
  return a;
 }
-void face(int a,int b,int c,int d,bool flip){
+void face(int a,int b,int c,int d,bool flip,float bottom,float top){
  if(!a||!b||!c||!d||nf==maxFaces)return;
- faces[nf++]=flip?Face{a,d,c,b}:Face{a,b,c,d};
+ faces[nf++]=flip?Face{a,d,c,b,bottom,top}:Face{a,b,c,d,bottom,top};
 }
 bool rim(int i,int j){
  return !tile(i,j).patch||!tile(i-1,j).patch||!tile(i,j-1).patch||!tile(i-1,j-1).patch;
@@ -194,9 +270,9 @@ void cap(int x,int y,int k,float z,const Tile &t,bool roof,bool apron,float grad
   }
   return idx;
  };
- face(corner(x,y),corner(x+1,y),corner(x+1,y+1),corner(x,y+1),roof);
+ face(corner(x,y),corner(x+1,y),corner(x+1,y+1),corner(x,y+1),roof,z,z);
 }
-void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t){
+void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,float top){
  if(hi<=lo)return;
  int i=x+(dx>0),j=y+(dy>0),u=dy!=0,v=dx!=0;
  for(int z=lo;z<hi;){
@@ -204,7 +280,7 @@ void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t){
   int end=z+1;
   if(z<Z-40||z>Z+40)end=mn(hi,z+1+int(ab(z-Z)*.08f));
   V hit={i+.5f*u,j+.5f*v,(z+end)*.5f};
-  face(add(i,j,z,hit,t),add(i+u,j+v,z,hit,t),add(i+u,j+v,end,hit,t),add(i,j,end,hit,t),dx>0||dy<0);
+  face(add(i,j,z,hit,t),add(i+u,j+v,z,hit,t),add(i+u,j+v,end,hit,t),add(i,j,end,hit,t),dx>0||dy<0,bottom,top);
   z=end;
  }
 }
@@ -218,14 +294,15 @@ void connect(int x,int y){
    int dx=side==0?1:side==1?-1:0,dy=side==2?1:side==3?-1:0;
    auto &q=tile(x+dx,y+dy);
    if(open&&!q.patch)continue;
-   int z=r.lo;
+   int z=r.lo;float bottom=-sky;
    for(int b=q.first;b&&z<r.hi;b=runs[b].next){
     auto &p=runs[b];
-    if(p.hi<=z)continue;
-    strip(x,y,dx,dy,z,mn(p.lo,r.hi),t);
+    // This wall is the solid space between the neighbour's air runs.
+    strip(x,y,dx,dy,z,mn(p.lo,r.hi),t,bottom,p.floor);
+    bottom=p.roof;
     if(p.hi>z)z=p.hi;
    }
-   if(!open)strip(x,y,dx,dy,z,r.hi,t);
+   if(!open)strip(x,y,dx,dy,z,r.hi,t,bottom,sky);
   }
  }
 }
@@ -287,12 +364,30 @@ void shade(){
   V ray=geographic(delta-cameraTail);
   float d2=dot(ray,ray),depth=mx(0,v.skin-z);
   V col=mix(v.lava?rgb(0x473737):rgb(0x525e6a),v.lava?rgb(0xa76a4b):rgb(0xc0ada0),sat(.15f+.61f*strata+.23f*band+.19f*seam+.68f*fold));
+  // The exposed portion uses the same material as a terraformed slope.
+  // A steep cliff can have a thick roof right beside the open air. Let
+  // neighbouring breached columns admit light sideways through that lip.
+  float exposure=sm(17,0,depth);
+  if(countP&&!deep&&depth>.2f){
+   for(int r=1;r<=6;r++){
+    auto exposed=[&](int i,int j){
+     if(ab(i)>radius||ab(j)>radius)return false;
+     auto &t=tile(i,j);
+     return t.patch&&t.first&&runs[t.first].hi==infinity&&runs[t.first].floor<z+1;
+    };
+    if(exposed(v.x-r,v.y)||exposed(v.x+r,v.y)||exposed(v.x,v.y-r)||exposed(v.x,v.y+r)){
+     exposure=mx(exposure,sm(7,0,r));break;
+    }
+   }
+  }
+  float faceDepth=mx(depth,-sculpt::offset(x,y));
+  float grain=noise((x+.27f*z)*1.81f,(y-.47f*z)*1.81f);
+  col=mix(col,exposedEarth(grain,faceDepth),sm(.1f,.91f,exposure));
   if(depth>.16f){
    int id=geology::deposit(x,y,z,mx(0,depth-sculpt::offset(x,y)));
    col=geology::pigment(id,col,x,y,z);
   }
   V sunlit=V{.87f,.9f,.95f}*(.29f+.71f*sat(dot(n,sun)*.73f+.33f));
-  float exposure=sm(17,0,depth);
   float incidence=sat(.45f-dot(n,ray)*.6f/root(.1f+d2));
   float occlusion=sat(.4f+.6f*root(dot(v.normal,v.normal))/v.degree);
   V bounce=V{.72f,.82f,1.f}*(.18f+.08f*n.z)+V{1,.86f,.69f}*((.22f+.42f*incidence)/(1+d2*.013f));
@@ -306,7 +401,7 @@ void shade(){
    }
   }
   if(v.lava)lit=lit+V{28,7,1}*sat(n.z);
-  float edge=v.pin?1:sm(1.8f,.08f,depth)*sm(-.06f,.73f,n.z)*sm(1.4f,3.8f,v.supports);
+  float edge=v.pin?1:sm(2.35f,.05f,depth)*sm(-.45f,.66f,n.z)*sm(.2f,3.6f,v.supports);
   if(edge>0){
    V soil=colorAt(ox+p.x,oy+p.y,z,0).lit();
    float slope=sm(.015f,.45f,1-n.z);
@@ -314,9 +409,10 @@ void shade(){
   }
   // 216..240 is a rock material tag and a daylight value. Sun
   // shadows stay on exposed rock and never project trees through a roof.
-  U alpha=edge>0?240+U(12*edge+.5f):216+U(24*exposure+.5f);
+  float soilWeight=mx(edge,sm(.63f,1,exposure));
+  U alpha=soilWeight>0?240+U(12*soilWeight+.5f):216+U(24*exposure+.5f);
   // At a distance retain some wall relief in the reflected blue light.
-  float mist=(deep?sm(784,1764,d2):sm(1200,2850,d2))*(1-exposure);
+  float mist=(deep?sm(1369,2704,d2):sm(1849,3481,d2))*(1-exposure);
   V fog=rgb(0x0b0f19);
   if(!deep&&!v.lava){
    float cool=sm(4,19,depth)*(.46f+.54f*incidence);
@@ -332,7 +428,21 @@ void shade(){
    float l=dot(delta,delta);
    if(l>=121)continue;
    float facing=sat(.42f+.67f*dot(delta,n)/root(.12f+l));
-   ink=ink+V{239,123,42}*(facing*sq(1-l/121)/(1+l*.085f));
+   // Soot above a lit sconce, warm grazing light on nearby ledges.
+   float plume=sm(.04f,.7f,-delta.z)*sm(3.1f,.68f,-delta.z)*sm(1.1f,.16f,sq(delta.x)+sq(delta.y));
+   ink=ink*(1-.42f*plume)+V{239,123,42}*(facing*sq(1-l/121)/(1+l*.085f));
+  }
+  if(inspectEdits){
+   if(edge>0)ink=soilInk(ink,x,y);
+   // Inspect only man-made voids or deposits at this storey. A tunnel
+   // beneath a natural ridge should never paint its intact roof.
+   for(int j=-1;j<=0;j++)for(int i=-1;i<=0;i++){
+    auto d=find(ox+v.x+i,oy+v.y+j);
+    if(!d)continue;
+    auto touches=[&](Span &s){return z>=s.lo-.25f&&z<=s.hi+.25f;};
+    for(int k=0;k<d->n;k++)if(touches(d->gaps[k]))ink=mix(ink,rgb(0x389eff),.55f);
+    for(int k=0;k<d->deposits;k++)if(touches(d->soil[k]))ink=mix(ink,rgb(0xffbb36),.55f);
+   }
   }
   v.ink=(pack(ink)&0xffffff)|(alpha<<24);
   // The relaxation scratch vector is free after smoothing.
@@ -343,17 +453,24 @@ void shade(){
 // distance. Two adjoining faces always choose the same edge midpoint.
 struct Mid {V p;U ink;};
 U halfTint(U a,U b){return (a&b)+(((a^b)&0xfefefefe)>>1);}
-Mid half(const Node &a,const Node &b){
- V d=b.p-a.p,p=(a.p+b.p)*.5f;
+// Same tangent-plane subdivision for the renderer and tool ray.
+V roundedEdge(V pa,V pb,V u,V v,const Node &a,const Node &b,V shift){
+ V d=pb-pa,p=(pa+pb)*.5f;
  if(a.pin&&b.pin){
   float x=.5f*(a.x+b.x)+ox,y=.5f*(a.y+b.y)+oy;
-  p=toCam({x,y,groundAt(x,y)});
+  p.z=groundAt(x,y)-retained.eye.z;
  }else if(a.supports!=4||b.supports!=4){
-  V u=projectRay(a.normal),v=projectRay(b.normal);
+
   V bend=v*dot(v,d)-u*dot(u,d);
-  p=p+bend*(.122f*sm(216,40,dot(p,p))/mx(1,root(dot(bend,bend))*.61f));
+  p=p+bend*(.122f*sm(216,40,dot(p+shift,p+shift))/mx(1,root(dot(bend,bend))*.61f));
  }
- return {p,halfTint(a.ink,b.ink)};
+ return p;
+}
+#include "rock-pick.h"
+Mid half(const Node &a,const Node &b){
+ V shift=(retained.eye-eye)+(retained.tail-cameraTail);
+ V p=roundedEdge(a.adj,b.adj,a.normal,b.normal,a,b,shift);
+ return {projectRay(p+shift),halfTint(a.ink,b.ink)};
 }
 void draw(bool reuse=false){
  if(!reuse){
@@ -369,10 +486,11 @@ void draw(bool reuse=false){
   int k=queue[a];connect(ix(k),iy(k));
  }
  smooth();shade();
+ if(params[128]&&chartEast==1)indexFaces();
  // Reuse only a complete, aperture-aware neighbourhood. Moving through
  // the mouth rebuilds the apron immediately. Interior shading follows
  // the hand light in the live pass and diffuse bounce at metre intervals.
- float aperture=deep?42.f:52.f;
+ float aperture=deep?52.f:59.f;
  for(int j=0;j<countP;j++){
   int i=breaches[j];
   aperture=mn(aperture,root(sq(ix(i))+sq(iy(i)))-2);
@@ -409,10 +527,15 @@ void draw(bool reuse=false){
   for(int a=0;a<nq&&count<CAP-30000;a++){
    int k=queue[a],x=ox+ix(k),y=oy+iy(k);
    const auto &c=load(x,y);
-   if(c.water> -2&&ab(c.line-Z)<47&&(!cut(x,y)||!runoff::passage::at(x,y,c.line)))flowstone::liquid(x,y);
+   if(c.water> -2&&ab(c.line-Z)<57){
+    auto *a=runoff::passage::at(x,y,c.line);
+    // Once a chamber is wet the live mesh owns the exposed bank as
+    // well. A cached apron at the original level would float over cuts.
+    if(!cut(x,y)&&(!a||a->external)&&c.water>0)flowstone::liquid(x,y);
+   }
    U id=seed(x,y);
    if(c.water> -4&&c.water<.4f&&(id>>24)<59)flowstone::cobbles(x,y,c,id);
-   if((id&255)>13||sq(x-X)+sq(y-Y)>2401)continue;
+   if((id&255)>13||sq(x-X)+sq(y-Y)>3364)continue;
    auto s=hollows::site(x+.5f,y+.5f);
    if(!hollows::inside(s))continue;
    flowstone::deposits(x,y,c,id,hollows::floor(s.y,s,0));
@@ -447,10 +570,10 @@ void mesh(){
  bool &deep=stonework::deep;
  deep=Z<skin(X,Y)-2||cut(X,Y);
  if(deep&&(!in||Z<hollows::floor(p.y,p,1)-9)){
-  for(int j=oy-43;j<=oy+43;j++)for(int i=ox-43;i<=ox+43;i++){
+  for(int j=oy-53;j<=oy+53;j++)for(int i=ox-53;i<=ox+53;i++){
    Span a;
    bool possible=false;
-   for(int k=slice-1;k<=slice+1&&!possible;k++)if(ab(k*48-19-Z)<46)possible=pocket(i,j,k,sky,a);
+   for(int k=slice-1;k<=slice+1&&!possible;k++)if(ab(k*48-19-Z)<56)possible=pocket(i,j,k,sky,a);
    if(possible||find(i,j)||hollows::tube(i+.5f,j+.5f))cell(i,j);
   }
   stonework::draw();return;

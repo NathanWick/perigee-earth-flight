@@ -42,6 +42,7 @@ Shelf shelves[limit];int used,buckets[32768];
 struct Drawdown{int x,y,next;float level;};
 Drawdown tail[limit];int previous,links[32768];
 float recession,remaining;
+WaterBounds bounds;
 float outgoing(int x,int y){
  if(!previous)return dry;
  for(int i=links[seed(x,y)&32767]-1;i>=0;i=tail[i].next)
@@ -78,19 +79,22 @@ int lookupShelf(int x,int y){
 // Cache unmodified rock. Edited 8 m tiles are always handled on the
 // fine grid, never sampled across a narrow dam at this coarser spacing.
 struct Rock {int a,b;float h;bool known;};
-Rock cache[65536];
+// Adjacent contour samples must not evict each other on each stroke.
+// A wrapped chart window holds up to a 2 km square of unedited rock.
+Rock cache[512][512];
 float height(int x,int y){
- auto &r=cache[seed(x,y)&65535];
+ auto &r=cache[x&511][y&511];
  if(!r.known||r.a!=x||r.b!=y)r={x,y,baseTerrain(x*4+2,y*4+2),true};
  return r.h;
 }
 void clear(){
  if(used)memset(buckets,0,sizeof buckets);
  if(previous)memset(links,0,sizeof links);
- used=num=previous=0;recession=remaining=0;
+ bounds={};used=num=previous=0;recession=remaining=0;
 }
 void retain(int x,int y,float level){
  if(level<=height(x,y)-2)return;
+ bounds.include(x*4+2,y*4+2,4);
  int &slot=links[bucket(x,y)];
  for(int i=slot-1;i>=0;i=tail[i].next){
   if(tail[i].x!=x||tail[i].y!=y)continue;
@@ -112,8 +116,7 @@ void remember(){
  }
  remaining=recession=0;
  for(int i=0;i<previous;i++)remaining=mx(remaining,tail[i].level-height(tail[i].x,tail[i].y)+2);
- if(used)memset(buckets,0,sizeof buckets);
- used=num=0;
+
 }
 void add(int x,int y,float via,int owner){
  auto &p=pool[owner];
@@ -134,28 +137,59 @@ void add(int x,int y,float via,int owner){
 }
 // Continue connected contour bands past the metre grid. No coarse sample
 // can bridge from one side of a fine edit tile to the other.
+// The coarse flood depends only on the fine grid footprint, the
+// controlling sill of each pool and its boundary seeds. A stroke in the
+// middle of a wall often changes none of those. Compare exact inputs in
+// insertion order so tie breaks, multiple pools and limits stay identical.
+struct Seed {int index,owner;float via;};
+Seed seeds[limit];
+int seedCount,priorTiles;
 void rebuild(){
  remember();
+ int prior=num;
+ bool reuse=used&&tiles==priorTiles;
+ priorTiles=tiles;num=0;
  for(int t=0;t<tiles;t++){
   auto &g=meter[t];
   if(g.station<0||(g.station>>6)!=t||g.diverts)continue;
-  auto &p=pool[t];p={};p.datum=g.datum;p.sill=g.crest;p.station=g.station;
+  auto &p=pool[t];
+  if(num>=prior||active[num]!=t||p.sill!=g.crest)reuse=false;
+  p={};p.datum=g.datum;p.sill=g.crest;p.station=g.station;
   active[num++]=t;
  }
- if(!num)return;
- for(int i=0;i<tiles*64;i++){
+ int n=0;
+ if(num)for(int i=0;i<tiles*64;i++){
   auto &s=state[i];if(!s.pool)continue;
   int t=s.pool-1;
   auto &p=pool[t];
   p.admit(mx(cells[i].depth>.001f?cells[i].z:cells[i].bed,s.threshold),1);
   if(!edge(i)||s.threshold>=p.sill-.001f)continue;
-  for(int k=0;k<4;k++)if(neighbour(i,k)<0)
-   add((px(i)+dx[k])>>2,(py(i)+dy[k])>>2,s.threshold,t);
+  // At most 28 boundary cells per 8 by 8 tile.
+  static_assert(28*N<=limit);
+  auto &seed=seeds[n];
+  if(n>=seedCount||seed.index!=i||seed.owner!=t||seed.via!=s.threshold)reuse=false;
+  seed={i,t,s.threshold};++n;
  }
- while(queued){
-  auto &s=shelves[take()];
-  pool[s.owner].admit(s.threshold,16);
-  for(int k=0;k<4;k++)add(s.x+dx[k],s.y+dy[k],s.threshold,s.owner);
+ reuse=reuse&&n==seedCount&&num==prior;
+ seedCount=n;
+ if(reuse){
+  for(int j=0;j<used;j++)pool[shelves[j].owner].admit(shelves[j].threshold,16);
+ }else{
+  bounds={};
+  for(int i=0;i<previous;i++)bounds.include(tail[i].x*4+2,tail[i].y*4+2,4);
+  if(used)memset(buckets,0,sizeof buckets);
+  used=0;
+  for(int j=0;j<n;j++){
+   auto &seed=seeds[j];int i=seed.index;
+   for(int k=0;k<4;k++)if(neighbour(i,k)<0)
+    add((px(i)+dx[k])>>2,(py(i)+dy[k])>>2,seed.via,seed.owner);
+  }
+  while(queued){
+   auto &s=shelves[take()];
+   bounds.include(s.x*4+2,s.y*4+2,4);
+   pool[s.owner].admit(s.threshold,16);
+   for(int k=0;k<4;k++)add(s.x+dx[k],s.y+dy[k],s.threshold,s.owner);
+  }
  }
  for(int a=0;a<num;a++){
   int t=active[a];auto &p=pool[t];auto &g=meter[t];
@@ -167,7 +201,7 @@ void rebuild(){
   g.wait=meter[g.station>>6].wait;
   for(int i=t*64;i<t*64+64;i++){
    auto &s=state[i];
-   if(s.downstream)s.refill=g.wait+mx(0,s.arrival)/10;
+   if(s.downstream)s.refill=g.wait+refillDelay(mx(0,s.arrival)/10);
   }
  }
 }
@@ -187,7 +221,7 @@ void tick(float dt){
  }
 }
 float surface(float x,float y){
- if(!used&&!previous)return dry;
+ if((!used&&!previous)||!bounds.overlaps(x,y,0))return dry;
  int u=int(fl(x))>>2,v=int(fl(y))>>2;
  float old=outgoing(u,v);
  int j=lookupShelf(u,v);

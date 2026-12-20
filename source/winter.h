@@ -34,18 +34,31 @@ void ornaments(float x,float y,float z,float ht,U id,float d){
   face(c-r,c+v,tip,0xff94ffff);face(c-r,c-v,tip,0xff48dfff);
  }
 }
+// The save owns the full set. JS keeps only collected IDs in this
+// neighbourhood, enough for the 5 by 5 view and camera pullback.
+constexpr int eggCount=1+9*9,eggType=512;
+U localEggs[eggCount];
+U seedEgg(int i,int j){return seed(i,j)^0x65b216u;}
+API(eggBuffer) U* eggBuffer(){return localEggs;}
+API(eggPage) int eggPage(int u,int v){
+ localEggs[0]=bonds::key(91,eggType);
+ int k=1;
+ for(int j=v-4;j<=v+4;j++)for(int i=u-4;i<=u+4;i++)
+  localEggs[k++]=bonds::key(seedEgg(i,j),eggType);
+ return k;
+}
 void egg(float x,float y,U n){
  float d=root(sq(x-X)+sq(y-Y));
  if(d>54||modified(fl(x),fl(y))||shoreDistance(x,y)<0||land(x,y)<.5f)return;
- U id=bonds::key(n,27),i=id&8191;
- while(bonds::eggs[i]){if(bonds::eggs[i]==id)return;i=(i+1)&8191;}
+ U id=bonds::key(n,eggType);
+ for(U key:localEggs)if(key==id)return;
  V base={x,y,elevation(x,y)};
  if(!visible(base,.92f))return;
  float k=.38f*sm(54,28,d);
  LocalRig rig;
  space(base,0,k,d);
  contact(x,y,k*.85f,k*.65f,d,base.z,rgb(0x4f4f2f));
- bonds::Capture record(n,512,x,y,k,0);
+ bonds::Capture record(n,eggType,x,y,k,0);if(record.skip)return;
  constexpr U colors[]={0xfc4779,0x8451e7,0x07cca9,0x428fff,0xff8731};
  V tint=rgb(colors[n%5]);
  auto outline=[](float a,float t){
@@ -69,7 +82,7 @@ void hunt(){
  egg(2.65f,7.4f,91);
  int u=fl(X/36),v=fl(Y/36);
  for(int j=v-2;j<=v+2;j++)for(int i=u-2;i<=u+2;i++){
-  U id=seed(i,j)^0x65b216u;
+  U id=seedEgg(i,j);
   float x=(i+.1f+rand1(id)*.8f)*36,y=(j+.1f+rand1(id+1)*.8f)*36;
   if(ab(x)<46&&ab(y)<56)continue;
   egg(x,y,id);

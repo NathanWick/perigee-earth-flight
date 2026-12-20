@@ -7,10 +7,13 @@ const stub=()=>({children:[],dataset:{},classList:{add(){},remove(){}},append(b)
 const el={},$=id=>el[id]??=stub()
 $('toolTabs').children=[stub(),stub(),stub()]
 const data=new Map()
+const exp=read('public/expedition.js','utf8')
 const code=['physics','universe','alpine','forge','ship'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const lib=Function('wasm','$','document','window','canvas','localStorage','handlers',code.replace('let m,config,nHull','let m=wasm,config=new Float32Array(wasm.memory.buffer,wasm.config(),256),nHull')+
 `;let s=home(),panel='',paused=false,audio=false;forge.attach(wasm);function notify(text){s.notice=text}
-return {run,alpine,takeoff,s,home,forge,board,fly,local:alpine.local,displace,height:alpine.height,liftOff,flightDeck,setGeo,HOME_LAT,HOME_LON,START}`)(
+const pad={using:false},mobileDisplay=false;function displays(){}
+${exp.slice(exp.indexOf('function wings()'),exp.indexOf('function pointInView'))}
+return {leap,run,alpine,takeoff,s,home,forge,board,fly,local:alpine.local,displace,height:alpine.height,liftOff,flightDeck,setGeo,HOME_LAT,HOME_LON,START}`)(
  m,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}, {})
 const {s,home,board,fly,local,displace,height,liftOff,flightDeck:d,setGeo,HOME_LAT,HOME_LON,START,forge}=lib
 
@@ -29,6 +32,12 @@ function advance(sec,forward,lift=0){
 advance(1.6,1)
 assert(s.swim)
 advance(8,1,-1);assert(s.dive>4)
+const wet={...s}
+lib.leap();assert(s.swim&&!s.wings)
+lib.leap();assert(s.wings)
+advance(.1,0);assert(s.swim&&s.dive<wet.dive&&s.dive>wet.dive-1)
+advance(4,0);assert(s.wings&&!s.swim&&s.jump>0)
+Object.assign(s,{wings:false,gliding:false,landLatch:false},wet)
 const held=s.dive
 advance(1,0);assert(Math.abs(s.dive-held)<.1)
 advance(4,0,1);assert(s.dive<0)

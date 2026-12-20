@@ -34,8 +34,10 @@ bool running(int i){
  return ((b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<0)
      ||district::channel(x,y)<0;
 }
-struct Cut{int high=-1,low=-1;float datum=0,level=0,x=0,y=0;bool diversion=false;};
+struct Cut{int high=-1,low=-1;float datum=0,level=0,x=0,y=0;bool diversion=false,island=false;};
+int gap[N];
 Cut partition(int size){
+ for(int q=0;q<size;q++)gap[queue[q]]=-1;
  Cut cut;
  int wall=-1;
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
@@ -43,38 +45,88 @@ Cut partition(int size){
   s.side=Land;s.pool=0;s.feeder=s.arrival=-1;
   if(cells[i].depth<=.001f)continue;
   s.side=Channel;
-  if(!open(i)){wall=i;continue;}
-  if(cells[i].depth>.15f&&edge(i)){
+  if(!open(i)&&tile[i>>6].core&&running(i))wall=i;
+ }
+ if(wall<0)return {};
+ // Trace the ORIGINAL wetted component through the obstruction first.
+ // A nearby pond, another bend or an ocean edge in the expanded block
+ // used to replace the true head or tail of this particular channel.
+ int total=1;path[0]=wall;state[wall].side=Inlet;
+ for(int a=0;a<total;a++){
+  int i=path[a];
+  if(cells[i].depth>.012f&&open(i)&&edge(i)&&running(i)){
    if(cut.high<0||cells[i].z>cells[cut.high].z)cut.high=i;
    if(cut.low<0||cells[i].z<cells[cut.low].z)cut.low=i;
   }
+  for(int k=0;k<4;k++){
+   int b=neighbour(i,k);
+   if(b<0||state[b].side!=Channel)continue;
+   state[b].side=Inlet;path[total++]=b;
+  }
  }
- if(wall<0||cut.high<0||!running(cut.high)||!running(cut.low))return {};
+ for(int a=0;a<total;a++)state[path[a]].side=Channel;
+ if(cut.high<0)return {};
  if(cells[cut.high].z-cells[cut.low].z<.001f){
   // A metre-scale patch may fall entirely on one quantized contour.
   // Take the surveyed downstream direction, excluding lakes and sea.
   float u,v,lo=1e9f,hi=-1e9f;
   if(!reach::flatAxis(px(wall),py(wall),u,v))return {};
-  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
-   int i=queue[q]*64+j;
-   if(cells[i].depth<=.15f||!open(i)||!edge(i))continue;
+  for(int a=0;a<total;a++){
+   int i=path[a];
+   if(cells[i].depth<=.012f||!open(i)||!edge(i)||!running(i))continue;
    float along=(px(i)-px(wall))*u+(py(i)-py(wall))*v;
    if(along<lo){lo=along;cut.high=i;}
    if(along>hi){hi=along;cut.low=i;}
   }
   if(hi-lo<6)return {};
  }
- // Trace open water, including gaps left between brush strokes.
+ // Trace the wet edges of the very same triangles as bankMesh::draw
+ // and tide::shore. A SW-NE seam can carry water through two opposing
+ // shoulder cuts. The other diagonal crosses solid ground. Never turn a
+ // corner between two solid block columns into a hole in a built dam.
  auto fill=[](int start,Side to){
+  towardOutlet[start]=-1;
   int n=1;path[0]=start;state[start].side=to;
-  for(int a=0;a<n;a++)for(int k=0;k<4;k++){
-   int i=neighbour(path[a],k);
-   if(i<0||state[i].side!=Channel||!open(i))continue;
-   state[i].side=to;path[n++]=i;
+  for(int a=0;a<n;a++){
+   int from=path[a];
+   auto visit=[&](int i){
+    if(i<0||state[i].side!=Channel||!open(i))return;
+    state[i].side=to;towardOutlet[i]=from;path[n++]=i;
+   };
+   for(int k=0;k<4;k++)visit(neighbour(from,k));
+   for(int k=0;k<2;k++){
+    int u=neighbour(from,k),v=neighbour(from,k+2);
+    // Where either orthogonal step is wet the normal walk gets there.
+    if(u<0||v<0||open(u)||open(v))continue;
+    int d=neighbour(u,k+2);
+    if(d<0||state[d].side!=Channel||!open(d))continue;
+    if(lookup(px(u),py(u))||lookup(px(v),py(v)))continue;
+    visit(d);
+   }
   }
  };
  fill(cut.high,Inlet);
- if(state[cut.low].side==Inlet)return {};
+ if(state[cut.low].side==Inlet){
+  // A diagonal bank can appear closed from the air. Locate the nearest
+  // metre on a real bypass so the shovel can point to the missing fill.
+  int best=-1;float distance=1e9f;
+  for(int i=cut.low;i>=0;i=towardOutlet[i]){
+   float d=sq(px(i)-px(wall))+sq(py(i)-py(wall));
+   if(d<distance){distance=d;best=i;}
+  }
+  for(int q=0;q<size;q++)gap[queue[q]]=best;
+  // A breach between embankments restores the ordinary river stage.
+  // Only a detached obstruction has flow splitting around both flanks.
+  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+   int i=queue[q]*64+j;
+   if(state[i].side!=Channel||open(i))continue;
+   for(int k=0;k<4;k++){
+    int a=neighbour(i,k);
+    if(a<0||state[a].side==Land)return {};
+   }
+  }
+  Cut bypass;bypass.island=true;return bypass;
+ }
  fill(cut.low,Outlet);
  // Shortest wet-path distance from the obstruction, rather than distance
  // from the camera. Disconnected channels must keep their own supply.
@@ -111,7 +163,7 @@ Cut partition(int size){
 // Enlarge a closed reach along the natural waterway, with dry margins
 // for bypasses. Reserve half the tile budget for actual user edits.
 int halo;
-void extend(int &size){
+void extend(int &size,int rings=28){
  // A new halo can connect two groups that began this update apart.
  // Track membership in this search independently of the per-update flag.
  int steps[N],order[N],n=0;
@@ -123,7 +175,7 @@ void extend(int &size){
  for(int q=0;q<n;q++){
   int id=order[q];
   if(steps[id]<=2)tile[id].bank=true;
-  if(steps[id]>=28)continue;
+  if(steps[id]>=rings)continue;
   for(int k=0;k<4;k++){
    int x=tile[id].x+dx[k],y=tile[id].y+dy[k],a=get(x,y);
    if(a<0){
@@ -161,6 +213,11 @@ void resetGauge(int size){
   }
  for(int q=0;q<size;q++)meter[queue[q]]={work?-1:-2,0,0,false,false};
 }
+API(riverGap) int bypass(int x,int y,int axis){
+ update();int t=get(x>>3,y>>3);
+ if(t<0||gap[t]<0)return 0;
+ return axis==2?1:axis?py(gap[t]):px(gap[t]);
+}
 API(riverStatus) int status(int x,int y){
  update();
  int t=get(x>>3,y>>3);if(t<0)return 0;
@@ -181,8 +238,50 @@ API(riverLip) int lip(int x,int y,int axis){
  if(t<0||meter[t].station<0||meter[t].lip<0)return axis?y:x;
  return axis?py(meter[t].lip):px(meter[t].lip);
 }
+// A passable constriction accelerates the stream and raises its local
+// stage slightly. Estimate the fraction of the original cross section
+// displaced by fill, averaged along the obstruction. Never start a pool
+// or publish a downstream loss for this. The normal wetting pass below
+// will admit only bank cells reachable from that elevated waterline.
+void constriction(int size){
+ int origin=gap[queue[0]];
+ if(origin<0)return;
+ float u,v;
+ if(!reach::flatAxis(px(origin),py(origin),u,v))return;
+ int x=px(origin),y=py(origin);
+ auto along=[&](int i){return (px(i)-x)*u+(py(i)-y)*v;};
+ auto across=[&](int i){return (py(i)-y)*u-(px(i)-x)*v;};
+ float lo=1e9f,hi=-1e9f,left=lo,right=hi;
+ for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+  int i=queue[q]*64+j;
+  if(state[i].side!=Channel||open(i))continue;
+  float a=along(i),b=across(i);
+  lo=mn(lo,a);hi=mx(hi,a);left=mn(left,b);right=mx(right,b);
+ }
+ if(lo>hi)return;
+ float area=0,lost=0;
+ for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+  int i=queue[q]*64+j;auto &n=cells[i];
+  if(state[i].side!=Inlet&&(state[i].side!=Channel||open(i)))continue;
+  float a=along(i);if(a<lo-1||a>hi+1)continue;
+  area+=n.depth;
+  lost+=mn(n.depth,mx(0,n.bed-(n.z-n.depth)));
+ }
+ if(lost<.001f)return;
+ // Bounded velocity head. Keep the extra water local even on a flat
+ // survey reach, and blend back to the normal level before the grid ends.
+ float lift=mn(.32f,.5f*lost/area);
+ for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+  int i=queue[q]*64+j;
+  if(state[i].side!=Inlet)continue;
+  float a=along(i),b=across(i);
+  float d=mx(0,mx(lo-a,a-hi))+mx(0,mx(left-b,b-right));
+  float rise=lift*sm(38,5,d);
+  if(rise>.001f)cells[i].head=cells[i].z+rise;
+ }
+}
 void solve(int size,Cut cut){
- if(cut.high<0)return;
+ if(cut.high<0){if(cut.island)constriction(size);return;}
 
  // Minimax flood from the downstream reach. A ditch around either bank
  // is an outlet too. Preserve the original spill field for isolated pools.
@@ -254,7 +353,8 @@ void solve(int size,Cut cut){
   n.head=mix(n.z,through,reach);
   float lag=mx(0,s.distance-2)/10;
   if(!s.downstream)s.delay=lag;
-  if(overflow>0)s.refill=fillTime+(s.downstream?mn(lag,mx(0,s.refill-fillTime)):lag);
+  float refill=refillDelay(lag);
+  if(overflow>0)s.refill=fillTime+(s.downstream?mn(refill,mx(0,s.refill-fillTime)):refill);
   else s.refill=0;
   s.downstream=true;
  }

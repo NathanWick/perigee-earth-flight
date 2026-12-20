@@ -48,13 +48,34 @@ const skyTime=(()=>{
     at=ms;following=sample(at+60000)
    }
   }
+  // Keep the length before normalising the same observer-relative ray
+  // used by the sky. The ship can be thousands of kilometres above Earth.
+  const ranges=[]
+  function direction(id,v){
+   const au=length3(v)
+   ranges[id]=au*149597870700
+   return mul(v,1/Math.max(1e-15,au))
+  }
+  if(q.body===1){
+   // A tidally locked lunar frame. Zero longitude faces Earth. Use the
+   // same geocentric vectors for illumination on both legs of the trip.
+   const t=(tick-at)/60000
+   const system=previous.map((v,id)=>id?v.map((a,i)=>mix(a,following[id][i],t)):[0,0,0])
+   const near=unit(mul(system[1],-1)),east=unit(cross([0,-.3978,.9175],near))
+   const axes=[near,east,cross(near,east)],toSky=v=>fromBasis(axes,v)
+   const eye=add(system[1],toSky(q.pos),1/149597870700)
+   const targets=system.map((v,id)=>id===1?null:direction(id,add(v,eye,-1)))
+   const sun=toBasis(axes,targets[9])
+   const hour=12+(q.lon-Math.atan2(sun[1],sun[0]))*12/Math.PI
+   return {sun,days:(tick-Date.UTC(2000,0,1,12))/86400000,targets,ranges,toSky,hour:(hour%24+24)%24}
+  }
   const observer=new Astronomy.Observer(q.lat/RAD,q.lon/RAD,Math.max(0,q.h)+(q.walk?1.72:0))
   const eye=xyz(Astronomy.ObserverVector(clock.t,observer,false))
   const fraction=(tick-at)/60000
-  const targets=previous.map((v,id)=>id?unit(v.map((a,i)=>mix(a,following[id][i],fraction)-eye[i])):null)
+  const targets=previous.map((v,id)=>id?direction(id,v.map((a,i)=>mix(a,following[id][i],fraction)-eye[i])):null)
   const sun=toBasis(clock.axes,targets[9])
   const hour=12+(q.lon-Math.atan2(sun[1],sun[0]))*12/Math.PI
-  return {sun,days:(tick-Date.UTC(2000,0,1,12))/86400000,targets,toSky:v=>fromBasis(clock.axes,v),hour:(hour%24+24)%24}
+  return {sun,days:(tick-Date.UTC(2000,0,1,12))/86400000,targets,ranges,toSky:v=>fromBasis(clock.axes,v),hour:(hour%24+24)%24}
  }
  function rest(q,desired){
   const hour=daylight(q).hour

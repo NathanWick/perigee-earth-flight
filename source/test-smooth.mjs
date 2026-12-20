@@ -67,6 +67,9 @@ function frame(gpu=2){
  const p=game.view(s),[x,y]=at(p),[u,v]=at(s.ship)
  c.set([x,y,p.h,p.time,0,0,p.fov,...p.basis.flat(),1,u-x,v-y,s.ship.yaw])
  c[21]=m.terrainLevel(x,y)
+ // Supply the stable parked position used by the live camera. Subtracting
+ // two independently rounded offsets moves a stationary ship on each step.
+ c.set([u,v,1],112)
  m.render(1280,720,gpu,hull.length/16)
  assert(m.triangles()*3<999999)
  if(gpu!==2)return
@@ -124,6 +127,9 @@ function cpu(w=320,h=216){
  const p=game.view(s),[x,y]=at(p),[u,v]=at(s.ship)
  c.set([x,y,p.h,p.time,0,0,p.fov,...p.basis.flat(),1,u-x,v-y,s.ship.yaw])
  c[21]=m.terrainLevel(x,y)
+ // Supply the stable parked position used by the live camera. Subtracting
+ // two independently rounded offsets moves a stationary ship on each step.
+ c.set([u,v,1],112)
  m.render(w,h,0,hull.length/16)
  const pixels=new Uint32Array(m.memory.buffer,m.framebuffer(),w*h)
  assert(pixels.every(p=>p>>>24===255))

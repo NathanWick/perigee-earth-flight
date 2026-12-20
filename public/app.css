@@ -45,7 +45,6 @@ h1{font-size:30px;font-weight:400;letter-spacing:-.04em;margin:10px 0 20px}
 section>div{display:flex;align-items:center;justify-content:space-between;font-size:15px;padding:8px 0;border-top:1px solid #ffffff18}
 p{font-size:14px;line-height:1.55;color:#b4c3d5;margin:18px 0 24px}
 .actions{display:flex;gap:12px}.actions button{flex:1;padding:13px 0;font-size:15px}
-#resume{background:#a8eeff;color:#0b1c2c}#resume:hover{background:white}
 #touch{display:none}
 .hide #hud,.hide #shade{opacity:0}.hide #hud button{pointer-events:none}
 @media(max-width:1020px){.hints{gap:12px;font-size:12px}.hints kbd{min-width:21px;padding:0 4px;height:22px}.brand{font-size:16px;gap:8px}nav{gap:6px}nav button{width:36px;height:36px}.brand svg{width:32px}}

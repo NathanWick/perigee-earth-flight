@@ -17,13 +17,17 @@ void perchAt(float x,float y,U id,float cx,float cy,int type){
 // scoring the view direction but ignoring the pitch of the camera.
 // Filter a landing candidate against actual trunk footprints, including
 // the two seasonal trees. No terrain edits or effects during probes.
+bool hullOverlap(float dx,float dy,float sy,float cy,float pad){
+ float r=dx*cy-dy*sy,t=dx*sy+dy*cy;
+ return sq(r/(2.6f+pad))+sq((t-.25f)/(6.f+pad))<1||
+        sq(r/(8.1f+pad))+sq((t+2.12f)/(2.81f+pad))<1;
+}
 API(treeSpan) int treeSpan(float x,float y,float yaw){
  float sy=sin1(yaw),cy=cos1(yaw);
  auto obstruct=[&](Fir p){
   float dx=p.x-x,dy=p.y-y;
-  if(dx*dx+dy*dy>84||gone(p.x,p.y)||modified(fl(p.x),fl(p.y)))return false;
-  float r=dx*cy-dy*sy,t=dx*sy+dy*cy;
-  if(sq(r/2.6f)+sq((t-.25f)/6.f)>=1&&sq(r/8.1f)+sq((t+2.12f)/2.81f)>=1)return false;
+  if(dx*dx+dy*dy>84||gone(p.x,p.y)||woodland::blocked(p))return false;
+  if(!hullOverlap(dx,dy,sy,cy,.6f))return false;
   contactCell[0]=fl(p.x);contactCell[1]=fl(p.y);contactCell[3]=-3;
   return true;
  };
@@ -41,7 +45,7 @@ API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
  float best=1e6f;
  auto check=[&](Fir p,U id){
   float u=p.x-x,v=p.y-y,d2=u*u+v*v;
-  if(d2>5.f*5.f||gone(p.x,p.y)||modified(fl(p.x),fl(p.y)))return;
+  if(d2>5.f*5.f||gone(p.x,p.y)||woodland::blocked(p))return;
   float z=terrainZ(p.x,p.y);
   if(ab(feet-z)>2.4f)return;
   auto biome=habitat(p.x,p.y);
@@ -80,6 +84,17 @@ void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings
  float along=dot(camera-a,u),end=dot(camera-b,u);
  bool capA=shadowPass?dot(sun,u)<0:along<=guard;
  bool capB=shadowPass?dot(sun,u)>=0:end>=-guard;
+ // All concentric end-grain facets share one flat normal per end.
+ // Shade each band once and project each rim point once per sector.
+ constexpr float ring[]={1,.90f,.68f,.57f,.31f,0};
+ constexpr U grain[]={0x854725,0xefbc76,0xb56a38,0xf6c77f,0xd78c49};
+ U caps[2][5];
+ bool disk=rings&&!bend&&!shadowPass;
+ if(disk)for(int j=0;j<2;j++){
+  if(j?!capB:!capA)continue;
+  float k=sat(.2f+(j?1:-1)*(.78f*dot(u,sun)+.18f*u.z));
+  for(int k0=0;k0<5;k0++)caps[j][k0]=tint(rgb(grain[k0]),k);
+ }
  V last=side*r;
  for(int i=1;i<=sides;i++){
   float theta=TAU*(i%sides)/sides;
@@ -96,8 +111,20 @@ void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings
    if(j?!capB:!capA)continue;
    V end=j?b:a,outer=j?last:next,inner=j?next:last;
    if(shadowPass||!rings){surface(end,end+outer,end+inner,rgb(0xdb9a58));continue;}
-   constexpr float ring[]={1,.90f,.68f,.57f,.31f,0};
-   constexpr U grain[]={0x854725,0xefbc76,0xb56a38,0xf6c77f,0xd78c49};
+   if(disk){
+    V l=modelCam(end+outer),q=modelCam(end+inner);
+    for(int k=0;k<5;k++){
+     U ink=caps[j][k];
+     V m=modelCam(end+outer*ring[k+1]);
+     tri(l,q,m,ink,ink,ink);
+     if(k<4){
+      V n=modelCam(end+inner*ring[k+1]);
+      tri(m,q,n,ink,ink,ink);
+      l=m;q=n;
+     }
+    }
+    continue;
+   }
    for(int k=0;k<5;k++){
     V l=end+outer*ring[k],q=end+inner*ring[k],m=end+outer*ring[k+1];
     surface(l,q,m,rgb(grain[k]));
@@ -264,6 +291,8 @@ int bucket(int x,int y){return (x&127)+128*(y&127);}
 // physics, grass clearance, shadows, saves and legacy clients.
 API(stemFractions) float* stemFractions(){return fractions[0];}
 API(stemData) float* stemData(){return stems[0];}
+int selectedPart=-1;
+API(targetWood) void targetWood(int part){selectedPart=part;}
 API(stemSize) void stemSize(int n,int changed){
  int next=mn(maxStems,mx(0,n));
  if(!changed&&next==stemCount)return;
@@ -271,14 +300,22 @@ API(stemSize) void stemSize(int n,int changed){
  // Motion is local to the timber and its shadow. Terrain, underground
  // columns and distant forests keep their own independent revision.
  ++woodStamp;stored=false;
+ // Invalidate cached trees and their shadows only for settled geometry.
+ static U previous;
+ U stamp=0;
  memset(occupied,0,sizeof occupied);
  for(int j=0;j<next;j++){
   auto p=stems[j];if(p[8]!=4)continue;
-  float w=p[6]+.55f;
+  if(p[15]>=0){
+   for(int k=0;k<=6;k++)stamp=hash(stamp^__builtin_bit_cast(U,p[k]));
+   stamp=hash(stamp^__builtin_bit_cast(U,p[12]));
+  }
+  float w=p[6]+ab(p[12])+6.f;
   int l=fl((mn(p[0],p[3])-w)*.125f),r=fl((mx(p[0],p[3])+w)*.125f);
   int b=fl((mn(p[1],p[4])-w)*.125f),t=fl((mx(p[1],p[4])+w)*.125f);
   for(int y=b;y<=t&&y-b<128;y++)for(int x=l;x<=r&&x-l<128;x++)occupied[bucket(x,y)]=1;
  }
+ if(previous!=stamp){previous=stamp;++treeStamp;}
 }
 // A hewn plank with sapwood edges, growth lines and two rope lashings.
 void deckPlank(V a,V b,bool preview,bool linked){
@@ -393,6 +430,10 @@ void drawStems(){
   float len=root(dot(b-a,b-a));
   if(stage>=5&&shadowPass)continue;
   if(d>210||len<.005f||(!shadowPass&&!visible(centre,len*.72f+2)))continue;
+  struct Selected {
+   int start;
+   ~Selected(){if(start>=0)bonds::tint(start);}
+  } selected{j==selectedPart&&!shadowPass?count:-1};
   // The HUD projects the translucent skin and the exact outline. Keep
   // solid end trim in the depth buffer, without a solid core hiding the joint.
   if((stage==5&&!p[13])||stage==7){
@@ -456,7 +497,7 @@ void drawStems(){
    }else{
     // Keep a circular section even when the ends are only a few
     // pixels wide. Only sub-pixel annual rings can merge at distance.
-    float pixels=r*fov/mx(.2f,d-len);
+    float pixels=r*fov*detailScale/mx(.2f,d-len);
     timber(a,b,r,U(p[7]),stage==4?p[13]:0,pixels>4?16:12,pixels>3);
    }
    if(stage!=5){
@@ -481,15 +522,34 @@ void action(){
  }
  memcpy(params+183,copy,9*sizeof(float));params[169]=copy[9];
 }
+// Split wood in a riveted bronze basket. Build around the shaft axis,
+// including horizontal wall mounts and torches in the player's hand.
+void cresset(V grip,V head,float r,bool close){
+ V shaft=head-grip,dir=norm(shaft);
+ V u=norm(cross(dir,ab(dir.z)>.9f?V{0,1,0}:V{0,0,1})),v=cross(dir,u);
+ rod(grip-shaft*.33f,head,r*.43f,r*.53f,rgb(0x924a26),9,true);
+ rod(grip+shaft*.63f,head,r*.64f,r*1.06f,rgb(0x472b23),9,true);
+ for(int i=0;i<3;i++){
+  float t=.65f+.138f*i;
+  rod(grip+shaft*t,grip+shaft*(t+.045f),r*(.74f+i*.17f),r*(.79f+i*.17f),rgb(i==1?0x9a552b:0xe4a051),10,true);
+ }
+ if(close)for(int i=0;i<7;i++){
+  float a=i*TAU/7;
+  V spoke=(u*cos1(a)+v*sin1(a))*r;
+  rod(grip+shaft*.69f+spoke*.73f,head+spoke*1.05f+dir*r*.31f,r*.114f,r*.09f,rgb(0x7b442b),5,true);
+  rod(head+spoke*.56f-dir*r*.29f,head+spoke*.71f+dir*r*(.29f+.29f*rand1(i+10)),r*.31f,r*.22f,rgb(i&1?0xf58c36:0x772d19),5,true);
+ }
+}
 void flame(V p,float size,float seedValue){
+ seedValue-=fl(seedValue/TAU)*TAU;
  int start=count;
  // Small tongues of flame and drifting embers remain lit after dusk.
  for(int i=0;i<11;i++){
   float a=i*2.4f+seedValue,s=.3f*root(i/11.f);
   V b=p+V{s*sin1(a),s*cos1(a),0}*size;
   float flick=sin1(T*8.4f+2*a)*.10f+sin1(T*15+a)*.055f;
-  V tip=p+V{.06f*sin1(T*4+i)+s*sin1(a),.085f*cos1(T*5+i),.98f-1.55f*s+flick}*size;
-  V m=mix(b,tip,.62f)+V{.07f*sin1(T*8+a),.03f,0}*size;
+  V tip=p+V{.09f*sin1(T*4+i)+.75f*s*sin1(a),.08f*cos1(T*5+i)+.75f*s*cos1(a),1.08f-1.67f*s+flick}*size;
+  V m=mix(b,tip,.52f)+V{.061f*sin1(T*8+a),.065f*cos1(T*6+a),0}*size;
   rod(b,m,.175f*size,.091f*size,rgb(i%2?0xffb321:0xff6520)*1.75f,5);
   rod(m,tip,.093f*size,.002f,rgb(0xff4714)*1.62f,5);
   rod(b,mix(b,m,.68f),.182f*size,.078f*size,rgb(0xffdf63)*1.6f,5);
@@ -544,22 +604,27 @@ void fires(){
   auto p=fixtures+1+6*j;
   V base={p[0],p[1],p[2]},arm={p[3],p[4],p[5]};
   if(!visible(base,1.6f))continue;
-  space(base,0,1,root(dot(base-eye,base-eye)));
-  rod(base-arm*.075f,base+arm*.92f,.042f,.049f,rgb(0x985733),7);
+  LocalRig rig;
+  float d=root(dot(base-eye,base-eye));
+  space(base,0,1,d);
+  base=pos(0,0,0);
+  cresset(base+arm*.14f,base+arm,.083f,d<16);
   rod(base-arm*.038f,base+arm*.13f,.086f,.069f,rgb(0x544439),8);
-  rod(base+arm*.73f,base+arm,.072f,.08f,rgb(0x482c20),7);
-  rod(base+arm*.80f,base+arm*.85f,.075f,.076f,rgb(0xdb9348),7);
-  flame(base+arm,.43f,base.x+base.y*.23f);
+  flame(base+arm,.43f,p[0]+p[1]*.23f);
  }
  for(int j=0;j<int(params[192])&&j<4;j++){
   auto v=params+193+4*j;
   if(v[3]<0)continue; // Steady exhibit lamp shares the light list only.
+  LocalRig rig;
   V c={v[0],v[1],v[2]};
   float d=root(dot(c-eye,c-eye));if(!visible(c,2))continue;
   space(c,0,1,d);
+  if(v[3]>3.f){
+   flame(pos(0,0,0),v[3]-3.f,c.x+c.y);
+   continue;
+  }
   if(v[3]>1.9f){
-   rod(pos(0,0,-.25f),pos(0,0,.94f),.04f,.059f,rgb(0x99512d),7);
-   rod(pos(0,0,.74f),pos(0,0,.98f),.081f,.087f,rgb(0x492328),7);
+   cresset(pos(0,0,0),pos(0,0,.99f),.086f,d<16);
    flame(pos(0,0,.99f),.48f,c.x);continue;
   }
   for(int i=0;i<12;i++){
@@ -641,15 +706,54 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 // Body flags, camera offset, third person, stride, speed, jump, tools,
 // then the flight blend and the two travel angles in radians.
 // Wing transfer adds airborne tuck, arm sweep and landing compression.
-float pilot[16];
+float pilot[40]; // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
+// +20 seated ankle drop, +21 helmet glance, +22 use gesture
+// +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
+// in horizontal right, forward and vertical metres relative to the eye.
 API(playerPose) float* playerPose(){return pilot;}
-void legs(V o){
+// +33 contact compression, approach, vertical speed, swimming, stroke
+// phase, climb, personal flight. The same shoulder drives the arm and tool.
+struct Motion {
+ float load=pilot[33],brace=pilot[34],rise=pilot[35],stroke=pilot[37];
+ float walk=sm(.17f,4,pilot[6])*pilot[23],run=sm(4,10,pilot[6])*walk;
+ float pace=sin1(pilot[5])*walk;
+ float wind=0,drive=0,follow=0,twist=0;
+ V chest={},pelvis={};
+ bool swimming=pilot[36],climbing=pilot[38],freeHands=false;
+ Motion(){
+  if(!pilot[4]||pilot[17]||pilot[19]||pilot[22]||pilot[16])return;
+  bool axe=params[182],tool=axe||params[248]==2||params[248]==7||params[248]==8||params[248]==9;
+  float hit=axe?.218f/.502f:.164f/.49f,t=axe?params[181]:params[249];
+  if(tool&&t>0&&t<1){
+   float start=hit*.49f;
+   wind=sm(0,start,t)*sm(hit,start,t);
+   drive=sm(start,hit,t)*sm(.91f,hit,t);
+   follow=sm(hit,hit+.16f,t)*sm(1,hit+.16f,t);
+  }
+  freeHands=(climbing||swimming||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
+  float plant=load*load,weight=pilot[23]*(1-load),sway=cos1(pilot[5])*walk;
+  float bounce=.012f*sin1(T*2.45f)*(1-walk)+(.03f+.02f*run)*pace*pace;
+  twist=.15f*pace*weight-.65f*wind+.49f*drive+.18f*follow-.31f*plant;
+  chest={.026f*sway+.067f*wind-.058f*drive+.09f*plant,
+   .09f*run-.064f*wind+.14f*drive+.055f*follow+.246f*plant+.063f*brace,
+   bounce*weight+.037f*wind-.08f*drive-.036f*follow-.54f*load-.08f*brace};
+  pelvis={chest.x*.58f,-.136f*load-.04f*brace,chest.z*.63f};
+ }
+ V offset(V r,V f,V v){return r*v.x+f*v.y+V{0,0,v.z};}
+ V across(V r,V f){return r*cos1(twist)+f*sin1(twist);}
+};
+V weightShift(V r,V f){
+ return r*pilot[24]+f*pilot[25]+V{0,0,pilot[26]};
+}
+void legs(V o,Motion &m){
  V r=norm(V{right.x,right.y,0}),f={-r.y,r.x,0},u={0,0,1};
+ V origin=o;
+ if(pilot[23])o=o+weightShift(r,f);
  V suit=rgb(0x274255),panel=rgb(0x85aab2),dark=rgb(0x112435),gold=rgb(0xec803c);
  // Rotate the whole suit from upright into the direction of travel.
  // The camera and collisions stay independent of the visual pose.
  float fly=pilot[10],stride=sm(.17f,4,pilot[6])*(1-pilot[7]);
- if(fly>0||pilot[11]){
+ if(fly>0||pilot[11]||pilot[12]){
   float turn=pilot[11],lean=pilot[12];
   V travel=f*cos1(turn)+r*sin1(turn);
   r=r*cos1(turn)-f*sin1(turn);
@@ -658,9 +762,30 @@ void legs(V o){
   o=o+u*(.77f*fly)-V{0,0,.755f*fly};
  }
  axisX=f;axisY=r;axisZ=u;
- float tuck=pilot[13],sweep=pilot[14],bend=pilot[15];
+ float tuck=pilot[13],sweep=pilot[14],bend=pilot[15],seat=pilot[17];
  o=o-u*(.225f*bend)+f*(.09f*bend);
- V hip=o-u*.82f-f*(pilot[4]?.08f:.332f);
+ float saddle=pilot[19];
+ V hip=o-u*.82f-f*(saddle?.074f:pilot[4]?.08f:.332f);
+ if(pilot[23])hip=hip-(r*pilot[24]+f*pilot[25])*.57f;
+ V shoulderAxis=m.across(r,f);
+ if(pilot[4]){
+  hip=hip+m.offset(r,f,m.pelvis);
+  o=o+m.offset(r,f,m.chest);
+  if(m.swimming){
+   hip=hip-f*(.61f*sm(.2f,3,pilot[6]))+u*(.36f*sm(.2f,3,pilot[6]));
+   o=o+u*(.034f*sin1(m.stroke));
+  }
+ }
+ if(saddle){
+  // Padded seat and the front handhold. Follow the same axis as the
+  // animal, even when the player looks down at their boots.
+  V pad=hip-u*.131f;
+  oval(pad,{.272f,saddle+.04f,.095f},dark,10);
+  oval(pad+u*.04f,{.248f,saddle+.04f,.076f},rgb(0x985838),10);
+  V grip=hip+f*.326f+u*.188f;
+  rod(pad+f*.18f,grip,.05f,.033f,gold,8);
+  rod(grip-r*.227f,grip+r*.227f,.035f,.035f,panel,8);
+ }
  for(int k=-1;k<=1;k+=2){
   V a=hip+r*(k*.125f);
   float phase=sin1(pilot[5])*stride*k,upstep=mx(0,k*cos1(pilot[5]))*stride;
@@ -670,15 +795,63 @@ void legs(V o){
    b=b+f*(.17f*bend+.12f*tuck)+u*(.11f*bend+tuck*(.08f+.065f*k));
    c=c+u*(.225f*bend+.12f*tuck)+f*(tuck*(.172f*k-.09f)-.09f*bend);
   }
+  if(pilot[18]){
+   // Lead with the inside knee, letting the trailing boot clear the rail.
+   float lift=ab(pilot[18]);
+   bool lead=pilot[18]*k<0;
+   b=b+u*((lead?.193f:.065f)*lift)+f*(.08f*lift);
+   c=c+u*((lead?.254f:.094f)*lift)-r*(.134f*pilot[18]);
+  }
+  if(seat>0){
+   if(pilot[20]>0){
+    // Rest the heels below the knees while the hips lower.
+    b=mix(b,a+f*.392f-u*.038f,seat);
+    c=mix(c,a+f*.422f-u*pilot[20],seat);
+   }else{
+    // The cockpit has a raised footwell below the instrument panel.
+    b=mix(b,a+f*.365f+u*.071f,seat);
+    c=mix(c,a+f*.451f-u*.344f,seat);
+   }
+  }
   // From eye height, give the pilot a slight forward lean. Keep the
   // soles beneath the eyes so the belt, knees and toes are all visible.
-  if(!pilot[4]){
+  if(saddle){
+   b=a+f*.246f-u*.127f+r*(k*(saddle-.055f));
+   c=b-f*.06f-u*.347f+r*(k*.046f);
+   V foot=c-u*.095f;
+   rod(foot-f*.06f,foot+f*.14f,.027f,.027f,gold,7);
+   rod(hip+r*(k*saddle),foot,.023f,.023f,dark,6);
+  }else if(!pilot[4]){
    b=b+f*.042f+r*(.026f*k);
    c=c+f*.235f+r*(.044f*k);
   }
   if(fly>0){
    b=mix(b,a-u*.39f+f*(.024f-.014f*k),fly);
    c=mix(c,a-u*(.797f+.035f*k)-f*(.052f-.045f*k)-r*(.027f*k),fly);
+  }
+  if(pilot[23]){
+   // Bend toward the front of the suit in the plane of this step.
+   // Keep the planted boot fixed while the shoulders shift over it.
+   const float *target=pilot+(k<0?27:30);
+   c=origin+r*target[0]+f*target[1]+u*target[2];
+   if(pilot[4])c=c+(r*(k*.098f)-f*(k*.244f))*m.load;
+   V leg=c-a,axis=norm(leg),pole=f+r*(.49f*k*m.load),forward=norm(pole-axis*dot(pole,axis));
+   b=mix(a,c,.5f)+forward*root(mx(.0016f,sq(.424f)-.25f*dot(leg,leg)));
+  }else if(pilot[4]&&(m.swimming||m.climbing)){
+   float stroke=k*sin1(m.stroke);
+   if(m.swimming){
+    float kick=sm(.2f,3,pilot[6]);
+    b=a-u*(.32f-.22f*kick)+f*(.12f-.44f*kick)+r*(.06f*k)+u*(.109f*stroke);
+    c=b-u*(.33f-.18f*kick)-f*(.14f+.2f*kick)+u*(.14f*k*sin1(m.stroke-.76f));
+   }else{
+    b=a-u*(.24f+.13f*stroke)+f*.21f+r*(k*.145f);
+    c=a-u*(.58f+.19f*stroke)+f*.23f+r*(k*.1f);
+   }
+  }else if(pilot[4]&&pilot[7]&&!tuck&&!seat){
+   float lead=.5f+.5f*k,ascent=mx(0,m.rise);
+   V delta=f*((.085f+.19f*ascent)*k-.08f)+u*(.11f*lead*ascent);
+   b=b+(delta*.64f+f*(.1f*lead))*(1-fly);
+   c=c+(delta-u*(.09f*m.brace))*(1-fly);
   }
   oval(a,{.128f,.127f,.125f},suit,9);
   oval(b,{.11f,.105f,.11f},dark,8);
@@ -689,7 +862,26 @@ void legs(V o){
   oval(c,{.102f,.094f,.103f},dark,8);
   rod(c-toe*.063f,c+toe*.19f,.103f,.087f,dark,8);
   oval(c+toe*.158f,{.064f,.088f,.08f},suit,9);
-  if(fly>0){
+  if(m.freeHands){
+   V shoulder=o+shoulderAxis*(k*.286f)-u*.294f;
+   V hand,elbow;
+   if(m.swimming||m.climbing){
+    float a=k*sin1(m.stroke),drive=k*cos1(m.stroke);
+    if(m.swimming){
+     hand=shoulder+f*(.12f+.45f*a)+r*(k*(.29f-.22f*drive))+u*(.24f*drive-.11f);
+    }else hand=shoulder+f*(.32f-.105f*drive)+u*(.13f+.39f*a);
+   }else{
+    // One glove braces against the ground, the other counterbalances.
+    V low=shoulder+r*(.12f*k)+f*.11f-u*.54f;
+    hand=mix(low,k>0?origin+f*.46f+r*.39f-u*1.63f:shoulder-f*.44f-r*.32f-u*.23f,
+             sm(.46f,.98f,m.load));
+   }
+   elbow=mix(shoulder,hand,.5f)+r*(.108f*k)-f*.088f-u*.09f;
+   rod(shoulder,elbow,.109f,.088f,suit,8);
+   oval(elbow,{.092f,.092f,.093f},dark,8);
+   rod(elbow,hand,.09f,.064f,panel,8);
+   oval(hand,{.086f,.082f,.09f},dark,8);
+  }else if(fly>0){
    V shoulder=o+r*(k*.282f)-u*.308f;
    float stretch=2.6f-2.94f*fly;
    V reach=norm(u*cos1(stretch)+f*sin1(stretch)+r*(k*.19f));
@@ -702,10 +894,33 @@ void legs(V o){
    rod(mix(elbow,fist,.61f),mix(elbow,fist,.78f),.086f,.083f,gold,9);
    oval(fist,{.088f,.083f,.109f},dark,9);
    oval(fist+u*.041f,{.084f,.089f,.06f},suit,8);
-  }else if(pilot[4]&&(k==-1?params[180]==0:!params[248]&&!params[182])){
-   V a=o+r*(k*.296f)-u*.294f,b=a-u*.31f-f*(.05f+.12f*phase);
+  }else if(saddle){
+   V shoulder=o+r*(k*.276f)-u*.302f;
+   V elbow=shoulder-u*.283f+f*.055f+r*(k*.018f);
+   V grip=hip+f*.326f+u*.188f+r*(k*.168f);
+   rod(shoulder,elbow,.108f,.092f,suit,8);
+   oval(elbow,{.093f,.092f,.093f},dark,8);
+   rod(elbow,grip,.088f,.067f,panel,8);
+   oval(grip,{.082f,.076f,.077f},dark,9);
+  }else if(pilot[4]&&!(k==1&&pilot[22])&&(k==-1?params[180]==0:!params[248]&&!params[182])){
+   V a=o+shoulderAxis*(k*.296f)-u*.294f,b=a-u*.31f-f*(.05f+.12f*phase);
    b=b+r*(.24f*k*tuck)+u*(.20f*tuck)+f*(.165f*sweep-.14f*bend);
    V hand=b+f*(.21f-.165f*phase)+u*(.26f*sweep-.222f+.15f*bend)+r*(.115f*k*tuck);
+   hand=hand+u*(.12f*m.run)+r*(.19f*k*ab(m.rise));
+   float brace=ab(pilot[18]);
+   if(brace>0){
+    b=mix(b,a-u*.238f+f*.184f+r*(.112f*k),brace);
+    hand=mix(hand,a-u*.556f+f*.316f+r*(.075f*k),brace);
+   }
+   if(seat>0){
+    if(pilot[20]>0){
+     b=mix(b,a-u*.289f+f*.056f,seat);
+     hand=mix(hand,hip+f*.29f+u*.126f+r*(k*.145f),seat);
+    }else{
+     b=mix(b,a-u*.278f+f*.126f,seat);
+     hand=mix(hand,a-u*.182f+f*.461f-r*(k*.044f),seat);
+    }
+   }
    rod(a,b,.11f,.085f,suit,7);rod(b,hand,.084f,.06f,panel,7);
    oval(hand,{.077f,.071f,.086f},dark,8);
   }
@@ -723,14 +938,15 @@ void legs(V o){
  }
  rod(hip,o-u*.26f,.21f,.287f,suit,9);
  rod(hip,hip+u*.109f,.245f,.228f,dark,9);
- rod(o-u*.33f-r*.316f,o-u*.33f+r*.316f,.125f,.125f,panel,8);
- V back=o-f*(.228f-.085f*fly);
+ rod(o-u*.33f-shoulderAxis*.316f,o-u*.33f+shoulderAxis*.316f,.125f,.125f,panel,8);
+ V back=o-(f*cos1(m.twist)-r*sin1(m.twist))*(.228f-.085f*fly);
  rod(back-u*.695f,back-u*.275f,.174f,.177f,dark,7);
  for(int i=0;i<3;i++)rod(back-u*(.411f+.062f*i),back-u*(.433f+.062f*i),.18f,.18f,i?panel:gold,7);
  // Lift the chin toward the horizon and keep the helmet clear of the pack.
  o=o-f*(.168f*fly);
  oval(o-u*.075f,{.176f,.174f,.213f},panel,9);
- oval(o+f*.081f+u*(.10f*fly-.053f),{.154f,.152f,.124f},rgb(0x12374b),8);
+ V gaze=pilot[21]?f*cos1(pilot[21])+r*sin1(pilot[21]):f;
+ oval(o+gaze*.081f+u*(.10f*fly-.053f),{.154f,.152f,.124f},rgb(0x12374b),8);
  rod(o-u*.236f,o-u*.20f,.156f,.156f,gold,9);
 }
 void handGeometry(){
@@ -738,18 +954,28 @@ void handGeometry(){
  LocalRig tile;modelTail=cameraTail;
  V body=eye-modelTile-V{pilot[1],pilot[2],pilot[3]};
  space(eye,0,1,0);
- if(pilot[0]&&(pilot[4]||front.z<-.42f))legs(body);
- if(pilot[10]>0){modelTail={};return;}
+ Motion motion;
+ if(pilot[0]&&(pilot[4]||pilot[19]||front.z<-.42f))legs(body,motion);
+ if(pilot[10]>0||pilot[19]||motion.freeHands){modelTail={};return;}
+ if(pilot[0]&&pilot[23]){
+  V r=norm(V{right.x,right.y,0}),f={-r.y,r.x,0};
+  // In first person only the carried gear sways, never the ray or camera.
+  body=body+weightShift(r,f)*(pilot[4]?1.f:.18f);
+ }
+ V horizontal=norm(V{right.x,right.y,0}),forward={-horizontal.y,horizontal.x,0};
+ V chest=body+motion.offset(horizontal,forward,motion.chest);
  auto at=[&](float a,float b,float depth){
   return body+front*depth+right*(a*depth*mn(aspect,.96f))+up*(b*depth*viewScale);
  };
  float bob=.014f*sin1(T*2)+.026f*sat(params[129]*.28f)*sin1(T*9);
  space(eye,0,1,0);
- auto glove=[&](V hand,V wrist){
+ auto glove=[&](V hand,V wrist,float side=0.f){
   if(pilot[4]){
-   float k=dot(hand-body,right)>0?1.f:-1.f;
-   V shoulder=body+right*(k*.286f)-V{0,0,.294f};
-   wrist=mix(shoulder,hand,.47f)+right*(.095f*k)-V{0,0,.104f};
+   float k=side?side:dot(hand-body,right)>0?1.f:-1.f;
+   V shoulder=chest+motion.across(horizontal,forward)*(k*.286f)-V{0,0,.294f};
+   V delta=hand-shoulder,axis=norm(delta);
+   V pole=right*(k*.61f)-V{0,0,1}-forward*(.32f+motion.wind);
+   wrist=mix(shoulder,hand,.48f)+norm(pole-axis*dot(pole,axis))*root(mx(.003f,sq(.349f)-.25f*dot(delta,delta)));
    rod(shoulder,wrist,.112f,.075f,rgb(0x294458),7);
   }
   rod(wrist,hand,.073f,.049f,rgb(0x274456),9);
@@ -764,23 +990,100 @@ void handGeometry(){
  // plane, crossing the sight line on the same frame as the gameplay hit.
  auto stroke=[&](float t,float hit,V& g,V& axis,V& edge,V& cuff){
   swingPose(t,hit,params[248]!=2,body,front,right,up,bob,g,axis,edge,cuff);
+  if(pilot[4]){
+   // Chamber the axe behind the right shoulder and turn the shoulders
+   // through contact. Offsets vanish exactly at the gameplay hit.
+   float rest=sm(hit,.99f,t)+sm(hit,0,t);
+   g=g+right*(.132f*rest-.32f*motion.follow)+forward*(.06f*rest-.36f*motion.wind)
+      +V{0,0,-.29f*rest+.27f*motion.wind-.19f*motion.follow};
+   float turn=.51f*motion.wind-.54f*motion.follow;
+   axis=norm(axis+right*turn);
+   edge=norm(edge-axis*dot(axis,edge));
+  }
  };
+ if(portable::task[0]&&!pilot[4]){
+  // Work in the table plane with a steadying hand and a separate
+  // knife stroke. The workstation camera still projects real geometry.
+  auto t=portable::task;
+  float a=t[0],work=sm(0,.21f,a)*sm(1,.79f,a),pull=sq(sin1(PI*3*a));
+  V joint=body+V{t[1],t[2],t[3]},z={0,0,1};
+  V left=mix(at(-.48f,-1.12f,.42f),joint-right*.165f+z*.145f,work);
+  V hand;
+  if(t[4]==1||t[4]==3){ // Pull out a feather, egg or horn.
+   float reach=sm(.26f,.68f,a);
+   hand=mix(at(.5f,-1.08f,.44f),joint+right*(.11f+.14f*reach)-forward*(.09f+.14f*reach)+z*(.155f+.29f*reach),work);
+   if(a>.29f&&a<.94f){
+    if(t[4]==3)oval(hand+up*.056f,{.044f,.049f,.064f},rgb(0xffebcc),9);
+    else rod(hand-up*.045f,hand+up*.13f+right*.044f,.018f,.036f,rgb(0xffe3ad),9);
+   }
+  }else if(t[4]==2){ // Circle the joint with a binding cord.
+   hand=mix(at(.5f,-1.08f,.44f),joint+right*(.14f*cos1(PI*4*a))-forward*.105f+z*(.165f+.083f*sin1(PI*4*a)),work);
+   rod(left,hand,.01f,.01f,rgb(0xd4aa73),6);
+  }else{
+   hand=mix(at(.5f,-1.08f,.44f),joint+right*(.132f+.069f*pull)-forward*(.23f-.18f*pull)+z*(.33f-.18f*pull),work);
+   V blade=norm(forward-right*.44f-z*(.2f+.43f*pull));
+   rod(hand-blade*.089f,hand+blade*.077f,.027f,.024f,rgb(0x73391f),9);
+   rod(hand+blade*.065f,hand+blade*.088f,.038f,.038f,rgb(0xffaa45),9);
+   rod(hand+blade*.08f,hand+blade*.269f,.04f,.002f,rgb(0xd9f8ff),5);
+  }
+  glove(left,at(-.56f,-1.4f,.39f));glove(hand,at(.64f,-1.4f,.38f));
+  modelTail={};return;
+ }
  if(params[248]==5&&params[254]){modelTail={};return;}
  if(params[180]){
   // Lift the first-person grip, framing the flame between map and sight.
   V g=pilot[4]?at(-.59f,-.81f+bob,.44f):at(-.52f,-.61f+bob,.44f);
   V p=pilot[4]?at(-.565f,-.07f+bob,.66f):at(-.465f,.13f+bob,.66f);
-  rod(g+(g-p)*.34f,p,.022f,.027f,rgb(0x96542a),7);
-  for(int i=0;i<6;i++)rod(mix(g,p,.68f+i*.05f),mix(g,p,.73f+i*.05f),.037f+i*.004f,.039f+i*.004f,rgb(i%2?0x4b3427:0xc8762e),9);
+  if(pilot[4]){
+   V hold=chest-body-right*(.095f+.14f*motion.drive)+forward*(.12f*motion.pace-.18f*motion.drive)-V{0,0,.18f-.046f*motion.pace};
+   g=g+hold;p=p+hold;
+  }
+  cresset(g,p,.052f,true);
   glove(g,at(-.76f,-1.46f,.29f));
+  // Use the actual flame, including grip bob and the chase camera offset.
+  V light=p-(eye-modelTile)+V{0,0,.08f};
+  lamps::source[12]=light.x;lamps::source[13]=light.y;lamps::source[14]=light.z;
+  lamps::source[15]=params[180];
   flame(p,.16f,0);
+ }
+ // Reach in from the tool side to work a hinge, drawer or crank.
+ if(pilot[22]>0){
+  float reach=pilot[22];
+  V g=at(.56f-.46f*reach,-1.18f+.99f*reach+bob,.39f+.31f*reach);
+  glove(g,at(.71f-.41f*reach,-1.51f+.79f*reach,.29f+.14f*reach));
+  modelTail={};return;
+ }
+ // A short empty-handed jab for the fox call. The glove reaches the
+ // reticle on the same frame the punch lands, in either camera.
+ if(params[248]==14){
+  float t=params[249],reach=sm(0,.34f,t)*sm(.98f,.38f,t);
+  V g=at(.49f-.46f*reach,-.65f+.57f*reach+bob,.42f+.39f*reach);
+  glove(g,at(.71f-.51f*reach,-1.5f+.96f*reach,.32f+.09f*reach));
+  modelTail={};return;
  }
  if(params[248]==6){
   float size=mn(1.f,mn(aspect/.415f,viewScale/.55f));
   handSnake(at(.54f,-.69f+bob,.65f),size);
   modelTail={};return;
  }
- if(params[248]==5){
+ if(params[248]==13){
+  constexpr U colors[]={0x63e0cc,0xffb164,0x8bc8ff,0xffa1b6,0xc8a3ff,0xbddf78};
+  V g=at(.52f,-.71f+bob,.54f),center=g+up*.126f;
+  glove(g,at(.76f,-1.46f,.29f));
+  V shell=rgb(colors[U(params[250])%6]);
+  float radius=0;
+  for(int j=1;j<=12;j++){
+   float t=j/6.f-1,r=.084f*root(mx(0,1-t*t))*(1-.19f*t);
+   rod(center+up*(.114f*(t-1.f/6)),center+up*(.114f*t),radius,r,shell,16);
+   radius=r;
+  }
+  for(int j=0;j<9;j++){
+   float a=.81f*(j%3-1)+.21f*(j/3-1),t=(j/3-1)*.52f+.1f*sin1(j*4);
+   float r=.084f*root(1-t*t)*(1-.19f*t),spot=.012f+.005f*cos1(j*7);
+   V patch=center+up*(.114f*t)+(right*sin1(a)-front*cos1(a))*(r-.005f);
+   oval(patch,{spot,spot,spot},rgb(j%3?0x275269:0xfff6cb),7);
+  }
+ }else if(params[248]==5){
   const float kick=params[249];
   V g=at(.43f,-.89f+bob,.48f)-front*(.058f*kick),tip=at(.048f,-.062f+bob*.53f+kick*.225f,1.73f);
   V axis=norm(tip-g),side=norm(cross(axis,up)),top=norm(cross(side,axis));
@@ -853,7 +1156,7 @@ void handGeometry(){
     rod(p-u*.12f,p+u*(.184f-.017f*k*k),.034f,.026f,wood*(1+.059f*k),5);
    }
   }else if(params[248]==9)flame(end,.19f,0);
-  glove(g,cuff);
+  glove(g,cuff,1);
  }else if(params[248]==2){
   V g,u,edge,cuff;
   stroke(params[249],.164f/.49f,g,u,edge,cuff);
@@ -868,7 +1171,7 @@ void handGeometry(){
    face(a,b,c,color);face(b,d,c,color);face(d,b,tip,color);
   }
   rod(base+v*.018f,neck+v*.014f,.005f,.002f,rgb(0x6afff4),5);
-  glove(g,cuff);
+  glove(g,cuff,1);
  }else if(params[248]==3){
   float dip=sm(0,.48f,params[249])*(1-sm(.48f,1,params[249]));
   V p=at(.52f-.29f*dip,-.61f+bob+.19f*dip,.55f+.23f*dip),cap=norm(up+front*(.19f+1.22f*dip));
@@ -929,7 +1232,7 @@ void handGeometry(){
   cap(.17f,.095f,.002f,rgb(0xf2fafa));
   rod(g+u*.105f,g+u*.123f,.029f,.029f,rgb(0xcf8e45),9);
   rod(p-u*.092f,p-u*.049f,.031f,.032f,rgb(0x33465a),9);
-  glove(g,cuff);
+  glove(g,cuff,1);
  }
  modelTail={};
 }

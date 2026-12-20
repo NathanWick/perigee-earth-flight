@@ -14,14 +14,28 @@ struct Deposit{int x,y,kind;float z;};
 Deposit list[256];int total;
 API(oreList) Deposit* oreList(){return list;}
 API(oreCount) int oreCount(){return total;}
+bool aiming;int aimX,aimY;
+API(targetOre) void targetOre(int on,int x,int y){aiming=on;aimX=x;aimY=y;}
+// Key mineral state by site instead of searching every strike in the
+// lifetime of the world for each ore in view. Farm plots draw separately.
 struct Change{int x,y,action;};
-Change edits[8192];int edited=0;
-API(clearField) void clearField(){edited=0;}
-API(fieldEdit) void fieldEdit(int x,int y,int op){if(edited<8192)edits[edited++]={x,y,op};}
-bool mined(int x,int y){
- for(int i=0;i<edited;i++)if(edits[i].action==55&&edits[i].x==x&&edits[i].y==y)return true;
- return false;
+Change edits[65536],minerals[131072];int edited=0,sites=0;
+Change& mineralAt(int x,int y){
+ U i=seed(x,y)&131071;
+ while(minerals[i].action&&(minerals[i].x!=x||minerals[i].y!=y))i=(i+1)&131071;
+ return minerals[i];
 }
+API(clearField) void clearField(){
+ if(sites)memset(minerals,0,sizeof minerals);
+ edited=sites=0;
+}
+API(fieldEdit) void fieldEdit(int x,int y,int op){
+ if(op==56){if(edited<65536)edits[edited++]={x,y,op};return;}
+ Change &p=mineralAt(x,y);
+ if(!p.action){if(sites>=98304)return;++sites;}
+ if(p.action!=55&&(op==55||op>p.action))p={x,y,op};
+}
+bool mined(int x,int y){return sites&&mineralAt(x,y).action==55;}
 float impact[5]={0,0,0,-1,0};
 API(rockStrike) void rockStrike(float x,float y,float z,float t,int kind){
  impact[0]=x;impact[1]=y;impact[2]=z;impact[3]=t;impact[4]=kind;
@@ -30,7 +44,7 @@ V mineral(int k){return k==0?rgb(0xef9866):k==1?rgb(0xc2d3e3):rgb(0x78ead9);}
 void ore(float x,float y,float z,U id){
  int a=fl(x),b=fl(y);if(mined(a,b)||total>=256)return;
  int kind=hash(id)%3,hits=0;
- for(int j=0;j<edited;j++)if(edits[j].x==a&&edits[j].y==b&&edits[j].action>=58)hits=mx(hits,edits[j].action-57);
+ if(sites)hits=mx(0,mineralAt(a,b).action-57);
  list[total++]={a,b,kind,z};
  if(!visible({a+.5f,b+.5f,z},1.55f))return;
  float d=root(sq(x-X)+sq(y-Y));
@@ -40,6 +54,7 @@ void ore(float x,float y,float z,U id){
  origin.x=(a-int(X))+.5f-(X-int(X));
  origin.y=(b-int(Y))+.5f-(Y-int(Y));
  V crystal=mineral(kind);
+ int first=count;
  float scale=1-hits*.14f;
  axisZ=axisZ*scale;
  oval(pos(0,0,.16f),{.72f*scale,.53f*scale,.44f},rgb(0x414354),6);
@@ -53,8 +68,12 @@ void ore(float x,float y,float z,U id){
  }
  for(int j=hits*2;j<8;j++){
   V p=pos(.46f*scale*cos1(j*2.4f),.36f*scale*sin1(j*2.4f),.25f);
-  rod(p,p+axisZ*(.17f+.34f*rand1(id+j))+axisX*(.22f*sin1(j)),.128f,.048f,crystal*(.82f+.3f*rand1(id+j)),5);
+  V vein=axisZ*(.24f+.4f*rand1(id+j))+axisX*(.22f*sin1(j))+axisY*(.16f*cos1(j*3));
+  V color=crystal*(.82f+.3f*rand1(id+j));
+  rod(p,p+vein,.113f,.084f,color,6,true);
+  rod(p+vein,p+vein*1.32f,.084f,.002f,mix(color,rgb(0xf3fbff),.44f),6,true);
  }
+ if(aiming&&a==aimX&&b==aimY)bonds::tint(first);
 }
 void draw(){
  total=0;if(h>140||(!params[128]&&!near(X,Y)))return;
@@ -84,14 +103,17 @@ void draw(){
      if(strata::cut(a.x,a.y)||strata::cut(b.x,b.y)||(!k&&wing(site(a.x+side*1.9f,a.y))))continue;
      if(visible(a,3)){
       U id=p.id+17*j+side;
+      LocalRig rig;
       space(a,rand1(id)*TAU,1,0);
+      V bank={(x0-X)+m+side*(r-.63f),(y0-Y)+j,z};
+      V endBank={(x0-X)+n+side*(w-.63f),(y0-Y)+j+2,zz};
       V col=mix(rgb(p.lava?0x644338:0x596677),rgb(0x090b13),sm(7,39,ab(j-p.y)));
       float size=.18f+.61f*rand1(id+14);
-      oval(a,{size,size*.87f,size*.94f},col*.56f,6);
+      oval(bank,{size,size*.87f,size*.94f},col*.72f,8);
       for(int chip=0;chip<5;chip++){
        float s=.047f+.14f*rand1(id+chip);
-       V q=mix(a,b,chip*.2f)-V{side*(size+rand1(id+chip)*1.37f),0,0};
-       oval(q,{s,s*.93f,s*.65f},col*(.39f+.28f*rand1(id+chip+10)),5);
+       V q=mix(bank,endBank,chip*.2f)-V{side*(size+rand1(id+chip)*1.37f),0,-.24f*s};
+       oval(q,{s,s*.81f,s*.79f},col*(.44f+.42f*rand1(id+chip+10)),6);
       }
      }
      if(p.lava){

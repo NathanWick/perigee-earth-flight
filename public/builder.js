@@ -99,8 +99,12 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
    }
    ctx.restore();path(shape)
   }
-  if(binding){ctx.fillStyle=tint+'40';ctx.fill()}
-  stroke(tint,binding||ghost&&poses.length===1?2.6:1.45)
+  if(binding==='parent'){
+   ctx.strokeStyle=tint+'bb';ctx.lineWidth=1.45*scale;ctx.stroke()
+   return true
+  }
+  if(binding){ctx.fillStyle=tint+'10';ctx.fill()}
+  stroke(tint,ghost&&poses.length===1?2.6:1.45)
   if(ghost&&poses.length===1){
    for(const ring of caps)if(ring.length>=3){
     path(outline(ring));ctx.strokeStyle=tint;ctx.lineWidth=1.5*scale;ctx.stroke()
@@ -111,14 +115,27 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
  }
  ctx.save()
  ctx.lineJoin='round';ctx.lineCap='round'
+ const joined=!plan&&selected?.group
+ if(joined)for(const u of joined)if(u!==selected)trace(u.pose,mint,false,'parent')
  if(overlay)overlay({trace,project,scale,stroke})
  if(marked)trace(marked.pose,mint,false)
- if(plan?.seat)trace(plan.seat,gold,false)
+ function patch(vertices,tint,locked){
+  const points=vertices.map(project)
+  if(points.some(v=>!v))return
+  ctx.save()
+  path(points)
+  ctx.fillStyle=tint+(locked?'40':'1b');ctx.fill()
+  if(!locked)ctx.setLineDash([6*scale,5*scale])
+  stroke(tint,locked?2:1.35);ctx.restore()
+ }
+ if(plan?.bay)patch(plan.bay,plan.posts?gold:mint,!!plan.posts)
+ if(plan?.seat&&!plan.face)trace(plan.seat,gold,false)
  if(plan?.posts&&!plan.short)trace(plan.posts[1].pose,gold,false)
  let visible=false
- for(const q of poses)if(trace(q,color,!!plan&&plan.project!=='mill'))visible=true
+ for(const q of poses)if(trace(q,joined?gold:color,!!plan&&plan.project!=='mill',!!joined))visible=true
  if(plan){
-  for(const joint of [plan.joint,plan.second])if(joint){
+  if(plan.face)patch(timberFaceOutline(geo,plan.face),plan.problem?color:mint,true)
+  for(const joint of [plan.joint,plan.second])if(joint&&!plan.problem){
    const pt=project(joint)
    if(pt){
     ctx.beginPath();ctx.arc(pt[0],pt[1],11*scale,0,Math.PI*2)
@@ -265,21 +282,43 @@ function drawTimberMarks(geo,project,scale,stroke,aim,plan){
  }
 }
 
-// The grip is a reference ray, not a new centre. Measure displacement
-// from the original pointer on a plane through the hit. Looking down
-// favours ground travel, looking across a wall favours vertical travel.
-function timberGrip(geo,eye,yaw,pitch,hit,center,angles){
- const depth=Math.max(.28,(hit[0]-eye[0])*Math.sin(yaw)+(hit[1]-eye[1])*Math.cos(yaw))
- const height=eye[2]-hit[2]
- return {eye,yaw,pitch,depth,height,center,angles,hit}
+// Rebase the drag plane at the current centre after each orientation change.
+function timberGrip(eye,yaw,pitch,center,angles){
+ const depth=Math.max(.28,(center[0]-eye[0])*Math.sin(yaw)+(center[1]-eye[1])*Math.cos(yaw))
+ return {eye,yaw,pitch,depth,center,angles}
 }
-function timberPull(grip,eye,yaw,pitch,locked,follow=false){
+// As the aim drops, transition away from the pickup plane. When looking
+// at the ground, turning in place must trace a circle about the feet,
+// independent of where the wood was originally lifted.
+function timberFootAim(x,y,height,yaw,pitch,aim){
+ let a=Math.sin(yaw)*Math.cos(pitch),b=Math.cos(yaw)*Math.cos(pitch),c=-Math.sin(pitch)
+ if(aim?.cursor){
+  ;[a,b,c]=aim.ray
+  x=aim.from[0];y=aim.from[1]
+  height=aim.from[2]-aim.floor
+ }
+ if(c>=-.8||height<=0||height>12)return
+ const t=Math.min(1,(-c-.8)/.14,(12-height)/3)
+ return {x:x-height*a/c,y:y-height*b/c,weight:t*t*(3-2*t)}
+}
+function timberPull(grip,eye,yaw,pitch,locked,follow=false,height=1.72,aim=null){
  const {depth,center}=grip
+ if(grip.nudge){
+  // Translate by the change of the sight ray at pickup depth. Keep
+  // the original grab offset even at the feet or across the yaw seam.
+  const look=(a,b)=>[Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),-Math.sin(b)]
+  const from=look(grip.yaw,grip.pitch),to=look(yaw,pitch)
+  const radius=Math.max(.28,from.reduce((d,n,i)=>d+n*(center[i]-grip.eye[i]),0))
+  return center.map((v,i)=>locked&&i===2?v:v+(eye[i]-grip.eye[i])+radius*(to[i]-from[i]))
+ }
  const turn=yaw-grip.yaw
  const slope=Math.max(-4,Math.min(12,Math.tan(pitch)))
  const start=Math.max(-4,Math.min(12,Math.tan(grip.pitch)))
  const down=locked?1:Math.max(0,Math.min(1,(grip.pitch-.18)/.56))
- const forward=1-down,plane=follow&&!locked?1:Math.max(.35,Math.cos(turn))
+ const foot=timberFootAim(eye[0],eye[1],height,yaw,pitch,aim)
+ const forward=1-down
+ // Blend out sideways compensation before the ray becomes vertical.
+ const plane=follow||locked?1:1-(1-Math.max(.35,Math.cos(turn)))*(1-(foot?.weight||0))
  // Keep the ray finite if it passes the horizon. A horizontal pan can
  // slide along a whole face without drifting backwards along an arc.
  const den=forward*plane+down*Math.max(.15,slope)
@@ -288,7 +327,8 @@ function timberPull(grip,eye,yaw,pitch,locked,follow=false){
  const dx=eye[0]-grip.eye[0]+Math.sin(yaw)*reach-Math.sin(grip.yaw)*depth
  const dy=eye[1]-grip.eye[1]+Math.cos(yaw)*reach-Math.cos(grip.yaw)*depth
  const dz=locked?0:eye[2]-grip.eye[2]+Math.max(-4,Math.min(5,forward*depth*(start-slope)))
- return [center[0]+dx,center[1]+dy,center[2]+dz]
+ const x=center[0]+dx,y=center[1]+dy
+ return foot?[x+(foot.x-x)*foot.weight,y+(foot.y-y)*foot.weight,center[2]+dz]:[x,y,center[2]+dz]
 }
 
 // Use the nearest faces of the moving solids, even when the reticle is
@@ -302,7 +342,11 @@ function timberMagnet(g,poses,near,prior,locked){
   const B=bounds(t.pose)
   for(const [i,A] of boxes.entries()){
    const stay=prior?.t===t&&prior.i===i
-   const max=stay?.145:.07,delta=sub(A.center,B.center)
+   const delta=sub(A.center,B.center)
+   // Catch top contact a little earlier than a side joint. Never
+   // attract a rail up an entire course from beside the wall.
+   const above=!locked&&delta[2]>0&&Math.abs(B.axes[0][2])<.18
+   const max=above?(stay?.215:.145):(stay?.145:.07)
    if(Math.hypot(...delta)>A.extent(A.axes[0])+B.extent(B.axes[0])+poses[i][6]+t.pose[6]+1)continue
    let gap=-Infinity,normal
    function test(n){
@@ -321,7 +365,7 @@ function timberMagnet(g,poses,near,prior,locked){
     const axis=B.axes[0],radial=sub(delta,scale(axis,dot(axis,delta)))
     if(Math.hypot(...radial)>.001)test(unit(radial))
    }
-   if(Math.abs(gap)>max||locked&&Math.abs(normal[2]*gap)>.001)continue
+   if(Math.abs(gap)>(normal[2]>.93?max:stay?.145:.07)||locked&&Math.abs(normal[2]*gap)>.001)continue
    const score=Math.abs(gap)-(stay?.09:0)
    if(best&&score>=best.score)continue
    let shift=scale(normal,-gap),edge=false
@@ -339,6 +383,63 @@ function timberMagnet(g,poses,near,prior,locked){
   }
  }
  return best
+}
+
+// Sweep the leading face across the finite segment of each wall. Choose
+// the approach side from the previous clear pose, never from the overshoot.
+function timberWallContact(g,before,poses,near){
+ if(!before||before.length!==poses.length)return
+ const {dot,sub,scale,bounds,unit,span}=g,up=[0,0,1]
+ const boxes=poses.map(bounds),old=before.map(bounds)
+ let best
+ for(const t of near){
+  const wall=bounds(t.pose),axis=wall.axes[0]
+  if(Math.abs(axis[2])>.12||Math.hypot(...span(t.pose))<.55)continue
+  const line=unit([axis[0],axis[1],0]),normal=[-line[1],line[0],0]
+  const width=wall.extent(normal),half=wall.extent(line),height=wall.extent(up)
+  for(let i=0;i<boxes.length;i++){
+   const a=old[i],b=boxes[i],d0=sub(a.center,wall.center),d1=sub(b.center,wall.center)
+   if(Math.abs(d1[2])>=height+b.extent(up)-.005)continue
+   const n=dot(d0,normal)<0?scale(normal,-1):normal
+   const gap=dot(d1,n)-width-b.extent(n)
+   if(gap>.002)continue
+   const prev=dot(d0,n)-width-a.extent(n)
+   if(prev<-.005||gap>prev+.0005)continue
+   // Crossing the end plane or coming down on top is not a side hit.
+   if(Math.abs(dot(d1,line))>=half+b.extent(line)-.025||
+      Math.abs(d0[2])>=height+a.extent(up)-.005)continue
+   const time=Math.max(0,prev)/Math.max(.0001,prev-gap)
+   if(best&&time>=best.time)continue
+   if(Math.abs(dot(d0,line)*(1-time)+dot(d1,line)*time)>=half+b.extent(line)-.01)continue
+   best={t,i,n,line,wall,width,half,height,time}
+  }
+ }
+ return best
+}
+
+// Minimum travel back along a wall to clear a second obstruction. The
+// first separating axis frees a pair. All members share one translation.
+function timberSlideLimit(g,poses,near,back){
+ let distance=0
+ for(const p of poses)for(const {pose:q} of near){
+  if(!g.touching(p,q,-.002))continue
+  const a=g.bounds(p),b=g.bounds(q),delta=g.sub(a.center,b.center)
+  let exit=Infinity
+  function test(n){
+   const speed=g.dot(back,n)
+   if(Math.abs(speed)<1e-6)return
+   const overlap=a.extent(n)+b.extent(n)-Math.sign(speed)*g.dot(delta,n)
+   exit=Math.min(exit,overlap/Math.abs(speed))
+  }
+  for(const n of a.axes)test(n)
+  for(const n of b.axes)test(n)
+  for(const u of a.axes)for(const v of b.axes){
+   const n=g.cross(u,v)
+   if(Math.hypot(...n)>.0001)test(g.unit(n))
+  }
+  distance=Math.max(distance,exit)
+ }
+ return distance
 }
 
 function canSnapGroup(item){
@@ -392,12 +493,12 @@ function timberSnap(geo,p,f,item,mode,flip,player,toward=timberSide(geo,p,player
  const sign=(geo.dot(toward,side)<0?-1:1)*(flip?-1:1)
  const flush=Math.abs(len-item.len)/2
  let offset=Math.round((f-.5)*len*100)/100
- const slide=mode==='Stack'||mode==='Side'
+ const stack=mode==='Stack'||mode==='Below',slide=stack||mode==='Side'
  if(!slide||Math.abs(offset)<.065||item.copy&&flush<.025&&Math.abs(f-.5)<.4)offset=0
  else if(flush>.08&&Math.abs(Math.abs(offset)-flush)<.055)offset=Math.sign(offset)*flush
  const center=geo.at(p,slide?.5+offset/len:end),joint=center.slice()
- const grab=item.source?.pose,origin=grab?geo.mid(grab):[0,0,0]
- const beams=grab?[...(!item.single&&item.group||[item.source])].map(t=>t.pose):geo.pattern(item.kind||0,item.len,item.r,item.bark)
+ const grab=item.pose||item.source?.pose,origin=grab?geo.mid(grab):[0,0,0]
+ const beams=grab?[...(!item.single&&item.group||[item.source])].map(t=>t===item.source?grab:t.pose):geo.pattern(item.kind||0,item.len,item.r,item.bark)
  const dest=mode==='Corner'?side.map(x=>x*sign):axis
  const normal=mode==='Corner'?[0,0,1]:up
  const angles=geo.orient(grab||beams[0],dest,normal,beams)
@@ -413,11 +514,11 @@ function timberSnap(geo,p,f,item,mode,flip,player,toward=timberSide(geo,p,player
   center.splice(0,3,...joint)
   advance(center,dest,item.len/2)
  }else{
-  const n=mode==='Side'?side.map(x=>sign*x):up
+  const n=mode==='Side'?side.map(x=>sign*x):mode==='Below'?geo.scale(up,-1):up
   advance(joint,n,support.extent(n))
   advance(center,n,support.extent(n)-bottom(n))
  }
- if(mode!=='Stack'&&run>.01)advance(center,normal,-bottom(normal)-support.extent(up))
+ if(!stack&&run>.01)advance(center,normal,-bottom(normal)-support.extent(up))
  const [yaw,pitch,roll]=angles
  return {center,joint,yaw:(yaw+360)%360,pitch,roll,mode,slide:slide?offset:null}
 }
@@ -484,6 +585,50 @@ function timberRayHit(geo,q,from,ray,pad=0){
  return {depth:lo,f,point:from.map((x,i)=>x+lo*ray[i])}
 }
 
+// Resolve the actual face of the finite solid, including reversed posts.
+// A small rim at the high end also lets a shorter player target a tall cap.
+function timberFace(geo,p,hit,ray){
+ const {axes:[axis,side,up]}=geo.bounds(p),length=Math.hypot(...geo.span(p))
+ const post=Math.abs(axis[2])>.985,top=axis[2]>0?1:0
+ // Looking up, the near side hides the cap centre by one radius.
+ const hidden=post&&ray[2]>0?p[6]*ray[2]/Math.max(.1,Math.hypot(ray[0],ray[1])):0
+ const rim=post&&Math.abs(hit.f-top)*length<Math.min(.19+hidden,length*.2)
+ const cap=rim||Math.min(hit.f,1-hit.f)*length<.0001
+ const f=cap?(rim?top:Math.round(hit.f)):hit.f
+ const center=geo.at(p,f),offset=geo.sub(hit.point,center)
+ let normal,across,width
+ if(cap)normal=geo.scale(axis,f?1:-1)
+ else if(p[12]){
+  const y=geo.dot(offset,side),z=geo.dot(offset,up)
+  const edge=Math.abs(y)*p[12]>Math.abs(z)*p[6]
+  normal=geo.scale(edge?side:up,Math.sign(edge?y:z))
+  across=edge?up:side;width=edge?p[12]:p[6]
+ }else{
+  normal=geo.unit(offset)
+  if(Math.abs(axis[2])<.01)normal=normal[2]>.5?up:geo.scale(side,Math.sign(geo.dot(side,normal))||1)
+  across=geo.unit(geo.cross(axis,normal));width=p[6]
+ }
+ const upper=normal[2]>.5
+ const point=cap?center:geo.add(center,geo.scale(normal,p[12]&&across===side?p[12]:p[6]))
+ return {p,post,cap,f,center,point,normal,across,width,side,up,upper}
+}
+
+function timberFaceOutline(geo,face){
+ const {p,cap,center,normal,across,width,side,up}=face
+ const offset=(point,u,x,v,y)=>geo.add(point,geo.add(geo.scale(u,x),geo.scale(v,y)))
+ if(cap){
+  if(p[12])return [[1,1],[1,-1],[-1,-1],[-1,1]].map(([x,y])=>offset(center,side,p[6]*x,up,p[12]*y))
+  return Array.from({length:24},(_,i)=>offset(center,side,p[6]*Math.cos(i*Math.PI/12),up,p[6]*Math.sin(i*Math.PI/12)))
+ }
+ // A band on round bark follows the arc instead of drawing a flat box.
+ const strip=f=>{
+  const end=geo.at(p,f)
+  if(p[12])return [-1,1].map(k=>offset(end,normal,across===side?p[12]:p[6],across,k*width))
+  return Array.from({length:9},(_,i)=>offset(end,normal,width*Math.cos((i-4)*.21),across,width*Math.sin((i-4)*.21)))
+ }
+ return [...strip(0),...strip(1).reverse()]
+}
+
 // Pick the wood under the finger, including off-centre taps in shoulder
 // view. Use the finite cylinder or board in its own coordinate frame.
 const bindReach=()=>s.wings?14:6
@@ -520,16 +665,16 @@ function createBinder(geo,shop,sound){
   '<button id="bindBack">Back</button>'+buildButton('join','Join','join')+'<button id="bindDone">Done</button>'
  $('hud').append(dock)
  const chosen=[]
- let points=false,ends=true,plan=null,pickedAt=0
+ let points=false,ends=true,all=false,batch=null,plan=null,pickedAt=0
  let view,base,cursor,warning='',effect=null,last=''
  const same=(a,b)=>a.key===b.key||a.group&&a.group===b.group
  const read=pick=>pick&&shop.lookup(pick.ids)
  function reset(){
-  points=false;ends=true;plan=null;last=''
+  points=all=false;ends=true;plan=batch=null;last=''
   chosen.length=targets.length=0;cursor=view=effect=null;warning=''
   dock.hidden=true
  }
- function update(){
+ function update(size){
   const step=effect?'joined':String(chosen.length)
   const padMode=typeof pad!=='undefined'&&pad.using&&pad.legend
   let hint=warning||(effect?'Joined · '+effect.size+' pieces':chosen.length===2?'Ready to join':chosen.length?'Tap touching wood':'Tap the first piece')
@@ -538,14 +683,17 @@ function createBinder(geo,shop,sound){
    hint=chosen.length===2?'Pull B to A':chosen.length?'Pick B · moves to A':'Pick A · stays here'
    if(padMode)hint=pad.legend((chosen.length===2?'A  ':'RT  ')+hint)
   }
-  if(s.wings&&!effect&&!warning&&chosen.length<2)hint+=' · 14 m'
+  if(all&&!warning&&!effect)hint=batch?batch.members.length+' pieces · '+batch.seams.length+' new joints':(padMode?pad.legend('RT  '):'')+'Pick touching wood'
+  if(s.wings&&!effect&&!warning&&!batch&&chosen.length<2)hint+=' · 14 m'
+  if(size&&!warning&&!effect&&!batch)hint+=' · 1 of '+size
   if(hint===last&&dock.dataset.step===step)return
   const mode=$('bindMode'),snap=$('bindEnds')
   mode.textContent=(padMode?'↓ ':'')+'Point to point'
   mode.setAttribute?.('aria-pressed',String(points))
-  snap.hidden=!points
-  snap.setAttribute?.('aria-pressed',String(ends))
-  snap.textContent=(padMode?'↑ ':'')+(ends?'Snap ends':'Exact')
+  snap.hidden=false
+  snap.setAttribute?.('aria-pressed',String(points?ends:all))
+  snap.textContent=(padMode?'↑ ':points?'':'V · ')+(points?(ends?'Snap ends':'Exact'):'Bind all')
+  dock.dataset.all=String(all)
   dock.querySelectorAll?.('.bindSteps b').forEach((b,i)=>b.textContent=(points?'AB':'12')[i])
   $('bindBack').textContent=padMode?pad.legend('X Back'):'Back'
   $('bindDone').textContent=padMode?pad.legend('B Done'):'Done'
@@ -553,7 +701,10 @@ function createBinder(geo,shop,sound){
   $('bindHint').textContent=hint
   $('bindBack').disabled=!chosen.length
   const button=dock.querySelector?.('[data-key=join]')
-  if(button)button.disabled=chosen.length!==2
+  if(button){
+   button.disabled=all?!batch:chosen.length!==2
+   button.textContent=(padMode?pad.legend('A '):'')+(all?'Join all':'Join')
+  }
   dock.dataset.warning=warning?'yes':'no'
  }
  function fail(reason){
@@ -573,6 +724,16 @@ function createBinder(geo,shop,sound){
   effect=null;warning=''
   const t=read(pick)
   if(!t)return fail('Tap wood within '+bindReach()+' m')
+  if(all){
+   batch=shop.cluster(t,targets.map(x=>x.t))
+   chosen.length=0
+   if(!batch?.members){
+    const reason=batch?.problem||'Aim at two or more touching pieces'
+    batch=null;return fail(reason)
+   }
+   chosen.push(pick);pickedAt=s.time
+   sound(650,.16,.055);update();return
+  }
   if(points&&(!pick.offset||t.stock||t.rig||t.board))return fail('Pick loose or built wood')
   const first=read(chosen[0])
   if(!first)chosen.length=0
@@ -590,6 +751,19 @@ function createBinder(geo,shop,sound){
   update()
  }
  function join(){
+  if(all){
+   if(!batch)return fail('Pick touching wood first')
+   const a=read(chosen[0]),check=shop.cluster(a,batch.members)
+   if(!a||!check?.members||check.members.length!==batch.members.length||batch.members.some(t=>!check.members.includes(t))){
+    batch=null;chosen.length=0;return fail('Wood changed · Pick again')
+   }
+   if(!forge.campEdit(...a.ids,check.payload,234)||!check.members.every(t=>a.group?.has(t))){
+    batch=null;chosen.length=0;return fail('Could not join · Pick again')
+   }
+   effect={marks:chosen.splice(0),time:s.time,size:check.members.length,seams:check.seams}
+   batch=null;warning='';cursor=null
+   sound(550,.16,.06);sound(830,.26,.045);sound(1245,.34,.033);update();return
+  }
   if(chosen.length!==2)return
   const [a,b]=chosen.map(read),reason=check(a,b)
   if(reason){chosen.length=a?1:0;return fail(reason)}
@@ -604,13 +778,18 @@ function createBinder(geo,shop,sound){
  }
  function action(key){
   if(key==='mode'){
-   points=!points;chosen.length=0;effect=plan=null;warning=last='';update()
+   points=!points;all=false;chosen.length=0;effect=plan=batch=null;warning=last='';update()
   }else if(key==='ends'&&points){
    ends=!ends;last='';update()
+  }else if(key==='ends'){
+   all=!all;effect=plan=batch=null;warning=last=''
+   const first=chosen[0];chosen.length=0
+   if(all&&first)select(first)
+   else update()
   }else if(key==='back'){
-   effect=null;warning='';chosen.pop();update()
+   effect=batch=null;warning='';chosen.pop();update()
   }else if(key==='done')trail.select(0)
-  else if(key==='join'||chosen.length===2&&(!points||key==='enter'))join()
+  else if(key==='join'||all&&batch&&key==='enter'||chosen.length===2&&(!points||key==='enter'))join()
   else if(view)select(pickTimber(geo,targets,view,base,.5,.5,points,ends))
   return true
  }
@@ -630,9 +809,10 @@ function createBinder(geo,shop,sound){
   view=p;base=eye
   if(effect&&(s.time-effect.time>1.25||effect.marks.some(m=>!read(m))))effect=null
   const missing=chosen.findIndex(pick=>!read(pick))
-  if(missing>=0){chosen.length=missing;warning='Wood has changed'}
-  update()
+  if(missing>=0){batch=null;chosen.length=missing;warning='Wood has changed'}
   const hover=!effect&&chosen.length<2&&pickTimber(geo,targets,p,eye,...(cursor||[.5,.5]),points,ends)
+  const hovered=hover&&read(hover)
+  update(hovered?.group?.size)
   drawBuildGuide(p,geo,eye,null,null,null,({trace,project,scale,stroke})=>{
    const mint='#7dffdc',gold='#ffce68',marks=effect?.marks||chosen
    const at=pick=>{
@@ -649,7 +829,27 @@ function createBinder(geo,shop,sound){
    const age=effect?s.time-effect.time:0
    if(effect)ctx.globalAlpha=Math.min(1,(1.25-age)*4)
    for(const [i,pick] of marks.entries())highlight(read(pick),i||effect?gold:mint)
-   if(hover)highlight(read(hover),'#e5faff')
+   if(all&&(batch||effect)){
+    const seams=effect?.seams||batch.seams,elapsed=effect?age:s.time-pickedAt
+    if(batch)for(const u of batch.heads)highlight(u,mint)
+    // Draw a travelling gold fastener at each real contact.
+    for(const [i,seam] of seams.entries()){
+     const pt=project(shop.jointPoint(seam))
+     if(!pt)continue
+     const wave=Math.max(0,Math.min(1,(elapsed-i*.42/seams.length)*4))
+     const pulse=Math.sin(Math.PI*wave)
+     ctx.beginPath();ctx.arc(pt[0],pt[1],(5+4*pulse)*scale,0,2*Math.PI)
+     ctx.fillStyle=effect?gold:'#1c554d';ctx.fill();stroke(effect?'#fff7de':mint,1.4)
+     if(effect&&pulse>0){
+      ctx.beginPath();ctx.arc(pt[0],pt[1],(9+16*wave)*scale,0,2*Math.PI);stroke(gold,1.7*pulse)
+     }
+    }
+    return
+   }
+   if(hovered){
+    if(hovered.group)for(const u of hovered.group)if(!lit.has(u.key)&&u!==hovered)trace(shop.pose(u),mint,false,'parent')
+    trace(shop.pose(hovered),hovered.group?gold:'#e5faff',false,true)
+   }
    if(points&&chosen.length===2&&plan?.poses){
     const slide=Math.max(0,1-(s.time-pickedAt)/.38)**3
     const delta=geo.scale(geo.sub(plan.from,plan.to),slide)
@@ -706,7 +906,7 @@ function createBinder(geo,shop,sound){
    }
   })
  }
- return {targets,reset,select,action,pointer,draw,show(on){dock.hidden=!on}}
+ return {targets,reset,select,action,pointer,draw,get pending(){return chosen.length>0},show(on){dock.hidden=!on}}
 }
 
 // Anchor each measurement on the corresponding side of the saw plane.

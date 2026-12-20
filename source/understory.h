@@ -1,90 +1,190 @@
 namespace woodland {
-bool builtOver(float x,float y){
+// Tree identities belong to the immutable grove, not to a temporary
+// blocker. Rendering, collisions, nesting, the axe and the beam all
+// consult this live overlay after fetching the natural candidate.
+float parkedX(){return params[114]?params[112]:X+params[17];}
+float parkedY(){return params[114]?params[113]:Y+params[18];}
+void updateParking(){
+ static float a,b,yaw;
+ static bool parked;
+ bool on=params[16]==1;
+ if(on!=parked||(on&&(a!=parkedX()||b!=parkedY()||yaw!=params[19]))){
+  a=parkedX();b=parkedY();yaw=params[19];parked=on;
+  ++grove::treeStamp;stored=false;
+ }
+}
+bool blocked(Fir tree){
+ using namespace grove;
+ float x=tree.x,y=tree.y;
+ if(gone(x,y))return false; // Never erase a saved stump.
+ if(modified(fl(x),fl(y)))return true;
+ if(params[16]==1&&ab(x-parkedX())<10&&ab(y-parkedY())<10&&
+    hullOverlap(x-parkedX(),y-parkedY(),sin1(params[19]),cos1(params[19]),.6f))return true;
+ if(!stemCount||!occupied[bucket(fl(x*.125f),fl(y*.125f))])return false;
+ float base=terrainZ(x,y),trunk=mx(.14f,.035f*tree.h*girth(x,y,tree.h));
+ for(int k=0;k<stemCount;k++){
+  auto p=stems[k];if(p[8]!=4||p[15]<0)continue;
+  float r=p[6]+ab(p[12]),w=r+mx(trunk,tree.h*.22f);
+  if(x<mn(p[0],p[3])-w||x>mx(p[0],p[3])+w||y<mn(p[1],p[4])-w||y>mx(p[1],p[4])+w)continue;
+  float a=p[3]-p[0],b=p[4]-p[1],c=p[5]-p[2],u=x-p[0],v=y-p[1];
+  // Clip the timber to each height band before measuring separation.
+  // High bridges and tunnels should leave the vegetation intact.
+  auto intersects=[&](float bottom,float radius){
+   float lo=bottom-r,hi=base+tree.h+r;
+   if(mx(p[2],p[5])<lo||mn(p[2],p[5])>hi)return false;
+   float f=sat((a*u+b*v)/mx(.00001f,a*a+b*b));
+   if(ab(c)>.0001f){
+    float l=(lo-p[2])/c,h=(hi-p[2])/c;
+    f=mx(mn(l,h),mn(mx(l,h),f));
+   }
+   return sq(u-a*f)+sq(v-b*f)<=sq(radius+r);
+  };
+  if(intersects(base,trunk)||intersects(base+.38f*tree.h,.22f*tree.h))return true;
+ }
+ return false;
+}
+bool builtOver(float x,float y,bool solid){
  using namespace grove;
  if(!occupied[bucket(fl(x*.125f),fl(y*.125f))]||ab(x-X)>218||ab(y-Y)>218)return false;
  for(int k=0;k<stemCount;k++){
-  auto p=stems[k];if(p[8]!=4)continue;
+  auto p=stems[k];if(p[8]!=4||p[15]<0)continue;
   float u=x-p[0],v=y-p[1];
   if(ab(u)>23||ab(v)>23)continue;
   float a=p[3]-p[0],b=p[4]-p[1],f=sat((a*u+b*v)/mx(.001f,a*a+b*b));
-  if(sq(u-a*f)+sq(v-b*f)<sq(p[6]+.52f))return true;
+  if(sq(u-a*f)+sq(v-b*f)<sq(p[6]+(solid?0.f:.52f)))return true;
  }
  return false;
 }
 // Beyond individual twigs keep an opaque trunk and two interlocking
 // crowns. The same shape casts onto the ground at all detail settings.
-void distant(Fir t,U id,float z,float d){
+void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool upper=false){
  // Keep each silhouette through descent. Scatter its fade band by
  // plot, well above the approach and the transition to branches.
- float depth=mx(d,h*.55f);
+ float depth=mx(d,h*.55f)/treeScale();
  float stagger=.77f+.23f*rand1(id+74);
- float size=sm(570,302,d/(stagger*rangeScale))*sm(1650,580,h/stagger);
- if(size<=0)return;
- float w=t.h*size,a=rand1(id+42)*TAU;
+ float edge=upper?mn(1200,890*rangeScale):mn(611,570*rangeScale);
+ float size=skyline?treeCover(d):sm(edge,.55f*edge,d/stagger)*
+     sm((upper?2040:1650)*stagger,upper?890:580,h);
+ if(size<=.002f||weather::bare(t.x,t.y))return;
+ float w=t.h,a=rand1(id+42)*TAU;
  LocalRig rig;
  V o={t.x-modelTile.x,t.y-modelTile.y,z-.18f},top=o+V{0,0,w};
- int kind=treeKind(t.x,t.y,t.h,id,z);
+ int kind=species>=0?species:treeKind(t.x,t.y,t.h,id,z);
  bool broad=kind!=0;
+ bool flat=kind==3||kind==5||kind==12;
+ if(flat)top.z-=w*.08f;
  V shade=treeLeaf(kind,id);
  fade=fog(root(d*d+sq(z-Z)));
  if(kind==10||kind==15)top.z+=w*.10f;
- if(!shadowPass&&depth<146)rod(o,o+V{0,0,w*.61f},w*.021f,w*.013f,rgb(treeBark(kind)),depth<68?9:6,true);
- const int sides=depth<85*stagger?8:depth<155*stagger?6:3;
- int layers=depth<154*stagger?2:1;
+ // At distance only the upper canopy survives. Keep the exact three
+ // crown corners of the next LOD. Reduce footprint, not the full tree.
+ float footprint=root(size),height=sm(0,.28f,size);
+ top.z=o.z+(top.z-o.z)*height;
+ float trunk=sm(228,104,depth/stagger);
+ if(!shadowPass&&trunk>.01f)rod(o,o+V{0,0,w*.68f},w*.024f*trunk,w*.014f*trunk,rgb(treeBark(kind)),depth<68?9:6,true);
+ // Keep the branch silhouette while reducing a six-sided crown to
+ // three facets. The inserted vertices shrink onto the same edges
+ // before the simpler fan takes over, even when seen from above.
+ float fine=sm(197,112,depth/stagger);
+ const int sides=fine>0?6:3;
+ float round=broad?sm(120,45,depth/stagger):0;
+ float second=sm(174,89,depth/stagger);
+ int layers=second>.01f?2:1;
  for(int k=0;k<layers;k++){
-  float h0=broad?.56f:.26f;
-  V tip=top-V{0,0,w*(k?.21f:0)},bottom=o+V{0,0,w*(h0+(k||layers==1?0:.22f))};
-  float r=w*(kind==10||kind==15?.19f:broad?.31f:.19f)*(k||layers==1?1:.84f);
-  V prev={};
+  float h0=flat?.64f:broad?.52f:.26f;
+  V tip=top-V{0,0,w*(k?.21f:0)},bottom=o+V{0,0,w*(h0+(k?0:.19f*second))};
+  if(!shadowPass)bottom.z=mix(top.z,bottom.z,footprint*height);
+  float r=w*footprint*(flat?.52f:kind==10||kind==15?.19f:broad?.31f:.19f)*(k?second:1-.12f*second);
+  V prev={},upper={};
   for(int j=0;j<=sides;j++){
-   float b=a+TAU*(j%sides)/sides+1.8f*k;
-   V q=bottom+V{r*cos1(b),r*sin1(b),.055f*w*rand1(id+(j%sides))};
+   int index=(j%sides)*(6/sides);
+   float b=a+TAU*index/6+1.8f*k;
+   float span=index&1?mix(.5f,1,fine):1;
+   float noise=rand1(id+index);
+   if(index&1)noise=mix(.5f*(rand1(id+index-1)+rand1(id+(index+1)%6)),noise,fine);
+   V q=bottom+V{r*span*cos1(b),r*span*sin1(b),.055f*w*noise};
+   V shoulder=mix(q,mix(q,tip,.46f)+(q-bottom)*.31f,round);
    if(j){
     V col=shade*(k?.88f:1.14f);
-    if(!k&&j%3==1)col=mix(col,rgb(0xe2effc),.58f*winterCover(t.x,t.y));
-    surface(prev,q,tip,col);
+    if(!k&&(index==1||index==2))col=mix(col,rgb(0xe2effc),.58f*winterCover(t.x,t.y));
+    if(round>0){
+     surface(prev,q,upper,col*.84f);
+     surface(upper,q,shoulder,col*.86f);
+    }
+    surface(upper,shoulder,tip,col);
     if(depth<105)face(q,prev,bottom-V{0,0,.09f*w},tint(shade*.65f,.07f));
    }
-   prev=q;
+   prev=q;upper=shoulder;
   }
  }
 }
 void draw(){
- if(h>1650)return;
- const float radius=shadowPass?89:mn(570,570*rangeScale);
+ if(h>2040)return;
+ const float full=mn(611,570*rangeScale);
+ const float radius=shadowPass?89:mn(1200,890*rangeScale);
  int start=count;
- const int budget=quick?92000:compact?147000:235000;
+ const int budget=(quick?92000:compact?147000:235000)*mx(1,1+.3f*(treeScale()-1));
  // Expanding rings keep near interactive trees ahead of skyline detail.
  int cx=fl(X/spacing),cy=fl(Y/spacing);
- auto drawOne=[&](int i,int j){
+ const float core=shadowPass?radius:h>=1650?0:full+3;
+ auto drawOne=[&](int i,int j,bool outer=false){
   float u=(i+.5f)*spacing-X,v=(j+.5f)*spacing-Y;
-  if(u*u+v*v>sq(radius+3))return;
+  float radial=u*u+v*v;
+  if(radial>sq(radius+3))return;
+  if(outer?radial<=sq(core):radial>sq(core))return;
   if(!shadowPass&&u*front.x+v*front.y< -34-guard-ab(front.z)*(h+36))return;
+  if(outer){
+   float stagger=.77f+.23f*rand1(hash(seed(i,j)^0xa3719bu)+74);
+   if(radial>sq(radius*stagger+3)||h>2040*stagger)return;
+  }
   Plot *e=at(i,j);if(!e)return;
   auto t=e->tree;
   float d=root(sq(t.x-X)+sq(t.y-Y));
   if(d>radius)return;
-  float z=terrainZ(t.x,t.y);
+  U plotRev=bedCache::at(t.x,t.y);
+  if(e->rev!=plotRev){
+   e->ground=terrainZ(t.x,t.y);e->species=0;e->rev=plotRev;
+  }
+  float z=e->ground;
   if(!shadowPass&&!visible({t.x,t.y,z+t.h*.5f},t.h*.85f))return;
-  if(grove::active(t.x,t.y))return;
-  if(grove::gone(t.x,t.y)){
-   if(d<80)pine(t.x,t.y,t.h,e->id,z);
+  // The falling animation owns only the severed trunk. Route changes
+  // through the same stump/removal rules as the older forest lattice.
+  if(grove::gone(t.x,t.y)||grove::active(t.x,t.y)){
+   pine(t.x,t.y,t.h,e->id,z);
    return;
   }
   float detail=(quick?29:compact?40:54)*(.88f+.25f*rand1(e->id+31));
-  if(!shadowPass&&mx(d,h*.62f)<detail)pineModel(t.x,t.y,t.h,e->id,z);
+  float dist=mx(d,h*.62f)/treeScale();
+  if(!shadowPass&&dist<detail&&count-start<budget*3/4)pineModel(t.x,t.y,t.h,e->id,z,false,sm(.63f*detail,detail,dist));
   else {
    if(!shadowPass&&d<380)z=mix(z,groundAt(t.x,t.y),sm(380,210,d));
-   distant(t,e->id,z,d);
+   if(!e->species)e->species=1+treeKind(t.x,t.y,t.h,e->id,e->ground);
+   distant(t,e->id,z,d,false,e->species-1,outer||peak(i,j));
   }
  };
- for(int r=0;r<=radius/spacing+1;r++){
+ for(int r=0;core>0&&r<=core/spacing+1;r++){
   if(!shadowPass&&r>7&&(count-start>budget||count>CAP-160000))break;
   for(int x=-r;x<=r;x++){
    drawOne(cx+x,cy-r);
    if(r)drawOne(cx+x,cy+r);
   }
   for(int y=1-r;y<r;y++){drawOne(cx-r,cy+y);drawOne(cx+r,cy+y);}
+ }
+ // Visit only the selected plot in each distant 2x2 block. Use the
+ // same cell-centre test for both passes, including negative coordinates.
+ if(radius<=core)return;
+ auto crown=[&](int x,int y){
+  int i=(cx>>1)+x,j=(cy>>1)+y;
+  U bits=hash(seed(i,j)^0x725acfu);
+  drawOne(2*i+int(bits&1),2*j+int((bits>>1)&1),true);
+ };
+ for(int r=0;r<=radius/(2*spacing)+2;r++){
+  if(count-start>budget||count>CAP-160000)break;
+  for(int x=-r;x<=r;x++){
+   crown(x,-r);
+   if(r)crown(x,r);
+  }
+  for(int y=1-r;y<r;y++){crown(-r,y);crown(r,y);}
  }
 }
 // A broken rock face and a sloping, lichen or snow covered cap.
@@ -136,25 +236,41 @@ void fern(V o,float size,U id,V color){
 U brushStamp=1;
 struct Site {int x,y,layer;};
 Site cleared[131072];
+int clearedCount;
 int siteIndex(int i,int j,int layer){
  int k=hash(seed(i,j)^U(layer))&131071;
  while(cleared[k].layer&&(cleared[k].x!=i||cleared[k].y!=j||cleared[k].layer!=layer+1))k=(k+1)&131071;
  return k;
 }
-API(clearBrush) void clearBrush(){for(auto& s:cleared)s.layer=0;stored=false;++brushStamp;}
+API(clearBrush) void clearBrush(){clearedCount=0;for(auto& s:cleared)s.layer=0;stored=false;++brushStamp;}
 API(harvestBrush) void harvestBrush(int i,int j,int layer){
  if(layer!=0&&layer!=1)return;
- cleared[siteIndex(i,j,layer)]={i,j,layer+1};
+ // Keep empty buckets for failed probes even after a very long game.
+ if(clearedCount>=98304)return;
+ Site &site=cleared[siteIndex(i,j,layer)];
+ if(site.layer)return;
+ ++clearedCount;site={i,j,layer+1};
  stored=false;++brushStamp;
 }
 struct Patch {U id;float x,y,z,size;bool rock;};
+// The coarse terrain ring bridges a cave even where its faces are cut
+// out. Props there would float over the opening. Share the support check
+// across rendering, harvesting and collision for both sizes of brush.
+bool supportedPatch(float x,float y){
+ if(!hollows::near(x,y)&&!strata::cut(x,y))return true;
+ if(rockCover(x,y)<.75f)return false;
+ float z=terrainZ(x,y);
+ for(int i=-1;i<=1;i+=2)
+  if(ab(z-terrainZ(x+i,y))>1.2f||ab(z-terrainZ(x,y+i))>1.2f)return false;
+ return true;
+}
 bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool draw){
  if(cleared[siteIndex(x,y,layer)].layer)return false;
  if(layer){
   U id=seed(x,y);float a=(x+rand1(id))*9,b=(y+rand1(id+1))*9;
   if(sq(a-cx)+sq(b-cy)>sq(range)||tracks::hit(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
   float z=elevation(a,b);
-  if((draw&&!visible({a,b,z},2))||sculpt::offset(a,b)<-.06f||(hollows::near(a,b)&&rockCover(a,b)<=0))return false;
+  if((draw&&!visible({a,b,z},2))||sculpt::offset(a,b)<-.06f||!supportedPatch(a,b))return false;
   float k=sm(.04f,.25f,land(a,b))*(.25f+1.3f*sq(rand1(id+3)));
   out={id,a,b,z,k,!(id%7<3&&z<325&&waterDepth(a,b)==0)};
   return k>=.005f;
@@ -162,14 +278,15 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   U id=hash(seed(x,y)^0x735389u);
   float a=(x+rand1(id+1))*3,b=(y+rand1(id+2))*3;
 
-  if(sq(a-cx)+sq(b-cy)>sq(range)||!site(a,b)||tracks::hit(a,b)||modified(fl(a),fl(b))||builtOver(a,b))return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||!site(a,b)||tracks::hit(a,b)||modified(fl(a),fl(b)))return false;
   float z=terrainZ(a,b);
-  if((draw&&!visible({a,b,z},1.8f))||z>395||land(a,b)<.48f||waterDepth(a,b)>.01f||strata::cut(a,b))return false;
+  if((draw&&!visible({a,b,z},1.8f))||z>395||land(a,b)<.48f||waterDepth(a,b)>.01f||strata::cut(a,b)||!supportedPatch(a,b))return false;
   auto bio=habitat(a,b);
   if(bio.w>.5f&&(bio.kind==4||stream(bio)<1))return false;
   float grove=cover(a,b),patch=noise(a*.16f,b*.16f);
   float slope=ab(terrainZ(a+.9f,b)-terrainZ(a-.9f,b))+ab(terrainZ(a,b+.9f)-terrainZ(a,b-.9f));
   bool rock=rand1(id+9)<.045f+.24f*sm(.32f,1.3f,slope);
+  if(builtOver(a,b,rock))return false;
   if(!rock&&(rand1(id+8)>.95f*grove+.33f*patch-.09f||dryland(a,b)>.56f))return false;
 
  out={id,a,b,z,.36f+.82f*rand1(id+3),rock};
@@ -190,45 +307,70 @@ API(brushNear) float* brushNear(float x,float y){
  nearbyBrush[0]=n;
  return nearbyBrush;
 }
+// Visit the nearest rings first. A south-to-north scan used to spend the
+// mesh budget behind a bush, deleting it even at arm's length when turning.
+template<class Visit> void patchRings(int step,int radius,Visit visit){
+ int x=fl(X/step),y=fl(Y/step);
+ visit(x,y);
+ for(int r=1;r<=radius;r++){
+  if(count>CAP-110000)return;
+  for(int i=-r;i<=r;i++){visit(x+i,y-r);visit(x+i,y+r);}
+  for(int j=1-r;j<r;j++){visit(x-r,y+j);visit(x+r,y+j);}
+ }
+}
 void floor(){
- if(h>42)return;
+ if(h>36)return;
  LocalRig rig;
- int first=count,r=quick?13:18;
- int cx=fl(X/3),cy=fl(Y/3);
- for(int y=cy-r;y<=cy+r;y++)for(int x=cx-r;x<=cx+r;x++){
+ float range=63*root(rangeScale);
+ patchRings(3,int(range/3)+1,[&](int x,int y){
   Patch site;
-  if(!patchAt(x,y,0,site,r*3,X,Y,true))continue;
-  U id=site.id;float a=site.x,b=site.y,d=root(sq(a-X)+sq(b-Y));bool rock=site.rock;
-  if(count-first>(quick?25000:54000)||count>CAP-110000)return;
-  float size=site.size*sm(r*3,r*1.85f,d)*sm(42,19,h);
-  if(size<.06f)continue;
+  if(!patchAt(x,y,0,site,range,X,Y,true))return;
+  interaction::Record selected{2,site.x,site.y};
+  U id=site.id;float a=site.x,b=site.y,d=root(sq(a-X)+sq(b-Y));
+  float size=site.size*sm(range,range*(.57f+.15f*rand1(id+75)),d)*sm(36,19,h);
+  if(size<.025f)return;
   float snow=winterCover(a,b);
   space({a,b,groundAt(a,b)-size*.07f},id%100,1,d);
-  if(rock){
+  if(site.rock){
    stone(origin,size,id,snow);
    stone(origin+axisX*(size*.87f),size*.45f,id+9,snow);
-  }else if(id%3==0||size<.54f){
+  }else if(id%3==0||site.size<.54f){
    fern(origin,size,id,mix(rgb(0x70a93b),rgb(0x28614c),snow));
   }else{
    V leaf=mix(rgb(0x195743),rgb(0x93ba35),rand1(id+38)*(.98f-snow*.63f));
+   // Keep a solid silhouette. The four lobes grow out of a shared
+   // low-poly core. The site's species never depends on its faded size.
+   float dist=d/(detailScale*(.90f+.20f*rand1(id+32)));
+   float lobes=sm(quick?26:35,quick?13:18,dist);
+   float leaves=sm(22,12,dist),fruit=sm(17,10,dist);
+   float frost=sm(.12f,.74f,snow);
+   if(lobes<1){
+    float core=size*(1-lobes*lobes);
+    V p=pos(0,0,size*.37f);
+    oval(p,{core*.60f,core*.59f,core*.44f},leaf,5);
+    if(frost>.01f)oval(p+axisZ*(.29f*core),{.51f*core,.48f*core,.14f*core*frost},rgb(0xd9ecff),4);
+   }
+   if(lobes<.01f)return;
+   float w=size*lobes;
    for(int i=0;i<4;i++){
-    V p=pos(.32f*size*cos1(2.4f*i),.32f*size*sin1(2.4f*i),size*(.26f+.075f*i));
-    oval(p,{size*.39f,size*.37f,size*.33f},leaf*(.8f+.16f*i),d<15?6:5);
-    if(d<18)for(int j=0;j<11;j++){
+    V p=pos(.32f*w*cos1(2.4f*i),.32f*w*sin1(2.4f*i),size*.37f+w*(.075f*i-.11f));
+    oval(p,{w*.39f,w*.37f,w*.33f},leaf*(.8f+.16f*i),6);
+    if(leaves>.01f)for(int j=0;j<11;j++){
      float a=j*2.4f+i,dx=cos1(a),dy=sin1(a);
-     V u=V{dx,dy,.42f+rand1(id+51+j)}*size;
-     V h=V{-dy,dx,0}*(.077f*size);
-     V b=p+u*.23f,t=b+u*.18f;
-     V q=mix(b,t,.54f)+V{0,0,.042f*size};
+     V u=V{dx,dy,.42f+rand1(id+51+j)}*w;
+     V h=V{-dy,dx,0}*(.077f*w*leaves);
+     V b=p+u*.23f,t=b+u*(.18f*leaves);
+     V q=mix(b,t,.54f)+V{0,0,.042f*w*leaves};
      V tint=leaf*(1.14f+.64f*rand1(id+j));
      surface(b,q+h,t,tint*.9f);surface(b,t,q-h,tint);
     }
-    if(snow>.43f)oval(p+axisZ*(.24f*size),{.33f*size,.3f*size,.12f*size},rgb(0xd9ecff),d<17?6:4);
-    if(d<14&&id%4==1)for(int j=0;j<3;j++)
-     oval(p+axisX*(.34f*size)+axisY*(.06f*j)+axisZ*(.11f*size),{.049f,.046f,.055f},rgb(0xe34229),3);
+    if(frost>.01f)oval(p+axisZ*(.24f*w),{.33f*w,.3f*w,.12f*w*frost},rgb(0xd9ecff),5);
+    if(fruit>.01f&&id%4==1)for(int j=0;j<3;j++)
+     oval(p+axisX*(.34f*w)+axisY*(.06f*j)+axisZ*(.11f*w),V{.049f,.046f,.055f}*fruit,rgb(0xe34229),3);
    }
   }
- }
+ });
+
 }
 }
 
@@ -236,9 +378,11 @@ void floor(){
 // sites between two rendered frames. Never search the whole forest.
 namespace woodland {
 float beamSites[1+768*8];
-API(beamNear) float* beamNear(float x,float y,int festive){
+// Rendering, harvesting and rigid bodies share the same site addresses.
+// Physics needs stable ground heights even outside the camera mesh.
+float* sites(float x,float y,int festive,int range,bool physical){
  using namespace grove;
- constexpr int range=29;
+ auto ground=[&](float u,float v){return physical?terrainZ(u,v):groundAt(u,v);};
  int n=0;
  auto add=[&](int type,int i,int j,float a,float b,float z,float h,float r){
   if(n>=768)return;
@@ -247,10 +391,15 @@ API(beamNear) float* beamNear(float x,float y,int festive){
  };
  auto tree=[&](Fir p,U id){
   int i=fl(p.x),j=fl(p.y);
-  if(sq(p.x-x)+sq(p.y-y)>range*range||gone(p.x,p.y)||modified(i,j))return;
+  if(sq(p.x-x)+sq(p.y-y)>range*range||gone(p.x,p.y)||woodland::blocked(p))return;
   auto bio=habitat(p.x,p.y);
   if(p.h>4&&bio.kind==1&&bio.w>rand1(id+72))return;
-  add(0,i,j,p.x,p.y,groundAt(p.x,p.y),p.h,mx(.11f,mn(.48f,p.h*.025f)));
+  float z=ground(p.x,p.y),radius=mx(.11f,mn(.48f,p.h*.025f));
+  if(physical){
+   bool broad=treeKind(p.x,p.y,p.h,id,z)!=0;
+   radius=p.h*(broad?.035f:.02227f)*girth(p.x,p.y,p.h);
+  }
+  add(0,i,j,p.x,p.y,z,p.h,radius);
  };
  for(auto &t:perches)if(t.p.h&&ab(T-t.time)<1)tree(t.p,t.id);
  if(festive){tree({-6.18f,11.8f,7.42f},12);tree({6.18f,11.8f,7.42f},24);}
@@ -263,7 +412,7 @@ API(beamNear) float* beamNear(float x,float y,int festive){
  if(total)for(int j=fl(y)-range;j<=fl(y)+range;j++)for(int i=fl(x)-range;i<=fl(x)+range;i++){
   auto &s=cell(i,j);if(!s.used||s.removed)continue;
   float a=s.radius?s.cx:i+.5f,b=s.radius?s.cy:j+.5f;
-  add(1,i,j,a,b,groundAt(a,b),atHeight(a,b),s.radius?s.radius:.21f);
+  add(1,i,j,a,b,ground(a,b),atHeight(a,b)*(physical&&s.chipped?.51f:1),s.radius?s.radius:.21f);
  }
  for(int layer=0;layer<=1;layer++){
   int step=layer?9:3;
@@ -271,10 +420,39 @@ API(beamNear) float* beamNear(float x,float y,int festive){
   for(int i=fl((x-range)/step);i<=fl((x+range)/step);i++){
    Patch p;
    if(!patchAt(i,j,layer,p,range,x,y,false)||p.size<.05f)continue;
-   add((p.rock?2:4)+layer,i,j,p.x,p.y,groundAt(p.x,p.y),p.size*(p.rock?.65f:1.05f),p.size*(p.rock?.85f:.71f));
+   if(physical){
+    if(!p.rock)continue;
+    float z=ground(p.x,p.y);
+    add(2+layer,i,j,p.x,p.y,z,p.size*(layer?.47f:.57f),p.size*(layer?.85f:.76f));
+    if(!layer)add(2,i,j,p.x+cos1(p.id%100)*.87f*p.size,p.y+sin1(p.id%100)*.87f*p.size,z,.215f*p.size,.34f*p.size);
+   }else add((p.rock?2:4)+layer,i,j,p.x,p.y,groundAt(p.x,p.y),p.size*(p.rock?.65f:1.05f),p.size*(p.rock?.85f:.71f));
   }
  }
  beamSites[0]=n;
  return beamSites;
+}
+API(beamNear) float* beamNear(float x,float y,int festive){return sites(x,y,festive,29,false);}
+API(contactSites) float* contactSites(float x,float y,int festive){return sites(x,y,festive,10,true);}
+API(contactStamp) U contactStamp(){return grove::treeStamp+brushStamp+revision;}
+
+// Test the same boulders for foot placement and shoves. Reject most plots
+// by their cheap horizontal footprint before resolving a terrain patch.
+API(petRock) int petRock(double x,double y,float w){
+ for(int layer=0;layer<2;layer++){
+  int step=layer?9:3;
+  for(int j=fl((y-2.6f)/step);j<=fl((y+2.6f)/step);j++)
+  for(int i=fl((x-2.6f)/step);i<=fl((x+2.6f)/step);i++){
+   U id=layer?seed(i,j):hash(seed(i,j)^0x735389u);
+   float a=(i+rand1(id+1-layer))*step,b=(j+rand1(id+2-layer))*step;
+   float d=sq(x-a)+sq(y-b);
+   if(d>sq(w+1.36f))continue;
+   Patch p;
+   if(!patchAt(i,j,layer,p,3,x,y,false)||!p.rock)continue;
+   // Low stones fit under a larger animal's stride.
+   float height=p.size*(layer?.47f:.57f);
+   if(height>mx(.14f,w*.9f)&&d<sq(w+p.size*(layer?.85f:.76f)))return 1;
+  }
+ }
+ return 0;
 }
 }

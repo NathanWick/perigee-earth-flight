@@ -10,6 +10,7 @@ struct Pigment {int x,y,band;U stamp;float season;WaterPaint ground;};
 Pigment paint[256][256];
 U frame;
 bool active(int x,int y){
+ if(!runoff::gridArea.overlaps(x,y,0))return false;
  int k=runoff::get(x>>3,y>>3);
  return k>=0&&(runoff::tile[k].core||runoff::tile[k].bank);
 }
@@ -37,13 +38,15 @@ Grid vertex(int x,int y,Grid parent){
   auto &node=runoff::cells[runoff::index(x,y)];
   auto f=runoff::sample(x,y);
   float d2=sq((x-X)*chartEast)+sq(y-Y),d=root(d2);
-  float z=node.z+sculpt::offset(x,y)+f.lift;
+  float z=(strata::cut(x,y)?terrainZ(x,y):node.z+sculpt::offset(x,y))+f.lift;
   // The water pass samples this exact same bed. Fade the floor down
   // only where waves are visible so the far river retains its colour.
   auto &p=paint[x&255][y&255];
   int band=siltBand(f);
-  if(p.x!=x||p.y!=y||p.stamp!=revision||p.band!=band||p.season!=params[131])
-   p={x,y,band,revision,params[131],groundPaint(x,y,z-f.lift,sm(100,490,d),0,f)};
+  U bedRev=bedCache::at(x,y);
+  if(p.x!=x||p.y!=y||bedCache::dirty(x,y,p.stamp,bedRev)||p.band!=band||p.season!=params[131])
+   p={x,y,band,bedRev,params[131],groundPaint(x,y,z-f.lift,sm(100,490,d),0,f)};
+  p.stamp=bedRev;
   V col=p.ground.shade(x,y,z,0,f).lit();
   if(f.depth>0&&d<78&&h<108){
    float a=sm(78,22,d)*sm(108,15,h);
@@ -89,13 +92,32 @@ void draw(Grid a,Grid b,Grid c,Grid e,int span){
 // bed together at 4 m along natural banks, leaving the live hydraulic
 // mesh in charge of player edits. Vertices fade to the parent triangle
 // before leaving the refinement band.
+// A river survey depends on the chart and route footprint, never
+// the current water level. The moving shore is checked separately.
+struct Survey{int x,y;bool valid,refine,local,route;};
+Survey channel[4][76][76];
 bool riverCell(float x,float y,float span){
  if(span<8||span>64||h>4100||mx(ab(x-X),ab(y-Y))>1960+span)return false;
- auto b=habitat(x,y);
- if(b.w>0&&(b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<51+2.5f*span)return true;
- if(!runoff::tiles&&!runoff::reach::count&&!runoff::flood::on)return false;
- if(b.kind==0&&runoff::reach::near(x,y)&&district::ready&&district::at(x,y).water<48+2*span)return true;
+ int i=fl(x/span),j=fl(y/span);
+ auto &s=channel[__builtin_ctz(int(span))-3][U(i+64000000)%76][U(j+64000000)%76];
+ bool local=watershed::eligible(x,y);
+ // The survey describes the natural channel. A new edit changes
+ // only the live footprint below, unless a routed reach enters/leaves.
+ bool route=runoff::reach::near(x,y)&&district::ready;
+ if(!s.valid||s.x!=i||s.y!=j||s.local!=local||s.route!=route){
+  auto b=habitat(x,y);
+  bool refine=b.w>0&&(b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<51+2.5f*span;
+  bool routed=b.kind==0&&route;
+  if(!refine&&(local||routed)){
+   auto w=district::at(x,y);
+   refine=(local&&w.reach>=watershed::first)||(routed&&w.water<48+2*span);
+  }
+  s={i,j,true,refine,local,route};
+ }
+ if(s.refine)return true;
+ if(!runoff::tiles&&!runoff::flood::on)return false;
  if(runoff::river::lake::surface(x,y)>runoff::dry)return true;
+ if(!runoff::flood::on&&!runoff::gridArea.overlaps(x,y,span/2))return false;
  for(int j=int(y-span/2);j<=y+span/2;j+=8)for(int i=int(x-span/2);i<=x+span/2;i+=8)
   if(active(i,j)||runoff::flood::stamp(i,j))return true;
  return false;
@@ -104,7 +126,7 @@ bool riverCell(float x,float y,float span){
 // texture thrashed on opposite bends. Index a whole 4 km window, spending
 // a full pigment record only on actual river vertices. Dry samples are a
 // shared sentinel. Page tags and owner checks make wraparound harmless.
-struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;};
+struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;U excluded,rock;};
 struct Page{int x,y;U rev;float season;bool survey;unsigned short slot[16][16];};
 Page pages[64][64];
 RiverNode banks[65535];
@@ -112,18 +134,22 @@ int cursor;
 RiverNode* riverNode(int x,int y){
  int i=x>>6,j=y>>6;
  auto &p=pages[i&63][j&63];
- bool survey=runoff::reach::near(x,y)&&district::ready;
- if(p.rev!=revision||p.x!=i||p.y!=j||p.season!=params[131]||p.survey!=survey){
-  p.rev=revision;p.x=i;p.y=j;p.season=params[131];p.survey=survey;
+ bool survey=watershed::eligible(x,y)||(runoff::reach::near(x,y)&&district::ready);
+ // Keep the page's address table across local strokes. A wet node
+ // owns its survey stamp, so only the touched bank needs repainting.
+ U bedRev=bedCache::since(0);
+ if(p.rev!=bedRev||p.x!=i||p.y!=j||p.season!=params[131]||p.survey!=survey){
+  p.rev=bedRev;p.x=i;p.y=j;p.season=params[131];p.survey=survey;
   memset(p.slot,0,sizeof p.slot);
  }
  auto &slot=p.slot[(x>>2)&15][(y>>2)&15];
  // Only shelf and flood edges can turn previously dry land into water
  // between terrain edits. The local core is fixed by the edit revision.
  bool pond=runoff::river::lake::surface(x,y)>runoff::dry||runoff::flood::stamp(x,y);
- if(slot==65535&&!pond)return nullptr;
+ if(slot==65535&&!pond&&!active(x,y))return nullptr;
  auto *old=slot&&slot<65535?&banks[slot]:nullptr;
- bool fresh=!old||old->x!=x||old->y!=y;
+ U rock=bedCache::at(x,y);
+ bool fresh=!old||old->x!=x||old->y!=y||bedCache::dirty(x,y,old->rock,rock);
  if(fresh){
   auto area=habitat(x,y);
   float bank=area.w*sm(48,23,stream(area));
@@ -132,11 +158,13 @@ RiverNode* riverNode(int x,int y){
   if(!pond&&!bank){slot=65535;return nullptr;}
   if(++cursor==65535)cursor=1;
   slot=cursor;old=&banks[slot];old->x=x;old->y=y;old->bank=bank;
-  old->bed=baseTerrain(x,y)+sculpt::offset(x,y);
+  old->bed=terrainZ(x,y);
  }
- auto &v=*old;
+ auto &v=*old;v.rock=rock;
+ if(v.bank<1&&active(x,y))v.bank=1;
  if(!v.bank&&!pond)return nullptr;
- U flow=runoff::stamp(x,y);
+ if(fresh)v.excluded=0;
+ U flow=runoff::stamp(x,y,v.excluded);
  if(fresh||flow!=v.flow){
   v.flow=flow;
   auto water=runoff::sample(x,y);
@@ -149,8 +177,33 @@ RiverNode* riverNode(int x,int y){
  return old;
 }
 void river(Grid a,Grid b,Grid c,Grid e,int span){
- Grid row[2][17];
+ // The broad survey can flag a whole 64 m tile around a bend. A
+ // tile with no changed samples was emitting 512 coplanar triangles.
+ // Keep both original diagonals and the full 4 m grid everywhere
+ // water, banks or active edits actually modify the parent.
  int n=span/4;
+ int x0=int(a.local.x+terrainOrigin.x),y0=int(a.local.y+terrainOrigin.y);
+ struct Detail{float weight,d2,z,cover;V color;};
+ Detail detail[17][17];
+ U wet[17]={};
+ U any=0;
+ for(int j=0;j<=n;j++)for(int i=0;i<=n;i++){
+  int x=x0+4*i,y=y0+4*j;
+  float r=mx(ab(x-X),ab(y-Y));
+  float strength=mx(sm(4*N,6*N,r),sm(220,510,h));
+  if(strength<=0||r>=1880)continue;
+  float d2=sq(x-X)+sq(y-Y);
+  float k=sm(1880,1140,root(d2))*sm(4100,3100,h)*strength;
+  if(k<=0)continue;
+  if(auto v=riverNode(x,y)){
+   if(v->bank<1&&runoff::river::lake::surface(x,y)<=runoff::dry&&!runoff::flood::stamp(x,y))k*=v->bank;
+   if(k<=0)continue;
+   detail[j][i]={k,d2,v->z,v->cover,v->s.lit()};
+   wet[j]|=1u<<i;any=1;
+  }
+ }
+ if(!any){groundFace(a,b,e);groundFace(a,e,c);return;}
+ Grid row[2][17];
  for(int j=0;j<=n;j++)for(int i=0;i<=n;i++){
   float f=mn(i,j)/n,g=ab(i-j)/n;
   auto &side=i>=j?b:c;
@@ -158,18 +211,11 @@ void river(Grid a,Grid b,Grid c,Grid e,int span){
   p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
   p.col=a.col+(e.col-a.col)*f+(side.col-a.col)*g;
   p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
-  int x=p.local.x+terrainOrigin.x,y=p.local.y+terrainOrigin.y;
-  float r=mx(ab(x-X),ab(y-Y));
-  float strength=mx(sm(4*N,6*N,r),sm(220,510,h));
-  if(strength>0&&r<1880){
-   float d2=sq(x-X)+sq(y-Y),d=root(d2);
-   float k=sm(1880,1140,d)*sm(4100,3100,h)*strength;
-   if(k>0)if(auto v=riverNode(x,y)){
-    if(v->bank<1&&runoff::river::lake::surface(x,y)<=runoff::dry&&!runoff::flood::stamp(x,y))k*=v->bank;
-    p.cover=mix(p.cover,v->cover,k);
-    p.local.z=mix(p.local.z,v->z-d2/12742000,k);
-    p.col=mix(p.col,mix(v->s.lit(),haze,fog(d)),k);
-   }
+  if(wet[j]&(1u<<i)){
+   auto q=detail[j][i];float k=q.weight;
+   p.cover=mix(p.cover,q.cover,k);
+   p.local.z=mix(p.local.z,q.z-q.d2/12742000,k);
+   p.col=mix(p.col,mix(q.color,haze,fog(root(q.d2))),k);
   }
   p.p=terrainCam(p.local);
   auto &curr=row[j&1],&prev=row[1-(j&1)];

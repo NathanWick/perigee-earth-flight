@@ -25,8 +25,8 @@ place(-5,.18)
 place(5,2.38)
 for(const boost of [false,true]){
  start(0,boost?4.5:1.7)
- s.jv=3.8
- close(move({forward:1,boost}),.735)
+ s.jv=game.jumpSpeed
+ close(move({forward:1,boost}),.837)
  close(local()[1],y-.48)
  close(s.v,0)
  start(0,2,.7,true)
@@ -42,32 +42,56 @@ close(s.jump,2.1)
 start(-5,1)
 close(move({forward:1}),.36,.02)
 assert(local()[1]>y+.5)
+start(9,0)
+s.jv=game.jumpSpeed
+move({},88)
+assert(s.jump>0)
+move({},5)
+assert.equal(s.jump,0,'back on the ground within 0.775 seconds')
 start(5,0)
-s.jv=3.8
+s.jv=game.jumpSpeed
 close(move({}),.42)
 start(5,0,.1,true)
 close(move({lift:1,boost:true}),.42)
 console.log('Low step, jump, hover, boost, overhead beam and deliberate overflight passed')
 
-start(0,11)
+// Compare the complete velocity and displacement history, including input
+// changes. A cap or a different acceleration curve must fail this replay.
+function trace(){
+ const samples=[]
+ function play(input,n){
+  for(let i=0;i<n;i++){
+   step(input)
+   samples.push([...local(),s.east,s.north,s.jv,s.v,s.jump])
+  }
+ }
+ start(0,11)
+ s.dashTime=0
+ play({forward:1},40)
+ close(s.v,3.2)
+ play({side:.5},26)
+ play({forward:1,side:1},30)
+ play({side:-1,boost:true},65)
+ close(s.v,11,.05)
+ play({side:-1,boost:true,quick:true},32)
+ play({side:-1,boost:true,superSprint:true},12)
+ play({},42)
+ start(0,11,8,true)
+ play({forward:1},85)
+ close(s.v,10.5,.03)
+ play({side:1,forward:1,lift:1,boost:true,padPower:1},30)
+ play({side:-1,lift:-1,boost:true},15)
+ play({},90)
+ start(0,11)
+ return samples
+}
+const normal=trace()
 game.trials.materials=true
 kit.padBuild('build');frame()
 assert(kit.placing)
-s.north=11
-move({forward:1,boost:true,quick:true})
-close(local()[1],y-11+1.35)
-close(s.v,1.35)
-move({forward:1,side:1})
-close(s.v,1.35)
-s.wings=true;s.jump=.7;s.jv=13
-move({lift:1,boost:true,forward:1})
-close(s.v,1.35)
-assert(s.jump<1.75)
-move({},30)
-assert(s.v<.005)
-s.wings=false;s.jump=0;frame()
+assert.deepEqual(trace(),normal,'Carrying must use regular ground and flight controls')
 kit.padBuild('adjust')
 assert(kit.adjusting)
-move({forward:1})
-close(s.v,.65)
-console.log('Placement, sprint carryover, diagonals, flight, braking and Adjust passed')
+assert.deepEqual(trace(),normal,'Adjust must only change the wood controls')
+assert(kit.adjusting)
+console.log('Walking, diagonals, running, sprint, flight, lift and braking match in Build and Adjust')

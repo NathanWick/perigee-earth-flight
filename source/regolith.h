@@ -68,8 +68,16 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
 }
 V soil(V col,V ray,float z){
  float dist=1/z;
- if(dist>360)return col;
  float x=X+ray.x*dist/chartEast,y=Y+ray.y*dist;
+ if(kind==1){
+  // Match the hue of the lunar highlands. Grain follows the chart,
+  // including when it rebases, and fades before it becomes subpixel.
+  float dust=.18f*(rockNoise<128,128>(x/64,y/64)-.5f);
+  if(dist<8200) dust+=.16f*sm(8200,2400,dist)*(rockNoise<512,512>(x/16,y/16)-.5f);
+  if(dist<2100) dust+=.13f*sm(2100,440,dist)*(rockNoise<2048,2048>(x/4,y/4)-.5f);
+  col=col*V{.76f,.74f,.70f}*(1+dust);
+ }
+ if(dist>360)return col;
  float a=x*.25f,b=y*.25f;
  float grain=.29f*(rockNoise<2048,2048>(a,b)-.5f)+.19f*(rockNoise<16384,16384>(8*a,8*b)-.5f)*sm(320,45,dist);
  if(dist<74){

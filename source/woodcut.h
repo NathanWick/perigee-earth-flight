@@ -132,7 +132,8 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
  auto cut=marked&&d<90?findMark(fl(x),fl(y),false):nullptr;
  if(!stump&&!severed&&(!cut||!cut->n)){
   // Retain the round silhouette through the branch and crown transitions.
-  const int segments=d<9?sides:d<32?14:d<68?10:d<140?8:6;
+  float lod=d/treeScale();
+  const int segments=lod<9?sides:lod<32?14:lod<68?10:lod<140?8:6;
   rod(base,top,r0,r1,bark,shadowPass?n:segments,true);return;
  }
  if(stump){

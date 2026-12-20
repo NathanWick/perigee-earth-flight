@@ -46,8 +46,8 @@ V treeLeaf(int kind,U id){
  constexpr U palette[]={0x78a13d,0xb9b64c,0x3e7135,0x668947,0xcf602f,0x456c35};
  return rgb(palette[kind-10])*(.82f+.37f*rand1(id+39));
 }
-void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
- float k=ht*sm(2240,1360,d/rangeScale)*sm(1780,710,h/rangeScale);
+void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,float transition){
+ float k=ht*treeCover(d);
  if(k<.06f)return;
  space({x,y,z},id%23,k,d);
  V bark=rgb(treeBark(kind)),leaf=treeLeaf(kind,id);
@@ -68,8 +68,8 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
  V top=pos(lean,0,palm?.93f:.68f);
  // One crown in world space. Branches withdraw into this volume before
  // culling. Stagger by tree so a stand never changes detail as a unit.
- float lod=mx(d,h*.59f)/rangeScale*(.88f+rand1(id+57)*.24f);
- float branch=sm(quick?143:224,quick?62:99,lod);
+ float lod=mx(d,h*.59f)/treeScale()*(.88f+rand1(id+57)*.24f);
+ float branch=sm(quick?143:224,quick?62:99,lod)*(1-transition);
  float close=sm(265,95,lod);
  if(close<1&&!stump){
   V a=axisX*(.026f*(1-close)),b=axisY*(.026f*(1-close));
@@ -79,7 +79,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
  if(close>.001f)grove::trunk(pos(0,0,-.08f),top,wood*.035f*close,wood*.014f*close,bark,d<90?7:4,z,d,stump);
  // Small horizontal lenticels follow the taper of the original trunk.
  // Clip individual marks at the wound instead of hiding a whole band.
- if((kind==10||kind==11)&&d<36&&!shadowPass){
+ if((kind==10||kind==11)&&d<36*treeScale()&&!shadowPass){
   auto *m=grove::marked?grove::findMark(fl(x),fl(y),false):nullptr;
   V base=pos(0,0,-.08f);
   float kerf=grove::atHeight(x,y)*(stump&&grove::cell(fl(x),fl(y)).chipped?.51f:1.f);
@@ -163,8 +163,8 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump){
    rod(elbow,tip,.009f*k*twig,.003f*k*twig,bark,4);
    oval(tip,V{.139f,.125f,flat?.083f:.136f}*twig,mix(leaf,rgb(0xffde79),.094f)*(.91f+.067f*i),6);
   }
-  if(kind==13&&d<90)for(int j=0;j<3;j++){
-   V end=p+(axisX*(.13f*cos1(a+j*.5f))+axisY*(.15f*sin1(a+j*.5f))-axisZ*(.23f+rand1(id+i*3+j)*.24f))*sm(90,42,d);
+  if(kind==13&&lod<90)for(int j=0;j<3;j++){
+   V end=p+(axisX*(.13f*cos1(a+j*.5f))+axisY*(.15f*sin1(a+j*.5f))-axisZ*(.23f+rand1(id+i*3+j)*.24f))*sm(90,42,lod);
    surface(p-axisX*.06f,p+axisX*.056f,end,leaf*(.83f+j*.16f));
    surface(p-axisY*.069f,p+axisY*.049f,end,leaf*.95f);
   }

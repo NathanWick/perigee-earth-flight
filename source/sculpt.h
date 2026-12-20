@@ -27,7 +27,11 @@ API(rockCover) float rockCover(float x,float y){return strata::cover(x,y);}
 API(soilChange) float soilChange(float x,float y){return sculpt::offset(x,y);}
 extern "C" int modified(int,int);
 namespace sculpt {
-int brush(int x,int y,int cm,int id){
+// A preview uses the same pending-node plan as the actual edit. The
+// unchanged perimeter closes the interpolated volume at the brush rim.
+float surfacePlan[21*21][2];
+API(digSkin) float* digSkin(){return surfacePlan[0];}
+int brush(int x,int y,int cm,int id,bool preview=false){
  bool hand=id==32||id==38;
  int mode=(id-20)/3,size=(id-20)%3,r=size==0?3:size==1?6:10;
  if(id==38)r=3;
@@ -37,7 +41,7 @@ int brush(int x,int y,int cm,int id){
   if(modified(x,y)||modified(x-1,y)||modified(x,y-1)||modified(x-1,y-1))return 0;
   float dz=at(x,y).dz;
   if(cm<0&&(dz<=-2.999f||strata::cut(x,y)||rockCover(x,y)<=0))
-   return strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,33);
+   return preview?0:strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,33);
   if(cm>0&&strata::cut(x,y))
    return strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,35);
   if(id==32&&cm>0&&dz>=-.001f)return 0;
@@ -71,6 +75,18 @@ int brush(int x,int y,int cm,int id){
   pending[n++]={i,j,dz,true};
  }
  if(count+extra>150000)return 0;
+ if(preview){
+  int side=2*r+1;
+  for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){
+   auto &p=surfacePlan[(j+r)*side+i+r];
+   p[0]=p[1]=terrainZ(x+i,y+j);
+  }
+  for(int k=0;k<n;k++){
+   auto &p=pending[k];
+   surfacePlan[(p.y-y+r)*side+p.x-x+r][1]+=p.dz-at(p.x,p.y).dz;
+  }
+  return n?side:0;
+ }
  for(int k=0;k<n;k++){
   Node p=pending[k];auto &q=at(p.x,p.y);
   if(!count){left=right=p.x;bottom=top=p.y;}
@@ -79,5 +95,9 @@ int brush(int x,int y,int cm,int id){
   q=p;
  }
  return n;
+}
+API(digSurface) int digSurface(int x,int y,int cm,int id){
+ if(!(id>=23&&id<=25)&&!(id==32&&cm<0))return 0;
+ return brush(x,y,cm,id,true);
 }
 }

@@ -2,27 +2,43 @@
 // land pass intact. Cache the static shoreline, never cache wave phase.
 namespace tide {
 constexpr int D=196;
-struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;};
+struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;};
 Node cache[D][D];
-struct Point{V p; U color;bool water;float z,bed;};
+struct Point{V p; U color;bool water;float z,bed;Node *bank;};
 // A wet/dry edge ends where the bed meets the water plane. In particular
 // a dry vertex diagonal to the only wet corner never supplies a height.
 void shore(Point a,Point b,Point c){
  if(!a.water&&!b.water&&!c.water)return;
  if(a.water&&b.water&&c.water){tri(a.p,b.p,c.p,a.color,b.color,c.color);return;}
  auto edge=[](Point wet,Point bank){
+  // Far from the surveyed river, dry nodes omit the height lookup.
+  // A new pour can reach one. Resolve its actual bed only at contact
+  // so a bank high in the mountains never gets a side down to sea level.
+  if(bank.bank)bank.bed=terrainZ(bank.bank->i,bank.bank->j);
   float d=mx(.012f,wet.z-wet.bed);
   float u=mn(.975f,d/(d+mx(.005f,bank.bed-wet.z)));
   V bankAtWater=bank.p+projectRay({0,0,wet.z-bank.z});
   wet.p=mix(wet.p,bankAtWater,u);
+  wet.bed=mix(wet.bed,bank.bed,u);
   return wet;
  };
- Point v[]={a,b,c},out[4];int n=0;
+ Point v[]={a,b,c},out[4],lip[2];int n=0,sides=0;
  for(int i=0,j=2;i<3;j=i++){
-  if(v[i].water!=v[j].water)out[n++]=v[i].water?edge(v[i],v[j]):edge(v[j],v[i]);
+  if(v[i].water!=v[j].water)out[n++]=lip[sides++]=v[i].water?edge(v[i],v[j]):edge(v[j],v[i]);
   if(v[i].water)out[n++]=v[i];
  }
  for(int i=2;i<n;i++)tri(out[0].p,out[i-1].p,out[i].p,out[0].color,out[i-1].color,out[i].color);
+ // A moving front can end above a newly cut bed. Close only its exposed
+ // cross section, down to the same interpolated bed as the shore.
+ if(sides==2){
+  auto a=lip[0],b=lip[1];
+  float u=mx(0,a.z-a.bed),v=mx(0,b.z-b.bed);
+  if(mx(u,v)>.035f){
+   V low=a.p-projectRay({0,0,u}),foot=b.p-projectRay({0,0,v});
+   if(u>0)tri(b.p,a.p,low,b.color,a.color,a.color);
+   if(v>0)tri(low,foot,b.p,a.color,b.color,b.color);
+  }
+ }
 }
 Point strip[2][D];
 int total;
@@ -90,7 +106,7 @@ void draw(){
  float t=params[127]?params[127]:T;
  // One-metre edits can otherwise fall between both wave vertices.
 
- float step=fine?1.f:2.f;int dim=fine?D:100;
+ int step=fine?1:2,dim=fine?D:100;
  int ii=fl(X/step)-dim/2,jj=fl(Y/step)-dim/2;
  float fade=sm(145,16,h);
  // Below one step of packed opacity a patch has no visible contribution.
@@ -100,27 +116,34 @@ void draw(){
  float clip=(reach+4)*(reach+4);
  for(int j=0;j<dim;j++)for(int i=0;i<dim;i++){
   int u=i+ii,v=j+jj;
-  float x=u*step,y=v*step,d2=sq(x-X)+sq(y-Y);
+  V offset=gridOffset(u*step,v*step);
+  float x=u*step,y=v*step,d2=dot(offset,offset);
   auto &p=strip[j&1][i];
   if(d2>clip){p.water=false;p.p.z=-1e6f;continue;}
   auto &a=cache[U(u+33554432)%D][U(v+33554432)%D];
   U &flowStamp=lastFlow[U(u+33554432)%D][U(v+33554432)%D];
-  U stamp=fine||runoff::reach::count?runoff::stamp(x,y):0;
-  if(a.stamp!=revision||a.i!=int(x)||a.j!=int(y)||flowStamp!=stamp){
+  U bedRev=bedCache::at(x,y);
+  bool fresh=a.i!=int(x)||a.j!=int(y)||bedCache::dirty(x,y,a.stamp,bedRev);
+  a.stamp=bedRev;
+  U excluded=fresh?0:a.excluded;
+  U stamp=fine||runoff::reach::count?runoff::stamp(x,y,excluded):0;
+  a.excluded=excluded;
+  if(fresh||flowStamp!=stamp){
    flowStamp=stamp;
-   float soil=land(x,y);
-   bool wide=soil<.12f||habitat(x,y).kind==9;
    auto flow=runoff::sample(x,y);
+   float soil=fresh||flow.depth<0?land(x,y):0;
+   bool wide=fresh?soil<.12f||habitat(x,y).kind==9:a.wide;
    float edge=flow.depth>=0?(flow.depth>.001f?-mx(.5f,flow.depth*3):.8f):bankMeter(x,y,soil);
    int index=runoff::index(int(x),int(y));
    // The solver already owns the bed and level for this metre. Avoid
    // surveying its river and geology again for every wave vertex.
    float z=0;
    if(edge<4){
-    z=index>=0?runoff::cells[index].z+sculpt::offset(x,y):terrainZ(x,y);
+    z=index>=0&&!strata::cut(x,y)?runoff::cells[index].z+sculpt::offset(x,y):terrainZ(x,y);
     z+=flow.lift;
    }
-   a={int(x),int(y),revision,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),4.4f*(noise(.025f*x,.025f*y)-.5f),wide,{}};
+   float warp=fresh?4.4f*(noise(.025f*x,.025f*y)-.5f):a.warp;
+   a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded};
    if(flow.depth>0)a.current=runoff::current(int(x),int(y));
    if(flow.depth>=0){
 
@@ -137,8 +160,9 @@ void draw(){
   }
   p.water=a.edge<0&&d2<96*96;
   if(fine&&!p.water){
-   p.z=p.bed=a.z;p.p=toCam({x,y,a.z-d2/12742000});p.color=0;
-  }else if(a.edge<4&&d2<101*101&&visible({x,y,a.z},step*3)){
+   p.bank=a.edge>=4?&a:nullptr;
+   p.z=p.bed=a.z;p.p=gridCam(offset,a.z-d2/12742000);p.color=0;
+  }else if(a.edge<4&&d2<101*101&&visibleCam(gridCam(offset,a.z),step*3)){
    float f=fade*sm(96,26,root(d2)),edge=a.edge;
    float wave=crest(x,y,edge,t,a.warp);
    float current=root(dot(a.current,a.current));
@@ -150,7 +174,7 @@ void draw(){
    float strength=sm(.02f,1.48f,a.bed);
    float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave);
    if(edge>0)z-=edge*.17f;
-   p.z=z;p.bed=a.z-a.bed;p.p=toCam({x,y,z-d2/12742000});
+   p.z=z;p.bed=a.z-a.bed;p.p=gridCam(offset,z-d2/12742000);
    float breaker=sm(-18,-4,edge)*sm(.56f,1.12f,wave);
    float spray=sat(breaker*.92f+sm(-2.1f,0,edge+.61f*wave)*.87f);
    float foam=spray*sm(.06f,.7f,noise(.84f*x-.54f*t,.78f*y+.35f*t));

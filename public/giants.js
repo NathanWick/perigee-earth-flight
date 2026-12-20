@@ -242,10 +242,21 @@ const giants=(()=>{
   }
   o.tick=t;o.wasAir=!!o.air
  }
+ let cellX,cellY
+ const territories=[]
  function populate(x,y,t){
+  const load=!room&&typeof ambientLoad!=='undefined'?ambientLoad.level:0
   const ix=Math.round(x/6500),iy=Math.round(y/6500),active=[]
   function collect(o){
    if(Math.hypot(x-o.homeX,y-o.homeY)>20500)return
+   // The route is deterministic. Test the exact moving root before
+   // surveying footfalls, spine contacts and the crest ahead.
+   const at=point(o,distance(o,t))
+   o.d=Math.hypot(x-at.x,y-at.y)
+   if(o.d>=12000)return
+   if(load&&!o.admitted&&o.born<0&&o.d>(load===2?6500:9000)&&
+      o.id!==chosen&&o.id!==aimNext&&s.climb?.id!==o.id&&t-o.last>240)return
+   o.admitted=true
    // A rider can be closer to the tip than to the root by over 1 km.
    // Refine the ground path as soon as any section is within reach.
    o.contact=false
@@ -255,17 +266,20 @@ const giants=(()=>{
     for(let i=0;i<100;i+=4)if((o.spine[i]-a)**2+(o.spine[i+1]-b)**2<180**2){o.contact=true;break}
    }
    pose(o,t);if(!o.hp&&t-o.dead>=6.7)return
-   o.d=Math.hypot(x-o.x,y-o.y)
-   if(o.d<12000)active.push(o)
+   active.push(o)
   }
   for(const [id,o] of actors)if(o.born>=0){
    if(t-o.born>540&&s.climb?.id!==id)actors.delete(id)
    else collect(o)
   }
-  for(let u=ix-3;u<=ix+3;u++)for(let v=iy-3;v<=iy+3;v++){
-   const id=(5000+u)*10001+5000+v
-   if((Math.abs(u)>1||Math.abs(v)>1)&&wildCell(id))collect(actor(id))
+  if(ix!==cellX||iy!==cellY){
+   cellX=ix;cellY=iy;territories.length=0
+   for(let u=ix-3;u<=ix+3;u++)for(let v=iy-3;v<=iy+3;v++){
+    const id=(5000+u)*10001+5000+v
+    if((Math.abs(u)>1||Math.abs(v)>1)&&wildCell(id))territories.push(id)
+   }
   }
+  for(const id of territories)collect(actor(id))
   if(actors.size>48)for(const [id,o] of actors)if(o.born<0&&t-o.last>250&&!active.includes(o))actors.delete(id)
   near=active.sort((a,b)=>a.d-b.d).slice(0,12)
   c[252]=near.length

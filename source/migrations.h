@@ -11,20 +11,35 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  LocalRig tile;space({x,y,z},a,k,d);
  V fur=rgb(coats[t-13]),dark=fur*.6f,black=rgb(0x271f20),bone=rgb(0xffedc1);
  bool elephant=t==13,tall=t==14,zebra=t==15,lion=t==16,bird=t==17,croc=t==18,camel=t==19,goat=t==20,tapir=t==25;
+ bool close=d<20*detailScale&&!crowdLOD;
  float back=bird?.98f:croc?.14f:tall?1.34f:elephant?.93f:lion||tapir?.59f:goat?.67f:.94f;
- float bulk=elephant?.61f:tall?.31f:bird?.153f:croc?.135f:.27f;
+ float bulk=elephant?.61f:tall?.31f:bird?.153f:croc?.135f:tapir?.341f:zebra||camel?.317f:.27f;
  float span=bird?.27f:goat?.46f:elephant?.85f:.68f;
- float width=elephant?.52f:bird?.13f:.227f;
+ float width=elephant?.52f:bird?.13f:tapir?.294f:croc?.195f:.227f;
  float thick=elephant?.128f:bird?.016f:.057f;
  float lift=tall?1.42f:camel?.54f:zebra?.36f:bird?.57f:goat?.32f:elephant?.17f:croc?0:.11f;
- float graze=(bird||zebra||camel||goat)?feeding*.84f:0;
+ float graze=encounter::feedingPrey?feeding*.93f:(bird||zebra||camel||goat)?feeding*.84f:0;
+ anatomy::Expression expression(signature,t);
  float cycle=sm(.62f,1,speed);
- back*=1-.35f*resting;back+=.017f*speed*sin1(phase*6.5f);
+ back*=1-.35f*resting;back+=.017f*speed*sin1(phase*6.5f)+.012f*expression.breath;
  V body=pos(0,0,back);
- bool near=d<49,mid=d<110;
+ bool near=d<49*detailScale,mid=d<110*detailScale;
  int n=near?7:4;
- contact(x,y,span*k,width*k*1.3f,d,z,rgb(0x594424));
- oval(body,{span,width,bulk},fur,n);
+ contact(x,y,span*k,width*k*1.3f,d,z,rgb(0x594424),true);
+ if(close){
+  anatomy::Skin torso(true);
+  int rings=zebra?32:18;
+  for(int i=0;i<=rings;i++){
+   float u=i*2.f/rings-1,r=root(mx(0,1-sq(u*u)));
+   torso.section(body+axisX*(span*u),width*r,bulk*r,[&](float z,bool){
+    if(tapir&&u>-.76f&&u<.17f)return bone;
+    if(zebra&&sin1(29*u+1.55f*z)>-.17f)return black;
+    if(tall&&sin1(17*u+z)+cos1(7*z+u*4)>.34f)return rgb(0xa35121);
+    if(croc&&z>.35f&&i%2)return dark;
+    return z<-.64f?mix(fur,bone,.41f):fur;
+   });
+  }
+ }else oval(body,{span,width,bulk},fur,n);
  for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
   if(bird&&i<0)continue;
   float hip=bird?0:i*span*.62f,side=width*j*.63f;
@@ -32,6 +47,16 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
   V foot=pos(hip+step.reach,side,.04f);
   foot.z=supportAt(foot.x,foot.y,z,k*.215f)+(.026f+step.lift)*k;
   V joint=pos(hip+.055f*i+step.reach*.43f,side,back*.48f+.38f*step.lift);
+  if(croc){
+   joint=pos(hip-i*.143f,j*.267f,.154f);
+   foot=foot+axisY*(.224f*j)-axisX*(.51f*step.reach);
+  }
+  if(close&&!bird){
+   oval(pos(hip,side,back-.048f),{.163f,thick*1.51f,bulk*.967f},elephant?fur:mix(fur,dark,.19f),6);
+   if(elephant||lion)for(int n=-1;n<=1;n++)
+    oval(foot+axisX*(thick*1.04f)+axisY*(n*.53f*thick),{thick*.41f,thick*.36f,thick*.316f},elephant?bone:dark,5);
+   if(zebra)for(int r=0;r<4;r++)oval(mix(joint,pos(hip,side,back),.173f*r),{.093f,.093f,.036f},black,5);
+  }
   V leg=bird?rgb(0xd85355):zebra?black:dark;
   if(near){
    rod(pos(hip,side,back),joint,k*thick*1.48f,k*thick,bird?leg:fur,5);
@@ -39,48 +64,122 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
    oval(foot,{thick*1.2f,thick,thick*.72f},black,4);
   }else rod(pos(hip,side,back),foot,k*thick*1.4f,k*thick*.82f,leg,3);
  }
- float radius=elephant?.4f:bird?.077f:lion?.226f:.16f;
- if(croc||lion||zebra||elephant||tall||camel){
-  V tail=pos(-span-.28f,.14f*sin1(phase),croc?.06f:back-.32f);
+ float radius=elephant?.416f:bird?.096f:lion?.244f:croc?.166f:.181f;
+ if(croc){
+  V p=pos(-.463f,0,back);
+  for(int i=1;i<=12;i++){
+   float u=i/12.f;
+   V q=pos(-.463f-u*1.28f,.161f*u*sin1(phase*2-4*u),back*(1-.81f*u));
+   rod(p,q,k*.139f*(1.12f-u),k*.139f*(1.04f-u),fur);
+   if(close)rod(p,p+axisZ*(.221f*(1.13f-u))-axisX*.091f,k*.058f,0,dark);
+   p=q;
+  }
+ }else if(lion||zebra||elephant||tall||camel){
+  float wag=T*1.87f+expression.seed*TAU;
+  V tail=pos(-span-.28f,.143f*sin1(wag),back-.32f);
   rod(pos(-span*.7f,0,back),tail,(croc?.18f:.036f)*k,k*.023f,dark,4);
-  rod(tail,tail-axisX*(croc?.79f:.08f)-axisZ*(croc?0:.25f),k*.037f,.004f*k,black,4);
+  V tuft=tail-axisX*.082f-axisZ*.229f+axisY*(.098f*sin1(wag-.95f));
+  rod(tail,tuft,k*(zebra?.069f:.034f),.022f*k,black,4);
+  if(lion||tall)oval(tuft,{.056f,.047f,.086f},black,6);
  }
  {
   auto look=encounter::gaze(x,y,a,signature);
   encounter::Neck neckPose(span*.62f,look.angle*(croc||elephant?.52f:1));
   graze*=1-.76f*look.weight;
-  V head=pos(span+.17f+lift*.24f+graze*.37f,headTurn*(1-.91f*look.weight),mix(back+lift,.16f,graze)+.024f*sin1(phase+T*2.2f));
+  V head=pos(span+.17f+lift*.24f+graze*.37f,headTurn*(1-.91f*look.weight),mix(back+lift,.16f,graze)+.019f*expression.breath-.011f*speed*sin1(phase*6.5f-.56f));
   V base=pos(span*.62f,0,back+.02f);
   if(bird){
-   V curve=mix(base,head,.55f)-axisX*.105f;
-   rod(base,curve,k*.043f,k*.032f,fur);rod(curve,head,k*.032f,k*.029f,fur);
-  }else rod(base,head,k*bulk*.83f,k*radius*.74f,fur,5);
+   V p=base;
+   for(int i=1;i<=9;i++){
+    float u=i/9.f;
+    V q=mix(base,head,u)+axisX*(.096f*sin1(TAU*u)-.084f*sin1(PI*u));
+    rod(p,q,k*(.052f-u*.02f),k*(.049f-u*.019f),fur,6);p=q;
+   }
+  }else{
+   rod(base,head,k*bulk*.83f,k*radius*.74f,fur,7);
+   if(close&&(tall||zebra||camel))for(int i=0;i<=13;i++){
+    float u=i/14.f;
+    V p=mix(base,head,u)-axisX*mix(bulk*.63f,radius*.58f,u);
+    rod(p,p-axisX*(zebra?.166f:.125f)+axisZ*.046f,k*(tall?.069f:.046f),0,camel?dark:black,5);
+   }
+  }
   if(bird)bonds::band(mix(base,head,.55f)-axisX*.105f,head,.061f*k,k,.41f);
   else bonds::band(base,head,k*(elephant?.48f:lion?.32f:tall?.194f:croc?.19f:.176f),k,.65f);
-  if(lion)oval(head-axisX*.08f,{.26f,.29f,.328f},rgb(0x74391d),n);
+  if(lion){
+   oval(head-axisX*.08f,{.26f,.29f,.328f},rgb(0x74391d),n);
+   if(close)for(int i=0;i<17;i++){
+    V v=axisY*cos1(i*TAU/17)+axisZ*sin1(i*TAU/17);
+    rod(head+v*.193f,head+v*(.352f+.044f*sin1(i*4))-axisX*.164f,k*.112f,0,i%2?rgb(0x9d5423):rgb(0x64311e),6);
+   }
+  }
   oval(head,{radius*.98f,radius*.915f,radius},fur,n);
   V mouth=head+axisX*(croc?.56f:bird?.143f:elephant?.27f:.235f)-axisZ*(elephant?.31f:.071f);
   if(elephant){
-   V end=mouth+axisZ*(-.57f)+axisY*(.16f*sin1(phase*1.4f));
-   rod(head,mouth,.19f*k,.107f*k,dark);rod(mouth,end,.11f*k,.059f*k,dark);rod(end,end+axisX*.14f,.06f*k,.04f*k,dark);
-  }else rod(head,mouth,k*radius*.78f,k*radius*(bird?.21f:.45f),bird||zebra?black:dark,5);
+   V p=head;
+   for(int i=1;i<=12;i++){
+    float u=i/12.f;
+    V q=head+axisX*(.392f*sin1(u*2.24f)+.186f*sq(u*u))-axisZ*((.884f+.042f*sin1(T))*sin1(u*1.68f))+axisY*(.194f*u*sin1(T*1.21f+expression.seed*TAU-1.76f*u));
+    rod(p,q,k*(.202f-.146f*u),k*(.186f-.137f*u),i%2?fur:fur*.91f,7);p=q;
+   }
+  }else if(croc){
+   V p=mix(head,mouth,.51f);
+   oval(p,{.331f,.114f,.068f},fur,n);oval(p-axisZ*.066f,{.334f,.106f,.032f},bone,n);
+  }else if(tapir){
+   rod(head,mouth,.107f*k,.066f*k,fur);
+   rod(mouth,mouth-axisZ*.165f+axisX*(.043f+.047f*expression.breath),.066f*k,.041f*k,black);
+  }else if(bird){
+   rod(head,mouth,.063f*k,.039f*k,bone);
+   rod(mouth,mouth-axisZ*.093f+axisX*.021f,.043f*k,.006f*k,black);
+  }else{
+   rod(head,mouth,k*radius*.78f,k*radius*.45f,zebra?black:dark,6);
+   oval(mouth,{.095f,.089f,.076f},lion?bone:camel?rgb(0xdfb576):dark,7);
+   oval(mouth+axisX*.072f,{.034f,.057f,.029f},black,6);
+  }
   for(int j=-1;j<=1;j+=2){
    if(elephant){
-    oval(head+axisY*(.39f*j)-axisX*.17f,{.122f,.31f,.449f},dark,n);
+    V ear=head+axisY*(.436f*j)-axisX*(.143f+.073f*sin1(T*2+phase));
+    oval(ear,{.122f,.315f,.439f},dark,n);
+    if(close)oval(ear+axisX*.057f,{.078f,.243f,.34f},rgb(0xaf8880),7);
     rod(head+axisY*(.16f*j)-axisZ*.18f,mouth+axisY*(.21f*j)+axisX*.36f,.065f*k,0,bone,6);
    }else if(!bird&&!croc){
-    rod(head+axisY*(.07f*j),head+axisY*(.18f*j)+axisZ*.225f,.067f*k,.014f*k,fur,4);
+    float flick=.051f*expression.twitch(j);
+    if(lion||tapir){
+     V ear=head+axisY*((lion?.189f:.152f)*j)+axisZ*(.181f-flick);
+     oval(ear,{.08f,.084f,.089f},tapir?bone:fur,6);
+     if(close)oval(ear+axisX*.051f,{.047f,.053f,.061f},dark,6);
+    }else{
+     V tip=head+axisY*((.201f+flick)*j)+axisZ*((camel?.189f:.24f)-flick);
+     rod(head+axisY*(.07f*j),tip,.078f*k,.014f*k,fur,6);
+     if(close)rod(head+axisX*.072f+axisY*(.105f*j)+axisZ*.073f,tip+axisX*.014f,.043f*k,.006f*k,zebra?black:rgb(0xb76146),5);
+    }
    }
    if(tall||goat){
     V horn=head+axisY*(j*.077f)+axisZ*(goat?.48f:.26f);
     rod(head,horn,(goat?.08f:.025f)*k,.022f*k,black);
-    if(goat)rod(horn,horn-axisX*.29f-axisZ*.15f,.041f*k,0,black);
+    if(goat){
+     V q=horn;
+     for(int i=1;i<=7;i++){
+      V r=horn-axisX*(i*.058f)+axisZ*(.133f*sin1(i*.587f));
+      rod(q,r,.056f*k*(1-i*.121f),k*.053f*(1-i*.14f),i%2?dark:black,5);q=r;
+     }
+     rod(mouth,mouth-axisZ*.152f,.044f*k,0,dark,5);
+    }
    }
    if(!mid)continue;
    V eye=head+axisY*(radius*.845f*j)+axisX*(radius*.42f)+axisZ*.028f;
-   oval(eye,{.024f,.024f,.025f},black,4);
-   if(!bird&&d<15&&!crowdLOD){
-    oval(eye+axisY*(.016f*j)+axisZ*.012f,{.009f,.009f,.009f},bone,5);
+   if(croc)eye=eye+axisZ*.079f-axisY*(.049f*j);
+   if(close&&(zebra||camel||tall||goat||lion||tapir||bird)){
+    V patch=eye-axisX*(radius*.055f)-axisY*(radius*.009f*j);
+    oval(patch,V{.342f,.145f,.291f}*radius,bird?bone:zebra?black:mix(fur,bone,.53f),6);
+   }
+   anatomy::eye(eye,j,bird?.024f:elephant?.064f:lion?.05f:.041f,goat||lion||croc?rgb(0xe9a436):rgb(0x64402a),close,expression.blink,.744f,.621f);
+   if(close&&lion)for(int i=-1;i<=1;i++){
+    V p=mouth+axisY*(j*.073f);
+    rod(p,p+axisY*(j*.186f)+axisZ*(.043f*i),.006f*k,0,bone,4);
+   }
+   if(!bird&&d<15*detailScale&&!crowdLOD){
+    if(zebra||tall||camel||goat)oval(mouth+axisY*(j*.043f)+axisZ*.034f+axisX*.073f,{.019f,.015f,.014f},black,5);
+    if(croc)oval(mouth+axisY*(j*.036f)+axisZ*.038f,{.023f,.017f,.016f},black,5);
     if(lion)oval(mouth+axisY*(.052f*j)-axisZ*.018f,{.074f,.069f,.054f},bone,6);
     if(tall)oval(head+axisZ*.244f+axisY*(.08f*j),{.044f,.04f,.043f},dark,5);
     if(croc)for(int u=1;u<=5;u++){
@@ -96,9 +195,9 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  }
  if(camel)oval(pos(-.12f,0,back+.18f),{.34f,.218f,.35f},fur,n);
  for(int j=-1;j<=1;j+=2){
-  if(tapir)oval(body+axisY*(j*.15f),{.257f,.095f,.266f},bone,5);
+  if(!close&&tapir)oval(body+axisY*(j*.15f),{.257f,.095f,.266f},bone,5);
   if(!mid)continue;
-  if(tall||zebra){
+  if(!close&&(tall||zebra)){
    for(int u=0;u<9;u++){
     float x=u*.125f-.51f;
     float edge=root(1-sq(x/span));
@@ -110,7 +209,11 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
     }
    }
   }
-  if(bird)oval(pos(-.08f,.1f*j,back),{.207f,.054f,.089f},rgb(0xe34358),5);
+  if(bird){
+   oval(pos(-.08f,.1f*j,back),{.207f,.054f,.089f},rgb(0xe34358),6);
+   if(close)for(int i=0;i<5;i++)anatomy::feather(pos(.073f,.139f*j,back+.058f-.02f*i),
+    pos(-.349f,.105f*j,back+.015f*i),axisZ*.035f,i%2?rgb(0xd93949):fur);
+  }
  }
 }
 }
@@ -127,27 +230,7 @@ void wings(float x,float y,float z,float a,float k,float flap,int type,U signatu
  LocalRig tile;space(p,a,k,d);p=origin;
  bonds::band(p,pos(.44f,0,0),.14f*k,k,.54f);
  V c=rgb(type==10?0x432d23:type==11?0xff9632:coats[type-13]);
- if(d<65&&!butterfly){
-  oval(p,{.47f,.116f,.135f},c,4);
-  if(d<24){
-   oval(pos(.348f,0,.06f),{.154f,.143f,.146f},type==10?rgb(0xfff6d9):c,7);
-   for(int j=-1;j<=1;j+=2)oval(pos(.418f,.115f*j,.094f),{.034f,.024f,.031f},rgb(0x161627),6);
-  }
-  rod(pos(.33f,0,0),pos(.62f,0,-.02f),.096f*k,.01f*k,rgb(0xffbd38),4);
-  rod(pos(-.32f,0,0),pos(-1.1f,0,-.32f),.112f*k,.013f*k,parrot?rgb(0x1843ab):c,3);
- }
- for(int j=-1;j<=1;j+=2){
-  V v=pos(-.23f,0,0),u=pos(.31f,0,0);
-  V elbow=pos(.18f,j*.56f,.13f+.3f*flap),tip=pos(-.27f,j*(1.13f-.22f*ab(flap)),flap*.87f);
-  if(foldBody){
-   float bend=foldBody*(1.47f+.08f*flail);
-   elbow=pos(.18f-.56f*sin1(bend),j*(.08f+.48f*cos1(bend)),.13f);
-   tip=pos(-.27f-.7f*sin1(bend),j*(.09f+1.04f*cos1(bend)),.08f);
-  }
-  face(u,v,elbow,pack(mix(c,haze,fade)));
-  face(elbow,tip,v,pack(mix(parrot?rgb(0x1863e1):butterfly?rgb(0x302329):c*.7f,haze,fade)));
-  if(!foldBody&&(parrot||butterfly))face(elbow,tip,pos(.44f,.79f*j,.65f*flap),pack(parrot?rgb(0xffcc17):c));
- }
+#include "flight-plumage.h"
 }
 void currents(Habitat b){
  // Moving flecks and slender ribbons of foam follow the centreline downhill.

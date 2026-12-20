@@ -53,6 +53,23 @@ for(let i=0;i<species.length;i++){
 spawnLife.place(73);time+=12;assert(visitor());time+=169;assert(!visitor())
 assert.equal(data.size,0)
 console.log('137 animals spawn in front of player, register as selectable, leave on adoption or time out without changing saves')
+g.lagoon(false)
+s.yaw=0;s.tilt=.35
+spawnLife.hatch(3);spawnLife.hatch(73)
+assert.equal(visitor(),undefined)
+s.time+=.54
+const fox=visitor()
+assert.equal(fox.type,3)
+spawnLife.adopt(fox.id)
+assert(!visitor())
+spawnLife.hatch(62);replay(null);s.time+=1
+assert(!visitor(),'egg carried into a new session')
+spawnLife.hatch(62);s.time+=1
+assert.equal(visitor().type,62)
+time+=181;assert(!visitor())
+spawnLife.hatch(27);s.time+=1;assert(!visitor(),'aquatic egg on dry land')
+assert.equal(data.size,0)
+console.log('Reusable egg flight, adoption, timeout, water requirement and session isolation passed')
 s.climate=6;s.rain=s.charge=1
 skyRules.set(s,'dayLock',true);skyRules.set(s,'calm',true)
 const start=s.time

@@ -1,0 +1,222 @@
+// A global downhill graph. Cache indices are never addresses in the graph.
+// Generate from the untouched survey, before caves, excavations or live water.
+// A cache miss across a page boundary therefore resolves the very same node.
+namespace watershed {
+bool portal(float x,float y);
+using Id=long long;
+constexpr Id first=1LL<<40;
+constexpr int step=256,parts=8;
+bool enabled=true,regional=false;
+// Avoid building subpixel channels for a continental map or outer mesh.
+struct Regional{
+ bool saved=regional;
+ Regional(bool coarse){regional=coarse;}
+ ~Regional(){regional=saved;}
+};
+Id key(int i,int j){return first+(Id(i+131072)<<18)+(j+131072);}
+int east(Id k){return int((k-first)>>18)-131072;}
+int north(Id k){return int(k&262143)-131072;}
+bool eligible(float x,float y){
+ return enabled&&!regional&&district::ready&&mx(ab(x),ab(y))>9600&&ab(x)<30000000&&ab(y)<16000000;
+}
+// Earth Studio can preview relief at different strengths. Never bake
+// its temporary settings into a cached watershed shared with gameplay.
+struct SurveyScope{
+ float r=reliefBias,w=widthBias,v=valleyBias;
+ SurveyScope(){reliefBias=widthBias=valleyBias=0;}
+ ~SurveyScope(){reliefBias=r;widthBias=w;valleyBias=v;}
+};
+struct Node {
+ Id id;
+ float x,y,z,supply,flow;
+ int dx,dy;
+ bool outlet,routed;
+};
+Node nodes[256][256];
+int index(int x){return x&255;}
+Node& point(int i,int j){
+ Node &p=nodes[index(i)][index(j)];
+ Id id=key(i,j);
+ if(p.id==id)return p;
+ SurveyScope survey;
+ p={id};
+ U h=seed(i,j);
+ // Choose among low saddles inside the cell. A river or the sea acts
+ // as an outlet. Retain a margin for meanders, even at the dateline.
+ float low=1e8f;
+ for(int a=0;a<3;a++){
+  float x=i*step+int(64+128*rand1(h+2*a)),y=j*step+int(64+128*rand1(h+2*a+1));
+  if(mx(ab(x),ab(y))<10240)continue; // preserve village and reserve drainage
+  auto w=district::survey(x,y);
+  bool sea=land(x,y)<.046f;
+  float z=sea?0:bareRock(x,y,false,w);
+  bool outlet=sea||w.water<=0;
+  if(z<low||outlet){
+   p.x=x;p.y=y;p.z=low=z;p.outlet=outlet;
+   if(outlet)break;
+  }
+ }
+ if(low==1e8f||portal(p.x,p.y)){p.z=1e8f;p.outlet=true;return p;}
+ auto climate=district::weatherAt(p.x,p.y);
+ float snow=sm(1950,4100,climate.elevation);
+ p.supply=.34f+sm(.14f,.67f,climate.wet)*.84f+snow*.49f;
+ return p;
+}
+Node& route(int i,int j){
+ Node &p=point(i,j);
+ if(p.routed||p.outlet)return p;
+ p.routed=true;
+ float best=0;
+ for(int b=-1;b<=1;b++)for(int a=-1;a<=1;a++){
+  if(!a&&!b)continue;
+  auto &q=point(i+a,j+b);
+  if(q.z>=p.z-.015f)continue;
+  float grade=(p.z-q.z)/root(sq(q.x-p.x)+sq(q.y-p.y));
+  // Prefer a direct outlet over a marginally steeper, dry neighbour.
+  if(q.outlet)grade*=1.4f;
+  if(grade>best){p.dx=a;p.dy=b;best=grade;}
+ }
+ return p;
+}
+// Bounded upstream accumulation. The minimum contribution over 12 hops
+// exceeds the threshold. Once wet a channel cannot disappear downstream
+// just because its oldest headwaters fell out of the accumulation window.
+constexpr float threshold=4;
+float collect(int i,int j,int depth=12){
+ Node &p=point(i,j);
+ if(depth==12&&p.flow)return p.flow;
+ float total=p.supply;
+ if(depth)for(int b=-1;b<=1;b++)for(int a=-1;a<=1;a++){
+  if(!a&&!b)continue;
+  auto &q=route(i+a,j+b);
+  if(q.dx==-a&&q.dy==-b)total+=collect(i+a,j+b,depth-1);
+ }
+ if(depth==12)p.flow=total;
+ return total;
+}
+struct Arc {
+ Id id,next;
+ float x[parts+1],y[parts+1],s[parts+1],z0,z1,r0,r1,minX,minY,maxX,maxY;
+ bool outlet;
+ float length()const{return s[parts];}
+};
+Arc arcs[128][128];
+float radius(float flow){return mn(18,3.5f+1.65f*root(flow));}
+Arc& build(int i,int j){
+ Arc &e=arcs[i&127][j&127];
+ Id id=key(i,j);
+ if(e.id==id)return e;
+ SurveyScope survey;
+ e.id=id;e.next=0;
+ auto &p=route(i,j);
+ if(p.outlet||(!p.dx&&!p.dy)||collect(i,j)<threshold)return e;
+ int u=i+p.dx,v=j+p.dy;
+ auto &q=route(u,v);
+ // Do not paint a lone wet dash in a tiny closed depression.
+ if(!q.outlet&&!q.dx&&!q.dy){
+  bool upstream=false;
+  for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){
+   if(!a&&!b)continue;
+   auto &r=route(i+a,j+b);
+   if(r.dx==-a&&r.dy==-b&&collect(i+a,j+b)>=threshold)upstream=true;
+  }
+  if(!upstream)return e;
+ }
+ e.next=q.id;e.outlet=q.outlet;
+ e.r0=radius(p.flow);
+ e.r1=q.outlet?e.r0:radius(collect(u,v));
+ if(!q.outlet&&!q.dx&&!q.dy)e.r1*=1.65f; // terminal pool
+ e.z0=p.z;e.z1=q.z;
+ float dx=q.x-p.x,dy=q.y-p.y,L=root(dx*dx+dy*dy);
+ float nx=-dy/L,ny=dx/L;
+ U h=seed(i,j);
+ e.minX=e.maxX=p.x;e.minY=e.maxY=p.y;
+ // Sample the actual valley across three sections and interpolate
+ // the lateral offsets. All incoming arms share an exact endpoint.
+ float offset[5]={};
+ for(int a=1;a<4;a++){
+  float best=1e8f,t=a*.25f;
+  for(int n=-1;n<=1;n++){
+   float d=mn(31,L*.103f)*(n+.38f*(rand1(h+13*a+n)-.5f));
+   float x=mix(p.x,q.x,t)+d*nx,y=mix(p.y,q.y,t)+d*ny;
+   auto w=district::survey(x,y);
+   float score=bareRock(x,y,false,w)+.018f*ab(d)+.48f*rand1(h+13*a+n+35);
+   if(score<best){best=score;offset[a]=d;}
+  }
+ }
+ int stop=parts;
+ for(int a=0;a<=parts;a++){
+  float t=float(a)/parts,d=offset[a/2];
+  if(a&1)d=.5f*(d+offset[a/2+1])+10*(rand1(h+a+73)-.5f);
+  float x=e.x[a]=a==parts?q.x:mix(p.x,q.x,t)+nx*d;
+  float y=e.y[a]=a==parts?q.y:mix(p.y,q.y,t)+ny*d;
+  // Join the first wet survey station along the polyline. A long
+  // diagonal must not cross the river and climb out on the other bank.
+  auto wet=district::survey(x,y);
+  if(a>0&&wet.water<=0){
+   if(wet.level>=p.z){e.next=0;return e;}
+   e.z1=wet.level;e.outlet=true;stop=a;
+  }
+  e.minX=mn(e.minX,x);e.minY=mn(e.minY,y);e.maxX=mx(e.maxX,x);e.maxY=mx(e.maxY,y);
+  e.s[a]=a?e.s[a-1]+root(sq(x-e.x[a-1])+sq(y-e.y[a-1])):0;
+  if(a==stop){
+   for(int k=a+1;k<=parts;k++){e.x[k]=x;e.y[k]=y;e.s[k]=e.s[a];}
+   break;
+  }
+ }
+ return e;
+}
+Arc& arc(Id id){return build(east(id),north(id));}
+// Bin the nearby polylines once. The additional margin includes the
+// entire graded bank on both sides of a channel.
+struct Bin{Id id;int count;Id edges[25];};
+Bin bins[64][64];
+Bin& nearby(int i,int j){
+ Bin &b=bins[i&63][j&63];
+ if(b.id==key(i,j))return b;
+ b.id=key(i,j);b.count=0;
+ for(int v=j-2;v<=j+2;v++)for(int u=i-2;u<=i+2;u++){
+  auto &e=build(u,v);
+  if(e.next&&e.maxX>=i*step-96&&e.minX<=(i+1)*step+96&&e.maxY>=j*step-96&&e.minY<=(j+1)*step+96)b.edges[b.count++]=e.id;
+ }
+ return b;
+}
+void overlay(float x,float y,district::Layer &w){
+ // Existing wet channels own their beds. They are also the common
+ // case for chart sampling and downstream gauges far from the player.
+ if(w.water<=-30||!eligible(x,y))return;
+ bool surveyed=w.water<=0;
+ auto &b=nearby(fl(x/step),fl(y/step));
+ float best=1e8f;
+ for(int k=0;k<b.count;k++){
+  auto &e=arc(b.edges[k]);
+  if(x<e.minX-96||x>e.maxX+96||y<e.minY-96||y>e.maxY+96)continue;
+  float dist=1e8f,s=0;
+  for(int a=1;a<=parts&&e.s[a]>e.s[a-1];a++){
+   float dx=e.x[a]-e.x[a-1],dy=e.y[a]-e.y[a-1],px=x-e.x[a-1],py=y-e.y[a-1];
+   float t=sat((dx*px+dy*py)/(dx*dx+dy*dy));
+   float d=sq(px-t*dx)+sq(py-t*dy);
+   if(d<dist){dist=d;s=mix(e.s[a-1],e.s[a],t);}
+  }
+  float t=s/e.length(),edge=root(dist)-mix(e.r0,e.r1,t);
+  if(edge>=65)continue;
+  if(!surveyed&&(w.water>0?edge<w.water:edge<=0&&dist<best)){
+   best=dist;w.reach=e.id;w.t=s;w.span=65;
+   w.level=mix(e.z0,e.z1,t);
+  }
+  w.water=mn(w.water,edge);
+ }
+}
+}
+namespace district {
+Layer at(float x,float y){
+ auto w=survey(x,y);
+ watershed::overlay(x,y,w);
+ return w;
+}
+}
+API(worldStreams) int worldStreams(int on){
+ // Set once at world load before replaying any edits.
+ if(on>=0)watershed::enabled=on!=0;
+ return watershed::enabled;
+}

@@ -1,0 +1,91 @@
+// The skin is displaced and rounded after constructing each column. A ray
+// down the voxel grid can miss a visible lip, or hit the wall behind it.
+// Keep the pick index with the retained mesh and address edits by the
+// original, unrelaxed face. Heads are no longer used for welding after shade.
+int nextFace[maxFaces];
+void indexFaces(){
+ memset(heads,0,sizeof heads);
+ for(int j=0;j<nf;j++){
+  const auto &f=faces[j];
+  const auto &a=nodes[f.a],&c=nodes[f.c];
+  int &head=heads[index(a.x<c.x?a.x:c.x,a.y<c.y?a.y:c.y)];
+  nextFace[j]=head;head=j+1;
+ }
+}
+double surfaceHit[13];
+API(digFace) double* digFace(double x,double y,double z,float u,float v,float w,float reach){
+ const auto &r=retained;
+ if(!r.valid||r.rev!=revision||reach<=0||reach>24.01f)return nullptr;
+ // adj stores the final displaced vertex in the frame of the last bake.
+ // Preserve the camera residual separately even across the date line.
+ V origin={float(x-r.eye.x)-r.tail.x,float(y-r.eye.y)-r.tail.y,float(z-r.eye.z)};
+ // The sling traces short chords from successive positions along
+ // its 84 m arc. A valid chord can start far from the bake camera.
+ if(dot(origin,origin)>112*112)return nullptr;
+ V dir={u,v,w},normal={};
+ float best=reach;
+ int selected=-1;
+ auto triangle=[&](V a,V b,V c,int j){
+  V e=b-a,g=c-a,p=cross(dir,g);
+  float det=dot(e,p);
+  if(ab(det)<1.e-8f)return;
+  V d=origin-a;
+  float i=dot(d,p)/det;
+  if(i<-.00001f||i>1.00001f)return;
+  V q=cross(d,e);
+  float k=dot(dir,q)/det;
+  if(k<-.00001f||i+k>1.00001f)return;
+  float t=dot(g,q)/det;
+  if(t<.015f||t>best)return;
+  best=t;selected=j;normal=norm(cross(e,g))*(det>0?1.f:-1.f);
+ };
+ // Walk the narrow band around the cursor. Each bucket is visited once,
+ // regardless of how much of a large chamber happens to be visible.
+ float a=float(x-r.x),b=float(y-r.y),endX=a+u*reach,endY=b+v*reach;
+ for(int cy=fl(mn(b,endY))-2;cy<=fl(mx(b,endY))+2;cy++)
+ for(int cx=fl(mn(a,endX))-2;cx<=fl(mx(a,endX))+2;cx++){
+  if(ab((cx+.5f-a)*v-(cy+.5f-b)*u)>2)continue;
+  for(int link=heads[index(cx,cy)];link;link=nextFace[link-1]){
+   int j=link-1;
+   const auto &f=faces[j];
+   const auto &p=nodes[f.a],&q=nodes[f.b],&s=nodes[f.c],&t=nodes[f.d];
+   V centre=(p.adj+q.adj+s.adj+t.adj)*.25f;
+   V rel=centre-origin;
+   float along=dot(dir,rel);
+   if(along< -2.5f||along>best+2.5f||dot(rel,rel)-along*along>6.25f)continue;
+   V cam=centre+(r.eye-eye)+(r.tail-cameraTail);
+   if(p.pin||q.pin||s.pin||t.pin||dot(cam,cam)<324){
+    auto edge=[&](const Node &a,const Node &b){
+     return roundedEdge(a.adj,b.adj,a.normal,b.normal,a,b,(r.eye-eye)+(r.tail-cameraTail));
+    };
+    V e=edge(p,q),g=edge(q,s),h=edge(s,t),l=edge(t,p);
+    centre=(e+g+h+l)*.25f;
+    triangle(l,p.adj,centre,j);triangle(p.adj,e,centre,j);
+    triangle(e,q.adj,centre,j);triangle(q.adj,g,centre,j);
+    triangle(g,s.adj,centre,j);triangle(s.adj,h,centre,j);
+    triangle(h,t.adj,centre,j);triangle(t.adj,l,centre,j);
+   }else{
+    triangle(p.adj,q.adj,s.adj,j);triangle(s.adj,t.adj,p.adj,j);
+   }
+  }
+ }
+ if(selected<0)return nullptr;
+ const auto &f=faces[selected];
+ const auto &p=nodes[f.a],&q=nodes[f.b],&s=nodes[f.c],&t=nodes[f.d];
+ auto delta=[&](const Node &n){return V{float(n.x-p.x),float(n.y-p.y),float(n.k-p.k)};};
+ // The winding before smoothing points from rock into air. A wall
+ // belongs to the column on its solid side, even at a grazing angle.
+ V n=cross(delta(q),delta(t));
+ int nx=(n.x>0)-(n.x<0),ny=(n.y>0)-(n.y<0),nz=(n.z>0)-(n.z<0);
+ int i=r.x+(p.x<s.x?p.x:s.x)-(nx>0),j=r.y+(p.y<s.y?p.y:s.y)-(ny>0);
+ double hitZ=z+w*best;
+ // The visual point anchors lights and effects. Only the tool stamp
+ // is clamped to the original rock. Guessing the layer from p.k or hitZ
+ // can put a cut in a different ledge while leaving this one intact.
+ float cutZ=mx(f.bottom,mn(f.top,float(hitZ)));
+ surfaceHit[0]=x+u*best;surfaceHit[1]=y+v*best;surfaceHit[2]=hitZ;
+ surfaceHit[3]=i;surfaceHit[4]=j;surfaceHit[5]=nx;surfaceHit[6]=ny;surfaceHit[7]=nz;
+ surfaceHit[8]=best;surfaceHit[9]=cutZ;
+ surfaceHit[10]=normal.x;surfaceHit[11]=normal.y;surfaceHit[12]=normal.z;
+ return surfaceHit;
+}

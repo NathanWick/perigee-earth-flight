@@ -1,0 +1,92 @@
+# No Man’s Craft regression checks
+
+The test specialist protects behaviour players can see. Start with the failing player action, compare a second location or control case, and keep a small reproducible check in the same change as the fix. For rendering, inspect the triangles or rendered frame in addition to simulation state. For a moving effect, sample its path and final resting state.
+
+Run from the project root with Node 24. Rebuild `public/earth3d.wasm` with Zig 0.13 and `sh source/forge.sh` when engine sources change. Use `npm test` for the routine checks. The Node fixtures use private WebAssembly memory and temporary save data. Browser playtests belong in a separate profile.
+
+## Frame pacing and scene reuse
+
+Run `node source/bench-engine.mjs` to replay eight fixed camera paths. Supply scene names such as `Ship High Building` to isolate individual paths. The benchmark warms each scene for 24 frames and records 120 at a simulated 60 Hz. Timings include WebAssembly simulation, mesh generation and welding. Frame submission, JavaScript game logic outside the fixture, browser overhead and GPU time are excluded. Compare mean and 95th percentile CPU milliseconds on the same machine. At 60 Hz the entire game has 16.67 ms per frame.
+
+- `source/test-frame-work.mjs` checks pressure thresholds, hysteresis, retaining active wildlife, gradual return, co-op bypass, buffered flight, booster motion, pilot view, a landing transition, chart scale and preview versus placed timber.
+- `source/test-giants.mjs` covers the range check, distant deferral, first approach, retreat under load and summons. `source/test-timing.mjs` covers the frame meter and profiler.
+- Check the same route with F3 and F10 in the browser. Take off and descend through 39 m, pan the camera, turn the engines, toggle the cockpit, then land. Watch the feet, dust silhouettes, shorelines and horizon. Check both a local edit and a distant dam while moving. Record actual frame times separately from the CPU replay.
+- Two consecutive slow windows of at least 340 ms enable solo deferral above 20 ms per fresh frame. Above 29 ms the protected range narrows. Five windows below 18.6 ms end deferral. A tab suspension resets the sample. At most one waiting remote territory enters per frame during recovery. A nearby encounter always takes priority.
+
+### v126 replay results
+
+One paired run on the same Cloud machine gave the CPU times below, in milliseconds per frame. Both builds ran with normal spawn rules. The last column counts v126 frames where engine work alone exceeded 16.67 ms. Repeat on the target hardware before drawing conclusions about sustained browser FPS.
+
+| Path | v125 mean | v126 mean | v125 p95 | v126 p95 | v126 over budget / 120 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Idle | 3.46 | 1.62 | 11.00 | 4.19 | 0 |
+| Village | 3.63 | 2.55 | 14.31 | 10.35 | 0 |
+| Building | 5.94 | 3.10 | 16.50 | 6.17 | 1 |
+| Zoo | 4.19 | 2.79 | 28.23 | 18.65 | 8 |
+| Forest | 6.28 | 4.09 | 21.76 | 16.11 | 5 |
+| River | 6.24 | 3.32 | 14.03 | 5.67 | 3 |
+| Ship at 97 m | 53.66 | 3.87 | 71.30 | 22.85 | 15 |
+| Ship at 750 m | 50.76 | 2.03 | 71.90 | 18.91 | 10 |
+
+## Characters and controls
+
+- `source/test-anatomy.mjs` exercises all 137 species at three poses. `source/test-expressions.mjs` keeps stride fixed for 102 terrestrial and flying rigs, then samples eight close-ups through a blink cycle. Inspect the portraits after running `node source/gallery.mjs` and compare the eyes, feet and accessories with a moving animal.
+- Run `source/test-rangers.mjs` and visit the three rangers in Gilbert. Watch a greeting, leave and return. Check the helmet, hands and boots from both sides.
+- On foot and aboard, press Tab, use arrows and Enter, then Esc to back out of a category. Check that Tab still advances focus in the pause menu.
+
+## Picking, moving and cutting
+
+- `source/test-collisions.mjs` drops timber on positive and negative grades with several initial angles and update rates. Inspect both end rings and verify a raised ridge still supports the log.
+- `source/test-furniture.mjs` checks seating, a complete orbit, moving seats, standing by movement and confirmation, seat removal and drawer use with other tools. In the browser, use Enter or ×/A with the pickaxe and the binding tool, then check the selected tool and original camera after getting up.
+
+- `source/test-grip.mjs` pushes a log into left and right corners, reverses direction, collects offcuts during a lift, switches Snap on a stripped trunk and retries a blocked drop. Check that the ghost follows your next input, the journal records only committed changes and a removed source stays gone.
+
+- `source/test-catalog.mjs` checks confirmation and back on nested dials. `source/test-pad.mjs` holds Sound to the one-second threshold and checks the same gesture on nested commands. Keep holding across a page change and verify nothing else fires until a new aim.
+- `source/test-course.mjs` checks the first pickup between posts, low and high aiming, stacking above and below a rail, blocked placement, copy, cancellation and replay.
+- `source/test-cabin.mjs` cuts a window twice in each direction and lifts the middle of one log. Check both wall ends again after replay. `source/test-stair-grip.mjs` covers the temporary camera on lift and nudge. `source/test-detail.mjs` varies tree detail with terrain and grass held constant.
+- In the browser, aim at a joined wall. Compare the gold member to the mint parent and check both measurements. Open Crafting, choose Building and confirm Log wall. Cancel and open the full recipe list. Repeat with an animal egg and the weather level dial.
+
+## Cave aiming and furniture
+
+- `node source/test-cave-picking.mjs` covers a missed grazing ray in a great cavern, a gallery sweep, shovel reach and the new surface after an edit. See [TERRAIN-01](visual-bugs.md) for the separate cut-edge report.
+- `node source/test-grip.mjs` checks a complete wall crossing in one frame, sliding, withdrawal, placement and a fresh dresser.
+- `node source/test-furniture.mjs` checks each moving part, independent use after damage, mid-motion removal, rigid movement, copies and reload.
+- `node source/test-timber.mjs` covers door and gate travel, timber processing and floating structures.
+- `node source/test-pad.mjs` checks that the first dial can switch views and toggle sound, and that lingering over either command does nothing until confirmation.
+
+## Rivers and dams
+
+- `source/test-island.mjs` raises an island with the 10 m brush. Check both open channels and the dry centre in water samples and the map. The opposing shoulders fixture should drain downstream only after the last connected diagonal closes.
+
+| Command | What should stay true |
+| --- | --- |
+| `node source/test-tributaries.mjs` | Open a river into a roofed cut. Compare wave positions at 5, 10, 30 and 60 Hz and check the dry surface and equilibrium. Verify terrain buffer retention, border crossings, distant edits and world resets. A sealed excavation keeps the exterior asleep until an opening becomes visible. |
+| `node source/bench-tributaries.mjs` | Repeat 10 m cuts in flight over three rivers, a smaller beam cut and an underground excavation. Includes the dry-run preview, simulation, geometry and welding. Compare strokes, p95 and intervening frames. Excludes browser UI, GPU execution and persistence. |
+| `node source/bench-dams.mjs` | Compare CPU frame time on the same machine with the same WebGL input, camera and water clock. Includes editing, simulation, mesh preparation and vertex welding. Compare mean, p95 and the mean of stroke frames. GPU and browser work are excluded. |
+| `node source/test-dam-cache.mjs` | Warm and freshly rebuilt bed and wave vertices agree after closing a dam, restacking, shifting the camera, opening a breach, recovery and loading a fresh world. |
+| `node source/test-water-mesh.mjs` | Inspect triangles in a natural lake and after opening a chamber into it, more than 16,777,216 metres east of home. Every wet cell in the test strip has two triangles covering exactly one square metre as the camera moves. |
+| `node source/test-aerial-dam.mjs` | A high dam backs water up, the lowest bank wets before the downstream bed, and the middle of the crest stays dry. Extending the bank blocks that route. The wall stays visible at different camera distances. |
+| `node source/test-river-recovery.mjs` | Opening a dam leaves a travelling gap. Refill gains ground at two nearby cells and three downstream gauges. A short pulse dies before the last gauge. A second short closure cannot cancel the first. Idle water releases its front, route, checkpoint and shader data. |
+| `node source/test-impound.mjs` | Journal replay, a partial wall, height changes, a new bypass, undo, breach and overtopping work with different simulation steps. |
+| `node source/test-downstream.mjs` | A longer interruption follows measured drainage toward the sea while the camera is away. Check atlas and nearby bed updates stay asleep, then fly ahead and observe loss and recovery. Remote tributaries stay independent. Raising a dry bed adds land. |
+| `node source/test-watersave.mjs` | Saving mid-event and reopening preserves the wave. Includes simultaneous open and roofed cuts, the settled section behind an advancing front, finite volumes and natural cave impoundment. |
+| `node source/test-pool-release.mjs` | A shovel cut connects adjacent basins without creating water. |
+
+The downstream and water-save suites use Python 3 with Pillow to unpack survey images. The shorter dam and recovery checks use the game’s generated terrain directly.
+
+The game models water locally in metre cells and carries changes farther downstream along river paths. The refill delay is 12/13 of the loss-of-supply delay for the same route. This is a game tuning choice. A complete interruption lasting eight game seconds initially produced equal 9.5-second transit times between two gauges. After the correction, refill covered the same section in 8.875 seconds. Tests compare relative speeds and actual water depth so the precise tuning can change.
+
+## Trees, building and movement
+
+| Command | What should stay true |
+| --- | --- |
+| `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
+| `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
+| `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |
+| `node source/test-house.mjs` | Harvest, copy and assemble a cabin, reload it, then open the door and enter. |
+| `node source/test-collisions.mjs` | Live trunks, stumps and removed stumps have distinct contact volumes. |
+| `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |
+| `node source/test-cave-motion.mjs` | Walk into twelve generated cave mouths and boost into the rock. The player must stay on the same underground level and have room overhead. |
+| `node source/test-world-files.mjs` | World files can round-trip without changing unrelated saves. |
+
+For a browser pass, walk the shoreline and fly away while the reservoir rises. Return to check the escape route, then open the barrier and follow the recovering channel. Fell a tree, circle the stump during the fall, walk away until the forest changes detail and come back. Compare the cut, selection target and log position before and after reloading the test world.

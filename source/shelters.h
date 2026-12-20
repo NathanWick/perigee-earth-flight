@@ -15,7 +15,7 @@ bool livesInTree(int t){
 Branch& branch(float x,float y,U id){
  auto& b=hosts[hash(id)&1023];
  auto alive=[](Fir p){
-  return p.h>=5&&!modified(fl(p.x),fl(p.y))&&!grove::gone(p.x,p.y)&&!grove::active(p.x,p.y)&&!woodland::builtOver(p.x,p.y);
+  return p.h>=5&&!modified(fl(p.x),fl(p.y))&&!grove::gone(p.x,p.y)&&!grove::active(p.x,p.y)&&!woodland::blocked(p);
  };
  if(b.id==id&&(b.tree.h?alive(b.tree):T>=b.checked&&T-b.checked<1))return b;
  float best=64*64;

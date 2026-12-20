@@ -5,8 +5,10 @@ const ui={}
 const element=()=>({children:[],attributes:{},lastChild:{},append(child){this.children.push(child)},setAttribute(n,v){this.attributes[n]=String(v)}})
 const find=id=>ui[id]??=element()
 const flight=file('flight'),viewer=flight.slice(flight.indexOf('function flightView()'),flight.indexOf('function baseView()'))
+const alpine=file('alpine')
+const camera=alpine.slice(alpine.indexOf('function spaceCamera('),alpine.indexOf('let layer,ink,pixels'))
 const {trials,skyRules,flightView,s}=Function('$','document',
- file('physics')+'\n'+file('universe')+'\n'+file('trials')+'\n'+viewer+
+ file('physics')+'\n'+file('universe')+'\n'+file('trials')+'\n'+camera+'\nconst alpine={spaceCamera};\n'+viewer+
  '\nconst s=initial(),trail={option(){}};function baseView(){return view(s)};return {trials,skyRules,flightView,s}')(find,{createElement:element})
 const button=name=>ui.labCards.children.find(n=>n.innerHTML.includes('<strong>'+name+'</strong>'))
 assert(trials.falls&&trials.fear&&trials.sound&&!trials.risk)

@@ -639,7 +639,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec2 geo=coord;
   // Keep one spherical projection across the entire orbital approach.
   // Only use interpolated coordinates for sub-texel precision up close.
-  if(world.x==0.&&state.x>8000.){
+  if((world.x==0.||world.x==1.)&&state.x>8000.){
    vec2 delta=geoAt(n)-coord;
    delta.x-=2.*PI*round(delta.x/(2.*PI));
    geo=coord+delta*smoothstep(8000.,36000.,state.x);
@@ -667,6 +667,26 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float sunlight=dot(n,sun);
    float light=.13+.32*smoothstep(-.16,.29,sunlight)+.72*sqrt(max(0.,sunlight));
    frag=vec4(mix(paint,vec3(.98,.94,.85),.25+band+.18*var)*light*(.73+.27*facing),1.);return;
+  }
+  if(world.x==1.){
+   // Airless rock. Do not run this through the Earth clouds, snow,
+   // atmospheric scattering or the generic planet colour remapping.
+   vec2 uv=mapUV(geo),scale=vec2(.5,-1.)/PI;
+   float lunar=hasColour>.5?textureGrad(earthColour,uv,gx*scale,gy*scale).r:.54;
+   float mu=dot(n,sun);
+   float phase=.145+smoothstep(-.042,.07,mu)*(.61+.40*sqrt(max(0.,mu)));
+   // World-locked smaller scales take over as individual map pixels
+   // become visible. The longitude wrap and the local tile both repeat.
+   float detail=1.-smoothstep(80.,2400.,mapScale*R);
+   float dust=0.;
+   if(detail>0.){
+    vec2 stone=textureGrad(rockMap,offset/163840.,gx*(R/163840.),gy*(R/163840.)).rg;
+    float chips=textureGrad(rockMap,offset/10240.,gx*(R/10240.),gy*(R/10240.)).r;
+    dust=.32*(stone.x-.5)+.19*(stone.y-.5)+.13*(chips-.5);
+   }
+   vec3 regolith=mix(vec3(.985,.982,.968),vec3(.94,.953,.984),detail);
+   frag=vec4(regolith*(.18+lunar+dust*detail)*phase*(.74+.26*facing),1.);
+   return;
   }
   float land=groundCover(geo,local.xy,mapScale*R);
   float mu=dot(n,sun);
@@ -1115,6 +1135,8 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  hullVS:`
  layout(location=0)in vec3 pos;layout(location=1)in vec3 normal;
  layout(location=2)in vec4 albedo;layout(location=3)in float gear;
+ layout(location=4)in float nozzle;
+ uniform vec2 drive;
  uniform mat3 body;
  uniform vec3 center;
  out vec3 N,P,panel;out vec4 material;
@@ -1126,9 +1148,17 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    pt.z*=extend;
    pt.x*=mix(.72,1.,extend);
   }
-  panel=pt;N=body*normal;P=body*pt+center;material=albedo;
+  vec3 localN=normal;
+  if(nozzle>.5){
+   float c=cos(drive.x),s=sin(drive.x);
+   mat2 turn=mat2(c,s,-s,c);
+   vec2 pivot=vec2(-4.0,.11);
+   pt.yz=pivot+turn*(pt.yz-pivot);
+   localN.yz=turn*localN.yz;
+  }
+  panel=pt;N=body*localN;P=body*pt+center;material=albedo;
   if(albedo.b>albedo.r&&albedo.a>.01){
-   float hot=smoothstep(6.,16.,state.x);
+   float hot=nozzle>.5?min(1.,drive.y*2.6):smoothstep(6.,16.,state.x);
    material.rgb*=.11+.89*hot;material.a*=hot;
   }
   gl_Position=project(P);
@@ -1237,7 +1267,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['terrainTune','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['terrainTune','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'earthColour'),4)
   gl.uniform1i(gl.getUniformLocation(prog,'landSamples'),16)
@@ -1271,7 +1301,17 @@ async function buildRenderer(gl,fixedResolution=false){
  const mobile=earthBoot.state.mobile
  const files=['earth','basin','range','relief','galaxy','vapor']
  // Two in flight, yield between uploads and avoid decoding every large map at once.
- let next=0,starAtlas,dayAtlas,coverAtlas
+ let next=0,starAtlas,dayAtlas,coverAtlas,moonAtlas,moonWidth=0,moonLoading=false,moonDetail
+ // Only fetch the large lunar dataset when approaching the Moon. Keep
+ // the small sky atlas ready throughout, including on a failed fetch.
+ const lunarWidth=mobile||max<8192?4096:8192
+ function requestMoon(){
+  if(moonLoading||max<4096)return
+  moonLoading=true
+  const image=new Image()
+  image.onload=()=>{if(image.naturalWidth===lunarWidth)moonDetail=image}
+  image.src=(lunarWidth===4096?'compact/':'')+'moon.webp'
+ }
  const coverDownload=earthBoot.download('ground-cover.webp?v=72').catch(()=>null)
  async function upload(){
   while(next<files.length){
@@ -1327,7 +1367,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(gl.getError()===gl.NO_ERROR)coverAtlas=tex
   else gl.deleteTexture(tex)
  }).catch(error=>console.warn('Ground survey unavailable',error))
- const mesh=earthBoot.hull,shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9]])
+ const mesh=earthBoot.hull,shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9],[1,gl.UNSIGNED_BYTE,false,16,10]])
  if(gl.getError()!==gl.NO_ERROR)throw Error('GPU initialization failed')
  const patch=gl.createTexture()
  gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D_ARRAY,patch)
@@ -1449,10 +1489,25 @@ async function buildRenderer(gl,fixedResolution=false){
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE)
   const pose=hullPose(p,aspect)
   set(earth)
-  gl.uniform1f(earth.loc.hasColour,dayAtlas?1:0)
+  // Earth and Moon use the same sampler slot, in mutually exclusive passes.
+  if(p.body===1||typeof s!=='undefined'&&s?.trip?.to===1)requestMoon()
+  const moonSource=moonDetail||(typeof lunarSky!=='undefined'&&lunarSky.atlas)
+  if(p.body===1&&moonSource&&moonSource.naturalWidth>moonWidth){
+   moonWidth=moonSource.naturalWidth
+   moonAtlas??=gl.createTexture()
+   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,moonAtlas)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+   // One-channel luminance keeps the 8k orbital texture to 32 MiB before mipmaps.
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,moonSource)
+   moonDetail=null
+   gl.generateMipmap(gl.TEXTURE_2D)
+  }
+  const surfaceMap=p.body===1?moonAtlas:dayAtlas
+  gl.uniform1f(earth.loc.hasColour,surfaceMap?1:0)
   gl.uniform1f(earth.loc.hasCover,coverAtlas?1:0)
   gl.activeTexture(gl.TEXTURE0+16);gl.bindTexture(gl.TEXTURE_2D,coverAtlas||dayAtlas||starAtlas)
-  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,dayAtlas||starAtlas)
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,surfaceMap||starAtlas)
   if(cityTex)cityTex(earth.loc['riverCentre[0]'],earth.loc.chartHeight,...(p.body?[0,0]:alpine.local(p)),p.body?1e9:p.h)
   if(!p.body){
    const [x,y]=alpine.local(p)
@@ -1514,6 +1569,7 @@ async function buildRenderer(gl,fixedResolution=false){
   }
   if(showHull){
    gl.clear(gl.DEPTH_BUFFER_BIT);set(hull,true)
+   gl.uniform2f(hull.loc.drive,p.walk?Math.PI/2:p.nozzle||0,p.walk?0:p.burn||0)
    gl.uniformMatrix3fv(hull.loc.body,false,pose.body.flat());gl.uniform3fv(hull.loc.center,pose.center)
    gl.bindVertexArray(shipVAO);gl.drawArrays(gl.TRIANGLES,0,mesh.byteLength/16);gl.bindVertexArray(null)
   }

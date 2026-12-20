@@ -29,13 +29,20 @@ body #hud #route{background:var(--glass);color:#acf0ff;border:var(--line);border
 body #hud #note,body #hud #lensValue{top:19%;left:50%;font:14px Inter;letter-spacing:0;text-transform:none;border-radius:14px;max-width:min(480px,64vw)}
 body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,#122b3d,#081625 70%);border:var(--line);border-radius:24px;max-height:91dvh;overflow:auto;touch-action:pan-y}
 #menu .menuTop{position:static;filter:none;gap:8px}
-#menu .menuTop img{width:min(130px,30vw);height:auto;min-width:0}
-#menu .menuTop #resume{flex-shrink:0}
-@media(max-width:365px){#menu .menuTop img{display:none}}
+#menu .menuTop img{width:min(214px,47vw);height:auto;min-width:0;flex-shrink:1}
+#menu .menuTop>div{min-width:0;overflow-wrap:anywhere}
+#menu #menuBack{flex-shrink:0;font:14px Space;min-width:40px;height:40px;padding:8px;border:var(--line);background:#113145}
+#menu #menuBack svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+#menu #menuBack span{display:none}
+.gamepad #menu #menuBack{background:none;border:none;padding:3px;color:#caedff}
+.gamepad #menu #menuBack svg{display:none}
+.gamepad #menu #menuBack span{display:inline}
+.gamepad #menu #menuBack span:before{content:"B ";color:#ffae99}
+.gamepad.dualsense #menu #menuBack span:before{content:"○ ";font-size:1.22em}
+@media(max-width:400px){#menu #title#title{font-size:22px}#menu .menuTop img{width:42vw}}
 #menu .menuTop small{display:block;color:#9adbea;letter-spacing:.16em;font:11px Mono}
 #menu #title{font:31px Space;margin:3px 0 0;letter-spacing:-.03em}
-#menu #resume,#menu #applyWeather{font:15px Space;padding:10px 16px;color:#061e2b;background:#a3edff;gap:5px;border:0}
-#menu #resume svg{width:16px}
+#menu #applyWeather{font:15px Space;padding:10px 16px;color:#061e2b;background:#a3edff;gap:5px;border:0}
 #menu #quickTip,#menu #mirrorData,#menu #gradeHint{color:#c3d5df;line-height:1.55;font-size:14px;margin:15px 0}
 #menu #quickOptions,#menu .optionGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #menu :is(#quickOptions,.optionGrid) button{justify-content:space-between;min-height:47px;border-radius:12px;padding:9px 12px;background:#a2e1ff09;border:1px solid #bce9ff1f;font:14px Inter;text-align:left}
@@ -50,7 +57,7 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
 #menu #applyWeather{margin-top:16px;width:100%}
 #menu button[aria-pressed=true],#menu button:hover:not(:disabled),#menu #quickOptions button:hover,#menu .optionGrid button:hover{background:#21516a;border-color:#7cdcf9a6;color:white}
 #menu button:focus-visible{outline:2px solid #a3edff;outline-offset:1px}
-#menu #resume:hover,#menu #applyWeather:hover{background:white}
+#menu #applyWeather:hover{background:white}
 #menu [hidden],#hud [hidden]{display:none!important}
 @media(max-width:850px),(pointer:coarse){
  body #hud #course{display:none}
@@ -74,6 +81,15 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
 #belt{bottom:max(17px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px}
 /* Walking actions stack in natural height order. A river gauge can add
    two lines to the tool hint without covering the boarding button. */
+#shovelSize:not([hidden]){display:flex;align-items:center;gap:9px;padding:3px;border:var(--line);border-radius:16px;background:#061824ed;color:#d0f5ff;font:600 13px Space;white-space:nowrap}
+#shovelSize button{min-width:53px;min-height:36px;border-radius:12px;border:1px solid #95fff35c;background:#164051;color:#abfff0;font:20px Space;padding:2px 8px;gap:6px;touch-action:manipulation}
+#shovelSize button:enabled:hover{background:#276575}
+#shovelSize button:disabled{opacity:.44}
+#shovelSize #shovelRadius{display:inline-block;min-width:34px;color:#88ffda;font:600 13px Mono}
+#shovelSize kbd{display:inline;color:#d0f5ff;padding:0;border:none;background:none;font:14px Mono}
+@media(pointer:coarse){body:not(.gamepad) #shovelSize kbd{display:none}#shovelSize button{min-height:41px}}
+@media(max-height:480px){#shovelSize:not([hidden]){gap:5px}#shovelSize button{min-height:32px;min-width:43px}}
+#hud:has(#padWheel:not([hidden])) #pilot,#hud:has(#belt[hidden]) #shovelSize{visibility:hidden}
 #toolHint{display:none}
 body.walking #hud:has(#belt:not([hidden])) #toolHint:not(:empty){display:block;box-sizing:border-box;max-width:94vw;text-align:center;white-space:pre-wrap;text-wrap:balance;padding:6px 13px;border:1px solid #addced49;border-radius:20px;color:#c7f7ff;font:600 12px/1.5 Mono,monospace;background:#061824ed;pointer-events:none}
 #belt button{position:relative;border:1px solid transparent;border-radius:10px;width:44px;height:42px;background:#aed3e90c;padding:4px}
@@ -235,10 +251,10 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 #recipes #result{color:#90f3d3}
 #optionsPage .rangeSetting{padding:12px 16px;margin:12px 0;border-radius:15px;border:1px solid #92d6e336;background:#102e3c9c}
 #optionsPage .rangeSetting label{display:flex;justify-content:space-between;align-items:baseline;gap:5px;flex-wrap:wrap;font:600 15px Space}
-#distanceRead{font:13px Mono;color:#a4f3ed}
-#optionsPage #renderDistance{display:block;box-sizing:border-box;width:100%;cursor:pointer;accent-color:#81eadb;margin:6px 0;height:26px}
-#renderDistance:focus-visible{outline:2px solid #ffdc99;outline-offset:3px;border-radius:7px}
-#distanceTip{display:block;line-height:1.35;color:#c1d5df}
+#optionsPage .rangeSetting output{font:13px Mono;color:#a4f3ed}
+#optionsPage .rangeSetting input[type=range]{display:block;box-sizing:border-box;width:100%;cursor:pointer;accent-color:#81eadb;margin:6px 0;height:26px}
+#optionsPage .rangeSetting input:focus-visible{outline:2px solid #ffdc99;outline-offset:3px;border-radius:7px}
+#optionsPage .rangeSetting small{display:block;line-height:1.35;color:#c1d5df}
 
 /* The binding tool sits after the ten numbered slots. */
 #belt #tool10{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:57px;background:#123e46;border-color:#59ab9f;color:#9ef8e1;font:600 11px/1 Space,system-ui}
@@ -307,28 +323,10 @@ body.gamepad #joinTools kbd{display:inline-flex;align-items:center;justify-conte
  border-radius:7px;min-width:18px;height:19px;padding:0 3px;font:700 12px Space,system-ui;color:inherit}
 body.gamepad #joinTools .actions{flex-wrap:wrap}
 body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,system-ui}
-#padWheel:not([hidden]){
- position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
- width:min(84vmin,432px);aspect-ratio:1;display:grid;place-items:center;z-index:12;border-radius:50%;
- background:radial-gradient(circle,#0a263bf5 31%,#315369dd 31.5%,#0b263cf7 32%,#041725f5 68%,#608097 69%,transparent 69.4%);
- box-shadow:0 5px 90px #0007;color:#e2f6ff;font:600 clamp(12px,2.8vmin,17px) Space,system-ui;pointer-events:none
-}
-#padWheel div{position:absolute;display:flex;flex-direction:column;align-items:center;gap:5px;justify-content:center;border-radius:22px;height:23%;width:33%}
 #wheelHold:not([hidden]){position:absolute;top:60%;left:50%;transform:translateX(-50%);z-index:11;font:600 14px Space,system-ui;
  background:#0a2133f2;border:var(--line);color:white;padding:11px 16px;border-radius:14px;text-align:center;pointer-events:none}
 #wheelHold i{display:block;margin-top:7px;width:132px;height:4px;background:#bafffe30;border-radius:4px;overflow:hidden}
 #wheelProgress{display:block;height:100%;background:#82f6d5}
-#padWheel svg{width:clamp(22px,5vmin,32px);height:clamp(22px,5vmin,32px);stroke:#81f5da;fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7}
-body:has(#padWheel:not([hidden])) #hud :is(#joinTools,#bindDock,#chop,#aim,#exit,#note,#interact){visibility:hidden}
-#padWheel div[data-action]{transform:translate(-50%,-50%);width:18%;height:18%;border-radius:50%;font-size:clamp(10px,2.3vmin,12px);text-align:center;line-height:1.04;gap:3px}
-#padWheel div[data-action] svg{width:clamp(20px,5vmin,28px);height:clamp(20px,5vmin,28px)}
-#padWheel div[aria-current=true]{background:#92ffdf;color:#062435;box-shadow:0 0 20px #72f7ce3b}
-#padWheel div[aria-current=true] svg{stroke:currentColor}
-#padWheel .hub{width:42%;color:#8ffbe3;text-align:center}
-#padWheel .hub strong{font:clamp(15px,3.7vmin,22px) Space}
-#padWheel small,#wheelTip{color:#b8d2da;font-size:.8em}
-#hud:has(#padWheel:not([hidden])) :is(#miniMap,#pacing,#questArrow,#belt){visibility:hidden!important}
-@media(max-width:420px),(max-height:420px){#padWheel:not([hidden]){width:94vmin}#padWheel div[data-action] span{font-size:9px}}
 @media(max-width:840px),(max-height:540px){
  body.gamepad.walking #hud #padHints:not([hidden]){top:9px;max-width:52vw;font-size:11px;padding:5px 7px;white-space:normal}
  body.gamepad #joinTools button{font-size:12px;gap:3px;padding:4px;min-height:36px}
@@ -344,25 +342,133 @@ body:has(#padWheel:not([hidden])) #hud :is(#joinTools,#bindDock,#chop,#aim,#exit
 #jointPins button[hidden],#jointPins[hidden]{display:none}
 #jointPins button::before{content:"";width:14px;height:14px;background:linear-gradient(135deg,#ffcb61 41%,#5b3417 43% 56%,#ffcb61 58%);border-radius:50%;border:2px solid #fff3c4;box-shadow:0 0 0 2px #251705,0 2px 7px #000b}
 #jointPins button:is(:hover,:focus-visible,[data-active=true])::before{width:21px;height:21px;box-shadow:0 0 0 2px #251705,0 0 0 5px #7cffdd}
-#padWheel [data-action][hidden]{display:none}
-#padWheel[data-kind],#padWheel [data-kind]{--key:#8bf7d2}
-#padWheel[data-kind=warp],#padWheel [data-kind=warp]{--key:#78d6ff}
-#padWheel[data-kind=nav],#padWheel [data-kind=nav]{--key:#c8abff}
-#padWheel[data-kind=crew],#padWheel [data-kind=crew]{--key:#ffadc9}
-#padWheel[data-kind=pilot],#padWheel [data-kind=pilot]{--key:#ffd27c}
-#padWheel[data-kind=world],#padWheel [data-kind=world]{--key:#b6ed80}
-#padWheel div[data-action]{color:var(--key);background:#193549aa;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 23%,transparent)}
-#padWheel div[data-action] svg{stroke:currentColor}
-#padWheel div[data-action][aria-disabled=true]{opacity:.46}
-#padWheel div[data-action][aria-current=true]{background:var(--key);color:#061f33;opacity:1;box-shadow:0 0 18px color-mix(in srgb,var(--key) 29%,transparent)}
-#padWheel .hub{gap:.6vmin;height:43%;font-size:clamp(11px,2.5vmin,16px);color:#fff}
-#padWheel #wheelType{color:var(--key);font-size:.7em;letter-spacing:.09em;text-transform:uppercase}
-#padWheel #wheelNext{color:white;background:#29465b;padding:4px 9px;border-radius:12px}
-#padWheel .hub strong{font-size:clamp(13px,3.7vmin,21px);line-height:1.08}
-#groundSample:not(:empty){margin-top:8px;border-top:1px solid #84cddd42;padding-top:7px;color:#9efce0;line-height:1.4}
-#padWheel{--warp:#78d6ff;--nav:#c8abff;--crew:#ffadc9;--pilot:#ffd27c;--world:#b6ed80;--view:#8bf7d2}
-#padWheel::before{
- content:"";position:absolute;inset:-.9%;border-radius:50%;
- background:conic-gradient(from -15deg,var(--sectors,transparent));
- mask:radial-gradient(closest-side,transparent calc(100% - 6px),black calc(100% - 5px),black calc(100% - 1px),transparent)
+/* Quick actions use a fixed category wheel and one action wheel per category. */
+#padWheel{
+ --soundKey:#ffe386;--viewKey:#8fe8ff;--craft:#ffb783;--warp:#7bd7ff;--nav:#c9afff;--crew:#ffabc9;--pilot:#ffd27c;--world:#b8ed83;--view:#84f7d6;
+ --key:var(--view);
+ position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);pointer-events:none;
+ width:min(92vmin,740px);aspect-ratio:1;container-type:inline-size;z-index:12;border-radius:50%;
+ background:radial-gradient(closest-side,#10354bf5,#061b2cf5 59%,#40617b 59.4%,#102b3ef5 59.7%,#071d2ef5 74%,#0b1a2af7 75%);
+ box-shadow:0 0 0 100vmax #00112266,0 6px 60px #000a;font:600 16px Space,system-ui
 }
+#padWheel::before{
+ content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--sectors,transparent));
+ mask:radial-gradient(closest-side,transparent 98%,black 98.3%,black 99.7%,transparent)
+}
+#padWheel[data-kind=warp],#padWheel [data-kind=warp]{--key:var(--warp)}
+#padWheel[data-kind=nav],#padWheel [data-kind=nav]{--key:var(--nav)}
+#padWheel[data-kind=crew],#padWheel [data-kind=crew]{--key:var(--crew)}
+#padWheel[data-kind=pilot],#padWheel [data-kind=pilot]{--key:var(--pilot)}
+#padWheel[data-kind=world],#padWheel [data-kind=world]{--key:var(--world)}
+#padWheel[data-kind=viewKey],#padWheel [data-kind=viewKey]{--key:var(--viewKey)}
+#padWheel[data-kind=soundKey],#padWheel [data-kind=soundKey]{--key:var(--soundKey)}
+#padWheel[data-kind=craft],#padWheel [data-kind=craft]{--key:var(--craft)}
+#padWheel [data-kind=view]{--key:var(--view)}
+#padWheel [data-action]{
+ position:absolute;transform:translate(-50%,-50%);width:var(--dialIcon);height:var(--dialIcon);margin-top:-1.6cqw;border-radius:50%;
+ color:var(--key);background:#193549bb;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 29%,transparent)
+}
+#padWheel [data-action]:not([hidden]){display:grid;place-items:center}
+#padWheel [data-action] svg{width:56%;height:56%;stroke:currentColor;fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7}
+#padWheel[data-mode=ship] [data-action] svg{width:65%;height:65%}
+#padWheel [aria-disabled=true]{opacity:.47}
+#padWheel [aria-current=true]{background:var(--key);color:#061f33;opacity:1;box-shadow:0 0 3cqw color-mix(in srgb,var(--key) 55%,transparent)}
+#padWheel .hub{
+ position:absolute;inset:24%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.85cqw;
+ text-align:center;font-size:clamp(10px,2.65cqw,19px);line-height:1.16;color:#d3e7f2
+}
+#padWheel #wheelType{color:var(--key);font-size:.84em;letter-spacing:.12em;text-transform:uppercase}
+#padWheel .hub strong{font-size:4.9cqw;line-height:1.14;color:white}
+#padWheel #wheelTip{line-height:1.12;font-size:2.55cqw;max-width:94%;min-height:2.3em;display:grid;align-items:start}
+#padWheel #wheelStep{font-size:.95em;border-top:1px solid #bbe0f340;padding:1.7cqw 1.8cqw 0}
+#padWheel #wheelSprint{color:#ffdd95;border:1px solid #ffc77166;border-radius:16px;padding:.7cqw 1.6cqw;font-size:.86em;white-space:nowrap}
+#padWheel #wheelCancel{color:#bad0e2;font-size:.88em}
+#hud:has(#padWheel:not([hidden])) :is(#miniMap,#pacing,#questArrow,#belt,#joinTools,#objectUse,#bindDock,#chop,#aim,#exit,#note,#interact){visibility:hidden!important}
+#groundSample:not(:empty){margin-top:8px;border-top:1px solid #84cddd42;padding-top:7px;color:#9efce0;line-height:1.4}
+#belt #tool11{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:50px;background:#204057;border-color:#659bba;color:#cdefff;font:600 11px Space}
+#belt #tool11 svg{width:21px;height:21px;fill:#74ebc7;stroke:#c5fff3;color:#1a4662}
+#belt #tool11:is(:hover,[aria-pressed=true]){background:#95e6fa;color:#143348}
+@media(max-width:620px){
+ #belt:has(#tool11){gap:1px;padding:4px}
+ #belt:has(#tool11) button{width:calc((100vw - 105px)/10);max-width:44px;min-width:0}
+ #belt #tool10,#belt #tool11{width:41px;font-size:10px}
+}
+/* Keep the movement controls clear of the tool belt in landscape. */
+@media(max-height:520px) and (max-width:850px),(max-height:520px) and (pointer:coarse){
+ body.walking:not(.gamepad) #walkControls{bottom:65px;align-items:flex-end}
+ body.walking:not(.gamepad) #hud #useItem{bottom:122px}
+ body.walking:not(.gamepad) #hud #pilot{max-width:calc(100vw - 295px)}
+ body.walking:not(.gamepad) #hud #pilot #toolHint{max-width:100%}
+}
+@media(max-height:410px) and (max-width:850px),(max-height:410px) and (pointer:coarse){
+ /* Keep the live meter and aimed material above the touch actions. */
+ body.walking:not(.gamepad) #pacing{top:100px;padding:7px 10px}
+ body.walking:not(.gamepad) #pacing :is(canvas,.fpsKey,.fpsPeak,small){display:none}
+ body.walking:not(.gamepad) #pacing #groundSample{margin-top:2px;padding-top:2px}
+}
+
+/* Keep the animated threshold visible until control returns to the pilot. */
+body.atHatch :is(#belt,#aim,#reticle,#toolHint,#interact,#useItem,#miniMap,#questArrow,#chop,#footHints){visibility:hidden!important}
+
+/* Keep the moving pick inside the band of labels and out of the artwork. */
+#padWheel{--bearing:0deg;background:radial-gradient(closest-side,#143951,#071c30 54%,#10344afc 55%,#0b2236fa 73%,#061422fa 74%);isolation:isolate}
+#padWheel::before{mask:radial-gradient(closest-side,transparent 55%,#0001 56%,#0003 73%,#0007 74%,#0003 75%,#0002 97%,#000 97.5%,#000 99%,transparent)}
+#padWheel::after{content:"";position:absolute;inset:22%;border-radius:50%;background:#97d7ff33;mask:radial-gradient(closest-side,transparent 97%,black 97.6%,black 99.4%,transparent)}
+#padWheel [data-action]{transition:background-color .1s;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 42%,transparent),0 .45cqw 1cqw #061421af}
+#padWheel [data-action] svg{width:64%;height:64%;fill:color-mix(in srgb,currentColor 18%,transparent)}
+#padWheel [aria-current=true]{background:var(--key);color:#061e30;box-shadow:inset 0 0 0 .38cqw #ffffff90,0 0 2.4cqw color-mix(in srgb,var(--key) 74%,transparent)}
+#padWheel .wheelNeedle{position:absolute;inset:0;transform:rotate(var(--bearing));z-index:2}
+#padWheel .wheelNeedle svg{position:absolute;top:21.75%;left:47.6%;width:4.8%;filter:drop-shadow(0 .4cqw .4cqw #0009)}
+#padWheel[data-choice=""] .wheelNeedle,#wheelBadge g{display:none}
+#padWheel[data-kind=""] .compass,#padWheel[data-kind=viewKey] .viewKey,#padWheel[data-kind=soundKey] .soundKey,#padWheel[data-kind=craft] .craft,
+#padWheel[data-kind=warp] .warp,#padWheel[data-kind=crew] .crew,#padWheel[data-kind=view] .view,#padWheel[data-kind=world] .world,#padWheel[data-kind=nav] .nav,#padWheel[data-kind=pilot] .pilot{display:block}
+#wheelBadge{width:13cqw;height:8cqw}
+#padWheel .hub{gap:1cqw;font-size:2.52cqw}
+#padWheel .hub strong{font-size:4.65cqw;max-width:50cqw}
+#padWheel #wheelTip{min-height:1.3em}
+#padWheel #wheelStep{font-size:.88em;padding-top:1.1cqw}
+#padWheel:not([data-choice=""]) #wheelTip{color:var(--key)}
+#ridePet{background:#84f7d6;color:#072438;font-weight:700}
+body.riding #hud #pilot{left:auto;right:var(--edge);bottom:max(17px,env(safe-area-inset-bottom));transform:none}
+@media(prefers-reduced-motion:reduce){#padWheel [data-action]{transition:none}}
+#toolHint .editLegend{display:flex;justify-content:center;gap:3px 12px;flex-wrap:wrap;font-size:11px;color:white}
+.editLegend b::before{content:'● ';font-size:12px}
+.editLegend b:first-child::before{content:'▦ '}
+.editLegend b:nth-child(2){color:#ffce69}
+.editLegend b:nth-child(3){color:#75baff}
+.editLegend b:nth-child(4){color:#e1b2ff}
+.editLegend b:nth-child(5){color:#7cffee}
+.editLegend b:nth-child(6){color:#ff8676}
+
+/* The pick points at a fixed-size icon. Labels stay horizontal on both wheels. */
+#padWheel{--dialIcon:12.8cqw;--dialLabel:2.6cqw}
+#padWheel[data-dense=true]{--dialIcon:10.2cqw;--dialLabel:2.24cqw}
+#padWheel [data-action] span{
+ display:block;position:absolute;top:calc(100% + .85cqw);left:50%;transform:translateX(-50%);
+ width:max-content;max-width:23cqw;text-align:center;font-size:var(--dialLabel);line-height:1.1;
+ color:#d6e9f4;letter-spacing:-.01em;text-shadow:0 1px 3px #04121f
+}
+#padWheel[data-dense=true] [data-action] span{max-width:17cqw}
+#padWheel [aria-current=true] span{color:var(--key)}
+#padWheel[data-page=""] [data-action=groupWarp] span{color:var(--warp)}
+
+#padWheel [data-action] svg.art{width:78%;height:78%;filter:drop-shadow(0 .35cqw .35cqw #04192c88)}
+#padWheel [data-action=sprint] span{max-width:27cqw}
+
+/* Keep clicks outside the keyboard wheel off the game and build tools. */
+#wheelShield{display:none}
+#wheelShield:has(+ #padWheel[data-input=keyboard]:not([hidden])){
+ display:block;position:absolute;inset:0;pointer-events:auto;z-index:11
+}
+#padWheel[data-input=keyboard]{pointer-events:auto;cursor:pointer;user-select:none;touch-action:none}
+#padWheel[data-input=keyboard] #wheelCancel{padding:.35em 1em;border:1px solid #b6eaff59;border-radius:2em}
+#padWheel[data-input=keyboard] #wheelCancel:hover{color:white;border-color:var(--key)}
+#padWheel .wheelNeedle,#padWheel::before,#padWheel::after{pointer-events:none}
+.hide #hud:has(#padWheel[data-input=keyboard]:not([hidden])){opacity:1}
+.hide #hud:has(#padWheel[data-input=keyboard]:not([hidden])) > :not(#padWheel,#wheelShield){visibility:hidden}
+
+#objectUse{position:absolute;top:calc(50% - 84px);left:50%;transform:translateX(-50%);z-index:8;max-width:90%;border:1px solid #86f8dfaa;background:#071f2eef;color:#99ffe6;padding:9px 15px;border-radius:22px;font:600 14px Space,system-ui;pointer-events:auto;cursor:pointer;box-shadow:0 2px 8px #001a294d}
+#objectUse:hover{background:#134d57;color:white}
+#objectUse[hidden]{display:none}
+#objectUse[data-seat=true]{top:auto;bottom:calc(20px + env(safe-area-inset-bottom))}
+#hud:has(#objectUse[data-seat=true]:not([hidden])) :is(#aim,#toolHint,#contextAction,#padHints,#exit,#chop,#pack,#removeBar){visibility:hidden}

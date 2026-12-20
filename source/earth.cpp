@@ -3,8 +3,8 @@
 #define API(name) extern "C" __attribute__((export_name(#name)))
 typedef unsigned int U;
 typedef unsigned char B;
-extern "C" void* memset(void* dest,int c,unsigned long n){auto p=(volatile B*)dest;while(n--)*p++=c;return dest;}
-extern "C" void* memcpy(void* dest,const void* src,unsigned long n){auto p=(volatile B*)dest;auto q=(const B*)src;while(n--)*p++=*q++;return dest;}
+extern "C" void* memset(void* dest,int c,unsigned long n){return __builtin_memset(dest,c,n);}
+extern "C" void* memcpy(void* dest,const void* src,unsigned long n){return __builtin_memcpy(dest,src,n);}
 constexpr float PI=3.14159265f,TAU=PI*2;
 float ab(float v){return __builtin_fabsf(v);}
 float sq(float v){return v*v;}
@@ -192,7 +192,7 @@ float earthSurface(float x,float y,float surface){
  auto a=district::weatherAt(x,y,false);
  return mountains(x,y,mix(surface,.165f*a.elevation+uplandsAt(x,y,a.elevation)+surface*(.14f+.65f*sm(50,1550,a.elevation)),w));
 }
-float countryRock(float x,float y,bool originalSurvey=false){
+float bareRock(float x,float y,bool originalSurvey,district::Layer w){
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
  float surface=(originalSurvey?geology::atlas(x,y):sample(x,y))+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
@@ -202,7 +202,6 @@ float countryRock(float x,float y,bool originalSurvey=false){
  if(city>0)surface=mix(surface,district::height(x,y),city);
  surface=earthSurface(x,y,surface)*(1+reliefBias);
  if(district::ready&&soil>0){
-  auto w=district::at(x,y);
   w.span*=1+valleyBias;
   if(w.water<w.span){
    float d=mx(0,w.water),u=d/w.span;
@@ -219,11 +218,81 @@ float countryRock(float x,float y,bool originalSurvey=false){
  // to turn their crests into broad parallel bands.
  return soil==1?surface:surface*soil;
 }
+#include "watersheds.h"
+#include "stream-chart.h"
+float countryRock(float x,float y,bool originalSurvey=false){
+ auto w=district::survey(x,y);
+ float z=bareRock(x,y,originalSurvey,w);
+ if(originalSurvey||!watershed::eligible(x,y))return z;
+ watershed::overlay(x,y,w);
+ if(w.reach<watershed::first)return z;
+ float d=mx(0,w.water);
+ // Shape the banks on the existing relief without moving an old channel.
+ float bank=1.22f*sm(0,10,d)+.022f*d;
+ return mix(w.level+bank,z,sm(0,w.span,d));
+}
 #include "hollows.h"
-float baseTerrain(float x,float y){
- return hollows::surface(x,y,countryRock(x,y),hollows::site(x,y));
+bool watershed::portal(float x,float y){
+ // Keep both underground drainage and the approach to each cave intact.
+ auto s=hollows::site(x,y);
+ return ab(s.x)<520&&s.y>-460&&s.y<hollows::length+460;
 }
 U revision=1;
+// Keep the global journal revision for scene and save consumers,
+// but let unchanged survey samples survive local edits. Aliasing can only
+// expire an extra patch. Other mutations, including replay, expire all.
+namespace bedCache {
+U last,baseline,patch[512][512];
+// A stroke can change four air columns, a soil disc or a chamber.
+// Include the interpolation and slope stencil. Any other world edit
+// still invalidates every dependent cache, even during journal replay.
+struct Stroke {int x,y,r;bool soil;};
+Stroke recent[32];
+template<class F>bool allLocal(U stamp,F accept){
+ if(stamp==revision)return true;
+ if(last!=revision||stamp<baseline||revision-stamp>32)return false;
+ for(U i=stamp;i!=revision;i++)if(!accept(recent[(i+1)&31]))return false;
+ return true;
+}
+void brush(int x,int y,int radius,bool soil=false){
+ recent[revision&31]={x,y,radius,soil};
+ if(last!=revision-1)baseline=revision-1;
+ last=revision;
+ for(int j=(y-radius)>>2;j<=(y+radius)>>2;j++)for(int i=(x-radius)>>2;i<=(x+radius)>>2;i++)
+  patch[i&511][j&511]=revision;
+}
+U since(U local){return last!=revision?revision:(baseline>local?baseline:local);}
+U at(float x,float y){return since(patch[(int(fl(x))>>2)&511][(int(fl(y))>>2)&511]);}
+// A round shovel stroke doesn't reach every corner of its dirty pages.
+// The 3 m apron covers the bilinear bed, slope probes and metre cells.
+// Check history only on a cache miss. A missing record means refresh.
+bool dirty(float x,float y,U prior,U now){
+ if(prior==now)return false;
+ return !prior||!allLocal(prior,[&](Stroke a){
+  float u=x-a.x,v=y-a.y;
+  return a.soil?u*u+v*v>sq(a.r):mx(ab(u),ab(v))>a.r;
+ });
+}
+}
+// Repeated cuts, gradient taps, preview and water survey the same
+// original rock. Cache only that immutable datum, never the soil delta,
+// air intervals, channel state or visual height. Compare the actual
+// fractional coordinates so neither side of a bank borrows the other.
+float baseTerrain(float x,float y){
+ auto survey=[&](){return hollows::surface(x,y,countryRock(x,y),hollows::site(x,y));};
+ if(bedCache::last!=revision||watershed::regional||!district::ready)return survey();
+ struct Bed {float x,y,z;U key;};
+ static Bed beds[32768][2];
+ U id=seed(__builtin_bit_cast(int,x),__builtin_bit_cast(int,y))&32767;
+ auto &v=beds[id][0];
+ U key=bedCache::baseline*2+watershed::enabled;
+ if(v.key!=key||v.x!=x||v.y!=y){
+  auto &alt=beds[id][1];
+  if(alt.key==key&&alt.x==x&&alt.y==y)return alt.z;
+  alt=v;v={x,y,survey(),key};
+ }
+ return v.z;
+}
 API(tuneEarth) void tuneEarth(float relief,float width,float frost,float valley){
  if(reliefBias==relief&&widthBias==width&&frostBias==frost&&valleyBias==valley)return;
  reliefBias=relief;widthBias=width;frostBias=frost;valleyBias=valley;
@@ -253,6 +322,17 @@ API(waterDepth) float waterDepth(float x,float y){
  return basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
 }
 #include "passage.h"
+// Sample before the shovel changes the bank. A lake, ocean or a cave
+// under a surface river must not pay out as river gravel.
+API(riverGravel) int riverGravel(int x,int y,float z){
+ if(terrainCeiling(x+.5f,y+.5f,z+.3f)<9999){
+  auto c=strata::section(x,y,strata::band(z));
+  return c.stream>.01f&&c.water>0&&ab(z-c.line)<2;
+ }
+ auto b=habitat(x,y);
+ return ab(z-terrainZ(x,y))<2&&waterDepth(x,y)>.015f&&
+    (district::channel(x,y)<0||(b.kind!=7&&b.kind!=9&&stream(b)<0));
+}
 #include "watersave.h"
 API(diveLevel) float diveLevel(float x,float y,float k,float phase){
  float depth=waterDepth(x,y);
@@ -265,7 +345,7 @@ API(diveLevel) float diveLevel(float x,float y,float k,float phase){
 #include "pinecrest.h"
 constexpr int CAP=1000000,PIX=1600*1000;
 struct Vert{V p;U c;};
-struct Hull{short x,y,z;signed char nx,ny,nz;B gear,unused[2],r,g,b,a;};
+struct Hull{short x,y,z;signed char nx,ny,nz;B gear,nozzle,unused,r,g,b,a;};
 Hull craft[140000];
 int count,nHull;
 Vert verts[CAP];
@@ -279,7 +359,7 @@ API(hull) Hull* hull(){return craft;}
 API(triangles) int triangles(){return count/3;}
 V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
-int W,H;bool gpu;U seen;
+int W,H;bool gpu,flightStream;U seen;
 V sun={-.62f,-.55f,.56f},haze;
 bool aerial=true;
 float dustDensity=0;
@@ -298,6 +378,15 @@ float chartEast=1;
 API(chartScale) void chartScale(float x){chartEast=x;}
 V geographic(V d){d.x*=chartEast;return d;}
 V toCam(V v){return projectRay(geographic((v-eye)-cameraTail));}
+// In the eastern half of the chart a float may span two metres. Keep
+// metre-cell corners exact until they are close to the camera origin.
+V gridOffset(int x,int y){
+ return {float(double(x)-X-cameraTail.x),float(double(y)-Y-cameraTail.y),0};
+}
+V gridCam(V offset,float z){
+ offset.z=z-Z;
+ return projectRay(geographic(offset));
+}
 // Build small parts in metres relative to the local camera tile. At the
 // opposite side of Earth a float world coordinate can be two metres wide.
 V modelTile,modelTail;
@@ -309,10 +398,13 @@ struct LocalRig {
 V modelCam(V v){return projectRay(geographic((v-(eye-modelTile))+(modelTail-cameraTail)));}
 float guard=0;
 bool quick=false,compact=false;
-bool visible(V p,float r){
+bool riderBounds=false;
+bool visibleCam(V v,float r){
+ if(riderBounds)return true;
  r+=guard;
- V v=toCam(p);return v.z>-r&&ab(v.x)<v.z*aspect+2*r&&ab(v.y)<v.z*viewScale+2*r;
+ return v.z>-r&&ab(v.x)<v.z*aspect+2*r&&ab(v.y)<v.z*viewScale+2*r;
 }
+bool visible(V p,float r){return visibleCam(toCam(p),r);}
 void emit(V a,V b,V c,U x,U y,U z){
  if(count>CAP-3)return;
  verts[count++]={a,x};verts[count++]={b,y};verts[count++]={c,z};
@@ -353,11 +445,42 @@ float groundAt(float,float);
 void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;float cover;};
 int N=36,firstRing=0;
-float rangeScale=1;
+// Visibility controls the outer footprint. Detail controls the distance
+// at which the renderer can simplify a mesh within that footprint.
+// Neither changes the world's revision, contact sites or saved edits.
+float rangeScale=1,detailScale=1,treeDetail=1;
+// Tree detail is independent of the forest edge and its seed lattice.
+// Limit the combined cost when both detail sliders are at maximum.
+float treeScale(){return mn(2.6f,detailScale*treeDetail);}
+// Retire crowns over a broad band. Keep the height of the treeline
+// until the last few pixels disappear. Branch detail is independent.
+float treeCover(float d){
+ return sm(2240,1510,d/rangeScale)*sm(2090,980,h/rangeScale);
+}
+bool viewChanged=false;
 API(renderRange) float renderRange(float scale){
- float value=mn(1.5f,mx(.7f,scale));
- if(value!=rangeScale){rangeScale=value;++revision;stored=false;}
+ float value=mn(2.f,mx(.7f,scale));
+ if(value!=rangeScale){rangeScale=value;viewChanged=true;}
  return 2240*value;
+}
+API(treeRange) float treeRange(float scale){
+ float value=mn(2.5f,mx(.7f,scale));
+ if(value!=treeDetail){treeDetail=value;viewChanged=true;}
+ return treeScale();
+}
+API(detailRange) float detailRange(float scale){
+ float value=mn(1.8f,mx(.7f,scale));
+ if(value!=detailScale){detailScale=value;viewChanged=true;}
+ return value;
+}
+// The outer ring (512 m cells) can move two cells before the next
+// recentre. Finish the fade inside its inscribed circle even when chart
+// east-west metres are compressed near a pole. Haze is already lit.
+float chartEdge(){return 1.f/((N-2)*512);}
+API(surfaceHorizon) float* surfaceHorizon(){
+ static float data[4];
+ data[0]=haze.x/255;data[1]=haze.y/255;data[2]=haze.z/255;data[3]=chartEdge();
+ return data;
 }
 Grid grid[73][73];
 // Every position in the lattice is horizontal metres from the last
@@ -421,10 +544,11 @@ float forest(float x,float y){
  }
  return canopy*sat(.21f+.22f*belt+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
 }
-API(mapTerrain) U mapTerrain(float x,float y){
+template<bool original> U mapColor(float x,float y){
+ auto ground=[](float a,float b){return original?baseTerrain(a,b):terrainZ(a,b);};
  if(land(x,y)<.45f)return 0xff593214;
- float z=terrainZ(x,y),height=sm(8,415,z);
- float relief=mn(1.28f,mx(.55f,1+(terrainZ(x-24,y+16)-z)*.022f));
+ float z=ground(x,y),height=sm(8,415,z);
+ float relief=mn(1.28f,mx(.55f,1+(ground(x-24,y+16)-z)*.022f));
  V base=mix(rgb(0x879755),rgb(0x235f43),forest(x,y));
  base=mix(base,rgb(0xb59862),mx(dryland(x,y),district::weight(x,y)));
  V rock=mix(base,rgb(0x877b6b),height);
@@ -432,6 +556,13 @@ API(mapTerrain) U mapTerrain(float x,float y){
  float ice=mix(sm(334,471,z),sm(line-230,line+420,mx(z,district::weatherAt(x,y).elevation)),district::earthWeight(x,y));
  return pack(mix(rock,rgb(0xe1f2f8),mx(ice,polar(y)))*relief);
 }
+API(surveyWater) int surveyWater(float x,float y){return district::survey(x,y).water<0;}
+API(mapRegional) U mapRegional(float x,float y){
+ watershed::Regional scope(true);
+ return mapColor<false>(x,y);
+}
+API(mapTerrain) U mapTerrain(float x,float y){return mapColor<false>(x,y);}
+API(mapOriginal) U mapOriginal(float x,float y){return mapColor<true>(x,y);}
 float winterCover(float x,float y){return params[131]?0:sm(970,560,mx(ab(x),ab(y)));}
 // Cache the material and its lighting response, never the moving camera's
 // fog or the current direction of the sun. Water has its own short lifetime.
@@ -481,6 +612,12 @@ struct WaterPaint{
 }
 };
 #include "materials.h"
+// A shovel cut and an exposed cave lip reveal the same soil over rock.
+V exposedEarth(float grain,float depth){
+ V earth=mix(rgb(0xb48453),rgb(0x74442d),grain);
+ V stone=mix(rgb(0x736354),rgb(0x403b3a),grain);
+ return mix(earth,stone,sm(.75f,2.6f,depth));
+}
 WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr){
  float soil=land(x,y);
  if(soil==0)return {{seaColor(x,y,fineWater),{},{0,0,1}}};
@@ -492,7 +629,7 @@ WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runo
   gx=(district::height(x+24,y)-district::height(x-24,y))/48;
   gy=(district::height(x,y+24)-district::height(x,y-24))/48;
  }
- if(b0.w||sculpt::nearby(x,y)){
+ if(b0.w||sculpt::nearby(x,y)||hollows::near(x,y)){
   gx=(terrainZ(x+.6f,y)-terrainZ(x-.6f,y))/1.2f;
   gy=(terrainZ(x,y+.6f)-terrainZ(x,y-.6f))/1.2f;
  }
@@ -564,9 +701,7 @@ WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runo
  if(dug>.001f){
   if(dug>.115f)id=dug<1.65f?geology::Soil:geology::Stone;
   float grain=noise(x*1.81f,y*1.81f);
-  V earth=mix(rgb(0xb48453),rgb(0x74442d),grain);
-  V stone=mix(rgb(0x736354),rgb(0x403b3a),grain);
-  color=mix(color,mix(earth,stone,sm(.75f,2.6f,dug)),sm(.002f,.22f,dug));
+  color=mix(color,exposedEarth(grain,dug),sm(.002f,.22f,dug));
  }
  // Damp sand and gravel reveal the shape of an exposed channel.
  if(flow.lift<-.05f&&flow.depth>=0&&flow.depth<.28f){
@@ -624,6 +759,7 @@ namespace approach {
   if(!spacing)spacing=128;
   if(!right)right=128; // Full rows for the offline bake.
   if(left<0||left>=right||right>128||first<0||end>128)return;
+  watershed::Regional scope(spacing>=128);
   float old=params[131];params[131]=bare;
   V lamp=norm({sx,sy,mx(.11f,sz)});
   for(int j=first;j<end;j++)for(int i=left;i<right;i++){
@@ -652,42 +788,69 @@ namespace approach {
   params[131]=old;
  }
 }
-void groundFace(Grid a,Grid b,Grid c){
+// The shovel inspector colors the current mesh, including riverbanks.
+// Never write debug colors into world samples, collision or the journal.
+namespace regolith {extern bool active;}
+bool inspectEdits=false;
+API(editView) void editView(int on){
+ if(inspectEdits!=bool(on)){inspectEdits=on;viewChanged=true;}
+}
+API(originalHeight) float originalHeight(float x,float y){return baseTerrain(x,y);}
+V soilInk(V col,float x,float y){
+ float dz=sculpt::offset(x,y);
+ if(ab(dz)<.005f)return col;
+ return mix(col,rgb(dz>0?0xffbb36:0x389eff),.5f+.35f*sm(0,1,ab(dz)));
+}
+void groundFace(const Grid &a,const Grid &b,const Grid &c){
  // Apertures are cut by the same metre mask as voxel buildings.
  // Keep the exterior continuous until the corresponding walls are resident.
- V n=norm(cross(b.local-a.local,c.local-a.local));
- if(n.z<0)n=n*(-1);
- // Vertex normals and the baked slope map carry the distant lighting.
- // Fade out flat face shading before the large LOD triangles become visible.
- float shade=1+sm(410,65,a.p.z)*sm(.015f,.45f,1-n.z)*(.22f*dot(n,sun)-.08f);
+ // Distance lighting has zero face contribution beyond 410 m.
+ float shade=1;
+ if(a.p.z<410){
+  V n=norm(cross(b.local-a.local,c.local-a.local));
+  if(n.z<0)n=n*(-1);
+  shade+=sm(410,65,a.p.z)*sm(.015f,.45f,1-n.z)*(.22f*dot(n,sun)-.08f);
+ }
  // Land alpha 240..255 carries the strength of the distant river
  // overlay. Keep every code in the opaque terrain lighting range.
  auto tint=[&](const Grid &p){
-  U rgb=pack(p.col*shade);
+  V ink=p.col;
+  if(inspectEdits&&!regolith::active&&ab(p.local.x)<192&&ab(p.local.y)<192)
+   ink=soilInk(ink,terrainOrigin.x+p.local.x,terrainOrigin.y+p.local.y);
+  U rgb=pack(ink*shade);
   return p.cover>=1?rgb:(rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
  };
  tri(a.p,b.p,c.p,tint(a),tint(b),tint(c));
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;};
 #include "regolith.h"
 Sample samples[11][76][76];
 Sample& fetch(int level,int i,int j,float step,bool paint){
  if(regolith::active)return regolith::fetch(level,i,j,step,paint);
- Sample &v=samples[level][U(i+64000000)%76][U(j+64000000)%76];
+ watershed::Regional scope(step>=128);
+ Sample &v=samples[level][U(j+64000000)%76][U(i+64000000)%76];
  float x=i*step,y=j*step;
- U flow=runoff::tiles||runoff::reach::count||runoff::flood::on?runoff::stamp(x,y):0;
- bool fresh=v.rev!=revision||v.x!=i||v.y!=j;
+ U bedRev=bedCache::at(x,y);
+ bool fresh=v.x!=i||v.y!=j||bedCache::dirty(x,y,v.rev,bedRev);
+ v.rev=bedRev;
  if(fresh){
-  v.x=i;v.y=j;v.rev=revision;v.bed=baseTerrain(x,y)+sculpt::offset(x,y);v.cover=1;v.until=-1;
+  v.x=i;v.y=j;v.bed=baseTerrain(x,y)+sculpt::offset(x,y);v.cover=1;v.until=-1;
  }
+ if(fresh)v.excluded=0;
+ U flow=0;
+ if(runoff::flood::on||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout))
+  flow=runoff::stamp(x,y,v.excluded);
  bool changed=fresh||v.flow!=flow;
  if(changed){
   v.flow=flow;
   auto f=runoff::sample(x,y);
   if(siltBand(f)!=siltBand(v.water))v.until=-1;
-  v.water=f;v.z=v.bed+f.lift;v.cover=chartWater(f);
+  // Excavations can open below the original height field. The solver's
+  // depth is above that exposed bed, never above the old cliff lip.
+  float bed=f.depth>0&&strata::cut(x,y)?terrainZ(x,y):v.bed;
+  v.water=f;v.z=bed+f.lift;v.cover=chartWater(f);
   v.depth=level<5?(f.depth>=0?f.depth:waterDepth(x,y)):0;
  }
  if(paint){
@@ -744,24 +907,35 @@ API(walkHeight) float walkHeight(double x,double y){
  return a+mn(u,v)*(at(i+1,j+1)-a)+ab(u-v)*(at(i+(u>=v),j+(v>u))-a);
 }
 #include "pad.h"
+V unpack(U);
+#include "lighting.h"
 #include "riverbank.h"
-void terrain(){
+#include "terrain-bands.h"
+void terrain(bool streaming=false){
  ++bankMesh::frame;
  landing::anchor();
  N=quick?18:params[144]==2?24:params[144]==1?36:30;
- // Keep even ring boundaries aligned. 73 vertices across is the mesh limit.
- N=int(mn(36,mx(18,2*fl(.5f+N*.5f*rangeScale))));
+ // Keep adjacent clipmap rings aligned at even vertex indices. Both
+ // planetary caches fit at most 73 samples across with interpolation.
+ float size=mn(36,mx(18,N*rangeScale));
+ size=detailScale>1?mix(size,36,(detailScale-1)/.8f):size*detailScale;
+ N=int(mn(36,mx(18,2*fl(.5f+size*.5f))));
+ // Even a full lattice keeps fine relief longer at higher detail.
+ // Reserve the outer two cells for a complete morph to the parent.
+ float morph=mx(N-12,N*.5f+2)+5*(detailScale-1);
  // Retire subpixel rings as the camera climbs. Morph the last fine
  // vertices onto their parent before letting the parent fill the centre.
  firstRing=0;
- while(firstRing<5&&h>=rangeScale*float(170<<firstRing))firstRing++;
+ while(firstRing<5&&h>=detailScale*float(170<<firstRing))firstRing++;
  // A whole-metre local origin also keeps the hole comparisons exact
  // at fractional camera positions near the village.
- terrainOrigin={fl(X),fl(Y),0};
+ int stop=terrainBands::begin(streaming);
+ if(stop==11)terrainOrigin={fl(X),fl(Y),0};
  terrainEye=(eye-terrainOrigin)+cameraTail;
  float step=.5f*(1<<firstRing),px=0,py=0;
- for(int level=firstRing;level<11;level++,step*=2){
-  float limit=rangeScale*float(170<<level);
+ for(int level=firstRing;level<stop;level++,step*=2){
+  if(streaming)terrainBands::mark(level);
+  float limit=detailScale*float(170<<level);
   float collapse=level==firstRing&&level<5?sm(limit*.71f,limit,h):0;
   // Even integer centres make each hole coincide with the finer ring.
   // Never add a half-cell to an absolute float. Rounding that midpoint
@@ -771,6 +945,7 @@ void terrain(){
   float cx=double(ox)*step-terrainOrigin.x,cy=double(oy)*step-terrainOrigin.y;
   float hole=(level>firstRing?N*step*.5f:0);
   corner[level]={cx-N*step,cy-N*step,step};
+  float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
   for(int j=-N;j<=N;j++)for(int i=-N;i<=N;i++){
    float east=cx+i*step,north=cy+j*step;
    if(ab(east-px)<hole&&ab(north-py)<hole)continue;
@@ -779,15 +954,15 @@ void terrain(){
    float dist=mx(ab(dx),ab(dy))/step;
    // Sample at fixed chart addresses. At every shared boundary
    // the fine triangles become subdivisions of the exact parent surface.
-   float factor=level==10?0:mx(collapse,sm(mx(N-12,N*.5f+2),N-2,dist));
+   float factor=level==10?0:mx(collapse,sm(morph,N-2,dist));
    if(!regolith::active&&runoff::tiles&&step==1&&h<396)factor*=1-bankMesh::weight(int(x),int(y));
    if(landing::blend&&step<=1)factor=mix(factor,step<1?1.f:0.f,landing::weight(x,y));
    float d=root(sq(dx*chartEast)+sq(dy));
    float along=front.x*dx*chartEast+front.y*dy+ab(front.z)*(ab(Z)+1800);
-   bool paint=params[145]==1||along>-step*9;
+   bool paint=params[145]==1||along>-step*9-apron;
    if(paint&&params[145]!=1&&ab(right.z)<.01f){
     float side=ab(right.x*dx*chartEast+right.y*dy);
-    paint=side<aspect*along+step*18+ab(right.z)*(ab(Z)+1800);
+    paint=side<aspect*along+step*18+apron+ab(right.z)*(ab(Z)+1800);
    }
    auto node=terrainNode(level,ix,iy,step,paint);
    if(factor>0&&((i|j)&1)){
@@ -808,15 +983,18 @@ void terrain(){
    auto &p=grid[j+N][i+N];
    lattice[level][j+N][i+N]=a;
    p.p=terrainCam(a);p.local=a;p.cover=node.cover;
-   if(p.p.z>-step*6&&ab(p.p.x)<aspect*p.p.z+step*10&&ab(p.p.y)<p.p.z*viewScale+step*10)
-    p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,fog(d));
-   else p.col=haze;
+   if(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron){
+    // At high latitudes the grid can end before 9 km. Midday software
+    // frames skip the local lighting pass, so seal the outer nodes too.
+    float veil=regolith::active&&regolith::kind==1?0:mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
+    p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,veil);
+   }else p.col=haze;
   }
   for(int j=0;j<2*N;j++)for(int i=0;i<2*N;i++){
    float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
    if(ab(x-px)<hole&&ab(y-py)<hole)continue;
    Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
-   if(params[145]!=1&&(a.p.z<-5*step||ab(a.p.x)>a.p.z*aspect+step*9||ab(a.p.y)>a.p.z*viewScale+step*9))continue;
+   if(params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
    if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
    else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
     bankMesh::draw(a,b,c,e,int(step));
@@ -835,7 +1013,7 @@ int crowdLOD=0;
 // Decorative solids use fewer rings only at small screen sizes.
 bool smallProp(V p,float radius){
  return guard>0&&quick&&!shadowPass&&!crowdLOD&&
-        dot((eye-modelTile)-p,(eye-modelTile)-p)>sq(radius*fov*.155f);
+        dot((eye-modelTile)-p,(eye-modelTile)-p)>sq(radius*fov*.155f*detailScale);
 }
 float rollBody=0,foldBody=0,flail=0;
 void space(V p,float heading,float k,float d){
@@ -896,9 +1074,32 @@ float supportAt(float x,float y,float z,float reach){
  return mx(z-reach,mn(z+reach,floor));
 }
 bool hallPass=false;
-void contact(float x,float y,float w,float len,float d,float z,V col){
+void contact(float x,float y,float w,float len,float d,float z,V col,bool character=false){
  if(foldBody>0)return;
- if(hallPass||shadowPass||d>92||h>45)return;
+ if(params[145]==3||hallPass||shadowPass||d>92||h>45)return;
+ // Soft contact under moving feet. Use the rig heading so the long
+ // axis follows a turn. Sample ground colour once, never per vertex.
+ if(character){
+  float detail=sm(32,16,d);
+  V floor=mix(col*1.7f,rgb(0xbad3ee),winterCover(x,y));
+  if(crowdLOD<2&&detail>0&&ab(z-terrainZ(x,y))<.18f)
+   floor=mix(floor,colorAt(x,y,z,0,0).lit(),detail);
+  U core=pack(mix(floor*V{.42f,.46f,.55f},haze,fade));
+  U rim=pack(mix(floor*V{.94f,.96f,.99f},haze,fade));
+  x-=modelTile.x;y-=modelTile.y;
+  V f=norm(axisX),center=modelCam({x,y,z+.027f});
+  float reach=mn(.38f,.065f+w*.28f);
+  V prev={},first={};
+  for(int i=0;i<=11;i++){
+   float u=w*cos1(i*TAU/11),v=len*sin1(i*TAU/11);
+   float a=x+f.x*u-f.y*v,b=y+f.y*u+f.x*v;
+   V next=i==11?first:modelCam({a,b,supportAt(a,b,z,reach)+.018f});
+   if(i==0)first=next;
+   else tri(center,prev,next,core,rim,rim);
+   prev=next;
+  }
+  return;
+ }
  x-=modelTile.x;y-=modelTile.y;
  V c={x,y,z+.034f};
  float reach=mn(.38f,.065f+w*.28f);
@@ -911,6 +1112,7 @@ void contact(float x,float y,float w,float len,float d,float z,V col){
  }
 }
 namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
+#include "interaction.h"
 #include "bonds.h"
 // Bake a small rig-aligned material coordinate into the dynamic colour
 // stream. RGB retains 6 bits per component. No new draw or texture atlas.
@@ -939,7 +1141,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size){
 #include "conservatory.h"
 #include "woodcut.h"
 #include "canopy.h"
-void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false){
+void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
  float d2=sq(x-X)+sq(y-Y);
  if(d2>sq(2240*rangeScale))return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
@@ -955,11 +1157,11 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  LocalRig rig;
  const float u=x-modelTile.x,v=y-modelTile.y;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
- if(kind){canopy(kind,x,y,z,ht,d,id,stump);return;}
+ if(kind){canopy(kind,x,y,z,ht,d,id,stump,transition);return;}
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
- float lod=d/rangeScale,alt=h/rangeScale;
- float outer=sm(2240,1360,lod)*sm(1780,710,alt);
+ float lod=d/detailScale,alt=h/detailScale;
+ float outer=treeCover(d);
  // Let the same silhouette take over before branchlets become subpixel.
  float from=quick?76:compact?142:225,to=quick?155:compact?260:423;
  float outerScale=outer*mx(sm(from,to,lod),sm(80,360,alt));
@@ -984,20 +1186,20 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  float end=quick?192:compact?300:585;
  if(lod>=end||alt>=570)return;
  float far=sm(end,quick?93:compact?168:290,lod)*sm(570,195,alt);
- float canopy=sm(quick?110:204,54,lod),close=sm(quick?64:105,30,lod);
+ float canopy=sm(quick?110:204,54,lod)*(1-.56f*transition),close=sm(quick?64:105,30,lod)*(1-transition);
  float trunk=ht*.017f*far*grove::girth(x,y,ht);
  fade=mix(fog(d),.25f,1-far);
  V bark=rgb(treeBark(0));
  V col=mix(rgb(0x0b4539),rgb(0x639541),rand1(id+61)*.82f);
  // Collapse fine branches inside the distant crown.
  z-=ht*(1-far);
- if(d>90)z-=sm(90,330,d)*ht*.18f;
+ if(lod>90)z-=sm(90,330,lod)*ht*.18f;
  V base={u,v,z-.44f-d*.005f},apex={u,v,z+ht};
  grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d,stump);
  if(!stump&&!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
  float phase=rand1(id+10)*TAU;
- if(d<35&&!stump&&!grove::severed&&!shadowPass&&!grove::cutLayers(x,y)){
-  float g=sm(35,18,d);
+ if(lod<35&&!stump&&!grove::severed&&!shadowPass&&!grove::cutLayers(x,y)){
+  float g=sm(35,18,lod);
   for(int j=0;j<5;j++){
    float a=1.257f*j+phase;
    V v={cos1(a),sin1(a),0},p={base.x,base.y,z};
@@ -1007,8 +1209,8 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(stump||weather::bare(x,y))return;
  // Ridges sit on the actual tapered trunk. The notch renderer owns
  // wounded wood so raised strips never bridge an axe cut.
- if(d<15&&!shadowPass&&!grove::bend&&!grove::cutLayers(x,y)){
-  float amount=sm(15,7,d);
+ if(lod<15&&!shadowPass&&!grove::bend&&!grove::cutLayers(x,y)){
+  float amount=sm(15,7,lod);
   for(int i=0;i<52;i++){
    float a=phase+i*2.4f,b=.045f+.37f*rand1(id+i+253);
    V n={cos1(a),sin1(a),0},side={-n.y,n.x,0};
@@ -1026,7 +1228,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   float bottom=(.19f+.678f*ratio+.027f*rand1(id+33+tier))*ht;
   float span=ht*(.199f-.158f*ratio)*(.91f+.22f*rand1(id+tier))*growth*far;
   V peak={u,v,z+bottom+ht*mn(1-bottom/ht,.285f-ratio*.102f)};
-  int sides=(quick&&d>75)||(compact&&d>112)?5:5+int((id+tier)%3);
+  int sides=(quick&&lod>75)||(compact&&lod>112)?5:5+int((id+tier)%3);
   V first={},prev={},edge={};
   V under={u,v,z+bottom+ht*.026f};
   for(int i=0;i<=sides*2;i++){
@@ -1045,11 +1247,11 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
     V left={dir.y*length*.21f*close,-dir.x*length*.21f*close,0};
     V out=tip+dir*(length*.22f*close);
     surface(out,tip-left,mid,col*1.12f);surface(tip+left,out,mid,col*.88f);
-    if(d<26&&tier<4&&!shadowPass){
+    if(lod<26&&tier<4&&!shadowPass){
      // Dark interior branches and brighter, forked sprays at their tips.
      V stem=under+V{0,0,span*.15f};
      rod(stem,tip,.19f*trunk,.025f*trunk,bark,3);
-     float growth=sm(26,11,d);
+     float growth=sm(26,11,lod);
      for(int s=-1;s<=1;s+=2)for(int j=0;j<3;j++){
       V v=left*(s*growth);
       V p=mix(mid,tip,.3f*j),q=p+v*(1.31f-.24f*j)+dir*(length*.16f*growth);
@@ -1090,14 +1292,15 @@ bool placeFir(int i,int j,Fir &tree){
  tree={x,y,8.5f+rand1(id+4)*10.5f};return true;
 }
 // Retain a complete visibility diameter of forest cells across frames.
-struct Cell {int i,j;Fir tree;B state;U rev;float z;};
-// Fit the complete 3.36 km radius at 19 m spacing without aliasing
-// opposite edges of the moving cache.
-Cell cells[384*384];
-Cell &forestCell(int i,int j){return cells[(i+3840000)%384+384*((j+3840000)%384)];}
-bool firAt(int i,int j,Fir &p){
+struct Cell {int i,j;Fir tree;B state,streams,species;U rev;float z;};
+// A 4.48 km radius fits in 512 cells at 19 m spacing. Keep the outer
+// ring from evicting the trees on the opposite side of the camera.
+Cell cells[512*512];
+Cell &forestCell(int i,int j){return cells[(U(i)&511)+512*(U(j)&511)];}
+bool naturalFirAt(int i,int j,Fir &p){
  Cell &entry=forestCell(i,j);
- if(!entry.state||entry.i!=i||entry.j!=j){
+ if(!entry.state||entry.i!=i||entry.j!=j||entry.streams!=(watershed::enabled+2*district::ready)){
+  entry.streams=watershed::enabled+2*district::ready;
   entry.i=i;entry.j=j;entry.rev=0;entry.state=placeFir(i,j,entry.tree)?2:1;
   if(entry.state==2&&district::ready){
    float x=entry.tree.x,y=entry.tree.y;auto line=district::at(x,y);
@@ -1106,22 +1309,28 @@ bool firAt(int i,int j,Fir &p){
  }
  p=entry.tree;return entry.state==2;
 }
+namespace woodland {bool blocked(Fir tree);}
+bool firAt(int i,int j,Fir &p){
+ return naturalFirAt(i,j,p)&&!woodland::blocked(p);
+}
 #include "woodland.h"
+#include "field-items.h"
 #include "camp.h"
 #include "timber-town.h"
 void pine(float x,float y,float ht,U id,float ground=-1e8f){
+ interaction::Record selected{1,x,y};
  if(grove::gone(x,y)){
   if(!tracks::hit(x,y)&&!grove::cell(fl(x),fl(y)).removed&&sq(x-X)+sq(y-Y)<120*120)
    pineModel(x,y,ht,id,ground,true);
   return;
  }
- if(!grove::active(x,y))pineModel(x,y,ht,id,ground);
+ if(!grove::active(x,y)&&!woodland::blocked({x,y,ht}))pineModel(x,y,ht,id,ground);
 }
 #include "understory.h"
 // Swept collision circle. Preserve the tangent component around the trunk.
 API(slide) void slide(float x,float y,float dx,float dy){
  auto avoid=[&](Fir p){
-  if(grove::gone(p.x,p.y)||modified(fl(p.x),fl(p.y)))return;
+  if(grove::gone(p.x,p.y)||woodland::blocked(p))return;
   float a=x-p.x,b=y-p.y,r=.31f+.021f*p.h*grove::girth(p.x,p.y,p.h);
   float along=a*dx+b*dy;if(along>=0)return;
   float t=sat(-along/mx(.0000001f,dx*dx+dy*dy));
@@ -1145,43 +1354,109 @@ API(slide) void slide(float x,float y,float dx,float dy){
  params[120]=dx;params[121]=dy;
 }
 void forestScene(){
+ if(!shadowPass&&interaction::recording)interaction::scene[0].begin();
  woodland::draw();
  if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
  for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
  int cx=fl(X/19),cy=fl(Y/19);
  float reach=2240*rangeScale+15;
  int r=int(reach/19)+1;
- for(int j=cy-r;j<=cy+r;j++)for(int i=cx-r;i<=cx+r;i++){
+ // Near rings have first claim on the frame, independent of compass
+ // heading. Keep room for ground cover, moving objects and water.
+ auto plot=[&](int i,int j){
   float dx=i*19+9.5f-X,dy=j*19+9.5f-Y;
-  if(dx*dx+dy*dy>reach*reach)continue;
+  if(dx*dx+dy*dy>reach*reach)return;
   float look=front.x*dx+front.y*dy;
   float margin=(ab(front.z)*aspect+ab(right.z))*(Z+540)+60;
-  if(ab(right.x*dx+right.y*dy)>look*aspect+margin)continue;
-  Fir p;if(firAt(i,j,p)){
+  if(ab(right.x*dx+right.y*dy)>look*aspect+margin)return;
+  Fir p;if(naturalFirAt(i,j,p)){
    auto &v=forestCell(i,j);
-   if(v.rev!=revision){v.rev=revision;v.z=terrainZ(p.x,p.y);}
-   pine(p.x,p.y,p.h,seed(i,j),v.z);
+   U plotRev=bedCache::at(p.x,p.y);
+   if(v.rev!=plotRev){v.rev=plotRev;v.z=terrainZ(p.x,p.y);v.species=0;}
+   float d=root(sq(p.x-X)+sq(p.y-Y));
+   U id=seed(i,j);
+   // Use a lightweight crown beyond branch range. Give each plot a
+   // stable transition distance so a hillside never switches as a unit.
+   float far=mx(d,h*.59f)/treeScale();
+   if(far>(quick?180:compact?314:460)*(.85f+.3f*rand1(id+74))&&
+      !grove::gone(p.x,p.y)&&!grove::active(p.x,p.y)){
+    if(visible({p.x,p.y,v.z+p.h*.5f},p.h)&&!woodland::blocked(p)){
+     if(!v.species)v.species=1+treeKind(p.x,p.y,p.h,id,v.z);
+     woodland::distant(p,id,v.z,d,true,v.species-1);
+    }
+   }else if(!woodland::blocked(p))pine(p.x,p.y,p.h,id,v.z);
   }
+ };
+ for(int ring=0;ring<=r&&count<CAP-196000;ring++){
+  for(int i=-ring;i<=ring;i++){
+   plot(cx+i,cy-ring);
+   if(ring)plot(cx+i,cy+ring);
+  }
+  for(int j=1-ring;j<ring;j++){plot(cx-ring,cy+j);plot(cx+ring,cy+j);}
  }
 }
 void flora(){
+ if(!shadowPass&&interaction::recording)interaction::scene[1].begin();
  woodland::floor();
  LocalRig rig;
- if(winterCover(X,Y)>.985f)return;
+ // Scatter rocks and larger shrubs before fine grass. Even on snow,
+ // every harvestable patch must remain visible on both sides of the thaw.
+ woodland::patchRings(9,int(95*rangeScale/9)+1,[&](int i,int j){
+  woodland::Patch site;
+  if(!woodland::patchAt(i,j,1,site,95*rangeScale,X,Y,true))return;
+  interaction::Record selected{2,site.x,site.y};
+  U id=site.id;float x=site.x,y=site.y,d=root(sq(x-X)+sq(y-Y));
+  float k=site.size*sm(36,14,h)*sm(95,48,d/rangeScale);
+  if(k<.005f)return;
+  space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
+  if(!site.rock){
+   V green=mix(rgb(0x235834),rgb(0x89903f),rand1(id+6));
+   green=mix(green,rgb(0x48705c),winterCover(x,y)*.76f);
+   float fruit=sm(21,12,d/detailScale);
+   if(id%7==2){
+    for(int j=0;j<12;j++){
+     float a=j*2.4f,l=.26f+.53f*rand1(id+j+11);
+     V p=pos(.13f*cos1(a),.13f*sin1(a),.05f),w=axisY*(.045f*cos1(a))-axisX*(.045f*sin1(a));
+     V q=pos(.42f*cos1(a),.42f*sin1(a),l);
+     surface(p-w,p+w,q,green*(.77f+.05f*j));
+     if(j%3==0)rod(q,q+axisZ*.13f,.026f*k,.009f*k,rgb(0xdaba73),3);
+    }
+   }else{
+    oval(pos(0,0,.34f),{.58f,.53f,.55f},green,5);
+    for(int j=0;j<4;j++){
+     V tip=pos(.53f*cos1(j*2.4f),.46f*sin1(j*2.4f),.41f+.2f*rand1(id+j+95));
+     oval(tip,{.38f,.39f,.32f},green*(.73f+.14f*j),4);
+     if(fruit>.01f&&id%7)oval(tip+axisZ*.31f,V{.057f,.061f,.052f}*fruit,rgb(0xe84638),4);
+    }
+   }
+  }else oval(origin,{1,.74f,.61f},mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),5);
+ });
+ if(!params[131]&&mx(ab(X),ab(Y))+30*root(rangeScale)<560)return;
  int cx=fl(X*2),cy=fl(Y*2);
  float scale=root(rangeScale);
- int r=int(39*scale)+1;
+ // A sparse fringe extends the grass silhouette. Every clump has its
+ // own stable fade distance, including across retained terrain batches.
+ int r=int(58*scale)+1;
  for(int j=cy-r;j<=cy+r;j++)for(int i=cx-r;i<=cx+r;i++){
   U id=seed(i,j);
-  float x=(i+rand1(id+1))*.5f,y=(j+rand1(id+2))*.5f;
-  float d2=sq(x-X)+sq(y-Y);
+  // A half-metre lattice can round to the same row four times near
+  // the edge of the chart. Jitter in tile space before any float cast.
+  float east=(i-cx+rand1(id+1))*.5f-(X*2-cx)*.5f;
+  float north=(j-cy+rand1(id+2))*.5f-(Y*2-cy)*.5f;
+  float x=X+east,y=Y+north;
+  float d2=sq(east)+sq(north);
+  // Thin the outer fringe independently of where the curved inner
+  // blades simplify. The fade still reaches zero at the same radius.
+  float fine=d2/sq(detailScale);
   d2/=rangeScale;
-  if(d2>366||tracks::hit(x,y)||modified(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
+  float end=19+10*sq(rand1(id+163));
+  if(count>CAP-96500)return;
+  if(d2>end*end||tracks::hit(x,y)||modified(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
   if(sculpt::offset(x,y)<-.03f)continue;
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)continue;
-  float z=terrainZ(x,y);
-  if(!visible({x,y,z},.7f))continue;
-  float w=sm(.1f,.35f,land(x,y))*sm(366,67,d2)*sm(535,260,z)*sm(36,13,h);
+  float z=drawHeight(double(X)+east,double(Y)+north);
+  if(!visibleCam(modelCam({east,north,z}),.7f))continue;
+  float w=sm(.1f,.35f,land(x,y))*sm(end*end,79,d2)*sm(535,260,z)*sm(36,9+9*rand1(id+81),h);
   Habitat hb=habitat(x,y);
   if(hb.w>.5f){
    if(stream(hb)<.3f||hb.kind==4)continue;
@@ -1198,16 +1473,23 @@ void flora(){
   }
   w*=1-winterCover(x,y);
   if(w<.001f)continue;
-  float len=w*(.09f+.36f*rand1(id+3))*(.42f+noise(x*.58f,y*.58f));
+  // Irregular drifts of dense and open ground, independent of the
+  // chart axes. Fine jitter is retained even at continental distances.
+  float patch=noise(.221f*x+.157f*y,.221f*y-.157f*x);
+  float growth=sm(.19f,.83f,patch+.32f*(rand1(id+38)-.5f));
+  if(rand1(id+90)>.56f+.58f*growth)continue;
+  float len=w*(.09f+.36f*rand1(id+3))*(.57f+.72f*growth);
   float sway=guard?0:.15f*sin1(T*2.1f+.37f*x+y*.64f);
   V tint1=mix(rgb(0x417a32),rgb(0xbada53),rand1(id+9));
   if(hb.kind==3||hb.kind==5||hb.kind==6)tint1=mix(rgb(0x97742e),rgb(0xf3cc66),rand1(id+9));
   if(hb.kind==2&&stream(hb)<3)len*=3;
-  int blades=quick?4:compact&&d2>130?6:10;
+  int blades=quick?4:compact?8:10;
   for(int k=0;k<blades;k++){
+   float strand=k<3?1:sm(372,96,fine);
+   if(strand<.02f)break;
    float a=id%100+2.4f*k,u=cos1(a),v=sin1(a);
-   V p={x-X+.115f*u,y-Y+.115f*v,z-.045f};
-   float l=len*(.45f+.64f*rand1(id+11+k)),w0=.019f*w;
+   V p={east+.115f*u,north+.115f*v,z-.045f};
+   float l=len*(.45f+.64f*rand1(id+11+k))*strand,w0=.019f*w*strand;
    V top=p+V{l*(.35f*u+sway),l*.33f*v,l};
    V edge={-v*w0,u*w0,0};
    U tip=pack(tint1*1.34f);
@@ -1216,8 +1498,8 @@ void flora(){
    if(guard)tip=(tip&0xffffff)|(U(mn(254,l*120))<<24);
    // Curved, tapered ribbons near the eye. Keep a single triangle for
    // distant blades. The bend shrinks to zero at the shared silhouette.
-   if(!quick&&d2<30&&l>.07f){
-    float wind=sm(30,5,d2),width=.48f+.17f*wind;
+   if(!quick&&fine<30&&l>.07f){
+    float wind=sm(30,5,fine),width=.48f+.17f*wind;
     V mid=mix(p,top,.52f)-V{u,v,-.26f}*(wind*l*.129f);
     V a=modelCam(p+edge),b=modelCam(p-edge);
     V c=modelCam(mid+edge*width),d=modelCam(mid-edge*width);
@@ -1226,46 +1508,25 @@ void flora(){
     tri(a,b,c,base,base,blade);tri(b,d,c,base,blade,blade);tri(c,d,modelCam(top),blade,blade,tip);
    }else tri(modelCam(p+edge),modelCam(p-edge),modelCam(top),pack(tint1*.77f),pack(tint1*.79f),tip);
   }
-  if(rand1(id+122)<.23f&&d2<232){
-   float a=sm(232,83,d2)*w;
-   V top={x-X+sway*len,y-Y,z+len*1.13f};
-   V stem={x-X,y-Y,z-.08f};
+  if(rand1(id+122)<.045f+.39f*growth*growth&&fine<232){
+   float a=sm(232,83,fine)*w*(.87f+.41f*rand1(id+87));
+   float turn=TAU*rand1(id+62),lean=.26f*rand1(id+74);
+   V top={east+(sway+lean*cos1(turn))*len,north+lean*sin1(turn)*len,z+len*1.13f};
+   V stem={east,north,z-.08f};
    rod(stem,top,.007f*a,.004f*a,rgb(0x66862a),3);
    V petals=rgb((id&3)==0?0xff8334:(id&3)==1?0xfff9df:(id&3)==2?0xffcd34:0xa799ff);
-   for(int k=0;k<6;k++){
-    V d={cos1(TAU*k/6),sin1(TAU*k/6),.48f},l={d.y,-d.x,0};
-    face(top,top+(d*.049f+l*.023f)*a,top+(d*.049f-l*.023f)*a,pack(petals));
+   int lobes=5+int(id%3);
+   for(int k=0;k<lobes;k++){
+    float angle=turn+TAU*k/lobes;
+    V d={cos1(angle),sin1(angle),.28f+.35f*rand1(id+200+k)},l={d.y,-d.x,0};
+    V left=top+(d*.046f+l*.021f)*a,right=top+(d*.046f-l*.021f)*a;
+    V fold=top+(d*.064f+V{0,0,.014f})*a;
+    face(top,left,fold,pack(petals));face(top,fold,right,pack(petals*.83f));
    }
+   rod(top,top+V{0,0,.022f*a},.019f*a,.011f*a,rgb(0xffba35),5);
   }
  }
- int rx=fl(X/9),ry=fl(Y/9);
- for(int j=ry-16;j<=ry+16;j++)for(int i=rx-16;i<=rx+16;i++){
-  woodland::Patch site;
-  if(!woodland::patchAt(i,j,1,site,78*rangeScale,X,Y,true))continue;
-  U id=site.id;float x=site.x,y=site.y,d=root(sq(x-X)+sq(y-Y));
-  float k=site.size*sm(36,14,h)*sm(78,46,d/rangeScale);
-  if(k<.005f)continue;
-  space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
-  if(!site.rock){
-   V green=mix(rgb(0x235834),rgb(0x89903f),rand1(id+6));
-   if(id%7==2){
-    for(int j=0;j<12;j++){
-     float a=j*2.4f,l=.26f+.53f*rand1(id+j+11);
-     V p=pos(.13f*cos1(a),.13f*sin1(a),.05f),w=axisY*(.045f*cos1(a))-axisX*(.045f*sin1(a));
-     V q=pos(.42f*cos1(a),.42f*sin1(a),l);
-     surface(p-w,p+w,q,green*(.77f+.05f*j));
-     if(j%3==0)rod(q,q+axisZ*.13f,.026f*k,.009f*k,rgb(0xdaba73),3);
-    }
-   }else{
-    oval(pos(0,0,.34f),{.58f,.53f,.55f},green,5);
-    for(int j=0;j<4;j++){
-     V tip=pos(.53f*cos1(j*2.4f),.46f*sin1(j*2.4f),.41f+.2f*rand1(id+j+95));
-     oval(tip,{.38f,.39f,.32f},green*(.73f+.14f*j),4);
-     if(d<17&&id%7)oval(tip+axisZ*.31f,{.057f,.061f,.052f},rgb(0xe84638),4);
-    }
-   }
-  }else oval(origin,{1,.74f,.61f},mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),5);
- }
+
 }
 // Each quadruped is posed in a local anatomical frame. Bend knees and hocks
 // separately and plant the feet on the elevation sampled under each hoof.
@@ -1285,10 +1546,15 @@ struct Paw{float reach,lift;};
 Paw footfall(float phase,int fore,int side,float weight,float run){
  float t=phase*(3.25f/TAU)+(side>0?.5f:0)+(fore>0?.26f+.24f*run:0);
  t-=fl(t);
- float swing=sat((t-.60f)*2.5f),lift=4*swing*(1-swing);
- return {(.30f-t+swing*swing*(3-2*swing))*.886f*weight,
-         .123f*lift*lift*weight};
+ // At speed shorten stance and let the hind feet lift a little earlier.
+ // The return stroke joins the planted translation at matching velocity.
+ float stance=.62f-.12f*run;
+ float swing=sat((t-stance)/(1-stance)),lift=4*swing*(1-swing);
+ return {(.5f*stance-t+sq(swing)*(3-2*swing))*(.84f+.26f*run)*weight,
+         (.105f+.056f*run)*sq(lift)*weight*(1+(fore<0?.43f:.19f)*(.5f-swing))};
 }
+#include "anatomy.h"
+#include "pelagic.h"
 void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float z=bonds::ground(x,y),d=root(sq(x-X)+sq(y-Y));
  if(d>154||(!bonds::active&&z>terrainZ(x,y)+1.5f)||!visible({x,y,z+k*.85f},k*1.6f))return;
@@ -1296,40 +1562,46 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  if(record.skip)return;
  bool silver=type==26,stag=type==1||silver,deer=type<2||silver,bison=type==2,fox=type==3,wolf=type==4,bear=type==5,hare=type==6,horse=type==7,sheep=type==8,boar=type==9;
  if(!bonds::active&&d<43&&visible({x,y,z+k*.75f},.1f))seen|=1<<type;
- float growth=(bonds::extended?1:sm(154,100,d))*sm(210,100,h);
+ float growth=bonds::ridden()?1:(bonds::extended?1:sm(154,100,d))*sm(210,100,h);
  k*=growth;if(k<.002f)return;
  constexpr U coat[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,0x998171,0x92512c,0xe1dbc0,0x674335};
  V fur=rgb(silver?0xdce6f5:coat[type]),cream=rgb(0xf5dfb4),black=rgb(0x231b1a),dark=fur*.55f;
- bool trained=!foldBody&&(type==0||type==1)&&gaitModel::active&&d<42;
+ bool trained=!foldBody&&!bonds::ridden()&&(type==0||type==1)&&gaitModel::active&&d<42;
  gaitModel::Motion *walk=nullptr;
  if(trained){
   U key=encounter::identity(id);
   walk=&gaitModel::step(key,x,y,k,heading);heading=walk->yaw;
  }
  LocalRig tile;space({x,y,z},heading,k,d);
- if(d>42||(params[144]==2&&d>25)){
-  float back=deer||horse?.96f:.69f;
-  oval(pos(0,0,back),{.62f,.255f,bison?.358f:.29f},fur,4);
-  oval(pos(.61f,0,back+(deer||horse?.39f:.05f)),{.26f,.19f,.23f},dark,4);
+ float lod=d/detailScale;
+ if(lod>42||(params[144]==2&&lod>25)){
+  float back=deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f;
+  oval(pos(0,0,back),{hare?.339f:fox?.537f:.62f,hare?.135f:.255f,bison?.358f:hare?.145f:.29f},fur,4);
+  oval(pos(hare?.29f:.61f,0,back+(deer||horse?.39f:.05f)),V{.26f,.19f,.23f}*(hare?.56f:1),dark,4);
+  if(hare||fox||wolf)for(int j=-1;j<=1;j+=2)rod(pos(hare?.26f:.58f,j*.083f,back+.13f),pos(hare?.19f:.55f,j*.105f,back+.42f),k*.073f,0,dark,3);
   if(bison)oval(pos(.29f,0,back+.14f),{.33f,.31f,.36f},dark,4);
   if(deer||horse)rod(pos(.35f,0,back),pos(.61f,0,back+.39f),k*.17f,k*.13f,fur,4);
-  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)rod(pos(i*.37f,j*.14f,back),pos(i*.37f+i*j*.13f*sin1(phase*3.25f)*(bonds::active?bonds::active[8]:strideWeight),j*.14f,.02f),k*.083f,k*.044f,dark,3);
+  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)rod(pos(i*(hare?.21f:.37f),j*.14f,back),pos(i*(hare?.21f:.37f)+i*j*.13f*sin1(phase*3.25f)*(bonds::active?bonds::active[8]:strideWeight),j*.14f,.02f),k*.083f,k*.044f,dark,3);
   return;
  }
- int n=d<38?8:5;
- if((type==0||type==1)&&d>9&&params[144]!=1)n=d>21?4:6;
+ int n=lod<38?8:5;
+ if((type==0||type==1)&&lod>9&&params[144]!=1)n=lod>21?4:6;
  float gait=bonds::active?bonds::active[8]:strideWeight;
- float run=sm(.64f,1,gait),breath=sin1(2.07f*T+phase);
+ anatomy::Expression expression(id,type);
+ float run=sm(.64f,1,gait),breath=expression.breath;
  if(walk)gait=walk->weight*(1-resting);
  float back=(deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f)*(1-.41f*resting);
  back+=.016f*gait*sin1(walk?walk->phase*TAU*2:phase*6.5f)+.0085f*breath*(1-gait);
  float belly=deer?.24f:horse?.29f:fox||wolf?.16f:hare?.21f:.345f;
- float len=hare?.3f:.59f;
+ bool close=lod<18&&!crowdLOD;
+ float len=hare?.339f:horse?.658f:fox?.537f:.59f;
+ if(hare)back+=gait*.151f*sq(mx(0,sin1(phase*3.25f)));
  float hip=len*.66f;
- contact(x,y,len*k*1.5f,.47f*k,d,z,rgb(0x444527));
+ contact(x,y,len*k*1.5f,.47f*k,d,z,rgb(0x444527),true);
  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
   Paw step=walk?Paw{}:footfall(phase,i,j,gait,run);
-  float b=hip*i+step.reach*(hare?.56f:1),thick=bear||bison?.112f:deer?.046f:.058f;
+  if(hare)step=footfall(phase,i,1,gait,.98f);
+  float b=hip*i+step.reach*(hare?.56f:1),thick=bear||bison?.119f:horse?.084f:fox?.05f:deer?.046f:.066f;
   V cycle={};
   if(walk){
    cycle=gaitModel::pose(walk->phase+(i>0?.23f:0)+(j>0?.5f:0));
@@ -1355,10 +1627,35 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   }
   rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
   rod(knee,heel,k*thick,k*thick*.67f,dark,4);
-  oval(heel,{.071f,.05f,.047f},black,5);
+  oval(heel+axisX*.016f,{bear?.123f:hare?.116f:.078f,bear?.098f:.058f,.049f},hare?cream:black,5);
+  if(close){
+   if(hare&&i<0)oval(mix(shoulder,knee,.25f)+axisY*(j*.033f),{.15f,.104f,.196f},fur,7);
+   if(fox||wolf||horse)rod(mix(knee,heel,.43f),heel,k*thick*.89f,k*thick*.81f,horse&&j>0?cream:black,6);
+   if(bear||fox||wolf)for(int toe=-1;toe<=1;toe++)oval(heel+axisX*.074f+axisY*(toe*.039f),{.042f,.024f,.032f},dark,5);
+  }
   oval(pos(hip*i,j*.106f,back-.065f),{.134f,.096f,belly*1.09f},fur*.94f,5);
  }
- oval(pos(0,0,back),{len,.204f+belly*.22f,belly},fur,n+2);
+ if(close){
+  anatomy::Skin body(true);
+  for(int i=0;i<=16;i++){
+   float u=(i-8)*.125f,v=root(mx(0,1-sq(u*u)));
+   float waist=(fox||wolf||horse)?.77f+.23f*sm(-.4f,.36f,u):1;
+   body.section(pos(u*len,0,back+belly*(1-waist)*.61f),v*(.204f+belly*.22f)*waist,v*belly*waist,[&](float z,bool){
+    if(z<-.68f&&(deer||fox||wolf||hare))return cream;
+    if(stag&&u>.315f)return dark;
+    if(wolf&&z>.1f+.33f*u)return rgb(0x485057);
+    if(silver&&u<-.44f)return rgb(0xadc7d8);
+    if(boar&&z>.6f)return dark;
+    return fur;
+   });
+  }
+  if(deer)oval(pos(-.536f,0,back+.02f),{.089f,.176f,.165f},cream,7);
+  if(boar||bison)for(int i=-4;i<=5;i++){
+   float u=len*i*.15f;
+   V p=pos(u,0,back+belly*.84f);
+   rod(p,p-axisX*.111f+axisZ*(.073f+.031f*sin1(i*4)),.084f*k,0,dark,5);
+  }
+ }else oval(pos(0,0,back),{len,.204f+belly*.22f,belly},fur,n+2);
  if(deer||horse){
   oval(pos(-.37f,0,back+.012f),{.22f,.211f,.245f},fur,n);
   oval(pos(0,0,back-.143f),{.345f,.161f,.105f},cream*.92f,n);
@@ -1367,7 +1664,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
    oval(pos(ax,j*.195f,back+.091f+.029f*sin1(i*5)),{.021f,.018f,.017f},cream,4);
   }
  }
- if(d<17&&!crowdLOD){
+ if(lod<17&&!crowdLOD){
   if(sheep)for(int i=0;i<6;i++)oval(pos(-.365f+i*.14f,0,back+.138f),{.189f,.283f,.254f},fur*(.938f+.083f*rand1(i)),6);
   if(fox||wolf)oval(pos(.29f,0,back-.039f),{.198f,.187f,.202f},cream,7);
   if(hare)oval(pos(-len,0,back+.054f),{.111f,.11f,.11f},cream,7);
@@ -1389,26 +1686,61 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   bend+=foldBody*(.58f+.19f*flail);
   float droop=lay*(stag?-.07f:.15f);
   V head=pos(len*.78f+neck*sin1(bend)*cos1(droop),glance-neck*sin1(droop),back+neck*cos1(bend)*cos1(droop));
-  rod(shoulder,head,.16f*k,.102f*k,stag?fur*.74f:fur,7);
+  if(encounter::feedingPrey)head=head-axisZ*(browse*back*.7f);
+  if(bear||bison)head=head+axisX*.191f+axisZ*.039f;
+  rod(shoulder,head,(horse?.214f:.16f)*k,(horse?.141f:.102f)*k,stag?fur*.74f:fur,7);
+  if(close&&horse)for(int i=0;i<11;i++){
+   V p=mix(shoulder,head,i*.089f)-axisX*.123f;
+   rod(p,p-axisX*(.13f+.048f*sin1(i*4.3f))-axisZ*.087f+axisY*(.025f*sin1(T*2+i)),k*.092f,0,black,5);
+  }
+  if(close&&(bison||stag||wolf))for(int i=-2;i<=2;i++){
+   V p=head-axisZ*.114f+axisY*(i*.051f);
+   rod(p,p-axisZ*((bison?.323f:.213f)-ab(i)*.048f)-axisX*.072f,.081f*k,0,wolf?cream:dark,6);
+  }
   if(deer||horse)rod(shoulder+axisX*.104f,head+axisX*(.083f-.04f*graze),k*.083f,k*.05f,cream,5);
   bonds::band(shoulder,head,k*(deer||horse?.184f:bison||bear?.346f:.21f),k,.64f);
-  V muzzle=head+axisY*(glance*.78f)+axisX*(.186f-.086f*graze)+axisZ*(-.081f-.133f*graze);
-  oval(head,{bison?.235f:.16f,bison?.178f:.118f,bison?.256f:.16f},bison?dark:fur,n);
-  rod(head,muzzle,.112f*k,.072f*k,fur,7);
-  oval(muzzle+axisX*.043f,{.068f,.075f,.049f},black,6);
+  V muzzle=head+axisY*(glance*.78f)+axisX*((horse?.245f:hare?.136f:boar?.264f:.201f)-.086f*graze)+axisZ*((horse?-.165f:-.081f)-.133f*graze);
+  float brow=bison?.235f:hare?.182f:deer||horse?.168f:.177f;
+  float cheek=bison?.181f:hare?.148f:deer||horse?.123f:.14f;
+  oval(head,{brow,cheek,bison?.256f:brow},bison?dark:fur,n);
+  rod(head,muzzle,.122f*k,(boar||horse?.096f:.072f)*k,bear?rgb(0xb68057):fur,7);
+  if(horse)rod(head+axisX*.104f,muzzle+axisZ*.05f,.038f*k,.026f*k,cream);
+  if(bear)oval(muzzle-axisX*.066f,{.136f,.131f,.109f},rgb(0xad784e),7);
+  oval(muzzle+axisX*.043f,{hare?.028f:.068f,boar?.1f:.075f,boar?.073f:.049f},boar?rgb(0xb77966):hare?rgb(0xa76261):black,6);
   for(int j=-1;j<=1;j+=2){
-   float flick=sm(.82f,1,sin1(2.3f*T+phase+1.2f*j))*.061f;
+   float flick=expression.twitch(j)*.063f+.016f*gait*sin1(phase*6.5f-.76f);
    V ear=head+axisY*(j*(.192f+flick))+axisX*(-.144f+.51f*glance*j)+axisZ*((hare?.41f:.198f)-flick);
-   rod(head+axisY*(j*.057f)+axisZ*.073f,ear,.071f*k,.006f*k,fur,6);
-   if(d<16&&!crowdLOD){
+   if(!bear)rod(head+axisY*(j*.057f)+axisZ*.073f,ear,(hare?.084f:.071f)*k,.006f*k,fox||wolf?black:fur,6);
+   if(close){
+    if(hare||fox||wolf||deer){
+     // Soft paired muzzle pads frame the nose, even while grazing.
+     V pad=muzzle-axisX*(hare?.012f:.048f)+axisY*(j*.052f)-axisZ*.035f;
+     oval(pad,{hare?.059f:.084f,.061f,.053f},cream,6);
+    }
+    if(bear)oval(head+axisX*.056f+axisY*(.134f*j)+axisZ*.143f,{.04f,.052f,.051f},rgb(0xb57760),6);
+    if(sheep||bison){
+     V wool=head+axisX*.04f+axisY*(.057f*j)+axisZ*(bison?.178f:.142f);
+     oval(wool,{.118f,.086f,.081f},sheep?cream:fur,6);
+    }
+    if(boar||horse)oval(muzzle+axisX*.095f+axisY*(j*.044f),{.019f,.022f,.018f},rgb(0x130c0b),5);
+    if(hare||fox||wolf)for(int i=-1;i<=1;i++){
+     V p=muzzle+axisY*(j*.056f);
+     rod(p,p+axisY*(.143f*j)+axisZ*(.041f*i)-axisX*.047f,k*.005f,0,cream,4);
+    }
+    if(fox||wolf||deer)rod(head+axisY*(j*.075f)+axisZ*.092f+axisX*.046f,ear+axisX*.009f,.051f*k,0,fox?cream:rgb(0xcf8871));
+   }
+   if(lod<16&&!crowdLOD){
     if(hare)rod(head+axisY*(.08f*j)+axisZ*.086f+axisX*.052f,ear+axisX*.018f-axisZ*.05f,.042f*k,.008f*k,rgb(0xc4766e),5);
     if(bear)oval(head+axisY*(.134f*j)+axisZ*.139f,{.085f,.084f,.082f},dark,6);
     if(fox||wolf)oval(head+axisY*(j*.102f)+axisX*.061f-axisZ*.03f,{.089f,.055f,.056f},cream,6);
     if(boar)rod(muzzle+axisY*(.066f*j),muzzle+axisY*(.114f*j)+axisZ*.116f,.036f*k,.003f*k,cream,5);
    }
-   V eye=head+axisY*(j*.11f)+axisZ*.029f+axisX*.065f;
-   oval(eye,{.031f,.017f,.028f},black,6);
-   if(detail>.5f)oval(eye+axisY*(j*.014f)+axisZ*.011f,{.009f,.007f,.008f},cream,4);
+   V eye=head+axisY*(j*cheek*.863f)+axisZ*.042f+axisX*(brow*.49f);
+   if(close&&(fox||wolf||deer||boar)){
+    V brow=eye+axisZ*.059f-axisX*.028f;
+    oval(brow,{.043f,.023f,.016f},boar?fur:cream,5);
+   }
+   anatomy::eye(eye,j,hare?.05f:bison||bear?.047f:.039f,wolf?rgb(0xd4a358):silver?rgb(0x32deec):rgb(0x77432a),close,expression.blink,.735f,.591f);
    if(stag){
     V root=head+axisZ*.093f+axisY*(j*.053f);
     V base=root+axisX*(-.101f)+axisY*(j*.139f)+axisZ*.22f;
@@ -1432,15 +1764,43 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
    }
    if(bison||sheep){
     V a=head+axisY*(j*.139f);
-    rod(a,a+axisZ*.24f+axisY*(.16f*j),.063f*k,0,cream,6);
+    if(sheep){
+     V p=a;
+     for(int i=1;i<=12;i++){
+      float u=i*.433f;
+      V q=a+axisY*(j*(.045f+.024f*i))+axisZ*(.066f+.169f*sin1(u))-axisX*(.151f-.139f*cos1(u));
+      rod(p,q,k*(.096f-.006f*i),k*(.09f-.006f*i),i%2?cream:cream*.83f,6);p=q;
+     }
+    }else{
+     V bend=a+axisY*(j*.191f)+axisZ*.061f;
+     rod(a,bend,.073f*k,.044f*k,cream,6);
+     rod(bend,bend+axisZ*.151f+axisX*.05f,.044f*k,0,cream,6);
+    }
    }
   }
  }
  V end=pos(-len,0,back+.08f);
  if(fox||wolf){
-  V mid=end-axisX*.282f+axisY*(.146f*sin1(phase*1.8f+T*3.6f))-axisZ*.163f;
-  rod(end,mid,k*.068f,k*.129f,fur,7);
-  rod(mid,mid-axisX*.251f-axisZ*.094f,k*.13f,.009f*k,fox?cream:dark,7);
+  float wag=T*2.24f+expression.seed*TAU;
+  V p=end;
+  int sections=close?6:2;
+  for(int i=1;i<=sections;i++){
+   float u=float(i)/sections;
+   auto radius=[](float t){return .068f-.059f*t+.091f*sin1(t*PI);};
+   V q=end-axisX*(.553f*u)+axisY*(.218f*u*sin1(wag-1.43f*u))
+     -axisZ*((.255f-.093f*gait)*u+.057f*sin1(u*PI));
+   rod(p,q,k*radius((i-1.f)/sections),k*radius(u),u>.63f?(fox?cream:dark):fur,7);
+   p=q;
+  }
+ }else if(horse||bison||boar){
+  for(int i=-1;i<=1;i++){
+   V p=end+axisY*(.034f*i);
+   for(int n=1;n<=5;n++){
+    float u=n*.2f;
+    V q=end-axisX*(.186f*u+.046f*sin1(u*PI))+axisY*(.035f*i+u*.122f*sin1(T*2+u*3))-axisZ*((horse?.749f:.427f)*u);
+    rod(p,q,k*(horse?.067f:.021f),k*(horse?.063f*(1.12f-u):.015f),black,4);p=q;
+   }
+  }
  }else rod(end,end-axisX*(fox||wolf?.4f:.16f)+axisY*((fox||wolf?.18f:.057f)*sin1(phase*1.8f+T*3.6f))+axisZ*(horse?-.66f:fox||wolf?-.23f:.12f),k*.088f,.02f*k,horse?black:deer||hare?cream:fur,6);
 }
 void dolphin(float x,float y,float a,float t,U id){
@@ -1449,19 +1809,8 @@ void dolphin(float x,float y,float a,float t,U id){
  if(k<.01f||!visible(p,2))return;
  bonds::Capture record(id,12,x,y,k,a);if(record.skip)return;
  LocalRig tile;space(p,a,k,d);p=origin;
- bonds::band(p,pos(.8f,0,0),.24f*k,k,.68f);
  if(!bonds::active&&d<50)seen|=4096;
- V blue=rgb(0x46758f),light=rgb(0xa7cbd2);
- oval(p,{.96f,.245f,.26f},blue,8);
- oval(pos(.83f,0,-.054f),{.39f,.127f,.085f},light,6);
- rod(pos(-.05f,0,.15f),pos(-.32f,0,.59f),.145f,.012f,blue,5);
- V tail=pos(-1.22f,0,.2f*cos1(t*2));
- rod(pos(-.54f,0,0),tail,.19f,.073f,blue);
- for(int j=-1;j<=1;j+=2){
-  oval(pos(.58f,.19f*j,.042f),{.032f,.029f,.03f},rgb(0x142135),5);
-  rod(tail,tail+axisY*(j*.48f)-axisX*.23f,.096f,.01f,blue);
-  rod(pos(.46f,.14f*j,0),pos(.11f,.57f*j,-.16f),.096f,.017f,blue);
- }
+ anatomy::swim(12,k,t,d,rgb(0x427994),rgb(0xc0e4e7));
 }
 #include "migrations.h"
 #include "zoo.h"
@@ -1502,7 +1851,12 @@ namespace wash {
   }
  }
 }
-void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false,float altitude=0){
+#include "cockpit.h"
+static float nozzleTilt,driveGlow;
+API(vectorDrive) void vectorDrive(float angle,float power){
+ nozzleTilt=angle;driveGlow=power;
+}
+void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false,float altitude=0,float *flightPose=nullptr){
  float d=root(sq(x-X)+sq(y-Y));
  if(d>1600||(!shadowPass&&!visible({x,y,z},12)))return;
  if(quick&&!shadowPass&&!chase){
@@ -1522,6 +1876,14 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
  if(!chase&&!guest)gearOffset={params[17],params[18],z};
  int maskStart=count;
  landing::draw(gearOffset,r,f,u,chase?params[22]:altitude,d,guest);
+ // The tagged hull is immutable. Above the dust silhouette pass the
+ // flight shader can transform the exact same hull, including the jets.
+ if(flightPose&&chase&&!shadowPass&&params[22]>=39){
+  float pose[16]={r.x,r.y,r.z,cos1(nozzleTilt),f.x,f.y,f.z,sin1(nozzleTilt),
+                  u.x,u.y,u.z,sat(2.6f*driveGlow),sun.x,sun.y,sun.z,1};
+  memcpy(flightPose,pose,sizeof pose);
+  return;
+ }
  // Apply tiny hull offsets only after removing the camera position.
  if(!shadowPass){
   if(chase)base=right*params[100]+up*params[101]+front*params[102];
@@ -1533,7 +1895,10 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
  static int bodyCount;
  static V lastEye,lastLight;
  static float lastHeading,lastWet;
- bool parked=quick&&!gpu&&!chase&&!shadowPass;
+ float open=chase||guest?0:grove::pilot[16];
+ cockpit::Bay bay(base,r,f,u,open);
+ if(open>0)bay.interior();
+ bool parked=quick&&!gpu&&!chase&&!shadowPass&&!open;
  if(parked&&bodyCount==nHull&&lastHeading==a&&ab(lastWet-wet)<.05f&&
     dot(lastLight-sun,lastLight-sun)<.0001f&&dot(lastEye-base,lastEye-base)<9){
   for(int i=0;i+2<nHull;i+=3){
@@ -1543,25 +1908,34 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
   }
   return;
  }
+ // Rotate the tagged exhaust collar, vanes and normals around the
+ // same transverse axle as the orbital shader. The fixed ball seals it.
+ float angle=chase?nozzleTilt:guest&&altitude>45?0:TAU*.25f;
+ V jetF=f*cos1(angle)+u*sin1(angle),jetU=u*cos1(angle)-f*sin1(angle);
+ V swivel=(f-jetF)*(-4.0f)+(u-jetU)*.11f;
+ auto point=[&](const Hull& v){
+  return v.nozzle?(r*v.x+jetF*v.y+jetU*v.z)*.00025f+swivel:(r*v.x+f*v.y+u*v.z)*.00025f;
+ };
  if(parked){bodyCount=nHull;lastEye=base;lastHeading=a;lastLight=sun;lastWet=wet;}
  for(int i=0;i+2<nHull;i+=3){
   if(craft[i].gear)continue;
+  if(open>0&&bay.cut(i))continue;
   if(shadowPass&&!chase){
    auto vertex=[&](int k){
     auto &v=craft[k];
-    return base+(r*v.x+f*v.y+u*v.z)*.00025f;
+    return base+point(v);
    };
    castFace(vertex(i),vertex(i+1),vertex(i+2));continue;
   }
   V pts[3];U colors[3];
   for(int j=0;j<3;j++){
    Hull &v=craft[i+j];
-   V p=base+(r*v.x+f*v.y+u*v.z)*(.00025f*sm(1600,1300,d));
-   V n=(r*v.nx+f*v.ny+u*v.nz)*(1/127.f);
+   V p=base+point(v)*sm(1600,1300,d);
+   V n=(r*v.nx+(v.nozzle?jetF:f)*v.ny+(v.nozzle?jetU:u)*v.nz)*(1/127.f);
    pts[j]=shadowPass?p:projectRay(p);
    float k=sat(dot(n,sun)*.65f+.34f+n.z*.27f);
    V col=V{float(v.r),float(v.g),float(v.b)};
-   if(v.b>v.r&&v.a>0)col=mix(V{14,64,86},V{114,238,255},chase?sm(0,6,params[22]):0);
+   if(v.b>v.r&&v.a>0)col=mix(V{14,64,86},V{114,238,255},chase?(v.nozzle?sat(2.6f*driveGlow):sm(0,6,params[22])):0);
    col=light(col,k)+V{31,50,74}*sq(1-ab(dot(n,norm(shadowPass?eye-p:p))));
    colors[j]=pack(mix(col,haze,fade));
    if(parked)body[i+j]={p-base,colors[j]};
@@ -1645,34 +2019,64 @@ V skyAt(float x,float y){
 }
 int landStart,landEnd,blockEnd;
 API(blockEnd) int blockStop(){return blockEnd;}
+// The sky chart supplies the topocentric Moon in the current camera frame.
+// Use depth-tested sky geometry so the same ridges, foliage and structures
+// occlude it as any other solid object, on both surface renderers.
+static U moonPixels[192*192];
+static V lunarRay;
+static float lunarRadius;
+API(moonDisc) U* moonDisc(float x,float y,float z,float radius){
+ lunarRay={x,y,z};lunarRadius=radius;return moonPixels;
+}
+void moonSky(){
+ V ray=lunarRay;
+ if(lunarRadius<=0||ray.z<=0)return;
+ V local=right*ray.x+up*ray.y+front*ray.z;
+ float density=0,illum=0;
+ float path=cloudfield::through(local,density,illum);
+ V sky=skyAt(ray.x/ray.z,ray.y/ray.z);
+ float trans=(1-sat(path))*(1-wet*.84f)*(1-grove::daylight*.42f);
+ constexpr int rings=23,segments=88;
+ V prev[segments+1];
+ U col[segments+1];
+ V centre=ray*38500;
+ for(int j=0;j<=rings;j++){
+  V a={},b={};U ca=0,cb=0;
+  float r=float(j)/rings;
+  for(int i=0;i<=segments;i++){
+   float t=(i%segments)*(TAU/segments);
+   float x=cos1(t)*r,y=sin1(t)*r;
+   V pos=centre+V{x,y,0}*(38500*lunarRadius);
+   // The last sample is just inside the antialiased limb.
+   U tex=moonPixels[int(96-y*95)*192+int(96+x*95)];
+   U c=pack(mix(sky,unpack(tex),trans));
+   if(j&&i){
+    emit(a,b,pos,ca,cb,c);
+    if(j>1)emit(pos,prev[i],a,c,col[i],ca);
+   }
+   if(j){a=prev[i];ca=col[i];}
+   b=pos;cb=c;prev[i]=pos;col[i]=c;
+  }
+ }
+}
 void nightSky(){
- if(!params[170]||grove::daylight>.98f)return;
+ if(!params[170])return;
+ moonSky();
+ if(grove::daylight>.98f)return;
  float t=params[175],c=cos1(t),s=sin1(t),amount=(1-grove::daylight)*(1-wet*.97f);
- for(int j=0;j<=2200;j++){
+ for(int j=1;j<=2200;j++){
   float a=j*2.399963f,z=1-j/1100.f,r=root(mx(0,1-z*z));
   V d={r*cos1(a),r*sin1(a),z};
-  if(!j)d=grove::star*(-1);
-  else{
-   float u=d.x*c+d.z*s;d.z=d.z*c-d.x*s;d.x=u;
-  }
+  float u=d.x*c+d.z*s;d.z=d.z*c-d.x*s;d.x=u;
   if(d.z<.015f)continue;
   V p={dot(d,right),dot(d,up),dot(d,front)};
   if(p.z<0||ab(p.x)>p.z*aspect+.06f||ab(p.y)>p.z*viewScale+.06f)continue;
   p=p*43000;
   float intensity=amount*sm(0,.17f,d.z);
-  if(j){
-   float l=rand1(j+312);
-   U color=pack(mix(V{8,18,41},V{214,232,255},intensity*(.26f+.74f*l)));
-   float w=p.z*(.0011f+.00165f*l);
-   emit(p+V{0,w,0},p+V{-w,-w*.58f,0},p+V{w,-w*.58f,0},color,color,color);
-  }else{
-   V b=norm(cross(p,{0,1,0})),u=norm(cross(b,p));
-   for(int k=0;k<32;k++){
-    float a=k*TAU/32,v=(k+1)*TAU/32;
-    U col=pack(mix(V{22,33,58},V{241,235,203},intensity));
-    emit(p,p+(b*cos1(a)+u*sin1(a))*1270,p+(b*cos1(v)+u*sin1(v))*1270,col,col,col);
-   }
-  }
+  float l=rand1(j+312);
+  U color=pack(mix(V{8,18,41},V{214,232,255},intensity*(.26f+.74f*l)));
+  float w=p.z*(.0011f+.00165f*l);
+  emit(p+V{0,w,0},p+V{-w,-w*.58f,0},p+V{w,-w*.58f,0},color,color,color);
  }
 }
 void sky(){
@@ -1803,7 +2207,7 @@ float radiance(V end){
  return skylightPower*light*shaft*sm(-2,.15f,l)*sm(0,5,root(dot(end,end)))*sm(-.22f,.22f,k)*sm(1.28f,.78f,k);
 }
 void raster(int start,int end){
- bool illumination=params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f);
+ bool illumination=lamps::active();
  for(int v=start;v<end;v+=3){
   Point a=project(verts[v]),b=project(verts[v+1]),c=project(verts[v+2]);
   if(quick){
@@ -1839,6 +2243,8 @@ void raster(int start,int end){
   float tagY=(b.tag-a.tag)*bY+(c.tag-a.tag)*cY;
   bool flat=quick&&v>=blockEnd&&ink==verts[v+1].c&&ink==verts[v+2].c;
   U solid=(ink>>24)==64&&illumination?ink&0xffffff:ink|0xff000000;
+  bool selected=interaction::used&&interaction::selected(v);
+  if(selected)solid=(solid&0xffffff)|0xfe000000;
   for(int side=0;side<2;side++){
    Point u=side?b:a,t=side?c:b;
    int low=mx(0,fl(u.y+.5f)),high=mn(H,fl(t.y+.5f));
@@ -1948,6 +2354,7 @@ void raster(int start,int end){
       paint=mix(unpack(image[k]),paint,.13f+.065f*((ink>>24)-52));
      depth[k]=z;
      image[k]=(ink>>24)==64&&illumination?pack(paint)&0xffffff:pack(paint);
+     if(selected)image[k]=(image[k]&0xffffff)|0xfe000000;
     }
    }
   }
@@ -1964,11 +2371,15 @@ API(herdEnd) int herdEnd(){return afterPets;}
 API(reused) int reused(){return savedPart;}
 API(stillEnd) int stillEnd(){return staticEnd;}
 API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCount){
+ interaction::recording=true;
+ interaction::used=0;
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
- bool stream=hardware==2&&params[128]&&params[16]!=2&&params[2]<210;
- compact=(stream||(!gpu&&params[128]))&&params[144]!=1;
+ flightStream=hardware==4;
+ bool stream=flightStream||(hardware==2&&params[128]&&params[16]!=2&&params[2]<210);
+ compact=((stream&&!flightStream)||(!gpu&&params[128]))&&params[144]!=1;
  quick=compact&&(params[144]==2||!gpu);
  X=params[0];Y=params[1];h=params[2];T=params[3];wet=params[4];cloud=params[5];
+ woodland::updateParking();
  cloudfield::origin();
  Z=(params[20]?params[21]:elevation(X,Y))+h;
  cameraTail={params[241],params[242],0};
@@ -1979,7 +2390,8 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  grove::star=params[170]?V{params[171],params[172],params[173]}:norm(sun);
  static V previousSun={};static int lightingTick=-1;static float priorAction=0;bool changedLight=false;
  static bool priorHaze=true,priorClear=false;
- if(priorHaze!=aerial||priorClear!=(cloud<-.95f)){
+ if(viewChanged||priorHaze!=aerial||priorClear!=(cloud<-.95f)){
+  viewChanged=false;
   priorHaze=aerial;priorClear=cloud<-.95f;
   changedLight=true;stored=false;batches::invalidate();
  }
@@ -2010,15 +2422,18 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  // of the opaque bed under it (sub-centimetre pool rise per refresh).
  // Camera movement, lighting, edits and revision changes remain immediate.
  static float bedTime;
- if(waterEpoch!=runoff::epoch&&(T<bedTime||T-bedTime>=.096f||!waterEpoch||
+ if(waterEpoch!=runoff::bedVersion()&&(T<bedTime||T-bedTime>=.096f||!waterEpoch||
     (!runoff::movingCount&&!runoff::river::lake::previous&&!runoff::river::lake::filling()&&!runoff::reach::active))){
-  waterEpoch=runoff::epoch;bedTime=T;changedLight=true;stored=false;batches::batch[batches::Land].valid=false;
+  waterEpoch=runoff::bedVersion();bedTime=T;changedLight=true;stored=false;batches::batch[batches::Land].valid=false;
  }
  static U lastWood,lastTrees,lastBrush;
  if(lastWood!=grove::woodStamp||lastTrees!=grove::treeStamp||lastBrush!=woodland::brushStamp){
   lastWood=grove::woodStamp;lastTrees=grove::treeStamp;lastBrush=woodland::brushStamp;
   changedLight=true;
  }
+ // Even a stationary view needs new depth while the lid swings.
+ static float lastDoor;
+ if(grove::pilot[16]!=lastDoor){changedLight=true;stored=false;lastDoor=grove::pilot[16];}
  bool skip=gpu&&params[245]<.01f&&!changedLight&&!params[243]&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
  if(skip)for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&pose[i]!=params[i])skip=false;
  bool reuse=params[245]<.01f&&!params[243]&&profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
@@ -2046,11 +2461,14 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   bool direct=!(small&&software::scene());
   if(direct){
   sky();nightSky();landStart=count;terrain();landEnd=count;
-  masonry();blockEnd=count;rooms::draw();sanctuary::galleries();keeps::draw();
-  if(h<1780*rangeScale)forestScene();
+  masonry();blockEnd=count;
+  // Submit the hull before the optional scenery. Large stands previously
+  // reached CAP first, dropping the entire ship or just its far wing.
+  drawShip();rooms::draw();sanctuary::galleries();keeps::draw();
+  if(h<2090*rangeScale)forestScene();
   if(h<36)flora();
   winter::square();
-  drawShip();cast();
+  cast();
   }
   if(gpu){
    staticEnd=count;lastPose=T;wetAt=wet;rev=revision;
@@ -2075,7 +2493,8 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  }
  }
  memset(zoo::logbook,0,sizeof zoo::logbook);
- bonds::nPub=0;bonds::nWild=0;bonds::nItems=0;bonds::nPets=mn(bonds::MAX,params[130]);
+ interaction::used=0;
+ bonds::nPub=0;bonds::nWild=0;bonds::nItems=0;bonds::nLocal=0;bonds::nPets=mn(bonds::MAX,params[130]);
  if(!gpu)rev=0;
  return count;
 }
@@ -2122,7 +2541,7 @@ API(visualPass) int visualPass(int id){
     weather::rain();
    }
    winter::flurry();break;
-  case 8: if(params[170]){grove::action();grove::fires();}break;
+  case 8: if(params[170]){grove::action();grove::fires();portable::draw();}lamps::lenses();break;
   case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<CAP-6000)grove::hands();break;
  }
  return count;
@@ -2131,23 +2550,13 @@ API(rasterPass) void rasterPass(int a,int b){if(!gpu&&b>a)raster(a,b);}
 float submerged;
 API(waterEye) void waterEye(float depth){submerged=depth;}
 API(finishFrame) int finishFrame(){
+ interaction::recording=false;
  if(!gpu){
+  interaction::finish();
   // Apply local lighting after the cached and moving depth layers agree.
-  if(params[170]&&(params[174]<1||params[180]||params[192]||params[179]>.01f)){
+  if(lamps::active()){
    V tint=mix(V{.15f,.235f,.405f},V{1,1,1},params[174])+V{.23f,.05f,-.06f}*params[179];
-   for(int j=0;j<H;j++)for(int i=0;i<W;i++){
-    int k=j*W+i;if(!(image[k]>>24)){image[k]|=0xff000000;continue;}if(depth[k]<.00004f)continue;
-    float dist=1/depth[k],strength=0;
-    if(dist<15&&(params[180]||params[192])){
-     V ray=(front+right*((i+.5f-W*.5f)/fov)+up*((H*.5f-j-.5f)/fov))*dist;
-     if(params[180])strength=1.35f*sq(sat(1-dot(ray,ray)/88));
-     for(int t=0;t<int(params[192])&&t<4;t++){
-      float *l=params+193+4*t;V a=eye+ray-V{l[0],l[1],l[2]+.67f};
-      strength+=ab(l[3])*1.77f*sq(sat(1-dot(a,a)/55));
-     }
-    }
-    image[k]=pack(unpack(image[k])*(tint+V{.70f,.39f,.143f}*(mn(1.85f,strength)*(1-.72f*tint.x))));
-   }
+   lamps::apply(tint,true,batches::live&&batches::insideRock);
   }
   if(submerged>0){
    float light=(.26f+.74f*grove::daylight)/(1+.049f*submerged);
@@ -2179,6 +2588,8 @@ API(render) int render(int w,int hgt,int hardware,int hullCount){
 API(surfaceCrew) void surfaceCrew(int width,int height,int hullCount,U id,int kind,int east,int north){
  if(width<=0||height<=0||width>PIX/height)return;
  V oldSun=sun;
+ // This pass owns the terrain lattice and framebuffer until Earth returns.
+ batches::invalidate();flightStream=false;
  W=width;H=height;gpu=0;nHull=hullCount;count=0;
  quick=compact=stored=shadowPass=false;guard=0;
  regolith::active=true;regolith::frame(id,east,north);regolith::kind=kind;
@@ -2206,9 +2617,29 @@ API(surfaceCrew) void surfaceCrew(int width,int height,int hullCount,U id,int ki
  landing::offworld=false;
  auto p=grove::pilot;
  if(p[0]&&(p[4]||front.z<-.42f)){
-  fade=0;grove::legs(eye-V{p[1],p[2],p[3]});
+  fade=0;grove::Motion motion;grove::legs(eye-V{p[1],p[2],p[3]},motion);
  }
+ lamps::lenses();
  raster(0,count);
+ if(lamps::ship())lamps::apply({1,1,1},false);
+ // No suspended air on the Moon. Reveal the orbital landscape through
+ // the outer mesh rings, and stars through empty pixels. Evaluate the
+ // footprint in chart space so the shorter polar axis also feathers.
+ if(kind==1){
+  const float edge=sq(chartEdge()),blend=sm(8200,1900,h);
+  for(int j=0;j<H;j++){
+   V row=front+up*((H*.5f-j-.5f)/fov);
+   for(int i=0;i<W;i++){
+    int k=j*W+i;
+    if(depth[k]<=0){image[k]=0;continue;}
+    if(depth[k]>1.f/300)continue; // cabin, gear, suit and nearby ground
+    V p=(row+right*((i+.5f-W*.5f)/fov))*(1/depth[k]);
+    float r2=(sq(p.x/chartEast)+sq(p.y))*edge;
+    float weight=blend*(1-sm(.16f,.94f,r2));
+    image[k]=(image[k]&0xffffff)|(U(255*weight+.5f)<<24);
+   }
+  }
+ }
  regolith::active=false;haze=oldHaze;sun=oldSun;chartEast=1;
 }
 API(first) int first(){return landStart;}

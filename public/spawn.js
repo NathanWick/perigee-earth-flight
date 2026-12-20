@@ -2,7 +2,7 @@
 // Only deliberate adoption writes to the companion save.
 const spawnLife=(()=>{
  const animals=new Map(),lifetime=180,limit=48
- let mesh
+ let mesh,pending
  const scale=t=>wildlife[t-27]?.[2]??[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35][t]
  const clearance=t=>[13,14].includes(t)?4.1:family(t)==='Birds'?2.5:Math.max(1,1.6*scale(t))
  const radius=t=>Math.min(1.55,Math.max(.25,scale(t)*.58))
@@ -12,18 +12,21 @@ const spawnLife=(()=>{
   const h=mesh.footing(x,y,z+.85)
   if(Math.abs(h-z)>1.25||mesh.ceiling(x,y,h)-h<clearance(t))return
   const r=radius(t)
-  if(mesh.petTrunk?.(x,y,r))return
+  if(mesh.petTrunk?.(x,y,r)||!aquatic(t)&&mesh.petRock?.(x,y,Math.min(.49,.28*scale(t))))return
   for(const [a,b] of [[r,0],[-r,0],[0,r],[0,-r]]){
    const v=mesh.footing(x+a,y+b,h+.65)
    if(Math.abs(v-h)>.8||mesh.ceiling(x+a,y+b,v)-v<clearance(t))return
   }
   return h
  }
- function place(t){
+ function place(t,egg=false){
+  if(egg&&pending)return
+  if(!Number.isInteger(t)||!species[t])return
   if(!mesh||!s.walk||s.body||s.climb||s.trip||s.jump>32)return notify('Spawn from Earth on foot or fly lower than 32 m')
   const [x,y]=alpine.local(s),z=s.swim?alpine.line(s):alpine.height(s),k=scale(t)
   const size=family(t),tiny=size==='Bugs'||[94,96,97,98].includes(t)
-  const d=tiny?2.5:Math.max(3.6,2.85*k,[13,14].includes(t)?7:0)
+  const aim=(1.72+s.jump)/Math.tan(s.tilt)
+  const d=egg&&s.tilt>.16?Math.max(2,Math.min(9,aim)):tiny?2.5:Math.max(3.6,2.85*k,[13,14].includes(t)?7:0)
   // Test the line of sight and the complete footprint before placing.
   for(const extra of aquatic(t)?[0,1.65,-.85,3.4,5,8,11,15,21]:[0,1.65,-.85,3.4,5])for(const angle of [0,-.28,.28,-.52,.52]){
    const yaw=s.yaw+angle,dist=d+extra
@@ -41,19 +44,24 @@ const spawnLife=(()=>{
    if([...animals.values()].some(a=>now-a.born<lifetime&&Math.hypot(a.x-u,a.y-v)<radius(a.type)+radius(t)+.24))continue
    const id=1+Math.floor(Math.random()*4294967294)
    const a=Math.atan2(Math.sin(-yaw-.55),Math.cos(-yaw-.55))
-   liveWorld.post([5,t,u,v,h,a,id])
+   const event=[5,t,u,v,h,a,id]
+   if(egg){
+    pending={owner:s,start:s.time,x,y,z:z+1.35+s.jump,event}
+    return
+   }
+   liveWorld.post(event)
    const flying=size==='Birds'||[11,23,79,80,81].includes(t)
    const center=aquatic(t)?mesh.diveLevel(u,v,k,0):flying?1.55:tiny?.24:t===14?2.2:t===13?1.5:Math.min(1.18,.72*k)
    s.tilt=Math.min(1.27,Math.atan2(alpine.height(s)+1.72+s.jump-h-center,dist))
    s.yaw=yaw
-   notify(species[t]+' · '+(joined?'Shared with crew':'Nearby for 3 min')+' · '+(mobileDisplay?'Tap Adopt to keep':pad.using?pad.legend('X to adopt'):'L + click to adopt'))
+   notify(species[t]+' · '+(joined?'Shared with crew':'Nearby for 3 min')+' · '+(mobileDisplay?'Tap Adopt to keep':pad.using?pad.legend('↑ to adopt'):'L + click to adopt'))
    return
   }
   if(aquatic(t))return notify('Face deep water · Try U → Pearl Lagoon')
   notify('No open space ahead · Face a wider clearing')
  }
  liveWorld.on(5,(a,event)=>{
-  if(!a){animals.clear();return}
+  if(!a){pending=null;animals.clear();return}
   const [,type,x,y,z,heading,id]=a
   if(type===-1){animals.delete(id);return}
   if(event.age>lifetime||animals.has(id))return
@@ -74,7 +82,39 @@ const spawnLife=(()=>{
   }
   animals.set(id,r)
  })
+ // Throw locally. A hatch uses the existing shared wildlife event once,
+ // with a fresh footprint check in case the player changed the ground.
+ function hatchStep(){
+  const e=pending
+  if(e.owner!==s||!s.walk||s.body||s.trip||s.time<e.start){pending=null;return}
+  if(s.time-e.start<.52)return
+  pending=null
+  const [,t,u,v,h]=e.event
+  if(findFloor(u,v,h,t)==null)return notify('Try another spot')
+  liveWorld.post(e.event)
+  notify(species[t]+' hatched · Adopt within 3 min to keep')
+ }
+ function drawEgg(p,x,y,base){
+  const e=pending
+  if(!e||e.owner!==s)return
+  const [,t,u,v,h]=e.event,k=Math.max(0,Math.min(1,(s.time-e.start)/.52))
+  const z=mix(e.z,h+.2,k)+3.6*k*(1-k)
+  const pt=pointInView(p,mix(e.x,u,k)-x,mix(e.y,v,k)-y,z-base-p.h)
+  if(!pt)return
+  ctx.save();ctx.translate(...pt.slice(0,2));ctx.rotate(k*4)
+  const r=(18-8*k)*dpr
+  ctx.scale(r,r)
+  ctx.fillStyle=['#63e0cc','#ffb164','#8bc8ff','#ffa1b6','#c8a3ff','#bddf78'][t%6]
+  ctx.strokeStyle='#143245';ctx.lineWidth=.11
+  ctx.beginPath();ctx.ellipse(0,0,.8,1,0,0,Math.PI*2);ctx.fill();ctx.stroke()
+  ctx.fillStyle='#275269'
+  for(const [a,b] of [[-.28,-.25],[.3,.08],[-.12,.54]]){
+   ctx.beginPath();ctx.arc(a,b,.18,0,Math.PI*2);ctx.fill()
+  }
+  ctx.restore()
+ }
  function populate(x,y,push){
+  if(pending)hatchStep()
   if(!animals.size)return
   const now=liveWorld.now()
   for(const [id,r] of animals){
@@ -112,5 +152,5 @@ const spawnLife=(()=>{
  function adopt(id){
   if(animals.delete(id)&&room)liveWorld.post([5,-1,0,0,0,0,id])
  }
- return {attach:m=>mesh=m,place,adopt,populate}
+ return {attach:m=>mesh=m,place,hatch:t=>place(t,true),drawEgg,adopt,populate}
 })()

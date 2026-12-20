@@ -1,0 +1,35 @@
+# Graphics review for No Man’s Craft
+
+The graphics specialist checks how terrain, vegetation, wildlife, buildings, ships and held objects look while moving and from a stationary camera. Keep this review alongside the controls in Settings.
+
+## Distance controls
+
+- **Render distance** changes the visible footprint. The outer tree envelope runs from about 1.57 km at 70% to 3.36 km at 150%. Haze, altitude, local density and the geometry budget affect the actual horizon. The original desktop default is 110% and the mobile default is 100%.
+- **High-detail distance** changes the switch to simpler models within that footprint. The default is 100%, adjustable from 70% to 180%. Branches, tapered grass, wood grain and wildlife detail have different transition bands. Small structural members keep closed round ends. Terrain preserves its fixed chart lattice, a full morph into each parent ring and the existing mesh size limit. Visibility and detail both influence the number of terrain samples.
+- The two preferences live in the device settings. They invalidate rendered scenery without changing the world revision, collision sites, world generation or the contents of a save. High values can increase CPU time, GPU load and memory traffic. The finite vertex budget still takes priority over additional scenery.
+
+## Lighting
+
+Landing lights turn on near the ground after dusk. The searchlight uses the actual hull pose in the cockpit, in chase view and after disembarking. The beam width shown in Settings is the full cone angle. The lumen dial controls an artistic brightness response with distance falloff, a bright core, softer spill and extra attenuation in rain. The numerical setting is uncalibrated. The beam fades by 8 km and is limited to the near-surface renderer. The orbital map does not project it.
+
+The WebGL surface shader in `public/alpine.js` and the software pass in `source/lighting.h` share five vectors in camera-relative metres. Tilt and aim are independent of camera orbit. The held torch uses the moving flame's position, even in chase view. Nearby mounted lights illuminate the surfaces around each source, including when viewed from across a cavern. The renderer still uses the nearest four placed emitters. Lamp geometry is depth-tested and the existing sun shadow map remains active. These local sources do not cast per-light shadows, so light may reach a surface behind an obstruction.
+
+## Regression checklist
+
+Run `node source/test-detail.mjs`, `node source/test-render-range.mjs` and `node source/test-lights.mjs` against the paired WebAssembly build. Repeat `test-ground-motion.mjs`, `test-woodland.mjs`, `test-stumps.mjs`, `test-anatomy.mjs`, `test-planetsurface.mjs` and `test-cockpit.mjs` after changing the models or camera.
+
+Compare a moving forest route, a crowded settlement and a snowy slope with one slider changed at a time. Check a full camera orbit around the parked hull, switching the beam while standing still, torch placement on a cave wall and a dark descent in both rendering modes. Use fresh isolated browser contexts for tests. Preserve players’ existing local data.
+
+## Flight horizon
+
+The final Earth terrain ring uses 512 m cells and can shift by two cells as the camera travels. Both renderers finish the atmospheric fade before its nearest possible edge. The fade uses physical ground distance and chart distance to handle east–west compression near the poles. Apply the shared horizon colour after night lighting and distant map overlays. A second night tint makes the square footprint visible again.
+
+Run `node source/test-surface-horizon.mjs` and compare nighttime ascents at 2.5 km and 4.5 km in both software and WebGL. Check the view toward a corner of the terrain grid and at high latitude.
+
+## Moon and landing lights
+
+The near renderer draws the lunar disc before terrain so nearer objects can occlude it. The orbital renderer takes the same position and texture through the crossover. The Earth-facing side is centred on lunar longitude zero. The disc is deliberately larger than its real angular size. The local lunar landscape remains procedural. Run `node source/test-moon.mjs` for camera continuity and phase at arrival.
+
+The 1280 × 640 LROC colour atlas in `public/compact/lunar.jpg` comes from [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), courtesy of NASA/GSFC/Arizona State University.
+
+Each landing light follows a line of 15 LEDs along the bottom of a swept wing. Ground falloff is measured from the nearest point on that line. Test overhead darkness and both pools independently from the forward beam.

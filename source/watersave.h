@@ -7,7 +7,11 @@ namespace shelf=river::lake;
 // Water journals predate the new tributaries. Keep the five reserve IDs
 // fixed on disk even as new survey reaches are appended in memory.
 constexpr int oldReserve=262067;
-int storedReach(int id){
+// A generated source is addressed by its saved gauge position. Never
+// persist an evictable cache slot or renumber the original survey IDs.
+constexpr int generated=1000000;
+int storedReach(watershed::Id id){
+ if(id>=watershed::first)return generated;
  return id>=reach::reserve?oldReserve+id-reach::reserve:id>=oldReserve?id+reach::routes:id;
 }
 int liveReach(int id){
@@ -32,7 +36,7 @@ API(saveWater) int write(int k){
  if(k==0){
   int state=work();
   if(!state&&!flood::on&&!passage::finite)return 0;
-  rows[len++]={state,flood::on?1:0,remainder,passage::clock,flood::time,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
+  rows[len++]={state,flood::on?1:0,remainder,remainder,remainder,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
  }else if(k==1){
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];auto &r=river::state[i];
@@ -58,14 +62,14 @@ API(saveWater) int write(int k){
  }else if(k==5){
   for(int j=0;j<passage::size;j++){
    auto &v=passage::layer[j];auto &n=v.n;
-   if(!v.extra&&!v.remaining&&n.level==n.head&&n.front==0)continue;
+   if(!v.basin&&!v.extra&&!v.remaining&&n.level==n.head&&n.front==0)continue;
    rows[len++]={v.x,v.y,n.bed,n.level,n.front,v.extra,v.remaining,v.rate};
   }
  }else if(k==6&&flood::on){
   for(int j=0;j<flood::used*64;j++){
-   auto &p=flood::pool[j];if(p.water<=0)continue;
+   auto &p=flood::pool[j];if(p.water<=0&&!p.natural)continue;
    auto &a=flood::patches[j>>6];
-   rows[len++]={a.x*8+(j&7),a.y*8+((j>>3)&7),p.water,p.u,p.v};
+   rows[len++]={a.x*8+(j&7),a.y*8+((j>>3)&7),p.water,p.u,p.v,p.natural,float(p.deep)};
   }
  }else if(k==7&&flood::on){
   for(int j=0;j<flood::count;j++){
@@ -82,18 +86,23 @@ API(loadWater) int read(int k,int len){
   auto r=rows[0];flags=r.x;
   if(flags<0||flags>31||r.y<0||r.y>1)return 0;
   update();passage::refresh();
-  flood::clearFlood();flood::on=r.y;flood::awake=flags&8;
+  flood::discard();flood::on=r.y;flood::awake=flags&8;
   flood::lastEdit=revision;flood::escaped=mx(0,r.d);
-  flood::time=mn(flowDt,mx(0,r.c));flood::quiet=int(mx(0,mn(30,r.e)));
-  remainder=mn(flowDt,mx(0,r.a));passage::clock=mn(flowDt,mx(0,r.b));
+  // Older files stored separate fractions of the same 30 Hz tick.
+  // Use the active channel's phase. Keep all three fields on disk.
+  flood::quiet=int(mx(0,mn(30,r.e)));
+  remainder=mn(flowDt,mx(0,flags&1?r.a:flags&4?r.b:r.c));
   passage::quiet=int(mx(0,mn(30,r.f)));
   if(flags&2){reach::keep=false;reach::reset();}
   limited|=(flags&16)!=0;
   return 1;
  }
  if(k==8){
+  // Legacy rows store pours only. Add the surveyed inventory once
+  // after loading, keeping the existing pours and any dry lake rows.
+  flood::restoreLakes();
   if(flags&2){reach::rebuild();reach::active=reach::count>0;reach::version++;}
-  schedule();passage::schedule();stored=false;++epoch;
+  schedule();passage::schedule();stored=false;++epoch;++layout;
   return 1;
  }
  for(int j=0;j<len;j++){
@@ -115,17 +124,20 @@ API(loadWater) int read(int k,int len){
    shelf::retain(x,y,r.a);
    shelf::remaining=mx(shelf::remaining,r.a-shelf::height(x,y)+2);
   }else if(k==4){
-   x=liveReach(x);
+   bool stream=x==generated;
+   x=stream?0:liveReach(x);
    if(!(flags&2)||x<0||x>=reach::reserve+reach::routes||y<0||y>=48||
       (x<reach::reserve&&!district::ready)||r.c<0||r.c>50000000||
       ab(r.a)>30000000||ab(r.b)>16000000||ab(r.d)>1e7f)return 0;
+   watershed::Id address=stream?district::at(r.a,r.b).reach:x;
+   if(stream&&address<watershed::first)return 0;
    if(!y){
     if(reach::count==reach::maxSources)return 0;
-    auto &s=reach::sources[reach::count++];s={};s.first=x;s.x=r.a;s.y=r.b;s.origin=r.c;
+    auto &s=reach::sources[reach::count++];s={};s.first=address;s.x=r.a;s.y=r.b;s.origin=r.c;
    }
    if(!reach::count)return 0;
    auto &s=reach::sources[reach::count-1];
-   if(s.events!=y||s.first!=x)return 0;
+   if(s.events!=y||s.first!=address)return 0;
    s.history[s.events++]={reach::now+r.d,sat(r.e)};
   }else if(k==5){
    if(ab(r.a)>20000||ab(r.b)>20000||r.d<0||r.d>1e6f||r.e<0||r.e>1e6f||r.f<0)return 0;
@@ -134,12 +146,24 @@ API(loadWater) int read(int k,int len){
     if(ab(a.n.bed-r.a)>.02f)return;
     a.n.level=mn(a.roof-.015f,mx(r.a,r.b));a.n.front=sat(r.c);
     a.extra=r.d;a.remaining=r.e;a.rate=r.f;
+    // Old spring-fed lakes saved some of their water as a fixed
+    // hydraulic head. Transfer it once when loading a finite cell.
+    if(a.basin){
+     a.extra+=a.n.level-a.n.bed;
+     a.n.level=a.n.bed;
+    }
+    if(a.extra||r.e)passage::wakeAround(a);
     passage::finite|=r.d>0||r.e>0;
    });
   }else if(k==6){
    if(!flood::on||r.a<0||r.a>1.e6f)return 0;
    int i=flood::id(x,y,true);if(i<0)return 0;
-   auto &p=flood::pool[i];p.water=r.a;p.u=r.b;p.v=r.c;flood::list(i);
+   auto &p=flood::pool[i];p.water=r.a;p.u=r.b;p.v=r.c;
+   if((r.d>0||r.e>0)&&!p.deep){
+    if(r.d>0)p.natural=flood::standingDepth(x,y);
+    p.deep=true;flood::lakeCells[flood::lakeCount++]=i;flood::regroup=true;
+   }
+   if(!p.natural)flood::list(i);
    flood::patches[i>>6].stamp=epoch+1;
   }else if(k==7){
    if(!flood::on||flood::count>=12||r.a<1||r.a>9||r.b<0||r.b>3001||r.c<=0||r.c>24)return 0;

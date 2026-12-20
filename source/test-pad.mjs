@@ -8,21 +8,32 @@ const els=new Map(),events=[],classes=new Set()
 const document={hasFocus:()=>focus,body:{classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name)}}}}
 const $=id=>{
  if(!els.has(id))els.set(id,{id,style:{},dataset:{},textContent:id,setAttribute(){},querySelector(){return $(id+'Key')},
-  getClientRects(){return [1]},getBoundingClientRect(){return {left:0,top:id==='resume'?0:60,height:42,width:160}},
-  scrollIntoView(){},focus(){document.activeElement=this},click(){this.onclick()},querySelectorAll(){return [$('resume'),$('christmas')]}})
+  getClientRects(){return [1]},getBoundingClientRect(){return {left:0,top:id==='padTravel'?0:60,height:42,width:160}},
+  scrollIntoView(){},focus(){document.activeElement=this},click(){this.onclick()},querySelectorAll(){return [$('padTravel'),$('worldTools'),$('gearPage'),$('christmas')]}})
  return els.get(id)
 }
+const commands=Array.from(read('source/shell.html','utf8').matchAll(/<div( data-flight| data-walk)? data-action="(\w+)" data-kind="(\w+)">.*?<span[^>]*>([^<]+)/g),
+ ([,flight,action,kind,textContent])=>({
+  dataset:{action,kind,flight:flight===' data-flight'?flight:undefined,walk:flight===' data-walk'?flight:undefined},textContent,style:{},setAttribute(k,v){this[k]=v}
+ }))
+const dial=$('padWheel')
+dial.style.setProperty=(k,v)=>dial.style[k]=v
+dial.querySelectorAll=()=>commands
+$('scout').querySelector=selector=>({click(){events.push(selector)}})
 const flight=source('flight'),exp=source('expedition')
 const game=Function('navigator','document','$','events',`
  let keys={},joyX=0,joyY=0,pendingFlight,drag,firstPerson,mobileDisplay=false
- const window={addEventListener(){}},innerWidth=900,innerHeight=600,started=true,flightDeck={advance(){},settings:{level:true}}
+ const listeners={},window={addEventListener(k,f){listeners[k]=f}},innerWidth=900,innerHeight=600,started=true,flightDeck={advance(){},settings:{level:true}}
  let panel='',paused=false
  const earthChart={padMap(t){if(t===0){openPanel('chartPanel');return true}return false}}
  const forge={active:()=>false}
+ const waterLab={active:false,drop(){events.push('pour')},exit(){this.active=false;events.push('exitWater')}}
  const companions={call(){events.push('recall')},arm(v){this.armed=v},pointer(e){events.push([e.clientX,e.clientY])}}
- const fieldcraft={key(k){events.push(k)}}
- const trail={key(){return false},action(){return false},cycle(i){events.push('slot'+i)}}
- const handlers={KeyY:()=>events.push('home'),KeyV:()=>events.push('camera')}
+ const fieldcraft={releaseAxe(){},key(k){events.push(k)}}
+ const trail={stopBeam(){},key(){return false},action(){return false},cycle(i){events.push('slot'+i)}}
+ function releaseSteering(){}
+ const landingSpeed={close(){},available:()=>false,padInput:()=>false}
+ const handlers={KeyK:()=>events.push('orbit hold'),KeyY:()=>events.push('home'),KeyV:()=>events.push('camera'),KeyM:()=>events.push('sound')}
  function openPanel(p){panel=p}
  function menu(v){paused=v}
  function orbitAssist(){events.push('orbit')}
@@ -38,8 +49,8 @@ const game=Function('navigator','document','$','events',`
  flight.slice(flight.indexOf('function navInput'),flight.indexOf('function flightKey'))+
  source('controller')+`
  let s=home()
- $('resume').onclick=()=>menu(false)
- return {s,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
+ $('padTravel').onclick=()=>menu(false)
+ return {s,fieldcraft,trail,companions,waterLab,listeners,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
   const v=pad.poll(t);pad.display()
   const c=navInput();pad.mixInput(c,v)
   if(!paused){courseInput(s,c,.016);fly(s,.016,c)}
@@ -51,6 +62,44 @@ function step(...buttons){
  return game.step(t+=16)
 }
 function tap(i){step(i);step()}
+// Tab shares the controller command list without requiring a connected pad.
+function keyboard(code,extra={}){
+ let handled=false
+ game.listeners.keydown({code,preventDefault(){handled=true},stopImmediatePropagation(){},...extra})
+ return handled
+}
+function keyboardWheel(ship){
+ const input=n=>({closest:()=>({getClientRects:()=>Array(n)})})
+ assert(!keyboard('Tab',{target:input(1)}),'a visible slider keeps native Tab')
+ assert(!keyboard('Tab',{shiftKey:true}))
+ assert(keyboard('Tab',{target:input(0)}),'hidden sliders cannot steal Tab')
+ assert(!dial.hidden&&dial.dataset.choice==='groupWarp')
+ assert.equal(dial.dataset.mode,ship?'ship':'walk')
+ assert.match($('wheelTip').textContent,/Enter/)
+ assert.match($('wheelCancel').textContent,/Esc/)
+ assert.equal(commands.find(i=>i.dataset.action==='craft').hidden,ship)
+ for(let i=0;i<3;i++)keyboard('ArrowLeft')
+ assert.equal(dial.dataset.choice,'groupView')
+ keyboard('Enter')
+ assert.equal(dial.dataset.page,'view')
+ assert.equal(dial.dataset.choice,ship?'fps':'sprint')
+ keyboard('ArrowDown')
+ keyboard('ArrowUp')
+ keyboard('Escape')
+ assert.equal(dial.dataset.choice,'groupView')
+ keyboard('ArrowRight')
+ assert.equal(dial.dataset.choice,'sound')
+ game.step(t+=1800)
+ assert(!dial.hidden,'keyboard highlights cannot time out')
+ keyboard('Enter')
+ assert.equal(events.pop(),'sound')
+ assert(dial.hidden)
+ keyboard('Tab');keyboard('Tab')
+ assert(dial.hidden)
+ keyboard('Tab');game.listeners.blur()
+ assert(dial.hidden)
+}
+keyboardWheel(false)
 padDevice.axes=[.03,-.12,.1,.082]
 assert.equal(step().forward,0)
 assert(!classes.has('gamepad'))
@@ -79,30 +128,248 @@ tap(10)
 for(let j=0;j<40;j++)step()
 assert(Math.abs(game.s.v-3.2)<.02)
 padDevice.axes.fill(0)
-console.log('L3 press, hold, idle and toggle off passed')
+function speedWheel(){
+ step(4,5);game.step(t+=1010)
+ assert(!$('padWheel').hidden)
+ step(4,5,10);step(4,5);step();tap(1);step()
+}
+speedWheel()
+assert(!step().boost&&step().superSprint,'wheel L3 must not latch running')
+padDevice.axes[1]=-1
+for(let i=0;i<42;i++)step()
+assert(Math.abs(game.s.v-3.2)<.02)
+tap(10)
+for(let i=0;i<340;i++)step()
+assert(game.s.v>600&&game.s.v<=621)
+tap(10);padDevice.axes.fill(0)
+speedWheel()
+assert(!step().superSprint)
+console.log('L3 press, hold, idle, wheel speed and toggle off passed')
+// Mode taps are independent of both sticks. Holding LT must only change
+// mode once and must not drop even one frame of movement or flight lift.
+{
+ const tool=game.trail,oldKey=tool.key
+ tool.select=i=>events.push(i)
+ tool.key=k=>{events.push(k);return true}
+ padDevice.axes=[.55,-.73,.42,-.31]
+ tool.spadeMode='Dig'
+ function checkMode(expected,...buttons){
+  const before=step(...buttons)
+  for(const c of [step(6,...buttons),step(6,...buttons),step(...buttons)]){
+   for(const key of ['forward','side','look','vertical','boost','lift'])assert.equal(c[key],before[key],key)
+  }
+  assert.deepEqual(events.splice(0),[expected])
+ }
+ checkMode(6)
+ tap(10);assert(step().boost);checkMode(6);tap(10)
+ game.s.wings=true;game.s.jump=18
+ checkMode(6,1)
+ game.s.wings=false;game.s.jump=game.s.jv=0
+ delete tool.spadeMode
+ tool.handTorch=true;checkMode(3);delete tool.handTorch
+ tool.torchTool=true;checkMode(7);delete tool.torchTool
+ tool.axe=true;checkMode('Slash')
+ game.fieldcraft.target={wood:{group:true}}
+ game.fieldcraft.beamKey=k=>tool.key(k)
+ checkMode('Slash')
+ delete game.fieldcraft.target;delete game.fieldcraft.beamKey
+ delete tool.axe;delete tool.select;tool.key=oldKey
+ padDevice.axes.fill(0);step()
+}
+console.log('Tool modes change once while walking, running and descending without interrupting either stick')
+// Moving the wood must leave the stick live on every input frame.
+const kit=game.fieldcraft
+kit.padMove=nudge=>{events.push(nudge?'nudge':'lift');kit.placing=true;return true}
+tap(3);kit.placing=false
+step(5);step(5,3);step(5);step();kit.placing=false
+step(3,5);step();kit.placing=false
+assert.deepEqual(events.splice(0),['lift','nudge','nudge'],'Shoulder release must not cycle snap or tools')
+delete kit.padMove
+Object.assign(kit,{placing:true,joining:true,wallMove:true,padBuild(action){events.push(action)}})
+padDevice.axes[1]=-1
+for(let i=0;i<35;i++)step()
+for(const button of [12,13,15,11,2,10,7]){
+ for(const input of [step(button),step(button),step()]){
+  assert.equal(input.forward,1)
+  assert(!input.boost)
+ }
+ assert(Math.abs(game.s.v-3.2)<.02)
+}
+assert.deepEqual(events.splice(0),['up','down','right','adjust','turn','stand','place'])
+for(const input of [step(4),step(4,11),step(4),step()])assert.equal(input.forward,1)
+assert.deepEqual(events.splice(0),['face'],'LB + R3 should re-centre without opening Adjust or cycling tools')
+assert(step(4,10).boost)
+assert(step(4).boost&&step().boost)
+assert(!step(4,10).boost)
+assert(!step().boost)
+assert.deepEqual(events,[], 'Instant run while carrying must not rotate, stand, cycle snap or drop')
+function holdRun(){
+ for(let i=0;i<36;i++)assert.equal(step(10).forward,1)
+ return step()
+}
+assert(holdRun().boost)
+assert(!holdRun().boost)
+assert.deepEqual(events,[],'Holding L3 should never flip the piece')
+game.s.wings=true;game.s.jump=12
+assert(holdRun().boost)
+for(let i=0;i<20;i++){
+ const input=step(0)
+ assert(input.boost&&input.forward===1)
+ assert.equal(input.lift,i*16<210?0:1)
+}
+step()
+assert.deepEqual(events,[],'Climbing should never join the piece')
+game.s.wings=false;game.s.jump=game.s.jv=0
+kit.placing=kit.joining=false
+kit.binding=true;kit.bindAction=()=>events.push('bind')
+assert.equal(step(7).forward,1)
+assert.deepEqual(events.splice(0),['bind'])
+kit.beamKey=k=>{if(k==='Enter'){events.push('use');return true}}
+assert.equal(step(0).forward,1)
+step()
+assert.deepEqual(events.splice(0),['use'],'Use furniture before an idle binding tool consumes A')
+delete kit.beamKey
+kit.binding=false
+padDevice.axes.fill(0);step()
+game.trail.resizeShovel=dir=>{events.push(dir);return true}
+tap(13);tap(12);assert.deepEqual(events.splice(0),[-1,1])
+delete game.trail.resizeShovel
+console.log('Build actions, binding and flight keep the stick live, L3 tap and hold are separate')
 tap(0);assert(game.s.jump>0)
 let peak=0
 for(let i=0;i<55;i++){step();peak=Math.max(peak,game.s.jump)}
-assert(peak>.72&&peak<.75&&game.s.jump===0,'Single jump height and touchdown')
+assert(peak>.83&&peak<.85&&game.s.jump===0,'Single jump height and touchdown')
 tap(2);assert.equal(events.pop(),'KeyZ')
 tap(12);tap(13);assert.equal(game.panel,'')
-step(4,5);game.step(t+=999);assert($('padWheel').hidden);step();step()
+step(4,5);game.step(t+=649);assert($('padWheel').hidden);step();step()
 assert.deepEqual(events.splice(0),[])
 // A move with no target must leave the ship parked where it was.
 game.s.ship.lat+=0.0001
 const oldShip={...game.s.ship}
 tap(3);assert.deepEqual(game.s.ship,oldShip);assert(game.s.walk)
+game.companions.quickRide=()=>{events.push("ride");return true}
+tap(3);assert.equal(events.pop(),"ride");assert(game.s.walk)
+delete game.companions.quickRide
 function wheel(dir){
- step(4,5);game.step(t+=999);assert($('padWheel').hidden);game.step(t+=1)
+ step(4,5);game.step(t+=649);assert($('padWheel').hidden);game.step(t+=1)
  assert(!$('padWheel').hidden)
- step(4,5,dir);step();step()
+ step(4,5,dir);step();assert(!dial.hidden);tap(0);step()
  assert($('padWheel').hidden)
 }
+const visible=()=>commands.filter(item=>!item.hidden)
+const action=id=>commands.find(item=>item.dataset.action===id)
+function point(item,extra=0){
+ assert(!item.hidden)
+ const angle=Math.atan2(parseFloat(item.style.left)-50,50-parseFloat(item.style.top))+extra*2*Math.PI/visible().length
+ const axes=[Math.sin(angle),-Math.cos(angle)]
+ padDevice.axes=game.s.walk?[...axes,0,0]:[0,0,...axes]
+ step()
+}
+function confirm(){padDevice.axes.fill(0);tap(0)}
+function testRing(ship){
+ step(4,5);game.step(t+=1010)
+ const main=visible(),found=[]
+ assert.deepEqual(main.map(i=>i.dataset.kind),['warp','crew','viewKey','world',...(ship?[]:['craft']),'pilot','view','soundKey','nav'])
+ const geometry=()=>visible().map(item=>[item.style.left,item.style.top,item.style.width,item.style.height])
+ const before=geometry()
+ for(const parent of main){
+  point(parent)
+  assert.equal(dial.dataset.choice,parent.dataset.action)
+  assert.equal(parent['aria-current'],'true')
+  game.step(t+=980)
+  assert(!dial.hidden)
+  assert.deepEqual(geometry(),before,'browsing cannot move or resize categories')
+  const kind=parent.dataset.kind
+  if(!parent.dataset.action.startsWith('group')){assert(!dial.hidden);found.push(parent.dataset.action);continue}
+  if(!ship&&kind==='pilot'){
+   assert(!dial.hidden)
+   found.push('down') // sole on-foot ship action is a shortcut on the first ring
+   continue
+  }
+  if(kind==='warp'||kind==='view')game.step(t+=21)
+  else tap(0)
+  assert.equal(dial.dataset.page,kind)
+  assert.equal(dial.dataset.choice,'','held direction must not pick a destination')
+  const items=visible(),fixed=geometry()
+  assert(items.length>1&&items.length<=11)
+  if(kind==='warp')assert.equal(items.length,9)
+  // Rotate straight to another sector without centring first.
+  if(kind==='warp'){point(items[2]);assert.equal(dial.dataset.choice,'mountain')}
+  padDevice.axes.fill(0);step()
+  for(const item of items){
+   point(item)
+   assert.equal(dial.dataset.choice,item.dataset.action)
+   assert.equal(item.dataset.kind,kind)
+   assert.equal(item['aria-current'],'true')
+   game.step(t+=975);assert(!dial.hidden&&dial.dataset.page===kind)
+   found.push(item.dataset.action)
+  }
+  assert.deepEqual(geometry(),fixed)
+  if(kind==='warp'){
+   point(items[4]);point(items[4],.54)
+   assert.equal(dial.dataset.choice,'river','jitter at boundary')
+   tap(7)
+   assert.equal(dial.dataset.choice,'coast','held stick must not undo fine step')
+   tap(6)
+   assert.equal(dial.dataset.choice,'river')
+  }
+  padDevice.axes.fill(0);tap(1)
+  assert.equal(dial.dataset.choice,parent.dataset.action,'return to highlighted parent')
+  assert.deepEqual(geometry(),before)
+ }
+ const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined)
+ assert.equal(found.length,ship?37:28)
+ assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
+ point(action(ship?'groupPilot':'groupWarp'));confirm()
+ point(action(ship?'orbitHold':'coast'))
+ game.step(t+=999);assert(!dial.hidden)
+ game.step(t+=1);assert(dial.hidden)
+ padDevice.axes.fill(0);step()
+ assert.equal(events.pop(),ship?'orbit hold':'[data-explore="coast"]')
+ if(!ship)tap(1)
+ step(4,5);game.step(t+=1010)
+ point(main[1]);tap(1);padDevice.axes.fill(0);step();step()
+ assert(dial.hidden)
+ assert.equal(game.panel,'')
+ assert.equal(events.length,0)
+}
+testRing(false)
+// Releasing both shoulders and returning to neutral retains the selection.
+step(4,5);game.step(t+=1002)
+point(action('view'));game.step(t+=830);padDevice.axes.fill(0);step();game.step(t+=2020)
+step();step()
+assert(!dial.hidden&&dial.dataset.choice==='view')
+assert.equal(events.length,0)
+tap(0);step()
+assert(dial.hidden)
+assert.deepEqual(events.splice(0),['camera'])
+step(4,5);game.step(t+=1002)
+point(action('sound'));game.step(t+=999)
+assert(!dial.hidden&&dial.dataset.choice==='sound')
+assert.equal(events.length,0)
+game.step(t+=1);game.step(t+=2050);padDevice.axes.fill(0);step()
+assert(dial.hidden)
+assert.deepEqual(events.splice(0),['sound'])
 wheel(12);assert.equal(game.panel,'reserves');tap(1)
 wheel(13);assert(game.s.walk&&game.s.ship.lat!==oldShip.lat)
 wheel(13);assert(game.s.exitHop?.boarding)
-for(let j=0;j<165;j++)step()
+// Wait for the animated hatch rather than the old jump's fixed frame.
+let opened=false,seated=false,latched=false
+for(let j=0;j<250&&game.s.exitHop;j++){
+ const {door,seat}=game.s.exitHop
+ if(door===1)opened=true
+ if(seat>0&&seat<1)assert.equal(door,1,'cockpit clear while crossing')
+ if(seat===1&&opened)seated=true
+ if(seated&&door===0)latched=true
+ step()
+}
+assert(opened&&seated&&latched)
 assert(!game.s.walk&&game.s.landed)
+testRing(true)
+keyboardWheel(true)
+step()
+console.log('Tab wheel, Settings, Sound, cancel, blur and focus protection passed on foot and in ship')
+console.log('All 28 walking and 37 ship wheel targets, fine steps, cancel, Orbit and Coast passed')
 step(7);assert(!game.s.landed)
 console.log('Y left the ship alone, wheel recalled and boarded, then RT launched')
 padDevice.axes=[0,-1,.85,.4]
@@ -125,7 +392,10 @@ assert(half<0&&half>-.2)
 tap(2);tap(12);tap(13);tap(14)
 assert.deepEqual(events.splice(0),['land','orbit','home','camera'])
 tap(9);assert(game.paused)
-tap(13);assert.equal(document.activeElement.id,'christmas')
+assert(!keyboard('Tab'),'pause menu owns Tab')
+for(const id of ['worldTools','gearPage','christmas']){tap(13);assert.equal(document.activeElement.id,id)}
+tap(15);assert.equal(document.activeElement.id,'padTravel')
+tap(14);assert.equal(document.activeElement.id,'christmas')
 tap(0);assert.equal(game.snow,false)
 tap(1);assert(!game.paused)
 focus=false;padDevice.axes[0]=1;assert.equal(step().side,0)
@@ -139,7 +409,22 @@ assert(!game.paused)
 Object.assign(game.s,{walk:true,body:0,landed:true})
 step()
 assert(classes.has('dualsense')&&$('padState').textContent.includes('DualSense'))
-assert($('padHints').textContent.includes('△')&&$('padHints').textContent.includes('L1'))
+assert(!$('padHints').textContent.includes('Wheel'),'No persistent controls banner')
+globalThis.fieldSession='pond'
+globalThis.fieldStation={release(){events.push('openBank')}}
+step(4);step(4,15);step(4,15);step()
+assert.equal(events.pop(),'openBank')
+assert(!events.includes('openBank'),'one release per bumper chord')
+delete globalThis.fieldStation;delete globalThis.fieldSession
+game.waterLab.active=true
+tap(12);tap(13)
+assert(!events.includes('pour')&&game.waterLab.active)
+step(4);step(4,12);step(4,12);step()
+assert.equal(events.pop(),'pour')
+assert(!events.includes('pour'),'held chord must only drop water once')
+step(4);step(4,13);step()
+assert.equal(events.pop(),'exitWater')
+assert(!game.waterLab.active)
 wheel(14);assert.equal(game.panel,'bonds')
 tap(1);tap(17);assert.equal(game.panel,'chartPanel')
 tap(1);tap(11);assert.equal(events.pop(),'recall')

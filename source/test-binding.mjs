@@ -3,10 +3,14 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const code=['joinery','builder'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
-const {s,binder,parts,draw,add,edits,hint,view,shop,geo,beams}=Function(code+`
+const {s,binder,parts,draw,add,edits,hint,view,shop,geo,beams,markers}=Function(code+`
  const W=1000,H=800,innerWidth=W,innerHeight=H,alpine={local:()=>[0,0]}
  const s={time:0},view={basis:[[1,0,0],[0,0,1],[0,1,0]],fov:1,h:1.6}
- drawBuildGuide=()=>{}
+ const markers=[]
+ const ctx={beginPath(){},arc(x,y,r){markers.push(r)},fill(){}}
+ drawBuildGuide=(p,g,e,plan,sel,mark,overlay)=>{
+  if(markers.active)overlay({trace(){},project:()=>[500,400,245],scale:1,stroke(){}})
+ }
  const elements={},$=id=>elements[id]??={append(){}}
  const document={createElement:()=>({dataset:{},setAttribute(){}})}
  const beams=new Map(),edits=[],geo=createJoinery()
@@ -22,7 +26,7 @@ const {s,binder,parts,draw,add,edits,hint,view,shop,geo,beams}=Function(code+`
   const t={ids,pose,key:ids.join(':'),stage:3,placed:true,cm:400}
   beams.set(t.key,t);parts.push(t);binder.targets.push({t,q:pose})
  }
- return {s,binder,parts,edits,add,view,shop,geo,beams,draw:()=>binder.draw(view,0),hint:()=>$('bindHint').textContent}
+ return {s,binder,parts,edits,add,view,shop,geo,beams,markers,draw:()=>binder.draw(view,0),hint:()=>$('bindHint').textContent}
 `)()
 for(const [y,z,dir] of [[4,1.4,1],[4,1.8,-1],[5,2.5,1]])add([-2*dir,y,z,2*dir,y,z,.2,0,4])
 draw()
@@ -151,3 +155,26 @@ for(const dir of [-1,1])for(const playerSide of [-1,1])for(const hit of [-.14,0,
  assert.equal(Math.sign(corner.center[1]),expected)
 }
 console.log('Side and corner match near or far face, reversed grain, grouped outside edge and Flip')
+
+binder.reset()
+parts.length=0;beams.clear();edits.length=0
+for(let i=0;i<7;i++)add([-2,4,.2+i*.4,2,4,.2+i*.4,.2,0,4])
+add([3.1,4,1,5,4,1,.2,0,4])
+binder.action('ends')
+binder.select({ids:parts[3].ids,f:.5})
+assert.match(hint(),/7 pieces · 6 new joints/)
+markers.active=true
+draw()
+assert.equal(markers.length,6)
+assert(markers.every(r=>r>=5&&r<=9),'Marker size must be independent of projection depth')
+assert.equal(edits.length,0)
+binder.action('back')
+assert.equal(edits.length,0)
+binder.select({ids:parts[0].ids,f:.5})
+binder.action('join')
+assert.equal(edits.length,1)
+assert.equal(edits[0][2][0],24)
+assert.equal(parts[0].group.size,7)
+assert.equal(parts[0].group.joints.length,6)
+assert(!parts[7].group)
+console.log('Bind all previews and cancels, then joins seven touching logs in one edit with six seams')

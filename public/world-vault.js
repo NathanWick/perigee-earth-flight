@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1']
+ const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,2048,65536,6144,32768,131072,12]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -28,7 +28,7 @@ function openWorldVault(env){
   return bytes
  }
  function portable(w){
-  return JSON.stringify({format:'Perigee',version:1,base:73,name:w.name,entries:w.entries,runtime:w.runtime,water:w.water?.map(encode)||null})
+  return JSON.stringify({format:'Perigee',version:1,base:73,streams:w.streams===1?1:0,name:w.name,entries:w.entries,runtime:w.runtime,water:w.water?.map(encode)||null})
  }
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
  function validEdit(op){
@@ -38,15 +38,25 @@ function openWorldVault(env){
    z.length===1&&([0,4].includes(z[0])&&Math.max(Math.abs(x),Math.abs(y))<=2400000000||
     z[0]===1&&x>=0&&x<=65535&&y>=0&&y<=65535||[2,3,8].includes(z[0])&&Math.abs(x)<=30000000&&Math.abs(y)<=16000000)||
    z.length===2&&z[0]===7&&(z[1]===0||z[1]===1)&&Math.max(Math.abs(x),Math.abs(y))<=10000000||
-   z.length===3&&z[0]===6&&[x,y,z[1],z[2]].every(n=>Math.abs(n)<=2400000000)||
+   z.length===3&&z[0]===1&&x>=0&&x<=65535&&y>=0&&y<=65535&&Math.abs(z[1])<=2400000000&&Math.abs(z[2])<=1600000000||
+    z.length===3&&z[0]===6&&[x,y,z[1],z[2]].every(n=>Math.abs(n)<=2400000000)||
    z.length===2&&z[0]===5&&z[1]>=-1500&&z[1]<=4000&&Math.max(Math.abs(x),Math.abs(y))<=16000000)
   if(m===234)return Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&Math.abs(x)<=2400000000&&Math.abs(y)<=2400000000&&
-   Array.isArray(z)&&(z[0]===10&&z.length===4&&z[1]>=5&&Math.abs(z[2])<=1024&&z[3]>=1&&z[1]+z[3]<=192||
+   Array.isArray(z)&&(z[0]===26&&z.length===2&&[0,1].includes(z[1])||
+     z[0]===25&&z.length===11&&Math.abs(z[3])<=30000000&&z.slice(7,9).every(n=>Math.abs(n)<=2400000000)&&
+     z[9]>=2&&z[9]<192&&z[10]>=2&&z[10]<=z[9]||
+     z[0]===24&&z.length>=4&&z.length<=384&&z.length%2===0&&z[1]>=z.length/2&&z[1]<=192&&z.slice(2).every(n=>Math.abs(n)<=2400000000)||
+     z[0]===23&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&(
+      z.length===8&&z[6]>=2&&z[6]<=190&&[0,1].includes(z[7])||
+      z.length===9&&z[6]===7&&z[7]===2&&z[8]>=0&&z[8]<=0xffffff)||
+     z[0]===21&&z.length===3&&z[1]>=0&&z[1]<12&&z[2]>=0&&z[2]<=0xffffff||
+     z[0]===22&&z.length===3&&z.slice(1).every(n=>Math.abs(n)<=2400000000)||
+     z[0]===10&&z.length===4&&z[1]>=5&&Math.abs(z[2])<=1024&&z[3]>=1&&z[1]+z[3]<=192||
      [18,19].includes(z[0])&&z.length===10&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&
       [-1,0,1].includes(z[6])&&z[7]>=10&&z[7]<=2047&&z[8]>=1&&z[8]<=64&&z[9]>=0&&z[9]<=0xffffff||
      z[0]===17&&z.length===7&&z.slice(1,4).every(n=>Math.abs(n)<=20000)&&z.slice(4).every(n=>Math.abs(n)<=861)||
      z[0]===16&&z.length===4&&[0,1,2].includes(z[1])&&[0,1].includes(z[2])&&z[3]>=10&&z[3]<=2047||
-     z[0]===15&&[4,7].includes(z.length)&&z[1]>0&&z[1]<=2046&&[0,1].includes(z[2])&&z[3]>=2&&z[3]<192||
+     [15,27].includes(z[0])&&[4,7].includes(z.length)&&z[1]>0&&z[1]<=2046&&[0,1].includes(z[2])&&z[3]>=2&&z[3]<192||
      z[0]===13&&z.length===2&&z[1]>0&&z[1]<=192||z[0]===14&&z.length===4||
      z[0]===12&&z.length===11&&z[3]>0&&z[4]>0&&z[3]+z[4]<=192&&z.slice(5).every(n=>Math.abs(n)<=11000)||
      z[0]===11&&z.length===3&&z[1]>=8&&z[2]>0&&z[1]+z[2]<=192||
@@ -63,9 +73,10 @@ function openWorldVault(env){
   check(f?.format==='Perigee'&&f.version===1&&f.base===73&&clean(f.name)&&obj(f.entries)&&(!f.runtime||obj(f.runtime)))
   for(const [k,v] of Object.entries(f.entries)){
    check(keys.has(k)&&typeof v==='string')
-   if(['pg.fps','perigee.quality1','perigee.surface','perigee.renderDistance','perigee.steady','perigee.winter','perigee.fairClouds','perigee.nudge.v1','perigee.zoo.settled.v1'].includes(k)){check(v.length<50);continue}
+   if(['pg.fps','perigee.quality1','perigee.surface','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.steady','perigee.winter','perigee.fairClouds','perigee.nudge.v1','perigee.zoo.settled.v1'].includes(k)){check(v.length<50);continue}
    const data=parse(v)
-   if(k==='pg10:solo')check(Array.isArray(data)&&data.length<=65536&&data.every(validEdit))
+   if(k==='perigee.shipLights'){check(Array.isArray(data)&&data.length===4&&data.every(Number.isFinite));continue}
+   if(k==='pg10:solo')check(Array.isArray(data)&&data.every(validEdit))
    else if(['perigee.crests.v1','perigee.axe.v1'].includes(k))check(Array.isArray(data))
    else check(obj(data))
    if(k==='perigee.rangers.1'){
@@ -73,11 +84,18 @@ function openWorldVault(env){
     if(data.quest)check([0,1,2].includes(data.quest.job)&&Number.isInteger(data.quest.goal)&&data.quest.goal>=0&&data.quest.goal<=8)
    }
    if(k==='perigee.bonds.v1')check(Array.isArray(data.pets)&&data.pets.length<=4096&&data.pets.every(p=>Array.isArray(p)&&typeof p[3]==='string'&&p[3].length<=128))
+   if(k==='perigee.loose.v1')check(Array.isArray(data.items)&&data.items.every(v=>obj(v)&&[v.x,v.y,v.z,v.kind].every(Number.isFinite)))
    if(k==='perigee.pack.v1')check(obj(data.goods)&&Number.isSafeInteger(data.logs)&&data.logs>=0&&(!data.drops||Array.isArray(data.drops)))
    if(k==='perigee.raftMotion.v1')check(Object.values(data).every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)))
   }
   check(!f.water||Array.isArray(f.water)&&f.water.length===8)
-  return {name:clean(f.name),entries:f.entries,runtime:f.runtime,water:f.water?.map(decode)||null}
+  return {streams:f.streams===1?1:0,name:clean(f.name),entries:f.entries,runtime:f.runtime,water:f.water?.map(decode)||null}
+ }
+ // Materialize the text overlay at snapshot boundaries, not on every
+ // swing. Freeze the string before an asynchronous IndexedDB write.
+ let journal
+ function flushJournal(){
+  if(journal){entries['pg10:solo']=JSON.stringify(journal);journal=null}
  }
  let db,current,change,entries,queue,active=true
  const read=(type,key)=>{try{return env[type].getItem(key)}catch{return null}}
@@ -143,7 +161,7 @@ function openWorldVault(env){
   if(!current){
    const legacy={}
    for(const k of names){const v=read('localStorage',k);if(v!=null)legacy[k]=v}
-   const initial={id:'first',revision:0,name:'Pinecrest',entries:legacy,runtime:null,water:null}
+   const initial={id:'first',revision:0,name:'Pinecrest',entries:legacy,streams:legacy['pg10:solo']||legacy['perigee.flight13']||legacy['perigee.raftMotion.v1']?0:1,runtime:null,water:null}
    try{current=await write(initial)}catch{current=await get('data','first')||initial}
   }
   entries={...current.entries}
@@ -159,6 +177,7 @@ function openWorldVault(env){
   return run
  }
  function commit(snapshot,name){
+  flushJournal()
   const data={...snapshot,entries:{...entries}}
   return enqueue(async()=>current=await write({...current,...data,name:clean(name)||current.name}))
  }
@@ -168,20 +187,36 @@ function openWorldVault(env){
   const names=(await get('list')).map(w=>w.name.toLowerCase())
   let unique=name
   for(let n=2;names.includes(unique.toLowerCase());n++)unique=name.slice(0,42)+' ('+n+')'
-  return write({id:uuid(),revision:0,name:unique,entries:{},runtime:null,water:null,...data})
+  return write({id:uuid(),revision:0,name:unique,streams:data?0:1,entries:{},runtime:null,water:null,...data})
  }
  return {open,select,commit,create,portable,unpack,list:()=>get('list'),get current(){return current},
   set onChange(fn){change=fn},set active(v){active=v},
-  getItem(k){return keys.has(k)?entries[k]??null:read('localStorage',k)},
+  setJournal(list){if(active){journal=list;change?.()}},
+  getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},
   setItem(k,v){
    if(!keys.has(k)){env.localStorage.setItem(k,v);return}
+   if(k==='pg10:solo')flushJournal()
    if(!active||entries[k]===String(v))return
    entries[k]=String(v);change?.()
-  },snapshot:()=>({...entries})}
+  },snapshot(){flushJournal();return {...entries}}}
 }
 
+// A field session gets a new, memory-only world before the first engine
+// script reads the edit journal. It never selects or migrates a save slot.
+function fieldStorage(env){
+ const data=new Map()
+ for(const k of ['perigee.surface','perigee.quality1','perigee.steady']){
+  try{const value=env.localStorage.getItem(k);if(value!=null)data.set(k,value)}catch{}
+ }
+ data.set('perigee.winter','off')
+ data.set('pg.fps','off')
+ const localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),
+  key:i=>Array.from(data.keys())[i],get length(){return data.size}}
+ return {localStorage,crypto:env.crypto}
+}
 if(typeof document!=='undefined'){
- globalThis.worldVault=openWorldVault(globalThis)
+ globalThis.fieldSession=new URLSearchParams(location.search).get('sandbox')||''
+ globalThis.worldVault=openWorldVault(globalThis.fieldSession?fieldStorage(globalThis):globalThis)
  ;(async()=>{
   let slow,failed=false
   try{

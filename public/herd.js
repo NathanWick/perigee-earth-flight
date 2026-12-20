@@ -265,6 +265,19 @@ const animalMotion=(()=>{
  // without letting a stutter push a fast animal through the next wall.
  function advance(p,now,x,y,dt,call,free){
   if(!dt)return 0
+  if(p.gateExit){
+   const door=p.gateExit,dx=door.x-p.x,dy=door.y-p.y,d=Math.hypot(dx,dy)
+   const angle=turn(Math.atan2(dy,dx)-p.a)
+   p.a+=Math.max(-5*dt,Math.min(5*dt,angle))
+   door.size=Math.min(p.scale,door.size+.8*dt)
+   const step=Math.min(d,dt*2.2*Math.max(0,1-Math.abs(angle)*.5))
+   if(d>.04){
+    const x1=p.x+dx*step/d,y1=p.y+dy*step/d
+    if(free(x1,y1)){p.x=x1;p.y=y1;return step}
+   }
+   delete p.gateExit
+   p.aim=p.a;p.gx=p.x;p.gy=p.y;p.eyes=now
+  }
   const count=Math.ceil(dt/.048),sub=dt/count
   let distance=0
   for(let i=count-1;i>=0;i--)distance+=move(p,now-i*sub,x,y,sub,call,free)
@@ -281,15 +294,18 @@ const animalMotion=(()=>{
  }
  return {begin,init,move:advance,animate}
 })()
-// Transient followers have independent movement. Only two preferences
-// persist, so changing the size never rewrites the player's named companions.
+// The deterministic herd index identifies a single animal across saves,
+// even when hundreds of members have the same species.
 const herd=(()=>{
  const sizes=[0,100,300,500],key='perigee.herd.v1'
  const mixTypes=[101,104,3,100,0,123,108,113,103,8,111,112,4,107,6,118,119,135,105,102,120,121,109,7,116,124,132,122,110,106,136,9,125,114,5,117,115,2,126,1]
- let count=0,kind=-1,animals=[],inZoo=false
+ const released=new Set()
+ let count=0,kind=-1,animals=[],inZoo=false,marching=false,pending,remaining=0
  try{
   const v=JSON.parse((globalThis.worldVault||localStorage).getItem(key))
-  if(v&&sizes.includes(v.count)){count=v.count;inZoo=!!(count&&v.inZoo)}
+  if(v&&sizes.includes(v.count)){count=v.count;inZoo=!!(count&&v.inZoo);pending=v.trip}
+  if((inZoo||pending)&&Array.isArray(v.released))
+   for(const i of v.released)if(Number.isInteger(i)&&i>=0&&i<count)released.add(i)
   if(v&&Number.isInteger(v.kind)&&species[v.kind])kind=v.kind
  }catch{}
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -298,30 +314,122 @@ const herd=(()=>{
   const type=choice<0?mixTypes[i%mixTypes.length]:choice
   const seed=(i*.754877666+.39)%1,angle=wrap(i*2.399963+.73)
   const scale=Math.min(1.33,wildlife[type-27]?.[2]??baseSize[type])*(.83+.175*seed)
-  return {id:0,type,scale,color:i%6,phase:seed*17,motion:0,seed,angle,group:true,stuck:0}
+  return {id:0,index:i,type,scale,color:i%6,phase:seed*17,motion:0,seed,angle,group:true,stuck:0}
+ }
+ function save(){
+  const trip=marching?animals.map(r=>r.journey?park.checkpoint(r):null):undefined
+  try{(globalThis.worldVault||localStorage).setItem(key,JSON.stringify({count,kind,inZoo,trip,released:released.size?[...released]:undefined}))}catch{notify('Herd progress could not be saved')}
  }
  function set(n,t){
   if(!sizes.includes(n)||!(t===-1||Number.isInteger(t)&&species[t]))return
-  if(t!==kind)animals=[]
-  count=n;kind=t;inZoo=false;animals.length=Math.min(animals.length,count)
-  try{(globalThis.worldVault||localStorage).setItem(key,JSON.stringify({count,kind}))}catch{}
+  if(s.riding?.animal.group)companions.dismount(true)
+  if(t!==kind||marching||inZoo)animals=[]
+  released.clear()
+  count=n;kind=t;inZoo=marching=false;animals.length=Math.min(animals.length,count)
+  save()
  }
- function parked(value){
-  inZoo=!!(value&&count);animals=[]
-  try{(globalThis.worldVault||localStorage).setItem(key,JSON.stringify({count,kind,inZoo}))}catch{}
+ function bring(){
+  if(s.riding?.animal.group)companions.dismount(true)
+  inZoo=marching=false;animals=[];released.clear();save()
  }
- // Shared deterministic rooftop assignments avoid clipping the existing
- // follower packet's player-relative coordinates at 64 metres.
- function exhibit(x,y,time,push,n=count,choice=kind,owner=-1){
+ function beginTrip(saved){
+  let left=0
+  for(const [house,indices] of plan(count,kind)){
+   for(const [slot,i] of indices.entries()){
+    const r=animals[i]??(animals[i]=animal(i,kind))
+    r.penSlot=slot;r.penCount=indices.length
+    if(saved){
+     if(released.has(i))continue
+     if(saved[i]===null){r.house=house;continue}
+     if(!park.resume(r,saved[i])){animals=[];released.clear();inZoo=false;return 0}
+    }else if(r.house==null&&!r.journey){
+     if(!Number.isFinite(r.x))continue
+     park.depart(r,house,r.floor??r.visualZ??s.feet)
+     released.delete(i)
+    }
+    if(r.journey)left++
+   }
+  }
+  remaining=left;marching=left>0;inZoo=!marching&&count>released.size
+  return left
+ }
+ function resume(){
+  if(inZoo)beginTrip(Array(count).fill(null))
+  else if(Array.isArray(pending)&&pending.length===count&&count)beginTrip(pending)
+  else released.clear()
+  pending=null
+ }
+ function depart(mesh,x,y){
+  if(!count||(inZoo||marching)&&!released.size)return 0
+  move(mesh,x,y,0,false,null,r=>{
+   if(r.floor==null)r.floor=mesh.footing(r.x,r.y,(s.feet??mesh.elevation(x,y))+.82)
+  })
+  const n=beginTrip()
+  save()
+  return n
+ }
+ function advance(mesh,time,dt){
+  let left=0
+  for(const r of animals)if(r.journey&&!park.walk(r,mesh,time,dt))left++
+  remaining=left
+  if(!left){marching=false;inZoo=count>released.size;save()}
+  return left
+ }
+ function parade(x,y,time,push){
+  for(const r of animals){
+   if(r.house!=null)park.pose(r,time)
+   if((r.house!=null||r.journey)&&Math.abs(r.x-x)<125&&Math.abs(r.y-y)<125)push(r,-1)
+  }
+ }
+ function release(r){
+  if(!r?.group||r.house==null||animals[r.index]!==r)return false
+  released.add(r.index)
+  delete r.house
+  r.key=null;r.leaveGate=true
+  if(released.size===count){inZoo=false;released.clear()}
+  save()
+  return true
+ }
+ const following=()=>marching||inZoo?released.size:count
+ function squad(){
+  const ids=inZoo||marching?[...released]:Array.from({length:count},(_,i)=>i)
+  return ids.map(i=>{const {type,scale}=animal(i,kind);return {type,scale,name:species[type]}})
+ }
+ // Rebuild stable house slots from the herd kind and original count.
+ // Releasing a member never changes another animal’s index.
+ const plans=new Map()
+ function plan(n,choice){
+  const key=n+':'+choice
+  let layout=plans.get(key)
+  if(layout)return layout
+  layout=new Map()
+  for(let i=0;i<n;i++){
+   const type=choice<0?mixTypes[i%mixTypes.length]:choice
+   const house=park.homeFor(type)
+   if(house==null)continue
+   if(!layout.has(house))layout.set(house,[])
+   layout.get(house).push(i)
+  }
+  if(plans.size>=16)plans.delete(plans.keys().next().value)
+  plans.set(key,layout)
+  return layout
+ }
+ function span(i){return inZoo||marching?plan(count,kind).get(i)?.length||0:0}
+ function members(i){
+  if(!span(i))return []
+  return plan(count,kind).get(i).filter(n=>!released.has(n)).map(n=>animals[n])
+ }
+ function reserved(i){return released.size?members(i).length:span(i)}
+ function occupancy(i){return marching?members(i).filter(r=>r.house!=null).length:reserved(i)}
+ function exhibit(x,y,time,push,n=count,choice=kind,owner=-1,packed){
   if(Math.abs(x-280)>128||Math.abs(y)>138)return
-  for(let j=0;j<56;j++){
-   const house=(j*19+3)%56,[a,b]=park.center(house)
+  for(const [house,indices] of plan(n,choice)){
+   const [a,b]=park.center(house)
    if(Math.hypot(a-x,b-y)>37)continue
-   const size=Math.ceil((n-j)/56)
-   for(let i=0;i<size;i++){
-    const r=animal(j+i*56,choice)
-    Object.assign(r,{house,penSlot:i,penCount:size,scale:Math.min(.86,r.scale)})
-    push(park.pose(r,time),owner)
+   for(const [slot,i] of indices.entries()){
+    if(packed?packed[i+1]!==1:owner===-1&&released.has(i))continue
+    const r=owner===-1?animals[i]:Object.assign(animal(i,choice),{house,penSlot:slot,penCount:indices.length})
+    if(r?.house!=null)push(park.pose(r,time),owner)
    }
   }
  }
@@ -341,7 +449,12 @@ const herd=(()=>{
   while(usedCount)grid[used[--usedCount]]=0
   for(let i=0;i<count;i++){
    const p=animals[i]??(animals[i]=animal(i,kind))
-   if(p.down)continue
+   if(p.down||p.house!=null||p.journey||s.riding?.animal===p)continue
+   const leaving=p.leaveGate
+   if(leaving){
+    p.leaveGate=false
+    animalMotion.init(p,0x357901+i,s.time,1.4+1.15*p.scale,0)
+   }
    const r=Math.sqrt(39+i*1.23)
    // Distribution is only used for arrival in a new area or a whistle.
    // It is never recomputed from a moving formation.
@@ -349,11 +462,12 @@ const herd=(()=>{
     for(let j=0;j<24;j++){
      const a=b+(j%2?1:-1)*Math.ceil(j/2)*.26,t=k+(j>11?j-11:0)
      const gx=u+Math.sin(a)*t,gy=v+Math.cos(a)*t
-     if(free(gx,gy))return [gx,gy]
+     if(free(gx,gy)&&!mesh.petTrunk?.(gx,gy,Math.min(.35,.29*p.scale)))return [gx,gy]
     }
     return [u+Math.sin(b)*k,v+Math.cos(b)*k]
    }
-   if(reset||p.x==null||(p.x-x)**2+(p.y-y)**2>3600){
+   if(reset&&!leaving||p.x==null||(p.x-x)**2+(p.y-y)**2>3600){
+    delete p.gateExit
     p.floor=undefined;p.visualZ=undefined
     const a=s.yaw+Math.PI+wrap(p.angle+offset)*(s.tracking?.45:.83)
     ;[p.x,p.y]=place(x,y,a,r)
@@ -386,7 +500,7 @@ const herd=(()=>{
     }
    }
    p.weave+=(Math.max(-.52,Math.min(.52,pass))-p.weave)*Math.min(1,dt*5)
-   if(ax||ay){
+   if(!p.gateExit&&(ax||ay)){
     const k=Math.min(dt*9,1,dt*2.5/Math.hypot(ax,ay))
     if(free(p.x+ax*k,p.y+ay*k)){p.x+=ax*k;p.y+=ay*k}
    }
@@ -401,24 +515,34 @@ const herd=(()=>{
  }
  // One 32-bit word per follower: two signed offsets at 1/16 m, yaw and gait.
  function packet(){
-  if(inZoo)return [kind,count]
+  if(inZoo&&!released.size)return [kind,count]
   if(!count||!s.walk||s.body!==0||animals.length!==count)return []
   const [x,y]=alpine.local(s),clip=v=>Math.max(0,Math.min(2047,1024+Math.round(v*16)))
   const data=[kind]
-  for(const p of animals)data.push((clip(p.x-x)|clip(p.y-y)<<11|(Math.round(p.a*128/Math.PI)&255)<<22|Math.round(3*p.motion)<<30)>>>0)
+  for(const p of animals){
+   // A walker can leave the close-range packet. Keep the index reserved
+   // without pinning a phantom animal at the edge of the player's grid.
+   // 1 is outside the window for a real encoded offset (strictly
+   // under 64 m on both axes). It identifies a settled remote member.
+   if(p.house!=null){data.push(1);continue}
+   if(!Number.isFinite(p.x)||Math.max(Math.abs(p.x-x),Math.abs(p.y-y))>=63.96)data.push(0)
+   else data.push((clip(p.x-x)|clip(p.y-y)<<11|(Math.round(p.a*128/Math.PI)&255)<<22|Math.round(3*p.motion)<<30)>>>0)
+  }
   return data
  }
  function remote(peer,index,t,push,x,y,localTime){
   const data=peer.a[18],old=peer.from[18]
   if(!data?.length)return
   if(data.length===2)return exhibit(x,y,park.clock(s),push,data[1],data[0],index)
+  if(data.indexOf(1,1)>0)exhibit(x,y,park.clock(s),push,data.length-1,data[0],index,data)
   const [u,v]=alpine.local({lon:peer.a[2],lat:peer.a[1]})
   if(Math.hypot(u-x,v-y)>130)return
   const [e,n]=alpine.local({lon:peer.from[2],lat:peer.from[1]})
   const blend=old?.[0]===data[0]&&Math.hypot(e-u,n-v)<45
   const cached=peer.group??(peer.group=[])
   for(let i=1;i<data.length;i++){
-   const word=data[i],last=blend?old[i]:undefined,p=cached[i]??(cached[i]=animal(i-1,data[0]))
+   if(data[i]<=1)continue
+   const word=data[i],last=blend&&old[i]>1?old[i]:undefined,p=cached[i]??(cached[i]=animal(i-1,data[0]))
    p.x=u+((word&2047)-1024)/16;p.y=v+(((word>>>11)&2047)-1024)/16
    p.a=(word>>>22&255)*Math.PI/128;p.motion=(word>>>30)/3
    if(last!=null){
@@ -431,5 +555,5 @@ const herd=(()=>{
    push(p,index)
   }
  }
- return {squad:()=>inZoo?[]:Array.from({length:count},(_,i)=>{const {type,scale}=animal(i,kind);return {type,scale,name:species[type]}}),parked,exhibit,get inZoo(){return inZoo},get count(){return count},get kind(){return kind},sizes,set,move,packet,remote}
+ return {beginTrip:depart,advance,parade,resume,save,bring,release,members,span,reserved,get following(){return following()},get marching(){return marching},get onWay(){return marching?remaining:0},squad,exhibit,occupancy,get inZoo(){return inZoo},get count(){return count},get kind(){return kind},sizes,set,move,packet,remote}
 })()

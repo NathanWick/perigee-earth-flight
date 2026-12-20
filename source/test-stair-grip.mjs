@@ -18,18 +18,27 @@ assert(step.stock&&step.pose[12]>0)
 const original=step.pose.slice(),id=step.ids[1]
 const revision=wasm.worldRevision(),journal=data.get('pg10:solo')
 function view(third=false){
- s.third=third
+ assert.equal(kit.selectionView(),third)
  const p=frame(.1),lens=p.fov
  kit.buildView(p,16/9)
- if(third)assert(p.fov>lens&&p.buildBack>0)
+ assert.equal(p.buildThird,third)
+ if(third)assert(p.fov===lens&&p.buildBack>0)
  else{assert.equal(p.fov,lens);assert.equal(p.buildBack||0,0)}
 }
+s.third=false
+assert(kit.padMove())
+view(true)
+assert(kit.switchCamera());view()
+kit.padBuild('cancel');frame(.1)
+assert.equal(kit.selectionView(),undefined)
+assert.equal(s.third,false)
+s.third=true
 for(const action of ['cancel','place']){
- assert(kit.padMove())
+ assert(kit.padMove(true))
  view()
  for(let i=0;i<6;i++)near(stems[i],original[i])
  assert(wasm.stockData(id))
- view(true);view()
+ assert(kit.switchCamera());view(true);assert(kit.switchCamera());view()
  if(action==='cancel'){
   s.yaw+=.012
   view()
@@ -43,17 +52,22 @@ for(const action of ['cancel','place']){
  s.yaw=0
  frame(.1)
  assert.equal(kit.placing,false)
+ assert.equal(kit.selectionView(),undefined)
+ assert.equal(s.third,true)
  assert.equal(wasm.worldRevision(),revision)
  assert.equal(data.get('pg10:solo'),journal)
  assert.deepEqual(kit.target.wood.pose,original)
 }
 // Confirm a deliberate nudge is one move at the preview position. Loose
 // timber can then settle on the rails, but must never jump to the next stair.
+s.third=false
 assert(kit.padMove())
-view()
+view(true)
 s.yaw+=.012
-view()
+view(true)
 kit.padBuild('place')
+assert.equal(kit.selectionView(),undefined)
+assert.equal(s.third,false)
 const edits=JSON.parse(data.get('pg10:solo'))
 assert.equal(edits.length,1)
 assert.equal(edits[0][2],id)

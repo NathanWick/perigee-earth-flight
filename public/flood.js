@@ -3,14 +3,56 @@
 const waterLab=(()=>{
  const box=$('floodHud'),map=$('floodMap'),pen=map.getContext('2d')
  let mode=false,size=600,origin=null,last=null,row=0,next=0
+ const card=$('controlCard'),guide=$('controlGuide')
+ let show=true,guideText='',hotkeys=''
+ try{show=localStorage.getItem('nmc.controlGuide')!=='0'}catch{}
+ function preference(){
+  guide.textContent='Control guide · '+(show?'On':'Off')
+  guide.setAttribute('aria-pressed',String(show))
+  box.classList.toggle('simple',!show)
+  if(!show)card.hidden=true
+ }
+ guide.onclick=()=>{
+  show=!show
+  try{localStorage.setItem('nmc.controlGuide',show?'1':'0')}catch{}
+  preference()
+ }
+ preference()
+ function controls(){
+  const placing=typeof fieldcraft!=='undefined'&&fieldcraft.placing
+  const padKeys=pad.using
+  const suspended=placing||s.riding
+  const key=padKeys?(suspended?'':pad.legend('LB')):'.'
+  if(key!==hotkeys){
+   hotkeys=key
+   $('rainHotkey').textContent=padKeys?key&&key+' + ↑':'.'
+   $('rainExitKey').textContent=padKeys?key&&key+' + ↓':'Shift + .'
+  }
+  card.hidden=!show||paused||!!panel||!!s.trip||s.exitHop||!$('padWheel').hidden||
+   !box.hidden||!padKeys&&typeof mobileDisplay!=='undefined'&&mobileDisplay
+  if(card.hidden)return
+  const hints=placing?
+   ['Place','RT','Click','Cancel','B','Esc','Rotate','LB + R','R']:
+   s.riding?['Dismount','Y','E','Camera','←','V']:
+   !s.walk?['Thrust','RT','W','Boost','RB','Shift','Wheel','LB + RB','Tab']:
+   ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
+    s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / X':'Shift']
+  const id=hints.join()+(padKeys?pad.legend('LB'):'keys')
+  if(id===guideText)return
+  guideText=id;card.replaceChildren()
+  for(let i=0;i<hints.length;i+=3){
+   const k=document.createElement('kbd'),text=document.createElement('span')
+   k.textContent=padKeys?pad.legend(hints[i+1]):hints[i+2];text.textContent=hints[i]
+   card.append(k,text)
+  }
+ }
  const amount=()=>size.toLocaleString('en-US')+' m³'
  function display(){
   $('rainSwitch').textContent=mode?'Disable water mode':'Enable water mode'
   $('rainChoice').textContent='Drop '+amount()
-  $('rainHotkey').textContent=pad.using?'↑':'.'
-  $('rainStart').textContent=mode?'Water god · On':'Water god'
+  $('rainStart').textContent=mode?'Water mode · On':'Earthworks'
   for(const b of document.querySelectorAll('[data-rain]'))b.setAttribute('aria-pressed',String(+b.dataset.rain===size))
-  box.hidden=!mode||!!s.body||!!s.trip
+  box.hidden=!mode||!!s.body||!!s.trip||paused||!!panel
  }
  function clear(){
   alpine.hydro()?.clearFlood()
@@ -21,9 +63,11 @@ const waterLab=(()=>{
   mode=v
   // Turning off the overlay does not drain water in the world.
   display()
+  notify(mode?'Water mode on · '+amount()+' per drop':'Water mode off · Water keeps flowing')
  }
+ function exit(){if(mode)toggle(false)}
  function drop(){
-  if(!started||s.body!==0||s.trip||paused||panel)return
+  if(!mode||!started||s.body!==0||s.trip||paused||panel)return
   const m=alpine.hydro()
   if(!m?.pourWater)return notify('Earth is still loading')
   const [u,v]=alpine.local(s)
@@ -56,8 +100,9 @@ const waterLab=(()=>{
   notify(amount()+(s.walk?' · '+distance.toFixed(0)+' m ahead':' · Released below ship'))
  }
  function monitor(t){
+  box.hidden=!mode||!!(s.body||s.trip||panel||paused)||!$('padWheel').hidden
+  controls()
   if(!mode)return
-  box.hidden=!!(s.body||s.trip||panel)
   if(box.hidden||!origin||t<next)return
   const m=alpine.hydro(),[u,v]=alpine.local(s)
   if(!row&&s.walk&&Math.max(Math.abs(u-origin[0]),Math.abs(v-origin[1]))>52&&m.floodNear(u,v)){
@@ -87,6 +132,7 @@ const waterLab=(()=>{
  $('rainSwitch').onclick=()=>{toggle(!mode);menu(false)}
  $('rainGo').onclick=()=>{toggle(true);menu(false);drop()}
  $('rainFire').onclick=drop
+ $('rainExit').onclick=exit
  $('rainRead').onclick=settings
  $('rainReset').onclick=()=>{clear();menu(false);notify('Released water cleared')}
  for(const b of document.querySelectorAll('[data-rain]'))b.onclick=()=>{size=+b.dataset.rain;display()}
@@ -136,5 +182,5 @@ const waterLab=(()=>{
   mode=!!v?.mode;size=Number.isFinite(v?.size)&&v.size>0&&v.size<=1000000?v.size:600
   origin=Array.isArray(v?.origin)&&v.origin.length===2&&v.origin.every(Number.isFinite)?v.origin:null
   last=v?.last?.length===2&&v.last.every(Number.isFinite)?v.last:origin;row=next=0;map.hidden=true;display()
- },monitor,drop,display,get active(){return mode&&!s.trip&&!s.body}}
+ },monitor,drop,exit,display,get active(){return mode&&!s.trip&&!s.body}}
 })()

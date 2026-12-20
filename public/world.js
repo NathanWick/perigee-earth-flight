@@ -1,15 +1,15 @@
-importScripts('physics.js?v=87','universe.js?v=87')
+importScripts('physics.js?v=112','universe.js?v=112')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
 const tileBits=compact?10:11,tileSize=1<<tileBits,tileMask=tileSize-1,vaporSize=compact?768:1536
-let planet=0,paint=[1,1,1]
+let lunarMap,lunarWidth=1280,lunarRequested=false,planet=0,paint=[1,1,1]
 let earthDay,surveyColour,vapor,galaxy,range,zone,globe,stone,surface,ctx,pixels,W=0,H=0
 async function texture(name){
  const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
  let dataBlob
  try{
-  const r=await fetch((name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp'+(name==='ground-cover'?'?v=72':name==='valleys'?'?v=81':''),{signal:controller.signal})
+  const r=await fetch(name==='moon'?'compact/moon.webp':name==='lunar'?'compact/lunar.jpg':(name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp'+(name==='ground-cover'?'?v=72':name==='valleys'?'?v=81':''),{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
@@ -40,6 +40,7 @@ function filterFronts(){
 
 const shard=self.location.search.startsWith('?terrain')
 async function init(){
+ if(!shard)texture('lunar').then(t=>{if(!lunarMap&&t.length===1280*640)lunarMap=t}).catch(()=>{})
  if(!shard)texture('ground-cover').then(t=>{if(t.length===2048*1536)surveyColour=t}).catch(()=>{})
  if(!compact)texture('earth-color').then(t=>{if(t.length===2048*1024)earthDay=t}).catch(()=>{})
  ;[uplands,valleys]=await Promise.all([texture('uplands'),texture('valleys')])
@@ -63,7 +64,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=87')
+    let child=new Worker('world.js?terrain&v=112')
     child.postMessage({coast:coastData,islands,rivers,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -624,6 +625,15 @@ function orbit(p){
       const face=sat(pm*r/R/Math.sqrt(1+x*x+down*down))
       const lit=.12+.34*smooth(-.16,.27,mu)+.71*Math.sqrt(sat(mu))
       lum*=mix(1,lit*(.71+.29*face)/(.42+.61*pm),smooth(35000,158000,h))
+      if(planet===1&&lunarMap){
+       const w=lunarWidth,u=(px+540)*(w/360)-.5,v=Math.min(w/2-1,Math.max(0,(90-py)*(w/360)-.5))
+       const a=Math.floor(u),b=Math.floor(v),x0=a%w,x1=(a+1)%w,y0=b*w,y1=Math.min(w/2-1,b+1)*w
+       const north=mix(lunarMap[y0+x0]&255,lunarMap[y0+x1]&255,u-a)
+       const south=mix(lunarMap[y1+x0]&255,lunarMap[y1+x1]&255,u-a)
+       const rock=.18+mix(north,south,v-b)/255
+       const phase=.145+smooth(-.042,.07,mu)*(.61+.40*Math.sqrt(sat(mu)))
+       lum=mix(rock*phase*(.74+.26*face)*1.24,lum,smooth(190000,35000,h))
+      }
      }
      red=lum*255*paint[0]+energy;green=lum*255*paint[1]+energy*.77;blue=lum*255*paint[2]+energy*.44
     }
@@ -747,6 +757,12 @@ function atmosphere(p){
 }
 async function draw(p){
  planet=kind(p.body);paint=worldRGB(p.body)
+ if(planet===1&&!shard&&!lunarRequested){
+  lunarRequested=true
+  texture('moon').then(data=>{
+   if(data.length===4096*2048){lunarMap=data;lunarWidth=4096}
+  }).catch(()=>{})
+ }
  if(W!==p.w || H!==p.hgt){W=p.w;H=p.hgt;surface=new OffscreenCanvas(W,H);ctx=surface.getContext('2d');pixels=ctx.createImageData(W,H)}
  if(shard){
   local(p,1,p.left,p.right)

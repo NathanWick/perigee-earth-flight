@@ -94,6 +94,32 @@ function frameMeter(){
  return {sample,invalidate,result}
 }
 
+// Gate only new, optional encounters. Two slow windows to engage,
+// five good ones to recover. A single slow frame or menu pause is inert.
+function encounterBudget(){
+ let last,frames=0,elapsed=0,slow=0,healthy=0,level=0
+ function reset(){last=undefined;frames=elapsed=slow=healthy=level=0}
+ function sample(now){
+  const gap=now-last
+  last=now
+  if(!(gap>0))return
+  if(gap>750){reset();return}
+  elapsed+=gap;frames++
+  if(elapsed<340)return
+  const avg=elapsed/frames
+  frames=elapsed=0
+  if(avg>20){
+   healthy=0
+   if(++slow>=2)level=Math.max(level,avg>29?2:1)
+  }else{
+   slow=0
+   healthy=avg<18.6?healthy+1:0
+   if(healthy>=5)level=0
+  }
+ }
+ return {sample,reset,get level(){return level}}
+}
+const ambientLoad=encounterBudget()
 const pacing=(()=>{
  const meter=frameMeter(),pane=document.createElement('aside'),toggle=$('perfToggle')
  pane.id='pacing'
@@ -106,7 +132,7 @@ const pacing=(()=>{
  const fps=x=>x==null?'—':x.toFixed(1),ms=x=>x>=100?Math.round(x):x.toFixed(1)
  let mode='',previousLabel=''
  function invalidate(){
-  meter.invalidate()
+  meter.invalidate();ambientLoad.reset()
   n.textContent=low.textContent='—'
   pane.classList.remove('hitch')
  }
@@ -141,7 +167,11 @@ const pacing=(()=>{
  }
  function sample(t,cpu,scene){
   if(document.hidden)return
-  if(scene)mode=scene
+  if(scene){
+   mode=scene
+   if(typeof panel!=='undefined'&&panel)ambientLoad.reset()
+   else ambientLoad.sample(t)
+  }
   const r=meter.sample(t,cpu,!!scene)
   if(!r)return
   const hitch=r.peak>=Math.max(16,1.75*r.median)

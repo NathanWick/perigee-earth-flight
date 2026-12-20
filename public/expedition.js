@@ -1,9 +1,10 @@
-let selectedBody=2,panel='',markers=[],journalMask=0,joyX=0,joyY=0,focusPoint=null
+let selectedBody=1,panel='',markers=[],journalMask=0,joyX=0,joyY=0,focusPoint=null
 let skyImage=new Image(),skyPatch=document.createElement('canvas')
 skyPatch.width=skyPatch.height=25
 const shipImage=new Image()
 const skyRead=skyPatch.getContext('2d',{willReadFrequently:true})
 function surfaceMode(){
+ if(s.riding)return companions.dismount()
  if(!s.landed||s.trip||s.exitHop)return
  pendingFlight=null
  // Recall only relocates the parked ship. Preserve held keys, touch
@@ -41,9 +42,14 @@ function walkInput(){
  boost:k.ShiftLeft||k.ShiftRight||k.dash,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
 }
 function wings(){
- if(s.swim){if(s.dive>0)return notify('Surface before taking off');s.swim=false;if(!alpine.inGallery?.(s))s.feet=undefined;s.dive=0}
+ if(s.riding&&!s.riding.air)return notify('Dismount first or ride a flying animal')
  if(!s.walk||s.trip||!solid(s.body)||s.climb||s.exitHop){notify('Start personal flight on foot');return}
  if(panel)openPanel('')
+ if(s.swim){
+  s.wings=!s.wings;s.gliding=s.landLatch=false;s.jv=0
+  notify(s.wings?'Flight on · Rising to open air':'Flight off · Swimming')
+  displays();return
+ }
  if(s.wings&&!s.gliding){
   s.gliding=true;s.landLatch=true
   notify(pad.using?pad.legend('Landing · A to climb again'):mobileDisplay?'Landing · Tap Up to climb again':'Landing · Space to climb again')
@@ -51,19 +57,19 @@ function wings(){
   s.wings=true;s.gliding=s.landLatch=false;s.falling=false;s.skid=s.dashTime=0
   s.jv=s.jump<.5?13:Math.max(0,s.jv)
   s.east=Math.max(-12,Math.min(12,s.east));s.north=Math.max(-12,Math.min(12,s.north))
-  notify(pad.using?pad.legend('Personal flight · A up · B down · LT boost'):mobileDisplay?'Hold Up or Down · Double tap Up to land':'Personal flight · Space up · X down · Shift boost · 0 land')
+  notify(pad.using?pad.legend('Personal flight · A up · B down · L3 boost'):mobileDisplay?'Hold Up or Down · Double tap Up to land':'Personal flight · Space up · X down · Shift boost · 0 land')
  }
  displays()
 }
 let jumpActor,lastJump=-Infinity
 function leap(){
- if(s.exitHop||s.swim)return
+ if(s.exitHop)return
  if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
  const t=performance.now()
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t
- if(!s.wings&&!s.jump&&!s.falling)s.jv=3.8
+ if(!s.swim&&!s.wings&&!s.jump&&!s.falling)s.jv=jumpSpeed
 }
 const shipHover=handlers.Digit0
 handlers.Digit0=()=>s.walk?wings():shipHover()
@@ -85,9 +91,9 @@ function craftOnFoot(p){
  }
  const [x,y,d]=surfaceDelta(p,p.ship.lat,p.ship.lon)
  const pt=pointInView(p,x,y,1.8-p.h+alpine.height(p,x,y)-alpine.height(p))
- if(!pt||d>125)return
+ if(!pt||d>1600)return
  let [u,v,k]=pt
- ctx.save();ctx.globalAlpha=smooth(125,85,d)
+ ctx.save();ctx.globalAlpha=smooth(1600,1300,d)
  if(!p.surfaceCrew)gradient(u,v+k*1.8,k*7,[[0,'#051317db'],[1,'#00000000']],.12)
  const span=16.8*k
  if(!p.surfaceCrew&&!gpuRender&&shipImage.naturalWidth){
@@ -134,9 +140,10 @@ function speedFX(p){
 // pixels across. Cache small, antialiased discs by phase, never by frame.
 const globes=new Map()
 function planetGlobe(id,sun){
- const k=kind(id),key=id+'/'+sun.map(x=>Math.round(x*24)).join('/')
+ const k=kind(id),lunar=id===1&&lunarSky.atlas
+ const key=(lunar?'lroc':id)+'/'+sun.map(x=>Math.round(x*(lunar?60:24))).join('/')
  if(globes.has(key))return globes.get(key)
- const d=72,disc=document.createElement('canvas')
+ const d=id===1?192:72,disc=document.createElement('canvas')
  disc.width=disc.height=d
  const g=disc.getContext('2d'),pixels=g.createImageData(d,d),out=pixels.data
  const tint=worldRGB(id),giant=k>=5&&k<=8,star=k===9
@@ -147,6 +154,14 @@ function planetGlobe(id,sun){
   if(rr>=1)continue
   const z=Math.sqrt(1-rr),mu=x*sun[0]+y*sun[1]+z*sun[2]
   const u=Math.atan2(x,z),v=Math.asin(y)
+  if(lunar){
+   const rock=lunarSky.albedo(u,v)
+   const direct=smooth(-.042,.07,mu)*(.61+.40*Math.sqrt(sat(mu)))
+   const c=rock*(.145+direct)*(.76+.24*z)
+   out[b]=252*c;out[b+1]=250*c+2;out[b+2]=245*c+8
+   out[b+3]=255*sat((1-rr)*70)
+   continue
+  }
   const ridge=Math.sin(11*u+phase+Math.sin(7*v))+Math.cos(16*v+Math.sin(6*u))
   const grain=hash01(id+937*i+59*j)
   const band=Math.cos(28*v+ridge*.7)+.5*Math.sin(83*v+phase)
@@ -164,6 +179,7 @@ function planetGlobe(id,sun){
   out[b+3]=255*sat((1-rr)*18)
  }
  g.putImageData(pixels,0,0)
+ if(id===1)lunarSky.samples.set(disc,new Uint32Array(out.buffer))
  if(globes.size>=32)globes.delete(globes.keys().next().value)
  globes.set(key,disc)
  return disc
@@ -180,7 +196,7 @@ function planetGlyph(x,y,r,id,p,ray){
   }
  }
  rings(false)
- ctx.drawImage(planetGlobe(id,light),-r,-r,2*r,2*r)
+ ctx.drawImage(id===1?lunarSky.disc(p,ray):planetGlobe(id,light),-r,-r,2*r,2*r)
  rings(true)
  ctx.restore()
 }
@@ -193,21 +209,72 @@ function approaching(p,b,edge){
  // projected centre and radius before the solid globe takes over.
  const y=H*.5-f*v[1]/v[2]+f*Math.tan(Math.PI/2-1.56)*smooth(.32,.5,u)
  const end=f*R/Math.sqrt(farRange*(2*R+farRange))
- const r=mix(H*.004,end,smooth(.13,.5,u))
+ const moon=b.to===1&&b.from===0
+ const r=mix(moon?f*.031/v[2]:H*.004,end,smooth(.13,.5,u))
  if(x<-r||y<-r||x>W+r||y>H+r)return
- ctx.save();ctx.globalAlpha*=smooth(.07,.20,u)
+ ctx.save();ctx.globalAlpha=moon?lunarSky.opacity(p):ctx.globalAlpha*smooth(.07,.20,u)
  planetGlyph(x,y,r,b.to,p,v)
+ ctx.restore()
+}
+// A straight-line estimate at the speed shown on the flight instruments.
+// Guided journeys have their own clock and do not use this estimate.
+function targetDistance(p,id){
+ let metres=p.solar?.ranges?.[id]
+ if(metres==null&&p.solar?.origin){
+  const q=p.solar
+  const delta=add(orbitPosition(id,q.days),q.origin,-1)
+  metres=length3(add(mul(delta,149597870700),q.toSky(s.pos),-1))
+ }
+ if(!Number.isFinite(metres))return null
+ const radiusKm=[6371,1737.4,3389.5,2439.7,6051.8,69911,58232,25362,24622,695700]
+ return Math.max(0,metres-(radiusKm[id]??R/1000)*1000)
+}
+function flightEstimate(distance,speed){
+ if(!(speed>=.05))return 'Stationary'
+ const t=Math.round(distance/speed)
+ const min=Math.floor(t/60),hours=Math.floor(min/60),days=Math.floor(hours/24)
+ const duration=days>=365?(days/365.25).toFixed(days>=3650?0:1)+' yr':
+  days?days+'d '+hours%24+'h':hours?hours+'h '+min%60+'m':min?min+'m '+t%60+'s':t+'s'
+ return duration+' at current speed'
+}
+function targetReadout(p){
+ if(hidden||s.trip||s.walk&&!s.wings||!s.walk&&s.landed||panel&&panel!=='atlas')return
+ let aimed,best=Infinity
+ for(const mark of markers){
+  const {x,y,id,radius}=mark
+  const center=Math.hypot(x-W*.5,y-H*.5)
+  const hover=focusPoint&&!pad.using?Math.hypot(x-focusPoint[0],y-focusPoint[1]):Infinity
+  let score=Infinity
+  if(panel==='atlas'&&id===selectedBody)score=-1
+  else if(center<radius+14*dpr)score=center
+  else if(hover<radius+20*dpr)score=hover+H
+  if(score<best){aimed=mark;best=score}
+ }
+ if(!aimed)return
+ const {id,x,y,radius}=aimed,range=targetDistance(p,id)
+ const margin=Math.min(W/2,116*dpr)
+ const tx=Math.max(margin,Math.min(W-margin,x))
+ const label=titleOf(id)+(id===1&&!s.walk?' · '+(pad.using?pad.legend('Y to plot'):'Click to plot'):'')
+ ctx.save();ctx.globalAlpha=1
+ ctx.strokeStyle='#b0ebff';ctx.lineWidth=dpr;ctx.beginPath();ctx.arc(x,y,radius+5*dpr,0,TAU);ctx.stroke()
+ const below=y<radius+38*dpr,above=y>H-radius-38*dpr
+ tag(tx,below?y+radius+35*dpr:y-radius-12*dpr,label,'#c7efff')
+ if(range!=null)tag(tx,above?y-radius-37*dpr:y+radius+(below?60:35)*dpr,flightEstimate(range,s.v),'#8ff5dc')
  ctx.restore()
 }
 function skyTargets(p){
  markers=[]
- if(p.h<20000||s.walk)return
+ const low=p.h<20000||s.walk
+ const moon=p.body===0&&(!s.trip||s.trip.to!==1)
+ if(low&&!moon&&!s.trip)return
  const edge=Math.sqrt(p.h*(2*R+p.h))/(R+p.h)
  ctx.save();ctx.globalAlpha=smooth(20000,80000,p.h)
- if(typeof starChart!=='undefined')starChart.draw(p,edge)
+ if(!low&&typeof starChart!=='undefined')starChart.draw(p,edge)
+ if(moon)lunarSky.draw(p)
+ if(low&&!s.trip){ctx.restore();targetReadout(p);return}
  if(s.trip){approaching(p,s.trip,edge);ctx.restore();return}
  for(let id of systemMembers(s.body)){
-  if(id===s.body)continue
+  if(id===s.body||id===1&&moon)continue
   const v=toBasis(p.sky,bodyVector(id,p.solar))
   if(v[2]<=0||fromBasis(p.basis,v)[2]<-edge+.007)continue
   const x=W*.5+H*v[0]/(p.fov*v[2]),y=H*.5-H*v[1]/(p.fov*v[2])
@@ -216,13 +283,9 @@ function skyTargets(p){
   const radius=H*(id===1?.017:id===5||id===6?.016:star?.021:.0096)
   markers.push({id,x,y,radius})
   if(id!==9)planetGlyph(x,y,radius,id,p,v)
-  let focus=focusPoint&&Math.hypot(focusPoint[0]-x,focusPoint[1]-y)<radius+23*dpr
-  if(!hidden&&(focus||panel==='atlas'&&selectedBody===id)){
-   ctx.strokeStyle='#9be6ff';ctx.lineWidth=dpr;ctx.beginPath();ctx.arc(x,y,radius+6*dpr,0,TAU);ctx.stroke()
-   tag(x,y-radius-13*dpr,titleOf(id),'#bff6ff')
-  }
  }
  ctx.restore()
+ targetReadout(p)
 }
 function addressAt(p,x,y){
  const target=markers.find(a=>Math.hypot(a.x-x,a.y-y)<a.radius+12*dpr)
@@ -246,8 +309,12 @@ function addressAt(p,x,y){
  }
  return 100+4*id
 }
+function moonTarget(x,y){
+ return markers.some(a=>a.id===1&&Math.hypot(a.x-x*dpr,a.y-y*dpr)<a.radius+12*dpr)
+}
 function aimTarget(x,y){
- if(s.trip||s.walk||s.h<20000)return
+ if(s.trip||s.walk)return
+ if(s.h<20000&&!moonTarget(x,y))return
  const p=flightView(),id=addressAt(p,x*dpr,y*dpr)
  if(id==null){if(panel)openPanel('');return}
  choose(id);openPanel('atlas')
@@ -255,6 +322,7 @@ function aimTarget(x,y){
 function choose(id){selectedBody=id;listAtlas()}
 function glyph(id){
  const el=document.createElement('i');el.className='orb'+(id===6?' ring':kind(id)===9?' star':'')
+ if(id===1)el.classList.add('luna')
  el.style.setProperty('--tint',tints[kind(id)]);return el
 }
 function lineElement(name,value){let el=document.createElement(name);el.textContent=value;return el}
@@ -265,6 +333,7 @@ function listAtlas(){
  const reason=s.trip?'In transit':s.homing?'Returning home':s.climb?'Dismount first':s.body===id?'Current location':''
  $('engage').disabled=!!reason
  $('engage').textContent=reason||((s.walk?'Board & fly to ':'Fly to ')+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s')
+ lunarSky.offer(id)
  const list=$('worldList');list.replaceChildren()
  let entries=[...new Set([...systemMembers(id),...systemMembers(s.body),0,100+4*3450132])]
  for(const body of entries){
@@ -301,26 +370,32 @@ const journal=(()=>{
   'savanna plains','glacier arctic snow','prairie grassland','forest woodland','desert oasis',
   'rainforest jungle river','ocean sea coast lagoon']
  const rows=[]
- function social(i,p){
-  if(p.hi===1)return 'Solitary'
-  if(p.hi===2)return p.lo===2?'Pair':'Solo or paired'
+ const fold=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ function social(p){
+  if(p.form==='solo')return 'Solitary'
+  if(p.form==='pair')return p.lo===2?'Pair':'Solo or paired'
   const n=p.lo===p.hi?p.lo:p.lo+'–'+p.hi
-  if([79,80,81,90,91].includes(i))return n+' together'
-  const group=[12,48,49,50].includes(i)?'Pod':[4,100].includes(i)?'Pack':i===16?'Pride':
-   [17,123,131,136].includes(i)?'Colony':
-   [0,1,2,7,8,9,13,14,15,19,20,26,116,117,118,119,120].includes(i)?'Herd':
-   [24,28,30,36,37,41,42,43,44,53].includes(i)?'School':family(i)==='Birds'?'Flock':'Group'
+  const group=p.form[0].toUpperCase()+p.form.slice(1)
   return group+' of '+n
  }
  function build(name,i){
-  const p=lifeProfiles[i],place=reserves[p.area][0],group=social(i,p)
+  const p=lifeProfiles[i],place=reserves[p.area][0],group=social(p)
   const behavior=(i===83?'Seeks mates':diets[p.food])+' '+timing[p.active]
+  const cue=p.response==='bold'?'May charge':p.response==='curious'?'May approach you':
+   p.form==='pack'||p.form==='school'||p.form==='flock'||p.form==='pod'?'Travels in formation':
+   p.form==='family'||p.form==='pair'&&p.lo===2?'Stays close to companions':'Keeps its distance'
+  const habits=cue+(p.territorial?' · Defends territory':'')
+  const portrait=document.createElement('i')
+  portrait.className='portrait'
+  portrait.setAttribute('aria-hidden','true')
+  portrait.dataset.area=p.area
+  portrait.style.backgroundPosition=(i%12)*100/11+'% '+Math.floor(i/12)*100/11+'%'
   const row=document.createElement('div'),info=document.createElement('div')
   row.className='track'
   const status=lineElement('span','Logged')
   const title=lineElement('strong',name)
   title.append(status)
-  info.append(title,lineElement('em',place+' · '+group),lineElement('em',homes[p.home]+' · '+behavior))
+  info.append(title,lineElement('em',place+' · '+group),lineElement('em',homes[p.home]+' · '+behavior),lineElement('em',habits))
   const track=lineElement('button','Travel'),take=lineElement('button','Adopt')
   track.className='trackWild'
   track.setAttribute('aria-label','Travel to '+name)
@@ -328,14 +403,22 @@ const journal=(()=>{
   track.onclick=()=>wildlifeTrail.track(i)
   take.setAttribute('aria-label','Adopt '+name)
   take.onclick=()=>companions.adopt(i)
-  row.append(info,track,take)
-  const search=[name,family(i),place,biomes[p.area],group,homes[p.home],behavior,i===83?'':p.food,p.home,
+  const clues=document.createElement('small')
+  clues.className='fieldClues'
+  for(const [label,text] of [['Habitat',p.habitat],['Signs',p.tracks]]){
+   const clue=document.createElement('span')
+   clue.append(lineElement('b',label),text)
+   clues.append(clue)
+  }
+  row.append(portrait,info,track,take,clues)
+  const search=[name,family(i),place,biomes[p.area],group,homes[p.home],behavior,habits,p.response,p.habitat,p.tracks,
+   p.territorial?'territorial':'',p.form==='solo'?'':p.form,i===83?'':p.food,p.home,
    p.active==='night'?'nocturnal':p.active==='day'?'diurnal':p.active==='dawn'?'crepuscular':'',
    p.hi===1?'solo alone':''].join(' ').toLowerCase()
-  return {row,status,track,take,search,group:family(i)}
+  return {row,status,track,take,search:fold(search),group:family(i)}
  }
  return function update(){
-  const list=$('journal'),query=$('speciesSearch').value.trim().toLowerCase()
+  const list=$('journal'),query=fold($('speciesSearch').value.trim())
   const found=species.filter((_,i)=>logged(i)).length,locked=!!(s.homing||s.trip)
   const filter=category+'|'+query
   const key=[filter,found,s.walk,s.body,locked].join('|')
@@ -343,7 +426,7 @@ const journal=(()=>{
   list.dataset.mask=key
   $('drawerTag').textContent='SURVEY  ·  '+found+' / '+species.length
   if(!rows.length){
-   $('speciesSearch').placeholder='Search animals, habitats or habits'
+   $('speciesSearch').placeholder='Search animals, habitats or tracks'
    for(const group of groups){
     const b=lineElement('button',group)
     b.onclick=()=>{category=group;$('speciesSearch').value='';journal()}
@@ -368,6 +451,7 @@ const journal=(()=>{
 })()
 $('speciesSearch').oninput=()=>{category='All';journal()}
 function openPanel(next){
+ if(next!=='zooMap'&&typeof park!=='undefined'&&park.watching)park.stopWatching()
  if(next&&typeof trail!=='undefined')trail.stopBeam?.()
  if(next!=='chartPanel')$('drawer').classList?.remove?.('bigMap')
  if(next&&typeof landingSpeed!=='undefined')landingSpeed.close()
@@ -403,12 +487,33 @@ function launchDrive(id){
  firstPerson=false;keys={};drag=null;openPanel('');displays()
  notify('Drive engaged · '+titleOf(id))
 }
+let nextLakeReading=0
+function showLakeGauge(foot){
+ const gauge=$('lakeGauge')
+ if(!gauge)return
+ if(!foot){gauge.hidden=true;return}
+ const now=performance.now()
+ if(now<nextLakeReading)return
+ nextLakeReading=now+300
+ const m=alpine.hydro?.()
+ const feet=Number.isFinite(s.feet)?s.feet:alpine.height?.(s)
+ const addr=m?.lakeGauge&&Number.isFinite(feet)&&m.lakeGauge(...alpine.local(s),feet+(s.jump||0))
+ gauge.hidden=!addr
+ if(!addr)return
+ const [kind,change]=new Float32Array(m.memory.buffer,addr,2)
+ const cm=Math.round(Math.abs(change)*100)
+ gauge.textContent=(kind===1?'Still lake':'Spring-fed lake')+(cm?' · '+(change<0?'↓ ':'↑ ')+cm+' cm':'')
+}
 function expeditionHUD(){
  const travel=!!s.trip,foot=!!s.walk,landable=solid(s.body)
  document.body.classList.toggle('walking',foot)
+ document.body.classList.toggle('riding',!!s.riding)
+ document.body.classList.toggle('atHatch',!!s.exitHop)
  document.body.classList.toggle('transit',travel)
  $('bondButton').hidden=!(foot&&s.body===0)
  $('terrainStats').hidden=!(foot&&s.body===0)
+ showLakeGauge(foot&&s.body===0)
+ if(typeof park!=='undefined')park.localGate?.(...alpine.local(s))
  if(foot&&s.body===0){
   const [x,y]=alpine.local(s),peak=Math.hypot(x-northSummit.x,y-northSummit.y)
   const bearing=(Math.round(Math.atan2(northSummit.x-x,northSummit.y-y)/RAD)+360)%360
@@ -425,6 +530,8 @@ function expeditionHUD(){
  document.body.classList.toggle('withCrew',!$('jumpTo').hidden)
  $('planetName').textContent=titleOf(s.body)
  $('zone').textContent=travel?'Transit':s.exitHop?s.exitHop.boarding?'Boarding':'Disembarking':s.flare?'Landing burn':foot?s.swim?s.dive>.05?'Diving':s.dive<-.5?'Wading':'Swimming':s.wings?s.gliding?'Landing':'Personal flight':'On foot':s.landed?'Parked':s.launch?'Ascent':s.coast?'Orbit':s.free?'Ballistic':s.h>100000?'Space':s.auto?'Approach':s.v<.1?'Hover':'Flying'
+ if(s.swim&&s.wings)$('zone').textContent='Flight · Surfacing'
+ if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
  const airborne=!!(foot&&s.wings)
  $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
  if(s.swim){
@@ -437,7 +544,7 @@ function expeditionHUD(){
   $('jumpTip').textContent=airborne?'Up · X down':'Jump'
   $('wingMenu').textContent=airborne?'Land on foot':'Personal flight'
  }
- const exitLabel=foot?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
+ const exitLabel=s.riding?'Dismount':foot?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
  if($('exit').firstChild.nodeValue!==exitLabel+' ')$('exit').firstChild.nodeValue=exitLabel+' '
  if(!foot){
   $('route').hidden=false

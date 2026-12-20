@@ -6,8 +6,9 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
 const code=['physics','universe','mirror','helios','session','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
- .replace('return {frame,draw,attach,hide,equip','return {actors,actor,pose,wildCell,tread,near:()=>near,rocks,frame,draw,attach,hide,equip')
+ .replace('return {frame,draw,attach,hide,equip','return {actors,actor,pose,point,distance,populate,wildCell,tread,near:()=>near,rocks,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','assert','performance','const handlers={};'+code+`
+const ambientLoad={level:0}
 let alpine,flightDeck,firstPerson=true,s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,forge={enabled:false,active:()=>false},hurt=0,keys,drag,joyX,joyY
 const keygen=()=>'',trail={rifle:true,blast(v){hurt+=v}},notify=()=>{},W=680,H=410,waitForMaps=()=>false,openPanel=()=>{}
 const [lo,la]=[s.lon,s.lat]
@@ -92,10 +93,10 @@ for(const h of [200,5000,100000,1000000]){
  q.hold=true;fly(q,2,{});const z=q.h;fly(q,1,{});assert.equal(z,q.h)
 }
 for(const id of [0,1,2,3,4]){
- const q=home();q.body=id;q.jv=5.6
+ const q=home();q.body=id;q.jv=jumpSpeed
  let high=0
  for(let j=0;j<1000;j++){fly(q,DT,{});high=Math.max(high,q.jump);if(!q.jump)break}
- assert(Math.abs(high-5.6**2/(2*localGravity(id)))<.001)
+ assert(Math.abs(high-4.4**2/(2*1.18*localGravity(id)))<.001)
  assert.equal(q.jump,0)
 }
 console.log('Unpowered descent, planetary jump arcs, body-specific acceleration and powered hold passed')
@@ -188,6 +189,24 @@ for(const altitude of [2500,3601,6500,8700,10100]){
  m.visualPass(3)
  assert(m.titanLimit()-m.titanFirst()>300)
 }
+// Pick a real seeded territory outside the starting area and view the
+// same moving root from three distances. No survey until admitted.
+giants.actors.clear()
+let candidate=51005000
+while(!giants.wildCell(candidate))candidate++
+const wild=giants.actor(candidate),at=giants.point(wild,giants.distance(wild,615))
+giants.populate(at.x+12100,at.y,615)
+assert(!wild.rig)
+ambientLoad.level=2
+giants.populate(at.x+8500,at.y,615)
+assert(!wild.rig)
+giants.populate(at.x+6100,at.y,615)
+assert(wild.rig&&giants.near().includes(wild))
+giants.populate(at.x+8500,at.y,615.1)
+assert(giants.near().includes(wild),'active wild giant cannot disappear under pressure')
+const manual=giants.actor(102,[at.x,at.y,1,0,1,615])
+giants.populate(at.x+8500,at.y,615.2)
+assert(giants.near().includes(manual),'summoned giant bypasses pressure')
 console.log('Multi-leg routes, planted inspection pauses and flight geometry at 2.5 to 10.1 km passed')
 `)(m,c,$,{body:stub(),createElement:stub},stub(),assert,{t:0,now(){return this.t}})
 

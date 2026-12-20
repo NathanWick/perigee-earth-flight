@@ -3,99 +3,237 @@ const companions=(()=>{
  let tails
  const colors=[['Lagoon','#19e5df'],['Rose','#ff4878'],['Gold','#ffbd32'],['Iris','#a08aff'],['Sky','#43a5ff'],['Lime','#a9ee4f']]
  const key='perigee.bonds.v1'
- let nudge=false
- let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,lookup,labels=[],previous=null
+ // Empty positions survive a release. Other residents keep their exact
+ // gate and walk, even if the first of two identical pets leaves.
+ const rooms=new Map(),vacated=new Set()
+ let nudge=true
+ let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,labels=[],previous=null
  function fromRecord([id,type,scale,name,color]){
   return {id,type,scale,name,color,phase:0,motion:0}
  }
  function basic(p){return [p.id,p.type,p.scale,p.name,p.color]}
  try{
-  nudge=(globalThis.worldVault||localStorage).getItem('perigee.nudge.v1')==='1'
+  nudge=(globalThis.worldVault||localStorage).getItem('perigee.nudge.v1')!=='0'
   const v=JSON.parse((globalThis.worldVault||localStorage).getItem(key))
   if(v&&Array.isArray(v.pets))records=v.pets.filter(row=>Array.isArray(row)&&Number.isInteger(row[0])&&species[row[1]]&&row[2]>0&&row[2]<4&&typeof row[3]==='string'&&colors[row[4]]).map(fromRecord)
   if(typeof park!=='undefined'&&Array.isArray(v?.homes)){
    const map=new Map(records.map(p=>[p.id,p]))
    for(const row of v.homes)if(Array.isArray(row)){
     const [id,i]=row,p=map.get(id)
-    if(p&&park.vacant(i)&&p.house==null)p.house=i
+    if(p&&(park.vacant(i)||park.homeFor(p.type)===i)&&p.house==null)p.house=i
    }
   }
-  if(v&&Array.isArray(v.eggs))collected=new Set(v.eggs.slice(-4096).filter(Number.isInteger))
+  if(typeof park!=='undefined'&&Array.isArray(v?.walks)){
+   const map=new Map(records.map(p=>[p.id,p]))
+   for(const row of v.walks)if(Array.isArray(row)){
+    const p=map.get(row[0])
+    if(p&&p.house==null)park.resume(p,row[1])
+   }
+  }
+  if(Array.isArray(v?.yards)){
+   const occupied=new Set()
+   for(const row of v.yards){
+    if(!Array.isArray(row))continue
+    const [id,yard,x,y,a,settled,exiting]=row,r=records.find(p=>p.id===id)
+    if(!r||r.house!=null||r.journey||r.yard||typeof yard!=='string'||yard.length>160||
+     occupied.has(yard)||![x,y,a].every(Number.isFinite))continue
+    Object.assign(r,{yard,x,y,a,settled:!!settled,exiting:!!exiting});occupied.add(yard)
+   }
+  }
+  if(Array.isArray(v?.vacated))for(const i of v.vacated)if(Number.isInteger(i)&&i>=0&&i<56)vacated.add(i)
+  if(Array.isArray(v?.rooms))for(const row of v.rooms){
+   if(!Array.isArray(row))continue
+   const [i,ids]=row
+   if(Number.isInteger(i)&&i>=0&&i<56&&Array.isArray(ids)&&ids.length<=4096)rooms.set(i,ids)
+  }
+  if(v&&Array.isArray(v.eggs))collected=new Set(v.eggs.filter(id=>Number.isInteger(id)&&id>0&&id<=0xffffffff))
  }catch{}
  function save(){
-  try{(globalThis.worldVault||localStorage).setItem(key,JSON.stringify({pets:records.map(basic),homes:records.filter(r=>r.house!=null).map(r=>[r.id,r.house]),eggs:[...collected].slice(-4096)}))}
+  const gaps=[...rooms].filter(([,ids])=>ids.includes(null)||ids.some((id,k)=>residents.get(id)?.order!==k))
+  try{(globalThis.worldVault||localStorage).setItem(key,JSON.stringify({pets:records.map(basic),yards:records.filter(r=>r.yard).map(r=>[r.id,r.yard,r.x,r.y,r.a||0,!!r.settled,!!r.exiting]),rooms:gaps.length?gaps:undefined,vacated:vacated.size?[...vacated]:undefined,walks:underway?records.filter(r=>r.journey).map(r=>[r.id,park.checkpoint(r)]):undefined,homes:records.filter(r=>r.house!=null).map(r=>[r.id,r.house]),eggs:[...collected]}))}
   catch{notify('Storage full · Changes kept until reload')}
  }
- const tenant=i=>records.find(r=>r.house===i)
+ const pens=new Map(),residents=new Map(),reservations=new Map()
+ let underway=0,saveIn=5,nextDirectory=0
+ const tenant=i=>pens.get(i)?.[0]
+ const occupancy=i=>pens.get(i)?.length||0
+ const reserved=i=>reservations.get(i)?.length||0
+ const members=i=>reservations.get(i)||[]
+ const span=i=>rooms.get(i)?.length||0
  function arrange(){
-  const groups=new Map()
-  for(const p of records)if(p.house!=null){
-   if(!groups.has(p.house))groups.set(p.house,[])
-   groups.get(p.house).push(p)
+  pens.clear();reservations.clear();residents.clear();underway=0
+  for(const r of records){
+   const i=r.journey?.house??r.house
+   if(i==null)continue
+   if(!reservations.has(i))reservations.set(i,[])
+   r.order=reserved(i)
+   reservations.get(i).push(r)
+   residents.set(r.id,r)
+   if(r.journey){underway++;continue}
+   if(!pens.has(i))pens.set(i,[])
+   pens.get(i).push(r)
   }
-  for(const group of groups.values())group.forEach((r,j)=>{r.penSlot=j;r.penCount=group.length})
+  for(const [i,ids] of rooms){
+   if(!reserved(i)&&!herd.span(i)){rooms.delete(i);continue}
+   const seen=new Set()
+   for(const [n,id] of ids.entries()){
+    const r=residents.get(id)
+    if(!r||seen.has(id)||(r.house??r.journey?.house)!==i)ids[n]=null
+    else seen.add(id)
+   }
+  }
+  for(const [i,list] of reservations){
+   const ids=rooms.get(i)||[]
+   rooms.set(i,ids)
+   for(const r of list){
+    let k=ids.indexOf(r.id)
+    if(k<0){
+     k=ids.indexOf(null)
+     if(k<0)k=ids.length
+     ids[k]=r.id
+    }
+    r.penSlot=k
+   }
+  }
  }
  arrange()
- function houseAll(){
-  if(typeof park==='undefined')return
-  // Keep every existing assignment and use the least occupied pen first.
-  const free=park.types.map((t,i)=>t<0?i:-1).filter(i=>i>=0)
-  const sizes=park.types.map(()=>0)
-  for(const r of records)if(r.house!=null)sizes[r.house]++
+ function start(r,i){
+  if(s.riding?.animal===r)dismount(true)
+  if(r.house!=null&&!Number.isFinite(r.x))park.pose(r,park.clock(s))
+  if(!Number.isFinite(r.x))follow(r,records.indexOf(r),...alpine.local(s),s,0,true)
+  const floor=r.house!=null?15:r.floor??mesh.footing(r.x,r.y,(s.feet??mesh.elevation(r.x,r.y))+.82)
+  park.depart(r,i,floor)
+ }
+ function foxCall(){
+  if(s.riding)dismount(true)
+  if(!mesh||!s.walk||s.body!==0||s.trip)return
   let moved=0
-  for(const r of records)if(r.house==null){
-   r.house=free.reduce((a,b)=>sizes[a]<=sizes[b]?a:b)
-   sizes[r.house]++;moved++
+  for(const r of records){
+   const i=park.homeFor(r.type)
+   if(r.down||r.yard||i==null||r.house===i||r.journey?.house===i)continue
+   start(r,i);moved++
   }
-  if(moved){
-   arrange()
-   for(const p of records)park.pose(p,park.clock(s))
-   save()
-  }
-  if(herd.count)herd.parked(true)
+  if(moved){arrange();save()}
+  herd.beginTrip(mesh,...alpine.local(s))
   refresh()
+  const n=underway+herd.onWay
+  if(n)park.offerWalk()
+  notify(n?n+(n===1?' animal is':' animals are')+' walking to Pinecrest Zoo':records.length||herd.count?'Everyone is home':'Adopt a pet or choose a herd first')
+ }
+ function flush(){
+  if(underway||records.some(r=>r.yard))save()
+  if(herd.marching)herd.save()
+ }
+ function step(dt){
+  if(!mesh||(!underway&&!herd.marching)||!(dt>0))return
+  dt=Math.min(dt,.35)
+  const time=park.clock(s)
+  park.beginWalk()
+  let arrived=false
+  if(underway){
+   for(const r of records)if(r.journey&&park.walk(r,mesh,time,dt))arrived=true
+   if(arrived){arrange();save()}
+  }
+  const walking=herd.marching
+  if(walking&&!herd.advance(mesh,time,dt))arrived=true
+  if(walking&&!arrived&&time>=nextDirectory){
+   nextDirectory=time+1
+   if(panel==='zooMap'&&!park.watching)park.updateDirectory()
+   if(panel==='bonds')refresh()
+  }
+  if(arrived){
+   refresh()
+   if(panel==='bonds')select(selected,true)
+   if(panel==='zooMap'&&!park.watching)park.render()
+   if(!underway&&!herd.marching)notify('Arrived at Pinecrest Zoo')
+  }
+  saveIn-=dt
+  if(saveIn<=0){saveIn=5;flush()}
  }
  function place(p,i){
-  if(!records.includes(p)||!park.vacant(i)||tenant(i))return false
-  p.house=i;arrange()
-  park.pose(p,s.time)
-  save();refresh()
+  if(!records.includes(p)||p.yard||!park.vacant(i)||reserved(i)||herd.reserved(i)||p.journey)return false
+  start(p,i);arrange();save();refresh()
+  notify(p.name+' is walking to '+park.name(i))
   return true
  }
  function reclaim(p){
-  if(p?.house==null)return
+  if(p?.house==null&&!p?.journey)return
+  delete p.journey
   delete p.house;delete p.penSlot;delete p.penCount;arrange()
   p.x=p.y=p.key=p.floor=p.visualZ=undefined
   save();refresh();openPanel('');notify(p.name+' is coming with you')
  }
+ // Releasing at the gate keeps ownership and starts the follower at
+ // its last displayed position. Release to the wild stays separate.
+ function releaseAt(r){
+  const i=r.house
+  if(i==null)return false
+  const room=park.pen(r)
+  if(r.group){
+   if(!herd.release(r))return false
+  }else{
+   if(r.resident){
+    if(vacated.has(i)||reserved(i)||herd.reserved(i))return false
+    let id
+    do{id=1+Math.floor(Math.random()*4294967294)}while(records.some(p=>p.id===id))
+    r={...r,id,resident:false,color:records.length%colors.length}
+    records.push(r)
+   }
+   if(!records.includes(r))return false
+   selected=records.indexOf(r)
+   delete r.house;delete r.penSlot
+   r.leaveGate=true;r.key=undefined
+  }
+  r.visualZ=r.floor=15
+  r.gateExit={x:room.x,y:room.y-room.d*.48,size:Math.min(1.6,r.scale,.22*Math.min(room.w,room.d))}
+  if(park.types[i]>=0)vacated.add(i)
+  arrange();save();refresh()
+  return true
+ }
  function hatch(id){
   if(collected.has(id))return
   collected.add(id)
-  if(collected.size>4096)collected.delete(collected.values().next().value)
-  syncEggs();save();refresh()
+  eggCell=null;save();refresh()
   notify('Painted egg found · '+collected.size+' collected')
  }
- function syncEggs(){
-  if(!lookup)return
-  lookup.fill(0)
-  for(const id of collected){
-   let n=id&8191
-   while(lookup[n])n=(n+1)&8191
-   lookup[n]=id
+ // Preserve every removal in the JS world, with a fast direct path for
+ // everyday journals. Once the rendering index fills, page it by territory
+ // and rebuild on travel or a change to local terrain or animal IDs.
+ const removed=new Set()
+ let wildCell,eggCell,paging=false
+ function clearErased(){
+  mesh.clearErased();removed.clear();paging=false;wildCell=null
+ }
+ function eraseAnimal(id){
+  if(!id||removed.has(id))return
+  removed.add(id)
+  if(!paging&&!mesh.eraseAnimal(id))paging=true
+  wildCell=null
+ }
+ function localIds(x,y){
+  if(paging){
+   const i=Math.floor(x/41),j=Math.floor(y/41),revision=mesh.worldRevision()
+   if(!wildCell||wildCell.i!==i||wildCell.j!==j||wildCell.revision!==revision){
+    const count=mesh.wildPage(i,j),ids=new Uint32Array(mesh.memory.buffer,mesh.wildKeys(),count)
+    mesh.clearErased()
+    for(const id of ids)if(removed.has(id))mesh.eraseAnimal(id)
+    wildCell={i,j,revision}
+   }
   }
+  if(!collected.size)return
+  const i=Math.floor(x/36),j=Math.floor(y/36)
+  if(eggCell&&eggCell.i===i&&eggCell.j===j)return
+  const count=mesh.eggPage(i,j),ids=new Uint32Array(mesh.memory.buffer,mesh.eggBuffer(),count)
+  for(let k=0;k<count;k++)if(!collected.has(ids[k]))ids[k]=0
+  eggCell={i,j}
  }
  function attach(m){
   tails=m.petOffsets&&new Float32Array(m.memory.buffer,m.petOffsets(),8192)
   mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
-  lookup=new Uint32Array(m.memory.buffer,m.eggBuffer(),8192)
-  // Run the move once. Reclaimed companions remain with their owner after a reload.
-  if(typeof park!=='undefined'){
-   try{
-    const version='perigee.zoo.settled.v1'
-    if(!(globalThis.worldVault||localStorage).getItem(version)){houseAll();(globalThis.worldVault||localStorage).setItem(version,'1')}
-   }catch{}
-  }
-  syncEggs()
+  eggCell=null
+  if(m.eggPage)new Uint32Array(m.memory.buffer,m.eggBuffer(),m.eggPage(0,0)).fill(0)
+  // Loading a world never initiates a transfer.
+  if(typeof park!=='undefined'){park.attach(m);herd.resume()}
  }
  let recallUntil=-1,rally=null
  const stepGrid=new Map()
@@ -103,7 +241,7 @@ const companions=(()=>{
  const gap=(a,b)=>Math.min(3.2,1.03+.49*(a.scale+b.scale))
  function call(){
   delete s.tracking
-  const total=records.filter(r=>r.house==null).length+(herd.inZoo?0:herd.count)
+  const total=records.filter(r=>!r.yard&&r.house==null&&!r.journey).length+herd.following
   if(!total){notify(records.length?'Use Companions to bring pets back from the zoo':'Adopt a companion in the field guide');return}
   recallUntil=s.time+7;const [x,y]=alpine.local(s);rally={x,y,angle:s.yaw}
   openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
@@ -117,13 +255,15 @@ const companions=(()=>{
   const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>58
   const floor=(!arrival?p.floor:null)??(Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y))
   const free=(u,w)=>{
-   if(swimming&&mesh.waterDepth)return mesh.waterDepth(u,w)>.42+.75*p.scale
-   if(!p.air&&mesh.petTrunk?.(u,w,Math.min(.49,p.scale*.28)))return false
+   if(!p.gateExit&&swimming&&mesh.waterDepth)return mesh.waterDepth(u,w)>.42+.75*p.scale
+   const width=Math.min(.49,p.scale*.28)
+   if(!p.air&&(mesh.petTrunk?.(u,w,width)||mesh.petRock?.(u,w,width)))return false
    const z=mesh.footing(u,w,floor+.82)
    return Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>Math.min(3,Math.max(.64,1.4*p.scale))
   }
   const spread=Math.min(24,Math.sqrt(i)*.86)
-  if(arrival||swimming&&!free(p.x,p.y)&&q.time>=(p.checkWater??0)){
+  if(arrival)delete p.gateExit
+  if(arrival||!p.gateExit&&swimming&&!free(p.x,p.y)&&q.time>=(p.checkWater??0)){
    if(swimming)p.checkWater=q.time+.65
    p.floor=undefined;p.visualZ=undefined
    // Once on arrival, distribute behind the landing point. Thereafter the
@@ -143,7 +283,7 @@ const companions=(()=>{
   const call=q.time<recallUntil?rally:null
   const prevX=p.x,prevY=p.y
   animalMotion.move(p,q.time,x,y,dt,call,free)
-  if(dt||arrival){
+  if(!p.gateExit&&(dt||arrival)){
    // Only resolve pet-to-pet overlaps. A walker is never a grid obstacle.
    const bx=Math.floor(p.x/4),by=Math.floor(p.y/4)
    const neighbours=[]
@@ -190,48 +330,246 @@ const companions=(()=>{
   records.push(pet);selected=records.length-1
   save();refresh();arm(false);openPanel('bonds')
  }
+ // Back heights in centimetres at unit scale, measured at the seat on
+ // each articulated rig. Fins, horns, wing beats and tails are excluded.
+ const backs=[
+  121,121,107,73,73,102,52,123,107,107,18,8,25, // 0–12
+  153,164,124,85,112,26,146,93,18,18,8,14,92,121, // 13–26
+  29,21,26,19,63,67,14,15,29,34,38,32,38,22,13, // 27–41
+  25,20,33,17,38,22,31,31,29,44,44,48,48,47,47,44,42, // 42–58
+  64,65,19,19,22,16,32,35,35,35,46,50,35,46,40,49,49,50,35,35, // 59–78
+  48,54,44,37,37,37,39,40,61,52,52,49,44,40,40,62,48,66,43,43,89, // 79–99
+  84,84,80,55,62,65,67,75,88,83,93,61,91,60,96,95, // 100–115
+  98,113,90,99,108,72,52,120,62,62,106,106,78,90,76,78,123,62,75,68,108, // 116–136
+ ]
+ function saddle(r){
+  const t=r.type
+  const air=[10,11,17,21,22,23,124,125,126,127,128,129,130,131,132].includes(t)||t>=79&&t<=86
+  const water=t===12||t===24||t>=27&&t<=58||t===77
+  // A temporary display scale lets even a ladybird carry an astronaut.
+  // Never mutate a pet's stored size or a zoo exhibit's dimensions.
+  const scale=Math.min(3.6,Math.max(r.scale,air?1.48:water?1.52:1.32,t>=61&&t<=65?2.1:0))
+  const back=backs[t]*.01*scale
+  const lift=air?.56:water?Math.max(.36,.32*scale):Math.max(0,.56-back)
+  const width=Math.min(.405,Math.max(.18,scale*(t===13||t>=57&&t<=60?.38:air?.148:.223)))
+  return {animal:r,air,water,scale,back,width,eye:back+lift+.98}
+ }
+ function dismount(quiet=false){
+  if(!s.riding)return
+  const {animal:r,air}=s.riding
+  delete s.riding
+  if(air&&s.wings&&s.jump<.08){s.wings=s.gliding=false;s.jv=0}
+  if(records.includes(r)||r.group){
+   r.key=undefined;r.motion=0;r.floor=r.visualZ=undefined
+   if(r.group)r.leaveGate=true
+  }
+  if(!quiet){openPanel('');notify('Dismounted · '+(r.name||species[r.type]))}
+ }
+ // Wild and egg animals can be tried without adoption. Use the same
+ // depth-tested ray as adoption. Only the local animal owns the saddle.
+ function inspectAim(){
+  if(!mesh?.animalAt||!s.walk||s.body||s.riding||s.trip||s.climb||s.exitHop)return
+  // One depth-tested ray for the prompt, colour wash and mount button.
+  const tolerance=9/Math.max(1,innerHeight)
+  const i=mesh.rideAt?mesh.rideAt(tolerance):mesh.animalAt(.5,.5,tolerance)
+  if(i===-1)return
+  const near=mesh.animalDepth()<12
+  if(i<-1){
+   const r=labels[-2-i]
+   if(!r||r.down||r.house!=null||r.journey||r.gateExit||r.yard||!near)return
+   return {name:r.name||species[r.type],id:r.id,slot:-2-i,ride:true,animal:r}
+  }
+  const v=new DataView(mesh.memory.buffer,mesh.itemBuffer()+i*32,32)
+  const type=v.getInt32(4,true),id=v.getUint32(0,true)
+  if(type===512)return {name:'Painted egg',select:'Collect',id}
+  if(!species[type])return
+  const animal={id,type,name:species[type],scale:v.getFloat32(16,true),color:0,visitor:true}
+  return {name:animal.name,id,select:records.some(p=>p.id===id)?null:'Adopt',ride:near,animal}
+ }
+ function quickRide(){
+  if(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.binding||fieldcraft.seated||fieldcraft.canMove))return false
+  if($('interact')?.hidden===false)return false
+  const focus=inspectAim()
+  if(!focus?.ride)return false
+  ride(focus.animal)
+  return true
+ }
+ function aimed(){
+  const focus=inspectAim()
+  return focus?.ride?focus.animal:null
+ }
+ function ride(r){
+  if(s.riding&&(!r||s.riding.animal===r))return dismount()
+  if(!mesh||!s.walk||s.body||s.exitHop||s.climb||s.trip)return notify('Start on foot on Earth')
+  if(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.binding))return notify('Finish building first')
+  r??=aimed()
+  if(!r){openPanel('bonds');return notify('Pick a pet to ride or aim at a nearby animal')}
+  if(r.down||r.journey||r.yard||r.house!=null||r.gateExit)return notify('Bring this animal out of its enclosure first')
+  const rig=saddle(r),[x,y]=alpine.local(s),z=alpine.height(s)+s.jump
+  if(!s.swim&&(mesh.ceiling(x,y,z)<z+rig.eye+.22||
+    (typeof fieldcraft!=='undefined'&&fieldcraft.timberCeiling?.(x,y,z)<z+rig.eye+.22)))return notify('Find a spot with more headroom')
+  if(s.riding)dismount(true)
+  s.riding=rig
+  s.scoped=false;s.dashTime=0
+  s.tilt=Math.max(-.15,Math.min(.35,s.tilt))
+  if(rig.air&&!s.swim){s.wings=true;s.gliding=s.landLatch=s.falling=false;s.jv=0}
+  else if(s.wings){s.wings=s.gliding=false;s.falling=s.jump>.02;s.jv=Math.min(0,s.jv)}
+  arm(false);openPanel('')
+  const action=typeof pad!=='undefined'&&pad.using?pad.legend('Y dismount · LB + RB camera'):'E dismount · V camera'
+  notify((r.name||species[r.type])+' · '+action)
+ }
+ function keeper(id,pen){
+  const resident=records.find(r=>r.yard===id)
+  const available=records.filter(r=>!r.yard&&!r.down&&!r.journey&&r.house==null&&!r.gateExit&&
+   r!==s.riding?.animal&&!aquatic(r.type)&&Math.hypot(r.x-pen.origin[0],r.y-pen.origin[1])<32)
+  function assign(r){
+   if(resident||!available.includes(r))return
+   Object.assign(r,{yard:id,exiting:false,settled:pen.inside(r),penCache:null,route:null})
+   r.a??=0
+   save();refresh()
+   notify(r.name+(r.settled?' moved in':pen.gate.open?' is walking in':' is waiting · Open the pen gate'))
+  }
+  function release(){
+   if(!resident)return
+   resident.exiting=true;save()
+   notify(pen.gate.open?resident.name+' is leaving':'Open the gate to let '+resident.name+' out')
+  }
+  return {available,resident,assign,release}
+ }
+ function stay(r,dt,time){
+  if(!r.penCache||time>=r.checkPen||time<r.checkPen-1){
+   r.penCache=fieldcraft.surveyPen(r.yard)
+   r.checkPen=time+1
+  }
+  const pen=r.penCache
+  if(pen===false)return true // A different save or multiplayer room is active.
+  if(!pen){
+   // Do not release a resident in the middle of journal replay.
+   r.missing=(r.missing||0)+dt
+   if(r.missing<2)return true
+  }else{
+   r.missing=0
+   if(!animalPen.walk(r,pen,lifeProfiles[r.type],time,dt))return true
+  }
+  delete r.yard;delete r.penCache;delete r.activity
+  r.exiting=r.settled=false;r.graze=0;r.leaveGate=true;r.key=undefined
+  save();refresh();notify(r.name+' is following you')
+  return false
+ }
  function packet(){
   if(!s.walk||s.body!==0)return []
   return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p),p.x,p.y,p.a,p.motion,...(p.house!=null?[p.house]:[])])
  }
  let windAt
+ // Only this player's free animals and the current wildlife simulation
+ // accept forces. A camera, a passenger or a network replica has no mass.
+ const loose=[]
+ const aquatic=t=>t===12||t===24||t>=27&&t<=58||t===77
+ function shift(r,dx,dy,spawned,free){
+  const x=r.x+dx,y=r.y+dy,w=Math.min(.49,r.scale*.28)
+  if(free&&!free(x,y)||mesh.petTrunk?.(x,y,w)||mesh.petRock?.(x,y,w))return false
+  const z=(spawned?r.z:r.floor)??mesh.elevation(r.x,r.y)
+  const floor=mesh.footing(x,y,z+.42)
+  if(Math.abs(z-floor)>.38||mesh.ceiling(x,y,floor)-floor<Math.min(2,r.scale))return false
+  if(typeof fieldcraft!=='undefined'&&fieldcraft.timberBlock){
+   const [a,b]=fieldcraft.timberBlock({feet:z},r.x,r.y,dx,dy)
+   if(Math.hypot(a-dx,b-dy)>.0001)return false
+  }
+  r.x=x;r.y=y;r.floor=floor
+  if(spawned){
+   r.cx+=dx;r.cy+=dy;r.z=r.cz=floor
+   r.phase+=Math.hypot(dx,dy)*2.2;r.motion=Math.max(.38,r.motion)
+  }
+  return true
+ }
+ function timberBodies(near){
+  const bodies=[]
+  if(!mesh||s.body||s.trip)return bodies
+  function add(x,y,z,k,push){
+   bodies.push({x,y,z,h:1.22*k,r:Math.max(.09,.4*k),mass:Math.min(820,Math.max(3,65*k**3)),push})
+  }
+  for(const {r,spawned} of loose){
+   if(near&&!near(r.x,r.y))continue
+   add(r.x,r.y,r.visualZ,r.scale,(nx,ny,d,speed)=>{
+    if(speed>.72&&!r.fright)r.fright={severity:1,end:s.time+1.6,dir:Math.atan2(ny,nx),x:r.x+nx*8,y:r.y+ny*8,speed:0,kick:0}
+    return shift(r,nx*d,ny*d,spawned)?d:0
+   })
+  }
+  const count=mesh.trailCount?.()||0
+  if(count&&mesh.pushWild){
+   const view=new DataView(mesh.memory.buffer,mesh.trailTargets(),count*20)
+   const sizes=new Float32Array(mesh.memory.buffer,mesh.trailSizes(),count*2)
+   const offsets=mesh.trailOffsets&&new Float32Array(mesh.memory.buffer,mesh.trailOffsets(),count*2)
+   for(let i=0;i<count;i++){
+    const j=i*20,key=view.getUint32(j,true),k=sizes[i*2]
+    if(!k||aquatic(view.getInt32(j+4,true)))continue
+    const x=view.getFloat32(j+8,true)+(offsets?.[2*i]||0),y=view.getFloat32(j+12,true)+(offsets?.[2*i+1]||0)
+    if(near&&!near(x,y))continue
+    add(x,y,view.getFloat32(j+16,true)-k*.69,k,
+     (nx,ny,d,speed)=>mesh.pushWild(i,key,nx,ny,d,speed))
+   }
+  }
+  return bodies
+ }
  function prepare(p,config,nearby){
   const windDt=Math.min(.14,Math.max(0,p.time-(windAt??p.time)))
   windAt=p.time
   labels=[];stepGrid.clear()
-  const watch=typeof trail!=='undefined'&&trail.beginParty
+  const watch=!p.zooCam&&typeof trail!=='undefined'&&trail.beginParty
   if(watch)trail.beginParty()
   const [x,y]=alpine.local(p)
+  if(paging||collected.size)localIds(x,y)
+  loose.length=0
+  const ground=s.walk&&!p.zooCam&&!s.riding&&!s.wings&&!s.swim&&!s.body&&p.h<2.25
+  mesh.contactPilot?.(x,y,config[21],+ground)
   function push(r,owner){
    if(r.down&&owner!==-5)return
+   if(owner===-4&&s.riding?.animal.id===r.id)return
    // Reserve the original packet index for saved pets even on dry land.
-   if(r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&(r.type===12||r.type===24||r.type>=27&&r.type<=58||r.type===77)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
+   if(!r.journey&&r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&(r.type===12||r.type===24||r.type>=27&&r.type<=58||r.type===77)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
    const j=labels.length*16
    if(j>=slots.length)return
    // Slots 13 and 14 are input until the renderer writes the collar.
    // Smooth stair steps, with a tight bound on the separation from terrain.
    const housed=r.house!=null
    const placed=(owner===-5||owner===-1||owner===-4||housed)&&Number.isFinite(r.x)
+   const physical=placed&&!r.yard&&(owner===-1||owner===-4)&&!r.journey&&!housed&&!r.air&&!aquatic(r.type)&&!(r.windHeight>.3)
+   if(physical&&owner===-4&&ground&&touching)touch(r,null,true)
    if(owner===-4||owner===-5)r.visualZ=r.z
    else if(housed){
     r.visualZ=mesh.footing(r.x,r.y,15.06)
-   }else if(placed){
-    if(reset){r.floor=undefined;r.visualZ=undefined}
+   }else if(placed&&!r.journey){
+    if(reset&&!r.gateExit&&!r.yard){r.floor=undefined;r.visualZ=undefined}
     const z=mesh.footing(r.x,r.y,(r.floor??config[21]??0)+.82)
     r.floor=z
     const lag=Math.max(-.27,Math.min(.27,(r.visualZ??z)-z))
     r.visualZ=z+lag*Math.exp(-dt*19)
    }
-   if(placed&&!housed&&owner!==-5&&typeof blowLoose==='function'&&
+   if(placed&&!r.yard&&!r.journey&&!housed&&owner!==-5&&typeof blowLoose==='function'&&
      blowLoose(r,windDt,mesh,r.visualZ,.7+.3*r.scale)){
     const floor=mesh.elevation(r.x,r.y)
     r.visualZ=floor+r.windHeight
     if(owner===-4){r.cx=r.x;r.cy=r.y;r.cz=r.z=floor;r.range=0}
    }
-   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,housed?Math.min(1.6,r.scale):r.scale,r.phase,r.motion,parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
+   if(physical)loose.push({r,spawned:owner===-4})
+   const scale=housed||r.journey?park.displaySize(r):r.gateExit?.size??r.scale
+   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,scale,r.phase,r.motion,owner===-5&&r.highlight?-1:parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
    if(watch&&placed)trail.listMember(r,owner)
    labels.push(r)
+  }
+  if(p.zooCam){
+   // Never use a spectator position to move another pet or the player.
+   const clock=park.clock(p)
+   for(const r of records){
+    if(r.house!=null)park.pose(r,clock)
+    if(r.house!=null||r.journey)push(r,-1)
+   }
+   park.populate(x,y,clock,push)
+   if(herd.inZoo)herd.exhibit(x,y,clock,push)
+   else if(herd.marching)herd.parade(x,y,clock,push)
+   config[130]=labels.length
+   return
   }
   if(previous&&p.time<previous.time)recallUntil=-1
   // Discontinuous travel (including the 620 m/s super sprint). Do not
@@ -244,25 +582,51 @@ const companions=(()=>{
   const dt=reset?0:Math.max(0,Math.min(.35,p.time-previous.time))
   // No reaction to mouse movement, speed input, jumping or fast travel.
   const elapsed=reset?0:p.time-previous.time
-  const contact=nudge&&s.walk&&p.h<2.25&&elapsed>0&&elapsed<=.35&&jump>0&&jump<=elapsed*12+.025
-  const dx=contact?x-previous.x:0,dy=contact?y-previous.y:0
-  animalMotion.begin(contact?(r,free)=>{
+  const touching=ground&&previous?.ground&&elapsed>0&&elapsed<=.35&&jump>0&&jump<=elapsed*17+.025
+  const dx=touching?x-previous.x:0,dy=touching?y-previous.y:0
+  function touch(r,free,spawned=false){
    if(!mesh.brush(r.x,r.y,r.a,r.scale,x,y,dx,dy,elapsed))return
-   const u=r.x+config[235],v=r.y+config[236],floor=config[21]
-   if(Math.abs(mesh.footing(r.x,r.y,floor+1.05)-floor)>.62||!free(u,v))return
-   if(mesh.petTrunk(u,v,Math.min(.49,r.scale*.28)))return
-   r.x=u;r.y=v
-  }:null)
-  previous=s.walk?{player:s,x,y,time:p.time,crossed:recovering}:null
+   const floor=config[21]
+   if(Math.abs(mesh.footing(r.x,r.y,floor+1.05)-floor)>.62)return
+   shift(r,config[235],config[236],spawned,free)
+  }
+  animalMotion.begin(touching&&nudge?touch:null)
+  previous=s.walk?{player:s,x,y,time:p.time,crossed:recovering,ground}:null
   const clock=typeof park!=='undefined'?park.clock(p):p.time
   let walking=0
+  const riding=s.riding
+  function saddleSlot(){
+   const j=labels.length*16
+   if(j>=slots.length)return
+   const {animal:r,scale,back}=riding
+   // The seat and rendering camera share one interpolated footprint.
+   // The mounted animal replaces its follower slot and never resolves
+   // collisions with its own rider or gets a second wind impulse.
+   r.x=x;r.y=y;r.a=Math.PI/2-p.yaw
+   r.phase=(s.stride||0)*.51+p.time*(riding.air?1.33:riding.water?.78:.14)
+   r.motion=Math.min(1,p.speed/4)
+   const bottom=config[21]+p.h-.98-back
+   slots.set([r.id&65535,r.id>>>16,r.type,x,y,r.a,scale,r.phase,r.motion,0,-6,0,0,bottom,-1,0],j)
+   if(tails){tails[j/8]=x-slots[j+3];tails[j/8+1]=y-slots[j+4]}
+   labels.push(r)
+  }
+  if(riding&&!riding.animal.group)saddleSlot()
   records.forEach(r=>{
-   if(r.down)return
+   if(r.down||riding?.animal===r)return
    if(r.house!=null){
     park.pose(r,clock);push(r,-1)
     return
    }
-   if(s.walk)follow(r,walking++,x,y,s,dt,reset)
+   if(r.journey){push(r,-1);return}
+   if(r.yard&&stay(r,dt,p.time)){
+    if(r.penCache&&Math.hypot(x-r.x,y-r.y)<155){
+     r.floor??=r.penCache.origin[2]
+     push(r,-1)
+    }else push(r,-2)
+    return
+   }
+   if(s.walk)follow(r,walking++,x,y,s,dt,reset&&!r.leaveGate)
+   r.leaveGate=false
    push(r,s.walk?-1:-2)
   })
   for(const [peer,index,t] of nearby){
@@ -280,10 +644,13 @@ const companions=(()=>{
     push({id,type,scale,name,color,house,x:blend<1?mix(old[5],u,t):u,y:blend<1?mix(old[6],v,t):v,a:heading,phase:gait.phase,motion:pace},index)
    }
   }
+  // A zero ID marks the end of the named pet range in the wildlife engine.
+  if(riding?.animal.group)saddleSlot()
   if(typeof spawnLife!=='undefined'&&p.body===0)spawnLife.populate(x,y,push)
   if(typeof park!=='undefined'&&p.body===0&&p.h<100)park.populate(x,y,clock,push)
   if(herd.inZoo&&p.body===0)herd.exhibit(x,y,clock,push)
-  else if(s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
+  else if(herd.marching&&p.body===0)herd.parade(x,y,clock,push)
+  if(herd.following&&s.walk&&s.body===0)herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
   if(watch&&p.body===0)trail.populate(x,y,dt,push,follow)
   config[130]=labels.length
@@ -293,6 +660,7 @@ const companions=(()=>{
   const [x,y]=alpine.local(p)
   for(let i=0;i<labels.length;i++){
    const j=i*16,r=labels[i]
+   if(s.riding?.animal===r)continue
    if(r.group||r.resident)break
    if(i>8&&Math.hypot(r.x-x,r.y-y)>5)continue
    if(!slots[j+15]||Math.hypot(r.x-x,r.y-y)>36)continue
@@ -301,11 +669,13 @@ const companions=(()=>{
   }
  }
  function refresh(){
-  const roaming=records.filter(p=>p.house==null).length
+  const roaming=records.filter(p=>!p.yard&&p.house==null&&!p.journey).length
   $('callPets').textContent=roaming===records.length?'Call all pets':'Call roaming pets'
-  $('houseAll').disabled=!roaming&&(!herd.count||herd.inZoo)
-  $('takeHerd').hidden=!herd.inZoo
-  $('petCount').textContent=herd.count&&!herd.inZoo?(roaming+herd.count)+' following':records.length?records.length+(records.length===1?' pet':' pets'):'Adopt'
+  const returning=underway+herd.onWay
+  $('foxTitle').textContent=returning?'Walking to Pinecrest Zoo':'Punch a fox to send pets home'
+  $('foxHint').textContent=returning?returning+(returning===1?' animal on the way':' animals on the way'):'Aim at a nearby red or fennec fox with the axe or sword equipped. '+(typeof pad!=='undefined'&&pad.using?pad.legend('Press RT.'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'Tap Punch.':'Click or press X.')
+  $('takeHerd').hidden=!herd.inZoo&&!herd.marching
+  $('petCount').textContent=returning?'Walking home':herd.following?(roaming+herd.following)+' following':records.length?records.length+(records.length===1?' pet':' pets'):'Adopt'
   $('eggCount').textContent=collected.size
   $('bondButton').classList.toggle('hasPets',records.length+herd.count>0)
   $('bondButton').title=records.length?'Companions (K) · Hold L and click to add':'Hold L and click an animal or egg'
@@ -315,12 +685,12 @@ const companions=(()=>{
   document.body.classList.toggle('leashing',on)
   $('leashPrompt').hidden=!on
  }
- function select(i){
+ function select(i,keepName=false){
   selected=i
   const pet=records[i]
   $('petEdit').hidden=!pet
   $('petList').replaceChildren(...records.map((p,j)=>{
-   const btn=lineElement('button',p.name+(p.house!=null?' · Zoo '+park.number(p.house):''))
+   const btn=lineElement('button',p.name+(p.yard?' · Animal pen':p.journey?' · Walking to '+park.number(p.journey.house):p.house!=null?' · Zoo '+park.number(p.house):''))
    btn.type='button';btn.style.setProperty('--band',colors[p.color][1])
    btn.setAttribute('aria-pressed',String(j===selected))
    btn.onclick=()=>select(j)
@@ -332,15 +702,23 @@ const companions=(()=>{
   $('herdMatch').disabled=!pet
   $('herdMatch').textContent=pet?'Match '+pet.name:'Match pet'
   $('herdMatch').setAttribute('aria-pressed',String(!!pet&&herd.kind===pet.type))
-  $('herdHelp').textContent=(herd.count?herd.count+(herd.inZoo?' in zoo':' following')+' · '+(herd.kind<0?'Mixed wildlife':species[herd.kind]):'Herd off')+'  /  '+records.length+(records.length===1?' personal pet':' personal pets')
+  const herdCounts=[[herd.following,'following'],[herd.onWay,'walking home'],[herd.count-herd.following-herd.onWay,'in zoo']].filter(([n])=>n).map(([n,status])=>n+' '+status).join(' · ')
+  $('herdHelp').textContent=(herd.count?herdCounts+' · '+(herd.kind<0?'Mixed wildlife':species[herd.kind]):'Herd off')+'  /  '+records.length+(records.length===1?' personal pet':' personal pets')
   if(!pet)return
   const activity=pet.route?'Finding a way around':pet.mode==='rest'?pet.attention==='inspect'?(pet.dog?'Sniffing':pet.cat?'Investigating':'Foraging'):pet.attention==='watch'?'Watching':'Resting':({follow:'Catching up',browse:'Exploring',come:'Answering your call'})[pet.mode]
-  $('petKind').textContent=species[pet.type]+(pet.house!=null?' · Zoo '+park.number(pet.house):activity?' · '+activity:'')
+  $('petKind').textContent=pet.yard?'Animal pen · '+(pet.activity||'Resident'):pet.journey?'Walking to '+park.name(pet.journey.house):pet.house!=null?'Zoo '+park.number(pet.house)+' · '+park.habitats[pet.house]:species[pet.type]+(activity?' · '+activity:'')
+  const riding=s.riding?.animal===pet
+  $('ridePet').hidden=!!pet.yard||!!pet.journey||pet.house!=null
+  $('ridePet').textContent=riding?'Dismount':'Ride '+pet.name
+  $('petKind').textContent=riding?species[pet.type]+' · Riding':$('petKind').textContent
+  $('watchPet').hidden=!pet.journey&&pet.house==null
+  $('watchPet').textContent=pet.journey?'Watch the walk home':'Watch at home'
+  $('housePet').hidden=!!pet.yard||!!pet.journey
   $('housePet').textContent=pet.house!=null?'Visit house '+park.number(pet.house):'Move to zoo'
-  $('bringPet').hidden=pet.house==null
-  $('petRelease').hidden=pet.house!=null
-  $('petSave').textContent=pet.house!=null?'Save name & collar':'Save & roam'
-  $('petName').value=pet.name
+  $('bringPet').hidden=pet.house==null&&!pet.journey
+  $('petRelease').hidden=!!pet.yard||pet.house!=null||!!pet.journey
+  $('petSave').textContent=pet.yard||pet.house!=null||pet.journey?'Save name & collar':'Save & roam'
+  if(!keepName)$('petName').value=pet.name
   for(const [j,b] of [...$('bands').children].entries())b.setAttribute('aria-pressed',String(j===pet.color))
  }
  function menu(){
@@ -354,7 +732,9 @@ const companions=(()=>{
   const idx=mesh.animalAt(u,v,(e.pointerType==='touch'?18:9)/rect.height)
   if(idx<0){notify(e.pointerType==='gamepad'?'Center the dot on an animal or egg':'Click an animal or egg in view');return true}
   const view=new DataView(mesh.memory.buffer,mesh.itemBuffer()+idx*32,32)
-  const id=view.getUint32(0,true),type=view.getInt32(4,true),x=view.getFloat32(8,true),y=view.getFloat32(12,true)
+  const id=view.getUint32(0,true),type=view.getInt32(4,true)
+  const offset=mesh.itemOffsets&&new Float32Array(mesh.memory.buffer,mesh.itemOffsets()+idx*8,2)
+  const x=view.getFloat32(8,true)+(offset?.[0]||0),y=view.getFloat32(12,true)+(offset?.[1]||0)
   const scale=view.getFloat32(16,true),a=view.getFloat32(20,true)
   if(type===512){hatch(id);if(!keys.KeyL)arm(false);return true}
   if(records.some(p=>p.id===id))return true
@@ -364,8 +744,8 @@ const companions=(()=>{
   return true
  }
  function bind(){
-  $('houseAll').onclick=()=>{houseAll();menu();notify('Moved to Pinecrest Zoo · Visit from the directory')}
-  $('takeHerd').onclick=()=>{herd.parked(false);menu()}
+  $('takeHerd').onclick=()=>{herd.bring();menu()}
+  window.addEventListener('pagehide',flush)
   refresh()
   for(const [i,[name,hex]] of colors.entries()){
    const b=document.createElement('button')
@@ -381,16 +761,19 @@ const companions=(()=>{
    e.preventDefault()
    const pet=records[selected]
    pet.name=$('petName').value.trim()||species[pet.type]
-   save();openPanel('');notify(pet.name+(pet.house==null?' is following you':' · Zoo '+park.number(pet.house)))
+   save();openPanel('');notify(pet.name+(pet.journey?' · Walking home':pet.house==null?' is following you':' · Zoo '+park.number(pet.house)))
   }
+  $('ridePet').onclick=()=>ride(records[selected])
+  $('watchPet').onclick=()=>park.watch(records[selected])
   $('housePet').onclick=()=>{
    const pet=records[selected];if(!pet)return
    pet.name=$('petName').value.trim()||pet.name;save()
-   if(pet.house!=null)park.travel(pet.house)
+   if(pet.house!=null)park.travel(pet.house,pet)
    else park.directory(pet)
   }
   $('bringPet').onclick=()=>reclaim(records[selected])
   $('petRelease').onclick=()=>{
+   if(s.riding?.animal===records[selected])dismount(true)
    const [r]=records.splice(selected,1)
    save();refresh();openPanel('');notify(r.name+' returned to the wild')
   }
@@ -420,6 +803,6 @@ const companions=(()=>{
   window.addEventListener('keyup',e=>{if(e.code==='KeyL')arm(false)})
   window.addEventListener('blur',()=>arm(false))
  }
- return {squad:()=>records.filter(p=>p.house==null).map(({name,type,scale})=>({name,type,scale})),tenant,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
+ return {keeper,inspectAim,quickRide,eraseAnimal,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
 })()
 companions.bind()

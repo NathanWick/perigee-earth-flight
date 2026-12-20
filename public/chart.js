@@ -505,16 +505,108 @@ float mountains(vec2 p,float base){
   const angle=(v,d)=>(Math.abs(v)/RAD).toFixed(precision)+'°'+d[+(v<0)]
   return angle(q.lat,'NS')+'  '+angle(q.lon,'EW')
  }
+ // A short acceleration, fast pull and longer brake give each change of
+ // scale a definite stop. Integrate speed so both ends have zero velocity.
+ function zoomPulse(t){
+  const a=.16,b=.32,speed=1/(1-(a+b)/2)
+  if(t<a)return speed*t*t/(2*a)
+  if(t>1-b)return 1-speed*(1-t)**2/(2*b)
+  return speed*(t-a/2)
+ }
+ function travelZoom(range,depart,arrive){
+  // Frame a neighbourhood even on a very short jump. A high ship starts
+  // at its actual altitude, with room for three changes of scale.
+  const eye=Math.max(depart,arrive)
+  const peak=Math.max(eye,Math.min(16e6,Math.max(610,range*1.12,eye*48)))
+  function leg(base,inbound){
+   const first=Math.min(base+Math.max(6.096,base*2),base*(peak/base)**.32)
+   const second=Math.min(base+Math.max(60.96,base*12),base*(peak/base)**.68)
+   const heights=[base,first,second,peak]
+   const moves=[580,680,840+Math.max(0,Math.log2(peak/second)-3.4)*185]
+   const holds=[320,350,380]
+   const length=moves.reduce((sum,m,i)=>sum+m+holds[i],0)
+   const actions=inbound?['Arriving','Descending','Approaching']:['Lift off','Climbing','Looking down']
+   const stops=[first,second].map(h=>Math.round((h-base)/.3048).toLocaleString()+' ft · '+Math.round(h-base).toLocaleString()+' m')
+   return {length,at(ms){
+    for(let i=0;i<3;i++){
+     const moving=ms<moves[i]
+     if(ms<moves[i]+holds[i]){
+      const u=moving?zoomPulse(ms/moves[i]):1
+      const height=heights[i]*(heights[i+1]/heights[i])**u
+      return {height,part:i+u,label:moving?actions[i]:stops[i]??'Overhead'}
+     }
+     ms-=moves[i]+holds[i]
+    }
+    return {height:peak,part:3,label:'Overhead'}
+   }}
+  }
+  const up=leg(depart,false),down=leg(arrive,true)
+  const cross=1120+smooth(0,14,Math.log2(peak/610))*960
+  const duration=up.length+cross+down.length
+  return {duration,peak,at(ms){
+   if(ms<up.length)return {...up.at(ms),pan:0}
+   if(ms>up.length+cross)return {...down.at(duration-ms),pan:1}
+   return {height:peak,part:3,pan:smooth(up.length,up.length+cross,ms),label:'Crossing Earth'}
+  }}
+ }
  let padMap,journey,visit,flyScout,update=()=>{},showWorld=()=>{}
+ // The blue lines use the engine's actual bank vertices. At close zoom
+ // retain the live, metre-resolution wet/dry overlay above these lines.
+ function streamOverlay(ctx,x,y,span){
+  if(!mesh.streamLines||span>24576)return
+  const {width,height}=ctx.canvas,scale=width/span
+  const count=mesh.streamLines(x,y,span,height/scale)
+  if(!count)return
+  const v=new Float32Array(mesh.memory.buffer,mesh.streamPort(),count*24)
+  ctx.save();ctx.strokeStyle='#46d3eb';ctx.lineCap=ctx.lineJoin='round'
+  const dynamic=mesh.riverRoutes()>0
+  for(let k=0;k<v.length;k+=24){
+   ctx.beginPath()
+   let pen=false
+   for(let a=k;a<=k+16;a+=2){
+    const u=v[a],w=v[a+1]
+    // An island can dry a vertex without cutting off either bank.
+    // Only a real travelling deficit can remove an entire segment.
+    if(dynamic&&mesh.riverLoss(u,w)>.001&&mesh.waterDepth(u,w)<.02){pen=false;continue}
+    const px=(u-x)*scale+width*.5,py=(y-w)*scale+height*.5
+    if(pen)ctx.lineTo(px,py)
+    else ctx.moveTo(px,py)
+    pen=true
+   }
+   ctx.lineWidth=Math.max(1.35,(v[k+18]+v[k+19])*scale)
+   ctx.stroke()
+  }
+  ctx.restore()
+ }
+ // Paint the live channels on top of the broad survey strokes. Include
+ // unedited side passages and exposed bed, even when the centre is dry.
+ function flowOverlay(ctx,x,y,span){
+  if(span>4800||!mesh.flowOrigin)return
+  const {width,height}=ctx.canvas,k=width/span
+  const step=k>=.65?1:k>=.3?2:4
+  const count=mesh.flowTiles()
+  for(let t=0;t<count;t++){
+   const a=mesh.flowOrigin(t,0),b=mesh.flowOrigin(t,1)
+   if(Math.abs(a+4-x)>span/2+4||Math.abs(b+4-y)>height/(2*k)+4)continue
+   for(let i=a;i<a+8;i+=step)for(let j=b;j<b+8;j+=step){
+    const wet=mesh.impounded(i+(step>>1),j+(step>>1))
+    if(!wet)continue
+    ctx.fillStyle=wet>0?'#4fd6ff':'#988262'
+    const l=Math.round(width/2+(i-x-.5)*k),r=Math.round(width/2+(i+step-x-.5)*k)
+    const h=Math.round(height/2+(y-j+.5)*k),v=Math.round(height/2+(y-j-step+.5)*k)
+    if(r>l&&h>v)ctx.fillRect(l,v,r-l,h-v)
+   }
+  }
+ }
  function bind(){
   const canvas=$('cityMap'),g=canvas.getContext('2d'),panel=$('chartPanel')
   const width=800,height=632,lonUnit=R*Math.cos(HOME_LAT)
   const earthWidth=TAU*lonUnit,earthHeight=Math.PI*R,cx=-HOME_LON*lonUnit,cy=-HOME_LAT*R
   const clamp=(n,limit)=>Math.max(-limit,Math.min(limit,n))
-  function frame(a,b,range,aspect){
-   // Never show a second copy of the globe or zoom out into empty space.
-   return [cx+clamp(a-cx,Math.max(0,(earthWidth-range)/2)),
-    cy+clamp(b-cy,Math.max(0,(earthHeight-range*aspect)/2))]
+  // Pan the terrain under a fixed sight. Permit the centre itself
+  // to approach the poles and date line, even at world scale.
+  function frame(a,b){
+   return [cx+clamp(a-cx,earthWidth/2),cy+clamp(b-cy,earthHeight/2)]
   }
   const mini=$('miniMap'),hud=$('miniView').getContext('2d'),inset=$('geoInset').getContext('2d')
   const mint='#7dffe1',gold='#ffcf80',ink='#061929'
@@ -558,6 +650,8 @@ float mountains(vec2 p,float base){
    const left=w/2+(cx-a)*unit-dx/2,top=h/2-(cy-b)*unit-dy/2
    ctx.fillStyle=ink;ctx.fillRect(0,0,w,h)
    ctx.drawImage(relief(),left,top,dx,dy)
+   if(left>.5)ctx.drawImage(relief(),left-dx,top,dx,dy)
+   if(left+dx<w-.5)ctx.drawImage(relief(),left+dx,top,dx,dy)
    ctx.beginPath()
    for(let i=0;i<=12;i++){const u=left+dx*i/12;ctx.moveTo(u,top);ctx.lineTo(u,top+dy)}
    for(let j=0;j<=6;j++){const v=top+dy*j/6;ctx.moveTo(left,v);ctx.lineTo(left+dx,v)}
@@ -610,11 +704,18 @@ float mountains(vec2 p,float base){
   const ranges=[120,300,800,2000,5000,15000,50000,150000,450000,1200000,3500000,9000000,18000000,earthWidth]
   const last=ranges.length-1
   let level=2,previous=2,folded=false,tile,lastMini='',lastChart='',lastPaint=0
+  function waterKey(){
+   return [mesh.riverVersion?.(),mesh.waterBedVersion?.(),mesh.worldRevision?.()].join('/')
+  }
   function localTile(a,b,range){
-   const version=mesh.riverVersion?.()
+   const version=waterKey()
    if(!tile||tile.range!==range||Math.abs(a-tile.x)>range*.2||Math.abs(b-tile.y)>range*.2||
      version!==tile.version&&performance.now()-tile.time>1500){
-    const patch=tile={map:document.createElement('canvas'),x:a,y:b,range,version,time:performance.now()}
+    // During continuous digging keep the current full-detail tile on
+    // screen while sampling its replacement. Don't synchronously survey
+    // 864 points and flash a low-resolution preview for every water tick.
+    const reuse=tile&&tile.range===range&&Math.abs(a-tile.x)<=range*.2&&Math.abs(b-tile.y)<=range*.2
+    const patch=tile={map:reuse?tile.map:document.createElement('canvas'),x:reuse?tile.x:a,y:reuse?tile.y:b,range,version,time:performance.now()}
     // Paint a quick preview, then refine in small slices. Throw away work
     // when the camera changes scale or leaves this tile while it's loading.
     function sample(res){
@@ -625,10 +726,10 @@ float mountains(vec2 p,float base){
       if(patch!==tile||folded||mini.hidden||range!==ranges[level])return
       const start=performance.now()
       do{
-       const Y=b+(h/2-.5-row)*spacing
+       const Y=patch.y+(h/2-.5-row)*spacing
        for(let i=0;i<w;i++){
-        const X=a+(i+.5-w/2)*spacing,k=(row*w+i)*4,rgba=globalThis.earthStudio?.mapSample(mesh,X,Y)??mesh.mapTerrain(X,Y)
-        const river=(rgba>>>0)!==0xff593214&&mesh.waterDepth(X,Y)>.02
+        const X=patch.x+(i+.5-w/2)*spacing,k=(row*w+i)*4,rgba=range>15000&&mesh.mapRegional?mesh.mapRegional(X,Y):globalThis.earthStudio?.mapSample(mesh,X,Y)??mesh.mapTerrain(X,Y)
+        const river=(rgba>>>0)!==0xff593214&&(range>15000&&mesh.surveyWater?mesh.surveyWater(X,Y):mesh.waterDepth(X,Y)>.02)
         data[k]=river?57:rgba&255;data[k+1]=river?187:rgba>>>8&255
         data[k+2]=river?222:rgba>>>16&255;data[k+3]=255
        }
@@ -636,22 +737,26 @@ float mountains(vec2 p,float base){
       }while(row<h&&(res===24||performance.now()-start<1.6))
       if(row<h)return requestAnimationFrame(paint)
       patch.map.width=w;patch.map.height=h;pen.putImageData(img,0,0)
+      if(res===128&&range>=800){
+       streamOverlay(pen,patch.x,patch.y,range*1.5)
+       flowOverlay(pen,patch.x,patch.y,range*1.5)
+      }
       if(res===24)requestAnimationFrame(()=>{if(patch===tile)sample(128)})
       else{lastMini='';miniDraw()}
      }
      paint()
     }
-    sample(24)
+    sample(reuse?128:24)
    }
    const {map}=tile,n=map.height
-   hud.drawImage(map,n*(.25+(a-tile.x)/range),n*(.2+(b-tile.y)/range),n,n*.6,0,0,360,216)
+   hud.drawImage(map,n*(.25+(a-tile.x)/range),n*(.2-(b-tile.y)/range),n,n*.6,0,0,360,216)
   }
   function miniDraw(){
    if(!enabled||s.body||s.trip||folded||mini.hidden)return
    const range=ranges[level],unit=360/range,[px,py]=alpine.local(s),[a,b]=frame(px,py,range,.6)
    const u=n=>180+(n-a)*unit,v=n=>108-(n-b)*unit
    const key=[level,Math.round(px*unit),Math.round(py*unit),Math.round((s.yaw+(s.orbitYaw||0))*40),s.walk,mesh.riverVersion?.()].join()
-   if(key===lastMini)return
+   if(key===lastMini&&(!tile||performance.now()-tile.time<=1500||tile.version===waterKey()))return
    lastMini=key
    if(range>=1200000)overview(hud,360,216,a,b,range)
    else localTile(a,b,range)
@@ -670,15 +775,9 @@ float mountains(vec2 p,float base){
    level=Math.max(0,Math.min(last,index))
    if(level!==last)previous=Math.min(2,level)
    if(tile&&tile.range!==ranges[level])tile=null
-   $('miniIn').disabled=level===0;$('miniOut').disabled=level===last
-   $('miniScale').textContent=level===last?'Nearby':'World'
-   $('miniScale').title=level===last?'Center on your position':'Show all of Earth'
    miniDraw()
   }
   showWorld=local=>{previous=2;changeLevel(local?2:last)}
-  $('miniScale').onclick=()=>changeLevel(level===last?previous:last)
-  $('miniIn').onclick=()=>changeLevel(level-1)
-  $('miniOut').onclick=()=>changeLevel(level+1)
   mini.onwheel=e=>{if(!folded){e.preventDefault();changeLevel(level+Math.sign(e.deltaY))}}
   // Share the left rail with the workbench and any live status panels.
   // Measure only on layout changes. The map itself is never an obstacle.
@@ -695,7 +794,7 @@ float mountains(vec2 p,float base){
    }
    busy.sort((a,b)=>a.top-b.top)
    function room(w,h){
-    let y=106
+    let y=16
     for(const r of busy)if(r.left<rect.left+w+8&&y+h+8>r.top)y=Math.max(y,Math.ceil(r.bottom+9))
     if(y+h<=innerHeight-10)return y
    }
@@ -722,7 +821,7 @@ float mountains(vec2 p,float base){
   $('miniFold').onclick=()=>{
    folded=!folded
    if(folded){tile=null;lastMini=''}
-   $('miniOpen').hidden=$('miniTools').hidden=folded
+   $('miniOpen').hidden=folded
    const btn=$('miniFold')
    btn.setAttribute('aria-expanded',String(!folded))
    btn.title=folded?'Show minimap':'Hide minimap';btn.setAttribute('aria-label',btn.title)
@@ -758,8 +857,9 @@ float mountains(vec2 p,float base){
   }
   miniButton.onpointermove=e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)stopPress()}
   miniButton.onpointerup=miniButton.onpointercancel=miniButton.onlostpointercapture=stopPress
-  miniButton.onclick=()=>{
+  miniButton.onclick=e=>{
    if(journey||performance.now()<ignoreTap)return
+   if(e?.shiftKey)return changeLevel(level===last?previous:last)
    openPanel('chartPanel')
    locate(ranges[level])
   }
@@ -811,7 +911,7 @@ float mountains(vec2 p,float base){
     const pen=topo.getContext('2d'),pixels=pen.createImageData(w,h)
     for(let row=0;row<h;row++)for(let i=0;i<w;i++){
      const a=x+(i+.5-w*.5)*span/w,b=y+(h*.5-row-.5)*span/w
-     const rgba=mesh.mapTerrain(a,b)
+     const rgba=span>24576&&mesh.mapRegional?mesh.mapRegional(a,b):mesh.mapTerrain(a,b)
      const k=(w*row+i)*4
      pixels.data[k]=rgba&255;pixels.data[k+1]=(rgba>>>8)&255;pixels.data[k+2]=(rgba>>>16)&255;pixels.data[k+3]=255
     }
@@ -822,6 +922,8 @@ float mountains(vec2 p,float base){
     g.drawImage(basemap,u(ox),v(oy+extent),extent*scale,extent*scale)
    }
    const [name,tx,ty]=target||[]
+   // The paused map can show an entirely different catchment.
+   mesh.riverSnapshot?.()
    const {codes,ramp}=riverState()
    const layers=[new Path2D(),new Path2D(),new Path2D()]
    for(let j=0;j<lines.length;j+=5){
@@ -872,6 +974,7 @@ float mountains(vec2 p,float base){
    }
    g.lineCap='round'
    layers.forEach((p,i)=>{g.strokeStyle=['#d0e5dd50','#ffda94bc','#4fd6ff'][i];g.lineWidth=span>=1200000?1:Math.max([.85,2,3.5][i],[11,21,70][i]*scale);g.stroke(p)})
+   if(waterOn)streamOverlay(g,x,y,span)
    // Plot the fantasy reserve water from the actual 8 m coverage raster.
    if(waterOn&&span<40000&&Math.abs(x)<30000&&Math.abs(y)<30000){
     const a=habitat.waterways();g.fillStyle='#46daed'
@@ -887,19 +990,7 @@ float mountains(vec2 p,float base){
      g.fillRect(col,row,res,res)
     }
    }
-   // At street scale overwrite cached coverage with the solved water
-   // and the exposed bed. This also clears old water under raised banks.
-   if(waterOn&&span<=4800&&mesh.flowTiles?.()&&typeof forge!=='undefined'){
-    forge.soilTiles?.((a,b)=>{
-     if(Math.abs(a-x)>span*.5+8||Math.abs(b-y)>span*.4+8)return
-     for(let i=a;i<a+8;i++)for(let j=b;j<b+8;j++){
-      const d=mesh.waterDepth(i,j)
-      if(!d&&Math.abs(mesh.soilChange(i,j))<.001)continue
-      g.fillStyle=d>0?'#4fd6ff':'#988262'
-      g.fillRect(u(i-.5),v(j+.5),scale+.34,scale+.34)
-     }
-    })
-   }
+   if(waterOn)flowOverlay(g,x,y,span)
    const boxes=[]
    function label(txt,a,b,col){
     const i=u(a),j=v(b)
@@ -969,14 +1060,14 @@ float mountains(vec2 p,float base){
   $('openChart').onclick=()=>{openPanel('chartPanel');locate(s.body?earthWidth:19000)}
   // The thumbstick moves the reticle first, scrolling the map as it
   // approaches an edge. Zoom about the marked ground coordinate.
-  let crossX=0,crossY=0,panTime=0,lowDetail=false,refineAt
+  let panTime=0,lowDetail=false,refineAt
   padMap=(now,pressed,btn,sx,sy,look,pitch,ps)=>{
    const drawer=$('drawer'),pointer=$('mapCursor')
    const shortcut=now===0
    if(shortcut){
     if(!panel.hidden&&drawer.classList.contains('bigMap')){openPanel('');return true}
     $('openChart').click();drawer.classList.add('bigMap')
-    panTime=0;crossX=crossY=0
+    panTime=0
    }else if(!drawer.classList.contains('bigMap'))return false
    if(!enabled)return false
    const hint=$('padAtlasHint')
@@ -987,31 +1078,24 @@ float mountains(vec2 p,float base){
     const mx=sx||look||.24*(Number(btn[15])-Number(btn[14])),my=sy||pitch||.24*(Number(btn[13])-Number(btn[12]))
     const dz=Number(btn[6])-Number(btn[7])
     if(pressed[2]||pressed[3]){
-     crossX=crossY=0;locate(pressed[2]?earthWidth:19000)
+     locate(pressed[2]?earthWidth:19000)
     }else if((mx||my||dz)&&dt){
-     const old=span
      span=Math.max(120,Math.min(earthWidth,span*Math.exp(dz*dt*3.1)))
-     const a=x+crossX*(old-span),b=y-crossY*(old-span)
-     const wantedX=crossX+mx*dt*.52,wantedY=crossY+my*dt*.52
-     const next=frame(a+(wantedX-clamp(wantedX,.36))*span,b-(wantedY-clamp(wantedY,.27))*span,span,height/width)
-     x=next[0];y=next[1]
-     crossX=clamp(wantedX+(a-x)/span,.497)
-     crossY=clamp(wantedY-(b-y)/span,.39)
-     crossY=(y-cy-clamp(y-cy-crossY*span,earthHeight*.5))/span
+     ;[x,y]=frame(x+mx*dt*.52*span,y-my*dt*.52*span)
      following=false;target=null
      lowDetail=true;clearTimeout(refineAt);refineAt=setTimeout(()=>{lowDetail=false;if(!panel.hidden)draw()},160)
      if(now-lastPaint>35)draw()
     }
     if(pressed[11]){
-     if(!target)target=['Map point',x+span*crossX,y-span*crossY]
+     if(!target)target=['Map point',x,y]
      $('geoGo').click();return true
     }
     if(pressed[0]){
      if(target){$('geoGo').click();return true}
-     target=['Map point',x+span*crossX,y-span*crossY];following=false;draw()
+     target=['Map point',x,y];following=false;draw()
     }
    }
-   pointer.style.left=(50+100*crossX)+'%';pointer.style.top=(50+100*crossY*width/height)+'%'
+   pointer.style.left=pointer.style.top='50%'
    const text='L  Move   ·   '+(ps?'L2 / R2':'LT / RT')+'  Zoom   ·   '+(ps?'□':'X')+'  World   ·   '+(ps?'△':'Y')+'  Locate   ·   '+(ps?'✕':'A')+(target?'  Fly':'  Pin')+'   ·   '+(ps?'○':'B')+'  Back'
    if(hint.textContent!==text+'  ·  R3 Fly')hint.textContent=text+'  ·  R3 Fly'
    return true
@@ -1020,7 +1104,7 @@ float mountains(vec2 p,float base){
   canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.32:.76)}
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);gesture=[e.clientX,e.clientY,x,y]}
   canvas.onpointermove=e=>{
-   if(!gesture||span===earthWidth||Math.hypot(e.clientX-gesture[0],e.clientY-gesture[1])<6)return
+   if(!gesture||Math.hypot(e.clientX-gesture[0],e.clientY-gesture[1])<6)return
    following=false
    const f=span/canvas.clientWidth
    x=gesture[2]-(e.clientX-gesture[0])*f;y=gesture[3]+(e.clientY-gesture[1])*f;draw()
@@ -1052,56 +1136,29 @@ float mountains(vec2 p,float base){
   function flyTo(a,b,land,active=()=>!panel.hidden,back=$('geoGo'),destination){
    if(journey)return
    if(s.body||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return land()
-   const film=$('geoFilm'),source=s,from=alpine.local(s),dx=a-from[0],dy=b-from[1]
-   const lonDelta=Math.atan2(Math.sin(dx/lonUnit),Math.cos(dx/lonUnit))
-   const high=Math.min(16e6,Math.max(12000,Math.hypot(lonDelta*lonUnit,dy)*1.35))
-   const localHop=high<24000
-   const ease=u=>u*u*(3-2*u)
-   const steps=['Lift off','Climbing','Looking down','Crossing Earth','Approaching','Descending','Arriving']
-   const topHeight=localHop?2250:high
-   if(topHeight>4750)prepareFlight()
-   // Allocate time per change of scale. The horizon-to-atlas phase
-   // crosses more octaves on a long journey than on a neighbourhood hop.
-   const wide=localHop?0:Math.min(2200,210*Math.log2(high/24000))
-   // Each pulse reaches a fixed height and rests there. Reflect the
-   // entire clock on approach so the stops line up in both directions.
-   const climb=[890,1320,2530+wide*1.12],hold=[480,550,520],cross=2450
-   const top=climb.reduce((n,t,i)=>n+t+hold[i],0),duration=top*2+cross,start=performance.now()
-   function stage(ms){
-    if(ms>top+cross)return 8-stage(duration-ms)
-    if(ms>=top)return 3+2*(ms-top)/cross
-    for(let i=0;i<3;i++){
-     if(ms<climb[i])return i+ms/climb[i]
-     ms-=climb[i]
-     if(ms<hold[i])return i+1
-     ms-=hold[i]
-    }
-    return 3
-   }
-   let elapsed=0,last=start
-   // A temporary view, never a second player. Keep the true first-person
-   // origin and look direction through the first six vertical metres.
-   const arrival=home()
-   setGeo(arrival,HOME_LAT+b/R,HOME_LON+a/lonUnit,0,0)
+   const film=$('geoFilm'),source=s,origin=baseView()
    const sea=!destination&&mesh.soilAt(a,b)<.12
-   arrival.tilt=destination?.tilt??(sea?1.073:.13)
-   if(destination)arrival.yaw=destination.yaw
-   const heights=[0,6.096,60.96,topHeight]
-   const eye=source.walk?1.72+(source.jump||0):source.h+6
-   function surfaceView(leg,part){
-    const q=leg<4?source:arrival,i=Math.min(2,Math.floor(part)),blend=ease(part-i)
-    const lift=Math.expm1(Math.log1p(heights[i])*(1-blend)+Math.log1p(heights[i+1])*blend)
-    const pitch=q.walk?q.tilt??0:view(q).pitch,turn=ease(Math.min(1,part/1.7))
-    const f=ease(Math.max(0,Math.min(1,(leg-3)/2)))
-    const lat=source.lat+dy/R*f,lon=source.lon+lonDelta*f
-    const yaw=Math.atan2(Math.sin(q.yaw),Math.cos(q.yaw))*(1-turn)
-    const p=earthStudio.surveyCamera(lat,Math.atan2(Math.sin(lon),Math.cos(lon)),eye*(1-f)+(sea?91:1.72)*f+lift,
-     yaw,pitch+(Math.PI/2-pitch)*turn,false)
+   const arrival={lat:HOME_LAT+b/R,lon:HOME_LON+a/lonUnit,yaw:destination?.yaw??0,
+    pitch:destination?.tilt??(sea?1.073:.13),h:sea?91:1.72,fov:sea?1.17:1.235}
+   const d=arrival.lon-origin.lon,lonDelta=Math.atan2(Math.sin(d),Math.cos(d))
+   const zoom=travelZoom(distance(origin,arrival),Math.max(.1,origin.h),arrival.h)
+   if(zoom.peak>4750)prepareFlight()
+   const start=performance.now()
+   let elapsed=0,last=start
+   function surfaceView({height,part,pan}){
+    const q=pan<.5?origin:arrival
+    const lon=origin.lon+lonDelta*pan
+    // Look down in the first beat. Turn north more gradually so a
+    // south-facing player doesn't spin through 180 degrees at takeoff.
+    const pitch=mix(q.pitch,Math.PI/2,smooth(0,1.55,part))
+    const yaw=Math.atan2(Math.sin(q.yaw),Math.cos(q.yaw))*(1-smooth(.8,3,part))
+    const p=earthStudio.surveyCamera(mix(origin.lat,arrival.lat,pan),Math.atan2(Math.sin(lon),Math.cos(lon)),
+     height,yaw,pitch,false)
     p.pinFlight=p.mirror=true;p.tune=[0,0,0,0]
-    p.fov=1.235
-    if(leg<2&&source.walk&&Number.isFinite(source.feet)){
-     const ground=mesh.terrainLevel(...from)
-     p.anchor=source.feet+(ground-source.feet)*ease(Math.max(0,leg-1))
+    p.fov=mix(q.fov,1.235,smooth(0,1,part))
+    const anchor=origin.anchor??origin.feet
+    if(!pan&&part<2&&Number.isFinite(anchor)){
+     p.anchor=mix(anchor,mesh.terrainLevel(...alpine.local(origin)),smooth(1,2,part))
     }
     return p
    }
@@ -1115,17 +1172,16 @@ float mountains(vec2 p,float base){
     if(journey!==finish)return
     if(!active()||source!==s)return finish(false)
     elapsed+=Math.max(0,Math.min(70,t-last));last=t
-    const time=elapsed/duration
+    const time=elapsed/zoom.duration
     if(time>=1)return finish(true)
-    const leg=stage(elapsed),part=Math.min(3,leg,8-leg)
-    finish.pose=surfaceView(leg,part)
-    $('geoPhase').textContent=part===1?'20 ft · 6 m':part===2?'200 ft · 61 m':
-     steps[leg<3?Math.floor(leg):leg<5?3:Math.floor(leg)-1]
+    const frame=zoom.at(elapsed)
+    finish.pose=surfaceView(frame)
+    $('geoPhase').textContent=frame.label
     $('geoProgress').style.transform='scaleX('+time+')'
     requestAnimationFrame(tick)
    }
    journey=finish;film.hidden=false;document.body.classList.add("pinFlight")
-   $('geoTo').textContent=coordinates({lat:HOME_LAT+b/R,lon:HOME_LON+a/lonUnit})
+   $('geoTo').textContent=coordinates(arrival)
    $('geoSkip').onclick=()=>finish(true);$('geoStop').onclick=()=>finish(false)
    $('geoSkip').focus();tick(start)
   }

@@ -136,6 +136,9 @@ int embankment(int x,int y,int heading){
 #include "impact.h"
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
+ if(mat>=20&&mat<=31)bedCache::brush(x,y,((mat-20)%3==2?10:(mat-20)%3==1?6:3)+3,true);
+ else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:4);
+ else if(mat==37||mat==39)bedCache::brush(x,y,mat==39?41:13);
  if(mat==39){stored=false;return strata::chamber(x,y,z);}
  if(mat==38){if(z!=35&&z!=50)return 0;stored=false;int n=sculpt::brush(x,y,z,mat);if(n)runoff::changed(x,y,3);return n;}
  if(mat==37){stored=false;int n=sculpt::brush(x,y,0,mat);if(n)runoff::changed(x,y,10);return n;}

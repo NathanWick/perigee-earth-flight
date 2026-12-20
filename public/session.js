@@ -19,8 +19,8 @@ const liveWorld=(()=>{
  }
  function attach(module){
   m=module
-  poses=new Float32Array(m.memory.buffer,m.poseData(),2048*9)
-  remote=new Float32Array(m.memory.buffer,m.sharedPoses(),256*9)
+  poses=new Float64Array(m.memory.buffer,m.poseData(),2048*9)
+  remote=new Float64Array(m.memory.buffer,m.sharedPoses(),256*9)
   kit=new Float32Array(m.memory.buffer,m.crewKit(),55)
  }
  function packet(){

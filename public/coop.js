@@ -109,6 +109,7 @@ function meet(id){
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join){
+ if(globalThis.fieldSession)return notify('Leave the sandbox before joining a crew')
  globalThis.worlds?.pauseSolo()
  roomSky.reset();forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
  netState='Connecting to expedition…';sequence++
@@ -216,7 +217,12 @@ function drawPeers(p){
   if(!hidden)tag(x,y-Math.max(11,(foot?1.98:3.1)*size),name,'#9affcd')
  }
 }
-$('host').onclick=()=>startRoom(keygen(),false)
+$('host').onclick=()=>{
+ const key=keygen()
+ // The version nibble is fixed in UUIDs. A custom v8 key marks the
+ // new terrain recipe without changing room length or invite syntax.
+ startRoom(globalThis.worldVault?.current?.streams===1?key.slice(0,12)+'8'+key.slice(13):key,false)
+}
 $('leave').onclick=leaveRoom
 $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('invite').value);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1800)}

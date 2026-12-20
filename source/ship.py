@@ -66,16 +66,34 @@ for k in [-1,1]:
  wing([(.74,-.28),(1.08,-.91),(.84,-2.71),(.53,-2.99)],.44,.12,O)
  # nacelles
  x=k*1.77
- ring(x,-3.31,.11,.705,3.49,D,.71)
- for y,h,r,m in [(-3.48,.2,.61,G),(-3.32,.12,.694,L),(-3.18,.24,.736,D),(-2.97,.072,.75,O),(-2.91,.21,.756,G),(-2.7,.06,.77,L),(-2.63,.4,.78,D),(-2.27,.193,.795,G),(-2.06,1.33,.8,W),(-.72,.16,.79,O),(-.54,1.18,.78,W)]:ring(x,y,.11,r,h,m)
+ # The transverse axle sits aft of the wing, fins and deployed legs.
+ # Leave the swept volume free all the way into reverse braking (110°).
+ pivot=-4.0
+ ring(x,-2.73,.11,.705,2.91,D,.71)
+ for y,h,r,m in [(-2.73,.37,.78,D),(-2.38,.3,.795,G),(-2.1,1.36,.8,W),(-.76,.22,.79,O),(-.54,1.18,.78,W)]:
+  ring(x,y,.11,r,h,m)
  ring(x,.61,.11,.78,1.82,W,.17,12)
- ring(x,-3.5,.11,.562,.05,B)
- ring(x,-3.54,.11,.485,.05,C)
- ring(x,-3.554,.11,.425,.029,F)
- ring(x,-3.57,.11,.334,.022,E)
+ # A narrow neck opens out into the stationary nacelle. The rotating
+ # sleeve starts at the tangent of the ball, clear of that neck.
+ ring(x,pivot+.68,.11,.255,.34,G)
+ ring(x,pivot+.96,.11,.26,.34,L,.73)
+ ring(x,pivot+1.23,.11,.743,.1,O)
+ b.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=16,radius=.795,location=(x,pivot,.11))
+ finish(b.context.object,G)
+ for dx in (-1,1):
+  for offset,r,material in [(.775,.241,D),(.799,.182,L),(.824,.115,O)]:
+   b.ops.mesh.primitive_cylinder_add(vertices=20,radius=r,depth=.038,location=(x+dx*offset,pivot,.11),rotation=(0,pi/2,0))
+   finish(b.context.object,material)
+ def outlet(distance,r,h,m,r2=0):
+  o=ring(x,pivot-distance,.11,r,h,m,r2)
+  o['nozzle']=1
+ outlet(.74,.716,.21,G,.558)
+ for a,r,h,m in [(.72,.691,.058,O),(.818,.72,.112,D),(.938,.696,.13,L),(1.105,.61,.18,G),
+                 (1.12,.562,.05,B),(1.16,.485,.05,C),(1.174,.425,.029,F),(1.19,.334,.022,E)]:
+  outlet(a,r,h,m)
  for i in range(22):
   a=i*2*pi/22
-  box((x+sin(a)*.652,-3.295,.11+cos(a)*.652),(.14,.53,.072),G if i%3 else L,.009,(0,a,0))
+  box((x+sin(a)*.652,pivot-1.015,.11+cos(a)*.652),(.14,.35,.072),G if i%3 else L,.009,(0,a,0))['nozzle']=1
   box((x+sin(a)*.787,-2.445,.11+cos(a)*.787),(.108,.285,.044),G,.01,(0,a,0))
  body(x,[(-2.38,.32,.875,.06),(-1.91,.51,.849,.16),(-.52,.41,.898,.125),(.86,.31,.777,.044)],W)
  for j in range(5):box((x,-2.07+j*.126,1.011),(.48,.074,.034),D,.006)

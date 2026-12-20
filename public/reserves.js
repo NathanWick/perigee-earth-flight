@@ -36,7 +36,7 @@ function arriveEarth(q,message){
 function listReserves(){
  searchTicket++
  const river=$('scout').querySelector?.('[data-explore="river"]')
- if(river)river.textContent='Riverbank · '+riverStyles[riverTurn]
+ if(river)river.textContent='Riverbank · '+riverStyle()
  $('scoutStatus').textContent='Worldwide shuffle · Each button finds a new place.'
  const mask=scanMask|journalMask
  $('drawerTag').textContent='EARTH  /  '+species.filter((_,i)=>logged(i)).length+' OF '+species.length+' SPECIES'
@@ -63,7 +63,16 @@ $('wildReturn').onclick=()=>openPanel('reserves')
 // Sample candidates from the loaded planet. These are searches, never a
 // fallback list of Atlas stops. Check the player's actual edited terrain.
 const riverStyles=['S-bend','Confluence','Broad bend','Winding stream','Braided islands']
+const tributaryStyles=['Branching streams',...riverStyles]
 let riverTurn=0
+// The vault opens asynchronously. A room can also use another generation.
+function currentRiverStyles(){
+ return alpine.hydro()?.worldStreams?.(-1)?tributaryStyles:riverStyles
+}
+function riverStyle(){
+ const styles=currentRiverStyles()
+ return styles[riverTurn%styles.length]
+}
 // Build the junction list only on demand. A shared survey endpoint with
 // three or more incident reaches is a real junction, unlike a visual crossing.
 const riverJunctions=new WeakMap()
@@ -97,7 +106,27 @@ function earthScout(m,random=Math.random){
   }
   return true
  }
+ function branching(){
+  const x=((random()-.5)*TAU-HOME_LON)*length,y=(Math.asin(1.92*random()-.96)-HOME_LAT)*R
+  if(!valid(x,y)||m.soilAt(x,y)<.97||!m.streamLines)return
+  const n=m.streamLines(x,y,4200,4200)
+  if(!n)return
+  const data=new Float32Array(m.memory.buffer,m.streamPort(),24*n),start=Math.floor(random()*n)
+  for(let j=0;j<n;j++){
+   const k=24*((start+j)%n)
+   if(data[k+23]<2)continue
+   const a=data[k],b=data[k+1]
+   if(m.waterDepth(a,b)<.45)continue
+   const turn=random()*TAU
+   for(let h=0;h<16;h++){
+    const dir=turn+h*2.4,r=data[k+18]+6+Math.floor(h/4)*4
+    const u=a+r*Math.sin(dir),v=b+r*Math.cos(dir)
+    if(safe(u,v))return [u,v,Math.atan2(a-u,b-v),.15]
+   }
+  }
+ }
  function river(style){
+  if(style==='Branching streams')return branching()
   const address=m.lineIndex(),n=new Uint32Array(m.memory.buffer,address,1)[0]
   if(!n)return
   const junction=style==='Confluence'&&junctionList(m,address,n)
@@ -250,7 +279,7 @@ async function exploreEarth(button){
  const ticket=++searchTicket,find=earthScout(alpine.hydro()),source=s
  const avoid=source.body?recentSearches:[...recentSearches,source]
  const active=()=>ticket===searchTicket&&panel==='reserves'&&s===source&&!s.trip&&!s.homing
- const style=kind==='river'?riverStyles[riverTurn]:null
+ const style=kind==='river'?riverStyle():null
  const label=style?'Riverbank · '+style:button.textContent.trim()
  info.textContent='Searching Earth · '+label+'…'
  for(let j=0;j<24000&&active();){
@@ -263,7 +292,7 @@ async function exploreEarth(button){
    if(q){
     info.textContent=label+' · Destination found'
     earthChart.flyScout(q,()=>{
-     if(style)riverTurn=(riverTurn+1)%riverStyles.length
+     if(style)riverTurn=(riverTurn+1)%currentRiverStyles().length
      recentSearches.unshift({lat:q.lat,lon:q.lon})
      recentSearches.length=Math.min(4,recentSearches.length)
      arriveEarth(q,q.hall?'Great hall · Follow the cave north about '+q.hall+' m · T for torch':label+' · '+earthChart.coordinates(q,3))

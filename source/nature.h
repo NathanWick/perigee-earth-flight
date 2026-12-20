@@ -9,10 +9,7 @@ bool ready=false;
 float now;
 constexpr float east[]={0,-3600,3600,0,0,-3600,3600,3600,-3600,7200};
 constexpr float north[]={0,0,0,-3600,3600,-3600,3600,-3600,3600,0};
-float sizeOf(int t){
- constexpr float k[]={1,1.19f,1.55f,.8f,1,1.34f,.54f,1.42f,.97f,.87f,1,.115f,1,1.7f,1.58f,1.36f,1.24f,1.03f,1.45f,1.61f,1.13f,.4f,.68f,.119f,1,1.22f,1.36f};
- return t<27?k[t]:zoo::animals[t-27].size;
-}
+float sizeOf(int t){return all[t].scale;}
 bool swims(int t){return t==12||t==24||(t>=27&&t<=58)||t==77;}
 bool flies(int t){return t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&t<=131);}
 bool riverbank(int t){return t==17||t==18||t==65||t==73||t==76||t==85||t==86||t==124||t==125||t==133||t==134;}
@@ -118,15 +115,12 @@ API(territory) int territory(int t){
  return 1;
 }
 void salmon(float x,float y,float a,float phase,U id){
- float pulse=mx(0,sin1(phase*1.8f));
  V p={x,y,freeSurface(x,y)+diveLevel(x,y,1,phase)};
  if(!visible(p,.91f))return;
  bonds::Capture fish(id,24,x,y,1,a);if(fish.skip)return;
- if(sq(x-X)+sq(y-Y)<2025)seen|=1<<24;
- space(p,a,1,20);
- oval(p,{.41f,.078f,.112f},rgb(0xf77554),6);
- rod(p,pos(.42f,0,0),.105f,.035f,rgb(0x627872),5);
- face(pos(-.32f,0,0),pos(-.59f,0,.17f),pos(-.59f,0,-.17f),pack(rgb(0x844133)));
+ float d=root(sq(x-X)+sq(y-Y));if(d<45)seen|=1<<24;
+ LocalRig tile;space(p,a,1,d);
+ anatomy::swim(24,1,phase,d,rgb(0xe55243),rgb(0x7f963f));
 }
 // Local sunlight controls the length of each
 // excursion. Each family keeps a shared pace and individual feeding pauses.
@@ -259,44 +253,54 @@ void colony(int t,Site p,bool primary){
   x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft+agent.airZ;
   int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
   if(params[127]){
-   if(float *o=bonds::other(key)){
+   if(double *o=bonds::other(key)){
     x=o[2];y=o[3];facing=o[4];phase=o[5];flight=o[6];motion=o[7];sharedRest=o[8];
     // Continue from the last authoritative location if that pilot departs.
-    agent.x=x;agent.y=y;agent.yaw=facing;agent.phase=phase;
+    agent.x=o[2];agent.y=o[3];agent.yaw=facing;agent.phase=phase;
    }
-   bonds::publish(key,x,y,facing,phase,flight,motion,sharedRest);
+   bonds::publish(key,agent.x,agent.y,facing,phase,flight,motion,sharedRest);
   }
-  float d=root(sq(x-X)+sq(y-Y));
+  const V offset={float(agent.x-x),float(agent.y-y),0};
+  float d=root(sq((x-X)+offset.x)+sq((y-Y)+offset.y));
+  const bool farLand=!air&&!water&&(ab(x)>=524288||ab(y)>=524288);
+  const float floorZ=elevation(x,y);
+  float lift=farLand?walkHeight(agent.x,agent.y)-floorZ:0;
   if(water){
    if(waterDepth(x,y)<.42f+.75f*size)continue;
-   flight=diveLevel(x,y,size,phase)-size*.69f+(freeSurface(x,y)-elevation(x,y));
+   flight=diveLevel(x,y,size,phase)-size*.69f+(freeSurface(x,y)-floorZ);
   }
   if(tracked&&!live){
-   params[148]=x;params[149]=y;params[156]=elevation(x,y)+flight+(water?.69f:.85f)*size;
+   params[148]=x;params[149]=y;params[156]=floorZ+lift+flight+(water?.69f:.85f)*size;
    params[157]=action;
   }
   live++;
   if(d<(bonds::extended?152:105)&&bonds::nWild<2048){
    auto dim=bonds::sizes[bonds::nWild];dim[0]=size;dim[1]=facing;
-   bonds::wild[bonds::nWild++]={key,t,x,y,elevation(x,y)+flight+size*.69f};}
-  if(d>(bonds::extended?150:91)||!visible({x,y,elevation(x,y)+flight+.6f*size},size*2.35f+1))continue;
+   bonds::wild[bonds::nWild]={key,t,x,y,floorZ+lift+flight+size*.69f};
+   bonds::trailXY(bonds::nWild++,agent.x,agent.y);
+  }
+  if(d>(bonds::extended?150:91)||!visible({x,y,floorZ+flight+.6f*size},size*2.35f+1))continue;
+  encounter::feedingPrey=action==minds::Feed;
   resting=sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
-  crowdLOD=d>33*rangeScale||count>540000?2:d>17*rangeScale?1:0;
+  crowdLOD=d>33*detailScale||count>540000?2:d>17*detailScale?1:0;
   // Do not scale an unbounded phase by a fluctuating rest weight.
   size*=bonds::extended?sm(150,124,d):sm(91,63,d);
   int skinStart=count;
   // Ground animals are rigged at their actual footing. Translate their
   // whole skin by the tracked lift, including the selectable triangles.
-  if(!air&&!water)modelTail.z+=flight;
+  V priorTail=modelTail;
+  modelTail=modelTail+offset;
+  if(!air&&!water)modelTail.z+=flight+lift;
   if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
   else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
   else if(t==12)dolphin(x,y,facing,phase,id);
   else if(t==24)salmon(x,y,facing,phase,id);
-  else if(air)migration::wings(x,y,elevation(x,y)+flight,facing,size,(1-agent.rest)*sin1(phase*(k<.35f?17:6)),t,id);
+  else if(air)migration::wings(x,y,floorZ+flight,facing,size,(1-agent.rest)*sin1(phase*(k<.35f?17:6)),t,id);
   else migration::creature(t,x,y,facing,size,phase,motion,id);
-  if(!air&&!water)modelTail.z-=flight;
-  if(count>skinStart)coat(skinStart,t,x,y,elevation(x,y)+flight,facing,size);
+  modelTail=priorTail;
+  if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size);
+  encounter::feedingPrey=false;
   resting=feeding=headTurn=0;strideWeight=1;loft=-1;crowdLOD=0;
  }
  if(tracked)params[158]=live;
@@ -341,7 +345,57 @@ int localSpecies(int i,int j,float cx,float cy,float limit,Site &site){
   }
   return -1;
 }
+// On unusually large journals request only keys the active cells can
+// generate. Include both global sites, all named reserves, and the ranger
+// search (9 cells in each direction) plus one cell for camera pullback.
+constexpr int pageRadius=10,pageWidth=2*pageRadius+1;
+constexpr int maxCandidates=(N+2+pageWidth*pageWidth)*48;
+static_assert(maxCandidates<=bonds::eraseCapacity/2);
+U candidates[maxCandidates];
+API(wildKeys) U* wildKeys(){return candidates;}
+API(wildPage) int wildPage(int a,int b){
+ init();
+ int count=0;
+ auto add=[&](int t,U site){
+  for(int i=0;i<all[t].hi;i++)
+   candidates[count++]=bonds::key(hash(site+4117*i),t);
+ };
+ add(1,45121);add(26,9173);
+ for(int t=0;t<N;t++)add(t,places[t].id);
+ for(int i=a-pageRadius;i<=a+pageRadius;i++)for(int j=b-pageRadius;j<=b+pageRadius;j++){
+  Site p;
+  int t=localSpecies(i,j,a*41.f,b*41.f,1e9f,p);
+  if(t>=0)add(t,p.id);
+ }
+ return count;
+}
 #include "fieldwork.h"
+// Keep the last active territory list separate from the AI cache.
+// A cache collision must never make a resident disappear under load.
+namespace admission {
+ struct SiteKey{U id;int type;};
+ SiteKey known[121],next[121];
+ int previous,used,level,waiting,added,peak;
+ bool recovering;
+ API(spawnPressure) void pressure(int value){
+  level=value;
+  if(level){recovering=true;if(peak<level)peak=level;}
+ }
+ API(pendingHerds) int pending(){return waiting;}
+ bool admit(int type,const Site& site){
+  if(!bonds::extended&&!params[127]&&(level||recovering)&&
+     sq(X-site.x)+sq(Y-site.y)>sq((peak==2?58:78)+all[type].radius)){
+   bool resident=false;
+   for(int i=0;i<previous;i++)if(known[i].id==site.id&&known[i].type==type){resident=true;break;}
+   if(!resident){
+    if(level||added){++waiting;return false;}
+    ++added;
+   }
+  }
+  next[used++]={site.id,type};
+  return true;
+ }
+}
 void draw(){
  init();now=params[127]?params[127]:T;migration::clock=now;
  params[158]=0;minds::begin();
@@ -357,11 +411,19 @@ void draw(){
  // Stable satellite territories throughout the contiguous reserve regions.
  int a=fl(X/41),c=fl(Y/41);
  int reach=bonds::extended?5:3;
+ admission::used=admission::waiting=admission::added=0;
  for(int i=a-reach;i<=a+reach;i++)for(int j=c-reach;j<=c+reach;j++){
   Site site;
   int t=localSpecies(i,j,X,Y,bonds::extended?184*184:123*123,site);
-  if(t>=0)colony(t,site,false);
+  if(t>=0&&admission::admit(t,site))colony(t,site,false);
  }
+ admission::previous=admission::used;
+ memcpy(admission::known,admission::next,admission::used*sizeof(admission::SiteKey));
+ if(!admission::waiting&&!admission::level){
+  admission::recovering=false;
+  admission::peak=0;
+ }
+ minds::social::remains();
  minds::summary();
 }
 }

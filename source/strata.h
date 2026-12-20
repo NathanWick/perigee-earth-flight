@@ -6,7 +6,9 @@ namespace strata {
 constexpr float sky=1e7f;
 struct Span {float lo,hi,grade;};
 constexpr int maxCuts=12;
-struct Drill {int x,y,n;Span gaps[maxCuts];};
+// Fill strokes are replayed from the same journal as excavation. Deposits
+// raise the floor of just one natural void, never the land over its roof.
+struct Drill {int x,y,n;Span gaps[maxCuts];int deposits;Span soil[4];};
 Drill digs[32768];
 int bins[65536],active;
 int slot(int i,int j){
@@ -22,8 +24,9 @@ Drill* find(int i,int j){
  if(!active)return nullptr;
  int t=bins[slot(i,j)];return t?&digs[t-1]:nullptr;
 }
-API(shaftAt) int cut(float x,float y){
- auto a=find(fl(x),fl(y));return a&&a->n;
+// Floor the chart position before narrowing, just as rockStep does.
+API(shaftAt) int cut(double x,double y){
+ auto a=find(int(__builtin_floor(x)),int(__builtin_floor(y)));return a&&(a->n||a->deposits);
 }
 void clear(){if(active)memset(bins,0,sizeof bins);active=0;}
 // Adjacent cuts touch, so digging a kilometre straight down still
@@ -40,16 +43,23 @@ void insert(Span *p,int &n,Span a){
  else{for(int j=k;j<n;j++)p[i+1+j-k]=p[j];n-=k-i-1;}
  p[i]=a;
 }
+bool raiseFloor(int,int,float);
+bool canCut(int i,int j){
+ // Match the hand shovel's shoreline allowance. Stopping half a metre
+ // inland left a solid, invisible sill in an otherwise open outlet.
+ return !modified(i,j)&&land(i+.5f,j+.5f)>=.93f&&shoreDistance(i+.5f,j+.5f)>=-1.5f;
+}
 int excavate(int x,int y,int cm,int op){
  if(cm< -637100000||cm>900000||active>32764)return 0;
  float z=cm*.01f;
  int result=0;
  for(int j=y-1;j<=y;j++)for(int i=x-1;i<=x;i++){
-  if(modified(i,j)||land(i+.5f,j+.5f)<.93f||shoreDistance(i+.5f,j+.5f)<.5f)continue;
+  if(!canCut(i,j))continue;
   int k=slot(i,j);
+  if(op==35&&raiseFloor(i,j,z)){result++;continue;}
   if(!bins[k]){
    if(op==35)continue;
-   auto &d=digs[active];d.x=i;d.y=j;d.n=0;bins[k]=++active;
+   auto &d=digs[active];d.x=i;d.y=j;d.n=d.deposits=0;bins[k]=++active;
   }
   auto &d=digs[bins[k]-1];
   if(op==35){
@@ -62,6 +72,13 @@ int excavate(int x,int y,int cm,int op){
    }
   }else{
    float high=z+(op==34?2.65f:.88f);
+   for(int t=0;t<d.deposits;t++){
+    auto &a=d.soil[t];
+    if(z>=a.hi||high<a.lo)continue;
+    a.hi=z;result++;
+    if(a.hi<=a.lo+.001f)d.soil[t]=d.soil[--d.deposits];
+    break;
+   }
    bool contained=false,joins=false;
    for(int t=0;t<d.n;t++){
     auto r=d.gaps[t];
@@ -106,14 +123,14 @@ int chamber(int x,int y,int cm){
  if(active+extra>32768)return 0;
  for(int n=0;n<count;n++){
   auto &a=plan[n];int &index=bins[slot(a.i,a.j)];
-  if(!index){index=++active;auto &d=digs[index-1];d.x=a.i;d.y=a.j;d.n=0;}
+  if(!index){index=++active;auto &d=digs[index-1];d.x=a.i;d.y=a.j;d.n=d.deposits=0;}
   auto &d=digs[index-1];insert(d.gaps,d.n,a.span);
  }
  return count;
 }
 struct Column {
- float skin,line,water,stream,light;
- bool breach,lava;
+ float skin,line,water,stream,light,originalBed;
+ bool breach,lava,still;
  int n;
  Span air[maxCuts+7];
  void add(Span a){insert(air,n,a);}
@@ -166,6 +183,11 @@ Column section(int i,int j,int slice){
     float width=sm(-.5f,3.5f,g.edge);
     roof=mx(roof,mix(bed+3.1f,ceiling,width));
     c.line=g.water;c.water=g.shore;c.light=g.light;c.stream=g.stream;
+    // The downhill reach can supply water, the level part of the
+    // chamber stores it. Even a lake with an inlet has a finite bed.
+    c.still=row.still||(row.wet&&row.flow==0);c.originalBed=bed;
+    if(c.still)c.stream=0;
+    if(c.still)c.water=mn(c.water,(c.line-bed)*2.27f);
    }
    if(roof>bed+2.1f)c.add({bed,roof,grade});
   }
@@ -181,10 +203,36 @@ Column section(int i,int j,int slice){
   if(pocket(i,j,t,rock,a)&&(!hollows::zone(s)||a.hi<hollows::floor(s.y,s,1)-5))c.add(a);
  }
  auto d=find(i,j);
- if(d)for(int k=0;k<d->n;k++)c.add(d->gaps[k]);
+ if(d){
+  for(int k=0;k<d->deposits;k++)for(int t=0;t<c.n;t++){
+   auto &a=c.air[t];auto &v=d->soil[k];
+   if(ab(a.lo-v.lo)<.015f){a.lo=mn(a.hi-.025f,v.hi);a.grade=0;}
+  }
+  for(int k=0;k<d->n;k++)c.add(d->gaps[k]);
+ }
  c.add({c.skin,sky,0});
  c.breach=c.top().lo<c.skin-.001f;
  return c;
+}
+bool raiseFloor(int i,int j,float z){
+ auto c=section(i,j,band(z));
+ for(int t=0;t<c.n;t++){
+  Span a=c.air[t];
+  if(a.hi>=sky||z<=a.lo+.001f||z>a.lo+1.6f||z>=a.hi-.15f)continue;
+  int k=slot(i,j);
+  if(!bins[k]){
+   auto &d=digs[active];d.x=i;d.y=j;d.n=d.deposits=0;bins[k]=++active;
+  }
+  auto &d=digs[bins[k]-1];
+  // Restore excavated rock first, using the original backfill semantics.
+  for(int b=0;b<d.n;b++)if(d.gaps[b].lo<=a.lo+.001f&&d.gaps[b].hi>a.lo)return false;
+  for(int b=0;b<d.deposits;b++)if(ab(d.soil[b].hi-a.lo)<.015f){
+   d.soil[b].hi=z;return true;
+  }
+  if(d.deposits==4)return false;
+  d.soil[d.deposits++]={a.lo,z,0};return true;
+ }
+ return false;
 }
 float skin(float x,float y){return baseTerrain(x,y)+sculpt::offset(x,y);}
 API(buriedDepth) float buriedDepth(float x,float y,float z){return mx(0,baseTerrain(x,y)-z);}

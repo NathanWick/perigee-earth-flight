@@ -70,13 +70,36 @@ const alpine=(()=>{
  function underground(q,x,y){
   return Number.isFinite(q.feet)&&(m?.ceiling?.(x,y,q.feet)<9999||m?.ceiling?.(x,y,q.feet+.92)<9999)
  }
- function water(q){
+ function swimSite(q,x,y){
+  if(!m?.swimBounds?.(x,y,q.feet??1e7))return null
+  const floor=m.swimFloor(),roof=m.rockTop(),line=Math.max(floor,m.swimLine())
+  return {floor,roof,line,depth:Math.max(0,line-floor)}
+ }
+ function swimSpace(q,recover=false){
+  const [x,y]=local(q),site=swimSite(q,x,y)
+  if(!site||!recover||!q.swim||!Number.isFinite(q.feet))return site
+  if(site.floor<=q.feet+.53&&site.roof>=q.feet+1.96)return site
+  // Old saves can be centred inside an open cell with a shoulder
+  // inside its neighbour. Move only within the same metre of water.
+  const inset=a=>Math.max(Math.floor(a)+.48,Math.min(Math.floor(a)+.52,a))
+  const a=inset(x),b=inset(y)
+  for(const [i,j] of [[a,y],[x,b],[a,b]]){
+   const safe=swimSite(q,i,j)
+   if(!safe||safe.depth<.025||safe.floor>q.feet+.53||safe.roof<q.feet+1.96)continue
+   chartMove(q,i-x,j-y)
+   return safe
+  }
+  return site
+ }
+ function water(q,site=swimSpace(q)){
   if(!m)return 0
+  if(site)return site.depth
   const [x,y]=local(q),z=caveLine(q,x,y)
   if(z> -1e6)return Math.max(0,z-m.footing(x,y,z+.025))
   return underground(q,x,y)?0:m.waterDepth(x,y)
  }
- function line(q){
+ function line(q,site=swimSpace(q)){
+  if(site)return site.line
   const [x,y]=local(q),z=caveLine(q,x,y)
   if(z> -1e6)return Math.max(z,m.footing(x,y,z+.025))
   return underground(q,x,y)?m.footing(x,y,q.feet+.98):m.terrainLevel(x,y)
@@ -320,9 +343,43 @@ const alpine=(()=>{
   }
   return Math.max(ray,low)
  }
+ // Five vec4s shared with source/lighting.h, in local east/north/up
+ // metres. Never bake the orbiting camera direction into the spotlight.
+ let emitters
+ function sceneLights(p,offworld=false){
+  if(!m.lightData){emitters??=new Float32Array(20);return}
+  emitters??=new Float32Array(m.memory.buffer,m.lightData(),20)
+  emitters.fill(0)
+  const settings=globalThis.shipLights
+  const power=2*sat((settings?.beam||0)/2)
+  const pool=settings?.landing===false?0:1.84*smooth(.11,-.18,p.sun[2])*smooth(37,8,p.clearance||0)
+  if(!power&&!pool||p.mirror||p.zooCam||p.tune)return
+  let pose=p.lampPose
+  if(!pose){
+   if(!p.ship||config[16]!==1)return
+   // The camera can be outside the cockpit and on a different storey.
+   if(!offworld&&underground(p,...local(p)))return
+   const dx=config[17],dy=config[18],yaw=config[19]
+   if(dx*dx+dy*dy>(power?8000**2:98**2))return
+   const z=offworld?config[119]+3.25:m.parkedHeight(config[112],config[113],yaw)
+   pose={center:[dx,dy,z-config[21]-config[2]],forward:[Math.sin(yaw),Math.cos(yaw),0],up:[0,0,1]}
+  }
+  const {center,forward,up}=pose
+  const angle=Math.max(3,Math.min(40,settings?.angle??12))*RAD
+  const tilt=Math.max(-45,Math.min(90,settings?.tilt??8))*RAD
+  const dir=add(mul(forward,Math.cos(tilt)),up,-Math.sin(tilt))
+  // A narrower optic concentrates the same luminous flux. The response
+  // is compressed for display and softened by rain along the beam.
+  const intensity=1.46*power*Math.sqrt(.21/Math.tan(angle))/(1+1.3*(p.weather?.[1]||0))
+  emitters.set(center);emitters[3]=pool
+  emitters.set(dir,4);emitters[7]=intensity
+  emitters.set(forward,8);emitters[11]=Math.tan(angle)**2
+  // Slots 12–15 are filled at the actual held flame by handGeometry.
+  emitters.set(up,16)
+ }
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
-  const gl=canvas.getContext('webgl2',{alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
+  const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
    preserveDrawingBuffer:mobile,powerPreference:mobile?'default':'high-performance'})
   if(!gl)return null
   // Avoid seconds-long frames on software WebGL. Explicit GPU mode
@@ -343,6 +400,9 @@ const alpine=(()=>{
    layout(location=0) in vec3 pos;
    layout(location=1) in vec4 color;
    layout(location=2) in vec3 normal;
+   layout(location=3) in float nozzle;
+   uniform vec3 shipCenter;
+   uniform float eastRatio;
    uniform vec2 focal;
    uniform mat3 axes,prior;
    uniform vec3 translation;
@@ -354,6 +414,8 @@ const alpine=(()=>{
    out float receiveSun;
    out vec3 pelage;
    uniform vec4 titan[12];
+   uniform vec2 rimStep;
+   uniform int terrain;
    void main(){
     paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);
     if(pass==0&&color.a>.309&&color.a<.815){
@@ -374,28 +436,52 @@ const alpine=(()=>{
     }
     point=pos;
     if(pass==1||pass==3){
-     vec3 delta=prior*pos+translation;
+     vec3 delta=prior*pos;delta.x*=eastRatio;delta+=translation;
      if(pass==3&&color.a<1.){
       delta.x+=.31875*color.a*sin(breeze+dot(vec2(.37,.64),delta.xy));
       receiveSun=1.;
      }
      point=transpose(axes)*delta;
     }
-    if(pass==2){
-     vec2 r=craft[0].yz;
-     mat2 heading=mat2(r,vec2(-r.y,r.x));
-     vec3 delta=craft[1].xyz+vec3(heading*pos.xy,pos.z)*craft[0].x;
+    if(pass==2||pass==4){
+     vec3 delta,n,lightDir,col;
+     if(pass==4){
+      // Same tagged vertices, axle and articulated normals as spaceship().
+      vec3 q=pos*.00025;
+      n=normal;
+      if(nozzle>.5){
+       mat2 swivel=mat2(craft[0].w,craft[1].w,-craft[1].w,craft[0].w);
+       vec2 pivot=vec2(-4.,.11);
+       q.yz=pivot+swivel*(q.yz-pivot);
+       n.yz=swivel*n.yz;
+      }
+      mat3 basis=mat3(craft[0].xyz,craft[1].xyz,craft[2].xyz);
+      delta=axes*shipCenter+basis*q;
+      n=basis*n;
+      lightDir=craft[3].xyz;
+      col=color.rgb*255.;
+      if(color.b>color.r&&color.a>0.)col=mix(vec3(14,64,86),vec3(114,238,255),nozzle>.5?craft[2].w:1.);
+     }else{
+      vec2 r=craft[0].yz;
+      mat2 heading=mat2(r,vec2(-r.y,r.x));
+      delta=craft[1].xyz+vec3(heading*pos.xy,pos.z)*craft[0].x;
+      n=vec3(heading*normal.xy,normal.z);
+      lightDir=craft[2].xyz;
+      col=color.b>color.r&&color.a>0.?vec3(14,64,86):color.rgb*255.;
+     }
      point=transpose(axes)*delta;
-     vec3 n=vec3(heading*normal.xy,normal.z);
-     float k=clamp(dot(n,craft[2].xyz)*.65+.34+n.z*.27,0.,1.);
-     vec3 col=color.b>color.r&&color.a>0.?vec3(14,64,86):color.rgb*255.;
+     float k=clamp(dot(n,lightDir)*.65+.34+n.z*.27,0.,1.);
      col=col*(vec3(.5,.60,.73)+k*vec3(.71,.57,.38))+vec3(4,5,8);
      float rim=1.-abs(dot(n,normalize(delta)));
      col+=vec3(31,50,74)*rim*rim;
-     paint=clamp(mix(col,craft[3].xyz,craft[0].w)/255.,0.,1.);
+     paint=clamp((pass==4?col:mix(col,craft[3].xyz,craft[0].w))/255.,0.,1.);
      receiveSun=1.;
     }
     gl_Position=vec4(point.xy*focal,.1-point.z,point.z);
+    if(rimStep.x>0.){
+     float angle=float(gl_InstanceID)*.7853981634;
+     gl_Position.xy+=vec2(cos(angle),sin(angle))*rimStep*point.z;
+    }
    }`)
   attach(gl.FRAGMENT_SHADER,`
    precision highp int;
@@ -410,18 +496,51 @@ const alpine=(()=>{
    uniform vec2 shadowOrigin,cutOrigin,fieldPhase;
    uniform float wet,chartEast;
    uniform vec2 handoff;
+   uniform vec4 surfaceHorizon;
    uniform vec2 immersion;
    uniform vec4 caveLight;
    uniform float airLayer;
    uniform vec3 solarRay;
    uniform vec2 sunSlope;
    uniform vec3 ambient;
-   uniform vec3 held;
+   uniform vec4 emitters[5];
+   float fireFalloff(float r){
+    float fall=max(0.,1.-r/196.);
+    return fall*fall/(1.+r/48.)+.55*fall/(1.+.65*r);
+   }
+   float shipLight(vec3 ray){
+    vec3 q=ray-emitters[0].xyz;
+    float glow=0.;
+    if(emitters[0].w>0.){
+     vec3 axis=emitters[4].xyz,forward=emitters[2].xyz;
+     float down=-dot(q,axis)-.254;
+     if(down>.12&&down<22.){
+      vec2 start=vec2(abs(dot(q,cross(forward,axis))),dot(q,forward))-vec2(3.02,.71);
+      vec2 span=vec2(3.68,-3.35);
+      vec2 d=start-span*clamp(dot(start,span)/dot(span,span),0.,1.);
+      float radius=.32+down*.84,rim=max(0.,1.-dot(d,d)/(radius*radius));
+      glow=emitters[0].w*rim*rim*smoothstep(.12,.75,down)*(1.-smoothstep(13.,22.,down))/(1.+.063*down*down);
+     }
+    }
+    if(emitters[1].w>0.){
+     vec3 path=q-emitters[2].xyz*3.5;
+     float along=dot(path,emitters[1].xyz);
+     if(along>0.){
+      float d2=dot(path,path);
+      float edge=max(0.,d2-along*along)/(3.+emitters[2].w*along*along);
+      float lobe=1.-smoothstep(.19,1.25,edge)+.19*(1.-smoothstep(0.,4.,edge));
+      float haze=max(0.,1.-d2/64000000.);
+      glow+=emitters[1].w*lobe*smoothstep(0.,1.5,along)*haze*haze/(1.+d2*.00000032);
+     }
+    }
+    return glow;
+   }
    uniform vec4 hearth[4];
    uniform int fireCount;
    uniform highp sampler2D grass,rock,shadow,cuts,channels,forms;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
    out vec4 outColor;
+   uniform vec4 rimInk;
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
      vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
@@ -435,6 +554,7 @@ const alpine=(()=>{
              +vec3(.12,-.09,-.18)*(tuft.r-tuft.b-.2));
    }
    void main(){
+    if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
     bool spring=terrain!=1&&receiveSun>.821&&receiveSun<.843;
     if(terrain!=0||spring){
@@ -543,6 +663,9 @@ const alpine=(()=>{
       // same fine detail as floors without stretching a ground texture.
       if(spring){
        float flow=clamp((receiveSun*255.-210.)*.25,0.,1.);
+       vec3 face=cross(dFdx(delta),dFdy(delta));
+       face/=max(.0000001,length(face));
+       float wall=1.-smoothstep(.07,.64,abs(face.z));
        vec2 uv=fieldPhase+delta.xy;
        float t=immersion.y;
        vec2 current=vec2(0.,1.);
@@ -552,17 +675,29 @@ const alpine=(()=>{
         flow=step(1.,float(dir));
        }
        uv-=current*t*(.067+.52*flow);
+       // Project the ripples down the exposed sides of a cascade too.
+       uv=mix(uv,vec2(dot(fieldPhase+delta.xy,abs(face.yx)),world.z+t*1.76),wall);
        vec2 bend=texture(grass,uv/27.+vec2(t*.012,0.)).rg-.48;
        vec2 rip=texture(grass,uv*vec2(.078,.21)+.43*bend).rg-.48;
        float wave=texture(grass,uv*vec2(.18,.49)+rip*.41+vec2(-t*.037,t*.046)).g;
        vec3 ray=normalize(delta);
-       vec3 n=normalize(vec3(.18*rip+.075*bend,1.));
+       vec3 n=normalize(mix(vec3(.18*rip+.075*bend,1.),face+vec3(.08*rip,.05*bend.x),wall));
        vec3 reflection=reflect(ray,n);
        float fresnel=pow(1.-abs(dot(ray,n)),3.);
        float sparkle=pow(max(0.,dot(reflection,normalize(vec3(-.37,.76,.4)))),49.);
        float caustic=smoothstep(.61,.91,wave+.54*rip.r+.27*bend.r);
        col=col*(.77+.51*wave+.18*rip.x)+vec3(.46,.68,.69)*caustic*(.21+.64*fresnel+.15*flow);
        col+=vec3(.29,.47,.53)*(fresnel*(.27+.59*wave)+sparkle*.52);
+       col+=vec3(.07,.26,.32)*(wall*(.36+wave)+.18*flow);
+       if(wall>.01){
+        // Long, descending filaments break up the face of an exposed
+        // cascade. Keep the standing surface and its reflections intact.
+        vec2 fall=vec2(uv.x*1.25+.09*bend.x,world.z*.135+t*.51);
+        float jets=texture(grass,fall).g;
+        float spray=texture(grass,fall*vec2(2.,1.6)+vec2(.018*rip.x,t*.12)).g;
+        float white=smoothstep(.42,.79,.64*jets+.36*spray);
+        col=mix(col*vec3(.69,.81,.88),vec3(.82,.96,.98),.72*white*wall);
+       }
        if(immersion.x>0.)col+=vec3(.06,.15,.15)*max(0.,ray.z);
        openSky=0.;
       }
@@ -575,13 +710,26 @@ const alpine=(()=>{
        vec3 ridges=texture(grass,a*.125).rgb-vec3(.44,.48,.20);
        vec3 grit=texture(grass,b+.024*ridges.rg).rgb-vec3(.44,.48,.20);
        vec3 grain=texture(grass,vec2(.3125*p.x+.52*p.z,.390625*p.y-.26*p.z)).rgb-vec3(.44,.48,.20);
-       float fold=6.7*p.z+.0122718463*(29.*p.x+19.*p.y)+5.*ridges.g+1.1*grit.r;
-       float vein=smoothstep(.75,1.,cos(fold));
-       float layer=.12*sin(fold*.5)-.20*vein;
+       // Carry the hillside grain around the lip. Deep in the gallery
+       // use irregular mineral veins without repeated horizontal bands.
+       float layer=.24*ridges.g-.09*smoothstep(.1,.32,grit.r-grain.g);
        float detail=.49*grit.g+.35*grain.r+.24*grain.b;
-       float w=(1.-edge)*(1.-smoothstep(17.,54.,dist));
+       float w=(1.-edge)*(1.-smoothstep(28.,59.,dist));
        col*=clamp(1.+w*(layer+.50*ridges.r+detail),.52,1.48);
-       if(edge>0.)col*=mix(vec3(1.),soilGrain(delta.xy,dist),edge);
+       // Mineral seams follow the same folded rock across floor and wall.
+       vec3 rockNormal=cross(dFdx(delta),dFdy(delta));
+       rockNormal/=max(length(rockNormal),.000001);
+       float bed=p.z+1.48*ridges.r+.41*grit.g+.09*grain.b;
+       float calcite=smoothstep(.83,.995,sin(bed*4.8+.8*ridges.b))*smoothstep(-.12,.2,ridges.g);
+       float damp=w*(1.-openSky)*smoothstep(-.12,.16,grit.r+grain.r*.22);
+       col*=1.+w*(.12*sin(bed*2.21)+.31*calcite);
+       float sheen=1.-min(1.,abs(dot(rockNormal,normalize(delta))));
+       col+=damp*vec3(.048,.079,.083)*sheen*sheen;
+       if(edge>0.){
+        vec3 normal=cross(dFdx(delta),dFdy(delta));
+        float slope=1.-abs(normal.z)/max(length(normal),.000001);
+        col*=mix(vec3(1.),soilGrain(delta.xy+vec2(.27,-.47)*world.z*slope,dist),edge);
+       }
        col+=w*(1.-openSky)*vec3(.045,.024,.008)*max(0.,grit.r+ridges.b);
       }
       if(caveLight.w>0.&&receiveSun>.82&&receiveSun<.994){
@@ -594,9 +742,13 @@ const alpine=(()=>{
        float d=dot(span,span)/wide;
        float beam=1.-smoothstep(0.,31.,d)+.33*(1.-smoothstep(0.,108.,d));
        beam*=caveLight.w*(.58+.42*smoothstep(0.,16.,l))*smoothstep(-2.,.15,l)*smoothstep(0.,5.,dist)*smoothstep(-.22,.22,k)*(1.-smoothstep(.78,1.28,k));
-       col+=vec3(.26,.416,.49)*beam;
+       float shafts=texture(grass,span*.071+vec2(.004*s,0.)).g;
+       col+=vec3(.30,.449,.52)*beam*(.69+.68*shafts);
        if(spring)col+=vec3(.27,.47,.57)*caveLight.w*(1.-smoothstep(0.,7.,distance(caveLight.xy,delta.xy)));
       }
+      // Fade reflected light with the cave mist too. Otherwise the
+      // highlights expose the square edge of the resident water patch.
+      if(spring)col=mix(col,vec3(.053,.09,.129),smoothstep(43.,59.,length(delta.xy)));
       vec3 n=cross(dFdx(delta),dFdy(delta));
       float slope=dot(n,vec3(sunSlope,1.));
       if(abs(slope)>1.e-12)bias=-n.xy/(6.*slope);
@@ -616,23 +768,23 @@ const alpine=(()=>{
     }
     if(point.z<25000.){
      float energy=0.;
-     if(point.z<14.&&(held.x>0.||fireCount>0)){
-      vec3 rel=axes*point;
-      if(held.x>0.){
-       vec3 delta=point-vec3(-.36,0.,.5);
-       float amp=max(0.,1.-dot(delta,delta)/88.);
-       energy=held.x*amp*amp;
+     vec3 rel=axes*point;
+     if(point.z<128.&&(emitters[3].w>0.||fireCount>0)){
+      if(emitters[3].w>0.){
+       vec3 delta=rel-emitters[3].xyz;
+       energy=emitters[3].w*fireFalloff(dot(delta,delta));
       }
       for(int k=0;k<4;k++){
        if(k>=fireCount)break;
        vec3 delta=rel-hearth[k].xyz;
-       float amp=max(0.,1.-dot(delta,delta)/55.);
-       energy+=hearth[k].w*amp*amp*1.77;
+       energy+=hearth[k].w*fireFalloff(dot(delta,delta));
       }
      }
-     float light=min(energy,1.85)*(terrain==2&&receiveSun>.82&&receiveSun<.946?1.45:1.-.72*ambient.r);
+     float light=min(energy,2.6)*(terrain==2&&receiveSun>.82&&receiveSun<.946?1.45:1.-.72*ambient.r);
      if(receiveSun<.245||receiveSun>.255){
-      col=col*ambient+(col+.065)*vec3(.70,.39,.143)*light;
+      float spot=emitters[0].w+emitters[1].w>0.?shipLight(rel):0.;
+      vec3 reflected=spring?max(ambient,vec3(.29,.38,.43)):ambient;
+      col=col*reflected+(col+.065)*(vec3(.84,.50,.21)*light+vec3(.77,.92,1.)*spot);
       // Soft highlight rolloff keeps snow and pale clothing legible.
       vec3 shoulder=max(col-.76,vec3(0.));
       col=min(col,vec3(.76))+.24*shoulder/(.24+shoulder);
@@ -746,13 +898,23 @@ const alpine=(()=>{
       col=mix(col,mix(blue,lit,atten),smoothstep(0.,.4,below)*smoothstep(.19,.78,d));
      }
     }
+    // Match the fully lit atmospheric background after lighting, water
+    // and urban detail. Keep even the smallest chart inside its mesh.
+    float veil=0.;
+    if(terrain==1){
+     vec2 p=(axes*point).xy;
+     vec2 chart=p/vec2(chartEast,1.);
+     float r=max(dot(p,p)/81000000.,dot(chart,chart)*surfaceHorizon.w*surfaceHorizon.w);
+     veil=smoothstep(.12,1.,r);
+     col=mix(col,surfaceHorizon.rgb,veil);
+    }
     // During the overlap, the close mesh takes over first beneath
     // the eye, then progressively farther out. At either endpoint this
     // leaves a fully opaque canvas. Waves only render below the overlap.
     float visibility=1.;
     if(handoff.y>0.){
      float range=length(point)/max(1.,handoff.x);
-     visibility-=handoff.y*smoothstep(1.04,3.65,range);
+     visibility-=handoff.y*mix(smoothstep(1.04,3.65,range),1.,veil);
     }
     outColor=vec4(col,opacity)*visibility;
    }`)
@@ -761,11 +923,13 @@ const alpine=(()=>{
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
   const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
+  const rimStep=loc('rimStep'),rimInk=loc('rimInk')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
-  const handoff=loc('handoff')
+  const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
+  const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
   const giantLoc=loc('titan[0]'),titan=new Float32Array(48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
-  const slope=loc('sunSlope'),ambient=loc('ambient'),held=loc('held'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
+  const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
   const immediate=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
@@ -775,6 +939,7 @@ const alpine=(()=>{
   // Independent static buffers. Upload only when a layer's visibility
   // bounds, lighting or world contents changed. The dynamic stream carries
   // wildlife, companions, interactions, hands, storms and other players.
+  const shipCenter=loc('shipCenter'),eastRatio=loc('eastRatio')
   const pass=loc('pass'),prior=loc('prior'),translation=loc('translation'),craft=loc('craft[0]'),cutOrigin=loc('cutOrigin'),fieldPhase=loc('fieldPhase')
   const spans=new Int32Array(m.memory.buffer,m.batches(),12)
   // Gear is the final tagged range in the packed hull. Both paths draw
@@ -793,6 +958,7 @@ const alpine=(()=>{
    gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
    if(hull){
     gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,3,gl.BYTE,true,16,6)
+    gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,1,gl.UNSIGNED_BYTE,false,16,10)
     const count=m.weld(0,nHull,1)
     gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STATIC_DRAW,0,count*16)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
@@ -802,7 +968,10 @@ const alpine=(()=>{
    if(elements)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,elements)
    return {array,buffer,basis:new Float32Array(9),size:0}
   }
-  const layers=Array.from({length:6},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
+  // Split the outer terrain from the metre-scale work area. Each
+  // retained range keeps the pose in which its vertices were emitted.
+  const farSpans=m.terrainBands?new Int32Array(m.memory.buffer,m.terrainBands(),4):null
+  const layers=Array.from({length:farSpans?8:6},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   function upload(layer,start,size){
    layer.size=size
@@ -833,34 +1002,87 @@ const alpine=(()=>{
     }
    }else{valid=false;paint()}
   }
-  let lastX,lastY,lastZ,lastVersion
-  const priorState=new Float32Array(20)
+  let lastX,lastY,lastZ,lastVersion,lastHull
+  const priorState=new Float32Array(20),priorLights=new Float32Array(20)
   const drawOrder=[2,3,4,1,0],breeze=loc('breeze')
-  function drawGround(x,y,count,w,h){
-   const idle=config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
-   let dirty=lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
+  // Replay only the selected triangles. The depth buffer clips foreground
+  // occluders, and the stencil masks every interior edge of a complex model.
+  function silhouette(x,y,w,h,scale,split){
+   if(!m.targetRanges)return
+   const batch=split!=null
+   const ranges=new Int32Array(m.memory.buffer,m.targetRanges(+batch),28)
+   if(!ranges[0])return
+   const unit=Math.min(2,Math.max(.8,h/innerHeight))
+   gl.enable(gl.STENCIL_TEST)
+   gl.clear(gl.STENCIL_BUFFER_BIT)
+   gl.depthMask(false)
+   gl.enable(gl.BLEND)
+   gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+   gl.uniform1i(terrain,0)
+   for(let i=1;i<=ranges[0];i+=3){
+    const layer=ranges[i],start=ranges[i+1]-(batch&&!layer?split:0),n=ranges[i+2]
+    const obj=batch?(layer?layers[layer]:dynamic):null
+    if(start<0||obj&&start+n>obj.size)continue
+    gl.bindVertexArray(batch?obj.array:vao)
+    gl.uniform1i(pass,layer===5?3:layer?1:0)
+    if(layer){
+     gl.uniformMatrix3fv(prior,false,obj.basis)
+     gl.uniform1f(eastRatio,scale/obj.east)
+     gl.uniform3f(translation,(obj.x-x)*scale,obj.y-y,obj.z-config[123])
+    }
+    const draw=copies=>{
+     if(layer)gl.drawElementsInstanced(gl.TRIANGLES,n,gl.UNSIGNED_INT,start*4,copies)
+     else gl.drawArraysInstanced(gl.TRIANGLES,start,n,copies)
+    }
+    // Mark the visible silhouette once. Scenery takes a very light tint
+    // here because it lives in immutable buffers shared across frames.
+    gl.stencilFunc(gl.EQUAL,0,255)
+    gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR)
+    gl.uniform2f(rimStep,0,0)
+    gl.uniform4f(rimInk,.42,.96,.85,layer ? .065 : .001)
+    draw(1)
+    gl.uniform4f(rimInk,.62,1.,.91,.88)
+    gl.uniform2f(rimStep,2.8*unit/w,2.8*unit/h)
+    draw(8)
+    gl.uniform4f(rimInk,.01,.13,.16,.42)
+    gl.uniform2f(rimStep,4.6*unit/w,4.6*unit/h)
+    draw(8)
+   }
+   gl.uniform2f(rimStep,0,0)
+   gl.uniform4f(rimInk,0,0,0,0)
+   gl.uniform1i(pass,0)
+   gl.bindVertexArray(vao)
+   gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true)
+  }
+  function drawGround(x,y,count,w,h,air,scale){
+   const idle=!air&&config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
+   let dirty=lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
    if(idle){
     for(let i=6;i<20;i++)if(config[i]!==priorState[i])dirty=true
+    for(let i=0;i<20;i++)if(emitters[i]!==priorLights[i])dirty=true
+    priorLights.set(emitters)
     if(Math.abs(config[4]-priorState[4])>.015)dirty=true
-    priorState.set(config.subarray(0,20));lastX=x;lastY=y;lastZ=config[123];lastVersion=lastShadow
+    priorState.set(config.subarray(0,20));lastHull=parked[0];lastX=x;lastY=y;lastZ=config[123];lastVersion=lastShadow
    }
    for(let i=0;i<layers.length;i++){
-    const obj=layers[i],start=spans[i*2]
+    const range=i<6?spans:farSpans,offset=(i<6?i:i-6)*2
+    const obj=layers[i],start=range[offset]
     if(start<0)continue
     if(i!==5)dirty=true
-    obj.x=x;obj.y=y;obj.z=config[123];obj.basis.set(config.subarray(7,16))
-    upload(obj,start,spans[i*2+1])
+    obj.x=x;obj.y=y;obj.east=scale;obj.z=config[123];obj.basis.set(config.subarray(7,16))
+    upload(obj,start,range[offset+1])
    }
    const split=m.stillEnd()
    upload(dynamic,split,count-split)
-   function drawLayer(i){
-    const obj=layers[i]
+   function drawLayer(index){
+    const obj=layers[index],i=index<6?index:1
     if(!obj.size)return
     gl.uniform1i(pass,i===5?3:1)
     gl.bindVertexArray(obj.array)
     gl.uniform1i(terrain,i===1||i===2?i:0)
     gl.uniformMatrix3fv(prior,false,obj.basis)
-    gl.uniform3f(translation,i?obj.x-x:0,i?obj.y-y:0,i?obj.z-config[123]:0)
+    gl.uniform1f(eastRatio,i?scale/obj.east:1)
+    gl.uniform3f(translation,i?(obj.x-x)*scale:0,i?obj.y-y:0,i?obj.z-config[123]:0)
     if(typeof costScope!=='undefined'&&costScope.on)costScope.staticDraw(gl,i,obj.size)
     else gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
    }
@@ -868,10 +1090,14 @@ const alpine=(()=>{
     gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
-    for(const i of drawOrder)drawLayer(i)
+    for(const i of drawOrder){
+     drawLayer(i)
+     if(i===1&&farSpans){drawLayer(6);drawLayer(7)}
+    }
     gl.uniform1i(terrain,0)
-    if(parked[0]>0){
-     gl.uniform1i(pass,2);gl.uniform4fv(craft,parked)
+    if(parked[15]||parked[0]>0){
+     if(parked[15])gl.uniform3fv(shipCenter,config.subarray(100,103))
+     gl.uniform1i(pass,parked[15]?4:2);gl.uniform4fv(craft,parked)
      gl.bindVertexArray(vehicle.array);gl.drawElements(gl.TRIANGLES,shellCount,gl.UNSIGNED_INT,0)
     }
    })
@@ -880,10 +1106,11 @@ const alpine=(()=>{
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
     if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
-    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0)
+    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0,dynamic.size)
     else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
     if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
    }
+   silhouette(x,y,w,h,scale,split)
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   }
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic')
@@ -940,7 +1167,7 @@ const alpine=(()=>{
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER,at,gl.RENDERBUFFER,obj)
     return obj
    }
-   stored={fb,w,h,color:layer(gl.RGBA8,gl.COLOR_ATTACHMENT0),depth:layer(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT)}
+   stored={fb,w,h,color:layer(gl.RGBA8,gl.COLOR_ATTACHMENT0),depth:layer(gl.DEPTH24_STENCIL8,gl.DEPTH_STENCIL_ATTACHMENT)}
    cache=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
@@ -948,13 +1175,16 @@ const alpine=(()=>{
    if(gl.isContextLost())return false
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
-   const ground=p.walk&&p.h<210&&config[16]!==2
+   // At touchdown the dust mask still needs the CPU hull silhouette.
+   const air=!p.walk&&!p.body&&!p.tune&&!p.mirror&&config[22]>=39
+   const ground=air||(p.walk&&p.h<210&&config[16]!==2)
+   const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
    // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
-   const meter=ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
+   const meter=!air&&ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
    const mark=meter?performance.now():0
-   if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,ground?2:1,nHull,config)
-   else m.render(w,h,ground?2:1,nHull)
+   if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
+   else m.render(w,h,hardware,nHull)
    if(meter)hydraulicCPU+=Math.max(0,performance.now()-mark-4)
    const count=m.triangles()*3,first=m.first(),end=m.last()
    gl.viewport(0,0,w,h)
@@ -988,6 +1218,8 @@ const alpine=(()=>{
      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,prints)
     }
    }
+   m.surfaceHorizon()
+   gl.uniform4fv(horizon,skyline)
    gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
    gl.uniform1f(chartScaleLoc,chartScale(p))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,+(p.aerial!==false))
@@ -997,7 +1229,7 @@ const alpine=(()=>{
    const day=config[174]+.42*config[245],dusk=config[179]
    gl.uniform2f(slope,config[209],config[210])
    gl.uniform3f(ambient,.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk)
-   gl.uniform3f(held,config[180],0,0)
+   gl.uniform4fv(lightVectors,emitters)
    gl.uniform1i(nFire,config[192])
    for(let i=0;i<config[192];i++){
     const k=i*4
@@ -1007,7 +1239,7 @@ const alpine=(()=>{
    if(config[192])gl.uniform4fv(hearth,lights)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    if(ground){
-    drawGround(x,y,count,w,h)
+    drawGround(x,y,count,w,h,air,chartScale(p))
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
    }
    gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
@@ -1030,6 +1262,7 @@ const alpine=(()=>{
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
    else gl.drawArrays(gl.TRIANGLES,split,count-split)
    if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
+   silhouette(x,y,w,h,1,null)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
@@ -1091,30 +1324,135 @@ const alpine=(()=>{
   m.visualPass(3)
   return titanRange()
  }
+ // Borrow the actual scenery contacts, including the smaller stones of a
+ // cluster. The WASM buffer is scratch space also used by timber and tools.
+ let steps
+ function steppingStones(x,y){
+  const stamp=m.contactStamp()
+  if(steps&&steps.stamp===stamp&&Math.hypot(steps.x-x,steps.y-y)<4)return steps.items
+  const items=[],v=new Float32Array(m.memory.buffer,m.contactSites(x,y,0))
+  for(let i=1;i<=8*v[0];i+=8)if(v[i]>0)
+   items.push({stump:v[i]===1,x:v[i+3],y:v[i+4],z:v[i+5],h:v[i+6],r:v[i+7]})
+  steps={x,y,stamp,items}
+  return items
+ }
+ // Render-only targets. Travel speed, collision response and aim are still
+ // governed by the walk tick. Use the interpolated eye before the chase offset.
+ function footwork(p,third,speed){
+  const [x,y]=local(p),base=height(p),eye=base+p.h
+  const [rx,ry]=p.basis[0],fx=-ry,fy=rx
+  const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
+  const across=dx*rx+dy*ry,along=dx*fx+dy*fy
+  const phase=s.stride||0,stride=smooth(.17,4,speed)
+  const stones=p.body?[]:steppingStones(x,y)
+  function floor(e,n){
+   if(p.body)return height(p,e,n)
+   const a=x+e,b=y+n
+   const z=forge.cavity(a,b)?m.rockStep(a,b,base,1.025):
+    m.modified(Math.floor(a),Math.floor(b))||m.frameAt(a,b)?m.footing(a,b,base+1.025):walkingGround(a,b)
+   return fieldcraft.timberFloor(a,b,z,base+.46)
+  }
+  // Read the grade along travel, including strafing and backing downhill.
+  // A second long beat makes successive weight transfers a little uneven.
+  const grade=speed>5?(floor(-dx,-dy)-floor(dx,dy))*.5:0
+  const run=smooth(5,12,speed)*smooth(.055,.36,grade)
+  const lean=run*(.048*Math.cos(phase)+.017*Math.sin(.57*phase))
+  const pose=[1,along*lean,-across*lean,0]
+  let support=Infinity
+  for(const k of [-1,1]){
+   const swing=k*Math.sin(phase)*stride,lift=Math.max(0,k*Math.cos(phase))*stride
+   const side=k*(third?.125:.169)+.34*swing*across,fore=(third?-.01:-.027)+.34*swing*along
+   const e=rx*side+fx*fore,n=ry*side+fy*fore
+   // Plant heel and toe on their own tread. Lift the swinging leg early
+   // enough to clear a narrow step at speed, without snapping up the hips.
+   let z=Math.max(floor(e,n),floor(e+.17*fx,n+.17*fy))
+   if(lift>0){
+    const lead=Math.min(.65,speed*.065)
+    z=Math.max(z,mix(z,floor(e+lead*dx,n+lead*dy),lift))
+   }
+   for(const o of stones){
+    const u=o.x-x-e,v=o.y-y-n
+    const lead=Math.min(.66,speed*.07)*lift
+    const t=Math.max(0,Math.min(lead,u*dx+v*dy))
+    const d=Math.hypot(u-t*dx,v-t*dy)
+    const r=o.r+.085
+    if(d>=r||o.z>base+.55||o.z+o.h<base-.45)continue
+    const cap=o.stump?1-smooth(o.r,r,d):Math.sqrt(1-d*d/(r*r))
+    z=Math.max(z,o.z+o.h*cap)
+   }
+   const rise=Math.max(-.24,Math.min(.8,z-base))
+   support=Math.min(support,rise)
+   pose.push(side,fore,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift)
+  }
+  pose[3]=Math.min(.39,Math.max(0,support)*.72+Math.max(0,1.72-p.h)*.6)
+  return pose
+ }
+ const poseSize=40
  // One camera and pose for both the Earth scene and the other worlds.
  function pilotPose(p){
-  avatar??=new Float32Array(m.memory.buffer,m.playerPose(),16)
+  avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
   avatar.fill(0)
   if(!p.walk||p.mirror)return
   const hop=s.exitHop
   const blend=hop?1:s.exitTime!=null?1-smooth(0,.37,s.time-s.exitTime):0
-  const third=(s.third||blend>.01)&&!s.scoped
+  const chase=p.buildThird??s.third
+  const third=(chase||blend>.01)&&!s.scoped
   const [r,u,f]=p.basis
   const speed=Math.hypot(s.east,s.north)
-  const fly=third&&s.wings&&!s.gliding&&!s.swim?smooth(11,23,s.v)*smooth(0,1.6,s.jump):0
-  let off=third?mul(add(add(mul(f,-3.75-fly*.52),r,.64+fly*.11),u,.36-fly*.12),s.third?1:blend):null
-  if(off&&s.third&&p.buildBack>3.75)off=add(off,f,3.75-p.buildBack)
-  return {hop,speed,fly,off}
+  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,speed)*smooth(.45,3,s.jump):0
+  const boom=chase?chaseDistance(s,true):3.75
+  let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
+  if(off&&s.riding){
+   const pull=Math.max(boom,Math.min(8.6,3.9+s.riding.scale*1.16)+boom-3.75)
+   off=add(add(mul(f,-pull),r,.59),u,.22)
+  }else if(hop&&off){
+   // Frame the rim beneath the helmet during the step over. Keep the
+   // lens still as the astronaut sits and the pressure seal closes.
+   const close=Math.max(hop.door||0,hop.seat||0,hop.brace||0)
+   off=add(mul(f,-3.75+.56*close),u,.45-.99*close+.83*(hop.seat||0))
+  }else if(off&&chase&&p.buildBack>boom)off=add(off,f,boom-p.buildBack)
+  if(off&&p.sitting){
+   // Center the seated silhouette above the controls. Pan with the
+   // camera while the pilot remains attached to the slat.
+   const k=p.sitting.camera
+   off=add(mul(f,-boom),add(mul(r,.64-.53*k),u,.36-.91*k))
+   if(!s.third)off=mul(off,k)
+  }
+  const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&!s.climb&&s.jump<=0&&!p.sitting&&!p.useReach
+  const boots=grounded?footwork(p,third,speed):null
+  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,boots}
  }
- function suitPose({hop,fly,speed},off){
+ function suitPose({hop,fly,speed,sitting,useReach,boots},off){
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,+(s.jump>.12&&!hop),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
-  if(hop&&off){
-   avatar[11]=hop.facing-s.yaw
-   avatar.set([hop.tuck,hop.sweep,hop.bend],13)
+  if(sitting){
+   avatar[5]=sitting.phase;avatar[6]=3.1*sitting.gait;avatar[7]=0
+   avatar[11]=sitting.angle;avatar[12]=sitting.lean
+   avatar[17]=sitting.fold;avatar[20]=sitting.drop;avatar[21]=sitting.glance
    config[248]=config[180]=config[182]=0
+  }else if(s.riding){
+   avatar[6]=avatar[7]=0
+   avatar[19]=s.riding.width
+   config[248]=config[180]=config[182]=0
+  }else if(hop&&off){
+   avatar[11]=hop.facing-s.yaw
+   avatar.set([hop.tuck,hop.sweep,hop.bend,hop.door||0,hop.seat||0],13)
+   config[248]=config[180]=config[182]=0
+  }else if(useReach){
+   avatar[22]=useReach
+   config[248]=config[182]=0
   }else if(off&&fly>0){
    const turn=speed>.1?Math.atan2(s.east,s.north)-s.yaw:0
    avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(speed,s.jv+speed*.23)],10)
+  }else if(boots)avatar.set(boots,23)
+  if(!hop&&!sitting&&!s.riding&&!useReach){
+   const age=s.time-(s.plantTime??-10),force=s.plantForce||0
+   const load=boots&&age>=0?force*smooth(0,.115,age)*smooth(.32+.39*force,.13+.07*force,age):0
+   const air=!s.swim&&!s.climb&&(s.jump>0||s.wings||s.falling)
+   const brace=air&&s.jv<0?smooth(1.85,0,s.jump)*smooth(0,2,-s.jv):0
+   const climb=s.climb&&!s.climb.air&&!s.climb.hand
+   avatar.set([load,brace,air?Math.max(-1,Math.min(1,s.jv/5)):0,
+    +!!s.swim,s.swim?s.time*2.4+s.stride*1.42:climb?(s.climb.j||0)*2.85:0,
+    +!!climb,+!!(s.wings&&!s.swim)],33)
   }
  }
  function spaceCamera(p){
@@ -1136,7 +1474,7 @@ const alpine=(()=>{
  let layer,ink,pixels
  function surfaceCrew(p){
   const [x,y,d]=p.ship?surfaceDelta(p,p.ship.lat,p.ship.lon):[0,0,0]
-  const mode=p.mountPose?2:p.ship&&d<=135?1:0
+  const mode=p.mountPose?2:p.ship&&d<1600?1:0
   const scale=Math.min(1,1000/W,680/H,Math.sqrt((p.speed>2?310000:520000)/(W*H)))
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
   if(!layer)layer=document.createElement('canvas')
@@ -1152,13 +1490,20 @@ const alpine=(()=>{
   if(p.mountPose)config.set([...p.mountPose.center,...p.mountPose.body.flat()],100)
   config[170]=config[180]=config[182]=config[248]=0
   config.set(p.sun,171)
-  avatar??=new Float32Array(m.memory.buffer,m.playerPose(),16)
+  avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
   avatar.fill(0)
   if(p.suit)suitPose(p.suit,p.suit.off)
+  m.renderRange?.(earthBoot.state.range||1)
+  m.detailRange?.(earthBoot.state.detailRange||1)
+  m.treeRange?.(earthBoot.state.treeRange||1)
+  sceneLights(p,true)
+  m.vectorDrive(p.nozzle||0,p.burn||0)
   m.surfaceCrew(w,h,nHull,p.body,kind(p.body),east,north)
   config.set(old)
   ink.putImageData(pixels,0,0)
-  ctx.save();ctx.globalAlpha=p.crust;ctx.drawImage(layer,0,0,W,H)
+  // Lunar terrain supplies its own per-pixel coverage over the globe.
+  // This keeps the foreground vehicle opaque throughout the handover.
+  ctx.save();ctx.globalAlpha=p.body===1?1:p.crust;ctx.drawImage(layer,0,0,W,H)
   if(kind(p.body)===11){
    const life=habitat.draw(p,W,H)
    if(life)ctx.drawImage(life,0,0,W,H)
@@ -1221,6 +1566,8 @@ const alpine=(()=>{
   previous=p
   config[144]=earthBoot.state.level
   m.renderRange?.(earthBoot.state.range||1)
+  m.detailRange?.(earthBoot.state.detailRange||1)
+  m.treeRange?.(earthBoot.state.treeRange||1)
   m.distanceHaze?.(+(p.aerial!==false))
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]
@@ -1229,6 +1576,7 @@ const alpine=(()=>{
   config[23]=p.cloudTime??p.time
   config[20]=+!!(p.walk||Number.isFinite(p.anchor));config[21]=height(p);config[22]=p.clearance??p.h
   if(!p.walk&&!firstPerson&&!p.tune){
+   m.vectorDrive(p.nozzle||0,p.burn||0)
    const pose=hullPose(p,w/h)
    config[16]=2
    config.set([...pose.center,...pose.body.flat()],100)
@@ -1277,15 +1625,19 @@ const alpine=(()=>{
   const sun=p.sun,sign=1
   const lamp=unit([sun[0]*sign,sun[1]*sign,Math.max(.11,sun[2])])
   config.set([1,...sun,smooth(-.096,.122,sun[2]),(p.solar.days%1)*TAU,...lamp,1-smooth(0,.157,Math.abs(sun[2]))],170)
+  m.spawnPressure?.(!joined&&!p.tune&&!p.mirror&&!panel&&typeof ambientLoad!=='undefined'?ambientLoad.level:0)
+  m.editView?.(+(!!p.walk&&!p.mirror&&!p.tune&&!panel&&typeof trail!=='undefined'&&!!trail.editView))
+  if(typeof lunarSky!=='undefined')lunarSky.surface(m,p)
   if(p.mirror||p.tune){
    config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
+   if(p.zooCam){park.lights(x,y,config);companions.prepare(p,config,[])}
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   if(typeof park!=='undefined')park.lights(x,y,config)
   companions.prepare(p,config,companionsNearby)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
-  if(p.walk&&!p.swim&&p.body===0&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake)config[248]=6
+  if(p.walk&&!p.swim&&p.body===0&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
    const sample=typeof costScope!=='undefined'&&costScope.on,at=sample?performance.now():0
@@ -1307,7 +1659,12 @@ const alpine=(()=>{
      const samples=Math.max(24,Math.ceil(Math.hypot(...off)*5))
      for(let j=1;j<=samples;j++){
       const k=j/samples,a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+k*off[2]
-      if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.footing(a,b,z)>z-.18||m.ceiling(a,b,z-.17)<z+.18)break
+      // The outdoor water mesh uses the waterline as terrain height.
+      // Sweep the chase camera against its submerged bed instead.
+      const depth=p.swim&&!underground(p,a,b)&&!m.modified(Math.floor(a),Math.floor(b))?m.waterDepth(a,b):0
+      if(depth>0){
+       if(z<m.terrainLevel(a,b)-depth+.18)break
+      }else if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.footing(a,b,z)>z-.18||m.ceiling(a,b,z-.17)<z+.18)break
       t=k
      }
      if(t>.24){
@@ -1322,6 +1679,9 @@ const alpine=(()=>{
    }
   }
   let bits
+  sceneLights(p)
+  const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
+  m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
   m.waterEye(p.swim?Math.max(0,p.dive+p.h-config[2]):0)
   if(renderer){
    let rendered=false
@@ -1332,6 +1692,11 @@ const alpine=(()=>{
    }
    bits=m.survey()
   }else{bits=typeof costScope!=='undefined'&&costScope.on?costScope.render(m,w,h,0,nHull,config):m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
+  const contact=p.walk&&!p.mirror&&m.wildContact?.()
+  if(contact&&!paused&&!panel&&!s.riding&&!s.exitHop&&!s.wings&&!s.swim&&!s.climb){
+   s.wildBump={a:m.wildBearing(),until:s.time+.32}
+   notify(species[contact-1]+' charged · Give it some room')
+  }
   if(p.h>1280&&config[252])latestTitan=titanRange()
   const extra=new Uint32Array(m.memory.buffer,m.discoveries(),5)
   for(let i=0;i<species.length;i++)if((i<27?bits:extra[i>>5])&(1<<(i%32)))sight(i)
@@ -1381,9 +1746,15 @@ const alpine=(()=>{
   },
   // Retain elapsed play time independently of camera, planet and the
   // movement clamp. Bound work per frame after a long tab suspension.
-  flowStep(dt){
+  flowStep(dt,view){
    if(!m?.flowStep)return
    const mark=performance.now()
+   // The tracking camera may be kilometres ahead of the player during
+   // map travel. Wake its water before drawing the first frame there.
+   if(view&&m.riverView){
+    if(view.body)m.riverView(0,0,-1)
+    else m.riverView(...local(view),Math.max(2100,6*(view.h||0)))
+   }
    waterDebt+=Math.max(0,dt)
    let result
    for(let i=0;waterDebt>0&&i<4;i++){
@@ -1397,8 +1768,13 @@ const alpine=(()=>{
   survey,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
-  swimClear(q,dx,dy){
+  swimSpace,swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy
+   const site=swimSite(q,a,b)
+   if(site){
+    const feet=q.feet??line(q)-Math.min(water(q),1.26)
+    return site.floor<=feet+.53&&site.roof>=Math.max(feet,site.floor)+1.96
+   }
    if(caveLine(q,x,y)> -1e6){
     const z=m.footing(a,b,q.feet+.9)
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8

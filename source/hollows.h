@@ -25,11 +25,11 @@ Mouth mouth(int i,int j){
   // Saved portals are selected by the original survey. The apron,
   // ceiling and all strata below use the reconstructed physical heights.
   float z=geology::atlas(x,y),rise=countryRock(x,y+95,true)-countryRock(x,y,true);
-  if(z>52||rise<4||district::channel(x,y)<250)continue;
+  if(z>52||rise<4||district::survey(x,y).water<250)continue;
   float score=mn(50,rise)+mn(25,countryRock(x,y+600,true)*.14f)-ab(z-18)*.16f;
   if(score<=best)continue;
   bool dry=true;
-  for(int t=0;t<=length;t+=176)if(land(x,y+t)<.95f||district::channel(x,y+t)<135){dry=false;break;}
+  for(int t=0;t<=length;t+=176)if(land(x,y+t)<.95f||district::survey(x,y+t).water<135){dry=false;break;}
   if(dry){m.x=x;m.y=y;m.valid=true;best=score;}
  }
  return m;
@@ -66,6 +66,8 @@ Strata& strata(Site s){
  U id=s.id;
  auto &b=beds[(id>>15)&31];
  if(b.id!=id){
+  // Keep subsurface galleries tied to the original rock survey.
+  watershed::Regional originalBed(true);
   b.id=id;Mouth m=mouth(s.i,s.j);
   // Bias the fault toward competent, well-covered rock. Low-pass
   // the cross-slope at the massif scale, keeping both portal aprons.

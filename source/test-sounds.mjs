@@ -1,44 +1,169 @@
-// Exercise the production scheduler without an audio device. Every source
-// must use finite parameters, respect mute and pause, and stop after playback.
+// Exercise the production scheduler, flight integrator and atmosphere without
+// an audio device. Track gain targets separately from generated sources.
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
-const code=read('public/flight.js','utf8'),started=[],ended=[]
+const js=name=>read('public/'+name+'.js','utf8')
+const code=js('flight'),started=[],ended=[]
 function finite(...values){assert(values.every(Number.isFinite))}
 function positive(value,time){finite(value,time);assert(value>0)}
-const param=()=>({value:0,setValueAtTime:finite,setTargetAtTime:finite,cancelScheduledValues:finite,
+const param=()=>({value:0,setValueAtTime:finite,setTargetAtTime(value,t,dt){finite(value,t,dt);this.target=value;this.ramp=dt},cancelScheduledValues:finite,
  linearRampToValueAtTime:finite,exponentialRampToValueAtTime:positive})
 function node(){
  return {gain:param(),frequency:param(),Q:param(),connect(target){assert(target)},
   start(t=0,offset=0){finite(t,offset);started.push(this);this.began=t},
-  stop(t){assert(t>this.began&&t-this.began<2);ended.push(this)}}
+  stop(t){assert(t>this.began&&t-this.began<=2);ended.push(this)}}
 }
 class AudioContext{
  currentTime=10;sampleRate=48000;destination={}
  createGain=node;createBufferSource=node;createOscillator=node;createBiquadFilter=node
- createBuffer(n,size){return {getChannelData:()=>new Float32Array(size)}}
+ createBuffer(n,size){assert.equal(n,2);return {getChannelData:()=>new Float32Array(size)}}
+ createDelay(){return {...node(),delayTime:param()}}
+ createDynamicsCompressor(){return {...node(),threshold:param(),knee:param(),ratio:param(),attack:param(),release:param()}}
  resume(){}
 }
-const physics=read('public/physics.js','utf8')
-const game=Function('AudioContext',`
+const game=Function('AudioContext',js('physics')+'\n'+js('universe')+`
 let ac,engine,wind,amp,audio=false,paused=false,festive=false
-const s={time:1,stride:0,walk:true,body:0,v:6,skid:7,rain:.5,charge:0,h:0,thrust:0,impactTime:1,impactSpeed:8}
-const alpine={shore:()=>999},$=()=>({setAttribute(){}}),smooth=(a,b,x)=>Math.min(1,Math.max(0,(x-a)/(b-a)))
-`+physics.slice(physics.indexOf('let sharedWeather='),physics.indexOf('function advance('))+code.slice(code.indexOf('let currentSound'),code.indexOf('function menu(v,help='))+`
-return {setAudio,trailSound,updateAudio,pause(){paused=true;updateAudio()}}`)(AudioContext)
+let s={...home(),time:1,v:6,skid:7,rain:.5,charge:0,h:0,thrust:0,impactTime:1,impactSpeed:8}
+const local={buried:false,z:0,material:5,water:0}
+const fieldcraft={fireRange:Infinity,night:false}
+const alpine={region:()=>0,shore:()=>1,height:()=>local.z,belowRock:()=>local.buried,local:()=>[0,0],
+ hydro:()=>({surfaceMaterial:()=>local.material,waterDepth:()=>local.water,caveDrips:()=>true})},$=()=>({setAttribute(){}})
+`+code.slice(code.indexOf('let currentSound'),code.indexOf('function menu(v,help='))+`
+return {setAudio,trailSound,updateAudio,local,s,fieldcraft,
+  ship(h){s=initial();setGeo(s,0,0,0,h);s.v=0;s.vel=[0,0,0];return s},
+  fly(input,dt){fly(s,dt,input);updateAudio(input)},
+  levels(){return {master:soundMaster.gain.target,exterior:outsideBus.gain.target,
+   wind:wind.level.target,drive:amp.gain.target,jet:exhaust.level.target,cabin:cabin.level.target,ramp:amp.gain.ramp,
+   breeze:brise.level.target,river:currentSound.level.target,rain:shower.level.target,
+   reflection:reflection.gain.target,immersion:immersion.level.target,filter:suitFilter.frequency.target}},
+  pause(value){paused=value;updateAudio()}}`)(AudioContext)
 game.trailSound('chop')
 assert.equal(started.length,0)
 game.setAudio()
 assert.equal(ended.length,4) // slide gravel and a landing
 game.updateAudio()
 assert.equal(ended.length,4)
-for(const [kind,n] of Object.entries({swing:1,chop:3,crack:10,timber:7,pickup:3})){
+for(const [kind,n] of Object.entries({swing:1,chop:3,crack:10,timber:7,pickup:3,touchdown:3})){
  const prev=ended.length
  game.trailSound(kind)
  assert.equal(ended.length-prev,n,kind)
 }
+game.trailSound('chop',1,45)
+const nearby=started.length
+game.trailSound('chop',1,60)
+assert.equal(started.length,nearby,'distant chopping must not allocate new sources')
 const total=started.length
 assert.equal(total,ended.length+2)
 game.setAudio();game.trailSound('timber')
-game.setAudio();game.pause();game.trailSound('chop')
+assert.equal(game.levels().master,0)
+game.setAudio();game.pause(true);game.trailSound('chop')
+assert.equal(game.levels().master,0)
 assert.equal(started.length,total)
-console.log('Timed slide, landing and forestry sounds, mute and pause passed')
+game.pause(false)
+game.updateAudio(null,true)
+assert.equal(game.levels().master,0)
+game.updateAudio()
+assert(game.levels().master>0)
+console.log('Timed slide, landing, forestry, shared mute and map pause passed')
+
+const {s,local}=game
+assert.equal(game.levels().cabin,0)
+assert(game.levels().river>0&&game.levels().rain>0)
+local.buried=true
+game.updateAudio()
+assert.equal(game.levels().exterior,0)
+assert(game.levels().reflection>0)
+local.buried=false
+Object.assign(s,{swim:true,dive:1,skid:0})
+game.updateAudio()
+assert(game.levels().immersion>0&&game.levels().filter<1000)
+assert.equal(game.levels().reflection,0)
+assert.equal(game.levels().exterior,0)
+s.swim=false
+for(const material of [4,5,6,7,8,10]){
+ const prev=ended.length
+ local.material=material
+ s.stride+=Math.PI
+ game.updateAudio()
+ assert.equal(ended.length-prev,material===10?3:2)
+ game.updateAudio()
+ assert.equal(ended.length-prev,material===10?3:2,'no duplicate step')
+}
+Object.assign(s,{v:0,jv:0,wings:false})
+game.updateAudio()
+const ambient=game.levels().breeze
+let lastWind=0
+for(const v of [2,7,16,90]){
+ s.v=v
+ game.updateAudio()
+ const {breeze,wind}=game.levels()
+ assert.equal(breeze,ambient)
+ assert(wind>lastWind&&wind<ambient*.4,'Running should add a light breeze')
+ lastWind=wind
+}
+Object.assign(s,{v:24,jump:110,wings:true,thrust:1})
+game.updateAudio({forward:1})
+assert.equal(game.levels().drive,0)
+assert.equal(game.levels().river,0)
+assert(game.levels().wind>lastWind*4)
+Object.assign(s,{v:0,jump:0,wings:false,rain:0})
+game.fieldcraft.fireRange=2.5
+game.fieldcraft.night=true
+const quiet=ended.length
+game.updateAudio()
+assert.equal(ended.length-quiet,7,'one campfire spark and a five-chirp night phrase')
+console.log('Cave isolation, swimming, footstep materials and personal flight passed')
+
+const ship=game.ship(2000)
+game.fly({lift:1,boost:true},.22)
+assert(game.levels().drive>0&&game.levels().jet>0)
+game.fly({},.025)
+assert(ship.free&&ship.thrust>0,'integrator retains a visual fade')
+assert.equal(game.levels().drive,0)
+assert.equal(game.levels().jet,0)
+assert(game.levels().wind>0)
+Object.assign(ship,{v:20,h:100,free:false,hold:true,thrust:.64,rain:.65})
+game.updateAudio()
+assert.equal(game.levels().drive,0,'hands off in altitude hold')
+const slow=game.levels().wind
+ship.v=140
+game.updateAudio()
+const fast=game.levels().wind
+assert(fast>slow&&slow>0)
+local.z=3800
+game.updateAudio()
+assert(game.levels().wind<fast,'same clearance over high mountains')
+local.z=0
+ship.h=27000
+game.updateAudio()
+assert(game.levels().wind<fast&&game.levels().wind>0)
+ship.body=2;ship.h=100
+game.updateAudio()
+assert(game.levels().wind<fast&&game.levels().wind>0)
+assert.equal(game.levels().rain,0)
+for(const [body,h] of [[0,180000],[1,100],[3,100]]){
+ Object.assign(ship,{body,h,coast:false,free:false,auto:false,landed:false,thrust:1})
+ game.updateAudio({forward:1})
+ const burn=game.levels()
+ assert(burn.drive>0&&burn.cabin>0&&burn.ramp>=.12)
+ ship.coast=true
+ game.updateAudio({forward:1})
+ assert.equal(game.levels().cabin,burn.cabin)
+ assert(game.levels().ramp>burn.ramp*2)
+ for(const channel of ['drive','jet','wind','breeze','rain','exterior'])assert.equal(game.levels()[channel],0,channel)
+}
+const fall=game.ship(100)
+game.fly({},.45)
+assert(fall.free&&!fall.flare&&game.levels().wind>0)
+assert.equal(game.levels().drive,0)
+let braking=false
+for(let n=0;n<150&&!fall.landed;n++){
+ game.fly({},.08)
+ if(fall.flare){
+  assert(game.levels().drive>0)
+  braking=true
+ }else assert.equal(game.levels().drive,0)
+}
+assert(braking&&fall.landed)
+assert.equal(started.length,ended.length+2,'only two continuous sources')
+console.log('Manual burn, passive descent, hold, coast, atmosphere, vacuum and flare passed')

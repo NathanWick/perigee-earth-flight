@@ -42,7 +42,14 @@ void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,fl
  casing(head,86,105,77,.85f,hinge);
  casing(head+axisZ*55,104,121,35,.72f,steel);
  casing(head+axisX*52-axisZ*35,48,88,22,.8f,steel);
- lamp(head+axisX*89,92,11,lit);
+ // The signal tower blinks through two windows in its brass visor.
+ casing(head+axisX*89,9,93,25,1,hinge);
+ float lid=sm(.997f,.979f,cos1(t*1.18f+id));
+ for(int s=-1;s<=1;s+=2){
+  V optic=head+axisX*100+axisY*(42*s+9*sin1(.91f*t));
+  lamp(optic,20,3+14*lid,lit);
+  if(lid>.1f)jewel(optic+axisX*6+axisZ*(7*lid),{4,7,5*lid},rgb(0xffffee));
+ }
  lamp(head+axisX*100-axisZ*37,31,4,signal);
  }
  for(int s=-1;s<=1;s+=2){

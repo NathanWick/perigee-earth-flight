@@ -1,0 +1,105 @@
+// A surveyed body with no river axis or sea connection is a finite
+// initial condition. Discover its connected footprint on first contact,
+// even if the edit or the pour touches just one metre at the shore.
+float standingDepth(int x,int y){
+ auto b=habitat(x,y);
+ // Salt lagoons share the ocean boundary condition. Inland streams
+ // have an upstream supply. Neither belongs to a closed fresh basin.
+ if(!b.w||b.kind==9||reach::streamId(b)>=0)return 0;
+ float edge=stream(b);
+ if(edge>=0||land(x,y)<.12f||district::channel(x,y)<0)return 0;
+ return basinDepth(x,y,edge,false);
+}
+bool discover(int x,int y){
+ int n=id(x,y);
+ if(n>=0&&pool[n].natural)return true;
+ if(!standingDepth(x,y))return false;
+ if(!on){on=true;focus(x,y);}
+ int start=lakeCount;
+ auto add=[](int i,int j){
+  int k=id(i,j);
+  if(k>=0&&pool[k].natural)return;
+  float d=standingDepth(i,j);if(!d)return;
+  k=id(i,j,true);if(k<0)return;
+  auto &p=pool[k];
+  p.natural=d;p.water+=d;
+  if(!p.deep){p.deep=true;lakeCells[lakeCount++]=k;}
+ };
+ add(x,y);
+ for(int t=start;t<lakeCount;t++){
+  int k=lakeCells[t];auto &a=patches[k>>6];
+  int u=a.x*8+(k&7),v=a.y*8+((k>>3)&7);
+  for(int j=0;j<4;j++)add(u+dx[j],v+dy[j]);
+ }
+ if(start==lakeCount)return false;
+ regroup=true;wake();++layout;
+ return true;
+}
+
+// A deep, connected, undisturbed interior has one hydrostatic level.
+// Only its perimeter and the disturbed channels need face-by-face flux.
+// Rebuild connectivity after earthworks so a wall cannot transfer water
+// between its two sides. Never group a dry shoal or an elevated bed.
+struct Body{double volume,bed;int area;};
+Body bodies[capacity*64+1];
+int groups;
+void groupLakes(){
+ regroup=false;groups=0;
+ for(int i=0;i<lakeCount;i++){
+  int k=lakeCells[i];auto &p=pool[k];
+  height(k);p.rim=false;
+  p.group=p.water>(p.natural?.015f:.22f)&&!p.wall?-1:0;
+  if(!p.group&&p.water>0)list(k);
+ }
+ static int queue[capacity*64];
+ for(int i=0;i<lakeCount;i++){
+  int first=lakeCells[i];if(pool[first].group!=-1)continue;
+  pool[first].group=++groups;
+  queue[0]=first;int end=1;
+  for(int t=0;t<end;t++){
+   int k=queue[t];auto &p=pool[k];auto &a=patches[k>>6];
+   int x=a.x*8+(k&7),y=a.y*8+((k>>3)&7);
+   for(int j=0;j<4;j++){
+    int b=id(x+dx[j],y+dy[j]);
+    if(b<0||!pool[b].group){p.rim=true;continue;}
+    auto &q=pool[b];
+    float head=p.support+p.water,other=q.support+q.water;
+    // A cascade has a free face. Pool only through a drowned sill.
+    if(mn(head,other)<mx(p.support,q.support)+.01f||ab(head-other)>.65f){
+     p.rim=true;continue;
+    }
+    if(pool[b].group==-1){pool[b].group=groups;queue[end++]=b;}
+   }
+   if(p.rim)list(k);
+  }
+ }
+}
+void balanceLakes(){
+ for(int i=1;i<=groups;i++)bodies[i]={};
+ for(int i=0;i<lakeCount;i++){
+  auto &p=pool[lakeCells[i]];if(!p.group)continue;
+  auto &b=bodies[p.group];b.volume+=p.water;b.bed+=p.support;b.area++;
+ }
+ // Drop exposed banks from the average before dividing up the water.
+ // Carry the rounding remainder between metres, never create a film.
+ bool exposed;
+ do{
+  exposed=false;
+  for(int i=0;i<lakeCount;i++){
+   auto &p=pool[lakeCells[i]];if(!p.group)continue;
+   auto &b=bodies[p.group];
+   if(p.support*b.area<b.volume+b.bed)continue;
+   b.bed-=p.support;b.area--;p.group=0;p.water=0;
+   patches[lakeCells[i]>>6].stamp=epoch+1;
+   exposed=regroup=true;
+  }
+ }while(exposed);
+ for(int i=0;i<lakeCount;i++){
+  int k=lakeCells[i];auto &p=pool[k];if(!p.group)continue;
+  auto &b=bodies[p.group];
+  float d=mx(0,float((b.volume+b.bed)/b.area-p.support));
+  if(d!=p.water)patches[k>>6].stamp=epoch+1;
+  if(d<.01f)regroup=true;
+  p.water=d;b.volume-=d;b.bed-=p.support;b.area--;
+ }
+}

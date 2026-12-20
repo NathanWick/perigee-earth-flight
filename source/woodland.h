@@ -3,8 +3,15 @@
 // meadows, shorelines and the village flight corridor open.
 namespace woodland {
 constexpr int spacing=5;
-struct Plot{int i,j;Fir tree;U id;int state;};
-Plot plots[256*256];
+struct Plot{int i,j;Fir tree;U id,rev;float ground;B state,species;};
+// One real plot per 10 m square also forms the distant canopy.
+// Separate addressing keeps this sparse, longer view from thrashing
+// the dense near cache. No secondary tree coordinates are invented.
+Plot plots[256*256],peaks[256*256];
+bool peak(int i,int j){
+ U k=hash(seed(i>>1,j>>1)^0x725acfu);
+ return (k&3)==((U(i)&1)+2*(U(j)&1));
+}
 float cover(float x,float y){
  float warp=16*(noise(.021f*x+64,.021f*y)-.5f);
  float gap=noise(.027f*(x+warp),.035f*(y-warp)+34);
@@ -36,24 +43,26 @@ bool populate(Plot &p){
  if(rand1(id+3)>.94f*density||land(x,y)<.67f||sample(x,y)>393)return false;
  if(ab(terrainZ(x+1,y)-terrainZ(x-1,y))+ab(terrainZ(x,y+1)-terrainZ(x,y-1))>1.8f)return false;
  for(int j=fl((y-3)/19);j<=fl((y+3)/19);j++)for(int i=fl((x-3)/19);i<=fl((x+3)/19);i++){
-  Fir a;if(firAt(i,j,a)&&sq(a.x-x)+sq(a.y-y)<8)return false;
+  Fir a;if(naturalFirAt(i,j,a)&&sq(a.x-x)+sq(a.y-y)<8)return false;
  }
  float age=rand1(id+4);
  p.tree={x,y,5.1f+age*(6.2f+6.5f*density)+1.7f*noise(x*.1f,y*.08f)};
  return true;
 }
 // Nearby placed timber from a pre-expansion world takes precedence.
-bool builtOver(float x,float y);
+bool builtOver(float x,float y,bool solid=false);
 Plot *at(int i,int j){
- auto &p=plots[(U(i)&255)+256*(U(j)&255)];
- int base=district::ready?3:1;
+ auto &p=peak(i,j)?peaks[((U(i)>>1)&255)+256*((U(j)>>1)&255)]:
+                   plots[(U(i)&255)+256*(U(j)&255)];
+ int base=(district::ready?3:1)+(watershed::enabled?4:0);
  if(p.i!=i||p.j!=j||p.state<base||p.state>base+1){
-  p.i=i;p.j=j;p.id=hash(seed(i,j)^0xa3719bu);
+  p.rev=0;p.i=i;p.j=j;p.id=hash(seed(i,j)^0xa3719bu);
   p.state=base+int(populate(p));
  }
  if(p.state==base)return nullptr;
  auto t=p.tree;
- if(modified(fl(t.x),fl(t.y))||builtOver(t.x,t.y))return nullptr;
+ // Settled wood must not erase a journaled stump beneath it.
+ if(blocked(t))return nullptr;
  return &p;
 }
 template<typename Test> bool visit(float x,float y,float reach,Test test){

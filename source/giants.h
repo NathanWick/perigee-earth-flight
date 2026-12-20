@@ -269,7 +269,14 @@ void colossus(float *q,int id){
  for(int a=-1;a<=1;a+=2){
   V eye=head+axisX*119+axisY*(86*a)+axisZ*12;
   stone(eye-axisX*19,38,28,25,deep,8);
-  jewel(eye+axisX*6,{16,19,10},glow,8);
+  float lid=sm(.996f,.976f,cos1(t*.91f+id*1.74f));
+  jewel(eye+axisX*6,{18,21,3+12*lid},glow,8);
+  if(!farRig){
+   V iris=eye+axisX*21+axisY*(a*5);
+   stone(iris,6,10,1+lid*11,deep,7);
+   if(lid>.2f)jewel(iris+axisX*5+axisZ*(4*lid),{3,4,4*lid},rgb(0xffedd3));
+   stone(eye-axisZ*34-axisX*9,19,36,16,mix(primary,sand,.23f),7);
+  }
   if(!farRig)for(int j=0;j<4;j++){
    V cheek=head+axisX*(61-j*21)+axisY*(a*(89+j*6))-axisZ*(24+j*11);
    stone(cheek,44,29,27,j%2?primary:dark,7);

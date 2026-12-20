@@ -84,7 +84,7 @@ const fortress=(()=>{
   }
   if(id!==near){
    near=id;hint.hidden=id<0
-   if(id>=0){art(id);hint.textContent='♜  Enter '+halls[id].name+'  ·  Enter ↵'}
+   if(id>=0){art(id);hint.textContent='♜  Enter '+halls[id].name+'  ·  '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'Enter ↵')}
   }
   return false
  }

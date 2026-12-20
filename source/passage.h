@@ -1,6 +1,6 @@
 // Underground hydraulics use the same metre cells and time step as the
 // surface. Separate air spans at one (x,y) are separate hydraulic cells.
-// The only persistent data is the world's original excavation journal.
+// Only disturbed water needs a record alongside the excavation journal.
 namespace runoff {namespace passage {
 constexpr int capacity=32768,mask=capacity-1;
 constexpr float absent=-1.e7f;
@@ -9,8 +9,10 @@ struct Layer{
  float roof,source,extra,delta,scanned,remaining,rate;
  int x,y,link;
  bool edited,external,inlet;
+ float natural,stage;int gate,route;
+ bool stream,regulated,basin,listed;
 };
-struct Saved {int x,y,link;float bed,roof,line,front,extra,remaining,rate;};
+struct Saved {int x,y,link;float bed,roof,line,front,extra,remaining,rate;bool basin;};
 struct Change {int x,y,low,high;};
 Layer layer[capacity];
 Saved old[capacity];
@@ -19,12 +21,23 @@ int head[capacity],priorHead[capacity],pendingCells[capacity],movingCells[capaci
 int size,alterations,front,tail,inFlight,saved;
 bool finite;
 int quiet;
-float clock;
+// Sparse finite-water frontier. Only donors, receivers and their wet
+// neighbours need another pressure check. Keep the dry addresses in
+// the layer map so a later cut cannot refill a drained basin.
+int wetCells[capacity],wetCount,interfaces[capacity],interfaceCount;
+int mouths[capacity],mouthCount;
+void wake(Layer &a){
+ if(a.listed)return;
+ a.listed=true;wetCells[wetCount++]=int(&a-layer);
+}
+void wakeAround(Layer &a);
+WaterBounds footprintArea;
 bool touchesSurface;
 U stamp,waterStamp;
 void reset(){
  memset(head,0,sizeof head);
- finite=false;size=alterations=front=tail=inFlight=0;stamp=0;clock=0;touchesSurface=false;
+ wetCount=interfaceCount=mouthCount=0;
+ finite=false;size=alterations=front=tail=inFlight=0;stamp=0;footprintArea={};touchesSurface=false;
 }
 void altered(int x,int y,int z){
  // Keep one seed for each affected voxel column. The solid cells themselves
@@ -44,6 +57,12 @@ template<class F>void each(int x,int y,F fn){
   if(a.x==x&&a.y==y)fn(a);
  }
 }
+void wakeAround(Layer &a){
+ wake(a);
+ for(int k=0;k<4;k++)each(a.x+dx[k],a.y+dy[k],[](Layer &b){
+  if(b.extra>.000001f)wake(b);
+ });
+}
 bool snapshot(){
  saved=size;
  if(!size)return false;
@@ -51,7 +70,7 @@ bool snapshot(){
  for(int i=0;i<size;i++){
   auto &a=layer[i];auto &n=a.n;
   int &b=priorHead[bucket(a.x,a.y)];
-  old[i]={a.x,a.y,b,n.bed,a.roof,n.level,n.front,a.extra,a.remaining,a.rate};b=i+1;
+  old[i]={a.x,a.y,b,n.bed,a.roof,n.level,n.front,a.extra,a.remaining,a.rate,a.basin};b=i+1;
  }
  return true;
 }
@@ -60,8 +79,13 @@ void inherit(Layer &a){
  for(int k=priorHead[bucket(a.x,a.y)];k;k=old[k-1].link){
   auto &p=old[k-1];
   if(p.x!=a.x||p.y!=a.y||p.roof<=n.bed||a.roof<=p.bed)continue;
+  // The snapshot's dose is assigned once in rebuild, including when a
+  // partition splits a column. A drained pool is a real state too.
+  if(p.basin)a.extra=0;
   // Lowering a dry floor creates no water. Raising it displaces water.
-  if(p.line>p.bed+.0001f)n.level=mx(n.level,mn(p.line,a.roof-.015f));
+  if(a.basin)return;
+  if(a.stream)n.level=mx(n.bed,mn(p.line,a.roof-.015f));
+  else if(p.line>p.bed+.0001f)n.level=mx(n.level,mn(p.line,a.roof-.015f));
   if(ab(n.bed-p.bed)<.002f)n.front=p.front;
  }
 }
@@ -69,7 +93,7 @@ void queueCell(Layer &a){
  if(a.n.slot)return;
  a.n.slot=1;pendingCells[(tail++)&mask]=int(&a-layer);
 }
-void add(int x,int y,float bed,float roof,float source,bool edited,bool external,bool remember){
+void add(int x,int y,float bed,float roof,float source,bool edited,bool external,bool remember,bool stream=false,float natural=absent,float reserve=-1){
  if(size==capacity){limited=true;return;}
  int &b=head[bucket(x,y)];
  for(int k=b;k;k=layer[k-1].link){
@@ -78,24 +102,41 @@ void add(int x,int y,float bed,float roof,float source,bool edited,bool external
  }
  Layer &a=layer[size++];
  a={};a.x=x;a.y=y;a.link=b;b=size;a.roof=roof;a.scanned=absent;
- a.edited=edited;a.external=external;
+ a.edited=edited;a.external=external;a.stream=stream;a.natural=natural;a.gate=-1;
  auto &n=a.n;
  n.bed=bed;n.level=n.head=bed;
  a.source=source>bed+.002f?mn(source,roof-.015f):absent;
  if(a.source>bed)n.level=n.head=a.source;
+ if(reserve>=0){
+  a.basin=true;a.extra=reserve;finite=true;quiet=0;
+ }
  if(remember)inherit(a);
+ if(a.extra>0)wake(a);
  if(a.source>bed)queueCell(a);
 }
 // Add only the air intervals intersecting a passage. Overlapping projected
 // footprints alone cannot wet a tunnel on the other side of a stone roof.
 void gather(int x,int y,float low,float high,bool remember,bool anchor=false){
- auto c=strata::section(x,y,strata::band(low));
+ // The same column is often visited from all four neighbours.
+ // Reuse only its solid spans. Live heads and openings are read below.
+ footprintArea.include(x,y,2);
+ struct ColumnSample{int x,y,k;U rev;strata::Column c;};
+ static ColumnSample cache[4096];
+ int band=strata::band(low);
+ auto &p=cache[seed(x,y)&4095];
+ U rev=bedCache::at(x,y);
+ if(p.rev!=rev||p.x!=x||p.y!=y||p.k!=band)p={x,y,band,rev,strata::section(x,y,band)};
+ const auto &c=p.c;
  auto *voxel=lookup(x,y);
  bool dug=strata::cut(x,y)||voxel;
  auto visit=[&](float bed,float roof){
   if(roof<=low+.005f||bed>=high-.005f||roof-bed<.025f)return;
   bool sky=roof>=strata::sky;
-  bool native=c.water>0&&c.line>bed+.002f&&c.line<roof;
+  bool native=!c.still&&c.water>0&&c.line>bed+.002f&&c.line<roof;
+  // A still basin starts with exactly the volume above its original
+  // bed. Removing rock below it creates space, never a water source.
+  float reserve=c.still&&c.water>0&&c.line>bed&&c.line<roof?
+    mx(0,c.line-c.originalBed):-1;
   float source=native?c.line:absent;
   bool external=false;
   if(sky){
@@ -110,11 +151,12 @@ void gather(int x,int y,float low,float high,bool remember,bool anchor=false){
     float top=terrainZ(u,v)+surface.lift;
     if(top>bed+.005f){source=mx(source,top);external=true;}
    }
-   if(!dug&&!c.breach&&!native&&!external)return;
-   if(!c.breach&&!native&&!external&&bed>=c.skin-.04f)return;
+   if(!dug&&!c.breach&&!native&&!external&&reserve<0)return;
+   if(!c.breach&&!native&&!external&&reserve<0&&bed>=c.skin-.04f)return;
   }
   if(!anchor&&bed>=high-.012f)return;
-  add(x,y,bed,roof,source,dug,external,remember);
+  bool stream=c.stream>.01f&&c.water>0&&c.line<roof&&c.line>bed-5&&!external;
+  add(x,y,bed,roof,source,dug,external,remember,stream,c.line,reserve);
  };
  if(voxel){
   float floor=voxel->base-LOW;
@@ -131,16 +173,19 @@ float sharedTop(const Layer &a,const Layer &b,float line){
  float h=mn(line,mn(a.roof,b.roof)-.015f);
  return h>mx(a.n.bed,b.n.bed)+.012f?h:absent;
 }
+#include "spring.h"
 void schedule(){
  inFlight=0;
  for(int i=0;i<size;i++){
   auto &n=layer[i].n;
-  if(!live||ab(n.head-n.level)<.0005f){n.level=n.head;n.front=0;}
+  if(!live||(ab(n.head-n.level)<.0005f&&!springs::waiting(layer[i]))){n.level=n.head;n.front=0;}
   else movingCells[inFlight++]=i;
  }
 }
 void rebuild(bool remember){
- size=front=tail=0;touchesSurface=false;
+ wetCount=interfaceCount=mouthCount=0;
+ size=front=tail=0;touchesSurface=false;footprintArea={};
+ finite=false;quiet=0;
  memset(head,0,sizeof head);
  auto seedLayer=[&](int x,int y,float lo,float hi){
   gather(x,y,lo,hi,remember,true);
@@ -148,6 +193,7 @@ void rebuild(bool remember){
  };
  for(int i=0;i<strata::active;i++){
   auto &d=strata::digs[i];
+  for(int j=0;j<d.deposits;j++)seedLayer(d.x,d.y,d.soil[j].lo-.4f,d.soil[j].hi+1);
   for(int j=0;j<d.n;j++)seedLayer(d.x,d.y,d.gaps[j].lo,d.gaps[j].hi);
  }
  for(int i=0;i<alterations;i++){
@@ -156,9 +202,8 @@ void rebuild(bool remember){
  }
  // Preserve finite water during unrelated edits and journal replay.
  // A new partition receives the volume once, on the lowest open side.
- finite=false;quiet=0;
  if(remember)for(int i=0;i<saved;i++){
-  auto &p=old[i];if(p.extra<=0&&p.remaining<=0)continue;
+  auto &p=old[i];if(!p.basin&&p.extra<=0&&p.remaining<=0)continue;
   gather(p.x,p.y,p.bed,p.roof,true,true);
   Layer *destination=nullptr;
   each(p.x,p.y,[&](Layer &a){
@@ -166,8 +211,17 @@ void rebuild(bool remember){
   });
   if(destination){
    destination->extra+=p.extra;destination->remaining+=p.remaining;
+   destination->basin|=p.basin;
    destination->rate+=p.rate;finite=true;
+   wake(*destination);
   }else flood::escaped+=p.extra+p.remaining;
+ }
+ springs::solve(remember);
+ // Discover only the lake touched by this edit. Unmodified lakes cost
+ // no physics cells. Seed its wet neighbours before computing any flux.
+ for(int i=0;i<size;i++){
+  auto &a=layer[i];if(!a.basin)continue;
+  for(int k=0;k<4;k++)gather(a.x+dx[k],a.y+dy[k],a.natural-.01f,a.natural+.02f,remember,true);
  }
  // Seed from intact water-bearing rock, then walk the connected void,
  // including unedited side chambers below the new spill level.
@@ -176,10 +230,12 @@ void rebuild(bool remember){
   auto &p=a.n;p.slot=0;
   for(int k=0;k<4;k++){
    int x=a.x+dx[k],y=a.y+dy[k];
-   if(a.source<=p.bed||a.edited)gather(x,y,p.bed,p.head,remember);
+   if(!a.regulated&&(a.source<=p.bed||a.edited))gather(x,y,p.bed,p.head,remember);
    each(x,y,[&](Layer &b){
     auto &n=b.n;
-    if(b.source>n.bed)return;
+    // A managed reach already includes its banks and lowest spillway.
+    // Do not turn every edge into another infinite source at crest height.
+    if(b.basin||(a.regulated&&!b.edited)||b.regulated||b.source>n.bed)return;
     float h=sharedTop(a,b,p.head);
     if(h<=n.head+.001f)return;
     n.head=h;queueCell(b);
@@ -191,10 +247,16 @@ void rebuild(bool remember){
  touchesSurface=false;
  for(int i=0;i<size;i++){
   auto &a=layer[i];
+  if(a.stream){
+   bool mouth=false;
+   springs::neighbours(a,[&](Layer &b){if(b.basin&&b.natural<=a.natural)mouth=true;});
+   if(mouth)mouths[mouthCount++]=i;
+  }
   if(a.roof<strata::sky)continue;
   for(int k=0;k<4;k++)each(a.x+dx[k],a.y+dy[k],[&](Layer &b){
    if(b.roof<strata::sky&&b.roof>mx(a.n.bed,b.n.bed)+.015f)a.inlet=true;
   });
+  if(a.inlet)interfaces[interfaceCount++]=i;
   touchesSurface|=a.inlet;
  }
  schedule();stamp=revision;waterStamp=epoch;
@@ -202,10 +264,30 @@ void rebuild(bool remember){
 void refresh(){
  if(stamp==revision&&(!touchesSurface||waterStamp==epoch))return;
  if(!strata::active&&!alterations&&!finite){stamp=revision;return;}
+ // A distant soil edit cannot alter the topology of these spans.
+ // A travelling wave can still change a connected shaft, so check the
+ // open interfaces independently of the brush address.
+ if(bedCache::allLocal(stamp,[](bedCache::Stroke s){
+     return s.soil&&!footprintArea.overlaps(s.x,s.y,s.r);
+    })){
+  stamp=revision;
+  if(!touchesSurface||waterStamp==epoch)return;
+  bool changed=false;
+  for(int i=0;i<size&&!changed;i++){
+   auto &a=layer[i];
+   if(a.roof<strata::sky)continue;
+   float x=a.x+.5f,y=a.y+.5f;
+   auto f=baseline(x,y);
+   float stage=f.depth>.005f?terrainZ(x,y)+f.lift:absent;
+   bool open=stage>a.n.bed+.005f;
+   changed=open!=a.external||(open&&a.source!=stage);
+  }
+  if(!changed){waterStamp=epoch;return;}
+ }
  rebuild(snapshot());
 }
 void restore(){rebuild(true);}
-void settle(){clock=0;schedule();}
+void settle(){schedule();}
 // Finite releases use the surface flood solver's flux, on the same
 // layered graph as channel flow. Do not turn a poured bucket into a spring.
 float volume(){
@@ -219,8 +301,12 @@ float mapDepth(int x,int y){
  return v;
 }
 void clearDose(){
- for(int i=0;i<size;i++)layer[i].remaining=layer[i].rate=layer[i].extra=layer[i].delta=0;
  finite=false;quiet=0;
+ for(int i=0;i<size;i++){
+  auto &a=layer[i];a.remaining=a.rate=a.delta=0;
+  if(a.basin)finite=true;
+  else a.extra=0;
+ }
 }
 float top(const Layer &a){return mn(a.roof-.015f,a.n.level+a.extra);}
 int addDose(int x,int y,float z,int amount,bool tin){
@@ -237,6 +323,7 @@ int addDose(int x,int y,float z,int amount,bool tin){
  if(!flood::on){flood::on=true;flood::focus(x,y);}
  if(tin)target->extra+=flood::tin;
  else {target->remaining+=amount;target->rate+=flood::releaseRate(amount);}
+ wakeAround(*target);
  finite=true;quiet=0;
  return 1;
 }
@@ -246,21 +333,77 @@ API(scoopTinBelow) int scoopTinBelow(int x,int y,float z){
  int ok=0;
  each(x,y,[&](Layer &a){
   if(ok||a.n.bed>z+.3f||a.roof<=z||a.extra<flood::tin)return;
-  a.extra-=flood::tin;quiet=0;ok=1;
+  a.extra-=flood::tin;wakeAround(a);quiet=0;ok=1;
  });
  return ok;
 }
+// A spring can recharge a chamber only across its actual wet mouth.
+// Cap discharge per metre of inlet, irrespective of the lake's area.
+float recharge(){
+ float supplied=0;
+ for(int i=0;i<mouthCount;i++){
+  auto &a=layer[mouths[i]];
+  if(a.n.level<=a.n.bed+.005f||springs::waiting(a))continue;
+  springs::neighbours(a,[&](Layer &b){
+   if(!b.basin||b.external||b.natural>a.natural)return;
+   float line=sharedTop(a,b,mn(a.n.level,b.natural));
+   float deficit=(line-b.n.bed)-b.extra;
+   if(deficit<.002f)return;
+   float flow=mn(.005f*flowDt,flood::transfer(line-a.n.bed,deficit));
+   if(flow>0){b.delta+=flow;supplied+=flow;wake(b);}
+  });
+ }
+ return supplied;
+}
+// Spread a pressure change across the existing deep, connected interior
+// of a lake. Leave shoals, newly cut channels and fronts on face flux.
+// The wet footprint changes with the level, so never link through a sill
+// by comparing only the original lake ID or its sea-level elevation.
+U marked[capacity],generation;
+void balanceInterior(int start){
+ auto eligible=[](Layer &a){
+  return a.basin&&!a.edited&&!a.external&&a.extra>.2f&&a.roof-top(a)>.2f;
+ };
+ if(marked[start]==generation||!eligible(layer[start]))return;
+ auto *members=springs::wave;
+ int count=1;members[0]=start;marked[start]=generation;
+ float datum=layer[start].natural,centre=top(layer[start]);
+ double offset=0;
+ for(int j=0;j<count;j++){
+  auto &a=layer[members[j]];
+  offset+=double(a.extra)-(datum-a.n.bed);
+  springs::neighbours(a,[&](Layer &b){
+   int k=int(&b-layer);
+   if(marked[k]==generation||b.natural!=datum||!eligible(b)||ab(top(b)-centre)>.08f)return;
+   marked[k]=generation;members[count++]=k;
+  });
+ }
+ double shift=offset/count,carry=0;
+ for(int j=0;j<count;j++){
+  auto &a=layer[members[j]];
+  double depth=(datum-a.n.bed)+shift+carry;
+  float previous=a.extra;
+  a.extra=float(depth);
+  carry=depth-a.extra;
+  if(ab(previous-a.extra)>.0001f)wakeAround(a);
+ }
+}
 void exchange(){
- float moved=0;
- int donors=size;
+ float moved=recharge();
+ if(flood::awake)for(int j=0;j<interfaceCount;j++)wake(layer[interfaces[j]]);
+ int donors=wetCount;
  for(int i=0;i<donors;i++){
-  auto &a=layer[i];auto &n=a.n;
+  auto &a=layer[wetCells[i]];auto &n=a.n;
   if(a.remaining>0){
    float dose=mn(a.remaining,a.rate);
    a.remaining-=dose;a.extra+=dose;moved+=dose;
    if(a.remaining<=0)a.rate=0;
   }
-  if(a.roof==strata::sky&&flood::on&&(a.inlet||a.extra>0)){
+  // A roof window above a lake exposes its surface to daylight. It
+  // doesn't open a second water column at the same address.
+  bool outlet=a.roof==strata::sky&&!a.basin;
+  if(outlet&&a.extra>.0001f&&!flood::on){flood::on=true;flood::focus(a.x,a.y);}
+  if(outlet&&flood::on&&(a.inlet||a.extra>0)){
    // Share one conservative interface where a shaft opens to the sky.
    int id=flood::id(a.x,a.y,a.extra>.0001f);
    if(id>=0){
@@ -282,32 +425,45 @@ void exchange(){
    // Split a face's budget if several levels are open alongside a shaft.
    float remaining=.24f*budget;
    each(x,y,[&](Layer &b){
-    if(a.roof==strata::sky&&b.roof==strata::sky)return;
+    if(outlet&&b.roof==strata::sky&&!b.basin)return;
     float sill=mx(n.bed,b.n.bed),aperture=mn(a.roof,b.roof)-sill;
     if(aperture<.015f||top(a)<=sill+.001f)return;
     float drop=(n.level-b.n.level)+(a.extra-b.extra);
+    // Cancel sub-millimetre differences, including height rounding on
+    // mountain lakes. No water is removed when an edge goes to sleep.
+    if(drop<=.00025f)return;
     float flux=mn(remaining,flood::transfer(mn(a.extra,mn(aperture,top(a)-sill)),drop));
-    remaining-=flux;a.delta-=flux;b.delta+=flux;moved+=flux;
+    if(flux>0){remaining-=flux;a.delta-=flux;b.delta+=flux;moved+=flux;wake(b);}
    });
   }
   a.scanned=mx(a.scanned,top(a)+.5f);
  }
- for(int i=0;i<size;i++){
-  auto &a=layer[i];a.extra=mx(0,a.extra+a.delta);a.delta=0;
+ int n=0,draws=0;
+ for(int i=0;i<wetCount;i++){
+  auto &a=layer[wetCells[i]];
+  if(a.delta||a.remaining||i>=donors){
+   if(a.basin&&ab(a.delta)>.004f)pendingCells[draws++]=wetCells[i];
+   a.extra=mx(0,a.extra+a.delta);a.delta=0;
+   wetCells[n++]=wetCells[i];
+  }else a.listed=false;
  }
+ wetCount=n;
+ for(int i=0;i<n;i++)wakeAround(layer[wetCells[i]]);
+ ++generation;
+ for(int i=0;i<draws;i++)balanceInterior(pendingCells[i]);
  quiet=moved>.000025f?0:quiet+1;
 }
-int advance(float seconds){
+int work(){return inFlight+int(finite&&quiet<30);}
+int tick(){
  refresh();
- bool spill=touchesSurface&&flood::awake;
- if(!inFlight&&!spill&&(!finite||quiet>=30)){clock=0;return 0;}
- clock+=mn(.35f,mx(0,seconds));
- while(clock>=flowDt){
-  if(spill||(finite&&quiet<30))exchange();
-  clock-=flowDt;
+ if((touchesSurface&&flood::awake)||(finite&&quiet<30))exchange();
+ if(inFlight){
   for(int j=0;j<inFlight;j++){
    auto &a=layer[movingCells[j]];auto &n=a.n;
    n.next=n.level;
+   if(a.regulated){
+    springs::advance(a);continue;
+   }
    float supply=absent,excess=0;
    for(int k=0;k<4;k++)each(a.x+dx[k],a.y+dy[k],[&](Layer &b){
     auto &p=b.n;
@@ -321,13 +477,14 @@ int advance(float seconds){
   int remaining=0;
   for(int j=0;j<inFlight;j++){
    int i=movingCells[j];auto &n=layer[i].n;
+   if(finite&&n.level!=n.next){wakeAround(layer[i]);quiet=0;}
    n.level=n.next;
-   if(ab(n.level-n.head)<.0005f){n.level=n.head;n.front=0;}
+   if(ab(n.level-n.head)<.0005f&&!springs::waiting(layer[i])){n.level=n.head;n.front=0;}
    else movingCells[remaining++]=i;
   }
   inFlight=remaining;
  }
- return inFlight+int(finite&&quiet<30);
+ return work();
 }
 Layer *at(int x,int y,float feet){
  refresh();

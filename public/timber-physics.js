@@ -1,7 +1,7 @@
 // Only newly edited wood is awake. The author simulates the motion, then
 // sends one rigid transform through the journal. Opening an old world never
 // starts a simulation, changes its joints, or depends on the display rate.
-function timberPhysics(g,shop,beams,mesh,commit,settled){
+function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
  const {add,sub,scale,dot,cross,unit,mid,span,bounds}=g
  const up=[0,0,1],zero=[0,0,0],active=new Map()
  const step=1/60
@@ -18,10 +18,14 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
   const mass=weights.reduce((a,b)=>a+b)
   const center=start.reduce((sum,p,i)=>add(sum,scale(mid(p),weights[i]/mass)),zero)
   const inertia=start.reduce((sum,p,i)=>sum+weights[i]/mass*(dot(span(p),span(p))/12+dot(sub(mid(p),center),sub(mid(p),center))),0)
-  const hinges=new Map()
-  for(const u of list)if(u.hinge)hinges.set(u.hinge,u.hinge.ends)
+  const hinges=new Map(),controls=new Map()
+  for(const u of list){
+   if(u.hinge)hinges.set(u.hinge,u.hinge.ends)
+   if(u.control&&u===u.item.list[u.control.ids[0]])controls.set(u.control,u.control.axis)
+  }
   const pins=(shop.links?.(t)||[]).filter(e=>e.offset).map(e=>[e,e.offset])
-  active.set(key,{t,list,start,poses:start,hinges,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
+  const radius=Math.max(...start.flatMap(p=>[0,1].map(i=>Math.hypot(...sub(g.at(p,i),center))+p[6]+(p[12]||0))))
+  active.set(key,{radius,mass:mass*560,yawRate:0,t,list,start,poses:start,hinges,controls,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
    axes:[[1,0,0],[0,1,0],up],changed:false,quiet:0})
  }
  function nearby(x,y,r=2){
@@ -79,20 +83,140 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
   }
   return inside?null:nearest
  }
+ // The renderer and the axe share a scratch buffer. Copy each plot before
+ // another query can overwrite it. One cell owns each tree or rock, even
+ // when several forest layers or overlapping searches report the same site.
+ const cells=new Map()
+ let stamp,animals,held
+ function scenery(b,m){
+  if(!m.contactSites)return []
+  const holiday=typeof festive!=='undefined'&&festive?1:0
+  const revision=2*(m.contactStamp?.()||0)+holiday
+  if(stamp!==revision){cells.clear();stamp=revision}
+  const [x,y,z]=b.center,r=b.radius+2.65
+  const old=b.region
+  if(old&&old.revision===revision&&Math.hypot(x-old.x,y-old.y,z-old.z)<.9)return old.items
+  const items=[]
+  for(let i=Math.floor((x-r)/10);i<=Math.floor((x+r)/10);i++)
+  for(let j=Math.floor((y-r)/10);j<=Math.floor((y+r)/10);j++){
+   const key=i+','+j
+   if(!cells.has(key)){
+    const ptr=m.contactSites(10*i+5,10*j+5,holiday)
+    const v=new Float32Array(m.memory.buffer,ptr),found=new Map()
+    for(let k=1;k<=v[0]*8;k+=8){
+     const u=v[k+3],w=v[k+4]
+     if(Math.floor(u/10)!==i||Math.floor(w/10)!==j)continue
+     found.set(u+','+w,{type:v[k],x:u,y:w,z:v[k+5],h:v[k+6],r:v[k+7]})
+    }
+    if(cells.size>=96)cells.delete(cells.keys().next().value)
+    cells.set(key,[...found.values()])
+   }
+   for(const o of cells.get(key))if(Math.hypot(o.x-x,o.y-y)<b.radius+o.r+1.28)items.push(o)
+  }
+  // Include the original joinery at the village and zoo, even before a
+  // player picks those pieces up and turns them into editable timber.
+  const stock=[]
+  if(m.stockNearby&&m.stockData){
+   const ids=new Int32Array(m.memory.buffer,m.stockNearby(x,y,z,1))
+   for(let i=1;i<=ids[0];i++){
+    const ptr=m.stockData(ids[i])
+    if(!ptr)continue
+    const q=new Float32Array(m.memory.buffer,ptr,14)
+    stock.push([...q.slice(0,9),...q.slice(10)])
+   }
+  }
+  b.region={x,y,z,items,stock,revision}
+  return items
+ }
+ // Closest points on finite axes, including the parallel and end cases.
+ // A vertical axis models the occupied height of a trunk, stone or animal.
+ const clamp=t=>Math.max(0,Math.min(1,t))
+ function contact(p,q){
+  const a=span(p),d=span(q),v=sub(p.slice(0,3),q)
+  const aa=dot(a,a)||1e-10,dd=dot(d,d)||1e-10,ad=dot(a,d),av=dot(a,v),dv=dot(d,v)
+  const det=aa*dd-ad*ad
+  let u=det>1e-9?clamp((ad*dv-dd*av)/det):.5
+  let t=clamp((ad*u+dv)/dd)
+  u=clamp((ad*t-av)/aa)
+  t=clamp((ad*u+dv)/dd)
+  return [g.at(p,u),g.at(q,t)]
+ }
+ function collide(b,solids,rails,delta,tilt,pivot,angle){
+  const {vel,center,poses}=b
+  let yaw=b.yawRate*step
+  const reach=Math.hypot(delta[0],delta[1])+b.radius*(Math.abs(yaw)+angle)
+  if(reach<1e-7)return 0
+  const hits=[],I=b.inertia+.004
+  function pair(p,q,o){
+   const width=p[6]+(p[12]||0)+q[6]+(q[12]||0)+reach
+   if(Math.min(p[0],p[3])>Math.max(q[0],q[3])+width||Math.max(p[0],p[3])<Math.min(q[0],q[3])-width||
+      Math.min(p[1],p[4])>Math.max(q[1],q[4])+width||Math.max(p[1],p[4])<Math.min(q[1],q[4])-width)return
+   const A=bounds(p),B=bounds(q)
+   // Resting on a deck is a floor contact, not a sideways obstruction.
+   if(Math.abs(A.center[2]-B.center[2])>=A.extent(up)+B.extent(up)-.012)return
+   const [pt,target]=contact(p,q),x=pt[0]-target[0],y=pt[1]-target[1],d=Math.hypot(x,y)
+   if(d<1e-6||d>width)return
+   const nx=x/d,ny=y/d,n=[nx,ny,0]
+   const radius=(pose,box)=>pose[12]?box.extent(n)-.5*Math.abs(dot(span(pose),n)):pose[6]
+   const gap=d-radius(p,A)-radius(q,B)
+   if(gap>reach+.001)return
+   const arm=(pt[0]-center[0])*ny-(pt[1]-center[1])*nx
+   const offset=sub(pt,pivot),tip=angle?dot(sub(tilt(offset),offset),n):0
+   hits.push({nx,ny,arm,tip,gap:Math.max(0,gap),o})
+  }
+  for(const p of poses)for(const q of rails)pair(p,q)
+  for(const o of [...solids,...animals]){
+   if(Math.abs(o.x-center[0])>b.radius+o.r+reach||Math.abs(o.y-center[1])>b.radius+o.r+reach)continue
+   const q=[o.x,o.y,o.z,o.x,o.y,o.z+o.h,o.r]
+   for(const p of poses)pair(p,q,o)
+  }
+  // Limit only inward travel. Never lift or eject a pre-existing overlap.
+  // An eccentric impact converts some of the linear momentum into a turn.
+  for(let pass=0;pass<3;pass++)for(const hit of hits){
+   const {nx,ny,arm,tip,gap,o}=hit
+   const depth=-(delta[0]*nx+delta[1]*ny+yaw*arm+tip+gap)
+   if(depth<=1e-8)continue
+   const speed=-(vel[0]*nx+vel[1]*ny+b.yawRate*arm+tip/step)
+   const resistance=1+arm*arm/I
+   let ratio=0,moved=0
+   if(o?.push&&!pass){
+    ratio=b.mass/o.mass
+    const request=Math.min(.3,depth*ratio/(resistance+ratio))
+    moved=o.push(-nx,-ny,request,speed)||0
+    if(moved<request-.00001)ratio=0
+    o.x-=nx*moved;o.y-=ny*moved;hit.gap+=moved
+   }
+   const correction=(depth-moved)/resistance
+   delta[0]+=nx*correction;delta[1]+=ny*correction;yaw+=arm*correction/I
+   if(speed>0){
+    const kick=speed*(speed>.85?1.12:1)/(resistance+ratio)
+    vel[0]+=nx*kick;vel[1]+=ny*kick
+    b.yawRate=Math.max(-2.6,Math.min(2.6,b.yawRate+arm*kick/I))
+   }
+  }
+  return yaw
+ }
  function advance(b){
   b.age+=step
   if(b.age<0)return
   const {list,t,vel,poses}=b,m=mesh(),dt=step
   let gap=Infinity,contacts=[],wood=false
+  const sweep=[] // underside samples within one maximum tipping step
+  const sweepDepth=2*b.radius*3.4*dt
   const round=list.length===1&&!poses[0][12]&&Math.abs(bounds(poses[0]).axes[0][2])<.88
+  // A long cylinder may otherwise count its midpoint as supported while
+  // the raised tip is still nearly twice the contact tolerance in the air.
+  const patch=round?.0015:.023
+  const solids=scenery(b,m),rails=b.region?.stock.slice()||[]
   const obstacles=[],bases=new Map(),bottom=g.bottom(poses)
   // Only a lower body can support a higher body. Rank whole assemblies,
   // never individual rows. This makes the contact graph acyclic even
   // when several interleaved walls wake up on the same simulation step.
   for(const other of beams.values()){
-   if(!valid(other)||other===t||t.group&&t.group===other.group)continue
+   if(!valid(other)||other===t||t.group&&t.group===other.group||other===held||held?.group&&held.group===other.group)continue
    const q=other.pose
    if(Math.abs(q[0]-b.center[0])>25+Math.sqrt(b.inertia)||Math.abs(q[1]-b.center[1])>25+Math.sqrt(b.inertia))continue
+   rails.push(q)
    const key=other.group||other
    if(!bases.has(key))bases.set(key,g.bottom(shop.parts(other).map(v=>v.pose)))
    if(bases.get(key)<bottom-.001)obstacles.push(q)
@@ -117,6 +241,10 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
    // only supports the underside at contact. Never step up onto the next
    // tread or use a rail passing through a top corner as a new floor.
    let h=m.terrainFoot?m.terrainFoot(x,y,z+.24):m.footing(x,y,z+.24),supported=false
+   for(const site of solids){
+    const top=site.z+site.h
+    if(site.type&&top>h&&top<=z+.045&&(x-site.x)**2+(y-site.y)**2<=site.r**2){h=top;supported=true}
+   }
    if(m.stockFloor&&h<z+.018){
     const deck=m.stockFloor(x,y,z+.018)
     if(deck>h+.0001&&exterior(x,y,z,piece)){h=deck;supported=true}
@@ -130,6 +258,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
     if(hit&&top-hit.depth>h&&top-hit.depth<=z+.06&&exterior(x,y,z,piece)){h=top-hit.depth;supported=true}
    }
    const d=z-h
+   if(d<=gap+sweepDepth)sweep.push(x,y,z,d)
    if(d<gap-.025)contacts=[]
    gap=Math.min(gap,d)
    if(d<=gap+.025)contacts.push({p,d,supported})
@@ -150,18 +279,38 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
    vel[2]=Math.max(-16,vel[2]-9.81*dt)
    delta=scale(vel,dt);delta[2]=Math.max(-gap,delta[2])
   }else{
-   const feet=contacts.filter(a=>a.d<=gap+.023)
+   const feet=contacts.filter(a=>a.d<=gap+patch)
    wood=feet.some(a=>a.supported)
    const edge=support(feet.map(a=>a.p),b.center)
    const arm=edge?sub(b.center,edge):zero
    const lever=Math.hypot(arm[0],arm[1])
    // A small contact patch models bark compression, preventing chatter
    // on a level stack. Eccentric loading and lost posts still tip it.
-   if(lever>.028&&arm[2]>0){
+   // A downhill end still has weight when the uphill end pivots
+   // above the mass centre. Only the horizontal moment arm matters.
+   // The sweep below stops the rotation at the far end or any earlier
+   // contact (a ridge, rock or supporting beam).
+   if(lever>.028){
     const axis=unit(cross(up,arm))
-    b.omega=Math.min(3.4,b.omega+dt*9.81*lever/(b.inertia+dot(arm,arm)+.001))
+    // A new support can reverse the pivot. Reusing an unsigned speed
+    // then drives the opposite end into the floor at full impact speed.
+    const carried=b.tipAxis?b.omega*Math.max(0,dot(axis,b.tipAxis)):b.omega
+    b.tipAxis=axis
+    b.omega=Math.min(3.4,carried+dt*9.81*lever/(b.inertia+dot(arm,arm)+.001))
     angle=Math.min(dt*b.omega,Math.atan2(lever,arm[2])+.02)
     pivot=edge
+    // Stop at the first new support, accounting for the common -gap
+    // translation. Reuse ground samples instead of querying terrain again.
+    const sin=Math.sin(angle),drop=1-Math.cos(angle)
+    let fraction=1
+    for(let i=0;i<sweep.length;i+=4){
+     const free=sweep[i+3]-gap
+     if(free<=patch)continue
+     const fall=(sweep[i+2]-edge[2])*drop+
+      (axis[1]*(sweep[i]-edge[0])-axis[0]*(sweep[i+1]-edge[1]))*sin
+     if(fall>free)fraction=Math.min(fraction,free/fall)
+    }
+    if(fraction<1){angle*=fraction;b.omega=0}
     rotation=v=>add(add(scale(v,Math.cos(angle)),scale(cross(axis,v),Math.sin(angle))),scale(axis,dot(axis,v)*(1-Math.cos(angle))))
    }else b.omega=0
    // Rolling resistance is low across the grain. Sliding axially,
@@ -186,9 +335,19 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
    const speed=Math.hypot(vel[0],vel[1])
    if(speed>10){vel[0]*=10/speed;vel[1]*=10/speed}
    delta=[vel[0]*dt,vel[1]*dt,-gap]
-   if(roll)b.spin-=r*dt/poses[0][6]
   }
-  const moving=Math.hypot(...delta)>.0001||angle>0
+  b.yawRate*=landed?.966:.997
+  if(Math.abs(b.yawRate)<.003)b.yawRate=0
+  const yaw=collide(b,solids,rails,delta,rotation,pivot,angle)
+  if(yaw){
+   const turn=g.rotation(-yaw*180/Math.PI,0,0),tilt=rotation
+   // Rotate about the mass centre after the existing support-edge tilt.
+   const offset=tilt(sub(b.center,pivot))
+   delta=add(delta,sub(offset,turn(offset)))
+   rotation=v=>turn(tilt(v))
+  }
+  if(round&&landed&&!wood)b.spin-=dot(delta,unit(cross(up,span(poses[0]))))/poses[0][6]
+  const moving=Math.hypot(...delta)>.0001||angle>0||Math.abs(yaw)*b.radius>.0001
   b.quiet=moving?0:b.quiet+dt
   if(!moving)return
   // Follow lost contacts up a stack. A deck can move off a post which
@@ -216,6 +375,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
   // Replay applies the transform once, from the unmodified source pose.
   b.list.forEach((t,i)=>t.pose=b.start[i])
   for(const [hinge,ends] of b.hinges)hinge.ends=ends
+  for(const [control,axis] of b.controls)control.axis=axis
   for(const [joint,offset] of b.pins)joint.offset=offset
   if(commit(b.t,data)===false){
    b.list.forEach((t,i)=>t.pose=b.start[i])
@@ -235,6 +395,17 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
   }
   if(!active.size){lag=0;return}
   lag+=elapsed
+  if(lag<step)return
+  // Include next-frame travel and large animals in this broad phase.
+  // The exact test below uses the current pose at every physics step.
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(const b of active.values()){
+   const [x,y]=b.center,r=b.radius+6
+   x0=Math.min(x0,x-r);x1=Math.max(x1,x+r)
+   y0=Math.min(y0,y-r);y1=Math.max(y1,y+r)
+  }
+  animals=getAnimals?.((x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1)||[]
+  held=hold
   while(lag>=step){
    lag-=step
    for(const [key,b] of active){
@@ -257,7 +428,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
    if(resume&&valid(b.t)){
     wake(b.t)
     const next=active.get(b.t.group||b.t)
-    if(next)Object.assign(next,{vel:b.vel,omega:b.omega,spin:b.spin,quiet:b.quiet,grounded:b.grounded})
+    if(next)Object.assign(next,{vel:b.vel,yawRate:b.yawRate,omega:b.omega,tipAxis:b.tipAxis,spin:b.spin,quiet:b.quiet,grounded:b.grounded})
    }
   }
  }
@@ -275,5 +446,5 @@ function timberPhysics(g,shop,beams,mesh,commit,settled){
    if(b){b.vel=a.slice(2,5);b.omega=a[5];b.spin=a[6]}
   }
  }
- return {tick,flush,wake,nearby,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();last=undefined;lag=0}}
+ return {tick,flush,wake,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
 }

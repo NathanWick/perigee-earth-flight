@@ -4,7 +4,8 @@
 struct Row {
  U id;float y,centre,dir,bed,phase,dy,radius,reach,loft,flow,level;
  float trib,braid,spur,lip,pool,waterWidth,channel,shaft;
- bool wet,window,giant;
+ bool wet,window,giant,still;
+ float datum;
 };
 Row rows[512];
 bool giant(U id,int j){
@@ -45,7 +46,11 @@ const Row& survey(Site s){
  p.channel=p.pool+(6*sin1(t*.108f+wave)+2.3f*sin1(.225f*t))*sm(-8,-43,t);
  p.waterWidth=(2.55f+.54f*sin1(.132f*t+wave))*sm(-111,-102,t);
  p.flow=mx(0,-t-19);
- p.level=floor(mid,s,0)-1.25f+.056f*p.flow*sm(0,21,p.flow);
+ // Some feeder beds are abandoned. Keep the surveyed rock (including
+ // the dry channel uphill) identical in existing worlds.
+ p.still=p.wet&&!first&&random(11)<.33f;
+ p.datum=floor(mid,s,0)-1.25f;
+ p.level=p.datum+.056f*p.flow*sm(0,21,p.flow);
  return p;
 }
 struct Gallery {
@@ -104,7 +109,7 @@ Gallery gallery(const Row &p,float x){
  }
  float shaft=p.window?root(sq((u-p.shaft)*1.09f)+sq((t-6)*.78f))+.7f*corrugation:1000;
  float light=1/(1+.006f*shaft*shaft);
- return {margin,p.bed+mx(3.7f,roof+drip),ground,p.level,wet,light,sm(-10,-33,t),shaft};
+ return {margin,p.bed+mx(3.7f,roof+drip),ground,p.still?p.datum:p.level,wet,light,p.still?0.f:sm(-10,-33,t),shaft};
 }
 // Cache the half-metre samples used in repeated visibility gathers.
 // Only the unedited geology goes here. Digging remains a separate union.

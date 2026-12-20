@@ -109,6 +109,7 @@
 #joinTools div{display:flex;align-items:center;justify-content:center;gap:6px}
 #joinTools button{display:flex;align-items:center;justify-content:center;gap:6px;font:600 14px Space,system-ui;min-height:44px;min-width:42px;flex:1 1 auto;padding:6px 13px;background:#19394c;color:#f3fbff;border:1px solid #95d6fc33;border-radius:12px;white-space:nowrap;touch-action:manipulation}
 #joinTools svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#joinTools button[data-key=Enter]{white-space:normal;line-height:1.25;overflow-wrap:anywhere}
 #joinTools button:hover,#joinTools button:focus-visible{filter:brightness(1.24);border-color:#c4f1ff}
 #joinTools button:active{transform:translateY(1px)}
 #joinTools button[aria-pressed=true]{background:#134751;color:#89ffe3;border-color:#6cf3d6}
@@ -160,10 +161,10 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
 #woodGuide summary{cursor:pointer;color:#92f5da;font:14px Space,system-ui;padding:5px 0}
 #trailBag #woodTip{margin:6px 0;color:#e4f6ff}
 #trailBag #stock{font-size:12px}
-#joinTools[data-mode=ready] button[data-key=workbench]{color:#e5f4ff;border-color:#a7dbfa66}
+#joinTools[data-mode=ready] button[data-key=crafting]{color:#e5f4ff;border-color:#a7dbfa66}
 .locked #joinTools:not([data-mode=place])::after{content:"Esc for buttons";padding:5px 8px;background:#061523e8;border-radius:9px;text-align:center;font:12px Space;color:#fff}
-@media(max-width:740px){#joinTools button[data-key=workbench] svg{display:none}}
-#trailBag[data-workshop=yes] :is(#outfit,#makeFire,#siteText,#waitFire,#holdSnake,#packTorch,#campTime){display:none}
+@media(max-width:740px){#joinTools button[data-key=crafting] svg{display:none}}
+#trailBag[data-crafting=yes] :is(#woodGuide,#outfit,#makeFire,#siteText,#waitFire,#holdSnake,#packTorch,#campTime){display:none}
 #joinTools .modes{gap:5px}
 #joinTools .modes button{font-size:13px;min-height:34px;padding:5px 9px}
 #joinTools[data-blocked=true] .summary span{color:#ffb391}
@@ -215,3 +216,56 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
 #scout div button{flex:1 1 auto;white-space:nowrap;padding:8px 9px;font-size:14px;min-height:39px;border:1px solid #40677a;background:#133348}
 #scout div button:is(:hover,:focus-visible){background:#205666;border-color:#8dfce4}
 @media(max-width:520px){#scout{gap:8px;padding:10px}#scoutStatus{font-size:13px;flex-basis:108px}#scout div button{min-height:42px}}
+
+/* Craft and pack share the same shortcuts and inventory. */
+#trailBag{width:min(790px,94vw);max-height:91dvh;box-sizing:border-box}
+#trailBag[data-crafting=no]{width:min(450px,94vw)}
+#trailBag[data-crafting=no] #recipes{display:none}
+#trailBag[data-crafting=yes] .wood{position:absolute;top:30px;right:78px;padding:7px 12px;gap:8px}
+#trailBag[data-crafting=yes] .wood strong{font-size:18px}
+#packTabs{display:flex;gap:6px;margin:12px 0}
+#trailBag #packTabs button{width:auto;margin:0;padding:8px 16px;background:#ffffff0a;font-size:14px}
+#trailBag #packTabs [aria-pressed=true]{color:#072530;background:#8ff6d8}
+#trailBag #recipes{padding:5px 0}
+#trailBag #recipes>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+#trailBag #recipes>div button{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;text-align:center;gap:3px;border:1px solid #8ddaea30;margin:0;padding:7px 3px 10px;font-size:14px;line-height:1.2;background:linear-gradient(165deg,#204657,#102b3a);color:#f0faff;transition:transform .14s,border-color .14s}
+#trailBag #recipes>div button:is(:hover,:focus-visible,[data-pad=true]):enabled{transform:translateY(-2px);border-color:#94ffdf;background:#195365}
+#trailBag #recipes>div svg{width:100%;height:clamp(44px,8.7vh,82px);filter:drop-shadow(0 3px 2px #03192159)}
+#trailBag #recipes>div small{letter-spacing:.02em;color:#ffcf81;margin-top:auto;font:12px Space,system-ui}
+#trailBag #timberBins button{flex:1 1 20%}
+#joinTools .rackMeter{display:inline-flex;gap:3px;vertical-align:middle;margin-left:8px}
+#joinTools .rackMeter i{width:7px;height:13px;border-radius:3px;background:#ffffff21}
+@media(max-width:690px){
+ #trailBag{padding:18px}
+ #trailBag #recipes>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #trailBag #timberBins button{flex-basis:40%}
+ #trailBag[data-crafting=yes] .wood{top:23px;right:65px;font-size:12px}
+ #trailBag[data-crafting=yes] .wood svg{display:none}
+}
+#trailBag #craftAreas{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0 12px}
+#trailBag #craftAreas button{margin:0;flex:1 1 auto;width:auto;padding:9px 10px;justify-content:center;border-radius:10px;font-size:14px}
+#trailBag #craftAreas button[aria-pressed=true]{background:#8af2d3;color:#092032;border-color:#abffe7}
+#trailBag #recipes>div button[hidden]{display:none}
+#trailBag #recipes>div button:disabled{opacity:.65}
+#trailBag #recipes>div button:disabled small{color:#ffcca8}
+#trailBag #recipes>div svg{stroke:none}
+#trailBag #timberBins button{flex-direction:row;align-items:center}
+#trailBag #timberBins small{display:none}
+#trailBag[data-crafting=yes] h2{margin:2px 0 10px}
+#trailBag[data-crafting=yes] #stock{display:none}
+#trailBag #woodTip{font-size:13px}
+#trailBag #craftAreas button:focus-visible,#trailBag #recipes button:focus-visible{outline:2px solid #ffce76;outline-offset:2px}
+@media(max-height:720px){
+ #trailBag[data-crafting=yes]{padding:17px 21px}
+ #trailBag #woodTip{margin:1px 0 4px}
+ #trailBag #craftAreas,#timberBins{margin:7px 0 9px}
+ #trailBag #recipes>div svg{height:58px}
+}
+@media(max-width:600px){
+ #trailBag #craftAreas button{flex-basis:21%;padding:7px 4px;font-size:13px}
+ #trailBag #timberBins button{font-size:12px}
+}
+#joinTools strong.pieceKey{color:#ffcf61}
+#joinTools strong.groupKey{color:#71ffdc}
+#joinTools :is(.groupKey,.pieceKey)::before{content:'';display:inline-block;width:.6em;height:.6em;vertical-align:.03em;border:1.6px solid currentColor;border-radius:2px;margin-right:.4em}
+#joinTools .pieceKey::before{background:#ffcf614a;border-radius:50%}

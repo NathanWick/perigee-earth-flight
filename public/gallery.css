@@ -21,9 +21,9 @@
 .portrait{aspect-ratio:184/122;background:radial-gradient(ellipse at 46% 75%,#638885,#305467 62%,#204257)}
 .portrait:before{content:'';position:absolute;bottom:5%;left:26%;width:48%;height:9%;background:#071c2961;border-radius:50%;filter:blur(4px);z-index:-1}
 .portrait:after,.panorama:after{content:'';position:absolute;inset:0;background-position:inherit;background-repeat:no-repeat;transition:transform .2s}
-.portrait:after{background-image:url(./animals.webp?v=56);background-size:1200% 1200%;filter:drop-shadow(0 5px 4px #00131c48)}
+.portrait:after{background-image:url(./animals.webp?v=120);background-size:1200% 1200%;filter:drop-shadow(0 5px 4px #00131c48)}
 .panorama{aspect-ratio:16/9;background-color:#153348}
-.panorama:after{background-image:url(./forecasts.webp);background-size:300% 400%}
+.panorama:after{background-image:url(./forecasts.webp?v=120);background-size:300% 400%}
 #galleryLinks .portrait{aspect-ratio:16/9}
 #galleryLinks .portrait:after{inset:-9% 0}
 #menu button:is(:hover,:focus-visible) :is(.portrait,.panorama):after{transform:scale(1.055)}
@@ -91,3 +91,8 @@ body:has(dialog[open]) :is(#costRects,#liveCosts){visibility:hidden}
 #layerTrace:not(:empty){padding-bottom:9px;margin-bottom:8px;border-bottom:1px solid #a0eddc40;line-height:1.68;color:#d8eef8}
 #layerTrace strong{font-size:16px;color:#ffce7c}
 @media(max-width:760px),(max-height:580px){#liveCosts{font-size:11px;transform:scale(.76);transform-origin:top right;top:10%;width:380px}#liveCosts td,#liveCosts th{padding-left:5px}}
+#spawnMode{display:flex;gap:4px;background:#061725;padding:4px;border-radius:14px}
+#menu #spawnMode button{flex:1;min-height:36px;background:transparent;border:0;border-radius:10px;font:600 14px Space;color:#bcd6e5}
+#menu #spawnMode button[aria-pressed=true]{background:#88f1cf;color:#082c35}
+#animalGrid[data-eggs=true] button{position:relative}
+#animalGrid[data-eggs=true] button:after{content:"";position:absolute;top:6px;right:7px;width:16px;height:21px;transform:rotate(18deg);border-radius:50% 50% 50% 50% / 62% 62% 38% 38%;background:radial-gradient(circle at 40% 25%,#275269 12%,transparent 14%),radial-gradient(circle at 66% 57%,#275269 13%,transparent 15%),radial-gradient(circle at 30% 76%,#275269 9%,transparent 11%),#80f4cd;box-shadow:0 1px 4px #012b;border:1px solid #d8ffef}

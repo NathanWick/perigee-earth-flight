@@ -1,25 +1,50 @@
-// A metre grid exists only near soil edits. Unedited rivers and lakes
-// supply water. Replaying the soil journal reconstructs the same flood.
+// A metre grid exists only near soil edits. Rivers and sea have a head.
+// A closed surveyed lake instead contributes its original inventory once.
 namespace runoff {
 constexpr int N=2048;
 constexpr float dry=-50000;
-struct Tile{int x,y,next;bool dirty,seen,wet,core;U stamp;bool bank;};
-struct Node{float z,depth,bed,spill,head,level,next,front;int slot;};
+struct Tile{int x,y,next;bool dirty,seen,wet,core;U stamp;bool bank;int adjacent[4];};
+struct Node{float z,depth,bed,spill,head,level,next,front;int slot;bool finite;};
 Tile tile[N];Node cells[N*64];
 int table[4096],tiles,queue[N],heap[N*64+1],len;
 bool pending,busy,live;
-U epoch=1;
+// A new routing layout can bring water to a previously dry vertex.
+// Ordinary wave ticks only change levels in the existing footprint.
+U epoch=1,layout=1;
+// Hydraulics and collision always see the live clock. Track the footprint
+// of moving water separately so distant work cannot evict the local bed.
+struct WaterBounds {
+ float west=1e10f,south=1e10f,east=-1e10f,north=-1e10f;
+ void include(float x,float y,float pad=0){
+  west=mn(west,x-pad);east=mx(east,x+pad);
+  south=mn(south,y-pad);north=mx(north,y+pad);
+ }
+ void merge(const WaterBounds &b){
+  west=mn(west,b.west);east=mx(east,b.east);
+  south=mn(south,b.south);north=mx(north,b.north);
+ }
+ bool overlaps(float x,float y,float r)const{
+  return r>=0&&x+r>=west&&x-r<=east&&y+r>=south&&y-r<=north;
+ }
+};
+struct WaterView {
+ float x,y,r;bool set;
+ bool sees(const WaterBounds &b)const{return !set||b.overlaps(x,y,r);}
+} observer;
+WaterBounds fineArea,gridArea;
+U remoteTicks;bool fineBehind;
+API(waterBedVersion) U bedVersion(){return epoch-remoteTicks;}
 void schedule();void update();
 int moving[N*64],movingCount;
 float remainder;
 namespace river {namespace lake{void clear();float surface(float,float);} extern int halo;void init(int);}
 namespace reach{void reset();}
 namespace passage{
- void reset();void refresh();void settle();int advance(float);
+ void reset();void refresh();void settle();int tick();int work();
  bool snapshot();void restore();
  float volume();void clearDose();float mapDepth(int,int);
 }
-namespace flood{extern bool on;void rebed();}
+namespace flood{extern bool on;void rebed();bool discover(int,int);}
 // Keep a compact footprint for inland edits. Only connected waterways
 // need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
 struct Footprint{int x,y,next;bool idle;};
@@ -39,19 +64,26 @@ void reset(){
  if(recorded)memset(buckets,0,sizeof buckets);
  recorded=0;
  if(tiles)memset(table,0,sizeof table);
- tiles=movingCount=0;pending=false;remainder=0;++epoch;
+ ++layout;gridArea={};tiles=movingCount=0;pending=false;remainder=0;++epoch;
 }
+constexpr int dx[]={1,-1,0,0},dy[]={0,0,1,-1};
 int get(int i,int j,bool add=false){
  int &p=table[seed(i,j)&4095];
  for(int k=p;k;k=tile[k-1].next){
   auto &t=tile[k-1];if(t.x==i&&t.y==j)return k-1;
  }
  if(!add||tiles==N)return -1;
+ gridArea.include(i*8+4,j*8+4,6);
  int id=tiles++;tile[id]={i,j,p,true,false,false,0};p=id+1;river::init(id);
- for(int a=0;a<64;a++){auto &n=cells[id*64+a];n.depth=-1;n.front=0;n.level=dry;}
+ // Tiles live until reset. A new neighbour connects both directions.
+ for(int k=0;k<4;k++){
+  int other=get(i+dx[k],j+dy[k]);
+  tile[id].adjacent[k]=other;
+  if(other>=0)tile[other].adjacent[k^1]=id;
+ }
+ for(int a=0;a<64;a++){auto &n=cells[id*64+a];n.depth=-1;n.front=0;n.level=dry;n.finite=false;}
  return id;
 }
-constexpr int dx[]={1,-1,0,0},dy[]={0,0,1,-1};
 void changed(int x,int y,int r){
  int left=(x-r-5)>>3,right=(x+r+5)>>3,low=(y-r-5)>>3,high=(y+r+5)>>3;
  bool connected=false;
@@ -94,7 +126,7 @@ void touch(int x,int y){
 int neighbour(int i,int j){
  int x=(i&7)+dx[j],y=((i>>3)&7)+dy[j];
  if(U(x)<8&&U(y)<8)return (i&~63)+y*8+x;
- auto &t=tile[i>>6];return index(t.x*8+x,t.y*8+y);
+ int a=tile[i>>6].adjacent[j];return a<0?-1:a*64+(y&7)*8+(x&7);
 }
 // One indexed heap for both the ascending spill pass and descending
 // hydraulic head. Slots are zero when unvisited and negative when settled.
@@ -128,6 +160,7 @@ void refresh(int id){
    float soil=land(x,y);
    n.depth=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
    n.z=baseTerrain(x,y);
+   n.finite=n.depth>0&&soil>=.12f&&flood::discover(x,y);
   }
   float previous=fresh?0:mx(0,n.level-n.bed);
   n.bed=n.z+sculpt::offset(x,y)-n.depth;
@@ -143,9 +176,14 @@ void refresh(int id){
    if(n.depth>.001f)surface=mx(surface,n.z);
    n.level=mx(n.bed,surface);
   }else n.level=mx(n.bed,mn(n.level,n.bed+previous));
-  if(n.depth>.001f)t.wet=true;
+  if(n.finite)n.level=n.bed;
+  else if(n.depth>.001f)t.wet=true;
  }
 }
+// A refill from stored head propagates 13/12 as fast as a loss of
+// supply. Keep this ratio continuous into the long-distance solver.
+constexpr double closureScale=12;
+double refillDelay(double transit){return transit*closureScale/(closureScale+1);}
 #include "backwater.h"
 #include "catchment.h"
 void solve(int first){
@@ -160,6 +198,11 @@ void solve(int first){
   }
  }
  auto cut=river::partition(size);
+ if(cut.island){
+  // A short margin for spreading around an island, on edits only.
+  int before=size;river::extend(size,5);
+  if(size!=before)cut=river::partition(size);
+ }
  if(cut.high>=0){river::extend(size);cut=river::partition(size);}
  len=0;
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
@@ -175,8 +218,12 @@ void solve(int first){
  }
  river::resetGauge(size);
  if(!supplied)return;
- while(len){
-  int i=pop(false);
+ // Priority-Flood. Lower neighbours inherit the current escape height
+ // exactly, so drain that depression before popping the next saddle.
+ // The river path workspace is idle between partition and solve.
+ int queued=0;
+ while(len||queued){
+  int i=queued?river::path[--queued]:pop(false);
   for(int j=0;j<4;j++){
    int id=neighbour(i,j);if(id<0)continue;
    Node &n=cells[id];if(n.slot)continue;
@@ -184,7 +231,9 @@ void solve(int first){
    // local tailwater. A distant low outlet cannot lower the bank
    // through several hundred metres of already full river.
    float floor=n.depth>.001f&&cut.high<0?mx(n.bed,n.z):n.bed;
-   n.spill=mx(floor,cells[i].spill);put(id,false);
+   n.spill=mx(floor,cells[i].spill);
+   if(floor<=cells[i].spill){n.slot=-1;river::path[queued++]=id;}
+   else put(id,false);
   }
  }
  river::solve(size,cut);
@@ -192,12 +241,17 @@ void solve(int first){
  // isolated by dry ridges cannot produce water.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;
-  if(n.depth>.001f&&n.z>n.bed+.001f&&n.head==dry)n.head=n.z;
+  if(!n.finite&&n.depth>.001f&&n.z>n.bed+.001f&&n.head==dry)n.head=n.z;
   auto &r=river::state[i];
   if(r.downstream&&(cut.high<0||river::meter[first].station<0||r.side!=river::Outlet)){
-   r.delay=mx(0,r.distance-2)/10;r.refill=0;r.downstream=false;
+   r.delay=refillDelay(mx(0,r.distance-2)/10);r.refill=0;r.downstream=false;
   }else if(!r.downstream&&n.head<=n.z)r.delay=0;
-  if(n.head>n.bed+.001f)put(i,true);
+  // Only an edge can supply an unsurveyed bank. Interior channel
+  // cells already have their head and cannot accept a higher one.
+  if(n.head>n.bed+.001f)for(int k=0;k<4;k++){
+   int a=neighbour(i,k);
+   if(a>=0&&cells[a].depth<=.001f&&cells[a].bed<n.head-.012f){put(i,true);break;}
+  }
  }
  while(len){
   int i=pop(true);auto &p=cells[i];
@@ -225,6 +279,10 @@ void update(){
  busy=true;pending=false;
  for(int i=0;i<tiles;i++)tile[i].seen=false;
  for(int i=0;i<tiles;i++)if(tile[i].dirty&&!tile[i].seen)solve(i);
+ // Edits can reroute water well beyond the brush, including newly
+ // recruited halo tiles. Invalidate their water, independently of rock.
+ ++epoch;++layout;
+ for(int i=0;i<tiles;i++)if(tile[i].seen)tile[i].stamp=epoch;
  river::lake::rebuild();reach::sync();
  schedule();flood::rebed();busy=false;
 }
@@ -232,6 +290,16 @@ void update(){
 // channel must be reached over a wet edge before it can start filling.
 // All reads in one substep see the old level (no scan-direction bias).
 void schedule(){
+ // Recompute only when edits or a restored journal change the active
+ // grid. Include the coarse shelves and receding water beyond its edge.
+ fineArea={};fineBehind=false;
+ namespace lake=river::lake;
+ for(int i=0;i<lake::used;i++){
+  auto &a=lake::shelves[i];fineArea.include(a.x*4+2,a.y*4+2,2);
+ }
+ for(int i=0;i<lake::previous;i++){
+  auto &a=lake::tail[i];fineArea.include(a.x*4+2,a.y*4+2,2);
+ }
  movingCount=0;
  for(int i=0;i<tiles*64;i++){
   auto &n=cells[i];
@@ -241,12 +309,16 @@ void schedule(){
    n.level=target;n.front=r.delay=r.refill=0;continue;
   }
   if(n.head<=n.bed&&n.level<=n.bed+.001f){n.level=n.bed;n.front=0;continue;}
+  auto &a=tile[i>>6];fineArea.include(a.x*8+4,a.y*8+4,4);
   moving[movingCount++]=i;
  }
 }
 API(liveFlow) void liveFlow(int enabled){
- update();live=enabled!=0;remainder=0;
- passage::refresh();
+ // A save contains only unsettled cells. Finish replaying both sides
+ // of a roof opening at equilibrium before switching to live time,
+ // otherwise the already-wet span behind a saved wave starts dry.
+ update();passage::refresh();
+ live=enabled!=0;remainder=0;
  if(!live){schedule();passage::settle();}
 }
 // Rebuilding the journal (undo or co-op reconciliation) must not
@@ -265,7 +337,7 @@ API(snapshotFlow) int snapshotFlow(){
    auto &r=river::state[t*64+j];
    bool change=n.depth>.001f?ab(n.level-mx(n.z,n.bed))>.001f:d>.001f;
    p.level[j]=change?n.level:dry;
-   p.lag[j]=r.downstream?mx(0,r.distance-2)/10:-1;
+   p.lag[j]=r.downstream?refillDelay(mx(0,r.distance-2)/10):-1;
    wet|=p.level[j]!=dry;
   }
   if(wet){p.x=tile[t].x;p.y=tile[t].y;count++;}
@@ -325,16 +397,28 @@ API(flowStep) int flowStep(float seconds){
  if(!live)return 0;
  update();
  reach::step(mn(.35f,mx(0,seconds)));
- flood::advance(seconds);
- int underground=passage::advance(seconds);
- if(!movingCount&&!river::lake::previous&&!river::lake::filling()){remainder=0;return underground;}
+ // One fixed clock for every connected channel. Even when a slow
+ // frame spans multiple ticks, an opening exchanges water each tick,
+ // before the next one can read either side. Keep sleeping cells idle.
+ passage::refresh();
+ if(flood::on&&flood::lastEdit!=revision){
+  if(!flood::distantEdit())flood::wake();
+  flood::lastEdit=revision;
+ }
+ auto surface=[](){return movingCount||river::lake::previous||river::lake::filling();};
+ auto active=[&](){return surface()||flood::awake||passage::work();};
+ if(!active()){remainder=0;return 0;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=flowDt;
- if(remainder<dt)return movingCount+underground;
- bool changed=false;
- while(remainder>=dt&&(movingCount||river::lake::previous||river::lake::filling())){
-  changed|=river::lake::previous>0||river::lake::filling();
-  remainder-=dt;river::lake::tick(dt);
+ // One tenth of a second in float falls just shy of three ticks.
+ // Round at sub-microsecond boundaries instead of losing a whole step.
+ while(remainder+1.e-7f>=dt&&active()){
+  remainder=mx(0,remainder-dt);
+  if(flood::awake){flood::awake=flood::tick();stored=false;++epoch;}
+  passage::tick();
+  if(!surface())continue;
+  bool changed=river::lake::previous>0||river::lake::filling();
+  river::lake::tick(dt);
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];
    float goal=mx(n.head,n.bed);
@@ -392,16 +476,31 @@ API(flowStep) int flowStep(float seconds){
    }
   }
   movingCount=out;
+  if(changed){
+   ++epoch;
+   if(!observer.sees(fineArea)){++remoteTicks;fineBehind=true;}
+  }
  }
- if(changed)++epoch;
- return movingCount+underground;
+ if(!active())remainder=0;
+ return movingCount+passage::work();
 }
-U stamp(float x,float y){
- int a=get(int(fl(x))>>3,int(fl(y))>>3);
+// Cache exclusions, never a water level. Shelves may still fill in
+// the future, so the whole candidate area stays live. Free floods can
+// leave the grid without a routing change and always bypass this cache.
+U stamp(float x,float y,U &excluded){
+ if(!flood::on){
+  if(excluded==layout)return 0;
+  if(!reach::count&&!gridArea.overlaps(x,y,0)&&!river::lake::bounds.overlaps(x,y,0)){
+   excluded=layout;return 0;
+  }
+ }
+ int a=gridArea.overlaps(x,y,0)?get(int(fl(x))>>3,int(fl(y))>>3):-1;
  U mark=a<0?0:tile[a].stamp;
  U wet=flood::stamp(fl(x),fl(y));if(wet>mark)mark=wet;
- if(a<0&&river::lake::surface(x,y)>dry)mark^=epoch;
- if(reach::count)mark^=reach::wetStamp(x,y);
+ bool watch=a>=0||river::lake::bounds.overlaps(x,y,0);
+ if(a<0&&watch&&river::lake::surface(x,y)>dry)mark^=epoch;
+ if(reach::count)mark^=reach::wetStamp(x,y,watch);
+ if(!watch&&!flood::on)excluded=layout;
  return mark;
 }
 
@@ -437,6 +536,7 @@ Sample point(int x,int y){
  int a=index(x,y);
  if(a<0)return {-1,0};
  auto &n=cells[a];
+ if(n.finite&&strata::cut(x,y))return {0,n.bed-terrainZ(x,y)};
  // Preserve the exact surveyed depth before a wave reaches this tile.
  if(n.level==n.z&&n.bed==n.z-n.depth)return {n.depth,0};
  float d=mx(0,n.level-n.bed);
@@ -462,6 +562,14 @@ Sample baseline(float x,float y){
  if(busy)return {-1,0};
  if(pending)update();
  auto a=localSample(x,y);
+ if(a.depth<0&&flood::lakeCount){
+  int i=fl(x),j=fl(y);
+  auto depth=[](int u,int v){
+   int k=flood::id(u,v);return k<0?0.f:flood::pool[k].natural;
+  };
+  float d=mix(mix(depth(i,j),depth(i+1,j),x-i),mix(depth(i,j+1),depth(i+1,j+1),x-i),y-j);
+  if(d>0)return {0,-d};
+ }
  if(a.depth<0&&(river::lake::used||river::lake::previous)){
   float pool=river::lake::surface(x,y);
   if(pool>dry){
@@ -491,7 +599,7 @@ Sample baseline(float x,float y){
   auto &n=cells[i];
   // A real upstream pool sets its own stage. Merely changing the bed
   // downstream must not restore the channel's original supply.
-  if(n.head>n.z+.01f||lookup(fl(x),fl(y)))return a;
+  if((n.head>n.z+.01f&&(river::state[i].pool||n.depth<=.001f))||lookup(fl(x),fl(y)))return a;
  }
  // Remove water from the surface down. Higher banks emerge first.
  // Fade out the local spill detail before its solver boundary.
@@ -523,15 +631,20 @@ Sample sample(float x,float y){
 // Walk on exposed sediment instead of hovering at the old waterline.
 // Do not change the geologic reference used by the terrain editor.
 float floorShift(float x,float y){
- if((!tiles&&!reach::count)||busy)return 0;
- auto a=baseline(x,y);
+ if((!tiles&&!reach::count&&!flood::lakeCount)||busy)return 0;
+ auto a=flood::lakeCount?sample(x,y):baseline(x,y);
  return a.depth<0?0:mn(0,a.lift);
 }
 // The canvas map queries only modified water. Untouched land does not
 // require a terrain evaluation and keeps its original coverage.
 API(impounded) int impounded(float x,float y){
- if(!tiles)return 0;
+ if(!tiles&&!flood::on)return 0;
  if(pending)update();
+ int k=flood::id(fl(x),fl(y));
+ if(k>=0){
+  if(flood::pool[k].water>.01f)return 1;
+  if(flood::pool[k].natural)return -1;
+ }
  int i=index(fl(x),fl(y));
  if(i>=0){
   auto &n=cells[i];
@@ -543,6 +656,10 @@ API(impounded) int impounded(float x,float y){
  return top>dry&&top>terrainZ(x,y)?1:0;
 }
 API(flowTiles) int flowTiles(){return tiles;}
+// Map overlays visit only the hydraulic tiles that intersect the view.
+API(flowOrigin) int flowOrigin(int id,int axis){
+ return U(id)<U(tiles)?8*(axis?tile[id].y:tile[id].x):0;
+}
 API(flowSpill) float flowSpill(int x,int y){update();int a=index(x,y);return a<0?dry:cells[a].spill;}
 }
 API(terrainLevel) float freeSurface(float x,float y){

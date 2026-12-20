@@ -65,3 +65,17 @@ for(const range of [45,68,120,170,215]){
  assert(dry&&wet,'missing crest or reservoir at '+range)
 }
 console.log('Dry crest and wet reservoir kept separate through 215 m of camera travel')
+// Even a small gap between two arms can feed the entire reach. The
+// guide must identify a real wet route and disappear when it closes.
+m.resetWorld();m.liveFlow(1)
+for(let i=-24;i<=24;i+=2)if(Math.abs(i)>6)for(let j=0;j<4;j++)m.edit(x+i,0,0,20)
+step(2)
+assert.equal(m.riverStatus(x+8,0),1)
+assert(m.riverGap(x+8,0,2))
+const gapX=m.riverGap(x+8,0,0),gapY=m.riverGap(x+8,0,1)
+assert(m.waterDepth(gapX,gapY)>0)
+for(let i=-6;i<=6;i+=2)for(let j=0;j<4;j++)m.edit(x+i,0,0,20)
+step(2)
+assert.equal(m.riverStatus(x+8,0),3)
+assert(!m.riverGap(x+8,0,2))
+console.log('Open bypass detected and closed by joining the two embankments')

@@ -7,7 +7,7 @@ globalThis.worlds=(()=>{
  const title=()=>{by('worldLabel').textContent=vault.current.name}
  const status=text=>{by('worldMessage').textContent=text}
  const when=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Unsaved'
- const solo=()=>loaded&&!suspended&&!room&&!switching
+ const solo=()=>!globalThis.fieldSession&&loaded&&!suspended&&!room&&!switching
  const error=e=>e.name==='QuotaExceededError'?'Storage full. Export a backup file now.':e.message||'Could not save your world.'
  function report(e){
   const message=error(e)
@@ -55,8 +55,8 @@ globalThis.worlds=(()=>{
  function capture(){
   flushing=true
   try{
-   fieldcraft.flush();trail.flush()
-   return {entries:vault.snapshot(),water:waterSnapshot(),runtime:{
+   fieldcraft.flush();trail.flush();companions.flush()
+   return {streams:vault.current.streams===1?1:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
     player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio||needsSound,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
     flood:waterLab.snapshot()
@@ -137,6 +137,7 @@ globalThis.worlds=(()=>{
   const w=vault.current
   by('worldPrompt').hidden=true
   by('worldCurrent').textContent=w.name
+  by('worldRivers').textContent=w.streams===1?'Worldwide tributaries':'Original terrain · Start a new world for worldwide tributaries'
   by('worldStatus').textContent=solo()?'Autosave · '+when(w.updated):'Co-op expedition'
   status(solo()?lastError:'Leave co-op to manage your solo worlds.')
   for(const id of actions)by(id).disabled=!solo()
@@ -210,5 +211,15 @@ globalThis.worlds=(()=>{
   await save();go((await vault.create(name,data)).id)
  })
  title()
- return {show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto}
+ async function visitSandbox(url){
+  if(busy||switching)return
+  if(!solo())return notify('Return to solo play to visit the sandbox')
+  busy=true
+  try{
+   await save()
+   switching=true
+   location.assign(url)
+  }catch(e){busy=false;switching=false;report(e)}
+ }
+ return {show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()

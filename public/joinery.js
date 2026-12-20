@@ -74,13 +74,463 @@ function createJoinery(){
    return {f,side:a+b>0?1:0,reverse:a>0?1:0}
   }
  }
- const recipes=[['sawn','Sawn plank',1],['pillar','Pillar',1],['fence','Fence',3],['door','Door',3],['gate','Gate',4],['tracks','Tracks',4]]
+ const recipes=[['sawn','Sawn plank',1],['pillar','Pillar',1],['fence','Fence',3],['door','Door',3],['gate','Gate',4],['tracks','Tracks',4],['rack','Log rack',4]]
+ // Journal recipe numbers are permanent. Append new entries at the end.
+ // The thumbnail, placement preview and saved assembly use the same parts.
+ const furniture=[
+  ['innBench','Inn bench',2,'Town'],['cabinBench','Cabin bench',3,'Town'],['gallerySeat','Zoo bench',2,'Town'],
+  ['hallTable','Banquet table',4,'Town'],['stall','Market stall',14,'Town'],['well','Village well',8,'Town'],
+  ['belfry','Bell tower',18,'Town'],['chalet','Log chalet',28,'Town'],['shelter','Zoo shelter',12,'Town'],['pavilion','Pavilion',16,'Town'],
+  ['porchRail','Porch railing',2,'Building'],['steps','Porch steps',3,'Building'],['stair','Gallery stairs',6,'Building'],
+  ['deck','Deck panel',4,'Building'],['gable','Roof truss',3,'Building'],['roofKit','Gable roof',9,'Building'],
+  ['footbridge','Zoo bridge',9,'Building'],['wallKit','Log wall',7,'Building'],['windowKit','Window wall',6,'Building'],['entry','Door frame',4,'Building'],
+  ['stool','Milking stool',1,'Seats'],['windsor','Spindle chair',2,'Seats'],['armchair','Armchair',2,'Seats'],['rocker','Rocking chair',3,'Seats'],
+  ['lounger','Sun lounger',3,'Seats'],['sofa','Lodge sofa',4,'Seats'],['cornerSeat','Corner sofa',6,'Seats'],
+  ['swingSeat','Porch swing',6,'Seats'],['throne','High throne',4,'Seats'],['pew','Long pew',3,'Seats'],
+  ['trestle','Trestle table',3,'Home'],['sideTable','Side table',1,'Home'],['lowTable','Coffee table',2,'Home'],
+  ['writing','Writing desk',3,'Home'],['bookcase','Bookcase',3,'Home'],['cupboard','Cupboard',4,'Home'],['dresser','Dresser',3,'Home'],
+  ['bed','Sleigh bed',4,'Home'],['bunk','Bunk beds',6,'Home'],['chest','Hope chest',2,'Home'],
+  ['picnic','Picnic table',5,'Garden'],['cart','Handcart',4,'Garden'],['planter','Planter box',2,'Garden'],['arch','Rose arch',4,'Garden'],
+  ['pergola','Pergola',8,'Garden'],['birdhouse','Birdhouse',1,'Garden'],['kennel','Doghouse',3,'Garden'],
+  ['signpost','Trail sign',1,'Garden'],['potting','Garden table',3,'Garden'],['wheel','Water wheel',5,'Garden'],
+  // Only append. Recipe numbers and individual member indices are journal IDs.
+  ['paddock','Animal pen',12,'Zoo'],['manger','Feeding rack',2,'Zoo'],['trough','Water trough',2,'Zoo'],
+  ['shade','Shade den',5,'Zoo'],['perches','Climbing tree',3,'Zoo'],['forage','Forage patch',2,'Zoo']
+ ]
+ recipes.push(...furniture)
+ // Dimensions are in metres. Front is -Y. Planks run along the grain
+ // and cylindrical parts keep genuine end faces, even on diagonal braces.
+ function furnish(key,beam,board){
+  const signs=[-1,1],X=[1,0,0],Y=[0,1,0],Z=[0,0,1]
+  const box=(x,y,z,w,d,h)=>{
+   if(h>Math.max(d,w))board([x,y,z-h/2],[x,y,z+h/2],w/2,d/2,X)
+   else if(d>w)board([x,y-d/2,z],[x,y+d/2,z],w/2,h/2,X)
+   else board([x-w/2,y,z],[x+w/2,y,z],d/2,h/2,Y)
+  }
+  const post=(x,y,h,r=.06,z=0)=>beam([x,y,z],[x,y,z+h],r)
+  const legs=(x,y,h,r=.06,z=0)=>{for(const i of signs)for(const j of signs)post(x*i,y*j,h,r,z)}
+  const rail=(x,y,z,w,r=.05)=>beam([x-w/2,y,z],[x+w/2,y,z],r)
+  function slats(w,d,z,count,t=.08,x=0,y=0){
+   for(let i=0;i<count;i++)box(x,y+d*((i+.5)/count-.5),z,w,d/count-.008,t)
+  }
+  function rim(w,d,z,h,t=.08){
+   for(const s of signs){
+    box(0,s*(d-t)/2,z,w,t,h)
+    box(s*(w-t)/2,0,z,t,d-2*t,h)
+   }
+  }
+  function truss(w,y,z,h,r){
+   rail(0,y,z,w,r)
+   post(0,y,h,r*.73,z)
+   for(const s of signs){
+    beam([s*w/2,y,z],[0,y,z+h],r)
+    beam([0,y,z],[s*w/4,y,z+h/2],r*.63)
+   }
+  }
+  function roof(w,d,z,h,n=4){
+   const radius=Math.min(.087,w*.031)
+   for(const s of signs){
+    const side=unit([s*w/2,0,-h])
+    const run=Math.hypot(w/2,h)
+    for(let i=0;i<n;i++){
+     const [x,,v]=scale(side,run*(i+.5)/n)
+     board([x,-d/2,z+h+v],[x,d/2,z+h+v],run/(2*n),radius*.61,side)
+    }
+    beam([s*w/2,-d/2,z],[s*w/2,d/2,z],radius)
+   }
+   beam([0,-d/2-.08,z+h],[0,d/2+.08,z+h],radius*1.2)
+  }
+  function covered(w,d,h,rise){
+   legs(w/2,d/2,h,.105)
+   for(const s of signs){
+    truss(w+.35,s*d/2,h,rise,.082)
+    beam([s*w/2,-d/2,h],[s*w/2,d/2,h],.095)
+   }
+   roof(w+.35,d+.52,h,rise)
+  }
+  function fence(y,z,w){
+   for(const s of signs)post(s*w/2,y,1.16,.085,z)
+   rail(0,y,z+1.04,w,.075);rail(0,y,z+.41,w)
+  }
+  function ring(x,y,z,r,n,axis='z',t=.075){
+   const at=a=>axis==='z'?[x+r*Math.cos(a),y+r*Math.sin(a),z]:[x,y+r*Math.cos(a),z+r*Math.sin(a)]
+   for(let i=0;i<n;i++)beam(at(2*Math.PI*i/n),at(2*Math.PI*(i+1)/n),t)
+  }
+  function table(w,d,h,brace=false){
+   legs(w/2-.13,d/2-.12,h-.04,.065)
+   slats(w,d,h,Math.ceil(d/.24))
+   rim(w-.16,d-.14,h-.105,.13,.06)
+   if(brace)for(const s of signs)beam([-w*.4,s*d*.36,.13],[w*.4,s*d*.36,h-.08],.042)
+  }
+  function seat(w,d,h,arms=true){
+   const x=w/2-.075,y=d/2-.08
+   slats(w,d,.435,3,.09)
+   for(const s of signs){
+    post(s*x,y,h,.065)
+    post(s*x,-y,arms?.72:.4)
+    if(arms)box(s*x,0,.72,.15,d+.04,.075)
+   }
+   rail(0,y,h,w,.072)
+   const n=Math.round(w/.16)
+   for(let i=0;i<n;i++)post((i-(n-1)/2)*(w-.25)/n,y,h-.45,.033,.45)
+  }
+  switch(key){
+   case 'paddock':
+    for(const [x,y] of [[-4,-4],[4,-4],[4,4],[-4,4],[-1.2,-4],[1.2,-4]])post(x,y,1.52,.12)
+    for(const h of [.3,.78,1.26]){
+     box(0,4,h,8,.12,.2)
+     for(const s of signs){
+      box(s*4,0,h,.12,8,.2)
+      box(s*2.6,-4,h,2.8,.12,.2)
+     }
+    }
+    for(const x of [-1.06,1.06])post(x,-4,1.27,.073,.14)
+    for(const h of [.29,.78,1.27])box(0,-4,h,2.16,.112,.15)
+    beam([-1.06,-4.08,.23],[1.06,-4.08,1.31],.065)
+    break
+   case 'manger':
+    legs(.71,.33,.92)
+    slats(1.45,.66,.31,4)
+    for(const s of signs){
+     rail(0,s*.33,.85,1.53)
+     box(s*.71,0,.59,.07,.66,.54)
+     for(let i=-3;i<=3;i++)beam([i*.18,s*.06,.34],[i*.18,s*.33,.85],.033)
+    }
+    break
+   case 'trough':
+    legs(.58,.26,.22)
+    box(0,0,.24,1.66,.82,.09)
+    rim(1.66,.82,.41,.31)
+    for(const x of [-.5,.5])box(x,0,.14,.15,.86,.14)
+    break
+   case 'shade':
+    legs(1.32,.95,1.64,.108)
+    for(const s of signs){
+     truss(2.82,s*.95,1.58,.66,.08)
+     for(let i=0;i<6;i++)box(s*1.32,0,.13+i*.25,.11,1.98,.24)
+     for(let i=0;i<7;i++){
+      const x=(i+.5)*.234
+      box(x*s,0,2.3-.46*x,.245,2.57,.126)
+     }
+    }
+    for(let i=0;i<6;i++)box(0,.95,.13+i*.25,2.65,.11,.24)
+    break
+   case 'perches':
+    box(0,0,.09,.25,1.12,.18)
+    post(0,0,2.35,.18)
+    for(const s of signs){
+     beam([0,0,.82],[s*.83,0,s*.41+1.58],.1)
+     box(s*.8,0,s*.41+1.6,.83,.84,.112)
+     box(0,s*.4,.09,1.34,.16,.18)
+     box(s*.48,0,.14,.14,1.14,.13)
+    }
+    rail(0,0,2.35,1.4,.075)
+    break
+   case 'forage':
+    box(0,0,.055,1.64,1.3,.11)
+    rim(1.64,1.3,.18,.22)
+    for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++)
+     post(i*.29,j*.34,.2+.16*Math.cos(i*5+j),.086,.1)
+    break
+   case 'innBench':case 'cabinBench':case 'gallerySeat':{
+    const w={innBench:2.4,cabinBench:3.75,gallerySeat:2.6}[key]
+    for(const s of signs){
+     post(s*(w/2-.18),0,.39,.12)
+     post(s*(w/2-.18),.24,.41,.048,.46)
+    }
+    box(0,0,.45,w,.57,.12);box(0,.25,.82,w,.085,.34)
+    break
+   }
+   case 'hallTable':
+    for(const s of signs){
+     post(s*1.38,0,.82,.088);box(s*1.38,0,.053,.2,.83,.106)
+    }
+    box(0,0,.87,3.4,1,.14);rail(0,0,.33,2.8)
+    break
+   case 'stall':
+    covered(3.6,2.1,2.48,.98)
+    for(let j=0;j<4;j++)rail(0,-1.05,.115+j*.22,3.6,.115)
+    box(0,-1.05,.96,3.87,.76,.15)
+    break
+   case 'well':
+    for(let i=0;i<3;i++)ring(0,0,.12+.23*i,1.09,12,'z',.12)
+    for(const s of signs)post(s*1.09,0,2.08,.09)
+    rail(0,0,1.4,2.54,.087);truss(2.64,0,2.08,.69,.075);roof(2.64,1.72,2.08,.69,3)
+    break
+   case 'belfry':
+    covered(2.38,2.38,5.8,1.68);slats(2.68,2.68,3.97,7,.14)
+    for(const s of signs){
+     beam([-1.19,1.19*s,.26],[1.19,1.19*s,3.9],.081)
+     beam([1.19*s,1.19,.26],[1.19*s,-1.19,3.9],.081)
+    }
+    rail(0,0,5.8,2.4,.09);post(0,0,.84,.13,4.96)
+    for(let i=0;i<3;i++)ring(0,0,5.34-i*.15,.18+i*.085,8,'z',.088)
+    break
+   case 'chalet':
+    covered(3.4,3.2,2.54,1.25);slats(3.6,3.4,.06,9,.12)
+    for(let j=0;j<8;j++){
+     const z=.27+.3*j
+     rail(0,1.6,z,3.4,.151)
+     if(j===7)rail(0,-1.6,z,3.4,.151)
+     for(const s of signs){
+      if(j!==7)rail(s*1.19,-1.6,z,1.02,.151)
+      for(const end of signs)if(j>=3&&j<=5)beam([s*1.7,end*.6,z],[s*1.7,end*1.6,z],.151)
+      if(j<3||j>5)beam([s*1.7,-1.6,z],[s*1.7,1.6,z],.151)
+     }
+    }
+    break
+   case 'shelter':
+    covered(3,2.2,2.25,.9)
+    for(let i=0;i<4;i++){
+     rail(0,1.1,.13+.25*i,3,.13)
+     for(const s of signs)beam([s*1.5,0,.13+.25*i],[s*1.5,1.1,.13+.25*i],.13)
+    }
+    break
+   case 'pavilion':
+    covered(3.6,3.6,2.72,1.44);slats(3.85,3.85,.075,10,.15)
+    for(const s of signs)fence(s*1.8,.15,3.6)
+    break
+   case 'porchRail':fence(0,0,3);break
+   case 'steps':case 'stair':{
+    const n=key==='steps'?4:10,w=n===4?2.1:2.7
+    for(let i=0;i<n;i++)box(0,(i-(n-1)/2)*.39,.16+i*.23,w,.4,.15)
+    for(const s of signs)beam([s*w*.39,-n*.195,.06],[s*w*.39,n*.195,n*.23-.07],.1)
+    break
+   }
+   case 'deck':
+    slats(3,2,.205,6,.13)
+    for(const s of signs)beam([s*1.12,-1, .07],[s*1.12,1,.07],.07)
+    break
+   case 'gable':truss(3.4,0,.105,1.23,.105);break
+   case 'roofKit':
+    for(const s of signs)truss(3.4,s*1.5,.09,1.23,.09)
+    roof(3.4,3.5,.09,1.23)
+    break
+   case 'footbridge':
+    for(let i=0;i<10;i++)box(0,(i-4.5)*.4,.31,2.9,.4,.15)
+    for(const s of signs){
+     const x=s*1.38
+     beam([x,-2,.12],[x,2,.12],.12)
+     for(const j of signs)post(x,j*1.94,1.1,.085,.38)
+     for(const z of [.81,1.4])beam([x,-2,z],[x,2,z],.068)
+    }
+    break
+   case 'wallKit':case 'windowKit':
+    for(let i=0;i<7;i++){
+     const z=.18+.36*i
+     if(key==='windowKit'&&i>=2&&i<=4)for(const s of signs)rail(s*1.07,0,z,.86,.18)
+     else rail(0,0,z,3,.18)
+    }
+    if(key==='windowKit')box(0,-.05,.724,1.34,.5,.086)
+    break
+   case 'entry':
+    for(const s of signs){
+     post(.83*s,0,2.54,.15)
+     beam([s*.83,0,1.82],[s*.34,0,2.45],.08)
+    }
+    rail(0,0,2.53,2.22,.13)
+    break
+   case 'stool':
+    slats(.48,.44,.48,2)
+    for(const x of [-1,0,1])beam([.23*x,x?-.18:.23,.01],[.14*x,x?-.12:.13,.45],.052)
+    break
+   case 'windsor':seat(.59,.53,1.02,false);break
+   case 'armchair':seat(.84,.77,.99);break
+   case 'rocker':
+    seat(.74,.76,1.15)
+    for(const s of signs)for(let i=-3;i<3;i++){
+     const at=j=>[s*.295,j*.197,.022*j*j-.08]
+     beam(at(i),at(i+1),.055)
+    }
+    break
+   case 'lounger':
+    for(const s of signs){
+     beam([s*.36,-1,.31],[s*.36,.33,.31],.056)
+     beam([s*.36,.33,.31],[s*.36,1,.98],.056)
+     for(const y of [-.84,.37])post(s*.36,y,.34)
+    }
+    slats(.84,1.35,.4,6,.07,0,-.336)
+    for(let i=0;i<4;i++)board([-.42,.37+i*.16,.51+i*.16],[.42,.37+i*.16,.51+i*.16],.108,.035,unit([0,1,1]))
+    break
+   case 'sofa':case 'cornerSeat':
+    seat(2.14,.84,.93)
+    for(const s of signs)box(s*1.01,0,.54,.14,.81,.33)
+    if(key==='cornerSeat'){
+     for(const x of [.35,.99])post(x,-1.49,.4)
+     slats(.8,1.2,.435,4,.09,.67,-1.02)
+     box(1,-1.02,.71,.14,1.2,.48)
+    }
+    break
+   case 'swingSeat':
+    for(const s of signs){
+     for(const j of signs)beam([s*1.33,j*.86,.015],[s*1.33,0,2.3],.08)
+     for(const j of signs)beam([s*.97,j*.3,.47],[s*.97,0,2.3],.027)
+    }
+    rail(0,0,2.3,3.04,.103)
+    slats(2.08,.72,.47,3)
+    for(const s of signs)post(s*.95,.31,.68,.05,.47)
+    for(let i=0;i<3;i++)box(0,.31,.64+i*.2,2,.083,.181)
+    break
+   case 'throne':
+    seat(.98,.78,1.42)
+    for(let i=-2;i<=2;i++)box(.176*i,.315,1.47,.166,.09,.98-.2*Math.abs(i))
+    for(const s of signs)post(s*.416,-.314,.21,.081,.71)
+    break
+   case 'pew':
+    slats(2.66,.62,.475,3)
+    for(const s of signs)box(s*1.33,0,.362,.102,.66,.724)
+    box(0,.28,.77,2.72,.105,.6);rail(0,.28,1.07,2.86,.068)
+    break
+   case 'trestle':
+    slats(2.16,1,.83,5)
+    for(const s of signs){
+     for(const j of signs)beam([s*.77,j*.45,0],[s*.77,-j*.36,.77],.082)
+     box(s*.77,0,.755,.16,.98,.082)
+    }
+    rail(0,0,.42,1.85,.066)
+    break
+   case 'sideTable':table(.62,.58,.61);break
+   case 'lowTable':table(1.32,.75,.39);slats(1.14,.59,.12,3,.054);break
+   case 'writing':
+    table(1.54,.82,.825)
+    for(const x of [-.69,.28,.69])box(x,.27,1.052,.068,.26,.4)
+    box(0,.27,1.29,1.52,.3,.08)
+    box(.49,.27,1.05,.44,.27,.049)
+    box(.47,-.315,.61,.38,.15,.2)
+    rail(.47,-.407,.61,.14,.032)
+    break
+   case 'bookcase':case 'cupboard':case 'dresser':case 'chest':{
+    const shelf=key==='bookcase',tall=key==='cupboard',low=key==='chest'
+    const w=tall?1.34:1.18,h=low?.59:tall?1.92:shelf?1.78:.94,d=shelf?.37:.62
+    for(const s of signs)box(s*(w-.08)/2,0,h/2,.08,d,h)
+    for(const z of [.065,h-.047])box(0,0,z,w+.12,d+.08,.094)
+    if(shelf){
+     for(let i=1;i<=3;i++)box(0,0,i*h/4,w,d,.056)
+     beam([-.55,.19,.08],[.55,.19,h-.08],.035)
+    }else{
+     box(0,d/2-.03,h/2,w-.16,.06,h-.18)
+     const n=tall?2:low?1:3
+     for(let i=0;i<n;i++){
+      const mid=(i+.5)/n-.5
+      const x=tall?mid*(w-.16):0,z=tall?h/2:h/2+mid*(h-.21)
+      box(x,-d/2+.033,z,(w-.16)/(tall?2:1)-.012,.066,(h-.21)/(tall?1:n)-.015)
+      rail(tall?x*.34:0,-d/2-.034,z,tall?.11:.24,.042)
+     }
+     if(low)for(const s of signs)box(s*.42,0,h+.009,.095,d+.08,.033)
+    }
+    break
+   }
+   case 'bed':case 'bunk':{
+    const bunk=key==='bunk',w=bunk?1.05:1.61
+    for(const s of signs)for(const j of signs)post(s*w/2,j*1.06,bunk?1.93:j===1?1:.65,.074)
+    for(const z of bunk?[.4,1.5]:[.42]){
+     slats(w,2.1,z,9)
+     rim(w+.1,2.23,z-.07,.174,.096)
+     box(0,1.06,z+.205,w,.107,.41)
+     box(0,-1.06,z+.11,w,.09,.22)
+    }
+    if(bunk){
+     for(const x of [-.3,.3])post(x,-1.18,1.68,.039)
+     for(let j=0;j<5;j++)rail(0,-1.18,.26+j*.3,.6,.04)
+     for(const s of signs)beam([s*w/2,-1.06,1.84],[s*w/2,1.06,1.84],.052)
+    }else rail(0,1.06,.918,w+.18,.073)
+    break
+   }
+   case 'picnic':
+    slats(2.25,.92,.8,4)
+    for(const s of signs){
+     for(const j of signs)beam([s*.78,j*.79,.02],[s*.78,-j*.29,.76],.057)
+     box(s*.78,0,.34,.11,1.94,.128)
+     slats(2.25,.34,.442,2,.08,0,s*.82)
+    }
+    break
+   case 'cart':
+    slats(1,1.44,.57,5);rim(1.08,1.5,.838,.47,.092)
+    rail(0,0,.42,1.54,.071)
+    for(const s of signs){
+     beam([s*.39,-1.8,.48],[s*.39,.59,.48],.053)
+     post(s*.39,-1.09,.47,.044)
+     ring(s*.676,0,.42,.37,10,'x',.05)
+     for(let i=0;i<4;i++){
+      const y=.37*Math.cos(i*Math.PI/4),z=.37*Math.sin(i*Math.PI/4)
+      beam([s*.676,y,.42+z],[s*.676,-y,.42-z],.026)
+     }
+    }
+    break
+   case 'planter':
+    slats(1.42,.68,.06,3)
+    for(const z of [.165,.31,.455])rim(1.5,.76,z,.135)
+    legs(.71,.34,.58,.061)
+    break
+   case 'arch':
+    for(const s of signs){
+     for(const j of signs)post(s*1.06,j*.32,2.34,.074)
+     for(let i=0;i<5;i++)beam([s*1.06,-.36,.4+i*.37],[s*1.06,.36,.4+i*.37],.042)
+     truss(2.65,s*.32,2.3,.78,.071)
+    }
+    beam([0,-.62,3.08],[0,.62,3.08],.072)
+    break
+   case 'pergola':
+    legs(1.48,1.22,2.56,.098)
+    for(const s of signs){
+     box(0,s*1.22,2.56,3.8,.155,.21)
+     for(const j of signs)beam([1.48*j,s*1.22,1.76],[.72*j,s*1.22,2.52],.072)
+    }
+    for(let i=-4;i<=4;i++)box(i*.4,0,2.74,.145,3.23,.16)
+    break
+   case 'birdhouse':case 'kennel':{
+    const bird=key==='birdhouse',w=bird?.43:1.24,d=w*1.28,h=w*.78,z=bird?1.7:.065,t=bird?.046:.083
+    if(bird)post(0,0,z,.07)
+    box(0,0,z,w,d+.21,t)
+    for(const s of signs){
+     box(s*w/2,0,z+h/2,t,d,h)
+     box(s*w*.34,-d/2,z+h/2,w*.32,t,h)
+    }
+    box(0,d/2,z+h/2,w,t,h)
+    box(0,-d/2,z+h*.91,w*.4,t,h*.18)
+    if(bird)beam([0,-d/2-.19,z+.08],[0,-d/2,z+.08],.023)
+    if(bird)box(0,-d/2,z+.055,w*.42,t,.11)
+    roof(w*1.3,d+.18,z+h,w*.41,bird?2:3)
+    break
+   }
+   case 'signpost':
+    post(0,0,2.24,.087)
+    for(const s of signs){
+     box(0,-.107,1.68+s*.188,1.02,.083,.26)
+     for(const j of signs)beam([s*.49,-.107,1.68+s*.188+j*.094],[s*.677,-.107,1.68+s*.188],.052)
+    }
+    break
+   case 'potting':
+    table(1.69,.71,.875,true)
+    slats(1.56,.55,.2,3)
+    for(const s of signs)post(s*.72,.29,.78,.06,.88)
+    for(const z of [1.07,1.31,1.55])box(0,.29,z,1.51,.073,.153)
+    box(0,.15,1.67,1.74,.36,.076)
+    break
+   case 'wheel':
+    for(const s of signs){
+     for(const j of signs)beam([s*.43,j*.79,0],[s*.43,0,1.42],.08)
+     ring(s*.31,0,1.42,1.16,12,'x',.065)
+     for(let i=0;i<6;i++){
+      const y=1.16*Math.cos(i*Math.PI/6),z=1.16*Math.sin(i*Math.PI/6)
+      beam([s*.31,y,1.42+z],[s*.31,-y,1.42-z],.042)
+     }
+    }
+    rail(0,0,1.42,1.32,.104)
+    for(let i=0;i<12;i++){
+     const a=i*Math.PI/6,u=Math.cos(a),v=Math.sin(a)
+     board([-.36,1.16*u,1.42+1.16*v],[.36,1.16*u,1.42+1.16*v],.145,.04,[0,u,v])
+    }
+    break
+  }
+ }
  function pattern(kind,len,r,bark){
   const parts=[]
   const beam=(a,b,w=r)=>parts.push([...a,...b,w,bark,4])
   const board=(a,b,w,t,side)=>parts.push([...a,...b,w,bark,4,...side,t])
   const along=[1,0,0],across=[0,1,0],up=[0,0,1]
   const rail=(x1,x2,y,z,w,t)=>board([x1,y,z],[x2,y,z],w,t,up)
+  if(kind>=8&&recipes[kind-1])furnish(recipes[kind-1][0],beam,board)
   if(kind===0)beam([-len/2,0,0],[len/2,0,0])
   if(kind===1)board([-len/2,0,0],[len/2,0,0],r,Math.min(.065,r*.4),across)
   if(kind===2)beam([0,0,0],[0,0,len],.17)
@@ -102,6 +552,15 @@ function createJoinery(){
   if(kind===6){
    for(let i=-2;i<=2;i++)board([i*.6,-.96,0],[i*.6,.96,0],.094,.052,along)
    for(const y of [-.63,.63])board([-1.5,y,.12],[1.5,y,.12],.065,.068,across)
+  }
+  if(kind===7){
+   // The middle slat defines the moving local frame for all twelve bays.
+   for(const y of [0,-.47,.47])board([-1.34,y,.175],[1.34,y,.175],.225,.055,across)
+   for(const x of [-1.08,1.08]){
+    board([x,-.85,.06],[x,.85,.06],.11,.06,along)
+    for(const y of [-.73,.73])beam([x,y,.12],[x,y,1.36],.08)
+   }
+   for(const y of [-.73,.73])beam([-1.08,y,.47],[1.08,y,.47],.06)
   }
   return parts
  }
@@ -201,9 +660,9 @@ function createJoinery(){
  }
  // Restore a wall's local up from its parallel courses, even if a wall
  // was previously laid flat. A lone beam can also stand on either end.
- function levelAngles(poses,grab,post){
+ function levelAngles(poses,grab,post,facing){
   const x=unit(span(grab)),heading=unit([x[0],x[1],0])
-  const dir=Math.hypot(x[0],x[1])>.001?heading:[1,0,0]
+  const dir=facing||(Math.hypot(x[0],x[1])>.001?heading:[1,0,0])
   let up=bounds(grab).axes[2],best=Infinity
   for(const p of poses){
    if(p===grab||Math.abs(dot(unit(span(p)),x))<.999)continue
@@ -361,6 +820,88 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   }
   return t
  }
+ // Recipes keep their historical member numbering. A mechanism addresses
+ // the actual boards, including its fixed supports. A missing slot stays
+ // missing when a damaged item is copied, moved, saved or loaded.
+ function outfit(kind,list,place){
+  const [key,name,price,category]=geo.recipes[kind-1]
+  const item={key,name,price,category,list,controls:[]}
+  list.forEach(u=>u.item=item)
+  if(category==='Seats'||['innBench','cabinBench','gallerySeat','picnic'].includes(key)){
+   const shapes=geo.pattern(kind,3,.18,0)
+   const seats=shapes.map((p,i)=>({i,p})).filter(({p})=>p[12]&&p[10]>.99&&p[2]>.34&&p[2]<.51&&Math.abs(p[2]-p[5])<.01)
+   item.seat=seats.sort((a,b)=>Math.abs(a.p[1])-Math.abs(b.p[1]))[0]?.i
+  }
+  const range=(i,n)=>Array.from({length:n},(_,j)=>i+j)
+  function motion(label,ids,support,axis,angle,mode='swing'){
+   const control={label,ids,support,axis:place(axis),angle,mode,open:false}
+   item.controls.push(control)
+   for(const i of ids)list[i].control=control
+  }
+  if(key==='paddock')motion('gate',range(21,6),[4],[-1.2,-4,0,-1.2,-4,1],-1.55)
+  if(key==='cupboard')for(const i of [0,1]){
+   const side=i?1:-1
+   motion(i?'right door':'left door',[5+i*2,6+i*2],[i],[side*.59,-.31,0,side*.59,-.31,1],side*1.56)
+  }
+  if(key==='dresser')for(let i=0;i<3;i++)
+   motion(['bottom drawer','middle drawer','top drawer'][i],[5+2*i,6+2*i],[0,1],[0,0,0,0,-.39,0],0,'slide')
+  if(key==='writing'){
+   const n=list.length
+   motion('desk drawer',[n-2,n-1],[1,3],[0,0,0,0,-.28,0],0,'slide')
+  }
+  if(key==='chest')motion('lid',[3,7,8],[4],[0,.35,.54,1,.35,.54],-1.46)
+  if(key==='wheel')motion('Spin wheel',[...range(2,18),...range(22,18),...range(41,12)],[40],[0,0,1.42,1,0,1.42],Math.PI*2,'pulse')
+  if(key==='belfry')motion('Ring bell',range(list.length-25,25),[list.length-26],[0,0,5.8,1,0,5.8],.48,'rock')
+  if(key==='swingSeat')motion('Swing',[2,3,6,7,...range(9,list.length-9)],[8],[0,0,2.3,1,0,2.3],.29,'rock')
+  if(key==='rocker')motion('Rock',range(0,list.length),[0],[0,0,.08,1,0,.08],.13,'rock')
+  if(key==='well')motion('Turn crank',[38],[36,37],[0,0,1.4,1,0,1.4],Math.PI*2,'pulse')
+ }
+ function copyOutfit(item,copy,place){
+  const list=item.list.map(t=>copy.get(t)),controls=item.controls.map(h=>({...h,axis:place(h.axis)}))
+  const clone={...item,list,controls}
+  for(const u of list)if(u)u.item=clone
+  for(const h of controls)for(const i of h.ids)if(list[i])list[i].control=h
+ }
+ function intact(t,indices){
+  return !!t.item&&indices.every(i=>{
+   const u=t.item.list[i]
+   return u&&u.stage===3&&lookup(u.ids)===u&&(u===t||u.group&&u.group===t.group)
+  })
+ }
+ function mechanism(t){
+  if(!t?.item||t.rig||t.stage!==3)return
+  const {list,key,controls}=t.item
+  if(key==='gate'||key==='door'){
+   // Both the pivot stile and hinge jamb must still belong to this door.
+   if(!intact(t,[0,2])||!list[2].hinge||t.hinge&&t.hinge!==list[2].hinge)return
+   const h=list[2].hinge
+   if(!list.some((u,i)=>i>2&&u?.hinge===h&&intact(t,[i])))return
+   return {actor:list[2],label:(h.open?'Close ':'Open ')+key,hinge:h}
+  }
+  // Only the aimed drawer (or its handle) responds. Never retarget a
+  // missing drawer to the next one in the chest.
+  const h=t.control||(['chest','wheel','well','belfry','swingSeat','rocker'].includes(key)?controls[0]:null)
+  if(!h||!intact(t,h.ids)||!intact(t,h.support))return
+  const pulse=h.mode==='pulse'||h.mode==='rock'
+  return {actor:list[h.ids[0]],control:h,pulse,label:(pulse?'':h.open?'Close ':'Open ')+h.label}
+ }
+ function motionPose(p,axis,angle,amount){
+  const origin=axis.slice(0,3),v=geo.span(axis)
+  if(angle===0)return geo.transform([p],origin,geo.add(origin,geo.scale(v,amount)),q=>q)[0]
+  const n=geo.unit(v),c=Math.cos(angle*amount),s=Math.sin(angle*amount)
+  const rotate=q=>geo.add(geo.add(geo.scale(q,c),geo.scale(geo.cross(n,q),s)),geo.scale(n,geo.dot(n,q)*(1-c)))
+  return geo.transform([p],origin,origin,rotate)[0]
+ }
+ function actuate(t,v){
+  const h=mechanism(t)?.control
+  if(!h||v.length!==1||![0,1].includes(v[0])||!!v[0]===h.open||
+     h.mode!=='slide'&&h.mode!=='swing')return
+  for(const i of h.ids){
+   const part=t.item.list[i]
+   part.pose=motionPose(part.pose,h.axis,h.angle,h.open?-1:1)
+  }
+  h.open=!!v[0]
+ }
  function build(token){
   const [a,b]=address(token)
   let index=0
@@ -389,19 +930,40 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  // A single-piece cut follows existing nails. An offset is relative to
  // the first member, so rebase it when that member gets a new centre.
  // Never infer a new connection across the saw line or an adjacent wall.
- function severOne(t,n,half,token){
+ function severOne(t,n,half,token,windowCut){
   const list=parts(t),make=build(token),p=t.pose,f=half?.5:n/t.cm
   const a=make(section(p,0,f),n),b=make(section(p,f,1),t.cm-n)
   a.hull=b.hull=t.hull
   if(t.stockCm!=null){a.stockCm=t.stockCm*n/t.cm;b.stockCm=t.stockCm-a.stockCm}
-  const edges=links(t).map(e=>{
-   if(e.a!==t&&e.b!==t)return e
+  // Bits 1 and 2 identify freshly sawn start and end caps. Only new
+  // cuts use this rule. Historic action 15 keeps its original nail graph.
+  // A second slice frees the section bounded by the two cuts, even if
+  // the original automatic joint happened to be in its middle.
+  if(windowCut){
+   a.sawn=(t.sawn&1)|2
+   b.sawn=(t.sawn&2)|1
+  }
+  const edges=[]
+  for(const e of links(t)){
+   if(e.a!==t&&e.b!==t){edges.push(e);continue}
    const point=jointPoint(e),side=geo.dot(geo.sub(point,geo.at(p,f)),geo.unit(geo.span(p)))
-   const child=side<0?a:b
-   const edge=e.a===t?{a:child,b:e.b}:{a:e.a,b:child}
-   edge.offset=geo.sub(point,geo.mid(edge.a.pose))
-   return edge
-  })
+   const other=e.a===t?e.b:e.a
+   for(const child of [a,b]){
+    if(child.sawn===3)continue
+    const edge=e.a===t?{a:child,b:other}:{a:other,b:child}
+    // An automatic seam along a board continues on both surviving
+    // lengths. A manually placed pin belongs only to its actual end.
+    if(windowCut&&!e.offset){
+     if(!geo.touching(pose(child),pose(other)))continue
+    }else{
+     if(child!==(side<0?a:b))continue
+     edge.offset=geo.sub(point,geo.mid(edge.a.pose))
+    }
+    edges.push(edge)
+   }
+  }
+  if(a.sawn===3)delete a.sawn
+  if(b.sawn===3)delete b.sawn
   const rest=new Set(list.flatMap(u=>u===t?[a,b]:[u]))
   t.stage=4;t.group=null
   let index=0
@@ -517,6 +1079,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   list.forEach((t,i)=>t.pose=poses[i])
   const hinges=new Set(list.map(t=>t.hinge).filter(Boolean))
   for(const h of hinges)h.ends=apply([h.ends])[0]
+  for(const u of list)if(u.control&&u===u.item.list[u.control.ids[0]])u.control.axis=apply([u.control.axis])[0]
  }
  function move(poses,origin,args){
   const dest=args.slice(0,3).map(n=>n/1000)
@@ -705,6 +1268,82 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   }
   group([...parts(t),...sheets],token,edges)
  }
+ // A loaded log is a normal physical member with its own address.
+ // A detached or cut log no longer occupies a slot or yields inventory.
+ function rackState(t){
+  const rack=t?.rack
+  if(!rack)return
+  const root=rack[0],g=root.group
+  if(!g||!rack.every(u=>u.stage===3&&g.has(u)))return
+  const loads=[...g].filter(u=>u.rack===rack&&u.bay!=null&&u.cm===300)
+  const slot=Array.from({length:12},(_,i)=>i).find(i=>!loads.some(u=>u.bay===i))
+  return {root,loads,slot}
+ }
+ function cargoPose(root,slot,bark){
+  const p=root.pose,along=geo.unit(geo.span(p)),side=p.slice(9,12),up=geo.cross(along,side)
+  const mid=geo.add(geo.mid(p),geo.add(geo.scale(side,(slot%4-1.5)*.32),geo.scale(up,.215+Math.floor(slot/4)*.32)))
+  const half=geo.scale(along,1.5)
+  return [...geo.sub(mid,half),...geo.add(mid,half),.16,bark,4]
+ }
+ function transfer(t,action,v,token){
+  const state=rackState(t)
+  if(!state||t!==state.root||v.length!==2)return
+  const {slot,loads}=state
+  if(action===22){
+   const log=lookup(v)
+   if(!log||!loads.includes(log))return
+   const rest=parts(t).filter(u=>u!==log)
+   group(rest,token,links(t).filter(e=>e.a!==log&&e.b!==log))
+   log.stage=4;log.group=null
+   return log
+  }
+  const [index,bark]=v
+  if(index!==slot||t.group.size>=limit||bark<0||bark>0xffffff)return
+  const p=cargoPose(t,slot,bark)
+  for(const u of beams.values())if(u.stage===3&&u.rack!==t.rack&&geo.touching(p,u.pose,-.015))return
+  const log=build(token)(p,300)
+  log.rack=t.rack;log.bay=slot
+  group([...parts(t),log],token,[...links(t),{a:t,b:log}])
+  return log
+ }
+ // Grow from the selected piece through physical contacts only. Capture
+ // the exact addresses so late joins never depend on somebody's camera.
+ function cluster(first,candidates){
+  const can=t=>t?.stage===3&&t.placed&&!t.stock&&!t.rig&&!t.board&&!t.loose
+  if(!can(first))return
+  const remaining=new Set(candidates.filter(can))
+  const members=[],seams=[],edges=[],heads=[]
+  function include(t){
+   const group=parts(t)
+   if(group.length+members.length>limit||!group.every(can))return false
+   members.push(...group);edges.push(...links(t));heads.push(t)
+   for(const u of group)remaining.delete(u)
+   return true
+  }
+  if(!include(first))return
+  for(const a of members){
+   const p=a.pose,m=geo.mid(p),r=.5*Math.hypot(...geo.span(p))+p[6]+.08
+   for(const b of remaining){
+    const q=b.pose
+    if(Math.hypot(...geo.sub(m,geo.mid(q)))>r+.5*Math.hypot(...geo.span(q))+q[6]||!geo.touching(p,q))continue
+    if(!include(b))return {problem:'Too many pieces · Join smaller groups'}
+    seams.push({a,b})
+   }
+  }
+  if(!seams.length)return
+  return {members,heads,seams,edges,payload:[24,members.length,...heads.slice(1).flatMap(u=>u.ids)]}
+ }
+ function bindCluster(t,v,token){
+  const candidates=[]
+  for(let i=1;i<v.length;i+=2){
+   const u=lookup(v.slice(i,i+2))
+   if(!u)return
+   candidates.push(...parts(u))
+  }
+  const plan=cluster(t,candidates)
+  if(!plan?.members||plan.members.length!==v[0]||plan.heads.length!==1+(v.length-1)/2)return
+  group(plan.members,token,[...plan.edges,...plan.seams])
+ }
  function canCopy(t){
   return !t.rig&&(t.built||t.placed&&!t.stock&&!t.board&&!t.loose)
  }
@@ -726,6 +1365,12 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    return q
   })
   const copy=new Map(list.map((u,i)=>[u,copies[i]]))
+  if(!single)for(const item of new Set(list.map(t=>t.item).filter(Boolean)))copyOutfit(item,copy,place)
+  if(!single)for(const u of list){
+   if(!u.rack||u!==u.rack[0]||!u.rack.every(t=>copy.has(t)))continue
+   const rack=u.rack.map(t=>copy.get(t))
+   for(const t of list)if(t.rack===u.rack)Object.assign(copy.get(t),{rack,bay:t.bay})
+  }
   group(copies,token,single?[]:links(t).map(({a,b,offset})=>({a:copy.get(a),b:copy.get(b),offset:offset&&rotate(offset)})))
  }
  // One ordered edit fits the rail and records both actual seams. Build and
@@ -733,10 +1378,10 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  function isPost(u){
   // A level wall can have a small lean after it settles on a slope.
   // Intersect each post at the rail's height, including reversed posts.
-  return u.stage===3&&u.placed&&!u.stock&&!u.loose&&!u.board&&!u.rig&&!u.hinge&&Math.abs(geo.unit(geo.span(u.pose))[2])>.985
+  return u?.stage===3&&u.placed&&!u.stock&&!u.loose&&!u.board&&!u.rig&&!u.hinge&&Math.abs(geo.unit(geo.span(u.pose))[2])>.985
  }
  function postFit(a,b,level,t,stock,legacy=false){
-  if(!a||!b||a===b||t&&(t.group||t.hinge||t.rig||t.board||t===a||t===b||t.stock))return
+  if(!a||!b||a===b||t&&(t.group||t.hinge||t.rig||t.board||t===a||t===b))return
   if(!isPost(a)||!isPost(b))return
   const same=a.group&&a.group===b.group
   const raw=t?pose(t):stock
@@ -770,6 +1415,146 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   }
   return {rail,gap,same,length,short,over,first,last}
  }
+ // Fit a single stack of parallel courses. Keep the vertical spacing,
+ // bark, cut identities and order. Never flatten an L, roof or truss.
+ const wallKind=geo.recipes.findIndex(([key])=>key==='wallKit')+1
+ function wallPanel(t,bark){
+  let list
+  if(t?.group)list=parts(t)
+  else if(Number.isInteger(bark)&&bark>=0&&bark<=0xffffff){
+   list=geo.pattern(wallKind,3,.18,bark).map(pose=>({pose,placed:true,cm:300}))
+   t=list[0]
+  }else return
+  const base=geo.mid(t.pose),axis=geo.unit(geo.span(t.pose))
+  const length=Math.hypot(...geo.span(t.pose))
+  if(length<.45||Math.abs(axis[2])>.08)return
+  const side=geo.unit([-axis[1],axis[0],0]),up=geo.cross(axis,side)
+  let lo=Infinity,hi=-Infinity
+  const offsets=[]
+  for(const u of list){
+   if(u.stock||!u.placed||u.rig||u.hinge||u.board||u.rack)return
+   const p=u.pose,d=geo.sub(geo.mid(p),base),dir=geo.unit(geo.span(p))
+   if(Math.abs(geo.dot(axis,dir))<.998||Math.abs(geo.dot(side,d))>.08||
+    Math.abs(geo.dot(axis,d))>.09||Math.abs(Math.hypot(...geo.span(p))-length)>.12)return
+   const z=geo.dot(up,d),h=geo.bounds(p).extent(up)
+   offsets.push(z);lo=Math.min(lo,z-h);hi=Math.max(hi,z+h)
+  }
+  if(hi-lo<.25)return
+  return {list,axis,side,up,length,lo,hi,offsets}
+ }
+ function wallFit(panel,a,b,base,copy){
+  if(!panel||!isPost(a)||!isPost(b)||a===b||a.group?.has(panel.list[0])||b.group?.has(panel.list[0]))return
+  const {list,axis,side,up,length,lo,offsets}=panel
+  const posts=[...new Set([...parts(a),...parts(b)])]
+  if(list.length+posts.length>limit)return
+  const at=(p,z)=>geo.at(p,(z-p[2])/(p[5]-p[2]))
+  const bottom=p=>Math.min(p[2],p[5]),top=p=>Math.max(p[2],p[5])
+  const dir=geo.unit(geo.sub(at(b.pose,base),at(a.pose,base)))
+  const across=[-dir[1],dir[0],0]
+  const rotate=v=>geo.add(geo.add(geo.scale(dir,geo.dot(axis,v)),geo.scale(across,geo.dot(side,v))),[0,0,geo.dot(up,v)])
+  const poses=[]
+  for(let i=0;i<list.length;i++){
+   const src=list[i].pose,z=base+offsets[i]-lo
+   if(z<Math.max(bottom(a.pose),bottom(b.pose))-.01||z>Math.min(top(a.pose),top(b.pose))+.01)return
+   const l=at(a.pose,z),r=at(b.pose,z),n=geo.unit(geo.sub(r,l))
+   const face=p=>{
+    const [u,v,w]=geo.bounds(p).axes
+    return p[12]?Math.min(p[6]/Math.abs(geo.dot(v,n)),p[12]/Math.abs(geo.dot(w,n))):p[6]/Math.sqrt(1-geo.dot(u,n)**2)
+   }
+   const x=geo.add(l,geo.scale(n,face(a.pose))),y=geo.sub(r,geo.scale(n,face(b.pose)))
+   const gap=geo.dot(n,geo.sub(y,x))
+   if(gap<.2||gap>20.47||Math.abs(length-gap)>gap*.15+.001)return
+   const forward=geo.dot(axis,geo.span(src))>0
+   const p=[...(forward?x:y),...(forward?y:x),...src.slice(6)]
+   if(src[12])p.splice(9,3,...rotate(src.slice(9,12)))
+   poses.push(p)
+  }
+  const mid=geo.mid(poses[0])
+  for(const t of beams.values()){
+   if(t===a||t===b||t.stage!==3||!copy&&list[0].group.has(t)||Math.abs(t.pose[0]-mid[0])>34||Math.abs(t.pose[1]-mid[1])>34)continue
+   if(poses.some(p=>geo.touching(p,t.pose,-.034)))return
+  }
+  return {poses,posts,rotate}
+ }
+ // Only the exposed ends of a stack may stretch. Work from the rounded
+ // rigid move in the journal, so the ghost and a replay share the same tip.
+ function fitEnds(t,post,args){
+  if(!t?.group||!isPost(post)||t.group.has(post)||t.group.size+(post.group?.size||1)>limit)return
+  const list=parts(t)
+  if(list.some(u=>!u.placed||u.rig||u.hinge||u.stock||u.board||u.rack||u.loose))return
+  const turn=geo.rotation(...args.slice(3).map(n=>n/1000))
+  const dest=args.slice(0,3).map(n=>n/1000),origin=geo.mid(t.pose)
+  const poses=geo.transform(list.map(u=>u.pose),origin,dest,turn)
+  const pole=post.pose,{axes:[up,side,normal]}=geo.bounds(pole)
+  const hits=[]
+  for(const [i,p] of poses.entries()){
+   const length=Math.hypot(...geo.span(p))
+   if(length<.45||Math.abs(p[5]-p[2])>.035)continue
+   for(const end of [0,1]){
+    const tip=geo.at(p,end),along=geo.unit(geo.sub(tip,geo.at(p,1-end)))
+    const fraction=(tip[2]-pole[2])/(pole[5]-pole[2])
+    if(fraction<0||fraction>1)continue
+    const center=geo.at(pole,fraction),delta=geo.sub(center,tip)
+    const offset=Math.abs(delta[0]*along[1]-delta[1]*along[0])
+    if(offset>Math.min(.12,pole[6]*.7,p[6]*.9))continue
+    const radius=pole[12]?Math.min(pole[6]/Math.abs(geo.dot(side,along)),pole[12]/Math.abs(geo.dot(normal,along))):
+     pole[6]/Math.sqrt(1-geo.dot(up,along)**2)
+    const gap=geo.dot(along,delta)-radius
+    if(gap<.002||gap>Math.min(.38,.15*length)||length+gap>20.47)continue
+    // Keep the far end and the course elevation exactly where they were.
+    const q=p.slice()
+    q[end*3]+=along[0]*gap;q[end*3+1]+=along[1]*gap
+    if(!geo.touching(q,pole,.008))continue
+    hits.push({i,q,along,tip,gap})
+   }
+  }
+  if(hits.length<2)return
+  const first=hits[0]
+  // A roof or a second wall at the same corner is not another course.
+  const rows=hits.filter(a=>geo.dot(a.along,first.along)>.998&&Math.hypot(a.tip[0]-first.tip[0],a.tip[1]-first.tip[1])<.12)
+  if(!rows.some(a=>Math.abs(a.tip[2]-first.tip[2])>.08))return
+  for(const {i,q} of rows)poses[i]=q
+  for(const other of beams.values()){
+   if(other===post||t.group.has(other)||other.stage!==3)continue
+   if(Math.abs(other.pose[0]-pole[0])>43||Math.abs(other.pose[1]-pole[1])>43)continue
+   if(rows.some(({q})=>geo.touching(q,other.pose,-.035)))return
+  }
+  return {poses,rows,turn,gap:Math.max(...rows.map(a=>a.gap))}
+ }
+ function extendStack(t,v,token){
+  if(v.length!==10||t?.group?.size!==v[8])return
+  const post=lookup(v.slice(6,8)),fit=fitEnds(t,post,v.slice(0,6))
+  if(!fit||fit.rows.length!==v[9])return
+  const list=parts(t)
+  for(const edge of links(t))if(edge.offset)edge.offset=fit.turn(edge.offset)
+  for(const [i,u] of list.entries())u.pose=fit.poses[i]
+  for(const {i,q} of fit.rows){
+   const u=list[i]
+   u.stockCm??=u.cm
+   u.cm=Math.round(Math.hypot(...geo.span(q))*100)
+  }
+  group([...list,...parts(post)],token,[...links(t),...links(post),{a:list[fit.rows[0].i],b:post}])
+ }
+ function fitPanel(t,v,token){
+  const fresh=v[6]===2
+  if(fresh?v.length!==8||v[5]!==7:v.length!==7||t?.group?.size!==v[5]||![0,1].includes(v[6]))return
+  const a=lookup(v.slice(0,2)),b=lookup(v.slice(2,4)),copy=v[6]
+  const panel=fresh?wallPanel(null,v[7]):wallPanel(t)
+  const fit=wallFit(panel,a,b,v[4]/1000,copy)
+  if(!fit)return
+  const make=build(token),members=panel.list.map((u,i)=>{
+   const p=fit.poses[i],part=copy?make(p):u
+   part.stockCm=u.stockCm??u.cm;part.pose=p;part.cm=Math.round(100*Math.hypot(...geo.span(p)))
+   return part
+  })
+  if(fresh||copy&&t.item?.key==='wallKit')outfit(wallKind,members,p=>p)
+  const remap=new Map(panel.list.map((u,i)=>[u,members[i]]))
+  const edges=fresh?connections(members):links(t).map(e=>({a:remap.get(e.a),b:remap.get(e.b),offset:e.offset&&fit.rotate(e.offset)}))
+  edges.push(...links(a))
+  if(!a.group?.has(b))edges.push(...links(b))
+  const first=members.reduce((u,v)=>u.pose[2]<v.pose[2]?u:v)
+  group([...members,...fit.posts],token,[...edges,{a,b:first},{a:first,b}])
+ }
  function fitRail(t,v,token,legacy){
   if(v.length!==9)return
   const [,,,,z,kind,cm,r,bark]=v
@@ -795,6 +1580,11 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    v.pop()
    for(let i=v.length-3;i<v.length;i++)v[i]/=1000
   }
+  if(action===26&&t)return actuate(t,v)
+  if(action===25)return extendStack(t,v,token)
+  if(action===24)return bindCluster(t,v,token)
+  if(action===23)return fitPanel(t,v,token)
+  if(action===21||action===22)return transfer(t,action,v,token)
   if(action===18||action===19)return fitRail(t,v,token,action===18)
   if(action===4&&v.length===10){
    const [kind,cm,r,bark,...transform]=v
@@ -802,6 +1592,8 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    const shapes=geo.pattern(kind,cm/100,r/100,bark)
    const poses=move(shapes,[0,0,0],transform),make=build(token)
    const list=poses.map(p=>make(p))
+   if(kind)outfit(kind,list,p=>move([p],[0,0,0],transform)[0])
+   if(kind===7)for(const u of list)u.rack=list
    if(kind===4||kind===5){
     const h=geo.hinge(poses)
     for(const u of list.slice(2))u.hinge=h
@@ -817,11 +1609,11 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   // Record the handoff between land and water once. Replaying the
   // journal must not depend on the current camera or the current tide.
   if(action===16&&v.length===3&&v[2]===t.cm)return millStock(t,v[0],v[1],token)
-  if(action===15&&t.built&&t.group&&v[2]===t.group.size&&v[2]<limit&&
+  if((action===15||action===27)&&t.built&&t.group&&v[2]===t.group.size&&v[2]<limit&&
      v.length===(t.rig?6:3)&&v[0]>0&&v[0]<t.cm&&
      (v[1]===0||v[1]===1&&v[0]===Math.round(t.cm/2))){
    anchor(t,v.slice(3))
-   return severOne(t,v[0],v[1],token)
+   return severOne(t,v[0],v[1],token,action===27)
   }
   if(action===13&&v.length===1&&parts(t).length===v[0]){
    rafts?.launch(parts(t),token)
@@ -898,5 +1690,5 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(t.group)group(parts(t).filter(u=>u!==t),token)
   t.stage=4;t.group=null
  }
- return {isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
+ return {mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
 }

@@ -2,20 +2,54 @@
 // animates on the GPU without re-tessellating the floor on each frame.
 namespace flowstone {
 constexpr float dry=-1.e7f;
-API(caveWater) float level(float x,float y,float feet){
- auto *v=runoff::passage::at(fl(x),fl(y),feet);
+// Read a nearby gauge in the player's air interval. Prefer a deep
+// metre of the original lake over a ripple at the new outlet.
+float gauge[2];
+API(lakeGauge) float* lakeGauge(double x,double y,float feet){
+ if(ab(feet-terrainZ(x,y))<14){
+  for(int d=0;d<=12;d+=3)for(int k=0;k<8;k++){
+   int a=fl(x+.5f+d*cos1(k*TAU/8)),b=fl(y+.5f+d*sin1(k*TAU/8));
+   float depth=runoff::flood::standingDepth(a,b);
+   if(depth<.3f||strata::cut(a,b)||ab(sculpt::offset(a,b))>.001f)continue;
+   gauge[0]=1;gauge[1]=freeSurface(a,b)-baseTerrain(a,b);
+   return gauge;
+  }
+ }
+ if(!hollows::near(x,y))return nullptr;
+ int i=__builtin_floor(x),j=__builtin_floor(y);
+ float best=-1.e6f;
+ for(int v=-12;v<=12;v+=4)for(int u=-12;u<=12;u+=4){
+  int a=i+u,b=j+v;
+  const auto &c=probe(a,b,feet);
+  if(!c.still||c.water<=0||c.line<=c.originalBed||ab(c.line-feet)>14)continue;
+  float score=mn(2,c.line-c.originalBed)-.01f*(u*u+v*v);
+  if(score<=best)continue;
+  for(int k=0;k<c.n;k++){
+   auto span=c.air[k];
+   if(feet<span.lo-1||feet>=span.hi||c.line<=span.lo||c.line>=span.hi)continue;
+   auto *p=runoff::passage::at(a,b,c.line);
+   gauge[0]=hollows::survey(hollows::site(a+.5f,b+.5f)).still?1:2;
+   gauge[1]=p&&p->basin?runoff::passage::top(*p)-c.line:0;
+   best=score;
+  }
+ }
+ return best> -1.e6f?gauge:nullptr;
+}
+API(caveWater) float level(double x,double y,float feet){
+ int i=__builtin_floor(x),j=__builtin_floor(y);
+ auto *v=runoff::passage::at(i,j,feet);
  if(v){
   float z=runoff::passage::top(*v);
   if(v->external&&v->extra<.005f)return dry;
   return z>v->n.bed+.005f&&feet<z+3.5f?z:dry;
  }
- if(!hollows::near(x,y)||modified(fl(x),fl(y)))return dry;
- const auto c=section(fl(x),fl(y),band(feet));
+ if(!hollows::near(x,y)||modified(i,j))return dry;
+ const auto c=section(i,j,band(feet));
  if(c.water< -1||feet>c.line+3.5f||feet<c.line-8)return dry;
  for(int i=0;i<c.n;i++){
   auto a=c.air[i];
   if(feet>=a.lo-1.04f&&feet<a.hi&&c.line>a.lo&&c.line<a.hi)
-   return hollows::survey(hollows::site(x,y)).level;
+   return c.still?c.line:hollows::survey(hollows::site(x,y)).level;
  }
  return dry;
 }
@@ -23,52 +57,113 @@ API(caveWater) float level(float x,float y,float feet){
 // original unedited shore and karst spring stay in the cached rock batch.
 // Spire tips are rebuilt with the stone. Droplets use the live frame
 // clock and hit the higher of the bed and the pool, with no fluid source.
-struct Drip{V tip;float period,phase,landing;};
+struct Drip{int x,y;V tip;float period,phase,landing;};
 Drip points[128];int drops;
 API(caveDrips) int dripCount(){return drops;}
+// Render neighbouring metre cells as one sheet. A corner is shared only
+// where all wet spans meet in open air at a similar level. Across a
+// waterfall or a rock partition the two sides retain their own heights.
+struct WaterCorner{U frame;float z,depth;bool common;};
+WaterCorner surface[128*128];
+U surfaceFrame;
+WaterCorner surfaceAt(int x,int y,float level,float depth){
+ namespace flow=runoff::passage;
+ auto &c=surface[(x&127)+128*(y&127)];
+ if(c.frame!=surfaceFrame){
+  float lo=1e7f,hi=-1e7f,bed=-1e7f,roof=1e7f;
+  double sum=0,volume=0;int wet=0;
+  for(int j=y-1;j<=y;j++)for(int i=x-1;i<=x;i++)flow::each(i,j,[&](flow::Layer &b){
+   float w=flow::top(b);
+   if(w-b.n.bed<.005f||(b.external&&b.extra<.005f))return;
+   lo=mn(lo,w);hi=mx(hi,w);bed=mx(bed,b.n.bed);roof=mn(roof,b.roof);
+   sum+=w;volume+=w-b.n.bed;wet++;
+  });
+  c={surfaceFrame,0,0,wet>1&&lo>bed&&hi<roof&&hi-lo<.65f};
+  if(c.common){c.z=float(sum/wet);c.depth=float(volume/wet);}
+ }
+ return c.common?c:WaterCorner{surfaceFrame,level,depth,false};
+}
 void channels(){
  if(params[128])for(int j=0;j<drops&&count<CAP-600;j++){
   auto &a=points[j];V p=a.tip;
   float time=T+a.phase;
   time-=a.period*fl(time/a.period);
   p.z-=4.905f*time*time;
-  if(p.z<a.landing||!visible(p,.2f))continue;
-  float d=root(dot(p-eye,p-eye));if(d>38)continue;
-  space(p,0,1,d);
-  float r=.016f+.0011f*d;
+  float stop=a.landing;
+  auto *span=runoff::passage::at(a.x,a.y,p.z);
+  if(span)stop=mx(span->n.bed,runoff::passage::top(*span));
+  if(p.z<stop)continue;
+  LocalRig rig;
+  p.x+=a.x-int(X)-(X-int(X));p.y+=a.y-int(Y)-(Y-int(Y));
+  V v=modelCam(p);float d=root(dot(v,v));
+  if(d>42||!visibleCam(v,.2f))continue;
+  space(eye,0,1,d);
+  float r=.014f+.0009f*d;
   rod(p,p+V{0,0,.042f+.12f*time},r,r*.43f,rgb(0x98caca),5);
  }
 
  namespace flow=runoff::passage;
  flow::refresh();
+ ++surfaceFrame;
  for(int i=0;i<flow::size&&count<CAP-5000;i++){
   auto &a=flow::layer[i];auto &n=a.n;
-  float line=flow::top(a);
-  if(((a.external||(!a.edited&&a.source>n.bed))&&a.extra<.005f)||line-n.bed<.005f||
-     ab(a.x-X)>55||ab(a.y-Y)>55||ab(line-Z)>54)continue;
-  float x=a.x,y=a.y,z=line;
-  if(!visible({x+.5f,y+.5f,z},1.4f))continue;
-  float edge[4]={z,z,z,z},speed=.015f;
+  float z=flow::top(a);
+  if((a.external&&a.extra<.005f)||z-n.bed<.005f||z<Z-60||n.bed>Z+60)continue;
+  // An absolute float x+1 could equal x or x+2, leaving a two-metre
+  // gap every four metres. Project shared corners exactly as for lake().
+  V lo=gridOffset(a.x,a.y),centre=lo+V{.5f,.5f,0};
+  float depth=z-n.bed;
+  if(ab(centre.x)>60||ab(centre.y)>60)continue;
+  // A player in the receiving pool may see only the middle of a fall.
+  // Include all visible openings in the bounds before frustum culling.
+  float bottom=n.bed;
+  float speed=.015f;
   int dir=0;
+  // Keep each opening separate. A single column can intersect several
+  // galleries and their ceilings must still occlude the falling water.
+  struct Face {float roof,low;int k;bool wet;};
+  Face faces[32];int sides=0;
   for(int k=0;k<4;k++){
    flow::each(a.x+runoff::dx[k],a.y+runoff::dy[k],[&](flow::Layer &b){
-    float top=flow::sharedTop(a,b,z);
-    if(top<=b.n.bed||flow::top(b)>=z)return;
-    edge[k]=mx(z-2.f,flow::top(b));
-    if(z-edge[k]>speed){speed=z-edge[k];dir=k+1;}
+    // The donor floor is the lip of the fall, not its foot. First
+    // establish that there is an opening above the lip, then carry the
+    // exposed face down to the receiving surface (or its dry floor).
+    float high=mn(z,b.roof),low=flow::top(b);
+    if(high-mx(n.bed,low)<.0001f||sides==32)return;
+    bottom=mn(bottom,low);
+    faces[sides++]={b.roof,low,k,flow::top(b)-b.n.bed>=.005f&&(!b.external||b.extra>=.005f)};
+    if(high==z&&high-low>speed){speed=high-low;dir=k+1;}
    });
   }
-  float depth=z-n.bed;
-  V col=mix(V{44,136,131},V{8,61,78},sm(.03f,2.9f,depth))*(.72f+.17f*noise(x*.28f,y*.25f));
-  col=col+V{33,49,51}*sm(.03f,.58f,speed);
-  U tint=(pack(col)&0xffffff)|(U(210+dir)<<24);
-  V p[4]={{x,y,z},{x+1,y,z},{x+1,y+1,z},{x,y+1,z}};
-  face(p[0],p[1],p[2],tint);face(p[0],p[2],p[3],tint);
+  if(!visibleCam(gridCam(centre,.5f*(z+bottom)),1.4f+.5f*(z-bottom)))continue;
+  float mist=a.roof<sky?sm(42,59,root(dot(centre,centre))):0;
+  U tag=U(210+dir)<<24;
+  V p[4],col[4];U tint[4];WaterCorner c[4];
+  for(int j=0;j<4;j++){
+   int x=a.x+(j==1||j==2),y=a.y+(j>=2);
+   c[j]=surfaceAt(x,y,z,depth);
+   p[j]=gridCam(gridOffset(x,y),c[j].z);
+   V base=mix(V{44,136,131},V{8,61,78},sm(.03f,2.9f,c[j].depth));
+   col[j]=mix(base*.81f,rgb(0x0b1622),mist);
+   tint[j]=(pack(col[j])&0xffffff)|tag;
+  }
+  tri(p[0],p[1],p[2],tint[0],tint[1],tint[2]);tri(p[0],p[2],p[3],tint[0],tint[2],tint[3]);
   // Close the step where the flow descends to a lower cell.
   constexpr int corner[4]={1,3,2,0};
-  for(int k=0;k<4;k++)if(z-edge[k]>.002f){
-   V u=p[corner[k]],v=p[(corner[k]+1)&3],fall={0,0,z-edge[k]};
-   face(v,u,u-fall,tint);face(u-fall,v-fall,v,tint);
+  for(int j=0;j<sides;j++){
+   auto f=faces[j];int l=corner[f.k],r=(l+1)&3;
+   auto drop=[&](int h){return f.wet&&c[h].common?0.f:mx(0,mn(c[h].z,f.roof)-f.low);};
+   float left=drop(l),right=drop(r);
+   if(!left&&!right)continue;
+   V u=p[l]-projectRay({0,0,mx(0,c[l].z-f.roof)});
+   V v=p[r]-projectRay({0,0,mx(0,c[r].z-f.roof)});
+   V foot=u-projectRay({0,0,left});
+   // Whitewater belongs on the descending face. Brightening the entire
+   // square above each drop traced the old shoreline in metre steps.
+   V spray=V{33,49,51}*((1-mist)*sm(.03f,.58f,mx(left,right)));
+   U foam=(pack((col[l]+col[r])*.5f+spray)&0xffffff)|tag;
+   if(left)tri(v,u,foot,tint[r],tint[l],foam);
+   if(right)tri(foot,v-projectRay({0,0,right}),v,foam,foam,tint[r]);
   }
  }
 }
@@ -76,8 +171,8 @@ void channels(){
 // survey. A still lake has no drift. A diverted reach uses the solved
 // velocity before consulting the geographic downstream direction.
 float motion[4];
-API(waterMotion) float* waterMotion(float x,float y,float feet){
- int i=fl(x),j=fl(y);
+API(waterMotion) float* waterMotion(double x,double y,float feet){
+ int i=__builtin_floor(x),j=__builtin_floor(y);
  float z=level(x,y,feet);
  V v={};
  if(z>dry+.01f){
@@ -94,7 +189,7 @@ API(waterMotion) float* waterMotion(float x,float y,float feet){
   if(dot(v,v)>.0001f)v=norm(v)*mn(2.4f,root(19.62f*root(dot(v,v))));
   else if(hollows::near(x,y)){
    auto c=section(i,j,band(z));
-   if(c.water>0&&c.stream>.01f){
+   if(c.water>0&&c.stream>.01f&&(!a||!a->regulated||a->n.level<=a->natural+.04f)){
     auto s=hollows::site(x,y);
     auto course=[&](float d){auto p=s;p.y+=d;auto &r=hollows::survey(p);return r.centre+r.channel*r.dir;};
     v=norm({course(1)-course(-1),2,0})*(1.16f*c.stream);
@@ -143,8 +238,9 @@ LakeVertex lake(int x,int y){
  V shallow={46,138,125},deep={4,52,68};
  V col=mix(shallow,deep,d)*(.39f+.88f*source+.15f*noise(.28f*x,.25f*y));
  col=col+V{30,80,83}*(source*source);
- col=mix(col,rgb(0x0b1622),sm(30,51,root(sq(x-X)+sq(y-Y))));
- return v.vertex={toCam({float(x),float(y),r.level}),U(210+4*g.stream+.5f)<<24|(pack(col)&0xffffff)};
+ V offset=gridOffset(x,y);
+ col=mix(col,rgb(0x0b1622),sm(42,59,root(dot(offset,offset))));
+ return v.vertex={gridCam(offset,g.water),U(210+4*g.stream+.5f)<<24|(pack(col)&0xffffff)};
 }
 void liquid(int x,int y){
  auto a=lake(x,y),b=lake(x+1,y),c=lake(x+1,y+1),d=lake(x,y+1);
@@ -158,12 +254,13 @@ void cobbles(int x,int y,const Column &c,U id){
  for(int k=0;k<c.n;k++){
   float floor=c.air[k].lo;
   if(ab(floor-c.line)>1.8f||ab(Z-floor)>22)continue;
-  V p={x+.5f,y+.5f,floor};
-  if(!visible(p,.84f))return;
+  LocalRig rig;
+  V p={x-int(X)+.5f-(X-int(X)),y-int(Y)+.5f-(Y-int(Y)),floor};
+  if(!visibleCam(modelCam(p),.84f))return;
   float size=(.075f+.33f*sq(rand1(id+28)))*sm(784,338,dist2);
   V col=mix(rgb(0x51535a),rgb(0xa18b73),rand1(id+9))*(.59f+c.light*.59f);
-  space(p,rand1(id+45)*TAU,1,0);
-  oval(pos(0,0,-size*.13f),{size,size*.73f,size*.65f},col,6);
+  space(eye,rand1(id+45)*TAU,1,0);origin=p;
+  oval(pos(0,0,size*.08f),{size,size*.73f,size*.76f},col,dist2<144?8:6);
   if(dist2<144){
    oval(pos(.32f,.21f,-.01f),{size*.47f,size*.57f,size*.34f},col*1.3f,5);
    oval(pos(.38f,-.15f,-.01f),{size*.4f,size*.28f,size*.29f},col*.81f,5);
@@ -174,10 +271,10 @@ void cobbles(int x,int y,const Column &c,U id){
 // Fluted, tapered spires. Stalactites root into the actual limestone roof
 // and reserve headroom. Low drip deposits grow towards them from the bed.
 void spire(V base,float height,float radius,U id,float skylight,bool lava){
- float dist=root(sq(base.x-X)+sq(base.y-Y)+sq(base.z-Z+height*.5f));
- if(dist>49||!visible(base+V{0,0,.5f*height},ab(height)*.57f+radius))return;
- float fade=sm(49,36,dist);
- int n=dist<14?9:dist<27?7:5;
+ float dist=root(sq(base.x)+sq(base.y)+sq(base.z-Z+height*.5f));
+ if(dist>58||!visibleCam(gridCam(base,base.z+.5f*height),ab(height)*.57f+radius))return;
+ float fade=sm(58,42,dist);
+ int n=dist<14?10:dist<27?7:5;
  int bands=dist<20?6:4;
  float phase=rand1(id)*TAU;
  V stone=lava?mix(rgb(0x524044),rgb(0xc37244),rand1(id+3)):mix(rgb(0x887764),rgb(0xe1d0ab),rand1(id+3));
@@ -196,7 +293,7 @@ void spire(V base,float height,float radius,U id,float skylight,bool lava){
    V col=stone*((.15f+.26f*facing+skylight*.68f)*(.77f+.5f*rand1(id+i+20))*(.87f+.27f*t));
    col=col+V{7,21,30}*((.4f+.6f*t)*facing);
    if(lava)col=col+V{37,8,2}*sat(.22f+.56f*t);
-   ring[now][i]=toCam(p);
+   ring[now][i]=gridCam(p,p.z);
    tint[now][i]=(pack(mix(lava?rgb(0x0b101b):rgb(0x162431),col,.27f+.73f*fade))&0xffffff)|0xd8000000;
   }
   if(!j)continue;
@@ -234,16 +331,17 @@ void deposits(int x,int y,const Column &c,U id,float bed){
   float dx=k?.75f*(rand1(code+26)-.5f):0,dy=k?.83f*(rand1(code+49)-.5f):0;
   float height=size*(k?.26f+.66f*rand1(code+2):1);
   float width=mn(.92f,.065f+height*(.067f+.092f*rand1(code+33)));
-  spire({x+.5f+dx,y+.5f+dy,rootZ},roof-height-rootZ,width*1.34f,code,c.light,c.lava);
+  V centre=gridOffset(x,y)+V{.5f+dx,.5f+dy,0};
+  spire(centre+V{0,0,rootZ},roof-height-rootZ,width*1.34f,code,c.light,c.lava);
   if(!k&&!c.lava&&rand1(code+46)<.39f&&drops<128){
    float lean=width*1.34f*(rand1(code+22)-.5f)*.67f;
    float stop=c.water>0?mx(lo,c.line):lo;
-   points[drops++]={{x+.5f+dx+lean,y+.5f+dy+lean*sin1(3),roof-height},
+   points[drops++]={x,y,{.5f+dx+lean,.5f+dy+lean*sin1(3),roof-height},
     root(mx(0,roof-height-stop)/4.905f)+1.3f+2.8f*rand1(code+97),13*rand1(code+77),stop};
   }
   if(c.water<0&&rand1(code+45)<.51f){
-   float tip=mn(.7f,height*.36f);
-   spire({x+.5f+dx,y+.5f+dy,lo-.18f},tip+.18f,mn(.48f,width),code+47,c.light,c.lava);
+   float tip=mn(1.25f,height*.4f);
+   spire(centre+V{0,0,lo-.24f},tip+.24f,mn(.59f,width*1.23f),code+47,c.light,c.lava);
   }
  }
 }

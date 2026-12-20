@@ -1,11 +1,11 @@
-// WebGL on foot. Keep the opaque meshes in separate GPU buffers, in the
+// WebGL on foot and in flight. Keep the opaque meshes in separate GPU buffers, in the
 // local frame in which they were built. Camera motion always transforms
 // real triangles. No previous image (or old depth) is used while moving.
 namespace batches {
 enum Layer { Sky, Land, Blocks, Village, Trees, Grass, Size };
 struct Batch {
  V position,tail,direction,side;
- float horizontal,vertical,time,rain,cover,quality,season,weather,flash;
+ float horizontal,vertical,time,rain,cover,quality,season,weather,flash,east;
  V light;
  U stamp;
  bool valid;
@@ -29,35 +29,50 @@ void pickScene(){
  masonry();rooms::draw();sanctuary::galleries();winter::square();forestScene();drawShip();
 }
 void invalidate(){
+ terrainBands::reset();
  if(live)for(auto &b:batch)b.valid=false;
  live=false;
 }
 // Buffer a guard band outside the viewport. Refresh before the camera
 // reaches the edge, spreading refreshes across successive frames.
 void draw(){
+ static bool wasFlight;
+ if(wasFlight!=flightStream){invalidate();wasFlight=flightStream;}
+ terrainBands::nextFrame();
  const bool resumed=!live;
  live=true;
  // A roof alone is insufficient. A skylight, tunnel mouth, excavated
  // shaft or thin rock must show the same exterior as the surface.
  bool priorDome=panorama;
- panorama=gpu&&strata::stonework::underground();
+ panorama=gpu&&!flightStream&&strata::stonework::underground();
  if(priorDome!=panorama)batch[Blocks].valid=false;
- float clearance=strata::stonework::exitDistance();
+ // On a cut, establish the new sightlines before deciding which
+ // exterior layers to wake. An invalid aperture is not an open sky.
+ // Build the shell once, in its normal panoramic guard band. If the
+ // cut opened a window, the exterior is resident in this same frame.
+ auto &rock=strata::stonework::retained;
+ bool checkOpening=panorama&&rock.valid&&rock.rev!=revision;
+ if(checkOpening){
+  auto &b=batch[Blocks];
+  b={eye,cameraTail,front,right,aspect,viewScale,T,wet,cloud,params[144],params[131],params[134],params[245],chartEast,grove::star,revision,true};
+  int start=count;guard=130;
+  masonry();
+  guard=0;
+  ranges[Blocks][0]=start;ranges[Blocks][1]=count-start;
+ }
+ float clearance=flightStream?0:strata::stonework::exitDistance();
  insideRock=clearance>35;
  // Bring layers back at different distances before the opening reaches
  // the nearby field. A jump outside the retained area restores all now.
  const float warm[Size]={47,44,0,38,41,35};
  // Refresh vegetation exclusion footprints when construction settles.
  // Coalesce intermediate movement and still apply the last change.
- static U trunks,shrubs;
- if(trunks!=grove::treeStamp){trunks=grove::treeStamp;batch[Trees].valid=false;}
+ static U shrubs;
  if(shrubs!=woodland::brushStamp){shrubs=woodland::brushStamp;batch[Grass].valid=false;}
+ // The construction footprint excludes held previews. Their moving
+ // endpoints change woodStamp every frame without displacing vegetation.
  static U planted;
- static float plantedAt;
- if(planted!=grove::woodStamp&&(T<plantedAt||T-plantedAt>.34f||!planted)){
-  planted=grove::woodStamp;plantedAt=T;
-  batch[Trees].valid=batch[Grass].valid=false;
- }
+ if(planted!=grove::treeStamp){planted=grove::treeStamp;batch[Trees].valid=batch[Grass].valid=false;}
  if(tracks::dirty){
   if(tracks::dirty&1)batch[Trees].valid=false;
   if(tracks::dirty&2)batch[Grass].valid=false;
@@ -69,29 +84,44 @@ void draw(){
  const bool action=params[188]!=lastCut||params[255]!=lastFall||
   (params[188]&&(params[183]!=lastX||params[184]!=lastY));
  lastCut=params[188];lastFall=params[255];lastX=params[183];lastY=params[184];
- const float distance[Size]={32,1.55f,insideRock?3.f:1.68f,2.25f,3.f,1.12f};
+ // Expand the off-screen guard in proportion to altitude. A moving
+ // camera still reprojects all resident geometry on every single frame.
+ float stride=flightStream?mn(76,mx(1,h*.112f)):1;
+ const float distance[Size]={32*stride,1.55f*stride,insideRock?3.f:mn(12,1.68f*stride),
+                             mn(12,2.25f*stride),mn(65,3.f*stride),1.12f};
  const float angle[Size]={.15f,.129f,insideRock?.23f:.095f,.14f,.11f,.112f};
- const float age[Size]={.29f,.26f,3,2,2,.45f};
+ // Above the last fine water ring there is no time-driven pigment.
+ // Wind is animated in the grass shader. Preserve the normal refresh
+ // cadence for moving banks, lightning and the low-altitude glints.
+ const float age[Size]={.29f,flightStream&&h>=680*detailScale?.85f:.26f,3,2,2,.45f};
  int next=-1;float worst=.68f;
  bool urgent=false;
  for(int i=0;i<(gpu?Size:Grass);i++){
   auto &b=batch[i];
-  bool sleep=i!=Blocks&&clearance>warm[i]+(hidden[i]?0:2);
+  bool sleep=(i!=Blocks&&clearance>warm[i]+(hidden[i]?0:2))||
+             (flightStream&&((i==Trees&&h>=2090*rangeScale)||(i==Grass&&h>=36)));
   if(sleep){
    load[i]=resumed||!hidden[i]?2:0;
    hidden[i]=true;b.valid=false;
    continue;
   }
   hidden[i]=false;
-  V delta=(eye-b.position)+(cameraTail-b.tail);
+  V delta=geographic((eye-b.position)+(cameraTail-b.tail));
   float turn=root(mx(dot(front-b.direction,front-b.direction),dot(right-b.side,right-b.side)));
   float spread=mx(0,mx(hf-b.horizontal,vf-b.vertical));
+  if(flightStream&&i!=Sky&&b.valid)spread+=ab(chartEast/b.east-1);
   // A full local rock shell can turn through 360 degrees on the GPU.
   // No view-dependent clipping is baked into that buffer.
   bool dome=i==Blocks&&panorama;
   float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/distance[i],(turn+spread)/angle[i]);
   if(!gpu)cost*=2;
   if(!dome)cost=mx(cost,(T-b.time)/age[i]);
+  if(flightStream&&i==Land&&b.valid){
+   // A change in ring count must update the fine centre at once.
+   int level=0;
+   while(level<5&&h>=detailScale*float(170<<level))level++;
+   if(level!=firstRing)cost=2;
+  }
   if(!b.valid||T<b.time||params[144]!=b.quality||params[131]!=b.season||
       (i!=Sky&&b.stamp!=revision)||(i==Trees&&action)||
       ab(wet-b.rain)>(i==Sky?.055f:.12f)||params[134]!=b.weather||(i==Sky&&ab(cloud-b.cover)>.075f)||
@@ -109,15 +139,19 @@ void draw(){
  // Static data and the dynamic tail occupy disjoint ranges in this frame.
  // The driver receives only the rebuilt ranges. It retains the other VBOs.
  for(int i=0;i<Size;i++){
+  if(i==Blocks&&checkOpening)continue;
   ranges[i][0]=-1;
   if(!gpu&&i==Grass)continue;
   if(hidden[i]){
-   if(load[i]>0){ranges[i][0]=count;ranges[i][1]=0;}
+   if(load[i]>0){
+    ranges[i][0]=count;ranges[i][1]=0;
+    if(i==Land)terrainBands::hide();
+   }
    continue;
   }
   if(load[i]<1&&(urgent||i!=next))continue;
   auto &b=batch[i];
-  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],params[131],params[134],params[245],grove::star,revision,true};
+  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],params[131],params[134],params[245],chartEast,grove::star,revision,true};
   float extent=root(1+hf*hf+vf*vf);
   float margin=angle[i]*extent*(gpu?1:.5f);
   float bound=mx(.54f,1-margin);
@@ -126,7 +160,7 @@ void draw(){
   int start=count;
   switch(i){
    case Sky: sky();nightSky();break;
-   case Land: terrain();break;
+   case Land: terrain(gpu);break;
    case Blocks:
     if(panorama)guard=130;
     masonry();
@@ -137,13 +171,18 @@ void draw(){
   }
   guard=0;aspect=hf;viewScale=vf;
   ranges[i][0]=start;ranges[i][1]=count-start;
+  if(i==Land&&gpu)terrainBands::finish(ranges[i]);
  }
  params[123]=Z;
  landStart=landEnd=blockEnd=0;
  // Upload the original hull once. The GPU rotates, shades and projects
  // the parked craft. Articulated legs share the dynamic triangle pass.
- dynamicStart=count;parked[0]=0;
- if(gpu&&!insideRock&&params[16]==1){
+ dynamicStart=count;parked[0]=parked[15]=0;
+ // Only the brief transfer requires a cut and moving canopy. Keep
+ // the immutable GPU hull for all ordinary walking and flight frames.
+ if(flightStream&&params[16]==2)spaceship(X,Y,Z,0,true,false,0,parked);
+ else if(gpu&&!insideRock&&params[16]==1&&grove::pilot[16]>0)drawShip();
+ else if(gpu&&!insideRock&&params[16]==1){
   float dx=params[17],dy=params[18],x=X+dx,y=Y+dy,d=root(dx*dx+dy*dy);
   if(d<1600){
    if(params[114]){x=params[112];y=params[113];}

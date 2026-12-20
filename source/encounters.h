@@ -2,32 +2,50 @@
 // a real footstep entering the animal's torso can produce displacement.
 // No residual velocity, separation spring, goal change or camera input.
 namespace encounter {
-float dx,dy,elapsed;
+bool feedingPrey=false;
+float dx,dy,elapsed,pz;
+double px,py;
+struct Pilot{double x,y;float z;} pilot;bool entered,grounded;
+// Third-person pullback changes X,Y and h without moving the pilot.
+API(contactPilot) void contactPilot(double x,double y,float z,int ground){
+ pilot={x,y,z};entered=true;grounded=ground;
+}
 bool walking;
 void begin(){
- static float x,y,time;static bool foot;
- elapsed=T-time;dx=X-x;dy=Y-y;
- bool ground=params[128]&&h<2.25f;
+ static double x,y;static float time;static bool foot;
+ px=entered?pilot.x:X;py=entered?pilot.y:Y;pz=entered?pilot.z:Z-h;
+ elapsed=T-time;dx=px-x;dy=py-y;
+ bool ground=entered?grounded:params[128]&&h<2.25f;
+ entered=false;
  walking=ground&&foot&&elapsed>0&&elapsed<=.35f&&(dx||dy)&&
-         dx*dx+dy*dy<=sq(elapsed*12+.025f);
- x=X;y=Y;time=T;foot=ground;
+         dx*dx+dy*dy<=sq(elapsed*17+.025f);
+ x=px;y=py;time=T;foot=ground;
 }
 // Horizontal capsule with a short spine and rounded ends. Return the
 // planar offset and distance, so the foot cycle can absorb a small step.
-V contact(float x,float y,float a,float k,float px,float py,float ux,float uy,float dt){
+V contact(double x,double y,float a,float k,double px,double py,float ux,float uy,float dt){
  float f=cos1(a),g=sin1(a),length=mn(.78f,.34f*k),radius=mn(.79f,.21f+.265f*k);
- float along=mx(-length,mn(length,(px-x)*f+(py-y)*g));
- float nx=x+along*f-px,ny=y+along*g-py;
- float d2=nx*nx+ny*ny;
- if(d2>=radius*radius)return {};
- float d=root(d2);
- if(d<.0001f)return {};
- float inward=(nx*ux+ny*uy)/d;
- if(inward<=0)return {};
- float n=mn(mn(.12f,dt*2.5f),mn(inward*.74f,radius-d));
- return {nx*n/d,ny*n/d,n};
+ // Sweep the footstep against the spine. Even a fast step crossing
+ // the centre keeps the entry normal and cannot pull an animal back.
+ float travel=root(ux*ux+uy*uy);
+ if(dt<=0||travel<.00001f)return {};
+ int steps=1+int(mn(40,travel/(radius*.5f)));
+ for(int i=1;i<=steps;i++){
+  float remaining=1-float(i)/steps,u=(px-x)-ux*remaining,v=(py-y)-uy*remaining;
+  float along=mx(-length,mn(length,u*f+v*g));
+  float nx=along*f-u,ny=along*g-v,d=root(nx*nx+ny*ny);
+  if(d>=radius||d<.00001f)continue;
+  nx/=d;ny/=d;
+  float inward=nx*ux+ny*uy;
+  if(inward<=0)return {};
+  float depth=radius-d+remaining*inward;
+  float rate=2.5f+sm(.09f,.25f,depth)*mn(5,5/mx(.65f,k));
+  float n=mn(mn(.42f,dt*rate),mn(inward,depth)*mn(1,1.05f/mx(1,k)));
+  return {nx*n,ny*n,n};
+ }
+ return {};
 }
-API(brush) int brush(float x,float y,float a,float k,float px,float py,float ux,float uy,float dt){
+API(brush) int brush(double x,double y,float a,float k,double px,double py,float ux,float uy,float dt){
  V n=contact(x,y,a,k,px,py,ux,uy,dt);
  if(n.z<=0)return 0;
  params[235]=n.x;params[236]=n.y;return 1;
@@ -43,7 +61,7 @@ U identity(U id){
 struct Look{U id;float t,angle,weight;};
 Look looks[512];
 Look gaze(float x,float y,float a,U id){
- if(sq(x-X)+sq(y-Y)>49)return {};
+ if(feedingPrey||bonds::ridden()||sq(x-X)+sq(y-Y)>49)return {};
  U key=identity(id);
  float dist2=36,dx=0,dy=0;
  auto notice=[&](float u,float v,float z){

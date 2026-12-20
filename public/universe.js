@@ -1,6 +1,6 @@
 // Integer addresses map each celestial texel to one star and three planets.
 // The same address always recreates the same world on every client.
-const solarNames=['Earth','Luna','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune','Sol']
+const solarNames=['Earth','Moon','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune','Sol']
 const tints=['#55bced','#c2cad6','#e9814b','#bca38b','#f2b866','#d28f63','#f2cb91','#64d8d2','#578bf2','#ffb04a','#ba80fc','#5bd3b7','#ea728f','#8db8fe']
 function hash01(n){n=Math.imul(n^n>>>16,0x45d9f3b);n=Math.imul(n^n>>>16,0x45d9f3b);return ((n^n>>>16)>>>0)/4294967296}
 function validBody(n){return Number.isInteger(n)&&n>=0&&(n<=9||n>=100&&n<100+4608*2048*4)}
@@ -12,7 +12,7 @@ function titleOf(n){
  const a=starOf(n),v=(a-100)/4
  return ['Aster','Ember','Iris','Orin','Nova','Cael','Lumen','Rhea'][v%8]+' '+v.toString(36).toUpperCase()+(n%4?['',' b',' c',' d'][n%4]:'')
 }
-function describe(n){return ['Homeworld','Airless moon','Red desert','Rocky planet','Sulfur plains','Gas giant','Ringed giant','Ice giant','Ice giant','Stellar orbit','Violet highlands','Garden planet','Coral mesas','Glacial plains'][kind(n)]}
+function describe(n){return ['Homeworld','Luna · Earth’s natural satellite','Red desert','Rocky planet','Sulfur plains','Gas giant','Ringed giant','Ice giant','Ice giant','Stellar orbit','Violet highlands','Garden planet','Coral mesas','Glacial plains'][kind(n)]}
 function styleOf(n){
  const k=kind(n)
  return [k,hash01(n)*1000,k===9?hash01(n+421):0,0]
@@ -52,10 +52,6 @@ function chartMove(q,dx,dy){
  if(Math.abs(lat)>Math.PI/2)lat=Math.asin(Math.sin(lat))
  if(Math.abs(lon)>Math.PI)lon=Math.atan2(Math.sin(lon),Math.cos(lon))
  setGeo(q,lat,lon,q.yaw,q.h)
-}
-function buildPace(q){
- if(q.body!==0||typeof fieldcraft==='undefined'||!(fieldcraft.placing||fieldcraft.binding))return 0
- return fieldcraft.adjusting ? .65 : 1.35
 }
 function timberStep(q,grounded=.46){
  // The small airborne tolerance only covers rounding at a contact.
@@ -112,9 +108,8 @@ function exitShip(q,animate=false){
  q.skid=0;q.falling=false;q.v=0;q.jump=0;q.jv=0;q.stride=0;q.east=0;q.north=0
  if(animate&&best.score<100)wingTransfer(q,false)
 }
-// One reversible path with stable geographic endpoints. Walk down the
-// canopy, push off the wing and flex on contact. Boarding boosts back
-// up to the wing, plants both boots, then crosses to the cockpit.
+// One reversible transfer in ship coordinates. The player steps up the
+// engine fairing, clears the cockpit rim, then settles into the seat.
 function wingTransfer(q,boarding){
  const ship={...q.ship,body:q.body,h:0,walk:false}
  const [west,south,d]=surfaceDelta(q,ship.lat,ship.lon)
@@ -127,9 +122,9 @@ function wingTransfer(q,boarding){
  const u=3.86*side*c-.16*s,v=-3.86*side*s-.16*c
  const g=localGravity(q.body),kick=1.55*Math.sqrt(g/9.81)
  const arc=(kick+Math.sqrt(kick*kick+2*g*rise))/g
- const stride=.72,settle=.32
+ const stride=2.06,settle=.26
  q.exitHop={boarding,lat:ship.lat,lon:ship.lon,e,n,z,rise,u,v,
-  startE:side*1.04*c+1.12*s,startN:-side*1.04*s+1.12*c,
+  side,
   g,kick,arc,stride,settle,duration:stride+arc+settle,age:0}
  q.wings=q.gliding=q.falling=q.scoped=false
  q.skid=q.east=q.north=q.v=0
@@ -142,28 +137,42 @@ function stepExit(q,dt){
  if(!a)return false
  a.age=Math.min(a.duration,a.age+dt)
  const t=a.boarding?a.duration-a.age:a.age,dir=a.boarding?-1:1
- const leg=smooth(0,a.stride,t)
+ // Measured outwards from the latched seat so the lid is fully
+ // open for the whole crossing, in either direction.
+ const time=t*2.06/a.stride
+ const leg=smooth(1.23,2.06,time)
  const air=Math.min(a.arc,Math.max(0,t-a.stride)),f=air/a.arc
  const plant=Math.max(0,t-a.stride-a.arc)/a.settle
- const e=mix(mix(a.startE,a.u,leg),a.e,f),n=mix(mix(a.startN,a.v,leg),a.n,f)
- // Keep the camera outboard of the wing, independent of the astronaut.
+ const yaw=q.ship.yaw,c=Math.cos(yaw),s=Math.sin(yaw)
+ const side=a.side??(a.u*c-a.v*s<0?-1:1) // older saved transfers
+ const rise=smooth(.51,.97,time),cross=smooth(.79,1.28,time)
+ const stepOver=Math.sin(Math.PI*cross)
+ const lateral=side*mix(.886*cross,3.86,leg)
+ const forward=mix(.78+.17*cross,-.16,leg)
+ const e=mix(lateral*c+forward*s,a.e,f),n=mix(-lateral*s+forward*c,a.n,f)
+ const turn=(a,b,k)=>a+k*Math.atan2(Math.sin(b-a),Math.cos(b-a))
  const view=Math.atan2(-a.e,-a.n)
- q.yaw=view+Math.sin(Math.PI*t/a.duration)*.44
- q.tilt=.38-.19*f-.31*smooth(0,1,plant)
+ const follow=smooth(1.38,2.32,time)
+ q.yaw=turn(yaw-side*2.24,view,follow)
+ q.tilt=mix(.533,.35,follow)-.19*f-.265*smooth(0,1,plant)
  q.lat=a.lat;q.lon=a.lon;chartMove(q,e,n)
  q.feet=a.z
- const hatch=1-smooth(0,.24,leg)
- q.jump=Math.max(0,a.rise+1.04*(1-leg)+a.kick*air-.5*a.g*air*air-1.32*hatch)
+ // +0.24 is the top of the wing, +0.89 the cockpit sill. Lift over
+ // the engine cover rather than walking through the nacelle.
+ const deck=.65*(1-smooth(.41,.64,leg))+.164*Math.sin(Math.PI*leg)
+ q.jump=a.rise+deck+stepOver*.115-1.676*(1-rise)+a.kick*air-.5*a.g*air*air
  q.jv=dir*(a.kick-a.g*air)
- q.stride=leg*3.7*Math.PI*dir
+ q.stride=leg*4*Math.PI*dir
  q.v=4*Math.sin(Math.PI*leg)
- const toWing=Math.atan2(dir*(a.u-a.startE),dir*(a.v-a.startN))
+ const toWing=yaw+dir*side*Math.PI*.5+side*.31
  const across=Math.atan2(dir*(a.e-a.u),dir*(a.n-a.v))
- const turn=(a,b,k)=>a+k*Math.atan2(Math.sin(b-a),Math.cos(b-a))
- a.facing=turn(turn(toWing,across,smooth(.66,1,leg)),view,smooth(.72,1,f))
- a.tuck=Math.sin(Math.PI*f)
- a.sweep=dir*Math.sin(2*Math.PI*f)
- a.bend=.92*hatch+.62*smooth(.70,1,leg)*(1-smooth(0,.14,f))+
+ a.facing=turn(turn(turn(yaw,toWing,smooth(.72,1.31,time)),across,smooth(.66,1,leg)),view,smooth(.72,1,f))
+ a.door=smooth(.045,.496,time)*(1-smooth(1.36,2.03,time))
+ a.seat=1-rise
+ a.brace=side*stepOver
+ a.tuck=Math.sin(Math.PI*f)+.86*stepOver
+ a.sweep=dir*Math.sin(2*Math.PI*f)+.52*stepOver
+ a.bend=.76*Math.sin(Math.PI*rise)+.38*stepOver+.62*smooth(.70,1,leg)*(1-smooth(0,.14,f))+
   .91*smooth(.94,1,f)*(1-smooth(.16,1,plant))
  if(a.age>=a.duration){
   q.exitHop=null;q.stride=q.v=0
@@ -175,6 +184,7 @@ function stepExit(q,dt){
 function board(q){
  if(!q.walk)return
  const a=q.ship
+ delete q.riding
  q.exitHop=null;q.exitTime=undefined;q.feet=undefined
  q.swim=false;q.dive=0;q.wings=q.gliding=false;q.skid=0;q.falling=false;q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
  setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=q.lookTilt=0
@@ -207,58 +217,87 @@ function slopeStep(q,dt,drive){
  }
 }
 function landOnFoot(q){
+ if(q.jv<-.45){
+  // Capture the approach before the contact solver removes its velocity.
+  // An assisted descent brakes at the end, but the pilot still braces.
+  q.plantTime=q.time
+  q.plantForce=q.wings?Math.min(1,.8-q.jv*.045):Math.min(.84,-q.jv*.09)
+ }
  if(q.jv< -3.5){q.impactSpeed=-q.jv;q.impactTime=q.time}
  q.jump=q.jv=0;q.falling=false
 }
 // Motion follows the resolved waterline at each tick. A swimmer can
 // hold a chosen depth and will be lifted out by a rising bottom.
 function swimStep(q,dt,c){
- const depth=alpine.water(q)
+ const here=alpine.swimSpace?.(q,true)
+ const depth=alpine.water(q,here)
  if(depth<.025||q.jump>.01||q.falling||q.jv>0){
   if(q.swim){q.swim=false;q.dive=0;if(!alpine.inGallery?.(q))q.feet=undefined}
   return false
  }
  const f=c.forward||0,r=c.side||0,l=c.lift||0,fast=c.boost
- const speed=(fast?6.4:3.35)/Math.max(1,Math.hypot(f,r))
+ const speed=(q.riding?.water?(fast?11:6):fast?6.4:3.35)/Math.max(1,Math.hypot(f,r))
  const k=1-Math.exp(-dt*8)
  q.east=mix(Math.max(-8,Math.min(8,q.east)),(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*speed,k)
  q.north=mix(Math.max(-8,Math.min(8,q.north)),(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*speed,k)
  q.v=Math.hypot(q.east,q.north);q.stride+=q.v*dt
  q.skid=q.dashTime=q.jump=q.jv=0
  const dx=q.east*dt,dy=q.north*dt
- if(q.v>.001&&alpine.swimClear(q,dx,dy))chartMove(q,dx,dy)
- const bed=alpine.water(q),top=alpine.line(q)
- const limit=bed-1.72
+ if(q.v>.001){
+  if(alpine.swimClear(q,dx,dy))chartMove(q,dx,dy)
+  else if(dx&&dy){
+   if(alpine.swimClear(q,dx,0))chartMove(q,dx,0)
+   else if(alpine.swimClear(q,0,dy))chartMove(q,0,dy)
+  }
+ }
+ const site=q.v>.001?alpine.swimSpace?.(q):here
+ const bed=alpine.water(q,site),top=alpine.line(q,site)
+ const limit=bed-(q.riding?Math.max(1.72,1.12+2*q.riding.back):1.72)
  if(!q.swim)q.dive=Math.min(-.46,limit)
  q.swim=true
- q.dive=Math.min(limit,Math.max(-.46,q.dive-l*dt*(fast?5:2.75)))
+ const surface=site?Math.max(-.46,top+.24-site.roof):-.46
+ q.dive=Math.min(limit,Math.max(surface,q.dive-l*dt*(fast?5:2.75)))
  q.feet=top-1.72-q.dive
  return true
 }
+// Player tuning only. Keep the relative gravity of each world and
+// leave flight, free objects, and the boarding animation independent.
+const jumpSpeed=4.4
+function footGravity(q){return 1.18*localGravity(q.body,q.jump)}
 function run(q,dt,c){
  if(q.exitHop&&stepExit(q,dt))return
  q.yaw+=(c.look||0)*dt*(q.scoped?.32:2.15)
  q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
+ if(!q.body&&typeof fieldcraft!=='undefined'&&fieldcraft.seatStep?.(q,dt,c))return
  if(q.wings&&solid(q.body)&&typeof forge!=='undefined'&&forge.soar){
+  // Keep the swimmer's actual height and vertical air interval while
+  // surfacing. A flooded tunnel may require steering to an open pocket.
+  if(q.swim){
+   const diving=c.lift<0
+   if(swimStep(q,dt,{...c,lift:diving?c.lift:1,boost:true})){
+    if(diving||q.dive>-.459)return
+    q.swim=false;q.dive=0
+    if(!alpine.inGallery?.(q))q.feet=undefined
+   }
+   q.jv=13
+  }
   forge.soar(q,dt,c)
   return
  }
  if(q.body===0&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
  if(q.body===0&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
  const f=c.forward||0,x=c.side||0
- const precision=buildPace(q)
- const drive=!precision&&c.boost&&(f||x)
+ const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0
  // Metres per second. Double tap, then hold for the faster gait.
- const limit=precision||(drive?(c.quick?16:11):3.2)
+ const runSpeed=q.riding?14:c.quick?16:11
+ // A sustained run ramps identically with or without a tool in hand.
+ const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
+ const limit=drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2
  const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
  q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
  q.north=mix(q.north,(f*Math.cos(q.yaw)-x*Math.sin(q.yaw))*speed,a)
- if(precision&&!q.falling){
-  const scale=Math.max(1,Math.hypot(q.east,q.north)/limit)
-  q.east/=scale;q.north/=scale
- }
  if(!q.body&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
   const air=alpine.gust(...alpine.local(q),q.jump)
   if(air&&!alpine.belowRock(q)){
@@ -266,10 +305,20 @@ function run(q,dt,c){
    q.jv=Math.min(21,q.jv+dt*(air[2]-.88*q.jv))
   }
  }
+ // A bluff charge can jostle the walker, never damage a build.
+ // Apply before the ordinary terrain, ship and wall collision sweeps.
+ if(q.wildBump){
+  const {a:heading,until}=q.wildBump
+  if(q.time>=until)delete q.wildBump
+  else if(!q.falling&&!q.riding){
+   const shove=3.8*a*Math.min(1,(until-q.time)*5)
+   q.east+=shove*Math.cos(heading);q.north+=shove*Math.sin(heading)
+  }
+ }
  if(!q.falling)slopeStep(q,dt,drive)
  q.v=Math.hypot(q.east,q.north)
  if(q.falling||q.jump>0||q.jv>0){
-  const g=localGravity(q.body,q.jump)
+  const g=footGravity(q)
   q.jv-=dt*g
   if(!q.falling){q.jump+=(q.jv+.5*dt*g)*dt;if(q.jump<=0)landOnFoot(q)}
  }
@@ -335,8 +384,10 @@ function travel(q,dt){
  const home=arrival?START:b.h
  q.body=arrival?b.to:b.from
  let h=(home+3500)*Math.exp(Math.log((farRange+3500)/(home+3500))*k)-3500
- const lat=arrival?(q.body===0?32.65*RAD:(hash01(q.body+36)-.5)*1.32):b.lat
- const lon=arrival?(q.body===0?-111.7462*RAD:hash01(q.body)*TAU-Math.PI):b.lon
+ // Arrive facing the near side shown in Earth's sky.
+ const nearSide=b.from===0&&b.to===1
+ const lat=arrival?(nearSide?0:q.body===0?32.65*RAD:(hash01(q.body+36)-.5)*1.32):b.lat
+ const lon=arrival?(nearSide?0:q.body===0?-111.7462*RAD:hash01(q.body)*TAU-Math.PI):b.lon
  const yaw=arrival?0:b.yaw
  q.bank=b.bank*(1-smooth(0,.1,u));q.thrust=smooth(0,.22,u)*smooth(1,.78,u)
  q.v=Math.abs(h-q.h)/dt
@@ -381,7 +432,9 @@ function driveView(q,p){
  if(!b)return p
  p.transit=true;const u=b.time/b.duration
  if(!b.dest){
-  const look=bodyVector(b.to,p.solar),right=unit(cross(look,Math.abs(look[2])>.98?[0,1,0]:[0,0,1]))
+  const look=bodyVector(b.to,p.solar)
+  const pole=b.from===0&&b.to===1?toBasis(originFrame,[0,-.3978,.9175]):Math.abs(look[2])>.98?[0,1,0]:[0,0,1]
+  const right=unit(cross(look,pole))
   b.dest=[right,cross(right,look),look]
  }
  p.sky=u<.5?mixSky(p.sky,b.dest,smooth(.025,.38,u),b,'departing'):mixSky(b.dest,p.sky,smooth(.66,.975,u),b,'arriving')
@@ -406,6 +459,13 @@ function home(slot=0){
 // The simulation and network snapshots track the ship, never the camera.
 // Orbiting or zooming only moves the eye. Project the vehicle back through
 // the same orthonormal frame used for the world and its sun shadows.
+const chaseTweens=new WeakMap()
+function chaseDistance(q,foot=false){
+ const to=foot?q.walkDistance||3.75:q.zoomDistance||28
+ const a=chaseTweens.get(q)
+ if(!a||a.foot!==foot)return to
+ return mix(a.from,to,smooth(0,.19,q.time-a.time))
+}
 function globeLens(h,aspect){
  return mix(1,1/Math.min(1,Math.max(.2,aspect)),smooth(START,6500000,h))
 }
@@ -419,24 +479,17 @@ function mountView(q,inside,aspect){
  const high=smooth(10000,100000,q.h),wide=smooth(180000,4900000,q.h)
  const base=manual?(inside?0:.155)*(1-high):.16
  let pitch=Math.max(-mix(1.43,Math.PI/2,high),Math.min(mix(1.44,Math.PI/2,high),angle+base+(q.orbitPitch||0)))
- if(q.auto&&q.columnTarget){
-  // Hold the target in view as descent braking removes lateral drift.
-  const t=smooth(0,1.3,q.time-q.columnStart)*smooth(12,160,q.h)
-  pitch=mix(pitch,(inside?1.54:1.3)+(q.orbitPitch||0),t)
- }
- // Lower the automatic chase boom to show the legs clearing their bays.
- // The normal obstruction check below still has the final say.
- if(!inside&&solid(q.body)&&(q.auto||q.homing||q.landed||q.flare)){
-  const framing=1-smooth(29,105,q.h)
-  const approach=mix(-.052,-.24,smooth(0,12,q.h))
-  pitch=mix(pitch,approach+(q.orbitPitch||0),framing)
+ // Flight guidance owns the hull, not the camera. Keep the pilot’s
+ // chosen elevation through braking and touchdown, including free look.
+ if((q.auto||q.flare||q.landed)&&Number.isFinite(q.landingEye)){
+  pitch=Math.max(-1.565,Math.min(1.565,q.landingEye+(q.orbitPitch||0)))
  }
  const ground=typeof alpine!=='undefined'?alpine.height(q):0
- const lens=mix(inside?q.lens||1:1,q.spaceLens||1,high)*globeLens(q.h,aspect)
+ const lens=(inside?mix(q.cockpitLens||1,q.spaceLens||1,high):1)*globeLens(q.h,aspect)
  const camera={...q,yaw:heading,bank:0,lens}
  const vertical=shipHeight(q)
  const chartEast=mix(1,Math.max(.175,Math.cos(q.lat))/Math.cos(HOME_LAT),smooth(45,480,q.h))
- const boom=Math.max(19/aspect,q.zoomDistance||28)*(1+.08*Math.max(0,q.thrust))*mix(1,2.65,wide)/mix(1,q.spaceLens||1,high)
+ const boom=Math.max(19/aspect,chaseDistance(q))*(1+.08*Math.max(0,q.thrust))*mix(1,2.65,wide)
  let eye=vertical+1.35,delta
  if(!inside){
   const margin=mix(.125,Math.atan(.325*1.17*lens),wide)
@@ -463,14 +516,16 @@ function mountView(q,inside,aspect){
  p.h=eye;p.anchor=ground;p.clearance=q.h
  if(q.body===0&&q.h<480){p.chartEast=chartEast;p.hullOrigin=[(q.lon-HOME_LON)*R*Math.cos(HOME_LAT),(q.lat-HOME_LAT)*R]}
  p.bank=q.bank;p.fov+=.052*Math.max(0,q.thrust)*(1-high)
- if(!inside){
+ // Lights follow the actual nose, even during cockpit freelook.
+ {
   const sink=dot(q.vel,unit(q.pos)),track=Math.atan2(-sink,Math.max(1,dot(q.vel,q.nose)))
   const lean=q.attitude?.bank??.41*q.bank*smooth(0,5,q.h),attitude=q.levelFlight&&manual?0:q.pitch*smooth(.5,10,q.h)
   const tilt=q.attitude?.pitch??mix(attitude,track,smooth(80,1300,q.v)*smooth(200,2400,q.h)*(q.auto||q.free?.72:.24))
   const actual=q.attitude?.yaw??q.yaw,c=Math.cos(actual),s=Math.sin(actual)
   const right=[c,-s,0],forward=[s*Math.cos(tilt),c*Math.cos(tilt),-Math.sin(tilt)],up=cross(right,forward)
   const body=[add(mul(right,Math.cos(lean)),up,-Math.sin(lean)),forward,add(mul(up,Math.cos(lean)),right,Math.sin(lean))]
-  p.mountPose={body:body.map(v=>toBasis(p.basis,v)),center:toBasis(p.basis,delta)}
+  p.lampPose={center:inside?[0,0,-1.35]:delta,forward,up:body[2]}
+  if(!inside)p.mountPose={body:body.map(v=>toBasis(p.basis,v)),center:toBasis(p.basis,delta)}
  }
  return p
 }

@@ -2,10 +2,12 @@
 // be selected even if it has since changed direction. No second render pass.
 namespace bonds {
 constexpr int MAX=4096;
-float pets[MAX][16],*active;
-float tails[MAX][2];
+float pets[MAX+1][16],*active;
+// Slot owner -6 is the local player's temporary riding pose. Its
+// support, height and heading come from the pilot, even underwater.
+bool ridden(){return active&&active[10]==-6;}
+float tails[MAX+1][2];
 API(petOffsets) float* petOffsets(){return tails[0];}
-U eggs[8192];
 int nPets,nItems;
 struct Target {U id;int type;float x,y,z;};
 Target wild[2048];int nWild;
@@ -14,16 +16,23 @@ API(trailCount) int trailCount(){return nWild;}
 bool extended=false;
 API(wideWild) void wideWild(int v){extended=v;}
 API(revive) void revive(U id);
-float sizes[2048][2];
+// Preserve the layout of trailTargets. One extra pair per live body
+// carries the fraction lost in the float world coordinates.
+float sizes[2048][2],wildOffset[2048][2];
+API(trailOffsets) float* trailOffsets(){return wildOffset[0];}
+void trailXY(int i,double x,double y){
+ wild[i].x=x;wild[i].y=y;
+ wildOffset[i][0]=x-wild[i].x;wildOffset[i][1]=y-wild[i].y;
+}
 API(trailSizes) float* trailSizes(){return sizes[0];}
 U down[128];float returns[128];
 void revive(U id){for(int i=0;i<128;i++)if(down[i]==id)returns[i]=0;}
 API(clearDefeats) void clearDefeats(){memset(returns,0,sizeof returns);}
-float published[2048][9],shared[256][9];
+double published[2048][9],shared[256][9];
 int ids[512],nPub,nShared;
 API(poseCount) int poseCount(){return nPub;}
-API(poseData) float* poseData(){return published[0];}
-API(sharedPoses) float* shareData(){return shared[0];}
+API(poseData) double* poseData(){return published[0];}
+API(sharedPoses) double* shareData(){return shared[0];}
 API(sharedCount) void sharedCount(int n){
  nShared=n;memset(ids,0,sizeof ids);
  for(int i=0;i<n;i++){
@@ -32,15 +41,15 @@ API(sharedCount) void sharedCount(int n){
   ids[s]=i+1;
  }
 }
-float* other(U id){
+double* other(U id){
  if(nShared)for(int i=hash(id)&511;ids[i];i=(i+1)&511){
-  float *p=shared[ids[i]-1];if(U(p[0])+65536*U(p[1])==id)return p;
+  double *p=shared[ids[i]-1];if(U(p[0])+65536*U(p[1])==id)return p;
  }
  return nullptr;
 }
-void publish(U id,float x,float y,float yaw,float phase,float flight,float gait,float rest){
+void publish(U id,double x,double y,float yaw,float phase,float flight,float gait,float rest){
  if(nPub>=2048)return;
- float o[]={float(id&65535),float(id>>16),x,y,yaw,phase,flight,gait,rest};
+ double o[]={float(id&65535),float(id>>16),x,y,yaw,phase,flight,gait,rest};
  memcpy(published[nPub++],o,sizeof o);
 }
 API(defeat) void defeat(U id,float until){
@@ -48,24 +57,52 @@ API(defeat) void defeat(U id,float until){
  down[first]=id;returns[first]=until;
 }
 // Permanent world removals are independent of temporary hunt cooldowns.
-// There are fewer than 8192 journal edits, so this table stays below 50%.
-U erased[16384];
-int eraseSlot(U id){
- int i=hash(id)&16383;
- while(erased[i]&&erased[i]!=id)i=(i+1)&16383;
+// Large journals page this cache by territory. Even a malformed replay
+// cannot fill the last slot, or make a lookup spin forever.
+constexpr U eraseCapacity=65536;
+U erased[eraseCapacity],erasedCount;
+U eraseSlot(U id){
+ U i=hash(id)&(eraseCapacity-1);
+ for(U step=1;step<eraseCapacity&&erased[i]&&erased[i]!=id;step++)
+  i=(i+step)&(eraseCapacity-1);
  return i;
 }
-API(eraseAnimal) void eraseAnimal(U id){if(id)erased[eraseSlot(id)]=id;}
-API(clearErased) void clearErased(){memset(erased,0,sizeof erased);}
+API(eraseAnimal) int eraseAnimal(U id){
+ if(!id)return 0;
+ U slot=eraseSlot(id);
+ if(erased[slot]==id)return 1;
+ if(erasedCount>=eraseCapacity/2)return 0;
+ erased[slot]=id;erasedCount++;return 1;
+}
+API(clearErased) void clearErased(){
+ if(erasedCount)memset(erased,0,sizeof erased);
+ erasedCount=0;
+}
+API(isErased) int isErased(U id){return id&&erasedCount&&erased[eraseSlot(id)]==id;}
 bool unavailable(U id){
- if(id&&erased[eraseSlot(id)])return true;
+ if(isErased(id))return true;
  for(int i=0;i<128;i++)if(down[i]==id&&returns[i]>T)return true;
  return false;
 }
 struct Item { U id; int type; float x,y,k,a; int start,stop; };
 Item items[4096];
+// A pet can be ridden but must never enter the adoption / hunting list.
+Item local[MAX];int nLocal;
+U highlight;
+int herdSlot=-1;
+API(targetAnimal) void targetAnimal(U id,int slotPlusOne){highlight=id;herdSlot=slotPlusOne-1;}
+void tint(int start){
+ interaction::add(start,count);
+ for(int j=start;j<count;j++){
+  U &c=verts[j].c;
+  // Preserve alpha and the low bits used to address coat patterns.
+  U ink=pack(mix(unpack(c),V{106,245,218},.065f));
+  c=(c&0xff030303u)|(ink&0x00fcfcfcu);
+ }
+}
+float itemOffsets[4096][2];
+API(itemOffsets) float* itemCoords(){return itemOffsets[0];}
 API(petBuffer) float* buffer(){return pets[0];}
-API(eggBuffer) U* collected(){return eggs;}
 API(itemBuffer) Item* targets(){return items;}
 API(itemCount) int itemCount(){return nItems;}
 U key(U n,int type){return hash(n+0x914ab33u*U(type+1))|1u;}
@@ -95,8 +132,13 @@ struct Capture {
   }
   if(nItems>=4096||sq(X-x)+sq(Y-y)>120*120)return;
   index=nItems++;items[index]={id,type,x,y,k,heading,count,count};
+  itemOffsets[index][0]=modelTail.x;itemOffsets[index][1]=modelTail.y;
  }
- ~Capture(){if(index>=0)items[index].stop=count;}
+ ~Capture(){
+  if(index<0)return;
+  items[index].stop=count;
+  if(highlight&&items[index].id==highlight)tint(items[index].start);
+ }
 };
 // Point-in-triangle test in camera space. The software path already has
 // a depth image. On GPU, test the selected ray against the scene mesh.
@@ -110,10 +152,29 @@ float intersect(int i,float u,float v){
 }
 float pickedDepth;
 API(animalDepth) float animalDepth(){return pickedDepth;}
-API(animalAt) int pick(float ax,float ay,float tolerance){
- if(ax<0||ax>1||ay<0||ay>1||!nItems)return -1;
+// Reject a whole animal for all 17 rays if its camera-space geometry
+// lies to one side of the selection cone. Never use a centre or a
+// guessed species radius here. Antlers and extended wings are targets too.
+bool inCone(const Item& p,float u,float v,float r){
+ int outside=15;
+ for(int i=p.start;i<p.stop&&outside;i++){
+  V a=verts[i].p;
+  outside&=int(a.x<(u-r)*a.z)+2*int(a.x>(u+r)*a.z)+
+           4*int(a.y<(v-r)*a.z)+8*int(a.y>(v+r)*a.z);
+ }
+ return !outside;
+}
+int aim(float ax,float ay,float tolerance,bool petsAlso){
+ const int size=nItems+(petsAlso?nLocal:0);
+ if(ax<0||ax>1||ay<0||ay>1||!size)return -1;
  struct Restore{int before=count;~Restore(){count=before;}} restore;
  bool prepared=false;
+ int nearby[4096+MAX],n=0;
+ for(int j=0;j<size;j++){
+  const Item &p=j<nItems?items[j]:local[j-nItems];
+  if(inCone(p,(ax-.5f)*W/fov,(.5f-ay)*H/fov,tolerance*H/fov+.00001f))nearby[n++]=j;
+ }
+ if(!n)return -1;
  // Include a little grace around small wings and gaps between legs.
  for(int pass=0;pass<(tolerance>0?17:1);pass++){
   float r=pass?pass<=8?tolerance*.45f:tolerance:0;
@@ -121,8 +182,9 @@ API(animalAt) int pick(float ax,float ay,float tolerance){
   if(x<0||x>=W||y<0||y>=H)continue;
   float u=(x-W*.5f)/fov,v=(H*.5f-y)/fov,dist=121;
   int found=-1;
-  for(int j=0;j<nItems;j++){
-   Item &p=items[j];
+  for(int k=0;k<n;k++){
+   int j=nearby[k];
+   Item &p=j<nItems?items[j]:local[j-nItems];
    for(int i=p.start;i<p.stop;i+=3){
     float hit=intersect(i,u,v);
     if(hit<dist){dist=hit;found=j;}
@@ -140,18 +202,21 @@ API(animalAt) int pick(float ax,float ay,float tolerance){
     if(blocked)continue;
     if(!prepared){batches::pickScene();prepared=true;}
    }
+   Item &selected=found<nItems?items[found]:local[found-nItems];
    for(int i=batches::live?batches::dynamicStart:0;i<count;i+=3){
-    if(i>=items[found].start&&i<items[found].stop)continue;
+    if(i>=selected.start&&i<selected.stop)continue;
     if(intersect(i,u,v)<dist-.08f){blocked=true;break;}
    }
   }else{
    float inv=depth[int(y)*W+int(x)];
    blocked=inv>0&&1/inv<dist-.12f;
   }
-  if(!blocked){pickedDepth=dist;return found;}
+  if(!blocked){pickedDepth=dist;return found<nItems?found:-2-int(local[found-nItems].a);}
  }
  return -1;
 }
+API(animalAt) int pick(float ax,float ay,float tolerance){return aim(ax,ay,tolerance,false);}
+API(rideAt) int rideAt(float tolerance){return aim(.5f,.5f,tolerance,true);}
 void band(V start,V end,float radius,float k,float fraction){
  if(!active||active[10]<=-4||!identity(active))return;
  V center=mix(start,end,fraction),dir=norm(end-start);

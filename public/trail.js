@@ -27,7 +27,8 @@ const trail=(()=>{
  const matches=(g,area)=>!g.basin||area===g.basin
  const state={hand:-1,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
  try{Object.assign(state,JSON.parse((globalThis.worldVault||localStorage).getItem(store)||'{}'))}catch{}
- const save=()=>{try{(globalThis.worldVault||localStorage).setItem(store,JSON.stringify(state))}catch{notify('Expedition progress could not be saved')}}
+ let eggType=-1,previousHand=-1
+ const save=()=>{try{(globalThis.worldVault||localStorage).setItem(store,JSON.stringify(state.hand===11?{...state,hand:previousHand}:state))}catch{notify('Expedition progress could not be saved')}}
  // Keep rewards, full water tins, equipment, crowns and ready turn-ins.
  // A retired trail camp now routes to that ranger's permanent home.
  if(state.quest){
@@ -53,14 +54,15 @@ const trail=(()=>{
  'M3 22 12 13l7 7-9 9-2-5ZM11 10l3-3 11 11-3 3ZM19 11l9-9m-6 12 7-5m-13-1 5-6',
  'M10 8h12v17H10ZM6 9h4v12H4ZM22 9h4l2 12h-6ZM12 26v4m8-4v4']
  const html=(tag,id,host,content='')=>{const el=document.createElement(tag);el.id=id;el.innerHTML=content;host.append(el);return el}
- const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',hud),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
+ const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',$('pilot')),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
  const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · 3 logs and full health</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="later">Close</button></div>')
  const gearBox=html('div','outfit',$('trailBag'))
  $('trailBag').querySelector('h2').after(gearBox)
  const story=html('div','mission',gearBox),arm=html('div','armorSlots',gearBox)
  const icons=arts.map((path,i)=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('1234567890'[i])+'</small>')
  icons.push('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M7 11l-2 2a4.25 4.25 0 0 0 6 6l2-2m-2-10 2-2a4.25 4.25 0 1 1 6 6l-2 2"/></svg><span>Bind</span>')
- const enabled=()=>s.walk&&!s.trip&&!s.body
+ icons.push('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-4 0-8 8-8 12a8 8 0 0 0 16 0c0-4-4-12-8-12Z"/><g fill="currentColor" stroke="none"><circle cx="11" cy="8" r="2"/><circle cx="15" cy="14" r="2.4"/><circle cx="9" cy="17" r="1.6"/></g></svg><span>Eggs</span>')
+ const enabled=()=>s.walk&&!s.trip&&!s.body&&!s.riding
  let m,c,scene,wild,field,waterCache,watchTime=0,watchId=0,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
  const wounds=new Map(),guards=new Map(),down=new Map()
  // Independent observers use the same immutable stimulus. No polling the player's
@@ -69,7 +71,7 @@ const trail=(()=>{
  const online=()=>typeof room!=='undefined'&&!!room
  let phases
  const bodies=[],scared=new Set(),party=[],labWounds=new Map()
- let dims,gestures,marked,pack=[],serial=0,points=0,groupType=-1
+ let dims,wildOffset,gestures,marked,pack=[],serial=0,points=0,groupType=-1
  const chase=()=>!!flags.risk&&!online()
  function restoreParty(){
   for(const r of scared){
@@ -107,19 +109,66 @@ const trail=(()=>{
    }
   }
  }
+ // Wild foxes are published by the surface engine. Visitors, companions
+ // and exhibit animals use the same punch, even with pet combat disabled.
+ const isFox=t=>t===3||t===135
+ const foxes=[]
+ let punch=null,foxPrompt=false
+ function foxInReach(wanted){
+  if(!enabled()||!m||s.exitHop||typeof companions==='undefined'||!companions.foxCall||
+    typeof fieldcraft!=='undefined'&&fieldcraft.placing)return
+  const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)
+  let best=Infinity,hit
+  function check(id,u,v,h,k){
+   if(wanted!=null&&id!==wanted)return
+   const a=u-x,b=v-y,f=h-z,d=Math.hypot(a,b)
+   if(d>3.35||Math.abs(f)>2.4)return
+   const along=a*c[13]+b*c[14]+f*c[15]
+   const miss=Math.hypot(a-along*c[13],b-along*c[14],f-along*c[15])
+   if(along<.05||miss>.44+.4*k+.06*d+(wanted!=null ? .48 : 0))return
+   const score=miss+.11*d
+   if(score>=best)return
+   for(let t=.13;t<along-.1;t+=.12){
+    const q=t/along,px=x+a*q,py=y+b*q,pz=z+f*q
+    if(m.footing(px,py,pz+.02)>pz-.01||m.ceiling(px,py,pz)<pz+.015||m.petTrunk?.(px,py,.015))return
+   }
+   best=score;hit=id
+  }
+  for(const r of foxes)if(!r.down)check(r,r.x,r.y,r.visualZ+.69*r.scale,r.scale)
+  for(let i=0;i<m.trailCount();i++){
+   const j=i*20
+   if(!isFox(wild.getInt32(j+4,true)))continue
+   const id=wild.getUint32(j,true)
+   if(!(down.get(id)>clock))check(id,wild.getFloat32(j+8,true)+wildOffset[2*i],wild.getFloat32(j+12,true)+wildOffset[2*i+1],wild.getFloat32(j+16,true),dims[i*2])
+  }
+  return hit
+ }
+ function punchFox(){
+  if(state.hand>1||typeof companions==='undefined'||!companions.foxCall)return false
+  if(punch)return true
+  const target=foxInReach()
+  if(target==null)return false
+  if(clock-swing>.49){
+   swing=clock;struck=true;stroke=null;punch={target,player:s}
+   fieldcraft.releaseAxe?.();fieldcraft.stow?.();fieldcraft.swish()
+  }
+  return true
+ }
  function listMember(r,owner){
+  if(owner<0&&owner!==-5&&isFox(r.type)&&!r.down)foxes.push(r)
   if((owner===-1||owner===-4)&&r.house==null&&!r.down&&Number.isFinite(r.x)){
    if(!r.combatKey)r.combatKey='local/'+(++serial)
    party.push({ref:r,id:r.combatKey,x:r.x,y:r.y,z:r.visualZ+r.scale*.69,type:r.type,k:r.scale,a:r.a})
   }
  }
- function beginParty(){party.length=0}
+ function beginParty(){party.length=foxes.length=0}
  function populate(x,y,dt,push,follow){
   if(online()&&(points||pack.length||labWounds.size))restoreParty()
   if(!online()&&s.walk)for(let i=0;i<pack.length;i++){
    const r=pack[i];if(r.down)continue
    follow(r,i,x,y,s,dt,false);push(r,-1)
   }
+  globalThis.fieldItems?.populate(m,bodies,x,y,push)
   const terrainRev=bodies.length?m.worldRevision():0
   for(const b of bodies){
    if(b.ref&&online())continue
@@ -189,11 +238,16 @@ const trail=(()=>{
   bodies.push({...o,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
    z:Math.max(base,o.z-.69*k),vx:v*Math.cos(dir),vy:v*Math.sin(dir),vz:.46,roll:0,spin:1.52,side:Math.sin(dir-a)>0?-1:1,a})
  }
+ // At distant longitudes a rounded chart sample can be a metre
+ // from the ray. Use the same interpolated ground as walking wildlife.
+ function sightGround(x,y){
+  return m.walkHeight&&Math.max(Math.abs(x),Math.abs(y))>=524288?m.walkHeight(x,y):m.terrainLevel(x,y)
+ }
  function sees(o,v,d){
   const n=Math.max(2,Math.ceil(d*1.6)),z=o.z+(o.kind?1.55:.23),h=v.z+(v.kind?1.12:0)
   for(let i=1;i<n;i++){
    const f=i/n,x=mix(o.x,v.x,f),y=mix(o.y,v.y,f),a=mix(z,h,f)
-   if(m.terrainLevel(x,y)>a||m.solidAt(Math.floor(x),Math.floor(y),Math.floor(a)))return false
+   if(sightGround(x,y)>a||m.solidAt(Math.floor(x),Math.floor(y),Math.floor(a)))return false
   }
   return true
  }
@@ -346,22 +400,26 @@ const trail=(()=>{
  function attach(mesh,config){
   if(!bound&&typeof fieldcraft!=='undefined'){fieldcraft.axeButton?.(use,action);bound=true}
   dims=new Float32Array(mesh.memory.buffer,mesh.trailSizes(),4096)
+  wildOffset=mesh.trailOffsets?new Float32Array(mesh.memory.buffer,mesh.trailOffsets(),4096):new Float32Array(4096)
   phases=mesh.trailPhases?new Float32Array(mesh.memory.buffer,mesh.trailPhases(),64):null
   gestures=new Float32Array(mesh.memory.buffer,mesh.trailGestures(),192)
   m=mesh;c=config;scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
- const spadeModes=['Dig','Fill','Level','Cavern']
- let sling=false
- let spade=[0,1,2].includes(state.shovel)?state.shovel:0,stroke=null,readAt=-1
- const aerial=()=>enabled()&&state.hand===6&&spade!==3&&forge.aerial?.()
- let holding=null,lastWide=false,beam=null
+ const spadeModes=['Dig','Fill','Level','Dev','Cavern']
+ let compare=true
+ const inspecting=()=>enabled()&&state.hand===6&&spadeModes[spade]==='Dev'
+ let ignite=false,sling=false,beamMode=0
+ let spade=state.shovel===3&&state.inspect?3:[0,1,2].includes(state.shovel)?state.shovel:0,stroke=null,readAt=-1
+ const aerial=()=>enabled()&&state.hand===6&&spade<3&&forge.aerial?.()
+ let holding=null,lastWide=false,lastPad=false,beam=null
  function stopBeam(source){
   if(!source||beam?.source===source)beam=null
  }
  function fireBeam(source){
   if(state.hand!==8||!enabled()||paused||panel)return false
+  if(fieldcraft.seated)return fieldcraft.beamKey('Enter')
   beam={source,owner:s,at:s.time}
   if(fieldcraft.removeTarget(false,true)==='joint')stopBeam()
   return true
@@ -370,9 +428,46 @@ const trail=(()=>{
   const row=$('toolHint')
   if(row.textContent!==text)row.textContent=text
  }
+ const sizing=$('shovelSize')
+ function showSize(){
+  const radius=forge.shovelRadius
+  $('shovelRadius').textContent=radius+' m'
+  $('shovelLess').disabled=radius===3
+  $('shovelMore').disabled=radius===10
+ }
+ function resizeShovel(dir){
+  if(!aerial()||paused||panel)return false
+  forge.sizeShovel(dir)
+  showSize()
+  return true
+ }
+ $('shovelLess').onclick=()=>resizeShovel(-1)
+ $('shovelMore').onclick=()=>resizeShovel(1)
  function shovelHint(line=''){
-  const hint=spadeModes[spade]+'  ·  '+(aerial()?(typeof pad!=='undefined'&&pad.using?'Hold RT':'Hold click')+'  ·  20 m wide · 120 m reach':typeof pad!=='undefined'&&pad.using?'RT use   LT mode':'X use   7 mode')
+  const wide=aerial(),controller=typeof pad!=='undefined'&&pad.using
+  if(inspecting()){
+   const keys=controller?pad.legend('RT compare · LT mode'):'Click to compare · 7 mode'
+   const hint=$('toolHint')
+   const title='Dev · '+(compare?'Edits on':'Edits hidden')+' · '+keys
+   hint.textContent=title
+   if(compare){
+    const legend=document.createElement('span')
+    legend.className='editLegend'
+    legend.innerHTML='<b>Grid · original</b><b>Fill</b><b>Dig</b><b>Level</b><b>Build</b><b>Remove</b>'
+    hint.append(legend)
+   }
+   return
+  }
+  const action=wide?(controller?pad.legend('Hold RT · LT mode'):'Hold click · 7 mode'):
+   controller?pad.legend('RT use · LT mode'):s.wings?'Click · 7 mode':'X use · 7 mode'
+  const hint=spadeModes[spade]+' · '+action
   toolHint(line?line+'\n'+hint:hint)
+  if(wide){
+   showSize()
+   $('shovelDown').textContent=controller?'↓':'['
+   $('shovelUp').textContent=controller?'↑':']'
+   $('radiusKey').textContent=controller?'D-pad':'Radius'
+  }
  }
  function checkDam(x,y,wide){
   if(clock<readAt&&readAt-clock<.25)return
@@ -385,7 +480,12 @@ const trail=(()=>{
   const i=Math.round(x),j=Math.round(y)
   const status=m.riverStatus?.(i,j)
   if(!status)return shovelHint()
-  if(status===1)return shovelHint('River open · Check for gaps')
+  if(status===1){
+   if(!m.riverGap?.(i,j,2))return shovelHint('River open · Check for gaps')
+   const dx=m.riverGap(i,j,0)-i,dy=m.riverGap(i,j,1)-j
+   const side=['N','NE','E','SE','S','SW','W','NW'][Math.round(Math.atan2(dx,dy)*4/Math.PI)&7]
+   return shovelHint('Water gets through · Fill '+Math.round(Math.hypot(dx,dy))+' m '+side)
+  }
   if(status===5)return shovelHint('Flow diverted')
   const rise=m.riverGauge(i,j),sill=m.lakeCrest?.(i,j)||0,front=m.riverExtent?.(i,j)||0
   const path=front>=1000?(front/1000).toFixed(1)+' km':Math.floor(front)+' m'
@@ -399,9 +499,16 @@ const trail=(()=>{
  }
  function refresh(){
   Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
-  use.textContent=['Chop','Swing',state.full?'Pour':'Fill','Torch','Fire','Mine',spadeModes[spade],sling?'Launch':'Place','Fire','Wings','Select'][state.hand]||'Equip'
+  use.textContent=['Chop','Swing',state.full?'Pour':'Fill','Torch','Fire','Mine',spadeModes[spade],sling?'Launch':'Place','Fire','Wings','Select','Hatch'][state.hand]||'Equip'
   if(state.hand===6){readAt=-1;shovelHint()}
+  else if(state.hand===3){
+   const using=typeof pad!=='undefined'&&pad.using
+   toolHint(ignite?'Ignite · '+(using?pad.legend('RT burn · LT switch'):'Click or X to burn · 4 switch'):
+    'Torch · '+(using?pad.legend('RT toggle · LT ignite mode'):'X toggle · 4 ignite mode'))
+   if(ignite)use.textContent='Ignite'
+  }
   else if(state.hand===7)toolHint((sling?'Torch sling · Aim a little high':'Place torch')+(typeof pad!=='undefined'&&pad.using?' · RT use   LT switch':' · X use   8 switch'))
+  else if(state.hand===11)toolHint(species[eggType]+' egg · '+(pad.using?pad.legend('RT hatch · LT eggs'):mobileDisplay?'Tap Hatch':'Click or X to hatch'))
   else if(state.hand===2)toolHint(state.full?'Water tin · 12 L · X or RT to pour':'Water tin · Empty · X or RT near water')
   else toolHint('')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
@@ -410,27 +517,43 @@ const trail=(()=>{
   hp.textContent=state.hp+' HP  ·  '+protection()+'% armor'
  }
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
- function cycle(dir){select((state.hand+dir+gear.length)%gear.length)}
+ function cycle(dir){select(state.hand===11?(dir<0?10:0):(state.hand+dir+gear.length)%gear.length)}
  function select(i,chosen){
+  if(i===11){
+   if(!Number.isInteger(chosen)||!species[chosen])return
+   if(state.hand!==11)previousHand=state.hand
+   eggType=chosen
+  }
 
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if((i===10||state.hand===10)&&typeof fieldcraft!=='undefined')fieldcraft.bindingChanged?.(i===10)
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
   stroke=holding=beam=null
   if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.()
+  ignite=i===3&&state.hand===3&&!ignite
+  beamMode=i===8&&state.hand===8?(beamMode+1)%3:0
   sling=i===7&&state.hand===7&&!sling
-  if(i===6)spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%(s.wings?3:spadeModes.length):0
+  if(i===6){
+   spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%(s.wings?4:spadeModes.length):0
+   compare=true
+  }
   state.hand=i
-  if(i===6){state.shovel=spade;notify(['Dig · Look down for a shaft, up for steps','Fill · Add soil or backfill a hole','Level · Match the ground beneath your feet','Cavern · Underground only · Opens a 70 m chamber'][spade])}
+  if(i===6){state.shovel=spade;state.inspect=spade===3;notify(['Dig · Look down for a shaft, up for steps','Fill · Add soil or backfill a hole','Level · Match the ground beneath your feet','Dev · Inspect changes without digging','Cavern · Underground only · Opens a 70 m chamber'][spade])}
   else if(!i)notify(typeof pad!=='undefined'&&pad.using?pad.legend('Axe · Hold RT to chop'):'Axe · Hold click or X to chop')
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i===7)notify(sling?'Torch sling · Aim at a wall or floor · 84 m range':'Place torch · Press again for sling')
-  else if(i===8)notify('Arc beam · Sweep to clear trees, rocks & objects · Tap a gold joint to detach')
+  else if(i===8)notify(['Clear · Sweep objects or tap a joint','Dig · Cut soil, cave rock or trees','Raise · Build up open ground'][beamMode]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('LT'):'9')+' to switch')
+  else if(i===11)notify(species[eggType]+' spawn egg · Aim at open space')
   else if(i!==4&&i!==10)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()
  }
  icons.forEach((icon,i)=>{
   const b=html('button','tool'+i,tray,icon)
+  if(i===11){
+   b.title='Spawn eggs';b.setAttribute('aria-label',b.title)
+   b.onclick=()=>{menu(true);playMenu.eggs()}
+   return
+  }
   b.title=gear[i]+' ('+(i===10?'Shift+B':'1234567890'[i])+')';b.setAttribute('aria-label',gear[i])
   b.onclick=()=>select(i)
  })
@@ -510,7 +633,7 @@ const trail=(()=>{
   for(let i=0;i<m.trailCount();i++){
    const j=i*20
    if(id!==undefined&&wild.getUint32(j,true)!==id)continue
-   list.push({id:wild.getUint32(j,true),type:wild.getInt32(j+4,true),x:wild.getFloat32(j+8,true),y:wild.getFloat32(j+12,true),z:wild.getFloat32(j+16,true),k:dims[2*i],a:dims[2*i+1]})
+   list.push({id:wild.getUint32(j,true),type:wild.getInt32(j+4,true),x:wild.getFloat32(j+8,true)+wildOffset[2*i],y:wild.getFloat32(j+12,true)+wildOffset[2*i+1],z:wild.getFloat32(j+16,true),k:dims[2*i],a:dims[2*i+1]})
   }
   return list
  }
@@ -605,7 +728,7 @@ const trail=(()=>{
   const z=c[21]+1.4,to=o.kind?o.z+1:o.z
   for(let t=.1;t<.96;t+=.08){
    const a=mix(x,o.x,t),b=mix(y,o.y,t),h=mix(z,to,t)
-   if(m.terrainLevel(a,b)>h||m.solidAt(Math.floor(a),Math.floor(b),Math.floor(h)))return false
+   if(sightGround(a,b)>h||m.solidAt(Math.floor(a),Math.floor(b),Math.floor(h)))return false
   }
   return Math.abs(to-z)<2.4
  }
@@ -627,7 +750,7 @@ const trail=(()=>{
   if(!victim)return false
   for(let t=.5;t<best-.55;t+=.44){
    const u=x+t*ray[0],v=y+t*ray[1],h=z+t*ray[2]
-   if(h<m.terrainLevel(u,v)||m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h)))return false
+   if(h<sightGround(u,v)||m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h)))return false
   }
   if(!online()&&flags.tag&&!victim.kind){
    if(!victim.ref){marked=victim.id;notify('Tagged '+species[victim.type]+' · L + click within 6 m')}
@@ -653,6 +776,10 @@ const trail=(()=>{
    best=score;victim=o
   }
   if(!victim)return
+  if(!victim.kind&&isFox(victim.type)&&typeof companions!=='undefined'&&companions.foxCall){
+   if(foxInReach(victim.ref||victim.id)!=null){hitUntil=clock+.18;companions.foxCall()}
+   return
+  }
   if(typeof room!=='undefined'&&room){
    const base=sites.find(site=>site.id===victim.id)||victim
    liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,base.x,base.y])
@@ -719,12 +846,16 @@ const trail=(()=>{
   save();refresh()
  }
  function kit(){
-  return [state.hand===10?0:state.hand+1,state.armor,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
+  return [state.hand>=10?0:state.hand+1,state.armor,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
  }
  function action(){
   if(!enabled())return false
+  if(typeof fieldcraft!=='undefined'&&fieldcraft.seated)return fieldcraft.beamKey('Enter')
+  if(inspecting()){compare=!compare;shovelHint();return true}
+  if(punchFox())return true
   if(state.hand<0){select(0);return true}
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
+  if(state.hand===11){spawnLife.hatch(eggType);return true}
   if(state.hand===10)return fieldcraft.bindAction()
   if(state.hand===8){
    fieldcraft.removeTarget()
@@ -767,7 +898,8 @@ const trail=(()=>{
     if(q?.job===0&&!q.ready&&matches(goals[q.goal],area))complete(q.goal,'Water from '+where(area))
     else{save();refresh();notify('Tin filled · 12 L · Use again to pour')}
    }
-  }else fieldcraft.key('KeyT')
+  }else if(ignite)fieldcraft.ignite()
+  else fieldcraft.key('KeyT')
   return true
  }
  function press(){
@@ -779,8 +911,11 @@ const trail=(()=>{
  globalThis.addEventListener?.('keyup',e=>{if(e.code==='KeyX')stopBeam('key')})
  function keyDown(k){
   if(!enabled())return false
+  if((k==='BracketLeft'||k==='BracketRight')&&resizeShovel(k==='BracketLeft'?-1:1))return true
+  if(k==='Enter'&&typeof fieldcraft!=='undefined'&&fieldcraft.seated)return fieldcraft.beamKey(k)
   if(state.hand===8&&k==='KeyX')return beam?.source==='key'||fireBeam('key')
-  if(state.hand===8&&k==='Backspace'){forge.undo('remove');return true}
+  if(state.hand===8&&k==='Backspace'){forge.undo(beamMode?'beam':'remove');return true}
+  if(k==='Enter'&&state.hand!==0&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k))return true
   if(state.hand===10){
    if(k==='KeyG')return fieldcraft.bindAction('mode')
    if(k==='KeyV')return fieldcraft.bindAction('ends')
@@ -788,6 +923,7 @@ const trail=(()=>{
    if(k==='Backspace')return fieldcraft.bindAction('back')
    if(k==='Escape')return fieldcraft.bindAction('done')
   }
+  if(k==='KeyX'&&state.hand===0&&punchFox())return true
   if(state.hand===0&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k,k==='KeyF'&&fieldcraft.target?.wood?.placed))return true
   if(/^Digit[1-9]$/.test(k)){select(+k[5]-1);return true}
   if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true
@@ -852,7 +988,7 @@ const trail=(()=>{
   let label=target.name
   if(foot&&!q.ready&&g.job===2&&d<=target.radius){
    if(surveyReady(q,x,y)){
-    talk.hidden=false;talk.textContent='Take reading · F'
+    talk.hidden=false;talk.textContent='Take reading · '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'F')
     label='Survey point'
    }else label='Stand on the ground'
   }
@@ -861,7 +997,7 @@ const trail=(()=>{
   way.lastChild.textContent=label+' · '+formatRange(d)
  }
  function frame(p,x,y){
-  const on=enabled()&&!panel
+  const on=enabled()&&!panel&&!p.sitting
   tray.hidden=use.hidden=!on
   hp.hidden=!on||state.hp===100
   talk.hidden=way.hidden=true
@@ -871,7 +1007,12 @@ const trail=(()=>{
   if(beam){
    if(!on||paused||s!==beam.owner||state.hand!==8||document.hidden)stopBeam()
   }
-  if(lastWide!==wide){lastWide=wide;if(on&&state.hand===6)shovelHint()}
+  const controller=typeof pad!=='undefined'&&pad.using
+  if(sizing.hidden===wide)sizing.hidden=!wide
+  if(lastWide!==wide||lastPad!==controller){
+   lastWide=wide;lastPad=controller
+   if(on&&state.hand===6){readAt=-1;shovelHint()}
+  }
   if(!m||p.h>320||p.body!==0){watchTime=0;return}
   const dt=previous===s?Math.max(0,Math.min(.25,s.time-lastTime)):0
   if(previous!==s){swing=-2;struck=true;trackReset();key=null;previous=s}
@@ -891,12 +1032,12 @@ const trail=(()=>{
    if(state.hand===6&&spade===1)checkDam(x,y,wide)
    c[248]=sling?12:state.hand===10?0:state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
-   c[250]=+state.full
+   c[250]=state.hand===11?eggType:+state.full
    if(state.hand===5)toolHint(fieldcraft.rockHint)
    if(state.hand===0)c[182]=1
    else{$('chop').hidden=true;c[182]=0}
   }
-  let count=0;actors=[]
+  let count=0,rangerSlot=-1;actors=[]
   for(const item of sites){
    const d=distance(item,x,y)
    if(d>310||down.get(item.id)>clock||count>=64)continue
@@ -934,11 +1075,14 @@ const trail=(()=>{
      if(blowLoose(o,dt,m,o.z))o.z=m.elevation(o.x,o.y)
     }
     actors.push(o)
-    if(o.kind>=4&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y)))nearest=o
+    if(o.kind>=4&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y))){nearest=o;rangerSlot=count}
    }
    const yaw=flags.people||motion?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
+   // Ease only the rendered stride. Contacts and steering still stop
+   // immediately, including when a ranger yields or a patrol turns.
+   o.gait=(o.gait||0)+(motion-(o.gait||0))*(1-Math.exp(-dt*16))
    if(phases)phases[count]=o.phase||0
-   scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,motion,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
+   scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   for(let i=bodies.length-1;i>=0;i--){
    const b=bodies[i]
@@ -947,15 +1091,32 @@ const trail=(()=>{
    if(count<64&&distance(b,x,y)<154)
     scene.set([b.kind,b.x,b.y,b.z,b.a,-Math.max(.001,b.roll),b.x-Math.fround(b.x),b.y-Math.fround(b.y)],count++*8)
   }
+  m.targetRanger?.(on&&nearest&&(typeof earthBoot==='undefined'||earthBoot.state.highlight!==false)?rangerSlot:-1)
   c[247]=count
+  const prompt=on&&state.hand<=1&&!punch&&foxInReach()!=null
+  if(prompt!==foxPrompt){
+   foxPrompt=prompt
+   if(prompt)use.textContent='Punch'
+   else refresh()
+  }
+  if(!on||punch&&(punch.player!==s||clock-swing>=.49||clock<swing))punch=null
   if(!on){stroke=null;struck=true;watchTime=0;return}
+  if(punch){
+   c[248]=14;c[182]=0
+   if(!punch.hit&&clock-swing>=.164){
+    punch.hit=true
+    if(foxInReach(punch.target)!=null){
+     hitUntil=clock+.18;companions.foxCall()
+    }
+   }
+  }
   if(stroke&&clock-swing>=.18){
    const hit=stroke;stroke=null
    if(hit.player===s&&state.hand===6&&clock-swing<.8)fieldcraft.useCraft(6,hit.mode)
   }
   if(!struck&&clock-swing>=.164){struck=true;strike(x,y)}
   if(nearest){
-   talk.hidden=false;talk.textContent='Talk to '+rangers[nearest.kind-4]+' · F'
+   talk.hidden=false;talk.textContent='Talk to '+rangers[nearest.kind-4]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'F')
   }
   navigate(x,y,dt,true)
  }
@@ -969,8 +1130,59 @@ const trail=(()=>{
    }
    navigate(...alpine.local(s),0,false)
   }
+  const prompt=$('contextAction')
+  let name='',actions=[],animal=0,slot=0
+  const gamepad=pad.using
+  if(enabled()&&!hidden&&!panel&&!paused&&!s.riding&&talk.hidden&&
+     typeof fieldcraft!=='undefined'&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
+     typeof companions!=='undefined'&&companions.inspectAim){
+   const focus=companions.inspectAim(),site=fieldcraft.siteHint
+   if(focus&&!fieldcraft.canMove){
+    animal=focus.id
+    if(!animal&&focus.slot!=null)slot=focus.slot+1
+    name=focus.name
+    if(focus.ride)actions.push([gamepad?pad.legend('Y'):'E','Ride'])
+    if(focus.select&&(!gamepad||!fieldcraft.joining&&!aerial()&&!fieldcraft.removing))
+     actions.push([gamepad?'↑':mobileDisplay?'Tap':'L + click',focus.select])
+   }else if(site&&!ignite&&!fieldcraft.removing&&!fieldcraft.canMove){
+    name=site.rock?'Rock':'Bush'
+    const equipped=site.rock?fieldcraft.pickaxe:fieldcraft.axe
+    actions.push([equipped?(gamepad?pad.legend('RT'):'Click'):gamepad?pad.legend('LB / RB'):site.rock?'6':'1',
+     equipped?(site.rock?'Mine':'Clear'):site.rock?'Pickaxe':'Axe'])
+   }
+   if(foxPrompt)actions.push([mobileDisplay?'Tap Punch':gamepad?pad.legend('RT'):'Click or X','Send pets home'])
+  }
+  const loose=globalThis.fieldItems
+  if(loose?.label&&enabled()&&!hidden&&!panel&&!paused){
+   name=loose.title;animal=slot=0
+   actions=[[gamepad?pad.legend('A'):mobileDisplay?'Tap':'Enter',loose.label]]
+  }
+  const tint=typeof earthBoot==='undefined'||earthBoot.state?.highlight!==false
+  m?.targetAnimal?.(tint?animal:0,tint?slot:0)
+  const signature=name+'|'+actions.join('|')
+  if(prompt.dataset.actions!==signature){
+   prompt.dataset.actions=signature
+   prompt.textContent=''
+   if(name){const title=document.createElement('strong');title.textContent=name;prompt.append(title)}
+   for(const [key,label] of actions){
+    const ride=label==='Ride',select=label==='Adopt'||label==='Collect'
+    const row=document.createElement(ride||select||label===loose?.label?'button':'span'),cap=document.createElement('kbd')
+    cap.textContent=key
+    row.append(cap,' '+label)
+    if(label===loose?.label)row.onclick=()=>loose.use()
+    if(ride)row.onclick=()=>companions.quickRide()
+    if(select)row.onclick=()=>{
+     companions.arm(true)
+     companions.pointer({button:0,clientX:innerWidth/2,clientY:innerHeight/2,preventDefault(){}})
+     companions.arm(false)
+    }
+    prompt.append(row)
+   }
+  }
+  prompt.hidden=!actions.length
   if(!enabled()||hidden||panel)return
   const [x,y]=alpine.local(p)
+  if(typeof spawnLife!=='undefined')spawnLife.drawEgg?.(p,x,y,c[21])
   if(flags.tag&&marked&&!online()){
    const v=readAnimals(marked)[0]
    if(v){
@@ -995,5 +1207,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {flush:save,attach,frame,draw,key:keyDown,get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,fireBeam,stopBeam,get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return enabled()&&state.hand===5},get removing(){return enabled()&&state.hand===8},get binding(){return enabled()&&state.hand===10},get axe(){return enabled()&&state.hand===0},get tin(){return enabled()&&state.hand===2},get torchTool(){return enabled()&&state.hand===7},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get rifle(){return state.hand===4&&enabled()},hide(){tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {flush:save,attach,frame,draw,key:keyDown,eat(){state.hp=Math.min(100,state.hp+25);save();refresh()},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Raise'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return enabled()&&state.hand===5},get removing(){return enabled()&&state.hand===8},get binding(){return enabled()&&state.hand===10},get axe(){return enabled()&&state.hand===0},get tin(){return enabled()&&state.hand===2},get handTorch(){return enabled()&&state.hand===3},get igniting(){return enabled()&&state.hand===3&&ignite},get torchTool(){return enabled()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return enabled()&&state.hand===11},get rifle(){return state.hand===4&&enabled()},hide(){$('contextAction').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

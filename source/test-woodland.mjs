@@ -33,3 +33,25 @@ for(const winter of [1,0])for(const detail of [0,1,2]){
  console.log('Tree view',winter,detail,m.triangles())
  assert(m.triangles()>1000&&m.triangles()<325000)
 }
+// Forests and the hull share a fixed vertex arena in immediate mode.
+// Cover orbit angles, a dense reserve and the transition to flight.
+const hull=read('public/hull.bin')
+new Uint8Array(m.memory.buffer,m.hull(),hull.length).set(hull)
+m.renderRange(1.5)
+const parked=new Float32Array(m.memory.buffer,m.parked(),16)
+for(const [x,y] of [[0,0],[3600,3600]]){
+ for(const height of [1.7,88,216])for(let j=0;j<8;j++){
+  const yaw=j*Math.PI/4,s=Math.sin(yaw),b=Math.cos(yaw)
+  const tilt=Math.atan2(height-3,21),p=Math.cos(tilt),q=Math.sin(tilt)
+  c.set([x-21*s,y-21*b,height,++c[3],0,-1,1.5,b,-s,0,s*q,b*q,p,s*p,b*p,-q,1,21*s,21*b,0,1,m.terrainLevel(x-21*s,y-21*b)])
+  c[128]=c[131]=c[144]=c[114]=1;c[112]=x;c[113]=y
+  m.render(1280,720,1,hull.length/16)
+  assert(m.triangles()<333333,'clipped scenery or ship')
+  if(height<210){
+   m.render(1280,720,2,hull.length/16)
+   assert(parked[0]>0,'parked hull culled on camera turn')
+   assert(Math.abs(parked[4]-21*s)<.001&&Math.abs(parked[5]-21*b)<.001)
+  }
+ }
+}
+console.log('Parked hull retained and frame capacity respected in both render paths')

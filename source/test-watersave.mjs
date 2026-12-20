@@ -54,16 +54,41 @@ assert.equal(m.waterWork(),0)
 assert.equal(m.saveWater(0),0)
 edits=[];start()
 const X=-131072,Y=157
+const natural=m.caveWater(X+.5,Y+.5,32)
+assert.equal(new Float32Array(m.memory.buffer,m.lakeGauge(X,Y,34),2)[0],2)
 for(let i=37;i>=19;i-=2)edit(X+i,Y+1,3200,34)
 tick(.5)
 const lake=i=>m.caveWater(X+i+.5,Y+.5,32)
 assert(lake(20)>32&&lake(36)<0)
 const waves=save()
+const centre=lake(0),inventory=m.floodVolume()
 tick(10)
 const final=lake(36)
 restore(waves)
 assert(lake(20)>32&&lake(36)<0)
-tick(10);assert.equal(lake(36),final);assert.equal(m.waterWork(),0)
+tick(10);assert.equal(lake(36),final)
+// A flowing inlet supplies a limited amount. The pool drops even
+// while feeding a single two-metre cut, then gradually recovers.
+assert(final>32&&lake(0)<natural-.01)
+tick(80)
+const low=lake(0)
+assert(low<natural-.02)
+for(let i=0;i<1000&&m.waterWork();i++)tick(1)
+assert(lake(0)>low+.01&&lake(0)<=natural)
+assert.equal(m.waterWork(),0)
+// A pre-v129 spring cell could store water partly in the fixed head.
+// Re-encode one wet metre in the older form and load it twice. The
+// visible surface and stored volume must both survive the transition.
+const rows=waves[5],addresses=new Int32Array(rows.buffer),floats=new Float32Array(rows.buffer)
+const cell=addresses.findIndex((v,i)=>i%8===0&&v===X&&addresses[i+1]===Y)
+assert(cell>=0&&floats[cell+5]>1)
+floats[cell+3]+=1
+floats[cell+5]-=1
+restore(waves)
+assert(Math.abs(lake(0)-centre)<.0001&&Math.abs(m.floodVolume()-inventory)<.001)
+restore(save())
+assert(Math.abs(lake(0)-centre)<.0001&&Math.abs(m.floodVolume()-inventory)<.001)
+console.log('Legacy spring head converted to stored water exactly once')
 edits=[];start()
 assert(m.pourBelow(X+27,Y,35,120))
 assert(m.pourWater(36,138,120));tick(.5)
@@ -89,3 +114,69 @@ assert(Math.abs(m.floodVolume()-.024)<1e-6)
 tick(4)
 assert(Math.abs(m.floodVolume()+m.floodOut()-.024)<.0001)
 console.log('Tin pickup, surface and cave pours saved without adding or losing water')
+
+// Raise the natural floor of a flowing cave river. Survey each row rather
+// than assuming a straight channel. The basement lake should remain wet.
+edits=[];start()
+const stream=new Map()
+for(const y of [94,100,110,140]){
+ const points=[]
+ for(let x=X-42;x<X+29;x++){
+  const h=m.caveWater(x+.5,y+.5,37)
+  if(h>0&&m.footing(x+.5,y+.5,h)<h)points.push(x)
+ }
+ assert(points.length)
+ stream.set(y,points[points.length>>1])
+}
+const line=y=>m.caveWater(stream.get(y)+.5,y+.5,37)
+const base=line(100),above=line(94),below=line(110),basin=line(140)
+for(let j=0;j<=8;j++)for(let x=stream.get(100)-8;x<=stream.get(100)+8;x+=2){
+ const op=[x,100,Math.round((base-1+j*.5)*100),35]
+ if(m.edit(...op))edits.push(op)
+}
+tick(4)
+assert(line(94)>above+.35&&line(110)<0)
+assert.equal(line(140),basin)
+const wetSave=save(),stage=line(94)
+tick(46)
+assert.equal(m.waterWork(),0)
+assert(Math.abs(line(110)-below)<.01)
+restore(wetSave)
+assert(Math.abs(line(94)-stage)<.02&&line(110)<0)
+tick(44);assert(Math.abs(line(110)-below)<.01)
+assert.equal(m.waterWork(),0)
+for(let j=0;j<=8;j++)edit(stream.get(100),100,Math.round((base+2.6-j*.5)*100),33)
+tick(30)
+assert(Math.abs(line(94)-above)<.02&&Math.abs(line(110)-below)<.02)
+assert.equal(m.waterWork(),0)
+console.log('Natural cave bed, impoundment, drawdown, spill, reload and breach passed')
+
+// Save while the first few metres have settled but the advancing edge
+// and a nearby open ditch are still moving. Settled spans have no row
+// in a water snapshot. Journal replay must put them back at full depth.
+{
+ const bank=-3600
+ edits=[]
+ start()
+ for(let i=39;i>=25;i-=2)edit(bank+i,1,1550,34)
+ tick(1)
+ edit(bank+23,1,1550,34)
+ edit(bank+21,1,1550,34)
+ for(let i=16;i<=34;i+=3)for(let k=0;k<4;k++)edit(bank+i,82,0,25)
+ for(let i=0;i<145;i++)m.flowStep(1/60)
+ const profile=()=>Array.from({length:13},(_,i)=>m.caveWater(bank+26.5+i,.5,15.5))
+ const levels=profile(),ditch=m.waterDepth(bank+26,82)
+ assert(levels[0]>16.5&&levels[4]>15.5&&levels[12]<0&&ditch>0)
+ assert.equal(m.waterWork()&5,5)
+ const copy=save()
+ tick(10)
+ const end=profile()
+ assert(end[12]>16.5)
+ restore(copy)
+ assert.deepEqual(profile(),levels)
+ assert.equal(m.waterDepth(bank+26,82),ditch)
+ tick(10)
+ assert.deepEqual(profile(),end)
+ assert.equal(m.waterWork(),0)
+ console.log('Active surface and cave waves restored with the settled section behind the front')
+}
