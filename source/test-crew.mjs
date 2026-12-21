@@ -14,6 +14,24 @@ const index=await worker.fetch(new Request('https://test.local/'),env)
 const html=await index.text()
 assert(html.includes('coop.js')&&html.includes('universe.js'))
 for(let match of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert(read('dist/client/'+match[1].split('?')[0]).length)
+// A private preview may create a room on the public game. Check both
+// browser preflight and reply, and keep unrelated cross-origin calls out.
+const preview='https://'+'f'.repeat(32)+'--3000--preview.chatgpt.site'
+const cross=(origin,method)=>worker.fetch(new Request('https://test.local/api/crew',{method,
+ headers:{origin,'sec-fetch-site':'cross-site','content-type':'application/json'},
+ body:method==='POST'?JSON.stringify({room:'6'.repeat(32),pilot:'7'.repeat(32),state:Array(17).fill(0)}):undefined}),env)
+for(const method of ['OPTIONS','POST']){
+ const ok=await cross(preview,method)
+ assert(ok.ok)
+ assert.equal(ok.headers.get('access-control-allow-origin'),preview)
+ assert.equal(ok.headers.get('access-control-allow-credentials'),null)
+ const denied=await cross(preview+'.example.org',method)
+ assert(!denied.ok)
+ assert.equal(denied.headers.get('access-control-allow-origin'),null)
+}
+const boot=read('public/flight.js','utf8').split('async function boot(){')[1].split('function prepareFlight')[0]
+assert.match(boot,/await alpine\.init\(\)[\s\S]*joinCrewFromLink\(\)[\s\S]*worlds\?\.restore\(\)/)
+assert(!read('public/coop.js','utf8').includes('perigeeready'))
 const room='1'.repeat(32),alice='a'.repeat(32),bob='b'.repeat(32)
 const go=async(pilot,latitude,seen,opts={})=>{
  const r=await worker.fetch(new Request('https://test.local/api/crew',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({room,pilot,seen,state:[0,latitude,0,0,0,2,0,0,0,0,0,-1,0,0,0,0,0],...opts})}),env)
@@ -112,6 +130,10 @@ assert.deepEqual(cut2.peers[0].state.slice(19),[kit,poses])
 const motion=[12,6,-110,0,0]
 await event(alice,[],0,{kit,poses:[],motion})
 assert.deepEqual((await event(bob)).peers[0].state[21],motion)
+const rover=Array(27).fill(0)
+rover[0]=2;rover[4]=1;rover[22]=1;rover[25]=1.4
+await event(alice,[],0,{kit,poses:[],rover})
+assert.deepEqual((await event(bob)).peers[0].state.slice(21),[null,rover])
 const coopCode=read('public/coop.js','utf8')
 Function('assert',read('public/physics.js','utf8')+'\n'+read('public/universe.js','utf8')+'\n'+
  coopCode.slice(coopCode.indexOf('function flightMotion'),coopCode.indexOf('function crewUI'))+`
@@ -193,3 +215,33 @@ const timberOps=members.map((row,i)=>[('55df92'+i.toString(16).padStart(2,'0')).
 for(let i=0;i<timberOps.length;i+=24)await put(alice,timberOps.slice(i,i+24))
 assert.deepEqual((await put(bob)).edits.slice(-timberOps.length),timberOps)
 console.log('Shared whole-tree strike, settled stem, trimming and building replicated')
+
+// Validated water events are replayable and deduplicated, including
+// a late join after a client has already processed the original drop.
+{
+ const room='ea'.repeat(16),tag='fb'.repeat(16),flow={tag:''}
+ const poll=(id,opts={})=>go(id,0,0,{room,author:id,after:0,eventCursor:0,events:[],flow,...opts})
+ const drops=Array.from({length:7},(_,i)=>[('d'+i).repeat(16),[9,i,12,19,i%2?0:-8.25,[1,2].includes(i)?600:0]])
+ const first=await poll(alice,{events:drops})
+ assert.equal(first.flow.owner,alice)
+ assert.deepEqual(first.events.map(e=>e[3]),drops.map(e=>e[1]))
+ const frame={tag,payload:'QQ==',events:first.eventCursor,after:0}
+ await poll(alice,{eventCursor:first.eventCursor,flow:{tag:'',frame}})
+ const late=await poll(bob)
+ assert.deepEqual(late.flow.frame,frame)
+ assert.equal((await poll(bob,{flow:{tag}})).flow.frame,undefined)
+ assert.equal((await poll(alice,{events:drops,eventCursor:first.eventCursor})).events.length,0)
+ await poll(bob,{eventCursor:first.eventCursor,flow:{tag,frame:{...frame,tag:'ff'.repeat(16)}}})
+ assert.deepEqual((await poll(bob)).flow.frame,frame)
+ console.log('Crew surface, cave and tin actions, retries, checkpoint ownership and late join passed')
+}
+{
+ const locationRoom={room:'ad'.repeat(16)}
+ const hits=[[2,0,32510,5,7,9,4,1],[0,73333333,3,2100,800,1170,.2,2]]
+ const messages=hits.map((h,i)=>[('b'+i).repeat(16),h])
+ const sent=await event(alice,messages,0,locationRoom)
+ const heard=await event(bob,[],0,locationRoom)
+ assert.deepEqual(heard.events.map(x=>x[3]),hits)
+ assert.deepEqual(heard.events,sent.events)
+ console.log('Wildlife and guardian hit locations survive crew replay')
+}

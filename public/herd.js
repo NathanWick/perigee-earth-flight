@@ -9,13 +9,77 @@ const animalMotion=(()=>{
   return ((x^(x>>>16))>>>0)/4294967296
  }
  function sample(p){return mixSeed(p.key,++p.draw)}
- // Only personal pets search a grid, and only on an obstructed sight line.
+ // Use the grid only on a blocked sight line. Herd members must also
+ // be stuck on a return trip before they can spend a search.
  // A shared scratch buffer and a per-frame allowance bound a mass recall.
  const side=29,area=side*side,mid=area>>1
  const queue=new Int16Array(area),prev=new Int16Array(area)
  let searches=0
  let touch
- function begin(brush){searches=3;touch=brush}
+ // Personal companions share the field guide's ecology. Derive the
+ // gameplay distances once per species, never on a frame or per herd member.
+ const traits=[]
+ function profile(t){
+  if(traits[t])return traits[t]
+  const life=typeof lifeProfiles!=='undefined'?lifeProfiles[t]:null
+  const dog=t>=100&&t<=103,cat=t>=104&&t<=106,pet=cat||dog
+  const {radius=9,scale=1,response='shy',form='solo',food='forage',hi=1}=life||{}
+  const space=pet?(cat?1.25:1.48):Math.min(5,1.85+.52*scale+(response==='shy'?.85:.21))
+  const range=Math.min(8,.5+radius*.32)
+  // Align portable meals and the keeper's snacks with the enclosure diets.
+  const snack=t===83?'':dog||cat||food==='hunt'||food==='scavenge'?'Meat':
+   ({graze:'Hay',browse:'Leaves',forage:'Seeds',fish:'Fish',nectar:'Nectar',filter:'Plankton'})[food]
+  const activity=dog?'sniff':cat?'stalk':food==='hunt'?'watch':food
+  const social=dog?.72:cat?.14:form==='solo'?0:Math.min(.72,.26+Math.log2(hi)*.105)
+  // Target apex above takeoff on Earth. Flying/swimming rigs keep
+  // their vertical controls. Large, heavy mounts make shorter hops.
+  const leap=({0:1.62,1:1.52,3:1.24,6:1.41,7:1.46,8:1.54,13:.91,15:1.35,20:1.68,26:1.51,
+   74:1.39,75:1.48,76:1.55,93:1.6,95:1.42,107:1.66,118:1.64})[t]??
+   (cat?1.42:dog?1.1+scale*.16:Math.max(.92,1.19-.13*scale))
+  return traits[t]={dog,cat,snack,space,range,activity,social,leap,form,
+   inspect:pet?(dog?.77:.29):food==='graze'||food==='nectar'?.8:food==='hunt'?.14:.49}
+ }
+ // The follow trigger is independent of how close a resting pet likes to
+ // stand. Only recover a stranded follower well outside the playable zone.
+ let homeArea,neighbourhood,offer,zoc=40
+ function setZoc(value){
+  if(!Number.isFinite(value))return
+  zoc=Math.min(100,Math.max(10,5*Math.round(value/5)))
+ }
+ const recoveryDistance=145
+ function begin(brush,x,y,now,reset,grid,food){
+  offer=food
+  searches=3;touch=brush;neighbourhood=grid
+  if(x==null){homeArea=null;return}
+  // Linger at a work site, but leave it promptly on a sustained departure.
+  if(reset||!homeArea||now<homeArea.start||Math.hypot(x-homeArea.x,y-homeArea.y)>(homeArea.settled?zoc:8))
+   homeArea={x,y,start:now,settled:false}
+  if(now-homeArea.start>7)homeArea.settled=true
+ }
+ function visit(p,x,y,free){
+  // Reuse the nearby collision buckets. Pick a single spot beside a
+  // compatible companion, so neither animal chases a moving target.
+  if(!neighbourhood||sample(p)>=p.traits.social)return false
+  const i=Math.floor(p.x/4),j=Math.floor(p.y/4)
+  let friend,best=100
+  for(let u=i-2;u<=i+2;u++)for(let v=j-2;v<=j+2;v++){
+   const bucket=neighbourhood.get(u+','+v)
+   if(!bucket)continue
+   for(const other of bucket){
+    if(other.id===p.id||!other.traits||other.mode==='flee'||other.type!==p.type&&!(p.dog&&other.dog||p.cat&&other.cat))continue
+    const d=(other.x-p.x)**2+(other.y-p.y)**2
+    if(d<best&&d>1){friend=other;best=d}
+   }
+  }
+  if(!friend)return false
+  const a=Math.atan2(p.y-friend.y,p.x-friend.x)+.45
+  const dist=1.44+.53*(p.scale+friend.scale)
+  const u=friend.x+dist*Math.cos(a),v=friend.y+dist*Math.sin(a)
+  if(Math.hypot(u-x,v-y)<p.stopRange||!free(u,v))return false
+  p.gx=u;p.gy=v;p.mode='browse';p.planAt=0
+  p.faceFriend=Math.atan2(friend.y-v,friend.x-u)
+  return true
+ }
  function clear(x,y,u,v,free){
   const dx=u-x,dy=v-y,n=Math.ceil(Math.hypot(dx,dy)/.42)
   for(let i=1;i<=n;i++)if(!free(x+dx*i/n,y+dy*i/n))return false
@@ -46,7 +110,9 @@ const animalMotion=(()=>{
   return {points,x,y}
  }
  function navigate(p,now,free,dx,dy,r,left){
-  if(p.group||p.mode==='rest')return null
+  if(p.mode==='rest')return null
+  // Only spend a herd path search on a blocked return or an existing detour.
+  if(p.group&&((!p.route&&p.stuck<=.08)||(p.mode!=='follow'&&p.mode!=='called')))return null
   let path=p.route
   if(path&&Math.hypot(path.x-p.gx,path.y-p.gy)>4){p.route=path=null;p.planAt=now}
   if(now>=p.planAt){
@@ -75,8 +141,8 @@ const animalMotion=(()=>{
  function init(p,key,now,keep,extra){
   p.key=key;p.draw=0
   p.temper=sample(p);p.curiosity=sample(p)
-  p.dog=p.type>=100&&p.type<=103
-  p.cat=p.type>=104&&p.type<=106
+  p.traits=profile(p.type)
+  p.dog=p.traits.dog;p.cat=p.traits.cat;p.faceFriend=null
   p.air=p.type===10||p.type===11||p.type>=21&&p.type<=23||p.type>=79&&p.type<=86||p.type>=126&&p.type<=131
   p.aquatic=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type===77
   p.bypass=null;p.route=null;p.planAt=now;p.yawRate=p.weave=0;p.attention='rest'
@@ -85,12 +151,10 @@ const animalMotion=(()=>{
   if(!p.group){
    // Catch up only after losing ground. The destination can be close
    // without creating a distance the pet must maintain afterwards.
-   p.stopRange=.43+.37*p.scale
+   p.stopRange=p.traits.space
    p.comfort=p.stopRange+.84+.64*p.temper+extra*.5
   }
-  // Use the animal's own comfort radius so it notices a walking
-  // player leaving before a change of pace opens a large gap.
-  p.engage=p.comfort+(p.group?3.7+3*p.curiosity:2.55+1.12*p.curiosity)
+  p.zone=zoc;p.outsideSince=null
   p.amble=(.65+.7*p.temper)*(p.dog?1.21:p.cat?.76:1)
   p.trot=2.85+1.23*sample(p)
   p.run=7.6+1.6*sample(p)+(p.type===1||p.type===7?.6:0)
@@ -98,21 +162,29 @@ const animalMotion=(()=>{
   p.gx=p.x;p.gy=p.y;p.aim=p.a;p.mode='rest'
   p.eyes=now+.13+.54*sample(p);p.wait=now+1.2+5.1*sample(p)
   p.graze=p.glance=0;p.idle=now-sample(p)*1.7
-  p.whistle=null
+  p.whistle=null;p.crowdedAt=null;p.hunger??=.24+.76*mixSeed(key,491)
  }
  function rest(p,now){
   p.mode='rest';p.gx=p.x;p.gy=p.y
   p.route=null;p.aim=p.a
   p.wait=now+1.85+sample(p)*(p.cat?7:p.dog?3.6:5.1)
   const r=sample(p)
-  p.attention=r<(p.dog?.68:p.cat?.27:.53)?'inspect':r<.85?'watch':'rest'
-  if(p.attention==='watch')p.aim=turn(p.a+(sample(p)-.5)*1.9)
+  p.attention=r<(p.group?.53:p.traits.inspect)?'inspect':r<.85?'watch':'rest'
+  if(p.faceFriend!=null){p.aim=p.faceFriend;p.faceFriend=null;p.attention='social'}
+  else if(p.attention==='watch')p.aim=turn(p.a+(sample(p)-.5)*1.9)
   p.idle=now
  }
  function plan(p,now,x,y,d,call,free){
   const pack=p.group
+  if(p.zone!==zoc){
+   p.zone=zoc;p.outsideSince=null;p.eyes=now
+   if(p.mode==='follow')rest(p,now)
+  }
+  // Give a large herd enough room for its outer ranks, even at minimum ZOC.
+  const engage=pack?Math.max(zoc,p.comfort+3.7+3*p.curiosity):zoc
+  if(d<=engage||call)p.outsideSince=null
   if(call&&call!==p.whistle){
-   p.whistle=call;p.route=null;p.planAt=now
+   p.faceFriend=null;p.whistle=call;p.route=null;p.planAt=now
    // A whistle is one explicit rendezvous at a fixed spot. Walking away
    // from it does not drag a formation across the ground.
    if(pack){
@@ -138,16 +210,36 @@ const animalMotion=(()=>{
    return
   }
   if(now<p.eyes)return
-  p.eyes=now+(!pack&&d>p.engage?.08+.07*sample(p):(pack?.26:.18)+sample(p)*(pack?.59:.24))
+  p.eyes=now+(!pack&&d>engage?.08+.07*sample(p):(pack?.26:.18)+sample(p)*(pack?.59:.24))
   if(p.mode==='called'||p.mode==='come'){
    if(call&&Math.hypot(call.x-x,call.y-y)<6)return
    rest(p,now)
   }
-  if(d>p.engage||p.mode==='follow'&&d>p.comfort+.45){
+  const interested=offer&&p.traits.snack===offer&&p.hunger>.34
+  if(!pack&&!call&&interested&&d<17){
+   p.faceFriend=null
+   const reach=1.04+Math.min(1.9,.65*p.scale)
+   if(d<=reach+.24){
+    if(p.mode!=='rest')rest(p,now)
+    p.attention='treat';p.aim=Math.atan2(y-p.y,x-p.x)
+   }else{
+    p.gx=x;p.gy=y;p.stop=reach;p.mode='snack'
+   }
+   return
+  }
+  if(p.mode==='snack'||p.attention==='treat')rest(p,now)
+  // Ignore brief excursions across the rim. Once underway, walk well
+  // inside it before grazing again, without running right up to the player.
+  if(d>engage)p.outsideSince??=now
+  const delay=Math.min(1,zoc/40)*((homeArea?.settled?2.2:.65)+.5*p.temper)
+  const departed=d>engage&&(d>engage+Math.min(6,zoc*.15)||now-p.outsideSince>=delay)
+  if(departed||p.mode==='follow'&&d>p.stop+.35){
+   p.faceFriend=null
    // Different animals notice the gap at different times. Once committed
    // they walk toward the last sighting, stopping short on their own side.
    if(p.mode!=='follow'){
-    p.stop=p.comfort-.61+.52*sample(p)
+    const space=pack?0:Math.min(8,zoc*.12)*((p.dog||p.cat) ? .5 : 1)
+    p.stop=Math.min(engage-1.5,p.comfort+space-.61+.52*sample(p))
     p.bias=(sample(p)-.5)*(pack?Math.min(14,p.comfort):1.4)
    }
    p.mode='follow'
@@ -156,7 +248,20 @@ const animalMotion=(()=>{
    return
   }
   if(p.mode==='follow')rest(p,now)
+  // A brief pass is handled only by the contact solver. Yield the
+  // workspace when the player actually stays within the comfort zone.
+  if(pack||call||d>=p.stopRange-.24)p.crowdedAt=null
+  else p.crowdedAt??=now
+  if(p.crowdedAt!=null&&now-p.crowdedAt>.96&&p.mode!=='space'){
+   const angle=d>.01?Math.atan2(p.y-y,p.x-x):p.a
+   for(const offset of [0,1,-1,1.55,-1.55]){
+    const u=x+p.comfort*Math.cos(angle+offset),v=y+p.comfort*Math.sin(angle+offset)
+    if(!free(u,v))continue
+    p.mode='space';p.gx=u;p.gy=v;p.faceFriend=null;p.route=null;p.planAt=now;return
+   }
+  }
   if(p.mode!=='rest'||now<p.wait||call)return
+  if(!pack&&visit(p,x,y,free))return
   p.wait=now+2+5*sample(p)
   if(sample(p)<.26){
    // Only the head rig reacts to a nearby walker.
@@ -166,8 +271,9 @@ const animalMotion=(()=>{
   }
   // Investigate a patch anchored to the animal's own location.
   for(let j=0;j<5;j++){
-   const a=p.a+(sample(p)-.5)*4.7,r=.8+sample(p)*(pack?2.3:2.8)
+   const a=p.a+(sample(p)-.5)*4.7,r=.8+sample(p)*(pack?2.3:p.traits.range)
    const u=p.x+Math.cos(a)*r,v=p.y+Math.sin(a)*r
+   if(!pack&&(Math.hypot(u-x,v-y)<p.stopRange||Math.hypot(u-x,v-y)>engage-.7))continue
    if(!free(u,v))continue
    p.gx=u;p.gy=v;p.mode='browse';p.planAt=now;break
   }
@@ -177,14 +283,37 @@ const animalMotion=(()=>{
  function escapePace(p){
   return (bursts[p.type]??(p.air?5.1:p.aquatic?3.1:Math.min(5.25,1.2+p.scale*3.25)))*(.93+.14*p.temper)
  }
+ // Aim for the open side of a predicted crossing. Do not change
+ // the actual destination or steer away from someone behind us.
+ function avoid(p,angle){
+  if(!neighbourhood?.size||p.group||p.air||p.aquatic)return angle
+  const c=Math.cos(angle),s=Math.sin(angle),i=Math.floor(p.x/4),j=Math.floor(p.y/4)
+  let bias=0
+  for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+   const list=neighbourhood.get(u+','+v)
+   if(!list)continue
+   for(const q of list){
+    if(q.id===p.id||q.air||q.aquatic||Math.abs((p.floor??0)-(q.floor??0))>1.6)continue
+    const x=q.x-p.x,y=q.y-p.y,ahead=x*c+y*s
+    const r=Math.min(3.2,1.03+.49*(p.scale+q.scale)),reach=Math.min(4,r+.67+.38*p.pace)
+    if(ahead<=0||ahead>=reach)continue
+    const lateral=y*c-x*s+.31*(q.pace||0)*Math.sin(q.a-angle)
+    if(Math.abs(lateral)>r)continue
+    bias+=(lateral<-.08?1:-1)*(1-Math.abs(lateral)/r)*Math.min(1,(reach-ahead)*.87)
+   }
+  }
+  return angle+Math.max(-1,Math.min(1,bias))
+ }
  function move(p,now,x,y,dt,call,free){
   if(!dt)return 0
   const rx=p.x-x,ry=p.y-y,d=Math.sqrt(rx*rx+ry*ry)
   if(p.fright&&now<p.fright.end){
    const q=p.fright
-   if(q.rush&&Math.hypot(q.x-p.x,q.y-p.y)<4&&q.end-now>1.2){
-    q.dir+=(p.temper-.5)*.65
-    q.x=p.x+Math.cos(q.dir)*11;q.y=p.y+Math.sin(q.dir)*11;p.planAt=now
+   if(q.rush&&now>=(q.change||0)){
+    q.change=now+.72+(p.temper??.5)*.48
+    q.side=q.side?-q.side:(p.temper>.5?1:-1)
+    const a=q.dir+q.side*(.32+.32*(p.temper??.5))
+    q.x=p.x+Math.cos(a)*12;q.y=p.y+Math.sin(a)*12;p.planAt=now
    }
    p.gx=q.x;p.gy=q.y;p.mode='flee';p.weave=0
    if(q.kick>0){
@@ -194,33 +323,38 @@ const animalMotion=(()=>{
    }
   }else{
    if(p.mode==='flee'){p.fright=null;rest(p,now);p.wait=now+.48;p.eyes=now+.38}
-   plan(p,now,x,y,d,call,free)
+   if(!call&&p.shakenUntil&&(now<p.shakenUntil||p.hunger<.3&&now<p.shakenUntil+16)){
+    p.gx=p.x;p.gy=p.y;p.wait=now+.5
+   }else plan(p,now,x,y,d,call,free)
   }
-  const returning=p.mode==='follow'||p.mode==='come'
+  const returning=p.mode==='follow'||p.mode==='come'||p.mode==='snack'
   const dx=p.gx-p.x,dy=p.gy-p.y,r=Math.sqrt(dx*dx+dy*dy)
   let left=r-(returning?p.stop:0)
   if(p.bypass&&(p.mode!=='called'||p.stuck>.09||Math.hypot(p.bypass[0]-p.x,p.bypass[1]-p.y)<1.4))p.bypass=null
   const via=p.bypass||navigate(p,now,free,dx,dy,r,left)
   if(via)left=Math.hypot(via[0]-p.x,via[1]-p.y)+(p.group?5:.35)
-  if(p.mode!=='rest'&&(left<.14||returning&&d<=p.stopRange+(p.group?.8:.17))){
+  if(p.mode!=='rest'&&(left<.14||returning&&p.mode!=='snack'&&d<=p.stopRange+(p.group?.8:.17))){
    const look=p.mode==='come'||p.mode==='called'
    rest(p,now)
    if(look)p.aim=Math.atan2(y-p.y,x-p.x)
   }
   const idle=p.mode==='rest',whistled=p.mode==='called'||p.mode==='come'
   const face=idle?p.aim:via?Math.atan2(via[1]-p.y,via[0]-p.x):Math.atan2(dy,dx)+p.weave
-  const delta=turn(face-p.a)
+  const delta=turn((idle?face:avoid(p,face))-p.a)
   const fleeing=p.mode==='flee'
-  const turnLimit=fleeing?(5.65-.88*Math.min(2,p.scale))/(1+.09*p.pace):idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
+  const turnLimit=returning&&!p.group&&d>p.comfort+1?7.6:fleeing?(5.65-.88*Math.min(2,p.scale))/(1+.09*p.pace):idle?1.48:(p.type===1||p.type===7?3.55:4.4)+p.temper*1.42
   const angular=Math.max(-turnLimit,Math.min(turnLimit,delta*(idle?3.6:7.8)))
   const change=(fleeing?22:idle?7.4:24)*dt
   p.yawRate+=Math.max(-change,Math.min(change,angular-p.yawRate))
   p.a=turn(p.a+p.yawRate*dt)
-  const speed=idle||p.mode==='called'&&now<p.response?0:fleeing?escapePace(p)*(.66+.34*Math.min(1,(p.fright.end-now)/1.4)):whistled?10.6+p.temper*1.2:p.mode==='browse'?p.amble:
+  const doze=idle&&!p.sipping&&!call&&!p.air&&!p.aquatic&&now-p.idle>2.8&&p.attention!=='inspect'
+  p.doze=(p.doze||0)+(+doze-(p.doze||0))*Math.min(1,dt*(doze?1.6:5.1))
+  const speed=idle||p.mode==='called'&&now<p.response?0:fleeing?escapePace(p)*(.66+.34*Math.min(1,(p.fright.end-now)/1.4)):whistled?10.6+p.temper*1.2:(p.mode==='browse'||p.mode==='space')?p.amble:
    p.trot+(p.run-p.trot)*Math.min(1,Math.max(0,(left-1.4)/3.4))
   // Faster players can leave a large gap. Accelerate only during pursuit,
   // without coupling nearby animals to the player's speed or heading.
-  const catchup=returning&&!p.group?Math.min(1,Math.max(0,(d-p.comfort-1)/4)):0
+  const gap=p.group?(d-zoc)/8:(d-p.comfort-1)/4
+  const catchup=returning?Math.min(1,Math.max(0,gap)):0
   const brake=Math.sqrt(2*(10+7*catchup)*Math.max(0,left))
   const desired=Math.min(speed+6*catchup,brake,via&&!p.group?3.3:Infinity)*Math.max(0,1-Math.abs(delta)*.61)
   p.pace+=Math.max(-14*dt,Math.min((fleeing?6.5+.4*speed:9+p.temper*3+7*catchup)*dt,desired-p.pace))
@@ -242,8 +376,8 @@ const animalMotion=(()=>{
   }
   if(stride>.002&&walked<stride*.15)p.stuck+=dt
   else p.stuck=0
-  if(!p.group&&p.stuck>.085)p.planAt=now
-  if(p.stuck>.32&&(p.group||!via)){
+  if(p.stuck>.085)p.planAt=now
+  if(p.stuck>.32&&!via){
    // Try walking round the corner, never warp through a wall.
    const side=p.temper>.5?1:-1
    for(const j of [side,-side,1.6*side,-1.6*side]){
@@ -254,7 +388,12 @@ const animalMotion=(()=>{
   }
   if(!p.group||idle){
    const pause=now-p.idle
-   const graze=idle&&!call&&pause>.45&&pause<3.7+p.curiosity*1.5&&p.attention==='inspect'
+   const eating=idle&&!call&&p.attention==='treat'&&offer===p.traits.snack
+   const graze=p.sipping&&idle||eating||idle&&!call&&pause>.45&&pause<3.7+p.curiosity*1.5&&p.attention==='inspect'
+   // A head dip to sniff is not a meal. Eating progressively suppresses interest.
+   const forage=!p.sipping&&graze&&['graze','browse','forage','nectar','filter'].includes(p.traits.activity)
+   if(dt>0&&(eating||forage))p.lastMeal=now
+   p.hunger=Math.min(1,Math.max(0,p.hunger+dt*(eating?-.29:forage?-.023:.008)))
    p.graze+=((graze?1:0)-p.graze)*(1-Math.exp(-dt*(graze?2.45:5.2)))
    const gaze=(idle?.147:.031)*Math.sin(now*(1.12+p.curiosity)+p.temper*19)+p.yawRate*.054
    p.glance+=(Math.max(-.245,Math.min(.245,gaze))-p.glance)*Math.min(1,dt*6)
@@ -292,7 +431,7 @@ const animalMotion=(()=>{
   // Interpolate the stride between sparse behavior decisions.
   p.phase+=p.air||p.aquatic?dt*(.88+.36*p.motion):Math.min(dt*5.6,walked*2.18/Math.max(.28,p.scale))
  }
- return {begin,init,move:advance,animate}
+ return {begin,init,profile,move:advance,animate,setZoc,get zoc(){return zoc},recoveryDistance}
 })()
 // The deterministic herd index identifies a single animal across saves,
 // even when hundreds of members have the same species.
@@ -442,6 +581,7 @@ const herd=(()=>{
   if(!count)return
   const floor=Number.isFinite(s.feet)?s.feet:mesh.elevation(x,y)
   function free(u,w){
+   if(mesh.petTrunk?.(u,w,.21)||mesh.petRock?.(u,w,.21))return false
    if(!mesh.modified(Math.floor(u),Math.floor(w)))return true
    return mesh.elevation(u,w)<floor+1.25&&mesh.ceiling(u,w,floor)>=9999
   }
@@ -466,7 +606,7 @@ const herd=(()=>{
     }
     return [u+Math.sin(b)*k,v+Math.cos(b)*k]
    }
-   if(reset&&!leaving||p.x==null||(p.x-x)**2+(p.y-y)**2>3600){
+   if(reset&&!leaving||p.x==null||(p.x-x)**2+(p.y-y)**2>animalMotion.recoveryDistance**2){
     delete p.gateExit
     p.floor=undefined;p.visualZ=undefined
     const a=s.yaw+Math.PI+wrap(p.angle+offset)*(s.tracking?.45:.83)
@@ -496,7 +636,12 @@ const herd=(()=>{
      }
      if(d2>=gap*gap)continue
      const d=Math.sqrt(d2)||.001,k=(gap-d)/d
-     ax+=dx*k;ay+=dy*k
+     const share=p.scale**3/(p.scale**3+other.scale**3)
+     const push=Math.min(share,dt*4/Math.max(.01,gap-d))*k
+     const u=other.x-dx*push,v=other.y-dy*push
+     if(free(u,v)){
+      other.x=u;other.y=v;ax+=dx*(k-push);ay+=dy*(k-push)
+     }else{ax+=dx*k;ay+=dy*k}
     }
    }
    p.weave+=(Math.max(-.52,Math.min(.52,pass))-p.weave)*Math.min(1,dt*5)

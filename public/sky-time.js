@@ -79,7 +79,9 @@ const skyTime=(()=>{
  }
  function rest(q,desired){
   const hour=daylight(q).hour
-  set(utc+((desired-hour+24)%24)*3600000,speed)
+  const hours=(desired-hour+24)%24
+  globalThis.garden?.pass(hours*3600)
+  set(utc+hours*3600000,speed)
  }
  return {available,frame,set,link,update,rest,get utc(){return utc},get speed(){return speed},get follow(){return follow},get figures(){return figures},set figures(x){figures=x}}
 })()

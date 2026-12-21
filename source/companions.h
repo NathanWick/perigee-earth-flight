@@ -112,7 +112,9 @@ void draw(int begin=0,int end=nPets){
   }
   LocalRig tile;modelTail={tails[i][0],tails[i][1],0};active=p;
   float coatGround=p[14]==-1?p[13]:terrainZ(x,y);
-  strideWeight=p[8];feeding=sat(p[11]);headTurn=mx(-.25f,mn(.25f,p[12]));
+  // Slot 11 uses 2..3 for a dip to drink, 0..1 for ordinary grazing.
+  encounter::drinking=encounter::feedingPrey=!fallen&&p[11]>=2;
+  strideWeight=p[8];feeding=sat(p[11]-(encounter::drinking?2:0));headTurn=mx(-.25f,mn(.25f,p[12]));
   float time=T;
   // Close first-person views may put the pivot just behind the frustum.
   // Keep the full animal while looking up, then clip individual faces.
@@ -133,19 +135,21 @@ void draw(int begin=0,int end=nPets){
    migration::wings(x,y,z,a,k,sin1(T*beat+phase),type,0);
   }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
-  if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k);
+  if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k,identity(p),fallen?0:sat(-p[11]));
   if(fallen){
    settleRig(firstSpawn,x,y,k,p[13]);
    if(p[9]==-1)tint(firstSpawn);
    T=time;rollBody=foldBody=flail=0;
   }
   if(spawned&&count>firstSpawn&&nItems<4096){
+   itemOffsets[nItems][0]=tails[i][0];itemOffsets[nItems][1]=tails[i][1];
    items[nItems++]={identity(p),type,x,y,k,a,firstSpawn,count};
   }
   if(p[10]==-1&&count>firstSpawn&&nLocal<MAX&&sq(x-X)+sq(y-Y)<196)
    local[nLocal++]={identity(p),type,x,y,k,float(i),firstSpawn,count};
   if((highlight&&identity(p)==highlight&&(spawned||p[10]==-1))||
      (i==herdSlot&&!identity(p)&&p[10]==-1))tint(firstSpawn);
+  encounter::drinking=encounter::feedingPrey=false;
   riderBounds=false;modelTail={};active=nullptr;crowdLOD=0;strideWeight=1;headTurn=feeding=0;
  }
 }

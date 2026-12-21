@@ -7,6 +7,7 @@ const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
 const code=['physics','universe','alpine','forge','rafts','joinery','timber-physics','builder','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ .replace('stumpLog,goods,market','stumpLog,goods,trade,coins,market')
  .replace('exitBlocked,get indoors','pilotPose,suitPose,exitBlocked,get indoors')
 const run=()=>{
  const events={},el={},$=id=>el[id]??=stub()
@@ -27,7 +28,7 @@ const run=()=>{
   return p
  }
  function at(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0);s.tilt=.38;return frame()}
- return {pose(){const p=view(s),pose=alpine.pilotPose(p);if(pose)alpine.suitPose(pose,pose.off);return new Float32Array(wasm.memory.buffer,wasm.playerPose(),40).slice()},trials,pad,jumpSpeed,setTool:tool=>{trail=tool},local:()=>alpine.local(s),leave:()=>window.events.pagehide(),s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
+ return {board,setGeo,enu,unit,fromBasis,canSkydive,startSkydive,deployChute,surfaceDelta,pose(){const p=view(s),pose=alpine.pilotPose(p);if(pose)alpine.suitPose(pose,pose.off);return new Float32Array(wasm.memory.buffer,wasm.playerPose(),40).slice()},trials,pad,jumpSpeed,setTool:tool=>{trail=tool},local:()=>alpine.local(s),leave:()=>window.events.pagehide(),s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
  `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},{events,addEventListener:(k,f)=>events[k]=f},stub(),storage,{})
 }
 let game=run()

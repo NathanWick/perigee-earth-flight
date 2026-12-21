@@ -4,12 +4,20 @@ skyPatch.width=skyPatch.height=25
 const shipImage=new Image()
 const skyRead=skyPatch.getContext('2d',{willReadFrequently:true})
 function surfaceMode(){
+ if(s.skydive)return
+ if(startSkydive(s)){
+  keys={};drag=null;joyX=joyY=0;pendingFlight=null;firstPerson=true
+  notify(pad.using?pad.legend('Skydive · L to steer · A parachute'):'Skydive · Steer to the target · Space parachute')
+  displays();return
+ }
+ if(!s.walk&&!s.landed&&!s.trip&&!s.body)return notify('Skydive on Earth · 30 to 4,750 m')
+ if(s.rover)return buggy.toggle()
  if(s.riding)return companions.dismount()
  if(!s.landed||s.trip||s.exitHop)return
  pendingFlight=null
  // Recall only relocates the parked ship. Preserve held keys, touch
  // movement and pointer lock until the player actually changes seats.
- const recall=s.walk&&surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17
+ const recall=s.walk&&(s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17)
  if(!recall){
   if(document.pointerLockElement)document.exitPointerLock()
   keys={};drag=null;joyX=joyY=0
@@ -36,12 +44,14 @@ function boarded(){
 }
 function walkInput(){
  const k=keys
- return {forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
+ return {handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
  lift:s.wings||s.swim?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyX||k.ControlLeft||k.ControlRight||k.downWing)):0,
  boost:k.ShiftLeft||k.ShiftRight||k.dash,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
 }
 function wings(){
+ if(s.skydive)return leap()
+ if(s.rover)return notify("Exit the truck first")
  if(s.riding&&!s.riding.air)return notify('Dismount first or ride a flying animal')
  if(!s.walk||s.trip||!solid(s.body)||s.climb||s.exitHop){notify('Start personal flight on foot');return}
  if(panel)openPanel('')
@@ -63,13 +73,18 @@ function wings(){
 }
 let jumpActor,lastJump=-Infinity
 function leap(){
+ if(s.skydive){
+  if(deployChute(s))notify('Parachute opening')
+  return
+ }
+ if(s.rover)return
  if(s.exitHop)return
  if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
  const t=performance.now()
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t
- if(!s.swim&&!s.wings&&!s.jump&&!s.falling)s.jv=jumpSpeed
+ if(!s.swim&&!s.wings&&!s.jump&&!s.falling)s.jv=s.riding?.jump??jumpSpeed
 }
 const shipHover=handlers.Digit0
 handlers.Digit0=()=>s.walk?wings():shipHover()
@@ -80,12 +95,58 @@ function pointInView(p,e,n,z){
  const k=H/p.fov/v[2]
  return [W*.5+k*v[0],H*.5-k*v[1],k]
 }
+function dropHUD(p){
+ const d=s.skydive
+ if(!d||hidden||p.mirror||p.pinFlight)return
+ const [e,n,range]=surfaceDelta(p,d.lat,d.lon)
+ const pt=pointInView(p,e,n,d.floor+.16-alpine.height(p)-p.h)
+ const size=Math.max(.65,Math.min(dpr, W/430))
+ const inset=48*size
+ const inFrame=pt&&pt[0]>inset&&pt[0]<W-inset&&pt[1]>inset&&pt[1]<H-inset
+ const bearing=Math.atan2(e,n)-p.yaw
+ const dx=Math.sin(bearing),dy=-Math.cos(bearing)
+ const reach=Math.min((.5*W-inset)/(Math.abs(dx)||.00001),(.5*H-inset)/(Math.abs(dy)||.00001))
+ const x=inFrame?pt[0]:W/2+dx*reach,y=inFrame?pt[1]:H/2+dy*reach
+ ctx.save()
+ ctx.translate(x,y);ctx.scale(size,size)
+ const good=range<=12
+ ctx.lineWidth=2;ctx.strokeStyle=good?'#8cffe3':'#ffdf84'
+ ctx.fillStyle=ctx.strokeStyle;ctx.shadowColor='#071b2f';ctx.shadowBlur=4
+ if(inFrame){
+  const r=Math.max(14,Math.min(40,12*pt[2]/size))
+  ctx.globalAlpha=1-smooth(5,13,pt[2]/size)
+  for(let i=0;i<4;i++){
+   ctx.beginPath();ctx.arc(0,0,r,i*Math.PI/2-.48,i*Math.PI/2+.48);ctx.stroke()
+  }
+  ctx.translate(0,-r-16)
+ }else{
+  ctx.save();ctx.rotate(bearing);ctx.beginPath()
+  ctx.moveTo(0,-24);ctx.lineTo(10,-7);ctx.lineTo(0,-12);ctx.lineTo(-10,-7);ctx.closePath();ctx.fill()
+  ctx.restore()
+ }
+ ctx.shadowBlur=0
+ ctx.fillStyle='#071725dd';ctx.beginPath();ctx.roundRect(-31,-10,62,20,10);ctx.fill()
+ ctx.fillStyle=ctx.strokeStyle;ctx.font='bold 12px Mono';ctx.textAlign='center';ctx.fillText(Math.round(range)+' m',0,4)
+ ctx.restore()
+ const prompt=d.opened?d.inflation<1?(d.automatic?'Auto opening':'Opening'):'Steer to center':
+  pad.using?pad.legend('A  Open chute'):mobileDisplay?'Tap Open chute':'Space  Open chute'
+ ctx.save();ctx.translate(W/2,H-64*size);ctx.scale(size,size)
+ ctx.textAlign='center';ctx.fillStyle='#041827ed';ctx.strokeStyle='#9cebf654'
+ ctx.beginPath();ctx.roundRect(-163,-24,326,48,15);ctx.fill();ctx.stroke()
+ ctx.font='bold 14px Mono';ctx.fillStyle='#eefcff'
+ ctx.fillText(Math.ceil(s.jump)+' m',-116,1)
+ ctx.fillText((s.jv>0?'↑ ':'↓ ')+Math.abs(s.jv).toFixed(1),115,1)
+ ctx.font='10px Mono';ctx.fillStyle='#a8c8d7'
+ ctx.fillText('HEIGHT',-116,14);ctx.fillText('m/s',115,14)
+ ctx.fillStyle=d.opened?'#86f5dc':'#ffdd86';ctx.font='bold 14px Space';ctx.fillText(prompt,0,5)
+ ctx.restore()
+}
 function craftOnFoot(p){
  if(!p.ship)return
  if(p.body===0){
   const [x,y]=alpine.local(p.ship),[a,b]=alpine.local(p),d=Math.hypot(x-a,y-b)
   const q={...p.ship,walk:false,body:0,h:0}
-  const pt=pointInView(p,x-a,y-b,shipHeight(q)-p.h+alpine.height(q)-alpine.height(p))
+  const pt=pointInView(p,x-a,y-b,shipHeight(q)+(p.ship.altitude||0)-p.h+alpine.height(q)-alpine.height(p))
   if(pt&&d>19&&d<1600&&!hidden)tag(pt[0],pt[1]-3*pt[2],'SHIP · '+Math.round(d)+' m','#c6ebff')
   return
  }
@@ -326,6 +387,9 @@ function glyph(id){
  el.style.setProperty('--tint',tints[kind(id)]);return el
 }
 function lineElement(name,value){let el=document.createElement(name);el.textContent=value;return el}
+function atlasDestinations(){
+ return new Set([...systemMembers(selectedBody),...systemMembers(s.body),0,100+4*3450132])
+}
 function listAtlas(){
  const id=selectedBody,info=document.createElement('div')
  info.append(lineElement('strong',titleOf(id)),lineElement('span',describe(id)))
@@ -335,7 +399,7 @@ function listAtlas(){
  $('engage').textContent=reason||((s.walk?'Board & fly to ':'Fly to ')+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s')
  lunarSky.offer(id)
  const list=$('worldList');list.replaceChildren()
- let entries=[...new Set([...systemMembers(id),...systemMembers(s.body),0,100+4*3450132])]
+ const entries=atlasDestinations()
  for(const body of entries){
   let row=document.createElement('button');row.className='destination'+(body===id?' selected':'')
   row.append(glyph(body),lineElement('span',titleOf(body)),lineElement('small',body===s.body?'Here':solid(body)?'Landable':'Orbit'))
@@ -507,7 +571,7 @@ function showLakeGauge(foot){
 function expeditionHUD(){
  const travel=!!s.trip,foot=!!s.walk,landable=solid(s.body)
  document.body.classList.toggle('walking',foot)
- document.body.classList.toggle('riding',!!s.riding)
+ document.body.classList.toggle('riding',!!(s.riding||s.rover))
  document.body.classList.toggle('atHatch',!!s.exitHop)
  document.body.classList.toggle('transit',travel)
  $('bondButton').hidden=!(foot&&s.body===0)
@@ -521,30 +585,51 @@ function expeditionHUD(){
   const marker=peak<northSummit.radius?northSummit.name:peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
   const area=alpine.region(s)
   const place=park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green · Gilbert')
-  $('summit').textContent=(place?place+'  ·  ':'')+(s.wings?Math.round(s.jump)+' m above ground':Math.round(alpine.height(s))+' m elevation')+(!place&&marker?'  ·  '+marker:'')
+  // swimStep keeps feet 1.72 m below eye level, with dive measured
+  // down from the local free surface (negative while floating).
+  const elevation=s.swim?(alpine.height(s)+1.72+s.dive).toFixed(2)+' m water level'+
+    (s.dive>.05?' · '+s.dive.toFixed(2)+' m down':''):
+    s.wings?Math.round(s.jump)+' m above ground':Math.round(alpine.height(s))+' m elevation'
+  $('summit').textContent=(place?place+'  ·  ':'')+elevation+(!place&&marker&&!s.swim?'  ·  '+marker:'')
  }
- $('exit').hidden=!s.landed||!!s.exitHop
+ $('exit').hidden=(!s.landed&&!canSkydive(s))||!!s.exitHop||!!s.skydive
  $('climb').hidden=s.walk||s.launch||s.auto||travel||s.h>=START-1
  $('auto').disabled=travel
  $('jumpTo').hidden=!room||!peers.size
  document.body.classList.toggle('withCrew',!$('jumpTo').hidden)
  $('planetName').textContent=titleOf(s.body)
  $('zone').textContent=travel?'Transit':s.exitHop?s.exitHop.boarding?'Boarding':'Disembarking':s.flare?'Landing burn':foot?s.swim?s.dive>.05?'Diving':s.dive<-.5?'Wading':'Swimming':s.wings?s.gliding?'Landing':'Personal flight':'On foot':s.landed?'Parked':s.launch?'Ascent':s.coast?'Orbit':s.free?'Ballistic':s.h>100000?'Space':s.auto?'Approach':s.v<.1?'Hover':'Flying'
+ if(s.skydive){
+  $('zone').textContent=s.skydive.opened?'Parachute':'Freefall'
+  $('summit').textContent=Math.round(s.jump)+' m above ground'
+ }
  if(s.swim&&s.wings)$('zone').textContent='Flight · Surfacing'
- if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
+ if(s.rover){
+  const b=s.rover
+  const motion=b.beached?(pad.using?' · RT push':' · W push'):!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
+  $('zone').textContent=(b.ski?'Jet ski · ':b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up')+' · ':b.roadster?'Roadster · ':'Cybertruck · ')+Math.round(s.v*3.6)+' km/h'+(b.grapple?' · Grapple':'')+motion
+ }
+ else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
  const airborne=!!(foot&&s.wings)
  $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
- if(s.swim){
+ if(s.rover){
+  if($('jump').textContent!=='Drift'){
+   $('wingDown').hidden=true;$('jump').textContent='Drift';$('dash').textContent='Boost';$('jumpTip').textContent='Drift'
+  }
+ }else if(s.skydive){
+  $('jump').textContent=s.skydive.opened?'Glide':'Open chute';$('wingDown').hidden=true
+ }else if(s.swim){
   $('summit').textContent=(s.dive>0?s.dive.toFixed(1)+' m deep':'Surface')+'  ·  '+(pad.using?pad.legend('A rise · B dive'):mobileDisplay?'Up · Down':'Space rise · X dive')
   $('wingDown').hidden=false;$('jump').textContent='Up';$('jumpTip').textContent='Rise · X dive'
- }else if($('wingDown').hidden===airborne){
+ }else if($('wingDown').hidden===airborne||['Drift','Glide','Open chute'].includes($('jump').textContent)){
+  $('dash').textContent='Sprint'
   $('wingDown').hidden=!airborne
   $('jump').textContent=airborne?'Up':'Jump'
   $('flightTip').textContent=airborne?'Land':'Fly'
   $('jumpTip').textContent=airborne?'Up · X down':'Jump'
   $('wingMenu').textContent=airborne?'Land on foot':'Personal flight'
  }
- const exitLabel=s.riding?'Dismount':foot?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
+ const exitLabel=canSkydive(s)?'Skydive':s.rover?(s.v>3.5?'Bail out':'Exit vehicle'):s.riding?'Dismount':foot?(s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
  if($('exit').firstChild.nodeValue!==exitLabel+' ')$('exit').firstChild.nodeValue=exitLabel+' '
  if(!foot){
   $('route').hidden=false
@@ -566,6 +651,7 @@ function expeditionHUD(){
    $('ss').style.setProperty('--level',sat(s.v/51)*100+'%')
    $('route').textContent=s.gliding?'LANDING':s.jump>=174.9?'FLIGHT LIMIT':s.v>18?'BOOST':''
   }
+  if(s.skydive)$('route').textContent=''
   $('route').hidden=!$('route').textContent
  }else if(travel){
   $('autoText').textContent='Flying to '+titleOf(s.trip.to)

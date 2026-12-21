@@ -9,6 +9,12 @@ The **Wildlife field guide** shows all 137 animals in the game. Search for a spe
 * The response describes possible encounters with adult wildlife. Curious animals may approach a quiet player. Bold animals may charge. Shy animals lack both special approaches. Territorial groups can have infrequent contests. These labels do not change the behaviour of adopted pets, zoo residents or egg visitors.
 * Active indicates the local activity cycle. Dawn includes dusk. Diet is an animation and foraging category. Only certain predators pursue specific live prey. Adult Luna moths seek mates at night and do not eat. Radius is the scale of a foraging route in metres, not a hard fence. Scale is the adult wild model multiplier. Atlas tiles use row letters and one-based columns.
 
+## Visiting and travelling with the player
+
+The field guide supplies each species' size, social group, response to people, feeding activity and roaming radius. `animalMotion.profile` in `public/herd.js` turns them into preferred space, inspection frequency, group attraction, food preference and jumping ability. Dogs and cats have closer personal distances. Large, shy grazers get more room. Tune the shared species row first, then use an explicit exception for a physical trait such as a deer's leap.
+
+Pet ZOC in Settings controls how far the player can move from a companion before it follows. The default is 40 m, adjustable from 10 to 100 m in 5 m steps. Within that distance animals can inspect, graze or join a neighbour. Brief crossings get a grace period, extended after seven seconds at a site. Once following, pets catch up to a comfortable species-specific distance before settling again. A large herd also needs room for its outer ranks. Fast travel and separations over 145 m can relocate stranded followers. Calling requests a rendezvous. An offered snack draws hungry animals with the matching diet for up to 20 seconds. The sampler is free and hunger is transient. The controller and keyboard use the same commands. A temporary mount remains local after dismount and can retire after three minutes when the player leaves the area.
+
 ## Specialist responsibilities
 
 1. Preserve numeric IDs across saves, sightings, adoption, mounts, enclosure assignments, co-op and gallery portraits. Append new species. Review the identity in `public/wild.js`, the model and colors in `source/catalogue.mjs` for extended species, saddle offsets in `public/companions.js`, and the zoo mapping in `public/sanctuary.js`.

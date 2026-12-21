@@ -7,7 +7,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map(),el={}
 const $=id=>el[id]??={children:[],append(e){this.children.push(e)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}}
 const doc={createElement:()=>({...$('stub')}),body:$('body')}
-const code=['physics','universe','alpine','wild','reserves','herd','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
+const code=['physics','universe','alpine','wild','reserves','lives','herd','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
 const run=()=>Function('wasm','values','$','document','window','localStorage',`
  let handlers={},keys={KeyL:true},panel='',s,canvas={getBoundingClientRect:()=>({left:0,top:0,width:900,height:600})}
  function notify(){}
@@ -15,7 +15,7 @@ const run=()=>Function('wasm','values','$','document','window','localStorage',`
  function lineElement(){return {...$('stub')}}
  `+code+`
  s=home();companions.attach(wasm)
- return {herd,companions,local:alpine.local,fly,view,reservePoint,get q(){return s},set q(p){s=p}} `)(m,c,$,doc,{addEventListener(){}},{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)})
+ return {animalMotion,herd,companions,local:alpine.local,fly,view,reservePoint,get q(){return s},set q(p){s=p}} `)(m,c,$,doc,{addEventListener(){}},{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)})
 // Frame the resident elk to the west and the egg to the east in one view.
 function atGreen(){
  const game=run()
@@ -23,6 +23,53 @@ function atGreen(){
  return game
 }
 let game=atGreen()
+{
+ const motion=game.animalMotion
+ for(let t=0;t<137;t++){
+  const profile=motion.profile(t)
+  assert(profile.space>1&&profile.leap>0&&profile.activity&&Number.isFinite(profile.social))
+  if(t!==83)assert(profile.snack,'missing diet for species '+t)
+ }
+ assert(motion.profile(0).space>motion.profile(100).space+1)
+ assert(motion.profile(0).leap>motion.profile(13).leap)
+ function response(hunger,offer,settled=false,d=4){
+  const p={x:d,y:0,a:Math.PI,type:0,scale:1,hunger}
+  motion.init(p,182,0,1,0)
+  motion.begin(null,0,0,0,true)
+  const now=settled?9:1
+  motion.begin(null,0,0,now,false,null,offer)
+  motion.move(p,now,0,0,.03,null,()=>true)
+  return p.mode
+ }
+ assert.equal(response(.9,'Hay'),'snack')
+ assert.notEqual(response(.1,'Hay'),'snack')
+ assert.notEqual(response(.9,'Meat'),'snack')
+ assert.equal(motion.zoc,40)
+ assert.notEqual(response(.5,null,false,38),'follow')
+ assert.notEqual(response(.5,null,true,38),'follow')
+ assert.equal(response(.5,null,true,50),'follow')
+ // A fast step out of the old 8 m work area used to trigger an immediate chase.
+ for(const type of [0,100,104]){
+  const p={x:0,y:0,a:0,type,scale:1,hunger:.5}
+  motion.init(p,182,0,1,0)
+  p.wait=100 // keep the animal resting so we can isolate follow decisions
+  function step(now,d,call=null){
+   motion.begin(null,d,0,now,now===0)
+   motion.move(p,now,d,0,.03,call,()=>true)
+   return p.mode
+  }
+  step(0,4);step(8,4)
+  for(const [t,x] of [[9,19],[10,36],[11,42],[11.5,38],[12,41]]){
+   assert.equal(step(t,x),'rest','building and brief crossings must not trigger pursuit')
+  }
+  assert.equal(step(15,41),'follow','sustained departure')
+  motion.setZoc(100)
+  assert.equal(step(15.1,41),'rest','expanding the radius cancels an unnecessary chase')
+  assert.equal(step(16,90),'rest')
+  assert.equal(step(16.1,90,{x:90,y:0}),'come','explicit recall overrides the zone')
+  motion.setZoc(40)
+ }
+}
 const items=()=>Array.from({length:m.itemCount()},(_,i)=>{
  let off=m.itemBuffer()+i*32
  let [id,type]=new Uint32Array(m.memory.buffer,off,2),[x,y,k,a]=new Float32Array(m.memory.buffer,off+8,4)
@@ -54,6 +101,9 @@ for(const gpu of [0,1,2]){
 }
 // Frozen static mesh, moving creatures. Add an opaque wall at the egg
 // then check clicks with and without an upload.
+m.paintedEggs(0);frame(1)
+assert(!items().some(o=>o.type===512),'disabled painted eggs cannot be picked')
+m.paintedEggs(1);frame(1)
 const egg=items().find(o=>o.type===512)
 const dot=find(512)
 for(let x=-1;x<4;x++)for(let z=0;z<5;z++)m.edit(x,4,z,2)
@@ -65,6 +115,7 @@ m.resetWorld();m.seedVillage();frame(2);frame(2)
 game.companions.pointer(find(512));frame();assert.equal($('eggCount').textContent,1)
 assert(!items().some(e=>e.id===egg.id),'collected painted egg must stay gone')
 const chosen=items().find(e=>e.type===1)
+game.animalMotion.setZoc(10) // exercise close following at the minimum setting
 game.companions.pointer(find(1));$('petName').value='Willow';$('bands').children[1].onclick()
 $('petEdit').onsubmit({preventDefault(){}})
 for(let i=0;i<40;i++){game.fly(game.q,.05,{});frame(1)}
@@ -72,7 +123,11 @@ assert(!items().some(e=>e.id===chosen.id))
 function verify(){
  const [x,y]=game.local(game.q),[id,t,k,name,color,a,b]=game.companions.packet()[0]
  assert.equal(name,'Willow');assert.equal(id,chosen.id);assert.equal(color,1)
- console.log('Trail',Math.hypot(a-x,b-y),game.q.v);assert(Math.hypot(a-x,b-y)<10,'pet fell behind')
+ // At the 10 m setting, allow the player to cover the pet's reaction
+ // and acceleration time at sprint speed. It must close the gap on stop.
+ const distance=Math.hypot(a-x,b-y)
+ console.log('Trail',distance,game.q.v)
+ assert(distance<10+(game.q.v>5 ? .65*game.q.v : 0),'pet fell behind')
 }
 verify()
 if(process.argv.includes('--photos')){
@@ -84,6 +139,23 @@ for(const cmd of [{forward:1},{forward:1,look:.43},{forward:1,boost:true},{}]){
  verify()
 }
 game.q=game.reservePoint(3);frame();verify()
+// Exercise the full placement path across the old 24 m and 58 m warp
+// thresholds. A nearby pet should keep its world position even at low FPS.
+game.animalMotion.setZoc(100)
+const place=()=>game.companions.packet()[0].slice(5,7)
+const origin=place()
+for(const metres of [30,15,15,15,0]){
+ game.q.lat+=metres/6371000
+ game.q.time+=.1
+ game.companions.prepare(game.view(game.q),c,[])
+ assert.deepEqual(place(),origin,'pet was relocated inside a large ZOC')
+}
+game.animalMotion.setZoc(10)
+for(let i=0;i<35;i++){
+ game.q.time+=.05
+ game.companions.prepare(game.view(game.q),c,[])
+}
+assert(place()[1]>origin[1]+3&&place()[1]<origin[1]+30,'a reduced ZOC must trigger walking, not teleportation')
 game=atGreen();frame();verify();assert.equal($('eggCount').textContent,1)
 assert(!items().some(e=>e.id===egg.id),'collected painted egg must stay gone')
 game.companions.menu();$('petRelease').onclick();frame()

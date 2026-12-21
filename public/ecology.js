@@ -15,7 +15,18 @@ const habitat=(()=>{
   c.width=c.height=1
   return result
  }
- const load=Promise.all(['earth-land.png','basin-land.png','islands.png','waterways.png?v=81'].map(read)).then(arr=>{
+ const shoreFiles=new Map([['earth-land.png','Continents'],['basin-land.png','Drainage basins'],['islands.png','Islands'],['waterways.png?v=81','Lakes and rivers']])
+ let announce=null
+ function watchCoast(fn){
+  announce=fn
+  fn?.(4-shoreFiles.size,[...shoreFiles.values()])
+ }
+ const load=Promise.all([...shoreFiles.keys()].map(async file=>{
+  const data=await read(file)
+  shoreFiles.delete(file)
+  announce?.(4-shoreFiles.size,[...shoreFiles.values()])
+  return data
+ })).then(arr=>{
   ;[land,region,islands,waterways]=arr
  }).catch(e=>console.warn('Coast unavailable',e))
  let extra
@@ -180,7 +191,7 @@ const habitat=(()=>{
   out.set(land);out.set(region,2048*1024)
   return true
  }
- return {draw,load,background,copyCoast,area:()=>read('coast-area.png'),waterways:()=>waterways,islands:()=>islands,valley:()=>false}
+ return {draw,load,watchCoast,background,copyCoast,area:()=>read('coast-area.png'),waterways:()=>waterways,islands:()=>islands,valley:()=>false}
 })()
 // Local side-on rig measured in metres. Gait, ears, head and antlers share
 // the neck pivot so that grazing and alert poses use the same skeleton.

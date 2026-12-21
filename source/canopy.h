@@ -1,3 +1,11 @@
+// Stable shape parameters, independent of the frame, LOD and harvesting.
+// Dedicated salts preserve species, rewards and the original site lattice.
+namespace variation {
+float spread(U id){return .81f+.37f*rand1(id^0x9f26427u);}
+float depth(U id){return .86f+.27f*rand1(id^0x742688u);}
+int crystals(U id){return 2+hash(id^0x3ac99u)%3;}
+int lobes(U id){return 3+hash(id^0xffd42u)%3;}
+}
 // Keep species selection independent of the camera and action pose.
 int treeKind(float x,float y,float ht,U id,float soil){
  Habitat b=habitat(x,y);
@@ -113,12 +121,12 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,fl
  if(stump||weather::bare(x,y))return;
  if(palm){
   // Keep the broad fans at distance, fold intermediate fronds away.
-  for(int i=0;i<10-grove::trim*3;i++){
+  for(int i=0;i<9+int(hash(id+371)%3)-grove::trim*3;i++){
    float frond=i%2?sm(440,170,lod):1;
    if(frond<=0)continue;
-   float a=i*2.4f;
+   float a=i*2.4f+.33f*rand1(id+809+i);
    V u=axisX*cos1(a)+axisY*sin1(a),v=axisY*cos1(a)-axisX*sin1(a);
-   V mid=top+u*.19f+axisZ*(.085f-.009f*i),tip=top+u*.35f-axisZ*(.01f+.027f*i);
+   V mid=top+u*.19f+axisZ*(.085f-.009f*i),tip=top+u*(.35f*variation::spread(id))-axisZ*(.01f+.027f*i);
    V color=leaf*(.8f+i*.057f);
    for(int j=-1;j<=1;j+=2){
     V edge=mid+v*(.059f*j*frond)-axisZ*.03f;
@@ -129,7 +137,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,fl
  }
  int n=lod<45?7:5;
  V center=top+axisZ*(.08f-.045f*(1-branch));
- float width=flat?.56f:.33f,depth=flat?.205f:.343f;
+ float width=(flat?.56f:.33f)*variation::spread(id),depth=(flat?.205f:.343f)*variation::depth(id);
  if(grove::trim){width*=1-.31f*grove::trim;depth*=1-.32f*grove::trim;}
  // A broken outline, a broad shoulder and a cooler underside. Retain
  // the same asymmetry when the smaller clusters recede into this crown.

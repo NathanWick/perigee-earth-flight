@@ -18,7 +18,17 @@ async function texture(name){
  let data=new Uint32Array(d.getImageData(0,0,w,h).data.buffer);c.width=c.height=1
  return data
 }
-let pool=[]
+let pool=[],changes=[]
+function changedSurface(x,y){
+ const period=2*Math.PI*R*Math.cos(HOME_LAT)
+ for(const t of changes){
+  let dx=x-t.x
+  dx-=period*Math.round(dx/period)
+  const i=Math.floor(32+dx*32/t.r),j=Math.floor(32+(y-t.y)*32/t.r)
+  if(i>=0&&i<64&&j>=0&&j<64&&t.pixels[j*64+i])return t.pixels[j*64+i]
+ }
+ return 0
+}
 // A low-pass copy of the wind warp stops a one-pixel camera move from
 // sampling unrelated billows. Prepare once on the flight worker only.
 let fronts
@@ -64,7 +74,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=112')
+    let child=new Worker('world.js?terrain&v=148')
     child.postMessage({coast:coastData,islands,rivers,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -235,6 +245,10 @@ function ridge(x,y){
 }
 // Terrain is projected front to back along each sight line. The same
 // continuous height field sets both the camera height and the silhouette.
+function scanStart(trial,ca,sa,fov,h){
+ const bottom=trial*(ca-sa*fov*.5)
+ return bottom<0?bottom*1.35:Math.max(.08,bottom*mix(.25,.9,smooth(40,12000,h)))
+}
 function local(p,weight,left=0,right=W){
  let h=p.h,lat=p.lat/RAD,lon=p.lon/RAD
  let X=(lon+180)*(RAD*R),Y=(lat+90)*(RAD*R)
@@ -272,7 +286,9 @@ function local(p,weight,left=0,right=W){
  let slope=1/(f*.63)
  for(let i=left;i<right;i++){
   let rx=(i-half)*mpp,edge=H
-  let d=Math.max(.08,trial*(ca-sa*p.fov*.5)*mix(.25,.9,smooth(40,12000,h)))
+  // A nadir view sees ground *behind* the camera's horizontal origin.
+  // Clamping to zero stretched the centre scanline over the lower screen.
+  let d=scanStart(trial,ca,sa,p.fov,h)
   let dx=sy+rx*cy*ca,dy=cy-rx*sy*ca
   let rx2=rx*cy*sa,ry2=-rx*sy*sa
   let lastH=h,ls=coast,pr=0,pg=0,pb=0
@@ -289,6 +305,9 @@ function local(p,weight,left=0,right=W){
    if(n%4===0||dist<12000||ls>0&&ls<1){
     ls=coverage(lon+east*sc/(R*RAD),lat+north/(R*RAD))
    }
+   const edit=!planet&&changes.length?changedSurface(ox+chartE,oy+north):0
+   const surfaceLand=ls
+   if(edit===0xff593214)ls=0
    // Filter each frequency by screen footprint, including straight down.
    const metres=nz*mpp
    let near=sat(1-d*.0004)*smooth(.65,.17,metres),mid=sat(1-d*.000075)*smooth(7,1.8,metres)
@@ -299,14 +318,17 @@ function local(p,weight,left=0,right=W){
    const field=match?terrainField(ox+chartE,oy+north):0
    if(match)height=mix(height,eye+q-((field>>>24)-32)*5*ls,match)
    let approach=0
-   if(weightLocal&&dist<5700&&ls>.18){
+   if(weightLocal&&dist<(p.godSurvey?16500:5700)&&ls>.18){
     const radius=Math.hypot(chartE,north)
     for(let l=0;l<pages.length;l++){
      const t=pages[l]
      weights[l]=0
-     if(!t?.weight||radius>=44*t.step)continue
+     if(!t?.weight)continue
      const edge=Math.max(Math.abs(t.dx+chartE),Math.abs(t.dy+north))/t.step
-     const a=t.weight*smooth(44,26,radius/t.step)*smooth(63,60,edge)*smooth(6,2,metres/t.step)*smooth(.18,.96,ls)
+     // A high map view needs the entire survey, including the back
+     // half of the frame. Feather from the last valid rows as in gridTint.
+     const extent=p.godSurvey&&l===0?smooth(61,41,edge):smooth(44,26,radius/t.step)
+     const a=t.weight*extent*smooth(63,60,edge)*smooth(6,2,metres/t.step)*smooth(.18,.96,ls)
      const v=l===0?mix(.24,1,smooth(19,105,metres)):l===1?mix(.72,1,smooth(8,24,metres)):1
      weights[l]=a*v
      if(weights[l]>0){
@@ -357,7 +379,9 @@ function local(p,weight,left=0,right=W){
      const i=Math.floor(ex),j=Math.floor(ny),k=(i+j*128)*4,c=patch.color
      if(i>=0&&i<127&&j>=0&&j<127){
       const tint=t=>mix(mix(c[k+t],c[k+t+4],ex-i),mix(c[k+512+t],c[k+516+t],ex-i),ny-j)
-      const q=weights[l]
+      // Keep inland water through the surface-to-orbit handoff. The
+      // colour page carries coverage in alpha on the 128 m survey.
+      const q=l===0&&p.godSurvey?Math.max(weights[l],patch.weight*tint(3)/255*smooth(61,49,Math.max(Math.abs(ex-64),Math.abs(ny-64)))):weights[l]
       r=mix(r,tint(0),q);g=mix(g,tint(1),q);b=mix(b,tint(2),q)
      }
     }
@@ -375,14 +399,15 @@ function local(p,weight,left=0,right=W){
       r=mix(r,19,water);g=mix(g,143,water);b=mix(b,160,water)
      }
     }
+    if(edit&&edit!==0xff593214){r=edit&255;g=edit>>8&255;b=edit>>16&255}
     if(d<84000){
      const cloud=(vaporAt(x*.016-wX,y*.016-wY)&255)/255+p.weather[0]
      const shadeFactor=1-.23*smooth(.43,.7,cloud)*smooth(84000,50000,d)
      r*=shadeFactor;g*=shadeFactor;b*=shadeFactor
     }
-    let light=1-Math.exp(-Math.sqrt(d*d+h*h)*fog-d*veil*.00056)
-    if(valleyMix){
-     const q=d*(.000067+.00058*wet)
+    let light=1-Math.exp(-Math.sqrt(d*d+h*h)*fog-Math.abs(d)*veil*.00056)
+    if(valleyMix&&!p.godSurvey){
+     const q=Math.abs(d)*(.000067+.00058*wet)
      const depth=p.aerial===false?0:.000041*d*smooth(240,1900,d)*(1-smooth(180,3100,h))
      light=mix(light,1-(1-smooth(5500,9000,d))/((1+q+q*q)*(1+depth)),valleyMix)
     }
@@ -414,6 +439,7 @@ function local(p,weight,left=0,right=W){
     }
     pr=r;pg=g;pb=b;edge=end;if(edge===0)break
    }
+   ls=surfaceLand
    d+=dz
   }
   // All sky pixels take the same optical path down to the surface.
@@ -570,7 +596,8 @@ function orbit(p){
      const mu=(r*sunlight+pt*(sunZ+x*sunX-down*sunY))/R
      const face=sat(pm*r/R/Math.sqrt(1+x*x+down*down))
      const day=smooth(-.065,.095,mu),lightness=day*(.56+.44*Math.sqrt(sat(mu)))
-     const soil=smooth(86,138,land),albedo=.77+land*.00135
+     const edit=changes.length&&changedSurface((px*RAD-HOME_LON)*R*Math.cos(HOME_LAT),(py*RAD-HOME_LAT)*R)
+     const soil=edit===0xff593214?0:smooth(86,138,land),albedo=.77+land*.00135
      const sand=smooth(39,25,Math.abs(py))*smooth(8,19,Math.abs(py))
      const ice=smooth(64,81,Math.abs(py))
      const veil=.54*c+.22*c*c
@@ -599,7 +626,11 @@ function orbit(p){
       const gain=lightness*255/Math.max(1,area)
       r0=mix(r0,average(0)*gain,w);g0=mix(g0,average(8)*gain,w);b0=mix(b0,average(16)*gain,w)
      }
-     const white=veil+(1-veil)*soil*ice
+     if(edit&&edit!==0xff593214){
+      const gain=.15+.85*lightness
+      r0=(edit&255)*gain;g0=(edit>>8&255)*gain;b0=(edit>>16&255)*gain
+     }
+     const white=veil+(1-veil)*(edit?0:soil*ice)
      r0=mix(r0,28+lightness*228,white)+1.67*glow
      g0=mix(g0,43+lightness*212,white)+1.04*glow
      b0=mix(b0,72+lightness*183,white)+.44*glow
@@ -793,6 +824,11 @@ async function draw(p){
  postMessage({img,p},[img])
 }
 onmessage=e=>{
+ if(e.data.changes){
+  changes=e.data.changes
+  if(!shard)for(const child of pool)child.postMessage(e.data)
+  return
+ }
  if(e.data.coast){
   coastData=e.data.coast;islands=e.data.islands;rivers=e.data.rivers;forms=e.data.forms
   if(shard)({vapor,stone,range,uplands,valleys}=e.data)

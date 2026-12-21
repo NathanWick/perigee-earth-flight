@@ -9,15 +9,17 @@ const tag=()=>({children:buttons,setAttribute:noop,getContext:()=>Object.create(
 const $=id=>el[id]??=tag()
 const doc={addEventListener:(k,f)=>bind=f,createElement:tag}
 let painted=0
-const mesh={memory:{buffer:new ArrayBuffer(2048*1536*2)},climateGrid:()=>0,flowTiles:()=>1,flowOrigin:(i,axis)=>axis?-8:7192,impounded:()=>{painted++;return 1},mapTerrain:()=>0}
+const mesh={memory:{buffer:new ArrayBuffer(2048*1536*2)},climateGrid:()=>0,flowTiles:()=>1,flowOrigin:(i,axis)=>axis?-8:7192,impounded:()=>{painted++;return 1},terrainLevel:()=>0,mapTerrain:()=>0}
 const setup=src('chart').replace('return {load,attach,','return {travelZoom,test(m){mesh=m;enabled=true;mat=new Uint8Array(4194304);lines=[]},load,attach,')
-const game=Function('document','$','requestAnimationFrame','Path2D','notify',src('physics')+src('universe')+setup+`
+const game=Function('document','$','requestAnimationFrame','Path2D','notify',src('physics')+src('universe')+src('survey')+setup+`
+const earthStudio={surveyCamera:(lat,lon,h)=>({lat,lon,h})}
 let s=home(),pendingFlight,keys,drag,firstPerson,joyX,joyY
 const displays=()=>{},openPanel=()=>{},forge={settle(){},soilTiles:f=>f(7192,-8)},habitat={waterways:()=>new Uint8Array(2048*1536)},alpine={coast:()=>new Uint8Array(2048*1024),local:q=>[(q.lon-HOME_LON)*R*Math.cos(HOME_LAT),(q.lat-HOME_LAT)*R]}
-return {chart:earthChart,get q(){return s},local:alpine.local}
+return {chart:earthChart,survey:earthSurvey,get q(){return s},local:alpine.local}
 `)(doc,$,f=>f(),class{moveTo(){} lineTo(){}},noop)
 game.chart.test(mesh)
 bind()
+$('geoWater').onclick()
 for(const stop of game.chart.stops.slice(-3)){
  const [name,x,y]=stop
  buttons.find(b=>b.textContent===name).onclick()
@@ -113,3 +115,27 @@ for(const [range,from,to] of [[35,1.72,1.72],[17500,1.72,1.72],[19900000,1.72,1.
  }
 }
 console.log('Three zoom pulses, reverse stops, level crossing, local, intercontinental, ship and sea endpoints passed')
+
+for(const [width,height] of [[1440,900],[390,810]]){
+ let previous=0
+ for(let i=1;i<=100;i++){
+  const {pose}=game.survey.map(0,0,i*330000,width,height,mesh)
+  assert(pose.h>previous,'zoom out never reverses near the globe')
+  previous=pose.h
+ }
+ for(const lat of [0,33,80,-86]){
+  const [a,b]=game.local({lat:lat*rad,lon:179.999*rad})
+  for(const scale of [200,4200,19000,30000000]){
+   const view=game.survey.map(a,b,scale,width,height,mesh)
+   const point=[width*.55,height*.46]
+   const hit=view.pick(...point)
+   assert(hit,'near-centre sightline intersects Earth')
+   const p=view.project(...hit)
+   assert(Math.hypot(p[0]-point[0],p[1]-point[1])<.002,'north-up sight and map pin agree across zoom levels')
+   assert.equal(view.pose.fov,1.235)
+   if(scale>1e7)assert.equal(view.pick(0,0),null)
+  }
+  assert.equal(game.survey.east(lat*rad,90),1)
+ }
+}
+console.log('Map pins match the God camera across aspect ratios, latitudes and the date line')

@@ -2,7 +2,7 @@
 // a real footstep entering the animal's torso can produce displacement.
 // No residual velocity, separation spring, goal change or camera input.
 namespace encounter {
-bool feedingPrey=false;
+bool feedingPrey=false,drinking=false;float fatigue=0;
 float dx,dy,elapsed,pz;
 double px,py;
 struct Pilot{double x,y;float z;} pilot;bool entered,grounded;

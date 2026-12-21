@@ -34,7 +34,7 @@ const short=count(.2),normal=count(1),long=count(5)
 for(let i=0;i<3;i++)assert(short[i]<normal[i]&&normal[i]<long[i])
 assert.deepEqual(count(.7),short)
 const sizes=[]
-for(const k of [.7,1,1.3,2.5]){
+for(const k of [.7,1,1.3,2.5,3.5]){
  assert(Math.abs(m.treeRange(k)-k*.7)<.001)
  const sizesAt=count(1)
  assert.equal(sizesAt[0],normal[0]);assert.equal(sizesAt[2],normal[2])
@@ -42,7 +42,7 @@ for(const k of [.7,1,1.3,2.5]){
  m.detailRange(.7)
 }
 console.log('Tree pass triangles',sizes)
-assert(sizes[0]<sizes[1]&&sizes[1]<sizes[2]&&sizes[2]<sizes[3])
+assert(sizes[0]<sizes[1]&&sizes[1]<sizes[2]&&sizes[2]<sizes[3]&&sizes[3]<sizes[4])
 assert.equal(m.treeRange(1),m.detailRange(.7))
 m.renderRange(1.5);m.detailRange(1.8)
 for(const [x,y] of [[0,0],[-75,20],[40,165]]){
@@ -65,7 +65,10 @@ function open(){
  return {state,nodes}
 }
 const {state,nodes}=open()
-assert.deepEqual(state,{range:1.3,detailRange:1,treeRange:1.3,highlight:true})
+assert.deepEqual(state,{range:1.3,detailRange:1,treeRange:2.5,highlight:true})
+store.delete('perigee.renderDistance')
+assert.equal(open().state.range,2)
+store.set('perigee.renderDistance','130')
 nodes.targetTint.onclick();assert.equal(state.highlight,false)
 nodes.detailDistance.value='170';nodes.detailDistance.oninput()
 nodes.treeDetailDistance.value='220';nodes.treeDetailDistance.oninput()

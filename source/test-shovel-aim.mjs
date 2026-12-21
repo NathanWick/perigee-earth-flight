@@ -16,7 +16,7 @@ const target=Function('m','alpine','s','camera',
  code.slice(code.indexOf(' function shovelRay('),code.indexOf(' // Explicit site preparation'))+
  'shovelCamera=camera;return shovelTarget("Dig",false)')
 const terrain={
- terrainLevel:()=>0,drawHeight:(x,y)=>.35*y,footing:(x,y)=>.35*y,
+ toolReach:()=>100,terrainLevel:()=>0,drawHeight:(x,y)=>.35*y,footing:(x,y)=>.35*y,
  ceiling:()=>10000,soilAt:()=>1,modified:()=>0,worldRevision:()=>1,
  shaftAt:()=>0,rockCover:()=>10,soilChange:()=>0
 }
@@ -114,3 +114,31 @@ for(const [mode,sign] of [['Dig',-1],['Fill',1]]){
  }
 }
 console.log('Shovel follows slope, cave floor and wall. Flight sizes match the six journal operations and replay.')
+
+// The laser's fine brush inherited a 4.75 m limit. A normal shallow
+// downward gaze puts the crosshair beyond that even on a flat lawn.
+for(const mode of ['Dig','Fill','Level']){
+ wasm.resetWorld();restore(new Map())
+ game.at(0,-38)
+ Object.assign(game.s,{wings:false,jump:0,feet:0,tilt:.25,yaw:0})
+ frame()
+ const p=game.forge.beamTrace('Dig')
+ assert(p?.d>6&&p.d<8,JSON.stringify([mode,p]))
+ if(mode==='Level')assert(wasm.edit(p.x,p.y,-35,32))
+ game.forge.workShovel(mode,true)
+ const last=JSON.parse(data.get('pg10:solo')||'[]').at(-1)
+ assert.deepEqual(last?.slice(1,3),[p.x,p.y],mode+' missed the reticle')
+ assert.equal(last[4],{Dig:32,Fill:38,Level:29}[mode])
+}
+for(const third of [false,true]){
+ const flat={...terrain,modified:()=>0,ceiling:()=>10000,drawHeight:()=>0,footing:()=>0}
+ const tilt=.24,s={walk:true,body:0,feet:0,tilt,yaw:0,third,time:1}
+ const direction=[0,Math.cos(tilt),-Math.sin(tilt)]
+ const camera={actor:s,time:1,direction,height:1.72,revision:1,pitch:tilt,yaw:0,
+  offset:third?[.64,-4*direction[1],-4*direction[2]]:null}
+ const hit=()=>target(flat,{local:()=>[0,0]},s,camera)
+ assert(Math.abs(hit().face[1]-1.72/Math.tan(tilt))<.001)
+ flat.modified=(x,y)=>y===4
+ assert.match(hit().error,/protected/i)
+}
+console.log('Fine laser dig, fill and level reach the same ground as the beam and stop at builds')

@@ -12,9 +12,60 @@ The last published build at export was [v73](https://perigee-earth-flight-4n7.be
 
 To continue the latest work, check out `work/timber-v74`. Use `git diff sites-v73...work/timber-v74` to inspect changes. The existing README includes earlier design notes and controls that may have changed. See the in-game changelog in `source/shell.html` on the draft branch for the latest controls.
 
-## Working previews through v130
+## Working preview at build 152
 
-The working game is v130. Keep the same preview origin and world vault. Never clear storage to fix startup. The historical export below is separate from the working preview. The [performance review prompt](GEMINI_PERFORMANCE_AGENT.md) is ready to paste into Gemini.
+Use `work/timber-v74` for development or `build-152` to reproduce this snapshot. The [build 152 assets](https://github.com/NathanWick/perigee-earth-flight/releases/tag/build-152) include the gameplay trailer. Keep the same preview origin and world vault. Never clear storage to fix startup. Player saves and local co-op data are separate from the Git backup.
+
+The [in-game changelog](source/shell.html) covers releases 140–152. To try the new search, open the quick wheel and hold Square on PlayStation or X on Xbox. On a keyboard press Tab then /. R3 or Shift + I tracks a plant or animal. See [terrain and rendering benchmarks](docs/Outerra-Perigee.md) and [Water QA](WATER_QA.md) for the simulation checks.
+
+## Earlier previews through v139
+
+### v139
+
+* Co-op waits for the surface engine before joining from a link. New hosts on a Cloud preview use the public game’s room service. Original local rooms stay local. Test an invite in a separate browser profile, check Crew 2 on both sides, leave and check each solo world.
+* Sandbox → Redtail Raceway starts a timed dirt circuit west of Pinecrest. The track is enabled in fresh worlds. Existing edited saves can visit the isolated test without reshaping their terrain.
+* Sandbox → Break the bank opens an inlet from Lake Mead. See WATER_QA.md for the arrival, zoom and profile checks.
+
+### v138
+
+* The laser in **Dig** mode follows the sightline through cliffs. It removes solid spans and keeps the roof. Aiming down at open ground still makes a scoop. Run `node source/test-beam-ground.mjs` for collision, saves and undo.
+* **Sandbox → Great valley → Open valley** releases a flood into a 150 km basin. Compare the centre depth and surface elevation while zooming from the ground to orbit. See [Water QA](WATER_QA.md) for the mixed-scale and saved-world checks.
+* Lake banks on the map are reconstructed from adjacent survey rows in `public/chart.js` and `source/district.h`. Keep the two kernels in sync. Collision and flow queries still use the surveyed network.
+
+### v137
+
+* In God mode use the right stick to tilt and orbit around the brush, and press R3 to return to an overhead view facing north. Tilt is bounded to about 23° near the ground and tapers toward orbit.
+* Open **Sandbox → Chain reaction** and select **Open breach**. The gauges track a Colorado River excavation and another cut 23 km east. See [Water QA](WATER_QA.md) for the zoom, save and CPU checks.
+* Connected regional cuts share a terrain survey, a travelling front and a storage curve in `source/region-flow.h`. The time scale is accelerated for gameplay. Save rows record timing so a moving front can resume. For older in-progress saves the engine reconstructs progress from elapsed time on the new route. Preserve the migration paths in `source/watersave.h` and `public/world-vault.js`.
+
+### v136
+
+* Open **World → Cybertruck** on the wheel. Independent suspension is the default. **Settings → Grapple suspension** switches to the earlier ride, even while driving. The choice stays in this browser across worlds.
+* The fixed-step controller in `public/buggy.js` samples four chassis-relative suspension points, with 68 cm extension and 20.5 cm compression from ride height. Surface normals redirect momentum when the suspension loads. Convex crests allow free flight. This is a heightfield vehicle model, with no upside-down driving or adhesion to vertical cliffs.
+* Run `node source/test-truck.mjs` for banked turns, a steep ramp, tire positions, wheel lift, landing, drifting, the Grapple switch and sheer obstacles. Keep the wheel axes in `source/buggy.h` consistent with the simulation and rebuild the engine when editing the rig.
+
+### v135
+
+* **Sandbox → River impact** or `?sandbox=basin` starts an isolated Colorado River test. Launch impact to open a 12 km radius cut from 64 km up. Watch the shore and centre depth, zoom in, then use Undo or Reset. See WATER_QA.md.
+* Regional cuts now sample supplied rivers as well as ocean connectivity. Each cut stores inlet travel distances on a 33 × 33 grid. The moving front advances on the water clock, invalidates affected surface samples and sleeps at equilibrium. Save block 2 uses negative clocks for incomplete regional fills. The regional model accelerates time and approximates a supply elevation. It cannot resolve every narrow inlet, sill or chain of overlapping basins. Keep finite lake accounting and local dam flows in the detailed solver.
+* Hold L1 + R1 or press Tab for God mode beside the camera shortcut. Dig launches a meteor, Z or Y cancels it in flight. Large edits still require confirmation outside the experiment. The paused map shares the survey camera. For projection and controls run `node source/test-waypoints.mjs` and `node source/test-pad.mjs`.
+* Cave digging and the beam target visible terrain out to the chart horizon. Use `node source/test-beam-ground.mjs` and `node source/test-cave-picking.mjs` for long shots.
+
+### v134
+
+* **Settings → Pet ZOC · Follow distance** sets the default 40 m radius to any 5 m increment from 10 to 100 m. The browser remembers it across worlds. Pets ignore brief trips past the edge, then walk back on sustained departures. Use R or R3 to call them directly.
+* Run `node source/test-pets.mjs` to check changing the radius, workstation movement, recall, treats, fast travel and large herds.
+
+### v133
+
+* Hold L1 + R1 or press Tab, then open **World** for the Cybertruck, Sandbox or God mode. Start the truck on dry, open Earth terrain. Use RT / LT or W / S for throttle and braking or reverse, the left stick or A / D to steer, Cross (Xbox A) or Space for the handbrake, and L3 or Shift for boost. Use D-pad left or V for the camera. Stop before using Triangle (Xbox Y) or E. This packs the truck away. It has no parked or saved entity. Four tyre contacts drive the sprung chassis, droop, grip and ballistic crest jumps. Obstacle deflection still uses the shared character collision system.
+* In God mode, pan and zoom to the lowest stop to travel. Back or Esc returns to the original spot. The surface renderers sample cached tiles of regional changes before foreground objects. The full-resolution journal remains authoritative. Very small features can disappear from the orbital map as neighbouring stamps merge into the 32-tile cache.
+* **Ride** starts in third person. While stationary use R2 (Xbox RT) or Q for the front view. Move to swing back. Use D-pad left or V to switch perspective. Wild mounts stay near the dismount spot during the visit. Adopt a pet to keep it across visits. The companion panel puts the portrait, collar, favourite snack and ride action together. **More options** includes naming, the zoo and a free snack sampler.
+* Run `node source/test-truck.mjs`, `node source/test-pad.mjs`, `node source/test-riding.mjs`, `node source/test-pets.mjs` and `node source/test-god-mode.mjs` for focused checks. The general suite includes all five.
+
+v132 adds God mode on solo Earth. Use Shift + G or the pause menu. Try `?sandbox=mill&god=1` for a disposable world. The independent survey camera moves from the player's eye to a north-up editor. The smallest height tools use shovel edits. Regional journal operations 44–48 store center, radius and tool. They are solo-only and do not transfer to a crew. At most 4096 regional stamps fit in the current engine. The regional sea mask tests connectivity on 33 × 33 samples per cut, including overlapping cuts. It estimates a settled waterline. Only the local solver simulates moving water. Scorch saves the charred appearance and briefly shows smoke. It does not run a wildfire simulation. See `source/test-god-mode.mjs`.
+
+v131 adds three sandbox experiments, mill, garden and channel. The engine integrates water volume and hydraulic energy through the workshop outlet. The garden uses local water depth and level for root moisture. Neither instrument takes water from the simulation. The channel tool writes operation 43 in the sandbox bed. Undo replays the bed separately from saved water so it never pours the test pond twice.
 
 v130 adds the isolated Sandbox menu, finite surface basins in water block 6, continuous waterfall faces, the contextual controls guide, target silhouettes, flight recovery from water and an animation pass. Downstream events retain state until settled. See AGENTS.md and WATER_QA.md for shared rules and executable experiments. Sandbox URLs accept pond, logs, dam, branch, oasis, spring, cave, flight or table as the sandbox parameter. They deliberately use memory-only saves.
 

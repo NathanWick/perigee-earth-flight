@@ -212,6 +212,7 @@ namespace district {
 Layer at(float x,float y){
  auto w=survey(x,y);
  watershed::overlay(x,y,w);
+ if(drawn::count)drawn::overlay(x,y,w);
  return w;
 }
 }

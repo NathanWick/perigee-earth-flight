@@ -64,3 +64,27 @@ const normal=run(false)
 assert.deepEqual(run(true),normal)
 assert(normal.at(-1)[2]>10)
 console.log('Independent boot clearance, contact removal, downhill sway and identical sprint traces')
+
+// A stationary orbit changes the lens, not the avatar or the direction
+// of the first stride. Test both directions past a full front view.
+for(const sign of [-1,1]){
+ at(0,-38)
+ Object.assign(s,{third:true,walk:true,feet:0,jump:0,jv:0,v:0,east:0,north:0,falling:false,skid:0})
+ for(let i=0;i<175;i++)step({look:sign})
+ assert(Math.abs(Math.abs(s.yaw)-Math.PI)<.02)
+ const front=pose()
+ assert(Math.abs(front[11]+s.yaw)<1e-5,'the suit turned with the camera')
+ for(let i=0;i<100;i++)step()
+ assert.equal(pose()[11],front[11])
+ const start=g.local()
+ step({forward:1})
+ assert(s.north>0&&Math.abs(s.east)<.0001)
+ assert(Math.abs(s.yaw)>3,'camera snapped on first stride')
+ for(let i=0;i<60;i++)step({forward:1})
+ assert(Math.abs(s.yaw)<1e-7&&Math.abs(pose()[11])<1e-6)
+ assert(g.local()[1]>start[1]+1)
+}
+s.third=false
+step({look:1})
+assert(!s.walkOrbit&&s.yaw>0)
+console.log('Stationary front and rear views, preserved stride direction and first-person look passed')

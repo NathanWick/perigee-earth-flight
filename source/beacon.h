@@ -36,6 +36,7 @@ void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,fl
  beam(engine,engine+axisX*23,70,68,hinge,12);
  beam(engine+axisX*23,engine+axisX*31,56,52,signal,12);
  jewel(engine+axisX*31,{15,41,42},lit,10);
+ Region faceRegion(id,1);
  V head=pos(79+lean,0,864+bob);
  beam(chest+axisZ*87,head,68,53,hinge,10);
  { Nod tilt(id,t);
@@ -58,6 +59,7 @@ void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,fl
   V tip=ear-axisX*93+axisY*(s*57)+axisZ*(s>0?158:114);
   beam(ear,tip,13,5,edge);jewel(tip,{7,7,12},signal);
   float *f=feet[id]+(s<0?0:2);float stride=f[0]/113,foot=q[s<0?14:15];
+  {Region leg(id,s<0?4:5);
   V knee=pos(65+inspect[id]*60+stride*54,s*133,237+foot*.46f),ankle=pos(f[0],f[1],65+foot);
   V upper=hip+axisY*(104*s);
   beam(upper,knee,65,55,hinge,8);beam(mix(upper,knee,.15f),mix(upper,knee,.71f),73,64,steel,8);
@@ -77,6 +79,8 @@ void beacon(float *q,int id,float wind,float t,float bob,float lean,float hit,fl
    for(int j=-2;j<=2;j++)casing(shin+axisX*79+axisZ*(j*13),5,36,3,1,hinge);
    for(int j=-1;j<=1;j+=2)beam(ankle+axisY*(j*63),knee+axisY*(j*60),9,7,edge,7);
   }
+  }
+  Region armRegion(id,s>0?2:3);
   float up=s==1?sm(0,1.45f,wind)*(1-sm(1.6f,2.65f,wind)):0;
   float pitch=sm(.99f,1.6f,wind),swing=17*sin1(t+s*1.23f)-stride*93;
   V shoulder=chest+axisY*(s*232)+axisZ*35;

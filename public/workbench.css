@@ -25,13 +25,14 @@
  #editPage .editBar button{font-size:12px;padding:6px}
 }
 
-/* One compact flight readout. The map gets the opposite corner. */
+/* The field readout follows the minimap, with a fallback for off-world flight. */
 body #hud header{justify-content:flex-end;left:auto}
 #fieldStatus{position:absolute;right:var(--edge);top:66px;display:grid;grid-template-columns:auto auto;align-items:center;gap:5px 11px;max-width:min(38vw,390px);border:var(--line);border-radius:13px;background:var(--glass);padding:8px 12px}
 body #hud #fieldStatus :is(#location,#terrainStats,#severe){position:static;inset:auto;max-width:none;margin:0;background:none;border:0;padding:0;border-radius:0;transform:none;line-height:1.3;text-align:right;white-space:normal}
 body #hud #fieldStatus #location{display:flex;justify-content:flex-end;flex-wrap:wrap;font:13px Space;gap:4px 7px}
 body #hud #fieldStatus #zone{font:12px Mono}
 body #hud #fieldStatus #severe{font:12px Mono;justify-self:end}
+body #hud #fieldStatus #summit{text-wrap:balance}
 body #hud #fieldStatus #terrainStats{grid-column:1/-1;grid-row:2;justify-content:flex-end;gap:6px}
 #fieldStatus #terrainStats svg{flex:none;width:15px}
 #fieldStatus #terrainStats span{font:11px Mono}
@@ -39,6 +40,9 @@ body #hud #fieldStatus #terrainStats{grid-column:1/-1;grid-row:2;justify-content
 #fieldStatus:has(#severe[hidden]){grid-template-columns:1fr}
 body #hud #miniMap:not([data-compact]):has(#miniOpen:not([hidden])){width:clamp(218px,21vw,322px)}
 body #hud #miniMap{left:var(--edge)}
+#hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus{inset:var(--below-map,240px) auto auto var(--edge);max-width:clamp(218px,21vw,322px);align-items:start}
+body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus :is(#location,#terrainStats,#lakeGauge){justify-self:start;justify-content:flex-start;text-align:left}
+body #hud:has(#miniMap:not([hidden],[data-undocked])) #pacing{top:66px}
 body #hud #condition:not([hidden]){top:24px}
 body #hud #pacing{top:var(--instrumentTop,150px)}
 body #hud #joinTools[data-mode="ready"]{display:none!important}
@@ -48,6 +52,7 @@ body.gamepad.walking #hud #padHints:not([hidden]){top:20px;max-width:39vw}
 #hud:has(#padWheel:not([hidden])) #fieldStatus{visibility:hidden}
 body.gamepad :is(dialog,#drawer) :focus-visible,body.gamepad :is(dialog,#drawer) :focus{outline:3px solid #ffde8c;outline-offset:2px}
 @media(max-width:780px),(max-height:480px){
+ #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus{max-width:clamp(154px,34vw,212px)}
  #fieldStatus{top:56px;right:10px;padding:6px 9px;gap:4px 6px;max-width:43vw}
  body #hud #fieldStatus :is(#planetName,#zone,#severe,#summit){font-size:10px}
  body #hud #miniMap:not([data-compact]):has(#miniOpen:not([hidden])){width:clamp(150px,31vw,198px)}

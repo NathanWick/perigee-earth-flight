@@ -40,7 +40,7 @@ const wildlifeTrail=(()=>{
   if(hidden||panel)return
   const data=alpine.sighting(),profile=lifeProfiles[i]
   const [u,v,z,state,count]=data
-  const activity=['Resting','Exploring',i===83?'Seeking a mate':foods[profile.food],'Returning home','Fleeing','Sheltering','On alert','Stalking','Chasing','Regrouping','Investigating','Catching breath','Traveling','Sniffing','Charging','Defending territory','Feeding on prey'][state]
+  const activity=['Resting','Exploring',i===83?'Seeking a mate':foods[profile.food],'Returning home','Fleeing','Sheltering','On alert','Stalking','Chasing','Regrouping','Investigating','Catching breath','Traveling','Sniffing','Charging','Defending territory','Feeding on prey','Seeking water','Drinking','Swimming to shore'][state]
   const height=alpine.height(p)+p.h
   const label=count?species[i]+'  ·  '+activity+(count>1?'  ·  '+count+' nearby':''):species[i]+'  ·  Away'
   let a=count?pointInView(p,u-x,v-y,z+.5-height):null

@@ -23,6 +23,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  if(!bonds::active&&d<36&&visible({x,y,z+k*.34f},k*.45f))logbook[t/32]|=1u<<(t%32);
  if(!bonds::active&&!bonds::extended)k*=sm(88,51,d);
  space({x,y,z},a,k,d);
+ float catchWeight=swimming||(fly&&z>ground+.07f)?0:catchStep(encounter::identity(seed),x,y,z,k,d);
  if(!foldBody&&!mounted&&(swimming||fly)){
   // Bank around the spine. Keep the contact point and seat stationary.
   float roll=swimming?.062f*sin1(phase*2.1f+.8f):.092f*sin1(phase*2.4f)*strideWeight;

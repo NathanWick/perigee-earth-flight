@@ -361,7 +361,7 @@ const alpine=(()=>{
    if(!offworld&&underground(p,...local(p)))return
    const dx=config[17],dy=config[18],yaw=config[19]
    if(dx*dx+dy*dy>(power?8000**2:98**2))return
-   const z=offworld?config[119]+3.25:m.parkedHeight(config[112],config[113],yaw)
+   const z=offworld?config[119]+3.25:m.parkedHeight(config[112],config[113],yaw)+(p.ship.altitude||0)
    pose={center:[dx,dy,z-config[21]-config[2]],forward:[Math.sin(yaw),Math.cos(yaw),0],up:[0,0,1]}
   }
   const {center,forward,up}=pose
@@ -535,6 +535,8 @@ const alpine=(()=>{
     }
     return glow;
    }
+   uniform vec4 truckFrame;
+   uniform vec3 truckOffset;
    uniform vec4 hearth[4];
    uniform int fireCount;
    uniform highp sampler2D grass,rock,shadow,cuts,channels,forms;
@@ -565,9 +567,9 @@ const alpine=(()=>{
      vec2 index=floor(vec2(delta.x/chartEast,delta.y)+cutOrigin)+256.;
      if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
      float t=length(delta.xy)*(mix(.000115,.000067,smoothstep(120.,1650.,camera.z))+.00058*wet);
-     float fog=1.-(1.-smoothstep(5500.,9000.,length(delta.xy)))/(1.+t+t*t);
+     float fog=1.-(1.-smoothstep(7000.,14400.,length(delta.xy)))/(1.+t+t*t);
      float veil=airLayer*.000041*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
-     fog=1.-(1.-fog)/(1.+veil);
+     fog=airLayer<0.?0.:1.-(1.-fog)/(1.+veil);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
@@ -613,7 +615,8 @@ const alpine=(()=>{
       vec3 key=normalize(vec3(sunSlope,1.));
       float slopes=terrainLight(world.xy,width,dist,key,.38+.36*zoneMix);
       if(climate>0.){
-       float lod=log2(max(1.,width/16.));
+       // A small mip bias preserves distant relief at grazing angles.
+       float lod=log2(max(1.,width/(16.+7.*smoothstep(800.,3000.,dist))));
        vec4 shape=vec4(0.);
        if(sw.w>0.)shape+=sw.w*textureLod(forms,(world.xy+2.)/8192.,lod);
        if(sw.w<1.)shape+=sw.x*groundSlope(textureLod(forms,(sites.a.xy+2.)/8192.,lod),sites.a.z)
@@ -621,7 +624,11 @@ const alpine=(()=>{
           +sw.z*groundSlope(textureLod(forms,(sites.c.xy+2.)/8192.,lod),sites.c.z);
        slopes*=1.+formLight(shape,key,width)*climate*smoothstep(110.,660.,dist);
       }
-      col*=mix(1.,slopes,(1.-fog)*smoothstep(50.,460.,dist));
+      // Keep the terrain's own ridges and parallax. Recover contrast lost
+      // in interpolated lighting while letting haze separate successive ranges.
+      float ridge=smoothstep(800.,2800.,dist)*(1.-smoothstep(8000.,14000.,dist));
+      float relief=mix(1.-fog,sqrt(max(0.,1.-fog)),ridge);
+      col*=mix(1.,clamp(slopes,.48,1.52),relief*smoothstep(50.,460.,dist));
      }
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
@@ -753,6 +760,14 @@ const alpine=(()=>{
       float slope=dot(n,vec3(sunSlope,1.));
       if(abs(slope)>1.e-12)bias=-n.xy/(6.*slope);
      }
+     // Contact shade follows the suspension plane and fades on jumps.
+     if(truckOffset.z<99.&&dist<28.){
+      vec3 v=delta+truckOffset;
+      vec2 lr=vec2(dot(v.xy,truckFrame.xy),dot(v.xy,vec2(truckFrame.y,-truckFrame.x)));
+      float gap=dot(lr,truckFrame.zw)-v.z;
+      float shade=(1.-smoothstep(1.98,3.2,abs(lr.x)))*(1.-smoothstep(.68,1.61,abs(lr.y)));
+      col*=1.-.47*shade*(1.-smoothstep(0.,2.2,gap))*smoothstep(-.8,-.12,gap);
+     }
      vec2 uv=(delta.xy-sunSlope*world.z)*6.+shadowOrigin-.5;
      float edge=max(abs(uv.x-256.),abs(uv.y-256.))/6.;
      if(edge<41.&&dist<64.&&receiveSun>.6){
@@ -872,13 +887,23 @@ const alpine=(()=>{
       // filtering attenuates distant facets instead of aliasing a sine lattice.
       vec2 capillary=texture(grass,mat2(.22,.13,-.13,.22)*uv+slope*.25+vec2(.083,-.047)*t).rg-.46;
       vec2 ripples=3.2*slope+fine*(3.9*capillary+vec2(.38,-.27)*sin(dot(uv,vec2(2.,3.))+2.9*t+drift.r*6.));
-      vec3 normal=normalize(vec3(ripples*(.053+.05*wet),1.));
+      // Give the exposed moving lip a real face normal. Blend only a
+      // little geometric slope into the top so triangles don't glitter.
+      vec3 facet=cross(dFdx(path),dFdy(path));
+      facet/=max(1e-9,length(facet));
+      if(facet.z<0.)facet=-facet;
+      float lip=1.-smoothstep(.21,.92,facet.z);
+      vec3 swell=mix(vec3(0.,0.,1.),facet,.26+.74*lip);
+      vec3 normal=normalize(swell+vec3(ripples*(.061+.04*wet),0.));
       vec3 r=reflect(ray,normal);
       float spec=pow(max(0.,dot(r,solarRay)),164.);
       float grazing=pow(1.-min(1.,abs(dot(normal,ray))),4.);
       float foam=smoothstep(.51,.94,paint.r);
       float froth=smoothstep(.19,.55,paint.r+.11*ripples.x+drift.g*.71)*(1.-smoothstep(9.,25.,d));
-      col=mix(col,ambient*vec3(.84,1.,.98),froth*.7);
+      float skyshine=smoothstep(.02,.58,r.z);
+      vec3 reflection=mix(vec3(.26,.55,.66),vec3(.67,.85,.93),skyshine);
+      col=mix(col,reflection*ambient,grazing*.37*(1.-lip)*(1.-foam));
+      col=mix(col,ambient*vec3(.84,1.,.98),froth*(.52+.25*foam));
       col+=ambient*(.026*ripples.y+.018*ripples.x+.061*grazing+foam*.063*ripples.x);
       col+=vec3(1.,.88,.7)*spec*1.25*smoothstep(.01,.24,solarRay.z)*(1.-wet);
       if(below>0.)col=mix(col,vec3(.6,.93,.96)*ambient,smoothstep(.40,.96,ray.z)*.83);
@@ -905,7 +930,7 @@ const alpine=(()=>{
      vec2 p=(axes*point).xy;
      vec2 chart=p/vec2(chartEast,1.);
      float r=max(dot(p,p)/81000000.,dot(chart,chart)*surfaceHorizon.w*surfaceHorizon.w);
-     veil=smoothstep(.12,1.,r);
+     veil=airLayer<0.?0.:smoothstep(.12,1.,r);
      col=mix(col,surfaceHorizon.rgb,veil);
     }
     // During the overlap, the close mesh takes over first beneath
@@ -929,6 +954,7 @@ const alpine=(()=>{
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
   const giantLoc=loc('titan[0]'),titan=new Float32Array(48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
+  const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
   const immediate=gl.createBuffer()
@@ -1176,7 +1202,9 @@ const alpine=(()=>{
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
    // At touchdown the dust mask still needs the CPU hull silhouette.
-   const air=!p.walk&&!p.body&&!p.tune&&!p.mirror&&config[22]>=39
+   // The terrain editor can retain the same world-space terrain and
+   // scenery buffers as free flight, even when hovering by the bank.
+   const air=p.godSurvey||(!p.walk&&!p.body&&!p.tune&&!p.mirror&&config[22]>=39)
    const ground=air||(p.walk&&p.h<210&&config[16]!==2)
    const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
@@ -1201,6 +1229,10 @@ const alpine=(()=>{
    gl.uniform2f(fieldPhase,x%1024,y%1024)
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
+   if(p.walk&&avatar[0]===2){
+    gl.uniform4f(truckFrame,Math.sin(avatar[5]),Math.cos(avatar[5]),avatar[6],avatar[7])
+    gl.uniform3f(truckOffset,avatar[1],avatar[2],avatar[3]+1.89)
+   }else gl.uniform3f(truckOffset,0,0,100)
    if(config[252]){
     for(let i=0;i<config[252];i++){
      const j=i*16,b=i*4
@@ -1222,7 +1254,7 @@ const alpine=(()=>{
    gl.uniform4fv(horizon,skyline)
    gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
    gl.uniform1f(chartScaleLoc,chartScale(p))
-   gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,+(p.aerial!==false))
+   gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey?-1:+(p.aerial!==false))
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
    gl.uniform2f(immersion,p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
    gl.uniform3f(solarRay,config[171],config[172],config[173])
@@ -1285,8 +1317,11 @@ const alpine=(()=>{
   if(typeof spawnLife!=='undefined')spawnLife.attach(m)
   if(typeof trail!=='undefined')trail.attach(m,config)
   if(typeof fieldcraft!=='undefined')fieldcraft.attach(m,config)
+  earthBoot.show(95,'Restoring your world','Terrain edits · Buildings · Water')
+  await earthBoot.delay()
   forge.attach(m)
   m.liveFlow?.(1)
+  m.paintedEggs?.(+!!globalThis.paintedEggs)
   if(typeof liveWorld!=='undefined')liveWorld.attach(m)
   if(typeof giants!=='undefined')giants.attach(m,config)
   if(typeof fortress!=='undefined')fortress.attach(m)
@@ -1338,9 +1373,9 @@ const alpine=(()=>{
  }
  // Render-only targets. Travel speed, collision response and aim are still
  // governed by the walk tick. Use the interpolated eye before the chase offset.
- function footwork(p,third,speed){
+ function footwork(p,third,speed,facing){
   const [x,y]=local(p),base=height(p),eye=base+p.h
-  const [rx,ry]=p.basis[0],fx=-ry,fy=rx
+  const [rx,ry]=facing==null?p.basis[0]:[Math.cos(facing),-Math.sin(facing)],fx=-ry,fy=rx
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
   const phase=s.stride||0,stride=smooth(.17,4,speed)
@@ -1387,7 +1422,7 @@ const alpine=(()=>{
   pose[3]=Math.min(.39,Math.max(0,support)*.72+Math.max(0,1.72-p.h)*.6)
   return pose
  }
- const poseSize=40
+ const poseSize=41
  // One camera and pose for both the Earth scene and the other worlds.
  function pilotPose(p){
   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
@@ -1399,9 +1434,28 @@ const alpine=(()=>{
   const third=(chase||blend>.01)&&!s.scoped
   const [r,u,f]=p.basis
   const speed=Math.hypot(s.east,s.north)
-  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,speed)*smooth(.45,3,s.jump):0
   const boom=chase?chaseDistance(s,true):3.75
+  if(s.skydive){
+   const d=s.skydive,k=smooth(0,1,d.inflation)
+   const [x,y]=local(p),[a,b]=local(d)
+   const load=d.load*(typeof motionFx!=='undefined'&&motionFx.steady?.12:1)
+   const air=smooth(0,.52,d.time)*(1-k)
+   const off=third?add(mul(f,-boom-1.15-5.6*k),u,-.37+1.74*k):null
+   return {off,speed,fly:0,drop:{k,load,air,bank:d.bank,dx:a-x,dy:b-y,z:d.floor}}
+  }
+  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,speed)*smooth(.45,3,s.jump):0
   let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
+  if(s.rover){
+   if(off)off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
+   else{
+    // Rotate the driver's eye with the sprung body. Keep the same
+    // chassis origin as the chase camera, even on a steep cross-slope.
+    const {heading,pitch,roll}=s.rover
+    const z=1.89/Math.hypot(pitch,roll,1),a=Math.sin(heading),b=Math.cos(heading)
+    off=[-z*(a*pitch+b*roll),-z*(b*pitch-a*roll),z-1.89]
+   }
+   return {off,rover:true}
+  }
   if(off&&s.riding){
    const pull=Math.max(boom,Math.min(8.6,3.9+s.riding.scale*1.16)+boom-3.75)
    off=add(add(mul(f,-pull),r,.59),u,.22)
@@ -1419,19 +1473,46 @@ const alpine=(()=>{
    if(!s.third)off=mul(off,k)
   }
   const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&!s.climb&&s.jump<=0&&!p.sitting&&!p.useReach
-  const boots=grounded?footwork(p,third,speed):null
-  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,boots}
+  const facing=grounded&&third&&s.walkOrbit?s.yaw-s.walkOrbit:null
+  const boots=grounded?footwork(p,third,speed,facing):null
+  const turn=facing==null?0:facing-p.yaw
+  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,boots,turn}
  }
- function suitPose({hop,fly,speed,sitting,useReach,boots},off){
+ function suitPose({hop,fly,speed,sitting,useReach,boots,turn,drop},off){
+  avatar[40]=globalThis.pilotStyle||0
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,+(s.jump>.12&&!hop),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
+  if(drop){
+   avatar[0]=3;avatar[6]=avatar[7]=0
+   avatar[10]=drop.air
+   avatar[12]=1.37*drop.air+drop.load*.035*Math.sin(22*s.time)
+   avatar.set([drop.k,drop.load,drop.bank,drop.dx,drop.dy,drop.z],24)
+   config[248]=config[180]=config[182]=0
+   return
+  }
+  if(s.rover){
+   avatar[4]=+!!s.third
+   buggy.pose(avatar,s)
+   config[248]=config[180]=config[182]=0
+   return
+  }
   if(sitting){
    avatar[5]=sitting.phase;avatar[6]=3.1*sitting.gait;avatar[7]=0
    avatar[11]=sitting.angle;avatar[12]=sitting.lean
    avatar[17]=sitting.fold;avatar[20]=sitting.drop;avatar[21]=sitting.glance
    config[248]=config[180]=config[182]=0
-  }else if(s.riding){
+  }else if(s.riding||s.rideExit){
+   const exit=s.rideExit,rig=s.riding||exit.rig
    avatar[6]=avatar[7]=0
-   avatar[19]=s.riding.width
+   avatar[11]=exit?exit.angle-s.yaw:s.third?-rig.orbit:0
+   avatar[19]=rig.width
+   // The footwork slots are free while seated. Supply unseated
+   // fraction and the difference between saddle and standing eye.
+   if(off){
+    avatar[27]=exit?smooth(0,.68,s.time-exit.start):smooth(.68,0,s.time-rig.start)
+    avatar[28]=(rig.eye-1.72)*(exit?1:0)
+    avatar[29]=rig.eye-1.72
+    avatar[30]=exit?1:0
+   }
    config[248]=config[180]=config[182]=0
   }else if(hop&&off){
    avatar[11]=hop.facing-s.yaw
@@ -1443,8 +1524,11 @@ const alpine=(()=>{
   }else if(off&&fly>0){
    const turn=speed>.1?Math.atan2(s.east,s.north)-s.yaw:0
    avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(speed,s.jv+speed*.23)],10)
-  }else if(boots)avatar.set(boots,23)
-  if(!hop&&!sitting&&!s.riding&&!useReach){
+  }else if(boots){
+   if(off&&turn)avatar[11]=turn
+   avatar.set(boots,23)
+  }
+  if(!hop&&!sitting&&!s.riding&&!s.rideExit&&!useReach){
    const age=s.time-(s.plantTime??-10),force=s.plantForce||0
    const load=boots&&age>=0?force*smooth(0,.115,age)*smooth(.32+.39*force,.13+.07*force,age):0
    const air=!s.swim&&!s.climb&&(s.jump>0||s.wings||s.falling)
@@ -1568,7 +1652,8 @@ const alpine=(()=>{
   m.renderRange?.(earthBoot.state.range||1)
   m.detailRange?.(earthBoot.state.detailRange||1)
   m.treeRange?.(earthBoot.state.treeRange||1)
-  m.distanceHaze?.(+(p.aerial!==false))
+  globalThis.garden?.draw(m,p,x,y)
+  m.distanceHaze?.(p.godSurvey?2:+(p.aerial!==false))
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]
   config[243]=+(config[241]!==Math.fround(dx)||config[242]!==Math.fround(dy))
@@ -1582,19 +1667,22 @@ const alpine=(()=>{
    config.set([...pose.center,...pose.body.flat()],100)
   }
   // Keep the original hull coordinates out of the view-space round trip.
+  if(config[16]===1)config[100]=p.ship?.altitude||0
   config[114]=+(!!origin&&!!config[16])
   if(config[114])config.set(origin,112)
   let count=0
+  p.crewTime=now
   const companionsNearby=[]
   if(joined)for(const peer of peers.values()){
    const {a,from,at}=peer
-   const t=from[0]===a[0]?sat((now-at)/300):1
+   const t=crewBlend(p,peer)
    if(a[0]!==0||a[11]>=0||count>=11)continue
-   const [e,n,d]=crewVector(p,peer)
+   const [e,n,d]=crewVector(p,peer,t)
    if(d>1600)continue
    if(typeof liveWorld!=='undefined')liveWorld.guest(peer,count)
    if(a[5]===2)companionsNearby.push([peer,count,t])
-   config.set([e,n,mix(from[3],a[3],t)+a[14],a[4],a[6],+(a[5]===2)],26+count++*6)
+   const yaw=from[4]+Math.atan2(Math.sin(a[4]-from[4]),Math.cos(a[4]-from[4]))*t
+   config.set([e,n,mix(from[3]+from[14],a[3]+a[14],t),yaw,a[6],+(a[5]===2)],26+count++*6)
   }
   indoors=!!m.covered(x,y,config[21]+p.h)
   // Record the origin and direction once. Turning or walking cannot drag
@@ -1606,20 +1694,23 @@ const alpine=(()=>{
   config[246]=Math.floor((wt+3.03)/flashPeriod(s))
   config[251]=sharedWeather?wt:0
   severe=climate===5||climate===6
-  if(!s.storm||s.storm.kind!==climate){
+  let cell=p.mapPose?{...s.storm}:s.storm
+  if(!cell||cell.kind!==climate){
    const dir=sharedWeather?.dir??p.yaw
-   s.storm={kind:climate,start:wt,dir,x:sharedWeather?.x??x,y:sharedWeather?.y??y,wall:174,last:wt}
+   cell={kind:climate,start:wt,dir,x:sharedWeather?.x??x,y:sharedWeather?.y??y,wall:174,last:wt}
   }
-  const cell=s.storm,age=sharedWeather?(s.climate?wt:Math.max(0,wt%440-(climate===6?322:160))):wt-cell.start
+  if(!p.mapPose)s.storm=cell
+  const age=sharedWeather?(s.climate?wt:Math.max(0,wt%440-(climate===6?322:160))):wt-cell.start
   const range=climate===6?97+26*Math.sin(age*.078):0
   const shiftSide=climate===6?36*Math.sin(age*.14):0
   cell.wall-=(wt-cell.last)*(4+7*force);cell.last=wt
   if(cell.wall< -310)cell.wall=295
   const wall=sharedWeather?174-((age*(4+7*force))%484):cell.wall
   config.set([p.noClouds?0:climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
+  if(s.eventStorm&&!p.noClouds){config[136]=s.eventStorm.u;config[137]=s.eventStorm.v}
   if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
-  config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=forge.fragments(p)
+  config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0
   // Keep the shadow projection finite through sunset without reversing it.
   const sun=p.sun,sign=1
@@ -1634,7 +1725,9 @@ const alpine=(()=>{
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   if(typeof park!=='undefined')park.lights(x,y,config)
+  globalThis.fieldStation?.light?.(config)
   companions.prepare(p,config,companionsNearby)
+  if(typeof buggy!=='undefined')buggy.displayFleet?.(m,x,y)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
   if(p.walk&&!p.swim&&p.body===0&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
@@ -1653,10 +1746,10 @@ const alpine=(()=>{
   if(m.playerPose){
    const pose=pilotPose(p)
    if(pose){
-    const {off}=pose
+    const off=p.workLean||pose.off
     let t=0
     if(off){
-     const samples=Math.max(24,Math.ceil(Math.hypot(...off)*5))
+     const samples=pose.rover&&!s.third?1:Math.max(24,Math.ceil(Math.hypot(...off)*5))
      for(let j=1;j<=samples;j++){
       const k=j/samples,a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+k*off[2]
       // The outdoor water mesh uses the waterline as terrain height.
@@ -1675,8 +1768,16 @@ const alpine=(()=>{
       config[17]-=dx;config[18]-=dy
      }
     }
-    suitPose(pose,p.shoulder)
+    if(p.workLean&&p.shoulder)globalThis.fieldItems?.lean?.(p.shoulder)
+    suitPose(pose,p.workLean?null:p.shoulder)
    }
+  }
+  // Peer coordinates originate at the player. The renderer adds the
+  // final camera origin, including chase distance and collision shortening.
+  // Heights are relative to the peer's own terrain, so only correct XY.
+  for(let i=0;i<count;i++){
+   config[26+6*i]+=x-config[0]
+   config[27+6*i]+=y-config[1]
   }
   let bits
   sceneLights(p)
@@ -1760,6 +1861,7 @@ const alpine=(()=>{
    for(let i=0;waterDebt>0&&i<4;i++){
     const step=Math.min(.25,waterDebt)
     result=m.flowStep(step);waterDebt-=step
+    globalThis.fieldStation?.tick?.(step)
     if(waterDebt>0&&m.waterWork&&!(m.waterWork()&15)){waterDebt=0;break}
    }
    hydraulicCPU+=performance.now()-mark

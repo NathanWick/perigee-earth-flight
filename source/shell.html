@@ -7,18 +7,19 @@
 <title>No Man’s Craft</title>
 <link rel="icon" href="./favicon.svg?v=100">
 <link rel="preload" as="image" href="./no-mans-craft.webp">
-<link rel="stylesheet" href="./app.css?v=110">
-<link rel="stylesheet" href="./camp.css?v=119">
-<link rel="stylesheet" href="./catalog.css?v=127">
+<link rel="stylesheet" href="./app.css?v=142">
+<link rel="stylesheet" href="./camp.css?v=152">
+<link rel="stylesheet" href="./catalog.css?v=150">
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=130">
-<link rel="stylesheet" href="./sandbox.css?v=130">
-<link rel="stylesheet" href="./play.css?v=122">
+<link rel="stylesheet" href="./sandbox.css?v=142">
+<link rel="stylesheet" href="./play.css?v=152">
 <link rel="stylesheet" href="./sanctuary.css?v=104">
-<link rel="stylesheet" href="./gallery.css?v=120"><link rel="stylesheet" href="./navigation.css?v=117"><link rel="stylesheet" href="./workbench.css?v=129">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=130">
+<link rel="stylesheet" href="./gallery.css?v=120"><link rel="stylesheet" href="./navigation.css?v=142"><link rel="stylesheet" href="./workbench.css?v=152">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=152">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
-<link rel="stylesheet" href="./worlds.css?v=74">
+<link rel="stylesheet" href="./worlds.css?v=152">
+<link rel="stylesheet" href="./god.css?v=152">
 </head>
 <body class="parked walking">
 <div id="geoFilm" hidden role="dialog" aria-modal="true" aria-label="Earth fast travel">
@@ -30,6 +31,9 @@
 <canvas id="space" aria-label="Explore Earth. Click to look around, or drag to steer."></canvas>
 <div id="shade"></div>
 <div id="hud">
+ <section id="seedKit" aria-label="Plant seeds" hidden>
+  <div class="farmRow"><b>Seeds</b><span id="seedGuide"></span><button id="seedDone">Done</button></div>
+ </section>
 <header><nav>
 <button id="atlasButton" aria-label="Open travel" title="Travel · Planets (N)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-35 12 12)"/><circle cx="12" cy="12" r="7.2"/><path d="M19 1v5m-2.5-2.5h5"/></svg><span>Travel</span></button>
 <button id="crewButton" aria-label="Online co-op" title="Co-op (O)"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.4"/><path d="M2 20v-2a6.8 6.8 0 0 1 14 0v2M16 4q6 3 0 6m2 3q4 1 4 7"/></svg><span id="crewCount">Co-op</span></button><button hidden id="jumpTo" title="Quick travel to crew (J)" aria-label="Quick travel to crew"><svg viewBox="0 0 24 24"><path d="m3 12 18-9-9 18-2-7Z"/></svg><kbd>J</kbd></button><button id="weather" title="Weather · Dynamic (B)" aria-label="Change weather"><svg viewBox="0 0 24 24"><path d="M5.5 19a4.5 4.5 0 0 1-.2-9 6 6 0 0 1 11.6 1.1A4 4 0 1 1 18 19Z"/><path d="M14 6a3.7 3.7 0 0 1 6 4M17.5 2v1M22 4l-.7.8"/></svg></button><button id="guide" title="Flight controls (C)" aria-label="Flight controls"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.25M10 9h.25M14 9h.25M18 9h.25M6 12h.25M10 12h.25M14 12h.25M18 12h.25M8.5 15h7"/></svg></button>
@@ -66,13 +70,13 @@
 <div class="reading"><span id="speed">0</span><span id="speedUnit">m/s</span></div><div class="scale" id="ss"></div></div>
 <div id="pilot"><div id="contextAction" role="group" aria-label="Nearby actions" hidden></div><div id="landingActions"><button hidden id="exit">Board ship <kbd>E</kbd></button><button id="auto"><svg viewBox="0 0 24 24"><path d="m4 7 8 5 8-5M4 13l8 5 8-5"/></svg><span id="autoText">Land on Earth</span><kbd>L</kbd></button>
 <button id="goHome" hidden title="Auto-land at Pinecrest (Y)"><svg viewBox="0 0 24 24"><path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/></svg>Home <kbd>Y</kbd></button>
-<button hidden id="climb">To orbit <kbd>R</kbd></button><button id="fast" hidden><span id="fastText">Fast-forward</span><kbd>T</kbd></button></div><div id="route"></div><div id="shovelSize" role="group" aria-label="Flying shovel radius" hidden>
- <button id="shovelLess" aria-label="Smaller shovel radius" aria-keyshortcuts="["><kbd id="shovelDown">[</kbd>−</button>
+<button hidden id="climb">To orbit <kbd>R</kbd></button><button id="fast" hidden><span id="fastText">Fast-forward</span><kbd>T</kbd></button></div><div id="route"></div><div id="shovelSize" role="group" aria-label="Terrain brush width" hidden>
+ <button id="shovelLess" aria-label="Narrower brush" aria-keyshortcuts="["><kbd id="shovelDown">[</kbd>−</button>
  <span><span id="radiusKey">Radius</span> <b id="shovelRadius" aria-live="polite">10 m</b></span>
- <button id="shovelMore" aria-label="Larger shovel radius" aria-keyshortcuts="]">+<kbd id="shovelUp">]</kbd></button>
+ <button id="shovelMore" aria-label="Wider brush" aria-keyshortcuts="]">+<kbd id="shovelUp">]</kbd></button>
 </div><div id="toolHint"></div></div>
 <button id="bondButton" hidden aria-label="Companions and egg collection"><svg viewBox="0 0 24 24"><ellipse cx="5" cy="10" rx="2" ry="2.6"/><ellipse cx="19" cy="10" rx="2" ry="2.6"/><ellipse cx="9.2" cy="5.2" rx="2" ry="2.8"/><ellipse cx="14.8" cy="5.2" rx="2" ry="2.8"/><path d="M4.8 18c0-2.6 4.6-7.1 7.2-7.1s7.2 4.5 7.2 7.1c0 4-4.1 2.2-7.2 2.2S4.8 22 4.8 18Z"/></svg><span id="petCount">Adopt</span><kbd>K</kbd></button>
-<div id="leashPrompt" hidden><span class="keyOnly">Click an animal to adopt it or an egg to collect it</span><span class="padOnly">Aim at an animal or egg and press the bottom face button</span></div>
+<div id="leashPrompt" hidden><span class="keyOnly">Click an animal to adopt it or an egg to collect it</span><span class="padOnly">Aim at an animal and press the bottom face button</span></div>
 <button id="travelButton" title="Earth fast travel (U)"><svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2ZM8 3v15m8-12v15"/></svg>Fast travel <kbd>U</kbd></button>
 <div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="wingDown" hidden>Down</button><button id="jump">Jump</button></div>
 <div class="hints" id="flightHints"><div><kbd>WASD</kbd>Fly</div><div>Right-drag to steer</div><div>Left-drag to look</div><div><kbd>Q</kbd>Course</div><div><kbd>Space</kbd>Up</div><div><kbd>X</kbd>Down</div><div><kbd>Shift</kbd>Boost</div><div><kbd>V</kbd>View</div></div>
@@ -92,9 +96,11 @@
  <button id="rainExit">Exit mode <kbd id="rainExitKey">Shift + .</kbd></button>
 </aside>
 <aside id="controlCard" aria-label="Current controls" hidden></aside>
+<aside id="lapHud" aria-label="Redtail race" hidden><strong id="lapTime"></strong><output id="lapScore"></output></aside>
 <aside id="station" hidden aria-label="Sandbox controls">
  <div><button id="stationChoose" aria-label="Choose an experiment">Sandbox</button><strong id="stationTitle"></strong><button id="stationClose" aria-label="Leave sandbox">Exit</button></div>
  <output id="stationMeter"></output>
+ <button id="stationTool" hidden></button>
  <div><button id="stationRun"></button><button id="stationReset">Reset</button></div>
 </aside>
 <div id="padHints" hidden></div>
@@ -111,14 +117,19 @@
  <div data-action="cave" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#8197b5" d="M1 41 10 17 22 9 36 15 47 41Z"/><path fill="#142e43" d="M13 41 18 26 26 23 34 41Z"/></g></svg><span>Cave</span></div>
  <div data-action="cavern" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#8197b5" d="M1 41 10 17 22 9 36 15 47 41Z"/><path fill="#142e43" d="M7 41 14 20 24 17 34 22 42 41Z"/><path fill="#8edcff" d="M16 40 14 26 21 34 26 21 29 33 35 30 31 40Z"/></g></svg><span>Great cave</span></div>
  <div data-action="lava" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#8197b5" d="M1 41 10 17 22 9 36 15 47 41Z"/><path fill="#ff7046" d="M10 17 22 9 36 15 31 22 26 17 29 29 22 35 35 42 17 42 12 34 20 27 17 20 13 25Z"/></g></svg><span>Lava tube</span></div>
- <div data-action="animals" data-kind="crew"><svg viewBox="0 0 24 24"><path d="M4 14C4 9 8 2 12 2s8 7 8 12a8 8 0 1 1-16 0ZM4 13l4-3 4 4 4-4 4 3"/></svg><span>Animals</span></div>
- <div data-walk data-action="ride" data-kind="crew"><svg viewBox="0 0 24 24"><path d="M5 21l2-7 5-5-4 1-3 3-3-3 5-6 4-1 3-2v4q8 4 6 16H5Z"/><circle cx="8" cy="7" r="1"/><path d="M15 9q4 4 2 9M4 11l2-3"/></svg><span id="wheelRide">Ride animal</span></div>
- <div data-action="left" data-kind="crew"><svg viewBox="0 0 24 24"><path d="M5 18q7-15 14 0 0 4-7 2-7 2-7-2ZM3 8v3m5-8v3m8-3v3m5 2v3"/></svg><span>Pets</span></div>
+ <div data-action="animals" data-kind="crew"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-336" y="-48"/></svg><span>Animals</span></div>
+ <div data-walk data-action="ride" data-kind="crew"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="0" y="0"/></svg><span id="wheelRide">Ride animal</span></div>
+ <div data-action="left" data-kind="crew"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-96" y="0"/></svg><span>Pets</span></div>
  <div data-action="guide" data-kind="crew"><svg viewBox="0 0 24 24"><path d="M2 4q6-2 10 1 4-3 10-1v15q-6-2-10 1-4-3-10-1ZM12 5v15"/></svg><span>Field guide</span></div>
  <div data-action="right" data-kind="crew"><svg viewBox="0 0 24 24"><path d="M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M1 21v-2a7 6 0 0 1 14 0v2m1-18a4 4 0 0 1 0 8m1 3q6 0 6 7"/></svg><span>Co-op</span></div>
+ <div data-walk data-action="buggy" data-kind="vehicles"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-144" y="0"/></svg><span id="buggyLabel">Cybertruck</span></div>
+ <div data-walk data-action="roadster" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48" aria-hidden="true"><path fill="#62f4ff" d="M12 29 0 24l6 6-6 5 14-2z"/><path fill="#ff474a" d="M6 20h9l9-7h9l8 10 6 3v7H6z"/><path fill="#70ddf4" d="m19 21 7-6h6l6 7z"/><path fill="#ffc054" d="M6 24h10L6 27zm34 1 7 2-6 2z"/><g fill="#173046" stroke="#c5e5f0" stroke-width="3"><circle cx="15" cy="33" r="5"/><circle cx="37" cy="33" r="5"/></g></svg><span id="roadsterLabel">Roadster</span></div>
+ <div data-action="experiments" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-240" y="0"/></svg><span>Sandbox</span></div>
  <div data-action="weather" data-kind="world"><svg viewBox="0 0 24 24"><path d="M6 15a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1 0 8ZM7 18l-1 3m6-3-1 3m6-3-1 3"/></svg><span>Weather</span></div>
- <div data-action="water" data-kind="world"><svg viewBox="0 0 24 24"><path d="M12 2Q-4 22 12 22T12 2ZM9 15q0 3 3 3"/></svg><span>Earthworks</span></div>
- <div data-action="lab" data-kind="world"><svg viewBox="0 0 24 24"><path d="M8 2h8m-6 0v7L3 21h18L14 9V2M7 15h10"/></svg><span>Dev lab</span></div>
+ <div data-walk data-action="garden" data-kind="world"><svg viewBox="0 0 24 24"><path d="M12 21v-7C6 14 3 11 3 6c6 0 9 3 9 8Zm0-3c0-6 3-9 9-9 0 6-3 9-9 9ZM4 21h16"/></svg><span>Garden</span></div>
+ <div data-action="water" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-48" y="-48"/></svg><span>Earthworks</span></div>
+ <div data-action="census" data-kind="world"><svg viewBox="0 0 24 24"><path d="M4 20v-7h4v7zm6 0V4h4v16zm6 0V9h4v11z"/></svg><span>Wildlife log</span></div>
+ <div data-action="hour" data-kind="world"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l5 2M2 4h6m-3-3v6"/></svg><span>Skip 1 h</span></div>
  <div data-flight data-action="orbit" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M5 16Q6 4 21 3q-1 15-13 16ZM3 21l2-2M13 9l2 2"/></svg><span>Launch</span></div>
  <div data-flight data-action="orbitHold" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM5 10C-9 23 23 12 22 7q0-2-4-1"/></svg><span>Orbit</span></div>
  <div data-flight data-action="course" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M12 2l9 19-9-5-9 5ZM12 2v13"/></svg><span>Course</span></div>
@@ -130,10 +141,11 @@
  <div data-flight data-action="levelFly" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M2 12h7l3 3 3-3h7M5 6h14M7 20h10"/></svg><span>Level flight</span></div>
  <div data-flight data-action="hangar" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M14 3a6 6 0 0 0-7 8L2 17l5 5 6-6a6 6 0 0 0 8-7l-5 3-4-4Z"/></svg><span>Ship setup</span></div>
  <div data-flight data-action="repair" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></svg><span>Repair</span></div>
- <div data-walk data-action="sprint" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#ff965a" d="M10 21 17 10 27 20 33 26 42 29Q46 31 44 37L31 38 6 26Z"/><path fill="#f5fbff" d="M5 25 30 35 44 34 44 39 29 40 3 29Z"/><path fill="#ffd572" d="M14 4 25 3 20 10 27 9 13 24 16 14 9 15Z"/><path d="M2 18H9M3 35H12M27 24L30 21M31 27L34 24" stroke="#fff5c4" stroke-width="2.5"/></g></svg><span id="wheelPace">Super sprint</span></div>
  <div data-action="fps" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#6296b2" d="M3 7H45V36H3ZM21 36H27V41H36V44H12V41H21Z"/><path fill="#142e43" d="M7 11H41V32H7Z"/><path d="M10 24H15L19 15 25 29 31 20H38" stroke="#89ffd2" stroke-width="3"/></g></svg><span>Inspect</span></div>
+ <div data-action="character" data-kind="view"><i id="wheelPilot" class="pilotPortrait" aria-hidden="true"></i><span>Character</span></div>
  <div data-action="options" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#bad8ea" d="M6 10H42V14H6Z"/><circle cx="16" cy="12" r="5" fill="#ffd572"/><path fill="#bad8ea" d="M6 22H42V26H6Z"/><circle cx="32" cy="24" r="5" fill="#7af2b9"/><path fill="#bad8ea" d="M6 34H42V38H6Z"/><circle cx="21" cy="36" r="5" fill="#ff9b79"/></g></svg><span>All settings</span></div>
  <div data-flight data-action="center" data-kind="view"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v6m0 10v6M1 12h6m10 0h6"/></svg><span>Recenter</span></div>
+ <div data-action="lab" data-kind="view"><svg viewBox="0 0 24 24"><path d="M8 2h8m-6 0v7L3 21h18L14 9V2M7 15h10"/></svg><span>Dev lab</span></div>
  <div data-flight data-action="base" data-kind="nav"><svg viewBox="0 0 24 24"><path d="M2 11 12 2l10 9M5 9v12h14V9m-9 12v-7h4v7"/></svg><span>Go home</span></div>
  <div data-action="zoo" data-kind="nav"><svg viewBox="0 0 24 24"><path d="M2 19 7 4l5 4 5-4 5 15ZM10 13h.2m4 0h.2M11 16h2"/></svg><span>Zoo map</span></div>
  <div data-action="atlas" data-kind="nav"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM5 10C-9 23 23 12 22 7q0-2-4-1"/></svg><span>Planets</span></div>
@@ -142,8 +154,14 @@
  <div data-action="groupWarp" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="24" cy="24" r="17" fill="#3c95ce"/><path fill="#86efbc" d="M9 17 17 16 21 19 19 23 25 27 19 36 16 29 9 26ZM23 8 34 11 39 17 32 17 28 24 23 20 26 15Z"/><path d="M9 23Q-6 40 18 33T43 14" stroke="#ffedb3" stroke-width="3.2"/><path fill="#ffd572" d="M36 4 39 10 46 12 39 15 36 21 33 15 27 12 33 10Z"/></g></svg><span>Teleport</span></div>
  <div data-action="groupCrew" data-kind="crew"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#e9783b" d="M8 20 6 4 20 13H28L42 4 40 20 46 29 34 34 24 43 14 34 2 29Z"/><path fill="#7e3941" d="M11 11 16 15 12 18ZM37 11 32 15 36 18Z"/><path fill="#fff1d2" d="M4 28Q13 21 24 33 35 21 44 28L24 43Z"/><circle cx="16" cy="23" r="2" fill="#142e43"/><circle cx="32" cy="23" r="2" fill="#142e43"/><path fill="#142e43" d="M20 33H28L24 37Z"/></g></svg><span>Crew &amp; wildlife</span></div>
  <div data-action="view" data-kind="viewKey"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g id="quickCamera" stroke="#10293d" stroke-width="1.45"><path fill="#73b3c9" d="M4 13H14L17 8H31L34 13H44V39H4Z"/><circle cx="24" cy="25" r="11" fill="#142e43"/><circle cx="24" cy="25" r="8" fill="#49c6cf"/><circle cx="21" cy="22" r="3" fill="#f5fbff"/><circle cx="39" cy="18" r="2" fill="#ffd572"/></g></svg><span id="wheelView">Third person</span></div>
- <div data-action="groupWorld" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="31" cy="14" r="10" fill="#ffd572"/><path fill="#7498b1" d="M2 39 20 8 32 26 37 20 47 39Z"/><path fill="#f5fbff" d="M11 23 20 8 29 22 22 20 19 24 16 20Z"/><path fill="#68cb90" d="M4 39 19 33 36 35 44 41 7 43Z"/><path fill="#319973" d="M31 38 35 31 32 31 38 21 44 31 41 31 46 38Z"/></g></svg><span>World</span></div>
+ <div data-action="god" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-192" y="0"/></svg><span>God mode</span></div>
+ <div data-walk data-action="tractor" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48" aria-hidden="true"><path fill="#9ddd5e" d="M6 27V9h19l3 11h13l3 11H7z"/><path fill="#235474" d="M10 12h12l2 8H10z"/><path stroke="#ffca58" stroke-width="3" d="M4 8h23m10 12v-8"/><g fill="#172539" stroke="#bad5c4" stroke-width="2"><circle cx="13" cy="31" r="11"/><circle cx="37" cy="34" r="8"/></g><g fill="#ffc741"><circle cx="13" cy="31" r="5"/><circle cx="37" cy="34" r="3"/></g></svg><span id="tractorLabel">Tractor</span></div>
+ <div data-walk data-action="front" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.5"><path fill="#ef9229" d="M4 34V11h18l2 10h10v13z"/><path fill="#88d3ec" d="M8 14h11l2 8H8z"/><path fill="#ffbe46" d="m25 26 17-7 2 19-9-1 4-11-14 4Z"/><circle cx="13" cy="33" r="10" fill="#354559"/><circle cx="13" cy="33" r="5" fill="#ffab43"/><circle cx="30" cy="35" r="6" fill="#354559"/></g></svg><span id="frontLabel">Front tiller</span></div>
+ <div data-walk data-action="ski" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.5"><path fill="#efae3a" d="M8 19h15l4-6 6 3-3 10H8z"/><path fill="#23c9cd" d="m2 22 28-1 15-6-9 15-26 4z"/><path fill="#bbf6fd" d="m5 26 36-5-3 4-30 5Z"/></g><path fill="none" stroke="#79dcff" stroke-width="3" d="M3 36q5-4 10 0t10 0 10 0 11 0"/></svg><span id="skiLabel">Jet ski</span></div>
+ <div data-walk data-action="groupVehicles" data-kind="vehicles"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><path fill="#ffa546" d="M3 25l7-4 8-10h15l8 11 5 2v10H3z"/><path fill="#316884" d="M15 21l5-7h10l5 7z"/><g fill="#183449" stroke="#a7f6ff" stroke-width="3"><circle cx="12" cy="34" r="6"/><circle cx="37" cy="34" r="6"/></g></svg><span>Vehicles</span></div>
+ <div data-action="groupWorld" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="31" cy="14" r="10" fill="#ffd572"/><path fill="#7498b1" d="M2 39 20 8 32 26 37 20 47 39Z"/><path fill="#f5fbff" d="M11 23 20 8 29 22 22 20 19 24 16 20Z"/><path fill="#68cb90" d="M4 39 19 33 36 35 44 41 7 43Z"/><path fill="#319973" d="M31 38 35 31 32 31 38 21 44 31 41 31 46 38Z"/></g></svg><span>Nature</span></div>
  <div data-walk data-action="craft" data-kind="craft"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#b87549" d="M5 32 14 25 33 30 35 43 26 45 26 38 13 35 13 40 5 39Z"/><path fill="#f1b26c" d="M2 23 17 17 46 24 31 32 2 27Z"/><path fill="#a85833" d="M31 32 46 24 46 30 31 37Z"/><path fill="#ffda84" d="M15 29 24 11 29 14 20 31Z"/><path fill="#c4e7f9" d="M17 5 32 9 40 20 33 17 28 18 21 13 16 14 12 11Z"/></g></svg><span>Crafting</span></div>
+ <div data-walk data-action="sprint" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#ff965a" d="M10 21 17 10 27 20 33 26 42 29Q46 31 44 37L31 38 6 26Z"/><path fill="#f5fbff" d="M5 25 30 35 44 34 44 39 29 40 3 29Z"/><path fill="#ffd572" d="M14 4 25 3 20 10 27 9 13 24 16 14 9 15Z"/><path d="M2 18H9M3 35H12M27 24L30 21M31 27L34 24" stroke="#fff5c4" stroke-width="2.5"/></g></svg><span id="wheelPace">Super sprint</span></div>
  <div data-action="groupPilot" data-kind="pilot"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#fbaf55" d="M13 33 17 45 20 33ZM28 33 31 45 35 33Z"/><path fill="#d0e4ef" d="M2 36 4 28 17 18 24 3 31 18 44 28 46 36 33 31 24 36 15 31Z"/><path fill="#ff8247" d="M4 28 17 18 15 24 3 32ZM44 28 31 18 33 24 45 32Z"/><path fill="#458cbb" d="M20 19 24 9 28 19 27 23H21Z"/><path fill="#52758d" d="M13 33V26H20V33ZM28 33V26H35V33Z"/></g></svg><span>Ship</span></div>
  <div data-action="groupView" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#bddfea" d="M20 3H28L29 9 33 11 38 8 44 14 40 19 42 23 46 24 45 31 39 32 36 36 37 41 30 44 27 40H21L18 44 11 41 12 36 9 32 3 31 2 24 7 22 9 18 5 14 10 8 15 11 19 9Z"/><circle cx="24" cy="25" r="12" fill="#3b6982"/><circle cx="24" cy="25" r="8" fill="#ffd572"/><path fill="#fff2a9" d="M19 24L22 20H26L22 24Z"/></g></svg><span>Settings</span></div>
  <div data-action="sound" data-kind="soundKey"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g id="quickSpeaker" stroke="#10293d" stroke-width="1.45"><path fill="#ffd572" d="M4 17H12L25 6V42L12 31H4Z"/><path d="M31 17Q37 24 31 31M37 10Q49 24 37 38" stroke="#75ffe2" stroke-width="4"/></g></svg><span id="wheelSound">Sound</span></div>
@@ -171,7 +189,7 @@
    <g class="soundKey" transform="translate(20 2) scale(1.16)"><use href="#quickSpeaker"/></g>
    <g class="nav"><path d="m11 51 7-29 19-6 19 7 20-7 8 29-24 8-23-7Z" fill="#51477e"/><path d="M36 46V26m24 26-1-18"/><path d="M49 39Q27 18 42 8q7-5 14 0 14 10-7 31Z" fill="#c9afff"/><circle cx="49" cy="17" r="4" stroke="#2e214a" fill="#2e214a"/></g>
    </svg>
-  <small id="wheelType"></small><strong id="wheelHelp" aria-live="polite"></strong><span id="wheelTip"></span>
+  <div id="wheelArt" hidden></div><small id="wheelType"></small><strong id="wheelHelp" aria-live="polite"></strong><span id="wheelTip"></span>
   <small id="wheelStep"></small><small id="wheelSprint" hidden></small><small id="wheelCancel"></small>
  </div>
 </div>
@@ -186,6 +204,31 @@
  <button data-route="atlas" data-icon="orbit">Planets</button>
 </div>
 <div id="bonds" hidden>
+ <form id="petEdit" hidden>
+  <div id="petCard">
+   <i id="petPicture" class="portrait" aria-hidden="true"></i>
+   <div><strong id="petTitle"></strong><span id="petKind"></span></div>
+   <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 8Q21 21 41 8v11Q26 32 7 19Z" fill="var(--band)"/><circle cx="24" cy="29" r="10" fill="#ffd784"/><path d="m24 22 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z" fill="#875324"/></svg>
+  </div>
+  <div id="bands" role="group" aria-label="Choose a collar"></div>
+  <div class="petPair"><button id="ridePet" type="button">Ride</button><button id="petSnack" type="button"></button>
+  <button id="watchPet" type="button" hidden>Watch</button>
+  <button id="bringPet" type="button" hidden>Bring with me</button></div>
+  <div id="namePanel" hidden>
+   <label for="petName">Name <span id="padNames">· Left / right to suggest</span></label>
+   <input id="petName" maxlength="24" autocomplete="off" placeholder="Pick a name">
+   <button id="housePet" type="button">Move to zoo</button>
+   <button id="petRelease" type="button">Release to the wild</button>
+  </div>
+  <button id="petSave" type="submit">Done</button>
+ </form>
+ <div id="petList"></div>
+ <div id="petActions" class="petPair"><button id="callPets">Call all</button><button id="findPets">New friend</button></div>
+ <button id="petMore" aria-controls="namePanel petExtras" aria-expanded="false">More options</button>
+ <section id="petExtras" hidden>
+  <button id="petZoo">Zoo directory</button>
+  <label>Offer a snack</label>
+  <div id="petTreats"></div>
 <p class="padOnly">Aim at an animal or egg and press <span id="padPick">X</span>. Press the right stick to call everyone.</p>
 <p class="keyOnly">Hold <kbd>L</kbd> and click an animal. Pets roam nearby. Press R to call them back.</p>
 <div id="zooTransfer">
@@ -209,24 +252,9 @@
  <small id="herdHelp"></small>
  <label id="nudgeLabel"><input type="checkbox" id="petNudge"> Nudge pets on contact</label>
 </section>
-<div id="petActions"><button id="callPets">Call all pets</button><button id="findPets">Adopt from guide</button></div>
-<button id="petZoo">Zoo directory</button>
-<div id="petList"></div>
-<form id="petEdit" hidden>
- <div id="petKind"></div>
- <label for="petName">NAME <span id="padNames">· Left / right to suggest</span></label>
- <input id="petName" maxlength="24" autocomplete="off" placeholder="Give your companion a name">
- <label>COLLAR COLOR</label>
- <div id="bands" role="group" aria-label="Collar color"></div>
- <button id="petSave" type="submit">Save &amp; roam</button>
- <button id="ridePet" type="button">Ride</button>
- <button id="watchPet" type="button" hidden>Watch the walk home</button>
- <button id="housePet" type="button">Move to zoo</button>
- <button id="bringPet" type="button" hidden>Bring with me</button>
- <button id="petRelease" type="button">Release to the wild</button>
-</form>
 <button id="pickPet">Select an animal or egg</button>
 <div id="eggHunt"><i></i><div>Painted eggs<em class="keyOnly">Hold L and click to collect</em></div><strong id="eggCount">0</strong></div>
+ </section>
 </div>
 <div id="hangar" hidden>
  <small>DIFFICULTY</small>
@@ -240,14 +268,14 @@
  <p>Press Z to undo the last impact. At zero hull, rescue brings your ship home.</p>
 </div>
 <div id="chartPanel" hidden>
-<div id="geoPosition"><canvas id="geoInset" width="240" height="144" aria-hidden="true"></canvas><div><strong id="geoYou"></strong><span id="geoRange"></span></div></div>
-<div id="geoTools"><button id="geoZoomOut" aria-label="Zoom map out">−</button><button id="geoWorld">World</button><button id="geoHome">Gilbert</button><button id="geoWater" aria-pressed="true">Water ✓</button><button id="geoHere">Locate me</button><button id="geoZoomIn" aria-label="Zoom map in">+</button></div>
-<div id="geoPlane"><canvas width="800" height="632" id="cityMap" aria-label="Earth river map, drag to explore"></canvas><i id="mapCursor"></i></div>
+<div id="geoPosition"><div><strong id="geoYou"></strong><span id="geoRange"></span></div></div>
+<div id="geoTools"><button id="geoZoomOut" aria-label="Zoom map out">−</button><button id="geoWorld">World</button><button id="geoHome">Gilbert</button><button id="geoWater" aria-pressed="false">Rivers</button><button id="geoHere">Locate me</button><button id="geoZoomIn" aria-label="Zoom map in">+</button></div>
+<div id="geoPlane"><canvas width="800" height="632" id="cityMap" aria-label="Earth from above, drag to explore"></canvas><i id="mapCursor"></i></div>
 <div id="padAtlasHint"></div>
 <div id="pinActions"><div id="geoLoc"></div>
 <button id="geoGo" data-icon="pin" hidden>Visit selected point</button></div>
-<h3 class="namedStops">Named destinations</h3><div id="geoStops"></div>
-<details><summary>Scale &amp; sources</summary><p>Approximate relief and waterways. Natural Earth 1:10m river network, Census TIGER/Line 2024 Maricopa river and selected road centerlines, Mapzen Terrain Tiles via AWS. Roads use estimated widths. Light blue lines show waterways. Three upland lakes and smaller tributaries follow the terrain model and are approximate game features. Water is permanent in game. The Gilbert reserve keeps its original fantasy terrain.</p></details></div>
+<details id="geoPlaces"><summary>Places</summary><div id="geoStops"></div>
+<details><summary>Scale &amp; sources</summary><p>Approximate relief and waterways. Natural Earth 1:10m river network, Census TIGER/Line 2024 Maricopa river and selected road centerlines, Mapzen Terrain Tiles via AWS. Roads use estimated widths. Light blue lines show waterways. Three upland lakes and smaller tributaries follow the terrain model and are approximate game features. The Gilbert reserve keeps its original fantasy terrain.</p></details></details></div>
 <div id="atlas" hidden>
 <p>Choose a destination below or pick a star in the sky.</p>
 <div id="featured"></div><button data-icon="ship" id="engage">Engage drive</button>
@@ -257,6 +285,7 @@
 <div id="party" hidden>
 <p id="crewInfo">Fly together and share a wildlife survey. Anyone in the crew can change the time and weather.</p>
 <button id="host">Create co-op link</button>
+<a id="sharedSite" hidden target="_blank" rel="noopener noreferrer" style="color:#84ffed" href="/">Open public game in a new tab</a>
 <div id="online" hidden><label for="invite">INVITE LINK</label>
 <div class="link"><input id="invite" readonly><button id="copy">Copy</button></div>
 <div id="pilots"></div><button id="leave">Leave room</button></div>
@@ -280,7 +309,7 @@
   <button data-explore="forest">Forest</button><button data-explore="mountain">Mountain</button><button data-explore="desert">Desert</button><button data-explore="coast">Coast</button>
  </div>
 </section>
-<h3 class="namedStops">Named destinations</h3>
+<details id="geoPlaces"><summary>Places</summary>
 <div id="zooFeature">
  <button id="goZoo"><small>PINECREST &nbsp; / &nbsp; 56 HABITATS</small><strong>Pinecrest Zoo</strong><span>Visit the alligator habitat</span></button>
  <button id="mapZoo">Zoo directory</button>
@@ -305,6 +334,81 @@
  </div>
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
+<dialog id="census"><form method="dialog"><h2>Wildlife log</h2><select id="censusDay" aria-label="Observation date"></select><button>Done</button></form>
+ <small>Recently observed wild animals in solo play. Losses are estimated from prolonged food or water shortages during time skips.</small>
+ <table><thead><tr><th>Species</th><th>Diet</th><th>Seen</th><th>Hungry</th><th>Thirsty</th><th>Losses</th></tr></thead><tbody id="censusRows"></tbody></table></dialog>
+<dialog id="quickFind" aria-label="Search menus">
+ <div class="findTop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+  <input type="search" id="searchInput" aria-label="Search menus" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Search menus, places, recipes…">
+  <small id="findTotal" aria-live="polite"></small><button id="findClose" aria-label="Close search">×</button>
+ </div>
+ <div id="findRows" aria-label="Matches"></div>
+ <div id="findKeys"></div>
+</dialog>
+<aside id="fieldCard" hidden aria-labelledby="fieldName">
+ <header><div id="fieldImage"></div><div><small id="fieldKind"></small><h2 id="fieldName"></h2><strong id="fieldState"></strong></div></header>
+ <div id="fieldMeters"></div><div id="fieldFacts"></div>
+ <footer><button id="fieldClose"><span id="fieldCloseKey">R3</span> Stop tracking</button><button id="fieldRemove" hidden>Unwrap</button></footer>
+</aside>
+<dialog id="writeSign" aria-labelledby="signTitle">
+ <form id="signForm">
+  <h2 id="signTitle">Trail sign</h2>
+  <label>Map name<input id="signName" maxlength="32" placeholder="Trail sign" autocomplete="off"></label>
+  <button id="saveSign">Save</button><button id="signMap">Map</button><button>Cancel</button>
+ </form>
+</dialog>
+<div id="godView" hidden aria-label="God mode terrain editor">
+ <div id="godPan" aria-label="Drag to move the ground beneath the brush"></div>
+ <div id="godPins"><span id="godPlayer" title="You" hidden></span></div>
+ <section id="godSites" class="godGlass" hidden aria-label="Map destinations">
+  <header><b>Places</b><button id="sitesClose" aria-label="Close places">×</button></header>
+  <div id="siteChoices"></div>
+  <small>Choose a site to visit. Temporary tests reset on exit.</small>
+ </section>
+ <div id="godHeading" class="godGlass">
+  <span><b id="godTitle">GOD MODE</b><small id="godPlace"></small></span>
+  <button id="godToggle" aria-pressed="false" title="Toggle terrain editing (G or D-pad left)">God mode</button>
+  <button id="godSitesToggle" title="Signs and experiment sites (P)">Places</button>
+  <button id="godFly" title="Fly to cursor (F)">Fly here</button>
+  <button id="godHome" title="Center over player">Locate</button>
+  <button id="godBack">Return <kbd>Esc</kbd></button>
+ </div>
+ <div id="godScale" class="godGlass">
+  <output id="godHeight"></output>
+  <input type="range" aria-label="Camera altitude" id="godZoom" min="0" max="1000" step="1">
+  <div><button data-alt="85">Local</button><button data-alt="2300">Valley</button><button data-alt="5500000">Continent</button></div>
+ </div>
+ <div id="godRing" hidden></div>
+ <small id="mapGuide" class="godGlass"></small>
+ <div id="godBar" class="godGlass">
+  <div id="godTools"></div>
+  <div id="godActions">
+   <button id="godSmall" aria-label="Smaller radius">−</button><span id="godRadius"></span>
+   <button id="godBig" aria-label="Larger radius">+</button>
+   <button id="godUndo">Undo</button><button id="godApply">Dig</button><button id="godFlow" hidden>Carve</button>
+  </div>
+  <div id="eventSetup" hidden>
+   <div><button id="eventBack" aria-label="Previous disaster">‹</button><button id="eventName" aria-label="Event type"></button><button id="eventNext" aria-label="Next disaster">›</button><button id="eventForce" aria-label="Intensity"></button>
+    <button id="eventSpeed" aria-label="Playback speed"></button><button id="eventHarm" aria-label="Player damage"></button>
+    <button id="eventEnd" hidden>Cancel current</button><button id="eventCancel" hidden>Retarget</button><button id="eventWatch">Set target</button></div>
+   <small id="eventHint"></small>
+  </div>
+  <section id="farmPanel" hidden aria-label="Garden">
+   <div class="farmRow"><b id="farmDate"></b><span id="farmMoist"></span><output id="farmStatus"></output></div>
+   <div class="farmRow"><button id="farmSeed" title="Switch seed"></button><button id="farmPlant">Plant</button>
+    <button id="farmEat">Eat</button><button id="farmRate" title="Garden time speed"></button>
+    <button id="farmOne">+1d</button><button id="farmWeek">+7d</button><button id="farmMonth">+30d</button><button id="farmTwo">+60d</button></div>
+  </section>
+  <small id="godGuide"></small>
+ </div>
+ <div id="basinMeter" class="godGlass" hidden><output id="basinDepth"></output><button id="basinReset">Reset</button></div>
+ <output id="godMessage" role="status"></output>
+</div>
+<div id="eventLive" hidden><output id="eventReadout"></output> <button id="eventStop">Cancel</button></div>
+<section id="tableActions" hidden aria-label="Table actions">
+ <header><strong></strong><small aria-live="polite"></small><button data-close aria-label="Close table">×</button></header>
+ <div></div><footer></footer>
+</section>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><img src="./no-mans-craft.webp" width="1200" height="533" alt="No Man’s Craft" draggable="false"><button id="menuBack" aria-label="Back" title="Back (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span class="padOnly">Back</span></button></header>
 <p id="quickTip"></p>
@@ -314,6 +418,7 @@
  <button class="scenic" data-page="gearPage"><strong id="gearTitle">On foot</strong><small id="gearAbout">Tools &amp; companions</small></button>
  <button id="worldButton" data-page="worldFiles"><strong>Saved worlds</strong><small id="worldLabel">Pinecrest</small><span aria-hidden="true">›</span></button>
  <button id="fieldButton" data-icon="lab" data-page="fieldPage">Sandbox</button>
+ <button id="godButton" data-icon="pin">God mode <kbd>⇧ G</kbd></button>
  <button data-icon="ship" data-act="exit"><span id="menuExit"></span><kbd>E</kbd></button>
  <button data-icon="down" data-fly data-act="auto"><span id="menuLand"></span><kbd>L</kbd></button>
  <button data-icon="crew" id="padCrew">Co-op<kbd>O</kbd></button>
@@ -327,13 +432,128 @@
 </div>
 <div id="fieldPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Physics sandbox</div>
- <p id="stationNote">Solo experiments on a temporary Earth. Your world is saved before you leave.</p>
+ <p id="stationNote">Drive Redtail in your world. Other stops start a temporary experiment here. Exit to restore your world.</p>
  <div id="fieldActions" class="optionGrid" hidden><button id="fieldRelease">Release</button><button id="fieldReset">Reset sandbox</button><button id="fieldHome">Return to my world</button></div>
  <div id="stationList"></div>
 </div>
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="152">
+   <h3>Find it on the wheel</h3>
+   <p>Hold Square on PlayStation or X on Xbox in the quick wheel to search. On keyboard press Tab then /. Choose a pictured recipe or find a setting, vehicle, destination or animal. R3 or Shift + I tracks a plant or animal as you play.</p>
+  </article>
+  <article data-release="151">
+   <h3>Long views and river jumps</h3>
+   <p>Look across the mountains, then head down to the river. Carry speed over a drop on your jet ski. Triangle or E leaves a vehicle where it rolls to a stop. Pick the same vehicle on the wheel while riding to pack it. Preview your first look at a disaster on the map.</p>
+  </article>
+  <article data-release="150">
+   <h3>Fields and waterways</h3>
+   <p>Try the wider rear plow or the front tiller. Swim out and choose Vehicles → Jet ski. Open Nature → Garden on foot or press Shift + J. Aim at a plant to check its roots.</p>
+   <p>Check wildlife with R3 or Shift + I. Name a signpost to return from Map → Places. Favourite wheel actions get a star. Pick Cinematic to watch a meteor arrive from the ground.</p>
+  </article>
+  <article data-release="149">
+   <h3>Ready to build</h3>
+   <p>New worlds start with Always day, sound and unlimited solo materials. Your saved choices still apply. The clock keeps running so crops can grow.</p>
+  </article>
+  <article data-release="148">
+   <h3>From river to garden</h3>
+   <p>On foot, open the wheel with Tab or L1 + R1. Pick Vehicles, then Tractor. Lower the plow with F or D-pad down and drive a strip of farmland. Raise it before turning.</p>
+   <p>Watch wildlife visit the water and escape rising floods. Loud shots and nearby scorch events can scatter a herd. Thirst and hunger can leave animals looking gaunt.</p>
+   <p>Shallow water follows the bank more closely along diagonal channels.</p>
+   <p>Choose Garden in World tools or God mode. Grow radishes, tomatoes and sunflowers beside a channel. Skip days or watch them grow. Harvest within two weeks of ripening, then plant again.</p>
+   <p>Press 9 or LT to cycle Clear, Dig, Fill, Level, Dev and Cavern. Adjust laser ground width with [ and ] or the D-pad. Aim into a cliff to tunnel through it.</p>
+   <p>Open Earth Map, switch on God mode and choose River. Drag downstream or add points, then choose Carve. Start in water to branch off, or on land to make a spring. Undo removes the whole reach.</p>
+   <p>Choose Events, set a target, then move the map to your lookout. Watch in first person at 1×, 2× or 4×. Damage starts off. Terrain changes save even with damage off.</p>
+   <p>Hold a direction on the wheel for 0.78 seconds. The ring fills until your choice clicks in.</p>
+   <p>Zoom all the way in to play at the cursor, even from the read-only map. Watch the water level under the minimap while swimming.</p>
+  </article>
+  <article data-release="147">
+   <h3>Rising water</h3>
+   <p>Build a mound as a flood rushes across a God mode crater. Shallow water gives way to the new ground. Watch the pool rise over it from the shore or zoom out to follow the flood. Below a dam, returning water closes the gap as it travels downstream.</p>
+   <p>Choose Super sprint on the first wheel for 2.5× personal flight speed. Look below the minimap for your elevation and travel mode.</p>
+  </article>
+  <article data-release="146">
+   <h3>On target</h3>
+   <p>Fly 30–4,750 m above Earth. Press E or hold L1 and tap △ to jump. Steer toward the striped target and open your parachute with Space or ×. The reserve opens automatically near the ground.</p>
+   <p>Stand still in third person and turn the camera to see your explorer. Start walking to return behind them. The fine laser brush now reaches the ground under the crosshair at shallow angles.</p>
+   <p>Shorelines now follow the same banks from the ground to the map. Look for crystal clusters on exposed mountain faces and canyon walls.</p>
+  </article>
+  <article data-release="145">
+   <h3>Faces of Pinecrest</h3>
+   <p>Try the ten redesigned explorers under Character. Open Backpack → Trade or visit a Pinecrest ranger to exchange supplies for coins.</p>
+   <p>Watch your limbs around wild animals. A leg injury slows you down. Eat to heal. If you fall, return to the start of your outing with your pack intact.</p>
+   <p>Look for different crystal formations, trees and shrubs. The Earth Map now keeps the lake edge and treetops together as you zoom.</p>
+  </article>
+  <article data-release="144">
+   <h3>Roadside rescue</h3>
+   <p>Open Earth Map, then toggle God mode with G or D-pad left. Tilt with Q/E or the right stick. Zoom all the way in to play there in either mode.</p>
+   <p>Animals and rangers dodge vehicles. Slow down around them. After a hard hit, stop and get out, pick up the injured animal or ranger, set them on a table and choose Apply wrap.</p>
+   <p>Work at a table in first person. Point at an item or its worktop and press × or Enter. Choose with left and right, then confirm. Pick up a finished piece to hold it.</p>
+  </article>
+  <article data-release="143">
+   <h3>Pick your explorer on the wheel</h3>
+   <p>Hold L1 + R1 or press Tab, then choose Settings → Character. Pick a portrait to switch looks on foot or in your ship.</p>
+  </article>
+  <article data-release="142">
+   <h3>One map, closer sights</h3>
+   <p>Open the map to look down from God mode. Use Places to find Redtail Raceway and visit experiments. Zoom in all the way to travel in solo play.</p>
+   <p>Hold right mouse, C or LT to aim the Longshot. Release to lower it. Follow the ring as the bolt cycles.</p>
+   <p>Co-op vehicles stay in place as you turn. Forests reach farther, wind is quieter and the Roadster has its own sound.</p>
+  </article>
+  <article data-release="141">
+   <h3>Race your crew</h3>
+   <p>Find Redtail west of Pinecrest or open Teleport → Sandbox. Cross the start line heading north. Reach all six gates, then cross it again to score. Stay over the dirt for more points.</p>
+   <p>Open Settings to pick from eleven explorers or switch on the painted egg hunt. Find spawn eggs under Animals.</p>
+   <p>Tap 9 or LT to switch laser modes, including the former shovel brushes. Use 4 or LT to cycle the torch through light, ignite, place and sling. Use Shift+B to bind wood.</p>
+   <p>Co-op shares water releases and tin pours. A room can send a catch-up snapshot to another explorer when water is moving.</p>
+  </article>
+  <article data-release="140">
+   <h3>Jet Roadster</h3>
+   <p>Open the quick wheel and choose World → Roadster. Steer with the left stick or WASD. Flick the right stick or use arrow keys to fire the jets. Try a barrel roll off a jump at Redtail Raceway.</p>
+   <p>Watch the coastlines, lake maps and river channels load as Earth starts. A slow step shows the time you’ve been waiting.</p>
+  </article>
+  <article data-release="139">
+   <h3>Redtail Raceway</h3>
+   <p>Choose Co-op and create a link. Copy it once the room connects. Friends can open your link in a fresh browser, then use Quick travel to meet you.</p>
+   <p>Open Sandbox and choose Redtail Raceway for a timed dirt lap west of Pinecrest. Take the jump straight on, brake before the banks and weave through the mounds on the way back.</p>
+   <p>Try Break the bank at Lake Mead. A narrow inlet sends water downhill across the basin before it pools. Get close to see the moving lip and foam, or zoom out to follow the whole flood.</p>
+  </article>
+  <article data-release="138">
+   <h3>Through the mountain</h3>
+   <p>Switch the laser to Dig and hold fire on a cliff to bore a tunnel along your sightline. The outline shows the rock in the next cut. Aim down at open soil to dig a broad scoop.</p>
+   <p>Map shorelines follow a smooth curve between lake surveys. In Sandbox, open Great valley and watch a river fill a 150 km basin. Zoom in to inspect the rising water and back out to follow the flood.</p>
+  </article>
+  <article data-release="137">
+   <h3>Chain reaction</h3>
+   <p>Open a river breach in the Sandbox and follow the surge through three connected cuts. In God mode, use the right stick to tilt and turn around the brush. Click R3 to look straight down again.</p>
+  </article>
+  <article data-release="136">
+   <h3>Ride the bank</h3>
+   <p>The Cybertruck leans into banked turns. Its four independent springs compress on landing and stretch over drops. Turn on Grapple suspension in Settings for the original ride.</p>
+  </article>
+  <article data-release="135">
+   <h3>One view of Earth</h3>
+   <p>Launch River impact in Sandbox to watch a river fill a crater at any zoom. Dig sends a meteor, and Scorch lights a fire at the target.</p>
+   <p>Open the map for a daylight view of your world. Pan and zoom, then pin a destination to fly there. God mode is beside the camera on the first wheel. Dig distant cave walls or use the beam from high above the ground.</p>
+  </article>
+  <article data-release="134">
+   <h3>Room to roam</h3>
+   <p>Pets keep exploring while you build. Set their follow distance with Pet ZOC in Settings. Call them with R or the right stick whenever you want them close.</p>
+  </article>
+  <article data-release="133">
+   <h3>Trail friends &amp; Cybertruck</h3>
+   <p>Open the World wheel for the Cybertruck, Sandbox and God mode. Zoom all the way in to travel to the cursor. Drive with W and S or the triggers. Steer and hold Space or A to drift.</p>
+   <p>Companions can graze together, explore and visit for a snack. Press K to choose a collar or offer food. While riding, stop and tap Q or the right trigger to see yourself from the front.</p>
+  </article>
+  <article data-release="132">
+   <h3>God mode · Earth</h3>
+   <p>Open God mode from the menu or press Shift + G. Drag to pan and scroll out to a continent. Dig, raise, level, clear trees or scorch the terrain. Return brings the camera back to your player. Try it in Sandbox for temporary edits. Solo world edits are saved.</p>
+  </article>
+  <article data-release="131">
+   <h3>Waterworks</h3>
+   <p>In Sandbox, power a lantern with a water wheel, irrigate two garden beds or cut a square channel and set timber posts. Shift + Enter or LB + right operates the experiment. Shift + E or LB + left changes workshop tools.</p>
+  </article>
   <article data-release="130">
    <h3>Field kitchen and physics sandbox</h3>
    <p>Open Sandbox for nine resettable experiments, from a dam breach to a field kitchen near the zoo. Release with Shift + Enter or LB + right.</p>
@@ -708,7 +928,7 @@
 <div id="worldTools" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>World</div>
  <div id="skySwitches">
-  <button id="alwaysDay" role="switch" aria-checked="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Always day<i></i></button>
+  <button id="alwaysDay" role="switch" aria-checked="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Always day<i></i></button>
   <button id="noWeather" role="switch" aria-checked="false"><svg viewBox="0 0 24 24"><path d="M5 17a4 4 0 011-8 6 6 0 0111 0 4 4 0 011 8H5zM4 21 20 3"/></svg>Weather off<i></i></button>
   <button hidden id="fairClouds" role="switch" aria-checked="true" title="Local display only">Show clouds without storms<i></i></button>
  </div>
@@ -729,7 +949,7 @@
 <div id="gearPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button><span id="gearLabel"></span></div>
  <div class="optionGrid">
- <button data-icon="pack" data-foot id="openCrafting">Crafting</button>
+ <button data-icon="craft" data-foot id="openCrafting">Crafting</button>
  <button data-icon="pack" data-foot data-act="packOpen">Backpack<kbd>Z</kbd></button>
  <button data-icon="paw" data-foot data-act="bondButton">Companions<kbd>K</kbd></button>
  <button data-icon="wing" data-foot data-key="Digit0"><span id="wingMenu">Personal flight</span><kbd>0</kbd></button>
@@ -749,12 +969,12 @@
 </div>
 <div id="waterPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Water god</div>
- <p>Flood the ground ahead of you or release water directly below your ship. Watch turquoise water spread on a north-up map, 161 m across. Your marker is gold.</p>
+ <p>Choose how much water to pour. Gold marks your spot.</p>
  <div class="waterChoices"><button data-rain="100">Pool<small>100 m³</small></button><button data-rain="600" aria-pressed="true">Surge<small>600 m³</small></button><button data-rain="2400">Deluge<small>2,400 m³</small></button></div>
  <div class="optionGrid"><button id="rainGo">Enable &amp; drop water</button><button id="rainSwitch">Enable water mode</button><button id="rainReset">Clear water</button></div>
- <p>Press <b>.</b> or hold L1 / LB and tap D-pad up to pour. To exit, use Shift + . or L1 / LB and D-pad down. Exiting leaves the water flowing. Clear water removes pours and restores surveyed lake reserves. Dig through a bank toward lower ground to drain a pool.</p>
+ <p>Pour with <b>.</b> or LB + ↑. Exit with Shift + . or LB + ↓. Clear water removes pours and refills lakes.</p>
  <div data-foot><h3>Earthworks</h3><div class="waterChoices"><button data-shovel="Dig">Dig</button><button data-shovel="Fill">Fill</button><button data-shovel="Level">Level</button></div>
- <p>Press 7 to switch shovel modes. Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet. Fly at least 2 m high to change the radius with − and +, [ and ], or D-pad down and up.</p></div>
+ <p>Press 9 or LT to cycle laser modes. Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet. Adjust the ground width on foot or in flight with [ and ], D-pad down and up, or tap − and +. Cliff and tunnel shots follow the beam.</p></div>
 </div>
 <div id="editPage" class="menuPage" hidden>
  <div class="editBar"><button data-page="">‹ Dev lab</button><strong id="editCount"></strong><button id="editScope" hidden>Mine</button></div>
@@ -789,7 +1009,7 @@
  <div class="galleryTop">
   <div class="galleryBar"><button data-page="">‹ Back</button><span id="animalTotal"></span></div>
   <div id="spawnMode" role="group" aria-label="Spawn mode"><button id="instantSpawn" aria-pressed="true">Spawn now</button><button id="chooseEgg" aria-pressed="false">Spawn eggs</button></div>
-  <p id="spawnHelp" class="galleryHelp">Choose an animal to spawn it ahead of you for 3 minutes. Adopt it to keep it.</p>
+  <p id="spawnHelp" class="galleryHelp">Pick a friend. Adopt it to keep it.</p>
   <input type="search" id="spawnSearch" placeholder="Search animals" aria-label="Search animals" autocomplete="off" maxlength="48">
   <div id="habitats"></div>
  </div>
@@ -809,24 +1029,39 @@
  <p class="galleryHelp">Summon a giant. Press 7 for a ride in its hand or 6 to climb its tail. Press E to get off.</p>
  <div id="giantGrid" class="photoCards"></div>
 </div>
+<div id="pilotPage" class="menuPage" hidden>
+ <div class="sectionTitle"><button data-page="">‹ Back</button>Choose your explorer</div>
+ <div id="pilotGrid"></div>
+</div>
 <div id="optionsPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Settings</div>
+ <button data-icon="crew" data-page="pilotPage">Character <span id="pilotName">Pioneer</span></button>
+ <button id="eggSetting" data-icon="animals" aria-pressed="false">Painted egg hunt <span id="eggState">Off</span></button>
  <button id="targetTint" data-icon="eye" aria-pressed="true">Target outline · On</button>
  <button id="controlGuide" data-icon="settings" aria-pressed="true">Control guide · On</button>
  <div class="rangeSetting">
+  <button id="truckGrapple" data-icon="spring" aria-pressed="false" aria-describedby="truckRide">Grapple suspension · Off</button>
+  <small id="truckRide">Independent · Tires lift, compress and ride the bank.</small>
+ </div>
+ <div class="rangeSetting">
+  <label data-icon="paw" for="petZoc">Pet ZOC · Follow distance <output id="petZocRead" for="petZoc">40 m</output></label>
+  <input id="petZoc" type="range" min="10" max="100" step="5" value="40" aria-describedby="petZocTip">
+  <small id="petZocTip">How far you can go before pets follow. Slide right for more room to roam.</small>
+ </div>
+ <div class="rangeSetting">
   <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
-  <input id="renderDistance" type="range" min="70" max="200" step="10" value="110" aria-describedby="distanceTip">
-  <small id="distanceTip">Distant forests use just the crowns. Longer views may lower FPS.</small>
+  <input id="renderDistance" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
+  <small id="distanceTip">See farther. Longer views can slow the game.</small>
  </div>
  <div class="rangeSetting">
   <label data-icon="peaks" for="detailDistance">High-detail distance <output id="detailRead" for="detailDistance"></output></label>
   <input id="detailDistance" type="range" min="70" max="180" step="10" value="100" aria-describedby="detailTip">
-  <small id="detailTip">Keep terrain, trees, buildings and wildlife detailed farther out. Higher settings may lower FPS.</small>
+  <small id="detailTip">Keep distant places and animals detailed.</small>
  </div>
  <div class="rangeSetting">
   <label data-icon="peaks" for="treeDetailDistance">Tree detail distance <output id="treeDetailRead" for="treeDetailDistance"></output></label>
-  <input id="treeDetailDistance" type="range" min="70" max="250" step="10" value="130" aria-describedby="treeDetailTip">
-  <small id="treeDetailTip">Keep branches and round trunks visible farther out. Scales tree detail within your render distance. Higher settings may lower FPS.</small>
+  <input id="treeDetailDistance" type="range" min="70" max="350" step="10" value="250" aria-describedby="treeDetailTip">
+  <small id="treeDetailTip">Keep distant branches and trunks detailed. Higher settings may lower FPS.</small>
  </div>
  <div class="rangeSetting" id="shipLightSettings">
   <div class="optionGrid"><button id="beamToggle">Headlight</button><button id="landToggle">Landing lights</button></div>
@@ -867,20 +1102,20 @@ Press Y to lift wood or RB + Y to nudge it in place. Press LB + L3 to toggle run
 
  Press A to lift or place small objects. Set a fallen animal on a table, then press A again to prepare it. In Sandbox, LB + right starts an experiment.
 
- Tap A twice to fly or land. Hold A to rise or B to descend. Tap LT to change tool mode even while moving. Cavern is available on foot. Use RT in Dev to compare changes.
+ Tap A twice to fly or land. Hold A to rise or B to descend. Tap LT to change tool mode even while moving. The laser includes the terrain brushes. The torch has light, ignite, place and sling modes. Cavern is available on foot. Use RT in Dev to compare changes.
 
 In the ship, RT rises and LT descends. Push forward and click R3 to lock course and look around. Click R3 again to release. X lands. D-pad up goes to orbit, down flies home, right adjusts landing speed. Use A to fire at giants while airborne.</p></details>
 <details><summary data-icon="keys">Keyboard &amp; mouse</summary>
-<section><div>Pick up / place / table actions<kbd>Enter</kbd></div><div>Sandbox release<kbd>Shift + Enter</kbd></div><div>Quick actions<kbd>Tab</kbd></div><div>Browse / select / back<span><kbd>← →</kbd><kbd>Enter</kbd><kbd>Esc</kbd></span></div><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Shovel<kbd>7</kbd></div></section>
+<section><div>Pick up / place / table actions<kbd>Enter</kbd></div><div>Sandbox release<kbd>Shift + Enter</kbd></div><div>Quick actions<kbd>Tab</kbd></div><div>Browse / select / back<span><kbd>← →</kbd><kbd>Enter</kbd><kbd>Esc</kbd></span></div><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Laser modes<kbd>9</kbd></div></section>
 <section><div>Planets / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Bind<kbd>Shift+B</kbd></div><div>Point to point in Bind<kbd>G</kbd></div><div>Snap ends / exact<kbd>V</kbd></div><div>Confirm bind<kbd>Enter</kbd></div>
 <div>Run / boost<kbd>Shift</kbd></div><div>Sprint / extra boost<kbd>Shift ×2, hold</kbd></div>
-<div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Nudge wood<kbd>Shift + F</kbd></div><div>Shovel mode<kbd>7</kbd></div><div>Zoom<kbd>+ −</kbd></div><div>Chase / space zoom<kbd>Wheel</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
+<div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Nudge wood<kbd>Shift + F</kbd></div><div>Torch modes<kbd>4</kbd></div><div>Zoom<kbd>+ −</kbd></div><div>Chase / space zoom<kbd>Wheel</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Weather · Rain, haboob, tornado, hail <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div><div>Ride animal<kbd>E · Shift+R</kbd></div><div>Dismount<kbd>E</kbd></div>
 <div>Movement &amp; performance<kbd>F8</kbd></div><div>Pause / resume<kbd>P</kbd></div></section>
 </details>
-<details><summary data-icon="pack">Tools &amp; companions</summary><p>Choose an item with 1–9 or 0 and click to use it. Press Z to craft, equip armor or rest near a campfire. Face a trunk to chop. Hold L and click an animal to adopt it. Choose Ride in Companions or aim at a nearby animal and press Shift+R to ride. Use V to change views and E to dismount. Use R to call pets and K to manage your herd. Press F near a ranger for a quest.</p>
-<p>Press 7 to equip the shovel and again to change modes. Aim up to carve steps or down to dig a shaft. Fly at least 2 m above ground and aim down within 120 m. Hold click or RT to shape terrain. Use [ and ], D-pad down and up, or the − and + buttons to set a 3, 6 or 10 m radius. Press G to build, Q to change tools and Z to undo in build mode.</p></details>
+<details><summary data-icon="pack">Tools &amp; companions</summary><p>Choose an item with 1–6, 9 or 0 and click to use it. Press Z to craft, equip armor or rest near a campfire. Face a trunk to chop. Hold L and click an animal to adopt it. Choose Ride in Companions or aim at a nearby animal and press Shift+R to ride. Use V to change views and E to dismount. Use R to call pets and K to manage your herd. Press F near a ranger for a quest.</p>
+<p>Press 4 to cycle the torch through Light, Ignite, Place and Sling. Find spawn eggs in Animals. Press 9 to select the laser and tap again to switch modes. Aim up to carve steps or down to dig a shaft. Aim at visible cave rock or fly above the surface for long shots. After Clear, Dig and Raise, keep cycling for the terrain brushes, Dev and underground Cavern. Hold click or RT to shape terrain. Use [ and ], D-pad down and up, or the − and + buttons to set a 3, 6 or 10 m radius. Press G to build, Q to change tools and Z to undo in build mode.</p></details>
 <details><summary data-icon="ship">Flying &amp; swimming</summary><p>Double tap Space for personal flight. Space rises, X dives and 0 lands. In a ship, press Q above 30 m to hold course and left-drag to look around. Press Q again to release. Tap the right arrow for landing speed. Use 8 to descend from orbit and 0 to hover. F4 follows the sunset.</p><p>At Pearl Lagoon, walk into the water. Hold X or Ctrl to dive and Space to surface.</p></details>
 <details><summary data-icon="peaks">Giants</summary><p>F2 summons a giant. Try 7 for a ride, or 6 to climb its tail. Jump up to three times to climb. Strike the head with a sword and press E for the crown. In flight, 5 finds a giant and F fires the cannons.</p></details>
 </div></dialog>
@@ -896,41 +1131,51 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <small>Astronomy Engine · XHIP stars and d3-celestial figures</small>
 </form></dialog>
 <template id="gameFiles">
-<script src="./catalog.js?v=127"></script>
+<script src="./catalog.js?v=150"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./chart.js?v=125"></script>
-<script src="./boot.js?v=130"></script>
+<script src="./chart.js?v=147"></script>
+<script src="./boot.js?v=152"></script>
 <script src="./astronomy.min.js"></script>
-<script src="./sky-time.js?v=112"></script>
-<script src="./physics.js?v=118"></script>
-<script src="./universe.js?v=130"></script>
-<script src="./scene.js?v=117"></script>
+<script src="./sky-time.js?v=148"></script>
+<script src="./physics.js?v=152"></script>
+<script src="./universe.js?v=146"></script>
+<script src="./scene.js?v=148"></script>
 <script src="./wild.js?v=74"></script>
-<script src="./alpine.js?v=130"></script>
-<script src="./ecology.js?v=87"></script>
-<script src="./flight.js?v=130"></script>
+<script src="./alpine.js?v=152"></script>
+<script src="./ecology.js?v=140"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=142"></script>
+<script src="./flight.js?v=152"></script>
 <script src="./lives.js?v=110"></script>
-<script src="./tracking.js?v=106"></script>
+<script src="./tracking.js?v=148"></script>
 <script src="./lunar.js?v=112"></script>
-<script src="./expedition.js?v=130"></script>
-<script src="./forge.js?v=130"></script>
+<script src="./expedition.js?v=152"></script>
+<script src="./forge.js?v=148"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./reserves.js?v=115"></script>
-<script src="./trials.js?v=127"></script>
-<script src="./herd.js?v=106"></script>
+<script src="./reserves.js?v=152"></script>
+<script src="./trials.js?v=149"></script>
+<script src="./herd.js?v=152"></script>
 <script src="./sanctuary.js?v=110"></script>
 <script src="./habitat.js?v=129"></script>
-<script src="./companions.js?v=130"></script>
-<script src="./session.js?v=111"></script><script src="./coop.js?v=130"></script>
+<script src="./companions.js?v=152"></script>
+<script src="./session.js?v=142"></script><script src="./coop.js?v=148"></script>
+<script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=129"></script>
-<script src="./joinery.js?v=129"></script>
-<script src="./timber-physics.js?v=122"></script>
+<script src="./joinery.js?v=150"></script>
+<script src="./timber-physics.js?v=135"></script>
 <script src="./builder.js?v=130"></script>
-<script src="./camp.js?v=130"></script>
-<script src="./controller.js?v=130"></script>
+<script src="./camp.js?v=152"></script>
+<script src="./controller.js?v=152"></script>
 <script src="./admin.js?v=100"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=119"></script><script src="./trail.js?v=130"></script><script src="./giants.js?v=126"></script><script src="./pacing.js?v=126"></script><script src="./spawn.js?v=129"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=84"></script><script src="./workbench.js?v=118"></script><script src="./play.js?v=130"></script><script src="./flood.js?v=130"></script><script src="./earth-studio.js?v=100"></script><script src="./worlds.js?v=130"></script>
-<script src="./field-items.js?v=130"></script>
-<script src="./sandbox.js?v=130"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=142"></script><script src="./traffic.js?v=144"></script><script src="./trail.js?v=152"></script><script src="./giants.js?v=145"></script><script src="./pacing.js?v=152"></script><script src="./spawn.js?v=150"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=152"></script><script src="./play.js?v=152"></script><script src="./flood.js?v=148"></script><script src="./earth-studio.js?v=135"></script><script src="./worlds.js?v=152"></script>
+<script src="./field-items.js?v=152"></script>
+<script src="./buggy.js?v=152"></script>
+<script src="./sandbox.js?v=148"></script>
+<script src="./survey.js?v=144"></script>
+<script src="./wildlife-clock.js?v=152"></script>
+<script src="./quick-find.js?v=152"></script>
+<script src="./field-check.js?v=152"></script>
+<script src="./garden.js?v=152"></script>
+<script src="./world-events.js?v=152"></script>
+<script src="./god.js?v=152"></script>
 </template>
-<script src="./world-vault.js?v=130" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>
+<script src="./world-vault.js?v=150" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>

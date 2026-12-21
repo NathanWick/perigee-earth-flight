@@ -63,7 +63,7 @@ API(caveDrips) int dripCount(){return drops;}
 // Render neighbouring metre cells as one sheet. A corner is shared only
 // where all wet spans meet in open air at a similar level. Across a
 // waterfall or a rock partition the two sides retain their own heights.
-struct WaterCorner{U frame;float z,depth;bool common;};
+struct WaterCorner{U frame;float z,depth;bool common;unsigned char mask;};
 WaterCorner surface[128*128];
 U surfaceFrame;
 WaterCorner surfaceAt(int x,int y,float level,float depth){
@@ -71,17 +71,19 @@ WaterCorner surfaceAt(int x,int y,float level,float depth){
  auto &c=surface[(x&127)+128*(y&127)];
  if(c.frame!=surfaceFrame){
   float lo=1e7f,hi=-1e7f,bed=-1e7f,roof=1e7f;
-  double sum=0,volume=0;int wet=0;
+  double sum=0,volume=0;int wet=0;unsigned char mask=0;
   for(int j=y-1;j<=y;j++)for(int i=x-1;i<=x;i++)flow::each(i,j,[&](flow::Layer &b){
    float w=flow::top(b);
    if(w-b.n.bed<.005f||(b.external&&b.extra<.005f))return;
    lo=mn(lo,w);hi=mx(hi,w);bed=mx(bed,b.n.bed);roof=mn(roof,b.roof);
-   sum+=w;volume+=w-b.n.bed;wet++;
+   sum+=w;volume+=w-b.n.bed;wet++;mask|=1<<((j-y+1)*2+i-x+1);
   });
   c={surfaceFrame,0,0,wet>1&&lo>bed&&hi<roof&&hi-lo<.65f};
   if(c.common){c.z=float(sum/wet);c.depth=float(volume/wet);}
+  // Keep the original joint along drops, ceilings and stacked water.
+  if(roof>=sky&&(wet==1||c.common))c.mask=mask;
  }
- return c.common?c:WaterCorner{surfaceFrame,level,depth,false};
+ return c.common?c:WaterCorner{surfaceFrame,level,depth,false,c.mask};
 }
 void channels(){
  if(params[128])for(int j=0;j<drops&&count<CAP-600;j++){
@@ -142,7 +144,18 @@ void channels(){
   for(int j=0;j<4;j++){
    int x=a.x+(j==1||j==2),y=a.y+(j>=2);
    c[j]=surfaceAt(x,y,z,depth);
-   p[j]=gridCam(gridOffset(x,y),c[j].z);
+   V at=gridOffset(x,y);
+   // One step of boundary averaging on the shared world-space corner.
+   // A convex turn moves inward, a concave one outward. The sidewall
+   // uses this same vertex so it cannot tear away from the top.
+   int m=c[j].mask;
+   if(m==6||m==9)m=1<<((a.y-y+1)*2+a.x-x+1);
+   if(m==7||m==11||m==13||m==14)m^=15;
+   if(m==1||m==2||m==4||m==8){
+    at.x+=(m&5?-.265f:.265f)*chartEast;
+    at.y+=m&3?-.265f:.265f;
+   }
+   p[j]=gridCam(at,c[j].z);
    V base=mix(V{44,136,131},V{8,61,78},sm(.03f,2.9f,c[j].depth));
    col[j]=mix(base*.81f,rgb(0x0b1622),mist);
    tint[j]=(pack(col[j])&0xffffff)|tag;
@@ -203,7 +216,7 @@ API(waterMotion) float* waterMotion(double x,double y,float feet){
    v=runoff::current(i,j);
    auto b=habitat(x,y);int k=runoff::reach::streamId(b);
    int id=runoff::index(i,j);
-   bool retained=id>=0&&(runoff::river::state[id].pool||runoff::cells[id].level>runoff::cells[id].z+.06f);
+   bool retained=id>=0&&(runoff::river::state[id].pool||runoff::river::state[id].downstream||runoff::cells[id].level>runoff::cells[id].z+.06f);
    if(!retained&&dot(v,v)<.0001f&&land(x,y)>.12f){
     if(k>=0&&stream(b)<0){
      float x0=runoff::reach::reserveX(k,b.y-2),x1=runoff::reach::reserveX(k,b.y+2);

@@ -1,0 +1,126 @@
+body.god-view #hud,body.god-view #shade,body.god-view #station,body.god-view #gear,body.god-view #miniMap{visibility:hidden!important}
+#godView{position:fixed;inset:0;z-index:88;color:#f4fcff;pointer-events:auto;user-select:none;touch-action:none;--ink:#79f5d8}
+#godPan{position:absolute;inset:0;cursor:grab;touch-action:none}
+#godPan:active{cursor:grabbing}
+#godView .godGlass,#godMessage{position:absolute;background:#071c2bec;border:1px solid #9cecff50;box-shadow:0 5px 24px #06132440;border-radius:17px;display:flex;align-items:center;gap:7px;padding:9px}
+#godView button{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:36px;min-width:36px;background:#163549;border:1px solid #86dcfe33;border-radius:11px;padding:7px 12px;color:#eef9ff;cursor:pointer;font-size:14px;font-weight:650}
+#godView button:hover{background:#274c5d}
+#godView button:disabled{opacity:.4;cursor:default}
+#godView button[aria-pressed=true]{background:#184844;color:var(--ink);border-color:var(--ink)}
+#godView #godApply{background:#82f7db;color:#08233b;min-width:92px}
+#godView #godApply.confirm{background:#ffbc7e}
+#godHeading{top:max(14px,env(safe-area-inset-top));left:16px}
+#godHeading span{padding:2px 12px 2px 7px;display:grid;gap:2px}
+#godHeading b,#godHeight{color:#85f5dc;font-size:13px;letter-spacing:1.4px}
+#godView small,#godPlace,#godRadius{font:12px/1.25 ui-monospace,monospace;color:#c0dfea}
+#godScale{top:max(14px,env(safe-area-inset-top));right:16px;flex-direction:column}
+#godScale input{width:94%;accent-color:#85f5dc;cursor:pointer;height:18px}
+#godScale button{font-size:13px;padding:5px 10px;min-height:30px}
+#godRing{pointer-events:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:2px solid var(--ink);box-shadow:0 0 0 1.5px #05243799,0 0 18px #07121c44,inset 0 0 0 1.5px #16334160;border-radius:50%;background:color-mix(in srgb,var(--ink) 12%,transparent);box-sizing:border-box}
+#godRing:after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid #071c2bcc;background:var(--ink);width:6px;height:6px}
+#godView #godBar,#godMessage{left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));flex-direction:column}
+#godTools,#godActions{display:flex;align-items:center;gap:6px;width:100%}
+#godView #godTools button{flex:1;flex-direction:column;min-width:78px;font-size:13px;padding:7px;gap:4px}
+#godTools svg{width:24px;height:24px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65;fill:none}
+#godRadius{text-align:center;flex:1;white-space:nowrap}
+#godActions #godUndo{margin-left:10px}
+#godView #godGuide{text-align:center;padding:2px 0;font-size:11px}
+#godView #godMessage{top:18%;bottom:auto;max-width:92vw;width:max-content;font-size:14px;padding:9px 16px;border-radius:22px;text-align:center}
+#godView #basinMeter{top:15px;left:50%;transform:translateX(-50%);font:13px ui-monospace,monospace;color:#89eeff;padding:6px 8px;white-space:nowrap}
+@media(max-width:1180px){#godView #basinMeter{top:auto;bottom:186px}}
+@media(max-width:745px){#godView #basinMeter{font-size:11px;bottom:154px;padding:3px 5px;gap:3px}
+ #godView #basinDepth{white-space:normal;max-width:58vw}}
+@media(max-height:540px){#godView #basinMeter{top:auto;bottom:122px}}
+#godMessage:empty,#godView[hidden],#godView [hidden]{display:none!important}
+@media(max-width:745px),(max-height:540px){
+ #godHeading{top:5px;left:50%;transform:translateX(-50%);width:min(96vw,400px);justify-content:space-between}
+ #godScale{left:50%;right:auto;transform:translateX(-50%);top:68px;width:min(96vw,400px);display:grid!important;grid-template-columns:1fr 1.4fr}
+ #godScale div{grid-column:1/-1;display:flex;justify-content:center;gap:6px}
+ #godHeight{letter-spacing:0;font-size:12px}
+ #godView #godBar{bottom:6px;width:min(96vw,410px)}
+ #godView #godTools button{min-width:0;padding:4px;font-size:12px}
+ #godView button{font-size:13px;padding:4px 6px}
+ #godView #godMessage{top:29%}
+ #godView kbd,#godGuide{display:none}
+ #godActions #godUndo{margin:0}
+}
+@media(max-height:540px){#godScale div{display:none}#godView #godMessage{top:32%}#godTools svg{height:18px}}
+#godPins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#godPins button,#godView #siteChoices button{pointer-events:auto;--pin:#8df3e0}
+#godPins button{position:absolute;top:0;left:0;background:#052435ee;border:1px solid var(--pin);border-radius:13px;padding:5px 9px;min-height:31px;font:13px Space;white-space:nowrap;box-shadow:0 3px 12px #00192366}
+#godPins button.racePin{--pin:#ffd486}
+#godPins button:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top:10px solid var(--pin)}
+#godPins svg,#siteChoices svg{height:20px;width:20px;fill:none;stroke:var(--pin);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#godView #godSites{top:50%;left:50%;transform:translate(-50%,-50%);width:min(370px,95vw);max-height:78dvh;flex-direction:column;z-index:2;background:#071e2efc;box-shadow:0 0 0 120vmax #03122066;align-items:stretch;padding:15px}
+#godSites header{position:static;display:flex;align-items:center;justify-content:space-between}
+#siteChoices{overflow:auto;display:flex;flex-direction:column;gap:6px;touch-action:pan-y;overscroll-behavior:contain;padding:3px}
+#godView #siteChoices button{flex:none;height:auto;justify-content:flex-start;gap:12px;text-align:left;padding:10px;touch-action:pan-y}
+#godView #siteChoices button:focus{outline:2px solid #98f9da;background:#184645}
+#godView #siteChoices button span{flex:1;display:block;line-height:1.3}
+#siteChoices span small{display:block;margin-top:3px}
+@media(max-width:860px){#godView #godHeading{gap:4px}#godHeading span{padding:0}#godView #godHeading button{font-size:12px;padding:5px 6px}#godHeading kbd{display:none}}
+@media(max-width:485px){#godHeading #godPlace{display:none}#godHeading #godTitle{font-size:10px;letter-spacing:0}}
+
+#godPlayer{position:absolute;transform:translate(-50%,-50%);width:19px;height:19px;border-radius:50%;border:3px solid #7dfdd8;background:#052435;box-shadow:0 1px 5px #012530}
+#godPins{z-index:1}
+#godHeading,#godBar,#godScale,#basinMeter,#godMessage{z-index:2}
+#godView #godSites{z-index:3}
+#godView #siteChoices button{width:100%;margin:0}
+#godView #mapGuide{bottom:18px;left:50%;transform:translateX(-50%);pointer-events:none;width:max-content;max-width:90vw;justify-content:center;text-align:center;padding:10px 15px}
+#godView #godToggle{color:#9cf6e2;white-space:nowrap}
+#godView #godToggle[aria-pressed=true]{background:#90f5dc;color:#082337}
+#godView:has(#mapGuide:not([hidden])) #godPan:after{content:'';position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #082337,inset 0 0 0 1px #082337;pointer-events:none}
+@media(max-width:1060px){#godView #godHeading button{padding:5px 6px;font-size:12px}#godHeading kbd{display:none}}
+@media(max-width:915px){#godHeading span{display:none}}
+@media(max-width:370px){#godView #godHeading button{padding:3px;font-size:11px}}
+#godView #godFlow{background:#62e6ff;color:#062235;flex:1}
+#godView #godFlow[hidden]{display:none}
+#godView #godBar:has(#godFlow:not([hidden])) #godApply{background:#163549;color:#cef7ff;min-width:0}
+#godView #godBar{max-width:calc(100vw - 14px)}
+@media(max-width:580px){
+ #godView #godTools button{min-width:0;padding:4px 1px;font-size:11px}
+ #godView #godActions{gap:3px}
+ #godView #godActions button{padding:4px;min-width:28px;font-size:12px}
+ #godView #godActions #godRadius{min-width:0;flex:1;font-size:11px}
+ #godView #godGuide{text-align:center;white-space:normal}
+}
+#godView:has(#godBar:not([hidden]) #godFlow:not([hidden])) #godPins{visibility:hidden}
+#godView #godActions[hidden],#eventSetup[hidden],#godView #eventSetup button[hidden]{display:none}
+#eventSetup{width:100%;display:grid;gap:7px;text-align:center}
+#eventSetup div{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+#godView #eventSetup .chosen{outline:2px solid var(--ink);outline-offset:1px}
+#godView #eventWatch{background:var(--ink);color:#132630}
+#eventHint{color:var(--ink)}
+#godView:has(#godBar:not([hidden]) #eventSetup:not([hidden])) #godPins{visibility:hidden}
+#eventLive:not([hidden]){position:fixed;top:max(86px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#071c2be6;color:#ffdbad;padding:8px 14px;border:1px solid #ffb67c66;border-radius:20px;z-index:9;pointer-events:none;font:600 13px ui-monospace,monospace;white-space:nowrap}
+@media(max-width:640px){#godView #godTools button{min-width:0;padding:4px 1px;font-size:10px}#godTools{gap:3px}#godView #eventSetup button{font-size:12px;padding:4px 7px}#eventLive:not([hidden]){top:25%}}
+#godView #godTools button{min-width:68px}
+#farmPanel{width:100%}
+.farmRow{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:13px}
+#farmDate{color:#efffcf;font-variant-numeric:tabular-nums}
+#farmStatus{color:#bcf4ff}
+#farmMoist{width:66px;height:6px;border-radius:9px;background:linear-gradient(to right,#61eaff var(--water),#324653 var(--water))}
+#godView #farmPanel button{margin-top:6px;font-size:13px;min-width:36px;padding:5px 9px}
+#godView #farmPanel .chosen{outline:2px solid var(--ink);outline-offset:1px}
+#godView #farmPlant{background:var(--ink);color:#0c2c20}
+#godView:has(#farmPanel:not([hidden])) #godPins{visibility:hidden}
+@media(max-width:660px){#godView #godTools button{min-width:0;padding:4px 0;font-size:10px}#godView #godBar{width:calc(100vw - 22px)}#godView #godTools{gap:2px}#godView #farmPanel button{margin-top:2px;padding:3px;font-size:11px}.farmRow{gap:4px;font-size:11px}}
+#writeSign{max-width:94vw;padding:22px;background:#092336;color:#ecffff;border:1px solid #67b49b;border-radius:24px}
+#writeSign::backdrop{background:#02151cab;backdrop-filter:blur(5px)}
+#writeSign h2{margin:0 0 16px}
+#signName{display:block;box-sizing:border-box;width:min(320px,74vw);font-size:18px;padding:12px;margin:7px 0 16px;background:#142f40;color:white;border:1px solid #6aa6bf;border-radius:12px}
+#writeSign button{padding:10px 16px;border-radius:12px}
+#saveSign{background:#92f4d0;color:#092537}
+#godPins .signPin{color:#ffda95;border-color:#e8b56a;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+#siteChoices span{overflow-wrap:anywhere}
+#seedKit{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:94vw;padding:12px 16px;background:#051e2ef2;border:1px solid #9cfee350;box-shadow:0 6px 22px #0005;border-radius:22px;pointer-events:auto;z-index:10;color:#e7f6ff}
+#seedKit .farmRow{gap:7px}
+#seedKit .farmRow+.farmRow,#seedKit #farmPanel{margin-top:8px}
+#seedKit button{background:#113952;color:white;padding:7px 10px;border-radius:12px;font:600 13px Space,system-ui}
+#seedKit button.chosen{outline:2px solid #90f6ce;outline-offset:1px}
+#seedKit #farmPlant{background:#92f4cc;color:#0c2c20}
+#seedGuide{font:12px Inter,system-ui;color:#abcbda}
+#hud:has(#seedKit:not([hidden])) :is(#belt,#toolHint,#chop,#contextAction){display:none}
+#eventStop,#godView #eventEnd{pointer-events:auto;background:#512f32;color:#ffe5d3;border:1px solid #ffbb9e70;border-radius:12px;font:inherit;padding:5px 10px}
+#godView #eventBack,#godView #eventNext{font-size:23px;line-height:1}
+#godView #eventName{min-width:8.6em;background:#14455c;color:#abfff2}

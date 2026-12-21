@@ -23,7 +23,7 @@ function site(x,y,z,angle){
  draw()
  function ray(){return [x,y,z+1.72,Math.sin(s.yaw),Math.cos(s.yaw),0,24]}
  const legacy=()=>m.digRay(...ray())
- const mesh=()=>m.digFace(...ray())
+ const mesh=(reach=24)=>m.digFace(...ray().slice(0,6),reach)
  return {aim,draw,s,legacy,mesh}
 }
 const great=site(18153588,-720151,16.71,457*Math.PI/360)
@@ -39,7 +39,20 @@ assert(Math.abs(new Float64Array(m.memory.buffer,last,13)[8]+21-impact.d)<.001)
 assert.equal(impact.op,34)
 assert.equal(impact.x,18153569)
 assert.equal(impact.y,-720167)
-assert(great.aim(4.55).error,'no extension of shovel reach')
+assert(great.aim(4.55).error,'explicit short reach still applies to short tools')
+let distant=0
+for(let i=0;i<360;i++){
+ great.s.yaw=i*Math.PI/180
+ const face=great.mesh(120)
+ if(!face)continue
+ const [x,y,z,,,,,,d]=new Float64Array(m.memory.buffer,face,13)
+ if(d<=25)continue
+ const hit=great.aim(120)
+ assert.deepEqual(hit.face,[x,y,z])
+ assert(Math.abs(hit.d-d)<.001)
+ distant++
+}
+assert(distant>0,'visible distant walls in a great chamber must be accessible')
 const hall=site(-131073,107,37.19,0)
 let visible=0,behind=0,close=0
 const rev=m.worldRevision()

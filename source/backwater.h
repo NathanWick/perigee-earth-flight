@@ -27,13 +27,13 @@ bool edge(int i){
  return false;
 }
 // Oceans, ponds and level lakes do not acquire a current from ripples.
-bool running(int i){
- int x=px(i),y=py(i);
+bool running(float x,float y){
  if(land(x,y)<.12f)return false;
  auto b=habitat(x,y);
  return ((b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<0)
      ||district::channel(x,y)<0;
 }
+bool running(int i){return running(px(i),py(i));}
 struct Cut{int high=-1,low=-1;float datum=0,level=0,x=0,y=0;bool diversion=false,island=false;};
 int gap[N];
 Cut partition(int size){

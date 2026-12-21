@@ -150,6 +150,11 @@ Routine route(int t,Site p,float time){
  return {center,drive,rest,eat,path+PI*.5f,act};
 }
 #include "minds.h"
+void minds::clearHabits(){
+ memset(thirst::fires,0,sizeof thirst::fires);
+ memset(cache,0,sizeof cache);
+ last=-10;
+}
 API(scout) void scout(int t,float time){
  if(!territory(t))return;
  Site p=atHome(t,places[t]);
@@ -176,6 +181,13 @@ void colony(int t,Site p,bool primary){
  int n=groupSize(t,p.id);
  // A singleton wandering off a herd is common outside signature sites.
  if(a.area!=3&&!primary&&p.id!=45121&&!water&&!air&&a.lo>1&&rand1(p.id+677)<.42f)n=1+int(rand1(p.id+31)*mn(3,a.hi));
+ // Allow independent wanderers outside named reserves. Keep family,
+ // pack, colony and school templates together.
+ if(!primary&&p.id!=45121&&!water&&!air&&a.area!=3){
+  float lone=a.form==Form::solo?1.f:a.form==Form::pair?.35f:a.form==Form::herd?.19f:0.f;
+  if(rand1(p.id+912)<lone)n=1;
+ }
+ if(!primary&&n>1&&n<a.hi&&a.form==Form::herd&&(a.food==graze||a.food==browse)&&rand1(p.id+783)<.32f)n++;
  bool tracked=primary&&int(params[147])==t+1;
  p=atHome(t,p);
  if(h<65)shelters::draw(t,p.x,p.y,p.id,k);
@@ -250,6 +262,8 @@ void colony(int t,Site p,bool primary){
   for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)if(bonds::identity(bonds::pets[j])==key){claimed=true;break;}
   if(claimed||bonds::unavailable(key))continue;
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
+  agent.cycle=age;agent.young=young;agent.social=n>1;
+  agent.family=young&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
   x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft+agent.airZ;
   int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
   if(params[127]){
@@ -265,6 +279,10 @@ void colony(int t,Site p,bool primary){
   const bool farLand=!air&&!water&&(ab(x)>=524288||ab(y)>=524288);
   const float floorZ=elevation(x,y);
   float lift=farLand?walkHeight(agent.x,agent.y)-floorZ:0;
+  if(!water&&!air&&agent.deep>0){
+   float line=freeSurface(x,y);
+   lift=line-floorZ-mn(.56f*size,waterDepth(x,y))+.022f*sin1(T*4+phase);
+  }
   if(water){
    if(waterDepth(x,y)<.42f+.75f*size)continue;
    flight=diveLevel(x,y,size,phase)-size*.69f+(freeSurface(x,y)-floorZ);
@@ -279,8 +297,10 @@ void colony(int t,Site p,bool primary){
    bonds::wild[bonds::nWild]={key,t,x,y,floorZ+lift+flight+size*.69f};
    bonds::trailXY(bonds::nWild++,agent.x,agent.y);
   }
-  if(d>(bonds::extended?150:91)||!visible({x,y,floorZ+flight+.6f*size},size*2.35f+1))continue;
-  encounter::feedingPrey=action==minds::Feed;
+  if(d>(bonds::extended?150:91)||!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
+  encounter::drinking=action==minds::Drink;
+  encounter::feedingPrey=action==minds::Feed||encounter::drinking;
+  encounter::fatigue=agent.condition;
   resting=sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
   crowdLOD=d>33*detailScale||count>540000?2:d>17*detailScale?1:0;
@@ -299,8 +319,8 @@ void colony(int t,Site p,bool primary){
   else if(air)migration::wings(x,y,floorZ+flight,facing,size,(1-agent.rest)*sin1(phase*(k<.35f?17:6)),t,id);
   else migration::creature(t,x,y,facing,size,phase,motion,id);
   modelTail=priorTail;
-  if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size);
-  encounter::feedingPrey=false;
+  if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
+  encounter::feedingPrey=encounter::drinking=false;encounter::fatigue=0;
   resting=feeding=headTurn=0;strideWeight=1;loft=-1;crowdLOD=0;
  }
  if(tracked)params[158]=live;

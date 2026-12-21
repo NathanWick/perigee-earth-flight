@@ -155,6 +155,7 @@ for(let dir=0;dir<8;dir++){
   if(err>90)delta++
  }
  worst=Math.max(worst,delta/warm.length)
+ if(dir===7)assert(delta<warm.length*.01,"cached foreground must not inherit GPU terrain shading")
  assert(worst<.05,'moving and cold views differ at '+worst)
 }
 m.edit(1,5,2,4);cpu()

@@ -31,9 +31,9 @@ const waterLab=(()=>{
   card.hidden=!show||paused||!!panel||!!s.trip||s.exitHop||!$('padWheel').hidden||
    !box.hidden||!padKeys&&typeof mobileDisplay!=='undefined'&&mobileDisplay
   if(card.hidden)return
-  const hints=placing?
+  const hints=s.skydive?['Steer','L','WASD','Look','R','Mouse',...(s.skydive.opened?[]:['Parachute','A','Space'])]:s.rover?.tractor?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Plow down · Raise':'Plow up · Lower','↓','F','Exit','Y','E']:s.rover?.roadster?['Drive','L','WASD','Jets','R','← ↑ ↓ →','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:s.rover?['Drive','RT','W','Brake / reverse','LT','S','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:placing?
    ['Place','RT','Click','Cancel','B','Esc','Rotate','LB + R','R']:
-   s.riding?['Dismount','Y','E','Camera','←','V']:
+   s.riding?['Dismount','Y','E','Camera','←','V',...(s.v>.35?[]:[s.riding.front?'Back view':'Front view','RT','Q'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift','Wheel','LB + RB','Tab']:
    ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
     s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / X':'Shift']
@@ -56,6 +56,7 @@ const waterLab=(()=>{
  }
  function clear(){
   alpine.hydro()?.clearFlood()
+  if(typeof crewWater!=='undefined')crewWater.record(0)
   last=origin=null;row=next=0;map.hidden=true
   $('rainRead').textContent='Ready · Earth'
  }
@@ -89,10 +90,11 @@ const waterLab=(()=>{
     if(eye<=bed)break
    }
    for(const [a,b,bed,range] of targets.reverse()){
-    if(m.pourBelow(a,b,bed+.08,size)){x=a;y=b;distance=range;placed=true;break}
+    if(m.pourBelow(a,b,bed+.08,size)){if(typeof crewWater!=='undefined')crewWater.record(2,a,b,bed+.08,size);x=a;y=b;distance=range;placed=true;break}
    }
    if(!placed)return notify('Aim at an open cave floor')
   }else if(!m.pourWater(x,y,size))return notify(m.floodLimited()?'Water area full · Clear water to restart':'Wait a moment for the current release')
+  if(!below&&typeof crewWater!=='undefined')crewWater.record(1,x,y,0,size)
   if(!origin||Math.max(Math.abs(x-origin[0]),Math.abs(y-origin[1]))>62){
    origin=[x,y];row=0;map.hidden=true
   }
@@ -156,6 +158,7 @@ const waterLab=(()=>{
   if(!hit){notify('Aim at open soil within reach');return false}
   const {x,y,z}=hit
   if(!(below?m.spillTinBelow(x,y,z+.08):m.spillTin(x,y))){notify('Cannot pour here · Tin still full');return false}
+  if(typeof crewWater!=='undefined')crewWater.record(below?4:3,x,y,below?z+.08:0)
   pour={x:x+(below?.5:0),y:y+(below?.5:0),z:below?z:m.terrainLevel(x,y),start:s.time}
   if(mode){origin=last=[x,y];row=next=0;map.hidden=true;m.floodFocus(x,y)}
   notify('Poured 12 L · Tin empty')

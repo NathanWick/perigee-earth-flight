@@ -355,3 +355,29 @@ body.lite #hud *{backdrop-filter:none!important}
 body.lite #hud nav button{background-color:#0b1d2fda}
 body.lite #hud #trailKit{filter:none}
 body.lite #shade{background:linear-gradient(#02061165,transparent 18%,transparent 70%,#010411a3)}
+
+/* Companion drawer. The current friend and their collar stay in reach
+   while naming, zoo management and herd settings fold away. */
+#bonds #petEdit{margin:0;border:0;padding:0}
+#petCard{display:flex;align-items:center;gap:14px;background:linear-gradient(110deg,#215b62,#113144 75%);border:1px solid #aaf9ed38;border-radius:19px;padding:12px;margin-top:14px}
+#petCard strong{font:700 21px/1.12 Space;color:white;overflow-wrap:anywhere}
+#petCard #petKind{display:block;font:14px/1.25 Space;color:#b7e5e7;margin:6px 0 0}
+#petCard svg{width:42px;flex:none;margin-left:auto;transform:rotate(-10deg)}
+#bonds .portrait{position:relative;display:block;overflow:hidden;flex:none;width:36%;border-radius:13px;background:radial-gradient(ellipse at 50% 90%,#bde89899,#85e1cc26 74%);isolation:isolate}
+#bonds #bands{margin:16px 5px}
+#bonds #bands button{width:min(11%,42px);border-radius:50%;min-height:0;padding:0}
+#bonds .petPair{display:flex;gap:8px;margin:0}
+#bonds .petPair button{flex:1;min-height:44px;padding:8px;line-height:1.1;margin:0}
+#bonds #petSave{margin:9px 0 14px;background:#25495a;color:#f4ffff}
+#bonds #petList{margin:0 0 12px;max-height:115px}
+#bonds #petList button{padding:5px 10px 5px 6px;max-width:100%}
+#bonds #petList button:before{order:2;background:var(--band)}
+#bonds #petList .portrait{width:47px;border-radius:8px}
+#bonds #petMore{width:100%;background:transparent;border-color:transparent;color:#a9cadc;font:14px Space;margin-top:6px}
+#bonds #petMore:after{content:'⌄';margin-left:6px}
+#bonds #petMore[aria-expanded=true]:after{transform:rotate(180deg)}
+#bonds #namePanel,#petExtras{padding-top:13px}
+#bonds #petName{margin-bottom:3px}
+#petTreats{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}
+#petTreats button{padding:8px 3px;font-size:14px}
+#bonds button:focus-visible{outline:3px solid #ffc26a;outline-offset:2px}

@@ -21,7 +21,7 @@ float cover(float x,float y){
  return sm(.26f,.82f,density)*sm(.24f,.62f,.76f*gap+.24f*fringe);
 }
 bool site(float x,float y){
- if((ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y))return false;
+ if(raceway::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y))return false;
  if(district::ready){
   if(district::weight(x,y)>.16f)return false;
   auto line=district::at(x,y);
@@ -54,7 +54,7 @@ bool builtOver(float x,float y,bool solid=false);
 Plot *at(int i,int j){
  auto &p=peak(i,j)?peaks[((U(i)>>1)&255)+256*((U(j)>>1)&255)]:
                    plots[(U(i)&255)+256*(U(j)&255)];
- int base=(district::ready?3:1)+(watershed::enabled?4:0);
+ int base=(district::ready?3:1)+(watershed::enabled?4:0)+(raceway::enabled?8:0);
  if(p.i!=i||p.j!=j||p.state<base||p.state>base+1){
   p.rev=0;p.i=i;p.j=j;p.id=hash(seed(i,j)^0xa3719bu);
   p.state=base+int(populate(p));

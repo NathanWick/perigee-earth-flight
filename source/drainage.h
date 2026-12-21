@@ -4,7 +4,7 @@ namespace runoff {
 constexpr int N=2048;
 constexpr float dry=-50000;
 struct Tile{int x,y,next;bool dirty,seen,wet,core;U stamp;bool bank;int adjacent[4];};
-struct Node{float z,depth,bed,spill,head,level,next,front;int slot;bool finite;};
+struct Node{float z,depth,bed,spill,head,level,next,front;int slot;bool finite,axisKnown;signed char east,north;};
 Tile tile[N];Node cells[N*64];
 int table[4096],tiles,queue[N],heap[N*64+1],len;
 bool pending,busy,live;
@@ -39,6 +39,7 @@ int moving[N*64],movingCount;
 float remainder;
 namespace river {namespace lake{void clear();float surface(float,float);} extern int halo;void init(int);}
 namespace reach{void reset();}
+#include "surge.h"
 namespace passage{
  void reset();void refresh();void settle();int tick();int work();
  bool snapshot();void restore();
@@ -59,7 +60,7 @@ int footprint(int x,int y,bool add=false){
 }
 API(flowLimited) int hydraulicLimit(){return limited;}
 void reset(){
- passage::reset();reach::reset();river::lake::clear();
+ surge::active=false;passage::reset();reach::reset();river::lake::clear();
  river::halo=0;limited=false;
  if(recorded)memset(buckets,0,sizeof buckets);
  recorded=0;
@@ -81,8 +82,20 @@ int get(int i,int j,bool add=false){
   tile[id].adjacent[k]=other;
   if(other>=0)tile[other].adjacent[k^1]=id;
  }
- for(int a=0;a<64;a++){auto &n=cells[id*64+a];n.depth=-1;n.front=0;n.level=dry;n.finite=false;}
+ for(int a=0;a<64;a++){auto &n=cells[id*64+a];n.depth=-1;n.front=0;n.level=dry;n.finite=n.axisKnown=false;}
  return id;
+}
+namespace regional {void resolve();}
+void regionalChange(int x,int y,int r){
+ regional::resolve();
+ // Wake only existing detail within the footprint, without reserving
+ // millions of dry metre tiles for a high-altitude brush.
+ for(int i=0;i<tiles;i++){
+  auto &t=tile[i];
+  if(sq(t.x*8+4-x)+sq(t.y*8+4-y)<=sq(r+12))t.dirty=pending=true;
+ }
+ if(flood::on)pending=true;
+ ++layout;++epoch;
 }
 void changed(int x,int y,int r){
  int left=(x-r-5)>>3,right=(x+r+5)>>3,low=(y-r-5)>>3,high=(y+r+5)>>3;
@@ -151,6 +164,13 @@ int pop(bool high){
  }
  return out;
 }
+// A cut lowers the existing stream with the rock. Only regional routing
+// can raise it back to the inlet head. Soil, voxel walls and positive
+// stamps displace water above that datum, never raise the source itself.
+float localChange(float x,float y){
+ float net=regions::offset(x,y);
+ return sculpt::localOffset(x,y)+(net-regions::cutDatum(x,y,net));
+}
 void refresh(int id){
  auto &t=tile[id];t.dirty=false;t.wet=false;
  for(int a=0;a<64;a++){
@@ -159,11 +179,13 @@ void refresh(int id){
   if(fresh){
    float soil=land(x,y);
    n.depth=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
-   n.z=baseTerrain(x,y);
    n.finite=n.depth>0&&soil>=.12f&&flood::discover(x,y);
   }
   float previous=fresh?0:mx(0,n.level-n.bed);
-  n.bed=n.z+sculpt::offset(x,y)-n.depth;
+  float shift=regions::offset(x,y);
+  float cut=regions::cutDatum(x,y,shift);
+  if(fresh||regions::near(x,y))n.z=baseTerrain(x,y)+cut;
+  n.bed=n.z+(shift-cut)+sculpt::localOffset(x,y)-n.depth;
   if(auto b=lookup(x,y)){
    if(b->top>b->base)n.bed=mx(n.bed,b->top);
    else n.bed+=b->top-b->base;
@@ -371,6 +393,7 @@ API(restoreFlow) void restoreFlow(int count){
  river::lake::rebuild();reach::sync();schedule();stored=false;++epoch;
 }
 #include "flood.h"
+#include "region-flow.h"
 // Open channels above or below ground use the same wetting front,
 // acceleration by head difference and recession on a disconnected bed.
 constexpr float flowDt=1.f/30;
@@ -396,6 +419,8 @@ void advanceChannel(Node &n,float goal,float supply,float excess,float dt){
 API(flowStep) int flowStep(float seconds){
  if(!live)return 0;
  update();
+ if(surge::active&&seconds>0)surge::tick(mn(.35f,seconds));
+ regional::step(mn(.35f,mx(0,seconds)));
  reach::step(mn(.35f,mx(0,seconds)));
  // One fixed clock for every connected channel. Even when a slow
  // frame spans multiple ticks, an opening exchanges water each tick,
@@ -407,7 +432,7 @@ API(flowStep) int flowStep(float seconds){
  }
  auto surface=[](){return movingCount||river::lake::previous||river::lake::filling();};
  auto active=[&](){return surface()||flood::awake||passage::work();};
- if(!active()){remainder=0;return 0;}
+ if(!active()){remainder=0;return regions::active;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=flowDt;
  // One tenth of a second in float falls just shy of three ticks.
@@ -482,16 +507,50 @@ API(flowStep) int flowStep(float seconds){
   }
  }
  if(!active())remainder=0;
- return movingCount+passage::work();
+ return movingCount+passage::work()+regions::active;
 }
 // Cache exclusions, never a water level. Shelves may still fill in
 // the future, so the whole candidate area stays live. Free floods can
 // leave the grid without a routing change and always bypass this cache.
-U stamp(float x,float y,U &excluded){
+// Cache only a unique interior flow path, never a water level. A
+// neighbouring edit can re-route the same bed without moving its rock.
+struct Bed {float rock,channel; U survey;int owner;float arrival;};
+U basinStamp(float x,float y,Bed *bed){
+ if(!regions::near(x,y))return 0;
+ if(!bed)return regional::stamp(x,y);
+ if(bed->survey!=regional::surveyVersion){
+  bed->survey=regional::surveyVersion;
+  bed->owner=-1;
+  auto b=regions::bounds(x,y);
+  for(int i=b.start;i<b.end;i++){
+   auto &s=regions::list[i];
+   if(s.kind!=44||s.distance2(x,y)>sq(s.r))continue;
+   int k=s.cell(x,y);
+   if(bed->owner>=0||!s.end||s.ocean[k]!=2||!s.route[k]||s.distance2(x,y)==sq(s.r)){
+    bed->owner=-1;break;
+   }
+   bed->owner=i;bed->arrival=regional::arrival(s,x,y,k);
+  }
+ }
+ if(bed->owner<0)return regional::stamp(x,y);
+ auto &s=regions::list[bed->owner];
+ // After first passage the sheet has constant depth and zero current
+ // until the common pool catches it. Don't invalidate either mesh
+ // through that interval. The final tick must still publish its stamp.
+ auto &p=regional::pools[s.component];
+ if(s.front<s.end&&s.front-bed->arrival>=p.spread+1&&s.stage<=regional::sheetBed(x,y,bed->rock))
+  return ~regional::surveyVersion;
+ return s.front>=s.end-s.fill||s.front>bed->arrival?s.wetStamp:0;
+}
+U stamp(float x,float y,U &excluded,Bed *bed=nullptr){
+ // A large moving shoreline can cross previously dry cached vertices
+ // without creating a single metre tile. All mesh passes track it.
+ U basin=basinStamp(x,y,bed);
+ if(surge::near(x,y))basin^=surge::stamp;
  if(!flood::on){
-  if(excluded==layout)return 0;
+  if(excluded==layout)return basin;
   if(!reach::count&&!gridArea.overlaps(x,y,0)&&!river::lake::bounds.overlaps(x,y,0)){
-   excluded=layout;return 0;
+   excluded=layout;return basin;
   }
  }
  int a=gridArea.overlaps(x,y,0)?get(int(fl(x))>>3,int(fl(y))>>3):-1;
@@ -501,7 +560,7 @@ U stamp(float x,float y,U &excluded){
  if(a<0&&watch&&river::lake::surface(x,y)>dry)mark^=epoch;
  if(reach::count)mark^=reach::wetStamp(x,y,watch);
  if(!watch&&!flood::on)excluded=layout;
- return mark;
+ return mark+basin;
 }
 
 // Estimate the current on a wet surface from the downhill differences
@@ -509,9 +568,33 @@ U stamp(float x,float y,U &excluded){
 V current(int x,int y){
  if(busy)return {};
  if(flood::water(x,y)>.001f)return flood::velocity(x,y);
- int i=index(x,y);if(i<0)return {};
+ int i=index(x,y);if(i<0)return regional::current(x,y);
  update();auto &n=cells[i];
+ // A detail tile can hold a dry bank or the original stream under a
+ // travelling sheet. Take velocity from the same layer as the surface.
+ if(regions::active&&regions::near(x,y)&&regional::surface(x,y)>n.level)
+  return regional::current(x,y);
  if(n.level<=n.bed+.001f)return {};
+ // The surface of a draining reach slopes back toward the dry gap.
+ // Its moving water still has downstream momentum. Advect the live part
+ // of the column along its own course, leaving trapped water at rest.
+ // Lateral spills, newly cut channels and freely poured water retain
+ // the connected-surface solver below.
+ auto &r=river::state[i];
+ if(!n.finite&&n.depth>.001f&&(r.downstream||r.pool||n.level<=n.z&&n.head==n.z)){
+  if(r.pool&&n.level>n.z+.001f)return {};
+  if(!n.axisKnown){
+   float u=0,v=0;
+   if(land(x,y)<.12f||!reach::flatAxis(x,y,u,v))u=v=0;
+   n.east=int(127*u);n.north=int(127*v);n.axisKnown=true;
+  }
+  if(n.east||n.north){
+   float floor=r.downstream?mx(n.bed,r.pond):n.bed;
+   float mobile=mx(0,n.level-floor);
+   float speed=1.38f*root(sat(mobile/mx(.08f,n.z-floor)));
+   return V{float(n.east),float(n.north),0}*(speed/127);
+  }
+ }
  V d={};
  for(int k=0;k<4;k++){
   int a=neighbour(i,k);if(a<0)continue;
@@ -543,7 +626,7 @@ Sample point(int x,int y){
  // A filled column is dry. Do not pull the water mesh at the
  // neighbouring wet bank down to the old river bottom.
  if(n.depth>0&&n.bed>n.z&&lookup(x,y))
-  return {d,d>.001f?n.level-n.z-sculpt::offset(x,y):0};
+  return {d,d>.001f?n.level-n.z-localChange(x,y):0};
  return {d,d-n.depth};
 }
 Sample localSample(float x,float y){
@@ -558,10 +641,54 @@ Sample localSample(float x,float y){
  return {mix(mix(a.depth,b.depth,u),mix(c.depth,d.depth,u),v),
          mix(mix(a.lift,b.lift,u),mix(c.lift,d.lift,u),v)};
 }
-Sample baseline(float x,float y){
+// A submerged block occupies volume only to its top. A block breaking
+// the surface has no water over it. Keep lift relative to the terrain
+// origin shared by the collision, map and mesh queries.
+Sample overSolid(float x,float y,float rock,float rise,float channel){
+ if(auto c=lookup(fl(x),fl(y))){
+  float depth=rock+rise-c->top;
+  return depth>.001f?Sample{depth,rise}:Sample{0,0};
+ }
+ return {channel+rise,rise};
+}
+// A mesh vertex may retain static bathymetry until its terrain revision
+// changes. Never retain the moving free surface or the local solver state.
+Sample baseline(float x,float y,Bed *bed=nullptr){
  if(busy)return {-1,0};
  if(pending)update();
  auto a=localSample(x,y);
+ if(bed&&bed->survey==regional::surveyVersion&&bed->owner>=0&&bed->channel>=0&&a.depth<0){
+  auto &s=regions::list[bed->owner];
+  float rise=regional::columnLevel(s,s.front-bed->arrival,bed->rock,x,y)-bed->rock;
+  if(rise>0)return overSolid(x,y,bed->rock,rise,bed->channel);
+ }
+ if(regions::tide(x,y)){
+  float dz=bed?bed->rock:terrainZ(x,y);
+  if(dz<0&&(a.depth<0||a.lift< -dz))return overSolid(x,y,dz,-dz,0);
+ }
+ if(regions::near(x,y)){
+  float level=regional::surface(x,y,bed?bed->rock:dry);
+  if(level>dry){
+   float rock=bed?bed->rock:terrainZ(x,y);
+   float dz=level-rock;
+   // The surveyed channel lies below the terrain reference. A rising
+   // mound can therefore have a negative lift and still be underwater.
+   if((a.depth<0||a.lift<dz)&&(dz>0||localChange(x,y)>0)){
+    float depth=bed&&bed->channel>=0?bed->channel:basinDepth(x,y,shoreDistance(x,y),false);
+    if(bed)bed->channel=depth;
+    if(depth+dz>0)return overSolid(x,y,rock,dz,depth);
+   }
+  }
+ }
+ if(a.depth<0&&regions::near(x,y)){
+  float shift=localChange(x,y);
+  if(shift>0){
+   float soil=land(x,y);
+   if(soil<.12f&&terrainZ(x,y)>0)return {0,0};
+   float d=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+   if(d>0){float left=mx(0,d-shift);return {left,left? -shift:0};}
+  }
+ }
  if(a.depth<0&&flood::lakeCount){
   int i=fl(x),j=fl(y);
   auto depth=[](int u,int v){
@@ -583,7 +710,7 @@ Sample baseline(float x,float y){
  // At capacity, retain the unedited hydraulic datum. An unsupported
  // earthwork may displace water, but must never lift an entire river.
  if(limited&&a.depth<0&&sculpt::nearby(x,y)){
-  float dz=sculpt::offset(x,y);
+  float dz=localChange(x,y);
   if(dz!=0){
    float soil=land(x,y),d=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
    if(d>0){float left=mx(0,d-dz);return {left,left-d};}
@@ -613,8 +740,22 @@ Sample baseline(float x,float y){
  }
  return {depth-drop*blend,-drop*blend};
 }
-Sample sample(float x,float y){
- auto a=baseline(x,y);
+Sample sample(float x,float y,Bed *bed=nullptr){
+ auto a=baseline(x,y,bed);
+ if(!busy&&surge::near(x,y)){
+  if(a.depth<0){
+   float soil=land(x,y);
+   a.depth=modified(fl(x),fl(y))?0:basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+  }
+  float d=mx(-a.depth,surge::displacement(x,y));
+  if(d>0&&a.depth<=0){
+   // Avoid splashing over a bank between coarse nodes.
+   int i=fl((x-surge::cx)/surge::spacing+.5f)+surge::half,j=fl((y-surge::cy)/surge::spacing+.5f)+surge::half;
+   const auto &p=surge::grid[i+j*surge::side];
+   d=mn(d,mx(0,p.level+p.eta-terrainZ(x,y)-a.lift));
+  }
+  a.depth+=d;a.lift+=d;
+ }
  if(!flood::on||busy)return a;
  int i=fl(x),j=fl(y);
  float u=x-i,v=y-j;
@@ -631,6 +772,18 @@ Sample sample(float x,float y){
 // Walk on exposed sediment instead of hovering at the old waterline.
 // Do not change the geologic reference used by the terrain editor.
 float floorShift(float x,float y){
+ // Natural oceans expose the waterline as the flight/footing reference.
+ // Apply the same convention to a newly submerged district.
+ if(!busy&&regions::tide(x,y))return mx(0,-terrainZ(x,y));
+ if(!busy&&regions::near(x,y)){
+  float level=regional::surface(x,y);
+  if(level>dry){
+   float rise=level-terrainZ(x,y);
+   if(rise>=0)return rise;
+   if(localChange(x,y)>0)return baseline(x,y).lift;
+   return 0;
+  }
+ }
  if((!tiles&&!reach::count&&!flood::lakeCount)||busy)return 0;
  auto a=flood::lakeCount?sample(x,y):baseline(x,y);
  return a.depth<0?0:mn(0,a.lift);
@@ -638,6 +791,11 @@ float floorShift(float x,float y){
 // The canvas map queries only modified water. Untouched land does not
 // require a terrain evaluation and keeps its original coverage.
 API(impounded) int impounded(float x,float y){
+ if(regions::near(x,y)){
+  auto c=lookup(fl(x),fl(y));
+  float top=c?float(c->top):terrainZ(x,y);
+  if((top<0&&regions::tide(x,y))||regional::surface(x,y)>top)return 1;
+ }
  if(!tiles&&!flood::on)return 0;
  if(pending)update();
  int k=flood::id(fl(x),fl(y));

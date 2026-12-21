@@ -16,6 +16,7 @@ void updateParking(){
 bool blocked(Fir tree){
  using namespace grove;
  float x=tree.x,y=tree.y;
+ if(regions::cover(x,y)==1)return true;
  if(gone(x,y))return false; // Never erase a saved stump.
  if(modified(fl(x),fl(y)))return true;
  if(params[16]==1&&ab(x-parkedX())<10&&ab(y-parkedY())<10&&
@@ -65,7 +66,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  float edge=upper?mn(1200,890*rangeScale):mn(611,570*rangeScale);
  float size=skyline?treeCover(d):sm(edge,.55f*edge,d/stagger)*
      sm((upper?2040:1650)*stagger,upper?890:580,h);
- if(size<=.002f||weather::bare(t.x,t.y))return;
+ if(size<=.002f||weather::bare(t.x,t.y)||regions::cover(t.x,t.y))return;
  float w=t.h,a=rand1(id+42)*TAU;
  LocalRig rig;
  V o={t.x-modelTile.x,t.y-modelTile.y,z-.18f},top=o+V{0,0,w};
@@ -94,7 +95,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   float h0=flat?.64f:broad?.52f:.26f;
   V tip=top-V{0,0,w*(k?.21f:0)},bottom=o+V{0,0,w*(h0+(k?0:.19f*second))};
   if(!shadowPass)bottom.z=mix(top.z,bottom.z,footprint*height);
-  float r=w*footprint*(flat?.52f:kind==10||kind==15?.19f:broad?.31f:.19f)*(k?second:1-.12f*second);
+  float r=w*variation::spread(id)*footprint*(flat?.52f:kind==10||kind==15?.19f:broad?.31f:.19f)*(k?second:1-.12f*second);
   V prev={},upper={};
   for(int j=0;j<=sides;j++){
    int index=(j%sides)*(6/sides);
@@ -123,7 +124,7 @@ void draw(){
  const float full=mn(611,570*rangeScale);
  const float radius=shadowPass?89:mn(1200,890*rangeScale);
  int start=count;
- const int budget=(quick?92000:compact?147000:235000)*mx(1,1+.3f*(treeScale()-1));
+ const int budget=(quick?92000:compact?147000:235000)*mx(1,1+.16f*(treeScale()-1));
  // Expanding rings keep near interactive trees ahead of skyline detail.
  int cx=fl(X/spacing),cy=fl(Y/spacing);
  const float core=shadowPass?radius:h>=1650?0:full+3;
@@ -132,7 +133,7 @@ void draw(){
   float radial=u*u+v*v;
   if(radial>sq(radius+3))return;
   if(outer?radial<=sq(core):radial>sq(core))return;
-  if(!shadowPass&&u*front.x+v*front.y< -34-guard-ab(front.z)*(h+36))return;
+  if(!shadowPass&&!cachedGrove&&u*front.x+v*front.y< -34-guard-ab(front.z)*(h+36))return;
   if(outer){
    float stagger=.77f+.23f*rand1(hash(seed(i,j)^0xa3719bu)+74);
    if(radial>sq(radius*stagger+3)||h>2040*stagger)return;
@@ -268,7 +269,7 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
  if(cleared[siteIndex(x,y,layer)].layer)return false;
  if(layer){
   U id=seed(x,y);float a=(x+rand1(id))*9,b=(y+rand1(id+1))*9;
-  if(sq(a-cx)+sq(b-cy)>sq(range)||tracks::hit(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||raceway::lane(a,b)||regions::cover(a,b)==1||tracks::hit(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
   float z=elevation(a,b);
   if((draw&&!visible({a,b,z},2))||sculpt::offset(a,b)<-.06f||!supportedPatch(a,b))return false;
   float k=sm(.04f,.25f,land(a,b))*(.25f+1.3f*sq(rand1(id+3)));
@@ -278,7 +279,7 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   U id=hash(seed(x,y)^0x735389u);
   float a=(x+rand1(id+1))*3,b=(y+rand1(id+2))*3;
 
-  if(sq(a-cx)+sq(b-cy)>sq(range)||!site(a,b)||tracks::hit(a,b)||modified(fl(a),fl(b)))return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||regions::cover(a,b)==1||!site(a,b)||tracks::hit(a,b)||modified(fl(a),fl(b)))return false;
   float z=terrainZ(a,b);
   if((draw&&!visible({a,b,z},1.8f))||z>395||land(a,b)<.48f||waterDepth(a,b)>.01f||strata::cut(a,b)||!supportedPatch(a,b))return false;
   auto bio=habitat(a,b);
@@ -338,26 +339,31 @@ void floor(){
    fern(origin,size,id,mix(rgb(0x70a93b),rgb(0x28614c),snow));
   }else{
    V leaf=mix(rgb(0x195743),rgb(0x93ba35),rand1(id+38)*(.98f-snow*.63f));
-   // Keep a solid silhouette. The four lobes grow out of a shared
+   // Keep a solid silhouette. The overlapping lobes grow out of a shared
    // low-poly core. The site's species never depends on its faded size.
    float dist=d/(detailScale*(.90f+.20f*rand1(id+32)));
    float lobes=sm(quick?26:35,quick?13:18,dist);
    float leaves=sm(22,12,dist),fruit=sm(17,10,dist);
    float frost=sm(.12f,.74f,snow);
+   const float width=variation::spread(id),height=variation::depth(id);
    if(lobes<1){
     float core=size*(1-lobes*lobes);
     V p=pos(0,0,size*.37f);
-    oval(p,{core*.60f,core*.59f,core*.44f},leaf,5);
+    oval(p,{core*.60f*width,core*.59f*width,core*.44f*height},leaf,5);
     if(frost>.01f)oval(p+axisZ*(.29f*core),{.51f*core,.48f*core,.14f*core*frost},rgb(0xd9ecff),4);
    }
    if(lobes<.01f)return;
    float w=size*lobes;
-   for(int i=0;i<4;i++){
-    V p=pos(.32f*w*cos1(2.4f*i),.32f*w*sin1(2.4f*i),size*.37f+w*(.075f*i-.11f));
-    oval(p,{w*.39f,w*.37f,w*.33f},leaf*(.8f+.16f*i),6);
+   const int clusters=variation::lobes(id);
+   for(int i=0;i<clusters;i++){
+    float a=TAU*i/clusters+.41f*rand1(id+725+i);
+    float reach=w*width*(.23f+.115f*rand1(id+920+i));
+    V p=pos(reach*cos1(a),reach*sin1(a),size*.37f+w*(.24f*rand1(id+750+i)-.11f));
+    float radius=w*(.86f+.31f*rand1(id+821+i));
+    oval(p,{radius*.39f*width,radius*.37f*width,radius*.33f*height},leaf*(.82f+.44f*rand1(id+324+i)),6);
     if(leaves>.01f)for(int j=0;j<11;j++){
-     float a=j*2.4f+i,dx=cos1(a),dy=sin1(a);
-     V u=V{dx,dy,.42f+rand1(id+51+j)}*w;
+     float a=j*2.4f+i+.52f*rand1(id+101*i+j),dx=cos1(a),dy=sin1(a);
+     V u=V{dx*width,dy*width,(.26f+rand1(id+51+j))*height}*(w*(.92f+.31f*rand1(id+i*97+j)));
      V h=V{-dy,dx,0}*(.077f*w*leaves);
      V b=p+u*.23f,t=b+u*(.18f*leaves);
      V q=mix(b,t,.54f)+V{0,0,.042f*w*leaves};

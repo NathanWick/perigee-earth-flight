@@ -25,7 +25,7 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
-namespace runoff {namespace passage{void altered(int,int,int);}float floorShift(float,float);void reset();void changed(int,int,int);void touch(int,int);}
+namespace runoff {void regionalChange(int,int,int);namespace passage{void altered(int,int,int);}float floorShift(float,float);void reset();void changed(int,int,int);void touch(int,int);}
 #include "tracks.h"
 
 API(worldRevision) U worldRevision(){return revision;}
@@ -49,9 +49,11 @@ int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 namespace sanctuary {extern int last;}
 namespace joinery {void reset();}
 namespace weather {void resetFoliage();}
+namespace nature::minds{void clearHabits();}
 API(resetWorld) void resetWorld(){
+ nature::minds::clearHabits();
  weather::resetFoliage();
- framewood::reset();runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
+ drawn::clear();framewood::reset();runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
 }
@@ -140,6 +142,29 @@ API(edit) int edit(int x,int y,int z,int mat){
  else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:4);
  else if(mat==37||mat==39)bedCache::brush(x,y,mat==39?41:13);
  if(mat==39){stored=false;return strata::chamber(x,y,z);}
+ if(mat>=44&&mat<=48){
+  bedCache::last=bedCache::baseline=revision;
+  // Negative radius tags the new fill falloff in the journal. Existing
+  // positive stamps always replay the original field without migration.
+  bool playerFill=mat==45&&z<0&&z>=-1500000;
+  if(playerFill)z=-z;
+  if(!regions::add(x,y,z,mat,terrainZ(x,y),playerFill))return 0;
+  stored=false;
+  if(mat<47)runoff::regionalChange(x,y,z);
+  return 1;
+ }
+ if(mat==19){
+  if(z< -51200000||z>230400255)return 0;
+  int n=sculpt::brush(x,y,z,mat);
+  if(n){bedCache::brush(x,y,6,true);stored=false;runoff::changed(x,y,4);}
+  return n;
+ }
+ if(mat==43){
+  bedCache::brush(x,y,5,true);stored=false;
+  int n=sculpt::brush(x,y,z,mat);
+  if(n)runoff::changed(x,y,3);
+  return n;
+ }
  if(mat==38){if(z!=35&&z!=50)return 0;stored=false;int n=sculpt::brush(x,y,z,mat);if(n)runoff::changed(x,y,3);return n;}
  if(mat==37){stored=false;int n=sculpt::brush(x,y,0,mat);if(n)runoff::changed(x,y,10);return n;}
  if(mat==36){stored=false;return embankment(x,y,z);}

@@ -257,9 +257,7 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 #optionsPage .rangeSetting small{display:block;line-height:1.35;color:#c1d5df}
 
 /* The binding tool sits after the ten numbered slots. */
-#belt #tool10{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:57px;background:#123e46;border-color:#59ab9f;color:#9ef8e1;font:600 11px/1 Space,system-ui}
-#belt #tool10 svg,#bindDock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#belt #tool10:is(:hover,[aria-pressed=true]){background:#81f6d5;border-color:#c6fff0;color:#083035}
+#bindDock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #bindDock{position:absolute;bottom:calc(max(17px,env(safe-area-inset-bottom)) + 65px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;box-sizing:border-box;max-width:calc(100vw - 16px);padding:10px 12px;background:linear-gradient(145deg,#113142fa,#051522fa);border:1px solid #96e8d68a;border-radius:19px;box-shadow:0 6px 25px #03122266;color:#f7fdff;pointer-events:auto;font:14px Space,system-ui;touch-action:manipulation;user-select:none;z-index:4}
 #bindDock{width:max-content}
 #bindDock[hidden],#bindDock button[hidden]{display:none}
@@ -291,9 +289,6 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 body:has(#bindDock:not([hidden])) :is(#chop,#exit,#interact,#useItem,#pacing,#questArrow,#footHints){display:none!important}
 body:has(#bindDock:not([hidden])) #space{cursor:crosshair}
 @media(max-width:590px){
- #belt:has(#tool10){gap:1px;padding:4px}
- #belt:has(#tool10) button{width:calc((100vw - 63px)/10);max-width:44px;min-width:0}
- #belt #tool10{width:41px;font-size:10px}
  #bindDock button{padding:6px}
 }
 @media(min-height:521px) and (max-width:850px),(min-height:521px) and (pointer:coarse){
@@ -385,14 +380,6 @@ body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,syst
 #padWheel #wheelCancel{color:#bad0e2;font-size:.88em}
 #hud:has(#padWheel:not([hidden])) :is(#miniMap,#pacing,#questArrow,#belt,#joinTools,#objectUse,#bindDock,#chop,#aim,#exit,#note,#interact){visibility:hidden!important}
 #groundSample:not(:empty){margin-top:8px;border-top:1px solid #84cddd42;padding-top:7px;color:#9efce0;line-height:1.4}
-#belt #tool11{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:50px;background:#204057;border-color:#659bba;color:#cdefff;font:600 11px Space}
-#belt #tool11 svg{width:21px;height:21px;fill:#74ebc7;stroke:#c5fff3;color:#1a4662}
-#belt #tool11:is(:hover,[aria-pressed=true]){background:#95e6fa;color:#143348}
-@media(max-width:620px){
- #belt:has(#tool11){gap:1px;padding:4px}
- #belt:has(#tool11) button{width:calc((100vw - 105px)/10);max-width:44px;min-width:0}
- #belt #tool10,#belt #tool11{width:41px;font-size:10px}
-}
 /* Keep the movement controls clear of the tool belt in landscape. */
 @media(max-height:520px) and (max-width:850px),(max-height:520px) and (pointer:coarse){
  body.walking:not(.gamepad) #walkControls{bottom:65px;align-items:flex-end}
@@ -472,3 +459,140 @@ body.riding #hud #pilot{left:auto;right:var(--edge);bottom:max(17px,env(safe-are
 #objectUse[hidden]{display:none}
 #objectUse[data-seat=true]{top:auto;bottom:calc(20px + env(safe-area-inset-bottom))}
 #hud:has(#objectUse[data-seat=true]:not([hidden])) :is(#aim,#toolHint,#contextAction,#padHints,#exit,#chop,#pack,#removeBar){visibility:hidden}
+
+#belt button[hidden]{display:none!important}
+
+#pilotGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#menu #pilotGrid button{display:flex;border-radius:18px;flex-direction:column;justify-content:center;gap:1px;padding:4px 0 9px;font:15px Space,system-ui;background:radial-gradient(ellipse at center,#2e596f,#0c2437);border:2px solid #477084;margin:0;color:#edfaff}
+.pilotPortrait{aspect-ratio:220/288;background:url(explorers.webp?v=145) 0 center/1100% 100% no-repeat;filter:drop-shadow(0 6px 3px #0005)}
+#pilotGrid i{width:100%;max-width:clamp(65px,11.6dvh,125px)}
+#wheelPilot{height:92%}
+#dialFace .dialBadge i.pilotPortrait{height:100%;width:auto;border-radius:0}
+#menu #pilotGrid [aria-pressed=true]{border-color:#77efd4;color:#98ffdd;background:radial-gradient(ellipse at center,#388e86,#103645)}
+#menu #pilotGrid button:is(:hover,:focus-visible){border-color:#ffda90;outline:2px solid #ffbd6444}
+
+#menu:has(#pilotPage:not([hidden])){width:min(630px,94vw)}
+@media(max-height:780px){#menu:has(#pilotPage:not([hidden])) .menuTop img{width:155px}}
+@media(max-width:460px){#pilotGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Direct tabletop actions keep the object and the work surface in sight. */
+#tableActions:not([hidden]){
+ position:fixed;z-index:36;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ width:max-content;max-width:96vw;box-sizing:border-box;padding:9px 12px 8px;
+ border:1px solid #9ed9ff66;background:linear-gradient(#123248fa,#051724fa);
+ border-radius:23px;color:#f1fbff;box-shadow:0 10px 42px #00162866;font:14px Space,system-ui
+}
+#tableActions header{position:static;pointer-events:auto;display:flex;align-items:center;gap:13px;padding:0 3px 6px}
+#tableActions strong{font-size:16px;color:#88ffe0}
+#tableActions small{font:12px/1.2 Inter,system-ui;max-width:180px}
+#tableActions div{display:flex;gap:7px;overflow-x:auto;scrollbar-width:thin;padding:3px 0}
+#tableActions button{color:inherit;display:grid;place-items:center;background:#18394f;border:1px solid #42627a;
+ font:13px/1.1 Space,system-ui;text-align:center;border-radius:14px;gap:4px;min-width:84px;padding:8px 9px}
+#tableActions svg{width:31px;height:31px;color:#a6e3ff}
+#tableActions [data-close]{min-width:30px;padding:3px;margin-left:auto;font-size:18px}
+#tableActions [aria-pressed=true]{background:#8bf1d8;border-color:#bbffee;color:#092c37}
+#tableActions [aria-pressed=true] svg{color:inherit}
+#tableActions [aria-disabled=true]{opacity:.58}
+#tableActions footer{font:12px Mono,monospace;text-align:center;padding:6px 0 0;color:#c4e6f5}
+body:has(#tableActions:not([hidden])) :is(#belt,#toolHint,#contextAction,#aim,#chop,#useItem,#padHints){visibility:hidden}
+@media(max-height:490px){
+ #tableActions:not([hidden]){bottom:5px;padding:5px 8px}
+ #tableActions button{padding:4px 6px}#tableActions svg{width:20px;height:20px}
+}
+@property --hold-arc{syntax:"<angle>";inherits:true;initial-value:0deg}
+@keyframes wheelFill{from{--hold-arc:0deg}to{--hold-arc:360deg}}
+@keyframes wheelPulse{0%,70%{opacity:.82}100%{opacity:1;filter:drop-shadow(0 0 5px var(--key))}}
+#dialFace:is([data-filling=pad],[data-filling=key]) #dialChoices [aria-current=true] .dialBadge::after,
+#padWheel:is([data-filling=pad],[data-filling=key]) [aria-current=true]::after{
+ content:"";position:absolute;inset:-.92cqw;border-radius:50%;pointer-events:none;
+ background:conic-gradient(white 0deg,var(--key) var(--hold-arc),#071d32a6 var(--hold-arc));
+ mask:radial-gradient(closest-side,transparent calc(100% - .65cqw),black calc(100% - .54cqw));
+ animation:wheelPulse var(--hold-time) ease-out forwards
+}
+#dialFace[data-filling=key] #dialChoices [aria-current=true] .dialBadge::after,
+#padWheel[data-filling=key] [aria-current=true]::after{animation:wheelFill var(--hold-time) linear forwards,wheelPulse var(--hold-time) ease-out forwards}
+@media(prefers-reduced-motion:reduce){#padWheel[data-filling] [aria-current=true]::after{filter:none}}
+
+#padWheel[data-examples=true]{width:min(76vmin,750px)}
+#padWheel,#padWheel[data-dense=true]{--dialIcon:15cqw}
+#padWheel[data-dense=true]{--dialIcon:13.5cqw}
+#padWheel [data-action] svg,#padWheel[data-mode=ship] [data-action] svg{width:77%;height:77%}
+#padWheel [data-action] svg.art{width:90%;height:90%}
+#padWheel .hub{gap:.65cqw}
+#padWheel #wheelArt{flex:none;height:14cqw;color:var(--key)}
+#padWheel :is(#wheelArt,.dialExample) svg{width:100%;height:100%;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#padWheel :is(#wheelArt,.dialExample) svg.art{stroke:none;fill:currentColor}
+#padWheel #wheelStep{padding-top:.6cqw}
+#padWheel .hub strong{font-size:3.9cqw}
+#padWheel :is(#wheelArt,.dialExample) .pilotPortrait{display:block;height:100%}
+#padWheel:not([data-choice=""]) #wheelBadge{display:none}
+
+#fieldCard{position:fixed;right:var(--edge,18px);top:76px;z-index:6;box-sizing:border-box;width:clamp(214px,18vw,256px);padding:13px;background:linear-gradient(150deg,#113648f5,#051725f0 70%);border:1px solid #8bd1da66;border-radius:20px;box-shadow:0 10px 28px #03121d38;color:#f2ffff;font:13px Space,system-ui;pointer-events:none}
+#fieldCard header{position:static;justify-content:flex-start;display:flex;align-items:center;gap:10px}
+#fieldName{font-size:18px;margin:2px 0;line-height:1.08;overflow-wrap:anywhere}
+#fieldKind{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:#9edbdf}
+#fieldState{display:block;font-weight:650;color:#ccf6ee;font-size:12px;line-height:1.3}
+#fieldImage{width:32%;position:relative;isolation:isolate;flex:none;overflow:hidden;border-radius:16px;background:#092538;font-size:31px;text-align:center}
+#fieldImage canvas,#fieldImage .portrait{width:100%;display:block;position:relative;aspect-ratio:208/164}
+#fieldMeters{display:grid;gap:11px;margin:14px 0 10px}
+.fieldRow{--tone:#79edb0;display:grid;align-items:center;gap:4px 8px;grid-template-columns:23px 1fr auto;line-height:1.1}
+.fieldRow[data-tone=red]{--tone:#ff8076}.fieldRow[data-tone=gold]{--tone:#ffd275}.fieldRow[data-tone=blue]{--tone:#74d9ff}.fieldRow[data-tone=unknown]{--tone:#bfd6e6}
+.fieldRow>span{font-weight:700}.fieldRow svg{grid-row:1/3;width:22px;height:22px;fill:var(--tone)}
+.fieldRow strong{color:var(--tone);font-variant-numeric:tabular-nums}
+.fieldTrack{grid-column:2/4;background:#304859;border-radius:9px;height:8px;overflow:hidden}
+.fieldTrack i{display:block;height:100%;border-radius:9px;background:var(--tone);transition:width .26s,background .26s}
+.fieldRow small{grid-column:2/4;color:#b9d1dd;font-size:11px}
+.fieldRow[data-tone=red] small{color:#ffb2aa}
+#fieldFacts{color:#c2d8e4;font-size:12px;line-height:1.4}
+#fieldCard footer{display:flex;justify-content:space-between;gap:6px;padding-top:9px;margin-top:8px;border-top:1px solid #b2ecff28}
+#fieldCard button{pointer-events:auto;background:transparent;color:#adeddf;border:0;font:600 12px Space,system-ui;padding:2px 0}
+#fieldCloseKey{display:inline-block;padding:3px 5px;border:1px solid #85cecc88;background:#184253;border-radius:6px}
+@media(max-height:700px),(max-width:760px){
+ #fieldCard{width:197px;padding:9px;font-size:12px;right:8px}
+ #fieldMeters{gap:6px;margin:8px 0}.fieldTrack{height:6px}
+ #fieldName{font-size:15px}#fieldFacts{font-size:11px}
+}
+@media(max-height:540px){#fieldCard .fieldRow small,#fieldFacts,#fieldKind{display:none}#fieldCard{transform:scale(.88);transform-origin:top right}}
+
+#census{background:#0a2131;color:#ecfffb;border:1px solid #629395;border-radius:20px;max-height:75vh;width:min(600px,92vw);padding:18px}
+#census form{display:flex;align-items:center;gap:8px}#census h2{flex:1}#census table{border-collapse:collapse;width:100%;margin-top:16px}
+#census th,#census td{font:13px Space,system-ui;text-align:right;border-bottom:1px solid #335567;padding:6px}
+#census tr>:first-child{text-align:left}#census th{color:#71eecb;font-weight:bold}
+
+/* Search uses the same art as the wheel, inventory and gallery. */
+#padWheel #wheelStep{pointer-events:auto;cursor:pointer;color:#9dfbe4}
+#padWheel #wheelStep:hover{text-decoration:underline}
+.foundControl:focus{outline:3px solid #8affdc!important;outline-offset:-3px;box-shadow:inset 0 0 12px #76fad535}
+#quickFind{width:min(540px,94vw);max-width:94vw;max-height:94dvh;background:linear-gradient(145deg,#102f40fa,#071926fa);color:#effaff;border:1px solid #87cee361;border-radius:22px;padding:14px;box-shadow:0 24px 80px #0009;overflow:auto}
+#quickFind[open]{display:flex;flex-direction:column;gap:10px}
+#quickFind::backdrop{background:#010e1c80}
+#quickFind .findTop{display:flex;align-items:center;gap:10px;padding:5px 6px 5px 14px;background:#071925;border:1px solid #6ae2d6;border-radius:13px}
+.findTop svg{width:23px;fill:none;stroke:#7ff8dc;stroke-width:2;flex:none}
+#quickFind #searchInput{background:none;color:#f4fcff;border:0;font:18px Space,sans-serif;outline:none;min-width:0;flex:1;width:auto;padding:6px 0}
+#searchInput::placeholder{color:#a3bfcd}
+#findTotal{color:#86e4d6;white-space:nowrap;font:12px Mono,monospace}
+#quickFind button{display:flex;align-items:center;justify-content:center;border:1px solid transparent;color:inherit;cursor:pointer;margin:0;min-width:0;padding:0}
+#quickFind #findClose{width:32px;height:32px;min-height:32px;background:#224254;border-radius:9px;font:24px sans-serif}
+#findRows{height:min(454px,62dvh);min-height:68px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#447386 transparent}
+#quickFind #findRows button{width:100%;min-height:66px;background:none;border-radius:12px;gap:13px;justify-content:flex-start;text-align:left;padding:5px 13px 5px 5px}
+#quickFind #findRows button:hover{background:#35566880}
+#quickFind #findRows button[aria-current=true]{background:#1e4c58;border-color:#83f6da}
+#findRows button>span:first-child{flex:none;display:grid;place-items:center;background:#071924a3;width:76px;height:54px;border-radius:9px;overflow:hidden;font:23px Space,sans-serif;color:#8eeed8}
+#findRows :is(svg,img,.portrait,.panorama,.pilotPortrait){display:block;position:relative;max-width:100%;height:100%;max-height:54px;object-fit:cover}
+#findRows svg{width:100%}
+#findRows svg:not(.art){fill:none;stroke:#bceaff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#findRows :is(.portrait,.panorama){width:100%;height:auto}
+#findRows [data-icon]::before{width:30px;height:30px}
+#findRows strong,#findRows small{display:block;font:16px Space,sans-serif}
+#findRows small{color:#aac9db;font-size:13px;margin-top:2px}
+#findRows button>small{margin-left:auto;color:#87f2d8;text-align:right}
+#findRows button[aria-disabled=true]>small{color:#ffcb98;max-width:35%}
+#findKeys{color:#b8dce9;text-align:center;white-space:pre-wrap;font:13px Space,sans-serif}
+#quickFind #padText{flex:none;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+#quickFind #padText output{display:none}
+#quickFind #padText button{border-radius:8px;background:#1b4055;color:white;font:16px Space,sans-serif;min-height:clamp(27px,5vh,42px)}
+#quickFind #padText button:nth-last-child(-n+5){font-size:12px}
+#quickFind #padText button:nth-last-child(2){background:#277562}
+#quickFind #padText button:is(:focus,:hover){background:#89f4d6;color:#072634}
+@media(max-height:560px){#quickFind[open]{padding:6px;gap:4px}#quickFind #padText{gap:2px}#quickFind #padText button{min-height:24px}}
+@media(max-width:490px){#quickFind[open]{padding:9px}#findTotal{display:none}#findRows button>span:first-child{width:56px}#quickFind #padText button:nth-last-child(-n+5){font-size:10px}}

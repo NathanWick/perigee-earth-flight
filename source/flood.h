@@ -20,6 +20,13 @@ double escaped;
 U lastEdit;
 int lakeCells[capacity*64],lakeCount,revisionTick;
 bool regroup;
+// A passive flow meter for a cross section of a finite release. Integrate
+// the actual signed face transfers, including substeps between draws.
+struct Gauge{int x,y,r;double volume,joules;};
+Gauge meter;
+API(watchOutlet) void watchOutlet(int x,int y,int r){meter={x,y,r,0,0};}
+API(outletVolume) double outletVolume(){return meter.volume;}
+API(outletEnergy) double outletEnergy(){return meter.joules;}
 int id(int x,int y,bool create=false){
  if(!on)return -1;
  int u=x>>3,v=y>>3,local=(y&7)*8+(x&7);
@@ -59,6 +66,7 @@ void levelChanged(int x,int y){
 }
 API(floodLimited) int full(){return limited;}
 void discard(){
+ meter={};
  passage::clearDose();
  if(!on)return;
  on=awake=limited=false;count=quiet=0;escaped=0;
@@ -278,6 +286,11 @@ bool tick(){
    float dh=(z-height(b))+(d-q.water);
    if(dh<=.00002f)continue;
    float flux=transfer(d,dh);
+   if(meter.r&&dx[j]&&ab(a.y*8+v-meter.y)<=meter.r&&
+      a.x*8+u-(dx[j]<0)==meter.x){
+    meter.volume+=dx[j]*flux;
+    meter.joules+=dx[j]*9810.*flux*dh;
+   }
    p.delta-=flux;q.delta+=flux;list(b);moved+=flux;
    p.u+=dx[j]*flux;p.v+=dy[j]*flux;
   }

@@ -2,10 +2,20 @@
 // character fits in a column. Traverse every cell, including corner slivers.
 // Full-precision XY keeps neighbouring metre cells distinct across Earth.
 double rockHit[9];
+// The sightline ends where the renderer fades the last terrain ring.
+// Deep vertical cuts can run all the way to the bottom of the world.
+API(toolReach) double toolReach(double z,double u,double v,double w){
+ double xy=__builtin_sqrt(u*u+v*v);
+ double horizontal=xy>0?1/(chartEdge()*xy):1e8;
+ double vertical=w<0?(6371001+z)/-w:w>0?(9001-z)/w:1e8;
+ return horizontal<vertical?horizontal:vertical;
+}
 API(digRay) double* digRay(double x,double y,double z,double u,double v,double w,double reach){
+ double bound=toolReach(z,u,v,w);
+ if(reach>bound)reach=bound;
  int i=__builtin_floor(x),j=__builtin_floor(y);
  double d=0;int nx=0,ny=0;
- for(int n=0;n<64&&d<=reach;n++){
+ while(d<=reach){
   double a=ab(u)<1e-8f?1e8:((u>0?i+1:i)-x)/u;
   double b=ab(v)<1e-8f?1e8:((v>0?j+1:j)-y)/v;
   double end=a<b?a:b,hi=z+w*d;
@@ -20,6 +30,10 @@ API(digRay) double* digRay(double x,double y,double z,double u,double v,double w
    auto r=c.air[k];
    double floor=r.lo+r.grade*((y-j)+v*d-.5);
    if(hi<floor-1e-5||hi>=r.hi)continue;
+   // Once an ascending analytic ray has exited through the roof,
+   // a distant hillside is not the next cave wall. The mesh picker
+   // already tested all visible lips. Preserve the stair at the exit.
+   if(w>=0&&r.hi>=sky&&hi>c.skin+.02f&&d>4.55)return nullptr;
    double slope=w-v*r.grade;
    double down=slope<0?d+(floor-hi)/slope:1e8;
    double up=w>0?d+(r.hi-hi)/w:1e8;
@@ -31,6 +45,7 @@ API(digRay) double* digRay(double x,double y,double z,double u,double v,double w
    break;
   }
   if(k==c.n&&d>0)return hit(d,nx,ny,0);
+  if(end>=1e8)break;
   d=end;nx=ny=0;
   if(a<=b){nx=u>0?-1:1;i-=nx;}
   if(b<=a){ny=v>0?-1:1;j-=ny;}

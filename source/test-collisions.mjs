@@ -20,7 +20,7 @@ const hill=Function('options',lib+`
  }
  if(rail)piece(2,rail)
  const y=5,footing=(x,y)=>Math.max(0,4-.38*y),z=footing(side,y)+(high?3:0)
- const v=new Float32Array([1,kind,0,0,side,y,z,kind===0?6:.7,.32])
+ const v=new Float32Array([1,kind,0,0,side,y,z,kind===0?6:options.height??.7,.32])
  let queries=0,speed=0,animalY=y
  const m={footing,memory:v,contactSites(){queries++;return 0},contactStamp:()=>v[0]}
  const animals=()=>mass?[{x:0,y:animalY,z:footing(0,animalY),r:.32,h:1,mass,
@@ -28,22 +28,32 @@ const hill=Function('options',lib+`
  if(mass||rail||clear)v[0]=0
  const sim=timberPhysics(g,shop,beams,()=>m,(t,args)=>{edits.push(args);shop.replay(t.ids,args,'gravity')},null,animals)
  sim.wake(t)
+ if(options.launch)sim.restoreMotion([[0,1,0,options.launch,0,0,0]])
  if(group)sim.restoreMotion([[0,1,0,5,0,0,0]])
  sim.tick(0)
- let furthest=0
+ let furthest=0,air=0
  for(let i=1;i<=fps*6;i++){
   sim.tick(i/fps)
+  const [,dy,dz]=g.mid(t.pose)
+  if(dy>=4.5&&dy<7)air=Math.max(air,dz-footing(0,dy)-.2)
   furthest=Math.max(furthest,g.mid(t.pose)[1])
  }
  const stop=!sim.moving
  sim.flush()
- return {stop,furthest,queries,center:g.mid(t.pose),axis:g.unit(g.span(t.pose)),animalY,speed,edits}
+ return {air,stop,furthest,queries,center:g.mid(t.pose),axis:g.unit(g.span(t.pose)),animalY,speed,edits}
 `)
 for(const fps of [15,60,120])for(const kind of [0,1,2,3]){
  const hit=hill({kind,fps})
  assert(hit.stop&&Math.abs(hit.center[1]-4.48)<.003,'A square hit must stop at bark contact')
  assert.equal(hit.edits.length,1)
  assert(hit.queries<=6,'Re-querying the forest every frame')
+}
+for(const fps of [15,60,120]){
+ const slow=hill({kind:2,height:.3,fps})
+ const fast=hill({kind:2,height:.3,launch:6,fps})
+ assert(slow.furthest<4.5,'a slow log cannot climb the step')
+ assert(fast.furthest>7&&fast.air>.33,'fast log must leave the ground and clear a low stone')
+ assert(hill({kind:1,height:.3,launch:6,fps}).furthest<4.5,'stumps are not ramps')
 }
 for(const rail of [[0,5,2,0,5,5,.32,0,4],[-2,5,2.38,2,5,2.38,.32,0,4]]){
  const hit=hill({rail})

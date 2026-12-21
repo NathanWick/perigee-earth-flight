@@ -29,3 +29,13 @@
  #stationList{grid-template-columns:1fr}
  #hud #station{top:74px;width:min(90vw,292px)}
 }
+#hud #station #stationTool{margin:0 0 6px;width:100%;color:#a9ece7;background:#174354}
+#hud #station [hidden]{display:none!important}
+#stationList button[data-site=mill] svg{color:#ffcd77}
+#stationList button[data-site=garden] svg{color:#a9ed7f}
+
+#lapHud{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);box-sizing:border-box;max-width:90vw;text-align:center;background:#081b2cef;border:1px solid #9ad4e05c;border-radius:14px;padding:10px 16px;pointer-events:none;color:#d9f9ff;font:clamp(12px,1.5vw,15px) Mono,monospace;font-variant-numeric:tabular-nums}
+#lapScore:not(:empty){display:block;color:#ffce77;padding-top:4px}
+#station:not([hidden])~#lapHud,body.god-view #lapHud{display:none}
+#lapHud:has(+ #station:not([hidden])){top:calc(var(--edge) + 125px)}
+#eggHunt[hidden]{display:none}

@@ -12,6 +12,14 @@ API(handData) float* handData(){return palms[0];}
 float ridges[limit][25][4];
 API(ridgeData) float* ridgeData(){return ridges[0][0];}
 int start[limit],stop[limit],gem[limit],endGem[limit],last;
+// Mesh ranges keep limb identification accurate through the stride.
+int firstPart[limit][6],afterPart[limit][6],struckPart;
+struct Region {
+ int i,j;
+ Region(int id,int part):i(id),j(part){firstPart[i][j]=count;}
+ ~Region(){afterPart[i][j]=count;}
+};
+API(scopePart) int scopePart(){return struckPart;}
 API(giantBuffer) float* bodyData(){return bodies[0];}
 API(stoneBuffer) float* shotData(){return shots[0];}
 API(crewKit) float* kitData(){return kit[0];}
@@ -213,6 +221,7 @@ void colossus(float *q,int id){
   beacon(q,id,wind,t,bob,lean,hit,death);
  }else{
  for(int i=-1;i<=1;i+=2){
+  Region leg(id,i<0?4:5);
   float *f=feet[id]+(i<0?0:2);float stride=f[0]/113,foot=q[i<0?14:15];
   V knee=pos(81+inspect[id]*55+i*29+stride*63,i*126,206+foot*.48f),ankle=pos(f[0],f[1],101+foot);
   beam(pos(-25,93*i,421),knee,128,96,primary,9);
@@ -257,7 +266,9 @@ void colossus(float *q,int id){
  }else{
   for(int j=0;j<7;j++)stone(pos(133+lean*.36f,0,402+j*47+bob),51,117-j*3,47,teal*(1.3f-.07f*j));
  }
- arm(id,1,rock,wind,t,primary,dark);arm(id,-1,rock,wind,t,primary,dark);
+ {Region limb(id,2);arm(id,1,rock,wind,t,primary,dark);}
+ {Region limb(id,3);arm(id,-1,rock,wind,t,primary,dark);}
+ Region faceRegion(id,1);
  // Massive jaw, tusks, ridged brow and luminous recessed eyes.
  V neck=pos(lean,0,775+bob),head=pos(lean+(rock?23:79),0,853+bob);
  beam(chest,head,rock?154:139,94,dark,9);
@@ -397,7 +408,7 @@ void draw(){
 // Intersect the actual view-space triangles, once per shot. Positive indices
 // identify the jewel only. Negative hits on the shell provoke retaliation.
 API(scopePick) int scopePick(){
- float near=100000;int hit=-1;
+ struckPart=0;float near=100000;int hit=-1;
  for(int i=0;i<last;i+=3){
   V a=verts[i].p,b=verts[i+1].p,c=verts[i+2].p;
   if((a.x>0&&b.x>0&&c.x>0)||(a.x<0&&b.x<0&&c.x<0)||
@@ -408,8 +419,11 @@ API(scopePick) int scopePick(){
   if(z<near){near=z;hit=i;}
  }
  if(!gpu&&incr[(H/2)*W+W/2]>1/mx(.01f,near-2))return 0;
- for(int j=0;j<mn(limit,params[252]);j++)if(hit>=start[j]&&hit<stop[j])
-  return hit>=gem[j]&&hit<endGem[j]?j+1:-j-1;
+ for(int j=0;j<mn(limit,params[252]);j++)if(hit>=start[j]&&hit<stop[j]){
+  if(hit>=gem[j]&&hit<endGem[j]){struckPart=1;return j+1;}
+  for(int k=1;k<=5;k++)if(hit>=firstPart[j][k]&&hit<afterPart[j][k])struckPart=k;
+  return -j-1;
+ }
  return 0;
 }
 }

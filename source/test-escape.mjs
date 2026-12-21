@@ -9,7 +9,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','herd','session','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,wounds,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','lives','herd','session','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,wounds,hurt,traits,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 Function('m','c','$','document','localStorage','assert','const trials={fear:true,falls:true};'+reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,log=''
@@ -44,7 +44,13 @@ function test(X,Y,t,rate){
  for(let j=0;j<Math.ceil(.175*rate);j++)frame(x,y)
  const direct=[...trail.wounds.keys()].map(id=>trail.readAnimals(id)[0]).filter(Boolean).at(-1)
  assert(direct,'No sword hit near '+X+', '+Y)
- assert.equal(direct.type,t);assert.equal(trail.wounds.get(direct.id),28)
+ assert.equal(direct.type,t);assert.equal(trail.wounds.get(direct.id).hp,trail.traits[t].max-32)
+ // A healthy bison now survives two sword hits. Exercise the second
+ // swing kill and herd response on a previously wounded animal.
+ if(t===2){
+  for(const rifle of [true,true,false])trail.hurt(direct,false,4,rifle)
+  assert.equal(trail.wounds.get(direct.id).hp,6)
+ }
  assert(c[226]>0,'No animal entered flight')
  const friends=trail.readAnimals().filter(o=>o.type===direct.type&&Math.hypot(o.x-direct.x,o.y-direct.y)<8)
  const key=direct.id,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)

@@ -165,7 +165,8 @@ for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
   tube(base,end,.103f,.03f,c);oval(end,{.138f,.093f,.038f},c,5);
  }else{
   V knee=pos(i*.19f+step.reach*.22f,j*(width+.103f),back-.027f+step.lift*.53f);
-  V foot=pos(i*.356f+step.reach*.48f,j*(width+.163f),.04f+step.lift);
+  V foot=pos(i*.356f+step.reach*.48f,j*(width+.163f+.06f*catchWeight),.04f+step.lift);
+  if(!swimming&&!foldBody&&d<32)foot.z+=supportAt(foot.x,foot.y,z,k*.11f)-origin.z;
   tube(base,knee,.097f,.066f,c);tube(knee,foot,.071f,.043f,c);
   oval(foot,{.109f,.072f,.044f},c,6);
   if(near)for(int n=-1;n<=1;n++){

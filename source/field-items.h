@@ -4,13 +4,8 @@ float rows[128][10],task[5];
 int used;
 API(portableData) float* portableRows(){return rows[0];}
 API(portableCount) float* setPortableCount(int n){used=mn(128,n);return task;}
-void draw(){
- for(int i=0;i<used&&count<CAP-7000;i++){
-  auto p=rows[i];int kind=p[3];
-  if(!visible({p[0],p[1],p[2]+.25f},1))continue;
-  int start=count;
-  LocalRig tile;modelTail={p[7],p[8],0};
-  space({p[0],p[1],p[2]},p[4],1,0);
+// Both the hand rig and the table use this geometry and the same materials.
+void shape(int kind,bool bird,bool horns){
   V bark=rgb(0x94582f),bone=rgb(0xffdc98),strap=rgb(0x443024),gold=rgb(0xf19636);
   auto stick=[&](V a,V b,float width,V col){rod(a,b,width,width*.89f,col,8);};
   if(kind==1){
@@ -43,7 +38,7 @@ void draw(){
     rod(bend,pos(.14f,.114f*j,.11f),.038f,.006f,bone,8);
    }
   }else if(kind==7||kind==8){
-   bool bird=int(p[6])&1;float h=kind==8?.8f:.16f;
+   float h=kind==8?.8f:.16f;
    if(kind==8){
     stick(pos(0,0,0),pos(0,0,h),.031f,bark);
     for(int j=0;j<3;j++)stick(pos(0,0,h-.25f+.032f*j),pos(0,0,h-.223f+.032f*j),.043f,j==1?gold:strap);
@@ -55,7 +50,7 @@ void draw(){
    for(int j=-1;j<=1;j++){
     oval(pos(.097f,j*.115f,h+.017f),{.025f,.024f,.027f},strap,8);
     if(!bird)rod(pos(0,j*.082f,h+.085f),pos(-.065f,j*.169f,h+.226f),.068f,.012f,coat,8);
-    if(p[9])rod(pos(0,j*.069f,h+.119f),pos(.035f,j*.143f,h+.37f),.036f,.005f,bone,7);
+    if(horns)rod(pos(0,j*.069f,h+.119f),pos(.035f,j*.143f,h+.37f),.036f,.005f,bone,7);
    }
   }else if(kind>=11&&kind<=14){
    // Lashed implements rest on their sides. Use the same bark and
@@ -82,6 +77,15 @@ void draw(){
    oval(pos(0,0,.099f),{.077f,.074f,.1f},bone,11);
    oval(pos(.069f,.014f,.132f),{.009f,.018f,.016f},bark,7);
   }
+ }
+void draw(){
+ for(int i=0;i<used&&count<CAP-7000;i++){
+  auto p=rows[i];int kind=p[3];
+  if(!visible({p[0],p[1],p[2]+.25f},1))continue;
+  int start=count;
+  LocalRig tile;modelTail={p[7],p[8],0};
+  space({p[0],p[1],p[2]},p[4],1,0);
+  shape(kind,int(p[6])&1,p[9]);
   if(p[6]>=2)interaction::add(start,count);
  }
 }

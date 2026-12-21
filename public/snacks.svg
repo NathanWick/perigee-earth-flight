@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 48" stroke="#102736" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+ <g fill="#f1ad49">
+  <path d="M4 15 30 8l14 7-1 17-28 8-11-7Z"/>
+  <path fill="#ffe087" d="m4 15 11 7 29-7-14-7Z"/>
+  <path fill="#ffce63" d="m15 22 29-7-1 17-28 8Z"/>
+  <path fill="none" d="m13 13 11 7v17M24 10l11 7v17"/>
+ </g>
+ <g transform="translate(48)" fill="#e46748">
+  <path fill="#ffefda" d="M18 32c-6 11-18-1-13-12C9 10 25 3 35 7s13 21 3 23c-8 2-11-6-20 2Z"/>
+  <path stroke="none" d="M16 29C11 37 4 29 9 20S30 6 36 12s6 15-2 14-12-5-18 3Z"/>
+  <ellipse cx="27" cy="16" rx="5" ry="4" fill="#fff9d7"/>
+ </g>
+ <g transform="translate(96)" fill="#ffc676">
+  <path d="M6 29Q1 16 10 8q19 15 7 23Q10 35 6 29Z"/>
+  <path fill="#fff3a8" d="M23 24Q18 13 36 5q6 22-9 23Z"/>
+  <path d="M21 40q-2-14 21-12c-3 14-15 17-21 12Z"/>
+ </g>
+ <g transform="translate(144)" fill="#79d6fa">
+  <path fill="#f59854" d="M18 14 23 5q9 1 12 12M18 22 4 11v26l14-11M26 32l7 8 2-11"/>
+  <path d="M11 24Q28 3 45 24 28 45 11 24Z"/>
+  <path d="M29 16q-7 9 0 16" fill="none"/><circle cx="35" cy="22" r="2" fill="#102736"/>
+ </g>
+ <g transform="translate(192)" fill="#99de79">
+  <path d="M18 35C-2 9 34 13 40 5q6 39-22 30Z"/>
+  <path d="m8 42 25-26M23 28l10-1M19 31l-1-10" fill="none"/>
+ </g>
+ <g transform="translate(240)" fill="#ffb478">
+  <path d="M24 4Q6 23 10 32q4 11 14 10 15 0 15-15Q35 16 24 4Z"/>
+  <path fill="#ffe288" d="M13 27q6 2 12-1 4-2 11 2-1 12-12 11-11 0-11-12Z" stroke="none"/>
+  <path d="M22 15q-4 4-5 8" stroke="#fff9d7" fill="none" stroke-width="4"/>
+ </g>
+ <g transform="translate(288)" fill="#5ae1bb">
+  <path d="M11 8q-11 13 7 11m9 12q16-2 10 10" stroke="#79ecdb" fill="none"/>
+  <ellipse cx="22" cy="25" rx="9" ry="15" transform="rotate(-34 22 25)"/>
+  <circle cx="21" cy="24" r="4" fill="#fffab8"/><circle cx="36" cy="12" r="5" fill="#84d6ff"/><circle cx="9" cy="36" r="4" fill="#84d6ff"/>
+ </g>
+ <g transform="translate(336)">
+  <path d="M20 16 43 10v9l-13 7A13 13 0 1 1 20 16Z" fill="#ffbd64"/>
+  <circle cx="17" cy="29" r="6" fill="#f3824e"/><path d="m25 15 4 4 1-5"/>
+  <path stroke="#a1ffed" stroke-width="3.3" d="m10 11-3-5m12 4 2-6M6 17l-4-1"/>
+ </g>
+</svg>

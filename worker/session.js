@@ -1,18 +1,23 @@
 // Pilot snapshots expire. Edits are replayed in server order within the room.
 const key=/^[a-f0-9]{32}$/
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
-export async function sync(req,db,now=Date.now()){
+export async function sync(req,db,now=Date.now(),preview=false){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return response({},405)
- if(req.headers.get('sec-fetch-site')==='cross-site')return response({},403)
+ if(!preview&&req.headers.get('sec-fetch-site')==='cross-site')return response({},403)
  const raw=await req.text()
- if(raw.length>65536)return response({},413)
+ if(raw.length>565536)return response({},413)
  let msg
  try{msg=JSON.parse(raw)}catch{return response({},400)}
  if(!msg||!key.test(msg.room)||!key.test(msg.pilot))return response({},400)
+ const flow=msg.flow,frame=flow?.frame
+ if(raw.length-(typeof frame?.payload==='string'?frame.payload.length:0)>65536)return response({},413)
+ if(flow&&((flow.tag!==''&&!key.test(flow.tag))||frame&&(!key.test(frame.tag)||typeof frame.payload!=='string'||
+    frame.payload.length>500000||!/^[A-Za-z0-9+/]+={0,2}$/.test(frame.payload)||frame.after!==msg.after||frame.events!==msg.eventCursor)))return response({},400)
  const {room,pilot,state,leave}=msg
  const sql=(q,...values)=>db.prepare(q).bind(...values)
  if(leave){
   await sql('DELETE FROM pilots WHERE room=? AND pilot=?',room,pilot).run()
+  await sql("DELETE FROM pilots WHERE room=? AND pilot='owner' AND state=?",room+':flow',pilot).run()
   return response({left:true})
  }
  if(!Array.isArray(state)||state.length!==17||state.some(n=>!Number.isFinite(n)||Math.abs(n)>1e13))return response({},400)
@@ -42,7 +47,11 @@ export async function sync(req,db,now=Date.now()){
     motion.some(n=>!Number.isFinite(n)||Math.abs(n)>4000000)||
     ![0,1,2].includes(motion[3])||motion[4]<0||motion[4]>1))return response({},400)
  const snapshot=kit?[...state,pets,herd,kit,poses]:herd.length?[...state,pets,herd]:pets.length?[...state,pets]:state
- if(kit&&motion)snapshot.push(motion)
+ const rover=msg.rover
+ if(rover!==undefined&&(!kit||state[5]!==2||!Array.isArray(rover)||rover.length!==27||rover[0]!==2||rover[4]!==1||
+    rover.some((v,i)=>!Number.isFinite(v)||Math.abs(v)>(i===5?1e7:i===14?1000:100))))return response({},400)
+ if(kit&&(motion||rover))snapshot.push(motion??null)
+ if(rover)snapshot.push(rover)
  const seen=Number(msg.seen)&0x7ffffff
  const actions=[
   sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(snapshot)),
@@ -95,6 +104,7 @@ export async function sync(req,db,now=Date.now()){
    if(edit.length===2&&key.test(x)){
     actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost) SELECT ?,?,?,?,0 WHERE EXISTS(SELECT 1 FROM terrain WHERE room=? AND author=? AND token=?)",room,author,id,JSON.stringify(edit),room,author,x))
    }else{
+    const plow=m===19&&[x,y,z].every(Number.isSafeInteger)&&Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=-51200000&&z<=230400255
     const brush=Number.isInteger(m)&&m>=20&&m<=31
     const timber=m===61||m===62||m===63||m===232||m===233
     const torch=m===60
@@ -109,7 +119,8 @@ export async function sync(req,db,now=Date.now()){
     z.length===3&&z[0]===6&&[x,y,z[1],z[2]].every(n=>Math.abs(n)<=2400000000)||
    z.length===2&&z[0]===5&&z[1]>=-1500&&z[1]<=4000&&Math.max(Math.abs(x),Math.abs(y))<=16000000)
     const join=m===234&&Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&Math.abs(x)<=2400000000&&Math.abs(y)<=2400000000&&
-     Array.isArray(z)&&(z[0]===26&&z.length===2&&[0,1].includes(z[1])||
+     Array.isArray(z)&&(z[0]===28&&z.length<=33&&z.slice(1).every(n=>n>=32&&n<=0x10ffff&&(n<0xd800||n>0xdfff))||
+     z[0]===26&&z.length===2&&[0,1].includes(z[1])||
      z[0]===25&&z.length===11&&Math.abs(z[3])<=30000000&&z.slice(7,9).every(n=>Math.abs(n)<=2400000000)&&
      z[9]>=2&&z[9]<192&&z[10]>=2&&z[10]<=z[9]||
      z[0]===24&&z.length>=4&&z.length<=384&&z.length%2===0&&z[1]>=z.length/2&&z[1]<=192&&z.slice(2).every(n=>Math.abs(n)<=2400000000)||
@@ -128,7 +139,7 @@ export async function sync(req,db,now=Date.now()){
      z[0]===12&&z.length===11&&z[3]>0&&z[4]>0&&z[3]+z[4]<=192&&z.slice(5).every(n=>Math.abs(n)<=11000)||
      z[0]===11&&z.length===3&&z[1]>=8&&z[2]>0&&z[1]+z[2]<=192||
      z[0]===9&&z.length===5&&z[1]>=2&&[1,3].includes(z[2])&&z[1]*(z[2]+1)<=192||z[0]===8&&z.length===3&&[0,1].includes(z[1])&&[0,1].includes(z[2])&&Math.max(Math.abs(x),Math.abs(y))<=10000000||[9,1,2,7,11,1,7][z[0]]===z.length||z[0]===20&&z.length===8&&z[7]===1||z[0]===7&&z.length===8&&z[7]>0&&z[7]<=192||z.at(-1)===1000&&(z[0]===3&&z.length===8||z[0]===4&&z.length===12)||[1,5].includes(z[0])&&z.length===4||z[0]===2&&(z.length===5||[3,6].includes(z.length)&&[1,2].includes(z[2])&&z[1]>0&&z[1]<=2046))&&z.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=30000000000)
-    if(edit.length!==5||!remove&&!join&&(![x,y,z].every(Number.isSafeInteger)||(timber?(Math.abs(x)>(m===61||m===233?1230000000000:2400000000)||Math.abs(y)>(m===233?615000000000:2400000000)||
+    if(edit.length!==5||!remove&&!join&&!plow&&(![x,y,z].every(Number.isSafeInteger)||(timber?(Math.abs(x)>(m===61||m===233?1230000000000:2400000000)||Math.abs(y)>(m===233?615000000000:2400000000)||
       (m===232?(z< -1||z>2046):m===61?(z<0||x-Math.floor(x/512)*512<18):m===62?(z<1||z>5):Math.abs(z)>15000000000000)):torch?(Math.abs(x)>2400000000||Math.abs(y)>2400000000||Math.abs(z)>42000000000000):Math.abs(x)>(m===39?30000000:16000000)||Math.abs(y)>(m===39?15000000:16000000)||(tunnel?(z< -637100000||z>900000):brush?(z< -200000||z>400000):(z< -1500||z>4000||!scoop&&!cut&&![0,1,2,3,4,5,8,9,10,11,12,13,14,40,41,42,50,51,52,53,54,55,56,57,58,59].includes(m))))))return response({},400)
     const cost=m===8?69:m>=40&&m<=42?8:1
     actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) VALUES(?,?,?,?,?,?)",room,author,id,JSON.stringify(edit),cost,now))
@@ -148,9 +159,16 @@ export async function sync(req,db,now=Date.now()){
   for(const record of events){
    if(!Array.isArray(record)||record.length!==2||!key.test(record[0]))return response({},400)
    const [id,a]=record
-   if(!Array.isArray(a)||!Number.isInteger(a[0])||(a.length!==[7,11,6,4,7,7,4,2,5][a[0]]&&!(a[0]===1&&(a.length===12||a.length===13&&a[12]===1||a.length===14&&a[13]===1&&[0,1].includes(a[12]))&&a[11]>=.18&&a[11]<=3.6))||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
+   if(!Array.isArray(a)||!Number.isInteger(a[0])||(a.length!==[7,11,6,4,7,7,4,2,5,6,15][a[0]]&&!(a[0]===0&&a.length===8&&Number.isInteger(a[7])&&a[7]>=0&&a[7]<=5)&&!(a[0]===2&&a.length===8&&Number.isInteger(a[6])&&a[6]>=0&&a[6]<=5&&a[7]===1)&&!(a[0]===1&&(a.length===12||a.length===13&&a[12]===1||a.length===14&&a[13]===1&&[0,1].includes(a[12]))&&a[11]>=.18&&a[11]<=3.6))||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
    if(a[0]===0&&(!Number.isInteger(a[1])||Math.abs(a[1])>110000000||![0,1,2,3,4,5,6].includes(a[2])||Math.max(Math.abs(a[3]),Math.abs(a[4]))>30000000||Math.abs(a[5])>20000||Math.abs(a[6])>1))return response({},400)
    if(a[0]===4&&(!Number.isSafeInteger(a[1])||a[1]<70000000||a[1]>=100000000||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||a[4]<.8||a[4]>1.3||Math.abs(a[5])>1000||![0,1,2].includes(a[6])))return response({},400)
+   if(a[0]===10&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<(a[1]?0:1)||
+      !Number.isInteger(a[3])||a[3]<0||a[3]>136||Math.max(Math.abs(a[4]),Math.abs(a[5]))>30000000||
+      Math.abs(a[6])>20000||a[7]<=0||a[7]>12||Math.abs(a[8])>10000||Math.hypot(a[9],a[10])>23||
+      a[11]<0||a[11]>11||![0,1].includes(a[12])))return response({},400)
+   if(a[0]===9&&(!Number.isInteger(a[1])||a[1]<0||a[1]>6||!Number.isInteger(a[2])||!Number.isInteger(a[3])||
+     Math.abs(a[2])>30000000||Math.abs(a[3])>11000000||Math.abs(a[4])>7000000||!Number.isInteger(a[5])||
+     ([1,2].includes(a[1])?a[5]<1||a[5]>3000:a[5]!==0)))return response({},400)
    if(a[0]===8&&(Math.max(Math.abs(a[1]),Math.abs(a[2]))>30000000||Math.abs(a[3])>50000000||![0,1].includes(a[4])))return response({},400)
    if(a[0]===7&&(!Number.isSafeInteger(a[1])||a[1]<0||a[1]>110000000))return response({},400)
    if(a[0]===6&&(!Number.isInteger(a[1])||a[1]<0||a[1]>5||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000))return response({},400)
@@ -164,8 +182,23 @@ export async function sync(req,db,now=Date.now()){
   actions.push(sql('SELECT seq,token,author,op,stamp FROM terrain WHERE room=? AND seq>? AND stamp>? ORDER BY seq LIMIT 128',stream,eventCursor,now-600000))
   if(events.length&&(eventCursor%7===0||Math.random()<.05))actions.push(sql('DELETE FROM terrain WHERE room=? AND stamp<?',stream,now-600000))
  }
+ // Keep a single publisher while a pilot is present. Readers never
+ // publish stale copies over the active host, even after tab suspension.
+ let lease=-1
+ if(flow){
+  const scope=room+':flow'
+  actions.push(sql("INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,'owner',?,?) ON CONFLICT(room,pilot) DO UPDATE SET state=excluded.state,stamp=excluded.stamp WHERE pilots.state=excluded.state OR pilots.stamp<?",scope,now,pilot,now-7500))
+  if(frame)actions.push(sql("INSERT OR REPLACE INTO pilots(room,pilot,stamp,state) SELECT ?,'water',?,? WHERE EXISTS(SELECT 1 FROM pilots WHERE room=? AND pilot='owner' AND state=?)",scope,now,JSON.stringify(frame),scope,pilot))
+  lease=actions.length
+  actions.push(sql("SELECT state FROM pilots WHERE room=? AND pilot='owner'",scope))
+  actions.push(sql("SELECT state FROM pilots WHERE room=? AND pilot='water' AND stamp>? AND json_extract(state,'$.tag')<>? AND NOT EXISTS(SELECT 1 FROM pilots WHERE room=? AND pilot='owner' AND state=?)",scope,now-60000,flow.tag,scope,pilot))
+ }
  const result=await db.batch(actions)
  const patch={}
+ if(lease>=0){
+  const data=result[lease+1].results[0]
+  patch.flow={owner:result[lease].results[0].state,frame:data?JSON.parse(data.state):undefined}
+ }
  if(eventRead>=0){
   const rows=result[eventRead].results
   patch.events=rows.map(e=>[e.token,e.author,e.stamp,JSON.parse(e.op)])

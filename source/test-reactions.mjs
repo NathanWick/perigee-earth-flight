@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','herd','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,fall,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','herd','traffic','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,fall,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert','const trials={people:true};'+reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
@@ -124,5 +124,18 @@ assert(slope)
  for(let i=0;i<270;i++){s.time+=1/60;trail.populate(x,y,1/60,()=>{},()=>{})}
  console.log('Unpowered slide',x,y,z-b.z,'m drop')
  assert(b.z<z-.18)
+}
+
+{
+ trail.beginParty()
+ const r={id:7474,type:0,x:0,y:-32,visualZ:0,scale:1,a:0,visitor:true}
+ trail.listMember(r,-4)
+ trail.vehicleStep({heading:0,pitch:0,roll:0,z:0,contacts:4},0,-35,0,0,.4,.016)
+ const casualty=trail.bodies.find(b=>b.id===7474)
+ assert(r.down&&casualty.vz>0&&casualty.patient.critical)
+ const y=casualty.y,z=casualty.z
+ s.time+=.12;trail.populate(0,-35,.12,()=>{},()=>{})
+ assert(casualty.y>y&&casualty.z>z)
+ console.log('Swept contact launches the same member into the physics system')
 }
 `)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert)

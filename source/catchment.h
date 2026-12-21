@@ -13,14 +13,19 @@ float length(int k){
 }
 float width(int k){return line(k)[4]&2047;}
 float along(int k,float t){return reverse(k)?1-t:t;}
+int streamId(Habitat);
+float reserveX(int,float);
 bool flatAxis(float x,float y,float &u,float &v){
  auto b=habitat(x,y);
  if((b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<0){
-  u=reserveAxis(b.kind,b.y-1)-reserveAxis(b.kind,b.y+1);v=-2;
+  int k=streamId(b);
+  u=reserveX(k,b.y-1)-reserveX(k,b.y+1);v=-2;
   float length=root(u*u+4);u/=length;v/=length;return true;
  }
  if(!district::ready)return false;
  auto sample=district::at(x,y);
+ if(sample.water>0)return false;
+ if(sample.reach>=drawn::first){auto p=drawn::sample(x,y);u=p.u;v=p.v;return p.id>=0;}
  if(sample.reach>=watershed::first){
   auto &e=watershed::arc(sample.reach);
   int a=1;while(a<watershed::parts&&e.s[a]<sample.t)++a;
@@ -62,53 +67,84 @@ float station(int k,float y){
 }
 // River time follows the near solver at 10 m/s. Compress intercity
 // distances continuously so a continental change is watchable in game.
-float delay(float d){float u=mx(0,d-190);return mn(d,190)*.1f+u/(10+.009f*u)+u/4000;}
+double delay(double d){
+ if(d<=190)return d*.1;
+ double u=d-190;
+ return 19+u/(10+.009*u)+u/4000;
+}
+// Inverse of delay. Solve the positive quadratic root without subtracting
+// two nearly equal terms on the approach to the accelerated reaches.
+double metres(double t){
+ if(t<=19)return 10*t;
+ double v=t-19,b=1+10./4000-.009*v,a=.009/4000;
+ double r=__builtin_sqrt(b*b+40*a*v);
+ return 190+(b>0?20*v/(r+b):(r-b)/(2*a));
+}
+constexpr double drainRamp=4.25*10,wetRamp=2.8*10*(closureScale+1)/closureScale;
 struct Event{double at;float target;};
 struct Source{
  Id first;int events;bool matched;float x,y,origin,span;
  Event history[48];
- // Once the dam opens the higher head makes the refill front move
- // 13/12 as fast as the loss of supply, in river time. The two meet
- // when transit = 13 * closure duration. Use this same timing for
- // sampling, scheduling and rendering, including restored journals.
- double arrival(int i,double transit)const{
-  return history[i].at+(history[i].target?transit:refillDelay(transit));
+ // Advance both edges in the same accelerated reach. At release the
+ // gap is the distance the drying edge has already travelled. Close it
+ // in metres over twelve closure periods (13/12 speed near the dam).
+ // Scaling the *transit time* separately let the leading edge outrun
+ // the returning water at every bend where the game sped up.
+ struct Gap{
+  double start,duration;
+  double end()const{return start+(closureScale+1)*duration;}
+  double width(double time)const{
+   if(time>=end()||duration<=0)return 0;
+   return metres(duration)*((end()-time)/(closureScale*duration));
+  }
+ };
+ Gap gap(int i)const{
+  int first=i;
+  while(first>0&&history[first-1].target>0)--first;
+  return {history[first].at,history[i].at-history[first].at};
  }
- double quietAfter(int i)const{
-  int start=i;
-  while(start>0&&history[start-1].target>0)--start;
-  return history[i].at+closureScale*(history[i].at-history[start].at);
+ double arrival(int i,double d)const{
+  if(history[i].target)return history[i].at+delay(d);
+  auto g=gap(i);
+  if(g.duration<=0)return g.start+refillDelay(delay(d));
+  // Solve t = delay(d + remaining gap) only for scheduler boundaries.
+  // After release each iteration contracts the error by at least 12x.
+  double t=g.start+delay(d+metres(g.duration));
+  if(t>=g.end()&&g.start+delay(d)>=g.end())return g.end();
+  for(int k=0;k<7;k++)t=g.start+delay(d+g.width(t));
+  return t;
  }
- double finish(int i,double transit)const{
-  double end=arrival(i,transit)+(history[i].target?4.25:2.8);
+ double finish(int i,double distance)const{
+  double end=arrival(i,distance+(history[i].target?drainRamp:wetRamp));
   for(int j=i;j<events;j++)if(!history[j].target){
-   double meet=quietAfter(j);
-   if(end>meet)end=meet;
+   auto g=gap(j);
+   if(g.duration>0&&end>g.end())end=g.end();
    break;
   }
   return end;
  }
  bool travelling(double time)const{
-  double last=delay(span);
-  // A second, shorter interruption may clear before the first.
-  for(int i=events-1;i>=0;i--)if(time<finish(i,last))return true;
+  for(int i=events-1;i>=0;i--)if(time<finish(i,span))return true;
   return false;
  }
- float value(double transit,double time)const{
+ float value(double distance,double time)const{
   for(int i=events-1;i>=0;i--){
    auto &e=history[i];
-   double start=arrival(i,transit);
-   if(time<start)continue;
+   if(time<e.at)continue;
    float prior=i?history[i-1].target:0;
-   if(e.target)return mix(prior,e.target,sat(float((time-start)/4.25)));
+   if(e.target){
+    double passed=metres(time-e.at)-distance;
+    if(passed<0)continue;
+    return mix(prior,e.target,sat(passed/drainRamp));
+   }
    if(!prior)return 0;
-   // Closures shorter than the drain ramp leave a shallow pulse.
-   // Begin recovery at the actual deficit, never jump to a dry bed.
-   double width=start-arrival(i-1,transit);
-   if(width<=0){--i;continue;}
-   double end=finish(i,transit);
-   if(time>=end)return 0;
-   return prior*sat(float(width/4.25))*float((end-time)/(end-start));
+   auto g=gap(i);
+   double behind=metres(time-g.start)-distance;
+   if(behind<0||time>=g.end()){--i;continue;}
+   double width=g.width(time);
+   if(behind<width)continue;
+   // Short closures only partially drain before the refill arrives.
+   return prior*sat(width/drainRamp)*sat(1-(behind-width)/wetRamp);
   }
   return 0;
  }
@@ -166,6 +202,13 @@ template<class F>void adjacent(int x,int y,F visit){
 void trace(int owner){
  auto &s=sources[owner];int a=total;
  s.span=0;
+ if(s.first>=drawn::first){
+  if(s.first>=drawn::first+drawn::count)return;
+  auto &r=drawn::rivers[s.first-drawn::first];
+  add(s.first,owner,-s.origin,r.length,1);
+  cover(r.west,r.south,r.east,r.north,48);
+  s.span=r.length-s.origin;return;
+ }
  if(s.first>=watershed::first){
   // Follow the identical downhill edges used to cut the bed. The local
   // dam solver owns the pool. Only the loss of inflow travels downstream.
@@ -254,7 +297,11 @@ void footprint(){
   auto &a=fronts[j];
   if(a.finish<nextBoundary)nextBoundary=a.finish;
   auto &l=links[a.link];
-  if(l.id>=watershed::first){
+  if(l.id>=drawn::first){
+   if(l.id>=drawn::first+drawn::count)continue;
+   auto &r=drawn::rivers[l.id-drawn::first];
+   movingArea.include(r.west,r.south,48);movingArea.include(r.east,r.north,48);
+  }else if(l.id>=watershed::first){
    auto &e=watershed::arc(l.id);
    movingArea.include(e.minX,e.minY,48);movingArea.include(e.maxX,e.maxY,48);
   }else if(l.id>=reserve){
@@ -276,7 +323,7 @@ void show(int i,bool visible){
 }
 void plan(int i){
  auto &l=links[i];auto &s=sources[l.owner];
- float first=delay(mx(0,l.from)),last=delay(l.from+l.span);
+ float first=mx(0,l.from),last=l.from+l.span;
  // The far end has already received every event before this one.
  float steady=0;
  for(int j=0;j<s.events;j++){
@@ -430,7 +477,7 @@ float loss(Id id,float t,float *blend=nullptr){
   if(station<l.entry)continue;
   float d=l.from+station;
   if(d<=0)continue;
-  float v=sources[l.owner].value(delay(d),now);
+  float v=sources[l.owner].value(d,now);
   if(blend)*blend=mx(*blend,sm(67,113,d));
   reduction=mx(reduction,v*l.share);
  }
@@ -439,7 +486,7 @@ float loss(Id id,float t,float *blend=nullptr){
 // Cache only the survey address. The depth is sampled at the travelling
 // front's current time. Keeping this stamp local avoids rebuilding every
 // mountain in a four-kilometre page whenever a wave moves by a metre.
-struct Address{int x,y;Id id;float t,edge;bool valid,local;};
+struct Address{int x,y;Id id;float t,edge;bool valid,local;U version;};
 Address samples[131072],waves[196][196];
 Address& lookupAddress(int u,int v){
  if(ab(u-X)<97&&ab(v-Y)<97)return waves[U(u+33554432)%196][U(v+33554432)%196];
@@ -448,8 +495,8 @@ Address& lookupAddress(int u,int v){
 Address& address(int u,int v){
  auto &a=lookupAddress(u,v);
  bool local=watershed::eligible(u,v);
- if(!a.valid||a.x!=u||a.y!=v||a.local!=local){
-  a={u,v,-1,0,0,district::ready,local};
+ if(!a.valid||a.x!=u||a.y!=v||a.local!=local||a.version!=drawn::epoch){
+  a={u,v,-1,0,0,district::ready,local,drawn::epoch};
   auto b=habitat(u,v);
   int k=streamId(b);
   if(k>=0&&stream(b)<1){a.id=reserve+k;a.t=station(k,b.y);a.edge=stream(b);}
@@ -494,9 +541,7 @@ API(riverExtent) float extent(int x,int y){
  for(int i=0;i<count;i++){
   auto &s=sources[i];
   if(!s.matched||sq(s.x-g.x)+sq(s.y-g.y)>24*24)continue;
-  float lo=0,hi=s.span;
-  for(int j=0;j<22;j++){float m=(lo+hi)*.5f;if(delay(m)<=now-s.history[0].at)lo=m;else hi=m;}
-  return lo;
+  return mn(s.span,mx(0,metres(now-s.history[0].at)));
  }
  return 0;
 }
@@ -544,7 +589,7 @@ API(riverAtlas) int atlas(){
    for(int j=head[bucket(k)]-1;j>=0&&!varies;j=links[j].next){
     auto &m=links[j];if(m.id!=k)continue;
     auto &s=sources[m.owner];
-    float first=delay(mx(0,m.from)),last=delay(m.from+m.span);
+    float first=mx(0,m.from),last=m.from+m.span;
     for(int a=0;a<s.events;a++){
      if(s.arrival(a,first)<=now&&now<s.finish(a,last)){varies=true;break;}
     }

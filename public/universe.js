@@ -74,7 +74,7 @@ function surfaceDelta(q,lat,lon){
 // Use the same bearing for the hint and Triangle. The ship can only be
 // recalled through an explicit action, never by missing a move target.
 function facingShip(q){
- if(!q.walk||!q.ship||!q.landed||q.wings||q.climb||q.trip||q.exitHop)return false
+ if(!q.walk||!q.ship||q.ship.altitude||q.skydive||!q.landed||q.wings||q.climb||q.trip||q.exitHop)return false
  const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
  if(d>11||d<.01)return false
  const ahead=e*Math.sin(q.yaw)+n*Math.cos(q.yaw)
@@ -184,7 +184,9 @@ function stepExit(q,dt){
 function board(q){
  if(!q.walk)return
  const a=q.ship
- delete q.riding
+ if(q.skydive){q.third=q.skydive.third;q.skydive=null}
+ q.walkOrbit=q.orbitReturn=0
+ delete q.riding;delete q.rideExit;delete q.rover
  q.exitHop=null;q.exitTime=undefined;q.feet=undefined
  q.swim=false;q.dive=0;q.wings=q.gliding=false;q.skid=0;q.falling=false;q.walk=false;q.pan=q.tilt=q.v=q.jump=q.jv=0
  setGeo(q,a.lat,a.lon,a.yaw,0);q.pitch=q.orbitYaw=q.orbitPitch=q.riseTo=q.lookTilt=0
@@ -214,6 +216,116 @@ function slopeStep(q,dt,drive){
   q.falling=true;q.jv=-Math.min(4,q.skid*g/tangent)
   const launch=Math.max(1.45,Math.min(5.25,q.skid*.82))
   q.east=ux*launch-uy*side*.64;q.north=uy*launch+ux*side*.64;q.skid=0
+ }
+}
+// The local terrain pass draws complete people and equipment on Earth up
+// to the orbital blend. Below 30 m there is no room for a safe release.
+function canSkydive(q){
+ return !q.walk&&!q.landed&&!q.body&&!q.trip&&!q.homing&&!q.coast&&q.h>=30&&q.h<=4750
+}
+function dropFloor(q){
+ // Never reuse the last boot contact for a new column. Water is a valid
+ // landing surface, including a lake above the original terrain.
+ q.feet=undefined
+ const z=alpine.height(q)
+ const water=alpine.water?.(q)
+ return water>0?Math.max(z,alpine.line(q)):z
+}
+function startSkydive(q){
+ if(!canSkydive(q))return false
+ const [east,north,up]=toBasis(enu(unit(q.pos)),q.vel)
+ const altitude=q.h,base=alpine.height(q),z=base+altitude+2
+ const d={time:0,opened:false,inflation:0,bank:0,load:0,z,third:!!q.third}
+ const ship={lat:q.lat,lon:q.lon,yaw:q.yaw,altitude}
+ Object.assign(q,{skydive:d,walk:true,landed:true,third:true,ship,tilt:.7,
+  launch:false,free:false,auto:false,fast:false,coast:false,flare:false,fallFast:false,
+  scoped:false,wings:false,gliding:false,swim:false,falling:true,step:0,
+  east,north,jv:up,v:Math.hypot(east,north),jump:altitude,h:0,stride:0,
+  walkOrbit:0,orbitReturn:0,bank:0,pitch:0,thrust:0,burn:0,orbitYaw:0,orbitPitch:0,
+  course:false,duskCruise:null,vel:[0,0,0]})
+ const a=Math.sin(q.yaw),b=Math.cos(q.yaw)
+ // Clear the starboard wing. The vacated craft brakes and lands independently.
+ chartMove(q,5.65*b,-5.65*a)
+ q.feet=dropFloor(q);q.jump=Math.max(.01,z-q.feet)
+ // Estimate momentum carried into the drop using quadratic horizontal drag.
+ // Search around that lead for a clear, reasonably flat landing zone.
+ const duration=Math.sqrt(2*altitude/9.81)
+ const resistance=.5*airDensity({body:q.body,h:z})*.54*q.v/88
+ const lead=resistance?Math.log1p(resistance*(1-Math.exp(-.72*duration))/.72)/resistance:0
+ const distance=Math.min(135,6+duration*3)
+ let best=Infinity
+ for(let i=0;i<24;i++){
+  const t=i*2.39996,r=Math.sqrt(i)*Math.min(12,distance*.23)
+  const target={lat:q.lat,lon:q.lon,h:0,yaw:0,body:0,walk:true}
+  chartMove(target,east*lead+a*distance+r*Math.sin(t),north*lead+b*distance+r*Math.cos(t))
+  const floor=dropFloor(target),wet=alpine.water?.(target)>0
+  const slope=Math.max(...[[6,0],[-6,0],[0,6],[0,-6]].map(([x,y])=>Math.abs(alpine.height(target,x,y)-floor)))
+  // Use live scenery contacts once at exit, including standing trunks.
+  // Never clear a player's trees or buildings for a landing marker.
+  const world=alpine.hydro(),[x,y]=alpine.local(target)
+  const contacts=new Float32Array(world.memory.buffer,world.contactSites(x,y,0))
+  let obstacles=world.modified(Math.floor(x),Math.floor(y))?120:0
+  for(let j=1;j<=contacts[0]*8;j+=8){
+   const range=Math.hypot(contacts[j+3]-x,contacts[j+4]-y)
+   if(contacts[j]===0)obstacles+=2+Math.max(0,7-range)*2
+   else if(range<3)obstacles+=contacts[j+6]
+  }
+  const cost=r*.09+slope+obstacles+(wet?50:0)+(floor>z-12?500:0)+(surfaceDelta(target,ship.lat,ship.lon)[2]<13?80:0)
+  if(cost<best){best=cost;d.lat=target.lat;d.lon=target.lon;d.floor=floor}
+  if(best<.5)break
+ }
+ return true
+}
+function deployChute(q){
+ const d=q.skydive
+ if(!d||d.opened)return false
+ d.opened=true
+ return true
+}
+function stepSkydive(q,dt,c){
+ const d=q.skydive
+ d.time+=dt
+ q.yaw+=(c.look||0)*dt*2.15
+ q.tilt=Math.max(-1.25,Math.min(1.54,q.tilt+(c.vertical||0)*dt*1.7))
+ if(!d.opened&&q.jv<=0&&q.jump<Math.max(48,14-1.3*q.jv)){
+  deployChute(q);d.automatic=true
+ }
+ if(d.opened)d.inflation=Math.min(1,d.inflation+dt/1.05)
+ const spread=smooth(0,1,d.inflation)
+ const rho=airDensity({body:q.body,h:d.z}),gravity=localGravity(q.body,d.z)
+ const f=c.forward||0,r=c.side||0,norm=Math.max(1,Math.hypot(f,r))
+ const a=Math.sin(q.yaw),b=Math.cos(q.yaw)
+ const gust=alpine.gust?.(...alpine.local(q),q.jump)||[0,0,0]
+ // A spread body has CdA ~0.54 m². A fully inflated ram-air canopy
+ // presents ~44 m². Use the exact quadratic drag decay for a fixed step
+ // so a high-speed exit never reverses the velocity on canopy opening.
+ const mass=88,area=.54+44*spread*spread
+ const speed=Math.hypot(q.east-gust[0],q.north-gust[1],q.jv-gust[2])
+ const steering=mix(14,11,spread)*smooth(0,13,speed+10*spread)/norm
+ const brake=.5*rho*area/mass,blend=1-Math.exp(-dt*mix(.72,1.85,spread))
+ const hx=gust[0]+(a*f+b*r)*steering,hy=gust[1]+(b*f-a*r)*steering
+ const drag=1/(1+dt*.5*rho*(.54+2.8*spread)*speed/mass)
+ q.east=hx+(q.east-hx)*drag*(1-blend)
+ q.north=hy+(q.north-hy)*drag*(1-blend)
+ const vz=q.jv-gravity*dt-gust[2]
+ q.jv=gust[2]+vz/(1+dt*brake*Math.abs(vz))
+ q.v=Math.hypot(q.east,q.north)
+ d.load=sat(.5*rho*speed*speed/1850)
+ d.bank=mix(d.bank,r/norm,1-Math.exp(-dt*4))
+ // Substep fast lateral motion on approach so narrow ridge tops count.
+ const steps=q.jump>80?1:Math.max(1,Math.ceil(q.v*dt/.65))
+ for(let i=0;i<steps;i++){
+  chartMove(q,q.east*dt/steps,q.north*dt/steps)
+  d.z+=q.jv*dt/steps
+  q.feet=dropFloor(q);q.jump=d.z-q.feet
+  if(q.jump>0)continue
+  const miss=surfaceDelta(q,d.lat,d.lon)[2],touch=Math.max(0,-q.jv)
+  q.dropDistance=miss;q.dropScore=Math.round(100*sat(1-miss/12))
+  q.dropSink=touch;q.dropTime=q.time
+  q.skydive=null;q.third=d.third;q.east=q.north=q.v=0
+  landOnFoot(q)
+  if(typeof notify==='function')notify((miss<2?'Bullseye! ':miss<12?'On target! ':'Landed ')+miss.toFixed(1)+' m from center · '+q.dropScore+'/100')
+  return
  }
 }
 function landOnFoot(q){
@@ -264,9 +376,52 @@ function swimStep(q,dt,c){
 // leave flight, free objects, and the boarding animation independent.
 const jumpSpeed=4.4
 function footGravity(q){return 1.18*localGravity(q.body,q.jump)}
+// Yaw remains the sightline for tools. The body holds its heading during
+// a stationary orbit, including when the camera passes the front of the suit.
+function canOrbitWalker(q){
+ return q.walk&&q.third&&!q.scoped&&!q.riding&&!q.rideExit&&!q.rover&&!q.trip&&!q.exitHop&&
+  !q.climb&&!q.wings&&!q.swim&&!q.gliding&&!q.falling&&!q.jump&&!q.jv&&
+  !(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.seated))
+}
+function turnWalker(q,angle,idle=canOrbitWalker(q)&&!q.orbitReturn&&q.v<.12){
+ q.yaw+=angle
+ if(idle&&angle){
+  const a=(q.walkOrbit||0)+angle
+  q.walkOrbit=Math.atan2(Math.sin(a),Math.cos(a))
+ }
+}
+function walkHeading(q,dt,c){
+ const free=canOrbitWalker(q),moving=c.forward||c.side||q.v>=.12
+ if(!free){q.walkOrbit=q.orbitReturn=0}
+ else if(q.walkOrbit&&(moving||q.orbitReturn)){
+  // Ease behind the original heading, even for a brief tap of the stick.
+  // Forward motion uses that heading immediately, never the returning lens.
+  const left=q.orbitReturn||1,t=Math.max(0,left-dt/.4)
+  const offset=t?t*t*(3-2*t)/(left*left*(3-2*left))*q.walkOrbit:0
+  q.yaw+=offset-q.walkOrbit
+  q.walkOrbit=offset;q.orbitReturn=t
+ }
+ turnWalker(q,(c.look||0)*dt*(q.scoped?.32:2.15),free&&!moving&&!q.orbitReturn)
+ return q.yaw-(q.walkOrbit||0)
+}
 function run(q,dt,c){
+ if(q.ship?.altitude>0){
+  const h=q.ship.altitude
+  q.ship.altitude=Math.max(0,h-dt*Math.min(28,1.5+Math.sqrt(h*6)))
+ }
+ if(q.skydive)return stepSkydive(q,dt,c)
  if(q.exitHop&&stepExit(q,dt))return
- q.yaw+=(c.look||0)*dt*(q.scoped?.32:2.15)
+ if(q.rideExit&&(q.time-q.rideExit.start>=.68||c.forward||c.side||q.jv||q.wings||q.swim)){
+  q.third=q.rideExit.rig.priorThird;delete q.rideExit
+ }
+ if(q.riding){
+  const rig=q.riding
+  if(!q.third||c.forward||c.side||c.lift||q.v>.35||q.jv>0)rig.front=false
+  const target=rig.front?Math.PI:0
+  rig.orbit=q.third?mix(rig.orbit||0,target,1-Math.exp(-dt*9)):0
+  if(Math.abs(rig.orbit-target)<.001)rig.orbit=target
+ }
+ const heading=walkHeading(q,dt,c)
  q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
  if(!q.body&&typeof fieldcraft!=='undefined'&&fieldcraft.seatStep?.(q,dt,c))return
  if(q.wings&&solid(q.body)&&typeof forge!=='undefined'&&forge.soar){
@@ -293,11 +448,12 @@ function run(q,dt,c){
  const runSpeed=q.riding?14:c.quick?16:11
  // A sustained run ramps identically with or without a tool in hand.
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
- const limit=drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2
+ const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
+ const limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait
  const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
- q.east=mix(q.east,(f*Math.sin(q.yaw)+x*Math.cos(q.yaw))*speed,a)
- q.north=mix(q.north,(f*Math.cos(q.yaw)-x*Math.sin(q.yaw))*speed,a)
+ q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
+ q.north=mix(q.north,(f*Math.cos(heading)-x*Math.sin(heading))*speed,a)
  if(!q.body&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
   const air=alpine.gust(...alpine.local(q),q.jump)
   if(air&&!alpine.belowRock(q)){

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 const code=['astronomy.min','sky-time','physics','universe','sunset'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 Function('window','self','module','exports','require','assert','const handlers={};'+code+`
 let s=initial()
+assert(skyRules.dayLock)
+skyRules.set(s,'dayLock',false,true)
 function manual(){}
 function notify(){}
 for(const lat of [HOME_LAT,-30*RAD,0]){

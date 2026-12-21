@@ -2,6 +2,8 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const code=['astronomy.min','sky-time','physics','universe','sky-map'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const run=Function('window','self','module','exports','require',code+`
+// Astronomical reference positions use the real day/night cycle.
+skyRules.set(initial(),'dayLock',false,true)
 let worst=0
 return (tests)=>{
  if(!skyTime.available)throw Error('ephemeris failed')

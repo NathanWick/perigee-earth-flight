@@ -229,14 +229,24 @@ const companions=(()=>{
  }
  function attach(m){
   tails=m.petOffsets&&new Float32Array(m.memory.buffer,m.petOffsets(),8192)
-  mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
+  offered=undefined;mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
   eggCell=null
   if(m.eggPage)new Uint32Array(m.memory.buffer,m.eggBuffer(),m.eggPage(0,0)).fill(0)
   // Loading a world never initiates a transfer.
   if(typeof park!=='undefined'){park.attach(m);herd.resume()}
  }
- let recallUntil=-1,rally=null
- const stepGrid=new Map()
+ let recallUntil=-1,rally=null,snack,offered,offerUntil=0,server
+ function offer(food){
+  if(!s.walk||s.body||s.riding||s.rover)return notify('Stand on Earth to offer a snack')
+  snack=food;server=s;offerUntil=s.time+20
+  openPanel('');notify(food?'Offering '+food.toLowerCase()+' · 20 seconds':'Snack put away')
+ }
+ function foodAtHand(){
+  if(!s.walk||s.body||s.riding||s.rover)return null
+  return globalThis.fieldItems?.food||(s===server&&s.time<offerUntil?snack:null)
+ }
+
+ const stepGrid=new Map(),paths=new Map()
  const arrivalRange=p=>Math.min(3.5,1.32+.83*p.scale)
  const gap=(a,b)=>Math.min(3.2,1.03+.49*(a.scale+b.scale))
  function call(){
@@ -246,21 +256,73 @@ const companions=(()=>{
   recallUntil=s.time+7;const [x,y]=alpine.local(s);rally={x,y,angle:s.yaw}
   openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
  }
+ // Stagger shore searches. Fleeing takes priority over food and calls.
+ let shoreBudget=0
+ function shoreline(p,time,dt,call,free,seed,limit){
+  p.thirst=Math.min(1,(p.thirst??.27+.48*seed)+dt*(p.type===19?.0016:.0056))
+  const depth=mesh.waterDepth(p.x,p.y),swim=depth>limit
+  const heat=mesh.animalHeat(p.x,p.y)
+  if(swim||heat>-9){
+   p.waterStop=null
+   if(time>=(p.escapeAt??0)||swim!==p.swimming){
+    const ptr=swim&&mesh.drinkSite(p.x,p.y,p.type,p.scale,p.a,1)
+    const dir=swim?(ptr?new Float32Array(mesh.memory.buffer,ptr,3)[2]:p.a):heat
+    p.fright={dir,x:p.x+12*Math.cos(dir),y:p.y+12*Math.sin(dir),end:time+1.5,severity:2,kick:0}
+    p.escapeAt=time+.94
+   }
+   p.swimming=swim
+   return
+  }
+  if(p.swimming){p.swimming=false;p.fright=null}
+  if(call||p.fright||p.gateExit||!['rest','browse'].includes(p.mode)){
+   p.waterStop=null;return
+  }
+  if(p.thirst>.52&&!p.waterStop&&time>=(p.searchAt??0)&&shoreBudget>0&&p.mode==='rest'){
+   shoreBudget--;p.searchAt=time+3+seed*3
+   const ptr=mesh.drinkSite(p.x,p.y,p.type,p.scale,p.a+time*.31,0)
+   if(ptr){
+    const [dx,dy,yaw]=new Float32Array(mesh.memory.buffer,ptr,3)
+    if(free(p.x+dx,p.y+dy)){
+     p.gx=p.x+dx;p.gy=p.y+dy;p.mode='browse';p.route=null;p.planAt=0;p.weave=0
+     p.waterStop={x:p.gx,y:p.gy,yaw,end:time+8+Math.hypot(dx,dy)/p.amble}
+    }
+   }
+  }
+  const site=p.waterStop
+  if(!site)return
+  if(p.thirst<.08||time>site.end||Math.hypot(p.gx-site.x,p.gy-site.y)>.35){
+   p.waterStop=null;return
+  }
+  if(p.mode==='rest'&&Math.hypot(p.x-site.x,p.y-site.y)<.27){
+   const nose=mesh.drinkReach(p.type,p.scale)
+   if(mesh.waterDepth(p.x+nose*Math.cos(site.yaw),p.y+nose*Math.sin(site.yaw))<.025){
+    p.waterStop=null;return
+   }
+   p.aim=site.yaw;p.wait=time+.4
+   if(Math.cos(p.a-site.yaw)>.94){
+    p.sipping=true
+    if(p.graze>.75){p.thirst=Math.max(0,p.thirst-.16*dt);p.lastDrink=time}
+   }
+  }
+ }
  function follow(p,i,x,y,q,dt,reset){
   const fish=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type===77
   const swimming=fish&&mesh.waterDepth&&(mesh.waterDepth(x,y)>0||mesh.shoreDistance(x,y)<18||mesh.waterDepth(p.x??x,p.y??y)>0)
   const keep=arrivalRange(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
   const side=i%2?1:-1
   // A pet that is downstairs stays downstairs when the pilot climbs.
-  const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>58
+  const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>animalMotion.recoveryDistance
   const floor=(!arrival?p.floor:null)??(Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y))
+  const limit=!fish&&!p.air&&mesh.drinkReach?mesh.wadeLimit(p.type,p.scale):null
   const free=(u,w)=>{
+   if(limit!==null&&!p.swimming&&!p.gateExit&&mesh.waterDepth(u,w)>limit)return false
    if(!p.gateExit&&swimming&&mesh.waterDepth)return mesh.waterDepth(u,w)>.42+.75*p.scale
    const width=Math.min(.49,p.scale*.28)
    if(!p.air&&(mesh.petTrunk?.(u,w,width)||mesh.petRock?.(u,w,width)))return false
    const z=mesh.footing(u,w,floor+.82)
    return Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>Math.min(3,Math.max(.64,1.4*p.scale))
   }
+  p.canStand=free
   const spread=Math.min(24,Math.sqrt(i)*.86)
   if(arrival)delete p.gateExit
   if(arrival||!p.gateExit&&swimming&&!free(p.x,p.y)&&q.time>=(p.checkWater??0)){
@@ -282,6 +344,9 @@ const companions=(()=>{
   }
   const call=q.time<recallUntil?rally:null
   const prevX=p.x,prevY=p.y
+  p.sipping=false
+  if(arrival){p.waterStop=null;p.swimming=false;p.escapeAt=0}
+  if(limit!==null&&!p.gateExit)shoreline(p,q.time,dt,call,free,seed,limit)
   animalMotion.move(p,q.time,x,y,dt,call,free)
   if(!p.gateExit&&(dt||arrival)){
    // Only resolve pet-to-pet overlaps. A walker is never a grid obstacle.
@@ -296,8 +361,14 @@ const companions=(()=>{
     let dirty=false
     for(const other of neighbours){
      const a=p.x-other.x,b=p.y-other.y,d=Math.hypot(a,b),limit=gap(p,other)
-     if(d>=limit)continue
-     const amount=Math.max(1.25-d,Math.min(budget,limit-d+.015)),k=amount/(d||1)
+     if(d>=limit||Math.abs((p.floor??floor)-(other.floor??floor))>1.6)continue
+     let amount=Math.max(1.25-d,Math.min(budget,limit-d+.015))
+     if(!arrival&&d>.001&&dt>0){
+      const push=amount*p.scale**3/(p.scale**3+other.scale**3)
+      const tx=other.x-a*push/d,ty=other.y-b*push/d
+      if(other.canStand?.(tx,ty)){other.x=tx;other.y=ty;amount-=push}
+     }
+     const k=amount/(d||1)
      const u=p.x+(d?a*k:side*amount),w=p.y+b*k
      if(free(u,w)){p.x=u;p.y=w;dirty=true;budget=Math.max(0,budget-amount)}
     }
@@ -352,12 +423,31 @@ const companions=(()=>{
   const back=backs[t]*.01*scale
   const lift=air?.56:water?Math.max(.36,.32*scale):Math.max(0,.56-back)
   const width=Math.min(.405,Math.max(.18,scale*(t===13||t>=57&&t<=60?.38:air?.148:.223)))
-  return {animal:r,air,water,scale,back,width,eye:back+lift+.98}
+  const jump=Math.sqrt(2*footGravity(s)*animalMotion.profile(t).leap)
+  return {animal:r,air,water,scale,back,width,eye:back+lift+.98,jump}
  }
  function dismount(quiet=false){
   if(!s.riding)return
-  const {animal:r,air}=s.riding
+  const rig=s.riding,{animal:r,air}=rig
+  const [x,y]=alpine.local(s),z=alpine.height(s)
+  // Step to a free flank. Never restore a pre-ride position (even if
+  // the ride lasted longer than a temporary animal's spawn timer).
+  let u=x,v=y,h=z
+  for(const angle of [.94,-.94,.46,-.46,1.56,-1.56,2.55,-2.55,0]){
+   const d=1.2+.67*r.scale,a=s.yaw+angle
+   const tx=x+d*Math.sin(a),ty=y+d*Math.cos(a)
+   const floor=mesh.footing(tx,ty,z+.72)
+   if(!s.swim&&(Math.abs(floor-z)>1||mesh.ceiling(tx,ty,floor)<floor+rig.eye||
+      mesh.petTrunk?.(tx,ty,.42)||mesh.petRock?.(tx,ty,.4)))continue
+   if(rig.water&&mesh.waterDepth?.(tx,ty)<.42+.75*r.scale)continue
+   u=tx;v=ty;h=floor;break
+  }
+  Object.assign(r,{x:u,y:v,z:h,a:Math.PI/2-s.yaw,motion:0})
+  if(r.visitor&&typeof spawnLife!=='undefined')spawnLife.returnMount(r)
   delete s.riding
+  if(!quiet&&s.third&&!s.swim&&!s.wings&&!s.jump){
+   s.rideExit={rig,start:s.time,x,y,z,angle:s.yaw}
+  }else s.third=rig.priorThird
   if(air&&s.wings&&s.jump<.08){s.wings=s.gliding=false;s.jv=0}
   if(records.includes(r)||r.group){
    r.key=undefined;r.motion=0;r.floor=r.visualZ=undefined
@@ -399,6 +489,7 @@ const companions=(()=>{
   return focus?.ride?focus.animal:null
  }
  function ride(r){
+  if(s.rover)return notify("Exit the truck first")
   if(s.riding&&(!r||s.riding.animal===r))return dismount()
   if(!mesh||!s.walk||s.body||s.exitHop||s.climb||s.trip)return notify('Start on foot on Earth')
   if(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.binding))return notify('Finish building first')
@@ -409,14 +500,20 @@ const companions=(()=>{
   if(!s.swim&&(mesh.ceiling(x,y,z)<z+rig.eye+.22||
     (typeof fieldcraft!=='undefined'&&fieldcraft.timberCeiling?.(x,y,z)<z+rig.eye+.22)))return notify('Find a spot with more headroom')
   if(s.riding)dismount(true)
-  s.riding=rig
+  Object.assign(rig,{priorThird:s.rideExit?.rig.priorThird??!!s.third,start:s.time,orbit:0})
+  delete s.rideExit
+  s.third=true;s.riding=rig
   s.scoped=false;s.dashTime=0
   s.tilt=Math.max(-.15,Math.min(.35,s.tilt))
   if(rig.air&&!s.swim){s.wings=true;s.gliding=s.landLatch=s.falling=false;s.jv=0}
   else if(s.wings){s.wings=s.gliding=false;s.falling=s.jump>.02;s.jv=Math.min(0,s.jv)}
   arm(false);openPanel('')
-  const action=typeof pad!=='undefined'&&pad.using?pad.legend('Y dismount · LB + RB camera'):'E dismount · V camera'
+  const action=typeof pad!=='undefined'&&pad.using?pad.legend('Y dismount · ← camera · RT front'):'E dismount · V camera · Q front'
   notify((r.name||species[r.type])+' · '+action)
+ }
+ function frontView(){
+  if(!s.riding||s.v>.35)return
+  s.third=true;s.scoped=false;s.riding.front=!s.riding.front
  }
  function keeper(id,pen){
   const resident=records.find(r=>r.yard===id)
@@ -520,7 +617,7 @@ const companions=(()=>{
   const [x,y]=alpine.local(p)
   if(paging||collected.size)localIds(x,y)
   loose.length=0
-  const ground=s.walk&&!p.zooCam&&!s.riding&&!s.wings&&!s.swim&&!s.body&&p.h<2.25
+  const ground=s.walk&&!p.zooCam&&!s.rover&&!s.riding&&!s.wings&&!s.swim&&!s.body&&p.h<2.25
   mesh.contactPilot?.(x,y,config[21],+ground)
   function push(r,owner){
    if(r.down&&owner!==-5)return
@@ -543,7 +640,7 @@ const companions=(()=>{
     const z=mesh.footing(r.x,r.y,(r.floor??config[21]??0)+.82)
     r.floor=z
     const lag=Math.max(-.27,Math.min(.27,(r.visualZ??z)-z))
-    r.visualZ=z+lag*Math.exp(-dt*19)
+    r.visualZ=r.swimming?mesh.terrainLevel(r.x,r.y)-Math.min(mesh.waterDepth(r.x,r.y),.54*r.scale):z+lag*Math.exp(-dt*19)
    }
    if(placed&&!r.yard&&!r.journey&&!housed&&owner!==-5&&typeof blowLoose==='function'&&
      blowLoose(r,windDt,mesh,r.visualZ,.7+.3*r.scale)){
@@ -553,9 +650,17 @@ const companions=(()=>{
    }
    if(physical)loose.push({r,spawned:owner===-4})
    const scale=housed||r.journey?park.displaySize(r):r.gateExit?.size??r.scale
-   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,scale,r.phase,r.motion,owner===-5&&r.highlight?-1:parseInt(colors[r.color][1].slice(1),16),owner,r.graze||0,r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
+   slots.set([r.id&65535,r.id>>>16,r.type,r.x||0,r.y||0,r.a||0,scale,r.phase,r.motion,owner===-5&&r.highlight?-1:parseInt(colors[r.color][1].slice(1),16),owner,owner!==-5&&r.doze>.01&&!r.sipping?-r.doze:(r.sipping?2:0)+(r.graze||0),r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
    if(watch&&placed)trail.listMember(r,owner)
+   const exit=s.rideExit
+   if(exit&&r.id===exit.rig.animal.id&&(!r.group||r===exit.rig.animal)){
+    const t=smooth(.1,.68,p.time-exit.start)
+    const a=mix(exit.x,r.x,t),b=mix(exit.y,r.y,t)
+    slots[j+3]=a;slots[j+4]=b;slots[j+6]=mix(exit.rig.scale,scale,t)
+    slots[j+13]=mix(exit.z,slots[j+13],t);slots[j+14]=-1
+    if(tails){tails[j/8]=a-slots[j+3];tails[j/8+1]=b-slots[j+4]}
+   }
    labels.push(r)
   }
   if(p.zooCam){
@@ -575,7 +680,7 @@ const companions=(()=>{
   // Discontinuous travel (including the 620 m/s super sprint). Do not
   // integrate a missed valley as an animal step or slide the pet through it.
   const jump=previous?Math.hypot(x-previous.x,y-previous.y):0
-  const crossed=previous?.player===s&&jump>24
+  const crossed=previous?.player===s&&jump>animalMotion.recoveryDistance
   const reset=!previous||previous.player!==s||crossed||(previous.crossed&&jump<1)
   const recovering=crossed||previous?.player===s&&!!previous.crossed&&jump>=1
   if(reset)recallUntil=-1
@@ -590,7 +695,23 @@ const companions=(()=>{
    if(Math.abs(mesh.footing(r.x,r.y,floor+1.05)-floor)>.62)return
    shift(r,config[235],config[236],spawned,free)
   }
-  animalMotion.begin(touching&&nudge?touch:null)
+  const food=foodAtHand()
+  if(offered!==food){
+   offered=food
+   if(mesh.offerFood)for(let i=0;i<species.length;i++)mesh.offerFood(i,+(!!food&&animalMotion.profile(i).snack===food))
+  }
+  // Plan against everyone at the start of the tick, including pets
+  // that have not yet moved. Keep contacts in a second, live index.
+  shoreBudget=2
+  paths.clear()
+  if(s.walk&&!reset)for(const a of records){
+   if(a.house!=null||a.journey||a.yard||a.down||a===s.riding?.animal||!Number.isFinite(a.x))continue
+   const cell=Math.floor(a.x/4)+','+Math.floor(a.y/4)
+   if(!paths.has(cell))paths.set(cell,[])
+   const {x,y,id,a:angle,scale,mode,type,traits,dog,cat,air,aquatic,pace,floor}=a
+   paths.get(cell).push({x,y,id,a:angle,scale,mode,type,traits,dog,cat,air,aquatic,pace,floor})
+  }
+  animalMotion.begin(touching&&nudge?touch:null,x,y,p.time,reset,paths,food)
   previous=s.walk?{player:s,x,y,time:p.time,crossed:recovering,ground}:null
   const clock=typeof park!=='undefined'?park.clock(p):p.time
   let walking=0
@@ -602,7 +723,7 @@ const companions=(()=>{
    // The seat and rendering camera share one interpolated footprint.
    // The mounted animal replaces its follower slot and never resolves
    // collisions with its own rider or gets a second wind impulse.
-   r.x=x;r.y=y;r.a=Math.PI/2-p.yaw
+   r.x=x;r.y=y;r.a=Math.PI/2-(p.yaw-(s.third?riding.orbit:0))
    r.phase=(s.stride||0)*.51+p.time*(riding.air?1.33:riding.water?.78:.14)
    r.motion=Math.min(1,p.speed/4)
    const bottom=config[21]+p.h-.98-back
@@ -611,6 +732,11 @@ const companions=(()=>{
    labels.push(r)
   }
   if(riding&&!riding.animal.group)saddleSlot()
+  if(s.walk)for(const r of records){
+   if(r.down||riding?.animal===r||r.house!=null||r.journey||r.yard)continue
+   follow(r,walking++,x,y,s,dt,reset&&!r.leaveGate)
+   r.leaveGate=false
+  }
   records.forEach(r=>{
    if(r.down||riding?.animal===r)return
    if(r.house!=null){
@@ -625,8 +751,7 @@ const companions=(()=>{
     }else push(r,-2)
     return
    }
-   if(s.walk)follow(r,walking++,x,y,s,dt,reset&&!r.leaveGate)
-   r.leaveGate=false
+   if(s.walk&&r.yard)follow(r,walking++,x,y,s,dt,reset)
    push(r,s.walk?-1:-2)
   })
   for(const [peer,index,t] of nearby){
@@ -685,12 +810,24 @@ const companions=(()=>{
   document.body.classList.toggle('leashing',on)
   $('leashPrompt').hidden=!on
  }
+ function portrait(icon,t){
+  icon.className='portrait'
+  icon.style.backgroundPosition=(t%12)*100/11+'% '+Math.floor(t/12)*100/11+'%'
+ }
+ function advanced(on){
+  $('namePanel').hidden=$('petExtras').hidden=!on
+  $('petMore').textContent=on?'Less':'More options'
+  $('petMore').setAttribute('aria-expanded',String(on))
+ }
  function select(i,keepName=false){
   selected=i
   const pet=records[i]
   $('petEdit').hidden=!pet
+  $('petList').hidden=records.length<2
+  $('callPets').hidden=!records.length&&!herd.count
   $('petList').replaceChildren(...records.map((p,j)=>{
    const btn=lineElement('button',p.name+(p.yard?' · Animal pen':p.journey?' · Walking to '+park.number(p.journey.house):p.house!=null?' · Zoo '+park.number(p.house):''))
+   const icon=document.createElement('i');portrait(icon,p.type);btn.prepend?.(icon)
    btn.type='button';btn.style.setProperty('--band',colors[p.color][1])
    btn.setAttribute('aria-pressed',String(j===selected))
    btn.onclick=()=>select(j)
@@ -705,11 +842,19 @@ const companions=(()=>{
   const herdCounts=[[herd.following,'following'],[herd.onWay,'walking home'],[herd.count-herd.following-herd.onWay,'in zoo']].filter(([n])=>n).map(([n,status])=>n+' '+status).join(' · ')
   $('herdHelp').textContent=(herd.count?herdCounts+' · '+(herd.kind<0?'Mixed wildlife':species[herd.kind]):'Herd off')+'  /  '+records.length+(records.length===1?' personal pet':' personal pets')
   if(!pet)return
-  const activity=pet.route?'Finding a way around':pet.mode==='rest'?pet.attention==='inspect'?(pet.dog?'Sniffing':pet.cat?'Investigating':'Foraging'):pet.attention==='watch'?'Watching':'Resting':({follow:'Catching up',browse:'Exploring',come:'Answering your call'})[pet.mode]
+  portrait($('petPicture'),pet.type)
+  $('petTitle').textContent=pet.name
+  $('petCard').style.setProperty('--band',colors[pet.color][1])
+  const snack=animalMotion.profile(pet.type).snack
+  $('petSnack').hidden=!snack||!!pet.journey||pet.house!=null||!!pet.yard
+  $('petSnack').textContent=snack?'Offer '+snack.toLowerCase():''
+  $('petSnack').setAttribute('data-food',snack)
+  $('petSnack').onclick=()=>offer(snack)
+  const activity=pet.route?'Finding a way around':pet.mode==='rest'?pet.attention==='social'?'With a friend':pet.attention==='treat'?'Eating':pet.attention==='inspect'?({sniff:'Sniffing',stalk:'Investigating',graze:'Grazing',browse:'Browsing',watch:'Watching',nectar:'Sipping'}[pet.traits?.activity]||'Foraging'):pet.attention==='watch'?'Watching':'Resting':({follow:'Catching up',browse:'Exploring',come:'Answering your call'})[pet.mode]
   $('petKind').textContent=pet.yard?'Animal pen · '+(pet.activity||'Resident'):pet.journey?'Walking to '+park.name(pet.journey.house):pet.house!=null?'Zoo '+park.number(pet.house)+' · '+park.habitats[pet.house]:species[pet.type]+(activity?' · '+activity:'')
   const riding=s.riding?.animal===pet
   $('ridePet').hidden=!!pet.yard||!!pet.journey||pet.house!=null
-  $('ridePet').textContent=riding?'Dismount':'Ride '+pet.name
+  $('ridePet').textContent=riding?'Dismount':'Ride'
   $('petKind').textContent=riding?species[pet.type]+' · Riding':$('petKind').textContent
   $('watchPet').hidden=!pet.journey&&pet.house==null
   $('watchPet').textContent=pet.journey?'Watch the walk home':'Watch at home'
@@ -717,12 +862,12 @@ const companions=(()=>{
   $('housePet').textContent=pet.house!=null?'Visit house '+park.number(pet.house):'Move to zoo'
   $('bringPet').hidden=pet.house==null&&!pet.journey
   $('petRelease').hidden=!!pet.yard||pet.house!=null||!!pet.journey
-  $('petSave').textContent=pet.yard||pet.house!=null||pet.journey?'Save name & collar':'Save & roam'
+  if(!riding&&!pet.yard&&!pet.journey&&pet.house==null)$('petKind').textContent=activity||(pet.name===species[pet.type]?'Your friend':species[pet.type])
   if(!keepName)$('petName').value=pet.name
   for(const [j,b] of [...$('bands').children].entries())b.setAttribute('aria-pressed',String(j===pet.color))
  }
  function menu(){
-  arm(false);refresh();select(Math.min(selected,records.length-1))
+  advanced(false);arm(false);refresh();select(Math.min(selected,records.length-1))
  }
  function pointer(e){
   if(!s.walk||s.body!==0||!mesh||e.button!==0||(!armed&&!keys.KeyL))return false
@@ -744,6 +889,16 @@ const companions=(()=>{
   return true
  }
  function bind(){
+  $('petMore').onclick=()=>{
+   advanced($('petExtras').hidden)
+   if(!$('petExtras').hidden)($('petEdit').hidden?$('petZoo'):$('petName')).focus?.()
+  }
+  for(const food of ['Hay','Leaves','Seeds','Fish','Meat','Nectar','Plankton','Put away']){
+   const b=document.createElement('button');b.textContent=food
+   if(food!=='Put away')b.setAttribute('data-food',food)
+   b.onclick=()=>offer(food==='Put away'?null:food)
+   $('petTreats').append(b)
+  }
   $('takeHerd').onclick=()=>{herd.bring();menu()}
   window.addEventListener('pagehide',flush)
   refresh()
@@ -752,6 +907,8 @@ const companions=(()=>{
    b.type='button';b.setAttribute('aria-label',name+' collar');b.title=name;b.style.setProperty('--band',hex)
    b.onclick=()=>{
     records[selected].color=i
+    $('petCard').style.setProperty('--band',hex)
+    $('petList').children[selected]?.style.setProperty('--band',hex)
     for(const btn of $('bands').children)btn.setAttribute('aria-pressed',String(btn===b))
     save()
    }
@@ -803,6 +960,11 @@ const companions=(()=>{
   window.addEventListener('keyup',e=>{if(e.code==='KeyL')arm(false)})
   window.addEventListener('blur',()=>arm(false))
  }
- return {keeper,inspectAim,quickRide,eraseAnimal,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
+ function losePatient(id){
+  const i=records.findIndex(r=>r.id===id&&r.down)
+  if(i<0)return
+  records.splice(i,1);selected=Math.max(0,Math.min(selected,records.length-1));save();refresh()
+ }
+ return {losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
 })()
 companions.bind()

@@ -36,7 +36,7 @@ const motionFx=(()=>{
    let power=0,local=1
    if(manual){
     const [x,y]=alpine.local(q),dist=Math.hypot(x-manual.x,y-manual.y)
-    const elapsed=liveWorld.now()-manual.at
+    const elapsed=manual.event?manual.event.time:liveWorld.now()-manual.at
     local=1-smooth(250,2100,dist)
     age=elapsed-dist/1500;power=manual.strength
     if(elapsed>9+power*2.4)manual=null
@@ -142,5 +142,5 @@ const motionFx=(()=>{
   }
   return p
  }
- return {update,camera,trigger,reduce,tremor,get air(){return air},get ground(){return ground},get level(){return level},get age(){return age},get steady(){return steady},get pressure(){return load}}
+ return {epicentre(x,y,strength,event){manual={x,y,strength,event}},update,camera,trigger,reduce,tremor,get air(){return air},get ground(){return ground},get level(){return level},get age(){return age},get steady(){return steady},get pressure(){return load}}
 })()

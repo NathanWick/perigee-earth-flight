@@ -78,11 +78,15 @@ void egg(float x,float y,U n){
   jewel(pos(.7f*cos1(t),.7f*sin1(t),2.52f+.28f*sin1(2*t+j)),k*.086f,0xffef89);
  }
 }
+bool eggsEnabled=true;
+API(paintedEggs) void paintedEggs(int active){eggsEnabled=active!=0;}
 void hunt(){
+ if(!eggsEnabled)return;
  egg(2.65f,7.4f,91);
  int u=fl(X/36),v=fl(Y/36);
  for(int j=v-2;j<=v+2;j++)for(int i=u-2;i<=u+2;i++){
   U id=seedEgg(i,j);
+  if(id%4)continue;
   float x=(i+.1f+rand1(id)*.8f)*36,y=(j+.1f+rand1(id+1)*.8f)*36;
   if(ab(x)<46&&ab(y)<56)continue;
   egg(x,y,id);

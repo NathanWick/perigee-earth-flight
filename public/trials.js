@@ -1,6 +1,6 @@
 // Per-world switches. A test herd never enters the companion save or network roster.
 const trials=(()=>{
- const defaults={timber:true,aerial:true,sound:true,fear:true,falls:true},flags={...defaults},choices=[
+ const defaults={materials:true,timber:true,aerial:true,sound:true,fear:true,falls:true},flags={...defaults},choices=[
  ['materials','Unlimited materials','Solo dev mode · Build and craft for free. Your stored supplies stay yours. Turn off for normal costs.','M7 24C7 10 19 14 26 24S45 38 45 24 33 10 26 24 7 38 7 24Z'],
  ['timber','Whole trees','Trim crowns, cut to length and lift with F / △. Set timber on water to start a raft. Turn off to split trees into logs automatically.','M5 31h40v8H5zM9 26l12-13h-6L25 3l10 10h-5l12 13zM23 26v4m5-4v4M11 31v8m26-8v8'],
  ['noClouds','No clouds','Clear the sky and cloud shadows from orbit to touchdown. Local view only.','M12 33a8 8 0 1 1 2-16 12 12 0 0 1 23 4 6 6 0 0 1 2 12H12M7 6l38 36'],

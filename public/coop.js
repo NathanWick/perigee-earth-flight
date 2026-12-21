@@ -3,6 +3,12 @@
 const keygen=()=>crypto.randomUUID().replaceAll('-','')
 const pilotId=keygen(),peers=new Map()
 let room='',joined=false,netState='',sequence=0,joinNew=false,previousBits=0
+// A Cloud preview is private. New preview hosts use the published room
+// service. Keep old preview rooms local so a reload cannot publish them.
+const previewCrewHost=location.hostname.endsWith('--preview.chatgpt.site')
+const gameSite='https://perigee-earth-flight-4n7.beautifulchant8.chatgpt.site'
+let liveCrew=false,inviteOrigin=''
+function crewEndpoint(){return liveCrew?gameSite+'/api/crew':'/api/crew'}
 const names=['Vega','Pioneer','Arc','Skylark','Apollo','Aster','Ceres','Helix','Ibis','Echo','Quest','Tern']
 function callsign(id){return names[parseInt(id.slice(0,2),16)%names.length]+' '+id.slice(2,4).toUpperCase()}
 // Only explicit edits write room settings. Rejoining and ordinary movement
@@ -49,7 +55,7 @@ const roomSky=(()=>{
  return {change,packet,receive,reset,now:()=>offset==null?Date.now():performance.now()+offset}
 })()
 function snapshot(){
- return [s.body,s.lat,s.lon,s.h,s.yaw,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+ return [s.body,s.lat,s.lon,s.h,s.yaw-(s.walk&&s.third?s.walkOrbit||0:0),s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.rover?s.rover.z-s.feet:s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
 }
 // A ship can fall while facing up. Replicate velocity in the local
 // tangent frame so quick travel preserves drift at the offset position.
@@ -66,11 +72,15 @@ function matchFlight(q,motion){
  q.hold=state===1;q.brake=brake
 }
 function crewUI(){
+ $('sharedSite').hidden=!previewCrewHost||joined
+ $('sharedSite').href=gameSite+'/'
  $('host').hidden=!!room;$('online').hidden=!room
  $('crewCount').textContent=room?'Crew '+(peers.size+1):'Co-op'
  $('crewButton').classList.toggle('live',!!room&&joined)
  if(!room){$('crewInfo').textContent='Fly together and share a wildlife survey. Anyone in the crew can change the time and weather.';return}
- $('invite').value=location.origin+'/#crew='+room
+ $('copy').disabled=!joined
+ $('invite').value=joined?inviteOrigin+'/#crew='+room:''
+ $('invite').placeholder='Waiting for room…'
  $('crewInfo').textContent=netState||('You’re '+callsign(pilotId)+' · Shared time and weather. '+(peers.size?'Use Quick travel to join a friend wherever they are.':'Send this link to bring friends into your expedition.'))
  const ids=Array.from(peers.keys()).sort()
  for(const entry of [...$('pilots').children])if(!ids.includes(entry.dataset.id))entry.remove()
@@ -108,18 +118,23 @@ function meet(id){
  matchFlight(q,peer.a[21])
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
-function startRoom(key,join){
+function startRoom(key,join,live=previewCrewHost&&!join){
  if(globalThis.fieldSession)return notify('Leave the sandbox before joining a crew')
- globalThis.worlds?.pauseSolo()
+ liveCrew=live;inviteOrigin=''
+ const initialWater=globalThis.worlds?.pauseSolo()
+ // Region-scale God edits are not exported to a crew. Use saved water
+ // only when both worlds share the same terrain.
+ const compatible=!join&&initialWater&&!forge.history().some(r=>r.op[4]>=44&&r.op[4]<=49)
  roomSky.reset();forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
+ if(compatible)worlds.resumeWater(initialWater)
  netState='Connecting to expedition…';sequence++
- history.replaceState(null,'',location.pathname+'#crew='+key)
+ history.replaceState(null,'',location.pathname+(liveCrew?'#livecrew=':'#crew=')+key)
  crewUI();syncCrew(sequence)
 }
 function leaveRoom(){
  if(!room)return
  const body=JSON.stringify({room,pilot:pilotId,leave:true})
- fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
+ fetch(crewEndpoint(),{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
  roomSky.reset();forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
  history.replaceState(null,'',location.pathname);crewUI();globalThis.worlds?.resumeSolo()
 }
@@ -130,11 +145,15 @@ async function syncCrew(seq){
   const start=performance.now()
   const msg={room,pilot:pilotId,state:snapshot(),motion:flightMotion(s),environment:roomSky.packet(),pets:companions.packet().slice(0,256),herd:herd.packet(),wild:[...extraSightings],seen:bits,...forge.payload(),...liveWorld.packet()}
   if(JSON.stringify(msg).length>65000)msg.poses=[]
-  const res=await fetch('/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(msg),signal:AbortSignal.timeout(5500)})
+  if(typeof crewWater!=='undefined')msg.flow=crewWater.packet(msg)
+  const res=await fetch(crewEndpoint(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(msg),signal:AbortSignal.timeout(5500)})
   if(!res.ok)throw Error('Room unavailable')
   const data=await res.json()
   if(seq!==sequence)return
+  inviteOrigin=liveCrew?gameSite:location.origin
+  if(!inviteOrigin||!Array.isArray(data.peers))throw Error('No shared room')
   forge.receive(data);roomSky.receive(data,start);liveWorld.receive(data)
+  if(typeof crewWater!=='undefined')crewWater.receive(data)
   const now=performance.now(),ids=new Set()
   for(const item of data.peers){
    const a=item.state,id=item.id,old=peers.get(id)
@@ -160,29 +179,35 @@ async function syncCrew(seq){
   }
  }catch{
   if(seq!==sequence)return
-  netState='Connection lost. Reconnecting…';joined=false
+  netState=liveCrew?'Can’t reach the shared game. Retrying…':'Connection lost. Reconnecting…'
+  joined=false
  }
  crewUI()
  setTimeout(()=>syncCrew(seq),joined?(forge.queued()||liveWorld.queued()?55:document.hidden?2400:peers.size?230:850):2400)
 }
-function crewVector(p,peer){
- const {a,from,at}=peer
- const t=from[0]===a[0]?sat((performance.now()-at)/300):1
+function crewBlend(p,{a,from,at}){
+ return from[0]===a[0]&&from[5]===a[5]?sat(((p.crewTime??performance.now())-at)/300):1
+}
+function crewVector(p,peer,t=crewBlend(p,peer)){
+ const {a,from}=peer
  const lat=mix(from[1],a[1],t),lon=from[2]+Math.atan2(Math.sin(a[2]-from[2]),Math.cos(a[2]-from[2]))*t
- const v=surfaceDelta(p,lat,lon)
- return v
+ if(p.body===0){
+  const x=(lon-p.lon)*R*Math.cos(HOME_LAT),y=(lat-p.lat)*R,d=Math.hypot(x,y)
+  if(d<1600)return [x,y,d]
+ }
+ return surfaceDelta(p,lat,lon)
 }
 function drawPeers(p){
  if(!joined||s.trip)return
  for(const [id,peer] of peers){
   const {a,from,at}=peer
   if(a[0]!==p.body||a[11]>=0)continue
-  const t=from[0]===a[0]?sat((performance.now()-at)/300):1
-  let [e,n,d]=crewVector(p,peer)
+  const t=crewBlend(p,peer)
+  let [e,n,d]=crewVector(p,peer,t)
   if(d>600000)continue
   const foot=a[5]===2
   if(foot&&d<.35)continue
-  const z=mix(from[3],a[3],t)-p.h+(foot?a[14]:a[5]===1?1.8:2)+alpine.height(p,e,n)-alpine.height(p)
+  const z=mix(from[3],a[3],t)-p.h+(foot?mix(from[14],a[14],t):a[5]===1?1.8:2)+alpine.height(p,e,n)-alpine.height(p)
   d=Math.hypot(d,z)
   let pt=pointInView(p,e,n,z),name=callsign(id)+(foot&&a[19]?' · '+a[19][5]+' HP':'')+' · '+(d>1000?(d/1000).toFixed(1)+' km':Math.round(d)+' m')
   if(!pt||pt[0]<0||pt[0]>W||pt[1]<0||pt[1]>H){
@@ -201,7 +226,14 @@ function drawPeers(p){
    continue
   }
   ctx.translate(x,y);ctx.scale(size,size)
-  if(foot){
+  if(foot&&a[22]?.[0]===2){
+   const sport=a[22][22]===1
+   ctx.fillStyle='#131e2b'
+   for(const i of [-1,1])ctx.fillRect(i*.98-.21,-.61,.42,.61)
+   ctx.fillStyle=sport?'#ef4535':'#bdcddd'
+   ctx.fillRect(-1.23,-.94,2.46,.62)
+   ctx.fillStyle='#213744';ctx.fillRect(-.95,-1.25,1.9,.37)
+  }else if(foot){
    const phase=Math.sin(s.time*13)*smooth(0,4,a[6]),line=(x,y,u,v,width,color)=>{
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
    }
@@ -217,14 +249,18 @@ function drawPeers(p){
   if(!hidden)tag(x,y-Math.max(11,(foot?1.98:3.1)*size),name,'#9affcd')
  }
 }
+if(previewCrewHost)crewUI()
 $('host').onclick=()=>{
  const key=keygen()
  // The version nibble is fixed in UUIDs. A custom v8 key marks the
  // new terrain recipe without changing room length or invite syntax.
- startRoom(globalThis.worldVault?.current?.streams===1?key.slice(0,12)+'8'+key.slice(13):key,false)
+ const streams=globalThis.worldVault?.current?.streams===1
+ const race=alpine.hydro()?.racewayEnabled?.(-1)
+ startRoom(key.slice(0,12)+(race?(streams?'a':'9'):(streams?'8':'4'))+key.slice(13),false)
 }
 $('leave').onclick=leaveRoom
 $('copy').onclick=async()=>{
+ if(!joined||!room||!$('invite').value)return
  try{await navigator.clipboard.writeText($('invite').value);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1800)}
  catch{$('invite').select();notify('Select and copy the invite link')}
 }
@@ -237,5 +273,12 @@ function quickTravel(){
 }
 handlers.KeyJ=quickTravel
 $('jumpTo').onclick=quickTravel
-const inviteKey=location.hash.match(/^#crew=([a-f0-9]{32})$/)
-if(inviteKey)document.addEventListener(globalThis.worldVault?'perigeeready':'DOMContentLoaded',()=>startRoom(inviteKey[1],true),{once:true})
+function joinCrewFromLink(){
+ const match=location.hash.match(/^#(live)?crew=([a-f0-9]{32})$/i)
+ if(!match||globalThis.fieldSession)return
+ const key=match[2].toLowerCase()
+ if(key===room)return
+ if(room)leaveRoom()
+ startRoom(key,true,previewCrewHost&&!!match[1])
+}
+window.addEventListener('hashchange',()=>{if(started)joinCrewFromLink()})

@@ -38,7 +38,7 @@ Grid vertex(int x,int y,Grid parent){
   auto &node=runoff::cells[runoff::index(x,y)];
   auto f=runoff::sample(x,y);
   float d2=sq((x-X)*chartEast)+sq(y-Y),d=root(d2);
-  float z=(strata::cut(x,y)?terrainZ(x,y):node.z+sculpt::offset(x,y))+f.lift;
+  float z=(strata::cut(x,y)?terrainZ(x,y):node.z+runoff::localChange(x,y))+f.lift;
   // The water pass samples this exact same bed. Fade the floor down
   // only where waves are visible so the far river retains its colour.
   auto &p=paint[x&255][y&255];
@@ -50,7 +50,7 @@ Grid vertex(int x,int y,Grid parent){
   V col=p.ground.shade(x,y,z,0,f).lit();
   if(f.depth>0&&d<78&&h<108){
    float a=sm(78,22,d)*sm(108,15,h);
-   z-=a*f.depth;
+   z-=a*(Z>z?mn(16,f.depth):f.depth);
    V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(f.depth*.086f+.33f*noise(x*.122f,y*.122f)));
    col=mix(col,sand,a*a*sm(0,.24f,f.depth)*sm(12,3,f.depth));
   }
@@ -99,6 +99,7 @@ Survey channel[4][76][76];
 bool riverCell(float x,float y,float span){
  if(span<8||span>64||h>4100||mx(ab(x-X),ab(y-Y))>1960+span)return false;
  int i=fl(x/span),j=fl(y/span);
+ if(drawn::count&&drawn::sample(x,y).edge<2*span)return true;
  auto &s=channel[__builtin_ctz(int(span))-3][U(i+64000000)%76][U(j+64000000)%76];
  bool local=watershed::eligible(x,y);
  // The survey describes the natural channel. A new edit changes
@@ -126,7 +127,7 @@ bool riverCell(float x,float y,float span){
 // texture thrashed on opposite bends. Index a whole 4 km window, spending
 // a full pigment record only on actual river vertices. Dry samples are a
 // shared sentinel. Page tags and owner checks make wraparound harmless.
-struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;U excluded,rock;};
+struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;U excluded,rock;float channel;};
 struct Page{int x,y;U rev;float season;bool survey;unsigned short slot[16][16];};
 Page pages[64][64];
 RiverNode banks[65535];
@@ -134,7 +135,7 @@ int cursor;
 RiverNode* riverNode(int x,int y){
  int i=x>>6,j=y>>6;
  auto &p=pages[i&63][j&63];
- bool survey=watershed::eligible(x,y)||(runoff::reach::near(x,y)&&district::ready);
+ bool survey=(drawn::count&&drawn::sample(x,y).id>=0)||watershed::eligible(x,y)||(runoff::reach::near(x,y)&&district::ready);
  // Keep the page's address table across local strokes. A wet node
  // owns its survey stamp, so only the touched bank needs repainting.
  U bedRev=bedCache::since(0);
@@ -167,7 +168,9 @@ RiverNode* riverNode(int x,int y){
  U flow=runoff::stamp(x,y,v.excluded);
  if(fresh||flow!=v.flow){
   v.flow=flow;
-  auto water=runoff::sample(x,y);
+  runoff::Bed column={v.bed,fresh?-1.f:v.channel};
+  auto water=runoff::sample(x,y,&column);
+  v.channel=column.channel;
   v.z=v.bed+water.lift;v.cover=chartWater(water);
   if(fresh||v.band!=siltBand(water)){
    v.ground=groundPaint(x,y,v.bed,1,0,water);v.band=siltBand(water);

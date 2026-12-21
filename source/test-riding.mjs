@@ -10,17 +10,18 @@ const pilot=new Float32Array(m.memory.buffer,m.playerPose(),20)
 const store=new Map(),nodes={}
 const stub=()=>({children:[],append(child){this.children.push(child)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}})
 const $=id=>nodes[id]??=stub()
-const code=['physics','universe','alpine','wild','forge','reserves','herd','companions'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','wild','forge','reserves','lives','herd','spawn','companions'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('let m,config,nHull','let m=wasm,config=values,nHull')
  .replace('exitBlocked,get indoors','pilotPose,suitPose,exitBlocked,get indoors')
 const game=Function('wasm','values','$','document','window','localStorage',`
  let s,handlers={},keys={},panel='',joyX=0,joyY=0,fieldcraft={}
+ const liveWorld={on(){},now:()=>s.time},room='',family=()=>''
  function notify(){}
  function openPanel(p){panel=p;if(p)companions.menu()}
  function lineElement(){return document.createElement()}
  `+code+`
- s=home();forge.attach(wasm);companions.attach(wasm)
- return {companions,alpine,species,fly,walkingView,get s(){return s},reset(wet){
+ s=home();forge.attach(wasm);spawnLife.attach(wasm);companions.attach(wasm)
+ return {spawnLife,companions,alpine,species,fly,walkingView,get s(){return s},reset(wet){
   s=home();if(wet)chartMove(s,7200,28)
   s.tilt=.32
  }}`)(m,c,$,{createElement:stub,body:stub()},{addEventListener(){}},{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)})
@@ -35,6 +36,7 @@ for(const [t,name] of species.entries()){
  $('ridePet').onclick()
  assert.equal(s.riding?.animal.type,t,name)
  assert.equal(s.riding.water,wet)
+ assert(s.third&&s.riding.jump>0,name+' mount camera and leap')
  const origin=alpine.local(s)
  for(const third of [false,true]){
   s.third=third
@@ -70,3 +72,30 @@ for(const [t,name] of species.entries()){
  $('petRelease').onclick()
 }
 console.log('All 137 species mounted, moved, rendered in both views and dismounted without altering pet saves')
+
+game.reset(false)
+const visitor={visitor:true,id:12345678,type:0,scale:1,name:'Red deer',motion:0,phase:0,color:0}
+const {s,spawnLife}=game
+s.third=false
+companions.ride(visitor)
+assert(s.third)
+const yaw=s.yaw
+companions.frontView()
+for(let i=0;i<80;i++)fly(s,1/120,{})
+assert(s.riding.orbit>2.9&&s.yaw===yaw,'orbit the mounted camera without steering')
+s.jv=s.riding.jump
+let apex=0
+for(let i=0;i<150;i++){
+ fly(s,1/120,{forward:1})
+ apex=Math.max(apex,s.jump)
+}
+assert(apex>1.4&&s.riding.orbit<.1,'deer clears low rail height and orbit returns on movement')
+companions.dismount()
+assert(s.rideExit)
+for(let i=0;i<120;i++)fly(s,1/120,{})
+assert(!s.third,'restore prior camera on dismount')
+s.time+=201
+const visible=[]
+spawnLife.populate(...alpine.local(s),r=>visible.push(r.id))
+assert.deepEqual(visible,[visitor.id],'returned mount stays visible beyond egg lifetime')
+console.log('Red deer apex',apex,'m, orbit, exit and wild mount retention passed')

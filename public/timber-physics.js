@@ -14,6 +14,11 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   if(prior&&current(key,prior))return
   const list=shop.parts(t)
   if(!list.every(valid))return
+  // A plumb post driven into the bed is a foundation until dug free.
+  // Re-evaluate on each terrain wake, including after moving the post.
+  if(globalThis.fieldSession==='channel'&&list.some(({pose:p})=>
+   !p[12]&&Math.hypot(p[3]-p[0],p[4]-p[1])<.01&&
+   mesh().elevation(p[0],p[1])-Math.min(p[2],p[5])>=.24))return
   const start=list.map(t=>t.pose),weights=start.map(p=>Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]))
   const mass=weights.reduce((a,b)=>a+b)
   const center=start.reduce((sum,p,i)=>add(sum,scale(mid(p),weights[i]/mass)),zero)
@@ -162,7 +167,9 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    if(gap>reach+.001)return
    const arm=(pt[0]-center[0])*ny-(pt[1]-center[1])*nx
    const offset=sub(pt,pivot),tip=angle?dot(sub(tilt(offset),offset),n):0
-   hits.push({nx,ny,arm,tip,gap:Math.max(0,gap),o})
+   const rise=o?o.z+o.h-pt[2]+p[6]:0
+   if(o&&o===b.ramp&&!b.grounded&&vel[2]>0) return
+   hits.push({nx,ny,arm,tip,gap:Math.max(0,gap),o,rise,overlap:gap<-.025})
   }
   for(const p of poses)for(const q of rails)pair(p,q)
   for(const o of [...solids,...animals]){
@@ -174,9 +181,24 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   // An eccentric impact converts some of the linear momentum into a turn.
   for(let pass=0;pass<3;pass++)for(const hit of hits){
    const {nx,ny,arm,tip,gap,o}=hit
+   if(hit.ramped)continue
    const depth=-(delta[0]*nx+delta[1]*ny+yaw*arm+tip+gap)
    if(depth<=1e-8)continue
    const speed=-(vel[0]*nx+vel[1]*ny+b.yawRate*arm+tip/step)
+   // A low stone can redirect a rolling cylinder's inward velocity.
+   // Require the ballistic arc to clear the crest. Never add energy
+   // from a stationary overlap, an animal push or a rotating wall.
+   if(!pass&&b.grounded&&poses.length===1&&!poses[0][12]&&!hit.overlap&&
+      (o?.type===2||o?.type===3)&&o.h<.46&&hit.rise>0&&hit.rise<.44){
+    const inward=-vel[0]*nx-vel[1]*ny
+    const lift=inward*.54,forward=inward*Math.sqrt(1-.54**2)
+    const time=(o.r+poses[0][6])/forward
+    if(inward>4.2&&lift*time-4.905*time*time>=hit.rise){
+     vel[0]+=nx*(inward-forward);vel[1]+=ny*(inward-forward);vel[2]=lift
+     delta[0]=step*vel[0];delta[1]=step*vel[1];delta[2]+=step*lift
+     b.grounded=false;b.ramp=o;hit.ramped=true;continue
+    }
+   }
    const resistance=1+arm*arm/I
    let ratio=0,moved=0
    if(o?.push&&!pass){

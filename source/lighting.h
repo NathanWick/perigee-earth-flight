@@ -125,7 +125,7 @@ void apply(V tint,bool earth,bool cavern=false){
    // Apply the final atmospheric veil *after* the night multiplier.
    // Otherwise distant terrain receives a second dusk tint while the
    // backdrop behind it keeps the true horizon colour.
-   if(earth&&depth[k]*start<1){
+   if(earth&&!mapLens&&depth[k]*start<1){
     V p=(row+right*((i+.5f-W*.5f)/fov))*(1/depth[k]);
     float r=mx((sq(p.x)+sq(p.y))/sq(9000),(sq(p.x*invEast)+sq(p.y))*sq(edge));
     result=mix(result,haze,sm(.12f,1,r));

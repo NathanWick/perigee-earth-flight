@@ -79,28 +79,30 @@ void remains(){
 }
 bool visit(Agent &o,int t,float k,float stroll,float run){
  bool sniff=o.action==Sniff,charge=o.action==Charge;
- if(!sniff&&!charge&&!curious(t)&&!boldSpecies(t))return false;
+ bool attracted=smellsFood[t]&&o.hunger>.34f;
+ if(!sniff&&!charge&&!attracted&&!curious(t)&&!boldSpecies(t))return false;
  // The orbit camera can be metres behind the pilot. Interact with the
  // astronaut's boots, never the moving lens, a spectator or a ride.
  float px=X-grove::pilot[1],py=Y-grove::pilot[2];
  float dx=px-o.x,dy=py-o.y,d=dist(dx,dy);
  bool present=params[128]&&!grove::pilot[19]&&!grove::pilot[16]&&
-  h-grove::pilot[3]<2.12f&&d<8&&ab(Z-h-terrainZ(o.x,o.y))<1.25f&&
+  h-grove::pilot[3]<2.12f&&d<(attracted?15:8)&&ab(Z-h-terrainZ(o.x,o.y))<1.25f&&
   openLine(o.x,o.y,px,py,d);
  if(!sniff&&!charge){
-  if(!present||T<nextVisit||T<border.until||o.stamina<.53f||o.action==Chase||o.action==Stalk||o.rest>.6f)return false;
+  if(!present||(!attracted&&T<nextVisit)||T<border.until||o.stamina<.53f||o.action==Chase||o.action==Stalk||o.rest>.6f)return false;
   // Stable individual dispositions and time windows. A crowd can't
   // roll hundreds of dice per frame just by surrounding the walker.
   float bold=rand1(o.id+341);
-  sniff=curious(t)&&params[129]<1.2f&&bold<.58f&&d<6.8f;
-  charge=boldSpecies(t)&&bold>.67f&&T>=nextCharge&&d<4.7f&&d>1.4f&&
+  sniff=attracted||(curious(t)&&params[129]<1.2f&&bold<.58f&&d<6.8f);
+  charge=!sniff&&boldSpecies(t)&&bold>.67f&&T>=nextCharge&&d<4.7f&&d>1.4f&&
    rand1(o.id+U(fl(T/18))*677)<.36f;
   if(!sniff&&!charge)return false;
+  o.foodVisit=attracted;
   o.action=sniff?Sniff:Charge;o.until=T+(sniff?6.8f:2.55f);
   nextVisit=T+(sniff?13:24);if(charge)nextCharge=T+65;
  }
  float reach=.36f+k*(t==13?1.34f:t==16||t==7?1.13f:.86f);
- if(!present||T>=o.until||(sniff&&params[129]>3.8f)){
+ if(!present||T>=o.until||(sniff&&(params[129]>3.8f||(o.foodVisit&&!attracted)))){
   o.action=Watch;o.until=T+1.2f;o.gx=o.x;o.gy=o.y;o.desire=0;o.look=o.yaw;
   return true;
  }

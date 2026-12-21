@@ -49,14 +49,19 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  }
  // Fold the four cubic basis weights into pairs of linear taps.
  // Identical B-spline and shore bends to the WASM and worker samples.
- float roundCoast(highp sampler2D atlas,vec2 uv){
-  vec2 size=vec2(textureSize(atlas,0));
+ vec2 coastTaps(vec2 uv,vec2 size,out vec2 lo,out vec2 hi){
   vec2 p=uv*size-.5,t=fract(p),s=1.-t;
   vec2 a=s*s*s/6.,b=(4.-6.*t*t+3.*t*t*t)/6.;
   vec2 c=(4.-6.*s*s+3.*s*s*s)/6.,d=t*t*t/6.;
-  vec2 lo=(floor(p)-.5+b/(a+b))/size,hi=(floor(p)+1.5+d/(c+d))/size;
-  return mix(mix(textureLod(atlas,lo,0.).r,textureLod(atlas,vec2(hi.x,lo.y),0.).r,c.x+d.x),
-    mix(textureLod(atlas,vec2(lo.x,hi.y),0.).r,textureLod(atlas,hi,0.).r,c.x+d.x),c.y+d.y);
+  lo=(floor(p)-.5+b/(a+b))/size;
+  hi=(floor(p)+1.5+d/(c+d))/size;
+  return c+d;
+ }
+ float roundCoast(highp sampler2D atlas,vec2 uv){
+  vec2 lo,hi;
+  vec2 f=coastTaps(uv,vec2(textureSize(atlas,0)),lo,hi);
+  return mix(mix(textureLod(atlas,lo,0.).r,textureLod(atlas,vec2(hi.x,lo.y),0.).r,f.x),
+    mix(textureLod(atlas,vec2(lo.x,hi.y),0.).r,textureLod(atlas,hi,0.).r,f.x),f.y);
  }
  float groundCover(vec2 geo,vec2 metres,float footprintM){
   if(world.x!=0.)return 1.;
@@ -599,6 +604,42 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  }`,
  earthFS:`
  uniform float footprint;
+ uniform int changedCount;
+ uniform vec3 changed[32]; // chart centre and inverse diameter
+ // Use the actual ground intersection. New sea inherits the same glint,
+ // clouds and optical depth as the adjoining natural shoreline.
+ vec4 changedSurface(vec2 point,float px){
+  vec4 best=vec4(0.);
+  for(int i=0;i<changedCount;i++){
+   vec2 d=point-changed[i].xy;
+   float period=2.*PI*R*.835711526;
+   d.x-=period*round(d.x/period);
+   vec2 uv=d*changed[i].z+.5;
+   if(any(greaterThan(abs(uv-.5),vec2(.5))))continue;
+   // Magnified flood pages use the same bank reconstruction as the
+   // world coastline. Interpolate coverage and premultiplied tint
+   // together, then unpremultiply once after choosing the best page.
+   vec2 address=(uv+vec2(.5))*.5;
+   float layer=float(3+i),width=px*64.*changed[i].z;
+   vec4 sampleBed;
+   if(width<1.){
+    vec2 lo,hi;
+    vec2 f=coastTaps(address,vec2(128.),lo,hi);
+    sampleBed=mix(mix(textureLod(surfaceTint,vec3(lo,layer),0.),
+                     textureLod(surfaceTint,vec3(hi.x,lo.y,layer),0.),f.x),
+                  mix(textureLod(surfaceTint,vec3(lo.x,hi.y,layer),0.),
+                     textureLod(surfaceTint,vec3(hi,layer),0.),f.x),f.y);
+   }
+   if(width>.5){
+    vec4 base=textureLod(surfaceTint,vec3(address,layer),clamp(log2(width),0.,6.));
+    sampleBed=width>=1.?base:mix(sampleBed,base,smoothstep(.5,1.,width));
+   }
+   // Another tile can contain the centre of a pixel on this tile's rim.
+   if(sampleBed.a>best.a)best=sampleBed;
+   if(best.a>.999)break;
+  }
+  return best.a>.001?vec4(best.rgb/best.a,best.a):vec4(0.);
+ }
  in vec3 local;
  in vec2 coord,offset;
  in vec3 radial;
@@ -689,6 +730,12 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    return;
   }
   float land=groundCover(geo,local.xy,mapScale*R);
+  // Resolve a sea-connected cut before shading, so both sides of the
+  // former shore get the same marine material, waves and sun reflection.
+  vec4 bed=vec4(0.);
+  if(world.x==0.&&changedCount>0)bed=changedSurface(chartOrigin.xy+chartDelta,mapScale*R);
+  float tidal=(1.-smoothstep(.025,.13,distance(bed.rgb,vec3(20.,50.,89.)/255.)))*bed.a;
+  land*=1.-tidal;
   float mu=dot(n,sun);
   float day=smoothstep(-.065,.095,mu);
   float haze=exp(-facing*4.7);
@@ -1034,7 +1081,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   // High clear air reveals distant ridges. Only approach the surface
   // visibility limit once low in the valley, independently of mesh detail.
   float valleyMix=1.-smoothstep(1450.,5900.,state.x);
-  air=mix(air,valley,valleyMix);
+  air=mix(air,valley,valleyMix*airLayer);
   vec2 flow=(coord*R+vec2(-16.,-5.)*cloudTime+sun.xy*3750./(max(.18,sun.z)*vec2(max(.12,cos(coord.y)),1.)))/96000.;
   float cover=textureLod(vapor,flow,max(1.,log2(max(1.,mapScale*100000.)))).r+weather.x;
   riverShadow=1.-.23*smoothstep(.43,.7,cover)-.26*weather.y;
@@ -1076,6 +1123,21 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
     base=mix(base,mix(rim*shade,airColor,riverAir)*illumination,bank*coverageWeight*(.36+.37*bar));
     base=mix(base,mix(blue*shade,airColor,riverAir)*illumination,flowCoverage*.94*coverageWeight);
    }
+  }
+  if(bed.a>tidal){
+    float water=smoothstep(.04,.18,bed.b-bed.r);
+    // Match local deep-water and channel shading at the mesh handoff.
+    // Preserve the natural sea material on the ocean side of a cut.
+    vec3 illumination=mix(vec3(.14,.21,.36),vec3(1.),day);
+    vec2 address=chartOrigin.xy+chartDelta;
+    float px=max(length(pdx),length(pdy));
+    float ripple=textureLod(noiseMap,address/3900.,log2(max(1.,px*.35))).g-.5;
+    vec3 pool=mix(vec3(.06,.49,.59)+.14*ripple,streamTint(-60.,ripple),smoothstep(5300.,54000.,state.x));
+    vec3 liquid=mix(sea,pool*illumination,smoothstep(.12,.5,land));
+    land=mix(land,1.-water,bed.a);
+    vec3 material=mix(bed.rgb*illumination,liquid,water);
+    material=mix(material*mix(1.,riverShadow,fine),airColor,riverAir);
+    base=mix(base,material,bed.a);
   }
   vec3 cloudColor=mix(vec3(.055,.096,.16),vec3(.95,.96,.99),day);
   float distant=smoothstep(34000.,345000.,state.x);
@@ -1267,7 +1329,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['terrainTune','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['changedCount','changed[0]','terrainTune','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'earthColour'),4)
   gl.uniform1i(gl.getUniformLocation(prog,'landSamples'),16)
@@ -1420,7 +1482,8 @@ async function buildRenderer(gl,fixedResolution=false){
  const cityTex=typeof earthChart!=='undefined'?earthChart.upload(gl,6):null
  const tint=gl.createTexture()
  gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
- gl.texStorage3D(gl.TEXTURE_2D_ARRAY,8,gl.RGBA8,128,128,3)
+ gl.texStorage3D(gl.TEXTURE_2D_ARRAY,8,gl.RGBA8,128,128,35)
+ let sentChanges
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
@@ -1527,6 +1590,19 @@ async function buildRenderer(gl,fixedResolution=false){
     surveyId[i]=page.id;dirty=true
    }
    gl.uniform4f(loc,page.dx,page.dy,page.weight,patchData.eye)
+  }
+  const changes=!p.body&&globalThis.godMode?.surface?.(p)
+  gl.uniform1i(earth.loc.changedCount,changes?.length||0)
+  if(changes&&changes!==sentChanges){
+   const previous=sentChanges
+   sentChanges=changes
+   if(changes.length){
+    gl.uniform3fv(earth.loc['changed[0]'],new Float32Array(changes.flatMap(t=>[t.x,t.y,.5/t.r])))
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
+    for(const [i,t] of changes.entries())if(previous?.[i]!==t)
+     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,32,32,3+i,64,64,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(t.pixels.buffer))
+    dirty=true
+   }
   }
   if(dirty)gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
   gl.uniform1f(earth.loc.footprint,showHull&&!p.walk?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)

@@ -7,23 +7,42 @@ Node cache[D][D];
 struct Point{V p; U color;bool water;float z,bed;Node *bank;};
 // A wet/dry edge ends where the bed meets the water plane. In particular
 // a dry vertex diagonal to the only wet corner never supplies a height.
-void shore(Point a,Point b,Point c){
- if(!a.water&&!b.water&&!c.water)return;
- if(a.water&&b.water&&c.water){tri(a.p,b.p,c.p,a.color,b.color,c.color);return;}
+// March the perimeter, never the arbitrary diagonal of a mixed quad.
+// Adjacent cells use the same wet -> dry interpolation at their common edge.
+void shore(Point a,Point b,Point c,Point d){
+ if(a.water&&b.water&&c.water&&d.water){
+  tri(a.p,b.p,c.p,a.color,b.color,c.color);tri(a.p,c.p,d.p,a.color,c.color,d.color);return;
+ }
  auto edge=[](Point wet,Point bank){
   // Far from the surveyed river, dry nodes omit the height lookup.
   // A new pour can reach one. Resolve its actual bed only at contact
   // so a bank high in the mountains never gets a side down to sea level.
   if(bank.bank)bank.bed=terrainZ(bank.bank->i,bank.bank->j);
   float d=mx(.012f,wet.z-wet.bed);
-  float u=mn(.975f,d/(d+mx(.005f,bank.bed-wet.z)));
+  // A dry, lower neighbour is a travelling front, not a nearly
+  // flooded bank. Stop halfway across that edge instead of painting
+  // almost the entire next metre. Retain the true uphill intersection.
+  float u=bank.bed<=wet.z?.5f:mn(.92f,d/(d+bank.bed-wet.z));
   V bankAtWater=bank.p+projectRay({0,0,wet.z-bank.z});
   wet.p=mix(wet.p,bankAtWater,u);
   wet.bed=mix(wet.bed,bank.bed,u);
+  // Fade the last shallow triangle into the soil. Preserve the full
+  // opacity on exposed wave fronts and the water material range 10..50.
+  float coverage=mix(.24f,1.f,sm(0,.10f,wet.z-wet.bed));
+  wet.color=(wet.color&0xffffff)|(U(10+coverage*((wet.color>>24)-10))<<24);
   return wet;
  };
- Point v[]={a,b,c},out[4],lip[2];int n=0,sides=0;
- for(int i=0,j=2;i<3;j=i++){
+ Point v[]={a,b,c,d},out[5],lip[2];int n=0,sides=0;
+ bool split=a.water==c.water&&b.water==d.water&&a.water!=b.water;
+ // Opposite wet nodes have no hydraulic connection across the dry
+ // diagonal. Clip each tongue separately, including its exposed face.
+ for(int part=0;part<1+int(split);part++){
+ n=sides=0;
+ if(split){
+  int i=(a.water?0:1)+part*2;
+  out[n++]=v[i];out[n++]=lip[sides++]=edge(v[i],v[(i+1)&3]);
+  out[n++]=lip[sides++]=edge(v[i],v[(i+3)&3]);
+ }else for(int i=0,j=3;i<4;j=i++){
   if(v[i].water!=v[j].water)out[n++]=lip[sides++]=v[i].water?edge(v[i],v[j]):edge(v[j],v[i]);
   if(v[i].water)out[n++]=v[i];
  }
@@ -35,9 +54,16 @@ void shore(Point a,Point b,Point c){
   float u=mx(0,a.z-a.bed),v=mx(0,b.z-b.bed);
   if(mx(u,v)>.035f){
    V low=a.p-projectRay({0,0,u}),foot=b.p-projectRay({0,0,v});
-   if(u>0)tri(b.p,a.p,low,b.color,a.color,a.color);
-   if(v>0)tri(low,foot,b.p,a.color,b.color,b.color);
+   // Keep the lip bright. The exposed cross section absorbs more
+   // light toward the bed, including when seen through the underside.
+   auto footColor=[](U c,float d){
+    return (c&0xff000000)|(pack(mix(V{float(c&255),float(c>>8&255),float(c>>16&255)},rgb(0x064769),sm(.04f,1.6f,d)*.86f))&0xffffff);
+   };
+   U l=footColor(a.color,u),r=footColor(b.color,v);
+   if(u>0)tri(b.p,a.p,low,b.color,a.color,l);
+   if(v>0)tri(low,foot,b.p,l,r,b.color);
   }
+ }
  }
 }
 Point strip[2][D];
@@ -99,9 +125,24 @@ void draw(){
     }
    }
  }
- if(!fine&&land(X,Y)>.105f&&wetEdge(X,Y)>150&&!sculpt::nearby(X,Y))return;
- if(h<18)garden();
+ // A travelling front can enter the wave patch before reaching
+ // the camera. Inspect the actual survey bounds, including its rim.
+ bool basin=false;
+ if(regions::size&&X>=regions::west-100&&X<=regions::east+100&&Y>=regions::south-100&&Y<=regions::north+100){
+  for(int j=-1;j<=1&&!basin;j+=2)for(int i=-1;i<=1&&!basin;i+=2){
+   auto b=regions::bounds(X+100*i,Y+100*j);
+   for(int k=b.start;k<b.end;k++){
+    auto &s=regions::list[k];
+    if(s.end&&s.distance2(X,Y)<sq(s.r+100)){basin=true;break;}
+   }
+  }
+ }
+ bool clipBanks=fine||basin;
+ if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>150&&!sculpt::nearby(X,Y))return;
+ // No established seagrass inside fresh excavations.
+ if(h<18&&!(basin&&regions::cover(X,Y)))garden();
  static U lastFlow[D][D];
+ static runoff::Bed columns[D][D];
  int start=count;
  float t=params[127]?params[127]:T;
  // One-metre edits can otherwise fall between both wave vertices.
@@ -126,11 +167,13 @@ void draw(){
   bool fresh=a.i!=int(x)||a.j!=int(y)||bedCache::dirty(x,y,a.stamp,bedRev);
   a.stamp=bedRev;
   U excluded=fresh?0:a.excluded;
-  U stamp=fine||runoff::reach::count?runoff::stamp(x,y,excluded):0;
+  auto *bed=regions::near(x,y)?&columns[U(u+33554432)%D][U(v+33554432)%D]:nullptr;
+  if(bed&&fresh)*bed={terrainZ(x,y),-1};
+  U stamp=fine||runoff::reach::count||bed?runoff::stamp(x,y,excluded,bed):0;
   a.excluded=excluded;
   if(fresh||flowStamp!=stamp){
    flowStamp=stamp;
-   auto flow=runoff::sample(x,y);
+   auto flow=runoff::sample(x,y,bed);
    float soil=fresh||flow.depth<0?land(x,y):0;
    bool wide=fresh?soil<.12f||habitat(x,y).kind==9:a.wide;
    float edge=flow.depth>=0?(flow.depth>.001f?-mx(.5f,flow.depth*3):.8f):bankMeter(x,y,soil);
@@ -139,7 +182,7 @@ void draw(){
    // surveying its river and geology again for every wave vertex.
    float z=0;
    if(edge<4){
-    z=index>=0&&!strata::cut(x,y)?runoff::cells[index].z+sculpt::offset(x,y):terrainZ(x,y);
+    z=bed?bed->rock:index>=0&&!strata::cut(x,y)?runoff::cells[index].z+runoff::localChange(x,y):terrainZ(x,y);
     z+=flow.lift;
    }
    float warp=fresh?4.4f*(noise(.025f*x,.025f*y)-.5f):a.warp;
@@ -148,7 +191,7 @@ void draw(){
    if(flow.depth>=0){
 
     if(index>=0){
-     auto &node=runoff::cells[index];if(flow.lift>=-.001f)a.z=node.level+runoff::flood::water(x,y);
+     auto &node=runoff::cells[index];if(flow.lift>=-.001f)a.z=mx(a.z,node.level+runoff::flood::water(x,y));
      if(node.depth<=.001f)a.wide=false;
     }
    }
@@ -159,36 +202,46 @@ void draw(){
    }
   }
   p.water=a.edge<0&&d2<96*96;
-  if(fine&&!p.water){
+  if(clipBanks&&!p.water){
    p.bank=a.edge>=4?&a:nullptr;
    p.z=p.bed=a.z;p.p=gridCam(offset,a.z-d2/12742000);p.color=0;
   }else if(a.edge<4&&d2<101*101&&visibleCam(gridCam(offset,a.z),step*3)){
    float f=fade*sm(96,26,root(d2)),edge=a.edge;
    float wave=crest(x,y,edge,t,a.warp);
    float current=root(dot(a.current,a.current));
+   // Carry wavelets and whitewater in the same direction as rafts.
+   // Blend two short excursions so a small bend cannot multiply the
+   // phase by a continent-sized world coordinate or accumulated time.
+   float streak=0;
    if(current>.03f){
-    float phase=(a.current.x*x+a.current.y*y)/current;
-    wave=mix(wave,sin1(2.24f*(phase-t*current)+a.warp),sm(0,1,current)*.74f);
+    float age=t-4*fl(t*.25f),other=age<2?age+2:age-2;
+    auto advect=[&](float dt){
+     return noise(.48f*x-a.current.x*(.48f*dt),.48f*y-a.current.y*(.48f*dt));
+    };
+    streak=mix(advect(age),advect(other),sm(0,2,ab(age-2)));
+    wave=mix(wave,2*streak-1,sm(0,1,current)*.84f);
    }
-   float amp=(a.wide?.34f:.088f)*f*(1+.41f*wet);
+   float rush=sm(.3f,3.7f,current);
+   float amp=(a.wide?.34f:.088f+.14f*rush)*f*(1+.41f*wet);
    float strength=sm(.02f,1.48f,a.bed);
    float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave);
    if(edge>0)z-=edge*.17f;
    p.z=z;p.bed=a.z-a.bed;p.p=gridCam(offset,z-d2/12742000);
    float breaker=sm(-18,-4,edge)*sm(.56f,1.12f,wave);
    float spray=sat(breaker*.92f+sm(-2.1f,0,edge+.61f*wave)*.87f);
-   float foam=spray*sm(.06f,.7f,noise(.84f*x-.54f*t,.78f*y+.35f*t));
-   if(fine&&a.bed>.001f){
+   float foam=spray*sm(.06f,.7f,current>.33f?streak:noise(.84f*x-.54f*t,.78f*y+.35f*t));
+   if(clipBanks&&current>.33f&&a.bed>.001f){
     // Transient whitewater on descending reaches and the advancing front.
-    foam=mx(foam,.72f*sm(.33f,2.6f,current)*sm(.21f,.76f,noise(x*.93f+t,y*1.35f-.51f*t)));
+    foam=mx(foam,.72f*sm(.33f,2.6f,current)*sm(.21f,.76f,streak));
    }
-   if(fine)foam*=sm(.025f,.31f,a.bed);
+   if(clipBanks)foam*=sm(.025f,.31f,a.bed);
    float glancing=1-sat(ab(Z-z)/root(.01f+d2+sq(Z-z)));
-   float reflect=sq(glancing)*(.67f+.13f*wave);
+   float reflect=sq(glancing)*(.53f+.11f*wave);
    // Fade opacity as well as displacement. The old +1-f forced
    // outlying triangles completely opaque at the boundary.
-   float alpha=f*sm(0,.085f,a.bed)*sat(.33f+sm(0,11,a.bed)*.44f+reflect+foam);
+   float alpha=f*sm(0,.085f,a.bed)*sat(.36f+sm(.1f,5,a.bed)*.52f+reflect+foam);
    V tint=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,a.bed))*(1+.104f*wave);
+   tint=mix(tint,rgb(0x076383),.40f*sm(.24f,2.6f,a.bed));
    tint=mix(tint,Z>=z?mix(rgb(0x91c7df),haze,wet):rgb(0x7cd6dc),reflect);
    tint=mix(tint,rgb(0xf2fffb),foam);
    p.color=(pack(tint)&0xffffff)|(U(10+40*alpha)<<24);
@@ -196,7 +249,7 @@ void draw(){
   if(!i||!j)continue;
   Point &b=strip[(j-1)&1][i-1],&c=strip[(j-1)&1][i],&e=strip[j&1][i-1];
   if(!(b.water||c.water||e.water||p.water)||mn(mn(p.p.z,b.p.z),mn(c.p.z,e.p.z))< -99999)continue;
-  if(fine){shore(b,c,p);shore(b,p,e);continue;}
+  if(clipBanks){shore(b,c,p,e);continue;}
   tri(b.p,c.p,p.p,b.color,c.color,p.color);tri(b.p,p.p,e.p,b.color,p.color,e.color);
  }
  total=count-start;

@@ -1,7 +1,7 @@
 // One timestamped event stream for interactions, separate from durable
 // construction. The server orders simultaneous strikes before simulation.
 const liveWorld=(()=>{
- let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit
+ let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit,cars
  const handlers=new Map()
  const now=()=>room?roomSky.now()/1000:s.time
  function reset(){
@@ -13,6 +13,7 @@ const liveWorld=(()=>{
   const id=keygen()
   if(room)pending.push([id,payload])
   else dispatch(id,pilotId,now(),payload)
+  return id
  }
  function dispatch(id,author,time,a){
   handlers.get(a[0])?.(a,{id,author,time,mine:author===pilotId,age:Math.max(0,now()-time)})
@@ -22,6 +23,7 @@ const liveWorld=(()=>{
   poses=new Float64Array(m.memory.buffer,m.poseData(),2048*9)
   remote=new Float64Array(m.memory.buffer,m.sharedPoses(),256*9)
   kit=new Float32Array(m.memory.buffer,m.crewKit(),55)
+  if(m.crewCars)cars=new Float32Array(m.memory.buffer,m.crewCars(),11*27)
  }
  function packet(){
   inflight=pending.slice(0,12)
@@ -36,6 +38,12 @@ const liveWorld=(()=>{
   near.sort((a,b)=>a[0]-b[0])
   const list=near.slice(0,64).map(([,i])=>[poses[i]+65536*poses[i+1],...Array.from(poses.subarray(i+2,i+9),v=>Math.round(v*1000)/1000)])
   const pack={kit:trail.kit(),poses:list,eventCursor:cursor,events:inflight}
+  if(s.rover){
+   const pose=new Float32Array(27)
+   buggy.pose(pose,s)
+   pose[4]=1 // observers always see the exterior
+   pack.rover=Array.from(pose)
+  }
   // Preserve the complete set of pet packets first on unusually big saves.
   return pack
  }
@@ -47,6 +55,11 @@ const liveWorld=(()=>{
   cursor=data.eventCursor;busy=data.events.length===128
  }
  function guest(peer,k){
+  if(cars){
+   const pose=peer.a[22],offset=27*k
+   cars[offset]=0
+   if(pose?.length===27)cars.set(pose,offset)
+  }
   if(kit)kit.set(peer.a[19]?.slice(0,5)||[0,0,0,0,0],5*k)
  }
  // Deterministic authority per animal. The lowest nearby pilot ID supplies
@@ -78,5 +91,5 @@ const liveWorld=(()=>{
   }
   m.sharedCount(count)
  }
- return {post,now,reset,receive,attach,packet,animals,guest,on:(id,f)=>handlers.set(id,f),queued:()=>busy||pending.length>0}
+ return {get cursor(){return cursor},post,now,reset,receive,attach,packet,animals,guest,on:(id,f)=>handlers.set(id,f),queued:()=>busy||pending.length>0}
 })()

@@ -57,7 +57,36 @@ float valleyPath(int code,float t){
 }
 struct Layer{float water=9999,road=9999,level=0,span=0,t=0;long long reach=-1;};
 Layer at(float,float);
+// Horizontal survey records are cross-sections of a single basin. Join
+// their banks in world metres before carving any relief. Keep the original
+// reach IDs for dams and saves. See drainage() in chart.js for the GPU.
+struct LakeBank {
+ float weight[2]={},pitch=0,axis=99999,width=0;
+ Layer nearest;
+ static int spacing(int code){
+  return code==186?320:code==418?720:code==835?1440:code==70?128:0;
+ }
+ void add(float step,float along,float north,float length,float radius){
+  if(ab(north)>=step)return;
+  pitch=step;width=radius;
+  // Union overlapping spans in each row before interpolating between
+  // rows. Limit support to one interval so a missing arm tapers to land.
+  float edge=mx(-along,along-length)-.85f*radius;
+  float influence=(step-mx(-step,edge))*(1-ab(north)/step);
+  auto &side=weight[north<0];
+  side=mx(side,influence);
+ }
+ float distance()const{
+  if(!pitch)return nearest.water;
+  // Keep the surveyed hydraulic half-width in the interior. A whole
+  // row interval is not an inlet diameter for the flood solver.
+  float edge=mx(-width,pitch-weight[0]-weight[1]);
+  // Outside the bank, rejoin the wider relief envelope continuously.
+  return mix(edge,nearest.water,sm(.5f*pitch,pitch,edge));
+ }
+};
 Layer survey(float x,float y){
+ LakeBank lake;
  Layer l;float axis=99999;
  if(!ready||ab(x)<500&&ab(y)<350)return l;
  const U *table=bytes+4+5*bytes[0],*refs=table+3*bytes[1];
@@ -100,25 +129,39 @@ Layer survey(float x,float y){
       }
      }
     }
-    if(r<160&&d<r+240)r*=1+(1-sm(96,240,d-r))*(.087f*sin1(.0039f*x+.0047f*y)+.045f*sin1(-.011f*x+.013f*y)+.018f*sin1(.037f*x+.029f*y));
+    int step=v==0?LakeBank::spacing(p[4]):0;
+    if(!step&&r<160&&d<r+240)r*=1+(1-sm(96,240,d-r))*(.087f*sin1(.0039f*x+.0047f*y)+.045f*sin1(-.011f*x+.013f*y)+.018f*sin1(.037f*x+.029f*y));
     r*=1+widthBias;
     // The outline is the union of the wet strips. Inside the union use
     // the closest centreline, so a wide trunk cannot lift a tributary.
     // Prefer a surveyed headwater on its own centreline. Far from
     // the origin one float ULP can exceed a metre at a crossing.
     float rank=refs[j]>=262067&&d<=mx(ab(x),ab(y))*1.19e-7f?-.01f:d;
-    if(l.water>0?d-r<l.water:(d<=r&&rank<axis)){
-     auto h=profiles+2*refs[j];
-     l.reach=refs[j];l.t=t;
-     axis=rank;// Negative codes reserve one-third metre precision for high headwaters.
-     auto metres=[](int k){return k<0?-k/3.f:k*.0625f;};
-     l.level=mix(metres(h[0]),metres(h[1]),t);
-     l.span=layer?130:refs[j]>=262067?360:(h[0]<0||h[1]<0)?850:1950;
+    if(step){
+     lake.add(step,a,b,u,r);
     }
-    l.water=mn(l.water,d-r);
+    auto &target=step?lake.nearest:l;
+    auto &best=step?lake.axis:axis;
+    if(target.water>0?d-r<target.water:(d<=r&&rank<best)){
+     auto h=profiles+2*refs[j];
+     target.reach=refs[j];target.t=t;
+     best=rank;// Negative codes reserve one-third metre precision for high headwaters.
+     auto metres=[](int k){return k<0?-k/3.f:k*.0625f;};
+     target.level=mix(metres(h[0]),metres(h[1]),t);
+     target.span=layer?130:refs[j]>=262067?360:(h[0]<0||h[1]<0)?850:1950;
+    }
+    target.water=mn(target.water,d-r);
    }
    else l.road=mn(l.road,d+r);
   }
+ }
+ if(lake.nearest.reach>=0){
+  float edge=lake.distance();
+  if(l.water>0?edge<l.water:edge<=0&&lake.axis<axis){
+   float road=l.road,water=l.water;
+   l=lake.nearest;l.road=road;l.water=water;
+  }
+  l.water=mn(l.water,edge);
  }
  return l;
 }

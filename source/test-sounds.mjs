@@ -43,7 +43,7 @@ game.setAudio()
 assert.equal(ended.length,4) // slide gravel and a landing
 game.updateAudio()
 assert.equal(ended.length,4)
-for(const [kind,n] of Object.entries({swing:1,chop:3,crack:10,timber:7,pickup:3,touchdown:3})){
+for(const [kind,n] of Object.entries({rifle:4,bolt:2,latch:3,swing:1,chop:3,crack:10,timber:7,pickup:3,touchdown:3})){
  const prev=ended.length
  game.trailSound(kind)
  assert.equal(ended.length-prev,n,kind)
@@ -98,9 +98,15 @@ for(const v of [2,7,16,90]){
  game.updateAudio()
  const {breeze,wind}=game.levels()
  assert.equal(breeze,ambient)
- assert(wind>lastWind&&wind<ambient*.4,'Running should add a light breeze')
+ assert(wind>lastWind&&wind<ambient*.1,'Running should add a light breeze')
  lastWind=wind
 }
+const beforeDrive=ended.length
+Object.assign(s,{v:42,east:17,north:39,rover:{roadster:true,heading:0,jetX:1},stride:s.stride+Math.PI})
+game.updateAudio()
+assert(game.levels().drive>0&&game.levels().jet>0)
+assert.equal(ended.length,beforeDrive,'no footsteps while driving')
+delete s.rover
 Object.assign(s,{v:24,jump:110,wings:true,thrust:1})
 game.updateAudio({forward:1})
 assert.equal(game.levels().drive,0)
@@ -129,7 +135,7 @@ const slow=game.levels().wind
 ship.v=140
 game.updateAudio()
 const fast=game.levels().wind
-assert(fast>slow&&slow>0)
+assert(fast>slow&&slow>0&&fast<.09)
 local.z=3800
 game.updateAudio()
 assert(game.levels().wind<fast,'same clearance over high mountains')

@@ -12,6 +12,8 @@ API(greatHall) int hall(int i,int j){
 API(cavePortal) int portalType(int i,int j){auto m=mouth(i,j);return m.valid?portal(0,m.id):-1;}
 struct Deposit{int x,y,kind;float z;};
 Deposit list[256];int total;
+B tips[256];
+API(oreCrystals) int oreCrystals(int index){return index>=0&&index<total?tips[index]:0;}
 API(oreList) Deposit* oreList(){return list;}
 API(oreCount) int oreCount(){return total;}
 bool aiming;int aimX,aimY;
@@ -41,10 +43,12 @@ API(rockStrike) void rockStrike(float x,float y,float z,float t,int kind){
  impact[0]=x;impact[1]=y;impact[2]=z;impact[3]=t;impact[4]=kind;
 }
 V mineral(int k){return k==0?rgb(0xef9866):k==1?rgb(0xc2d3e3):rgb(0x78ead9);}
-void ore(float x,float y,float z,U id){
+void ore(float x,float y,float z,U id,float dx=0,float dy=0){
  int a=fl(x),b=fl(y);if(mined(a,b)||total>=256)return;
  int kind=hash(id)%3,hits=0;
  if(sites)hits=mx(0,mineralAt(a,b).action-57);
+ int n=variation::crystals(id),remaining=mx(1,n-hits);
+ tips[total]=remaining;
  list[total++]={a,b,kind,z};
  if(!visible({a+.5f,b+.5f,z},1.55f))return;
  float d=root(sq(x-X)+sq(y-Y));
@@ -53,11 +57,28 @@ void ore(float x,float y,float z,U id){
  // Match the half-metre centre used by the mining reticle.
  origin.x=(a-int(X))+.5f-(X-int(X));
  origin.y=(b-int(Y))+.5f-(Y-int(Y));
+ // Seat the matrix in the face. Retain a little upward growth.
+ if((dx||dy)&&axisZ.z>.0001f){
+  float size=axisZ.z;
+  axisZ=norm(V{-.82f*dx,-.82f*dy,1})*size;
+  axisY=norm(cross(axisZ,axisX))*size;
+  axisX=norm(cross(axisY,axisZ))*size;
+ }
  V crystal=mineral(kind);
  int first=count;
  float scale=1-hits*.14f;
  axisZ=axisZ*scale;
- oval(pos(0,0,.16f),{.72f*scale,.53f*scale,.44f},rgb(0x414354),6);
+ float side=.46f+.125f*rand1(id+611);
+ V matrix=mix(rgb(0x343544),rgb(0x645a67),rand1(id+604));
+ oval(pos(0,0,.16f),{.72f*scale,side*scale,.44f},matrix,6);
+ // Smaller pieces of country rock along the exposed edge. The taper
+ // removes them before a distant seam becomes a few pixels across.
+ float detail=sm(27,10,d);
+ if(detail>.001f)for(int j=0;j<5;j++){
+  float a=j*2.4f+.48f*rand1(id+630+j),w=(.073f+.09f*rand1(id+j+687))*scale*detail;
+  V point=pos(.56f*scale*cos1(a),.83f*side*scale*sin1(a),.21f+.15f*rand1(id+658+j));
+  oval(point,{1.15f*w,w,.92f*w},mix(matrix,crystal,.035f+.23f*rand1(id+697+j)),4);
+ }
  for(int k=0;k<hits;k++){
   V last=pos(0,0,.61f);
   for(int j=1;j<=5;j++){
@@ -66,12 +87,35 @@ void ore(float x,float y,float z,U id){
    rod(last,next,.039f,.024f,rgb(0x21191d),4);last=next;
   }
  }
- for(int j=hits*2;j<8;j++){
-  V p=pos(.46f*scale*cos1(j*2.4f),.36f*scale*sin1(j*2.4f),.25f);
-  V vein=axisZ*(.24f+.4f*rand1(id+j))+axisX*(.22f*sin1(j))+axisY*(.16f*cos1(j*3));
-  V color=crystal*(.82f+.3f*rand1(id+j));
-  rod(p,p+vein,.113f,.084f,color,6,true);
-  rod(p+vein,p+vein*1.32f,.084f,.002f,mix(color,rgb(0xf3fbff),.44f),6,true);
+ // The tallest crystal survives until the seam breaks. Chips change the
+ // silhouette but never the ore kind, number of strikes or material yield.
+ for(int j=0;j<remaining;j++){
+  U seed=hash(id+113*j);
+  float t=TAU*j/n+.56f*rand1(seed+1),c=cos1(t),s=sin1(t);
+  float radius=scale*(.103f+.062f*rand1(seed+2))*(j?.88f:1.12f);
+  float reach=scale*(j?.32f+.10f*rand1(seed+3):.125f);
+  V p=pos(reach*c,.83f*reach*s,.27f);
+  V vein=axisZ*((j?.31f:.56f)+(j?.235f:.20f)*rand1(seed+4))+(axisX*c+axisY*s)*((j?.105f:.04f)+.185f*rand1(seed+5));
+  V color=crystal*(.8f+.31f*rand1(seed+6));
+  int sides=5+seed%3;
+  // Continuous facets from the socket to a slightly off-centre point.
+  // Use the same five triangles per face at every distance.
+  V up=norm(vein),u=norm(cross(up,axisX)),v=cross(up,u);
+  V apex=p+vein*(1.24f+.135f*rand1(seed+7))+u*(.23f*radius);
+  V foot={},waist={},rim={};
+  for(int k=0;k<=sides;k++){
+   float a=TAU*(k%sides)/sides;
+   V out=(u*cos1(a)+v*sin1(a))*radius;
+   V f=p+out*.82f,b=p+vein*.56f+out,r=p+vein+out*.87f;
+   if(k){
+    V facet=mix(color,rgb(0xf5fbff),.28f*rand1(seed+24+k));
+    V base=color*(.61f+.17f*rand1(seed+9+k));
+    surface(foot,f,waist,base);surface(waist,f,b,base);
+    surface(waist,b,rim,facet);surface(rim,b,r,facet*(1.04f+.16f*rand1(seed+19+k)));
+    surface(rim,r,apex,mix(color,rgb(0xf3fbff),.28f+.52f*rand1(seed+34+k)));
+   }
+   foot=f;waist=b;rim=r;
+  }
  }
  if(aiming&&a==aimX&&b==aimY)bonds::tint(first);
 }
@@ -138,12 +182,24 @@ void draw(){
   U id=seed(i,j);if(rand1(id+702)>.39f)continue;
   float a=(i+rand1(id+282))*13,b=(j+rand1(id+27))*13;
   if(sq(X-a)+sq(Y-b)>3500||modified(fl(a),fl(b))||land(a,b)<.9f||shoreDistance(a,b)<1)continue;
+  a=fl(a)+.5f;b=fl(b)+.5f;
   float z=terrainZ(a,b);
-  float grade=root(sq(terrainZ(a+2,b)-terrainZ(a-2,b))+sq(terrainZ(a,b+2)-terrainZ(a,b-2)))*.25f;
-  float relief=mx(ab(terrainZ(a+24,b)-z),ab(terrainZ(a,b+24)-z));
-  // Keep exposed veins on accessible rocky slopes and canyon ledges.
-  if(grade<1.18f&&(grade>.26f||relief>7||habitat(a,b).kind==1||z>90&&grade>.08f))
-   ore(a,b,drawHeight(double(fl(a))+.5,double(fl(b))+.5),id);
+  float dx=(terrainZ(a+2,b)-terrainZ(a-2,b))*.25f;
+  float dy=(terrainZ(a,b+2)-terrainZ(a,b-2))*.25f;
+  float grade=root(dx*dx+dy*dy);
+  // Exposure, not altitude or a whole biome, uncovers veins. A broad
+  // folded seam concentrates outcrops across a slope. Leave occasional
+  // loose pieces on flatter ground. Never retire an unfinished strike.
+  bool struck=sites&&mineralAt(fl(a),fl(b)).action>=57;
+  if(!struck){
+   if(grade>1.85f)continue;
+   float relief=mx(ab(terrainZ(a+24,b)-terrainZ(a-24,b)),ab(terrainZ(a,b+24)-terrainZ(a,b-24)));
+   float exposed=sm(.18f,.53f,grade)*(.27f+.73f*sm(5,20,relief));
+   float seam=sm(.22f,.68f,noise(a*.021f+z*.032f,b*.022f-z*.018f));
+   float chance=.009f+exposed*(.26f+.63f*seam);
+   if(rand1(id+704)>=chance)continue;
+  }
+  ore(a,b,drawHeight(double(a),double(b)),id,dx,dy);
  }
  for(int i=0;i<edited;i++){
   auto p=edits[i];if(p.action!=56||sq(X-p.x)+sq(Y-p.y)>2500)continue;

@@ -43,6 +43,7 @@ function listReserves(){
  $('trails').replaceChildren(...[9,3,1,2,5,8,6,7,4,0].map(i=>{
   const [name,desc,x,y,,,group]=reserves[i]
   const card=document.createElement('button')
+  card.dataset.reserve=i
   const photo=document.createElement('img');photo.alt='';photo.src='reserve'+i+'.webp?v='+(i?18:90)
   const d=surfaceDelta(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)))[2]
   const info=lineElement('span',name)

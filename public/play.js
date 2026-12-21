@@ -2,8 +2,47 @@
 // directly from the game's meshes and precipitation effects.
 const playMenu=(()=>{
  const dialog=$('menu'),all=selector=>dialog.querySelectorAll(selector)
+ const hunt=$('eggSetting')
+ if(hunt?.setAttribute){
+  const key='perigee.paintedEggs'
+  let show=false
+  try{show=localStorage.getItem(key)==='on'}catch{}
+  const update=()=>{
+   globalThis.paintedEggs=show
+   hunt.setAttribute('aria-pressed',String(show))
+   $('eggState').textContent=show?'On':'Off'
+   $('eggHunt').hidden=!show
+   $('pickPet').textContent=show?'Select an animal or egg':'Select an animal'
+  }
+  hunt.onclick=()=>{
+   show=!show;update()
+   alpine.hydro()?.paintedEggs?.(+show)
+   try{localStorage.setItem(key,show?'on':'off')}catch{}
+  }
+  update()
+ }
+ const roster=$('pilotGrid')
+ if(roster?.replaceChildren){
+  const names=['Pioneer','Foxfire','Diver','Prism','Bramble','Mochi','Comet','Ranger','Frost','Cinder','Sprout']
+  const key='perigee.pilotStyle'
+  function equip(i){
+   globalThis.pilotStyle=i
+   $('pilotName').textContent=names[i]
+   $('wheelPilot').style.backgroundPosition=roster.children[i].firstElementChild.style.backgroundPosition
+   Array.from(roster.children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
+  }
+  for(const [i,name] of names.entries()){
+   const b=document.createElement('button')
+   b.innerHTML='<i class="pilotPortrait" aria-hidden="true" style="background-position:'+10*i+'% center"></i>'+name
+   b.onclick=()=>{equip(i);try{localStorage.setItem(key,String(i))}catch{}}
+   roster.append(b)
+  }
+  let saved=0
+  try{saved=Number(localStorage.getItem(key))}catch{}
+  equip(Number.isInteger(saved)&&names[saved]?saved:0)
+ }
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
+ const pages={pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
  function distanceSetting(id,output,state,initial,describe){
   const input=$(id),key='perigee.'+id
   if(!input||typeof earthBoot==='undefined')return
@@ -37,14 +76,32 @@ const playMenu=(()=>{
    }
    display()
   }
-  distanceSetting('renderDistance','distanceRead','range',earthBoot.state.mobile?100:110,
+  const zone=$('petZoc')
+  if(zone&&typeof animalMotion!=='undefined'){
+   // Like the sprint preference, this belongs to the player across worlds.
+   const key='perigee.petZoc'
+   const update=value=>{
+    animalMotion.setZoc(value)
+    zone.value=animalMotion.zoc
+    $('petZocRead').textContent=zone.value+' m'
+    zone.setAttribute('aria-valuetext',zone.value+' metres')
+   }
+   let saved
+   try{saved=Number(localStorage.getItem(key))}catch{}
+   update(saved>0?saved:animalMotion.zoc)
+   zone.oninput=()=>{
+    update(zone.valueAsNumber)
+    try{localStorage.setItem(key,zone.value)}catch{}
+   }
+  }
+  distanceSetting('renderDistance','distanceRead','range',200,
    pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
   distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')
-  distanceSetting('treeDetailDistance','treeDetailRead','treeRange',earthBoot.state.mobile?100:130,pct=>pct+'%')
+  distanceSetting('treeDetailDistance','treeDetailRead','treeRange',250,pct=>pct+'%')
  }
  let selected=0,level=3,category='All',cards=[]
  let activePage=''
- const parent={editPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
+ const parent={pilotPage:'optionsPage',editPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
  function back(){
   if(!activePage)return false
   const from=activePage
@@ -52,7 +109,7 @@ const playMenu=(()=>{
   dialog.querySelector('[data-page="'+from+'"]')?.focus()
   return true
  }
- function page(id){
+ function page(id,focusItem){
   activePage=id
   for(const el of all('.menuPage'))el.hidden=el.id!==id
   for(const k of ['quickTip','quickOptions','menuLinks'])$(k).hidden=!!id
@@ -64,6 +121,10 @@ const playMenu=(()=>{
   if(!id||id==='worldTools')rules()
   dialog.scrollTop=0
   if(dialog.open){
+   if(focusItem){
+    const target=typeof focusItem==='function'?focusItem():focusItem
+    if(globalThis.quickFind?.focus(target))return
+   }
    $(id||'quickOptions').querySelector('button:not([hidden])')?.focus()
    if(typeof itemDial!=='undefined')pickPage(id)
   }
@@ -97,7 +158,7 @@ const playMenu=(()=>{
   }else if(id==='waterPage'){
    const items=Array.from(all('[data-rain]'),b=>({name:b.firstChild.textContent,icon:'drop',
     note:'Drop '+b.querySelector('small').textContent,choose:()=>{b.click();$('rainGo').click()}}))
-   if(s.walk)for(const b of all('[data-shovel]'))items.push({...action(b,b.textContent,'layers'),note:'Equip shovel'})
+   if(s.walk)for(const b of all('[data-shovel]'))items.push({...action(b,b.textContent,'layers'),note:'Equip laser'})
    items.push(action($('rainSwitch'),$('rainSwitch').textContent,'settings'),
     action($('rainReset'),'Clear water','minus'))
    itemDial.show({title:'Earthworks',items,exit,listName:'All controls'})
@@ -164,6 +225,7 @@ const playMenu=(()=>{
   $('browseAnimals').disabled=!s.walk||s.trip||s.body!==0||!!s.climb
   $('browseGiants').disabled=s.body!==0||!!s.trip||s.h>3200||!!s.climb||s.homing
  }
+ $('alwaysDay').setAttribute('aria-checked',skyRules.dayLock)
  $('alwaysDay').onclick=()=>{skyRules.set(s,'dayLock',!skyRules.dayLock);rules()}
  $('fairClouds').onclick=()=>{skyRules.clouds(!skyRules.fair);rules()}
  $('noWeather').onclick=()=>{skyRules.set(s,'calm',!skyRules.calm);rules()}
@@ -272,6 +334,7 @@ const playMenu=(()=>{
   if(panel)openPanel('')
   selected=s.climate;level=selected>=3?stormLevel(s,selected):3;weather()
   const here=s.body===0&&!s.trip,foot=here&&s.walk
+  if($('godButton'))$('godButton').hidden=!here||!!room
   for(const b of all('[data-foot]'))b.hidden=!foot
   for(const b of all('[data-fly]'))b.hidden=s.walk||!!s.trip
   for(const b of all('[data-act="climb"],[data-act="exit"],[data-act="jumpTo"],[data-act="goHome"]')){
@@ -293,8 +356,7 @@ const playMenu=(()=>{
   $('menuSound').textContent=audio?'Sound on':'Sound off'
   $('menuPlanet').textContent=titleOf(s.body).toUpperCase()
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
-  $('quickTip').textContent=s.walk?(foot?(fieldcraft.unlimited?'Dev · ∞':fieldcraft.logs)+' logs  ·  '+$('petCount').textContent+'  ·  '+$('sunClock').textContent:'On foot'):
-   s.trip?'Flying to '+titleOf(s.trip.to):s.landed?'Parked  ·  '+titleOf(s.body):s.course?'Course locked':'In flight  ·  '+titleOf(s.body)
+  $('quickTip').textContent=''
   page(help?'controlsPage':'')
  }
  function hud(){
@@ -310,9 +372,22 @@ const playMenu=(()=>{
    tag.classList.toggle('extreme',motionFx.level>=4)
   }
   const close=s.walk&&s.ship&&surfaceDelta(s,s.ship.lat,s.ship.lon)[2]<=17
-  $('exit').classList.toggle('nearShip',!!close||!!s.riding)
+  $('exit').classList.toggle('nearShip',!!close||!!s.riding||!!s.rover||canSkydive(s))
   $('condition').classList.toggle('alert',!!$('damage').textContent)
   $('auto').classList.toggle('prompt',!!(!s.walk&&!s.trip&&(s.landed||s.auto||s.launch||s.h<90)))
  }
- return {show,hud,page,back,eggs(){chooseMode(true);page('animalsPage')}}
+ function characters(){
+  menu(true)
+  const at=globalThis.pilotStyle
+  const items=Array.from(roster.children,(b,i)=>({
+   name:b.textContent,art:b.firstElementChild,note:i===at?'Equipped':'Equip',
+   choose:()=>{b.click();menu(false);notify(b.textContent+' equipped')}
+  }))
+  itemDial.show({title:'Character',items,at,exit:()=>menu(false),list:()=>page('pilotPage')})
+ }
+ function findAnimal(i){
+  category='All';$('spawnSearch').value=''
+  menu(true);page('animalsPage',()=>cards[i])
+ }
+ return {show,hud,page,pages,findAnimal,back,characters,eggs(){chooseMode(true);page('animalsPage')}}
 })()

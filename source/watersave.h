@@ -23,7 +23,7 @@ Row rows[capacity];
 API(waterPort) Row* port(){return rows;}
 API(waterWork) int work(){
  update();passage::refresh();
- return (movingCount||shelf::previous||shelf::filling()?1:0)|(reach::active?2:0)|
+ return (surge::active||regions::active||movingCount||shelf::previous||shelf::filling()?1:0)|(reach::active?2:0)|
   (passage::inFlight||(passage::finite&&passage::quiet<30)?4:0)|
   (flood::awake||flood::count?8:0)|((limited||reach::clipped||flood::limited)?16:0);
 }
@@ -46,6 +46,12 @@ API(saveWater) int write(int k){
   for(int j=0;j<shelf::num;j++){
    auto &p=shelf::pool[shelf::active[j]];
    rows[len++]={river::px(p.station),river::py(p.station),p.level,float(p.clock)};
+  }
+  // Pool rows use a negative clock to identify active regional
+  // fronts. Older saves only contain the nonnegative shelf clock.
+  for(int j=0;j<regions::active&&len<capacity;j++){
+   int id=regions::moving[j];auto &s=regions::list[id];
+   rows[len++]={s.x,s.y,s.front,float(-1-id),float(s.r),1,s.rate};
   }
  }else if(k==3){
   for(int j=0;j<shelf::previous;j++){
@@ -102,7 +108,7 @@ API(loadWater) int read(int k,int len){
   // after loading, keeping the existing pours and any dry lake rows.
   flood::restoreLakes();
   if(flags&2){reach::rebuild();reach::active=reach::count>0;reach::version++;}
-  schedule();passage::schedule();stored=false;++epoch;++layout;
+  regional::schedule();schedule();passage::schedule();stored=false;++epoch;++layout;
   return 1;
  }
  for(int j=0;j<len;j++){
@@ -112,10 +118,34 @@ API(loadWater) int read(int k,int len){
    int i=index(x,y);if(i<0)continue;
    auto &n=cells[i];auto &s=river::state[i];
    if(ab(n.bed-r.e)>.1f)continue;
+   // Older builds seeded channels in a crater from the pre-impact
+   // survey. Discard only the stale local transient on a changed head.
+   if(regions::offset(x,y)<-.1f&&r.f>mx(n.head,n.bed)+.1f&&r.a>mx(n.head,n.bed)+.1f)continue;
    n.level=mx(n.bed,mn(15000,r.a));n.front=sat(r.b);
    s.delay=mn(3600,mx(0,r.c));s.refill=mn(3600,mx(0,r.d));
    tile[i>>6].stamp=epoch+1;
   }else if(k==2){
+   if(r.b<0){
+    if(r.b< -regions::size||r.b> -1)return 0;
+    auto &a=regions::list[int(-1-r.b)];
+    if(a.x==x&&a.y==y&&a.r==r.c&&a.kind==44&&a.end){
+     // v136 used travelled survey cells, and only stored the direct
+     // inlet. Reconstruct elapsed time for its previously dry extensions.
+     if(!r.d&&a.legacySpeed>0){
+      float elapsed=mx(0,r.a/a.legacySpeed);
+      for(int k=0;k<regions::size;k++){
+       auto &other=regions::list[k];
+       if(other.end&&other.component==a.component){
+        other.front=mn(other.end,elapsed);other.wetStamp=++regions::waterVersion;
+       }
+      }
+     }else{
+      a.rate=mx(1,mn(100,r.e));
+      a.front=mx(0,mn(a.end,r.a));a.wetStamp=++regions::waterVersion;
+     }
+    }
+    continue;
+   }
    int i=index(x,y);if(i<0||river::meter[i>>6].station!=i)continue;
    auto &p=shelf::pool[i>>6];if(p.station!=i)continue;
    p.level=mx(p.datum,mn(r.a,p.sill+100));p.clock=mx(0,mn(r.b,1e6f));

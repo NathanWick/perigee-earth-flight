@@ -87,8 +87,13 @@ void draw(){
  // Expand the off-screen guard in proportion to altitude. A moving
  // camera still reprojects all resident geometry on every single frame.
  float stride=flightStream?mn(76,mx(1,h*.112f)):1;
+ // The low flight path uses the same local foliage as ground travel.
+ // Leave this mode for rolled aircraft or distant orbital passes.
+ static bool lastSector;
+ bool sector=gpu&&h<(lastSector?165:125)&&ab(right.z)<.08f&&!mapLens;
+ if(sector!=lastSector){batch[Trees].valid=false;lastSector=sector;}
  const float distance[Size]={32*stride,1.55f*stride,insideRock?3.f:mn(12,1.68f*stride),
-                             mn(12,2.25f*stride),mn(65,3.f*stride),1.12f};
+                             mn(12,2.25f*stride),sector?mn(23,8.f+.11f*h):mn(65,3.f*stride),1.12f};
  const float angle[Size]={.15f,.129f,insideRock?.23f:.095f,.14f,.11f,.112f};
  // Above the last fine water ring there is no time-driven pigment.
  // Wind is animated in the grass shader. Preserve the normal refresh
@@ -108,6 +113,7 @@ void draw(){
   hidden[i]=false;
   V delta=geographic((eye-b.position)+(cameraTail-b.tail));
   float turn=root(mx(dot(front-b.direction,front-b.direction),dot(right-b.side,right-b.side)));
+  if(i==Trees&&sector)turn=root(dot(right-b.side,right-b.side));
   float spread=mx(0,mx(hf-b.horizontal,vf-b.vertical));
   if(flightStream&&i!=Sky&&b.valid)spread+=ab(chartEast/b.east-1);
   // A full local rock shell can turn through 360 degrees on the GPU.
@@ -115,11 +121,12 @@ void draw(){
   bool dome=i==Blocks&&panorama;
   float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/distance[i],(turn+spread)/angle[i]);
   if(!gpu)cost*=2;
-  if(!dome)cost=mx(cost,(T-b.time)/age[i]);
+  if(!dome&&!(i==Trees&&sector))cost=mx(cost,(T-b.time)/age[i]);
   if(flightStream&&i==Land&&b.valid){
    // A change in ring count must update the fine centre at once.
    int level=0;
-   while(level<5&&h>=detailScale*float(170<<level))level++;
+   float resolution=detailScale*regions::lens(X,Y);
+   while(level<5&&h>=resolution*float(170<<level))level++;
    if(level!=firstRing)cost=2;
   }
   if(!b.valid||T<b.time||params[144]!=b.quality||params[131]!=b.season||
@@ -166,7 +173,17 @@ void draw(){
     masonry();
     break;
    case Village: keeps::draw();rooms::draw();sanctuary::galleries();winter::square();break;
-   case Trees:forestScene();break;
+   case Trees:
+    cachedGrove=sector;
+    if(sector){
+     groveRight=norm({right.x,right.y,0});
+     groveAhead={-groveRight.y,groveRight.x,0};
+     if(dot(groveAhead,front)<0)groveAhead=groveAhead*(-1.f);
+     groveRadius=38+1.7f*mx(0,h);
+    }
+    forestScene();
+    cachedGrove=false;
+    break;
    case Grass:if(h<36)flora();break;
   }
   guard=0;aspect=hf;viewScale=vf;
@@ -186,7 +203,7 @@ void draw(){
   float dx=params[17],dy=params[18],x=X+dx,y=Y+dy,d=root(dx*dx+dy*dy);
   if(d<1600){
    if(params[114]){x=params[112];y=params[113];}
-   float z=landing::parkedZ(x,y,params[19]);
+   float z=landing::parkedZ(x,y,params[19])+params[100];
    V center=toCam({x,y,z});
    // A conservative bounding sphere, using the actual view-plane slopes.
    if(center.z> -10&&ab(center.x)<center.z*hf+10*root(1+hf*hf)&&

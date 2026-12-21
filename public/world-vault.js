@@ -1,8 +1,8 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1']
- const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,2048,65536,6144,32768,131072,12]
+ const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway']
+ const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,12]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
  const clean=name=>String(name||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,48)
@@ -42,7 +42,8 @@ function openWorldVault(env){
     z.length===3&&z[0]===6&&[x,y,z[1],z[2]].every(n=>Math.abs(n)<=2400000000)||
    z.length===2&&z[0]===5&&z[1]>=-1500&&z[1]<=4000&&Math.max(Math.abs(x),Math.abs(y))<=16000000)
   if(m===234)return Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&Math.abs(x)<=2400000000&&Math.abs(y)<=2400000000&&
-   Array.isArray(z)&&(z[0]===26&&z.length===2&&[0,1].includes(z[1])||
+   Array.isArray(z)&&(z[0]===28&&z.length<=33&&z.slice(1).every(n=>n>=32&&n<=0x10ffff&&(n<0xd800||n>0xdfff))||
+     z[0]===26&&z.length===2&&[0,1].includes(z[1])||
      z[0]===25&&z.length===11&&Math.abs(z[3])<=30000000&&z.slice(7,9).every(n=>Math.abs(n)<=2400000000)&&
      z[9]>=2&&z[9]<192&&z[10]>=2&&z[10]<=z[9]||
      z[0]===24&&z.length>=4&&z.length<=384&&z.length%2===0&&z[1]>=z.length/2&&z[1]<=192&&z.slice(2).every(n=>Math.abs(n)<=2400000000)||
@@ -61,7 +62,16 @@ function openWorldVault(env){
      z[0]===12&&z.length===11&&z[3]>0&&z[4]>0&&z[3]+z[4]<=192&&z.slice(5).every(n=>Math.abs(n)<=11000)||
      z[0]===11&&z.length===3&&z[1]>=8&&z[2]>0&&z[1]+z[2]<=192||
      z[0]===9&&z.length===5&&z[1]>=2&&[1,3].includes(z[2])&&z[1]*(z[2]+1)<=192||z[0]===8&&z.length===3&&[0,1].includes(z[1])&&[0,1].includes(z[2])&&Math.max(Math.abs(x),Math.abs(y))<=10000000||[9,1,2,7,11,1,7][z[0]]===z.length||z[0]===20&&z.length===8&&z[7]===1||z[0]===7&&z.length===8&&z[7]>0&&z[7]<=192||z.at(-1)===1000&&(z[0]===3&&z.length===8||z[0]===4&&z.length===12)||[1,5].includes(z[0])&&z.length===4||z[0]===2&&(z.length===5||[3,6].includes(z.length)&&[1,2].includes(z[2])&&z[1]>0&&z[1]<=2046))&&z.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=30000000000)
+  if(m===49){
+   if(!Array.isArray(z)||z.length<5||z.length>257||!(z.length%2)||!z.every(Number.isSafeInteger))return false
+   const [r,head,end,...points]=z
+   return r>=3&&r<=12000&&head>end&&head<=1500000&&end>=-1500000&&
+    [x,y,...points].every((n,i)=>Number.isSafeInteger(n)&&Math.abs(n)<=(i%2?16000000:30000000))
+  }
   if(!op.slice(1).every(Number.isSafeInteger))return false
+  if(m===19)return Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=-51200000&&z<=230400255
+  if(m===45&&z<0)return Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z<=-3&&z>=-1500000
+  if(m>=44&&m<=48)return Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=3&&z<=1500000
   if(m===39)return Math.abs(x)<=30000000&&Math.abs(y)<=15000000&&z>=-637100000&&z<=900000
   if(m===233)return Math.abs(x)<=1230000000000&&Math.abs(y)<=615000000000&&Math.abs(z)<=15000000000000
   if([60,61,62,63,232].includes(m))return Math.abs(x)<=(m===61?1230000000000:2400000000)&&Math.abs(y)<=2400000000&&Math.abs(z)<=42000000000000&&
@@ -74,6 +84,7 @@ function openWorldVault(env){
   for(const [k,v] of Object.entries(f.entries)){
    check(keys.has(k)&&typeof v==='string')
    if(['pg.fps','perigee.quality1','perigee.surface','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.steady','perigee.winter','perigee.fairClouds','perigee.nudge.v1','perigee.zoo.settled.v1'].includes(k)){check(v.length<50);continue}
+   if(k==='perigee.raceway'){check(v==='1'||v==='0');continue}
    const data=parse(v)
    if(k==='perigee.shipLights'){check(Array.isArray(data)&&data.length===4&&data.every(Number.isFinite));continue}
    if(k==='pg10:solo')check(Array.isArray(data)&&data.every(validEdit))

@@ -1,18 +1,19 @@
 // Hold requires an actual press. Hover and keyboard focus alone never
 // commit. Cancel on a change of sector, page, tab or input device.
+const dialHoldMs=780
 const dialPress=(()=>{
- let timer,key,pointer,consumed
+ let timer,key,pointer,consumed,release
  function clear(){
-  clearTimeout(timer);key=pointer=null
+  clearTimeout(timer);key=pointer=null;release?.();release=null
  }
- function arm(e,select){
-  clear()
+ function arm(e,select,ms=dialHoldMs,onClear){
+  clear();release=onClear
   key=e.code;pointer=e.pointerId
   timer=setTimeout(()=>{
    if(document.hidden||!document.hasFocus())return clear()
    consumed=pointer
    clear();select()
-  },1000)
+  },ms)
  }
  window.addEventListener('keyup',e=>{if(key===e.code)clear()},true)
  window.addEventListener('pointerdown',()=>{consumed=null;clear()},true)
@@ -27,6 +28,35 @@ const dialPress=(()=>{
  return {arm,clear}
 })()
 // The radial and list views share the game's recipe, animal and action buttons.
+// A short row of examples shares each parent sector. Selecting an
+// example opens that category with the item in focus. It never spends
+// resources or activates a command without a separate confirmation.
+function dialExamples(face,parents,examples,browse){
+ const tiles=[]
+ parents.forEach((parent,i)=>{
+  const samples=examples(parent,i).filter(Boolean).slice(0,parents.length>9?2:3)
+  samples.forEach(({name,art,at},j)=>{
+   const tile=document.createElement('button')
+   tile.type='button';tile.className='dialExample'
+   tile.title=name;tile.setAttribute('aria-label',name)
+   tile.style.setProperty('--accent',parent.tint)
+   const angle=(i+(j-(samples.length-1)/2)*parents.length*(parents.length>9?.039:.036))*2*Math.PI/parents.length
+   tile.style.left=50+57.4*Math.sin(angle)+'%'
+   tile.style.top=50-57.4*Math.cos(angle)+'%'
+   tile.dataset.parent=i
+   if(at?.dataset?.favorite==='true')tile.dataset.favorite='true'
+   art.removeAttribute('id');tile.append(art)
+   tile.onclick=e=>{e.stopPropagation();browse(i,at)}
+   tiles.push(tile)
+  })
+ })
+ face.dataset.examples=String(!!tiles.length)
+ const layer=document.createElement('div')
+ layer.className='dialExamples'
+ layer.append(...tiles)
+ face.querySelector?.('.dialExamples')?.remove()
+ if(tiles.length)face.append(layer)
+}
 const itemDial=(()=>{
  const $=id=>document.getElementById(id)
  const dialog=document.createElement('dialog')
@@ -42,9 +72,15 @@ const itemDial=(()=>{
  const colors=['#7edaff','#ffa9ca','#ffe183','#bae884','#ffb476','#8cf7d9','#c5aeff','#86e4ff','#ffa685','#e6cf8c','#95d1ff']
  const needle=document.querySelector?.('#padWheel .wheelNeedle')?.cloneNode(true)
  if(needle)face.append(needle)
+ face.style.setProperty('--hold-time',dialHoldMs+'ms')
+ function arm(e){
+  if(items()[index].disabled)return
+  dialPress.arm(e,confirm,dialHoldMs,()=>face.dataset.filling='')
+  face.dataset.filling='key'
+ }
  let config,levels,buttons,index,stickSector=-1,usingPad,held,heldAt,heldKey
  function stop(){
-  held=heldKey=null
+  held=heldKey=null;face.dataset.filling=''
   dialPress.clear()
  }
  window.addEventListener('blur',stop)
@@ -72,6 +108,15 @@ const itemDial=(()=>{
   $('dialAlt').hidden=!config.alternate
   if(config.alternate)$('dialAlt').textContent=(usingPad?pad.legend('Y '):'')+config.alternate.name
  }
+ function badgeFor(opt){
+  const image=typeof opt.art==='function'?opt.art():opt.art
+  const badge=document.createElement('div')
+  badge.className='dialBadge'
+  if(typeof image==='string')badge.innerHTML=image
+  else if(image)badge.append(image.cloneNode(true))
+  else if(opt.icon)badge.dataset.icon=opt.icon
+  return badge
+ }
  function draw(){
   stop()
   const page=current(),n=page.items.length
@@ -90,13 +135,7 @@ const itemDial=(()=>{
    button.style.setProperty('--tint',colors[i%colors.length])
    button.style.left=50+38.7*Math.sin(angle)+'%'
    button.style.top=50-38.7*Math.cos(angle)+'%'
-   const image=typeof opt.art==='function'?opt.art():opt.art
-   const badge=document.createElement('div')
-   badge.className='dialBadge'
-   if(typeof image==='string')badge.innerHTML=image
-   else if(image)badge.append(image.cloneNode(true))
-   else if(opt.icon)badge.dataset.icon=opt.icon
-   button.append(badge)
+   button.append(badgeFor(opt))
    const name=document.createElement('span')
    name.textContent=opt.short||opt.name;button.append(name)
    button.onfocus=()=>pick(i)
@@ -104,6 +143,15 @@ const itemDial=(()=>{
    return button
   })
   choices.replaceChildren(...buttons)
+  const parents=items().map((opt,i)=>({opt,tint:colors[i%colors.length]}))
+  dialExamples(face,parents,({opt})=>{
+   if(!opt.children||opt.disabled)return []
+   const sample=opt.examples||[0,1,2]
+   return sample.map(at=>{
+    const child=opt.children[at]
+    if(child&&(child.art||child.icon))return {name:opt.name+' › '+child.name,art:badgeFor(child),at}
+   })
+  },(i,at)=>{pick(i);confirm(at)})
   index=-1;pick(page.at||0);help()
   buttons[index].focus({preventScroll:true})
  }
@@ -118,12 +166,12 @@ const itemDial=(()=>{
   dialog.close()
   config=levels=buttons=null
  }
- function confirm(){
+ function confirm(example){
   const opt=items()[index]
   if(opt.disabled)return
   if(opt.children){
    current().at=index
-   levels.push({title:opt.name,items:opt.children,detail:opt.detail})
+   levels.push({title:opt.name,items:opt.children,detail:opt.detail,at:Number.isInteger(example)?example:0})
    draw()
   }else{
    const fn=opt.choose
@@ -153,14 +201,14 @@ const itemDial=(()=>{
   const rect=face.getBoundingClientRect(),n=buttons.length
   const x=(e.clientX-rect.left)/rect.width-.5,y=(e.clientY-rect.top)/rect.height-.5
   const r=Math.hypot(x,y)
-  if(r<.27||r>.5)return false
+  if(e.target.closest?.('.dialExample')||r<.27||r>.5)return false
   pick((Math.round(Math.atan2(x,-y)*n/(2*Math.PI))+n)%n)
   return true
  }
  face.onpointermove=e=>{if(e.pointerType!=='touch'||e.buttons)point(e)}
  face.onpointerdown=e=>{
   if(e.button!==0)return
-  if(point(e)||hub.contains(e.target))dialPress.arm(e,confirm)
+  if(point(e)||hub.contains(e.target))arm(e)
  }
  face.onpointerleave=dialPress.clear
  face.onclick=e=>{if(dialog.open&&!e.target.closest('button')&&point(e))confirm()}
@@ -177,13 +225,14 @@ const itemDial=(()=>{
   if(e.code.startsWith('Arrow')){
    if(e.repeat)return
    step(e.code==='ArrowUp'||e.code==='ArrowLeft'?-1:1)
-   dialPress.arm(e,confirm)
+   arm(e)
   }
   else if(!e.repeat){
    if(e.code==='Escape'||e.code==='Backspace')back()
    else if(e.code==='KeyL')list()
    else if(e.code==='Enter'||e.code==='Space'){
-    if(face.contains(document.activeElement))confirm()
+    if(document.activeElement?.classList?.contains('dialExample'))document.activeElement.click()
+    else if(face.contains(document.activeElement))confirm()
     else document.activeElement?.click()
    }
   }
@@ -214,9 +263,16 @@ const itemDial=(()=>{
    }
    const steady=heldKey==='stick'?amount>=.58&&i===index:heldKey!=null&&btn[heldKey]
    const opt=items()[index]
-   if(!steady||opt.disabled)held=null
-   else if(held!==opt){held=opt;heldAt=now}
-   else if(now-heldAt>=1000){stop();confirm()}
+   if(!steady||opt.disabled){
+    held=null
+    if(face.dataset.filling==='pad')face.dataset.filling=''
+   }else{
+    if(held!==opt){held=opt;heldAt=now}
+    const fraction=Math.min(1,(now-heldAt)/dialHoldMs)
+    face.style.setProperty('--hold-arc',360*fraction+'deg')
+    face.dataset.filling='pad'
+    if(fraction===1){stop();confirm()}
+   }
   }
   // Recompute in the new ring's coordinate system. A held direction
   // cannot choose a child, and a held confirm cannot fire twice.

@@ -1,6 +1,6 @@
 // Personal expedition progress is independent of the shared building journal.
 const trail=(()=>{
- const store='perigee.rangers.1',gear=['Axe','Sword','Water tin','Torch','Longshot','Pickaxe','Shovel','Place torch','Arc beam','Flight pack','Binding tool'],parts=['Helm','Vest','Boots']
+ const store='perigee.rangers.1',gear=['Axe','Sword','Water tin','Torch','Longshot','Pickaxe','Laser earthworks','Place torch','Laser','Flight pack','Binding tool'],parts=['Helm','Vest','Boots']
  const rangers=['Mira','Rowan','Ivo']
  // Coordinates of the original residents on Pinecrest Green. All three
  // exist whether or not a quest has been read. IDs stay stable across saves.
@@ -27,6 +27,114 @@ const trail=(()=>{
  const matches=(g,area)=>!g.basin||area===g.basin
  const state={hand:-1,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
  try{Object.assign(state,JSON.parse((globalThis.worldVault||localStorage).getItem(store)||'{}'))}catch{}
+ // Regions 0..5 are torso, head, left/right forelimbs and left/right
+ // hindlimbs. The stored number is remaining function as a fraction.
+ const regions=['Body','Head','Left arm','Right arm','Left leg','Right leg']
+ const whole=()=>[1,1,1,1,1,1]
+ state.deaths=Number.isSafeInteger(state.deaths)&&state.deaths>=0?state.deaths:0
+ if(state.condition?.length!==6||!Array.isArray(state.condition)||!state.condition.every(v=>v>=0&&v<=1))state.condition=whole()
+ const traits=species.map((name,t)=>{
+  const profile=typeof lifeProfiles==='undefined'?null:lifeProfiles[t]
+  const bird=/bird|eagle|flamingo|parrot|macaw|starling|duck|swan|owl|puffin|toucan|peacock|fisher|penguin/i.test(name)
+  const bear=/bear/i.test(name),heavy=/bison|elephant|rhino|hippo|whale|giraffe|walrus/i.test(name)
+  const size=profile?.scale||1
+  const max=bear?155:heavy?206:bird?30:Math.max(14,Math.round(60*size))
+  const bold=bear||profile?.response==='bold'&&size>=.75
+  const hunt=bold&&(bear||profile?.food==='hunt')
+  return {bird,bear,max,bold,hunt,scale:size,damage:bear?29:heavy?34:Math.round(10+6*size)}
+ })
+ const maxHealth=o=>o.kind===3?90:o.kind?100:traits[o.type]?.max||60
+ const mobility=v=>v?.length?Math.max(.24,1-.29*(2-v[4]-v[5])-.18*(1-v[1])):1
+ const dexterity=()=>.5*(2-state.condition[2]-state.condition[3])
+ function wound(v,part,points,max){
+  if(part)v[part]=Math.max(0,v[part]-points/(max*(part===1?.8:.36)))
+  return Math.max(1,Math.round(points*(part===1?2.7:part?.53:1)))
+ }
+ function repair(n){
+  state.hp=Math.min(100,state.hp+n)
+  state.condition=state.condition.map(v=>Math.min(1,v+n/65))
+ }
+ // Intersect the nearest oriented body volumes before testing cover. Wild
+ // coordinates are at 69% of the unit rig, people are anchored at the feet.
+ function regionHit(o,x,y,z,ray){
+  const person=!!o.kind,k=person?1:Math.max(.12,o.k||1),a=person?o.renderYaw??o.facing??0:o.a||0
+  const u=Math.cos(a),v=Math.sin(a),px=x-o.x,py=y-o.y
+  const rel=[(px*u+py*v)/k,(py*u-px*v)/k,(z-o.z)/k+(person?0:.69)]
+  const dir=[(ray[0]*u+ray[1]*v)/k,(ray[1]*u-ray[0]*v)/k,ray[2]/k]
+  let best=181,part=-1
+  function ellipsoid(id,f,l,h,w,b,r){
+   const dx=(rel[0]-f)/w,dy=(rel[1]-l)/b,dz=(rel[2]-h)/r
+   const i=dir[0]/w,j=dir[1]/b,t=dir[2]/r
+   const A=i*i+j*j+t*t,B=dx*i+dy*j+dz*t,D=B*B-A*(dx*dx+dy*dy+dz*dz-1)
+   if(D<0||A===0)return
+   const d=(-B-Math.sqrt(D))/A
+   if(d>=.04&&d<best){best=d;part=id}
+  }
+  if(person){
+   ellipsoid(0,0,0,1.15,.25,.245,.45);ellipsoid(1,.01,0,1.65,.21,.207,.238)
+   for(let i=0;i<2;i++){
+    const side=i?-1:1
+    ellipsoid(2+i,.03,.305*side,1.14,.15,.114,.42)
+    ellipsoid(4+i,0,.128*side,.445,.163,.126,.49)
+   }
+  }else{
+   const {bird,bear}=traits[o.type]||{}
+   const low=/snake|alligator|crocodile|lizard|gecko|iguana|salamander/i.test(species[o.type])
+   const middle=low?.28:bird?.57:.79
+   ellipsoid(0,-.04,0,middle,low?.94:bird?.47:.70,bear?.404:.345,low?.235:bird?.38:.415)
+   ellipsoid(1,low?.88:bird?.39:.684,0,low?.32:bird?.901:bear?1:1.21,.29,.255,.32)
+   for(let i=0;i<2;i++){
+    const side=i?-1:1
+    if(bird)ellipsoid(2+i,0,.45*side,.648,.29,.44,.18)
+    else ellipsoid(2+i,.403,.187*side,middle*.43,.163,.136,middle*.5)
+    ellipsoid(4+i,bird?0:-.411,.187*side,middle*.43,.171,.136,middle*.5)
+   }
+  }
+  return part<0?null:{d:best,part}
+ }
+ let spawn=null,grace=-1,scanAt=-1
+ function playerHit(points,part,name){
+  if(clock<grace)return
+  const lost=wound(state.condition,part,Math.ceil(points*(1-protection()/100)),100)
+  state.hp-=lost;lastWound=clock
+  const died=state.hp<=0
+  if(died){
+   state.deaths++;state.hp=100;state.condition=whole();grace=clock+7
+   const point=spawn||home()
+   if(s.riding&&typeof companions!=='undefined')companions.dismount()
+   if(s.rover&&typeof buggy!=='undefined')buggy.toggle()
+   Object.assign(s,{lat:point.lat,lon:point.lon,body:0,walk:true,feet:undefined,yaw:point.yaw,tilt:-.12,
+    jump:0,jv:0,north:0,east:0,v:0,swim:false,dive:0,climb:null,gliding:false,falling:false,wings:false,skid:0})
+   if(typeof giants!=='undefined')giants.stun()
+   notify('You died · '+name+' · Deaths '+state.deaths+' · Pack kept')
+  }else notify(name+' · '+regions[part]+' −'+lost+' HP')
+  save();refresh()
+  if(died)globalThis.worlds?.auto?.()
+  return died
+ }
+ function danger(x,y){
+  if(clock<scanAt||clock<grace||s.wings||s.jump>2.8||s.trip||s.exitHop)return
+  scanAt=clock+.18
+  for(const o of readAnimals()){
+   const profile=traits[o.type]
+   if(down.get(o.id)>clock)continue
+   const health=wounds.get(o.id)
+   if(health)m.injury?.(o.id,mobility(health.condition))
+   if(!profile?.bold)continue
+   const d=distance(o,x,y)
+   const provoked=health?.angry>clock
+   // Only some roaming hunters seek out a player unprovoked.
+   if(d>(provoked?29:8)||!provoked&&(!profile.hunt||o.id%7!==0))continue
+   if(!clear(o,x,y))continue
+   const reach=1.05+.77*o.k
+   m.pursue?.(o.id,x,y,reach*.8)
+   if(d<=reach&&clock-lastWound>1.65){
+    const part=(o.id+Math.floor(clock*3))%6
+    const strength=health?(.4+.6*health.condition[1])*(.65+.175*(health.condition[2]+health.condition[3])):1
+    playerHit(profile.damage*strength,part,species[o.type]);return
+   }
+  }
+ }
  let eggType=-1,previousHand=-1
  const save=()=>{try{(globalThis.worldVault||localStorage).setItem(store,JSON.stringify(state.hand===11?{...state,hand:previousHand}:state))}catch{notify('Expedition progress could not be saved')}}
  // Keep rewards, full water tins, equipment, crowns and ready turn-ins.
@@ -49,20 +157,17 @@ const trail=(()=>{
  'M13 16h6l-1 12h-4zM10 16h12M16 2c-1 6-7 6-5 11h10c3-5-2-6-2-8l-2 4z',
  'M3 25l7-7 4 1 9-9 2 2-8 9-2 6-3-1 1-5-7 7zm17-14 8-8m-9 4-7 7m-1-2 3 3m3-10 4 4',
  'M5 27 20 10M9 5Q20 4 27 20L18 12Z',
- 'M7 26 20 13M19 14 16 9 25 4 29 8 24 16Z',
- 'M15 27h3V15h-3ZM12 13Q8 10 16 2Q26 13 20 13ZM6 25h6m-3-3v6',
+ null,null, // Legacy brush and torch placement slots share the laser and torch icons.
  'M3 22 12 13l7 7-9 9-2-5ZM11 10l3-3 11 11-3 3ZM19 11l9-9m-6 12 7-5m-13-1 5-6',
  'M10 8h12v17H10ZM6 9h4v12H4ZM22 9h4l2 12h-6ZM12 26v4m8-4v4']
  const html=(tag,id,host,content='')=>{const el=document.createElement(tag);el.id=id;el.innerHTML=content;host.append(el);return el}
  const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',$('pilot')),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
- const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · 3 logs and full health</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="later">Close</button></div>')
+ const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · 3 logs and full health</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="tradeGoods">Trade</button><button id="later">Close</button></div>')
  const gearBox=html('div','outfit',$('trailBag'))
  $('trailBag').querySelector('h2').after(gearBox)
  const story=html('div','mission',gearBox),arm=html('div','armorSlots',gearBox)
- const icons=arts.map((path,i)=>'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('1234567890'[i])+'</small>')
- icons.push('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6M7 11l-2 2a4.25 4.25 0 0 0 6 6l2-2m-2-10 2-2a4.25 4.25 0 1 1 6 6l-2 2"/></svg><span>Bind</span>')
- icons.push('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-4 0-8 8-8 12a8 8 0 0 0 16 0c0-4-4-12-8-12Z"/><g fill="currentColor" stroke="none"><circle cx="11" cy="8" r="2"/><circle cx="15" cy="14" r="2.4"/><circle cx="9" cy="17" r="1.6"/></g></svg><span>Eggs</span>')
- const enabled=()=>s.walk&&!s.trip&&!s.body&&!s.riding
+ const icons=arts.map((path,i)=>path&&'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('1234567890'[i])+'</small>')
+ const enabled=()=>s.walk&&!s.skydive&&!s.trip&&!s.body&&!s.riding&&!s.rover
  let m,c,scene,wild,field,waterCache,watchTime=0,watchId=0,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
  const wounds=new Map(),guards=new Map(),down=new Map()
  // Independent observers use the same immutable stimulus. No polling the player's
@@ -78,7 +183,7 @@ const trail=(()=>{
    if(r.mode==='flee'||r.down){r.mode='rest';r.gx=r.x;r.gy=r.y;r.wait=s.time+.24;r.aim=r.a;r.pace=r.motion=0}
    delete r.fright;r.down=false
   }
-  for(let i=bodies.length-1;i>=0;i--)if(bodies[i].ref)bodies.splice(i,1)
+  for(let i=bodies.length-1;i>=0;i--)if(bodies[i].ref&&!bodies[i].patient)bodies.splice(i,1)
   party.length=0;scared.clear();labWounds.clear()
   pack.length=points=0;groupType=-1
  }
@@ -168,10 +273,12 @@ const trail=(()=>{
    const r=pack[i];if(r.down)continue
    follow(r,i,x,y,s,dt,false);push(r,-1)
   }
+  checkPatients()
   globalThis.fieldItems?.populate(m,bodies,x,y,push)
+  if(globalThis.fieldItems?.priority){stopBeam();holding=null;fieldcraft.releaseAxe?.()}
   const terrainRev=bodies.length?m.worldRevision():0
   for(const b of bodies){
-   if(b.ref&&online())continue
+   if(b.ref&&online()&&!b.patient)continue
    // Excavation can remove a support even after the body has gone to sleep.
    if(b.revision!==terrainRev){
     b.revision=terrainRev
@@ -223,7 +330,7 @@ const trail=(()=>{
     }
    }
    b.glance=b.side*b.roll;b.graze=Math.min(1,b.roll*.69);b.visualZ=b.z
-   b.motion=b.asleep?0:b.kick*Math.sin(b.age*19)
+   b.motion=b.patient?.critical?.14*Math.sin(s.time*26):b.asleep?0:b.kick*Math.sin(b.age*19)
    if(!b.kind&&distance(b,x,y)<154)push(b,-5)
   }
  }
@@ -233,10 +340,130 @@ const trail=(()=>{
   const v=Math.min(4.2,1.9/Math.max(.42,k))+(o.ref?.pace||0)*.33
   if(bodies.length>=128){
    const old=bodies.shift()
-   if(!old.ref){m.revive(old.id);down.delete(old.id)}
+   if(old.patient)wake(old.patient,old,old.ref)
+   else if(!old.ref){m.revive(old.id);down.delete(old.id)}
   }
   bodies.push({...o,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
    z:Math.max(base,o.z-.69*k),vx:v*Math.cos(dir),vy:v*Math.sin(dir),vz:.46,roll:0,spin:1.52,side:Math.sin(dir-a)>0?-1:1,a})
+  return bodies.at(-1)
+ }
+ // The roster, spawn system and natural wildlife all publish in the same
+ // coordinates. Only the driver emits an impact for a shared animal.
+ function vehicleStep(b,x,y,z,dx,dy,dt){
+  if(!m||dt<=0)return 1
+  const visit=(test,extent)=>{
+   for(const o of actors)if(!(down.get(o.id)>clock))test(o)
+   for(const o of party)if(!o.ref.down&&!o.ref.journey&&!o.ref.yard)test(o)
+   for(let i=0,n=m.trailCount();i<n;i++){
+    const j=i*20,u=wild.getFloat32(j+8,true)+wildOffset[2*i],v=wild.getFloat32(j+12,true)+wildOffset[2*i+1]
+    if(Math.abs(u-x)>extent||Math.abs(v-y)>extent)continue
+    const id=wild.getUint32(j,true)
+    if(!(down.get(id)>clock))test({id,index:i,type:wild.getInt32(j+4,true),x:u,y:v,z:wild.getFloat32(j+16,true),k:dims[2*i],a:dims[2*i+1]})
+   }
+  }
+  function dodge(o,nx,ny){
+   if(o.kind){
+    const r=guard(o)
+    if(!(r.avoidCar>clock)){
+     r.gx=o.x+nx*6;r.gy=o.y+ny*6;r.avoidCar=clock+1.75
+    }
+   }else if(o.ref){
+    const r=o.ref
+    if(r.fright?.end>s.time+1)return
+    r.fright={end:s.time+2.5,severity:2,x:r.x+nx*10,y:r.y+ny*10,dir:Math.atan2(ny,nx),kick:0}
+    r.bypass=r.route=null;r.planAt=s.time
+   }else{
+    const warned=b.warned??=new Map()
+    if(warned.get(o.id)>s.time)return
+    if(warned.size>=256)warned.clear()
+    m.startle(o.id,o.x-nx*4,o.y-ny*4,2,o.k);warned.set(o.id,s.time+1.5)
+   }
+  }
+  function bump(o,nx,ny,d,speed){
+   dodge(o,nx,ny)
+   if(o.kind){
+    const r=guard(o)
+    walkActor(r,r.x+nx,r.y+ny,speed,dt)
+   }else if(o.ref)companions.shove?.(o.ref,nx*d,ny*d)
+   else m.pushWild?.(o.index,o.id,nx,ny,d,speed)
+  }
+  function hit(o,vx,vy,vz,critical){
+   if(online()&&(!o.ref||o.ref.visitor)){
+    const id=o.ref?.id??o.id,lock=b.pendingHits??=new Map()
+    if(lock.get(id)>s.time)return false
+    if(lock.size>=128)lock.clear()
+    lock.set(id,s.time+2)
+    const site=o.kind&&sites.find(p=>p.id===id)
+    liveWorld.post([10,o.kind||0,o.kind?0:id,o.type||0,o.x,o.y,o.z,o.k||1,o.a??o.facing??0,vx,vy,vz,+critical,site?.x||0,site?.y||0])
+   }else crash(o,vx,vy,vz,critical)
+   return true
+  }
+  return trafficSweep(b,x,y,z,dx,dy,dt,visit,dodge,bump,hit)
+ }
+ function guard(o){
+  if(!guards.has(o.id))guards.set(o.id,{...o,facing:o.facing||0,resolve:.52})
+  return guards.get(o.id)
+ }
+ function crash(o,vx,vy,vz,critical,age=0){
+  if(o.ref?.down||down.get(o.id)>clock)return
+  const visitor=o.ref?.visitor,pet=o.ref&&!visitor
+  const id=visitor?o.ref.id:o.id
+  const life=online()?critical?35:6:critical?180:5
+  if(age>=life)return
+  const body=fall({...o,id}, {x:o.x-vx,y:o.y-vy})
+  Object.assign(body,{vx,vy,vz,spin:2+vz*.5,stamp:s.time-age})
+  if(!pet){
+   down.set(id,clock+life-age)
+   if(!o.kind)m.defeat(id,s.time+life-age)
+  }
+  if(o.ref)o.ref.down=true
+  body.patient={id:o.kind?id:pet?o.ref.id:id,kind:o.kind||0,pet:!!pet,critical}
+  body.recover=clock+life-age
+  if(!online()&&critical&&!o.kind&&globalThis.garden)body.patient.until=garden.days+(life-age)/86400
+  if(!online()&&critical)notify((o.kind?rangers[o.kind-4]||'Sentinel':species[o.type])+' injured · Bring to a table and apply a wrap')
+ }
+ function wake(patient,o,ref){
+  const {kind,id,pet}=patient
+  if(o.bandaged&&!kind)bandage(id,true)
+  if(!pet){down.delete(id);wounds.delete(id)}
+  const x=o.x,y=o.y,z=o.z,a=o.a??o.yaw
+  if(kind){
+   const site=sites.find(v=>v.id===id)
+   if(site)Object.assign(guard(site),{x,y,z,facing:a,mode:'',speed:0,avoidCar:0,until:0})
+   return
+  }
+  if(pet){
+   const r=ref||companions.patient?.(id)
+   if(r)Object.assign(r,{down:false,x,y,a,floor:z,visualZ:z,fright:null,mode:'rest',wait:s.time+1.2,gx:x,gy:y,pace:0,motion:0})
+   return
+  }
+  m.revive(id)
+  if(typeof spawnLife!=='undefined'&&!online())spawnLife.returnMount({id,x,y,z,a,type:o.type,scale:o.scale,visitor:true,color:0,name:species[o.type]})
+  if(ref)ref.down=false
+ }
+ function expire(b){
+  const patient=b.patient
+  if(!patient)return
+  if(patient.pet)companions.losePatient?.(patient.id)
+  else{
+   if(b.ref&&typeof spawnLife!=='undefined')spawnLife.adopt(patient.id)
+   down.set(patient.id,clock+1e9);m.revive(patient.id);m.defeat(patient.id,s.time+1e9)
+  }
+  b.ref=null;b.patient=null;b.kick=b.motion=0
+  globalThis.fieldItems?.save?.()
+ }
+ function calendar(day){
+  if(online())return
+  for(const b of [...bodies,...(globalThis.fieldItems?.patients?.()||[])])
+   if(b.patient?.critical&&b.patient.until<=day)expire(b)
+ }
+ function checkPatients(){
+  for(let i=bodies.length-1;i>=0;i--){
+   const b=bodies[i]
+   if(!b.patient||b.patient.until!=null||clock<b.recover)continue
+   if(!online()&&b.patient.critical&&!b.kind)expire(b)
+   else{wake(b.patient,b,b.ref);bodies.splice(i,1)}
+  }
  }
  // At distant longitudes a rounded chart sample can be a metre
  // from the ray. Use the same interpolated ground as walking wildlife.
@@ -260,7 +487,7 @@ const trail=(()=>{
     if(o.ref?.down||down.get(o.id)>clock)continue
     const direct=victim&&o.id===victim.id
     const p=victim||src,d=Math.hypot(p.x-o.x,p.y-o.y,p.z-o.z)
-    const group=victim&&victim.ref&&o.ref&&o.type===victim.type
+    const group=victim?.ref&&o.ref&&(o.type===victim.type||alarm&&!o.ref.visitor&&!victim.ref.visitor&&typeof companions!=='undefined'&&companions.patient?.(o.ref.id))
     if(sound?d>(src.ship?175:106):!direct&&!(group&&alarm)&&(!flags.fear||d>36||!sees(o,p,d)))continue
     const severity=direct?3:sound?1:2
     const origin=!direct&&victim&&!group?victim:src
@@ -269,11 +496,12 @@ const trail=(()=>{
      if(r.fright?.end>s.time&&r.fright.severity>severity)continue
      const dir=Math.atan2(o.y-origin.y,o.x-origin.x)+.97*((r.temper??.5)-.5)
      const rush=group&&alarm
-     const range=rush?34+9*(r.temper??.5):severity===1?16:27
-     if(rush)r.mode='flee'
+     const range=rush?44+12*(r.temper??.5):severity===1?16:27
+     if(rush){r.mode='flee';r.shakenUntil=s.time+14+(r.temper??.5)*9}
      r.fright={severity,rush,end:s.time+(rush?7.8:sound?2.75:4.8),x:o.x+range*Math.cos(dir),y:o.y+range*Math.sin(dir),dir,kick:direct?.21:0}
      r.bypass=r.route=null;r.planAt=s.time;scared.add(r)
-    }else m.startle(o.id,origin.x,origin.y,severity,o.k||1)
+    }else if(sound&&m.gunAlarm)m.gunAlarm(o.id,origin.x,origin.y,o.type,o.k||1)
+    else m.startle(o.id,origin.x,origin.y,severity,o.k||1)
    }
   }
   if(flags.people)for(const o of actors){
@@ -317,6 +545,7 @@ const trail=(()=>{
  // Integrate positions in world metres. A fast turn costs speed, and
  // stride phase follows actual displacement even on a blocked route.
  function walkActor(o,gx,gy,pace,dt,stop=0){
+  pace*=mobility(wounds.get(o.id)?.condition)
   let travel=0
   const gap=a=>Math.atan2(Math.sin(a),Math.cos(a))
   const clearStep=(a,b)=>{
@@ -403,7 +632,7 @@ const trail=(()=>{
   wildOffset=mesh.trailOffsets?new Float32Array(mesh.memory.buffer,mesh.trailOffsets(),4096):new Float32Array(4096)
   phases=mesh.trailPhases?new Float32Array(mesh.memory.buffer,mesh.trailPhases(),64):null
   gestures=new Float32Array(mesh.memory.buffer,mesh.trailGestures(),192)
-  m=mesh;c=config;scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
+  m=mesh;c=config;syncWraps();scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
@@ -413,12 +642,15 @@ const trail=(()=>{
  let ignite=false,sling=false,beamMode=0
  let spade=state.shovel===3&&state.inspect?3:[0,1,2].includes(state.shovel)?state.shovel:0,stroke=null,readAt=-1
  const aerial=()=>enabled()&&state.hand===6&&spade<3&&forge.aerial?.()
+ if(state.hand===6&&spade<2){state.hand=8;beamMode=spade+1}
+ const shaping=()=>state.hand===8&&beamMode!==0
  let holding=null,lastWide=false,lastPad=false,beam=null
  function stopBeam(source){
   if(!source||beam?.source===source)beam=null
  }
  function fireBeam(source){
   if(state.hand!==8||!enabled()||paused||panel)return false
+  if(globalThis.fieldItems?.primary?.())return true
   if(fieldcraft.seated)return fieldcraft.beamKey('Enter')
   beam={source,owner:s,at:s.time}
   if(fieldcraft.removeTarget(false,true)==='joint')stopBeam()
@@ -430,14 +662,20 @@ const trail=(()=>{
  }
  const sizing=$('shovelSize')
  function showSize(){
-  const radius=forge.shovelRadius
+  const laser=shaping(),radius=laser?forge.laserWidth:forge.shovelRadius
+  const ctl=typeof pad!=='undefined'&&pad.using
+  $('shovelDown').textContent=ctl?'↓':'['
+  $('shovelUp').textContent=ctl?'↑':']'
+  $('radiusKey').textContent=(ctl?'D-pad · ':'')+(laser?'Width ≈':'Radius')
   $('shovelRadius').textContent=radius+' m'
-  $('shovelLess').disabled=radius===3
+  $('shovelLess').disabled=radius===(laser?1:3)
   $('shovelMore').disabled=radius===10
  }
  function resizeShovel(dir){
-  if(!aerial()||paused||panel)return false
-  forge.sizeShovel(dir)
+  if(paused||panel||!enabled())return false
+  if(shaping())forge.laserSize(dir)
+  else if(aerial())forge.sizeShovel(dir)
+  else return false
   showSize()
   return true
  }
@@ -446,7 +684,7 @@ const trail=(()=>{
  function shovelHint(line=''){
   const wide=aerial(),controller=typeof pad!=='undefined'&&pad.using
   if(inspecting()){
-   const keys=controller?pad.legend('RT compare · LT mode'):'Click to compare · 7 mode'
+   const keys=controller?pad.legend('RT compare · LT mode'):'Click to compare · 9 mode'
    const hint=$('toolHint')
    const title='Dev · '+(compare?'Edits on':'Edits hidden')+' · '+keys
    hint.textContent=title
@@ -458,16 +696,11 @@ const trail=(()=>{
    }
    return
   }
-  const action=wide?(controller?pad.legend('Hold RT · LT mode'):'Hold click · 7 mode'):
-   controller?pad.legend('RT use · LT mode'):s.wings?'Click · 7 mode':'X use · 7 mode'
-  const hint=spadeModes[spade]+' · '+action
+  const action=wide?(controller?pad.legend('Hold RT · LT mode'):'Hold click · 9 mode'):
+   controller?pad.legend('RT use · LT mode'):s.wings?'Click · 9 mode':'X use · 9 mode'
+  const hint='Laser brush · '+spadeModes[spade]+' · '+action
   toolHint(line?line+'\n'+hint:hint)
-  if(wide){
-   showSize()
-   $('shovelDown').textContent=controller?'↓':'['
-   $('shovelUp').textContent=controller?'↑':']'
-   $('radiusKey').textContent=controller?'D-pad':'Radius'
-  }
+  if(wide)showSize()
  }
  function checkDam(x,y,wide){
   if(clock<readAt&&readAt-clock<.25)return
@@ -498,27 +731,47 @@ const trail=(()=>{
   shovelHint(label+'\nLake +'+rise.toFixed(2)+' m'+(front>2?'  ·  Downstream ↓ '+path:''))
  }
  function refresh(){
-  Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(state.hand===i)))
+  Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(slot(state.hand)===belt[i])))
   use.textContent=['Chop','Swing',state.full?'Pour':'Fill','Torch','Fire','Mine',spadeModes[spade],sling?'Launch':'Place','Fire','Wings','Select','Hatch'][state.hand]||'Equip'
   if(state.hand===6){readAt=-1;shovelHint()}
   else if(state.hand===3){
    const using=typeof pad!=='undefined'&&pad.using
    toolHint(ignite?'Ignite · '+(using?pad.legend('RT burn · LT switch'):'Click or X to burn · 4 switch'):
-    'Torch · '+(using?pad.legend('RT toggle · LT ignite mode'):'X toggle · 4 ignite mode'))
+    'Torch · '+(using?pad.legend('RT toggle · LT mode'):'X toggle · 4 mode'))
    if(ignite)use.textContent='Ignite'
   }
-  else if(state.hand===7)toolHint((sling?'Torch sling · Aim a little high':'Place torch')+(typeof pad!=='undefined'&&pad.using?' · RT use   LT switch':' · X use   8 switch'))
+  else if(state.hand===4)toolHint(typeof pad!=='undefined'&&pad.using?pad.legend('Hold LT to aim · RT fire'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'':'Hold right mouse or C to aim · Click to fire')
+  else if(state.hand===7)toolHint((sling?'Torch sling · Aim a little high':'Place torch')+(typeof pad!=='undefined'&&pad.using?' · RT use   LT switch':' · X use   4 switch'))
   else if(state.hand===11)toolHint(species[eggType]+' egg · '+(pad.using?pad.legend('RT hatch · LT eggs'):mobileDisplay?'Tap Hatch':'Click or X to hatch'))
   else if(state.hand===2)toolHint(state.full?'Water tin · 12 L · X or RT to pour':'Water tin · Empty · X or RT near water')
   else toolHint('')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
   story.textContent=(state.crowns?.length?'Giant crowns · '+state.crowns.length+' · '+state.crowns.at(-1).name+'\n':'')+'Health '+state.hp+' / 100   ·   Armor '+protection()+'%   ·   '+(state.full?'Full water tin':'Empty water tin')+'\n'+(q?goals[q.goal].title+' · '+rangers[q.job]+'\n'+(q.change?q.change+'\n':'')+directions(q):'Talk to Mira, Rowan or Ivo on Pinecrest Green.')+'\n'+state.done.reduce((a,b)=>a+b,0)+' quests completed'
-  hp.textContent=state.hp+' HP  ·  '+protection()+'% armor'
+  const injured=state.condition.map((v,i)=>v<1?regions[i]+' '+Math.round(v*100)+'%':'').filter(Boolean)
+  story.textContent+='\nDeaths '+state.deaths+(injured.length?' · '+injured.join(' · '):'')
+  hp.textContent=state.hp+' HP  ·  '+(injured.at(-1)||protection()+'% armor')
  }
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
- function cycle(dir){select(state.hand===11?(dir<0?10:0):(state.hand+dir+gear.length)%gear.length)}
+ // Keep old save slot numbers and shortcuts, with one visible slot per tool.
+ const belt=[0,1,2,3,4,5,8,9]
+ const slot=i=>i===6?8:i===7?3:i
+ function cycle(dir){
+  const i=belt.indexOf(slot(state.hand))
+  select(belt[(i<0?(dir<0?belt.length-1:0):(i+dir+belt.length)%belt.length)])
+ }
  function select(i,chosen){
+  globalThis.garden?.leave?.()
+  // Torch → Ignite → Place → Sling. The Earthworks modes use the
+  // same ray gun and keep the saved brush size and aerial controls.
+  if(i===3&&state.hand===3&&ignite)i=7
+  else if((i===3||i===7)&&state.hand===7)i=sling?3:7
+  // The old 7 shortcut and Earthworks buttons select the same laser.
+  if(i===6&&(!chosen||chosen==='Dig'||chosen==='Fill')){i=8;chosen=chosen||'Dig'}
+  if(i===8&&chosen==null){
+   if(state.hand===8&&beamMode===2){i=6;chosen='Level'}
+   else if(state.hand===6&&spade+1<(s.wings?4:spadeModes.length))i=6
+  }
   if(i===11){
    if(!Number.isInteger(chosen)||!species[chosen])return
    if(state.hand!==11)previousHand=state.hand
@@ -531,7 +784,7 @@ const trail=(()=>{
   stroke=holding=beam=null
   if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.()
   ignite=i===3&&state.hand===3&&!ignite
-  beamMode=i===8&&state.hand===8?(beamMode+1)%3:0
+  beamMode=i!==8?0:chosen==='Fill'?2:chosen==='Dig'?1:state.hand===8?(beamMode+1)%3:0
   sling=i===7&&state.hand===7&&!sling
   if(i===6){
    spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%(s.wings?4:spadeModes.length):0
@@ -542,19 +795,16 @@ const trail=(()=>{
   else if(!i)notify(typeof pad!=='undefined'&&pad.using?pad.legend('Axe · Hold RT to chop'):'Axe · Hold click or X to chop')
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i===7)notify(sling?'Torch sling · Aim at a wall or floor · 84 m range':'Place torch · Press again for sling')
-  else if(i===8)notify(['Clear · Sweep objects or tap a joint','Dig · Cut soil, cave rock or trees','Raise · Build up open ground'][beamMode]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('LT'):'9')+' to switch')
+  else if(i===8)notify(['Clear · Sweep objects or tap a joint','Dig · Cut soil, cave rock or trees','Fill · Build up open ground'][beamMode]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('LT'):'9')+' to switch')
   else if(i===11)notify(species[eggType]+' spawn egg · Aim at open space')
+  else if(i<0)notify('Hands free')
   else if(i!==4&&i!==10)notify(gear[i]+(i<=1?'  ·  Click or X to swing':i===2?'  ·  Use at a water source':' equipped'))
   save();refresh()
  }
- icons.forEach((icon,i)=>{
-  const b=html('button','tool'+i,tray,icon)
-  if(i===11){
-   b.title='Spawn eggs';b.setAttribute('aria-label',b.title)
-   b.onclick=()=>{menu(true);playMenu.eggs()}
-   return
-  }
-  b.title=gear[i]+' ('+(i===10?'Shift+B':'1234567890'[i])+')';b.setAttribute('aria-label',gear[i])
+ belt.forEach(i=>{
+  const b=html('button','tool'+i,tray,icons[i])
+  b.title=gear[i]+' ('+'1234567890'[i]+')'
+  b.setAttribute('aria-label',gear[i])
   b.onclick=()=>select(i)
  })
  parts.forEach((part,i)=>{
@@ -612,7 +862,11 @@ const trail=(()=>{
    const u=x+Math.sin(s.yaw)*k*.23,v=y+Math.cos(s.yaw)*k*.23
    const z=m.footing(u,v,floor+1.1)
    if(m.modified(Math.floor(u),Math.floor(v))||Math.abs(z-floor)>1.4||m.ceiling(u,v,z)<floor+.9)break
-   if(below?m.scoopTinBelow(Math.floor(u),Math.floor(v),z+.05):m.scoopTin(Math.round(u),Math.round(v)))return -1
+   const a=below?Math.floor(u):Math.round(u),b=below?Math.floor(v):Math.round(v)
+   if(below?m.scoopTinBelow(a,b,z+.05):m.scoopTin(a,b)){
+    if(typeof crewWater!=='undefined')crewWater.record(below?6:5,a,b,below?z+.05:0)
+    return -1
+   }
   }
   return 0
  }
@@ -709,7 +963,7 @@ const trail=(()=>{
     sheet.close();menu(false)
     if(ready){
      if(job===0){state.full=false;state.source=0}
-     state.hp=100;state.done[job]++;state.quest=null;fieldcraft.reward(3)
+     repair(100);state.done[job]++;state.quest=null;fieldcraft.reward(3)
      notify('Quest complete · +3 logs · Full health')
     }else if(!same){
      state.quest={job,goal,x:npc.x,y:npc.y,id:npc.id,ready:supplied}
@@ -721,6 +975,7 @@ const trail=(()=>{
   offer(same?q.goal:offered)
   sheet.showModal()
  }
+ $('tradeGoods').onclick=()=>{sheet.close();fieldcraft.market(true)}
  $('later').onclick=()=>{sheet.close();menu(false)}
  sheet.oncancel=e=>{e.preventDefault();$('later').click()}
  talk.onclick=()=>{if(!takeReading())converse()}
@@ -741,25 +996,38 @@ const trail=(()=>{
   if(!enabled()||!m)return false
   const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)
   const ray=[c[13],c[14],c[15]]
-  let best=181,victim
+  let best=181,victim,part
   for(const o of combatants()){
-   const v=[o.x-x,o.y-y,o.z+(o.kind?1.12:0)-z],d=dot(v,ray)
-   if(d<.6||d>best||length3(add(v,ray,-d))>(o.kind?.87:.79))continue
-   best=d;victim=o
+   const contact=regionHit(o,x,y,z,ray)
+   if(!contact||contact.d>=best)continue
+   best=contact.d;victim=o;part=contact.part
+  }
+  if(!online()&&!flags.tag)for(const b of bodies){
+   if(!b.patient?.critical||b.patient.kind)continue
+   // Prone torso, with the long axis along its original bearing.
+   const k=Math.max(.16,b.scale),u=Math.cos(b.a),v=Math.sin(b.a)
+   const T=(a,c,h)=>[(a*u+c*v)/(.86*k),(c*u-a*v)/(.38*k),h/(.34*k)]
+   const delta=T(x-b.x,y-b.y,z-b.z-.27*k),dir=T(...ray)
+   const dot=(a,c)=>a[0]*c[0]+a[1]*c[1]+a[2]*c[2]
+   const aa=dot(dir,dir),bb=dot(dir,delta),disc=bb*bb-aa*(dot(delta,delta)-1)
+   if(disc<0)continue
+   const t=(-bb-Math.sqrt(disc))/aa
+   if(t>0&&t<best){best=t;victim=b}
   }
   if(!victim)return false
   for(let t=.5;t<best-.55;t+=.44){
    const u=x+t*ray[0],v=y+t*ray[1],h=z+t*ray[2]
    if(h<sightGround(u,v)||m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h)))return false
   }
+  if(victim.patient){expire(victim);return true}
   if(!online()&&flags.tag&&!victim.kind){
    if(!victim.ref){marked=victim.id;notify('Tagged '+species[victim.type]+' · L + click within 6 m')}
    else notify('Capture mode · Aim at wild animals')
    return true
   }
-  if(victim.ref){hurt(victim,true,0,true);return true}
+  if(victim.ref){hurt(victim,true,0,true,part);return true}
   const site=sites.find(a=>a.id===victim.id)||victim
-  liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,site.x,site.y])
+  liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,site.x,site.y,part,1])
   hitUntil=clock+.18;return true
  }
  function strike(x,y){
@@ -789,17 +1057,29 @@ const trail=(()=>{
   hurt(victim,true,0)
  }
  let assisting=false
- function hurt(o,mine,age,rifle=false){
+ function hurt(o,mine,age,rifle=false,part=0){
   if(o.ref&&(!chase()||o.ref.down))return
   if((down.get(o.id)??-Infinity)>clock-age)return
   o=o.ref?o:o.kind?actors.find(v=>v.id===o.id)||o:readAnimals(o.id)[0]||o
   const [x,y]=alpine.local(s),src={x,y,z:c[21]+1.72}
   if(age<1.3)respond(src,o)
   const injuries=o.ref?labWounds:wounds
-  const health=rifle&&o.ref?0:(injuries.get(o.id)??(o.kind===3?90:o.kind?100:60))-(mine&&!online()&&state.hand===1&&fieldcraft.goods?.sword?48:32)
+  const max=maxHealth(o),record=injuries.get(o.id)||{hp:max,condition:whole()}
+  const strength=rifle?68:mine&&!online()&&state.hand===1&&fieldcraft.goods?.sword?48:32
+  record.hp-=wound(record.condition,part,strength,max)
+  const health=record.hp
+  if(!o.ref&&!o.kind){
+   if(mine&&traits[o.type]?.bold)record.angry=clock+Math.max(0,18-age)
+   m.injury?.(o.id,health>0?mobility(record.condition):1)
+  }
   if(mine)hitUntil=clock+.18
   if(mine&&audio)trailSound('stone',1.37)
-  if(health>0){injuries.set(o.id,health);if(mine)notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+health+' HP');return}
+  if(health>0){
+   injuries.set(o.id,record)
+   const area=o.kind?regions[part]:['Body','Head',traits[o.type]?.bird?'Left wing':'Left front',traits[o.type]?.bird?'Right wing':'Right front','Left hind','Right hind'][part]
+   if(mine)notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+area+' · '+health+' / '+max+' HP')
+   return
+  }
   injuries.delete(o.id)
   if(flags.falls&&age<2)fall(o,src)
   if(o.ref){
@@ -822,13 +1102,20 @@ const trail=(()=>{
   }
  }
  if(typeof liveWorld!=='undefined'){
+  liveWorld.on(10,(a,event)=>{
+   if(!a||!m||!online())return
+   const [,kind,key,type,x,y,z,k,heading,vx,vy,vz,critical,hx,hy]=a
+   const id=kind?[kind,hx,hy].join(':'):key
+   if(kind&&![...residents,...patrols].some(o=>o.id===id))return
+   crash({id,kind,type,x,y,z,k,a:heading},vx,vy,vz,!!critical,event.age)
+  })
   liveWorld.on(8,(a,event)=>{
    if(a&&!event.mine&&event.age<2)respond({x:a[1],y:a[2],z:a[3],ship:a[4]})
   })
   liveWorld.on(2,(a,event)=>{
-   if(!a){resetExperiments();wounds.clear();guards.clear();down.clear();clock=0;swing=-2;lastWound=-10;struck=true;lastSearch=-3;return}
+   if(!a){resetExperiments();wounds.clear();guards.clear();down.clear();clock=0;grace=scanAt=-1;spawn=null;swing=-2;lastWound=-10;struck=true;lastSearch=-3;return}
    const [,kind,id,type,x,y]=a
-   hurt({id:kind?[kind,x,y].join(':'):id,kind,type,x,y},event.mine&&event.age<4,event.age)
+   hurt({id:kind?[kind,x,y].join(':'):id,kind,type,x,y},event.mine&&event.age<4,event.age,a[7]===1,a[6]||0)
   })
   liveWorld.on(3,(a,event)=>{
    if(!a||event.mine||event.age>4||!enabled()||state.quest?.goal!==a[1])return
@@ -839,20 +1126,75 @@ const trail=(()=>{
   })
  }
  function blast(amount){
-  const dmg=Math.ceil(amount*(1-protection()/100))
-  state.hp-=dmg
-  if(state.hp<=0){state.hp=100;giants.stun();notify('Knocked down · Longshot disabled for 5 s')}
-  else notify('Boulder hit · −'+dmg+' HP')
-  save();refresh()
+  playerHit(amount,0,'Boulder')
  }
  function kit(){
-  return [state.hand>=10?0:state.hand+1,state.armor,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
+  return [state.hand>=10?0:slot(state.hand)+1,state.armor+8*(globalThis.pilotStyle||0),Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
+ }
+ // Explicit modes (shooting, pouring, building and terraforming) keep
+ // their trigger. A normal hand action equips and works in one press.
+ function harvest(commit){
+  if(state.hand!==-1&&state.hand!==0&&state.hand!==1&&state.hand!==5&&(state.hand!==3||ignite))return
+  if(typeof fieldcraft!=='undefined')return fieldcraft.harvestTarget?.(commit)
+ }
+ const wraps=new Set(Array.isArray(state.wraps)?state.wraps.filter(id=>Number.isInteger(id)&&id>0).slice(-4096):[])
+ function syncWraps(){
+  if(!m?.animalWraps)return
+  const a=new Uint32Array(m.memory.buffer,m.animalWraps(),4097)
+  a[0]=wraps.size;a.set(Array.from(wraps).sort((a,b)=>a-b),1)
+ }
+ function bandage(id,on){
+  if(!Number.isInteger(id)||!id)return
+  if(on)wraps.add(id);else wraps.delete(id)
+  if(wraps.size>4096)wraps.delete(wraps.values().next().value)
+  state.wraps=Array.from(wraps);syncWraps();save()
+ }
+ function assess(){
+  if(!enabled()||paused||panel||s.riding||fieldcraft.placing||!globalThis.fieldCheck)return false
+  const focus=typeof companions!=='undefined'&&companions.inspectAim?.(),p=focus?.animal
+  if(!p){
+   if(globalThis.garden?.track?.())return true
+   if(fieldCheck.active)return fieldCheck.close()
+   return fieldcraft.checkMaterial?.()||false
+  }
+  const id=focus.id
+  const locate=()=>{
+   if(p.down||down.get(id)>clock)return
+   if(!p.visitor||Number.isFinite(p.visualZ))return {x:p.x,y:p.y,z:p.visualZ+.69*p.scale}
+   return readAnimals(id)[0]
+  }
+  return fieldCheck.open('animal/'+(id||p.combatKey),locate,initial=>{
+   const ptr=p.visitor&&m.animalAssessment?.(id)
+   const f=ptr?new Float32Array(m.memory.buffer,ptr,10):null
+   let picture
+   if(initial){
+    picture=document.createElement('div');picture.className='portrait'
+    picture.style.backgroundPosition=(p.type%12)*100/11+'% '+Math.floor(p.type/12)*100/11+'%'
+   }
+   const record=labWounds.get(p.combatKey)||wounds.get(id),max=maxHealth(p),hp=record?.hp??max
+   const hunger=f?.[0]??p.hunger,thirst=f?.[1]??p.thirst
+   const ago=n=>!(n>=0)?'Unknown':n<3?'Just now':n<60?Math.floor(n)+'s ago':Math.floor(n/60)+' min ago'
+   const hurt=record?.condition?.map((x,i)=>x<.995?['Body','Head','Left front','Right front','Left rear','Right rear'][i]:'').filter(Boolean)
+   const status=hp<max*.25?'Critical':hp<max?'Injured':f?.[2]>.25?'Weak':thirst>.8?'Needs water':hunger>.8?'Needs food':f||!p.visitor?'Doing well':'Watching…'
+   const family=f?.[7]?'Parent nearby':f?.[8]?f[8]+' young nearby':f?.[9]?'With group':''
+   return {kind:p.visitor?'Wildlife':'Companion',title:focus.name,state:status,picture,meters:[
+    ['health','Health',hp/max,hurt?.length?hurt.join(', '):hp+' / '+max+' HP'],
+    ['food',hunger>.92?'Starving':hunger>.65?'Hungry':'Fullness',1-hunger,'Last meal · '+ago(f?.[3]??s.time-p.lastMeal)],
+    ['water',thirst>.75?'Thirsty':'Hydration',1-thirst,'Last drink · '+ago(f?.[4]??s.time-p.lastDrink)]],
+    details:[f?(f[5]?'Young':'Adult'):'',family,wraps.has(id)?'Bandaged':''],
+    remove:wraps.has(id)?()=>bandage(id,false):null}
+  })
  }
  function action(){
+  if(globalThis.garden?.walking){garden.work();return true}
   if(!enabled())return false
+  if(globalThis.fieldItems?.primary?.())return true
   if(typeof fieldcraft!=='undefined'&&fieldcraft.seated)return fieldcraft.beamKey('Enter')
   if(inspecting()){compare=!compare;shovelHint();return true}
+  if(state.hand<0&&assess())return true
   if(punchFox())return true
+  const target=harvest(true)
+  if(target&&target.hand!==state.hand)select(target.hand)
   if(state.hand<0){select(0);return true}
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(state.hand===11){spawnLife.hatch(eggType);return true}
@@ -880,7 +1222,7 @@ const trail=(()=>{
   if(state.hand===0)return false
   if(state.hand===4){giants.fire();return true}
   if(state.hand===1){
-   if(clock-swing>.49){swing=clock;struck=false;fieldcraft.swish()}
+   if(clock-swing>.49+.32*dexterity()){swing=clock;struck=false;fieldcraft.swish()}
   }else if(state.hand===2){
    swing=clock;struck=true
    if(state.full){
@@ -903,6 +1245,8 @@ const trail=(()=>{
   return true
  }
  function press(){
+  if(globalThis.garden?.walking)return action()
+  if(globalThis.fieldItems?.primary?.())return true
   if(state.hand===8)return fireBeam('pointer')
   if(aerial())holding=s
   return action()
@@ -911,6 +1255,7 @@ const trail=(()=>{
  globalThis.addEventListener?.('keyup',e=>{if(e.code==='KeyX')stopBeam('key')})
  function keyDown(k){
   if(!enabled())return false
+  if((k==='Enter'||k==='KeyX')&&globalThis.fieldItems?.primary?.())return true
   if((k==='BracketLeft'||k==='BracketRight')&&resizeShovel(k==='BracketLeft'?-1:1))return true
   if(k==='Enter'&&typeof fieldcraft!=='undefined'&&fieldcraft.seated)return fieldcraft.beamKey(k)
   if(state.hand===8&&k==='KeyX')return beam?.source==='key'||fireBeam('key')
@@ -925,7 +1270,12 @@ const trail=(()=>{
   }
   if(k==='KeyX'&&state.hand===0&&punchFox())return true
   if(state.hand===0&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k,k==='KeyF'&&fieldcraft.target?.wood?.placed))return true
-  if(/^Digit[1-9]$/.test(k)){select(+k[5]-1);return true}
+  if(/^Digit[1-9]$/.test(k)){
+   // Keep the old 7/8 shortcuts as aliases for laser brushes and torch placement.
+   const key=+k[5]-1
+   select(key===6&&state.hand===6?8:key)
+   return true
+  }
   if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true
   if(k==='KeyF'&&takeReading())return true
   if(k==='KeyF'&&nearest){converse();return true}
@@ -1008,7 +1358,8 @@ const trail=(()=>{
    if(!on||paused||s!==beam.owner||state.hand!==8||document.hidden)stopBeam()
   }
   const controller=typeof pad!=='undefined'&&pad.using
-  if(sizing.hidden===wide)sizing.hidden=!wide
+  const sized=wide||on&&shaping()
+  if(sizing.hidden===sized||lastPad!==controller){sizing.hidden=!sized;if(sized)showSize()}
   if(lastWide!==wide||lastPad!==controller){
    lastWide=wide;lastPad=controller
    if(on&&state.hand===6){readAt=-1;shovelHint()}
@@ -1026,11 +1377,15 @@ const trail=(()=>{
    clock=instant
   }else clock+=dt
   lastTime=s.time
+  if(on&&!paused&&s.walk&&!s.trip&&!s.exitHop){
+   if(!spawn&&Number.isFinite(s.lat+s.lon+s.yaw)&&!s.wings&&!s.swim)spawn={lat:s.lat,lon:s.lon,yaw:s.yaw}
+   if(dt>0)danger(x,y)
+  }
   locate(x,y)
   if(on){
    if(holding)action()
    if(state.hand===6&&spade===1)checkDam(x,y,wide)
-   c[248]=sling?12:state.hand===10?0:state.hand<5?state.hand+1:state.hand+2
+   c[248]=state.hand===6?10:sling?12:state.hand===10?0:state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
    c[250]=state.hand===11?eggType:+state.full
    if(state.hand===5)toolHint(fieldcraft.rockHint)
@@ -1040,9 +1395,15 @@ const trail=(()=>{
   let count=0,rangerSlot=-1;actors=[]
   for(const item of sites){
    const d=distance(item,x,y)
-   if(d>310||down.get(item.id)>clock||count>=64)continue
+   if(d>310||down.get(item.id)>clock||globalThis.fieldItems?.treating?.(item.id)||count>=64)continue
    let o=item,motion=0
-   if(flags.people){
+   const driver=guards.get(item.id)
+   if(driver?.avoidCar>clock){
+    o=driver;o.mode='Dodging';motion=walkActor(o,o.gx,o.gy,4.5,dt)
+   }else if(driver&&!flags.people&&driver.avoidCar!=null){
+    o=driver;o.mode='';motion=walkActor(o,item.x,item.y,1.55,dt)
+    if(distance(o,item.x,item.y)<.05)delete o.avoidCar
+   }else if(flags.people){
     if(!guards.has(item.id))guards.set(item.id,{...item,facing:Math.atan2(y-item.y,x-item.x),resolve:item.kind===3?.86:Math.abs(Math.sin(item.x*1.27+item.y*.66))})
     o=guards.get(item.id);motion=think(o,item,x,y,dt,count)
    }
@@ -1060,10 +1421,9 @@ const trail=(()=>{
     if(dist>(chase?1.65:.3)){
      motion=walkActor(o,goalX,goalY,chase?2.23:1.6,dt,chase?1.64:.28)
     }else if(chase&&self&&clock-lastWound>1.55&&clear(o,x,y)){
-     lastWound=clock;state.hp-=Math.round(18*(1-protection()/100))
-     if(state.hp<=0){state.hp=100;down.set(o.id,clock+35);notify('Knocked down · Recovered at the trail')}
-     else notify('Sentinel attack · '+state.hp+' HP')
-     save();refresh()
+     const v=wounds.get(o.id)?.condition
+     const power=v ? .55+.225*(v[2]+v[3]):1
+     if(playerHit(18*power,Math.floor(clock*3)%6,'Sentinel'))down.set(o.id,clock+35)
     }
    }
    if(item.kind>=3){
@@ -1078,6 +1438,7 @@ const trail=(()=>{
     if(o.kind>=4&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y))){nearest=o;rangerSlot=count}
    }
    const yaw=flags.people||motion?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
+   o.renderYaw=yaw
    // Ease only the rendered stride. Contacts and steering still stop
    // immediately, including when a ranger yields or a patrol turns.
    o.gait=(o.gait||0)+(motion-(o.gait||0))*(1-Math.exp(-dt*16))
@@ -1090,6 +1451,9 @@ const trail=(()=>{
    if(!(down.get(b.id)>clock)){bodies.splice(i,1);continue}
    if(count<64&&distance(b,x,y)<154)
     scene.set([b.kind,b.x,b.y,b.z,b.a,-Math.max(.001,b.roll),b.x-Math.fround(b.x),b.y-Math.fround(b.y)],count++*8)
+  }
+  for(const o of globalThis.fieldItems?.people||[]){
+   if(count<64)scene.set([o.kind,o.x,o.y,o.z,o.a,-1.54,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   m.targetRanger?.(on&&nearest&&(typeof earthBoot==='undefined'||earthBoot.state.highlight!==false)?rangerSlot:-1)
   c[247]=count
@@ -1136,17 +1500,21 @@ const trail=(()=>{
   if(enabled()&&!hidden&&!panel&&!paused&&!s.riding&&talk.hidden&&
      typeof fieldcraft!=='undefined'&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
      typeof companions!=='undefined'&&companions.inspectAim){
-   const focus=companions.inspectAim(),site=fieldcraft.siteHint
+   const focus=companions.inspectAim(),resource=harvest(false),site=fieldcraft.siteHint
    if(focus&&!fieldcraft.canMove){
     animal=focus.id
     if(!animal&&focus.slot!=null)slot=focus.slot+1
     name=focus.name
+    if(focus.animal)actions.push([gamepad?pad.legend('R3'):'Shift + I','Check'])
     if(focus.ride)actions.push([gamepad?pad.legend('Y'):'E','Ride'])
     if(focus.select&&(!gamepad||!fieldcraft.joining&&!aerial()&&!fieldcraft.removing))
      actions.push([gamepad?'↑':mobileDisplay?'Tap':'L + click',focus.select])
+   }else if(resource){
+    name=resource.name
+    actions.push([gamepad?pad.legend('RT'):mobileDisplay?'Tap':'Click or X',resource.verb])
    }else if(site&&!ignite&&!fieldcraft.removing&&!fieldcraft.canMove){
     name=site.rock?'Rock':'Bush'
-    const equipped=site.rock?fieldcraft.pickaxe:fieldcraft.axe
+    const equipped=site.rock?state.hand===5:state.hand===0
     actions.push([equipped?(gamepad?pad.legend('RT'):'Click'):gamepad?pad.legend('LB / RB'):site.rock?'6':'1',
      equipped?(site.rock?'Mine':'Clear'):site.rock?'Pickaxe':'Axe'])
    }
@@ -1157,6 +1525,11 @@ const trail=(()=>{
    name=loose.title;animal=slot=0
    actions=[[gamepad?pad.legend('A'):mobileDisplay?'Tap':'Enter',loose.label]]
   }
+  const rideable=enabled()&&!hidden&&!paused&&!panel&&typeof buggy!=='undefined'&&buggy.nearby?.()
+  if(rideable){
+   name=buggy.label(rideable)
+   actions=[[gamepad?pad.legend('Y'):'E','Get in']]
+  }
   const tint=typeof earthBoot==='undefined'||earthBoot.state?.highlight!==false
   m?.targetAnimal?.(tint?animal:0,tint?slot:0)
   const signature=name+'|'+actions.join('|')
@@ -1166,11 +1539,13 @@ const trail=(()=>{
    if(name){const title=document.createElement('strong');title.textContent=name;prompt.append(title)}
    for(const [key,label] of actions){
     const ride=label==='Ride',select=label==='Adopt'||label==='Collect'
-    const row=document.createElement(ride||select||label===loose?.label?'button':'span'),cap=document.createElement('kbd')
+    const row=document.createElement(ride||select||label==='Get in'||label==='Check'||label===loose?.label?'button':'span'),cap=document.createElement('kbd')
     cap.textContent=key
     row.append(cap,' '+label)
     if(label===loose?.label)row.onclick=()=>loose.use()
-    if(ride)row.onclick=()=>companions.quickRide()
+    if(label==='Get in')row.onclick=()=>buggy.board()
+    if(label==='Check')row.onclick=assess
+    if(ride){row.className='rideAction';row.onclick=()=>companions.quickRide()}
     if(select)row.onclick=()=>{
      companions.arm(true)
      companions.pointer({button:0,clientX:innerWidth/2,clientY:innerHeight/2,preventDefault(){}})
@@ -1198,7 +1573,7 @@ const trail=(()=>{
    if(!pt||pt[1]<86*dpr)continue
    let label=o.kind===3?'Sentinel':rangers[o.kind-4]+'  ·  '+['Water','Wildlife','Survey'][o.kind-4]
    if(o.mode)label=(o.kind===3?"Sentinel":rangers[o.kind-4])+" · "+o.mode
-   if(wounds.has(o.id))label+='  '+wounds.get(o.id)+' HP'
+   if(wounds.has(o.id))label+='  '+wounds.get(o.id).hp+' HP'
    tag(pt[0],pt[1],label,o.kind===3?'#ffac92':'#ffde8f')
   }
   if(clock<hitUntil){
@@ -1207,5 +1582,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {flush:save,attach,frame,draw,key:keyDown,eat(){state.hp=Math.min(100,state.hp+25);save();refresh()},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Raise'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return enabled()&&state.hand===5},get removing(){return enabled()&&state.hand===8},get binding(){return enabled()&&state.hand===10},get axe(){return enabled()&&state.hand===0},get tin(){return enabled()&&state.hand===2},get handTorch(){return enabled()&&state.hand===3},get igniting(){return enabled()&&state.hand===3&&ignite},get torchTool(){return enabled()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return enabled()&&state.hand===11},get rifle(){return state.hand===4&&enabled()},hide(){$('contextAction').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {flush:save,attach,frame,draw,key:keyDown,assess,calendar,nearby:()=>m?readAnimals().concat(party):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return enabled()&&state.hand===5},get removing(){return enabled()&&state.hand===8},get binding(){return enabled()&&state.hand===10},get axe(){return enabled()&&state.hand===0},get tin(){return enabled()&&state.hand===2},get handTorch(){return enabled()&&state.hand===3},get igniting(){return enabled()&&state.hand===3&&ignite},get torchTool(){return enabled()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return enabled()&&state.hand===11},get rifle(){return state.hand===4&&enabled()},hide(){$('contextAction').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 96" width="384" height="96" stroke="#0d2839" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.6">
+ <!-- Rider, snack, friends, truck, Earth, sandbox, home, done -->
+ <g>
+  <path fill="#85442b" d="M15 24Q5 19 2 34l6-2 4-6 2 13h4l3-9 8 2 8 10 4-2-8-15z"/>
+  <path fill="#ec994c" d="M8 29q-1-8 9-8h10l5-9 3 2 4-3v6l7 6-2 5-8-1-3 6-6 1-1 10h-5l1-11h-7l-7 9-4-2z"/>
+  <path fill="#fff2c1" d="m40 21 6 2-2 5-6-1z"/>
+  <circle cx="37" cy="20" r="1.5" fill="#10293d" stroke="none"/>
+  <path fill="#36c6b6" d="m17 12 7 1 1 5 6-1 1 3-9 3-7-1z"/>
+  <path fill="#3f5a86" d="m16 21 10 1-4 10h-5l3-7-5-1z"/>
+  <circle cx="21" cy="9" r="7.2" fill="#e6f4ff"/>
+  <path fill="#2586ad" d="M19 7h9v5h-8z"/>
+ </g>
+ <g transform="translate(48)">
+  <path fill="#81d969" d="M24 16Q4 20 8 5Q22 4 24 16Q28 1 41 5Q40 18 24 16Z"/>
+  <path fill="#ff7652" d="M24 15C4 4 1 29 13 40q5 5 11 1 8 4 13-2c11-12 6-35-13-24Z"/>
+  <path fill="none" stroke="#ffdfac" stroke-width="4" d="M12 25q0-5 4-6"/>
+ </g>
+ <g transform="translate(96)" fill="#ffc570">
+  <ellipse cx="8" cy="21" rx="5" ry="7" transform="rotate(-22 8 21)"/>
+  <ellipse cx="18" cy="12" rx="5" ry="7"/><ellipse cx="31" cy="12" rx="5" ry="7"/>
+  <ellipse cx="40" cy="21" rx="5" ry="7" transform="rotate(22 40 21)"/>
+  <path d="M10 37C10 31 20 20 24 20S39 31 39 37Q38 45 24 41 9 45 10 37Z"/>
+  <path fill="#e56956" stroke="none" d="M24 31q-6-6-6 0 0 3 6 7 6-4 6-7 0-6-6 0"/>
+ </g>
+ <g transform="translate(144)">
+  <path fill="#c8d6df" d="M2 19 26 10 46 22v11H3z"/>
+  <path fill="#233e55" d="m11 18 15-6 11 7zM2 29h44v5H2z"/>
+  <path stroke="#efffff" stroke-width="2.5" d="M40 22h5"/>
+  <circle fill="#293945" cx="11" cy="33" r="7"/><circle fill="#293945" cx="36" cy="33" r="7"/>
+  <circle fill="#a6c4ce" cx="11" cy="33" r="3"/><circle fill="#a6c4ce" cx="36" cy="33" r="3"/>
+ </g>
+ <g transform="translate(192)">
+  <circle fill="#3baedd" cx="22" cy="26" r="19"/>
+  <path fill="#91db77" d="m5 18 8-7 9-4 2 6-6 6-5 1 2 6-8-2zM16 27l6-4 11 6-5 4-5 9-4-4 1-6zM36 20l4 3 1 5-7-4z"/>
+  <path fill="#ffdb6f" d="m36 1 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
+ </g>
+ <g transform="translate(240)">
+  <path fill="#ffab72" d="M20 27V4l17 5-17 6"/>
+  <path fill="#ffdf94" d="m3 26 12-7 7 3 9-5 14 9-20 10z"/>
+  <path fill="#e5925a" d="m3 26 21 7 21-7-2 11-19 7-19-7z"/>
+  <path fill="#a3e7f3" d="m29 20 5-10 6 2-5 11z"/>
+ </g>
+ <g transform="translate(288)">
+  <path fill="#ffe0a0" d="M8 21h32v21H8Z"/><path fill="#f67554" d="M2 21 24 4l22 17-4 5-18-14L6 26z"/>
+  <path fill="#955f39" d="M18 42V26h12v16Z"/><circle fill="#ffd470" cx="27" cy="34" r="1"/>
+ </g>
+ <g transform="translate(336)">
+  <circle fill="#81edc6" cx="24" cy="24" r="20"/><path stroke="#104448" stroke-width="5" fill="none" d="m13 24 8 8 14-16"/>
+ </g>
+ <!-- Pack, water, sun, compass, craft, fire, camera, egg -->
+ <g transform="translate(0 48)">
+  <rect fill="#a27041" x="17" y="3" width="14" height="11" rx="4"/><rect fill="#eb9255" x="7" y="9" width="34" height="35" rx="8"/>
+  <rect fill="#ffc47b" x="12" y="25" width="24" height="14" rx="4"/><path fill="#67cfcb" d="M8 17h32v4H8zM20 28h8v6h-8z"/>
+ </g>
+ <g transform="translate(48 48)">
+  <path fill="#47b6f3" d="M24 2Q41 18 41 29a17 16 0 1 1-34 0Q7 18 24 2Z"/>
+  <path stroke="#c0faff" fill="none" stroke-width="4" d="M14 28q0 6 6 8"/>
+ </g>
+ <g transform="translate(96 48)" stroke="#ffd979" stroke-width="4">
+  <circle cx="24" cy="24" r="11" fill="#ffb530"/>
+  <path d="M24 2v5m0 34v5M2 24h5m34 0h5M8 8l4 4m24 24 4 4M8 40l4-4m24-24 4-4"/>
+ </g>
+ <g transform="translate(144 48)">
+  <circle fill="#ffbe69" cx="24" cy="24" r="21"/><circle fill="#123952" cx="24" cy="24" r="16"/>
+  <path fill="#f97057" d="M35 11 30 29 18 19z"/><path fill="#e3ffff" d="M13 37 30 29 18 19z"/>
+ </g>
+ <g transform="translate(192 48)">
+  <path fill="#f19547" d="m27 11 7 6-24 27-7-5z"/>
+  <path fill="#b8d8e4" d="M15 12 25 3l9 4 10 11-9 9-9-9-4-7z"/><path fill="#5b91a8" d="m31 24 10-10 5 5-10 10z"/>
+ </g>
+ <g transform="translate(240 48)">
+  <path fill="#f77443" d="M20 2q14 7 13 19l5-7C62 55-11 54 12 13l4 9q8-9 4-20Z"/>
+  <path fill="#ffe77b" d="M24 20q19 21 0 24-16-3 0-24Z"/>
+ </g>
+ <g transform="translate(288 48)">
+  <path fill="#7bd6d8" d="M3 13h10l4-6h14l4 6h10v27H3z"/><circle fill="#2c4a65" cx="24" cy="26" r="11"/><circle fill="#6bacdc" cx="24" cy="26" r="6"/><circle stroke="none" fill="white" cx="21" cy="23" r="3"/>
+ </g>
+ <g transform="translate(336 48)">
+  <path fill="#fff2c6" d="M24 3C9 3-5 44 24 44S39 3 24 3Z"/><path fill="#ffbd7f" d="M8 28l9-3 6 7 8-8 9 4q-2 16-16 16T8 28Z"/>
+ </g>
+</svg>

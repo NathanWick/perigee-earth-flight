@@ -1,0 +1,216 @@
+// Large brush strokes are analytic height fields, in chart metres. They
+// overlay the immutable survey before the metre grid and excavation spans.
+// No allocation proportional to the area of a continent.
+float terrainZ(float,float);
+// Player and large-scale fill use the same normalized radial brush.
+float soilWeight(float ratio){return 1-sm(.03f,1,ratio);}
+namespace regions {
+constexpr int side=33,half=16,limit=4096;
+struct Stroke {
+ int x,y,r,kind;bool playerFill;
+ float target;
+ B ocean[side*side];
+ // Surveyed time of first contact in regional seconds. Zero is dry.
+ float route[side*side];
+ float head,front,fill,end,legacySpeed,stage,rate;
+ int component;
+ U wetStamp;
+ float distance2(float u,float v)const{return sq(u-x)+sq(v-y);}
+ int cell(float u,float v)const{
+  int a=fl((u-x)*half/r+.5f),b=fl((v-y)*half/r+.5f);
+  return (a+half)+(b+half)*side;
+ }
+ // A survey node certifies connectivity, not the outline of a bank.
+ // Reconstruct the fringe from the enclosing stencil. The exact bed
+ // clips the surface in baseline(). Never use this to grow the graph.
+ int connected(float u,float v,bool sea=false)const{
+  auto wet=[&](int k){return sea?ocean[k]==1:route[k]>0;};
+  int k=cell(u,v);
+  if(wet(k))return k;
+  if(sea&&ocean[k]==2)return -1;
+  float a=(u-x)*half/r+half,b=(v-y)*half/r+half;
+  int i=mn(side-2,mx(0,fl(a))),j=mn(side-2,mx(0,fl(b)));
+  float best=2;int hit=-1;
+  for(int t=j;t<=j+1;t++)for(int l=i;l<=i+1;l++){
+   int p=l+t*side;
+   if(!wet(p))continue;
+   float d=sq(l-a)+sq(t-b);
+   if(d<best){best=d;hit=p;}
+  }
+  if(hit>=0)return hit;
+  // A shoreline can cross just outside the stencil at a grid line.
+  // Accept the next wet neighbour only along a submerged connection.
+  float level=sea?0:head;
+  int ox=k%side,oy=k/side;
+  for(int t=oy-1;t<=oy+1;t++)for(int l=ox-1;l<=ox+1;l++){
+   if(U(l)>=side||U(t)>=side||!wet(l+t*side))continue;
+   float d=sq(l-a)+sq(t-b);
+   if(d>=best)continue;
+   if(terrainZ(u,v)>=level)return -1;
+   float px=x+(l-half)*(r/float(half)),py=y+(t-half)*(r/float(half));
+   if(terrainZ(.5f*(u+px),.5f*(v+py))>=level)continue;
+   hit=l+t*side;best=d;
+  }
+  return hit;
+ }
+};
+Stroke list[limit];
+int size;
+bool hasRaised;
+int moving[limit],active;
+U waterVersion;
+API(regionWaterVersion) U waterRevision(){return waterVersion;}
+float west,east,south,north;
+// Reject untouched districts before testing individual stamps. The range
+// preserves journal order, even when two edits overlap across a boundary.
+struct Range {unsigned short start,end;};
+Range ranges[128][256];
+Range &districtAt(int i,int j){return ranges[j&127][i&255];}
+Range bounds(float x,float y){return districtAt(int(fl(x))>>18,int(fl(y))>>18);}
+bool near(float x,float y){return size&&x>=west&&x<=east&&y>=south&&y<=north&&bounds(x,y).end;}
+void clear(){if(size)memset(ranges,0,sizeof ranges);size=active=0;hasRaised=false;++waterVersion;}
+float offset(float x,float y,bool cutsOnly=false){
+ if(!near(x,y))return 0;
+ float dz=0;
+ auto b=bounds(x,y);
+ for(int i=b.start;i<b.end;i++){
+  auto &s=list[i];
+  if(s.kind>=47||(cutsOnly&&s.kind==45))continue;
+  float d=s.distance2(x,y)/sq(s.r);
+  if(d>=1)continue;
+  float k=s.playerFill?soilWeight(root(d)):1-sm(.24f,1,d);
+  if(s.kind==46){
+   float target=s.target-baseTerrain(x,y);
+   if(!cutsOnly||target<dz)dz=mix(dz,target,k);
+  }
+  else dz+=s.target*k;
+ }
+ return dz;
+}
+// Separate excavated channel relief from obstructions. A positive
+// stamp in an older cut can still have a *negative* net offset.
+float cutDatum(float x,float y,float net){
+ return hasRaised?offset(x,y,true):net;
+}
+API(regionCover) int cover(float x,float y){
+ if(drawn::count&&drawn::sample(x,y).edge<=0)return 1;
+ if(!near(x,y))return 0;
+ auto b=bounds(x,y);
+ for(int i=b.end-1;i>=b.start;i--){
+  auto &s=list[i];
+  if(s.distance2(x,y)<sq(s.r)*(s.kind==44||s.kind>=47?1:.91f))return s.kind==48?2:1;
+ }
+ return 0;
+}
+// Conservative exclusion for procedural vegetation only. If a later
+// stroke clips the query, fall back to the ordinary per-site tests.
+bool cleared(float x,float y,float radius){
+ if(!near(x,y))return false;
+ auto b=bounds(x,y);
+ for(int i=b.end-1;i>=b.start;i--){
+  auto &s=list[i];
+  if(s.distance2(x,y)>=sq(s.r+radius))continue;
+  if(s.kind==48)return false;
+  float inset=.95f*s.r-radius;
+  if(inset>0&&s.distance2(x,y)<sq(inset))return true;
+ }
+ return false;
+}
+// Keep the finer rings and the local-to-atlas blend longer over
+// large water basins. The solver never consults this visual scale.
+API(regionDetail) float lens(float x,float y){
+ if(!size||x<west-4000||x>east+4000||y<south-4000||y>north+4000)return 1;
+ float w=0;
+ for(int i=0;i<size;i++){
+  auto &s=list[i];
+  if(s.kind!=44||s.r<1000)continue;
+  float d=s.distance2(x,y);
+  if(d<=sq(s.r))return 1.38f;
+  w=mx(w,sm(sq(s.r+4000),sq(s.r),d));
+ }
+ return 1+.38f*w;
+}
+bool tide(float x,float y,bool refine=true){
+ if(!near(x,y))return false;
+ auto b=bounds(x,y);
+ for(int i=b.end-1;i>=b.start;i--){
+  auto &s=list[i];
+  if(s.kind==44&&s.distance2(x,y)<=sq(s.r)&&(refine?s.connected(x,y,true)>=0:s.ocean[s.cell(x,y)]==1))return true;
+ }
+ return false;
+}
+API(tidalWater) int tidalWater(float x,float y){return tide(x,y);}
+// Resolve the sea boundary once per terrain change. Below-datum inland
+// bowls remain dry unless connected to an actual ocean sample. Existing
+// fine cells still exchange water with their neighbours in drainage.h.
+bool coast(Stroke &s,bool survey){
+ watershed::Regional scope(s.r/half>=128);
+ int queue[side*side],n=0;
+ for(int j=0;j<side*side;j++){
+  if(!survey&&s.ocean[j]!=2)continue;
+  int u=j%side-half,v=j/side-half;
+  float x=s.x+u*(s.r/float(half)),y=s.y+v*(s.r/float(half));
+  if(survey){
+   s.ocean[j]=0;
+   if(sq(u)+sq(v)>sq(half)||baseTerrain(x,y)+offset(x,y)>0)continue;
+   s.ocean[j]=2;
+  }
+  if(survey?land(x,y)<.12f:tide(x,y,false)){s.ocean[j]=1;queue[n++]=j;}
+ }
+ for(int i=0;i<n;i++){
+  int a=queue[i];
+  auto visit=[&](int j){if(s.ocean[j]==2){s.ocean[j]=1;queue[n++]=j;}};
+  if(a%side)visit(a-1);
+  if(a%side<side-1)visit(a+1);
+  if(a>=side)visit(a-side);
+  if(a<side*(side-1))visit(a+side);
+ }
+ return n!=0;
+}
+// A chain of overlapping cuts can connect an older inland pit to the sea.
+// Survey just the connected component. Flood each previously dry sample
+// once, following newly reached neighbours until the queue is empty.
+// Both the sea and inland supply passes need this same set, including
+// older cuts reached through intermediate strokes.
+int affected[limit],affectedCount;
+void resolve(Stroke &edit){
+ int *ids=affected,n=0;
+ B seen[limit]={};
+ auto include=[&](Stroke &s){
+  for(int i=0;i<size;i++){
+   auto &a=list[i];
+   if(!seen[i]&&a.kind==44&&a.distance2(s.x,s.y)<=sq(s.r+a.r)){
+    seen[i]=1;ids[n++]=i;
+   }
+  }
+ };
+ include(edit);
+ for(int j=0;j<n;j++)include(list[ids[j]]);
+ affectedCount=n;
+ // A coarse cell uses the regional survey just like the corresponding
+ // clipmap level. Avoid constructing a continent of subpixel streams.
+ bool changed=false;
+ for(int j=0;j<n;j++)changed|=coast(list[ids[j]],true);
+ while(changed&&n>1){
+  changed=false;
+  for(int j=0;j<n;j++)changed|=coast(list[ids[j]],false);
+ }
+}
+int add(int x,int y,int r,int kind,float z,bool playerFill){
+ if(r<3||r>1500000||size>=limit||ab(float(x))>30000000||ab(float(y))>16000000)return 0;
+ auto &s=list[size];
+ s.x=x;s.y=y;s.r=r;s.kind=kind;s.playerFill=playerFill;s.end=s.front=0;s.wetStamp=0;s.rate=1;
+ s.target=kind==46?z:(kind==44?-1:1)*mn(3500,mx(1.2f,r*(playerFill?.12f:.14f)));
+ if(!size){west=east=x;south=north=y;}
+ west=mn(west,x-r);east=mx(east,x+r);south=mn(south,y-r);north=mx(north,y+r);
+ for(int j=(y-r)>>18;j<=(y+r)>>18;j++)for(int i=(x-r)>>18;i<=(x+r)>>18;i++){
+  auto &b=districtAt(i,j);
+  if(!b.end)b.start=size;
+  b.end=size+1;
+ }
+ size++;
+ hasRaised|=kind==45||kind==46;
+ if(kind<47)resolve(s);
+ return 1;
+}
+}

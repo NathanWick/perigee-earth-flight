@@ -47,7 +47,7 @@ function describeEdit({op,at,mine},i){
   if(z[0]===7)pos=pos.map(u=>u*(z[1]?9:3))
  }else if(k===234){
   pos=at
-  label=['Bind','Separate','Crosscut','Move','Place','Hinge','Rotate','Copy','Harvest','Wall set','Doorway','Roof','Point join','Detach','Anchor','Cut one','Mill','Mount torch','Fit rail','Fit beam','Copy one','Store log','Retrieve log','Fit wall','Bind all','Fit ends','Furniture'][z[0]]
+  label=['Bind','Separate','Crosscut','Move','Place','Hinge','Rotate','Copy','Harvest','Wall set','Doorway','Roof','Point join','Detach','Anchor','Cut one','Mill','Mount torch','Fit rail','Fit beam','Copy one','Store log','Retrieve log','Fit wall','Bind all','Fit ends','Furniture','Cut section','Name sign'][z[0]]
   if([3,6,7,20,25].includes(z[0]))pos=[z[1]/1000,z[2]/1000]
   if(z[0]===4)pos=[z[5]/1000,z[6]/1000]
   if(z[0]===8){kind='Removed';pos=[x+.5,y+.5].map(u=>u*(z[1]?9:3))}
@@ -294,12 +294,18 @@ const padText=(()=>{
   }
   el.focus()
  }
+ function syncQuery(){
+  if(input.id!=='searchInput')return
+  input.value=box.firstChild.textContent
+  input.dispatchEvent(new Event('input',{bubbles:true}))
+ }
  function pick(j){
   i=j
   if(j===39)return close(true)
   const text=box.firstChild
   const val=text.textContent
   text.textContent=j===37?val.slice(0,-1):j===38?'':(val+(j===36?' ':keys[j])).slice(0,input.maxLength>0?input.maxLength:64)
+  syncQuery()
  }
  function open(el){
   input=el;i=0;held=''
@@ -321,7 +327,7 @@ const padText=(()=>{
   if(!box)return false
   if(!input.getClientRects().length||pressed[1]||pressed[9]){close(false);return true}
   if(pressed[0]){pick(i);return true}
-  if(pressed[2]){box.firstChild.textContent=box.firstChild.textContent.slice(0,-1);return true}
+  if(pressed[2]){box.firstChild.textContent=box.firstChild.textContent.slice(0,-1);syncQuery();return true}
   if(pressed[3]){close(true);return true}
   const delta=btn[12]||y<-.55?-8:btn[13]||y>.55?8:btn[14]||x<-.55?-1:btn[15]||x>.55?1:0
   if(delta&&(held!==delta||now>=again)){
@@ -331,5 +337,5 @@ const padText=(()=>{
   }
   held=delta;return true
  }
- return {move,open}
+ return {move,open,dismiss(){if(box)close(false)}}
 })()

@@ -27,6 +27,7 @@ void render(){
    if(fallen)lift=signal=duck=0;
    float pace=sin1(cycle)*gait,step=cos1(cycle)*gait;
    float breath=fallen?0:sin1(t*2.14f+kind);
+   float brace=fallen?0:catchStep(0xf4010000u+i,x,y,z,grow,d);
    float bob=.014f*breath+.047f*pace*pace-duck*.29f;
    float sway=.031f*step+.012f*breath*(1-gait);
    bool close=d<32,guard=kind==3;
@@ -37,6 +38,7 @@ void render(){
    for(int j=-1;j<=1;j+=2){
     float swing=mx(0,j*step);
     V boot=pos(.042f+j*.285f*pace,j*.129f,.102f+swing*swing*.165f);
+    if(close&&!fallen)boot.z=supportAt(boot.x,boot.y,z,.19f)+.102f+swing*swing*.165f;
     V hip=pos(.02f*gait+j*.025f*pace,j*.118f+sway,.865f+bob*.77f);
     V knee=mix(boot,hip,.49f)+axisX*(.055f+.105f*swing+.126f*duck);
     rod(hip,knee,.127f,.094f,night,7);
@@ -51,6 +53,7 @@ void render(){
     V arm=pos(.015f-j*.044f*pace,j*.211f+sway,1.284f+bob+.044f*raise);
     V elbow=pos(.013f-pace*.132f*j,(.30f+.155f*raise)*j,1.074f+bob+.245f*raise);
     V hand=pos(.113f-pace*.276f*j,.321f*j,.872f+bob+.045f*pace*pace);
+    hand=hand+axisY*(j*brace*.18f)+axisZ*(brace*.17f);
     hand=mix(hand,pos(.145f+.072f*cos1(t*7),(.47f+signal*.125f*sin1(t*7))*j,1.59f+bob+.043f*cos1(t*14)),raise);
     rod(arm,elbow,.124f,.093f,coat,8);
     rod(elbow,hand,.096f,.078f,coat,7);

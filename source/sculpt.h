@@ -1,25 +1,28 @@
 // Continuous ground sampled by rendering, walking, landing and voxel foundations.
 // Absolute metre nodes avoid allocating a height field for the entire planet.
+#include "regions.h"
 namespace sculpt {
-struct Node{int x,y;float dz;bool used;};
+struct Node{int x,y;float dz;bool used,tilled;};
 constexpr int MASK=262143;
 Node grid[MASK+1];
 int count,left,right,bottom,top;
 void clear(){
  if(count)memset(grid,0,sizeof grid);
- count=0;
+ count=0;regions::clear();
 }
-bool nearby(float x,float y){return count&&x>left-2&&x<right+2&&y>bottom-2&&y<top+2;}
+bool nearby(float x,float y){return regions::near(x,y)||count&&x>left-2&&x<right+2&&y>bottom-2&&y<top+2;}
 Node& at(int i,int j){
  U k=seed(i,j)&MASK;
  while(grid[k].used&&(grid[k].x!=i||grid[k].y!=j))k=(k+1)&MASK;
  return grid[k];
 }
-float offset(float x,float y){
- if(!nearby(x,y))return 0;
+float localOffset(float x,float y){
+ if(!count||x<=left-1||x>=right+1||y<=bottom-1||y>=top+1)return 0;
  int i=fl(x),j=fl(y);
+ if(x==i&&y==j)return at(i,j).dz;
  return mix(mix(at(i,j).dz,at(i+1,j).dz,x-i),mix(at(i,j+1).dz,at(i+1,j+1).dz,x-i),y-j);
 }
+float offset(float x,float y){return regions::offset(x,y)+localOffset(x,y);}
 }
 #include "strata.h"
 float terrainZ(float x,float y){return strata::ground(x,y);}
@@ -29,11 +32,26 @@ extern "C" int modified(int,int);
 namespace sculpt {
 // A preview uses the same pending-node plan as the actual edit. The
 // unchanged perimeter closes the interpolated volume at the brush rim.
+API(tilled) int worked(int x,int y){
+ return count&&x>=left&&x<=right&&y>=bottom&&y<=top&&at(x,y).tilled;
+}
 float surfacePlan[21*21][2];
 API(digSkin) float* digSkin(){return surfacePlan[0];}
 int brush(int x,int y,int cm,int id,bool preview=false){
- bool hand=id==32||id==38;
+ bool plow=id==19,hand=id==32||id==38;
+ // Carry the hitch centre at 1/16 m resolution in the low byte of
+ // each journal entry. The absolute grade above it is in centimetres.
+ float ox=0,oy=0;
+ if(plow){ox=(cm&15)/16.f;oy=((cm>>4)&15)/16.f;cm>>=8;}
  int mode=(id-20)/3,size=(id-20)%3,r=size==0?3:size==1?6:10;
+ // Dig and Fill previously wrote zero in the unused height slot.
+ // Reserve two tags for sub-3 m strokes. The rim at radius 1 leaves
+ // just the centre metre node changed, including in the live preview.
+ if((id==20||id==23)&&(cm==-100001||cm==-100002))r=-100000-cm;
+ // A fixed invert keeps successive square cuts flush. The outer metre
+ // interpolates up to the bank and the corners retain a small bevel.
+ if(id==43){mode=3;r=2;}
+ if(plow){mode=3;r=3;}
  if(id==38)r=3;
  if(id==37)r=10; // Wide aerial backfill only restores missing soil.
  if(hand){
@@ -49,10 +67,11 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  // Calculate the entire dab before writing any samples so smoothing has no directional bias.
  Node pending[441];int n=0,extra=0;
  for(int j=y-r;j<=y+r;j++)for(int i=x-r;i<=x+r;i++){
-  float d=root(sq(i-x)+sq(j-y))/r;
+  float d=root(sq(i-x-ox)+sq(j-y-oy))/(plow?2.125f:r);
+  if(plow&&(land(i,j)<.93f||strata::cut(i,j)||rockCover(i,j)<=0))continue;
   if(d>=1||modified(i,j)||modified(i-1,j)||modified(i,j-1)||modified(i-1,j-1))continue;
   if(hand&&(land(i,j)<.93f||shoreDistance(i,j)<-1.5f))continue;
-  float b=baseTerrain(i,j),old=at(i,j).dz,h=b+old;
+  float b=baseTerrain(i,j)+regions::offset(i,j),old=at(i,j).dz,h=b+old;
   float delta=mode==0?1.2f:-1.2f;
   if(mode==2){
    float sum=0;
@@ -60,7 +79,14 @@ int brush(int x,int y,int cm,int id,bool preview=false){
    delta=(sum*.04f-h)*.85f;
   }
   if(mode==3)delta=cm*.01f-h;
-  float f=1-sm(mode==3?.44f:.03f,1,d);
+  float f=mode==3?1-sm(.44f,1,d):soilWeight(d);
+  // Reject cliffs and never re-cut an already prepared patch. Soil
+  // state and bed offsets replay together without consulting live water.
+  if(plow){
+   if(ab(delta)>1.25f||at(i,j).tilled)continue;
+   f=1;
+  }
+  if(id==43)f=(i!=x&&j!=y)?.94f:1.f;
   float dz=mn(90,mx(-60,old+delta*f));
   if(id==37)dz=mx(old,mn(0,old+1.2f*f));
   if(hand){
@@ -70,9 +96,9 @@ int brush(int x,int y,int cm,int id,bool preview=false){
    dz=id==38?mn(90,next):cm<0?mn(old,mx(-3,next)):mx(old,mn(0,next));
    if(cm<0&&rockCover(i,j)<=0)continue;
   }
-  if(ab(dz-old)<.0001f)continue;
+  if(!plow&&ab(dz-old)<.0001f)continue;
   if(!at(i,j).used)extra++;
-  pending[n++]={i,j,dz,true};
+  pending[n++]={i,j,dz,true,plow};
  }
  if(count+extra>150000)return 0;
  if(preview){

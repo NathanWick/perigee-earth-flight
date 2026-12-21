@@ -823,10 +823,24 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  // Recipes keep their historical member numbering. A mechanism addresses
  // the actual boards, including its fixed supports. A missing slot stays
  // missing when a damaged item is copied, moved, saved or loaded.
+ const signs=new Map()
+ function signPlaces(){
+  const result=[]
+  for(const [key,t] of signs){
+   if(lookup(t.ids)!==t){signs.delete(key);continue}
+   const item=t.item
+   if(!item||!intact(t,item.list.map((_,i)=>i)))continue
+   const [x,y,z]=geo.mid(pose(item.list[1]))
+   result.push({id:'sign/'+key,x,y,z,name:item.inscription||'Trail sign',place:'Trail signs',sign:true,
+    icon:'M14 3h4v3h8l5 5-5 5h-8v13h-4V16H3V6h11z'})
+  }
+  return result
+ }
  function outfit(kind,list,place){
   const [key,name,price,category]=geo.recipes[kind-1]
   const item={key,name,price,category,list,controls:[]}
   list.forEach(u=>u.item=item)
+  if(key==='signpost')signs.set(list[0].key,list[0])
   if(category==='Seats'||['innBench','cabinBench','gallerySeat','picnic'].includes(key)){
    const shapes=geo.pattern(kind,3,.18,0)
    const seats=shapes.map((p,i)=>({i,p})).filter(({p})=>p[12]&&p[10]>.99&&p[2]>.34&&p[2]<.51&&Math.abs(p[2]-p[5])<.01)
@@ -1580,6 +1594,13 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    v.pop()
    for(let i=v.length-3;i<v.length;i++)v[i]/=1000
   }
+  // A name belongs to the assembly, never to the map coordinate.
+  if(action===28){
+   if(t?.item?.key==='signpost'&&v.length<=32&&v.every(n=>n>=32&&n<=0x10ffff&&(n<0xd800||n>0xdfff))){
+    t.item.inscription=String.fromCodePoint(...v).replace(/[\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'').trim()
+   }
+   return
+  }
   if(action===26&&t)return actuate(t,v)
   if(action===25)return extendStack(t,v,token)
   if(action===24)return bindCluster(t,v,token)
@@ -1690,5 +1711,5 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(t.group)group(parts(t).filter(u=>u!==t),token)
   t.stage=4;t.group=null
  }
- return {mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
+ return {signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
 }

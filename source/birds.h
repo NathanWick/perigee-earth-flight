@@ -110,6 +110,10 @@ if(f>=penguin&&f<=peacock){
   if(spread<1){
    auto step=footfall(phase,1,j,strideWeight,.21f);
    float g=.51f*step.reach-.12f*spread,lift=step.lift*.77f+spread*(h-.041f);
+   if(!foldBody&&!swimming&&d<32&&spread<.5f){
+    V base=pos(.113f+g,j*.128f,0);
+    lift+=(supportAt(base.x,base.y,z,k*.14f)-origin.z)/mx(k,.001f);
+   }
    tube(pos(.009f,j*.11f,h),pos(.047f+g,j*.128f,.048f+lift),.046f,.03f,feet);
    ball(.113f+g,j*.128f,.047f+lift,.145f,.079f,.043f,feet);
    if(near)for(int i=-1;i<=1;i++){

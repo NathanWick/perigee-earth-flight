@@ -16,6 +16,30 @@ quiet.advance(21000)
 assert(quiet.elements.retry.hidden)
 quiet.advance(2000)
 quiet.retry(/Preparing surface.*22 seconds/)
+// Keep one real mask pending. The old loader reported the same 87% for
+// the mask reads, atlas transfer, river indexing, weather and all textures.
+const unlock=new Map()
+const habitat=Function('document','Image',readFileSync('public/ecology.js','utf8')+';return habitat')({
+  createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8Array(4)})})})
+ },class {decode(){return new Promise(resolve=>unlock.set(this.src,resolve))}})
+const coast=run(),events=[]
+habitat.watchCoast((n,pending)=>{
+ events.push(n)
+ coast.api.show(87+n*.2,'Reading coastlines · '+n+' / 4',pending.join(' · '))
+})
+for(const [file,finish] of unlock)if(!file.startsWith('waterways'))finish()
+await new Promise(resolve=>setImmediate(resolve))
+assert.deepEqual(events,[0,1,2,3])
+coast.advance(4000)
+assert.match(coast.elements.stepInfo.textContent,/87.6%.*Lakes and rivers.*4 s/)
+unlock.get([...unlock.keys()].find(f=>f.startsWith('waterways')))()
+await habitat.load
+assert.equal(events.at(-1),4)
+coast.advance(20000)
+assert(!coast.api.stopped)
+coast.advance(3000)
+coast.retry(/Reading coastlines.*22 seconds/)
+console.log('Coast mask counts, delayed lake layer and inactivity deadline passed')
 const http=run(async()=>({ok:false,status:503}))
 await http.api.download('earth3d.wasm').catch(http.api.fail)
 http.retry(/earth3d.wasm returned HTTP 503/)

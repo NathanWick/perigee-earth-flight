@@ -2,7 +2,7 @@
 const mobileDisplay=earthBoot.state.mobile
 const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d',{alpha:!mobileDisplay})
 if(mobileDisplay){$('gpu').hidden=true;document.body.classList.add('lite')}
-let s=home(),keys={},drag=null,hidden=false,paused=false,firstPerson=true,started=false,audio=false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
+let s=home(),keys={},drag=null,hidden=false,paused=false,firstPerson=true,started=false,audio=globalThis.worldVault?.current?.runtime?.sound!==false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
 let gpuRender=null,ship,parked,worker,buffer,buffer2d,displayed,movement=0
 // On a phone, viewport chrome and rotation can send a burst of redundant
 // resizes. A canvas dimension assignment discards its pixels even at the
@@ -50,6 +50,7 @@ function waitForMaps(callback){
  return true
 }
 function flightReady(){
+ if(panel==='chartPanel')earthChart.wake()
  const order=pendingFlight
  pendingFlight=null
  if(order&&order.pilot===s&&!paused)order.callback()
@@ -71,7 +72,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=112':'world.js?v=112')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=148':'world.js?v=148')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  worker.postMessage({coast,islands,forms:alpine.landforms(),rivers:habitat.waterways()},[coast.buffer,islands.buffer])
  worker.onerror=failure
@@ -83,6 +84,7 @@ async function software(){
   renderMS=mix(renderMS||40,performance.now()-renderStart,.2)
   if(scene)scene.close();scene=m.img;frame=m.p
   begin()
+  if(panel==='chartPanel'&&!earthChart.travelling){earthChart.wake();return}
   if(paused){if(globalThis.earthStudio?.active)return earthStudio.refresh(false);if(mobileDisplay&&alpine.weight(s)<1)draw();return}
   if(alpine.weight(s)===1||document.hidden)return
   // Keep simulation and input on RAF. Never run a second tick from a worker event.
@@ -92,9 +94,13 @@ async function software(){
 async function boot(){
  await alpine.init()
  if(earthBoot.stopped)return
+ // Invitations need an attached engine, but must not restore the guest's
+ // solo pilot and water into the shared world.
+ joinCrewFromLink()
  globalThis.worlds?.restore()
  globalThis.fieldStation?.start()
  displays();begin()
+ if(globalThis.fieldSession&&new URLSearchParams(location.search).get('god')==='1')globalThis.godMode?.enter()
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  if(!mobileDisplay)prepareFlight()
  else if(navigator.deviceMemory>=4&&window.requestIdleCallback)requestIdleCallback(prepareFlight,{timeout:4800})
@@ -171,9 +177,11 @@ function displaySoftware(){
 }
 
 let budget=1420000
+let sentChanges,changeWorker
 function requestScene(){
  if(!ready||rendering||(s.landed&&!s.walk&&frame?.h===6&&!drag&&performance.now()-renderStart<180))return
  let q={...flightView()}
+ if(q.mapPose&&scene&&frame?.mapPose===q.mapPose)return
  let turn=Math.max(Math.abs(s.bank),Math.abs((frame?.pitch??q.pitch)-q.pitch)*12)
  movement=Math.max(movement*.73,turn)
  q.fov*=mix(1.19,1.43,smooth(.02,.46,movement))
@@ -185,6 +193,12 @@ function requestScene(){
  let factor=Math.min(1,Math.sqrt(budget/W/H))
  q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
  if(!q.body&&q.h<22000&&alpine.survey)q.survey=alpine.survey(q)
+ if(!q.body){
+  const changes=globalThis.godMode?.surface?.(q)
+  if(changes&&(worker!==changeWorker||changes!==sentChanges)){
+   worker.postMessage({changes});sentChanges=changes;changeWorker=worker
+  }
+ }
  renderStart=performance.now();rendering=true;worker.postMessage({...q,solar:undefined})
 }
 // Lens sprites are immutable. Scale their cached pixels rather than building
@@ -253,6 +267,7 @@ function plasma(p,pen=ctx,masked=false){
  pen.restore()
 }
 function flightView(){
+ if(globalThis.godMode?.camera)return godMode.camera
  const survey=typeof earthChart!=='undefined'&&earthChart.camera
  if(survey)return survey
  if(typeof park!=='undefined'&&park.watching){const shot=park.camera();if(shot)return shot}
@@ -274,7 +289,7 @@ function walkingThird(){
 function baseView(){
  if(s.walk||s.trip){
   const p=driveView(s,s.walk?walkingView(s):view(s))
-  if(s.walk&&s.scoped&&!s.trip)p.fov/=6
+  if(s.walk&&s.scoped&&!s.trip)p.fov/=typeof giants==='undefined'?6:giants.magnification()
   else if(s.walk&&typeof fieldcraft!=='undefined'){
    fieldcraft.buildView?.(p,innerWidth/innerHeight)
    if(p.buildThird!=null)p.fov=1.235*(p.buildThird?1:s.lens||1)
@@ -526,7 +541,10 @@ function draw(){
   const warm=!gpuRender&&!scene
   costScope.landing(fresh,alpha,gpuRender?'GL':warm?'Preview':'CPU',!gpuRender&&scene?frame?.h:null)
  }
+ if(!fresh.body&&globalThis.godMode?.active)globalThis.godMode?.overlay(fresh,alpha)
  if(fresh.pinFlight)return sceneSource(alpha,before)
+ globalThis.worldEvents?.draw(fresh)
+ globalThis.garden?.aim(fresh)
  if(fresh.surfaceCrew)alpine.surfaceCrew(fresh)
  landingWake(fresh)
  forge.draw(fresh);flightDeck.draw(fresh)
@@ -539,6 +557,7 @@ function draw(){
  if(s.walk)craftOnFoot(fresh.surfaceCrew?fresh:p)
  drawPeers(p)
  companions.draw(p);wildlifeTrail.draw(p)
+ globalThis.fieldCheck?.draw(p)
  if(typeof trail!=='undefined')trail.draw(p)
  if(typeof giants!=='undefined')giants.draw(p)
  speedFX(p)
@@ -555,6 +574,7 @@ function draw(){
  precipitation(ctx,p,W,H,s.v)
  if(s.walk&&typeof fieldcraft!=='undefined')fieldcraft.drawBuild?.(fresh)
  compass()
+ if(s.skydive)dropHUD(fresh)
  return sceneSource(alpha,before)
 }
 function entry(p){
@@ -833,6 +853,12 @@ function reportFrame(source,elapsed){
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
+ if(globalThis.godMode?.active){
+  // Keep input bounded without losing hydraulic time on a slow draw.
+  const elapsed=Math.max(0,(t-lastTime)*.001);lastTime=t
+  pad.poll(t);godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
+  return
+ }
  if(globalThis.earthStudio?.active){lastTime=t;pad.poll(t);if(earthStudio.active)earthStudio.render(t);return}
  const workStart=performance.now()
  if(typeof costScope!=='undefined'&&costScope.on)costScope.begin(workStart)
@@ -852,7 +878,7 @@ function tick(t,early=false){
    updateAudio(null,true)
    footTap=flightTap=null
    if(travelling)alpine.flowStep?.(dt,earthChart.camera||s)
-   const source=travelling&&draw()
+   const source=(travelling||earthChart.needsFrame())&&draw()
    if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
    if(travelling)reportFrame(source,performance.now()-workStart)
    return
@@ -886,7 +912,7 @@ function tick(t,early=false){
   alpine.flowStep?.(waterSeconds,s)
   if(!s.walk&&!s.body&&!s.trip)fieldcraft.raftStep?.(s,fullStep,{})
   if(typeof waterLab!=="undefined")waterLab.monitor(t)
-  if(globalThis.fieldSession)globalThis.fieldStation?.update(t)
+  globalThis.fieldStation?.update(t)
   fly(s,dt,ctrl)
   if(typeof companions!=='undefined')companions.step(fullStep)
   fieldcraft.woodStep?.(s.time)
@@ -894,6 +920,8 @@ function tick(t,early=false){
    if(transferring.boarding&&!s.walk)boarded()
    displays()
   }
+  globalThis.garden?.update(fullStep)
+  globalThis.worldEvents?.step(s,fullStep)
   if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)
   if(typeof skyTime!=='undefined')skyTime.update(Math.max(0,s.time-before),compressed||s.time-before>fullStep+.015)
   if(s.walk&&s.body===0&&!s.summit){
@@ -931,6 +959,7 @@ function trailSound(kind,pitch=1,range=null){
  const levelAtEar=range==null?1:smooth(32,12,range)/(1+.17*range)
  if(!levelAtEar)return
  const now=ac.currentTime,rate=pitch*(.96+.08*Math.random())
+ if(globalThis.fieldAudio?.play(ac,kind,rate,levelAtEar,range==null?fxBus:outsideBus))return
  function voice(hz,end,length,level,delay=0,noise=false){
   const t=now+delay,source=noise?ac.createBufferSource():ac.createOscillator(),g=ac.createGain()
   let tone=source
@@ -948,6 +977,15 @@ function trailSound(kind,pitch=1,range=null){
   source.stop(t+length+.01)
  }
  switch(kind){
+  case 'rumble':
+   voice(146,34,1.9,.24);voice(470,49,2.9,.58,0,true);voice(213,45,2.5,.34,.24,true);break
+  case 'rifle':
+   voice(173,45,.32,.22);voice(2180,162,.22,.45,0,true)
+   voice(387,89,.56,.31,.042,true);voice(968,148,.41,.11,.126,true);break
+  case 'bolt':
+   voice(1680,290,.16,.21,0,true);voice(730,195,.055,.052,.074);break
+  case 'latch':
+   voice(1900,488,.095,.21,0,true);voice(963,695,.08,.04,.009);voice(315,126,.12,.04,.014);break
   case 'joint':
    voice(190,107,.16,.085);voice(1180,310,.12,.25,.005,true);voice(280,166,.12,.035,.066);break
   case 'spark':
@@ -955,7 +993,9 @@ function trailSound(kind,pitch=1,range=null){
   case 'touchdown':
    voice(103,33,.44,.19);voice(410,74,.52,.43,.028,true);voice(224,79,.21,.051,.12);break
   case 'splash': case 'stroke':
-   voice(395,112,.28,.16,0,true);voice(2360,445,kind==='stroke'?.48:.21,.14,.038,true);break
+   voice(395,112,.28,.16,0,true);voice(2360,445,kind==='stroke'?.48:.25,.14,.038,true)
+   for(let i=0;i<3;i++)voice(350+i*121,759+i*198,.08,.014,.073+i*.042+Math.random()*.026)
+   break
   case 'snow': voice(312,103,.18,.19,0,true);voice(4160,1280,.22,.093,.039,true);break
   case 'sand': voice(380,120,.15,.15,0,true);voice(2420,1040,.25,.078,.036,true);break
   case 'earth': voice(244,102,.19,.24,0,true);voice(1650,505,.145,.097,.03,true);break
@@ -979,7 +1019,9 @@ function trailSound(kind,pitch=1,range=null){
   case 'land': voice(109,56,.28,.16);voice(631,145,.25,.32,0,true);break
  }
 }
-function setAudio(){
+// The preference is available at boot. Start the device separately on
+// a user gesture, so unlocking browser audio never toggles the setting.
+function startAudio(){
  if(!ac){
   ac=new AudioContext()
   // All sources end here, including tools, touchdown, joints and giants.
@@ -1022,8 +1064,17 @@ function setAudio(){
   currentSound=band(1040);shower=band(2100);rumble=band(64);brise=band(540)
   immersion=band(245,fxBus);grit=band(1790,fxBus)
   src.start()
+  globalThis.fieldAudio?.load(ac)
  }
- ac.resume();audio=!audio;updateAudio()
+ ac.resume();updateAudio()
+}
+function setAudio(){
+ audio=!audio
+ soundIcon()
+ if(audio)startAudio()
+ else updateAudio()
+}
+function soundIcon(){
  $('sound').setAttribute('aria-label',audio?'Mute audio':'Turn audio on')
  $('wave').setAttribute('d',audio?'M16 9q3 3 0 6M19 6q6 6 0 12':'m16 10 5 5m0-5-5 5')
 }
@@ -1069,7 +1120,7 @@ function soundAir(q,height,ground){
  // reserve the heavier noise for a loaded, fast-moving hull.
  const rush=(.32*(1-Math.exp(-flow/22))+.68*(1-Math.exp(-flow/265)))*Math.min(1,air**.38)
  if(!walking)return {air,rush}
- const foot=.022*(1-Math.exp(-air*Math.abs(q.v)/6))*Math.min(1,air)
+ const foot=.009*(1-Math.exp(-air*Math.abs(q.v)/6))*Math.min(1,air)
  return {air,rush:mix(foot,rush,smooth(6,17,-(q.jv||0)))}
 }
 function playFootstep(q,buried,z){
@@ -1149,35 +1200,44 @@ function updateAudio(input,frozen=false){
  rumble.level.setTargetAtTime(delay>0?wet*s.charge*1.64*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,now,.12)
  const flutter=.89+.066*Math.sin(now*1.79)+.041*Math.sin(now*4.23)
  const walking=s.walk&&!s.wings
- const weather=nearGround&&alpine.severe?.28:walking?.037:.031
+ const weather=nearGround&&alpine.severe?.095:walking?.035:.025
  brise.level.setTargetAtTime(air*weather*(.87+(walking?.105:.21)*Math.sin(now*.85)),now,.22)
- wind.level.setTargetAtTime(.39*rush*flutter,now,walking?.32:.09)
- wind.hz.setTargetAtTime(360+1440*rush*flutter,now,.16)
- const shake=typeof motionFx==='undefined'?0:motionFx.air*Math.min(1,air)
+ wind.level.setTargetAtTime(.135*rush*flutter,now,walking?.42:.23)
+ wind.hz.setTargetAtTime(290+645*rush*flutter,now,.16)
+ const shake=walking||typeof motionFx==='undefined'?0:motionFx.air*Math.min(1,air)
  const quake=typeof motionFx==='undefined'?0:motionFx.ground
- buffet.level.setTargetAtTime(.37*shake+.27*rush,now,walking?.36:.14)
- sub.level.setTargetAtTime(1.5*quake+.54*shake,now,.09)
+ buffet.level.setTargetAtTime(.087*shake+.075*rush,now,walking?.39:.23)
+ sub.level.setTargetAtTime(1.5*quake+.16*shake,now,.09)
  // Quiet ventilation conducted through the cabin shares the existing
  // noise loop. It stays steady through burns, independent of airspeed.
  const sealed=s.walk?0:smooth(.72,.02,air)
  cabin.level.setTargetAtTime(sealed*(.085+.004*Math.sin(now*.67)),now,.48)
  cabin.hz.setTargetAtTime(192+6*Math.sin(now*.39),now,.9)
  const drive=soundDrive(s,input),ramp=drive?mix(.045,.15,sealed):mix(.055,.36,sealed)
- amp.gain.setTargetAtTime(.044*drive,now,ramp)
- engine.frequency.setTargetAtTime(38+49*drive+1.4*Math.sin(now*2.37),now,Math.max(.07,ramp))
- exhaust.level.setTargetAtTime(.47*drive*flutter,now,ramp)
- exhaust.hz.setTargetAtTime(128+435*drive,now,Math.max(.06,ramp))
- const slide=s.walk&&s.skid?smooth(.1,11,s.skid):0
- grit.level.setTargetAtTime(slide*(.19+.06*Math.sin(29*s.time)),now,.046)
+ // Reuse the propulsion and gravel voices for the electric drive, tire
+ // contact, lateral slip and the Roadster's individually fired jets.
+ const car=onFoot&&s.rover,speed=car?Math.abs(s.v):0
+ const spin=smooth(0,70,speed),roll=car?smooth(.1,16,speed)*smooth(.65,.08,height):0
+ const slip=car?smooth(1,12,Math.abs(s.east*Math.cos(car.heading)-s.north*Math.sin(car.heading)))*roll:0
+ const jets=car?Math.min(1,Math.hypot(car.jetX||0,car.jetY||0)):0
+ amp.gain.setTargetAtTime(car?.012*roll+.016*spin:.033*drive,now,ramp)
+ engine.frequency.setTargetAtTime(car?52+(car.roadster?260:171)*spin:38+49*drive+1.4*Math.sin(now*2.37),now,Math.max(.07,ramp))
+ exhaust.level.setTargetAtTime((.34*drive+.21*jets+.105*roll)*flutter,now,ramp)
+ exhaust.hz.setTargetAtTime(car?85+184*spin+478*jets:128+355*drive,now,Math.max(.06,ramp))
+ const slide=!car&&s.walk&&s.skid?smooth(.1,11,s.skid):0
+ grit.level.setTargetAtTime(car?.014*roll+.115*slip:slide*(.19+.06*Math.sin(29*s.time)),now,.046)
+ grit.hz.setTargetAtTime(car?480+920*slip:1790,now,.09)
  if(slide>.025&&now>lastRock){trailSound('stone');lastRock=now+.09+Math.random()*.16}
  if(s.walk&&s.time-s.impactTime<.4&&s.impactTime!==lastImpact){
   trailSound('land',1.15-.36*smooth(3,19,s.impactSpeed));lastImpact=s.impactTime
  }
  const foot=Math.floor(s.stride/Math.PI)
- if(s.walk&&!s.skid&&!s.falling&&!s.wings&&foot!==lastStep&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
+ if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&foot!==lastStep&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
  lastStep=foot
 }
 function menu(v,help=false){
+ if(globalThis.godMode?.active)return
+ if(v&&typeof giants!=='undefined')giants.releaseAim?.()
  if(globalThis.earthStudio?.active)return
  if(v){landingSpeed.close();fieldcraft.releaseAxe();globalThis.worlds?.auto()}
  if(v&&document.pointerLockElement)document.exitPointerLock()
@@ -1320,7 +1380,7 @@ async function full(){
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
 $('menuBack').onclick=()=>{if(!playMenu.back())menu(false)};$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();if(!playMenu.back())menu(false)}
-$('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
+soundIcon();$('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
 $('restart').onclick=()=>{s=home();$('padWeather').textContent='Dynamic';flightDeck.repair();firstPerson=true;selectedBody=1;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
 function coast(){
  if(s.walk||s.trip||s.homing)return
@@ -1371,6 +1431,11 @@ window.onkeydown=e=>{
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!paused&&!panel&&fieldcraft.adjust?.(e.code,e.shiftKey)){e.preventDefault();return}
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code
+ if(!paused&&!panel&&globalThis.garden?.groundKey(k)){e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyJ'){e.preventDefault();globalThis.garden?.onFoot();return}
+ if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyU'&&!e.repeat&&globalThis.fieldCheck?.unwrap?.()){e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyI'&&!e.repeat&&trail.assess()){e.preventDefault();return}
+ if(!paused&&!panel&&globalThis.fieldItems?.busy){e.preventDefault();fieldItems.controls(k);return}
  if(k==='Period'&&e.shiftKey&&!paused&&!panel&&typeof waterLab!=='undefined'&&waterLab.active){
   e.preventDefault();waterLab.exit();return
  }
@@ -1385,9 +1450,16 @@ window.onkeydown=e=>{
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
  if(!paused&&!panel&&s.walk&&(s.wings||s.swim)&&k==='KeyX'&&!(typeof trail!=='undefined'&&trail.removing)){keys.KeyX=true;e.preventDefault();return}
+ if(!paused&&!panel&&s.skydive&&['Space','KeyE','Digit0'].includes(k)){e.preventDefault();leap();return}
+ if(!paused&&!panel&&s.rover?.tractor&&k==='KeyF'){e.preventDefault();if(!e.repeat)buggy.plow();return}
+ if(!paused&&!panel&&s.rover&&k==='KeyE'){e.preventDefault();if(!e.repeat)buggy.toggle();return}
  if(!paused&&!panel&&s.walk&&s.body===0&&k==='KeyR'&&e.shiftKey){companions.ride();e.preventDefault();return}
- if(!paused&&!panel&&s.walk&&!s.riding&&k==='KeyE'&&!e.repeat&&companions.quickRide?.()){e.preventDefault();return}
- if(!paused&&!panel&&s.riding&&(k==='KeyE'||k==='KeyV')){handlers[k]();e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&k==='KeyE'&&!e.repeat&&buggy.board()){e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&!s.rover&&!s.riding&&k==='KeyE'&&!e.repeat&&companions.quickRide?.()){e.preventDefault();return}
+ if(!paused&&!panel&&s.riding&&['KeyE','KeyV','KeyQ'].includes(k)){
+  if(!e.repeat){if(k==='KeyQ')companions.frontView();else handlers[k]()}
+  e.preventDefault();return
+ }
  if(!paused&&!panel&&typeof giants!=='undefined'&&giants.interact(k)){e.preventDefault();return}
  if(!paused&&!panel&&s.walk&&!s.body&&!s.trip&&e.shiftKey&&k==='KeyF'){
   e.preventDefault()
@@ -1425,7 +1497,7 @@ window.onkeyup=e=>{
 }
 window.onblur=()=>{landingSpeed.close();keys={};drag=null;joyX=joyY=0;releaseSteering()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused){menu(true)}})
-canvas.oncontextmenu=e=>{if(!s.walk)e.preventDefault()}
+canvas.oncontextmenu=e=>{if(!s.walk||trail.rifle)e.preventDefault()}
 function lensZoom(step){
  if(s.trip)return
  // Move the eye along the chase boom. Only an intentional first-person
@@ -1464,6 +1536,13 @@ function mouseSteer(x,y){
  steerMount(s,x*.0044,y*.0038)
 }
 canvas.addEventListener('mousedown',e=>{
+ // Pointerdown only fires for the first button in a chord. Handle the
+ // second press as well, so holding aim never blocks the next shot.
+ if(s.walk&&!paused&&!panel&&!s.trip&&!s.homing&&trail.rifle){
+  if(e.button===2){giants.zoom(true,'mouse');e.preventDefault()}
+  if(e.button===0&&(e.buttons&2)){giants.fire();e.preventDefault()}
+  return
+ }
  if(paused||panel||s.walk||s.trip)return
  if(e.button===2){
   steering=true
@@ -1478,6 +1557,15 @@ window.addEventListener('mouseup',e=>{
 canvas.onpointerdown=e=>{
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
+ if(globalThis.garden?.walking&&e.button===0&&e.pointerType!=='touch'){
+  e.preventDefault();garden.work(true)
+  if(paused)return
+  if(e.pointerType==='mouse'&&canvas.requestPointerLock&&!document.pointerLockElement){
+   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+  }
+  return
+ }
+ if(s.walk&&e.button===0&&globalThis.fieldItems?.primary?.()){e.preventDefault();return}
  if(s.walk&&(fieldcraft.placing||fieldcraft.binding)){
   // Leave the pointer free to reach the dock. Only a tap places wood.
   drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,building:true,binding:fieldcraft.binding,id:e.pointerId}
@@ -1485,13 +1573,13 @@ canvas.onpointerdown=e=>{
   e.preventDefault();return
  }
  if(companions.pointer(e))return
- if(s.walk&&trail.rifle&&e.button===2){giants.zoom();e.preventDefault();return}
+ if(s.walk&&trail.rifle&&e.button===2){giants.zoom(true,'mouse');return}
  if(s.walk&&(trail.rifle||trail.spawnEgg)&&e.pointerType==='touch'){
   drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:true}
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   return
  }
- if(s.walk&&!s.riding&&!s.exitHop&&e.button===0&&((typeof trail!=='undefined'&&trail.press())||fieldcraft.holdAxe('p'+e.pointerId)))e.preventDefault()
+ if(s.walk&&!s.rover&&!s.riding&&!s.exitHop&&e.button===0&&((typeof trail!=='undefined'&&trail.press())||fieldcraft.holdAxe('p'+e.pointerId)))e.preventDefault()
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -1522,7 +1610,7 @@ document.addEventListener('mousemove',e=>{
   else releaseSteering()
  }
  if(s.walk&&!paused&&document.pointerLockElement===canvas){
-  s.yaw+=e.movementX*(s.scoped?.00045:.0026);s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+e.movementY*(s.scoped?.00045:.0026)))
+  turnWalker(s,e.movementX*(s.scoped?.00074:trail.rifle?.00335:.0026));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+e.movementY*(s.scoped?.00074:trail.rifle?.00335:.0026)))
  }
 })
 canvas.onpointermove=e=>{
@@ -1538,7 +1626,7 @@ canvas.onpointermove=e=>{
  drag.x=e.clientX;drag.y=e.clientY
  if(Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>3)drag.moved=true
  if(s.walk){
-  s.yaw+=x*(s.scoped?.00056:.0033);s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+y*(s.scoped?.00056:.0033)));return
+  turnWalker(s,x*(s.scoped?.00089:trail.rifle?.0041:.0033));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+y*(s.scoped?.00089:trail.rifle?.0041:.0033)));return
  }
  if(s.trip)return
  if(!drag.moved)return

@@ -36,11 +36,11 @@ const skyRules=(()=>{
   fair=!!on
   try{(globalThis.worldVault||localStorage).setItem('perigee.fairClouds',fair?'on':'off')}catch{}
  }
- const saved='perigee.sky.v1',rules={dayLock:false,calm:false}
+ const saved='perigee.sky.v1',defaults={dayLock:true,calm:false},rules={...defaults}
  function reset(){
   let v={}
   try{v=JSON.parse((globalThis.worldVault||localStorage).getItem(saved))||{}}catch{}
-  for(const k of Object.keys(rules))rules[k]=v[k]===true
+  for(const k of Object.keys(defaults))rules[k]=typeof v[k]==='boolean'?v[k]:defaults[k]
  }
  function apply(q){
   if(rules.calm){q.cover=-1;q.rain=q.charge=0;q.storm=null}
@@ -201,7 +201,7 @@ function walkStep(s,input){
  advance(s,DT,input)
  // Absorb footfalls in the vertical camera offset only. Never feed it
  // back into aiming, collision, targeting, hand position or physics.
- const contact=!s.riding&&!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
+ const contact=!s.rover&&!s.riding&&!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
  const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v)):0
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
@@ -581,11 +581,13 @@ function naturalStorm(q,wt){
  return 5
 }
 function stormKind(s){
+ if(s.eventStorm)return 6
  if(skyRules.calm)return 1
  if(s.climate)return s.climate
  return naturalStorm(s,weatherTime(s))||(s.charge>.2?4:s.rain>.1?3:0)
 }
 function stormLevel(s,id){
+ if(id===6&&s.eventStorm)return s.eventStorm.power
  if(!s.climate&&id>=3){
   const t=weatherTime(s)%440
   return id===5||id===6?1+Math.round(4*Math.sin(Math.PI*(id===5?(t-160)/41:(t-322)/53))):Math.max(1,Math.ceil(s.rain*5))
@@ -594,6 +596,7 @@ function stormLevel(s,id){
 }
 function flashPeriod(s){return 19.1-1.8*stormLevel(s,s.climate)}
 function advance(s,dt,input){
+ if(typeof buggy!=='undefined'&&s.body===0)buggy.coast?.(dt)
  s.time+=dt
  if(skyRules.calm){s.cover=-1;s.rain=s.charge=0}
  else{
@@ -610,6 +613,7 @@ function advance(s,dt,input){
  }
  if(s.walk){
   if(s.climb&&typeof giants!=='undefined'&&giants.ride(dt,input))return
+  if(s.rover&&!s.body)return buggy.drive(s,dt,input)
   run(s,dt,input);return
  }
  if(s.duskCruise){
@@ -719,12 +723,18 @@ function advance(s,dt,input){
 function view(s){
  // Footing, stair smoothing and jumps set eye height. Looking and
  // zooming stay independent of terrain grade, gait and movement speed.
- const h=s.walk?(s.riding&&!s.swim?s.riding.eye:1.72)+s.jump:s.h+6,high=smooth(8000,500000,h)
+ const h=s.rover?s.rover.z-s.feet+1.89:s.walk?(s.riding&&!s.swim?s.riding.eye:1.72)+s.jump:s.h+6,high=smooth(8000,500000,h)
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
- const pitch=s.cameraPitch??(s.walk?Math.max(-1.44,Math.min(1.54,s.tilt)):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
- const roll=-.105*high*(1-smooth(START,5500000,h))-.26*s.bank*smooth(25000,100000,h)
- const yaw=s.yaw,cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
+ // A banked chassis tilts the driver's horizon. Keep a gentler roll
+ // in the chase camera and rotate the slope when looking sideways.
+ const truck=s.rover,independent=truck&&!truck.grapple
+ const turn=independent?s.yaw-truck.heading:0
+ const grade=independent?truck.pitch*Math.cos(turn)+truck.roll*Math.sin(turn):truck?.pitch
+ const bank=independent?truck.roll*Math.cos(turn)-truck.pitch*Math.sin(turn):0
+ const pitch=s.cameraPitch??(truck?(s.third?s.tilt-(independent?.86:.54)*Math.atan(grade):s.tilt-.18-Math.atan(grade)):s.walk?Math.max(-1.44,Math.min(1.54,s.tilt)):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
+ const roll=s.cameraRoll??(independent?Math.atan2(bank,Math.hypot(1,grade))*(s.third?.23:1):-.105*high*(1-smooth(START,5500000,h))-.26*s.bank*smooth(25000,100000,h))
+ const yaw=s.yaw+(s.third?s.riding?.orbit||0:0),cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
  const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
  const basis=[add(mul(right,Math.cos(roll)),up,Math.sin(roll)),add(mul(up,Math.cos(roll)),right,-Math.sin(roll)),front]
  const axes=enu(unit(s.pos)),inertial=basis.map(a=>fromBasis(axes,a))

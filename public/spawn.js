@@ -119,7 +119,7 @@ const spawnLife=(()=>{
   const now=liveWorld.now()
   for(const [id,r] of animals){
    const age=now-r.born
-   if(age>lifetime||age< -1){animals.delete(id);continue}
+   if(age>lifetime&&(!r.returned||Math.hypot(r.cx-x,r.cy-y)>86)||age< -1){animals.delete(id);continue}
    if(Math.hypot(r.cx-x,r.cy-y)>86)continue
    if(r.fright){
     const q=r.fright,dt=Math.max(0,Math.min(.16,s.time-(q.last??s.time)))
@@ -149,8 +149,18 @@ const spawnLife=(()=>{
    push(r,-4)
   }
  }
+ // Hand a temporary mount back to wildlife at its new position. Keep
+ // its identity for adoption, targeting and suppression of the wild original.
+ function returnMount(r){
+  if(!mesh)return
+  animals.delete(r.id)
+  if(animals.size>=limit)animals.delete(animals.keys().next().value)
+  animals.set(r.id,{...r,resident:true,returned:true,born:liveWorld.now(),
+   cx:r.x,cy:r.y,cz:r.z,start:r.a,range:Math.min(2.3,.75+r.scale),
+   motion:0,phase:r.phase||0,fright:null})
+ }
  function adopt(id){
   if(animals.delete(id)&&room)liveWorld.post([5,-1,0,0,0,0,id])
  }
- return {attach:m=>mesh=m,place,hatch:t=>place(t,true),drawEgg,adopt,populate}
+ return {attach:m=>mesh=m,place,hatch:t=>place(t,true),drawEgg,adopt,populate,returnMount}
 })()

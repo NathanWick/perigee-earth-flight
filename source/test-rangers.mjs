@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,traits,regionHit,playerHit,hurt,wounds,down,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
@@ -15,6 +15,24 @@ function notify(v){log=v}
 function menu(v){paused=v}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
 trail.attach(m,c)
+assert.deepEqual($('belt').children.map(b=>b.id),[0,1,2,3,4,5,8,9].map(i=>'tool'+i))
+fieldcraft.lit=true
+trail.select(0)
+for(const i of [1,2,3,4,5,8,9,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+for(const expected of ['Clear','Dig','Fill','Level','Dev','Cavern','Clear']){
+ trail.key('Digit9')
+ assert.equal(trail.spadeMode||trail.beamMode,expected)
+ assert.equal(trail.kit()[0],9)
+}
+for(const mode of ['Torch','Ignite','Place','Launch','Torch']){
+ trail.key('Digit4')
+ assert.equal($('useItem').textContent,mode)
+ assert.equal(trail.kit()[0],4)
+}
+trail.key('Digit7');assert.equal(trail.beamMode,'Dig');assert.equal(trail.selected,8)
+trail.key('Digit8');assert(trail.torchTool)
+trail.cycle(1);assert.equal(trail.selected,4)
+trail.select(0);fieldcraft.lit=false
 function frame(x,y,dt=.3){
  s.time+=dt;s.lat=HOME_LAT+y/R;s.lon=HOME_LON+x/(R*Math.cos(HOME_LAT))
  const p=view(s)
@@ -141,6 +159,36 @@ const next=trail.water(0,0)
 assert(next.x!==dry.x||next.y!==dry.y)
 assert(m.freshWater(next.x,next.y))
 console.log('Blocked bank redirects to another wet point')
+const bear={id:9876,x:0,y:0,z:.69,type:trail.traits.findIndex(t=>t.bear),k:1,a:0}
+assert(bear.type>=0)
+for(const [x,z,part] of [[.684,1.08,1],[0,.79,0],[.403,.24,3],[-.411,.24,5]]){
+ assert.equal(trail.regionHit(bear,x,-5,z,[0,1,0]).part,part)
+}
+assert.equal(trail.regionHit(bear,2,-5,1,[0,1,0]),null)
+const ranger={kind:4,x:0,y:0,z:0,renderYaw:Math.PI/2}
+assert.equal(trail.regionHit(ranger,.32,-4,1.2,[0,1,0]).part,3)
+assert.equal(trail.regionHit(ranger,-.32,-4,1.2,[0,1,0]).part,2)
+trail.hurt(bear,true,0,true,4)
+const hit=trail.wounds.get(bear.id)
+assert.equal(hit.hp,119)
+assert(hit.condition[4]<1&&hit.condition[5]===1&&hit.angry>0)
+trail.hurt(bear,true,0,true,0)
+assert.equal(hit.hp,51)
+trail.hurt({...bear,id:9877},true,0,true,1)
+assert(trail.down.has(9877))
+trail.hurt({...bear,id:9878,type:17},true,0,true,0)
+assert(trail.down.has(9878))
+const deaths=trail.state.deaths
+trail.playerHit(35,4,'Bear')
+assert(trail.gait<1&&trail.state.hp>0)
+assert(trail.playerHit(1000,1,'Bear'))
+assert.equal(trail.gait,1)
+assert.equal(trail.state.deaths,deaths+1)
+assert.equal(trail.state.hp,100)
+trail.playerHit(1000,1,'Bear')
+assert.equal(trail.state.deaths,deaths+1)
+assert.equal(stowed,27)
+console.log('Hit zones, bear survival, bird damage, player limp, death, retention and grace passed')
 
 `)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert)
 assert.deepEqual(JSON.parse(data.get('perigee.rangers.1')).done,[2,4,3])

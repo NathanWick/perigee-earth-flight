@@ -2,6 +2,7 @@
 // group blocks walking. Each active request has its own inactivity deadline.
 const earthBoot=(()=>{
  const el=id=>document.getElementById(id),start=performance.now()
+ let statusLine='',phaseStart=0
  let pulse=null,done=false,stopped=false,stage='Loading the surface engine',hull,level=0
  const lab=!!el('preview')
  try{level=Number((globalThis.worldVault||localStorage).getItem('perigee.quality1'))||0}catch{}
@@ -17,11 +18,15 @@ const earthBoot=(()=>{
  }catch{}
  const show=(value,title,detail='')=>{
   if(stopped||done)return
-  stage=title;pulse=performance.now()
+  pulse=performance.now()
+  if(stage!==title)phaseStart=pulse
+  stage=title
   if(lab){el('run').textContent=title+'   '+Math.floor(value)+'%';return}
   el('phase').textContent=title
   el('progress').value=value
-  el('stepInfo').textContent=Math.floor(value)+'%   ·   '+detail
+  const percent=value>=87&&value<89?value.toFixed(1):Math.floor(value)
+  statusLine=percent+'%   ·   '+detail
+  el('stepInfo').textContent=statusLine
  }
  function fail(error){
   if(stopped)return
@@ -34,12 +39,16 @@ const earthBoot=(()=>{
   }
   stopped=true;clearInterval(watch)
   el('phase').textContent='Earth could not start'
-  el('stepInfo').textContent=stage+' · '+error.message
+  el('stepInfo').textContent=stage+(statusLine?' · '+statusLine:'')+' · '+error.message
   el('retry').hidden=false;el('retry').focus()
  }
  const watch=setInterval(()=>{
   // The ordered script loader can still be waiting for perigeeready.
   if(done||stopped||pulse===null)return
+  // A slow download should be identifiable even while no packets arrive.
+  // This clock is display only. It must never reset the inactivity timeout.
+  const seconds=Math.floor((performance.now()-phaseStart)/1000)
+  if(!lab&&seconds>=2)el('stepInfo').textContent=statusLine+' · '+seconds+' s'
   if(performance.now()-pulse>22000)fail(Error('No progress for 22 seconds'))
  },1000)
  if(!lab){
@@ -110,8 +119,24 @@ const earthBoot=(()=>{
  async function setup(){
   show(2,'Loading the surface engine','Requesting Earth files')
   let got=[0,0,0,0]
-  const chart=typeof earthChart==='undefined'?null:earthChart.load(download).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=130','hull.bin?v=117','sward.webp','weather-field.bin']
+  const atlasFiles=new Map(),names={'drainage.bin':'River network','district.png':'Lake shores','watershed.png':'Watersheds','slopes.webp':'Slopes'}
+  let atlasStep='',waitingForChart=false
+  function atlasProgress(label){
+   if(label)atlasStep=label
+   if(!waitingForChart)return
+   const pending=[...atlasFiles].filter(([,v])=>!v.done),n=atlasFiles.size-pending.length
+   const [name,file]=pending[0]||[]
+   const text=file?name+' · '+Math.ceil(file.bytes/1024)+' KiB'+(file.size?' / '+Math.ceil(file.size/1024)+' KiB':''):atlasStep||'Preparing waterways'
+   show(88+n*.25,'Loading geography · '+n+' / 4',text)
+  }
+  async function layer(path){
+   const file={bytes:0,done:false}
+   atlasFiles.set(names[path.split('?')[0]]||path,file)
+   try{return await download(path,(bytes,size)=>{Object.assign(file,{bytes,size});atlasProgress()})}
+   finally{file.done=true;atlasProgress()}
+  }
+  const chart=typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
+  const files=['earth3d.wasm?v=152','hull.bin?v=117','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
@@ -133,21 +158,35 @@ const earthBoot=(()=>{
     report(i,j+32);await delay()
    }
   }
-  show(87,'Reading coastlines','Terrain and water masks')
-  await habitat.load
+  // Expose actual work during the old 87% pause. Let the browser paint
+  // between synchronous table copies, indexing and texture generation.
+  const stagePaint=async(n,title,detail)=>{show(n,title,detail);await new Promise(resolve=>setTimeout(resolve,17))}
+  habitat.watchCoast?.((n,pending)=>show(87+n*.2,'Reading coastlines · '+n+' / 4',pending.join(' · ')||'Land and water masks ready'))
+  try{await habitat.load}finally{habitat.watchCoast?.(null)}
+  await stagePaint(88,'Mapping coastlines','Continents · Islands · Waterways')
   if(!habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))throw Error('Coast data unavailable')
   new Uint8Array(m.memory.buffer,m.islands(),768*1024).set(habitat.islands())
   m.enableCoast()
-  if(chart&&await chart)earthChart.attach(m,await chart)
+  waitingForChart=true;if(chart)atlasProgress()
+  const bytes=await chart
+  waitingForChart=false
+  if(bytes){
+   const [count]=new Uint32Array(bytes,0,1)
+   await stagePaint(89,'Indexing rivers and lakes',count.toLocaleString()+' channel segments')
+   earthChart.attach(m,bytes)
+  }
+  await stagePaint(90,'Preparing the sky','Weather and spacecraft')
   if(clouds.byteLength!==425984)throw Error('Incomplete atmospheric field')
   new Uint8Array(m.memory.buffer,m.weatherField(),clouds.byteLength).set(new Uint8Array(clouds))
   m.weatherReady()
   new Uint8Array(m.memory.buffer,m.hull(),model.byteLength).set(new Uint8Array(model))
+  await stagePaint(91,'Decoding terrain','Ground texture · 1,024 × 1,024')
   const bmp=await createImageBitmap(new Blob([grass],{type:'image/webp'}))
   if(bmp.width!==1024||bmp.height!==1024)throw Error('Invalid ground texture')
   const temp=document.createElement('canvas');temp.width=temp.height=2048
   const g=temp.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,2048,2048);bmp.close()
   new Uint8Array(m.memory.buffer,m.grass(),16777216).set(g.getImageData(0,0,2048,2048).data)
+  await stagePaint(92,'Weaving grass','Surface detail · 2,048 × 2,048')
   m.weaveGrass()
   temp.width=0;temp.height=0
   show(93,'Restoring Pinecrest','Buildings and companions')

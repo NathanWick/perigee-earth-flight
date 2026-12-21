@@ -15,7 +15,7 @@ void indexFaces(){
 double surfaceHit[13];
 API(digFace) double* digFace(double x,double y,double z,float u,float v,float w,float reach){
  const auto &r=retained;
- if(!r.valid||r.rev!=revision||reach<=0||reach>24.01f)return nullptr;
+ if(!r.valid||r.rev!=revision||reach<=0)return nullptr;
  // adj stores the final displaced vertex in the frame of the last bake.
  // Preserve the camera residual separately even across the date line.
  V origin={float(x-r.eye.x)-r.tail.x,float(y-r.eye.y)-r.tail.y,float(z-r.eye.z)};
@@ -41,10 +41,20 @@ API(digFace) double* digFace(double x,double y,double z,float u,float v,float w,
  };
  // Walk the narrow band around the cursor. Each bucket is visited once,
  // regardless of how much of a large chamber happens to be visible.
- float a=float(x-r.x),b=float(y-r.y),endX=a+u*reach,endY=b+v*reach;
- for(int cy=fl(mn(b,endY))-2;cy<=fl(mx(b,endY))+2;cy++)
- for(int cx=fl(mn(a,endX))-2;cx<=fl(mx(a,endX))+2;cx++){
-  if(ab((cx+.5f-a)*v-(cy+.5f-b)*u)>2)continue;
+ // Clip the traversal to the retained grid, never the hit distance.
+ // Scan a constant-width strip along its major axis. A long ray must
+ // neither wrap the 128-cell hash nor walk a whole bounding rectangle.
+ bool swap=ab(v)>ab(u);
+ float a=float(swap?y-r.y:x-r.x),b=float(swap?x-r.x:y-r.y);
+ float along=swap?v:u,across=swap?u:v;
+ constexpr int edge=radius+1;
+ float end=a+along*reach;
+ int first=fl(mx(-edge,mn(a,end)-2)),last=fl(mn(edge,mx(a,end)+2));
+ for(int major=first;major<=last;major++){
+  float mid=b+(major+.5f-a)*(along?across/along:0);
+  int lo=fl(mx(-edge,mid-3)),hi=fl(mn(edge,mid+3));
+  for(int minor=lo;minor<=hi;minor++){
+  int cx=swap?minor:major,cy=swap?major:minor;
   for(int link=heads[index(cx,cy)];link;link=nextFace[link-1]){
    int j=link-1;
    const auto &f=faces[j];
@@ -68,6 +78,7 @@ API(digFace) double* digFace(double x,double y,double z,float u,float v,float w,
     triangle(p.adj,q.adj,s.adj,j);triangle(s.adj,t.adj,p.adj,j);
    }
   }
+  }
  }
  if(selected<0)return nullptr;
  const auto &f=faces[selected];
@@ -83,6 +94,16 @@ API(digFace) double* digFace(double x,double y,double z,float u,float v,float w,
  // is clamped to the original rock. Guessing the layer from p.k or hitZ
  // can put a cut in a different ledge while leaving this one intact.
  float cutZ=mx(f.bottom,mn(f.top,float(hitZ)));
+ // A closed mesh has end curtains at the edge of the retained cells.
+ // If the next column is actually air, return control to digRay so it
+ // continues along the opening instead of stamping empty space.
+ if(!nz&&best>24){
+  const auto &column=probe(i,j,cutZ);
+  for(int k=0;k<column.n;k++){
+   const auto &air=column.air[k];
+   if(cutZ>air.lo+.001f&&cutZ<air.hi-.001f)return nullptr;
+  }
+ }
  surfaceHit[0]=x+u*best;surfaceHit[1]=y+v*best;surfaceHit[2]=hitZ;
  surfaceHit[3]=i;surfaceHit[4]=j;surfaceHit[5]=nx;surfaceHit[6]=ny;surfaceHit[7]=nz;
  surfaceHit[8]=best;surfaceHit[9]=cutZ;

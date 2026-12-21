@@ -29,8 +29,12 @@ function specimen(i){
   i>=79&&i<=81?.314:i>=82&&i<=84?.065:i===85||i===86?.447:.78
  p.set([0,0,i,0,0,spread?-1.13:-.63,1,pose,.22,0,-3,0,0,0,-1,0])
  m.render(320,240,0,0)
- const v=f(m.geometry(),m.herdEnd()*4),u=new Uint32Array(v.buffer,v.byteOffset,v.length)
+ const v=f(m.geometry(),m.herdEnd()*4)
  assert(v.length>0,'missing model '+i)
+ return portrait(v,w,h,i)
+}
+function portrait(v,w,h,i){
+ const u=new Uint32Array(v.buffer,v.byteOffset,v.length)
  const X=[],Y=[]
  for(let j=0;j<v.length;j+=4){X.push(v[j]/v[j+2]);Y.push(-v[j+1]/v[j+2])}
  const l=Math.min(...X),t=Math.min(...Y),r=Math.max(...X),b=Math.max(...Y)
@@ -47,11 +51,43 @@ function specimen(i){
    if(d<0||e<0||d+e>1)continue
    const id=j*W+n,depth=(1-d-e)/v[a*4+2]+d/v[B*4+2]+e/v[C*4+2]
    if(z[id]>=depth)continue
-   z[id]=depth;pixels.writeUInt32LE((u[a*4+3]|0xff000000)>>>0,id*4)
+   z[id]=depth;let color=u[a*4+3]
+   if(w>=220){
+    let q=u[B*4+3],r=u[C*4+3]
+    const blend=k=>Math.round((color>>>k&255)*(1-d-e)+(q>>>k&255)*d+(r>>>k&255)*e)
+    color=blend(0)|(blend(8)<<8)|(blend(16)<<16)
+   }
+   pixels.writeUInt32LE((color|0xff000000)>>>0,id*4)
   }
  }
  assert(z.some(n=>n>0),'empty portrait '+i)
  return sharp(pixels,{raw:{width:W,height:H,channels:4}}).resize(w,h).raw().toBuffer()
+}
+if(process.argv.includes('--explorers')){
+ const width=440,height=576
+ const layers=[],hashes=new Set()
+ c.fill(0);c.set([0,0,1.72,1.38,0,-1,1.235,...basis(0),0])
+ c[20]=c[128]=c[170]=1
+ c.set([1,.36,-.66,.65,1,.5,.46,-.55,.73],170)
+ const pilot=f(m.playerPose(),41)
+ for(let i=0;i<11;i++){
+  pilot.fill(0)
+  pilot.set([1,0,-4,.74,1,.2,0,0,0,0,0,Math.PI-.38]);pilot[40]=i
+  c[128]=0
+  m.prepareFrame(480,480,1,0)
+  const start=m.visualPass(9)
+  c[128]=1
+  m.prepareFrame(480,480,1,0)
+  const n=m.visualPass(9)-start,v=f(m.geometry()+start*16,n*4)
+  assert(n>300&&n<30000,'bad vertex count '+n)
+  const input=await portrait(v,width,height,i)
+  hashes.add(input.toString('base64'))
+  layers.push({input,raw:{width,height,channels:4},left:i*width,top:0})
+ }
+ assert.equal(hashes.size,11)
+ await sharp({create:{width:width*11,height,channels:4,background:'#0000'}}).composite(layers).webp({quality:93}).toFile('public/explorers.webp')
+ console.log('Baked eleven distinct explorers from production meshes')
+ process.exit()
 }
 async function bake(){
  for(let i=0;i<count;i++){

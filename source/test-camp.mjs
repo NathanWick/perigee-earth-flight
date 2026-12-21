@@ -7,10 +7,13 @@ const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
 const code=['physics','universe','alpine','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
-const run=()=>{
+const run=(online=false)=>{
  const el={},$=id=>el[id]??=stub()
+ const stream=online?`const room='a'.repeat(32),liveWorld={on(id,fn){if(id===1)this.handler=fn},post(row){this.last=row;this.handler(row,{age:0,id:crypto.randomUUID().replaceAll('-',''),mine:true})}}`:''
+
  $('toolTabs').children=[stub(),stub(),stub()]
  return Function('wasm','c','$','document','window','canvas','localStorage','handlers',`
+ ${stream}
  let audio=false,panel='',paused=false,joined=false,festive=true,pad={using:false},s,notice
  function notify(t){notice=t}
  function menu(v){paused=v}
@@ -23,10 +26,11 @@ const run=()=>{
   c[20]=1;c[21]=wasm.elevation(x,y);c[128]=1
   c.set([1,...p.sun,smooth(-.155,.235,p.sun[2]),(p.solar.days%1)*TAU,-.62,-.55,.56,0],170)
   fieldcraft.frame(p,x,y)
+  if(s.third)p.shoulder=p.basis[0].map((v,i)=>v*.64+p.basis[1][i]*.36-p.basis[2][i]*4)
   return p
  }
  function at(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0);s.tilt=.38;return frame()}
- return {s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
+ return {last:()=>liveWorld.last,s,skyRules,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
  `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),storage,{})
 }
 let game=run()
@@ -118,6 +122,8 @@ const fx=c[193],fy=c[194]
 reload();game.at(fx,fy-1.85)
 assert.equal(c[192],1)
 assert.equal(game.kit.logs,1)
+assert(game.skyRules.dayLock&&frame(.05).sun[2]>.4)
+game.skyRules.set(game.s,'dayLock',false)
 key('Z');game.$('waitFire').onclick()
 assert(frame(.05).sun[2]<0)
 const ember=brightness()
@@ -163,12 +169,12 @@ assert.notEqual(bag().drops[0].pose[0],bag().drops[1].pose[0])
 reload();gather();assert.equal(game.kit.logs,6)
 reload();game.at(-10,5.8)
 assert(!game.kit.target?.stump)
-game.kit.reward(6)
-for(const name of ['axe','torches','spade','pick','sword'])game.$('make'+name).onclick()
+game.kit.reward(4)
+for(const name of ['axe','torches','pick','sword'])game.$('make'+name).onclick()
 assert.equal(game.kit.logs,0)
 reload()
 assert.equal(game.kit.goods.torches,2)
-for(const name of ['axe','spade','pick','sword'])assert(game.kit.goods[name])
+for(const name of ['axe','pick','sword'])assert(game.kit.goods[name])
 console.log('Two separate stump logs, workbench costs and tools after reload passed')
 game.at(0,0);game.kit.useCraft(7)
 assert.equal(game.kit.goods.torches,1,game.notice)
@@ -189,6 +195,29 @@ game.forge.undo();game.forge.undo()
 game.at(-3516,0);draw()
 assert(wasm.oreCount()>0)
 const veins=new DataView(wasm.memory.buffer,wasm.oreList(),4096)
+const shapes=()=>Array.from({length:wasm.oreCount()},(_,i)=>[
+ veins.getInt32(i*16,true),veins.getInt32(i*16+4,true),veins.getInt32(i*16+8,true),wasm.oreCrystals(i)])
+const initialShapes=shapes()
+assert.deepEqual([...new Set(initialShapes.map(s=>s[3]))].sort(),[2,3,4])
+game.at(40,165);draw();game.at(-3516,0);draw()
+assert.deepEqual(shapes(),initialShapes,'Revisiting must preserve ore positions, types and crystals')
+// Steep slopes should host most surface clusters. Include actual
+// lowlands and flatter uplands, where occasional loose finds are valid.
+{
+let face=0,flat=0,count=0
+for(const [a,b] of [[-3516,0],[-3750,250],[-3400,-900],[0,3580],[0,3800],[200,100],[3600,0]]){
+ game.at(a,b);draw()
+ for(const [i,j] of shapes()){
+  const x=i+.5,y=j+.5,z=wasm.terrainLevel
+  const slope=Math.hypot(z(x+2,y)-z(x-2,y),z(x,y+2)-z(x,y-2))/4
+  count++;if(slope>.33)face++;if(slope<.15)flat++
+ }
+}
+assert(count>10&&face/count>.75&&flat>0&&flat/count<.12,{count,face,flat})
+game.at(-3516,0);draw()
+assert.deepEqual(shapes(),initialShapes)
+console.log('Stable ore and crystal counts', {count,face,flat})
+}
 let mined=false
 for(let j=0;j<wasm.oreCount();j++){
  const x=veins.getInt32(16*j,true),y=veins.getInt32(16*j+4,true)
@@ -223,7 +252,11 @@ game.at(0,0)
 dig()
 assert.equal(wasm.terrainLevel(0,3),-.5)
 for(let i=0;i<80;i++)game.step()
+// Aim back down at the lowered centre. At the old angle the now
+// unbounded laser passes over it and lands one cell farther away.
+game.s.tilt=Math.atan2(1.72+.5,4)
 game.kit.useCraft(6,'Fill')
+assert.equal(wasm.terrainLevel(0,4),0)
 assert.equal(wasm.terrainLevel(0,3),0)
 console.log('Underfoot scoop, gravity, save reload, undo, aimed scoop and refill passed')
 // Follow actual controls and 120 Hz gravity through previously sampled rock.
@@ -337,6 +370,13 @@ assert.equal(bag().drops.length,n+1)
 game.forge.world('wood-test')
 accept(['fell',-10,8,99,50],cutOp('remote-half',57),cutOp('local-half',57),cutOp('local-base',53))
 assert.equal(bag().drops.length,n+1)
+// The durable tree edit can arrive before its live axe event. The server
+// deduplicates IDs, so replaying it must never leave an unacknowledgeable edit.
+const lateStem=['late-stem',6*512+100,1100,24*2097152+742*1024,61]
+accept(lateStem)
+assert(game.forge.campEdit(...lateStem.slice(1),lateStem[0]))
+assert.equal(game.forge.payload().edits.length,0)
+assert.equal(game.forge.history().filter(r=>r.op[0]===lateStem[0]).length,1)
 console.log('Concurrent stump hits and journal replay passed')
 // A half-chopped solo tree must survive a complete WASM marks reset,
 // an unrelated world load and a return to solo, exactly once.
@@ -397,3 +437,21 @@ assert(game.kit.target?.stump&&game.kit.target.need===1)
 assert(cut());frame(.25);frame(.64)
 assert(!game.kit.target?.stump)
 console.log('Low cut left a single removable stump section')
+
+ // Aim the over-shoulder reticle exactly at a trunk. A straight swing
+ // from the player's centre misses it even though it is within reach.
+data.clear();wasm.resetWorld();wasm.clearGrove();c.fill(0)
+ game=run(true)
+ game.s.third=true
+ game.at(-10.64,5.8);frame(.04)
+ assert.equal(game.kit.target.x,-10)
+ assert(wasm.axeContact(-10.64,5.8,1.72,0,.38,-10,8,14)<0)
+ assert(cut());frame(.24)
+ assert.equal(game.last()[0],1)
+ assert.equal(game.last()[1],-10)
+ assert(wasm.cutLayers(-10,8)>0)
+ frame(.6)
+ const previousHit=game.last()
+ game.at(-10.64,4);frame(.04);cut();frame(.24)
+ assert.equal(game.last(),previousHit,'camera must never extend reach')
+ console.log('Shared over-shoulder axe contact, replayed notch and out-of-range miss passed')

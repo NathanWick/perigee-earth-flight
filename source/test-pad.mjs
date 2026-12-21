@@ -14,7 +14,7 @@ const $=id=>{
 }
 const commands=Array.from(read('source/shell.html','utf8').matchAll(/<div( data-flight| data-walk)? data-action="(\w+)" data-kind="(\w+)">.*?<span[^>]*>([^<]+)/g),
  ([,flight,action,kind,textContent])=>({
-  dataset:{action,kind,flight:flight===' data-flight'?flight:undefined,walk:flight===' data-walk'?flight:undefined},textContent,style:{},setAttribute(k,v){this[k]=v}
+  dataset:{action,kind,flight:flight===' data-flight'?flight:undefined,walk:flight===' data-walk'?flight:undefined},textContent,querySelector(){return null},style:{},setAttribute(k,v){this[k]=v}
  }))
 const dial=$('padWheel')
 dial.style.setProperty=(k,v)=>dial.style[k]=v
@@ -32,6 +32,11 @@ const game=Function('navigator','document','$','events',`
  const fieldcraft={releaseAxe(){},key(k){events.push(k)}}
  const trail={stopBeam(){},key(){return false},action(){return false},cycle(i){events.push('slot'+i)}}
  function releaseSteering(){}
+ const godMode={enter(){events.push('god')}}
+ const buggy={drive(){},toggle(kind){
+  if(kind==='tractor')s.rover={tractor:true,plow:false}
+  else delete s.rover
+ },plow(){s.rover.plow=!s.rover.plow}}
  const landingSpeed={close(){},available:()=>false,padInput:()=>false}
  const handlers={KeyK:()=>events.push('orbit hold'),KeyY:()=>events.push('home'),KeyV:()=>events.push('camera'),KeyM:()=>events.push('sound')}
  function openPanel(p){panel=p}
@@ -78,11 +83,12 @@ function keyboardWheel(ship){
  assert.match($('wheelTip').textContent,/Enter/)
  assert.match($('wheelCancel').textContent,/Esc/)
  assert.equal(commands.find(i=>i.dataset.action==='craft').hidden,ship)
+ assert.equal(commands.find(i=>i.dataset.action==='sprint').hidden,ship)
  for(let i=0;i<3;i++)keyboard('ArrowLeft')
  assert.equal(dial.dataset.choice,'groupView')
  keyboard('Enter')
  assert.equal(dial.dataset.page,'view')
- assert.equal(dial.dataset.choice,ship?'fps':'sprint')
+ assert.equal(dial.dataset.choice,'fps')
  keyboard('ArrowDown')
  keyboard('ArrowUp')
  keyboard('Escape')
@@ -160,10 +166,10 @@ console.log('L3 press, hold, idle, wheel speed and toggle off passed')
   }
   assert.deepEqual(events.splice(0),[expected])
  }
- checkMode(6)
- tap(10);assert(step().boost);checkMode(6);tap(10)
+ checkMode(8)
+ tap(10);assert(step().boost);checkMode(8);tap(10)
  game.s.wings=true;game.s.jump=18
- checkMode(6,1)
+ checkMode(8,1)
  game.s.wings=false;game.s.jump=game.s.jv=0
  delete tool.spadeMode
  tool.handTorch=true;checkMode(3);delete tool.handTorch
@@ -250,6 +256,16 @@ tap(3);assert.deepEqual(game.s.ship,oldShip);assert(game.s.walk)
 game.companions.quickRide=()=>{events.push("ride");return true}
 tap(3);assert.equal(events.pop(),"ride");assert(game.s.walk)
 delete game.companions.quickRide
+game.s.rover={contacts:4,vz:0,pitch:0}
+assert.equal(step(7).forward,1)
+assert.equal(step(6).forward,-1)
+assert(step(7,0).handbrake)
+assert(step(10).boost)
+tap(14);assert.equal(events.pop(),'camera')
+tap(3);assert(!game.s.rover)
+step()
+assert(!step().boost)
+console.log('Truck controls for throttle, brake, drift, boost, camera and pack passed')
 function wheel(dir){
  step(4,5);game.step(t+=649);assert($('padWheel').hidden);game.step(t+=1)
  assert(!$('padWheel').hidden)
@@ -269,14 +285,14 @@ function confirm(){padDevice.axes.fill(0);tap(0)}
 function testRing(ship){
  step(4,5);game.step(t+=1010)
  const main=visible(),found=[]
- assert.deepEqual(main.map(i=>i.dataset.kind),['warp','crew','viewKey','world',...(ship?[]:['craft']),'pilot','view','soundKey','nav'])
+ assert.deepEqual(main.map(i=>['god','sprint'].includes(i.dataset.action)?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world',...(ship?[]:['craft','sprint']),'pilot','view','soundKey','nav'])
  const geometry=()=>visible().map(item=>[item.style.left,item.style.top,item.style.width,item.style.height])
  const before=geometry()
  for(const parent of main){
   point(parent)
   assert.equal(dial.dataset.choice,parent.dataset.action)
   assert.equal(parent['aria-current'],'true')
-  game.step(t+=980)
+  game.step(t+=760)
   assert(!dial.hidden)
   assert.deepEqual(geometry(),before,'browsing cannot move or resize categories')
   const kind=parent.dataset.kind
@@ -292,7 +308,9 @@ function testRing(ship){
   assert.equal(dial.dataset.choice,'','held direction must not pick a destination')
   const items=visible(),fixed=geometry()
   assert(items.length>1&&items.length<=11)
-  if(kind==='warp')assert.equal(items.length,9)
+  if(kind==='vehicles')assert.deepEqual(items.map(i=>i.dataset.action),['buggy','roadster','tractor','front','ski'])
+  if(kind==='warp')assert.equal(items.length,10)
+  if(kind==='view')assert(items.includes(action('character')),'Character must be available in Settings')
   // Rotate straight to another sector without centring first.
   if(kind==='warp'){point(items[2]);assert.equal(dial.dataset.choice,'mountain')}
   padDevice.axes.fill(0);step()
@@ -301,7 +319,7 @@ function testRing(ship){
    assert.equal(dial.dataset.choice,item.dataset.action)
    assert.equal(item.dataset.kind,kind)
    assert.equal(item['aria-current'],'true')
-   game.step(t+=975);assert(!dial.hidden&&dial.dataset.page===kind)
+   game.step(t+=755);assert(!dial.hidden&&dial.dataset.page===kind)
    found.push(item.dataset.action)
   }
   assert.deepEqual(geometry(),fixed)
@@ -318,11 +336,12 @@ function testRing(ship){
   assert.deepEqual(geometry(),before)
  }
  const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined)
- assert.equal(found.length,ship?37:28)
+ assert.equal(found.includes('roadster'),!ship)
+ assert.equal(found.length,ship?42:39)
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
  point(action(ship?'groupPilot':'groupWarp'));confirm()
  point(action(ship?'orbitHold':'coast'))
- game.step(t+=999);assert(!dial.hidden)
+ game.step(t+=779);assert(!dial.hidden)
  game.step(t+=1);assert(dial.hidden)
  padDevice.axes.fill(0);step()
  assert.equal(events.pop(),ship?'orbit hold':'[data-explore="coast"]')
@@ -334,17 +353,49 @@ function testRing(ship){
  assert.equal(events.length,0)
 }
 testRing(false)
+{
+ const opened=[]
+ globalThis.quickFind={open:(entries,controller)=>opened.push({entries,controller}),move:()=>false}
+ step(4,5);game.step(t+=1010);step();tap(2)
+ assert(!dial.hidden&&opened.length===0,'a tap must not enter search')
+ step(2);game.step(t+=550);step()
+ assert(dial.hidden&&opened[0].controller)
+ assert(opened[0].entries.some(item=>item.tags==='ski')&&!opened[0].entries.some(item=>item.tags.startsWith('group')))
+ keyboard('Tab');keyboard('Slash');step()
+ assert(dial.hidden&&!opened[1].controller)
+ delete globalThis.quickFind
+}
+step(4,5);game.step(t+=1010)
+point(action('groupVehicles'));confirm()
+point(action('tractor'));confirm();step()
+assert(dial.hidden&&game.s.rover.tractor)
+tap(13);assert(game.s.rover.plow)
+tap(13);assert(!game.s.rover.plow)
+tap(3);assert(!game.s.rover)
+for(const enabled of [true,false]){
+ step(4,5);game.step(t+=1010)
+ point(action('sprint'));confirm()
+ assert(dial.hidden)
+ assert.equal(step().superSprint,enabled)
+}
+step(4,5);game.step(t+=1010)
+point(action('god'));confirm();step()
+assert(dial.hidden)
+assert.deepEqual(events.splice(0),['god'])
 // Releasing both shoulders and returning to neutral retains the selection.
 step(4,5);game.step(t+=1002)
-point(action('view'));game.step(t+=830);padDevice.axes.fill(0);step();game.step(t+=2020)
+point(action('view'));game.step(t+=620);padDevice.axes.fill(0);step();game.step(t+=2020)
 step();step()
 assert(!dial.hidden&&dial.dataset.choice==='view')
+assert.equal(dial.dataset.filling,'')
 assert.equal(events.length,0)
 tap(0);step()
 assert(dial.hidden)
 assert.deepEqual(events.splice(0),['camera'])
 step(4,5);game.step(t+=1002)
-point(action('sound'));game.step(t+=999)
+point(action('sound'));game.step(t+=390)
+assert.equal(dial.dataset.filling,'pad')
+game.step(t+=389)
 assert(!dial.hidden&&dial.dataset.choice==='sound')
 assert.equal(events.length,0)
 game.step(t+=1);game.step(t+=2050);padDevice.axes.fill(0);step()
@@ -369,7 +420,7 @@ testRing(true)
 keyboardWheel(true)
 step()
 console.log('Tab wheel, Settings, Sound, cancel, blur and focus protection passed on foot and in ship')
-console.log('All 28 walking and 37 ship wheel targets, fine steps, cancel, Orbit and Coast passed')
+console.log('All 33 walking and 40 ship wheel targets, fine steps, cancel, Orbit and Coast passed')
 step(7);assert(!game.s.landed)
 console.log('Y left the ship alone, wheel recalled and boarded, then RT launched')
 padDevice.axes=[0,-1,.85,.4]

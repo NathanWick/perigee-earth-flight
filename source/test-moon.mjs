@@ -10,6 +10,8 @@ const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.was
 m.prepare();m.bake()
 Function('window','self','module','exports','require','Image','assert','m',code+`
 const s=home(),W=480,H=270,dpr=1,hidden=true,markers=[]
+// This full-moon fixture depends on the date's actual Sun direction.
+skyRules.set(s,'dayLock',false,true)
 const alpine={weight:p=>smooth(8200,4750,p.h)}
 let drawn=0
 const ctx={save(){},restore(){},translate(){},drawImage(){drawn++}}

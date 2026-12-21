@@ -222,8 +222,8 @@ if(f>=dog&&f<=hedgehog){
   }
   auto step=footfall(phase,i,j,strideWeight,sm(.62f,1,strideWeight));
   float u=i*len*.597f,v=j*w*.647f,shift=step.reach*(hog?.29f:.86f);
-  V base=pos(u,v,back),foot=pos(u+shift,v,.057f+step.lift);
-  foot.z+=supportAt(foot.x,foot.y,z,k*.18f)-z;
+  V base=pos(u,v,back),foot=pos(u+shift+i*.076f*catchWeight,v+j*.06f*catchWeight,.057f+step.lift);
+  foot.z+=supportAt(foot.x,foot.y,z,k*.18f)-origin.z;
   V knee=mix(base,foot,.55f)-axisX*(i*(.054f+.57f*step.lift));
   float thick=build.leg;
   V sock=stock||f==pig||t==106?espresso:canine||domestic?chin:leg;

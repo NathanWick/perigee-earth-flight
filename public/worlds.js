@@ -2,7 +2,7 @@
 // of the continental rasters, the renderer heap, or a multiplayer room.
 globalThis.worlds=(()=>{
  const vault=worldVault,by=id=>document.getElementById(id)
- let loaded=false,suspended=false,switching=false,busy=false,flushing=false,timer,mode,needsSound=false
+ let loaded=false,suspended=false,switching=false,busy=false,flushing=false,timer,mode
  let lastError='',lastSolo
  const title=()=>{by('worldLabel').textContent=vault.current.name}
  const status=text=>{by('worldMessage').textContent=text}
@@ -38,14 +38,21 @@ globalThis.worlds=(()=>{
  function pilot(q){
   const out=scalars(q)
   for(const k of ['pos','vel','nose','columnTarget'])if(Array.isArray(q[k])&&q[k].length===3&&q[k].every(Number.isFinite))out[k]=[...q[k]]
-  for(const k of ['ship','trip','landingPlan','departure','homing','duskCruise','exitHop'])if(q[k])out[k]=scalars(q[k])
+  for(const k of ['ship','trip','landingPlan','departure','homing','duskCruise','exitHop','skydive'])if(q[k])out[k]=scalars(q[k])
   // Re-evaluate the path and pad clearance when resuming a return flight.
   if(out.homing)out.homing={emergency:!!out.homing.emergency}
   return out
  }
  function validate(r){
   if(!r)return
+  globalThis.garden?.validate(r.garden)
+  if(typeof buggy!=='undefined')buggy.validate?.(r.vehicles)
   const q=r.player,geo=o=>o&&Math.abs(o.lat)<=1.571&&Math.abs(o.lon)<=4*Math.PI&&Number.isFinite(o.yaw)
+  if(q.skydive){
+   const d=q.skydive
+   if(!q.walk||q.body||!['lat','lon','floor','time','z','bank','load','inflation'].every(k=>Number.isFinite(d[k]))||
+     Math.abs(d.lat)>1.571||Math.abs(d.lon)>4*Math.PI||d.inflation<0||d.inflation>1)throw Error('Invalid skydive')
+  }
   if(!geo(q)||!validBody(q.body)||!['h','v','pitch','time'].every(k=>Number.isFinite(q[k]))||
      !['pos','vel','nose'].every(k=>Array.isArray(q[k])&&q[k].length===3&&q[k].every(x=>Number.isFinite(x)&&Math.abs(x)<1e18))||
      (q.walk&&!geo(q.ship))||q.trip&&(!validBody(q.trip.from)||!validBody(q.trip.to)||!geo(q.trip)||!(q.trip.duration>0))||
@@ -57,9 +64,9 @@ globalThis.worlds=(()=>{
   try{
    fieldcraft.flush();trail.flush();companions.flush()
    return {streams:vault.current.streams===1?1:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
-    player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio||needsSound,
+    player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
-    flood:waterLab.snapshot()
+    driving:!!s.rover,vehicles:typeof buggy!=='undefined'?buggy.snapshot?.():undefined,garden:globalThis.garden?.snapshot(),flood:waterLab.snapshot()
    }}
   }finally{flushing=false}
  }
@@ -72,22 +79,24 @@ globalThis.worlds=(()=>{
    if(!Number.isInteger(s.climate)||s.climate<0||s.climate>=forecasts.length)s.climate=0
    flightDeck.restoreHull(r.hull)
    firstPerson=r.firstPerson!==false
-   needsSound=!!r.sound&&!audio
    const {utc,speed,follow,figures}=r.sky
    skyTime.set(follow?Date.now():utc,speed,!!follow);skyTime.figures=!!figures
    sightings.clear();scanMask=0;extraSightings.clear()
    for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id)
    waterLab.restore(r.flood)
   }
+  globalThis.garden?.restore(r?.garden)
+  if(typeof buggy!=='undefined')buggy.restore?.(r?.vehicles,r?.driving===true)
   resumeWater(data.water)
  }
  function soundOn(e){
-  if(!needsSound||!e.isTrusted)return
-  needsSound=false
-  if(!audio&&!e.target.closest?.('#sound'))setAudio()
+  if(!audio||!e.isTrusted||ac?.state==='running'||typeof AudioContext==='undefined')return
+  if(e.code==='KeyM'||e.target.closest?.('#sound,#menuSound'))return
+  startAudio()
  }
  window.addEventListener('pointerdown',soundOn,true)
  window.addEventListener('keydown',soundOn,true)
+ window.addEventListener('touchend',soundOn,true)
  function restore(){
   if(!suspended&&!room){
    try{apply(vault.current)}catch(e){
@@ -125,6 +134,7 @@ globalThis.worlds=(()=>{
    vault.commit(lastSolo).then(saved,report)
   }
   suspended=true;vault.active=false
+  return lastSolo?.water
  }
  function resumeSolo(){
   if(!suspended)return
@@ -221,5 +231,5 @@ globalThis.worlds=(()=>{
    location.assign(url)
   }catch(e){busy=false;switching=false;report(e)}
  }
- return {show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ return {waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()

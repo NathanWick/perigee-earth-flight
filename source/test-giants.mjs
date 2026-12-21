@@ -34,7 +34,16 @@ function aim(i,t,offset=0,hw=1){
 }
 frame(1);assert.equal(giants.near().length,0)
 giants.actor(1,[-1550,2400,1.12,-.44,0,0]);giants.actor(2,[1480,2230,1.06,-2.85,1,0])
-frame(1);giants.zoom()
+frame(1)
+giants.zoom(true,'pad');giants.zoom(true,'pad')
+assert(s.scoped,'holding LT must never toggle off')
+giants.zoom(true,'mouse');giants.zoom(false,'pad')
+assert(s.scoped,'separate inputs can overlap')
+giants.zoom(false,'mouse')
+assert(!s.scoped,'release the last input to lower the scope')
+giants.key('KeyC');assert(s.scoped)
+giants.releaseAim();assert(!s.scoped)
+giants.zoom()
 for(const hw of [0,1])for(const id of [1,2]){
  const hit=aim(id,2,0,hw)
  assert.equal(giants.near()[hit-1]?.id,id,'pick '+hit+' for '+id)

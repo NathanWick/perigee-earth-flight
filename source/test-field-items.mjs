@@ -6,18 +6,18 @@ const geo=Function(source('joinery')+';return createJoinery()')()
 const table=geo.recipes.findIndex(r=>r[0]==='trestle')+1
 const storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const rows=()=>JSON.parse(data.get('perigee.loose.v1')).items
-let dial,eaten=0,props,rigs=[]
+let eaten=0,savedPatient,props,rigs=[]
 function boot(){
  g.at(0,-36)
  Object.assign(g.s,{yaw:0,feet:0,tilt:.94,jump:0,third:true})
  frame()
- const build=Function('s','fieldcraft','$','localStorage','itemDial','trail',`
+ const build=Function('s','fieldcraft','$','localStorage','trail','alpine',`
  const species=['Red deer','Mallard duck'],room='',panel='',earthBoot={state:{}}
  let paused=false
  const family=t=>t===1?'Birds':'Mammals',notify=()=>{},menu=v=>paused=v
- const alpine={local:()=>[0,-36]},view=p=>p
+ const view=p=>p
  `+source('field-items')+';return globalThis.fieldItems')
- props=build(g.s,g.kit,g.$,storage,{show:c=>dial=c},{eat(){eaten++}})
+ props=build(g.s,g.kit,g.$,storage,{eat(){eaten++},wake(...args){savedPatient=args}},{local:()=>[0,-36],hydro:()=>m})
 }
 boot()
 assert(g.forge.campEdit(0,0,[4,table,300,24,0x70432a,0,-34000,0,0,0,0],234))
@@ -29,9 +29,9 @@ function tick(t=.05){
 function aim(x,y,z){g.s.yaw=Math.atan2(x,y+36);g.s.tilt=Math.atan2(1.72-z,Math.hypot(x,y+36));tick()}
 function use(){tick();assert(g.kit.beamKey('Enter'));tick()}
 function choose(label){
- const option=dial.items.find(v=>v.name===label)
+ const option=props.options.find(v=>v.name===label)
  assert(option&&!option.disabled,label)
- option.choose();tick(.6)
+ props.choose(props.options.indexOf(option));tick(.6)
 }
 tick()
 assert.equal(props.label,'Pick up')
@@ -48,7 +48,7 @@ assert(g.s.third)
 assert.equal(rows().length,1,'no early product')
 tick(1.1)
 assert.deepEqual(rows().map(v=>v.kind),[0,10])
-use();assert(!dial.items.some(v=>v.name==='Collect egg'));dial.exit()
+use();assert(!props.options.some(v=>v.name==='Collect egg'));props.controls('Escape')
 const snapshot=new Map(data)
 use();choose('Prepare food');tick(1.1)
 assert.equal(rows()[0].kind,3)
@@ -85,3 +85,17 @@ tick()
 const moved=g.kit.counterAnchor(anchor)
 assert(Math.abs(moved.x-.45)<.005&&Math.abs(rigs[0].x-moved.x)<.005)
 console.log('Moving an intact table carries the duck on its own board')
+const empty=new Map(snapshot)
+empty.set('perigee.loose.v1','{"items":[]}')
+m.resetWorld();restore(empty);boot()
+corpses.push({id:77,type:1,scale:.6,x:0,y:-34.85,z:0,vx:0,vy:0,vz:0,age:1,patient:{id:77,kind:0,critical:true,pet:false}})
+tick();use();aim(0,-34,.935);use()
+assert(rows()[0].anchor&&rows()[0].patient.critical)
+aim(.46,-34,.935);assert(props.priority)
+assert(props.primary());choose('Apply wrap')
+props.controls('Escape');tick(3)
+assert(!savedPatient&&rows()[0].patient)
+aim(0,-34,.935);use();choose('Apply wrap');tick(2.1)
+assert.equal(savedPatient[0].id,77)
+assert.equal(rows().length,0)
+console.log('Loaded worktop priority, cancel treatment and rescue passed')

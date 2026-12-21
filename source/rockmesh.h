@@ -21,7 +21,14 @@ API(rockStep) float rockStep(double x,double y,float z,float climb){
   for(int n=c.n-1;n>=0;n--){
    auto r=c.air[n];
    float base=r.lo+r.grade*(mx(0,mn(1,float(y-j)))-.5f);
-   if(n==c.n-1&&!c.breach)base=skin(float(x),float(y));
+   if(n==c.n-1&&!c.breach){
+    // The trailing shoulder is still outside when the eye enters a
+    // cliff. Sample its own column instead of the hillside ahead.
+    float sx=i+sat(float(x-i)),sy=j+sat(float(y-j));
+    base=skin(sx,sy);
+    // An interpolated slope must never become a floor inside a bore.
+    if(n&&find(i,j))base=mx(base,c.air[n-1].hi);
+   }
    if(z+rise<base-.001f||z>=r.hi)continue;
    roof=r.hi;
    return base;
@@ -205,6 +212,16 @@ void gather(int x,int y,bool patch=false){
  bool queued=t.first;
  t.first=0;
  bool aperture=c.breach;
+ // A bore through a steep bank can meet open air across a side face
+ // while the entire column above it stays solid. Include the same
+ // welded exterior apron as a shaft, without lowering the cliff top.
+ if(!aperture&&c.n>1&&find(x+ox,y+oy)){
+  float roof=c.air[c.n-2].hi;
+  for(int side=0;side<4;side++){
+   int dx=(side==0)-(side==1),dy=(side==2)-(side==3);
+   if(load(x+ox+dx,y+oy+dy).top().lo<roof-.001f){aperture=true;break;}
+  }
+ }
  patch|=aperture;
  if(patch){
   cuts[256+x+512*(256+y)]=255;

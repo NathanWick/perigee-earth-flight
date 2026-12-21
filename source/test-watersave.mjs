@@ -41,13 +41,14 @@ assert(m.waterWork()&2)
 tick(25)
 const report=()=>[m.waterWork(),m.riverLoss(...gila),m.riverLoss(...delta),m.waterDepth(-18225,13688),m.waterDepth(-18037,13625)]
 const snap=save(),mid=report()
-tick(120);const later=report()
-tick(137);const end=report()
+// Sample inside each compact interruption, before the faster refill arrives.
+tick(111.25);const later=report()
+tick(131.5);const end=report()
 console.log('reference',mid,later,end,m.waterTravel())
 assert(end[2]>0&&later[2]===0&&later[1]>0)
 restore(snap)
 const check=a=>{let b=report();console.log('resumed',b);a.forEach((v,i)=>assert(Math.abs(v-b[i])<.01,[a,b]))}
-check(mid);tick(120);check(later);tick(137);check(end)
+check(mid);tick(111.25);check(later);tick(131.5);check(end)
 tick(200)
 console.log('rest',report(),m.riverRoutes())
 assert.equal(m.waterWork(),0)
