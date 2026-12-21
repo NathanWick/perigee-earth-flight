@@ -1,0 +1,2 @@
+await run('sunflower',"""window.farm=gardenModel(M);for(let x=-3594;x<-3568;x+=2)for(let y=-16;y<=16;y+=2){if(M.rootWetness(x,y,M.terrainLevel(x,y))>.65)farm.plant(x,y,2)}garden.restore(farm.snapshot());window.z0=M.terrainLevel(-3580,0);return z0""","farm.advance(1.11);garden.restore(farm.snapshot());arc(-3580,0,z0+.72,5.8-2.85*t,2.48-1.63*t,-1.32+.82*t)",72)
+print(await ev('farm.plots.map(p=>[p.x,p.g,p.issue])'))

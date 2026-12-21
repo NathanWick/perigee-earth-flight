@@ -1,0 +1,5 @@
+await run('herd','place(0,-3618,0);draw();draw();window.z0=M.terrainLevel(-28,-3590);return z0','arc(-28,-3590,z0+1.68,13-4*t,1.92-.98*t,-.93+.65*t)',72)
+await run('flock','place(3576,0,0);draw();draw();window.z0=M.terrainLevel(3582,3);return z0','arc(3582,3,z0+.75,5.6-1.68*t,1.2-.925*t,.15+.78*t)',61)
+await run('run','place(0,-10,0,0,.087);s.third=true;globalThis.pilotStyle=1;s.walkDistance=3.28;trail.select(0)','fly(s,1/24,{forward:1,side:0,lift:0,look:0,vertical:0,boost:true});s.time-=1/24',84)
+await run('hero','place(3576,0,0,0,.046);s.third=true;globalThis.pilotStyle=1;s.walkDistance=2.5;draw()','s.yaw=1.8+t*1.75;s.walkOrbit=s.yaw',68)
+print(await ev('''()=>{window.farm=gardenModel(M);window.patches=[];for(let x=-3592;x<-3571;x+=2)for(let y=-12;y<=12;y+=2){if(M.rootWetness(x,y,M.terrainLevel(x,y))>.65&&farm.plant(x,y,x%4===0?2:1))patches.push([x,y])}return patches.slice(0,23)}'''))

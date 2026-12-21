@@ -1,0 +1,3 @@
+await run('hit',"""place(7200,0,0,0,.1);worldEvents.setup(true);worldEvents.pick([7200,245],notify,()=>{});worldEvents.pick([7200,0],notify,()=>{});worldEvents.arrival();worldEvents.step(s,6)""","worldEvents.step(s, i<72?1/12:.026);M.flowStep(.05)",112,True)
+await run('jet',"""place(3576+19,11,0,1.05,.19);buggy.toggle('ski');window.ski=n=>{for(let j=0;j<n;j++)buggy.drive(s,1/120,{forward:1,boost:true,side:-.18})};ski(65);return s.rover?.kind""","ski(6);s.tilt=.12+.06*t",77)
+await run('ascend',"""board(s);s.landed=false;firstPerson=false;s.aimed=true;s.v=380;s.burn=1;s.pitch=.14""","setGeo(s,HOME_LAT+1800*t/R,HOME_LON-.00005*t,.15-.32*t,230+1050*t*t);s.orbitPitch=.23-.265*t;s.bank=.23*Math.cos(t*Math.PI);",82,True)

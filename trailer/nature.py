@@ -1,0 +1,6 @@
+await run('delta','window.z0=M.terrainLevel(3576,0)+95','at(3576+47*t,5+125*t,z0-16*t,1.15-.61*t,.405-.09*t)',84)
+await run('gold','window.z0=M.terrainLevel(3600,3594)+25','at(3600-30*t,3594+38*t,z0+13*t,.04+.44*t,.19+.19*t)',54)
+await run('ice','window.z0=M.terrainLevel(35,3600)+110','at(35+19*t,3600+110*t,z0-13*t,-.78+.32*t,.40-.16*t)',56)
+await run('gorge','window.z0=M.terrainLevel(-3516,0)+180','at(-3516+92*t,85*t,z0-60*t,-.84-.48*t,.37+.12*t)',76)
+await run('plains','window.z0=M.terrainLevel(0,-3618)+2.9','at(-5+9*t,-3618+3*t,z0-1*t,.25-.41*t,.125-.055*t)',58)
+await run('oasis','window.z0=M.terrainLevel(3600,-3690)+66','at(3600-61*t,-3690+50*t,z0-13*t,.05+.66*t,.42-.11*t)',60)
