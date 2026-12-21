@@ -35,7 +35,7 @@ float arrival(const Stroke &s,float x,float y,int k){
  return mix(mix(dist(j),dist(j+1),u-a),mix(dist(j+side),dist(j+side+1),u-a),v-b);
 }
 U stamp(float x,float y){
- auto range=regions::bounds(x,y);
+ auto range=regions::pointRange(x,y);
  U mark=0;
  for(int i=range.start;i<range.end;i++){
   auto &s=regions::list[i];
@@ -57,7 +57,7 @@ float sheetBed(float x,float y,float ground){
 API(regionWetting) int wetting(float x,float y,U after){
  if(!regions::near(x,y))return 0;
  int pending=0;
- auto range=regions::bounds(x,y);
+ auto range=regions::pointRange(x,y);
  for(int i=range.start;i<range.end;i++){
   auto &s=regions::list[i];
   if(!s.end||s.wetStamp<=after||s.distance2(x,y)>=sq(s.r))continue;
@@ -85,7 +85,7 @@ float columnLevel(const Stroke &s,float age,float ground,float x,float y){
  return mx(s.stage,wave);
 }
 float surface(float x,float y,float ground=dry){
- auto range=regions::bounds(x,y);
+ auto range=regions::pointRange(x,y);
  float level=dry;
  for(int i=range.start;i<range.end;i++){
   auto &s=regions::list[i];
@@ -104,7 +104,7 @@ float surface(float x,float y,float ground=dry){
 // sheet a downhill current, fading to rest once the pool backs up.
 V current(float x,float y){
  if(!regions::active||!regions::near(x,y))return {};
- auto range=regions::bounds(x,y);
+ auto range=regions::pointRange(x,y);
  for(int i=range.start;i<range.end;i++){
   auto &s=regions::list[i];
   if(s.front>=s.end||s.distance2(x,y)>=sq(s.r))continue;

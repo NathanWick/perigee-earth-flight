@@ -56,14 +56,14 @@ globalThis.worlds=(()=>{
   if(!geo(q)||!validBody(q.body)||!['h','v','pitch','time'].every(k=>Number.isFinite(q[k]))||
      !['pos','vel','nose'].every(k=>Array.isArray(q[k])&&q[k].length===3&&q[k].every(x=>Number.isFinite(x)&&Math.abs(x)<1e18))||
      (q.walk&&!geo(q.ship))||q.trip&&(!validBody(q.trip.from)||!validBody(q.trip.to)||!geo(q.trip)||!(q.trip.duration>0))||
-     !Array.isArray(r.seen)||r.seen.length>10000||!r.sky||!(r.sky.utc>=Date.UTC(1800,0)&&r.sky.utc<Date.UTC(2101,0))||!Number.isFinite(r.sky.speed))
+     !Array.isArray(r.seen)||r.seen.length>10000||!r.sky||!(r.sky.utc>=Date.UTC(1800,0)&&r.sky.utc<Date.UTC(2301,0))||!Number.isFinite(r.sky.speed))
    throw Error('Invalid pilot or clock data. Your world is unchanged.')
  }
  function capture(){
   flushing=true
   try{
    fieldcraft.flush();trail.flush();companions.flush()
-   return {streams:vault.current.streams===1?1:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
+   return {groundId:vault.current.groundId,sites:vault.current.sites,streams:vault.current.streams===1?1:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
     player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
     driving:!!s.rover,vehicles:typeof buggy!=='undefined'?buggy.snapshot?.():undefined,garden:globalThis.garden?.snapshot(),flood:waterLab.snapshot()
@@ -231,5 +231,25 @@ globalThis.worlds=(()=>{
    location.assign(url)
   }catch(e){busy=false;switching=false;report(e)}
  }
- return {waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ // Rebuild the renderer once per interplanetary arrival. Wait for the
+ // complete local save before leaving the old surface and its water.
+ async function changeBody(intent=''){
+  if(!solo()||!solid(s.body)||s.trip||s.body===(globalThis.groundId||0))return
+  const pending=save()
+  switching=true
+  try{
+   await pending
+   if(intent)sessionStorage.setItem('perigee.arrival',JSON.stringify([vault.current.id,s.body,intent]))
+   location.reload()
+  }catch(e){switching=false;report(e)}
+ }
+ function onArrival(){
+  let data
+  try{data=JSON.parse(sessionStorage.getItem('perigee.arrival'));sessionStorage.removeItem('perigee.arrival')}catch{}
+  if(data?.[0]!==vault.current.id||data[1]!==s.body)return
+  if(data[2]==='map')godMode.map()
+  if(data[2]==='god')godMode.enter()
+  if(data[2]==='exit')surfaceMode()
+ }
+ return {changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()

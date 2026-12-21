@@ -72,7 +72,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=148':'world.js?v=148')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=168':'world.js?v=168')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  worker.postMessage({coast,islands,forms:alpine.landforms(),rivers:habitat.waterways()},[coast.buffer,islands.buffer])
  worker.onerror=failure
@@ -100,6 +100,7 @@ async function boot(){
  globalThis.worlds?.restore()
  globalThis.fieldStation?.start()
  displays();begin()
+ globalThis.worlds?.onArrival?.()
  if(globalThis.fieldSession&&new URLSearchParams(location.search).get('god')==='1')globalThis.godMode?.enter()
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  if(!mobileDisplay)prepareFlight()
@@ -193,12 +194,12 @@ function requestScene(){
  let factor=Math.min(1,Math.sqrt(budget/W/H))
  q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
  if(!q.body&&q.h<22000&&alpine.survey)q.survey=alpine.survey(q)
- if(!q.body){
+ if((q.body||0)===(globalThis.groundId||0)){
   const changes=globalThis.godMode?.surface?.(q)
   if(changes&&(worker!==changeWorker||changes!==sentChanges)){
    worker.postMessage({changes});sentChanges=changes;changeWorker=worker
   }
- }
+ }else if(sentChanges){worker.postMessage({changes:[]});sentChanges=null}
  renderStart=performance.now();rendering=true;worker.postMessage({...q,solar:undefined})
 }
 // Lens sprites are immutable. Scale their cached pixels rather than building
@@ -273,6 +274,7 @@ function flightView(){
  if(typeof park!=='undefined'&&park.watching){const shot=park.camera();if(shot)return shot}
  if(globalThis.earthStudio?.active&&earthStudio.pose)return {...earthStudio.pose}
  const p=baseView()
+ globalThis.worldEvents?.kick?.(p)
  alpine.spaceCamera(p)
  if(!p.body&&skyRules.calm&&skyRules.fair){p.weather=[0,0,0,0];p.fairClouds=true}
  // Override only the camera. The co-op weather clock and storm state keep running.
@@ -434,6 +436,10 @@ const soils={
  2:['#ffc083','#df602e','#ffddac','#f38b53'],
  3:['#d4bda4','#907359','#ece1c6','#c3a487'],
  4:['#ffce68','#b67630','#fff7bc','#e8ac51'],
+ 5:['#f7cfab','#c98b67','#fff3dd','#e0a778'],
+ 6:['#ffe6a3','#d8a06f','#fff6cd','#e8b479'],
+ 7:['#baf6ff','#69b8d6','#edfcff','#98c8e2'],
+ 8:['#96b7ff','#476ba4','#ebf8ff','#84a8e5'],
  10:['#d0a4ff','#8656b3','#fff1ff','#d7bcfc'],
  11:['#dece8d','#9b8657','#ffefc7','#e9dabc'],
  12:['#ffa492','#b45364','#ffd7ba','#eeaf98'],
@@ -541,12 +547,11 @@ function draw(){
   const warm=!gpuRender&&!scene
   costScope.landing(fresh,alpha,gpuRender?'GL':warm?'Preview':'CPU',!gpuRender&&scene?frame?.h:null)
  }
- if(!fresh.body&&globalThis.godMode?.active)globalThis.godMode?.overlay(fresh,alpha)
+ if((fresh.body||0)===(globalThis.groundId||0)&&globalThis.godMode?.active)globalThis.godMode?.overlay(fresh,alpha)
  if(fresh.pinFlight)return sceneSource(alpha,before)
- globalThis.worldEvents?.draw(fresh)
- globalThis.garden?.aim(fresh)
  if(fresh.surfaceCrew)alpine.surfaceCrew(fresh)
  landingWake(fresh)
+ globalThis.worldEvents?.exposure?.(fresh)
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  skyTargets(p)
@@ -558,6 +563,7 @@ function draw(){
  drawPeers(p)
  companions.draw(p);wildlifeTrail.draw(p)
  globalThis.fieldCheck?.draw(p)
+ globalThis.worldEvents?.guide?.(p)
  if(typeof trail!=='undefined')trail.draw(p)
  if(typeof giants!=='undefined')giants.draw(p)
  speedFX(p)
@@ -697,7 +703,7 @@ function duration(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padSta
 function driveStatus(q){
  if(q.boostTime)return q.extraDrive?'BOOST +':'BOOST'
  if(q.hold)return 'POWERED HOLD · 0 RELEASE'
- return q.brake&&q.v>.1?'BRAKING':''
+ return q.free&&!q.flare&&q.v>1?'Coasting · 0 Hold':''
 }
 function displays(){
  checkNotice()
@@ -910,7 +916,7 @@ function tick(t,early=false){
   }
   footTap=flightTap=null
   alpine.flowStep?.(waterSeconds,s)
-  if(!s.walk&&!s.body&&!s.trip)fieldcraft.raftStep?.(s,fullStep,{})
+  if(!s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip)fieldcraft.raftStep?.(s,fullStep,{})
   if(typeof waterLab!=="undefined")waterLab.monitor(t)
   globalThis.fieldStation?.update(t)
   fly(s,dt,ctrl)
@@ -921,6 +927,7 @@ function tick(t,early=false){
    displays()
   }
   globalThis.garden?.update(fullStep)
+  globalThis.playControls?.update()
   globalThis.worldEvents?.step(s,fullStep)
   if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)
   if(typeof skyTime!=='undefined')skyTime.update(Math.max(0,s.time-before),compressed||s.time-before>fullStep+.015)
@@ -932,6 +939,7 @@ function tick(t,early=false){
   }
   if(climbing&&!s.launch&&!s.landed&&s.h>START-2){notify('Orbit reached · Circular free flight');displays()}
   if(travel&&!s.trip){
+   globalThis.worlds?.changeBody?.()
    notify('Arrived · '+titleOf(s.body)+(solid(s.body)?' · Falling · 0 hold · 8 fast':' · K for orbit'));selectedBody=s.body===0?1:0;displays()
    if(panel==='atlas')listAtlas()
   }
@@ -954,12 +962,18 @@ let currentSound,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immers
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection
 let outsideBus,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // Short, layered one-shots share the ambient noise buffer and mute bus.
-function trailSound(kind,pitch=1,range=null){
+function trailSound(kind,pitch=1,range=null,blast=null){
  if(!audio||!ac||!fxBus||paused||!soundLive)return
- const levelAtEar=range==null?1:smooth(32,12,range)/(1+.17*range)
+ const levelAtEar=blast?(.68+.082*blast.power)*(blast.small?.58:1)/Math.sqrt(1+range/680):
+  range==null?1:smooth(32,12,range)/(1+.17*range)
  if(!levelAtEar)return
  const now=ac.currentTime,rate=pitch*(.96+.08*Math.random())
- if(globalThis.fieldAudio?.play(ac,kind,rate,levelAtEar,range==null?fxBus:outsideBus))return
+ let destination=range==null?fxBus:outsideBus
+ if(!blast&&globalThis.fieldAudio?.play(ac,kind,rate,levelAtEar,destination))return
+ if(blast&&ac.createStereoPanner){
+  const pan=ac.createStereoPanner()
+  pan.pan.value=.76*blast.pan;pan.connect(destination);destination=pan
+ }
  function voice(hz,end,length,level,delay=0,noise=false){
   const t=now+delay,source=noise?ac.createBufferSource():ac.createOscillator(),g=ac.createGain()
   let tone=source
@@ -971,10 +985,39 @@ function trailSound(kind,pitch=1,range=null){
   tone.frequency.exponentialRampToValueAtTime(end*rate,t+length)
   g.gain.setValueAtTime(.00001,t);g.gain.linearRampToValueAtTime(level*levelAtEar,t+.005)
   g.gain.exponentialRampToValueAtTime(.00001,t+length)
-  tone.connect(g);g.connect(range==null?fxBus:outsideBus)
+  tone.connect(g);g.connect(destination)
   if(noise)source.start(t,Math.random()*1.3)
   else source.start(t)
   source.stop(t+length+.01)
+ }
+ if(blast){
+  // The event clock already delayed the wavefront. Reflections follow
+  // that arrival. Air absorbs the sharp edge faster than the low tail.
+  const nuclear=kind==='nuclear',wet=kind==='seaImpact',vent=kind==='eruption'
+  const edge=1/(1+range/750),body=1.13-blast.power*.057
+  voice(3100*edge+440,310,.23,.55*edge,0,true)
+  voice(920,74,.61,.61,.012,true)
+  voice(153*body,38*body,1.26,.31,.015)
+  voice(386,52,1.83,.71,.07,true)
+  voice(105*body,42,1.68,.15,.27)
+  if(nuclear){
+   // The leading snap and bass arrive together. A wider, softer
+   // wash trails the front, with less edge at distant lookouts.
+   voice(165*body,32,.64,.19,0)
+   voice(1720*edge+320,91,1.54,.47,.052,true)
+   voice(410,55,1.93,.31,.42,true)
+  }
+  const echoes=nuclear?6:blast.small?2:4
+  for(let i=0;i<echoes;i++){
+   const delay=.24+.33*i+.074*i*i+.08*Math.random()
+   voice((vent?530:270)+Math.random()*125,58,1.86,.46/(1+i*.42),delay,true)
+   if(nuclear||vent)voice(88+14*Math.random(),31,1.73,.082/(1+i*.35),delay+.08)
+  }
+  if(wet)voice(770,2360,1.86,.39,.57,true)
+  else if(!nuclear&&edge>.26)for(let i=0;i<6;i++){
+   voice(940+Math.random()*1900,250,.15+Math.random()*.27,.14*edge,.36+Math.random()*1.16,true)
+  }
+  return
  }
  switch(kind){
   case 'rumble':
@@ -1104,7 +1147,8 @@ function soundDrive(q,input){
  if(q.walk||q.landed)return 0
  const throttle=Math.min(1,Math.max(0,q.thrust||0))
  if(q.flare||q.launch||q.homing||q.duskCruise||q.trip)return throttle
- if(q.coast||q.free||q.auto)return 0
+ if(q.auto||q.coast)return 0
+ if(q.free)return throttle>.004?throttle:0
  return q.riseTo||input?.forward||input?.side||input?.lift?throttle:0
 }
 function soundAir(q,height,ground){
@@ -1163,7 +1207,7 @@ function updateAudio(input,frozen=false){
   soundLive=live
  }
  if(!live)return
- const surface=s.body===0&&!s.trip,onFoot=surface&&s.walk
+ const surface=s.body===(globalThis.groundId||0)&&!s.trip,onFoot=surface&&s.walk
  const buried=onFoot&&alpine.belowRock(s),submerged=s.swim&&s.dive>0
  const height=Math.max(0,(s.walk?s.jump:s.h)||0)
  const nearby=surface&&height<65&&!buried&&!submerged
@@ -1381,7 +1425,7 @@ async function full(){
 }
 $('menuBack').onclick=()=>{if(!playMenu.back())menu(false)};$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();if(!playMenu.back())menu(false)}
 soundIcon();$('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
-$('restart').onclick=()=>{s=home();$('padWeather').textContent='Dynamic';flightDeck.repair();firstPerson=true;selectedBody=1;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
+$('restart').onclick=()=>{s=home();if(globalThis.groundId&&!room)return worlds.changeBody();$('padWeather').textContent='Dynamic';flightDeck.repair();firstPerson=true;selectedBody=1;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
 function coast(){
  if(s.walk||s.trip||s.homing)return
  const minimum=solid(s.body)?100000:110000
@@ -1427,10 +1471,16 @@ const handlers={LandingSpeed:()=>landingSpeed.open(),Digit8:()=>{
  s.fallFast=!s.fallFast;notify(s.fallFast?'Accelerated free fall · 8 for real time':'Real time')
 },Course:toggleCourse,Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk){if(!fieldcraft.switchCamera?.())s.third=!s.third;notify(walkingThird()?'Third person':'First person');return}firstPerson=!firstPerson;s.freeLook=false;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
- if(['petName','speciesSearch','spawnSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
+ if(['petName','wildSearch','speciesSearch','spawnSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!paused&&!panel&&fieldcraft.adjust?.(e.code,e.shiftKey)){e.preventDefault();return}
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code
+ if(!paused&&!panel&&k==='KeyE'&&globalThis.fieldItems?.take?.()){e.preventDefault();return}
+ if(!paused&&!panel&&k==='KeyE'&&$('zooGate')?.hidden===false&&$('zooGate').dataset?.civic==='1'){
+  e.preventDefault();$('zooGate').click();return
+ }
+ if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.spadeMode==='Level'){if(!e.repeat)forge.grade.choose();e.preventDefault();return}
+ if(!paused&&!panel&&!e.ctrlKey&&!e.shiftKey&&globalThis.playControls?.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&globalThis.garden?.groundKey(k)){e.preventDefault();return}
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyJ'){e.preventDefault();globalThis.garden?.onFoot();return}
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyU'&&!e.repeat&&globalThis.fieldCheck?.unwrap?.()){e.preventDefault();return}
@@ -1453,7 +1503,7 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&s.skydive&&['Space','KeyE','Digit0'].includes(k)){e.preventDefault();leap();return}
  if(!paused&&!panel&&s.rover?.tractor&&k==='KeyF'){e.preventDefault();if(!e.repeat)buggy.plow();return}
  if(!paused&&!panel&&s.rover&&k==='KeyE'){e.preventDefault();if(!e.repeat)buggy.toggle();return}
- if(!paused&&!panel&&s.walk&&s.body===0&&k==='KeyR'&&e.shiftKey){companions.ride();e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&s.body===(globalThis.groundId||0)&&k==='KeyR'&&e.shiftKey){companions.ride();e.preventDefault();return}
  if(!paused&&!panel&&s.walk&&k==='KeyE'&&!e.repeat&&buggy.board()){e.preventDefault();return}
  if(!paused&&!panel&&s.walk&&!s.rover&&!s.riding&&k==='KeyE'&&!e.repeat&&companions.quickRide?.()){e.preventDefault();return}
  if(!paused&&!panel&&s.riding&&['KeyE','KeyV','KeyQ'].includes(k)){
@@ -1461,12 +1511,12 @@ window.onkeydown=e=>{
   e.preventDefault();return
  }
  if(!paused&&!panel&&typeof giants!=='undefined'&&giants.interact(k)){e.preventDefault();return}
- if(!paused&&!panel&&s.walk&&!s.body&&!s.trip&&e.shiftKey&&k==='KeyF'){
+ if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip&&e.shiftKey&&k==='KeyF'){
   e.preventDefault()
   if(!fieldcraft.padMove(true))notify('Aim at placed wood to nudge')
   return
  }
- if(!paused&&!panel&&s.walk&&!s.body&&!s.trip&&e.shiftKey&&k==='KeyB'){trail.select(10);e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip&&e.shiftKey&&k==='KeyB'){trail.select(10);e.preventDefault();return}
  if(!paused&&!panel&&typeof trail!=='undefined'&&trail.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&fieldcraft.key(k)){e.preventDefault();return}
  if(k==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
@@ -1557,12 +1607,13 @@ window.addEventListener('mouseup',e=>{
 canvas.onpointerdown=e=>{
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
- if(globalThis.garden?.walking&&e.button===0&&e.pointerType!=='touch'){
-  e.preventDefault();garden.work(true)
-  if(paused)return
-  if(e.pointerType==='mouse'&&canvas.requestPointerLock&&!document.pointerLockElement){
-   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
-  }
+ // Keep the packets and clock clickable while aiming with the hoe.
+ if(globalThis.garden?.walking){
+  e.preventDefault()
+  if(e.button===0)garden.press('pointer',document.pointerLockElement!==canvas)
+  if(document.pointerLockElement===canvas)return
+  drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,garden:true,id:e.pointerId}
+  try{canvas.setPointerCapture(e.pointerId)}catch{}
   return
  }
  if(s.walk&&e.button===0&&globalThis.fieldItems?.primary?.()){e.preventDefault();return}
@@ -1590,6 +1641,11 @@ canvas.onpointerdown=e=>{
  drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:e.button===2||(e.pointerType!=='mouse'&&!s.course)}
 }
 canvas.onpointerup=e=>{
+ if(drag?.garden){
+  if(drag.id!==e.pointerId)return
+  if(globalThis.garden?.walking&&e.button===0)garden.release('pointer',!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<5)
+  drag=null;return
+ }
  if(drag?.building){
   if(drag.id!==e.pointerId)return
   if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<5&&e.button===0){
@@ -1610,7 +1666,7 @@ document.addEventListener('mousemove',e=>{
   else releaseSteering()
  }
  if(s.walk&&!paused&&document.pointerLockElement===canvas){
-  turnWalker(s,e.movementX*(s.scoped?.00074:trail.rifle?.00335:.0026));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+e.movementY*(s.scoped?.00074:trail.rifle?.00335:.0026)))
+  turnWalker(s,e.movementX*(s.scoped?.00215:trail.rifle?.00335:.0026));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+e.movementY*(s.scoped?.00215:trail.rifle?.00335:.0026)))
  }
 })
 canvas.onpointermove=e=>{
@@ -1624,9 +1680,12 @@ canvas.onpointermove=e=>{
  if(!drag||paused||panel)return
  const x=e.clientX-drag.x,y=e.clientY-drag.y
  drag.x=e.clientX;drag.y=e.clientY
- if(Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>3)drag.moved=true
+ if(Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>3){
+  drag.moved=true
+  if(drag.garden)garden.release('pointer')
+ }
  if(s.walk){
-  turnWalker(s,x*(s.scoped?.00089:trail.rifle?.0041:.0033));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+y*(s.scoped?.00089:trail.rifle?.0041:.0033)));return
+  turnWalker(s,x*(s.scoped?.00260:trail.rifle?.0041:.0033));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+y*(s.scoped?.00260:trail.rifle?.0041:.0033)));return
  }
  if(s.trip)return
  if(!drag.moved)return
@@ -1634,7 +1693,7 @@ canvas.onpointermove=e=>{
  else panShip(s,x*.005,y*.004)
 }
 canvas.onpointerleave=()=>{if(s.walk&&fieldcraft.binding)fieldcraft.bindPointer(null)}
-canvas.onlostpointercapture=()=>{drag=null}
+canvas.onlostpointercapture=()=>{if(drag?.garden)garden.release('pointer');drag=null}
 for(const [id,code] of [['boost','ShiftLeft'],['ascend','Space'],['descend','KeyX']]){
  $(id).onpointerdown=e=>{if(s.walk||s.trip)return;flightKey(code);keys[code]=true;$(id).setPointerCapture(e.pointerId)}
  $(id).onlostpointercapture=()=>keys[code]=false

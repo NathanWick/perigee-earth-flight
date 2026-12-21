@@ -35,7 +35,7 @@ void spot(V center,V along,V across,V relief,V pigment){
  }
 }
 void swim(int t,float k,float phase,float distance,V c,V m){
- bool close=!crowdLOD&&distance<16*detailScale,shark=t>=27&&t<=30,whale=t>=48||t==12;
+ bool close=!crowdLOD&&distance<16*bonds::detail(),shark=t>=27&&t<=30,whale=t>=48||t==12;
  bool puff=t==39,lion=t==38,catfish=t==45;
  auto s=t==12?FishShape{.934,.241,.254,.424,.246,.52}:
         t==24?FishShape{.445,.087,.135,.142,.087,.183}:silhouettes[t-27];

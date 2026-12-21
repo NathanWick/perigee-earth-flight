@@ -6,20 +6,24 @@ const controls=new Map(),$=id=>{
  return controls.get(id)
 }
 const s={walk:true,third:true,jump:0,rain:0}
-const poses=[]
-const hydro=Object.create(m,{eventPose:{value:(...args)=>{poses.push(args);m.eventPose(...args)}}})
-let next,quakes=0,hits=0,descended=0,changes=0
-const api=Function('s','$','alpine','motionFx','trail','forge',`
+const poses=[],extras=[],sounds=[],craters=[],planes=[]
+const craft={timberNear:()=>false}
+const hydro=Object.create(m,{eventPlane:{value:(...args)=>{planes.push(args);m.eventPlane(...args)}},eventPose:{value:(...args)=>{poses.push(args);m.eventPose(...args)}},showerPose:{value:(...args)=>{extras.push(args);m.showerPose(...args)}}})
+let roll=.5,next,quakes=0,hits=0,descended=0,changes=0
+const flashes=[]
+const display={save(){},restore(){},fillRect(){flashes.push(this.globalAlpha)},createRadialGradient(){return {addColorStop(){}}}}
+const api=Function('ctx','s','$','alpine','motionFx','trail','forge','fieldcraft','Math','sounds',`
+ const W=800,H=600,pointInView=()=>[400,300,1]
  let firstPerson=false,room=''
- function trailSound(){}
+ function trailSound(...args){sounds.push(args)}
  function notify(text){throw new Error(text)}
  ${readFileSync('public/world-events.js','utf8')}
  return globalThis.worldEvents
-`)(s,$,{height:()=>m.terrainLevel(...next),local:()=>next,hydro:()=>hydro},
- {epicentre(){quakes++}},{eventHit(){hits++}},{godEdit(x,y,r,op){changes++;return m.edit(x,y,r,op)}})
-const select=()=> $('eventName').onclick()
+`)(display,s,$,{height:()=>m.terrainLevel(...next),local:()=>next,hydro:()=>hydro},
+ {epicentre(){quakes++}},{eventHit(){hits++}},{godEdit(x,y,r,op){changes++;craters.push([x,y,r]);return m.edit(x,y,r,op)}},craft,Object.assign(Object.create(Math),{random:()=>roll}),sounds)
+const select=()=>api.select((api.index+1)%api.options().length)
 const speed=()=> $('eventSpeed').onclick()
-const reset=()=>{api.stop();m.resetWorld();m.liveFlow(1);api.setup(true)}
+const reset=()=>{api.stop();m.resetWorld();m.liveFlow(1);api.setup(true);api.select(api.index)}
 const dry=[415,0],sea=[-1100000,0]
 function choose(site=dry,d=40){
  next=[site[0],site[1]-d];s.third=true
@@ -36,6 +40,10 @@ function choose(site=dry,d=40){
 }
 const advance=dt=>api.step(s,dt)
 let depth
+reset()
+assert.equal($('eventSpeed').textContent,'Real time')
+speed()
+assert.equal($('eventSpeed').textContent,'Cinematic')
 for(const rate of [1,2,4]){
  reset();choose()
  const start=m.terrainLevel(...dry)
@@ -57,19 +65,136 @@ for(const rate of [1,2,4]){
  advance(5/rate);assert.equal(hits,0);assert.equal(changes,prior+1)
  speed()
 }
-reset();choose(dry,1000);const zBefore=m.terrainLevel(...dry);advance(1)
-assert(Math.abs(poses.at(-1)[9]-93000)<.01)
-s.yaw+=.4
-const manual=s.yaw
-advance(1);assert.equal(s.yaw,manual)
-advance(4.48);assert(m.terrainLevel(...dry)<zBefore)
+// The final kilometre should pass in a fraction of a second. Test the travel
+// distance sent to the renderer, not just the displayed countdown.
+for(const [site,d] of [[dry,1000],[sea,85]]){
+ reset()
+ assert.equal($('eventSpeed').textContent,'Real time')
+ assert.match($('eventHint').textContent,/48 s/)
+ const before=changes
+ choose(site,d)
+ const start=m.terrainLevel(...site)
+ assert.equal(poses.at(-1)[9],110000)
+ assert.equal(poses.at(-1)[8],-48)
+ assert(api.trackingMeteor)
+ let last=110000
+ for(let i=1;i<=47;i++){
+  advance(1)
+  const range=poses.at(-1)[9]
+  assert(range<last&&range>0,'continuous descent '+i)
+  assert(last-range<17000,'even the first second should be slower than the old entry')
+  if(i===7)assert(range>10000,'old impact time is still high in the sky')
+  assert(Math.abs(range-110000*(48-i)/48*(1-.005*i))<.01,'lookout does not slow flight')
+  if(i===47)assert(range>1700,'still moving at impact speed')
+  last=range
+ }
+ assert.equal(changes,before)
+ assert.equal(m.terrainLevel(...site),start)
+ assert(api.trackingMeteor)
+ s.yaw+=.4
+ const manual=s.yaw
+ advance(.7);assert(poses.at(-1)[9]>500)
+ advance(.29);assert(poses.at(-1)[9]>15&&poses.at(-1)[9]<20);assert.equal(s.yaw,manual)
+ assert(!api.trackingMeteor)
+ assert.equal(changes,before)
+ advance(.01)
+ assert.equal(poses.at(-1)[9],0)
+ assert.equal(changes,before+1)
+ if(site===dry)assert.equal(m.terrainLevel(...site),depth)
+ else assert(m.waterWork()>0,'wet strike starts the actual surge')
+ advance(1);assert.equal(changes,before+1)
+}
+// The same timestamp must produce the same distance and tracking
+// angle even if the renderer missed a whole series of frames.
+reset();choose(dry,250)
+advance(18)
+const range18=poses.at(-1)[9],face18=s.yaw
+const noHit=changes
+api.stop();advance(12);assert.equal(changes,noHit)
+reset();choose(dry,250)
+for(let i=0;i<18*60;i++)advance(1/60)
+assert(Math.abs(poses.at(-1)[9]-range18)<.002)
+assert(Math.abs(s.yaw-face18)<.001)
+for(let i=0;i<30*60;i++)advance(1/60)
+assert.equal(changes,noHit+1)
+console.log('Real-time meteor approach, release, 60 Hz timing, land and water impacts passed')
 speed()
 reset();choose(sea,85);advance(12.01)
 assert(m.waterWork()>0)
 for(let i=0;i<35;i++)m.flowStep(.1)
 assert(Math.abs(m.surgeVolume())<.1)
 reset();select();$('eventHarm').onclick()
-choose();advance(2.6);advance(.3);advance(.3);assert.equal(hits,1)
+choose();advance(6)
+const aircraft=poses.at(-1)
+assert.equal(aircraft[0],2)
+assert.equal(aircraft[6],aircraft[9],'payload aboard')
+assert(aircraft[5]>0&&aircraft[6]>200)
+advance(6.25)
+assert.equal(poses.at(-1)[6],aircraft[6],'inside aircraft until release')
+assert.equal(planes.at(-1)[2],0)
+advance(.28)
+assert(planes.at(-1)[2]>0&&planes.at(-1)[2]<1)
+advance(.47)
+assert.equal(planes.at(-1)[2],1,'canopy is fully open for the final second')
+const falling=poses.at(-1)
+assert(falling[5]>planes.at(-1)[0],'the plane continues past the descending load')
+assert(falling[5]<aircraft[5]&&falling[6]<aircraft[6]&&falling[6]>0)
+assert.equal(hits,0)
+advance(1);assert.equal(hits,0)
+advance(.3);advance(.3);assert.equal(hits,1)
+assert(planes.at(-1)[0]<0,'aircraft continues beyond the target')
+const booms=()=>sounds.filter(a=>a[0]==='nuclear').length
+const watch=direction=>api.exposure({walk:true,h:1.72,basis:[null,null,[0,direction,0]]})
+let bright
+for(const rate of [1,2,4]){
+ reset()
+ const before=booms()
+ choose(dry,1250)
+ const at=Math.hypot(1250,m.terrainLevel(...dry)-m.terrainLevel(...next)-1.72)/343
+ advance(14.02/rate)
+ flashes.length=0
+ if(rate===2)$('eventFlash').onclick()
+ watch(rate===4?-1:1)
+ if(rate===1){
+  bright=flashes[0]
+  assert(bright>.8,'a clear view gets the initial flash')
+ }else if(rate===2){
+  assert(flashes[0]>0&&flashes[0]<bright*.15,'soft flash suppresses the peak')
+  $('eventFlash').onclick()
+ }else{
+  watch(1)
+  assert.equal(flashes.length,0,'turning back after detonation cannot trigger the flash')
+ }
+ advance((at-.09)/rate)
+ assert.equal(booms(),before,'the boom cannot precede the front')
+ advance(.14/rate)
+ assert.equal(booms(),before+1,'front and sound must reach a distant viewer together')
+ advance(2/rate)
+ assert.equal(booms(),before+1,'no duplicate sound')
+ speed()
+}
+console.log('Synchronized shock arrival and sound at 1×, 2× and 4× passed')
+reset()
+api.pad({12:true});api.pad({12:true})
+api.pad({15:true});api.pad({15:true})
+assert.match($('eventForce').textContent,/50 Mt.*Tsar Bomba.*3/)
+const beforeFlight=craters.length
+choose();advance(10)
+assert.equal(extras.at(-1)[10],2)
+assert.equal(craters.length,beforeFlight)
+api.stop();advance(5);assert.equal(craters.length,beforeFlight)
+reset();choose(dry,1200);advance(13.95)
+assert.equal(craters.length,beforeFlight)
+advance(.05)
+assert.equal(craters.length,beforeFlight+3)
+assert.equal(new Set(craters.slice(-3).map(c=>c[0])).size,3)
+assert(craters.slice(-3).every(c=>c[2]===275))
+advance(.5);assert.equal(craters.length,beforeFlight+3)
+advance(31);assert(api.active,'the rising cloud still lingers after half a minute')
+assert.equal(craters.length,beforeFlight+3,'lingering clouds cannot repeat the impact')
+advance(34);assert(!api.active,'release the finished effect')
+api.pad({13:true});api.pad({13:true})
+console.log('Flyover, falling payload, cancellation and simultaneous 50 Mt impacts passed')
 reset();$('eventHarm').onclick();select();choose()
 const z=m.terrainLevel(...dry)
 advance(2.7);assert(m.terrainLevel(...dry)>z)
@@ -86,15 +211,83 @@ advance(.1);assert(s.eventStorm.v<first);assert.equal(s.eventStorm.power,3)
 reset();assert(!s.eventStorm)
 select();choose();advance(2.55);assert.equal(quakes,1)
 advance(25);assert(!api.active&&$('eventLive').hidden)
-reset();select();const saved=changes
+reset();select();choose();advance(2.6)
+assert.equal(s.eventStorm.kind,5)
+const wall=s.eventStorm.wall
+advance(1);assert(s.eventStorm.wall<wall)
+reset();select()
+assert.equal(api.options()[api.index],'Meteor shower')
+api.pick(dry,msg=>assert.match(msg,/open terrain/),assert.fail)
+assert(!api.locked,'no automatic scattering over the village')
+const ridge=[2200,0]
+extras.length=0
+choose(ridge,700)
+const swarm=extras.splice(0),initial=changes
+assert(swarm.length>4&&swarm.length<=17,'scatter only in open spaces')
+assert.equal(m.showerCapacity(),48)
+assert(swarm.every(a=>a[8]===110000))
+const oldZ=m.terrainLevel(...ridge)
+const lastImpact=-poses.at(-1)[8]
+assert(swarm.every(a=>a[7]<=-40))
+advance(39.99)
+assert.equal(changes,initial)
+advance(lastImpact-40)
+assert.equal(changes-initial,swarm.length,'fragments hit before the main body')
+assert.equal(m.terrainLevel(...ridge),oldZ)
+advance(.01)
+assert.equal(changes-initial,swarm.length+1)
+assert(m.terrainLevel(...ridge)<oldZ)
+assert.equal(new Set(craters.slice(-swarm.length-1).map(a=>a.join())).size,swarm.length+1)
+reset();extras.length=0;roll=.42;choose(ridge,700);roll=.5
+assert.notDeepEqual(extras.map(v=>v.slice(0,2)),swarm.map(v=>v.slice(0,2)),'new shower should get new sites')
+const beforeStop=changes
+advance(-extras[0][7]+.05);api.stop();advance(9)
+assert(changes>beforeStop&&changes<beforeStop+swarm.length+1)
+assert.equal(poses.at(-1)[0],0)
+console.log('Separate trajectories, terrain impacts, site protection and mid-shower cancellation passed')
+reset()
+api.pad({12:true});api.pad({12:true})
+extras.length=0
+choose([30000,15000],1200)
+assert.equal(extras.length,47)
+const startCount=changes
+const duration=-poses.at(-1)[8]
+assert(duration>70)
+for(let i=1;i<47;i++)assert(extras[i-1][7]-extras[i][7]>.4)
+for(let i=0;i<Math.ceil(duration*60);i++){
+ const n=changes
+ advance(1/60)
+ assert(changes-n<=1,'staggered impacts must not bunch at 60 Hz')
+}
+assert.equal(changes-startCount,48)
+assert.equal(new Set(craters.slice(-48).map(r=>r.join())).size,48)
+// Compare the same ground after journal replay, including the change
+// from a short journal to the patch index. Cover both sides of zero.
+const storm=craters.slice(-48)
+const levels=storm.map(([x,y])=>m.terrainLevel(x,y))
+m.resetWorld()
+for(const [x,y,r] of storm)assert(m.edit(x,y,r,44))
+for(const [i,[x,y]] of storm.entries())assert(Math.abs(m.terrainLevel(x,y)-levels[i])<.001)
+const sites=[[-129,-128],[-128,127],[128,128],[128-32768,128+16384]]
+const initialHeights=sites.map(([x,y])=>m.terrainLevel(x,y))
+for(const [x,y] of sites)assert(m.edit(x,y,15,44))
+for(const [i,[x,y]] of sites.entries()){
+ assert.equal(m.regionCover(x,y),1)
+ assert(Math.abs(m.terrainLevel(x,y)-initialHeights[i]+2.1)<.02)
+}
+console.log('48-body shower, staggered terrain edits, replay and patch boundaries passed')
+reset();api.pad({13:true});api.pad({13:true});select();const saved=changes
 api.pick(dry,assert.fail,assert.fail);api.pad({1:true},assert.fail)
 assert(!api.locked);api.arrival();advance(10);assert.equal(changes,saved)
 choose();s.walk=false;advance(10);assert(!api.active);assert.equal(saved,changes)
 console.log('Event timing, lookout, intensity, safe mode, damage, sea impact, weather, quake and cancellation passed')
 reset();s.walk=true
 const previous=$('eventName').textContent,force=$('eventForce').textContent
-api.pad({15:true},assert.fail);assert.notEqual($('eventName').textContent,previous)
-api.pad({14:true},assert.fail);assert.equal($('eventName').textContent,previous)
+assert(api.back()&&api.picking)
+api.highlight(5);assert.equal($('eventName').textContent,'Tornado')
+api.highlight(0);api.pad({0:true},assert.fail)
+assert(!api.picking&&!api.locked&&!api.active)
+assert.equal($('eventName').textContent,previous)
 api.pad({12:true},assert.fail);assert.notEqual($('eventForce').textContent,force)
 api.pad({13:true},assert.fail);assert.equal($('eventForce').textContent,force)
 choose()
@@ -103,3 +296,33 @@ assert(api.locked&&!api.active,'new lookout replaces a frozen previous event')
 api.pad({1:true},assert.fail)
 choose();api.pad({3:true},assert.fail)
 assert(!api.active&&!api.locked)
+
+// Fixed random draws give a 25th-minute attempt 3050 m north of the
+// observer. Use a real hillside, including the bank, roads and wet mask.
+reset();api.setup(false)
+next=[0,-1550];s.yaw=0;s.tilt=.37;s.third=true
+const mountain=[0,1500],savedHeight=m.terrainLevel(...mountain)
+const count=changes
+$('naturalMeteors').onclick();advance(1500);assert(!api.active)
+$('naturalMeteors').onclick()
+globalThis.fieldSession='test';advance(1500);assert(!api.active);delete globalThis.fieldSession
+globalThis.civic={places:[{x:0,y:1500}]}
+advance(1499);assert(!api.active)
+advance(1);assert(!api.active,'reserved city blocks the candidate')
+delete globalThis.civic
+advance(90);assert(api.active)
+assert(!api.trackingMeteor&&s.third&&s.yaw===0&&s.tilt===.37,'wild event never takes control')
+craft.timberNear=()=>true
+advance(48);assert(!api.active,'building during entry cancels the strike')
+assert.equal(changes,count)
+craft.timberNear=()=>false
+advance(1499);assert(!api.active)
+advance(1);assert(api.active)
+sounds.length=0
+advance(48);assert.equal(changes,count+1)
+assert(m.terrainLevel(...mountain)<savedHeight)
+assert.equal(sounds.length,0)
+advance(10);assert.equal(sounds[0][0],'meteor')
+assert(sounds[0][2]>=3050&&sounds[0][3].small)
+advance(20);assert(!api.active)
+console.log('Natural hillside crater, city and timber exclusions, clock, camera, meteor switch and travelling boom passed')

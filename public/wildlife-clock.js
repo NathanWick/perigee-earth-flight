@@ -41,7 +41,7 @@ globalThis.wildlifeClock=(()=>{
   }
   if(typeof trail==='undefined'||typeof lifeProfiles==='undefined')return
   trail.calendar?.(days)
-  if(s.body||!s.walk||s.trip||globalThis.fieldSession)return
+  if((s.body||0)!==(globalThis.groundId||0)||!s.walk||s.trip||globalThis.fieldSession)return
   const m=alpine.hydro(),local=trail.nearby()
   if(!m?.needs)return
   const skip=elapsed>=1/48

@@ -40,8 +40,7 @@ const fortress=(()=>{
   menu(false);openPanel('')
   const q=home(),x=gates[i*2],y=gates[i*2+1]-44
   setGeo(q,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
-  const dock={...q};displace(dock,0,-12)
-  q.ship={lat:dock.lat,lon:dock.lon,yaw:0};q.tilt=-.23
+  keepShip(q,s);q.tilt=-.23
   for(const k of ['time','climate','cover','rain','charge'])q[k]=s[k]
   q.visited=true;pendingFlight=null;s=q;firstPerson=true;joyX=joyY=0
   forge.settle(q);displays()

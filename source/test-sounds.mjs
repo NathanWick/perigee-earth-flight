@@ -48,13 +48,19 @@ for(const [kind,n] of Object.entries({rifle:4,bolt:2,latch:3,swing:1,chop:3,crac
  game.trailSound(kind)
  assert.equal(ended.length-prev,n,kind)
 }
+for(const [kind,count] of Object.entries({meteor:9,nuclear:20,seaImpact:10,eruption:13})){
+ const prev=ended.length
+ game.trailSound(kind,1,4000,{power:4,pan:.5})
+ assert.equal(ended.length-prev,count,kind+' distant layers')
+ assert(ended.at(-1).began>10.5)
+}
 game.trailSound('chop',1,45)
 const nearby=started.length
 game.trailSound('chop',1,60)
 assert.equal(started.length,nearby,'distant chopping must not allocate new sources')
 const total=started.length
 assert.equal(total,ended.length+2)
-game.setAudio();game.trailSound('timber')
+game.setAudio();game.trailSound('timber');game.trailSound('nuclear',1,2,{power:5,pan:.1})
 assert.equal(game.levels().master,0)
 game.setAudio();game.pause(true);game.trailSound('chop')
 assert.equal(game.levels().master,0)
@@ -123,8 +129,14 @@ console.log('Cave isolation, swimming, footstep materials and personal flight pa
 const ship=game.ship(2000)
 game.fly({lift:1,boost:true},.22)
 assert(game.levels().drive>0&&game.levels().jet>0)
+const fullDrive=game.levels().drive
 game.fly({},.025)
 assert(ship.free&&ship.thrust>0,'integrator retains a visual fade')
+const released=game.levels()
+assert(released.drive<fullDrive&&released.drive>.8*fullDrive&&released.jet>0)
+game.fly({},.5)
+assert(game.levels().drive<.3*released.drive&&game.levels().drive>0)
+game.fly({},1.5)
 assert.equal(game.levels().drive,0)
 assert.equal(game.levels().jet,0)
 assert(game.levels().wind>0)

@@ -118,7 +118,7 @@ const fieldcraft=(()=>{
   saveCuts()
   return depth
  }
- const eligible=()=>s.walk&&!s.skydive&&s.body===0&&!s.trip&&!s.riding&&!s.rover
+ const eligible=()=>s.walk&&!s.skydive&&s.body===(globalThis.groundId||0)&&!s.trip&&!s.riding&&!s.rover
  const fireIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-1 6-6 8-6 12a6 6 0 0 0 12 0c0-3-1-5-3-7l-.3 4c-2-1-1-6-2.7-9Z"/><path d="M4 22l16-3M4 19l16 3"/></svg>'
  const packIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6V4c0-2 8-2 8 0v2M4 19V9c0-5 16-5 16 0v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 11h16M8 10v3m8-3v3M8 17h8"/></svg>'
  const torchIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12c-5-3 0-6 0-8l2 3 2-6c0 4 6 7 2 11Z M8 13h8l-1 3H9z M11 16v6h2v-6"/></svg>'
@@ -131,7 +131,7 @@ const fieldcraft=(()=>{
  $('hud').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2 id="bagTitle">Crafting</h2><nav id="packTabs"><button id="viewCraft">Craft</button><button id="viewPack">Backpack</button></nav><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><details id="woodGuide"><summary>How to gather and build</summary><p><b>Drag</b> to aim. Tap <b>Place</b> to set wood down. When it turns gold, <b>Join</b> sticks the pieces together. Try <b>Snap</b> to make a corner or <b>Adjust</b> for small moves.</p><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold click, X or RT. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Chop bushes for kindling. Mine small stones with a pickaxe. Aim the Arc beam at a gold dot to detach a joint. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Trim fallen crowns for kindling. Strip three sections, then aim the axe. The gold line shows the cut and both lengths. Click or RT cuts, pieces up to 2 m go in your pack when you walk close or press F or △. F or △ lifts longer beams, / or LT makes firewood. Aim at water to float a beam or use a raft plank below. Click or RT on a plank to lash another log beside it. Walk onto the deck to ride. To build a log raft, bind two or three logs side by side and set the bundle on deep water. Step on and ride. On land, / or LT cycles through beam, post and plank. Press R to pin the preview. Nudge with arrows, turn with [ ], tilt with comma and period. Hold Shift for 1 cm or 1°. Press R again to aim freely. One kindling replaces one campfire log.</p><p><b>Woodshop</b> · With the axe, aim at a separate log or board. Press G or L3 to try the rip saw, hand plane or lathe. Choose a size, then Make. On joined wood, / or LT switches between One piece and Group. Cut twice in One piece mode and lift the middle to make a custom gap, or use Doorway for a full opening.</p><p><b>Joinery</b> · Choose Bind → Point to point. Pick A on the wall that stays, then B on the wall to move. Join pulls B to A. Turn off Snap ends to pick an exact spot. With the axe, aim at one piece and press B, then B on a touching piece. Ends and sides can meet at any angle. F lifts the whole assembly. Backspace cancels a move or detaches a piece. Gold bands mark every piece a cut will cross. Enter swings a door or gate.</p><p>B while carrying a log makes a plank. In Adjust, use Page Up/Down for height and semicolon/apostrophe for roll. Tracks are wooden rails and sleepers.</p></details><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2 id="bagTitle">Crafting</h2><nav id="packTabs"><button id="viewCraft">Craft</button><button id="viewPack">Backpack</button></nav><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><details id="woodGuide"><summary>How to gather and build</summary><p><b>Drag</b> to aim. Tap <b>Place</b> to set wood down. When it turns gold, <b>Join</b> sticks the pieces together. Try <b>Snap</b> to make a corner or <b>Adjust</b> for small moves.</p><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold click, X or RT. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Chop bushes for kindling. Mine small stones with a pickaxe. Aim the Arc beam at a gold dot to detach a joint. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Trim fallen crowns for kindling. Strip three sections, then aim the axe. The gold line shows the cut and both lengths. Click or RT cuts, pieces up to 2 m go in your pack when you walk close or press F or △. F or △ lifts longer beams, / or LT makes firewood. Aim at water to float a beam or use a raft plank below. Click or RT on a plank to lash another log beside it. Walk onto the deck to ride. To build a log raft, bind two or three logs side by side and set the bundle on deep water. Step on and ride. On land, / or LT cycles through beam, post and plank. Press R to pin the preview. Nudge with arrows, turn with [ ], tilt with comma and period. Hold Shift for 1 cm or 1°. Press R again to aim freely. One kindling replaces one campfire log.</p><p><b>Woodshop</b> · With the axe, aim at a separate log or board. Press G or L3 to try the rip saw, hand plane or lathe. Choose a size, then Make. On joined wood, LT lifts the whole group. Use / or LB + LT to switch between cutting or copying one piece and the group. Cut twice in One piece mode and lift the middle to make a custom gap, or use Doorway for a full opening.</p><p><b>Joinery</b> · Choose Bind → Point to point. Pick A on the wall that stays, then B on the wall to move. Join pulls B to A. Turn off Snap ends to pick an exact spot. With the axe, aim at one piece and press B, then B on a touching piece. Ends and sides can meet at any angle. F lifts the whole assembly. Backspace cancels a move or detaches a piece. Gold bands mark every piece a cut will cross. Enter swings a door or gate.</p><p>B while carrying a log makes a plank. In Adjust, use Page Up/Down for height and semicolon/apostrophe for roll. Tracks are wooden rails and sleepers.</p></details><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  const geo=typeof createJoinery==='function'?createJoinery():null
  const supplies=geo?.recipes||[]
@@ -144,7 +144,7 @@ const fieldcraft=(()=>{
   let art=''
   if(geo&&(kind||key==='log'||key==='plank')){
    const shapes=key==='plank'?[-.54,0,.54].map(y=>[-1.35,y,0,1.35,y,0,.255,0,4,0,1,0,.095]):
-    geo.pattern(kind,3,kind?.24:.205,0)
+    geo.pattern(kind,3,kind===7?.36:kind?.24:.205,0)
    const project=([x,y,z])=>[.87*x-.56*y,-.23*x-.39*y-.98*z]
    const faces=[]
    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
@@ -233,10 +233,10 @@ const fieldcraft=(()=>{
   const kind=supplies.findIndex(r=>r[0]===key)+1
   if(kind||key==='log'){
    if(goods.beam||moving)return
-   goods.beam={kind,len:3,r:kind?.24:.18,world:scope(),...reserve(cost)}
+   goods.beam={kind,len:3,r:kind===7?.36:kind?.24:.18,world:scope(),...reserve(cost)}
    fine=preview=null;vertical=snake=false;save();close()
    if(typeof trail!=='undefined')trail.select(0)
-   notify(key==='paddock'?'Place it, then use a fence rail to manage the habitat':kind===7?'Log rack · Place it, then aim at it with your axe':label+' ready')
+   notify(geo.penSizes[key]?'Place it, then use a fence rail to manage the habitat':kind===7?'Log rack · Place it, then aim at it with your axe':label+' ready')
    return
   }
   if(key==='plank'){
@@ -444,8 +444,9 @@ const fieldcraft=(()=>{
    const off=n*16,a=view.getInt32(off,true),b=view.getInt32(off+4,true),kind=view.getInt32(off+8,true)+1,z=view.getFloat32(off+12,true)
    const dx=a+.5-x,dy=b+.5-y,d=Math.hypot(dx,dy,z-c[21]),key=point(a,b)
    const facing=(dx*u+dy*v)/Math.max(.01,Math.hypot(dx,dy))
-   if(d<=3.45&&facing>.68&&d+(1-facing)*3<best&&!oreTaken.has(key)){
-    target={a,b,kind,z,key};best=d+(1-facing)*3
+   const bulk=m.oreScale?.(n)||1,reach=d-.72*Math.max(0,bulk-1)
+   if(reach<=3.45&&facing>.68&&reach+(1-facing)*3<best&&!oreTaken.has(key)){
+    target={a,b,kind,z,key,bulk};best=reach+(1-facing)*3
    }
   }
   return target
@@ -467,11 +468,11 @@ const fieldcraft=(()=>{
   }
   save()
  }
- let brush=null,siteHint=null
+ let brush=null,siteHint=null,cutHint=null
  function groundTarget(p,x,y){
   brush=siteHint=null
   const pick=typeof trail!=='undefined'&&trail.pickaxe
-  if(!m.brushNear||!p.basis||!eligible()||panel||paused||!pick&&(carrying()||tree?.wood||binding()||removing()||lighting()))return
+  if(!m.brushNear||!p.basis||!eligible()||panel||paused||!pick&&(carrying()||tree?.wood||binding()||lighting()))return
   const sites=new Float32Array(m.memory.buffer,m.brushNear(x,y),513)
   const [u,v,w]=p.basis[2],off=p.shoulder||[0,0,0]
   const eye=c[21]+p.h
@@ -526,12 +527,22 @@ const fieldcraft=(()=>{
     if(initial){picture=document.createElement('span');picture.textContent=ore?'⛏':'🌲'}
     const life=ore?1-(cracks.get(ore.key)||0)/3:1-(wood.hits||0)/Math.max(1,wood.need||1)
     return {kind:'Resource',title:name[0].toUpperCase()+name.slice(1),state:ore?'Use a pickaxe':'Use an axe',picture,
-     meters:[['wood','Remaining',life,'','neutral']],details:[]}
+     meters:[['wood','Remaining',life,'','neutral']],details:ore||wood.stump||!m.treeAge?[]:
+      [(m.treeAge(wood.hi*65536+wood.lo,u,v)).toFixed(1)+' years old',wood.h.toFixed(1)+' m tall']}
    })
  }
- function harvestTarget(commit=false){
-  if(!eligible()||paused||panel||sitting||s.swim||s.wings||carrying()||marked||focus||tree?.wood||snake||mine||swing)return
+ function harvestTarget(commit=false,material=true){
+  if(!eligible()||paused||panel||sitting||s.swim||s.wings||carrying()||marked||snake||mine||swing)return
   const [x,y]=alpine.local(s)
+  // Keep the actual hit fraction found by measureStem, including which
+  // side of a joint was hit. Tool changes must not lose the first cut.
+  if(focus||tree?.wood){
+   const hit=tree?.wood?tree:cutHint
+   if(!hit||hit.wood!==focus||focus.item||focus.loose||focus.board||
+      siteHint&&siteHint.d<hit.d)return
+   if(commit)tree=hit
+   return {hand:0,name:'Timber',verb:hit.stage===3?'Slice':'Chop'}
+  }
   if(tree&&!tree.brush&&tree.f>=.55&&tree.d<=3.2&&(!siteHint||tree.d<siteHint.d)&&
      (tree.stump||axeImpact(x,y,tree)>0))return {hand:0,name:tree.stump?'Stump':'Tree',verb:'Chop'}
   if(siteHint){
@@ -545,7 +556,7 @@ const fieldcraft=(()=>{
   // Terrain picking is only necessary on a deliberate press.
   if(!commit)return
   const ore=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
-  const contact=ore?null:inspect(3.5)
+  const contact=ore||!material?null:inspect(3.5)
   if(ore||contact&&(contact.id===9||contact.id>=1&&contact.id<=4))return {hand:5}
  }
  function clearSite(hit){
@@ -557,10 +568,13 @@ const fieldcraft=(()=>{
  }
  // A material is sampled at the first solid intersection. Refine the
  // boundary so an oblique ray cannot identify stone beneath shallow snow.
- function inspect(limit=30){
+ function inspect(limit=30,camera=null){
   if(!eligible()||!m?.surfaceMaterial||panel||paused)return
-  const [x,y]=alpine.local(s),eye=(s.feet??m.elevation(x,y))+1.72+(s.jump||0)
-  const a=s.tilt||0,u=Math.sin(s.yaw)*Math.cos(a),v=Math.cos(s.yaw)*Math.cos(a),w=-Math.sin(a)
+  const [px,py]=alpine.local(s),base=(s.feet??m.elevation(px,py))+1.72+(s.jump||0)
+  const [dx,dy,dz]=camera?.shoulder||[0,0,0],x=px+dx,y=py+dy,eye=base+dz
+  const a=s.tilt||0,[u,v,w]=camera?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a)]
+  const reach=limit
+  limit+=Math.hypot(dx,dy,dz)
   const hit=d=>m.torchSolid(x+u*d,y+v*d,eye+w*d)
   let last=.02
   for(let d=.1;d<=limit+.001;d+=d<4?.12:d<12?.29:.5){
@@ -571,6 +585,7 @@ const fieldcraft=(()=>{
     else last=mid
    }
    const i=x+u*d,j=y+v*d,z=eye+w*d,id=m.surfaceMaterial(i,j,z)
+   if(camera&&Math.hypot(i-px,j-py,z-base)>reach)return
    return {terrain:true,id,name:terrainNames[id],i,j,z,d,depth:m.buriedDepth(i,j,z)}
   }
  }
@@ -579,7 +594,7 @@ const fieldcraft=(()=>{
   const [x,y]=alpine.local(s)
   const close=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
   if(brush?.rock)return 'Stone · Loose rock'
-  if(close)return terrainNames[close.kind]+' · Crystal'
+  if(close)return terrainNames[close.kind]+' · Deposit'
   const t=inspect(limit)
   return t?t.name+' · '+t.d.toFixed(1)+' m'+(t.depth>.2?' · '+t.depth.toFixed(1)+' m deep':''):''
  }
@@ -669,14 +684,14 @@ const fieldcraft=(()=>{
  function rackAck(op){
   // Multiplayer rewards only the winning withdrawal after ordered replay.
   const log=transfers.get(op[0]),payload=op[3]
-  if(payload[0]===22&&log)collectLog(log.bark)
-  if(payload[0]===21&&!log)collectLog(payload[2])
+  if(payload[0]===22&&log&&!log.timber)collectLog(log.bark)
+  if(payload[0]===21&&payload.length===3&&!log)collectLog(payload[2])
   transfers.delete(op[0]);save()
  }
  function rackUse(rack,take){
-  const {root,slot,loads}=rack
+  const {root,slot,loads,capacity}=rack
   if(take&&!loads.length){notify('Rack empty · Add a log first');return true}
-  if(!take&&slot==null){notify('Rack full · 12 logs');return true}
+  if(!take&&slot==null){notify('Rack full · '+capacity+' logs');return true}
   if(!take&&!supply()){notify('No logs in your pack');return true}
   const last=loads.at(-1),type=nextWood()
   const args=take?[22,...last.ids]:[21,slot,barks[type]]
@@ -687,10 +702,16 @@ const fieldcraft=(()=>{
   if(!take)spend(1)
   if(!scope())rackAck([token,...root.ids,args])
   else save()
+  if(take&&log.timber){
+   if(!axeOut())trail.select(0)
+   focus=log;joinKey('KeyF',true)
+   notify('Lifted · '+(log.cm/100).toFixed(2)+' m timber · Aim to place')
+   return true
+  }
   rackFlight={log,pose:log.pose,take,start:s.time}
   sound(take?680:260+loads.length*22,.15,.085)
   sound(take?940:390+loads.length*33,.18,.038)
-  notify(woodNames[woodIndex(log.bark)]+(take?' → Pack':' → Rack')+' · '+(loads.length+(take?-1:1))+' / 12')
+  notify(woodNames[woodIndex(log.bark)]+(take?' → Pack':' → Rack')+' · '+(loads.length+(take?-1:1))+' / '+capacity)
   return true
  }
  function crosscut(t,cm,half=false,single=false){
@@ -983,6 +1004,8 @@ const fieldcraft=(()=>{
  }
  // Project the sight ray onto the finite 3-D axis. For rays that hit
  // the bark, use entry depth instead of the (hidden) centre of the stem.
+ const buildReach=()=>s.wings?16:8
+ const woodRange=280
  function sight(p,x,y,reach,assist){
   const pitch=s.tilt||0,cs=Math.cos(pitch)
   const u=Math.sin(s.yaw)*cs,v=Math.cos(s.yaw)*cs,w=-Math.sin(pitch)
@@ -1119,7 +1142,7 @@ const fieldcraft=(()=>{
   if(snapMode!=='Off')snapMode='Auto'
   fine=preview=buildCursor=postPair=null;drawer=''
  }
- function faceMe(){
+ function faceMe(centerOnly=false){
   if(!moving||moving.room||moving.project)return
   const b=moving,[x,y]=alpine.local(s)
   b.nudge=false
@@ -1139,7 +1162,7 @@ const fieldcraft=(()=>{
    }
    if(Math.hypot(dir[0],dir[1])<.001&&b.pose[12])dir=rotate(b.pose.slice(9,12))
   }
-  if(Math.hypot(dir[0],dir[1])>.001){
+  if(!centerOnly&&Math.hypot(dir[0],dir[1])>.001){
    const angle=Math.atan2(geo.dot(dir,front),geo.dot(dir,right))
    pin.yaw+=(angle-Math.round(angle/Math.PI)*Math.PI)*360/tau
   }
@@ -1149,9 +1172,10 @@ const fieldcraft=(()=>{
    const offset=geo.dot(geo.mid(q),right),radius=geo.bounds(q).extent(right)
    left=Math.min(left,offset-radius);end=Math.max(end,offset+radius)
   }
-  const depth=Math.max(1.1,Math.min(s.wings?12:6,geo.dot([pin.x-x,pin.y-y,0],front)))
+  const depth=Math.max(1.1,Math.min(buildReach(),geo.dot([pin.x-x,pin.y-y,0],front)))
   pin.x=x+depth*front[0]-(left+end)*right[0]/2
   pin.y=y+depth*front[1]-(left+end)*right[1]/2
+  if(centerOnly&&!b.lock)pin.base=c[21]+1.72+(s.jump||0)-Math.max(-4,Math.min(5,depth*Math.tan(s.tilt||0)))
   if(!b.lock)pin.base+=groundLift(planBuild(pin.x,pin.y,b,0,null,pin).poses)
   resumeCarry(pin)
  }
@@ -1223,12 +1247,12 @@ const fieldcraft=(()=>{
   fine=preview=null;drawer=''
  }
  const woodObstruction='Wood in the way'
- function checkFootprint(plan,b){
-  const others=[...beams.values()].filter(t=>t.stage===3&&!lifted(t)&&Math.abs(t.pose[0]-plan.x)<24&&Math.abs(t.pose[1]-plan.y)<24)
+ function checkFootprint(plan,b,slide=false){
+  const others=slide&&[...beams.values()].filter(t=>t.stage===3&&!lifted(t)&&Math.abs(t.pose[0]-plan.x)<24&&Math.abs(t.pose[1]-plan.y)<24)
   let high=0,low=0
   const floor=geo.bottom(plan.poses)
   for(const p of plan.poses){
-   if(others.some(t=>geo.touching(p,t.pose,-.045)))return woodObstruction
+   if(others&&others.some(t=>geo.touching(p,t.pose,-.045)))return woodObstruction
    const axis=geo.unit(geo.span(p))
    const height=p[12]?Math.abs(p[11])*p[6]+Math.abs(geo.cross(axis,p.slice(9,12))[2])*p[12]:p[6]*Math.hypot(axis[0],axis[1])
    if(Math.min(p[2],p[5])-height>floor+.05)continue
@@ -1315,11 +1339,6 @@ const fieldcraft=(()=>{
   if(Math.hypot(p.x-x,p.y-y)>(s.wings?15:7))return 'Move closer'
   if(p.cost>supply())return 'Need '+p.cost+' logs'
   if(p.project==='mill')return shop.canMill(t)?undefined:'Detach the piece first'
-  if(p.project==='through')return
-  for(const u of beams.values()){
-   if(u.stage!==3||u.group===b.group||Math.abs(p.x-u.pose[0])>24||Math.abs(p.y-u.pose[1])>24)continue
-   if(p.poses.some(a=>geo.touching(a,u.pose,-.04)))return 'Wood in the way'
-  }
  }
  function projectAction(action){
   const b=moving,p=b.project,t=b.source
@@ -1358,6 +1377,8 @@ const fieldcraft=(()=>{
  }
  let buildCamera=null
  function buildPointer(u,v){
+  if(postLock)return
+  if(u!=null&&!lockPin.hidden&&Math.hypot((.5+u*innerHeight/innerWidth-parseFloat(lockPin.style.left)/innerWidth)*innerWidth,(.5-v-parseFloat(lockPin.style.top)/innerHeight)*innerHeight)<26)return
   buildCursor=u==null?null:{item:carrying(),u,v}
  }
  function carryRay(x,y,b){
@@ -1372,7 +1393,7 @@ const fieldcraft=(()=>{
  }
  function buildAim(x,y,b){
   const aim=carryRay(x,y,b),{from,ray,eye}=aim
-  const reach=s.wings?12:6
+  const reach=buildReach()
   let hit=null
   for(const t of beams.values()){
    if(t.stage!==3||t.board||lifted(t))continue
@@ -1490,8 +1511,91 @@ const fieldcraft=(()=>{
  // A vertical choice belongs to one contact, never to the wood in the
  // backpack. Losing the target releases it. Adjust and Nudge keep their
  // own arrow controls. Post joints use the same choice in betweenPosts.
- let courseChoice=null
+ // A lock lives only in the carry preview. Refit against both live posts
+ // on each step and on confirmation using the ordinary journal operation.
+ let courseChoice=null,postLock=null,postOffer=null,hoverPosts=null
+ const openings=[]
+ const lockable=p=>p?.posts&&p.second&&!p.short&&!p.problem
+ const samePosts=(a,b)=>a&&b&&a.every(t=>b.includes(t))
+ const lockPlan=()=>lockable(preview)?preview:postOffer?.item===carrying()?postOffer.plan:null
+ const canLock=()=>!!(carrying()&&!fine&&!carrying().pin&&lockPlan())
+ // A visible opening is an invitation to snap. Aiming a carried piece
+ // through its plane is optional. The same fit and journal rules apply.
+ function offerPosts(x,y,b,plan,aim){
+  const hover=hoverPosts
+  postOffer=null
+  if(b.pin||fine||b.room||b.project||b.board||vertical||b.kind>1||plan.rack||!shop||b.source?.group&&!b.single||snapMode!=='Auto')return plan
+  // Manual targets are independent of the carried angle and height lock.
+  // A nudged or locked rail can still be deliberately attached with R3.
+  aim??=carryRay(x,y,b)
+  const shape=b.pose||geo.pattern(b.kind||0,b.len,b.r,b.bark)[0]
+  const near=supports().filter(t=>t!==b.source&&Math.abs(t.pose[0]-x)<26&&Math.abs(t.pose[1]-y)<26)
+  const fit=betweenPosts(x,y,b,null,shape,near,null,aim)
+  if(!lockable(fit))return plan
+  postOffer={item:b,plan:fit}
+  return samePosts(hover,fit.posts)?fit:plan
+ }
+ function togglePosts(selected=null){
+  hoverPosts=null
+  if(postLock){postLock=null;preview=planBeam(...alpine.local(s),carrying());return true}
+  if(!canLock())return false
+  const item=carrying(),plan=selected||lockPlan()
+  const panel=plan.wallFit&&shop.wallPanel(item.source||null,item.source?undefined:item.bark)
+  postLock={item,plan,panel,original:plan.posts.map(t=>t.pose),mm:plan.edit[2][5]}
+  const fitted=fitLocked(...alpine.local(s),postLock.mm)
+  if(!fitted){postLock=postOffer=null;return false}
+  preview=fitted;postOffer=null
+  courseChoice=null;drawer='';sound(1080,.105,.045)
+  return true
+ }
+ function fitLocked(x,y,mm){
+  const {item:b,plan,panel,original}=postLock
+  const [a,d]=plan.posts
+  if(plan.posts.some((t,i)=>shop.lookup(t.ids)!==t||t.pose!==original[i])||
+     Math.hypot(plan.x-x,plan.y-y)>(s.wings?13:7))return
+  const level=mm/1000,edit=plan.edit.slice()
+  edit[2]=plan.edit[2].slice();edit[2][5]=mm
+  let joint,second,poses
+  if(plan.wallFit){
+   const fit=shop.wallFit(panel,a,d,level,!b.source||b.copy)
+   if(!fit)return
+   poses=fit.poses
+   const high=poses.reduce((p,q)=>p[2]>q[2]?p:q)
+   joint=geo.at(high,0);second=geo.at(high,1)
+  }else{
+   const raw=b.pose||geo.pattern(b.kind||0,b.len,b.r,b.bark)[0]
+   const fit=shop.postFit(a,d,level,b.copy?null:b.source,raw)
+   if(!fit||fit.short||!!fit.over!==!!plan.over)return
+   poses=[fit.rail];joint=fit.first;second=fit.last
+  }
+  if(groundLift(poses)>.045)return
+  for(const p of poses){p[8]=5;p[15]=1}
+  return {...plan,course:null,mode:'Posts locked',joint,second,poses,pose:poses[0],base:level,edit}
+ }
+ function slidePosts(direction,small=false){
+  const [x,y]=alpine.local(s),from=postLock.mm
+  // Stop flush at the first obstruction, including fractional last steps.
+  let low=0,high=small?10:100,plan
+  while(low<high){
+   const step=Math.ceil((low+high)/2)
+   const fit=fitLocked(x,y,from+direction*step)
+   if(fit){low=step;plan=fit}else high=step-1
+  }
+  if(plan){preview=plan;postLock.mm=from+direction*low}
+  return true
+ }
+ function freeGrip(){
+  return moving?.grip&&!moving.nudge&&!moving.lock&&!moving.pin&&!moving.project&&!moving.room&&!moving.group&&!moving.board&&!postLock&&!fine
+ }
+ function centerGrip(){
+  if(!freeGrip())return false
+  courseChoice=hoverPosts=null
+  faceMe(true)
+  notify('Holding the middle')
+  return true
+ }
  function changeCourse(direction){
+  if(postLock)return slidePosts(direction)
   const item=carrying(),rail=preview?.course
   if(!item||!rail||fine||item.lock||item.nudge)return false
   courseChoice={item,rail,direction,pair:preview.posts||courseChoice?.pair}
@@ -1517,7 +1621,77 @@ const fieldcraft=(()=>{
   if(groundLift(result.poses)>.02)result.problem='Ground in the way · ↑ Above'
   return {...result,mode,course:rail,seat:p,support:rail,joint:fit.joint,slide:fit.slide}
  }
+ // Auto-snap a single lifted round log into a yard rack. Keep both
+ // its address and its measured diameter instead of cashing it into stock.
+ // A withdrawal begins inside the rack. Require a fresh approach before
+ // automatic storage so the player can walk away with the same piece.
+ let rackApproach
+ function carryPose(x,y,b){
+  const r=b.source?.r||b.r,len=b.source?b.source.cm/100:b.len
+  const a=Math.sin(s.yaw),d=Math.cos(s.yaw),z=c[21]+(s.jump||0)+1.05
+  return [x+.93*a-d*len/2,y+.93*d+a*len/2,z,x+.93*a+d*len/2,y+.93*d-a*len/2,z,r]
+ }
+ function storeTimber(next,from){
+  const token=crypto.randomUUID().replaceAll('-','')
+  if(!forge.campEdit(...next.rack.root.ids,next.args,234,token))return
+  const log=transfers.get(token)
+  if(!log){notify('No room · Check clearance at both ends');return}
+  if(!moving)delete goods.beam
+  if(!scope())transfers.delete(token)
+  moving=fine=preview=focus=tree=lastSnap=rackApproach=null;drawer='';save()
+  rackFlight={log,pose:log.pose,from,start:s.time,duration:.58}
+  sound(260+next.rack.loads.length*9,.14,.07)
+  notify('Racked · '+(log.cm/100).toFixed(2)+' m · '+(next.rack.loads.length+1)+' / '+next.rack.capacity)
+ }
+ function rackDrop(x,y,b,contact=false){
+  const src=b.source
+  if(snapMode!=='Auto'||b.kind||b.copy||b.nudge||b.board||b.room||b.project||b.lock||fine||b.group||b.pin||
+     src&&(src.rack||src.rig||src.item||src.stock||src.board||src.loose||b.pose[12])||!src&&scope())return
+  let best=Infinity,found
+  for(const root of beams.values()){
+   if(root.rack?.[0]!==root||root.rack.length!==20||root.stage!==3||
+      Math.hypot(x-root.pose[0],y-root.pose[1])>12)continue
+   let hit
+   if(contact){
+    const p=root.pose,axis=geo.unit(geo.span(p)),side=p.slice(9,12),up=geo.cross(axis,side)
+    const d=geo.sub([x,y,c[21]+(s.jump||0)+.92],geo.mid(p))
+    const h=geo.dot(d,up)
+    if(h<-.85||h>2.95)continue
+    const dx=Math.max(0,Math.abs(geo.dot(d,axis))-2.05),dy=Math.max(0,Math.abs(geo.dot(d,side))-1.65)
+    const distance=Math.hypot(dx,dy)
+    if(distance>.48||!rackApproach?.armed)continue
+    hit={score:distance}
+   }else hit=sight(rackTarget(root),x,y,s.wings?9:5,.12)
+   if(!hit||hit.score>=best)continue
+   const rack=shop.rackState(root)
+   if(!rack||rack.slot==null)continue
+   const cm=src?src.cm:Math.round(b.len*100),r=src?src.r:b.r,bark=src?src.bark:b.bark
+   const pose=shop.cargoPose(root,rack.slot,bark,cm/100,r)
+   if(!pose)continue
+   const args=[21,rack.slot,...(src?src.ids:[bark,cm,Math.round(r*1e6)])]
+   const [u,v,z]=geo.mid(pose)
+   pose[8]=5;best=hit.score
+   found={rack,args,pose,poses:[pose],x:u,y:v,z,snap:true,mode:'Store · '+(cm/100).toFixed(2)+' m'}
+  }
+  return found
+ }
+ function rackTarget(root){
+  const p=root.pose,up=geo.cross(geo.unit(geo.span(p)),p.slice(9,12))
+  const big=root.rack.length===20,d=geo.scale(up,big?1.12:.535)
+  return [...geo.add(p.slice(0,3),d),...geo.add(p.slice(3,6),d),big?1.23:.61,root.bark,4]
+ }
  function planBeam(x,y,b){
+  openings.length=0
+  if(postLock){
+   const fit=postLock.item===b&&fitLocked(x,y,postLock.mm)
+   if(fit)return fit
+   postLock=null
+  }
+  postOffer=null
+  const stack=stackPlan(x,y,b)
+  if(stack)return offerPosts(x,y,b,stack)
+  const store=rackDrop(x,y,b)
+  if(store)return store
   const aim=geo&&!b.nudge&&!fine&&!b.lock&&!b.project&&!b.room&&(!b.group||b.single)&&!b.board&&!(b.kind>2)&&snapMode==='Auto'?buildAim(x,y,b):null
   let plan=coursePlan(b,placement(x,y,b,aim))
   if(courseChoice&&(courseChoice.item!==b||courseChoice.rail!==plan.course))courseChoice=null
@@ -1528,18 +1702,7 @@ const fieldcraft=(()=>{
    const lift=groundLift(plan.poses)
    if(lift>.0005)plan=planBuild(fine.x,fine.y,b,0,null,{...fine,base:fine.base+lift})
   }
-  // Reject a wall driven into another before charging a copy or writing
-  // a transform. Ordinary end joints, shallow notches and flush fits stay legal.
-  if(!b.room&&!b.project&&!plan.problem&&!plan.board&&!plan.posts&&(b.group||b.grip||plan.face||plan.course)){
-   const poses=plan.poses||[plan.pose]
-   for(const t of beams.values()){
-    if(t.stage!==3||lifted(t)||t.board||Math.abs(t.pose[0]-plan.x)>32||Math.abs(t.pose[1]-plan.y)>32)continue
-    if(poses.some(p=>geo.touching(p,t.pose,-Math.min(.095,.75*Math.min(p[12]||p[6],t.pose[12]||t.pose[6]))))){
-     plan.problem='Walls overlap · Slide apart';break
-    }
-   }
-  }
-  return plan
+  return offerPosts(x,y,b,plan,aim)
  }
  function startGrip(b,pin){
   const [x,y]=alpine.local(s),eye=[x,y,c[21]+1.72+(s.jump||0)]
@@ -1549,16 +1712,20 @@ const fieldcraft=(()=>{
   if(b.nudge)b.grip.nudge=true
   b.magnet=postPair=null
  }
- function betweenPosts(x,y,b,center,shape,near,pick){
+ function betweenPosts(x,y,b,center,shape,near,pick,groundAim){
   if(snapMode!=='Auto'||b.group&&!b.single||b.board||b.source?.rig||b.source?.hinge||
-   Math.abs(geo.unit(geo.span(shape))[2])>.55)return
+   !groundAim&&Math.abs(geo.unit(geo.span(shape))[2])>.55)return
   // Copies use the existing new-stock journal instruction. Only use
   // this shortcut for profiles the instruction can reproduce exactly.
   if(b.copy&&(Math.abs(shape[6]*100-Math.round(shape[6]*100))>.001||
     shape[12]&&Math.abs(shape[12]-Math.min(.065,shape[6]*.4))>.0001))return
   const length=b.len,h=shape[12]||shape[6]
-  const reachLimit=(s.wings?12:6)+.3
+  const reachLimit=(buildReach())+.3
   const posts=near.filter(t=>shop.isPost(t)&&Math.hypot(t.pose[0]-x,t.pose[1]-y)<reachLimit+13)
+  if(groundAim&&posts.length>16){
+   const range=t=>Math.hypot(t.pose[0]-x,t.pose[1]-y)
+   posts.sort((a,b)=>range(a)-range(b));posts.length=16
+  }
   const eye=c[21]+1.72+(s.jump||0)
   const axis=geo.unit(geo.span(shape))
   const atHeight=(p,z)=>geo.at(p,(z-p[2])/(p[5]-p[2]))
@@ -1598,6 +1765,7 @@ const fieldcraft=(()=>{
      }
     }
    }
+   if(groundAim)aim=low
    if(aim<low-(stay?.75:.5)||aim>high+(stay?.65:.42))continue
    const catchLow=Math.min(.27,(high-low)*.23),catchHigh=Math.min(.21,(high-low)*.2)
    let level=b.lock?Math.min(high,Math.max(low,aim)):
@@ -1617,31 +1785,42 @@ const fieldcraft=(()=>{
    const match=alignment>.79&&mismatch<Math.max(.48,.24*length)
    const radius=(match?Math.min(.76,.32+.14*length):.35)+(stay?.21:0)
    const byHand=!pick?.cursor&&(!edge||center)&&gap<=radius&&(Math.abs(across)<=radius*.88||gap<=.35)
-   if(!through&&!edge&&!byHand)continue
+   let groundScore
+   if(groundAim){
+    const delta=[u-groundAim.from[0],v-groundAim.from[1],low-h-groundAim.from[2]]
+    const facing=geo.dot(delta,groundAim.ray)/Math.max(.01,Math.hypot(...delta))
+    if(facing<-.05||width-p[6]-q[6]>length*1.15+.08)continue
+    groundScore=1-facing+reach*.018+Math.min(.25,mismatch*.08)
+    if(hoverPosts?.includes(a)&&hoverPosts.includes(d))groundScore-=2
+    if(openings.length>=4&&best.score<=groundScore)continue
+    aim=Math.max(low,foot(u,v)+h)
+    if(aim>high+.001)continue
+    level=aim
+   }else if(!through&&!edge&&!byHand)continue
    // When filling a bay, let the next course rest on the previous one.
    const chosen=course&&courseChoice?.item===b&&courseChoice.rail===course
    if(chosen){
     const r=course.pose
     level=geo.mid(r)[2]+courseChoice.direction*((r[12]||r[6])+h)
     if(level<low-.001||level>high+.001)continue
-   }else if(!b.lock)for(const rail of near){
+   }else if(!b.lock||groundAim)for(const rail of near){
     const r=rail.pose,m=geo.mid(r)
     if(Math.hypot(m[0]-u,m[1]-v)>.13||Math.abs(r[2]-r[5])>.03)continue
     const top=m[2]+(r[12]||r[6])+h
     if(top>=level-.085&&top-aim<2*h+.2&&top<=high)level=top
    }
-   if(b.lock&&Math.abs(level-aim)>.001)continue
+   if(b.lock&&!groundAim&&Math.abs(level-aim)>.001)continue
    level=Math.round(level*1000)/1000
    // Sample the target ground, not the floor at the old hand position.
    // Lift a low rail over a small ridge, but never break a height lock.
-   if(!b.lock){
+   if(!b.lock||groundAim){
     let ground=level
     for(let j=1;j<8;j++)ground=Math.max(ground,foot(L[0]+dx*width*j/8,L[1]+dy*width*j/8)+h)
-    if(ground>high+.001||ground-level>(chosen?.02:.45))continue
+    if(ground>high+.001||!groundAim&&ground-level>(chosen?.02:.45))continue
     level=Math.ceil(ground*1000-.00001)/1000
    }
-   const score=through?depth*.1-10:gap+Math.abs(level-aim)*.3+Math.min(.5,mismatch*.28)+(1-alignment)*.35-(stay?.18:0)
-   if(best&&best.score<=score)continue
+   const score=groundAim?groundScore:through?depth*.1-10:gap+Math.abs(level-aim)*.3+Math.min(.5,mismatch*.28)+(1-alignment)*.35-(stay?.18:0)
+   if(!groundAim&&best&&best.score<=score)continue
    // Keep the same endpoint order near the midpoint so a small
    // stick wobble between the preview and RT doesn't cancel the fit.
    const side=through?geo.dot(geo.sub(geo.add(pick.from,geo.scale(pick.ray,depth)),L),[dx,dy,0])-width/2:along
@@ -1649,21 +1828,23 @@ const fieldcraft=(()=>{
    const pair=reverse?[d,a]:[a,d]
    const source=b.copy?null:b.source
    const fit=shop.postFit(...pair,level,source,shape)
-   if(!fit)continue
+   if(!fit||groundAim&&fit.short)continue
    const pose=fit.rail
    if([0,.25,.5,.75,1].some(f=>{const [X,Y]=geo.at(pose,f);return foot(X,Y)>level-h+.04}))continue
    const row=z=>[fit.first,fit.last].map((point,i)=>geo.add(point,geo.sub(atHeight(pair[i].pose,z),atHeight(pair[i].pose,level))))
    const bay=[...row(low-h),...row(high+h).reverse()]
-   if(!through&&!byHand){if(!pick.bay)pick.bay=bay;continue}
+   if(!groundAim&&!through&&!byHand){if(!pick.bay)pick.bay=bay;continue}
    const kind=source?-1:b.copy?+!!shape[12]:b.kind||0
    const data=[fit.short||fit.over?19:18,...pair[0].ids,...pair[1].ids,Math.round(level*1000),kind,Math.round(length*100),Math.round(shape[6]*100),shape[7]]
    const angles=b.source?geo.orient(b.pose,geo.unit(geo.span(pose)),[0,0,1],[b.pose]):[Math.atan2(pose[1]-pose[4],pose[3]-pose[0])*360/tau,0,0]
    pose[8]=5;pose[15]=1
-   best={bay,course,score,x:u,y:v,base:level,yaw:angles[0],pitch:angles[1],roll:angles[2],mode:'Between posts',
+   const opening={bay,course,score,x:u,y:v,base:level,yaw:angles[0],pitch:angles[1],roll:angles[2],mode:'Between posts',
     snap:true,pose,poses:[pose],joint:fit.first,second:fit.short?null:fit.last,posts:pair,seat:pair[0].pose,fit:fit.gap,short:fit.short,over:fit.over,
     edit:[...(source?.ids||[0,0]),data,234]}
+   if(groundAim)openings.push(opening)
+   if(!best||score<best.score)best=opening
   }
-  postPair=best?.posts
+  if(!groundAim)postPair=best?.posts
   return best
  }
  function groundLift(poses,signed=false){
@@ -1832,7 +2013,7 @@ const fieldcraft=(()=>{
   // A diagonal approach can hit two walls in a single frame. Keep
   // contact with the first and stop the slide at the second. Returning
   // grip.clear here used to send the preview all the way back to pickup.
-  let problem=checkFootprint(fit,b)
+  let problem=checkFootprint(fit,b,true)
   if(problem===woodObstruction){
    const along=(previous.x-fit.x)*line[0]+(previous.y-fit.y)*line[1]
    const back=geo.scale(line,Math.sign(along))
@@ -1840,8 +2021,8 @@ const fieldcraft=(()=>{
    if(retreat>0&&retreat<=Math.abs(along)+.002){
     dx+=back[0]*retreat;dy+=back[1]*retreat
     fit=at(plan.x+dx,plan.y+dy)
-    problem=checkFootprint(fit,b)
    }
+   problem=checkFootprint(fit,b)
   }
   if(problem)return {...fit,problem}
   if(!geo.touching(fit.poses[index],t.pose,.004))return fit
@@ -1962,7 +2143,7 @@ const fieldcraft=(()=>{
   if(target)return target
   if(b.source&&!fine&&(b.lock||!b.orient&&b.walls?.b)){
    const z=b.lock?.base??geo.mid(b.pose)[2]
-   const d=Math.min(s.wings?12:6,Math.max(.42,(c[21]+1.72+(s.jump||0)-z)/Math.tan(Math.max(.04,s.tilt||0))))
+   const d=Math.min(buildReach(),Math.max(.42,(c[21]+1.72+(s.jump||0)-z)/Math.tan(Math.max(.04,s.tilt||0))))
    const X=x+Math.sin(s.yaw)*d,Y=y+Math.cos(s.yaw)*d
    const match=!b.lock||!b.lock.tilt&&!b.lock.roll?matchCorner(b,X,Y):null
    if(match)return {...match,problem:checkFootprint(match,b)}
@@ -2067,12 +2248,12 @@ const fieldcraft=(()=>{
  }
  function beamAt(x,y,b,shift){
   let dir=vertical?16:fine?fine.yaw/22.5:Math.round(s.yaw*16/tau)&15
-  const d=Math.max(s.swim?.9:1.45,Math.min(s.swim?2.85:s.wings?12:5.2,(s.swim?.46:1.68+(s.wings?s.jump||0:0))/Math.tan(Math.max(.12,s.tilt||0))))
+  const d=Math.max(s.swim?.9:1.45,Math.min(s.swim?2.85:buildReach(),(s.swim?.46:1.68+(s.wings?s.jump||0:0))/Math.tan(Math.max(.12,s.tilt||0))))
   let X=fine?fine.x:Math.round((x+Math.sin(s.yaw)*d)*100)/100,Y=fine?fine.y:Math.round((y+Math.cos(s.yaw)*d)*100)/100
   if(!fine&&!s.swim&&typeof timberFootAim==='function'){
    const ray=!pad.using&&buildCursor?.item===b?carryRay(x,y,b):null
    const foot=timberFootAim(x,y,1.72+(s.jump||0),s.yaw,s.tilt||0,ray)
-   if(foot&&Math.hypot(foot.x-x,foot.y-y)<=(s.wings?12:5.2)){
+   if(foot&&Math.hypot(foot.x-x,foot.y-y)<=(buildReach())){
     X+=(foot.x-X)*foot.weight
     Y+=(foot.y-Y)*foot.weight
    }
@@ -2203,6 +2384,10 @@ const fieldcraft=(()=>{
  // mouse sensitivity. Release the pin to follow the ground again.
  function adjust(k,small=false){
   if(!carrying()||!axeOut()||!eligible()||panel||paused)return false
+  if(postLock){
+   if(k==='ArrowUp'||k==='ArrowDown')return slidePosts(k==='ArrowUp'?1:-1,small)
+   return ['ArrowLeft','ArrowRight','BracketLeft','BracketRight','Home','KeyR','Comma','Period','Quote','Semicolon'].includes(k)
+  }
   if(moving?.project){
    if(moving.project.project==='mill'&&(k==='ArrowUp'||k==='ArrowDown')){
     projectAction(k==='ArrowUp'?'up':'down');return true
@@ -2219,6 +2404,7 @@ const fieldcraft=(()=>{
   }
   if(moving?.room)return false
   if((k==='ArrowUp'||k==='ArrowDown')&&changeCourse(k==='ArrowUp'?1:-1))return true
+  if(k==='ArrowUp'&&centerGrip())return true
   if(k==='Home'&&moving){faceMe();return true}
   if(k==='KeyR'&&fine){
    if(moving?.lock)moving.lock={base:fine.base+fine.raise/100,yaw:fine.yaw,tilt:fine.tilt,roll:fine.roll}
@@ -2241,7 +2427,7 @@ const fieldcraft=(()=>{
   const side=(k==='ArrowRight')-(k==='ArrowLeft'),along=(k==='ArrowUp')-(k==='ArrowDown')
   const u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   const X=Math.round(fine.x*100+n*(u*along+v*side))/100,Y=Math.round(fine.y*100+n*(v*along-u*side))/100
-  if((side||along)&&Math.hypot(X-x,Y-y)<(s.wings?12:6)){fine.x=X;fine.y=Y}
+  if((side||along)&&Math.hypot(X-x,Y-y)<(buildReach())){fine.x=X;fine.y=Y}
   fine.yaw=(fine.yaw+n*((k==='BracketRight')-(k==='BracketLeft'))+360)%360
   const b=carrying()
   if(!vertical&&(!b.board||fine.sawn)){
@@ -2262,6 +2448,7 @@ const fieldcraft=(()=>{
  // state belongs to the world journal. Replaying a save never starts a sound.
  let sitting=null,measured=null,gesture=null
  const actionsByItem={
+  craftTable:'Craft',workTable:'Craft',fieldTable:'Craft',
   hallTable:'Craft',trestle:'Craft',sideTable:'Craft',lowTable:'Craft',potting:'Craft',writing:'Craft',
   stall:'Backpack',planter:'Backpack',cart:'Backpack',bookcase:'Field guide',birdhouse:'Field guide',
   kennel:'Companions',shelter:'Zoo map',signpost:'Write sign',bed:'Rest',bunk:'Rest'
@@ -2292,14 +2479,15 @@ const fieldcraft=(()=>{
   const gate=item.list[pen.gate.ids[0]],use=shop.mechanism(gate)
   if(use)items.push({name:use.label,art:()=>craftPicture('gate'),note:pet?.activity||'Main entrance',choose:()=>{done();useFurniture(gate,use)}})
   for(const [key,verb] of needs){
-   const [,name,cost]=recipes.find(row=>row[0]===key),has=pen.features.has(key)
-   items.push({name:(has?'✓ ':'')+name,art:()=>craftPicture(key),
+   const has=pen.features.has(key),plan=pen.installed.get(key)||(pet&&animalPen.preferred(lifeProfiles[pet.type],key))||key
+   const [,name,cost]=recipes.find(row=>row[0]===plan)
+   items.push({name:(has?'✓ ':'')+name,art:()=>craftPicture(plan),
     note:(verb?verb+' · ':'')+(has?'Ready':(supply()<cost?'Need ':'Make · ')+cost+' logs'),
-    disabled:has||supply()<cost,choose:()=>{done();$('make'+key).click()}})
+    disabled:has||supply()<cost,choose:()=>{done();$('make'+plan).click()}})
   }
   menu(true);$('menu').close()
   const happy=pet?.settled&&score===needs.length&&!pen.gate.open
-  itemDial.show({title:pet?pet.name+' · '+score+'/'+needs.length+' needs'+(happy?' · Happy':''):'Animal pen · One resident',
+  itemDial.show({title:pet?pet.name+' · '+score+'/'+needs.length+' needs'+(happy?' · Happy':''):item.name+' · One resident',
    items,detail:pet?(pet.activity||'Settling in'):'Choose a companion',exit:done,listName:'Crafting',list:()=>{done();backpack()}})
  }
  // A table is a set of physical boards. Only surviving horizontal
@@ -2316,8 +2504,59 @@ const fieldcraft=(()=>{
  function counterAnchor([key,i,j]){
   const t=beams.get(key),p=t?.pose
   if(!p)return
+  // Moving furniture is a ghost until placement. Carry its contents
+  // visually without detaching them or saving the provisional positions.
+  if(lifted(t)){
+   const pose=preview?.poses?.[shop.parts(moving.source).indexOf(t)]||p
+   const a=Math.atan2(pose[4]-pose[1],pose[3]-pose[0])
+   const x=pose[0]+i*Math.cos(a)-j*Math.sin(a),y=pose[1]+i*Math.sin(a)+j*Math.cos(a)
+   return {x,y,z:geo.floor(pose,x,y)??pose[2]+pose[12],a,preview:true}
+  }
   const a=Math.atan2(p[4]-p[1],p[3]-p[0])
   return counterAt(t,p[0]+i*Math.cos(a)-j*Math.sin(a),p[1]+i*Math.sin(a)+j*Math.cos(a))
+ }
+ // The anchor belongs to one board, but an action can use the whole
+ // surviving worktop of that piece of furniture, even after rotation.
+ function sameCounter(a,b){
+  const item=a&&beams.get(a[0])?.item
+  return !!item&&!!b&&beams.get(b[0])?.item===item
+ }
+ function counterTop(anchor){
+  const target=counterAnchor(anchor),item=beams.get(anchor[0])?.item
+  if(!target||!item)return []
+  // Work in tabletop coordinates. Merge only adjacent, equal-length
+  // slats. A removed board splits the support into two distinct strips.
+  const ux=Math.cos(target.a),uy=Math.sin(target.a)
+  const rows=[],seats=[]
+  for(const t of item.list){
+   const p=t?.pose
+   if(!p?.[12]||t.item!==item||Math.abs(p[5]-p[2])>.06)continue
+   const dx=(p[3]-p[0])/2,dy=(p[4]-p[1])/2
+   if(Math.abs(dy*ux-dx*uy)>.003)continue
+   const mid=counterAt(t,p[0]+dx,p[1]+dy)
+   if(!mid||Math.abs(mid.z-target.z)>.025)continue
+   const x=mid.x-target.x,y=mid.y-target.y
+   rows.push({t,c:x*ux+y*uy,v:y*ux-x*uy,w:Math.hypot(dx,dy),h:p[6]})
+  }
+  rows.sort((a,b)=>a.v-b.v)
+  const point=(row,i,j)=>counterAt(row.t,target.x+i*ux-j*uy,target.y+i*uy+j*ux)
+  for(const [index,row] of rows.entries()){
+   let low=row.v-row.h,high=row.v+row.h
+   for(const step of [-1,1]){
+    for(let i=index+step;rows[i];i+=step){
+     const b=rows[i]
+     if(Math.abs(b.c-row.c)+Math.abs(b.w-row.w)>.003)continue
+     if(b.v+b.h<low-.012||b.v-b.h>high+.012)break
+     low=Math.min(low,b.v-b.h);high=Math.max(high,b.v+b.h)
+    }
+   }
+   const n=Math.floor(row.w/.115),m=Math.floor(row.h/.115)
+   for(let j=-m;j<=m;j++)for(let i=-n;i<=n;i++){
+    const u=row.c+.115*i,v=row.v+.115*j,hit=point(row,u,v)
+    if(hit)seats.push({...hit,u,v,along:row.w-Math.abs(u-row.c),across:Math.min(v-low,high-v)})
+   }
+  }
+  return seats
  }
  function counterSpot(x,y,z){
   let highest
@@ -2353,7 +2592,7 @@ const fieldcraft=(()=>{
   const {item}=t
   const mech=shop.mechanism(t)
   if(mech)return mech
-  if(item.key==='paddock'&&item.list[0])return {label:'Habitat'}
+  if(geo.penSizes[item.key]&&item.list[0])return {label:'Habitat'}
   if(t.control||t.hinge||item.key==='rack')return
   if(item.seat!=null&&shop.intact(t,[item.seat]))return {label:'Sit',seat:item.list[item.seat]}
   const label=actionsByItem[item.key]
@@ -2553,6 +2792,40 @@ const fieldcraft=(()=>{
   p.sitting={fold,drop,camera,angle,phase:walk*Math.PI*Math.max(1,Math.round(distance/.61)),gait,
    lean:.18*Math.sin(Math.PI*fold)+Math.asin(q[11])*fold,glance:-.58*Math.sin(angle)*fold}
  }
+ // Up copies just the aimed course. Moving the view frees the preview
+ // for ordinary placement. C retains the existing group-copy command.
+ function stackableLog(t){
+  return t?.stage===3&&shop.canCopy(t)&&!t.rack&&!t.hinge&&!t.board&&
+    !t.pose[12]&&Math.abs(geo.unit(geo.span(t.pose))[2])<.25
+ }
+ function stackPlan(x,y,b){
+  const a=b.stack
+  if(!a)return
+  if(fine||b.lock||snapMode==='Off'||b.source.pose!==b.original||
+     Math.hypot(a.x-x,a.y-y)>.32||Math.abs(s.tilt-a.tilt)>.09||
+     Math.abs(Math.sin((s.yaw-a.yaw)/2))>.045||buildCursor?.item===b){
+   b.stack=null;return
+  }
+  const rail=b.source,seat=rail.pose
+  const direction=courseChoice?.item===b?courseChoice.direction:1
+  const mode=direction===1?'Stack':'Below'
+  const fit=timberSnap(geo,seat,.5,b,mode,false,[x,y])
+  if(!fit)return
+  const [u,v,base]=fit.center
+  const plan=planBuild(u,v,b,0,seat,{yaw:fit.yaw,tilt:fit.pitch,roll:fit.roll,base})
+  if(groundLift(plan.poses)>.02)plan.problem='Ground in the way · ↑ Above'
+  if(Math.hypot(x-u,y-v,base-(c[21]+1.72+(s.jump||0)))>buildReach()+.3)plan.problem='Move closer to stack'
+  return {...plan,mode,support:rail,course:rail,joint:fit.joint,stack:true}
+ }
+ function followStack(log){
+  if(!log?.pose)return
+  const [x,y]=alpine.local(s),[u,v,z]=geo.mid(log.pose)
+  const d=Math.hypot(u-x,v-y)
+  if(d<.12)return
+  s.yaw=Math.atan2(u-x,v-y)
+  s.tilt=Math.max(-1.44,Math.min(1.54,Math.atan2(c[21]+1.72+(s.jump||0)-z,d)))
+  buildCursor=null
+ }
  function joinKey(k,dragLoose=false){
   if(!shop||swing)return false
   if(k==='Backspace'&&(moving||marked)){
@@ -2601,9 +2874,11 @@ const fieldcraft=(()=>{
    if(forge.campEdit(...focus.ids,shop.payload(focus,1),234))notify('Timber detached')
    return true
   }
+  const stack=k==='ArrowUp'&&stackableLog(focus)&&snapMode!=='Off'
+  if(k==='ArrowUp')k='KeyC'
   if(!focus.built&&!(dragLoose&&!focus.loose&&!focus.board)&&!(k==='KeyC'&&shop.canCopy(focus)))return false
   if(k==='Slash'){notify('Use Backspace to detach · Click to cut');return true}
-  const copy=k==='KeyC',nudge=k==='nudge',single=!!(copy&&onePiece&&focus.group)
+  const copy=k==='KeyC',nudge=k==='nudge',single=!!(copy&&(onePiece||stack)&&focus.group)
   if(copy){
    if(focus.rig){notify('Bring the raft ashore to copy');return true}
    const cost=shop.copyCost(focus,single)
@@ -2620,6 +2895,10 @@ const fieldcraft=(()=>{
    moving.nudge=true;moving.lock={};snapMode='Auto'
    resumeCarry({x,y,base:geo.mid(moving.pose)[2],yaw:0,tilt:0,roll:0})
   }else if(!copy){fine=preview=null;faceMe()}
+  if(stack){
+   const [x,y]=alpine.local(s)
+   moving.stack={x,y,yaw:s.yaw,tilt:s.tilt}
+  }
   if(copy&&!single&&focus.group){
    const axis=geo.unit(geo.span(focus.pose))
    moving.flat=Math.abs(axis[2])<.01&&shop.parts(focus).every(u=>
@@ -2632,7 +2911,12 @@ const fieldcraft=(()=>{
    beginSquare()
    if(moving.room)return true
   }
-  notify(copy?'Aim to place a copy · Original stays put':nudge?'Nudge · Height locked · Slide an end to a post':'Drag to move · Cancel puts it back')
+  if(stack){
+   preview=planBeam(...alpine.local(s),moving)
+   notify(pad.using?'R2 · Stack above':'Click · Stack above')
+   return true
+  }
+  notify(copy?'Aim to place a copy · Original stays put':nudge?'Nudge · Height locked · Slide an end to a post':pad.using?pad.legend((moving.group?moving.group.size+' pieces · ':'')+'RT place · B cancel'):'Drag to move · Cancel puts it back')
   return true
  }
  function beamKey(k,dragLoose=false){
@@ -2648,6 +2932,8 @@ const fieldcraft=(()=>{
    useFurniture(focus,use);return true
   }
   if(!axeOut()||sitting)return false
+  if(carrying()&&k==='KeyJ'&&(postLock||canLock()))return togglePosts()
+  if(postLock&&['KeyG','KeyC','Slash'].includes(k))return true
   if(!moving&&!marked&&!carrying()&&['KeyX','Slash'].includes(k)){
    const rack=shop?.rackState(focus)
    if(rack)return rackUse(rack,k!=='KeyX')
@@ -2666,6 +2952,7 @@ const fieldcraft=(()=>{
   }
   if(moving&&k==='KeyG'){lockHeight();return true}
   if(moving?.copy&&k==='KeyC'&&moving.room){beginSquare();return true}
+  if(k==='ArrowUp'&&!carrying()&&!stackableLog(focus))return false
   if(joinKey(k,dragLoose))return true
   if(carrying()){
    if(k==='Slash'&&(moving||carrying().kind)){notify('R to adjust · [ ] turn · , . tilt · ; and ’ roll');return true}
@@ -2681,9 +2968,14 @@ const fieldcraft=(()=>{
    if(preview?.unseen){findBuild();return true}
    if(moving?.room){placeSquare();return true}
    const [x,y]=alpine.local(s)
-   if(fine&&Math.hypot(fine.x-x,fine.y-y)>(s.wings?12:6)){notify('Out of reach · R to release aim');return true}
+   if(fine&&Math.hypot(fine.x-x,fine.y-y)>(buildReach())){notify('Out of reach · R to release aim');return true}
    const next=planBeam(x,y,carrying())
    if(next.problem){notify(next.problem);return true}
+   if(next.rack||preview?.rack){
+    if(!next.rack||preview?.rack?.root!==next.rack.root){notify('Check the highlighted rack');return true}
+    storeTimber(next,rackApproach?.last||carryPose(x,y,carrying()))
+    return true
+   }
    if(next.endFit||preview?.endFit){
     if(!moving||!next.endFit||next.endFit!==preview?.endFit||next.support!==preview.support||
        Math.abs(next.gap-preview.gap)>.035||moving.source.group!==moving.group||moving.source.pose!==moving.original){
@@ -2691,7 +2983,7 @@ const fieldcraft=(()=>{
     }
     if(!forge.campEdit(...next.edit))return true
     if(!moving.source.group?.has(next.support)){notify('Pillar changed · Try again');return true}
-    moving=fine=preview=focus=tree=postPair=null;drawer='';save()
+    postLock=moving=fine=preview=focus=tree=postPair=null;drawer='';save()
     sound(980,.21,.07);notify(next.endFit+' ends fitted to pillar')
     return true
    }
@@ -2741,7 +3033,7 @@ const fieldcraft=(()=>{
      if(!moving)delete goods.beam
      if(copy)spend(copy.cost)
      if(!copy||--copy.remaining<=0||copy.source.group!==copy.group||supply()<copy.cost)moving=null
-     postPair=courseChoice=fine=preview=focus=tree=lastSnap=null;drawer='';save()
+     postLock=postPair=courseChoice=fine=preview=focus=tree=lastSnap=null;drawer='';save()
      if(audio)trailSound('joint')
      notify(next.short?'Attached to one post':next.over?'Joined both posts · Trim the ends with the axe':'Fitted to both posts · '+next.fit.toFixed(2)+' m')
     }
@@ -2767,6 +3059,7 @@ const fieldcraft=(()=>{
     if(copy){
      if(!placed){moving=fine=preview=null;notify('Sample changed · No logs spent');return true}
      spend(copy.cost)
+     if(next.stack||next.mode==='Stack'&&next.course&&stackableLog(placed))followStack(placed)
     }
     const bound=join&&placed&&shop.connect(placed,next.support)&&forge.campEdit(...placed.ids,shop.bind(placed,next.support),234)
     const both=bound&&next.other&&(placed.group?.has(next.other)||shop.connect(placed,next.other)&&forge.campEdit(...placed.ids,shop.bind(placed,next.other),234))
@@ -2867,7 +3160,7 @@ const fieldcraft=(()=>{
   return !!focus&&(wood===focus||wood?.stock&&focus.stock&&wood.key===focus.key)
  }
  function woodFrame(x,y,on){
-  focus=preview=null
+  cutHint=focus=preview=null
   if(!stems)return
   let n=0,best=1e6
   if(moving&&(moving.source.stage!==3||moving.source.group!==moving.group||moving.source.pose!==(moving.original||moving.pose))){
@@ -2890,7 +3183,28 @@ const fieldcraft=(()=>{
    if(t&&first&&(t===first||first.group&&t.group===first.group))stems[i+15]=2
    if(t?.group)t.row=i
   }
-  const use=on&&!sitting&&axeOut(),b=use&&carrying(),picking=on&&(binding()||removing()||lighting())
+  const use=on&&!sitting&&axeOut(),picking=on&&(binding()||removing()||lighting())
+  let b=use&&carrying()
+  if(!b||b!==rackApproach?.item){
+   rackApproach=b?{item:b,x,y,armed:true}:null
+   if(b&&rackDrop(x,y,b,true))rackApproach.armed=false
+  }
+  else if(!paused&&!panel&&!s.wings&&!s.swim){
+   const step=Math.hypot(x-rackApproach.x,y-rackApproach.y)
+   if(step>.001){
+    rackApproach.x=x;rackApproach.y=y
+    const next=rackDrop(x,y,b,true)
+    if(next){
+     rackApproach.armed=false
+     storeTimber(next,rackApproach.last||carryPose(x,y,b))
+     b=carrying()
+    }else if(!rackApproach.armed){
+     // Rearm only outside the contact zone, including after a failed transfer.
+     rackApproach.armed=true
+     if(rackDrop(x,y,b,true))rackApproach.armed=false
+    }
+   }
+  }
   m.previewStock?.(b?.source?.stock&&lifted(b.source)?b.source.ids[1]:-1)
   const passive=on&&!use&&!sitting,previousTree=tree
   if(picking){
@@ -2909,21 +3223,29 @@ const fieldcraft=(()=>{
    const snap=preview.snap?(preview.support?.key||'raft')+preview.mode:null
    if(snap&&snap!==lastSnap)sound(960,.095,.045)
    lastSnap=snap
-   if(!preview.project||preview.project==='roof'||preview.project==='mill')for(const p of preview.poses||[preview.pose]){
+   if(preview.rack){
+    // Keep the carried log in view while approaching a bay. Do not teleport
+    // its preview to the slot just because the camera turned toward it.
+    const p=carryPose(x,y,b)
+    p.push(preview.pose[7],5);draw(p);rackApproach.last=p
+   }else if(!preview.project||preview.project==='roof'||preview.project==='mill')for(const p of preview.poses||[preview.pose]){
     if(preview.project==='mill'){draw(p);stems[(n-1)*16+13]=1}
     else if(preview.project)draw([...p.slice(0,8),5,0,0,0,0,0,0,1])
-    else draw(p)
+    else{
+     draw(p)
+     if(rackApproach&&p&&!b.group&&!b.kind)rackApproach.last=p.slice(0,7)
+    }
    }
    tree=null
   }
-  else craftGrip=courseChoice=null
+  else postLock=hoverPosts=postOffer=craftGrip=courseChoice=null
   let selected=-1
   function measureStem(t,p){
    if(picking&&n<stemLimit&&Math.abs(x-p[0])<28&&Math.abs(y-p[1])<28){
     binder.targets.push({t,q:t.board?shop.pose(t):t.placed?p:p.slice(0,9)})
    }
    if(!(use||passive)||b||n>=stemLimit)return
-   const reach=s.wings&&(t.built||t.placed)?12:3.2
+   const reach=t.built||t.placed?buildReach():3.2
    if(Math.min(p[0],p[3])>x+reach||Math.max(p[0],p[3])<x-reach||
       Math.min(p[1],p[4])>y+reach||Math.max(p[1],p[4])<y-reach)return
    const hit=sight(p,x,y,reach,.23)
@@ -2941,12 +3263,12 @@ const fieldcraft=(()=>{
   // order within each band so a camera turn cannot shuffle a wall.
   let nearby=beams.values()
   if(beams.size>192){
-   const bands=Array.from({length:27},()=>[])
+   const bands=Array.from({length:Math.ceil(woodRange/8)},()=>[])
    for(const t of nearby){
     const p=t.pose
     if(t.stage!==3||!p)continue
     const d=Math.max(Math.abs(x-p[0]),Math.abs(y-p[1]))
-    if(d<210)bands[Math.floor(d/8)].push(t)
+    if(d<woodRange)bands[Math.floor(d/8)].push(t)
     else if(t.group)t.row=-1
    }
    nearby=bands.flat()
@@ -2954,7 +3276,7 @@ const fieldcraft=(()=>{
   for(const t of nearby){
    const p=t.motion?furniturePose(t):settlingPose(t)
    if(t.group)t.row=-1
-   if(lifted(t)||t.stage!==3||Math.abs(x-p[0])>=210||Math.abs(y-p[1])>=210)continue
+   if(lifted(t)||t.stage!==3||Math.abs(x-p[0])>=woodRange||Math.abs(y-p[1])>=woodRange)continue
    if(t.loose){
     // Use the closest point in 3D, including the height of a cut post.
     const vx=p[3]-p[0],vy=p[4]-p[1],vz=p[5]-p[2]
@@ -2968,15 +3290,26 @@ const fieldcraft=(()=>{
    // A broad picking volume lets a child aim through an empty bay.
    // It never enters the collision or stem buffers.
    if(t.rack?.[0]===t&&(use||passive)&&!b&&shop.rackState(t)){
-    const left=shop.cargoPose(t,4,t.bark),right=shop.cargoPose(t,7,t.bark)
-    const q=left.map((a,i)=>(a+right[i])*.5)
-    q[6]=.61;measureStem(t,q)
+    measureStem(t,rackTarget(t))
    }
    measureStem(t,p)
    if(rackFlight?.log===t&&!rackFlight.take){
-    const progress=sat((s.time-rackFlight.start)/.32),q=p.slice()
-    const hop=.47*(1-progress)**3+.07*Math.abs(Math.sin(progress*2*Math.PI))*(1-progress)
-    q[2]+=hop;q[5]+=hop;dirty=true;draw(q,t)
+    const progress=sat((s.time-rackFlight.start)/(rackFlight.duration||.32)),q=p.slice()
+    if(rackFlight.from){
+     const from=rackFlight.from,a=geo.unit(geo.span(from)),axis=geo.unit(geo.span(p))
+     // Rotate a unit axis and translate its midpoint. Interpolating endpoints
+     // instead would make perpendicular logs visibly shrink halfway through.
+     const f=smooth(0,.94,progress),dir=geo.dot(a,axis)<0?-1:1
+     const v=geo.scale(geo.unit(geo.add(geo.scale(a,1-f),geo.scale(axis,dir*f))),t.cm*.005)
+     const mid=geo.add(geo.scale(geo.mid(from),1-f),geo.scale(geo.mid(p),f))
+     mid[2]+=Math.sin(f*Math.PI)*.74+.056*Math.sin(Math.PI*sat((progress-.94)/.06))
+     for(let j=0;j<3;j++){q[j]=mid[j]-v[j];q[j+3]=mid[j]+v[j]}
+     if(progress>.83&&!rackFlight.seated){rackFlight.seated=true;sound(155,.15,.09);sound(426,.09,.04)}
+    }else{
+     const hop=.47*(1-progress)**3+.07*Math.abs(Math.sin(progress*2*Math.PI))*(1-progress)
+     q[2]+=hop;q[5]+=hop
+    }
+    dirty=true;draw(q,t)
    }else{
     draw(p,t)
     if(t.motion&&n)stems[(n-1)*16+15]=-1
@@ -2985,7 +3318,7 @@ const fieldcraft=(()=>{
    }
   }
   if(rackFlight){
-   const age=(s.time-rackFlight.start)/.32
+   const age=(s.time-rackFlight.start)/(rackFlight.duration||.32)
    if(age>=1||age<0){rackFlight=null;dirty=true}
    else if(rackFlight.take){
     const q=rackFlight.pose.slice(),f=age*age
@@ -2996,7 +3329,7 @@ const fieldcraft=(()=>{
    }
   }
   for(const t of fallen.values()){
-   if(t.stage>=4||lifted(t)||Math.abs(t.x-x)>210||Math.abs(t.y-y)>210)continue
+   if(t.stage>=4||lifted(t)||Math.abs(t.x-x)>woodRange||Math.abs(t.y-y)>woodRange)continue
    const end=landing.get(t.key)
    if(end!=null&&s.time<end)continue
    const p=trunkPose(t)
@@ -3064,7 +3397,10 @@ const fieldcraft=(()=>{
   }
   if(freshEnds&&(s.time-freshEnds.start>=1.55||freshEnds.parts.some(t=>t.stage!==3)||!use||b||marked))freshEnds=null
   m.targetWood?.(typeof earthBoot!=='undefined'&&earthBoot.state?.highlight===false?-1:selected)
-  if(passive){tree=previousTree;selected=-1}
+  if(passive){
+   if(tree?.wood&&tree.wood===focus&&(tree.stage!==3||tree.point))cutHint=tree
+   tree=previousTree;selected=-1
+  }
   if(selected>=0){
    // A seam under the cursor is not a request for a new 1 cm sliver.
    if(shop?.rackState(focus)&&!marked){tree.cm=0;tree.half=false;tree.point=null}
@@ -3129,7 +3465,7 @@ const fieldcraft=(()=>{
   nearDrop=''
   for(let j=drops.length-1;j>=0;j--){
    const d=drops[j]
-   if(d.world!==world||s.body!==0)continue
+   if(d.world!==world||s.body!==(globalThis.groundId||0))continue
    if(d.tree&&s.time-d.tree.start<fallTime(d.tree.h)+1.22)continue
    d.tree=null
    const [a,b,z,u,v,w,r,,kind]=d.pose
@@ -3184,12 +3520,12 @@ const fieldcraft=(()=>{
   if(cut&&!(long?fellWhole({key:k,x,y,h,lo,hi,angle:best},contact,event.id,s.time-event.age):forge.campEdit(x,y,contact*100,50,event.id)))return
   if(cut)sharedHits.add(k)
   if(event.age>(cut?fallTime(h)+1.94:.62))return
-  if(audio&&s.body===0&&!s.trip){
+  if(audio&&s.body===(globalThis.groundId||0)&&!s.trip){
    const range=Math.hypot(...alpine.local(s).map((v,i)=>v-a[i+1]),s.walk?s.jump:s.h)
    trailSound(cut?'crack':'chop',1,range)
   }
   const angle=cut?best:dir,mode=cut?2:1
-  if(event.mine&&s.walk&&s.body===0){
+  if(event.mine&&s.walk&&s.body===(globalThis.groundId||0)){
    motions.delete(k)
    if(cut){releaseAxe();tree=null}
    continueFall()
@@ -3210,6 +3546,10 @@ const fieldcraft=(()=>{
   beamCache=lastBeam=null;dynamics?.clear();target=null;(typeof companions!=='undefined'&&companions.clearErased?companions:m).clearErased?.();m.clearBrush?.();brush=null;m.clearGrove();rafts?.clear();fallen.clear();beams.clear();shop?.clearSigns?.();dirty=true;fires.clear();farm.clear();oreTaken.clear();cracks.clear();m.clearField()
  }
  function editSite([,x,y,z,op]){
+  if(op===234&&[18,19,23].includes(z[0])){
+   const a=shop?.lookup(z.slice(1,3)),b=shop?.lookup(z.slice(3,5))
+   if(a?.pose&&b?.pose)return geo.mid(a.pose).slice(0,2).map((v,i)=>(v+geo.mid(b.pose)[i])*.5)
+  }
   if(op===235&&z[0]===4){
    for(const [id,lamp] of fires){
     const [a,b]=address(id)
@@ -3551,11 +3891,11 @@ const fieldcraft=(()=>{
  }
  function craftDial(requested){
   if(typeof itemDial==='undefined')return
-  const covers={Basics:'log',Building:'gable',Town:'chalet',Seats:'windsor',Home:'cupboard',Garden:'cart',Zoo:'paddock',Tools:'axe'}
+  const covers={Basics:'log',Building:'gable',Town:'chalet',Seats:'windsor',Home:'cupboard',Tables:'workTable',Garden:'cart',Zoo:'paddock',Tools:'axe'}
   const previews={
    Basics:['sawn','pillar','rack'],Building:['wallKit','steps','entry'],Town:['well','stall','belfry'],
    Seats:['armchair','sofa','stool'],Home:['bed','trestle','bookcase'],Garden:['signpost','wheel','planter'],
-   Zoo:['trough','perches','shade'],Tools:['pick','sword','torches']
+   Tables:['craftTable','workTable','fieldTable'],Tools:['pick','sword','torches']
   }
   const titles={Basics:'Timber',Town:'Village',Building:'Walls & roofs',Seats:'Seating',Garden:'Outdoors'}
   const items=areas.map(area=>{
@@ -3570,16 +3910,27 @@ const fieldcraft=(()=>{
       if(pack.open){close();notify(labelForTool(key,name))}
      }}
    })
+   if(area==='Zoo'){
+    const groups=[
+     ['Enclosures','aviary',Object.keys(geo.penSizes)],
+     ['Food & water','hayCradle',['manger','trough','hayCradle','browse','nectar','fishTray']],
+     ['Shelters','nestBox',['shade','nestBox','tunnel']],
+     ['Play & rest','roost',['perches','forage','bask','scratcher','roost']]
+    ]
+    return {name:area,art:()=>craftPicture(covers.Zoo),note:children.length+' recipes',
+     children:groups.map(([name,image,keys])=>({name,art:()=>craftPicture(image),children:children.filter(item=>keys.includes(item.key))}))}
+   }
    const examples=previews[area]?.map(key=>children.findIndex(child=>child.key===key))
    return {name:titles[area]||area,children,examples,art:()=>craftPicture(covers[area]),note:children.length+' recipes'}
   })
   function labelForTool(key,name){return key==='torches'?'Two torches · Slot 4':name+' equipped'}
+  if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
   if(supply())items.push({name:'Wood type',icon:'tree',note:'Choose for next build',
    children:woodNames.map((name,i)=>({name,art:'<svg viewBox="0 0 80 64"><circle cx="40" cy="32" r="29" fill="'+tones[i]+'"/><circle cx="40" cy="32" r="22" fill="#ffd58e"/><circle cx="40" cy="32" r="14" stroke="#ab6843" stroke-width="4" fill="none"/><circle cx="40" cy="32" r="5" fill="#ab6843"/></svg>',disabled:!unlimited()&&!bins[i],
     note:(unlimited()?'∞':bins[i])+' logs'+(i===nextWood()?' · Selected':''),
     choose:()=>{preferred=i;save();stock();craftDial()}}))})
   if(requested){
-   const area=items.find(group=>group.children?.some(item=>item.key===requested))
+   const area=items.flatMap(row=>row.name==='Zoo'?row.children:[row]).find(group=>group.children?.some(item=>item.key===requested))
    if(area){
     itemDial.show({title:area.name,items:area.children,at:area.children.findIndex(item=>item.key===requested),
      exit:()=>craftDial(),alternate:{name:'All recipes',choose:()=>craftDial()}})
@@ -3639,7 +3990,7 @@ const fieldcraft=(()=>{
    note:unlimited()?'Turn off free materials':buy?'Restock your pack':'Exchange supplies for coins',
    children:areas.map(([name,a,b])=>({name,art:tradeArt(merchandise[a][0]),detail:coins()+' coins',
     children:merchandise.slice(a,b).map(r=>amount(r,buy))}))}))
-  itemDial.show({title:'Pinecrest trading post · '+coins()+' coins',items,detail:receipt||'Trade with the rangers',
+  itemDial.show({title:(fromRanger==='Juniper'?'Juniper market':'Pinecrest trading post')+' · '+coins()+' coins',items,detail:receipt||'Trade with the rangers',
    exit:()=>fromRanger?menu(false):packDial(),listName:'Backpack',list:()=>{if(fromRanger){menu(false);backpack(false)}else packDial()}})
  }
  function packDial(requested){
@@ -3658,6 +4009,9 @@ const fieldcraft=(()=>{
    if(!button.hidden)items.push({key:id,name:$(label||id).textContent,icon,disabled:button.disabled,
     note:button.disabled?'Check campsite or supplies':'Use',choose:()=>button.click()})
   }
+  if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
+  const food=globalThis.garden?.food?.()
+  if(food)items.push(food)
   if(requested?.gem!=null){
    itemDial.show({title:'Gems',items:items[2].children,at:requested.gem,exit:()=>packDial()})
    return
@@ -3710,16 +4064,16 @@ const fieldcraft=(()=>{
   if(source!=null&&heldAxe!==source)return
   heldAxe=null;lockKey=null;notchAim=null
  }
- function axeButton(button,other){
+ function axeButton(button,other,press){
   let down=false
   button.onpointerdown=e=>{
    if(e.button!==0)return
-   down=axeOut()||removing()
+   down=axeOut()||removing()||!!press
    if(!down)return
    e.preventDefault()
    button.setPointerCapture?.(e.pointerId)
    if(removing()){trail.press();return}
-   if(other?.())return
+   if(press?press('pointer'):other?.())return
    if(typeof trail!=='undefined')fieldcraft.stow()
    holdAxe('p'+e.pointerId)
   }
@@ -3754,9 +4108,85 @@ const fieldcraft=(()=>{
  const arcMode=document.createElement('button')
  arcMode.onclick=()=>trail.select(8)
  restore.onclick=()=>forge.undo(trail.beamMode==='Clear'?'remove':'beam')
- removeBar.append(arcMode,removeLabel,restore);$('pilot').append(removeBar)
+ removeBar.append(arcMode,removeLabel,restore);$('toolRack').append(removeBar)
  const nails=document.createElement('div'),buttons=[]
  nails.id='jointPins';$('hud').append(nails)
+ const lockPins=[]
+ function makePin(){
+  const pin=document.createElement('button')
+  if(!lockPins.length)pin.id='postLock'
+  pin.className='postTarget';pin.hidden=true;$('hud').append(pin)
+  lockPins.push(pin)
+  pin.onpointerenter=()=>{if(!postLock)hoverPosts=pin.plan?.posts}
+  pin.onpointerleave=()=>{if(samePosts(hoverPosts,pin.plan?.posts))hoverPosts=null}
+  pin.onpointerdown=e=>{e.stopPropagation();pin.pair=pin.plan?.posts}
+  pin.onclick=e=>{
+   e.stopPropagation()
+   if(!eligible()||panel||paused||pin.hidden||!canLock()||e.detail&&!samePosts(pin.pair,pin.plan.posts))return
+   togglePosts(pin.plan)
+  }
+  return pin
+ }
+ const lockPin=makePin()
+ function drawLock(p){
+  const target=lockPlan(),plans=[target]
+  if(!postLock)for(const t of openings){
+   if(plans.length>=4)break
+   if(!samePosts(t.posts,target.posts))plans.push(t)
+  }
+  const dock=controls.getBoundingClientRect()
+  const available=new Set(lockPins)
+  // Keep the same button under the pointer when the preferred bay changes.
+  const pins=plans.map(t=>{
+   const pin=lockPins.find(b=>available.has(b)&&samePosts(b.plan?.posts,t.posts))
+   if(pin)available.delete(pin)
+   return pin
+  })
+  for(let i=0;i<plans.length;i++){
+   const pin=pins[i]||available.values().next().value||makePin()
+   available.delete(pin);drawOpening(p,plans[i],pin,dock,i)
+  }
+ }
+ function drawOpening(p,plan,lockPin,dock,index){
+  const [x,y]=alpine.local(p)
+  const base=t=>geo.at(t.pose,t.pose[2]<t.pose[5]?0:1)
+  const [a,b]=plan.posts.map(base),[u,v,h]=geo.scale(geo.add(a,b),.5)
+  const floor=Math.max(foot(u,v),h)+.045
+  const q=pointInView(p,u-x,v-y,floor-c[21]-p.h)
+  // Aiming at the middle of a tall post often puts the ground below
+  // the screen. Keep the handle just above the build panel in that case.
+  if(!q||q[0]<0||q[0]>W||q[1]<0||q[1]>H*2.5)return
+  const left=Math.max(33,Math.min(innerWidth-33,q[0]*innerWidth/W)),ground=q[1]*innerHeight/H
+  const top=Math.max(28,Math.min(ground,innerHeight-34,left>dock.left-24&&left<dock.right+24?dock.top-38:Infinity))
+  for(let i=0;i<index;i++){
+   const other=lockPins[i]
+   if(other!==lockPin&&!other.hidden&&Math.hypot(parseFloat(other.style.left)-left,parseFloat(other.style.top)-top)<55)return
+  }
+  lockPin.plan=plan
+  lockPin.hidden=false
+  lockPin.style.left=left+'px';lockPin.style.top=top+'px'
+  lockPin.style.setProperty('--stem',Math.max(0,ground-top)+'px')
+  lockPin.dataset.pad=String(pad.using&&!index)
+  lockPin.dataset.primary=String(!index)
+  if(lockPin.dataset.locked!==String(!!postLock)){
+   lockPin.dataset.locked=String(!!postLock)
+   lockPin.title=postLock?'Unlock posts':'Lock both posts'
+   lockPin.setAttribute('aria-label',lockPin.title)
+   lockPin.setAttribute('aria-pressed',lockPin.dataset.locked)
+   lockPin.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 4v16M21 4v16M3 13h4m10 0h4M9 10V8a3 3 0 0 1 6 0'+(postLock?'v2':'')+'"/><rect x="7" y="10" width="10" height="8" rx="2"/><path d="M12 13v2"/></svg>'
+  }
+ }
+ let activePin
+ const sameJoint=(a,b)=>a&&b&&a.a===b.a&&a.b===b.b
+ function closestPin(e,button){
+  if(!Number.isFinite(e.clientX))return button.hit
+  let chosen,best=22
+  for(const b of buttons)if(b.hit){
+   const {v}=b.hit,dist=Math.hypot(v[0]*innerWidth/W-e.clientX,v[1]*innerHeight/H-e.clientY)
+   if(dist<=best){chosen=b.hit;best=dist}
+  }
+  return chosen
+ }
  function markJoints(p,x,y,eye,reach){
   const seen=new Set(),scale=W/innerWidth,points=[]
   let best=Infinity,active
@@ -3774,10 +4204,13 @@ const fieldcraft=(()=>{
     const error=Math.hypot(v[0]-W/2,v[1]-H/2)/scale
     const pin={ids:a.ids,data:[6,...b.ids],label:'Detach joint',a,b,v,depth}
     points.push(pin)
-    if(depth<=reach+.55&&error<18&&error+depth*.15<best){active=pin;best=error+depth*.15}
+    const bias=sameJoint(pin,activePin)&&error>5?2:0
+    const score=error-bias+depth*.1
+    if(depth<=reach+.55&&error<22+bias&&score<best){active=pin;best=score}
    }
   }
   points.sort((a,b)=>b.depth-a.depth)
+  activePin=active
   if(active)target=active
   for(let n=0;n<Math.max(buttons.length,points.length);n++){
    const pin=points[n]
@@ -3785,11 +4218,11 @@ const fieldcraft=(()=>{
    if(!btn){
     btn=document.createElement('button')
     btn.setAttribute('aria-label','Detach joint');btn.title='Detach joint'
-    btn.onpointerdown=e=>{e.stopPropagation();btn.down=btn.hit}
+    btn.onpointerdown=e=>{e.stopPropagation();btn.down=closestPin(e,btn)}
     btn.onclick=e=>{
      e.stopPropagation()
      const hit=e.detail?btn.down:btn.hit
-     if(!hit||hit.a!==btn.hit?.a||hit.b!==btn.hit?.b||!removing())return
+     if(!hit||!sameJoint(hit,e.detail?closestPin(e,btn):btn.hit)||!removing())return
      target=hit;removeTarget()
     }
     nails.append(btn);buttons.push(btn)
@@ -3899,7 +4332,7 @@ const fieldcraft=(()=>{
    const ore=new DataView(m.memory.buffer,m.oreList(),4096)
    for(let i=0;i<m.oreCount();i++){
     const a=ore.getInt32(16*i,true),b=ore.getInt32(16*i+4,true),z=ore.getFloat32(16*i+12,true)
-    if(!oreTaken.has(point(a,b)))choose('Ore',[a,b],[8],[a+.5,b+.5,z,a+.5,b+.5,z+.95,.62,0,4])
+    if(!oreTaken.has(point(a,b)))choose('Ore',[a,b],[8],[a+.5,b+.5,z,a+.5,b+.5,z+.95*(m.oreScale?.(i)||1),.76*(m.oreScale?.(i)||1),0,4])
    }
   }
   for(const [id,f] of fires){
@@ -4078,7 +4511,9 @@ const fieldcraft=(()=>{
   p.buildBack=pullback
  }
  function drawBuild(p){
-  if(!geo||!p.walk||p.body!==0||hidden)return
+  for(const pin of lockPins)pin.hidden=true
+  if(globalThis.fieldItems?.busy)return
+  if(!geo||!p.walk||p.body!==(globalThis.groundId||0)||hidden)return
   if(focus?.item?.inscription&&itemUse(focus)?.label==='Write sign'){
    const [a,b,z]=geo.mid(shop.pose(focus.item.list[1])),[x,y]=alpine.local(p)
    const pt=pointInView(p,a-x,b-y,z+.74-c[21]-p.h)
@@ -4099,6 +4534,7 @@ const fieldcraft=(()=>{
   if(tree?.point&&!tree.fresh&&!swing?.struck&&!paused&&!panel)
    drawAxeGuide(p,c[21],tree,swing?s.time-swing.start:0)
   if(controls.hidden)return
+  if(canLock())drawLock(p)
   if(freshEnds){
    const ends=freshEnds.parts.map(t=>({pose:settlingPose(t),cm:t.cm}))
    drawCutLengths(p,geo,c[21],ends,s.time-freshEnds.start);return
@@ -4121,6 +4557,8 @@ const fieldcraft=(()=>{
  function buildAction(key){
   if(!key||!eligible()||panel||paused||!axeOut())return
   const item=carrying()
+  if(key==='postLock'){togglePosts();return}
+  if(key==='centerGrip'){centerGrip();return}
   if(key==='above'||key==='below'){changeCourse(key==='above'?1:-1);return}
   if(item&&key==='toggleRun'){pad.toggleRun();return}
   if(moving?.project){projectAction(key);return}
@@ -4145,6 +4583,7 @@ const fieldcraft=(()=>{
    return
   }
   if(key==='cancel'&&item){
+   postLock=null
    if(moving)beamKey('Backspace')
    else if(Number.isInteger(item.cost)&&item.cost>0&&item.cost<=(supplies[item.kind-1]?.[2]||4)){
     if(!item.free)for(let i=0;i<item.cost;i++)collectLog(barks[item.used?.[i]])
@@ -4222,6 +4661,13 @@ const fieldcraft=(()=>{
   if(!adjust(key,precision))beamKey(key,key==='KeyF'&&focus?.placed)
  }
  controls.onclick=e=>buildAction(e.target.closest('button')?.dataset.key)
+ // Lifting always uses the intact assembly, even with single-piece cuts
+ // selected. Use focus here as passive tools don't populate the axe target.
+ function moveGroupSize(){
+  if(!focus?.group||focus.stage!==3||carrying()||marked||sitting||swing||!eligible()||
+     shop.rackState(focus)||binding()&&binder.pending||globalThis.fieldItems?.holding)return 0
+  return focus.group.size
+ }
  function padMove(nudge=false){
   if(!eligible()||panel||paused)return false
   if(sitting){standUp();return true}
@@ -4238,6 +4684,7 @@ const fieldcraft=(()=>{
  // Holding the shoulder button turns the timber in place. Rebase
  // the grip when released so carrying resumes without a second lift.
  function padRotate(turn,pitch,step){
+  if(postLock)return false
   if(moving?.pin&&step){moving.pin.turn+=turn*step*90;return true}
   if(!moving?.grip||!step){
    if(fine?.stickGrip){
@@ -4260,6 +4707,8 @@ const fieldcraft=(()=>{
  }
  function padBuild(action){
   if(!eligible()||panel||paused)return
+  if(action==='adjust'&&(postLock||canLock()))return togglePosts()
+  if(postLock&&!['place','join','up','down','cancel'].includes(action))return
   if(preview?.trim&&action==='join'){beamKey('KeyG');return}
   if(action==='house'){
    if(focus?.group&&axeOut())startProject(shop.doorway(focus)?'door':'roof')
@@ -4357,8 +4806,9 @@ const fieldcraft=(()=>{
   controls.hidden=!show||!shop||!!sitting||!axeOut()||!!(s.wings&&!item&&!marked&&focus?.stage!==3)
   if(controls.hidden||item&&!preview)return
   const gamepad=pad.using&&pad.legend
-  const shortcuts={toggleRun:'LB + L3',nudge:'RB + Y',face:'LB + R3',KeyG:'L3',left:'←',right:'→',house:'↓',square:item?.room?'B':'↑',height:'↓',stand:'L3',levelSite:'X',KeyC:item?'LT':'↑',KeyF:'Y',KeyB:'←',Enter:'A',Backspace:'L3 + X',build:'→',crafting:'X',cancel:'B',turn:'X',snap:'RB',shape:'LT',KeyR:'R3',joinPlace:'A',flip:item?.room?'L3':'X + L3',fine:'RB',find:'Y'}
-  if(preview?.course)shortcuts.height='LB + ↓'
+  const shortcuts={toggleRun:'LT + L3',nudge:'X + Y',face:'LT + R3',KeyG:'L3',left:'←',right:'→',house:'↓',square:item?.room?'B':'↑',height:'↓',stand:'L3',levelSite:'X',KeyC:item?'LT':'↑',KeyF:'Y',KeyB:'←',Enter:'A',Backspace:'L3 + X',build:'→',crafting:'X',cancel:'B',turn:'X',snap:'LT + ← →',shape:'LT',KeyR:'R3',joinPlace:'A',flip:item?.room?'L3':'X + L3',fine:'LT + →',find:'Y'}
+  if(canLock())shortcuts.postLock='R3'
+  if(preview?.course)shortcuts.height='LT + ↓'
   const button=(key,label,icon,active)=>{
    const glyph=gamepad&&shortcuts[key]
    return buildButton(key,(glyph?'<kbd>'+pad.legend(glyph)+'</kbd>':'')+label,gamepad?null:icon,active)
@@ -4399,7 +4849,7 @@ const fieldcraft=(()=>{
    if(preview.support?.group&&preview.slide===0)hint=preview.mode==='Side'?'Outside edge · Flush':'Top edge · Flush'
    if(item.lock&&!fine)hint=preview.mode==='Both ends'?'Both ends fit · Height locked':'Height locked · Slide to aim'
    if(preview.post&&preview.mode)hint=preview.mode+' · '+(fine?'Nudge':'Slide to adjust')
-   if(item.grip&&!fine&&!item.lock&&!preview.snap&&!outOfView&&snapMode==='Auto')hint=gamepad?pad.legend('Turn · LB + stick to tilt'):'Drag to move'
+   if(item.grip&&!fine&&!item.lock&&!preview.snap&&!outOfView&&snapMode==='Auto')hint=gamepad?pad.legend('Turn · LT + stick to tilt'):'Drag to move'
    if(preview.snap&&item.grip&&!fine&&snapMode==='Auto')hint=preview.mode+' · Pull away to free'
    if(preview.bay&&!preview.posts)hint='Aim between posts'
    if(preview.face)hint=preview.mode+' · '+(gamepad?pad.legend('RT'):'Click')+' to place'
@@ -4410,12 +4860,16 @@ const fieldcraft=(()=>{
    if(preview.wallFit)hint='Both posts · '+preview.fit.toFixed(2)+' m'
    if(preview.wallSlide)hint='Against wall · Slide or pull back'
    if(preview.endFit)hint=preview.endFit+' ends · +'+Math.round(preview.gap*100)+' cm'
+   if(postLock)hint='Posts locked · ↑ ↓ · '+(postLock.mm/1000).toFixed(2)+' m'
    if(preview.peg)hint='Post found · Pin this end'
    if(item.pin)hint=preview.second?'Both ends fit':'Pinned · Turn to aim free end'
+   if(preview.rack)hint='Walk up to store · '+preview.rack.loads.length+' / '+preview.rack.capacity
    if(preview.problem)hint=preview.problem
    if(item.room){title=(item.room.n===1?'Close square':'Square')+' · '+item.room.cost+' logs / '+countLabel();hint=preview.problem||(item.room.n===1?'Both ends fit · 180°':'Four walls fit')}
    html=row('<strong>'+title+'</strong><span>'+hint+'</span>'+button('toggleRun',(s.wings||s.swim?'Boost':'Run')+(pad.running?' ✓':''),null,pad.running)+button('cancel',moving||item.cost?'Cancel':'Stow'),'summary')
-   if(item.pin){
+   if(postLock){
+    actions=button('below','↓ Lower')+button('above','↑ Raise')+button('postLock',gamepad?'Unlock':'J · Unlock')+button('KeyF',preview.wallFit?'Fit wall':'Fit both','join',true)
+   }else if(item.pin){
     actions=button('height','Release pin')+button('turn','90°','turn')
     if(!preview.problem)actions+=buildButton('KeyF',(gamepad?pad.legend('RT')+' · ':'')+(preview.second?'Join both':'Join here'),'join',true)
    }else if(item.room){
@@ -4425,6 +4879,8 @@ const fieldcraft=(()=>{
     if(preview.problem?.startsWith('Uneven'))actions+=button('levelSite','Level soil · 6 m')
     else if(!preview.problem)actions+=button('joinPlace',item.room.n===1?'Join both':'Build square','join')
    }else{
+   const centerButton=freeGrip()?button('centerGrip',preview.course?'Center grip':'↑ Center grip'):''
+   if(canLock()||centerButton)html+=row(centerButton+(canLock()?button('postLock',gamepad?'R3 · Lock posts':'J · Lock posts'):''),'modes')
    if(preview.course&&!fine&&!drawer){
     const dz=geo.mid(preview.pose)[2]-geo.mid(preview.course.pose)[2]
     html+=row(button('below','↓ Below',null,dz<-.02)+button('above','↑ Above',null,dz>.02),'modes')
@@ -4471,14 +4927,14 @@ const fieldcraft=(()=>{
    if(!vertical)actions+=button('turn',fine&&[2,4,5].includes(axisIndex)?'45°':'90°','turn')
    if(!(gamepad&&fine))actions+=button('snap',item.nudge?(snapMode==='Off'?'Snap · Off':'Snap · Posts'):gamepad?'Snap · '+snapMode:'Snap','snap',drawer==='snap')
    if(gamepad&&!fine&&['Side','Corner'].includes(snapMode))actions+=button('flip','Flip')
-   actions+=button('KeyR',fine?'Free aim':'Adjust',fine?'aim':'tune',!!fine)
+   if(!gamepad||!canLock())actions+=button('KeyR',fine?'Free aim':'Adjust',fine?'aim':'tune',!!fine)
    if(outOfView)actions+=button('find','Find','aim')
    else{
     if(preview.trim)actions+=buildButton('KeyG',(gamepad?pad.legend('A'):'G')+' · Trim to '+measure(preview.trim),'saw')
     if(preview.posts)actions+=buildButton('KeyF',(gamepad?pad.legend('RT')+' · ':'')+(preview.wallFit?'Fit wall':preview.short?'Attach end':preview.over?'Join both':'Fit both'),'join',true)
     else if(preview.endFit)actions+=buildButton('KeyF',(gamepad?pad.legend('RT')+' · ':'')+'Fit ends','join',true)
     else if(preview.peg)actions+=buildButton('KeyF',(gamepad?pad.legend('RT')+' · ':'')+'Pin end','join',true)
-    else if(!preview.problem)actions+=button('KeyF','Place','place')
+    else if(!preview.problem)actions+=button('KeyF',preview.rack?'Store log':'Place','place')
     if(preview.support&&!preview.endFit&&!preview.posts&&!preview.problem)actions+=button('joinPlace',preview.mode==='Both ends'?'Join both':'Join','join')
    }
    }
@@ -4501,14 +4957,14 @@ const fieldcraft=(()=>{
    const rack=active&&!marked&&shop.rackState(focus)
    if(rack){
     const n=rack.loads.length
-    html+='<strong>Log rack · '+n+' / 12</strong><span class="rackMeter">'+Array.from({length:12},(_,i)=>'<i'+(i<n?' style="background:'+tones[woodIndex(rack.loads[i].bark)]+'"':'')+'></i>').join('')+'</span>'
-    actions+=button('KeyX',(gamepad?pad.legend('RT'):'Click')+' · Store','log',n<12&&supply()>0)
+    html+='<strong>Log rack · '+n+' / '+rack.capacity+'</strong><span class="rackMeter">'+Array.from({length:rack.capacity},(_,i)=>'<i'+(i<n?' style="background:'+tones[woodIndex(rack.loads[i].bark)]+'"':'')+'></i>').join('')+'</span>'
+    actions+=button('KeyX',(gamepad?pad.legend('RT'):'Click')+' · Store','log',n<rack.capacity&&supply()>0)
     actions+=button('Slash',(gamepad?pad.legend('LT'):'/')+' · Take','lift',n>0)
     actions+=button('KeyF','Lift')+button('nudge',gamepad?'Nudge':'Shift F · Nudge')
    }else if(active){
     if(!marked&&shop.canMill(focus))actions+=button('KeyG',(gamepad?'':'G · ')+'Woodshop')
     if(focus.group&&!marked){
-     html+=row('<small>Cut / Copy · '+(gamepad?pad.legend('LT'):'/')+' to switch</small>'+
+     html+=row('<small>'+(gamepad?pad.legend('LT move group · X + LT cut/copy'):'/ · Cut or copy')+'</small>'+
       button('only','One piece',null,onePiece)+button('through','Group',null,!onePiece),'cutScope')
      const door=shop.doorway(focus),roof=shop.roof(focus)
      if(door)actions+=button('door',(gamepad?'↓ ':'')+'Doorway','door')
@@ -4519,6 +4975,7 @@ const fieldcraft=(()=>{
     if(!marked&&focus.placed&&!focus.built&&!focus.loose&&!focus.board&&!focus.group)actions+=button('pack','Pack','log')
     if(!marked&&shop.canCopy(focus)){
      const single=onePiece&&!!focus.group,cost=shop.copyCost(focus,single)
+     if(stackableLog(focus)&&snapMode!=='Off')actions+=button('ArrowUp','↑ Stack','copy')
      actions+=button('KeyC',(gamepad?'':'C · ')+(single?'Copy one · ':'Copy · ')+cost,'copy')
     }
     actions+=button('KeyB',marked?'Join here':'Bind','join')
@@ -4540,7 +4997,8 @@ const fieldcraft=(()=>{
   removeBar.hidden=!show||!removing()
   nails.hidden=removeBar.hidden
   if(removeBar.hidden)target=null
-  tools(show&&!paused)
+  tools(show&&!paused&&!globalThis.fieldItems?.busy)
+  if(controls.hidden||!canLock()){for(const pin of lockPins)pin.hidden=true;hoverPosts=null}
   box.hidden=!show
   hit.hidden=!show||!!sitting||!!preview||!!tree?.fresh||(!tree&&!action)
   if(!show)return
@@ -4556,10 +5014,10 @@ const fieldcraft=(()=>{
   hit.dataset.state=hitText?'impact':ready?'ready':'aim'
   let hint=(axeOut()?woodHint():null)??(action?.mode===2&&!ready?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Walk up to each log'):tree?
    (tree.miss?'Aim at the trunk':tree.stump?'Chop stump':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'Hold RT · Chop':'Hold click or X · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+(tree.stump?tree.hits+'/'+tree.need:'Last cut '+Math.round(tree.depth*100)+'%'):nearDrop||'')
-  if(tree&&!tree.wood&&!tree.brush&&!axeOut()&&!pad.using)hint=lighting()?'Click · Ignite':'Tree · 1  Select axe'
+  if(tree&&!tree.wood&&!tree.brush&&!axeOut()&&!pad.using)hint=lighting()?'Click · Ignite':'Click · Chop tree'
   if(pad.using&&pad.legend){
    if(lighting()&&tree)hint='RT  Ignite'
-   else if(tree&&!tree.wood&&!axeOut())hint='Tree · LB / RB  Select axe'
+   else if(tree&&!tree.wood&&!axeOut())hint=pad.legend('RT · Chop tree')
    else if(tree?.stump&&ready)hint='RT  Chop stump · '+tree.hits+'/'+tree.need
    else if(tree?.wood&&focus?.stage===3&&!focus.loose&&!focus.board)
     hint=(tree.cm?cutLabel(focus,tree)+' · RT  Cut':'Y  Lift')+(tree.crossings?' × '+tree.crossings:'')
@@ -4580,7 +5038,7 @@ const fieldcraft=(()=>{
   const dt=Math.max(0,Math.min(.12,now-(lastGust??now)))
   lastGust=now
   const storm=alpine.funnel
-  if(!dt||s.body||s.trip||scope()||typeof blowLoose!=='function')return
+  if(!dt||(s.body||0)!==(globalThis.groundId||0)||s.trip||scope()||typeof blowLoose!=='function')return
   for(const d of drops){
    if(d.world||d.pull||d.tree||!storm&&!d.windHeight)continue
    const p=d.pose
@@ -4720,7 +5178,17 @@ const fieldcraft=(()=>{
    note:unlimited()?'Free':cost+' log'+(cost===1?'':'s'),art:()=>craftPicture(key),
    reason,choose:()=>backpack(true,key)})))
  }
- return {searchRecipes,checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterRay,counterAnchor,counterSpot,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ // Check the live timbers too. A beam may have rolled or been carried
+ // away from the location recorded by the original build operation.
+ function timberNear(x,y,pad){
+  for(const t of beams.values()){
+   const p=t.pose
+   if(t.stage===3&&p&&x+pad>=Math.min(p[0],p[3])&&x-pad<=Math.max(p[0],p[3])&&
+      y+pad>=Math.min(p[1],p[4])&&y-pad<=Math.max(p[1],p[4]))return true
+  }
+  return false
+ }
+ return {timberNear,searchRecipes,checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterRay,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=3.2&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
   return siteHint
@@ -4730,7 +5198,7 @@ const fieldcraft=(()=>{
    if(['Grass','Sand','Soil','Snow'].includes(name))return name+' · Use laser 9'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to mine':'Craft pickaxe in backpack')
-  },woodStep,wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get stackable(){return !!preview?.course},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,get binding(){return binding()},bindingChanged,
+  },get stacking(){return !!preview?.stack},get canStack(){return stackableLog(focus)&&snapMode!=='Off'},woodStep,wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,get binding(){return binding()},bindingChanged,
   get night(){return night},
   get fireRange(){
    // Reuse the visible light shortlist, bounded to four nearest fixtures.
@@ -4745,5 +5213,6 @@ const fieldcraft=(()=>{
   },
   bindPointer(x,y,tap){if(binding())binder.pointer(x,y,tap)},
   bindAction(key){return binding()&&binder.action(key)},
+  get placementItem(){return carrying()},get bindPending(){return !!binder?.pending},
   get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!carrying()&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
 })()

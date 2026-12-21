@@ -12,7 +12,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  float brace=catchStep(encounter::identity(signature),x,y,z,k,d);
  V fur=rgb(coats[t-13]),dark=fur*.6f,black=rgb(0x271f20),bone=rgb(0xffedc1);
  bool elephant=t==13,tall=t==14,zebra=t==15,lion=t==16,bird=t==17,croc=t==18,camel=t==19,goat=t==20,tapir=t==25;
- bool close=d<20*detailScale&&!crowdLOD;
+ bool close=d<20*bonds::detail()&&!crowdLOD;
  float back=bird?.98f:croc?.14f:tall?1.34f:elephant?.93f:lion||tapir?.59f:goat?.67f:.94f;
  float bulk=elephant?.61f:tall?.31f:bird?.153f:croc?.135f:tapir?.341f:zebra||camel?.317f:.27f;
  float span=bird?.27f:goat?.46f:elephant?.85f:.68f;
@@ -24,7 +24,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  float cycle=sm(.62f,1,speed);
  back*=1-.35f*resting;back+=.017f*speed*sin1(phase*6.5f)+.012f*expression.breath;
  V body=pos(0,0,back);
- bool near=d<49*detailScale,mid=d<110*detailScale;
+ bool near=d<49*bonds::detail(),mid=d<110*bonds::detail();
  int n=near?7:4;
  contact(x,y,span*k,width*k*1.3f,d,z,rgb(0x594424),true);
  if(close){
@@ -46,7 +46,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
   float hip=bird?0:i*span*.62f,side=width*j*.63f;
   auto step=footfall(phase,i,j,speed,cycle);
   V foot=pos(hip+step.reach+i*.085f*brace,side+j*.067f*brace,.04f);
-  foot.z=supportAt(foot.x,foot.y,z,k*.215f)+(.026f+step.lift)*k;
+  foot.z=legSupport(foot.x,foot.y,z,k*.215f)+(.026f+step.lift)*k;
   V joint=pos(hip+.055f*i+step.reach*.43f,side,back*.48f+.38f*step.lift);
   if(croc){
    joint=pos(hip-i*.143f,j*.267f,.154f);
@@ -94,7 +94,10 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
    for(int i=1;i<=9;i++){
     float u=i/9.f;
     V q=mix(base,head,u)+axisX*(.096f*sin1(TAU*u)-.084f*sin1(PI*u));
-    rod(p,q,k*(.052f-u*.02f),k*(.049f-u*.019f),fur,6);p=q;
+    float start=k*(.052f-u*.02f),end=k*(.049f-u*.019f);
+    rod(p,q,start,end,fur,6);
+    if(i==6)bonds::neckBand(p,q,start,end,k,.5f);
+    p=q;
    }
   }else{
    rod(base,head,k*bulk*.83f,k*radius*.74f,fur,7);
@@ -104,8 +107,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
     rod(p,p-axisX*(zebra?.166f:.125f)+axisZ*.046f,k*(tall?.069f:.046f),0,camel?dark:black,5);
    }
   }
-  if(bird)bonds::band(mix(base,head,.55f)-axisX*.105f,head,.061f*k,k,.41f);
-  else bonds::band(base,head,k*(elephant?.48f:lion?.32f:tall?.194f:croc?.19f:.176f),k,.65f);
+  if(!bird)bonds::neckBand(base,head,k*bulk*.83f,k*radius*.74f,k,.65f);
   if(lion){
    oval(head-axisX*.08f,{.26f,.29f,.328f},rgb(0x74391d),n);
    if(close)for(int i=0;i<17;i++){
@@ -178,7 +180,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
     V p=mouth+axisY*(j*.073f);
     rod(p,p+axisY*(j*.186f)+axisZ*(.043f*i),.006f*k,0,bone,4);
    }
-   if(!bird&&d<15*detailScale&&!crowdLOD){
+   if(!bird&&d<15*bonds::detail()&&!crowdLOD){
     if(zebra||tall||camel||goat)oval(mouth+axisY*(j*.043f)+axisZ*.034f+axisX*.073f,{.019f,.015f,.014f},black,5);
     if(croc)oval(mouth+axisY*(j*.036f)+axisZ*.038f,{.023f,.017f,.016f},black,5);
     if(lion)oval(mouth+axisY*(.052f*j)-axisZ*.018f,{.074f,.069f,.054f},bone,6);

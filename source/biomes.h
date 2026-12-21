@@ -2,6 +2,7 @@
 // and north. Edge weights match the unmodified relief with zero slope.
 struct Habitat {int kind;float x,y,w;};
 Habitat habitat(float x,float y){
+ if(planet::id)return {0,x,y,0};
  int i=fl(x/3600+.5f),j=fl(y/3600+.5f);
  if(i==2&&!j)return {9,x-7200,y,sm(1800,1140,mx(ab(x-7200),ab(y)))};
  // Unzoned land still has coordinates. Only the actual village centre
@@ -26,7 +27,7 @@ float stream(Habitat b){
  default:return 9999;
  }
 }
-float shoreDistance(float x,float y){return mn(stream(habitat(x,y)),district::channel(x,y));}
+float shoreDistance(float x,float y){if(planet::id)return 9999;return mn(commons::bank(x,y),mn(stream(habitat(x,y)),district::channel(x,y)));}
 float wildGround(Habitat b,float z){
  if(!b.w)return z;
  float x=b.x,y=b.y,r=stream(b),d=mx(0,r);

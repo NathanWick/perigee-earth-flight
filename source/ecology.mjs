@@ -47,8 +47,8 @@ Flamingo|2 20 48 reed filter any 9 colony shy
 Crocodile|2 1 1 reed hunt night 8 solo bold
 Dromedary|7 4 13 range browse day 19 herd shy
 Ibex|1 4 16 rock browse day 10 herd shy territorial
-Starling|5 12 48 roost forage day 17 flock shy
-Scarlet macaw|8 2 9 nest forage day 16 flock shy
+Starling|5 3 9 roost forage day 17 flock shy
+Scarlet macaw|8 2 6 nest forage day 16 flock shy
 Monarch|6 8 32 flower nectar day 7 gathering shy
 Salmon|1 6 20 shoal forage any 10 school shy
 Tapir|8 1 1 bed browse night 8 solo curious
@@ -150,14 +150,14 @@ Llama|1 3 9 bed graze day 9 herd curious
 Pig|5 3 10 lodge forage day 6 sounder curious
 Hedgehog|0 1 1 burrow forage night 3 solo curious
 Emperor penguin|4 18 48 ice fish any 9 colony shy
-Mallard duck|2 3 12 reed forage day 6 flock shy
+Mallard duck|2 3 7 reed forage day 6 flock shy
 Mute swan|2 2 2 reed graze day 8 pair shy
 Barn owl|6 1 2 roost hunt night 13 pair shy
 Snowy owl|4 1 1 rock hunt any 14 solo shy
 Toucan|8 3 8 nest forage day 9 flock shy
 Kingfisher|2 1 1 burrow fish day 8 solo shy
 Hummingbird|8 1 1 nest nectar day 6 solo shy
-Puffin|4 6 21 burrow fish day 11 colony shy
+Puffin|4 4 9 burrow fish day 11 colony shy
 Peacock|3 3 7 roost forage day 7 flock shy
 Harbor seal|9 3 12 rock fish any 10 colony shy
 Walrus|4 9 25 ice forage any 10 herd shy

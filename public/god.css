@@ -48,6 +48,7 @@ body.god-view #hud,body.god-view #shade,body.god-view #station,body.god-view #ge
 #godPins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #godPins button,#godView #siteChoices button{pointer-events:auto;--pin:#8df3e0}
 #godPins button{position:absolute;top:0;left:0;background:#052435ee;border:1px solid var(--pin);border-radius:13px;padding:5px 9px;min-height:31px;font:13px Space;white-space:nowrap;box-shadow:0 3px 12px #00192366}
+#godPins button.areaPin{--pin:#ffc985;background:#162636ed}
 #godPins button.racePin{--pin:#ffd486}
 #godPins button:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top:10px solid var(--pin)}
 #godPins svg,#siteChoices svg{height:20px;width:20px;fill:none;stroke:var(--pin);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -61,6 +62,7 @@ body.god-view #hud,body.god-view #shade,body.god-view #station,body.god-view #ge
 @media(max-width:860px){#godView #godHeading{gap:4px}#godHeading span{padding:0}#godView #godHeading button{font-size:12px;padding:5px 6px}#godHeading kbd{display:none}}
 @media(max-width:485px){#godHeading #godPlace{display:none}#godHeading #godTitle{font-size:10px;letter-spacing:0}}
 
+#godPlayer.surround{width:26px;height:26px;border-width:2px;background:transparent;pointer-events:none}
 #godPlayer{position:absolute;transform:translate(-50%,-50%);width:19px;height:19px;border-radius:50%;border:3px solid #7dfdd8;background:#052435;box-shadow:0 1px 5px #012530}
 #godPins{z-index:1}
 #godHeading,#godBar,#godScale,#basinMeter,#godMessage{z-index:2}
@@ -86,11 +88,6 @@ body.god-view #hud,body.god-view #shade,body.god-view #station,body.god-view #ge
 }
 #godView:has(#godBar:not([hidden]) #godFlow:not([hidden])) #godPins{visibility:hidden}
 #godView #godActions[hidden],#eventSetup[hidden],#godView #eventSetup button[hidden]{display:none}
-#eventSetup{width:100%;display:grid;gap:7px;text-align:center}
-#eventSetup div{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
-#godView #eventSetup .chosen{outline:2px solid var(--ink);outline-offset:1px}
-#godView #eventWatch{background:var(--ink);color:#132630}
-#eventHint{color:var(--ink)}
 #godView:has(#godBar:not([hidden]) #eventSetup:not([hidden])) #godPins{visibility:hidden}
 #eventLive:not([hidden]){position:fixed;top:max(86px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#071c2be6;color:#ffdbad;padding:8px 14px;border:1px solid #ffb67c66;border-radius:20px;z-index:9;pointer-events:none;font:600 13px ui-monospace,monospace;white-space:nowrap}
 @media(max-width:640px){#godView #godTools button{min-width:0;padding:4px 1px;font-size:10px}#godTools{gap:3px}#godView #eventSetup button{font-size:12px;padding:4px 7px}#eventLive:not([hidden]){top:25%}}
@@ -99,7 +96,7 @@ body.god-view #hud,body.god-view #shade,body.god-view #station,body.god-view #ge
 .farmRow{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:13px}
 #farmDate{color:#efffcf;font-variant-numeric:tabular-nums}
 #farmStatus{color:#bcf4ff}
-#farmMoist{width:66px;height:6px;border-radius:9px;background:linear-gradient(to right,#61eaff var(--water),#324653 var(--water))}
+#farmMoist{width:66px;height:6px;border-radius:9px;background:linear-gradient(to right,#ba8cff var(--water),#324653 var(--water))}
 #godView #farmPanel button{margin-top:6px;font-size:13px;min-width:36px;padding:5px 9px}
 #godView #farmPanel .chosen{outline:2px solid var(--ink);outline-offset:1px}
 #godView #farmPlant{background:var(--ink);color:#0c2c20}
@@ -115,12 +112,310 @@ body.god-view #hud,body.god-view #shade,body.god-view #station,body.god-view #ge
 #siteChoices span{overflow-wrap:anywhere}
 #seedKit{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:94vw;padding:12px 16px;background:#051e2ef2;border:1px solid #9cfee350;box-shadow:0 6px 22px #0005;border-radius:22px;pointer-events:auto;z-index:10;color:#e7f6ff}
 #seedKit .farmRow{gap:7px}
+#seedKit .farmRow,#godView #farmPanel .farmRow{padding:0;border:0}
+#seedKit #seedPacks svg,#godView #seedPacks svg{stroke:none}
+#seedKit #seedPacks span,#godView #seedPacks span{display:grid;gap:1px}
 #seedKit .farmRow+.farmRow,#seedKit #farmPanel{margin-top:8px}
 #seedKit button{background:#113952;color:white;padding:7px 10px;border-radius:12px;font:600 13px Space,system-ui}
 #seedKit button.chosen{outline:2px solid #90f6ce;outline-offset:1px}
 #seedKit #farmPlant{background:#92f4cc;color:#0c2c20}
 #seedGuide{font:12px Inter,system-ui;color:#abcbda}
-#hud:has(#seedKit:not([hidden])) :is(#belt,#toolHint,#chop,#contextAction){display:none}
+#hud:has(#seedKit:not([hidden])) :is(#toolHint,#chop,#contextAction){display:none}
 #eventStop,#godView #eventEnd{pointer-events:auto;background:#512f32;color:#ffe5d3;border:1px solid #ffbb9e70;border-radius:12px;font:inherit;padding:5px 10px}
-#godView #eventBack,#godView #eventNext{font-size:23px;line-height:1}
-#godView #eventName{min-width:8.6em;background:#14455c;color:#abfff2}
+#godView #levelOptions button{flex:1;padding:4px;font-size:12px}
+#gradeHeight{color:#8df2ff;font:600 12px Mono,monospace;text-align:center;min-width:7em}
+#gradeMode:not([hidden]){display:flex;margin:4px auto;border-radius:12px;background:#123d52;color:#a3f6ff;padding:7px 15px;font:600 13px Space;pointer-events:auto}
+#godView:has(#godBar:not([hidden])) #basinMeter{bottom:auto;top:16%}
+
+/* The held hoe and the map share the same seed packets and clock. */
+#seedKit{width:min(562px,94vw);box-sizing:border-box;bottom:max(10px,env(safe-area-inset-bottom));padding:10px 12px}
+#seedKit>.farmRow{justify-content:space-between}
+#seedKit>.farmRow b{color:#9eeeba}
+#seedGuide{font-size:11px;flex:1;text-align:center}
+#seedPacks button svg{width:42px;height:42px}
+#seedKit #seedPacks button,#godView #seedPacks button{display:flex;flex:1;align-items:center;justify-content:center;text-align:left;gap:7px;padding:4px 6px;border:1px solid #afdffe38;color:#fff;background:#123548;font-size:14px;min-width:0}
+#seedKit #seedPacks button[aria-pressed=true],#godView #seedPacks button[aria-pressed=true]{border-color:#a6f5bf;background:#184a40;box-shadow:inset 0 -2px #99edac}
+#seedKit #seedPacks small,#godView #seedPacks small{display:block;color:#bddbcc;font:11px Space,system-ui}
+#soilReadout{min-height:22px;text-align:center}
+#farmMoist{height:8px;flex:0 0 68px}
+#cropWork button{flex:1}
+#farmDate{font-size:12px}
+#seedKit button{cursor:pointer}
+#hud:has(#seedKit:not([hidden])) :is(#useItem,#questArrow,#pilot,#joinTools,#interact,#footHints,#shovelSize,#gradeMode,#padWheel:not([hidden])~#seedKit){visibility:hidden!important}
+#godView:has(#godBar:not([hidden])) #godPins{visibility:hidden}
+@media(max-height:690px){
+ #seedKit{padding:6px 10px}
+ #seedKit #seedDone,#seedKit #cropWork button{padding:4px 10px;font-size:12px}
+ #seedKit #seedPacks span{display:flex;align-items:center;gap:4px}
+ #seedKit #farmPanel,#seedKit .farmRow+.farmRow{margin-top:4px}
+ #seedPacks button svg{width:30px;height:30px}
+ #godView #farmPanel button{min-height:28px;margin:0}
+ #godView #farmPanel{display:grid;gap:4px}
+ #godView #godBar:has(#farmPanel:not([hidden])) #godGuide{display:none}
+}
+@media(max-width:590px){
+ #seedKit #seedPacks button,#godView #seedPacks button{flex-direction:column;gap:2px;text-align:center;font-size:12px}
+ #seedKit #cropWork button,#godView #cropWork button{font-size:11px;padding:5px}
+ #seedKit #seedGuide{display:none}#seedKit{padding:8px}
+ #farmStatus{flex:1;font-size:12px}
+}
+@media(max-height:490px){
+ #seedKit{bottom:3px;max-height:43vh;overflow-y:auto;touch-action:pan-y}
+ #seedKit #seedPacks svg{width:23px;height:23px}
+ #seedKit #seedPacks button{font-size:12px;padding:2px}
+ #seedKit #seedPacks span{display:grid}
+ #seedKit #seedPacks small{display:none}
+}
+
+/* Keep the target visible. All three pickers share one polar layout. */
+#godView #godScale{top:auto;right:16px;bottom:16px}
+#godView #godBar{
+ --size:clamp(264px,min(29vw,100vh - 300px),348px);
+ top:16px;right:16px;left:auto;bottom:auto;transform:none;
+ width:calc(var(--size) + 26px);padding:12px;box-sizing:border-box;gap:10px;
+ background:linear-gradient(140deg,#0c283af7,#071827f2);border-radius:22px;
+ box-shadow:0 10px 28px #03132645;max-height:calc(100dvh - 164px);overflow:auto;touch-action:pan-y
+}
+#godView #godBar.dialOpen{background:none;box-shadow:none;border:0;padding:0;width:var(--size);border-radius:0}
+#godBreadcrumb{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;font-size:17px}
+.dialOpen #godBreadcrumb{background:#071b2cde;border-radius:19px;padding:4px 14px 4px 4px;border:1px solid #a4e2ff41}
+#godView #godParent{min-height:30px;padding:5px 12px;font-size:13px;border-radius:16px}
+#godBar .godDial{position:relative;display:block;width:var(--size);height:var(--size);flex:none;
+ border-radius:50%;background:radial-gradient(circle,#031323bd 25%,#1b4158f2 26%,#061f30f5 51%,#071925eb 70%);
+ box-shadow:inset 0 0 0 1px #bbfefa55}
+#godView .godDial#godTools button,#godView .godDial button{
+ flex-direction:column;position:absolute;width:25%;min-width:0;height:24%;min-height:0;
+ transform:translate(-50%,-50%);text-align:center;line-height:1.05;border-radius:32%;
+ padding:3px 0;background:none;border:1px solid transparent;font-size:clamp(10px,calc(var(--size) * .037),13px);gap:3px;
+ transition:background .15s,box-shadow .15s}
+#godView #godTabs button{width:32%;height:31%;font-size:clamp(12px,calc(var(--size) * .044),16px)}
+#godView #godTools button:nth-child(n+7){display:none}
+#godView .godDial button[aria-pressed=true],#godView .godDial#godTools button[aria-pressed=true]{
+ background:#18505b;color:#b7fff1;border-color:#8dfbe1;box-shadow:0 0 16px #83f8e533}
+#godView #eventTiles button[aria-pressed=true]{background:#583923;border-color:#ffc588;color:#ffe1b5}
+.godDial svg{height:61%;width:auto;max-width:90%;filter:drop-shadow(0 3px 2px #00152372)}
+#godView #dialCore,#enterArc{background:#102f40;border:0;border-radius:50%}
+#godView #dialCore{position:absolute;z-index:1;top:calc(50px + var(--size) * .5);left:50%;transform:translate(-50%,-50%);
+ width:calc(var(--size) * .29);height:calc(var(--size) * .29);font-size:clamp(11px,calc(var(--size) * .041),15px);padding:3px}
+#godView .dialOpen #godGuide{background:#061c2ce8;border-radius:14px;padding:6px 10px}
+#godView #godGuide{font:500 12px/1.5 Space,system-ui;color:#d7edf6;white-space:normal}
+#godActions,#levelOptions,.eventSwitch,#eventLevels{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#godView #godActions :is(#godApply,#godUndo,#godFlow){flex:1;margin:0}
+#godActions #godRadius{min-width:54%;flex:1}
+#godView #levelOptions button{flex:1 0 42%}
+#gradeHeight{width:100%}
+#eventSetup,#eventDetail,#eventTune{display:grid;width:100%;gap:10px}
+#eventSetup:has(.godDial:not([hidden])){display:contents}
+.eventTitle,.powerCaption{display:flex;align-items:center;gap:11px}
+.eventTitle svg{width:50px;height:50px}
+#eventName{display:block;font-size:21px}
+#eventHint{color:#c3dae6;line-height:1.4;font-size:14px}
+.powerCaption{justify-content:space-between;font-size:14px;border-top:1px solid #a7cbe030;padding-top:10px}
+#eventForce,#godView #eventStep{color:#ffcf94}
+#godView #eventLevels button,.eventSwitch button{flex:1}
+#godView #eventLevels button[aria-pressed=true]{background:#604126;color:#ffd38c;border-color:#ffc682}
+#godView #eventWatch{background:#ffcf94;color:#291e14;min-height:44px;font-size:16px}
+#godView #eventHarm{color:#97ffd8}
+#godView #eventHarm.danger{color:#ffaaa1;background:#522d32}
+#godView #playHere{position:absolute;top:calc(50% + 44px);left:50%;transform:translateX(-50%);background:#071e30ed;color:#aeffeb;border-radius:26px;z-index:2;touch-action:none}
+#enterArc{width:25px;height:25px;display:block;background:radial-gradient(circle closest-side,#102f40 66%,transparent 71%),conic-gradient(#94fadd var(--progress,0turn),#557884 0)}
+body.god-view #eventLive{display:none}
+#eventLive:not([hidden]){top:15px;font:12px Space,sans-serif;padding:4px 6px 4px 12px}
+#godView #godBar:has(#farmPanel:not([hidden])){width:min(428px,46vw)}
+#godView #seedPacks button{flex-direction:column;text-align:center}
+#godView #mapGuide{max-width:44vw;text-align:center;white-space:normal}
+@media(max-width:1080px){#godView #godHeading span{display:none}}
+@media(max-width:745px),(max-height:540px){
+ #godView #godScale{top:72px;bottom:auto;width:min(94vw,400px);box-sizing:border-box}
+ #godView #godBar{--size:min(290px,90vw,max(215px,42dvh - 54px));top:auto;bottom:8px;left:50%;right:auto;transform:translateX(-50%);max-height:46dvh;width:min(95vw,385px);padding:8px}
+ #godView #godBar:has(#farmPanel:not([hidden])){width:min(95vw,420px)}
+ #godView #godBar.dialOpen{width:var(--size);padding:0}
+ #godView #mapGuide{max-width:92vw}
+ #godView #playHere{top:auto;bottom:52%;font-size:12px}
+ #godView .godDial button{font-size:10px}
+ #godView #godHeading{box-sizing:border-box}
+ #godView #dialCore{top:calc(50px + var(--size) * .5)}
+ #eventLive:not([hidden]){top:12%;font-size:11px}
+}
+@media(max-height:540px) and (min-width:610px){
+ #godView #godBar,#godView #godBar.dialOpen{--size:min(260px,100dvh - 76px);left:auto;right:8px;transform:none;max-height:96dvh;width:var(--size)}
+ #godView #godHeading,#godView #godScale{width:min(52vw,370px);left:6px;transform:none}
+ #godView #godBar:has(#farmPanel:not([hidden])){width:42vw}
+ #godView #godHeading button{font-size:11px;padding:4px}
+}
+
+
+/* The active icon carries the timer. A neutral dial has no timer. */
+#godView .godDial button[aria-pressed=true]::after,.toolDial button[data-aim]::after{
+ content:"";position:absolute;pointer-events:none;inset:-4px;border-radius:50%;
+ background:conic-gradient(#fff1b7,#a4ffe8 var(--progress,0turn),transparent 0);
+ mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px))
+}
+#godView .godDial button[aria-pressed=true]{border-radius:50%}
+#godView #godBar:has(#farmPanel:not([hidden])){width:calc(var(--size) + 26px)}
+#hud #seedKit{
+ --size:min(303px,max(220px,44dvh),81vw);
+ left:auto;right:14px;transform:none;bottom:auto;top:clamp(67px,12dvh,106px);
+ width:calc(var(--size) + 26px);max-height:calc(100dvh - 94px);padding:10px 12px;
+ overflow:auto;touch-action:pan-y;background:linear-gradient(155deg,#0b2d3bee,#051927e8)
+}
+#seedKit>.farmRow{flex-wrap:nowrap}
+#seedKit #seedGuide{font-size:11px;line-height:1.35}
+:is(#seedKit,#godView) #farmPanel{display:grid;grid-template-columns:100%;gap:8px;text-align:center}
+#godView #eventDetail{gap:6px}
+#eventControl.lookout{width:100%;height:auto;container-type:normal;aspect-ratio:auto;border:0;background:none;box-shadow:none}
+#eventControl.lookout #eventWatch{width:100%;white-space:nowrap;position:static;transform:none;height:auto;border-radius:16px}
+#eventDetail:has(.lookout) .powerCaption{display:none}
+#godView #eventControl #eventTune:not([hidden]),#eventControl :is(#eventLevels,.eventSwitch),
+#farmDial :is(#seedPacks,#cropWork):not([hidden]){display:contents}
+.toolDial{
+ position:relative;width:100%;max-width:var(--size);aspect-ratio:1;margin:auto;
+ border-radius:50%;background:radial-gradient(circle,#061724 24%,#1b4356 25%,#122f42 53%,#071b2b 68%);
+ box-shadow:inset 0 0 0 1px #adfff336;container-type:inline-size
+}
+:is(#godView,#seedKit) :is(#farmPanel #farmDial,#eventControl,#godActions):not(.lookout) button{
+ box-sizing:border-box;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
+ width:25%;height:25%;min-height:0;min-width:0;margin:0;padding:3px;
+ border-radius:50%;color:#f6f9ff;font:600 clamp(10px,4.5cqw,14px)/1.1 Space,system-ui;
+ border:1px solid #97cfff4a;text-align:center;background:#14394c;
+ transition:background .14s,border-color .14s
+}
+:is(#godView,#seedKit) #farmPanel #farmDial button svg{width:58%;height:58%;flex:none}
+:is(#godView,#seedKit) #farmPanel #seedPacks small{display:none}
+:is(#godView,#seedKit) :is(#farmPanel #farmDial,#eventControl,#godActions):not(.lookout) button:is(:hover,[data-aim],[aria-pressed=true]){
+ background:#226263;border-color:#94f7cd;box-shadow:0 0 14px #91ffd823
+}
+:is(#godView,#seedKit) :is(#farmPanel #farmDial,#eventControl,#godActions):not(.lookout) button.dialAction{
+ height:40%;width:40%;background:#89f1c7;color:#0a3029;font-weight:750;font-size:clamp(11px,5cqw,15px)
+}
+#godView #eventControl:not(.lookout) #eventWatch{background:#ffce85;color:#2c1907}
+#godView #eventControl:not(.lookout) #eventLevels button{font-size:7cqw;gap:0}
+#godView #eventControl #eventLevels button::before{content:'Power';font-size:4cqw;color:#ffdb96}
+#godView #eventControl:not(.lookout) #eventLevels button[aria-pressed=true]{background:#6b4225;border-color:#ffcf89}
+#godView #eventControl.airDrop:not(.lookout) :is(#eventLevels button,#eventCount){font-size:clamp(10px,4.8cqw,14px);white-space:nowrap;gap:0}
+#godView #eventControl.airDrop #eventLevels button::before{content:'Yield'}
+#godView #eventControl.airDrop:not(.lookout) #eventTune button{width:23%;height:23%;gap:0}
+#godView #eventControl.airDrop #eventFlash{font-size:clamp(10px,4.3cqw,14px)}
+#godView #eventControl.airDrop #eventFlash::before{content:'Flash';font-size:4cqw;color:#ffdb96}
+#godView #eventControl.airDrop #eventCount::before{content:'Drops';font-size:4cqw;color:#ffdb96}
+#godView #eventControl:not(.lookout) #eventHarm.danger{background:#672d32;color:#ffc0ac}
+#godView #eventControl:not(.lookout) #eventSpeed{font-size:clamp(10px,4.1cqw,13px)}
+#seedKit #farmStatus,#godView #farmStatus{color:#eedfff;font-size:13px;flex:1;text-align:left}
+#rootLegend{font-size:11px;color:#d3b6ff}
+#rootLegend b{color:#ff897c;font-weight:600}
+@media(prefers-reduced-motion:no-preference){
+ .toolDial button[data-aim],#godView .godDial button[aria-pressed=true]{animation:toolGlow .76s ease-out}
+}
+@keyframes toolGlow{from{box-shadow:inset 0 0 0 28px #ffe8ab22}to{box-shadow:inset 0 0 0 0 #ffe8ab00}}
+#farmDate{letter-spacing:.04em}
+#soilReadout{flex-wrap:nowrap}
+@media(max-height:730px) and (min-width:746px){
+ #godView #godBar:has(#eventDetail:not([hidden])):not(.dialOpen){max-height:calc(100dvh - 144px);gap:6px;padding-block:8px}
+ #godView #eventControl:not(.lookout){max-width:clamp(204px,calc(100dvh - 351px),284px)}
+ #godView:has(#eventDetail:not([hidden])) #eventHint{font-size:12px}
+}
+@media(max-width:745px){
+ #hud #seedKit{top:auto;bottom:8px;right:50%;transform:translateX(50%);max-height:48dvh}
+}
+
+/* One hub for the selected picture and one ring for each tool's actions. */
+#hud #seedKit [hidden]{display:none!important}
+#packetPage{font:600 13px Space,system-ui;color:#baffde;letter-spacing:.025em}
+#godView #terrainDock{width:100%}
+#godView .brushInfo{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;font-size:13px;color:#bfeaf9}
+#godView .brushInfo #gradeHeight{width:auto}
+#godView #godActions{display:block}
+#godView #godActions #levelOptions:not([hidden]){display:contents}
+#godView #godActions button{font-size:clamp(10px,4.1cqw,13px);gap:2px}
+#godView #godActions button svg,#godView #dialCore.brushArt svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#godView #godActions button svg{width:52%;height:52%}
+#godView #godActions #godApply.confirm{background:#ffbc7e;color:#342114}
+#godView #dialCore{display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;
+ width:calc(var(--size)*.334);height:calc(var(--size)*.334);font-size:clamp(10px,calc(var(--size)*.039),14px);line-height:1.1}
+#godView #dialCore svg,#godView #eventControl #eventWatch svg{width:56%;height:56%;flex:none}
+:is(#seedKit,#godView) #farmPanel #farmDial button{font-size:clamp(10px,3.95cqw,13px);gap:1px}
+:is(#seedKit,#godView) #farmPanel #farmDial #farmPlant{font-size:clamp(11px,4.8cqw,15px);line-height:1.04}
+:is(#seedKit,#godView) #farmPanel #farmDial button svg{width:68%;height:62%;filter:drop-shadow(0 2px 2px #05142645)}
+:is(#seedKit,#godView) #farmPanel #farmDial #farmPlant svg{width:60%;height:51%}
+#farmPlant b{font-size:clamp(10px,3.9cqw,13px);color:#235748;font-weight:600}
+#farmDial #farmSeeds[aria-pressed=true],#farmDial #farmTill[aria-pressed=true]{box-shadow:inset 0 -2px #aaf8c6}
+body:has(#itemDial[open]) #godBar,#godView:has(#godSites:not([hidden])) :is(#godBar,#godScale){visibility:hidden}
+@media(max-width:745px){
+ #hud #seedKit{--size:min(245px,calc(48dvh - 127px),78vw);max-height:49dvh}
+}
+@media(max-height:540px) and (min-width:550px){
+ #hud #seedKit{--size:min(38vw,calc(100dvh - 177px));top:55px;bottom:auto;right:6px;transform:none;max-height:calc(100dvh - 60px);padding:5px}
+ #seedKit #rootLegend{display:none}
+}
+
+#gradeControls:not([hidden]){display:flex;align-items:center;gap:6px;pointer-events:auto}
+#gradeControls button{padding:7px 10px;border:1px solid #98e7f65c;border-radius:12px;font:600 13px Space;background:#123d52;color:#d3f4ff}
+#dryBank{display:flex;align-items:center;gap:5px}
+#dryBank svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+#gradeControls #dryBank[aria-pressed=true]{background:#93f9d7;color:#072d34}
+#brushRange{width:clamp(54px,8vw,114px);margin:0;accent-color:#86f8d9;cursor:pointer;pointer-events:auto}
+#hud:has(#seedKit:not([hidden])) #gradeControls{visibility:hidden}
+@media(max-width:510px){#gradeControls button{font-size:11px;padding:5px}#brushRange{width:50px}}
+
+/* Keep persistent tools out of the centre of the lens. */
+#hud #seedKit:not([hidden]),#godView #godBar:not([hidden]){
+ top:auto;right:var(--edge,14px);left:auto;bottom:max(12px,env(safe-area-inset-bottom));
+ transform:none;border-radius:23px;max-height:calc(100dvh - 90px);scrollbar-width:thin;
+ background:linear-gradient(155deg,#0c3142c9,#061826d9);border:1px solid #c5f5ff38;
+ box-shadow:0 7px 24px #0310213d;backdrop-filter:blur(7px)
+}
+#hud #seedKit:not([hidden]){
+ --size:clamp(190px,min(33vw,39dvh),248px);padding:7px 9px 10px;
+ box-sizing:border-box;width:calc(var(--size) + 20px)
+}
+#hud #seedKit>.farmRow{justify-content:space-between;padding-left:7px}
+#hud #seedGuide{font:600 14px Space,system-ui;color:#d5edea}
+#hud #seedDone{border:1px solid #ccf4ea42;border-radius:50%;width:30px;height:30px;padding:0;font:20px/1 system-ui}
+#hud #seedKit #farmPanel{gap:6px;margin-top:3px}
+#hud #seedKit #farmStatus{font:600 12px/1.35 Space,system-ui}
+#hud #seedKit #soilReadout{margin:0 4px;gap:8px}
+#hud #seedKit #farmMoist{flex-basis:46px}
+#rootLegend{font:500 11px Space,system-ui;color:#f1e5ff}
+#rootLegend b{color:#ffcbc4}
+#rootMeter:not(:empty){display:block;margin-top:3px;color:#e4cbff;font-size:13px;font-variant-numeric:tabular-nums}
+#rootLegend::before,#rootLegend b::before{content:'';display:inline-block;border-radius:50%;width:8px;height:8px;background:#c59bff;margin-right:5px}
+#rootLegend b::before{background:#ff8a82}
+#godView #godBar:not([hidden]){--size:clamp(224px,min(26vw,100dvh - 352px),296px)}
+#godView #godBar.dialOpen:not([hidden]){background:none;box-shadow:none;border:0;backdrop-filter:none}
+#hud #seedKit .toolDial,#godView .toolDial:not(.lookout),#godView .godDial{
+ background:radial-gradient(circle,#06232fb5 23%,#19465eb8 24%,#071e32c9 72%);box-shadow:inset 0 0 0 1px #b3fff23d
+}
+#hud #seedKit #farmPanel #farmDial button:not(.dialAction){width:28%;height:28%;font:600 clamp(10px,4.9cqw,12px)/1.06 Space,system-ui}
+#hud #seedKit #farmPanel #farmDial button:not(.dialAction) svg{width:68%;height:57%}
+#hud #seedKit #farmPanel #farmDial #farmPlant{width:37%;height:37%}
+#hud #seedKit #farmPanel #farmDial #farmPlant svg{height:45%}
+#godView #godBar #godGuide,#godView #mapGuide{font:600 clamp(14px,1.04vw,18px)/1.32 Space,system-ui;white-space:normal;display:block}
+#hud:has(#seedKit:not([hidden])) #toolHint{display:none!important}
+@media(max-width:1100px) and (min-height:466px){
+ #hud #seedKit:not([hidden]){bottom:82px;max-height:calc(100dvh - 145px);overflow:auto}
+}
+@media(max-width:600px){
+ #hud #seedKit:not([hidden]){right:8px;--size:clamp(178px,51vw,220px)}
+ #godView #godBar:not([hidden]){right:8px;--size:min(256px,70vw);max-height:calc(100dvh - 160px)}
+}
+@media(max-height:465px){
+ #hud #seedKit:not([hidden]){--size:clamp(155px,100dvh - 186px,205px);max-height:calc(100dvh - 62px);right:6px;bottom:5px}
+ #godView #godBar:not([hidden]){--size:clamp(170px,100dvh - 120px,237px);max-height:calc(100dvh - 20px)}
+}
+
+/* The scale and the active wheel both dock low on wide displays. */
+@media(min-width:746px) and (min-height:541px){
+ #godView:has(#godBar:not([hidden])) #godScale{left:16px;right:auto;transform:none}
+}
+#godView #eventTiles button{width:23%;height:22%;font-size:clamp(10px,calc(var(--size) * .036),12px)}
+#godView #eventTiles svg{height:57%}
+#godView #eventName{font-size:18px}
+#godView #eventStep{font-size:11px;letter-spacing:0}
+@media(max-height:680px){
+ #godView #eventDetail{gap:4px}
+ #godView #eventIcon svg{width:36px;height:36px}
+ #godView .powerCaption{padding-top:4px}
+ #godView #eventHint{font-size:12px;line-height:1.24}
+ #godView #godBar:has(#eventSetup:not([hidden])):not(.dialOpen){max-height:calc(100dvh - 96px);gap:5px}
+}

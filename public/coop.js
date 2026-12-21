@@ -119,6 +119,10 @@ function meet(id){
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 function startRoom(key,join,live=previewCrewHost&&!join){
+ if(globalThis.groundId){
+  if(!join)return notify('Return to Earth to start a crew')
+  s=home();return worlds.changeBody()
+ }
  if(globalThis.fieldSession)return notify('Leave the sandbox before joining a crew')
  liveCrew=live;inviteOrigin=''
  const initialWater=globalThis.worlds?.pauseSolo()

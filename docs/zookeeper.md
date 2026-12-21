@@ -55,8 +55,8 @@ Run `node source/test-escape.mjs` after changing movement, targeting or shared p
 | 18 | Crocodile | Rosewater Delta | reed | hunt | night | solo 1 | bold | 8 | 1.45 | crocodile B7 | From slow river channels to sunny banks | Splayed toes and a sweeping tail groove |
 | 19 | Dromedary | Mirage Springs | range | browse | day | herd 4–13 | shy | 19 | 1.61 | camel B8 | Across dry dunes to sparse scrub and water | Two broad padded toes spread in sand |
 | 20 | Ibex | Ember Canyon | rock | browse | day | herd 4–16 | shy, territorial | 10 | 1.13 | ibex B9 | From cliff ledges to rocky browsing slopes | Narrow cloven hooves grip rough slopes |
-| 21 | Starling | Thunder Prairie | roost | forage | day | flock 12–48 | shy | 17 | 0.4 | starling B10 | From communal tree roosts to short grass | Fine walking prints, three toes forward and one back |
-| 22 | Scarlet macaw | Fern Ravine | nest | forage | day | flock 2–9 | shy | 16 | 0.68 | macaw B11 | Between tall rainforest nests and fruiting trees | Two toes forward and two back on a branch |
+| 21 | Starling | Thunder Prairie | roost | forage | day | flock 3–9 | shy | 17 | 0.4 | starling B10 | From communal tree roosts to short grass | Fine walking prints, three toes forward and one back |
+| 22 | Scarlet macaw | Fern Ravine | nest | forage | day | flock 2–6 | shy | 16 | 0.68 | macaw B11 | Between tall rainforest nests and fruiting trees | Two toes forward and two back on a branch |
 | 23 | Monarch | Amberwood | flower | nectar | day | gathering 8–32 | shy | 7 | 0.119 | butterfly B12 | Between nectar meadows and sheltered tree roosts | No trail in flight, slow glides between flowers |
 | 24 | Salmon | Ember Canyon | shoal | forage | any | school 6–20 | shy | 10 | 1 | salmon C1 | Up cold running water toward gravel shallows | No footprints, cleared gravel at spawning sites |
 | 25 | Tapir | Fern Ravine | bed | browse | night | solo 1 | curious | 8 | 1.22 | tapir C2 | Along dense forest paths to muddy streams | Four front toes and three rear toes, middle toe largest |
@@ -158,14 +158,14 @@ Run `node source/test-escape.mjs` after changing movement, targeting or shared p
 | 121 | Pig | Thunder Prairie | lodge | forage | day | sounder 3–10 | curious | 6 | 0.88 | pig K2 | From a farm shelter to soft ground and mud | Rounded split hooves around rooted soil |
 | 122 | Hedgehog | Pinecrest Green | burrow | forage | night | solo 1 | curious | 3 | 0.39 | hedgehog K3 | From leaf nests along sheltered grass margins | Five small toes with long rear footprints |
 | 123 | Emperor penguin | Frostcut Gorge | ice | fish | any | colony 18–48 | shy | 9 | 0.91 | penguin K4 | Across sea ice between colony and open water | Webbed waddling prints and belly slides |
-| 124 | Mallard duck | Rosewater Delta | reed | forage | day | flock 3–12 | shy | 6 | 0.6 | duck K5 | From reedy cover to open wetland pools | Small webbed triangles in alternating steps |
+| 124 | Mallard duck | Rosewater Delta | reed | forage | day | flock 3–7 | shy | 6 | 0.6 | duck K5 | From reedy cover to open wetland pools | Small webbed triangles in alternating steps |
 | 125 | Mute swan | Rosewater Delta | reed | graze | day | pair 2 | shy | 8 | 1.07 | duck K6 | Between a reed nest and shallow feeding water | Large webbed tracks on muddy banks |
 | 126 | Barn owl | Amberwood | roost | hunt | night | pair 1–2 | shy | 13 | 0.69 | owl K7 | From tree hollows over open night meadows | No trail in flight, pellets beneath a roost |
 | 127 | Snowy owl | Frostcut Gorge | rock | hunt | any | solo 1 | shy | 14 | 0.73 | owl K8 | Between exposed perches over snowy open ground | Feather-edged talon marks near a landing |
 | 128 | Toucan | Fern Ravine | nest | forage | day | flock 3–8 | shy | 9 | 0.79 | toucan K9 | Through high tropical branches toward fruiting trees | Two toes forward and two back on bark |
 | 129 | Kingfisher | Rosewater Delta | burrow | fish | day | solo 1 | shy | 8 | 0.47 | toucan K10 | From a steep riverbank burrow to fishing perches | No trail in flight, plunge rings below a perch |
 | 130 | Hummingbird | Fern Ravine | nest | nectar | day | solo 1 | shy | 6 | 0.36 | bird K11 | Between bright flowers and tiny branch nests | No footprints in flight, hovering at flower tubes |
-| 131 | Puffin | Frostcut Gorge | burrow | fish | day | colony 6–21 | shy | 11 | 0.54 | bird K12 | From coastal burrows to open fishing water | Small webbed prints and worn paths near burrows |
+| 131 | Puffin | Frostcut Gorge | burrow | fish | day | colony 4–9 | shy | 11 | 0.54 | bird K12 | From coastal burrows to open fishing water | Small webbed prints and worn paths near burrows |
 | 132 | Peacock | Sungrass Plains | roost | forage | day | flock 3–7 | shy | 7 | 1.02 | peacock L1 | From a tree roost to grassy forest margins | Large three-pronged prints and trailing feather marks |
 | 133 | Harbor seal | Pearl Lagoon | rock | fish | any | colony 3–12 | shy | 10 | 1.18 | seal L2 | Between coastal feeding water and rocky haul-outs | Smooth belly trails and short flipper marks |
 | 134 | Walrus | Frostcut Gorge | ice | forage | any | herd 9–25 | shy | 10 | 1.72 | seal L3 | From sea ice to shallow shellfish beds | Broad flipper dents and deep body slides |

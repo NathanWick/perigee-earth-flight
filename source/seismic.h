@@ -2,7 +2,7 @@ namespace seismic {
 float energy,age;
 API(quake) void set(float amplitude,float time){energy=amplitude;age=time;}
 void render(){
- if(energy<.01f||h>90||count>CAP-9000)return;
+ if(energy<.01f||h>90||count>vertexLimit-9000)return;
  // World-anchored ruptures, exposed earth and stones. These are transient
  // surface effects, never destructive edits to a player's build.
  int cx=int(fl(X/8)),cy=int(fl(Y/8));

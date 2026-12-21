@@ -14,6 +14,14 @@ Target wild[2048];int nWild;
 API(trailTargets) Target* trailTargets(){return wild;}
 API(trailCount) int trailCount(){return nWild;}
 bool extended=false;
+// The sight uses the existing wide wildlife neighbourhood, regardless of
+// the unscoped preference. Keep physics and contact distances in metres.
+bool wide(){return extended||params[254];}
+float detail(){
+ if(!params[254]||count-dynamicBase>560000)return detailScale;
+ float zoom=mn(6,1.235f/mx(.2f,params[6]));
+ return mx(detailScale,zoom*mix(1,1.7f,sm(1,6,zoom)));
+}
 API(wideWild) void wideWild(int v){extended=v;}
 API(revive) void revive(U id);
 // Preserve the layout of trailTargets. One extra pair per live body
@@ -109,7 +117,7 @@ U key(U n,int type){return hash(n+0x914ab33u*U(type+1))|1u;}
 U identity(float *p){return U(p[0])+(U(p[1])<<16);}
 // A companion can walk on an upper floor or under the mansion roof.
 float ground(float x,float y){
- if(!active)return modified(fl(x),fl(y))?footing(x,y,terrainZ(x,y)+.6f):elevation(x,y);
+ if(!active)return footing(x,y,terrainZ(x,y)+.6f);
  if(active[14]==-1)return active[13];
  int owner=active[10];
  float floor=params[21];
@@ -217,20 +225,30 @@ int aim(float ax,float ay,float tolerance,bool petsAlso){
 }
 API(animalAt) int pick(float ax,float ay,float tolerance){return aim(ax,ay,tolerance,false);}
 API(rideAt) int rideAt(float tolerance){return aim(.5f,.5f,tolerance,true);}
-void band(V start,V end,float radius,float k,float fraction){
+void band(V start,V end,float radius,float k,float fraction,float taper=0){
  if(!active||active[10]<=-4||!identity(active))return;
  V center=mix(start,end,fraction),dir=norm(end-start);
- V side=norm(cross(dir,ab(dir.z)>.9f?V{1,0,0}:V{0,0,1}));
- V down=cross(dir,side);if(down.z>0)down=down*(-1);
- float half=mn(.12f,mx(.016f,k*.057f));
+ // The buckle follows the posed animal's throat, including near-vertical
+ // necks. A world-up cross product reverses sides while grazing.
+ float length=root(dot(end-start,end-start));
+ if(length<.0001f)return;
+ V down=norm(cross(axisY,dir));
+ float half=mn(length*.22f,mn(radius*.36f,k*.051f));
+ float slope=taper*half/length;
  V color=rgb(U(active[9]));
  V u=center-dir*half,v=center+dir*half;
- rod(u,v,radius,radius,color*1.34f,12);
- rod(v,v+dir*(half*.18f),radius*1.015f,radius*1.015f,rgb(0xffdd86),12);
+ rod(u,v,radius-slope,radius+slope,color*1.34f,12);
+ rod(v,v+dir*(half*.18f),(radius+slope)*1.015f,(radius+1.18f*slope)*1.015f,rgb(0xffdd86),12);
  V buckle=center+down*radius;
  active[11]=buckle.x+modelTile.x;active[12]=buckle.y+modelTile.y;active[13]=buckle.z;
  active[14]=mx(start.z,end.z)+.45f*k;
  active[15]=1;
- oval(buckle,{.066f,.066f,.066f},rgb(0xffcc45),6);
+ float stud=mn(.048f,half*.96f/k);
+ oval(buckle,{stud,stud,stud},rgb(0xffcc45),6);
+}
+void neckBand(V start,V end,float base,float tip,float k,float fraction){
+ // Match the two radii used to draw this exact animated neck segment.
+ float thickness=1.08f;
+ band(start,end,mix(base,tip,fraction)*thickness,k,fraction,(tip-base)*thickness);
 }
 }

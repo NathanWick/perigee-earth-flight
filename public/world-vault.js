@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway']
+ const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.civicLots']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,12]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -27,8 +27,38 @@ function openWorldVault(env){
   if(!k)check(ints[0]>=0&&ints[0]<=31&&(ints[1]===0||ints[1]===1))
   return bytes
  }
+ // Only one planet is resident in the renderer. Park each other
+ // surface's edits and simulation state alongside the player's save.
+ const regional=['pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.raceway','perigee.zoo.settled.v1']
+ const surfaceId=id=>Number.isInteger(id)&&((id>=0&&id<9)||(id>=100&&id<100+4608*2048*4&&id%4!==0))
+ function mount(row,id){
+  const before=row.groundId||0
+  if(!surfaceId(id)||id===before)return row
+  const {garden,vehicles,driving,flood,...traveller}=row.runtime||{}
+  const entries={...row.entries},sites={...row.sites}
+  const next=sites[id]||{},here={entries:{},water:row.water?.map(encode)||null,streams:row.streams,runtime:{garden,vehicles,flood}}
+  for(const key of regional){
+   if(key in entries)here.entries[key]=entries[key]
+   delete entries[key]
+  }
+  // Keep inventory with its owner but leave dropped materials behind.
+  const packKey='perigee.pack.v1',bag=entries[packKey]&&parse(entries[packKey])
+  if(bag){
+   here.entries[packKey]=JSON.stringify({goods:{},logs:0,drops:bag.drops||[]})
+   bag.drops=[]
+  }
+  for(const key of regional)if(next.entries?.[key]!=null)entries[key]=next.entries[key]
+  if(bag){
+   if(next.entries?.[packKey])bag.drops=parse(next.entries[packKey]).drops
+   entries[packKey]=JSON.stringify(bag)
+  }
+  sites[before]=here;delete sites[id]
+  const runtime={...traveller,...next.runtime,driving:false}
+  delete runtime.player?.feet
+  return {...row,entries,runtime,water:next.water?.map(decode)||null,streams:next.streams||0,groundId:id,sites}
+ }
  function portable(w){
-  return JSON.stringify({format:'Perigee',version:1,base:73,streams:w.streams===1?1:0,name:w.name,entries:w.entries,runtime:w.runtime,water:w.water?.map(encode)||null})
+  return JSON.stringify({format:'Perigee',version:1,base:73,groundId:w.groundId,sites:w.sites,streams:w.streams===1?1:0,name:w.name,entries:w.entries,runtime:w.runtime,water:w.water?.map(encode)||null})
  }
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
  function validEdit(op){
@@ -50,7 +80,9 @@ function openWorldVault(env){
      z[0]===23&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&(
       z.length===8&&z[6]>=2&&z[6]<=190&&[0,1].includes(z[7])||
       z.length===9&&z[6]===7&&z[7]===2&&z[8]>=0&&z[8]<=0xffffff)||
-     z[0]===21&&z.length===3&&z[1]>=0&&z[1]<12&&z[2]>=0&&z[2]<=0xffffff||
+     z[0]===21&&z[1]>=0&&z[1]<48&&(
+      z.length===4&&z.slice(2).every(n=>Math.abs(n)<=2400000000)||
+      z[2]>=0&&z[2]<=0xffffff&&(z.length===3||z.length===5&&z[3]>=1&&z[3]<=2047&&z[4]>0&&z[4]<=640000))||
      z[0]===22&&z.length===3&&z.slice(1).every(n=>Math.abs(n)<=2400000000)||
      z[0]===10&&z.length===4&&z[1]>=5&&Math.abs(z[2])<=1024&&z[3]>=1&&z[1]+z[3]<=192||
      [18,19].includes(z[0])&&z.length===10&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&
@@ -62,6 +94,10 @@ function openWorldVault(env){
      z[0]===12&&z.length===11&&z[3]>0&&z[4]>0&&z[3]+z[4]<=192&&z.slice(5).every(n=>Math.abs(n)<=11000)||
      z[0]===11&&z.length===3&&z[1]>=8&&z[2]>0&&z[1]+z[2]<=192||
      z[0]===9&&z.length===5&&z[1]>=2&&[1,3].includes(z[2])&&z[1]*(z[2]+1)<=192||z[0]===8&&z.length===3&&[0,1].includes(z[1])&&[0,1].includes(z[2])&&Math.max(Math.abs(x),Math.abs(y))<=10000000||[9,1,2,7,11,1,7][z[0]]===z.length||z[0]===20&&z.length===8&&z[7]===1||z[0]===7&&z.length===8&&z[7]>0&&z[7]<=192||z.at(-1)===1000&&(z[0]===3&&z.length===8||z[0]===4&&z.length===12)||[1,5].includes(z[0])&&z.length===4||z[0]===2&&(z.length===5||[3,6].includes(z.length)&&[1,2].includes(z[2])&&z[1]>0&&z[1]<=2046))&&z.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=30000000000)
+  if(m===48&&Array.isArray(z))return z.length===2&&[x,y,...z].every(Number.isSafeInteger)&&
+   Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z[0]>=3&&z[0]<=1500000&&z[1]>=0&&z[1]<=102632
+  if(m===46&&Array.isArray(z))return z.length===2&&[x,y,...z].every(Number.isSafeInteger)&&
+   Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z[0]>=3&&z[0]<=1500000&&Math.abs(z[1])<=1500000
   if(m===49){
    if(!Array.isArray(z)||z.length<5||z.length>257||!(z.length%2)||!z.every(Number.isSafeInteger))return false
    const [r,head,end,...points]=z
@@ -69,7 +105,7 @@ function openWorldVault(env){
     [x,y,...points].every((n,i)=>Number.isSafeInteger(n)&&Math.abs(n)<=(i%2?16000000:30000000))
   }
   if(!op.slice(1).every(Number.isSafeInteger))return false
-  if(m===19)return Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=-51200000&&z<=230400255
+  if(m===19)return Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=-51200001&&z<=230400255
   if(m===45&&z<0)return Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z<=-3&&z>=-1500000
   if(m>=44&&m<=48)return Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=3&&z<=1500000
   if(m===39)return Math.abs(x)<=30000000&&Math.abs(y)<=15000000&&z>=-637100000&&z<=900000
@@ -80,10 +116,25 @@ function openWorldVault(env){
  }
  function unpack(str){
   const f=parse(str)
+  const row=unpackSurface(f)
+  if(f.groundId!=null){check(surfaceId(f.groundId));row.groundId=f.groundId}
+  if(f.sites){
+   check(obj(f.sites))
+   for(const [id,site] of Object.entries(f.sites)){
+    check(String(+id)===id&&surfaceId(+id)&&+id!==(f.groundId||0)&&obj(site))
+    unpackSurface({...site,format:'Perigee',version:1,base:73,name:f.name})
+    check(Object.keys(site.runtime||{}).every(k=>['garden','vehicles','flood'].includes(k)))
+   }
+   row.sites=f.sites
+  }
+  return row
+ }
+ function unpackSurface(f){
   check(f?.format==='Perigee'&&f.version===1&&f.base===73&&clean(f.name)&&obj(f.entries)&&(!f.runtime||obj(f.runtime)))
   for(const [k,v] of Object.entries(f.entries)){
    check(keys.has(k)&&typeof v==='string')
    if(['pg.fps','perigee.quality1','perigee.surface','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.steady','perigee.winter','perigee.fairClouds','perigee.nudge.v1','perigee.zoo.settled.v1'].includes(k)){check(v.length<50);continue}
+   if(k==='perigee.civicLots'){check(/^[0-3]$/.test(v));continue}
    if(k==='perigee.raceway'){check(v==='1'||v==='0');continue}
    const data=parse(v)
    if(k==='perigee.shipLights'){check(Array.isArray(data)&&data.length===4&&data.every(Number.isFinite));continue}
@@ -175,6 +226,8 @@ function openWorldVault(env){
    const initial={id:'first',revision:0,name:'Pinecrest',entries:legacy,streams:legacy['pg10:solo']||legacy['perigee.flight13']||legacy['perigee.raftMotion.v1']?0:1,runtime:null,water:null}
    try{current=await write(initial)}catch{current=await get('data','first')||initial}
   }
+  const pilot=current.runtime?.player
+  if(pilot&&!pilot.trip)current=mount(current,pilot.body)
   entries={...current.entries}
   try{select(current.id)}catch{}
  }
@@ -232,6 +285,7 @@ if(typeof document!=='undefined'){
   let slow,failed=false
   try{
    await worldVault.open()
+   globalThis.groundId=worldVault.current.groundId||0
    const files=document.getElementById('gameFiles').content.querySelectorAll('script')
    const detail=document.getElementById('stepInfo'),retry=document.getElementById('retry')
    let loaded=0

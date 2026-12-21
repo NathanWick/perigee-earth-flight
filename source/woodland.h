@@ -3,7 +3,7 @@
 // meadows, shorelines and the village flight corridor open.
 namespace woodland {
 constexpr int spacing=5;
-struct Plot{int i,j;Fir tree;U id,rev;float ground;B state,species;};
+struct Plot{int i,j;Fir tree;U id,rev;float ground,mature;B state,species;};
 // One real plot per 10 m square also forms the distant canopy.
 // Separate addressing keeps this sparse, longer view from thrashing
 // the dense near cache. No secondary tree coordinates are invented.
@@ -21,7 +21,7 @@ float cover(float x,float y){
  return sm(.26f,.82f,density)*sm(.24f,.62f,.76f*gap+.24f*fringe);
 }
 bool site(float x,float y){
- if(raceway::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y))return false;
+ if(commons::which(x,y)>=0||raceway::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y))return false;
  if(district::ready){
   if(district::weight(x,y)>.16f)return false;
   auto line=district::at(x,y);
@@ -47,11 +47,13 @@ bool populate(Plot &p){
  }
  float age=rand1(id+4);
  p.tree={x,y,5.1f+age*(6.2f+6.5f*density)+1.7f*noise(x*.1f,y*.08f)};
+ p.mature=p.tree.h;
  return true;
 }
 // Nearby placed timber from a pre-expansion world takes precedence.
 bool builtOver(float x,float y,bool solid=false);
 Plot *at(int i,int j){
+ if(planet::barren())return nullptr;
  auto &p=peak(i,j)?peaks[((U(i)>>1)&255)+256*((U(j)>>1)&255)]:
                    plots[(U(i)&255)+256*(U(j)&255)];
  int base=(district::ready?3:1)+(watershed::enabled?4:0)+(raceway::enabled?8:0);
@@ -60,6 +62,7 @@ Plot *at(int i,int j){
   p.state=base+int(populate(p));
  }
  if(p.state==base)return nullptr;
+ p.tree.h=p.mature*succession::treeScale(p.id,p.tree.x,p.tree.y);
  auto t=p.tree;
  // Settled wood must not erase a journaled stump beneath it.
  if(blocked(t))return nullptr;

@@ -147,7 +147,7 @@ if(turtle){
   tube(pos(nose+.215f,0,neck-.033f),pos(nose+.198f,j*.079f,neck-.013f),.008f,.006f,ink);
   if(near&&frills)ball(nose+.162f,j*.164f,neck-.013f,.024f,.044f,.019f,rgb(0xfa747e));
  }
- tag(nose-.051f,neck-.03f,w*1.01f);
+ bonds::neckBand(pos(.235f,0,back),pos(nose,0,neck),k*(f==seal?.234f:.114f),k*w*.731f,k,.5f);
 }
 for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
  auto step=footfall(phase,i,j,strideWeight,sm(.62f,1,strideWeight));
@@ -166,7 +166,7 @@ for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
  }else{
   V knee=pos(i*.19f+step.reach*.22f,j*(width+.103f),back-.027f+step.lift*.53f);
   V foot=pos(i*.356f+step.reach*.48f,j*(width+.163f+.06f*catchWeight),.04f+step.lift);
-  if(!swimming&&!foldBody&&d<32)foot.z+=supportAt(foot.x,foot.y,z,k*.11f)-origin.z;
+  if(!swimming&&!foldBody&&d<32)foot.z+=legSupport(foot.x,foot.y,z,k*.11f)-origin.z;
   tube(base,knee,.097f,.066f,c);tube(knee,foot,.071f,.043f,c);
   oval(foot,{.109f,.072f,.044f},c,6);
   if(near)for(int n=-1;n<=1;n++){

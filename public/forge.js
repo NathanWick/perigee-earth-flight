@@ -7,6 +7,7 @@ const forge=(()=>{
  function save(k,v){try{if(k==='solo'&&globalThis.worldVault?.setJournal)return worldVault.setJournal(v);(globalThis.worldVault||localStorage).setItem('pg10:'+k,JSON.stringify(v))}catch{memoryOK=false}}
  const author=read('author',uuid());save('author',author)
  const committed=new Set()
+ let activityRevision=0
  let m,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false
  let dust=[],flash=null,chips
  // Never reshape an existing build. Freeze the choice on first load
@@ -22,6 +23,9 @@ const forge=(()=>{
  })()
  const raceOn=()=>shared?['9','a'].includes(shared[12]):circuit||!!globalThis.fieldSession
  function seed(){
+  if(globalThis.groundId){
+   m.racewayEnabled?.(0);m.worldStreams?.(0);scoopPlan=null;return
+  }
   m.racewayEnabled?.(+raceOn())
   scoopPlan=null
   // Room keys created by legacy worlds have the UUID v4 marker.
@@ -40,6 +44,12 @@ const forge=(()=>{
   return m.drawRiver(1+route.length/2,r,top,bottom)
  }
  function applyEdit(op,receipt=false){
+  if(op[4]===46&&Array.isArray(op[3]))return m.levelRegion(op[1],op[2],...op[3])
+  if(op[4]===48){
+   const [radius,date]=Array.isArray(op[3])?op[3]:[op[3],0]
+   if(m.edit(op[1],op[2],radius,48))m.fireDate?.(date)
+   return
+  }
   if(op[4]===49)return layRiver(op)
   if(op[4]>=50&&op[4]<=63||op[4]>=232&&op[4]<=235){
    if(typeof fieldcraft!=='undefined'){
@@ -54,7 +64,7 @@ const forge=(()=>{
  }
  function settleChanges(){
   if(globalThis.godMode?.active){godMode.rebase();return}
-  if(s.walk&&!s.swim&&s.body===0&&m.size())settle(s)
+  if(s.walk&&!s.swim&&s.body===(globalThis.groundId||0)&&m.size())settle(s)
   if(!m.size())s.feet=undefined
  }
  function update(receipts){
@@ -77,15 +87,18 @@ const forge=(()=>{
   }
   if(snapshot)m.restoreFlow(snapshot)
   if(snapshot)globalThis.fieldStation?.resetMeter()
+  activityRevision++
   rendered=list
   settleChanges()
  }
  function world(id,copy=false){
   globalThis.worldEvents?.stop()
+  grade.choose(0);mapGrade.choose(0)
   warnedFlow=false;beamEdits.clear()
   m?.clearFlood?.()
   if(typeof fieldcraft!=='undefined')fieldcraft.travel(id)
   committed.clear()
+  if(id)m.natureDate?.(0)
   shared=id;cursor=0;more=false;dust=[];flash=null
   owned=new Set(read('mine'+id,[]))
   log=id?[]:read('solo',[])
@@ -98,7 +111,7 @@ const forge=(()=>{
   }
   s.feet=undefined
   const version=shared?+(['8','a'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1)
-  if(m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()){
+  if(globalThis.civic?.sync(!!shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()){
    m.resetWorld();rendered=[];seed()
    if(typeof fieldcraft!=='undefined')fieldcraft.clear()
   }
@@ -108,7 +121,7 @@ const forge=(()=>{
   if(!id&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
   m.liveFlow?.(1)
  }
- function attach(module){m=module;chips=new Float32Array(m.memory.buffer,m.chips(),192*6);seed();update()
+ function attach(module){m=module;if(!globalThis.groundId)globalThis.civic?.install(m,log);chips=new Float32Array(m.memory.buffer,m.chips(),192*6);seed();update()
   if(!shared&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
  }
  function resetExperiment(){
@@ -140,7 +153,7 @@ const forge=(()=>{
    if(op[4]===232&&op[3]<=0&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===232&&a[1]===op[1]&&a[2]===op[2]))
     fieldcraft.collectPiece(op[1],op[2],op[3])
    log.push(op)
-   if(m&&(op[4]===8||op[4]>=40&&op[4]<50)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===0)burst(op)
+   if(m&&(op[4]===8||op[4]>=40&&op[4]<50)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===(globalThis.groundId||0))burst(op)
   }
   if(data.reject.length)notify('Edit declined · Check room permissions')
   cursor=data.cursor;pending=pending.filter(e=>!ack.has(e[0]))
@@ -148,6 +161,7 @@ const forge=(()=>{
   for(const op of transfers)if(ack.has(op[0]))fieldcraft.rackAck(op)
  }
  function submit(op){
+  activityRevision++
   if(shared){
    owned.add(op[0]);pending.push(op)
    save('mine'+shared,[...owned]);save('queue'+shared,pending)
@@ -158,7 +172,8 @@ const forge=(()=>{
   // need to check the older prefix. Ground tools already applied theirs.
   if(op.length===2)return update()
   if(rendered.at(-1)!==op){applyEdit(op,true);rendered.push(op)}
-  settleChanges()
+  // The hand hoe never moves the floor, even when working underfoot.
+  if(op[4]!==19||op[3]!==-51200001)settleChanges()
  }
  // Aim in camera space. Project the shoulder onto the eye plane so a
  // chase boom follows the reticle without extending the tool's reach.
@@ -182,10 +197,10 @@ const forge=(()=>{
  // steep lip the closest surface node can differ from the closest XY.
  // Brush size controls the stamp, never its range. The old hand-tool
  // cutoff made the same crosshair lose ground on switching laser modes.
- function soilHit({bed=false,reach=sightReach(),feedback}={}){
+ function soilHit({survey=false,bed=false,reach=sightReach(),feedback}={}){
   const blocked=()=>{feedback?.('Build protected · Aim at open soil');return null}
   const {u,v,w,ox,oy,oz,drawn}=shovelRay()
-  const height=bed?(x,y)=>m.elevation(x,y):drawn?(x,y)=>m.drawHeight(x,y):(x,y)=>m.terrainLevel(x,y)
+  const height=survey?(x,y)=>m.terrainLevel(x,y):bed?(x,y)=>m.elevation(x,y):drawn?(x,y)=>m.drawHeight(x,y):(x,y)=>m.terrainLevel(x,y)
   let lo=0
   while(lo<reach){
    // Walk in sub-cell increments. The outer terrain rings double their
@@ -202,6 +217,7 @@ const forge=(()=>{
     else hi=mid
    }
    const x=ox+u*hi,y=oy+v*hi,h=oz+w*hi
+   if(survey)return [x,y]
    // Never slide a hit off a protected structure onto unrelated ground.
    if(m.modified(Math.floor(x),Math.floor(y)))return blocked()
    let hit=null,best=Infinity
@@ -396,12 +412,12 @@ const forge=(()=>{
  // The first two metres keep the narrow bank tool for opening small pools.
  // Both the reticle and the journal stroke use the pilot's exact sightline.
  function aerial(){
-  if(!s.walk||!s.wings||s.swim||s.jump<2||s.body||s.climb||s.trip)return false
+  if(!s.walk||!s.wings||s.swim||s.jump<2||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip)return false
   return !Number.isFinite(s.feet)||m.ceiling(...alpine.local(s),s.feet)>=9999
  }
  // Index directly into the existing three journal operations per mode.
  const radii=[3,6,10]
- let size=2,shovelCamera,beamSize=2
+ let size=0,shovelCamera,beamSize=2
  // Width near half the 1.2 m cut depth. At minimum, change one metre
  // node. Interpolation joins it to the untouched banks on either side.
  const widths=[1,2,3,6,10]
@@ -418,6 +434,31 @@ const forge=(()=>{
  }
  let warnedFlow=false
  // One targeting path for input and the animated shovel reticle.
+ // A reference pick is read-only. Snapshot centimetres once so the next
+ // pass cannot follow a moving waterline or change on save replay.
+ function reference(auto){
+  const names=[auto,'Sea level','Pick water','Pick ground','Dry bank']
+  const order=[0,4,2,3,1]
+  let mode=0,cm=null
+  return {
+   get mode(){return mode},get cm(){return cm},get picking(){return mode>=2&&cm==null},
+   get label(){return mode===4?(cm==null?'Sample river':'Bank +5 cm · '+(cm/100).toFixed(2)+' m'):mode>=2&&cm!=null?names[mode].slice(5)+' · '+(cm/100).toFixed(2)+' m':names[mode]},
+   choose(i=order[(order.indexOf(mode)+1)%order.length]){mode=i;cm=i===1?0:null},
+   pick(x,y){
+    const wet=m.waterDepth(x,y)>.01
+    if((mode===2||mode===4)&&!wet)return 'Aim at water to sample it'
+    if(mode===3&&wet)return 'Aim at dry ground'
+    // Sample the actual local free surface (including impoundments).
+    // Round up for a dry shelf. Freeze the grade for the entire pass.
+    const height=m.terrainLevel(x,y)*100
+    const n=mode===4?Math.ceil(height)+5:Math.round(height)
+    if(!Number.isInteger(n)||Math.abs(n)>1500000)return 'Outside leveling range'
+    cm=n
+    return mode===4?'Bank locked · +5 cm · Paint the shore':'Locked · '+(n/100).toFixed(2)+' m · Aim where you want to level'
+   }
+  }
+ }
+ const grade=reference('Underfoot'),mapGrade=reference('At cursor')
  function shovelTarget(mode,crafted){
   if(mode==='Cavern'){
    const [u,v]=alpine.local(s),z=s.feet??m.elevation(u,v)
@@ -430,45 +471,48 @@ const forge=(()=>{
    const wall=rockTarget(feet,crafted,sightReach(),true,true)
    if(wall)return wall
   }
+  if(level&&grade.picking)return {picking:true,error:(grade.mode===3?'Aim at land':'Aim at water')+' · Tap to sample'}
+  if(level&&grade.cm!=null&&Math.abs(grade.cm)>400000)return {error:'Out of tool range · Use map Level'}
   if(aerial()){
    let error='Aim at open land'
    const at=soilHit({feedback:reason=>error=reason})
    if(!at)return {error}
    const [x,y]=at.hit,z=m.terrainLevel(x,y)
    const op=mode==='Refill'?37:(level?29:fill?20:23)+size
-   return {...at,x,y,z,op,value:level?Math.round(m.terrainLevel(u,v)*100):0,wide:true,radius:op===37?10:radii[size],distance:at.d}
+   return {...at,x,y,z,op,value:level?grade.cm??Math.round(m.terrainLevel(u,v)*100):0,wide:true,radius:op===37?10:radii[size],distance:at.d}
   }
   let t=digTarget(fill||level,crafted,false)
   if(t.error)return t
   if(m.soilAt(t.x,t.y)<.93)return {error:'Aim at soil on land'}
   if(m.modified(t.x,t.y)||m.modified(t.x-1,t.y)||m.modified(t.x,t.y-1)||m.modified(t.x-1,t.y-1))return {error:'Foundation here · Aim at open soil'}
   if(level){
-   const dz=feet-t.z
+   const target=grade.cm??Math.round(feet*100),dz=target/100-t.z
    if(t.op===35){
     if(Math.abs(dz)>.8)return {error:'Move closer to the floor to level it'}
-    return {...t,op:dz<0?33:35,value:Math.round(feet*100)}
+    return {...t,op:dz<0?33:35,value:target}
    }
-   return {...t,op:29,value:Math.round(feet*100)}
+   return {...t,op:29+size,value:target,wide:true,radius:radii[size],distance:t.distance??Math.hypot(t.x-u,t.y-v)}
   }
   if(fill&&t.op===32)t.op=38
   return t
  }
  // The regular edit journal owns the soil tag and grade together.
  function till(u,v,cm){
-  const a=Math.round(u*16),b=Math.round(v*16),x=Math.floor(a/16),y=Math.floor(b/16)
+  const hoe=cm===undefined
+  const a=Math.round(u*16),b=Math.round(v*16),x=Math.floor(hoe?u:a/16),y=Math.floor(hoe?v:b/16)
   if(!m||Math.abs(x)>30000000||Math.abs(y)>16000000||m.waterDepth(u,v)>.025)return false
-  const code=cm*256+(a&15)+16*(b&15)
+  const code=hoe?-51200001:cm*256+(a&15)+16*(b&15)
   if(!m.edit(x,y,code,19))return false
   const op=[uuid(),x,y,code,19]
   rendered.push(op);submit(op)
-  fieldcraft.wakeGround?.(x,y,4)
+  if(!hoe)fieldcraft.wakeGround?.(x,y,4)
   return true
  }
  // Explicit site preparation reuses the six-metre Level stroke.
  // Only shallow changes to clear, unbuilt land are eligible here.
  function levelSite(a,b,z){
   const x=Math.round(a),y=Math.round(b),cm=Math.round(z*100)
-  if(!m||!s.walk||s.body||s.trip||Math.abs(cm)>400000)return
+  if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||Math.abs(cm)>400000)return
   for(let j=y-6;j<=y+6;j++)for(let i=x-6;i<=x+6;i++){
    if(Math.hypot(i-x,j-y)>=6)continue
    if(m.modified(i,j))continue // The soil brush preserves authored cells.
@@ -483,7 +527,7 @@ const forge=(()=>{
  }
  // Use the same journal, undo and water wake as hand excavation.
  function mineFace(t){
-  if(!m||!s.walk||s.body||s.trip||s.climb||t.d>3.5)return false
+  if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb||t.d>3.5)return false
   const x=Math.round(t.i),y=Math.round(t.j)
   if(m.modified(Math.floor(t.i),Math.floor(t.j)))return notify('Build protected')
   const surface=t.depth<3&&m.rockCover(x,y)>0&&!m.shaftAt(x,y)&&
@@ -532,7 +576,7 @@ const forge=(()=>{
   return rock(hit)
  }
  function beamTrace(mode,feedback){
-  if(!m||!s.walk||s.body!==0||s.trip||s.climb)return null
+  if(!m||!s.walk||s.body!==(globalThis.groundId||0)||s.trip||s.climb)return null
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   const inside=m.ceiling(u,v,feet)<9999||m.shaftAt(u,v)||m.rockCover(u,v)<=0||swimmingBelow()
   const reach=sightReach()
@@ -556,7 +600,7 @@ const forge=(()=>{
   return t
  }
  function beamStroke(t){
-  if(!s.walk||s.body!==0||s.trip||s.climb)return false
+  if(!s.walk||s.body!==(globalThis.groundId||0)||s.trip||s.climb)return false
   const {x,y,z,value,op:kind}=t,impact=brushFrame(t)
   const feet=s.feet??m.elevation(...alpine.local(s))
   if(!m.edit(x,y,value,kind))return false
@@ -570,7 +614,11 @@ const forge=(()=>{
  }
  function workShovel(mode,crafted){
   if(mode==='Dev')return
-  if(!m||!s.walk||s.body!==0||s.trip||s.climb||!s.wings&&!s.swim&&(s.jump>.12||s.falling))return notify('Land or hover low to shape soil')
+  if(!m||!s.walk||s.body!==(globalThis.groundId||0)||s.trip||s.climb||!s.wings&&!s.swim&&(s.jump>.12||s.falling))return notify('Land or hover low to shape soil')
+  if(mode==='Level'&&grade.picking){
+   const point=soilHit({survey:true})
+   return notify(point?grade.pick(...point):'Aim at a visible surface')
+  }
   const t=shovelTarget(mode,crafted)
   if(t.error)return notify(t.error)
   const {x,y,z,op:kind,value,steps:stair}=t,fill=mode==='Fill'||mode==='Raise'
@@ -638,14 +686,17 @@ const forge=(()=>{
   rendered.push(item);submit(item)
   return item[0]
  }
- function godEdit(x,y,r,kind){
+ function godEdit(x,y,r,kind,gradeCm=null){
   if(!m||shared||!Number.isInteger(kind)||kind<44||kind>48)return null
   // Hand-scale stamps go through the same operation codes as the shovel.
-  const size=[3,6,10].indexOf(r),fine=size>=0&&kind<47&&Math.abs(x)<=16000000
+  const surveyed=kind===46&&gradeCm!=null
+  if(surveyed&&(!Number.isSafeInteger(gradeCm)||Math.abs(gradeCm)>1500000))return null
+  const size=[3,6,10].indexOf(r),fine=size>=0&&kind<47&&Math.abs(x)<=16000000&&(!surveyed||Math.abs(gradeCm)<=400000)
   const op=fine?[23,20,29][kind-44]+size:kind
-  const v=fine?(kind===46?Math.round(m.terrainLevel(x,y)*100):0):kind===45?-r:r
-  if(Math.abs(v)>(fine?400000:1500000)||!m.edit(x,y,v,op))return null
-  const item=[uuid(),x,y,v,op]
+  const v=fine?(kind===46?gradeCm??Math.round(m.terrainLevel(x,y)*100):0):surveyed?[r,gradeCm]:kind===45?-r:r
+  if(Array.isArray(v)?!m.levelRegion(x,y,...v):Math.abs(v)>(fine?400000:1500000)||!m.edit(x,y,v,op))return null
+  const burned=kind===48&&Math.floor(globalThis.garden?.days||0)
+  const item=[uuid(),x,y,burned?[r,burned]:v,op]
   rendered.push(item);submit(item)
   if(kind===48)m.hotGround?.(x,y,r)
   if(kind<47)fieldcraft.wakeGround?.(x,y,r)
@@ -664,7 +715,7 @@ const forge=(()=>{
   notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':'Edit undone')
  }
  function offset(q){
-  if(!m||q.body!==0)return 0
+  if(!m||q.body!==(globalThis.groundId||0))return 0
   if(!q.walk)return alpine.height(q)-m.elevation(...alpine.local(q))
   if(!Number.isFinite(q.feet))return 0
   return q.feet-m.elevation(...alpine.local(q))
@@ -743,7 +794,7 @@ const forge=(()=>{
  // Preserve world altitude when passing over a wall or a drop. Sweep the
  // whole body through the same voxel columns used for walking and jumping.
  function soar(q,dt,c){
-  const terrain=q.body===0
+  const terrain=q.body===(globalThis.groundId||0)
   if(terrain&&!m)return
   const [x,y]=terrain?alpine.local(q):[0,0]
   const f=c.forward||0,r=c.side||0,l=c.lift||0,boost=c.boost
@@ -751,15 +802,30 @@ const forge=(()=>{
   const k=1-Math.exp(-dt*10)
   // Personal flight only. Keep glides, mount speed and the last metres
   // of descent under the same control as a normal landing.
-  const turbo=c.superSprint&&!q.riding?2.5:1
+  const turbo=(c.flySprint??c.superSprint)&&!q.riding?(c.flightBoost===2||c.flightBoost===4?c.flightBoost:3):1
   const pace=turbo*(boost?c.padPower?10.5+14*c.padPower:51:10.5)/Math.max(1,Math.hypot(f,r))
-  q.east=mix(q.east,pace*(Math.sin(q.yaw)*f+Math.cos(q.yaw)*r),k)
-  q.north=mix(q.north,pace*(Math.cos(q.yaw)*f-Math.sin(q.yaw)*r),k)
   if(l<=0)q.landLatch=false
   if(l>0&&!q.landLatch)q.gliding=false
+  // On release carry the actual horizontal velocity through the collision
+  // solver. Recover steering as the feet come down, matching the next gait.
+  const landing=q.gliding&&!q.riding
+  q.glideAge=landing?(q.glideAge||0)+dt:0
+  const brake=smooth(7,0,q.jump)
+  const steer=landing?1-Math.exp(-dt*(1.45+brake*7+smooth(.6,1.4,q.glideAge)*2)):k
+  const target=landing?(boost?c.quick?16:11:3.2)/Math.max(1,Math.hypot(f,r)):pace
+  q.east=mix(q.east,target*(Math.sin(q.yaw)*f+Math.cos(q.yaw)*r),steer)
+  q.north=mix(q.north,target*(Math.cos(q.yaw)*f-Math.sin(q.yaw)*r),steer)
   const soft=Math.min(1,q.jump/4)
-  const rise=q.gliding?-Math.min(16,2+q.jump*1.9):l>0?l*turbo*(boost?32:8):l<0?l*(2+soft*(boost?25:7))*(1+soft*(turbo-1)):0
-  q.jv=mix(q.jv,rise,k)
+  if(landing){
+   // Release the lift. Keep gravity through contact and limit long falls
+   // with drag. Positive thrust left over from a climb decays quickly.
+   const vz=q.jv>0?q.jv*Math.exp(-dt*6):q.jv
+   const g=footGravity(q)
+   q.jv=(vz-g*dt)/(1+dt*g*Math.max(0,-vz)/(19*19))
+  }else{
+   const rise=l>0?l*turbo*(boost?32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
+   q.jv=mix(q.jv,rise,k)
+  }
   const wind=terrain&&alpine.gust?.(x,y,q.jump)
   if(wind&&!alpine.belowRock(q)){
    q.east+=k*wind[0];q.north+=k*wind[1];q.jv+=k*wind[2]*.42
@@ -804,13 +870,14 @@ const forge=(()=>{
   if(!q.jump&&q.jv<=0){
    if(l<0||q.gliding){
     landOnFoot(q)
-    q.gliding=q.wings=false;q.east*=.22;q.north*=.22
+    const retain=landing?Math.min(1,16/Math.max(1,Math.hypot(q.east,q.north))):.22
+    q.gliding=q.wings=false;q.glideAge=0;q.east*=retain;q.north*=retain
    }else q.jv=0
   }
   q.v=Math.hypot(q.east,q.north,q.jv)
  }
  function joinFloor(q,offset){
-  if(!m||q.body!==0)return false
+  if(!m||q.body!==(globalThis.groundId||0))return false
   const [x,y]=alpine.local(q),z=m.elevation(x,y)+offset
   const floor=m.footing(x,y,z+.05)
   // Indoors, find a neighbouring free cell on the same storey.
@@ -973,7 +1040,7 @@ const forge=(()=>{
  // A collision is one deterministic, replayable edit, even when it
  // disconnects a whole roof. Only crafted blocks can be fractured.
  function shipImpact(q){
-  if(!m||q.body!==0||q.h>94)return
+  if(!m||q.body!==(globalThis.groundId||0)||q.h>94)return
   const [x,y]=alpine.local(q)
   if(!m.shipHit(x,y,alpine.height(q)+shipHeight(q),q.yaw,q.levelFlight?0:q.pitch*smooth(.5,10,q.h),.41*q.bank*smooth(0,5,q.h)))return
   const [i,j,z,material]=new Int32Array(m.memory.buffer,m.contactCell(),4)
@@ -986,7 +1053,7 @@ const forge=(()=>{
   return {broken,material}
  }
  function breakThrough(q,low,high){
-  if(!m||q.body!==0||low>110)return 0
+  if(!m||q.body!==(globalThis.groundId||0)||low>110)return 0
   const [x,y]=alpine.local(q),cell=new Int32Array(m.memory.buffer,m.contactCell(),4)
   let damage=0
   // Sweep only the section actually traversed by this step. Use the same
@@ -1010,8 +1077,8 @@ const forge=(()=>{
   return damage
  }
  function padClear(q,low=0,high=110){
-  if(!q.body&&low<68&&typeof fortress!=='undefined'&&fortress.blockedPad(...alpine.local(q)))return false
-  if(q.body!==0)return true
+  if((q.body||0)===(globalThis.groundId||0)&&low<68&&typeof fortress!=='undefined'&&fortress.blockedPad(...alpine.local(q)))return false
+  if(q.body!==(globalThis.groundId||0))return true
   return !!m&&!!m.clearSpan(...alpine.local(q),q.yaw,low,high)
  }
  function landingClear(q){
@@ -1217,7 +1284,7 @@ const forge=(()=>{
  }
  function shovelCursor(p,mode,t){
   const dig=mode==='Dig',level=mode==='Level',phase=s.time*1.8%1
-  const col=t.error?'#ff927d':level?'#ffe391':dig?'#ffbe88':'#89f8dc'
+  const col=t.picking?'#8bf9ff':t.error?'#ff927d':level?'#ffe391':dig?'#ffbe88':'#89f8dc'
   if(dig&&!t.error&&m.digVolume)drawScoop(p,t)
   if(t.wide&&!dig)groundOutline(p,t,col)
   if(!t.error&&t.op!==39)brushPulse(p,t,mode,phase,col)
@@ -1225,7 +1292,7 @@ const forge=(()=>{
   ctx.shadowBlur=4;ctx.shadowColor='#061622';ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle=col
   ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,11,0,TAU);ctx.stroke()
   ctx.beginPath()
-  if(t.error){ctx.moveTo(-4,-4);ctx.lineTo(4,4);ctx.moveTo(4,-4);ctx.lineTo(-4,4)}
+  if(t.error&&!t.picking){ctx.moveTo(-4,-4);ctx.lineTo(4,4);ctx.moveTo(4,-4);ctx.lineTo(-4,4)}
   else if(level){
    for(const sign of [-1,1]){ctx.moveTo(-6,sign*(6-4*phase));ctx.lineTo(6,sign*(6-4*phase))}
   }else{
@@ -1238,9 +1305,9 @@ const forge=(()=>{
   ctx.fillText(label,0,31);ctx.restore()
  }
  function draw(p){
-  if(s.body!==0||s.trip){flash=null;dust=[];return}
+  if(s.body!==(globalThis.groundId||0)||s.trip){flash=null;dust=[];return}
   paintEffects(p)
-  if(!s.walk||panel||typeof trail==='undefined')return
+  if(!s.walk||panel||typeof trail==='undefined'||globalThis.garden?.walking)return
   const mode=trail.spadeMode
   shovelCamera=mode||trail.removing||trail.torchTool?{actor:s,time:s.time,third:p.buildThird??s.third,offset:p.shoulder,height:p.h,direction:p.basis[2],
    yaw:s.yaw,pitch:s.tilt||0,revision:m.worldRevision()}:null
@@ -1280,5 +1347,5 @@ const forge=(()=>{
    }
   }
  }
- return {get cursor(){return cursor},resetExperiment,history,godEdit,godRiver,shovelRay,rockProbe,sightReach,beamTrace,beamGround,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
+ return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,beamTrace,beamGround,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
 })()

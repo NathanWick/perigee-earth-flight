@@ -6,18 +6,18 @@ const geo=Function(source('joinery')+';return createJoinery()')()
 const table=geo.recipes.findIndex(r=>r[0]==='trestle')+1
 const storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const rows=()=>JSON.parse(data.get('perigee.loose.v1')).items
-let eaten=0,savedPatient,props,rigs=[]
+let notice,eaten=0,savedPatient,props,rigs=[]
 function boot(){
  g.at(0,-36)
  Object.assign(g.s,{yaw:0,feet:0,tilt:.94,jump:0,third:true})
  frame()
- const build=Function('s','fieldcraft','$','localStorage','trail','alpine',`
+ const build=Function('s','fieldcraft','$','localStorage','trail','alpine','notify',`
  const species=['Red deer','Mallard duck'],room='',panel='',earthBoot={state:{}}
  let paused=false
- const family=t=>t===1?'Birds':'Mammals',notify=()=>{},menu=v=>paused=v
+ const family=t=>t===1?'Birds':'Mammals',menu=v=>paused=v
  const view=p=>p
  `+source('field-items')+';return globalThis.fieldItems')
- props=build(g.s,g.kit,g.$,storage,{eat(){eaten++},wake(...args){savedPatient=args}},{local:()=>[0,-36],hydro:()=>m})
+ props=build(g.s,g.kit,g.$,storage,{eat(){eaten++},wake(...args){savedPatient=args}},{local:()=>[0,-36],hydro:()=>m},text=>notice=text)
 }
 boot()
 assert(g.forge.campEdit(0,0,[4,table,300,24,0x70432a,0,-34000,0,0,0,0],234))
@@ -48,13 +48,24 @@ assert(g.s.third)
 assert.equal(rows().length,1,'no early product')
 tick(1.1)
 assert.deepEqual(rows().map(v=>v.kind),[0,10])
-use();assert(!props.options.some(v=>v.name==='Collect egg'));props.controls('Escape')
+assert(props.options.some(v=>v.name==='Make egg dish'))
+assert(Math.hypot(rows()[1].x,rows()[1].y+34.15)<.15)
+assert(Math.hypot(rows()[1].x-rows()[0].x,rows()[1].y-rows()[0].y)>.5)
+assert(props.camera({}).workLean[1]>.75)
+props.controls('ArrowUp');assert(!props.options.some(v=>v.name==='Collect egg'))
 const snapshot=new Map(data)
-use();choose('Prepare food');tick(1.1)
+choose('Prepare food');tick(1.1)
 assert.equal(rows()[0].kind,3)
-use();choose('Eat')
+choose('Eat')
 assert.equal(eaten,1);assert.deepEqual(rows().map(v=>v.kind),[10])
-m.resetWorld();restore(snapshot);boot();aim(0,-34,.935)
+assert(props.busy&&props.take());tick()
+assert(props.priority&&!props.busy)
+function reloadTable(){
+ m.resetWorld();restore(snapshot);boot()
+ const duck=rows()[0]
+ aim(duck.x,duck.y,duck.z+.11)
+}
+reloadTable()
 assert.equal(props.label,'Table actions')
 assert.equal(rigs.length,1)
 const id=rows()[0].anchor[0].split(':').map(Number)
@@ -70,20 +81,31 @@ console.log('Lift, tabletop, first-person work, food, egg, reload and broken sup
 const saved=JSON.parse(snapshot.get('perigee.loose.v1'))
 saved.items[1].kind=1
 snapshot.set('perigee.loose.v1',JSON.stringify(saved))
-m.resetWorld();restore(snapshot);boot();aim(0,-34,.935)
+reloadTable()
 use();choose('Keep head');tick(1.2)
-use();choose('Attach');tick(1.2)
+choose('Attach');tick(1.2)
 assert.deepEqual(rows().map(o=>o.kind),[8])
 aim(0,-34,1.69)
-use();choose('Unbind');tick(1.2)
+choose('Unbind');tick(1.2)
 assert.deepEqual(rows().map(o=>o.kind),[7,1])
 console.log('Joined a trophy staff, then recovered both pieces')
-m.resetWorld();restore(snapshot);boot();aim(0,-34,.935)
-const anchor=rows()[0].anchor
+reloadTable()
+const {x:origin,anchor}=rows()[0]
+aim(.45,-34,.93)
+assert(g.kit.moveGroupSize>1)
+assert(g.kit.padMove())
+g.s.yaw+=.6;tick(.05)
+assert(g.kit.counterAnchor(anchor)?.preview,'carrying a loaded table should retain its attachments')
+assert(Math.abs(origin-rigs[0].x)>.15)
+props.save()
+assert.deepEqual(rows()[0].anchor,anchor)
+assert.equal(rows()[0].x,origin,'preview must not change the save')
+assert(g.kit.beamKey('Backspace'));tick()
+assert(Math.abs(rigs[0].x-origin)<.01,'cancel restores the worktop and load')
 assert(g.forge.campEdit(...id,[6,450,-34000,882,0,0,0],234))
 tick()
 const moved=g.kit.counterAnchor(anchor)
-assert(Math.abs(moved.x-.45)<.005&&Math.abs(rigs[0].x-moved.x)<.005)
+assert(Math.abs(moved.x-origin-.45)<.005&&Math.abs(rigs[0].x-moved.x)<.005)
 console.log('Moving an intact table carries the duck on its own board')
 const empty=new Map(snapshot)
 empty.set('perigee.loose.v1','{"items":[]}')
@@ -99,3 +121,21 @@ aim(0,-34,.935);use();choose('Apply wrap');tick(2.1)
 assert.equal(savedPatient[0].id,77)
 assert.equal(rows().length,0)
 console.log('Loaded worktop priority, cancel treatment and rescue passed')
+
+m.resetWorld();restore(empty);boot()
+function tryLargeBird(){
+ corpses.push({id:78,type:1,scale:1.3,x:0,y:-34.85,z:0,age:1})
+ tick();use();aim(0,-34,.935);use()
+}
+tryLargeBird()
+assert.match(notice,/bigger table/i)
+assert.match(props.label,/bigger table/i)
+assert(!rows()[0].anchor)
+m.resetWorld();restore(new Map([['perigee.loose.v1','{"items":[]}']]));boot()
+const workshop=geo.recipes.findIndex(r=>r[0]==='workTable')+1
+assert(g.forge.campEdit(0,0,[4,workshop,300,24,0x70432a,0,-34000,0,0,0,0],234))
+tryLargeBird()
+const large=rows()[0]
+assert(large.anchor,'the wider worktop should support the same bird')
+assert(Math.abs(large.x)+.77*1.3<1.5&&Math.abs(large.y+34)+.49*1.3<.825)
+console.log('Full footprint enforced on small and large tables')

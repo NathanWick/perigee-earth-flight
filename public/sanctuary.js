@@ -324,7 +324,7 @@ const park=(()=>{
    q.yaw=Math.atan2(a,b)
    q.tilt=Math.atan2(birds(r.type)?.16:[97,98,94,96].includes(r.type)?1.39:1.03,Math.hypot(a,b))
   }else q.tilt=.18
-  q.ship={lat:HOME_LAT-107/R,lon:HOME_LON+295/(R*Math.cos(HOME_LAT)),yaw:0}
+  keepShip(q,s)
   Object.assign(q,{time:s.time,climate:s.climate,cover:s.cover,rain:s.rain,charge:s.charge,visited:true})
   pendingFlight=null;openPanel('');s=q;firstPerson=true;joyX=joyY=0
   forge.settle(q);displays()
@@ -343,6 +343,15 @@ const park=(()=>{
  function localGate(x,y){
   const i=near(x,y),b=$('zooGate')
   gate=null
+  const local=globalThis.civic&&!panel&&!paused&&s.walk&&!s.rover&&!s.riding&&!s.body&&!s.trip&&s.jump<12
+  const display=local&&civic.nearby(x,y),stall=local&&civic.trading(x,y),entrance=local&&civic.entrance(x,y)
+  if(b.dataset)b.dataset.civic=display||stall||entrance?'1':'0'
+  if(display||stall||entrance){
+   const text=(stall?'Juniper market · Trade':entrance?'Wildhaven · Find an animal':display.code+' · '+species[display.type]+'  /  Zoo guide')+(pad.using?pad.legend(' · Y'):mobileDisplay?'  ›':' · E')
+   b.hidden=false
+   if(b.textContent!==text)b.textContent=text
+   return
+  }
   if(!panel&&i>=0&&s.walk&&!s.body&&!s.trip&&Math.abs(s.feet+s.jump-15)<3.5){
    let closest=9
    for(const r of members(i)){
@@ -487,6 +496,8 @@ const park=(()=>{
   $('mapZoo').onclick=$('petZoo').onclick=()=>directory()
   $('zooGate').onclick=()=>{
    if(gate)return watch(gate)
+   if(globalThis.civic?.trading(...alpine.local(s))){menu(true);$('menu').close();return fieldcraft.market('Juniper')}
+   if(globalThis.civic&&(civic.entrance(...alpine.local(s))||civic.nearby(...alpine.local(s))))return civic.directory()
    choosing=null;filter='walking'
    openPanel('zooMap')
   }

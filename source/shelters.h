@@ -48,7 +48,7 @@ float perch(int type,U id){
 
 void draw(int type,float x,float y,U id,float k){
  auto home=lives::all[type].home;
- if(home==lives::shoal||(home==lives::range&&lives::all[type].area==9)||sq(x-X)+sq(y-Y)>55*55||modified(fl(x),fl(y))||count>CAP-20000)return;
+ if(home==lives::shoal||(home==lives::range&&lives::all[type].area==9)||sq(x-X)+sq(y-Y)>55*55||modified(fl(x),fl(y))||count>vertexLimit-20000)return;
  if(sculpt::offset(x,y)<-.08f||hollows::near(x,y)&&rockCover(x,y)<=0)return;
  float z=groundAt(x,y);
  if(!grove::bend&&!visible({x,y,z+1},3.9f))return;

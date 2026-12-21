@@ -211,7 +211,7 @@ if(f>=dog&&f<=hedgehog){
     tube(lip,lip+axisY*(j*.068f)-axisX*.05f-axisZ*.021f,.008f,.005f,espresso);
    }
   }
-  tag(nose-.1f,neck-.116f,head*.85f);
+  bonds::neckBand(pos(.216f,0,back),muzzle,k*(kat?.128f:big?.261f:.188f),k*(fluff?.125f:head*.67f),k,.54f);
  }
  for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
   if(kat&&i==1){
@@ -223,8 +223,9 @@ if(f>=dog&&f<=hedgehog){
   auto step=footfall(phase,i,j,strideWeight,sm(.62f,1,strideWeight));
   float u=i*len*.597f,v=j*w*.647f,shift=step.reach*(hog?.29f:.86f);
   V base=pos(u,v,back),foot=pos(u+shift+i*.076f*catchWeight,v+j*.06f*catchWeight,.057f+step.lift);
-  foot.z+=supportAt(foot.x,foot.y,z,k*.18f)-origin.z;
+  if(!foldBody)foot.z+=legSupport(foot.x,foot.y,z,k*.18f)-origin.z;
   V knee=mix(base,foot,.55f)-axisX*(i*(.054f+.57f*step.lift));
+  if(foldBody)care::fold(i,j,base,back,knee,foot);
   float thick=build.leg;
   V sock=stock||f==pig||t==106?espresso:canine||domestic?chin:leg;
   if(near){
@@ -232,8 +233,12 @@ if(f>=dog&&f<=hedgehog){
    oval(joint,{thick*1.266f,thick*1.033f,thick*1.61f},leg,6);
    if(feline||canine||f==bear||mask)for(int n=-1;n<=1;n++)oval(foot+axisX*.107f+axisY*(.036f*n),{.043f,.027f,.037f},sock*.891f,5);
   }
-  tube(base,knee,thick,thick*.71f,leg);tube(knee,foot,thick*.71f,thick*.565f,canine?chin:leg);
+  care::segment(i,j,0,base,knee);
+  tube(base,knee,thick,thick*.71f,leg);
+  care::segment(i,j,1,knee,foot);
+  tube(knee,foot,thick*.71f,thick*.565f,canine?chin:leg);
   oval(foot+axisX*.031f,{big?.145f:.109f,thick*.756f,.067f},sock,6);
+  care::finishLeg();
  }
  if(hog||giant||corgi||f==bear){if(!hog)ball(-len,0,back,.104f,.087f,.079f,c);return;}
  V p=pos(-len*.833f,0,back+.069f);

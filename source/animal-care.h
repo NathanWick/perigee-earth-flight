@@ -2,6 +2,194 @@
 namespace care {
 U wrapped[4097];
 API(animalWraps) U* wraps(){return wrapped;}
+// Keep distinct contacts by actor, never by render slot or elapsed time.
+// Index them so an untouched animal does not scan the world's marks.
+struct Cut {U id;bool person;V point,normal;int next;float angle;int part;};
+// The folded hoof trails the knee. Stagger the two sides and let the
+// upper pair sag across the lower pair without stretching either bone.
+void fold(int i,int j,V base,float height,V &knee,V &foot){
+ float lay=rollBody>0?1.f:-1.f,upper=lay*j;
+ float a=i*(.11f+foldBody*(.76f+.11f*upper)+.23f*flail*j);
+ float b=-i*(.14f+foldBody*(1.23f-.13f*upper)-.21f*flail*j);
+ float lean=lay*sm(.23f,1.f,foldBody)*(.18f+.13f*upper);
+ V down=axisZ*cos1(lean)+axisY*sin1(lean);
+ float l=.485f*height;
+ knee=base+(axisX*sin1(a)-down*cos1(a))*l;
+ foot=knee+(axisX*sin1(b)-down*cos1(b))*l;
+}
+// A hit lives in a body or limb frame. Only keep triangle spans for
+// the displayed frame. Never persist geometry offsets or screen pixels.
+struct Frame {
+ V origin,x,y,z;int start,end;
+ V local(V p)const{return {dot(p,x),dot(p,y),dot(p,z)};}
+ V apply(V p)const{return x*p.x+y*p.y+z*p.z;}
+};
+Frame legs[8];
+int pending=-1,skinStart,skinEnd;
+void finishLeg(){if(pending>=0)legs[pending].end=count;pending=-1;}
+void segment(int i,int j,int lower,V base,V tip){
+ finishLeg();
+ if(shadowPass)return;
+ pending=(i+1)*2+(j+1)+lower;
+ V z=norm(modelCam(tip)-modelCam(base)),x=norm(cross(projectRay(axisY),z));
+ legs[pending]={modelCam(base),x,cross(z,x),z,count,count};
+}
+struct Target{U key;bool person;float size;Frame frame[9];};
+Target targets[128];int targetCount;
+int rigEnd(int start){return start==skinStart?skinEnd:count;}
+template<class Rotate> void settle(int start,V pivot,V lift,Rotate rotate){
+ if(!targetCount)return;
+ auto &t=targets[targetCount-1];
+ if(t.frame[0].start!=start)return;
+ for(auto &f:t.frame)if(f.end>f.start){
+  f.origin=pivot+lift+rotate(f.origin-pivot);
+  f.x=rotate(f.x);f.y=rotate(f.y);f.z=rotate(f.z);
+ }
+}
+float result[10];
+API(bladeProbe) float* probe(U key,int human){
+ for(int n=targetCount-1;n>=0;n--){
+  auto &t=targets[n];
+  if(t.key!=key||t.person!=bool(human))continue;
+  auto &body=t.frame[0];int tri=-1,part=0;
+  float best=1.e8f;
+  for(int i=body.start;i+2<body.end;i+=3){
+   V a=verts[i].p,b=verts[i+1].p,c=verts[i+2].p;
+   float u=b.x*c.y-b.y*c.x,v=c.x*a.y-c.y*a.x,w=a.x*b.y-a.y*b.x;
+   if(((u<0||v<0||w<0)&&(u>0||v>0||w>0))||ab(u+v+w)<1.e-10f)continue;
+   float z=(a.z*u+b.z*v+c.z*w)/(u+v+w);
+   if(z>.055f&&z<best){best=z;tri=i;}
+  }
+  if(tri<0)continue;
+  for(int j=1;j<=8;j++)if(tri>=t.frame[j].start&&tri<t.frame[j].end)part=j;
+  auto &f=t.frame[part];
+  V p=f.local(V{0,0,best}-f.origin)*(1/t.size),d=f.local({0,0,-1});
+  result[0]=p.x;result[1]=p.y;result[2]=p.z;
+  result[3]=d.x;result[4]=d.y;result[5]=d.z;result[6]=part;result[7]=best;
+  // Roll of the camera in this part's tangent plane.
+  V across=norm(cross(f.z,{0,0,-1}));
+  result[8]=across.x;result[9]=across.y;
+  return result;
+ }
+ return nullptr;
+}
+constexpr int capacity=32768;
+Cut cuts[capacity];int heads[8192],cursor;
+U people[64],pets[4096];
+API(actorKeys) U* actorKeys(){return people;}
+API(petKeys) U* petKeys(){return pets;}
+int bucket(U key){return hash(key)&8191;}
+API(bladeContact) int blade(U key,int human,float x,float y,float z,float a,float b,float c,float age,float angle,int part){
+ if(!(angle>=-3.15f&&angle<=3.15f))angle=.548f;
+ if(part<0||part>8)part=0;
+ V point={x,y,z},normal={a,b,c};
+ if(!key||dot(normal,normal)<.01f||cursor>=capacity)return 0;
+ normal=norm(normal);
+ int &head=heads[bucket(key)],number=0;
+ for(int j=head;j;j=cuts[j-1].next){
+  auto &q=cuts[j-1];
+  if(q.id!=key||q.person!=bool(human))continue;
+  V d=q.point-point;
+  if((q.part==part&&dot(d,d)<.0004f&&dot(normal,q.normal)>.72f&&ab(sin1(q.angle-angle))<.2f)||++number>=24)return 0;
+ }
+ cuts[cursor]={key,bool(human),point,normal,head,angle,part};
+ head=++cursor;
+ return 1;
+}
+// A short reaction layered over the animated skeleton. Branch once per
+// animal. Grounded feet stay planted while the shoulders and head lead.
+struct Reaction{U key;float start;V direction;bool attack;float power;};
+Reaction recent[64];int last;
+API(clearCuts) void clearCuts(){
+ cursor=last=targetCount=0;memset(heads,0,sizeof heads);memset(recent,0,sizeof recent);
+}
+API(animalReaction) void react(U key,float at,float x,float y,int attack,float power){
+ if(!key)return;
+ int slot=last&63;
+ for(int i=0;i<64;i++)if(recent[i].key==key){slot=i;break;}
+ if(slot==(last&63))last++;
+ recent[slot]={key,at,norm({x,y,0}),bool(attack),sat(power)};
+}
+struct Pose{
+ V chest,head;bool active;
+ Pose(U id,float k,V up){
+  active=false;
+  if(!id||!last||rollBody||shadowPass)return;
+  for(auto &r:recent)if(r.key==id){
+   float t=T-r.start;
+   if(t<0||t>.68f)return;
+   V away=projectRay(r.direction);
+   auto pulse=[&](float a,float b,float c){return sm(a,b,t)*(1-sm(b,c,t));};
+   if(r.attack){
+    float brace=pulse(0,.155f,.29f),drive=pulse(.155f,.31f,.62f),settle=pulse(.32f,.46f,.68f);
+    chest=away*(.19f*drive-.082f*brace)+up*(.046f*drive-.122f*brace-.058f*settle);
+    head=away*(.18f*pulse(.19f,.315f,.55f)-.062f*brace)+up*(.05f*brace-.106f*drive);
+   }else{
+    float shock=pulse(0,.083f,.316f),sink=pulse(.04f,.15f,.35f),release=pulse(.16f,.31f,.54f);
+    chest=away*(.133f*shock-.035f*release)+up*(.027f*release-.115f*sink);
+    head=away*(.109f*pulse(.035f,.125f,.29f)-.042f*release)+up*(.084f*shock-.061f*sink);
+   }
+   chest=chest*(k*r.power);head=head*(k*r.power);active=true;return;
+  }
+ }
+};
+int drawn=0;
+API(bladeMarks) int bladeMarks(){return drawn;}
+// Project each slit onto the current posed triangles. The mesh can change
+// topology with LOD or clipping, so never save a vertex/triangle index.
+void marks(int start,U key,bool person,V origin,V axis,V side,V up,float size){
+ skinStart=start;skinEnd=count;
+ if(shadowPass)return;
+ Frame frames[9]={{origin,axis,side,up,start,count}};
+ for(int i=0;i<8;i++){
+  auto &f=legs[i];
+  if(!person&&f.start>=start&&f.end>f.start&&f.end<=count)frames[i+1]=f;
+  f.end=0;
+ }
+ if(!key||origin.z>22||origin.z<-3)return;
+ if(count>start&&origin.z<=12&&targetCount<128){
+  auto &t=targets[targetCount++];
+  t.key=key;t.person=person;t.size=size;
+  for(int i=0;i<9;i++)t.frame[i]=frames[i];
+ }
+ if(!cursor)return;
+ for(int j=heads[bucket(key)];j;j=cuts[j-1].next){
+  auto &q=cuts[j-1];
+  if(q.id!=key||q.person!=person)continue;
+  auto &frame=frames[q.part];
+  V aim=frame.origin+frame.apply(q.point)*size,dir=frame.apply(q.normal);
+  float best=1.e8f;V hit={},normal={};
+  for(int i=frame.start;i+2<frame.end;i+=3){
+   V a=verts[i].p,e=verts[i+1].p-a,f=verts[i+2].p-a,n=cross(e,f);
+   float det=dot(n,dir);
+   if(ab(det)<1.e-8f)continue;
+   float d=dot(n,a-aim)/det;
+   V p=aim+dir*d,v=p-a;
+   bool inside=dot(cross(v,f),dir)/det>=0&&dot(cross(e,v),dir)/det>=0&&
+     dot(cross(e-v,f-v),dir)/det>=0;
+   if(!inside)p=a+(e+f)*.333333f;
+   V diff=p-aim;
+   float cost=dot(diff,diff)+(inside?0:.032f*size*size);
+   if(cost<best){
+    best=cost;hit=p;normal=norm(n)*(det<0?-1.f:1.f);
+   }
+  }
+  if(best>=1.e8f)continue;
+  V across=norm(cross(frame.z,normal));
+  if(dot(across,across)<.5f)across=frame.y;
+  float length=mn(.078f,.067f*size);
+  V along=(across*cos1(q.angle)+cross(normal,across)*sin1(q.angle))*length;
+  V width=cross(normal,along)*.117f;
+  // A shallow tapered incision with a much narrower warm rim.
+  V p=hit+normal*.003f;
+  U ink=pack(rgb(0x751c23)),rim=pack(rgb(0xc85449));
+  emit(p-along,p+width,p+along,ink,ink,ink);
+  emit(p-along,p+along,p-width,ink,ink,ink);
+  emit(p-along,p-width,p-width*1.39f,rim,rim,rim);
+  emit(p+along,p-width*1.39f,p-width,rim,rim,rim);
+  drawn++;
+ }
+}
 bool bandage(U key){
  if(!key||!wrapped[0])return false;
  int low=1,high=wrapped[0]>4096?4096:int(wrapped[0]);

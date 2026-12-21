@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','herd','traffic','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,fall,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','herd','traffic','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,fall,groundDrag,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert','const trials={people:true};'+reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
@@ -122,8 +122,23 @@ assert(slope)
  const b=trail.bodies.at(-1)
  b.vx=b.vy=b.vz=0
  for(let i=0;i<270;i++){s.time+=1/60;trail.populate(x,y,1/60,()=>{},()=>{})}
- console.log('Unpowered slide',x,y,z-b.z,'m drop')
- assert(b.z<z-.18)
+ assert.equal(b.grip[0],.79)
+ assert(b.asleep&&Math.hypot(b.x-x,b.y-y)<.005,'grass should hold a resting animal on this bank')
+ for(const rate of [30,120]){
+  const rock=m.terrainLevel(800,358)
+  const bird=trail.fall({x:800,y:358,z:rock+.64,k:1,a:0,type:10},{x:799,y:358})
+  bird.vx=bird.vy=bird.vz=0
+  for(let j=0;j<rate*3;j++){s.time+=1/rate;trail.populate(800,358,1/rate,()=>{},()=>{})}
+  assert(bird.z<rock-.18,'steep rock still permits a gravity-driven slide')
+ }
+ for(const [material,moves] of [[6,false],[8,true]]){
+  const sample={x:0,y:0,base:0,vx:.3,vy:0,vz:0}
+  trail.attach(Object.create(m,{surfaceMaterial:{value:()=>material}}),c)
+  for(let j=0;j<90;j++)trail.groundDrag(sample,-.41,0,1/90)
+  trail.attach(m,c)
+  assert.equal(sample.vx>.01,moves,'same slope on dirt and snow')
+ }
+ console.log('Grass supports a resting body, dirt stops a skid, steep stone and snow allow sliding')
 }
 
 {

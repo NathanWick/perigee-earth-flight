@@ -421,7 +421,7 @@ function ballistic(q,dt){
  const axes=enu(radial)
  q.yaw=Math.atan2(dot(q.nose,axes[0]),dot(q.nose,axes[1]))
  q.h=r-radius+(ground?floor-alpine.height(q):0)
- q.bank*=Math.exp(-dt*5);q.thrust*=Math.exp(-dt*6)
+ q.bank*=Math.exp(-dt*5);q.thrust*=Math.exp(-dt*2.8)
  q.pos=mul(radial,R+q.h)
  // A rising hillside may intersect a lateral glide between samples.
  if(q.h<=0&&solid(q.body)){touchDown(q);return}
@@ -496,14 +496,12 @@ function mountStep(q,dt,input){
  if(!surface&&h<110000)vertical=Math.max(vertical,(110000-h)*.65)
  const active=!!(x||f||u||q.riseTo)
  if(x||f||u)q.launchHold=false
- // Boost is a powered transit drive. Its short cut-off burn sheds the
- // drive speed before relinquishing control to gravity.
- if(power)q.brake=speed>500?.91:0
- else if(active)q.brake=0
- else q.brake=Math.max(0,(q.brake||0)-dt)
+ // Cut thrust, not momentum. Only an explicit hold or landing
+ // assist can request a station-keeping burn after powered flight.
+ q.brake=0
  if(active)q.landingEye=undefined
  q.flare=false
- q.free=!active&&!q.hold&&!q.launchHold&&!q.brake
+ q.free=!active&&!q.hold&&!q.launchHold
  if(q.free){
   if(q.h<=20000)q.fallFast=false
   ballistic(q,dt);return
@@ -581,13 +579,13 @@ function naturalStorm(q,wt){
  return 5
 }
 function stormKind(s){
- if(s.eventStorm)return 6
+ if(s.eventStorm)return s.eventStorm.kind??6
  if(skyRules.calm)return 1
  if(s.climate)return s.climate
  return naturalStorm(s,weatherTime(s))||(s.charge>.2?4:s.rain>.1?3:0)
 }
 function stormLevel(s,id){
- if(id===6&&s.eventStorm)return s.eventStorm.power
+ if((id===5||id===6)&&s.eventStorm)return s.eventStorm.power
  if(!s.climate&&id>=3){
   const t=weatherTime(s)%440
   return id===5||id===6?1+Math.round(4*Math.sin(Math.PI*(id===5?(t-160)/41:(t-322)/53))):Math.max(1,Math.ceil(s.rain*5))

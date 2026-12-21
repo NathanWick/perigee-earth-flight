@@ -1108,7 +1108,7 @@ float mountains(vec2 p,float base){
   $('geoWorld').onclick=()=>locate(earthWidth)
   $('geoHome').onclick=()=>{following=false;x=-21600;y=13700;span=108000;target=stops[0];draw()}
   function openEarthMap(width=4200){
-   if(!s.body&&globalThis.godMode?.map?.())return true
+   if((!s.body||solid(s.body))&&globalThis.godMode?.map?.())return true
    openPanel('chartPanel');locate(s.body?earthWidth:width)
    return false
   }
@@ -1280,7 +1280,7 @@ float mountains(vec2 p,float base){
     if(z>target[3]+.5||mesh.ceiling(a,b,z)<z+1.85){notify('This landing is blocked · Try Quartz caves');return}
     q.feet=z;q.footYaw=q.yaw
    }
-   const pad={...q};if(underground)setGeo(pad,HOME_LAT-8/R,HOME_LON-131072/(R*Math.cos(HOME_LAT)),0,0);displace(pad,14.8,5.45);q.ship={lat:pad.lat,lon:pad.lon,yaw:0}
+   keepShip(q,s)
    Object.assign(q,{time:s.time,climate:s.climate,cover:s.cover,rain:s.rain,charge:s.charge,visited:true})
    pendingFlight=null;openPanel('');s=q;firstPerson=true;joyX=joyY=0;forge.settle(q);displays();notify(name==='Thin roof'?'Quartz fault · Laser 9 · Dig with X':name+' · Earth')
    }

@@ -36,17 +36,78 @@ field()
 const repeat=tractor(m)
 repeat.buggy.plow();repeat.run(480,1);field()
 for(const [,x,y,z,kind] of rendered)assert.equal(m.edit(x,y,z,kind),0,'repeated pass recut soil')
+// A hand stroke prepares exactly one cell with no tractor grading.
+const hoeTest=Function('m',brush.slice(brush.indexOf('function till('),brush.indexOf('// Explicit site preparation'))+`
+ const fieldcraft={},rendered=[],uuid=()=>String(rendered.length),submit=()=>{}
+ return {till,rendered}
+`)(m)
+const before=m.terrainLevel(723,47)
+assert(hoeTest.till(723.97,47.1))
+assert(!hoeTest.till(723.08,47.5))
+assert(m.tilled(723,47)&&!m.tilled(724,47))
+assert.equal(m.terrainLevel(723,47),before)
 const farm=gardenModel(m)
 assert(farm.plant(700,7,0),'tilled ground must accept seeds')
+const legacy={days:0,plots:[],basket:[4,5,6]}
+checkGarden(legacy)
+const more=gardenModel(m,legacy)
+assert.equal(more.basket.length,24)
+assert.deepEqual(more.basket.slice(0,3),legacy.basket)
+for(let i=0;i<24;i++)assert(more.plant(700+i*.25,7,i))
+const all=more.snapshot();checkGarden(all)
+assert.deepEqual(gardenModel(m,all).snapshot(),all)
+assert.throws(()=>checkGarden({...all,basket:legacy.basket}))
+// Previously the entire world stopped accepting seeds after 256 beds.
+const filled=(n,picked=false)=>({...all,plots:Array.from({length:n},(_,i)=>({...all.plots[0],x:i%64,y:-30-Math.floor(i/64),picked}))})
+const loaded=gardenModel(m,filled(256))
+assert(loaded.plant(700,7,1))
+checkGarden(loaded.snapshot())
+assert.equal(loaded.plots.length,257)
+assert.equal(m.cropCapacity(),4096)
+const packed=gardenModel(m,filled(m.cropCapacity()))
+assert(!packed.plant(700,7,1))
+packed.plots[100].picked=true
+assert(packed.plant(700,7,1))
+assert.equal(packed.plots.length,m.cropCapacity())
+assert(!packed.find(36,-31))
+checkGarden(packed.snapshot())
+assert.deepEqual(gardenModel(m,packed.snapshot()).snapshot(),packed.snapshot())
+assert.throws(()=>checkGarden(filled(m.cropCapacity()+1)))
+const wild=new Float32Array(m.memory.buffer,m.rootSites(0,10,1),1+768*8)
+assert(Array.from({length:wild[0]},(_,i)=>wild[1+i*8]).includes(0))
 const wet=farm.plant(-3581,0,0)
 assert(wet&&wet.wet>.7)
-assert(m.rootWetness(-3577,0,m.terrainLevel(-3577,0))<.1)
+assert(m.rootWetness(-3577,0,m.terrainLevel(-3577,0))>.4)
+assert(m.rootWetness(-3573,0,m.terrainLevel(-3573,0))<.1)
+// Plant all three crops inside one metre on the real irrigated bank.
+const bed=gardenModel(m)
+const trio=[0,-.22,-.44].map((y,i)=>bed.plant(-3581,y,i))
+assert(trio.every(Boolean),'close planting must not snap to the first seed')
+assert.equal(bed.find(-3581,-.21),trio[1])
+assert.equal(bed.plant(-3581,0,0),false,'direct hits inspect the existing crop')
+assert.equal(bed.competition(-3579,0),0)
+assert.equal(bed.plant(-3581,.22,1),false,"underwater remains protected")
+assert.equal(bed.plant(-3581,NaN,1),false)
+const closeSave=JSON.parse(JSON.stringify(bed.snapshot()))
+checkGarden(closeSave)
+const closeReload=gardenModel(m,closeSave)
+bed.advance(10)
+for(let i=0;i<10;i++)closeReload.advance(1)
+assert.deepEqual(closeReload.snapshot(),bed.snapshot(),'same competition after save and daily advances')
 farm.advance(10)
+assert(trio[0].wet<wet.wet&&trio[0].g<wet.g,'shared water must affect root moisture and growth')
+trio[1].picked=true
+trio[2].issue=5
+bed.advance(10)
+assert(trio[0].wet>wet.wet*.9,'harvested or dead neighbours release water')
 const saved=JSON.parse(JSON.stringify(farm.snapshot()))
 checkGarden(saved)
 assert.throws(()=>checkGarden({...saved,days:NaN}))
 m.resetWorld();m.seedVillage();m.liveFlow(1)
 assert(!m.tilled(700,7))
+const [,hx,hy,hz,hm]=hoeTest.rendered[0]
+assert(m.edit(hx,hy,hz,hm)&&m.tilled(hx,hy))
+assert.equal(m.terrainLevel(hx,hy),before)
 for(const [,x,y,z,kind] of rendered)assert(m.edit(x,y,z,kind))
 field()
 const restored=gardenModel(m,saved)
@@ -76,3 +137,167 @@ for(const width of [1,2]){
  assert(Math.abs(m.terrainLevel(x,y)-z)<.001)
 }
 console.log('Tractor, repeat grade, replay, watering and growth passed', {grade,edits})
+
+// Exercise the same held-tool panel, projection and dial in both views.
+// Collect the drawn root strokes, independent of fonts and antialiasing.
+{
+ const nodes={},attr=()=>({
+  parentNode:{insertBefore(){}},classList:{add(){}},style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},
+  getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]},
+  click(){this.onclick()},append(){}
+ })
+ const $=id=>nodes[id]??Object.values(nodes).find(n=>n.id===id)??(nodes[id]=attr()),s={walk:true,time:1,tilt:0,yaw:0,third:true}
+ const strokes=[],noop=()=>{},gradient=()=>({addColorStop:noop})
+ const ctx=new Proxy({
+  createRadialGradient:gradient,createLinearGradient:gradient,
+  stroke(){strokes.push(this.strokeStyle)}
+ },{get:(o,k)=>o[k]??noop})
+ const tilled=[]
+ const fieldcraft={releaseAxe:noop,inspect:()=>({i:-3581,j:0,z:m.terrainLevel(-3581,0)})}
+ const setup=Function('m','$','ctx','s','fieldcraft','noop','globalThis','forge','trailSound',`
+  const skyTime={utc:Date.UTC(2020,0,1),speed:1,set(ms){this.utc=ms}}
+  const room=false,panel=false,document={createElement:tag=>tag==='canvas'?{getContext:()=>ctx}:$(Math.random())},W=1120,H=700,notify=noop,trail={stopBeam:noop},giants={}
+  const alpine={hydro:()=>m,local:()=>[-3581,-2],height:()=>m.terrainLevel(-3581,0)}
+  const pointInView=(p,x,y,z)=>[560+100*x,140-100*z,100]
+  ${source('action-dial')}
+  ${source('garden')}
+  return globalThis.garden
+ `)
+ const hoe=setup(m,$,ctx,s,fieldcraft,noop,{}, {till:(x,y)=>{tilled.push([x,y]);return hoeTest.till(x,y)}},noop)
+ hoe.onFoot()
+ hoe.onFoot(true);assert(hoe.sowing,'cycling Hoe → Seeds must equip the packet immediately')
+ hoe.onFoot(false);assert(!hoe.sowing)
+ const hands=new Float32Array(256)
+ hoe.hands(hands);assert.equal(hands[250],-1)
+ assert.equal(s.tilt,0,'equipping the hoe should keep the camera still')
+ assert(s.third,'equipping the hoe must keep third person')
+ const paint=save=>{
+  hoe.restore(save);hoe.update(0)
+  strokes.length=0
+  assert(hoe.soilLayer({walk:true,h:1.7,fov:1},1120,700))
+  assert.match($('rootMeter').textContent,/^1 m deep/)
+  return strokes.filter(c=>c==='#ffecbc'||c==='#ff6358')
+ }
+ const plants=structuredClone(closeSave)
+ assert.equal(paint(plants).length,0,'fresh seeds have no visible roots')
+ for(const p of plants.plots)p.g=.08
+ const young=paint(plants).length
+ assert(young>0)
+ for(const p of plants.plots)p.g=.88
+ const mature=paint(plants)
+ assert(mature.length>young&&mature.includes('#ff6358'),'shared branches grow into view')
+ assert.deepEqual(paint(structuredClone(plants)),mature,'stable root view after reload')
+ plants.plots[0].picked=true;plants.plots[1].issue=5
+ assert(!paint(plants).includes('#ff6358'),'dead and harvested roots no longer overlap')
+ $('farmSeeds').click()
+ assert.match($('packetPage').textContent,/Seeds/)
+ assert.equal($('seedTomato').hidden,true)
+ // Open the vegetable category with the stick, then let it return to centre.
+ for(let i=0;i<15;i++)hoe.pad([],.866,-.5,.06)
+ assert.match($('packetPage').textContent,/Veggies/)
+ hoe.pad([],0,0,.01)
+ for(let i=0;i<7;i++)hoe.pad([],0,-1,.06)
+ assert(parseFloat($('seedTomato').style['--progress'])>0)
+ hoe.pad([],0,0,.01)
+ assert.equal($('seedTomato').style['--progress'],undefined,'release cancels')
+ for(let i=0;i<15;i++)hoe.pad([],0,-1,.06)
+ hoe.update(0)
+ assert.equal($('seedTomato')['aria-pressed'],'true')
+ assert.equal($('farmPlant').textContent,'Tomato')
+ hoe.hands(hands);assert.equal(hands[250],1,'tomato seeds match the packet')
+ assert.equal(hoe.seeds().length,24)
+ s.wings=true
+ hoe.update(0)
+ assert(hoe.walking,'flight keeps the hoe equipped')
+ $('farmSeeds').click()
+ $('seedsRoots').click()
+ assert.match($('packetPage').textContent,/Roots/)
+ assert(hoe.back());assert.equal($('packetPage').textContent,'Seeds');assert(hoe.back())
+ const start=hoe.days
+ hoe.leave()
+ hoe.clock('month')
+ assert.equal(hoe.days,start+30)
+ hoe.clock('clockStop')
+ s.third=false;hoe.onFoot();hoe.update(2);hoe.leave()
+ assert.equal(hoe.days,start+30,'tool changes must preserve calendar pace')
+ hoe.clock('clockRush');hoe.elapse(1);hoe.clock('clockNormal')
+ assert.equal(hoe.days,start+31)
+ assert(hoe.activeRate('clockNormal'))
+ hoe.clock('decade')
+ assert.equal(hoe.days,start+31,'the long jump requires confirmation')
+ hoe.clock('decade')
+ assert(Math.abs(hoe.days-start-31-3652.425)<.0001)
+ assert(!s.third,'first person stays first person')
+ let col=745
+ fieldcraft.inspect=()=>({i:col,j:47,z:m.terrainLevel(col,47)})
+ hoe.onFoot();$('farmTill').click();hoe.update(0)
+ hoe.groundPad({7:true},false,0,0,0)
+ assert.equal(tilled.length,5,'wider cross of adjacent soil')
+ col++;s.time+=.5;hoe.update(.5)
+ assert.equal(tilled.length,8,'hold extends strip without reworking old cells')
+ hoe.release('pad');col++;s.time+=.5;hoe.update(.5)
+ assert.equal(tilled.length,8,'release ends tilling')
+ hoe.seeds()[15].choose();hoe.update(0);hoe.hands(hands)
+ assert.equal(hands[250],15)
+ assert.equal(hands[249],1,'selecting the packet does not plant')
+ hoe.press('key');hoe.release('key')
+ const placed=hoe.snapshot().plots.at(-1)
+ assert.equal(placed.type,15)
+ assert.equal(placed.x,col)
+ col+=2;s.time+=.2;hoe.update(.2);hoe.hands(hands)
+ assert(hands[249]>.4&&hands[249]<.5,'sowing stroke despite moving aim')
+ s.time+=.3;hoe.update(.3);hoe.hands(hands)
+ assert.equal(hands[249],1)
+ assert.equal(hoe.snapshot().plots.at(-1).x,placed.x)
+ $('farmTill').click();hoe.hands(hands)
+ assert.equal(hands[250],-1,'switch back to the hoe with an empty palm')
+ hoe.leave()
+ console.log('Hoe cameras, seed dial, world time, root growth, overlap, cleanup and replay passed')
+}
+
+// Exercise the CPU depth buffer with a non-word-aligned viewport. The
+// foreground tool must occlude the survey even on a reused background.
+{
+ m.resetWorld()
+ const c=new Float32Array(m.memory.buffer,m.config(),256)
+ const w=421,h=283,n=w*h,A=Math.cos(.72),B=Math.sin(.72)
+ c.fill(0);c.set([0,-36,1.72,3,0,0,1.2,1,0,0,0,B,A,0,A,-B])
+ c[20]=c[128]=c[170]=c[174]=c[144]=1;c[21]=m.terrainLevel(0,-36)
+ c[173]=.28;c[177]=.6;c[178]=.8;c[248]=15;c[249]=1;c[250]=-1
+ m.hoeLift(1,1)
+ const actor=new Float32Array(m.memory.buffer,m.playerPose(),41)
+ actor.fill(0);actor[0]=1
+ const bits=new Uint32Array(m.memory.buffer,m.soilView(1),Math.ceil(n/32))
+ for(const at of [0,.005]){
+  c[0]=at
+  m.render(w,h,0,0)
+  const pixels=new Uint32Array(m.memory.buffer,m.framebuffer(),n)
+  const depth=new Float32Array(m.memory.buffer,m.eventDepth(),n)
+  let land=0,close=0,overlap=0
+  for(let i=0;i<n;i++){
+   const marked=bits[i>>5]>>>(i&31)&1
+   if(marked){land++;assert(depth[i]>0);assert.equal(pixels[i]>>>24,255)}
+   if(depth[i]>1.3){close++;overlap+=marked}
+  }
+  assert(land>5000&&close>100&&overlap===0,JSON.stringify({land,close,overlap}))
+ }
+ m.soilView(0)
+ // The planted hand has to match the character's right hand, cast
+ // toward the reticle, then return. Use depth to isolate the glove.
+ c[250]=1
+ m.seedAim(0,2,c[21])
+ const handAt=t=>{
+  c[249]=t
+  m.render(w,h,0,0)
+  const depth=new Float32Array(m.memory.buffer,m.eventDepth(),n)
+  let count=0,x=0,y=0
+  for(let i=0;i<n;i++)if(depth[i]>1.3){count++;x+=i%w;y+=Math.floor(i/w)}
+  assert(count>100)
+  return [x/count,y/count]
+ }
+ const idle=handAt(0),wind=handAt(.15),release=handAt(.31),back=handAt(1)
+ assert(idle[0]>w*.6&&wind[0]>idle[0]&&release[0]<idle[0]-8&&release[0]>w/2,
+  JSON.stringify({idle,wind,release,back}))
+ assert.deepEqual(back,idle,'seed hand returns after the flick')
+ console.log('Hands and tools occlude soil on fresh and cached terrain')
+}

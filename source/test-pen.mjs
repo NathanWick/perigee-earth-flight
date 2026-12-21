@@ -70,3 +70,30 @@ assert(!survey().features.has('manger'),'broken feeder cannot count')
 beams.delete(gate.key)
 assert.equal(survey(),undefined,'a missing gate cannot enclose a pet')
 console.log('Real pen, 6 gate routes, rotation, broken parts and '+profiles.length+' species profiles passed')
+// Each new kit uses the same replayable hinge and walk-in path as the original.
+let token=100
+for(const [key,half] of [['meadowPen',6],['aviary',4],['burrowPen',3]]){
+ beams.clear()
+ const frame=build(key,0,0,token++),entry=shop.mechanism(frame.item.list[21])
+ assert.equal(entry.label,'Open gate')
+ const enclosure=pen.survey(frame,shop,beams,geo)
+ assert.equal(enclosure.half,half)
+ const r={id:1024,x:0,y:-half-2,scale:.68,a:0}
+ function move(){
+  for(let i=0;i<300;i++)if(pen.walk(r,enclosure,profiles[0],i*.05,.05))return true
+  return false
+ }
+ move();assert(!r.settled&&!enclosure.inside(r))
+ shop.replay(entry.actor.ids,[26,1],token++)
+ move();assert(r.settled&&enclosure.inside(r))
+ r.exiting=true;assert(move()&&!enclosure.inside(r))
+}
+for(const [item,need] of Object.entries({hayCradle:'manger',browse:'manger',nectar:'manger',fishTray:'manger',nestBox:'shade',tunnel:'shade',bask:'forage',scratcher:'perches',roost:'perches'})){
+ beams.clear()
+ const frame=build('meadowPen',0,0,token++),part=build(item,2,0,token++)
+ const check=()=>pen.survey(frame,shop,beams,geo)
+ assert.equal(check().installed.get(need),item)
+ beams.delete(part.item.list[1].key)
+ assert(!check().features.has(need))
+}
+console.log('All three new enclosures and nine habitat facilities passed')

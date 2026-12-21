@@ -1,13 +1,13 @@
 void settleRig(int firstSpawn,float x,float y,float k,float bottom){
  if(firstSpawn==count)return;
- float r=mn(.8f,mx(.18f,k*.52f)),floor=groundAt(x,y);
+ float r=mn(.8f,mx(.18f,k*.52f)),floor=terrainZ(x,y);
  float base=footing(x,y,bottom+.24f),air=mx(0,bottom-base);
  bool natural=ab(base-floor)<.55f&&!modified(fl(x),fl(y));
- // Use the actual mesh in open terrain. In a cave, on stairs or on a
+ // Use camera-independent terrain in the open. In a cave, on stairs or on a
  // roof, sample the solid interval supporting the body, never the sky.
  if(!natural)floor=base;
  auto support=[&](float u,float v){
-  if(natural)return groundAt(x+u/chartEast,y+v)-floor;
+  if(natural)return terrainZ(x+u/chartEast,y+v)-floor;
   float z=footing(x+u/chartEast,y+v,bottom+.38f)-floor;
   return z>.39f?0.f:mx(-k,z);
  };
@@ -22,9 +22,11 @@ void settleRig(int firstSpawn,float x,float y,float k,float bottom){
  // resolve every vertex of the final rigid transform against the ground.
  V bin[16];for(auto &b:bin)b.z=1e7f;
  float lowX=1e7f,highX=-1e7f,lowY=1e7f,highY=-1e7f;
+ const int solidEnd=care::rigEnd(firstSpawn);
  for(int j=firstSpawn;j<count;j++){
   V d=verts[j].p-pivot,q={dot(d,east),dot(d,north),dot(d,vertical)};
   verts[j].p=q;
+  if(j>=solidEnd)continue;
   lowX=mn(lowX,q.x);highX=mx(highX,q.x);lowY=mn(lowY,q.y);highY=mx(highY,q.y);
   int i=int(sat(.5f+q.x/(2.6f*k))*3.999f)+4*int(sat(.5f+q.y/(2.6f*k))*3.999f);
   if(q.z<bin[i].z)bin[i]=q;
@@ -55,6 +57,7 @@ void settleRig(int firstSpawn,float x,float y,float k,float bottom){
  for(int j=firstSpawn;j<count;j++){
   V d=verts[j].p,q=u*d.x+v*d.y+normal*d.z;
   verts[j].p=pivot+projectRay(q);
+  if(j>=solidEnd)continue;
   float z=0;
   if(contact>0){
    if(natural)z=support(q.x,q.y);
@@ -68,16 +71,32 @@ void settleRig(int firstSpawn,float x,float y,float k,float bottom){
  }
  lift+=.002f+floor+air-bottom;
  for(int j=firstSpawn;j<count;j++)verts[j].p=verts[j].p+vertical*lift;
+ care::settle(firstSpawn,pivot,vertical*lift,[&](V d){
+  return projectRay(u*dot(d,east)+v*dot(d,north)+normal*dot(d,vertical));
+ });
 }
 namespace bonds {
 void draw(int begin=0,int end=nPets){
- for(int i=begin;i<end;i++){
+ // Emit the closest animals first when a crowd can exhaust the dynamic
+ // buffer. Keep slot IDs (including the extra remains slot) stable for AI,
+ // selection, multiplayer and coat data. Back-to-front insertion keeps ties stable.
+ int head[5]={-1,-1,-1,-1,-1},next[MAX+1];
+ bool dense=end-begin>48;
+ for(int i=end-1;i>=begin;i--){
   float *p=pets[i];p[15]=0;
+  float d=sq(X-p[3])+sq(Y-p[4]);
+  int bin=!dense||p[10]==-6||(highlight&&identity(p)==highlight)?0:
+          d<49?1:d<256?2:d<1024?3:4;
+  next[i]=head[bin];head[bin]=i;
+ }
+ for(int bin=0;bin<5;bin++)for(int i=head[bin];i>=0;i=next[i]){
+  float *p=pets[i];
+  if(count>vertexLimit-235000&&p[10]!=-6)continue;
   if(p[10]==-2)continue;
   float x=p[3],y=p[4],a=p[5],k=p[6],phase=p[7];
   bool fallen=p[10]==-5;
-  if(sq(X-x)+sq(Y-y)>(fallen||extended?155*155:110*110))continue;
-  if(fallen&&(!visible({x,y,p[13]+.6f*k},k*3+2)||count>CAP-120000))continue;
+  if(sq(X-x)+sq(Y-y)>(fallen||wide()?155*155:110*110))continue;
+  if(fallen&&(!visible({x,y,p[13]+.6f*k},k*3+2)||count>vertexLimit-120000))continue;
   int type=p[2];
   bool spawned=p[10]==-4;
   int firstSpawn=count;
@@ -88,8 +107,6 @@ void draw(int begin=0,int end=nPets){
   }
   bool follower=!fallen&&!identity(p)&&p[10]!=-3;
   if(follower){
-   // Reserve geometry for the environment, wild animals and weather.
-   if(count>CAP-195000)continue;
    float d2=sq(X-x)+sq(Y-y);
    // Conservative group rejection before generating a rig. Large or flying
    // creatures still use their individual, elevation-aware frustum checks.
@@ -99,13 +116,15 @@ void draw(int begin=0,int end=nPets){
     if(side>aspect*(front.x*dx+front.y*dy+height*ab(front.z))+height*ab(right.z)+12*k+4)continue;
    }
    float near=(params[144]==2?4:6)*detailScale,far=near*2;
-   crowdLOD=d2>far*far||p[10]>=0||count>515000?2:d2>near*near?1:0;
+   crowdLOD=d2>far*far||p[10]>=0||count-dynamicBase>515000?2:d2>near*near?1:0;
    if(params[145]==2)crowdLOD=0;
+  }else if(dense&&!fallen&&bin>1){
+   crowdLOD=bin>=3||count-dynamicBase>500000?2:1;
   }
   // The resident has no collar, owner, adoption ray or combat handle.
   if(p[10]==-3){
    if(!visible({x,y,p[13]+1.1f},3.4f))continue;
-   crowdLOD=sq(X-x)+sq(Y-y)>sq(25*detailScale)?1:0;
+   if(!dense)crowdLOD=sq(X-x)+sq(Y-y)>sq(25*detailScale)?1:0;
    if(sq(X-x)+sq(Y-y)<sq(22)&&Z>14.5f&&visible({x,y,p[13]+.45f},.65f)){
     if(type<27)seen|=1u<<type;else zoo::logbook[type/32]|=1u<<(type%32);
    }
@@ -119,7 +138,23 @@ void draw(int begin=0,int end=nPets){
   // Close first-person views may put the pivot just behind the frustum.
   // Keep the full animal while looking up, then clip individual faces.
   if(ridden())riderBounds=true;
-  if(fallen){T=0;flail=p[8];strideWeight=p[8]=0;foldBody=mx(.001f,p[11]);rollBody=p[12];feeding=headTurn=0;p[11]=p[12]=0;crowdLOD=sq(X-x)+sq(Y-y)>sq(35*detailScale)?2:0;}
+  // Fallen bodies don't wear a collar. Slot 9 instead carries condition
+  // (0..1), encoded as -1-condition for an outlined target.
+  if(fallen){
+   encounter::fatigue=p[9]<0?sat(-1-p[9]):p[9]<=1?p[9]:0;
+   completeRig=true;T=0;flail=p[8];strideWeight=p[8]=0;foldBody=mx(.001f,p[11]);rollBody=p[12];feeding=headTurn=0;crowdLOD=sq(X-x)+sq(Y-y)>sq(35*detailScale)?2:0;}
+  if(params[254]&&count-dynamicBase<515000){
+   float lod2=(sq(X-x)+sq(Y-y))/sq(detail());
+   crowdLOD=lod2>33*33?2:lod2>17*17?1:0;
+  }
+  // Ground idle pets and hatched wildlife. Slot 8 carries their
+  // actual gait, including braking and takeoff, independent of the camera.
+  float oldLoft=loft,oldRest=resting;
+  bool wing=type==10||type==11||(type>=21&&type<=23)||(type>=79&&type<=86)||(type>=126&&type<=131);
+  if(wing&&!fallen&&!ridden()){
+   loft=sm(.04f,.86f,p[8])*(1.42f+.14f*sin1(phase*1.7f));
+   resting=sm(.51f,.02f,loft);
+  }
   if(type>=27)zoo::show(type,x,y,a,phase,k,0);
   else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
   else if(type==12&&ridden()){
@@ -127,18 +162,21 @@ void draw(int begin=0,int end=nPets){
    anatomy::swim(12,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0x427994),rgb(0xc0e4e7));
   }else if(type==12)dolphin(x,y,a,phase,0);
   else if(type==24){
-   space({x,y,ground(x,y)+(ridden()?0:diveLevel(x,y,1,phase))},a,k,0);
+   space({x,y,ground(x,y)+(ridden()?0:cruise(x,y,1,phase))},a,k,0);
    anatomy::swim(24,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0xe55243),rgb(0x7f963f));
   }else if(type==10||type==11||(type>=21&&type<=23)){
-   float z=ground(x,y)+(ridden()?0:fallen?.18f:1.55f+.2f*sin1(phase*1.7f));
+   float z=ground(x,y)+(ridden()?0:fallen?.18f:loft+.21f*k);
    float beat=type==11||type==23?17:type==10?5:8;
-   migration::wings(x,y,z,a,k,sin1(T*beat+phase),type,0);
+   migration::wings(x,y,z,a,k,(1-resting)*sin1(T*beat+phase),type,0);
   }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
-  if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k,identity(p),fallen?0:sat(-p[11]));
+  loft=oldLoft;resting=oldRest;
+  if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k,identity(p),fallen?0:sat(-p[11]),care::pets[i]);
   if(fallen){
+   completeRig=false;p[8]=flail;
    settleRig(firstSpawn,x,y,k,p[13]);
-   if(p[9]==-1)tint(firstSpawn);
+   if(p[9]<0)tint(firstSpawn);
+   encounter::fatigue=0;
    T=time;rollBody=foldBody=flail=0;
   }
   if(spawned&&count>firstSpawn&&nItems<4096){

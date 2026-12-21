@@ -14,6 +14,7 @@ void updateParking(){
  }
 }
 bool blocked(Fir tree){
+ if(planet::barren())return true;
  using namespace grove;
  float x=tree.x,y=tree.y;
  if(regions::cover(x,y)==1)return true;
@@ -66,7 +67,16 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  float edge=upper?mn(1200,890*rangeScale):mn(611,570*rangeScale);
  float size=skyline?treeCover(d):sm(edge,.55f*edge,d/stagger)*
      sm((upper?2040:1650)*stagger,upper?890:580,h);
- if(size<=.002f||weather::bare(t.x,t.y)||regions::cover(t.x,t.y))return;
+ if(size<=.002f||weather::bare(t.x,t.y)||regions::cover(t.x,t.y)==1)return;
+ if(regions::cover(t.x,t.y)==2||succession::snag(id,t.x,t.y)){
+  LocalRig rig;
+  V o={t.x-modelTile.x,t.y-modelTile.y,z};
+  // LocalRig shifts the tile origin but does not reset the previous
+  // model's scaled axes. This height is already in world metres.
+  fade=fog(root(d*d+sq(z-Z)));
+  rod(o,o+V{0,0,.62f*t.h},.03f*t.h,.009f*t.h,rgb(0x3d3026),4,true);
+  return;
+ }
  float w=t.h,a=rand1(id+42)*TAU;
  LocalRig rig;
  V o={t.x-modelTile.x,t.y-modelTile.y,z-.18f},top=o+V{0,0,w};
@@ -269,13 +279,15 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
  if(cleared[siteIndex(x,y,layer)].layer)return false;
  if(layer){
   U id=seed(x,y);float a=(x+rand1(id))*9,b=(y+rand1(id+1))*9;
-  if(sq(a-cx)+sq(b-cy)>sq(range)||raceway::lane(a,b)||regions::cover(a,b)==1||tracks::hit(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||commons::which(a,b)>=0||raceway::lane(a,b)||regions::cover(a,b)==1||tracks::hit(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
   float z=elevation(a,b);
   if((draw&&!visible({a,b,z},2))||sculpt::offset(a,b)<-.06f||!supportedPatch(a,b))return false;
   float k=sm(.04f,.25f,land(a,b))*(.25f+1.3f*sq(rand1(id+3)));
-  out={id,a,b,z,k,!(id%7<3&&z<325&&waterDepth(a,b)==0)};
-  return k>=.005f;
+  out={id,a,b,z,k,planet::barren()||!(id%7<3&&z<325&&waterDepth(a,b)==0)};
+  if(!out.rock)out.size*=succession::plant(id,a,b,1);
+  return out.size>=.005f;
  }
+  if(planet::barren())return false;
   U id=hash(seed(x,y)^0x735389u);
   float a=(x+rand1(id+1))*3,b=(y+rand1(id+2))*3;
 
@@ -291,7 +303,8 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   if(!rock&&(rand1(id+8)>.95f*grove+.33f*patch-.09f||dryland(a,b)>.56f))return false;
 
  out={id,a,b,z,.36f+.82f*rand1(id+3),rock};
- return true;
+ if(!rock)out.size*=succession::plant(id,a,b,1);
+ return out.size>=.005f;
 }
 float nearbyBrush[1+64*8];
 API(brushNear) float* brushNear(float x,float y){
@@ -335,7 +348,7 @@ void floor(){
   if(site.rock){
    stone(origin,size,id,snow);
    stone(origin+axisX*(size*.87f),size*.45f,id+9,snow);
-  }else if(id%3==0||site.size<.54f){
+  }else if(id%3==0||.36f+.82f*rand1(id+3)<.54f){
    fern(origin,size,id,mix(rgb(0x70a93b),rgb(0x28614c),snow));
   }else{
    V leaf=mix(rgb(0x195743),rgb(0x93ba35),rand1(id+38)*(.98f-snow*.63f));
@@ -443,7 +456,11 @@ API(contactStamp) U contactStamp(){return grove::treeStamp+brushStamp+revision;}
 
 // Test the same boulders for foot placement and shoves. Reject most plots
 // by their cheap horizontal footprint before resolving a terrain patch.
-API(petRock) int petRock(double x,double y,float w){
+// One footprint for avoidance, hooves and spawning. A small rock is
+// still occupied for spawns even when a moving animal can step over it.
+float rockContact(double x,double y,float w,float threshold,float floor){
+ bool foot=threshold<0;
+ float highest=floor;
  for(int layer=0;layer<2;layer++){
   int step=layer?9:3;
   for(int j=fl((y-2.6f)/step);j<=fl((y+2.6f)/step);j++)
@@ -454,11 +471,19 @@ API(petRock) int petRock(double x,double y,float w){
    if(d>sq(w+1.36f))continue;
    Patch p;
    if(!patchAt(i,j,layer,p,3,x,y,false)||!p.rock)continue;
-   // Low stones fit under a larger animal's stride.
-   float height=p.size*(layer?.47f:.57f);
-   if(height>mx(.14f,w*.9f)&&d<sq(w+p.size*(layer?.85f:.76f)))return 1;
+   float height=p.size*(layer?.47f:.57f),radius=w+p.size*(layer?.85f:.76f);
+   if(d>=sq(radius))continue;
+   if(!foot){if(height>threshold)return 1;continue;}
+   float z=terrainZ(a,b);
+   if(z<=floor+.55f&&height<=2.05f)
+    highest=mx(highest,z+height*root(1-d/sq(radius)));
   }
  }
- return 0;
+ return highest;
+}
+API(petRock) int petRock(double x,double y,float w){return rockContact(x,y,w,mx(.14f,w*.9f),0)>0;}
+API(tallRock) int tallRock(double x,double y,float w){return rockContact(x,y,w,2.05f,0)>0;}
+API(rockTread) float rockTread(double x,double y,float z){
+ return rockContact(x,y,.085f,-1,z);
 }
 }

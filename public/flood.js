@@ -22,7 +22,7 @@ const waterLab=(()=>{
   const placing=typeof fieldcraft!=='undefined'&&fieldcraft.placing
   const padKeys=pad.using
   const suspended=placing||s.riding
-  const key=padKeys?(suspended?'':pad.legend('LB')):'.'
+  const key=padKeys?(suspended?'':pad.legend('X')):'.'
   if(key!==hotkeys){
    hotkeys=key
    $('rainHotkey').textContent=padKeys?key&&key+' + ↑':'.'
@@ -32,16 +32,30 @@ const waterLab=(()=>{
    !box.hidden||!padKeys&&typeof mobileDisplay!=='undefined'&&mobileDisplay
   if(card.hidden)return
   const hints=s.skydive?['Steer','L','WASD','Look','R','Mouse',...(s.skydive.opened?[]:['Parachute','A','Space'])]:s.rover?.tractor?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Plow down · Raise':'Plow up · Lower','↓','F','Exit','Y','E']:s.rover?.roadster?['Drive','L','WASD','Jets','R','← ↑ ↓ →','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:s.rover?['Drive','RT','W','Brake / reverse','LT','S','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:placing?
-   ['Place','RT','Click','Cancel','B','Esc','Rotate','LB + R','R']:
+   ['Place','RT','Click','Cancel','B','Esc','Tilt','LT + R',', / .','Snap','LT + ← →','Snap','Adjust','R3','R','Turn','X','[ / ]','Join','A','Enter',
+    s.wings&&!s.gliding?'Land':'Fly','A ×2','Space ×2',...(s.wings||s.swim?['Up / down','Hold A / B','Space / X']:[])]:
    s.riding?['Dismount','Y','E','Camera','←','V',...(s.v>.35?[]:[s.riding.front?'Back view':'Front view','RT','Q'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift','Wheel','LB + RB','Tab']:
    ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
     s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / X':'Shift']
-  const id=hints.join()+(padKeys?pad.legend('LB'):'keys')
+  const tool=s.walk&&!s.skydive&&!placing&&!s.rover&&!s.riding&&typeof trail!=='undefined'&&trail.guide?.()
+  const title=tool?tool[0]:placing?'Building':''
+  if(tool){
+   hints.unshift(...tool.slice(1))
+   if(padKeys)hints.splice(tool.length-1,0,'Switch tool','LB / RB','')
+  }
+  const id=title+hints.join()+(padKeys?pad.legend('LB'):'keys')
   if(id===guideText)return
   guideText=id;card.replaceChildren()
+  card.dataset.tool=title
+  if(title){
+   const name=document.createElement('strong')
+   name.textContent=title
+   card.append(name)
+  }
   for(let i=0;i<hints.length;i+=3){
    const k=document.createElement('kbd'),text=document.createElement('span')
+   if(tool&&i>=tool.length-1){k.className='travelKey';text.className='travelKey'}
    k.textContent=padKeys?pad.legend(hints[i+1]):hints[i+2];text.textContent=hints[i]
    card.append(k,text)
   }
@@ -52,7 +66,7 @@ const waterLab=(()=>{
   $('rainChoice').textContent='Drop '+amount()
   $('rainStart').textContent=mode?'Water mode · On':'Earthworks'
   for(const b of document.querySelectorAll('[data-rain]'))b.setAttribute('aria-pressed',String(+b.dataset.rain===size))
-  box.hidden=!mode||!!s.body||!!s.trip||paused||!!panel
+  box.hidden=!mode||(s.body||0)!==(globalThis.groundId||0)||!!s.trip||paused||!!panel
  }
  function clear(){
   alpine.hydro()?.clearFlood()
@@ -68,7 +82,7 @@ const waterLab=(()=>{
  }
  function exit(){if(mode)toggle(false)}
  function drop(){
-  if(!mode||!started||s.body!==0||s.trip||paused||panel)return
+  if(!mode||!started||s.body!==(globalThis.groundId||0)||s.trip||paused||panel)return
   const m=alpine.hydro()
   if(!m?.pourWater)return notify('Earth is still loading')
   const [u,v]=alpine.local(s)
@@ -102,7 +116,7 @@ const waterLab=(()=>{
   notify(amount()+(s.walk?' · '+distance.toFixed(0)+' m ahead':' · Released below ship'))
  }
  function monitor(t){
-  box.hidden=!mode||!!(s.body||s.trip||panel||paused)||!$('padWheel').hidden
+  box.hidden=!mode||!!((s.body||0)!==(globalThis.groundId||0)||s.trip||panel||paused)||!$('padWheel').hidden
   controls()
   if(!mode)return
   if(box.hidden||!origin||t<next)return

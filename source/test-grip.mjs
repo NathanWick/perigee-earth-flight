@@ -259,7 +259,7 @@ console.log('Locked-height nudge, end pin, swing, two-post fit and reload passed
 
 // Seven stacked logs seen from the air, approaching a slightly wider
 // opening between two corner posts, with the camera turned off square.
-for(const [gap,mode] of [[3.31,'move'],[2.74,'move'],[4.5,'wide'],[2.44,'narrow'],[3.2,'lifted'],[3.15,'copy'],[3,'blocked'],[3.05,'walk']]){
+for(const [gap,mode] of [[3.31,'move'],[2.74,'move'],[4.5,'wide'],[2.44,'narrow'],[3.2,'lifted'],[3.15,'copy'],[3,'crossing'],[3.05,'walk']]){
  reset()
  game.pad.using=true
  const a=place(0)
@@ -274,7 +274,7 @@ for(const [gap,mode] of [[3.31,'move'],[2.74,'move'],[4.5,'wide'],[2.44,'narrow'
   game.forge.campEdit(...wall,[3,Math.round(x*1000),Math.round((y+2.67)*1000),180,90,0,0],234)
   game.forge.campEdit(...post,[0,...wall,0,0,0,0,0,0],234)
  }
- if(mode==='blocked')place(0,1,0,2)
+ if(mode==='crossing')place(0,1,0,2)
  const flight=mode!=='walk',copy=mode==='copy'
  Object.assign(game.s,{wings:flight,jump:flight?2:0,tilt:Math.atan2((flight?3.72:1.72)-1.26,2),yaw:0})
  frame()
@@ -282,7 +282,7 @@ for(const [gap,mode] of [[3.31,'move'],[2.74,'move'],[4.5,'wide'],[2.44,'narrow'
  if(mode==='lifted')game.s.jump+=.94
  slide(.18,.63);game.s.yaw=.107;frame()
  const label=dock().innerHTML
- if(['wide','narrow','blocked'].includes(mode)){
+ if(['wide','narrow'].includes(mode)){
   assert(!label.includes('Fit wall'));game.kit.padBuild('cancel');continue
  }
  assert(label.includes('Fit wall'),mode+' '+label)
@@ -297,7 +297,7 @@ for(const [gap,mode] of [[3.31,'move'],[2.74,'move'],[4.5,'wide'],[2.44,'narrow'
  const snap=new Map(data)
  wasm.resetWorld();restore(snap);game.at(0,y-2);frame()
  if(copy)near(Math.abs(stem(0)[0]),1.5)
- const rows=Array.from({length:copy?18:11},(_,i)=>stem(i)).filter(p=>Math.abs(p[1]-y-1)<.002&&Math.abs(p[4]-y-1)<.002&&Math.abs(p[0]-p[3])>1)
+ const rows=Array.from({length:copy?18:mode==='crossing'?12:11},(_,i)=>stem(i)).filter(p=>Math.abs(p[1]-y-1)<.002&&Math.abs(p[4]-y-1)<.002&&Math.abs(p[0]-p[3])>1)
  assert.equal(rows.length,7,mode)
  near(Math.abs(rows[0][0]),gap/2)
  near(Math.max(...rows.map(p=>p[2])),2.34)
@@ -340,13 +340,13 @@ for(const mode of ['left','right','far','blocked','off']){
   bind(corner,side)
  }
  place(sign*(mode==='far'?2.4:1.91),0,0,2)
- if(mode==='blocked')place(sign*1.66,0,0,2)
+ if(mode==='crossing')place(sign*1.66,0,0,2)
  frame()
  assert(game.kit.padMove(true));frame()
  if(mode==='off')game.kit.padBuild('snap')
  slide(sign*.1)
  const label=dock().innerHTML
- if(mode==='far'||mode==='off'||mode==='blocked'){
+ if(mode==='far'||mode==='off'||mode==='crossing'){
   assert(!label.includes('Fit ends'),mode)
   game.kit.padBuild('cancel')
   continue
@@ -502,21 +502,25 @@ assert.equal(game.kit.placing,false)
 near(stems[0],-1.5);assert.equal(ops().length,4)
 console.log('Freshly stripped trunk survives support queries until explicit cancel')
 
-// A rejected drop is still a live drag. A genuinely deleted source
-// must not come back when someone tries to finish that drag.
+// Free placement allows intersecting timber. Deletion still invalidates a grip.
 reset()
 const heldId=place(0)
 place(4);frame()
 assert(game.kit.padMove());frame()
 tap('mode-Off');slide(4)
-assert.match(dock().innerHTML,/overlap|Wood in the way/)
+assert.doesNotMatch(dock().innerHTML,/overlap|Wood in the way/)
 game.kit.padBuild('place');frame()
-assert(game.kit.placing)
-assert.equal(ops().length,2)
-slide(.5)
-near(stems[0]+1.5,.5)
-assert(game.forge.campEdit(...heldId,[0],235))
+assert(!game.kit.placing)
+assert.equal(ops().length,3)
+const clipping=new Map(data)
+wasm.resetWorld();restore(clipping);game.at(4,y-2);frame()
+near(stems[0]+1.5,4);near(stems[16]+1.5,4)
+reset()
+const removedId=place(0);place(4);frame()
+assert(game.kit.padMove());frame()
+tap('mode-Off');slide(.5);near(stems[0]+1.5,.5)
+assert(game.forge.campEdit(...removedId,[0],235))
 frame()
 assert(!game.kit.placing)
 assert.equal(ops().length,3)
-console.log('Blocked placement keeps the grip and actual removal invalidates it')
+console.log('Intersecting wood replays and removal invalidates a grip')

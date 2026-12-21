@@ -14,6 +14,7 @@ bool swims(int t){return t==12||t==24||(t>=27&&t<=58)||t==77;}
 bool flies(int t){return t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&t<=131);}
 bool riverbank(int t){return t==17||t==18||t==65||t==73||t==76||t==85||t==86||t==124||t==125||t==133||t==134;}
 bool suitable(int t,float x,float y){
+ if(commons::which(x,y)>=0)return false;
  float r=shoreDistance(x,y);
  if(swims(t))return waterDepth(x,y)>.42f+.75f*sizeOf(t);
  if(riverbank(t)&&r<9998)return r>=-.22f&&r<5.5f;
@@ -175,7 +176,7 @@ API(scout) void scout(int t,float time){
 }
 void colony(int t,Site p,bool primary){
  float d2=sq(X-p.x)+sq(Y-p.y);
- if(d2>sq((bonds::extended?176:114)+all[t].radius))return;
+ if(d2>sq((bonds::wide()?176:114)+all[t].radius))return;
  auto a=all[t];float k=sizeOf(t);
  bool water=swims(t),air=flies(t),bank=riverbank(t);
  int n=groupSize(t,p.id);
@@ -222,9 +223,13 @@ void colony(int t,Site p,bool primary){
  int live=0;
  for(int i=0;i<n;i++){
   U id=hash(p.id+4117*i);
-  float birth=rand1(id+5),age=now/660+birth;age-=fl(age);
-  bool young=i>0&&!water&&!air&&k>.45f&&age<.25f;
-  float size=k*(i?.85f+.19f*rand1(id):1)*(young?.55f+.45f*sm(0,.25f,age):1);
+  // Keep one adult in a social group. Smaller species mature sooner.
+  // A fast calendar changes age, walking a route never does.
+  float birth=rand1(id+5),life=succession::year*mn(34,2+8*k);
+  float age=succession::phase(regions::day+birth*life,life);
+  float juvenile=(i||n==1)?.38f:0;
+  bool young=age<juvenile;
+  float size=k*(i?.85f+.19f*rand1(id):1)*(young?.57f+.43f*sm(0,juvenile,age):1);
   float phase=now*(.78f+rand1(id+1)*.21f)+birth*TAU;
   float a0=rand1(p.id+401)*TAU;
   float spreadAngle=i*2.39996f+a0+(1-r.rest)*.28f*sin1(phase*.39f);
@@ -253,17 +258,17 @@ void colony(int t,Site p,bool primary){
   }
   if(arrival&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))))continue;
   if(i&&r.rest>.75f)facing=spreadAngle;
-  if(!tracked&&count>CAP-50000)break;
+  if(!tracked&&count>vertexLimit-50000)break;
   float perch=shelters::perch(t,p.id);
-  if(air&&!perch&&shelters::livesInTree(t))perch=3.2f;
-  float flight=air?mix(perch+.18f+.05f*sin1(phase),k>.36f?3.7f+1.17f*sin1(phase*.77f):1.12f+.29f*sin1(phase*2),motion):0;
-  if(t==10)flight+=10*motion;
+
+  float flight=air?mix(perch+.18f+.05f*sin1(phase),k>.36f?3.25f:1.12f,motion):0;
+  if(t==10)flight+=6.95f*motion;
   bool claimed=false;
   for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)if(bonds::identity(bonds::pets[j])==key){claimed=true;break;}
   if(claimed||bonds::unavailable(key))continue;
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   agent.cycle=age;agent.young=young;agent.social=n>1;
-  agent.family=young&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
+  agent.family=young&&i&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
   x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft+agent.airZ;
   int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
   if(params[127]){
@@ -277,7 +282,7 @@ void colony(int t,Site p,bool primary){
   const V offset={float(agent.x-x),float(agent.y-y),0};
   float d=root(sq((x-X)+offset.x)+sq((y-Y)+offset.y));
   const bool farLand=!air&&!water&&(ab(x)>=524288||ab(y)>=524288);
-  const float floorZ=elevation(x,y);
+  const float floorZ=water||air?elevation(x,y):bonds::ground(x,y);
   float lift=farLand?walkHeight(agent.x,agent.y)-floorZ:0;
   if(!water&&!air&&agent.deep>0){
    float line=freeSurface(x,y);
@@ -292,20 +297,28 @@ void colony(int t,Site p,bool primary){
    params[157]=action;
   }
   live++;
-  if(d<(bonds::extended?152:105)&&bonds::nWild<2048){
+  if(d<(bonds::wide()?152:105)&&bonds::nWild<2048){
    auto dim=bonds::sizes[bonds::nWild];dim[0]=size;dim[1]=facing;
    bonds::wild[bonds::nWild]={key,t,x,y,floorZ+lift+flight+size*.69f};
    bonds::trailXY(bonds::nWild++,agent.x,agent.y);
   }
-  if(d>(bonds::extended?150:91)||!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
+  if(d>(bonds::wide()?150:91)||!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
   encounter::drinking=action==minds::Drink;
   encounter::feedingPrey=action==minds::Feed||encounter::drinking;
   encounter::fatigue=agent.condition;
-  resting=sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
+  resting=air?sm(.52f,.025f,flight):sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
-  crowdLOD=d>33*detailScale||count>540000?2:d>17*detailScale?1:0;
+  // Use separate entry and exit distances so a camera strafe of a
+  // few millimetres cannot repeatedly flip an animal between rigs.
+  float lod=d/bonds::detail();
+  if(lod>34)agent.tier=2;
+  else if(lod<16)agent.tier=0;
+  else if(lod<32&&lod>18)agent.tier=1;
+  else if(lod<18&&agent.tier==2)agent.tier=1;
+  else if(lod>=32&&!agent.tier)agent.tier=1;
+  crowdLOD=count-dynamicBase>540000?2:agent.tier;
   // Do not scale an unbounded phase by a fluctuating rest weight.
-  size*=bonds::extended?sm(150,124,d):sm(91,63,d);
+  size*=bonds::wide()?sm(150,124,d):sm(91,63,d);
   int skinStart=count;
   // Ground animals are rigged at their actual footing. Translate their
   // whole skin by the tracked lift, including the selectable triangles.
@@ -316,10 +329,10 @@ void colony(int t,Site p,bool primary){
   else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
   else if(t==12)dolphin(x,y,facing,phase,id);
   else if(t==24)salmon(x,y,facing,phase,id);
-  else if(air)migration::wings(x,y,floorZ+flight,facing,size,(1-agent.rest)*sin1(phase*(k<.35f?17:6)),t,id);
+  else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id);
   else migration::creature(t,x,y,facing,size,phase,motion,id);
-  modelTail=priorTail;
   if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
+  modelTail=priorTail;
   encounter::feedingPrey=encounter::drinking=false;encounter::fatigue=0;
   resting=feeding=headTurn=0;strideWeight=1;loft=-1;crowdLOD=0;
  }
@@ -348,6 +361,11 @@ int localSpecies(int i,int j,float cx,float cy,float limit,Site &site){
   float x=(i+.14f+.72f*rand1(id))*41,y=(j+.14f+.72f*rand1(id+3))*41;
   if(sq(cx-x)+sq(cy-y)>limit||modified(fl(x),fl(y)))return -1;
   site={x,y,id};
+  if(planet::id){
+   id=hash(id^planet::id);
+   if(id%4||waterDepth(x,y)>.1f)return -1;
+   site.id=id;return id&4?3:6;
+  }
   Habitat area=habitat(x,y);
   if(sq(area.x)+sq(area.y)<sq(area.kind==9?174:88))return -1;
   bool ocean=land(x,y)<.1f;
@@ -403,7 +421,7 @@ namespace admission {
  }
  API(pendingHerds) int pending(){return waiting;}
  bool admit(int type,const Site& site){
-  if(!bonds::extended&&!params[127]&&(level||recovering)&&
+  if(!bonds::wide()&&!params[127]&&(level||recovering)&&
      sq(X-site.x)+sq(Y-site.y)>sq((peak==2?58:78)+all[type].radius)){
    bool resident=false;
    for(int i=0;i<previous;i++)if(known[i].id==site.id&&known[i].type==type){resident=true;break;}
@@ -419,6 +437,7 @@ namespace admission {
 void draw(){
  init();now=params[127]?params[127]:T;migration::clock=now;
  params[158]=0;minds::begin();
+ if(!planet::id){
  Habitat b=habitat(X,Y);
  if((b.kind==1||b.kind==2||b.kind==4||b.kind==8||b.kind==7)&&ab(b.x)<415&&ab(b.y)<1140)migration::currents(b);
  // A wintering family on the village green, plus the rare summer
@@ -428,13 +447,14 @@ void draw(){
  int focus=int(params[147])-1;
  if(focus>=0&&focus<N)colony(focus,places[focus],true);
  for(int i=0;i<N;i++)if(i!=focus)colony(i,places[i],true);
+ }
  // Stable satellite territories throughout the contiguous reserve regions.
  int a=fl(X/41),c=fl(Y/41);
- int reach=bonds::extended?5:3;
+ int reach=bonds::wide()?5:3;
  admission::used=admission::waiting=admission::added=0;
  for(int i=a-reach;i<=a+reach;i++)for(int j=c-reach;j<=c+reach;j++){
   Site site;
-  int t=localSpecies(i,j,X,Y,bonds::extended?184*184:123*123,site);
+  int t=localSpecies(i,j,X,Y,bonds::wide()?184*184:123*123,site);
   if(t>=0&&admission::admit(t,site))colony(t,site,false);
  }
  admission::previous=admission::used;

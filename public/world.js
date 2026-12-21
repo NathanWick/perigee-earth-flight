@@ -1,4 +1,4 @@
-importScripts('physics.js?v=112','universe.js?v=112')
+importScripts('physics.js?v=112','universe.js?v=168')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -20,7 +20,7 @@ async function texture(name){
 }
 let pool=[],changes=[]
 function changedSurface(x,y){
- const period=2*Math.PI*R*Math.cos(HOME_LAT)
+ const period=2*Math.PI*R*(planet?1:Math.cos(HOME_LAT))
  for(const t of changes){
   let dx=x-t.x
   dx-=period*Math.round(dx/period)
@@ -667,6 +667,8 @@ function orbit(p){
       }
      }
      red=lum*255*paint[0]+energy;green=lum*255*paint[1]+energy*.77;blue=lum*255*paint[2]+energy*.44
+     const tile=changes.length&&changedSurface(px*RAD*R,py*RAD*R)
+     if(tile){red=tile&255;green=(tile>>>8)&255;blue=(tile>>>16)&255}
     }
     let o=(j*W+i)*4
     a[o]=red;a[o+1]=green;a[o+2]=blue;a[o+3]=255

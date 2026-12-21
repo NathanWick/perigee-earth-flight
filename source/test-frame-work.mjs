@@ -104,3 +104,16 @@ c[0]=-3600;c[127]=1
 herd(2)
 assert.equal(m.pendingHerds(),0,'shared wildlife bypasses local pressure')
 console.log('Frame pressure, flight buffers, active boosters, settled wood and wildlife continuity passed')
+
+{
+ const cfg=new Float32Array(m.memory.buffer,m.config(),256)
+ cfg.set([-3579,0,1.72,45,0,0,1.19,1,0,0,0,.4,.916,0,.916,-.4,0])
+ cfg[128]=cfg[20]=1;cfg[21]=m.walkHeight(-3579,0)
+ m.render(960,540,2,0);m.render(960,540,2,0)
+ for(let y=0;y<3;y++){
+  assert(m.edit(-3579,y,-51200001,19))
+  m.render(960,540,2,0)
+  assert(batch[2]>=0&&batch[10]>=0,'till refreshes soil and ground cover')
+  assert([4,6,8].every(i=>batch[i]===-1)&&far[0]===-1&&far[2]===-1,'tilling must retain scenery and distant terrain')
+ }
+}

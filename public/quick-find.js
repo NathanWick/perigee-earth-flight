@@ -6,7 +6,7 @@ globalThis.quickFind=(()=>{
  const aliases={
   buggy:'vehicle truck car cybertruck',ski:'watercraft jetski',front:'tractor plow',tractor:'plow farming',
   left:'companion friend',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar',
-  sound:'volume audio mute',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'plant farm crops seeds',
+  sound:'volume audio mute',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
   renderDistance:'graphics view distance',petZoc:'companions zone',pilotPage:'character skins',animalsPage:'wildlife spawn eggs',
   fieldPage:'experiments playground',waterPage:'water physics',gearPage:'tools',weatherPage:'sky climate'
@@ -29,7 +29,7 @@ globalThis.quickFind=(()=>{
  function controls(){
   const items=[]
   const drawers={hangar:'Ship setup',party:'Co-op',bonds:'Companions',reserves:'Travel'}
-  const selector='#menu button,#menu label,#menu summary,#hangar button,#hangar label,#party button,#petActions button,#petExtras button,#zooFeature button'
+  const selector='#menu button,#menu label,#menu summary,#hangar button,#hangar label,#party button,#petActions button,#petExtras button,#zooFeature button,#civicTrips button'
   for(const b of document.querySelectorAll(selector)){
    if(b.closest('#changesPage,#animalGrid,#habitats,#worldShelf,#grades')||b.dataset.page===''||b.id==='menuBack'||b.hidden)continue
    const el=b.tagName==='LABEL'?b.control:b
@@ -41,7 +41,7 @@ globalThis.quickFind=(()=>{
    if(!name||name.length<2||name==='Back'||name.length>96)continue
    const section=drawers[drawer]||playMenu.pages[id]||'Menu'
    const reason=el.disabled?'Unavailable here':b.closest('[data-foot][hidden]')?'On foot only':b.closest('[data-fly][hidden]')?'Board the ship first':
-    id==='giantsPage'&&$('browseGiants').disabled?'Near Earth only':id==='waterPage'&&s.body?'Earth only':''
+    id==='giantsPage'&&$('browseGiants').disabled?'Near Earth only':id==='waterPage'&&(s.body||0)!==(globalThis.groundId||0)?'Land first':''
    items.push({name,section,tags:[aliases[id],aliases[el.id],b.title,b.querySelector('small')?.textContent].join(' '),art:()=>picture(b),reason,
     choose:()=>{
      if(drawer){openPanel(drawer);if(b.closest('#petExtras')&&$('petExtras').hidden)$('petMore').click();focus(el);return}
@@ -59,7 +59,7 @@ globalThis.quickFind=(()=>{
   for(const b of document.querySelectorAll('button[id^=tool][aria-label]')){
    if(!/^tool\d+$/.test(b.id))continue
    items.push({name:b.getAttribute('aria-label'),section:'Tools',tags:b.id==='tool4'?'gun rifle':'equip',
-    reason:s.walk&&!s.rover&&!s.riding&&!s.body?'':'Explore on foot',art:()=>picture(b),choose:()=>b.click()})
+    reason:s.walk&&!s.rover&&!s.riding&&(s.body||0)===(globalThis.groundId||0)?'':'Explore on foot',art:()=>picture(b),choose:()=>b.click()})
   }
   const god=Array.from($('godTools').children)
   const openTool=i=>{if(!godMode.enter())return false;god[i].click();return true}
@@ -108,8 +108,8 @@ globalThis.quickFind=(()=>{
   visible.slice(start,start+16).forEach((item,j)=>{
    const i=start+j,row=document.createElement('button'),thumb=document.createElement('span'),text=document.createElement('span')
    row.id='findRow'+i;row.type='button';row.tabIndex=-1
-   const art=item.art?.()
-   // Only the game's own recipe renderer returns SVG markup.
+   const art=menuPicture(item)
+   // Inline SVG comes from the game's own recipe and seed renderers.
    if(typeof art==='string'){thumb.innerHTML=art;thumb.firstElementChild?.classList.add('art')}
    else if(art){const copy=art.cloneNode(true);copy.removeAttribute('id');thumb.append(copy)}
    else thumb.textContent=item.name.slice(0,1)

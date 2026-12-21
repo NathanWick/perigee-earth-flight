@@ -112,8 +112,25 @@ const trail=(()=>{
   if(died)globalThis.worlds?.auto?.()
   return died
  }
+ let attack
  function danger(x,y){
-  if(clock<scanAt||clock<grace||s.wings||s.jump>2.8||s.trip||s.exitHop)return
+  if(clock<grace||s.wings||s.jump>2.8||s.trip||s.exitHop){attack=null;return}
+  // Resolve the hit at full extension. An escape, counter-hit or newly
+  // placed obstruction during the crouch must actually dodge the attack.
+  if(attack){
+   if(clock<attack.due)return
+   const {id,due}=attack;attack=null
+   const o=readAnimals(id)[0]
+   if(o&&clock-due<.28&&clock-lastWound>1.65&&!(down.get(id)>clock)&&
+      distance(o,x,y)<=1.05+.77*o.k&&clear(o,x,y)){
+    const health=wounds.get(id),part=(id+Math.floor(clock*3))%6
+    const strength=health?(.4+.6*health.condition[1])*(.65+.175*(health.condition[2]+health.condition[3])):1
+    playerHit(traits[o.type].damage*strength,part,species[o.type])
+   }
+   scanAt=clock+.39
+   return
+  }
+  if(clock<scanAt)return
   scanAt=clock+.18
   for(const o of readAnimals()){
    const profile=traits[o.type]
@@ -129,9 +146,9 @@ const trail=(()=>{
    const reach=1.05+.77*o.k
    m.pursue?.(o.id,x,y,reach*.8)
    if(d<=reach&&clock-lastWound>1.65){
-    const part=(o.id+Math.floor(clock*3))%6
-    const strength=health?(.4+.6*health.condition[1])*(.65+.175*(health.condition[2]+health.condition[3])):1
-    playerHit(profile.damage*strength,part,species[o.type]);return
+    attack={id:o.id,due:clock+.31}
+    m.animalReaction?.(o.id,s.time,x-o.x,y-o.y,1,1)
+    return
    }
   }
  }
@@ -167,8 +184,8 @@ const trail=(()=>{
  $('trailBag').querySelector('h2').after(gearBox)
  const story=html('div','mission',gearBox),arm=html('div','armorSlots',gearBox)
  const icons=arts.map((path,i)=>path&&'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('1234567890'[i])+'</small>')
- const enabled=()=>s.walk&&!s.skydive&&!s.trip&&!s.body&&!s.riding&&!s.rover
- let m,c,scene,wild,field,waterCache,watchTime=0,watchId=0,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
+ const enabled=()=>s.walk&&!s.skydive&&!s.trip&&(s.body||0)===(globalThis.groundId||0)&&!s.riding&&!s.rover
+ let m,c,scene,actorKeys,wild,field,waterCache,watchTime=0,watchId=0,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
  const wounds=new Map(),guards=new Map(),down=new Map()
  // Independent observers use the same immutable stimulus. No polling the player's
  // velocity or permanent avoidance radius. The observer can be any NPC.
@@ -263,10 +280,38 @@ const trail=(()=>{
   if(owner<0&&owner!==-5&&isFox(r.type)&&!r.down)foxes.push(r)
   if((owner===-1||owner===-4)&&r.house==null&&!r.down&&Number.isFinite(r.x)){
    if(!r.combatKey)r.combatKey='local/'+(++serial)
+   if(!r.id&&!r.cutKey)r.cutKey=(0xff000000+serial*2)>>>0
    party.push({ref:r,id:r.combatKey,x:r.x,y:r.y,z:r.visualZ+r.scale*.69,type:r.type,k:r.scale,a:r.a})
   }
  }
  function beginParty(){party.length=foxes.length=0}
+ // Static and sliding coefficients indexed by geology::Material.
+ // Loose soil and vegetation catch fur and feathers. Snow and smooth
+ // rock offer less support. Refresh on entering a new patch or edit.
+ const grip=[[.56,.42],[.44,.33],[.44,.33],[.43,.32],[.47,.36],
+  [.79,.63],[.72,.57],[.76,.61],[.24,.16],[.61,.45],[.5,.37],[.52,.4]]
+ function groundDrag(b,gx,gy,h){
+  const slope2=gx*gx+gy*gy
+  if(slope2>36){b.vx=b.vy=b.vz=0;return false}
+  const i=Math.floor(b.x*2),j=Math.floor(b.y*2)
+  if(b.patchX!==i||b.patchY!==j||b.patchRev!==b.revision||!b.grip){
+   b.patchX=i;b.patchY=j;b.patchRev=b.revision
+   b.grip=grip[m.surfaceMaterial?.(b.x,b.y,b.base-.055)]||grip[0]
+  }
+  const [rest,slide]=b.grip
+  if(slope2<=rest*rest&&Math.hypot(b.vx,b.vy)<.035){
+   b.vx=b.vy=b.vz=0;return false
+  }
+  // Project gravity onto the slope. Friction opposes velocity along
+  // that plane, never reversing motion during the final time step.
+  const scale=1/(1+slope2),gdt=9.81*h*scale
+  b.vx-=gx*gdt;b.vy-=gy*gdt
+  const vertical=b.vx*gx+b.vy*gy
+  const speed=Math.hypot(b.vx,b.vy,vertical)
+  const keep=Math.max(0,1-slide*9.81*h*Math.sqrt(scale)/Math.max(.00001,speed)-.17*h)
+  b.vx*=keep;b.vy*=keep;b.vz=Math.min(0,vertical*keep)
+  return keep>0
+ }
  function populate(x,y,dt,push,follow){
   if(online()&&(points||pack.length||labWounds.size))restoreParty()
   if(!online()&&s.walk)for(let i=0;i<pack.length;i++){
@@ -274,6 +319,7 @@ const trail=(()=>{
    follow(r,i,x,y,s,dt,false);push(r,-1)
   }
   checkPatients()
+  m.clearRemains?.();m.clearPlaced?.()
   globalThis.fieldItems?.populate(m,bodies,x,y,push)
   if(globalThis.fieldItems?.priority){stopBeam();holding=null;fieldcraft.releaseAxe?.()}
   const terrainRev=bodies.length?m.worldRevision():0
@@ -299,13 +345,7 @@ const trail=(()=>{
       const r=Math.max(.18,Math.min(.8,b.scale*.52)),height=(x,y)=>m.footing(x,y,b.base+1.15)
       const gx=(height(b.x+r,b.y)-height(b.x-r,b.y))/(2*r)
       const gy=(height(b.x,b.y+r)-height(b.x,b.y-r))/(2*r)
-      const slope=Math.hypot(gx,gy),speed=Math.hypot(b.vx,b.vy)
-      sliding=slope>(speed>.09?.255:.36)&&slope<6
-      const g=9.81/(1+slope*slope)
-      if(sliding){b.vx-=gx*g*h;b.vy-=gy*g*h}
-      const drag=Math.max(0,1-h*(sliding?.245*g:4.6)/Math.max(.0001,Math.hypot(b.vx,b.vy))-.17*h)
-      b.vx*=drag;b.vy*=drag
-      b.vz=Math.min(0,b.vx*gx+b.vy*gy)
+      sliding=groundDrag(b,gx,gy,h)
      }
      const fx=b.x+h*b.vx,fy=b.y+h*b.vy
      const next=m.footing(fx,fy,b.z+.35)
@@ -325,25 +365,56 @@ const trail=(()=>{
      if(b.roll>1.54){b.roll=1.54;b.spin*=-.14}
      if(b.z<=b.base){
       b.z=b.base;b.vz=b.vz< -1?-b.vz*.15:0
-      if(!sliding&&b.kick<.01&&b.roll>1.51&&Math.abs(b.spin)<.18&&Math.hypot(b.vx,b.vy,b.vz)<.06)b.asleep=true
+      if((!sliding||Math.hypot(b.vx,b.vy)<.01)&&b.kick<.01&&b.roll>1.51&&Math.abs(b.spin)<.18&&Math.hypot(b.vx,b.vy,b.vz)<.06){
+       b.asleep=true;b.roll=1.54;b.vx=b.vy=b.vz=b.kick=b.spin=0
+       break
+      }
      }
     }
    }
    b.glance=b.side*b.roll;b.graze=Math.min(1,b.roll*.69);b.visualZ=b.z
    b.motion=b.patient?.critical?.14*Math.sin(s.time*26):b.asleep?0:b.kick*Math.sin(b.age*19)
-   if(!b.kind&&distance(b,x,y)<154)push(b,-5)
+   if(distance(b,x,y)<154){
+    if(!b.kind)push(b,-5)
+    if(b.asleep)m.noteRemains?.(b.id,b.patient||s.time-b.fellAt<6?-2:b.kind?-1:b.type,b.x,b.y,b.z,b.scale)
+   }
   }
+ }
+ // A brief look for unfamiliar animals, a closer visit for the same
+ // species. Check only between decisions, never while fleeing or called.
+ function noticeBody(o,now){
+  if(!bodies.length||now<(o.bodyCheck||0))return
+  o.bodyCheck=now+.68
+  let best,value=0
+  for(const b of bodies){
+   if(!b.asleep||b.patient||b.id===o.id||b.id===o.visitedBody||s.time-b.fellAt<6)continue
+   const d=distance(o,b.x,b.y),interest=(o.kind||b.type===o.type?10:5)-d
+   if(interest<=value||Math.abs((o.floor??o.z??b.z)-b.z)>3)continue
+   let blocked=false
+   for(let j=1;j<d;j++){
+    const u=o.x+(b.x-o.x)*j/d,v=o.y+(b.y-o.y)*j/d
+    if(m.modified(Math.floor(u),Math.floor(v))||m.terrainLevel(u,v)>b.z+1.45){blocked=true;break}
+   }
+   if(!blocked){best=b;value=interest}
+  }
+  if(best)o.visitedBody=best.id
+  return best
  }
  function fall(o,src){
   const a=o.a??o.facing??0,k=o.k||1,dir=Math.atan2(o.y-src.y,o.x-src.x)
   const base=m.footing(o.x,o.y,o.z+.25)
-  const v=Math.min(4.2,1.9/Math.max(.42,k))+(o.ref?.pace||0)*.33
+  const v=Math.min(2.35,1.9/Math.max(.42,k))+(o.ref?.pace||0)*.33
   if(bodies.length>=128){
    const old=bodies.shift()
    if(old.patient)wake(old.patient,old,old.ref)
    else if(!old.ref){m.revive(old.id);down.delete(old.id)}
   }
-  bodies.push({...o,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
+  // Combat keys for companions can be strings. Keep their actual numeric
+  // coat seed (including zero) and freeze any visible signs of illness.
+  const skinId=o.ref?o.ref.id||0:o.id
+  const needs=!o.ref&&!o.kind&&m.needs?.(skinId)
+  const fatigue=needs?new Float32Array(m.memory.buffer,needs,3)[2]:0
+  bodies.push({...o,skinId,fatigue,cutKey:o.ref?.id||o.ref?.cutKey||o.id,fellAt:s.time,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
    z:Math.max(base,o.z-.69*k),vx:v*Math.cos(dir),vy:v*Math.sin(dir),vz:.46,roll:0,spin:1.52,side:Math.sin(dir-a)>0?-1:1,a})
   return bodies.at(-1)
  }
@@ -424,7 +495,7 @@ const trail=(()=>{
  }
  function wake(patient,o,ref){
   const {kind,id,pet}=patient
-  if(o.bandaged&&!kind)bandage(id,true)
+  if(o.bandaged===true&&patient.critical&&!kind)bandage(id,true)
   if(!pet){down.delete(id);wounds.delete(id)}
   const x=o.x,y=o.y,z=o.z,a=o.a??o.yaw
   if(kind){
@@ -550,7 +621,7 @@ const trail=(()=>{
   const gap=a=>Math.atan2(Math.sin(a),Math.cos(a))
   const clearStep=(a,b)=>{
    const z=m.footing(a,b,o.z+.53)
-   return Math.abs(z-o.z)<.54&&m.ceiling(a,b,z)>z+1.82&&!m.petTrunk(a,b,.23)?z:null
+   return Math.abs(z-o.z)<.54&&m.ceiling(a,b,z)>z+1.82&&!m.petTrunk(a,b,.23)&&!m.tallRock?.(a,b,.23)&&!m.petObstacle?.(a,b,z,.25)?z:null
   }
   for(let left=dt;left>1e-6;){
    const h=Math.min(left,1/40);left-=h
@@ -595,6 +666,15 @@ const trail=(()=>{
     }
    }
   }else o.aim=0
+  if(!(o.until>clock)){
+   const b=noticeBody(o,clock)
+   if(b){
+    const d=Math.max(1.6,distance(o,b.x,b.y))
+    o.gx=b.x+(o.x-b.x)*1.6/d;o.gy=b.y+(o.y-b.y)*1.6/d
+    o.mode='Checking';o.until=clock+Math.min(9,d/1.5+2);o.rank=0
+    o.watchX=b.x;o.watchY=b.y
+   }
+  }
   const active=o.until>clock
   if(!active){o.mode='';o.rank=0}
   const retreat=active&&(o.mode==='Retreating'||o.mode==='Taking cover')
@@ -607,7 +687,7 @@ const trail=(()=>{
   const moving=!active&&o.kind===3?0:walkActor(o,active?o.gx:item.x,active?o.gy:item.y,
    !active?1.55:retreat?3.35+.34*o.resolve:1.6,dt)
   if(!moving&&!(o.kind===3&&!active)){
-   const angle=Math.atan2(y-o.y,x-o.x)-o.facing
+   const angle=(o.mode==='Checking'?Math.atan2(o.watchY-o.y,o.watchX-o.x):Math.atan2(y-o.y,x-o.x))-o.facing
    o.facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*6))
   }
   const wave=!active&&o.kind!==3&&d<5&&d>1.5&&clock%9<1.45
@@ -627,12 +707,12 @@ const trail=(()=>{
  }
  let bound=false
  function attach(mesh,config){
-  if(!bound&&typeof fieldcraft!=='undefined'){fieldcraft.axeButton?.(use,action);bound=true}
+  if(!bound&&typeof fieldcraft!=='undefined'){fieldcraft.axeButton?.(use,action,press);bound=true}
   dims=new Float32Array(mesh.memory.buffer,mesh.trailSizes(),4096)
   wildOffset=mesh.trailOffsets?new Float32Array(mesh.memory.buffer,mesh.trailOffsets(),4096):new Float32Array(4096)
   phases=mesh.trailPhases?new Float32Array(mesh.memory.buffer,mesh.trailPhases(),64):null
   gestures=new Float32Array(mesh.memory.buffer,mesh.trailGestures(),192)
-  m=mesh;c=config;syncWraps();scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
+  m=mesh;c=config;syncWraps();syncCuts();actorKeys=m.actorKeys&&new Uint32Array(m.memory.buffer,m.actorKeys(),64);scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
   key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
@@ -645,8 +725,14 @@ const trail=(()=>{
  if(state.hand===6&&spade<2){state.hand=8;beamMode=spade+1}
  const shaping=()=>state.hand===8&&beamMode!==0
  let holding=null,lastWide=false,lastPad=false,beam=null
- function stopBeam(source){
+ function stopBeam(source,released=true){
+  // A cancelled trigger (disconnect, blur or menu) is never a tap.
+  if(source&&released&&holding?.source===source&&holding.hand===1&&holding.armed&&!paused&&!panel){
+   holding.released??=clock
+   return
+  }
   if(!source||beam?.source===source)beam=null
+  if(!source||holding?.source===source)holding=null
  }
  function fireBeam(source){
   if(state.hand!==8||!enabled()||paused||panel)return false
@@ -656,17 +742,30 @@ const trail=(()=>{
   if(fieldcraft.removeTarget(false,true)==='joint')stopBeam()
   return true
  }
- function toolHint(text){
+ function toolHint(text,status=false){
   const row=$('toolHint')
+  if(row.dataset&&row.dataset.status!==String(status))row.dataset.status=String(status)
   if(row.textContent!==text)row.textContent=text
  }
  const sizing=$('shovelSize')
+ $('gradeMode').onclick=()=>forge.grade.choose()
+ $('dryBank').onclick=()=>{forge.grade.choose(4);notify('Tap the river, then paint the bank')}
+ $('brushRange').oninput=e=>{
+  const sizes=shaping()?[1,2,3,6,10]:[3,6,10]
+  const current=sizes.indexOf(shaping()?forge.laserWidth:forge.shovelRadius)
+  const diff=Number(e.target.value)-current
+  for(let j=0;j<Math.abs(diff);j++)resizeShovel(Math.sign(diff))
+ }
  function showSize(){
   const laser=shaping(),radius=laser?forge.laserWidth:forge.shovelRadius
   const ctl=typeof pad!=='undefined'&&pad.using
   $('shovelDown').textContent=ctl?'↓':'['
   $('shovelUp').textContent=ctl?'↑':']'
   $('radiusKey').textContent=(ctl?'D-pad · ':'')+(laser?'Width ≈':'Radius')
+  const scale=laser?[1,2,3,6,10]:[3,6,10]
+  $('brushRange').max=scale.length-1
+  $('brushRange').value=scale.indexOf(radius)
+  $('brushRange').setAttribute?.('aria-valuetext',radius+' metres')
   $('shovelRadius').textContent=radius+' m'
   $('shovelLess').disabled=radius===(laser?1:3)
   $('shovelMore').disabled=radius===10
@@ -674,7 +773,7 @@ const trail=(()=>{
  function resizeShovel(dir){
   if(paused||panel||!enabled())return false
   if(shaping())forge.laserSize(dir)
-  else if(aerial())forge.sizeShovel(dir)
+  else if(aerial()||state.hand===6&&spade===2)forge.sizeShovel(dir)
   else return false
   showSize()
   return true
@@ -699,7 +798,7 @@ const trail=(()=>{
   const action=wide?(controller?pad.legend('Hold RT · LT mode'):'Hold click · 9 mode'):
    controller?pad.legend('RT use · LT mode'):s.wings?'Click · 9 mode':'X use · 9 mode'
   const hint='Laser brush · '+spadeModes[spade]+' · '+action
-  toolHint(line?line+'\n'+hint:hint)
+  toolHint(line?line+'\n'+hint:hint,!!line)
   if(wide)showSize()
  }
  function checkDam(x,y,wide){
@@ -730,8 +829,62 @@ const trail=(()=>{
   const label=status===4?'Overflow · Raise '+low:status===3?'Holding · '+room.toFixed(2)+' m to spill · '+low:'Dam holding'
   shovelHint(label+'\nLake +'+rise.toFixed(2)+' m'+(front>2?'  ·  Downstream ↓ '+path:''))
  }
+ function equippedSlot(){
+  return globalThis.garden?.walking?(garden.sowing?13:12):slot(state.hand)
+ }
+ // The left guide and tool logic read the same equipped state. Each row
+ // is an action followed by its controller and keyboard bindings.
+ function guide(){
+  if(!enabled()||fieldcraft.seated)return
+  const use=s.wings||s.swim?'Click':'Click / X'
+  if(globalThis.garden?.walking){
+   const packet=garden.sowing
+   return [packet?garden.packet.name+' seeds':'Hoe',
+    packet?'Plant / tend':'Till / tend','RT','Click','Seed dial','LT + R','Q',
+    'Select','LT + A','Enter','Check','R3','Shift + I','Back','LT + B','Esc']
+  }
+  if(state.hand===0){
+   const wood=fieldcraft.target?.wood
+   const rows=['Axe',wood?'Cut timber':'Chop','RT',use,'Lift','Y','F','Bind / Build','← / →','B / Z']
+   if(wood)rows.push('Nudge','X + Y','Shift + F')
+   if(fieldcraft.moveGroupSize)rows.push('Move group','LT','F','Cut scope','X + LT','/')
+   else if(wood)rows.push('Cut mode','LT','/')
+   if(fieldcraft.canStack)rows.push('Stack','↑ + RT','↑ + Click')
+   return rows
+  }
+  if(state.hand===1)return ['Sword','Strike','RT',use,'Heavy sweep','Hold RT','Hold click']
+  if(state.hand===2)return ['Water tin · '+(state.full?'12 L':'Empty'),state.full?'Pour':'Fill at water','RT',use]
+  if(state.hand===3||state.hand===7)return ['Torch',state.hand===7?sling?'Sling · aim high':'Place':ignite?'Ignite':'Toggle light','RT',use,'Change mode','LT','4']
+  if(state.hand===4)return ['Rifle','Aim','Hold LT','RMB / C','Fire','RT','Click','Check / locate','R3','Shift + I']
+  if(state.hand===5)return ['Pickaxe','Mine','Hold RT','Hold click']
+  if(state.hand===6||state.hand===8){
+   const beam=state.hand===8,mode=beam?['Clear','Dig','Fill'][beamMode]:spadeModes[spade]
+   const rows=[(beam?'Laser':'Brush')+' · '+mode,inspecting()?'Compare':mode==='Level'&&forge.grade.picking?'Sample':mode,'RT','Click','Change mode','LT','9']
+   if(!$('shovelSize').hidden)rows.push('Brush size','↓ / ↑','[ / ]')
+   if(mode==='Level')rows.push('Reference','→','L')
+   if(beam)rows.push('Undo','X','Backspace')
+   return rows
+  }
+  if(state.hand===9)return ['Wings',s.wings?'Land':'Fly','RT','0','Rise / dive','A / B','Space / X']
+  if(state.hand===10)return ['Bind','Select','RT','Click','Join','A','Enter','Mode','↓','G','Snap ends','↑','V','Undo','X','Backspace','Finish','B','Esc']
+  if(state.hand===11)return [species[eggType]+' egg','Hatch','RT',use,'Choose egg','LT','Tab']
+ }
+ function refreshBelt(){
+  const current=equippedSlot()
+  Array.from(tray.children).forEach((b,i)=>{
+   b.setAttribute('aria-pressed',String(current===belt[i]))
+   if(belt[i]===13&&current===13){
+    const packet=garden.packet
+    if(packet?.art){
+     b.innerHTML=packet.art
+     b.title=packet.name+' seeds · Choose seeds'
+     b.setAttribute('aria-label',b.title)
+    }
+   }
+  })
+ }
  function refresh(){
-  Array.from(tray.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(slot(state.hand)===belt[i])))
+  refreshBelt()
   use.textContent=['Chop','Swing',state.full?'Pour':'Fill','Torch','Fire','Mine',spadeModes[spade],sling?'Launch':'Place','Fire','Wings','Select','Hatch'][state.hand]||'Equip'
   if(state.hand===6){readAt=-1;shovelHint()}
   else if(state.hand===3){
@@ -740,6 +893,7 @@ const trail=(()=>{
     'Torch · '+(using?pad.legend('RT toggle · LT mode'):'X toggle · 4 mode'))
    if(ignite)use.textContent='Ignite'
   }
+  else if(state.hand===1)toolHint((typeof pad!=='undefined'&&pad.using?pad.legend('RT'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'Swing':'Click or X')+' · Tap to strike · Hold to sweep')
   else if(state.hand===4)toolHint(typeof pad!=='undefined'&&pad.using?pad.legend('Hold LT to aim · RT fire'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'':'Hold right mouse or C to aim · Click to fire')
   else if(state.hand===7)toolHint((sling?'Torch sling · Aim a little high':'Place torch')+(typeof pad!=='undefined'&&pad.using?' · RT use   LT switch':' · X use   4 switch'))
   else if(state.hand===11)toolHint(species[eggType]+' egg · '+(pad.using?pad.legend('RT hatch · LT eggs'):mobileDisplay?'Tap Hatch':'Click or X to hatch'))
@@ -754,13 +908,22 @@ const trail=(()=>{
  }
  function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
  // Keep old save slot numbers and shortcuts, with one visible slot per tool.
- const belt=[0,1,2,3,4,5,8,9]
+ // Keep the prior tool in the save, but suspend its targeting and
+ // actions while the hoe owns both hands. Ranger AI still runs.
+ const handActive=()=>enabled()&&!globalThis.garden?.walking
+ const belt=[0,5,12,13,1,2,3,4,8,9]
  const slot=i=>i===6?8:i===7?3:i
  function cycle(dir){
-  const i=belt.indexOf(slot(state.hand))
-  select(belt[(i<0?(dir<0?belt.length-1:0):(i+dir+belt.length)%belt.length)])
+  // The hoe temporarily occupies a belt slot and restores the prior
+  // hand on Done. Cycling past it should advance to the next tool.
+  const i=belt.indexOf(equippedSlot())
+  let next=i<0?(dir<0?belt.length-1:0):(i+dir+belt.length)%belt.length
+  while(belt[next]>=12&&(!globalThis.garden||online()||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.swim||s.riding||s.rover))
+   next=(next+dir+belt.length)%belt.length
+  select(belt[next])
  }
  function select(i,chosen){
+  if(i===12||i===13)return globalThis.garden?.onFoot(i===13)
   globalThis.garden?.leave?.()
   // Torch → Ignite → Place → Sling. The Earthworks modes use the
   // same ray gun and keep the saved brush size and aerial controls.
@@ -791,7 +954,7 @@ const trail=(()=>{
    compare=true
   }
   state.hand=i
-  if(i===6){state.shovel=spade;state.inspect=spade===3;notify(['Dig · Look down for a shaft, up for steps','Fill · Add soil or backfill a hole','Level · Match the ground beneath your feet','Dev · Inspect changes without digging','Cavern · Underground only · Opens a 70 m chamber'][spade])}
+  if(i===6){state.shovel=spade;state.inspect=spade===3;notify(['Dig · Look down for a shaft, up for steps','Fill · Add soil or backfill a hole','Level · '+(forge.grade?.label||'Underfoot'),'Dev · Inspect changes without digging','Cavern · Underground only · Opens a 70 m chamber'][spade])}
   else if(!i)notify(typeof pad!=='undefined'&&pad.using?pad.legend('Axe · Hold RT to chop'):'Axe · Hold click or X to chop')
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i===7)notify(sling?'Torch sling · Aim at a wall or floor · 84 m range':'Place torch · Press again for sling')
@@ -802,6 +965,16 @@ const trail=(()=>{
   save();refresh()
  }
  belt.forEach(i=>{
+  if(i===13){
+   const b=html('button','tool13',tray,'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 4h24l-2 25H6Z" fill="#e3b473" stroke="#ffdead"/><path d="M5 9h22" stroke="#865730"/><path d="M16 23Q4 20 10 13Q17 13 16 23M16 23Q14 11 24 12Q25 19 16 23" fill="#61933d" stroke="#bcf092"/></svg>')
+   b.title='Choose seeds';b.setAttribute('aria-label',b.title);b.onclick=()=>select(i)
+   return
+  }
+  if(i===12){
+   const b=html('button','tool12',tray,'<svg viewBox="0 0 32 32"><path d="M6 28 21 6l3 2L9 29Z" fill="#bd8444" stroke="#ffcd7a"/><path d="M16 6 27 11 24 19 15 13Z" fill="#538590" stroke="#e3faff"/><path d="M5 20Q1 13 10 12L8 19Z" fill="#67c868" stroke="#bbf991"/></svg><small>⇧J</small>')
+   b.title='Garden hoe · Shift + J';b.setAttribute('aria-label','Garden hoe');b.onclick=()=>select(i)
+   return
+  }
   const b=html('button','tool'+i,tray,icons[i])
   b.title=gear[i]+' ('+'1234567890'[i]+')'
   b.setAttribute('aria-label',gear[i])
@@ -992,6 +1165,114 @@ const trail=(()=>{
   state.crowns.push({name,id});save();refresh()
   notify(name+' crown collected · Z for backpack')
  }
+ function syncCuts(){
+  m?.clearCuts?.()
+  if(!Array.isArray(state.scars))state.scars=[]
+  if(!online())for(const row of state.scars){
+   if(Array.isArray(row)&&[8,10].includes(row.length)&&Number.isInteger(row[0])&&row[0]>0&&row.every(Number.isFinite))
+    m?.bladeContact?.(...row.slice(0,8),0,row[8]??.548,row[9]??0)
+  }
+ }
+ let windup
+ // One contact per swing. Input begins the backswing immediately. A tap
+ // follows through, holding commits to a heavier stroke after 380 ms.
+ const chargeTime=.38
+ function swordSwing(style,source,preload=0){
+  windup={yaw:source.yaw,tilt:source.tilt,style,span:style===2?.69:.49,owner:s}
+  swing=clock-preload*windup.span;struck=false
+  fieldcraft.swish()
+ }
+ function lightStyle(){return windup?.style===0&&clock-swing<1.27?1:0}
+ function bladeFrame(){
+  const span=windup?.span||.49,h=holding
+  c[249]=sat((clock-swing)/span)
+  c[250]=windup?.style===2?3:windup?.style||0
+  if(!h||clock-swing<span+.32*dexterity())return
+  if(!h.armed)Object.assign(h,{armed:true,start:clock,yaw:s.yaw,tilt:s.tilt})
+  // A tap queued during recovery retains its actual hold duration.
+  const elapsed=(h.released??clock)-h.start,heavy=elapsed>=chargeTime
+  const load=sat((elapsed-.16)/(chargeTime-.16))
+  const phase=.164*sat(elapsed/.16)
+  c[249]=phase
+  // 0 slash, 1 jab, 2..3 continuous shoulder load for the wide swing.
+  c[250]=load>0?2+load:lightStyle()
+  if(heavy||h.released!=null){
+   const style=heavy?2:lightStyle()
+   swordSwing(style,h,phase)
+   c[250]=heavy?3:style
+   h.armed=false
+   if(h.released!=null)holding=null
+  }
+ }
+ function slashAngle(){
+  const turn=(s.yaw-(windup?.yaw??s.yaw))
+  const sweep=(s.east||0)*Math.cos(s.yaw)-(s.north||0)*Math.sin(s.yaw)
+  const pitch=(s.tilt||0)-(windup?.tilt||0)
+  return Math.atan2((windup?.style===2?.12:windup?.style===1?-.55:.74)+Math.min(.8,Math.max(-.55,pitch*5)),1+Math.sin(turn)*7+.32*sweep)
+ }
+ function bladeProbe(key,human,angle){
+  const ptr=m.bladeProbe?.(key,human)
+  if(!ptr)return
+  const data=new Float32Array(m.memory.buffer,ptr,10)
+  const roll=Math.atan2(data[9],data[8])-angle
+  const cut=[...data.slice(0,6),Math.atan2(Math.sin(roll),Math.cos(roll)),data[6]]
+  if(cut.slice(0,6).every(n=>Math.abs(n)<=3))return {cut,d:data[7]}
+ }
+ function rememberCut(key,human,cut,age){
+  if(m.bladeContact?.(key,human,...cut.slice(0,6),age,cut[6]??.548,cut[7]??0)&&!online()){
+   state.scars.push([key,human,...cut])
+   save()
+  }
+ }
+ // Prone torso in body axes. Used by rescue, rifle and sword targeting.
+ function proneHit(b,x,y,z,ray){
+  const k=Math.max(.16,b.scale),a=b.a??b.yaw,u=Math.cos(a),v=Math.sin(a)
+  const T=(a,c,h)=>[(a*u+c*v)/(.86*k),(c*u-a*v)/(.38*k),h/(.34*k)]
+  const delta=T(x-b.x,y-b.y,z-b.z-.27*k),dir=T(...ray)
+  const dot=(a,c)=>a[0]*c[0]+a[1]*c[1]+a[2]*c[2]
+  const aa=dot(dir,dir),bb=dot(dir,delta),disc=bb*bb-aa*(dot(delta,delta)-1)
+  return disc>=0?(-bb-Math.sqrt(disc))/aa:Infinity
+ }
+ function bodyAim(x,y,angle=slashAngle()){
+  const loose=globalThis.fieldItems?.groundBodies?.()||[]
+  if(!bodies.length&&!loose.length)return
+  const ray=[c[13],c[14],c[15]],z=c[21]+1.72+(s.jump||0)
+  let best=3.35,b,exact
+  for(const o of bodies.concat(loose)){
+   if(o.kind||o.patient||distance(o,x,y)>3.35+o.scale)continue
+   const hit=bladeProbe(o.cutKey||o.id,0,angle)
+   const t=hit&&!s.third?hit.d:proneHit(o,x,y,z,ray)
+   if(t>0&&t<best){best=t;b=o;exact=hit}
+  }
+  if(!b)return
+  for(let t=.12;t<best-.06;t+=.12){
+   const u=x+t*ray[0],v=y+t*ray[1],h=z+t*ray[2]
+   if(h<sightGround(u,v)||m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h)))return
+  }
+  if(exact)return {b,d:best,cut:exact.cut}
+  const k=b.scale,a=b.a??b.yaw,U=Math.cos(a),V=Math.sin(a)
+  const roll=b.glance??1.54,C=Math.cos(roll),S=Math.sin(roll)
+  // Undo the rotation around the spine used by space() in the rig.
+  function local(dx,dy,dz){
+   const side=dy*U-dx*V
+   return [dx*U+dy*V,side*C+dz*S,dz*C-side*S]
+  }
+  const p=local((x-b.x+best*ray[0])/k,(y-b.y+best*ray[1])/k,(z-b.z+best*ray[2])/k-.27)
+  p[2]+=.62
+  return {b,d:best,cut:[...p,...local(-ray[0],-ray[1],-ray[2]),angle,0]}
+ }
+ function strikeBody(b,cut,age=0){
+  rememberCut(b.cutKey||b.id,0,cut,age)
+  if(age>.4)return
+  if(b.roll==null){globalThis.fieldItems?.nudgeBody?.(b);return}
+  const force=Math.min(1.3,.78/Math.max(.25,b.scale)),a=b.a
+  const side=cut[4]*Math.cos(b.glance)-cut[5]*Math.sin(b.glance)
+  b.asleep=false;b.stamp=s.time;b.kick=Math.max(b.kick,.65*force)
+  b.spin-=1.3*force
+  b.vx-=force*(Math.cos(a)*cut[3]-Math.sin(a)*side)
+  b.vy-=force*(Math.sin(a)*cut[3]+Math.cos(a)*side)
+  b.vz=Math.max(b.vz,.51*force)
+ }
  function shoot(){
   if(!enabled()||!m)return false
   const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)
@@ -1004,14 +1285,7 @@ const trail=(()=>{
   }
   if(!online()&&!flags.tag)for(const b of bodies){
    if(!b.patient?.critical||b.patient.kind)continue
-   // Prone torso, with the long axis along its original bearing.
-   const k=Math.max(.16,b.scale),u=Math.cos(b.a),v=Math.sin(b.a)
-   const T=(a,c,h)=>[(a*u+c*v)/(.86*k),(c*u-a*v)/(.38*k),h/(.34*k)]
-   const delta=T(x-b.x,y-b.y,z-b.z-.27*k),dir=T(...ray)
-   const dot=(a,c)=>a[0]*c[0]+a[1]*c[1]+a[2]*c[2]
-   const aa=dot(dir,dir),bb=dot(dir,delta),disc=bb*bb-aa*(dot(delta,delta)-1)
-   if(disc<0)continue
-   const t=(-bb-Math.sqrt(disc))/aa
+   const t=proneHit(b,x,y,z,ray)
    if(t>0&&t<best){best=t;victim=b}
   }
   if(!victim)return false
@@ -1030,43 +1304,79 @@ const trail=(()=>{
   liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,site.x,site.y,part,1])
   hitUntil=clock+.18;return true
  }
- function strike(x,y){
+ // Slit coordinates travel with the target, including on co-op clients.
+ // A glancing swing inside the melee cone may miss the centre ray. In
+ // that case the contact is the near flank at the height of the blade.
+ const personKey=o=>1+[...residents,...patrols].findIndex(p=>p.id===o.id)
+ function bladePoint(o,x,y){
+  const z=c[21]+1.72+(s.jump||0),ray=[c[13],c[14],c[15]]
+  const k=o.kind?1:Math.max(.12,o.k||1),a=o.renderYaw??o.a??o.facing??0
+  const u=Math.cos(a),v=Math.sin(a),hit=regionHit(o,x,y,z,ray)
+  const dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy)||1
+  const direct=hit&&hit.d<4
+  const nx=direct?-ray[0]:dx/d,ny=direct?-ray[1]:dy/d
+  const forward=nx*u+ny*v,left=ny*u-nx*v
+  if(!direct)return [.25*forward,.25*left,o.kind?1.17:.81,forward,left,0]
+  return [(dx*u+dy*v-hit.d*forward)/k,(dy*u-dx*v-hit.d*left)/k,
+   (o.kind?0:.69)+(z+hit.d*ray[2]-o.z)/k,forward,left,-ray[2]]
+ }
+ function strike(x,y,heavy=false){
   if(typeof giants!=='undefined'&&giants.slash())return
   let victim,best=Infinity
   const candidates=combatants()
   for(const o of candidates){
    const d=distance(o,x,y)
-   if(d>3.35)continue
+   if(d>(heavy?3.85:3.35))continue
    const dir=Math.atan2(o.x-x,o.y-y)-s.yaw
    const delta=Math.atan2(Math.sin(dir),Math.cos(dir))
    const score=d+.95*Math.abs(delta)
-   if(Math.abs(delta)>.94||score>=best||!clear(o,x,y))continue
+   if(Math.abs(delta)>(heavy?1.32:.94)||score>=best||!clear(o,x,y))continue
    best=score;victim=o
+  }
+  const hit=bodyAim(x,y)
+  if(hit&&(!victim||hit.d<(regionHit(victim,x,y,c[21]+1.72+(s.jump||0),[c[13],c[14],c[15]])?.d??Infinity))){
+   const {b,cut}=hit
+   if(online())liveWorld.post([2,0,b.id,b.type,b.x,b.y,0,2,...cut])
+   else strikeBody(b,cut)
+   hitUntil=clock+.18
+   if(audio)trailSound('stone',1.18)
+   return
   }
   if(!victim)return
   if(!victim.kind&&isFox(victim.type)&&typeof companions!=='undefined'&&companions.foxCall){
    if(foxInReach(victim.ref||victim.id)!=null){hitUntil=clock+.18;companions.foxCall()}
    return
   }
+  const angle=slashAngle()
+  const key=victim.kind?personKey(victim):victim.ref?.id||victim.ref?.cutKey||victim.id
+  const cut=bladeProbe(key,+!!victim.kind,angle)?.cut||[...bladePoint(victim,x,y),angle,0]
   if(typeof room!=='undefined'&&room){
    const base=sites.find(site=>site.id===victim.id)||victim
-   liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,base.x,base.y])
+   liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,base.x,base.y,0,heavy?3:0,...cut])
    hitUntil=clock+.18
    return
   }
-  hurt(victim,true,0)
+  hurt(victim,true,0,false,0,cut,heavy)
  }
  let assisting=false
- function hurt(o,mine,age,rifle=false,part=0){
+ function hurt(o,mine,age,rifle=false,part=0,cut,heavy=false){
   if(o.ref&&(!chase()||o.ref.down))return
   if((down.get(o.id)??-Infinity)>clock-age)return
   o=o.ref?o:o.kind?actors.find(v=>v.id===o.id)||o:readAnimals(o.id)[0]||o
   const [x,y]=alpine.local(s),src={x,y,z:c[21]+1.72}
+  if(cut&&!rifle){
+   const key=o.kind?personKey(o):o.ref?.id||o.ref?.cutKey||o.id
+   rememberCut(key,+!!o.kind,cut,age)
+  }
+  if(!o.kind){
+   if(attack?.id===o.id){attack=null;scanAt=clock+.42}
+   if(age<.68)m.animalReaction?.(o.ref?.id||o.ref?.cutKey||o.id,s.time-age,o.x-x,o.y-y,0,rifle?1:.83)
+  }
   if(age<1.3)respond(src,o)
   const injuries=o.ref?labWounds:wounds
   const max=maxHealth(o),record=injuries.get(o.id)||{hp:max,condition:whole()}
   const strength=rifle?68:mine&&!online()&&state.hand===1&&fieldcraft.goods?.sword?48:32
-  record.hp-=wound(record.condition,part,strength,max)
+  record.hp-=wound(record.condition,part,heavy?strength*1.75:strength,max)
   const health=record.hp
   if(!o.ref&&!o.kind){
    if(mine&&traits[o.type]?.bold)record.angry=clock+Math.max(0,18-age)
@@ -1113,9 +1423,14 @@ const trail=(()=>{
    if(a&&!event.mine&&event.age<2)respond({x:a[1],y:a[2],z:a[3],ship:a[4]})
   })
   liveWorld.on(2,(a,event)=>{
-   if(!a){resetExperiments();wounds.clear();guards.clear();down.clear();clock=0;grace=scanAt=-1;spawn=null;swing=-2;lastWound=-10;struck=true;lastSearch=-3;return}
+   if(!a){attack=null;syncCuts();resetExperiments();wounds.clear();guards.clear();down.clear();clock=0;grace=scanAt=-1;spawn=null;swing=-2;lastWound=-10;struck=true;lastSearch=-3;return}
    const [,kind,id,type,x,y]=a
-   hurt({id:kind?[kind,x,y].join(':'):id,kind,type,x,y},event.mine&&event.age<4,event.age,a[7]===1,a[6]||0)
+   if(a[7]===2){
+    const b=bodies.find(b=>b.id===id&&!b.kind&&!b.patient)
+    if(b)strikeBody(b,a.slice(8),event.age)
+    return
+   }
+   hurt({id:kind?[kind,x,y].join(':'):id,kind,type,x,y},event.mine&&event.age<4,event.age,a[7]===1,a[6]||0,[14,16].includes(a.length)?a.slice(8):null,a[7]===3)
   })
   liveWorld.on(3,(a,event)=>{
    if(!a||event.mine||event.age>4||!enabled()||state.quest?.goal!==a[1])return
@@ -1131,11 +1446,19 @@ const trail=(()=>{
  function kit(){
   return [state.hand>=10?0:slot(state.hand)+1,state.armor+8*(globalThis.pilotStyle||0),Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
  }
- // Explicit modes (shooting, pouring, building and terraforming) keep
- // their trigger. A normal hand action equips and works in one press.
+ // Explicit targeting actions take precedence. Every other hand can
+ // harvest a specific prop. Bare terrain remains a valid brush/seed target.
  function harvest(commit){
-  if(state.hand!==-1&&state.hand!==0&&state.hand!==1&&state.hand!==5&&(state.hand!==3||ignite))return
-  if(typeof fieldcraft!=='undefined')return fieldcraft.harvestTarget?.(commit)
+  if(!enabled()||s.scoped||!globalThis.garden?.walking&&
+     (ignite||state.hand===10||inspecting()||state.hand===6&&spade===2&&forge.grade?.picking))return
+  const material=!globalThis.garden?.walking&&[-1,0,1,3,5].includes(state.hand)
+  if(typeof fieldcraft!=='undefined')return fieldcraft.harvestTarget?.(commit,material)
+ }
+ function autoEquip(){
+  const target=harvest(true)
+  if(!target)return false
+  if(target.hand!==state.hand||globalThis.garden?.walking)select(target.hand)
+  return true
  }
  const wraps=new Set(Array.isArray(state.wraps)?state.wraps.filter(id=>Number.isInteger(id)&&id>0).slice(-4096):[])
  function syncWraps(){
@@ -1185,16 +1508,17 @@ const trail=(()=>{
     remove:wraps.has(id)?()=>bandage(id,false):null}
   })
  }
- function action(){
+ function action(repeat=false,trigger=false){
   if(globalThis.garden?.walking){garden.work();return true}
   if(!enabled())return false
-  if(globalThis.fieldItems?.primary?.())return true
+  if(!repeat&&globalThis.fieldItems?.primary?.())return true
   if(typeof fieldcraft!=='undefined'&&fieldcraft.seated)return fieldcraft.beamKey('Enter')
   if(inspecting()){compare=!compare;shovelHint();return true}
+  if(state.hand===6&&spade===2&&forge.grade?.picking){forge.workShovel('Level',true);return true}
   if(state.hand<0&&assess())return true
-  if(punchFox())return true
-  const target=harvest(true)
-  if(target&&target.hand!==state.hand)select(target.hand)
+  const prone=repeat||state.hand===1&&bodyAim(...alpine.local(s))
+  if(!prone&&punchFox())return true
+  if(!prone)autoEquip()
   if(state.hand<0){select(0);return true}
   if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
   if(state.hand===11){spawnLife.hatch(eggType);return true}
@@ -1222,7 +1546,7 @@ const trail=(()=>{
   if(state.hand===0)return false
   if(state.hand===4){giants.fire();return true}
   if(state.hand===1){
-   if(clock-swing>.49+.32*dexterity()){swing=clock;struck=false;fieldcraft.swish()}
+   if(!trigger&&clock-swing>(windup?.span||.49)+.32*dexterity())swordSwing(lightStyle(),s)
   }else if(state.hand===2){
    swing=clock;struck=true
    if(state.full){
@@ -1244,21 +1568,31 @@ const trail=(()=>{
   else fieldcraft.key('KeyT')
   return true
  }
- function press(){
-  if(globalThis.garden?.walking)return action()
+ function press(source='pointer'){
+  if(globalThis.garden?.walking){garden.press(source);return true}
   if(globalThis.fieldItems?.primary?.())return true
-  if(state.hand===8)return fireBeam('pointer')
-  if(aerial())holding=s
-  return action()
+  if(state.hand===8&&!autoEquip())return fireBeam(source)
+  if(holding?.source===source)return true
+  const single=inspecting()||state.hand===6&&spade===2&&forge.grade?.picking
+  const used=action(false,true)
+  // Capture the auto-equipped tool after the first press. The repeat
+  // cannot switch tools, activate a table, toggle light or pour water.
+  if(!used&&state.hand===0)return fieldcraft.holdAxe?.(source)||false
+  if(used&&!single&&[1,4,5,6].includes(state.hand)&&!fieldcraft.seated&&!punch)
+   holding={owner:s,source,hand:state.hand,...(state.hand===1?{start:clock,armed:true,yaw:s.yaw,tilt:s.tilt}:{})}
+  return used
  }
- for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,()=>{holding=null;stopBeam(event==='blur'?null:'pointer')})
+ for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,()=>{
+  stopBeam(event==='blur'?null:'pointer',event==='pointerup')
+  if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pointer')
+ })
  globalThis.addEventListener?.('keyup',e=>{if(e.code==='KeyX')stopBeam('key')})
  function keyDown(k){
   if(!enabled())return false
   if((k==='Enter'||k==='KeyX')&&globalThis.fieldItems?.primary?.())return true
   if((k==='BracketLeft'||k==='BracketRight')&&resizeShovel(k==='BracketLeft'?-1:1))return true
   if(k==='Enter'&&typeof fieldcraft!=='undefined'&&fieldcraft.seated)return fieldcraft.beamKey(k)
-  if(state.hand===8&&k==='KeyX')return beam?.source==='key'||fireBeam('key')
+  if(state.hand===8&&k==='KeyX')return beam?.source==='key'||press('key')
   if(state.hand===8&&k==='Backspace'){forge.undo(beamMode?'beam':'remove');return true}
   if(k==='Enter'&&state.hand!==0&&typeof fieldcraft!=='undefined'&&fieldcraft.beamKey?.(k))return true
   if(state.hand===10){
@@ -1281,7 +1615,7 @@ const trail=(()=>{
   if(k==='KeyF'&&nearest){converse();return true}
   if(k==='KeyV'&&typeof handlers!=='undefined'){handlers.KeyV();return true}
   if(k==='KeyZ')refresh()
-  return k==='KeyX'&&action()
+  return k==='KeyX'&&press('key')
  }
  function surveyReady(q,x,y){
   if(q?.job!==2||q.ready||!enabled()||s.climb||s.jump>.06||s.falling||s.skid)return false
@@ -1353,20 +1687,28 @@ const trail=(()=>{
   talk.hidden=way.hidden=true
   c[247]=c[248]=0;nearest=null
   const wide=on&&!!aerial()
-  if(!wide||paused||holding!==s)holding=null
+  if(holding&&(!on||paused||holding.owner!==s||holding.hand!==state.hand||fieldcraft.placing||
+    fieldcraft.seated||globalThis.garden?.walking||globalThis.fieldItems?.priority||document.hidden))holding=null
   if(beam){
    if(!on||paused||s!==beam.owner||state.hand!==8||document.hidden)stopBeam()
   }
   const controller=typeof pad!=='undefined'&&pad.using
-  const sized=wide||on&&shaping()
+  const leveling=on&&state.hand===6&&spade===2
+  $('gradeControls').hidden=$('gradeMode').hidden=!leveling
+  if(leveling)$('dryBank').setAttribute?.('aria-pressed',String(forge.grade.mode===4))
+  if(leveling){
+   const text=(controller?'→ ':'L · ')+forge.grade.label
+   if($('gradeMode').textContent!==text)$('gradeMode').textContent=text
+  }
+  const sized=wide||leveling||on&&shaping()
   if(sizing.hidden===sized||lastPad!==controller){sizing.hidden=!sized;if(sized)showSize()}
   if(lastWide!==wide||lastPad!==controller){
    lastWide=wide;lastPad=controller
    if(on&&state.hand===6){readAt=-1;shovelHint()}
   }
-  if(!m||p.h>320||p.body!==0){watchTime=0;return}
+  if(!m||p.h>320||p.body!==(globalThis.groundId||0)){watchTime=0;return}
   const dt=previous===s?Math.max(0,Math.min(.25,s.time-lastTime)):0
-  if(previous!==s){swing=-2;struck=true;trackReset();key=null;previous=s}
+  if(previous!==s){attack=null;swing=-2;struck=true;trackReset();key=null;previous=s}
   if(typeof room!=='undefined'&&room&&joined){
    const instant=liveWorld.now()
    if(Math.abs(instant-clock)>5){
@@ -1380,19 +1722,21 @@ const trail=(()=>{
   if(on&&!paused&&s.walk&&!s.trip&&!s.exitHop){
    if(!spawn&&Number.isFinite(s.lat+s.lon+s.yaw)&&!s.wings&&!s.swim)spawn={lat:s.lat,lon:s.lon,yaw:s.yaw}
    if(dt>0)danger(x,y)
-  }
+  }else attack=null
   locate(x,y)
   if(on){
-   if(holding)action()
+   if(holding&&holding.hand!==1)action(true)
    if(state.hand===6&&spade===1)checkDam(x,y,wide)
    c[248]=state.hand===6?10:sling?12:state.hand===10?0:state.hand<5?state.hand+1:state.hand+2
    c[249]=sat((clock-swing)/.49)
    c[250]=state.hand===11?eggType:+state.full
+   if(state.hand===1)bladeFrame()
    if(state.hand===5)toolHint(fieldcraft.rockHint)
    if(state.hand===0)c[182]=1
    else{$('chop').hidden=true;c[182]=0}
   }
   let count=0,rangerSlot=-1;actors=[]
+  actorKeys?.fill(0)
   for(const item of sites){
    const d=distance(item,x,y)
    if(d>310||down.get(item.id)>clock||globalThis.fieldItems?.treating?.(item.id)||count>=64)continue
@@ -1442,6 +1786,7 @@ const trail=(()=>{
    // Ease only the rendered stride. Contacts and steering still stop
    // immediately, including when a ranger yields or a patrol turns.
    o.gait=(o.gait||0)+(motion-(o.gait||0))*(1-Math.exp(-dt*16))
+   if(actorKeys&&o.kind>=3)actorKeys[count]=personKey(o)
    if(phases)phases[count]=o.phase||0
    scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
@@ -1449,6 +1794,7 @@ const trail=(()=>{
    const b=bodies[i]
    if(!b.kind)continue
    if(!(down.get(b.id)>clock)){bodies.splice(i,1);continue}
+   if(actorKeys)actorKeys[count]=personKey(b)
    if(count<64&&distance(b,x,y)<154)
     scene.set([b.kind,b.x,b.y,b.z,b.a,-Math.max(.001,b.roll),b.x-Math.fround(b.x),b.y-Math.fround(b.y)],count++*8)
   }
@@ -1478,7 +1824,12 @@ const trail=(()=>{
    const hit=stroke;stroke=null
    if(hit.player===s&&state.hand===6&&clock-swing<.8)fieldcraft.useCraft(6,hit.mode)
   }
-  if(!struck&&clock-swing>=.164){struck=true;strike(x,y)}
+  if(!struck){
+   if(state.hand!==1||windup?.owner!==s||paused)struck=true
+   else if(clock-swing>=windup.span*(.164/.49)){
+    struck=true;strike(x,y,windup.style===2)
+   }
+  }
   if(nearest){
    talk.hidden=false;talk.textContent='Talk to '+rangers[nearest.kind-4]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'F')
   }
@@ -1486,7 +1837,7 @@ const trail=(()=>{
  }
  function draw(p){
   if(!s.walk)way.hidden=true
-  if(!s.walk&&!s.trip&&!s.homing&&!s.auto&&!s.launch&&s.body===0&&s.h<10000&&!p.mirror&&m&&state.quest){
+  if(!s.walk&&!s.trip&&!s.homing&&!s.auto&&!s.launch&&s.body===(globalThis.groundId||0)&&s.h<10000&&!p.mirror&&m&&state.quest){
    // Keep guidance visible when flying between reserves. The ground
    // engine can be paused here, so do not use a stale animal sighting.
    if(s.h>=310){
@@ -1524,9 +1875,10 @@ const trail=(()=>{
   if(loose?.label&&enabled()&&!hidden&&!panel&&!paused){
    name=loose.title;animal=slot=0
    actions=[[gamepad?pad.legend('A'):mobileDisplay?'Tap':'Enter',loose.label]]
+   if(loose.canTake)actions.push([gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E','Pick up'])
   }
   const rideable=enabled()&&!hidden&&!paused&&!panel&&typeof buggy!=='undefined'&&buggy.nearby?.()
-  if(rideable){
+  if(rideable&&!loose?.canTake){
    name=buggy.label(rideable)
    actions=[[gamepad?pad.legend('Y'):'E','Get in']]
   }
@@ -1539,10 +1891,11 @@ const trail=(()=>{
    if(name){const title=document.createElement('strong');title.textContent=name;prompt.append(title)}
    for(const [key,label] of actions){
     const ride=label==='Ride',select=label==='Adopt'||label==='Collect'
-    const row=document.createElement(ride||select||label==='Get in'||label==='Check'||label===loose?.label?'button':'span'),cap=document.createElement('kbd')
+    const row=document.createElement(ride||select||label==='Get in'||label==='Check'||label===loose?.label||loose?.canTake&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
     cap.textContent=key
     row.append(cap,' '+label)
     if(label===loose?.label)row.onclick=()=>loose.use()
+    if(loose?.canTake&&label==='Pick up')row.onclick=()=>loose.take()
     if(label==='Get in')row.onclick=()=>buggy.board()
     if(label==='Check')row.onclick=assess
     if(ride){row.className='rideAction';row.onclick=()=>companions.quickRide()}
@@ -1582,5 +1935,5 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {flush:save,attach,frame,draw,key:keyDown,assess,calendar,nearby:()=>m?readAnimals().concat(party):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return enabled()&&state.hand===5},get removing(){return enabled()&&state.hand===8},get binding(){return enabled()&&state.hand===10},get axe(){return enabled()&&state.hand===0},get tin(){return enabled()&&state.hand===2},get handTorch(){return enabled()&&state.hand===3},get igniting(){return enabled()&&state.hand===3&&ignite},get torchTool(){return enabled()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return enabled()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return enabled()&&state.hand===11},get rifle(){return state.hand===4&&enabled()},hide(){$('contextAction').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {flush:save,attach,frame,draw,key:keyDown,refreshBelt,guide,autoEquip,assess,noticeBody,calendar,nearby:()=>m?readAnimals().concat(party):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},hide(){$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

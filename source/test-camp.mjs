@@ -196,8 +196,9 @@ game.at(-3516,0);draw()
 assert(wasm.oreCount()>0)
 const veins=new DataView(wasm.memory.buffer,wasm.oreList(),4096)
 const shapes=()=>Array.from({length:wasm.oreCount()},(_,i)=>[
- veins.getInt32(i*16,true),veins.getInt32(i*16+4,true),veins.getInt32(i*16+8,true),wasm.oreCrystals(i)])
+ veins.getInt32(i*16,true),veins.getInt32(i*16+4,true),veins.getInt32(i*16+8,true),wasm.oreCrystals(i),wasm.oreScale(i)])
 const initialShapes=shapes()
+assert(initialShapes.every(row=>row[4]>=1.38&&row[4]<1.84),'large ore-bearing boulders')
 assert.deepEqual([...new Set(initialShapes.map(s=>s[3]))].sort(),[2,3,4])
 game.at(40,165);draw();game.at(-3516,0);draw()
 assert.deepEqual(shapes(),initialShapes,'Revisiting must preserve ore positions, types and crystals')
@@ -218,9 +219,11 @@ game.at(-3516,0);draw()
 assert.deepEqual(shapes(),initialShapes)
 console.log('Stable ore and crystal counts', {count,face,flat})
 }
-let mined=false
+let mined=false,expectedOre
 for(let j=0;j<wasm.oreCount();j++){
  const x=veins.getInt32(16*j,true),y=veins.getInt32(16*j+4,true)
+ const primary=veins.getInt32(16*j+8,true)
+ expectedOre=[primary+1,primary+1]
  game.at(x+.5,y-1.55);game.kit.useCraft(5);frame(.23)
  if(!game.notice.includes('/3'))continue
  for(let n=1;n<=2;n++){
@@ -230,6 +233,7 @@ for(let j=0;j<wasm.oreCount();j++){
 }
 assert(mined)
 assert.equal(bag().drops.length,2)
+assert.deepEqual(bag().drops.map(d=>d.pose[8]).sort(),expectedOre,'each attached piece yields the same mineral')
 assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,0)
 gather()
 reload();assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,2)

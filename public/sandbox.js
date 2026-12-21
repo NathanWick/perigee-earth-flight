@@ -451,10 +451,10 @@ if(typeof document!=='undefined')globalThis.fieldStation=(()=>{
   if(!experiment)return
   const text=released?experiment.again||(experiment.ground?'Ready':'Released'):experiment.action
   const done=released&&!experiment.again
-  const hint=pad.using?pad.legend('LB + →'):'Shift + Enter'
+  const hint=pad.using?pad.legend('X + →'):'Shift + Enter'
   hud.hidden=paused||!!panel||!!s.trip||!!s.body||!s.walk||!$('padWheel').hidden
   $('stationTool').hidden=!experiment.cycle
-  if(experiment.cycle)$('stationTool').textContent='Change tool · '+(pad.using?pad.legend('LB + ←'):'Shift E')
+  if(experiment.cycle)$('stationTool').textContent='Change tool · '+(pad.using?pad.legend('X + ←'):'Shift E')
   $('stationRun').disabled=$('fieldRelease').disabled=done
   $('stationRun').textContent=text+(done||mobileDisplay&&!pad.using?'':'  ·  '+hint)
   $('fieldRelease').textContent=text

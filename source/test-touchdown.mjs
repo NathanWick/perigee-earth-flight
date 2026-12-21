@@ -23,7 +23,50 @@ function flight(superSprint,input,gliding=false){
 }
 for(const c of [{forward:1},{side:1,boost:true},{lift:1},{lift:-1},{forward:1,side:-1,padPower:1,boost:true}]){
  const base=flight(false,c),fast=flight(true,c)
- assert(base>7&&Math.abs(fast/base-2.5)<.01,[c,base,fast])
+ assert(base>7&&Math.abs(fast/base-3)<.01,[c,base,fast])
+ for(const flightBoost of [2,4,100]){
+  const factor=flightBoost>4?3:flightBoost
+  assert(Math.abs(flight(true,{...c,flightBoost})/base-factor)<.01)
+ }
 }
+function distance(turbo){
+ flight(turbo,{forward:1})
+ const [x,y]=g.local()
+ return Math.hypot(x,y+32)
+}
+assert(Math.abs(distance(true)/distance(false)-3)<.01)
 assert.equal(flight(true,{},true),flight(false,{},true),'glide speed must stay gentle')
 console.log('Personal flight multiplier and unboosted glide passed')
+
+g.at(0,-32)
+Object.assign(g.s,{wings:true,gliding:true,third:true,jump:20,landLatch:true,glideAge:0,feet:0,east:0,north:51,v:51,jv:-1})
+let flail=0,caught=false
+for(let i=0;i<420;i++){
+ g.step({forward:1,boost:true});g.frame(1/120)
+ const p=g.pose()
+ if(i===23)assert(g.s.north>32,'fast release should retain momentum')
+ if(g.s.wings)flail=Math.max(flail,p[39])
+ if(!g.s.wings&&p[33]>.6)caught=true
+}
+assert(flail>.9&&caught&&g.s.v>6&&g.pose()[39]===0)
+console.log('Momentum, arm sweep, touchdown and run passed')
+
+g.at(0,-32)
+Object.assign(g.s,{third:true,wings:false,gliding:false,jump:0,jv:g.jumpSpeed,feet:0,east:0,north:0,falling:false})
+let high=0,tuck=0,frames=0,jumpTime=0
+do{
+ g.step();g.frame(1/120);frames++
+ const strength=g.pose()[7]
+ assert(Math.abs(strength-tuck)<.25,'no abrupt transition to airborne pose')
+ tuck=strength
+ if(g.s.jump>high){high=g.s.jump;jumpTime=frames}
+}while(g.s.jump&&frames<160)
+assert(high>.82&&high<.85&&frames<jumpTime*2)
+assert(g.s.impactSpeed>g.jumpSpeed)
+Object.assign(g.s,{wings:true,gliding:true,jump:8,jv:0,landLatch:true})
+for(let i=0;i<240&&g.s.wings;i++){
+ g.step()
+ if(g.s.jump>0&&g.s.jump<1)assert(g.s.jv< -8,'flight release slowed near contact')
+}
+assert(!g.s.wings&&g.s.impactSpeed>8)
+console.log('Jump height, blended pose, stronger descent and flight release passed')

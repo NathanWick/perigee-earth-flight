@@ -77,7 +77,7 @@ void garden(){
  }
 }
 void draw(){
- if(!state[0]||count>CAP-12000)return;
+ if(!state[0]||count>vertexLimit-12000)return;
  V at={state[1],state[2],state[3]};
  if(dot(at-eye,at-eye)>sq(180)||!visible(at,14))return;
  LocalRig tile;V old=modelTail;modelTail={};

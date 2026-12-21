@@ -103,6 +103,8 @@ body:has(#itemDial[open]) :is(#trailBag,#menu)[open]{visibility:hidden}
 #dialHub span,#dialHub small{font-size:clamp(10px,2.24cqw,16px)}
 #itemDial .dialExample,#padWheel .dialExample{
  position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
+ /* Give percentage-sized masks a definite cell even without intrinsic artwork. */
+ grid-template:100%/100%;
  width:10.8cqw;aspect-ratio:1;padding:.42cqw;border-radius:32%;
  color:var(--accent);background:linear-gradient(#15334b,#071e30);
  border:1px solid color-mix(in srgb,var(--accent) 64%,#133047);
@@ -132,3 +134,5 @@ body:has(#itemDial[open]) :is(#trailBag,#menu)[open]{visibility:hidden}
 #padWheel .dialExample{width:9.5cqw}
 #padWheel [data-favorite=true]::before{content:"★";position:absolute;top:-6%;right:-6%;font:700 2.8cqw/1 system-ui;color:#ffda70;background:#0d2337;border-radius:50%;padding:.37cqw;border:1px solid #ffe088aa;z-index:3}
 #padWheel .dialExample[data-favorite=true]::before{font-size:1.8cqw}
+
+#itemDial svg.siteArt{stroke:currentColor;stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}

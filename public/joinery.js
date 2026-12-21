@@ -74,6 +74,7 @@ function createJoinery(){
    return {f,side:a+b>0?1:0,reverse:a>0?1:0}
   }
  }
+ const penSizes={paddock:4,meadowPen:6,aviary:4,burrowPen:3}
  const recipes=[['sawn','Sawn plank',1],['pillar','Pillar',1],['fence','Fence',3],['door','Door',3],['gate','Gate',4],['tracks','Tracks',4],['rack','Log rack',4]]
  // Journal recipe numbers are permanent. Append new entries at the end.
  // The thumbnail, placement preview and saved assembly use the same parts.
@@ -95,7 +96,13 @@ function createJoinery(){
   ['signpost','Trail sign',1,'Garden'],['potting','Garden table',3,'Garden'],['wheel','Water wheel',5,'Garden'],
   // Only append. Recipe numbers and individual member indices are journal IDs.
   ['paddock','Animal pen',12,'Zoo'],['manger','Feeding rack',2,'Zoo'],['trough','Water trough',2,'Zoo'],
-  ['shade','Shade den',5,'Zoo'],['perches','Climbing tree',3,'Zoo'],['forage','Forage patch',2,'Zoo']
+  ['shade','Shade den',5,'Zoo'],['perches','Climbing tree',3,'Zoo'],['forage','Forage patch',2,'Zoo'],
+  ['meadowPen','Pasture · 12 m',18,'Zoo'],['aviary','Aviary · 8 m',16,'Zoo'],['burrowPen','Small run · 6 m',8,'Zoo'],
+  ['hayCradle','Hay cradle',3,'Zoo'],['browse','Leaf tower',3,'Zoo'],['nectar','Nectar stand',2,'Zoo'],
+  ['fishTray','Fish bar',2,'Zoo'],['nestBox','Nesting loft',4,'Zoo'],['tunnel','Burrow tunnel',3,'Zoo'],
+  ['bask','Basking deck',3,'Zoo'],['scratcher','Scratching frame',3,'Zoo'],['roost','Roost ladder',3,'Zoo'],
+  ['craftTable','Crafting table · 1.6 m',3,'Tables'],['workTable','Workshop table · 3 m',6,'Tables'],
+  ['fieldTable','Field station · 5 m',10,'Tables']
  ]
  recipes.push(...furniture)
  // Dimensions are in metres. Front is -Y. Planks run along the grain
@@ -175,18 +182,96 @@ function createJoinery(){
    for(let i=0;i<n;i++)post((i-(n-1)/2)*(w-.25)/n,y,h-.45,.033,.45)
   }
   switch(key){
-   case 'paddock':
-    for(const [x,y] of [[-4,-4],[4,-4],[4,4],[-4,4],[-1.2,-4],[1.2,-4]])post(x,y,1.52,.12)
-    for(const h of [.3,.78,1.26]){
-     box(0,4,h,8,.12,.2)
+   case 'meadowPen':case 'aviary':case 'burrowPen':case 'paddock':{
+    // Keep the original 27 members and the gate hinge in journal order.
+    const d=penSizes[key],tall=key==='aviary',low=key==='burrowPen'
+    for(const [x,y] of [[-d,-d],[d,-d],[d,d],[-d,d],[-1.2,-d],[1.2,-d]])post(x,y,tall?3.8:low?1.08:1.52,.12)
+    for(const h of low?[.18,.54,.9]:[.3,.78,1.26]){
+     box(0,d,h,2*d,.12,.2)
      for(const s of signs){
-      box(s*4,0,h,.12,8,.2)
-      box(s*2.6,-4,h,2.8,.12,.2)
+      box(s*d,0,h,.12,2*d,.2)
+      box(s*(d+1.2)/2,-d,h,d-1.2,.12,.2)
      }
     }
-    for(const x of [-1.06,1.06])post(x,-4,1.27,.073,.14)
-    for(const h of [.29,.78,1.27])box(0,-4,h,2.16,.112,.15)
-    beam([-1.06,-4.08,.23],[1.06,-4.08,1.31],.065)
+    for(const x of [-1.06,1.06])post(x,-d,1.27,.073,.14)
+    for(const h of [.29,.78,1.27])box(0,-d,h,2.16,.112,.15)
+    beam([-1.06,-d-.08,.23],[1.06,-d-.08,1.31],.065)
+    if(tall){
+     rim(8.12,8.12,3.77,.15,.12)
+     for(let i=-5;i<=5;i++){
+      const x=.68*i
+      box(x,0,3.86,.082,8.1,.1)
+      for(const s of signs){
+       post(s*d,x,3.69,.033)
+       if(s>0||Math.abs(x)>1.2)post(x,s*d,3.69,.033)
+      }
+     }
+     rail(0,-d,2.34,2.48,.08)
+    }
+    if(key==='meadowPen')for(const s of signs){
+     post(s*3,d,1.54,.11);post(s*d,0,1.54,.11)
+     beam([s*(d-2),d,.27],[s*d,d,1.39],.07)
+    }
+    break
+   }
+   case 'hayCradle':
+    legs(.84,.4,.92,.07);slats(1.8,.84,.25,4)
+    for(const s of signs){
+     rail(0,.4*s,.88,1.83,.068)
+     for(let i=-3;i<=3;i++)post(i*.22,s*.4,.62,.035,.26)
+     box(.84*s,0,.56,.1,.85,.62)
+    }
+    break
+   case 'browse':case 'nectar':{
+    const tall=key==='browse'
+    box(0,0,.08,1.05,.92,.16)
+    post(0,0,tall?2.92:1.3,.13)
+    for(const s of signs){
+     const h=tall?2.06+s*.54:1+s*.17
+     beam([0,0,h-.52],[s*.64,0,h],.072)
+     box(s*.64,0,h,.76,.62,.09)
+     for(const j of signs)rail(s*.64,j*.27,h+.075,.75,.05)
+     if(tall)for(let j=-1;j<=1;j++)post(s*.93,j*.21,.32,.043,h)
+    }
+    break
+   }
+   case 'fishTray':
+    legs(.69,.33,.65);slats(1.6,.78,.54,4);rim(1.66,.83,.65,.18)
+    for(const x of [-.26,.26])box(x,0,.65,.06,.75,.18)
+    break
+   case 'nestBox':
+    legs(.52,.41,1.54,.084)
+    slats(1.38,1.12,1.39,5)
+    box(0,.47,1.85,1.32,.1,.92)
+    for(const s of signs){
+     box(s*.61,0,1.85,.1,1,.92);box(s*.46,-.47,1.85,.37,.1,.92)
+    }
+    box(0,0,2.33,1.64,1.36,.14);rail(0,-.62,1.41,1.48,.08)
+    break
+   case 'tunnel':
+    for(let i=0;i<=12;i++){
+     const a=i*Math.PI/12,x=.57*Math.cos(a),z=.1+.57*Math.sin(a)
+     beam([x,-.93,z],[x,.93,z],.097)
+    }
+    break
+   case 'bask':
+    legs(.91,.54,.42,.1);slats(2.1,1.33,.4,6,.12)
+    for(let i=-2;i<=2;i++)board([i*.2,-.64,.4],[i*.2,-1.55,.06],.098,.06,X)
+    break
+   case 'scratcher':
+    for(const s of signs){
+     post(s*.7,0,1.8,.13);box(s*.7,0,.09,.36,1.24,.18)
+    }
+    for(const h of [.46,1.52])rail(0,0,h,1.56,.14)
+    for(let i=-3;i<=3;i++)post(i*.14,0,1.1,.056,.44)
+    break
+   case 'roost':
+    for(const s of signs){
+     box(s*.6,0,.09,.18,1.6,.18)
+     beam([s*.6,-.7,.14],[s*.6,.66,2.17],.07)
+     post(s*.6,.66,2.16,.064)
+    }
+    for(let i=1;i<=5;i++)rail(0,-.7+i*.27,.14+i*.4,1.62,.071)
     break
    case 'manger':
     legs(.71,.33,.92)
@@ -389,6 +474,13 @@ function createJoinery(){
     }
     rail(0,0,.42,1.85,.066)
     break
+   case 'craftTable':table(1.6,1.1,.84);break
+   case 'workTable':table(3,1.65,.84,true);break
+   case 'fieldTable':
+    table(5,2.6,.84,true)
+    for(const s of signs)post(0,s*1.18,.8,.077)
+    box(0,0,.75,.17,2.5,.1)
+    break
    case 'sideTable':table(.62,.58,.61);break
    case 'lowTable':table(1.32,.75,.39);slats(1.14,.59,.12,3,.054);break
    case 'writing':
@@ -553,7 +645,16 @@ function createJoinery(){
    for(let i=-2;i<=2;i++)board([i*.6,-.96,0],[i*.6,.96,0],.094,.052,along)
    for(const y of [-.63,.63])board([-1.5,y,.12],[1.5,y,.12],.065,.068,across)
   }
-  if(kind===7){
+  // New kits stamp a 36 cm profile. Do not enlarge an old rack
+  // through the surrounding walls when replaying a saved workshop.
+  if(kind===7&&r===.36){
+   for(const i of [0,-1,1,-2,2,-3,3])board([-2.05,i*.426,.175],[2.05,i*.426,.175],.205,.055,across)
+   for(const x of [-1.65,0,1.65]){
+    board([x,-1.7,.06],[x,1.7,.06],.11,.06,along)
+    for(const y of [-1.56,1.56])beam([x,y,.12],[x,y,2.52],.092)
+   }
+   for(const y of [-1.56,1.56])for(const z of [.58,2.27])beam([-1.65,y,z],[1.65,y,z],.07)
+  }else if(kind===7){
    // The middle slat defines the moving local frame for all twelve bays.
    for(const y of [0,-.47,.47])board([-1.34,y,.175],[1.34,y,.175],.225,.055,across)
    for(const x of [-1.08,1.08]){
@@ -674,7 +775,7 @@ function createJoinery(){
   const target=post?[[0,0,1],cross([0,0,1],dir),scale(dir,-1)]:[dir,cross([0,0,1],dir),[0,0,1]]
   return angles(v=>target.reduce((sum,a,i)=>add(sum,scale(a,dot(v,from[i]))),[0,0,0]))
  }
- return {wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
+ return {penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
 }
 
 // Each join, move or cut is a single ordered edit. Rebuild the operation
@@ -789,13 +890,6 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(!to||!from)return {problem:'Wood turned · pick again'}
   if(Math.hypot(...geo.sub(to,from))>28.01)return {problem:'Too far apart'}
   const poses=geo.transform(right.map(pose),from,to,v=>v)
-  if(left.some(t=>poses.some(q=>geo.touching(q,pose(t),-.015))))return {problem:'Overlap · pick facing edges'}
-  const moving=new Set(right)
-  for(const t of beams.values()){
-   if(t.stage!==3||moving.has(t)||left.includes(t))continue
-   const p=pose(t),r=Math.hypot(...geo.span(p))*.5+p[6]+(p[12]||0)
-   if(poses.some(q=>Math.hypot(...geo.sub(geo.mid(p),geo.mid(q)))<r+Math.hypot(...geo.span(q))*.5+q[6]+(q[12]||0)&&geo.touching(q,p,-.025)))return {problem:'Other wood in the way'}
-  }
   return {from,to,poses,payload:[12,...b.ids,left.length,right.length,...oa,...ob]}
  }
  function payload(t,action,...args){return t.rig?[action,...args,...center(t)]:[action,...args]}
@@ -852,7 +946,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    item.controls.push(control)
    for(const i of ids)list[i].control=control
   }
-  if(key==='paddock')motion('gate',range(21,6),[4],[-1.2,-4,0,-1.2,-4,1],-1.55)
+  if(geo.penSizes[key])motion('gate',range(21,6),[4],[-1.2,-geo.penSizes[key],0,-1.2,-geo.penSizes[key],1],-1.55)
   if(key==='cupboard')for(const i of [0,1]){
    const side=i?1:-1
    motion(i?'right door':'left door',[5+i*2,6+i*2],[i],[side*.59,-.31,0,side*.59,-.31,1],side*1.56)
@@ -1289,34 +1383,68 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(!rack)return
   const root=rack[0],g=root.group
   if(!g||!rack.every(u=>u.stage===3&&g.has(u)))return
-  const loads=[...g].filter(u=>u.rack===rack&&u.bay!=null&&u.cm===300)
-  const slot=Array.from({length:12},(_,i)=>i).find(i=>!loads.some(u=>u.bay===i))
-  return {root,loads,slot}
+  const loads=[...g].filter(u=>u.rack===rack&&u.bay!=null)
+  const capacity=rack.length===20?48:12
+  const taken=new Set(loads.map(u=>u.bay))
+  let slot=0
+  while(taken.has(slot))slot++
+  return {root,loads,capacity,slot:slot<capacity?slot:null}
  }
- function cargoPose(root,slot,bark){
+ function cargoPose(root,slot,bark,len=3,r=.18){
   const p=root.pose,along=geo.unit(geo.span(p)),side=p.slice(9,12),up=geo.cross(along,side)
-  const mid=geo.add(geo.mid(p),geo.add(geo.scale(side,(slot%4-1.5)*.32),geo.scale(up,.215+Math.floor(slot/4)*.32)))
-  const half=geo.scale(along,1.5)
-  return [...geo.sub(mid,half),...geo.add(mid,half),.16,bark,4]
+  let offset=(slot%4-1.5)*.32,height=.215+Math.floor(slot/4)*.32
+  if(root.rack.length===20){
+   // Place the unchanged cylinder against the lowest available support.
+   // Work in the slat frame so tilted and relocated racks stack the same.
+   const occupied=[]
+   for(const t of root.group)if(t.rack===root.rack&&t.bay!=null){
+    const d=geo.sub(geo.mid(t.pose),geo.mid(p))
+    occupied.push([geo.dot(d,side),geo.dot(d,up),t.r])
+   }
+   height=Infinity
+   for(let j=0;j<8;j++){
+    const u=(j-3.5)*.36
+    if(Math.abs(u)+r>1.46)continue
+    let z=.055+r
+    for(const [x,h,radius] of occupied){
+     const overlap=(radius+r)**2-(u-x)**2
+     if(overlap>1e-7)z=Math.max(z,h+Math.sqrt(overlap))
+    }
+    if(z<height-.0001){offset=u;height=z}
+   }
+   if(height+r>2.35)return
+  }else r=.16
+  const mid=geo.add(geo.mid(p),geo.add(geo.scale(side,offset),geo.scale(up,height)))
+  const half=geo.scale(along,len/2)
+  return [...geo.sub(mid,half),...geo.add(mid,half),r,bark,4]
  }
  function transfer(t,action,v,token){
   const state=rackState(t)
-  if(!state||t!==state.root||v.length!==2)return
-  const {slot,loads}=state
+  if(!state||t!==state.root)return
+  const {slot,loads,capacity}=state
   if(action===22){
+   if(v.length!==2)return
    const log=lookup(v)
    if(!log||!loads.includes(log))return
    const rest=parts(t).filter(u=>u!==log)
    group(rest,token,links(t).filter(e=>e.a!==log&&e.b!==log))
-   log.stage=4;log.group=null
+   log.group=null;delete log.rack;delete log.bay
+   if(!log.timber)log.stage=4
    return log
   }
-  const [index,bark]=v
-  if(index!==slot||t.group.size>=limit||bark<0||bark>0xffffff)return
-  const p=cargoPose(t,slot,bark)
-  for(const u of beams.values())if(u.stage===3&&u.rack!==t.rack&&geo.touching(p,u.pose,-.015))return
-  const log=build(token)(p,300)
-  log.rack=t.rack;log.bay=slot
+  // Pack logs use the original [slot,bark] operation. Physical logs
+  // either reference a live piece or carry the measurements of a kit.
+  if(v[0]!==slot||t.group.size>=limit||v.length<2||v.length>4||v.length>2&&capacity!==48)return
+  const src=v.length===3?lookup(v.slice(1)):null
+  if(v.length===3&&(!src||src.group||src.item||src.rig||src.stock||src.board||src.loose||src.rack||pose(src)[12]))return
+  const bark=src?src.bark:v[1],cm=src?src.cm:v.length===4?v[2]:300
+  const r=src?src.r:v.length===4?v[3]/1e6:.18
+  if(bark<0||bark>0xffffff||cm<=0||cm>2047||!(r>0&&r<=.64))return
+  const p=cargoPose(t,slot,bark,cm/100,r)
+  if(!p)return
+  for(const u of beams.values())if(u!==src&&u.stage===3&&u.rack!==t.rack&&geo.touching(p,u.pose,-.015))return
+  const log=src?adopt(src,center(src)):build(token)(p,cm)
+  log.pose=p;log.rack=t.rack;log.bay=slot;log.timber=v.length>2
   group([...parts(t),log],token,[...links(t),{a:t,b:log}])
   return log
  }
@@ -1383,7 +1511,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(!single)for(const u of list){
    if(!u.rack||u!==u.rack[0]||!u.rack.every(t=>copy.has(t)))continue
    const rack=u.rack.map(t=>copy.get(t))
-   for(const t of list)if(t.rack===u.rack)Object.assign(copy.get(t),{rack,bay:t.bay})
+   for(const t of list)if(t.rack===u.rack)Object.assign(copy.get(t),{rack,bay:t.bay,timber:t.timber})
   }
   group(copies,token,single?[]:links(t).map(({a,b,offset})=>({a:copy.get(a),b:copy.get(b),offset:offset&&rotate(offset)})))
  }
@@ -1423,10 +1551,6 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const rail=[...start,...geo.add(start,geo.scale(n,length)),r,raw[7],4]
   if(raw[12])rail.push(-n[1],n[0],0,h)
   if(!geo.touching(rail,a.pose,.003)||!short&&!geo.touching(rail,b.pose,.003))return
-  for(const u of beams.values()){
-   if(u.stage!==3||u===a||u===b||u===t||Math.hypot(u.pose[0]-x[0],u.pose[1]-x[1])>gap+22)continue
-   if(geo.touching(rail,u.pose,-.015))return
-  }
   return {rail,gap,same,length,short,over,first,last}
  }
  // Fit a single stack of parallel courses. Keep the vertical spacing,
@@ -1482,11 +1606,6 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    const p=[...(forward?x:y),...(forward?y:x),...src.slice(6)]
    if(src[12])p.splice(9,3,...rotate(src.slice(9,12)))
    poses.push(p)
-  }
-  const mid=geo.mid(poses[0])
-  for(const t of beams.values()){
-   if(t===a||t===b||t.stage!==3||!copy&&list[0].group.has(t)||Math.abs(t.pose[0]-mid[0])>34||Math.abs(t.pose[1]-mid[1])>34)continue
-   if(poses.some(p=>geo.touching(p,t.pose,-.034)))return
   }
   return {poses,posts,rotate}
  }

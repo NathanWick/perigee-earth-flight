@@ -26,7 +26,7 @@ float lastFall,lastCut,lastX,lastY;
 // only, even when none of their VBOs were uploaded on the latest frame.
 // Do not advance the simulation or retain a second CPU copy of the world.
 void pickScene(){
- masonry();rooms::draw();sanctuary::galleries();winter::square();forestScene();drawShip();
+ masonry();rooms::draw();sanctuary::galleries();commons::draw();winter::square();forestScene();drawShip();
 }
 void invalidate(){
  terrainBands::reset();
@@ -51,7 +51,7 @@ void draw(){
  // Build the shell once, in its normal panoramic guard band. If the
  // cut opened a window, the exterior is resident in this same frame.
  auto &rock=strata::stonework::retained;
- bool checkOpening=panorama&&rock.valid&&rock.rev!=revision;
+ bool checkOpening=panorama&&rock.valid&&rock.rev!=revision&&!bedCache::onlyTilled(rock.rev);
  if(checkOpening){
   auto &b=batch[Blocks];
   b={eye,cameraTail,front,right,aspect,viewScale,T,wet,cloud,params[144],params[131],params[134],params[245],chartEast,grove::star,revision,true};
@@ -130,7 +130,7 @@ void draw(){
    if(level!=firstRing)cost=2;
   }
   if(!b.valid||T<b.time||params[144]!=b.quality||params[131]!=b.season||
-      (i!=Sky&&b.stamp!=revision)||(i==Trees&&action)||
+      (i!=Sky&&b.stamp!=revision&&(i==Land||i==Grass||!bedCache::onlyTilled(b.stamp)))||(i==Trees&&action)||
       ab(wet-b.rain)>(i==Sky?.055f:.12f)||params[134]!=b.weather||(i==Sky&&ab(cloud-b.cover)>.075f)||
       dot(grove::star-b.light,grove::star-b.light)>.00016f||(i==Sky&&ab(params[245]-b.flash)>.12f))cost=2;
   load[i]=cost;
@@ -172,7 +172,7 @@ void draw(){
     if(panorama)guard=130;
     masonry();
     break;
-   case Village: keeps::draw();rooms::draw();sanctuary::galleries();winter::square();break;
+   case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();winter::square();break;
    case Trees:
     cachedGrove=sector;
     if(sector){

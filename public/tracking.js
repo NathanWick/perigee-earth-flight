@@ -26,8 +26,7 @@ const wildlifeTrail=(()=>{
     best=score
    }
   }
-  const pad={...q};displace(pad,-14*Math.sin(q.yaw),-14*Math.cos(q.yaw))
-  q.ship={lat:pad.lat,lon:pad.lon,yaw:q.yaw}
+  keepShip(q,s)
   for(const k of ['time','climate','cover','rain','charge'])q[k]=s[k]
   q.visited=true;q.tracking={i,hx,hy}
   pendingFlight=null;openPanel('');s=q;firstPerson=true;joyX=joyY=0
@@ -36,7 +35,7 @@ const wildlifeTrail=(()=>{
  function draw(p){
   if(!s.tracking)return
   const {i,hx,hy}=s.tracking,[x,y]=alpine.local(p)
-  if(!s.walk||s.body!==0||Math.hypot(hx-x,hy-y)>100){delete s.tracking;return}
+  if(!s.walk||s.body!==(globalThis.groundId||0)||Math.hypot(hx-x,hy-y)>100){delete s.tracking;return}
   if(hidden||panel)return
   const data=alpine.sighting(),profile=lifeProfiles[i]
   const [u,v,z,state,count]=data

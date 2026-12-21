@@ -1,3 +1,12 @@
+:root{
+ --art-travel:url(voyage.svg);
+ --art-world:url(reserve8.webp);
+ --art-foot:url(reserve6.webp);
+ --art-pilot:url(gear00.webp);
+ --art-moon:url(compact/lunar.jpg);
+ --art-choices:url(choices.svg);
+ --art-snacks:url(snacks.svg);
+}
 /* Compact pause groups, shared pictograms and the travel drawer. */
 [data-icon]::before{content:'';display:inline-block;width:20px;height:20px;flex:none;background:var(--picColor,#9ae7ed);mask:var(--pic) center/contain no-repeat;vertical-align:middle}
 #menu #quickOptions,#menu .optionGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -23,10 +32,10 @@
  #menu #quickOptions :is(#padTravel,.scenic) strong{font-size:16px}
 }
 #menu #padTravel:before,#menu .scenic:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--image);transition:transform .35s}
-#menu #padTravel{--image:linear-gradient(0deg,#061723,#07172167 65%,transparent),url(voyage.svg) right center/cover}
-#menu .scenic{--image:linear-gradient(0deg,#061723 0%,#07172167 54%,transparent),url(reserve8.webp) center 47%/cover}
-#menu .scenic[data-page="gearPage"]{--image:linear-gradient(0deg,#151e28,#25180f55 60%,transparent),url(reserve6.webp) center/cover}
-#menu .scenic.pilotCard{--image:linear-gradient(0deg,#051c33,transparent 65%),url(gear00.webp) center 120%/100% auto no-repeat,linear-gradient(#2f7098,#101933)}
+#menu #padTravel{--image:linear-gradient(0deg,#061723,#07172167 65%,transparent),var(--art-travel) right center/cover}
+#menu .scenic{--image:linear-gradient(0deg,#061723 0%,#07172167 54%,transparent),var(--art-world) center 47%/cover}
+#menu .scenic[data-page="gearPage"]{--image:linear-gradient(0deg,#151e28,#25180f55 60%,transparent),var(--art-foot) center/cover}
+#menu .scenic.pilotCard{--image:linear-gradient(0deg,#051c33,transparent 65%),var(--art-pilot) center 120%/100% auto no-repeat,linear-gradient(#2f7098,#101933)}
 #menu #quickOptions :is(#padTravel,.scenic):hover{border-color:#b9f5ff}
 #menu #quickOptions :is(#padTravel,.scenic):hover:before{transform:scale(1.035)}
 #menu #padTravel strong{font:19px Space;line-height:1.1}
@@ -296,7 +305,7 @@ body.pinFlight :is(#hud,#drawer,#pacing,#padHints){visibility:hidden}
 }
 body:has(#chartPanel:not([hidden])) #hud{visibility:hidden}
 
-#drawer .orb.luna{background:radial-gradient(circle at 38% 35%,transparent 39%,#0a172b30 60%,#030816c9 77%),url(compact/lunar.jpg) center / 260% auto;box-shadow:inset 1px 1px 2px #ffffff40,0 0 14px #9cd6ff35}
+#drawer .orb.luna{background:radial-gradient(circle at 38% 35%,transparent 39%,#0a172b30 60%,#030816c9 77%),var(--art-moon) center / 260% auto;box-shadow:inset 1px 1px 2px #ffffff40,0 0 14px #9cd6ff35}
 #drawer #findMoon{width:100%;margin:-4px 0 14px;min-height:40px;color:#b7e2f5;font:14px Space}
 
 /* The same picture always accompanies an action in a list, a wheel,
@@ -334,9 +343,11 @@ body:has(#chartPanel:not([hidden])) #hud{visibility:hidden}
 :is([data-icon="flame"]){--choice:71.42857% 100%}
 :is([data-icon="camera"]){--choice:85.71429% 100%}
 :is(#chooseEgg){--choice:100.0% 100%}
-:is(#ridePet,.rideAction,#petSnack,#findPets,[data-icon="paw"],#godButton,#fieldButton,[data-icon="lab"],[data-icon="home"],#petSave,[data-icon="pack"],[data-icon="drop"],[data-rain],[data-icon="sun"],[data-icon="pin"],[data-icon="craft"],[data-icon="flame"],[data-icon="camera"],#chooseEgg)::before {
+[data-icon="animals"]{--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.8' d='M4 14C4 9 8 2 12 2s8 7 8 12a8 8 0 0 1-16 0ZM5 11l4 3 3-3 3 3 4-3M7 7h10'/%3E%3C/svg%3E")}
+[data-icon="craft"]{--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m3 18 10-10 3 3L6 21zM6 6l5-4h4l7 7-4 4-7-7z'/%3E%3C/svg%3E")}
+:root:not(.missing-choices) :is(#ridePet,.rideAction,#petSnack,#findPets,[data-icon="paw"],#godButton,#fieldButton,[data-icon="lab"],[data-icon="home"],#petSave,[data-icon="pack"],[data-icon="drop"],[data-rain],[data-icon="sun"],[data-icon="pin"],[data-icon="craft"],[data-icon="flame"],[data-icon="camera"],#chooseEgg)::before {
  content:"";flex:none;display:inline-block;width:30px;height:30px;vertical-align:middle;mask:none;
- background: url(choices.svg) var(--choice) / 800% 200% no-repeat !important;
+ background: var(--art-choices) var(--choice) / 800% 200% no-repeat !important;
 }
 #bonds #ridePet::before{width:40px;height:40px}
 #dialChoices .dialBadge[data-icon]::before {width:72%;height:72%}
@@ -357,7 +368,7 @@ body:has(#chartPanel:not([hidden])) #hud{visibility:hidden}
 #bonds [data-food=Plankton]{--snack:85.7143%}
 #bonds :is(#callPets,[data-food])::before{
  content:"";flex:none;display:inline-block;vertical-align:middle;width:30px;height:30px;
- background:url(snacks.svg) var(--snack,100%) center / 800% 100% no-repeat !important
+ background:var(--art-snacks) var(--snack,100%) center / 800% 100% no-repeat !important
 }
 #petTreats [data-food]::before{display:block;margin:0 auto 3px}
 @media(pointer:coarse),(max-width:850px){

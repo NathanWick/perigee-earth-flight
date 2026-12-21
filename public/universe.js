@@ -6,7 +6,8 @@ function hash01(n){n=Math.imul(n^n>>>16,0x45d9f3b);n=Math.imul(n^n>>>16,0x45d9f3
 function validBody(n){return Number.isInteger(n)&&n>=0&&(n<=9||n>=100&&n<100+4608*2048*4)}
 function starOf(n){return n<100?9:n-n%4}
 function kind(n){return n<10?n:n%4===0?9:10+Math.floor(hash01(n)*4)}
-function solid(n){const k=kind(n);return k<5||k>9}
+// Giant planets have a fictional walkable cloud crust. Stars stay orbital.
+function solid(n){return kind(n)!==9}
 function titleOf(n){
  if(n<10)return solarNames[n]
  const a=starOf(n),v=(a-100)/4
@@ -47,7 +48,7 @@ function displace(q,e,n){
 // fixed-scale chart. Apply exactly the displacement that was swept.
 function chartMove(q,dx,dy){
  if(!dx&&!dy)return
- if(q.body!==0)return displace(q,dx,dy)
+ if(q.body!==(globalThis.groundId||0))return displace(q,dx,dy)
  let lat=q.lat+dy/R,lon=q.lon+dx/(R*Math.cos(HOME_LAT))
  if(Math.abs(lat)>Math.PI/2)lat=Math.asin(Math.sin(lat))
  if(Math.abs(lon)>Math.PI)lon=Math.atan2(Math.sin(lon),Math.cos(lon))
@@ -61,7 +62,7 @@ function surfaceDelta(q,lat,lon){
  const dy=lat-q.lat,dx=lon-q.lon
  // Nearby objects and the parked hull are drawn in chart metres.
  // Keep long-range navigation and orbital distances on the sphere.
- if(q.walk&&q.body===0){
+ if(q.walk&&q.body===(globalThis.groundId||0)){
   const east=dx*R*Math.cos(HOME_LAT),north=dy*R,d=Math.hypot(east,north)
   if(d<1600)return [east,north,d]
  }
@@ -92,7 +93,7 @@ function exitShip(q,animate=false){
  // outside the 4.6 m hull collider, then try the opposite wing.
  const a=q.yaw,s=Math.sin(a),c=Math.cos(a)
  const offset=(r,f)=>[r*c+f*s,f*c-r*s]
- const earth=q.body===0&&typeof alpine!=='undefined'
+ const earth=q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined'
  const ground=typeof alpine!=='undefined'?alpine.height(q):0
  let best
  for(const [r,f] of [[4.8,1.6],[-4.8,1.6],[5.6,.4],[-5.6,.4],[4,3.6],[-4,3.6],[6.4,2],[-6.4,2]]){
@@ -195,7 +196,7 @@ function board(q){
 // Fixed-step traction. Project gravity down the terrain tangent. The
 // release threshold is lower than breakaway to avoid chatter on rocks.
 function slopeStep(q,dt,drive){
- if(q.body!==0||drive||q.jump>0||q.jv>0||typeof alpine==='undefined'){
+ if(q.body!==(globalThis.groundId||0)||drive||q.jump>0||q.jv>0||typeof alpine==='undefined'){
   q.skid=0;return
  }
  const grade=alpine.gradient?.(q)
@@ -331,8 +332,8 @@ function stepSkydive(q,dt,c){
 function landOnFoot(q){
  if(q.jv<-.45){
   // Capture the approach before the contact solver removes its velocity.
-  // An assisted descent brakes at the end, but the pilot still braces.
-  q.plantTime=q.time
+  // A flight release lands with a deeper knee bend.
+  q.plantTime=q.time;q.glideTouch=!!(q.gliding&&q.wings)
   q.plantForce=q.wings?Math.min(1,.8-q.jv*.045):Math.min(.84,-q.jv*.09)
  }
  if(q.jv< -3.5){q.impactSpeed=-q.jv;q.impactTime=q.time}
@@ -375,7 +376,10 @@ function swimStep(q,dt,c){
 // Player tuning only. Keep the relative gravity of each world and
 // leave flight, free objects, and the boarding animation independent.
 const jumpSpeed=4.4
-function footGravity(q){return 1.18*localGravity(q.body,q.jump)}
+function footGravity(q){
+ // Heavier descent without changing takeoff speed, jump height or mounts.
+ return (!q.riding&&q.jv<0?1.42:1.18)*localGravity(q.body,q.jump)
+}
 // Yaw remains the sightline for tools. The body holds its heading during
 // a stationary orbit, including when the camera passes the front of the suit.
 function canOrbitWalker(q){
@@ -394,15 +398,14 @@ function walkHeading(q,dt,c){
  const free=canOrbitWalker(q),moving=c.forward||c.side||q.v>=.12
  if(!free){q.walkOrbit=q.orbitReturn=0}
  else if(q.walkOrbit&&(moving||q.orbitReturn)){
-  // Ease behind the original heading, even for a brief tap of the stick.
-  // Forward motion uses that heading immediately, never the returning lens.
-  const left=q.orbitReturn||1,t=Math.max(0,left-dt/.4)
+  // Travel follows the sightline immediately. Ease the body and foot
+  // probes through the short arc to that heading, even on a brief tap.
+  const left=q.orbitReturn||1,t=Math.max(0,left-dt/.32)
   const offset=t?t*t*(3-2*t)/(left*left*(3-2*left))*q.walkOrbit:0
-  q.yaw+=offset-q.walkOrbit
   q.walkOrbit=offset;q.orbitReturn=t
  }
  turnWalker(q,(c.look||0)*dt*(q.scoped?.32:2.15),free&&!moving&&!q.orbitReturn)
- return q.yaw-(q.walkOrbit||0)
+ return q.yaw
 }
 function run(q,dt,c){
  if(q.ship?.altitude>0){
@@ -423,7 +426,7 @@ function run(q,dt,c){
  }
  const heading=walkHeading(q,dt,c)
  q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
- if(!q.body&&typeof fieldcraft!=='undefined'&&fieldcraft.seatStep?.(q,dt,c))return
+ if((q.body||0)===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.seatStep?.(q,dt,c))return
  if(q.wings&&solid(q.body)&&typeof forge!=='undefined'&&forge.soar){
   // Keep the swimmer's actual height and vertical air interval while
   // surfacing. A flooded tunnel may require steering to an open pocket.
@@ -439,8 +442,8 @@ function run(q,dt,c){
   forge.soar(q,dt,c)
   return
  }
- if(q.body===0&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
- if(q.body===0&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
+ if(q.body===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
+ if(q.body===(globalThis.groundId||0)&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
  const f=c.forward||0,x=c.side||0
  const drive=c.boost&&(f||x)
  q.dashTime=drive?(q.dashTime||0)+dt:0
@@ -454,7 +457,7 @@ function run(q,dt,c){
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
  q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
  q.north=mix(q.north,(f*Math.cos(heading)-x*Math.sin(heading))*speed,a)
- if(!q.body&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
+ if((q.body||0)===(globalThis.groundId||0)&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
   const air=alpine.gust(...alpine.local(q),q.jump)
   if(air&&!alpine.belowRock(q)){
    q.east+=a*air[0];q.north+=a*air[1]
@@ -479,7 +482,7 @@ function run(q,dt,c){
   if(!q.falling){q.jump+=(q.jv+.5*dt*g)*dt;if(q.jump<=0)landOnFoot(q)}
  }
  if(q.v<.012){q.v=q.east=q.north=0}
- const sculpted=q.body===0&&typeof forge!=='undefined'&&forge.active()
+ const sculpted=q.body===(globalThis.groundId||0)&&typeof forge!=='undefined'&&forge.active()
  if(sculpted)forge.settle(q)
  else q.feet=undefined
  if(q.v>0||q.falling){
@@ -492,7 +495,7 @@ function run(q,dt,c){
    }
   }
   let dx=q.east*dt,dy=q.north*dt
-  const terrain=q.body===0&&typeof alpine!=='undefined'
+  const terrain=q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined'
   if(terrain){
    ;[dx,dy]=alpine.deflect(q,dx,dy)
    // A wall removes the blocked velocity, including the walking bob.
@@ -599,8 +602,14 @@ function driveView(q,p){
 
 // Every launch, including invitation links, begins in the same Earth clearing.
 // Spread arrivals around the trail so that two explorers never share a camera.
-const HOME_LAT=33.3100*RAD,HOME_LON=-111.7462*RAD
+const HOME_LAT=globalThis.groundId?0:33.3100*RAD,HOME_LON=globalThis.groundId?0:-111.7462*RAD
 const northSummit={name:'North summit',x:0,y:1550,radius:19}
+// Fast travel moves the explorer. Recall and boarding remain explicit actions.
+function keepShip(destination,actor){
+ if(!destination.walk||destination.body!==actor.body)return
+ if(actor.walk&&actor.ship)destination.ship={...actor.ship}
+ else if(!actor.walk)destination.ship={lat:actor.lat,lon:actor.lon,yaw:actor.yaw,altitude:Math.max(0,actor.h||0)}
+}
 function home(slot=0){
  const q=initial()
  setGeo(q,HOME_LAT,HOME_LON,0,0)
@@ -626,7 +635,7 @@ function globeLens(h,aspect){
  return mix(1,1/Math.min(1,Math.max(.2,aspect)),smooth(START,6500000,h))
 }
 function shipHeight(q){
- return q.h+(q.body===0&&q.h<16&&typeof alpine!=='undefined'&&alpine.ride?alpine.ride(q):mix(3.25,1.81,smooth(4,16,q.h)))
+ return q.h+(q.body===(globalThis.groundId||0)&&q.h<16&&typeof alpine!=='undefined'&&alpine.ride?alpine.ride(q):mix(3.25,1.81,smooth(4,16,q.h)))
 }
 function mountView(q,inside,aspect){
  const manual=!q.auto&&!q.launch&&!q.coast&&!q.homing
@@ -662,7 +671,7 @@ function mountView(q,inside,aspect){
   delta=[Math.sin(heading)*back,Math.cos(heading)*back,vertical-eye]
   // Ground objects use the surface chart, not great-circle metres.
   // Invert that exact projection so an orbit always closes on the ship.
-  if(q.body===0&&q.h<480)
+  if(q.body===(globalThis.groundId||0)&&q.h<480)
    setGeo(camera,q.lat-delta[1]/R,q.lon-delta[0]/(R*Math.cos(HOME_LAT)*chartEast),heading,q.h)
   else displace(camera,-delta[0],-delta[1])
  }
@@ -670,7 +679,7 @@ function mountView(q,inside,aspect){
  const p=view(camera)
  p.skin=q.skin;p.tip=q.tip;p.port=q.port;p.starboard=q.starboard;p.glowL=q.glowL;p.glowR=q.glowR
  p.h=eye;p.anchor=ground;p.clearance=q.h
- if(q.body===0&&q.h<480){p.chartEast=chartEast;p.hullOrigin=[(q.lon-HOME_LON)*R*Math.cos(HOME_LAT),(q.lat-HOME_LAT)*R]}
+ if(q.body===(globalThis.groundId||0)&&q.h<480){p.chartEast=chartEast;p.hullOrigin=[(q.lon-HOME_LON)*R*Math.cos(HOME_LAT),(q.lat-HOME_LAT)*R]}
  p.bank=q.bank;p.fov+=.052*Math.max(0,q.thrust)*(1-high)
  // Lights follow the actual nose, even during cockpit freelook.
  {

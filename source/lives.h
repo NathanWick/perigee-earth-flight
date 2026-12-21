@@ -29,8 +29,8 @@ constexpr Profile all[]={
  {2,1,1,reed,hunt,night,8.0f,1.450f,Form::solo,Response::bold,false}, // Crocodile
  {7,4,13,range,browse,day,19.0f,1.610f,Form::herd,Response::shy,false}, // Dromedary
  {1,4,16,rock,browse,day,10.0f,1.130f,Form::herd,Response::shy,true}, // Ibex
- {5,12,48,roost,forage,day,17.0f,0.400f,Form::flock,Response::shy,false}, // Starling
- {8,2,9,nest,forage,day,16.0f,0.680f,Form::flock,Response::shy,false}, // Scarlet macaw
+ {5,3,9,roost,forage,day,17.0f,0.400f,Form::flock,Response::shy,false}, // Starling
+ {8,2,6,nest,forage,day,16.0f,0.680f,Form::flock,Response::shy,false}, // Scarlet macaw
  {6,8,32,flower,nectar,day,7.0f,0.119f,Form::gathering,Response::shy,false}, // Monarch
  {1,6,20,shoal,forage,any,10.0f,1.000f,Form::school,Response::shy,false}, // Salmon
  {8,1,1,bed,browse,night,8.0f,1.220f,Form::solo,Response::curious,false}, // Tapir
@@ -132,14 +132,14 @@ constexpr Profile all[]={
  {5,3,10,lodge,forage,day,6.0f,0.880f,Form::sounder,Response::curious,false}, // Pig
  {0,1,1,burrow,forage,night,3.0f,0.390f,Form::solo,Response::curious,false}, // Hedgehog
  {4,18,48,ice,fish,any,9.0f,0.910f,Form::colony,Response::shy,false}, // Emperor penguin
- {2,3,12,reed,forage,day,6.0f,0.600f,Form::flock,Response::shy,false}, // Mallard duck
+ {2,3,7,reed,forage,day,6.0f,0.600f,Form::flock,Response::shy,false}, // Mallard duck
  {2,2,2,reed,graze,day,8.0f,1.070f,Form::pair,Response::shy,false}, // Mute swan
  {6,1,2,roost,hunt,night,13.0f,0.690f,Form::pair,Response::shy,false}, // Barn owl
  {4,1,1,rock,hunt,any,14.0f,0.730f,Form::solo,Response::shy,false}, // Snowy owl
  {8,3,8,nest,forage,day,9.0f,0.790f,Form::flock,Response::shy,false}, // Toucan
  {2,1,1,burrow,fish,day,8.0f,0.470f,Form::solo,Response::shy,false}, // Kingfisher
  {8,1,1,nest,nectar,day,6.0f,0.360f,Form::solo,Response::shy,false}, // Hummingbird
- {4,6,21,burrow,fish,day,11.0f,0.540f,Form::colony,Response::shy,false}, // Puffin
+ {4,4,9,burrow,fish,day,11.0f,0.540f,Form::colony,Response::shy,false}, // Puffin
  {3,3,7,roost,forage,day,7.0f,1.020f,Form::flock,Response::shy,false}, // Peacock
  {9,3,12,rock,fish,any,10.0f,1.180f,Form::colony,Response::shy,false}, // Harbor seal
  {4,9,25,ice,forage,any,10.0f,1.720f,Form::herd,Response::shy,false}, // Walrus

@@ -12,7 +12,7 @@ API(parkedHeight) float parkedHeight(float x,float y,float yaw){return landing::
 // Small, depth-tested lamp lenses. The nose lights rotate with the ship,
 // including bank and pitch. Their emissive surfaces use the flame tag.
 void lenses(){
- if(!ship()||count>CAP-1100)return;
+ if(!ship()||count>vertexLimit-1100)return;
  V base=point(0);
  if(dot(base,base)>sq(180))return;
  V y=point(8),z=point(16),x=cross(y,z);

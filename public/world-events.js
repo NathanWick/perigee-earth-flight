@@ -1,87 +1,224 @@
 // First choose a ground target, then move the same map to a lookout.
 // Only start the clock once the player's arrival transition has finished.
 globalThis.worldEvents=(()=>{
- const names=['Meteor','Nuclear burst','Volcano','Forest fire','Tsunami','Tornado','Earthquake']
- const hint=['Crater · Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Spread scorch across dry ground','Push existing water outward','Moving wind funnel','Tremor through the ground']
+ const names=['Meteor','Nuclear burst','Volcano','Forest fire','Tsunami','Tornado','Earthquake','Haboob','Meteor shower']
+ const hint=['Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Spread scorch across dry ground','Push existing water outward','Moving wind funnel','Tremor through the ground','A rolling wall of desert dust','Staggered strikes · Largest lands last']
  const panel=$('eventSetup'),live=$('eventLive')
- let selected=0,target=null,queued=null,event=null,power=3,speed=1,realEntry=false,harm=false,focus=0
- const labels=['eventName','eventForce','eventSpeed','eventHarm','eventWatch']
- const radius=()=>[0,45,75,110,165,220][power]
- const distance=(x,y,t)=>Math.hypot(t.x-x,t.y-y)
- const status=()=>[names[selected], 'Level '+power, speed===1?(selected===0&&!realEntry?'Cinematic':'Real time'):speed+'× faster', harm?'Damage on':'Safe']
- function show(){
-  status().forEach((label,i)=>{
-   const b=$(labels[i]);b.textContent=label;b.hidden=!!target
-  })
-  labels.forEach((id,i)=>$(id).classList.toggle('chosen',focus===i))
-  $('eventBack').hidden=$('eventNext').hidden=!!target
-  $('eventEnd').hidden=!event
-  $('eventWatch').textContent=target?'Watch from here':event?'Replace event':'Set target'
-  $('eventCancel').hidden=!target
-  $('eventHint').textContent=target?'Pan to your lookout':hint[selected]
+ let selected=0,target=null,queued=null,event=null,power=3,speed=1,realEntry=true,harm=false,picking=true
+ const levels=Array.from($('eventLevels').children||[])
+ const controls=typeof createActionDial==='function'&&createActionDial($('eventControl'),$('eventWatch'))
+ if(controls){
+  levels.forEach((b,i)=>{b.setAttribute('aria-label','Intensity '+(i+1));b.dataset.level=i+1})
+  controls.arrange([...levels,$('eventSpeed'),$('eventHarm')])
  }
- function setup(enabled){
-  panel.hidden=!enabled;target=null;focus=0
-  if(enabled)show()
- }
- function adjust(i,d){
-  if(target)return
-  if(i===0){selected=(selected+d+names.length)%names.length;realEntry=false}
-  if(i===1)power=(power+d+4)%5+1
-  if(i===2){
-   const n=selected===0?4:3,mode=((realEntry?3:Math.log2(speed))+d+n)%n
-   realEntry=mode===3;speed=realEntry?1:2**mode
-  }
-  if(i===3)harm=!harm
+ // Game presets use the existing regional stamp and surge limits.
+ const yields=['','15 kt','100 kt','1 Mt','10 Mt','50 Mt']
+ const bombCount=$('eventCount')
+ let salvo=1,layout=null
+ const flyTime=14,release=1.75,airSpeed=68,waveSpeed=343
+ const sat=v=>Math.min(1,Math.max(0,v))
+ const ramp=v=>sat(v)**2*(3-2*sat(v))
+ const flashButton=$('eventFlash')
+ const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+ let softFlash=!!reduced?.matches
+ try{softFlash=localStorage.getItem('perigee.blastFlash')==='soft'||softFlash}catch{}
+ flashButton.onclick=()=>{
+  softFlash=!softFlash
+  try{localStorage.setItem('perigee.blastFlash',softFlash?'soft':'bright')}catch{}
   show()
  }
- for(let i=0;i<4;i++)$(labels[i]).onclick=()=>adjust(i,1)
- $('eventBack').onclick=()=>adjust(0,-1)
- $('eventNext').onclick=()=>adjust(0,1)
+ // A brief game-time drop. The aircraft keeps flying while the load
+ // loses its forward motion and settles under the opening canopy.
+ const planeAlong=t=>airSpeed*(t+.44*release)
+ const canopyAt=t=>ramp((t+release-.26)/.39)
+ function dropPosition(t,height){
+  if(t<=-release)return [0,planeAlong(t),height]
+  const u=sat(1+t/release)
+  const along=-airSpeed*release*(1-u)*(.56-.44*u)
+  return [0,along,height*(1-u*u*(2.42-1.42*u))]
+ }
+ function formation(q,m){
+  const spacing=2*q.r+38
+  q.yieldLabel=yields[q.power];q.count=salvo;q.children=[]
+  for(let i=1;i<salvo;i++){
+   const x=q.x+(i%2?1:-1)*Math.ceil(i/2)*spacing
+   q.children.push({...q,x,z:m.terrainLevel(x,q.y),water:m.waterDepth(x,q.y),children:null,wing:true})
+  }
+  // Keep the entire formation clear of the sampled ridge on approach.
+  const group=[q,...q.children]
+  let ceiling=q.z
+  for(const b of group)for(let i=-32;i<=32;i++)ceiling=Math.max(ceiling,m.terrainLevel(b.x,b.y-i*airSpeed*flyTime/32))
+  for(const b of group){
+   b.time=-flyTime;b.height=ceiling+245-b.z
+  }
+ }
+ const meteor=()=>selected===0||selected===8
+ const showerCount=[0,5,10,18,30,48]
+ const radius=()=>(selected===1?[0,35,65,110,180,275]:[0,45,75,110,165,220])[power]
+ const distance=(x,y,t)=>Math.hypot(t.x-x,t.y-y)
+ const status=()=>[names[selected], 'Level '+power, speed===1?(meteor()&&!realEntry?'Cinematic':'Real time'):speed+'× faster', harm?'Damage on':'Safe']
+ // Distance remaining is shared by the camera, 3D body, wake and impact.
+ // Real time is deliberately game-paced. Allow time for the long crossing,
+ // for the growing apparent size and for the final sweep past the lookout.
+ const entryRange=110000
+ const airTime=real=>real?48:12
+ // All fragments start as distant points. Leave each one at least 40 s
+ // in real time, extending large shows instead of bunching the impacts.
+ const showTime=(real,n)=>Math.max(airTime(real),(real?40:10)+n*(real?.68:.17))
+ const brightness=q=>Math.min(1,Math.max(0,(1-q.range/entryRange)*1.65))
+ // Mild entry drag. The final speed is still 76% of the average
+ // speed, regardless of lookout distance. Use the exact inverse to
+ // age the wake along the same path as the depth-tested fireball.
+ const loss=.24,exit=1-loss
+ function timeLeft(q,d){
+  const v=d/entryRange
+  return q.duration*2*v/(exit+Math.sqrt(exit*exit+4*loss*v))
+ }
+ function flightRange(q,t){
+  const f=Math.max(0,Math.min(1,-t/q.duration))
+  return entryRange*f*(exit+loss*f)
+ }
+ const tiles=$('eventTiles')
+ const glyphs=[
+  '<path fill="#ff7944" d="M5 19 23 7l-4 7L38 3 27 22l6-5-11 17Z"/><circle cx="14" cy="26" r="11" fill="#ffbd56"/><circle cx="14" cy="26" r="7" fill="#fff4bd"/><path stroke="#ffb440" stroke-width="2" d="m4 13 12-8m12 28 7-9"/>',
+  '<path fill="#ffa65d" d="m10 36 7-8-2-13h10l-2 13 7 8Z"/><ellipse cx="20" cy="24" rx="13" ry="3" fill="#e36454"/><path fill="#ffd688" d="M10 19C-3 18 1 8 9 8c3-8 19-8 22 0 10 0 10 12-1 11Z"/><ellipse cx="19" cy="9" fill="#fff4c9" rx="9" ry="5"/>',
+  '<path fill="#98a7c7" d="M1 36 15 15h10l14 21Z"/><path fill="#ff7a55" d="m8 26 7-12h10l6 10-8-5-1 11-5-11Z"/><path stroke="#ffbd71" stroke-width="3" d="M20 11V2m5 9 7-6m-17 6L7 6"/>',
+  '<path fill="#67cca1" d="M0 34 7 18l7 16Zm25 0 8-22 7 22Z"/><path fill="#ff7753" d="M22 2C23 11 9 12 16 23l-6-5q-6 18 10 20 17-2 9-22l-3 5Q29 10 22 2"/><path fill="#ffe489" d="M20 20q-11 15 0 17 9-1 0-17"/>',
+  '<path fill="#38b4ee" d="M1 33C18 30 8 7 25 6q12-1 14 12-13-7-11 5 2 8 12 10v3H1Z"/><path fill="#c0fcff" d="M10 24Q10 4 26 4q13 0 13 14-4-9-10-5t-8-3q-6 2-11 14"/>',
+  '<path fill="#b1e5ef" d="M1 5h38l-4 6-29 1Zm7 10 26-1-6 6-15 1Zm6 9 14-1-4 5h-6Zm4 7h6l-10 7Z"/><path fill="#76add3" d="m4 10 32-3-1 4-29 1Zm7 9 20-3-3 4-15 1Z"/>',
+  '<path fill="#ef995c" d="M2 14 22 9 12 23l8 2-6 13-12-6Zm36-6L21 20l7 2-8 15 18-8Z"/><path stroke="#ffe6ae" stroke-width="2" fill="none" d="M1 9h5l3-6 4 5 5-4"/>',
+  '<path fill="#c97845" d="M1 32q-1-11 9-12C5 6 28 2 29 15q12 0 10 17Z"/><path fill="#ffc575" d="M1 28q3-10 10-7-1-11 11-9 6 1 6 7 10 1 10 9Z"/><path fill="none" stroke="#fff2cd" stroke-width="2" stroke-linecap="round" d="M1 11h10q5-1 1-5M5 25h18q5 0 2-4M13 30h21"/>'
+ ]
+ glyphs.push([[1,5,.64],[18,18,.54],[2,-3,.43]].map(([x,y,k])=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+glyphs[0]+'</g>').join(''))
+ tiles.innerHTML=names.map((name,i)=>'<button aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 40 40">'+glyphs[i]+'</svg>'+(i===8?'Shower':name)+'</button>').join('')
+ Array.from(tiles.children||[]).forEach((b,i)=>b.onclick=()=>choose(i))
+ function choose(i,preview=false){
+  if(target||!names[i])return
+  if(selected!==i)realEntry=(i===0||i===8)&&speed===1
+  selected=i;picking=preview;show()
+ }
+ function show(){
+  const air=selected===1
+  if(air!==layout){
+   layout=air
+   bombCount.hidden=flashButton.hidden=!air
+   $('eventControl').classList.toggle('airDrop',air)
+   levels.forEach((b,i)=>{
+    b.textContent=air?yields[i+1]:String(i+1)
+    b.setAttribute('aria-label',air?'Yield '+yields[i+1]:'Intensity '+(i+1))
+   })
+   if(controls)controls.arrange([...levels,...(air?[bombCount,flashButton]:[]),$('eventSpeed'),$('eventHarm')])
+  }
+  $('powerLabel').textContent=air?'Yield':'Intensity'
+  bombCount.textContent='×'+salvo
+  flashButton.textContent=softFlash?'Soft':'Bright'
+  flashButton.setAttribute?.('aria-label','Flash brightness · '+flashButton.textContent)
+  tiles.hidden=!picking
+  Array.from(tiles.children||[]).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))
+  $('eventDetail').hidden=picking
+  $('eventTune').hidden=!!target
+  $('eventControl').classList.toggle('lookout',!!target)
+  $('eventEnd').hidden=!event
+  const [name,force,rate,safety]=status()
+  $('eventIcon').innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true">'+glyphs[selected]+'</svg>'
+  $('eventName').textContent=name
+  $('eventStep').textContent=picking?'Choose a disaster':target?'2 / 2    Pick a lookout':'1 / 2    Aim at the target'
+  $('eventForce').textContent=air?yields[power]+(power===5?' · Tsar Bomba':'')+' × '+salvo:selected===8?(target?1+target.children.length:'Up to '+showerCount[power])+' meteors':force
+  levels.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===power)))
+  $('eventSpeed').textContent=rate
+  $('eventHarm').textContent=safety
+  $('eventHarm').classList.toggle('danger',harm)
+  if(controls&&!target)showDialCenter($('eventWatch'),$('eventIcon'),event?'Replace':'Set target')
+  else $('eventWatch').textContent=target?'Watch from here':event?'Replace event':'Set target'
+  $('eventHint').textContent=target?'Move the crosshair to where you want to stand.':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · '+(flyTime/speed)+' s':meteor()?showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s · '+hint[selected]:hint[selected]
+  globalThis.godMode?.guide?.()
+ }
+ function setup(enabled){
+  panel.hidden=!enabled;target=null;picking=true
+  if(controls)controls.clear()
+  if(enabled)show()
+ }
+ function back(){
+  if(controls)controls.clear()
+  if(target)target=null
+  else if(!picking)picking=true
+  else return false
+  show();return true
+ }
+ function changeSpeed(){
+  const modes=meteor()?[0,1,2,4]:[1,2,4]
+  const next=modes[(modes.indexOf(meteor()&&realEntry?0:speed)+1)%modes.length]
+  realEntry=next===0;speed=next||1;show()
+ }
+ levels.forEach((b,i)=>b.onclick=()=>{power=i+1;show()})
+ function countBy(n){salvo=(salvo+4+n)%5+1;show()}
+ bombCount.onclick=()=>countBy(1)
+ $('eventSpeed').onclick=changeSpeed
+ $('eventHarm').onclick=()=>{harm=!harm;show()}
  $('eventEnd').onclick=$('eventStop').onclick=()=>{stop();show()}
- $('eventCancel').onclick=()=>{target=null;focus=0;show()}
  function pick([x,y],say,descend){
+  if(picking)return choose(selected)
   // The lookout freezes while navigating the map. A new valid site
   // replaces that shot. Committed terrain and water keep their history.
   if(target){
    queued=target;target=null;descend();return
   }
-  const m=alpine.hydro(),kind=selected+1,z=m.terrainLevel(x,y),water=m.waterDepth(x,y)
+  const m=alpine.hydro(),kind=meteor()?1:selected+1,z=m.terrainLevel(x,y),water=m.waterDepth(x,y)
   if(kind===5&&water<.3)return say('Aim at open water')
   if(kind===4&&(water>.03||s.rain>.25))return say('Choose dry land in fair weather')
+  const plan={kind,x,y,z,water,r:radius(),power,speed,harm,realEntry,shower:selected===8}
+  if(kind===2)formation(plan,m)
+  if(plan.shower){
+   plan.duration=airTime(realEntry)
+   // Freeze the landing pattern when the target is set. Changing the
+   // lookout alters the approach direction, never the footprint.
+   fragments(plan)
+   if(!plan.shower)return say('Choose open terrain away from buildings')
+  }
   if(event)stop()
-  target={kind,x,y,z,water,r:radius(),power,speed,harm,realEntry}
-  focus=4;show()
+  target=plan
+  show()
+ }
+ function tune(edge,x,y,dt){
+  return !!(controls&&!target&&!picking&&controls.input(edge,x,y,dt))
  }
  function pad(edge,activate){
   if(edge[3]&&event){$('eventEnd').onclick();return true}
-  if(edge[1]&&target){$('eventCancel').onclick();return true}
-  if(edge[0]){activate();return true}
-  if(target)return !!(edge[12]||edge[13]||edge[14]||edge[15])
-  if(edge[14]||edge[15]){focus=0;adjust(0,edge[14]?-1:1);return true}
-  if(edge[12]||edge[13]){focus=1;power=Math.max(1,Math.min(5,power+(edge[12]?1:-1)));show();return true}
-  if(edge[2]||edge[10]){focus=edge[2]?2:3;adjust(focus,1);return true}
-  return false
+  if(edge[1])return back()
+  if(edge[0]){if(picking)choose(selected);else activate();return true}
+  if(picking)return false
+  if(!target){
+   if(selected===1&&(edge[14]||edge[15])){countBy(edge[15]?1:-1);return true}
+   if(edge[12]||edge[13]){power=Math.max(1,Math.min(5,power+(edge[12]?1:-1)));show();return true}
+   if(edge[2]||edge[10]){(edge[2]?$('eventSpeed'):$('eventHarm')).onclick();return true}
+  }
+  return !!(edge[12]||edge[13]||edge[14]||edge[15])
  }
  // Share the actual tracked camera angles, including meteor lead, with
  // the planning preview. Positive tilt is down in the walking camera.
- function aimAt(east,north,high,d,offsetRange){
-  const lead=Math.min(.32,offsetRange/Math.max(20,d)*.24)
+ function aimAt(east,north,high,d,offsetRange,remaining=1){
+  const u=offsetRange/Math.max(20,d)
+  const limit=Math.min(.38,typeof W==='number'?.42*W/H:.38)
+  const lead=limit*u/(u+1.1)*(.53+.47*remaining)
   return [Math.atan2(east,north)-lead,Math.max(-1.4,Math.min(1.4,-Math.atan2(high,Math.max(4,Math.hypot(east,north)))+lead*.55))]
  }
  function lookout(q,x,y,range){
   const heading=Math.atan2(q.x-x,q.y-y),a=heading+1.92
   const dx=Math.sin(a)*Math.cos(.51),dy=Math.cos(a)*Math.cos(.51),dz=Math.sin(.51)
-  const high=q.z+dz*range+(q.kind===6?28:0)-alpine.hydro().terrainLevel(x,y)-1.72
+  if(q.kind===2){
+   const [,along,z]=dropPosition(-flyTime,q.height)
+   return {direction:[0,1,0],angles:aimAt(q.x-x,q.y+(y<q.y?-along:along)-y,q.z+z-alpine.hydro().terrainLevel(x,y)-1.72,1,0)}
+  }
+  const high=q.z+dz*range+(q.kind===6||q.kind===8?28:0)-alpine.hydro().terrainLevel(x,y)-1.72
   return {direction:[dx,dy,dz],angles:aimAt(q.x+dx*range-x,q.y+dy*range-y,high,distance(x,y,q),range)}
  }
  function marker(project,x,y){
   if(!target||panel.hidden)return
   const {kind,r}=target,d=distance(x,y,target),p=project(target.x,target.y)
-  $('eventHint').textContent=names[kind-1]+' · '+Math.round(d)+' m away · '+(d>48*(2+power)&&kind===5?'Move closer for waves':d<r?'Inside target':'Lookout')
+  $('eventHint').textContent=names[selected]+' · '+Math.round(d)+' m away · '+(d>48*(2+power)&&kind===5?'Move closer for waves':d<r?'Inside target':'Lookout')
   const start=project(x,y,1.72)
   if(!start)return
-  const range=kind===1?110000:0
+  const range=kind===1?entryRange:0
   const [yaw,pitch]=lookout(target,x,y,range).angles
   const deg=180/Math.PI,az=Math.round(360+yaw*deg)%360
   $('eventHint').textContent+=' · '+(kind===1?'First look ':'Facing ')+az+'° '+(pitch<0?'↑':'↓')+Math.round(Math.abs(pitch)*deg)+'°'
@@ -113,19 +250,125 @@ globalThis.worldEvents=(()=>{
   ctx.save()
   ctx.lineWidth=2;ctx.strokeStyle='#ffd78c';ctx.fillStyle='#ff982b28'
   ctx.beginPath();ctx.arc(p[0],p[1],Math.max(6,r*p[2]),0,Math.PI*2);ctx.fill();ctx.stroke()
+  for(const q of target.children||[]){
+   const hit=project(q.x,q.y)
+   if(hit){ctx.beginPath();ctx.arc(hit[0],hit[1],Math.max(4,q.r*hit[2]),0,Math.PI*2);ctx.fill();ctx.stroke()}
+  }
   ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(start[0],start[1]);ctx.stroke();ctx.restore()
+ }
+ // Ambient strikes use elapsed solo play time, never wall time or a
+ // calendar skip. Do no terrain sampling at all between opportunities.
+ const toggle=$('naturalMeteors')
+ let enabled=true
+ try{enabled=localStorage.getItem('perigee.meteors')!=='off'}catch{}
+ const interval=()=>60*(15+20*Math.random())
+ let due=interval()
+ const refresh=()=>toggle.setAttribute?.('aria-checked',String(enabled))
+ refresh()
+ toggle.onclick=()=>{
+  enabled=!enabled;refresh()
+  if(enabled)due=interval()
+  try{localStorage.setItem('perigee.meteors',enabled?'on':'off')}catch{}
+  if(!enabled&&event?.wild)stop()
+ }
+ // Use the same world-space footprints as My areas, plus current beam
+ // endpoints (including unsaved physics poses), civic lots and roads.
+ function exclusions(){
+  const areas=typeof activityAreas==='function'?activityAreas(
+   forge.history().filter(({op})=>!event?.deposits?.has(op[0])),globalThis.garden?.beds?.(),84):[]
+  return [...(globalThis.civic?.places||[]),...(globalThis.fieldStation?.places||[]),...areas]
+ }
+ function clearSite(m,x,y,r,areas){
+  if(Math.hypot(x,y)<1250+r||m.roadDistance?.(x,y)<r+120)return false
+  for(const a of areas)if(distance(x,y,a)<r+(a.activity?100+a.height:480))return false
+  return typeof fieldcraft==='undefined'||!fieldcraft.timberNear?.(x,y,r+100)
+ }
+ function mountain(m,x,y){
+  const z=m.terrainLevel(x,y)
+  if(z<75||m.waterDepth(x,y)>.01)return false
+  let lo=z,hi=z
+  for(const [u,v] of [[80,0],[-80,0],[0,80],[0,-80]]){
+   const h=m.terrainLevel(x+u,y+v)
+   if(m.waterDepth(x+u,y+v)>.01)return false
+   lo=Math.min(lo,h);hi=Math.max(hi,h)
+  }
+  return hi-lo>24
+ }
+ function ambient(actor,seconds){
+  if(!enabled||target||queued||!actor.walk||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||actor.swim||actor.rover||
+    room||globalThis.fieldSession||globalThis.godMode?.active||globalThis.garden?.activeRate&&!garden.activeRate('clockNormal'))return
+  due-=seconds
+  if(due>0)return
+  due=90
+  const m=alpine.hydro(),[ox,oy]=alpine.local(actor)
+  if(!m||actor.feet<m.terrainLevel(ox,oy)-3)return
+  const areas=exclusions()
+  for(let i=0;i<40;i++){
+   const a=actor.yaw+(Math.random()-.5)*(i<25?1.6:4),d=1100+Math.random()*3900
+   const x=Math.round(ox+Math.sin(a)*d),y=Math.round(oy+Math.cos(a)*d)
+   if(!clearSite(m,x,y,130,areas)||!mountain(m,x,y))continue
+   const q={kind:1,wild:true,x,y,z:m.terrainLevel(x,y),water:0,r:10,power:1,speed:1,harm:false,
+    heading:a,actor,aim:false,realEntry:true,scale:500,duration:airTime(true),shower:Math.random()<.24}
+   q.time=-q.duration
+   if(q.shower)fragments(q,areas)
+   orient(q,ox,oy)
+   event=q;live.hidden=false;due=interval()
+   return
+  }
+ }
+ // Leading fragments follow nearby paths and hit in a staggered fan.
+ // The main body lands last so a later edit cannot kill its water surge.
+ function fragments(q,areas=exclusions()){
+  const m=alpine.hydro(),n=q.wild?3:Math.min(showerCount[q.power],m.showerCapacity())-1
+  const spread=q.wild?90:q.r*1.55
+  q.children=[]
+  const rotation=Math.random()*2*Math.PI
+  for(let i=0;i<n;i++){
+   // Randomize the footprint within equal-area rings. Keep the chosen
+   // primary target fixed and avoid overlaps even for a dense shower.
+   const a=rotation+i*2.4+(Math.random()-.5)*.35
+   const span=spread*Math.sqrt(1+.31*i+.25*Math.random())
+   const x=Math.round(q.x+Math.sin(a)*span),y=Math.round(q.y+Math.cos(a)*span)
+   const r=q.wild?6:Math.round(q.r*(.22+.18*Math.random()))
+   if(!clearSite(m,x,y,r,areas)||q.wild&&!mountain(m,x,y))continue
+
+   if(q.children.some(p=>Math.hypot(p.x-x,p.y-y)<r+p.r))continue
+   q.children.push({kind:1,x,y,r,z:m.terrainLevel(x,y),water:m.waterDepth(x,y),i,
+    speed:q.speed,harm:q.harm,power:Math.max(1,q.power-2),realEntry:q.realEntry,
+    scale:q.scale,wild:q.wild,fragment:true})
+  }
+  const count=q.children.length
+  q.shower=count>0
+  if(!count)return
+  q.duration=showTime(q.realEntry,count)
+  q.time=-q.duration
+  const start=q.realEntry?40:10,step=(q.duration-start)/count
+  q.children.forEach((child,i)=>{
+   child.duration=start+(i+.35*Math.random())*step
+   child.time=-child.duration
+  })
+ }
+ function orient(q,x,y){
+  q.direction=lookout(q,x,y,0).direction
+  if(q.kind===2)q.approach=y<q.y?-1:1
+  for(const child of q.children||[]){
+   if(q.kind===2){child.direction=q.direction;child.approach=q.approach;continue}
+   const i=child.i,az=q.heading+1.92+.73*((.617*i+.28)%1-.5),el=.31+.43*((.351*i+.65)%1)
+   child.direction=[Math.sin(az)*Math.cos(el),Math.cos(az)*Math.cos(el),Math.sin(el)]
+   child.scale=q.scale
+  }
  }
  function arrival(){
   if(!queued)return
   const q=event=queued;queued=null
   const [x,y]=alpine.local(s)
   q.actor=s;q.aim=true;q.heading=Math.atan2(q.x-x,q.y-y)
-  // An oblique entry crosses the field of view. Cinematic playback
-  // spends more of its 12 seconds near the observer, where parallax
-  // is visible. Real time retains the original 17 km/s entry speed.
-  q.direction=lookout(q,x,y,0).direction
-  q.scale=Math.max(35,Math.min(6000,distance(x,y,q)*.42))
-  q.time=q.kind===1?-(q.realEntry?110000/17000:12):-2.5
+  if(q.kind===1){
+   q.scale=500
+   q.duration??=airTime(q.realEntry)
+  }
+  q.time=q.kind===1?-q.duration:q.kind===2?-flyTime:-2.5
+  orient(q,x,y)
   s.third=false;s.yaw=q.heading;s.tilt=-.04;s.walkOrbit=0
   firstPerson=true
   live.hidden=false;step(s,0)
@@ -142,23 +385,72 @@ globalThis.worldEvents=(()=>{
  function impact(q,m){
   const {x,y,kind,r,power,speed}=q
   if(kind===1||kind===2){
-   if(!forge.godEdit(x,y,r,44))return false
-   if(q.water>=.3)m.startSurge(x,y,power,speed)
+   const id=forge.godEdit(x,y,r,44)
+   if(!id)return false
+   if(event.shower)(event.deposits??=new Set()).add(id)
+   if(q.water>=.3&&!q.fragment)m.startSurge(x,y,power,speed)
   }
   if(kind===3&&!forge.godEdit(x,y,r,45))return false
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
   if(kind===6)s.eventStorm={power,u:x,v:y}
+  if(kind===8){
+   const [a,b]=alpine.local(s)
+   q.startDistance=distance(a,b,q)
+   s.eventStorm={kind:5,power,u:a,v:b,dir:q.heading,wall:q.startDistance}
+  }
   if(kind===7)motionFx.epicentre(x,y,power,q)
   return true
  }
  function step(actor,seconds){
-  const q=event
-  if(!q)return
-  if(actor!==q.actor||actor.body||actor.trip||!actor.walk||room)return stop()
+  if(!event){ambient(actor,seconds);seconds=0}
+  const main=event
+  if(!main)return
+  if(actor!==main.actor||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||!actor.walk||room||main.wild&&globalThis.fieldSession)return stop()
   const m=alpine.hydro(),[x,y]=alpine.local(actor)
-  const dt=seconds*q.speed,prev=q.time,t=q.time+=dt
+  const dt=seconds*main.speed
+  // Submit the whole group every frame. An interrupted frame can't
+  // leave a stale fragment in the native renderer.
+  advance(main,actor,m,x,y,dt)
+  if(!event)return
+  if(main.children)for(const q of main.children){
+   if(!q.gone)advance(q,actor,m,x,y,dt)
+   if(!event)return
+  }
+  // Several impacts can reach the same listener on a single tick.
+  // Keep the nearest of overlapping arrivals, then allow later echoes.
+  if(main.boom){
+   const {range,pan,power,wing}=main.boom
+   if(main.time>=(main.nextBoom??-Infinity)){
+    trailSound('nuclear',1,range,{power,pan,small:wing})
+    main.kickAt=main.time
+    main.kickStrength=Math.min(1,(.77+.09*power)/Math.sqrt(1+range/1650))
+    main.nextBoom=main.time+.18*main.speed
+   }
+   main.boom=null
+  }
+  const {time:t,kind,speed,harm}=main
+  const title=kind===2?main.yieldLabel+' × '+main.count+' · '+(t< -release?'Inbound':t<0?canopyAt(t)>.5?'Chute open':'Released':main.heard?'Impact':'Shock wave'):(main.wild?'Wild ':'')+(main.shower?names[8]+' × '+(1+main.children.length):names[kind-1])
+  $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,main))+' m')+
+   (main.wild?'': '  ·  '+speed+'×'+(harm?'':'  ·  Safe'))
+  if(t>[0,28,plumeLife,18,16,28,24,22,48][kind])stop()
+ }
+ function advance(q,actor,m,x,y,dt){
+  const prev=q.time
+  const t=q.time=Math.abs(prev+dt)<1e-9?0:prev+dt
   const {kind,r,power}=q,d=distance(x,y,q)
-  if(t>=0&&prev<0&&!impact(q,m)){stop();notify('Event needs a different site');return}
+  if(t>=0&&prev<0){
+   // Recheck on contact. A workshop could have been built or moved
+   // during the approach. Never retarget an object already in flight.
+   if((q.wild||q.fragment)&&(!clearSite(m,q.x,q.y,r,exclusions())||
+     q.wild&&(d<450||!mountain(m,q.x,q.y)||Math.abs(m.terrainLevel(q.x,q.y)-q.z)>1))){
+    if(q.fragment){q.gone=true;return}
+    return stop()
+   }
+   if(!impact(q,m)){
+    if(q.fragment){q.gone=true;return}
+    stop();if(!q.wild)notify('Event needs a different site');return
+   }
+  }
   if(t>=0&&kind===4){
    if(actor.rain>.25){stop();notify('Rain put the fire out');return}
    const band=Math.min(6,1+Math.floor(t/2))
@@ -168,107 +460,606 @@ globalThis.worldEvents=(()=>{
    }
   }
   // A storm crosses the selected point and continues through the valley.
-  const sweep=kind===6?Math.max(0,t)*(4+power):0
+  const storm=kind===6||kind===8
+  const sweep=storm?Math.max(0,t)*(kind===6?4+power:4+7*(power-1)/4):0
+  if(kind===8&&actor.eventStorm?.kind===5)actor.eventStorm.wall=q.startDistance-sweep
   q.u=q.x-Math.sin(q.heading)*sweep;q.v=q.y-Math.cos(q.heading)*sweep
   if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v})
-  const toward=q.range=kind!==1||t>=0?0:q.realEntry?-t*17000:
-   q.scale*Math.expm1(Math.log1p(110000/q.scale)*(-t/12))
+  const toward=q.range=kind===1?flightRange(q,t):0
   const [dx,dy,dz]=q.direction
   const east=q.u+dx*toward-x,north=q.v+dy*toward-y
-  const high=q.z+dz*toward+(kind===6?28:kind===3?Math.min(1,Math.max(0,t))*r*.4:0)-alpine.height(actor)-1.72-actor.jump
+  const ground=q.z-alpine.height(actor)-1.72-actor.jump
+  const drop=kind===2&&t<0?dropPosition(t,q.height):null
+  if(drop)drop[1]*=q.approach
+  q.drop=drop
+  const lift=kind===2&&t>0?.72*columnHeight(q):0
+  const high=ground+dz*toward+(storm?28:kind===3?Math.min(1,Math.max(0,t))*r*.4:lift)
   if(q.aim){
    // Any deliberate look input releases tracking immediately.
    if(q.yaw!=null&&(Math.abs(Math.sin((actor.yaw-q.yaw)/2))>.003||Math.abs(actor.tilt-q.pitch)>.006))q.aim=false
    else{
     // Frame the destination slightly ahead of the fireball. Lead
     // decays at contact so the view arrives at the crater with it.
-    const [facing,tilt]=aimAt(east,north,high,d,kind===1?toward:0)
-    const k=prev===t||kind===1?1:1-Math.exp(-12*dt),angle=facing-actor.yaw
+    const [facing,tilt]=aimAt(east,north+(drop?.[1]||0),high+(drop?.[2]||0),d,toward,toward?-t/q.duration:0)
+    const k=prev===t||kind===1?1:1-Math.exp(-(drop?24:12)*dt),angle=facing-actor.yaw
     actor.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*k
     actor.tilt+=(tilt-actor.tilt)*k
     actor.tilt=Math.max(-1.4,Math.min(1.4,actor.tilt))
     q.yaw=actor.yaw;q.pitch=actor.tilt
    }
   }
-  if(t>1.2&&kind!==6)q.aim=false
-  m.eventPose(kind,q.x,q.y,q.z,dx,dy,dz,r,t,toward,q.water)
-  if(t>=d/343&&!q.heard){
-   q.heard=true;trailSound(kind===5?'splash':'rumble',.91)
+  if(t>(kind===2?29:1.2)&&kind!==6)q.aim=false
+  const path=drop||q.direction,rangeArg=kind===2&&t<12?q.height:toward
+  if(q.fragment||q.wing)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)
+  else m.eventPose(kind===8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
+  if(kind===2&&rangeArg)m.eventPlane(planeAlong(t)*q.approach,q.approach,canopyAt(t))
+  const range=Math.hypot(d,ground)
+  // Light arrives on contact. The sound, visible front and optional
+  // player response all travel on one clock, even at 2× or 4×.
+  q.front=waveSpeed*t
+  if(kind!==8&&q.front>=range&&!q.heard){
+   q.heard=true
+   if(kind===2){
+    q.crossed=t
+    if(!event.boom||event.boom.range>range)event.boom={
+     range,power,wing:!!q.wing,pan:Math.sin(Math.atan2(q.x-x,q.y-y)-actor.yaw)
+    }
+   }else if(kind<=3){
+    // One rumble envelope per short cluster of arrivals.
+    if(!q.wing&&(!q.fragment||event.time>=(event.nextBoom??-Infinity))){
+     if(q.fragment)event.nextBoom=event.time+.25*event.speed
+     const pan=Math.sin(Math.atan2(q.x-x,q.y-y)-actor.yaw)
+     trailSound(kind===3?'eruption':q.water>=.3?'seaImpact':'meteor',1,range,{power,pan,small:q.fragment||q.wild})
+    }
+   }else trailSound(kind===5?'splash':'rumble',.91)
   }
   if(t>=0&&q.harm&&!q.hit){
-   const delta=kind===6?Math.hypot(east,north):d
-   const reach=kind===6?28+9*power:kind===4?r*Math.min(1,t/12):kind===7?1250:kind===2?3*r:r*1.8
-   const exposed=kind===5?d<48*(2+power)&&actor.swim&&m.terrainLevel(x,y)>q.z+.12:
-    delta<reach&&t>=delta/(kind===7?1500:kind===3?24:343)
+   const delta=storm?Math.hypot(east,north):d
+   const reach=storm?28+9*power:kind===4?r*Math.min(1,t/12):kind===7?1250:kind===2?3*r:r*1.8
+   const exposed=kind===2?q.crossed===t&&range<reach:kind===5?d<48*(2+power)&&actor.swim&&m.terrainLevel(x,y)>q.z+.12:
+    delta<reach&&t>=delta/(kind===7?1500:kind===3?24:waveSpeed)
    if(exposed){
     q.hit=true
     if(trail.eventHit(Math.ceil((kind===5?5:28)*power*Math.max(.15,1-delta/reach)),1,names[kind-1]))return stop()
    }
   }
-  $('eventReadout').textContent=names[kind-1]+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(d)+' m')+'  ·  '+q.speed+'×'+(q.harm?'':'  ·  Safe')
-  if(t>[0,28,28,18,16,28,24,22][kind])stop()
+
  }
- function draw(p){
-  const q=event;if(!q||!p.walk)return
+ // A short leader stays out of the sightline. Use the same world position
+ // as the mesh, including shoulder offset and the moving dust front.
+ function guide(p){
+  if(hidden||paused||p.mirror||(p.body||0)!==(globalThis.groundId||0)||p.h>1200||globalThis.godMode?.active)return
+  const q=event,storm=alpine.stormTarget
+  if(!q&&!storm)return
+  let x,y,z,label
+  if(storm&&(!q||(q.kind===6||q.kind===8)&&q.time>=0)){
+   ;[x,y,z,label]=storm
+  }else if(q){
+   const [dx,dy,dz]=q.direction
+   x=q.u+dx*q.range;y=q.v+dy*q.range;z=q.z+dz*q.range
+   if(q.kind===3)z+=Math.min(1,Math.max(0,q.time))*q.r*.4
+   label=(q.shower?names[8]:names[q.kind-1])+(q.time<0?' incoming':q.kind===1?' impact':'')
+   if(q.drop){
+    y+=q.drop[1];z+=q.drop[2];label=q.time< -release?'Aircraft inbound':canopyAt(q.time)>.5?'Chute open':'Bomb falling'
+   }
+   if(q.time>3&&(q.kind===1||q.kind===2))return
+  }else return
+  const [a,b]=alpine.local(p),d=p.shoulder||[0,0,0]
+  const [u,v,w]=toBasis(p.basis,[x-a-d[0],y-b-d[1],z-alpine.height(p)-p.h-d[2]])
+  const scale=Math.min(dpr,W/365,H/250),k=H/p.fov/Math.max(.1,w)
+  const limitX=W*.46,limitY=H*.34
+  let dx=u*k,dy=-v*k
+  const outside=w<.1||Math.abs(dx)>limitX||Math.abs(dy)>limitY
+  if(outside){
+   if(w<=0&&Math.abs(u)<.1)dx=1
+   const t=Math.max(Math.abs(dx)/limitX,Math.abs(dy)/limitY)||1
+   dx/=t;dy/=t
+  }
+  const x0=W/2+dx,y0=H/2+dy
+  ctx.save();ctx.translate(x0,y0);ctx.scale(scale,scale)
+  ctx.font='600 12px Space, system-ui';ctx.textBaseline='middle'
+  const width=ctx.measureText(label).width+18
+  const side=dx>0?-1:1,rise=dy>0?-1:1
+  const left=side>0?29:-29-width,top=rise*31
+  ctx.lineWidth=1.25;ctx.strokeStyle='#ffe4abcc';ctx.fillStyle='#ffdea2'
+  ctx.beginPath();ctx.moveTo(side*8,rise*8);ctx.lineTo(side*29,top);ctx.stroke()
+  ctx.beginPath()
+  if(outside){
+   ctx.save();ctx.rotate(Math.atan2(dy,dx));ctx.moveTo(5,0);ctx.lineTo(-5,4);ctx.lineTo(-5,-4);ctx.fill();ctx.restore()
+  }else if(!q?.drop){ctx.arc(0,0,5,0,Math.PI*2);ctx.stroke()}
+  ctx.fillStyle='#081e2dd9';ctx.beginPath();ctx.roundRect(left,top-11,width,22,10);ctx.fill()
+  ctx.fillStyle='#ffe4b5';ctx.fillText(label,left+9,top+.5);ctx.restore()
+ }
+ // A small, reusable density texture. Only generated for a meteor.
+ // Project the individual eddies along the 3D flight path each frame.
+ let clouds,veil
+ function plumeTextures(){
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=96
+  const pen=tile.getContext('2d')
+  let seed=77
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  for(let j=0;j<160;j++){
+   const a=random()*6.283,d=32*Math.sqrt(random()),r=4+random()*13
+   const x=48+d*Math.cos(a),y=48+d*Math.sin(a)
+   const g=pen.createRadialGradient(x,y,0,x,y,r)
+   g.addColorStop(0,'rgba(255,255,255,'+(.19+.68*random())*(1-d/45)+')')
+   g.addColorStop(1,'rgba(255,255,255,0)')
+   pen.fillStyle=g;pen.fillRect(x-r,y-r,2*r,2*r)
+  }
+  return ['#625964','#fff0db','#ff8f39','#d6f6ff','#dbb07b'].map(color=>{
+   const canvas=document.createElement('canvas')
+   canvas.width=canvas.height=96
+   const c=canvas.getContext('2d')
+   c.drawImage(tile,0,0);c.globalCompositeOperation='source-in'
+   c.fillStyle=color;c.fillRect(0,0,96,96)
+   return canvas
+  })
+ }
+ function cloud(i,x,y,r,opacity){
+  if(opacity<.008||r<.35||x+r<0||x-r>W||y+r<0||y-r>H)return
+  const ctx=veil
+  ctx.globalAlpha=Math.min(1,opacity)
+  ctx.drawImage(clouds[i],x-r,y-r,2*r,2*r)
+ }
+ function wake(q,at,pos,r){
+  const ctx=veil
+  if(q.range>=entryRange||q.time>=5)return
+  const [x,y,k]=pos
+  // The far end passes behind the camera when tracking a close hit.
+  // Clip in world space before interpolating perspective and trail age.
+  let far=entryRange,end=at(far)
+  const onScreen=p=>p&&Math.hypot(p[0]-x,p[1]-y)<=Math.hypot(W,H)*1.23
+  if(!onScreen(end)){
+   let near=q.range
+   for(let i=0;i<18;i++){
+    const mid=(near+far)*.5
+    if(onScreen(at(mid)))near=mid
+    else far=mid
+   }
+   far=near;end=at(far)
+  }
+  const dx=end[0]-x,dy=end[1]-y,length=Math.hypot(dx,dy)
+  if(length<1)return
+  // Spacing is measured on screen, but age, turbulence and width are
+  // functions of the point that actually passed through the atmosphere.
+  const n=Math.min(116,Math.ceil(length/Math.max(1.4,H*.0055)))
+  const tx=dx/length,ty=dy/length
+  const stride=length/n
+  const cooling=q.realEntry?1.5:1
+  for(let j=n;j>=1;j--){
+   const f=j/n,scale=k*(1-f)+end[2]*f
+   const range=q.range+(far-q.range)*end[2]*f/scale
+   const age=(q.time+timeLeft(q,range))/cooling
+   if(age>=8||age<0)continue
+   const phase=Math.log1p(range/q.scale)*10
+   const roll=.65*Math.sin(phase+age*.9)+.35*Math.sin(phase*2.6-age*1.3)
+   const hot=Math.exp(-age*2.35-Math.max(0,q.time)*3.2)
+   const spread=1+Math.min(age,4)*.36
+   const width=Math.max(stride*1.8,Math.min(.125*H,(r*scale/k+H*.0028)*spread))*(1+.2*roll)
+   const curl=Math.sin(phase*3.6+age)*Math.min(1,age)
+   const drift=(.28*roll+.24*Math.sin(phase*.32))*width*Math.min(2.8,age*1.8)
+   const u=x+f*dx-ty*drift,v=y+f*dy+tx*drift
+   const alpha=Math.min(1,2.05*stride/width)*(1-age/8)*Math.max(0,1-q.time/5)
+   ctx.globalCompositeOperation='source-over'
+   cloud(0,u,v,width*1.35,alpha*.54*(1-hot))
+   cloud(1,u-ty*width*(.24+.15*curl),v+tx*width*(.24+.15*curl),width,alpha*.58*(1-hot))
+   cloud(0,u+ty*width*.55*roll,v-tx*width*.55*roll,width*(.56+.19*curl),alpha*.52*(1-hot))
+   if(hot>.02){
+    ctx.globalCompositeOperation='lighter'
+    cloud(2,u,v,1.42*width,alpha*hot*.81)
+    cloud(1,u,v,width*.58,alpha*hot*hot*.57)
+   }
+  }
+  if(q.time>=0)return
+  // Thin hot centre, fading to the colder trail. Its tip cannot
+  // extend beyond the distance already travelled.
+  const warm=at(Math.min(far,flightRange(q,Math.max(-q.duration,q.time-1.3*cooling))))
+  if(!warm)return
+  const len=Math.hypot(warm[0]-x,warm[1]-y)
+  if(len<1)return
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx))
+  const heat=ctx.createLinearGradient(0,0,len,0)
+  heat.addColorStop(0,'#ffec9f');heat.addColorStop(.28,'#ff803a9c');heat.addColorStop(1,'#fa532000')
+  ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.88;ctx.fillStyle=heat
+  ctx.beginPath();ctx.moveTo(0,-r*.76);ctx.lineTo(len,0);ctx.lineTo(0,r*.76);ctx.fill()
+  ctx.restore()
+ }
+ // A column of entrained dust feeds a rolling torus. The hot face
+ // cools into an ashy cap, still climbing as the ground flash fades.
+ // Keep the bright initial pulse brief. The subsequent lift, wind and
+ // overturn of the cap are separate, much slower motions in world space.
+ const plumeLife=64
+ function columnHeight(q){
   const t=q.time
-  if(q.kind!==1||t>1.3||p.mirror||!p.basis)return
+  return q.r*(.42*(1-Math.exp(-1.1*t))+4.15*(1-Math.exp(-.055*t)))
+ }
+ function column(p,e,n,z,q,bloom){
+  const ctx=veil,t=q.time,wet=q.water>=.3,r=q.r
+  const swell=1-Math.exp(-2.8*Math.sqrt(t)),rise=1-Math.exp(-.058*t)
+  const height=columnHeight(q),wind=.013*t*r
+  const fade=Math.min(1,(plumeLife-t)/17),heat=Math.exp(-.147*t)
+  const radius=r*(.52*swell+rise*.73)
+  const center=pointInView(p,e+wind,n,z+height)
+  bloom(H*1.12,'#ffefca',(softFlash?.09:.64)*Math.exp(-2.7*t))
+  if(radius<.1)return
+  const angle=Math.atan2(n,e)
+  ctx.globalCompositeOperation='source-over'
+  // A skirt stays on the terrain as the incandescent dome lifts away.
+  if(t<27)for(let j=0;j<36;j++){
+   const a=j*2.39996,d=r*(.57+2.1*(1-Math.exp(-t*.19)))*swell*(1+.13*Math.sin(7*a))
+   const pt=pointInView(p,e+d*Math.cos(a),n+d*Math.sin(a),z+r*swell*(.05+.19*(j%5)/5))
+   if(!pt)continue
+   const [x,y,k]=pt,w=Math.min(.42*H,k*r*swell*(.31+.35*rise))
+   const alpha=.76*(1-t/27)
+   cloud(wet?3:0,x,y,w,alpha)
+   cloud(wet?1:4,x,y-w*.22,w*.94,alpha*.85)
+  }
+  // A narrowing updraft draws dust from below, then spreads under the cap.
+  for(let j=0;j<36;j++){
+   const u=(j/36+t*.037)%1,a=2.39996*j,d=(.045+.035*Math.sin(3*a))*r
+   const pt=pointInView(p,e+wind*u+d*Math.cos(a),n+d*Math.sin(a),z+height*u)
+   if(!pt)continue
+   const [x,y,k]=pt,w=Math.min(.5*H,k*radius*(.27+.21*(2*u-1)**2+.055*Math.cos(a)))
+   const alpha=fade*Math.min(1,t*.69)*Math.min(1,14*(1-u),.4+12*u)
+   cloud(wet?3:0,x,y,w,alpha*.85)
+   cloud(4,x-.13*w,y-.12*w,w*.91,alpha*.38)
+   cloud(1,x-.29*w,y-.19*w,w*.7,alpha*.31)
+  }
+  // Continuously rolling lobes surrounding a hot core. Project the
+  // underside, rim and sunlit tops independently so the shape has depth.
+  for(let j=0;j<66;j++){
+   const a=j*2.39996,f=j*.75487766%1,phase=.24*t+j*3.73
+   const roll=Math.cos(phase),lift=Math.sin(phase)
+   const d=radius*(.16+(.65+rise*.28)*f+.15*roll),high=height+radius*(.25*lift+.27-.46*f)
+   const pt=pointInView(p,e+d*Math.cos(a)+wind,n+d*Math.sin(a),z+high)
+   if(!pt)continue
+   const [x,y,k]=pt,w=Math.min(.85*H,k*radius*(.84-.27*f+.1*roll))
+   const lit=.52-.21*Math.cos(a-angle)+.21*lift
+   cloud(0,x,y,w,fade)
+   cloud(wet?3:4,x-.04*w,y-.16*w,w*.97,fade*lit)
+   cloud(1,x-.09*w,y-.31*w,w*.73,fade*lit*.86)
+   if(t<24){
+    cloud(2,x,y+.08*w,w*.99,heat*(1.8+.6*lift))
+    cloud(1,x,y,w*.72,heat*heat*1.24)
+   }
+  }
+  // The dome starts almost featureless. Its irregular bright patches
+  // break into the cooler cloud as the underside becomes visible.
+  if(center&&t<24){
+   const [x,y,k]=center,w=Math.min(H,k*radius)
+   ctx.globalCompositeOperation='lighter'
+   if(t<8){
+    const core=ctx.createRadialGradient(x,y,0,x,y,w*1.17)
+    core.addColorStop(0,'#fffddc');core.addColorStop(.69,'#ffde91')
+    core.addColorStop(.93,'#ff6521aa');core.addColorStop(1,'#ff310000')
+    ctx.globalAlpha=Math.exp(-t*.44);ctx.fillStyle=core
+    ctx.fillRect(x-w*1.2,y-w*1.2,w*2.4,w*2.4)
+   }
+   bloom(w*2.35,'#ff7836',heat*.82,x,y)
+   bloom(w*1.4,'#fff2ac',heat*heat*1.4,x,y)
+  }
+ }
+ // Use the listener crossing once, even if the player flies through
+ // the front again. This offset is applied to the camera only.
+ function kick(p){
+  const q=event
+  if(!q||q.kind!==2||q.kickAt==null||softFlash||reduced?.matches||!p.walk)return
+  const dt=(q.time-q.kickAt)/q.speed
+  if(dt>=.85)return
+  const a=q.kickStrength*Math.exp(-5.4*dt)*(.03*Math.sin(34*dt)+.014*Math.cos(58*dt))
+  const [right,up,front]=p.basis,c=Math.cos(a),s=Math.sin(a)
+  p.basis=[right,up.map((v,i)=>v*c-front[i]*s),front.map((v,i)=>v*c+up[i]*s)]
+ }
+ // One exposure for the entire salvo. Cache the opening sightline so
+ // turning back towards the cloud cannot trigger a second flash.
+ function exposure(p){
+  const main=event
+  if(!main||main.kind!==2||main.time<0||!p.walk||p.mirror||!p.basis||globalThis.godMode?.active)return
+  const t=main.time/main.speed
+  if(t<1.6){
+   if(!main.light){
+    const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+    const forward=p.basis[2],m=alpine.hydro()
+    let light=main.light={power:0}
+    for(const q of [main,...main.children]){
+     const e=q.x-x,n=q.y-y,h=q.z+.08*q.r-z
+     const dist=Math.max(1,Math.hypot(e,n,h))
+     const bearing=(forward[0]*e+forward[1]*n+forward[2]*h)/dist
+     let power=ramp((bearing-.42)/.52)*Math.min(1,1.24/Math.sqrt(1+(dist/(1100+10*q.r))**2))
+     if(power<=light.power)continue
+     // One short visibility probe at detonation, never per frame.
+     for(let j=1;j<=24;j++){
+      const f=(j/25)**2
+      if(m.terrainLevel(x+f*e,y+f*n)>z+f*h+.7){power*=.16;break}
+     }
+     if(power>light.power){
+      const spot=pointInView(p,e,n,h)
+      light=main.light={power,x:spot?spot[0]/W:.5,y:spot?spot[1]/H:.5}
+     }
+    }
+   }
+   const light=main.light
+   if(light.power>.01){
+    const strength=light.power*(softFlash?.11:1)
+    const decay=Math.max(0,t-.085)
+    ctx.save()
+    ctx.globalAlpha=strength*Math.exp(-decay*6.8)
+    ctx.fillStyle='#fffdf5';ctx.fillRect(0,0,W,H)
+    const x=W*light.x,y=H*light.y
+    const glow=ctx.createRadialGradient(x,y,0,x,y,H*(1.8-.55*ramp(t)))
+    glow.addColorStop(0,'#fffef0');glow.addColorStop(.24,'#ffe3ae');glow.addColorStop(1,'#ff904500')
+    ctx.globalAlpha=strength*.92*Math.exp(-decay*2.85)
+    ctx.fillStyle=glow;ctx.fillRect(0,0,W,H)
+    ctx.restore()
+   }
+  }
+  if(main.kickAt!=null){
+   const dt=(main.time-main.kickAt)/main.speed
+   if(dt>=.68)return
+   ctx.save()
+   ctx.globalAlpha=(softFlash?.06:.22)*main.kickStrength*Math.exp(-dt*6)
+   ctx.fillStyle=main.water>=.3?'#d2f2ff':'#edd1a7'
+   ctx.fillRect(0,0,W,H);ctx.restore()
+  }
+ }
+
+ // The apparent rim of an expanding sphere is its circle of tangency
+ // to the camera. A much lower skirt lifts off the ground as it passes.
+ // Depth-sort these puffs with the plume in three reusable buffers for
+ // the whole formation. No extra geometry or textures while idle.
+ function shockMist(p,main,layers){
+  if(main.front<5||main.time>plumeLife)return
+  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h,m=alpine.hydro()
+  const bins=main.banks??=Array.from({length:3},()=>({sprites:[]}))
+  const scale=Math.min(1,640/W,384/H)
+  const w=Math.round(W*scale),h=Math.round(H*scale)
+  const project=(e,n,u,r,opacity,color)=>{
+   const pos=pointInView(p,e,n,u)
+   if(!pos)return
+   const [a,b,k]=pos,span=Math.min(.65*H,k*r)
+   if(span<.45||a<-span||a>W+span||b<-span||b>H+span)return
+   const depth=H/(p.fov*k)
+   const bin=bins[depth<100?0:depth<450?1:2]
+   bin.depth=Math.min(bin.depth??Infinity,depth)
+   bin.sprites.push(color,a,b,span,opacity)
+  }
+  for(const q of [main,...main.children]){
+   const R=q.front,e=q.x-x,n=q.y-y,u=q.z-z,d=Math.hypot(e,n,u)
+   const age=R-d
+   if(age>Math.max(140,.16*d))continue
+   const alpha=ramp(R/65)*ramp(1-age/Math.max(140,.16*d))*(.82+.035*q.power)
+   const samples=main.count>1?80:144
+   const bearing=Math.atan2(n,e),az=Math.cos(bearing),ay=Math.sin(bearing)
+   const horizontal=Math.hypot(e,n)
+   if(R<d){
+    const k=R/d,side=Math.sqrt(1-k*k),r=R*side
+    const opacity=alpha*ramp((1-k)*9)
+    // Perpendicular basis at the circle of tangency.
+    // Keep the luminous lip narrower than the trailing mist. Only
+    // the rim needs the extra samples, with no extra terrain probes.
+    const detail=main.count>1?3:4
+    for(let j=0;j<samples*detail;j++){
+     const a=Math.PI*2*j/(samples*detail),c=Math.cos(a),s=Math.sin(a)
+     const dx=-e*k*k-r*(ay*c+az*u/d*s),dy=-n*k*k+r*(az*c-ay*u/d*s)
+     const dz=-u*k*k+r*horizontal/d*s
+     if(dz<-R*.018)continue
+     const v=.88+.12*Math.cos(13*a+q.time)
+     project(e+dx,n+dy,u+dz,R*(detail===4?.017:.032),opacity*.52*v,3)
+     if(j%detail)continue
+     project(e+dx,n+dy,u+dz,R*.053,opacity*.35*v,3)
+     project(e+dx*.955,n+dy*.955,u+dz*.955,R*.092,opacity*.105*v,1)
+    }
+   }
+   // Put most samples near the observer as the front closes in.
+   // Sample the current world, including water and previous craters.
+   const focus=.86*ramp(R/Math.max(1,horizontal))
+   for(let j=0;j<samples;j++){
+    const angle=Math.PI*2*j/samples
+    const a=bearing+Math.PI+angle-focus*Math.sin(angle)
+    const dx=Math.cos(a),dy=Math.sin(a)
+    const bed=m.terrainLevel(q.x+R*dx,q.y+R*dy)-q.z
+    if(Math.abs(bed)>=R)continue
+    const run=Math.sqrt(R*R-bed*bed)
+    const puff=Math.min(R*.086,16+q.r*.185)*(.94+.17*Math.cos(17*a))
+    const density=alpha*(1-focus*Math.cos(angle))
+    project(e+run*dx,n+run*dy,u+bed+.17*puff,puff,density*.59,3)
+    const trail=run-.82*puff
+    project(e+trail*dx,n+trail*dy,u+bed+.24*puff,1.28*puff,density*.45,q.water>.3?3:4)
+   }
+  }
+  for(const bin of bins){
+   const items=bin.sprites
+   if(!items.length)continue
+   clouds??=plumeTextures()
+   const ctx=veil=bin.ctx??=document.createElement('canvas').getContext('2d')
+   const {canvas}=ctx
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   ctx.clearRect(0,0,w,h)
+   ctx.save();ctx.scale(w/W,h/H)
+   for(let i=0;i<items.length;i+=5)cloud(items[i],items[i+1],items[i+2],items[i+3],items[i+4])
+   ctx.restore()
+   layers.push({canvas,inverse:1/Math.max(.1,bin.depth*.92)})
+   items.length=0;bin.depth=Infinity
+  }
+ }
+ function atmosphere(p){
+  const q=event
+  if(!q||!p.walk||p.mirror||!p.basis)return
+  if(q.kind!==2&&!q.shower&&!q.children?.length)return vapor(p,q)
+  const layers=[vapor(p,q)]
+  if(q.children.length>7)showerMist(p,q,layers)
+  else for(const child of q.children)if(!child.gone)layers.push(vapor(p,child))
+  if(q.kind===2)shockMist(p,q,layers)
+  return layers.filter(Boolean).sort((a,b)=>a.inverse-b.inverse)
+ }
+ // The native pass still depth-tests every solid core and splash.
+ // Batch only soft light and dust into at most four reusable layers.
+ // No per-fragment full-screen uploads, readbacks or texture allocation.
+ function showerMist(p,main,layers){
+  clouds??=plumeTextures()
+  const bins=main.mist??=Array.from({length:4},()=>({sprites:[]}))
+  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+  const scale=Math.min(1,560/W,320/H)
+  const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
+  for(const q of main.children){
+   const t=q.time,wet=q.water>=.3
+   if(q.gone||t>=(wet?6:8))continue
+   const [a,b,c]=q.direction,e=q.x-x,n=q.y-y,u=q.z-z
+   const pos=pointInView(p,e+a*q.range,n+b*q.range,u+c*q.range)
+   if(!pos||pos[0]<-W*.5||pos[0]>W*1.5||pos[1]<-H*.5||pos[1]>H*1.5)continue
+   const depth=H/(p.fov*pos[2])
+   bins[depth<400?0:depth<1100?1:depth<4000?2:3].sprites.push({q,t,wet,pos,depth,a,b,c,e,n,u})
+  }
+  for(const bin of bins){
+   const group=bin.sprites
+   if(!group.length)continue
+   const ctx=veil=bin.ctx??=document.createElement('canvas').getContext('2d')
+   const {canvas}=ctx
+   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   ctx.clearRect(0,0,w,h);ctx.save();ctx.scale(w/W,h/H)
+   group.sort((a,b)=>b.depth-a.depth)
+   for(const {q,t,wet,pos:[x0,y0,k],a,b,c,e,n,u} of group){
+    const r=Math.min(.38*H,k*q.r)
+    if(t<0){
+     const core=Math.max(.84+.76*brightness(q),r*.155)
+     const tail=Math.min(2600,entryRange-q.range)
+     const end=pointInView(p,e+a*(q.range+tail),n+b*(q.range+tail),u+c*(q.range+tail))
+     if(end){
+      const dx=end[0]-x0,dy=end[1]-y0
+      const len=Math.min(H*.65,Math.hypot(dx,dy))
+      ctx.save();ctx.translate(x0,y0);ctx.rotate(Math.atan2(dy,dx))
+      ctx.globalCompositeOperation='source-over'
+      ctx.globalAlpha=.45
+      ctx.drawImage(clouds[4],-core,-core,2*len,core*2)
+      ctx.restore()
+     }
+     ctx.globalCompositeOperation='lighter'
+     cloud(2,x0,y0,core*4,.64)
+     cloud(1,x0,y0,core*2,1)
+    }else{
+     const size=r*(1-1/(1+2*t)),fade=1-t/(wet?6:8)
+     ctx.globalCompositeOperation='source-over'
+     for(let i=0;i<8;i++){
+      const a=i*2.4+q.i
+      const dx=Math.cos(a)*size*.78,dy=size*(i*.19+.15*t+.18*Math.sin(a))
+      cloud(wet?3:i%2?4:0,x0+dx,y0-dy,size*(.65+.09*t),fade*.75)
+     }
+     ctx.globalCompositeOperation='lighter'
+     cloud(2,x0,y0-.24*r,r*1.9,Math.max(0,1-t))
+     cloud(1,x0,y0,r*1.2,Math.max(0,1-t*2))
+    }
+   }
+   ctx.restore()
+   const mid=group[group.length>>1]
+   layers.push({canvas,inverse:1/Math.max(.1,mid.depth*.45,mid.depth-mid.q.r)})
+   group.length=0
+  }
+ }
+ function vapor(p,q){
+  const nuclear=q.kind===2
+  if(nuclear?q.time<0||q.time>=plumeLife:q.kind!==1||q.time>=(q.water>=.3?7:11))return
+  const t=q.time
   const [x,y]=alpine.local(p),[a,b,c]=q.direction
   const e=q.x-x,n=q.y-y,z=q.z-alpine.height(p)-p.h
   const at=d=>pointInView(p,e+a*d,n+b*d,z+c*d)
-  const pos=at(q.range)
+  const pos=at(q.range)||nuclear&&pointInView(p,e,n,z+columnHeight(q))
   if(!pos)return
   const [u,v,k]=pos
-  if(u<-W||u>W*2||v<-H||v>H*2)return
-  // Keep the luminous core behind intervening ridges. Short irregular
-  // terrain intervals near the observer matter most at a low angle.
-  const dx=e+a*q.range,dy=n+b*q.range,dz=z+c*q.range,dist=Math.hypot(dx,dy)
-  const m=alpine.hydro(),eye=q.z-z
-  if(m.terrainLevel)for(let i=3;i<dist-2&&i<6000;i=i*1.32+2){
-   const f=i/dist
-   if(m.terrainLevel(x+dx*f,y+dy*f)>eye+dz*f+1)return
-  }
-  ctx.save();ctx.globalCompositeOperation='lighter'
-  function bloom(radius,color,strength){
+  if(!nuclear&&(u<-W||u>W*2||v<-H||v>H*2))return
+  clouds??=plumeTextures()
+  const ctx=veil=q.pen??=document.createElement('canvas').getContext('2d')
+  const {canvas}=ctx,scale=Math.min(1,(q.fragment||q.wing?416:864)/W,(q.fragment||q.wing?256:540)/H)
+  const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  ctx.clearRect(0,0,w,h)
+  ctx.save();ctx.scale(w/W,h/H)
+  function bloom(radius,color,strength,u0=u,v0=v){
+   if(strength<.003||radius<=0)return
+   const u=u0,v=v0
    const g=ctx.createRadialGradient(u,v,0,u,v,radius)
-   g.addColorStop(0,color);g.addColorStop(1,'rgba(255,112,34,0)')
-   ctx.globalAlpha=strength;ctx.fillStyle=g;ctx.fillRect(u-radius,v-radius,2*radius,2*radius)
+   g.addColorStop(0,color);g.addColorStop(.32,'#ff933757');g.addColorStop(1,'#ff702200')
+   ctx.globalAlpha=Math.min(1,strength);ctx.fillStyle=g
+   ctx.fillRect(u-radius,v-radius,2*radius,2*radius)
   }
-  if(t<0){
-   const r=Math.min(H*.12,H*.0035+q.r*k*.18)
-   const flare=.72+.17*Math.sin(t*13)+.11*Math.cos(t*21)
-   // Leave the wake in world space, including during manual camera turns.
-   // The older end cools into two wind-sheared strands.
-   const back=at(q.range+24000)
-   if(back){
-    const du=back[0]-u,dv=back[1]-v,len=Math.hypot(du,dv)
-    if(len>1){
-     ctx.save();ctx.translate(u,v);ctx.rotate(Math.atan2(dv,du))
-     const heat=ctx.createLinearGradient(0,0,len,0)
-     heat.addColorStop(0,'#fffde9');heat.addColorStop(.14,'#ffb968bd')
-     heat.addColorStop(.58,'#dea88765');heat.addColorStop(1,'#cbc2ac00')
-     ctx.lineCap='round';ctx.strokeStyle=heat
-     for(let j=-1;j<=1;j++){
-      ctx.globalAlpha=j===0?.82:.44
-      ctx.lineWidth=Math.max(1,r*(j===0?1.18:.46))
-      ctx.beginPath();ctx.moveTo(0,0)
-      for(let i=1;i<=32;i++){
-       const f=i/32
-       ctx.lineTo(len*f,r*f*(j*2+.48*Math.sin(i*.7+t*.8)))
-      }
-      ctx.stroke()
-     }
-     ctx.restore()
+  const lightUp=brightness(q)
+  const r=Math.min(H*.11,H*(.00042+.00078*lightUp)+q.r*k*.16)
+  if(!nuclear)wake(q,at,pos,r)
+  ctx.globalCompositeOperation='lighter'
+  if(nuclear)column(p,e,n,z,q,bloom)
+  else if(t<0){
+   const flare=.84+.09*Math.sin(t*9)+.07*Math.cos(t*15)
+   bloom(Math.min(H*1.1,r*14),'#ff8543',.27*flare)
+   bloom(r*4.8,'#ffc04e',.55*flare)
+   bloom(r*1.85,'#ffffec',.84)
+   // Keep a distant high-altitude bolide readable even at subpixel size.
+   bloom(Math.max(2,H*(.002+.0018*lightUp)),'#fff7e1',1)
+   ctx.translate(u,v);ctx.scale(1,.052)
+   const glint=ctx.createRadialGradient(0,0,0,0,0,6*r)
+   glint.addColorStop(0,'#fffad7');glint.addColorStop(1,'#ffbb5500')
+   ctx.fillStyle=glint;ctx.globalAlpha=.38*flare;ctx.fillRect(-6*r,-6*r,12*r,12*r)
+  }else{
+   // Match the expanding depth-tested plume. Spray collapses as the
+   // displaced water continues through the normal surge solver.
+   const energy=Math.min(1,.14+q.r*k/H*4.8)
+   const light=Math.exp(-t*3.8)*energy
+   bloom(H*1.55,'#ffdfac',light*.76)
+   bloom(Math.min(H,H*.04+q.r*k*(.5+t*3)),'#fff1bf',Math.min(1,light*2))
+   const wet=q.water>=.3,size=q.r*(1-1/(1+2*t))
+   const life=wet?7:11,fade=Math.max(0,1-t/life)
+   ctx.globalCompositeOperation='source-over'
+   // Rolling mist and dust, with the same expansion radius as the
+   // ejecta. Keep the feet of the column near the contact point.
+   for(let i=0;i<64;i++){
+    const angle=i*2.4,lift=(i*.382966)%1
+    const roll=Math.sin(i*37+t*1.7)
+    const skirt=i<24,spread=skirt?1.28+.13*roll:.18+lift*.48+.1*roll
+    const offset=spread*size
+    const h=skirt?size*(.08+.16*lift)*Math.max(0,1-t/4):
+     lift*size*(wet?2.6*(1-t*t/49):1.6+.22*t)
+    const center=pointInView(p,e+offset*Math.cos(angle)+t*size*.043,n+offset*Math.sin(angle),z+h)
+    if(!center)continue
+    const width=Math.min(H*.55,center[2]*size*(.43+.21*lift+.12*roll+.04*t))
+    const opacity=(skirt?.45*Math.max(0,1-t/4):.44*fade)*Math.min(1,t*3)
+    cloud(wet?3:0,center[0],center[1],width*1.15,opacity)
+    cloud(wet?1:4,center[0]-width*.08,center[1]-width*.19,width,opacity*(.32+lift*.58))
+    if(!wet&&t<2)cloud(2,center[0],center[1],width*.7,(1-t*.5)*.47)
+   }
+   // Newly ejected incandescent fragments hug the lower cone. Their
+   // bright centres fade faster than the surrounding dusty wakes.
+   if(!wet&&t<4){
+    ctx.globalCompositeOperation='lighter'
+    const glow=Math.exp(-t*1.37)
+    for(let j=0;j<22;j++){
+     const a=j*2.4,f=(j*.339)%1,speed=.22+.54*f
+     const height=size*(.28+.55*(1-f)+t*(.17+.15*Math.sin(j)))
+     const pt=pointInView(p,e+Math.cos(a)*speed*size,n+Math.sin(a)*speed*size,z+height)
+     if(!pt)continue
+     const w=Math.min(.41*H,pt[2]*size*(.36+.14*Math.sin(t*4+j)))
+     cloud(2,pt[0],pt[1],w*1.42,glow*.94)
+     cloud(1,pt[0],pt[1],w*.72,glow*glow*.74)
     }
    }
-   bloom(r*13,'#ff783d',.23*flare);bloom(r*4,'#ffae55',.68*flare)
-   bloom(r*1.9,'#ffffec',1)
-   ctx.globalAlpha=1;ctx.fillStyle='#fffef1';ctx.beginPath();ctx.arc(u,v,r*.8,0,Math.PI*2);ctx.fill()
-  }else{
-   const light=Math.exp(-t*4.5)
-   bloom(H*1.55,'#ffdfac',light*.58)
-   bloom(Math.min(H,H*.04+q.r*k*(.5+t*3)),'#fff1bf',Math.min(1,light*2))
+   // Let the first flash illuminate the mist before it cools.
+   if(t<2){
+    ctx.globalCompositeOperation='lighter'
+    bloom(Math.min(H,.04*H+size*k*2.35),'#fff7cb',energy*Math.exp(-t*2.1))
+    bloom(Math.min(H,.012*H+size*k*.91),'#fffde4',energy*Math.exp(-t*2.65))
+   }
+  }
+  // Fade the entire layer too. Overlapping puffs otherwise stay
+  // opaque in the centre until the very last second.
+  if(nuclear&&t>plumeLife-17){
+   ctx.globalCompositeOperation='destination-in'
+   ctx.globalAlpha=Math.min(1,(plumeLife-t)/17)
+   ctx.fillStyle='#fff'
+   ctx.fillRect(0,0,W,H)
   }
   ctx.restore()
+  // Put the glow just in front of the solid body and the spray in
+  // front of the widening ejecta, leaving nearer silhouettes intact.
+  const depth=H/(p.fov*k),margin=q.r*(t<0?.28:1.4)
+  return {canvas,inverse:1/Math.max(.1,depth*.34,depth-margin)}
  }
- return {options:()=>names.slice(),select(i){if(!target&&names[i]){selected=i;realEntry=false;show()}},setup,pad,pick,arrival,lookout,marker,draw,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event}}
+ return {guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},options:()=>names.slice(),select:choose,setup,pad,pick,arrival,lookout,marker,atmosphere,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get trackingMeteor(){return event?.kind===1&&event.aim},get watchingBlast(){return event?.kind===2&&event.aim}}
 })()

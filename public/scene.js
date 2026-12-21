@@ -612,7 +612,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec4 best=vec4(0.);
   for(int i=0;i<changedCount;i++){
    vec2 d=point-changed[i].xy;
-   float period=2.*PI*R*.835711526;
+   float period=2.*PI*R*(world.x==0.?.835711526:1.);
    d.x-=period*round(d.x/period);
    vec2 uv=d*changed[i].z+.5;
    if(any(greaterThan(abs(uv-.5),vec2(.5))))continue;
@@ -700,6 +700,14 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    float fire=textureLod(noiseMap,uv*2.+cell*.15,1.).r;
    float hot=smoothstep(.18,.85,cell*.65+fire*.62);
    frag=vec4(mix(paint*.78,vec3(1.45,1.17,.93),hot)+.19*(1.-facing),1.);return;
+  }
+  // Other planets use an equatorial metre chart, including on the globe.
+  if(world.x!=0.&&changedCount>0){
+   vec4 edit=changedSurface(geo*R,mapScale*R);
+   if(edit.a>0.){
+    frag=vec4(edit.rgb*(.46+.58*sqrt(max(0.,dot(n,sun)))),1.);
+    return;
+   }
   }
   if(world.x>=5.&&world.x<=8.){
    vec2 uv=mapUV(coord)*vec2(3.,10.)+vec2(state.w*.003,world.y);
@@ -1591,7 +1599,7 @@ async function buildRenderer(gl,fixedResolution=false){
    }
    gl.uniform4f(loc,page.dx,page.dy,page.weight,patchData.eye)
   }
-  const changes=!p.body&&globalThis.godMode?.surface?.(p)
+  const changes=(p.body||0)===(globalThis.groundId||0)&&globalThis.godMode?.surface?.(p)
   gl.uniform1i(earth.loc.changedCount,changes?.length||0)
   if(changes&&changes!==sentChanges){
    const previous=sentChanges

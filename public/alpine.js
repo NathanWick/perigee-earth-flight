@@ -117,7 +117,7 @@ const alpine=(()=>{
  }
  function height(p,e=0,n=0){
   if(!m)return 0
-  if(p.body){
+  if((p.body||0)!==(globalThis.groundId||0)){
    if(!m.otherFloor||!solid(p.body))return 0
    const [i,j,x,y,c]=chart(p)
    return m.otherFloor(p.body,i,j,x+e/c,y+n)
@@ -130,7 +130,7 @@ const alpine=(()=>{
   return p.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x+e,y+n,z):z
  }
  // Keep the volume in front of the ship until it clears the upper deck.
- const weight=p=>m&&p.body===0?smooth(8200,4750,p.h/(p.blendScale||1)):0
+ const weight=p=>m&&p.body===(globalThis.groundId||0)?smooth(8200,4750,p.h/(p.blendScale||1)):0
  // Exact nested lattices in the same metre chart as the surface renderer.
  // Only one slice (1,024 points) per frame, including during a fast descent.
  const bands=[[128,22000,16800,3800],[32,14500,11500,3500],[8,8200,5800,1950]]
@@ -138,7 +138,7 @@ const alpine=(()=>{
  let serial=0,lastEye=null
  function survey(p){
   const [x,y]=local(p)
-  const active=m&&!p.body&&p.h<=22000
+  const active=m&&(p.body||0)===(globalThis.groundId||0)&&p.h<=22000
   const revision=active?m.worldRevision():0,sun=p.sun||[-.62,-.55,.56]
   const bare=+(typeof festive!=='undefined'&&!festive)
   let budget=1024
@@ -318,7 +318,7 @@ const alpine=(()=>{
  // Inflate the landscape by the span of the hull, with a gradual
  // approach to slopes. Buildings are handled separately as breakable voxels.
  function clearance(q,ground){
-  if(q.body)return 0
+  if((q.body||0)!==(globalThis.groundId||0))return 0
   if(!m)return 0
   const [x,y]=local(q)
   let limit=0
@@ -408,6 +408,7 @@ const alpine=(()=>{
    uniform vec3 translation;
    uniform vec4 craft[4];
    uniform int pass;
+   uniform float mistDepth;
    uniform float breeze;
    uniform vec3 camera;
    out vec3 paint,point;
@@ -417,6 +418,12 @@ const alpine=(()=>{
    uniform vec2 rimStep;
    uniform int terrain;
    void main(){
+    if(pass==5){
+     vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
+     paint=vec3(uv.x,1.-uv.y,0.);
+     gl_Position=vec4(2.*uv-1.,.1*mistDepth-1.,1.);
+     return;
+    }
     paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);
     if(pass==0&&color.a>.309&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
@@ -543,6 +550,8 @@ const alpine=(()=>{
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
    out vec4 outColor;
    uniform vec4 rimInk;
+   uniform int pass;
+   uniform sampler2D mist;
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
      vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
@@ -556,6 +565,7 @@ const alpine=(()=>{
              +vec3(.12,-.09,-.18)*(tuft.r-tuft.b-.2));
    }
    void main(){
+    if(pass==5){outColor=texture(mist,paint.xy);return;}
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
     bool spring=terrain!=1&&receiveSun>.821&&receiveSun<.843;
@@ -974,7 +984,7 @@ const alpine=(()=>{
   let shellCount=nHull
   while(shellCount&&packedHull[16*(shellCount-1)+9])shellCount--
   const parked=new Float32Array(m.memory.buffer,m.parked(),16)
-  const bytes=new Uint8Array(m.memory.buffer,m.geometry(),16000000)
+  const bytes=new Uint8Array(m.memory.buffer,m.geometry(),m.geometryBytes?.()||16000000)
   const indices=new Uint32Array(m.memory.buffer,m.framebuffer(),1000000)
   const makeBuffer=(hull=false)=>{
    const array=gl.createVertexArray(),buffer=gl.createBuffer()
@@ -1012,6 +1022,25 @@ const alpine=(()=>{
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.DYNAMIC_DRAW,0,size)
    }
   }
+  // 1 belongs to the exposed terrain. Any closer fragment (including
+  // animated hands and transparent water) wins the same depth test and
+  // clears it. Retain this bit alongside cached colour and depth.
+  let markSoil=false
+  function markLand(on){
+   gl.stencilFunc(gl.ALWAYS,+on,255)
+  }
+  function clearScene(){
+   gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0))
+  }
+  function paintSoil(canvas){
+   if(!canvas)return
+   gl.stencilFunc(gl.EQUAL,1,255)
+   gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP)
+   gl.disable(gl.DEPTH_TEST)
+   drawMist({canvas,inverse:1})
+   gl.enable(gl.DEPTH_TEST)
+   gl.disable(gl.STENCIL_TEST)
+  }
   function background(idle,dirty,w,h,paint){
    if(cache&&idle)target(w,h)
    if(cache&&idle){
@@ -1020,7 +1049,7 @@ const alpine=(()=>{
     }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,stored.fb)
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
-    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0),gl.NEAREST)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     if(!stored.tested){
      stored.tested=true
@@ -1080,7 +1109,7 @@ const alpine=(()=>{
    gl.bindVertexArray(vao)
    gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true)
   }
-  function drawGround(x,y,count,w,h,air,scale){
+  function drawGround(x,y,count,w,h,air,scale,soil){
    const idle=!air&&config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
    let dirty=lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
    if(idle){
@@ -1113,12 +1142,14 @@ const alpine=(()=>{
     else gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
    }
    background(idle,dirty,w,h,()=>{
-    gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
+    clearScene()
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder){
+     if(markSoil&&i===1)markLand(true)
      drawLayer(i)
      if(i===1&&farSpans){drawLayer(6);drawLayer(7)}
+     if(markSoil&&i===1)markLand(false)
     }
     gl.uniform1i(terrain,0)
     if(parked[15]||parked[0]>0){
@@ -1136,6 +1167,7 @@ const alpine=(()=>{
     else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
     if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
    }
+   paintSoil(soil)
    silhouette(x,y,w,h,scale,split)
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   }
@@ -1197,14 +1229,40 @@ const alpine=(()=>{
    cache=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
-  return (w,h,p,x,y)=>{
+  // Event-only texture. Reuse the surface depth buffer without a GPU
+  // readback or rebuilding the cached terrain when the trail moves.
+  const mistDepth=loc('mistDepth')
+  gl.uniform1i(loc('mist'),8)
+  let mistTexture
+  function drawMist(layer){
+   if(!layer)return
+   if(Array.isArray(layer)){for(const cloud of layer)drawMist(cloud);return}
+   gl.activeTexture(gl.TEXTURE8)
+   if(!mistTexture){
+    mistTexture=gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D,mistTexture)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+   }
+   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,layer.canvas)
+   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
+   gl.uniform1i(pass,5);gl.uniform1f(mistDepth,layer.inverse)
+   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+   gl.depthMask(false)
+   gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.bindVertexArray(vao);gl.depthMask(true);gl.disable(gl.BLEND)
+   gl.uniform1i(pass,0)
+  }
+  return (w,h,p,x,y,layer,soil)=>{
    if(gl.isContextLost())return false
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
    // At touchdown the dust mask still needs the CPU hull silhouette.
    // The terrain editor can retain the same world-space terrain and
    // scenery buffers as free flight, even when hovering by the bank.
-   const air=p.godSurvey||(!p.walk&&!p.body&&!p.tune&&!p.mirror&&config[22]>=39)
+   const air=p.godSurvey||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
    const ground=air||(p.walk&&p.h<210&&config[16]!==2)
    const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
@@ -1270,8 +1328,15 @@ const alpine=(()=>{
    }
    if(config[192])gl.uniform4fv(hearth,lights)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
+   if(markSoil!==!!soil){markSoil=!!soil;valid=false}
+   if(markSoil){
+    gl.enable(gl.STENCIL_TEST)
+    gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)
+    markLand(false)
+   }
    if(ground){
-    drawGround(x,y,count,w,h,air,chartScale(p))
+    drawGround(x,y,count,w,h,air,chartScale(p),soil)
+    drawMist(layer)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
    }
    gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
@@ -1282,9 +1347,11 @@ const alpine=(()=>{
     gl.bufferSubData(gl.ARRAY_BUFFER,0,new Uint8Array(m.memory.buffer,m.geometry(),count*16))
    }else gl.bufferSubData(gl.ARRAY_BUFFER,saved*16,new Uint8Array(m.memory.buffer,m.geometry()+saved*16,(count-saved)*16))
    const paint=()=>{
-    gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT)
+    clearScene()
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,0,first)
+    if(markSoil)markLand(true)
     gl.uniform1i(terrain,1);gl.drawArrays(gl.TRIANGLES,first,end-first)
+    if(markSoil)markLand(false)
     gl.uniform1i(terrain,2);gl.drawArrays(gl.TRIANGLES,end,blocks-end)
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
    }
@@ -1294,9 +1361,49 @@ const alpine=(()=>{
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
    else gl.drawArrays(gl.TRIANGLES,split,count-split)
    if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
+   paintSoil(soil)
    silhouette(x,y,w,h,1,null)
+   drawMist(layer)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
+ }
+ // The atmosphere is transparent. Composite after opaque objects while
+ // their depth is still available, before the HUD and mobile blit.
+ function softwareSoil(pen,layer,w,h,bits){
+  const mask=new Path2D()
+  for(let y=0,k=0;y<h;y++){
+   let start=-1
+   for(let x=0;x<w;x++,k++){
+    if(bits[k>>>5]&(1<<(k&31))){
+     if(start<0)start=x
+    }else if(start>=0){
+     mask.rect(start,y,x-start,1);start=-1
+    }
+   }
+   if(start>=0)mask.rect(start,y,w-start,1)
+  }
+  pen.save();pen.clip(mask)
+  pen.drawImage(layer,0,0,w,h);pen.restore()
+ }
+ function softwareMist(m,pen,layer,w,h){
+  if(Array.isArray(layer)){for(const cloud of layer)softwareMist(m,pen,cloud,w,h);return}
+  const depth=new Float32Array(m.memory.buffer,m.eventDepth(),w*h)
+  const mask=new Path2D()
+  // Clip spans, not individual puffs. Nearby branches, roofs and tools
+  // occlude the whole effect at the same depth used by the GPU.
+  for(let y=0;y<h;y+=2){
+   let first=-1
+   for(let x=0;x<w;x+=2){
+    if(depth[y*w+x]<=layer.inverse){
+     if(first<0)first=x
+    }else if(first>=0){
+     mask.rect(first,y,x-first,2);first=-1
+    }
+   }
+   if(first>=0)mask.rect(first,y,w-first,2)
+  }
+  pen.save();pen.clip(mask)
+  pen.drawImage(layer.canvas,0,0,w,h);pen.restore()
  }
  function createScreen(){
   screen=document.createElement('canvas');screen.id='alpine';canvas.before(screen)
@@ -1363,11 +1470,15 @@ const alpine=(()=>{
  // cluster. The WASM buffer is scratch space also used by timber and tools.
  let steps
  function steppingStones(x,y){
+  const terrain=stoneContacts(x,y),props=globalThis.fieldItems?.solids
+  return props?.length?terrain.concat(props):terrain
+ }
+ function stoneContacts(x,y){
   const stamp=m.contactStamp()
   if(steps&&steps.stamp===stamp&&Math.hypot(steps.x-x,steps.y-y)<4)return steps.items
   const items=[],v=new Float32Array(m.memory.buffer,m.contactSites(x,y,0))
   for(let i=1;i<=8*v[0];i+=8)if(v[i]>0)
-   items.push({stump:v[i]===1,x:v[i+3],y:v[i+4],z:v[i+5],h:v[i+6],r:v[i+7]})
+   items.push({stump:v[i]===1,rock:v[i]===2||v[i]===3,x:v[i+3],y:v[i+4],z:v[i+5],h:v[i+6],r:v[i+7]})
   steps={x,y,stamp,items}
   return items
  }
@@ -1379,9 +1490,10 @@ const alpine=(()=>{
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
   const phase=s.stride||0,stride=smooth(.17,4,speed)
-  const stones=p.body?[]:steppingStones(x,y)
+  const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
+  const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
-   if(p.body)return height(p,e,n)
+   if((p.body||0)!==(globalThis.groundId||0))return height(p,e,n)
    const a=x+e,b=y+n
    const z=forge.cavity(a,b)?m.rockStep(a,b,base,1.025):
     m.modified(Math.floor(a),Math.floor(b))||m.frameAt(a,b)?m.footing(a,b,base+1.025):walkingGround(a,b)
@@ -1395,7 +1507,9 @@ const alpine=(()=>{
   const pose=[1,along*lean,-across*lean,0]
   let support=Infinity
   for(const k of [-1,1]){
-   const swing=k*Math.sin(phase)*stride,lift=Math.max(0,k*Math.cos(phase))*stride
+   // Unweight each boot in turn while pivoting into the first stride.
+   const step=pivot?Math.max(0,k*Math.sign(s.walkOrbit)*Math.sin(s.orbitReturn*2*Math.PI))*pivot:0
+   const swing=k*Math.sin(phase)*stride,lift=Math.max(step*.72,k*Math.cos(phase)*stride,0)
    const side=k*(third?.125:.169)+.34*swing*across,fore=(third?-.01:-.027)+.34*swing*along
    const e=rx*side+fx*fore,n=ry*side+fy*fore
    // Plant heel and toe on their own tread. Lift the swinging leg early
@@ -1443,7 +1557,8 @@ const alpine=(()=>{
    const off=third?add(mul(f,-boom-1.15-5.6*k),u,-.37+1.74*k):null
    return {off,speed,fly:0,drop:{k,load,air,bank:d.bank,dx:a-x,dy:b-y,z:d.floor}}
   }
-  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,speed)*smooth(.45,3,s.jump):0
+  const release=s.gliding?smooth(0,.72,s.glideAge||0):0
+  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,speed)*smooth(.45,3,s.jump)*(1-release):0
   let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
   if(s.rover){
    if(off)off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
@@ -1480,7 +1595,7 @@ const alpine=(()=>{
  }
  function suitPose({hop,fly,speed,sitting,useReach,boots,turn,drop},off){
   avatar[40]=globalThis.pilotStyle||0
-  avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,+(s.jump>.12&&!hop),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
+  avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
    avatar[0]=3;avatar[6]=avatar[7]=0
    avatar[10]=drop.air
@@ -1523,7 +1638,7 @@ const alpine=(()=>{
    config[248]=config[182]=0
   }else if(off&&fly>0){
    const turn=speed>.1?Math.atan2(s.east,s.north)-s.yaw:0
-   avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(speed,s.jv+speed*.23)],10)
+   avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(speed,(s.gliding?Math.max(0,s.jv):s.jv)+speed*.23)],10)
   }else if(boots){
    if(off&&turn)avatar[11]=turn
    avatar.set(boots,23)
@@ -1532,15 +1647,18 @@ const alpine=(()=>{
    const age=s.time-(s.plantTime??-10),force=s.plantForce||0
    const load=boots&&age>=0?force*smooth(0,.115,age)*smooth(.32+.39*force,.13+.07*force,age):0
    const air=!s.swim&&!s.climb&&(s.jump>0||s.wings||s.falling)
-   const brace=air&&s.jv<0?smooth(1.85,0,s.jump)*smooth(0,2,-s.jv):0
+   const landing=air&&s.gliding&&s.wings
+   const reach=landing?Math.max(2.4,-s.jv*.38):Math.max(.58,-s.jv*.19)
+   const brace=air&&s.jv<0?smooth(reach,0,s.jump)*smooth(0,2,-s.jv):
+    boots&&age>=0?smooth(.15,.025,age)*Math.min(1,force*2.4):0
    const climb=s.climb&&!s.climb.air&&!s.climb.hand
    avatar.set([load,brace,air?Math.max(-1,Math.min(1,s.jv/5)):0,
     +!!s.swim,s.swim?s.time*2.4+s.stride*1.42:climb?(s.climb.j||0)*2.85:0,
-    +!!climb,+!!(s.wings&&!s.swim)],33)
+    +!!climb,landing?smooth(0,.62,s.glideAge||0):0],33)
   }
  }
  function spaceCamera(p){
-  if(!p.body||!solid(p.body)||!m?.surfaceCrew||s.trip||p.mirror||p.tune||p.h>=8200)return
+  if((p.body||0)===(globalThis.groundId||0)||!solid(p.body)||!m?.surfaceCrew||s.trip||p.mirror||p.tune||p.h>=8200)return
   p.surfaceCrew=true
   p.crust=smooth(8200,4750,p.h)
   p.datum=p.walk?(s.exitHop?s.feet:height(p)):height(s)
@@ -1707,7 +1825,11 @@ const alpine=(()=>{
   if(cell.wall< -310)cell.wall=295
   const wall=sharedWeather?174-((age*(4+7*force))%484):cell.wall
   config.set([p.noClouds?0:climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
-  if(s.eventStorm&&!p.noClouds){config[136]=s.eventStorm.u;config[137]=s.eventStorm.v}
+  if(s.eventStorm&&!p.noClouds){
+   const a=s.eventStorm
+   config[136]=a.u;config[137]=a.v
+   if(a.kind===5){config[135]=a.wall;config[138]=a.dir}
+  }
   if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)
@@ -1730,7 +1852,8 @@ const alpine=(()=>{
   if(typeof buggy!=='undefined')buggy.displayFleet?.(m,x,y)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
-  if(p.walk&&!p.swim&&p.body===0&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
+  if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
+  globalThis.garden?.hands?.(config)
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
    const sample=typeof costScope!=='undefined'&&costScope.on,at=sample?performance.now():0
@@ -1772,6 +1895,14 @@ const alpine=(()=>{
     suitPose(pose,p.workLean?null:p.shoulder)
    }
   }
+  if(p.observer&&m.playerPose){
+   const a=p.observer
+   // Reuse the equipped third-person rig, leaving config[128] (walking)
+   // off so a map camera cannot start interactions or alert animals.
+   avatar.set([4,x-a.x,y-a.y,config[21]+p.h-a.z,1])
+   avatar[11]=a.yaw-p.yaw
+   avatar[40]=globalThis.pilotStyle||0
+  }
   // Peer coordinates originate at the player. The renderer adds the
   // final camera origin, including chase distance and collision shortening.
   // Heights are relative to the peer's own terrain, so only correct XY.
@@ -1780,19 +1911,31 @@ const alpine=(()=>{
    config[27+6*i]+=y-config[1]
   }
   let bits
+  // Clear the lookout sightline without changing the equipped tool.
+  if(p.walk&&!p.shoulder&&!p.mirror&&(globalThis.worldEvents?.trackingMeteor||globalThis.worldEvents?.watchingBlast)){
+   config[180]=config[182]=config[248]=0
+  }
   sceneLights(p)
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
+  const layer=globalThis.worldEvents?.atmosphere(p)
+  const soil=globalThis.garden?.soilLayer?.(p,w,h)
   m.waterEye(p.swim?Math.max(0,p.dive+p.h-config[2]):0)
   if(renderer){
    let rendered=false
-   try{rendered=renderer(w,h,p,renderX,renderY)}catch(error){console.warn('Switching surface renderer',error)}
+   try{rendered=renderer(w,h,p,renderX,renderY,layer,soil)}catch(error){console.warn('Switching surface renderer',error)}
    if(!rendered){
     fallback();earthBoot.state.switched=true
     return present(p,alpha)
    }
    bits=m.survey()
-  }else{bits=typeof costScope!=='undefined'&&costScope.on?costScope.render(m,w,h,0,nHull,config):m.render(w,h,0,nHull);pen.putImageData(image,0,0)}
+  }else{
+   const mask=m.soilView(+!!soil)
+   bits=typeof costScope!=='undefined'&&costScope.on?costScope.render(m,w,h,0,nHull,config):m.render(w,h,0,nHull)
+   pen.putImageData(image,0,0)
+   if(soil)softwareSoil(pen,soil,w,h,new Uint32Array(m.memory.buffer,mask,Math.ceil(w*h/32)))
+  }
+  if(!renderer&&layer)softwareMist(m,pen,layer,w,h)
   const contact=p.walk&&!p.mirror&&m.wildContact?.()
   if(contact&&!paused&&!panel&&!s.riding&&!s.exitHop&&!s.wings&&!s.swim&&!s.climb){
    s.wildBump={a:m.wildBearing(),until:s.time+.32}
@@ -1815,9 +1958,36 @@ const alpine=(()=>{
   return [(sample(x+span,y)-sample(x-span,y))/(span*2),
           (sample(x,y+span)-sample(x,y-span))/(span*2)]
  }
+ // The boots follow walkable caps. Taller stones and unmined seams
+ // constrain the body, including movement across a corner at a sprint.
+ function stoneStep(q,x,y,dx,dy){
+  const z=(q.feet??walkingGround(x,y))+(q.jump||0)
+  const stones=steppingStones(x,y)
+  function blocked(u,v){
+   for(const o of stones){
+    if(o.z+o.h<=z+.46||o.z>z+1.68||o.rock&&o.h<=2.05&&o.z<=z+.55)continue
+    const r=o.r+.24
+    if(Math.abs(u-o.x)<r&&(u-o.x)**2+(v-o.y)**2<r*r)return true
+   }
+   return m.oreBlock(u,v,z,.24)
+  }
+  const steps=Math.ceil(Math.hypot(dx,dy)/.18)
+  let a=x,b=y
+  for(let i=0;i<steps;i++){
+   const u=a+dx/steps,v=b+dy/steps
+   if(!blocked(u,v)||blocked(a,b)){a=u;b=v;continue}
+   if(dx&&(!dy||Math.abs(dx)>=Math.abs(dy))&&!blocked(u,b))a=u
+   else if(dy&&!blocked(a,v))b=v
+   else if(dx&&!blocked(u,b))a=u
+   else break
+  }
+  return [a-x,b-y]
+ }
  function deflect(q,dx,dy){
   const [x,y]=local(q)
   if(typeof fieldcraft!=="undefined"&&fieldcraft.timberBlock)[dx,dy]=fieldcraft.timberBlock(q,x,y,dx,dy)
+  if(q.walk&&!q.rover&&m.oreBlock&&m.contactSites&&m.contactStamp&&Math.hypot(dx,dy)>0)
+   [dx,dy]=stoneStep(q,x,y,dx,dy)
   if(m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
   m.slide(x,y,dx,dy)
   if(typeof fortress!=='undefined')return fortress.block(q,x,y,config[120],config[121])
@@ -1833,15 +2003,22 @@ const alpine=(()=>{
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
   // The visible funnel and gameplay sample the same world-space field.
-  get funnel(){return config?.[134]===6&&s.body===0&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
+  get stormTarget(){
+   const id=config?.[134]
+   if((id!==5&&id!==6)||(s.body||0)!==(globalThis.groundId||0)||s.trip||stormKind(s)!==id)return null
+   const x=config[136],y=config[137],offset=id===5?config[135]:0
+   return [x+Math.sin(config[138])*offset,y+Math.cos(config[138])*offset,
+    m.terrainLevel(x,y)+28,id===5?'Haboob':'Tornado']
+  },
+  get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
   gust(x,y,h=0){
-   if(config?.[134]!==6||!m?.windAt||s.body||s.trip||stormKind(s)!==6||h>110||
+   if(config?.[134]!==6||!m?.windAt||(s.body||0)!==(globalThis.groundId||0)||s.trip||stormKind(s)!==6||h>110||
       Math.abs(x-config[136])>77||Math.abs(y-config[137])>77)return
    const air=new Float32Array(m.memory.buffer,m.windAt(x,y,h),3)
    if(air[0]||air[1]||air[2])return air
   },
   belowRock(q){
-   if(!q.walk||q.body||!m||!Number.isFinite(q.feet))return false
+   if(!q.walk||(q.body||0)!==(globalThis.groundId||0)||!m||!Number.isFinite(q.feet))return false
    const [x,y]=local(q),z=q.feet+(q.jump||0)
    return m.buriedDepth(x,y,z+1.65)>.05&&m.ceiling(x,y,z)<9999
   },

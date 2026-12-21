@@ -135,8 +135,8 @@ const earthBoot=(()=>{
    try{return await download(path,(bytes,size)=>{Object.assign(file,{bytes,size});atlasProgress()})}
    finally{file.done=true;atlasProgress()}
   }
-  const chart=typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=152','hull.bin?v=117','sward.webp','weather-field.bin']
+  const chart=globalThis.groundId||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
+  const files=['earth3d.wasm?v=170','hull.bin?v=117','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
@@ -166,7 +166,10 @@ const earthBoot=(()=>{
   await stagePaint(88,'Mapping coastlines','Continents · Islands · Waterways')
   if(!habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))throw Error('Coast data unavailable')
   new Uint8Array(m.memory.buffer,m.islands(),768*1024).set(habitat.islands())
-  m.enableCoast()
+  if(globalThis.groundId){
+   const id=globalThis.groundId
+   m.surfaceWorld(id,kind(id),...worldRGB(id).map(v=>255*v))
+  }else m.enableCoast()
   waitingForChart=true;if(chart)atlasProgress()
   const bytes=await chart
   waitingForChart=false

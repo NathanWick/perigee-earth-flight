@@ -79,7 +79,7 @@ void shape(int kind,bool bird,bool horns){
   }
  }
 void draw(){
- for(int i=0;i<used&&count<CAP-7000;i++){
+ for(int i=0;i<used&&count<vertexLimit-7000;i++){
   auto p=rows[i];int kind=p[3];
   if(!visible({p[0],p[1],p[2]+.25f},1))continue;
   int start=count;

@@ -521,7 +521,7 @@ U basinStamp(float x,float y,Bed *bed){
  if(bed->survey!=regional::surveyVersion){
   bed->survey=regional::surveyVersion;
   bed->owner=-1;
-  auto b=regions::bounds(x,y);
+  auto b=regions::pointRange(x,y);
   for(int i=b.start;i<b.end;i++){
    auto &s=regions::list[i];
    if(s.kind!=44||s.distance2(x,y)>sq(s.r))continue;

@@ -57,6 +57,29 @@ function dialExamples(face,parents,examples,browse){
  face.querySelector?.('.dialExamples')?.remove()
  if(tiles.length)face.append(layer)
 }
+// The map and the pause menu offer the same stations and actions.
+function destinationChoices(sites){
+ const groups=new Map()
+ for(const s of sites){
+  s.art?.classList.add('siteArt')
+  const name=s.activity?'My areas':s.landmark?'Landmarks':s.sign?'My signs':
+   ['basin','valley','breach','overflow','dam'].includes(s.id)?'Floods':
+   ['oasis','spring','cave','pond','branch'].includes(s.id)?'Lakes & rivers':'Field tests'
+  if(!groups.has(name))groups.set(name,[])
+  groups.get(name).push(s)
+ }
+ if(sites.length<=8)return sites
+ return Array.from(groups,([name,group])=>{
+  const pages=[]
+  for(let i=0;i<group.length;i+=8)pages.push({name:name+' '+(1+i/8),children:group.slice(i,i+8),art:group[i].art})
+  return {name,art:group[0].art,children:pages.length>1?pages:group,note:group.length+' places'}
+ })
+}
+// Seed packets provide inline art, recipes and portraits can provide lazy
+// artwork. Search and the dial have to resolve the same choices alike.
+function menuPicture(option){
+ return typeof option.art==='function'?option.art():option.art
+}
 const itemDial=(()=>{
  const $=id=>document.getElementById(id)
  const dialog=document.createElement('dialog')
@@ -104,12 +127,12 @@ const itemDial=(()=>{
  }
  function help(){
   usingPad=typeof pad!=='undefined'&&pad.using
-  $('dialKeys').textContent=usingPad?pad.legend('Hold 1 s or A · B Back · X List'):'Hold arrow 1 s or Enter · Esc Back'
+  $('dialKeys').textContent=usingPad?pad.legend('A Select · B Back'+(config.list?' · X '+(config.listName||'List'):'')):'Enter Select · Esc Back'
   $('dialAlt').hidden=!config.alternate
   if(config.alternate)$('dialAlt').textContent=(usingPad?pad.legend('Y '):'')+config.alternate.name
  }
  function badgeFor(opt){
-  const image=typeof opt.art==='function'?opt.art():opt.art
+  const image=menuPicture(opt)
   const badge=document.createElement('div')
   badge.className='dialBadge'
   if(typeof image==='string')badge.innerHTML=image
@@ -121,6 +144,7 @@ const itemDial=(()=>{
   stop()
   const page=current(),n=page.items.length
   $('dialTitle').textContent=levels.length>1?config.title+'  /  '+page.title:page.title
+  $('dialList').hidden=!config.list
   $('dialList').textContent=config.listName||'List view'
   face.style.setProperty('--slice',360/n+'deg')
   const arcs=items().map((_,i)=>colors[i%colors.length]+' '+(360*i/n+1)+'deg '+(360*(i+1)/n-1)+'deg,transparent '+(360*(i+1)/n-1)+'deg '+(360*(i+1)/n+1)+'deg')
@@ -186,7 +210,7 @@ const itemDial=(()=>{
  }
  function list(){
   const fn=config.list
-  close();fn?.()
+  if(fn){close();fn()}
  }
  function alternate(){
   const opt=config.alternate

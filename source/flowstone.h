@@ -86,7 +86,7 @@ WaterCorner surfaceAt(int x,int y,float level,float depth){
  return c.common?c:WaterCorner{surfaceFrame,level,depth,false,c.mask};
 }
 void channels(){
- if(params[128])for(int j=0;j<drops&&count<CAP-600;j++){
+ if(params[128])for(int j=0;j<drops&&count<vertexLimit-600;j++){
   auto &a=points[j];V p=a.tip;
   float time=T+a.phase;
   time-=a.period*fl(time/a.period);
@@ -107,7 +107,7 @@ void channels(){
  namespace flow=runoff::passage;
  flow::refresh();
  ++surfaceFrame;
- for(int i=0;i<flow::size&&count<CAP-5000;i++){
+ for(int i=0;i<flow::size&&count<vertexLimit-5000;i++){
   auto &a=flow::layer[i];auto &n=a.n;
   float z=flow::top(a);
   if((a.external&&a.extra<.005f)||z-n.bed<.005f||z<Z-60||n.bed>Z+60)continue;

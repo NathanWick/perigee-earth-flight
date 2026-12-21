@@ -76,16 +76,16 @@ body.walking #hud #pilot :is(#interact,#objectUse,#padHints){
  padding:9px 15px;font:600 clamp(13px,1.05vw,17px) Space;max-width:92vw;
  white-space:normal;text-align:center
 }
-body.walking #hud #pilot #contextAction:not([hidden]){
+body.walking #hud #controlDock #contextAction:not([hidden]){
  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
  gap:7px 12px;pointer-events:auto;max-width:min(94vw,645px);padding:6px 10px;
  box-shadow:0 3px 14px #00151e40;white-space:normal
 }
-#pilot #contextAction strong{padding-inline:4px;color:white}
-#pilot #contextAction :is(button,span){font:inherit;display:flex;align-items:center;gap:6px}
-#pilot #contextAction button{padding:6px 11px 6px 7px;border:0;background:#87f5d5;color:#04252d;border-radius:10px}
-#pilot #contextAction button:hover{background:#cafff0}
-#pilot #contextAction kbd{
+#controlDock #contextAction strong{padding-inline:4px;color:white}
+#controlDock #contextAction :is(button,span){font:inherit;display:flex;align-items:center;gap:6px}
+#controlDock #contextAction button{padding:6px 11px 6px 7px;border:0;background:#87f5d5;color:#04252d;border-radius:10px}
+#controlDock #contextAction button:hover{background:#cafff0}
+#controlDock #contextAction kbd{
  display:inline-grid;place-items:center;padding:3px 5px;min-width:24px;
  color:#fff;font:700 14px Space;background:#143c50;border-radius:7px;
  border:1px solid #87dbe7;border-bottom-width:2px
@@ -93,4 +93,4 @@ body.walking #hud #pilot #contextAction:not([hidden]){
 body.walking #hud:has(#contextAction:not([hidden])) :is(#exit,#toolHint,#padHints),
 body.walking #hud:has(#joinTools[data-mode=select]:not([hidden])) #padHints,
 body.walking #hud:has(#objectUse:not([hidden]),#interact:not([hidden])) :is(#exit,#toolHint){display:none!important}
-#pilot #contextAction button+button{background:#184555;color:#e0fffc}
+#controlDock #contextAction button+button{background:#184555;color:#e0fffc}

@@ -40,10 +40,12 @@ async def main():
         await page.keyboard.press('Slash')
         for query, name in [('front tiller','Front tiller'),('water wheel','Water wheel'),
                             ('meteor','Meteor'),('redtail','Redtail Raceway'),('deer','Red deer'),
-                            ('radish','Radish'),('render distance','Render distance')]:
+                            ('radish','Radish'),('tomato','Tomato'),('render distance','Render distance')]:
             await page.fill('#searchInput',query)
             rows = await page.inner_text('#findRows')
             assert name.lower() in rows.lower(), (query,rows)
+            if query in ('radish', 'tomato'):
+                assert await page.locator('#findRows button:first-child svg').is_visible(), query
         await page.keyboard.press('Enter')
         assert await page.evaluate("document.activeElement.id==='renderDistance' && paused")
         assert not errors, errors

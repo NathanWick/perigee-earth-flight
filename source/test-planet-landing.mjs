@@ -3,8 +3,8 @@ import {readFileSync as read} from 'node:fs'
 const src=file=>read('public/'+file+'.js','utf8')
 const flight=src('flight')
 Function('assert',src('physics')+'\n'+src('universe')+'\n'+flight.slice(flight.indexOf('let dustCloud'),flight.indexOf('function draw(){'))+`
-const bodies=[0,1,2,3,4]
-for(let i=100;bodies.length<9;i++)if(solid(i)&&!bodies.some(b=>kind(b)===kind(i)))bodies.push(i)
+const bodies=[0,1,2,3,4,5,6,7,8]
+for(let i=100;bodies.length<13;i++)if(solid(i)&&!bodies.some(b=>kind(b)===kind(i)))bodies.push(i)
 const W=1280,H=720
 let dots=0
 const alpine={hydro:()=>({waterDepth:()=>0,terrainLevel:()=>0}),local:()=>[0,0],height:()=>0}
@@ -65,7 +65,7 @@ for(const body of bodies){
  step(s,.55,{lift:1});assert(!s.landed&&!s.flare&&s.h>2)
  console.log(titleOf(body),describe(body),'passed')
 }
-for(const id of [5,6,7,8,9,100]){
+for(const id of [9,100]){
  const q=drop(id,110000);step(q,2,{})
  assert(!q.landed&&!q.flare&&q.h>=110000)
 }

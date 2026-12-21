@@ -294,7 +294,7 @@ const giants=(()=>{
   if(event.mine&&event.age<5){aimNext=id;notify(o.name+' summoned · '+(s.walk?'7 ride in hand · 6 climb tail':'5 to aim · F to fire'))}
  })
  function summon(kind=turn++%2){
-  if(!m||s.body||s.trip||s.homing||s.h>3200||s.climb)return notify('Summon on Earth below 3.2 km')
+  if(!m||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.homing||s.h>3200||s.climb)return notify('Summon on Earth below 3.2 km')
   const [x,y]=alpine.local(s)
   if([...actors.values()].filter(o=>o.born>=0&&liveWorld.now()-o.born<540&&o.hp).length>=3)return notify('Three giants already active · 5 to locate')
   const dir=(s.walk&&Math.hypot(x,y)<48?-.53:Math.PI/2-s.yaw)+(turn>1?.52*(turn%3-1):0),id=70000000+Math.floor(Math.random()*30000000)
@@ -374,7 +374,7 @@ const giants=(()=>{
   }
   return best
  }
- const canFly=()=>!s.walk&&!s.landed&&!s.auto&&!s.launch&&!s.homing&&!s.trip&&s.body===0&&s.h<3200
+ const canFly=()=>!s.walk&&!s.landed&&!s.auto&&!s.launch&&!s.homing&&!s.trip&&s.body===(globalThis.groundId||0)&&s.h<3200
  function locate(id){
   const available=near.filter(o=>o.hp&&o.d<=reach&&o.d>=range)
   if(!available.length)return notify('No giant nearby · F2 to summon')
@@ -412,7 +412,7 @@ const giants=(()=>{
  }
  function approachHand(){
   const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
-  if(!o||!s.walk||s.body||s.trip||s.climb)return notify('Summon a giant on foot first · F2')
+  if(!o||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb)return notify('Summon a giant on foot first · F2')
   if(liveWorld.now()-o.last<9)return notify('Let the giant settle first')
   liveWorld.post([7,o.id])
  }
@@ -427,7 +427,7 @@ const giants=(()=>{
    o.brace=o.air?undefined:event.time
    o.rig.rev=-1
   }
-  if(!event.mine||event.age>5||!s.walk||s.body||s.climb||s.trip)return
+  if(!event.mine||event.age>5||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip)return
   chosen=o.id
   s.climb={id:o.id,j:0,offset:0,yaw:o.yaw,hand:true,rise:0,a:0,b:-68}
   s.wings=s.gliding=s.falling=scope=s.scoped=false
@@ -437,7 +437,7 @@ const giants=(()=>{
  })
  function approachTail(){
   const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
-  if(!o||!s.walk||s.body||s.trip||s.climb)return notify('Summon a giant on foot first · F2')
+  if(!o||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb)return notify('Summon a giant on foot first · F2')
   pose(o,liveWorld.now())
   const [x,y,z]=tread(o,0)
   if(z-m.terrainLevel(x,y)>7)return notify('Giant airborne · Wait for touchdown')
@@ -453,7 +453,7 @@ const giants=(()=>{
    }
    dismount();return
   }
-  if(!tailHint||!s.walk||s.body)return
+  if(!tailHint||!s.walk||(s.body||0)!==(globalThis.groundId||0))return
   const o=tailHint
   s.wings=s.gliding=false
   s.climb={id:o.id,j:0,offset:0,yaw:o.yaw};s.yaw=Math.PI/2-o.yaw
@@ -469,7 +469,7 @@ const giants=(()=>{
  }
  function ride(dt,input){
   const r=s.climb,o=actors.get(r.id)
-  if(!o||!o.hp||s.body){dismount();return false}
+  if(!o||!o.hp||(s.body||0)!==(globalThis.groundId||0)){dismount();return false}
   pose(o,liveWorld.now())
   if(r.hand||r.air){
    const t=liveWorld.now(),cs=Math.cos(o.yaw),sn=Math.sin(o.yaw)
@@ -542,8 +542,8 @@ const giants=(()=>{
   return true
  }
  function interact(key){
-  if(key==='Digit7'&&near.length&&s.walk&&!s.body){approachHand();return true}
-  if(key==='Digit6'&&near.length&&s.walk&&!s.body){approachTail();return true}
+  if(key==='Digit7'&&near.length&&s.walk&&(s.body||0)===(globalThis.groundId||0)){approachHand();return true}
+  if(key==='Digit6'&&near.length&&s.walk&&(s.body||0)===(globalThis.groundId||0)){approachTail();return true}
   if(s.climb&&key==='Space'){
    const r=s.climb,o=actors.get(r.id)
    if(!o)return true
@@ -610,7 +610,7 @@ const giants=(()=>{
  document.addEventListener?.('pointerlockchange',()=>{if(!document.pointerLockElement)zoom(false,'mouse')})
  function fire(){
   const ship=canFly()
-  if(!camera||!m||(!ship&&!trail.rifle)||paused||panel||s.body||s.climb)return
+  if(!camera||!m||(!ship&&!trail.rifle)||paused||panel||(s.body||0)!==(globalThis.groundId||0)||s.climb)return
   const t=liveWorld.now()
   if(t-fireAt<(ship?1.2:trail.chase?.52:reload)||t<stunned)return
   fireAt=t;boltStage=0
@@ -639,7 +639,7 @@ const giants=(()=>{
   c[252]=c[253]=0
   tailHint=null
   layer.hidden=true;alert.hidden=palm.hidden=route.hidden=cannon.hidden=true
-  if(p.body!==0||p.h>10500)return
+  if(p.body!==(globalThis.groundId||0)||p.h>10500)return
   populate(x,y,t)
   if(aimNext&&near.some(o=>o.id===aimNext)){locate(aimNext);aimNext=undefined}
   const victim=!s.walk?pilot():[x,y,c[21]+p.h]
@@ -682,7 +682,7 @@ const giants=(()=>{
   const damage=(d,amount,type)=>{
    if(d>0)return
    if(p.walk)trail.blast(amount)
-   else if(s.body===0&&!s.homing&&!s.trip)flightDeck.hit(s,amount,type)
+   else if(s.body===(globalThis.groundId||0)&&!s.homing&&!s.trip)flightDeck.hit(s,amount,type)
   }
   // Swept collision prevents fast ships and low frame rates skipping a rock.
   function separation(a,b){
@@ -739,7 +739,7 @@ const giants=(()=>{
   status.textContent=(o||trail.chase?text+'\n':'')+(wait>0?'Reloading  '+wait.toFixed(1)+' s':hint)
  }
  function draw(p){
-  if(!m||s.body!==0||panel)return
+  if(!m||s.body!==(globalThis.groundId||0)||panel)return
   if(canFly()&&(!layer.hidden||airgun)){
    const age=liveWorld.now()-volley
    ctx.save();ctx.translate(W/2,H/2)

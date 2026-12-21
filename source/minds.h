@@ -9,11 +9,11 @@ struct Agent{
  // destinations precise through integration, then split for rendering.
  U id; double x,y,gx,gy;
  float yaw,stamp,phase,look,speed,turn,gait,rest,eat,gaze,loft;
- float next,until,safe,winded,stamina,avoid,steer,stuck,desire;
+ float next,until,safe,winded,stamina,avoid,steer,stuck,desire,detourUntil; bool blocked;
  U serial,quarry; int action; float panic,shock,dx,dy,avoidUntil;
  float airZ,airV,hunger;bool foodVisit;float limp,chargeUntil;
  float thirst,condition,search,toward,deep,shoreCheck;
- float lastBite,lastSip,cycle;U family;bool young,social;
+ float lastBite,lastSip,cycle,attendUntil;U visited,family;bool young,social;B tier;
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 API(offerFood) void offerFood(int t,int on){
@@ -202,7 +202,8 @@ API(startle) int startle(U key,double x,double y,int severity,float k){
  float r=severity==1?15:26;
  o.dx=cos1(a);o.dy=sin1(a);o.gx=o.x+r*o.dx;o.gy=o.y+r*o.dy;
  o.panic=T+(severity==1?2.45f:4.2f)+rand1(key+31);
- o.action=Flee;o.next=T;o.safe=o.panic+2;o.until=o.panic;o.stuck=0;
+ o.detourUntil=0;o.blocked=false;
+ o.attendUntil=0;o.action=Flee;o.next=T;o.safe=o.panic+2;o.until=o.panic;o.stuck=0;
  o.desire=mn(6.8f,mx(1.5f,k*5.7f));if(severity==3)o.shock=T+.21f;
  return 1;
 }
@@ -232,6 +233,50 @@ float regroupRange(Form form,bool young,float k){
 }
 bool trunk(double,double,float);
 #include "waterholes.h"
+// Only settled, deceased bodies in the local scene are reported. The
+// player can carry them away or revive a patient without leaving a lure.
+struct Remains{U id,parent;int type;double x,y;float z,k;};
+Remains remains[128];int nRemains;
+API(clearRemains) void clearRemains(){nRemains=0;}
+API(noteRemains) void noteRemains(U id,int type,double x,double y,float z,float size){
+ if(!id||nRemains>=128)return;
+ auto &memory=find(id);
+ remains[nRemains++]={id,memory.id==id?memory.family:0,type,x,y,z,size};
+}
+bool payAttention(Agent &o,int t,float k,float pace){
+ if(!nRemains||o.safe>T||o.avoidUntil>T||o.action==Flee||o.thirst>.9f||o.action==Feed||
+    o.action==Chase||o.action==Charge||o.action==SwimOut)return false;
+ const Remains *best=nullptr;float score=0;
+ for(int i=0;i<nRemains;i++){
+  auto &b=remains[i];
+  if(b.type==-2||o.id==b.id||o.visited==b.id)continue;
+  float dx=b.x-o.x,dy=b.y-o.y;
+  bool kin=o.family==b.id||b.parent==o.id||(o.family&&o.family==b.parent);
+  float radius=kin?17:b.type==t?11:5;
+  if(ab(dx)>radius||ab(dy)>radius)continue;
+  float d=dist(dx,dy),interest=radius-d;
+  if(interest<=score||ab(terrainZ(o.x,o.y)+o.loft-b.z)>radius*.6f||
+     !openLine(o.x,o.y,b.x,b.y,d))continue;
+  best=&b;score=interest;
+ }
+ if(!best)return false;
+ const auto &b=*best;
+ float dx=b.x-o.x,dy=b.y-o.y,d=dist(dx,dy),gap=.42f+.46f*(k+b.k);
+ bool kin=o.family==b.id||b.parent==o.id||(o.family&&o.family==b.parent);
+ o.look=angleOf(dy,dx);
+ if(d<=gap+.29f||b.type!=t){
+  o.visited=b.id;
+  o.gx=o.x;o.gy=o.y;o.desire=0;
+  o.action=b.type!=t?Watch:Investigate;
+  o.until=T+(kin?3.6f:b.type==t?2.4f:1.3f);
+  o.attendUntil=o.until+(kin?5.2f:b.type==t&&rand1(o.id+b.id)<.37f?2.6f:0);
+  return true;
+ }
+ if(o.stuck>.16f){o.visited=b.id;return false;}
+ o.gx=b.x-dx*(gap/d);o.gy=b.y-dy*(gap/d);
+ o.desire=pace;o.action=Roam;o.until=T+.52f;
+ return true;
+}
 void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &r,bool young,bool close){
  decisions++;
  if(thirst::terrestrial(t)){
@@ -270,6 +315,12 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  auto stop=[&](int a,float duration){goal(a,o.x,o.y,0,duration);};
  float range=dist(o.gx-o.x,o.gy-o.y);
  bool waiting=o.until>T;
+ // Sense a real approaching player, independent of third-person camera motion.
+ if(air&&encounter::walking&&o.loft<2.4f&&
+    dist(encounter::px-o.x,encounter::py-o.y)<4.3f&&
+    ab(encounter::pz-terrainZ(o.x,o.y))<2.7f){
+  s.tx=encounter::px;s.ty=encounter::py;s.threat=1;
+ }
  bool alarm=s.threat>.055f;
  bool canEcho=s.rally&&T>=o.safe&&o.action!=Flee&&o.stamina>.4f&&toHome<leash;
  bool bad=(wet>.72f&&(air||k<.65f||young))||weather::dust()>.5f||params[134]==6;
@@ -286,16 +337,48 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
    float dx=alarm?o.x-s.tx:s.alarmX,dy=alarm?o.y-s.ty:s.alarmY;
    float a=angleOf(dy,dx)+(bold-.5f)*.74f;
    float leg=(alarm?3.4f+4.8f*s.threat:2.65f)*mn(1.27f,mx(.41f,k));
-   goal(Flee,o.x+leg*cos1(a)+s.spaceX,o.y+leg*sin1(a)+s.spaceY,run*(.62f+.38f*o.stamina),alarm?1.45f+.45f*bold:1.04f);
+   if(air){
+    // Fan out a little, then hold the escape heading past the threat.
+    if(o.action==Flee&&waiting&&range>run&&cos1(a-o.yaw)>.36f)return;
+    leg=run*(alarm?6.1f:5.3f);
+   }
+   goal(Flee,o.x+leg*cos1(a)+s.spaceX,o.y+leg*sin1(a)+s.spaceY,run*(.62f+.38f*o.stamina),air?5.2f+.45f*bold:alarm?1.45f+.45f*bold:1.04f);
    o.safe=T+4.6f+bold*2;
   }
  }else if(o.action==Flee&&waiting&&range>.48f){
   // Keep running past the first instant of safety.
+ }else if(!bad&&close&&o.attendUntil>T&&nRemains&&o.safe<=T){
+  if(o.until<=T)stop(Rest,o.attendUntil-T);
+ }else if(!bad&&close&&payAttention(o,t,k,stroll)){
+  // Approach or investigate without counting a sniff as a meal.
+ }else if(air){
+  // Commit to one cross-country leg at a time. A flock shares a bearing
+  // with small individual offsets. Rest and forage are ground activities.
+  const bool roost=bad||r.rest>.65f;
+  if(waiting&&!o.desire&&o.action!=Flee)return;
+  if(o.action==Travel&&waiting&&range>stroll*.45f&&!bad)return;
+  if(roost||o.action==Travel||o.action==Flee){
+   if(waterDepth(o.x,o.y)<.04f&&!modified(fl(o.x),fl(o.y))&&
+      !trunk(o.x,o.y,.2f)&&!woodland::petRock(o.x,o.y,.16f)&&
+      !orchard::obstacle(o.x,o.y,terrainZ(o.x,o.y),.2f)){
+    stop(roost?Rest:Eat,5.8f+2.1f*random(o));return;
+   }
+  }
+  const float epoch=fl(T/16.f);
+  float bearing=TAU*rand1(home.id+U(epoch)*971u);
+  // Keep departures coherent. Use the flock's starting point to avoid
+  // scattering from a different radial heading for every nearby bird.
+  if(toHome>mx(leash*1.5f,stroll*6))bearing=angleOf(home.y-o.y,home.x-o.x);
+  else if(encounter::walking&&dist(o.x-encounter::px,o.y-encounter::py)<22){
+   float a=angleOf(o.y-encounter::py,o.x-encounter::px);
+   bearing=a+.18f*wrap(bearing-a);
+  }else if(s.friends&&dist(s.flowX,s.flowY)>.8f)bearing=angleOf(s.flowY,s.flowX);
+  bearing+=.12f*(bold-.5f);
+  float duration=(t==10?5.4f:6.4f)+.68f*random(o);
+  float speed=stroll*(t==10?1.96f:1.25f)*(.97f+.06f*bold);
+  goal(Travel,o.x+cos1(bearing)*speed*duration,o.y+sin1(bearing)*speed*duration,speed,duration);
  }else if(o.action==Flee){
   o.look=o.yaw+(bold>.5f?1:-1)*1.38f;stop(Watch,.85f+bold);
- }else if(air&&shelters::livesInTree(t)&&shelters::perch(t,home.id)>0&&(r.rest>.65f||bad)){
-  if(dist(o.x-x,o.y-y)>.18f)goal(Home,x,y,stroll*1.65f,.35f);
-  else stop(bad?Cover:Rest,.8f);
  }else if(bad&&!water){
   if(toHome>mx(1.8f,k*2.5f))goal(Cover,home.x+.3f*(x-home.x),home.y+.3f*(y-home.y),stroll*1.65f,1);
   else stop(Cover,.8f);
@@ -383,16 +466,18 @@ float stepHeight(double x,double y){
 }
 bool legal(int t,double x,double y,float z,float stride,float w,bool careful){
  auto solid=[](double a,double b){return modified(__builtin_floor(a),__builtin_floor(b));};
- if(solid(x,y))return false;
+ // A cut in the ground is not an obstacle overhead. A grounded bird
+ // must still have a clear place to land (see the roost check).
  if(flies(t))return true;
+ if(solid(x,y))return false;
  if(!suitable(t,x,y)&&!(thirst::wader(t)&&land(x,y)>.13f&&waterDepth(x,y)>.01f&&
     waterDepth(x,y)<=thirst::limitDepth(t,sizeOf(t))))return false;
  if(swims(t))return true;
  if((runoff::gridArea.overlaps(x,y,0)||regions::near(x,y)||runoff::flood::on)&&
     waterDepth(x,y)>thirst::limitDepth(t,sizeOf(t)))return false;
  if(trunk(x,y,w)||orchard::obstacle(x,y,z,w))return false;
+ if(woodland::tallRock(x,y,w))return false;
  if(!careful)return true;
- if(woodland::petRock(x,y,w))return false;
  if(used&&(solid(x+w,y)||solid(x-w,y)||solid(x,y+w)||solid(x,y-w)))return false;
  return ab(stepHeight(x,y)-z)<.31f+stride*((t==8||t==20||t==118)?1.8f:.95f);
 }
@@ -431,7 +516,10 @@ void neighbours(Agent &o,float k,float step,float &heading,float &pushX,float &p
 }
 float steer(Agent &o,int t,float k,float a,float z,bool close){
  float w=mn(.53f,.31f*k);
+ const bool fleeing=o.action==Flee&&!flies(t)&&!swims(t);
  float probe=mn(1.65f,.46f+.23f*o.speed);
+ if(fleeing)probe=mx(1.2f,probe);
+ o.blocked=false;
  auto path=[&](float heading){
   float dx=cos1(heading),dy=sin1(heading);
   // Testing only the distant end of a heading can skip the near rim
@@ -440,14 +528,31 @@ float steer(Agent &o,int t,float k,float a,float z,bool close){
   if(probe>.78f&&!legal(t,o.x+.54f*dx,o.y+.54f*dy,z,.54f,w,close))return false;
   return legal(t,o.x+probe*dx,o.y+probe*dy,z,probe,w,close);
  };
+ // Finish the turn past a barrier before aiming back at the escape
+ // route. Test the committed bearing again in case something moved.
+ if(fleeing&&T<o.detourUntil&&path(o.look))return o.look;
  if(path(a))return a;
  // Stay on the same side of an obstruction until the direct line opens.
  if(T>=o.avoid){o.steer=rand1(o.id+501)<.5f?-1:1;o.avoid=T+1.5f;}
- for(int j=1;j<=5;j++)for(int dir=1;dir>=-1;dir-=2){
-  float angle=a+dir*o.steer*j*.52f;
-  if(path(angle)){o.steer*=dir;return angle;}
+ // Include the direction directly behind a trapped animal. In a
+ // narrow opening a short legal step can expose a longer route.
+ for(int pass=0;pass<(fleeing?2:1);pass++){
+  if(pass)probe=.24f;
+  for(int j=pass?0:1;j<=6;j++)for(int dir=1;dir>=-1;dir-=2){
+   float angle=a+dir*o.steer*j*(PI/6);
+   if(path(angle)){
+    o.steer*=dir;
+    if(fleeing)o.detourUntil=T+(pass?.27f:.86f);
+    return angle;
+   }
+   if(!j||j==6)break;
+  }
  }
- return o.yaw+o.steer*1.6f;
+ // A target relative to current yaw would move every decision and
+ // cause continuous rotation. Wait in place, then probe again.
+ o.blocked=true;o.turn=o.speed=o.stuck=0;
+ o.next=T+.18f;
+ return o.yaw;
 }
 Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,const Routine &r,bool young,bool close,float height){
  float dt=T-o.stamp;
@@ -469,6 +574,12 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   o.hunger=.24f+.76f*rand1(key+491);o.id=key;o.x=x;o.y=y;o.yaw=o.look=yaw;o.phase=rand1(key)*TAU;
   o.gx=x;o.gy=y;o.stamp=T;o.stamina=1;o.loft=height;o.rest=r.rest;o.eat=r.eat;
   o.next=T+.24f*random(o);o.action=r.action;
+  if(wing){
+   o.next=T;o.loft=0;
+   if(r.rest<.6f&&height>.6f){
+    o.loft=height;o.speed=k>.35f?3.3f:1.05f;
+   }
+  }
   // Allow time for the full local neighbourhood to enter the index.
  }else if(dt>.00001f){
   if(o.shock>T){
@@ -477,12 +588,14 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    if(legal(t,a,b,stepHeight(o.x,o.y),kick,mn(.53f,.31f*k),true)){o.x=a;o.y=b;}
   }
   bool think=T>=o.next;
+  if(wing&&encounter::walking&&o.loft<1&&o.action!=Flee&&
+     dist(o.x-encounter::px,o.y-encounter::py)<3.2f)think=true;
   if(think&&(o.chargeUntil<=T||o.deep>0||thirst::hazard(o.x,o.y)>-9))chooseGoal(o,t,home,k,x,y,r,young,close);
   float dx=o.gx-o.x,dy=o.gy-o.y,d=dist(dx,dy);
   bool walk=o.desire>0&&d>.09f;
   float w=mn(.53f,.31f*k);
   bool careful=close&&!wing&&!water&&o.action!=SwimOut;
-  float z=careful&&(walk||o.speed>.001f)?stepHeight(o.x,o.y):0;
+  float z=!wing&&!water&&(walk||o.speed>.001f)?stepHeight(o.x,o.y):0;
   float target=walk?angleOf(dy,dx):o.action==Watch||o.action==Investigate||o.action>=Sniff?o.look:o.yaw;
   double startX=o.x,startY=o.y;
   float pushX=0,pushY=0;
@@ -500,13 +613,14 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
     if(o.stuck>.44f){o.next=T;o.until=0;o.stuck=0;}
    }
    target=o.look;
+   if(o.blocked&&o.action!=SwimOut)walk=false;
   }
   // Integrate in short steps even after a slow frame. Turn in place before
   // taking off, bank into a curve at speed and brake before the destination.
   float step=mn(.24f,dt),remain=step,travel=0;
   bool fast=o.action==Flee||o.action==Chase||o.action==Charge||o.action==Rival;
   float turnRate=(fast?5.4f:3.1f)/(mn(1.65f,mx(.65f,k))*.62f+.38f);
-  if(wing)turnRate*=1.38f;
+  if(wing)turnRate=o.loft>.68f?(fast?2.6f:1.47f):turnRate*1.38f;
   while(remain>.00001f){
    float slice=mn(remain,.032f);remain-=slice;
    float delta=wrap(target-o.yaw);
@@ -522,6 +636,8 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    // needs a final bound to close the gap before it accelerates.
    float arrival=o.action==Chase?d+1.8f:d;
    float cruise=walk?mn(o.desire*(1-o.limp)*(1-.23f*o.condition),root(mx(0,9.5f*(arrival-.05f))))*sm(1.46f,.22f,ab(delta)):0;
+   // Bank through turns. Even the approach to a stop is a moving descent.
+   if(wing&&o.loft>.015f)cruise=mx(cruise,(k>.35f?1.86f:.69f)*sm(0,.58f,o.loft));
    o.speed+=mx(-10*slice,mn(cruise-o.speed,(o.action==Flee?7.4f:fast?10:3.4f)*slice));
    float stride=o.speed*slice;
    if(stride<.00001f)continue;
@@ -558,9 +674,11 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   if(o.action==Sniff)nose=walk?.17f:.48f+.19f*sin1(7.5f*T);
   if(o.action==Rival)nose=.46f+.21f*sin1(6*T);
   bool bite=o.action==Sniff&&!walk&&smellsFood[t]&&dist(X-grove::pilot[1]-o.x,Y-grove::pilot[2]-o.y)<1.1f+1.4f*k;
-  if(bite||o.action==Feed||o.action==Eat)o.lastBite=T+1;
+  bool eating=o.action==Eat&&(!wing||o.loft<.025f);
+  if(wing&&o.loft>.025f)nose=rest=0;
+  if(bite||o.action==Feed||eating)o.lastBite=T+1;
   if(sip&&o.eat>.76f)o.lastSip=T+1;
-  o.hunger=sat(o.hunger+step*(bite?-.29f:o.action==Feed?-.14f:o.action==Eat?-.023f:.008f));
+  o.hunger=sat(o.hunger+step*(bite?-.29f:o.action==Feed?-.14f:eating?-.023f:.008f));
   if(thirst::terrestrial(t)){
    o.thirst=sat(o.thirst+step*(sip&&o.eat>.76f?-.16f:(t==19?.0016f:.0056f)*(1+o.gait)));
    // Chronic unmet needs affect condition, not a single missed meal.
@@ -574,10 +692,14 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   if(wing||water)o.phase+=step*(.82f+.38f*o.gait);
   else o.phase+=mn(step*5.5f,travel*2.18f/mx(.24f,k));
   if(wing){
-   float alt=height;
-   if(o.action==Flee)alt=mx(alt,1.81f+1.85f*k);
-   if(o.action==Cover&&shelters::perch(t,home.id)>0)alt=shelters::perch(t,home.id)+.18f;
-   o.loft+=limit(alt-o.loft,step*(k>.4f?4.5f:1.65f));
+   // A routine's rest/forage blend shouldn't make an airborne bird
+   // bob up and down. Hold a cruising height until landing.
+   float cruise=t==10?10.2f:k>.35f?3.25f:1.12f;
+   float alt=walk?cruise*(.94f+.12f*rand1(key+19))+.08f*sin1(o.phase*.67f):0;
+   if(o.action==Flee&&walk)alt=mx(alt,1.81f+1.85f*k);
+   if(!walk&&o.loft>.02f&&waterDepth(o.x,o.y)>.04f){alt=1.1f;o.until=T;o.next=T;}
+   o.loft+=limit(alt-o.loft,step*(t==10?5.9f:k>.35f?3.25f:1.55f));
+   if(o.loft<.001f)o.loft=0;
   }
  }
  if(!water&&(params[134]==6||o.airZ>0)&&!fresh&&dt>0){

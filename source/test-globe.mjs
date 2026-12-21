@@ -52,8 +52,10 @@ for(const fps of [12,30,60,144]){
  const run=(t,input={})=>{for(let i=0;i<fps*t;i++)fly(s,1/fps,input)}
  run(36.24,{level:true,lift:1,boost:true})
  assert(s.h>15000000&&Math.abs(s.v-2016500)<1&&s.h<15200000)
- run(1);assert(s.free&&s.v>0&&s.v<1&&dot(s.pos,s.vel)<0)
- console.log('36.24 s ascent + brake',fps,s.h)
+ const height=s.h
+ run(.1);assert(s.free&&s.v>2016400&&s.h>height+190000)
+ s.hold=true;run(1);assert(!s.free&&s.v<1);s.hold=false
+ console.log('36.24 s ascent + coast + powered hold',fps,s.h)
  for(const [w,h] of [[1920,1080],[393,852],[1024,768],[2560,1080]]){
   W=w;H=h;const ratio=measure();assert(ratio>.48&&ratio<.55)
  }

@@ -74,7 +74,8 @@ for(let side=2;side<=64;side*=2){
 let q=initial();q.auto=q.coast=q.launch=q.landed=q.hold=false
 setGeo(q,.6,.2,.1,79000);q.vel=mul(unit(q.pos),5200);q.v=5200
 fly(q,1,{lift:1,boost:true})
-assert(q.brake>0&&q.v>5200&&driveStatus(q)==='BOOST')
-fly(q,.03,{});assert.equal(driveStatus(q),'BRAKING')
-console.log(total,'coastal samples, max disagreement',worst.toFixed(5),'river coverage through 512 m cells, ground elevations, boost and braking passed')
+assert(!q.brake&&q.v>5200&&driveStatus(q)==='BOOST')
+const coastSpeed=q.v
+fly(q,.03,{});assert.match(driveStatus(q),/Coasting/);assert(q.free&&q.v>coastSpeed*.99)
+console.log(total,'coastal samples, max disagreement',worst.toFixed(5),'river coverage through 512 m cells, ground elevations, boost and coasting passed')
 `)(assert,m,coast,islands,rivers,new Uint32Array(mono('valleys.webp','RGBA').buffer))

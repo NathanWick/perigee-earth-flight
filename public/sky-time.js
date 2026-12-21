@@ -19,7 +19,7 @@ const skyTime=(()=>{
   if(follow&&speed===1)utc=Date.now()
   else {utc+=seconds*speed*1000;if(seconds>.5&&Math.abs(Date.now()-utc)>1200)follow=false}
   }
-  if(utc>=Date.UTC(2101,0,1)){utc=Date.UTC(2101,0,1)-1;speed=0;follow=false}
+  if(utc>=Date.UTC(2301,0,1)){utc=Date.UTC(2301,0,1)-1;speed=0;follow=false}
  }
  function set(ms,rate=1,live=false){
   network=null;utc=ms;speed=rate;follow=live

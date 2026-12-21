@@ -89,7 +89,7 @@ const lunarSky=(()=>{
     // Only this explicit local action advances the world clock.
     for(let i=0;i<104&&where.alt<17*RAD;i++){
      time+=900000
-     if(time>=Date.UTC(2101,0,1))break
+     if(time>=Date.UTC(2301,0,1))break
      where=sight(s,time)
     }
     if(where.alt<3*RAD){notify('Moon too low here today');return}

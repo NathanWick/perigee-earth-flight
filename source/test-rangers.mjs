@@ -15,10 +15,21 @@ function notify(v){log=v}
 function menu(v){paused=v}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
 trail.attach(m,c)
-assert.deepEqual($('belt').children.map(b=>b.id),[0,1,2,3,4,5,8,9].map(i=>'tool'+i))
+assert.deepEqual($('belt').children.map(b=>b.id),[0,5,12,13,1,2,3,4,8,9].map(i=>'tool'+i))
 fieldcraft.lit=true
+globalThis.garden={walking:false,onFoot(packet){this.walking=true;this.sowing=packet},leave(){this.walking=false}}
+trail.select(5);trail.cycle(1);assert(garden.walking)
+trail.cycle(1);assert(garden.walking&&garden.sowing)
+trail.cycle(1);assert(!garden.walking);assert.equal(trail.selected,1)
+trail.cycle(-1);assert(garden.walking&&garden.sowing)
+trail.cycle(-1);assert(garden.walking&&!garden.sowing)
+trail.cycle(-1);assert(!garden.walking);assert.equal(trail.selected,5)
+trail.select(8,'Dig');assert(trail.removing)
+trail.select(12);assert(!trail.removing,'hoe must suppress the laser preview')
+garden.leave();assert(trail.removing)
+delete globalThis.garden
 trail.select(0)
-for(const i of [1,2,3,4,5,8,9,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+for(const i of [5,1,2,3,4,8,9,0]){trail.cycle(1);assert.equal(trail.selected,i)}
 for(const expected of ['Clear','Dig','Fill','Level','Dev','Cavern','Clear']){
  trail.key('Digit9')
  assert.equal(trail.spadeMode||trail.beamMode,expected)
@@ -47,6 +58,21 @@ function talk(x,y){
  assert(trail.key('KeyF'),'no giver '+x+','+y);$('takeJob').onclick()
 }
 frame(0,0)
+{
+ const mined=[],cut=[]
+ fieldcraft.useCraft=hand=>mined.push(hand)
+ fieldcraft.holdAxe=source=>{cut.push(source);return true}
+ fieldcraft.harvestTarget=()=>({hand:5})
+ trail.select(4)
+ assert(trail.press('pad')&&trail.pickaxe)
+ trail.stopBeam('pad')
+ assert.deepEqual(mined,[5])
+ fieldcraft.harvestTarget=()=>({hand:0})
+ trail.select(8,'Dig')
+ assert(trail.press('pad')&&trail.axe&&!trail.firing)
+ assert.deepEqual(cut,['pad'])
+ delete fieldcraft.harvestTarget;delete fieldcraft.holdAxe;delete fieldcraft.useCraft
+}
 const before=m.worldRevision()
 talk(2,4)
 let q=trail.state.quest

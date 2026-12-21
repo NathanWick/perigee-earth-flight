@@ -2,33 +2,83 @@
 const pad=(()=>{
  let index=-1,prev=[],active=false,held='',repeatAt=0,ui='',lastHint='',ready=true
  // A device preference, independent of saved worlds and the run latch.
- let turbo=false
- try{turbo=localStorage.getItem('perigee.superSprint')==='1'}catch{}
- function sprintLabel(){
-  const speed=turbo?'On':'Off'
-  $('sprintSpeed').textContent='Super sprint · '+speed
+ let turbo=false,flySprint=false,flightBoost=3
+ try{
+  turbo=localStorage.getItem('perigee.superSprint')==='1'
+  // Inherit the old combined setting until either preference changes.
+  const flight=localStorage.getItem('perigee.flySprint')
+  flySprint=flight==null?turbo:flight==='1'
+  const saved=Number(localStorage.getItem('perigee.flightBoost'))
+  if(saved===2||saved===4)flightBoost=saved
+ }catch{}
+ function sprintLabel(flying=false){
+  const air=flySprint?flightBoost+'×':'Off',run=turbo?'On':'Off'
+  $('sprintSpeed').textContent='Walk sprint · '+run
   $('sprintSpeed').setAttribute('aria-pressed',String(turbo))
-  $('wheelPace').textContent='Super sprint · '+speed
-  $('wheelSprint').textContent='L3 · Toggle super sprint'
+  $('airSprint').textContent='Flight sprint · '+air
+  $('airSprint').setAttribute('aria-pressed',String(flySprint))
+  $('wheelPace').textContent='Sprint speeds'
+  $('runPace').textContent='Walk sprint · '+run
+  $('wheelSprint').textContent=flying?'L3 · Flight sprint · '+air:'L3 · Walk sprint · '+run
  }
- function toggleSprint(){
+ function toggleSprint(air=!!s.wings){
+  if(air)return setSprint(flySprint?0:flightBoost)
   turbo=!turbo
-  if(s.walk)s.dashTime=0
-  try{localStorage.setItem('perigee.superSprint',turbo?'1':'0')}catch{}
-  sprintLabel()
-  notify(turbo?'Super sprint · Faster runs and 2.5× flight':'Super sprint off · Normal run and flight')
+  s.dashTime=0
+  rememberSprint('Walk sprint · '+(turbo?'On':'Off'))
  }
- $('sprintSpeed').onclick=toggleSprint
+ function setSprint(speed){
+  flySprint=speed>0
+  if(flySprint)flightBoost=speed
+  rememberSprint('Flight sprint · '+(flySprint?flightBoost+'×':'Off'))
+ }
+ function rememberSprint(message){
+  try{
+   localStorage.setItem('perigee.superSprint',turbo?'1':'0')
+   localStorage.setItem('perigee.flySprint',flySprint?'1':'0')
+   localStorage.setItem('perigee.flightBoost',String(flightBoost))
+  }catch{}
+  sprintLabel(s.wings)
+  notify(message)
+ }
+ $('sprintSpeed').onclick=()=>toggleSprint(false)
+ $('airSprint').onclick=()=>toggleSprint(true)
  sprintLabel()
- let carryPress=null
+ let carryPress=null,buildTap=null
+ // Cross/A also joins wood and sets loose items down. Wait through the
+ // double-tap window before committing a single tap to the same object.
+ function buildFlight(now,btn,pressed,target,x,y,look,pitch){
+  if(!target||pressed.some((v,i)=>v&&i!==0)){buildTap=null;return}
+  if(buildTap?.target!==target)buildTap=null
+  if(pressed[0]){
+   if(buildTap&&now-buildTap.at<350){
+    buildTap=null
+    wings()
+    return {x,y,look,pitch,lift:s.wings&&!s.gliding?1:0,boost:running,quick:false}
+   }
+   buildTap={at:now,target}
+  }
+  if(!buildTap)return
+  const elapsed=now-buildTap.at
+  if(btn[0]){
+   if((s.wings||s.swim)&&elapsed>=210)buildTap.climbing=true
+  }else if(buildTap.climbing||elapsed>=350){
+   // Pass the original action through the normal control path once.
+   pressed[0]=!buildTap.climbing&&elapsed<650
+   buildTap=null
+   return
+  }
+  return {x,y,look,pitch,lift:buildTap.climbing?1:0,boost:running,quick:false}
+ }
+ let utilityTap=false,shapeTap=false
  let running=false,owner=null,travelMode='',raking=false,rotating=false,lastPoll=0,airButton=null
- function releaseTrigger(){if(typeof trail!=='undefined')trail.stopBeam?.('pad');if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pad')}
+ function releaseTrigger(released=false){globalThis.garden?.release?.('pad');if(typeof trail!=='undefined')trail.stopBeam?.('pad',released);if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pad')}
  function toggleRun(){
   running=!running
   const label=s.walk?(s.rover||s.wings||s.swim?'Boost':turbo?'Super sprint':'Run'):'Ship boost'
   notify(label+(running?' on':' off')+' · L3')
  }
- function walkReset(){carryPress=airButton=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
+ function walkReset(){carryPress=airButton=buildTap=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
  let connected=false,ps=false,suggest=0
  const hints=[['exit','Y'],['bondButton','LB + RB'],['travelButton','View'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB']]
  const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Create'}
@@ -64,18 +114,21 @@ const pad=(()=>{
  }
  // Delay single shoulder taps until release. Once the buttons overlap
  // neither release can change the equipped tool, even on an early cancel.
- const kinds={warp:'Teleport',nav:'Navigation',craft:'Building',viewKey:'Camera',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',world:'Nature'}
+ const kinds={warp:'Teleport',nav:'Navigation',craft:'Building',viewKey:'Camera',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'Nature'}
  function wheelAction({action,kind}){
   const panels={up:s.body===0?'reserves':'atlas',left:'bonds',right:'party',atlas:'atlas',guide:'guideBook',hangar:'hangar'}
   if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski')return buggy.toggle(action)
   if(action==='census')return wildlifeClock.report()
-  if(action==='hour')return garden.hour()
+  if(action==='clockPanel'||action==='weatherPanel')return playControls.toggle(action)
+  if(kind==='clock')return garden.clock(action)
   if(action==='garden')return globalThis.garden?garden.onFoot():godMode.garden()
   if(action==='god')return godMode.enter()
   if(action==='craft')return fieldcraft.key('KeyZ')
   if(action==='character')return playMenu.characters()
   if(action==='ride')return companions.ride()
-  if(action==='sprint')return toggleSprint()
+  if(action==='runSprint')return toggleSprint(false)
+  if(kind==='speed')return setSprint(Number(action.at(-1)))
+  if(action==='wildpark'||action==='city')return civic.visit(action)
   if(action==='zoo')return park.directory()
   if(panels[action])return openPanel(panels[action])
   if(action==='down')return s.walk||s.landed?surfaceMode():guidance()
@@ -96,12 +149,15 @@ const pad=(()=>{
   if(action==='levelFly'||action==='repair')$(action==='repair'?'repair':'level').click()
  }
  function locked(action){
-  if((action==='god'||action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski'||action==='experiments')&&s.body)return 'Earth only'
+  if(action==='weatherPanel'&&s.body)return 'Earth only'
+  if((page==='clock'||action==='clockPanel'||action==='weatherPanel')&&globalThis.garden?.clockBlocked)return 'Solo play between events'
+  if(action==='god'&&s.body&&!solid(s.body))return 'Choose a planet'
+  if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
-  if(action==='ride'&&!s.riding&&(s.body||s.climb))return 'Explore Earth on foot first'
+  if(action==='ride'&&!s.riding&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
-  if((action==='water'||action==='zoo')&&s.body!==0)return 'Earth only'
-  if(action==='animals'&&(!s.walk||s.body))return 'Walk on Earth first'
+  if((action==='water'||action==='zoo')&&s.body!==(globalThis.groundId||0))return 'Earth only'
+  if(action==='animals'&&(!s.walk||(s.body||0)!==(globalThis.groundId||0)))return 'Walk on the ground first'
   if(action==='hover'&&s.landed)return 'Lift off first'
   if((action==='fast'||action==='rate')&&!landingSpeed.available())return 'Fly above 35 m first'
   if(action==='fall'&&!(s.free||s.coast))return 'Release thrust at 20 km'
@@ -144,21 +200,22 @@ const pad=(()=>{
   wheel.style.setProperty('--sectors','from '+(-sector/2)+'deg,'+arcs.join(','))
  }
  const group=item=>item.dataset.action.startsWith('group')
- const groups={warp:'Fast travel',crew:'People & wildlife',vehicles:'Vehicles',world:'Nature & time',pilot:'Flight controls',view:'Settings',nav:'Navigation'}
+ const groups={speed:'Sprint speeds',warp:'Fast travel',crew:'People & wildlife',vehicles:'Vehicles',world:'Nature',clock:'Time',pilot:'Flight controls',view:'Settings',nav:'Navigation'}
  function showRing(wheel,next='',back=''){
   dwelling=holdSource=null;press?.clear()
   wheel.dataset.filling=''
   wheel.style.setProperty('--hold-time',holdMs+'ms')
   page=wheel.dataset.page=next
+  sprintLabel(s.wings)
   $('wheelSprint').hidden=keyboardWheel||!s.walk||page!==''
   shortcut=null;aim=-1
   const commands=Array.from(wheel.querySelectorAll('[data-action]'))
   const available=commands.filter(b=>!group(b)&&(s.walk?b.dataset.flight:b.dataset.walk)===undefined)
   const favorite=available.filter(b=>score(b)>0).sort((a,b)=>score(b)-score(a)).slice(0,3)
   ring=commands.filter(item=>{
-   item.dataset.favorite=String(favorite.includes(item)||group(item)&&favorite.some(b=>b.dataset.kind===item.dataset.kind&&!['god','sprint'].includes(b.dataset.action)))
+   item.dataset.favorite=String(favorite.includes(item)||group(item)&&favorite.some(b=>b.dataset.kind===item.dataset.kind&&b.dataset.action!=='god'))
    const {kind,flight,walk}=item.dataset
-   const main=group(item)||['craft','viewKey','soundKey'].includes(kind)||['god','sprint'].includes(item.dataset.action)
+   const main=group(item)||['craft','viewKey','soundKey'].includes(kind)||item.dataset.action==='god'
    item.hidden=(s.walk?flight!==undefined:walk!==undefined)||(page?main||kind!==page:!main)
    return !item.hidden
   })
@@ -166,6 +223,10 @@ const pad=(()=>{
   wheel.dataset.dense=String(ring.length>8)
   $('wheelCancel').textContent=keyboardWheel?(page?'Esc  Back':'Esc  Close'):legend(page?'B  Back':'B  Cancel')
   for(const item of ring){
+   if(page==='speed')item.setAttribute('aria-pressed',String(item.dataset.action==='runSprint'?turbo:Number(item.dataset.action.at(-1))===(flySprint?flightBoost:0)))
+   else if(item.dataset.action==='clockPanel'||item.dataset.action==='weatherPanel'){
+    item.setAttribute('aria-pressed',String(globalThis.playControls?.active===item.dataset.action))
+   }else if(page==='clock')item.setAttribute('aria-pressed',String(!!globalThis.garden?.activeRate(item.dataset.action)))
    item.setAttribute('aria-disabled',String(!!locked(item.dataset.action)))
    item.setAttribute('aria-current','false')
   }
@@ -177,7 +238,7 @@ const pad=(()=>{
    dialExamples(wheel,parents,({item})=>{
     const kind=item.dataset.kind
     if(page||!group(item)||kind==='pilot'&&s.walk)return []
-    const kids=available.filter(b=>b.dataset.kind===kind&&!['god','sprint'].includes(b.dataset.action))
+    const kids=available.filter(b=>b.dataset.kind===kind&&b.dataset.action!=='god')
     return kids.sort((a,b)=>score(b)-score(a)).slice(0,3).map(b=>({
        name:item.textContent.trim()+' › '+b.textContent.trim(),art:b.firstElementChild.cloneNode(true),at:b
      }))
@@ -217,12 +278,13 @@ const pad=(()=>{
    const {action,kind}=b.dataset
    const reason=(s.walk?b.dataset.flight:b.dataset.walk)!==undefined?(s.walk?'Board the ship first':'On foot only'):locked(action)
    return {name:b.querySelector('span')?.textContent||b.textContent.trim(),section:groups[kind]||'Quick wheel',
-    tags:action,art:()=>b.querySelector('svg'),reason,choose:()=>{remember(action);wheelAction({action,kind})}}
+    tags:action,art:()=>b.querySelector('svg,.pilotPortrait'),reason,choose:()=>{remember(action);wheelAction({action,kind})}}
   })
   closeWheel();ready=false
   quickFind.open(entries,pad,legend)
  }
  function closeWheel(){
+  utilityTap=shapeTap=false
   searchAt=null
   if(keyboardWheel)press?.clear()
   holdSource=null
@@ -252,14 +314,14 @@ const pad=(()=>{
   const style=action==='river'&&typeof riverStyle==='function'?riverStyle()+' · ':''
   const write=(id,val)=>{if($(id).textContent!==val)$(id).textContent=val}
   const direct={up:'Travel',down:$('wheelShip').textContent,left:'Pets',right:'Co-op'}
-  const title=shortcut?direct[shortcut]:!page&&kind==='pilot'&&s.walk?direct.down:choice?.textContent.trim()
-  write('wheelType',page?groups[page]:opens?'Quick actions':kind?kinds[kind]:'Quick actions')
+  const title=shortcut?direct[shortcut]:!page&&kind==='pilot'&&s.walk?direct.down:choice?.querySelector?.('span')?.textContent.trim()||choice?.textContent.trim()
+  write('wheelType',page==='clock'&&globalThis.garden?garden.calendar:page?groups[page]:opens?'Quick actions':kind?kinds[kind]:'Quick actions')
   write('wheelHelp',title||(page?'Pick an option':'Aim either stick'))
   if(keyboardWheel){
    write('wheelTip',reason||style+(opens?'Enter  Open':'Enter  Select')+' · Hold arrow')
    return
   }
-  const label=opens?'A  Open':action==='sprint'?(turbo?'A  Regular speed':'A  Super sprint'):'A  Select'
+  const label=opens?'A  Open':'A  Select'
   write('wheelTip',reason||style+legend(!choice?(page?'Aim either stick':'Release shoulders to browse'):label+' · Hold direction'))
 
  }
@@ -308,6 +370,7 @@ const pad=(()=>{
    // Don't leave a held movement key, swing, or captured mouse steering
    // the player while the arrow keys and pointer belong to the wheel.
    closeWheel()
+   globalThis.garden?.release?.()
    keys={runToggle:keys.runToggle};drag=null
    landingSpeed.close()
    releaseSteering()
@@ -367,8 +430,10 @@ const pad=(()=>{
    }else{
     if(!btn[shoulder<0?4:5]){
      if(!s.walk){if(shoulder<0)fastForward()}
-     else if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)fieldcraft.padBuild(shoulder<0?'previous':'snap')
-     else if(s.walk&&typeof trail!=='undefined')trail.cycle(shoulder)
+     else if(typeof trail!=='undefined'){
+      releaseTrigger();raking=false;shapeTap=utilityTap=false
+      trail.cycle(shoulder)
+     }
      shoulder=0
     }
     return false
@@ -470,12 +535,12 @@ const pad=(()=>{
   }
   const btn=Array.from(game.buttons,b=>b.pressed||b.value>.52)
   if(typeof giants!=='undefined'&&(!btn[6]||panel||paused))giants.zoom(false,'pad')
-  if(!btn[7]||panel||paused||companions.armed)releaseTrigger()
+  if(!btn[7]||panel||paused||companions.armed)releaseTrigger(!btn[7]&&!panel&&!paused&&!companions.armed)
   const edge=i=>btn[i]&&!prev[i]
   const pressed=btn.map((_,i)=>edge(i))
   prev=btn
   let [x,y]=stick(...game.axes.slice(0,2)),[look,pitch]=stick(...game.axes.slice(2,4),1.58)
-  if(s.scoped){look*=.36;pitch*=.36}else if(typeof trail!=='undefined'&&trail.rifle){look*=1.24;pitch*=1.24}
+  if(s.scoped){look*=1.05;pitch*=1.05}else if(typeof trail!=='undefined'&&trail.rifle){look*=1.24;pitch*=1.24}
   const modeKey=s.walk?s.wings?'wings':s.swim?'swim':'foot':'ship'
   if(owner!==s||travelMode!==modeKey||s.trip)walkReset()
   owner=s;travelMode=modeKey
@@ -489,6 +554,8 @@ const pad=(()=>{
    if(!pressed.some(Boolean)&&!x&&!y&&!look&&!pitch)return
    mode(true)
   }
+  if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])buildTap=null
+  if(globalThis.godMode?.active&&typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn))return
   if(globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
   if(typeof earthChart!=='undefined'&&earthChart.travelling){
    if(pressed[0]||pressed[1]||pressed[9]){ready=false;$(pressed[0]?'geoSkip':'geoStop').click()}
@@ -519,12 +586,13 @@ const pad=(()=>{
    return
   }
   ui='';held=''
+  if(pressed[3]&&globalThis.fieldItems?.take?.())return
   if(globalThis.fieldItems?.busy){
-   const key=pressed[1]?'Escape':pressed[14]?'ArrowLeft':pressed[15]?'ArrowRight':pressed[0]||pressed[7]?'Enter':''
+   const key=pressed[1]?'Escape':pressed[12]?'ArrowUp':pressed[13]?'ArrowDown':pressed[14]?'ArrowLeft':pressed[15]?'ArrowRight':pressed[0]||pressed[7]?'Enter':''
    if(key)fieldItems.controls(key)
    return
   }
-  const placing=s.walk&&s.body===0&&typeof fieldcraft!=='undefined'&&fieldcraft.placing
+  const placing=s.walk&&s.body===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.placing
   if(!placing||downAt!=null||btn[4]&&btn[5])carryPress=null
   if(pressed[10]&&!placing&&downAt==null&&!(btn[4]&&btn[5])&&!s.trip&&!s.homing&&
      !(s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.joining))toggleRun()
@@ -539,17 +607,67 @@ const pad=(()=>{
    shoulder=0;surfaceMode();walkReset();ready=false;return
   }
   if(downAt==null&&s.riding&&pressed[3]){companions.dismount();walkReset();ready=false;return}
-  const rotate=downAt==null&&btn[4]&&!btn[5]&&placing
+  // The two shoulders belong to the belt, including while aiming or
+  // carrying. Only an overlapping pair can enter the wheel.
+  if(quickMenu(now,btn,pressed,x,y,look,pitch)){
+   utilityTap=shapeTap=false
+   if(rotating){rotating=false;fieldcraft.padRotate(0,0,0)}
+   return
+  }
+  const onFoot=s.walk&&!s.rover&&!s.riding&&(s.body||0)===(globalThis.groundId||0)
+  // In placement LT is shape on tap, rotation or snap on a chord.
+  const rotate=placing&&btn[6]
+  if(!placing)shapeTap=false
+  else if(pressed[6])shapeTap=true
   if(rotating&&!rotate){rotating=false;fieldcraft.padRotate(0,0,0)}
   if(rotate&&(look||pitch||rotating)&&fieldcraft.padRotate?.(look,pitch,step)){
-   rotating=true;shoulder=0;look=pitch=0
+   rotating=true;shapeTap=false;look=pitch=0
   }
-  if(pressed[11]&&btn[4]&&globalThis.fieldCheck?.unwrap?.()){shoulder=0;return}
-  if(!rotating&&quickMenu(now,btn,pressed,x,y,look,pitch))return
+  if(placing){
+   pressed[6]=shapeTap&&!btn[6]
+   if(!btn[6]||pressed.some((v,i)=>v&&i!==6))shapeTap=false
+  }
+  // Square/X still performs the usual action on a tap. A chord cannot
+  // also open Crafting, undo a stroke or cycle the belt on release.
+  const utility=onFoot&&!placing&&btn[2]
+  if(!onFoot||placing)utilityTap=false
+  else{
+   if(pressed[2])utilityTap=true
+   if(btn[2]&&(btn[10]||pressed.some((v,i)=>v&&i!==2)))utilityTap=false
+   pressed[2]=!btn[2]&&utilityTap||btn[10]&&pressed[2]
+   if(!btn[2])utilityTap=false
+  }
+  if(utility&&pressed[11]&&globalThis.fieldCheck?.unwrap?.())return
+  if(utility&&globalThis.playControls?.active){
+   const i=[12,13,14,15].find(n=>pressed[n])
+   if(i!=null){
+    pressed.fill(false,12,16)
+    playControls.command(['quick','close','prev','next'][i-12])
+   }
+  }
+  if(utility&&(pressed[12]||pressed[13])&&typeof waterLab!=='undefined'&&waterLab.active){
+   if(pressed[13])waterLab.exit()
+   else waterLab.drop()
+   pressed[12]=pressed[13]=false
+  }
+  if(utility&&globalThis.fieldStation?.tool&&pressed[14]){
+   globalThis.fieldStation.cycle();pressed[14]=false
+  }
+  if(utility&&globalThis.fieldSession&&pressed[15]){
+   globalThis.fieldStation.release();pressed[15]=false
+  }
   if(globalThis.garden?.walking){
-   garden.groundPad(pressed)
-   return {x,y,look,pitch,lift:0,boost:running,quick:false}
+   const dial=btn[6]
+   garden.groundPad(pressed,dial,look,pitch,step)
+   if(dial)look=pitch=0
+   return {x,y,look,pitch,lift:s.wings&&!dial?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
+  if(onFoot&&typeof fieldcraft!=='undefined'){
+   const target=placing?fieldcraft.placementItem||fieldcraft:globalThis.fieldItems?.heldItem||
+    (fieldcraft.binding&&fieldcraft.bindPending?'bind':null)
+   const flying=buildFlight(now,btn,pressed,target,x,y,look,pitch)
+   if(flying)return flying
+  }else buildTap=null
   if(s.walk&&(pressed[0]||pressed[7])&&globalThis.fieldItems?.primary?.())return
   if(pressed[3]&&typeof buggy!=='undefined'&&buggy.board?.()){walkReset();ready=false;return}
   if(s.rover){
@@ -566,38 +684,24 @@ const pad=(()=>{
    return {x,y,look,pitch,lift:s.wings||s.swim?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
   if(typeof landingSpeed!=='undefined'&&landingSpeed.padInput(pressed))return
-  // A bare direction always belongs to travel, tools or construction.
-  // Consume the bumper too, so releasing it cannot switch tools.
-  if(globalThis.fieldStation?.tool&&btn[4]&&!btn[5]&&!placing&&pressed[14]){
-   shoulder=0;globalThis.fieldStation.cycle()
-   return {x,y,look,pitch,lift:0,boost:running,quick:false}
-  }
-  if(globalThis.fieldSession&&btn[4]&&!btn[5]&&!placing&&pressed[15]){
-   shoulder=0;globalThis.fieldStation.release()
-   return {x,y,look,pitch,lift:0,boost:running,quick:false}
-  }
-  if(btn[4]&&!btn[5]&&!placing&&(pressed[12]||pressed[13])&&typeof waterLab!=='undefined'&&waterLab.active){
-   shoulder=0
-   if(pressed[13])waterLab.exit()
-   else waterLab.drop()
-   pressed[12]=pressed[13]=false
-  }
   if(s.walk){
    const kit=typeof fieldcraft==='undefined'?null:fieldcraft
-   if(s.body===0&&kit){
+   if(s.body===(globalThis.groundId||0)&&kit){
     // Tool buttons consume their own action, never the movement stick.
     // Dropping even one poll brakes the player during repeated nudges.
     // Keep climbing if the flight button was already held on pickup.
     const heldLift=(s.wings||s.swim)&&!pressed[0]&&!pressed[1]?+btn[0]-btn[1]:0
     const motion={x,y,look,pitch,lift:heldLift,boost:running,quick:false}
-    if(!placing||!s.wings)airButton=null
+    if(!placing||!(s.wings||s.swim))airButton=null
     if(placing){
-     // Consume the shoulder as part of the run shortcut, including
-     // simultaneous presses. It must not cycle Snap on release.
      if(rotate&&pressed[10]){
-      shoulder=0;carryPress=null;toggleRun();motion.boost=running;return motion
+      carryPress=null;toggleRun();motion.boost=running;return motion
      }
-     if(rotate&&pressed[11]&&kit.wallMove){shoulder=0;kit.padBuild('face');return motion}
+     if(rotate&&pressed[11]&&kit.wallMove){kit.padBuild('face');return motion}
+     if(rotate&&(btn[14]||btn[15])){
+      if(pressed[14]||pressed[15])kit.padBuild(pressed[14]?'previous':'snap')
+      return motion
+     }
      // A tap still stands the piece up. A hold lets the player change
      // an existing sprint or boost without having to put the piece down.
      if(pressed[10]){
@@ -611,23 +715,24 @@ const pad=(()=>{
        carryPress=null;kit.padBuild('stand');return motion
       }
      }
-     // In flight short taps still join or cancel. Once held, rise and
-     // descend at the regular flight speed with the same boost setting.
-     if(s.wings){
-      if(!airButton&&(pressed[0]||pressed[1]))airButton={i:pressed[0]?0:1,at:now}
+     // B still cancels on tap and descends on hold. A was disambiguated
+     // before the item and construction handlers.
+     if(s.wings||s.swim){
+      if(pressed[1])airButton={at:now}
       if(airButton){
-       const {i,at}=airButton
-       if(!btn[i]){
+       const short=now-airButton.at<210
+       if(!btn[1]){
         airButton=null
-        if(now-at<210){kit.padBuild(i?'cancel':'join');return motion}
+        if(short){kit.padBuild('cancel');return motion}
        }else if(!pressed[7]&&!pressed[3]){
-        motion.lift=now-at<210?0:i?-1:1
+        motion.lift=short?0:-1
         return motion
        }
       }
      }
-     if(!kit.adjusting&&(btn[12]||btn[13])&&(kit.wallMove||kit.stackable)){
-      if(rotate&&pressed[13]&&kit.wallMove){shoulder=0;kit.padBuild('height')}
+     if(kit.stacking&&btn[12]&&pressed[7]){kit.padBuild('place');return motion}
+     if(!kit.postLocked&&!kit.adjusting&&(btn[12]||btn[13])&&(kit.wallMove||kit.stackable)){
+      if(rotate&&pressed[13]&&kit.wallMove){kit.padBuild('height')}
       else if(pressed[12]||pressed[13])kit.padBuild(pressed[12]?'up':'down')
       return motion
      }
@@ -638,9 +743,16 @@ const pad=(()=>{
       kit.padBuild(['up','down','left','right'][direction-12]);return motion
      }
      const k=[1,3,7,0,2,6,11].findIndex(i=>pressed[i])
+     if(k===1&&btn[6])return motion // L2 + Triangle is a lift, never an instant drop.
      if(k>=0)kit.padBuild(['cancel','place','place','join','turn','shape','adjust'][k])
      else if(s.swim)motion.lift=+btn[0]-btn[1]
      return motion
+    }else if(pressed[6]&&kit.moveGroupSize&&!(typeof trail!=='undefined'&&trail.rifle)){
+     if(utility&&trail.axe)kit.beamKey('Slash')
+     else kit.padMove()
+     return motion
+    }else if(pressed[15]&&typeof trail!=='undefined'&&trail.spadeMode==='Level'){
+     forge.grade.choose();return motion
     }else if(pressed[0]&&kit.beamKey?.('Enter'))return motion
     else if(pressed[12]&&!kit.binding&&!kit.removing&&!kit.joining&&!trail.aerial&&companions.inspectAim?.()?.select){
      companions.arm(true)
@@ -651,11 +763,11 @@ const pad=(()=>{
     }else if(pressed[3]){
      // A move request is independent of the tool in hand. It never
      // summons the ship or accidentally activates the current tool.
-     // Consume the shoulder here so releasing it cannot cycle tools or snap.
-     const nudge=btn[5]
-     if(nudge)shoulder=0
+     const nudge=utility
      if(kit.padMove?.(nudge))return motion
      if(nudge){notify('Aim at placed wood to nudge');return motion}
+     const gate=$('zooGate')
+     if(gate?.hidden===false&&gate.dataset?.civic==='1'){gate.click();return motion}
      if(companions.quickRide?.())return motion
      if(facingShip(s)){surfaceMode();walkReset();ready=false;return}
      if(typeof giants!=='undefined'&&giants.interact('KeyE'))return
@@ -668,13 +780,17 @@ const pad=(()=>{
     }else if(kit.removing&&pressed[2]){
      forge.undo(trail.beamMode&&trail.beamMode!=='Clear'?'beam':'remove');return
     }else if(kit.binding){
+     if(pressed[0]&&!kit.bindPending){leap();return motion}
      if(pressed[1]||pressed[2]||pressed[7]||pressed[0]||pressed[13]||pressed[12]){
       kit.bindAction(pressed[13]?'mode':pressed[12]?'ends':pressed[1]?'done':pressed[2]?'back':pressed[0]?'join':undefined);return motion
      }
     }else if(pressed[10]&&!btn[2]&&kit.target?.wood&&!kit.target.wood.group&&kit.beamKey?.('KeyG'))return
     else if(pressed[6]&&!(typeof trail!=='undefined'&&trail.rifle)&&kit.target?.wood?.group&&kit.beamKey?.('Slash'))return motion
     else if(pressed[13]&&kit.target?.wood?.group){kit.padBuild('house');return motion}
-    else if(pressed[12]&&kit.beamKey?.('KeyC'))return motion
+    else if(pressed[12]&&kit.beamKey?.(kit.canStack?'ArrowUp':'KeyC')){
+     if(pressed[7]&&kit.stacking&&kit.placing)kit.padBuild('place')
+     return motion
+    }
     else if(pressed[14]||pressed[15]){
      kit.padBuild?.(pressed[14]?'bind':'build');return panel||paused?undefined:motion
     }else if(btn[10]&&pressed[2]&&kit.beamKey?.('Backspace'))return
@@ -686,27 +802,28 @@ const pad=(()=>{
    return {x:0,y:0,look,pitch,lift:0,boost:false,quick:false}
   }
   if(s.walk){
-   if(s.body!==0&&pressed[3]&&facingShip(s)){surfaceMode();walkReset();ready=false;return}
+   if(s.body!==(globalThis.groundId||0)&&pressed[3]&&facingShip(s)){surfaceMode();walkReset();ready=false;return}
    if(pressed[0]&&!companions.armed)leap()
-   if(s.body===0){
+   if(s.body===(globalThis.groundId||0)){
     if(typeof fieldcraft!=='undefined'&&!companions.armed){
      // LT changes the tool, never the stick state. End a continuous
      // stroke before switching so held RT can't turn a dig into a fill.
      const motion={x,y,look,pitch,lift:s.wings||s.swim?+btn[0]-btn[1]:0,boost:running,quick:false}
      if(pressed[6]&&typeof trail!=='undefined'){
       if(trail.spawnEgg){menu(true);playMenu.eggs();return}
-      if(trail.rifle){giants.zoom(true,'pad');if(pressed[7])giants.fire();return motion}
+      if(trail.rifle){giants.zoom(true,'pad');if(pressed[7])trail.press('pad');return motion}
       if(trail.axe){trail.key('Slash');return motion}
       if(trail.handTorch){trail.select(3);return motion}
       if(trail.torchTool){trail.select(7);return motion}
       if(trail.removing){trail.select(8);return motion}
       if(trail.spadeMode){raking=false;trail.select(8);return motion}
      }
-     if(pressed[7]&&typeof trail!=='undefined'&&trail.removing){trail.fireBeam('pad');return motion}
+     if(pressed[7]&&typeof trail!=='undefined'&&trail.removing){trail.press('pad');return motion}
      if(s.wings&&typeof trail!=='undefined'&&trail.aerial){
+      if(pressed[7]&&trail.spadeMode==='Level'&&forge.grade.picking){raking=false;trail.action();return motion}
       if(pressed[7])raking=true
       if(raking&&btn[7])trail.action()
-     }else if(pressed[7]&&((typeof trail!=='undefined'&&trail.action())||fieldcraft.holdAxe('pad')))return motion
+     }else if(pressed[7]&&((typeof trail!=='undefined'&&trail.press('pad'))||fieldcraft.holdAxe('pad')))return motion
      if(pressed[1]&&!s.wings&&!s.swim){fieldcraft.key('KeyT');return}
      if(pressed[6]&&!x&&!y){fieldcraft.key('KeyV');return}
      if(pressed[11]&&typeof trail!=='undefined'&&trail.rifle){if(!trail.assess?.())giants.locate();return}
@@ -774,7 +891,15 @@ const pad=(()=>{
   if(current?.classList?.contains('foundControl')&&choices.includes(current))ui=which
   if(ui!==which||!choices.includes(current)){
    current=dialog.id==='trailBag'&&dialog.dataset.crafting==='yes'?dialog.querySelector('#craftAreas [aria-pressed=true]'):quest?$('takeJob'):home?$('padTravel'):paused?choices[0]:choices.find(e=>e.dataset?.route===panel)||choices.find(e=>e.id!=='close')||choices[0]
+   if(!choices.includes(current))current=choices[0]
    focus(current);ui=which;held=''
+  }
+  // Linear fallback for irregular grids and controls surrounded by
+  // larger tiles. Any enabled control is reachable in DOM order.
+  if(pressed[4]||pressed[5]){
+   const step=pressed[4]?-1:1
+   focus(choices[(choices.indexOf(current)+step+choices.length)%choices.length])
+   return
   }
   if(scroll)dialog.scrollTop+=scroll*21
   const dir=btn[12]||y<-.57?'up':btn[13]||y>.57?'down':btn[14]||x<-.57?'left':btn[15]||x>.57?'right':''
@@ -794,7 +919,10 @@ const pad=(()=>{
     current.dispatchEvent(new Event('change',{bubbles:true}));return
    }
    if(current.tagName==='SELECT'){
-    current.selectedIndex=(current.selectedIndex+delta+current.length)%current.length
+    const options=Array.from(current.options).filter(o=>!o.disabled&&!o.hidden&&!o.parentElement?.disabled)
+    if(!options.length)return
+    current.selectedIndex=options[(options.indexOf(current.selectedOptions[0])+delta+options.length)%options.length].index
+    current.dispatchEvent(new Event('input',{bubbles:true}))
     current.dispatchEvent(new Event('change',{bubbles:true}));return
    }
    if(current.type==='datetime-local'){
@@ -828,6 +956,8 @@ const pad=(()=>{
  function mixInput(c,v){
   if(s.walk){
    c.superSprint=turbo
+   c.flySprint=flySprint
+   c.flightBoost=flightBoost
    if(keys.runToggle)c.boost=true
   }
   if(!v)return

@@ -13,7 +13,7 @@ globalThis.godMode=(()=>{
   ['Garden','#b5f391','M12 21v-7C6 14 3 11 3 6c6 0 9 3 9 8Zm0-3c0-6 3-9 9-9 0 6-3 9-9 9ZM4 21h16']
  ]
  const sizes=[3,6,10,25,60,150,350,800,2000,5000,12000,30000,75000,180000,400000,800000,1500000]
- const low=16,high=11000000,span=Math.log(high/low),rad=Math.PI/180
+ const low=5,maxTilt=1.32,high=11000000,span=Math.log(high/low),rad=Math.PI/180
  const clamp=(a,b,v)=>Math.max(a,Math.min(b,v)),wrap=v=>Math.atan2(Math.sin(v),Math.cos(v))
  const unitLabel=v=>v>=1000?+(v/1000).toFixed(v<10000?1:0)+' km':Math.round(v)+' m'
  const held=new Set(),undoIds=[]
@@ -101,20 +101,88 @@ globalThis.godMode=(()=>{
   }
   ctx.restore()
  }
+ let showSight=true
+ const sightYaw=()=>s.yaw-(s.third?s.walkOrbit||0:0)
+ const categories=['disasters','earthTools','gardening','godSight']
+ let menuOpen=false,terrainOpen=false,category=0,dwell=0,stickLatch=false
+ const playHold=.68
+ let enterTime=0,pressing=false,zoomPressed=false
+ const dial=()=>!editing?null:menuOpen?'godTabs':terrainOpen?'godTools':tool===6&&globalThis.worldEvents?.picking?'eventTiles':null
+ const index=()=>menuOpen?category:terrainOpen?tool:globalThis.worldEvents?.index??0
+ const count=()=>menuOpen?categories.length:terrainOpen?6:globalThis.worldEvents?.options().length||0
+ function highlight(i){
+  if(i===index())return
+  dwell=0
+  if(menuOpen)category=i
+  else if(terrainOpen)tool=i
+  else return globalThis.worldEvents.highlight(i)
+  guide()
+ }
+ function choose(){
+  dwell=0
+  if(menuOpen)$(categories[category]).onclick()
+  else if(terrainOpen)select(tool)
+  else if(dial())globalThis.worldEvents.select(index())
+ }
+ function turnDial(step){highlight((index()+step+count())%count())}
  function guide(){
-  $('godGuide').textContent=usingPad?'← Map · R tilt · RT zoom / land · LB/RB tools · ↑↓ size · A apply · Y undo':
-    'G Map · Q/E tilt · Zoom in to play · [ ] size · Space apply · Z undo'
-  $('mapGuide').textContent=usingPad?'L pan · R tilt · R3 reset · L3 places · RT zoom in to play · ← God mode':'Drag or WASD · Q/E tilt · Zoom in to play here · G God mode'
-  if(tool===5)$('godGuide').textContent=usingPad?'A point · X carve · Y undo · ↑↓ width · L pan':'Drag or Space for points · Enter carve · Z undo · WASD pan'
-  if(tool===6)$('godGuide').textContent=usingPad?'←→ Event · ↑↓ Power · X Speed · L3 Safety · A Set · Y Cancel':'←→ Event · ↑↓ Power · WASD pan · Enter set · C cancel'
-  if(tool===7)$('godGuide').textContent=usingPad?'D-pad choose · A select · L pan · LB/RB tools':'Pan to soil · Enter plant or harvest · Time changes save'
+  const wheel=dial(),n=count(),i=index(),events=globalThis.worldEvents
+  $('godSection').textContent=menuOpen?'God mode':terrainOpen?'Shape terrain':tool===6?'Disasters':tool===7?'Garden':brushes[tool][0]
+  $('godParent').textContent=menuOpen?'‹ Map':'‹ Back'
+  $('dialCore').hidden=!wheel
+  $('godBar').classList.toggle('dialOpen',!!wheel)
+  if(wheel){
+   const buttons=menuOpen?categories.map($):Array.from($(wheel).children||[]).slice(0,n)
+   buttons.forEach((b,j)=>{
+    const a=j*2*Math.PI/n,r=n===3?33:37
+    b.style.left=(50+Math.sin(a)*r)+'%'
+    b.style.top=(50-Math.cos(a)*r)+'%'
+    b.setAttribute('aria-pressed',String(j===i))
+    b.onpointerenter=e=>{if(e.pointerType==='mouse')highlight(j)}
+   })
+   $('dialCore').classList.toggle('brushArt',terrainOpen)
+   showDialCenter($('dialCore'),buttons[i],menuOpen?['Disasters','Terrain','Garden',showSight?'Hide cone':'Show cone'][i]:terrainOpen?brushes[i][0]:events.options()[i])
+   $(wheel).style.setProperty('--progress',dwell+'turn')
+  }
+  let help=usingPad?'R tilt · LB/RB tool · ↑↓ size · A apply · Y undo':'Q/E tilt · [ ] size · Space apply · Z undo'
+  if(tool===5)help=usingPad?'A point · X carve · Y undo · ↑↓ width':'Drag for points · Enter carve · Z undo'
+  if(tool===2)help=usingPad?'→ Reference · ↑↓ Size · A Level · Y Undo':'L Reference · [ ] Size · Enter level · Z Undo'
+  if(tool===6)help=events?.locked?(usingPad?'L pan · A watch · B back':'Drag to move · Enter watch · Esc back'):
+    usingPad?'A Set target · ↑↓ Power · X Speed · L3 Safety':'WASD aim · ↑↓ power · X speed · H safety · Enter set'
+  if(tool===6&&events?.index===1&&!events.locked)help=usingPad?'↑↓ Yield · ←→ Count · A Set target':'↑↓ Yield · ←→ Count · Enter set target'
+  if(tool===7)help=usingPad?'LB + R dial · A use':'WASD pan · Arrows choose · Enter use'
+  if(usingPad&&tool<6&&!wheel)help+=' · Hold LB + R dial'
+  if(wheel)help=usingPad?'Hold LB + R · A select · B back':'Arrows · Enter · Esc'
+  if(usingPad&&editing&&typeof pad!=='undefined')help=pad.legend(help)
+  if(events?.active&&editing&&tool===6)help+=usingPad?(typeof pad!=='undefined'?pad.legend(' · Y Cancel'):' · Y Cancel'):' · C cancel event'
+  $('godGuide').textContent=help
+  $('mapGuide').textContent=usingPad?(typeof pad!=='undefined'?pad.legend('L Pan · R Tilt · LT / RT Zoom · L3 Places · ← God mode'):'L Pan · R Tilt · LT / RT Zoom · L3 Places · ← God mode'):'Drag or WASD · Q/E tilt · J/K rotate · G God mode'
   if(readOnly)$('mapGuide').textContent='Zoom in to play here · Editing unavailable'
  }
+ function categoriesMenu(){
+  menuOpen=true;terrainOpen=false;dwell=0;draft.length=0;confirm='';dragging=null
+  globalThis.worldEvents?.setup(false);globalThis.garden?.setup(false)
+  for(const id of ['godTools','terrainDock','godActions','levelOptions'])$(id).hidden=true
+  $('godTabs').hidden=false;pan.style.cursor=''
+  root.style.setProperty('--ink','#8af6d6')
+  guide()
+ }
+ function back(){
+  if(!editing)return travel(true)
+  if(menuOpen)return toggle()
+  if(tool===6&&globalThis.worldEvents?.back())return
+  if(tool===7&&globalThis.garden?.back?.())return
+  if(tool<6&&!terrainOpen)return select(tool,true)
+  categoriesMenu()
+ }
+ $('godParent').onclick=back
+ $('dialCore').onclick=choose
  function setEditing(on){
   draft.length=0;dragging=null
   editing=!!on&&!readOnly
-  globalThis.worldEvents?.setup(editing&&tool===6)
-  globalThis.garden?.setup(editing&&tool===7)
+  menuOpen=terrainOpen=false
+  if(editing){category=0;categoriesMenu()}
+  else{globalThis.worldEvents?.setup(false);globalThis.garden?.setup(false)}
   confirm='';incoming=null
   $('godBar').hidden=!editing
   $('mapGuide').hidden=editing
@@ -131,13 +199,54 @@ globalThis.godMode=(()=>{
   setEditing(!editing)
   readout(editing?(globalThis.fieldSession?'Temporary edits':'Editing on · Changes save to this world'):'Map · Editing off',1400)
  }
- function select(i){
+ let lastTerrain=0
+ categories.forEach((id,i)=>$(id).onclick=()=>{
+  if(id!=='godSight')return select([6,lastTerrain,7][i],i===1)
+  category=i;showSight=!showSight
+  $('godSightState').textContent=showSight?'Cone on':'Cone off'
+  guide()
+ })
+ function gradeOptions(i){
+  const grade=forge.mapGrade
+  if(i!=null){grade.choose(i);confirm=''}
+  const choices=Array.from($('levelOptions').children)
+  choices.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===grade.mode)))
+  $('gradeHeight').textContent=grade.picking?grade.mode===4?'Sample water · Bank +5 cm':'Tap to sample':grade.cm==null?'Local grade':(grade.cm/100).toFixed(2)+' m'
+ }
+ Array.from($('levelOptions').children).forEach((b,i)=>b.onclick=()=>gradeOptions(i))
+ const brushDial=createActionDial($('godActions'),$('godApply'))
+ const refs=Array.from($('levelOptions').children)
+ let brushShoulder=false,brushUsed=false
+ const mainBrush=['brushTools','godBig','godUndo','godSmall'].map($)
+ const marks=['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  'M12 4v16M4 12h16','M9 4 3 10l6 6M4 10h10a6 6 0 0 1 6 6v4','M4 12h16',
+  'M4 4h5l3 12 4-12h5M3 20h18','M12 2v20M2 12h20M6 6h12v12H6z',
+  'M2 9q5-4 10 0t10 0M2 15q5-4 10 0t10 0','M12 2Q-3 20 12 21Q27 20 12 2Z','M2 18 9 8l4 6 4-9 5 13Z','M2 17q3-3 6 0t6 0M2 11h9l3-5h8M18 12v9m-4-4h8']
+ ;[...mainBrush,$('godFlow'),...refs].forEach((b,i)=>{
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+marks[i]+'"/></svg>'+b.textContent
+ })
+ $('brushTools').onclick=()=>select(tool,true)
+ function select(i,browse=false){
+  brushShoulder=brushUsed=false
+  brushDial.clear()
+  menuOpen=false;terrainOpen=browse;dwell=0
+  $('godTabs').hidden=true
   if(tool===5||i===5){manualSize=false;draft.length=0;dragging=null}
   tool=(i+brushes.length)%brushes.length;confirm=''
-  guide()
   globalThis.worldEvents?.setup(editing&&tool===6)
   globalThis.garden?.setup(editing&&tool===7)
-  $('godActions').hidden=tool>=6
+  if(tool<6)lastTerrain=tool
+  category=tool<6?1:tool===6?0:2
+  guide()
+  $('levelOptions').hidden=browse||tool!==2
+  if(tool===2)gradeOptions()
+  $('godTools').hidden=!browse
+  $('terrainDock').hidden=$('godActions').hidden=browse||tool>=6
+  $('gradeHeight').hidden=tool!==2
+  if(!browse&&tool<6){
+   const actions=tool===2?[...mainBrush.flatMap((b,j)=>[b,refs[j]]),...refs.slice(4)]:tool===5?[...mainBrush,$('godFlow')]:mainBrush
+   brushDial.arrange(actions)
+  }
   $('godFlow').hidden=tool!==5
   pan.style.cursor=tool===5?'crosshair':''
   root.style.setProperty('--ink',brushes[tool][1])
@@ -151,7 +260,13 @@ globalThis.godMode=(()=>{
  })
  function scale(value){
   if(!pose||transition)return
-  goal=value<=low*1.035?low:clamp(low,high,value);if(!draft.length)manualSize=false;confirm=''
+  // A single high-refresh trigger tick is smaller than the old 3.5%
+  // snap band. Only snap inward, and cancel entry on the first outward tick.
+  if(!Number.isFinite(value))return
+  goal=value<goal&&value<=low*1.035?low:clamp(low,high,value)
+  if(goal>low)resetHold()
+  if(!draft.length)manualSize=false
+  confirm=''
  }
  function resize(d){
   if(transition)return
@@ -179,12 +294,17 @@ globalThis.godMode=(()=>{
   if(map&&panel)openPanel('')
   const restricted=room||s.rover||s.riding||s.climb||s.swim||s.exitHop||fieldcraft.placing||fieldcraft.seated||
     s.walk&&Number.isFinite(s.feet)&&s.feet+1.7+s.jump<alpine.hydro().terrainLevel(...alpine.local(s))
-  if(s.body||s.trip||panel||restricted&&!map){
-   const text='Start on the surface of Earth in solo play, with hands free'
+  if((s.body||0)!==(globalThis.groundId||0)&&!s.trip&&!room&&solid(s.body)&&globalThis.worlds?.changeBody){
+   worlds.changeBody(map?'map':'god')
+   return true
+  }
+  if((s.body||0)!==(globalThis.groundId||0)||s.trip||panel||restricted&&!map){
+   const text='Start on a planet in solo play, with hands free'
    if(paused)$('quickTip').textContent=text
    else notify(text)
    return
   }
+  areaStamp=null
   readOnly=!!restricted
   setEditing(!map)
   if(paused)menu(false)
@@ -196,7 +316,7 @@ globalThis.godMode=(()=>{
   originView=view(s);pose=originView;lat=originView.lat;lon=originView.lon
   footing={z:alpine.hydro().terrainLevel(...alpine.local(s)),feet:s.feet,jump:s.jump}
   h=Math.max(1,originView.h);goal=clamp(85,high,Math.max(map?1280:85,h*1.6))
-  transition={type:'rise',time:0,length:2.8,start:h}
+  transition={type:'rise',time:0,length:1.9,start:h}
   experiment=site?.survey&&globalThis.fieldSession?site:null
   if(experiment){
    const trial=experiment.survey
@@ -204,12 +324,13 @@ globalThis.godMode=(()=>{
   }
   root.hidden=false;document.body.classList.add('god-view')
   held.clear();undoIds.length=0;manualSize=false
-  select(0);guide()
+  if(experiment)select(0)
+  guide()
   if(experiment){
    radius=sizes.indexOf(experiment.survey.r);manualSize=true
    $('basinMeter').hidden=false
   }
-  readout(!editing?'':globalThis.fieldSession?'Sandbox · Temporary terrain edits':'Solo Earth · Changes save to this world',2400)
+  readout(!editing?'':globalThis.fieldSession?'Sandbox · Temporary terrain edits':'Solo '+(s.body?titleOf(s.body):'Earth')+' · Changes save to this world',2400)
   return true
  }
  // Normal collision recovery preserves absolute altitude on small drops.
@@ -223,22 +344,39 @@ globalThis.godMode=(()=>{
  }
  function travel(exit){
   if(!pose||transition?.exit)return
-  closeSites();$('godPins').hidden=true
+  resetHold();closeSites();$('godPins').hidden=true
   incoming=null
   dragging=null;confirm='';held.clear()
   rebase()
   const target=view(s),distance=R*Math.hypot(lat-target.lat,wrap(lon-target.lon)*Math.cos(target.lat))
-  transition={type:'home',time:0,length:exit?4.2:2.4,start:h,peak:clamp(h,high,Math.max(h,distance*.65)),
+  transition={type:'home',time:0,length:exit?2.65:1.65,start:h,peak:clamp(h,high,Math.max(h,distance*.65)),
    fromLat:pose.lat,fromLon:pose.lon,fromYaw:pose.yaw,fromPitch:pose.pitch,exit}
   tilt=heading=0
   originView=target;goal=exit?Math.max(1,originView.h):85;manualSize=false
   readout(exit?'Returning to player':'Locating player',1700)
  }
- // The lowest zoom stop commits to the cursor. Return/Esc still
- // goes back to the original pilot without changing their position.
+ // Stopping at minimum height is safe. Only a sustained physical input
+ // can enter the world. A slider change or inertial wheel scroll never can.
+ function resetHold(){
+  enterTime=0;pressing=zoomPressed=false;$('playHere').hidden=true
+ }
+ function checkHold(dt,key){
+  if(placesOpen||incoming||goal!==low||h>low+.12||globalThis.worldEvents?.locked&&editing&&tool===6)return resetHold()
+  $('playHere').hidden=false
+  const down=key||pressing||zoomPressed
+  enterTime=down?Math.min(playHold,enterTime+Math.min(dt,.1)):0
+  $('enterHint').textContent=down?'Release to cancel':usingPad?(typeof pad!=='undefined'?pad.legend('Hold RT to play here'):'Hold RT to play here'):'Hold + or press here to play'
+  $('enterArc').style.setProperty('--progress',enterTime/playHold+'turn')
+  if(enterTime>=playHold)descend()
+ }
+ const play=$('playHere')
+ play.onpointerdown=e=>{play.setPointerCapture(e.pointerId);pressing=true}
+ play.onpointerup=play.onpointercancel=play.onlostpointercapture=()=>{pressing=false}
+
  function descend(){
   const q=home(),m=alpine.hydro()
-  setGeo(q,lat,lon,originView.yaw,0)
+  q.body=s.body||0
+  setGeo(q,lat,lon,heading,0)
   const [x,y]=alpine.local(q)
   for(let i=0;i<=42;i++){
    const a=i*2.4,u=x+(i===42?0:.58*Math.sqrt(i)*Math.cos(a)),v=y+(i===42?0:.58*Math.sqrt(i)*Math.sin(a))
@@ -249,16 +387,14 @@ globalThis.godMode=(()=>{
    if(!hover&&(m.ceiling(u,v,top)<top+2||m.petTrunk?.(u,v,.44)||m.petRock?.(u,v,.36)||
       fieldcraft.timberCeiling?.(u,v,top)<top+1.85))continue
    chartMove(q,u-x,v-y)
-   q.third=s.walk?!!s.third:!firstPerson
-   q.tilt=.16;q.feet=top
+   q.third=false
+   q.tilt=clamp(-1.05,1.05,pose.pitch);q.feet=top
    if(hover||m.waterDepth(u,v)>.65){q.wings=true;q.jump=hover?36:2}
    if(s.riding)companions.dismount(true)
    if(fieldcraft.seated||fieldcraft.placing)fieldcraft.travel()
-   const pad={...q};displace(pad,14.8,5.45)
-   q.ship={lat:pad.lat,lon:pad.lon,yaw:q.yaw}
-   arriveEarth(q,'Arrived · Earth')
+   arriveEarth(q,'Arrived · '+(q.body?titleOf(q.body):'Earth'))
    footing={z:m.terrainLevel(u,v),feet:q.feet,jump:q.jump}
-   travel(true);transition.length=1.35
+   travel(true);transition.length=1.05;transition.direct=true
    readout('Arriving here',1400)
    return
   }
@@ -266,7 +402,7 @@ globalThis.godMode=(()=>{
  }
  function finish(){
   if(experiment){$('basinMeter').hidden=true;experiment=null}
-  closeSites();$('godPins').hidden=true
+  resetHold();closeSites();$('godPins').hidden=true
   root.hidden=true;document.body.classList.remove('god-view')
   incoming=null;impacts.clear();smoke.clear()
   pose=null;transition=null;dragging=null;held.clear();keys={}
@@ -277,12 +413,15 @@ globalThis.godMode=(()=>{
  }
  const center=()=>alpine.local({lat,lon}).map(Math.round)
  function apply(){
-  if(!pose||transition||incoming||!editing||placesOpen)return
+  if(!pose||transition||incoming||!editing||placesOpen||dial())return
   const [x,y]=center(),r=sizes[radius],signature=[x,y,r,tool].join('/')
   if(Math.abs(Math.log(h/goal))>.02)return readout('Let the zoom settle first',900)
   if(tool===7)return globalThis.garden?.work()
   if(tool===6)return globalThis.worldEvents?.pick([x,y],readout,descend)
   if(tool===5)return addPoint([x,y])
+  if(tool===2&&forge.mapGrade.picking){
+   readout(forge.mapGrade.pick(x,y));gradeOptions();return
+  }
   if(r>=800&&confirm!==signature){
    confirm=signature;readout('Confirm '+brushes[tool][0].toLowerCase()+' · '+unitLabel(r)+' radius',4000);return
   }
@@ -297,7 +436,7 @@ globalThis.godMode=(()=>{
   strike(shot)
  }
  function strike({x,y,r,tool,reduced}){
-  const m=alpine.hydro(),id=forge.godEdit(x,y,r,44+tool)
+  const m=alpine.hydro(),id=forge.godEdit(x,y,r,44+tool,tool===2?forge.mapGrade.cm:null)
   if(!id)return readout('No change here · Try a different site or size')
   undoIds.push(id);invalidate()
   if(!reduced){
@@ -312,7 +451,7 @@ globalThis.godMode=(()=>{
   readout(brushes[tool][0]+' · '+unitLabel(r)+' radius'+(wet>.02?' · '+unitLabel(wet)+' deep':''))
  }
  function undo(){
-  if(!editing||placesOpen)return
+  if(!editing||placesOpen||dial())return
   if(tool===5&&draft.length){draft.pop();return}
   if(incoming){incoming=null;readout('Strike canceled');return}
   if(!pose||transition||!undoIds.length)return
@@ -333,18 +472,18 @@ globalThis.godMode=(()=>{
    while(radius<(tool===5?10:sizes.length-1)&&Math.sqrt(sizes[radius]*sizes[radius+1])<h*(tool===5?.018:.11))radius++
   }
   const r=tool===7?.55:tool===6?(globalThis.worldEvents?.locked?3:globalThis.worldEvents?.radius||0):sizes[radius]
-  ring.hidden=!ready||!editing||placesOpen
+  ring.hidden=!ready||!editing||placesOpen||!!dial()
   // Match a chart-metre disc to the projected planet as Earth curves away.
   const k=2*r*innerHeight/(h*pose.fov)*Math.sin(pose.pitch)
   ring.style.height=ring.style.width=k+'px'
   ring.style.transform='translate(-50%,-50%) scaleY('+Math.sin(pose.pitch)+')'
   $('godPlace').textContent=(Math.abs(lat)/rad).toFixed(3)+(lat<0?'°S':'°N')+'  '+(Math.abs(lon)/rad).toFixed(3)+(lon<0?'°W':'°E')
-  $('godHeight').textContent=unitLabel(h)+' above Earth'
+  $('godHeight').textContent=unitLabel(h)+' above '+(s.body?titleOf(s.body):'Earth')
   slider.disabled=!ready
   slider.value=Math.round(Math.log(Math.max(low,goal)/low)*1000/span)
   $('godRadius').textContent=tool===5?'Width '+unitLabel(2*r):'Radius '+unitLabel(r)
   $('godFlow').disabled=!ready||draft.length<2||!!incoming
-  $('godApply').textContent=tool===5?'Add point':confirm?'Confirm':brushes[tool][0]
+  if(tool<6&&!dial())showDialCenter($('godApply'),$('godTools').children[tool],tool===5?'Add point':tool===2&&forge.mapGrade.picking?'Sample':confirm?'Confirm':brushes[tool][0])
   $('godApply').classList.toggle('confirm',!!confirm)
   $('godApply').disabled=!ready||!!incoming
   $('godSmall').disabled=!ready||radius===0
@@ -391,6 +530,10 @@ globalThis.godMode=(()=>{
     eyes=a.exit?smooth(.47,1,t):0
     pitch=mix(mix(a.fromPitch,Math.PI/2,lift),originView.pitch,eyes)
     yaw=mix(a.fromYaw,0,lift)+wrap(originView.yaw)*eyes
+    if(a.direct){
+     yaw=a.fromYaw+wrap(originView.yaw-a.fromYaw)*down
+     pitch=mix(a.fromPitch,originView.pitch,down)
+    }
    }
    if(t>=1){
     if(a.exit)return finish()
@@ -404,9 +547,10 @@ globalThis.godMode=(()=>{
     }
    }
   }else{
+   heading=wrap(heading+(Number(held.has('KeyK'))-Number(held.has('KeyJ')))*dt*1.55)
    yaw=heading
    const key=(...codes)=>+codes.some(c=>held.has(c))
-   tilt=clamp(-1,1,tilt+(key('KeyE')-key('KeyQ'))*dt*.95)
+   tilt=clamp(-maxTilt,maxTilt,tilt+(key('KeyE')-key('KeyQ'))*dt*.95)
    const rate=dt*h*.65
    move((key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'))*rate,(key('KeyW','ArrowUp')-key('KeyS','ArrowDown'))*rate)
    const direction=key('Minus','NumpadSubtract')-key('Equal','NumpadAdd')
@@ -414,11 +558,11 @@ globalThis.godMode=(()=>{
    const delta=clamp(-dt*2.4,dt*2.4,Math.log(goal/h)*(1-Math.exp(-dt*5)))
    h*=Math.exp(delta)
    if(Math.abs(h-goal)<.0001*h)h=goal
-   if(!placesOpen&&goal===low&&h<low+.55)descend()
+   checkHold(dt,direction<0)
   }
   s.time+=dt
-  if(editing&&tool===7)globalThis.garden?.inspect(...center(),h,!transition&&!placesOpen,dt,readout)
-  else globalThis.garden?.pass(dt)
+  if(editing&&!dial()&&tool===7)globalThis.garden?.inspect(...center(),h,!transition&&!placesOpen,dt,readout)
+  else globalThis.garden?.elapse(dt)
   if(incoming&&s.time-incoming.start>=flightTime){
    const shot=incoming;incoming=null;strike(shot)
   }
@@ -431,6 +575,15 @@ globalThis.godMode=(()=>{
   // A planetary view must not wake every stored river tile on Earth.
   alpine.flowStep(waterSeconds,h<8200*pose.blendScale?pose:s)
   if(pose.orbit)pose.anchor=alpine.hydro().terrainLevel(...alpine.local({lat,lon}))
+  // Pass the real eye in chart metres to both the depth-tested suit
+  // and the sight fan. Survey camera pan and tilt never move the player.
+  if(s.walk&&h<155&&eyes<.72&&!s.rover){
+   const [x,y]=alpine.local(s),[u,v]=alpine.local(pose)
+   if(Math.hypot(x-u,y-v)<h*7+120){
+    const z=(s.feet??alpine.hydro().terrainLevel(x,y))+originView.h
+    pose.observer={x,y,z,yaw:sightYaw(),pitch:originView.pitch,cone:showSight}
+   }
+  }
   draw();present()
  }
  function padInput(edge,btn,x,y,dt,turn=0,look=0){
@@ -441,20 +594,72 @@ globalThis.godMode=(()=>{
    else if(edge[0])$('siteChoices').children[choice]?.click()
    return
   }
-  if(editing&&tool===7&&!transition&&globalThis.garden?.pad(edge))return
+  zoomPressed=!!btn[7]&&!btn[6]&&!placesOpen&&!transition
+  if(edge[1])return back()
+  // All tool dials share zoom, even when they consume stick input.
+  if(btn[6]||btn[7])scale(goal*Math.exp((btn[6]?1:-1)*dt*2.1))
+  if(stickLatch){
+   if(!btn[4]||Math.hypot(turn,look)<.36)stickLatch=false
+   else turn=look=0
+  }
+  // Pan and zoom stay live even during a dwell. A shoulder reserves
+  // only the right stick for the non-modal tool wheels.
+  const aiming=editing&&btn[4]&&!(tool===6&&globalThis.worldEvents?.locked)
+  if(!transition){
+   if(!aiming){
+    heading=wrap(heading+turn*dt*1.55)
+    tilt=clamp(-maxTilt,maxTilt,tilt-look*dt*.95)
+    turn=look=0
+   }
+   if(edge[11])tilt=heading=0
+   move(x*dt*h*.74,-y*dt*h*.74)
+  }
+  if(dial()&&!transition){
+   if(edge[3]&&tool===6&&!menuOpen&&globalThis.worldEvents?.active)return $('eventEnd').onclick()
+   if(edge[0]){stickLatch=Math.hypot(turn,look)>.36;return choose()}
+   if(edge[12]||edge[13]||edge[14]||edge[15])turnDial(edge[12]||edge[14]?-1:1)
+   if(Math.hypot(turn,look)>.55){
+    const n=count()
+    highlight((Math.round(Math.atan2(turn,-look)*n/(2*Math.PI))+n)%n)
+    dwell+=Math.min(.08,dt)/.78
+    if(dwell>=1){stickLatch=true;return choose()}
+   }else dwell=0
+   $(dial()).style.setProperty('--progress',dwell+'turn')
+   if(edge[9])travel(true)
+   else if(edge[8]||edge[17]||edge[10])showSites()
+   return
+  }
+  if(editing&&!transition&&tool<6){
+   // Keep short shoulder taps for cycling tools. Holding LB gives
+   // the right stick to the settings dial without tilting the lens.
+   if(btn[4]){
+    if(edge[4]){brushShoulder=true;brushUsed=false}
+    if(brushShoulder){
+     if(brushDial.input(edge,turn,look,dt))brushUsed=true
+     return
+    }
+   }else if(brushShoulder){
+    brushShoulder=false;brushDial.clear()
+    if(!brushUsed)select((tool+5)%6)
+    return
+   }
+  }
+  // Release the shoulder to return confirm to the centre action,
+  // even after hovering or stepping through a disaster setting.
+  if(editing&&!transition&&tool===6&&!globalThis.worldEvents?.locked){
+   if(aiming&&globalThis.worldEvents?.tune(edge,turn,look,dt))return
+   if(!aiming)globalThis.worldEvents?.clearFocus?.()
+  }
+  if(editing&&!transition&&tool===7&&globalThis.garden?.pad(edge,turn,look,dt))return
   if(editing&&tool===6&&!transition&&globalThis.worldEvents?.pad(edge,apply))return
-  if(edge[1]||edge[9])return travel(true)
+  if(edge[9])return travel(true)
   if(edge[8]||edge[17]||edge[10])return showSites()
   if(transition)return
-  heading=wrap(heading+turn*dt*1.55)
-  tilt=clamp(-1,1,tilt-look*dt*.95)
-  if(edge[11])tilt=heading=0
-  move(x*dt*h*.74,-y*dt*h*.74)
-  if(btn[6]||btn[7])scale(goal*Math.exp((btn[6]?1:-1)*dt*2.1))
-  if(edge[14])return toggle()
+  if(edge[14])return editing?back():toggle()
   if(edge[2])return editing&&tool===5?carve():travel(false)
   if(!editing)return
-  if(edge[4]||edge[5])select(tool+(edge[4]?-1:1))
+  if(edge[15]&&tool<6)return tool===2?gradeOptions([4,0,3,1,2][forge.mapGrade.mode]):select(6)
+  if(tool<6&&(edge[4]||edge[5]))select((tool+(edge[4]?-1:1)+6)%6)
   if(edge[12]||edge[13])resize(edge[12]?1:-1)
   if(edge[0])apply()
   if(edge[3])undo()
@@ -476,7 +681,7 @@ globalThis.godMode=(()=>{
  pan.oncontextmenu=e=>e.preventDefault()
  pan.onpointerdown=e=>{
   pan.setPointerCapture(e.pointerId)
-  const pen=editing&&tool===5&&e.button===0&&!transition
+  const pen=editing&&!dial()&&tool===5&&e.button===0&&!transition
   dragging=[e.clientX,e.clientY,e.pointerId,pen]
   if(pen)addPoint(penPoint(e))
  }
@@ -497,7 +702,7 @@ globalThis.godMode=(()=>{
   e.preventDefault();e.stopImmediatePropagation()
   scale(goal*Math.exp(clamp(-.55,.55,e.deltaY*(e.deltaMode?.06:.003))))
  },{capture:true,passive:false})
- window.addEventListener('blur',()=>{held.clear();dragging=null})
+ window.addEventListener('blur',()=>{held.clear();dragging=null;resetHold()})
  window.addEventListener('keydown',e=>{
   const k=e.code
   if(!pose){
@@ -506,9 +711,26 @@ globalThis.godMode=(()=>{
   }
   if(e.metaKey||e.ctrlKey||k==='Tab')return
   e.stopImmediatePropagation()
-  if(k==='Enter'&&!(editing&&tool>=5)&&root.contains(e.target)&&e.target.tagName==='BUTTON')return
-  if(editing&&tool===6&&!placesOpen&&!transition){
-   const button={ArrowLeft:14,ArrowRight:15,ArrowUp:12,ArrowDown:13,KeyC:3}[k]
+  if(usingPad){usingPad=false;guide()}
+  if(dial()&&!placesOpen){
+   if(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','Enter','Space'].includes(k)){
+    e.preventDefault()
+    if(!e.repeat){
+     if(k==='Space'||k==='Enter')choose()
+     else turnDial(k==='ArrowLeft'||k==='ArrowUp'?-1:1)
+    }
+    return
+   }
+  }
+  if(editing&&!transition&&!placesOpen&&!dial()&&tool<6&&
+    (k.startsWith('Arrow')||k==='Enter'&&brushDial.focused)){
+   e.preventDefault();if(!e.repeat)brushDial.key(k);return
+  }
+  if(editing&&!menuOpen&&tool===7&&!placesOpen&&!transition&&globalThis.garden?.key?.(k)){
+   e.preventDefault();return
+  }
+  if(editing&&!menuOpen&&tool===6&&!placesOpen&&!transition){
+   const button={ArrowLeft:14,ArrowRight:15,ArrowUp:12,ArrowDown:13,KeyC:3,KeyX:2,KeyH:10}[k]
    if(button&&globalThis.worldEvents?.pad({[button]:true},apply)){e.preventDefault();return}
   }
   e.preventDefault();held.add(k)
@@ -522,12 +744,12 @@ globalThis.godMode=(()=>{
   }
   if(k==='KeyP')showSites()
   if(k==='KeyF')flyHere()
-  if(k==='Escape'&&editing&&tool===6&&globalThis.worldEvents?.locked)return $('eventCancel').onclick()
-  if(k==='Escape')return travel(true)
+  if(k==='Escape')return back()
   if(k==='KeyG')return toggle()
   if(k==='Home')return travel(false)
   if(!editing)return
   if(k==='BracketRight'||k==='BracketLeft')resize(k==='BracketRight'?1:-1)
+  if(k==='KeyL'&&tool===2)return gradeOptions([4,0,3,1,2][forge.mapGrade.mode])
   if(/^Digit[1-8]$/.test(k))select(+k.slice(-1)-1)
   if(k==='Enter'&&tool===5)return carve()
   if(k==='Space'||k==='Enter')apply()
@@ -538,7 +760,7 @@ globalThis.godMode=(()=>{
  // Reserve one of the 32 orbital texture layers for a magnified window.
  // Base pages cover the journal. A window is just another sample of the
  // same bed and water surface. No camera change advances the simulation.
- let revision=-1,wetVersion=-1,stamps=[],tiles=[],lastBase,lastDetail,display
+ let nextHealing=Infinity,revision=-1,wetVersion=-1,stamps=[],tiles=[],lastBase,lastDetail,display
  const windows=new Map(),work=new WeakMap(),water=0xff966a24,ocean=0xff593214
  function invalidate(){revision=-1}
  function surveyTile(m,{x,y,r}){
@@ -581,8 +803,19 @@ globalThis.godMode=(()=>{
  }
  function overview(m){
   const rev=m.worldRevision(),wet=m.regionWaterVersion(),old=wetVersion
-  if(revision===rev&&wetVersion===wet)return
-  const next=revision===rev?stamps:forge.history().map(v=>v.op).filter(a=>a[4]>=44&&a[4]<=49)
+  // Expire a recovered burn once, even when the map stays open as
+  // time advances. A normal calendar tick should not rebuild the atlas.
+  const day=Math.floor(globalThis.garden?.days||0),dirty=revision!==rev||day>=nextHealing
+  if(!dirty&&wetVersion===wet)return
+  if(dirty)nextHealing=Infinity
+  const next=dirty?forge.history().map(v=>v.op).filter(a=>{
+   if(a[4]===48){
+    const end=(Array.isArray(a[3])?a[3][1]:0)+365
+    if(day>=end)return false
+    nextHealing=Math.min(nextHealing,end)
+   }
+   return a[4]>=44&&a[4]<=49
+  }):stamps
   const same=next===stamps||next.length===stamps.length&&next.every((v,i)=>v===stamps[i])
   revision=rev;wetVersion=wet
   if(same&&wet===old)return
@@ -597,6 +830,7 @@ globalThis.godMode=(()=>{
   for(const stamp of stamps){
    let [,x,y,r,kind]=stamp
    if(kind===45)r=Math.abs(r)
+   if((kind===46||kind===48)&&Array.isArray(r))r=r[0]
    if(kind===49){
     const tail=r.slice(3),xs=[x],ys=[y]
     for(let i=0;i<tail.length;i+=2){xs.push(tail[i]);ys.push(tail[i+1])}
@@ -645,18 +879,45 @@ globalThis.godMode=(()=>{
  // Project the same world coordinates used by fast travel and the trials.
  // Keep DOM nodes alive while panning so clicks aren't lost between frames.
  const pins=[]
- const destinations=()=>[...(fieldcraft.signPlaces?.()||[]),...(globalThis.fieldStation?.places||[])]
+ let areaStamp
+ const byScale=new Map()
+ function workSites(height){
+  if(typeof activityAreas!=='function'||globalThis.fieldSession)return []
+  const stamp=forge.activityRevision+'/'+globalThis.garden?.siteRevision
+  if(stamp!==areaStamp){
+   byScale.clear()
+   areaStamp=stamp
+  }
+  const span=activitySpan(height)
+  if(!byScale.has(span))byScale.set(span,activityAreas(forge.history(),globalThis.garden?.beds?.(),span))
+  return byScale.get(span)
+ }
+ function inspectArea(a){
+  closeSites();resetHold()
+  if(transition||incoming)return
+  held.clear();dragging=null;confirm=''
+  lat=HOME_LAT+a.y/R;lon=wrap(HOME_LON+a.x/(R*Math.cos(HOME_LAT)))
+  tilt=heading=0
+  scale(Math.min(high,a.height))
+  readout(a.name+' · '+a.changes+(a.changes===1?' change':' changes'))
+ }
+ // The picker always offers individual destinations, regardless of the
+ // grouping on the map behind it.
+ const destinations=(height=0)=>[...workSites(height),...(s.body?[]:globalThis.civic?.places||[]),...(fieldcraft.signPlaces?.()||[]),...(s.body?[]:globalThis.fieldStation?.places||[])]
  function drawSites(project,x,y){
-  const sites=destinations()
+  const sites=destinations(h)
   const layer=$('godPins'),clusters=[]
   layer.hidden=false
   const player=$('godPlayer'),[u,v]=alpine.local(s)
   const here=h<4750&&Math.hypot(u-x,v-y)>h*7+120?null:project(u,v)
-  player.hidden=!here||here[0]<0||here[0]>W||here[1]<0||here[1]>H
+  player.hidden=!!pose.observer&&h<54||!here||here[0]<0||here[0]>W||here[1]<0||here[1]>H
   if(!player.hidden){
+   player.classList.toggle('surround',!!pose.observer)
    player.style.left=100*here[0]/W+'%';player.style.top=100*here[1]/H+'%'
   }
   for(const item of sites){
+   // Leave the working surface clear while inspecting or editing close up.
+   if(item.activity&&h<(editing?80:22))continue
    if(h<4750&&Math.hypot(item.x-x,item.y-y)>h*7+120)continue
    const p=project(item.x,item.y)
    if(!p)continue
@@ -670,22 +931,23 @@ globalThis.godMode=(()=>{
    const group=clusters[i]
    if(!group){pins[i].hidden=true;continue}
    const {items,u,v}=group,a=items[0],race=a.id==='race'
-   const label=items.length===1?a.name:(items.every(b=>b.place===a.place)?a.place:'Places')+' · '+items.length
+   const label=items.length===1?a.name+(a.activity?' · '+a.changes:''):(items.every(b=>b.place===a.place)?a.place:'Places')+' · '+items.length
    let pin=pins[i]
    if(!pin){
     pin=pins[i]=document.createElement('button')
-    pin.onclick=()=>showSites(pin.sites)
+    pin.onclick=()=>pin.sites.length===1&&pin.sites[0].activity?inspectArea(pin.sites[0]):showSites(pin.sites)
     layer.append(pin)
    }
    pin.sites=items;pin.hidden=false
    if(pin.title!==label||pin.siteId!==a.id){
     pin.siteId=a.id
     pin.title=label
-    pin.className=a.sign?'signPin':race?'racePin':''
+    pin.className=a.activity?'areaPin':a.sign?'signPin':race?'racePin':''
     pin.innerHTML=icon(a);pin.append(label)
    }
    pin.style.transform='translate('+Math.round(u)+'px,'+Math.round(v)+'px) translate(-50%,calc(-100% - 10px))'
   }
+  return here
  }
  function icon(a){return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+a.icon+'"/></svg>'}
  function closeSites(){
@@ -705,19 +967,21 @@ globalThis.godMode=(()=>{
   if(!sites?.length||incoming)return
   if(placesOpen)return closeSites()
   placesOpen=true;held.clear();dragging=null;choice=0
-  const [x,y]=center(),list=$('siteChoices'),dist=a=>Math.hypot(x-a.x,y-a.y)
+  const [x,y]=center(),list=$('siteChoices'),items=[],dist=a=>Math.hypot(x-a.x,y-a.y)
   list.replaceChildren()
-  for(const a of [...sites].sort((a,b)=>dist(a)-dist(b))){
+  for(const a of [...sites].sort((a,b)=>Number(!!b.landmark)-Number(!!a.landmark)||dist(a)-dist(b))){
    const b=document.createElement('button')
    b.dataset.site=a.id
-   const permanent=a.sign||a.id==='race'&&alpine.hydro().racewayEnabled(-1)
+   const permanent=a.activity||a.landmark||a.sign||a.id==='race'&&alpine.hydro().racewayEnabled(-1)
    b.innerHTML=icon(a)+'<span><small></small></span><small>'+unitLabel(dist(a))+' ›</small>'
    b.querySelector('span').prepend(a.name)
-   b.querySelector('small').textContent=a.sign?'Trail sign · Travel here':a.place+' · '+(permanent?'In world':'Temporary')
+   b.querySelector('small').textContent=a.activity?a.changes+' edits · Zoom here':a.sign?'Trail sign · Travel here':a.place+' · '+(permanent?'In world':'Temporary')
    b.onclick=()=>{
+    if(a.activity)return inspectArea(a)
     if(!s.walk||s.riding||s.climb||fieldcraft.placing||fieldcraft.joining||fieldcraft.seated||room&&!permanent){
      closeSites();readout(room?'Temporary experiments are solo only':'Stand on Earth with hands free to visit');return
     }
+    if(a.landmark){rebase();finish();return civic.visit(a)}
     if(a.sign){
      const post=fieldcraft.signPlaces().find(p=>p.id===a.id)
      if(!post){closeSites();readout('This sign is gone');return}
@@ -727,10 +991,80 @@ globalThis.godMode=(()=>{
     rebase();finish();fieldStation.visit(a.id)
    }
    list.append(b)
+   items.push({id:a.id,activity:a.activity,landmark:a.landmark,sign:a.sign,name:a.name,art:b.firstElementChild,
+    note:unitLabel(dist(a))+(a.activity?' · Zoom here':permanent?'':' · Temporary'),choose:()=>{closeSites();b.click()}})
   }
-  $('godSites').hidden=false
-  list.scrollTop=0
-  focusSite(0)
+  function showList(){$('godSites').hidden=false;list.scrollTop=0;focusSite(0)}
+  if(typeof itemDial==='undefined')return showList()
+  itemDial.show({title:'Places',items:destinationChoices(items),exit:closeSites,list:showList})
+ }
+ function localSight(p,ox,oy,axis,half){
+  const {x,y,z,yaw,pitch}=p.observer,mesh=alpine.hydro()
+  const eye=p.h+alpine.height(p)
+  const project=(u,v,w)=>pointInView(p,(u-ox)*axis,v-oy,w-eye)
+  const start=project(x,y,z)
+  if(!start||start[0]<0||start[0]>W||start[1]<0||start[1]>H)return
+  // A horizontal slice of the player's lens. Stop each ray at terrain.
+  const length=clamp(3,22,h*.35)
+  const rays=[],steps=12
+  for(let i=-8;i<=8;i++){
+   const offset=Math.tan(half*i/8)
+   const dx=Math.sin(yaw)*Math.cos(pitch)+Math.cos(yaw)*offset
+   const dy=Math.cos(yaw)*Math.cos(pitch)-Math.sin(yaw)*offset
+   const dz=-Math.sin(pitch)
+   let at
+   for(let n=1;n<=steps;n++){
+    const t=n*length/steps,u=x+t*dx,v=y+t*dy,w=z+t*dz
+    const floor=mesh.terrainLevel(u,v)
+    at=project(u,v,Math.max(floor,w))
+    if(w<=floor||!at)break
+   }
+   if(!at)return
+   rays.push(at)
+  }
+  if(Math.hypot(rays[8][0]-start[0],rays[8][1]-start[1])>=2)return {start,rays}
+ }
+ function drawSight(p,ox,oy,axis,here,project){
+  const half=Math.atan(originView.fov*.5*W/H)
+  // Blend the actual sight lines into one legible, screen-sized sector.
+  // Outside the close view there's no suit or terrain ray tracing.
+  const near=p.observer&&h<135&&localSight(p,ox,oy,axis,half)
+  const t=near?smooth(55,135,h):1,px=W/innerWidth
+  let {start,rays}=near||{}
+  if(t){
+   if(!here||here[0]<0||here[0]>W||here[1]<0||here[1]>H)return
+   const [x,y]=alpine.local(s),tip=project(x,y,0,sightYaw())
+   if(!tip)return
+   const bearing=Math.atan2(tip[1]-here[1],tip[0]-here[0])
+   const size=px*clamp(54,84,innerHeight*.11)
+   const blend=(a,x,y)=>a?[mix(a[0],x,t),mix(a[1],y,t)]:[x,y]
+   start=blend(start,here[0],here[1])
+   rays=Array.from({length:17},(_,i)=>{
+    const a=bearing+(i-8)*half/8
+    return blend(near?.rays[i],here[0]+size*Math.cos(a),here[1]+size*Math.sin(a))
+   })
+  }
+  const mid=rays[8],radius=Math.hypot(mid[0]-start[0],mid[1]-start[1])
+  ctx.save()
+  ctx.globalAlpha=1
+  const tint=ctx.createRadialGradient(start[0],start[1],0,start[0],start[1],radius*1.5)
+  tint.addColorStop(0,'#8bffe33d');tint.addColorStop(.8,'#7ff6ed20');tint.addColorStop(1,'#7ff6ed04')
+  ctx.beginPath();ctx.moveTo(...start)
+  for(const a of rays)ctx.lineTo(...a)
+  ctx.closePath();ctx.fillStyle=tint;ctx.fill()
+  if(t){
+   ctx.globalAlpha=t;ctx.lineWidth=px*3;ctx.strokeStyle='#03243366';ctx.stroke()
+   ctx.fillStyle='#65ffd832';ctx.fill();ctx.globalAlpha=1
+  }
+  ctx.lineWidth=1.25*px;ctx.strokeStyle='#adffefce';ctx.stroke()
+  ctx.setLineDash([4,5]);ctx.strokeStyle='#f8fffee0';ctx.beginPath()
+  ctx.moveTo(...start);ctx.lineTo(...mid);ctx.stroke()
+  if(t&&editing){
+   ctx.globalAlpha=t;ctx.setLineDash([]);ctx.beginPath()
+   ctx.arc(start[0],start[1],4.5*px,0,Math.PI*2)
+   ctx.fillStyle='#082535';ctx.fill();ctx.strokeStyle='#81ffdf';ctx.lineWidth=2*px;ctx.stroke()
+  }
+  ctx.restore()
  }
  function overlay(p,alpha){
   if(!pose||!p.basis||transition)return
@@ -738,14 +1072,20 @@ globalThis.godMode=(()=>{
   if(!m)return
   const [ox,oy]=alpine.local(p),axis=chartWidth(),scale=R*Math.cos(HOME_LAT)
   const cos=Math.cos(p.lat),sin=Math.sin(p.lat),base=alpha===1?m.terrainLevel(ox,oy):0
-  function project(x,y,z=0){
-   if(alpha===1)return pointInView(p,(x-ox)*axis,y-oy,z+m.terrainLevel(x,y)-base-p.h)
+  function project(x,y,z=0,yaw=null){
+   // Project a metre of heading at the same altitude as the anchor.
+   // The local plane and globe have different east/north bases.
+   const east=yaw===null?0:Math.sin(yaw),north=yaw===null?0:Math.cos(yaw)
+   if(alpha===1)return pointInView(p,(x-ox+east)*axis,y-oy+north,z+m.terrainLevel(x,y)-base-p.h)
    const lat=HOME_LAT+y/R,d=HOME_LON+x/scale-p.lon,c=Math.cos(lat),s=Math.sin(lat),v=c*Math.cos(d)
    const dot=cos*v+sin*s
    if(dot<R/(R+p.h))return
-   return pointInView(p,(R+z)*c*Math.sin(d),(R+z)*(cos*s-sin*v),(R+z)*dot-R-p.h)
+   const along=(R+z)*c-north*s,up=(R+z)*s+north*c
+   const radial=along*Math.cos(d)-east*Math.sin(d)
+   return pointInView(p,along*Math.sin(d)+east*Math.cos(d),cos*up-sin*radial,cos*radial+sin*up-R-p.h)
   }
-  drawSites(project,ox,oy)
+  const here=drawSites(project,ox,oy)
+  if(showSight)drawSight(p,ox,oy,axis,here,project)
   showRoute(project)
   if(editing&&tool===6)globalThis.worldEvents?.marker(project,ox,oy)
   if(!incoming&&!impacts.size&&!smoke.size)return
@@ -848,5 +1188,5 @@ globalThis.godMode=(()=>{
   }
   ctx.restore()
  }
- return {enter,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
+ return {guide,enter,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
 })()

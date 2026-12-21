@@ -269,3 +269,4 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
 #joinTools strong.groupKey{color:#71ffdc}
 #joinTools :is(.groupKey,.pieceKey)::before{content:'';display:inline-block;width:.6em;height:.6em;vertical-align:.03em;border:1.6px solid currentColor;border-radius:2px;margin-right:.4em}
 #joinTools .pieceKey::before{background:#ffcf614a;border-radius:50%}
+#joinTools .rackMeter{display:inline-grid;grid-template-columns:repeat(12,7px)}#joinTools .rackMeter i{height:6px}

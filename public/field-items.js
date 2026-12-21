@@ -1,7 +1,7 @@
 // Portable things live in the world. A held preview never mutates the saved
 // position. A preparation commits once, only while its inputs still exist.
 globalThis.fieldItems=(()=>{
- const key='perigee.loose.v1',items=[]
+ const key='perigee.loose.v1',items=[],solids=[]
  const names=['','Stick','Stone','Field meal','Feathers','Hide','Horns','Head','Trophy staff','Egg dish','Egg','Stone hatchet','Feather fan','Horn fork','Hide mallet']
  // [head, stick] is one recipe in the same system as other lashings.
  const lashings=[[7,8],[2,11],[4,12],[6,13],[5,14]]
@@ -15,9 +15,83 @@ globalThis.fieldItems=(()=>{
  // while open, including the laser trigger and the controller's use button.
  const bar=globalThis.document?.getElementById?.('tableActions')
  const people=[]
- let picker
+ let picker,session
+ const same=(a,b)=>!!a?.anchor&&!!b?.anchor&&fieldcraft.sameCounter(a.anchor,b.anchor)
+ const contents=o=>items.filter(t=>t!==held&&same(t,o))
+ const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
+ const slides=new WeakMap()
+ function move(o,p){
+  if(dist(o,p)>.01)slides.set(o,{x:o.x,y:o.y,z:o.z,start:s.time})
+  place(o,p)
+ }
+ function displayed(o){
+  const from=slides.get(o)
+  if(!from)return o
+  const t=ease((s.time-from.start)/.33)
+  if(t>=1){slides.delete(o);return o}
+  return {x:from.x+(o.x-from.x)*t,y:from.y+(o.y-from.y)*t,
+   z:from.z+(o.z-from.z)*t+.07*Math.sin(t*Math.PI)}
+ }
+ // Conservative half extents of portable meshes, aligned to the grain.
+ // Keep real scale on the worktop, even for large patients.
+ const bounds=[null,[.34,.12],[.16,.16],[.23,.23],[.29,.15],[.1,.14],[.19,.17],
+  [.3,.19],[.3,.19],[.23,.23],[.09,.09],[.35,.24],[.43,.26],[.4,.2],[.37,.13]]
+ const bigger='Get a bigger table · Crafting → Tables'
+ function footprint(o){
+  if(o.kind)return bounds[o.kind]
+  if(o.patient?.kind)return [1.08,.44]
+  return bird(o)?[.77*o.scale,.49*o.scale]:[1.21*o.scale,.74*o.scale]
+ }
+ // Try front-centre first, then pack from a corner if necessary. Nothing
+ // moves until the entire layout fits, including the result of a recipe.
+ function arrange(o,preview=false,skip=null,anchor=o.anchor){
+  const seats=fieldcraft.counterTop(anchor)
+  if(!seats.length)return false
+  const [x,y]=alpine.local(s)
+  let u=0,v=0
+  for(const p of seats){u+=p.x;v+=p.y}
+  u/=seats.length;v/=seats.length
+  const d=Math.hypot(x-u,y-v)||1
+  u+=.15*(x-u)/d;v+=.15*(y-v)/d
+  const entries=[o,...contents({anchor}).filter(t=>t!==o&&t!==skip)].map(t=>{
+   const [w,h]=footprint(t)
+   return {t,w,h}
+  })
+  entries.sort((a,b)=>a.t===o?-1:b.t===o?1:b.w*b.h-a.w*a.h)
+  for(const compact of [false,true]){
+   if(compact)entries.sort((a,b)=>b.h-a.h||b.w-a.w)
+   const plan=[]
+   for(const {t,w,h} of entries){
+    let best,score=Infinity
+    for(const p of seats){
+     if(w+.012>p.along||h+.012>p.across)continue
+     if(plan.some(q=>Math.abs(q.p.u-p.u)<w+q.w+.045&&Math.abs(q.p.v-p.v)<h+q.h+.045))continue
+     const cost=compact?p.v*100+p.u:t===o?Math.hypot(p.x-u,p.y-v):dist(t,p)
+     if(cost<score){score=cost;best=p}
+    }
+    if(!best)break
+    plan.push({t,w,h,p:best})
+   }
+   if(plan.length!==entries.length)continue
+   if(preview)return plan.find(q=>q.t===o).p
+   for(const {t,p} of plan){t.yaw=p.a;move(t,p)}
+   return true
+  }
+  return false
+ }
+ // Hovering should cost one layout per approach, not one per frame.
+ // Always solve again on release in case a board or another item moved.
+ let hover
+ function fitPreview(table,x,y){
+  if(!hover||hover.held!==held||!same(table,hover.table)||
+     Math.abs(table.z-hover.table.z)>.01||Math.hypot(x-hover.x,y-hover.y)>.18||
+     s.time<hover.at||s.time-hover.at>.25){
+   hover={held,table,x,y,at:s.time,fit:arrange(held,true,null,table.anchor)}
+  }
+  return hover.fit
+ }
  function close(){
-  picker=null
+  picker=session=null
   if(bar)bar.hidden=true
  }
  function select(index){
@@ -35,8 +109,28 @@ globalThis.fieldItems=(()=>{
   const option=picker?.options[i]
   if(!option||option.disabled)return
   const o=picker.o
-  close()
-  if(items.includes(o))option.run()
+  picker=null
+  if(bar)bar.hidden=true
+  if(!items.includes(o))return close()
+  const result=option.run()
+  if(!task&&!held)resume(o,result)
+ }
+ function resume(o,result){
+  if(!session)return
+  const next=items.includes(result)?result:items.includes(o)?o:contents(o)[0]
+  if(!next?.anchor)return close()
+  arrange(next)
+  actions(next)
+ }
+ function cycle(dir){
+  if(!picker)return
+  const list=contents(picker.o)
+  if(list.length>1)actions(list[(list.indexOf(picker.o)+dir+list.length)%list.length])
+ }
+ function take(){
+  const o=picker?.o||focus
+  if(task||held||!o?.anchor||!available()||paused||panel||!items.includes(o))return false
+  lift(o);return true
  }
  function controls(k){
   if(!picker&&!task)return false
@@ -44,18 +138,31 @@ globalThis.fieldItems=(()=>{
    if(task){task=null;notify('Work stopped')}
    close()
   }else if(picker){
+   if(k==='KeyE')take()
+   if(k==='ArrowUp'||k==='ArrowDown')cycle(k==='ArrowUp'?-1:1)
    if(k==='ArrowLeft'||k==='ArrowRight')select(picker.index+(k==='ArrowRight'?1:-1))
    if(k==='Enter'||k==='KeyX'||k==='Space')choose()
   }
   return true
  }
  function show(o,options){
-  picker={o,options,index:0,start:s.time}
+  session??={start:s.time}
+  picker={o,options,index:Math.max(0,options.findIndex(opt=>!opt.disabled))}
   if(!bar)return
+  if(document.pointerLockElement)document.exitPointerLock?.()
   bar.hidden=false
+  const switchable=contents(o).length>1
+  for(const b of bar.querySelectorAll('[data-cycle]')){
+   b.hidden=!switchable
+   b.onclick=()=>cycle(+b.dataset.cycle)
+  }
+  const grab=bar.querySelector('[data-grab]')
+  grab.hidden=!o.anchor
+  grab.onclick=take
   bar.querySelector('strong').textContent=name(o)
   bar.querySelector('footer').textContent=typeof pad!=='undefined'&&pad.using?
-   pad.legend('← → Choose · A Use · B Back'):'← → Choose · Enter Use · Esc Back'
+   pad.legend((switchable?'↑↓ Item · ':'')+'← → Action · A Use · '+(o.anchor?'Y Pick up · ':'')+'B Back'):
+   (switchable?'↑↓ Item · ':'')+'← → Action · Enter Use · '+(o.anchor?'E Pick up · ':'')+'Esc Back'
   const list=bar.querySelector('div')
   list.replaceChildren(...options.map((opt,i)=>{
    const b=document.createElement('button')
@@ -68,7 +175,7 @@ globalThis.fieldItems=(()=>{
    return b
   }))
   bar.querySelector('button[data-close]').onclick=close
-  select(0)
+  select(picker.index)
  }
  function primary(){
   if(picker||task)return controls('Enter')
@@ -121,15 +228,20 @@ globalThis.fieldItems=(()=>{
  }
  function make(kind,p,type=0,scale=1,id=0){
   const o={kind,type,scale,id,yaw:s.yaw}
+  if(!kind){
+   if(Number.isSafeInteger(p.skinId))o.skinId=p.skinId
+   if(p.fatigue>0)o.fatigue=p.fatigue
+  }
   place(o,p);items.push(o)
   return o
  }
  function remove(o){const i=items.indexOf(o);if(i>=0)items.splice(i,1)}
- function available(){return s.walk&&!s.trip&&!s.body&&!s.climb&&!s.riding&&!s.rover&&!fieldcraft.seated&&!fieldcraft.placing&&!room}
- const supports=new WeakMap()
+ function available(){return s.walk&&!s.trip&&(s.body||0)===(globalThis.groundId||0)&&!s.climb&&!s.riding&&!s.rover&&!fieldcraft.seated&&!fieldcraft.placing&&!room}
+ const supports=new WeakMap(),nudges=new WeakMap(),carried=new Map()
  function support(o,m){
   if(o.anchor){
    const p=fieldcraft.counterAnchor(o.anchor)
+   if(p?.preview){carried.set(o,p);return}
    if(p){
     if(Number.isFinite(o.angle))o.yaw+=p.a-o.angle
     place(o,p);return
@@ -181,7 +293,7 @@ globalThis.fieldItems=(()=>{
   if(!found&&items.some(o=>o.anchor)){
    const p=fieldcraft.counterRay(x,y,eye,dir)
    if(p?.anchor){
-    for(const o of items)if(o.anchor?.[0]===p.anchor[0]){
+    for(const o of items)if(same(p,o)){
      const d=dist(p,o)
      if(d<best){found=o;best=d}
     }
@@ -190,19 +302,20 @@ globalThis.fieldItems=(()=>{
   return found
  }
  function populate(m,bodies,x,y,push){
+  solids.length=0;carried.clear()
   if(!m.portableData)return
   if(!rows||rows.buffer!==m.memory.buffer){
    rows=new Float32Array(m.memory.buffer,m.portableData(),1280)
    progress=new Float32Array(m.memory.buffer,m.portableCount(0),5)
   }
   people.length=0;progress[0]=0;label=title='';focus=site=spot=null;fallen=bodies
-  if(room||s.body!==0){m.portableCount(0);task=held=null;close();return}
+  if(room||s.body!==(globalThis.groundId||0)){m.portableCount(0);task=held=null;close();return}
   if(!loaded)load(m)
   const eye=(s.feet??m.elevation(x,y))+1.72+(s.jump||0),tilt=s.tilt||0
   const dir=[Math.sin(s.yaw)*Math.cos(tilt),Math.cos(s.yaw)*Math.cos(tilt),-Math.sin(tilt)]
   const active=available()
   if(!active){held=null;task=null;close()}
-  if(!items.length&&!bodies.length&&!fieldcraft.siteHint){m.portableCount(0);return}
+  if(!items.length&&!bodies.length&&!fieldcraft.siteHint){m.portableCount(0);task=null;close();return}
   const nearby=items.filter(o=>o===held||Math.abs(o.x-x)<100&&Math.abs(o.y-y)<100)
   if(nearby.length>128){
    const range=o=>o===held?-1:Math.hypot(o.x-x,o.y-y)
@@ -217,12 +330,14 @@ globalThis.fieldItems=(()=>{
   if(task){
    const {o,other}=task
    if(!active||!o.anchor||!items.includes(o)||Math.hypot(o.x-x,o.y-y)>3.65||
-       other&&(!items.includes(other)||!other.anchor||dist(o,other)>1.7)){
-    task=null;notify('Work stopped · Return to the table')
+       other&&(!items.includes(other)||!same(o,other)||dist(o,other)>1.7)){
+    task=null;close();notify('Work stopped · Return to the table')
    }else{
     const t=(s.time-task.start)/task.duration
     if(t>=1){
-     const end=task.finish;task=null;end();save()
+     const end=task.finish;task=null
+     resume(o,end());save()
+     if(picker)progress[0]=-2
     }else{
      progress.set([Math.max(.001,t),o.x-x,o.y-y,o.z-eye+(!o.kind?.28*o.scale:0),task.motion])
      title=name(o);label=task.action+' · '+Math.floor(t*100)+'%'
@@ -231,10 +346,11 @@ globalThis.fieldItems=(()=>{
   }else if(!picker&&active&&!paused&&!panel){
    if(held){
     spot=destination(m,x,y,eye,dir)
-    if(spot?.anchor&&nearby.some(v=>v!==held&&dist(v,spot)<.29))spot=freeSpot(spot)
+    if(spot?.anchor)spot.fit=fitPreview(spot,x,y)
+    else hover=null
     title=name(held)
     progress.set([-1,held.kind,held.type,+bird(held)+2*horns(held),held.scale])
-    label=spot?.anchor?held.patient?'Set on table · Treat':'Set on table':spot?'Set down':'Aim at a clear spot'
+    label=spot?.anchor&&!spot.fit?bigger:spot?.anchor?held.patient?'Set on table · Treat':'Set on table':spot?'Set down':'Aim at a clear spot'
    }else{
     focus=target(m,x,y,eye,dir)
     if(focus){
@@ -253,18 +369,33 @@ globalThis.fieldItems=(()=>{
    // When the ground is out of view, keep the object in hand and
    // let it settle onto its support on release.
    if(o===held&&o.kind)continue // The same mesh is now in the hand pass.
-   let p=o===held&&spot?spot:o
-   if(o===held&&(!spot||!spot.anchor&&spot.z<eye-1.3&&dir[2]>-.4&&Math.hypot(spot.x-x,spot.y-y)>1.3)){
+   const moving=carried.get(o)
+   let p=o===held?spot?.fit||spot||o:moving||displayed(o)
+   if(o===held&&(!spot||spot.anchor&&!spot.fit||!spot.anchor&&spot.z<eye-1.3&&dir[2]>-.4&&Math.hypot(spot.x-x,spot.y-y)>1.3)){
     p={x:x+dir[0]*1.22,y:y+dir[1]*1.22,z:eye+dir[2]*1.22-height(o)-.29}
    }
-   const yaw=o===held?s.yaw:o.yaw
+   const yaw=o===held?spot?.fit?.a??s.yaw:moving?.a??o.yaw
+   if(task?.other===o){
+    const t=ease((s.time-task.start)/task.duration/.51)
+    p={x:p.x+(task.o.x-p.x)*t,y:p.y+(task.o.y-p.y)*t,z:p.z+.16*Math.sin(t*Math.PI)}
+   }
+   const targeted=o===focus||o===picker?.o
+   if(o!==held&&!o.anchor){
+    const r=o.kind?[.25,.28,.11,.17,.11,.24,.18,.21,.16,.16,.08,.24,.19,.24,.24][o.kind]:.45*o.scale
+    const h=height(o)
+    if(Math.abs(x-p.x)<10&&Math.abs(y-p.y)<10)solids.push({x:p.x,y:p.y,z:p.z,r,h})
+    if(!o.kind&&!o.patient&&o.id)m.noteRemains?.(o.id,o.type,p.x,p.y,p.z,o.scale)
+    else m.placedItem?.(p.x,p.y,p.z,r,h)
+   }
    if(o.patient?.kind){
     people.push({kind:o.patient.kind,x:p.x,y:p.y,z:p.z,a:yaw})
    }else if(!o.kind){
-    push({id:o.id||0x76dc901,type:o.type,scale:o.scale,x:p.x,y:p.y,z:p.z,a:yaw,phase:0,motion:o.patient?.critical?.14*Math.sin(s.time*26):0,
-     color:0,resident:true,graze:1,glance:1.54,highlight:glow&&(o===held||o===focus)},-5)
+    const age=s.time-(nudges.get(o)??-1)
+    const wobble=age>=0&&age<.6?Math.sin(19*age)*Math.exp(-6*age):0
+    push({id:o.id||0x76dc901,skinId:o.skinId,fatigue:o.fatigue,type:o.type,scale:o.scale,x:p.x,y:p.y,z:p.z,a:yaw,phase:0,motion:o.patient?.critical?.14*Math.sin(s.time*26):.68*wobble,
+     color:0,resident:true,graze:1,glance:1.54-.16*wobble,highlight:glow&&(o===held||targeted)},-5)
    }else if(n<128){
-    const outline=(o===focus||o===held)&&glow
+    const outline=(targeted||o===held)&&glow
     rows.set([p.x,p.y,p.z,o.kind,yaw,o.type,+bird(o)+2*outline,p.x-Math.fround(p.x),p.y-Math.fround(p.y),+horns(o)],10*n++)
    }
   }
@@ -274,8 +405,13 @@ globalThis.fieldItems=(()=>{
   if(!s.walk||s.rover||s.riding||(!picker&&!task&&!held))return p
   const work=task||picker
   if(!work)return {...view({...s,third:false}),buildThird:false,fov:1.235}
-  const [x,y]=alpine.local(s),o=work.o,t=s.time-work.start
-  const w=Math.max(0,Math.min(1,task?(task.duration-t)*5:t*5)),a=Math.atan2(o.x-x,o.y-y)-s.yaw
+  const [x,y]=alpine.local(s),dest=displayed(work.o)
+  // One camera blend per visit, with a short pan between workpieces.
+  const w=ease((s.time-session.start)/.28)
+  if(session.subject!==work.o)Object.assign(session,{subject:work.o,from:session.at||dest,pan:s.time})
+  const k=ease((s.time-session.pan)/.28),from=session.from
+  const o=session.at={x:from.x+(dest.x-from.x)*k,y:from.y+(dest.y-from.y)*k,z:dest.z}
+  const a=Math.atan2(o.x-x,o.y-y)-s.yaw
   const yaw=s.yaw+Math.atan2(Math.sin(a),Math.cos(a))*w
   const dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy),lean=w*Math.max(0,1-.78/Math.max(.01,d))
   const workLean=[dx*lean,dy*lean,-.1*w]
@@ -283,7 +419,7 @@ globalThis.fieldItems=(()=>{
   return {...view({...s,third:false,yaw,cameraPitch:s.tilt+w*(pitch-s.tilt)}),workLean,buildThird:false,fov:1.235}
  }
  function lift(o){
-  held=o;focus=site=null;label=''
+  close();hover=null;slides.delete(o);held=o;focus=site=null;label=''
   notify(name(o)+' · Aim at a table or the ground')
  }
  function use(){
@@ -291,7 +427,11 @@ globalThis.fieldItems=(()=>{
   if(task||picker)return controls('Enter')
   if(held){
    if(!spot){notify('Aim at a clear spot');return true}
-   place(held,spot);held.yaw=s.yaw;held=null;label='';save()
+   if(spot.anchor){
+    if(!arrange(held,false,null,spot.anchor)){hover=null;notify(bigger);return true}
+    slides.delete(held)
+   }else{place(held,spot);held.yaw=s.yaw}
+   held=null;label='';save()
    notify(spot.anchor?'On table · Aim at it for actions':'Set down')
    return true
   }
@@ -321,12 +461,8 @@ globalThis.fieldItems=(()=>{
   else lift(o)
   return true
  }
- function freeSpot(o){
-  for(const r of [.4,.63,.86,1.09])for(let i=0;i<12;i++){
-   const a=(o.angle||0)+i*Math.PI/6
-   const p=fieldcraft.counterSpot(o.x+r*Math.cos(a),o.y+r*Math.sin(a),o.z)
-   if(p&&items.every(t=>t===held||dist(t,p)>.31))return p
-  }
+ function freeSpot(o,kind){
+  return arrange({...o,kind},true)
  }
  const art=path=>'<svg viewBox="0 0 32 32" width="100%" height="100%" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path stroke="currentColor" d="'+path+'"/></svg>'
  function actions(o){
@@ -336,13 +472,23 @@ globalThis.fieldItems=(()=>{
    const duration=motion===6?2.4:motion===4?2:motion===3?1.28:1.6
    task={action,o,other,finish,start:s.time,motion,duration}
   }
-  const change=k=>{o.kind=k;notify(name(o)+' ready')}
+  const change=(k,item=o,mate=null)=>{
+   const old=item.kind
+   item.kind=k
+   if(!arrange(item,false,mate)){item.kind=old;notify(bigger);return}
+   if(mate)remove(mate)
+   notify(name(item)+' ready')
+   return item
+  }
   const part=(label,desc,path,kind,flag)=>{
-   const free=freeSpot(o)
-   add(label,free?desc:'Clear space beside it',path,work(label,()=>{
-    const p=freeSpot(o)
-    if(!p)return notify('Clear space on the table')
-    o[flag]=true;make(kind,p,o.type);notify(names[kind]+' · On the table')
+   const free=freeSpot(o,kind)
+   add(label,free?desc:bigger,path,work(label,()=>{
+    const p=freeSpot(o,kind)
+    if(!p)return notify(bigger)
+    o[flag]=true;const result=make(kind,p,o.type)
+    slides.set(result,{x:o.x,y:o.y,z:o.z+.21,start:s.time})
+    notify(names[kind]+' · On the table')
+    return result
    },null,kind===10?3:kind===5?4:kind===6?5:1),!free)
   }
   if(o.patient)add('Apply wrap','First aid · Wrap and release','M4 11l7-7 17 17-7 7zM9 16l-5 5 7 7 5-5M23 16l5-5-7-7-5 5M13 16h6m-3-3v6',work('Wrapping',()=>{
@@ -352,7 +498,7 @@ globalThis.fieldItems=(()=>{
    trail.wake(o.patient,{...o,...p,bandaged:true})
    remove(o);notify('Wrap applied · Back on their feet')
   },null,6))
-  add('Pick up','Move this piece','M5 21v-8q0-3 3-1l4 4V5q2-4 4 0v9-7q2-3 4 0v8-5q2-3 4 0v6-3q3-3 3 2v6l-4 7H12Z',()=>lift(o))
+  if(!o.anchor)add('Pick up','Move this piece','M5 21v-8q0-3 3-1l4 4V5q2-4 4 0v9-7q2-3 4 0v8-5q2-3 4 0v6-3q3-3 3 2v6l-4 7H12Z',()=>lift(o))
   if(!o.kind&&!o.patient){
    if(bird(o)){
     if(!o.plucked)part('Pluck','Gather feathers','M4 28L22 10M8 24Q6 4 28 4Q28 22 8 24M15 17H24',4,'plucked')
@@ -366,25 +512,33 @@ globalThis.fieldItems=(()=>{
   if([3,9].includes(o.kind))add('Eat','Restore up to 25 HP','M16 27L4 14Q2 2 12 6L16 10L20 6Q30 2 28 14Z',()=>{remove(o);trail.eat();save();notify('Meal eaten')})
   for(const [piece,product] of lashings){
    if(o.kind===piece||o.kind===1){
-    const mate=items.find(v=>v.kind===(o.kind===1?piece:1)&&v.anchor&&dist(v,o)<=1.7)
+    const mate=items.find(v=>v.kind===(o.kind===1?piece:1)&&same(o,v)&&dist(v,o)<=1.7)
     if(!mate&&o.kind===1&&piece!==7)continue
     const note=mate?'Bind · '+names[product]:o.kind===1?'Add a head, stone, horns, hide or feathers':'Set a stick beside it'
     add(product===8?'Attach':names[product],note,'M16 29V16M8 5L16 9L24 5L22 16L16 20L10 16ZM11 24H21',
      work('Binding',()=>{
       const head=o.kind===piece?o:mate
-      remove(head===o?mate:o);head.kind=product;notify(name(head)+' ready')
+      return change(product,head,head===o?mate:o)
      },mate,product===8?2:product),!mate)
    }
    if(o.kind===product)add('Unbind','Recover both pieces','M5 20L12 13M20 13L27 6M5 6L27 28',work('Unbinding',()=>{
-    const p=freeSpot(o);if(!p)return notify('Clear space on the table')
-    make(1,p);change(piece)
+    const old=o.kind
+    o.kind=piece
+    const p=freeSpot(o,1)
+    if(!p){o.kind=old;return notify(bigger)}
+    const stick=make(1,p)
+    slides.set(stick,{x:o.x,y:o.y,z:o.z+.1,start:s.time})
+    return stick
    },null,10))
   }
+  if(!options.length)add('Pick up','Move this piece','M6 18l10-10 10 10M16 8v21',()=>lift(o))
   show(o,options)
  }
- return {patients:()=>items.filter(o=>o.patient),save,populate,camera,use,primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
+ return {solids,groundBodies:()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&o!==held),
+  nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,take,get canTake(){return !!focus?.anchor},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){if(progress?.[0]>0)for(let i=0;i<3;i++)progress[1+i]-=delta[i]},
   treating:id=>items.some(o=>o.patient?.kind&&o.patient.id===id),
+  get heldItem(){return held},get holding(){return !!held},
   get priority(){return !!(focus?.anchor||focus?.patient||held||picker||task)},
   get food(){return [3,9,10].includes(held?.kind)?'Meat':null},get title(){return title},get label(){return label},
   seed(x,y,z){

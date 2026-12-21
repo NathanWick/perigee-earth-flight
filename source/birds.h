@@ -33,9 +33,16 @@ if(f>=penguin&&f<=peacock){
   V prev=pos(.235f,0,h);
   for(int i=1;i<=7;i++){
    float u=i/7.f;V p=pos(.235f+.14f*u+.087f*sin1(TAU*u),0,mix(h,neck,u));
-   tube(prev,p,.124f-.056f*u,.112f-.05f*u,c);prev=p;
+   tube(prev,p,.124f-.056f*u,.112f-.05f*u,c);
+   if(i==5)bonds::neckBand(prev,p,k*(.124f-.056f*u),k*(.112f-.05f*u),k,.5f);
+   prev=p;
   }
- }else tube(pos(.102f,0,h),pos(l,0,neck),fan?.124f:.203f,fan?.088f:.143f,c);
+ }else{
+  V start=pos(.102f,0,h),end=pos(l,0,neck);
+  float base=fan?.124f:.203f,tip=fan?.088f:.143f;
+  tube(start,end,base,tip,c);
+  bonds::neckBand(start,end,k*base,k*tip,k,.58f);
+ }
  if(mallard)tube(pos(l-.146f,0,neck-.178f),pos(l-.084f,0,neck-.137f),.175f,.17f,milk);
  {
   auto glance=encounter::gaze(x,y,a,seed);
@@ -80,7 +87,7 @@ if(f>=penguin&&f<=peacock){
    ball(l+r+reach*1.24f,0,neck-.024f,reach*.41f,.079f,.101f,puffin?rgb(0xff9828):ink);
    if(puffin)ball(l+r,0,neck,.07f,.113f,.117f,rgb(0xffc52f));
   }else tube(pos(l+r*.68f,0,neck),pos(l+r+(king||hummer?.432f:.195f),0,neck-.038f),hummer?.03f:.078f,.005f,bill);
-  tag(l-.019f,neck-.138f,r*.87f);
+
  }
  for(int j=-1;j<=1;j+=2){
   float y=j*w*.858f;
@@ -112,7 +119,7 @@ if(f>=penguin&&f<=peacock){
    float g=.51f*step.reach-.12f*spread,lift=step.lift*.77f+spread*(h-.041f);
    if(!foldBody&&!swimming&&d<32&&spread<.5f){
     V base=pos(.113f+g,j*.128f,0);
-    lift+=(supportAt(base.x,base.y,z,k*.14f)-origin.z)/mx(k,.001f);
+    lift+=(legSupport(base.x,base.y,z,k*.14f)-origin.z)/mx(k,.001f);
    }
    tube(pos(.009f,j*.11f,h),pos(.047f+g,j*.128f,.048f+lift),.046f,.03f,feet);
    ball(.113f+g,j*.128f,.047f+lift,.145f,.079f,.043f,feet);

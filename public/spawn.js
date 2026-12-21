@@ -12,7 +12,7 @@ const spawnLife=(()=>{
   const h=mesh.footing(x,y,z+.85)
   if(Math.abs(h-z)>1.25||mesh.ceiling(x,y,h)-h<clearance(t))return
   const r=radius(t)
-  if(mesh.petTrunk?.(x,y,r)||!aquatic(t)&&mesh.petRock?.(x,y,Math.min(.49,.28*scale(t))))return
+  if(mesh.petObstacle?.(x,y,h,r)||mesh.petTrunk?.(x,y,r)||!aquatic(t)&&mesh.petRock?.(x,y,Math.min(.49,.28*scale(t))))return
   for(const [a,b] of [[r,0],[-r,0],[0,r],[0,-r]]){
    const v=mesh.footing(x+a,y+b,h+.65)
    if(Math.abs(v-h)>.8||mesh.ceiling(x+a,y+b,v)-v<clearance(t))return
@@ -22,7 +22,7 @@ const spawnLife=(()=>{
  function place(t,egg=false){
   if(egg&&pending)return
   if(!Number.isInteger(t)||!species[t])return
-  if(!mesh||!s.walk||s.body||s.climb||s.trip||s.jump>32)return notify('Spawn from Earth on foot or fly lower than 32 m')
+  if(!mesh||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip||s.jump>32)return notify('Spawn on foot or fly lower than 32 m')
   const [x,y]=alpine.local(s),z=s.swim?alpine.line(s):alpine.height(s),k=scale(t)
   const size=family(t),tiny=size==='Bugs'||[94,96,97,98].includes(t)
   const aim=(1.72+s.jump)/Math.tan(s.tilt)
@@ -86,7 +86,7 @@ const spawnLife=(()=>{
  // with a fresh footprint check in case the player changed the ground.
  function hatchStep(){
   const e=pending
-  if(e.owner!==s||!s.walk||s.body||s.trip||s.time<e.start){pending=null;return}
+  if(e.owner!==s||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.time<e.start){pending=null;return}
   if(s.time-e.start<.52)return
   pending=null
   const [,t,u,v,h]=e.event
@@ -121,24 +121,62 @@ const spawnLife=(()=>{
    const age=now-r.born
    if(age>lifetime&&(!r.returned||Math.hypot(r.cx-x,r.cy-y)>86)||age< -1){animals.delete(id);continue}
    if(Math.hypot(r.cx-x,r.cy-y)>86)continue
+   const wing=r.type===10||r.type===11||r.type>=21&&r.type<=23||r.type>=79&&r.type<=86||r.type>=126&&r.type<=131
+   if(wing&&!r.fright&&s.walk&&s.jump<1.5&&s.v>1&&age>1&&Math.hypot(r.x-x,r.y-y)<4.6&&Math.abs((s.feet??r.z)-r.z)<2.7){
+    const dir=Math.atan2(r.y-y,r.x-x)
+    for(const other of animals.values()){
+     if(!other.fright&&other.type===r.type&&Math.hypot(r.x-other.x,r.y-other.y)<8)
+      other.fright={dir:dir+((other.id%9)-4)*.09,end:s.time+3.5}
+    }
+   }
    if(r.fright){
     const q=r.fright,dt=Math.max(0,Math.min(.16,s.time-(q.last??s.time)))
     q.last=s.time
-    const a=q.dir-r.a;r.a+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*6)
-    const top=Math.max(.8,Math.min(5.2,r.scale*4.3))
-    const target=top*Math.max(0,Math.cos(a))*Math.min(1,Math.max(0,(q.end-s.time)/.75))
+    // Keep the alarm bearing fixed. Repeated blocked steps used to add
+    // another turn every frame, even when the animal had nowhere to go.
+    if(s.time>=(q.checkAt??0)){
+     q.checkAt=s.time+.24
+     q.blocked=true
+     for(const offset of [0,.55,-.55,1.1,-1.1,1.65,-1.65,2.2,-2.2,Math.PI]){
+      const bearing=q.dir+offset,dx=Math.cos(bearing),dy=Math.sin(bearing)
+      const z=findFloor(r.x+.18*dx,r.y+.18*dy,r.z,r.type)
+      if(z==null||findFloor(r.x+dx,r.y+dy,z,r.type)==null)continue
+      q.heading=bearing;q.blocked=false
+      if(offset)q.checkAt=s.time+.72
+      break
+     }
+    }
+    const a=q.blocked?0:q.heading-r.a;r.a+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*6)
+    const top=wing?Math.min(7,3+r.scale*4):Math.max(.8,Math.min(5.2,r.scale*4.3))
+    const target=q.blocked?0:top*Math.max(0,Math.cos(a))*Math.min(1,Math.max(0,(q.end-s.time)/.75))
     q.speed=(q.speed||0)+Math.max(-9*dt,Math.min(6*dt,target-(q.speed||0)))
     const step=dt*q.speed,u=r.x+Math.cos(r.a)*step,v=r.y+Math.sin(r.a)*step
     const z=findFloor(u,v,r.z,r.type)
     if(z!=null){r.x=u;r.y=v;r.z=z;r.phase+=step*2.2;r.motion=Math.min(1,q.speed/1.6)}
-    else{q.speed=0;q.dir+=.78}
+    else{q.speed=r.motion=0}
     if(s.time>q.end){r.fright=null;r.cx=r.x;r.cy=r.y;r.cz=r.z;r.range=0;r.start=r.a;r.motion=0}
     push(r,-4);continue
+   }
+   if(typeof trail!=='undefined'&&!room){
+    const body=trail.noticeBody?.(r,s.time)
+    if(body){
+     r.watchAngle=Math.atan2(body.y-r.y,body.x-r.x)
+     r.watchUntil=s.time+(r.type===body.type?2.8:1.35)
+    }
+    if(r.watchUntil>s.time){
+     r.motion=0;r.glance=.57*Math.sin(r.watchAngle-r.a)
+     push(r,-4);continue
+    }
    }
    const t=Math.max(0,age-3)*(.41+.12*(id%5)),u=t-.91*Math.sin(t)
    const a=r.start,dx=r.range*Math.sin(u),dy=.36*r.range*Math.sin(2*u)
    const px=r.cx+dx*Math.cos(a)-dy*Math.sin(a),py=r.cy+dx*Math.sin(a)+dy*Math.cos(a)
-   const floor=findFloor(px,py,r.cz,r.type)
+   // Sweep the link to the next waypoint. A blocked waypoint cannot
+   // become a shortcut through a newly placed wall on the next frame.
+   const n=Math.max(1,Math.ceil(Math.hypot(px-r.x,py-r.y)/.23))
+   let floor=r.z
+   for(let j=1;j<=n&&floor!=null;j++)
+    floor=findFloor(r.x+(px-r.x)*j/n,r.y+(py-r.y)*j/n,floor,r.type)
    r.motion=0;r.glance=.21*Math.sin(age*1.6)
    if(floor!=null){
     r.x=px;r.y=py;r.z=floor

@@ -71,40 +71,13 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
   const shape=outline(points)
   if(shape.every(v=>v[0]<0)||shape.every(v=>v[0]>W)||shape.every(v=>v[1]<0)||shape.every(v=>v[1]>H))return false
   path(shape)
-  if(ghost){
-   const ys=shape.map(v=>v[1]),top=Math.min(...ys),bottom=Math.max(...ys)
-   const fill=ctx.createLinearGradient(0,top,0,bottom)
-   fill.addColorStop(0,tint+'94');fill.addColorStop(.48,tint+'50');fill.addColorStop(1,tint+'35')
-   ctx.fillStyle=fill;ctx.fill()
-  }
-  if(ghost&&!board){
-   // Shade longitudinal facets and show concentric end grain. Preserve
-   // transparency to see joints underneath the carried timber.
-   ctx.save();ctx.clip()
-   if(caps.every(r=>r.length===n)){
-    for(let j=0;j<n;j++){
-     const k=(j+1)%n
-     path([caps[0][j],caps[1][j],caps[1][k],caps[0][k]])
-     ctx.fillStyle=j<4||j>=12?'#c3fff223':'#04203622';ctx.fill()
-    }
-   }
-   const nearCap=rings[0][0][2]<rings[1][0][2]?0:1
-   const centre=project(geo.at(q,nearCap))
-   if(centre&&caps[nearCap].length===n){
-    for(const ratio of [1,.68,.34]){
-     path(caps[nearCap].map(v=>[centre[0]+(v[0]-centre[0])*ratio,centre[1]+(v[1]-centre[1])*ratio]))
-     ctx.fillStyle=ratio===.68?'#14383780':tint+'73';ctx.fill()
-     ctx.strokeStyle=tint;ctx.lineWidth=scale;ctx.stroke()
-    }
-   }
-   ctx.restore();path(shape)
-  }
+  // The depth-tested model supplies bark, grain and end caps. Outline only.
   if(binding==='parent'){
    ctx.strokeStyle=tint+'bb';ctx.lineWidth=1.45*scale;ctx.stroke()
    return true
   }
   if(binding){ctx.fillStyle=tint+'10';ctx.fill()}
-  stroke(tint,ghost&&poses.length===1?2.6:1.45)
+  stroke(tint,ghost&&poses.length===1?1.7:1.15)
   if(ghost&&poses.length===1){
    for(const ring of caps)if(ring.length>=3){
     path(outline(ring));ctx.strokeStyle=tint;ctx.lineWidth=1.5*scale;ctx.stroke()
@@ -637,8 +610,17 @@ function pickTimber(geo,targets,p,eye,u,v,points=false,ends=true){
  const from=[x+off[0],y+off[1],eye+p.h+off[2]]
  const [right,up,front]=p.basis
  const ray=front.map((d,i)=>d+p.fov*(right[i]*(u-.5)*W/H+up[i]*(.5-v)))
- let best=Infinity,pick=null
+ let best=Infinity,pick=null,nearby,miss=7
  for(const {t,q} of targets){
+  // A few screen pixels of forgiveness only on a complete miss. An
+  // actual timber hit always wins, even between two adjacent endpoints.
+  if(points&&ends&&!pick)for(const f of [0,1]){
+   const pt=geo.at(q,f),d=geo.sub(pt,from),depth=geo.dot(d,front)
+   if(depth<=0||Math.hypot(pt[0]-x,pt[1]-y,pt[2]-eye-p.h)>bindReach())continue
+   const residual=geo.sub(d,geo.scale(ray,depth))
+   const px=Math.hypot(...residual)*innerHeight/(p.fov*depth)
+   if(px<miss){miss=px;nearby={ids:t.ids,f,offset:geo.sub(pt,geo.mid(q)).map(n=>Math.round(n*1000))}}
+  }
   const hit=timberRayHit(geo,q,from,ray,points?0:.012)
   if(!hit||hit.depth>=best)continue
   const {f,depth:lo}=hit
@@ -651,7 +633,7 @@ function pickTimber(geo,targets,p,eye,u,v,points=false,ends=true){
    pick.offset=geo.sub(pin,geo.mid(q)).map(n=>Math.round(n*1000))
   }
  }
- return pick
+ return pick||nearby||null
 }
 
 function createBinder(geo,shop,sound){

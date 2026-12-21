@@ -7,7 +7,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  LocalRig tile;
  auto animal=animals[t-27];Rig f=animal.rig;
  float d=root(sq(X-x)+sq(Y-y));
- if(d>(bonds::extended?155:88)||k<.01f)return;
+ if(d>(bonds::wide()?155:88)||k<.01f)return;
  bool afloat=f<=seaTurtle||f==seal||f==axolotl||f==gator;
  bool fly=(f>=bee&&f<=dragonfly)||(f>=owl&&f<=bird);
  float ground=bonds::ground(x,y);
@@ -15,13 +15,13 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  float z=ground;
  float wave=sin1(phase*3),sway=sin1(phase*5);
  bool mounted=bonds::ridden(),swimming=afloat&&!mounted&&waterDepth(x,y)>0;
- if(swimming)z=(bonds::active?ground:freeSurface(x,y))+diveLevel(x,y,k,phase);
+ if(swimming)z=(bonds::active?ground:freeSurface(x,y))+cruise(x,y,k,phase);
  if(fly&&!mounted)z+=loft>=0?loft:1.44f+.29f*wave;
  if(f==frog&&!mounted)z+=.43f*mx(0,wave)*strideWeight;
  if(!visible({x,y,z+k*.3f},k*1.76f))return;
  bonds::Capture capture(seed,t,x,y,k,a);if(capture.skip)return;
  if(!bonds::active&&d<36&&visible({x,y,z+k*.34f},k*.45f))logbook[t/32]|=1u<<(t%32);
- if(!bonds::active&&!bonds::extended)k*=sm(88,51,d);
+ if(!bonds::active&&!bonds::wide())k*=sm(88,51,d);
  space({x,y,z},a,k,d);
  float catchWeight=swimming||(fly&&z>ground+.07f)?0:catchStep(encounter::identity(seed),x,y,z,k,d);
  if(!foldBody&&!mounted&&(swimming||fly)){
@@ -34,7 +34,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed){
  V c=rgb(animal.color),m=rgb(animal.accent),ink=rgb(0x121729),milk=rgb(0xfaf5df);
  // Scale only visual thresholds. Spawning, discovery, contacts and
  // tracking above continue to measure the true distance.
- float lod=d/detailScale;
+ float lod=d/bonds::detail();
  int sides=lod>16?5:8;
  auto ball=[&](float l,float w,float h,float u,float v,float r,V color){oval(pos(l,w,h),{u,v,r},color,sides);};
  auto tube=[&](V a,V b,float r,float q,V color){rod(a,b,k*r,k*q,color,5);};

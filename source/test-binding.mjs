@@ -124,15 +124,13 @@ add([-2,4,1.6,2,4,1.6,.2,0,4,0,1,0,.2])
 add([.65,1,1.6,.65,3,1.6,.2,0,4,1,0,0,.2])
 const [rail,post]=parts.slice(-2)
 binder.action('mode');binder.action('ends');draw()
-tap(400,400);tap(750,400)
-assert.match(hint(),/Overlap/)
-assert.equal(rail.group,undefined)
+assert(!shop.pull(rail,post,[0,-200,0],[0,-1000,0]).problem)
 const join=shop.pull(rail,post,[-475,-200,0],[52,1000,0])
 assert(!join.problem,join.problem)
 shop.replay(rail.ids,join.payload,'exact')
 assert.equal(rail.group.size,2)
 assert(Math.hypot(...geo.sub(shop.jointPoint(shop.links(rail)[0]),[-.475,3.8,1.6]))<1e-6)
-console.log('Exact face point retained and overlapping join rejected')
+console.log('Exact face point retained and overlapping join permitted')
 
 // Reversing the grain or selecting an inner course must never change
 // the requested physical side. Flip reverses both the edge and the seat.

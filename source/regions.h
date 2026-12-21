@@ -56,6 +56,11 @@ struct Stroke {
 };
 Stroke list[limit];
 int size;
+int day,fireDay[limit];
+bool hasFire;
+API(fireDate) void fireDate(int date){
+ if(size&&list[size-1].kind==48)fireDay[size-1]=date;
+}
 bool hasRaised;
 int moving[limit],active;
 U waterVersion;
@@ -67,12 +72,21 @@ struct Range {unsigned short start,end;};
 Range ranges[128][256];
 Range &districtAt(int i,int j){return ranges[j&127][i&255];}
 Range bounds(float x,float y){return districtAt(int(fl(x))>>18,int(fl(y))>>18);}
+// A shower can put dozens of separate edits in one 262 km district.
+// Restrict point lookups to a conservative journal interval per 128 m.
+// Hash collisions only widen the scan. Large edits keep the district path.
+Range patches[128][256];
+bool wide;
+Range pointRange(float x,float y){
+ if(wide||size<8)return bounds(x,y);
+ return patches[(int(fl(y))>>7)&127][(int(fl(x))>>7)&255];
+}
 bool near(float x,float y){return size&&x>=west&&x<=east&&y>=south&&y<=north&&bounds(x,y).end;}
-void clear(){if(size)memset(ranges,0,sizeof ranges);size=active=0;hasRaised=false;++waterVersion;}
+void clear(){if(size){memset(ranges,0,sizeof ranges);memset(patches,0,sizeof patches);}wide=false;hasFire=false;size=active=0;hasRaised=false;++waterVersion;}
 float offset(float x,float y,bool cutsOnly=false){
  if(!near(x,y))return 0;
  float dz=0;
- auto b=bounds(x,y);
+ auto b=pointRange(x,y);
  for(int i=b.start;i<b.end;i++){
   auto &s=list[i];
   if(s.kind>=47||(cutsOnly&&s.kind==45))continue;
@@ -92,13 +106,26 @@ float offset(float x,float y,bool cutsOnly=false){
 float cutDatum(float x,float y,float net){
  return hasRaised?offset(x,y,true):net;
 }
+float sinceFire(float x,float y){
+ if(!hasFire||!near(x,y))return -1;
+ auto b=pointRange(x,y);
+ for(int i=b.end-1;i>=b.start;i--){
+  auto &s=list[i];
+  if(s.kind==48&&s.distance2(x,y)<sq(s.r))return mx(0,day-fireDay[i]);
+ }
+ return -1;
+}
 API(regionCover) int cover(float x,float y){
  if(drawn::count&&drawn::sample(x,y).edge<=0)return 1;
  if(!near(x,y))return 0;
- auto b=bounds(x,y);
+ auto b=pointRange(x,y);
  for(int i=b.end-1;i>=b.start;i--){
   auto &s=list[i];
-  if(s.distance2(x,y)<sq(s.r)*(s.kind==44||s.kind>=47?1:.91f))return s.kind==48?2:1;
+  if(s.distance2(x,y)<sq(s.r)*(s.kind==44||s.kind>=47?1:.91f)){
+   if(s.kind!=48)return 1;
+   if(day-fireDay[i]<365)return 2;
+   // A healed burn must not undo an earlier land clearing.
+  }
  }
  return 0;
 }
@@ -132,7 +159,7 @@ API(regionDetail) float lens(float x,float y){
 }
 bool tide(float x,float y,bool refine=true){
  if(!near(x,y))return false;
- auto b=bounds(x,y);
+ auto b=pointRange(x,y);
  for(int i=b.end-1;i>=b.start;i--){
   auto &s=list[i];
   if(s.kind==44&&s.distance2(x,y)<=sq(s.r)&&(refine?s.connected(x,y,true)>=0:s.ocean[s.cell(x,y)]==1))return true;
@@ -199,6 +226,7 @@ void resolve(Stroke &edit){
 int add(int x,int y,int r,int kind,float z,bool playerFill){
  if(r<3||r>1500000||size>=limit||ab(float(x))>30000000||ab(float(y))>16000000)return 0;
  auto &s=list[size];
+ if(kind==48){hasFire=true;fireDay[size]=day;}
  s.x=x;s.y=y;s.r=r;s.kind=kind;s.playerFill=playerFill;s.end=s.front=0;s.wetStamp=0;s.rate=1;
  s.target=kind==46?z:(kind==44?-1:1)*mn(3500,mx(1.2f,r*(playerFill?.12f:.14f)));
  if(!size){west=east=x;south=north=y;}
@@ -207,6 +235,12 @@ int add(int x,int y,int r,int kind,float z,bool playerFill){
   auto &b=districtAt(i,j);
   if(!b.end)b.start=size;
   b.end=size+1;
+ }
+ if(r>4096)wide=true;
+ if(!wide)for(int j=(y-r)>>7;j<=(y+r)>>7;j++)for(int i=(x-r)>>7;i<=(x+r)>>7;i++){
+  auto &p=patches[j&127][i&255];
+  if(!p.end)p.start=size;
+  p.end=size+1;
  }
  size++;
  hasRaised|=kind==45||kind==46;

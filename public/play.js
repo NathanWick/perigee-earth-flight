@@ -109,7 +109,7 @@ const playMenu=(()=>{
   dialog.querySelector('[data-page="'+from+'"]')?.focus()
   return true
  }
- function page(id,focusItem){
+ function page(id,focusItem,list=false){
   activePage=id
   for(const el of all('.menuPage'))el.hidden=el.id!==id
   for(const k of ['quickTip','quickOptions','menuLinks'])$(k).hidden=!!id
@@ -126,7 +126,7 @@ const playMenu=(()=>{
     if(globalThis.quickFind?.focus(target))return
    }
    $(id||'quickOptions').querySelector('button:not([hidden])')?.focus()
-   if(typeof itemDial!=='undefined')pickPage(id)
+   if(!list&&typeof itemDial!=='undefined')pickPage(id)
   }
  }
  // Picker pages open on the same actions as their full lists. Keep
@@ -141,7 +141,18 @@ const playMenu=(()=>{
     if(again&&dialog.open&&activePage===id)pickPage(id)
    }}
   }
-  if(id==='worldTools'){
+  if(id==='pilotPage')return characters(true)
+  if(id==='fieldPage'){
+   const sites=Array.from($('stationList').children,b=>({
+    ...action(b,b.querySelector('strong').textContent),art:b.firstElementChild,id:b.dataset.site,
+    note:b.dataset.site==='race'?'Visit track':'Temporary experiment'
+   }))
+   const items=destinationChoices(sites)
+   if(!$('fieldActions').hidden)for(const b of $('fieldActions').children){
+    if(!b.hidden)items.push(action(b,b.textContent,'lab'))
+   }
+   itemDial.show({title:'Sandbox',items,exit})
+  }else if(id==='worldTools'){
    const items=Array.from(all('#galleryLinks button'),b=>({
     ...action(b,b.querySelector('strong').textContent),art:b.firstElementChild,
     note:b.disabled?'Unavailable here':'Open'
@@ -222,8 +233,8 @@ const playMenu=(()=>{
   $('noWeather').setAttribute('aria-checked',skyRules.calm)
   $('padWeather').textContent=skyRules.calm?'Weather off':'Sky · '+forecasts[s.climate]
   $('ruleStatus').textContent=(room?'Shared with your crew':'Saved on this device')+'  ·  '+(skyRules.dayLock?'Always day':'Day & night')+'  ·  '+(skyRules.calm?'No weather':forecasts[s.climate])
-  $('browseAnimals').disabled=!s.walk||s.trip||s.body!==0||!!s.climb
-  $('browseGiants').disabled=s.body!==0||!!s.trip||s.h>3200||!!s.climb||s.homing
+  $('browseAnimals').disabled=!s.walk||s.trip||s.body!==(globalThis.groundId||0)||!!s.climb
+  $('browseGiants').disabled=s.body!==(globalThis.groundId||0)||!!s.trip||s.h>3200||!!s.climb||s.homing
  }
  $('alwaysDay').setAttribute('aria-checked',skyRules.dayLock)
  $('alwaysDay').onclick=()=>{skyRules.set(s,'dayLock',!skyRules.dayLock);rules()}
@@ -289,14 +300,14 @@ const playMenu=(()=>{
    else list[0]?.focus()
   }
  }
- handlers.Backquote=()=>{if(s.walk&&!s.body&&!s.trip&&!s.climb){menu(true);page('animalsPage')}else notify('Explore Earth on foot to spawn animals')}
+ handlers.Backquote=()=>{if(s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip&&!s.climb){menu(true);page('animalsPage')}else notify('Explore Earth on foot to spawn animals')}
  $('steady').checked=motionFx.steady
  $('steady').onchange=()=>motionFx.reduce($('steady').checked)
  $('quakeButton').onclick=()=>{
   menu(false);motionFx.trigger(s,level)
  }
  function weather(){
-  $('quakeButton').disabled=!!(s.body||s.trip||s.h>400)
+  $('quakeButton').disabled=!!((s.body||0)!==(globalThis.groundId||0)||s.trip||s.h>400)
   $('quakeLabel').textContent=$('quakeButton').disabled?'Return to Earth’s surface':motionFx.level?'Stop shaking':'Trigger · Level '+level
   for(const b of $('skies').children)b.setAttribute('aria-pressed',!skyRules.calm&&+b.value===selected)
   for(const b of $('grades').children)b.setAttribute('aria-pressed',+b.value===level)
@@ -333,7 +344,7 @@ const playMenu=(()=>{
  function show(help){
   if(panel)openPanel('')
   selected=s.climate;level=selected>=3?stormLevel(s,selected):3;weather()
-  const here=s.body===0&&!s.trip,foot=here&&s.walk
+  const here=s.body===(globalThis.groundId||0)&&!s.trip,foot=here&&s.walk
   if($('godButton'))$('godButton').hidden=!here||!!room
   for(const b of all('[data-foot]'))b.hidden=!foot
   for(const b of all('[data-fly]'))b.hidden=s.walk||!!s.trip
@@ -361,7 +372,7 @@ const playMenu=(()=>{
  }
  function hud(){
   const id=stormKind(s),l=stormLevel(s,id),tag=$('severe')
-  tag.hidden=s.body!==0||!!s.trip||s.h>3600||id<3
+  tag.hidden=s.body!==(globalThis.groundId||0)||!!s.trip||s.h>3600||id<3
   if(!tag.hidden){
    const text=forecasts[id]+'  ·  Lv '+l
    if(tag.textContent!==text)tag.textContent=text
@@ -376,14 +387,14 @@ const playMenu=(()=>{
   $('condition').classList.toggle('alert',!!$('damage').textContent)
   $('auto').classList.toggle('prompt',!!(!s.walk&&!s.trip&&(s.landed||s.auto||s.launch||s.h<90)))
  }
- function characters(){
-  menu(true)
+ function characters(inSettings=false){
+  if(!inSettings)menu(true)
   const at=globalThis.pilotStyle
   const items=Array.from(roster.children,(b,i)=>({
    name:b.textContent,art:b.firstElementChild,note:i===at?'Equipped':'Equip',
    choose:()=>{b.click();menu(false);notify(b.textContent+' equipped')}
   }))
-  itemDial.show({title:'Character',items,at,exit:()=>menu(false),list:()=>page('pilotPage')})
+  itemDial.show({title:'Character',items,at,exit:inSettings?back:()=>menu(false),list:inSettings?undefined:()=>page('pilotPage',null,true)})
  }
  function findAnimal(i){
   category='All';$('spawnSearch').value=''

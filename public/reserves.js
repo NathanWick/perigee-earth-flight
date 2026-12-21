@@ -28,9 +28,11 @@ function visitReserve(i){
  arriveEarth(reservePoint(i),reserves[i][0]+' · Q for field guide')
 }
 function arriveEarth(q,message){
+ keepShip(q,s)
  q.time=s.time;q.climate=s.climate;q.cover=s.cover;q.rain=s.rain;q.charge=s.charge
  q.visited=true
  pendingFlight=null;openPanel('');s=q;firstPerson=true;joyX=joyY=0
+ if((q.body||0)!==(globalThis.groundId||0)&&!room)return globalThis.worlds?.changeBody?.()
  forge.settle(q);displays();notify(message)
 }
 function listReserves(){

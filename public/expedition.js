@@ -14,6 +14,7 @@ function surfaceMode(){
  if(s.rover)return buggy.toggle()
  if(s.riding)return companions.dismount()
  if(!s.landed||s.trip||s.exitHop)return
+ if(!s.walk&&s.body!==(globalThis.groundId||0)&&!room)return globalThis.worlds?.changeBody?.('exit')
  pendingFlight=null
  // Recall only relocates the parked ship. Preserve held keys, touch
  // movement and pointer lock until the player actually changes seats.
@@ -143,7 +144,7 @@ function dropHUD(p){
 }
 function craftOnFoot(p){
  if(!p.ship)return
- if(p.body===0){
+ if(p.body===(globalThis.groundId||0)){
   const [x,y]=alpine.local(p.ship),[a,b]=alpine.local(p),d=Math.hypot(x-a,y-b)
   const q={...p.ship,walk:false,body:0,h:0}
   const pt=pointInView(p,x-a,y-b,shipHeight(q)+(p.ship.altitude||0)-p.h+alpine.height(q)-alpine.height(p))
@@ -503,7 +504,7 @@ const journal=(()=>{
   rows.forEach(({row,status,track,take},i)=>{
    status.hidden=!logged(i)
    row.classList.toggle('active',!status.hidden)
-   take.disabled=!s.walk||s.body!==0
+   take.disabled=!s.walk||s.body!==(globalThis.groundId||0)
    track.disabled=locked
   })
   if(list.dataset.filter===filter)return
@@ -574,17 +575,17 @@ function expeditionHUD(){
  document.body.classList.toggle('riding',!!(s.riding||s.rover))
  document.body.classList.toggle('atHatch',!!s.exitHop)
  document.body.classList.toggle('transit',travel)
- $('bondButton').hidden=!(foot&&s.body===0)
- $('terrainStats').hidden=!(foot&&s.body===0)
- showLakeGauge(foot&&s.body===0)
+ $('bondButton').hidden=!(foot&&s.body===(globalThis.groundId||0))
+ $('terrainStats').hidden=!(foot&&s.body===(globalThis.groundId||0))
+ showLakeGauge(foot&&s.body===(globalThis.groundId||0))
  if(typeof park!=='undefined')park.localGate?.(...alpine.local(s))
- if(foot&&s.body===0){
+ if(foot&&s.body===(globalThis.groundId||0)){
   const [x,y]=alpine.local(s),peak=Math.hypot(x-northSummit.x,y-northSummit.y)
   const bearing=(Math.round(Math.atan2(northSummit.x-x,northSummit.y-y)/RAD)+360)%360
   const range=peak>=1000?(peak/1000).toFixed(2)+' km':Math.round(peak)+' m'
   const marker=peak<northSummit.radius?northSummit.name:peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
   const area=alpine.region(s)
-  const place=park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green · Gilbert')
+  const place=globalThis.civic?.name(x,y)||park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green · Gilbert')
   // swimStep keeps feet 1.72 m below eye level, with dive measured
   // down from the local free surface (negative while floating).
   const elevation=s.swim?(alpine.height(s)+1.72+s.dive).toFixed(2)+' m water level'+

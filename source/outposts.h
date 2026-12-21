@@ -10,7 +10,7 @@ void render(){
  for(int i=0;i<int(params[247])&&i<64;i++){
   auto q=objects[i];int kind=q[0];
   float x=q[1],y=q[2],z=q[3],d=root(sq(X-x)+sq(Y-y)),a=q[4];
-  if(count>CAP-22000||!visible({x,y,z+2},7))continue;
+  if(count>vertexLimit-22000||!visible({x,y,z+2},7))continue;
   float grow=sm(310,219,d)*sm(320,190,h);
   if(grow<.01f)continue;
   LocalRig tile;modelTail={q[6],q[7],0};
@@ -38,7 +38,7 @@ void render(){
    for(int j=-1;j<=1;j+=2){
     float swing=mx(0,j*step);
     V boot=pos(.042f+j*.285f*pace,j*.129f,.102f+swing*swing*.165f);
-    if(close&&!fallen)boot.z=supportAt(boot.x,boot.y,z,.19f)+.102f+swing*swing*.165f;
+    if(close&&!fallen)boot.z=legSupport(boot.x,boot.y,z,.19f)+.102f+swing*swing*.165f;
     V hip=pos(.02f*gait+j*.025f*pace,j*.118f+sway,.865f+bob*.77f);
     V knee=mix(boot,hip,.49f)+axisX*(.055f+.105f*swing+.126f*duck);
     rod(hip,knee,.127f,.094f,night,7);
@@ -116,6 +116,8 @@ void render(){
     rod(at(.055f,0,.235f),at(-.091f,0,.35f),.067f,.025f,trim,7);
    }
   }
+  if(kind>=3)care::marks(start,care::people[i],true,toCam({x,y,z}),
+    projectRay({cos1(a),sin1(a),0}),projectRay({-sin1(a),cos1(a),0}),projectRay({0,0,1}),grow);
   if(fallen)settleRig(start,x,y,1,z);
   if(i==speaking&&!fallen)bonds::tint(start);
   modelTail={};

@@ -111,8 +111,8 @@ const animalMotion=(()=>{
  }
  function navigate(p,now,free,dx,dy,r,left){
   if(p.mode==='rest')return null
-  // Only spend a herd path search on a blocked return or an existing detour.
-  if(p.group&&((!p.route&&p.stuck<=.08)||(p.mode!=='follow'&&p.mode!=='called')))return null
+  // Fleeing herds get the same bounded path search as a blocked return.
+  if(p.group&&((!p.route&&p.stuck<=.08)||(p.mode!=='follow'&&p.mode!=='called'&&p.mode!=='flee')))return null
   let path=p.route
   if(path&&Math.hypot(path.x-p.gx,path.y-p.gy)>4){p.route=path=null;p.planAt=now}
   if(now>=p.planAt){
@@ -172,7 +172,8 @@ const animalMotion=(()=>{
   p.attention=r<(p.group?.53:p.traits.inspect)?'inspect':r<.85?'watch':'rest'
   if(p.faceFriend!=null){p.aim=p.faceFriend;p.faceFriend=null;p.attention='social'}
   else if(p.attention==='watch')p.aim=turn(p.a+(sample(p)-.5)*1.9)
-  p.idle=now
+  if(p.sniffBody>now){p.attention='sniff';p.wait=now+3.2}
+  p.sniffBody=0;p.idle=now
  }
  function plan(p,now,x,y,d,call,free){
   const pack=p.group
@@ -258,6 +259,18 @@ const animalMotion=(()=>{
     const u=x+p.comfort*Math.cos(angle+offset),v=y+p.comfort*Math.sin(angle+offset)
     if(!free(u,v))continue
     p.mode='space';p.gx=u;p.gy=v;p.faceFriend=null;p.route=null;p.planAt=now;return
+   }
+  }
+  if(p.mode==='rest'&&!call&&typeof trail!=='undefined'){
+   const b=trail.noticeBody?.(p,now)
+   if(b){
+    p.aim=Math.atan2(b.y-p.y,b.x-p.x);p.attention='watch';p.wait=now+1.6
+    const gap=.5+.55*(p.scale+b.scale)
+    const u=b.x-gap*Math.cos(p.aim),v=b.y-gap*Math.sin(p.aim)
+    if(p.type===b.type&&free(u,v)){
+     p.mode='browse';p.gx=u;p.gy=v;p.faceFriend=p.aim;p.planAt=now;p.sniffBody=now+9
+    }
+    return
    }
   }
   if(p.mode!=='rest'||now<p.wait||call)return
@@ -377,7 +390,7 @@ const animalMotion=(()=>{
   if(stride>.002&&walked<stride*.15)p.stuck+=dt
   else p.stuck=0
   if(p.stuck>.085)p.planAt=now
-  if(p.stuck>.32&&!via){
+  if(p.stuck>.32&&!via&&!fleeing){
    // Try walking round the corner, never warp through a wall.
    const side=p.temper>.5?1:-1
    for(const j of [side,-side,1.6*side,-1.6*side]){
@@ -389,9 +402,9 @@ const animalMotion=(()=>{
   if(!p.group||idle){
    const pause=now-p.idle
    const eating=idle&&!call&&p.attention==='treat'&&offer===p.traits.snack
-   const graze=p.sipping&&idle||eating||idle&&!call&&pause>.45&&pause<3.7+p.curiosity*1.5&&p.attention==='inspect'
+   const graze=p.sipping&&idle||eating||idle&&!call&&pause>.45&&pause<3.7+p.curiosity*1.5&&(p.attention==='inspect'||p.attention==='sniff')
    // A head dip to sniff is not a meal. Eating progressively suppresses interest.
-   const forage=!p.sipping&&graze&&['graze','browse','forage','nectar','filter'].includes(p.traits.activity)
+   const forage=!p.sipping&&graze&&p.attention!=='sniff'&&['graze','browse','forage','nectar','filter'].includes(p.traits.activity)
    if(dt>0&&(eating||forage))p.lastMeal=now
    p.hunger=Math.min(1,Math.max(0,p.hunger+dt*(eating?-.29:forage?-.023:.008)))
    p.graze+=((graze?1:0)-p.graze)*(1-Math.exp(-dt*(graze?2.45:5.2)))
@@ -501,7 +514,8 @@ const herd=(()=>{
  function depart(mesh,x,y){
   if(!count||(inZoo||marching)&&!released.size)return 0
   move(mesh,x,y,0,false,null,r=>{
-   if(r.floor==null)r.floor=mesh.footing(r.x,r.y,(s.feet??mesh.elevation(x,y))+.82)
+   // Separation can move the animal off a deck after its last rendered pose.
+   r.floor=mesh.footing(r.x,r.y,(r.floor??s.feet??mesh.elevation(x,y))+.82)
   })
   const n=beginTrip()
   save()
@@ -581,7 +595,7 @@ const herd=(()=>{
   if(!count)return
   const floor=Number.isFinite(s.feet)?s.feet:mesh.elevation(x,y)
   function free(u,w){
-   if(mesh.petTrunk?.(u,w,.21)||mesh.petRock?.(u,w,.21))return false
+   if(mesh.petTrunk?.(u,w,.21)||mesh.tallRock?.(u,w,.21)||mesh.petObstacle?.(u,w,floor,.21))return false
    if(!mesh.modified(Math.floor(u),Math.floor(w)))return true
    return mesh.elevation(u,w)<floor+1.25&&mesh.ceiling(u,w,floor)>=9999
   }

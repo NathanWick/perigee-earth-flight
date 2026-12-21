@@ -1,3 +1,6 @@
+:root{
+ --art-pilots:url(explorers.webp?v=145);
+}
 /* Show only actions that are useful at the current position. */
 :root{--edge:clamp(16px,2.5vw,44px);--glass:#061421cb;--line:1px solid #c6efff36}
 body #hud :is(nav button:not(#pause),#optics,#bondButton,#travelButton,#trailKit,#footHints,#flightHints,#padHints,#climb,#goHome,.scale,.meter svg),
@@ -95,7 +98,7 @@ body.walking #hud:has(#belt:not([hidden])) #toolHint:not(:empty){display:block;b
 #belt button{position:relative;border:1px solid transparent;border-radius:10px;width:44px;height:42px;background:#aed3e90c;padding:4px}
 #belt svg{width:29px;height:29px;stroke:#aacedc;fill:#366581;stroke-width:1.7}
 #belt button:nth-child(2) svg{fill:#bedee7;stroke:#91cae8}
-#belt button:nth-child(4) svg{fill:#bd752b;stroke:#ffd78b}
+#belt #tool1 svg{fill:#bd752b;stroke:#ffd78b}
 #belt small{position:absolute;left:3px;top:2px;font:10px Mono;color:#cdefff}
 #belt button[aria-pressed=true],#belt button:hover,#armorSlots button[aria-pressed=true]{border-color:#94e9fb;background:#32678399}
 #belt button[aria-pressed=true] svg{stroke:white}
@@ -333,7 +336,18 @@ body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,syst
 #removeBar button{font:600 13px Space;padding:7px 12px;border-radius:20px;color:white;background:#ffffff17}
 #pilot #removeBar{position:static;transform:none;max-width:94vw;white-space:normal}
 #jointPins{position:absolute;inset:0;pointer-events:none}
-#jointPins button{position:absolute;display:grid;place-items:center;width:27px;height:27px;padding:0;transform:translate(-50%,-50%);border:none;border-radius:50%;pointer-events:auto;background:transparent;cursor:pointer}
+.postTarget{position:absolute;z-index:2;pointer-events:auto;transform:translate(-50%,-50%);width:44px;height:44px;display:grid;place-items:center;background:none;border:0;padding:0;cursor:pointer}
+.postTarget:active{transform:translate(-50%,-50%) scale(.98)}
+.postTarget svg{pointer-events:none}
+.postTarget[hidden]{display:none}
+.postTarget::before{content:"";position:absolute;top:50%;height:var(--stem);width:2px;pointer-events:none;background:linear-gradient(#bcffe6,transparent);z-index:-1}
+.postTarget::after{content:"";position:absolute;bottom:2px;width:54px;height:15px;pointer-events:none;z-index:-1;border-radius:50%;background:#5bffcb3a;border:2px solid #baffea;box-shadow:0 0 12px #34d5ae99}
+.postTarget[data-pad=true]::after{content:"R3";bottom:-6px;background:#0c3044;color:white;font:700 11px/15px system-ui;width:30px;border:1px solid #8be8de;border-radius:7px;z-index:1}
+.postTarget[data-locked=true]::after{border-color:#ffdc8c}
+.postTarget svg{box-sizing:border-box;width:36px;height:36px;border-radius:50%;border:2px solid #abfce3;color:#a1ffe1;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;padding:2px;background:#092736ea;box-shadow:0 2px 6px #0009;transition:transform .14s}
+.postTarget[data-locked=true] svg{background:#ffcc76;border-color:#fff2bf;color:#432c17}
+.postTarget:is(:hover,:focus-visible) svg{transform:scale(1.16)}
+#jointPins button{position:absolute;display:grid;place-items:center;width:42px;height:42px;padding:0;transform:translate(-50%,-50%);border:none;border-radius:50%;pointer-events:auto;background:transparent;cursor:pointer}
 #jointPins button[hidden],#jointPins[hidden]{display:none}
 #jointPins button::before{content:"";width:14px;height:14px;background:linear-gradient(135deg,#ffcb61 41%,#5b3417 43% 56%,#ffcb61 58%);border-radius:50%;border:2px solid #fff3c4;box-shadow:0 0 0 2px #251705,0 2px 7px #000b}
 #jointPins button:is(:hover,:focus-visible,[data-active=true])::before{width:21px;height:21px;box-shadow:0 0 0 2px #251705,0 0 0 5px #7cffdd}
@@ -440,7 +454,7 @@ body.riding #hud #pilot{left:auto;right:var(--edge);bottom:max(17px,env(safe-are
 #padWheel[data-page=""] [data-action=groupWarp] span{color:var(--warp)}
 
 #padWheel [data-action] svg.art{width:78%;height:78%;filter:drop-shadow(0 .35cqw .35cqw #04192c88)}
-#padWheel [data-action=sprint] span{max-width:27cqw}
+#padWheel [data-action=groupSpeed] span{max-width:27cqw}
 
 /* Keep clicks outside the keyboard wheel off the game and build tools. */
 #wheelShield{display:none}
@@ -464,7 +478,7 @@ body.riding #hud #pilot{left:auto;right:var(--edge);bottom:max(17px,env(safe-are
 
 #pilotGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #menu #pilotGrid button{display:flex;border-radius:18px;flex-direction:column;justify-content:center;gap:1px;padding:4px 0 9px;font:15px Space,system-ui;background:radial-gradient(ellipse at center,#2e596f,#0c2437);border:2px solid #477084;margin:0;color:#edfaff}
-.pilotPortrait{aspect-ratio:220/288;background:url(explorers.webp?v=145) 0 center/1100% 100% no-repeat;filter:drop-shadow(0 6px 3px #0005)}
+.pilotPortrait{aspect-ratio:220/288;background:var(--art-pilots) 0 center/1100% 100% no-repeat;filter:drop-shadow(0 6px 3px #0005)}
 #pilotGrid i{width:100%;max-width:clamp(65px,11.6dvh,125px)}
 #wheelPilot{height:92%}
 #dialFace .dialBadge i.pilotPortrait{height:100%;width:auto;border-radius:0}
@@ -519,7 +533,7 @@ body:has(#tableActions:not([hidden])) :is(#belt,#toolHint,#contextAction,#aim,#c
 #padWheel [data-action] svg,#padWheel[data-mode=ship] [data-action] svg{width:77%;height:77%}
 #padWheel [data-action] svg.art{width:90%;height:90%}
 #padWheel .hub{gap:.65cqw}
-#padWheel #wheelArt{flex:none;height:14cqw;color:var(--key)}
+#padWheel #wheelArt{flex:none;width:14cqw;height:14cqw;color:var(--key)}
 #padWheel :is(#wheelArt,.dialExample) svg{width:100%;height:100%;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #padWheel :is(#wheelArt,.dialExample) svg.art{stroke:none;fill:currentColor}
 #padWheel #wheelStep{padding-top:.6cqw}
@@ -577,7 +591,7 @@ body:has(#tableActions:not([hidden])) :is(#belt,#toolHint,#contextAction,#aim,#c
 #quickFind #findRows button{width:100%;min-height:66px;background:none;border-radius:12px;gap:13px;justify-content:flex-start;text-align:left;padding:5px 13px 5px 5px}
 #quickFind #findRows button:hover{background:#35566880}
 #quickFind #findRows button[aria-current=true]{background:#1e4c58;border-color:#83f6da}
-#findRows button>span:first-child{flex:none;display:grid;place-items:center;background:#071924a3;width:76px;height:54px;border-radius:9px;overflow:hidden;font:23px Space,sans-serif;color:#8eeed8}
+#findRows button>span:first-child{flex:none;display:grid;grid-template:100%/100%;place-items:center;background:#071924a3;width:76px;height:54px;border-radius:9px;overflow:hidden;font:23px Space,sans-serif;color:#8eeed8}
 #findRows :is(svg,img,.portrait,.panorama,.pilotPortrait){display:block;position:relative;max-width:100%;height:100%;max-height:54px;object-fit:cover}
 #findRows svg{width:100%}
 #findRows svg:not(.art){fill:none;stroke:#bceaff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -596,3 +610,131 @@ body:has(#tableActions:not([hidden])) :is(#belt,#toolHint,#contextAction,#aim,#c
 #quickFind #padText button:is(:focus,:hover){background:#89f4d6;color:#072634}
 @media(max-height:560px){#quickFind[open]{padding:6px;gap:4px}#quickFind #padText{gap:2px}#quickFind #padText button{min-height:24px}}
 @media(max-width:490px){#quickFind[open]{padding:9px}#findTotal{display:none}#findRows button>span:first-child{width:56px}#quickFind #padText button:nth-last-child(-n+5){font-size:10px}}
+
+#padWheel{--clock:#ffd591;--speed:#ffd179}
+#padWheel[data-kind=speed],#padWheel [data-kind=speed]{--key:var(--speed)}
+#padWheel [data-kind=speed][aria-pressed=true] .art{filter:drop-shadow(0 0 5px #90ffcc)}
+#padWheel [data-kind=speed][aria-pressed=true] span::before{content:'✓ ';color:#90ffcc}
+#padWheel[data-kind=clock],#padWheel [data-kind=clock]{--key:var(--clock)}
+#padWheel[data-page=clock] #wheelType{letter-spacing:0;font-size:.77em;white-space:normal}
+#padWheel [data-kind=clock][aria-pressed=true] .art{filter:drop-shadow(0 0 5px #90ffcc)}
+#padWheel[data-dense=true][data-page=""]{--dialIcon:11.7cqw;--dialLabel:2.02cqw}
+#timePace:not([hidden]){position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:6;pointer-events:auto;border-radius:24px;font:600 13px Space,system-ui;color:#ffe4a8;background:#112737eb;border:1px solid #ffc67459;padding:8px 12px}
+body #hud:has(#seedKit:not([hidden])) #pacing{right:calc(var(--edge,12px) + 110px);top:var(--edge,12px);transform:none;width:auto;padding:6px 10px}
+body #hud:has(#seedKit:not([hidden])) #pacing>:not(.fpsLive),body #hud:has(#seedKit:not([hidden])) #pacing .fpsLive span{display:none!important}
+body:has(#seedKit:not([hidden])) #fieldCard{top:calc(var(--below-map,225px) + 84px)!important;left:var(--edge,12px);right:auto;max-height:calc(100dvh - var(--below-map,225px) - 102px);overflow:auto}
+body:has(#padWheel:not([hidden])) :is(#fieldCard,#seedKit,#timePace,#fieldStatus){visibility:hidden!important}
+@media(max-width:860px),(max-height:720px){
+ body:has(#seedKit:not([hidden])) #fieldCard{top:12px!important;max-height:70dvh}
+ body:has(#seedKit:not([hidden])):has(#fieldCard:not([hidden])) :is(#miniMap,#fieldStatus){visibility:hidden!important}
+}
+@media(max-width:600px){
+ body #hud:has(#seedKit:not([hidden])) #pacing{top:60px;right:10px}
+ #timePace:not([hidden]){top:26%}
+ body:has(#seedKit:not([hidden])) #fieldCard{max-height:44dvh}
+}
+
+/* A single pinned control rides beside the play field. */
+#liveControls{
+ --accent:#81f5d4;position:absolute;z-index:6;top:clamp(64px,10dvh,86px);right:var(--edge,12px);
+ width:220px;box-sizing:border-box;padding:8px 10px 10px;pointer-events:auto;touch-action:manipulation;
+ color:#f1fafc;background:linear-gradient(145deg,#103243f7,#051a29f5);
+ border:1px solid #a4e8fb45;border-radius:19px;box-shadow:0 5px 22px #00102030;
+ text-align:center;font:600 14px Space,system-ui;font-variant-numeric:tabular-nums
+}
+#liveControls[data-mode=weatherPanel]{--accent:#93dafe}
+#liveControls :is(.liveTitle,.liveStepper,.liveRow){display:flex;align-items:center;gap:6px}
+#liveControls .liveTitle strong{flex:auto;text-align:left;font-size:13px}
+#liveControls .liveTitle svg{width:21px;height:21px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round}
+#liveControls[data-mode=clockPanel] .cloudFace,#liveControls[data-mode=weatherPanel] .clockFace{display:none}
+#liveControls button{
+ background:#1b4054;color:inherit;min-width:0;min-height:0;height:34px;padding:0 4px;border:1px solid #b8e3fd33;border-radius:11px;
+ font:inherit;cursor:pointer;letter-spacing:normal;line-height:1;white-space:nowrap
+}
+#liveControls .liveTitle button{width:29px;height:29px;border-radius:50%;background:#ffffff09;font-size:19px;color:#d5eafb}
+#liveControls .liveStepper{margin:7px 0 10px}
+#liveControls .liveStepper button{width:37px;height:39px;color:var(--accent);font-size:25px}
+#liveControls .liveStepper div{flex:1}
+#liveValue{color:var(--accent);font-size:15px}
+#liveTrack{display:block;border-radius:6px;height:4px;margin:7px 6px 0;background:linear-gradient(to right,var(--accent) var(--pos),#ffffff26 var(--pos))}
+#liveTrack:after{content:'';display:block;position:relative;left:var(--pos);width:8px;height:8px;border-radius:50%;background:var(--accent);transform:translate(-50%,-2px)}
+#liveControls .liveRow button{flex:1;font-size:12px}
+#liveControls .liveRow button:first-child{flex:1.2;color:var(--accent);background:#24726066}
+#liveControls button:disabled{opacity:.35;cursor:default}
+#liveControls button:enabled:is(:hover,:focus-visible){border-color:var(--accent);background:#256578}
+#liveControls button:enabled:active{transform:scale(.94)}
+#liveHint{display:block;color:#b3ccdb;margin-top:8px;font:600 11px Space,system-ui}
+#hud:has(#liveControls[data-mode=clockPanel]:not([hidden])) #timePace{display:none}
+body:has(#padWheel:not([hidden])) #liveControls{visibility:hidden}
+body #hud:has(#liveControls:not([hidden])) #pacing{right:calc(var(--edge,12px) + 110px);top:var(--edge,12px);transform:none;width:auto;padding:6px 10px}
+body #hud:has(#liveControls:not([hidden])) #pacing>:not(.fpsLive),body #hud:has(#liveControls:not([hidden])) #pacing .fpsLive span{display:none!important}
+body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCard{top:calc(192px + clamp(64px,10dvh,86px))!important;max-height:calc(100dvh - 275px);overflow:auto}
+@media(min-width:746px){
+ #hud #seedKit:not([hidden])~#liveControls{right:calc(51px + min(303px,max(220px,44dvh),81vw));top:clamp(67px,12dvh,106px)}
+}
+@media(max-height:540px) and (min-width:550px){
+ #hud #seedKit:not([hidden])~#liveControls{top:55px;right:calc(28px + min(38vw,100dvh - 177px))}
+}
+@media(max-width:940px),(max-height:540px){
+ #hud #liveControls{width:200px;padding:5px 6px 7px}
+ #liveControls .liveStepper{margin:3px 0 5px}
+ #liveControls .liveRow button{height:31px}
+ #liveHint{margin-top:5px}
+}
+@media(max-width:550px){
+ #hud #liveControls{right:6px;top:64px}
+ body #hud:has(#liveControls:not([hidden])) #pacing{display:none}
+}
+
+.postTarget[data-primary=true] svg{box-shadow:0 0 0 3px #062b39aa,0 2px 12px #061925aa}
+.postTarget[data-primary=true][data-pad=false]::after{content:"J";bottom:-9px;background:#0c3044;color:white;font:700 12px/16px system-ui;width:24px;border:1px solid #8be8de;border-radius:7px;z-index:1}
+
+/* Use the same quiet reveal for radial pickers and pinned controls. */
+@keyframes toolReveal{from{opacity:0;translate:0 7px;scale:.96}to{opacity:1;translate:0;scale:1}}
+@media(prefers-reduced-motion:no-preference){
+ :is(#seedKit,#liveControls,#godBar,#padWheel):not([hidden]),#itemDial[open]{animation:toolReveal .19s cubic-bezier(.22,.8,.28,1)}
+}
+#padWheel{
+ width:min(86vmin,690px);background:radial-gradient(closest-side,#123f52e6,#061c2edb 59%,#84cde499 59.4%,#102b3ec9 59.7%,#071d2edb 74%,#0b1a2acc 75%);
+ box-shadow:0 0 0 100vmax #0011223b,0 6px 36px #0005
+}
+#hud #liveControls:not([hidden]){
+ top:auto;right:var(--edge,14px);bottom:max(12px,env(safe-area-inset-bottom));width:206px;
+ background:linear-gradient(145deg,#103243cc,#051a29db);backdrop-filter:blur(7px);
+ border:1px solid #c5f5ff38;box-shadow:0 7px 24px #0310213d
+}
+#hud #liveControls .liveTitle svg{width:24px;height:24px;fill:#8debd61c}
+#hud #liveControls .liveStepper{margin:5px 0 7px}
+#hud #liveControls .liveStepper button{border-radius:50%;width:34px;height:34px}
+#hud #liveControls #liveHint{font:600 11px Space,system-ui;color:#c9e0ed}
+#hud #seedKit:not([hidden])~#liveControls:not([hidden]){
+ top:auto;right:var(--edge,14px);bottom:calc(144px + clamp(190px,min(33vw,39dvh),248px))
+}
+@media(max-height:600px){
+ #hud #seedKit:not([hidden])~#liveControls:not([hidden]){
+  right:calc(48px + clamp(190px,min(33vw,39dvh),248px));bottom:12px;width:196px
+ }
+}
+@media(max-width:560px){
+ #hud #seedKit:not([hidden])~#liveControls:not([hidden]){right:8px;bottom:calc(138px + clamp(178px,51vw,220px))}
+}
+#skySwitches #naturalMeteors{grid-column:1/-1}
+#tableActions header{gap:7px}
+#tableActions header button{min-width:32px;padding:5px 9px;border-radius:12px}
+#tableActions header [data-cycle]{font-size:19px;line-height:1}
+#tableActions header [data-grab]{margin-left:auto;color:#132732;background:#8bf1d8;font-weight:700}
+#tableActions header [data-close]{margin-left:0}
+#tableActions small{display:block;max-width:100%;text-align:center;padding-block:3px}
+#tableActions header button[hidden]{display:none}
+
+#hud #belt{max-width:96vw;box-sizing:border-box}
+#hud #belt button{flex-shrink:1;min-width:0}
+#hud #belt svg{max-width:100%}
+#hud #tool13 svg{stroke:none}
+#hud #contextAction,#hud #toolHint:not(:empty),#dialKeys,#tableActions footer{font-size:clamp(14px,1.03vw,18px);line-height:1.3}
+#hud #contextAction kbd,#hud #toolHint kbd{font-size:1em}
+@media(max-width:600px){
+ #hud #belt{gap:2px;padding:3px}
+ #hud #belt button{padding:2px}
+ #hud #belt small{display:none}
+}

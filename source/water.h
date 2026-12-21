@@ -2,7 +2,7 @@
 // land pass intact. Cache the static shoreline, never cache wave phase.
 namespace tide {
 constexpr int D=196;
-struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;};
+struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional;};
 Node cache[D][D];
 struct Point{V p; U color;bool water;float z,bed;Node *bank;};
 // A wet/dry edge ends where the bed meets the water plane. In particular
@@ -86,7 +86,7 @@ void garden(){
   if((id&7)>4)continue;
   float x=(u+rand1(id+2))*2,y=(v+rand1(id+3))*2;
   float d=root(sq(x-X)+sq(y-Y));
-  if(d>19||count>CAP-55000)continue;
+  if(d>19||count>vertexLimit-55000)continue;
   float depth=waterDepth(x,y);
   if(depth<1.4f)continue;
   V base={x,y,freeSurface(x,y)-depth-.17f};
@@ -112,7 +112,7 @@ void garden(){
 }
 void draw(){
  total=0;
- if(h>=145||count>CAP-75000)return;
+ if(h>=145||count>vertexLimit-75000)return;
  // Include a visible edited shore even when the camera is outside its tile.
  bool fine=runoff::flood::near(X,Y);
  if(runoff::tiles){
@@ -164,10 +164,11 @@ void draw(){
   auto &a=cache[U(u+33554432)%D][U(v+33554432)%D];
   U &flowStamp=lastFlow[U(u+33554432)%D][U(v+33554432)%D];
   U bedRev=bedCache::at(x,y);
-  bool fresh=a.i!=int(x)||a.j!=int(y)||bedCache::dirty(x,y,a.stamp,bedRev);
+  bool regional=regions::near(x,y);
+  bool fresh=a.regional!=regional||a.i!=int(x)||a.j!=int(y)||bedCache::dirty(x,y,a.stamp,bedRev);
   a.stamp=bedRev;
   U excluded=fresh?0:a.excluded;
-  auto *bed=regions::near(x,y)?&columns[U(u+33554432)%D][U(v+33554432)%D]:nullptr;
+  auto *bed=regional?&columns[U(u+33554432)%D][U(v+33554432)%D]:nullptr;
   if(bed&&fresh)*bed={terrainZ(x,y),-1};
   U stamp=fine||runoff::reach::count||bed?runoff::stamp(x,y,excluded,bed):0;
   a.excluded=excluded;
@@ -186,7 +187,7 @@ void draw(){
     z+=flow.lift;
    }
    float warp=fresh?4.4f*(noise(.025f*x,.025f*y)-.5f):a.warp;
-   a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded};
+   a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded,regional};
    if(flow.depth>0)a.current=runoff::current(int(x),int(y));
    if(flow.depth>=0){
 

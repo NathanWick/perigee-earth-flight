@@ -19,7 +19,10 @@ for(const third of [false,true]){
   assert(Math.abs(Math.abs(v[near-2])-a)<.001)
  }
 }
+assert(!m.tallRock(x,y,.25),'small rocks must allow NPC travel')
+assert(m.rockTread(x,y,z)>=z+h-.01,'hoof support at the crest')
 m.harvestBrush(i,j,kind-2)
+assert.equal(m.rockTread(x,y,z),z)
 assert(Math.abs(pose()[29]-pose()[32])<.02,'harvested rock still lifted a boot')
 s.third=true
 // Plant only the lead boot on a real horizontal timber.
@@ -65,8 +68,8 @@ assert.deepEqual(run(true),normal)
 assert(normal.at(-1)[2]>10)
 console.log('Independent boot clearance, contact removal, downhill sway and identical sprint traces')
 
-// A stationary orbit changes the lens, not the avatar or the direction
-// of the first stride. Test both directions past a full front view.
+// Orbit holds the suit still. The first stride follows the lens, then
+// the suit pivots into it. Exercise both turns through a front view.
 for(const sign of [-1,1]){
  at(0,-38)
  Object.assign(s,{third:true,walk:true,feet:0,jump:0,jv:0,v:0,east:0,north:0,falling:false,skid:0})
@@ -76,15 +79,17 @@ for(const sign of [-1,1]){
  assert(Math.abs(front[11]+s.yaw)<1e-5,'the suit turned with the camera')
  for(let i=0;i<100;i++)step()
  assert.equal(pose()[11],front[11])
- const start=g.local()
+ const start=g.local(),yaw=s.yaw
  step({forward:1})
- assert(s.north>0&&Math.abs(s.east)<.0001)
- assert(Math.abs(s.yaw)>3,'camera snapped on first stride')
- for(let i=0;i<60;i++)step({forward:1})
- assert(Math.abs(s.yaw)<1e-7&&Math.abs(pose()[11])<1e-6)
- assert(g.local()[1]>start[1]+1)
+ assert(s.north<0&&Math.abs(s.east/s.north)<.02)
+ assert(Math.abs(s.yaw-yaw)<1e-6&&Math.abs(pose()[11])>3)
+ for(let i=0;i<15;i++)step({forward:1})
+ assert(Math.abs(pose()[11])>1&&Math.abs(pose()[11])<2.6,'gradual pivot')
+ for(let i=0;i<45;i++)step({forward:1})
+ assert(Math.abs(s.yaw-yaw)<1e-5&&Math.abs(pose()[11])<1e-6)
+ assert(g.local()[1]<start[1]-1)
 }
 s.third=false
-step({look:1})
-assert(!s.walkOrbit&&s.yaw>0)
-console.log('Stationary front and rear views, preserved stride direction and first-person look passed')
+const initialYaw=s.yaw;step({look:1})
+assert(!s.walkOrbit&&s.yaw>initialYaw)
+console.log('Stationary front and rear views, camera-relative stride and first-person look passed')

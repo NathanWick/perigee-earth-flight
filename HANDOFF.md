@@ -1,8 +1,16 @@
 # No Man’s Craft
 
-## Pick up the project
+## Start here · Build 170
 
-The last published build at export was [v73](https://perigee-earth-flight-4n7.beautifulchant8.chatgpt.site/). The two branches deliberately separate the playable baseline and unfinished changes.
+**Use [`work/timber-v74`](https://github.com/NathanWick/perigee-earth-flight/tree/work/timber-v74) for development.** The branch name dates back to build 74. GitHub's default branch, `main`, still contains the historical v73 baseline. If the game opens with old controls, check the branch and the first `data-release` entry in [source/shell.html](source/shell.html).
+
+To reproduce this specific handoff, use the [build-170 tag](https://github.com/NathanWick/perigee-earth-flight/tree/build-170). Read the [graphics handoff for Claude](docs/claude-graphics.md) for the clone command, local build, renderer map, current work and the next assignment. Read [AGENTS.md](AGENTS.md) before editing. Use a disposable browser profile for playtests. Existing saves belong to the player's original origin. GitHub does not hold a copy of those saves or live co-op rooms.
+
+Builds 153–170 add Wildhaven Zoo and Juniper City, gardening and tool changes, post locking, improved planting, wildlife and movement, planetary tools, forest succession, ore deposits and disaster flyovers. Build 170 fixes stretched distant trees and synchronizes the blast's visible front, sound and camera response. The [in-game changelog](source/shell.html) has the player-facing history. For the full change since the previous Git backup, use `git diff d9df75e..HEAD` in a full clone.
+
+## Historical export
+
+At the original export, [v73](https://perigee-earth-flight-4n7.beautifulchant8.chatgpt.site/) was the published baseline. The following notes document earlier milestones.
 
 | Ref | Contents |
 | --- | --- |

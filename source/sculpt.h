@@ -38,7 +38,9 @@ API(tilled) int worked(int x,int y){
 float surfacePlan[21*21][2];
 API(digSkin) float* digSkin(){return surfacePlan[0];}
 int brush(int x,int y,int cm,int id,bool preview=false){
- bool plow=id==19,hand=id==32||id==38;
+ // One reserved code below the tractor grade range. Hand hoeing tags
+ // the addressed soil square without grading its neighbours or moving water.
+ bool plow=id==19,hoe=plow&&cm==-51200001,hand=id==32||id==38;
  // Carry the hitch centre at 1/16 m resolution in the low byte of
  // each journal entry. The absolute grade above it is in centimetres.
  float ox=0,oy=0;
@@ -51,7 +53,7 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  // A fixed invert keeps successive square cuts flush. The outer metre
  // interpolates up to the bank and the corners retain a small bevel.
  if(id==43){mode=3;r=2;}
- if(plow){mode=3;r=3;}
+ if(plow){mode=3;r=hoe?0:3;}
  if(id==38)r=3;
  if(id==37)r=10; // Wide aerial backfill only restores missing soil.
  if(hand){
@@ -83,6 +85,7 @@ int brush(int x,int y,int cm,int id,bool preview=false){
   // Reject cliffs and never re-cut an already prepared patch. Soil
   // state and bed offsets replay together without consulting live water.
   if(plow){
+   if(hoe)delta=0;
    if(ab(delta)>1.25f||at(i,j).tilled)continue;
    f=1;
   }

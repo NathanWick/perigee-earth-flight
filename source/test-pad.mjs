@@ -83,7 +83,7 @@ function keyboardWheel(ship){
  assert.match($('wheelTip').textContent,/Enter/)
  assert.match($('wheelCancel').textContent,/Esc/)
  assert.equal(commands.find(i=>i.dataset.action==='craft').hidden,ship)
- assert.equal(commands.find(i=>i.dataset.action==='sprint').hidden,ship)
+ assert.equal(commands.find(i=>i.dataset.action==='groupSpeed').hidden,ship)
  for(let i=0;i<3;i++)keyboard('ArrowLeft')
  assert.equal(dial.dataset.choice,'groupView')
  keyboard('Enter')
@@ -116,6 +116,10 @@ assert.equal(game.s.tilt,heldAim)
 padDevice.axes=[.5,-.75,.62,-.46]
 let c=step()
 assert(classes.has('gamepad')&&c.forward>.55&&c.forward<1&&c.side>.32&&!c.boost&&c.look>.3&&c.vertical<-.1)
+game.s.scoped=true
+const aim=step()
+assert(Math.abs(aim.look/c.look-1.05)<.01&&Math.abs(aim.vertical/c.vertical-1.05)<.01,'aim keeps normal turn authority')
+game.s.scoped=false
 padDevice.axes=[0,-1,0,0]
 for(let j=0;j<40;j++)step(6)
 assert(Math.abs(game.s.v-3.2)<.02,'LT must not sprint')
@@ -186,10 +190,21 @@ console.log('Tool modes change once while walking, running and descending withou
 // Moving the wood must leave the stick live on every input frame.
 const kit=game.fieldcraft
 kit.padMove=nudge=>{events.push(nudge?'nudge':'lift');kit.placing=true;return true}
+kit.moveGroupSize=3
+kit.beamKey=k=>events.push(k)
+game.trail.axe=true
+padDevice.axes[1]=-1
+for(const c of [step(6),step(6),step()])assert.equal(c.forward,1)
+assert(kit.placing)
+kit.placing=false
+step(2,6);step(2);step()
+assert.deepEqual(events.splice(0),['lift','Slash'],'LT lifts a joined build once, X + LT changes cut scope')
+delete kit.moveGroupSize;delete kit.beamKey;delete game.trail.axe
+padDevice.axes.fill(0);step()
 tap(3);kit.placing=false
-step(5);step(5,3);step(5);step();kit.placing=false
-step(3,5);step();kit.placing=false
-assert.deepEqual(events.splice(0),['lift','nudge','nudge'],'Shoulder release must not cycle snap or tools')
+step(2);step(2,3);step(2);step();kit.placing=false
+step(3,2);step();kit.placing=false
+assert.deepEqual(events.splice(0),['lift','nudge','nudge'],'Utility release must not cycle snap or tools')
 delete kit.padMove
 Object.assign(kit,{placing:true,joining:true,wallMove:true,padBuild(action){events.push(action)}})
 padDevice.axes[1]=-1
@@ -202,13 +217,16 @@ for(const button of [12,13,15,11,2,10,7]){
  assert(Math.abs(game.s.v-3.2)<.02)
 }
 assert.deepEqual(events.splice(0),['up','down','right','adjust','turn','stand','place'])
-for(const input of [step(4),step(4,11),step(4),step()])assert.equal(input.forward,1)
-assert.deepEqual(events.splice(0),['face'],'LB + R3 should re-centre without opening Adjust or cycling tools')
-assert(step(4,10).boost)
-assert(step(4).boost&&step().boost)
-assert(!step(4,10).boost)
+for(const input of [step(6),step(6,11),step(6),step()])assert.equal(input.forward,1)
+assert.deepEqual(events.splice(0),['face'],'LT + R3 should re-centre without opening Adjust or cycling tools')
+assert(step(6,10).boost)
+assert(step(6).boost&&step().boost)
+assert(!step(6,10).boost)
 assert(!step().boost)
 assert.deepEqual(events,[], 'Instant run while carrying must not rotate, stand, cycle snap or drop')
+tap(4);tap(5)
+step(6);step(6,14);step();step(6);step(6,15);step();tap(6)
+assert.deepEqual(events.splice(0),['slot-1','slot1','previous','snap','shape'])
 function holdRun(){
  for(let i=0;i<36;i++)assert.equal(step(10).forward,1)
  return step()
@@ -226,10 +244,41 @@ for(let i=0;i<20;i++){
 step()
 assert.deepEqual(events,[],'Climbing should never join the piece')
 game.s.wings=false;game.s.jump=game.s.jv=0
+// The first Cross/A of a flight command must never join or drop a piece.
+step()
+tap(0);tap(0)
+assert(game.s.wings&&kit.placing)
+for(let j=0;j<30;j++)step()
+assert.deepEqual(events,[])
+tap(0);tap(0)
+assert(game.s.gliding||!game.s.wings)
+Object.assign(game.s,{wings:false,gliding:false,landLatch:false,jump:0,jv:0})
+step();tap(0)
+for(let j=0;j<26;j++)step()
+assert.deepEqual(events.splice(0),['join'])
+tap(0);step(7);step()
+for(let j=0;j<26;j++)step()
+assert.deepEqual(events.splice(0),['place'],'placing cancels pending join')
 kit.placing=kit.joining=false
+globalThis.fieldItems={heldItem:{},primary(){events.push('put down');return true}}
+tap(0);tap(0)
+assert(game.s.wings)
+assert.deepEqual(events,[])
+tap(7)
+assert.deepEqual(events.splice(0),['put down'])
+delete globalThis.fieldItems
+Object.assign(game.s,{wings:false,gliding:false,landLatch:false,jump:0,jv:0})
+step()
 kit.binding=true;kit.bindAction=()=>events.push('bind')
 assert.equal(step(7).forward,1)
 assert.deepEqual(events.splice(0),['bind'])
+kit.bindPending=true
+tap(0);tap(0)
+assert(game.s.wings)
+assert.deepEqual(events,[])
+kit.bindPending=false
+Object.assign(game.s,{wings:false,gliding:false,landLatch:false,jump:0,jv:0})
+step()
 kit.beamKey=k=>{if(k==='Enter'){events.push('use');return true}}
 assert.equal(step(0).forward,1)
 step()
@@ -285,7 +334,7 @@ function confirm(){padDevice.axes.fill(0);tap(0)}
 function testRing(ship){
  step(4,5);game.step(t+=1010)
  const main=visible(),found=[]
- assert.deepEqual(main.map(i=>['god','sprint'].includes(i.dataset.action)?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world',...(ship?[]:['craft','sprint']),'pilot','view','soundKey','nav'])
+ assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','speed']),'pilot','view','soundKey','nav'])
  const geometry=()=>visible().map(item=>[item.style.left,item.style.top,item.style.width,item.style.height])
  const before=geometry()
  for(const parent of main){
@@ -307,9 +356,12 @@ function testRing(ship){
   assert.equal(dial.dataset.page,kind)
   assert.equal(dial.dataset.choice,'','held direction must not pick a destination')
   const items=visible(),fixed=geometry()
-  assert(items.length>1&&items.length<=11)
+  assert(items.length>1&&items.length<=(kind==='clock'?12:11))
+  if(kind==='clock')assert.deepEqual(items.map(i=>i.dataset.action),['clockPanel','hour','day','week','month','twoMonths','decade','clockStop','clockSlow','clockNormal','clockFast','clockRush'])
   if(kind==='vehicles')assert.deepEqual(items.map(i=>i.dataset.action),['buggy','roadster','tractor','front','ski'])
-  if(kind==='warp')assert.equal(items.length,10)
+  if(kind==='warp')assert.equal(items.length,ship?10:11)
+  if(!ship&&kind==='warp')assert(items.includes(action('city')))
+  if(!ship&&kind==='crew')assert(items.includes(action('wildpark')))
   if(kind==='view')assert(items.includes(action('character')),'Character must be available in Settings')
   // Rotate straight to another sector without centring first.
   if(kind==='warp'){point(items[2]);assert.equal(dial.dataset.choice,'mountain')}
@@ -337,7 +389,7 @@ function testRing(ship){
  }
  const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined)
  assert.equal(found.includes('roadster'),!ship)
- assert.equal(found.length,ship?42:39)
+ assert.equal(found.length,ship?54:57)
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
  point(action(ship?'groupPilot':'groupWarp'));confirm()
  point(action(ship?'orbitHold':'coast'))
@@ -372,12 +424,28 @@ assert(dial.hidden&&game.s.rover.tractor)
 tap(13);assert(game.s.rover.plow)
 tap(13);assert(!game.s.rover.plow)
 tap(3);assert(!game.s.rover)
-for(const enabled of [true,false]){
+assert.equal(step().flightBoost,3)
+for(const factor of [4,2,3,0]){
  step(4,5);game.step(t+=1010)
- point(action('sprint'));confirm()
+ point(action('groupSpeed'));confirm()
+ assert.equal(dial.dataset.page,'speed')
+ point(action('sprint'+factor));confirm()
  assert(dial.hidden)
- assert.equal(step().superSprint,enabled)
+ const c=step()
+ assert.equal(c.flySprint,!!factor)
+ assert.equal(c.superSprint,false)
+ assert.equal(c.flightBoost,factor||3)
 }
+$('airSprint').onclick()
+assert(step().flySprint&&!step().superSprint)
+step(4,5);game.step(t+=1010)
+point(action('groupSpeed'));confirm()
+point(action('runSprint'));confirm();step()
+assert(step().superSprint&&step().flySprint)
+$('airSprint').onclick()
+assert(step().superSprint&&!step().flySprint)
+$('sprintSpeed').onclick()
+assert(!step().superSprint&&!step().flySprint)
 step(4,5);game.step(t+=1010)
 point(action('god'));confirm();step()
 assert(dial.hidden)
@@ -461,19 +529,28 @@ Object.assign(game.s,{walk:true,body:0,landed:true})
 step()
 assert(classes.has('dualsense')&&$('padState').textContent.includes('DualSense'))
 assert(!$('padHints').textContent.includes('Wheel'),'No persistent controls banner')
+const dialInputs=[]
+globalThis.garden={walking:true,groundPad(edge,dial){dialInputs.push(dial)}}
+padDevice.axes[2]=.92
+tap(4);tap(5)
+assert.deepEqual(events.splice(0),['slot-1','slot1'])
+assert(!dialInputs.some(Boolean),'shoulders while looking must not steer the garden dial')
+step(6);assert(dialInputs.at(-1));step()
+padDevice.axes.fill(0)
+delete globalThis.garden
 globalThis.fieldSession='pond'
 globalThis.fieldStation={release(){events.push('openBank')}}
-step(4);step(4,15);step(4,15);step()
+step(2);step(2,15);step(2,15);step()
 assert.equal(events.pop(),'openBank')
-assert(!events.includes('openBank'),'one release per bumper chord')
+assert(!events.includes('openBank'),'one release per utility chord')
 delete globalThis.fieldStation;delete globalThis.fieldSession
 game.waterLab.active=true
 tap(12);tap(13)
 assert(!events.includes('pour')&&game.waterLab.active)
-step(4);step(4,12);step(4,12);step()
+step(2);step(2,12);step(2,12);step()
 assert.equal(events.pop(),'pour')
 assert(!events.includes('pour'),'held chord must only drop water once')
-step(4);step(4,13);step()
+step(2);step(2,13);step()
 assert.equal(events.pop(),'exitWater')
 assert(!game.waterLab.active)
 wheel(14);assert.equal(game.panel,'bonds')

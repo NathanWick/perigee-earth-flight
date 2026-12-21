@@ -33,7 +33,7 @@ globalThis.fieldCheck=(()=>{
   $('fieldKind').textContent=kind;$('fieldName').textContent=title;$('fieldState').textContent=state
   $('fieldRemove').hidden=!remove
   $('fieldRemove').onclick=remove||null
-  if(remove)$('fieldRemove').textContent=pad.using?pad.legend('LB + R3 · Unwrap'):'Shift + U · Unwrap'
+  if(remove)$('fieldRemove').textContent=pad.using?pad.legend('X + R3 · Unwrap'):'Shift + U · Unwrap'
   if(rows.length!==meters.length||meters.some(([icon],i)=>rows[i].dataset.gauge!==icon)){
    rows=meters.map(([icon])=>{const r=row(icon);r.dataset.gauge=icon;return r})
    $('fieldMeters').replaceChildren(...rows)
@@ -59,7 +59,7 @@ globalThis.fieldCheck=(()=>{
  }
  function draw(p){
   if(!item)return
-  if(item.actor!==s||!s.walk||s.body||s.riding||s.rover||s.trip||globalThis.godMode?.active)return close()
+  if(item.actor!==s||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.riding||s.rover||s.trip||globalThis.godMode?.active)return close()
   if(hidden||paused||panel.hidden&&s.time<refreshAt){panel.hidden=true;return}
   const q=item.locate()
   if(!q||!Number.isFinite(q.x+q.y+q.z)){
@@ -74,9 +74,10 @@ globalThis.fieldCheck=(()=>{
   if(Math.hypot(dx,dy)>165)return close()
   const pt=pointInView(p,dx,dy,q.z-alpine.height(p)-p.h)
   if(!pt||pt[0]<0||pt[0]>W||pt[1]<0||pt[1]>H)return
-  const [u,v]=pt,a=bottom.left*W/innerWidth,b=(bottom.top+35)*H/innerHeight
+  const left=bottom.right<=innerWidth/2
+  const [u,v]=pt,a=(left?bottom.right:bottom.left)*W/innerWidth,b=(bottom.top+35)*H/innerHeight
   ctx.save();ctx.lineWidth=1.35*dpr;ctx.strokeStyle='#b7fcefbc'
-  ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(a-18*dpr,b);ctx.lineTo(u,v);ctx.stroke()
+  ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(a+(left?18:-18)*dpr,b);ctx.lineTo(u,v);ctx.stroke()
   ctx.beginPath();ctx.arc(u,v,6*dpr,0,Math.PI*2);ctx.fillStyle='#123442c9';ctx.fill();ctx.stroke()
   ctx.beginPath();ctx.arc(u,v,2.5*dpr,0,Math.PI*2);ctx.fillStyle='#b0ffee';ctx.fill()
   ctx.restore()

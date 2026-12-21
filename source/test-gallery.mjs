@@ -50,6 +50,17 @@ for(let i=0;i<species.length;i++){
  spawnLife.adopt(r.id)
  assert.equal(visitor(),undefined)
 }
+// A trapped, alarmed deer must hold its bearing until a route opens.
+replay(null);g.lagoon(false);spawnLife.place(0)
+const deer=visitor(),{x:dx,y:dy,a:yaw}=deer
+deer.fright={dir:yaw, end:s.time+5}
+m.placedItem(dx,dy,deer.z-.3,.85,3)
+for(let i=0;i<75;i++){s.time+=1/60;visitor()}
+assert(Math.abs(deer.a-yaw)<.02 && Math.hypot(deer.x-dx,deer.y-dy)<.01)
+m.clearPlaced()
+for(let i=0;i<100;i++){s.time+=1/60;visitor()}
+assert(Math.hypot(deer.x-dx,deer.y-dy)>1,'deer did not resume escape')
+spawnLife.adopt(deer.id)
 spawnLife.place(73);time+=12;assert(visitor());time+=169;assert(!visitor())
 assert.equal(data.size,0)
 console.log('137 animals spawn in front of player, register as selectable, leave on adoption or time out without changing saves')

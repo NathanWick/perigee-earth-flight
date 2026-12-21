@@ -16,11 +16,12 @@ const vault=globalThis.worldVault=openWorldVault(fieldStorage({crypto,localStora
 await vault.open()
 const player={walk:true,feet:m.elevation(415,128),jump:3,lat:0,lon:0,yaw:0,pitch:.4,time:0}
 const eye=player.feet
-const stub=()=>({children:[],append(b){this.children.push(b)},style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},setAttribute(){},querySelectorAll:()=>[],addEventListener(){}})
+const stub=()=>({children:[],append(b){this.children.push(b)},style:{setProperty(){},removeProperty(){}},removeAttribute(){},classList:{toggle(){},add(){},remove(){}},setAttribute(){},querySelectorAll:()=>[],addEventListener(){}})
 const ui=new Map(),$=id=>{if(!ui.has(id))ui.set(id,stub());return ui.get(id)}
+$('levelOptions').children=Array.from({length:5},stub)
 const alpine={hydro:()=>m,local:q=>q.chart??(q===player?[415,128]:[Math.round(q.lon*6371000),128]),flowStep:dt=>m.flowStep(dt),height:()=>eye}
 const forge=Function('s','alpine','$','fieldcraft','document','window',`
- const started=true,room='',paused=false,panel='',R=6371000,HOME_LAT=0,innerHeight=680
+ const started=true,room='',paused=false,panel='',R=6371000,HOME_LAT=0,HOME_LON=0,innerHeight=680,innerWidth=1240,H=680,W=1240
  let keys,drag,footTap,flightTap,lastTime
  const smooth=(a,b,x)=>Math.max(0,Math.min(1,(x-a)/(b-a))),mix=(a,b,t)=>a+(b-a)*t
  const earthStudio={surveyCamera:(lat,lon,h,yaw,pitch)=>({lat,lon,h,yaw,pitch,basis:[[1,0],[0,1]]})}
@@ -31,12 +32,28 @@ const forge=Function('s','alpine','$','fieldcraft','document','window',`
  function displace(p,e,n){chartMove(p,e,n)}
  function arriveEarth(q){Object.assign(s,q)}
  function draw(){}
+ const ctx=new Proxy({
+  createRadialGradient:()=>({addColorStop(){}}),
+  moveTo(x,y){this.a=[x,y]},lineTo(x,y){this.b=[x,y]},
+  stroke(){if(this.strokeStyle==='#f8fffee0')fieldcraft.line=[this.a,this.b]}
+ },{get:(o,k)=>o[k]??(()=>{})})
+ function toBasis(b,v){return v}
+ function pointInView(p,e,n,z){
+  const a=Math.cos(p.yaw),b=Math.sin(p.yaw),k=H/(-z*p.fov)
+  return [W/2+k*(e*a-n*b),H/2-k*(e*b+n*a),k]
+ }
+ alpine.sight=alpha=>{
+  fieldcraft.line=null
+  godMode.overlay(godMode.camera,alpha)
+  return fieldcraft.line
+ }
  function notify(){}
  function prepareFlight(){}
  function releaseSteering(){}
  function updateAudio(){}
  ${js('forge')}
  ${js('survey')}
+ ${js('action-dial')}
  ${js('god')}
  return forge
 `)(player,alpine,$,{clear(){},travel(){}},{body:stub(),createElement:stub},stub())
@@ -44,6 +61,21 @@ forge.attach(m);m.liveFlow(1)
 const run=n=>{for(let j=0;j<n;j++)godMode.frame(.1)}
 assert(godMode.map());run(29)
 assert.equal(godMode.camera.h,1280,'map uses the survey camera after a shorter rise')
+const checkSight=alpha=>{
+ const [[x,y],[u,v]]=alpine.sight(alpha)
+ assert(Math.abs(x-u)<.001&&y-v>=54&&y-v<=84,'Readable north-facing sector')
+}
+checkSight(1)
+godMode.pad([],{6:true},0,0,6);run(55)
+assert.equal(godMode.camera.h,11000000)
+assert(!godMode.camera.observer)
+checkSight(0)
+player.yaw=Math.PI/2
+const [[x0,y0],[x1,y1]]=alpine.sight(0)
+assert(x1-x0>50&&Math.abs(y1-y0)<.01,'East in orbit')
+player.yaw=0
+$('godSight').onclick();assert.equal(alpine.sight(0),null)
+$('godSight').onclick()
 $('godBack').onclick();run(44)
 for(const sign of [-1,1]){
  player.lat=sign*89.6*Math.PI/180
@@ -53,7 +85,9 @@ for(const sign of [-1,1]){
  const p=godMode.camera
  godMode.pad({14:true},[],0,0,.016);run(1)
  assert.equal(godMode.camera.h,p.h);assert.equal(p.lat,godMode.camera.lat)
- assert(!$('godBar').hidden&&!$('godRing').hidden)
+ assert(!$('godBar').hidden&&$('godRing').hidden)
+ $('earthTools').onclick();$('godTools').children[0].onclick();run(1)
+ assert(!$('godRing').hidden)
  assert.equal(godMode.camera.chartEast,1)
  assert.equal($('godRing').style.transform,'translate(-50%,-50%) scaleY(1)')
  godMode.pad([],[],0,0,2,.3,-1);run(2)
@@ -72,6 +106,18 @@ $('godBack').onclick();run(44)
 delete player.rover
 godMode.enter();run(29)
 assert.equal(godMode.camera.h,85)
+const closePlayer=godMode.camera.observer
+assert(closePlayer?.cone&&closePlayer.x===415&&Math.abs(closePlayer.z-eye-1.72-player.jump)<.0001)
+godMode.pad({14:true},[],0,0,.016);godMode.pad({0:true},[],0,0,.016);run(1)
+assert.equal(godMode.camera.observer.cone,false)
+$('godSight').onclick();run(1)
+assert.deepEqual(godMode.camera.observer,closePlayer)
+godMode.pad({15:true},[],0,0,.016)
+$('godApply').onclick();assert.equal(forge.history().length,0)
+godMode.pad({13:true},[],0,0,.016)
+godMode.pad({0:true},[],0,0,.016)
+assert(!$('godTools').hidden)
+godMode.pad({0:true},[],0,0,.016)
 const target=godMode.camera.lon
 godMode.pad([],[],0,0,.8,.75,-1);run(1)
 const orbit=godMode.camera
@@ -109,11 +155,32 @@ godMode.pad([],[],1,0,.1);run(3)
 const destination=godMode.camera.lon
 assert(Math.abs(destination-player.lon)*6371000>1)
 $('godZoom').value=0;$('godZoom').oninput();run(55)
-assert(!godMode.active&&player.third&&Math.abs(player.lon-destination)*6371000<4,'zoom to ground at cursor')
+assert(godMode.active&&godMode.camera.h===5)
+for(const hz of [60,120,240]){
+ for(let i=0;i<hz/4;i++){
+  godMode.pad([],{6:true},0,0,1/hz)
+  godMode.frame(1/hz)
+ }
+ assert(godMode.camera.h>6,'zoom out from 5 m at '+hz+' Hz')
+ $('godZoom').value=0;$('godZoom').oninput();run(30)
+}
+function hold(n){
+ for(let i=0;i<n;i++){godMode.pad([],{7:true},0,0,.1);run(1)}
+ godMode.pad([],[],0,0,.1);run(1)
+}
+hold(5);hold(5);assert(godMode.active,'release cancels entry')
+$('godToggle').onclick()
+godMode.pad([],[],0,0,2,.4,-1);run(1)
+const facing=godMode.camera.yaw
+assert(godMode.camera.pitch<.27)
+hold(8);run(16)
+assert(Math.abs(player.yaw-facing)<.01)
+assert(!godMode.active&&!player.third&&Math.abs(player.lon-destination)*6371000<4,'zoom to ground at cursor')
 godMode.map();run(30)
 godMode.pad([],[],1,0,.11);run(2)
 const targetMap=godMode.camera.lon
 $('godZoom').value=0;$('godZoom').oninput();run(65)
+hold(14);run(16)
 assert(!godMode.active&&Math.abs(player.lon-targetMap)*6371000<4,'map without editing lands at cursor too')
 const tiles=m.flowTiles()
 const stamp=(x,y,r,kind)=>assert(forge.godEdit(x,y,r,kind))
@@ -441,6 +508,7 @@ for(const [key,value] of [['rover',{}],['swim',true]]){
  godMode.pad([],[],1,0,.15);run(2)
  const lon=godMode.camera.lon
  $('godZoom').value=1;$('godZoom').oninput();run(65)
+ hold(14);run(16)
  assert(!godMode.active&&Math.abs(player.lon-lon)*6371000<4,key+' map endpoint')
  delete player[key]
 }
@@ -480,3 +548,54 @@ assert(m.waterDepth(-3340,0)>up+.4&&m.waterDepth(-3260,0)<down-1,'drawn reach ca
 freshChart()
 assert.equal(m.terrainLevel(-3300,0),oldBed)
 console.log('Drawn spring, branching, downhill motion, dam, extension, undo, world isolation and portable replay passed')
+
+// Lock to a real water surface once. A portable save must carry that
+// grade for both local and regional brushes, independent of the source.
+const grade=forge.mapGrade
+for(const g of [grade,forge.grade]){
+ g.choose(4);g.pick(415,128);assert(g.picking)
+ const x=-3600
+ assert(m.waterDepth(x,0)>.01)
+ g.pick(x,0);assert.equal(g.cm,Math.ceil(m.terrainLevel(x,0)*100)+5)
+ assert(!g.picking)
+ g.choose(0)
+}
+grade.choose(2)
+const beforeGrade=forge.history().length
+grade.pick(415,128)
+assert(grade.picking,'reject a dry water sample')
+assert(m.waterDepth(-1100000,0)>.01)
+grade.pick(-1100000,0)
+assert(!grade.picking)
+assert.equal(grade.cm,Math.round(m.terrainLevel(-1100000,0)*100))
+assert.equal(forge.history().length,beforeGrade)
+assert(forge.godEdit(415,128,25,46,grade.cm))
+assert(Math.abs(m.terrainLevel(415,128)-grade.cm/100)<.015)
+grade.choose(3)
+grade.pick(520,189)
+assert(Number.isInteger(grade.cm))
+const plane=grade.cm
+assert(forge.godEdit(650,189,60,46,plane))
+assert(forge.godEdit(545,189,6,46,plane))
+assert.equal(forge.history().at(-1).op[3],plane)
+const savedGrades=JSON.parse(vault.unpack(vault.portable(await vault.commit({}))).entries['pg10:solo'])
+const heights=()=>[m.terrainLevel(650,189),m.terrainLevel(545,189)]
+for(const z of heights())assert(Math.abs(z-plane/100)<.015,[z,plane])
+const leveled=heights()
+freshChart()
+vault.setJournal(savedGrades);forge.world('')
+assert.deepEqual(heights(),leveled)
+assert(godMode.enter());run(35)
+$('disasters').onclick();assert($('godTools').hidden)
+$('earthTools').onclick();assert(!$('godTools').hidden)
+$('godTools').children[2].onclick()
+assert(!$('levelOptions').hidden)
+assert.equal(grade.mode,0,'reloading a world should clear its transient sample')
+assert.equal(grade.cm,null)
+for(const reference of [4,2,3,1,0]){
+ godMode.pad({15:true},[],0,0,.016)
+ assert.equal(grade.mode,reference)
+ assert.equal(grade.cm,reference===1?0:null)
+ assert.equal(grade.picking,reference>=2)
+}
+console.log('Surveyed water, dry land and sea grade, local and regional stamps, controls and portable replay passed')

@@ -104,7 +104,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
    if(edit.length===2&&key.test(x)){
     actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost) SELECT ?,?,?,?,0 WHERE EXISTS(SELECT 1 FROM terrain WHERE room=? AND author=? AND token=?)",room,author,id,JSON.stringify(edit),room,author,x))
    }else{
-    const plow=m===19&&[x,y,z].every(Number.isSafeInteger)&&Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=-51200000&&z<=230400255
+    const plow=m===19&&[x,y,z].every(Number.isSafeInteger)&&Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=-51200001&&z<=230400255
     const brush=Number.isInteger(m)&&m>=20&&m<=31
     const timber=m===61||m===62||m===63||m===232||m===233
     const torch=m===60
@@ -127,7 +127,9 @@ export async function sync(req,db,now=Date.now(),preview=false){
      z[0]===23&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&(
       z.length===8&&z[6]>=2&&z[6]<=190&&[0,1].includes(z[7])||
       z.length===9&&z[6]===7&&z[7]===2&&z[8]>=0&&z[8]<=0xffffff)||
-     z[0]===21&&z.length===3&&z[1]>=0&&z[1]<12&&z[2]>=0&&z[2]<=0xffffff||
+     z[0]===21&&z[1]>=0&&z[1]<48&&(
+      z.length===4&&z.slice(2).every(n=>Math.abs(n)<=2400000000)||
+      z[2]>=0&&z[2]<=0xffffff&&(z.length===3||z.length===5&&z[3]>=1&&z[3]<=2047&&z[4]>0&&z[4]<=640000))||
      z[0]===22&&z.length===3&&z.slice(1).every(n=>Math.abs(n)<=2400000000)||
      z[0]===10&&z.length===4&&z[1]>=5&&Math.abs(z[2])<=1024&&z[3]>=1&&z[1]+z[3]<=192||
      [18,19].includes(z[0])&&z.length===10&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&
@@ -159,7 +161,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
   for(const record of events){
    if(!Array.isArray(record)||record.length!==2||!key.test(record[0]))return response({},400)
    const [id,a]=record
-   if(!Array.isArray(a)||!Number.isInteger(a[0])||(a.length!==[7,11,6,4,7,7,4,2,5,6,15][a[0]]&&!(a[0]===0&&a.length===8&&Number.isInteger(a[7])&&a[7]>=0&&a[7]<=5)&&!(a[0]===2&&a.length===8&&Number.isInteger(a[6])&&a[6]>=0&&a[6]<=5&&a[7]===1)&&!(a[0]===1&&(a.length===12||a.length===13&&a[12]===1||a.length===14&&a[13]===1&&[0,1].includes(a[12]))&&a[11]>=.18&&a[11]<=3.6))||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
+   if(!Array.isArray(a)||!Number.isInteger(a[0])||(a.length!==[7,11,6,4,7,7,4,2,5,6,15][a[0]]&&!(a[0]===0&&a.length===8&&Number.isInteger(a[7])&&a[7]>=0&&a[7]<=5)&&!(a[0]===2&&(a.length===14||a.length===16&&Math.abs(a[14])<=Math.PI&&Number.isInteger(a[15])&&a[15]>=0&&a[15]<=8)&&a[6]===0&&(a[7]===0||a[7]===3||a[7]===2&&a[1]===0)&&a.slice(8,14).every(v=>Math.abs(v)<=3))&&!(a[0]===2&&a.length===8&&Number.isInteger(a[6])&&a[6]>=0&&a[6]<=5&&a[7]===1)&&!(a[0]===1&&(a.length===12||a.length===13&&a[12]===1||a.length===14&&a[13]===1&&[0,1].includes(a[12]))&&a[11]>=.18&&a[11]<=3.6))||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
    if(a[0]===0&&(!Number.isInteger(a[1])||Math.abs(a[1])>110000000||![0,1,2,3,4,5,6].includes(a[2])||Math.max(Math.abs(a[3]),Math.abs(a[4]))>30000000||Math.abs(a[5])>20000||Math.abs(a[6])>1))return response({},400)
    if(a[0]===4&&(!Number.isSafeInteger(a[1])||a[1]<70000000||a[1]>=100000000||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||a[4]<.8||a[4]>1.3||Math.abs(a[5])>1000||![0,1,2].includes(a[6])))return response({},400)
    if(a[0]===10&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<(a[1]?0:1)||

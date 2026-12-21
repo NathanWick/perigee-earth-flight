@@ -33,7 +33,12 @@ globalThis.shipLights=(()=>{
 function describeEdit({op,at,mine},i){
  const [,x,y,z,k]=op
  let label,kind='Built',r=.5,pos=[x+.5,y+.5]
- if(k>=20&&k<=39){
+ if(k===19){kind='Graded';label='Till'}
+ else if(k>=44&&k<=49){
+  pos=[x,y];r=Math.abs(Array.isArray(z)?z[0]:z)
+  label=['Dig','Fill','Level','Clear','Scorch','River'][k-44]
+  kind=['Dug','Raised','Graded','Removed','Removed','Dug'][k-44]
+ }else if(k>=20&&k<=39){
   pos=[x,y]
   r=k<=31?[3,6,10][(k-20)%3]:k===37?10:k===39?13:[32,38].includes(k)?3:1
   label=k<=31?['Raise','Dig','Smooth','Level'][Math.floor((k-20)/3)]:
@@ -61,6 +66,59 @@ function describeEdit({op,at,mine},i){
  else label='Block placed'
  if(!pos?.every(Number.isFinite)||Math.abs(pos[0])>3e7||Math.abs(pos[1])>1.6e7)pos=null
  return {label:label||'Edit',kind,r,pos,mine,n:i+1}
+}
+
+// Derive places from the active, undo-filtered world journal. Never
+// persist a second coordinate list that can survive a rollback or import.
+// Keep the original local build radius for inspection and safety checks.
+// Only the map groups distant locations, in discrete zoom bands.
+function activitySpan(height){
+ return height<2200?84:height<8500?360:height<32000?1600:height<150000?7200:30*1609.344
+}
+function activityAreas(history,beds=[],span=84){
+ const grid=new Map(),groups=[]
+ function add(x,y,r,type,n){
+  if(!Number.isFinite(x+y+r)||Math.abs(x)>3e7||Math.abs(y)>1.6e7)return
+  const i=Math.floor(x/span),j=Math.floor(y/span)
+  let g,dist=span
+  for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+   const row=grid.get(a+','+b)
+   if(row)for(const t of row){
+    const d=Math.hypot(t.x-x,t.y-y)
+    if(d<dist){g=t;dist=d}
+   }
+  }
+  if(!g){
+   g={x,y,left:x,right:x,top:y,bottom:y,n:0,build:0,field:0}
+   groups.push(g)
+   const key=i+','+j
+   if(!grid.has(key))grid.set(key,[])
+   grid.get(key).push(g)
+  }
+  g.left=Math.min(g.left,x-r);g.right=Math.max(g.right,x+r)
+  g.bottom=Math.min(g.bottom,y-r);g.top=Math.max(g.top,y+r)
+  if(type==='Build')g.build++
+  if(type==='Farm')g.field++
+  g.n++;g.last=n
+ }
+ history.forEach((entry,i)=>{
+  const {pos,kind,r}=describeEdit(entry,i)
+  if(!pos)return // Old records can contain just an object ID.
+  const k=entry.op[4]
+  add(pos[0],pos[1],r,k===19||k===56?'Farm':kind==='Built'?'Build':'Terrain',i)
+ })
+ for(const p of beds)if(!p.picked)add(p.x,p.y,1,'Farm',history.length)
+ const icons={
+  Build:'M3 15 16 4l13 11M7 13v15h18V13M13 28V18h6v10',
+  Farm:'M16 29V16Q2 18 3 5q13 0 13 11Q16 4 29 3q0 14-13 13M6 29h20',
+  Terrain:'M2 26 13 7l6 10 4-5 7 14ZM9 14l4 3 4-3'
+ }
+ return groups.map((a,i)=>{
+  const kind=a.build?'Build':a.field?'Farm':'Terrain'
+  return {activity:true,id:'area-'+i,name:kind+' '+(i+1),place:'My areas',changes:a.n,
+   x:(a.left+a.right)*.5,y:(a.bottom+a.top)*.5,icon:icons[kind],last:a.last,
+   height:Math.max(22,1.55*Math.max(a.right-a.left,a.top-a.bottom))}
+ }).sort((a,b)=>b.last-a.last)
 }
 
 const worldEdits=(()=>{
@@ -179,7 +237,7 @@ const worldEdits=(()=>{
   el.style.setProperty('--type',color);el.textContent=name;$('editKey').append(el)
  }
  function open(){
-  here=s.body?null:alpine.local(s)
+  here=(s.body||0)===(globalThis.groundId||0)?alpine.local(s):null
   $('editsHere').disabled=!here
   ;[cx,cy]=here||[0,0]
   baseKey=null;span=72;mine=true;layer='overlay'

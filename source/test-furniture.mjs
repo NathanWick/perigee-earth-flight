@@ -14,7 +14,8 @@ const {geo,shop,beams}=Function(read('public/joinery.js','utf8')+`
 const catalog=geo.recipes.slice(7)
 assert.equal(new Set(catalog.map(r=>r[0])).size,catalog.length)
 assert.equal(catalog[49][0],'wheel')
-assert.equal(catalog.length,56)
+assert.equal(catalog[55][0],'forage')
+assert.equal(catalog.length,71)
 const broken=[]
 for(const [i,[key,,cost]] of catalog.entries()){
  beams.clear()

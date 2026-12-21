@@ -3,6 +3,25 @@
 namespace geology {
 enum Material {Air, Copper, Iron, Quartz, Stone, Grass, Soil, Sand, Snow, Clay, Timber, Masonry};
 int deposit(float x,float y,float z,float depth){
+ // An ellipsoidal host and two intersecting shoulders share one
+ // composition. Test the current 3D cell only. All lobes fit entirely
+ // inside it, so newly exposed walls and a mining ray agree without
+ // generating any objects in unopened rock.
+ if(depth>3){
+  int i=fl(x/18),j=fl(y/18),k=fl(z/12);
+  U site=hash(seed(i,j)^U(k)*0x6813c39u);
+  if(rand1(site+1)<.6f){
+   float a=x-18*i-7-4*rand1(site+2),b=y-18*j-7-4*rand1(site+3);
+   float c=z-12*k-4-4*rand1(site+4);
+   if(site&1){float tmp=b;b=a;a=tmp;}
+   float tilt=(rand1(site+5)-.5f)*.46f;
+   c+=a*tilt;
+   if(sq(a/4.5f)+sq(b/2.8f)+sq(c/1.95f)<1||
+      sq((a-3.2f)/2.4f)+sq((b-.83f)/1.7f)+sq((c+.52f)/1.54f)<1||
+      sq((a+2.6f)/2.25f)+sq((b+1.28f)/1.92f)+sq((c-.34f)/1.21f)<1)
+    return Copper+int(hash(site+6)%3);
+  }
+ }
  // Two inclined, gently folded strata intersect a much larger host body.
  // Near the surface most seams are covered. Iron is common at depth.
  float u=x*.081f+z*.034f,v=y*.078f-z*.052f;

@@ -2,15 +2,18 @@
 // to water, never an additional supply in the hydraulic balance.
 namespace orchard {
 API(rootWetness) float moisture(float x,float y,float z){
+ // Visit nearest columns first. Once even a full column at the next
+ // radius could not improve the reading, no farther survey is needed.
+ constexpr float reach=7.2f;
  float best=0;
  // A water column spans bed to free surface. A deep buried spring or a
  // lake above a cave ceiling should not hydrate the wrong storey.
  auto probe=[&](float u,float v,float d2){
-  if(d2>=14.44f)return;
+  if(d2>=sq(reach))return;
   float depth=waterDepth(u,v),line=freeSurface(u,v);
   auto column=[&](float low,float high){
-   float dz=mx(0,mx(z-high,low-z)),d=root(d2+sq(1.55f*dz));
-   best=mx(best,sm(3.8f,.42f,d)*sat((high-low)*10));
+   float dz=mx(0,mx(z-high,low-z)),d=root(d2+sq(1.55f*dz*reach/4.4f));
+   best=mx(best,sm(reach,.42f,d)*sat((high-low)*10));
   };
   if(depth>.005f)column(line-depth,line);
   if(line>z+1&&best<1){
@@ -19,13 +22,19 @@ API(rootWetness) float moisture(float x,float y,float z){
   }
  };
  probe(x,y,0);
- for(int i=-3;i<=3&&best<1;i++)for(int j=-3;j<=3&&best<1;j++)
-  if(i||j)probe(x+i,y+j,i*i+j*j);
+ for(int r=1;r<=int(reach)&&best<sm(reach,.42f,r);r++){
+  for(int j=-r;j<r;j++){
+   int d2=r*r+j*j;
+   probe(x+r,y+j,d2);probe(x-j,y+r,d2);
+   probe(x-r,y-j,d2);probe(x+j,y-r,d2);
+  }
+ }
  return best;
 }
 // Only nearby plots are submitted. Every plant uses ordinary 3D opaque
 // geometry, with a separate silhouette for seeds, buds, fruit and stubble.
-constexpr int limit=256;
+constexpr int limit=4096; // public/garden.js bedLimit
+API(cropCapacity) int cropCapacity(){return limit;}
 float plots[1+limit*8];
 API(cropData) float* cropBuffer(){return plots;}
 // The client publishes nearby beds. A -2 entry is a consumed plant
@@ -45,26 +54,46 @@ void indexBeds(){
 bool near(double x,double y){return marked&&beds[grove::bucket(fl(x/8),fl(y/8))];}
 bool rail(double x,double y,float z,float radius){
  using namespace grove;
- if(!stemCount||!occupied[bucket(fl(x/8),fl(y/8))])return false;
- for(int j=0;j<stemCount;j++){
-  auto p=stems[j];if(p[8]!=4||p[15]<0)continue;
-  float w=p[6]+ab(p[12]);
-  if(z+1.55f<mn(p[2],p[5])-w||z+.05f>mx(p[2],p[5])+w)continue;
-  float dx=x-p[0],dy=y-p[1],a=p[3]-p[0],b=p[4]-p[1];
-  float f=sat((a*dx+b*dy)/mx(.0001f,a*a+b*b));
-  if(sq(dx-f*a)+sq(dy-f*b)<sq(w+radius))return true;
+ if(!stemCount)return false;
+ for(U mask=obstacles[bucket(fl(x/8),fl(y/8))];mask;mask&=mask-1){
+  int start=__builtin_ctz(mask)*64;
+  for(int j=start;j<mn(stemCount,start+64);j++){
+   auto p=stems[j];if(p[8]>4&&p[8]!=6)continue;
+   float w=p[6]+ab(p[12]);
+   if(z+1.55f<mn(p[2],p[5])-w||z+.05f>mx(p[2],p[5])+w)continue;
+   auto off=fractions[j];
+   float dx=x-p[0]-off[0],dy=y-p[1]-off[1];
+   float a=p[3]-p[0]+off[2]-off[0],b=p[4]-p[1]+off[3]-off[1];
+   float f=sat((a*dx+b*dy)/mx(.0001f,a*a+b*b));
+   if(sq(dx-f*a)+sq(dy-f*b)<sq(w+radius))return true;
+  }
  }
  return false;
 }
+struct Item{double x,y;float z,r,h;};
+Item placed[128];int countPlaced;
+API(placedItem) void placedItem(double x,double y,float z,float r,float h){
+ if(countPlaced<128)placed[countPlaced++]={x,y,z,r,h};
+}
+API(clearPlaced) void clearPlaced(){countPlaced=0;}
 bool obstacle(double x,double y,float z,float width){
+ for(int i=0;i<countPlaced;i++){
+  auto &p=placed[i];
+  if(z<p.z+p.h&&z+1.55f>p.z&&sq(x-p.x)+sq(y-p.y)<sq(p.r+width))return true;
+ }
+ if(rail(x,y,z,width*.85f)||hollows::mineralBarrier(x,y,z,width))return true;
+ for(int i=0;i<nature::minds::nRemains;i++){
+  const auto &b=nature::minds::remains[i];
+  if(ab(b.z-z)<1.25f&&sq(x-b.x)+sq(y-b.y)<sq(width+.45f*b.k))return true;
+ }
  if(!near(x,y))return false;
- if(rail(x,y,z,width*.67f))return true;
  for(int i=0;i<limit&&i<plots[0];i++){
   auto p=plots+1+i*8;
   if(p[4]>.12f&&p[6]!=5&&sq(x-p[0])+sq(y-p[1])<sq(.20f+.38f*width))return true;
  }
  return false;
 }
+API(petObstacle) int petObstacle(double x,double y,float z,float width){return obstacle(x,y,z,width);}
 bool seek(double x,double y,float k,double &gx,double &gy,float &hunger){
  if(!near(x,y))return false;
  float d2=49,*best=nullptr;
@@ -89,35 +118,86 @@ bool seek(double x,double y,float k,double &gx,double &gy,float &hunger){
  }
  return true;
 }
+// A small layer of loose earth follows the actual ground mesh. Let its
+// irregular skirt sink into the field. Harvest removes only this layer.
+float seedBed(V at,V p,V dirt,float phase,float g){
+ float h=.032f+.018f*g,r=.122f+.087f*g;
+ V crown=p+axisZ*h,prev={},edge={};
+ for(int i=0;i<=10;i++){
+  float b=(i%10)*TAU/10,rad=r*(1+.17f*sin1(phase+3*b)+.1f*cos1(5*b));
+  V d=(axisX*cos1(b)+axisY*sin1(b))*rad;
+  float slope=groundAt(at.x+d.x,at.y+d.y)-at.z;
+  slope=mn(.13f,mx(-.13f,slope));
+  V out=p+d+axisZ*(slope-.009f),in=p+d*.52f+axisZ*(.52f*slope+h*(.65f+.16f*cos1(b*3+phase)));
+  if(i){
+   V tint=dirt*(.91f+.093f*sin1(b*3+phase));
+   surface(crown,prev,in,tint);surface(prev,edge,out,tint*.88f);surface(prev,out,in,tint*.9f);
+   if(i%3==0)oval(in,{.023f,.014f,.013f},tint*1.14f,4);
+  }
+  edge=out;prev=in;
+ }
+ return h;
+}
+// A folded blade with an arched vein and a darker underside.
+void blade(V base,V out,float len,float width,float lift,V color){
+ V side=cross(axisZ,out)*width;
+ V mid=base+out*(len*.52f)+axisZ*(lift*.62f+len*.16f);
+ V tip=base+out*len+axisZ*lift,spine=mid+axisZ*(width*.38f),back=mid-axisZ*(width*.15f);
+ for(int j=-1;j<=1;j+=2){
+  V edge=mid+side*j;
+  V shade=color*(j>0?1.08f:.87f);
+  surface(base,edge,spine,shade);surface(spine,edge,tip,shade*1.12f);
+  surface(base,back,edge,shade*.67f);surface(back,tip,edge,shade*.74f);
+ }
+}
 void draw(){
  if(plots[0]<1)return;
  LocalRig tile;V old=modelTail;modelTail={};
- for(int i=0;i<limit&&i<plots[0]&&count<CAP-35000;i++){
+ for(int i=0;i<limit&&i<plots[0]&&count<vertexLimit-35000;i++){
   float *a=plots+1+8*i;
-  V at={a[0],a[1],a[2]};
+  if(a[4]<0)continue;
+  V at={a[0],a[1],groundAt(a[0],a[1])};
   if(!visible(at,2))continue;
   float wet=a[3],g=a[4],phase=a[7];
   int species=int(a[5]),issue=int(a[6]);
   space(at,phase,1,0);
   V p=pos(0,0,0),dirt=mix(rgb(0xc78b53),rgb(0x503129),wet);
-  oval(p,{.57f,.57f,.108f},dirt,8);
-  if(g<0){for(int j=-1;j<=1;j++)rod(pos(j*.15f,0,.07f),pos(j*.14f,0,.2f),.021f,.013f,rgb(0xc59a51),4);continue;}
-  if(g<.04f&&issue!=5){oval(pos(0,0,.102f),{.084f,.071f,.049f},rgb(0xffdf92),6);continue;}
+  float bed=seedBed(at,p,dirt,phase,g);
+  if(g<.04f&&issue!=5){
+   grove::seedModel(species,pos(0,0,bed+.006f),axisX,axisY,axisZ,.035f);
+   float opening=sm(.004f,.04f,g);
+   if(opening>0){
+    V start=pos(0,0,bed),end=start+axisZ*(opening*.063f);
+    rod(start,end,.007f,.005f,rgb(0x83bd43),5);
+    for(int j=-1;j<=1;j+=2)blade(end,axisX*j,.071f*opening,.033f*opening,.018f*opening,rgb(j<0?0x8fcf48:0xacde56));
+   }
+   continue;
+  }
   bool dead=issue==5;
   V leaf=rgb(issue==1?0x9b9779:issue==2?0xbecf45:issue==3?0xb08244:issue==4?0xda9530:dead?0x61402b:0x63b83e);
-  float height=.14f+g*(species==2?1.49f:species==0?.43f:1.03f);
+  // Stable IDs match the garden save format. Use different habits and
+  // fruit arrangements as well as colours as the plants mature.
+  constexpr float heights[]={.43f,1.03f,1.49f,.48f,.29f,1.65f,.39f,.52f,.61f,.42f,.56f,.37f,.73f,.8f,.53f,.34f,.32f,.37f,1.17f,1.29f,.33f,.71f,.68f,.72f};
+  constexpr U colors[]={0xe93a63,0xff4028,0xffce31,0xff8530,0xa5de5a,0xffc332,0x99314b,0xe5ab60,0xfff2ca,0xc882ca,0xc8955e,0xc25a39,0xf33628,0x74419d,0x45954a,0xfd8b23,0x62aa55,0xffd74d,0x95ce45,0x519d3c,0xff374d,0x4161cc,0xfffbeb,0xf64f38};
+  unsigned id=unsigned(species)%24;
+  float grown=sm(.04f,.46f,g);
+  float height=bed+.046f+.03f*grown+g*heights[id];
   V bud=p+axisZ*height+axisX*((dead?.51f:.045f*sin1(T*1.7f+phase))*g);
   if(dead)bud.z=p.z+.26f;
   else if(issue==1||issue==4)bud=bud+axisX*(.17f*g)-axisZ*(height*.32f);
-  rod(p,bud,.034f,.021f,leaf,5);
-  if(h>65){oval(bud,{.29f,.29f,.24f},leaf,5);continue;}
+  rod(p,bud,.007f+.021f*grown,.005f+.012f*grown,leaf,5);
+  if(h>65){oval(bud,V{.29f,.29f,.24f}*(.24f+.76f*grown),leaf,5);continue;}
   int leaves=2+int(6*g);
   for(int j=0;j<leaves;j++){
    float b=j*2.4f+phase;
    V base=bud-(bud-p)*(j*.085f);
-   V end=base+V{cos1(b),sin1(b),issue==1||issue==4||dead?-.72f:.18f}*(.11f+.31f*g);
-   rod(base,end,.017f,.048f,leaf,4);
-   oval(end,V{.14f,.1f,.058f}*(.53f+.68f*g),j%2?leaf:leaf*.81f,5);
+   V out={cos1(b),sin1(b),0};
+   float length=(.065f+.28f*g+.093f*grown)*(1+.12f*cos1(phase+2*j));
+   float lift=(issue==1||issue==4||dead?-.64f:.21f+.095f*sin1(T*1.8f+b))*length;
+   float width=length*(id==5||id==7||id==8?.12f:id==4||id==15?.44f:.31f);
+   V end=base+out*length+axisZ*lift;
+   blade(base,out,length,width,lift,j%2?leaf:leaf*.81f);
+   if(grown>.2f)rod(base,end+axisZ*(length*.09f),.009f*grown,.002f,leaf*1.21f,4);
    if(issue==2&&!(j%2))oval(end+axisZ*.065f,{.046f,.042f,.033f},rgb(0x391729),5);
    if(issue==3||issue==4)oval(end+axisZ*.047f,{.085f,.064f,.033f},rgb(issue==3?0x553131:0x754230),5);
   }
@@ -132,11 +212,60 @@ void draw(){
     V fruit=bud+V{cos1(b),sin1(b),-.67f-j*.42f}*.225f;
     rod(bud,fruit,.018f,.013f,leaf,5);
     oval(fruit,V{.146f,.146f,.153f}*k,mix(rgb(0xaad342),rgb(0xff4028),k),8);
-    oval(fruit+axisZ*(.13f*k),V{.084f,.084f,.034f}*k,leaf,5);
+    for(int n=0;n<5;n++){
+     V side=axisX*cos1(n*TAU/5)+axisY*sin1(n*TAU/5);
+     blade(fruit+axisZ*(.16f*k),side,.094f*k,.02f*k,-.031f*k,leaf);
+    }
+   }
+  }else if(id>=3&&id<=11&&id!=5){
+   V tint=rgb(colors[id]);
+   if(id==4){
+    for(int j=0;j<9;j++){
+     V out=axisX*cos1(2.4f*j)+axisY*sin1(2.4f*j);
+     oval(bud+out*(.19f*k)-axisZ*(.017f*j),V{.15f,.15f,.21f}*k,tint*(1-.044f*j),6);
+    }
+   }else{
+    V bulb=p+axisZ*.15f;
+    if(id==3)rod(bulb-axisZ*.17f,bulb+axisZ*(.11f*k),.025f,.13f*k,tint,8);
+    else oval(bulb,V{.202f,.188f,.17f}*k,tint,8);
+    for(int j=0;j<5;j++){
+     V out=axisX*cos1(j*2.4f)+axisY*sin1(j*2.4f);
+     rod(bulb,bud+out*(.2f*k),.022f,.006f,leaf,4);
+    }
+   }
+  }else if(id==5){
+   for(int j=-1;j<=1;j+=2){
+    V cob=bud-axisZ*.61f+axisX*(.14f*j);
+    rod(cob,cob+(axisZ*.39f+axisX*(.08f*j))*k,.093f*k,.052f*k,rgb(colors[id]),9);
+    rod(cob-axisX*(.09f*j),cob+axisZ*(.24f*k),.108f*k,.065f*k,leaf,6);
+   }
+  }else if(id>=12&&id<=21){
+   bool ground=id>=15&&id<=17,berry=id>=20;
+   int n=ground?2:berry?9:4;
+   for(int j=0;j<n;j++){
+    V out=axisX*cos1(2.4f*j)+axisY*sin1(2.4f*j);
+    V stem=bud+out*(ground?.39f:berry?.21f:.25f)-axisZ*(height*(.08f+.5f*j/n));
+    V fruit=stem-axisZ*(.12f*k);
+    if(ground)fruit=p+out*.35f+axisZ*(.09f+.15f*k);
+    rod(bud,ground?fruit:stem,.017f,.01f,leaf,4);
+    float w=ground?.23f:berry?.064f:id>=18?.037f:id==14?.063f:.113f;
+    float l=ground?.205f:berry?.072f:id==12?.13f:.193f;
+    V tint=mix(leaf,rgb(colors[id]),k);
+    oval(fruit,V{w,w,l}*k,tint,7);
+    if(id==15||id==16)for(int u=0;u<8;u++){
+     V side=axisX*cos1(u*TAU/8)+axisY*sin1(u*TAU/8);
+     oval(fruit+side*(.16f*k),V{.103f,.103f,.205f}*k,tint*(u%2?.82f:1),5);
+    }
+    oval(fruit+axisZ*(l*k),V{w*.64f,w*.64f,.023f}*k,leaf,5);
    }
   }else{
-   for(int j=0;j<10;j++)oval(bud+V{cos1(j*TAU/10),sin1(j*TAU/10),.04f}*(.258f*k),V{.136f,.136f,.12f}*k,rgb(j%2?0xffb921:0xffdf31),6);
-   oval(bud,V{.218f,.218f,.15f}*k,rgb(0x79412a),7);
+   V petal=rgb(colors[id]);
+   int petals=id==23?6:id==2?16:12;
+   for(int j=0;j<petals;j++){
+    V out=axisX*cos1(j*TAU/petals)+axisY*sin1(j*TAU/petals);
+    blade(bud+out*(.072f*k),out,.34f*k,(id==23?.17f:.084f)*k,(id==23?.17f:j%2?.088f:.05f)*k,petal*(j%2?.86f:1));
+   }
+   oval(bud,V{.218f,.218f,.15f}*k,rgb(id==22?0xffaf25:0x79412a),7);
   }
  }
  modelTail=old;

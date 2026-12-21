@@ -67,7 +67,7 @@ float terrainTop(float x,float y){
  auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y)+runoff::floorShift(x,y);
  return c->top-1+topAt(c->get(c->top-1),x-c->x,y-c->y);
 }
-API(elevation) float elevation(float x,float y){return framewood::floor(x,y,1e8f,terrainTop(x,y));}
+API(elevation) float elevation(float x,float y){return commons::floor(x,y,1e8f,framewood::floor(x,y,1e8f,terrainTop(x,y)));}
 API(terrainFoot) float terrainFoot(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
  if(!c){
@@ -82,7 +82,7 @@ API(terrainFoot) float terrainFoot(float x,float y,float below){
  return c->base-LOW;
 }
 API(stockFloor) float stockFloor(float x,float y,float below){return framewood::floor(x,y,below,-1e9f);}
-API(footing) float footing(float x,float y,float below){return framewood::floor(x,y,below,terrainFoot(x,y,below));}
+API(footing) float footing(float x,float y,float below){return commons::floor(x,y,below,framewood::floor(x,y,below,terrainFoot(x,y,below)));}
 float terrainCeiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));
  if(!c)return strata::ceiling(x,y,feet-runoff::floorShift(x,y));
@@ -93,7 +93,7 @@ float terrainCeiling(float x,float y,float feet){
  }
  return 10000;
 }
-API(ceiling) float ceiling(float x,float y,float feet){return framewood::ceiling(x,y,feet,terrainCeiling(x,y,feet));}
+API(ceiling) float ceiling(float x,float y,float feet){return commons::ceiling(x,y,feet,framewood::ceiling(x,y,feet,terrainCeiling(x,y,feet)));}
 bool change(int x,int y,int z,int mat){
  int idx=hashSlot(x,y);
  if(!slots[idx]){
@@ -136,6 +136,15 @@ int embankment(int x,int y,int heading){
  return placed;
 }
 #include "impact.h"
+// A surveyed grade must replay from the measured value even if the
+// lake that supplied it has drained or the clock has advanced.
+API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
+ if(cm < -1500000||cm>1500000||!regions::add(x,y,radius,46,cm*.01f,false))return 0;
+ bedCache::last=bedCache::baseline=++revision;
+ stored=false;
+ runoff::regionalChange(x,y,radius);
+ return 1;
+}
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
  if(mat>=20&&mat<=31)bedCache::brush(x,y,((mat-20)%3==2?10:(mat-20)%3==1?6:3)+3,true);
@@ -143,20 +152,30 @@ API(edit) int edit(int x,int y,int z,int mat){
  else if(mat==37||mat==39)bedCache::brush(x,y,mat==39?41:13);
  if(mat==39){stored=false;return strata::chamber(x,y,z);}
  if(mat>=44&&mat<=48){
-  bedCache::last=bedCache::baseline=revision;
+  // A small isolated crater changes only its footprint. Keep the same
+  // survey, water and edit path, but preserve distant cached samples.
+  // Connected basins can change outside the circle and must refresh.
+  const bool local=mat==44&&z>=3&&z<=256&&ab(float(x))<=30000000&&ab(float(y))<=16000000;
+  if(local)bedCache::brush(x,y,z+8,true);
+  else bedCache::last=bedCache::baseline=revision;
   // Negative radius tags the new fill falloff in the journal. Existing
   // positive stamps always replay the original field without migration.
   bool playerFill=mat==45&&z<0&&z>=-1500000;
   if(playerFill)z=-z;
   if(!regions::add(x,y,z,mat,terrainZ(x,y),playerFill))return 0;
+  if(local&&regions::affectedCount>1)bedCache::baseline=revision;
   stored=false;
   if(mat<47)runoff::regionalChange(x,y,z);
   return 1;
  }
  if(mat==19){
-  if(z< -51200000||z>230400255)return 0;
+  if(z< -51200001||z>230400255)return 0;
   int n=sculpt::brush(x,y,z,mat);
-  if(n){bedCache::brush(x,y,6,true);stored=false;runoff::changed(x,y,4);}
+  if(z==-51200001){
+   // This tag changes the colour and ground cover only.
+   bedCache::till(x,y);
+   if(n)stored=false;
+  }else if(n){stored=false;bedCache::brush(x,y,6,true);runoff::changed(x,y,4);}
   return n;
  }
  if(mat==43){

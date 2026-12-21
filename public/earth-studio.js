@@ -190,7 +190,7 @@ window.earthStudio=(()=>{
  // Shared inspection lens. Read-only map views never apply the lab sliders
  // to physics or dispatch movement, vehicle or multiplayer events.
  function surveyCamera(lat,lon,height,heading=0,pitch=Math.PI/2,day=true){
-  const q={...s,walk:false,feet:undefined,ship:null,rover:null,riding:null,body:0,trip:null,swim:false,dive:0,landed:false,bank:0,v:0,pitch:0,thrust:0,lens:1,cameraPitch:pitch,cameraRoll:0}
+  const q={...s,walk:false,feet:undefined,ship:null,rover:null,riding:null,body:globalThis.groundId||0,trip:null,swim:false,dive:0,landed:false,bank:0,v:0,pitch:0,thrust:0,lens:1,cameraPitch:pitch,cameraRoll:0}
   setGeo(q,lat,lon,heading,height-6)
   const p=view(q)
   p.noClouds=true;p.aerial=false;p.weather=[-1,0,0,0];p.cloudTime=p.time

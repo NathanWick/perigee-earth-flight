@@ -1,6 +1,6 @@
 // In the local frame of migration::wings. Fold against the ribcage when
 // perched. Fingered primaries flex behind the wrist on the downstroke.
-bool close=d<19*detailScale&&!crowdLOD,raptor=type==10;
+bool close=d<19*bonds::detail()&&!crowdLOD,raptor=type==10;
 V chalk=rgb(0xfff3d8),gold=rgb(0xf6aa23),ink=anatomy::ink;
 if(butterfly){
  anatomy::butterfly(type,k,foldBody?1:flap,close,type==23?rgb(0xff7011):rgb(0xffc451),type==23?ink:rgb(0x843529));
@@ -9,9 +9,10 @@ if(butterfly){
 if(!raptor&&!parrot)c=rgb(0x263d48);
 anatomy::Expression expression(signature,type);
 float length=raptor?.516f:parrot?.424f:.34f;
-if(d<76*detailScale){
+if(d<76*bonds::detail()){
  oval(p,{length,.171f,.182f},c,close?9:5);
- V head=pos(length*.75f,.013f*expression.breath,.123f+.017f*flap+.012f*expression.breath);
+ float peck=resting*feeding*sm(-.45f,.82f,sin1(8.3f*T+expression.breath));
+ V head=pos(length*(.75f+.28f*peck),.013f*expression.breath,.123f+.017f*flap+.012f*expression.breath-.214f*peck);
  oval(head,{.183f,.164f,.175f},raptor?chalk:c,close?9:5);
  V bill=head+axisX*.126f;
  V end=bill+axisX*(raptor?.159f:.123f)-axisZ*.023f;
@@ -50,7 +51,7 @@ for(int j=-1;j<=1;j+=2){
  anatomy::vane(elbow,back,edge,parrot?gold:c);
  anatomy::vane(elbow,wrist,edge,parrot?gold:c);
  anatomy::vane(edge,wrist,tip,primary);
- if(d<63*detailScale)for(int i=0;i<8;i++){
+ if(d<63*bonds::detail())for(int i=0;i<8;i++){
   float u=i/8.f;
   V quill=mix(wrist,edge,u),point=mix(tip,back,u)-axisX*((.216f+.088f*sin1(u*PI))*(1-fold));
   point=point+axisZ*(.046f*sin1(u*PI+flap*2));

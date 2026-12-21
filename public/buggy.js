@@ -56,7 +56,7 @@ const buggy=(()=>{
  const names=['Cybertruck','Roadster','Tractor','Front tiller','Jet ski']
  const label=q=>names[kinds.indexOf(q.rover.kind)]
  function nearby(){
-  if(!s.walk||s.body||s.rover||s.riding||s.wings||s.trip||s.climb||fieldcraft.placing||fieldcraft.seated||fieldcraft.joining)return
+  if(!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.rover||s.riding||s.wings||s.trip||s.climb||fieldcraft.placing||fieldcraft.seated||fieldcraft.joining)return
   let best,range=4.3
   for(const q of fleet()){
    if(q.v>3.5||Math.abs((s.feet??q.feet)-q.rover.z)>3.1)continue
@@ -157,7 +157,7 @@ const buggy=(()=>{
   }
   // A seated driver is serialized last. Older records contain only
   // unoccupied vehicles and should never pull the player into one.
-  if(driving&&parked.length&&s.walk&&!s.body&&s.ship&&fleet()===parked){
+  if(driving&&parked.length&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&s.ship&&fleet()===parked){
    const q=parked.at(-1)
    if(q.lat===s.lat&&q.lon===s.lon)board(q)
   }
@@ -174,7 +174,7 @@ const buggy=(()=>{
   if(waiting&&(!kind||waiting.rover.kind===kind))return board(waiting)
   if(fleet().length>=64)return notify('Pack a parked vehicle first')
   const ski=kind==='ski',front=kind==='front',tractor=front||kind==='tractor'
-  if(!m||!q.walk||q.body||q.riding||q.trip||q.wings||q.swim&&!ski||q.jump>.2||q.climb||q.exitHop||
+  if(!m||!q.walk||(q.body||0)!==(globalThis.groundId||0)||q.riding||q.trip||q.wings||q.swim&&!ski||q.jump>.2||q.climb||q.exitHop||
      fieldcraft.joining||fieldcraft.seated||fieldcraft.placing||globalThis.godMode?.active)
    return notify('Stand on open ground on Earth')
   const [x,y]=alpine.local(q),z=alpine.height(q)
