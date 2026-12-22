@@ -159,6 +159,15 @@ const spawnLife=(()=>{
     if(s.time>q.end){r.fright=null;r.cx=r.x;r.cy=r.y;r.cz=r.z;r.range=0;r.start=r.a;r.motion=0}
     push(r,-4);continue
    }
+   if(!room&&!r.returned&&!wing&&!aquatic(r.type)&&mesh.wildGuest){
+    if(globalThis.wildlifeClock?.loss?.(id)){animals.delete(id);continue}
+    const pose=mesh.wildGuest(id,r.type,r.x,r.y,r.a,r.scale)
+    if(pose){
+     const [u,v,yaw,phase,motion,graze,sipping,hunger,thirst]=new Float64Array(mesh.memory.buffer,pose,9)
+     Object.assign(r,{x:u,y:v,a:yaw,z:mesh.footing(u,v,r.z+.82),phase,motion,graze,sipping,hunger,thirst,wildAgent:true})
+     push(r,-4);continue
+    }
+   }
    if(typeof trail!=='undefined'&&!room){
     const body=trail.noticeBody?.(r,s.time)
     if(body){

@@ -171,7 +171,7 @@ Routine route(int t,Site p,float time){
 }
 #include "minds.h"
 void minds::clearHabits(){
- social::meal={};
+ social::meal={};nGuests=0;
  memset(thirst::fires,0,sizeof thirst::fires);
  memset(cache,0,sizeof cache);
  last=-10;
@@ -502,7 +502,7 @@ namespace admission {
 }
 void draw(){
  init();now=params[127]?params[127]:T;migration::clock=now;
- params[158]=0;minds::begin();
+ params[158]=0;minds::begin();minds::advanceGuests();
  if(!planet::id){
  Habitat b=habitat(X,Y);
  if((b.kind==1||b.kind==2||b.kind==4||b.kind==8||b.kind==7)&&ab(b.x)<415&&ab(b.y)<1140)migration::currents(b);

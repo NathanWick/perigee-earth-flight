@@ -13,7 +13,7 @@
   const bird=/bird|eagle|flamingo|parrot|macaw|starling|duck|swan|owl|puffin|toucan|peacock|fisher|penguin/i.test(name)
   const heavy=/bison|elephant|rhino|hippo|whale|giraffe|walrus/i.test(name),bear=/bear/i.test(name)
   const mystical=type===138||type===139
-  const speed=type===139?12:type===138?9:type===137?5.4:speeds[type]??Math.min(5.25,1.2+size*3.25)
+  const speed=type===110?12:type===139?12:type===138?9:type===137?5.4:speeds[type]??Math.min(5.25,1.2+size*3.25)
   const hp=type===139?320:type===138?135:type===137?48:bear?155:heavy?206:bird?30:Math.max(14,Math.round(60*size))
   const icon=type===139?'🐉':type===138?'🦄':type===137?'🦡':bird?'🪶':p.area===9?'🐟':p.food==='nectar'?'🦋':'🐾'
   const lifeYears=type===139?180:type===138?60:type===137?12:years[type]??(/tortoise|sea turtle|whale|orca/i.test(name)?70:p.food==='nectar'?.3:Math.max(2,Math.round(5+size*11)))

@@ -73,15 +73,16 @@ globalThis.fieldPhone=(()=>{
  function inspect(p,W,H,alpha){
   const m=alpine.hydro(),probe={}
   const inside=globalThis.shipCabin?.active&&!shipCabin.windowVisible
-  const sky=inside?null:cloud(p,m)
-  const wet=!inside&&!sky&&phoneWater.inspect(p,W,H)
-  const terrain=!inside&&!sky&&!wet&&p.walk?fieldcraft.inspectText(30,probe):''
+  const animal=!inside&&trail.scanAnimal?.(p)
+  const sky=inside||animal?null:cloud(p,m)
+  const wet=!inside&&!animal&&!sky&&phoneWater.inspect(p,W,H)
+  const terrain=!inside&&!animal&&!sky&&!wet&&p.walk?fieldcraft.inspectText(30,probe):''
   water=!!wet
   flowLoad(p,!inside&&!sky)
   const info=inside?{title:'Inside ship',lines:[
    'Aim through a window to scan outside',
    num(s.h)+' m altitude · '+num(s.v)+' m/s'
-  ]}:sky||wet||terrain&&{title:terrain.split(' · ')[0],lines:[
+  ]}:animal||sky||wet||terrain&&{title:terrain.split(' · ')[0],lines:[
    terrain.split(' · ').slice(1).join(' · '),
    probe.target?'Cell  '+[probe.target.i,probe.target.j,probe.target.z].map(num).join(' / '):'Surface feature'
   ]}||{title:p.basis?.[2][2]>0?'Atmosphere':'Surface survey',lines:[

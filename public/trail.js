@@ -544,7 +544,7 @@ const trail=(()=>{
    if(b.ref&&typeof spawnLife!=='undefined')spawnLife.adopt(patient.id)
    down.set(patient.id,clock+1e9);m.revive(patient.id);m.defeat(patient.id,s.time+1e9)
   }
-  b.ref=null;b.patient=null;b.kick=b.motion=0
+  b.fatalInjury='Vehicle injuries';b.ref=null;b.patient=null;b.kick=b.motion=0
   globalThis.fieldItems?.save?.()
  }
  // A loss from unmet needs has no impact impulse or recovery timer.
@@ -975,7 +975,7 @@ const trail=(()=>{
  function refresh(){
   refreshBelt()
   use.textContent=['Chop','Swing',state.full?'Pour':'Fill','Torch','Fire','Mine',spadeModes[spade],sling?'Launch':'Place','Fire','Wings','Select','Hatch'][state.hand]||'Equip'
-  if(state.hand===14){use.textContent='Stow';toolHint('Field phone · Aim at water, clouds or land')}
+  if(state.hand===14){use.textContent='Stow';toolHint('Field phone · Aim at wildlife, water, clouds or land')}
   else if(state.hand===6){readAt=-1;shovelHint()}
   else if(state.hand===3){
    const using=typeof pad!=='undefined'&&pad.using
@@ -1546,7 +1546,7 @@ const trail=(()=>{
   }
   injuries.delete(o.id)
   if(mine)globalThis.marketTrip?.incident('casualty')
-  if(flags.falls&&age<2)fall(o,src)
+  if(flags.falls&&age<2)fall(o,src).fatalInjury=rifle?'Longshot wound':'Combat wounds'
   if(o.ref){
    o.ref.down=true;scared.add(o.ref)
    if(mine){
@@ -1651,8 +1651,75 @@ const trail=(()=>{
   if(wraps.size>4096)wraps.delete(wraps.values().next().value)
   state.wraps=Array.from(wraps);syncWraps();save()
  }
+ // Phone and field card use the same body geometry as the gameplay ray.
+ function scanAnimal(p){
+  if(!m||!p?.basis||p.trip||p.body)return
+  const [u,v]=alpine.local(p),[a,b,h]=p.shoulder||[0,0,0]
+  const x=u+a,y=v+b,z=alpine.height(p)+p.h+h,ray=p.basis[2]
+  let best=60,hit
+  function test(o,fallen){
+   if(o.kind||!species[o.type]||Math.hypot(o.x-x,o.y-y)>best+4)return
+   if(!fallen&&(o.ref?.down||down.get(o.id)>clock))return
+   const d=fallen?proneHit(o,x,y,z,ray):regionHit(o,x,y,z,ray)?.d
+   if(d>0&&d<best){best=d;hit={o,fallen}}
+  }
+  for(const o of bodies)test(o,true)
+  for(const o of globalThis.fieldItems?.groundBodies?.()||[])test(o,true)
+  const kill=globalThis.wildlifeClock?.carcass?.(m)
+  if(kill)test(kill,true)
+  for(const o of readAnimals())test(o,false)
+  for(const o of party)test(o,false)
+  if(!hit)return
+  for(let d=.3;d<best-.14;d+=.32){
+   const i=x+d*ray[0],j=y+d*ray[1],k=z+d*ray[2]
+   if(k<sightGround(i,j)||m.solidAt(Math.floor(i),Math.floor(j),Math.floor(k)))return
+  }
+  const {o,fallen}=hit,id=o.ref?.wildAgent?o.ref.id:o.id,title=species[o.type]
+  const loss=globalThis.wildlifeClock?.loss?.(id)
+  if(fallen){
+   const cause=o.patient?'Injured · '+(o.patient.critical?'Critical':'Recovering'):
+    o.cause||loss?.cause||o.fatalInjury||'Cause unknown'
+   const lines=[cause]
+   if(Number.isFinite(loss?.day))lines.push('Day '+Math.floor(loss.day))
+   if(Number.isFinite(loss?.hungry))lines.push('At death · Food '+percent(1-loss.hungry)+' · Water '+percent(1-loss.dry))
+   return {o,fallen,title:title+(o.patient?' · Down':' · Dead'),lines}
+  }
+  function percent(n){return Number.isFinite(n)?Math.round(100*Math.max(0,Math.min(1,n)))+'%':'—'}
+  function where(i,j){
+   const dx=i-o.x,dy=j-o.y,r=Math.hypot(dx,dy)
+   if(r<.6)return 'here'
+   return r.toFixed(1)+' m '+['N','NE','E','SE','S','SW','W','NW'][(Math.round(Math.atan2(dx,dy)*4/Math.PI)+8)%8]
+  }
+  const ptr=(!o.ref||o.ref.wildAgent)&&m.wildCondition?.(id)
+  const [hunger,thirst,ill]=ptr?new Float32Array(m.memory.buffer,ptr,3):[o.ref?.hunger,o.ref?.thirst,0]
+  const address=(!o.ref||o.ref.wildAgent)&&m.wildPlan?.(id)
+  const plan=address?new Float32Array(m.memory.buffer,address,12):[]
+  const [diet,fx,fy,wet,wx,wy,home,hx,hy,energy,action,prey]=plan
+  const vital=globalThis.wildlifeClock?.vitals?.(id),record=(o.ref?labWounds:wounds).get(o.id)
+  const health=Math.min(record?record.hp/maxHealth(o):1,vital?.health??1,1-ill)
+  const type=lifeProfiles[o.type]
+  const wanted={graze:'grass or browse',browse:'leaves or grass',forage:'seeds or grass',hunt:'prey',fish:'fish',filter:'plankton',scavenge:'carrion',nectar:'nectar'}[type.food]
+  const state=['Resting','Exploring','Eating','Returning home','Fleeing','Sheltering','Watching','Stalking','Chasing','Regrouping','Investigating','Recovering','Travelling','Sniffing','Charging','Competing','Feeding','Seeking water','Drinking','Swimming to shore'][action]
+  const meal=['','Grass','Leaves','Seeds','Crops',species[prey],'Aquatic food','Nectar','Carrion'][diet]
+  const lines=[(state||'Companion')+' · Health '+percent(health),'Fullness '+percent(1-hunger)+' · Water '+percent(1-thirst)]
+  if(address)lines.push('Energy '+percent(energy),'Food · '+(meal?meal+' '+where(fx,fy):'Seeking '+wanted),
+   'Water · '+(wet?where(wx,wy):'No known source'),'Home · '+(home?type.home+' '+where(hx,hy):'Unsettled'))
+  else if(o.ref){
+   const food=m.wildForage?.(o.x,o.y,o.type,hunger||0)
+   lines.push('Food · '+(food?['','Grass','Leaves','Seeds'][food]+' here':wanted))
+   if(o.ref.waterStop)lines.push('Water · '+where(o.ref.waterStop.x,o.ref.waterStop.y))
+  }
+  return {o,fallen,title,lines}
+ }
  function assess(){
   if(!enabled()||paused||panel||s.riding||fieldcraft.placing||!globalThis.fieldCheck)return false
+  const body=typeof view==='function'&&scanAnimal(view(s))
+  if(body?.fallen){
+   const o=body.o
+   return fieldCheck.open('remains/'+o.id,()=>bodies.includes(o)||globalThis.fieldItems?.groundBodies?.().includes(o)||globalThis.wildlifeClock?.carcass?.(m)?.id===o.id?
+    {x:o.x,y:o.y,z:o.z+.27*o.scale}:null,
+    ()=>({kind:'Wildlife',title:body.title,state:body.lines[0],meters:[],details:body.lines.slice(1)}))
+  }
   const focus=typeof companions!=='undefined'&&companions.inspectAim?.(),p=focus?.animal
   if(!p){
    if(globalThis.garden?.track?.())return true
@@ -2130,5 +2197,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,refreshBelt,guide,autoEquip,assess,noticeBody,calendar,nearby:()=>m?readAnimals().concat(party):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},hide(){$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,refreshBelt,guide,autoEquip,scanAnimal,assess,noticeBody,calendar,nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},hide(){$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

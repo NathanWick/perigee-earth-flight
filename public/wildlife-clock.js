@@ -15,6 +15,22 @@ globalThis.wildlifeClock=(()=>{
   else m?.eraseAnimal?.(id)
  }
  function reapply(m){for(const id of losses.keys())remove(id,m)}
+ function carcass(m){
+  const ptr=m?.wildCatch?.()
+  if(!ptr)return
+  const [id,type,hunter,x,y,z,scale,a]=new Float64Array(m.memory.buffer,ptr,8)
+  return {id,type,hunter,x,y,z,scale,a,cause:'Predation · '+species[hunter]}
+ }
+ function recordCatch(m,days){
+  const o=carcass(m)
+  if(!o||losses.has(o.id))return
+  const {id,type,hunter,x,y,z}=o,key='w'+id
+  const r=vitals(id)||{type,hungry:0,dry:0,ill:0,fed:days,drank:days,pee:days,stool:days,meals:0}
+  const cause='Predation'
+  losses.set(id,{type,hunter,x,y,z,day:days,cause,hungry:vitals(id)?.hungry,dry:vitals(id)?.dry})
+  records.set(key,Object.assign(r,{last:days,health:0,dead:true,cause}))
+  remove(id,m)
+ }
  function vitals(id){return records.get('w'+id)}
  // Stress accumulates only while reserves are exhausted. Recovery needs
  // a meal or a drink. Count time in view, never time spent on a trip.
@@ -41,17 +57,25 @@ globalThis.wildlifeClock=(()=>{
   // Count a meal only where a plausible supply is present. Keep the
   // real hunting and real grazing decisions in the regular simulation.
   const {x,y}=o
-  let wet=m.waterDepth(x,y)>.04,soil=m.soilAt(x,y)>.65
+  const plant=['graze','browse','forage'].includes(profile.food)&&m.wildForage
+  const edible=(u,v)=>plant?!!m.wildForage(u,v,o.type,1):m.soilAt(u,v)>.65
+  let wet=m.waterDepth(x,y)>.04,soil=edible(x,y)
+  const addr=!o.ref&&m.wildPlan?.(o.id)
+  if(addr){
+   const [diet,fx,fy,water,wx,wy]=new Float32Array(m.memory.buffer,addr,6)
+   wet||=water&&Math.hypot(wx-x,wy-y)<60&&m.waterDepth(wx,wy)>.035
+   soil||=plant&&diet>0&&diet<4&&Math.hypot(fx-x,fy-y)<50&&edible(fx,fy)
+  }
   for(let j=0;j<8&&(!wet||!soil);j++){
    const a=j*.7854,u=x+5*Math.cos(a),v=y+5*Math.sin(a)
-   wet||=m.waterDepth(u,v)>.04;soil||=m.soilAt(u,v)>.65
+   wet||=m.waterDepth(u,v)>.04;soil||=edible(u,v)
   }
   const food=profile.food
   const sky=globalThis.worldClimate?.at(x,y,o.z,wet?1:.52)
   // A plant-based meal needs active vegetation or stored browse.
   // A frozen or dark site no longer provides an unlimited food source.
   if(sky){
-   if(!['hunt','scavenge','filter','fish'].includes(food))
+   if(!plant&&!['hunt','scavenge','filter','fish'].includes(food))
     soil&&=!sky.ice&&!sky.barren&&(food==='browse'?sky.temperature> -6:sky.growth>(food==='nectar'?.55:.075))
    if(sky.ice&&food!=='filter'&&food!=='fish')wet=false
   }
@@ -73,9 +97,12 @@ globalThis.wildlifeClock=(()=>{
   }
   if(typeof trail==='undefined'||typeof lifeProfiles==='undefined')return
   trail.calendar?.(days)
-  if((s.body||0)!==(globalThis.groundId||0)||!s.walk||s.trip||globalThis.fieldSession)return
-  const m=alpine.hydro(),local=trail.nearby()
+  if((s.body||0)!==(globalThis.groundId||0)||s.trip||globalThis.fieldSession)return
+  const m=alpine.hydro()
   if(!m?.needs)return
+  recordCatch(m,days)
+  if(!s.walk)return
+  const local=trail.nearby()
   // At high frame rates no individual tick spans a whole meal.
   // Accumulate accelerated intervals so nutrition is frame independent.
   if(elapsed>=1/48||typeof skyTime!=='undefined'&&skyTime.speed>1)accelerated+=elapsed
@@ -112,9 +139,16 @@ globalThis.wildlifeClock=(()=>{
      }
     }
     if(resume.delete(key)){
+     if(Array.isArray(r.home)&&r.home.length===2&&r.home.every(Number.isFinite))m.restoreWildHome?.(id,...r.home)
      hungry=r.hungry;dry=r.dry;ill=r.ill
      m.seasonNeeds(id,hungry,dry,ill)
     }
+   }
+   const plan=!p&&m.wildPlan?.(id)
+   if(plan){
+    const [settled,x,y]=new Float32Array(m.memory.buffer,plan+24,3)
+    if(settled)r.home=[x,y]
+    else delete r.home
    }
    const meal=p?s.time-p.lastMeal:v[3],sip=p?s.time-p.lastDrink:v[4]
    if(meal>=0&&meal<=1.2){
@@ -191,7 +225,8 @@ globalThis.wildlifeClock=(()=>{
    const day=select.value===''?Infinity:history[+select.value].day
    const list=[...losses.values()].filter(r=>Math.floor(r.day)<=day)
    const dry=list.filter(r=>r.cause==='Dehydration').length
-   $('lossTotals').textContent='Dehydration '+dry+'  ·  Starvation '+(list.length-dry)
+   const prey=list.filter(r=>r.cause==='Predation').length
+   $('lossTotals').textContent='Dehydration '+dry+'  ·  Starvation '+(list.length-dry-prey)+'  ·  Predation '+prey
    $('lossPanel').open=list.length>0
    const log=$('lossRows')
    log.replaceChildren()
@@ -199,7 +234,7 @@ globalThis.wildlifeClock=(()=>{
     const row=log.insertRow()
     const seconds=Math.floor(r.day*86400+1e-6)
     const time=[3600,60,1].map(d=>String(Math.floor(seconds/d)%(d===3600?24:60)).padStart(2,'0')).join(':')
-    for(const v of [species[r.type],r.cause,Math.floor(seconds/86400)+' · '+time,Math.round(r.x)+', '+Math.round(r.y)])row.insertCell().textContent=v
+    for(const v of [species[r.type],r.cause+(species[r.hunter]?' · '+species[r.hunter]:''),Math.floor(seconds/86400)+' · '+time,Math.round(r.x)+', '+Math.round(r.y)])row.insertCell().textContent=v
    }
    for(const [type,...values] of rows){
     const row=body.insertRow()
@@ -216,7 +251,7 @@ globalThis.wildlifeClock=(()=>{
    if(!Array.isArray(pair))continue
    const [id,r]=pair
    if(id>0&&id===(id>>>0)&&Number.isInteger(r?.type)&&lifeProfiles[r.type]&&
-    ['Dehydration','Starvation'].includes(r.cause)&&[r.day,r.x,r.y,r.z].every(Number.isFinite))losses.set(id,r)
+    ['Dehydration','Starvation','Predation'].includes(r.cause)&&[r.day,r.x,r.y,r.z].every(Number.isFinite))losses.set(id,r)
   }
   if(losses.size)reapply(alpine.hydro())
   const poses=Array.isArray(data?.remains)?data.remains.slice(-128):[]
@@ -237,5 +272,5 @@ globalThis.wildlifeClock=(()=>{
   if(Array.isArray(data.traces))for(const r of data.traces.slice(-160))if(Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&r[2]>0&&r[2]<=1.6&&r[4]>day)traces.push(r)
   if(Array.isArray(data.history))for(const h of data.history.slice(-14))if(Number.isInteger(h?.day)&&Array.isArray(h.rows)&&h.rows.length<=species.length&&h.rows.every(r=>Array.isArray(r)&&r.length===5&&lifeProfiles[r[0]]&&r.every(Number.isInteger)))history.push(h)
  }
- return {observe,snapshot,restore,report,table,signs,vitals,reapply,loss:id=>losses.get(id)}
+ return {observe,carcass,snapshot,restore,report,table,signs,vitals,reapply,loss:id=>losses.get(id)}
 })()

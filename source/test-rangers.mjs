@@ -29,7 +29,14 @@ for(let i=0;i<40;i++){
 assert.equal(pose.id,777)
 assert.equal(pose.cause,'Dehydration')
 assert(pose.roll>1.4&&Math.abs(pose.z-pose.base)<.02)
+// A fallen rig uses a ground-relative torso instead of the standing ray.
+alpine.height=()=>pose.z
+const lens={lat:HOME_LAT,lon:HOME_LON,h:.27,shoulder:[pose.x,pose.y-2,0],basis:[[],[],[0,1,0]]}
+const deathScan=trail.scanAnimal(lens)
+assert.equal(deathScan?.title,'Red deer · Dead')
+assert.equal(deathScan.lines[0],'Dehydration')
 trail.restoreRemains([])
+assert(!trail.scanAnimal(lens))
 assert.equal(trail.saveRemains().length,0)
 delete globalThis.wildlifeClock
 assert.deepEqual($('belt').children.map(b=>b.id),[0,5,12,13,1,2,3,4,8,9,14].map(i=>'tool'+i))

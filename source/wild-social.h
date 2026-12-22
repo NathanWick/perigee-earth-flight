@@ -6,7 +6,18 @@ struct Meal {
  int type;
  float start,x,y,k,heading;
  int impacts;
+ int hunterType;
 } meal;
+// Read the same falling body used by the renderer without mutating it.
+double catchData[8];
+API(wildCatch) double* wildCatch(){
+ if(!meal.victim||T<meal.start||T>=meal.start+9)return nullptr;
+ float age=T-meal.start;
+ catchData[0]=meal.victim;catchData[1]=meal.type;catchData[2]=meal.hunterType;
+ catchData[3]=meal.x;catchData[4]=meal.y;catchData[5]=terrainZ(meal.x,meal.y);
+ catchData[6]=meal.k*(1-.44f*sm(2,8,age))*(1-sm(8,9,age));catchData[7]=meal.heading;
+ return catchData;
+}
 struct Border {
  U first,second;
  int type;
@@ -47,11 +58,11 @@ bool claimed(U key){
  for(int i=0;i<bonds::nPets;i++){
   U owner=bonds::identity(bonds::pets[i]);
   if(!owner)break;
-  if(owner==key)return true;
+  if(owner==key&&bonds::pets[i][10]!=-4)return true;
  }
  return false;
 }
-// One catch at a time, with a long quiet interval afterwards. The hunt
+// One catch at a time, with individual recovery afterwards. The hunt
 // still has to win the distance, facing and line-of-sight tests in play.
 bool caught(Agent &o,int t,float k,const Peer *p){
  if(o.action!=Chase||!p||o.quarry!=p->id||T<nextMeal||o.airZ>0||
@@ -63,12 +74,14 @@ bool caught(Agent &o,int t,float k,const Peer *p){
  auto &victim=find(p->id);
  if(victim.id!=p->id||victim.airZ>.1f||T-victim.stamp>.35f||victim.impacts<0)return false;
  if(victim.impacts!=damage::count&&impactFrom(x,y,0,victim.impacts))return false;
- // Commit the observed position once. No hunt points or saved removals.
- meal={o.id,p->id,p->t,T,x,y,p->k,victim.yaw,damage::count};
- nextMeal=T+65+rand1(o.id+17)*48;
+ // Commit once. The solo census records the victim separately from player kills.
+ meal={o.id,p->id,p->t,T,x,y,p->k,victim.yaw,damage::count,t};
+ // Only the visible feeding slot is shared. A lion eating in one
+ // territory must not keep an unrelated hungry wolf idle for a minute.
+ nextMeal=T+9;
  bonds::defeat(p->id,T+120);
  o.look=angleOf(y-o.y,x-o.x);
- o.winded=T+45;o.quarry=0;o.speed=0;
+ o.winded=T+45+rand1(o.id+17)*20;o.quarry=0;o.speed=0;
  return true;
 }
 void remains(){

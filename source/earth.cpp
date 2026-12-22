@@ -1905,6 +1905,13 @@ void forestScene(int allowance=groveBudget){
   return true;
  });
 }
+// Shared by the grass scatter and wildlife, including player clearings.
+bool grassGround(float x,float y){
+  if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
+  if(tracks::hit(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f)return false;
+  if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
+  return true;
+}
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
@@ -1990,9 +1997,7 @@ void flora(){
   if(count>vertexLimit-96500)return;
   // A stripped basin has no grass. Reject that inexpensive mask before
   // asking for natural drainage and collision at every blade.
-  if(d2>end*end||commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)continue;
-  if(tracks::hit(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f)continue;
-  if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)continue;
+  if(d2>end*end||!grassGround(x,y))continue;
   float z=drawHeight(double(X)+east,double(Y)+north);
   if(!visibleCam(modelCam({east,north,z}),.7f))continue;
   float w=sm(.1f,.35f,land(x,y))*sm(end*end,79,d2)*sm(535,260,z)*sm(36,9+9*rand1(id+81),h);

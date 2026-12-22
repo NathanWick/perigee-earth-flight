@@ -9,19 +9,12 @@ const signals=new Int32Array(m.memory.buffer,m.wildActivity(),5)
 // One private pose follows the 4096 public pet slots. Clear it before
 // each observation so a stale frame cannot pass the feeding check.
 const remains=new Float32Array(m.memory.buffer,m.petBuffer()+4096*64,16)
-function neighbours(){
- const targets=new Float32Array(m.memory.buffer,m.trailTargets(),5*m.trailCount())
- const ids=new Uint32Array(targets.buffer,targets.byteOffset,targets.length)
- const group=new Map()
- for(let j=0;j<targets.length;j+=5)group.set(ids[j],{type:ids[j+1],x:targets[j+2],y:targets[j+3]})
- return group
-}
 c[144]=2;c[170]=c[174]=1;c[177]=.6;c[178]=.8
 function observe(t,seconds,shared=false){
  m.territory(t)
  c[173]=.35
  c[127]=+shared
- let x=c[150],y=c[151]-4,prior,prey,firstSize=0,consumed=false
+ let lastContest=-Infinity,lastCatch=-Infinity,x=c[150],y=c[151]-4,prey,firstSize=0,consumed=false
  const starts=[0,0,0,0,0],last=[0,0,0,0,0],peak=[0,0,0,0,0]
  for(let i=0;i<seconds/.15;i++){
   const time=2+.15*i
@@ -35,7 +28,10 @@ function observe(t,seconds,shared=false){
   m.visualPass(1)
   assert.equal(c[220],c.slice(222,235).reduce((a,b)=>a+b,0))
   for(let j=0;j<5;j++){
-   if(signals[j]&&!last[j])starts[j]++
+   if(signals[j]&&!last[j]){
+    starts[j]++
+    if(j===2){assert(time-lastContest>=91.8,"territorial cooldown");lastContest=time}
+   }
    last[j]=signals[j];peak[j]=Math.max(peak[j],signals[j])
   }
   if(signals[4]){
@@ -44,19 +40,26 @@ function observe(t,seconds,shared=false){
    assert.equal(m.wildContact(),0)
   }
   if(follow){
-   const group=neighbours()
-   if(signals[3]&&prior&&!prey){
-    for(const [id,p] of prior)if(!group.has(id)&&p.type===15)prey=p
+   // Follow the actual victim. A fleeing zebra can leave the visible
+   // set while a different member of the herd is caught off camera.
+   const ptr=m.wildCatch()
+   if(ptr){
+    const [id,type,hunter,x,y]=new Float64Array(m.memory.buffer,ptr,8)
+    assert(id&&m.dietMatch(hunter,type))
+    if(id!==prey?.id){
+     assert(time-lastCatch>=8.85,'finish feeding before another catch')
+     lastCatch=time;firstSize=0
+     prey={id,type,x,y}
+    }
    }
-   prior=group
    if(prey&&signals[3]){
     x=prey.x;y=prey.y-4
     if(remains[10]===-5){
      assert.equal(remains[2],prey.type)
      assert(Math.hypot(prey.x-remains[3],prey.y-remains[4])<1.5)
      firstSize||=remains[6]
-     // The renderer clears the roll angle only after accepting a fallen rig.
-     if(remains[12]===0&&remains[6]<firstSize*.8)consumed=true
+     // Verify the fully prone roll and shrinking body during feeding.
+     if(remains[12]>1.4&&remains[6]<firstSize*.8)consumed=true
     }
     continue
    }
@@ -75,10 +78,13 @@ assert.equal(bison.starts[4],1)
 // The precise steering integrator can carry prey around the first
 // ambush. Follow multiple natural patrols, including the quiet interval.
 const savanna=observe(110,155)
-assert.equal(savanna.starts[2],1)
+assert(savanna.starts[2]>=1&&savanna.starts[2]<=2,"one or two contests in 155 seconds with 92-second cooldown")
 assert(savanna.peak[2]>=2&&savanna.peak[2]<=4)
 assert.equal(savanna.peak[3],1)
-assert.equal(savanna.starts[3],1)
+assert(savanna.starts[3]>=1)
 assert(savanna.consumed,'Prey should fall and shrink at the catch site while the predator feeds')
-assert.equal(savanna.last[3],0)
+// Any feeding pose left at the end must expire even if time jumps.
+c[3]+=12
+m.prepareFrame(384,216,1,0);m.visualPass(1)
+assert.equal(signals[3],0)
 assert.equal(observe(110,56,true).starts[3],0)
