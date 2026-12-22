@@ -85,7 +85,7 @@ int get(int i,int j,bool add=false){
  for(int a=0;a<64;a++){auto &n=cells[id*64+a];n.depth=-1;n.front=0;n.level=dry;n.finite=n.axisKnown=false;}
  return id;
 }
-namespace regional {void resolve();}
+namespace regional {void resolve();void inlets(int size);}
 void regionalChange(int x,int y,int r){
  regional::resolve();
  // Wake only existing detail within the footprint, without reserving
@@ -263,6 +263,9 @@ void solve(int first){
  // isolated by dry ridges cannot produce water.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;
+  // The river search is over. Reuse its parent links to track the
+  // actual supplied route through the edited bed.
+  if(regions::size)river::towardOutlet[i]=river::path[i]=i;
   if(!n.finite&&n.depth>.001f&&n.z>n.bed+.001f&&n.head==dry)n.head=n.z;
   auto &r=river::state[i];
   if(r.downstream&&(cut.high<0||river::meter[first].station<0||r.side!=river::Outlet)){
@@ -277,6 +280,13 @@ void solve(int first){
  }
  while(len){
   int i=pop(true);auto &p=cells[i];
+  // The survey smooths the sea surface onto the beach. Its local
+  // relief must never pressurise an outlet above mean sea level.
+  float head=p.head;
+  if(p.depth>.001f&&land(river::px(i),river::py(i))<.046f){
+   head=0;
+   if(p.bed>=head)continue;
+  }
   int around[4];float grade=0;
   for(int j=0;j<4;j++){
    int a=around[j]=neighbour(i,j);
@@ -284,17 +294,19 @@ void solve(int first){
   }
   for(int j=0;j<4;j++){
    int a=around[j];if(a<0)continue;
-   auto &n=cells[a];if(n.slot<0||n.bed>=p.head-.012f||n.depth>.001f)continue;
+   auto &n=cells[a];if(n.slot<0||n.bed>=head-.012f||n.depth>.001f)continue;
    // Prefer steeper exits, keep pools level, limit flow depth on slopes.
    float drop=mx(0,p.spill-n.spill),loss=mn(.38f,.34f*mx(0,grade-drop));
    // A submerged basin fills to its connecting contour. Only a
    // moving sheet over a shallow sill needs extra flow depth.
    float film=mix(.012f,.17f+mn(.23f,.3f*drop),sm(.055f,0,n.spill-n.bed));
-   float h=mn(p.head-loss,n.spill+film);
+   float h=mn(head-loss,n.spill+film);
    if(h<=n.bed+.012f||h<=n.head)continue;
    n.head=h;put(a,true);
+   if(regions::size){river::towardOutlet[a]=i;river::path[a]=river::path[i];}
   }
  }
+ if(regions::size)regional::inlets(size);
 }
 void update(){
  if(!pending||busy)return;
@@ -482,7 +494,9 @@ API(flowStep) int flowStep(float seconds){
    for(int k=0;k<4;k++){
     int p=neighbour(i,k);if(p<0)continue;
     auto &b=cells[p];
-    if(b.level<=b.bed+.005f||b.head<n.head-.001f)continue;
+    // The routing pass accepts natural sources deeper than 1 mm.
+    // A different threshold here strands their entire downstream tree.
+    if(b.level<=b.bed+.001f||b.head<n.head-.001f)continue;
     supply=mx(supply,b.level);
     excess=mx(excess,b.level-b.bed);
    }
@@ -542,10 +556,12 @@ U basinStamp(float x,float y,Bed *bed){
   return ~regional::surveyVersion;
  return s.front>=s.end-s.fill||s.front>bed->arrival?s.wetStamp:0;
 }
+#include "air-water.h"
 U stamp(float x,float y,U &excluded,Bed *bed=nullptr){
  // A large moving shoreline can cross previously dry cached vertices
  // without creating a single metre tile. All mesh passes track it.
  U basin=basinStamp(x,y,bed);
+ if(precipitation::rivers.at(x,y)>0)basin^=precipitation::stamp;
  if(surge::near(x,y))basin^=surge::stamp;
  if(!flood::on){
   if(excluded==layout)return basin;
@@ -740,8 +756,20 @@ Sample baseline(float x,float y,Bed *bed=nullptr){
  }
  return {depth-drop*blend,-drop*blend};
 }
-Sample sample(float x,float y,Bed *bed=nullptr){
+Sample columnSample(float x,float y,Bed *bed=nullptr,bool *poured=nullptr){
  auto a=baseline(x,y,bed);
+ // The short-lived stage response is confined to existing wet channel
+ // sections. An impoundment, exposed bed or a dam still owns its level.
+ if(!busy&&precipitation::rivers.size){
+  float rise=precipitation::rivers.at(x,y);
+  if(rise>0&&a.depth<0&&land(x,y)>=.12f&&!modified(fl(x),fl(y))){
+   float d=basinDepth(x,y,shoreDistance(x,y),false);
+   if(d>0){
+    rise=mn(.32f,rise)*sm(0,.32f,d);
+    a={d+rise,rise};
+   }
+  }
+ }
  if(!busy&&surge::near(x,y)){
   if(a.depth<0){
    float soil=land(x,y);
@@ -762,11 +790,39 @@ Sample sample(float x,float y,Bed *bed=nullptr){
  float rain=mix(mix(flood::water(i,j),flood::water(i+1,j),u),
                 mix(flood::water(i,j+1),flood::water(i+1,j+1),u),v);
  if(rain<.0001f)return a;
+ if(poured)*poured=true;
  if(a.depth<0){
   float soil=land(x,y);
   a.depth=modified(i,j)?0:basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
  }
  a.depth+=rain;a.lift+=rain;
+ return a;
+}
+// A dry bank contributes a bed elevation but no water elevation.
+// Interpolating depths alone drags the surface up a steep laser cut.
+// Limit only the interpolated column, never change a solver inventory
+// or extend the leading edge of a release into a lower dry neighbour.
+Sample sample(float x,float y,Bed *bed=nullptr){
+ // A distant stored pour must not add four hydraulic queries to
+ // fractional samples on every other river and regional shoreline.
+ bool poured=false;
+ auto a=columnSample(x,y,bed,&poured);
+ if(busy||a.depth<=0||(!tiles&&!flood::on))return a;
+ int i=fl(x),j=fl(y);
+ if((x==i&&y==j)||(!poured&&!gridArea.overlaps(x,y,1)))return a;
+ float total=0,wet=0;
+ bool dryBank=false;
+ for(int v=0;v<=1;v++)for(int u=0;u<=1;u++){
+  float w=(u?x-i:1-(x-i))*(v?y-j:1-(y-j));
+  if(!w)continue;
+  auto node=columnSample(i+u,j+v);
+  if(node.depth<=.001f){dryBank=true;continue;}
+  total+=w*(terrainZ(i+u,j+v)+node.lift);wet+=w;
+ }
+ if(dryBank&&wet>0){
+  float excess=mn(a.depth,mx(0,terrainZ(x,y)+a.lift-total/wet));
+  a.depth-=excess;a.lift-=excess;
+ }
  return a;
 }
 // Walk on exposed sediment instead of hovering at the old waterline.

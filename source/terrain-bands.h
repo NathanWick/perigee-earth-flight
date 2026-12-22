@@ -25,7 +25,7 @@ bool reusable(const Border &b,int step){
  // These rings start at 8 m, where fineWater is identically zero.
  // Sun, motion, wetness, terrain and flow stamps drive their lifetime.
  if(!b.valid||N!=b.n||T<b.t||ab(h-b.altitude)>3||
-    ab(wet-b.wetness)>.03f||params[131]!=b.season||params[134]!=b.weather||
+    ab(wet-b.wetness)>.03f||snowSeason()!=b.season||params[134]!=b.weather||
     ab(chartEast-b.east)>.001f||aspect>b.hf+.01f||viewScale>b.vf+.01f||
     dot(front-b.forward,front-b.forward)>.004f||dot(right-b.side,right-b.side)>.004f||
     dot(grove::star-b.star,grove::star-b.star)>.00016f)return false;
@@ -56,7 +56,7 @@ void mark(int level){
  int id=(level-4)/2,step=1<<(level-1);
  range[id][0]=count;
  kept[id]={snap(double(X)+cameraTail.x,step),snap(double(Y)+cameraTail.y,step),N,
-           revision,runoff::epoch,T,h,wet,params[131],params[134],aspect,viewScale,chartEast,
+           revision,runoff::epoch,T,h,wet,snowSeason(),params[134],aspect,viewScale,chartEast,
            front,right,grove::star,true,
            bool(regions::active||runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::on)};
 }

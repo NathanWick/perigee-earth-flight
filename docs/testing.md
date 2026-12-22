@@ -4,6 +4,31 @@ The test specialist protects behaviour players can see. Start with the failing p
 
 Run from the project root with Node 24. Rebuild `public/earth3d.wasm` with Zig 0.13 and `sh source/forge.sh` when engine sources change. Use `npm test` for the routine checks. The Node fixtures use private WebAssembly memory and temporary save data. Browser playtests belong in a separate profile.
 
+## Storms, impacts and seasonal snow
+
+Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and choose Time. Use R3 on Time speed to reach 1 day/sec, or advance by 60 days at a time. Compare a temperate site in January and July, then check the opposite hemisphere. Return to normal speed afterward. Fast-forwarding also ages crops and wildlife.
+
+- `node source/test-climate.mjs` checks the actual clock, snow cover, melt, seasonal hemispheres, accelerated time, saved state, and rain versus flakes. The seasonal tint contributes no extra runoff. Atmospheric deposits retain their own measured water balance.
+- `node source/test-atmosphere.mjs` checks mass transfer, capacity, altitude separation, cancellation and reload. `node source/test-storm-mixture.mjs` checks spray, forest pickup, plume carry, near-camera transparency and the voxel bed beneath a crater.
+- `node source/test-civic-damage.mjs`, `node source/test-timber-impacts.mjs` and `node source/test-wildlife-impacts.mjs` exercise targeting and collision, displaced animals, generated and player-built structures, undo and replay.
+- `python3 source/test-storm-play.py http://127.0.0.1:3000/` follows an impact through crop loss, a tornado picking up fallout, and undo in an isolated Chromium world.
+- `python3 source/test-smoke-depth.py http://127.0.0.1:3000/ /tmp` uses Chromium WebGL to compare hull pixels with a layer on each side of the ship. It then captures an actual fallout plume viewed from orbit. The last argument is an optional output directory.
+
+## Living worlds and Cinema
+
+Use a fresh browser profile for each run. The Python scripts require Playwright and Chromium. The game must be running for browser tests.
+
+- `python3 source/test-world-ui.py http://127.0.0.1:3000/` exercises creation, base selection, content kits, reload, restore and dev worlds.
+- `python3 source/test-pad-surfaces.py http://127.0.0.1:3000/` exercises the controller menus with simulated input, including Cinema, the guide, settings and equipment.
+- `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
+- `python3 source/test-cinema.py http://127.0.0.1:3000/ /tmp` checks opening, scrubbing, replay, ending and closing the film. Omit the last argument to skip screenshots.
+
+Cinema loads an isolated engine instance so playing and seeking cannot change the running world. Gamora uses the gameplay asteroid, pressure front and ejecta from `event-view.h`. At 18 seconds the stage samples the same dry excavation profile as a radius 30 m God mode edit. The returning ship uses the game hull, a cached river course and the same floor as the rubble and the pilot. The cameras, flight, cast, wreckage and supplementary smoke and lighting are choreographed for the 50-second film.
+
+After changing shared headers rebuild the game with `sh source/forge.sh`. For the film run `sh source/forge-cinema.sh` with Zig 0.13, then `node source/test-cinema.mjs`. This compares the crater with a dry edit in a fresh game instance and checks native impact geometry, the river approach, landing clearance, pilot timing, camera basis and reverse seeking. The Chromium test also checks the 50-second endpoint and player position after closing the film.
+
+Use `python3 source/render-cinema.py /tmp/gamora 4.13 10.9 14.35 17.4 18.45 20.6 25.6 27.95 30.2 35.2 39.8 43 45.5 49` to inspect selected shots. Omit the time arguments to export all frames and mux the audio into `/tmp/gamora/gamora.mp4` with FFmpeg. Keep exported frames and films outside the repository. The score and effects can be regenerated with `source/gamora-sound.py`.
+
 ## Frame pacing and scene reuse
 
 Run `node source/bench-engine.mjs` to replay eight fixed camera paths. Supply scene names such as `Ship High Building` to isolate individual paths. The benchmark warms each scene for 24 frames and records 120 at a simulated 60 Hz. Timings include WebAssembly simulation, mesh generation and welding. Frame submission, JavaScript game logic outside the fixture, browser overhead and GPU time are excluded. Compare mean and 95th percentile CPU milliseconds on the same machine. At 60 Hz the entire game has 16.67 ms per frame.

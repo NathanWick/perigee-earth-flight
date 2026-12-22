@@ -27,7 +27,8 @@ function frame(x,y,n,zoom=false){
  return {base:m.stillEnd(),pets:m.herdEnd()-m.stillEnd(),total:m.triangles()*3,live:m.trailCount(),wildlife}
 }
 const ages=new Map()
-for(const [x,y,n] of [[0,0,1],[-3600,-3600,36],[8000000,-4300000,1]]){
+// Include the dense hillside across the 8,000 km precision boundary.
+for(const [x,y,n] of [[0,0,1],[-3600,-3600,36],[8000512,-4300000,1]]){
  for(let j=0;j<n;j++)pet.set([0,0,j%2?1:7,x+(j%6-2)*.7,y+5+Math.floor(j/6)*.7,-.5,1,.3,0,0,-1,0,0,m.walkHeight(x,y+5),-1,0],16*j)
  const a=frame(x,y,n),b=frame(x+.005,y,n)
  assert(a.base>540000&&b.base<500000,'exercise scenery refresh and cache hit')

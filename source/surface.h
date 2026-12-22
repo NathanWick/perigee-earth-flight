@@ -26,7 +26,7 @@ float lastFall,lastCut,lastX,lastY;
 // only, even when none of their VBOs were uploaded on the latest frame.
 // Do not advance the simulation or retain a second CPU copy of the world.
 void pickScene(){
- masonry();rooms::draw();sanctuary::galleries();commons::draw();winter::square();forestScene();drawShip();
+ masonry();rooms::draw();sanctuary::galleries();commons::draw();highways::draw();winter::square();forestScene();drawShip();
 }
 void invalidate(){
  terrainBands::reset();
@@ -35,6 +35,9 @@ void invalidate(){
 }
 // Buffer a guard band outside the viewport. Refresh before the camera
 // reaches the edge, spreading refreshes across successive frames.
+float seasonKey(int layer){
+ return layer==Land||layer==Village||layer==Blocks?snowSeason():params[131];
+}
 void draw(){
  static bool wasFlight;
  if(wasFlight!=flightStream){invalidate();wasFlight=flightStream;}
@@ -54,7 +57,7 @@ void draw(){
  bool checkOpening=panorama&&rock.valid&&rock.rev!=revision&&!bedCache::onlyTilled(rock.rev);
  if(checkOpening){
   auto &b=batch[Blocks];
-  b={eye,cameraTail,front,right,aspect,viewScale,T,wet,cloud,params[144],params[131],params[134],params[245],chartEast,grove::star,revision,true};
+  b={eye,cameraTail,front,right,aspect,viewScale,T,wet,cloud,params[144],seasonKey(Blocks),params[134],params[245],chartEast,grove::star,revision,true};
   int start=count;guard=130;
   masonry();
   guard=0;
@@ -87,13 +90,10 @@ void draw(){
  // Expand the off-screen guard in proportion to altitude. A moving
  // camera still reprojects all resident geometry on every single frame.
  float stride=flightStream?mn(76,mx(1,h*.112f)):1;
- // The low flight path uses the same local foliage as ground travel.
- // Leave this mode for rolled aircraft or distant orbital passes.
- static bool lastSector;
- bool sector=gpu&&h<(lastSector?165:125)&&ab(right.z)<.08f&&!mapLens;
- if(sector!=lastSector){batch[Trees].valid=false;lastSector=sector;}
+ // A radial canopy needs no refresh when pitching up or down. Anchor
+ // the batch to the eye and rebuild on travel, lighting or edits.
  const float distance[Size]={32*stride,1.55f*stride,insideRock?3.f:mn(12,1.68f*stride),
-                             mn(12,2.25f*stride),sector?mn(23,8.f+.11f*h):mn(65,3.f*stride),1.12f};
+                             mn(12,2.25f*stride),mn(72,8.f+.105f*mx(0,h)),1.12f};
  const float angle[Size]={.15f,.129f,insideRock?.23f:.095f,.14f,.11f,.112f};
  // Above the last fine water ring there is no time-driven pigment.
  // Wind is animated in the grass shader. Preserve the normal refresh
@@ -113,7 +113,8 @@ void draw(){
   hidden[i]=false;
   V delta=geographic((eye-b.position)+(cameraTail-b.tail));
   float turn=root(mx(dot(front-b.direction,front-b.direction),dot(right-b.side,right-b.side)));
-  if(i==Trees&&sector)turn=root(dot(right-b.side,right-b.side));
+  // Large heading changes still rebase the projected coordinates.
+  if(i==Trees)turn=.063f*root(dot(right-b.side,right-b.side));
   float spread=mx(0,mx(hf-b.horizontal,vf-b.vertical));
   if(flightStream&&i!=Sky&&b.valid)spread+=ab(chartEast/b.east-1);
   // A full local rock shell can turn through 360 degrees on the GPU.
@@ -121,7 +122,7 @@ void draw(){
   bool dome=i==Blocks&&panorama;
   float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/distance[i],(turn+spread)/angle[i]);
   if(!gpu)cost*=2;
-  if(!dome&&!(i==Trees&&sector))cost=mx(cost,(T-b.time)/age[i]);
+  if(!dome&&i!=Trees)cost=mx(cost,(T-b.time)/age[i]);
   if(flightStream&&i==Land&&b.valid){
    // A change in ring count must update the fine centre at once.
    int level=0;
@@ -129,7 +130,7 @@ void draw(){
    while(level<5&&h>=resolution*float(170<<level))level++;
    if(level!=firstRing)cost=2;
   }
-  if(!b.valid||T<b.time||params[144]!=b.quality||params[131]!=b.season||
+  if(!b.valid||T<b.time||params[144]!=b.quality||seasonKey(i)!=b.season||
       (i!=Sky&&b.stamp!=revision&&(i==Land||i==Grass||!bedCache::onlyTilled(b.stamp)))||(i==Trees&&action)||
       ab(wet-b.rain)>(i==Sky?.055f:.12f)||params[134]!=b.weather||(i==Sky&&ab(cloud-b.cover)>.075f)||
       dot(grove::star-b.light,grove::star-b.light)>.00016f||(i==Sky&&ab(params[245]-b.flash)>.12f))cost=2;
@@ -158,7 +159,7 @@ void draw(){
   }
   if(load[i]<1&&(urgent||i!=next))continue;
   auto &b=batch[i];
-  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],params[131],params[134],params[245],chartEast,grove::star,revision,true};
+  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],seasonKey(i),params[134],params[245],chartEast,grove::star,revision,true};
   float extent=root(1+hf*hf+vf*vf);
   float margin=angle[i]*extent*(gpu?1:.5f);
   float bound=mx(.54f,1-margin);
@@ -172,17 +173,14 @@ void draw(){
     if(panorama)guard=130;
     masonry();
     break;
-   case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();winter::square();break;
+   case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();highways::draw();winter::square();break;
    case Trees:
-    cachedGrove=sector;
-    if(sector){
-     groveRight=norm({right.x,right.y,0});
-     groveAhead={-groveRight.y,groveRight.x,0};
-     if(dot(groveAhead,front)<0)groveAhead=groveAhead*(-1.f);
-     groveRadius=38+1.7f*mx(0,h);
-    }
+    cachedGrove=true;
+    if(gpu)vertexLimit=CAP+groveBudget;
     forestScene();
     cachedGrove=false;
+    // Leave space for the wind layer even on simultaneous rebuilds.
+    if(gpu)vertexLimit=CAP+mn(groveBudget,count-start);
     break;
    case Grass:if(h<36)flora();break;
   }
@@ -226,7 +224,7 @@ void draw(){
 // is idle in WebGL mode. Use it as transient index/hash storage, so no
 // extra WASM heap is needed. Dynamic ranges and ray IDs are never touched.
 API(weld) int weld(int first,int length,int hullCount){
- if(first<0||length<=0||length>CAP||first>CAP-length)return 0;
+ if(first<0||length<=0||length>CAP||first>CAP+groveBudget-length)return 0;
  auto *src=verts+first;
  if(hullCount){
   if(length>140000)return 0;

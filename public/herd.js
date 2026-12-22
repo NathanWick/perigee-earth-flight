@@ -34,7 +34,7 @@ const animalMotion=(()=>{
   // Target apex above takeoff on Earth. Flying/swimming rigs keep
   // their vertical controls. Large, heavy mounts make shorter hops.
   const leap=({0:1.62,1:1.52,3:1.24,6:1.41,7:1.46,8:1.54,13:.91,15:1.35,20:1.68,26:1.51,
-   74:1.39,75:1.48,76:1.55,93:1.6,95:1.42,107:1.66,118:1.64})[t]??
+   74:1.39,75:1.48,76:1.55,93:1.6,95:1.42,107:1.66,118:1.64,137:1.05,138:1.84})[t]??
    (cat?1.42:dog?1.1+scale*.16:Math.max(.92,1.19-.13*scale))
   return traits[t]={dog,cat,snack,space,range,activity,social,leap,form,
    inspect:pet?(dog?.77:.29):food==='graze'||food==='nectar'?.8:food==='hunt'?.14:.49}
@@ -143,8 +143,8 @@ const animalMotion=(()=>{
   p.temper=sample(p);p.curiosity=sample(p)
   p.traits=profile(p.type)
   p.dog=p.traits.dog;p.cat=p.traits.cat;p.faceFriend=null
-  p.air=p.type===10||p.type===11||p.type>=21&&p.type<=23||p.type>=79&&p.type<=86||p.type>=126&&p.type<=131
-  p.aquatic=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type===77
+  p.air=p.type===139||p.type===10||p.type===11||p.type>=21&&p.type<=23||p.type>=79&&p.type<=86||p.type>=126&&p.type<=131
+  p.aquatic=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type>=140||p.type===77
   p.bypass=null;p.route=null;p.planAt=now;p.yawRate=p.weave=0;p.attention='rest'
   p.stopRange=keep
   p.comfort=keep+(p.group?2.2+extra:1.1+.92*p.temper+extra)

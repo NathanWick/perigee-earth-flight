@@ -3,19 +3,64 @@
 // cell boundaries never participate in drawing, aiming or player contact.
 namespace framewood {
 constexpr int base=65536,capacity=32768,stride=224,rows=112,links=245760;
+// Generated buildings collapse as a unit, including the proxy, roof and
+// interior. Bound actual member footprints as each plan is emitted. Handles
+// are independent of stock IDs, which must remain stable for old journals.
+struct Assembly {
+ float west,south,east,north;
+ U checked;
+ bool collapsed;
+ void include(V c,float x,float y){
+  west=mn(west,c.x-x);south=mn(south,c.y-y);
+  east=mx(east,c.x+x);north=mx(north,c.y+y);
+ }
+ bool lost(){
+  if(!damage::count)return false;
+  if(checked!=impactRevision){
+   checked=impactRevision;
+   collapsed=impactBox((east+west)*.5f,(north+south)*.5f,(east-west)*.5f,(north-south)*.5f);
+  }
+  return collapsed;
+ }
+};
+constexpr int firstCivic=128,assemblyLimit=512;
+Assembly lots[assemblyLimit];
+int nextLot=1,activeLot;
+int beginLot(int &next,int end){
+ if(next>=end)return 0;
+ lots[next]={1e9f,1e9f,-1e9f,-1e9f,0,false};
+ return next++;
+}
 struct Timber {
  V a,b,axis,side,normal,center;
  float length,w,t;
  U bark,tint;
  int style; // 0 shaft, 1 post, 2 board, 3 roof, 4 spindle, 5 detail
  bool removed;
+ mutable bool hit;
+ unsigned short lot;
+ mutable U checked;
+ void attach(int id,float dx,float dy){
+  lot=id;
+  if(id)lots[id].include(center,dx,dy);
+ }
+ bool lost()const{
+  if(removed||!damage::count)return removed;
+  if(lot)return lots[lot].lost();
+  // Standalone sections (road paint, lamps, etc.) stay local.
+  if(checked!=impactRevision){
+   checked=impactRevision;
+   hit=impactBox(center.x,center.y,extent({1,0,0}),extent({0,1,0}));
+  }
+  return hit;
+ }
  float extent(V n)const{
   float v=dot(n,side),u=dot(n,normal);
   return ab(dot(axis,n))*.5f*length+(t?w*ab(v)+t*ab(u):w*root(v*v+u*u));
  }
  // Intersect a vertical line against the member, in its own frame.
  bool interval(float x,float y,float &lo,float &hi)const{
-  if(removed)return false;
+  if(lost())return false;
   V p={x-center.x,y-center.y,0};
   lo=-32;hi=32;
   auto slab=[&](V u,float size){
@@ -46,11 +91,13 @@ bool complete;
 // Local preview only. The actual part stays in the world until Place.
 int held=-1;
 API(previewStock) void previewStock(int id){held=id>=base&&id<base+total?id-base:-1;}
-void reset(){held=-1;complete=false;total=townEnd=entries=0;memset(head,0,sizeof head);}
+void reset(){held=-1;nextLot=1;activeLot=0;complete=false;total=townEnd=entries=0;memset(head,0,sizeof head);}
 int slot(int x,int y){return U(x)<stride&&U(y)<rows?x+y*stride:-1;}
 int nearby(float x,float y){
  int k=slot(fl(x*.5f)+32,fl(y*.5f)+56);
- return k<0?0:head[k];
+ int link=k<0?0:head[k];
+ while(link&&parts[member[link]].lost())link=next[link];
+ return link;
 }
 int add(V a,V b,float w,float t,V side,U bark,U tint,int style){
  V f=b-a;float len=root(dot(f,f));
@@ -61,6 +108,7 @@ int add(V a,V b,float w,float t,V side,U bark,U tint,int style){
  auto &q=parts[total];
  q={a,b,f,cross(n,f),n,c,len,w,t,bark,tint,style,false};
  float dx=q.extent({1,0,0})+.002f,dy=q.extent({0,1,0})+.002f;
+ q.attach(activeLot,dx,dy);
  for(int i=fl((c.x-dx)/2);i<=fl((c.x+dx)/2);i++)
   for(int j=fl((c.y-dy)/2);j<=fl((c.y+dy)/2);j++){
    int k=slot(i+32,j+56);
@@ -93,7 +141,7 @@ int solid(float x,float y,float z,float h=0){
 int impact(V p,float radius){
  int count=0;
  for(int i=0;i<total;i++){
-  auto &q=parts[i];if(q.removed)continue;
+  auto &q=parts[i];if(q.lost())continue;
   V u=p-q.a;
   V d=u-q.axis*mx(0,mn(q.length,dot(u,q.axis)));
   if(dot(d,d)<sq(radius+q.w)){q.removed=true;count++;}

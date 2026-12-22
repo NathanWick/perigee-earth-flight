@@ -1,6 +1,7 @@
 // A territory is identified by species and world coordinates. Its clock
 // continues when no one is watching. No global population ticks are needed.
 namespace nature {
+API(mythicalEnabled) void mythicalEnabled(int on){zoo::mythical=on!=0;}
 using namespace lives;
 struct Site{float x,y;U id;};
 constexpr int N=zoo::total;
@@ -10,8 +11,8 @@ float now;
 constexpr float east[]={0,-3600,3600,0,0,-3600,3600,3600,-3600,7200};
 constexpr float north[]={0,0,0,-3600,3600,-3600,3600,-3600,3600,0};
 float sizeOf(int t){return all[t].scale;}
-bool swims(int t){return t==12||t==24||(t>=27&&t<=58)||t==77;}
-bool flies(int t){return t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&t<=131);}
+bool swims(int t){return t==12||t==24||(t>=27&&t<=58)||t>=140||t==77;}
+bool flies(int t){return t==139||t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&t<=131);}
 bool riverbank(int t){return t==17||t==18||t==65||t==73||t==76||t==85||t==86||t==124||t==125||t==133||t==134;}
 bool suitable(int t,float x,float y){
  if(commons::which(x,y)>=0)return false;
@@ -99,10 +100,17 @@ Site atHome(int t,Site p){
 API(nestSite) int nestSite(int t,float x,float y,U id){
  if(t<0||t>=N||!shelters::livesInTree(t))return 0;
  auto& b=shelters::branch(x,y,id);
- if(!b.tree.h)return 0;
+ if(!b.tree.h||impactArea(b.x,b.y))return 0;
  params[150]=b.x;params[151]=b.y;params[152]=b.height;
  params[153]=b.tree.x;params[154]=b.tree.y;params[155]=b.tree.h;
  return 1;
+}
+// Only the habitat is permanently lost. A dispersing animal can move
+// through an older crater without receiving a second hit. Marine life
+// below the affected layer stays in the same water column.
+bool habitatLost(int t,float x,float y){
+ if(!impactArea(x,y))return false;
+ return !swims(t)||impactArea(x,y,diveLevel(x,y,sizeOf(t),0));
 }
 void init(){
  if(ready)return;
@@ -112,7 +120,7 @@ void init(){
 API(territory) int territory(int t){
  if(t<0||t>=N)return 0;
  init();Site p=places[t];params[150]=p.x;params[151]=p.y;params[152]=sizeOf(t);
- params[153]=all[t].radius;params[154]=groupSize(t,p.id);params[155]=suitable(t,p.x,p.y);
+ params[153]=all[t].radius;params[154]=groupSize(t,p.id);params[155]=!habitatLost(t,p.x,p.y)&&suitable(t,p.x,p.y);
  return 1;
 }
 void salmon(float x,float y,float a,float phase,U id){
@@ -129,7 +137,18 @@ struct Routine{V center;float travel,rest,eat,heading;int action;};
 Routine route(int t,Site p,float time){
  auto a=all[t];
  float daylight=params[170]?params[173]:sin1(time*TAU/240+.45f),shift=.15f*(rand1(p.id)-.5f);
+ if(climate::enabled&&climate::solarHeight<=1)daylight=climate::solarHeight;
  float awake=a.active==night?sm(.25f,-.49f,daylight+shift):a.active==day?sm(-.27f,.45f,daylight+shift):a.active==dawn?sm(.88f,.28f,ab(daylight+shift)):1;
+ // Flight and foraging contract in cold weather, especially for
+ // pollinators. Aquatic species are buffered by their water column.
+ if(climate::enabled){
+  auto c=climate::at(p.y,sample(p.x,p.y),1);
+  float cold=a.home==ice?0:sm(11,-8,c.temperature);
+  float heat=sm(25,38,c.temperature);
+  float stress=mx(cold,heat)*(swims(t)?.21f:.61f);
+  if(a.food==nectar)stress=1-sm(4,17,c.temperature)*sm(.1f,.49f,c.sun);
+  awake*=1-stress;
+ }
  bool migrant=swims(t)&&(a.home==range||a.home==shoal);
  float per=42+24*rand1(p.id+18);
  float cycle=time/per+rand1(p.id+11);cycle-=fl(cycle);
@@ -152,6 +171,7 @@ Routine route(int t,Site p,float time){
 }
 #include "minds.h"
 void minds::clearHabits(){
+ social::meal={};
  memset(thirst::fires,0,sizeof thirst::fires);
  memset(cache,0,sizeof cache);
  last=-10;
@@ -167,18 +187,29 @@ API(scout) void scout(int t,float time){
  float x=r.center.x,y=r.center.y;
  if(!suitable(t,x,y)||modified(fl(x),fl(y))){x=places[t].x;y=places[t].y;}
  // Revisit the actual lead animal when it is still being simulated.
- auto &lead=minds::find(bonds::key(hash(places[t].id),t));
- if(lead.id==bonds::key(hash(places[t].id),t)&&T-lead.stamp>=0&&T-lead.stamp<.8f){
+ U key=bonds::key(hash(places[t].id),t);
+ auto &lead=minds::find(key);
+ bool nearby=lead.id==key&&lead.impacts>=0&&T-lead.stamp>=0&&T-lead.stamp<.8f;
+ if(nearby){
   x=lead.x;y=lead.y;
  }
  params[159]=x;params[160]=y;
- params[161]=flies(t)?mix(shelters::perch(t,p.id)+.18f,t==10?13.7f:sizeOf(t)>.36f?3.7f:1.12f,1-r.rest):0;
+ // Site previews use the same depth and perched/airborne decision as
+ // the first simulation tick. Otherwise a diver sees only the surface.
+ float lift=0;
+ if(swims(t)){
+  float phase=nearby?lead.phase:rand1(key)*TAU;
+  lift=freeSurface(x,y)-elevation(x,y)+diveLevel(x,y,sizeOf(t),phase)-.42f*sizeOf(t);
+ }else if(flies(t)){
+  lift=nearby?lead.loft+lead.airZ:r.rest>=.6f?0:
+   mix(shelters::perch(t,p.id)+.18f,sizeOf(t)>.36f?3.25f:1.12f,1-r.rest)+(t==10?6.95f*(1-r.rest):0);
+ }
+ params[161]=lift;
 }
-void colony(int t,Site p,bool primary){
- float d2=sq(X-p.x)+sq(Y-p.y);
- if(d2>sq((bonds::wide()?176:114)+all[t].radius))return;
- auto a=all[t];float k=sizeOf(t);
- bool water=swims(t),air=flies(t),bank=riverbank(t);
+constexpr Site greenElk={-11.1f,5.7f,45121},summitDeer={18,1558,9173};
+int colonySize(int t,Site p,bool primary){
+ auto a=all[t];
+ bool water=swims(t),air=flies(t);
  int n=groupSize(t,p.id);
  // A singleton wandering off a herd is common outside signature sites.
  if(a.area!=3&&!primary&&p.id!=45121&&!water&&!air&&a.lo>1&&rand1(p.id+677)<.42f)n=1+int(rand1(p.id+31)*mn(3,a.hi));
@@ -189,9 +220,20 @@ void colony(int t,Site p,bool primary){
   if(rand1(p.id+912)<lone)n=1;
  }
  if(!primary&&n>1&&n<a.hi&&a.form==Form::herd&&(a.food==graze||a.food==browse)&&rand1(p.id+783)<.32f)n++;
+ return n;
+}
+void colony(int t,Site p,bool primary){
+ if(!zoo::enabled(t))return;
+ float d2=sq(X-p.x)+sq(Y-p.y);
+ if(d2>sq((bonds::wide()?176:114)+all[t].radius))return;
+ auto a=all[t];float k=sizeOf(t);
+ bool water=swims(t),air=flies(t),bank=riverbank(t);
+ int n=colonySize(t,p,primary);
  bool tracked=primary&&int(params[147])==t+1;
+ bool lost=habitatLost(t,p.x,p.y);
  p=atHome(t,p);
- if(h<65)shelters::draw(t,p.x,p.y,p.id,k);
+ if(!lost&&shelters::livesInTree(t))lost=impactArea(p.x,p.y);
+ if(h<65&&!lost)shelters::draw(t,p.x,p.y,p.id,k);
  // Distant colonies update on staggered ticks. Interpolate their root
  // motion between anchors, keeping close animals and tracking live.
  float sampleTime=now;
@@ -247,6 +289,16 @@ void colony(int t,Site p,bool primary){
   U key=bonds::key(id,t);
   auto &memory=minds::find(key);
   bool arrival=memory.id!=key||T<memory.stamp||T-memory.stamp>3;
+  // Test the last real position once per new footprint, even for a
+  // travelling animal whose home lies outside it. clearHabits resets
+  // both hit markers and cursors when the journal is rebuilt.
+  if(memory.id==key&&memory.impacts!=damage::count){
+   if(memory.impacts<0)continue;
+   float margin=water?diveLevel(memory.x,memory.y,size,memory.phase):-memory.loft-memory.airZ;
+   if(impactFrom(memory.x,memory.y,margin,memory.impacts)){memory.impacts=-1;continue;}
+   memory.impacts=damage::count;
+  }
+  if(arrival&&lost)continue;
   // Moving targets only need validation at a decision boundary. A blocked
   // goal must never remove an otherwise valid animal from the scene.
   if((arrival||T>=memory.next)&&(bank||water||shoreDistance(x,y)<0||modified(fl(x),fl(y)))){
@@ -256,7 +308,7 @@ void colony(int t,Site p,bool primary){
     float f=1-(j+1)/9.f;x=p.x+u*f;y=p.y+v*f;
    }
   }
-  if(arrival&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))))continue;
+  if(arrival&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y)))continue;
   if(i&&r.rest>.75f)facing=spreadAngle;
   if(!tracked&&count>vertexLimit-50000)break;
   float perch=shelters::perch(t,p.id);
@@ -348,6 +400,14 @@ int wildSpecies(int i,int j,float x,float y,U id,int kind){
  constexpr int floodplain[]={0,9,0,7,1,6,10,129,3,126,113,6};
  bool high=!kind&&sample(x,y)>352;
  bool trees=kind==9||forest(x,y)>.54f;
+ // Open habitats in the American badger's range. Territories are denser
+ // in the upper Midwest and absent on other continents at this latitude.
+ float latitude=33.31f+y*.000008993216f,longitude=-111.7462f+x*(.000008993216f/.835711526f);
+ if(!trees&&!kind&&latitude>28&&latitude<52&&longitude>-124&&longitude<-83){
+  bool prairie=latitude>39&&latitude<50&&longitude>-105&&longitude<-86;
+  if(hash(id+2261)%(prairie?19:71)==0)return 137;
+ }
+ if(zoo::mythical&&hash(id+441)%89==0)return high?139:138;
  const int *pool=high?ridge:kind==2?floodplain:trees?wood:meadow;
  // One predictable grazing territory per 2x2 cells, jittered within it.
  U patch=seed(int(fl(i*.5f)),int(fl(j*.5f)));
@@ -375,8 +435,14 @@ int localSpecies(int i,int j,float cx,float cy,float limit,Site &site){
    return suitable(t,x,y)?t:-1;
   }
   int which=ocean?9:area.kind;
-  for(int m=0;m<N;m++){
-   int t=(id%N+m*37)%N;
+  // Keep pre-expansion territory keys stable for old journals and saves.
+  if(!ocean&&hash(id+571)%31==0){
+   int extra=which==5?137:which==6?138:which==1?139:-1;
+   if(zoo::enabled(extra)&&suitable(extra,x,y))return extra;
+  }
+  constexpr int legacy=137;
+  for(int m=0;m<legacy;m++){
+   int t=(id%legacy+m*37)%legacy;
    if(t==26||all[t].area!=which||all[t].home==lives::lodge||!suitable(t,x,y))continue;
    if(ocean&&!swims(t))continue;
    return t;
@@ -399,7 +465,7 @@ API(wildPage) int wildPage(int a,int b){
    candidates[count++]=bonds::key(hash(site+4117*i),t);
  };
  add(1,45121);add(26,9173);
- for(int t=0;t<N;t++)add(t,places[t].id);
+ for(int t=0;t<N;t++)if(zoo::enabled(t))add(t,places[t].id);
  for(int i=a-pageRadius;i<=a+pageRadius;i++)for(int j=b-pageRadius;j<=b+pageRadius;j++){
   Site p;
   int t=localSpecies(i,j,a*41.f,b*41.f,1e9f,p);
@@ -442,8 +508,8 @@ void draw(){
  if((b.kind==1||b.kind==2||b.kind==4||b.kind==8||b.kind==7)&&ab(b.x)<415&&ab(b.y)<1140)migration::currents(b);
  // A wintering family on the village green, plus the rare summer
  // encounter on the north summit.
- colony(1,{-11.1f,5.7f,45121},false);
- colony(26,{18,1558,9173},false);
+ colony(1,greenElk,false);
+ colony(26,summitDeer,false);
  int focus=int(params[147])-1;
  if(focus>=0&&focus<N)colony(focus,places[focus],true);
  for(int i=0;i<N;i++)if(i!=focus)colony(i,places[i],true);

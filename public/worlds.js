@@ -4,7 +4,7 @@ globalThis.worlds=(()=>{
  const vault=worldVault,by=id=>document.getElementById(id)
  let loaded=false,suspended=false,switching=false,busy=false,flushing=false,timer,mode
  let lastError='',lastSolo
- const title=()=>{by('worldLabel').textContent=vault.current.name}
+ const title=()=>{by('worldLabel').textContent=globalThis.devWorld?'Dev · Temporary':vault.current.name}
  const status=text=>{by('worldMessage').textContent=text}
  const when=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Unsaved'
  const solo=()=>!globalThis.fieldSession&&loaded&&!suspended&&!room&&!switching
@@ -63,6 +63,7 @@ globalThis.worlds=(()=>{
   flushing=true
   try{
    fieldcraft.flush();trail.flush();companions.flush()
+   globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.()
    return {groundId:vault.current.groundId,sites:vault.current.sites,streams:vault.current.streams===1?1:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
     player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
@@ -79,8 +80,8 @@ globalThis.worlds=(()=>{
    if(!Number.isInteger(s.climate)||s.climate<0||s.climate>=forecasts.length)s.climate=0
    flightDeck.restoreHull(r.hull)
    firstPerson=r.firstPerson!==false
-   const {utc,speed,follow,figures}=r.sky
-   skyTime.set(follow?Date.now():utc,speed,!!follow);skyTime.figures=!!figures
+   const {utc,speed,figures}=r.sky
+   skyTime.set(utc,speed,false,true);skyTime.figures=!!figures
    sightings.clear();scanMask=0;extraSightings.clear()
    for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id)
    waterLab.restore(r.flood)
@@ -105,16 +106,17 @@ globalThis.worlds=(()=>{
    }
   }
   loaded=true;title()
+  if(!suspended&&!room)globalThis.marketTrip?.restore?.()
  }
  function saved(w){
   lastError='';title()
   by('worldStatus').textContent='Saved here · '+when(w.updated)
   return w
  }
- function save(name){
+ function save(name,mark=false){
   if(!solo())return Promise.reject(Error('Return to solo play to save a world.'))
   clearTimeout(timer)
-  return vault.commit(capture(),name).then(saved)
+  return vault.commit(capture(),name,mark).then(saved)
  }
  function auto(){
   if(!solo()||busy||globalThis.earthStudio?.active)return
@@ -143,6 +145,7 @@ globalThis.worlds=(()=>{
   displays()
  }
  const actions=['saveWorld','freshWorld','copyWorld','renameWorld','importWorld','exportWorld','worldConfirm']
+ let others=new Map(),deleting
  async function show(){
   const w=vault.current
   by('worldPrompt').hidden=true
@@ -151,9 +154,21 @@ globalThis.worlds=(()=>{
   by('worldStatus').textContent=solo()?'Autosave · '+when(w.updated):'Co-op expedition'
   status(solo()?lastError:'Leave co-op to manage your solo worlds.')
   for(const id of actions)by(id).disabled=!solo()
+  const dev=!!globalThis.devWorld
+  by('worldDev').textContent=dev?'Reset dev world':'Fresh dev world'
+  by('worldDev').disabled=!solo()
+  by('exitDev').hidden=!dev
+  by('worldRevert').disabled=dev||!w.checkpointAt||!solo()
+  by('worldRevert').textContent=w.checkpointAt?'Restore · '+when(w.checkpointAt):'No restore point'
+  if(dev){
+   by('worldCurrent').textContent='Dev · Temporary'
+   by('worldStatus').textContent='Resets on reload'
+   for(const id of actions)by(id).disabled=id!=='exportWorld'
+   status('Your regular saves are isolated. Export before leaving to keep a copy.')
+  }
   const m=alpine.hydro(),bits=m.waterWork()
   by('waterStatus').textContent=bits&16?'Water reached the simulation limit':bits&2?'Flow moving through '+(m.waterTravel()/1000).toFixed(1)+' km of river':bits&4?'Cave water flowing':bits&9?'Water settling':'Water at equilibrium'
-  const shelf=by('worldShelf');shelf.replaceChildren()
+  const shelf=by('worldShelf');shelf.replaceChildren();others.clear()
   for(const other of (await vault.list()).sort((a,b)=>b.updated-a.updated)){
    if(other.id===w.id)continue
    const b=document.createElement('button'),info=document.createElement('span'),label=document.createElement('strong'),line=document.createElement('small')
@@ -161,7 +176,11 @@ globalThis.worlds=(()=>{
    line.textContent=when(other.updated)+' · '+other.edits+' edits · '+other.pets+' pets'
    info.append(label,line);b.append(info,'Load ›');b.disabled=!solo()
    b.onclick=()=>run(async()=>{await save();go(other.id)})
-   shelf.append(b)
+   const row=document.createElement('div'),remove=document.createElement('button')
+   row.className='saveSlot';remove.textContent='×';remove.disabled=!solo()
+   remove.setAttribute('aria-label','Delete '+other.name)
+   b.dataset.saveId=other.id;others.set(other.id,other)
+   remove.onclick=()=>askDelete(other.id);row.append(b,remove);shelf.append(row)
   }
  }
  function go(id){
@@ -173,13 +192,33 @@ globalThis.worlds=(()=>{
   busy=true;status('')
   try{await fn()}catch(e){status(error(e))}finally{busy=false}
  }
+ function askDelete(id){
+  if(!solo()||busy||!others.has(id))return
+  deleting=others.get(id)
+  confirmChange('delete','Delete “'+deleting.name+'” and its restore point permanently?','Delete')
+ }
+ function confirmChange(which,label,action){
+  mode=which
+  by('worldQuestion').textContent=label;by('worldConfirm').textContent=action
+  by('worldRoads').hidden=by('worldName').hidden=by('worldBase').hidden=true
+  by('worldPrompt').hidden=false;by('worldCancel').focus()
+ }
+ let roads=false
+ function chooseRoads(on){
+  roads=on
+  by('worldRoads').setAttribute('aria-pressed',String(on))
+  by('worldRoads').textContent='ROADS · US highways · '+(on?'On':'Off')
+ }
+ by('worldRoads').onclick=()=>chooseRoads(!roads)
  function ask(which){
   mode=which;status('')
   const copy=mode==='copy',fresh=mode==='fresh',name=vault.current.name
   by('worldQuestion').textContent=fresh?'Start with your ship and an empty pack. This world stays saved.':copy?'Continue in a separate copy of this world.':'Rename this world'
   by('worldConfirm').textContent=fresh?'Start world':copy?'Save as':'Rename'
   by('worldPrompt').hidden=false
-  const input=by('worldName')
+  const input=by('worldName'),base=by('worldBase')
+  input.hidden=false;by('worldRoads').hidden=base.hidden=!fresh;chooseRoads(worldContent.roads);base.replaceChildren()
+  for(const p of worldContent.packs().filter(p=>p.base))base.add(new Option(p.name+' · v'+p.version,p.id,false,p.id===worldContent.base))
   input.value=fresh?'New world':copy?name.slice(0,42)+' copy':name
   input.focus();input.select()
  }
@@ -192,8 +231,19 @@ globalThis.worlds=(()=>{
  by('copyWorld').onclick=()=>ask('copy')
  by('renameWorld').onclick=()=>ask('rename')
  by('freshWorld').onclick=()=>ask('fresh')
- by('saveWorld').onclick=()=>run(async()=>{await save();await show();status('World saved.')})
+ by('saveWorld').onclick=()=>run(async()=>{await save(undefined,true);await show();status('Restore point saved. Autosave will keep it.')})
+ by('worldRevert').onclick=()=>confirmChange('revert','Replace newer progress with your save from '+when(vault.current.checkpointAt)+'?','Restore')
+ by('worldDev').onclick=()=>run(async()=>{
+  if(!globalThis.devWorld)await save()
+  const url=new URL(location.href);url.searchParams.set('dev','1');url.searchParams.delete('sandbox')
+  switching=true;location.assign(url)
+ })
+ by('exitDev').onclick=()=>{
+  const url=new URL(location.href);url.searchParams.delete('dev');switching=true;location.assign(url)
+ }
  by('worldConfirm').onclick=()=>run(async()=>{
+  if(mode==='delete'){await vault.remove(deleting.id,deleting.revision);await show();status('World deleted.');return}
+  if(mode==='revert'){await vault.revert();go(vault.current.id);return}
   const name=by('worldName').value.trim()
   if(!name)throw Error('Enter a world name.')
   if(mode==='rename'){await save(name);await show();return}
@@ -202,7 +252,7 @@ globalThis.worlds=(()=>{
    try{await vault.commit(snapshot)}catch(e){if(!e.message.includes('Another tab'))throw e}
    go((await vault.create(name,snapshot)).id);return
   }
-  await save();go((await vault.create(name)).id)
+  await save();go((await vault.create(name,{streams:1,entries:worldContent.initial(by('worldBase').value,roads)})).id)
  })
  by('exportWorld').onclick=()=>run(()=>{
   const w={...vault.current,...capture()},a=document.createElement('a')
@@ -251,5 +301,5 @@ globalThis.worlds=(()=>{
   if(data[2]==='god')godMode.enter()
   if(data[2]==='exit')surfaceMode()
  }
- return {changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ return {askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()

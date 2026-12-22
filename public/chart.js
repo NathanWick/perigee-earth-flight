@@ -693,13 +693,41 @@ float mountains(vec2 p,float base){
    }
    return globe
   }
+  // World minimap only. Keep the large static chart and day image,
+  // updating a thumbnail mask when the snow line moves appreciably.
+  let snowMap,lastHeat
+  const heatBand=()=>Math.round(2*(globalThis.worldClimate?.snowState?.()?.[0]??0))
+  function snowOverlay(){
+   const model=globalThis.worldClimate,heat=heatBand()
+   if(!model?.snowCover)return null
+   if(heat===lastHeat)return snowMap
+   lastHeat=heat
+   if(!snowMap){snowMap=document.createElement('canvas');snowMap.width=512;snowMap.height=256}
+   const ctx=snowMap.getContext('2d'),img=ctx.createImageData(512,256),p=img.data
+   const coast=alpine.coast(),grid=new Uint8Array(mesh.memory.buffer,mesh.climateGrid(),2048*1536*2)
+   for(let j=0,k=0;j<256;j++){
+    const sine=Math.cos(Math.PI*(j+.5)/256)
+    for(let i=0;i<512;i++,k+=4){
+     const col=4*i+2,soil=coast[(4*j+2)*2048+col]
+     if(!soil)continue
+     const t=2*((6*j+3)*2048+col),z=grid[t]*grid[t]/7
+     p[k]=216;p[k+1]=234;p[k+2]=248
+     p[k+3]=.93*soil*model.snowCover(sine,z,grid[t+1]/255,heat*.5)
+    }
+   }
+   ctx.putImageData(img,0,0)
+   return snowMap
+  }
   function overview(ctx,w,h,a,b,range){
    const unit=w/range,dx=earthWidth*unit,dy=earthHeight*unit
    const left=w/2+(cx-a)*unit-dx/2,top=h/2-(cy-b)*unit-dy/2
    ctx.fillStyle=ink;ctx.fillRect(0,0,w,h)
-   ctx.drawImage(relief(),left,top,dx,dy)
-   if(left>.5)ctx.drawImage(relief(),left-dx,top,dx,dy)
-   if(left+dx<w-.5)ctx.drawImage(relief(),left+dx,top,dx,dy)
+   for(const layer of [relief(),snowOverlay()]){
+    if(!layer)continue
+    ctx.drawImage(layer,left,top,dx,dy)
+    if(left>.5)ctx.drawImage(layer,left-dx,top,dx,dy)
+    if(left+dx<w-.5)ctx.drawImage(layer,left+dx,top,dx,dy)
+   }
    ctx.beginPath()
    for(let i=0;i<=12;i++){const u=left+dx*i/12;ctx.moveTo(u,top);ctx.lineTo(u,top+dy)}
    for(let j=0;j<=6;j++){const v=top+dy*j/6;ctx.moveTo(left,v);ctx.lineTo(left+dx,v)}
@@ -748,7 +776,8 @@ float mountains(vec2 p,float base){
   const last=ranges.length-1
   let level=2,previous=2,folded=false,tile,lastMini='',lastChart='',lastPaint=0
   function waterKey(){
-   return [mesh.riverVersion?.(),mesh.waterBedVersion?.(),mesh.worldRevision?.()].join('/')
+   return [mesh.riverVersion?.(),mesh.waterBedVersion?.(),mesh.worldRevision?.(),
+    heatBand(),typeof festive!=='undefined'&&festive].join('/')
   }
   function localTile(a,b,range){
    const version=waterKey()
@@ -798,7 +827,7 @@ float mountains(vec2 p,float base){
    if(!enabled||s.body||s.trip||folded||mini.hidden)return
    const range=ranges[level],unit=360/range,[px,py]=alpine.local(s),[a,b]=frame(px,py,range,.6)
    const u=n=>180+(n-a)*unit,v=n=>108-(n-b)*unit
-   const key=[level,Math.round(px*unit),Math.round(py*unit),Math.round((s.yaw+(s.orbitYaw||0))*40),s.walk,mesh.riverVersion?.()].join()
+   const key=[level,Math.round(px*unit),Math.round(py*unit),Math.round((s.yaw+(s.orbitYaw||0))*40),s.walk,mesh.riverVersion?.(),range>=1200000?heatBand():0].join()
    if(key===lastMini&&(!tile||performance.now()-tile.time<=1500||tile.version===waterKey()))return
    lastMini=key
    if(range>=1200000)overview(hud,360,216,a,b,range)
@@ -1036,6 +1065,7 @@ float mountains(vec2 p,float base){
     waterways(width/scale,scale)
     g.restore()
    }
+   globalThis.highways?.map(g,project,x,y,span,width,height)
    const boxes=[]
    function label(txt,a,b,col){
     const [i,j]=project(a,b)||[-100,-100]

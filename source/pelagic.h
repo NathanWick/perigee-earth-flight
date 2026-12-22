@@ -35,14 +35,17 @@ void spot(V center,V along,V across,V relief,V pigment){
  }
 }
 void swim(int t,float k,float phase,float distance,V c,V m){
- bool close=!crowdLOD&&distance<16*bonds::detail(),shark=t>=27&&t<=30,whale=t>=48||t==12;
+ bool close=!crowdLOD&&distance<16*bonds::detail(),shark=(t>=27&&t<=30)||t==142||t==143,whale=(t>=48&&t<=50)||t==12||t==140;
  bool puff=t==39,lion=t==38,catfish=t==45;
- auto s=t==12?FishShape{.934,.241,.254,.424,.246,.52}:
+ auto s=t==140?FishShape{1.16,.218,.219,.443,.087,.516}:
+        t==142?FishShape{.974,.139,.162,.297,.162,.331}:
+        t==143?FishShape{.94,.318,.337,.559,.4,.716}:
+        t==12?FishShape{.934,.241,.254,.424,.246,.52}:
         t==24?FishShape{.445,.087,.135,.142,.087,.183}:silhouettes[t-27];
  float L=s.l,W=s.w,H=s.h;
  // A travelling bend follows a short push and a longer glide. Hold the
  // forebody still so the eyes, gills and a mounted rider share one frame.
- float tempo=t==49?1.52f:t==29?1.89f:t==12?2.76f:whale?2.06f:
+ float tempo=t==140?.93f:t==143?1.39f:t==49?1.52f:t==29?1.89f:t==12?2.76f:whale?2.06f:
   shark?(t==30?3.64f:2.85f):t==40||t==41?4.28f:lion?2.93f:puff?6.12f:t==42?3.54f:5.11f;
  float beat=phase*tempo+.32f*sin1(phase*tempo*.56f);
  float breath=sin1(phase*(whale?1.17f:2.12f));
@@ -54,7 +57,7 @@ void swim(int t,float k,float phase,float distance,V c,V m){
  };
  auto profile=[&](float u){
   float r=root(mx(0,1-u*u));
-  if(t==29||t==28||catfish||t==49)r=mix(r,1,sm(.09f,.85f,u)*.61f);
+  if(t==29||t==28||catfish||t==49||t==140)r=mix(r,1,sm(.09f,.85f,u)*.61f);
   if(puff)return r;
   if(whale||shark||t==42||t==35||t==36||t==37){
    float fullness=t==50||t==48?.42f:t==29?.31f:.16f;
@@ -81,6 +84,11 @@ void swim(int t,float k,float phase,float distance,V c,V m){
   if(shark&&h<-.26f+.116f*sin1(5.5f*u))return t==30?milkBlue:m;
   if(t==29&&h>.18f&&sin1(u*33)>.555f)return mix(c,m,.17f);
   if(t==30&&h>.51f)return mix(c,ink,.22f);
+  if(t==140){
+   // Marbled blue back, white pleats and a pale lower jaw.
+   if(h<-.47f&&u>.067f)return mix(c,m,.7f+.2f*sin1(h*48+2*u));
+   return mix(c,m,.095f+.087f*sin1(27*u+5*h)*cos1(15*h-9*u));
+  }
   if(t==50)return mix(c,m,.48f*sm(.3f,-.91f,h));
   if(t==12&&h>.28f)return mix(c,ink,.18f);
   if(t==49&&h>.65f)return mix(c,m,.18f);
@@ -183,15 +191,23 @@ void swim(int t,float k,float phase,float distance,V c,V m){
     V end=corner-axisX*.077f+axisY*(.106f*j)-axisZ*(.075f+.017f*paddle);
     rod(corner,end,.011f*k,.002f*k,fins,4);
    }
+   if(t==143||t==142)for(int i=0;i<10;i++){
+    V tooth=lip(.08f+.084f*i);
+    rod(tooth,tooth-axisZ*(t==143?.057f:.031f),k*(t==143?.018f:.007f),0,ivory,4);
+   }
    if(t==44||t==41)for(int i=0;i<3;i++){
     V tooth=lip(.12f+.19f*i);
     rod(tooth,tooth-axisZ*(t==44?.024f:.014f),.011f*k,0,ivory,4);
    }
   }
  }
+ if(t==142)oval(pos(.94f,0,.041f),{.331f,.077f,.025f},c,8);
+ if(t==140){
+  for(int j=-1;j<=1;j+=2)oval(pos(.622f,.025f*j,.212f),{.035f,.013f,.009f},ink,6);
+ }
  if(s.dorsal>0){
   // Leave the saddle in front of the fin during a ride.
-  float u=bonds::ridden()?-.49f:t==49?-.45f:.025f;
+  float u=bonds::ridden()?-.49f:t==49||t==140?-.45f:.025f;
   V root=spine(u)+axisZ*(H*.74f),peak=root+axisZ*(s.dorsal+.26f*H)-axisX*(.14f*L);
   V fore=root+axisX*(.27f*L),aft=root-axisX*(.34f*L);
   V shoulder=mix(fore,peak,.76f)+axisX*(.094f*L);

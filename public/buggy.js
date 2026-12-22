@@ -21,7 +21,7 @@ const buggy=(()=>{
   grapple=!!on
   try{localStorage.setItem(preference,grapple?'1':'0')}catch{}
   display()
-  if(s.rover&&!s.rover.roadster&&!s.rover.tractor&&!s.rover.ski&&s.rover.grapple!==grapple){
+  if(s.rover&&!s.rover.sub&&!s.rover.roadster&&!s.rover.tractor&&!s.rover.ski&&s.rover.grapple!==grapple){
    const b=s.rover
    b.grapple=grapple
    const road=contact(s,b,alpine.hydro())
@@ -31,7 +31,7 @@ const buggy=(()=>{
   }
  }
  function floor(m,sample,x,y,z){
-  const ground=m.modified(Math.floor(x),Math.floor(y))?m.footing(x,y,z+.86):sample(x,y)
+  const ground=(m.modified(Math.floor(x),Math.floor(y))||globalThis.highways?.routes.length&&m.highwayDeck(x,y)>z+.86)?m.footing(x,y,z+.86):sample(x,y)
   return fieldcraft.timberFloor?.(x,y,ground,z+.68)??ground
  }
  function contact(q,b,m){
@@ -52,8 +52,36 @@ const buggy=(()=>{
  // Only unmanned rigs that still have momentum need physics ticks.
  const parked=[],temporary=[]
  const fleet=()=>globalThis.fieldSession||typeof room!=='undefined'&&room?temporary:parked
- const kinds=['buggy','roadster','tractor','front','ski']
- const names=['Cybertruck','Roadster','Tractor','Front tiller','Jet ski']
+ const kinds=['buggy','roadster','tractor','front','ski','submarine']
+ const names=['Cybertruck','Roadster','Tractor','Front tiller','Jet ski','Submarine']
+ // A loaded bed follows a particular chassis through boarding, parking
+ // and restore. A newly parked truck must not take another truck's cargo.
+ function carrier(){
+  const candidates=fleet().filter(q=>q.rover.kind==='buggy')
+  if(s.rover?.kind==='buggy')candidates.unshift(s)
+  return candidates.find(q=>q.rover.cargoAnchor)||candidates.reduce((best,q)=>{
+   const d=surfaceDelta(s,q.lat,q.lon)[2]
+   return !best||d<best.d?{d,q}:best
+  },null)?.q
+ }
+ globalThis.truckBed={
+  point(){
+   const q=carrier()
+   if(!q)return null
+   const b=q.rover,[x,y]=alpine.local(q),yaw=b.heading,k=Math.hypot(1,b.pitch)
+   const rear=(1.84+1.06*b.pitch)/k
+   return {x:x-rear*Math.sin(yaw),y:y-rear*Math.cos(yaw),z:b.z+(1.06-1.84*b.pitch)/k,yaw,parked:q!==s&&q.v<.8}
+  },
+  get open(){return !!carrier()?.rover.bedOpen},
+  toggle(value){
+   const q=carrier()
+   if(!q||q===s||q.v>=.8)return false
+   const b=q.rover
+   b.bedOpen=value??!b.bedOpen
+   b.cargoAnchor=b.bedOpen||!!globalThis.cargo?.count?.('truck')
+   return b.bedOpen
+  }
+ }
  const label=q=>names[kinds.indexOf(q.rover.kind)]
  function nearby(){
   if(!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.rover||s.riding||s.wings||s.trip||s.climb||fieldcraft.placing||fieldcraft.seated||fieldcraft.joining)return
@@ -70,6 +98,8 @@ const buggy=(()=>{
   if(i<0)return false
   cars.splice(i,1)
   const b=q.rover
+  b.bedOpen=false
+  if(b.cargoAnchor&&!globalThis.cargo?.count?.('truck'))b.cargoAnchor=false
   b.priorTilt=s.tilt;b.priorThird=s.third
   setGeo(s,q.lat,q.lon,b.heading,s.h)
   s.rover=b;s.third=true;s.tilt=.24;s.swim=s.falling=s.scoped=false
@@ -80,6 +110,7 @@ const buggy=(()=>{
  function leave(pack=false){
   const q=s,b=q.rover,m=alpine.hydro()
   if(!b)return
+  if(pack&&b.cargoAnchor&&globalThis.cargo?.count?.('truck'))return notify('Unload the truck first')
   if(pack&&(q.jump>.46||q.v>3.5))return notify('Stop before packing · Exit to bail out')
   if(!pack){
    b.plow=false;b.armLift=1
@@ -136,7 +167,7 @@ const buggy=(()=>{
   const cars=s.rover?[...parked,s]:parked
   return cars.map(q=>{
    const b=q.rover
-   return [b.kind,q.lat,q.lon,q.feet,q.east,q.north,q.jump,+!!b.grapple,
+   return [b.kind,q.lat,q.lon,q.feet,q.east,q.north,q.jump,(+!!b.grapple)|(b.cargoAnchor?2:0)|(b.bedOpen?4:0)|(b.lamps?8:0)|(b.god?16:0),
     ...fields.map(k=>b[k]||0),...arrays.flatMap(k=>Array.from(b[k]||[0,0,0,0]))]
   })
  }
@@ -149,15 +180,22 @@ const buggy=(()=>{
   validate(rows);parked.length=temporary.length=0
   for(const [kind,lat,lon,feet,east,north,jump,mode,...data] of rows){
    const b={kind,roadster:kind==='roadster',ski:kind==='ski',tractor:kind==='tractor'||kind==='front',front:kind==='front',
-    grapple:!!mode,armLift:1,plow:false,jetX:0,jetY:0,armed:true}
+    grapple:!!(mode&1),cargoAnchor:!!(mode&2),bedOpen:!!(mode&4),armLift:1,plow:false,jetX:0,jetY:0,armed:true}
    fields.forEach((k,i)=>b[k]=data[i])
    arrays.forEach((k,i)=>b[k]=new Float64Array(data.slice(fields.length+4*i,fields.length+4*i+4)))
+   if(kind==='submarine'){
+    if(driving&&s.walk&&!s.body&&lat===s.lat&&lon===s.lon){
+     b.lamps=!!(mode&8);b.god=!!(mode&16)
+     submarine.restore(b,{feet,east,north})
+    }
+    continue
+   }
    parked.push({rover:b,walk:true,body:0,lat,lon,h:0,yaw:b.heading,tilt:0,feet,east,north,jump,v:Math.hypot(east,north),
     ship:s.ship||{lat:0,lon:0},coasting:true})
   }
   // A seated driver is serialized last. Older records contain only
   // unoccupied vehicles and should never pull the player into one.
-  if(driving&&parked.length&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&s.ship&&fleet()===parked){
+  if(driving&&!s.rover?.sub&&parked.length&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&s.ship&&fleet()===parked){
    const q=parked.at(-1)
    if(q.lat===s.lat&&q.lon===s.lon)board(q)
   }
@@ -165,6 +203,7 @@ const buggy=(()=>{
 
  function toggle(kind){
   const q=s,m=alpine.hydro()
+  if(kind==='submarine'||q.rover?.sub)return submarine.toggle()
   if(kind==='truck')kind='buggy'
   if(q.rover){
    if(!kind||q.rover.kind===kind)return leave(!!kind)
@@ -180,7 +219,7 @@ const buggy=(()=>{
   const [x,y]=alpine.local(q),z=alpine.height(q)
   if(ski&&(m.waterDepth(x,y)<.38||m.ceiling(x,y,m.terrainLevel(x,y))<m.terrainLevel(x,y)+2.4))
    return notify('Wade or swim into open water first')
-  if(!ski&&(m.waterDepth(x,y)>.42||m.ceiling(x,y,z)<z+2.4||z<m.terrainLevel(x,y)-1))return notify('Find open, dry ground')
+  if(!ski&&(m.waterDepth(x,y)>.42&&z<=m.terrainLevel(x,y)+.4||m.ceiling(x,y,z)<z+2.4||z<m.terrainLevel(x,y)-1))return notify('Find open, dry ground')
   const b={heading:q.yaw,z,vz:0,pitch:0,roll:0,steer:0,spin:0,yawRate:0,
    kind:kind||'buggy',ski,front,tractor,plow:false,armLift:1,roadster:kind==='roadster',grapple:!ski&&kind!=='roadster'&&!tractor&&grapple,
    jetX:0,jetY:0,rollAngle:0,pitchAngle:0,spinRoll:0,spinPitch:0,armed:true,
@@ -459,6 +498,7 @@ const buggy=(()=>{
  }
  function drive(q,dt,input){
   const b=q.rover,m=alpine.hydro(),startZ=b.z
+  if(b.sub)return submarine.step(q,dt,input)
   if(b.ski)return rideWater(q,b,m,dt,input)
   const gas=limit(input.forward||0,-1,1),steering=limit(input.side||0,-1,1)
   const hand=input.handbrake,boost=input.boost&&gas>0
@@ -516,7 +556,7 @@ const buggy=(()=>{
   const ahead=m.terrainLevel(x+dx,y+dy)
   if(ahead>b.z+1.02+(rig?Math.max(0,b.vz)*dt:0)||m.ceiling(x+dx,y+dy,Math.max(ahead,b.z))<b.z+1.88){dx=dy=0}
   const wet=m.waterDepth(x+dx,y+dy)
-  if(wet>.8&&q.jump<.35&&wet>m.waterDepth(x,y)){dx=dy=0}
+  if(wet>.8&&b.z<ahead+.8&&q.jump<.35&&wet>m.waterDepth(x,y)){dx=dy=0}
   q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
   chartMove(q,dx,dy)
   if(rig){
@@ -556,11 +596,17 @@ const buggy=(()=>{
  }
  function pose(pilot,q){
   const b=q.rover
+  if(b.sub)return submarine.pose(pilot,b)
   pilot[0]=2
   pilot.set([b.heading,b.pitch,b.roll,b.steer,b.spin,...b.wheels,q.v,+!!b.braking],5)
   pilot[17]=+!b.grapple
   if(!b.grapple&&!b.ski)pilot.set(b.arms,18)
   pilot[22]=b.ski?4:b.front?3:b.tractor?2:+b.roadster
+  if(b.kind==='buggy'){
+   const now=performance.now()/1000
+   b.lid=damp(b.lid??+!!b.bedOpen,+!!b.bedOpen,7,Math.min(.15,now-(b.lidAt??now)));b.lidAt=now
+   pilot[23]=b.lid
+  }
   if(b.tractor)pilot[23]=b.armLift
   if(b.roadster)pilot.set([b.jetX,b.jetY,b.rollAngle,b.pitchAngle],23)
  }

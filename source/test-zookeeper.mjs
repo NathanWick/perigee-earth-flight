@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import {fieldNotes} from './field-notes.mjs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-m.prepare();m.bake();m.seedVillage()
+m.prepare();m.bake();m.mythicalEnabled(1);m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const {species,lifeProfiles}=Function(read('public/wild.js','utf8')+read('public/lives.js','utf8')+';return {species,lifeProfiles}')()
 assert.equal(lifeProfiles.length,species.length)

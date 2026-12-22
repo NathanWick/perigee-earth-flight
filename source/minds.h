@@ -7,7 +7,8 @@ struct Agent{
  // A stride may be a few millimetres. A single-precision world position
  // is spaced 1–2 metres apart at distant longitudes. Keep positions and
  // destinations precise through integration, then split for rendering.
- U id; double x,y,gx,gy;
+ U id; int impacts; // Number of footprints checked, or -1 if struck.
+ double x,y,gx,gy;
  float yaw,stamp,phase,look,speed,turn,gait,rest,eat,gaze,loft;
  float next,until,safe,winded,stamina,avoid,steer,stuck,desire,detourUntil; bool blocked;
  U serial,quarry; int action; float panic,shock,dx,dy,avoidUntil;
@@ -37,7 +38,7 @@ float assessment[10];
 // The census only needs the animal's own state. Avoid a scan of its family.
 API(needs) float* needs(U key){
  auto &o=find(key);
- if(!key||o.id!=key||ab(o.stamp-T)>3)return nullptr;
+ if(!key||o.id!=key||o.impacts<0||ab(o.stamp-T)>3)return nullptr;
  assessment[0]=o.hunger;assessment[1]=o.thirst;assessment[2]=o.condition;
  assessment[3]=o.lastBite?mx(0,T+1-o.lastBite):-1;
  assessment[4]=o.lastSip?mx(0,T+1-o.lastSip):-1;
@@ -49,7 +50,7 @@ API(seasonNeeds) void seasonNeeds(U key,float hunger,float thirst,float sick){
 }
 API(animalAssessment) float* assessmentOf(U key){
  auto &o=find(key);
- if(!key||o.id!=key||ab(o.stamp-T)>3)return nullptr;
+ if(!key||o.id!=key||o.impacts<0||ab(o.stamp-T)>3)return nullptr;
  int children=0;
  if(o.social)for(auto &other:cache)
   if(other.family==key&&ab(other.stamp-T)<.8f)children++;
@@ -181,6 +182,7 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
 }
 // A stimulus is a single world-space event, never a force relative to the player.
 float burst(int t,float k){
+ if(t>=0&&t<lives::roster&&lives::dash[t]>0)return lives::dash[t];
  constexpr float speed[]={6.6f,6.15f,4.1f,5.65f,6.8f,4.6f,5.85f,7.75f,5.25f,4.45f,7.6f,1.1f,6,3.5f,5.35f,6.85f,7.2f,5,2.8f,4.8f,5.45f,6,5.7f,1,3,4,6.2f};
  return t>=0&&t<27?speed[t]:mn(5.25f,1.2f+k*3.25f);
 }
@@ -570,7 +572,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
     if(space(u,v)){x=u;y=v;break;}
    }
   }
-  o={};o.thirst=.24f+.58f*rand1(key+700);o.search=T+1.5f+5*rand1(key+98);
+  o={};o.impacts=damage::count;o.thirst=.24f+.58f*rand1(key+700);o.search=T+1.5f+5*rand1(key+98);
   o.hunger=.24f+.76f*rand1(key+491);o.id=key;o.x=x;o.y=y;o.yaw=o.look=yaw;o.phase=rand1(key)*TAU;
   o.gx=x;o.gy=y;o.stamp=T;o.stamina=1;o.loft=height;o.rest=r.rest;o.eat=r.eat;
   o.next=T+.24f*random(o);o.action=r.action;

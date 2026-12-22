@@ -1,0 +1,546 @@
+// A cloud follows its air mass, independently of every observer. Water is
+// in m³ of liquid equivalent in a representative headwater catchment.
+// Aerosol is counted separately in kg. No particle history is retained.
+globalThis.atmosphere=(()=>{
+ const key='perigee.atmosphere.v1',R=6371000,rad=Math.PI/180,home=33.31*rad,west=-111.7462*rad
+ const east=R*Math.cos(home),turn=2*Math.PI*east,left=(-Math.PI-west)*east,pole=Math.PI/2
+ const sat=v=>Math.max(0,Math.min(1,v)),wrap=x=>x-turn*Math.floor((x-left)/turn)
+ const smooth=(a,b,x)=>{const t=sat((x-a)/(b-a));return t*t*(3-2*t)}
+ const span=x=>x-turn*Math.round(x/turn),local=q=>[(q.lon-west)*east,(q.lat-home)*R]
+ const kinds=['ocean','front','tornado','smoke','ash','fallout']
+ const total=()=>({evaporated:0,entrained:0,rain:0,snow:0,melt:0,river:0,soil:0,sea:0,dissipated:0,emitted:0,dispersed:0,washed:0,ended:0})
+ const fresh=()=>({v:1,time:0,serial:0,clouds:[],caps:[],flows:[],totals:total(),ocean:-1,coast:-1,front:-1,forecast:0})
+ const shared=()=>typeof room!=='undefined'&&room
+ const clock=()=>typeof skyTime!=='undefined'?skyTime.utc:Date.UTC(2020,0,1)
+ const here=()=>typeof alpine!=='undefined'?alpine.hydro?.():null
+ const store=()=>globalThis.worldVault||globalThis.localStorage
+ const inRange=(p,n)=>Array.isArray(p)&&p.length<=n&&p.every(c=>c&&Number.isFinite(c.x)&&Number.isFinite(c.y)&&Math.abs(c.y)<16e6&&Math.abs(c.x)<30e6)
+ function valid(v){
+  const positive=n=>Number.isFinite(n)&&n>=0&&n<1e16
+  return v?.v===1&&positive(v.time)&&positive(v.serial)&&Object.keys(total()).every(k=>positive(v.totals?.[k]))&&
+   ['ocean','coast','front','forecast'].every(k=>Number.isFinite(v[k]))&&inRange(v.clouds,48)&&inRange(v.caps,64)&&inRange(v.flows,16)&&
+   v.clouds.every(c=>kinds.includes(c.kind)&&Number.isFinite(c.start)&&['id','life','power','r0','z0','age','water','dust','mass','released','yield'].every(k=>positive(c[k]))&&
+    ['x0','y0','vx','vy','z','r'].every(k=>Number.isFinite(c[k]))&&c.life>0&&c.life<86400&&c.age<c.life&&Number.isInteger(c.released)&&c.released<=3&&
+    (c.loft===undefined||Number.isSafeInteger(c.loft)&&c.loft>0&&c.water===0)&&positive(c.liftedKg??0))&&
+   v.caps.every(c=>[c.amount,c.r,c.z,c.at].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)&&
+   v.flows.every(c=>[c.amount,c.r,c.start].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)
+ }
+ let a=fresh(),dirty=false,savedAt=0,lastTime=null,loaded=false,visible=0,published=null
+ function load(){
+  if(loaded)return
+  loaded=true
+  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a=old;savedAt=a.time}}catch{}
+ }
+ function save(){
+  if(!dirty||shared()||globalThis.fieldSession)return
+  try{store()?.setItem(key,JSON.stringify(a));dirty=false;savedAt=a.time}catch{}
+ }
+ // Integrated zonal and meridional flow of the cloud atlas. Keeping the
+ // displacement bounded preserves sub-metre precision in the shader even
+ // after years of calendar skips. Weather packets add shear at formation.
+ function drift(t){return 21600*Math.sin(t/21600)}
+ function wind(x,y,t=a.time){
+  const lat=home+y/R,flow=Math.cos(t/21600)
+  return [16*Math.cos(home)*flow+4*Math.sin(lat*6+t/2600),5*flow+3*Math.sin(x/east*5-t/2900)]
+ }
+ function position(c,t){
+  const age=Math.max(0,t-c.start),f=sat(age/c.life)
+  const r=c.r0+age*(c.kind==='ocean'?5:2+c.power*1.7)*(1-.38*f)
+  const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:c.kind==='fallout'?4800:2450
+  const z=c.z0+lift*(1-Math.exp(-age/56))*(1-.32*f*f)
+  let x=c.x0+c.vx*age,lat=home+(c.y0+c.vy*age)/R
+  if(Math.abs(lat)>pole){lat=Math.sign(lat)*(Math.PI-Math.abs(lat));x+=turn/2}
+  return {x:wrap(x),y:(lat-home)*R,z,r,age}
+ }
+ function finish(c){
+  a.totals.dissipated+=c.water;a.totals.dispersed+=c.dust;a.totals.ended++
+ }
+ function emit(kind,x,y,z=0,r=100,power=3,source=null,start,wet=false){
+  load()
+  if(shared()||globalThis.groundId||!kinds.includes(kind)||![x,y,z,r,power].every(Number.isFinite))return
+  start??=a.time
+  const ocean=kind==='ocean',front=kind==='front',tornado=kind==='tornado',steam=wet&&kind==='fallout'
+  const g=Math.max(kind==='smoke'?.05:1,Math.min(5,power)),[vx,vy]=wind(x,y,start),speed=Math.hypot(vx,vy)
+  // Seconds on the world clock. A small burn clears in ~16 minutes.
+  // Forest-scale smoke and eruption debris stay aloft for over an hour.
+  const life=ocean?16000:front?1750:tornado?1100:kind==='ash'?6900:
+   kind==='fallout'?900+400*g:950*g+Math.max(0,g-3)*475
+  const mass=(ocean?48+speed*5:front?58:tornado?112:steam?41:0)*g
+  const dust=(kind==='smoke'?36:kind==='ash'?235:kind==='fallout'?153:tornado?12:0)*g
+  if(a.clouds.length>=48){
+   let k=a.clouds.findIndex(c=>c.kind==='ocean')
+   if(k<0){if(ocean)return;k=0}
+   finish(a.clouds.splice(k,1)[0])
+  }
+  const c={id:++a.serial,kind,source,x0:wrap(x),y0:y,z0:Math.max(0,z)+(ocean?1800:front?1650:tornado?500:Math.min(1800,r*.6)),
+   r0:Math.max(30,Math.min(240000,r)),power:g,vx,vy,life,start,water:mass,mass,dust,released:0,
+   yield:ocean?sat(.15+.035*speed):.87}
+  Object.assign(c,position(c,start))
+  a.clouds.push(c)
+  a.totals[ocean||steam?'evaporated':'entrained']+=mass;a.totals.emitted+=dust
+  dirty=true
+  return c.id
+ }
+ // One growing fire feeds one plume. Debit fuel only on each newly
+ // scorched annulus. A passing shower ends future emissions immediately.
+ function burn(q,stamp,band){
+  const fraction=(band/6)**2
+  let c=q.smoking&&a.clouds.find(c=>c.id===q.smoking)
+  if(!c){
+   q.smoking=emit('smoke',q.x,q.y,q.z,q.r,q.power,stamp)
+   c=a.clouds.find(c=>c.id===q.smoking)
+   if(!c)return
+   a.totals.emitted-=c.dust;c.dust=0
+  }
+  const increment=36*c.power*Math.max(0,fraction-(q.consumed||0))
+  q.consumed=fraction;c.dust+=increment;a.totals.emitted+=increment
+  dirty=true
+ }
+ function cancel(source){
+  if(!source)return
+  a.clouds=a.clouds.filter(c=>{if(c.source!==source)return true;finish(c);dirty=true;return false})
+ }
+ // Gather only the intersecting fraction of a plume. The hot cap rides
+ // the upper wind. Its cooler, short-lived stem also feeds a passing
+ // funnel while dust near the source is still suspended. A high cloud
+ // that has lost its stem cannot be tapped from the ground.
+ // Calendar-driven, never coupled to rendering. The event path remains
+ // authoritative when the observer leaves the local surface renderer.
+ let storm,carry=0
+ function sweep(q,m,dt){
+  if(!m?.stormLoad||!(dt>0))return
+  const e=q?.eventStorm
+  const target=!q?.body&&!q?.trip&&!shared()&&!globalThis.groundId&&
+   (e?(e.kind??6)===6&&[e.u,e.v,e.power]:typeof alpine!=='undefined'&&alpine.funnel)
+  if(!target){
+   if(storm){m.stormLoad(0,0,0,0,0,0,0);storm=null;carry=0}
+   return
+  }
+  const [x,y,grade]=target
+  if(!storm||storm.event!==e||Math.hypot(x-storm.x,y-storm.y)>135){
+   m.stormLoad(0,0,0,0,0,0,0)
+   storm={event:e,x,y};carry=0
+  }
+  carry+=dt
+  if(carry<.1)return
+  storm.x=x;storm.y=y
+  const elapsed=Math.min(1,carry)
+  carry=0
+  const {smoke,ash,fallout}=entrain(x,y,grade,elapsed)
+  m.stormLoad(x,y,grade,elapsed,smoke,ash,fallout)
+ }
+ function entrain(x,y,grade,dt){
+  const caught={smoke:0,ash:0,fallout:0}
+  if(shared()||globalThis.groundId||!(dt>0&&grade>0)||![x,y,grade,dt].every(Number.isFinite))return caught
+  load()
+  // Match the wind field and the rendered top in storms.h.
+  const force=sat((grade-1)/4),reach=27+49*force,height=94+88*force
+  let ground
+  function fraction(u,v,r){
+   const d=Math.hypot(span(u-x),v-y)
+   return smooth(r+reach,Math.abs(r-reach),d)*Math.min(1,(reach/r)**2)
+  }
+  for(const c of a.clouds){
+   if(c.loft||!Object.hasOwn(caught,c.kind)||c.dust<=0||c.start>a.time)continue
+   const cap=fraction(c.x,c.y,c.r)
+   const drift=.06*c.age
+   const stem=smooth(160,18,c.age)*fraction(c.x0+c.vx*drift,c.y0+c.vy*drift,.58*c.r0+drift)
+   if(!(cap||stem))continue
+   ground??=Math.max(0,here()?.terrainLevel?.(x,y)??0)
+   const contact=(z,r)=>smooth(r+reach,0,Math.max(0,ground-z,z-ground-height))
+   const base=c.z0-Math.min(1800,c.r0*.6)
+   const overlap=Math.max(cap*contact(c.z,.7*c.r),.36*stem*contact(base,height))
+   if(!(overlap>0))continue
+   const kg=-c.dust*Math.expm1(-dt*(.14+.32*force)*overlap)
+   // Keep a compact wind-borne exhaust packet per donor for a few
+   // seconds. Release it to the normal rain, wind and dispersion pass
+   // as soon as the funnel moves away. Never recycle its own exhaust,
+   // evict an unrelated cloud, or mint a second mass of aerosol.
+   let p=a.clouds.find(p=>p.loft===c.id&&p.age<8&&Math.hypot(span(p.x-x),p.y-y)<3*reach)
+   if(!p){
+    if(a.clouds.length>=48)continue
+    const [vx,vy]=wind(x,y)
+    p={id:++a.serial,kind:c.kind,source:c.source,loft:c.id,x0:wrap(x),y0:y,z0:ground+height*.84,
+     r0:reach*.78,power:1,vx,vy,life:44,start:a.time,water:0,mass:0,dust:0,released:0,yield:0}
+    a.clouds.push(p)
+   }else{
+    const w=kg/(p.dust+kg)
+    p.x0=wrap(p.x0+span(x-p.x)*w);p.y0+=(y-p.y)*w
+   }
+   Object.assign(p,position(p,a.time))
+   c.dust-=kg;c.liftedKg=(c.liftedKg||0)+kg;p.dust+=kg
+   caught[c.kind]+=kg
+   dirty=true
+  }
+  // Optical impulse per kg for the local streak renderer.
+  for(const k of Object.keys(caught))caught[k]=-Math.expm1(-caught[k]*.48)
+  return caught
+ }
+ function thermal(x,y,z,utc){
+  return globalThis.worldClimate?.at(x,y,z,.7,utc).temperature??(24-.0065*z-32*Math.sin(home+y/R)**2)
+ }
+ // A finite runoff volume joins a surveyed river. The stage response is
+ // transient. Keep cumulative discharge after the crest leaves the site.
+ const transit=240
+ function runoff(m,x,y,amount,t){
+  if(m.soilAt(x,y)<.12){a.totals.sea+=amount;return}
+  if(m.weatherOutlet){
+   const [u,v,bank]=new Float32Array(m.memory.buffer,m.weatherOutlet(x,y),3)
+   if(bank>0){
+    const q=.67*amount
+    a.totals.river+=q;amount-=q
+    if(t+transit>a.time){
+     if(a.flows.length===16)a.flows.shift()
+     a.flows.push({x:u,y:v,r:Math.min(98,17+1.6*bank),amount:q,start:t})
+    }
+   }
+  }
+  a.totals.soil+=amount
+ }
+ function fall(m,c,n,t,utc){
+  const {x,y}=position(c,t),mass=Math.min(c.water,c.mass*c.yield*[.25,.5,.25][n])
+  c.water-=mass
+  if(m.soilAt(x,y)<.12){a.totals.rain+=mass;a.totals.sea+=mass;return}
+  const z=m.terrainLevel(x,y)
+  if(thermal(x,y,z,utc)<=0){
+   // Compact snow into a finite cap. Integral of the squared radial
+   // taper is pi*r²/3. Fresh snow occupies seven times the water volume.
+   let b=a.caps.find(b=>Math.hypot(span(b.x-x),b.y-y)<b.r)
+   if(!b&&a.caps.length<64){
+    b={x,y,z,r:Math.max(24,Math.sqrt(175*mass)),amount:0,at:t}
+    a.caps.push(b)
+   }
+   if(b){
+    a.totals.snow+=mass;b.amount+=mass
+    b.r=Math.min(2000,Math.max(b.r,Math.sqrt(12*b.amount)))
+    return
+   }
+   // At spatial capacity subgrid flakes sublime. Do not turn a freezing
+   // catchment into a liquid inlet or silently drop an older cap.
+   a.totals.dissipated+=mass
+   return
+  }
+  a.totals.rain+=mass;runoff(m,x,y,mass,t)
+ }
+ function thaw(m,end,utc){
+  if(!a.caps.length)return
+  a.caps=a.caps.filter(b=>{
+   const days=(end-b.at)/86400
+   if(days<1/24)return true
+   // Degree-day melt, sampled no more than once per week for long jumps.
+   // For multi-year jumps integrate one solar year and scale its energy.
+   const count=Math.min(53,Math.max(1,Math.ceil(days/7)))
+   let heat=0
+   for(let i=0;i<count;i++){
+    const at=utc-86400000*Math.min(days,365.2425)*(i+.5)/count
+    heat+=Math.max(0,thermal(b.x,b.y,b.z,at))
+   }
+   const melt=Math.min(b.amount,heat*days/count*.003*Math.PI*b.r*b.r/3)
+   b.at=end
+   if(melt>0){
+    b.amount-=melt;a.totals.melt+=melt
+    runoff(m,b.x,b.y,melt,days>2?end-86400:end)
+   }
+   return b.amount>0
+  })
+ }
+ function publish(m){
+  if(!m?.publishWeather)return
+  published=m
+  const snow=new Float32Array(m.memory.buffer,m.snowPort(),256)
+  a.caps.forEach((c,i)=>snow.set([c.x,c.y,c.r,c.amount*21/(Math.PI*c.r*c.r)],4*i))
+  const flow=new Float32Array(m.memory.buffer,m.riverRainPort(),64)
+  a.flows.forEach((c,i)=>{
+   const f=sat((a.time-c.start)/transit)
+   flow.set([c.x,c.y,c.r,Math.min(.32,3*c.amount/(Math.PI*c.r*c.r))*4*f*(1-f)],4*i)
+  })
+  m.publishWeather(a.caps.length,a.flows.length)
+ }
+ function rain(x,y){
+  if(shared()||globalThis.groundId)return 0
+  let strength=0
+  for(const c of a.clouds){
+   if(!c.water)continue
+   const f=c.age/c.life,d=(span(x-c.x)**2+(y-c.y)**2)/(c.r*c.r)
+   if(d<1)strength=Math.max(strength,smooth(1,0,d)*smooth(.035,.22,f)*smooth(.91,.65,f)*c.yield*(.5+.12*c.power))
+  }
+  return sat(strength)
+ }
+ function snow(x,y){
+  let depth=0
+  for(const b of a.caps){
+   const d=(span(x-b.x)**2+(y-b.y)**2)/(b.r*b.r)
+   if(d<1)depth+=b.amount*21*(1-d)**2/(Math.PI*b.r*b.r)
+  }
+  return depth
+ }
+ // Use a low-discrepancy series of global evaporation samples. The air
+ // crossing the coastline gets a separate local sample. No camera position
+ // enters the source calculation. A long skip reconstructs only live banks.
+ function sources(m,q,start,end){
+  if(typeof skyRules!=='undefined'&&skyRules.calm)return
+  const last=Math.floor(end/900)
+  for(let i=a.ocean<0?last-17:Math.max(a.ocean+1,last-17);i<=last;i++){
+   const n=i+18,x=left+turn*((n*.618033989+.17)%1),y=R*(Math.asin(1.85*((n*.41421356+.31)%1)-.925)-home)
+   const soil=m.soilAt(x,y)
+   if(soil>.075||thermal(x,y,0,clock())< -2)continue
+   const [u,v]=wind(x,y,i*900)
+   const shore=m.soilAt(wrap(x+6500*u),y+6500*v)>.35
+   emit('ocean',x,y,0,shore?172000:93000,shore?5:2,null,i*900)
+  }
+  a.ocean=last
+  if(!q||q.body||q.trip||!Number.isFinite(q.lon)||!Number.isFinite(q.lat))return
+  const [x,y]=local(q),slot=Math.floor(end/1800)
+  if(a.coast!==slot){
+   a.coast=slot
+   const [u,v]=wind(x,y)
+   for(const d of [0,500,1800,4000]){
+    const px=wrap(x-u*d),py=y-v*d
+    if(m.soilAt(px,py)>.075||thermal(px,py,0,clock())< -2)continue
+    emit('ocean',px,py,0,45000,4,null,Math.max(start,slot*1800));break
+   }
+  }
+  const kind=typeof stormKind==='function'?stormKind(q):q.climate
+  const grade=typeof stormLevel==='function'?stormLevel(q,kind):3
+  const forecast=kind===6&&!q.eventStorm?6:[3,4,7].includes(kind)&&(q.climate||q.frontalRain>.1)?kind:0
+  const period=forecast===6?480:900
+  if(forecast&&(forecast!==a.forecast||end-a.front>=period)){
+   const funnel=forecast===6&&typeof alpine!=='undefined'?alpine.funnel:null
+   const [u,v]=funnel||[x,y]
+   emit(forecast===6?'tornado':'front',u,v,m.terrainLevel(u,v),forecast===6?780:16500,grade,null,start)
+   a.front=start
+  }
+  a.forecast=forecast
+ }
+ function step(dt,q,m=here()){
+  if(!(dt>0&&Number.isFinite(dt))||globalThis.groundId||shared()||!m?.soilAt)return
+  load()
+  const start=a.time,end=a.time+=dt,utc=clock()
+  lastTime=q?.time
+  a.flows=a.flows.filter(c=>end-c.start<transit)
+  sources(m,q,start,end)
+  for(const c of a.clouds){
+   Object.assign(c,position(c,end))
+   if(c.water)while(c.released<3){
+    const t=c.start+[.22,.46,.7][c.released]*c.life
+    if(t>end)break
+    fall(m,c,c.released++,t,utc-(end-t)*1000)
+   }
+  }
+  for(let i=a.clouds.length-1;i>=0;i--){
+   const c=a.clouds[i]
+   if(c.dust>0){
+    const washed=-c.dust*Math.expm1(-dt*rain(c.x,c.y)/130)
+    a.totals.washed+=washed;c.dust-=washed
+   }
+   // When rain has scrubbed a dry plume below the opacity cutoff,
+   // book the residue immediately and release its slot.
+   if(c.age>=c.life||!c.water&&c.dust<.09*c.power){finish(c);a.clouds.splice(i,1)}
+  }
+  thaw(m,end,utc);publish(m)
+  dirty=true
+  if(end-savedAt>=Math.max(45,dt*30))save()
+ }
+
+ // Interpolate within a batched calendar tick. The survey camera can
+ // inspect the same plume from space without advancing it by a frame.
+ function now(q){
+  load()
+  if(shared()||globalThis.groundId)return q.time
+  const speed=typeof skyTime!=='undefined'?skyTime.speed:1
+  return a.time+(lastTime==null||!Number.isFinite(q.time)?0:sat((q.time-lastTime)*speed))
+ }
+ function cloudTime(q){
+  load()
+  if(!shared()&&!globalThis.groundId&&!published)publish(here())
+  return shared()?weatherTime(q):drift(now(q))
+ }
+ // Concave scalloped edges and directional light are baked once into a
+ // small set of reusable density sprites. Centres stay in world space.
+ const colors={
+  ocean:['#a0b5ca','#fffefe'],front:['#718799','#deebfd'],tornado:['#54616f','#b4c3cb'],
+  smoke:['#494447','#b8a696'],ash:['#363443','#99919b'],fallout:['#564957','#cbb5a2']
+ }
+ const tiles=new Map(),bins=[{}, {}, {}, {}]
+ const rand=i=>{const v=Math.sin(i*143.14+9.13)*26784;return v-Math.floor(v)}
+ function tile(kind,night){
+  const key=kind+night
+  if(tiles.has(key))return tiles.get(key)
+  const ctx=document.createElement('canvas').getContext('2d')
+  ctx.canvas.width=ctx.canvas.height=128
+  for(let i=0;i<90;i++){
+   const a=i*2.4,d=Math.sqrt(rand(i+2))*45,r=6+rand(i+83)*14
+   const x=64+d*Math.cos(a),y=64+d*Math.sin(a)
+   const g=ctx.createRadialGradient(x,y,0,x,y,r)
+   g.addColorStop(0,'#ffffff');g.addColorStop(.61,'#ffffffb1');g.addColorStop(1,'#ffffff00')
+   ctx.globalAlpha=(.49+.5*rand(i))*(1-.57*d/50);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)
+  }
+  ctx.globalCompositeOperation='source-in';ctx.globalAlpha=1
+  const g=ctx.createLinearGradient(52,12,78,106),[shade,light]=colors[kind]
+  g.addColorStop(0,night?'#738599':light);g.addColorStop(1,night?'#232833':shade)
+  ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
+  ctx.globalCompositeOperation='source-atop'
+  for(let i=0;i<122;i++){
+   const a=i*2.4,d=Math.sqrt(rand(i+2))*45,r=5+rand(i+83)*13
+   const x=64+d*Math.cos(a),y=64+d*Math.sin(a)
+   const lit=ctx.createRadialGradient(x-r*.24,y-r*.3,0,x,y,r)
+   lit.addColorStop(0,night?'#b4cdee':'#fffefa')
+   lit.addColorStop(.6,night?'#46556e5a':light+'85')
+   lit.addColorStop(.85,shade+'ad');lit.addColorStop(1,shade+'00')
+   ctx.globalAlpha=.34*(1-y/150)
+   ctx.fillStyle=lit;ctx.fillRect(x-r,y-r,2*r,2*r)
+  }
+  tiles.set(key,ctx.canvas)
+  return ctx.canvas
+ }
+ function project(p,x,y,z,eye){
+  // Spherical ENU with the actual geographic longitude. Use the ground
+  // chart's east scale for close shots (native walking metres).
+  const lat=home+y/R,lon=west+x/east-p.lon
+  const ct=Math.cos(lat),st=Math.sin(lat),cp=Math.cos(p.lat),sp=Math.sin(p.lat)
+  const u=ct*Math.sin(lon),v=ct*Math.cos(lon),cos=st*sp+v*cp
+  const h=p.h+eye
+  const e=(R+z)*u,n=(R+z)*(st*cp-v*sp),up=(R+z)*cos-R-h
+  const distance=Math.hypot(e,n,up)
+  if(distance>Math.sqrt(Math.max(0,h*(2*R+h)))+Math.sqrt(Math.max(0,z*(2*R+z))))return
+  const close=smooth(6800,1000,distance)
+  let dx=e
+  if(close>0){
+   const scale=p.walk?1:p.chartEast??Math.max(.175,cp)/Math.cos(home)
+   dx+=(span(x-(p.lon-west)*east)*scale-e)*close
+  }
+  const d=p.shoulder||[0,0,0]
+  const dot=v=>v[0]*(dx-d[0])+v[1]*(n-d[1])+v[2]*(up-d[2])
+  return [dot(p.basis[0]),dot(p.basis[1]),dot(p.basis[2])]
+ }
+ function layer(p,w,h){
+  load()
+  const god=!!p.godSurvey
+  if(p.body||p.mirror||p.tune||p.swim||!p.basis||shared()||globalThis.groundId||
+     p.noClouds&&!god||typeof trials!=='undefined'&&trials.noClouds)return
+  const t=now(p),night=p.sun?.[2]<-.04
+  const size=Math.min(1,820/w,480/h),W=Math.round(w*size),H=Math.round(h*size)
+  const eye=p.h<8200&&typeof alpine!=='undefined'?(p.anchor??alpine.height(p))*smooth(8200,4750,p.h):0
+  const cards=[]
+  function card(kind,x,y,z,r,opacity,flat){
+   if(opacity<.009)return
+   const pos=project(p,x,y,z,eye)
+   if(!pos||pos[2]<=.12)return
+   const [u,v,d]=pos,k=H/(p.fov*d),left=W/2+u*k,top=H/2-v*k
+   const width=r*k,height=width*flat
+   if(width<.7||left+width<0||top+height<0||left-width>=W||top-height>=H)return
+   const shade=opacity*smooth(.04,.5,d/r)*smooth(.7,2,width)
+   if(shade>.008)cards.push({kind,left,top,width,height,shade,d})
+  }
+  for(const c of a.clouds){
+   const wet=c.kind==='front'||c.kind==='ocean'||c.kind==='tornado'
+   if(wet&&(p.fairClouds||p.weather[0]<-.95&&!god||typeof skyRules!=='undefined'&&skyRules.calm))continue
+   const {x,y,z,r,age}=position(c,t),life=age/c.life
+   const delayed=c.loft?0:c.kind==='fallout'?34:wet?0:3
+   const density=c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1
+   const opacity=smooth(delayed,delayed+(c.loft?1.6:wet?18:22),age)*smooth(1,.62,life)*(god?.55:1)*
+    (wet?.42:Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)
+   if(opacity<.01)continue
+   const [px,py]=local(p),dist=Math.hypot(span(px-x),py-y)*Math.max(.2,Math.cos(p.lat))
+   const horizon=Math.sqrt(2*R*Math.max(0,p.h+eye))+Math.sqrt(2*R*(z+1600))
+   if(dist>horizon+2*r)continue
+   const count=18
+   const vertical=Math.min(1,.18+Math.abs(p.basis[2][2]))
+   const flat=vertical+(1-vertical)*Math.min(1,2400/r)
+   for(let i=0;i<count;i++){
+    const phi=i*2.4+c.id,rad=r*Math.sqrt((i+.5)/count)
+    const dz=(rand(i+c.id)-.24)*Math.min(.67*r,1900)
+    const drift=(.22*age)*(rad/r-.6)
+    const u=x+1.1*rad*Math.cos(phi)+c.vx*drift,v=y+.68*rad*Math.sin(phi)+c.vy*drift
+    card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*(.51+.48*rand(i+1)),flat)
+   }
+  }
+  visible=cards.length
+  if(!cards.length)return
+  cards.sort((a,b)=>b.d-a.d)
+  // Keep nearby trees, hills and buildings in front using the surface
+  // renderer's own depth texture, without a depth readback on WebGL.
+  const layers=[]
+  let last=-1,ctx
+  for(const c of cards){
+   const i=c.d>4400?0:c.d>660?1:c.d>64?2:3
+   if(i!==last){
+    last=i
+    ctx=bins[i].ctx??=document.createElement('canvas').getContext('2d')
+    const canvas=ctx.canvas
+    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+    ctx.clearRect(0,0,W,H)
+    layers.push({canvas,inverse:0})
+   }
+   layers.at(-1).inverse=1/Math.max(.1,c.d*.83)
+   ctx.globalAlpha=c.shade
+   ctx.drawImage(tile(c.kind,night),c.left-c.width,c.top-c.height,c.width*2,c.height*2)
+  }
+  return layers
+ }
+ function airborne(ctx,p,w,h,alpha){
+  if(alpha>=1)return
+  const layers=layer(p,w,h)
+  if(!layers)return
+  ctx.save();ctx.globalAlpha=1-alpha
+  for(const l of layers)ctx.drawImage(l.canvas,0,0,w,h)
+  ctx.restore()
+ }
+ // The surface camera can cross the lower deck before the globe shader
+ // takes over. Resolve nearby eddies against the atlas at the camera and
+ // feather the intervening whiteout over both sides of the deck.
+ function lens(ctx,p,w,h){
+  if(p.body||p.walk&&p.h<10||p.mirror||p.tune||p.swim||p.noClouds||p.godSurvey||
+     p.weather[0]<-.95||p.h>5800||!p.basis||!Number.isFinite(p.time))return
+  const wet=p.weather[1],d=p.cloudTime??p.time
+  const inside=smooth(1800,2550,p.h)*smooth(5700,4550,p.h)
+  ctx.save()
+  if(inside>0){
+   const u=R*p.lon-16*d,v=R*p.lat-5*d
+   const mass=(here()?.frontAt?.(u,v)??.4)+.56*p.weather[0]
+   const density=inside*smooth(.18,.65,mass)*(.79+.21*Math.sin(v*.002+u*.00075+p.h*.003))
+   if(density>.002){
+    const night=p.sun?.[2]<-.04
+    ctx.globalAlpha=density*.44;ctx.fillStyle=night?'#374967':wet>.36?'#8194aa':'#eaf5ff'
+    ctx.fillRect(0,0,w,h)
+    // World-locked small eddies slide past the eye at descent speed.
+    const [x,y]=local(p),pitch=380
+    const eye=typeof alpine!=='undefined'?alpine.height(p)*smooth(8200,4750,p.h):0
+    const dx=d*16*Math.cos(home),dy=d*5
+    const ox=Math.round((x-dx)/pitch),oy=Math.round((y-dy)/pitch),oz=Math.round((p.h+eye)/pitch)
+    for(let i=ox-1;i<=ox+1;i++)for(let j=oy-1;j<=oy+1;j++)for(let k=oz-1;k<=oz+1;k++){
+     const site=i*17+j*183+k*773
+     const pos=project(p,(i+.48*rand(site))*pitch+dx,(j+.48*rand(site+1))*pitch+dy,(k+.4*rand(site+2))*pitch,eye)
+     if(!pos||pos[2]<40)continue
+     const [a,b,c]=pos,f=h/(p.fov*c),r=290*f
+     const strength=smooth(40,180,c)*smooth(570,310,Math.hypot(...pos))
+     if(strength<=0)continue
+     ctx.globalAlpha=.36*density*strength
+     ctx.drawImage(tile(wet>.35?'front':'ocean',night),w/2+f*a-r,h/2-f*b-r,2*r,2*r)
+    }
+   }
+  }
+  // Sparse sliding beads on a visor; no flashing, fixed HUD coordinates
+  // remain unobstructed and the horizon stays legible in heavy weather.
+  const strength=wet*smooth(4750,3000,p.h)
+  if(strength>.04&&p.h>12){
+   for(let i=0;i<6;i++){
+    const tick=p.time*(.38+.3*rand(i+31))+i*.721
+    const f=tick%1,q=i+Math.floor(tick)*31
+    const x=w*(.05+.9*rand(q+6)+.016*f*f),y=h*(.04+.75*rand(q+27)+.15*f*f)
+    const r=Math.max(2,h*(.0034+.0061*rand(q+68)))
+    ctx.save();ctx.translate(x,y);ctx.rotate(-.105);ctx.scale(r,r*(1+.66*f))
+    ctx.globalAlpha=smooth(0,.14,f)*smooth(1,.67,f)*Math.sqrt(strength)
+    const g=ctx.createRadialGradient(-.23,-.24,.05,0,0,1)
+    g.addColorStop(0,'#e1f5ff16');g.addColorStop(.67,'#1a3d621c');g.addColorStop(.94,'#12283c63');g.addColorStop(1,'#c9eafa25')
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill()
+    ctx.strokeStyle='#faffffce';ctx.lineWidth=.18;ctx.beginPath();ctx.arc(0,0,.74,3.5,4.62);ctx.stroke()
+    ctx.strokeStyle='#d8edff92';ctx.beginPath();ctx.arc(0,0,.84,.66,2.06);ctx.stroke()
+    ctx.restore()
+   }
+  }
+  ctx.restore()
+ }
+ return {emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
+  state(){load();return {...a,visible}}}
+})()

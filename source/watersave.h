@@ -31,11 +31,18 @@ API(waterTravel) float distance(){
  float d=0;for(int i=0;i<reach::count;i++)d=mx(d,reach::sources[i].span);
  return d;
 }
+bool retained(){
+ for(int i=0;i<regions::size;i++){
+  auto &s=regions::list[i];
+  if(s.inlet.width&&s.front&&regional::sealed(s))return true;
+ }
+ return false;
+}
 API(saveWater) int write(int k){
  int len=0;
  if(k==0){
   int state=work();
-  if(!state&&!flood::on&&!passage::finite)return 0;
+  if(!state&&!flood::on&&!passage::finite&&!retained())return 0;
   rows[len++]={state,flood::on?1:0,remainder,remainder,remainder,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
  }else if(k==1){
   for(int j=0;j<movingCount;j++){
@@ -47,10 +54,19 @@ API(saveWater) int write(int k){
    auto &p=shelf::pool[shelf::active[j]];
    rows[len++]={river::px(p.station),river::py(p.station),p.level,float(p.clock)};
   }
-  // Pool rows use a negative clock to identify active regional
-  // fronts. Older saves only contain the nonnegative shelf clock.
-  for(int j=0;j<regions::active&&len<capacity;j++){
-   int id=regions::moving[j];auto &s=regions::list[id];
+  // The current (closed) terrain cannot reproduce the original inlet
+  // during journal replay. Store its surveyed section by metre address
+  // before restoring any dependent clocks. No tile IDs are persisted.
+  for(int id=0;id<regions::size&&len<capacity;id++){
+   auto &s=regions::list[id];auto &a=s.inlet;
+   if(!a.width||!s.front||!regional::sealed(s))continue;
+   rows[len++]={river::px(a.gauge),river::py(a.gauge),a.head,float(-1-id),a.width,2,a.depth,float(a.node)};
+  }
+  // Pool rows use a negative clock to identify regional fronts,
+  // including suspended basins that cost nothing at rest.
+  for(int id=0;id<regions::size&&len<capacity;id++){
+   auto &s=regions::list[id];
+   if(!s.end||(s.front>=s.end&&!regional::sealed(s)))continue;
    rows[len++]={s.x,s.y,s.front,float(-1-id),float(s.r),1,s.rate};
   }
  }else if(k==3){
@@ -128,6 +144,14 @@ API(loadWater) int read(int k,int len){
    if(r.b<0){
     if(r.b< -regions::size||r.b> -1)return 0;
     auto &a=regions::list[int(-1-r.b)];
+    if(r.d==2){
+     int gauge=index(x,y);
+     if(gauge<0||a.kind!=44||a.distance2(x,y)>sq(a.r)||r.a< -15000||r.a>15000||
+        r.c<1||r.c>17||r.e<=0||r.e>30000||r.f<0||r.f>=regional::total)return 0;
+     a.inlet={gauge,int(r.f),r.a,r.c,r.e};
+     regions::resolve(a);regional::resolve();
+     continue;
+    }
     if(a.x==x&&a.y==y&&a.r==r.c&&a.kind==44&&a.end){
      // v136 used travelled survey cells, and only stored the direct
      // inlet. Reconstruct elapsed time for its previously dry extensions.

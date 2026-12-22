@@ -306,7 +306,7 @@ const giants=(()=>{
   const start=ac.currentTime,osc=ac.createOscillator(),gain=ac.createGain()
   osc.type='triangle';osc.frequency.setValueAtTime(frequency,start)
   osc.frequency.exponentialRampToValueAtTime(34,start+duration)
-  gain.gain.setValueAtTime(volume,start);gain.gain.exponentialRampToValueAtTime(.0001,start+duration)
+  soundEnvelope(gain.gain,start,duration,volume,.009)
   osc.connect(gain);gain.connect(outsideBus);osc.start();osc.stop(start+duration)
  }
  function receive(a,event){

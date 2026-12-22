@@ -43,7 +43,22 @@ const forge=(()=>{
   new Int32Array(m.memory.buffer,m.riverPen(),2+route.length).set([x,y,...route])
   return m.drawRiver(1+route.length/2,r,top,bottom)
  }
- function applyEdit(op,receipt=false){
+ // Dispatch at the same point in the journal as the terrain stamp.
+ // Later construction survives reload. Only fresh hits affect live actors.
+ function impact(op,live){
+  let [token,x,y,r,k]=op
+  if(k===8){
+   x+=.5;y+=.5
+   const dz=r+.5-m.terrainLevel(x,y)
+   if(Math.abs(dz)>=5)return
+   r=Math.sqrt(25-dz*dz)
+  }
+  if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(x,y,r,token,live)
+  if(!live)return
+  if(typeof trail!=='undefined')trail.impact?.(x,y,r)
+  globalThis.garden?.impact?.(x,y,r,token)
+ }
+ function applyEdit(op,receipt=false,live=false){
   if(op[4]===46&&Array.isArray(op[3]))return m.levelRegion(op[1],op[2],...op[3])
   if(op[4]===48){
    const [radius,date]=Array.isArray(op[3])?op[3]:[op[3],0]
@@ -57,7 +72,7 @@ const forge=(()=>{
     if(at)locations.set(op,at)
     fieldcraft.replay(op,receipt)
    }
-  }else m.edit(...op.slice(1))
+  }else if(m.edit(...op.slice(1))&&(op[4]===44||op[4]===8))impact(op,live)
  }
  function history(){
   return rendered.map(op=>({op,at:locations.get(op),mine:!shared||owned.has(op[0])}))
@@ -67,7 +82,7 @@ const forge=(()=>{
   if(s.walk&&!s.swim&&s.body===(globalThis.groundId||0)&&m.size())settle(s)
   if(!m.size())s.feet=undefined
  }
- function update(receipts){
+ function update(receipts,recent){
   if(!m)return
   const removed=new Set(),combined=shared?[...log,...pending]:log
   for(const op of combined)if(op.length===2)removed.add(op[1])
@@ -83,7 +98,7 @@ const forge=(()=>{
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
    applyEdit(op,op[4]===234&&[21,22].includes(op[3][0])&&
-    (receipts?.has(op[0])||pending.includes(op)))
+    (receipts?.has(op[0])||pending.includes(op)),!!recent?.has(op[0]))
   }
   if(snapshot)m.restoreFlow(snapshot)
   if(snapshot)globalThis.fieldStation?.resetMeter()
@@ -134,7 +149,7 @@ const forge=(()=>{
   if(!data.edits)return
   more=data.edits.length===512
   if(!data.edits.length&&!data.reject.length)return
-  const ack=new Set(data.reject)
+  const ack=new Set(data.reject),recent=new Set()
   const transfers=pending.filter(p=>p[4]===234&&[21,22].includes(p[3][0]))
   for(const op of data.edits){
    ack.add(op[0])
@@ -153,11 +168,11 @@ const forge=(()=>{
    if(op[4]===232&&op[3]<=0&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===232&&a[1]===op[1]&&a[2]===op[2]))
     fieldcraft.collectPiece(op[1],op[2],op[3])
    log.push(op)
-   if(m&&(op[4]===8||op[4]>=40&&op[4]<50)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===(globalThis.groundId||0))burst(op)
+   if(m&&(op[4]===8||op[4]>=40&&op[4]<50)&&data.recent?.includes(op[0])&&!owned.has(op[0])&&!more&&s.body===(globalThis.groundId||0)){burst(op);recent.add(op[0])}
   }
   if(data.reject.length)notify('Edit declined · Check room permissions')
   cursor=data.cursor;pending=pending.filter(e=>!ack.has(e[0]))
-  save('queue'+shared,pending);update(new Set(transfers.map(op=>op[0])))
+  save('queue'+shared,pending);update(new Set(transfers.map(op=>op[0])),recent)
   for(const op of transfers)if(ack.has(op[0]))fieldcraft.rackAck(op)
  }
  function submit(op){
@@ -171,7 +186,14 @@ const forge=(()=>{
   // A new action is always at the end. Only reconciliation and undo
   // need to check the older prefix. Ground tools already applied theirs.
   if(op.length===2)return update()
-  if(rendered.at(-1)!==op){applyEdit(op,true);rendered.push(op)}
+  // A fresh destructive edit counts once, never during replay or undo.
+  if(globalThis.marketTrip?.active){
+   const k=op[4]
+   const damage=k===8||k===50||k===61?1:k===39||k===44||k===48?12:0
+   if(damage)marketTrip.incident('damage',damage)
+  }
+  if(rendered.at(-1)!==op){applyEdit(op,true,true);rendered.push(op)}
+  else if(op[4]===44||op[4]===8)impact(op,true)
   // The hand hoe never moves the floor, even when working underfoot.
   if(op[4]!==19||op[3]!==-51200001)settleChanges()
  }
@@ -660,6 +682,7 @@ const forge=(()=>{
   // A live hit can arrive after the shared edit. Resubmitting its ID would
   // wait forever for a second journal entry and stall water checkpoints.
   if(shared&&(committed.has(id)||pending.some(op=>op[0]===id)))return true
+  if(material===8&&typeof fieldcraft!=='undefined')fieldcraft.prepareImpact?.()
   const wake=typeof fieldcraft!=='undefined'&&fieldcraft.prepareWood?.(a,b,z,material)
   submit([id,a,b,material===234||material===235?z:Math.round(z),material])
   if(wake)wake()
@@ -686,14 +709,15 @@ const forge=(()=>{
   rendered.push(item);submit(item)
   return item[0]
  }
- function godEdit(x,y,r,kind,gradeCm=null){
+ function godEdit(x,y,r,kind,gradeCm=null,explosive=false){
   if(!m||shared||!Number.isInteger(kind)||kind<44||kind>48)return null
   // Hand-scale stamps go through the same operation codes as the shovel.
   const surveyed=kind===46&&gradeCm!=null
   if(surveyed&&(!Number.isSafeInteger(gradeCm)||Math.abs(gradeCm)>1500000))return null
-  const size=[3,6,10].indexOf(r),fine=size>=0&&kind<47&&Math.abs(x)<=16000000&&(!surveyed||Math.abs(gradeCm)<=400000)
+  const size=[3,6,10].indexOf(r),fine=!explosive&&size>=0&&kind<47&&Math.abs(x)<=16000000&&(!surveyed||Math.abs(gradeCm)<=400000)
   const op=fine?[23,20,29][kind-44]+size:kind
   const v=fine?(kind===46?gradeCm??Math.round(m.terrainLevel(x,y)*100):0):surveyed?[r,gradeCm]:kind===45?-r:r
+  if(op===44&&typeof fieldcraft!=='undefined')fieldcraft.prepareImpact?.()
   if(Array.isArray(v)?!m.levelRegion(x,y,...v):Math.abs(v)>(fine?400000:1500000)||!m.edit(x,y,v,op))return null
   const burned=kind===48&&Math.floor(globalThis.garden?.days||0)
   const item=[uuid(),x,y,burned?[r,burned]:v,op]
@@ -710,6 +734,7 @@ const forge=(()=>{
   beamEdits.delete(op[0])
   dust=[];flash=null
   if(typeof fieldcraft!=='undefined')fieldcraft.undoSample?.(op[0])
+  if(op[4]===44||op[4]===8)globalThis.garden?.undoImpact?.(op[0])
   if(shared)submit([uuid(),op[0]])
   else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
   notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':'Edit undone')
@@ -799,16 +824,27 @@ const forge=(()=>{
   const [x,y]=terrain?alpine.local(q):[0,0]
   const f=c.forward||0,r=c.side||0,l=c.lift||0,boost=c.boost
   let z=(terrain?(q.feet??m.elevation(x,y)):0)+q.jump
-  const k=1-Math.exp(-dt*10)
+  const dragon=q.riding?.animal?.type===139?q.riding:null
+  const k=1-Math.exp(-dt*(dragon?4.5:10))
+  if(dragon){
+   // Bank in proportion to lateral acceleration, easing level in a hover.
+   const turn=q.yaw-(dragon.heading??q.yaw)
+   const speed=q.north*Math.cos(q.yaw)+q.east*Math.sin(q.yaw)
+   const omega=Math.atan2(Math.sin(turn),Math.cos(turn))/Math.max(dt,.001)
+   const bank=Math.atan((omega*speed+r*4)/footGravity(q))
+   dragon.bank=mix(dragon.bank||0,Math.max(-.7,Math.min(.7,bank)),k)
+   dragon.heading=q.yaw
+  }
   // Personal flight only. Keep glides, mount speed and the last metres
   // of descent under the same control as a normal landing.
   const turbo=(c.flySprint??c.superSprint)&&!q.riding?(c.flightBoost===2||c.flightBoost===4?c.flightBoost:3):1
-  const pace=turbo*(boost?c.padPower?10.5+14*c.padPower:51:10.5)/Math.max(1,Math.hypot(f,r))
+  const cruise=dragon?(boost?38:12):boost?c.padPower?10.5+14*c.padPower:51:10.5
+  const pace=turbo*cruise/Math.max(1,Math.hypot(f,r))
   if(l<=0)q.landLatch=false
   if(l>0&&!q.landLatch)q.gliding=false
   // On release carry the actual horizontal velocity through the collision
   // solver. Recover steering as the feet come down, matching the next gait.
-  const landing=q.gliding&&!q.riding
+  const landing=q.gliding&&(!q.riding||dragon)
   q.glideAge=landing?(q.glideAge||0)+dt:0
   const brake=smooth(7,0,q.jump)
   const steer=landing?1-Math.exp(-dt*(1.45+brake*7+smooth(.6,1.4,q.glideAge)*2)):k
@@ -823,7 +859,7 @@ const forge=(()=>{
    const g=footGravity(q)
    q.jv=(vz-g*dt)/(1+dt*g*Math.max(0,-vz)/(19*19))
   }else{
-   const rise=l>0?l*turbo*(boost?32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
+   const rise=l>0?l*turbo*(boost?dragon?21:32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
    q.jv=mix(q.jv,rise,k)
   }
   const wind=terrain&&alpine.gust?.(x,y,q.jump)
@@ -872,6 +908,7 @@ const forge=(()=>{
     landOnFoot(q)
     const retain=landing?Math.min(1,16/Math.max(1,Math.hypot(q.east,q.north))):.22
     q.gliding=q.wings=false;q.glideAge=0;q.east*=retain;q.north*=retain
+    if(dragon){dragon.bank=0;dragon.heading=q.yaw}
    }else q.jv=0
   }
   q.v=Math.hypot(q.east,q.north,q.jv)
@@ -1014,9 +1051,8 @@ const forge=(()=>{
   const t=ac.currentTime,g=ac.createGain(),f=ac.createBiquadFilter(),n=ac.createBufferSource()
   n.buffer=noiseBuffer;f.type='lowpass';f.frequency.value=blast?1150:2300
   f.frequency.exponentialRampToValueAtTime(85,t+(blast?.72:.10))
-  g.gain.setValueAtTime((blast?.82:.17)/(1+distance*.083),t)
-  g.gain.exponentialRampToValueAtTime(.001,t+(blast?1.1:.16))
-  n.connect(f);f.connect(g);g.connect(fxBus);n.start(t,Math.random()*2);n.stop(t+(blast?1.12:.18))
+  soundEnvelope(g.gain,t,blast?1.1:.16,(blast?.82:.17)/(1+distance*.083),.003)
+  n.connect(f);f.connect(g);g.connect(blast&&!underwaterAudio?outsideBus:fxBus);n.start(t,Math.random()*2);n.stop(t+(blast?1.12:.18))
  }
  function burst(op,impact){
   const [,x,y,z,k]=op,[a,b]=alpine.local(s),boom=k===8||k>=40
@@ -1047,6 +1083,7 @@ const forge=(()=>{
   const k=q.v>32?42:q.v>10?41:40
   const broken=m.edit(i,j,z,k)
   if(!broken)return
+  globalThis.marketTrip?.incident('damage',broken)
   const op=[uuid(),i,j,z,k]
   rendered.push(op);submit(op);burst(op)
   if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(i,j,3)
@@ -1062,6 +1099,7 @@ const forge=(()=>{
    const [i,j,z]=cell
    const count=m.edit(i,j,z,40)
    if(!count)break
+   globalThis.marketTrip?.incident('damage',count)
    const op=[uuid(),i,j,z,40]
    rendered.push(op);submit(op);damage+=count
    if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(i,j,4)

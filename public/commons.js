@@ -5,7 +5,7 @@ globalThis.civic=(()=>{
  const cityIcon='M2 28h28M5 28V13h7v15m0-16V5h10v23m0-12h6v12M16 10h2m-2 5h2m-2 5h2'
  const zones=['Welcome gardens','Blue Lagoon','Great Plains','Sun Dunes','Forest Trail','Ice Ridge','Canopy Walk','Butterfly Grove','Marsh Trail']
  const accents=[0x247d71,0x138ca2,0xc7782e,0xe55c3e,0x358565,0x4376b4,0xa35066,0x9b62ac,0x55943a]
- const wet=t=>t===12||t===24||t>=27&&t<=58||t===77
+ const wet=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140&&t<=143
  function zone(t){
   const {home,area}=lifeProfiles[t]
   if(wet(t))return 1
@@ -16,9 +16,13 @@ globalThis.civic=(()=>{
   if(area===7||t>=59&&t<=72)return 3
   return area===3||area===5||[7,13,14,15,16,116,117,119,120,121].includes(t)?2:4
  }
- const plaza=new Set([24,35,65,66,77,78,132])
+ // Preserve the original 137 gates. New exhibits take spare plazas
+ // without moving any resident or changing existing addresses.
+ const plaza=[24,35,132,65,66,77,78]
+ const enabled=t=>globalThis.worldContent?.speciesEnabled?.(t)??true
  const section=t=>zone(t)===1?9:zone(t)
- const order=species.map((_,t)=>t).sort((a,b)=>section(a)-section(b)||a-b)
+ const order=species.slice(0,137).map((_,t)=>t).sort((a,b)=>section(a)-section(b)||a-b)
+ const extras=species.slice(order.length).map((_,i)=>order.length+i)
  const plots=[],byType=[],sites=[]
  const lots=[[{x:576,y:-516,z:58},{x:1100,y:0,z:85}],[{x:0,y:-550,z:17},{x:-1050,y:0,z:85}]]
  let soloLots=0,activeLots
@@ -27,24 +31,25 @@ globalThis.civic=(()=>{
   for(let k=0;k<2;k++)sites[k]=lots[k][(mask>>k)&1]
   layout()
  }
- let mesh,layouts
+ let mesh,layouts,city
+ const destroyed=p=>p.structure&&mesh?.groundsDestroyed(p.structure)
  function layout(){
   const [park,town]=sites
   let n=0
   for(let i=0;i<144;i++){
-   const col=i%12,row=Math.floor(i/12),type=plaza.has(i)?-1:order[n++]
+   const col=i%12,row=Math.floor(i/12),type=plaza.includes(i)?(extras[plaza.indexOf(i)]??-1):order[n++]
    const x=park.x+(col-5.5)*26,y=park.y+(row-5.5)*26
    const plot={x,y,type,i,zone:type<0?0:zone(type),code:String.fromCharCode(65+row)+(col+1)}
    plots[i]=plot
    if(type<0)continue
    const p=lifeProfiles[type],kit=animalPen.needs(p).map(([key])=>animalPen.preferred(p,key))
-   const swim=wet(type),fly=plot.zone===6||type===11||type===23||type>=79&&type<=86
+   const swim=wet(type),fly=plot.zone===6||type===139||type===11||type===23||type>=79&&type<=86
    const scale=Math.max(.65,Math.min(swim?1.55:2.1,p.scale))
    Object.assign(plot,{swim,fly,kit,scale,fittings:swim?[kit[0],'bask']:kit,animal:{type,scale,id:0,resident:true,publicPen:true,color:0,name:species[type]}})
    byType[type]=plot
   }
   layouts=[
-   {id:'wildpark',name:'Wildhaven Zoo',place:order.length+' species',icon:paw,x:park.x,y:park.y-165,tilt:-.16},
+   {id:'wildpark',name:'Wildhaven Zoo',place:'Habitats & gardens',icon:paw,x:park.x,y:park.y-165,tilt:-.16},
    {id:'city',name:'Juniper City',place:'Clocktower & market',icon:cityIcon,x:town.x,y:town.y-30,tilt:-.19},
    {id:'pineZoo',name:'Pinecrest Zoo',place:'56 habitats',icon:paw,x:280.5,y:-76},
    {id:'oldTown',name:'Pinecrest Village',place:'Home & shops',icon:cityIcon,x:0,y:0}
@@ -82,6 +87,7 @@ globalThis.civic=(()=>{
  const recipes=new Map()
  function build(m){
   const [park,town]=sites
+  m.clearGroundsTrees()
   const buffer=m.groundsStart(park.x,park.y,park.z,town.x,town.y,town.z)
   new Uint8Array(m.memory.buffer,buffer,144).set(plots.map(p=>p.zone))
   let site=0,x=0,y=0,z=park.z
@@ -98,10 +104,8 @@ globalThis.civic=(()=>{
     member(at(0),at(3),k*p[6],k*(p[12]||0),p[12]?p.slice(9,12):[0,0,0],color,2)
    }
   }
-  function tree(u,v,k,color=0x379163){
-   pole(u,v,0,3.75*k,.19*k,wood)
-   leaf(u,v,4.22*k,4.6*k,4.1*k,4.4*k,color)
-   leaf(u+.91*k,v-.4*k,4.92*k,3*k,3.1*k,3.4*k,0x7bb754)
+  function tree(u,v,k,species=12){
+   if(!m.groundsTree(x+u,y+v,6.8*k,species))throw Error('Invalid zoo planting')
   }
   function lamp(u,v,k=1){
    pole(u,v,0,3.05*k,.09*k,ink)
@@ -128,12 +132,14 @@ globalThis.civic=(()=>{
   }
   for(const p of plots){
    x=p.x;y=p.y
+   p.structure=m.groundsGroup?.()
    const {zone:g,type:t,kit}=p,color=accents[g]
    if(!g){
     tree(-7,4,1.65);tree(7,4,1.15)
     furnish('gallerySeat',1,4,1.3)
     furnish('stall',-2,-3,1,wood)
     lamp(7,-7)
+    m.groundsEndGroup?.()
     continue
    }
    const tall=g===6,small=g===7,rail=tall?4.8:small?1.14:1.64
@@ -184,8 +190,8 @@ globalThis.civic=(()=>{
      for(const s of signs)leaf(7*s,7,1,4.3,3.9,3.9,g===5?0xe0f3ff:0xbe744a)
      if(g===3)for(const a of [0,.45,-.45])pole(8+a,2,0,a?1.54:2.7,.18,0x43895d)
     }else{
-     tree(-7.9,7.7,1.13+t%5*.14);tree(7.6,7.5,.85+t%4*.29)
-     if(g===4||g===6)tree(-8,0,1.4,0x136c59)
+     tree(-7.9,7.7,1.13+t%5*.14,g===8?13:12);tree(7.6,7.5,.85+t%4*.29,g===8?13:10)
+     if(g===4||g===6)tree(-8,0,1.4,g===4?0:15)
      if(g===7||g===8)for(let i=0;i<6;i++){
       const u=i*1.36-3.4
       leaf(u,8,.52,1.85,1.7,1.2,0x528f49)
@@ -194,93 +200,13 @@ globalThis.civic=(()=>{
     }
    }
    if(p.i%2===0)lamp(10.7,-10.7)
+   m.groundsEndGroup?.()
   }
+  layouts[0].structure=m.groundsGroup?.()
   x=park.x;y=park.y;gate(-151)
-  // The city grid has broad streets, a pedestrian clock square, corner
-  // parks and a market. The arcades have actual walkable ground floors.
-  site=1;z=town.z
-  const colors=[0x984633,0x28736e,0xdd8444,0x505881,0x287099,0xa84644]
-  const walls=[0xe4bd89,0xecddbd,0xb96a48,0x99b3b6,0xe5ad86]
-  function pavilion(u,v,w,d,roof){
-   for(const a of signs)for(const b of signs)box(u+a*(w/2-.3),v+b*(d/2-.3),1.9,.42,.42,3.8,wood)
-   box(u,v,3.67,w+.85,d+.74,.42,cream)
-   for(let j=0;j<4;j++)box(u,v,4.01+j*.43,w+1-j*w*.19,d+1-j*d*.19,.49,roof)
-   furnish('stall',u,v,.94)
-  }
-  function tower(w,d,floors,color,roof){
-   const top=4+floors*3.35
-   box(0,0,2,w-4,d-4,4,color,5)
-   for(const u of signs)for(const v of signs)box(u*(w/2-.6),v*(d/2-.6),2,.68,.68,4,cream)
-   box(0,0,4.1,w+1,d+1,.46,roof,5)
-   box(0,0,(4+top)/2,w,d,top-4,color,5)
-   box(0,0,top,w+.85,d+.85,.57,cream,5)
-   box(0,0,top+.54,w+.37,d+.37,.72,roof,5)
-   if(floors>7){
-    box(0,0,top+2.5,w*.74,d*.72,4.1,0x397480,5)
-    box(0,0,top+4.6,w*.8,d*.8,.54,trim,5)
-    pole(0,0,top+4.8,7,.19,ink,5)
-   }else{
-    for(let i=0;i<4;i++)box(0,0,top+1+i*.74,w+1-i*w*.21,d+1-i*d*.21,.82,roof,5)
-   }
-   const glass=floors>7?0x266080:0x304753
-   for(const s of signs){
-    for(let f=0;f<floors;f++){
-     const hz=5.86+3.35*f
-     box(0,s*d/2,hz,w-1.3,.18,2,glass,4)
-     box(s*w/2,0,hz,.18,d-1.3,2,glass,4)
-    }
-    for(let i=-2;i<=2;i++){
-     box(i*w/5,s*(d/2+.11),(4+top)/2,.37,.24,top-4,cream,4)
-     box(s*(w/2+.11),i*d/5,(4+top)/2,.24,.37,top-4,cream,4)
-    }
-    box(0,s*(d/2-2),1.55,w-6,.15,2.64,glass,4)
-    box(s*(w/2-2),0,1.55,.15,d-6,2.64,glass,4)
-    for(let i=-3;i<=3;i++)box(i*1.55,s*(d/2-.45),3.12,1.55,3.35,.38,i%2?cream:roof,1)
-   }
-  }
-  for(let j=-4;j<4;j++)for(let i=-4;i<4;i++){
-   x=town.x+38*(i+.5);y=town.y+38*(j+.5)
-   const n=i+4+(j+4)*8,k=(n*13+Math.floor(n/3)*11)%47
-   if(Math.abs(i+.5)+Math.abs(j+.5)===1)continue
-   if(n%9===2){
-    for(const a of signs)for(const b of signs)tree(7*a,7*b,1.52+(a+b)*.16)
-    furnish('pergola',0,0,1.45,teal);furnish('gallerySeat',0,-7)
-   }else if(n%11===0){
-    for(const a of signs)for(const b of signs)pavilion(6*a,6*b,8,7,colors[(k+a+b+6)%6])
-   }else{
-    const high=j>=0&&Math.abs(i+.5)<3
-    tower(17+k%6,17+k%4,high?8+k%9:2+k%5,walls[k%5],colors[k%6])
-   }
-   tree(12,12,1.11+k%3*.22);lamp(-12,-12,1.25)
-   for(const s of signs)for(let l=-1;l<=1;l++){
-    box(s*19,l*9,.024,.18,4,.04,trim,4)
-    box(l*9,s*19,.024,4,.18,.04,trim,4)
-   }
-  }
-  x=town.x;y=town.y
-  for(const s of signs){
-   for(const side of signs){
-    tree(s*24,side*21,1.65);lamp(12*s,side*24,1.35)
-    pavilion(s*18,side*12,9,7,side===s?teal:0xc44638)
-    furnish('gallerySeat',s*19,side*24,1.34)
-   }
-   for(const v of [-13,0,13])lamp(s*8,v,1.16)
-  }
-  // A four-sided clock and copper lantern form the city's orientation point.
-  y+=5
-  box(0,0,.52,12,12,1.04,ink)
-  box(0,0,7.5,8,8,15,0xbb5d3e,5)
-  for(const j of [1,5,12,15,21])box(0,0,j,9.5,9.5,.47,cream,5)
-  for(const u of signs)for(const v of signs)box(4*u,4*v,8,.76,.76,15.2,trim)
-  box(0,0,18,8,8,5.8,teal,5)
-  for(const s of signs)for(const axis of [0,1]){
-   const at=(a,b,d)=>axis?[s*d,a,18+b]:[a,s*d,18+b]
-   beam(at(0,0,4),at(0,0,4.16),2.31,cream,0)
-   for(const [a,b] of [[0,1.74],[1.28,-.43]])beam(at(0,0,4.25),at(a,b,4.25),.13,ink)
-   for(let l=0;l<12;l++)box(...at(1.96*Math.cos(l*Math.PI/6),1.96*Math.sin(l*Math.PI/6),4.26),.19,.19,.19,wood,4)
-  }
-  for(let j=0;j<8;j++)box(0,0,21.64+j*.78,10-j*1.16,10-j*1.16,.91,teal,5)
-  pole(0,0,27,5,.24,trim,5);box(1.56,0,30.8,3.2,.19,1.78,0xec5537,5)
+  m.groundsEndGroup?.()
+  city=buildJuniper(m,town)
+  globalThis.marketPlace?.install(m,globalThis.worldContent?.base==='trip')
   m.groundsFinish()
  }
  function install(m,log){
@@ -298,7 +224,7 @@ globalThis.civic=(()=>{
   const u=Math.floor((x-park.x)/26)+6,v=Math.floor((y-park.y)/26)+6
   for(let j=Math.max(0,v-3);j<=Math.min(11,v+3);j++)for(let i=Math.max(0,u-3);i<=Math.min(11,u+3);i++){
    const p=plots[j*12+i],r=p.animal
-   if(!r||(p.x-x)**2+(p.y-y)**2>76**2)continue
+   if(!r||!enabled(r.type)||(p.x-x)**2+(p.y-y)**2>76**2||destroyed(p))continue
    const a=time*(p.fly?.47:p.swim?.32:.25)+p.i*2.39
    const t=p.swim?a:a+.48*Math.sin(2*a),dx=p.swim?3.42:4.7,dy=p.swim?2.78:3.4
    // Slow down alongside either station, then turn toward its rack.
@@ -325,26 +251,29 @@ globalThis.civic=(()=>{
   if(lane<0||lane>=12)return
   // Each front rail looks south. On a shared path indicate the pen ahead.
   const p=plots[12*row+lane]
-  if(p.type>=0&&Math.abs(p.x-x)<12.6&&y>=p.y-15&&y<=p.y+5)return p
+  if(p.type>=0&&enabled(p.type)&&Math.abs(p.x-x)<12.6&&y>=p.y-15&&y<=p.y+5&&!destroyed(p))return p
  }
  function entrance(x,y){
   const gate=layouts[0]
-  return Math.abs(x-gate.x)<9&&y>=gate.y-4&&y<=gate.y+17
+  return Math.abs(x-gate.x)<9&&y>=gate.y-4&&y<=gate.y+17&&!destroyed(gate)
  }
  function trading(x,y){
-  return Math.abs(Math.abs(x-sites[1].x)-18)<5&&Math.abs(Math.abs(y-sites[1].y)-12)<5
+  return city?.trading(x,y)??false
  }
- function name(x,y){
+ function name(x,y,z){
+  const market=globalThis.marketPlace?.name(x,y)
+  if(market)return market
   if(Math.max(Math.abs(x-sites[0].x),Math.abs(y-sites[0].y))<173){
    const p=nearby(x,y)
    return 'Wildhaven'+(p?' · '+zones[p.zone]+' '+p.code:' Zoo')
   }
   if(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<164)
-   return Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<34?'Juniper · Clock Square':'Juniper City'
+   return city?.name(x,y,z??(typeof s==='undefined'?sites[1].z:s.feet))||(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<34?'Juniper · Clock Square':'Juniper City')
  }
  function visit(place){
   if(typeof place==='string')place=layouts.find(p=>p.id===place)
   if(!place||!mesh)return
+  if(place.type>=0&&destroyed(place))return notify('This habitat was destroyed')
   if(s.homing||s.trip||s.riding||s.rover||s.climb||fieldcraft.placing||fieldcraft.joining||fieldcraft.seated)return notify('Finish your current activity before travelling')
   if(place.id==='pineZoo')return park.travel()
   if(place.id==='oldTown')return visitReserve(0)
@@ -377,7 +306,7 @@ globalThis.civic=(()=>{
  }
  function refresh(){
   const search=$('wildSearch').value.trim().toLowerCase()
-  const list=byType.filter(p=>[species[p.type],zones[p.zone],p.code,...p.fittings.map(k=>recipes.get(k).name)].join(' ').toLowerCase().includes(search))
+  const list=byType.filter(p=>enabled(p.type)&&!destroyed(p)&&[species[p.type],zones[p.zone],p.code,...p.fittings.map(k=>recipes.get(k).name)].join(' ').toLowerCase().includes(search))
   $('wildCount').textContent=list.length+(list.length===1?' pen':' pens')
   $('wildList').replaceChildren(...list.map(p=>{
    const b=document.createElement('button'),icon=portrait(p)
@@ -397,6 +326,7 @@ globalThis.civic=(()=>{
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- return {get places(){return layouts},plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
+ return {get places(){return layouts},get city(){return city},action:(q,x,y)=>city?.action(q,x,y),
+  use:(q,x,y)=>city?.use(q,x,y),step:(q,dt)=>city?.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
 })()
 civic.bind()

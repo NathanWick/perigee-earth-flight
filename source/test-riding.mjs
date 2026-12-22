@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-m.prepare();m.bake()
+m.prepare();m.bake();m.mythicalEnabled(1)
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const mount=new Float32Array(m.memory.buffer,m.petBuffer(),16)
 const pilot=new Float32Array(m.memory.buffer,m.playerPose(),20)
@@ -26,9 +26,9 @@ const game=Function('wasm','values','$','document','window','localStorage',`
   s.tilt=.32
  }}`)(m,c,$,{createElement:stub,body:stub()},{addEventListener(){}},{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)})
 const {companions,alpine,species,fly,walkingView}=game
-assert.equal(species.length,137)
+assert.equal(species.length,144)
 for(const [t,name] of species.entries()){
- const wet=t===12||t===24||t>=27&&t<=58||t===77
+ const wet=t===12||t===24||t>=27&&t<=58||t>=140||t===77
  game.reset(wet)
  const {s}=game
  companions.adopt(t)
@@ -40,7 +40,7 @@ for(const [t,name] of species.entries()){
  const origin=alpine.local(s)
  for(const third of [false,true]){
   s.third=third
-  fly(s,.32,{forward:1,lift:wet?-1:1})
+  fly(s,.32,{forward:t===139?.1:1,lift:wet?-1:1})
   const p=walkingView(s),[x,y]=alpine.local(p),pose=alpine.pilotPose(p)
   c.set([x,y,p.h,p.time,0,-1,p.fov,...p.basis.flat(),0])
   c[128]=c[20]=c[131]=c[144]=1;c[145]=3;c[21]=alpine.height(p)
@@ -63,6 +63,18 @@ for(const [t,name] of species.entries()){
   }
  }
  if(s.riding.air)assert(s.wings&&s.jump>1,name+' did not climb')
+ if(t===139){
+  for(let i=0;i<120;i++)fly(s,1/120,{lift:1,boost:true})
+  for(let i=0;i<130;i++){
+   s.yaw+=.007
+   fly(s,1/120,{forward:1,lift:1,boost:true})
+  }
+  assert(s.jump>12&&s.v>30&&s.riding.bank>.3&&s.riding.bank<=.7,'bank into a right turn')
+  companions.prepare(walkingView(s),c,[])
+  assert(Math.abs(mount[12]-s.riding.bank)<.0001,'mesh follows the same turn')
+  for(let i=0;i<800&&s.wings;i++)fly(s,1/120,{lift:-1,boost:true})
+  assert(!s.wings&&!s.jump&&s.riding.bank===0,'touch down without leaving the saddle')
+ }
  if(wet)assert(s.swim&&s.dive>0,name+' did not dive')
  const [x,y]=alpine.local(s)
  assert(Math.hypot(origin[0]-x,origin[1]-y)>.15,name+' cannot move')
@@ -71,7 +83,7 @@ for(const [t,name] of species.entries()){
  assert.equal(store.get('perigee.bonds.v1'),saved,name+' changed on disk')
  $('petRelease').onclick()
 }
-console.log('All 137 species mounted, moved, rendered in both views and dismounted without altering pet saves')
+console.log('All 144 species mounted, moved, rendered in both views and dismounted without altering pet saves')
 
 game.reset(false)
 const visitor={visitor:true,id:12345678,type:0,scale:1,name:'Red deer',motion:0,phase:0,color:0}

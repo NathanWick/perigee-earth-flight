@@ -4,6 +4,7 @@ const fortress=(()=>{
  let m,gates,g,roster,near=-1,clock=0,start=0,last=0,reform=0,hover=-1,dragCell
  const halls=siege.halls,crests=[],storage='perigee.crests.v1'
  try{const v=JSON.parse((globalThis.worldVault||localStorage).getItem(storage));halls.forEach((_,i)=>{if(v?.includes(i))crests.push(i)})}catch{}
+ const destroyed=i=>m?.keepDestroyed?.(i)
  function attach(mesh){
   m=mesh;gates=new Float32Array(m.memory.buffer,m.gates(),6)
   roster=new Float32Array(m.memory.buffer,m.champions(),420)
@@ -30,12 +31,17 @@ const fortress=(()=>{
   $('gateCards').replaceChildren(...halls.map((h,i)=>{
    const b=document.createElement('button');b.style.backgroundImage='linear-gradient(90deg,#0b1325fa,#0b13257a 76%,transparent),url('+art(i)+')'
    b.innerHTML='<small>'+h.land+' &nbsp; / &nbsp; Level '+h.difficulty+'</small><b>'+h.name+'</b><span>'+h.enemy.length+' defenders &nbsp; · &nbsp; '+(crests.includes(i)?'✦ '+h.seal+' crest earned':'Travel to gate →')+'</span>'
+   if(destroyed(i)){
+    b.disabled=true
+    b.querySelector('span').textContent='Keep destroyed'
+   }
    b.onclick=()=>visit(i)
    return b
   }))
  }
  $('keepsTravel').onclick=()=>{openPanel('');menu(true);playMenu.page('castlesPage')}
  function visit(i){
+  if(destroyed(i))return notify('Keep destroyed')
   if(s.trip||s.homing||!gates){menu(false);notify('Finish the current flight first');return}
   menu(false);openPanel('')
   const q=home(),x=gates[i*2],y=gates[i*2+1]-44
@@ -47,7 +53,7 @@ const fortress=(()=>{
  }
  function blockedPad(x,y){
   if(!gates)return false
-  for(let i=0;i<6;i+=2)if(Math.abs(x-gates[i])<41&&y-gates[i+1]>-17&&y-gates[i+1]<55){
+  for(let i=0;i<6;i+=2)if(Math.abs(x-gates[i])<41&&y-gates[i+1]>-17&&y-gates[i+1]<55&&!destroyed(i/2)){
    new Int32Array(m.memory.buffer,m.contactCell(),4).set([gates[i],gates[i+1],Math.ceil(m.terrainLevel(x,y))+1,1]);return true
   }
   return false
@@ -60,7 +66,7 @@ const fortress=(()=>{
   if(!gates||q.body||q.jump>55)return [dx,dy]
   for(let i=0;i<6;i+=2){
    let a=x-gates[i],b=y-gates[i+1]
-   if(Math.abs(a)>36+Math.abs(dx)||Math.abs(b-18)>32+Math.abs(dy)||wall(a,b))continue
+   if(Math.abs(a)>36+Math.abs(dx)||Math.abs(b-18)>32+Math.abs(dy)||wall(a,b)||destroyed(i/2))continue
    const n=Math.ceil(Math.hypot(dx,dy)/.55)
    let u=0,v=0
    for(let j=0;j<n;j++){
@@ -77,8 +83,9 @@ const fortress=(()=>{
    const [x,y]=alpine.local(q)
    for(let i=0;i<6;i+=2){
     const a=Math.abs(x-gates[i]),b=y-gates[i+1]
+    if(a>=12||destroyed(i/2))continue
     if(a<3.3&&b>=0&&b<5){enter(i/2);return true}
-    if(a<12&&b> -51&&b<0)id=i/2
+    if(b> -51&&b<0)id=i/2
    }
   }
   if(id!==near){
@@ -89,6 +96,7 @@ const fortress=(()=>{
  }
  hint.onclick=()=>{if(near>=0&&!paused&&!panel)enter(near)}
  function enter(i){
+  if(destroyed(i))return
   if(document.pointerLockElement)document.exitPointerLock()
   hint.hidden=true;near=-1;paused=true;keys={};drag=null;joyX=joyY=0;footTap=flightTap=null
   updateAudio();pacing.invalidate();costScope.invalidate()

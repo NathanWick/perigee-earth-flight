@@ -18,6 +18,7 @@ const shaders = {
  uniform vec2 tile;
  uniform vec4 survey,detail32,detail8; // ground metres from patch centre, weight, actual eye reference
  uniform highp usampler2DArray reliefPatch;
+ uniform vec4 regionalPages[3]; // chart delta, grid pitch, publication weight
  uniform highp sampler2DArray surfaceTint,uplands;
  uniform highp sampler2D coastWorld,coastBasin;
  // The two R8 masks are the actual ground physics masks, in texel-centre
@@ -25,6 +26,16 @@ const shaders = {
  uniform highp sampler2D islandChart,valleys,channels;
 ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform vec4 terrainTune; uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
+ uniform vec3 snowState; // signed seasonal heat, holiday switch, climate active
+ // Mirror climate::site using the regional grid already sampled for
+ // terrain. Never bake weather into a retained geographic colour page.
+ float snowCover(float lat,float height,float wet,float holiday){
+  float s=sin(lat),annual=29.-48.*s*s-.0065*max(0.,height);
+  float temp=annual+snowState.x*s;
+  float snow=(1.-smoothstep(-4.,5.,temp))*(.17+.83*smoothstep(.045,.54,wet));
+  if(annual+17.5*abs(s)<=0.)snow=1.;
+  return snowState.z*max(snow,holiday*snowState.y*(1.-smoothstep(5.,12.,temp)));
+ }
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
   float scatter=smoothstep(16000.,47000.,h)*(1.-smoothstep(98000.,220000.,h));
@@ -168,6 +179,30 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec2 uv=((page.xy+metres)/pitchM+64.5)/128.;
   vec3 c=textureLod(surfaceTint,vec3(uv,float(layer)),clamp(log2(max(1.,pixel/pitchM)),0.,4.)).rgb;
   return mix(prev,c,w);
+ }
+ // Regional RGB is preweighted by land area, like the continental
+ // survey. A pixel fully resolved here skips its wide-area filter.
+ vec4 regionSample(vec2 metres,float pixel){
+  vec4 sum=vec4(0.);
+  for(int i=2;i>=0;i--){
+   vec4 page=regionalPages[i];
+   if(page.w<=0.)continue;
+   vec2 p=(metres+page.xy)/page.z;
+   // Tie the transition to the eye, independent of a page re-centre.
+   float edge=(1.-smoothstep(28.,48.,length(metres)/page.z))*
+     (1.-smoothstep(52.,59.,max(abs(p.x),abs(p.y))));
+   if(edge<=0.)continue;
+   vec3 uv=vec3((p+64.5)/128.,35.+float(i));
+   float lod=clamp(log2(max(1.,pixel/page.z)),0.,4.);
+   // Average the metre-scale grass and rock variation within the
+   // larger cells while retaining the ridge and forest boundaries.
+   vec4 a=textureLod(surfaceTint,uv,lod),mean=textureLod(surfaceTint,uv,lod+1.45);
+   vec4 v=mix(a,mean,mix(.38,.73,smoothstep(256.,4096.,page.z)));
+   float w=(1.-sum.a)*page.w*edge*smoothstep(.26,.91,v.a);
+   sum+=vec4(v.rgb/max(.001,v.a),1.)*w;
+   if(sum.a>=1.)break;
+  }
+  return sum;
  }
  vec2 mapUV(vec2 geo){
    return vec2(fract(geo.x/(2.*PI)+.5),clamp(.5-geo.y/PI,0.0001,.9999));
@@ -758,7 +793,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec3 subgrid=vec3(0.);
   float formShade=1.;
   vec2 climate=vec2(0.);
-  float dryness=0.,leafArea=0.,treeLimit=0.;
+  float dryness=0.,leafArea=0.,treeLimit=0.,seasonSnow=0.;
   base+=vec3(1.58,.97,.42)*light;
   float fine=1.-smoothstep(14000.,285000.,state.x);
   float riverAir=0.,riverShadow=1.;
@@ -821,7 +856,9 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    // chain filters the same materials across the full descent.
    // Distribute unresolved differences between nearby stands and ridges
    // symmetrically, never introduce screen noise or tint a uniform cell.
-   if(hasCover>.5&&land>.001){
+   vec4 localCover=vec4(0.);
+   if(land>.001)localCover=regionSample(chartDelta,pixel);
+   if(hasCover>.5&&land>.001&&localCover.a<1.){
     vec2 cells=vec2(2048.,1536.);
     vec2 axes=cells/vec2(2.*PI,PI);
     float footprint=max(length(gx*axes),length(gy*axes));
@@ -856,6 +893,13 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
     float zoneChange=tuned*max(abs(snow-snow0),.42*min(1.,abs(terrainTune.x)*2.));
     surveyTrust=smoothstep(.04,.54,sum.a)*(1.-zoneChange);
     groundMean=clamp(mean+dither,0.,1.);
+   }
+   if(localCover.a>0.){
+    float parent=surveyTrust*(1.-localCover.a);
+    surveyTrust=parent+localCover.a;
+    groundMean=(groundMean*parent+localCover.rgb)/max(.0001,surveyTrust);
+   }
+   if(surveyTrust>0.){
     float textureY=dot(earth-regionAvg,vec3(.25,.64,.11));
     vec3 measured=groundMean*clamp(1.+textureY*.9*quality,.84,1.17);
     landTone=mix(landTone,measured,surveyTrust*.92);
@@ -889,6 +933,13 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
     subgrid=natural*(1.-snow*.86)*(canopy*exposed+facet)*contrast*(1.-smoothstep(160.,1170.,footprint));
     landTone=clamp(landTone+subgrid,0.,1.);
    }
+   float zone=max(abs(address.x),abs(address.y));
+   float height=mix(max(0.,valleyZ),max(relief,valleyZ),natural);
+   seasonSnow=snowCover(geo.y,height,mix(.65,environment.y,natural),1.-smoothstep(560.,970.,zone));
+   // Preserve the local relief and a little canopy contrast beneath
+   // the snow. Mix only the land before coast, rivers, light and air.
+   float drift=clamp(.92+.19*dot(landTone,vec3(.25,.64,.11))-.09*leafArea,.78,1.06);
+   landTone=mix(landTone,vec3(.86,.925,.995)*drift,seasonSnow);
    float lightFactor=.48+.56*sqrt(max(0.,mu));
    if(proximity>0.&&land>0.){
     // At regional scales resolve the geographic DEM in both directions
@@ -1018,6 +1069,12 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    canyon=gridTint(canyon,chartDelta,survey,128.,0,pixel,w.x);
    canyon=gridTint(canyon,chartDelta,detail32,32.,1,pixel,w.y);
    canyon=gridTint(canyon,chartDelta,detail8,8.,2,pixel,w.z);
+  }
+  if(seasonSnow>0.){
+   float fraction=clamp(seasonSnow+seasonSnow*(1.-seasonSnow)*(grain.g-.5)*2.4,0.,1.);
+   float hold=1.-smoothstep(.65,1.72,length(reliefSlope));
+   vec3 snow=vec3(.84,.92,.99)*(.78+.15*grain.r+.13*closeGrain.g);
+   canyon=mix(canyon,snow,fraction*hold*smoothstep(.11,.35,land));
   }
   // Filter the fraction of each cell occupied by a channel. Averaging
   // a signed distance before applying a cutoff loses thin tributaries.
@@ -1295,10 +1352,14 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
 shaders.lifeVS=shaders.skyVS
 shaders.lifeFS=`
  uniform highp sampler2D life;
+ uniform float cloudInverse;
  in vec3 ray;out vec4 frag;
  void main(){
   vec2 uv=ray.xy/vec2(lens.x*lens.y,-lens.y)+.5;
   frag=texture(life,uv);
+  // Same perspective depth as project(). Keep remote haze behind terrain
+  // and allow a close wisp to cross only the portion of the hull behind it.
+  gl_FragDepth=clamp(lens.w*(1.-lens.z*cloudInverse)/(lens.w-lens.z),0.,1.);
  }`
 function globeGrid(count=384,rings=160){
  const vs=new Float32Array(count*(rings+1)*3),ix=new Uint16Array(rings*count*6)
@@ -1337,7 +1398,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['changedCount','changed[0]','terrainTune','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'earthColour'),4)
   gl.uniform1i(gl.getUniformLocation(prog,'landSamples'),16)
@@ -1490,11 +1551,12 @@ async function buildRenderer(gl,fixedResolution=false){
  const cityTex=typeof earthChart!=='undefined'?earthChart.upload(gl,6):null
  const tint=gl.createTexture()
  gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
- gl.texStorage3D(gl.TEXTURE_2D_ARRAY,8,gl.RGBA8,128,128,35)
+ gl.texStorage3D(gl.TEXTURE_2D_ARRAY,8,gl.RGBA8,128,128,38)
  let sentChanges
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+ const regionalId=[],regionData=new Float32Array(12)
  const surveyId=[-1,-1,-1],names=['survey','detail32','detail8']
  const optical=gl.createTexture()
  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,optical)
@@ -1544,6 +1606,10 @@ async function buildRenderer(gl,fixedResolution=false){
    if(loc.entryHeat){
     gl.uniform4f(loc.entryHeat,p.skin||290,p.tip||290,p.port||290,p.starboard||290)
     gl.uniform2f(loc.shock,p.glowL||0,p.glowR||0)
+   }
+   if(loc.snowState){
+    const state=globalThis.worldClimate?.snowState?.()
+    gl.uniform3f(loc.snowState,state?.[0]||0,state?.[1]||0,+!!state)
    }
    if(loc.terrainTune)gl.uniform4fv(loc.terrainTune,p.tune||[0,0,0,0])
    if(loc.airLayer)gl.uniform1f(loc.airLayer,+(p.aerial!==false))
@@ -1599,6 +1665,17 @@ async function buildRenderer(gl,fixedResolution=false){
    }
    gl.uniform4f(loc,page.dx,page.dy,page.weight,patchData.eye)
   }
+  const pages=alpine.regional?.(p)||[]
+  regionData.fill(0)
+  for(const [i,page] of pages.entries()){
+   if(!page)continue
+   regionData.set([page.dx,page.dy,page.step,page.weight],4*i)
+   if(regionalId[i]===page.id)continue
+   gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
+   gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,35+i,128,128,1,gl.RGBA,gl.UNSIGNED_BYTE,page.color)
+   regionalId[i]=page.id;dirty=true
+  }
+  gl.uniform4fv(earth.loc['regionalPages[0]'],regionData)
   const changes=(p.body||0)===(globalThis.groundId||0)&&globalThis.godMode?.surface?.(p)
   gl.uniform1i(earth.loc.changedCount,changes?.length||0)
   if(changes&&changes!==sentChanges){
@@ -1635,13 +1712,18 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS)
   }
   const animals=p.body===0?null:habitat.draw(p,width,height)
-  if(animals){
-   gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
-   set(life);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,wildlife)
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,animals)
+  function composite(canvas,inverse=0,close=false){
+   if(!inverse)gl.disable(gl.DEPTH_TEST)
+   gl.depthMask(false);gl.depthFunc(gl.LEQUAL)
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+   set(life,close);gl.uniform1f(life.loc.cloudInverse,inverse)
+   gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,wildlife)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST)
+   gl.depthMask(true);gl.depthFunc(gl.LESS)
   }
+  if(animals)composite(animals)
   if(p.walk&&p.ship&&!p.surfaceCrew){
    const [x,y,d]=surfaceDelta(p,p.ship.lat,p.ship.lon)
    if(d<130&&d>1.6){
@@ -1651,11 +1733,16 @@ async function buildRenderer(gl,fixedResolution=false){
     showHull=pose.center[2]>-3
    }
   }
+  // The globe and chase model use separate clipping ranges. Resolve
+  // distant plumes against the globe before clearing depth for the ship.
+  const banks=globalThis.atmosphere?.layer?.(p,width,height)
+  if(banks)for(const b of banks)if(!showHull||b.inverse<1/53)composite(b.canvas,b.inverse)
   if(showHull){
    gl.clear(gl.DEPTH_BUFFER_BIT);set(hull,true)
    gl.uniform2f(hull.loc.drive,p.walk?Math.PI/2:p.nozzle||0,p.walk?0:p.burn||0)
    gl.uniformMatrix3fv(hull.loc.body,false,pose.body.flat());gl.uniform3fv(hull.loc.center,pose.center)
    gl.bindVertexArray(shipVAO);gl.drawArrays(gl.TRIANGLES,0,mesh.byteLength/16);gl.bindVertexArray(null)
+   if(banks)for(const b of banks)if(b.inverse>=1/53)composite(b.canvas,b.inverse,true)
   }
  }
 }

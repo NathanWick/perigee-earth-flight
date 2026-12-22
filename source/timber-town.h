@@ -3,7 +3,7 @@ void draw(){
  if(!total||h>1750*rangeScale)return;
  float old=fade;
  for(int i=0;i<total&&count<CAP-74000;i++){
-  auto &q=parts[i];if(q.removed||i==held)continue;
+  auto &q=parts[i];if(q.lost()||i==held)continue;
   float d2=dot(eye-q.center,eye-q.center);
   float limit=shadowPass?68:q.style==3?1650:q.w>.215f?420:q.style==2?205:q.w<.1f?78:150;
   if(d2>sq(shadowPass?limit:limit*rangeScale)||!visible(q.center,q.length*.5f+q.w+.2f)||obscuresShip(q.center))continue;

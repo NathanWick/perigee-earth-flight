@@ -13,16 +13,26 @@ const cropList=[
  ['Pea',58,'95ce45',.51],['Bean',52,'519d3c',.58],['Strawberry',65,'ff374d',.28],
  ['Blueberry',120,'7194ff',.4],['Daisy',50,'fffbeb',.35],['Poppy',62,'f64f38',.45]
 ]
-function gardenModel(m,initial){
- const epoch=Date.UTC(2020,0,1),day=86400000
+globalThis.worldContent?.seedCatalog?.(cropList)
+function gardenModel(m,initial,utc){
+ const day=86400000,climate=globalThis.worldClimate
+ let epoch=utc==null?Date.UTC(2020,0,1):utc-(initial?.days||0)*day
  const crops=cropList
- const status=['Healthy','Thirsty','Beetles','Blight','Sunburn','Dead']
+ const status=['Healthy','Thirsty','Beetles','Blight','Sunburn','Dead','Cold stress','Low light']
  const stages=['Seed','Sprout','Young','Growing','Flowering','Harvest','Stubble']
  const plots=initial?.plots?.map(p=>({...p}))||[],basket=crops.map((_,i)=>initial?.basket?.[i]??0)
  let days=initial?.days??0
- m?.natureDate?.(Math.floor(days))
+ function publish(){
+  climate?.publish(m,epoch+days*day)
+  m?.natureDate?.(Math.floor(days))
+ }
+ function rebase(ms){epoch=ms-days*day;publish()}
+ publish()
  const sat=x=>Math.min(1,Math.max(0,x))
- const sunlight=(p,d=days)=>Math.cos(.582+p.y/6371000-.409*Math.sin((Math.floor(d)-80)*Math.PI*2/365.2425))
+ const profile=type=>globalThis.worldContent?.profile?.('crop',type)
+ const conditionsAt=(p,wet=p.wet,d=days)=>climate?.at(p.x,p.y,p.z,wet,epoch+d*day)
+ const sunlight=(p,d=days)=>conditionsAt(p,p.wet,d)?.noon??1
+ const efficiency=(p,c)=>c?climate.suitability(profile(p.type),c):1
  const date=d=>new Date(epoch+day*d).toISOString().slice(0,10)
  // The halo is a root footprint, not an exclusion zone. Only a tap on
  // the seed itself selects it. Inspection uses a wider nearest-centre ray.
@@ -105,36 +115,44 @@ function gardenModel(m,initial){
    if(p.picked||p.issue===5)return
    const z=m.terrainLevel(p.x,p.y),depth=m.waterDepth(p.x,p.y)
    if(Math.abs(z-depth-p.z)>.65){p.issue=5;return}
-   return {depth,water:m.rootWetness(p.x,p.y,p.z),tilled:m.tilled?.(Math.floor(p.x),Math.floor(p.y))}
+   const rain=globalThis.atmosphere?.rain?.(p.x,p.y)??0
+   return {depth,water:Math.max(m.rootWetness(p.x,p.y,p.z),rain),tilled:m.tilled?.(Math.floor(p.x),Math.floor(p.y)),traits:profile(p.type)}
   })
-  const startDay=Math.floor(days)
+  const startDay=Math.floor((epoch+days*day)/day),startAge=Math.floor(days)
   while(days<until){
    // Once there is no live crop, even a century jump is constant cost.
    if(!plots.some(p=>!p.picked&&p.issue!==5)){days=until;break}
-   const costs=demand(),d=days,next=Math.min(until,Math.floor(d)+1),step=next-d
+   // Split at solar midnights, independent of when a world was created.
+   const costs=demand(),d=days,solarDay=Math.floor((epoch+d*day)/day)
+   const next=Math.min(until,Math.floor(d)+1,solarDay+1-epoch/day),step=next-d
+   if(!(step>0)){days=Math.min(until,d+1e-9);continue}
    for(const [i,p] of plots.entries()){
     if(p.picked||p.issue===5)continue
-    const {depth,water,tilled}=conditions[i],target=water/(1+costs[i])
+    const {depth,water,tilled,traits}=conditions[i],target=water/(1+costs[i])
     const length=crops[p.type][1]
     const k=target>p.wet?(tilled?.34:.55):2.6
     const avg=target+(p.wet-target)*(-Math.expm1(-step/k))*k/step
     p.wet=target+(p.wet-target)*Math.exp(-step/k)
-    const sun=sunlight(p,d)
-    const bugs=Math.abs(31*p.x+13*p.y+Math.floor(d)+p.type*5)%37<3
-    p.issue=depth>.03?3:avg<.23?(sun>.91?4:1):bugs?2:0
-    const stress=[0,.065,.018,.19,.095][p.issue]
-    p.damage=sat(p.damage+step*(stress||-.016))
-    const gain=step*sat((avg-.18)/(tilled?.42:.49))*(p.issue===3?0:1)/length
+    const c=conditionsAt(p,avg,d+step*.5)
+    const efficiency=c?climate.suitability(traits,c):1
+    const bugs=Math.abs(31*p.x+13*p.y+solarDay+p.type*5)%37<3
+    const [low,,high]=traits?.temperature||[0,18,41]
+    const cold=c&&(c.ice||c.barren||c.temperature<=Math.max(0,low))
+    p.issue=depth>.03?3:cold?6:c?.temperature>=high?4:avg<.23?(c?.sun>.91?4:1):
+     c?.sun<.18?7:bugs?2:0
+    const stress=[0,.065,.018,.19,.095,0,.062,.027][p.issue]
+    p.damage=sat(p.damage+step*(stress||.023-.039*efficiency))
+    const gain=step*sat((avg-.18)/(tilled?.42:.49))*(p.issue===3?0:efficiency)/length
     if(p.ripe<0&&p.g+gain>=1-1e-8){p.ripe=next;p.g=1}
     else p.g=sat(p.g+gain)
     if(p.damage>=1||p.ripe>=0&&next-p.ripe>=14||next-p.born>length*3)p.issue=5
    }
    days=next
   }
-  if(startDay!==Math.floor(days))m?.natureDate?.(Math.floor(days))
+  if(startAge!==Math.floor(days)||startDay!==Math.floor((epoch+days*day)/day))publish()
  }
  function snapshot(){return {days,plots:plots.map(p=>({...p})),basket:basket.slice()}}
- return {advance,sunlight,find,spacing,competition,plant,harvest,snapshot,crops,plots,basket,stages,status,stage,date,get days(){return days}}
+ return {advance,rebase,conditionsAt,efficiency,sunlight,find,spacing,competition,plant,harvest,snapshot,crops,plots,basket,stages,status,stage,date,get days(){return days}}
 }
 function checkGarden(data){
  if(data==null)return
@@ -142,7 +160,7 @@ function checkGarden(data){
  if(!within(data.days,0,102632)||!Array.isArray(data.basket)||![3,cropList.length].includes(data.basket.length)||
   data.basket.some(n=>!Number.isSafeInteger(n)||n<0)||!Array.isArray(data.plots)||data.plots.length>bedLimit||
   data.plots.some(p=>!p||![p.type,p.issue].every(Number.isInteger)||!within(p.x,-30000000,30000000)||
-   !within(p.y,-16000000,16000000)||!within(p.z,-30000,30000)||!within(p.type,0,data.basket.length-1)||!within(p.issue,0,5)||
+   !within(p.y,-16000000,16000000)||!within(p.z,-30000,30000)||!within(p.type,0,data.basket.length-1)||!within(p.issue,0,7)||
    !within(p.born,0,data.days)||!within(p.ripe,-1,data.days)||typeof p.picked!=='boolean'||(p.grazed!=null&&typeof p.grazed!=='boolean')||
    ![p.damage,p.wet,p.g].every(n=>within(n,0,1))))throw Error('Invalid garden record')
 }
@@ -218,7 +236,7 @@ globalThis.garden=(()=>{
  }
  let model,seconds=0,selected=0,rate=1,point=null,showing=false,verb='Prepare'
  arrange()
- const tick=()=>model??=gardenModel(alpine.hydro())
+ const tick=()=>model??=gardenModel(alpine.hydro(),undefined,skyTime.utc)
  // Consume the previous frame's grazing marks before snapshots, time
  // changes or republishing. A slot belongs to that exact plot, even if
  // a bed got cleared or the player moved during the frame.
@@ -233,38 +251,63 @@ globalThis.garden=(()=>{
    a[5+8*i]=-1
   }
  }
- function restore(data){checkGarden(data);published.length=0;model=gardenModel(alpine.hydro(),data);globalThis.wildlifeClock?.restore(data?.wildlife,model.days);seconds=0;pace(1);point=null}
- function advance(d){
-  if(room||!(d>0))return
-  collectBites();const before=tick().days;model.advance(d)
+ function restore(data){
+  checkGarden(data);published.length=0
+  model=gardenModel(alpine.hydro(),data,skyTime.utc)
+  globalThis.wildlifeClock?.restore(data?.wildlife,model.days)
+  seconds=0;showPace(skyTime.speed);point=null
+ }
+ function flush(){
+  if(!seconds)return
+  const before=tick().days,elapsed=seconds;seconds=0
+  collectBites()
+  globalThis.atmosphere?.step?.(elapsed,s,alpine.hydro())
+  model.advance(elapsed/86400)
   globalThis.wildlifeClock?.observe(model.days,model.days-before)
  }
- function pass(dt){
+ // Movement stays on the real input step. Biology can batch subsecond
+ // intervals, but an active event must see every fraction immediately.
+ function pass(dt,jump=false){
   if(room||!(dt>0))return
+  tick()
+  globalThis.worldEvents?.step(s,dt,jump)
+  globalThis.atmosphere?.sweep?.(s,alpine.hydro(),dt)
   seconds+=dt
-  if(seconds>=1){advance(seconds/86400);seconds=0}
+  if(seconds>=1||jump)flush()
  }
- function snapshot(){collectBites();if(seconds){advance(seconds/86400);seconds=0}return {...tick().snapshot(),wildlife:globalThis.wildlifeClock?.snapshot()}}
- // The calendar belongs to the world. Opening or putting away a tool
- // has no effect on it. Explicit rest and travel still pass exact seconds.
+ function snapshot(){
+  collectBites();flush()
+  return {...tick().snapshot(),wildlife:globalThis.wildlifeClock?.snapshot()}
+ }
  let decadeUntil=0
  const jumps={hour:1/24,day:1,week:7,month:30,twoMonths:60,decade:3652.425}
- const speeds={clockStop:0,clockSlow:.5,clockNormal:1,clockMinute:60,clockHour:360,clockFast:1440,clockRush:86400}
- const gardenTime=d=>new Date(Date.UTC(2020,0,1)+Math.floor(d*1440)*60000).toISOString().slice(11,16)
- const stamp=()=>tick().date(tick().days)+' · '+gardenTime(tick().days)
+ const speeds={clockStop:0,clockSlow:.5,clockNormal:1,clockDouble:2,clockQuad:4,clockMinute:60,clockHour:360,clockTen:600,clockFast:1440,clockSixty:3600,clockRush:86400}
+ function stamp(){
+  const c=globalThis.worldClimate?.calendar()
+  return c?c.weekday.slice(0,3)+' '+c.time+' · '+c.season+' · Day '+c.dayOfYear:tick().date(tick().days)
+ }
  const paceLabel=()=>rate===0?'Paused':rate===60?'1 min/sec':rate===360?'1 hr/10 sec':rate===1440?'1 day/min':rate===86400?'1 day/sec':rate+'×'
- function pace(n){
+ function showPace(n){
   rate=n
   const badge=$('timePace')
-  badge.hidden=n===1
-  if(!badge.hidden)badge.textContent='Calendar · '+paceLabel()+'  ↺'
+  badge.hidden=n===1||!!room
+  if(!badge.hidden)badge.textContent='Time · '+paceLabel()+'  ↺'
  }
+ function pace(n){skyTime.set(skyTime.utc,n,false,true);showPace(n)}
  $('timePace').onclick=()=>pace(1)
+ // A backwards date correction changes the solar epoch, never resurrects
+ // dead crops, reverses a terrain edit or subtracts biological age.
+ function adjust(elapsed){
+  if(room)return
+  showPace(skyTime.speed)
+  if(elapsed>0)pass(elapsed,true)
+  else if(elapsed<0){flush();tick().rebase(skyTime.utc)}
+ }
  function clock(action,quiet=false){
-  if(room||globalThis.worldEvents?.active)return notify('Change time in solo play between events')
+  if(room)return notify('Change time in solo play')
   if(Object.hasOwn(speeds,action)){
    pace(speeds[action])
-   if(!quiet)notify('Calendar · '+paceLabel())
+   if(!quiet)notify('Time · '+paceLabel())
    return
   }
   if(!Object.hasOwn(jumps,action))return
@@ -275,25 +318,26 @@ globalThis.garden=(()=>{
   decadeUntil=0
   const amount=Math.min(jumps[action],102632-tick().days,(Date.UTC(2301,0)-1-skyTime.utc)/86400000)
   if(amount<=0)return notify('End of calendar')
-  advance(amount)
-  skyTime.set(skyTime.utc+amount*86400000,skyTime.speed,false)
+  skyTime.set(skyTime.utc+amount*86400000,rate,false,true)
+  pass(amount*86400,true)
   globalThis.worlds?.auto?.()
   notify(stamp())
  }
- function elapse(dt){
-  if(rate!==1&&(room||globalThis.worldEvents?.active))pace(1)
-  if(rate>1){
-   const remaining=Math.min((102632-tick().days)*86400,(Date.UTC(2301,0)-1-skyTime.utc)/1000)
-   const delta=Math.min(remaining,dt*rate)
-   if(delta>0){
-    pass(delta)
-    skyTime.set(skyTime.utc+Math.max(0,delta-dt)*1000,skyTime.speed,false)
-   }
-   if(delta>=remaining)pace(1)
-  }else pass(dt*rate)
+ function elapse(dt,compressed=false){
+  if(!(dt>0))return
+  if(!room)tick()
+  const delta=skyTime.update?.(dt,compressed)??dt*rate
+  if(!room&&skyTime.update&&rate!==skyTime.speed)showPace(skyTime.speed)
+  pass(delta)
  }
  function draw(m,p,x,y){
   if(!m.cropData)return
+  // Always-day is a viewing aid. Animals still get the physical sun.
+  // A shared clock can advance without stepping the solo garden.
+  if(room)globalThis.worldClimate?.publish?.(m)
+  if(m.habitatLight&&globalThis.worldClimate&&p.solar&&Number.isFinite(p.lat)){
+   m.habitatLight(globalThis.worldClimate.solarHeight(p.lat,p.solar.hour))
+  }
   globalThis.wildlifeClock?.signs(m)
   collectBites();published.length=0;bufferMesh=m
   const a=new Float32Array(m.memory.buffer,m.cropData(),1+8*bedLimit)
@@ -342,11 +386,11 @@ globalThis.garden=(()=>{
   if(packet)arrange(0)
   update(0)
  }
- function update(dt){
-  collectBites()
-  if(!walking)return elapse(dt)
+ function update(dt,elapsed=dt,compressed=false){
+  collectBites();elapse(elapsed,compressed)
+  if(!walking)return
   if(s!==walking.actor||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.swim||s.riding||s.rover||s.climb||s.skydive||s.trip||panel||fieldcraft.placing){
-   leave();return elapse(dt)
+   leave();return
   }
   const hit=fieldcraft.inspect(s.wings?110:6,s.third?walking.camera:null)
   const valid=hit&&Math.abs(hit.z-alpine.hydro().terrainLevel(hit.i,hit.j))<.35
@@ -590,10 +634,13 @@ globalThis.garden=(()=>{
  function inspect(x,y,h,ready,dt,say){
   if(!showing)return
   const g=tick(),m=alpine.hydro()
-  if(ready)elapse(dt)
+  if(!walking)elapse(dt)
   point=ready&&h<=110?{x,y,say}:null
   if(!point&&$('rootMeter').textContent)$('rootMeter').textContent=''
-  const p=point&&g.find(x,y),wet=point?m.rootWetness(p?.x??x,p?.y??y,p?.z??m.terrainLevel(x,y)):0
+  const p=point&&g.find(x,y),z=point&&(p?.z??m.terrainLevel(x,y))
+  const wet=point?Math.max(m.rootWetness(p?.x??x,p?.y??y,z),globalThis.atmosphere?.rain?.(x,y)??0):0
+  const site=point&&globalThis.worldClimate?.at(x,y,z,wet)
+  const advice=site?.ice?'Permanent ice':site?.barren?'Barren ground':site?.temperature<=0?'Frozen soil':wet>.44?'Good soil':'Needs water'
   const text=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v}
   packets.forEach((b,i)=>{
    const on=String(i===selected)
@@ -604,8 +651,8 @@ globalThis.garden=(()=>{
   verb=p&&!p.picked?p.issue===5?'Clear':p.g===1?'Harvest':'Inspect':tilling?worked?'Prepared':'Prepare':'Plant'
   center()
   text('farmStatus',!point?(walking?(s.wings?'Aim at soil · 110 m':'Aim at soil · 6 m'):'Zoom below 110 m to garden'):
-   Math.round(wet*100)+'% soil  ·  '+(p?.grazed?'Grazed · Replant':p?g.crops[p.type][0]+' · '+g.stages[g.stage(p)]+(p.picked?'':' · '+g.status[p.issue]+' · '+Math.floor(g.days-p.born)+'d'):
-    m.waterDepth(x,y)>.02?'Under water':(worked?'Tilled · ':'')+(wet>.44?'Good soil':'Needs water'))+(crowd&&m.waterDepth(x,y)<=.02?' · Water share '+Math.round(100/(1+crowd))+'%':''))
+   Math.round(wet*100)+'% soil · '+(site?Math.round(site.temperature)+' °C · ':'')+(p?.grazed?'Grazed · Replant':p?g.crops[p.type][0]+' · '+g.stages[g.stage(p)]+(p.picked?'':' · '+g.status[p.issue]+' · '+Math.floor(g.days-p.born)+'d'):
+    m.waterDepth(x,y)>.02?'Under water':(worked?'Tilled · ':'')+advice)+(crowd&&m.waterDepth(x,y)<=.02?' · Water share '+Math.round(100/(1+crowd))+'%':''))
   $('farmMoist').style.setProperty('--water',Math.round(wet*100)+'%')
  }
  function track(){
@@ -617,10 +664,10 @@ globalThis.garden=(()=>{
  function check(p,g){
   return fieldCheck.open('crop/'+p.x+'/'+p.y,()=>g===model&&g.plots.includes(p)?{x:p.x,y:p.y,z:p.z+.12+p.g*.32}:null,()=>{
 
-  const soil=alpine.hydro().rootWetness(p.x,p.y,p.z)
+  const soil=Math.max(alpine.hydro().rootWetness(p.x,p.y,p.z),globalThis.atmosphere?.rain?.(p.x,p.y)??0)
   const pct=n=>Math.round(n*100)+'%'
   const state=p.grazed?'Grazed':p.picked?'Harvested':p.issue===5?'Dead':p.wet<.23&&p.issue===0?'Thirsty':g.status[p.issue]
-  const tip=p.picked||p.issue===5?'Replant':p.issue===3?'Drain standing water':soil<.23?'Bring water closer':p.wet<.23?'Let roots soak':p.g>=1?'Ready to harvest':'Keep growing'
+  const tip=p.picked||p.issue===5?'Replant':p.issue===6?'Needs warmer soil':p.issue===7?'Wait for more light':p.issue===3?'Drain standing water':soil<.23?'Bring water closer':p.wet<.23?'Let roots soak':p.g>=1?'Ready to harvest':'Keep growing'
   const picture=document.createElement('canvas')
   picture.width=208;picture.height=164
   const c=picture.getContext('2d')
@@ -629,7 +676,7 @@ globalThis.garden=(()=>{
    c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,a,0,Math.PI*2);c.fill()
   }
   oval(0,3,86,16,0,'#563d30');oval(0,0,82,11,0,'#b27b4c')
-  const limp=p.issue===5||p.wet<.23||p.issue===4,dead=p.issue===5
+  const limp=p.issue===5||p.wet<.23||p.issue===4||p.issue>=6,dead=p.issue===5
   const green=dead?'#895336':limp?'#dba757':p.issue===3?'#8c9751':'#72df93'
   const h=p.picked?12:limp?35:50+51*p.g
   c.fillStyle=green;c.fillRect(-4,-h,8,h)
@@ -644,18 +691,32 @@ globalThis.garden=(()=>{
    }
   }
   const soilRate=alpine.hydro().tilled?.(Math.floor(p.x),Math.floor(p.y))?.42:.49
-  const pace=Math.min(1,(p.wet-.18)/soilRate)
+  const season=g.conditionsAt(p),pace=Math.min(1,(p.wet-.18)/soilRate)*g.efficiency(p,season)
   const ready=p.picked||p.issue===5?'':p.g>=1?'Ripe since '+g.date(p.ripe):pace>0&&p.issue!==3?'Est. harvest '+g.date(g.days+(1-p.g)*g.crops[p.type][1]/pace):'Growth stalled'
   const sun=g.sunlight(p)
   return {kind:'Plant',title:g.crops[p.type][0],state:state+' · '+tip,picture,meters:[
    ['growth','Growth',p.g,g.stages[g.stage(p)],'neutral'],
    ['water','Root moisture',p.wet,'Soil now · '+pct(soil),p.issue===3?0:p.wet],
-   ['sun','Noon sun',sun,'Seasonal exposure',p.issue===4?0:'neutral'],
+   ['sun','Daily sun',season?.sun??sun,season?season.hours.toFixed(1)+' h · '+Math.round(season.temperature)+' °C':'Seasonal exposure',p.issue===4?0:'neutral'],
    ['health','Health',p.issue===5?0:1-p.damage]],
    details:['Planted '+g.date(p.born),Math.floor(g.days-p.born)+'d old',ready,g.competition(p.x,p.y,p)?'Sharing water with nearby roots':'Full root space']}
   })
  }
  let siteRevision=0
+ function impact(x,y,r,token){
+  if(!model||room||globalThis.groundId)return
+  collectBites()
+  for(const p of model.plots){
+   if(p.picked||Math.hypot(x-p.x,y-p.y)>=r)continue
+   p.picked=true;p.impact=token;siteRevision++
+  }
+ }
+ function undoImpact(token){
+  if(!model||room||globalThis.groundId)return
+  for(const p of model.plots)if(p.impact===token){
+   p.picked=false;delete p.impact;siteRevision++
+  }
+ }
  function work(inspectOnly=false,repeating=false){
   collectBites()
   if(!point||!showing||room||page>=0)return
@@ -738,5 +799,5 @@ globalThis.garden=(()=>{
    alpine.hydro().seedAim(sow.bed.x-x,sow.bed.y-y,sow.bed.z)
   }
  }
- return {get siteRevision(){return siteRevision},beds:()=>room?[]:model?.plots||[],seeds,seedMenu,get sowing(){return !!walking&&!tilling},get packet(){return {name:cropList[selected][0],art:packetArt(selected)}},food,press,release,back,track,hands,key:dialKey,get days(){return tick().days},clock,elapse,get clockBlocked(){return !!room||!!globalThis.worldEvents?.active},clockSteps:Object.keys(speeds),get stamp(){return stamp()},get speed(){return paceLabel()},get calendar(){return stamp()+' · '+paceLabel()},activeRate:key=>speeds[key]===rate,onFoot,leave,update,groundKey,groundPad,soilLayer,get walking(){return !!walking},setup,pass,inspect,work,draw,pad:navigate,snapshot,restore,validate:checkGarden}
+ return {impact,undoImpact,get siteRevision(){return siteRevision},beds:()=>room?[]:model?.plots||[],seeds,seedMenu,get sowing(){return !!walking&&!tilling},get packet(){return {name:cropList[selected][0],art:packetArt(selected)}},food,press,release,back,track,hands,key:dialKey,get days(){return tick().days+seconds/86400},clock,adjust,elapse,get clockBlocked(){return !!room},clockSteps:Object.keys(speeds),get stamp(){return stamp()},get speed(){return paceLabel()},get calendar(){return stamp()+' · '+paceLabel()},activeRate:key=>speeds[key]===rate,onFoot,leave,update,groundKey,groundPad,soilLayer,get walking(){return !!walking},setup,pass,inspect,work,draw,pad:navigate,snapshot,restore,validate:checkGarden}
 })()

@@ -47,7 +47,7 @@ function walkInput(){
  const k=keys
  return {handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
- lift:s.wings||s.swim?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyX||k.ControlLeft||k.ControlRight||k.downWing)):0,
+ lift:s.wings||s.swim||s.rover?.sub?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyX||k.ControlLeft||k.ControlRight||k.downWing)):0,
  boost:k.ShiftLeft||k.ShiftRight||k.dash,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
 }
 function wings(){
@@ -85,6 +85,7 @@ function leap(){
  const t=performance.now()
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t
+ if(s.riding?.animal?.type===139&&!s.wings&&!s.swim)return wings()
  if(!s.swim&&!s.wings&&!s.jump&&!s.falling)s.jv=s.riding?.jump??jumpSpeed
 }
 const shipHover=handlers.Digit0
@@ -416,11 +417,11 @@ function listAtlas(){
 let category='All'
 const groups=['All','Mammals','Birds','Reptiles','Bugs','Aquatic','Amphibians']
 function family(i){
- if(i===18||i>=57&&i<=73)return 'Reptiles'
+ if(i===139||i===18||i>=57&&i<=73)return 'Reptiles'
  if(i>=74&&i<=78)return 'Amphibians'
  if(i===11||i===23||i>=79&&i<=99)return 'Bugs'
  if([10,17,21,22].includes(i)||i>=123&&i<=132)return 'Birds'
- if(i===12||i===24||i>=27&&i<=56||i===133||i===134)return 'Aquatic'
+ if(i===12||i===24||i>=27&&i<=56||i>=140||i===133||i===134)return 'Aquatic'
  return 'Mammals'
 }
 // These are the same homes, encounter sizes and routines used by the simulation.
@@ -484,12 +485,14 @@ const journal=(()=>{
  }
  return function update(){
   const list=$('journal'),query=fold($('speciesSearch').value.trim())
-  const found=species.filter((_,i)=>logged(i)).length,locked=!!(s.homing||s.trip)
-  const filter=category+'|'+query
+  const enabled=i=>globalThis.worldContent?.speciesEnabled?.(i)!==false
+  const total=species.filter((_,i)=>enabled(i)).length
+  const found=species.filter((_,i)=>enabled(i)&&logged(i)).length,locked=!!(s.homing||s.trip)
+  const filter=category+'|'+query+'|'+total
   const key=[filter,found,s.walk,s.body,locked].join('|')
   if(list.dataset.mask===key&&$('drawerTag').textContent.startsWith('SURVEY'))return
   list.dataset.mask=key
-  $('drawerTag').textContent='SURVEY  ·  '+found+' / '+species.length
+  $('drawerTag').textContent='SURVEY  ·  '+found+' / '+total
   if(!rows.length){
    $('speciesSearch').placeholder='Search animals, habitats or tracks'
    for(const group of groups){
@@ -510,7 +513,7 @@ const journal=(()=>{
   if(list.dataset.filter===filter)return
   list.dataset.filter=filter
   const words=query.split(/\s+/)
-  const visible=rows.filter(r=>(category==='All'||r.group===category)&&words.every(w=>r.search.includes(w)))
+  const visible=rows.filter((r,i)=>enabled(i)&&(category==='All'||r.group===category)&&words.every(w=>r.search.includes(w)))
   list.replaceChildren(...(visible.length?visible.map(r=>r.row):[lineElement('p','No matches. Try a species, a biome or a time of day.')]))
  }
 })()
@@ -607,13 +610,23 @@ function expeditionHUD(){
  if(s.swim&&s.wings)$('zone').textContent='Flight · Surfacing'
  if(s.rover){
   const b=s.rover
-  const motion=b.beached?(pad.using?' · RT push':' · W push'):!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
-  $('zone').textContent=(b.ski?'Jet ski · ':b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up')+' · ':b.roadster?'Roadster · ':'Cybertruck · ')+Math.round(s.v*3.6)+' km/h'+(b.grapple?' · Grapple':'')+motion
+  if(b.sub)$('summit').textContent=submarine.readout()
+  const motion=b.sub?'':b.beached?(pad.using?' · RT push':' · W push'):!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
+  $('zone').textContent=(b.sub?'Submarine · ':b.ski?'Jet ski · ':b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up')+' · ':b.roadster?'Roadster · ':'Cybertruck · ')+Math.round(s.v*3.6)+' km/h'+(b.grapple?' · Grapple':'')+motion
  }
  else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
  const airborne=!!(foot&&s.wings)
  $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
- if(s.rover){
+ const dive=$('diveSwitches')
+ if(dive)dive.hidden=!(s.rover?.sub&&mobileDisplay&&!paused&&!panel)
+ if(s.rover?.sub){
+  $('wingDown').hidden=false;$('jump').textContent='Rise';$('jumpTip').textContent='Surface'
+  $('dash').textContent='Boost'
+  if(dive&&!dive.hidden){
+   $('diveLamps').setAttribute('aria-pressed',!!s.rover.lamps)
+   $('diveLight').setAttribute('aria-pressed',!!s.rover.god)
+  }
+ }else if(s.rover){
   if($('jump').textContent!=='Drift'){
    $('wingDown').hidden=true;$('jump').textContent='Drift';$('dash').textContent='Boost';$('jumpTip').textContent='Drift'
   }
@@ -672,7 +685,11 @@ $('crewButton').onclick=()=>togglePanel('party')
 $('close').onclick=()=>openPanel('')
 $('engage').onclick=()=>launchDrive(selectedBody)
 $('exit').onclick=surfaceMode
-$('jump').onpointerdown=e=>{leap();keys.upWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
+if($('diveSwitches')){
+ $('diveLight').onclick=()=>submarine.flood()
+ $('diveLamps').onclick=()=>submarine.lamps()
+}
+$('jump').onpointerdown=e=>{if(!s.rover?.sub)leap();keys.upWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('jump').onlostpointercapture=()=>keys.upWing=false
 $('wingDown').onpointerdown=e=>{keys.downWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('wingDown').onlostpointercapture=()=>keys.downWing=false

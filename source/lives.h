@@ -7,7 +7,7 @@ enum Active{day,night,dawn,any};
 enum class Form{solo,pair,herd,pack,pod,pride,colony,school,flock,family,sounder,coalition,bloom,gathering};
 enum class Response{shy,curious,bold};
 struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial;};
-constexpr Profile all[]={
+inline Profile all[]={
  {0,4,13,bed,graze,dawn,13.0f,1.000f,Form::herd,Response::shy,false}, // Red deer
  {6,5,18,bed,graze,dawn,16.0f,1.190f,Form::herd,Response::shy,false}, // Elk
  {5,12,38,bed,graze,day,19.0f,1.550f,Form::herd,Response::bold,true}, // Bison
@@ -145,5 +145,12 @@ constexpr Profile all[]={
  {4,9,25,ice,forage,any,10.0f,1.720f,Form::herd,Response::shy,false}, // Walrus
  {7,2,6,burrow,hunt,night,6.0f,0.580f,Form::family,Response::curious,false}, // Fennec fox
  {7,8,24,burrow,forage,day,7.0f,0.590f,Form::family,Response::curious,false}, // Meerkat
+ {5,1,1,burrow,hunt,night,11.0f,0.700f,Form::solo,Response::shy,true}, // American badger
+ {6,2,4,bed,graze,dawn,16.0f,1.420f,Form::herd,Response::curious,false}, // Unicorn
+ {1,1,1,nest,hunt,day,24.0f,2.450f,Form::solo,Response::bold,true}, // Dragon
+ {9,1,1,range,filter,any,24.0f,3.720f,Form::solo,Response::shy,false}, // Blue whale
+ {9,1,1,range,hunt,night,18.0f,2.910f,Form::solo,Response::shy,false}, // Giant squid
+ {9,1,1,range,hunt,any,13.0f,1.660f,Form::solo,Response::shy,false}, // Goblin shark
+ {9,1,1,range,hunt,any,23.0f,3.410f,Form::solo,Response::bold,true}, // Megalodon
 };
 }

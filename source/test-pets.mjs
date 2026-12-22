@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-m.prepare();m.bake();m.seedVillage()
+m.prepare();m.bake();m.mythicalEnabled(1);m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map(),el={}
 const $=id=>el[id]??={children:[],append(e){this.children.push(e)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}}
@@ -25,7 +25,7 @@ function atGreen(){
 let game=atGreen()
 {
  const motion=game.animalMotion
- for(let t=0;t<137;t++){
+ for(let t=0;t<144;t++){
   const profile=motion.profile(t)
   assert(profile.space>1&&profile.leap>0&&profile.activity&&Number.isFinite(profile.social))
   if(t!==83)assert(profile.snack,'missing diet for species '+t)

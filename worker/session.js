@@ -28,14 +28,14 @@ export async function sync(req,db,now=Date.now(),preview=false){
   if(!Array.isArray(row)||(row.length!==9&&row.length!==10))return response({},400)
   if(row.length===10&&(!Number.isInteger(row[9])||row[9]<0||row[9]>=56))return response({},400)
   const [id,type,k,name,color,x,y,a,motion]=row
-  if(!Number.isInteger(id)||id<=0||id>4294967295||!Number.isInteger(type)||type<0||type>136||
+  if(!Number.isInteger(id)||id<=0||id>4294967295||!Number.isInteger(type)||type<0||type>143||
      !Number.isInteger(color)||color<0||color>5||typeof name!=='string'||name.length>24||
      ![k,x,y,a,motion].every(Number.isFinite)||k<=0||k>4||Math.abs(x)>20000000||Math.abs(y)>20000000||
      Math.abs(a)>1e7||motion<0||motion>1)return response({},400)
  }
  const herd=msg.herd??[]
  if(!Array.isArray(herd)||![0,2,101,301,501].includes(herd.length)||(herd.length===2&&![100,300,500].includes(herd[1]))||
-    herd.some((v,i)=>!Number.isInteger(v)||(i?v<0||v>4294967295:v< -1||v>136)))return response({},400)
+    herd.some((v,i)=>!Number.isInteger(v)||(i?v<0||v>4294967295:v< -1||v>143)))return response({},400)
  // The optional close-range stream follows the legacy pilot snapshot.
  const kit=msg.kit,poses=msg.poses||[]
  if(kit&&(!Array.isArray(kit)||kit.length!==6||kit.some(v=>!Number.isFinite(v)||Math.abs(v)>100)))return response({},400)
@@ -87,7 +87,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
  const baseSurvey=actions.length-1
  // Use additional 27-bit pages so previous room inventories stay valid.
  const wild=msg.wild??[]
- if(!Array.isArray(wild)||wild.length>110||wild.some(n=>!Number.isInteger(n)||n<27||n>136))return response({},400)
+ if(!Array.isArray(wild)||wild.length>117||wild.some(n=>!Number.isInteger(n)||n<27||n>143))return response({},400)
  for(let page=1;page<=5;page++){
   let flags=0
   for(const n of wild)if(Math.floor(n/27)===page)flags|=1<<(n%27)
@@ -165,7 +165,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
    if(a[0]===0&&(!Number.isInteger(a[1])||Math.abs(a[1])>110000000||![0,1,2,3,4,5,6].includes(a[2])||Math.max(Math.abs(a[3]),Math.abs(a[4]))>30000000||Math.abs(a[5])>20000||Math.abs(a[6])>1))return response({},400)
    if(a[0]===4&&(!Number.isSafeInteger(a[1])||a[1]<70000000||a[1]>=100000000||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||a[4]<.8||a[4]>1.3||Math.abs(a[5])>1000||![0,1,2].includes(a[6])))return response({},400)
    if(a[0]===10&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<(a[1]?0:1)||
-      !Number.isInteger(a[3])||a[3]<0||a[3]>136||Math.max(Math.abs(a[4]),Math.abs(a[5]))>30000000||
+      !Number.isInteger(a[3])||a[3]<0||a[3]>143||Math.max(Math.abs(a[4]),Math.abs(a[5]))>30000000||
       Math.abs(a[6])>20000||a[7]<=0||a[7]>12||Math.abs(a[8])>10000||Math.hypot(a[9],a[10])>23||
       a[11]<0||a[11]>11||![0,1].includes(a[12])))return response({},400)
    if(a[0]===9&&(!Number.isInteger(a[1])||a[1]<0||a[1]>6||!Number.isInteger(a[2])||!Number.isInteger(a[3])||
@@ -174,9 +174,9 @@ export async function sync(req,db,now=Date.now(),preview=false){
    if(a[0]===8&&(Math.max(Math.abs(a[1]),Math.abs(a[2]))>30000000||Math.abs(a[3])>50000000||![0,1].includes(a[4])))return response({},400)
    if(a[0]===7&&(!Number.isSafeInteger(a[1])||a[1]<0||a[1]>110000000))return response({},400)
    if(a[0]===6&&(!Number.isInteger(a[1])||a[1]<0||a[1]>5||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000))return response({},400)
-   if(a[0]===5&&(!Number.isInteger(a[1])||a[1]<-1||a[1]>136||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||Math.abs(a[4])>20000||Math.abs(a[5])>7||!Number.isInteger(a[6])||a[6]<1))return response({},400)
+   if(a[0]===5&&(!Number.isInteger(a[1])||a[1]<-1||a[1]>143||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||Math.abs(a[4])>20000||Math.abs(a[5])>7||!Number.isInteger(a[6])||a[6]<1))return response({},400)
    if(a[0]===1&&(a[3]<1||a[3]>64||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.max(Math.abs(a[1]),Math.abs(a[2]))>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>3.6))return response({},400)
-   if(a[0]===2&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<0||a[3]<0||a[3]>136))return response({},400)
+   if(a[0]===2&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<0||a[3]<0||a[3]>143))return response({},400)
    if(a[0]===3&&![0,1,2,3,4,5,6,7,8].includes(a[1]))return response({},400)
    actions.push(sql('INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) VALUES(?,?,?,?,0,?)',stream,pilot,id,JSON.stringify(a),now))
   }

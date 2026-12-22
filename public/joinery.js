@@ -1074,6 +1074,13 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(b.sawn===3)delete b.sawn
   const rest=new Set(list.flatMap(u=>u===t?[a,b]:[u]))
   t.stage=4;t.group=null
+  a.hinge=b.hinge=t.hinge
+  regroup(rest,edges,token)
+  // Show both lengths without shifting the wall or opening its seams.
+  onSettle?.(token,[],[0,0,0],0,a)
+  onSettle?.(token,[],[0,0,0],1,b)
+ }
+ function regroup(rest,edges,token){
   let index=0
   while(rest.size){
    const component=new Set([rest.values().next().value])
@@ -1088,16 +1095,13 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    // Disconnected leaves must never share mutable hinge coordinates.
    const hinges=new Map()
    for(const u of component){
-    const hinge=u===a||u===b?t.hinge:u.hinge
+    const hinge=u.hinge
     if(!hinge||component.size===1){u.hinge=null;continue}
     if(!hinges.has(hinge))hinges.set(hinge,{open:hinge.open,ends:hinge.ends.slice()})
     u.hinge=hinges.get(hinge)
    }
    group([...component],token+index++,edges.filter(e=>component.has(e.a)))
   }
-  // Show both lengths without shifting the wall or opening its seams.
-  onSettle?.(token,[],[0,0,0],0,a)
-  onSettle?.(token,[],[0,0,0],1,b)
  }
  // A mill consumes one free stem or board. Both the preview and replay
  // use local section axes. Leave a 4 mm kerf between independent pieces.
@@ -1821,14 +1825,31 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    rafts?.rig(parts(t),token)
   }
  }
+ function retire(t){
+  if(t.board)rafts?.remove(t)
+  if(t.rig)rafts.unrig(t.rig)
+  t.stage=4;t.group=null
+ }
  function remove(ids,token){
   const t=lookup(ids)
   if(!t)return
   if(t.stock){mesh().unfastenStock(t.ids[1]);return}
-  if(t.board)rafts?.remove(t)
-  if(t.rig)rafts.unrig(t.rig)
-  if(t.group)group(parts(t).filter(u=>u!==t),token)
-  t.stage=4;t.group=null
+  const rest=t.group&&parts(t).filter(u=>u!==t)
+  retire(t)
+  if(rest)group(rest,token)
  }
- return {signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
+ // A single blast can cross a whole building. Visit each damaged joint
+ // graph once, preserving the actual fasteners on either side of a gap.
+ function shatter(pieces,token){
+  const damaged=new Set()
+  for(const t of pieces){
+   if(t.group)damaged.add(t.group)
+   retire(t)
+  }
+  for(const set of damaged){
+   const rest=new Set([...set].filter(t=>t.stage===3))
+   if(rest.size)regroup(rest,set.joints.filter(e=>rest.has(e.a)&&rest.has(e.b)),token+'.'+rest.values().next().value.key+'.')
+  }
+ }
+ return {signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
 }

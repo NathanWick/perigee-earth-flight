@@ -136,3 +136,25 @@ body:has(#itemDial[open]) :is(#trailBag,#menu)[open]{visibility:hidden}
 #padWheel .dialExample[data-favorite=true]::before{font-size:1.8cqw}
 
 #itemDial svg.siteArt{stroke:currentColor;stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+
+/* One badge style for selected values on the quick wheel and the nested dials.
+   Keep the outer edge free for the dwell progress ring. */
+#padWheel [data-state] > span::after,#dialChoices button[data-state] > span::after{
+ content:attr(data-state);position:absolute;left:50%;transform:translateX(-50%);display:block;
+ background:#90f4d7;color:#092835;border:1px solid #032534;box-shadow:0 1px 4px #0007;
+ font:750 clamp(10px,2.12cqw,16px)/1.12 Inter,system-ui;padding:.29cqw 1.08cqw;
+ white-space:nowrap;border-radius:2em;text-shadow:none;letter-spacing:0;pointer-events:none
+}
+#padWheel [data-state] > span::after{bottom:calc(100% + .25cqw)}
+#dialChoices button[data-state] > span::after{top:calc(50% + 2.7cqw)}
+#padWheel [aria-pressed=false] > span::after,#dialChoices button[aria-pressed=false] > span::after{
+ background:#203649;color:#f2f6ff;border-color:#9fb9cd
+}
+#padWheel [data-state] svg.art{width:78%;height:78%;transform:translateY(-5%)}
+#padWheel [data-action=clockRate] span::after{font-size:clamp(10px,1.95cqw,15px)}
+#padWheel [data-action=flySprint] span,#padWheel [data-action=runSprint] span{max-width:24cqw}
+#padWheel [data-action=weather] span::after,#padWheel [data-action=sound] span::after,
+#padWheel [data-action=fps] span::after,#padWheel [data-action=runSprint] span::after,
+#padWheel [data-action=clockPanel] span::after,#padWheel [data-action=weatherPanel] span::after{
+ padding-left:3.45cqw;background-image:radial-gradient(circle at 1.85cqw center,currentColor 0,.81cqw,transparent .88cqw)
+}

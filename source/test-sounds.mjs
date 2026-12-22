@@ -3,20 +3,24 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const js=name=>read('public/'+name+'.js','utf8')
-const code=js('flight'),started=[],ended=[]
+const code=js('flight'),started=[],ended=[],panners=[]
+Function(js('field-audio'))()
 function finite(...values){assert(values.every(Number.isFinite))}
 function positive(value,time){finite(value,time);assert(value>0)}
 const param=()=>({value:0,setValueAtTime:finite,setTargetAtTime(value,t,dt){finite(value,t,dt);this.target=value;this.ramp=dt},cancelScheduledValues:finite,
  linearRampToValueAtTime:finite,exponentialRampToValueAtTime:positive})
 function node(){
  return {gain:param(),frequency:param(),Q:param(),connect(target){assert(target)},
+  setPeriodicWave(wave){this.spectrum=wave},
   start(t=0,offset=0){finite(t,offset);started.push(this);this.began=t},
-  stop(t){assert(t>this.began&&t-this.began<=2);ended.push(this)}}
+  stop(t){assert(t>this.began&&t-this.began<=(this.spectrum?6:2));ended.push(this)}}
 }
 class AudioContext{
  currentTime=10;sampleRate=48000;destination={}
  createGain=node;createBufferSource=node;createOscillator=node;createBiquadFilter=node
  createBuffer(n,size){assert.equal(n,2);return {getChannelData:()=>new Float32Array(size)}}
+ createPeriodicWave(real,imag){assert.equal(real.length,imag.length);return imag}
+ createStereoPanner(){const p={...node(),pan:param()};panners.push(p);return p}
  createDelay(){return {...node(),delayTime:param()}}
  createDynamicsCompressor(){return {...node(),threshold:param(),knee:param(),ratio:param(),attack:param(),release:param()}}
  resume(){}
@@ -29,11 +33,11 @@ const fieldcraft={fireRange:Infinity,night:false}
 const alpine={region:()=>0,shore:()=>1,height:()=>local.z,belowRock:()=>local.buried,local:()=>[0,0],
  hydro:()=>({surfaceMaterial:()=>local.material,waterDepth:()=>local.water,caveDrips:()=>true})},$=()=>({setAttribute(){}})
 `+code.slice(code.indexOf('let currentSound'),code.indexOf('function menu(v,help='))+`
-return {setAudio,trailSound,updateAudio,local,s,fieldcraft,
+return {setAudio,trailSound,updateAudio,local,s,fieldcraft,advance(dt){ac.currentTime+=dt},
   ship(h){s=initial();setGeo(s,0,0,0,h);s.v=0;s.vel=[0,0,0];return s},
   fly(input,dt){fly(s,dt,input);updateAudio(input)},
   levels(){return {master:soundMaster.gain.target,exterior:outsideBus.gain.target,
-   wind:wind.level.target,drive:amp.gain.target,jet:exhaust.level.target,cabin:cabin.level.target,ramp:amp.gain.ramp,
+   grit:grit.level.target,buffet:buffet.level.target,wind:wind.level.target,drive:amp.gain.target,jet:exhaust.level.target,cabin:cabin.level.target,ramp:amp.gain.ramp,
    breeze:brise.level.target,river:currentSound.level.target,rain:shower.level.target,
    reflection:reflection.gain.target,immersion:immersion.level.target,filter:suitFilter.frequency.target}},
   pause(value){paused=value;updateAudio()}}`)(AudioContext)
@@ -159,7 +163,7 @@ ship.body=2;ship.h=100
 game.updateAudio()
 assert(game.levels().wind<fast&&game.levels().wind>0)
 assert.equal(game.levels().rain,0)
-for(const [body,h] of [[0,180000],[1,100],[3,100]]){
+for(const [body,h] of [[0,100000],[0,180000],[1,100],[3,100]]){
  Object.assign(ship,{body,h,coast:false,free:false,auto:false,landed:false,thrust:1})
  game.updateAudio({forward:1})
  const burn=game.levels()
@@ -185,3 +189,37 @@ for(let n=0;n<150&&!fall.landed;n++){
 assert(braking&&fall.landed)
 assert.equal(started.length,ended.length+2,'only two continuous sources')
 console.log('Manual burn, passive descent, hold, coast, atmosphere, vacuum and flare passed')
+
+// Hydrophones hear the animal across the hull. Absolute distance and
+// the listener's facing determine audibility and stereo direction.
+const ocean=game.ship(0)
+Object.assign(ocean,{walk:true,body:0,v:8,yaw:0,east:8,north:0,rain:1,charge:1,rover:{sub:true,depth:35,heading:0}})
+const whale={x:75,y:0,d:2500}
+globalThis.marineLife={nearbyWhale:whale}
+const songs=()=>started.filter(n=>n.spectrum)
+game.updateAudio()
+assert.equal(songs().length,0)
+for(const channel of ['wind','buffet','breeze','grit','exterior','rain'])assert.equal(game.levels()[channel],0,channel)
+for(const channel of ['cabin','immersion','drive'])assert(game.levels()[channel]>0,channel)
+whale.d=75
+game.updateAudio()
+assert.equal(songs().length,2,'One two-part phrase at first contact')
+assert(songs()[0].spectrum[3]>songs()[0].spectrum[1],'Overtones carry the low call')
+assert(panners[0].pan.target>0)
+ocean.yaw=Math.PI
+game.advance(1);game.updateAudio()
+assert(panners[0].pan.target<0)
+assert.equal(songs().length,2,'A single call cannot retrigger on each tick')
+game.advance(24)
+delete ocean.rover
+Object.assign(ocean,{swim:true,dive:0,v:0})
+game.updateAudio()
+assert.equal(songs().length,2,'No call in air')
+ocean.dive=1
+game.updateAudio()
+assert.equal(songs().length,4,'A submerged swimmer hears the next call')
+game.pause(true)
+game.advance(30);game.updateAudio()
+assert.equal(songs().length,4,'No call while paused')
+assert.equal(started.length,ended.length+2)
+console.log('Submarine, swimming, whale range, stereo bearing and release passed')

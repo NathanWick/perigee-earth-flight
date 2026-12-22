@@ -21,7 +21,22 @@ API(windAt) V* windAt(float x,float y,float height){
 // Loss of foliage is local to this storm session. Whole-tree falls
 // go through the ordinary persistent timber journal.
 U stripped[2048];
-void resetFoliage(){memset(stripped,0,sizeof stripped);}
+// Optical coverage carried by the active funnel, separate from the
+// atmospheric mass ledger. Remains constant between simulation ticks.
+struct Load {float spray,leaf,smoke,ash,fallout;};
+Load load;
+void resetFoliage(){memset(stripped,0,sizeof stripped);load={};}
+V streak(float u,float phase){
+ const auto &a=load;
+ float spiral=.5f+.5f*cos1(phase);
+ V color=mix(rgb(0x997354),rgb(0x778794),sm(.03f,.36f,u));
+ color=mix(color,mix(rgb(0x288dc2),rgb(0xb4ffff),spiral*spiral),a.spray*sm(.79f,.03f,u));
+ color=mix(color,mix(rgb(0x724328),rgb(0x8eb449),spiral),a.leaf*sm(.76f,.06f,u));
+ float soot=sat(a.smoke+a.ash+a.fallout);
+ V plume=mix(rgb(0x3d3935),rgb(0x878384),a.ash);
+ plume=mix(plume,rgb(0x493831),a.fallout);
+ return mix(color,plume,soot*(.34f+.66f*spiral)*sm(1,.51f,u));
+}
 U scar(float x,float y){return seed(fl(x),fl(y))|1;}
 API(stripLeaves) void stripLeaves(float x,float y){
  U id=scar(x,y);
@@ -36,6 +51,10 @@ void rain(){
  params[141]=params[142]=0;
  if(h>480||wet<.025f)return;
  bool hail=params[134]==7,yellow=params[134]==8;
+ // Use the local freezing point from atmosphere::fall. Preserve the
+ // explicitly selected hail and novelty effects. Only the air simulation
+ // allocates precipitation mass, never this camera's particle pass.
+ bool flakes=!hail&&!yellow&&!planet::id&&climate::enabled&&climate::at(Y,Z,.65f).temperature<=0;
  float approach=params[16]==2?sm(165,15,params[22]):0;
  float f=force(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*now()));
  // Wet weather stays in world space. Hail bounces above the surface
@@ -46,13 +65,16 @@ void rain(){
   if(rand1(id+5)>wet)continue;
   float x=X+wrap(22*rand1(id+1)+now()*(1.2f+f*5.2f)+.65f*sin1(1.7f*now())-X);
   float y=Y+wrap(22*rand1(id+2)+now()*.71f-Y);
-  float z=Z+wrap(22*rand1(id+3)-now()*(12+6*rand1(id+7))-Z);
+  float speed=flakes?.77f+.78f*rand1(id+7):12+6*rand1(id+7);
+  float z=Z+wrap(22*rand1(id+3)-now()*speed-Z);
+  if(flakes)y+=.28f*sin1(i+speed*now());
   V p={x,y,z},v=toCam(p);
   if(v.z<.43f||ab(v.x)>v.z*aspect||ab(v.y)>v.z*viewScale)continue;
   // The entire streak stays above the topmost solid voxel in its column.
   float floor=elevation(x,y);
   if(z<=floor+.058f){
    params[142]++;
+   if(flakes)continue;
    float t=(floor+.058f-z)*.28f;
    if(t<0||t>1||v.z>8||ab(floor-Z)>8)continue;
    float bounce=4*t*(1-t);
@@ -64,6 +86,13 @@ void rain(){
    tri(p0-arm,p0+arm,p0+tip,glint,glint,glint);
    if(hail)tri(p0-arm,p0+arm,p0-tip,glint,glint,glint);
    continue;
+  }
+  if(flakes){
+   float r=(.009f+.015f*rand1(id+8))*sm(.43f,2,v.z)*sm(11,8,v.z);
+   V a={r,0,0},b={0,r*1.12f,0};
+   U color=0xfffcfafa;
+   tri(v+a,v+b,v-a,color,color,color);tri(v-a,v-b,v+a,color,color,color);
+   params[141]++;continue;
   }
   float r=(hail?.011f+.029f*f:.0034f+.0025f*f)*sm(.43f,2,v.z)*sm(11,8,v.z);
   if(yellow)r*=1.85f;
@@ -84,7 +113,7 @@ void rain(){
  }
 }
 void cyclone(){
- float x=params[136],y=params[137],z=terrainZ(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
+ float x=params[136],y=params[137],z=freeSurface(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
  if(sq(X-x)+sq(Y-y)>2000*2000)return;
  auto axis=[&](float u){return V{x+u*(13+8*sin1(u*6+t*.47f)),y+u*8*cos1(t*.36f+u*4),z+u*(94+88*f)};};
  // A single camera-facing layer avoids stacking the far and near
@@ -99,7 +128,7 @@ void cyclone(){
    V p=c+V{radius*cos1(a),radius*sin1(a),.58f*sin1(3*a+u*32)};
    float scud=noise(3*cos1(a)+u*3,3*sin1(a)-u*13+t*.73f);
    float band=.13f*cos1(4*a+32*u-6*t)+.08f*sin1(7*a+90*u-8*t);
-   V col=mix(rgb(0x896d52),rgb(0x637383),sm(.01f,.32f,u))*(.74f-.3f*f+.36f*cos1(a+.82f)+.56f*scud+band);
+   V col=streak(u,4*a+32*u-6*t)*(.74f-.3f*f+.36f*cos1(a+.82f)+.56f*scud+band);
    col=col+V{97,128,175}*(pulse()*sm(.12f,.94f,u));
    float facing=((X-c.x)*cos1(a-.1122f)+(Y-c.y)*sin1(a-.1122f))/mx(r,root(sq(X-c.x)+sq(Y-c.y)));
    if(row&&i&&(facing>-.06f||sq(X-c.x)+sq(Y-c.y)<sq(r))){
@@ -117,7 +146,10 @@ void cyclone(){
   float a=2.4f*i+t*3.1f,r=(3+17*rand1(i))*span;
   V p=axis(u*.26f)+V{r*cos1(a),r*sin1(a),0};
   V l={.22f*sin1(a),-.22f*cos1(a),.09f},w={.09f*cos1(a),.09f*sin1(a),.105f*sin1(7*t+a)};
-  face(p-l,p+w,p+l,pack(rgb(i%2?0xbeba61:0x649847)));
+  if(rand1(i+808)<load.leaf)
+   face(p-l,p+w,p+l,pack(rgb(i%2?0xbeba61:0x649847)));
+  else if(rand1(i+103)<load.spray)
+   face(p-l,p+w,p+l,pack(rgb(0xc1f8ff)));
  }
  // Broken wisps rising around the core and the skirt of ground dust.
  for(int i=0;i<200;i++){
@@ -127,7 +159,7 @@ void cyclone(){
   V radial={cos1(a),sin1(a),0},sweep=V{-sin1(a),cos1(a),.42f}*(r*.19f+1.6f);
   V p=axis(u)+radial*r;
   V up={0,0,1.1f+1.5f*rand1(i+444)};
-  U ink=(pack(mix(rgb(0x98765d),rgb(0x9dacb8),sm(.02f,.32f,u)))&0xffffff)|0x34000000;
+  U ink=(pack(streak(u,4*a+32*u-6*t))&0xffffff)|0x34000000;
   face(p-sweep,p+up,p+sweep,ink);
  }
  for(int i=0;i<170+670*f;i++){
@@ -135,7 +167,9 @@ void cyclone(){
   float a=i*1.6f+t*(2+rand1(i)),r=span*(7+14*rand1(i+201)+17*u*u);
   V p=axis(u*.52f)+V{cos1(a)*r,sin1(a)*r,0};
   float k=.13f+(.32f+.75f*f)*rand1(i+61);
-  face(p,p+V{-k*sin1(a),k*cos1(a),k*.22f},p+V{0,0,k*.63f},pack(rgb(i%2?0x534234:0x888279)));
+  V tint=rand1(i+97)<load.spray?rgb(i%2?0xbdeeff:0x4caec3):
+    rand1(i+27)<load.leaf?rgb(i%2?0x71503a:0x709443):rgb(i%2?0x534234:0x888279);
+  face(p,p+V{-k*sin1(a),k*cos1(a),k*.22f},p+V{0,0,k*.63f},pack(tint));
  }
 }
 void haboob(){

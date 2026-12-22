@@ -158,7 +158,8 @@ Column section(int i,int j,int slice){
  Column c{};c.water=-100;c.line=-1e7f;
  float x=i+.5f,y=j+.5f;
  auto s=hollows::site(x,y);
- float rock=hollows::surface(x,y,countryRock(x,y),s);
+ // Use the same graded terrain as skin(), including roads and public lots.
+ float rock=baseTerrain(x,y);
  c.skin=rock+sculpt::offset(x,y);c.n=0;c.lava=false;
  if(hollows::zone(s)&&s.y>=0&&s.y<=hollows::length&&land(x,y)>.92f){
   c.lava=s.lava;

@@ -1,7 +1,7 @@
 // One surface model feeds the CPU and GPU. The on-foot camera and all
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
- let avatar,waterDebt=0,hydraulicCPU=0
+ let avatar,waterSeconds=0,waterDebt=0,hydraulicCPU=0
  let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -96,6 +96,7 @@ const alpine=(()=>{
   if(site)return site.depth
   const [x,y]=local(q),z=caveLine(q,x,y)
   if(z> -1e6)return Math.max(0,z-m.footing(x,y,z+.025))
+  if(Number.isFinite(q.feet)&&globalThis.highways?.routes.length&&m.highwayDeck(x,y)>m.terrainLevel(x,y)&&q.feet>=m.highwayDeck(x,y)-.35)return 0
   return underground(q,x,y)?0:m.waterDepth(x,y)
  }
  function line(q,site=swimSpace(q)){
@@ -205,6 +206,90 @@ const alpine=(()=>{
   lastEye=active?{x,y}:null
   if(!result[0])return null
   return {...result[0],eye:height(p),children:result.slice(1)}
+ }
+ // The 2048 × 1536 cover atlas samples earth every 16 × 13 km in this
+ // chart. Keep the 1 km and 256 m surveys around the camera, plus their
+ // 4 km parent. Geographic keys survive changes of height or view angle.
+ // Six 64 KiB pages per scale, plus one working copy. All weather, light,
+ // water and user edits are composited separately in scene.js / world.js.
+ const regions=[4096,1024,256].map(step=>({step,pages:new Map(),ready:null,job:null,fade:0}))
+ let pendingRegion,idleRegion
+ function fillRegion(){
+  const b=pendingRegion,t=b?.job
+  if(!t)return false
+  const {x,y,rects,color}=t,r=rects[0]
+  m.orbitalRows(r.j,r.j+1,x,y,b.step,r.l,r.r)
+  const k=r.j*128+r.l
+  color.set(new Uint8Array(m.memory.buffer,m.approachColors()+4*k,4*(r.r-r.l)),4*k)
+  if(++r.j===r.end)rects.shift()
+  if(rects.length)return true
+  b.pages.set(t.key,t)
+  if(b.pages.size>6)b.pages.delete(b.pages.keys().next().value)
+  b.ready=t;b.job=pendingRegion=null
+  if(typeof earthChart!=='undefined'&&earthChart.camera)earthChart.wake?.()
+  if(globalThis.earthStudio?.active)earthStudio.refresh?.()
+  return false
+ }
+ function scheduleSurvey(){
+  if(idleRegion!=null)return
+  idleRegion=typeof requestIdleCallback==='function'?requestIdleCallback(idleSurvey,{timeout:180}):setTimeout(idleSurvey,16)
+ }
+ function idleSurvey(deadline){
+  idleRegion=null
+  if(!pendingRegion||globalThis.groundId||document.hidden||globalThis.earthStudio?.pose?.tune?.some(Boolean))return
+  const end=performance.now()+(deadline?3:1.5)
+  while(fillRegion()&&(!deadline||deadline.timeRemaining()>1)&&performance.now()<end){}
+  if(pendingRegion)scheduleSurvey()
+ }
+ function regional(p){
+  pendingRegion=null
+  if(!m?.orbitalRows||p.body||globalThis.groundId||p.tune?.some(Boolean)||!Number.isFinite(p.h+p.lat+p.lon))return []
+  const [x,y]=local(p)
+  const order=p.h>130000?[0,1,2]:p.h>27000?[1,0,2]:[2,1,0]
+  const lots=globalThis.civic?.places
+  const recipe=[m.racewayEnabled?.(-1),lots?.[0]?.x,lots?.[1]?.x].join('/')
+  for(const i of order){
+   const b=regions[i],s=b.step
+   const dx=Math.round(x/(32*s))*32*s,dy=Math.round(y/(32*s))*32*s
+   const key=recipe+'/'+dx+'/'+dy
+   const a=b.ready
+   if(a&&(Math.max(Math.abs(a.x-x),Math.abs(a.y-y))>61*s||a.recipe!==recipe)){
+    b.ready=null;b.fade=0
+   }
+   if(b.job?.key!==key)b.job=null
+   if(b.ready?.key===key)continue
+   const cached=b.pages.get(key)
+   if(cached){
+    b.pages.delete(key);b.pages.set(key,cached);b.ready=cached
+    continue
+   }
+   if(pendingRegion)continue
+   pendingRegion=b
+   if(b.job)continue
+   const t=b.job={x:dx,y:dy,step:s,recipe,key,id:++serial,color:new Uint8Array(65536),rects:[]}
+   const add=(l,r,j,end)=>{if(l<r&&j<end)t.rects.push({l,r,j,end})}
+   if(b.ready){
+    // A pan across a key line uncovers only the outside strips. Copy
+    // the complete overlap bit for bit before scheduling the rest.
+    const u=(dx-a.x)/s,v=(dy-a.y)/s
+    const l=Math.max(0,-u),r=Math.min(128,128-u),top=Math.max(0,-v),end=Math.min(128,128-v)
+    for(let j=top;j<end;j++){
+     const k=4*((j+v)*128+l+u)
+     t.color.set(a.color.subarray(k,k+4*(r-l)),4*(128*j+l))
+    }
+    add(0,128,0,top);add(0,128,end,128);add(0,l,top,end);add(r,128,top,end)
+   }else add(0,128,0,128)
+  }
+  if(pendingRegion){
+   if(typeof document!=='undefined')scheduleSurvey()
+   else fillRegion()
+  }
+  return regions.map(b=>{
+   if(!b.ready)return null
+   const {x:u,y:v,id,color,step}=b.ready
+   b.fade=p.mapPose?1:Math.min(1,b.fade+.075)
+   return {dx:x-u,dy:y-v,step,id,color,weight:smooth(0,1,b.fade)}
+  })
  }
  // The far field is a reduction of the *uncarved* four-metre height
  // samples used by countryRock. Carry the extrema separately so a single
@@ -566,6 +651,7 @@ const alpine=(()=>{
    }
    void main(){
     if(pass==5){outColor=texture(mist,paint.xy);return;}
+    if(immersion.x<0.){outColor=vec4(paint,1.);return;}
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
     bool spring=terrain!=1&&receiveSun>.821&&receiveSun<.843;
@@ -864,7 +950,8 @@ const alpine=(()=>{
      vec2 cell=(w.xy+fieldPhase)*.015625+vec2(.021,-.013)*w.z;
      float curl=texture(rock,cell+vec2(-.063,.029)*immersion.y).g;
      float density=(receiveSun*255.-52.)*.065+.13;
-     opacity=clamp(density*(.68+.69*curl),.065,.81);
+     opacity=clamp(density*(.68+.69*curl),.065,.81)*smoothstep(.4,3.,point.z);
+     if(opacity<.001)discard;
      col*=.87+curl*.29;
     }
     // Low mist has its own wind drift. Keep the near field crisp and
@@ -1262,8 +1349,8 @@ const alpine=(()=>{
    // At touchdown the dust mask still needs the CPU hull silhouette.
    // The terrain editor can retain the same world-space terrain and
    // scenery buffers as free flight, even when hovering by the bank.
-   const air=p.godSurvey||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
-   const ground=air||(p.walk&&p.h<210&&config[16]!==2)
+   const air=p.godSurvey||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
+   const ground=!p.diveView&&(air||(p.walk&&p.h<210&&config[16]!==2))
    const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
    // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
@@ -1314,7 +1401,7 @@ const alpine=(()=>{
    gl.uniform1f(chartScaleLoc,chartScale(p))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey?-1:+(p.aerial!==false))
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
-   gl.uniform2f(immersion,p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
+   gl.uniform2f(immersion,p.diveView?-1:p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
    gl.uniform3f(solarRay,config[171],config[172],config[173])
    const day=config[174]+.42*config[245],dusk=config[179]
    gl.uniform2f(slope,config[209],config[210])
@@ -1426,6 +1513,11 @@ const alpine=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.attach(m,config)
   earthBoot.show(95,'Restoring your world','Terrain edits · Buildings · Water')
   await earthBoot.delay()
+  if(globalThis.worldContent?.roads&&!globalThis.groundId){
+   earthBoot.show(95,'Preparing highways','Grading roads and surveying crossings')
+   highways.install(m,await earthBoot.download('interstates.bin'))
+   await earthBoot.delay()
+  }
   forge.attach(m)
   m.liveFlow?.(1)
   m.paintedEggs?.(+!!globalThis.paintedEggs)
@@ -1560,6 +1652,13 @@ const alpine=(()=>{
   const release=s.gliding?smooth(0,.72,s.glideAge||0):0
   const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,speed)*smooth(.45,3,s.jump)*(1-release):0
   let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
+  if(s.rover?.sub){
+   if(off){
+    off=add(mul(f,-boom-3.8),u,.78)
+    off[2]=Math.min(off[2],s.rover.depth-.15)
+   }
+   return {off,rover:true}
+  }
   if(s.rover){
    if(off)off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
    else{
@@ -1734,7 +1833,7 @@ const alpine=(()=>{
   }
   // Ascending from the surface, fill the same pages before the first
   // globe pixel is visible. Walking stays completely off the survey path.
-  if(alpha===1&&!p.walk&&p.h>360)survey(p)
+  if(alpha===1&&!p.walk&&p.h>360){survey(p);regional(p)}
   const mobile=earthBoot.state.mobile
   if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
   const [x,y]=local(p),origin=p.ship?local(p.ship):p.hullOrigin
@@ -1851,6 +1950,8 @@ const alpine=(()=>{
   companions.prepare(p,config,companionsNearby)
   if(typeof buggy!=='undefined')buggy.displayFleet?.(m,x,y)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
+  globalThis.marketGoods?.frame(p)
+  globalThis.plumbing?.draw?.(p)
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
   if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
   globalThis.garden?.hands?.(config)
@@ -1877,6 +1978,10 @@ const alpine=(()=>{
       const k=j/samples,a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+k*off[2]
       // The outdoor water mesh uses the waterline as terrain height.
       // Sweep the chase camera against its submerged bed instead.
+      if(s.rover?.sub){
+       if(z<m.oceanFloor(a,b)+.18||m.oceanStructure?.(a,b,z,.16))break
+       t=k;continue
+      }
       const depth=p.swim&&!underground(p,a,b)&&!m.modified(Math.floor(a),Math.floor(b))?m.waterDepth(a,b):0
       if(depth>0){
        if(z<m.terrainLevel(a,b)-depth+.18)break
@@ -1918,9 +2023,13 @@ const alpine=(()=>{
   sceneLights(p)
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
-  const layer=globalThis.worldEvents?.atmosphere(p)
-  const soil=globalThis.garden?.soilLayer?.(p,w,h)
-  m.waterEye(p.swim?Math.max(0,p.dive+p.h-config[2]):0)
+  p.diveView=!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
+  const mist=!p.diveView&&globalThis.worldEvents?.atmosphere(p)
+  const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h)
+  const layer=mist&&banks?banks.concat(mist).sort((a,b)=>a.inverse-b.inverse):mist||banks
+  const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
+  m.diveView?.(+p.diveView)
+  m.waterEye(p.swim&&!p.diveView?Math.max(0,p.dive+p.h-config[2]):0)
   if(renderer){
    let rendered=false
    try{rendered=renderer(w,h,p,renderX,renderY,layer,soil)}catch(error){console.warn('Switching surface renderer',error)}
@@ -1945,7 +2054,7 @@ const alpine=(()=>{
   const extra=new Uint32Array(m.memory.buffer,m.discoveries(),5)
   for(let i=0;i<species.length;i++)if((i<27?bits:extra[i>>5])&(1<<(i%32)))sight(i)
   if(mobile)return screen
-  screen.style.filter=p.weather[1]>.02?'brightness('+(1-.42*p.weather[1])+') saturate('+(1-.54*p.weather[1])+')':'none'
+  screen.style.filter=!p.diveView&&p.weather[1]>.02?'brightness('+(1-.42*p.weather[1])+') saturate('+(1-.54*p.weather[1])+')':'none'
  }
  // Sample a boot-width neighbourhood on sculpted terrain. Buildings and
  // stairs have their own floor/ceiling collision rules in forge.move.
@@ -2024,6 +2133,7 @@ const alpine=(()=>{
   },
   // Retain elapsed play time independently of camera, planet and the
   // movement clamp. Bound work per frame after a long tab suspension.
+  get waterTime(){return waterSeconds},
   flowStep(dt,view){
    if(!m?.flowStep)return
    const mark=performance.now()
@@ -2037,14 +2147,14 @@ const alpine=(()=>{
    let result
    for(let i=0;waterDebt>0&&i<4;i++){
     const step=Math.min(.25,waterDebt)
-    result=m.flowStep(step);waterDebt-=step
+    result=m.flowStep(step);waterDebt-=step;waterSeconds+=step
     globalThis.fieldStation?.tick?.(step)
     if(waterDebt>0&&m.waterWork&&!(m.waterWork()&15)){waterDebt=0;break}
    }
    hydraulicCPU+=performance.now()-mark
    return result
   },
-  survey,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
+  survey,regional,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimSpace,swimClear(q,dx,dy){

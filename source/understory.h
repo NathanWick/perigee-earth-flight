@@ -13,17 +13,19 @@ void updateParking(){
   ++grove::treeStamp;stored=false;
  }
 }
-bool blocked(Fir tree){
+bool blocked(Fir tree,float ground){
  if(planet::barren())return true;
  using namespace grove;
  float x=tree.x,y=tree.y;
- if(regions::cover(x,y)==1)return true;
+ if(regions::cover(x,y)==1||impactArea(x,y))return true;
  if(gone(x,y))return false; // Never erase a saved stump.
+ // Perennial ice follows the warmest local air, not the current frost.
+ if(climate::enabled&&succession::response(x,y,ground==-1e8f?terrainZ(x,y):ground).ice)return true;
  if(modified(fl(x),fl(y)))return true;
  if(params[16]==1&&ab(x-parkedX())<10&&ab(y-parkedY())<10&&
     hullOverlap(x-parkedX(),y-parkedY(),sin1(params[19]),cos1(params[19]),.6f))return true;
  if(!stemCount||!occupied[bucket(fl(x*.125f),fl(y*.125f))])return false;
- float base=terrainZ(x,y),trunk=mx(.14f,.035f*tree.h*girth(x,y,tree.h));
+ float base=ground==-1e8f?terrainZ(x,y):ground,trunk=mx(.14f,.035f*tree.h*girth(x,y,tree.h));
  for(int k=0;k<stemCount;k++){
   auto p=stems[k];if(p[8]!=4||p[15]<0)continue;
   float r=p[6]+ab(p[12]),w=r+mx(trunk,tree.h*.22f);
@@ -57,16 +59,32 @@ bool builtOver(float x,float y,bool solid){
  }
  return false;
 }
+// Angular size falls with both altitude and horizontal distance. Bound
+// the increase in work from the detail slider across the full disc.
+float branchReach(){
+ return (quick?21:compact?25:31)*root(root(treeScale()));
+}
+float detailDistance(float d){
+ return root(d*d+sq(.88f*h))/root(treeScale());
+}
+float extent(U id){
+ float tier=rand1(id^0xfe101u);
+ return mn(2240*rangeScale,tier<.115f?2240*rangeScale:710+1510*sq(tier));
+}
 // Beyond individual twigs keep an opaque trunk and two interlocking
 // crowns. The same shape casts onto the ground at all detail settings.
 void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool upper=false){
  // Keep each silhouette through descent. Scatter its fade band by
  // plot, well above the approach and the transition to branches.
- float depth=mx(d,h*.55f)/treeScale();
+ float depth=detailDistance(d);
  float stagger=.77f+.23f*rand1(id+74);
- float edge=upper?mn(1200,890*rangeScale):mn(611,570*rangeScale);
- float size=skyline?treeCover(d):sm(edge,.55f*edge,d/stagger)*
-     sm((upper?2040:1650)*stagger,upper?890:580,h);
+ float edge=upper?mn(1200,890*rangeScale):mn(355,285*rangeScale);
+ // Sparse neighbours survive the dense layer. The same real plot
+ // carries the crown as the intervening trees merge into the terrain.
+ if(upper&&rand1(id+963)>.33f)edge=mn(edge,565);
+ float stop=skyline?extent(id):edge;
+ float size=skyline?sm(stop,.67f*stop,d)*sm(2090,980,h/rangeScale):sm(edge,.55f*edge,d/stagger)*
+     sm((upper?2040:1650)*stagger,upper?890:580,h/mn(1,rangeScale));
  if(size<=.002f||weather::bare(t.x,t.y)||regions::cover(t.x,t.y)==1)return;
  if(regions::cover(t.x,t.y)==2||succession::snag(id,t.x,t.y)){
   LocalRig rig;
@@ -74,6 +92,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   // LocalRig shifts the tile origin but does not reset the previous
   // model's scaled axes. This height is already in world metres.
   fade=fog(root(d*d+sq(z-Z)));
+  if(depth>180)return;
   rod(o,o+V{0,0,.62f*t.h},.03f*t.h,.009f*t.h,rgb(0x3d3026),4,true);
   return;
  }
@@ -84,28 +103,36 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  bool broad=kind!=0;
  bool flat=kind==3||kind==5||kind==12;
  if(flat)top.z-=w*.08f;
- V shade=treeLeaf(kind,id);
+ V shade=treeLeaf(kind,id,t.x,t.y,z);
  fade=fog(root(d*d+sq(z-Z)));
  if(kind==10||kind==15)top.z+=w*.10f;
  // At distance only the upper canopy survives. Keep the exact three
  // crown corners of the next LOD. Reduce footprint, not the full tree.
  float footprint=root(size),height=sm(0,.28f,size);
  top.z=o.z+(top.z-o.z)*height;
- float trunk=sm(228,104,depth/stagger);
+ float trunk=sm(93,53,depth/stagger);
  if(!shadowPass&&trunk>.01f)rod(o,o+V{0,0,w*.68f},w*.024f*trunk,w*.014f*trunk,rgb(treeBark(kind)),depth<68?9:6,true);
+ // Two intersecting trunk faces support distant crowns. Let them
+ // withdraw into the real stem on approach, and into haze beyond it.
+ if(!shadowPass&&trunk<1&&d<345&&h<185){
+  float width=.024f*w*(1-trunk)*sm(345,160,d)*sm(185,80,h);
+  V center=o+V{0,0,w*.68f},a={width,0,0},b={0,width,0};
+  V bark=rgb(treeBark(kind));
+  surface(o-a,o+a,center,bark);surface(o-b,o+b,center,bark);
+ }
  // Keep the branch silhouette while reducing a six-sided crown to
  // three facets. The inserted vertices shrink onto the same edges
  // before the simpler fan takes over, even when seen from above.
- float fine=sm(197,112,depth/stagger);
+ float fine=sm(138,69,depth/stagger);
  const int sides=fine>0?6:3;
- float round=broad?sm(120,45,depth/stagger):0;
- float second=sm(174,89,depth/stagger);
+ float round=broad?sm(70,39,depth/stagger):0;
+ float second=sm(96,49,depth/stagger);
  int layers=second>.01f?2:1;
  for(int k=0;k<layers;k++){
   float h0=flat?.64f:broad?.52f:.26f;
   V tip=top-V{0,0,w*(k?.21f:0)},bottom=o+V{0,0,w*(h0+(k?0:.19f*second))};
   if(!shadowPass)bottom.z=mix(top.z,bottom.z,footprint*height);
-  float r=w*variation::spread(id)*footprint*(flat?.52f:kind==10||kind==15?.19f:broad?.31f:.19f)*(k?second:1-.12f*second);
+  float r=w*variation::spread(id)*footprint*(1+.41f*sm(200,850,d))*(flat?.52f:kind==10||kind==15?.19f:broad?.31f:.19f)*(k?second:1-.12f*second);
   V prev={},upper={};
   for(int j=0;j<=sides;j++){
    int index=(j%sides)*(6/sides);
@@ -123,18 +150,28 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
      surface(upper,q,shoulder,col*.86f);
     }
     surface(upper,shoulder,tip,col);
-    if(depth<105)face(q,prev,bottom-V{0,0,.09f*w},tint(shade*.65f,.07f));
+    if(depth<70)face(q,prev,bottom-V{0,0,.09f*w},tint(shade*.65f,.07f));
    }
    prev=q;upper=shoulder;
   }
  }
 }
 void draw(){
+ grounds::each([](Fir p,U id){
+  float d=root(sq(p.x-X)+sq(p.y-Y));
+  if(d>(shadowPass?89:2240*rangeScale)||blocked(p))return;
+  if(shadowPass||grove::gone(p.x,p.y)||grove::active(p.x,p.y)||root(d*d+sq(.88f*h))<branchReach())
+   pine(p.x,p.y,p.h,id);
+  else {
+   float z=terrainZ(p.x,p.y);
+   if(visible({p.x,p.y,z+p.h*.5f},p.h))distant(p,id,z,d,true);
+  }
+ });
  if(h>2040)return;
- const float full=mn(611,570*rangeScale);
+ const float full=mn(355,285*rangeScale);
  const float radius=shadowPass?89:mn(1200,890*rangeScale);
  int start=count;
- const int budget=(quick?92000:compact?147000:235000)*mx(1,1+.16f*(treeScale()-1));
+ const int budget=(quick?154000:compact?267000:330000)*mx(1,1+.05f*(treeScale()-1));
  // Expanding rings keep near interactive trees ahead of skyline detail.
  int cx=fl(X/spacing),cy=fl(Y/spacing);
  const float core=shadowPass?radius:h>=1650?0:full+3;
@@ -152,10 +189,6 @@ void draw(){
   auto t=e->tree;
   float d=root(sq(t.x-X)+sq(t.y-Y));
   if(d>radius)return;
-  U plotRev=bedCache::at(t.x,t.y);
-  if(e->rev!=plotRev){
-   e->ground=terrainZ(t.x,t.y);e->species=0;e->rev=plotRev;
-  }
   float z=e->ground;
   if(!shadowPass&&!visible({t.x,t.y,z+t.h*.5f},t.h*.85f))return;
   // The falling animation owns only the severed trunk. Route changes
@@ -164,8 +197,8 @@ void draw(){
    pine(t.x,t.y,t.h,e->id,z);
    return;
   }
-  float detail=(quick?29:compact?40:54)*(.88f+.25f*rand1(e->id+31));
-  float dist=mx(d,h*.62f)/treeScale();
+  float detail=branchReach()*(.88f+.25f*rand1(e->id+31));
+  float dist=root(d*d+sq(.88f*h));
   if(!shadowPass&&dist<detail&&count-start<budget*3/4)pineModel(t.x,t.y,t.h,e->id,z,false,sm(.63f*detail,detail,dist));
   else {
    if(!shadowPass&&d<380)z=mix(z,groundAt(t.x,t.y),sm(380,210,d));
@@ -174,7 +207,7 @@ void draw(){
   }
  };
  for(int r=0;core>0&&r<=core/spacing+1;r++){
-  if(!shadowPass&&r>7&&(count-start>budget||count>CAP-160000))break;
+  if(!shadowPass&&r>7&&(count-start>budget||count>vertexLimit-120000))break;
   for(int x=-r;x<=r;x++){
    drawOne(cx+x,cy-r);
    if(r)drawOne(cx+x,cy+r);
@@ -190,7 +223,7 @@ void draw(){
   drawOne(2*i+int(bits&1),2*j+int((bits>>1)&1),true);
  };
  for(int r=0;r<=radius/(2*spacing)+2;r++){
-  if(count-start>budget||count>CAP-160000)break;
+  if(count-start>budget||count>vertexLimit-120000)break;
   for(int x=-r;x<=r;x++){
    crown(x,-r);
    if(r)crown(x,r);
@@ -279,12 +312,12 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
  if(cleared[siteIndex(x,y,layer)].layer)return false;
  if(layer){
   U id=seed(x,y);float a=(x+rand1(id))*9,b=(y+rand1(id+1))*9;
-  if(sq(a-cx)+sq(b-cy)>sq(range)||commons::which(a,b)>=0||raceway::lane(a,b)||regions::cover(a,b)==1||tracks::hit(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||commons::which(a,b)>=0||raceway::lane(a,b)||highways::lane(a,b)||regions::cover(a,b)==1||tracks::hit(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
   float z=elevation(a,b);
   if((draw&&!visible({a,b,z},2))||sculpt::offset(a,b)<-.06f||!supportedPatch(a,b))return false;
   float k=sm(.04f,.25f,land(a,b))*(.25f+1.3f*sq(rand1(id+3)));
   out={id,a,b,z,k,planet::barren()||!(id%7<3&&z<325&&waterDepth(a,b)==0)};
-  if(!out.rock)out.size*=succession::plant(id,a,b,1);
+  if(!out.rock)out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
   return out.size>=.005f;
  }
   if(planet::barren())return false;
@@ -303,7 +336,7 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   if(!rock&&(rand1(id+8)>.95f*grove+.33f*patch-.09f||dryland(a,b)>.56f))return false;
 
  out={id,a,b,z,.36f+.82f*rand1(id+3),rock};
- if(!rock)out.size*=succession::plant(id,a,b,1);
+ if(!rock)out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
  return out.size>=.005f;
 }
 float nearbyBrush[1+64*8];
@@ -327,7 +360,7 @@ template<class Visit> void patchRings(int step,int radius,Visit visit){
  int x=fl(X/step),y=fl(Y/step);
  visit(x,y);
  for(int r=1;r<=radius;r++){
-  if(count>CAP-110000)return;
+  if(count>vertexLimit-110000)return;
   for(int i=-r;i<=r;i++){visit(x+i,y-r);visit(x+i,y+r);}
   for(int j=1-r;j<r;j++){visit(x-r,y+j);visit(x+r,y+j);}
  }
@@ -349,9 +382,11 @@ void floor(){
    stone(origin,size,id,snow);
    stone(origin+axisX*(size*.87f),size*.45f,id+9,snow);
   }else if(id%3==0||.36f+.82f*rand1(id+3)<.54f){
-   fern(origin,size,id,mix(rgb(0x70a93b),rgb(0x28614c),snow));
+   V leaf=mix(rgb(0x70a93b),rgb(0x28614c),snow);
+   fern(origin,size,id,succession::foliage(leaf,id,a,b,site.z,succession::Shrub));
   }else{
    V leaf=mix(rgb(0x195743),rgb(0x93ba35),rand1(id+38)*(.98f-snow*.63f));
+   leaf=succession::foliage(leaf,id,a,b,site.z,succession::Shrub);
    // Keep a solid silhouette. The overlapping lobes grow out of a shared
    // low-poly core. The site's species never depends on its faded size.
    float dist=d/(detailScale*(.90f+.20f*rand1(id+32)));

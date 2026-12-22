@@ -4,7 +4,7 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-m.prepare();m.bake()
+m.prepare();m.bake();m.mythicalEnabled(1)
 const f=(ptr,n)=>new Float32Array(m.memory.buffer,ptr,n)
 const c=f(m.config(),256),p=f(m.petBuffer(),16)
 const count=Function(read('public/wild.js','utf8')+';return species.length')()

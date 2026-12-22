@@ -132,11 +132,13 @@ const pacing=(()=>{
  const fps=x=>x==null?'—':x.toFixed(1),ms=x=>x>=100?Math.round(x):x.toFixed(1)
  let mode='',previousLabel=''
  function invalidate(){
+  globalThis.waterGauge?.reset()
   meter.invalidate();ambientLoad.reset()
   n.textContent=low.textContent='—'
   pane.classList.remove('hitch')
  }
  function show(on){
+  globalThis.waterGauge?.reset()
   pane.hidden=!on;toggle.setAttribute('aria-pressed',String(on))
   toggle.firstChild.nodeValue=on?'Hide graph':'Frame graph'
  }
@@ -179,7 +181,10 @@ const pacing=(()=>{
   const diagnostic=typeof costScope!=='undefined'&&costScope.on
   if(diagnostic)costScope.pace(value,worst,hitch)
   if(!pane.hidden&&!diagnostic){
-   sampleLabel.textContent=typeof fieldcraft!=='undefined'?fieldcraft.inspectText?.()||'':''
+   const gauge=globalThis.waterGauge
+   if(gauge)gauge.target=null
+   sampleLabel.textContent=typeof fieldcraft!=='undefined'?fieldcraft.inspectText?.(30,gauge)||'':''
+   gauge?.sample(t)
    n.textContent=value
    low.textContent=worst+' · '+fps(1000/r.peak)+' fps'
    pane.classList.toggle('hitch',hitch)

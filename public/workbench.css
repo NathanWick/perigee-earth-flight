@@ -37,11 +37,20 @@ body #hud #fieldStatus #terrainStats{grid-column:1/-1;grid-row:2;justify-content
 #fieldStatus #terrainStats svg{flex:none;width:15px}
 #fieldStatus #terrainStats span{font:11px Mono}
 #fieldStatus #lakeGauge{grid-column:1/-1;justify-self:end;color:#93f5f0;font:11px Mono}
+#hud #fieldStatus #worldStamp{
+ grid-column:1/-1;justify-self:end;padding:0;min-height:18px;
+ border:0;background:none;color:#abf3d5;font:11px/1.45 Mono,monospace;
+ text-align:inherit;white-space:normal;text-wrap:balance;cursor:pointer
+}
+#hud #fieldStatus #worldStamp:hover{color:white;text-decoration:underline}
+@media(max-width:780px),(max-height:480px){
+ #hud #fieldStatus #worldStamp{font-size:10px}
+}
 #fieldStatus:has(#severe[hidden]){grid-template-columns:1fr}
 body #hud #miniMap:not([data-compact]):has(#miniOpen:not([hidden])){width:clamp(218px,21vw,322px)}
 body #hud #miniMap{left:var(--edge)}
 #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus{inset:var(--below-map,240px) auto auto var(--edge);max-width:clamp(218px,21vw,322px);align-items:start}
-body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus :is(#location,#terrainStats,#lakeGauge){justify-self:start;justify-content:flex-start;text-align:left}
+body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus :is(#location,#terrainStats,#lakeGauge,#worldStamp){justify-self:start;justify-content:flex-start;text-align:left}
 body #hud:has(#miniMap:not([hidden],[data-undocked])) #pacing{top:66px}
 body #hud #condition:not([hidden]){top:24px}
 body #hud #pacing{top:var(--instrumentTop,150px)}
@@ -63,7 +72,8 @@ body.gamepad :is(dialog,#drawer) :focus-visible,body.gamepad :is(dialog,#drawer)
  body #hud #pacing{transform:scale(.65);transform-origin:top right}
  body.gamepad.walking #hud #padHints:not([hidden]){display:none!important}
 }
-#menu #padText,#drawer #padText{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));position:sticky;bottom:0;z-index:50;gap:4px;background:#061727;padding:10px;border-radius:14px;box-shadow:0 0 12px #081829}
+dialog:not(#quickFind) #padText,#drawer #padText{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));position:sticky;bottom:0;z-index:50;gap:4px;background:#061727;padding:10px;border-radius:14px;box-shadow:0 0 12px #081829}
+#fieldGuide #padText{position:absolute;left:50%;width:min(520px,96%);transform:translateX(-50%);bottom:10px;max-height:95%;overflow:auto}
 #padText output,#padText button:last-child{grid-column:1/-1}
 #padText output{overflow:hidden;background:#204154;color:#fff;min-height:25px;padding:7px 10px;border-radius:8px;font:15px Mono}
 body.gamepad #padText button{justify-content:center;font:12px Space;min-width:0;padding:6px 0;min-height:32px;margin:0;border-radius:6px;color:white;background:#173951}

@@ -136,7 +136,7 @@ const earthBoot=(()=>{
    finally{file.done=true;atlasProgress()}
   }
   const chart=globalThis.groundId||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=170','hull.bin?v=117','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm?v=174','hull.bin?v=117','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
@@ -158,6 +158,7 @@ const earthBoot=(()=>{
     report(i,j+32);await delay()
    }
   }
+  globalThis.worldContent?.applyWildlife?.(m)
   // Expose actual work during the old 87% pause. Let the browser paint
   // between synchronous table copies, indexing and texture generation.
   const stagePaint=async(n,title,detail)=>{show(n,title,detail);await new Promise(resolve=>setTimeout(resolve,17))}

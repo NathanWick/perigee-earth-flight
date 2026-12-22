@@ -5,6 +5,7 @@ struct Meal {
  U hunter,victim;
  int type;
  float start,x,y,k,heading;
+ int impacts;
 } meal;
 struct Border {
  U first,second;
@@ -25,6 +26,11 @@ void tick(float last){
  // Consumption and the associated visuals are local. Retire them if
  // a shared session takes over the wildlife pose stream.
  if(params[127]||T>=meal.start+9)meal={};
+ // A hunt uses a private remains slot outside the ordinary body list.
+ if(meal.victim&&meal.impacts!=damage::count){
+  if(impactFrom(meal.x,meal.y,0,meal.impacts))meal={};
+  else meal.impacts=damage::count;
+ }
  memset(signals,0,sizeof signals);
 }
 bool territorial(int t){return all[t].territorial;}
@@ -55,9 +61,10 @@ bool caught(Agent &o,int t,float k,const Peer *p){
     (x-o.x)*cos1(o.yaw)+(y-o.y)*sin1(o.yaw)<.72f*d||
     ab(terrainZ(x,y)-terrainZ(o.x,o.y))>.55f||!openLine(o.x,o.y,x,y,d))return false;
  auto &victim=find(p->id);
- if(victim.id!=p->id||victim.airZ>.1f||T-victim.stamp>.35f)return false;
+ if(victim.id!=p->id||victim.airZ>.1f||T-victim.stamp>.35f||victim.impacts<0)return false;
+ if(victim.impacts!=damage::count&&impactFrom(x,y,0,victim.impacts))return false;
  // Commit the observed position once. No hunt points or saved removals.
- meal={o.id,p->id,p->t,T,x,y,p->k,victim.yaw};
+ meal={o.id,p->id,p->t,T,x,y,p->k,victim.yaw,damage::count};
  nextMeal=T+65+rand1(o.id+17)*48;
  bonds::defeat(p->id,T+120);
  o.look=angleOf(y-o.y,x-o.x);

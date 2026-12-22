@@ -2,17 +2,64 @@
 // Keep their addresses separate from the historical Pinecrest salvage IDs.
 extern U revision;
 namespace commons {
-constexpr int cells=12,grid=96,capacity=24576,maxLinks=131072;
-struct Site {float x,y,z;};
-Site sites[2];
+constexpr int cells=12,grid=96,capacity=81920,maxLinks=327680,maxSites=5;
+struct Site {float x,y,z,w,d,margin;U color;};
+Site sites[maxSites];
+int nSites;
+// Optional scenarios supply level pads and smoothly graded, straight
+// road segments. Geometry, tree exclusion and surface colour share them.
+struct Road {V a,d;float inv,r,margin,lift;U color;};
+Road roads[8];
+int nRoads;
+API(groundsDistrict) int groundsDistrict(float x,float y,float z,float w,float d,float margin,U color){
+ if(nSites>=maxSites||w<=0||d<=0||w>174||d>174||margin<=0)return -1;
+ sites[nSites]={x,y,z,w,d,margin,color};
+ return nSites++;
+}
+API(groundsRoad) int groundsRoad(float x,float y,float z,float u,float v,float h,float r,float margin,float lift,U color){
+ float len2=sq(u-x)+sq(v-y);
+ if(nRoads>=8||len2<1||r<=0||margin<=0)return 0;
+ roads[nRoads++]={{x,y,z},{u-x,v-y,h-z},1/len2,r,margin,lift,color};
+ return 1;
+}
+float offRoad(float x,float y,const Road &q,float &t){
+ x-=q.a.x;y-=q.a.y;
+ t=sat((x*q.d.x+y*q.d.y)*q.inv);
+ return sq(x-t*q.d.x)+sq(y-t*q.d.y);
+}
+float roadLevel(const Road &q,float t){
+ return q.a.z+t*q.d.z+q.lift*sq(sin1(t*PI));
+}
+float apron(float x,float y,const Site &s){return mx(ab(x-s.x)-s.w,ab(y-s.y)-s.d);}
 B zones[cells*cells]; // index 0 is a public garden, 1 is a swimming basin
 bool ready;
-int head[2][grid][grid],next[maxLinks],piece[maxLinks],links,size;
+int head[maxSites][grid][grid],next[maxLinks],piece[maxLinks],links,size;
 framewood::Timber parts[capacity];
+int nextLot,activeLot;
+API(groundsGroup) int startGroup(){
+ activeLot=framewood::beginLot(nextLot,framewood::assemblyLimit);
+ return activeLot;
+}
+API(groundsEndGroup) void endGroup(){activeLot=0;}
+API(groundsDestroyed) bool gone(int id){
+ return id>=framewood::firstCivic&&id<nextLot&&framewood::lots[id].lost();
+}
 // The plan emits each enclosure or building consecutively. Bound short runs
 // once for the camera and shadow passes, including the widest visible style.
 constexpr int batch=32;
-constexpr float ranges[]={580,353,96,370,340,2200};
+// Near walls and their opaque skyline stand-ins exchange as one block.
+// The lift floor and landing gates move vertically within fixed XY bins.
+enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail };
+constexpr float ranges[]={580,353,96,370,340,2200,180,2200,42,40,39};
+struct Building {V center;int begin,end;};
+Building blocks[72];
+int buildings,movable[2048],nMovable;
+API(groundsBlock) void block(float x,float y,float z){
+ if(buildings<72)blocks[buildings++]={{x,y,z},size,size};
+}
+API(groundsEndBlock) void endBlock(){
+ if(buildings)blocks[buildings-1].end=size;
+}
 struct Bounds {V center;float radius,distance;};
 Bounds bounds[capacity/batch];
 float radius(const framewood::Timber& q){
@@ -23,6 +70,11 @@ int which(float x,float y){
  if(!ready)return -1;
  if(distance2(x,y,0)<174)return 0;
  if(distance2(x,y,1)<174)return 1;
+ for(int i=2;i<nSites;i++)if(apron(x,y,sites[i])<0)return i;
+ for(int i=0;i<nRoads;i++){
+  float t;auto &q=roads[i];
+  if(offRoad(x,y,q,t)<sq(q.r+3))return maxSites+i;
+ }
  return -1;
 }
 int plot(float &x,float &y){
@@ -39,18 +91,37 @@ float bank(float x,float y){
 }
 float grade(float x,float y,float z){
  if(!ready)return z;
- for(int i=0;i<2;i++){
-  float d=distance2(x,y,i);
-  if(d>=236)continue;
-  float level=sites[i].z;
-  if(!i)level-=.48f*sm(1.5f,0,bank(x,y));
-  return mix(level,z,sm(174,236,d));
+ float weight=0,level=z;
+ for(int i=0;i<nSites;i++){
+  auto &s=sites[i];
+  float d=apron(x,y,s);
+  if(d>=s.margin)continue;
+  float a=sm(s.margin,0,d);
+  if(a>weight){
+   weight=a;level=s.z;
+   if(!i)level-=.48f*sm(1.5f,0,bank(x,y));
+   if(d<=0)return level;
+  }
  }
+ for(int i=0;i<nRoads;i++){
+  float t;auto &q=roads[i];
+  float d2=offRoad(x,y,q,t);
+  if(d2>=sq(q.r+q.margin))continue;
+  float a=sm(q.r+q.margin,q.r+2,root(d2));
+  if(a>weight){weight=a;level=roadLevel(q,t);}
+ }
+ if(weight>0)return mix(z,level,weight);
  return z;
 }
 V landscape(float x,float y,V base){
  int k=which(x,y);
- if(k<0)return base;
+ if(k<0||impactArea(x,y))return base;
+ if(k>=maxSites){
+  float t;auto &q=roads[k-maxSites];
+  float d=root(offRoad(x,y,q,t));
+  return mix(rgb(q.color),base,sm(q.r-.4f,q.r+1.1f,d));
+ }
+ if(k>=2)return rgb(sites[k].color)*(.9f+.18f*noise(x*.42f,y*.42f));
  float d=distance2(x,y,k);
  x-=sites[k].x;y-=sites[k].y;
  V tint;
@@ -61,14 +132,15 @@ V landscape(float x,float y,V base){
   tint=mix(rgb(ground[zone]),rgb(0xebca91),path);
  }else{
   float curb=mn(ab(x-38*fl(x/38+.5f)),ab(y-38*fl(y/38+.5f)));
-  tint=mix(rgb(0x485461),rgb(0xc6bcab),sm(4,5.1f,curb));
+  tint=mix(rgb(0x414b56),rgb(0xc5b8a7),sm(4.95f,5.42f,curb));
   if(mx(ab(x),ab(y))<32)tint=rgb(0xd9b88e);
  }
  return mix(base,tint*(.89f+.19f*noise(x*.36f,y*.36f)),sm(174,162,d));
 }
 API(groundsStart) B* start(float x,float y,float z,float u,float v,float w){
- size=links=0;ready=false;
- sites[0]={x,y,z};sites[1]={u,v,w};
+ size=links=buildings=nMovable=0;ready=false;
+ nSites=nRoads=0;nextLot=framewood::firstCivic;activeLot=0;
+ groundsDistrict(x,y,z,174,174,62,0);groundsDistrict(u,v,w,174,174,62,0);
  memset(head,0,sizeof head);
  return zones;
 }
@@ -76,15 +148,20 @@ int cell(float v){return int(fl(v*.25f))+grid/2;}
 API(groundsMember) int add(int site,float x,float y,float z,float u,float v,float h,float w,float t,float i,float j,float k,U color,int style){
  V a={x,y,z},b={u,v,h},f=b-a,c=(a+b)*.5f;
  float len=root(dot(f,f));
- if(size>=capacity||len<.001f||U(site)>1||U(style)>=6)return 0;
+ if(size>=capacity||len<.001f||U(site)>=nSites||U(style)>=sizeof(ranges)/sizeof(float))return 0;
  f=f*(1/len);
  V side={i,j,k};
  if(!t)side=ab(f.z)>.9999f?V{1,0,0}:norm(cross({0,0,1},f));
  V n=norm(cross(f,side));
  auto &q=parts[size];
  q={a,b,f,cross(n,f),n,c,len,w,t,0,color,style,false};
- if(style!=3&&style!=4){ // foliage and facade details have no footprint
-  float dx=q.extent({1,0,0})+.001f,dy=q.extent({0,1,0})+.001f;
+ if(style==Moving){
+  if(nMovable>=2048)return 0;
+  movable[nMovable++]=size;
+ }
+ float dx=q.extent({1,0,0})+.001f,dy=q.extent({0,1,0})+.001f;
+ q.attach(activeLot,dx,dy);
+ if(style!=Foliage&&style!=Trim&&style!=Proxy&&style!=Detail){
   float px=c.x-sites[site].x,py=c.y-sites[site].y;
   for(int l=cell(px-dx);l<=cell(px+dx);l++)for(int m=cell(py-dy);m<=cell(py+dy);m++){
    if(U(l)>=grid||U(m)>=grid||links+1>=maxLinks)return 0;
@@ -93,6 +170,16 @@ API(groundsMember) int add(int site,float x,float y,float z,float u,float v,floa
   }
  }
  return ++size;
+}
+// Only vertical travel is permitted, so these edits leave the spatial
+// index and the static village buffers valid. Handles are one-based.
+API(groundsPose) void pose(int id,float z,int show,U color){
+ if(U(id-1)>=size)return;
+ auto &q=parts[id-1];
+ if(q.style!=Moving)return;
+ q.removed=!show;
+ q.center.z=z;q.a.z=z-q.length*.5f;q.b.z=z+q.length*.5f;
+ q.tint=color;
 }
 API(groundsFinish) void finish(){
  for(int i=0;i<size;i+=batch){
@@ -109,7 +196,9 @@ API(groundsFinish) void finish(){
 }
 int local(float x,float y){
  int k=which(x,y);
- return k<0?0:head[k][cell(x-sites[k].x)][cell(y-sites[k].y)];
+ int link=U(k)>=nSites?0:head[k][cell(x-sites[k].x)][cell(y-sites[k].y)];
+ while(link&&parts[piece[link]].lost())link=next[link];
+ return link;
 }
 float floor(float x,float y,float below,float ground){
  for(int i=local(x,y);i;i=next[i]){
@@ -124,5 +213,8 @@ float ceiling(float x,float y,float feet,float sky){
   if(parts[piece[i]].interval(x,y,a,b)&&b>feet+.001f)sky=mn(sky,a);
  }
  return sky;
+}
+bool solid(float x,float y,float z){
+ return ceiling(x,y,z,1e8f)<z+.0001f;
 }
 }

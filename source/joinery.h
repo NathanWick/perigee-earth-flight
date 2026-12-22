@@ -86,7 +86,7 @@ API(stockData) float* stockData(int id){
  memset(out,0,sizeof out);
  if(id>=framewood::base){
   int i=id-framewood::base;
-  if(i>=framewood::total||framewood::parts[i].removed)return nullptr;
+  if(i>=framewood::total||framewood::parts[i].lost())return nullptr;
   auto &t=framewood::parts[i];
   out[0]=t.a.x;out[1]=t.a.y;out[2]=t.a.z;out[3]=t.b.x;out[4]=t.b.y;out[5]=t.b.z;
   out[6]=t.w;out[7]=float(t.bark);out[8]=4;out[9]=t.style;
@@ -107,7 +107,7 @@ API(stockNearby) int* stockNearby(float x,float y,float z,int wide){
   int first=x<100?0:framewood::townEnd,last=x<100?framewood::townEnd:framewood::total;
   V p={x,y,z};
   for(int i=first;i<last&&n<383;i++){
-   auto &t=framewood::parts[i];if(t.removed)continue;
+   auto &t=framewood::parts[i];if(t.lost())continue;
    V v=p-t.center;
    if(dot(v,v)>sq(range+t.length*.5f+t.w+t.t))continue;
    V d=v-t.axis*mx(-t.length*.5f,mn(t.length*.5f,dot(v,t.axis)));

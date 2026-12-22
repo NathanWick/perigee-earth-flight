@@ -49,7 +49,7 @@ API(eggPage) int eggPage(int u,int v){
 }
 void egg(float x,float y,U n){
  float d=root(sq(x-X)+sq(y-Y));
- if(d>54||modified(fl(x),fl(y))||shoreDistance(x,y)<0||land(x,y)<.5f)return;
+ if(d>54||impactArea(x,y)||modified(fl(x),fl(y))||shoreDistance(x,y)<0||land(x,y)<.5f)return;
  U id=bonds::key(n,eggType);
  for(U key:localEggs)if(key==id)return;
  V base={x,y,elevation(x,y)};

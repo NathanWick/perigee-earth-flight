@@ -614,7 +614,6 @@ body:has(#tableActions:not([hidden])) :is(#belt,#toolHint,#contextAction,#aim,#c
 #padWheel{--clock:#ffd591;--speed:#ffd179}
 #padWheel[data-kind=speed],#padWheel [data-kind=speed]{--key:var(--speed)}
 #padWheel [data-kind=speed][aria-pressed=true] .art{filter:drop-shadow(0 0 5px #90ffcc)}
-#padWheel [data-kind=speed][aria-pressed=true] span::before{content:'✓ ';color:#90ffcc}
 #padWheel[data-kind=clock],#padWheel [data-kind=clock]{--key:var(--clock)}
 #padWheel[data-page=clock] #wheelType{letter-spacing:0;font-size:.77em;white-space:normal}
 #padWheel [data-kind=clock][aria-pressed=true] .art{filter:drop-shadow(0 0 5px #90ffcc)}
@@ -738,3 +737,27 @@ body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCa
  #hud #belt button{padding:2px}
  #hud #belt small{display:none}
 }
+
+/* Use the current boolean for both the knob and the text, including when
+   the control is reached through another menu. */
+#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed]:not(#truckGrapple)::after,
+#worldRoads::after{
+ content:"";margin-inline-start:auto;flex:0 0 29px;height:17px;border-radius:12px;
+ background:radial-gradient(circle at 8.5px 50%,#f6fbff 5.5px,transparent 6px),#536d80
+}
+#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed=true]:not(#truckGrapple)::after,
+#worldRoads[aria-pressed=true]::after{
+ background:radial-gradient(circle at 20.5px 50%,#0a3541 5.5px,transparent 6px),#85efd0
+}
+#menu #skySwitches i::before,#menu #weatherSwitch::after{
+ content:"Off";color:#ccddeb;font:700 12px Inter,system-ui
+}
+#menu #skySwitches i{margin-left:auto;margin-inline-start:auto}
+#menu #skySwitches i::before{position:absolute;right:calc(100% + 6px);line-height:17px}
+#menu #skySwitches button{padding-right:48px;min-height:50px}
+#menu #skySwitches i{margin-right:-36px}
+#menu #skySwitches [aria-checked=true] i::before,#menu #weatherSwitch[aria-checked=true]::after{content:"On";color:#8dffe0}
+#menu #weatherSwitch{padding:6px 10px;border-radius:16px}
+#menu #skies button[aria-pressed=true]::before{content:"✓";position:absolute;right:6px;top:6px;z-index:1;padding:4px 6px;color:#062732;background:#87f3d3;border-radius:99px}
+#menu #skies button{position:relative}
+#padWheel [data-action] span{z-index:2}

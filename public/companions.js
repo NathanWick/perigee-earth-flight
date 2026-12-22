@@ -307,7 +307,7 @@ const companions=(()=>{
   }
  }
  function follow(p,i,x,y,q,dt,reset){
-  const fish=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type===77
+  const fish=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type>=140||p.type===77
   const swimming=fish&&mesh.waterDepth&&(mesh.waterDepth(x,y)>0||mesh.shoreDistance(x,y)<18||mesh.waterDepth(p.x??x,p.y??y)>0)
   const keep=arrivalRange(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
   const side=i%2?1:-1
@@ -392,11 +392,15 @@ const companions=(()=>{
   animalMotion.animate(p,dt,Math.hypot(p.x-prevX,p.y-prevY),false)
  }
  function adopt(type,id,scale,x,y,a){
+  if(globalThis.worldContent?.speciesEnabled?.(type)===false)return notify('Enable its wildlife pack first')
   if(!s.walk||s.body!==(globalThis.groundId||0)){notify('Explore Earth on foot to adopt');return}
   if(!id){
    do{id=1+Math.floor(Math.random()*4294967294)}while(records.some(p=>p.id===id))
    scale=wildlife[type-27]?.[2]??[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35][type]
   }
+  // Ocean adults can exceed the size of an entire public aquarium.
+  // The portable companion uses its catalogue size, as do spawn eggs.
+  if(type>=140&&scale>=4)scale=wildlife[type-27][2]
   const pet=fromRecord([id,type,scale,species[type],records.length%colors.length])
   if(Number.isFinite(x))Object.assign(pet,{x,y,a})
   records.push(pet);selected=records.length-1
@@ -413,11 +417,13 @@ const companions=(()=>{
   48,54,44,37,37,37,39,40,61,52,52,49,44,40,40,62,48,66,43,43,89, // 79–99
   84,84,80,55,62,65,67,75,88,83,93,61,91,60,96,95, // 100–115
   98,113,90,99,108,72,52,120,62,62,106,106,78,90,76,78,123,62,75,68,108, // 116–136
+  46,108,88, // 137–139
+  27,46,22,32, // 140–143
  ]
  function saddle(r){
   const t=r.type
-  const air=[10,11,17,21,22,23,124,125,126,127,128,129,130,131,132].includes(t)||t>=79&&t<=86
-  const water=t===12||t===24||t>=27&&t<=58||t===77
+  const air=[10,11,17,21,22,23,124,125,126,127,128,129,130,131,132,139].includes(t)||t>=79&&t<=86
+  const water=t===12||t===24||t>=27&&t<=58||t>=140||t===77
   // A temporary display scale lets even a ladybird carry an astronaut.
   // Never mutate a pet's stored size or a zoo exhibit's dimensions.
   const scale=Math.min(3.6,Math.max(r.scale,air?1.48:water?1.52:1.32,t>=61&&t<=65?2.1:0))
@@ -496,6 +502,7 @@ const companions=(()=>{
   if(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.binding))return notify('Finish building first')
   r??=aimed()
   if(!r){openPanel('bonds');return notify('Pick a pet to ride or aim at a nearby animal')}
+  if(globalThis.worldContent?.speciesEnabled?.(r.type)===false)return notify('Enable its wildlife pack first')
   if(r.down||r.journey||r.yard||r.house!=null||r.gateExit)return notify('Bring this animal out of its enclosure first')
   const rig=saddle(r),[x,y]=alpine.local(s),z=alpine.height(s)+s.jump
   if(!s.swim&&(mesh.ceiling(x,y,z)<z+rig.eye+.22||
@@ -510,7 +517,8 @@ const companions=(()=>{
   else if(s.wings){s.wings=s.gliding=false;s.falling=s.jump>.02;s.jv=Math.min(0,s.jv)}
   arm(false);openPanel('')
   const action=typeof pad!=='undefined'&&pad.using?pad.legend('Y dismount · ← camera · RT front'):'E dismount · V camera · Q front'
-  notify((r.name||species[r.type])+' · '+action)
+  const helm=typeof pad!=='undefined'&&pad.using?pad.legend('A rise · B descend · Y dismount'):'Space rise · X descend · Shift boost · E dismount'
+  notify((r.name||species[r.type])+' · '+(r.type===139?helm:action))
  }
  function frontView(){
   if(!s.riding||s.v>.35)return
@@ -562,7 +570,7 @@ const companions=(()=>{
  // Only this player's free animals and the current wildlife simulation
  // accept forces. A camera, a passenger or a network replica has no mass.
  const loose=[]
- const aquatic=t=>t===12||t===24||t>=27&&t<=58||t===77
+ const aquatic=t=>t===12||t===24||t>=27&&t<=58||t>=140||t===77
  function shift(r,dx,dy,spawned,free){
   const x=r.x+dx,y=r.y+dy,w=Math.min(.49,r.scale*.28)
   if(free&&!free(x,y)||mesh.petTrunk?.(x,y,w)||mesh.tallRock?.(x,y,w))return false
@@ -624,7 +632,11 @@ const companions=(()=>{
    if(r.down&&owner!==-5)return
    if(owner===-4&&s.riding?.animal.id===r.id)return
    // Reserve the original packet index for saved pets even on dry land.
-   if(!r.journey&&r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&(r.type===12||r.type===24||r.type>=27&&r.type<=58||r.type===77)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
+   if(!r.journey&&r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&(r.type===12||r.type===24||r.type>=27&&r.type<=58||r.type>=140||r.type===77)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
+   // Keep saved pets (and their IDs) in the roster if the platform
+   // was destroyed. Never display them standing on a missing deck.
+   const home=r.house??(r.journey?.atGate?r.journey.house:null)
+   if(home!=null&&typeof park!=='undefined'&&park.destroyed?.(home))owner=-2
    const j=labels.length*16
    if(j>=slots.length)return
    // Slots 13 and 14 are input until the renderer writes the collar.
@@ -732,18 +744,18 @@ const companions=(()=>{
    r.motion=Math.min(1,p.speed/4)
    const bottom=config[21]+p.h-.98-back
    if(petKeys)petKeys[j/16]=r.id||0
-   slots.set([r.id&65535,r.id>>>16,r.type,x,y,r.a,scale,r.phase,r.motion,0,-6,0,0,bottom,-1,0],j)
+   slots.set([r.id&65535,r.id>>>16,r.type,x,y,r.a,scale,r.phase,r.motion,0,-6,0,riding.bank||0,bottom,-1,0],j)
    if(tails){tails[j/8]=x-slots[j+3];tails[j/8+1]=y-slots[j+4]}
    labels.push(r)
   }
   if(riding&&!riding.animal.group)saddleSlot()
   if(s.walk)for(const r of records){
-   if(r.down||riding?.animal===r||r.house!=null||r.journey||r.yard)continue
+   if(r.down||riding?.animal===r||r.house!=null||r.journey||r.yard||globalThis.worldContent?.speciesEnabled?.(r.type)===false)continue
    follow(r,walking++,x,y,s,dt,reset&&!r.leaveGate)
    r.leaveGate=false
   }
   records.forEach(r=>{
-   if(r.down||riding?.animal===r)return
+   if(r.down||riding?.animal===r||globalThis.worldContent?.speciesEnabled?.(r.type)===false)return
    if(r.house!=null){
     park.pose(r,clock);push(r,-1)
     return

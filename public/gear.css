@@ -1,0 +1,81 @@
+#equipment{width:min(924px,96vw);max-width:96vw;max-height:96dvh;padding:0;color:#f4fbff;overflow:auto;background:linear-gradient(120deg,#0d2436,#071625 65%);border:1px solid #a1e5ff49;box-shadow:0 30px 120px #000b}
+#equipment::backdrop{background:#02091b9c;backdrop-filter:blur(9px)}
+#equipment .kitTop{display:flex;align-items:center;padding:15px 21px;gap:15px;border-bottom:1px solid #adeaff20}
+#equipment h2,#equipment h3{margin:0;font:27px Space,system-ui}
+#equipment h3{font-size:20px;margin-bottom:13px}
+#kitStats{margin-left:auto;color:#83eedc;font:14px Mono,monospace;white-space:pre}
+#kitExit,.kitTurn button{width:38px;height:38px;flex-shrink:0;font-size:24px}
+#equipment .kitBody{display:grid;grid-template-columns:21% 44% 35%;padding:19px}
+#equipment .kitSlots,#kitChoices{display:flex;flex-direction:column;gap:7px}
+#equipment :where(.kitSlots,#kitChoices) button{padding:10px;justify-content:flex-start;gap:10px;text-align:left;border-radius:13px;background:#b2e1ff08;border-color:#ccefff24}
+#equipment .kitSlots button{flex:1}
+#equipment button[aria-pressed=true]{background:#123b4b;border-color:#73dfef}
+#equipment button:enabled:hover{background:#19445a}
+#equipment button:focus-visible,.gamepad #equipment button:focus{outline:2px solid #f4ce77;outline-offset:1px}
+#equipment button:disabled{background:#0002;color:#99afc4;cursor:default}
+#equipment svg{width:32px;height:32px;flex:none}
+#equipment i{display:flex;align-items:center}
+#equipment span{font:15px Space,system-ui;overflow-wrap:anywhere}
+#equipment small{display:block;font:12px Inter,system-ui;color:#a9c6d8;padding-top:3px}
+#equipment em{margin-left:auto;font:12px Mono,monospace;color:#92efe2}
+#equipment :disabled em{color:#fbd289}
+#equipment :disabled svg{opacity:.68}
+#equipment .kitView{position:relative;min-height:380px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#26789249,transparent 67%)}
+#equipment .kitView:before{content:"";position:absolute;bottom:14%;width:55%;height:7%;background:radial-gradient(#000c,#41738e2e 65%,transparent 70%);box-shadow:0 0 0 1px #81e8fe33,inset 0 0 8px #7feaff22;border-radius:50%}
+#equipment canvas{position:absolute;width:100%;height:calc(100% - 41px);top:0;object-fit:contain;touch-action:none;cursor:grab;filter:drop-shadow(0 10px 12px #0004)}
+#equipment canvas:active{cursor:grabbing}
+#equipment .kitTurn{position:absolute;bottom:0;display:flex;gap:19px;align-items:center}
+#equipment .kitOptions{padding:8px 0 0 9px;border-left:1px solid #bdedff16;display:flex;flex-direction:column}
+#kitChoices{max-height:min(330px,48vh);overflow:auto;scrollbar-width:thin;padding:3px}
+#kitGuide{display:none}
+.gamepad #kitGuide{display:block;color:#b3ecdf;font:12px/1.55 Space,system-ui;margin:0 3px 10px}
+#kitHelp{font:13px/1.5 Inter,system-ui;color:#a4bdce;margin:13px 3px}
+#equipment .kitGroup{display:flex;gap:7px;margin-top:auto}
+#equipment .kitGroup button{flex:1;font:13px Space,system-ui;padding:12px 8px;border-radius:11px}
+#equipment #kitSet{flex:1.45}
+#equipment #kitSet:enabled{background:#86eedb;color:#082530}
+#trailBag #gearFromPack{color:#92fff0;justify-content:center}
+@media(max-width:790px){
+ #equipment .kitBody{grid-template-columns:18% 41% 41%;padding:10px}
+ #equipment .kitSlots button{flex-direction:column;text-align:center;gap:3px;padding:5px}
+ #equipment .kitSlots small{display:none}
+ #equipment .kitSlots svg{height:23px}
+ #equipment span{font-size:13px}
+ #equipment :where(.kitSlots,#kitChoices) button{gap:6px}
+ #equipment #kitChoices button{padding:8px 6px}
+ #kitStats{font-size:12px}
+}
+@media(max-width:610px) and (orientation:portrait){
+ #equipment .kitBody{display:flex;flex-direction:column;gap:7px}
+ #equipment .kitTop{padding:10px;gap:8px}
+ #equipment h2,#equipment h3{font-size:18px}
+ #equipment h3{display:none}
+ #equipment .kitView{order:-1;min-height:clamp(160px,32dvh,320px)}
+ #equipment .kitTurn{left:4%;right:4%;top:45%;bottom:auto;justify-content:space-between}
+ #equipment #kitPilot{display:none}
+ #equipment canvas{height:100%}
+ #equipment .kitView:before{bottom:9%;width:40%}
+ #equipment span{font-size:11px}
+ #equipment .kitSlots{flex-direction:row;gap:3px}
+ #equipment .kitSlots span{white-space:nowrap;font-size:clamp(9px,2.65vw,11px)}
+ #equipment .kitSlots button{padding:6px 1px}
+ #equipment .kitSlots svg{width:23px}
+ #equipment .kitOptions{padding:0;border:none}
+ #kitChoices{max-height:31dvh}
+ #kitChoices strong{font-size:14px}
+ #kitHelp{font-size:12px;margin:7px 3px}
+ #kitStats{white-space:normal;text-align:right;font-size:11px}
+}
+@media(max-height:525px) and (orientation:landscape){
+ #equipment .kitBody{padding:7px;grid-template-columns:15% 38% 47%}
+ #equipment .kitView{min-height:260px}
+ #equipment .kitSlots button{flex-direction:row;padding:3px;gap:2px}
+ #equipment .kitSlots :is(svg,i){width:19px;height:19px}
+ #equipment .kitSlots small,#equipment h3{display:none}
+ #equipment .kitTop{padding:5px 10px}
+ #equipment h2{font-size:18px}
+ #equipment #kitChoices button{padding:5px}
+ #equipment .kitOptions{padding-top:0}
+ #kitHelp{font-size:11px;margin:6px}
+ #kitChoices{max-height:43dvh}
+}

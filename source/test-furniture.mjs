@@ -224,3 +224,23 @@ for(const tool of [{pickaxe:true},{binding:true},{removing:true},{}, {igniting:t
  assert.equal(camera(.4).useReach,undefined)
 }
 console.log('Drawer use and reach animation work independently of the selected tool')
+
+// A wheel on the river turns an intact rotor. A still lake and dry
+// ground supply no power. A pressure query itself cannot spend the water.
+for(const [x,y,moving] of [[-3600,0,true],[3600,-3600,false],[0,-32,false]]){
+ reset()
+ game.at(x,y-4)
+ const z=wasm.terrainLevel(x,y),wet=wasm.waterDepth(x,y)
+ assert(game.forge.campEdit(0,0,[4,itemKind('wheel'),300,24,0x70432a,x*1000,y*1000,
+  Math.round((z-Math.min(.5,wet))*1000),0,0,0],234))
+ for(let i=0;i<25;i++)frame(1/30)
+ const drive=game.kit.wheelPower(x,y)
+ assert.equal(drive>.01,moving)
+ assert.equal(game.kit.wheelPower(x+10,y),0)
+ assert.equal(wasm.waterDepth(x,y),wet)
+ const paddle=stems[41*16+2]
+ for(let i=0;i<8;i++)frame(1/30)
+ if(moving)assert(Math.abs(stems[41*16+2]-paddle)>.03)
+ assert.equal(wasm.waterDepth(x,y),wet)
+}
+console.log('A submerged wheel turns under current and drives nearby pumps without withdrawing water')

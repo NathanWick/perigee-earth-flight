@@ -67,3 +67,14 @@ for(let i=0;i<6;i+=2){
  assert(controls.fortress.block(controls.at(x,y-8),x+11,y-8,0,80)[1]<4)
 }
 console.log('All three gates accessible both walking and sprinting, towers and landing exclusion passed')
+
+for(let i=0;i<6;i+=2){
+ const x=gates[i],y=gates[i+1]
+ assert(m.edit(x,y,12,44))
+ assert(!controls.fortress.blockedPad(x,y))
+ assert(!controls.fortress.approach(controls.at(x,y+1)))
+ assert.equal(controls.fortress.block(controls.at(x,y-8),x+11,y-8,0,80)[1],80)
+}
+m.resetWorld()
+assert(controls.fortress.blockedPad(gates[0],gates[1]))
+console.log('Demolished keep loses walls, gate portal and landing exclusion until undo')

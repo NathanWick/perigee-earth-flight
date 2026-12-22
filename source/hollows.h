@@ -171,6 +171,9 @@ API(tube) int tube(float x,float y){
 API(tubePath) float path(float x,float y,int lane){
  Site s=site(x,y);if(!zone(s))return x;return x-s.x+axis(s.y,s)+(lane?offset(s.y,s.id):0);
 }
+API(tubeBed) float bed(float x,float y){
+ Site s=site(x,y);return inside(s)?floor(s.y,s,0):-1e8f;
+}
 API(tubeZone) int near(float x,float y){return zone(site(x,y));}
 float surface(float x,float y,float z,Site s){
  // A distant edge of a cave apron can overlap an unrelated river.

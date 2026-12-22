@@ -219,6 +219,7 @@ globalThis.fieldItems=(()=>{
      }
     }
     items.push(o)
+    if(o.cargo)globalThis.cargo?.attach?.(o)
     if(o.id&&!o.kind&&!o.patient?.pet)m.defeat(o.id,s.time+1e9)
    }
   }catch{notify('Loose items could not be loaded')}
@@ -236,7 +237,8 @@ globalThis.fieldItems=(()=>{
   return o
  }
  function remove(o){const i=items.indexOf(o);if(i>=0)items.splice(i,1)}
- function available(){return s.walk&&!s.trip&&(s.body||0)===(globalThis.groundId||0)&&!s.climb&&!s.riding&&!s.rover&&!fieldcraft.seated&&!fieldcraft.placing&&!room}
+ function available(){return s.walk&&!s.trip&&(s.body||0)===(globalThis.groundId||0)&&!s.climb&&!s.riding&&!s.rover&&!fieldcraft.seated&&!fieldcraft.placing&&!room&&
+   globalThis.cargo?.holding==null&&!globalThis.cargo?.box?.held&&!globalThis.plumbing?.holding}
  const supports=new WeakMap(),nudges=new WeakMap(),carried=new Map()
  function support(o,m){
   if(o.anchor){
@@ -276,6 +278,7 @@ globalThis.fieldItems=(()=>{
  function target(m,x,y,eye,dir){
   let best=Infinity,found
   function test(o,body){
+   if(o.cargo)return
    if(body&&((o.kind||o.ref)&&!o.patient||o.age<.25||o.patient&&Math.hypot(o.vx,o.vy,o.vz)>2))return
    const a=o.x-x,b=o.y-y,h=o.z-eye+(body ? .34*o.scale : height(o))
    const d=a*dir[0]+b*dir[1]+h*dir[2]
@@ -321,7 +324,7 @@ globalThis.fieldItems=(()=>{
    const range=o=>o===held?-1:Math.hypot(o.x-x,o.y-y)
    nearby.sort((a,b)=>range(a)-range(b))
   }
-  for(const o of nearby)if(o!==held)support(o,m)
+  for(const o of nearby)if(o!==held&&!o.cargo)support(o,m)
   if(picker){
    const {o}=picker
    if(!items.includes(o)||(!o.anchor&&![3,9].includes(o.kind))||Math.hypot(o.x-x,o.y-y)>3.65||paused||panel)close()
@@ -380,7 +383,7 @@ globalThis.fieldItems=(()=>{
     p={x:p.x+(task.o.x-p.x)*t,y:p.y+(task.o.y-p.y)*t,z:p.z+.16*Math.sin(t*Math.PI)}
    }
    const targeted=o===focus||o===picker?.o
-   if(o!==held&&!o.anchor){
+   if(o!==held&&!o.anchor&&!o.cargo){
     const r=o.kind?[.25,.28,.11,.17,.11,.24,.18,.21,.16,.16,.08,.24,.19,.24,.24][o.kind]:.45*o.scale
     const h=height(o)
     if(Math.abs(x-p.x)<10&&Math.abs(y-p.y)<10)solids.push({x:p.x,y:p.y,z:p.z,r,h})
@@ -422,10 +425,32 @@ globalThis.fieldItems=(()=>{
   close();hover=null;slides.delete(o);held=o;focus=site=null;label=''
   notify(name(o)+' · Aim at a table or the ground')
  }
+ function dimensions(o){
+  const [a,b]=footprint(o)
+  // Large objects keep their real extents in the basket. Weight sets
+  // the impulse needed to launch a stone, a feather or a full carcass.
+  const weight=[18*o.scale**3,.32,1.7,.42,.03,.85,.9,2,2.3,.28,.09,1.8,.4,.8,1.2][o.kind]
+  return {width:2*a,depth:2*b,height:height(o),weight}
+ }
+ function releaseCargo(record){
+  if(!held||held.patient||!items.includes(held))return false
+  slides.delete(held)
+  delete held.anchor
+  held.cargo=record
+  hover=spot=focus=held=null;label=''
+  return true
+ }
+ function liftCargo(o){
+  if(!o.cargo||held||!items.includes(o)||!available())return false
+  delete o.cargo
+  lift(o)
+  return true
+ }
  function use(){
   if(!available()||paused||panel)return false
   if(task||picker)return controls('Enter')
   if(held){
+   if(!held.patient&&globalThis.cargo?.deposit?.())return true
    if(!spot){notify('Aim at a clear spot');return true}
    if(spot.anchor){
     if(!arrange(held,false,null,spot.anchor)){hover=null;notify(bigger);return true}
@@ -534,7 +559,7 @@ globalThis.fieldItems=(()=>{
   if(!options.length)add('Pick up','Move this piece','M6 18l10-10 10 10M16 8v21',()=>lift(o))
   show(o,options)
  }
- return {solids,groundBodies:()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&o!==held),
+ return {solids,dimensions,releaseCargo,liftCargo,groundBodies:()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,take,get canTake(){return !!focus?.anchor},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){if(progress?.[0]>0)for(let i=0;i<3;i++)progress[1+i]-=delta[i]},
   treating:id=>items.some(o=>o.patient?.kind&&o.patient.id===id),

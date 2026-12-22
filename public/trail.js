@@ -8,6 +8,7 @@ const trail=(()=>{
  // Keep a handful of pre-existing wilderness sentinels at their original
  // homes. No generated camps or duplicated quest givers across the grid.
  const patrols=[[-3736,-19],[-3425,51],[97,3599],[-3607,3679],[3594,-3520],[3603,-124],[174,1630]].map(([x,y])=>({kind:3,x,y,id:[3,x,y].join(':')}))
+ const roster=residents.concat(patrols)
  // Goal numbers also identify the exact objective in the shared event log.
  // The first three retain the original save format and reward counters.
  const goals=[
@@ -38,10 +39,11 @@ const trail=(()=>{
   const bird=/bird|eagle|flamingo|parrot|macaw|starling|duck|swan|owl|puffin|toucan|peacock|fisher|penguin/i.test(name)
   const bear=/bear/i.test(name),heavy=/bison|elephant|rhino|hippo|whale|giraffe|walrus/i.test(name)
   const size=profile?.scale||1
-  const max=bear?155:heavy?206:bird?30:Math.max(14,Math.round(60*size))
+  const definition=globalThis.worldContent?.profile?.('animal',t)
+  const max=definition?.hp??(bear?155:heavy?206:bird?30:Math.max(14,Math.round(60*size)))
   const bold=bear||profile?.response==='bold'&&size>=.75
   const hunt=bold&&(bear||profile?.food==='hunt')
-  return {bird,bear,max,bold,hunt,scale:size,damage:bear?29:heavy?34:Math.round(10+6*size)}
+  return {bird,bear,max,bold,hunt,scale:size,damage:definition?.damage??(bear?29:heavy?34:Math.round(10+6*size))}
  })
  const maxHealth=o=>o.kind===3?90:o.kind?100:traits[o.type]?.max||60
  const mobility=v=>v?.length?Math.max(.24,1-.29*(2-v[4]-v[5])-.18*(1-v[1])):1
@@ -99,6 +101,7 @@ const trail=(()=>{
   state.hp-=lost;lastWound=clock
   const died=state.hp<=0
   if(died){
+   globalThis.marketTrip?.incident('casualty')
    state.deaths++;state.hp=100;state.condition=whole();grace=clock+7
    const point=spawn||home()
    if(s.riding&&typeof companions!=='undefined')companions.dismount()
@@ -464,7 +467,7 @@ const trail=(()=>{
     if(lock.get(id)>s.time)return false
     if(lock.size>=128)lock.clear()
     lock.set(id,s.time+2)
-    const site=o.kind&&sites.find(p=>p.id===id)
+    const site=o.kind&&roster.find(p=>p.id===id)
     liveWorld.post([10,o.kind||0,o.kind?0:id,o.type||0,o.x,o.y,o.z,o.k||1,o.a??o.facing??0,vx,vy,vz,+critical,site?.x||0,site?.y||0])
    }else crash(o,vx,vy,vz,critical)
    return true
@@ -481,6 +484,7 @@ const trail=(()=>{
   const id=visitor?o.ref.id:o.id
   const life=online()?critical?35:6:critical?180:5
   if(age>=life)return
+  if(critical&&!online())globalThis.marketTrip?.incident('casualty')
   const body=fall({...o,id}, {x:o.x-vx,y:o.y-vy})
   Object.assign(body,{vx,vy,vz,spin:2+vz*.5,stamp:s.time-age})
   if(!pet){
@@ -683,14 +687,20 @@ const trail=(()=>{
    const rank=o.rank
    o.until=0;alertActor(o,src,rank,true);o.planAt=clock+.45
   }
+  // Rangers keep their post available to visitors. In cold or hot
+  // conditions they shorten the walk and take breaks between greetings.
+  const season=!active&&o.kind>=4&&globalThis.worldClimate?.at(o.x,o.y,o.z)
+  const cold=season&&season.temperature<10,hot=season&&season.temperature>24
+  const resting=(cold||hot)&&(clock+o.resolve*12)%16<6
+  if(resting)o.mode=cold?'Warming up':'Cooling off'
   // An idle sentinel has a separate patrol goal. Never integrate both.
-  const moving=!active&&o.kind===3?0:walkActor(o,active?o.gx:item.x,active?o.gy:item.y,
+  const moving=!active&&(o.kind===3||resting)?0:walkActor(o,active?o.gx:item.x,active?o.gy:item.y,
    !active?1.55:retreat?3.35+.34*o.resolve:1.6,dt)
   if(!moving&&!(o.kind===3&&!active)){
    const angle=(o.mode==='Checking'?Math.atan2(o.watchY-o.y,o.watchX-o.x):Math.atan2(y-o.y,x-o.x))-o.facing
    o.facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*6))
   }
-  const wave=!active&&o.kind!==3&&d<5&&d>1.5&&clock%9<1.45
+  const wave=!active&&!resting&&o.kind!==3&&d<5&&d>1.5&&clock%9<1.45
   const pose=[o.mode==='Hands up',wave||o.mode==='Warning',active&&!moving&&o.rank>=2]
   for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+pose[i]-gestures[j])*(1-Math.exp(-dt*9))}
   return moving
@@ -707,13 +717,14 @@ const trail=(()=>{
  }
  let bound=false
  function attach(mesh,config){
+  globalThis.gear?.attach(mesh,config)
   if(!bound&&typeof fieldcraft!=='undefined'){fieldcraft.axeButton?.(use,action,press);bound=true}
   dims=new Float32Array(mesh.memory.buffer,mesh.trailSizes(),4096)
   wildOffset=mesh.trailOffsets?new Float32Array(mesh.memory.buffer,mesh.trailOffsets(),4096):new Float32Array(4096)
   phases=mesh.trailPhases?new Float32Array(mesh.memory.buffer,mesh.trailPhases(),64):null
   gestures=new Float32Array(mesh.memory.buffer,mesh.trailGestures(),192)
   m=mesh;c=config;syncWraps();syncCuts();actorKeys=m.actorKeys&&new Uint32Array(m.memory.buffer,m.actorKeys(),64);scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
-  key=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
+  key=null;stations=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
  const spadeModes=['Dig','Fill','Level','Dev','Cavern']
@@ -906,7 +917,7 @@ const trail=(()=>{
   story.textContent+='\nDeaths '+state.deaths+(injured.length?' · '+injured.join(' · '):'')
   hp.textContent=state.hp+' HP  ·  '+(injured.at(-1)||protection()+'% armor')
  }
- function protection(){return (state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
+ function protection(){return globalThis.gear?.armor??(state.armor&1?12:0)+(state.armor&2?30:0)+(state.armor&4?13:0)}
  // Keep old save slot numbers and shortcuts, with one visible slot per tool.
  // Keep the prior tool in the save, but suspend its targeting and
  // actions while the hoe owns both hands. Ranger AI still runs.
@@ -982,17 +993,50 @@ const trail=(()=>{
  })
  parts.forEach((part,i)=>{
   const b=html('button','armor'+i,arm,part+' +'+[12,30,13][i]+'%')
-  b.onclick=()=>{state.armor^=1<<i;save();refresh()}
+  b.onclick=()=>{
+   if(globalThis.gear){
+    const socket=['head','torso','boots'][i]
+    return globalThis.gear.wear(socket,state.armor&1<<i?null:'set-pioneer.'+socket)
+   }
+   state.armor^=1<<i;save();refresh()
+  }
  })
+ if(globalThis.gear){
+  html('button','gearFromPack',gearBox,'Equipment').onclick=()=>globalThis.gear.open()
+  globalThis.gear.connect({legacy:state.armor,armor:bits=>{state.armor=bits;refresh()},select,save,hand:()=>state.hand})
+ }
  refresh()
- // The roster is independent of the objective. Re-read footing after an
- // edit without shifting the ranger or moving the return marker.
+ // Rebuild only on a change to the impact journal. Patrols at an
+ // erased camp are gone. Essential quest NPCs respawn on safe ground
+ // beyond the rim. Keep original roster coordinates as wire IDs.
+ let stations,stationRevision
+ function shelter(o){
+  if(!m.impactArea?.(o.x,o.y,0))return o
+  if(o.kind===3)return null
+  for(let d=8;d<4e6;d*=1.65)for(let i=0;i<12;i++){
+   const a=(i+o.kind*4)*Math.PI/6,x=o.x+d*Math.cos(a),y=o.y+d*Math.sin(a)
+   if(m.impactArea(x,y,3)||m.waterDepth(x,y)>.1||m.modified(Math.floor(x),Math.floor(y)))continue
+   const z=m.elevation(x,y)
+   if(m.petObstacle?.(x,y,z,.45)||m.ceiling(x,y,z)<z+2)continue
+   return {...o,x,y}
+  }
+  return null
+ }
+ function rangerAt(job){
+  const home=residents[job]
+  return guards.get(home.id)||sites.find(o=>o.id===home.id)||home
+ }
  const distance=(a,x,y)=>Math.hypot(a.x-x,a.y-y)
  function locate(x,y){
   const revision=m.worldRevision()
   if(revision===key)return
   key=revision
-  sites=residents.concat(patrols).map(o=>({...o,z:m.footing(o.x,o.y,m.terrainLevel(o.x,o.y)+1.5)}))
+  const version=m.impactVersion?.()
+  if(!stations||stationRevision!==version){
+   stationRevision=version
+   stations=roster.map(shelter).filter(Boolean)
+  }
+  sites=stations.map(o=>({...o,z:m.footing(o.x,o.y,m.terrainLevel(o.x,o.y)+1.5)}))
   guards.clear();waterCache=null;lastSearch=-3
  }
  function closest(arr,test,x,y){
@@ -1065,7 +1109,7 @@ const trail=(()=>{
   return list
  }
  function aim(q,x,y){
-  if(q.ready)return {...(guards.get(residents[q.job].id)||residents[q.job]),name:'Return to '+rangers[q.job]}
+  if(q.ready)return {...rangerAt(q.job),name:'Return to '+rangers[q.job]}
   const g=goals[q.goal]
   if(g.job===0){
    const o=water(x,y,g.basin)
@@ -1107,12 +1151,32 @@ const trail=(()=>{
   if(typeof room!=='undefined'&&room&&!assisting)liveWorld.post([3,goal,...alpine.local(s)])
   notify('Objective complete · Return to '+rangers[q.job])
  }
+ function jobOffers(job){
+  const primary=job===2?[2,6,7][state.done[2]%3]:job
+  const alt=job===1?3+state.done[1]%3:job===0&&state.done[0]?8:null
+  return alt===null?[primary]:[primary,alt]
+ }
+ // A pin is a route, never a remote quest acceptance. Pending jobs point to
+ // the moving ranger, accepted ones inherit the exact live quest objective.
+ function guideJobs(){
+  const q=state.quest
+  return goals.map((g,type)=>{
+   const {job}=g,active=q?.goal===type,available=jobOffers(job).includes(type)
+   const ready=active&&q.ready
+   const location=m?.impactArea?.(residents[job].x,residents[job].y,0)?' beyond the crater rim.':' on Pinecrest Green.'
+   const objective=active?directions(q):available?'Talk to '+rangers[job]+location:'Finish more jobs for '+rangers[job]+' to unlock this offer.'
+   return {type,name:g.title,description:g.request,objective,ranger:rangers[job],animal:g.type,available,active,ready,
+    destination(){
+     if(active&&!ready)return target
+     return rangerAt(job)
+    }}
+  })
+ }
  function converse(){
   const npc=nearest
   if(!npc)return
   const job=npc.kind-4,q=state.quest,same=q?.job===job
-  const offered=job===2?[2,6,7][state.done[2]%3]:job
-  const alt=job===1?3+state.done[1]%3:job===0&&state.done[0]?8:null
+  const [offered,alt=null]=jobOffers(job)
   menu(true);$('menu').close()
   sheet.querySelector('small').textContent=rangers[job]+'  /  PINECREST GREEN'
   const main=$('takeJob'),other=$('otherJob'),info=$('jobInfo')
@@ -1137,7 +1201,8 @@ const trail=(()=>{
     if(ready){
      if(job===0){state.full=false;state.source=0}
      repair(100);state.done[job]++;state.quest=null;fieldcraft.reward(3)
-     notify('Quest complete · +3 logs · Full health')
+     const reward=globalThis.gear?.reward('quest',q.goal+'/'+state.done[job])
+     notify('Quest complete · +3 logs · Full health'+(reward?' · '+reward.name:''))
     }else if(!same){
      state.quest={job,goal,x:npc.x,y:npc.y,id:npc.id,ready:supplied}
      notify(supplied?'Tin ready · Talk to Mira':g.title)
@@ -1151,7 +1216,7 @@ const trail=(()=>{
  $('tradeGoods').onclick=()=>{sheet.close();fieldcraft.market(true)}
  $('later').onclick=()=>{sheet.close();menu(false)}
  sheet.oncancel=e=>{e.preventDefault();$('later').click()}
- talk.onclick=()=>{if(!takeReading())converse()}
+ talk.onclick=()=>{if(!globalThis.gear?.collect()&&!takeReading())converse()}
  function clear(o,x,y){
   const z=c[21]+1.4,to=o.kind?o.z+1:o.z
   for(let t=.1;t<.96;t+=.08){
@@ -1300,14 +1365,14 @@ const trail=(()=>{
    return true
   }
   if(victim.ref){hurt(victim,true,0,true,part);return true}
-  const site=sites.find(a=>a.id===victim.id)||victim
+  const site=roster.find(a=>a.id===victim.id)||victim
   liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,site.x,site.y,part,1])
   hitUntil=clock+.18;return true
  }
  // Slit coordinates travel with the target, including on co-op clients.
  // A glancing swing inside the melee cone may miss the centre ray. In
  // that case the contact is the near flank at the height of the blade.
- const personKey=o=>1+[...residents,...patrols].findIndex(p=>p.id===o.id)
+ const personKey=o=>1+roster.findIndex(p=>p.id===o.id)
  function bladePoint(o,x,y){
   const z=c[21]+1.72+(s.jump||0),ray=[c[13],c[14],c[15]]
   const k=o.kind?1:Math.max(.12,o.k||1),a=o.renderYaw??o.a??o.facing??0
@@ -1351,7 +1416,7 @@ const trail=(()=>{
   const key=victim.kind?personKey(victim):victim.ref?.id||victim.ref?.cutKey||victim.id
   const cut=bladeProbe(key,+!!victim.kind,angle)?.cut||[...bladePoint(victim,x,y),angle,0]
   if(typeof room!=='undefined'&&room){
-   const base=sites.find(site=>site.id===victim.id)||victim
+   const base=roster.find(site=>site.id===victim.id)||victim
    liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,base.x,base.y,0,heavy?3:0,...cut])
    hitUntil=clock+.18
    return
@@ -1375,7 +1440,7 @@ const trail=(()=>{
   if(age<1.3)respond(src,o)
   const injuries=o.ref?labWounds:wounds
   const max=maxHealth(o),record=injuries.get(o.id)||{hp:max,condition:whole()}
-  const strength=rifle?68:mine&&!online()&&state.hand===1&&fieldcraft.goods?.sword?48:32
+  const strength=rifle?68:mine&&!online()&&state.hand===1?(fieldcraft.goods?.sword?48:32)+(globalThis.gear?.power||0):32
   record.hp-=wound(record.condition,part,heavy?strength*1.75:strength,max)
   const health=record.hp
   if(!o.ref&&!o.kind){
@@ -1391,6 +1456,7 @@ const trail=(()=>{
    return
   }
   injuries.delete(o.id)
+  if(mine)globalThis.marketTrip?.incident('casualty')
   if(flags.falls&&age<2)fall(o,src)
   if(o.ref){
    o.ref.down=true;scared.add(o.ref)
@@ -1416,7 +1482,7 @@ const trail=(()=>{
    if(!a||!m||!online())return
    const [,kind,key,type,x,y,z,k,heading,vx,vy,vz,critical,hx,hy]=a
    const id=kind?[kind,hx,hy].join(':'):key
-   if(kind&&![...residents,...patrols].some(o=>o.id===id))return
+   if(kind&&!roster.some(o=>o.id===id))return
    crash({id,kind,type,x,y,z,k,a:heading},vx,vy,vz,!!critical,event.age)
   })
   liveWorld.on(8,(a,event)=>{
@@ -1439,6 +1505,30 @@ const trail=(()=>{
    if(goals[a[1]].job===0){state.full=true;state.source=a[1]===8?7:m.region(a[2],a[3])}
    assisting=true;complete(a[1],'Completed with your crew');assisting=false
   })
+ }
+ // Called exactly once per new crater, never while loading or undoing
+ // the terrain journal. Native colonies independently test the same
+ // footprint on habitat admission and against their last live position.
+ function impact(x,y,r){
+  if(!m||!(r>0))return
+  function hit(o){
+   if(!(Math.hypot(o.x-x,o.y-y)<r-(o.windHeight||0)))return false
+   const z=o.visualZ??o.z
+   return !Number.isFinite(z)||m.ceiling(o.x,o.y,z)>=9999||m.buriedDepth(o.x,o.y,z)<1
+  }
+  if(typeof spawnLife!=='undefined')spawnLife.impact?.(hit)
+  for(const o of actors)if(hit(o))down.set(o.id,clock+(o.kind===3?65:12))
+  // Use the existing opt-in policy for owned companions. As with other
+  // Dev lab hits, a reset restores the original bonded pet.
+  if(chase())for(const {ref} of party){
+   if(ref.visitor||ref.down||ref===s.riding?.animal||!hit(ref))continue
+   ref.down=true;scared.add(ref)
+  }
+  for(let i=bodies.length-1;i>=0;i--){
+   const b=bodies[i]
+   if(b.patient?.pet||!hit(b))continue
+   bodies.splice(i,1)
+  }
  }
  function blast(amount){
   playerHit(amount,0,'Boulder')
@@ -1611,7 +1701,7 @@ const trail=(()=>{
    return true
   }
   if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true
-  if(k==='KeyF'&&takeReading())return true
+  if(k==='KeyF'&&(globalThis.gear?.collect()||takeReading()))return true
   if(k==='KeyF'&&nearest){converse();return true}
   if(k==='KeyV'&&typeof handlers!=='undefined'){handlers.KeyV();return true}
   if(k==='KeyZ')refresh()
@@ -1685,6 +1775,9 @@ const trail=(()=>{
   tray.hidden=use.hidden=!on
   hp.hidden=!on||state.hp===100
   talk.hidden=way.hidden=true
+  if(globalThis.gear?.frame(on,x,y,c[21])){
+   talk.hidden=false;talk.textContent='Open cave chest · '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'F')
+  }
   c[247]=c[248]=0;nearest=null
   const wide=on&&!!aerial()
   if(holding&&(!on||paused||holding.owner!==s||holding.hand!==state.hand||fieldcraft.placing||
@@ -1935,5 +2028,8 @@ const trail=(()=>{
    ctx.restore()
   }
  }
- return {flush:save,attach,frame,draw,key:keyDown,refreshBelt,guide,autoEquip,assess,noticeBody,calendar,nearby:()=>m?readAnimals().concat(party):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},hide(){$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
+  if(state.full)return false
+  state.full=true;state.source=-1;save();refresh();return true
+ },impact,guideJobs,refreshBelt,guide,autoEquip,assess,noticeBody,calendar,nearby:()=>m?readAnimals().concat(party):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},hide(){$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

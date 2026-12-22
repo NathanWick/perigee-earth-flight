@@ -28,6 +28,8 @@ function visitReserve(i){
  arriveEarth(reservePoint(i),reserves[i][0]+' · Q for field guide')
 }
 function arriveEarth(q,message){
+ // Fast travel leaves any vehicle and its cargo where the driver stepped out.
+ if(s.rover&&typeof buggy!=='undefined')buggy.toggle()
  keepShip(q,s)
  q.time=s.time;q.climate=s.climate;q.cover=s.cover;q.rain=s.rain;q.charge=s.charge
  q.visited=true
@@ -41,7 +43,8 @@ function listReserves(){
  if(river)river.textContent='Riverbank · '+riverStyle()
  $('scoutStatus').textContent='Worldwide shuffle · Each button finds a new place.'
  const mask=scanMask|journalMask
- $('drawerTag').textContent='EARTH  /  '+species.filter((_,i)=>logged(i)).length+' OF '+species.length+' SPECIES'
+ const available=species.map((_,i)=>i).filter(i=>globalThis.worldContent?.speciesEnabled?.(i)!==false)
+ $('drawerTag').textContent='EARTH  /  '+available.filter(i=>logged(i)).length+' OF '+available.length+' SPECIES'
  $('trails').replaceChildren(...[9,3,1,2,5,8,6,7,4,0].map(i=>{
   const [name,desc,x,y,,,group]=reserves[i]
   const card=document.createElement('button')

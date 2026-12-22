@@ -1,0 +1,6 @@
+#waterGauge{margin-top:6px;padding-top:6px;border-top:1px solid #bbecff30;font:11px/1.55 Mono,monospace;color:#afcddb}
+#waterGauge div:nth-child(2){display:flex;justify-content:space-between;gap:2px 4px;flex-wrap:wrap;align-items:baseline}
+#waterGauge i{font-style:normal;color:#d4e9f2}
+#waterGauge i[data-flow=up]{color:#81f8de}
+#waterGauge i[data-flow=down]{color:#ffba86}
+#pacing #waterGauge b{font:13px Space,sans-serif;color:#adf1ff}

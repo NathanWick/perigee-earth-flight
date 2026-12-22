@@ -141,4 +141,11 @@ Harbor seal|Between coastal feeding water and rocky haul-outs|Smooth belly trail
 Walrus|From sea ice to shallow shellfish beds|Broad flipper dents and deep body slides
 Fennec fox|From a dune burrow onto cool night sand|Tiny furry paw marks in a narrow line
 Meerkat|From shared burrows to open scrub and sand|Small four-toed prints with long front claws
+American badger|Across Wisconsin grasslands and open Midwest prairie, digging for ground squirrels|Broad five-toed prints and deep claw marks beside fresh earth
+Unicorn|Grazing at first light in woodland clearings|Pairs of round hoofprints beside silver mane hairs
+Dragon|Riding warm updrafts from a sandstone cliff nest|Talons scored across ledges and golden scales
+Blue whale|Filtering krill in blue water along productive ocean margins|A tall column of spray and a distant low song
+Giant squid|Stalking fish in the dark midwater zone below the sunlit surface|Two long feeding tentacles trailing eight shorter arms
+Goblin shark|Cruising the dark continental slope above deep sediment|A long flat snout over a flexible jaw
+Megalodon|Extinct species · speculative reconstruction in the open ocean|A broad tail crescent and huge serrated teeth
 `.trim().split('\n').map(line=>line.split('|'))

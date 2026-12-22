@@ -8,7 +8,7 @@ const wildlifeTrail=(()=>{
   const ref=alpine.scout(i,joined?(Date.now()/1000)%86400:s.time)
   if(!ref){notify('Preparing habitat…');return}
   const [hx,hy,size,radius,n]=ref,x=ref[9],y=ref[10],lift=ref[11]
-  const q=home(),distance=Math.min(23,Math.max(4,3+size*5+lift*.58+Math.sqrt(n)*size*.54))
+  const q=home(),distance=Math.min(23,Math.max(4,3+size*5+Math.abs(lift)*.58+Math.sqrt(n)*size*.54))
   let best=-Infinity
   const z=alpine.ground(x,y)+lift+size*.42
   for(let j=0;j<24;j++){
@@ -26,6 +26,7 @@ const wildlifeTrail=(()=>{
     best=score
    }
   }
+  if(s.rover&&typeof buggy!=='undefined')buggy.toggle()
   keepShip(q,s)
   for(const k of ['time','climate','cover','rain','charge'])q[k]=s[k]
   q.visited=true;q.tracking={i,hx,hy}

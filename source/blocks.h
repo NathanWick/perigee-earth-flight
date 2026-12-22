@@ -47,12 +47,12 @@ Column* lookup(int x,int y){
 }
 int natural(int x,int y){return int(fl(terrainZ(x+.5f,y+.5f)+.5f));}
 namespace sanctuary {extern int last;}
-namespace joinery {void reset();}
+namespace joinery {void reset();extern U mask[MAXCOL];}
 namespace weather {void resetFoliage();}
 namespace nature::minds{void clearHabits();}
 API(resetWorld) void resetWorld(){
  nature::minds::clearHabits();
- weather::resetFoliage();
+ weather::resetFoliage();damage::reset();
  drawn::clear();framewood::reset();runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
@@ -61,13 +61,13 @@ API(solidAt) int solidAt(int x,int y,int z){
  if(int wood=framewood::solid(x+.5f,y+.5f,z,1))return wood;
  auto c=lookup(x,y);return c?c->get(z):strata::solid(x,y,z+.5f)?7:0;
 }
-API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y);}
+API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y);}
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr||framewood::solid(x+.5f,y+.5f,-50,110);}
 float terrainTop(float x,float y){
  auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y)+runoff::floorShift(x,y);
  return c->top-1+topAt(c->get(c->top-1),x-c->x,y-c->y);
 }
-API(elevation) float elevation(float x,float y){return commons::floor(x,y,1e8f,framewood::floor(x,y,1e8f,terrainTop(x,y)));}
+API(elevation) float elevation(float x,float y){return commons::floor(x,y,1e8f,framewood::floor(x,y,1e8f,highways::floor(x,y,1e8f,terrainTop(x,y))));}
 API(terrainFoot) float terrainFoot(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
  if(!c){
@@ -82,7 +82,7 @@ API(terrainFoot) float terrainFoot(float x,float y,float below){
  return c->base-LOW;
 }
 API(stockFloor) float stockFloor(float x,float y,float below){return framewood::floor(x,y,below,-1e9f);}
-API(footing) float footing(float x,float y,float below){return commons::floor(x,y,below,framewood::floor(x,y,below,terrainFoot(x,y,below)));}
+API(footing) float footing(float x,float y,float below){return commons::floor(x,y,below,framewood::floor(x,y,below,highways::floor(x,y,below,terrainFoot(x,y,below))));}
 float terrainCeiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));
  if(!c)return strata::ceiling(x,y,feet-runoff::floorShift(x,y));
@@ -93,7 +93,7 @@ float terrainCeiling(float x,float y,float feet){
  }
  return 10000;
 }
-API(ceiling) float ceiling(float x,float y,float feet){return commons::ceiling(x,y,feet,framewood::ceiling(x,y,feet,terrainCeiling(x,y,feet)));}
+API(ceiling) float ceiling(float x,float y,float feet){return commons::ceiling(x,y,feet,framewood::ceiling(x,y,feet,highways::ceiling(x,y,feet,terrainCeiling(x,y,feet))));}
 bool change(int x,int y,int z,int mat){
  int idx=hashSlot(x,y);
  if(!slots[idx]){
@@ -136,6 +136,32 @@ int embankment(int x,int y,int heading){
  return placed;
 }
 #include "impact.h"
+// A regional crater changes the analytic bed. A pre-existing voxel
+// column would otherwise keep its old base, roof and collision in midair.
+// Compact only when an occupied cell was hit. Rebuild both indexes
+// without clearing unrelated footprints, stock IDs or player edits.
+void craterColumns(int x,int y,int radius){
+ int write=0;
+ for(int i=0;i<used;i++){
+  auto &c=columns[i];
+  if(sq(c.x+.5f-x)+sq(c.y+.5f-y)<sq(float(radius)))continue;
+  if(i!=write){
+   columns[write]=c;
+   joinery::mask[write]=joinery::mask[i];
+  }
+  ++write;
+ }
+ if(write==used)return;
+ memset(joinery::mask+write,0,(used-write)*sizeof(U));
+ used=write;
+ memset(slots,0,sizeof slots);
+ memset(tracks::buildings,0,sizeof tracks::buildings);
+ for(int i=0;i<used;i++){
+  auto &c=columns[i];
+  slots[hashSlot(c.x,c.y)]=i+1;
+  tracks::registerColumn(i,c.x,c.y);
+ }
+}
 // A surveyed grade must replay from the measured value even if the
 // lake that supplied it has drained or the clock has advanced.
 API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
@@ -163,6 +189,7 @@ API(edit) int edit(int x,int y,int z,int mat){
   bool playerFill=mat==45&&z<0&&z>=-1500000;
   if(playerFill)z=-z;
   if(!regions::add(x,y,z,mat,terrainZ(x,y),playerFill))return 0;
+  if(mat==44){damage::record(x,y,z);craterColumns(x,y,z);}
   if(local&&regions::affectedCount>1)bedCache::baseline=revision;
   stored=false;
   if(mat<47)runoff::regionalChange(x,y,z);
@@ -211,6 +238,12 @@ API(edit) int edit(int x,int y,int z,int mat){
   int r=24-i*i-j*j;if(r<0)continue;
   int k=root(r);
   for(int a=-k;a<=k;a++)total+=change(x+i,y+j,z+a,0);
+ }
+ // An underground blast cannot destroy a house through intact rock.
+ if(total){
+  float dz=z+.5f-terrainZ(x+.5f,y+.5f);
+  if(ab(dz)<5)damage::record(x+.5f,y+.5f,root(25-dz*dz));
+  runoff::changed(x,y,6);
  }
  return total;
 }

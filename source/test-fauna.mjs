@@ -2,10 +2,10 @@ import {readFileSync as read} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-m.prepare();m.bake();m.seedVillage()
+m.prepare();m.bake();m.mythicalEnabled(1);m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256),slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
 const info=Function(read('public/wild.js','utf8')+';return {species,wildlife}')()
-assert.equal(info.species.length,137)
+assert.equal(info.species.length,144)
 const frame=(x,y,yaw,pitch,climate=1,feet=m.elevation(x,y),shot='')=>{
  const a=Math.sin(yaw),b=Math.cos(yaw),u=Math.sin(pitch),v=Math.cos(pitch)
  c.set([x,y,1.72,13,climate===3||climate===6||climate===7?1:0,climate>2?.48:0,1.235,b,-a,0,a*u,b*u,v,a*v,b*v,-u,0])

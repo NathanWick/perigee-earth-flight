@@ -2,6 +2,61 @@
 // A finer population fills sheltered pockets, leaving ridges, verges,
 // meadows, shorelines and the village flight corridor open.
 namespace woodland {
+// Trees supplied by a town or an enclosure have explicit locations.
+// Index them separately from the generated plots. Both populations
+// use the same felling journal, age, climate and construction filters.
+namespace grounds {
+constexpr int capacity=1024;
+struct Plant {Fir tree;U id;int species,next;};
+Plant plants[capacity];
+int heads[capacity],used;
+int slot(int i,int j){return seed(i,j)&(capacity-1);}
+int species(float x,float y,U id){
+ if(!used||id>>24!=0x91)return -1;
+ for(int n=heads[slot(fl(x/16),fl(y/16))];n;n=plants[n-1].next){
+  auto &p=plants[n-1];
+  if(p.id==id&&p.tree.x==x&&p.tree.y==y)return p.species;
+ }
+ return -1;
+}
+API(clearGroundsTrees) void clearGroundsTrees(){
+ if(!used)return;
+ memset(heads,0,sizeof heads);used=0;stored=false;++grove::treeStamp;
+}
+API(groundsTree) int groundsTree(float x,float y,float height,int kind){
+ if(used>=capacity||!(height>=4&&height<=21)||kind<0||kind>15)return 0;
+ int &head=heads[slot(fl(x/16),fl(y/16))];
+ for(int n=head;n;n=plants[n-1].next){
+  auto t=plants[n-1].tree;
+  if(fl(x)==fl(t.x)&&fl(y)==fl(t.y))return 0;
+ }
+ U id=0x91000000u|(seed(fl(x),fl(y))&0xffffff);
+ plants[used]={{x,y,height},id,kind,head};head=++used;
+ stored=false;++grove::treeStamp;
+ return 1;
+}
+Fir current(const Plant &p){
+ auto t=p.tree;
+ t.h*=succession::treeScale(p.id,t.x,t.y);
+ return t;
+}
+template<typename Test> void each(Test test){
+ for(int n=0;n<used;n++)test(current(plants[n]),plants[n].id);
+}
+template<typename Test> bool near(float x,float y,float reach,Test test){
+ if(!used)return false;
+ for(int j=fl((y-reach)/16);j<=fl((y+reach)/16);j++)
+ for(int i=fl((x-reach)/16);i<=fl((x+reach)/16);i++)
+  for(int n=heads[slot(i,j)];n;n=plants[n-1].next){
+   auto &p=plants[n-1];
+   if(fl(p.tree.x/16)!=i||fl(p.tree.y/16)!=j||
+      sq(p.tree.x-x)+sq(p.tree.y-y)>sq(reach))continue;
+   Fir t=current(p);
+   if(!blocked(t)&&test(t,p.id))return true;
+  }
+ return false;
+}
+}
 constexpr int spacing=5;
 struct Plot{int i,j;Fir tree;U id,rev;float ground,mature;B state,species;};
 // One real plot per 10 m square also forms the distant canopy.
@@ -21,7 +76,7 @@ float cover(float x,float y){
  return sm(.26f,.82f,density)*sm(.24f,.62f,.76f*gap+.24f*fringe);
 }
 bool site(float x,float y){
- if(commons::which(x,y)>=0||raceway::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y))return false;
+ if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y))return false;
  if(district::ready){
   if(district::weight(x,y)>.16f)return false;
   auto line=district::at(x,y);
@@ -65,10 +120,15 @@ Plot *at(int i,int j){
  p.tree.h=p.mature*succession::treeScale(p.id,p.tree.x,p.tree.y);
  auto t=p.tree;
  // Settled wood must not erase a journaled stump beneath it.
- if(blocked(t))return nullptr;
+ U stamp=bedCache::at(t.x,t.y);
+ if(p.rev!=stamp){
+  p.ground=terrainZ(t.x,t.y);p.species=0;p.rev=stamp;
+ }
+ if(blocked(t,p.ground))return nullptr;
  return &p;
 }
 template<typename Test> bool visit(float x,float y,float reach,Test test){
+ if(grounds::near(x,y,reach,test))return true;
  for(int j=fl((y-reach)/spacing);j<=fl((y+reach)/spacing);j++)
  for(int i=fl((x-reach)/spacing);i<=fl((x+reach)/spacing);i++)
   if(auto p=at(i,j))if(test(p->tree,p->id))return true;

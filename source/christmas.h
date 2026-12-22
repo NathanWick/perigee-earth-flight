@@ -1,6 +1,6 @@
 // Seasonal props share the depth buffer, sun pass and world coordinates.
 namespace winter {
-bool inView(V center,float radius){return shadowPass||visible(center,radius);}
+bool inView(V center,float radius){return (shadowPass||visible(center,radius))&&!impactArea(center.x,center.y);}
 const V velvet=rgb(0xd71335),gold=rgb(0xffc545),fir=rgb(0x086143),ice=rgb(0xf7fcff);
 constexpr U lamps[]={0xff334d,0xffdc67,0x47ffba,0xffdf88,0x73c7ff,0xff5d64};
 void bulb(V p,float r,int i){
@@ -145,6 +145,7 @@ void square(){
 void flurry(){
  if(params[131]||params[132]||params[134]>=3||wet>.1f||h>105)return;
  float weight=sm(970,560,mx(ab(X),ab(Y)))*sm(105,55,h);
+ if(climate::enabled)weight*=planet::id?0:sm(12,5,climate::at(Y,Z,.65f).temperature);
  if(weight<.01f)return;
  auto wrap=[](float a){return a-24*fl((a+12)/24);};
  for(int i=0;i<2300;i++){

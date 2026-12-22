@@ -14,7 +14,7 @@ const park=(()=>{
  // Preserve the original 56 house addresses. Match a resident species
  // first. The remaining species have a dedicated biome in a guest house.
  const guestHomes=[
-  [5,'Reef aquarium',12,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,46,48,49,50,51,52,53,54,55,56,58],
+  [5,'Reef aquarium',12,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,46,48,49,50,51,52,53,54,55,56,58,140,141,142,143],
   [6,'River aquarium',24,43,44,45,47],
   [13,'Desert terrarium',62],
   [19,'Woodland terrarium',64],
@@ -24,11 +24,11 @@ const park=(()=>{
   [33,'Forest insectarium',87,88,89,90,91,92,93,95,99],
   [34,'Canopy aviary',21,130],
   [38,'Rocky coast',131,133,134],
-  [41,'Alpine meadow',8,20,26,114,118],
+  [41,'Alpine meadow',8,20,26,114,118,139],
   [43,'Savanna',2,13,14,15],
-  [46,'Woodland glade',1,4,5,6,9,25,113,115],
+  [46,'Woodland glade',1,4,5,6,9,25,113,115,137],
   [49,'Wild cat ridge',16,109,110],
-  [51,'Paws & pasture',7,100,101,102,103,104,105,106,116,117,119,120,121],
+  [51,'Paws & pasture',7,100,101,102,103,104,105,106,116,117,119,120,121,138],
   [54,'Dune burrows',19,135,136]
  ]
  const homes=new Map(),habitats=[]
@@ -66,8 +66,9 @@ const park=(()=>{
  }
  const number=i=>String(i+1).padStart(2,'0')
  const center=i=>[220.5+20*(i%7),-69.5+20*Math.floor(i/7)]
- const vacant=i=>Number.isInteger(i)&&types[i]===-1
- const birds=t=>t===10||t===21||t===22||t>=126&&t<=131
+ const destroyed=i=>!!mesh?.habitatDestroyed?.(i)
+ const vacant=i=>Number.isInteger(i)&&types[i]===-1&&!destroyed(i)
+ const birds=t=>t===139||t===10||t===21||t===22||t>=126&&t<=131
  function near(x,y){
   if(x<210.5||x>=350.5||y< -79.5||y>=80.5)return -1
   return Math.floor((x-210.5)/20)+7*Math.floor((y+79.5)/20)
@@ -78,7 +79,7 @@ const park=(()=>{
   id:0,type,house,scale:type===97||type===98?.95:Math.max(.55,Math.min(1.6,wildlife[type-27]?.[2]??1)),
   name:species[type],color:0,resident:true
  })
- const exhibit=i=>!companions.vacated(i)&&!companions.reserved(i)&&!herd.reserved(i)?residents[i]:null
+ const exhibit=i=>!destroyed(i)&&!companions.vacated(i)&&!companions.reserved(i)&&!herd.reserved(i)?residents[i]:null
  const address=r=>r.house??r.journey?.house
  const capacity=i=>companions.span(i)+herd.span(i)
  const slot=r=>(r.penSlot||0)+(r.group?companions.span(address(r)):0)
@@ -294,7 +295,7 @@ const park=(()=>{
  function lights(x,y,c){
   if(c[174]>=1||c[192]>=4)return
   const i=near(x,y)
-  if(i<0)return
+  if(i<0||destroyed(i))return
   const [u,v]=center(i)
   const h=c[21]+c[2],distance=Math.hypot(x-u,y-v+1.45)
   const weight=Math.min(1,Math.max(0,(10-distance)/3.2),Math.max(0,(28-h)/6))*(1-c[174])
@@ -312,6 +313,8 @@ const park=(()=>{
   return typeof joined!=='undefined'&&joined&&typeof roomSky!=='undefined'?roomSky.now()/1000:q.time
  }
  function travel(i=3,chosen){
+  if(!arguments.length&&destroyed(i))i=types.findIndex((_,j)=>!destroyed(j))
+  if(i<0||destroyed(i))return notify('This habitat was destroyed')
   if(s.homing||s.trip){notify('Finish the current flight first');return}
   const [x,y]=center(i),q=home()
   setGeo(q,HOME_LAT+(y-6.45)/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
@@ -337,6 +340,7 @@ const park=(()=>{
   openPanel('zooMap')
  }
  function members(i){
+  if(destroyed(i))return []
   const resident=exhibit(i)
   return resident?[resident]:companions.members(i).concat(herd.members(i))
  }
@@ -345,14 +349,15 @@ const park=(()=>{
   gate=null
   const local=globalThis.civic&&!panel&&!paused&&s.walk&&!s.rover&&!s.riding&&!s.body&&!s.trip&&s.jump<12
   const display=local&&civic.nearby(x,y),stall=local&&civic.trading(x,y),entrance=local&&civic.entrance(x,y)
-  if(b.dataset)b.dataset.civic=display||stall||entrance?'1':'0'
-  if(display||stall||entrance){
-   const text=(stall?'Juniper market · Trade':entrance?'Wildhaven · Find an animal':display.code+' · '+species[display.type]+'  /  Zoo guide')+(pad.using?pad.legend(' · Y'):mobileDisplay?'  ›':' · E')
+  const action=local&&civic.action?.(s,x,y)
+  if(b.dataset)b.dataset.civic=action||display||stall||entrance?'1':'0'
+  if(action||display||stall||entrance){
+   const text=(action?action.label:stall?'Juniper market · Trade':entrance?'Wildhaven · Find an animal':display.code+' · '+species[display.type]+'  /  Zoo guide')+(pad.using?pad.legend(' · Y'):mobileDisplay?'  ›':' · E')
    b.hidden=false
    if(b.textContent!==text)b.textContent=text
    return
   }
-  if(!panel&&i>=0&&s.walk&&!s.body&&!s.trip&&Math.abs(s.feet+s.jump-15)<3.5){
+  if(!panel&&i>=0&&!destroyed(i)&&s.walk&&!s.body&&!s.trip&&Math.abs(s.feet+s.jump-15)<3.5){
    let closest=9
    for(const r of members(i)){
     const room=pen(r),d=Math.hypot(x-room.x,y-room.y)
@@ -372,7 +377,7 @@ const park=(()=>{
   $('drawer').classList.remove('watchZoo')
  }
  function watch(r){
-  if(!r||address(r)==null||s.trip||s.homing||s.body!==0)return
+  if(!r||address(r)==null||destroyed(address(r))||s.trip||s.homing||s.body!==0)return
   choosing=null
   watching=r
   // Cycle through this set even as individual walkers arrive.
@@ -400,7 +405,7 @@ const park=(()=>{
  function camera(){
   const r=watching
   if(!r||panel!=='zooMap')return
-  if(address(r)==null){directory();return}
+  if(address(r)==null||destroyed(address(r))){directory();return}
   if(r.house!=null)pose(r,clock(s))
   if($('zooRelease').hidden!==!!r.journey)showWatch()
   const floor=r.journey?r.visualZ:15,scale=displaySize(r)
@@ -461,6 +466,15 @@ const park=(()=>{
   const order=types.map((_,i)=>i)
   if(!choosing&&here>=0)order.unshift(...order.splice(here,1))
   for(const i of order){
+   if(destroyed(i)){
+    if(!choosing&&filter!=='free')for(const r of companions.members(i)){
+     const b=lineElement('button',title(r)+' · Habitat destroyed · Recall')
+     b.className='tenant'
+     b.onclick=()=>companions.reclaim(r)
+     cards.push(b)
+    }
+    continue
+   }
    if(filter==='free'&&!empty(i))continue
    const list=members(i)
    if(!list.length)list.push(null)
@@ -496,6 +510,7 @@ const park=(()=>{
   $('mapZoo').onclick=$('petZoo').onclick=()=>directory()
   $('zooGate').onclick=()=>{
    if(gate)return watch(gate)
+   if(globalThis.civic?.use?.(s,...alpine.local(s)))return
    if(globalThis.civic?.trading(...alpine.local(s))){menu(true);$('menu').close();return fieldcraft.market('Juniper')}
    if(globalThis.civic&&(civic.entrance(...alpine.local(s))||civic.nearby(...alpine.local(s))))return civic.directory()
    choosing=null;filter='walking'
@@ -512,6 +527,6 @@ const park=(()=>{
   $('zooManage').onclick=()=>openPanel('bonds')
   for(const b of $('zooFilters').children)b.onclick=()=>{filter=b.value;render()}
  }
- return {pen,displaySize,code,depart,checkpoint,resume,walk,beginWalk,types,homeFor,habitats,attach,lights,clock,near,center,number,vacant,name,travel,populate,pose,render,directory,bind,watch,stopWatching,camera,localGate,offerWalk,updateDirectory,get watching(){return watching}}
+ return {pen,displaySize,code,depart,checkpoint,resume,walk,beginWalk,types,homeFor,habitats,attach,lights,clock,near,center,number,vacant,destroyed,name,travel,populate,pose,render,directory,bind,watch,stopWatching,camera,localGate,offerWalk,updateDirectory,get watching(){return watching}}
 })()
 park.bind()

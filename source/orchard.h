@@ -175,6 +175,11 @@ void draw(){
   }
   bool dead=issue==5;
   V leaf=rgb(issue==1?0x9b9779:issue==2?0xbecf45:issue==3?0xb08244:issue==4?0xda9530:dead?0x61402b:0x63b83e);
+  if(!dead&&climate::enabled){
+   auto c=climate::at(at.y,at.z,wet);
+   leaf=mix(leaf,rgb(0xb89043),.65f*(1-c.growth));
+   leaf=mix(leaf,rgb(0x99b6b2),issue==6?.84f:.7f*c.frost);
+  }
   // Stable IDs match the garden save format. Use different habits and
   // fruit arrangements as well as colours as the plants mature.
   constexpr float heights[]={.43f,1.03f,1.49f,.48f,.29f,1.65f,.39f,.52f,.61f,.42f,.56f,.37f,.73f,.8f,.53f,.34f,.32f,.37f,1.17f,1.29f,.33f,.71f,.68f,.72f};

@@ -6,7 +6,7 @@ const spawnLife=(()=>{
  const scale=t=>wildlife[t-27]?.[2]??[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35][t]
  const clearance=t=>[13,14].includes(t)?4.1:family(t)==='Birds'?2.5:Math.max(1,1.6*scale(t))
  const radius=t=>Math.min(1.55,Math.max(.25,scale(t)*.58))
- const aquatic=t=>t===12||t===24||t>=27&&t<=58||t===77
+ const aquatic=t=>t===12||t===24||t>=27&&t<=58||t>=140||t===77
  function findFloor(x,y,z,t){
   if(aquatic(t)&&mesh.waterDepth(x,y)<.42+.75*scale(t))return
   const h=mesh.footing(x,y,z+.85)
@@ -22,6 +22,7 @@ const spawnLife=(()=>{
  function place(t,egg=false){
   if(egg&&pending)return
   if(!Number.isInteger(t)||!species[t])return
+  if(globalThis.worldContent?.speciesEnabled?.(t)===false)return notify('Enable its wildlife pack first')
   if(!mesh||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip||s.jump>32)return notify('Spawn on foot or fly lower than 32 m')
   const [x,y]=alpine.local(s),z=s.swim?alpine.line(s):alpine.height(s),k=scale(t)
   const size=family(t),tiny=size==='Bugs'||[94,96,97,98].includes(t)
@@ -64,7 +65,7 @@ const spawnLife=(()=>{
   if(!a){pending=null;animals.clear();return}
   const [,type,x,y,z,heading,id]=a
   if(type===-1){animals.delete(id);return}
-  if(event.age>lifetime||animals.has(id))return
+  if(event.age>lifetime||animals.has(id)||globalThis.worldContent?.speciesEnabled?.(type)===false)return
   if(animals.size>=limit)animals.delete(animals.keys().next().value)
   const r={id,type,scale:scale(type),name:species[type],visitor:true,resident:true,color:0,born:event.time,x,y,z,a:heading,
    cx:x,cy:y,cz:z,start:heading,motion:0,phase:0}
@@ -118,6 +119,7 @@ const spawnLife=(()=>{
   if(!animals.size)return
   const now=liveWorld.now()
   for(const [id,r] of animals){
+   if(globalThis.worldContent?.speciesEnabled?.(r.type)===false){animals.delete(id);continue}
    const age=now-r.born
    if(age>lifetime&&(!r.returned||Math.hypot(r.cx-x,r.cy-y)>86)||age< -1){animals.delete(id);continue}
    if(Math.hypot(r.cx-x,r.cy-y)>86)continue
@@ -197,8 +199,17 @@ const spawnLife=(()=>{
    cx:r.x,cy:r.y,cz:r.z,start:r.a,range:Math.min(2.3,.75+r.scale),
    motion:0,phase:r.phase||0,fright:null})
  }
+ // Only a live edit can strike temporary animals. A later egg or
+ // deliberate placement may safely use the same patch of ground.
+ function impact(hit){
+  for(const [id,r] of animals)if(hit(r))animals.delete(id)
+  if(pending){
+   const [,,x,y,z]=pending.event
+   if(hit({x,y,z}))pending=null
+  }
+ }
  function adopt(id){
   if(animals.delete(id)&&room)liveWorld.post([5,-1,0,0,0,0,id])
  }
- return {attach:m=>mesh=m,place,hatch:t=>place(t,true),drawEgg,adopt,populate,returnMount}
+ return {attach:m=>mesh=m,place,hatch:t=>place(t,true),drawEgg,adopt,populate,returnMount,impact}
 })()

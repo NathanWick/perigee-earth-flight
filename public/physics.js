@@ -118,7 +118,7 @@ function takeoff(s){
 // the endpoints of the last step, never a predicted collision position.
 // Unit inertia with bounded angular acceleration. Euler angles are relative
 // to the transported local tangent. The steering cue remains independent.
-function dynamics(q,dt){
+function dynamics(q,dt,verticalCommand=0){
  if(q.walk||q.trip){q.attitude=null;heating(q,dt,0,0,0);return}
  const speed=Math.hypot(...q.vel),up=unit(q.pos),sink=-dot(q.vel,up)
  // Fly slightly nose-high to expose the underside during hypersonic entry.
@@ -134,6 +134,15 @@ function dynamics(q,dt){
   const dip=Math.min(.21,Math.asin(Math.min(1,sink/Math.max(1,speed))))
   angle+=fall*Math.min(.21,Math.max(0,dip-angle))
  }
+ // The triggers load the wing in the local air stream. Pitch is
+ // positive nose-down. Keep pilot aim, landing flares and vacuum separate.
+ const manual=!q.landed&&!q.auto&&!q.coast&&!q.homing&&!q.launch
+ const command=manual?Math.max(-1,Math.min(1,verticalCommand)):0
+ const pitchDemand=-(command<0?Math.max(-1,command/.54):command)
+ const load=sat(airDensity(q)/1.225)*smooth(4,24,q.h)
+ const pull=mix(q.wingTrim||0,pitchDemand*load,1-Math.exp(-dt*(command?4.6:3.5)))
+ q.wingTrim=manual?pull:0
+ angle=Math.max(-1.56,Math.min(1.56,angle+q.wingTrim*(.12+.14*smooth(6,80,dot(q.vel,q.nose)))))
  const limit=smooth(0,14,q.h)
  const a=q.attitude??(q.attitude={pitch:0,rate:0,bank:0,roll:0,yaw:q.yaw,turn:0})
  function torque(key,rate,demand,accel,max,frequency){
@@ -273,7 +282,7 @@ function step(s,dt,input){
   else if(s.homing&&!s.trip){flightDeck.navigate(s,DT);dynamics(s,DT)}
   else{
    advance(s,DT,input)
-   dynamics(s,DT)
+   dynamics(s,DT,input.lift||0)
    if(!s.walk&&!s.trip&&!s.landed&&!s.homing&&typeof flightDeck!=='undefined')flightDeck.advance(s,DT)
   }
   if(!s.walk)vectorDrive(s,input,DT)
@@ -311,7 +320,7 @@ function flareStep(h,dt,boost=false){
 function touchDown(q){
  q.touchTime=q.time;q.flare=false
  q.landingPlan=q.departure=null;q.precision=false
- q.fallFast=q.free=q.hold=q.launchHold=false;q.brake=0;q.aimed=false;q.boostTime=0
+ q.fallFast=q.free=q.hold=q.launchHold=false;q.brake=0;q.aimed=false;q.wingTrim=0;q.boostTime=0
  q.contactSpeed=q.v;q.vel=[0,0,0];q.v=q.h=q.riseTo=q.bank=q.thrust=q.pitch=q.turnPulse=0
  q.pos=mul(unit(q.pos),R)
  q.fast=q.auto=q.launch=q.coast=false;q.landed=true
@@ -522,6 +531,14 @@ function mountStep(q,dt,input){
  const damp=(v,to)=>mix(v,to,1-Math.exp(-dt*response))
  let along=damp(dot(q.vel,q.nose),cruiseF),side=damp(dot(q.vel,east),strafe)+gust(q)*dt
  let vz=Math.max(power?-1.08*approach:-2.6-h*1.9,damp(dot(q.vel,old),vertical))
+ // Divert a small fraction of forward momentum in a climb. Rotating
+ // the velocity conserves speed, including when the ascent input fades.
+ if(u>0&&along>0&&q.wingTrim<0&&h>5){
+  const theta=Math.min(.22,Math.max(0,-q.wingTrim))*dt*smooth(8,55,along)
+  const fwd=along*Math.cos(theta)-vz*Math.sin(theta)
+  vz=along*Math.sin(theta)+vz*Math.cos(theta)
+  along=fwd
+ }
  if(!q.body&&h<110&&typeof alpine!=='undefined'&&alpine.gust){
   const air=alpine.gust(...alpine.local(q),h)
   if(air){
@@ -564,7 +581,7 @@ function mountStep(q,dt,input){
 
 // Levels are game intensity settings. Each event remembers its own grade.
 let sharedWeather=null
-function weatherTime(s){return sharedWeather?sharedWeather.time+(performance.now()-sharedWeather.at)/1000:s.time}
+function weatherTime(s){return sharedWeather?sharedWeather.time+(performance.now()-sharedWeather.at)/1000:globalThis.atmosphere?.time?.(s)??s.time}
 // Rare dust fronts crossing the dune field and canyon. Use the same
 // regional field as the ground mesh; the timer is shared by crew members.
 function naturalStorm(q,wt){
@@ -604,7 +621,11 @@ function advance(s,dt,input){
  const event=s.climate||naturalStorm(s,wt)
  const force=(stormLevel(s,event)-1)*.25
  const bias=event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force
- const rain=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-(1-force)**1.65):0
+ const wet=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-(1-force)**1.65):0
+ // Incoming moisture can sustain a shower. Only the original front
+ // seeds a new air mass, so a cloud cannot keep spawning its successor.
+ s.frontalRain=wet
+ const rain=event===0&&s.body===0?Math.max(wet,globalThis.atmosphere?.rain?.((s.lon-HOME_LON)*R*Math.cos(HOME_LAT),(s.lat-HOME_LAT)*R)??0):wet
  const ease=1-Math.exp(-dt*.6)
  s.cover+=ease*(bias-s.cover);s.rain+=ease*(rain-s.rain)
  s.charge+=ease*((event===4||event===6?.35+.65*Math.min(1,force*2):event===0?smooth(.9,.99,phase):0)-s.charge)

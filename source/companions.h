@@ -101,7 +101,7 @@ void draw(int begin=0,int end=nPets){
   bool spawned=p[10]==-4;
   int firstSpawn=count;
   if(spawned){
-   bool aquatic=type==12||type==24||(type>=27&&type<=58)||type==77;
+   bool aquatic=type==12||type==24||(type>=27&&type<=58)||type>=140||type==77;
    float center=p[13]+(aquatic?diveLevel(x,y,k,phase):1.f);
    if(!visible({x,y,center},4*k+2)||unavailable(identity(p)))continue;
   }
@@ -150,7 +150,7 @@ void draw(int begin=0,int end=nPets){
   // Ground idle pets and hatched wildlife. Slot 8 carries their
   // actual gait, including braking and takeoff, independent of the camera.
   float oldLoft=loft,oldRest=resting;
-  bool wing=type==10||type==11||(type>=21&&type<=23)||(type>=79&&type<=86)||(type>=126&&type<=131);
+  bool wing=type==139||type==10||type==11||(type>=21&&type<=23)||(type>=79&&type<=86)||(type>=126&&type<=131);
   if(wing&&!fallen&&!ridden()){
    loft=sm(.04f,.86f,p[8])*(1.42f+.14f*sin1(phase*1.7f));
    resting=sm(.51f,.02f,loft);

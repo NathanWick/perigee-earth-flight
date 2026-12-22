@@ -1,0 +1,26 @@
+#menu #menuLinks #openCinema{color:#ffe09c}
+#menu #menuLinks:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}
+#menu #menuLinks button{flex-direction:column;gap:6px;min-width:0;font-size:13px;white-space:nowrap}
+@media(max-width:440px){
+ #menu #menuLinks:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #menu #menuLinks button{flex-direction:row}
+ #menu #menuLinks #openCinema{grid-column:1/-1}
+}
+#film{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;color:#faf5ec;background:#05050a;padding:0;border:0;font:16px Space,system-ui;overflow:hidden;margin:0}
+#film[open]{display:grid;place-items:center}
+#film::backdrop{background:#05050a}
+#filmFrame{display:block;position:static;width:min(100vw,228.57vh);height:auto;aspect-ratio:16 / 7;max-height:100vh}
+#filmStatus{position:absolute;font-size:18px;text-align:center}
+#film header,#film footer{position:absolute;inset:auto 0;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#05050ae8,transparent);padding:clamp(12px,3vmin,32px) 4vw;transition:opacity .35s;pointer-events:auto}
+#film header{top:0;font-size:clamp(16px,3vmin,26px)}
+#film header small{display:block;font:700 11px system-ui;letter-spacing:.24em;color:#ffc27e}
+#film footer{bottom:0;flex-direction:column;background:linear-gradient(transparent,#05050aec);gap:8px}
+#film footer>div{display:flex;align-items:center;width:100%;gap:10px}
+#filmTime{width:100%;height:20px;padding:0;margin:0;cursor:pointer;accent-color:#ffcb85}
+#filmStamp{font:14px monospace;color:#eee;margin-right:auto}
+#film button{appearance:none;background:#171826cb;border:1px solid #f1d1af42;padding:9px 15px;min-height:42px;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:15px Space,system-ui;border-radius:44px;cursor:pointer}
+#film button:hover,#film :focus-visible{outline:2px solid #ffca85}
+#film kbd{font:12px monospace;color:#ffca85}
+#film.quiet{cursor:none}
+#film.quiet :is(header,footer){opacity:0;pointer-events:none}
+@media(max-width:570px){#film footer>div{gap:5px}#film button{padding:7px 9px;font-size:13px}#filmStamp{font-size:11px}}

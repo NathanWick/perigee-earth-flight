@@ -186,9 +186,11 @@ void flyover(V base,const Body &body){
   for(int j=0;j<4;j++)prev[j]=row[j];
  }
 }
-void drawBody(const Body &body,bool fragment){
+// Specialise a single known event for renderers without a live world.
+// This avoids linking unrelated fire, weather and water simulation state.
+template<int fixedKind=0> void drawBody(const Body &body,bool fragment){
  if(count>vertexLimit-20000)return;
- int kind=body.kind;float age=body.age,r=body.r,range=body.range,water=body.water;
+ int kind=fixedKind?fixedKind:body.kind;float age=body.age,r=body.r,range=body.range,water=body.water;
  V centre=body.centre,path=body.path;
  V up={0,0,1},fire=rgb(0xff9c34),core=rgb(0xfff9d6);
  float t=age;

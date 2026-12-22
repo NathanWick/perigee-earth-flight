@@ -15,6 +15,7 @@ void lamp(V p,float r){
  rod(p-z*1.13f,p-z,r*.65f,r*.65f,rgb(0x633623),7);
 }
 void shrub(V p,float r,int k){
+ if(impactArea(p.x,p.y,r))return;
  oval(p,{r,.77f*r,.86f*r},rgb(k%2?0x267455:0x558f3c),7);
  oval(p+V{.49f*r,.14f*r,.61f*r},{r*.74f,r*.67f,r*.66f},rgb(0x7fad3c),6);
 }
@@ -27,6 +28,7 @@ void draw(){
    if(framewood::solid(4.6f*s,y,2.3f))lamp({4.6f*s,y,2.76f},.32f);
    for(int k=0;k<4;k++){
     V p={s*(5.48f+.21f*cos1(k+j)),y+k*.88f,.48f};
+    if(impactArea(p.x,p.y,.75f))continue;
     shrub(p,.56f+.17f*sin1(j*2+k),k+j);
     oval(p+V{0,0,.57f},{.2f,.19f,.18f},rgb(k%2?0xffae44:0xe76858),5);
    }
@@ -49,7 +51,7 @@ void draw(){
  for(int j=0;j<24;j++){
   float y=5.7f+j*.72f;
   V c={.38f+.22f*sin1(j*.26f),y,.005f};
-  for(int i=-2;i<=2;i++)oval(c+V{.87f*i,0,0},{.53f,.52f,.044f},rgb(i%2?0xc9a176:0xe2ba87),6);
+  for(int i=-2;i<=2;i++)if(!impactArea(c.x+.87f*i,y,.52f))oval(c+V{.87f*i,0,0},{.53f,.52f,.044f},rgb(i%2?0xc9a176:0xe2ba87),6);
  }
  if(framewood::solid(.5f,-27,1)){
   oval({.5f,-27,.62f},{2.57f,2.57f,.04f},rgb(0x36a7b9),16);

@@ -78,11 +78,11 @@ assert.deepEqual((await go(bob,0,0)).peers.find(p=>p.id===alice).state[17],[pet]
 await go(alice,0,0,{pets:[]})
 assert.equal((await go(bob,0,0)).peers.find(p=>p.id===alice).state.length,17)
 console.log('Companion position, name, collar and release sync passed')
-const pod=[27,31,55,80,88,103,136].map(type=>[type+12,type,.9,'Sky',1,7,8,0,.5])
-await go(alice,0,0,{pets:pod,wild:[31,53,58,136]})
+const pod=[27,31,55,80,88,103,136,137,139,143].map(type=>[type+12,type,.9,'Sky',1,7,8,0,.5])
+await go(alice,0,0,{pets:pod,wild:[31,53,58,136,137,139,143]})
 const latest=await go(bob,0,0)
 assert.deepEqual(latest.peers.find(p=>p.id===alice).state[17],pod)
-assert.deepEqual(latest.wild.sort((a,b)=>a-b),[31,53,58,136])
+assert.deepEqual(latest.wild.sort((a,b)=>a-b),[31,53,58,136,137,139,143])
 const swarm=[-1,...Array.from({length:500},(_,i)=>4294967295-i)]
 await go(alice,0,0,{herd:swarm,pets:pod})
 const packed=(await go(bob,0,0)).peers.find(p=>p.id===alice).state

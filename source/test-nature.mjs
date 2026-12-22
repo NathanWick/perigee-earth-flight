@@ -1,7 +1,7 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-m.prepare();m.bake();m.seedVillage()
+m.prepare();m.bake();m.mythicalEnabled(1);m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const code=['physics','universe','wild','lives','alpine','reserves','tracking'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
 const game=Function('wasm','values',`
@@ -13,7 +13,7 @@ const game=Function('wasm','values',`
  return {wildlifeTrail,local:alpine.local,view,lifeProfiles,get q(){return s}}`)(m,c)
 const issues=[]
 let max=0,hidden=[]
-for(let t=0;t<137;t++){
+for(let t=0;t<144;t++){
  const a=game.lifeProfiles[t]
  m.territory(t)
  if(m.region(c[150],c[151])!==a.area||!c[155]||c[154]<a.lo||c[154]>a.hi)issues.push([t,'home'])
@@ -28,5 +28,5 @@ for(let t=0;t<137;t++){
  if(!Array.from({length:m.itemCount()},(_,i)=>new Uint32Array(m.memory.buffer,m.itemBuffer()+32*i,2)[1]).includes(t))hidden.push(t)
  m.territory(t);assert.deepEqual(c.slice(150,156),home)
 }
-console.log('137 primary sites checked. Issues',issues,'out of view',hidden,'peak triangle count',max)
+console.log('144 primary sites checked. Issues',issues,'out of view',hidden,'peak triangle count',max)
 assert.equal(issues.length,0);assert(!hidden.length)

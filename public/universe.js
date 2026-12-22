@@ -426,6 +426,7 @@ function run(q,dt,c){
  }
  const heading=walkHeading(q,dt,c)
  q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
+ if(!q.body&&globalThis.civic?.step?.(q,dt))return
  if((q.body||0)===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.seatStep?.(q,dt,c))return
  if(q.wings&&solid(q.body)&&typeof forge!=='undefined'&&forge.soar){
   // Keep the swimmer's actual height and vertical air interval while

@@ -1,7 +1,7 @@
 // The hall is baked once. The actual party and opponents remain articulated,
 // depth-tested models. The Earth simulation owns these buffers again on exit.
 namespace champions {
-float data[42][10],scale[137],floorZ[137];
+float data[42][10],scale[zoo::total],floorZ[zoo::total];
 API(champions) float* roster(){return data[0];}
 void knight(int type,float wind,float beat){
  bool hero=type==-1,witch=type==-3,brute=type==-4;
@@ -117,7 +117,7 @@ API(hallRender) int drawHall(int width,int height,int n,float now){
   float *r=data[i],a=r[3],s=r[4],beat=r[5],wind=r[6];
   int type=r[0],start=count;
   float z0=0;
-  if(type>=0&&type<137){
+  if(zoo::enabled(type)){
    bonds::nPets=1;
    float p[]={0,0,float(type),0,0,a,1,beat,.28f+wind*.72f,0,-3,0,0,0,-1,0};
    memcpy(bonds::pets[0],p,64);bonds::draw();

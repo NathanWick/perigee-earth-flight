@@ -6,7 +6,11 @@ float terrainZ(float,float);
 float soilWeight(float ratio){return 1-sm(.03f,1,ratio);}
 namespace regions {
 constexpr int side=33,half=16,limit=4096;
+// A detailed channel can enter a much larger basin between survey
+// nodes. Retain the final metre cell as an upstream gauge.
+struct Inlet {int gauge,node;float head,width,depth;};
 struct Stroke {
+ Inlet inlet;
  int x,y,r,kind;bool playerFill;
  float target;
  B ocean[side*side];
@@ -15,6 +19,13 @@ struct Stroke {
  float head,front,fill,end,legacySpeed,stage,rate;
  int component;
  U wetStamp;
+ // The dry brush is usable without a journal or hydrology solver.
+ // A live world registers this same stroke and resolves the affected water.
+ void shape(int cx,int cy,int radius,int material,float datum,bool fill){
+  x=cx;y=cy;r=radius;kind=material;playerFill=fill;
+  target=kind==46?datum:(kind==44?-1:1)*mn(3500,mx(1.2f,r*(playerFill?.12f:.14f)));
+ }
+ float weight(float d)const{return playerFill?soilWeight(root(d)):1-sm(.24f,1,d);}
  float distance2(float u,float v)const{return sq(u-x)+sq(v-y);}
  int cell(float u,float v)const{
   int a=fl((u-x)*half/r+.5f),b=fl((v-y)*half/r+.5f);
@@ -92,7 +103,7 @@ float offset(float x,float y,bool cutsOnly=false){
   if(s.kind>=47||(cutsOnly&&s.kind==45))continue;
   float d=s.distance2(x,y)/sq(s.r);
   if(d>=1)continue;
-  float k=s.playerFill?soilWeight(root(d)):1-sm(.24f,1,d);
+  float k=s.weight(d);
   if(s.kind==46){
    float target=s.target-baseTerrain(x,y);
    if(!cutsOnly||target<dz)dz=mix(dz,target,k);
@@ -182,7 +193,9 @@ bool coast(Stroke &s,bool survey){
    if(sq(u)+sq(v)>sq(half)||baseTerrain(x,y)+offset(x,y)>0)continue;
    s.ocean[j]=2;
   }
-  if(survey?land(x,y)<.12f:tide(x,y,false)){s.ocean[j]=1;queue[n++]=j;}
+  // The sand transition extends to .12. The open sea starts at
+  // the same coastline used by bankMeter and local bathymetry.
+  if(survey?land(x,y)<.046f:tide(x,y,false)){s.ocean[j]=1;queue[n++]=j;}
  }
  for(int i=0;i<n;i++){
   int a=queue[i];
@@ -227,8 +240,8 @@ int add(int x,int y,int r,int kind,float z,bool playerFill){
  if(r<3||r>1500000||size>=limit||ab(float(x))>30000000||ab(float(y))>16000000)return 0;
  auto &s=list[size];
  if(kind==48){hasFire=true;fireDay[size]=day;}
- s.x=x;s.y=y;s.r=r;s.kind=kind;s.playerFill=playerFill;s.end=s.front=0;s.wetStamp=0;s.rate=1;
- s.target=kind==46?z:(kind==44?-1:1)*mn(3500,mx(1.2f,r*(playerFill?.12f:.14f)));
+ s.shape(x,y,r,kind,z,playerFill);
+ s.end=s.front=0;s.wetStamp=0;s.rate=1;s.inlet={};
  if(!size){west=east=x;south=north=y;}
  west=mn(west,x-r);east=mx(east,x+r);south=mn(south,y-r);north=mx(north,y+r);
  for(int j=(y-r)>>18;j<=(y+r)>>18;j++)for(int i=(x-r)>>18;i<=(x+r)>>18;i++){

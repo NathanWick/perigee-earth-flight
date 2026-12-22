@@ -6,6 +6,8 @@ const controls=new Map(),$=id=>{
  return controls.get(id)
 }
 const s={walk:true,third:true,jump:0,rain:0}
+const air=Function('globalThis','skyRules',readFileSync('public/atmosphere.js','utf8')+'\nreturn globalThis.atmosphere')({}, {calm:true})
+globalThis.atmosphere=air
 const poses=[],extras=[],sounds=[],craters=[],planes=[]
 const craft={timberNear:()=>false}
 const hydro=Object.create(m,{eventPlane:{value:(...args)=>{planes.push(args);m.eventPlane(...args)}},eventPose:{value:(...args)=>{poses.push(args);m.eventPose(...args)}},showerPose:{value:(...args)=>{extras.push(args);m.showerPose(...args)}}})
@@ -193,20 +195,31 @@ advance(.5);assert.equal(craters.length,beforeFlight+3)
 advance(31);assert(api.active,'the rising cloud still lingers after half a minute')
 assert.equal(craters.length,beforeFlight+3,'lingering clouds cannot repeat the impact')
 advance(34);assert(!api.active,'release the finished effect')
+assert.equal(air.state().clouds.filter(c=>c.kind==='fallout').length,7,'one plume per committed impact')
 api.pad({13:true});api.pad({13:true})
 console.log('Flyover, falling payload, cancellation and simultaneous 50 Mt impacts passed')
 reset();$('eventHarm').onclick();select();choose()
 const z=m.terrainLevel(...dry)
 advance(2.7);assert(m.terrainLevel(...dry)>z)
+assert.equal(air.state().clouds.at(-1).kind,'ash')
 reset();select();choose()
 const old=changes
 advance(2.8);advance(1);advance(2);assert.equal(changes,old+2)
+assert.equal(air.state().clouds.filter(c=>c.kind==='smoke').length,1,'one fire plume across spreading bands')
 s.rain=1;assert.throws(()=>advance(1),/Rain/);assert(!api.active);s.rain=0
+air.step(180,s,m)
+assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.age===180),'quenching does not erase downwind smoke')
+reset();choose();advance(2.8)
+air.emit('front',dry[0],dry[1],0,30000,5);air.step(400,s,m)
+assert(air.rain(...dry)>.25)
+assert.throws(()=>advance(1),/Rain/);assert(!api.active)
+air.step(7200,s,m);assert.equal(air.state().clouds.length,0)
 reset();select()
 api.pick(dry,txt=>assert.match(txt,/water/),assert.fail)
 assert(!api.locked)
 choose(sea);advance(2.55);assert(m.waterWork()>0)
 reset();select();choose();advance(2.65);const first=s.eventStorm.v
+assert.equal(air.state().clouds.at(-1).kind,'tornado')
 advance(.1);assert(s.eventStorm.v<first);assert.equal(s.eventStorm.power,3)
 reset();assert(!s.eventStorm)
 select();choose();advance(2.55);assert.equal(quakes,1)

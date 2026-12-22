@@ -16,6 +16,12 @@ Inspect both simulation and rendering. The runner checks the actual water triang
 
 For each failure, report the location, elapsed simulation time, source type, measured levels and missing or extra geometry. Add a reproducer before changing the engine. Keep the multi-outlet, still-pool, water-mesh and persistence checks in `source/test-lake-outlets.mjs`, `source/test-still-pools.mjs`, `source/test-water-mesh.mjs` and `source/test-watersave.mjs` passing alongside these scenarios.
 
+## A metre-wide breach into a regional basin
+
+Run `node source/test-ocean-breach.mjs`. It uses two coastal sites, checks that the last metre of rock keeps each basin dry and then breaks the sill with the one-metre laser. The first wave crosses the local trench before the larger basin receives water. The test reconciles a saved moving front and changes the observer distance. It then replaces the last block while the pool rises, checks that stored water survives a reload with no incoming supply, and reopens the channel. Processing stops again at sea level.
+
+For an eye-level view at the first site, face west from (−514483, −50000) on the dry floor at −2.4 m. Just after the last cut at (−514490, −50000), the front travels down the trench toward the viewer. At 1.25 game seconds the ground at the viewer should still be dry. At 2.75 seconds roughly 1.55 m of water covers it. The middle of the basin is still dry at this point. As with the larger river scenarios, the regional fill runs on accelerated game time. Its discharge uses the narrowest measured section of the supplied route. Closed lakes have a separate finite inventory.
+
 ## Regional flood timing and performance
 
 Run `npm run test:water` for the water regressions. In `source/test-god-mode.mjs`, compare 4 and 60 steps per second while changing viewing distances, and check both orbital colours and local water triangles. On the v137 fixture the first water reached the five gauges at 1.50, 1.85, 2.40, 3.10 and 3.80 seconds after the cut. The pool stopped processing around 19.6 seconds. In v136 the last gauge was still dry at 120 seconds.

@@ -219,7 +219,7 @@ void body(int id,V o,V hip,V r,V u,V gaze,float pace){
   rod(neck-u*.057f,neck+u*.071f,.167f,.149f,scarf,14);
   for(int k=0;k<2;k++)sweep(neck-f*.084f,neck-f*.316f+u*.042f,neck-f*(.42f+k*.06f)-u*(.336f-k*.064f)+r*(.108f*k+.105f*pace),.069f,cloth,scarf);
  }
- head(id,o-u*.014f,gaze,u,pace);
+ if(!equipment::kit[equipment::Head])head(id,o-u*.014f,gaze,u,pace);
 }
 void limb(int id,V shoulder,V elbow,V hand,int k,V f,V r,V u){
  auto kit=expedition[id];V dark=rgb(kit.sole),shell=rgb(kit.shell),gold=rgb(kit.trim);

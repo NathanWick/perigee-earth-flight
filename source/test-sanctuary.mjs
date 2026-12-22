@@ -171,7 +171,7 @@ console.log('Older worlds never trigger an unrequested transfer')
 const zooPets={pets:[...legacy.pets,[808,62,1,'Rattle',4],[809,62,1,'Rustle',5]],eggs:legacy.eggs,homes:[[722,5]]}
 data.set(key,JSON.stringify(zooPets))
 g=game()
-for(let t=0;t<137;t++){
+for(let t=0;t<144;t++){
  const i=g.park.homeFor(t)
  assert(i>=0&&i<56&&g.park.habitats[i])
  if(g.park.types[i]>=0)assert.equal(g.park.types[i],t)

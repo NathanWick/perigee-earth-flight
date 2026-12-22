@@ -18,7 +18,7 @@ const pad=(()=>{
   $('airSprint').textContent='Flight sprint · '+air
   $('airSprint').setAttribute('aria-pressed',String(flySprint))
   $('wheelPace').textContent='Sprint speeds'
-  $('runPace').textContent='Walk sprint · '+run
+  $('runPace').textContent='Walk sprint'
   $('wheelSprint').textContent=flying?'L3 · Flight sprint · '+air:'L3 · Walk sprint · '+run
  }
  function toggleSprint(air=!!s.wings){
@@ -42,7 +42,8 @@ const pad=(()=>{
   notify(message)
  }
  $('sprintSpeed').onclick=()=>toggleSprint(false)
- $('airSprint').onclick=()=>toggleSprint(true)
+ const nextFlight=()=>setSprint(!flySprint?2:flightBoost===4?0:flightBoost+1)
+ $('airSprint').onclick=nextFlight
  sprintLabel()
  let carryPress=null,buildTap=null
  // Cross/A also joins wood and sets loose items down. Wait through the
@@ -117,17 +118,40 @@ const pad=(()=>{
  const kinds={warp:'Teleport',nav:'Navigation',craft:'Building',viewKey:'Camera',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'Nature'}
  function wheelAction({action,kind}){
   const panels={up:s.body===0?'reserves':'atlas',left:'bonds',right:'party',atlas:'atlas',guide:'guideBook',hangar:'hangar'}
+  if(action==='submarine'){
+   if(s.rover?.sub)return submarine.toggle()
+   const choices=[
+    ['','Dive here','⚓','Launch at this shoreline'],
+    ['reef','Great Barrier Reef','🪸','Australia · Sunlit shallows'],
+    ['titanic','Titanic','🔦','North Atlantic · Wreck survey'],
+    ['bismarck','Bismarck','🧭','Bay of Biscay · Wreck survey'],
+    ['volcano','Undersea vents','🌋','Pacific Ocean · Volcanic ridge'],
+    ['mariana','Mariana Trench','🌑','Western Pacific · Hadal zone']
+   ]
+   menu(true);$('menu').close()
+   itemDial.show({title:'Submarine',detail:'Choose a dive site',exit:()=>menu(false),
+    items:choices.map(([key,name,pic,note])=>({name,note,art:()=>'<svg viewBox="0 0 60 60"><text x="30" y="44" text-anchor="middle" font-size="40">'+pic+'</text></svg>',
+     choose:()=>{menu(false);submarine.toggle(key||undefined)}}))})
+   return
+  }
   if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski')return buggy.toggle(action)
+  if(action==='fieldGuide')return globalThis.fieldGuide?.open()
+  if(action==='equipment')return globalThis.gear?.open()
   if(action==='census')return wildlifeClock.report()
   if(action==='clockPanel'||action==='weatherPanel')return playControls.toggle(action)
-  if(kind==='clock')return garden.clock(action)
   if(action==='garden')return globalThis.garden?garden.onFoot():godMode.garden()
   if(action==='god')return godMode.enter()
   if(action==='craft')return fieldcraft.key('KeyZ')
   if(action==='character')return playMenu.characters()
   if(action==='ride')return companions.ride()
   if(action==='runSprint')return toggleSprint(false)
-  if(kind==='speed')return setSprint(Number(action.at(-1)))
+  if(action==='flySprint')return nextFlight()
+  if(action==='clockRate'){
+   const list=garden.clockSteps
+   garden.clock(list[(list.findIndex(garden.activeRate)+1)%list.length],true)
+   return
+  }
+  if(kind==='clock')return garden.clock(action)
   if(action==='wildpark'||action==='city')return civic.visit(action)
   if(action==='zoo')return park.directory()
   if(panels[action])return openPanel(panels[action])
@@ -149,8 +173,9 @@ const pad=(()=>{
   if(action==='levelFly'||action==='repair')$(action==='repair'?'repair':'level').click()
  }
  function locked(action){
-  if(action==='weatherPanel'&&s.body)return 'Earth only'
-  if((page==='clock'||action==='clockPanel'||action==='weatherPanel')&&globalThis.garden?.clockBlocked)return 'Solo play between events'
+  if(action==='submarine'&&s.body)return 'Earth only'
+  if((action==='weatherPanel'||action==='weather')&&s.body)return 'Earth only'
+  if((page==='clock'||action==='clockPanel'||action==='weatherPanel')&&globalThis.garden?.clockBlocked)return 'Solo play only'
   if(action==='god'&&s.body&&!solid(s.body))return 'Choose a planet'
   if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
@@ -199,6 +224,37 @@ const pad=(()=>{
   })
   wheel.style.setProperty('--sectors','from '+(-sector/2)+'deg,'+arcs.join(','))
  }
+ // Keep a choice in its original sector when changing a preference. The
+ // badge reflects the actual value, rather than the action the button takes.
+ const switches=new Set(['sound','fps','levelFly','runSprint','flySprint','clockRate','clockPanel','weatherPanel'])
+ function refreshSettings(){
+  for(const item of ring){
+   const k=item.dataset.action
+   let on,value
+   switch(k){
+    case 'flySprint':on=flySprint;if(on)value=flightBoost+'×';break
+    case 'runSprint':on=turbo;break
+    case 'clockRate':on=!globalThis.garden?.activeRate('clockStop');value=globalThis.garden?.speed;break
+    case 'clockPanel':case 'weatherPanel':on=globalThis.playControls?.active===k;break
+    case 'weather':on=typeof skyRules!=='undefined'&&!skyRules.calm;break
+    case 'sound':on=typeof audio!=='undefined'&&audio;break
+    case 'fps':on=!$('pacing')?.hidden;break
+    case 'hover':on=!!s.hold;break
+    case 'fast':on=!!s.fast;break
+    case 'course':on=!!s.course;break
+    case 'levelFly':on=!!flightDeck.settings.level;break
+    default:continue
+   }
+   value??=on?'On':'Off'
+   const label=item.querySelector('span')
+   item.setAttribute('aria-pressed',String(on))
+   item.dataset.state=value
+   if(label){
+    label.dataset.state=value
+    item.setAttribute('aria-label',label.textContent+' · '+value)
+   }
+  }
+ }
  const group=item=>item.dataset.action.startsWith('group')
  const groups={speed:'Sprint speeds',warp:'Fast travel',crew:'People & wildlife',vehicles:'Vehicles',world:'Nature',clock:'Time',pilot:'Flight controls',view:'Settings',nav:'Navigation'}
  function showRing(wheel,next='',back=''){
@@ -223,13 +279,10 @@ const pad=(()=>{
   wheel.dataset.dense=String(ring.length>8)
   $('wheelCancel').textContent=keyboardWheel?(page?'Esc  Back':'Esc  Close'):legend(page?'B  Back':'B  Cancel')
   for(const item of ring){
-   if(page==='speed')item.setAttribute('aria-pressed',String(item.dataset.action==='runSprint'?turbo:Number(item.dataset.action.at(-1))===(flySprint?flightBoost:0)))
-   else if(item.dataset.action==='clockPanel'||item.dataset.action==='weatherPanel'){
-    item.setAttribute('aria-pressed',String(globalThis.playControls?.active===item.dataset.action))
-   }else if(page==='clock')item.setAttribute('aria-pressed',String(!!globalThis.garden?.activeRate(item.dataset.action)))
    item.setAttribute('aria-disabled',String(!!locked(item.dataset.action)))
    item.setAttribute('aria-current','false')
   }
+  refreshSettings()
   choice=back?ring.find(item=>group(item)&&item.dataset.kind===back):keyboardWheel?ring[0]:null
   wheel.dataset.choice=wheel.dataset.kind=''
   spaceRing(wheel)
@@ -256,13 +309,14 @@ const pad=(()=>{
   wheel.dataset.input=keyboardWheel?'keyboard':'gamepad'
   wheel.dataset.mode=s.walk?'walk':'ship'
   $('frontLabel').textContent=s.rover?.front?'Pack tiller':'Front tiller'
+  if($('subLabel'))$('subLabel').textContent=s.rover?.sub?'Exit sub':'Submarine'
   $('skiLabel').textContent=s.rover?.ski?'Pack jet ski':'Jet ski'
   $('tractorLabel').textContent=s.rover?.tractor&&!s.rover.front?'Pack tractor':'Tractor'
   $('roadsterLabel').textContent=s.rover?.roadster?'Pack car':'Roadster'
   $('buggyLabel').textContent=s.rover&&!s.rover.roadster&&!s.rover.tractor&&!s.rover.ski?'Pack truck':'Cybertruck'
   $('wheelShip').textContent=s.rover?'Exit vehicle':s.riding?'Dismount':s.walk?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):
    s.landed?'Exit ship':s.homing||s.launch||s.auto?'Manual':'Land'
-  $('wheelSound').textContent=typeof audio!=='undefined'&&audio?'Sound · On':'Sound · Off'
+  $('wheelSound').textContent='Sound'
   $('wheelView').textContent=s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
   $('wheelRide').textContent=s.riding?'Dismount':'Ride animal'
   searchHint()
@@ -316,7 +370,16 @@ const pad=(()=>{
   const direct={up:'Travel',down:$('wheelShip').textContent,left:'Pets',right:'Co-op'}
   const title=shortcut?direct[shortcut]:!page&&kind==='pilot'&&s.walk?direct.down:choice?.querySelector?.('span')?.textContent.trim()||choice?.textContent.trim()
   write('wheelType',page==='clock'&&globalThis.garden?garden.calendar:page?groups[page]:opens?'Quick actions':kind?kinds[kind]:'Quick actions')
-  write('wheelHelp',title||(page?'Pick an option':'Aim either stick'))
+  const state=shortcut?'':choice?.dataset.state
+  const detail=action==='weather'&&state==='On'&&typeof forecasts!=='undefined'?' · '+forecasts[s.climate||0]:''
+  write('wheelHelp',state?title+' · '+state+detail:title||(page?'Pick an option':'Aim either stick'))
+  if(action==='weather'||switches.has(action)){
+   const cycle=action==='clockRate'||action==='flySprint'
+   const keys=keyboardWheel?'Enter':'A'
+   const quick=keyboardWheel?'R':'R3'
+   write('wheelTip',reason||legend(action==='weather'?keys+'  Skies  ·  '+quick+'  Toggle':keys+' / '+quick+(cycle?'  Cycle':'  Toggle')))
+   return
+  }
   if(keyboardWheel){
    write('wheelTip',reason||style+(opens?'Enter  Open':'Enter  Select')+' · Hold arrow')
    return
@@ -324,6 +387,22 @@ const pad=(()=>{
   const label=opens?'A  Open':'A  Select'
   write('wheelTip',reason||style+legend(!choice?(page?'Aim either stick':'Release shoulders to browse'):label+' · Hold direction'))
 
+ }
+ function quickSetting(){
+  const action=choice?.dataset.action
+  if(!choice||shortcut||(!switches.has(action)&&action!=='weather'))return false
+  if(locked(action)){notify(locked(action));return true}
+  // Latch until a new stick sector or a new press. Holding once must
+  // never change the value repeatedly, even for a moving game clock.
+  dwelling=holdSource=null
+  press?.clear()
+  wheel.dataset.filling=''
+  remember(action)
+  if(action==='weather')$('noWeather').click()
+  else wheelAction(choice.dataset)
+  refreshSettings()
+  trackChoice(wheel)
+  return true
  }
  function activate(changeRing){
   const {kind}=choice.dataset
@@ -334,6 +413,7 @@ const pad=(()=>{
   }
   const command=direct?{action:direct,kind}:choice.dataset,reason=locked(command.action)
   if(reason){notify(reason);return true}
+  if(!direct&&switches.has(command.action))return quickSetting()
   remember(command.action)
   closeWheel();ready=false
   wheelAction(command)
@@ -387,7 +467,8 @@ const pad=(()=>{
     armWheel(e)
    }
   }else if(!e.repeat){
-   if(k==='Tab')closeWheel()
+   if(k==='KeyR')quickSetting()
+   else if(k==='Tab')closeWheel()
    else if(k==='Escape'||k==='Backspace')backKey()
    else if(k==='Enter'||k==='NumpadEnter'||k==='Space')confirmKey()
   }
@@ -472,12 +553,13 @@ const pad=(()=>{
    return true
   }
   if(searchAt!=null){searchAt=null;searchHint();neutral=false}
+  if(pressed[11]&&quickSetting())return true
   if(pressed[0]&&choice)return activate(changeRing)
   const size=ring.length
   const dpad=[12,15,13,14].findIndex(i=>pressed[i])
   if(amount<.36){neutral=true;aim=-1}
   if(s.walk&&pressed[10]){
-   toggleSprint()
+   toggleSprint();refreshSettings()
    choice=shortcut=holdSource=null;neutral=false;aim=-1
   }else if(pressed[6]||pressed[7]){
    holdSource=pressed[6]?6:7;dwelling=null
@@ -554,6 +636,15 @@ const pad=(()=>{
    if(!pressed.some(Boolean)&&!x&&!y&&!look&&!pitch)return
    mode(true)
   }
+  // The on-screen keyboard owns its buttons over every menu, even
+  // when that menu has a dedicated controller layout.
+  if(typeof padText!=='undefined'&&padText.move(now,pressed,btn,x,y))return
+  if(globalThis.cinema?.active)return cinema.pad(pressed)
+  if(globalThis.fieldGuide?.active)return fieldGuide.pad(game)
+  if(globalThis.gear?.active)return globalThis.gear.pad(game,legend)
+  if(paused&&pressed[2]&&document.activeElement?.dataset?.saveId){
+   globalThis.worlds?.askDelete(document.activeElement.dataset.saveId);return
+  }
   if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])buildTap=null
   if(globalThis.godMode?.active&&typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn))return
   if(globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
@@ -561,7 +652,6 @@ const pad=(()=>{
    if(pressed[0]||pressed[1]||pressed[9]){ready=false;$(pressed[0]?'geoSkip':'geoStop').click()}
    return
   }
-  if(typeof padText!=='undefined'&&padText.move(now,pressed,btn,x,y))return
   if(globalThis.quickFind?.move(now,pressed,btn,x,y))return
   if(paused||panel||pressed[9]){carryPress=airButton=null;closeWheel()}
   // Several tools replace the pause dialog with their own modal. Route
@@ -569,6 +659,10 @@ const pad=(()=>{
   if(paused&&typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
   const modal=paused&&document.querySelector?.('dialog[open]:not(#menu):not(#ranger)')
   if(modal){navigate(now,pressed,btn,x,y,pitch,modal);return}
+  const prompt=paused&&$('worldPrompt')
+  if(prompt?.hidden===false&&$('worldFiles')?.hidden===false){
+   navigate(now,pressed,btn,x,y,pitch,prompt);return
+  }
   if(pressed[9]&&paused&&$('ranger')?.open){$('later').click();return}
   if(pressed[9]){
    if(panel)openPanel('')
@@ -586,6 +680,13 @@ const pad=(()=>{
    return
   }
   ui='';held=''
+  if(s.walk&&!s.rover&&btn[7]&&globalThis.cargo){
+   // Keep the usual place/workbench trigger for building and held field items.
+   if(pressed[7]&&(cargo.carrying||btn[11])&&cargo.canThrow){cargo.throw();return}
+   if(cargo.carrying)pressed[7]=btn[7]=false
+  }
+  if(s.walk&&!s.rover&&pressed[2]&&globalThis.cargo?.grab?.())return
+  if(pressed[3]&&!paused&&!s.rover&&(globalThis.plumbing?.use?.()||globalThis.marketTrip?.use?.()))return
   if(pressed[3]&&globalThis.fieldItems?.take?.())return
   if(globalThis.fieldItems?.busy){
    const key=pressed[1]?'Escape':pressed[12]?'ArrowUp':pressed[13]?'ArrowDown':pressed[14]?'ArrowLeft':pressed[15]?'ArrowRight':pressed[0]||pressed[7]?'Enter':''
@@ -629,8 +730,11 @@ const pad=(()=>{
   }
   // Square/X still performs the usual action on a tap. A chord cannot
   // also open Crafting, undo a stroke or cycle the belt on release.
-  const utility=onFoot&&!placing&&btn[2]
-  if(!onFoot||placing)utilityTap=false
+  // Pinned controls remain visible in a vehicle and aboard ship.
+  // Defer the single-button action until a chord is ruled out.
+  const canUse=onFoot&&!placing||!!globalThis.playControls?.active
+  const utility=canUse&&btn[2]
+  if(!canUse)utilityTap=false
   else{
    if(pressed[2])utilityTap=true
    if(btn[2]&&(btn[10]||pressed.some((v,i)=>v&&i!==2)))utilityTap=false
@@ -671,11 +775,13 @@ const pad=(()=>{
   if(s.walk&&(pressed[0]||pressed[7])&&globalThis.fieldItems?.primary?.())return
   if(pressed[3]&&typeof buggy!=='undefined'&&buggy.board?.()){walkReset();ready=false;return}
   if(s.rover){
+   if(s.rover.sub&&pressed[12])submarine.flood()
+   if(s.rover.sub&&pressed[13])submarine.lamps()
    if(s.rover.tractor&&pressed[13])buggy.plow()
    if(pressed[3]){buggy.toggle();walkReset();ready=false;return}
    if(pressed[14])handlers.KeyV()
    const drive=(game.buttons[7]?.value||0)-(game.buttons[6]?.value||0)
-   return {x,y:drive?-drive:y,look,pitch,handbrake:btn[0],boost:running}
+   return {x,y:drive?-drive:y,look,pitch,lift:s.rover.sub?+btn[0]-btn[1]:0,handbrake:btn[0],boost:running}
   }
   if(s.riding){
    if(pressed[0])leap()
@@ -875,20 +981,29 @@ const pad=(()=>{
   const which=modal?.id||(quest?'ranger':paused?'pause':panel)
   if(pressed[1]||modal&&pressed[9]){
    if(modal){
-    const id={trailBag:'shutBag',skyPanel:'cancelSky',earthStudio:'quitStudio',siegeHall:'leaveKeep',inspector:'closeAdmin'}[modal.id]
+    const id={worldPrompt:'worldCancel',trailBag:'shutBag',skyPanel:'cancelSky',earthStudio:'quitStudio',siegeHall:'leaveKeep',inspector:'closeAdmin'}[modal.id]
     if(modal.id==='earthStudio'&&!$('studioReview').hidden)$('closeReview').click()
     else if(id)$(id).click()
-    else modal.requestClose?.()
+    else if(modal.requestClose)modal.requestClose()
+    else modal.close()
     ui='';return
    }
    if(!quest&&paused&&typeof playMenu!=='undefined'&&playMenu.back())return
    quest?$('later').click():paused?menu(false):openPanel('');ui='';return}
-  const choices=Array.from(dialog.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), summary, [role=button][tabindex], a[href], textarea:not(:disabled)')).filter(e=>e.id!=='menuBack'&&e.getClientRects().length)
+  // Chromium can give descendants of a collapsed <details> a box,
+  // even though focus() is ignored. A trapped selection would prevent
+  // both the D-pad and shoulders from reaching the next section.
+  const choices=Array.from(dialog.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), summary, [role=button][tabindex], a[href], textarea:not(:disabled)')).filter(e=>{
+   if(e.id==='menuBack'||e.closest?.('[inert]'))return false
+   const parent=e.closest?.('details:not([open])')
+   if(parent&&parent.querySelector('summary')!==e)return false
+   return !!e.getClientRects().length
+  })
   if(!choices.length)return
   const home=paused&&!quest&&!modal&&choices.includes($('padTravel'))
   let current=document.activeElement
   const focus=e=>{e.focus({preventScroll:true});e.scrollIntoView({block:'nearest',inline:'nearest'})}
-  if(current?.classList?.contains('foundControl')&&choices.includes(current))ui=which
+  if((which==='worldPrompt'||current?.classList?.contains('foundControl'))&&choices.includes(current))ui=which
   if(ui!==which||!choices.includes(current)){
    current=dialog.id==='trailBag'&&dialog.dataset.crafting==='yes'?dialog.querySelector('#craftAreas [aria-pressed=true]'):quest?$('takeJob'):home?$('padTravel'):paused?choices[0]:choices.find(e=>e.dataset?.route===panel)||choices.find(e=>e.id!=='close')||choices[0]
    if(!choices.includes(current))current=choices[0]
@@ -944,7 +1059,7 @@ const pad=(()=>{
     if(forward+offset*1.45<score){score=forward+offset*1.45;best=choice}
    }
    focus(best||choices[(choices.indexOf(current)+delta+choices.length)%choices.length])
-  }else if(pressed[0]){
+  }else if(pressed[0]||pressed[11]&&current.matches?.('[role=switch],#optionsPage [aria-pressed],#labCards [aria-pressed],#christmas,#worldRoads,#kitGrid button[aria-pressed]')){
    if(current.type==='range')return
    if(typeof padText!=='undefined'&&!current.readOnly&&['text','search'].includes(current.type)){
     padText.open(current);return
@@ -968,7 +1083,7 @@ const pad=(()=>{
    else c.quick=v.quick
   }
   c.forward=cap(c.forward-v.y);c.side=cap(c.side+v.x);c.boost=c.boost||v.boost
-  if(s.walk){if(s.wings||s.swim)c.lift=cap((c.lift||0)+v.lift);c.look=cap(c.look+v.look);c.vertical=cap(c.vertical+v.pitch)}
+  if(s.walk){if(s.wings||s.swim||s.rover?.sub)c.lift=cap((c.lift||0)+v.lift);c.look=cap(c.look+v.look);c.vertical=cap(c.vertical+v.pitch)}
   else{c.turn=cap(c.turn+v.look);c.pitch=cap(c.pitch+v.pitch);c.lift=cap(c.lift+v.lift)}
  }
  function display(){
@@ -977,7 +1092,7 @@ const pad=(()=>{
   const boardNow=s.walk&&facingShip(s)&&!(typeof fieldcraft!=='undefined'&&fieldcraft.canMove)
   const prompt=legend(!s.walk&&!s.landed?'LB + Y':s.walk&&!s.riding&&!s.rover&&!boardNow?'LB + RB ↓':'Y')
   if(exit&&exit.textContent!==prompt)exit.textContent=prompt
-  const desc=s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    Y  Exit':s.riding?'Y  Dismount    ←  Camera    RT  Front':boardNow?'Y  Board ship':
+  const desc=s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    RT  Front':boardNow?'Y  Board ship':
    s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.canMove?'Y  Move':''
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
   $('padHints').hidden=!desc||paused||!!panel||!$('padWheel').hidden||boardNow

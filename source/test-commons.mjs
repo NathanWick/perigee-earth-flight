@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const data=['wild','lives','habitat','joinery','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const data=['wild','lives','habitat','joinery','juniper','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 function create(){
  return Function('$',data+';return {civic,species,profiles:lifeProfiles}')(()=>({}))
 }
@@ -14,7 +14,7 @@ civic.install(mesh,[])
 assert.equal(civic.byType.length,species.length)
 assert.equal(new Set(civic.byType.map(p=>p.code)).size,species.length)
 assert.equal(civic.plots.filter(p=>p.type>=0).length,species.length)
-assert.equal(civic.byType.filter(p=>p.swim).length,35)
+assert.equal(civic.byType.filter(p=>p.swim).length,35+species.slice(140,144).length)
 const [park,city,pine,home]=civic.places
 assert.deepEqual(civic.places.map(p=>p.id),['wildpark','city','pineZoo','oldTown'])
 function checkEntry(x,y){
@@ -78,3 +78,16 @@ restored.install(mesh,[])
 assert.deepEqual(restored.places,alternate)
 delete globalThis.worldVault
 console.log('Prior edits, saved lot choices and room transitions passed')
+
+// Optional species are absent from gates and residents until enabled.
+globalThis.worldContent={speciesEnabled:t=>t<138||t>139}
+for(const t of [138,139]){
+ const gate=restored.byType[t]
+ assert.equal(restored.nearby(gate.x,gate.y-12.65),undefined)
+ restored.populate(gate.x,gate.y,0,r=>assert.notEqual(r.type,t))
+}
+globalThis.worldContent.speciesEnabled=()=>true
+for(const t of [138,139]){
+ const gate=restored.byType[t]
+ assert.equal(restored.nearby(gate.x,gate.y-12.65),gate)
+}

@@ -2,14 +2,14 @@
 // remain owned by the same systems used by the wheel and the settings page.
 globalThis.playControls=(()=>{
  const el=$('liveControls'),button=k=>el.querySelector('[data-live="'+k+'"]')
+ const stamp=$('worldStamp')
+ if(stamp)stamp.onclick=()=>room?handlers.F7():toggle('clockPanel')
  const shortcuts={PageUp:'next',PageDown:'prev',End:'quick',Delete:'close'}
  let active='',last='',refresh=0
  function close(){
   // A hidden fast calendar can destroy an unattended crop in seconds.
   if(active==='clockPanel'&&!garden.clockBlocked&&!garden.activeRate('clockNormal'))garden.clock('clockNormal',true)
   active='';el.hidden=true
-  $('clockPinLabel').textContent='Pin time'
-  $('weatherPinLabel').textContent='Pin weather'
  }
  const allowed=k=>!garden.clockBlocked&&(k==='clockPanel'||k==='weatherPanel'&&!s.body)
  function toggle(k){
@@ -18,7 +18,6 @@ globalThis.playControls=(()=>{
   if(off||!allowed(k))return
   active=k;el.dataset.mode=k;el.hidden=false
   const clock=k==='clockPanel'
-  $(clock?'clockPinLabel':'weatherPinLabel').textContent=clock?'Unpin time':'Unpin weather'
   button('close').title=clock?'Unpin and resume 1×':'Unpin and keep this forecast'
   button('prev').ariaLabel=clock?'Slower calendar':'Previous weather'
   button('next').ariaLabel=clock?'Faster calendar':'Next weather'

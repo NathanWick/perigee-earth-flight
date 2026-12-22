@@ -1,0 +1,27 @@
+{
+  "id": "user.highlands",
+  "name": "Highland paths",
+  "version": 1,
+  "base": true,
+  "records": [
+    {
+      "kind": "animal", "id": "user.highlands.stag", "name": "Highland stag", "type": 0,
+      "group": [3, 6], "response": "shy", "food": "browse", "active": "dawn",
+      "hp": 84, "speed": 8, "scale": 1.1, "lifeYears": 18, "radius": 14,
+      "description": "A small herd that browses at the edge of the woods.",
+      "consumes": ["Leaves", "Water"], "produces": ["Nutrients"]
+    },
+    {
+      "kind": "crop", "id": "user.highlands.root", "name": "Ridge radish", "type": 0,
+      "temperature": [-3, 12, 29], "water": 0.44, "sun": 0.36
+    },
+    {
+      "kind": "recipe", "id": "user.highlands.bridge", "name": "Footbridge plank",
+      "shape": "plank", "length": 3.4, "radius": 0.36, "cost": 2
+    },
+    {
+      "kind": "quest", "id": "user.highlands.path", "name": "Head for the zoo",
+      "description": "Find the enclosures outside Pinecrest.", "x": 270, "y": -40, "default": true
+    }
+  ]
+}

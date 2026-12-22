@@ -6,8 +6,11 @@ float depth(U id){return .86f+.27f*rand1(id^0x742688u);}
 int crystals(U id){return 2+hash(id^0x3ac99u)%3;}
 int lobes(U id){return 3+hash(id^0xffd42u)%3;}
 }
+namespace woodland { namespace grounds { int species(float x,float y,U id); } }
 // Keep species selection independent of the camera and action pose.
 int treeKind(float x,float y,float ht,U id,float soil){
+ int planted=woodland::grounds::species(x,y,id);
+ if(planted>=0)return planted;
  Habitat b=habitat(x,y);
  // Patches share the same dominant species. Occasional neighbours
  // follow the local moisture, with willows favouring low banks.
@@ -46,7 +49,7 @@ API(logBark) int logBark(float x,float y,float ht,int lo,int hi){
  U id=U(lo)+(U(hi)<<16);
  return treeBark(ht<4?-1:treeKind(x,y,ht,id,terrainZ(x,y)));
 }
-V treeLeaf(int kind,U id){
+V leafBase(int kind,U id){
  if(!kind)return mix(rgb(0x0b4539),rgb(0x639541),rand1(id+61)*.82f);
  if(kind==6)return mix(rgb(0xc52e1b),rgb(0xffc02a),rand1(id+3));
  if(kind==3)return mix(rgb(0x4c5120),rgb(0xb2ac29),rand1(id+6));
@@ -54,11 +57,16 @@ V treeLeaf(int kind,U id){
  constexpr U palette[]={0x78a13d,0xb9b64c,0x3e7135,0x668947,0xcf602f,0x456c35};
  return rgb(palette[kind-10])*(.82f+.37f*rand1(id+39));
 }
+V treeLeaf(int kind,U id,float x,float y,float z){
+ V base=leafBase(kind,id);
+ if(climate::enabled&&(kind==6||kind==14))base=mix(base,rgb(0x427835),.78f);
+ return succession::foliage(base,id,x,y,z,succession::Tree,kind);
+}
 void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,float transition){
  float k=ht*treeCover(d);
  if(k<.06f)return;
  space({x,y,z},id%23,k,d);
- V bark=rgb(treeBark(kind)),leaf=treeLeaf(kind,id);
+ V bark=rgb(treeBark(kind)),leaf=treeLeaf(kind,id,x,y,z);
  bool palm=kind==9||kind==2||kind==7,flat=kind==3||kind==5||kind==12,cactus=kind==1;
  if(kind==10||kind==15){axisX=axisX*.60f;axisY=axisY*.64f;axisZ=axisZ*1.12f;}
  if(cactus){

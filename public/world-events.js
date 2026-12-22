@@ -385,7 +385,7 @@ globalThis.worldEvents=(()=>{
  function impact(q,m){
   const {x,y,kind,r,power,speed}=q
   if(kind===1||kind===2){
-   const id=forge.godEdit(x,y,r,44)
+   const id=forge.godEdit(x,y,r,44,null,true)
    if(!id)return false
    if(event.shower)(event.deposits??=new Set()).add(id)
    if(q.water>=.3&&!q.fragment)m.startSurge(x,y,power,speed)
@@ -399,10 +399,16 @@ globalThis.worldEvents=(()=>{
    s.eventStorm={kind:5,power,u:a,v:b,dir:q.heading,wall:q.startDistance}
   }
   if(kind===7)motionFx.epicentre(x,y,power,q)
+  // Only committed impacts supply air. The handoff outlives this shot.
+  if(kind===2)globalThis.atmosphere?.emit?.('fallout',x,y,q.z,r*1.25,power,null,undefined,q.water>=.3)
+  if(kind===3)globalThis.atmosphere?.emit?.('ash',x,y,q.z,r,power)
+  if(kind===6)globalThis.atmosphere?.emit?.('tornado',x,y,q.z,370+90*power,power)
   return true
  }
- function step(actor,seconds){
-  if(!event){ambient(actor,seconds);seconds=0}
+ function step(actor,seconds,jump=false){
+  // A jump carries an existing strike through impact exactly once. It
+  // must never spawn new ambient strikes over the skipped interval.
+  if(!event){if(!jump)ambient(actor,seconds);seconds=0}
   const main=event
   if(!main)return
   if(actor!==main.actor||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||!actor.walk||room||main.wild&&globalThis.fieldSession)return stop()
@@ -431,7 +437,7 @@ globalThis.worldEvents=(()=>{
   const {time:t,kind,speed,harm}=main
   const title=kind===2?main.yieldLabel+' × '+main.count+' · '+(t< -release?'Inbound':t<0?canopyAt(t)>.5?'Chute open':'Released':main.heard?'Impact':'Shock wave'):(main.wild?'Wild ':'')+(main.shower?names[8]+' × '+(1+main.children.length):names[kind-1])
   $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,main))+' m')+
-   (main.wild?'': '  ·  '+speed+'×'+(harm?'':'  ·  Safe'))
+   (main.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))
   if(t>[0,28,plumeLife,18,16,28,24,22,48][kind])stop()
  }
  function advance(q,actor,m,x,y,dt){
@@ -452,11 +458,13 @@ globalThis.worldEvents=(()=>{
    }
   }
   if(t>=0&&kind===4){
-   if(actor.rain>.25){stop();notify('Rain put the fire out');return}
+   if(actor.rain>.25||globalThis.atmosphere?.rain?.(q.x,q.y)>.25){stop();notify('Rain put the fire out');return}
+   if(m.waterDepth(q.x,q.y)>.04){stop();notify('Water put the fire out');return}
    const band=Math.min(6,1+Math.floor(t/2))
    if(q.band!==band){
     q.band=band
-    forge.godEdit(q.x,q.y,Math.round(r*band/6),48)
+    const burned=forge.godEdit(q.x,q.y,Math.round(r*band/6),48)
+    if(burned)globalThis.atmosphere?.burn?.(q,burned,band)
    }
   }
   // A storm crosses the selected point and continues through the valley.

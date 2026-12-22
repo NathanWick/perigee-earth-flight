@@ -1,0 +1,26 @@
+#kitGrid{display:grid;gap:7px;margin-bottom:14px}
+#kitsPage .kitCard{display:flex;align-items:center;gap:15px;justify-content:flex-start;text-align:left;border:1px solid #324d60;border-radius:14px;padding:12px 15px;width:100%;box-sizing:border-box;background:#112636;color:#dcecf4}
+#kitsPage .kitCard[data-on=true]{border-color:#2d706d;background:linear-gradient(105deg,#15383f,#102436)}
+#kitsPage .kitCard b{font:22px/1 Space;color:#82edda}
+#kitsPage .kitCard span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+#kitsPage .kitCard :is(strong,small){font:16px/1.2 Space}
+#kitsPage .kitCard small,#kitStatus{font:13px/1.45 Inter;color:#b3c7d4}
+#kitStatus{display:block;margin:14px 4px}
+#kitsPage .kitCard em{margin-left:auto;font:13px Inter;color:#8eefe9}
+#kitsPage button.kitCard:is(:hover,:focus-visible){border-color:#95fcef;background:#215057}
+#worldBase{display:block;width:100%;font:16px Inter;color:#dcffff;background:#0e242f;border-radius:9px;border:1px solid #508f98;padding:10px;margin:9px 0}
+#worldFiles [hidden]{display:none!important}
+#worldShelf .saveSlot{display:flex;align-items:stretch;gap:6px}
+#worldShelf .saveSlot button:first-child{flex:1}
+#worldShelf .saveSlot button:last-child{width:42px;padding:0;justify-content:center;color:#ffbfac;font-size:24px}
+#worldFiles #worldRevert{font-size:12px}
+#hoseAction{position:fixed;bottom:calc(94px + env(safe-area-inset-bottom));right:3vw;z-index:8;background:#092333e8;border:1px solid #5bc6cb;border-radius:12px;color:#c5faff;padding:12px 16px;font:15px Space}
+#diveSwitches:not([hidden]){position:fixed;right:max(14px,env(safe-area-inset-right));z-index:6;top:31%;display:flex;gap:6px}
+#diveSwitches button,#worldFiles #worldRoads{background:#112d40d9;border:1px solid #6eb4bd;color:#e7fcff;font:14px Space;border-radius:13px;padding:11px}
+#worldFiles #worldRoads{width:100%;margin-top:7px}
+#diveSwitches [aria-pressed=true],#worldFiles #worldRoads[aria-pressed=true]{background:#99eddb;color:#10383f}
+
+#kitsPage button.kitCard em{display:inline-flex;align-items:center;gap:7px}
+#kitsPage button.kitCard[aria-pressed=false] em{color:#c7dce7}
+#kitsPage button.kitCard em::before{content:"";width:26px;height:15px;border-radius:12px;background:radial-gradient(circle at 7.5px center,#eef9ff 5px,transparent 5.5px),#496377}
+#kitsPage button.kitCard[aria-pressed=true] em::before{background:radial-gradient(circle at 18.5px center,#102e3b 5px,transparent 5.5px),#8bffdc}

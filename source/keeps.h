@@ -4,6 +4,9 @@ namespace keeps {
 constexpr bool enabled=false;
 constexpr float site[][2]={{-268,136},{3660,3630},{120,-3570}};
 API(gates) const float *gates(){return site[0];}
+API(keepDestroyed) bool destroyed(int id){
+ return U(id)<3&&impactBox(site[id][0],site[id][1]+19,36,28);
+}
 bool inside(float x,float y){
  for(auto &p:site)if(ab(x-p[0])<36&&y>p[1]-8&&y<p[1]+47)return true;
  return false;
@@ -78,7 +81,7 @@ void draw(){
  for(int id=0;id<3;id++){
   float x=site[id][0],y=site[id][1];
   dist=root(sq(x-X)+sq(y-Y)+h*h);
-  if(dist>2200||!visible({x,y+18,terrainZ(x,y)+24},65))continue;
+  if(dist>2200||destroyed(id)||!visible({x,y+18,terrainZ(x,y)+24},65))continue;
   space({x,y,terrainZ(x,y)},0,1,dist);
   cloth=rgb(id==0?0xa32138:id==1?0x0b796d:0x682896);
   ash=rgb(id==0?0x757684:id==1?0x567675:0x686076);

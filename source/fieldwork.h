@@ -3,16 +3,17 @@
 float waypoint[3];
 API(fieldPoint) float* fieldPoint(){return waypoint;}
 API(wildRange) int wildRange(int t,float x,float y){
- if(t<0||t>=N)return 0;
+ if(!zoo::enabled(t))return 0;
  init();
  float best=1e20f;
  auto consider=[&](Site p){
   float d=sq(x-p.x)+sq(y-p.y);
-  if(d>=best||modified(fl(p.x),fl(p.y))||!suitable(t,p.x,p.y))return;
+  if(d>=best||modified(fl(p.x),fl(p.y))||habitatLost(t,p.x,p.y)||!suitable(t,p.x,p.y))return;
   int n=groupSize(t,p.id);
   for(int i=0;i<n;i++){
    U id=bonds::key(hash(p.id+4117*i),t);
-   if(bonds::unavailable(id))continue;
+   auto &memory=minds::find(id);
+   if(bonds::unavailable(id)||(memory.id==id&&memory.impacts<0))continue;
    bool claimed=false;
    for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)
     if(bonds::identity(bonds::pets[j])==id){claimed=true;break;}

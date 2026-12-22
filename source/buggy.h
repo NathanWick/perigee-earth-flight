@@ -173,12 +173,23 @@ void buggy(V eyePoint,const float *pilot=grove::pilot){
   }
  }else{
  box(0,0,.77f,2.57f,.82f,.16f,basalt);
- box(0,0,1.14f,2.66f,.85f,.275f,steel);
- box(0,0,1.401f,2.63f,.982f,.10f,enamel);
- box(-2.66f,0,1.22f,.041f,1,.34f,enamel);
- box(-2.72f,0,1.51f,.022f,1,.063f,rubber);
- box(-2.746f,0,1.52f,.013f,.977f,.03f,red);
- box(-2.735f,0,1.415f,.018f,.22f,.013f,steel);
+ const float lid=mx(0.f,mn(1.f,pilot[23]));
+ box(.81f,0,1.14f,1.85f,.85f,.275f,steel);
+ box(.795f,0,1.401f,1.835f,.982f,.10f,enamel);
+ box(-1.85f,0,.977f,.835f,.985f,.066f,basalt);
+ for(int j=-6;j<=6;j++)box(-1.846f,j*.124f,1.05f,.80f,.016f,.009f,steel);
+ for(int k=-1;k<=1;k+=2){
+  box(-1.844f,k*.921f,1.247f,.81f,.079f,.231f,steel);
+  box(-1.844f,k*.934f,1.49f,.81f,.066f,.024f,trim);
+  box(-2.68f,k*.926f,1.37f,.038f,.061f,.146f,red);
+ }
+ // Hinge about the bed sill. The light bar and release move with the gate.
+ float ca=cos1(lid*1.571f),sa=sin1(lid*1.571f);
+ V back=f*ca+u*sa,rise=u*ca-f*sa,hinge=at(-2.66f,0,1.034f);
+ block(hinge+rise*.265f,back*.042f,r*.85f,rise*.267f,enamel);
+ block(hinge+rise*.488f-back*.054f,back*.022f,r*.85f,rise*.063f,rubber);
+ block(hinge+rise*.488f-back*.082f,back*.012f,r*.83f,rise*.031f,red);
+ block(hinge+rise*.38f-back*.061f,back*.018f,r*.22f,rise*.013f,steel);
  box(-2.68f,0,.827f,.085f,1.01f,.128f,rubber);
  box(-2.77f,0,.87f,.02f,.196f,.064f,steel);
  box(-2.799f,0,.878f,.01f,.151f,.042f,trim);
@@ -187,9 +198,11 @@ void buggy(V eyePoint,const float *pilot=grove::pilot){
  box(2.69f,0,.82f,.086f,.995f,.128f,rubber);
  deck(1.56f,1.653f,.974f,2.716f,1.411f,.99f,trim);
  // The cargo cover is ribbed across its width.
- deck(-2.694f,1.584f,1.f,-1.04f,1.986f,.872f,basalt);
+ if(lid<.998f)deck(-2.694f+1.654f*lid,1.584f+.402f*lid,1.f-.128f*lid,-1.04f,1.986f,.872f,basalt);
+ box(-1.052f,0,1.73f,.018f,.83f,.226f,glass);
+ box(-1.079f,0,1.919f,.012f,.49f,.017f,red);
  for(int i=0;i<12;i++){
-  float t=(i+.5f)/12;
+  float t=lid+(1-lid)*(i+.5f)/12;if(lid>.97f)break;
   box(-2.694f+1.654f*t,0,1.587f+.402f*t,.009f,.91f-.08f*t,.008f,steel);
  }
  if(pilot[4]){
@@ -236,6 +249,12 @@ void buggy(V eyePoint,const float *pilot=grove::pilot){
    rail(edge(.04f,1.6f),edge(.04f,2.243f),.032f,rubber);
    rail(edge(-1.04f,1.584f),edge(1.56f,1.65f),.025f,rubber);
    box(1.01f,k*1.117f,1.688f,.102f,.166f,.063f,basalt);
+   box(.902f,k*1.119f,1.69f,.009f,.129f,.042f,rgb(0x9fbcca));
+   box(1.01f,k*1.286f,1.69f,.069f,.008f,.011f,gold);
+   for(int j=-1;j<=1;j+=2){
+    box(.16f+j*.49f,k*1.012f,1.419f,.09f,.012f,.014f,steel);
+    box(2.691f,k*.97f,1.1f,.041f,.044f,.029f,rgb(0xe5faff));
+   }
   }
   box(0,k*1.012f,.825f,1.02f,.066f,.08f,rubber);
   box(.04f,k*1.007f,1.22f,.009f,.011f,.344f,steel);

@@ -1,8 +1,8 @@
 if(f==octopus||f==jelly||f==squid){
- bool bell=f==jelly,reef=t==53,cuttle=t==54,blue=t==32;
+ bool bell=f==jelly,reef=t==53||t==141,cuttle=t==54,blue=t==32;
  // Contract the bell quickly, let the skirt recover more slowly, and
  // delay each tentacle's response by its distance from the mantle.
- float turn=phase*(t==51?2.16f:t==52?2.81f:blue?3.23f:reef?3.61f:2.52f);
+ float turn=phase*(t==141?1.54f:t==51?2.16f:t==52?2.81f:blue?3.23f:reef?3.61f:2.52f);
  float pulse=.5f+.5f*sin1(turn+.41f*sin1(turn));
  float span=bell?.47f-.088f*pulse:(cuttle?.296f:reef?.194f:.321f)*(1+.044f*pulse);
  V mantle=pos(f==squid?-.26f:-.074f,0,bell?.24f:.265f);
@@ -78,7 +78,7 @@ if(f==octopus||f==jelly||f==squid){
     p=pos(-.074f+skirt*cos1(b)+trail,skirt*sin1(b)+.064f*u*sin1(delay),
       .12f-u*(t==51?.414f:.878f)*(1+.129f*sin1(delay)+.07f*sin1(j)));
    }
-   if(f==squid)p=pos(.15f+u*(j%5==0?.91f:.536f),(.14f+.136f*u)*sin1(q),
+   if(f==squid)p=pos(.15f+u*(j%5==0?(t==141?1.46f:.91f):t==141?.86f:.536f),(.14f+.136f*u)*sin1(q),
       .169f+.133f*cos1(q)-.095f*u+.106f*u*sin1(delay));
    float r0=bell?(j%3?.017f:.054f):f==squid?.055f:.098f;
    tube(prev,p,r0*(1.15f-u+1.f/sections),r0*(1.15f-u),blue&&i%3==1?m:bell&&j%3?m:c);

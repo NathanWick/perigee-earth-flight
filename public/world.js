@@ -1,4 +1,4 @@
-importScripts('physics.js?v=112','universe.js?v=168')
+importScripts('physics.js?v=171','universe.js?v=171','climate.js?v=174')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -18,7 +18,15 @@ async function texture(name){
  let data=new Uint32Array(d.getImageData(0,0,w,h).data.buffer);c.width=c.height=1
  return data
 }
-let pool=[],changes=[]
+let pool=[],changes=[],regionTiles=[],snowGrid
+function seasonalSnow(state,lon,lat,z,holiday){
+ if(!state||!snowGrid)return 0
+ const x=(lon+180)*512/360-.5,y=Math.max(0,Math.min(382.9999,(90-lat)*384/180-.5))
+ const i=Math.floor(x),j=Math.floor(y),a=2*(j*512+(i&511)),b=2*(j*512+((i+1)&511))
+ const height=mix(mix(snowGrid[a],snowGrid[b],x-i),mix(snowGrid[a+1024],snowGrid[b+1024],x-i),y-j)
+ const wet=mix(mix(snowGrid[a+1],snowGrid[b+1],x-i),mix(snowGrid[a+1025],snowGrid[b+1025],x-i),y-j)/255
+ return globalThis.worldClimate.snowCover(Math.sin(lat*RAD),Math.max(z,height*height/7),wet,state[0],holiday*state[1])
+}
 function changedSurface(x,y){
  const period=2*Math.PI*R*(planet?1:Math.cos(HOME_LAT))
  for(const t of changes){
@@ -74,8 +82,8 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=148')
-    child.postMessage({coast:coastData,islands,rivers,forms,stone,range,vapor,uplands,valleys})
+    let child=new Worker('world.js?terrain&v=174')
+    child.postMessage({coast:coastData,islands,rivers,climate:snowGrid,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
    }catch(e){break}
@@ -385,6 +393,11 @@ function local(p,weight,left=0,right=W){
       r=mix(r,tint(0),q);g=mix(g,tint(1),q);b=mix(b,tint(2),q)
      }
     }
+    if(!planet&&ls>.25&&p.snowState){
+     const holiday=smooth(970,560,Math.max(Math.abs(ox+chartE),Math.abs(oy+north)))
+     const snow=seasonalSnow(p.snowState,lon+east*sc/(R*RAD),lat+north/(R*RAD),eye+q-height,holiday)*smooth(.25,.45,ls)
+     r=mix(r,216+small,snow);g=mix(g,232+small,snow);b=mix(b,249+small,snow)
+    }
     if(forms&&!planet&&ls>.25){
      const ax=ox+chartE,ay=oy+north
      const strength=smooth(10500,26500,Math.max(Math.abs(ax),Math.abs(ay)))*smooth(.25,.92,ls)
@@ -517,6 +530,42 @@ function render(p){
  fillSky(p)
  ctx.putImageData(pixels,0,0)
 }
+// The same dry geographic pages as the GPU. Weights normalize only
+// over land, so a blank coastal sample cannot darken a neighbouring bank.
+// Filter once per upload. The GPU uses the mip chain for this step.
+// Keep alpha premultiplied when smoothing across water and ice.
+function regionalPixels(src,layer){
+ const row=new Uint8Array(65536),out=new Uint8Array(65536)
+ const retain=[.12,.28,.53][layer]
+ for(let j=2;j<126;j++)for(let i=8+j*512;i<504+j*512;i++)
+  row[i]=(src[i-8]+4*src[i-4]+6*src[i]+4*src[i+4]+src[i+8]+8)>>4
+ for(let j=4;j<124;j++)for(let i=16+j*512;i<496+j*512;i++){
+  const mean=(row[i-1024]+4*row[i-512]+6*row[i]+4*row[i+512]+row[i+1024])/16
+  out[i]=Math.round(mix(mean,src[i],retain))
+ }
+ return new Uint32Array(out.buffer)
+}
+const localCover=new Float32Array(4)
+function regionAt(pages,east,north,px){
+ let r=0,g=0,b=0,w=0
+ for(let n=pages.length-1;n>=0&&w<1;n--){
+  const t=pages[n],d=regionTiles[n]
+  if(!t||!d)continue
+  const dx=(east+t.dx)/t.step,dy=(north+t.dy)/t.step,edge=Math.max(Math.abs(dx),Math.abs(dy))
+  const radius=(east*east+north*north)/(t.step*t.step)
+  if(edge>=59||radius>=2304||px>t.step*3)continue
+  const x=dx+64,y=dy+64,i=Math.floor(x),j=Math.floor(y),k=i+128*j
+  const a=d[k],u=d[k+1],v=d[k+128],z=d[k+129]
+  const area=mix(mix(a>>>24,u>>>24,x-i),mix(v>>>24,z>>>24,x-i),y-j)
+  if(area<66)continue
+  const c=blend(blend(a,u,x-i),blend(v,z,x-i),y-j)
+  const f=(1-w)*t.weight*smooth(48,28,Math.sqrt(radius))*smooth(59,52,edge)*smooth(66,232,area)*smooth(3,1,px/t.step)
+  const scale=f*255/area
+  r+=(c&255)*scale;g+=(c>>8&255)*scale;b+=(c>>16&255)*scale;w+=f
+ }
+ localCover[0]=r;localCover[1]=g;localCover[2]=b;localCover[3]=w
+ return w
+}
 function orbit(p){
  let h=p.h, r=R+h,ca=Math.cos(p.pitch),sa=Math.sin(p.pitch),cr=Math.cos(p.roll),sr=Math.sin(p.roll),f=H/p.fov
  let sy=Math.sin(p.yaw),cy=Math.cos(p.yaw),sl=Math.sin(p.lat),cl=Math.cos(p.lat)
@@ -524,6 +573,7 @@ function orbit(p){
  let a=pixels.data,low=1-smooth(18000,98000,h),detail=1-smooth(10000,85000,h),clouds=smooth(34000,345000,h)
  let D=h*(2*R+h),S=R+h
  const orbital=!planet,optics=airProfile.build(h)
+ const patches=p.regions?.some(Boolean)&&p.regions,unitX=RAD*R*Math.cos(HOME_LAT)
  const relief=orbital?smooth(21000,98000,h)*smooth(550000,225000,h):0
  const regional=orbital&&p.weather[0]>=-.95?smooth(10500,56000,h):0
  const cloudR=R+3750,cloudD=(h-3750)*(S+cloudR)
@@ -599,7 +649,7 @@ function orbit(p){
      const edit=changes.length&&changedSurface((px*RAD-HOME_LON)*R*Math.cos(HOME_LAT),(py*RAD-HOME_LAT)*R)
      const soil=edit===0xff593214?0:smooth(86,138,land),albedo=.77+land*.00135
      const sand=smooth(39,25,Math.abs(py))*smooth(8,19,Math.abs(py))
-     const ice=smooth(64,81,Math.abs(py))
+     const ice=Math.max(smooth(64,81,Math.abs(py)),soil>0?seasonalSnow(p.snowState,px,py,0,0):0)
      const veil=.54*c+.22*c*c
      const glow=Math.max(0,city-12)*(1-.76*c)*(1-day)
      let r0=mix(5+lightness*4,11+lightness*(61+107*sand)*albedo,soil)
@@ -616,15 +666,22 @@ function orbit(p){
       const v=earthDay[(y<<11)+x],mixDay=soil*lightness*.56*smooth(52000,450000,h)
       r0=mix(r0,(v&255)*lightness,mixDay);g0=mix(g0,((v>>8)&255)*lightness,mixDay);b0=mix(b0,((v>>16)&255)*lightness,mixDay)
      }
-     if(surveyColour&&soil>.01){
+     const resolved=patches&&soil>.01?regionAt(patches,(px-lon)*unitX,(py-lat)*RAD*R,pt/f):0
+     if(surveyColour&&soil>.01&&resolved<1){
       const x=(px+180)*2048/360-.5,y=Math.max(0,Math.min(1534.999,(90-py)*1536/180-.5))
       const i=Math.floor(x),j=Math.floor(y),f=x-i,t=y-j
       const a=surveyColour[(j<<11)+(i&2047)],b=surveyColour[(j<<11)+((i+1)&2047)]
       const c0=surveyColour[((j+1)<<11)+(i&2047)],e=surveyColour[((j+1)<<11)+((i+1)&2047)]
       const average=k=>mix(mix((a>>>k)&255,(b>>>k)&255,f),mix((c0>>>k)&255,(e>>>k)&255,f),t)
-      const area=average(24),w=soil*smooth(10,140,area)*.87
+      const area=average(24),w=soil*smooth(10,140,area)*.87*(1-resolved)/(1-.87*soil*resolved)
       const gain=lightness*255/Math.max(1,area)
       r0=mix(r0,average(0)*gain,w);g0=mix(g0,average(8)*gain,w);b0=mix(b0,average(16)*gain,w)
+     }
+     if(resolved>0){
+      const weight=soil*.87,ambient=1-weight*resolved
+      r0=r0*ambient+localCover[0]*lightness*weight
+      g0=g0*ambient+localCover[1]*lightness*weight
+      b0=b0*ambient+localCover[2]*lightness*weight
      }
      if(edit&&edit!==0xff593214){
       const gain=.15+.85*lightness
@@ -826,13 +883,17 @@ async function draw(p){
  postMessage({img,p},[img])
 }
 onmessage=e=>{
+ if(e.data.region!=null){
+  regionTiles[e.data.region]=regionalPixels(e.data.color,e.data.region)
+  return
+ }
  if(e.data.changes){
   changes=e.data.changes
   if(!shard)for(const child of pool)child.postMessage(e.data)
   return
  }
  if(e.data.coast){
-  coastData=e.data.coast;islands=e.data.islands;rivers=e.data.rivers;forms=e.data.forms
+  coastData=e.data.coast;islands=e.data.islands;rivers=e.data.rivers;forms=e.data.forms;snowGrid=e.data.climate
   if(shard)({vapor,stone,range,uplands,valleys}=e.data)
   else for(const child of pool)child.postMessage({...e.data,stone,range,vapor,uplands,valleys})
   return

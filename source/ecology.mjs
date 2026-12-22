@@ -163,6 +163,13 @@ Harbor seal|9 3 12 rock fish any 10 colony shy
 Walrus|4 9 25 ice forage any 10 herd shy
 Fennec fox|7 2 6 burrow hunt night 6 family curious
 Meerkat|7 8 24 burrow forage day 7 family curious
+American badger|5 1 1 burrow hunt night 11 solo shy territorial
+Unicorn|6 2 4 bed graze dawn 16 herd curious
+Dragon|1 1 1 nest hunt day 24 solo bold territorial
+Blue whale|9 1 1 range filter any 24 solo shy
+Giant squid|9 1 1 range hunt night 18 solo shy
+Goblin shark|9 1 1 range hunt any 13 solo shy
+Megalodon|9 1 1 range hunt any 23 solo bold territorial
 `.trim().split('\n')
 assert.equal(rows.length,species.length)
 assert.equal(fieldNotes.length,species.length)
@@ -201,7 +208,7 @@ enum Active{${cycles}};
 enum class Form{${forms}};
 enum class Response{${responses}};
 struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial;};
-constexpr Profile all[]={
+inline Profile all[]={
 ${lines.join('\n')}
 };
 }

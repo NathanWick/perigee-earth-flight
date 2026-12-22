@@ -28,12 +28,49 @@ API(treeGrowth) float treeScale(U k,float x,float y){
  // Young crown, full canopy and brief period of standing deadwood.
  return (.103f+.897f*sm(0,14+9*rand1(k+702),a))*(1-.58f*sm(life-3,life,a));
 }
-API(plantGrowth) float plant(U k,float x,float y,int layer){
+float plantAge(U k,float x,float y,int layer){
  float period=layer?(3+12*rand1(k+47))*year:60+260*rand1(k+47);
  float fire=regions::sinceFire(x,y);
  float days=fire<0?regions::day+period*rand1(k+601):fire-(layer?45:6)*(1+2*rand1(k+92));
- if(days<0)return 0;
- float a=phase(days,period);
+ return days<0?-1:phase(days,period);
+}
+API(plantGrowth) float plant(U k,float x,float y,int layer){
+ float a=plantAge(k,x,y,layer);
+ if(a<0)return 0;
  return (.15f+.85f*sm(0,layer?.27f:.46f,a))*(1-.85f*sm(layer?.91f:.68f,1,a));
+}
+// The same site supplies the pigment for branchlets, distant crowns,
+// shrubs and grass. Short days and cold reduce chlorophyll, while water
+// stress can cure a meadow even under strong sun. Needles and palm
+// fronds retain most of their green. Seedlings flush before older plants.
+enum Layer { Grass, Shrub, Tree };
+climate::Response response(float x,float y,float z){
+ return climate::site(x,y,z);
+}
+float shoots(float x,float y,float z,Layer layer){
+ if(!climate::enabled)return 1;
+ auto sky=response(x,y,z);
+ if(sky.ice)return 0;
+ return mix(layer==Grass?.23f:.84f,1,sky.growth);
+}
+V foliage(V leaf,U k,float x,float y,float z,Layer layer,int kind=0){
+ if(!climate::enabled)return leaf;
+ auto sky=response(x,y,z);
+ float a=layer==Tree?age(k,x,y)/lifetime(k):plantAge(k,x,y,layer);
+ float old=sm(layer==Grass?.63f:.81f,1,a);
+ float young=1-sm(0,layer==Tree?.19f:.36f,a);
+ float early=(rand1(k+847)-.5f)*1.65f+.6f*old-.45f*young;
+ float shortDay=sm(12.6f,9.5f,sky.hours-early);
+ float chill=sm(14,2,sky.temperature-early*2);
+ float drought=sm(.75f,.13f,sky.growth)*sm(14,28,sky.temperature);
+ float stress=sat(mx(drought,.64f*shortDay+.55f*chill)+.34f*old);
+ float flush=sky.growth*(.08f+.34f*young+.14f*sm(.85f,.42f,sky.sun));
+ leaf=mix(leaf,rgb(0x9acb4d),flush);
+ bool needles=layer==Tree&&(!kind||kind==1||kind==2||kind==7||kind==9);
+ if(needles)return mix(leaf,rgb(0x324f39),.39f*stress);
+ V dry=layer==Grass?mix(rgb(0xb18a47),rgb(0xe1bd67),rand1(k+764)):
+                   mix(rgb(0xb33e21),rgb(0xe1ac32),rand1(k+765));
+ dry=mix(dry,rgb(0x775341),mx(sky.frost,.63f*old));
+ return mix(leaf,dry,.88f*stress);
 }
 }

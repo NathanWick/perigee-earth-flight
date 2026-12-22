@@ -83,11 +83,18 @@ const starChart=(()=>{
   if(paused||!started)return
   openPanel('');menu(true);$('menu').close()
   field.value=new Date(skyTime.utc).toISOString().slice(0,16)
+  for(const n of [.5,2,4,360,1440,86400]){
+   const option=[...rate.options].find(o=>+o.value===n)
+   if(option)option.hidden=!!room
+   else if(!room)rate.add(new Option(n.toLocaleString()+'×',n),[...rate.options].find(o=>+o.value>n)||null)
+  }
   rate.value=String(skyTime.speed);$('drawFigures').checked=skyTime.figures
   $('skyObserver').textContent=(s.lat/RAD).toFixed(3)+'°, '+(s.lon/RAD).toFixed(3)+'°  ·  '+(s.h/1000).toFixed(1)+' km above '+titleOf(s.body)
-  $('skyStatus').textContent=room?'The date and clock speed apply to everyone in your crew. Constellation lines are personal.':!skyTime.available?'Astronomy unavailable. Approximate sky only.':s.body===0?'Earth orbit uses the camera position and UTC. The clock setting applies to your view.':'The real star chart is available in Earth orbit. Other worlds use simulated skies.'
+  $('skyStatus').textContent=room?'The date and clock speed apply to everyone in your crew. Constellation lines are personal.':!skyTime.available?'Astronomy unavailable. Approximate sky only.':s.body===0?'The world clock drives the Sun, crops, wildlife and active events.':'The real star chart is available in Earth orbit. Other worlds use simulated skies.'
   if(skyRules.dayLock)$('skyStatus').textContent='Always day is on. UTC still advances. Turn it off in the menu to restore the real sun and sunsets.'
   $('sunsetHere').hidden=skyRules.dayLock||!!s.body||!!s.trip||!skyTime.available
+  const c=globalThis.worldClimate?.calendar()
+  if(c)$('skyObserver').textContent+=' · '+c.weekday+' '+c.time+' local · Day '+c.dayOfYear+' · '+c.season
   dialog.showModal()
  }
  const close=()=>{dialog.close();menu(false)}
@@ -107,7 +114,7 @@ const starChart=(()=>{
  $('realTime').onclick=()=>save(Date.now(),1,true)
  $('skySettings').onsubmit=e=>{
   e.preventDefault()
-  const ms=Date.parse(field.value+'Z')
+  const ms=field.value===new Date(skyTime.utc).toISOString().slice(0,16)?skyTime.utc:Date.parse(field.value+'Z')
   if(Number.isFinite(ms)&&field.checkValidity())save(ms,Number(rate.value),false)
  }
  dialog.oncancel=e=>{e.preventDefault();close()}
@@ -116,6 +123,6 @@ const starChart=(()=>{
  handlers.F7=open
  handlers.F9=()=>{
   skyTime.set(skyTime.utc,skyTime.speed===600?1:600)
-  notify('Sky clock · '+skyTime.speed+'× · F7 for date and time')
+  notify('World clock · '+skyTime.speed+'× · F7 for date and time')
  }
 })()

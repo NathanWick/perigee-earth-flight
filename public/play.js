@@ -42,7 +42,7 @@ const playMenu=(()=>{
   equip(Number.isInteger(saved)&&names[saved]?saved:0)
  }
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
+ const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
  function distanceSetting(id,output,state,initial,describe){
   const input=$(id),key='perigee.'+id
   if(!input||typeof earthBoot==='undefined')return
@@ -101,7 +101,7 @@ const playMenu=(()=>{
  }
  let selected=0,level=3,category='All',cards=[]
  let activePage=''
- const parent={pilotPage:'optionsPage',editPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
+ const parent={kitsPage:'optionsPage',pilotPage:'optionsPage',editPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
  function back(){
   if(!activePage)return false
   const from=activePage
@@ -116,6 +116,7 @@ const playMenu=(()=>{
   $('title').textContent=pages[id]||(s.walk?'Explore':s.trip?'In transit':'Flight')
   if(id==='editPage')worldEdits.open()
   if(id==='worldFiles')globalThis.worlds?.show()
+  if(id==='kitsPage')globalThis.kitPanel?.show()
   if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
   if(id==='weatherPage')weather()
   if(!id||id==='worldTools')rules()
@@ -132,10 +133,13 @@ const playMenu=(()=>{
  // Picker pages open on the same actions as their full lists. Keep
  // search, advanced controls and all existing shortcuts available.
  function pickPage(id){
-  const exit=()=>back()
+  const exit=()=>back(),list=()=>page(id,null,true)
   // Reuse each button's handler so that a wheel observes the same locks,
   // world rules and resource costs as the list underneath it.
   function action(b,name,icon,again=false){
+   const attr=b.hasAttribute('aria-checked')?'aria-checked':'aria-pressed'
+   if(again&&b.hasAttribute(attr))return {name,icon,disabled:b.disabled,
+    readState:()=>b.getAttribute(attr)==='true',cycleValue:()=>b.click()}
    return {name,icon,disabled:b.disabled,choose:()=>{
     b.click()
     if(again&&dialog.open&&activePage===id)pickPage(id)
@@ -151,48 +155,46 @@ const playMenu=(()=>{
    if(!$('fieldActions').hidden)for(const b of $('fieldActions').children){
     if(!b.hidden)items.push(action(b,b.textContent,'lab'))
    }
-   itemDial.show({title:'Sandbox',items,exit})
+   itemDial.show({title:'Sandbox',items,exit,list})
   }else if(id==='worldTools'){
    const items=Array.from(all('#galleryLinks button'),b=>({
     ...action(b,b.querySelector('strong').textContent),art:b.firstElementChild,
+    readState:b.id==='browseSkies'?()=>!skyRules.calm:undefined,
     note:b.disabled?'Unavailable here':'Open'
    }))
    for(const b of all('#worldTools .optionGrid button')){
-    if(!b.hidden)items.push(action(b,b.firstChild.textContent,b.dataset.icon,true))
+    if(!b.hidden)items.push(action(b,b.id==='christmas'?'Christmas':b.firstChild.textContent,b.dataset.icon,true))
    }
    items.push({name:'Sky rules',icon:'sun',children:[
-    ['alwaysDay','Always day','sun'],['noWeather','No weather','cloud'],['fairClouds','Fair clouds','cloud']
-   ].filter(([key])=>!$(key).hidden).map(([key,name,icon])=>({
-    ...action($(key),name,icon,true),note:$(key).getAttribute('aria-checked')==='true'?'Turn off':'Turn on'
-   }))})
-   itemDial.show({title:'World',items,exit})
+    ['alwaysDay','Always day','sun'],['noWeather','Weather','cloud'],['fairClouds','Fair clouds','cloud'],['naturalMeteors','Wild meteors','lab']
+   ].map(([key,name,icon])=>({...action($(key),name,icon,true),note:key==='fairClouds'?'When weather is off':''}))})
+   itemDial.show({title:'World',items,exit,list})
   }else if(id==='waterPage'){
-   const items=Array.from(all('[data-rain]'),b=>({name:b.firstChild.textContent,icon:'drop',
+   const items=Array.from(all('[data-rain]'),b=>({name:b.firstChild.textContent,icon:'drop',readState:()=>b.getAttribute('aria-pressed')==='true'?'Active':null,
     note:'Drop '+b.querySelector('small').textContent,choose:()=>{b.click();$('rainGo').click()}}))
    if(s.walk)for(const b of all('[data-shovel]'))items.push({...action(b,b.textContent,'layers'),note:'Equip laser'})
-   items.push(action($('rainSwitch'),$('rainSwitch').textContent,'settings'),
+   items.push({...action($('rainSwitch'),'Water mode','settings'),readState:()=>waterLab.active},
     action($('rainReset'),'Clear water','minus'))
-   itemDial.show({title:'Earthworks',items,exit,listName:'All controls'})
+   itemDial.show({title:'Earthworks',items,exit,list,listName:'All controls'})
   }else if(id==='labPage'){
    const items=[action($('openEdits'),'World edits','layers'),action($('studioLaunch'),'Earth Studio','map')]
    const wildlife=new Set(['people','sound','fear','risk','falls','range','tag'])
    const flags=Array.from($('labCards').children,b=>({
     wildlife:wildlife.has(b.dataset.trial),
-    ...action(b,b.querySelector('strong').textContent,null,true),art:b.firstElementChild,
-    note:b.getAttribute('aria-pressed')==='true'?'Turn off':'Turn on'
+    ...action(b,b.querySelector('strong').textContent,null,true),art:b.firstElementChild
    }))
    items.push({name:'World tests',icon:'lab',children:flags.filter(v=>!v.wildlife)},
     {name:'Wildlife tests',icon:'paw',children:flags.filter(v=>v.wildlife)})
-   for(const b of all('#labPage .optionGrid button'))items.push(action(b,b.firstChild.textContent,b.dataset.icon))
+   for(const b of all('#labPage .optionGrid button'))items.push(action(b,b.id==='perfToggle'?'Frame graph':b.firstChild.textContent,b.dataset.icon,true))
    items.push(action($('runTrial'),'Herd test','crew',true),action($('endTrial'),'Reset tests','minus',true))
-   itemDial.show({title:'Dev lab',items,exit,listName:'All controls'})
+   itemDial.show({title:'Dev lab',items,exit,list,listName:'All controls'})
   }else if(id==='gearPage'){
    const items=Array.from(all('#gearPage .optionGrid button')).filter(b=>!b.hidden).map(b=>{
     const name=b.cloneNode(true)
     name.querySelector('kbd')?.remove()
     return {name:name.textContent.trim(),icon:b.dataset.icon,disabled:b.disabled,choose:()=>b.click()}
    })
-   itemDial.show({title:$('gearLabel').textContent,items,exit})
+   itemDial.show({title:$('gearLabel').textContent,items,exit,list})
   }else if(id==='animalsPage'){
    const items=groups.slice(1).map(name=>{
     const animals=cards.flatMap((b,i)=>family(i)===name?[{name:species[i],art:b.firstElementChild,
@@ -213,24 +215,27 @@ const playMenu=(()=>{
   }else if(id==='giantsPage'){
    const items=Array.from($('giantGrid').children,b=>({name:b.querySelector('span').textContent,
     art:b.firstElementChild,note:b.querySelector('small').textContent,choose:()=>b.click()}))
-   itemDial.show({title:'Summon a giant',items,exit})
+   itemDial.show({title:'Summon a giant',items,exit,list})
   }else if(id==='weatherPage'){
    const items=Array.from($('skies').children,(b,i)=>{
-    const opt={name:forecasts[i],art:b.firstElementChild}
+    const opt={name:forecasts[i],art:b.firstElementChild,examples:[],readState:()=>!skyRules.calm&&i===selected?'Active':null}
     if(i<3)opt.choose=()=>b.click()
-    else opt.children=grades.map((name,j)=>({name,art:opt.art,note:'Apply · Level '+(j+1),choose:()=>{
+    else opt.children=grades.map((name,j)=>({name,art:opt.art,readState:()=>!skyRules.calm&&i===selected&&stormLevel(s,i)===j+1?'Active':null,note:'Apply · Level '+(j+1),choose:()=>{
      $('grades').children[j].click();b.click()
     }}))
     return opt
    })
-   itemDial.show({title:'Weather',items,exit,detail:room?'Whole crew':'Local sky',listName:'All controls'})
+   items.push(action($('weatherSwitch'),'Weather','cloud',true))
+   itemDial.show({title:'Weather',items,exit,list,at:skyRules.calm?items.length-1:selected,detail:room?'Whole crew':'Local sky',listName:'All controls'})
   }
  }
  function rules(){
   $('alwaysDay').setAttribute('aria-checked',skyRules.dayLock)
   $('fairClouds').hidden=!skyRules.calm
   $('fairClouds').setAttribute('aria-checked',skyRules.fair)
-  $('noWeather').setAttribute('aria-checked',skyRules.calm)
+  $('noWeather').setAttribute('aria-checked',!skyRules.calm)
+  $('weather').setAttribute('aria-pressed',!skyRules.calm)
+  $('weather').title=skyRules.calm?'Weather off':'Weather · '+forecasts[s.climate]+' (B)'
   $('padWeather').textContent=skyRules.calm?'Weather off':'Sky · '+forecasts[s.climate]
   $('ruleStatus').textContent=(room?'Shared with your crew':'Saved on this device')+'  ·  '+(skyRules.dayLock?'Always day':'Day & night')+'  ·  '+(skyRules.calm?'No weather':forecasts[s.climate])
   $('browseAnimals').disabled=!s.walk||s.trip||s.body!==(globalThis.groundId||0)||!!s.climb
@@ -239,7 +244,7 @@ const playMenu=(()=>{
  $('alwaysDay').setAttribute('aria-checked',skyRules.dayLock)
  $('alwaysDay').onclick=()=>{skyRules.set(s,'dayLock',!skyRules.dayLock);rules()}
  $('fairClouds').onclick=()=>{skyRules.clouds(!skyRules.fair);rules()}
- $('noWeather').onclick=()=>{skyRules.set(s,'calm',!skyRules.calm);rules()}
+ $('weatherSwitch').onclick=$('noWeather').onclick=()=>{skyRules.set(s,'calm',!skyRules.calm);rules();weather()}
  function art(el,i,wide=false){
   const cols=wide?3:12,rows=wide?4:12
   el.style.backgroundPosition=(i%cols)*100/(cols-1)+'% '+Math.floor(i/cols)*100/(rows-1)+'%'
@@ -282,13 +287,15 @@ const playMenu=(()=>{
   for(const b of $('habitats').children)b.setAttribute('aria-pressed',b.textContent===category)
   const fold=v=>v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   const q=fold($('spawnSearch').value.trim())
-  let n=0
+  let n=0,total=0
   cards.forEach((b,i)=>{
    b.setAttribute('aria-label',eggMode?species[i]+' spawn egg':'Spawn '+species[i])
-   b.hidden=category!=='All'&&category!==family(i)||!fold(species[i]).includes(q)
+   const enabled=globalThis.worldContent?.speciesEnabled?.(i)!==false
+   if(enabled)total++
+   b.hidden=!enabled||category!=='All'&&category!==family(i)||!fold(species[i]).includes(q)
    if(!b.hidden)n++
   })
-  $('animalTotal').textContent=n+' / '+species.length+' SPECIES'
+  $('animalTotal').textContent=n+' / '+total+' SPECIES'
   $('nothingFound').hidden=n>0
  }
  $('spawnSearch').oninput=()=>{animals();dialog.scrollTop=0}
@@ -307,6 +314,7 @@ const playMenu=(()=>{
   menu(false);motionFx.trigger(s,level)
  }
  function weather(){
+  $('weatherSwitch').setAttribute('aria-checked',!skyRules.calm)
   $('quakeButton').disabled=!!((s.body||0)!==(globalThis.groundId||0)||s.trip||s.h>400)
   $('quakeLabel').textContent=$('quakeButton').disabled?'Return to Earth’s surface':motionFx.level?'Stop shaking':'Trigger · Level '+level
   for(const b of $('skies').children)b.setAttribute('aria-pressed',!skyRules.calm&&+b.value===selected)
@@ -337,6 +345,12 @@ const playMenu=(()=>{
  art($('browseGiants').firstElementChild,11,true)
  for(const b of all('[data-page]'))b.onclick=()=>b.dataset.page?page(b.dataset.page):back()
  for(const b of all('[data-act],[data-key]'))b.onclick=()=>{
+  if(b.id==='menuSound'){
+   $('sound').click()
+   b.setAttribute('aria-pressed',String(audio))
+   b.textContent=audio?'Sound on':'Sound off'
+   return
+  }
   menu(false)
   if(b.dataset.key)handlers[b.dataset.key]()
   else $(b.dataset.act).click()
@@ -364,10 +378,11 @@ const playMenu=(()=>{
   if(typeof waterLab!=='undefined'){$('waterMenu').hidden=!here;waterLab.display()}
   $('menuLand').textContent=$('autoText').textContent
   $('menuExit').textContent=$('exit').firstChild.nodeValue.trim()
+  $('menuSound').setAttribute('aria-pressed',String(audio))
   $('menuSound').textContent=audio?'Sound on':'Sound off'
   $('menuPlanet').textContent=titleOf(s.body).toUpperCase()
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
-  $('quickTip').textContent=''
+  $('quickTip').textContent=typeof pad!=='undefined'&&pad.using?pad.legend('D-pad  Browse    ·    LB / RB  Cycle    ·    A  Select    ·    B  Back'):''
   page(help?'controlsPage':'')
  }
  function hud(){
@@ -394,7 +409,7 @@ const playMenu=(()=>{
    name:b.textContent,art:b.firstElementChild,note:i===at?'Equipped':'Equip',
    choose:()=>{b.click();menu(false);notify(b.textContent+' equipped')}
   }))
-  itemDial.show({title:'Character',items,at,exit:inSettings?back:()=>menu(false),list:inSettings?undefined:()=>page('pilotPage',null,true)})
+  itemDial.show({title:'Character',items,at,exit:inSettings?back:()=>menu(false),list:()=>page('pilotPage',null,true)})
  }
  function findAnimal(i){
   category='All';$('spawnSearch').value=''

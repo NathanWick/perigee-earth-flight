@@ -541,7 +541,7 @@ void flame(V p,float size,float seedValue){
 // Resolve continuous ground and partial blocks, then the same air runs
 // used for the excavated and generated cavern walls.
 API(torchSolid) int torchSolid(float x,float y,float z){
- if(framewood::solid(x,y,z))return 1;
+ if(framewood::solid(x,y,z)||commons::solid(x,y,z))return 1;
  int i=fl(x),j=fl(y);
  if(auto c=lookup(i,j)){
   int h=fl(z),m=c->get(h);
@@ -560,7 +560,7 @@ API(torchSolid) int torchSolid(float x,float y,float z){
 }
 // Inventory and the inspector must never target geology through a build.
 API(surfaceMaterial) int surfaceMaterial(float x,float y,float z){
- if(framewood::solid(x,y,z))return geology::Timber;
+ if(framewood::solid(x,y,z)||commons::solid(x,y,z))return geology::Timber;
  if(lookup(fl(x),fl(y)))return geology::Masonry;
  return materialAt(x,y,z);
 }
@@ -705,6 +705,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 // then the flight blend and the two travel angles in radians.
 // Wing transfer adds airborne tuck, arm sweep and landing compression.
 #include "explorers.h"
+#include "equipment.h"
 #include "outfits.h"
 float pilot[41]; // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
@@ -979,6 +980,7 @@ void legs(V o,Motion &m){
    c=b+norm(mix(c-b,shin*.42f,m.release))*.42f;
   }
   V side=r*k;
+  equipment::boots(b,c,norm(f*(1-.61f*fly)-u*(.86f*fly)),r,u);
   if(style){
    V toe=norm(f*(1-.61f*fly)-u*(.86f*fly)),shin=norm(b-c);
    rod(a,b,.111f,.077f,style==8?panel:suit,10);
@@ -1027,6 +1029,7 @@ void legs(V o,Motion &m){
     rod(b,hand,.091f,.068f,panel,8);cuff(b,hand,kit);
     oval(hand,{.084f,.08f,.095f},dark,8);
    }
+   equipment::wrist(b,hand,k,r,f,u);
    if(canopy>.5f)rod(hand,a+u*.86f,.011f,.009f,gold,5);
   }else if(m.freeHands){
    V shoulder=o+shoulderAxis*(k*.286f)-u*.294f;
@@ -1056,6 +1059,7 @@ void legs(V o,Motion &m){
     elbow=shoulder+arm*.32f;
     hand=elbow+wrist*.34f;
    }
+   equipment::wrist(elbow,hand,k,r,f,u);
    if(style){outfit::limb(style,shoulder,elbow,hand,k,f,r,u);continue;}
    rod(shoulder,elbow,.109f,.088f,suit,8);
    oval(elbow,{.092f,.092f,.093f},dark,8);
@@ -1067,6 +1071,7 @@ void legs(V o,Motion &m){
    V reach=norm(u*cos1(stretch)+f*sin1(stretch)+r*(k*.19f));
    V elbow=shoulder+reach*.332f+r*(.044f*k);
    V fist=elbow+reach*.382f-r*(.071f*k)+f*.022f;
+   equipment::wrist(elbow,fist,k,r,f,u);
    if(style){outfit::limb(style,shoulder,elbow,fist,k,f,r,u);continue;}
    oval(shoulder,{.126f,.124f,.133f},panel,9);
    rod(shoulder,elbow,.115f,.088f,suit,9);
@@ -1081,12 +1086,14 @@ void legs(V o,Motion &m){
    V grip=hip+f*.326f+u*.188f+r*(k*.168f);
    grip=mix(grip,shoulder-u*.62f+f*.04f,sm(.32f,1.f,stepOff));
    elbow=elbow+f*(arc*.105f);
+   equipment::wrist(elbow,grip,k,r,f,u);
    if(style){outfit::limb(style,shoulder,elbow,grip,k,f,r,u);continue;}
    rod(shoulder,elbow,.108f,.092f,suit,8);
    oval(elbow,{.093f,.092f,.093f},dark,8);
    rod(elbow,grip,.088f,.067f,panel,8);
    oval(grip,{.082f,.076f,.077f},dark,9);
-  }else if(pilot[4]&&!(k==1&&pilot[22])&&(k==-1?params[180]==0:!params[248]&&!params[182])){
+  }else if(pilot[4]&&(carry::active()?k<0&&carry::target().mode==1:
+         !(k==1&&pilot[22])&&(k==-1?params[180]==0:!params[248]&&!params[182]))){
    V a=o+shoulderAxis*(k*(style?.266f:.296f))-u*.294f,b=a-u*.31f-f*(.05f+.12f*phase);
    b=b+r*(.24f*k*tuck)+u*(.20f*tuck)+f*(.165f*sweep-.14f*bend);
    V hand=b+f*(.21f-.165f*phase)+u*(.26f*sweep-.222f+.15f*bend)+r*(.115f*k*tuck);
@@ -1116,6 +1123,7 @@ void legs(V o,Motion &m){
    V arm=hand-a,axis=norm(arm),pole=r*(k*.45f)-f-u*.25f;
    V elbow=mix(a,hand,.5f)+norm(pole-axis*dot(axis,pole))*root(mx(.001f,sq(.303f)-dot(arm,arm)*.25f));
    b=mix(b,elbow,.78f*(1-seat)*(1-brace));
+   equipment::wrist(b,hand,k,r,f,u,params[248]!=5);
    if(style){outfit::limb(style,a,b,hand,k,f,r,u);continue;}
    rod(a,b,.11f,.085f,suit,7);rod(b,hand,.084f,.06f,panel,7);
    cuff(b,hand,kit);
@@ -1126,6 +1134,7 @@ void legs(V o,Motion &m){
    }
   }
  }
+ if(pilot[4])equipment::body(o,hip,shoulderAxis,u,pilot[21]?f*cos1(pilot[21])+r*sin1(pilot[21]):f,!style);
  if(style&&pilot[4]){
   V gaze=pilot[21]?f*cos1(pilot[21])+r*sin1(pilot[21]):f;
   outfit::body(style,o,hip,shoulderAxis,u,gaze,m.pace);
@@ -1239,6 +1248,7 @@ void handGeometry(){
    wrist=mix(shoulder,hand,.48f)+norm(pole-axis*dot(pole,axis))*root(mx(.003f,sq(.349f)-.25f*dot(delta,delta)));
    rod(shoulder,wrist,.112f,.075f,rgb(style?kit.cloth:0x294458),7);
   }
+  equipment::wrist(wrist,hand,side?int(side):dot(hand-body,right)>0?1:-1,right,front,up);
   rod(wrist,hand,.073f,.049f,rgb(style?kit.shell:0x274456),9);
   rod(mix(wrist,hand,.75f),hand,.059f,.052f,rgb(style?kit.trim:0xac5827),10);
   cuff(wrist,hand,kit);
@@ -1248,6 +1258,25 @@ void handGeometry(){
    rod(q-right*.023f,q+right*.023f,.012f,.012f,rgb(0xa46b40),7);
   }
  };
+ // Hold the actual moving object, with a bounded two-link reach when
+ // passing a product between a deep shelf and a cart or the truck bed.
+ if(carry::active()){
+  auto h=carry::target();
+  V target=V{h.x-X,h.y-Y,h.z}-cameraTail;
+  for(int k=h.mode==1?1:-1;k<=1;k+=2){
+   V hold=target+horizontal*(h.mode==3?.202f*k:h.mode==2?h.width*.5f*k:h.width*.245f);
+   if(h.mode!=3)hold=hold-V{0,0,h.height*.42f}-forward*.024f;
+   V shoulder=chest+horizontal*(.286f*k)-V{0,0,.294f};
+   V delta=hold-shoulder;
+   if(dot(delta,delta)>.75f*.75f)hold=shoulder+norm(delta)*.75f;
+   V resting=shoulder+forward*.29f-V{0,0,.438f};
+   V grip=mix(resting,hold,h.weight);
+   V wrist=grip-front*.268f+right*(k*.137f)-up*.157f;
+   glove(grip,wrist,k);
+   rod(grip+right*(.043f*k),grip+up*.061f+front*.052f,.018f,.014f,rgb(0xb77349),7);
+  }
+  modelTail={};return;
+ }
  // The hand translates. The tool rotates as a rigid body in a near-sagittal
  // plane, crossing the sight line on the same frame as the gameplay hit.
  auto stroke=[&](float t,float hit,V& g,V& axis,V& edge,V& cuff){
@@ -1688,7 +1717,16 @@ void handGeometry(){
   V g,u,edge,cuff;
   stroke(params[249],.164f/.49f,g,u,edge,cuff);
   V tip=g+u*.855f,side=norm(cross(u,edge)),v=norm(cross(u,side));
-  V base=g+u*.145f,neck=mix(base,tip,.76f),gold=rgb(0xecac48);
+  auto blade=equipment::kit[equipment::Blade];
+  V base=g+u*.145f,neck=mix(base,tip,.76f),gold=blade?blade.trim():rgb(0xecac48);
+  if(blade){
+   for(int k=-1;k<=1;k+=2){
+    V point=base+side*(.144f*k);
+    rod(base,point,.048f,.026f,blade.shell(),6);
+    rod(point,point+side*(.061f*k)+u*(blade.profile==2?.182f:.061f),.029f,0,gold,6);
+   }
+   rod(g-u*.15f,g-u*.194f,.046f,.023f,blade.shell(),7);
+  }
   rod(g-u*.15f,base,.024f,.025f,rgb(0x392837),8);
   rod(base-side*.124f,base+side*.124f,.021f,.021f,gold,6);
   for(int j=-1;j<=1;j+=2){
@@ -1700,7 +1738,7 @@ void handGeometry(){
   oval(g-u*.145f,{.036f,.036f,.036f},gold,6);
   for(int j=-1;j<=1;j+=2)for(int k=-1;k<=1;k+=2){
    V a=base+side*(.043f*j),b=neck+side*(.031f*j),c=base+v*(.017f*k),d=neck+v*(.012f*k);
-   U color=pack(rgb(pilot[9]?(j<0?0x9e5e2d:0xe5b16e):(j<0?0x71a1bd:0xe0f8ff)));
+   U color=blade?pack(j<0?blade.shell():mix(blade.shell(),rgb(0xffffff),.73f)):pack(rgb(pilot[9]?(j<0?0x9e5e2d:0xe5b16e):(j<0?0x71a1bd:0xe0f8ff)));
    face(a,b,c,color);face(b,d,c,color);face(d,b,tip,color);
   }
   rod(base+v*.018f,neck+v*.014f,.005f,.002f,rgb(0x6afff4),5);
@@ -1778,6 +1816,7 @@ void handGeometry(){
  modelTail={};
 }
 void hands(){
+ equipment::cache();
  // A manual lens change only magnifies the world. Cull and pose the
  // foreground at its normal lens, then submit it in the shared buffer.
  // Both renderers project these vertices with the world focal length.

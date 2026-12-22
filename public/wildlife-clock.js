@@ -3,7 +3,7 @@
 // A time skip is a local resource estimate, not a replay of every step.
 globalThis.wildlifeClock=(()=>{
  const records=new Map(),traces=[],history=[]
- let lastDay=0,lastPoll=0,dirty=true
+ let lastDay=0,lastPoll=0,accelerated=0,dirty=true
  const sat=x=>Math.max(0,Math.min(1,x))
  const frac=(id,salt)=>((Math.imul(id,1664525)+salt)>>>0)/4294967296
  function signs(m){
@@ -23,13 +23,21 @@ globalThis.wildlifeClock=(()=>{
    wet||=m.waterDepth(u,v)>.04;soil||=m.soilAt(u,v)>.65
   }
   const food=profile.food
+  const sky=globalThis.worldClimate?.at(x,y,o.z,wet?1:.52)
+  // A plant-based meal needs active vegetation or stored browse.
+  // A frozen or dark site no longer provides an unlimited food source.
+  if(sky){
+   if(!['hunt','scavenge','filter','fish'].includes(food))
+    soil&&=!sky.ice&&!sky.barren&&(food==='browse'?sky.temperature> -6:sky.growth>(food==='nectar'?.55:.075))
+   if(sky.ice&&food!=='filter'&&food!=='fish')wet=false
+  }
   let supply=food==='filter'||food==='fish'?wet:soil
   if(food==='hunt'||food==='scavenge'){
    supply=local.some(p=>!p.ref&&p.type!==o.type&&Math.abs(p.x-x)<32&&Math.abs(p.y-y)<32&&
     (m.dietMatch?.(o.type,p.type)||['browse','graze','forage'].includes(lifeProfiles[p.type]?.food)&&
        p.k<=o.k*1.25))
   }
-  return {wet,supply}
+  return {wet,supply,heat:sky?sat((sky.temperature-18)/16):0,cold:sky?.frost||0}
  }
  function observe(days,elapsed){
   if(!Number.isFinite(days)||elapsed<=0)return
@@ -44,8 +52,12 @@ globalThis.wildlifeClock=(()=>{
   if((s.body||0)!==(globalThis.groundId||0)||!s.walk||s.trip||globalThis.fieldSession)return
   const m=alpine.hydro(),local=trail.nearby()
   if(!m?.needs)return
-  const skip=elapsed>=1/48
+  // At high frame rates no individual tick spans a whole meal.
+  // Accumulate accelerated intervals so nutrition is frame independent.
+  if(elapsed>=1/48||typeof skyTime!=='undefined'&&skyTime.speed>1)accelerated+=elapsed
+  const skip=accelerated>=1/48
   if(!skip&&days-lastPoll<.99/86400)return
+  if(skip){elapsed=accelerated;accelerated=0}
   lastPoll=days
   for(const o of local){
    const p=o.ref,id=p?p.id:o.id,profile=lifeProfiles[o.type]
@@ -69,12 +81,12 @@ globalThis.wildlifeClock=(()=>{
    }
    if(sip>=0&&sip<=1.2){r.drank=days;r.sipped=true}
    if(skip){
-    const {supply,wet}=resources(m,o,profile,local)
-    const satisfied=supply&&elapsed>=.2,water=wet&&elapsed>=.12
+    const {supply,wet,heat,cold}=resources(m,o,profile,local)
+    const satisfied=supply&&days-r.fed>=.2,water=wet&&days-r.drank>=.12
     if(satisfied){r.meals+=Math.max(1,Math.floor(elapsed));r.fed=days}
     if(water){r.drank=days;r.sipped=true}
-    hungry=satisfied?.23:sat(hungry+elapsed*.77)
-    dry=water?.16:sat(dry+elapsed*1.65)
+    hungry=satisfied?.23:sat(hungry+elapsed*(.77+.34*cold))
+    dry=water?.16:sat(dry+elapsed*(1.65+.92*heat))
     ill=sat(Math.max(0,days-r.fed-1.5)*.35+Math.max(0,days-r.drank-.8)*.55)
     if(p){p.hunger=hungry;p.thirst=dry}
     else m.seasonNeeds(id,hungry,dry,ill)
@@ -128,9 +140,10 @@ globalThis.wildlifeClock=(()=>{
   }
   select.onchange();d.onclose=()=>menu(false);d.showModal()
  }
- function snapshot(){return {records:[...records],traces,history}}
+ function snapshot(){return {records:[...records],traces,history,accelerated}}
  function restore(data,day=0){
   records.clear();history.length=traces.length=0;lastDay=day;lastPoll=day;dirty=true
+  accelerated=Number.isFinite(data?.accelerated)&&data.accelerated>=0&&data.accelerated<1/48?data.accelerated:0
   if(!data)return
   if(Array.isArray(data.records))for(const pair of data.records.slice(-4096)){
    if(!Array.isArray(pair))continue

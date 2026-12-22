@@ -14,38 +14,45 @@ bool active(int x,int y){
  int k=runoff::get(x>>3,y>>3);
  return k>=0&&(runoff::tile[k].core||runoff::tile[k].bank);
 }
+// An inland laser cut can hold a finite pour without a river tile.
+// Resolve its edited metre grid too, including the dry shoulders.
+bool detailed(int x,int y){
+ return active(x,y)||(runoff::flood::on&&runoff::footprint(x>>3,y>>3)>=0&&runoff::flood::id(x,y)>=0);
+}
 bool interior(int x,int y){
- return active(x,y)&&((x&7)||active(x-1,y))&&((y&7)||active(x,y-1))
-        &&((x&7)||(y&7)||active(x-1,y-1));
+ return detailed(x,y)&&((x&7)||detailed(x-1,y))&&((y&7)||detailed(x,y-1))
+        &&((x&7)||(y&7)||detailed(x-1,y-1));
 }
 float weight(int x,int y){
  if(!interior(x,y))return 0;
- return sm(255,174,mx(ab(X-x),ab(Y-y)))*sm(396,210,h);
+ // A three-metre channel still spans several pixels from 650 m.
+ // Collapse it onto the parent terrain only after the aerial pass.
+ return sm(440,305,mx(ab(X-x),ab(Y-y)))*sm(1320,720,h);
 }
 bool refine(int x,int y,int span){
- if(h>=396||span<=1||span>16||ab(x-X)>255+span||ab(y-Y)>255+span)return false;
+ if(h>=1320||span<=1||span>16||ab(x-X)>440+span||ab(y-Y)>440+span)return false;
  if(landing::blend&&mx(ab(x-landing::x),ab(y-landing::y))<13+span)return true;
- if(!runoff::tiles)return false;
+ if(!runoff::tiles&&!runoff::flood::on)return false;
  for(int j=y;j<y+span;j+=8)for(int i=x;i<x+span;i+=8)
-  if(active(i,j))return true;
+  if(detailed(i,j))return true;
  return false;
 }
 Grid vertex(int x,int y,Grid parent){
  auto &v=cache[x&255][y&255];
  if(v.frame==frame&&v.x==x&&v.y==y)return v.point;
- float k=runoff::tiles?weight(x,y):0;
+ float k=weight(x,y);
  if(k>0){
-  auto &node=runoff::cells[runoff::index(x,y)];
+  int index=runoff::index(x,y);
   auto f=runoff::sample(x,y);
   float d2=sq((x-X)*chartEast)+sq(y-Y),d=root(d2);
-  float z=(strata::cut(x,y)?terrainZ(x,y):node.z+runoff::localChange(x,y))+f.lift;
+  float z=(index<0||strata::cut(x,y)?terrainZ(x,y):runoff::cells[index].z+runoff::localChange(x,y))+f.lift;
   // The water pass samples this exact same bed. Fade the floor down
   // only where waves are visible so the far river retains its colour.
   auto &p=paint[x&255][y&255];
   int band=siltBand(f);
   U bedRev=bedCache::at(x,y);
-  if(p.x!=x||p.y!=y||bedCache::dirty(x,y,p.stamp,bedRev)||p.band!=band||p.season!=params[131])
-   p={x,y,band,bedRev,params[131],groundPaint(x,y,z-f.lift,sm(100,490,d),0,f)};
+  if(p.x!=x||p.y!=y||bedCache::dirty(x,y,p.stamp,bedRev)||p.band!=band||p.season!=snowSeason())
+   p={x,y,band,bedRev,snowSeason(),groundPaint(x,y,z-f.lift,sm(100,490,d),0,f)};
   p.stamp=bedRev;
   V col=p.ground.shade(x,y,z,0,f).lit();
   if(f.depth>0&&d<78&&h<108){
@@ -139,8 +146,8 @@ RiverNode* riverNode(int x,int y){
  // Keep the page's address table across local strokes. A wet node
  // owns its survey stamp, so only the touched bank needs repainting.
  U bedRev=bedCache::since(0);
- if(p.rev!=bedRev||p.x!=i||p.y!=j||p.season!=params[131]||p.survey!=survey){
-  p.rev=bedRev;p.x=i;p.y=j;p.season=params[131];p.survey=survey;
+ if(p.rev!=bedRev||p.x!=i||p.y!=j||p.season!=snowSeason()||p.survey!=survey){
+  p.rev=bedRev;p.x=i;p.y=j;p.season=snowSeason();p.survey=survey;
   memset(p.slot,0,sizeof p.slot);
  }
  auto &slot=p.slot[(x>>2)&15][(y>>2)&15];

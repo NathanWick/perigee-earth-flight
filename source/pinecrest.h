@@ -60,7 +60,15 @@ void bench(V a,float len){
  board(a+up*.45f,a+up*.45f+east*len,north,.57f,.12f,birch);
  board(a+up*.82f+north*.25f,a+up*.82f+north*.25f+east*len,up,.34f,.085f);
 }
+// A single foundation supports the whole building, including a cabin
+// attached to an inn. Do not reorder the stock IDs for these groups.
+struct Foundation {
+ int previous;
+ Foundation():previous(activeLot){if(!previous)activeLot=beginLot(nextLot,firstCivic);}
+ ~Foundation(){activeLot=previous;}
+};
 void cabin(float x,float y,float w,float depth,U tint,int levels){
+ Foundation lot;
  float z=levels==2?1:.35f,peak=z+(levels==2?9.6f:4.6f);
  floorboards(x,y+depth*.5f-1.2f,2*w+1,depth+2.7f,z,int(depth*2+5));
  for(int s=-1;s<=1;s+=2){
@@ -111,6 +119,7 @@ void cabin(float x,float y,float w,float depth,U tint,int levels){
  roof(x,y+depth*.5f-1,w+1,depth+3.65f,peak,.75f*w,tint);
 }
 void inn(){
+ Foundation lot;
  // A clear promenade through the great hall with twin stair galleries.
  float x=.5f;
  for(int i=0;i<2;i++)floorboards(x,31.5f+13*i,17,13,1,25);
@@ -149,21 +158,26 @@ void inn(){
 }
 void market(){
  for(int j=0;j<4;j++){
+  Foundation stall;
   float x=-18+12*j;
   for(int i=-1;i<=1;i+=2)for(int s=-1;s<=1;s+=2)post(x+i*2.8f,-18+s*1.62f,0,3.75f,.145f,true);
   for(int k=0;k<4;k++)beam({x-2.8f,-19.6f,k*.241f+.12f},{x+2.8f,-19.6f,k*.241f+.12f},.125f);
   board({x-3,-19.6f,1.05f},{x+3,-19.6f,1.05f},north,.96f,.15f,birch);
   roof(x,-18,3.75f,5,3.75f,1.67f,j%2?copper:spruce);
  }
- // A timber belfry with cross bracing and a copper pitched cap.
- for(int s=-1;s<=1;s+=2){
-  for(int k=-1;k<=1;k+=2){
-   post(.5f+s*3,-44+k*3,0,14,.31f);
-   beam({.5f+s*3.f,-44.f+k*3,1},{.5f-s*3.f,-44.f+k*3,9},.18f,cedar);
-   beam({.5f+s*3.f,-44.f+k*3,1},{.5f+s*3.f,-44.f-k*3,9},.18f,cedar);
+ {
+  Foundation belfry;
+  // A timber belfry with cross bracing and a copper pitched cap.
+  for(int s=-1;s<=1;s+=2){
+   for(int k=-1;k<=1;k+=2){
+    post(.5f+s*3,-44+k*3,0,14,.31f);
+    beam({.5f+s*3.f,-44.f+k*3,1},{.5f-s*3.f,-44.f+k*3,9},.18f,cedar);
+    beam({.5f+s*3.f,-44.f+k*3,1},{.5f+s*3.f,-44.f-k*3,9},.18f,cedar);
+   }
   }
+  floorboards(.5f,-44,7,7,9.4f,14);roof(.5f,-44,4.9f,9,14,5,copper);
  }
- floorboards(.5f,-44,7,7,9.4f,14);roof(.5f,-44,4.9f,9,14,5,copper);
+ Foundation well;
  for(int j=0;j<14;j++){
   float a=j*TAU/14,b=(j+1)*TAU/14;
   for(int i=0;i<3;i++)beam({.5f+2.7f*cos1(a),-27+2.7f*sin1(a),.14f+.26f*i},
@@ -195,7 +209,13 @@ void bridge(V p,V f,float z){
   rail(a,a+f*4);beam(a-up*.26f,a+f*4-up*.26f,.156f,oak);
  }
 }
+int habitatLots[sanctuary::houses];
+API(habitatDestroyed) bool habitatDestroyed(int i){
+ return complete&&U(i)<sanctuary::houses&&habitatLots[i]&&lots[habitatLots[i]].lost();
+}
 void habitatDeck(int i){
+ Foundation lot;
+ habitatLots[i]=activeLot;
  float x=sanctuary::cx(i)+.5f,y=sanctuary::cy(i)+.5f;
  const V p={x,y,0};
  bool water=i==3||i==10||i==17||i==22||i==24||i==31||i==45||i==52;

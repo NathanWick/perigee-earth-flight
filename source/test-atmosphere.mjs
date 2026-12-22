@@ -1,0 +1,167 @@
+// Exercise real atmospheric sources, routing, material and water in isolation.
+import {readFileSync as read} from 'node:fs'
+import assert from 'node:assert/strict'
+import {m} from './earth-fixture.mjs'
+const code=['climate','atmosphere'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const load=Function('globalThis','skyTime','skyRules',code+'\nreturn globalThis.atmosphere')
+const files=new Map(),store={localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}}
+const sky={utc:Date.UTC(2025,0,1),speed:1},rules={calm:true}
+let air=load(store,sky,rules)
+const step=dt=>{sky.utc+=dt*1000;air.step(dt,null,m)}
+const near=(a,b,tol=1e-6)=>assert(Math.abs(a-b)<tol,a+' != '+b)
+const balance=()=>{
+ const {clouds,caps,totals:t}=air.state()
+ const sum=(a,k)=>a.reduce((n,c)=>n+c[k],0)
+ near(t.evaporated+t.entrained,t.river+t.soil+t.sea+t.dissipated+sum(caps,'amount')+sum(clouds,'water'))
+ near(t.emitted,sum(clouds,'dust')+t.dispersed+t.washed)
+ near(t.snow-t.melt,sum(caps,'amount'))
+ near(t.rain+t.melt,t.river+t.soil+t.sea)
+}
+function over(x,y){
+ // Back out the wind at the storm birth point so that the first
+ // discharge falls over the test river, independently of latitude.
+ let u=x,v=y
+ for(let i=0;i<5;i++){
+  const [e,n]=air.wind(u,v)
+  u=x-e*242;v=y-n*242
+ }
+ air.emit('tornado',u,v,0,860,5)
+ step(242)
+ const c=air.state().clouds.at(-1)
+ near(c.x,x,.01);near(c.y,y,.01)
+ assert(air.rain(x,y)>.5)
+}
+for(const [x,y] of [[-18037,13617],[470234,902396]]){
+ // Winter and summer separately exercise lowland and tributary routes.
+ sky.utc=Date.UTC(2025,6,1)
+ const d=m.waterDepth(x,y),z=m.terrainLevel(x,y)
+ over(x,y);step(120)
+ assert(m.waterDepth(x,y)>d+.001)
+ near(m.terrainLevel(x,y)-z,m.waterDepth(x,y)-d,.0001)
+ step(1800)
+ near(d,m.waterDepth(x,y));assert(!air.state().flows.length)
+ balance()
+}
+sky.utc=Date.UTC(2025,0,1)
+const [x,y]=[13745757,2276811]
+over(x,y)
+assert(air.snow(x,y)>.025)
+near(air.snow(x,y),m.snowDepth(x,y),.0001)
+air.emit('smoke',x,y,0,240,3)
+air.emit('ash',x,y,0,350,5)
+air.emit('fallout',x,y,0,400,4)
+step(100)
+const mid=air.state()
+assert(mid.totals.washed>0)
+balance()
+air.save()
+air=load(store,sky,rules)
+assert.deepEqual(air.state(),mid)
+step(7200)
+assert.equal(air.state().clouds.length,0)
+assert(air.snow(x,y)>.025)
+const ended=air.state().totals.ended
+step(185*86400)
+assert.equal(m.snowDepth(x,y),0)
+assert(air.state().totals.melt>0)
+assert.equal(air.state().totals.ended,ended)
+balance()
+const n=air.state().totals.ended
+step(3600)
+assert.equal(air.state().totals.ended,n)
+// A wet air mass can scrub smoke below the visibility threshold well
+// before its dry lifetime. No inactive plume should remain in the queue.
+const fire={x:36,y:138,z:4,power:5,r:500}
+const before=air.state().totals.emitted
+for(const band of [1,2,3,3,4,5,6])air.burn(fire,'forest',band)
+near(air.state().totals.emitted-before,180)
+assert.equal(air.state().clouds.length,1)
+assert(air.state().clouds[0].life>3600)
+air.emit('front',36,138,4,50000,5)
+step(960)
+assert(!air.state().clouds.some(c=>c.id===fire.smoking))
+balance()
+step(1000)
+air.burn({x:36,y:138,z:4,power:.09,r:30},'bush',6)
+assert(air.state().clouds[0].life<100)
+step(120)
+assert.equal(air.state().clouds.length,0)
+balance()
+
+// A moving vortex draws real aerosol from the lower plume. The donor,
+// not the emitter, pays the mass. Surface water and the storm's own
+// precipitation budget must be identical after this exchange.
+const site=[1050,0],ground=m.terrainLevel(...site)
+const quiet={smoke:0,ash:0,fallout:0}
+const smoke=air.emit('smoke',...site,ground,110,3,'burn')
+air.emit('ash',...site,ground,110,3)
+air.emit('fallout',...site,ground,137,3,null,undefined,true)
+air.emit('tornado',...site,ground,650,3)
+const source=()=>air.state().clouds.filter(c=>!c.loft)
+const lifted=()=>air.state().clouds.filter(c=>c.loft)
+const prior=structuredClone(source()),emitted=air.state().totals.emitted
+assert.deepEqual(air.entrain(...site,3,0),quiet)
+assert.deepEqual(air.entrain(-800,-5000,3,.1),quiet)
+assert.deepEqual(source(),prior)
+assert.equal(lifted().length,0)
+air.save()
+const singleStep=load(store,sky,rules)
+singleStep.entrain(...site,3,1)
+const impulse=air.entrain(...site,3,.1)
+assert(Object.values(impulse).every(v=>v>0&&v<=1))
+for(let i=0;i<9;i++)air.entrain(...site,3,.1)
+assert.equal(lifted().length,3)
+for(const donor of source()){
+ const original=prior.find(c=>c.id===donor.id)
+ if(donor.kind==='tornado'){assert.deepEqual(donor,original);continue}
+ const packet=lifted().find(c=>c.loft===donor.id)
+ near(packet.dust,original.dust-donor.dust)
+ near(donor.dust,singleStep.state().clouds.find(c=>c.id===donor.id).dust)
+ assert.equal(donor.water,original.water)
+ assert.equal(packet.water,0)
+ assert.equal(packet.kind,original.kind)
+}
+assert.equal(air.state().totals.emitted,emitted)
+balance()
+const caught=air.state()
+air.save();air=load(store,sky,rules)
+assert.deepEqual(air.state(),caught)
+const parcel=lifted()[0],origin=parcel.x
+step(2)
+near(parcel.x,origin+2*parcel.vx)
+air.cancel('burn')
+assert(!air.state().clouds.some(c=>c.id===smoke||c.loft===smoke))
+balance()
+// Fallout still has an accessible stem after the initial bomb camera
+// ends. The rising cap far above it cannot be harvested at ground level.
+step(65)
+assert.equal(lifted().length,0)
+const fallout=source().find(c=>c.kind==='fallout')
+assert(fallout.z>2000)
+assert.deepEqual(air.entrain(fallout.x,fallout.y,5,.1),quiet)
+assert(air.entrain(...site,4,.1).fallout>0)
+step(160)
+assert.deepEqual(air.entrain(...site,4,.1),quiet)
+assert.equal(lifted().length,0)
+step(7200);balance()
+// Already airborne material, with no contact in height, stays aloft.
+air.emit('smoke',...site,ground+5000,110,3)
+assert.deepEqual(air.entrain(...site,5,2),quiet)
+step(7200);balance()
+console.log('Tornado aerosol pickup, advection, reload, decay, height and water isolation passed')
+rules.calm=false
+step(1)
+assert(air.state().clouds.some(c=>c.kind==='ocean'))
+assert(air.state().totals.evaporated>0)
+for(let i=0;i<75;i++)air.emit('smoke',x+i*12,y,0,70,1)
+assert.equal(air.state().clouds.length,48)
+const full=structuredClone(air.state())
+assert.deepEqual(air.entrain(x+720,y,5,1),quiet)
+assert.deepEqual(air.state(),full)
+balance()
+step(3652*86400)
+assert(air.state().clouds.every(c=>c.kind==='ocean'&&c.age<c.life))
+assert(air.valid(air.state()))
+assert(!air.valid({...air.state(),caps:[{}]}))
+balance()
+console.log('Wind, atmospheric transport, river response, snow storage and melt, reload, jumps and mass balances passed')

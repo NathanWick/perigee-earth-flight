@@ -52,7 +52,7 @@ void galleries(){
   float x=cx(i)+.5f,y=cy(i)+.5f;
   V p={x,y,15.012f};
   float d=root(dot(p-eye,p-eye));
-  if(d>195||!visible(p,13))continue;
+  if(d>195||!visible(p,13)||framewood::habitatDestroyed(i))continue;
   space(p,0,1,d);
   // The pet directory supplies the same habitat index used for matching.
   constexpr U colors[]={0x7caf4a,0xdeaa62,0x469a84,0x518646,0x309797,0x1b809b,0xc4ded8,0x90b549};

@@ -27,5 +27,84 @@ globalThis.fieldAudio=(()=>{
   src.connect(gain);gain.connect(bus);src.start()
   return true
  }
- return {load,play}
+ // Two acoustic paths stay inside the common limiter. The pilot hears
+ // vibration through the hull even when there is no air outside. The
+ // underwater receiver follows the actual animal relative to the camera.
+ function scene(ac,engine,inside){
+  const volume=()=>{const node=ac.createGain();node.gain.value=0;return node}
+  const hum=volume(),sea=volume()
+  const pan=ac.createStereoPanner?.()
+  const resonance=ac.createBiquadFilter()
+  resonance.type='highpass';resonance.frequency.value=72
+  engine.connect(resonance);resonance.connect(hum);hum.connect(inside)
+  if(pan){sea.connect(pan);pan.connect(inside)}else sea.connect(inside)
+  let nextCall=0,previous='',nextCue=0,wave
+  // Blue whales use very low fundamentals. Retain the descending
+  // harmonic stack so a small speaker can reproduce the upper partials.
+  // A pulsed first phrase precedes a prolonged tonal downsweep.
+  function sing(t){
+   const stretch=.94+.12*Math.random()
+   if(!wave&&ac.createPeriodicWave){
+    const overtones=new Float32Array([0,.48,.65,1,.44,.53,.29,.16,.082,.065,.02])
+    wave=ac.createPeriodicWave(new Float32Array(overtones.length),overtones)
+   }
+   function phrase(at,duration,start,end,pulsed){
+    const tone=ac.createOscillator(),v=volume(),g=v.gain,f=tone.frequency
+    if(wave)tone.setPeriodicWave(wave)
+    const ratio=stretch*(wave?1:4)
+    f.setValueAtTime(start*ratio,at)
+    f.exponentialRampToValueAtTime(start*ratio*(pulsed?1.06:.98),at+duration*.38)
+    f.exponentialRampToValueAtTime(end*ratio,at+duration)
+    g.setValueAtTime(.00001,at)
+    if(pulsed){
+     for(let i=1;i<20;i++){
+      const u=i/20
+      const envelope=.12*Math.sin(Math.PI*u)**.75
+      g.linearRampToValueAtTime(envelope,at+duration*u)
+      g.linearRampToValueAtTime(envelope*.46,at+duration*(u+.026))
+     }
+    }else{
+     g.linearRampToValueAtTime(.18,at+.7)
+     g.linearRampToValueAtTime(.13,at+duration*.7)
+    }
+    g.exponentialRampToValueAtTime(.00001,at+duration)
+    tone.connect(v);v.connect(sea);tone.start(at);tone.stop(at+duration+.02)
+   }
+   phrase(t,2.85,21.5,18.5,true)
+   phrase(t+3.46,5.3,19.8,15.2,false)
+  }
+  // Subtle paired relay tones mark a flight control change. No pilot
+  // input or velocity is turned into a continuous alarm.
+  function acknowledge(now,automatic){
+   for(let i=0;i<2;i++){
+    const v=volume(),tone=ac.createOscillator(),t=now+.105*i
+    tone.frequency.value=(i===+automatic?624:468)
+    v.gain.setValueAtTime(.00001,t)
+    v.gain.linearRampToValueAtTime(i?.012:.017,t+.009)
+    v.gain.exponentialRampToValueAtTime(.00001,t+.25)
+    tone.connect(v);v.connect(inside);tone.start(t);tone.stop(t+.26)
+   }
+  }
+  function step(q,now,sealed,submarine,inWater,location){
+   const mode=q.walk||q.landed?'':q.trip?'transfer':q.coast||q.auto||q.homing?'guidance':'pilot'
+   if(previous&&mode&&mode!==previous&&now>=nextCue){
+    acknowledge(now,mode!=='pilot');nextCue=now+.75
+   }
+   previous=mode
+   hum.gain.setTargetAtTime((submarine?.017:q.walk?.011:.028)*sealed,now,.24)
+   const whale=inWater&&globalThis.marineLife?.nearbyWhale
+   const d=whale?.d,heard=d>=0&&d<1800
+   const level=heard?(submarine?.8:1)*Math.min(1,(1800-d)/420)/Math.sqrt(1+(d/390)**2):0
+   sea.gain.setTargetAtTime(level,now,heard?.32:.08)
+   if(!heard)return
+   if(pan){
+    const [x,y]=location(q),angle=q.yaw-(q.third?q.walkOrbit||0:0)
+    const side=(whale.x-x)*Math.cos(angle)-(whale.y-y)*Math.sin(angle)
+    pan.pan.setTargetAtTime(.72*Math.max(-1,Math.min(1,side/Math.max(5,d))),now,.23)
+   }
+   if(now>=nextCall){sing(now+.06);nextCall=now+14+Math.random()*7}
+  }
+  return {step}
+ }
+ return {load,play,scene}
 })()

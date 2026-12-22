@@ -1,6 +1,15 @@
 // Only newly edited wood is awake. The author simulates the motion, then
 // sends one rigid transform through the journal. Opening an old world never
 // starts a simulation, changes its joints, or depends on the display rate.
+// The terrain chart uses the waterline as its tread in natural rivers.
+// Seat a wheel's frame into the wet bed by up to half a metre. Banks,
+// bridges and the real dry floor still support its feet.
+function wheelFoot(m,x,y,h){
+ const d=m.waterDepth(x,y)
+ if(d<=0)return h
+ const line=m.terrainLevel(x,y)
+ return Math.abs(line-h)<.02?line-Math.min(.54,d):h
+}
 function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
  const {add,sub,scale,dot,cross,unit,mid,span,bounds}=g
  const up=[0,0,1],zero=[0,0,0],active=new Map()
@@ -221,7 +230,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
  function advance(b){
   b.age+=step
   if(b.age<0)return
-  const {list,t,vel,poses}=b,m=mesh(),dt=step
+  const {list,t,vel,poses}=b,m=mesh(),dt=step,wheel=t.item?.key==='wheel'
   let gap=Infinity,contacts=[],wood=false
   const sweep=[] // underside samples within one maximum tipping step
   const sweepDepth=2*b.radius*3.4*dt
@@ -263,6 +272,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    // only supports the underside at contact. Never step up onto the next
    // tread or use a rail passing through a top corner as a new floor.
    let h=m.terrainFoot?m.terrainFoot(x,y,z+.24):m.footing(x,y,z+.24),supported=false
+   if(wheel)h=wheelFoot(m,x,y,h)
    for(const site of solids){
     const top=site.z+site.h
     if(site.type&&top>h&&top<=z+.045&&(x-site.x)**2+(y-site.y)**2<=site.r**2){h=top;supported=true}
@@ -468,5 +478,12 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    if(b){b.vel=a.slice(2,5);b.omega=a[5];b.spin=a[6]}
   }
  }
- return {tick,flush,wake,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
+ function launch(t,velocity){
+  wake(t)
+  const body=active.get(t.group||t)
+  if(!body)return
+  body.vel=velocity(body.mass)
+  body.grounded=false;body.age=body.quiet=0
+ }
+ return {tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
 }

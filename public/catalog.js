@@ -122,7 +122,8 @@ const itemDial=(()=>{
   if(badge)picture.replaceChildren(badge.cloneNode(true))
   hub.children[0].textContent=current().detail||config.detail||current().title
   hub.children[1].textContent=option.name
-  hub.children[2].textContent=option.note||(option.children?'Open':'Select')
+  const state=buttons[i].dataset.state
+  hub.children[2].textContent=state?state+(option.cycleValue?(usingPad?' · R3 Toggle':' · R Toggle'):'')+(option.note?' · '+option.note:''):option.note||(option.children?'Open':'Select')
   hub.disabled=!!option.disabled
  }
  function help(){
@@ -162,6 +163,12 @@ const itemDial=(()=>{
    button.append(badgeFor(opt))
    const name=document.createElement('span')
    name.textContent=opt.short||opt.name;button.append(name)
+   const state=opt.readState?.()
+   if(state!=null){
+    button.dataset.state=name.dataset.state=typeof state==='boolean'?state?'On':'Off':state
+    button.setAttribute('aria-pressed',String(state!==false))
+    button.setAttribute('aria-label',opt.name+' · '+name.dataset.state)
+   }
    button.onfocus=()=>pick(i)
    button.onclick=()=>{pick(i);confirm()}
    return button
@@ -176,7 +183,7 @@ const itemDial=(()=>{
     if(child&&(child.art||child.icon))return {name:opt.name+' › '+child.name,art:badgeFor(child),at}
    })
   },(i,at)=>{pick(i);confirm(at)})
-  index=-1;pick(page.at||0);help()
+  help();index=-1;pick(page.at||0)
   buttons[index].focus({preventScroll:true})
  }
  function show(options){
@@ -193,6 +200,14 @@ const itemDial=(()=>{
  function confirm(example){
   const opt=items()[index]
   if(opt.disabled)return
+  if(opt.cycleValue){
+   stop()
+   current().at=index
+   opt.cycleValue()
+   // Stay on the same page, with no extra selection from a held stick.
+   if(dialog.open)draw()
+   return
+  }
   if(opt.children){
    current().at=index
    levels.push({title:opt.name,items:opt.children,detail:opt.detail,at:Number.isInteger(example)?example:0})
@@ -253,6 +268,7 @@ const itemDial=(()=>{
   }
   else if(!e.repeat){
    if(e.code==='Escape'||e.code==='Backspace')back()
+   else if(e.code==='KeyR'&&items()[index].cycleValue)confirm()
    else if(e.code==='KeyL')list()
    else if(e.code==='Enter'||e.code==='Space'){
     if(document.activeElement?.classList?.contains('dialExample'))document.activeElement.click()
@@ -279,7 +295,7 @@ const itemDial=(()=>{
   if(pressed[1]||pressed[9])back()
   else if(pressed[2])list()
   else if(pressed[3])alternate()
-  else if(pressed[0])confirm()
+  else if(pressed[0]||pressed[11]&&items()[index].cycleValue)confirm()
   else{
    if(arrow!=null){
     step([12,14,6].includes(arrow)?-1:1)

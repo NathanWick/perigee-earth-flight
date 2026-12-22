@@ -2,7 +2,7 @@
 // land pass intact. Cache the static shoreline, never cache wave phase.
 namespace tide {
 constexpr int D=196;
-struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional;};
+struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional,local;};
 Node cache[D][D];
 struct Point{V p; U color;bool water;float z,bed;Node *bank;};
 // A wet/dry edge ends where the bed meets the water plane. In particular
@@ -88,7 +88,8 @@ void garden(){
   float d=root(sq(x-X)+sq(y-Y));
   if(d>19||count>vertexLimit-55000)continue;
   float depth=waterDepth(x,y);
-  if(depth<1.4f)continue;
+  if(depth<1.4f||strata::cut(x,y)||ab(sculpt::offset(x,y))>.01f)continue;
+  if(runoff::flood::on&&runoff::flood::water(fl(x),fl(y))>0&&shoreDistance(x,y)>0)continue;
   V base={x,y,freeSurface(x,y)-depth-.17f};
   if(!visible(base,2.4f))continue;
   float k=sm(19,12,d)*(.55f+.73f*rand1(id+5));
@@ -188,7 +189,10 @@ void draw(){
    }
    float warp=fresh?4.4f*(noise(.025f*x,.025f*y)-.5f):a.warp;
    a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded,regional};
-   if(flow.depth>0)a.current=runoff::current(int(x),int(y));
+   if(flow.depth>0){
+    a.current=runoff::current(int(x),int(y));
+    a.local=!a.wide&&(runoff::flood::water(int(x),int(y))>0||ab(sculpt::localOffset(x,y))>.01f);
+   }
    if(flow.depth>=0){
 
     if(index>=0){
@@ -208,7 +212,9 @@ void draw(){
    p.z=p.bed=a.z;p.p=gridCam(offset,a.z-d2/12742000);p.color=0;
   }else if(a.edge<4&&d2<101*101&&visibleCam(gridCam(offset,a.z),step*3)){
    float f=fade*sm(96,26,root(d2)),edge=a.edge;
-   float wave=crest(x,y,edge,t,a.warp);
+   // Depth changes over a rough pit floor are not individual
+   // shorelines. Carry a common ripple phase across the still pool.
+   float wave=crest(x,y,a.local?-32.f:edge,t,a.warp);
    float current=root(dot(a.current,a.current));
    // Carry wavelets and whitewater in the same direction as rafts.
    // Blend two short excursions so a small bend cannot multiply the
@@ -223,7 +229,7 @@ void draw(){
     wave=mix(wave,2*streak-1,sm(0,1,current)*.84f);
    }
    float rush=sm(.3f,3.7f,current);
-   float amp=(a.wide?.34f:.088f+.14f*rush)*f*(1+.41f*wet);
+   float amp=(a.wide?.34f:(a.local?.014f:.088f)+.14f*rush)*f*(1+.41f*wet);
    float strength=sm(.02f,1.48f,a.bed);
    float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave);
    if(edge>0)z-=edge*.17f;
@@ -236,6 +242,7 @@ void draw(){
     foam=mx(foam,.72f*sm(.33f,2.6f,current)*sm(.21f,.76f,streak));
    }
    if(clipBanks)foam*=sm(.025f,.31f,a.bed);
+   if(a.local)foam*=sm(.1f,.65f,current);
    float glancing=1-sat(ab(Z-z)/root(.01f+d2+sq(Z-z)));
    float reflect=sq(glancing)*(.53f+.11f*wave);
    // Fade opacity as well as displacement. The old +1-f forced

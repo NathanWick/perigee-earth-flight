@@ -19,6 +19,7 @@ globalThis.godMode=(()=>{
  const held=new Set(),undoIds=[]
  // Effects belong to this edit session. Only the terrain stamp persists.
  const smoke=new Map(),impacts=new Map(),flightTime=.42
+ const effectTime=()=>globalThis.garden?.days==null?s.time:garden.days*86400
  let editing=false,readOnly=false,placesOpen=false,choice=0
  let incoming=null,experiment=null,tilt=0,heading=0
  let pose,originView,footing,lat,lon,h,goal,transition,tool=0,radius=2,manualSize=false,dragging,confirm='',until=0,usingPad=false
@@ -141,7 +142,7 @@ globalThis.godMode=(()=>{
     b.onpointerenter=e=>{if(e.pointerType==='mouse')highlight(j)}
    })
    $('dialCore').classList.toggle('brushArt',terrainOpen)
-   showDialCenter($('dialCore'),buttons[i],menuOpen?['Disasters','Terrain','Garden',showSight?'Hide cone':'Show cone'][i]:terrainOpen?brushes[i][0]:events.options()[i])
+   showDialCenter($('dialCore'),buttons[i],menuOpen?['Disasters','Terrain','Garden',showSight?'Cone on':'Cone off'][i]:terrainOpen?brushes[i][0]:events.options()[i])
    $(wheel).style.setProperty('--progress',dwell+'turn')
   }
   let help=usingPad?'R tilt · LB/RB tool · ↑↓ size · A apply · Y undo':'Q/E tilt · [ ] size · Space apply · Z undo'
@@ -429,7 +430,7 @@ globalThis.godMode=(()=>{
   const m=alpine.hydro()
   if(tool===4&&m.waterDepth(x,y)>.04)return readout('Underwater · Choose dry ground')
   const reduced=!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const shot={x,y,r,tool,reduced,start:s.time}
+  const shot={x,y,r,tool,reduced,start:effectTime()}
   // Pin the destination now. Panning while the rock falls cannot
   // move the strike or change which brush is applied.
   if(!tool&&!reduced){incoming=shot;readout(usingPad?'Incoming · Y to cancel':'Incoming · Z to cancel',500);return}
@@ -441,11 +442,13 @@ globalThis.godMode=(()=>{
   undoIds.push(id);invalidate()
   if(!reduced){
    if(impacts.size>=12)impacts.delete(impacts.keys().next().value)
-   impacts.set(id,{x,y,r,tool,start:s.time,wet:m.waterDepth(x,y)>.04})
+   impacts.set(id,{x,y,r,tool,start:effectTime(),wet:m.waterDepth(x,y)>.04})
   }
+  if(tool===4&&s.rain<=.25&&!(globalThis.atmosphere?.rain?.(x,y)>.25))
+   globalThis.atmosphere?.emit?.('smoke',x,y,m.terrainLevel(x,y),r,Math.min(5,1+Math.log10(r)),id)
   if(tool===4&&!reduced){
    if(smoke.size>=16)smoke.delete(smoke.keys().next().value)
-   smoke.set(id,{x,y,r,start:s.time})
+   smoke.set(id,{x,y,r,start:effectTime()})
   }
   const wet=m.waterDepth(x,y)
   readout(brushes[tool][0]+' · '+unitLabel(r)+' radius'+(wet>.02?' · '+unitLabel(wet)+' deep':''))
@@ -458,7 +461,7 @@ globalThis.godMode=(()=>{
   confirm=''
   const last=forge.history().findLast(e=>e.op[4]<50||e.op[4]>=64&&e.op[4]<232)
   if(last?.op[0]!==undoIds.at(-1))return readout('A newer edit is in the way')
-  forge.undo();impacts.delete(last.op[0]);smoke.delete(undoIds.pop());invalidate();readout('Terrain restored')
+  forge.undo();impacts.delete(last.op[0]);smoke.delete(undoIds.pop());globalThis.atmosphere?.cancel?.(last.op[0]);invalidate();readout('Terrain restored')
  }
  function present(){
   const ready=!transition
@@ -541,7 +544,7 @@ globalThis.godMode=(()=>{
     if(a.type==='rise'&&experiment&&!alpine.hydro().regionCover(experiment.survey.x,experiment.survey.y)){
      const {x,y,r}=experiment.survey
      experiment.prepare?.(forge.godEdit)
-     const shot={x,y,r,tool:0,start:s.time,reduced:!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
+     const shot={x,y,r,tool:0,start:effectTime(),reduced:!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
      if(shot.reduced)strike(shot)
      else incoming=shot
     }
@@ -563,10 +566,10 @@ globalThis.godMode=(()=>{
   s.time+=dt
   if(editing&&!dial()&&tool===7)globalThis.garden?.inspect(...center(),h,!transition&&!placesOpen,dt,readout)
   else globalThis.garden?.elapse(dt)
-  if(incoming&&s.time-incoming.start>=flightTime){
+  if(incoming&&effectTime()-incoming.start>=flightTime){
    const shot=incoming;incoming=null;strike(shot)
   }
-  for(const [id,fx] of impacts)if(s.time-fx.start>(fx.tool===4?2.3:1.12))impacts.delete(id)
+  for(const [id,fx] of impacts)if(effectTime()-fx.start>(fx.tool===4?2.3:1.12))impacts.delete(id)
   pose=surveyView(yaw,pitch)
   pose.godSurvey=true
   pose.blendScale=alpine.hydro().regionDetail?.(...alpine.local(pose))||1
@@ -801,6 +804,18 @@ globalThis.godMode=(()=>{
   if(n)work.set(tile,w)
   return tile
  }
+ function footprint(stamp){
+  let [,x,y,r,kind]=stamp
+  if(kind===45)r=Math.abs(r)
+  if((kind===46||kind===48)&&Array.isArray(r))r=r[0]
+  if(kind===49){
+   const tail=r.slice(3),xs=[x],ys=[y]
+   for(let i=0;i<tail.length;i+=2){xs.push(tail[i]);ys.push(tail[i+1])}
+   const w=Math.min(...xs),e=Math.max(...xs),s=Math.min(...ys),n=Math.max(...ys)
+   x=(w+e)*.5;y=(s+n)*.5;r=Math.max(e-w,n-s)*.5+2*r[0]
+  }
+  return {x,y,r}
+ }
  function overview(m){
   const rev=m.worldRevision(),wet=m.regionWaterVersion(),old=wetVersion
   // Expire a recovered burn once, even when the map stays open as
@@ -824,19 +839,27 @@ globalThis.godMode=(()=>{
    if(result.some((t,i)=>t!==tiles[i]))tiles=result
    return
   }
+  // Additions, undo and healed burns touch only pages overlapping
+  // their coordinates. A drawn river spans the full stroke, including
+  // both banks. Wet fronts keep their independent incremental queue.
+  const before=new Set(stamps),after=new Set(next),changed=[]
+  for(const op of stamps)if(!after.has(op))changed.push(footprint(op))
+  for(const op of next)if(!before.has(op))changed.push(footprint(op))
+  const touches=t=>!changed.length||changed.some(a=>Math.max(Math.abs(a.x-t.x),Math.abs(a.y-t.y))<=a.r+t.r+2)
+  // An inlet may wet a previous basin through a chain of cuts. Follow
+  // overlaps within the 31 base pages before reusing dry material.
+  const pending=new Set(tiles)
+  for(let i=0;i<changed.length&&pending.size;i++){
+   const a=changed[i]
+   for(const t of pending)if(Math.max(Math.abs(a.x-t.x),Math.abs(a.y-t.y))<=a.r+t.r+2){
+    changed.push(t);pending.delete(t)
+   }
+  }
   stamps=next
-  windows.clear()
+  for(const [key,t] of windows)if(touches(t))windows.delete(key)
   const groups=[]
   for(const stamp of stamps){
-   let [,x,y,r,kind]=stamp
-   if(kind===45)r=Math.abs(r)
-   if((kind===46||kind===48)&&Array.isArray(r))r=r[0]
-   if(kind===49){
-    const tail=r.slice(3),xs=[x],ys=[y]
-    for(let i=0;i<tail.length;i+=2){xs.push(tail[i]);ys.push(tail[i+1])}
-    const w=Math.min(...xs),e=Math.max(...xs),s=Math.min(...ys),n=Math.max(...ys)
-    x=(w+e)*.5;y=(s+n)*.5;r=Math.max(e-w,n-s)*.5+2*r[0]
-   }
+   const {x,y,r}=footprint(stamp)
    let best=-1,cost=Infinity,merged
    for(let i=0;i<groups.length;i++){
     const a=groups[i],left=Math.min(a.x-a.r,x-r),right=Math.max(a.x+a.r,x+r)
@@ -847,7 +870,10 @@ globalThis.godMode=(()=>{
    if(best>=0&&(cost<.72*r*r||groups.length>=31))groups[best]=merged
    else groups.push({x,y,r})
   }
-  tiles=groups.sort((a,b)=>a.r-b.r).map(g=>surveyTile(m,g))
+  tiles=groups.sort((a,b)=>a.r-b.r).map(g=>{
+   const reuse=!touches(g)&&tiles.find(t=>t.x===g.x&&t.y===g.y&&t.r===g.r)
+   return reuse?advanceTile(m,reuse):surveyTile(m,g)
+  })
  }
  function surface(p){
   const m=alpine.hydro()
@@ -903,7 +929,7 @@ globalThis.godMode=(()=>{
  }
  // The picker always offers individual destinations, regardless of the
  // grouping on the map behind it.
- const destinations=(height=0)=>[...workSites(height),...(s.body?[]:globalThis.civic?.places||[]),...(fieldcraft.signPlaces?.()||[]),...(s.body?[]:globalThis.fieldStation?.places||[])]
+ const destinations=(height=0)=>[...workSites(height),...(s.body?[]:globalThis.highways?.places||[]),...(s.body?[]:globalThis.civic?.places||[]),...(fieldcraft.signPlaces?.()||[]),...(s.body?[]:globalThis.fieldStation?.places||[])]
  function drawSites(project,x,y){
   const sites=destinations(h)
   const layer=$('godPins'),clusters=[]
@@ -972,7 +998,7 @@ globalThis.godMode=(()=>{
   for(const a of [...sites].sort((a,b)=>Number(!!b.landmark)-Number(!!a.landmark)||dist(a)-dist(b))){
    const b=document.createElement('button')
    b.dataset.site=a.id
-   const permanent=a.activity||a.landmark||a.sign||a.id==='race'&&alpine.hydro().racewayEnabled(-1)
+   const permanent=a.activity||a.highway||a.landmark||a.sign||a.id==='race'&&alpine.hydro().racewayEnabled(-1)
    b.innerHTML=icon(a)+'<span><small></small></span><small>'+unitLabel(dist(a))+' ›</small>'
    b.querySelector('span').prepend(a.name)
    b.querySelector('small').textContent=a.activity?a.changes+' edits · Zoom here':a.sign?'Trail sign · Travel here':a.place+' · '+(permanent?'In world':'Temporary')
@@ -980,6 +1006,10 @@ globalThis.godMode=(()=>{
     if(a.activity)return inspectArea(a)
     if(!s.walk||s.riding||s.climb||fieldcraft.placing||fieldcraft.joining||fieldcraft.seated||room&&!permanent){
      closeSites();readout(room?'Temporary experiments are solo only':'Stand on Earth with hands free to visit');return
+    }
+    if(a.highway){
+     rebase();finish()
+     return earthChart.visit(HOME_LAT+a.y/R,HOME_LON+a.x/(R*Math.cos(HOME_LAT)))
     }
     if(a.landmark){rebase();finish();return civic.visit(a)}
     if(a.sign){
@@ -1084,6 +1114,7 @@ globalThis.godMode=(()=>{
    const radial=along*Math.cos(d)-east*Math.sin(d)
    return pointInView(p,along*Math.sin(d)+east*Math.cos(d),cos*up-sin*radial,cos*radial+sin*up-R-p.h)
   }
+  if(!editing&&!p.body)globalThis.highways?.overlay(ctx,project,ox,oy,p,W,H)
   const here=drawSites(project,ox,oy)
   if(showSight)drawSight(p,ox,oy,axis,here,project)
   showRoute(project)
@@ -1091,7 +1122,7 @@ globalThis.godMode=(()=>{
   if(!incoming&&!impacts.size&&!smoke.size)return
   ctx.save()
   if(incoming){
-   const {x,y,r,start}=incoming,u=clamp(0,1,(s.time-start)/flightTime)
+   const {x,y,r,start}=incoming,u=clamp(0,1,(effectTime()-start)/flightTime)
    // Accelerate along an oblique path. Sample the same trajectory
    // behind the rock for a trail that stays attached as the camera moves.
    for(let i=15;i>=0;i--){
@@ -1110,10 +1141,10 @@ globalThis.godMode=(()=>{
    }
   }
   for(const fx of impacts.values()){
-   const {x,y,r,tool,start,wet}=fx,age=s.time-start,at=project(x,y)
+   const {x,y,r,tool,start,wet}=fx,age=effectTime()-start,at=project(x,y)
    if(!at)continue
    const [a,b,k]=at,w=Math.min(H*.5,k*r),fire=tool===4
-   if(w<1||fire&&(s.rain>.25||m.waterDepth(x,y)>.04))continue
+   if(w<1||fire&&(s.rain>.25||globalThis.atmosphere?.rain?.(x,y)>.25||m.waterDepth(x,y)>.04))continue
    const t=clamp(0,1,age/(fire?2.3:1.12)),fade=1-t*t
    const tint=wet?'#83eeff':brushes[tool][1]
    ctx.globalAlpha=fade
@@ -1166,8 +1197,8 @@ globalThis.godMode=(()=>{
   // The scar is durable. The plume lives only while a new burn is hot.
   // Project onto the same camera as the brush and let water quench it.
   for(const [id,{x,y,r,start}] of smoke){
-   const age=s.time-start
-   if(age>=28||age<0||s.rain>.25||m.regionCover(x,y)!==2||m.waterDepth(x,y)>.04){
+   const age=effectTime()-start
+   if(age>=28||age<0||s.rain>.25||globalThis.atmosphere?.rain?.(x,y)>.25||m.regionCover(x,y)!==2||m.waterDepth(x,y)>.04){
     smoke.delete(id);continue
    }
    const at=project(x,y)

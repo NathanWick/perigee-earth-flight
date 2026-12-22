@@ -4,7 +4,7 @@
 const skyTime=(()=>{
  const labels=['Earth','Moon','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune','Sun']
  const available=typeof Astronomy!=='undefined'
- let utc=Date.now(),speed=1,follow=true,figures=true
+ let utc=Date.now(),speed=1,follow=false,figures=true
  let network=null
  let previous,following,at=-Infinity,clock=null
  const xyz=v=>[v.x,v.y,v.z]
@@ -13,6 +13,7 @@ const skyTime=(()=>{
   return labels.map((name,id)=>id?xyz(Astronomy.GeoVector(name,t,true)):null)
  }
  function update(seconds,compressed=false){
+  const before=utc
   if(network){utc=network.utc+(performance.now()-network.since)*speed}
   else if(compressed)follow=false
   if(!network){
@@ -20,9 +21,13 @@ const skyTime=(()=>{
   else {utc+=seconds*speed*1000;if(seconds>.5&&Math.abs(Date.now()-utc)>1200)follow=false}
   }
   if(utc>=Date.UTC(2301,0,1)){utc=Date.UTC(2301,0,1)-1;speed=0;follow=false}
+  return Math.max(0,(utc-before)/1000)
  }
- function set(ms,rate=1,live=false){
+ function set(ms,rate=1,live=false,silent=false){
+  const elapsed=(ms-utc)/1000
   network=null;utc=ms;speed=rate;follow=live
+  if(silent)return
+  globalThis.garden?.adjust?.(elapsed)
   if(typeof roomSky!=='undefined')roomSky.change('clock')
  }
  function link(values,now){
@@ -80,7 +85,6 @@ const skyTime=(()=>{
  function rest(q,desired){
   const hour=daylight(q).hour
   const hours=(desired-hour+24)%24
-  globalThis.garden?.pass(hours*3600)
   set(utc+hours*3600000,speed)
  }
  return {available,frame,set,link,update,rest,get utc(){return utc},get speed(){return speed},get follow(){return follow},get figures(){return figures},set figures(x){figures=x}}

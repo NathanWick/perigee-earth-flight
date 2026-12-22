@@ -9,17 +9,22 @@
 <link rel="preload" as="image" href="./no-mans-craft.webp">
 <link rel="stylesheet" href="./app.css?v=142">
 <link rel="stylesheet" href="./camp.css?v=161">
-<link rel="stylesheet" href="./catalog.css?v=166">
+<link rel="stylesheet" href="./catalog.css?v=171">
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=165">
 <link rel="stylesheet" href="./sandbox.css?v=142">
-<link rel="stylesheet" href="./play.css?v=166">
+<link rel="stylesheet" href="./play.css?v=171">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
-<link rel="stylesheet" href="./gallery.css?v=166"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=157">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=170">
+<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=171">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=174">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=157">
 <link rel="stylesheet" href="./god.css?v=170">
+<link rel="stylesheet" href="./field-guide.css?v=171">
+<link rel="stylesheet" href="./gear.css?v=171">
+<link rel="stylesheet" href="./kits.css?v=171">
+<link rel="stylesheet" href="./water-gauge.css?v=171">
+<link rel="stylesheet" href="./cinema.css?v=172">
 </head>
 <body class="parked walking">
 <div id="geoFilm" hidden role="dialog" aria-modal="true" aria-label="Earth fast travel">
@@ -55,6 +60,7 @@
 <div id="terrainStats" hidden><svg viewBox="0 0 26 21"><path d="M1 18L10 4l9 14ZM14 10l4-6 7 14h-6M6 11l4 1 2-3"/></svg><span id="summit"></span></div>
 <output id="severe" hidden></output>
 <span id="lakeGauge" hidden></span>
+<button id="worldStamp" title="Local time · Open time controls"></button>
 </div>
 <section id="miniMap" aria-label="Earth minimap" hidden>
  <button id="miniOpen" title="Open Earth map · Scroll to zoom · Shift-click for world or nearby · Right-click or hold a spot to fly" aria-label="Open Earth map"><canvas id="miniView" width="360" height="216"></canvas></button>
@@ -141,22 +147,19 @@
  <div data-action="experiments" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-240" y="0"/></svg><span>Sandbox</span></div>
  <div data-walk data-action="city" data-kind="warp"><svg viewBox="0 0 24 24"><path d="M2 21h20M4 21V9h5v12m0-12V3h8v18m0-9h4v9M12 7h2m-2 4h2m-2 4h2"/></svg><span>Juniper City</span></div>
  <div data-action="weather" data-kind="world"><svg viewBox="0 0 24 24"><path d="M6 15a4 4 0 1 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1 0 8ZM7 18l-1 3m6-3-1 3m6-3-1 3"/></svg><span>Weather</span></div>
- <div data-action="weatherPanel" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="14" cy="14" r="11" fill="#ffcc6c" stroke="#0d2e40" stroke-width="2"/><path d="M10 34a8 8 0 0 1 0-16 11 11 0 0 1 22-1 9 9 0 0 1 0 17Z" fill="#b1e4ff" stroke="#0d2e40" stroke-width="2"/><path d="m26 29 10-7-1-4 3-2 10 12-3 2-4-1-8 10-5-4-10 9 7-12-5-4Z" fill="#60e3c7" stroke="#0b293f" stroke-width="2" stroke-linejoin="round"/></svg><span id="weatherPinLabel">Pin weather</span></div>
+ <div data-action="weatherPanel" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="14" cy="14" r="11" fill="#ffcc6c" stroke="#0d2e40" stroke-width="2"/><path d="M10 34a8 8 0 0 1 0-16 11 11 0 0 1 22-1 9 9 0 0 1 0 17Z" fill="#b1e4ff" stroke="#0d2e40" stroke-width="2"/><path d="m26 29 10-7-1-4 3-2 10 12-3 2-4-1-8 10-5-4-10 9 7-12-5-4Z" fill="#60e3c7" stroke="#0b293f" stroke-width="2" stroke-linejoin="round"/></svg><span id="weatherPinLabel">Weather panel</span></div>
  <div data-walk data-action="garden" data-kind="world"><svg viewBox="0 0 24 24"><path d="M12 21v-7C6 14 3 11 3 6c6 0 9 3 9 8Zm0-3c0-6 3-9 9-9 0 6-3 9-9 9ZM4 21h16"/></svg><span>Garden hoe</span></div>
  <div data-action="water" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-48" y="-48"/></svg><span>Earthworks</span></div>
+ <div data-action="fieldGuide" data-kind="world"><svg class="art" viewBox="0 0 48 48"><path fill="#71e5c1" d="M2 7q12-3 22 2 10-5 22-2v34q-12-3-22 1Q14 38 2 41z"/><path d="M24 11v28M9 17h9m-9 6h9m-9 6h6" stroke="#173750" stroke-width="3"/><path fill="#166552" d="M29 31Q25 15 41 12Q40 30 29 31"/></svg><span>Field guide</span></div>
  <div data-action="census" data-kind="world"><svg viewBox="0 0 24 24"><path d="M4 20v-7h4v7zm6 0V4h4v16zm6 0V9h4v11z"/></svg><span>Wildlife log</span></div>
- <div data-action="clockPanel" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="20" cy="21" r="18" fill="#ffd183" stroke="#0d2e40" stroke-width="2"/><circle cx="20" cy="21" r="14" fill="#ffefd4"/><path d="M20 11V21L13 24" fill="none" stroke="#28465d" stroke-width="3" stroke-linecap="round"/><path d="m26 29 10-7-1-4 3-2 10 12-3 2-4-1-8 10-5-4-10 9 7-12-5-4Z" fill="#60e3c7" stroke="#0b293f" stroke-width="2" stroke-linejoin="round"/></svg><span id="clockPinLabel">Pin time</span></div>
+ <div data-action="clockPanel" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="20" cy="21" r="18" fill="#ffd183" stroke="#0d2e40" stroke-width="2"/><circle cx="20" cy="21" r="14" fill="#ffefd4"/><path d="M20 11V21L13 24" fill="none" stroke="#28465d" stroke-width="3" stroke-linecap="round"/><path d="m26 29 10-7-1-4 3-2 10 12-3 2-4-1-8 10-5-4-10 9 7-12-5-4Z" fill="#60e3c7" stroke="#0b293f" stroke-width="2" stroke-linejoin="round"/></svg><span id="clockPinLabel">Time panel</span></div>
  <div data-action="hour" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><rect x="4" y="7" width="40" height="37" rx="9" fill="#ffefce" stroke="#10293d" stroke-width="2"/><path fill="#ea8462" d="M5 18v-4q0-6 7-6h24q7 0 7 6v4Z"/><path stroke="#203952" stroke-width="4" stroke-linecap="round" d="M14 5v7M34 5v7"/><text x="24" y="36" text-anchor="middle" font-family="Space,sans-serif" font-weight="bold" font-size="16" fill="#16344a">1h</text></svg><span>+1 hour</span></div>
  <div data-action="day" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><rect x="4" y="7" width="40" height="37" rx="9" fill="#ffefce" stroke="#10293d" stroke-width="2"/><path fill="#ea8462" d="M5 18v-4q0-6 7-6h24q7 0 7 6v4Z"/><path stroke="#203952" stroke-width="4" stroke-linecap="round" d="M14 5v7M34 5v7"/><text x="24" y="36" text-anchor="middle" font-family="Space,sans-serif" font-weight="bold" font-size="16" fill="#16344a">1d</text></svg><span>+1 day</span></div>
  <div data-action="week" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><rect x="4" y="7" width="40" height="37" rx="9" fill="#ffefce" stroke="#10293d" stroke-width="2"/><path fill="#ea8462" d="M5 18v-4q0-6 7-6h24q7 0 7 6v4Z"/><path stroke="#203952" stroke-width="4" stroke-linecap="round" d="M14 5v7M34 5v7"/><text x="24" y="36" text-anchor="middle" font-family="Space,sans-serif" font-weight="bold" font-size="16" fill="#16344a">7d</text></svg><span>+7 days</span></div>
  <div data-action="month" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><rect x="4" y="7" width="40" height="37" rx="9" fill="#ffefce" stroke="#10293d" stroke-width="2"/><path fill="#ea8462" d="M5 18v-4q0-6 7-6h24q7 0 7 6v4Z"/><path stroke="#203952" stroke-width="4" stroke-linecap="round" d="M14 5v7M34 5v7"/><text x="24" y="36" text-anchor="middle" font-family="Space,sans-serif" font-weight="bold" font-size="16" fill="#16344a">30d</text></svg><span>+30 days</span></div>
  <div data-action="twoMonths" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><rect x="4" y="7" width="40" height="37" rx="9" fill="#ffefce" stroke="#10293d" stroke-width="2"/><path fill="#ea8462" d="M5 18v-4q0-6 7-6h24q7 0 7 6v4Z"/><path stroke="#203952" stroke-width="4" stroke-linecap="round" d="M14 5v7M34 5v7"/><text x="24" y="36" text-anchor="middle" font-family="Space,sans-serif" font-weight="bold" font-size="16" fill="#16344a">60d</text></svg><span>+60 days</span></div>
  <div data-action="decade" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><rect x="4" y="7" width="40" height="37" rx="9" fill="#ffefce" stroke="#10293d" stroke-width="2"/><path fill="#ea8462" d="M5 18v-4q0-6 7-6h24q7 0 7 6v4Z"/><path stroke="#203952" stroke-width="4" stroke-linecap="round" d="M14 5v7M34 5v7"/><text x="24" y="36" text-anchor="middle" font-family="Space,sans-serif" font-weight="bold" font-size="16" fill="#16344a">10y</text></svg><span>+10 years</span></div>
- <div data-action="clockStop" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#baf3db" stroke="#122536" stroke-width="2"/><path fill="#12444e" d="M15 13h6v22h-6zm12 0h6v22h-6z"/></svg><span>Pause</span></div>
- <div data-action="clockSlow" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#baf3db" stroke="#122536" stroke-width="2"/><path fill="#12444e" d="M12 24q12-13 21-5t-2 12Q21 34 12 24M31 15h4v4h-4z"/></svg><span>Half speed</span></div>
- <div data-action="clockNormal" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#baf3db" stroke="#122536" stroke-width="2"/><path fill="#12444e" d="M18 12l18 12-18 12z"/></svg><span>Normal</span></div>
- <div data-action="clockFast" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#baf3db" stroke="#122536" stroke-width="2"/><path fill="#12444e" d="M10 12l14 12-14 12zm14 0 14 12-14 12z"/></svg><span>1 day/min</span></div>
- <div data-action="clockRush" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#baf3db" stroke="#122536" stroke-width="2"/><path fill="#12444e" d="M7 13l11 11L7 35zm12 0 11 11-11 11zm12 0 11 11-11 11z"/></svg><span>1 day/sec</span></div>
+ <div data-action="clockRate" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#baf3db" stroke="#122536" stroke-width="2"/><path fill="#12444e" d="M10 12l14 12-14 12zm14 0 14 12-14 12z"/></svg><span>Time speed</span></div>
  <div data-flight data-action="orbit" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M5 16Q6 4 21 3q-1 15-13 16ZM3 21l2-2M13 9l2 2"/></svg><span>Launch</span></div>
  <div data-flight data-action="orbitHold" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM5 10C-9 23 23 12 22 7q0-2-4-1"/></svg><span>Orbit</span></div>
  <div data-flight data-action="course" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M12 2l9 19-9-5-9 5ZM12 2v13"/></svg><span>Course</span></div>
@@ -169,6 +172,7 @@
  <div data-flight data-action="hangar" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M14 3a6 6 0 0 0-7 8L2 17l5 5 6-6a6 6 0 0 0 8-7l-5 3-4-4Z"/></svg><span>Ship setup</span></div>
  <div data-flight data-action="repair" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></svg><span>Repair</span></div>
  <div data-action="fps" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#6296b2" d="M3 7H45V36H3ZM21 36H27V41H36V44H12V41H21Z"/><path fill="#142e43" d="M7 11H41V32H7Z"/><path d="M10 24H15L19 15 25 29 31 20H38" stroke="#89ffd2" stroke-width="3"/></g></svg><span>Inspect</span></div>
+ <div data-action="equipment" data-kind="crew"><svg class="art" viewBox="0 0 48 48"><path fill="#ffc36e" d="M5 9l11-5q8 11 16 0l11 5-4 13-5-1 3 21H11l3-21-5 1z"/><path fill="#275171" d="M19 17h10v10H19zM13 32h22v4H13z"/></svg><span>Equipment</span></div>
  <div data-action="character" data-kind="view"><i id="wheelPilot" class="pilotPortrait" aria-hidden="true"></i><span>Character</span></div>
  <div data-action="options" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#bad8ea" d="M6 10H42V14H6Z"/><circle cx="16" cy="12" r="5" fill="#ffd572"/><path fill="#bad8ea" d="M6 22H42V26H6Z"/><circle cx="32" cy="24" r="5" fill="#7af2b9"/><path fill="#bad8ea" d="M6 34H42V38H6Z"/><circle cx="21" cy="36" r="5" fill="#ff9b79"/></g></svg><span>All settings</span></div>
  <div data-flight data-action="center" data-kind="view"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v6m0 10v6M1 12h6m10 0h6"/></svg><span>Recenter</span></div>
@@ -184,17 +188,15 @@
  <div data-action="god" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-192" y="0"/></svg><span>God mode</span></div>
  <div data-walk data-action="tractor" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48" aria-hidden="true"><path fill="#9ddd5e" d="M6 27V9h19l3 11h13l3 11H7z"/><path fill="#235474" d="M10 12h12l2 8H10z"/><path stroke="#ffca58" stroke-width="3" d="M4 8h23m10 12v-8"/><g fill="#172539" stroke="#bad5c4" stroke-width="2"><circle cx="13" cy="31" r="11"/><circle cx="37" cy="34" r="8"/></g><g fill="#ffc741"><circle cx="13" cy="31" r="5"/><circle cx="37" cy="34" r="3"/></g></svg><span id="tractorLabel">Tractor</span></div>
  <div data-walk data-action="front" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.5"><path fill="#ef9229" d="M4 34V11h18l2 10h10v13z"/><path fill="#88d3ec" d="M8 14h11l2 8H8z"/><path fill="#ffbe46" d="m25 26 17-7 2 19-9-1 4-11-14 4Z"/><circle cx="13" cy="33" r="10" fill="#354559"/><circle cx="13" cy="33" r="5" fill="#ffab43"/><circle cx="30" cy="35" r="6" fill="#354559"/></g></svg><span id="frontLabel">Front tiller</span></div>
+ <div data-walk data-action="submarine" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#042138" stroke-width="2" stroke-linejoin="round"><path fill="#eeaa40" d="M14 24v-8h7V9h7v4h-3v3h4v8zM13 28 3 21v15l10-5"/><rect x="9" y="20" width="36" height="18" rx="9" fill="#ffd564"/><circle cx="35" cy="29" r="7" fill="#53ddd9"/><circle cx="35" cy="29" r="3.8" fill="#166e93"/></g><path stroke="#b47322" stroke-width="2" d="M16 25v8m4-8v8"/><g fill="#bff7ff"><circle cx="36" cy="27" r="1.5"/><circle cx="36" cy="12" r="2.1"/><circle cx="41" cy="6" r="2.9"/></g></svg><span id="subLabel">Submarine</span></div>
  <div data-walk data-action="ski" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.5"><path fill="#efae3a" d="M8 19h15l4-6 6 3-3 10H8z"/><path fill="#23c9cd" d="m2 22 28-1 15-6-9 15-26 4z"/><path fill="#bbf6fd" d="m5 26 36-5-3 4-30 5Z"/></g><path fill="none" stroke="#79dcff" stroke-width="3" d="M3 36q5-4 10 0t10 0 10 0 11 0"/></svg><span id="skiLabel">Jet ski</span></div>
  <div data-walk data-action="groupVehicles" data-kind="vehicles"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><path fill="#ffa546" d="M3 25l7-4 8-10h15l8 11 5 2v10H3z"/><path fill="#316884" d="M15 21l5-7h10l5 7z"/><g fill="#183449" stroke="#a7f6ff" stroke-width="3"><circle cx="12" cy="34" r="6"/><circle cx="37" cy="34" r="6"/></g></svg><span>Vehicles</span></div>
  <div data-action="groupWorld" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="31" cy="14" r="10" fill="#ffd572"/><path fill="#7498b1" d="M2 39 20 8 32 26 37 20 47 39Z"/><path fill="#f5fbff" d="M11 23 20 8 29 22 22 20 19 24 16 20Z"/><path fill="#68cb90" d="M4 39 19 33 36 35 44 41 7 43Z"/><path fill="#319973" d="M31 38 35 31 32 31 38 21 44 31 41 31 46 38Z"/></g></svg><span>Nature</span></div>
  <div data-action="groupClock" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#ffe19a" stroke="#122536" stroke-width="2"/><circle cx="24" cy="24" r="17" fill="#fff5db"/><path d="M24 11v13l10 5" fill="none" stroke="#233d57" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="3" fill="#e67142"/></svg><span>Time</span></div>
  <div data-walk data-action="craft" data-kind="craft"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#b87549" d="M5 32 14 25 33 30 35 43 26 45 26 38 13 35 13 40 5 39Z"/><path fill="#f1b26c" d="M2 23 17 17 46 24 31 32 2 27Z"/><path fill="#a85833" d="M31 32 46 24 46 30 31 37Z"/><path fill="#ffda84" d="M15 29 24 11 29 14 20 31Z"/><path fill="#c4e7f9" d="M17 5 32 9 40 20 33 17 28 18 21 13 16 14 12 11Z"/></g></svg><span>Crafting</span></div>
  <div data-walk data-action="groupSpeed" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#ff965a" d="M10 21 17 10 27 20 33 26 42 29Q46 31 44 37L31 38 6 26Z"/><path fill="#f5fbff" d="M5 25 30 35 44 34 44 39 29 40 3 29Z"/><path fill="#ffd572" d="M14 4 25 3 20 10 27 9 13 24 16 14 9 15Z"/><path d="M2 18H9M3 35H12M27 24L30 21M31 27L34 24" stroke="#fff5c4" stroke-width="2.5"/></g></svg><span id="wheelPace">Super sprint</span></div>
- <div data-walk data-action="sprint3" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><path fill="#76ebd0" stroke="#13304a" stroke-width="2" stroke-linejoin="round" d="M24 3 45 35 24 26 3 35Z"/><path fill="#fff7c3" d="M24 4V26L4 34Z"/><path stroke="#ffc36e" stroke-width="3" stroke-linecap="round" fill="none" d="m16 35 8 -4 8 4"/><path stroke="#ffc36e" stroke-width="3" stroke-linecap="round" fill="none" d="m16 40 8 -4 8 4"/></svg><span>3× flight</span></div>
- <div data-walk data-action="sprint4" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><path fill="#76ebd0" stroke="#13304a" stroke-width="2" stroke-linejoin="round" d="M24 3 45 35 24 26 3 35Z"/><path fill="#fff7c3" d="M24 4V26L4 34Z"/><path stroke="#ffc36e" stroke-width="3" stroke-linecap="round" fill="none" d="m16 35 8 -4 8 4"/><path stroke="#ffc36e" stroke-width="3" stroke-linecap="round" fill="none" d="m16 40 8 -4 8 4"/><path stroke="#ffc36e" stroke-width="3" stroke-linecap="round" fill="none" d="m16 45 8 -4 8 4"/></svg><span>4× flight</span></div>
- <div data-walk data-action="sprint0" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><path fill="#a0b6c4" stroke="#13304a" stroke-width="2" stroke-linejoin="round" d="M24 3 45 35 24 26 3 35Z"/><path fill="#d9e2ef" d="M24 4V26L4 34Z"/><path stroke="#ff9474" stroke-width="5" stroke-linecap="round" d="M10 40 40 10"/></svg><span>Flight off</span></div>
+ <div data-walk data-action="flySprint" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><path fill="#76ebd0" stroke="#13304a" stroke-width="2" stroke-linejoin="round" d="M24 3 45 35 24 26 3 35Z"/><path fill="#fff7c3" d="M24 4V26L4 34Z"/><path stroke="#ffc36e" stroke-width="3" stroke-linecap="round" fill="none" d="m16 35 8 -4 8 4"/><path stroke="#ffc36e" stroke-width="3" stroke-linecap="round" fill="none" d="m16 40 8 -4 8 4"/></svg><span>Flight sprint</span></div>
  <div data-walk data-action="runSprint" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="31" cy="8" r="5.5" fill="#ffe5a2"/><path fill="none" stroke="#97f8dc" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="m13 21 5-7 9 3-7 11 10 4-3 11m-7-15-6 9H5m22-20 5 7 9-2"/></svg><span id="runPace">Walk sprint</span></div>
- <div data-walk data-action="sprint2" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><path fill="#76ebd0" stroke="#13304a" stroke-width="2" stroke-linejoin="round" d="M24 3 45 35 24 26 3 35Z"/><path fill="#fff7c3" d="M24 4V26L4 34Z"/><path stroke="#ffc36e" stroke-width="3" stroke-linecap="round" fill="none" d="m16 35 8 -4 8 4"/></svg><span>2× flight</span></div>
  <div data-action="groupPilot" data-kind="pilot"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#fbaf55" d="M13 33 17 45 20 33ZM28 33 31 45 35 33Z"/><path fill="#d0e4ef" d="M2 36 4 28 17 18 24 3 31 18 44 28 46 36 33 31 24 36 15 31Z"/><path fill="#ff8247" d="M4 28 17 18 15 24 3 32ZM44 28 31 18 33 24 45 32Z"/><path fill="#458cbb" d="M20 19 24 9 28 19 27 23H21Z"/><path fill="#52758d" d="M13 33V26H20V33ZM28 33V26H35V33Z"/></g></svg><span>Ship</span></div>
  <div data-action="groupView" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#bddfea" d="M20 3H28L29 9 33 11 38 8 44 14 40 19 42 23 46 24 45 31 39 32 36 36 37 41 30 44 27 40H21L18 44 11 41 12 36 9 32 3 31 2 24 7 22 9 18 5 14 10 8 15 11 19 9Z"/><circle cx="24" cy="25" r="12" fill="#3b6982"/><circle cx="24" cy="25" r="8" fill="#ffd572"/><path fill="#fff2a9" d="M19 24L22 20H26L22 24Z"/></g></svg><span>Settings</span></div>
  <div data-action="sound" data-kind="soundKey"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g id="quickSpeaker" stroke="#10293d" stroke-width="1.45"><path fill="#ffd572" d="M4 17H12L25 6V42L12 31H4Z"/><path d="M31 17Q37 24 31 31M37 10Q49 24 37 38" stroke="#75ffe2" stroke-width="4"/></g></svg><span id="wheelSound">Sound</span></div>
@@ -508,7 +510,8 @@
  <button data-icon="pin" data-act="jumpTo">Join friend<kbd>J</kbd></button>
 </div>
 <div id="menuLinks">
- <button data-page="changesPage" id="changeLogButton">What’s new</button>
+ <button id="openCinema"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="4"/><path d="M5 4v16M19 4v16M1 9h4m-4 6h4m14 0h4m-4-6h4"/><path fill="currentColor" d="m10 9 5 3-5 3z"/></svg>Cinema</button>
+ <button data-icon="book" data-page="changesPage" id="changeLogButton">What’s new</button>
  <button data-icon="settings" data-page="optionsPage">Settings</button>
  <button data-icon="pad" data-page="controlsPage">Controls</button>
  <button data-icon="lab" data-page="labPage">Dev lab</button>
@@ -522,6 +525,26 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="174">
+   <h3>Storm trails &amp; changing seasons</h3>
+   <p>Follow a tornado from forest to water and watch the debris turn to spray. Smoke and ash can swirl into the funnel. Crater impacts clear buildings, crops and wildlife. Distant plumes stay behind your ship, and snow builds up and thaws with the seasons.</p>
+  </article>
+  <article data-release="173">
+   <h3>Gamora · From orbit</h3>
+   <p>Open Cinema from the pause menu. Watch the asteroid tear open a crater, then follow a lone ship down the river to land inside it. The new cut runs 50 seconds and leaves your save untouched.</p>
+  </article>
+  <article data-release="172">
+   <h3>Gamora · The Last Boast</h3>
+   <p>Open Cinema in the pause menu for a 31-second short. Watch the masked troll, the meteor and the rescue from the ship. Pause, rewind or replay at any time. Your world stays untouched.</p>
+  </article>
+  <article data-release="171">
+   <h3>Living worlds &amp; journeys</h3>
+   <p>Track wildlife and resources with F1, try on equipment, and watch the seasons change. Explore Juniper City or start Trip to Walmart in Saved worlds. Mods &amp; resource kits live in Settings.</p>
+   <p>Enable ROADS in New world for US highways. Find a starting point in Map → Places. Open Vehicles → Submarine for wreck dives, reefs and deep ocean exploration.</p>
+   <p>Try a Village well or a Water line. Find American badgers in Wisconsin and turn on Mystical in Mods &amp; resource kits for flying dragons and unicorns.</p>
+   <p>Stay in the wheel to change settings. Use R3 or R to toggle weather, cycle flight sprint and adjust time. The weather panel switch pins a live control to the screen.</p>
+   <p>Save now sets a restore point. Dev worlds start fresh. Use F3 to inspect local water as you open channels.</p>
+  </article>
   <article data-release="170">
    <h3>Watch the wave arrive</h3>
    <p>In God mode, watch the plane fly over, the parachute open and the shock wave race across the ground. The boom reaches you with the wave.</p>
@@ -1114,21 +1137,24 @@
   <div class="worldRow"><button id="saveWorld">Save now</button><button id="copyWorld">Save as…</button><button id="renameWorld">Rename</button></div>
  </section>
  <div class="worldRow"><button id="freshWorld">+ New world</button><button id="exportWorld">Export file</button><button id="importWorld">Import file</button></div>
+ <div class="worldRow"><button id="worldRevert">Last save</button><button id="worldDev">Fresh dev world</button><button id="exitDev" hidden>Return to saves</button></div>
  <input type="file" id="worldInput" hidden accept=".json,application/json">
  <div id="worldPrompt" hidden>
   <label for="worldName" id="worldQuestion">World name</label>
+  <select id="worldBase" aria-label="Base world" hidden></select>
+  <button id="worldRoads" type="button" aria-pressed="false" hidden>ROADS · US highways · Off</button>
   <input type="text" id="worldName" maxlength="48" autocomplete="off" spellcheck="false">
   <div class="worldRow"><button id="worldCancel">Cancel</button><button id="worldConfirm">Create</button></div>
  </div>
  <div id="worldMessage" role="alert"></div>
  <div id="worldShelf"></div>
- <p>Worlds autosave in this browser. Export a file to keep a backup or move to another device. Loading a world saves this one first.</p>
+ <p>Save now creates a restore point that autosave leaves alone. Select another save and press X to delete it. Dev worlds reset on reload. Export to keep a backup.</p>
 </div>
 <div id="worldTools" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>World</div>
  <div id="skySwitches">
   <button id="alwaysDay" role="switch" aria-checked="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Always day<i></i></button>
-  <button id="noWeather" role="switch" aria-checked="false"><svg viewBox="0 0 24 24"><path d="M5 17a4 4 0 011-8 6 6 0 0111 0 4 4 0 011 8H5zM4 21 20 3"/></svg>Weather off<i></i></button>
+  <button id="noWeather" role="switch" aria-checked="true"><svg viewBox="0 0 24 24"><path d="M5 17a4 4 0 011-8 6 6 0 0111 0 4 4 0 011 8H5zM8 19l-1 3m6-3-1 3m6-3-1 3"/></svg>Weather<i></i></button>
   <button id="naturalMeteors" role="switch" aria-checked="true" title="Occasional small impacts on remote slopes in solo play"><svg viewBox="0 0 24 24"><circle cx="7" cy="17" r="5"/><path d="M3 14 15 3m-4 17L22 8M11 13 21 2"/></svg>Wild meteors<i></i></button>
   <button hidden id="fairClouds" role="switch" aria-checked="true" title="Local display only">Show clouds without storms<i></i></button>
  </div>
@@ -1217,7 +1243,7 @@
  <p id="nothingFound" hidden>No matches. Try another name or choose All.</p>
 </div>
 <div id="weatherPage" class="menuPage gallery" hidden>
- <div class="galleryBar"><button data-page="">‹ Back</button><span id="activeSky"></span></div>
+ <div class="galleryBar"><button data-page="">‹ Back</button><button id="weatherSwitch" role="switch" aria-checked="true">Weather</button><span id="activeSky"></span></div>
  <p id="weatherHelp" class="galleryHelp"></p>
  <div id="intensity"><h3>Storm intensity <span id="gradeLabel"></span></h3><div id="grades"></div></div>
  <div id="skies" class="photoCards"></div>
@@ -1233,8 +1259,16 @@
  <div class="sectionTitle"><button data-page="">‹ Back</button>Choose your explorer</div>
  <div id="pilotGrid"></div>
 </div>
+<div id="kitsPage" class="menuPage" hidden>
+ <div class="sectionTitle"><button data-page="optionsPage">‹ Settings</button>Mods &amp; resource kits</div>
+ <div id="kitGrid"></div>
+ <button id="kitAdd">＋ Import JSON kit</button><input type="file" id="kitFile" accept=".json,application/json" hidden>
+ <small id="kitStatus" role="status"></small>
+ <button data-page="worldFiles">Saved worlds · Choose a base</button>
+</div>
 <div id="optionsPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Settings</div>
+ <button data-icon="settings" data-page="kitsPage">Mods &amp; resource kits</button>
  <button data-icon="crew" data-page="pilotPage">Character <span id="pilotName">Pioneer</span></button>
  <button id="eggSetting" data-icon="animals" aria-pressed="false">Painted egg hunt <span id="eggState">Off</span></button>
  <button id="targetTint" data-icon="eye" aria-pressed="true">Target outline · On</button>
@@ -1325,62 +1359,94 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <div class="topLine">NO MAN’S CRAFT <span>OBSERVATORY</span><button type="button" aria-label="Close sky settings" id="cancelSky">×</button></div>
 <h2>Sky &amp; time</h2><p id="skyObserver"></p>
 <label>Date and time · UTC<input id="utcInput" type="datetime-local" required min="1900-01-01T00:00" max="2300-12-31T23:59"></label>
-<label>Sky clock<select id="clockSpeed"><option value="0">Hold this time</option><option value="1">1× · Real time</option><option value="60">60× · One minute per second</option><option value="600">600× · Ten minutes per second</option><option value="3600">3,600× · One hour per second</option></select></label>
+<label>World clock<select id="clockSpeed"><option value="0">Hold this time</option><option value="1">1× · Real time</option><option value="60">60× · One minute per second</option><option value="600">600× · Ten minutes per second</option><option value="3600">3,600× · One hour per second</option></select></label>
 <label class="check"><input type="checkbox" id="drawFigures" checked> Constellation lines and names</label>
-<p id="skyStatus"></p><p>F9 toggles 600× on foot or in flight. In solo play, landing fast-forward also advances the sky. Hold time to study a fixed sky.</p>
+<p id="skyStatus"></p><p>F9 toggles 600×. Time changes affect seasons, growth, aging and active events. Moving the date back keeps existing changes.</p>
 <div class="skyActions"><button type="button" id="sunsetHere">Next sunset</button><button type="button" id="realTime">Use current UTC</button><button type="submit">Apply</button></div>
 <small>Astronomy Engine · XHIP stars and d3-celestial figures</small>
 </form></dialog>
+<div id="diveSwitches" hidden>
+ <button id="diveLamps">Lamps</button><button id="diveLight">Full light</button>
+</div>
+<dialog id="film" aria-label="Gamora · The Last Boast">
+ <canvas id="filmFrame" aria-label="The Last Boast, a short film set in Gamora"></canvas>
+ <span id="filmStatus" role="status">Loading scene…</span>
+ <header><div><small>GAMORA</small> The Last Boast</div><button id="filmExit">Close <kbd>Esc</kbd></button></header>
+ <footer>
+  <input type="range" min="0" max="50" step=".01" value="0" id="filmTime" aria-label="Seek">
+  <div><button id="filmPlay" autofocus>Pause</button><output id="filmStamp">0:00 / 0:50</output>
+  <button id="filmMute">Sound on</button><button id="filmAgain">Replay</button></div>
+ </footer>
+</dialog>
 <template id="gameFiles">
-<script src="./catalog.js?v=166"></script>
+<script src="./cinema.js?v=173"></script>
+<script src="./catalog.js?v=171"></script>
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./chart.js?v=168"></script>
-<script src="./boot.js?v=170"></script>
+<script src="./chart.js?v=174"></script>
+<script src="./boot.js?v=174"></script>
 <script src="./astronomy.min.js"></script>
-<script src="./sky-time.js?v=169"></script>
-<script src="./physics.js?v=157"></script>
-<script src="./universe.js?v=168"></script>
-<script src="./scene.js?v=168"></script>
-<script src="./wild.js?v=168"></script>
-<script src="./alpine.js?v=168"></script>
+<script src="./sky-time.js?v=171"></script>
+<script src="./climate.js?v=174"></script>
+<script src="./atmosphere.js?v=174"></script>
+<script src="./physics.js?v=171"></script>
+<script src="./ocean.js?v=171"></script>
+<script src="./content-registry.js?v=171"></script>
+<script src="./highways.js?v=171"></script>
+<script src="./universe.js?v=171"></script>
+<script src="./scene.js?v=174"></script>
+<script src="./wild.js?v=171"></script>
+<script src="./alpine.js?v=174"></script>
 <script src="./ecology.js?v=140"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=142"></script>
-<script src="./flight.js?v=170"></script>
-<script src="./lives.js?v=157"></script>
-<script src="./tracking.js?v=168"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=171"></script>
+<script src="./flight.js?v=174"></script>
+<script src="./lives.js?v=171"></script>
+<script src="./world-bestiary.js?v=171"></script>
+<script src="./tracking.js?v=171"></script>
 <script src="./lunar.js?v=169"></script>
-<script src="./expedition.js?v=168"></script>
-<script src="./forge.js?v=169"></script>
+<script src="./expedition.js?v=171"></script>
+<script src="./forge.js?v=174"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./reserves.js?v=168"></script>
+<script src="./reserves.js?v=171"></script>
 <script src="./trials.js?v=149"></script>
-<script src="./herd.js?v=166"></script>
-<script src="./sanctuary.js?v=157"></script>
+<script src="./herd.js?v=171"></script>
+<script src="./sanctuary.js?v=174"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./companions.js?v=168"></script>
+<script src="./companions.js?v=174"></script>
 <script src="./session.js?v=142"></script><script src="./coop.js?v=168"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=129"></script>
-<script src="./joinery.js?v=164"></script>
-<script src="./timber-physics.js?v=135"></script>
+<script src="./joinery.js?v=174"></script>
+<script src="./timber-physics.js?v=171"></script>
 <script src="./builder.js?v=160"></script>
-<script src="./commons.js?v=157"></script>
-<script src="./camp.js?v=169"></script>
-<script src="./controller.js?v=168"></script>
+<script src="./market-place.js?v=174"></script>
+<script src="./juniper.js?v=174"></script>
+<script src="./commons.js?v=174"></script>
+<script src="./camp.js?v=174"></script>
+<script src="./controller.js?v=172"></script>
 <script src="./admin.js?v=100"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=161"></script><script src="./traffic.js?v=144"></script><script src="./trail.js?v=168"></script><script src="./giants.js?v=168"></script><script src="./pacing.js?v=157"></script><script src="./spawn.js?v=168"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=168"></script><script src="./play.js?v=168"></script><script src="./flood.js?v=168"></script><script src="./earth-studio.js?v=168"></script><script src="./worlds.js?v=169"></script>
-<script src="./field-items.js?v=168"></script>
-<script src="./buggy.js?v=168"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=171"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=174"></script><script src="./giants.js?v=171"></script><script src="./pacing.js?v=171"></script><script src="./spawn.js?v=171"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=171"></script><script src="./play.js?v=171"></script><script src="./flood.js?v=171"></script><script src="./earth-studio.js?v=168"></script><script src="./worlds.js?v=171"></script>
+<script src="./field-items.js?v=171"></script>
+<script src="./submarine.js?v=171"></script>
+<script src="./buggy.js?v=171"></script>
 <script src="./sandbox.js?v=165"></script>
 <script src="./survey.js?v=144"></script>
-<script src="./wildlife-clock.js?v=168"></script>
+<script src="./wildlife-clock.js?v=174"></script>
 <script src="./quick-find.js?v=168"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=164"></script>
-<script src="./garden.js?v=169"></script>
-<script src="./play-controls.js?v=165"></script>
-<script src="./world-events.js?v=170"></script>
-<script src="./god.js?v=169"></script>
+<script src="./garden.js?v=174"></script>
+<script src="./play-controls.js?v=171"></script>
+<script src="./world-events.js?v=174"></script>
+<script src="./god.js?v=171"></script>
+<script src="./marine-life.js?v=171"></script>
+<script src="./field-guide.js?v=171"></script>
+<script src="./kits.js?v=171"></script>
+<script src="./cargo.js?v=174"></script>
+<script src="./market.js?v=174"></script>
+<script src="./trip.js?v=174"></script>
+<script src="./plumbing.js?v=171"></script>
+<script src="./plumbing-art.js?v=171"></script>
+<script src="./water-gauge.js?v=171"></script>
 </template>
-<script src="./world-vault.js?v=169" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>
+<script src="./world-vault.js?v=171" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>

@@ -13,9 +13,17 @@ constexpr float start=.0001f;
 constexpr int bands=64;
 struct Pool {
  float bottom,step,sheet,spread;
+ int gauge;
  float capacity[bands+1];
 };
 Pool pools[regions::limit];
+// Closing a local inlet removes the supply, not the water already
+// in storage. Keep its surveyed route and clock until it reopens.
+bool sealed(const Stroke &s){
+ if(!s.end)return false;
+ int gauge=pools[s.component].gauge;
+ return gauge&&cells[gauge-1].head<=cells[gauge-1].bed;
+}
 void updateStage(Stroke &s){
  auto &p=pools[s.component];
  s.stage=dry;
@@ -68,7 +76,7 @@ API(regionWetting) int wetting(float x,float y,U after){
   if(age>0){
    auto &p=pools[s.component];
    float rock=terrainZ(x,y),bed=sheetBed(x,y,rock);
-   if(bed+mn(p.sheet,s.head-bed)*(age/p.spread)>rock+.01f)return 1;
+   if(mn(s.head,bed+mn(p.sheet,s.head-bed)*(age/p.spread))>rock+.01f)return 1;
   }
   pending=-1;
  }
@@ -82,7 +90,9 @@ float columnLevel(const Stroke &s,float age,float ground,float x,float y){
  auto &p=pools[s.component];
  float bed=sheetBed(x,y,ground);
  float wave=bed+mn(p.sheet,s.head-bed)*mn(1,age/p.spread);
- return mx(s.stage,wave);
+ // A fine channel can have a dry regional grade above the source.
+ // Never lift its first sheet above the supplying waterline.
+ return mn(s.head,mx(s.stage,wave));
 }
 float surface(float x,float y,float ground=dry){
  auto range=regions::pointRange(x,y);
@@ -107,7 +117,7 @@ V current(float x,float y){
  auto range=regions::pointRange(x,y);
  for(int i=range.start;i<range.end;i++){
   auto &s=regions::list[i];
-  if(s.front>=s.end||s.distance2(x,y)>=sq(s.r))continue;
+  if(s.front>=s.end||s.distance2(x,y)>=sq(s.r)||sealed(s))continue;
   int k=s.connected(x,y);
   if(k<0)continue;
   float age=s.front-arrival(s,x,y,k);
@@ -129,7 +139,7 @@ void schedule(){
  for(int i=0;i<regions::size;i++){
   auto &s=regions::list[i];
   if(s.end)updateStage(s);
-  if(s.front<s.end)regions::moving[regions::active++]=i;
+  if(s.front<s.end&&!sealed(s))regions::moving[regions::active++]=i;
  }
 }
 void step(float seconds){
@@ -137,6 +147,12 @@ void step(float seconds){
  int keep=0;bool moved=false;
  for(int i=0;i<regions::active;i++){
   int id=regions::moving[i];auto &s=regions::list[id];
+  // A hydraulic path predicts the eventual equilibrium. The first
+  // water still has to traverse the metre channel in real time.
+  int gauge=pools[s.component].gauge;
+  if(gauge&&cells[gauge-1].level<=cells[gauge-1].bed+.001f){
+   regions::moving[keep++]=id;continue;
+  }
   // An extension of a full basin has only its new storage to fill.
   // Advance the sheet at wave speed first, then spend the inflow on
   // that remaining volume. Split at the transition even on slow frames.
@@ -161,6 +177,7 @@ float bed(float x,float y){
 // is a transfer, never another copy of the upstream discharge.
 struct Source {
  float width,depth,head,pitch;
+ int gauge;
 };
 Source survey(Stroke &s){
  float pitch=s.r/float(half);
@@ -338,6 +355,11 @@ void resolve(){
  for(int i=0;i<count;i++){
   auto &s=regions::list[ids[i]];
   Source donor=survey(s);
+  auto &a=s.inlet;
+  if(!donor.width&&a.width&&s.ocean[a.node]!=1){
+   s.route[a.node]=start;
+   donor={.5f*a.width,a.depth,a.head,donor.pitch,a.gauge+1};
+  }
   if(donor.width>0)enqueue(i);
   if(donor.width>src.width)src=donor;
   if(ids[i]<component)component=ids[i];
@@ -362,7 +384,10 @@ void resolve(){
  if(last){
   // Q = wetted section * gravity-wave velocity. Convert regional
   // storage to the game's accelerated scale once per catchment.
-  float scale=mx(1,src.pitch*.245f);
+  // A metre throat is a measured section. Convert its two cross-
+  // section dimensions and velocity with the same scale as travel.
+  pool.gauge=src.gauge;
+  float scale=mx(1,src.pitch*(src.gauge?.5f:.245f));
   float rate=2*src.width*src.depth*root(g*src.depth)*scale*scale*scale;
   pool.sheet=src.depth;
   pool.bottom=mn(src.head,low+pool.sheet);
@@ -398,4 +423,5 @@ void resolve(){
  }
  schedule();
 }
+#include "inlet.h"
 }

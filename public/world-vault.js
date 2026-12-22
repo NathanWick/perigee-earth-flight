@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.civicLots']
+ const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.civicLots']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,12]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -29,7 +29,7 @@ function openWorldVault(env){
  }
  // Only one planet is resident in the renderer. Park each other
  // surface's edits and simulation state alongside the player's save.
- const regional=['pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.raceway','perigee.zoo.settled.v1']
+ const regional=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.atmosphere.v1','perigee.guide.v1','pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.raceway','perigee.zoo.settled.v1']
  const surfaceId=id=>Number.isInteger(id)&&((id>=0&&id<9)||(id>=100&&id<100+4608*2048*4&&id%4!==0))
  function mount(row,id){
   const before=row.groundId||0
@@ -141,6 +141,10 @@ function openWorldVault(env){
    if(k==='pg10:solo')check(Array.isArray(data)&&data.every(validEdit))
    else if(['perigee.crests.v1','perigee.axe.v1'].includes(k))check(Array.isArray(data))
    else check(obj(data))
+   if(k==='perigee.plumbing.v1'&&globalThis.plumbing)check(plumbing.valid(data))
+   if(k==='perigee.cargo.v1'&&globalThis.cargo?.valid)check(cargo.valid(data))
+   if(k==='perigee.kits.v1'&&globalThis.worldContent)worldContent.validateState(data)
+   if(k==='perigee.atmosphere.v1'&&globalThis.atmosphere)check(atmosphere.valid(data))
    if(k==='perigee.rangers.1'){
     check(Number.isInteger(data.hand)&&data.hand>=-1&&data.hand<=10&&Array.isArray(data.done)&&data.done.length===3&&data.done.every(Number.isSafeInteger)&&Array.isArray(data.crowns))
     if(data.quest)check([0,1,2].includes(data.quest.job)&&Number.isInteger(data.quest.goal)&&data.quest.goal>=0&&data.quest.goal<=8)
@@ -167,8 +171,10 @@ function openWorldVault(env){
   if(!linked)throw Error('Browser storage is blocked. Allow site data to switch worlds.')
  }
  const summary=w=>({id:w.id,name:w.name,updated:w.updated,revision:w.revision,edits:JSON.parse(w.entries['pg10:solo']||'[]').length,pets:JSON.parse(w.entries['perigee.bonds.v1']||'{}')?.pets?.length||0})
+ const markId=id=>'checkpoint:'+id
+ const storageKey=id=>id.startsWith('checkpoint:')?'perigee.lastSave.'+id.slice(11):prefix+id
  function local(id){
-  const row=read('localStorage',prefix+id)
+  const row=read('localStorage',storageKey(id))
   if(!row)return null
   const w=JSON.parse(row)
   if(w.water)w.water=w.water.map(decode)
@@ -190,12 +196,19 @@ function openWorldVault(env){
   })
  }
  const conflict=()=>Error('Another tab saved this world. Use Save as to keep your version.')
- function write(row){
+ function write(row,mark=false){
   const w={...row,revision:row.revision+1,updated:Date.now()}
+  if(mark)w.checkpointAt=w.updated
   const info=summary(w)
   if(!db){
    if((local(w.id)?.revision||0)!==row.revision)throw conflict()
-   env.localStorage.setItem(prefix+w.id,JSON.stringify({...w,water:w.water?.map(encode)||null}))
+   const packed=JSON.stringify({...w,water:w.water?.map(encode)||null})
+   const ls=env.localStorage,backup=storageKey(markId(w.id)),last=mark?ls.getItem(backup):null
+   if(mark)ls.setItem(backup,packed)
+   try{ls.setItem(prefix+w.id,packed)}catch(e){
+    if(mark){if(last==null)ls.removeItem(backup);else ls.setItem(backup,last)}
+    throw e
+   }
    return w
   }
   return new Promise((resolve,reject)=>{
@@ -205,6 +218,7 @@ function openWorldVault(env){
    q.onsuccess=()=>{
     if((q.result?.revision||0)!==row.revision){error=conflict();tx.abort();return}
     store.put(w);list.put(info)
+    if(mark)store.put({...w,id:markId(w.id)})
    }
    tx.oncomplete=()=>resolve(w)
    tx.onabort=()=>reject(error||tx.error||Error('Storage unavailable'))
@@ -240,10 +254,10 @@ function openWorldVault(env){
   function clear(){if(queue===run)queue=null}
   return run
  }
- function commit(snapshot,name){
+ function commit(snapshot,name,mark=false){
   flushJournal()
   const data={...snapshot,entries:{...entries}}
-  return enqueue(async()=>current=await write({...current,...data,name:clean(name)||current.name}))
+  return enqueue(async()=>current=await write({...current,...data,name:clean(name)||current.name},mark))
  }
  async function create(name,data){
   name=clean(name)
@@ -253,7 +267,35 @@ function openWorldVault(env){
   for(let n=2;names.includes(unique.toLowerCase());n++)unique=name.slice(0,42)+' ('+n+')'
   return write({id:uuid(),revision:0,name:unique,streams:data?0:1,entries:{},runtime:null,water:null,...data})
  }
- return {open,select,commit,create,portable,unpack,list:()=>get('list'),get current(){return current},
+ // Restore is followed by a full reload. Do not merge a newer in-memory
+ // journal or the currently mounted planet into a checkpoint.
+ function revert(){
+  return enqueue(async()=>{
+   const old=await get('data',markId(current.id))
+   if(!old)throw Error('Use Save now to set a restore point first.')
+   return current=await write({...old,id:current.id,name:current.name,revision:current.revision})
+  })
+ }
+ function remove(id,revision){
+  return enqueue(async()=>{
+   if(!id||id===current.id||id.startsWith('checkpoint:')||!revision)throw Error('Switch to another world first.')
+   if(!db){
+    if(local(id)?.revision!==revision)throw conflict()
+    env.localStorage.removeItem(prefix+id);env.localStorage.removeItem(storageKey(markId(id)))
+    return
+   }
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(['data','list'],'readwrite'),store=tx.objectStore('data'),list=tx.objectStore('list'),q=list.get(id)
+    q.onsuccess=()=>{
+     if(q.result?.revision!==revision){tx.abort();return}
+     store.delete(id);store.delete(markId(id));list.delete(id)
+    }
+    tx.oncomplete=()=>resolve()
+    tx.onabort=()=>reject(tx.error||conflict())
+   })
+  })
+ }
+ return {open,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},
   set onChange(fn){change=fn},set active(v){active=v},
   setJournal(list){if(active){journal=list;change?.()}},
   getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},
@@ -274,13 +316,14 @@ function fieldStorage(env){
  }
  data.set('perigee.winter','off')
  data.set('pg.fps','off')
- const localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),
+ const localStorage={getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),setItem:(k,v)=>data.set(k,String(v)),
   key:i=>Array.from(data.keys())[i],get length(){return data.size}}
  return {localStorage,crypto:env.crypto}
 }
 if(typeof document!=='undefined'){
  globalThis.fieldSession=new URLSearchParams(location.search).get('sandbox')||''
- globalThis.worldVault=openWorldVault(globalThis.fieldSession?fieldStorage(globalThis):globalThis)
+ globalThis.devWorld=!globalThis.fieldSession&&new URLSearchParams(location.search).get('dev')==='1'
+ globalThis.worldVault=openWorldVault(globalThis.fieldSession||globalThis.devWorld?fieldStorage(globalThis):globalThis)
  ;(async()=>{
   let slow,failed=false
   try{

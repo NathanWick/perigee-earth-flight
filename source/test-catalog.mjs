@@ -68,3 +68,17 @@ assert.equal(name(),'Tools')
 hold(0,2600);hold(1,2700);hold(1,3700)
 assert.equal(name(),'Plank')
 console.log('A held stick does not activate a second menu opened by an action')
+
+let enabled=false
+dial.show({title:'Settings',exit(){},items:[{name:'Sky',children:[
+ {name:'Weather',readState:()=>enabled,cycleValue:()=>{enabled=!enabled}}
+]}]})
+step(0)
+const state=()=>get('dialChoices').children[0].dataset.state
+assert.equal(state(),'Off')
+step(11);assert.equal(state(),'On')
+assert.equal(name(),'Weather')
+step(0);assert.equal(state(),'Off')
+step(1);assert.equal(name(),'Sky')
+step(1);assert(!step(11))
+console.log('Nested switches report their actual state, retain focus and go back one level')

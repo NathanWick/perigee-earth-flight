@@ -5,7 +5,7 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const roster=Function(read('public/wild.js','utf8')+';return species')()
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-m.prepare();m.bake()
+m.prepare();m.bake();m.mythicalEnabled(1)
 const f=(ptr,n)=>new Float32Array(m.memory.buffer,ptr,n)
 const c=f(m.config(),256),animal=f(m.petBuffer(),16)
 c.set([0,-5,1.3,0,0,0,1.6,1,0,0,0,0,1,0,1,0,0])

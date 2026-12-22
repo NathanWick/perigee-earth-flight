@@ -1,6 +1,43 @@
 # No Man’s Craft
 
-## Start here · Build 170
+## Start here · Build 174
+
+**Develop on [work/timber-v74](https://github.com/NathanWick/perigee-earth-flight/tree/work/timber-v74).** The default branch `main` contains the historical v73 baseline. The [build-174 tag](https://github.com/NathanWick/perigee-earth-flight/tree/build-174) pins this handoff. To review the changes since the previous backup, run `git diff --stat build-170..build-174`.
+
+### Reproduce the game
+
+Use Node 24 and npm. Read [AGENTS.md](AGENTS.md), [testing](docs/testing.md) and [Water QA](WATER_QA.md) first. The browser game, both compiled WebAssembly modules and content assets are included.
+
+```sh
+git clone --branch work/timber-v74 https://github.com/NathanWick/perigee-earth-flight.git
+cd perigee-earth-flight
+git status --short --branch
+git log -1 --oneline
+git diff --stat build-174..HEAD
+grep -m1 data-release source/shell.html
+git switch -c dev/next-update
+npm run install:ci
+npm run build
+npm start -- --port 3000
+```
+
+Open http://127.0.0.1:3000/ in a disposable browser profile. If the branch has advanced, review and keep the newer commits. To reproduce just this snapshot, use a separate checkout of `build-174`. Player saves, room databases, credentials, dependencies and local caches stay outside this backup. For local co-op see [Run locally](#run-locally).
+
+### Where to work
+
+- [source/shell.html](source/shell.html) holds the game shell and changelog. [public/boot.js](public/boot.js) loads the browser code. The app uses a custom C++ engine compiled to WebAssembly with JavaScript controls, simulation orchestration and rendering. [worker/session.js](worker/session.js) handles co-op.
+- Build 171 added the field guide, gear, climate, world kits, Juniper City, the shopping trip, highways, plumbing and underwater exploration. Start with [the content registry](public/content-registry.js) and [example kit](examples/highland-kit.json) when adding content.
+- Builds 172–173 added the optional Gamora cinematic. See [cinema.js](public/cinema.js) and [cinema.cpp](source/cinema.cpp). It runs separately from the player's save.
+- Build 174 connects seasonal snow, tornado material pickup and smoke transfer, orbital smoke occlusion and crater damage. Check [climate.h](source/climate.h), [atmosphere.js](public/atmosphere.js), [storm rendering](source/storms.h), [scene.js](public/scene.js), [impact-area.h](source/impact-area.h) and [forge.js](public/forge.js). Seasonal ground cover follows local climate. Only deposited snow supplies meltwater. Generated buildings collapse as units.
+- Rebuild changes to native code with Zig 0.13.0 using `sh source/forge.sh` for the game or `sh source/forge-cinema.sh` for the film. Include the matching WASM files, check the browser asset versions and run the build again.
+
+### Verification at handoff
+
+The production build and all 124 configured test steps passed, including the water suite. Run `npm test` for the full set and `npm run test:water` for the focused suite. The separate co-op worker test, simulated controller menus, storm and undo playtest, and orbital smoke depth check passed. Browser checks use Python, Playwright and Chromium. Live two-player co-op still needs a manual pass.
+
+One separate check outside the configured suite, `node source/test-wild-social.mjs`, observed two lion contests during the 155-second sample where line 78 expects one. It also reproduced on the prior engine. Check whether the second encounter is intended before changing behavior or the assertion.
+
+## Earlier handoff · Build 170
 
 **Use [`work/timber-v74`](https://github.com/NathanWick/perigee-earth-flight/tree/work/timber-v74) for development.** The branch name dates back to build 74. GitHub's default branch, `main`, still contains the historical v73 baseline. If the game opens with old controls, check the branch and the first `data-release` entry in [source/shell.html](source/shell.html).
 

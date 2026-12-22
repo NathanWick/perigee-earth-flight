@@ -1,7 +1,7 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-m.prepare();m.bake();m.seedVillage();m.seedPark()
+m.prepare();m.bake();m.mythicalEnabled(1);m.seedVillage();m.seedPark()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const p=new Float32Array(m.memory.buffer,m.petBuffer(),16)
 const item=new Uint32Array(m.memory.buffer,m.itemBuffer(),2)
@@ -23,10 +23,10 @@ const visitor=()=>{
  spawnLife.populate(...g.local(s),(r,owner)=>{assert.equal(owner,-4);o=r})
  return o
 }
-assert.equal(species.length,137)
+assert.equal(species.length,144)
 for(let i=0;i<species.length;i++){
  replay(null);s.yaw=0
- const aquatic=i===12||i===24||i>=27&&i<=58||i===77
+ const aquatic=i===12||i===24||i>=27&&i<=58||i>=140||i===77
  g.lagoon(aquatic)
  const [x,y]=g.local(s)
  spawnLife.place(i)
@@ -63,7 +63,7 @@ assert(Math.hypot(deer.x-dx,deer.y-dy)>1,'deer did not resume escape')
 spawnLife.adopt(deer.id)
 spawnLife.place(73);time+=12;assert(visitor());time+=169;assert(!visitor())
 assert.equal(data.size,0)
-console.log('137 animals spawn in front of player, register as selectable, leave on adoption or time out without changing saves')
+console.log('144 animals spawn in front of player, register as selectable, leave on adoption or time out without changing saves')
 g.lagoon(false)
 s.yaw=0;s.tilt=.35
 spawnLife.hatch(3);spawnLife.hatch(73)
