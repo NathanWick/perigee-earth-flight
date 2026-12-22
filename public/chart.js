@@ -696,11 +696,15 @@ float mountains(vec2 p,float base){
   // World minimap only. Keep the large static chart and day image,
   // updating a thumbnail mask when the snow line moves appreciably.
   let snowMap,lastHeat
-  const heatBand=()=>Math.round(2*(globalThis.worldClimate?.snowState?.()?.[0]??0))
+  const heatBand=()=>{
+   const state=globalThis.worldClimate?.snowState?.()
+   return state?Math.round(2*state[0])+','+Math.round(100*state[2]):''
+  }
   function snowOverlay(){
    const model=globalThis.worldClimate,heat=heatBand()
-   if(!model?.snowCover)return null
+   if(!model?.canopy)return null
    if(heat===lastHeat)return snowMap
+   const state=model.snowState()
    lastHeat=heat
    if(!snowMap){snowMap=document.createElement('canvas');snowMap.width=512;snowMap.height=256}
    const ctx=snowMap.getContext('2d'),img=ctx.createImageData(512,256),p=img.data
@@ -711,8 +715,11 @@ float mountains(vec2 p,float base){
      const col=4*i+2,soil=coast[(4*j+2)*2048+col]
      if(!soil)continue
      const t=2*((6*j+3)*2048+col),z=grid[t]*grid[t]/7
-     p[k]=216;p[k+1]=234;p[k+2]=248
-     p[k+3]=.93*soil*model.snowCover(sine,z,grid[t+1]/255,heat*.5)
+     const wet=grid[t+1]/255,snow=.93*model.snowCover(sine,z,wet,state[0])
+     const leaves=(1-snow)*model.canopy(sine,z,wet,state),alpha=snow+leaves
+     if(!alpha)continue
+     p[k]=(216*snow+180*leaves)/alpha;p[k+1]=(234*snow+105*leaves)/alpha;p[k+2]=(248*snow+37*leaves)/alpha
+     p[k+3]=soil*alpha
     }
    }
    ctx.putImageData(img,0,0)

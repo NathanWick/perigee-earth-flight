@@ -648,6 +648,10 @@ float winterCover(float x,float y,float z=0){
 float snowPatch(float cover,float a,float b,float up){
  return sat(cover+cover*(1-cover)*(2.4f*b+1.2f*a-1.8f))*sm(.5f,.84f,up);
 }
+namespace crowns {
+ V paint(V soil,float x,float y,float canopy);
+ V seasonal(float z,float y,float wet);
+}
 template<bool original> U mapColor(float x,float y){
  if(planet::id){
   if(!original&&waterDepth(x,y)>.01f)return 0xff966a24;
@@ -667,11 +671,18 @@ template<bool original> U mapColor(float x,float y){
  if(land(x,y)<.45f)return 0xff593214;
  float z=ground(x,y),height=sm(8,415,z);
  float relief=mn(1.28f,mx(.55f,1+(ground(x-24,y+16)-z)*.022f));
- V base=mix(rgb(0x879755),rgb(0x235f43),forest(x,y));
+ // Keep the immutable reference map unseasoned. Use the flight
+ // canopy response on live tiles before rock, snow and water overlays.
+ auto air=district::weatherAt(x,y);
+ float weight=district::earthWeight(x,y);
+ V leaves=rgb(0x235f43);
+ if(!original&&climate::enabled)
+  leaves=leaves+(crowns::seasonal(mix(z,mx(z,air.elevation),weight),y,mix(.65f,air.wet,weight))-rgb(0x16563d));
+ V base=mix(rgb(0x879755),leaves,forest(x,y));
  base=mix(base,rgb(0xb59862),mx(dryland(x,y),district::weight(x,y)));
  V rock=mix(base,rgb(0x877b6b),height);
  float line=frostLine(y);
- float ice=mix(sm(334,471,z),sm(line-230,line+420,mx(z,district::weatherAt(x,y).elevation)),district::earthWeight(x,y));
+ float ice=mix(sm(334,471,z),sm(line-230,line+420,mx(z,air.elevation)),weight);
  if(!original)ice=mx(ice,winterCover(x,y,z));
  return pack(mix(rock,rgb(0xe1f2f8),mx(ice,polar(y)))*relief);
 }
@@ -748,7 +759,8 @@ V exposedEarth(float grain,float depth){
  V stone=mix(rgb(0x736354),rgb(0x403b3a),grain);
  return mix(earth,stone,sm(.75f,2.6f,depth));
 }
-template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr){
+// Negative local means an unseasoned survey or material query.
+template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr,float local=-1){
  float soil=land(x,y);
  if(soil==0)return {{seaColor(x,y,fineWater),{},{0,0,1}}};
 
@@ -775,12 +787,13 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  float a=noise(x*.047f,y*.047f),b=noise(x*.0061f+42,y*.0061f);
  float rock=sm(.11f,.51f,1-n.z+z*.00049f+.14f*a);
  float snow=sm(310,480,z-frostBias*.10f+b*125+a*52-(1-n.z)*281);
- float climate=district::earthWeight(x,y),wet=.5f,high=0;
+ float climate=district::earthWeight(x,y),wet=.5f,high=0,canopyZ=z;
  if(climate>0){
   float frost=frostLine(y);
   auto weather=district::weatherAt(x,y);
   float base=weather.elevation;
   wet=weather.wet;high=sm(1850,3550,base);
+  canopyZ=mix(z,mx(z,base),climate);
   rock=mix(rock,sm(.10f,.60f,1-n.z+.29f*high+.14f*a),climate);
   float ridge=mx(0,z-.165f*base)*1.75f;
   base=mx(z,base+(atlas?0:mn(0,sculpt::offset(x,y))));
@@ -794,7 +807,10 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  // Use the same eligibility as placeFir. A high ridge with no trees
  // must not become a green slope as the forest meshes recede.
  float trees=forest(x,y)*canopy*mix(sm(376,226,z),.72f*sm(460,330,sample(x,y))*sm(.2f,.68f,soil),climate);
- color=mix(color,rgb(0x16563d),trees*.86f);
+ if(trees>0){
+  V foliage=local>=0&&local<1?crowns::seasonal(canopyZ,y,mix(.65f,wet,climate)):rgb(0x16563d);
+  color=mix(color,foliage,trees*.86f*(1-mx(0,local)));
+ }
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  float sand=dryland(x,y)*mix(sm(310,80,z),.98f-.45f*rock,climate);
  color=mix(color,mix(rgb(0xab7654),rgb(0xeaca97),b),sand);
@@ -810,6 +826,8 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   if(b0.w*blend>.5f)id=b0.kind==4?geology::Snow:b0.kind==1?geology::Clay:
    b0.kind==7||(b0.kind==9&&stream(b0)<15)?geology::Sand:geology::Grass;
  }
+ if(local>0&&canopy>0&&!planet::barren()&&!regions::cover(x,y))
+  color=crowns::paint(color,x,y,canopy*local);
  auto network=atlas?district::survey(x,y):district::at(x,y);
  if(city>0){
   V desert=mix(rgb(0xa87354),rgb(0xe6bf91),.34f+.34f*b+.24f*a);
@@ -885,7 +903,7 @@ API(materialAt) int materialAt(float x,float y,float z){
 }
 Surface colorAt(float x,float y,float z,float canopy,float fineWater=1,bool live=true){
  auto flow=runoff::sample(x,y);
- return groundPaint(x,y,z,canopy,fineWater,flow).shade(x,y,z,fineWater,flow,live);
+ return groundPaint(x,y,z,canopy,fineWater,flow,nullptr,live?0:-1).shade(x,y,z,fineWater,flow,live);
 }
 // Orthographic Earth Studio sampling for cached north-up map tiles.
 // Use the actual surface shader inputs without changing the live camera.
@@ -997,7 +1015,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;};
 #include "regolith.h"
 float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);
@@ -1042,12 +1060,22 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   v.depth=level<5?(f.depth>=0?f.depth:waterDepth(x,y)):0;
  }
  if(paint){
-  float canopy=sm(100,490,root(sq(x-X)+sq(y-Y))),fine=sm(8,1,step);
+  // Retire the near layer both horizontally and directly below the eye.
+  // The dense plots fade earlier than the randomly selected skyline.
+  float radius=root(sq(x-X)+sq(y-Y));
+  float canopy=mx(sm(125,355,radius/mn(rangeScale,1.25f)),sm(580,1600,h/mn(1,rangeScale)));
+  float local=sm(410,270,radius)*sm(2060,1220,h),fine=sm(8,1,step);
+  bool edited=local>0&&(v.trees!=grove::treeStamp||v.prints!=tracks::serial||
+      !bedCache::allLocal(v.edit,[&](bedCache::Stroke a){
+       return mx(ab(x-a.x),ab(y-a.y))>30+a.r;
+      }));
   // A fully submerged vertex has zero ground contribution. Retain the
   // original canopy key so exposed ground is repainted on drawdown.
   bool opaque=v.water.depth>=4.5f;
-  if(v.until<0||(!opaque&&ab(canopy-v.canopy)>.018f)||T+6<v.until){
-   v.ground=groundPaint(x,y,v.bed,canopy,fine,v.water);v.canopy=canopy;
+  if(v.until<0||(!opaque&&(ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f||
+       (canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination))))||T+6<v.until){
+   v.ground=groundPaint(x,y,v.bed,canopy,fine,v.water,nullptr,local);
+   v.declination=climate::declination;v.trees=grove::treeStamp;v.prints=tracks::serial;v.edit=revision;v.local=local;v.canopy=canopy;
    changed=true;deep=false;
   }
   if((changed&&!(opaque&&deep&&!fine))||T>=v.until||v.season!=snowSeason()){
@@ -1643,6 +1671,7 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
  if(!grove::active(x,y)&&!woodland::blocked({x,y,ht}))pineModel(x,y,ht,id,ground);
 }
 #include "understory.h"
+#include "crown-field.h"
 // Query the actual ground and tree identities around the low-level
 // inflow. Never use the camera's axe target or the render visibility set.
 namespace weather {

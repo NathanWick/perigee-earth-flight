@@ -72,7 +72,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=174':'world.js?v=174')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=175':'world.js?v=175')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  // A reduced climate field is enough for software flight. Copy once,
  // never transfer the engine's memory or send a survey per frame.
@@ -206,7 +206,7 @@ function requestScene(){
   }
   return {step,dx,dy,weight}
  })
- if(!published&&q.mapPose&&scene&&frame?.mapPose===q.mapPose&&frame?.snowState?.[0]===q.snowState?.[0])return
+ if(!published&&q.mapPose&&scene&&frame?.mapPose===q.mapPose&&frame?.snowState?.join()===q.snowState?.join())return
  let turn=Math.max(Math.abs(s.bank),Math.abs((frame?.pitch??q.pitch)-q.pitch)*12)
  movement=Math.max(movement*.73,turn)
  q.fov*=mix(1.19,1.43,smooth(.02,.46,movement))

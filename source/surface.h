@@ -75,9 +75,12 @@ void draw(){
  // The construction footprint excludes held previews. Their moving
  // endpoints change woodStamp every frame without displacing vegetation.
  static U planted;
- if(planted!=grove::treeStamp){planted=grove::treeStamp;batch[Trees].valid=batch[Grass].valid=false;}
+ if(planted!=grove::treeStamp||(tracks::dirty&1)){
+  planted=grove::treeStamp;
+  batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
+  terrainBands::reset();
+ }
  if(tracks::dirty){
-  if(tracks::dirty&1)batch[Trees].valid=false;
   if(tracks::dirty&2)batch[Grass].valid=false;
   if(tracks::dirty&4)batch[Blocks].valid=batch[Village].valid=false;
   tracks::dirty=0;

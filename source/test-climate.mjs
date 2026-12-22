@@ -192,3 +192,54 @@ assert(rain.count>150&&rain.streaks>50,JSON.stringify(rain))
 assert(drops([0,0],winter,0).count>0)
 assert.equal(drops([0,0],month,0).count,0)
 console.log('Freezing precipitation, summer rain and seasonal flurries passed')
+
+// A fixed camera looking at both hemispheres gets two different seasons.
+// Use the real climate belts as the independent reference for the reduced
+// flight/overview model. Include polar night, thaw, drought and the tree line.
+const autumn=Date.UTC(2026,10,1,12),springDate=Date.UTC(2026,4,1,12)
+const smooth=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u)}
+const leaves=(lat,date,z=100,w=.9)=>weather.canopy(Math.sin(lat*Math.PI/180),z,w,weather.snowState(date))
+assert(leaves(45,autumn)>.12)
+assert(leaves(45,autumn)>leaves(45,springDate))
+assert(leaves(-45,autumn)<leaves(-45,springDate))
+assert.equal(leaves(45,autumn,2300),0)
+assert.equal(leaves(45,autumn,100,.08),0)
+near(leaves(0,autumn),leaves(0,springDate))
+for(const date of [autumn,springDate,winter,month]){
+ weather.publish(m,date)
+ for(const lat of [-90,-55,-40,0,40,55,90]){
+  const [t,hours]=new Float32Array(m.memory.buffer,m.climateSample(y(lat),100,.9),7)
+  const stress=Math.min(1,.64*smooth(12.6,9.5,hours)+.55*smooth(14,2,t))
+  near(leaves(lat,date),.88*stress*(.34+.75*.9)*.55,.008)
+ }
+}
+const worker=source('world')
+const sampleSeason=Function('snowGrid','RAD','mix','globalThis',
+ worker.slice(worker.indexOf('const season='),worker.indexOf('function changedSurface'))+
+ ';return sampleSeason')(
+ new Uint8Array(512*384*2).map((_,i)=>i%2?204:0),Math.PI/180,(a,b,w)=>a+(b-a)*w,{worldClimate:weather})
+for(const lon of [-180,180,0]){
+ const {snow,turning:turn}=sampleSeason(weather.snowState(autumn),lon,45,100,0)
+ near(turn,leaves(45,autumn,100,.8))
+ near(snow,site(45,autumn,100,.8).snow)
+ assert.deepEqual(sampleSeason(null,lon,45,100,0),{snow:0,turning:0})
+}
+console.log('Orbital canopy, software climate grid and hemisphere changes passed')
+
+// Isolate shorter days from freezing by holding lagged heat fixed.
+// Both chart paths must respond, without mutating the immutable map.
+function chartSeason(decl){
+ m.solarSeason(decl,.2)
+ let map=0,studio=0,reference=0
+ for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
+  const a=northField[0]+i*250,b=northField[1]+j*250
+  map+=m.mapRegional(a,b)&255
+  studio+=m.studioPixel(a,b)&255
+  reference+=m.mapOriginal(a,b)&255
+ }
+ return {map,studio,reference}
+}
+const longDay=chartSeason(.32),shortDay=chartSeason(-.32)
+assert.equal(longDay.reference,shortDay.reference)
+assert(shortDay.map>longDay.map && shortDay.studio>longDay.studio,JSON.stringify({shortDay,longDay}))
+console.log('Shorter days warm map colors at fixed temperature',longDay,shortDay)

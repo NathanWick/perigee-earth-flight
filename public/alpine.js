@@ -213,7 +213,7 @@ const alpine=(()=>{
  // Six 64 KiB pages per scale, plus one working copy. All weather, light,
  // water and user edits are composited separately in scene.js / world.js.
  const regions=[4096,1024,256].map(step=>({step,pages:new Map(),ready:null,job:null,fade:0}))
- let pendingRegion,idleRegion
+ let pendingRegion,idleRegion,track
  function fillRegion(){
   const b=pendingRegion,t=b?.job
   if(!t)return false
@@ -245,12 +245,25 @@ const alpine=(()=>{
   pendingRegion=null
   if(!m?.orbitalRows||p.body||globalThis.groundId||p.tune?.some(Boolean)||!Number.isFinite(p.h+p.lat+p.lon))return []
   const [x,y]=local(p)
+  // Predict one short background fill ahead. Measure actual chart motion
+  // so sideways travel works and turning in place never shifts a survey.
+  // Ignore jumps, duplicate draws at the same clock tick and map poses.
+  if(p.mapPose||!Number.isFinite(p.time))track=null
+  else if(!track||track.time!==p.time){
+   const dt=track?p.time-track.time:0
+   const moving=dt>0&&dt<.5&&Math.hypot(x-track.x,y-track.y)<15000*dt
+   const lead=moving?.35/dt:0
+   track={x,y,time:p.time,u:moving?(x-track.x)*lead:0,v:moving?(y-track.y)*lead:0}
+  }
   const order=p.h>130000?[0,1,2]:p.h>27000?[1,0,2]:[2,1,0]
   const lots=globalThis.civic?.places
   const recipe=[m.racewayEnabled?.(-1),lots?.[0]?.x,lots?.[1]?.x].join('/')
   for(const i of order){
    const b=regions[i],s=b.step
-   const dx=Math.round(x/(32*s))*32*s,dy=Math.round(y/(32*s))*32*s
+   // Cap the lead at eight cells. The page still covers the full
+   // footprint and a predicted neighbour reuses three quarters of it.
+   const centre=(v,lead)=>Math.round((v+Math.max(-8*s,Math.min(8*s,lead)))/(32*s))*32*s
+   const dx=centre(x,track?.u||0),dy=centre(y,track?.v||0)
    const key=recipe+'/'+dx+'/'+dy
    const a=b.ready
    if(a&&(Math.max(Math.abs(a.x-x),Math.abs(a.y-y))>61*s||a.recipe!==recipe)){

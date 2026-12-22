@@ -1,4 +1,4 @@
-importScripts('physics.js?v=171','universe.js?v=171','climate.js?v=174')
+importScripts('physics.js?v=171','universe.js?v=171','climate.js?v=175')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -19,13 +19,21 @@ async function texture(name){
  return data
 }
 let pool=[],changes=[],regionTiles=[],snowGrid
-function seasonalSnow(state,lon,lat,z,holiday){
- if(!state||!snowGrid)return 0
+// Both passes consume these immediately. Avoid allocating a pair per pixel.
+const season={snow:0,turning:0}
+function sampleSeason(state,lon,lat,z,holiday){
+ if(!state||!snowGrid){
+  season.snow=season.turning=0
+  return season
+ }
  const x=(lon+180)*512/360-.5,y=Math.max(0,Math.min(382.9999,(90-lat)*384/180-.5))
  const i=Math.floor(x),j=Math.floor(y),a=2*(j*512+(i&511)),b=2*(j*512+((i+1)&511))
  const height=mix(mix(snowGrid[a],snowGrid[b],x-i),mix(snowGrid[a+1024],snowGrid[b+1024],x-i),y-j)
  const wet=mix(mix(snowGrid[a+1],snowGrid[b+1],x-i),mix(snowGrid[a+1025],snowGrid[b+1025],x-i),y-j)/255
- return globalThis.worldClimate.snowCover(Math.sin(lat*RAD),Math.max(z,height*height/7),wet,state[0],holiday*state[1])
+ const sine=Math.sin(lat*RAD),elevation=Math.max(z,height*height/7)
+ season.turning=globalThis.worldClimate.canopy(sine,elevation,wet,state)
+ season.snow=globalThis.worldClimate.snowCover(sine,elevation,wet,state[0],holiday*state[1])
+ return season
 }
 function changedSurface(x,y){
  const period=2*Math.PI*R*(planet?1:Math.cos(HOME_LAT))
@@ -82,7 +90,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=174')
+    let child=new Worker('world.js?terrain&v=175')
     child.postMessage({coast:coastData,islands,rivers,climate:snowGrid,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -393,9 +401,14 @@ function local(p,weight,left=0,right=W){
       r=mix(r,tint(0),q);g=mix(g,tint(1),q);b=mix(b,tint(2),q)
      }
     }
+    let snowOnLand=0
     if(!planet&&ls>.25&&p.snowState){
      const holiday=smooth(970,560,Math.max(Math.abs(ox+chartE),Math.abs(oy+north)))
-     const snow=seasonalSnow(p.snowState,lon+east*sc/(R*RAD),lat+north/(R*RAD),eye+q-height,holiday)*smooth(.25,.45,ls)
+     const cover=sampleSeason(p.snowState,lon+east*sc/(R*RAD),lat+north/(R*RAD),eye+q-height,holiday)
+     const snow=cover.snow*smooth(.25,.45,ls)
+     snowOnLand=snow
+     const amber=cover.turning*smooth(.25,.45,ls)*smooth(-18,14,g-r)*(1-smooth(122,191,b))
+     r=mix(r,180+small,amber);g=mix(g,105+small,amber);b=mix(b,37+small,amber)
      r=mix(r,216+small,snow);g=mix(g,232+small,snow);b=mix(b,249+small,snow)
     }
     if(forms&&!planet&&ls>.25){
@@ -412,7 +425,10 @@ function local(p,weight,left=0,right=W){
       r=mix(r,19,water);g=mix(g,143,water);b=mix(b,160,water)
      }
     }
-    if(edit&&edit!==0xff593214){r=edit&255;g=edit>>8&255;b=edit>>16&255}
+    if(edit&&edit!==0xff593214){
+     const snow=edit===0xff966a24?0:snowOnLand
+     r=mix(edit&255,216+small,snow);g=mix(edit>>8&255,232+small,snow);b=mix(edit>>16&255,249+small,snow)
+    }
     if(d<84000){
      const cloud=(vaporAt(x*.016-wX,y*.016-wY)&255)/255+p.weather[0]
      const shadeFactor=1-.23*smooth(.43,.7,cloud)*smooth(84000,50000,d)
@@ -649,7 +665,8 @@ function orbit(p){
      const edit=changes.length&&changedSurface((px*RAD-HOME_LON)*R*Math.cos(HOME_LAT),(py*RAD-HOME_LAT)*R)
      const soil=edit===0xff593214?0:smooth(86,138,land),albedo=.77+land*.00135
      const sand=smooth(39,25,Math.abs(py))*smooth(8,19,Math.abs(py))
-     const ice=Math.max(smooth(64,81,Math.abs(py)),soil>0?seasonalSnow(p.snowState,px,py,0,0):0)
+     const cover=soil>0?sampleSeason(p.snowState,px,py,0,0):null
+     const ice=Math.max(smooth(64,81,Math.abs(py)),cover?.snow||0)
      const veil=.54*c+.22*c*c
      const glow=Math.max(0,city-12)*(1-.76*c)*(1-day)
      let r0=mix(5+lightness*4,11+lightness*(61+107*sand)*albedo,soil)
@@ -683,11 +700,15 @@ function orbit(p){
       g0=g0*ambient+localCover[1]*lightness*weight
       b0=b0*ambient+localCover[2]*lightness*weight
      }
+     if(cover?.turning>0){
+      const amber=cover.turning*soil*smooth(-18,14,g0-r0)*(1-smooth(122,191,b0))
+      r0=mix(r0,180*lightness,amber);g0=mix(g0,105*lightness,amber);b0=mix(b0,37*lightness,amber)
+     }
      if(edit&&edit!==0xff593214){
       const gain=.15+.85*lightness
       r0=(edit&255)*gain;g0=(edit>>8&255)*gain;b0=(edit>>16&255)*gain
      }
-     const white=veil+(1-veil)*(edit?0:soil*ice)
+     const white=veil+(1-veil)*(edit===0xff966a24?0:soil*ice)
      r0=mix(r0,28+lightness*228,white)+1.67*glow
      g0=mix(g0,43+lightness*212,white)+1.04*glow
      b0=mix(b0,72+lightness*183,white)+.44*glow

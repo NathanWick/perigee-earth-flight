@@ -94,3 +94,34 @@ m.clearGrove()
 assert(m.petTrunk(7.4,5.5,.12))
 m.clearGroundsTrees()
 assert(!m.petTrunk(7.4,5.5,.12))
+
+// Read only terrain triangles, never the tree buffer. A stationary
+// overhead camera must see the live crowns in its filtered ground colour.
+// Use both sides of the chart origin to check signed tile addressing.
+function overhead(x,y){
+ render(x,y,1220,Math.PI/2)
+ const v=vertices(2),words=new Uint32Array(v.buffer,v.byteOffset,v.length)
+ const pixels=[]
+ for(let i=0;i<v.length;i+=4)if(Math.max(Math.abs(v[i]),Math.abs(v[i+1]))<35)
+  pixels.push(words[i+3]&0xffffff)
+ assert(pixels.length>0)
+ return pixels
+}
+for(const [u,v] of [[10,10],[-10,-10]]){
+ m.renderRange(u>0?1.9:2)
+ const empty=overhead(u,v)
+ function plantGroup(){
+  for(let i=-6;i<=6;i+=4)for(let j=-6;j<=6;j+=4)
+   assert(m.groundsTree(u+i,v+j,16,12))
+ }
+ plantGroup()
+ const green=overhead(u,v)
+ assert.notDeepEqual(green,empty,'crown field absent from terrain at '+u)
+ for(let i=-6;i<=6;i+=4)for(let j=-6;j<=6;j+=4)m.fell(u+i,v+j)
+ assert.deepEqual(overhead(u,v),empty,'stale canopy after felling')
+ m.clearGrove()
+ assert.deepEqual(overhead(u,v),green,'replay changed filtered crown colour')
+ m.clearGroundsTrees()
+ assert.deepEqual(overhead(u,v),empty,'stale canopy after clearing')
+}
+console.log('Ground colours followed live and felled crowns across the origin')

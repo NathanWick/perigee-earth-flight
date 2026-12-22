@@ -33,10 +33,24 @@ globalThis.worldClimate=(()=>{
   }
   return phase
  }
- // A scalar is sufficient for the entire globe. Pass the signed
- // forcing, not the observer's season, to both flight renderers.
+ // Heat lags day length. Carry both so a spring thaw and an autumn
+ // chill at the same temperature do not produce identical foliage.
  function snowState(ms=skyTime.utc){
-  return [44*sunlight(ms).heat,+(typeof festive!=='undefined'&&festive)]
+  const p=sunlight(ms)
+  return [44*p.heat,+(typeof festive!=='undefined'&&festive),p.sin]
+ }
+ // Area of turning broadleaf crowns. Mean-age succession::foliage,
+ // with treeKind's mixed stands estimated where individual IDs are
+ // unresolved. Wetness limits occupancy, elevation limits broadleaves.
+ function canopy(sine,z,wet,state){
+  if(wet<=.115||z>=2200||state?.[2]==null)return 0
+  const t=29-48*sine*sine-.0065*Math.max(0,z)+state[0]*sine
+  const d=state[2]
+  const h=Math.acos(Math.max(-1,Math.min(1,-sine*d/Math.sqrt(Math.max(1e-12,(1-sine*sine)*(1-d*d))))))
+  const short=sat((12.6-24*h/Math.PI)/3.1),chill=sat((14-t)/12)
+  const stress=sat(.64*short*short*(3-2*short)+.55*chill*chill*(3-2*chill))
+  const moist=sat((wet-.115)/.365),low=sat((2200-z)/1800)
+  return .88*stress*moist*moist*(3-2*moist)*(.34+.75*wet)*.55*low*low*(3-2*low)
  }
  function cover(frost,ice,wet){
   const u=sat((wet-.045)/.495)
@@ -112,5 +126,5 @@ globalThis.worldClimate=(()=>{
   return {...calendar(q),...c,x,y,rain,submerged:depth>.02,biome,
    region:region||(typeof titleOf==='function'?titleOf(q.body||0):'Earth'),age:globalThis.garden?.days||0}
  }
- return {at,calendar,current,suitability,publish,solarHeight,snowState,snowCover}
+ return {at,calendar,current,suitability,publish,solarHeight,snowState,snowCover,canopy}
 })()

@@ -26,15 +26,27 @@ const shaders = {
  uniform highp sampler2D islandChart,valleys,channels;
 ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} uniform vec4 terrainTune; uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} float valleyFloor(vec3 ch,float z){return z;} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
  uniform float enhanced,airLayer;
- uniform vec3 snowState; // signed seasonal heat, holiday switch, climate active
+ uniform vec4 snowState; // heat, holiday, active, sine of solar declination
  // Mirror climate::site using the regional grid already sampled for
  // terrain. Never bake weather into a retained geographic colour page.
- float snowCover(float lat,float height,float wet,float holiday){
+ vec2 seasonalCover(float lat,float height,float wet,float holiday){
   float s=sin(lat),annual=29.-48.*s*s-.0065*max(0.,height);
   float temp=annual+snowState.x*s;
   float snow=(1.-smoothstep(-4.,5.,temp))*(.17+.83*smoothstep(.045,.54,wet));
   if(annual+17.5*abs(s)<=0.)snow=1.;
-  return snowState.z*max(snow,holiday*snowState.y*(1.-smoothstep(5.,12.,temp)));
+  // Match worldClimate.canopy. Use local daylight even with the
+  // camera on the other side of the equator or the Sun pinned.
+  float d=snowState.w;
+  float hours=(24./PI)*acos(clamp(-s*d*inversesqrt(max(1e-12,(1.-s*s)*(1.-d*d))),-1.,1.));
+  float stress=min(1.,.64*(1.-smoothstep(9.5,12.6,hours))+.55*(1.-smoothstep(2.,14.,temp)));
+  float turning=.88*stress*smoothstep(.115,.48,wet)*(.34+.75*wet)*.55*(1.-smoothstep(400.,2200.,height));
+  return snowState.z*vec2(max(snow,holiday*snowState.y*(1.-smoothstep(5.,12.,temp))),turning);
+ }
+ vec3 leafColour(vec3 soil,float turning){
+  // Preserve shade and avoid tinting bare stone and bright ice.
+  float cover=turning*smoothstep(-.07,.055,soil.g-soil.r)*(1.-smoothstep(.48,.75,soil.b));
+  vec3 dry=vec3(.79,.46,.16)*clamp(.52+soil.g,.59,1.05);
+  return sqrt(mix(soil*soil,dry*dry,cover));
  }
  uniform vec4 entryHeat;uniform vec2 shock;
  float cloudOpacity(float h){
@@ -793,7 +805,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec3 subgrid=vec3(0.);
   float formShade=1.;
   vec2 climate=vec2(0.);
-  float dryness=0.,leafArea=0.,treeLimit=0.,seasonSnow=0.;
+  float dryness=0.,leafArea=0.,treeLimit=0.,seasonSnow=0.,turning=0.;
   base+=vec3(1.58,.97,.42)*light;
   float fine=1.-smoothstep(14000.,285000.,state.x);
   float riverAir=0.,riverShadow=1.;
@@ -935,7 +947,10 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    }
    float zone=max(abs(address.x),abs(address.y));
    float height=mix(max(0.,valleyZ),max(relief,valleyZ),natural);
-   seasonSnow=snowCover(geo.y,height,mix(.65,environment.y,natural),1.-smoothstep(560.,970.,zone));
+   vec2 seasons=seasonalCover(geo.y,height,mix(.65,environment.y,natural),1.-smoothstep(560.,970.,zone));
+   seasonSnow=seasons.x;
+   turning=seasons.y*(1.-snow)*(1.-districtWeight(address));
+   landTone=leafColour(landTone,turning);
    // Preserve the local relief and a little canopy contrast beneath
    // the snow. Mix only the land before coast, rivers, light and air.
    float drift=clamp(.92+.19*dot(landTone,vec3(.25,.64,.11))-.09*leafArea,.78,1.06);
@@ -1070,6 +1085,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    canyon=gridTint(canyon,chartDelta,detail32,32.,1,pixel,w.y);
    canyon=gridTint(canyon,chartDelta,detail8,8.,2,pixel,w.z);
   }
+  if(turning>0.)canyon=leafColour(canyon,turning*smoothstep(.11,.35,land)*(1.-floodplain.x));
   if(seasonSnow>0.){
    float fraction=clamp(seasonSnow+seasonSnow*(1.-seasonSnow)*(grain.g-.5)*2.4,0.,1.);
    float hold=1.-smoothstep(.65,1.72,length(reliefSlope));
@@ -1200,7 +1216,10 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
     vec3 pool=mix(vec3(.06,.49,.59)+.14*ripple,streamTint(-60.,ripple),smoothstep(5300.,54000.,state.x));
     vec3 liquid=mix(sea,pool*illumination,smoothstep(.12,.5,land));
     land=mix(land,1.-water,bed.a);
-    vec3 material=mix(bed.rgb*illumination,liquid,water);
+    // Seasonal cover lies over exposed burns and cuts. The edit
+    // atlas stays dry so a thaw reveals the original scar immediately.
+    vec3 exposed=mix(bed.rgb,vec3(.84,.92,.99),seasonSnow);
+    vec3 material=mix(exposed*illumination,liquid,water);
     material=mix(material*mix(1.,riverShadow,fine),airColor,riverAir);
     base=mix(base,material,bed.a);
   }
@@ -1609,7 +1628,7 @@ async function buildRenderer(gl,fixedResolution=false){
    }
    if(loc.snowState){
     const state=globalThis.worldClimate?.snowState?.()
-    gl.uniform3f(loc.snowState,state?.[0]||0,state?.[1]||0,+!!state)
+    gl.uniform4f(loc.snowState,state?.[0]||0,state?.[1]||0,+!!state,state?.[2]||0)
    }
    if(loc.terrainTune)gl.uniform4fv(loc.terrainTune,p.tune||[0,0,0,0])
    if(loc.airLayer)gl.uniform1f(loc.airLayer,+(p.aerial!==false))

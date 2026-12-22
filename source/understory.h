@@ -125,6 +125,11 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  // before the simpler fan takes over, even when seen from above.
  float fine=sm(138,69,depth/stagger);
  const int sides=fine>0?6:3;
+ // Every wedge has one even and one odd corner. As the odd corners
+ // collapse to edge midpoints the old fan lost half its projected area.
+ // Compensate continuously, including directly under a climbing camera.
+ float spanOdd=mix(.5f,1,fine);
+ float radius=w*variation::spread(id)*footprint*crownWidth(kind)/root(spanOdd);
  float round=broad?sm(70,39,depth/stagger):0;
  float second=sm(96,49,depth/stagger);
  int layers=second>.01f?2:1;
@@ -132,12 +137,12 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   float h0=flat?.64f:broad?.52f:.26f;
   V tip=top-V{0,0,w*(k?.21f:0)},bottom=o+V{0,0,w*(h0+(k?0:.19f*second))};
   if(!shadowPass)bottom.z=mix(top.z,bottom.z,footprint*height);
-  float r=w*variation::spread(id)*footprint*(1+.41f*sm(200,850,d))*(flat?.52f:kind==10||kind==15?.19f:broad?.31f:.19f)*(k?second:1-.12f*second);
+  float r=radius*(k?second:1-.12f*second);
   V prev={},upper={};
   for(int j=0;j<=sides;j++){
    int index=(j%sides)*(6/sides);
    float b=a+TAU*index/6+1.8f*k;
-   float span=index&1?mix(.5f,1,fine):1;
+   float span=index&1?spanOdd:1;
    float noise=rand1(id+index);
    if(index&1)noise=mix(.5f*(rand1(id+index-1)+rand1(id+(index+1)%6)),noise,fine);
    V q=bottom+V{r*span*cos1(b),r*span*sin1(b),.055f*w*noise};

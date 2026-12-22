@@ -49,6 +49,11 @@ API(logBark) int logBark(float x,float y,float ht,int lo,int hi){
  U id=U(lo)+(U(hi)<<16);
  return treeBark(ht<4?-1:treeKind(x,y,ht,id,terrainZ(x,y)));
 }
+float crownWidth(int kind){
+ if(kind==1)return .04f; // cactus
+ if(kind==3||kind==5||kind==12)return .52f;
+ return !kind||kind==10||kind==15?.19f:.31f;
+}
 V leafBase(int kind,U id){
  if(!kind)return mix(rgb(0x0b4539),rgb(0x639541),rand1(id+61)*.82f);
  if(kind==6)return mix(rgb(0xc52e1b),rgb(0xffc02a),rand1(id+3));
