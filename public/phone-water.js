@@ -2,7 +2,8 @@
 // native scratch port. Camera motion only reprojects the last survey.
 globalThis.phoneWater=(()=>{
  const gallons=264.17205236
- const amount=v=>v.toLocaleString('en-US',{maximumFractionDigits:v<100?2:0})
+ const formats=[0,2].map(maximumFractionDigits=>new Intl.NumberFormat('en-US',{maximumFractionDigits}))
+ const amount=v=>formats[+(v<100)].format(v)
  const names=['Water · Unverified','Finite water','Ocean · Infinite supply','River · Upstream supply','Basin · Unverified','Flood · External supply']
  let sample,activity,observer
  const sides=['E','W','N','S','above','below']
@@ -138,7 +139,7 @@ globalThis.phoneWater=(()=>{
   }
   if(volume>0)return estimate(Math.round(length)+' m reach',volume)
  }
- function read(m,hit){
+ function read(m,hit,now){
   const {x,y,z,below}=hit
   let i=below?Math.floor(x):Math.round(x),j=below?Math.floor(y):Math.round(y)
   // A wet intersection on a sloping bank can round onto a dry node.
@@ -150,15 +151,22 @@ globalThis.phoneWater=(()=>{
     if(d<best&&m.waterDepth(a,b)>0){best=d;i=a;j=b}
    }
   }
-  const address=below?0:m.waterSurvey(i,j)
+  // Only reuse a river trace at the exact same wet node. Local volume,
+  // transfers and depth below still come from the current physics sample.
+  const reuse=!below&&sample?.source===3&&sample.m===m&&sample.i===i&&sample.j===j&&
+   sample.revision===m.worldRevision()&&now>=sample.traced&&now-sample.traced<1000&&
+   alpine.waterTime>=sample.time&&alpine.waterTime-sample.time<2
+  const address=below||reuse?0:m.waterSurvey(i,j)
   let [source,n,volume,flags,incoming,outgoing,grouped,active]=address?
    new Float32Array(m.memory.buffer,address,8):[0,0,0,0]
+  if(reuse)source=3
   const data=n?new Float32Array(m.memory.buffer,address+32,3*n):null
   const finite=source===1
   const area=finite&&data?strips(data):null
-  const path=(source===2||source===3||source===5)&&data?data.slice():null
+  const path=reuse?sample.path:(source===2||source===3||source===5)&&data?data.slice():null
   const lines=[]
   let title=names[source]||names[0]
+  let total
   if(finite){
    lines.push((flags&1?'Partial':flags&4?'Basin':'Body')+' · '+amount(volume*gallons)+' US gal')
    lines.push(amount(n)+' m² · '+(active?'Active':'At rest'))
@@ -168,8 +176,8 @@ globalThis.phoneWater=(()=>{
   }else{
    let [local,kind]=new Float64Array(m.memory.buffer,m.surveyWaterVolume(i,j,z),4)
    if(below)title=kind===5?'Cave · Spring supply':kind===3||kind===4?'Cave · Finite water':'Cave water'
-   let total
-   if(source===2&&m.oceanDepth){
+   if(reuse)total=sample.total
+   else if(source===2&&m.oceanDepth){
     const depth=m.oceanDepth(x,y)
     if(depth>0){
      hit.depth=depth
@@ -215,13 +223,13 @@ globalThis.phoneWater=(()=>{
    lines.push('In  '+amount(incoming*60*gallons)+' gpm'+(from?' from '+from:''))
    lines.push('Out  '+amount(outgoing*60*gallons)+' gpm'+(to?' to '+to:''))
   }else lines.push('Flow not measured')
-  return {title,lines,area,path,from,to,stable:area&&(flags&2)&&!active&&!incoming&&!outgoing}
+  return {title,lines,area,path,from,to,total,source,i,j,revision:m.worldRevision(),traced:reuse?sample.traced:now,stable:area&&(flags&2)&&!active&&!incoming&&!outgoing}
  }
- function inspect(p,W,H){
+ function inspect(p,W,H,now=performance.now()){
   const m=alpine.hydro()
   const hit=m?.waterSurvey&&p?.basis&&!p.body&&!globalThis.groundId&&aim(m,p)
   monitor(p,hit)
-  if(!hit){sample=null;return null}
+  if(!hit){sample=projection=null;return null}
   const {x,y,z,below}=hit
   const key=[below,m.worldRevision(),m.waterBedVersion(),m.regionWaterVersion(),m.riverVersion()].join('/')
   const i=Math.round(x),j=Math.round(y)
@@ -229,7 +237,7 @@ globalThis.phoneWater=(()=>{
   // Local flux estimates depend on the exact point and must be refreshed.
   if(!sample||sample.m!==m||sample.key!==key||!sample.stable||alpine.waterTime<sample.time||
      !sample.area.some(([a,b,row])=>row===j&&i>a&&i<b))
-   sample={...read(m,hit),m,key,time:alpine.waterTime}
+   sample={...read(m,hit,now),m,key,time:alpine.waterTime}
   sample.hit=hit
   return {title:sample.title,lines:[...sample.lines,'Depth  '+hit.depth.toFixed(2)+' m']}
  }
@@ -286,6 +294,9 @@ globalThis.phoneWater=(()=>{
   ctx.fillStyle='#fff';ctx.fillText(Math.round(2*r/k)+' m',0,r-6)
   ctx.restore()
  }
+ // Cache just the HUD ink, never the game image. Wait for a stationary
+ // camera before allocating a canvas. Moving views project live.
+ let projection,ink
  function draw(ctx,p,W,H){
   if(!sample||p.body||!p.basis)return
   const {area,path,hit}=sample
@@ -293,6 +304,26 @@ globalThis.phoneWater=(()=>{
   const {x,y,z,east}=camera(p)
   const [right,up,forward]=p.basis
   const f=H/p.fov
+  const output=ctx
+  if(typeof OffscreenCanvas!=='undefined'&&W*H<=2304000){
+   const pose=[W,H,x,y,z,east,f,...right,...up,...forward,!!p.depthLens]
+   const same=projection&&pose.every((v,i)=>v===projection.pose[i])
+   const content=area||path
+   if(same&&projection.content===content&&projection.from===sample.from&&projection.to===sample.to&&
+      projection.a===hit.x&&projection.b===hit.y){
+    ctx.drawImage(ink.canvas,0,0,W,H)
+    return
+   }
+   projection={pose}
+   if(same){
+    if(!ink||ink.canvas.width!==W||ink.canvas.height!==H)ink=new OffscreenCanvas(W,H).getContext('2d')
+    if(ink){
+     ctx=ink
+     ctx.clearRect(0,0,W,H)
+     Object.assign(projection,{content,from:sample.from,to:sample.to,a:hit.x,b:hit.y})
+    }
+   }
+  }else projection=null
   function view(a,b,h){
    const dx=(a-x)*east,dy=b-y,dz=h-z
    const dot=v=>dx*v[0]+dy*v[1]+dz*v[2]
@@ -336,8 +367,9 @@ globalThis.phoneWater=(()=>{
   }
   inset(ctx,W,H,hit,area,path,color,p.depthLens)
   ctx.restore()
+  if(ctx!==output)output.drawImage(ink.canvas,0,0,W,H)
  }
  return {inspect,draw,monitor,get activity(){return activity},reset(){
-  observer?.stopWaterActivity?.();observer=activity=sample=null
+  observer?.stopWaterActivity?.();observer=activity=sample=projection=ink=null
  }}
 })()

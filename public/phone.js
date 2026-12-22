@@ -7,7 +7,8 @@ globalThis.fieldPhone=(()=>{
  $('hud').append(phone)
  const title=phone.querySelector('h3'),body=phone.querySelector('section'),stats=phone.querySelector('footer')
  let flight=false,active=false,next=0,water=false,mesh=''
- const num=n=>Math.round(n).toLocaleString('en-US')
+ const num=new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format
+ const format=new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format
  function geometry(layers,spans,far,dynamic){
   let raw=0,indexed=0,retained=0,total=0
   layers.forEach(({size,unique},i)=>{
@@ -58,7 +59,6 @@ globalThis.fieldPhone=(()=>{
   meter.hidden=!a
   if(!a)return
   const ms=alpine.waterCPU,percent=Math.round(ms*6)
-  const format=x=>x.toLocaleString('en-US',{maximumFractionDigits:2})
   meter.querySelector('strong').textContent='Water CPU · '+ms.toFixed(2)+' ms · '+percent+'% of 60 FPS'
   meter.style.setProperty('--load',Math.min(100,percent)+'%')
   meter.style.setProperty('--hot',percent>40?'#ff997f':percent>15?'#ffd36d':'#73f7cd')
@@ -72,10 +72,10 @@ globalThis.fieldPhone=(()=>{
  }
  function inspect(p,W,H,alpha){
   const m=alpine.hydro(),probe={}
-  const terrain=p.walk?fieldcraft.inspectText(30,probe):''
   const inside=globalThis.shipCabin?.active&&!shipCabin.windowVisible
   const sky=inside?null:cloud(p,m)
   const wet=!inside&&!sky&&phoneWater.inspect(p,W,H)
+  const terrain=!inside&&!sky&&!wet&&p.walk?fieldcraft.inspectText(30,probe):''
   water=!!wet
   flowLoad(p,!inside&&!sky)
   const info=inside?{title:'Inside ship',lines:[
@@ -87,12 +87,14 @@ globalThis.fieldPhone=(()=>{
   ]}||{title:p.basis?.[2][2]>0?'Atmosphere':'Surface survey',lines:[
    num(p.h)+' m above surface',atmosphere.state().clouds.length+' tracked weather packets',
    (m?.flowTiles?.()??0)+' flow tiles · '+(m?.riverFronts?.()??0)+' river fronts']}
-  title.textContent=info.title
-  body.textContent=info.lines.join('\n')
-  if(wet&&alpine.localWaterBacklog>.25)body.textContent+='\nLocal flow catching up · '+num(alpine.localWaterBacklog)+' s queued'
-  stats.textContent=costScope.classify(p.h).join(' · ')+'\n'+num(100*alpha)+'% local · '+num(100*(1-alpha))+'% orbital\n'+
+  if(title.textContent!==info.title)title.textContent=info.title
+  let text=info.lines.join('\n')
+  if(wet&&alpine.localWaterBacklog>.25)text+='\nLocal flow catching up · '+num(alpine.localWaterBacklog)+' s queued'
+  if(body.textContent!==text)body.textContent=text
+  const footer=costScope.classify(p.h).join(' · ')+'\n'+num(100*alpha)+'% local · '+num(100*(1-alpha))+'% orbital\n'+
    (alpha&&alpine.accelerated&&mesh?mesh:alpha?'Surface · software raster':alpine.refinement.length+' terrain bands ready')+
    '\n'+(earthBoot.state.surfaceSize&&alpha?earthBoot.state.surfaceSize+' · '+(alpine.accelerated?'GPU':'CPU')+'\n':'')+alpine.keyframes.pages+' pages · '+alpine.keyframes.restored+' reused'
+  if(stats.textContent!==footer)stats.textContent=footer
  }
  // A small false-colour window over actual camera-space depth. Both
  // renderers use the same thresholds and leave the centre aim clear.
@@ -167,7 +169,12 @@ globalThis.fieldPhone=(()=>{
   }
   if(!active)return
   const now=performance.now()
-  if(now>=next){next=now+200;inspect(p,W,H,alpha)}
+  if(now>=next){
+   inspect(p,W,H,alpha)
+   // Leave breathing room after an expensive connected-body survey.
+   const end=performance.now()
+   next=end+Math.max(200,Math.min(800,(end-now)*20))
+  }
   parallax(ctx,p,W,H)
   if(water&&(!globalThis.shipCabin?.active||shipCabin.windowVisible))phoneWater.draw(ctx,p,W,H)
   ctx.save();ctx.beginPath();ctx.arc(W/2,H/2,7,0,Math.PI*2)

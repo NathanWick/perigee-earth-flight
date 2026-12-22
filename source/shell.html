@@ -544,6 +544,10 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="185">
+   <h3>Lighter field phone</h3>
+   <p>Water scans reuse stationary overlays and upstream traces. Expensive surveys space out their refreshes while the simulation continues.</p>
+  </article>
   <article data-release="184">
    <h3>Time jumps and controller navigation</h3>
    <p>Calendar jumps advance water even on pause. Down starts at the left edge of the next row. Extra instructions stay with the controls. Fly up to 6 km and shape terrain with solo brushes up to 2 km. Riverbanks have separate wet and dry edges. Overhead WebGL views use a five-level image and switch back to 3D on tilt.</p>
@@ -1467,7 +1471,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./alpine.js?v=184"></script>
 <script src="./ecology.js?v=140"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=171"></script>
-<script src="./flight.js?v=184"></script>
+<script src="./flight.js?v=185"></script>
 <script src="./lives.js?v=171"></script>
 <script src="./world-bestiary.js?v=171"></script>
 <script src="./tracking.js?v=171"></script>
@@ -1517,8 +1521,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./plumbing.js?v=171"></script>
 <script src="./plumbing-art.js?v=171"></script>
 <script src="./water-gauge.js?v=176"></script>
-<script src="./phone-water.js?v=183"></script>
-<script src="./phone.js?v=184"></script>
+<script src="./phone-water.js?v=185"></script>
+<script src="./phone.js?v=185"></script>
 </template>
 <script src="./world-vault.js?v=178" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>
