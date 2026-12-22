@@ -477,6 +477,7 @@ float guard=0;
 // Contact fitting needs the far flank and the off-screen feet too.
 bool completeRig=false;
 bool quick=false,compact=false;
+#include "walk-trees.h"
 bool riderBounds=false;
 // A retained forest contains complete trees on all sides of the eye.
 // Projecting the same geometry handles pitch, roll and a vertical view.
@@ -748,6 +749,13 @@ struct WaterPaint{
     V snow=mix(rgb(0xbad5f4),rgb(0xfffdfa),.33f+.67f*a)*(.84f+.25f*b);
     color=mix(color,light(snow,0),cover);
     diffuse=mix(diffuse,snow*V{.71f,.57f,.38f},cover);
+   }
+   float deposit=runoff::precipitation::ashCover(x,y);
+   if(deposit>0){
+    float veil=sm(0,.85f,deposit)*(.55f+.35f*a);
+    V dust=mix(rgb(0x48434a),rgb(0x989399),b);
+    color=mix(color,light(dust,0),veil);
+    diffuse=mix(diffuse,dust*V{.71f,.57f,.38f},veil);
    }
    if(damage::count){
     float charred=impactSoot(x,y);
@@ -1329,7 +1337,7 @@ float fade=0,detail=1;
 int crowdLOD=0;
 // Decorative solids use fewer rings only at small screen sizes.
 bool smallProp(V p,float radius){
- return !completeRig&&guard>0&&quick&&!shadowPass&&!crowdLOD&&
+ return !walkTrees::baking&&!completeRig&&guard>0&&quick&&!shadowPass&&!crowdLOD&&
         dot((eye-modelTile)-p,(eye-modelTile)-p)>sq(radius*fov*.155f*detailScale);
 }
 float rollBody=0,foldBody=0,flail=0;
@@ -1347,6 +1355,7 @@ void space(V p,float heading,float k,float d){
 V pos(float a,float b,float z){return origin+axisX*a+axisY*b+axisZ*z;}
 U tint(V col,float l){return pack(mix(light(col,l),haze,fade));}
 void surface(V a,V b,V c,V col){
+ if(walkTrees::baking){walkTrees::triangle(a,b,c,col);return;}
  V n=norm(cross(b-a,c-a));
  float k=sat(dot(n,sun)*.78f+.2f+n.z*.18f);
  face(a,b,c,tint(col,k));
@@ -1538,19 +1547,20 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  float d2=sq(x-X)+sq(y-Y);
  if(d2>sq(2240*rangeScale))return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
- if(!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
- if(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0))return;
+ const bool bake=walkTrees::baking;
+ if(!bake&&!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
+ if(!bake&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
  float soilHeight=z;
- if(!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
+ if(!bake&&!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
- int kind=treeKind(x,y,ht,id,soilHeight);
- if(!kind&&!stump&&regions::cover(x,y)!=2)winter::ornaments(x,y,z,ht,id,d);
+ int kind=bake?walkTrees::species:treeKind(x,y,ht,id,soilHeight);
+ if(!bake&&!kind&&!stump&&regions::cover(x,y)!=2)winter::ornaments(x,y,z,ht,id,d);
  // Generate rings, cuts and foliage in local metres. Adding the radius
  // to a planet coordinate first can round a whole trunk onto one plane.
  LocalRig rig;
  const float u=x-modelTile.x,v=y-modelTile.y;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
- if(!stump&&(regions::cover(x,y)==2||succession::snag(id,x,y))){
+ if(!bake&&!stump&&(regions::cover(x,y)==2||succession::snag(id,x,y))){
   V a={u,v,z},b=a+V{0,0,.62f*ht};
   rod(a,b,.029f*ht,.009f*ht,rgb(0x352723),8);
   for(int j=0;j<4;j++){
@@ -1568,7 +1578,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  // Let the same silhouette take over before branchlets become subpixel.
  float from=quick?76:compact?142:225,to=quick?155:compact?260:423;
  float outerScale=outer*mx(sm(from,to,lod),sm(80,360,alt));
- float mantle=winterCover(x,y,soilHeight);
+ float mantle=bake?0:winterCover(x,y,soilHeight);
  if(!stump&&outerScale>.001f&&!weather::bare(x,y)){
   float w=ht*.181f*outerScale*variation::spread(id);
   V top={u,v,z+ht*.92f*outerScale},base={u,v,z-ht*.19f};
@@ -1600,9 +1610,9 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(lod>90)z-=sm(90,330,lod)*ht*.18f;
  V base={u,v,z-.44f-d*.005f},apex={u,v,z+ht};
  grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d,stump);
- if(!stump&&!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
+ if(!bake&&!stump&&!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
  float phase=rand1(id+10)*TAU;
- if(lod<35&&!stump&&!grove::severed&&!shadowPass&&!grove::cutLayers(x,y)){
+ if(lod<35&&!stump&&!grove::severed&&!shadowPass&&(bake||!grove::cutLayers(x,y))){
   float g=sm(35,18,lod);
   for(int j=0;j<5;j++){
    float a=1.257f*j+phase;
@@ -1610,10 +1620,10 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
    rod(p+v*(.67f*trunk)+V{0,0,trunk*3*g},p+v*(2.52f*trunk*g)-V{0,0,trunk*.5f},.57f*trunk*g,.28f*trunk*g,bark*.79f,5);
   }
  }
- if(stump||weather::bare(x,y))return;
+ if(stump||(!bake&&weather::bare(x,y)))return;
  // Ridges sit on the actual tapered trunk. The notch renderer owns
  // wounded wood so raised strips never bridge an axe cut.
- if(lod<15&&!shadowPass&&!grove::bend&&!grove::cutLayers(x,y)){
+ if(lod<15&&!shadowPass&&!grove::bend&&(bake||!grove::cutLayers(x,y))){
   float amount=sm(15,7,lod);
   for(int i=0;i<52;i++){
    float a=phase+i*2.4f,b=.045f+.37f*rand1(id+i+253);
@@ -1644,7 +1654,8 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
    if(i){
     V k=col*(.78f+.39f*ratio+.26f*rand1(id+i+tier*12));
     if((tier+int(id%3))%3==0)k=mix(k,rgb(0xe4f5ff),.88f*mantle);
-    surface(prev,tip,peak,k);face(under,tip,prev,tint(k*.56f,0));
+    surface(prev,tip,peak,k);
+    if(bake)walkTrees::triangle(under,tip,prev,k*.56f);else face(under,tip,prev,tint(k*.56f,0));
    }
    if(!(j&1)&&i&&close>.001f){
     V mid=tip+dir*(-length*.19f)+V{0,0,ht*.069f*close};
@@ -1753,6 +1764,7 @@ bool firAt(int i,int j,Fir &p){
 #include "camp.h"
 #include "portrait.h"
 #include "timber-town.h"
+#include "walk-stands.h"
 void pine(float x,float y,float ht,U id,float ground=-1e8f){
  interaction::Record selected{1,x,y};
  if(grove::gone(x,y)){
@@ -1760,7 +1772,14 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
    pineModel(x,y,ht,id,ground,true);
   return;
  }
- if(!grove::active(x,y)&&!woodland::blocked({x,y,ht}))pineModel(x,y,ht,id,ground);
+ if(!grove::active(x,y)&&!woodland::blocked({x,y,ht})){
+  if(walkTrees::collecting){
+   float d=root(sq(x-X)+sq(y-Y));
+   if(d>2240*rangeScale)return;
+   if(walkTrees::add({x,y,ht},id,ground==-1e8f?terrainZ(x,y):ground,d,treeCover(d)))return;
+  }
+  pineModel(x,y,ht,id,ground);
+ }
 }
 #include "crown-images.h"
 #include "understory.h"
@@ -1861,6 +1880,12 @@ void forestScene(int allowance=groveBudget){
    // Use a lightweight crown beyond branch range. Give each plot a
    // stable transition distance so a hillside never switches as a unit.
    float far=root(d*d+sq(.88f*h));
+   if(walkTrees::collecting&&!woodland::blocked(p,v.z)){
+    float end=550+940*rand1(id^0x131a25u);
+    float growth=sm(stop,.67f*stop,d);
+    if(rand1(id^0xa9618u)>.28f)growth*=sm(end,end*.7f,d);
+    if(walkTrees::add(p,id,v.z,d,growth))return;
+   }
    if((far>woodland::branchReach()*(.86f+.28f*rand1(id+74))||
        (d>28&&count-groveStart>allowance*3/4))&&
       !grove::gone(p.x,p.y)&&!grove::active(p.x,p.y)){
@@ -3020,6 +3045,7 @@ template<bool flatPass=false> void raster(int start,int end){
 #include "hydraulics.h"
 #include "surface.h"
 #include "software.h"
+#include "walk-raster.h"
 #include "abyss.h"
 #include "submarine.h"
 API(distanceHaze) void distanceHaze(int on){
@@ -3144,7 +3170,9 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   // Submit the hull before the optional scenery. Large stands previously
   // reached CAP first, dropping the entire ship or just its far wing.
   drawShip();rooms::draw();sanctuary::galleries();commons::draw();highways::draw();keeps::draw();
+  if(!gpu)walkTrees::begin();
   if(h<2090*rangeScale)forestScene();
+  walkTrees::collecting=false;
   if(h<36)flora();
   winter::square();
   cast();
@@ -3161,6 +3189,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
     raster(landEnd,count);raster(landStart,landEnd);raster(0,landStart);
    }else raster(0,count);
    }
+   walkTrees::paint();
    for(int i=0;i<W*H;i++){cached[i]=image[i];incr[i]=depth[i];}
    for(int i=0;i<20;i++)key[i]=params[i];key[20]=W;key[21]=H;
    if(params[16]==2){

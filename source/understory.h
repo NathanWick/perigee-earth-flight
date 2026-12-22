@@ -239,6 +239,7 @@ void draw(int allowance=groveBudget){
  grounds::each([](Fir p,U id){
   float d=root(sq(p.x-X)+sq(p.y-Y));
   if(d>(shadowPass?89:2240*rangeScale)||blocked(p))return;
+  if(walkTrees::collecting&&walkTrees::add(p,id,terrainZ(p.x,p.y),d,treeCover(d)))return;
   if(shadowPass||grove::gone(p.x,p.y)||grove::active(p.x,p.y)||root(d*d+sq(.88f*h))<branchReach())
    pine(p.x,p.y,p.h,id);
   else {
@@ -275,6 +276,12 @@ void draw(int allowance=groveBudget){
   if(grove::gone(t.x,t.y)||grove::active(t.x,t.y)){
    pine(t.x,t.y,t.h,e->id,z);
    return;
+  }
+  if(walkTrees::collecting){
+   float edge=outer||peak(i,j)?radius:full;
+   if(edge>full&&rand1(e->id+963)>.33f)edge=mn(edge,565);
+   float stagger=.77f+.23f*rand1(e->id+74);
+   if(walkTrees::add(t,e->id,z,d,sm(edge,.55f*edge,d/stagger)))return;
   }
   float detail=branchReach()*(.88f+.25f*rand1(e->id+31));
   float dist=root(d*d+sq(.88f*h));

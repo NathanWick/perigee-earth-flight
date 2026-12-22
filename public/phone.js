@@ -28,7 +28,7 @@ globalThis.fieldPhone=(()=>{
   const hit=atmosphere.aimed
   if(hit?.pose===p){
    const c=hit.cloud
-   return {title:'Cloud · '+c.kind,lines:[
+   return {title:c.family||c.kind,lines:[
     'Source  '+(c.source??c.kind)+' · #'+c.id,
     num(c.water*264.17205236)+' US gal · liquid equivalent',
     c.mass?'Released '+c.released+' of 3 rain pulses':'Dry plume',

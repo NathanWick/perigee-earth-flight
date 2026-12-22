@@ -40,9 +40,14 @@ template<int N> struct Field {
   return amount;
  }
 };
-Field<64> snow;
+Field<64> snow,ash;
 Field<16> rivers;
 U stamp,snowVersion;
+API(ashPort) Patch* ashPort(){return ash.port;}
+API(ashCover) float ashCover(float x,float y){return ash.at(x,y);}
+API(publishAsh) void publishAsh(int count){
+ if(ash.publish(count)){stored=false;++revision;++snowVersion;}
+}
 API(snowVersion) U snowRevision(){return snowVersion;}
 API(snowPort) Patch* snowPort(){return snow.port;}
 API(riverRainPort) Patch* riverRainPort(){return rivers.port;}

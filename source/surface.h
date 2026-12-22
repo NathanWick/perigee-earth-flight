@@ -39,6 +39,8 @@ float seasonKey(int layer){
  return layer==Land||layer==Village||layer==Blocks?snowSeason():params[131];
 }
 void draw(){
+ static bool wasWalking;
+ if(wasWalking!=walkTrees::grounded()){batch[Trees].valid=false;wasWalking=walkTrees::grounded();}
  static bool wasFlight;
  if(wasFlight!=flightStream){invalidate();wasFlight=flightStream;}
  terrainBands::nextFrame();
@@ -162,6 +164,7 @@ void draw(){
   ranges[i][0]=-1;
   if(!gpu&&i==Grass)continue;
   if(hidden[i]){
+   if(i==Trees)walkTrees::size=0;
    if(load[i]>0){
     ranges[i][0]=count;ranges[i][1]=0;
     if(i==Land)terrainBands::hide();
@@ -186,12 +189,12 @@ void draw(){
     break;
    case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();highways::draw();winter::square();break;
    case Trees:
-    cachedGrove=true;
+    cachedGrove=true;walkTrees::begin();
     if(gpu)vertexLimit=CAP+groveBudget;
     // Reserve distant trees even beside dense buildings. Use retained
     // layer lengths so a cache hit cannot change the forest allowance.
     forestScene(gpu?int(485000+15000*treeScale()-mn(244000,.8f*(ranges[Blocks][1]+ranges[Village][1]))):groveBudget);
-    cachedGrove=false;
+    cachedGrove=false;walkTrees::collecting=false;
     // Leave space for the wind layer even on simultaneous rebuilds.
     if(gpu)vertexLimit=CAP+mn(groveBudget,count-start);
     break;

@@ -9,7 +9,7 @@ globalThis.atmosphere=(()=>{
  const span=x=>x-turn*Math.round(x/turn),local=q=>[(q.lon-west)*east,(q.lat-home)*R]
  const kinds=['ocean','front','tornado','smoke','ash','fallout']
  const total=()=>({evaporated:0,entrained:0,rain:0,snow:0,melt:0,river:0,soil:0,sea:0,dissipated:0,emitted:0,dispersed:0,washed:0,ended:0})
- const fresh=()=>({v:1,time:0,serial:0,clouds:[],caps:[],flows:[],totals:total(),ocean:-1,coast:-1,front:-1,forecast:0})
+ const fresh=()=>({v:1,time:0,serial:0,clouds:[],deposits:[],settled:0,caps:[],flows:[],totals:total(),ocean:-1,coast:-1,front:-1,forecast:0})
  const shared=()=>typeof room!=='undefined'&&room
  const clock=()=>typeof skyTime!=='undefined'?skyTime.utc:Date.UTC(2020,0,1)
  const here=()=>typeof alpine!=='undefined'?alpine.hydro?.():null
@@ -17,7 +17,8 @@ globalThis.atmosphere=(()=>{
  const inRange=(p,n)=>Array.isArray(p)&&p.length<=n&&p.every(c=>c&&Number.isFinite(c.x)&&Number.isFinite(c.y)&&Math.abs(c.y)<16e6&&Math.abs(c.x)<30e6)
  function valid(v){
   const positive=n=>Number.isFinite(n)&&n>=0&&n<1e16
-  return v?.v===1&&positive(v.time)&&positive(v.serial)&&Object.keys(total()).every(k=>positive(v.totals?.[k]))&&
+  return v?.v===1&&positive(v.settled??0)&&inRange(v.deposits??[],64)&&
+   (v.deposits??[]).every(c=>positive(c.at)&&positive(c.r)&&c.r<=2000&&positive(c.opacity))&&positive(v.time)&&positive(v.serial)&&Object.keys(total()).every(k=>positive(v.totals?.[k]))&&
    ['ocean','coast','front','forecast'].every(k=>Number.isFinite(v[k]))&&inRange(v.clouds,48)&&inRange(v.caps,64)&&inRange(v.flows,16)&&
    v.clouds.every(c=>kinds.includes(c.kind)&&Number.isFinite(c.start)&&['id','life','power','r0','z0','age','water','dust','mass','released','yield'].every(k=>positive(c[k]))&&
     ['x0','y0','vx','vy','z','r'].every(k=>Number.isFinite(c[k]))&&c.life>0&&c.life<86400&&c.age<c.life&&Number.isInteger(c.released)&&c.released<=3&&
@@ -29,7 +30,7 @@ globalThis.atmosphere=(()=>{
  function load(){
   if(loaded)return
   loaded=true
-  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a=old;savedAt=a.time}}catch{}
+  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time}}catch{}
  }
  function save(){
   if(!dirty||shared()||globalThis.fieldSession)return
@@ -45,7 +46,7 @@ globalThis.atmosphere=(()=>{
  }
  function position(c,t){
   const age=Math.max(0,t-c.start),f=sat(age/c.life)
-  const r=c.r0+age*(c.kind==='ocean'?5:2+c.power*1.7)*(1-.38*f)
+  const r=c.r0+age*(c.kind==='ocean'?5:(2+c.power*1.7)*(c.kind==='fallout'?1.65:c.kind==='smoke'?1.35:1))*(1-.38*f)
   const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:c.kind==='fallout'?4800:2450
   const z=c.z0+lift*(1-Math.exp(-age/56))*(1-.32*f*f)
   let x=c.x0+c.vx*age,lat=home+(c.y0+c.vy*age)/R
@@ -64,7 +65,7 @@ globalThis.atmosphere=(()=>{
   // Seconds on the world clock. A small burn clears in ~16 minutes.
   // Forest-scale smoke and eruption debris stay aloft for over an hour.
   const life=ocean?16000:front?1750:tornado?1100:kind==='ash'?6900:
-   kind==='fallout'?900+400*g:950*g+Math.max(0,g-3)*475
+   kind==='fallout'?650+300*g:950*g+Math.max(0,g-3)*475
   const mass=(ocean?48+speed*5:front?58:tornado?112:steam?41:0)*g
   const dust=(kind==='smoke'?36:kind==='ash'?235:kind==='fallout'?153:tornado?12:0)*g
   if(a.clouds.length>=48){
@@ -72,7 +73,9 @@ globalThis.atmosphere=(()=>{
    if(k<0){if(ocean)return;k=0}
    finish(a.clouds.splice(k,1)[0])
   }
-  const c={id:++a.serial,kind,source,x0:wrap(x),y0:y,z0:Math.max(0,z)+(ocean?1800:front?1650:tornado?500:Math.min(1800,r*.6)),
+  const family=ocean?'Marine cumulus':front?'Rain front':tornado?'Cumulonimbus · tornado':
+   kind==='ash'?'Volcanic ash':kind==='fallout'?'Blast plume':source==='meteor'?'Meteor smoke':'Fire smoke'
+  const c={id:++a.serial,kind,family,source,x0:wrap(x),y0:y,z0:Math.max(0,z)+(ocean?1800:front?1650:tornado?500:Math.min(1800,r*.6)),
    r0:Math.max(30,Math.min(240000,r)),power:g,vx,vy,life,start,water:mass,mass,dust,released:0,
    yield:ocean?sat(.15+.035*speed):.87}
   Object.assign(c,position(c,start))
@@ -274,6 +277,11 @@ globalThis.atmosphere=(()=>{
    flow.set([c.x,c.y,c.r,Math.min(.32,3*c.amount/(Math.PI*c.r*c.r))*4*f*(1-f)],4*i)
   })
   m.publishWeather(a.caps.length,a.flows.length)
+  if(m.ashPort){
+   const film=new Float32Array(m.memory.buffer,m.ashPort(),256)
+   a.deposits.forEach((c,i)=>film.set([c.x,c.y,c.r,c.opacity],4*i))
+   m.publishAsh(a.deposits.length)
+  }
  }
  function rain(x,y){
   if(shared()||globalThis.groundId)return 0
@@ -326,10 +334,27 @@ globalThis.atmosphere=(()=>{
   if(forecast&&(forecast!==a.forecast||end-a.front>=period)){
    const funnel=forecast===6&&typeof alpine!=='undefined'?alpine.funnel:null
    const [u,v]=funnel||[x,y]
-   emit(forecast===6?'tornado':'front',u,v,m.terrainLevel(u,v),forecast===6?780:16500,grade,null,start)
+   const id=emit(forecast===6?'tornado':'front',u,v,m.terrainLevel(u,v),forecast===6?780:16500,grade,null,start)
+   if(id&&(forecast===4||forecast===7))a.clouds.at(-1).family='Cumulonimbus'
    a.front=start
   }
   a.forecast=forecast
+ }
+ // Sample the plume along its trajectory at fixed world times, even
+ // across a calendar jump. Retain only the latest 64 ground patches.
+ function settle(c,end){
+  if(c.kind!=='ash'||c.loft)return
+  c.fallen??=0
+  while(c.fallen<12){
+   const at=c.start+c.life*(.04+.07*c.fallen)
+   if(at>end)break
+   const {x,y,r}=position(c,at)
+   const kg=c.dust/(14-c.fallen++)
+   c.dust-=kg;a.settled+=kg
+   if(end-at>=604800)continue
+   if(a.deposits.length===64)a.deposits.shift()
+   a.deposits.push({x,y,r:Math.min(2000,r),at,opacity:sat(kg/52)})
+  }
  }
  function step(dt,q,m=here()){
   if(!(dt>0&&Number.isFinite(dt))||globalThis.groundId||shared()||!m?.soilAt)return
@@ -339,6 +364,7 @@ globalThis.atmosphere=(()=>{
   a.flows=a.flows.filter(c=>end-c.start<transit)
   sources(m,q,start,end)
   for(const c of a.clouds){
+   settle(c,end)
    Object.assign(c,position(c,end))
    if(c.water)while(c.released<3){
     const t=c.start+[.22,.46,.7][c.released]*c.life
@@ -356,6 +382,7 @@ globalThis.atmosphere=(()=>{
    // book the residue immediately and release its slot.
    if(c.age>=c.life||!c.water&&c.dust<.09*c.power){finish(c);a.clouds.splice(i,1)}
   }
+  a.deposits=a.deposits.filter(c=>end-c.at<604800)
   thaw(m,end,utc);publish(m)
   dirty=true
   if(end-savedAt>=Math.max(45,dt*30))save()
@@ -464,8 +491,8 @@ globalThis.atmosphere=(()=>{
    const {x,y,z,r,age}=position(c,t),life=age/c.life
    const delayed=c.loft?0:c.kind==='fallout'?(god?0:34):wet?0:3
    const density=c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1
-   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*smooth(1,.62,life)*(god?.55:1)*
-    (wet?.42:Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)
+   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*smooth(1,wet?.62:.32,life)*(god?.55:1)*
+    (wet?.42*Math.sqrt(sat(c.water/c.mass)):Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)
    if(opacity<.01)continue
    const [px,py]=local(p),dist=Math.hypot(span(px-x),py-y)*Math.max(.2,Math.cos(p.lat))
    const horizon=Math.sqrt(2*R*Math.max(0,p.h+eye))+Math.sqrt(2*R*(z+1600))
@@ -473,10 +500,11 @@ globalThis.atmosphere=(()=>{
    packet=c
    const count=18
    const vertical=Math.min(1,.18+Math.abs(p.basis[2][2]))
+   const tower=c.family?.startsWith('Cumulonimbus')
    const flat=vertical+(1-vertical)*Math.min(1,2400/r)
    for(let i=0;i<count;i++){
     const phi=i*2.4+c.id,rad=r*Math.sqrt((i+.5)/count)
-    const dz=(rand(i+c.id)-.24)*Math.min(.67*r,1900)
+    const dz=(rand(i+c.id)-(tower?.1:.24))*(tower?Math.min(8700,r*1.8):Math.min(.67*r,1900))
     const drift=(.22*age)*(rad/r-.6)
     const u=x+1.1*rad*Math.cos(phi)+c.vx*drift,v=y+.68*rad*Math.sin(phi)+c.vy*drift
     card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*(.51+.48*rand(i+1)),flat)

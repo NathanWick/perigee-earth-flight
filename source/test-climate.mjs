@@ -90,7 +90,7 @@ garden.elapse(6)
 assert(m.terrainLevel(415,0)<start&&shots.length===1)
 garden.clock('hour')
 assert(!events.active&&shots.length===1)
-launch(1,810)
+launch(1,2810) // Keep the enlarged crater clear of the village snow probe below.
 const initialETA=poses.at(-1)[8]
 garden.clock('clockDouble');garden.elapse(6)
 near(poses.at(-1)[8],initialETA+12)

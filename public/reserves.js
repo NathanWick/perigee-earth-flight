@@ -112,6 +112,57 @@ function earthScout(m,random=Math.random,highland=false){
   }
   return true
  }
+ // Index the physical lake cross-sections once, including the small basins.
+ let lakeRows
+ function bank(x,y,angle){
+  if(m.waterDepth(x,y)<.1)return
+  const dx=Math.sin(angle),dy=Math.cos(angle)
+  let lo=0,hi=4
+  while(hi<4096&&m.waterDepth(x+dx*hi,y+dy*hi)>.001){lo=hi;hi*=2}
+  if(hi>=4096)return
+  while(hi-lo>1){
+   const t=(lo+hi)/2
+   if(m.waterDepth(x+dx*t,y+dy*t)>.001)lo=t
+   else hi=t
+  }
+  for(let t=hi+5;t<hi+32;t+=4){
+   const u=x+dx*t,v=y+dy*t
+   if(safe(u,v,true))return [u,v,Math.atan2(-dx,-dy),.15]
+  }
+ }
+ function lake(style){
+  if(style==='mapped'){
+   const ptr=m.lineIndex(),n=new Uint32Array(m.memory.buffer,ptr,1)[0]
+   const lines=new Int32Array(m.memory.buffer,ptr+16,n*5)
+   if(!lakeRows){
+    lakeRows=[]
+    for(let k=0;k<lines.length;k+=5)
+     if(lines[k+1]===lines[k+3]&&[70,186,418,835].includes(lines[k+4]))lakeRows.push(k)
+   }
+   if(!lakeRows.length)return
+   const i=lakeRows[Math.floor(random()*lakeRows.length)],side=random()<.5?-1:1
+   const a=lines[i],b=lines[i+2],x=(a+b)/2+side*Math.max(0,Math.abs(a-b)/2-80)
+   return bank(x,lines[i+1],side*Math.PI/2)
+  }
+  if(style==='reserve'){
+   const i=[1,2,4,7,8,9][Math.floor(random()*6)], [,,x,y]=reserves[i]
+   return bank(x+(random()-.5)*100,y+(i===7?90:i===9?135:random()<.5?-860:860),random()*TAU)
+  }
+  const x=((random()-.5)*TAU-HOME_LON)*length,y=(Math.asin(1.92*random()-.96)-HOME_LAT)*R
+  if(!valid(x,y)||m.soilAt(x,y)<.97||!m.streamWidths)return
+  const n=m.streamLines(x,y,4200,4200)
+  const data=new Float32Array(m.memory.buffer,m.streamPort(),24*n),widths=new Float32Array(m.memory.buffer,m.streamWidths(),9*n)
+  const start=Math.floor(random()*n)
+  for(let j=0;j<n;j++){
+   const i=(start+j)%n,k=i*24,w=widths.subarray(i*9,i*9+9),peak=Math.max(...w),p=k+w.indexOf(peak)*2
+   if(peak<Math.max(data[k+18],data[k+19])+22||p===k||p===k+16)continue
+   const angle=Math.atan2(data[p+3]-data[p-1],data[p-2]-data[p+2])
+   const hit=bank(data[p],data[p+1],angle+(random()<.5?0:Math.PI))
+   if(hit)return hit
+  }
+ }
+ let preferredLake
+ let tries=0
  function branching(){
   const x=((random()-.5)*TAU-HOME_LON)*length,y=(Math.asin(1.92*random()-.96)-HOME_LAT)*R
   if(!valid(x,y)||m.soilAt(x,y)<.97||!m.streamLines)return
@@ -233,6 +284,11 @@ function earthScout(m,random=Math.random,highland=false){
   }
  }
  function probe(kind,style){
+  if(kind==='lake'){
+   preferredLake??=random()
+   const r=tries++<80?preferredLake:random()
+   return lake(style||(r<.44?'mapped':r<.9?'river':'reserve'))
+  }
   if(kind==='river')return river(style)
   if(kind==='cavern')return entrance(1,true)
   if(kind==='cave'||kind==='lava')return entrance(kind==='lava'?2:1)
@@ -306,14 +362,17 @@ function earthScout(m,random=Math.random,highland=false){
   setGeo(q,HOME_LAT+y/R,HOME_LON+x/length,yaw,0)
   // Keep the named Arizona stops separate from worldwide exploration.
   // Measure across the date line and at high latitudes on the sphere.
-  if(earthChart.distance(q)<1200000||avoid.some(p=>earthChart.distance(q,p)<1200000))return
+  if(kind==='lake'){
+   if(avoid.some(p=>earthChart.distance(q,p)<200))return
+   q.third=false
+  }else if(earthChart.distance(q)<1200000||avoid.some(p=>earthChart.distance(q,p)<1200000))return
   q.tilt=tilt
   if(hall)q.hall=hall+8
   // Leave the view forward clear. Search progressively wider rings for
   // an actual landing pad, including the wings and local tree footprints.
   for(let j=0;j<20;j++){
    const dir=yaw+Math.PI+j*2.4,r=15+3*j,X=x+r*Math.sin(dir),Y=y+r*Math.cos(dir)
-   if(scenic&&Math.cos(dir-yaw)>-.12)continue
+   if((scenic||kind==='lake')&&Math.cos(dir-yaw)>-.12)continue
    if(m.soilAt(X,Y)<.046||m.waterDepth(X,Y)>.001||!m.clearSpan(X,Y,yaw,0,110)||m.treeSpan(X,Y,yaw))continue
    if(vista){q.outlook=vista;q.third=false}
    q.ship={lat:HOME_LAT+Y/R,lon:HOME_LON+X/length,yaw}

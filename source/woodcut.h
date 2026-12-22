@@ -129,7 +129,7 @@ void profile(Section &s,Notch *m,int j,float lo,float hi,float width){
 
 void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stump=false){
  float x=base.x+modelTile.x,y=base.y+modelTile.y;
- auto cut=marked&&d<90?findMark(fl(x),fl(y),false):nullptr;
+ auto cut=!walkTrees::baking&&marked&&d<90?findMark(fl(x),fl(y),false):nullptr;
  if(!stump&&!severed&&(!cut||!cut->n)){
   // Retain the round silhouette through the branch and crown transitions.
   float lod=d/treeScale();

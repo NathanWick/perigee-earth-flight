@@ -193,8 +193,10 @@ globalThis.godMode=(()=>{
   if(layout===4){
    // Direct jump from any picker, including the root.
    globalThis.worldEvents?.options().forEach((name,j)=>add(name,()=>{
-    select(6);globalThis.worldEvents.select(j)
+    if(!globalThis.worldEvents.planning)select(6)
+    globalThis.worldEvents.select(j)
    }))
+   if(globalThis.worldEvents?.planning){quickIndex%=2;path.children[quickIndex].setAttribute('aria-pressed','true');return}
    brushes.slice(0,6).forEach(([name],j)=>add(name,()=>select(j)))
    add('Garden',()=>select(7))
    add('View cone',()=>$('godSight').onclick())
@@ -240,6 +242,7 @@ globalThis.godMode=(()=>{
   if(tool===2)help=usingPad?'→ Reference · ↑↓ Size · A Level · Y Undo':'L Reference · [ ] Size · Enter level · Z Undo'
   if(tool===6)help=events?.locked?(usingPad?'X Run on map · A Lookout · B Back':'X Run on map · Enter lookout · Esc back'):
     usingPad?'A Set target · ↑↓ Power · X Speed · L3 Safety':'WASD aim · ↑↓ power · X speed · H safety · Enter set'
+  if(tool===6&&events?.canStage)help+=usingPad?' · Y Add target':' · C Add target'
   if(tool===6&&events?.index===1&&!events.locked)help=usingPad?'↑↓ Yield · ←→ Count · A Set target':'↑↓ Yield · ←→ Count · Enter set target'
   if(tool===7)help=usingPad?'LB + R dial · A use':'WASD pan · Arrows choose · Enter use'
   if(usingPad&&tool<6&&!wheel)help+=' · Hold LB + R dial'

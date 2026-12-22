@@ -63,6 +63,7 @@ V leafBase(int kind,U id){
  return rgb(palette[kind-10])*(.82f+.37f*rand1(id+39));
 }
 V treeLeaf(int kind,U id,float x,float y,float z){
+ if(walkTrees::baking)return {4096,4096,4096};
  V base=leafBase(kind,id);
  if(climate::enabled&&(kind==6||kind==14))base=mix(base,rgb(0x427835),.78f);
  return succession::foliage(base,id,x,y,z,succession::Tree,kind);
@@ -101,7 +102,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,fl
  // Small horizontal lenticels follow the taper of the original trunk.
  // Clip individual marks at the wound instead of hiding a whole band.
  if((kind==10||kind==11)&&d<36*treeScale()&&!shadowPass){
-  auto *m=grove::marked?grove::findMark(fl(x),fl(y),false):nullptr;
+  auto *m=!walkTrees::baking&&grove::marked?grove::findMark(fl(x),fl(y),false):nullptr;
   V base=pos(0,0,-.08f);
   float kerf=grove::atHeight(x,y)*(stump&&grove::cell(fl(x),fl(y)).chipped?.51f:1.f);
   for(int i=0;i<58;i++){
@@ -131,7 +132,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,fl
    }
   }
  }
- if(stump||weather::bare(x,y))return;
+ if(stump||(!walkTrees::baking&&weather::bare(x,y)))return;
  if(palm){
   // Keep the broad fans at distance, fold intermediate fronds away.
   for(int i=0;i<9+int(hash(id+371)%3)-grove::trim*3;i++){

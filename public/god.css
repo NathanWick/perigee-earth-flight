@@ -478,3 +478,6 @@ body:has(#itemDial[open]) #godBar,#godView:has(#godSites:not([hidden])) :is(#god
 #godView #godBar[data-menu=hotbar] :is(#godBreadcrumb,#godLayoutRow){max-width:400px;align-self:center}
 #godView #eventMap{background:#154c49;color:#b1ffea;border:1px solid #72dcc8}
 body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z-index:89;top:82px;max-width:92vw;white-space:normal}
+#eventPlan{color:#a4f6df;font-size:12px;line-height:1.45;white-space:normal}
+#eventTiles button:disabled{opacity:.32;cursor:default}
+#godView #eventAdd{border-color:#67cbdc;color:#bcf6ff}

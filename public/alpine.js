@@ -547,6 +547,10 @@ const alpine=(()=>{
    layout(location=1) in vec4 color;
    layout(location=2) in vec3 normal;
    layout(location=3) in float nozzle;
+   layout(location=4) in vec4 rootHeight;
+   layout(location=5) in vec4 leafTurn;
+   layout(location=6) in vec4 profile;
+   uniform vec3 forestMist,forestSun;
    uniform vec3 shipCenter;
    uniform float eastRatio;
    uniform vec2 focal;
@@ -600,6 +604,20 @@ const alpine=(()=>{
       receiveSun=1.;
      }
      point=transpose(axes)*delta;
+    }
+    if(pass==7){
+     float angle=leafTurn.w;
+     mat2 rotate=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+     float spread=mix(profile.y,profile.x,smoothstep(.04,.17,length(pos.xy)));
+     vec3 offset=vec3(rotate*pos.xy*spread,pos.z)*rootHeight.w;
+     offset.x*=eastRatio;
+     point=transpose(axes)*(rootHeight.xyz+offset);
+     vec3 n=normalize(vec3(rotate*normal.xy,normal.z*spread));
+     float k=clamp(dot(n,forestSun)*.78+.2+n.z*.18,0.,1.);
+     vec3 base=color.a<.5?color.rgb*(255./128.)*leafTurn.rgb:color.rgb;
+     vec3 lit=base*(vec3(.50,.60,.73)+k*vec3(.71,.57,.38))+vec3(4.,5.,8.)/255.;
+     paint=mix(lit,forestMist,profile.z);
+     receiveSun=1.;
     }
     if(pass==2||pass==4){
      vec3 delta,n,lightDir,col;
@@ -1308,6 +1326,51 @@ const alpine=(()=>{
   }
   let lastX,lastY,lastZ,lastVersion,lastHull
   const priorState=new Float32Array(20),priorLights=new Float32Array(20)
+  // Keep the complete branch meshes resident. A walking frame uploads only
+  // 48 bytes per visible site, independently of the terrain vertex budget.
+  const walkArray=gl.createVertexArray(),instances=gl.createBuffer()
+  const modelCount=m.enableWalkTrees()
+  const lengths=new Int32Array(m.memory.buffer,m.walkLengths(),64)
+  const populations=new Int32Array(m.memory.buffer,m.walkCounts(),64)
+  const forestMist=loc('forestMist'),forestSun=loc('forestSun')
+  const mistColor=new Float32Array(m.memory.buffer,m.walkHaze(),3)
+  gl.bindVertexArray(walkArray)
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(m.memory.buffer,m.walkModels(),modelCount*28),gl.STATIC_DRAW)
+  for(const i of [0,1,2,4,5,6])gl.enableVertexAttribArray(i)
+  gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0)
+  gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,28,12)
+  gl.vertexAttribPointer(2,3,gl.FLOAT,false,28,16)
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+  let picked=-1,firstModel=0,modelSize=0
+  function treeAttributes(index,copies){
+   for(let j=0;j<3;j++){
+    gl.vertexAttribPointer(4+j,4,gl.FLOAT,false,48,index*48+j*16)
+    gl.vertexAttribDivisor(4+j,copies)
+   }
+  }
+  function drawForest(scale){
+   const n=m.walkVisible()
+   picked=m.walkSelected()
+   if(!n)return
+   gl.uniform1i(pass,7);gl.uniform1i(terrain,0)
+   gl.uniform1f(eastRatio,scale)
+   gl.uniform3f(forestSun,config[176],config[177],config[178])
+   gl.uniform3f(forestMist,mistColor[0]/255,mistColor[1]/255,mistColor[2]/255)
+   gl.bindVertexArray(walkArray);gl.bindBuffer(gl.ARRAY_BUFFER,instances)
+   gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(m.memory.buffer,m.walkSites(),n*48),gl.STREAM_DRAW)
+   let first=0,index=0
+   for(let i=0;i<lengths.length;i++){
+    const amount=populations[i]
+    if(amount){
+     treeAttributes(index,1)
+     gl.drawArraysInstanced(gl.TRIANGLES,first,lengths[i],amount)
+     if(picked>=index&&picked<index+amount){firstModel=first;modelSize=lengths[i]}
+     index+=amount
+    }
+    first+=lengths[i]
+   }
+  }
   const drawOrder=[2,3,4,1,0],breeze=loc('breeze')
   // Replay only the selected triangles. The depth buffer clips foreground
   // occluders, and the stencil masks every interior edge of a complex model.
@@ -1315,7 +1378,8 @@ const alpine=(()=>{
    if(!m.targetRanges)return
    const batch=split!=null
    const ranges=new Int32Array(m.memory.buffer,m.targetRanges(+batch),28)
-   if(!ranges[0])return
+   const focused=batch&&picked>=0
+   if(!ranges[0]&&!focused)return
    const unit=Math.min(2,Math.max(.8,h/innerHeight))
    gl.enable(gl.STENCIL_TEST)
    gl.clear(gl.STENCIL_BUFFER_BIT)
@@ -1323,12 +1387,17 @@ const alpine=(()=>{
    gl.enable(gl.BLEND)
    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
    gl.uniform1i(terrain,0)
-   for(let i=1;i<=ranges[0];i+=3){
-    const layer=ranges[i],start=ranges[i+1]-(batch&&!layer?split:0),n=ranges[i+2]
-    const obj=batch?(layer?layers[layer]:dynamic):null
+   for(let i=focused?-2:1;i<=ranges[0];i+=3){
+    const tree=i<0
+    const layer=tree?0:ranges[i],start=tree?firstModel:ranges[i+1]-(batch&&!layer?split:0),n=tree?modelSize:ranges[i+2]
+    const obj=batch&&!tree?(layer?layers[layer]:dynamic):null
     if(start<0||obj&&start+n>obj.size)continue
-    gl.bindVertexArray(batch?obj.array:vao)
-    gl.uniform1i(pass,layer===5?3:layer?1:0)
+    gl.bindVertexArray(tree?walkArray:batch?obj.array:vao)
+    gl.uniform1i(pass,tree?7:layer===5?3:layer?1:0)
+    if(tree){
+     gl.bindBuffer(gl.ARRAY_BUFFER,instances);treeAttributes(picked,8)
+     gl.uniform1f(eastRatio,scale)
+    }
     if(layer){
      gl.uniformMatrix3fv(prior,false,obj.basis)
      gl.uniform1f(eastRatio,scale/obj.east)
@@ -1403,6 +1472,7 @@ const alpine=(()=>{
     for(const i of drawOrder){
      if(markSoil&&i===1)markLand(true)
      drawLayer(i)
+     if(i===4)drawForest(scale)
      if(i===1&&farSpans){drawLayer(6);drawLayer(7)}
      if(markSoil&&i===1)markLand(false)
     }
@@ -1604,6 +1674,7 @@ const alpine=(()=>{
     markLand(false)
    }
    if(ground){
+    if(spans[8]>=0)picked=-1
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil)
     drawMist(layer)
@@ -1691,6 +1762,7 @@ const alpine=(()=>{
  async function init(){
   const bundle=await earthBoot.setup()
   m=bundle.m;nHull=bundle.nHull
+  m.enableWalkTrees()
   config=new Float32Array(m.memory.buffer,m.config(),256)
   companions.attach(m)
   if(typeof spawnLife!=='undefined')spawnLife.attach(m)

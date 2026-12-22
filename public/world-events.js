@@ -95,7 +95,7 @@ globalThis.worldEvents=(()=>{
  }
  const meteor=()=>selected===0||selected===8
  const showerCount=[0,5,10,18,30,48]
- const radius=()=>(selected===1?[0,35,65,110,180,275]:[0,45,75,110,165,220])[power]
+ const radius=()=>(selected===1?[0,350,650,1100,1800,2750]:[0,45,75,110,165,220])[power]
  const distance=(x,y,t)=>Math.hypot(t.x-x,t.y-y)
  const status=()=>[names[selected], 'Level '+power, speed===1?(meteor()&&!realEntry?'Cinematic':'Real time'):speed+'× faster', harm?'Damage on':'Safe']
  // Distance remaining is shared by the camera, 3D body, wake and impact.
@@ -133,7 +133,19 @@ globalThis.worldEvents=(()=>{
  glyphs.push([[1,5,.64],[18,18,.54],[2,-3,.43]].map(([x,y,k])=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+glyphs[0]+'</g>').join(''))
  tiles.innerHTML=names.map((name,i)=>'<button aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 40 40">'+glyphs[i]+'</svg>'+(i===8?'Shower':name)+'</button>').join('')
  Array.from(tiles.children||[]).forEach((b,i)=>b.onclick=()=>choose(i))
+ const staged=[]
+ const canStage=()=>target&&!target.shower&&target.kind<=2&&staged.length<7
+ function addTarget(){
+  if(!canStage())return
+  staged.push(target);target=null;picking=true;show()
+ }
+ $('eventAdd').onclick=addTarget
+ function commit(){
+  queued=target;target=null
+  if(staged.length)queued.sites=staged.splice(0)
+ }
  function choose(i,preview=false){
+  if(staged.length&&i>1)return
   if(target||!names[i])return
   if(selected!==i)realEntry=(i===0||i===8)&&speed===1
   selected=i;picking=preview;show()
@@ -160,6 +172,11 @@ globalThis.worldEvents=(()=>{
   $('eventTune').hidden=!!target
   $('eventControl').classList.toggle('lookout',!!target)
   $('eventMap').hidden=!target
+  $('eventMap').textContent=staged.length?'Go · Run on map':'Run on map'
+  $('eventAdd').hidden=!canStage()
+  $('eventPlan').hidden=!staged.length
+  $('eventPlan').textContent=staged.map((q,i)=>(i+1)+' · '+(q.kind===2?q.yieldLabel+' × '+q.count:'Meteor '+q.power)).join('   /   ')
+  Array.from(tiles.children||[]).forEach((b,i)=>b.hidden=b.disabled=!!staged.length&&i>1)
   $('eventEnd').hidden=!event
   const [name,force,rate,safety]=status()
   $('eventIcon').innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true">'+glyphs[selected]+'</svg>'
@@ -171,11 +188,12 @@ globalThis.worldEvents=(()=>{
   $('eventHarm').textContent=safety
   $('eventHarm').classList.toggle('danger',harm)
   if(controls&&!target)showDialCenter($('eventWatch'),$('eventIcon'),event?'Replace':'Set target')
-  else $('eventWatch').textContent=target?'Watch from here':event?'Replace event':'Set target'
+  else $('eventWatch').textContent=target?(staged.length?'Go · Watch from here':'Watch from here'):event?'Replace event':'Set target'
   $('eventHint').textContent=target?'Stay on the map or aim at a lookout on the ground.':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · Contact on landing':meteor()?showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s · '+hint[selected]:hint[selected]
   globalThis.godMode?.guide?.()
  }
  function setup(enabled){
+  staged.length=0
   panel.hidden=!enabled;target=null;picking=true
   if(controls)controls.clear()
   if(enabled)show()
@@ -184,6 +202,11 @@ globalThis.worldEvents=(()=>{
   if(controls)controls.clear()
   if(target)target=null
   else if(!picking)picking=true
+  else if(staged.length){
+   target=staged.pop();selected=target.kind-1;picking=false
+   ;({power,speed,harm,realEntry}=target)
+   if(target.count)salvo=target.count
+  }
   else return false
   show();return true
  }
@@ -203,7 +226,7 @@ globalThis.worldEvents=(()=>{
   // The lookout freezes while navigating the map. A new valid site
   // replaces that shot. Committed terrain and water keep their history.
   if(target){
-   queued=target;target=null;descend();return
+   commit();descend();return
   }
   const m=alpine.hydro(),kind=meteor()?1:selected+1,z=m.terrainLevel(x,y),water=m.waterDepth(x,y)
   if(kind===5&&water<.3)return say('Aim at open water')
@@ -225,6 +248,7 @@ globalThis.worldEvents=(()=>{
   return !!(controls&&!target&&!picking&&controls.input(edge,x,y,dt))
  }
  function pad(edge,activate){
+  if(edge[3]&&canStage()){addTarget();return true}
   if(edge[3]&&event){$('eventEnd').onclick();return true}
   if(edge[1])return back()
   if(target&&edge[2]){launchOnMap();return true}
@@ -256,7 +280,18 @@ globalThis.worldEvents=(()=>{
   return {direction:[dx,dy,dz],angles:aimAt(q.x+dx*range-x,q.y+dy*range-y,high,distance(x,y,q),range)}
  }
  function marker(project,x,y){
-  if(!target||panel.hidden)return
+  if(panel.hidden)return
+  staged.forEach((site,i)=>{
+   ctx.save();ctx.strokeStyle='#99ffda';ctx.fillStyle='#99ffda';ctx.font='bold 16px system-ui'
+   for(const q of [site,...site.children||[]]){
+    const hit=project(q.x,q.y)
+    if(!hit)continue
+    ctx.beginPath();ctx.arc(hit[0],hit[1],Math.max(9,q.r*hit[2]),0,Math.PI*2);ctx.stroke()
+    if(q===site)ctx.fillText(String(i+1),hit[0]-5,hit[1]+5)
+   }
+   ctx.restore()
+  })
+  if(!target)return
   const {kind,r}=target,d=distance(x,y,target),p=project(target.x,target.y)
   $('eventHint').textContent=names[selected]+' · '+Math.round(d)+' m away · '+(d>48*(2+power)&&kind===5?'Move closer for waves':d<r?'Inside target':'Lookout')
   const start=project(x,y,1.72)
@@ -403,7 +438,7 @@ globalThis.worldEvents=(()=>{
  }
  function launchOnMap(){
   if(!target||picking)return
-  queued=target;target=null
+  commit()
   arrival(true)
   show()
  }
@@ -412,20 +447,28 @@ globalThis.worldEvents=(()=>{
   if(!queued)return
   const q=event=queued;queued=null
   const [x,y]=alpine.local(s)
-  q.actor=s;q.onMap=onMap;q.aim=!onMap;q.heading=Math.atan2(q.x-x,q.y-y)
-  if(q.kind===1){
-   q.scale=500
-   q.duration??=airTime(q.realEntry)
+  for(const site of q.sites||[]){
+   site.secondary=true
+   prepare(site,x,y,onMap)
   }
-  q.time=q.kind===1?-q.duration:q.kind===2?q.time:-2.5
-  orient(q,x,y)
+  prepare(q,x,y,onMap)
   if(!onMap){
    s.third=false;s.yaw=q.heading;s.tilt=-.04;s.walkOrbit=0
    firstPerson=true
   }
   live.hidden=false;step(s,0)
  }
+ function prepare(q,x,y,onMap){
+  q.actor=s;q.onMap=onMap;q.aim=!onMap&&!q.secondary;q.heading=Math.atan2(q.x-x,q.y-y)
+  if(q.kind===1){
+   q.scale=500
+   q.duration??=airTime(q.realEntry)
+  }
+  q.time=q.kind===1?-q.duration:q.kind===2?q.time:-2.5
+  orient(q,x,y)
+ }
  function stop(){
+  staged.length=0
   queued=target=null
   if(!event)return
   const q=event
@@ -452,6 +495,7 @@ globalThis.worldEvents=(()=>{
   }
   if(kind===7)motionFx.epicentre(x,y,power,q)
   // Only committed impacts supply air. The handoff outlives this shot.
+  if(kind===1&&!q.fragment)globalThis.atmosphere?.emit?.('smoke',x,y,q.z,r,power,'meteor')
   if(kind===2)globalThis.atmosphere?.emit?.('fallout',x,y,q.z,r*1.25,power,null,undefined,q.water>=.3)
   if(kind===3)globalThis.atmosphere?.emit?.('ash',x,y,q.z,r,power)
   if(kind===6)globalThis.atmosphere?.emit?.('tornado',x,y,q.z,370+90*power,power)
@@ -465,14 +509,16 @@ globalThis.worldEvents=(()=>{
   if(!main)return
   if(actor!==main.actor||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||!actor.walk&&!main.onMap||room||main.wild&&globalThis.fieldSession)return stop()
   const m=alpine.hydro(),[x,y]=alpine.local(actor)
-  const dt=seconds*main.speed
-  // Submit the whole group every frame. An interrupted frame can't
-  // leave a stale fragment in the native renderer.
-  advance(main,actor,m,x,y,dt)
-  if(!event)return
-  if(main.children)for(const q of main.children){
-   if(!q.gone)advance(q,actor,m,x,y,dt)
+  const groups=main.sites?[main,...main.sites]:[main]
+  if(main.sites)m.eventPose(0,0,0,0,0,0,0,0,0)
+  for(const site of groups){
+   const dt=seconds*site.speed
+   if(!site.gone)advance(site,actor,m,x,y,dt)
    if(!event)return
+   for(const child of site.children||[]){
+    if(!child.gone)advance(child,actor,m,x,y,dt)
+    if(!event)return
+   }
   }
   // Several impacts can reach the same listener on a single tick.
   // Keep the nearest of overlapping arrivals, then allow later echoes.
@@ -490,7 +536,8 @@ globalThis.worldEvents=(()=>{
   const title=kind===2?main.yieldLabel+' × '+main.count+' · '+(main.age<0?'Inbound':t<0?canopyAt(main.age)>.5?'Chute open':'Released':main.heard?'Impact':'Shock wave'):(main.wild?'Wild ':'')+(main.shower?names[8]+' × '+(1+main.children.length):names[kind-1])
   $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,main))+' m')+
    (main.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))
-  if(t>[0,28,plumeLife,18,16,28,24,22,48][kind]&&!main.children?.some(b=>!b.gone&&b.time<0)){
+  const finished=q=>q.gone||q.time>[0,28,plumeLife,18,16,28,24,22,48][q.kind]
+  if(groups.every(site=>finished(site)&&(!site.children||site.children.every(finished)))){
    stop()
    if(!panel.hidden)show()
   }
@@ -516,6 +563,7 @@ globalThis.worldEvents=(()=>{
     return stop()
    }
    if(!impact(q,m)){
+    if(event.sites){q.gone=true;return}
     if(q.fragment){q.gone=true;return}
     stop();if(!q.wild)notify('Event needs a different site');return
    }
@@ -559,7 +607,7 @@ globalThis.worldEvents=(()=>{
   }
   if(t>(kind===2?29:1.2)&&kind!==6)q.aim=false
   const path=drop||q.direction,rangeArg=kind===2&&t<12?q.height:toward
-  if(q.fragment||q.wing)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)
+  if(q.fragment||q.wing||q.secondary)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)
   else m.eventPose(kind===8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
   if(kind===2&&rangeArg)m.eventPlane(planeAlong(q)*q.approach-(q.planeOffset||0),q.approach,canopyAt(q.age))
   const range=Math.hypot(d,ground)
@@ -738,7 +786,7 @@ globalThis.worldEvents=(()=>{
  // cools into an ashy cap, still climbing as the ground flash fades.
  // Keep the bright initial pulse brief. The subsequent lift, wind and
  // overturn of the cap are separate, much slower motions in world space.
- const plumeLife=64
+ const plumeLife=50
  function columnHeight(q){
   const t=q.time
   return q.r*(.42*(1-Math.exp(-1.1*t))+4.15*(1-Math.exp(-.055*t)))
@@ -746,10 +794,11 @@ globalThis.worldEvents=(()=>{
  function column(p,e,n,z,q,bloom){
   const ctx=veil,t=q.time,wet=q.water>=.3,r=q.r
   const swell=1-Math.exp(-2.8*Math.sqrt(t)),rise=1-Math.exp(-.058*t)
-  const height=columnHeight(q),wind=.013*t*r
+  q.wind??=globalThis.atmosphere?.wind?.(q.x,q.y)||[0,0]
+  const height=columnHeight(q),wind=q.wind[0]*t,north=q.wind[1]*t
   const fade=Math.min(1,(plumeLife-t)/17),heat=Math.exp(-.147*t)
-  const radius=r*(.52*swell+rise*.73)
-  const center=pointInView(p,e+wind,n,z+height)
+  const radius=r*(.52*swell+rise*1.21)
+  const center=pointInView(p,e+wind,n+north,z+height)
   bloom(H*1.12,'#ffefca',(softFlash?.09:.64)*Math.exp(-2.7*t))
   if(radius<.1)return
   const angle=Math.atan2(n,e)
@@ -767,7 +816,7 @@ globalThis.worldEvents=(()=>{
   // A narrowing updraft draws dust from below, then spreads under the cap.
   for(let j=0;j<36;j++){
    const u=(j/36+t*.037)%1,a=2.39996*j,d=(.045+.035*Math.sin(3*a))*r
-   const pt=pointInView(p,e+wind*u+d*Math.cos(a),n+d*Math.sin(a),z+height*u)
+   const pt=pointInView(p,e+wind*u+d*Math.cos(a),n+north*u+d*Math.sin(a),z+height*u)
    if(!pt)continue
    const [x,y,k]=pt,w=Math.min(.5*H,k*radius*(.27+.21*(2*u-1)**2+.055*Math.cos(a)))
    const alpha=fade*Math.min(1,t*.69)*Math.min(1,14*(1-u),.4+12*u)
@@ -781,7 +830,7 @@ globalThis.worldEvents=(()=>{
    const a=j*2.39996,f=j*.75487766%1,phase=.24*t+j*3.73
    const roll=Math.cos(phase),lift=Math.sin(phase)
    const d=radius*(.16+(.65+rise*.28)*f+.15*roll),high=height+radius*(.25*lift+.27-.46*f)
-   const pt=pointInView(p,e+d*Math.cos(a)+wind,n+d*Math.sin(a),z+high)
+   const pt=pointInView(p,e+d*Math.cos(a)+wind,n+north+d*Math.sin(a),z+high)
    if(!pt)continue
    const [x,y,k]=pt,w=Math.min(.85*H,k*radius*(.84-.27*f+.1*roll))
    const lit=.52-.21*Math.cos(a-angle)+.21*lift
@@ -813,7 +862,7 @@ globalThis.worldEvents=(()=>{
  // the front again. This offset is applied to the camera only.
  function kick(p){
   const q=event
-  if(!q||q.kind!==2||q.kickAt==null||softFlash||reduced?.matches||!p.walk)return
+  if(!q||q.kickAt==null||softFlash||reduced?.matches||!p.walk)return
   const dt=(q.time-q.kickAt)/q.speed
   if(dt>=.85)return
   const a=q.kickStrength*Math.exp(-5.4*dt)*(.03*Math.sin(34*dt)+.014*Math.cos(58*dt))
@@ -823,7 +872,7 @@ globalThis.worldEvents=(()=>{
  // One exposure for the entire salvo. Cache the opening sightline so
  // turning back towards the cloud cannot trigger a second flash.
  function exposure(p){
-  const main=event
+  const main=event?.sites?[event,...event.sites].find(q=>q.kind===2&&!q.gone&&q.time>=0):event
   if(!main||main.kind!==2||main.time<0||!p.walk||p.mirror||!p.basis||globalThis.godMode?.active)return
   const t=main.time/main.speed
   if(t<1.6){
@@ -955,11 +1004,14 @@ globalThis.worldEvents=(()=>{
  function atmosphere(p){
   const q=event
   if(!q||!p.walk||p.mirror||!p.basis)return
-  if(q.kind!==2&&!q.shower&&!q.children?.length)return vapor(p,q)
-  const layers=[vapor(p,q)]
-  if(q.children.length>7)showerMist(p,q,layers)
-  else for(const child of q.children)if(!child.gone)layers.push(vapor(p,child))
-  if(q.kind===2)shockMist(p,q,layers)
+  if(!q.sites&&q.kind!==2&&!q.shower&&!q.children?.length)return vapor(p,q)
+  const layers=[]
+  for(const site of q.sites?[q,...q.sites]:[q]){
+   if(!site.gone)layers.push(vapor(p,site))
+   if(site.children?.length>7)showerMist(p,site,layers)
+   else for(const child of site.children||[])if(!child.gone)layers.push(vapor(p,child))
+   if(site.kind===2&&!site.gone)shockMist(p,site,layers)
+  }
   return layers.filter(Boolean).sort((a,b)=>a.inverse-b.inverse)
  }
  // The native pass still depth-tests every solid core and splash.
@@ -1130,5 +1182,5 @@ globalThis.worldEvents=(()=>{
   const depth=H/(p.fov*k),margin=q.r*(t<0?.28:1.4)
   return {canvas,inverse:1/Math.max(.1,depth*.34,depth-margin)}
  }
- return {guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},options:()=>names.slice(),select:choose,setup,pad,pick,arrival,lookout,marker,atmosphere,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get trackingMeteor(){return event?.kind===1&&event.aim},get watchingBlast(){return event?.kind===2&&event.aim}}
+ return {get canStage(){return !!canStage()},guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get planning(){return !!staged.length},options:()=>staged.length?names.slice(0,2):names.slice(),select:choose,setup,pad,pick,arrival,lookout,marker,atmosphere,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get trackingMeteor(){return event?.kind===1&&event.aim},get watchingBlast(){return event?.kind===2&&event.aim}}
 })()
