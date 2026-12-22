@@ -1,7 +1,7 @@
 // One surface model feeds the CPU and GPU. The on-foot camera and all
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
- let avatar,waterSeconds=0,waterDebt=0,waterRevision,hydraulicCPU=0
+ let avatar,waterSeconds=0,waterDebt=0,waterRevision,hydraulicCPU=0,waterCost=0
  let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -2235,6 +2235,7 @@ const alpine=(()=>{
   // Retain elapsed play time independently of camera, planet and the
   // movement clamp. Bound work per frame after a long tab suspension.
   get waterTime(){return waterSeconds},
+  get waterCPU(){return waterCost},
   get localWaterBacklog(){return waterDebt},
   flowStep(dt,view){
    if(!m?.flowStep)return
@@ -2248,7 +2249,7 @@ const alpine=(()=>{
    // All cameras feed unscaled play seconds. Scale exactly once here,
    // before subdividing for the native solver and the station meters.
    const speed=typeof skyTime==='undefined'?1:skyTime.speed
-   if(!(speed>0&&dt>0))return
+   if(!(speed>0&&dt>0)){waterCost=0;return}
    const elapsed=dt*speed
    // Time owed to a previous channel layout cannot flow through a
    // newly opened gate. Holds leave both clocks untouched.
@@ -2281,7 +2282,9 @@ const alpine=(()=>{
      }
     }
    }
-   hydraulicCPU+=performance.now()-mark
+   const cost=performance.now()-mark
+   hydraulicCPU+=cost
+   waterCost+=.12*(cost-waterCost)
    return result
   },
   survey,surfaceEdit,get keyframes(){return {...cacheStats,pages:bands.reduce((n,b)=>n+b.frames.size,0)}},regional,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),

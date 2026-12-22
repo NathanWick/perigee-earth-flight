@@ -4,7 +4,23 @@ globalThis.phoneWater=(()=>{
  const gallons=264.17205236
  const amount=v=>v.toLocaleString('en-US',{maximumFractionDigits:v<100?2:0})
  const names=['Water · Unverified','Finite water','Ocean · Infinite supply','River · Upstream supply','Basin · Unverified','Flood · External supply']
- let sample
+ let sample,activity,observer
+ const sides=['E','W','N','S','above','below']
+ const bearings=['E','NE','N','NW','W','SW','S','SE']
+ function dominant(values){
+  const peak=Math.max(...values)
+  return peak>0?sides[values.indexOf(peak)]:''
+ }
+ // The latest completed sample covers one physics tick. Resampling
+ // uses the current eye for cost context and the aim for the small gauge.
+ function monitor(p,hit){
+  const m=alpine.hydro()
+  if(!m?.waterActivity||p.body)return activity=null
+  const [a,b]=alpine.local(p)
+  observer=m
+  return activity=new Float64Array(m.memory.buffer,m.waterActivity(Math.round(a),Math.round(b),
+   Math.round(hit?.x??a),Math.round(hit?.y??b),+!!hit?.below),22).slice()
+ }
  function camera(p){
   const [x,y]=alpine.local(p),[a,b,c]=p.shoulder||[0,0,0]
   const east=p.walk?1:p.chartEast??mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h))
@@ -42,16 +58,19 @@ globalThis.phoneWater=(()=>{
  // Signed radial speed times water depth times arc length gives m³/s.
  // A steady river can have large inflow and outflow with zero net change.
  function flux(m,x,y,z){
-  let incoming=0,outgoing=0
+  let incoming=0,outgoing=0,peakIn=0,peakOut=0,from="",to=""
   const n=32
   for(let i=0;i<n;i++){
    const angle=2*Math.PI*i/n,c=Math.cos(angle),s=Math.sin(angle)
    const [,d,u,v]=new Float32Array(m.memory.buffer,m.waterMotion(x+c*5,y+s*5,z),4)
    const q=(u*c+v*s)*d*10*Math.PI/n
+   const side=bearings[Math.round(8*i/n)%8]
+   if(q>peakOut){peakOut=q;to=side}
+   if(-q>peakIn){peakIn=-q;from=side}
    if(q>0)outgoing+=q
    else incoming-=q
   }
-  return [incoming,outgoing]
+  return [incoming,outgoing,from,to]
  }
  // Join adjacent metre cells at the same surface height, preserving dry
  // islands and gaps between enclosures. Smooth centimetre wave ripples
@@ -174,19 +193,34 @@ globalThis.phoneWater=(()=>{
    else if(source===3)lines.push('On channel · trace ended')
    else if(source===5)lines.push('Connected flood basin')
   }
-  if(!(flags&2)){
-   ;[incoming,outgoing]=flux(m,i,j,z)
+  let from='',to=''
+  const crossing=activity?.slice(8,20)
+  if(flags&2){
+   if(m.waterBoundary){
+    const [a,b,c,d]=new Float32Array(m.memory.buffer,m.waterBoundary(),4)
+    if(a)from=sides[b]||'pour'
+    if(c)to=sides[d]||''
+   }
+  }else if(crossing?.some(q=>q>0)){
+   const sum=v=>v.reduce((a,b)=>a+b,0)
+   const entry=crossing.slice(0,6),exit=crossing.slice(6)
+   incoming=sum(entry);outgoing=sum(exit)
+   from=dominant(entry);to=dominant(exit)
+   lines.push('Measured flow · 5 m radius')
+  }else{
+   ;[incoming,outgoing,from,to]=flux(m,i,j,z)
    lines.push('Est. flow · 5 m radius')
   }
   if(Number.isFinite(incoming)&&Number.isFinite(outgoing)){
-   lines.push('In  '+amount(incoming*60*gallons)+' gpm')
-   lines.push('Out  '+amount(outgoing*60*gallons)+' gpm')
+   lines.push('In  '+amount(incoming*60*gallons)+' gpm'+(from?' from '+from:''))
+   lines.push('Out  '+amount(outgoing*60*gallons)+' gpm'+(to?' to '+to:''))
   }else lines.push('Flow not measured')
-  return {title,lines,area,path,stable:area&&(flags&2)&&!active&&!incoming&&!outgoing}
+  return {title,lines,area,path,from,to,stable:area&&(flags&2)&&!active&&!incoming&&!outgoing}
  }
  function inspect(p,W,H){
   const m=alpine.hydro()
   const hit=m?.waterSurvey&&p?.basis&&!p.body&&!globalThis.groundId&&aim(m,p)
+  monitor(p,hit)
   if(!hit){sample=null;return null}
   const {x,y,z,below}=hit
   const key=[below,m.worldRevision(),m.waterBedVersion(),m.regionWaterVersion(),m.riverVersion()].join('/')
@@ -203,6 +237,7 @@ globalThis.phoneWater=(()=>{
   const r=Math.min(64,H*.13,W*.1)
   if(r<28)return
   let span=1
+  if(!area&&!path)span=5
   if(area)for(const [a,b,y] of area)span=Math.max(span,Math.abs(a-hit.x),Math.abs(b-hit.x),Math.abs(y-hit.y)+.5)
   if(path)for(let i=0;i<path.length;i+=3)span=Math.max(span,Math.abs(path[i]-hit.x),Math.abs(path[i+1]-hit.y))
   const k=.57*r/span
@@ -223,13 +258,38 @@ globalThis.phoneWater=(()=>{
   ctx.beginPath();ctx.arc(0,0,3,0,2*Math.PI);ctx.fill();ctx.stroke()
   ctx.textAlign='center';ctx.font='bold '+Math.max(10,r*.21)+'px sans-serif'
   ctx.fillText('N',0,-r+14)
-  ctx.fillText(Math.round(2*r/k)+' m',0,r-6)
+  // North-up dial. Draw the direction of travel, so an inlet points
+  // inward from its source and an outlet points toward its destination.
+  for(const [dir,inlet] of [[sample.from,true],[sample.to,false]]){
+   const bearing=bearings.indexOf(dir)
+   if(dir==='above'||dir==='below'){
+    const label=(inlet?'IN ':'OUT ')+((dir==='above')===inlet?'↓':'↑')
+    ctx.save();ctx.strokeStyle='#001624';ctx.lineWidth=4
+    ctx.fillStyle=inlet?'#71ffcf':'#ffab55'
+    ctx.strokeText(label,0,(inlet?-.27:.38)*r)
+    ctx.fillText(label,0,(inlet?-.27:.38)*r)
+    ctx.restore()
+   }
+   if(bearing<0)continue
+   ctx.save()
+   ctx.rotate(-bearing*Math.PI/4)
+   ctx.translate(r*.5,inlet?-4:4)
+   if(inlet)ctx.rotate(Math.PI)
+   const len=r*.165
+   ctx.beginPath();ctx.moveTo(-len,0);ctx.lineTo(len,0)
+   ctx.lineTo(len-5,-4);ctx.moveTo(len,0);ctx.lineTo(len-5,4)
+   ctx.lineJoin=ctx.lineCap='round'
+   ctx.strokeStyle='#051c2e';ctx.lineWidth=6;ctx.stroke()
+   ctx.strokeStyle=inlet?'#71ffcf':'#ffab55';ctx.lineWidth=3;ctx.stroke()
+   ctx.restore()
+  }
+  ctx.fillStyle='#fff';ctx.fillText(Math.round(2*r/k)+' m',0,r-6)
   ctx.restore()
  }
  function draw(ctx,p,W,H){
   if(!sample||p.body||!p.basis)return
   const {area,path,hit}=sample
-  if(!area&&!(path?.length>3))return
+  if(!area&&!(path?.length>3)&&!sample.from&&!sample.to)return
   const {x,y,z,east}=camera(p)
   const [right,up,forward]=p.basis
   const f=H/p.fov
@@ -263,7 +323,7 @@ globalThis.phoneWater=(()=>{
     if(!start)ctx.closePath()
    }
    ctx.fillStyle='#9c42ff94';ctx.fill()
-  }else{
+  }else if(path?.length>3){
    let start=true
    for(let i=0;i<path.length;i+=3){
     const v=view(path[i],path[i+1],path[i+2]+.06)
@@ -277,5 +337,7 @@ globalThis.phoneWater=(()=>{
   inset(ctx,W,H,hit,area,path,color,p.depthLens)
   ctx.restore()
  }
- return {inspect,draw,reset(){sample=null}}
+ return {inspect,draw,monitor,get activity(){return activity},reset(){
+  observer?.stopWaterActivity?.();observer=activity=sample=null
+ }}
 })()

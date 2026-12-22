@@ -22,11 +22,13 @@ int lakeCells[capacity*64],lakeCount,revisionTick;
 bool regroup;
 // One tick of boundary transfers, by natural donor or receiving cell.
 // No saved state or per-frame polling. A sleeping lake has zero flux.
-struct Exchange{int tick;float in,out;};
+struct Exchange{int tick;float in,out;signed char inlet,outlet;};
 Exchange exchanges[capacity*64];
-void record(int k,float in,float out){
+void record(int k,float in,float out,int side=-1){
  auto &e=exchanges[k];
  if(e.tick!=revisionTick)e={revisionTick};
+ if(in>e.in)e.inlet=side;
+ if(out>e.out)e.outlet=side;
  e.in+=in;e.out+=out;
 }
 // A passive flow meter for a cross section of a finite release. Integrate
@@ -280,10 +282,16 @@ float transfer(float depth,float drop){
 // excavated channels and a temporarily dry riverbed still hold their dose.
 bool receiving(int k,int x,int y){
  auto &p=pool[k];
- if(p.natural||p.wall||modified(x,y)||index(x,y)>=0)return false;
+ if(p.natural||p.wall||(p.surveyed&&!p.wet))return false;
+ if(modified(x,y)||index(x,y)>=0)return false;
  if(!p.surveyed){
   float soil=land(x,y);
-  p.wet=bankMeter(x,y,soil)<0;p.surveyed=true;
+  // The original river axis may now run high above a crater floor.
+  // Only hand off a finite dose at an intact receiving channel or sea.
+  // height() invalidates this survey when the bed changes.
+  p.wet=bankMeter(x,y,soil)<0&&(soil<.12f||
+    (regions::offset(x,y)>=-.001f&&!strata::cut(x,y)));
+  p.surveyed=true;
  }
  if(!p.wet||river::lake::surface(x,y)>dry)return false;
  float soil=land(x,y);
@@ -310,6 +318,7 @@ bool tick(){
   int u=k&7,v=(k>>3)&7;
   float z=height(k);
   if(receiving(k,a.x*8+u,a.y*8+v)){
+   if(scope::recording&&scope::nearby(a.x*8+u,a.y*8+v))scope::sample[4]+=30*d;
    p.delta-=d;escaped+=d;moved+=d;continue;
   }
   for(int j=0;j<4;j++){
@@ -334,8 +343,9 @@ bool tick(){
     meter.volume+=dx[j]*flux;
     meter.joules+=dx[j]*9810.*flux*dh;
    }
-   if(p.natural&&!q.natural)record(k,0,flux);
-   if(q.natural&&!p.natural)record(b,flux,0);
+   if(p.natural&&!q.natural)record(k,0,flux,j);
+   if(q.natural&&!p.natural)record(b,flux,0,j^1);
+   if(scope::recording)scope::face(a.x*8+u,a.y*8+v,j,flux);
    p.delta-=flux;q.delta+=flux;list(b);moved+=flux;
    p.u+=dx[j]*flux;p.v+=dy[j]*flux;
   }

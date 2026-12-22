@@ -18,3 +18,8 @@ body #hud #fieldPhone #pacing canvas{display:block;height:39px!important}
 @media(max-height:650px),(max-width:750px){#fieldPhone{transform:translateY(-50%) scale(.81);transform-origin:right center}}
 @media(max-height:450px),(max-width:540px){#fieldPhone{transform:translateY(-50%) scale(.64)}}
 body #hud #fieldPhone header{position:static;display:flex;justify-content:space-between;align-items:center;width:auto;margin:0;padding:0;background:none;border:0}
+#fieldPhone #flowLoad{margin-top:8px;padding:7px 9px;background:#001524b0;border-radius:10px;white-space:pre-line;font-size:10px;line-height:1.45}
+#flowLoad strong{color:var(--hot);font-size:10px;letter-spacing:-.025em}
+#flowLoad i{display:block;margin:4px 0 5px;height:4px;border-radius:4px;background:linear-gradient(to right,var(--hot) var(--load),#304456 var(--load))}
+@media(max-height:810px){#hud #fieldPhone{top:50%;font-size:10px;line-height:1.3;padding-block:14px 9px}#fieldPhone h3{margin:4px 0}}
+@media(max-height:585px){#hud #fieldPhone footer{display:none}}

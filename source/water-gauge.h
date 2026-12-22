@@ -48,6 +48,9 @@ enum Flags {Partial=1,Measured=2,Natural=4};
 constexpr int limit=flood::capacity*64;
 float data[8+3*limit];
 int slots[2*limit];
+// Direction of the strongest crossing on each side of a natural basin.
+float boundary[4];
+API(waterBoundary) float* boundaryFlow(){return boundary;}
 int count;
 int &address(int x,int y){
  U slot=seed(x,y)&(2*limit-1);
@@ -85,6 +88,8 @@ void body(int x,int y,bool natural){
   const auto &e=flood::exchanges[k];
   if(natural&&flood::awake&&e.tick==flood::revisionTick){
    data[4]+=e.in*30;data[5]+=e.out*30;
+   if(e.in>boundary[0]){boundary[0]=e.in;boundary[1]=e.inlet;}
+   if(e.out>boundary[2]){boundary[2]=e.out;boundary[3]=e.outlet;}
   }
  };
  add(x,y);
@@ -120,7 +125,7 @@ API(waterSurvey) float* inspectBody(int x,int y){
  static U prior,step;
  if(data[0]==Finite&&prior==revision&&step==epoch&&address(x,y))return data;
  if(data[0]==Finite)memset(slots,0,sizeof slots);
- memset(data,0,8*sizeof(float));count=0;
+ memset(boundary,0,sizeof boundary);memset(data,0,8*sizeof(float));count=0;
  if(planet::id||ab(float(x))>30000000||ab(float(y))>11000000||waterDepth(x,y)<=0)return data;
  prior=revision;step=epoch;
  float east,north;
@@ -133,9 +138,76 @@ API(waterSurvey) float* inspectBody(int x,int y){
   for(int i=range.start;i<range.end;i++){
    auto &s=regions::list[i];
    if(!s.end||s.distance2(x,y)>=sq(s.r)||s.connected(x,y)<0||regional::sealed(s))continue;
-   data[0]=Regional;break;
+   // Walk the same decreasing arrival times as the regional wave.
+   // Only trace the wet part of this component, never bridge a dry sill.
+   int k=s.connected(x,y);
+   push(x,y,freeSurface(x,y));
+   for(int hop=0;hop<regions::side*2;hop++){
+    int next=k;
+    for(int b=-1;b<=1;b++)for(int a=-1;a<=1;a++){
+     int u=k%regions::side+a,v=k/regions::side+b;
+     if(U(u)>=regions::side||U(v)>=regions::side)continue;
+     int j=u+v*regions::side;
+     if(s.route[j]>0&&s.route[j]<s.route[next])next=j;
+    }
+    if(next==k)break;
+    k=next;
+    float pitch=s.r/float(regions::half);
+    float a=s.x+(k%regions::side-regions::half)*pitch,b=s.y+(k/regions::side-regions::half)*pitch;
+    if(regional::surface(a,b)<=terrainZ(a,b))break;
+    push(a,b,freeSurface(a,b));
+   }
+   data[0]=Regional;data[1]=count;break;
   }
  }else if(district::channel(x,y)<0)data[0]=Unresolved;
  return data;
 }
 }
+
+// Read only allocated cells and moving region IDs, once per phone refresh.
+// 0–2 active surface, passage and regional counts, 3–6 gross lateral,
+// exported, upward and downward m³/s, 7 finite storage, 8–19 boundaries,
+// 20 pool saturation, 21 lifetime exports across the current flood ledger.
+namespace runoff { namespace scope {
+API(waterActivity) double* activity(int east,int north,int i,int j,int cave){
+ memset(report,0,sizeof report);
+ if(ready&&version==revision&&nearby(east,north)){
+  for(int k=3;k<7;k++)report[k]=sample[k];
+  if(x==i&&y==j&&below==bool(cave))
+   for(int k=8;k<20;k++)report[k]=sample[k];
+ }
+ ready=false;armed=true;version=revision;cx=east;cy=north;x=i;y=j;below=cave;
+ for(int n=0;n<movingCount;n++){
+  int k=moving[n];
+  if(nearby(river::px(k),river::py(k)))++report[0];
+ }
+ for(int n=0;n<flood::used;n++){
+  auto &a=flood::patches[n];
+  if(sq(8.f*a.x-cx)+sq(8.f*a.y-cy)>sq(radius+12))continue;
+  for(int k=0;k<64;k++){
+   auto &p=flood::pool[64*n+k];
+   if(!nearby(8*a.x+(k&7),8*a.y+(k>>3)))continue;
+   report[7]+=p.water;
+   if(flood::awake&&p.listed)++report[0];
+  }
+ }
+ for(int n=0;n<passage::size;n++){
+  auto &a=passage::layer[n];
+  if(!nearby(a.x,a.y))continue;
+  report[7]+=a.extra;
+  if(a.listed&&passage::work())++report[1];
+ }
+ for(int n=0;n<passage::inFlight;n++){
+  auto &a=passage::layer[passage::movingCells[n]];
+  if(!a.listed&&nearby(a.x,a.y))++report[1];
+ }
+ for(int n=0;n<regions::active;n++){
+  auto &s=regions::list[regions::moving[n]];
+  if(s.distance2(cx,cy)<=sq(radius+s.r))++report[2];
+ }
+ report[20]=limited||flood::limited||reach::clipped;
+ report[21]=flood::escaped;
+ return report;
+}
+API(stopWaterActivity) void stop(){armed=ready=false;}
+}}

@@ -411,6 +411,7 @@ void exchange(){
     float difference=(n.level-flood::height(id))+a.extra-p.water;
     float flux=difference>0?flood::transfer(a.extra,difference):-flood::transfer(p.water,-difference);
     if(flux){
+     if(scope::recording)scope::shaft(a.x,a.y,flux);
      p.water+=flux;a.delta-=flux;
      flood::list(id);flood::wake();flood::patches[id>>6].stamp=++epoch;
      moved+=ab(flux);finite=true;
@@ -433,7 +434,9 @@ void exchange(){
     // mountain lakes. No water is removed when an edge goes to sleep.
     if(drop<=.00025f)return;
     float flux=mn(remaining,flood::transfer(mn(a.extra,mn(aperture,top(a)-sill)),drop));
-    if(flux>0){remaining-=flux;a.delta-=flux;b.delta+=flux;moved+=flux;wake(b);}
+    if(flux>0){
+     if(scope::recording)scope::face(a.x,a.y,k,flux,true);
+     remaining-=flux;a.delta-=flux;b.delta+=flux;moved+=flux;wake(b);}
    });
   }
   a.scanned=mx(a.scanned,top(a)+.5f);

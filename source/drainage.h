@@ -408,6 +408,7 @@ API(restoreFlow) void restoreFlow(int count){
  }
  river::lake::rebuild();reach::sync();schedule();stored=false;++epoch;
 }
+#include "water-scope.h"
 #include "flood.h"
 #include "region-flow.h"
 // Open channels above or below ground use the same wetting front,
@@ -466,8 +467,10 @@ int runFlow(float seconds,bool localOnly){
  // Round at sub-microsecond boundaries instead of losing a whole step.
  while(remainder+1.e-7f>=dt&&active()){
   remainder=mx(0,remainder-dt);
+  scope::begin();
   if(flood::awake){flood::awake=flood::tick();stored=false;++epoch;}
   passage::tick();
+  scope::recording=false;
   if(!surface())continue;
   bool changed=river::lake::previous>0||river::lake::filling();
   river::lake::tick(dt);

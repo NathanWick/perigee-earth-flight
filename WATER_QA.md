@@ -155,3 +155,14 @@ opens a distant 12 km river basin. It compares surface dimensions under
 the same simulated 65 ms frame intervals, checks the active water bit,
 captures the phone and tests High detail. This is a quality regression
 test, not a measurement of device frame rate.
+
+## Field phone transport and cost
+
+Run `node source/test-crater-scope.mjs` to compare a cut riverbed with
+an intact river, then release 1,500 m³ from a lake through a plugged ridge
+into a 240 m crater. Check downstream arrival, both sides of a gallery
+cross-section, inventory, exports and the number of allocated layers.
+The 2 mile survey samples one 30 Hz tick on request. Gross movement counts
+each lateral transfer, so it can exceed net change in storage. The arrows
+show the strongest inlet and outlet on the north-up compass. The CPU
+percentage compares smoothed global flow time with 16.67 ms at 60 FPS.

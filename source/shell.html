@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=180">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
 <link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=171">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=182">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=183">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=157">
 <link rel="stylesheet" href="./god.css?v=177">
@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="./kits.css?v=171">
 <link rel="stylesheet" href="./water-gauge.css?v=171">
 <link rel="stylesheet" href="./cinema.css?v=172">
-<link rel="stylesheet" href="./phone.css?v=177">
+<link rel="stylesheet" href="./phone.css?v=183">
 </head>
 <body class="parked walking">
 <div id="geoFilm" hidden role="dialog" aria-modal="true" aria-label="Earth fast travel">
@@ -541,6 +541,10 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="183">
+   <h3>Follow the water</h3>
+   <p>The phone measures water activity within two miles. Water CPU shows how much of a 60 FPS frame the solver uses worldwide. On the compass, green arrows point in and orange arrows point out. Excavated riverbeds now retain finite water until it reaches a real outlet.</p>
+  </article>
   <article data-release="182">
    <h3>Water at calendar speed</h3>
    <p>Fast forward a river-fed basin or a pressure tank with the world clock. Local water keeps working through small transfers until it settles. The phone shows any remaining catch-up time when you scan water.</p>
@@ -1441,7 +1445,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=179"></script>
-<script src="./boot.js?v=182"></script>
+<script src="./boot.js?v=183"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -1453,10 +1457,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./universe.js?v=171"></script>
 <script src="./scene.js?v=176"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./alpine.js?v=182"></script>
+<script src="./alpine.js?v=183"></script>
 <script src="./ecology.js?v=140"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=171"></script>
-<script src="./flight.js?v=180"></script>
+<script src="./flight.js?v=183"></script>
 <script src="./lives.js?v=171"></script>
 <script src="./world-bestiary.js?v=171"></script>
 <script src="./tracking.js?v=171"></script>
@@ -1506,7 +1510,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./plumbing.js?v=171"></script>
 <script src="./plumbing-art.js?v=171"></script>
 <script src="./water-gauge.js?v=176"></script>
-<script src="./phone-water.js?v=179"></script>
-<script src="./phone.js?v=182"></script>
+<script src="./phone-water.js?v=183"></script>
+<script src="./phone.js?v=183"></script>
 </template>
 <script src="./world-vault.js?v=178" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>

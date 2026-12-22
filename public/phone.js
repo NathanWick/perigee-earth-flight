@@ -3,7 +3,7 @@
 globalThis.fieldPhone=(()=>{
  const phone=document.createElement('aside'),pane=$('pacing')
  phone.id='fieldPhone';phone.hidden=true
- phone.innerHTML='<header>FIELD PHONE <span>● LIVE</span></header><h3></h3><section></section><footer></footer>'
+ phone.innerHTML='<header>FIELD PHONE <span>● LIVE</span></header><h3></h3><section></section><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer>'
  $('hud').append(phone)
  const title=phone.querySelector('h3'),body=phone.querySelector('section'),stats=phone.querySelector('footer')
  let flight=false,active=false,next=0,water=false,mesh=''
@@ -50,6 +50,24 @@ globalThis.fieldPhone=(()=>{
    'Cover index  '+num(density*100)+'%','Field drift  16 E · 5 N m/s',
    'Regional blend  '+num(smooth(10500,56000,p.h)*100)+'%']}
  }
+ function flowLoad(p,aimed){
+  const meter=$('flowLoad')
+  const a=aimed?phoneWater.activity:phoneWater.monitor(p)
+  meter.hidden=!a
+  if(!a)return
+  const ms=alpine.waterCPU,percent=Math.round(ms*6)
+  const format=x=>x.toLocaleString('en-US',{maximumFractionDigits:2})
+  meter.querySelector('strong').textContent='Water CPU · '+ms.toFixed(2)+' ms · '+percent+'% of 60 FPS'
+  meter.style.setProperty('--load',Math.min(100,percent)+'%')
+  meter.style.setProperty('--hot',percent>40?'#ff997f':percent>15?'#ffd36d':'#73f7cd')
+  const lines=['2 mi · '+num(a[0])+' surface · '+num(a[1])+' tunnel']
+  if(a[2])lines.push(num(a[2])+' regional fronts')
+  if(a[7]||a[3])lines.push(format(a[7])+' m³ stored · '+format(a[3])+' m³/s moved')
+  if(a[5]||a[6])lines.push('Shaft ↑ '+format(a[5])+' ↓ '+format(a[6])+' m³/s')
+  if(a[4]||a[21])lines.push('To river/sea '+format(a[4])+' m³/s','World exports '+format(a[21])+' m³')
+  if(a[20])lines.push('Water grid at capacity')
+  meter.querySelector('div').textContent=lines.join('\n')
+ }
  function inspect(p,W,H,alpha){
   const m=alpine.hydro(),probe={}
   const terrain=p.walk?fieldcraft.inspectText(30,probe):''
@@ -57,6 +75,7 @@ globalThis.fieldPhone=(()=>{
   const sky=inside?null:cloud(p,m)
   const wet=!inside&&!sky&&phoneWater.inspect(p,W,H)
   water=!!wet
+  flowLoad(p,!inside&&!sky)
   const info=inside?{title:'Inside ship',lines:[
    'Aim through a window to scan outside',
    num(s.h)+' m altitude · '+num(s.v)+' m/s'
