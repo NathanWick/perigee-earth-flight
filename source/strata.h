@@ -45,9 +45,10 @@ void insert(Span *p,int &n,Span a){
 }
 bool raiseFloor(int,int,float);
 bool canCut(int i,int j){
- // Match the hand shovel's shoreline allowance. Stopping half a metre
- // inland left a solid, invisible sill in an otherwise open outlet.
- return !modified(i,j)&&land(i+.5f,j+.5f)>=.93f&&shoreDistance(i+.5f,j+.5f)>=-1.5f;
+ // A channel outline describes surface water, not the material below it.
+ // Look up actual solid spans in digVolume. Keep foundations and the
+ // ocean boundary protected in both preview and committed cuts.
+ return !modified(i,j)&&land(i+.5f,j+.5f)>=.93f;
 }
 // Tagged laser strokes store diameter and absolute centimetres together.
 // Existing shafts, passages and fixed grades retain their original values.
