@@ -4,9 +4,9 @@ import base64,json,sys
 from playwright.sync_api import sync_playwright
 root=Path(sys.argv[1])
 city=root/sys.argv[2]
-out=root/'effects'
+out=root/('terrain' if sys.argv[2]=='sculpt' else 'effects')
 out.mkdir(exist_ok=True)
-cameras=json.loads((city/'cameras.json').read_text())
+cameras={} if sys.argv[2] in ('dig','sculpt') else json.loads((city/'cameras.json').read_text())
 def section(name,start,end):
  s=Path('public/'+name+'.js').read_text()
  a=s.index(start)
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
   return canvas.toDataURL('image/jpeg',.96).split(',')[1]
  }
 }''')
- for directory,frames in [(city,cameras),(root/'finaldig',range(72))]:
+ for directory,frames in [(city,cameras),(city,range(48)) if sys.argv[2]=='sculpt' else (root/'dig2',range(120)) if sys.argv[2] in ('dig','sculpt') else (root/'finaldig',range(72))]:
   for i in frames:
    img=directory/f'{int(i):04d}.jpg'
    data=page.evaluate('drawShot',[base64.b64encode(img.read_bytes()).decode(),cameras.get(i),int(i)])
