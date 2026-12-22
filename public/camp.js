@@ -4279,7 +4279,7 @@ const fieldcraft=(()=>{
  const usePrompt=document.createElement('button')
  usePrompt.id='objectUse';usePrompt.hidden=true
  usePrompt.onclick=()=>beamKey('Enter')
- $('pilot').append(usePrompt)
+ $('controlDock').append(usePrompt)
  let lastTools='',outOfView=false
  // A tap clears one target. A held stroke also samples between frames.
  let target=null,flashAt=-10,lastSculpt=-10

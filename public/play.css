@@ -818,3 +818,30 @@ body:not(.walking) #hud #toolBadge{top:72px}
  #hud #toolBadge{top:16%;font-size:16px;max-width:75vw}
  #activeIcon{display:none}
 }
+
+/* One in-play location for feedback and additional controls. */
+body #hud #controlDock #note{
+ position:static;transform:none;white-space:normal;box-sizing:border-box;
+ width:fit-content;max-width:min(290px,100%);padding:7px 10px;text-align:left;
+ font:600 clamp(12px,1vw,15px)/1.35 Space,system-ui;transition:none;animation:none
+}
+body #hud #controlDock #note:empty,body.gamepad.walking #hud #padHints:not([hidden]){display:none!important}
+#waterAdvance:not([hidden]){
+ position:fixed;z-index:500;left:50%;top:12px;transform:translateX(-50%);display:flex;
+ align-items:center;gap:10px;background:#082332;color:#b5ffe7;font:15px Space,system-ui;
+ border:1px solid #78ddc5;border-radius:20px;padding:9px 16px;pointer-events:none
+}
+#waterAdvance::before{
+ content:"";width:16px;height:16px;border:2px solid;border-radius:50%;
+ background:linear-gradient(currentColor,currentColor) center 2px/2px 7px no-repeat;
+ animation:waterClock 1s steps(12) infinite
+}
+@keyframes waterClock{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#waterAdvance::before{animation:none}}
+body #hud #controlDock :is(#leashPrompt,#exit,#interact,#objectUse){
+ position:static;transform:none;max-width:100%;white-space:normal;
+ font:600 14px/1.35 Space,system-ui;padding:6px 10px;color:#d1f6ff;
+ border-radius:12px;background:#082332e8;text-align:left
+}
+body #hud #controlDock :is(#exit,#interact,#objectUse){pointer-events:auto}
+#hud:has(#objectUse[data-seat=true]:not([hidden])) #controlCard{display:none}

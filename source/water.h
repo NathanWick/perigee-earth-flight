@@ -26,10 +26,14 @@ void shore(Point a,Point b,Point c,Point d){
   V bankAtWater=bank.p+projectRay({0,0,wet.z-bank.z});
   wet.p=mix(wet.p,bankAtWater,u);
   wet.bed=mix(wet.bed,bank.bed,u);
-  // Fade the last shallow triangle into the soil. Preserve the full
-  // opacity on exposed wave fronts and the water material range 10..50.
-  float coverage=mix(.24f,1.f,sm(0,.10f,wet.z-wet.bed));
-  wet.color=(wet.color&0xffffff)|(U(10+coverage*((wet.color>>24)-10))<<24);
+  // Hold the local opacity up to the contact. Short breaking
+  // crests follow the moving wave only at an actual uphill shore.
+  if(bank.bed>=wet.z&&wet.bank&&!wet.bank->local){
+   float crest=sm(.32f,.86f,sin1(wet.bank->i*.67f+wet.bank->j*.93f+T*2.7f));
+   U c=wet.color;
+   V water={float(c&255),float(c>>8&255),float(c>>16&255)};
+   wet.color=(c&0xff000000)|(pack(mix(water,rgb(0xedfffc),crest*.92f))&0xffffff);
+  }
   return wet;
  };
  Point v[]={a,b,c,d},out[5],lip[2];int n=0,sides=0;
@@ -207,6 +211,7 @@ void draw(){
    }
   }
   p.water=a.edge<0&&d2<96*96;
+  p.bank=&a;
   if(clipBanks&&!p.water){
    p.bank=a.edge>=4?&a:nullptr;
    p.z=p.bed=a.z;p.p=gridCam(offset,a.z-d2/12742000);p.color=0;
@@ -247,7 +252,7 @@ void draw(){
    float reflect=sq(glancing)*(.53f+.11f*wave);
    // Fade opacity as well as displacement. The old +1-f forced
    // outlying triangles completely opaque at the boundary.
-   float alpha=f*sm(0,.085f,a.bed)*sat(.36f+sm(.1f,5,a.bed)*.52f+reflect+foam);
+   float alpha=f*sm(0,.015f,a.bed)*sat(.59f+sm(.1f,5,a.bed)*.52f+reflect+foam);
    V tint=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,a.bed))*(1+.104f*wave);
    tint=mix(tint,rgb(0x076383),.40f*sm(.24f,2.6f,a.bed));
    tint=mix(tint,Z>=z?mix(rgb(0x91c7df),haze,wet):rgb(0x7cd6dc),reflect);

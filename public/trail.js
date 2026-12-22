@@ -181,7 +181,7 @@ const trail=(()=>{
  'M3 22 12 13l7 7-9 9-2-5ZM11 10l3-3 11 11-3 3ZM19 11l9-9m-6 12 7-5m-13-1 5-6',
  'M10 8h12v17H10ZM6 9h4v12H4ZM22 9h4l2 12h-6ZM12 26v4m8-4v4']
  const html=(tag,id,host,content='')=>{const el=document.createElement(tag);el.id=id;el.innerHTML=content;host.append(el);return el}
- const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',$('pilot')),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
+ const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',$('controlDock')),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
  const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · 3 logs and full health</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="tradeGoods">Trade</button><button id="later">Close</button></div>')
  const gearBox=html('div','outfit',$('trailBag'))
  $('trailBag').querySelector('h2').after(gearBox)
@@ -790,7 +790,7 @@ const trail=(()=>{
  $('gradeMode').onclick=()=>beamMode===2?forge.trench.choose():forge.grade.choose()
  $('dryBank').onclick=()=>{forge.grade.choose(4);notify('Tap the river, then paint the bank')}
  $('brushRange').oninput=e=>{
-  const sizes=shaping()?[1,2,3,6,10]:[3,6,10]
+  const sizes=shaping()?forge.laserSizes:forge.shovelSizes
   const current=sizes.indexOf(shaping()?forge.laserWidth:forge.shovelRadius)
   const diff=Number(e.target.value)-current
   for(let j=0;j<Math.abs(diff);j++)resizeShovel(Math.sign(diff))
@@ -801,13 +801,13 @@ const trail=(()=>{
   $('shovelDown').textContent=ctl?'↓':'['
   $('shovelUp').textContent=ctl?'↑':']'
   $('radiusKey').textContent=(ctl?'D-pad · ':'')+(laser&&beamMode===2?'Width':laser&&beamMode===1?'Size':'Radius')
-  const scale=laser?[1,2,3,6,10]:[3,6,10]
+  const scale=laser?forge.laserSizes:forge.shovelSizes
   $('brushRange').max=scale.length-1
   $('brushRange').value=scale.indexOf(radius)
   $('brushRange').setAttribute?.('aria-valuetext',radius+' metres')
   $('shovelRadius').textContent=radius+' m'
   $('shovelLess').disabled=radius===(laser?1:3)
-  $('shovelMore').disabled=radius===10
+  $('shovelMore').disabled=radius===scale.at(-1)
  }
  function resizeShovel(dir){
   if(paused||panel||!enabled())return false
@@ -2113,7 +2113,7 @@ const trail=(()=>{
   }
   for(const o of actors){
    const d=distance(o,x,y)
-   if(d>32||d<1||!clear(o,x,y))continue
+   if(d>32||d<1||Math.abs(o.z-c[21]-p.h)>32||!clear(o,x,y))continue
    const pt=pointInView(p,o.x-x,o.y-y,o.z+2.17-c[21]-p.h)
    if(!pt||pt[1]<86*dpr)continue
    let label=o.kind===3?'Sentinel':rangers[o.kind-4]+'  ·  '+['Water','Wildlife','Survey'][o.kind-4]

@@ -1070,7 +1070,14 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    sidelight*=1.-.19*floodplain.y;
    hill=mix(hill,bio*sidelight,w);
   }
-  vec3 beach=mix(ocean,mix(sand,hill,smoothstep(.07,.32,land)),smoothstep(.002,.08,land));
+  // Same material boundaries as the surface. Filter only across
+  // the projected pixel footprint, with foam on the wet side.
+  float coastAA=clamp(.5*fwidth(land),.0002,.028);
+  float shoreLine=smoothstep(.046-coastAA,.046+coastAA,land);
+  float drySand=smoothstep(.17-coastAA,.17+coastAA,land);
+  float breaker=smoothstep(.033,.046,land)*smoothstep(.42,.77,wave.x)*(1.-smoothstep(8.,42.,mapScale*R));
+  vec3 surf=mix(ocean,vec3(.86,.99,.98),breaker*.78);
+  vec3 beach=mix(surf,mix(sand,hill,drySand),shoreLine);
   vec3 canyon=mix(mix(ocean,hill,land),beach,shoreDetail);
   if(world.x==0.&&survey.z>0.&&land>.02){
    float pixel=max(length(pdx),length(pdy));

@@ -495,6 +495,14 @@ void emit(V a,V b,V c,U x,U y,U z){
  verts[count++]={a,x};verts[count++]={b,y};verts[count++]={c,z};
 }
 namespace portrait { bool active;void sample(V,V,V,U,U,U); }
+bool insideGuard(V a,V b,V c){
+  float farZ=mx(a.z,mx(b.z,c.z))+guard;
+  if(farZ<0)return false;
+  float w=farZ*aspect+guard,v=farZ*viewScale+guard;
+  if(mn(a.x,mn(b.x,c.x))>w||mx(a.x,mx(b.x,c.x))< -w||
+     mn(a.y,mn(b.y,c.y))>v||mx(a.y,mx(b.y,c.y))< -v)return false;
+  return true;
+}
 void tri(V a,V b,V c,U x,U y,U z){
  if(completeRig||cachedGrove){
   if(portrait::active)portrait::sample(a,b,c,x,y,z);
@@ -504,11 +512,7 @@ void tri(V a,V b,V c,U x,U y,U z){
  if(guard>0){
   // Defer near clipping to WebGL. Geometry currently just behind the
   // eye can enter the view before this batch next needs to be rebuilt.
-  float farZ=mx(a.z,mx(b.z,c.z))+guard;
-  if(farZ<0)return;
-  float w=farZ*aspect+guard,v=farZ*viewScale+guard;
-  if(mn(a.x,mn(b.x,c.x))>w||mx(a.x,mx(b.x,c.x))< -w||
-     mn(a.y,mn(b.y,c.y))>v||mx(a.y,mx(b.y,c.y))< -v)return;
+  if(!insideGuard(a,b,c))return;
   emit(a,b,c,x,y,z);return;
  }
  if(mx(a.z,mx(b.z,c.z))<.055f)return;
@@ -534,7 +538,7 @@ void tri(V a,V b,V c,U x,U y,U z){
 float groundAt(float,float);
 #include "grove.h"
 void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
-struct Grid{V p;V col;V local;float cover;};
+struct Grid{V p;V col;V local;float cover,edge;};
 int N=36,firstRing=0;
 // Visibility controls the outer footprint. Detail controls the distance
 // at which the renderer can simplify a mesh within that footprint.
@@ -767,14 +771,15 @@ struct WaterPaint{
   float glint=fineWater*sat(dot(mirrored,grove::star));
   for(int j=0;j<6;j++)glint*=glint;
   water=water+mix(V{217,221,192},V{330,149,45},grove::dusk)*(glint*sm(-.016f,.036f,grove::star.z)*(1-wet));
-  float ratio=(flow.depth>=0||bank<1?1:weight)*sm(.4f,-.45f,r);
-  if(flow.depth>=0)ratio*=sm(0,.19f,flow.depth);
+  float ratio=r<=0?(flow.depth>=0||bank<1?1:weight):0;
   color=mix(color,water,ratio);diffuse=diffuse*(1-ratio);
  }
  if(soil<1){
   V sea=seaColor(x,y,fineWater);
-  color=mix(sea,mix(rgb(0xe4ce9b),color,sm(.07f,.32f,soil)),sm(.002f,.08f,soil));
-  diffuse=diffuse*(sm(.07f,.32f,soil)*sm(.002f,.08f,soil));
+  if(soil<.046f){color=sea;diffuse={};}
+  else if(soil<.17f&&flow.depth<=0&&bank>0&&(!weight||river>0)){
+   color=light(rgb(0xe4ce9b),.38f+.19f*a);diffuse={};
+  }
  }
  return {color,diffuse,n};
 }
@@ -1029,6 +1034,12 @@ V soilInk(V col,float x,float y){
  if(ab(dz)<.005f)return col;
  return mix(col,rgb(dz>0?0xffbb36:0x389eff),.5f+.35f*sm(0,1,ab(dz)));
 }
+// Use the simulated wet mask wherever it is authoritative. Outside
+// solved areas the survey supplies signed distance to the actual bank.
+float wetEdgeOf(const WaterPaint &g,runoff::Sample f){
+ if(f.depth>=0)return f.depth>.001f?-.5f:.5f;
+ return mn((g.soil-.046f)*2200,mn(g.bank,g.weight?g.river:99999.f));
+}
 void groundFace(const Grid &a,const Grid &b,const Grid &c){
  // Apertures are cut by the same metre mask as voxel buildings.
  // Keep the exterior continuous until the corresponding walls are resident.
@@ -1051,8 +1062,27 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   U rgb=pack(ink*shade);
   return p.cover>=1?rgb:(rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
  };
- if(radialTerrain)emit(a.p,b.p,c.p,tint(a),tint(b),tint(c));
- else tri(a.p,b.p,c.p,tint(a),tint(b),tint(c));
+ // Cull the parent once so clipping cannot drop a single shore fragment.
+ if(!radialTerrain&&guard>0&&!insideGuard(a.p,b.p,c.p))return;
+ auto face=[&](const Grid &u,const Grid &v,const Grid &w){
+  if(radialTerrain||guard>0)emit(u.p,v.p,w.p,tint(u),tint(v),tint(w));
+  else tri(u.p,v.p,w.p,tint(u),tint(v),tint(w));
+ };
+ // Clip only mixed triangles. Both materials share the identical
+ // intersection and depth, with independent colour on either side.
+ bool A=a.edge<0,B=b.edge<0,C=c.edge<0;
+ if((A==B&&B==C)||regolith::active||count>CAP-12000){face(a,b,c);return;}
+ auto split=[&](Grid u,Grid v,Grid w){
+  auto edge=[&](Grid q){
+   float t=mn(.99f,mx(.01f,u.edge/(u.edge-q.edge)));
+   return Grid{mix(u.p,q.p,t),u.col,mix(u.local,q.local,t),u.cover,0};
+  };
+  Grid e=edge(v),f=edge(w);
+  face(u,e,f);
+  e.col=v.col;e.cover=v.cover;f.col=w.col;f.cover=w.cover;
+  face(e,v,w);face(e,w,f);
+ };
+ if(B==C)split(a,b,c);else if(A==C)split(b,c,a);else split(c,a,b);
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
@@ -1132,15 +1162,15 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
 // distant longitudes. Keep half-metre *indices* exact. Interpolate only
 // an unrepresentable coordinate, between the same two survey samples on
 // every ring. Preserve every original sample and the fine axis of detail.
-struct TerrainNode {float z,depth,cover;V color;};
+struct TerrainNode {float z,depth,cover;V color;float edge;};
 TerrainNode blendNode(TerrainNode a,TerrainNode b,float t){
- return {mix(a.z,b.z,t),mix(a.depth,b.depth,t),mix(a.cover,b.cover,t),mix(a.color,b.color,t)};
+ return {mix(a.z,b.z,t),mix(a.depth,b.depth,t),mix(a.cover,b.cover,t),mix(a.color,b.color,t),mix(a.edge,b.edge,t)};
 }
 TerrainNode terrainNode(int level,int i,int j,float step,bool paint,bool walking=false){
  auto get=[&](int a,int b){
   const auto &s=fetch(level,a,b,step,paint);
   float z=walking?s.bed+mn(0,s.water.lift):s.z;
-  return TerrainNode{z,s.depth,s.cover,paint?s.material.lit():haze};
+  return TerrainNode{z,s.depth,s.cover,paint?s.material.lit():haze,paint&&!regolith::active?wetEdgeOf(s.ground,s.water):1};
  };
  auto spacing=[](int k){
   unsigned n=k<0?-k:k;
@@ -1248,7 +1278,7 @@ void terrain(bool streaming=false){
    V a={east,north,z-d*d/12742000};
    auto &p=grid[j+N][i+N];
    lattice[level][j+N][i+N]=a;
-   p.p=terrainCam(a);p.local=a;p.cover=node.cover;
+   p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;
    if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
     // At high latitudes the grid can end before 9 km. Midday software
     // frames skip the local lighting pass, so seal the outer nodes too.

@@ -661,9 +661,9 @@ function expeditionHUD(){
   $('route').textContent=s.dashTime>0&&s.v>3.2&&!s.wings&&!s.swim&&!s.falling?'SPRINT':d>17?'SHIP  ·  '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
   if(airborne){
    $('height').textContent=integer.format(s.jump);$('hu').textContent='m'
-   $('hs').style.setProperty('--level',sat(s.jump/175)*100+'%')
+   $('hs').style.setProperty('--level',sat(s.jump/(s.riding?175:6000))*100+'%')
    $('ss').style.setProperty('--level',sat(s.v/51)*100+'%')
-   $('route').textContent=s.gliding?'LANDING':s.jump>=174.9?'FLIGHT LIMIT':s.v>18?'BOOST':''
+   $('route').textContent=s.gliding?'LANDING':s.jump>=(s.riding?174.9:5999.9)?'FLIGHT LIMIT':s.v>18?'BOOST':''
   }
   if(s.skydive)$('route').textContent=''
   $('route').hidden=!$('route').textContent

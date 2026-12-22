@@ -393,7 +393,7 @@ const padText=(()=>{
   const delta=btn[12]||y<-.55?-8:btn[13]||y>.55?8:btn[14]||x<-.55?-1:btn[15]||x>.55?1:0
   if(delta&&(held!==delta||now>=again)){
    again=now+(held===delta?140:370)
-   i=(i+delta+40)%40
+   i=delta===8?(i-i%8+8)%40:(i+delta+40)%40
    box.children[i+1].focus()
   }
   held=delta;return true

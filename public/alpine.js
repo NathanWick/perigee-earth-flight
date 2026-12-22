@@ -1,6 +1,8 @@
 // One surface model feeds the CPU and GPU. The on-foot camera and all
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
+ let settling=false,waitUntil=0
+ const overhead={active:false,levels:5,bakes:0,reuses:0}
  let avatar,waterSeconds=0,waterDebt=0,waterRevision,hydraulicCPU=0,waterCost=0
  let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
@@ -134,7 +136,7 @@ const alpine=(()=>{
   return p.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x+e,y+n,z):z
  }
  // Keep the volume in front of the ship until it clears the upper deck.
- const weight=p=>m&&p.body===(globalThis.groundId||0)?smooth(8200,4750,p.h/(p.blendScale||1)):0
+ const weight=p=>m&&p.body===(globalThis.groundId||0)?(p.walk&&p.h<6050?1:smooth(8200,4750,p.h/(p.blendScale||1))):0
  // Exact nested lattices in the same metre chart as the surface renderer.
  // Only one slice (1,024 points) per frame, including during a fast descent.
  const bands=[[128,22000,16800,3800],[32,14500,11500,3500],[8,8200,5800,1950]]
@@ -533,12 +535,12 @@ const alpine=(()=>{
    if(info&&/SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))return null
   }
   const program=gl.createProgram()
-  function attach(type,src){
+  function attach(type,src,destination=program){
    const shader=gl.createShader(type)
    gl.shaderSource(shader,'#version 300 es\nprecision highp float;\n'+src)
    gl.compileShader(shader)
    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
-   gl.attachShader(program,shader);gl.deleteShader(shader)
+   gl.attachShader(destination,shader);gl.deleteShader(shader)
   }
   attach(gl.VERTEX_SHADER,`
    layout(location=0) in vec3 pos;
@@ -1212,7 +1214,83 @@ const alpine=(()=>{
    gl.enable(gl.DEPTH_TEST)
    gl.disable(gl.STENCIL_TEST)
   }
+  // All submitted objects share a five-level overhead image. Keep opaque
+  // colour and depth together. The live pass writes into a separate copy
+  // so water, moving actors and effects never become part of a stale page.
+  let page=null,resolve=null
+  function discardPage(){
+   if(!page)return
+   for(const t of [page.base,page.live]){
+    gl.deleteFramebuffer(t.fb);gl.deleteTexture(t.color);gl.deleteRenderbuffer(t.depth)
+   }
+   page=null
+  }
+  function pageTarget(w,h,levels){
+   const fb=gl.createFramebuffer(),color=gl.createTexture(),depth=gl.createRenderbuffer()
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+   gl.activeTexture(gl.TEXTURE10)
+   gl.bindTexture(gl.TEXTURE_2D,color)
+   gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGBA8,w,h)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,levels-1)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+   for(const a of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,a,gl.CLAMP_TO_EDGE)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0)
+   gl.bindRenderbuffer(gl.RENDERBUFFER,depth)
+   gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH24_STENCIL8,w,h)
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,depth)
+   return {fb,color,depth,ok:gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE}
+  }
+  function overheadPage(w,h,p){
+   overhead.active=false
+   if(p.h<90||config[15]>-.975||p.depthLens||Math.min(w,h)<16){
+    if(page)page.valid=false
+    return
+   }
+   // Stay inside a fixed pixel budget and preserve native resolution.
+   const factor=Math.max(1,Math.min(2,Math.sqrt((mobile?900000:3000000)/(w*h))))
+   const a=Math.round(w*factor),b=Math.round(h*factor)
+   if(page&&(page.w!==a||page.h!==b))discardPage()
+   if(!page){
+    page={w:a,h:b,base:pageTarget(a,b,1),live:pageTarget(a,b,overhead.levels)}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+   }
+   if(!page.base.ok||!page.live.ok)return
+   if(!resolve){
+    resolve=gl.createProgram()
+    attach(gl.VERTEX_SHADER,`out vec2 uv;
+     void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}`,resolve)
+    attach(gl.FRAGMENT_SHADER,`in vec2 uv;uniform sampler2D photo;out vec4 pixel;
+     void main(){pixel=texture(photo,uv);}`,resolve)
+    gl.linkProgram(resolve)
+    if(!gl.getProgramParameter(resolve,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(resolve))
+    gl.useProgram(resolve);gl.uniform1i(gl.getUniformLocation(resolve,'photo'),10);gl.useProgram(program)
+   }
+   overhead.active=true;overhead.width=a;overhead.height=b
+   gl.viewport(0,0,a,b)
+  }
+  function finishPage(w,h){
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+   gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,page.live.color)
+   gl.generateMipmap(gl.TEXTURE_2D)
+   gl.viewport(0,0,w,h)
+   gl.disable(gl.DEPTH_TEST);gl.useProgram(resolve);gl.bindVertexArray(null)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(vao)
+  }
   function background(idle,dirty,w,h,paint){
+   if(overhead.active){
+    valid=false
+    const {base,live,w:a,h:b}=page
+    if(dirty||!page.valid){
+     gl.bindFramebuffer(gl.FRAMEBUFFER,base.fb);paint()
+     page.valid=true;overhead.bakes++
+    }else overhead.reuses++
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,base.fb)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,live.fb)
+    gl.blitFramebuffer(0,0,a,b,0,0,a,b,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0),gl.NEAREST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,live.fb)
+    return
+   }
    if(cache&&idle)target(w,h)
    if(cache&&idle){
     if(dirty||!valid){
@@ -1283,7 +1361,11 @@ const alpine=(()=>{
   function drawGround(x,y,count,w,h,air,scale,soil){
    const idle=!air&&config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
    let dirty=lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
-   if(idle){
+   if(idle||overhead.active){
+    if(overhead.active){
+     if(page.shadow!==lastShadow||page.soil!==markSoil||config[192]||config[188]||config[255]||config[245]>.005)dirty=true
+     page.shadow=lastShadow;page.soil=markSoil
+    }
     for(let i=6;i<20;i++)if(config[i]!==priorState[i])dirty=true
     for(let i=0;i<20;i++)if(emitters[i]!==priorLights[i])dirty=true
     priorLights.set(emitters)
@@ -1439,6 +1521,7 @@ const alpine=(()=>{
    gl.uniform1i(pass,0)
   }
   return (w,h,p,x,y,layer,soil)=>{
+   overhead.active=false
    if(gl.isContextLost())return false
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
@@ -1521,10 +1604,13 @@ const alpine=(()=>{
     markLand(false)
    }
    if(ground){
+    overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil)
     drawMist(layer)
+    if(overhead.active)finishPage(w,h)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
    }
+   if(page)page.valid=false
    gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
    const saved=m.reused(),split=m.stillEnd(),blocks=m.blockEnd()
    if(count*16>allocated){
@@ -2237,6 +2323,47 @@ const alpine=(()=>{
   get waterTime(){return waterSeconds},
   get waterCPU(){return waterCost},
   get localWaterBacklog(){return waterDebt},
+  get settlingWater(){return settling},
+  get waitingWater(){return settling&&performance.now()<waitUntil},
+  get overhead(){return {...overhead}},
+  // Date edits are already in simulation seconds, including while paused.
+  // Integrate reservoirs once. Replay only awake local exchanges in slices.
+  jumpWater(seconds){
+   if(!(seconds>0)||!m?.flowCalendar)return
+   const revision=m.worldRevision()
+   if(revision!==waterRevision){waterDebt=0;waterRevision=revision}
+   waterSeconds+=seconds
+   waterDebt+=seconds
+   m.flowCalendar(seconds)
+   globalThis.fieldStation?.tick?.(seconds)
+   if(settling)return
+   waitUntil=performance.now()+1500
+   const status=globalThis.document?.getElementById('waterAdvance')
+   const advance=()=>{
+    const start=performance.now()
+    if(m.worldRevision()!==waterRevision)waterDebt=0
+    while(waterDebt>1e-9){
+     const step=Math.min(.25,waterDebt)
+     if(!m.flowLocal(step)){waterDebt=0;break}
+     waterDebt-=step
+     if(performance.now()-start>=10)break
+    }
+    hydraulicCPU+=performance.now()-start
+    if(waterDebt>1e-9){
+     settling=true
+     if(status){
+      status.hidden=false
+      status.textContent='Settling water · '+(waterDebt>=86400?(waterDebt/86400).toFixed(2)+' days':Math.ceil(waterDebt)+' s')+' left'
+     }
+     requestAnimationFrame(advance)
+    }else if(settling){
+     settling=false
+     if(status)status.hidden=true
+     globalThis.worlds?.auto?.()
+    }
+   }
+   advance()
+  },
   flowStep(dt,view){
    if(!m?.flowStep)return
    const mark=performance.now()
@@ -2251,6 +2378,9 @@ const alpine=(()=>{
    const speed=typeof skyTime==='undefined'?1:skyTime.speed
    if(!(speed>0&&dt>0)){waterCost=0;return}
    const elapsed=dt*speed
+   // A long-running source may stay awake. Keep input and the camera live
+   // while its queued local work continues on the same clock.
+   if(settling){this.jumpWater(elapsed);return}
    // Time owed to a previous channel layout cannot flow through a
    // newly opened gate. Holds leave both clocks untouched.
    const revision=m.worldRevision()

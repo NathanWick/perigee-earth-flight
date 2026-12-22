@@ -15,9 +15,9 @@ function centreDepth(){
  }
  return depth
 }
-function tunnel(x,y,dx,dy,size){
+function tunnel(x,y,dx,dy,size,goal=145){
  m.resetWorld();restore([])
- const feet=-120
+ let feet=-120
  game.at(x,y)
  Object.assign(game.s,{feet,tilt:0,yaw:Math.atan2(dx,dy),jump:0})
  for(let i=0;i<Math.abs(size);i++)game.forge.laserSize(Math.sign(size))
@@ -36,12 +36,12 @@ function tunnel(x,y,dx,dy,size){
   m.finishFrame()
  }
  let last=0
- for(let n=0;n<160&&last<145;n++){
+ for(let n=0;n<goal+15&&last<goal;n++){
   const painted=n%5===0||last>50&&last<63
   if(painted)draw()
   const why=[]
   const t=game.forge.beamTrace('Dig',e=>why.push(e))
-  const ray=[x,y,feet+1.72,dx,dy,0,205]
+  const ray=[x,y,feet+1.72,dx,dy,0,goal+60]
   const hit=p=>p?new Float64Array(m.memory.buffer,p,9)[8]:null
   const a=hit(m.digRay(...ray)),b=hit(m.digFace(...ray))
   assert(t&&t.op===34&&t.d>last,'wall stopped advancing at '+last+' '+why)
@@ -54,7 +54,7 @@ function tunnel(x,y,dx,dy,size){
   assert(game.forge.beamStroke(t))
   last=t.d
  }
- assert(last>=145)
+ assert(last>=goal)
  draw()
  const end=game.forge.beamTrace('Dig').d
  assert(end>last)
@@ -68,9 +68,26 @@ function tunnel(x,y,dx,dy,size){
   Object.assign(game.s,{feet,tilt:0,yaw:Math.atan2(dx,dy),jump:0})
   draw()
   assert(Math.abs(game.forge.beamTrace('Dig').d-end)<.01)
+  // Move the scanner origin through the old boundary and several
+  // 128 m cache wraps. Resume drilling from inside the saved bore.
+  for(const travel of [49,12,73,128,128,72]){
+   assert(game.forge.move(game.s,travel,0))
+   x+=travel
+   assert(Math.abs(game.local()[0]-x)<.01)
+   feet=game.s.feet
+   draw()
+   const target=game.forge.beamTrace('Dig')
+   assert(target&&target.op===34)
+   assert(Math.abs(target.d-centreDepth())<.01,'wall after moving to '+x)
+   assert(game.forge.beamStroke(target))
+   draw()
+   assert(game.forge.beamTrace('Dig').d>target.d)
+  }
  }
 }
-tunnel(8.5,-203.5,1,0,0)
+tunnel(8.5,-203.5,1,0,0,512)
 tunnel(8.5,-203.5,0,1,-2)
 tunnel(8.5,-203.5,.6,.8,1)
-console.log('Visible tunnel ends track repeated cuts past 53, 60 and 128 m, including undo and reload')
+// A landscape radius must still cut a bore on a straight rock shot.
+tunnel(8.5,-203.5,-1,0,8)
+console.log('Visible tunnel ends track repeated cuts through 512 m, including undo, reload and oversized surface settings')

@@ -154,12 +154,18 @@ globalThis.godMode=(()=>{
  function stepMenu(step,vertical=false){
   if(layout===4){
    const n=$('godPath').children.length
-   quickIndex=(quickIndex+step*(vertical?2:1)+n)%n
+   if(!n)return
+   const next=quickIndex-quickIndex%2+2
+   quickIndex=vertical&&step>0?(next<n?next:0):(quickIndex+step*(vertical?2:1)+n)%n
    guide()
    return
   }
   if(vertical&&layout===1){
    const cols=menuOpen?2:3
+   if(step>0){
+    const next=index()-index()%cols+cols
+    return highlight(next<count()?next:0)
+   }
    step*=cols
   }
   turnDial(step)

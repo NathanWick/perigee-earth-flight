@@ -275,6 +275,7 @@ globalThis.garden=(()=>{
  function pass(dt,jump=false){
   if(room||!(dt>0))return
   tick()
+  if(jump)alpine.jumpWater?.(dt)
   globalThis.worldEvents?.step(s,dt,jump)
   globalThis.atmosphere?.sweep?.(s,alpine.hydro(),dt)
   seconds+=dt
@@ -325,7 +326,7 @@ globalThis.garden=(()=>{
   if(amount<=0)return notify('End of calendar')
   skyTime.set(skyTime.utc+amount*86400000,rate,false,true)
   pass(amount*86400,true)
-  globalThis.worlds?.auto?.()
+  if(!alpine.settlingWater)globalThis.worlds?.auto?.()
   notify(stamp())
  }
  function elapse(dt,compressed=false){

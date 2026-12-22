@@ -179,7 +179,7 @@ for(const [key,,,category] of geo.recipes){
  const t=aim(key),original=key==='armchair',before=game.forge.history().length
  game.s.third=original
  game.setTool({axe:false,pickaxe:true})
- const prompt=game.$('pilot').children.find(el=>el.id==='objectUse')
+ const prompt=game.$('controlDock').children.find(el=>el.id==='objectUse')
  frame()
  assert(!prompt.hidden&&prompt.textContent.includes('Enter'),key)
  assert(use()&&game.kit.seated,key)

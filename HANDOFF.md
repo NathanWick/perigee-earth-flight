@@ -1,19 +1,19 @@
 # No Man’s Craft
 
-## Start here · Build 174
+## Start here · Build 184
 
-**Develop on [work/timber-v74](https://github.com/NathanWick/perigee-earth-flight/tree/work/timber-v74).** The default branch `main` contains the historical v73 baseline. The [build-174 tag](https://github.com/NathanWick/perigee-earth-flight/tree/build-174) pins this handoff. To review the changes since the previous backup, run `git diff --stat build-170..build-174`.
+**Develop on [graphics/planetary-continuity](https://github.com/NathanWick/perigee-earth-flight/tree/graphics/planetary-continuity).** The default branch `main` contains the historical v73 baseline. Check the build in the shell changelog after pulling.
 
 ### Reproduce the game
 
 Use Node 24 and npm. Read [AGENTS.md](AGENTS.md), [testing](docs/testing.md) and [Water QA](WATER_QA.md) first. The browser game, both compiled WebAssembly modules and content assets are included.
 
 ```sh
-git clone --branch work/timber-v74 https://github.com/NathanWick/perigee-earth-flight.git
+git clone --branch graphics/planetary-continuity https://github.com/NathanWick/perigee-earth-flight.git
 cd perigee-earth-flight
 git status --short --branch
 git log -1 --oneline
-git diff --stat build-174..HEAD
+git pull --ff-only
 grep -m1 data-release source/shell.html
 git switch -c dev/next-update
 npm run install:ci
@@ -21,7 +21,13 @@ npm run build
 npm start -- --port 3000
 ```
 
-Open http://127.0.0.1:3000/ in a disposable browser profile. If the branch has advanced, review and keep the newer commits. To reproduce just this snapshot, use a separate checkout of `build-174`. Player saves, room databases, credentials, dependencies and local caches stay outside this backup. For local co-op see [Run locally](#run-locally).
+Open http://127.0.0.1:3000/ in a disposable browser profile. If the branch has advanced, review and keep the newer commits., use a separate checkout of `build-174`. Player saves, room databases, credentials, dependencies and local caches stay outside this backup. For local co-op see [Run locally](#run-locally).
+
+### Current work
+
+- Use the top entry in the shell changelog to identify your build. The GitHub default branch and older handoff sections describe earlier snapshots.
+- Flight and surface tools live in `public/forge.js` and `public/trail.js`. The live game clock passes calendar changes through `public/garden.js` and `public/alpine.js`. Start a disposable experiment at `/?sandbox=mill`.
+- For water diagnostics see `public/phone-water.js`, `source/water-scope.h`, `source/test-water-clock.mjs` and `source/test-crater-scope.mjs`. Check the visible results with both surface renderers before a release.
 
 ### Where to work
 
@@ -31,7 +37,7 @@ Open http://127.0.0.1:3000/ in a disposable browser profile. If the branch has a
 - Build 174 connects seasonal snow, tornado material pickup and smoke transfer, orbital smoke occlusion and crater damage. Check [climate.h](source/climate.h), [atmosphere.js](public/atmosphere.js), [storm rendering](source/storms.h), [scene.js](public/scene.js), [impact-area.h](source/impact-area.h) and [forge.js](public/forge.js). Seasonal ground cover follows local climate. Only deposited snow supplies meltwater. Generated buildings collapse as units.
 - Rebuild changes to native code with Zig 0.13.0 using `sh source/forge.sh` for the game or `sh source/forge-cinema.sh` for the film. Include the matching WASM files, check the browser asset versions and run the build again.
 
-### Verification at handoff
+### Verification recorded for Build 174
 
 The production build and all 124 configured test steps passed, including the water suite. Run `npm test` for the full set and `npm run test:water` for the focused suite. The separate co-op worker test, simulated controller menus, storm and undo playtest, and orbital smoke depth check passed. Browser checks use Python, Playwright and Chromium. Live two-player co-op still needs a manual pass.
 

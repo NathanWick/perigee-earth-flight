@@ -19,6 +19,8 @@ globalThis.fieldPhone=(()=>{
   if(!raw){mesh='';return}
   const delta=Math.round(100*(1-indexed/raw))
   mesh=num((raw/16+dynamic)/3)+' tris · '+retained+'/'+total+' buffers reused\nIndexed mesh · '+Math.abs(delta)+'% '+(delta<0?'larger':'smaller')
+  const photo=alpine.overhead
+  if(photo?.active)mesh+='\nOverhead · '+photo.width+'×'+photo.height+' · '+photo.levels+' levels'
  }
  function cloud(p,m){
   if(!p.basis||p.body||p.noClouds||p.swim)return

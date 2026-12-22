@@ -383,7 +383,8 @@ function local(p,weight,left=0,right=W){
     }
     if(ls<1){
      const spec=(rock(x*.002+p.time*.03,y*.003+p.time*.04)-127)*.09*smooth(110,22,metres)
-     const t=smooth(.002,.08,ls),dry=smooth(.07,.32,ls)
+     const aa=Math.min(.028,Math.max(.0002,metres/4400))
+     const t=smooth(.046-aa,.046+aa,ls),dry=smooth(.17-aa,.17+aa,ls)
      r=mix(26+spec,mix(228,r,dry),t)
      g=mix(109+spec,mix(206,g,dry),t)
      b=mix(131+spec,mix(155,b,dry),t)

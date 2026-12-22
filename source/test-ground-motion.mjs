@@ -36,18 +36,37 @@ for(const [name,x0,y0] of locations){
    // Exactly one triangle should cover each ray in a central strip.
    // Sample off the diagonals and edges, through several ring changes.
    const hits=new Uint8Array(46)
+   let pieces=0,covered=0,expected=0
+   const same=(a,b)=>points[a]===points[b]&&points[a+1]===points[b+1]&&points[a+2]===points[b+2]
    for(let k=ranges[2]*4;k<(ranges[2]+ranges[3])*4;k+=12){
     // North-facing camera. World east and north project to x and z.
     const dx=points[k+4]-points[k],dy=points[k+6]-points[k+2]
     const ex=points[k+8]-points[k],ey=points[k+10]-points[k+2]
     const area=dx*ey-dy*ex
-    assert(area>.24,name+' collapsed or inverted terrain at frame '+frame)
-    const span=Math.max(Math.abs(dx),Math.abs(dy),Math.abs(ex),Math.abs(ey))
-    assert(Math.abs(area-span*span)<.001*area,name+' stretched triangle at a ring boundary')
+    // Shore clipping emits (u,e,f), (e,v,w), (e,w,f). Verify
+    // shared positions, positive winding and the whole parent cell.
+    if(!pieces&&k+36<=(ranges[2]+ranges[3])*4&&same(k+4,k+12)&&same(k+4,k+24)&&same(k+8,k+32)&&same(k+20,k+28)){
+     const x=points[k],y=points[k+2],u=points[k+16]-x,v=points[k+18]-y,w=points[k+20]-x,z=points[k+22]-y
+     expected=u*z-v*w
+     // Three consecutive uncut faces may have this same adjacency.
+     if(Math.abs(dx*v-dy*u)<.001*expected&&Math.abs(ex*z-ey*w)<.001*expected){
+      assert(expected>.24&&Math.abs(expected-Math.max(Math.abs(u),Math.abs(v),Math.abs(w),Math.abs(z))**2)<.001*expected)
+      covered=0;pieces=3
+     }
+    }
+    if(pieces){
+     assert(area>0,name+' inverted shoreline')
+     covered+=area
+     if(!--pieces)assert(Math.abs(expected-covered)<.001*expected,name+' torn shore')
+    }else{
+     assert(area>.24,JSON.stringify({name,frame,k,area,dx,dy,ex,ey}))
+     const span=Math.max(Math.abs(dx),Math.abs(dy),Math.abs(ex),Math.abs(ey))
+     assert(Math.abs(area-span*span)<.001*area,name+' stretched triangle at a ring boundary')
+    }
     const rx=.113-points[k]
-    if(rx>=0&&rx<span){
+    if(rx>=Math.min(0,dx,ex)&&rx<=Math.max(0,dx,ex)){
      const y0=points[k+2]
-     for(let row=Math.max(0,Math.ceil(y0-4.37));row<hits.length&&row+4.37<y0+span;row++){
+     for(let row=Math.max(0,Math.ceil(y0+Math.min(0,dy,ey)-4.37));row<hits.length&&row+4.37<=y0+Math.max(0,dy,ey);row++){
       const ry=row+4.37-y0
       const a=rx*ey-ry*ex,b=dx*ry-dy*rx
       if(a>0&&b>0&&a+b<area)hits[row]++

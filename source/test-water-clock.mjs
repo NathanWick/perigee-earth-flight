@@ -96,3 +96,22 @@ for(let i=0;i<2000;i++)m.flowStep(.25)
 assert(Math.abs(out-m.outletVolume())<.005)
 assert(Math.abs(stage-m.waterDepth(416,138))<.005)
 console.log('One day of mill flow, volume after 60 frames, settled volume and stage',volume,out,stage)
+
+// Calendar jumps must replay a finite spill even when live time is held.
+for(const days of [30,60]){
+ const mill=sites(m).find(q=>q.id==="mill")
+ reset()
+ globalThis.fieldSession='mill';globalThis.fieldStation=mill
+ mill.setup();mill.run()
+ clock.set(Date.UTC(2026,8,26),0,false,true)
+ const start=alpine.waterTime,frames=[]
+ globalThis.requestAnimationFrame=fn=>frames.push(fn)
+ alpine.jumpWater(days*86400)
+ for(let i=0;i<600&&frames.length;i++)frames.shift()()
+ assert.equal(alpine.waterTime-start,days*86400)
+ assert.equal(alpine.settlingWater,false)
+ assert.equal(alpine.localWaterBacklog,0)
+ assert(Math.abs(m.outletVolume()-out)<.005)
+ assert(Math.abs(m.floodVolume()-160)<.02)
+ console.log(days,'days from pause, settled outlet',m.outletVolume())
+}

@@ -338,7 +338,7 @@ globalThis.fieldGuide=(()=>{
  }
  function move(code){
   const cols=Math.max(1,getComputedStyle(grid).gridTemplateColumns.split(' ').length)
-  if(code==='ArrowDown')select(index+cols)
+  if(code==='ArrowDown'){const next=index-index%cols+cols;select(next<rows.length?next:0)}
   if(code==='ArrowUp')select(index-cols)
   if(code==='ArrowRight')select(index+1)
   if(code==='ArrowLeft')select(index-1)

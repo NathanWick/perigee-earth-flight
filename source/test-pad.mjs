@@ -8,7 +8,7 @@ const els=new Map(),events=[],classes=new Set()
 const document={hasFocus:()=>focus,body:{classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name)}}}}
 const $=id=>{
  if(!els.has(id))els.set(id,{id,style:{},dataset:{},textContent:id,setAttribute(){},querySelector(){return $(id+'Key')},
-  getClientRects(){return [1]},getBoundingClientRect(){return {left:0,top:id==='padTravel'?0:60,height:42,width:160}},
+  getClientRects(){return [1]},getBoundingClientRect(){return {left:id==='gearPage'?184:0,top:id==='padTravel'?0:id==='christmas'?120:60,height:42,width:160}},
   scrollIntoView(){},focus(){document.activeElement=this},click(){this.onclick()},querySelectorAll(){return [$('padTravel'),$('worldTools'),$('gearPage'),$('christmas')]}})
  return els.get(id)
 }
@@ -521,7 +521,12 @@ tap(2);tap(12);tap(13);tap(14)
 assert.deepEqual(events.splice(0),['land','orbit','home','camera'])
 tap(9);assert(game.paused)
 assert(!keyboard('Tab'),'pause menu owns Tab')
-for(const id of ['worldTools','gearPage','christmas']){tap(13);assert.equal(document.activeElement.id,id)}
+tap(13);assert.equal(document.activeElement.id,'worldTools')
+tap(15);assert.equal(document.activeElement.id,'gearPage')
+tap(13);assert.equal(document.activeElement.id,'christmas')
+tap(13);assert.equal(document.activeElement.id,'padTravel')
+tap(13);assert.equal(document.activeElement.id,'worldTools')
+tap(13);assert.equal(document.activeElement.id,'christmas')
 tap(15);assert.equal(document.activeElement.id,'padTravel')
 tap(14);assert.equal(document.activeElement.id,'christmas')
 tap(0);assert.equal(game.snow,false)

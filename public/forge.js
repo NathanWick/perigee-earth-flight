@@ -115,6 +115,7 @@ const forge=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.travel(id)
   committed.clear()
   if(id)m.natureDate?.(0)
+  if(id){size=Math.min(size,2);beamSize=Math.min(beamSize,4)}
   shared=id;cursor=0;more=false;dust=[];flash=null
   owned=new Set(read('mine'+id,[]))
   log=id?[]:read('solo',[])
@@ -442,12 +443,13 @@ const forge=(()=>{
   if(!s.walk||!s.wings||s.swim||s.jump<2||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip)return false
   return !Number.isFinite(s.feet)||m.ceiling(...alpine.local(s),s.feet)>=9999
  }
- // Index directly into the existing three journal operations per mode.
- const radii=[3,6,10]
+ // The first three sizes use metre-scale journals. Larger surface
+ // stamps share the regional journal, cache invalidation and undo path.
+ const radii=[3,6,10,25,60,150,350,800,2000]
  let size=0,shovelCamera,beamSize=2
  // Width near half the 1.2 m cut depth. At minimum, change one metre
  // node. Interpolation joins it to the untouched banks on either side.
- const widths=[1,2,3,6,10]
+ const widths=[1,2,...radii]
  // The first successful stroke fixes an absolute floor until the player
  // changes depth or leaves Trench. Persist the grade in every journal dab.
  const trench={
@@ -456,14 +458,14 @@ const forge=(()=>{
   choose(){this.index=(this.index+1)%this.depths.length;this.cm=null},
   reset(){this.cm=null}
  }
- const laserTag=cm=>2500000+beamSize*3000000+cm
- function laserSize(d){beamSize=Math.max(0,Math.min(4,beamSize+Math.sign(d)))}
+ const laserTag=cm=>2500000+Math.min(beamSize,4)*3000000+cm
+ function laserSize(d){beamSize=Math.max(0,Math.min(shared?4:widths.length-1,beamSize+Math.sign(d)))}
  function surfaceBeam(at,x,y,fill){
-  const r=widths[beamSize],op=(fill?20:23)+Math.max(0,beamSize-2)
+  const r=widths[Math.min(4,beamSize)],op=(fill?20:23)+Math.max(0,Math.min(4,beamSize)-2)
   return {...at,x,y,z:m.terrainLevel(x,y),op,value:r<3?-100000-r:0,wide:true,radius:r,distance:at.d}
  }
  function sizeShovel(direction){
-  size=Math.max(0,Math.min(radii.length-1,size+Math.sign(direction)))
+  size=Math.max(0,Math.min(shared?2:radii.length-1,size+Math.sign(direction)))
  }
  function airPoint(){
   return soilHit()
@@ -503,18 +505,20 @@ const forge=(()=>{
   }
   const fill=mode==='Fill'||mode==='Raise',level=mode==='Level'
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
-  if(mode==='Dig'&&m.digFace&&m.ceiling(u,v,feet)>=9999&&!m.shaftAt(u,v)&&!swimmingBelow()){
+  if(size<=2&&mode==='Dig'&&m.digFace&&m.ceiling(u,v,feet)>=9999&&!m.shaftAt(u,v)&&!swimmingBelow()){
    const wall=rockTarget(feet,crafted,sightReach(),true,true)
    if(wall)return wall
   }
   if(level&&grade.picking)return {picking:true,error:(grade.mode===3?'Aim at land':'Aim at water')+' · Tap to sample'}
   if(level&&grade.cm!=null&&Math.abs(grade.cm)>400000)return {error:'Out of tool range · Use map Level'}
-  if(aerial()){
+  if(aerial()||level&&size>2){
    let error='Aim at open land'
    const at=soilHit({feedback:reason=>error=reason})
    if(!at)return {error}
    const [x,y]=at.hit,z=m.terrainLevel(x,y)
-   const op=mode==='Refill'?37:(level?29:fill?20:23)+size
+   if(size>2&&mode!=='Refill')return {...at,x,y,z,op:level?46:fill?45:44,regional:true,wide:true,radius:radii[size],
+    cm:level?grade.cm??Math.round(m.terrainLevel(u,v)*100):null,distance:at.d}
+   const op=mode==='Refill' ?37:(level?29:fill?20:23)+size
    return {...at,x,y,z,op,value:level?grade.cm??Math.round(m.terrainLevel(u,v)*100):0,wide:true,radius:op===37?10:radii[size],distance:at.d}
   }
   let t=digTarget(fill||level,crafted,false)
@@ -616,6 +620,17 @@ const forge=(()=>{
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   const inside=m.ceiling(u,v,feet)<9999||m.shaftAt(u,v)||m.rockCover(u,v)<=0||swimmingBelow()
   const reach=sightReach()
+  // Oversized landscape settings must never turn a forward bore
+  // into a surface crater or disable the tool inside the tunnel.
+  if(beamSize>4&&!(mode==='Dig'&&(inside||shovelRay().w>=-.14))){
+   if(inside){feedback?.('Use a bore up to 10 m underground');return null}
+   const at=soilHit({reach,feedback})
+   if(!at)return null
+   const [x,y]=at.hit,z=m.elevation(x,y),cut=mode==='Trench'
+   const cm=cut?trench.cm??Math.round((z-trench.depths[trench.index])*100):null
+   return {...at,x,y,z,cm,cut,regional:true,wide:true,radius:widths[beamSize],
+    op:cut?46:mode==='Dig'?44:45,distance:at.d}
+  }
   if(mode==='Dig'){
    const t=beamDig(feet,inside,reach)
    if(t?.error){feedback?.(t.error);return null}
@@ -640,8 +655,17 @@ const forge=(()=>{
   else footprint(p,t,'#83f6dc')
   return t
  }
+ function regionalStroke(t,beam){
+  const r=t.cut?Math.floor(t.radius/2):t.radius
+  const token=godEdit(t.x,t.y,r,t.op,t.cm)
+  if(!token){notify('No terrain change here');return false}
+  if(beam)beamEdits.add(token)
+  if(t.cut)trench.cm=t.cm
+  return true
+ }
  function beamStroke(t){
   if(!s.walk||s.body!==(globalThis.groundId||0)||s.trip||s.climb)return false
+  if(t.regional)return regionalStroke(t,true)
   const {x,y,z,value,op:kind}=t,impact=brushFrame(t)
   const feet=s.feet??m.elevation(...alpine.local(s))
   if(!m.edit(x,y,value,kind))return false
@@ -663,6 +687,7 @@ const forge=(()=>{
   }
   const t=shovelTarget(mode,crafted)
   if(t.error)return notify(t.error)
+  if(t.regional)return regionalStroke(t,false)
   const {x,y,z,op:kind,value,steps:stair}=t,fill=mode==='Fill'||mode==='Raise'
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   const harvest=mode==='Dig'&&!t.wide&&[32,33,34].includes(kind)
@@ -861,7 +886,8 @@ const forge=(()=>{
   // of descent under the same control as a normal landing.
   const turbo=(c.flySprint??c.superSprint)&&!q.riding?(c.flightBoost===2||c.flightBoost===4?c.flightBoost:3):1
   const cruise=dragon?(boost?38:12):boost?c.padPower?10.5+14*c.padPower:51:10.5
-  const pace=turbo*cruise/Math.max(1,Math.hypot(f,r))
+  const altitudeGain=dragon||!boost?1:1+7*smooth(175,1800,q.jump)
+  const pace=altitudeGain*turbo*cruise/Math.max(1,Math.hypot(f,r))
   if(l<=0)q.landLatch=false
   if(l>0&&!q.landLatch)q.gliding=false
   // On release carry the actual horizontal velocity through the collision
@@ -882,7 +908,7 @@ const forge=(()=>{
    q.jv=(vz-g*dt)/(1+dt*g*Math.max(0,-vz)/(19*19))
   }else{
    const rise=l>0?l*turbo*(boost?dragon?21:32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
-   q.jv=mix(q.jv,rise,k)
+   q.jv=mix(q.jv,rise*altitudeGain,k)
   }
   const wind=terrain&&alpine.gust?.(x,y,q.jump)
   if(wind&&!alpine.belowRock(q)){
@@ -922,8 +948,8 @@ const forge=(()=>{
   if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z))
   let next=z+q.jv*dt
   if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
-  // A gentle ceiling keeps the ship useful for orbital travel.
-  if(next>q.feet+175){next=Math.max(q.feet+175,z-12*dt);q.jv=Math.min(q.jv,0)}
+  const limit=q.riding?175:6000
+  if(next>q.feet+limit){next=Math.max(q.feet+limit,z-12*dt);q.jv=Math.min(q.jv,0)}
   q.jump=Math.max(0,next-q.feet)
   if(!q.jump&&q.jv<=0){
    if(l<0||q.gliding){
@@ -1217,7 +1243,7 @@ const forge=(()=>{
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
   const rock=t.op===33||t.op===34||t.op===35
   const trench=t.op===43,offset=trench&&t.radius%2===0?.5:0
-  const r=trench?t.radius/2:rock?rockWidth(t)/2:t.radius||1
+  const r=t.cut?Math.floor(t.radius/2):trench?t.radius/2:rock?rockWidth(t)/2:t.radius||1
   const points=[]
   const frame=rock&&brushFrame(t)
   for(let k=0;k<96;k++){
@@ -1256,7 +1282,8 @@ const forge=(()=>{
   ctx.restore()
  }
  function drawScoop(p,t){
-  footprint(p,t,t.op===43?'#ffdc74':'#ffb566')
+  footprint(p,t,t.op===43||t.cut?'#ffdc74':'#ffb566')
+  if(t.regional)return
   const volume=cutVolume(t)
   if(volume<.001)return
   ctx.save()
@@ -1321,5 +1348,5 @@ const forge=(()=>{
    }
   }
  }
- return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
+ return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
 })()

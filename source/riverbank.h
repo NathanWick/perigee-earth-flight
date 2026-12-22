@@ -62,6 +62,7 @@ Grid vertex(int x,int y,Grid parent){
    col=mix(col,sand,a*a*sm(0,.24f,f.depth)*sm(12,3,f.depth));
   }
   parent.cover=mix(parent.cover,chartWater(f),k);
+  if(k>.5f)parent.edge=wetEdgeOf(p.ground,f);
   parent.local.z=mix(parent.local.z,z-d2/12742000,k);
   parent.p=terrainCam(parent.local);
   parent.col=mix(parent.col,mix(col,haze,fog(d)),k);
@@ -86,6 +87,7 @@ void draw(Grid a,Grid b,Grid c,Grid e,int span){
   p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
   p.p=terrainCam(p.local);
   p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
+  p.edge=a.edge+(e.edge-a.edge)*f+(side.edge-a.edge)*g;
   p.col=a.col+(e.col-a.col)*f+(side.col-a.col)*g;
   p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
   auto &curr=row[j&1],&prev=row[1-(j&1)];
@@ -134,7 +136,7 @@ bool riverCell(float x,float y,float span){
 // texture thrashed on opposite bends. Index a whole 4 km window, spending
 // a full pigment record only on actual river vertices. Dry samples are a
 // shared sentinel. Page tags and owner checks make wraparound harmless.
-struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;U excluded,rock;float channel;};
+struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;float edge;U excluded,rock;float channel;};
 struct Page{int x,y;U rev;float season;bool survey;unsigned short slot[16][16];};
 Page pages[64][64];
 RiverNode banks[65535];
@@ -182,6 +184,7 @@ RiverNode* riverNode(int x,int y){
   if(fresh||v.band!=siltBand(water)){
    v.ground=groundPaint(x,y,v.bed,1,0,water);v.band=siltBand(water);
   }
+  v.edge=wetEdgeOf(v.ground,water);
   v.s=v.ground.shade(x,y,v.z,0,water);
  }
  return old;
@@ -193,7 +196,7 @@ void river(Grid a,Grid b,Grid c,Grid e,int span){
  // water, banks or active edits actually modify the parent.
  int n=span/4;
  int x0=int(a.local.x+terrainOrigin.x),y0=int(a.local.y+terrainOrigin.y);
- struct Detail{float weight,d2,z,cover;V color;};
+ struct Detail{float weight,d2,z,cover;V color;float edge;};
  Detail detail[17][17];
  U wet[17]={};
  U any=0;
@@ -208,7 +211,7 @@ void river(Grid a,Grid b,Grid c,Grid e,int span){
   if(auto v=riverNode(x,y)){
    if(v->bank<1&&runoff::river::lake::surface(x,y)<=runoff::dry&&!runoff::flood::stamp(x,y))k*=v->bank;
    if(k<=0)continue;
-   detail[j][i]={k,d2,v->z,v->cover,v->s.lit()};
+   detail[j][i]={k,d2,v->z,v->cover,v->s.lit(),v->edge};
    wet[j]|=1u<<i;any=1;
   }
  }
@@ -219,11 +222,12 @@ void river(Grid a,Grid b,Grid c,Grid e,int span){
   auto &side=i>=j?b:c;
   Grid p;
   p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
+  p.edge=a.edge+(e.edge-a.edge)*f+(side.edge-a.edge)*g;
   p.col=a.col+(e.col-a.col)*f+(side.col-a.col)*g;
   p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
   if(wet[j]&(1u<<i)){
    auto q=detail[j][i];float k=q.weight;
-   p.cover=mix(p.cover,q.cover,k);
+   p.cover=mix(p.cover,q.cover,k);if(k>.5f)p.edge=q.edge;
    p.local.z=mix(p.local.z,q.z-q.d2/12742000,k);
    p.col=mix(p.col,mix(q.color,haze,fog(root(q.d2))),k);
   }

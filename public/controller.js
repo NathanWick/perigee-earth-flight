@@ -1016,12 +1016,23 @@ const pad=(()=>{
   }
   return {x,y,look,pitch,lift,boost:running||(!s.walk&&btn[5]),quick:!s.walk&&running&&btn[5],cruise:!s.walk&&running}
  }
- // Prefer the next visible row/column, preserving alignment even when
- // a row contains one wide control instead of two tiles.
+ // Down starts a new reading row, even from a wide tile or the last column.
  function adjacent(choices,current,dir,delta){
   const horizontal=dir==='left'||dir==='right'
   const a=current.getBoundingClientRect()
   const cx=a.left+a.width/2,cy=a.top+a.height/2
+  if(dir==='down'){
+   const boxes=choices.map(choice=>({choice,...rect(choice)}))
+   function rect(choice){
+    const {left,top,height}=choice.getBoundingClientRect()
+    return {left,top,mid:top+height/2}
+   }
+   const below=boxes.filter(b=>b.top>=a.top+a.height-2&&b.mid>cy)
+   const pool=below.length?below:boxes
+   const first=pool.reduce((p,q)=>p.top<=q.top?p:q)
+   return pool.filter(b=>b.top<first.mid&&b.mid>first.top)
+    .reduce((p,q)=>p.left<=q.left?p:q,first).choice
+  }
   let best=null,score=Infinity
   for(const choice of choices){
    if(choice===current)continue

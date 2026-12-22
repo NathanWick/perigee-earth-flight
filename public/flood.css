@@ -44,7 +44,7 @@ body:not(.walking) #hud #controlDock{bottom:112px}
 #hud #controlDock:has(#controlCard:not([hidden])) #toolHint:not(:has(.editLegend)){display:none}
 #hud #controlDock:has(#controlCard[data-tool="Pickaxe"]:not([hidden])) #toolHint:not(:empty),#hud #controlDock #toolHint[data-status="true"]{display:block}
 body.walking #hud #controlDock #contextAction:not([hidden]){align-self:start;justify-content:start;box-sizing:border-box;max-width:100%;font:600 clamp(14px,1vw,18px)/1.25 system-ui;gap:4px 6px}
-#hud:has(#padWheel:not([hidden]),#tableActions:not([hidden]),#objectUse[data-seat=true]:not([hidden])) #controlDock{visibility:hidden}
+#hud:has(#padWheel:not([hidden]),#tableActions:not([hidden])) #controlDock{visibility:hidden}
 @media (max-height:850px),(max-width:1150px){
  #hud #controlCard{gap:3px 6px;font-size:13px}
  #hud #controlDock:not(:has(#toolRack > :is(#removeBar,#gradeControls):not([hidden]))) #controlCard kbd{padding:1px 4px}
@@ -58,7 +58,7 @@ body.walking #hud #controlDock #contextAction:not([hidden]){align-self:start;jus
  #hud #controlDock #shovelSize kbd{display:none}
 }
 @media(pointer:coarse){
- body.walking:not(.gamepad) #hud #controlDock{left:50%;transform:translateX(-50%);align-items:center;max-width:65vw;bottom:154px}
+ body.walking:not(.gamepad) #hud #controlDock{left:10px;transform:none;align-items:start;max-width:58vw;bottom:154px}
 }
 /* Keep touch controls clear of the footprint on landscape screens. */
 @media(pointer:coarse) and (min-width:700px) and (max-height:850px){
