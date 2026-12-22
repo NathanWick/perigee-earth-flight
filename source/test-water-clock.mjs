@@ -38,3 +38,61 @@ for(const site of ['mill','pressure']){
  }
  console.log(site,'after 8 simulated seconds at 0.5×, 1×, 2× and 4×, including Hold',reference)
 }
+
+// One 60 Hz frame at one day/second spans 24 simulated minutes.
+// Use the real clock, station collectors and a river-fed crater.
+const rush=86400,frame=1/60
+function reset(){
+ m.liveFlow(0);m.clearFlood();m.resetWorld();m.worldStreams(1);m.liveFlow(1)
+ globalThis.fieldSession=globalThis.fieldStation=null
+ clock.set(Date.UTC(2026,8,26),rush,false,true)
+}
+reset()
+const yard=sites(m).find(q=>q.id==='pressure')
+globalThis.fieldSession='pressure';globalThis.fieldStation=yard
+yard.setup();yard.run()
+const start=alpine.waterTime
+alpine.flowStep(frame)
+assert(Math.abs(alpine.waterTime-start-1440)<1e-6,'one day/sec lost water time')
+assert.equal(state[24],0,'open tank should have drained')
+assert(Math.abs(state[25]*14.4-16)<.001)
+reset()
+const bank=[-237824,357624]
+assert(m.edit(-239700,355000,12000,44))
+assert.equal(m.waterDepth(...bank),0)
+alpine.flowStep(frame)
+const fastDepth=m.waterDepth(...bank)
+assert(fastDepth>100,'river front stalled at calendar speed')
+reset()
+assert(m.edit(-239700,355000,12000,44))
+for(let i=0;i<1440*4;i++)m.flowStep(.25)
+assert(Math.abs(fastDepth-m.waterDepth(...bank))<.02)
+console.log('At 1 day/s, pressure collector and Colorado crater matched 1440 seconds of flow',fastDepth)
+
+// A finite spill must do the same conservative transfers in fast forward.
+// Its remaining work survives a hold and a return to normal speed.
+reset()
+const mill=sites(m).find(q=>q.id==='mill')
+globalThis.fieldSession='mill';globalThis.fieldStation=mill
+mill.setup();mill.run()
+const before=alpine.waterTime
+for(let i=0;i<60;i++)alpine.flowStep(frame)
+assert(Math.abs(alpine.waterTime-before-86400)<1e-5)
+const volume=m.outletVolume(),pending=alpine.localWaterBacklog
+assert(volume>0)
+clock.set(Date.UTC(2026,8,27),0,false,true)
+alpine.flowStep(1)
+assert.equal(alpine.localWaterBacklog,pending)
+assert.equal(m.outletVolume(),volume)
+clock.set(Date.UTC(2026,8,27),1,false,true)
+for(let i=0;i<600&&alpine.localWaterBacklog>.001;i++)alpine.flowStep(frame)
+assert(alpine.localWaterBacklog<.001)
+const stage=m.waterDepth(416,138),out=m.outletVolume()
+assert(Math.abs(m.floodVolume()-160)<.02)
+reset()
+const referenceMill=sites(m).find(q=>q.id==='mill')
+referenceMill.setup();referenceMill.run()
+for(let i=0;i<2000;i++)m.flowStep(.25)
+assert(Math.abs(out-m.outletVolume())<.005)
+assert(Math.abs(stage-m.waterDepth(416,138))<.005)
+console.log('One day of mill flow, volume after 60 frames, settled volume and stage',volume,out,stage)

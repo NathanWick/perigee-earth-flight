@@ -68,6 +68,7 @@ globalThis.fieldPhone=(()=>{
    (m?.flowTiles?.()??0)+' flow tiles · '+(m?.riverFronts?.()??0)+' river fronts']}
   title.textContent=info.title
   body.textContent=info.lines.join('\n')
+  if(wet&&alpine.localWaterBacklog>.25)body.textContent+='\nLocal flow catching up · '+num(alpine.localWaterBacklog)+' s queued'
   stats.textContent=costScope.classify(p.h).join(' · ')+'\n'+num(100*alpha)+'% local · '+num(100*(1-alpha))+'% orbital\n'+
    (alpha&&alpine.accelerated&&mesh?mesh:alpha?'Surface · software raster':alpine.refinement.length+' terrain bands ready')+
    '\n'+(earthBoot.state.surfaceSize&&alpha?earthBoot.state.surfaceSize+' · '+(alpine.accelerated?'GPU':'CPU')+'\n':'')+alpine.keyframes.pages+' pages · '+alpine.keyframes.restored+' reused'

@@ -432,12 +432,23 @@ void advanceChannel(Node &n,float goal,float supply,float excess,float dt){
    float rise=dt*(.37f+.9f*root(9.81f*head)+.28f*root(excess));
    n.next=mn(mn(goal,supply),n.level+rise);
 }
-API(flowStep) int flowStep(float seconds){
+// The regional front integrates distance and storage directly. River
+// reaches look up dated arrivals. Neither needs a 30 Hz playback loop.
+API(flowCalendar) int flowCalendar(float seconds){
+ if(!live||!(seconds>0))return 0;
+ update();
+ regional::step(seconds);
+ reach::step(seconds);
+ return regions::active;
+}
+int runFlow(float seconds,bool localOnly){
  if(!live)return 0;
  update();
  if(surge::active&&seconds>0)surge::tick(mn(.35f,seconds));
- regional::step(mn(.35f,mx(0,seconds)));
- reach::step(mn(.35f,mx(0,seconds)));
+ if(!localOnly){
+  regional::step(mn(.35f,mx(0,seconds)));
+  reach::step(mn(.35f,mx(0,seconds)));
+ }
  // One fixed clock for every connected channel. Even when a slow
  // frame spans multiple ticks, an opening exchanges water each tick,
  // before the next one can read either side. Keep sleeping cells idle.
@@ -448,7 +459,7 @@ API(flowStep) int flowStep(float seconds){
  }
  auto surface=[](){return movingCount||river::lake::previous||river::lake::filling();};
  auto active=[&](){return surface()||flood::awake||passage::work();};
- if(!active()){remainder=0;return regions::active;}
+ if(!active()){remainder=0;return localOnly?int(surge::active):regions::active;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=flowDt;
  // One tenth of a second in float falls just shy of three ticks.
@@ -525,7 +536,12 @@ API(flowStep) int flowStep(float seconds){
   }
  }
  if(!active())remainder=0;
+ if(localOnly)return int(active()||surge::active);
  return movingCount+passage::work()+regions::active;
+}
+API(flowStep) int flowStep(float seconds){return runFlow(seconds,false);}
+API(flowLocal) int flowLocal(float seconds){
+ return runFlow(seconds,true);
 }
 // Cache exclusions, never a water level. Shelves may still fill in
 // the future, so the whole candidate area stays live. Free floods can

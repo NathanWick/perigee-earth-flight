@@ -1,7 +1,7 @@
 // One surface model feeds the CPU and GPU. The on-foot camera and all
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
- let avatar,waterSeconds=0,waterDebt=0,hydraulicCPU=0
+ let avatar,waterSeconds=0,waterDebt=0,waterRevision,hydraulicCPU=0
  let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -2235,6 +2235,7 @@ const alpine=(()=>{
   // Retain elapsed play time independently of camera, planet and the
   // movement clamp. Bound work per frame after a long tab suspension.
   get waterTime(){return waterSeconds},
+  get localWaterBacklog(){return waterDebt},
   flowStep(dt,view){
    if(!m?.flowStep)return
    const mark=performance.now()
@@ -2248,19 +2249,37 @@ const alpine=(()=>{
    // before subdividing for the native solver and the station meters.
    const speed=typeof skyTime==='undefined'?1:skyTime.speed
    if(!(speed>0&&dt>0))return
-   // Limit catch-up at calendar-scale speeds. Returning to normal must
-   // never replay hours of queued water against newly edited terrain.
-   const fast=speed>4
-   waterDebt=fast?Math.min(4,dt*speed):waterDebt+dt*speed
+   const elapsed=dt*speed
+   // Time owed to a previous channel layout cannot flow through a
+   // newly opened gate. Holds leave both clocks untouched.
+   const revision=m.worldRevision()
+   if(revision!==waterRevision){waterDebt=0;waterRevision=revision}
+   waterDebt+=elapsed
+   waterSeconds+=elapsed
    let result
-   for(let i=0;waterDebt>1e-9&&i<16;i++){
-    const step=Math.min(.25,waterDebt)
-    result=m.flowStep(step);waterDebt-=step;waterSeconds+=step
-    globalThis.fieldStation?.tick?.(step)
-    if(waterDebt>0&&!globalThis.fieldSession&&m.waterWork&&!(m.waterWork()&15)){
-     waterSeconds+=waterDebt;waterDebt=0;break
+   if(speed>4||waterDebt>4||waterDebt>elapsed+1e-8){
+    // Only local exchanges need CFL-safe substeps. Carry that work
+    // forward until it settles, even after leaving fast forward.
+    const budget=Math.min(16,Math.max(5,dt*500))
+    for(let i=0;i<256&&waterDebt>1e-9;i++){
+     const step=Math.min(.25,waterDebt)
+     if(!m.flowLocal(step)){waterDebt=0;break}
+     waterDebt-=step
+     if(performance.now()-mark>=budget)break
     }
-    if(fast&&performance.now()-mark>6){waterDebt=0;break}
+    // Regional storage, dated river arrivals and pressure tanks
+    // integrate the full interval without replaying thousands of frames.
+    result=m.flowCalendar(elapsed)
+    globalThis.fieldStation?.tick?.(elapsed)
+   }else{
+    while(waterDebt>1e-9){
+     const step=Math.min(.25,waterDebt)
+     result=m.flowStep(step);waterDebt-=step
+     globalThis.fieldStation?.tick?.(step)
+     if(waterDebt>0&&!globalThis.fieldSession&&m.waterWork&&!(m.waterWork()&15)){
+      waterDebt=0;break
+     }
+    }
    }
    hydraulicCPU+=performance.now()-mark
    return result

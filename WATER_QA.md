@@ -140,8 +140,14 @@ chord, keyboard, compact HUD and the red reset button on the middle pedestal.
 at 0.5×, 1×, 2× and 4× with a two-second hold during each run. Compare the
 mill outlet meter, both levels and mass, and the pressure yard collector at
 equal simulated time. The pressure yard browser check also changes speed
-through the game clock. Calendar-scale rates above 4× use a bounded hydraulic
-work budget and may lag the calendar.
+through the game clock. At one day per second, verify that a single 60 Hz frame drains the open
+pressure tank and that the river-fed Colorado crater matches 1,440 seconds
+of quarter-second updates. Compare the mill at rest against 500 seconds of
+ordinary flow. The regional front, downstream arrivals and pressure tanks
+integrate elapsed calendar time directly. Metre-scale exchanges and waves
+keep their stable steps. Measure any backlog with `alpine.localWaterBacklog`
+or the phone while scanning water. Hold pauses the queue. A terrain revision
+invalidates outstanding local time so a new breach cannot drain retroactively.
 
 `python3 source/test-snow-resolution.py http://127.0.0.1:3000/ /tmp/snow`
 turns the wings camera at 27 m in a temporary world, with a lit torch, then

@@ -189,6 +189,21 @@ with sync_playwright() as pw:
     page.keyboard.press('Shift+e')
     page.evaluate('stepYardFrames(4)')
     assert lanes()[0]==(selected+1)%5
+    # The actual clock control must pass every simulated second through
+    # the play loop, even when an entire tank empties in a single frame.
+    lane,initial=lanes()
+    page.locator('#stationRun').click()
+    page.evaluate("garden.clock('clockRush',true)")
+    elapsed=page.evaluate("""()=>{
+      const start=alpine.waterTime,utc=skyTime.utc
+      stepYardFrames(1)
+      return [alpine.waterTime-start,(skyTime.utc-utc)/1000]
+    }""")
+    assert elapsed[0]>1000 and isclose(*elapsed,abs_tol=.01),elapsed
+    drained=lanes()[1][lane]
+    assert drained[0]==0 and isclose(drained[1]*14.4,initial[lane][5]*4,abs_tol=.001),drained
+    page.evaluate("garden.clock('clockNormal',true)")
+    print('Calendar speed, water and sky seconds',elapsed,flush=True)
     with page.expect_navigation(wait_until='domcontentloaded'):
         page.locator('#stationClose').click()
     assert not urlsplit(page.url).query and not page.evaluate('globalThis.fieldSession')
