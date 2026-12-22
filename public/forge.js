@@ -983,6 +983,13 @@ const forge=(()=>{
   }
   return false
  }
+ function activeTerrain(){
+  if(m?.size()>0)return true
+  if(!m?.tubeZone||!s.walk)return false
+  // A fresh world can have laser cuts without a single placed block.
+  const [x,y]=alpine.local(s)
+  return !!(m.tubeZone(x,y)||m.shaftAt(x,y))
+ }
  // Each collision step is shorter than half a cell even at super sprint.
  function move(q,dx,dy){
   let [x,y]=alpine.local(q)
@@ -1000,10 +1007,12 @@ const forge=(()=>{
    const modified=cut(a,b),edge=modified||cut(x,y)
    const stone=cavity(a,b)
    const level=feet+q.jump
-   const ground=stone?m.rockStep(a,b,level,1.025):m.footing(a,b,level+1.025)
+   const walking=stone&&!q.wings&&!q.riding&&!q.swim&&!q.falling&&!q.climb&&q.jump<=.01&&q.jv<=0
+   const limit=walking?1.45:1.025
+   const ground=stone?m.rockStep(a,b,level,limit):m.footing(a,b,level+1.025)
    if(ground>1e6)return false
    const floor=deck(a,b,ground,level+timberStep(q))
-   if(edge&&(floor>level+1.03||(stone?m.rockTop():m.ceiling(a,b,floor))<Math.max(floor,level)+bodyHeight(q,stone)))return false
+   if(edge&&(floor>level+limit+.005||(stone?m.rockTop():m.ceiling(a,b,floor))<Math.max(floor,level)+bodyHeight(q,stone)))return false
    // Leave head clearance for the curved rock between air samples.
    // Only test the leading edge so a player against a wall can slide out.
    const eye=Math.max(floor,feet+q.jump)+1.65
@@ -1012,6 +1021,11 @@ const forge=(()=>{
     const k=Math.floor(a+Math.sign(u)*.35),l=Math.floor(b+Math.sign(v)*.35)
     const rock=(x,y)=>!m.modified(x,y)&&m.solidAt(x,y,Math.floor(eye))
     if((k!==i&&rock(k,j))||(l!==j&&rock(i,l))||(k!==i&&l!==j&&rock(k,l)))return false
+   }
+   if(walking&&floor-level>.53){
+    if(roofLimit(a,b,level)<floor)return false
+    q.ledgeTime=q.time
+    q.ledgeRise=floor-level
    }
    if(floor!==feet){
     q.jump=Math.max(0,q.jump+feet-floor)
@@ -1357,5 +1371,5 @@ const forge=(()=>{
    }
   }
  }
- return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
+ return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
 })()

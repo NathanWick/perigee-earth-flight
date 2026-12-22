@@ -219,9 +219,11 @@ function walkStep(s,input){
  // reach, jump and collision clearance at the resolved position.
  const rise=(s.feet-feet)+s.jump-up
  const old=a.lag||0
- a.lag=Number.isFinite(rise)&&!s.falling&&!s.climb&&s.v<18&&Math.abs(rise)<1.05?
-  Math.min(.54,old+(rise>.16?rise:0))*Math.exp(-DT*17):0
- if(Number.isFinite(s.feet-feet)&&Math.abs(s.feet-feet)<1.05)
+ const scramble=s.time-s.ledgeTime<.33
+ const stepLimit=scramble?1.46:1.05
+ a.lag=Number.isFinite(rise)&&!s.falling&&!s.climb&&s.v<18&&Math.abs(rise)<stepLimit?
+  Math.min(.54,old+(rise>.16?rise:0))*Math.exp(-DT*(scramble?9:17)):0
+ if(Number.isFinite(s.feet-feet)&&Math.abs(s.feet-feet)<stepLimit)
   a.height=Math.max(-.55,up+feet-s.feet)
  a.height-=Math.min(old,Math.max(0,a.height+.55))
 }

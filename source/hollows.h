@@ -129,7 +129,22 @@ float width(float y,U id){
  float flare=kind==1?8:kind==2?-4:kind==3?3:0;
  return lip*flare+5.95f+1.16f*sin1(y*.078f)+1.2f*sin1(.021f*y+TAU*rand1(id+7))+4.5f*chamber;
 }
-float side(Site s,int lane){return ab(s.x-axis(s.y,s)-(lane?offset(s.y,s.id):0))-width(s.y,s.id);}
+// A sheared joint crosses one wall at a time. Its signed distance
+// feeds the real air columns, so alcoves can be entered and excavated.
+float joint(Site s,int lane,float dx){
+ float end=sm(80,125,mn(s.y,length-s.y));
+ if(!end)return 0;
+ float key=float(hash(s.id+lane*13+(dx<0?317:121))&1023);
+ float y=s.y+.41f*ab(dx);
+ float fissure=sm(.69f,.91f,noise(key,y*.118f));
+ float chamber=sm(.56f,.86f,noise(key+73,y*.042f));
+ return end*(4.6f*fissure+3.7f*chamber);
+}
+float side(Site s,int lane){
+ float dx=s.x-axis(s.y,s)-(lane?offset(s.y,s.id):0);
+ float d=ab(dx)-width(s.y,s.id);
+ return d>9?d:d-joint(s,lane,dx);
+}
 float gap(Site s){return mn(side(s,0),side(s,1));}
 bool zone(Site s){return ab(s.x)<165&&s.y>=-155&&s.y<=length+155;}
 #include "karst.h"
@@ -141,6 +156,13 @@ float roof(Site s,int lane){
  float arch=root(sat(1-sq(1+d/r)));
  float vault=3.15f+1.22f*sin1(s.y*.096f)+.38f*sin1(s.x*1.5f+s.y*.41f)+sm(7,11,r)*3.2f;
  float top=floor(s.y,s,lane)+3.57f+arch*(vault+2.65f*(noise(s.x*.35f,s.y*.52f)-.55f));
+ // Raise narrow roof slots without cutting away the seal above a
+ // surveyed saddle or changing the central walking grade.
+ float dx=s.x-axis(s.y,s)-(lane?offset(s.y,s.id):0);
+ if(ab(dx)>r*.55f&&ab(s.y-saddle(s))>14){
+  float notch=joint(s,lane,dx)*sm(.55f*r,r,ab(dx))*sm(0,1.6f,-d);
+  top+=mn(3.25f,notch*.68f);
+ }
  float depth=mn(s.y,length-s.y);
  if(depth<65){
   int k=portal(s.y,s.id);

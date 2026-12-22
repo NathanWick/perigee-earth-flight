@@ -94,15 +94,15 @@ console.log('Visible tunnel ends track repeated cuts through 512 m, including un
 
 // A crater crosses the historic riverbank. Drill inside its wall at a
 // constant height below the bed, across the channel into another void.
-function crossChannel(){
+function crossChannel(offset){
  m.resetWorld();restore([]);m.liveFlow(1)
  game.forge.laserSize(1)
  assert.equal(game.forge.laserWidth,6)
  const y=.5,feet=4
- game.at(-3634.5,y)
- assert(game.forge.godEdit(-3670,0,81,44))
- assert(m.waterDepth(-3600,0)>0)
- for(const x of [-3635,-3575])
+ game.at(-3634.5+offset,y)
+ assert(game.forge.godEdit(-3670+offset,0,81,44))
+ assert.equal(m.waterDepth(-3600+offset,0)>0,offset===0)
+ for(const x of [-3635+offset,-3575+offset])
   assert(game.forge.beamStroke({x,y:0,z:feet,value:11500400,op:34,normal:[-1,0,0]}))
  function target(x,dx=1,dy=0){
   game.at(x,y)
@@ -123,23 +123,24 @@ function crossChannel(){
   assert(Math.abs(t.d-face[8])<.01)
   return t
  }
- const start=-3634.5,inside=-3621.5
+ const start=-3634.5+offset,inside=-3621.5+offset
  for(let i=0;i<4;i++)assert(game.forge.beamStroke(target(start)))
  for(const dy of [-1,1])assert(game.forge.beamStroke(target(inside,0,dy)))
  const wall=target(start),near=target(inside)
  assert(Math.abs(start+wall.d-inside-near.d)<.2)
  let last=inside
- for(let i=0;i<22&&last< -3569;i++){
+ for(let i=0;i<22&&last< -3569+offset;i++){
   const t=i?target(inside):near
   assert(inside+t.d>last+1)
   last=inside+t.d
   assert(game.forge.beamStroke(t))
  }
- assert(last>=-3569)
+ assert(last>=-3569+offset)
  const end=target(inside).d,saved=[...data]
  m.resetWorld();restore(saved);game.forge.laserSize(1)
  assert(Math.abs(target(inside).d-end)<.1)
- assert(game.forge.beamStroke(target(-3575.5)))
- console.log('6 m laser crossed a crater, riverbed and second opening, then continued after reload')
+ assert(game.forge.beamStroke(target(-3575.5+offset)))
+ console.log('6 m laser crossed a crater and second opening, then continued after reload',offset?'in dry rock':'under a riverbed')
 }
-crossChannel()
+crossChannel(0)
+crossChannel(-100)

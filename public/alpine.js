@@ -1813,7 +1813,7 @@ const alpine=(()=>{
   pose[3]=Math.min(.39,Math.max(0,support)*.72+Math.max(0,1.72-p.h)*.6)
   return pose
  }
- const poseSize=42
+ const poseSize=43
  // One camera and pose for both the Earth scene and the other worlds.
  function pilotPose(p){
   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
@@ -1926,12 +1926,28 @@ const alpine=(()=>{
   }else if(boots){
    if(off&&turn)avatar[11]=turn
    avatar.set(boots,23)
+   // A glove reaches before the leading boot takes the weight. Keep the
+   // real tool equipped and resume its normal pose after the transfer.
+   if(off){
+    const age=s.time-s.ledgeTime
+    if(speed>.2&&s.body===(globalThis.groundId||0)){
+     const [x,y]=local(s),a=x+s.east*.42/speed,b=y+s.north*.42/speed
+     if(forge.cavity(a,b)){
+      const floor=m.rockStep(a,b,s.feet,1.45)
+      if(floor>s.feet+.53&&floor<=s.feet+1.451&&m.rockTop()>=floor+1.96)
+       avatar[42]=smooth(.32,1.1,floor-s.feet)*smooth(.2,2,speed)*.73
+     }
+    }
+    if(age>=0&&age<.4)avatar[42]=smooth(.4,.04,age)*smooth(.32,1.1,s.ledgeRise)
+   }
   }
   if(!hop&&!sitting&&!s.riding&&!s.rideExit&&!useReach){
    const age=s.time-(s.plantTime??-10),force=s.plantForce||0
    const load=boots&&age>=0?force*smooth(0,.115,age)*smooth(.32+.39*force,.13+.07*force,age):0
    const air=!s.swim&&!s.climb&&(s.jump>0||s.wings||s.falling)
    avatar[41]=+(!!s.wings&&!s.swim&&!s.gliding&&!s.climb)
+   // Wings occupy a tool slot but leave both gloves free.
+   if(avatar[41]&&config[248]===11)config[248]=0
    const landing=air&&s.gliding&&s.wings
    const reach=landing?Math.max(2.4,-s.jv*.38):Math.max(.58,-s.jv*.19)
    const brace=air&&s.jv<0?smooth(reach,0,s.jump)*smooth(0,2,-s.jv):

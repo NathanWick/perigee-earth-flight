@@ -350,7 +350,11 @@ for(let n=0;n<12;n++){
  assert(height>=bottom+.52*climbed-.02)
  if(height>=-.01)break
 }
-assert(climbed>=8&&c[1]>17&&game.s.feet==null&&wasm.footing(c[0],c[1],0)===0)
+// Seven 52 cm treads leave a reachable 1.36 m lip. The next forward
+// step now scrambles out instead of requiring two more shovel cuts.
+assert.equal(climbed,7)
+assert(Math.abs(game.s.ledgeRise-1.36)<.01)
+assert(c[1]>15&&game.s.feet==null&&wasm.footing(c[0],c[1],0)===0)
 assert(!game.s.jump&&!game.s.wings)
 reload()
 assert(Math.abs(wasm.footing(0,1.5,bottom+.7)-(bottom+.52))<.02)

@@ -57,7 +57,12 @@ API(rockStep) float rockStep(double x,double y,float z,float climb){
   // cliff and make every subsequent escape step fail the same probe.
   // Restrict rim support to excavations. Procedural cave mouths
   // already blend their shoulder columns into a walkable grade.
-  if(lip>floor+tread&&cut(x,y)){
+  // Only the grounded walking sweep requests a scramble. Lift the
+  // leading foot at first contact, before the centre crosses the wall.
+  // The minimum roof over the entire footprint still limits the lift.
+  if(climb>1.03f&&lip>floor+tread){
+   support=mx(support,lip);
+  }else if(lip>floor+tread&&cut(x,y)){
    if(lip>z+.04f)return sky;
    support=mx(support,lip);
   }

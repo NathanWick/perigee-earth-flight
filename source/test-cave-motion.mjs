@@ -78,3 +78,39 @@ for(const x of [-131072,-98304]){
  m.render(640,400,2,0)
  assert(new Uint8Array(m.memory.buffer,m.maskData(),512**2).some(Boolean),'Missing portal at '+x)
 }
+
+// Drive through the normal walking tick, including the shoulder sweep
+// and the next tick's support check. Each stamp is two metres wide.
+function ledge(rise,high){
+ m.resetWorld()
+ Object.assign(s,lib.home(),{walk:true,wings:false,third:true,feet:-120,yaw:0,tilt:0,jump:0,jv:0,ledgeTime:undefined})
+ lib.setGeo(s,lib.HOME_LAT-203.5/6371000,lib.HOME_LON+8.5/(6371000*Math.cos(lib.HOME_LAT)),0,0)
+ for(let y=-204;y<=-198;y+=2){
+  assert(m.edit(8,y,-12000+(y>=-202?rise:0),34))
+  if(high)assert(m.edit(8,y,-11800+(y>=-202?rise:0),34))
+ }
+ const walk=forward=>{s.time+=1/120;run(s,1/120,{forward})}
+ for(let j=0;j<65;j++)walk(1)
+ const y=local(s)[1]
+ if(!high||rise>145){
+  assert(y< -203&&s.feet===-120,'Walked through ceiling or wall '+[y,s.feet]);return
+ }
+ assert(y> -202.7&&Math.abs(s.feet+120-rise/100)<.01,'Failed to climb '+[y,s.feet])
+ assert(Number.isFinite(s.ledgeTime))
+ for(let j=0;j<87;j++)walk(-1)
+ assert(local(s)[1]<-203&&Math.abs(s.feet+120)<.01,'Failed to step back down')
+}
+ledge(125,true);ledge(125,false);ledge(170,true)
+console.log('Automatic ledge ascent and descent, ceiling clearance and tall wall passed')
+
+// The east wall opens into a joint here. Check the full walking
+// footprint all the way into the recess, then the rock beyond it.
+for(const [y,depth] of [[198.5,10],[242.5,10]]){
+ const x=Math.floor(m.tubePath(-131072,y,0))+.5,z=m.tubeBed(x,y)
+ for(let i=0;i<=depth;i++){
+  assert(m.tube(x+i,y))
+  assert(Math.abs(m.rockStep(x+i,y,z,.53)-z)<.05)
+  assert(m.rockTop()>z+1.96)
+ }
+ assert(!m.tube(x+depth+1,y))
+}

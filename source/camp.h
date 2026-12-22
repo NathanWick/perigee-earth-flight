@@ -707,7 +707,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 #include "explorers.h"
 #include "equipment.h"
 #include "outfits.h"
-float pilot[42]; // +41 personal flight pose
+float pilot[43]; // +41 personal flight, +42 ledge transfer
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
@@ -732,7 +732,7 @@ struct Motion {
    drive=sm(start,hit,t)*sm(.91f,hit,t);
    follow=sm(hit,hit+.16f,t)*sm(1,hit+.16f,t);
   }
-  freeHands=((pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
+  freeHands=(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
   // Blend into a tuck on ascent and extend the leading foot on approach.
   if(!swimming&&!climbing&&!release&&!pilot[10]&&!pilot[13]&&pilot[0]==1)
    jump=pilot[7]*(1-.85f*brace);
@@ -746,6 +746,7 @@ struct Motion {
   chest={.026f*sway+.067f*wind-.058f*drive+.09f*plant,
    .09f*run-.064f*wind+.14f*drive+.055f*follow+.246f*plant+.063f*brace+.093f*jump,
    bounce*weight+.037f*wind-.08f*drive-.036f*follow-.54f*load-.08f*brace};
+  chest.y+=.19f*pilot[42];chest.z-=.21f*pilot[42];
   pelvis={chest.x*.58f,-.136f*load-.04f*brace,chest.z*.63f};
  }
  V offset(V r,V f,V v){return r*v.x+f*v.y+V{0,0,v.z};}
@@ -972,6 +973,13 @@ void legs(V o,Motion &m){
    V knee=mix(a,c,.5f)+norm(pole-axis*dot(pole,axis))*root(mx(.0016f,sq(.424f)-.25f*dot(c-a,c-a)));
    b=mix(b,knee,pilot[7]*(1-fly));
   }
+  if(pilot[42]&&m.freeHands){
+   float lift=pilot[42];
+   V goal=a-u*(k>0?.44f:.79f)+f*(k>0?.35f:-.19f)+r*(k*.05f);
+   c=mix(c,goal,lift);
+   V axis=norm(c-a),pole=f+r*(k*.19f);
+   b=mix(a,c,.5f)+norm(pole-axis*dot(pole,axis))*root(mx(.0016f,sq(.424f)-.25f*dot(c-a,c-a)));
+  }
   if(m.release>0&&pilot[4]){
    // Legs trail unevenly, then one boot reaches down before contact.
    float kick=sin1(T*5.3f+1.8f*k)*(1-m.brace);
@@ -1047,6 +1055,13 @@ void legs(V o,Motion &m){
              sm(.46f,.98f,m.load));
    }
    elbow=mix(shoulder,hand,.5f)+r*(.108f*k)-f*.088f-u*.09f;
+   if(pilot[42]){
+    float reach=pilot[42];
+    V grip=shoulder+f*(k<0?.46f:.32f)+r*(k*.1f)-u*(.45f+.12f*(1-reach));
+    hand=mix(shoulder-u*.65f,grip,reach);
+    V axis=norm(hand-shoulder),pole=r*k-f*.35f;
+    elbow=mix(shoulder,hand,.5f)+norm(pole-axis*dot(pole,axis))*root(mx(.001f,sq(.34f)-.25f*dot(hand-shoulder,hand-shoulder)));
+   }
    if(pilot[41]&&!m.release&&m.brace<.65f){
     float breath=.036f*sin1(T*2.7f+k*.52f);
     elbow=shoulder+norm(r*(k*.54f)-u*.76f-f*.34f)*.33f;
