@@ -359,6 +359,7 @@ float basinDepth(float x,float y,float edge,bool sea){
 }
 API(waterDepth) float waterDepth(float x,float y);
 #include "drainage.h"
+#include "impact-snow.h"
 API(waterDepth) float waterDepth(float x,float y){
  auto f=runoff::sample(x,y);
  if(f.depth>=0)return f.depth;
@@ -661,6 +662,14 @@ template<bool original> U mapColor(float x,float y){
  }
  auto ground=[](float a,float b){return original?surveyTerrain(a,b):terrainZ(a,b);};
  if(!original&&drawn::count&&drawn::sample(x,y).edge<=0&&waterDepth(x,y)>.01f)return 0xff966a24;
+ float soot=0;
+ if(!original&&damage::count){
+  soot=impactSoot(x,y);
+  if(soot>=1&&land(x,y)>.45f&&waterDepth(x,y)<=.001f){
+   float fresh=damage::fresh(x,y);
+   return pack(mix(rgb(0x211e20),rgb(0xe1f2f8),sm(0,.035f,fresh)));
+  }
+ }
  if(!original&&regions::near(x,y)){
   // The orbital material must use the same waterline as the mesh.
   if(regions::cover(x,y)&&waterDepth(x,y)>.01f)return 0xff966a24;
@@ -684,7 +693,10 @@ template<bool original> U mapColor(float x,float y){
  float line=frostLine(y);
  float ice=mix(sm(334,471,z),sm(line-230,line+420,mx(z,air.elevation)),weight);
  if(!original)ice=mx(ice,winterCover(x,y,z));
- return pack(mix(rock,rgb(0xe1f2f8),mx(ice,polar(y)))*relief);
+ V terrain=mix(rock,rgb(0xe1f2f8),mx(ice,polar(y)))*relief;
+ if(soot>0&&waterDepth(x,y)<=.001f)
+  terrain=mix(terrain,mix(rgb(0x211e20),rgb(0xe1f2f8),sm(0,.035f,damage::fresh(x,y))),soot);
+ return pack(terrain);
 }
 API(surveyWater) int surveyWater(float x,float y){return district::survey(x,y).water<0;}
 API(mapRegional) U mapRegional(float x,float y){
@@ -727,6 +739,16 @@ struct WaterPaint{
     V snow=mix(rgb(0xbad5f4),rgb(0xfffdfa),.33f+.67f*a)*(.84f+.25f*b);
     color=mix(color,light(snow,0),cover);
     diffuse=mix(diffuse,snow*V{.71f,.57f,.38f},cover);
+   }
+   if(damage::count){
+    float charred=impactSoot(x,y);
+    if(charred>0){
+     float blanket=snowPatch(sm(0,.035f,damage::fresh(x,y)),a,b,n.z);
+     V ash=mix(rgb(0x121113),rgb(0x343033),.68f*a+.32f*b);
+     V skin=mix(ash,rgb(0xeaf4ff),blanket);
+     color=mix(color,light(skin,0),charred);
+     diffuse=mix(diffuse,skin*V{.71f,.57f,.38f},charred);
+    }
    }
   }
   if(flow.depth>=0?flow.depth>.001f:(weight&&river<1)||bank<1){
@@ -894,11 +916,19 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
 }
 API(materialAt) int materialAt(float x,float y,float z){
  float skin=baseTerrain(x,y),level=skin+sculpt::offset(x,y),depth=mx(0,skin-z);
- if(z<level-.16f||depth>=1.65f)return geology::deposit(x,y,z,depth);
+ if(z<level-.16f)return geology::deposit(x,y,z,depth);
+ bool scar=damage::count&&impactSoot(x,y)>.5f;
+ if(depth>=1.65f&&!scar)return geology::deposit(x,y,z,depth);
  int id=0;
  auto flow=runoff::sample(x,y);
  auto ground=groundPaint(x,y,level,0,0,flow,&id);
- if(ground.soil>.32f&&flow.depth<=.001f&&snowPatch(winterCover(x,y,level),noise(x*.047f,y*.047f),noise(x*.0061f+42,y*.0061f),ground.earth.normal.z)>.5f)return geology::Snow;
+ float cover=winterCover(x,y,level);
+ if(scar){
+  cover=sm(0,.035f,damage::fresh(x,y));
+  if(depth>=1.65f)id=geology::deposit(x,y,z,depth);
+  else if(id==geology::Snow)id=geology::Stone;
+ }
+ if(ground.soil>.32f&&flow.depth<=.001f&&snowPatch(cover,noise(x*.047f,y*.047f),noise(x*.0061f+42,y*.0061f),ground.earth.normal.z)>.5f)return geology::Snow;
  return id;
 }
 Surface colorAt(float x,float y,float z,float canopy,float fineWater=1,bool live=true){
@@ -984,7 +1014,7 @@ namespace approach {
 // The shovel inspector colors the current mesh, including riverbanks.
 // Never write debug colors into world samples, collision or the journal.
 namespace regolith {extern bool active;}
-bool inspectEdits=false;
+bool inspectEdits=false,radialTerrain=false;
 API(editView) void editView(int on){
  if(inspectEdits!=bool(on)){inspectEdits=on;viewChanged=true;}
 }
@@ -999,10 +1029,13 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
  // Keep the exterior continuous until the corresponding walls are resident.
  // Distance lighting has zero face contribution beyond 410 m.
  float shade=1;
- if(a.p.z<410){
+ // The camera can turn inside a retained ring. Its illumination must
+ // depend on physical distance, including behind the original camera.
+ float range=radialTerrain?root(dot(a.p,a.p)):a.p.z;
+ if(range<410){
   V n=norm(cross(b.local-a.local,c.local-a.local));
   if(n.z<0)n=n*(-1);
-  shade+=sm(410,65,a.p.z)*sm(.015f,.45f,1-n.z)*(.22f*dot(n,sun)-.08f);
+  shade+=sm(410,65,range)*sm(.015f,.45f,1-n.z)*(.22f*dot(n,sun)-.08f);
  }
  // Land alpha 240..255 carries the strength of the distant river
  // overlay. Keep every code in the opaque terrain lighting range.
@@ -1013,7 +1046,8 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   U rgb=pack(ink*shade);
   return p.cover>=1?rgb:(rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
  };
- tri(a.p,b.p,c.p,tint(a),tint(b),tint(c));
+ if(radialTerrain)emit(a.p,b.p,c.p,tint(a),tint(b),tint(c));
+ else tri(a.p,b.p,c.p,tint(a),tint(b),tint(c));
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
@@ -1183,8 +1217,8 @@ void terrain(bool streaming=false){
    if(landing::blend&&step<=1)factor=mix(factor,step<1?1.f:0.f,landing::weight(x,y));
    float d=root(sq(dx*chartEast)+sq(dy));
    float along=front.x*dx*chartEast+front.y*dy+ab(front.z)*(ab(Z)+1800);
-   bool paint=params[145]==1||along>-step*9-apron;
-   if(paint&&params[145]!=1&&ab(right.z)<.01f){
+   bool paint=radialTerrain||params[145]==1||along>-step*9-apron;
+   if(!radialTerrain&&paint&&params[145]!=1&&ab(right.z)<.01f){
     float side=ab(right.x*dx*chartEast+right.y*dy);
     paint=side<aspect*along+step*18+apron+ab(right.z)*(ab(Z)+1800);
    }
@@ -1210,18 +1244,38 @@ void terrain(bool streaming=false){
    auto &p=grid[j+N][i+N];
    lattice[level][j+N][i+N]=a;
    p.p=terrainCam(a);p.local=a;p.cover=node.cover;
-   if(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron){
+   if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
     // At high latitudes the grid can end before 9 km. Midday software
     // frames skip the local lighting pass, so seal the outer nodes too.
     float veil=mapLens||(regolith::active&&regolith::kind==1)?0:mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
     p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,veil);
    }else p.col=haze;
   }
+  // Distant faces already contain fine material normals. Recover the
+  // broad illumination of entire mountain flanks from adjacent samples
+  // at this level's scale, never from the view direction or a second DEM.
+  // The one-cell stencil stays inside this ring. Fade at both seams and
+  // into atmospheric extinction to leave the horizon and joins intact.
+  if(level>=6&&!planet::id)for(int j=2;j<2*N-1;j++)for(int i=2;i<2*N-1;i++){
+   float margin=mx(ab(cx+(i-N)*step-px),ab(cy+(j-N)*step-py))-hole;
+   if(margin<=step)continue;
+   auto &p=grid[j][i];
+   float sx=(grid[j][i-1].local.z-grid[j][i+1].local.z)/chartEast;
+   float sy=grid[j-1][i].local.z-grid[j+1][i].local.z;
+   float slope=(sx*sx+sy*sy)/sq(2*step);
+   if(slope<.003f)continue;
+   float dx=p.local.x-terrainEye.x,dy=p.local.y-terrainEye.y;
+   float d=root(sq(dx*chartEast)+sq(dy));
+   float opacity=mapLens?1:1-mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
+   float seams=sm(step,4*step,margin)*sm(N-1,N-5,mx(ab(i-N),ab(j-N)));
+   float side=dot(norm({sx,sy,2*step}),sun)-sun.z;
+   p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
+  }
   for(int j=0;j<2*N;j++)for(int i=0;i<2*N;i++){
    float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
    if(ab(x-px)<hole&&ab(y-py)<hole)continue;
    Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
-   if(params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
+   if(!radialTerrain&&params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
    if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
    else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
     bankMesh::draw(a,b,c,e,int(step));
@@ -1231,6 +1285,7 @@ void terrain(bool streaming=false){
   }
   px=cx;py=cy;
  }
+ radialTerrain=false;
 }
 namespace strata {void mesh();}
 #include "masonry.h"
@@ -1672,6 +1727,7 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
  }
  if(!grove::active(x,y)&&!woodland::blocked({x,y,ht}))pineModel(x,y,ht,id,ground);
 }
+#include "crown-images.h"
 #include "understory.h"
 #include "crown-field.h"
 // Query the actual ground and tree identities around the low-level
@@ -1775,7 +1831,7 @@ void forestScene(int allowance=groveBudget){
       !grove::gone(p.x,p.y)&&!grove::active(p.x,p.y)){
     if(visible({p.x,p.y,v.z+p.h*.5f},p.h)&&!woodland::blocked(p,v.z)){
      if(!v.species)v.species=1+treeKind(p.x,p.y,p.h,id,v.z);
-     woodland::distant(p,id,v.z,d,true,v.species-1);
+     woodland::distant(p,id,v.z,d,true,v.species-1,false,count-groveStart>allowance*.78f);
     }
    }else if(!woodland::blocked(p))pine(p.x,p.y,p.h,id,v.z);
   }
@@ -1783,13 +1839,11 @@ void forestScene(int allowance=groveBudget){
  // Retained trees have a fixed share, independent of the number of
  // terrain triangles in this particular view or cache refresh.
  int limit=cachedGrove?groveStart+(gpu?allowance:261000):CAP-130000;
- for(int ring=0;ring<=r&&count<limit;ring++){
-  for(int i=-ring;i<=ring;i++){
-   plot(cx+i,cy-ring);
-   if(ring)plot(cx+i,cy+ring);
-  }
-  for(int j=1-ring;j<ring;j++){plot(cx-ring,cy+j);plot(cx+ring,cy+j);}
- }
+ woodland::radialPlots(r+1,[&](int x,int y){
+  if(count>=limit)return false;
+  plot(cx+x,cy+y);
+  return true;
+ });
 }
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
@@ -2740,6 +2794,11 @@ template<bool flatPass=false> void raster(int start,int end){
    if(x1<.499f||x0>W-.499f||y1<.5f||y0>H-.5f||
       fl(y0+.5f)==fl(y1+.5f)||fl(x0+.499f)==fl(x1+.501f))continue;
   }
+  // A card carries three different corners of the same atlas entry.
+  // Test before sorting and decode after sorting for barycentric UVs.
+  int mask=int(a.tag)-80;
+  bool crown=v>=blockEnd&&U(mask)<128&&(int(b.tag)>>2)==(int(a.tag)>>2)&&
+    (int(c.tag)>>2)==(int(a.tag)>>2)&&a.tag!=b.tag&&a.tag!=c.tag&&b.tag!=c.tag;
   auto swap=[](Point &p,Point &q){Point u=p;p=q;q=u;};
   if(a.y>b.y)swap(a,b);if(a.y>c.y)swap(a,c);if(b.y>c.y)swap(b,c);
   float area=(b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y);
@@ -2785,6 +2844,21 @@ template<bool flatPass=false> void raster(int start,int end){
     if(last<=x)continue;
     float z=a.z+dz*(x+.5f-a.x)+ddy*y;
     int k=j*W+x;
+    if(crown){
+     int ta=int(a.tag),tb=int(b.tag),tc=int(c.tag);
+     float l=bX*(x+.5f-a.x)+bY*y,r=cX*(x+.5f-a.x)+cY*y;
+     for(;x<last;x++,k++,z+=dz,l+=bX,r+=cX){
+      if(z<=depth[k])continue;
+      float f=1-l-r;
+      int i=int(32*((ta&1)*f+(tb&1)*l+(tc&1)*r));
+      int j=int(16*((ta&2)*f+(tb&2)*l+(tc&2)*r));
+      if(U(i)>=32||U(j)>=32)continue;
+      B value=crownImages::atlas[mask>>2][j][i];
+      if(!value)continue;
+      image[k]=pack(a.color*(value/195.f));depth[k]=z;
+     }
+     continue;
+    }
     if(flatPass||flat){
      for(;x<last;x++,k++,z+=dz)if(z>depth[k]){depth[k]=z;image[k]=solid;}
      continue;
@@ -2913,7 +2987,10 @@ template<bool flatPass=false> void raster(int start,int end){
 #include "software.h"
 #include "abyss.h"
 #include "submarine.h"
-API(distanceHaze) void distanceHaze(int on){aerial=on==1;mapLens=on==2;}
+API(distanceHaze) void distanceHaze(int on){
+ if(mapLens!=(on==2))viewChanged=true;
+ aerial=on==1;mapLens=on==2;
+}
 float key[22],cachedPose[13];
 int savedPart,staticEnd,afterPets;
 API(herdEnd) int herdEnd(){return afterPets;}

@@ -86,3 +86,21 @@ for(const site of [stream,reserve]){
 }
 assert.equal(sourceAt(-206461,318985)[0],4,'Lake Mead cross-section alone cannot prove a river path')
 assert.equal(sourceAt(7200,130)[0],1)
+
+// The old ocean rule classified salt water as an inexhaustible boundary.
+// Verify both readouts against a real withdrawal, including the dry rim.
+m.resetWorld()
+m.liveFlow(1)
+m.worldStreams(1)
+const lagoon=[7200,130],height=m.terrainLevel(...lagoon)
+for(let y=-25;y<=295;y++)for(let x=7000;x<=7400;x++){
+ if(x===7000||x===7400||y===-25||y===295)assert.equal(m.waterDepth(x,y),0)
+ assert(m.channelDistance(x,y)>0,'district channel overlaps Pearl Lagoon')
+}
+const inventory=sourceAt(...lagoon)
+assert.equal(inventory[0],1)
+assert.equal(inventory[3]&1,0)
+assert.equal(new Float64Array(m.memory.buffer,m.surveyWaterVolume(...lagoon,height),4)[1],3)
+near(m.drawLitres(...lagoon,height,1000),1000)
+near(inventory[2]-sourceAt(...lagoon)[2],1,.07)
+console.log('Pearl Lagoon dry rim, F3, phone, and 1 m³ debit passed',inventory[2])

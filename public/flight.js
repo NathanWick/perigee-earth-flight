@@ -328,6 +328,7 @@ function baseView(){
   }
   return globalThis.fieldItems?.camera(p)??p
  }
+ if(globalThis.shipCabin?.active)return shipCabin.camera(W/H)
  return mountView(s,firstPerson,W/H)
 }
 // One visible, opaque canvas on mobile. Neither the GPU surface nor
@@ -612,6 +613,7 @@ function draw(){
  precipitation(ctx,p,W,H,s.v)
  globalThis.atmosphere?.lens?.(ctx,p,W,H)
  if(s.walk&&typeof fieldcraft!=='undefined')fieldcraft.drawBuild?.(fresh)
+ if(fresh.cabin)shipCabin.draw(ctx,fresh,W,H)
  compass()
  if(s.skydive)dropHUD(fresh)
  globalThis.fieldPhone?.draw(ctx,p,W,H,alpha)
@@ -788,6 +790,7 @@ function displays(){
  else if(s.freeLook&&!s.landed&&!s.auto&&!s.homing&&!s.launch&&!s.coast)$('route').textContent='FREE LOOK · Middle-click to center'
  if(s.duskCruise)$('route').textContent='WEST · SOLAR CRUISE   F4'
  expeditionHUD()
+ if(globalThis.shipCabin?.active)$('route').textContent=shipCabin.status
  if(typeof playMenu!=='undefined')playMenu.hud()
 
 }
@@ -843,6 +846,8 @@ function toggleCourse(){
  notify(pad.using?'Course locked · Right stick looks · R3 releases':'Course locked · Left-drag to look · Q releases')
 }
 function flightKey(key){
+ // Shift modifies the next command. Alone it must not disengage an orbit.
+ if(globalThis.shipCabin?.active||key==='ShiftLeft'||key==='ShiftRight')return
  if(s.trip||s.walk||s.homing)return
  if(s.landed){
   if(!['Space','KeyW','KeyA','KeyS','KeyD'].includes(key))return
@@ -935,7 +940,9 @@ function tick(t,early=false){
   if(s.walk&&!s.trip)dt=Math.min(.20,dt)
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   pad.mixInput(ctrl,gamepad)
-  courseInput(s,ctrl,dt)
+  globalThis.shipCabin?.sync()
+  if(globalThis.shipCabin?.active){ctrl=shipCabin.step(ctrl,dt);flightTap=null}
+  else courseInput(s,ctrl,dt)
   if(s.duskCruise)sunset.track(s)
   if(!s.walk&&!s.trip&&!s.homing){
    if(s.landed&&Math.hypot(joyX,joyY)>.1)flightKey('KeyW')
@@ -1555,6 +1562,7 @@ window.onkeydown=e=>{
   e.preventDefault();return
  }
  if(started&&!paused&&!panel&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!globalThis.godMode?.active){
+  if(!s.walk&&globalThis.shipCabin?.key(e.code,e.shiftKey)){e.preventDefault();return}
   if(s.rover?.sub&&['KeyR','KeyL'].includes(e.code)){
    e.preventDefault();e.code==='KeyR'?submarine.flood():submarine.lamps();return
   }
@@ -1674,6 +1682,7 @@ function releaseSteering(){
  if(!s.walk&&document.pointerLockElement===canvas)document.exitPointerLock()
 }
 function mouseSteer(x,y){
+ if(globalThis.shipCabin?.active)return shipCabin.look(x*.0038,y*.0038)
  if(s.homing||!x&&!y)return
  if(s.landed){panShip(s,x*.0044,y*.0038);return}
  manual()
@@ -1729,6 +1738,7 @@ canvas.onpointerdown=e=>{
   return
  }
  if(s.walk&&!s.rover&&!s.riding&&!s.exitHop&&e.button===0&&((typeof trail!=='undefined'&&trail.press())||fieldcraft.holdAxe('p'+e.pointerId)))e.preventDefault()
+ if(globalThis.shipCabin?.active&&e.button===1){shipCabin.center();return}
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
  if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -1739,6 +1749,7 @@ canvas.onpointerdown=e=>{
  drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:e.button===2||(e.pointerType!=='mouse'&&!s.course)}
 }
 canvas.onpointerup=e=>{
+ if(globalThis.shipCabin?.active){drag=null;return}
  if(drag?.garden){
   if(drag.id!==e.pointerId)return
   if(globalThis.garden?.walking&&e.button===0)garden.release('pointer',!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<5)
@@ -1787,13 +1798,21 @@ canvas.onpointermove=e=>{
  }
  if(s.trip)return
  if(!drag.moved)return
+ if(globalThis.shipCabin?.active)return shipCabin.look(x*.004,y*.004)
  if(e.buttons&2||drag.steer)mouseSteer(x,y)
  else panShip(s,x*.005,y*.004)
 }
 canvas.onpointerleave=()=>{if(s.walk&&fieldcraft.binding)fieldcraft.bindPointer(null)}
 canvas.onlostpointercapture=()=>{if(drag?.garden)garden.release('pointer');drag=null}
 for(const [id,code] of [['boost','ShiftLeft'],['ascend','Space'],['descend','KeyX']]){
- $(id).onpointerdown=e=>{if(s.walk||s.trip)return;flightKey(code);keys[code]=true;$(id).setPointerCapture(e.pointerId)}
+ $(id).onpointerdown=e=>{
+  if(s.walk||s.trip)return
+  if(globalThis.shipCabin?.active){
+   if(id==='ascend')return globalThis.fieldPhone?.toggle()
+   if(id==='descend')return shipCabin.hover()
+  }
+  flightKey(code);keys[code]=true;$(id).setPointerCapture(e.pointerId)
+ }
  $(id).onlostpointercapture=()=>keys[code]=false
 }
 document.addEventListener('pointerlockchange',()=>{

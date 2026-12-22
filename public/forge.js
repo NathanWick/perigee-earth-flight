@@ -53,6 +53,7 @@ const forge=(()=>{
    if(Math.abs(dz)>=5)return
    r=Math.sqrt(25-dz*dz)
   }
+  if(!shared)globalThis.atmosphere?.impactSnow?.(m,token,x,y,r,live)
   if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(x,y,r,token,live)
   if(!live)return
   if(typeof trail!=='undefined')trail.impact?.(x,y,r)

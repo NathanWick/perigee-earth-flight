@@ -53,12 +53,17 @@ globalThis.fieldPhone=(()=>{
  function inspect(p,W,H,alpha){
   const m=alpine.hydro(),probe={}
   const terrain=p.walk?fieldcraft.inspectText(30,probe):''
-  const wet=phoneWater.inspect(p,W,H)
+  const inside=globalThis.shipCabin?.active&&!shipCabin.windowVisible
+  const sky=inside?null:cloud(p,m)
+  const wet=!inside&&!sky&&phoneWater.inspect(p,W,H)
   water=!!wet
-  const info=wet||terrain&&{title:terrain.split(' · ')[0],lines:[
+  const info=inside?{title:'Inside ship',lines:[
+   'Aim through a window to scan outside',
+   num(s.h)+' m altitude · '+num(s.v)+' m/s'
+  ]}:sky||wet||terrain&&{title:terrain.split(' · ')[0],lines:[
    terrain.split(' · ').slice(1).join(' · '),
    probe.target?'Cell  '+[probe.target.i,probe.target.j,probe.target.z].map(num).join(' / '):'Surface feature'
-  ]}||cloud(p,m)||{title:p.basis?.[2][2]>0?'Atmosphere':'Surface survey',lines:[
+  ]}||{title:p.basis?.[2][2]>0?'Atmosphere':'Surface survey',lines:[
    num(p.h)+' m above surface',atmosphere.state().clouds.length+' tracked weather packets',
    (m?.flowTiles?.()??0)+' flow tiles · '+(m?.riverFronts?.()??0)+' river fronts']}
   title.textContent=info.title
@@ -79,7 +84,7 @@ globalThis.fieldPhone=(()=>{
   if(!active)return
   const now=performance.now()
   if(now>=next){next=now+200;inspect(p,W,H,alpha)}
-  if(water)phoneWater.draw(ctx,p,W,H)
+  if(water&&(!globalThis.shipCabin?.active||shipCabin.windowVisible))phoneWater.draw(ctx,p,W,H)
   ctx.save();ctx.beginPath();ctx.arc(W/2,H/2,7,0,Math.PI*2)
   ctx.strokeStyle='#041e28';ctx.lineWidth=4;ctx.stroke()
   ctx.strokeStyle='#a4ffef';ctx.lineWidth=2;ctx.stroke();ctx.restore()

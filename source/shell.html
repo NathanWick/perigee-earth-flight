@@ -13,19 +13,19 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=165">
 <link rel="stylesheet" href="./sandbox.css?v=142">
-<link rel="stylesheet" href="./play.css?v=171">
+<link rel="stylesheet" href="./play.css?v=177">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
 <link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=171">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=176">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=177">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=157">
-<link rel="stylesheet" href="./god.css?v=176">
+<link rel="stylesheet" href="./god.css?v=177">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=171">
 <link rel="stylesheet" href="./water-gauge.css?v=171">
 <link rel="stylesheet" href="./cinema.css?v=172">
-<link rel="stylesheet" href="./phone.css?v=176">
+<link rel="stylesheet" href="./phone.css?v=177">
 </head>
 <body class="parked walking">
 <div id="geoFilm" hidden role="dialog" aria-modal="true" aria-label="Earth fast travel">
@@ -168,6 +168,8 @@
  <div data-flight data-action="rate" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0ZM12 14l4-6"/></svg><span>Land speed</span></div>
  <div data-flight data-action="fast" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M5 5l7 6 7-6M5 13l7 6 7-6"/></svg><span>Fast land</span></div>
  <div data-action="down" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M9 14v-4q0-6 3-9 3 3 3 9v4l5 4v3l-6-2h-4l-6 2v-3zM10 10h4M12 21v2"/></svg><span id="wheelShip">Ship</span></div>
+ <div data-action="cabin" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M3 20h18M6 20V4h12v16M14 12h2M9 7h6v2H9z"/></svg><span id="wheelCabin">Walk cabin</span></div>
+ <div data-action="phone" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M6 2h12v20H6zM10 18h4"/></svg><span>Phone</span></div>
  <div data-flight data-action="fall" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M12 2v15m-6-6 6 6 6-6M4 21h16"/></svg><span>Free fall</span></div>
  <div data-flight data-action="levelFly" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M2 12h7l3 3 3-3h7M5 6h14M7 20h10"/></svg><span>Level flight</span></div>
  <div data-flight data-action="hangar" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M14 3a6 6 0 0 0-7 8L2 17l5 5 6-6a6 6 0 0 0 8-7l-5 3-4-4Z"/></svg><span>Ship setup</span></div>
@@ -417,6 +419,7 @@
   <button id="godToggle" aria-pressed="false" title="Toggle terrain editing (G or D-pad left)">God mode</button>
   <button id="godSitesToggle" title="Destinations, signs and experiments (P)">Places</button>
   <button id="godFly" title="Fly to cursor (F)">Fly here</button>
+  <button id="godClouds" aria-pressed="true" title="Show or hide clouds (V)">Clouds</button>
   <button id="godHome" title="Center over player">Locate</button>
   <button id="godBack">Return</button>
  </div>
@@ -430,6 +433,8 @@
  <small id="mapGuide" class="godGlass"></small>
  <div id="godBar" class="godGlass" hidden>
   <div id="godBreadcrumb"><button id="godParent">‹ Back</button><strong id="godSection">God mode</strong></div>
+  <div id="godLayoutRow"><button id="godLayout" title="Next layout (M or RB while choosing)">Layout</button><button id="godRepeat" hidden>Last</button></div>
+  <div id="godPath" hidden></div>
   <nav id="godTabs" class="godDial" aria-label="God mode tools">
    <button id="disasters"><svg viewBox="0 0 48 48"><path fill="#ff713e" d="M4 28 28 8l-4 9L45 2 31 32l-2-7-7 16Z"/><circle fill="#ffbe57" cx="16" cy="31" r="13"/><circle fill="#fff6cc" cx="16" cy="31" r="8"/></svg>Disasters</button>
    <button id="earthTools"><svg viewBox="0 0 48 48"><path fill="#579ac0" d="m1 39 17-31 18 31"/><path fill="#d7f6ff" d="m10 23 8-15 9 16-8-4-4 5Z"/><path fill="#6ad5bc" d="M14 39 32 14l15 25Z"/><path fill="#faffef" d="m24 25 8-11 7 12-7-3-4 5Z"/></svg>Terrain</button>
@@ -466,6 +471,7 @@
      <button id="eventWatch" class="dialAction">Set target</button>
     </div>
    </div>
+   <button id="eventMap" hidden>Run on map</button>
    <button id="eventEnd" hidden>Cancel current event</button>
   </div>
   <section id="farmPanel" hidden aria-label="Garden">
@@ -497,6 +503,7 @@
 </section>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><img src="./no-mans-craft.webp" width="1200" height="533" alt="No Man’s Craft" draggable="false"><button id="menuBack" aria-label="Back" title="Back (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span class="padOnly">Back</span></button></header>
+<div id="menuPadHelp" aria-hidden="true"></div>
 <p id="quickTip"></p>
 <div id="quickOptions">
  <button id="padTravel"><strong>Travel</strong><small>Earth · Map · Planets</small><kbd>U</kbd></button>
@@ -526,6 +533,12 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="177">
+   <h3>From the cabin to the canopy</h3>
+   <p>Choose Walk cabin on the flight wheel to leave the controls. Walk to the glass, scan a cloud with the phone, then return to the pilot seat. In Settings, use the triggers to jump between sections.</p>
+   <p>Try six God mode layouts with M or the right bumper while browsing. Set a target and choose Run on map to watch from above. Clouds drift overhead, falling payloads meet the live surface, and fresh snowfall gradually covers scorched craters.</p>
+   <p>Turn and tilt over forests, cities and zoos. Distant trees use cached canopy views, roofs keep their lighting and the survey camera rises over hills.</p>
+  </article>
   <article data-release="176">
    <h3>Field phone &amp; time controls</h3>
    <p>Select the phone on your belt or press Shift + P. Aim at water, clouds or the ground to see what the engine is doing. Put it away to hide the frame graph. Adjust time from space and the overhead map with Page Up / Down or RB + left / right. Pinecrest and other forests now retain layered crowns from above.</p>
@@ -1277,7 +1290,7 @@
 </div>
 <div id="optionsPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Settings</div>
- <button data-icon="settings" data-page="kitsPage">Mods &amp; resource kits</button>
+ <button data-icon="settings" data-page="kitsPage" data-setting-group="Preferences">Mods &amp; resource kits</button>
  <button data-icon="crew" data-page="pilotPage">Character <span id="pilotName">Pioneer</span></button>
  <button id="eggSetting" data-icon="animals" aria-pressed="false">Painted egg hunt <span id="eggState">Off</span></button>
  <button id="targetTint" data-icon="eye" aria-pressed="true">Target outline · On</button>
@@ -1288,12 +1301,12 @@
  </div>
  <div class="rangeSetting">
   <label data-icon="paw" for="petZoc">Pet ZOC · Follow distance <output id="petZocRead" for="petZoc">40 m</output></label>
-  <input id="petZoc" type="range" min="10" max="100" step="5" value="40" aria-describedby="petZocTip">
+  <input id="petZoc" data-setting-group="Companions" type="range" min="10" max="100" step="5" value="40" aria-describedby="petZocTip">
   <small id="petZocTip">How far you can go before pets follow. Slide right for more room to roam.</small>
  </div>
  <div class="rangeSetting">
   <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
-  <input id="renderDistance" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
+  <input id="renderDistance" data-setting-group="Graphics" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
   <small id="distanceTip">See farther. Longer views can slow the game.</small>
  </div>
  <div class="rangeSetting">
@@ -1307,7 +1320,7 @@
   <small id="treeDetailTip">Keep distant branches and trunks detailed. Higher settings may lower FPS.</small>
  </div>
  <div class="rangeSetting" id="shipLightSettings">
-  <div class="optionGrid"><button id="beamToggle">Headlight</button><button id="landToggle">Landing lights</button></div>
+  <div class="optionGrid"><button id="beamToggle" data-setting-group="Lighting">Headlight</button><button id="landToggle">Landing lights</button></div>
   <label for="beamFlux">Light output <output id="fluxRead" for="beamFlux"></output></label>
   <input id="beamFlux" type="range" min="0" max="200" step="5" value="0">
   <label for="beamAngle">Beam width <output id="angleRead" for="beamAngle"></output></label>
@@ -1317,7 +1330,7 @@
   <small>Relative to the ship’s nose. Light output is a game estimate.</small>
  </div>
  <div class="optionGrid">
- <button id="sprintSpeed" aria-pressed="false">Walk sprint · Off</button>
+ <button id="sprintSpeed" data-setting-group="Movement" aria-pressed="false">Walk sprint · Off</button>
  <button id="airSprint" aria-pressed="false">Flight sprint · Off</button>
  <button data-icon="sound" data-act="sound" id="menuSound">Sound</button>
  <button data-icon="full" data-act="full">Fullscreen<kbd>F</kbd></button>
@@ -1326,7 +1339,7 @@
  <button data-icon="ship" id="padShip">Ship settings<kbd>I</kbd></button>
  <button data-icon="home" id="restart">Return to Earth</button>
  </div>
- <label id="steadyLabel" data-icon="shake"><input type="checkbox" id="steady"> Reduce ship and earthquake shake</label>
+ <label id="steadyLabel" data-icon="shake"><input type="checkbox" id="steady" data-setting-group="Comfort"> Reduce ship and earthquake shake</label>
 </div>
 <div id="controlsPage" class="menuPage" hidden>
 <div class="sectionTitle"><button data-page="">‹ Back</button>Controls</div>
@@ -1393,29 +1406,30 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=175"></script>
-<script src="./boot.js?v=176"></script>
+<script src="./boot.js?v=177"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=176"></script>
-<script src="./physics.js?v=171"></script>
+<script src="./atmosphere.js?v=177"></script>
+<script src="./physics.js?v=177"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
 <script src="./universe.js?v=171"></script>
 <script src="./scene.js?v=176"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./alpine.js?v=176"></script>
+<script src="./alpine.js?v=177"></script>
 <script src="./ecology.js?v=140"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=171"></script>
-<script src="./flight.js?v=176"></script>
+<script src="./flight.js?v=177"></script>
 <script src="./lives.js?v=171"></script>
 <script src="./world-bestiary.js?v=171"></script>
 <script src="./tracking.js?v=171"></script>
 <script src="./lunar.js?v=169"></script>
 <script src="./expedition.js?v=171"></script>
-<script src="./forge.js?v=176"></script>
+<script src="./forge.js?v=177"></script>
 <script src="./ship.js?v=78"></script>
+<script src="./cabin.js?v=177"></script>
 <script src="./reserves.js?v=171"></script>
 <script src="./trials.js?v=149"></script>
 <script src="./herd.js?v=171"></script>
@@ -1426,15 +1440,15 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=129"></script>
 <script src="./joinery.js?v=174"></script>
-<script src="./timber-physics.js?v=171"></script>
+<script src="./timber-physics.js?v=177"></script>
 <script src="./builder.js?v=160"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./juniper.js?v=174"></script>
 <script src="./commons.js?v=174"></script>
 <script src="./camp.js?v=174"></script>
-<script src="./controller.js?v=176"></script>
+<script src="./controller.js?v=177"></script>
 <script src="./admin.js?v=100"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=171"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=176"></script><script src="./giants.js?v=171"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=171"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=171"></script><script src="./play.js?v=171"></script><script src="./flood.js?v=171"></script><script src="./earth-studio.js?v=168"></script><script src="./worlds.js?v=171"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=176"></script><script src="./giants.js?v=171"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=171"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=177"></script><script src="./play.js?v=177"></script><script src="./flood.js?v=177"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=171"></script>
 <script src="./field-items.js?v=171"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./buggy.js?v=171"></script>
@@ -1446,8 +1460,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./action-dial.js?v=164"></script>
 <script src="./garden.js?v=174"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./world-events.js?v=174"></script>
-<script src="./god.js?v=176"></script>
+<script src="./world-events.js?v=177"></script>
+<script src="./god.js?v=177"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=171"></script>
 <script src="./kits.js?v=171"></script>
@@ -1458,6 +1472,6 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./plumbing-art.js?v=171"></script>
 <script src="./water-gauge.js?v=176"></script>
 <script src="./phone-water.js?v=176"></script>
-<script src="./phone.js?v=176"></script>
+<script src="./phone.js?v=177"></script>
 </template>
 <script src="./world-vault.js?v=171" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>

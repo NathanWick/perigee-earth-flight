@@ -74,9 +74,17 @@ void draw(){
  if(shrubs!=woodland::brushStamp){shrubs=woodland::brushStamp;batch[Grass].valid=false;}
  // The construction footprint excludes held previews. Their moving
  // endpoints change woodStamp every frame without displacing vegetation.
- static U planted;
- if(planted!=grove::treeStamp||(tracks::dirty&1)){
-  planted=grove::treeStamp;
+ // Timber in motion affects the live blocking test every frame. Its
+ // filtered ground tint can wait for the normal Land refresh, while
+ // felling, planting, tracks and edits must still update it immediately.
+ static U planted,wood;
+ const U nonWood=grove::treeStamp-grove::woodOverlay;
+ if(wood!=grove::woodOverlay){
+  wood=grove::woodOverlay;
+  batch[Trees].valid=batch[Grass].valid=false;
+ }
+ if(planted!=nonWood||(tracks::dirty&1)){
+  planted=nonWood;
   batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
   terrainBands::reset();
  }

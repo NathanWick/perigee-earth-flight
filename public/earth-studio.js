@@ -193,6 +193,7 @@ window.earthStudio=(()=>{
   const q={...s,walk:false,feet:undefined,ship:null,rover:null,riding:null,body:globalThis.groundId||0,trip:null,swim:false,dive:0,landed:false,bank:0,v:0,pitch:0,thrust:0,lens:1,cameraPitch:pitch,cameraRoll:0}
   setGeo(q,lat,lon,heading,height-6)
   const p=view(q)
+  p.surveyWeather=p.weather
   p.noClouds=true;p.aerial=false;p.weather=[-1,0,0,0];p.cloudTime=p.time
   if(day){p.sun=unit([-.58,.43,.69]);p.light=toBasis(p.basis,p.sun)}
   return p

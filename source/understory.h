@@ -73,7 +73,7 @@ float extent(U id){
 }
 // Beyond individual twigs keep an opaque trunk and two interlocking
 // crowns. The same shape casts onto the ground at all detail settings.
-void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool upper=false){
+void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool upper=false,bool economy=false){
  // Keep each silhouette through descent. Scatter its fade band by
  // plot, well above the approach and the transition to branches.
  float depth=detailDistance(d);
@@ -116,11 +116,23 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  // Keep the species footprint through the handoff to filtered ground colour.
  float footprint=root(size),height=sm(0,.28f,size);
  top.z=o.z+(top.z-o.z)*height;
+ // Screen displacement from the vertical extent, independent of
+ // heading. A steep view needs the top sooner than a low grazing view.
+ float radius=w*variation::spread(id)*footprint*crownWidth(kind);
+ float scale=radius*stagger/mx(1,depth);
+ float mantle=winterCover(t.x,t.y);
+ float offset=w*d/(1+d*d+sq(Z-z));
+ float parallax=offset*root(treeScale())*stagger;
+ if(!shadowPass&&depth>50&&(economy||(scale<.024f&&parallax<.062f))&&kind!=1){
+  crownImages::draw(o,w*height,radius,kind,id,shade,mantle);
+  return;
+ }
  if(kind==1||kind==2||kind==7||kind==9){
   // Preserve saguaro arms and palm fans using their own model.
   canopy(kind,t.x,t.y,z,w*footprint,d,id,false,1);
   return;
  }
+ float detail=shadowPass?0:sm(.006f,.016f,scale);
  float trunk=sm(93,53,depth/stagger);
  if(!shadowPass&&trunk>.01f)rod(o,o+V{0,0,w*.68f},w*.024f*trunk,w*.014f*trunk,rgb(treeBark(kind)),depth<68?9:6,true);
  // Two intersecting trunk faces support distant crowns. Let them
@@ -130,29 +142,6 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   V center=o+V{0,0,w*.68f},a={width,0,0},b={0,width,0};
   V bark=rgb(treeBark(kind));
   surface(o-a,o+a,center,bark);surface(o-b,o+b,center,bark);
- }
- // Projected crown radius in units of screen height. Resolve the rim
- // even on the smallest trees. A three-corner canopy is conspicuous in
- // overhead surveys, where trunk distance alone says little about size.
- float radius=w*variation::spread(id)*footprint*crownWidth(kind);
- float scale=radius*stagger/mx(1,depth);
- float detail=shadowPass?0:sm(.006f,.016f,scale);
- float mantle=winterCover(t.x,t.y);
- // A six-point crown with a raised central ridge at very small
- // projected sizes. The two end caps keep the outline in overhead views.
- if(scale<.005f){
-  float rise=w*(broad?(flat?.22f:.32f):.64f)*height*footprint;
-  V rim[6];
-  for(int j=0;j<6;j++){
-   float b=a+TAU*j/6,r=radius*(.9f+.2f*rand1(id+j));
-   rim[j]=top+V{cos1(b)*r,sin1(b)*r,-rise*(j%3?1.f:.25f)};
-  }
-  V col=mix(shade,rgb(0xe2effc),.36f*mantle);
-  surface(rim[0],rim[1],rim[2],col);
-  surface(rim[0],rim[2],rim[3],col);
-  surface(rim[3],rim[4],rim[5],col*.94f);
-  surface(rim[3],rim[5],rim[0],col*.94f);
-  return;
  }
  if(!broad){
   // Overlapping, staggered whorls with alternating branch tips.
@@ -219,6 +208,33 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   }
  }
 }
+// Traverse circular shells, interleaving octants so even a partial
+// shell is balanced. Store one octant once for both forest lattices.
+constexpr int maxShell=312; // 2240 m * 2.6 / 19 m, plus boundary
+struct Shell {unsigned short x,y;};
+Shell shells[(maxShell+1)*(maxShell+2)/2];
+int ends[maxShell+1];
+template<class Visit> void radialPlots(int radius,Visit visit){
+ if(!ends[0]){
+  int next[maxShell+1]={};
+  for(int pass=0;pass<2;pass++){
+   if(pass)for(int i=1;i<=maxShell;i++)next[i]=ends[i-1];
+   for(int x=0;x<=maxShell;x++)for(int y=0;y<=x;y++){
+    int r=int(root(float(x*x+y*y)));
+    if(r>maxShell)break;
+    if(pass)shells[next[r]++]={static_cast<unsigned short>(x),static_cast<unsigned short>(y)};
+    else ends[r]++;
+   }
+   if(!pass)for(int i=1;i<=maxShell;i++)ends[i]+=ends[i-1];
+  }
+ }
+ if(!visit(0,0))return;
+ for(int i=1;i<ends[radius];i++){
+  int x=shells[i].x,y=shells[i].y;
+  if(!visit(x,y)||!visit(-x,-y)||!visit(-y,x)||!visit(y,-x))return;
+  if(y&&x!=y&&(!visit(x,-y)||!visit(-x,y)||!visit(y,x)||!visit(-y,-x)))return;
+ }
+}
 void draw(int allowance=groveBudget){
  grounds::each([](Fir p,U id){
   float d=root(sq(p.x-X)+sq(p.y-Y));
@@ -262,21 +278,18 @@ void draw(int allowance=groveBudget){
   }
   float detail=branchReach()*(.88f+.25f*rand1(e->id+31));
   float dist=root(d*d+sq(.88f*h));
-  if(!shadowPass&&dist<detail&&count-start<budget*3/4)pineModel(t.x,t.y,t.h,e->id,z,false,sm(.63f*detail,detail,dist));
+  if(!shadowPass&&dist<detail&&count-start<budget*.65f)pineModel(t.x,t.y,t.h,e->id,z,false,sm(.63f*detail,detail,dist));
   else {
    if(!shadowPass&&d<380)z=mix(z,groundAt(t.x,t.y),sm(380,210,d));
    if(!e->species)e->species=1+treeKind(t.x,t.y,t.h,e->id,e->ground);
-   distant(t,e->id,z,d,false,e->species-1,outer||peak(i,j));
+   distant(t,e->id,z,d,false,e->species-1,outer||peak(i,j),count-start>budget*.67f);
   }
  };
- for(int r=0;core>0&&r<=core/spacing+1;r++){
-  if(!shadowPass&&r>7&&(count-start>budget||count>vertexLimit-120000))break;
-  for(int x=-r;x<=r;x++){
-   drawOne(cx+x,cy-r);
-   if(r)drawOne(cx+x,cy+r);
-  }
-  for(int y=1-r;y<r;y++){drawOne(cx-r,cy+y);drawOne(cx+r,cy+y);}
- }
+ if(core>0)radialPlots(int(core/spacing)+2,[&](int x,int y){
+  if(!shadowPass&&x*x+y*y>100&&(count-start>budget||count>vertexLimit-120000))return false;
+  drawOne(cx+x,cy+y);
+  return true;
+ });
  // Visit only the selected plot in each distant 2x2 block. Use the
  // same cell-centre test for both passes, including negative coordinates.
  if(radius<=core)return;
@@ -285,14 +298,11 @@ void draw(int allowance=groveBudget){
   U bits=hash(seed(i,j)^0x725acfu);
   drawOne(2*i+int(bits&1),2*j+int((bits>>1)&1),true);
  };
- for(int r=0;r<=radius/(2*spacing)+2;r++){
-  if(count-start>budget||count>vertexLimit-120000)break;
-  for(int x=-r;x<=r;x++){
-   crown(x,-r);
-   if(r)crown(x,r);
-  }
-  for(int y=1-r;y<r;y++){crown(-r,y);crown(r,y);}
- }
+ radialPlots(int(radius/(2*spacing))+3,[&](int x,int y){
+  if(count-start>budget||count>vertexLimit-120000)return false;
+  crown(x,y);
+  return true;
+ });
 }
 // A broken rock face and a sloping, lichen or snow covered cap.
 void stone(V o,float size,U id,float snow){

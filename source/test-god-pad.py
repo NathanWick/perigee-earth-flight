@@ -37,6 +37,20 @@ with sync_playwright() as pw:
       check(godMode.enter(),'enter editor')
       run(40)
       check(Math.abs(alt()-85)<.01,'entry complete')
+      const modes=['wheel','grid','hotbar','deck','quick','trek']
+      for(const mode of modes){
+        check($('godBar').dataset.menu===mode,'layout '+mode)
+        if(mode!=='quick')tap(0)
+        tap(15);tap(14);tap(0)
+        check(!worldEvents.picking&&!worldEvents.active&&!worldEvents.locked,'choose without firing '+mode)
+        tap(1);tap(1)
+        check(!$('godTabs').hidden,'return to root '+mode)
+        tap(5)
+      }
+      tap(4,11)
+      check(godMode.camera.noClouds,'clouds off')
+      tap(4,11)
+      check(!godMode.camera.noClouds,'clouds on')
       paint()
     }""")
     if len(sys.argv)>2:

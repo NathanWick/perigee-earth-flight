@@ -281,7 +281,7 @@ void drawLoot(){
 // Client supplies nearby pieces only. Rows also describe posts and sills.
 constexpr int maxStems=2048;
 float stems[maxStems][16],fractions[maxStems][4];int stemCount;
-U woodStamp;
+U woodStamp,woodOverlay;
 API(stemCapacity) int stemCapacity(){return maxStems;}
 // Broad phase for vegetation footprints. Never walk every player-made
 // piece for every site in an entire forest. Hash collisions only add tests.
@@ -322,7 +322,7 @@ API(stemSize) void stemSize(int n,int changed){
    if(p[8]==4)occupied[k]=1;
   }
  }
- if(previous!=stamp){previous=stamp;++treeStamp;}
+ if(previous!=stamp){previous=stamp;++treeStamp;++woodOverlay;}
 }
 // A hewn plank with sapwood edges, growth lines and two rope lashings.
 void deckPlank(V a,V b,bool preview,bool linked){

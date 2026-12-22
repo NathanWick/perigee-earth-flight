@@ -50,7 +50,13 @@ constexpr int batch=32;
 // Near walls and their opaque skyline stand-ins exchange as one block.
 // The lift floor and landing gates move vertically within fixed XY bins.
 enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail };
-constexpr float ranges[]={580,353,96,370,340,2200,180,2200,42,40,39};
+constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39};
+// Keep the main fence runs, posts and facade bands across a whole
+// district. Their tiny plaques and decorative joints retire sooner.
+float memberRange(const framewood::Timber &q){
+ if(q.style==Rail&&q.length<6&&q.w<3&&q.t<3&&(q.t||q.length<1))return 353;
+ return ranges[q.style];
+}
 struct Building {V center;int begin,end;};
 Building blocks[72];
 int buildings,movable[2048],nMovable;
@@ -189,7 +195,7 @@ API(groundsFinish) void finish(){
    auto &q=parts[j];
    V v=b.center-q.center;
    b.radius=mx(b.radius,root(dot(v,v))+radius(q));
-   b.distance=mx(b.distance,ranges[q.style]);
+   b.distance=mx(b.distance,memberRange(q));
   }
  }
  ready=true;++revision;

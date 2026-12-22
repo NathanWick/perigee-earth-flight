@@ -3,22 +3,31 @@
 // construction is always allowed, even in an existing impact site.
 U impactRevision;
 namespace damage {
-struct Disc {float x,y,r;};
+constexpr float apron=1.35f;
+struct Disc {float x,y,r;int first;};
+void snapshot();
 struct Group {float west,south,east,north;};
 constexpr int stride=32,limit=65536;
 Disc area[limit];
 Group bounds[limit/stride];
-int count;
-void reset(){count=0;++impactRevision;}
+// Store only overlapping deposits. These are optical baselines, never
+// hydraulic withdrawals. A thaw removes the newest layer first.
+struct Layer {float x,y,mass;};
+Layer layers[limit];
+int count,used;
+void reset(){count=used=0;++impactRevision;}
 void record(float x,float y,float r){
  if(count>=limit)return;
+ float radius=r;
+ r*=apron; // Conservative bounds also cover the airborne soot fringe.
  auto &b=bounds[count/stride];
  if(count%stride==0)b={x-r,y-r,x+r,y+r};
  else{
   b.west=mn(b.west,x-r);b.south=mn(b.south,y-r);
   b.east=mx(b.east,x+r);b.north=mx(b.north,y+r);
  }
- area[count++]={x,y,r};
+ area[count++]={x,y,radius,used};
+ snapshot();
  ++impactRevision;
 }
 }

@@ -5,8 +5,8 @@ void drawMember(const framewood::Timber &q){
   if(q.lost())return;
   float r=radius(q);
   float d2=dot(eye-q.center,eye-q.center);
-  float limit=shadowPass?57:ranges[q.style];
-  if(d2>sq(limit+r)||!visible(q.center,r))return;
+  float limit=shadowPass?57:memberRange(q);
+  if(d2>sq(limit+r)||(!shadowPass&&!visible(q.center,r)))return;
   float d=root(d2);
   space(q.center,0,1,d);
   V col=rgb(q.tint);
@@ -15,13 +15,17 @@ void drawMember(const framewood::Timber &q){
   }else if(!q.t){
    // Close the circular dials and the ends of the rail posts.
    int sides=q.w>1?24:d<33?7:4;
-   rod(q.a,q.b,q.w,q.w,col,sides);
+   rod(q.a,q.b,q.w,q.w,col,sides,true);
    if(q.w>1||d<38){
-    V p=dot(eye-q.center,q.axis)>0?q.b:q.a;
-    V previous=p+q.side*q.w;
+    float sign=dot(shadowPass?sun:eye-q.center,q.axis)>0?1:-1;
+    V p=sign>0?q.b:q.a;
+    // Use the rod's rim basis, including on odd-sided vertical posts.
+    V u=norm(cross(q.axis,ab(q.axis.z)>.92f?V{0,1,0}:V{0,0,1}));
+    V v=cross(q.axis,u);
+    V previous=p+u*q.w;
     for(int j=1;j<=sides;j++){
      float angle=TAU*j/sides;
-     V end=p+(q.side*cos1(angle)+q.normal*sin1(angle))*q.w;
+     V end=p+(u*cos1(angle)+v*(sign*sin1(angle)))*q.w;
      surface(p,previous,end,col);previous=end;
     }
    }
@@ -52,27 +56,31 @@ void draw(){
  for(int i=0;i<nSites;i++)if(distance2(X,Y,i)<2350){inRange=true;break;}
  if(!inRange)return;
  float saved=fade;
- int k=0;
-
- for(int i=0;i<size&&count<CAP-125000;i++){
-  if(i%batch==0){
-   const auto &b=bounds[i/batch];
-   V to=eye-b.center;
-   if(dot(to,to)>sq(b.radius+(shadowPass?57:b.distance))||!visible(b.center,b.radius)){
-    i+=batch-1;continue;
+ // Reserve silhouettes before decorative parts. A shadow caster can
+ // lie behind the eye while its shadow lands in the visible foreground.
+ for(int pass=0;pass<2;pass++){
+  int k=0;
+  for(int i=0;i<size&&(shadowPass||count<CAP-125000);i++){
+   if(i%batch==0){
+    const auto &b=bounds[i/batch];
+    V to=eye-b.center;
+    if(dot(to,to)>sq(b.radius+(shadowPass?57:b.distance))||(!shadowPass&&!visible(b.center,b.radius))){
+     i+=batch-1;continue;
+    }
    }
+   while(k<buildings&&i>=blocks[k].end)k++;
+   auto &q=parts[i];
+   bool shell=q.style==Skyline||q.style==Proxy||q.style==Wall||q.style==Structure||(q.style==Rail&&memberRange(q)>353);
+   if(q.style==Moving||shell!=(pass==0))continue;
+   if(k<buildings&&i>=blocks[k].begin){
+    // Re-evaluate on entry even when the first batch was culled.
+    V delta=blocks[k].center-eye;
+    // The inset mass fills distant windows while their actual sills,
+    // lintels and wall colours survive to the wall's own range.
+    if(q.style==Proxy&&dot(delta,delta)<sq(114))continue;
+   }
+   drawMember(q);
   }
-  while(k<buildings&&i>=blocks[k].end)k++;
-  auto &q=parts[i];
-  if(q.style==Moving)continue;
-  if(k<buildings&&i>=blocks[k].begin){
-   // Re-evaluate on entry even when the first batch was culled.
-   V delta=blocks[k].center-eye;
-   bool near=dot(delta,delta)<sq(114);
-   if((q.style==Wall&&!near)||(q.style==Proxy&&near))continue;
-  }
-  drawMember(q);
-
  }
  fade=saved;
 }

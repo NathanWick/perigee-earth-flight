@@ -583,7 +583,12 @@ const alpine=(()=>{
      receiveSun=1.;
     }
     point=pos;
-    if(pass==1||pass==3){
+    if(pass==6&&color.a>.31&&color.a<.816){
+     int code=int(color.a*255.+.5)-80;
+     pelage=vec3(float(code&1),float((code>>1)&1),-1.-float(code>>2));
+     receiveSun=1.;
+    }
+    if(pass==1||pass==3||pass==6){
      vec3 delta=prior*pos;delta.x*=eastRatio;delta+=translation;
      if(pass==3&&color.a<1.){
       delta.x+=.31875*color.a*sin(breeze+dot(vec2(.37,.64),delta.xy));
@@ -693,6 +698,7 @@ const alpine=(()=>{
    uniform vec4 rimInk;
    uniform int pass;
    uniform sampler2D mist;
+   uniform highp sampler2DArray crowns;
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
      vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
@@ -710,6 +716,11 @@ const alpine=(()=>{
     if(immersion.x<0.){outColor=vec4(paint,1.);return;}
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
+    if(pelage.z<-.5){
+     float coverage=texture(crowns,vec3(pelage.xy,-1.-pelage.z)).r;
+     if(coverage<.32)discard;
+     col*=max(.71,coverage*(255./195.));
+    }
     bool spring=terrain!=1&&receiveSun>.821&&receiveSun<.843;
     if(terrain!=0||spring){
      vec3 delta=axes*point;
@@ -1278,7 +1289,7 @@ const alpine=(()=>{
    function drawLayer(index){
     const obj=layers[index],i=index<6?index:1
     if(!obj.size)return
-    gl.uniform1i(pass,i===5?3:1)
+    gl.uniform1i(pass,i===5?3:i===4?6:1)
     gl.bindVertexArray(obj.array)
     gl.uniform1i(terrain,i===1||i===2?i:0)
     gl.uniformMatrix3fv(prior,false,obj.basis)
@@ -1337,6 +1348,16 @@ const alpine=(()=>{
   landforms().forEach((data,i)=>gl.texSubImage2D(gl.TEXTURE_2D,i,0,0,512>>i,512>>i,gl.RGBA,gl.UNSIGNED_BYTE,data))
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.uniform1i(loc('forms'),7)
+  // Load the same small leaf masks used by the software rasterizer.
+  gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,gl.createTexture())
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,6,gl.R8,32,32,32)
+  gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,0,32,32,32,gl.RED,gl.UNSIGNED_BYTE,
+   new Uint8Array(m.memory.buffer,m.crownImages(),32768))
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.uniform1i(loc('crowns'),9)
   texture(0,'grass',2048,m.grass());texture(1,'rock',2048,m.rock())
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())

@@ -222,6 +222,24 @@ globalThis.atmosphere=(()=>{
   }
   a.totals.rain+=mass;runoff(m,x,y,mass,t)
  }
+ // Snapshot just the old snow at an impact, keyed by its journal ID.
+ // Amount is liquid equivalent. A layer disappears with its parent cap.
+ function impactSnow(m,token,x,y,r,live){
+  if(!m.impactSnowLayer||shared()||globalThis.groundId)return
+  load()
+  m.impactSnowLayer(0,0,-1)
+  for(const b of a.caps){
+   if(Math.hypot(x-b.x,y-b.y)>1.35*r+b.r)continue
+   if(live){
+    b.buried??={}
+    b.buried[token]=b.amount
+    dirty=true
+   }
+   const prior=b.buried?.[token]
+   if(Number.isFinite(prior)&&prior>0)m.impactSnowLayer(b.x,b.y,Math.min(prior,b.amount)*21/Math.PI)
+  }
+  if(live&&dirty)save()
+ }
  function thaw(m,end,utc){
   if(!a.caps.length)return
   a.caps=a.caps.filter(b=>{
@@ -239,6 +257,7 @@ globalThis.atmosphere=(()=>{
    b.at=end
    if(melt>0){
     b.amount-=melt;a.totals.melt+=melt
+    if(b.buried)for(const token of Object.keys(b.buried))b.buried[token]=Math.min(b.buried[token],b.amount)
     runoff(m,b.x,b.y,melt,days>2?end-86400:end)
    }
    return b.amount>0
@@ -418,8 +437,8 @@ globalThis.atmosphere=(()=>{
   aimed=null
   load()
   const god=!!p.godSurvey
-  if(p.body||p.mirror||p.tune||p.swim||!p.basis||shared()||globalThis.groundId||
-     p.noClouds&&!god||typeof trials!=='undefined'&&trials.noClouds)return
+  if(p.body||!god&&(p.mirror||p.tune)||p.swim||!p.basis||shared()||globalThis.groundId||
+     p.noClouds||typeof trials!=='undefined'&&trials.noClouds)return
   const t=now(p),night=p.sun?.[2]<-.04
   const size=Math.min(1,820/w,480/h),W=Math.round(w*size),H=Math.round(h*size)
   const eye=p.h<8200&&typeof alpine!=='undefined'?(p.anchor??alpine.height(p))*smooth(8200,4750,p.h):0
@@ -443,9 +462,9 @@ globalThis.atmosphere=(()=>{
    const wet=c.kind==='front'||c.kind==='ocean'||c.kind==='tornado'
    if(wet&&(p.fairClouds||p.weather[0]<-.95&&!god||typeof skyRules!=='undefined'&&skyRules.calm))continue
    const {x,y,z,r,age}=position(c,t),life=age/c.life
-   const delayed=c.loft?0:c.kind==='fallout'?34:wet?0:3
+   const delayed=c.loft?0:c.kind==='fallout'?(god?0:34):wet?0:3
    const density=c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1
-   const opacity=smooth(delayed,delayed+(c.loft?1.6:wet?18:22),age)*smooth(1,.62,life)*(god?.55:1)*
+   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*smooth(1,.62,life)*(god?.55:1)*
     (wet?.42:Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)
    if(opacity<.01)continue
    const [px,py]=local(p),dist=Math.hypot(span(px-x),py-y)*Math.max(.2,Math.cos(p.lat))
@@ -553,6 +572,6 @@ globalThis.atmosphere=(()=>{
   }
   ctx.restore()
  }
- return {get aimed(){return aimed},emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
+ return {get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,visible}}}
 })()

@@ -39,7 +39,8 @@ void shelters(int i,V origin,float distance){
   for(int sign=-1;sign<=1;sign+=2){
    rooms::box(nest+V{sign*k,0,.63f*k},.07f*k,.73f*k,.63f*k,cedar);
    V a=nest+V{0,-.96f*k,1.86f*k},e=a+V{sign*1.32f*k,0,-.69f*k},f={0,1.95f*k,0};
-   surface(a,e,e+f,roof);surface(a,e+f,a+f,roof);
+   if(sign>0){surface(a,e,e+f,roof);surface(a,e+f,a+f,roof);}
+   else {surface(a,e+f,e,roof);surface(a,a+f,e+f,roof);}
    rod(a,e,.072f*k,.072f*k,trim,4);
    rod(e,e+f,.066f*k,.066f*k,cedar,4);
    if(distance<27)rod(nest+V{sign*k,-.72f*k,0},nest+V{sign*k,-.72f*k,1.34f*k},.091f*k,.091f*k,rail,5);

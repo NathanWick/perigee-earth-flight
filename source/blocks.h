@@ -182,7 +182,7 @@ API(edit) int edit(int x,int y,int z,int mat){
   // survey, water and edit path, but preserve distant cached samples.
   // Connected basins can change outside the circle and must refresh.
   const bool local=mat==44&&z>=3&&z<=256&&ab(float(x))<=30000000&&ab(float(y))<=16000000;
-  if(local)bedCache::brush(x,y,z+8,true);
+  if(local)bedCache::brush(x,y,int(z*damage::apron)+8,true);
   else bedCache::last=bedCache::baseline=revision;
   // Negative radius tags the new fill falloff in the journal. Existing
   // positive stamps always replay the original field without migration.

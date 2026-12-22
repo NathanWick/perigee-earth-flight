@@ -10,7 +10,8 @@ const air=Function('globalThis','skyRules',readFileSync('public/atmosphere.js','
 globalThis.atmosphere=air
 const poses=[],extras=[],sounds=[],craters=[],planes=[]
 const craft={timberNear:()=>false}
-const hydro=Object.create(m,{eventPlane:{value:(...args)=>{planes.push(args);m.eventPlane(...args)}},eventPose:{value:(...args)=>{poses.push(args);m.eventPose(...args)}},showerPose:{value:(...args)=>{extras.push(args);m.showerPose(...args)}}})
+let raised=-Infinity
+const hydro=Object.create(m,{footing:{value:(x,y,z)=>Math.max(raised,m.footing(x,y,z))},eventPlane:{value:(...args)=>{planes.push(args);m.eventPlane(...args)}},eventPose:{value:(...args)=>{poses.push(args);m.eventPose(...args)}},showerPose:{value:(...args)=>{extras.push(args);m.showerPose(...args)}}})
 let roll=.5,next,quakes=0,hits=0,descended=0,changes=0
 const flashes=[]
 const display={save(){},restore(){},fillRect(){flashes.push(this.globalAlpha)},createRadialGradient(){return {addColorStop(){}}}}
@@ -126,15 +127,16 @@ assert(m.waterWork()>0)
 for(let i=0;i<35;i++)m.flowStep(.1)
 assert(Math.abs(m.surgeVolume())<.1)
 reset();select();$('eventHarm').onclick()
-choose();advance(6)
+choose();advance(1)
 const aircraft=poses.at(-1)
 assert.equal(aircraft[0],2)
 assert.equal(aircraft[6],aircraft[9],'payload aboard')
 assert(aircraft[5]>0&&aircraft[6]>200)
-advance(6.25)
+advance(2)
 assert.equal(poses.at(-1)[6],aircraft[6],'inside aircraft until release')
 assert.equal(planes.at(-1)[2],0)
 advance(.28)
+assert(Math.abs(aircraft[6]-poses.at(-1)[6]-.5*9.81*.28**2)<.01)
 assert(planes.at(-1)[2]>0&&planes.at(-1)[2]<1)
 advance(.47)
 assert.equal(planes.at(-1)[2],1,'canopy is fully open for the final second')
@@ -142,7 +144,7 @@ const falling=poses.at(-1)
 assert(falling[5]>planes.at(-1)[0],'the plane continues past the descending load')
 assert(falling[5]<aircraft[5]&&falling[6]<aircraft[6]&&falling[6]>0)
 assert.equal(hits,0)
-advance(1);assert.equal(hits,0)
+advance(-falling[8]);assert.equal(hits,0)
 advance(.3);advance(.3);assert.equal(hits,1)
 assert(planes.at(-1)[0]<0,'aircraft continues beyond the target')
 const booms=()=>sounds.filter(a=>a[0]==='nuclear').length
@@ -153,7 +155,7 @@ for(const rate of [1,2,4]){
  const before=booms()
  choose(dry,1250)
  const at=Math.hypot(1250,m.terrainLevel(...dry)-m.terrainLevel(...next)-1.72)/343
- advance(14.02/rate)
+ advance((.02-poses.at(-1)[8])/rate)
  flashes.length=0
  if(rate===2)$('eventFlash').onclick()
  watch(rate===4?-1:1)
@@ -185,9 +187,11 @@ choose();advance(10)
 assert.equal(extras.at(-1)[10],2)
 assert.equal(craters.length,beforeFlight)
 api.stop();advance(5);assert.equal(craters.length,beforeFlight)
-reset();choose(dry,1200);advance(13.95)
+reset();choose(dry,1200)
+const times=[poses.at(-1)[8],...extras.slice(-2).map(p=>p[7])]
+advance(-Math.max(...times)-.05)
 assert.equal(craters.length,beforeFlight)
-advance(.05)
+advance(.06+Math.max(...times)-Math.min(...times))
 assert.equal(craters.length,beforeFlight+3)
 assert.equal(new Set(craters.slice(-3).map(c=>c[0])).size,3)
 assert(craters.slice(-3).every(c=>c[2]===275))
@@ -197,7 +201,7 @@ assert.equal(craters.length,beforeFlight+3,'lingering clouds cannot repeat the i
 advance(34);assert(!api.active,'release the finished effect')
 assert.equal(air.state().clouds.filter(c=>c.kind==='fallout').length,7,'one plume per committed impact')
 api.pad({13:true});api.pad({13:true})
-console.log('Flyover, falling payload, cancellation and simultaneous 50 Mt impacts passed')
+console.log('Flyover, falling payload, cancellation and independent 50 Mt impacts passed')
 reset();$('eventHarm').onclick();select();choose()
 const z=m.terrainLevel(...dry)
 advance(2.7);assert(m.terrainLevel(...dry)>z)
@@ -339,3 +343,28 @@ advance(10);assert.equal(sounds[0][0],'meteor')
 assert(sounds[0][2]>=3050&&sounds[0][3].small)
 advance(20);assert(!api.active)
 console.log('Natural hillside crater, city and timber exclusions, clock, camera, meteor switch and travelling boom passed')
+
+// A newly occupied surface intercepts a released body. The camera must
+// remain in the survey, even if the pilot has not disembarked.
+reset();api.select(1)
+api.pad({14:true});api.pad({14:true})
+assert.equal($('eventCount').textContent,'×1')
+next=[415,-1200];s.walk=false;s.yaw=.15;s.tilt=.65;s.h=2400
+api.pick(dry,assert.fail,assert.fail)
+const mapStartCount=craters.length
+api.pad({2:true},assert.fail)
+assert(api.active&&!api.locked)
+const whole=-poses.at(-1)[8]
+advance(4)
+assert.equal(craters.length,mapStartCount)
+raised=poses.at(-1)[3]+poses.at(-1)[6]-10
+advance(1)
+assert(whole>5)
+assert.equal(craters.length,mapStartCount+1)
+assert(Math.abs(craters.at(-1)[1]-dry[1])>10,'interception must shift the strike')
+assert.equal(poses.at(-1)[3],raised)
+assert.equal(s.yaw,.15)
+assert.equal(s.tilt,.65)
+advance(whole)
+assert.equal(craters.length,mapStartCount+1)
+console.log('Airborne map launch, late surface interception and no duplicate crater passed')

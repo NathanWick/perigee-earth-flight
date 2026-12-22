@@ -42,12 +42,25 @@ template<int N> struct Field {
 };
 Field<64> snow;
 Field<16> rivers;
-U stamp;
+U stamp,snowVersion;
+API(snowVersion) U snowRevision(){return snowVersion;}
 API(snowPort) Patch* snowPort(){return snow.port;}
 API(riverRainPort) Patch* riverRainPort(){return rivers.port;}
 API(snowDepth) float snowDepth(float x,float y){return snow.at(x,y);}
 API(publishWeather) void publish(int caps,int flows){
- if(snow.publish(caps)){stored=false;++revision;}
+ if(snow.publish(caps)){
+  stored=false;++revision;++snowVersion;
+  for(int i=0;i<damage::used;i++){
+   auto &b=damage::layers[i];
+   if(b.mass<=0)continue;
+   float mass=0;
+   for(int j=0;j<snow.size;j++){
+    auto &c=snow.sites[j];
+    if(c.x==b.x&&c.y==b.y)mass=c.depth*sq(c.r);
+   }
+   b.mass=mn(b.mass,mass);
+  }
+ }
  if(rivers.publish(flows))stamp=++epoch;
 }
 // Follow the same descending survey saddles used to generate tributaries.

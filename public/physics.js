@@ -252,6 +252,10 @@ function vectorDrive(q,input,dt){
  let angle=0,power=sat(q.thrust||0)
  if(q.trip){angle=0}
  else if(idle){power=0;angle=pad*Math.PI/2}
+ else if(input.cabinHold&&!q.auto&&!q.launch&&!q.homing){
+  angle=Math.PI/2
+  power=Math.min(.8,.36*localGravity(q.body,q.h)/9.81)
+ }
  else if(q.flare||q.riseTo){angle=Math.PI/2;power=Math.max(.46,power)}
  else if(q.launch||q.auto||q.homing){
   const approach=smooth(2600,45,q.h)
@@ -545,6 +549,11 @@ function mountStep(q,dt,input){
    const k=.34*(1-Math.exp(-response*dt)),u=Math.sin(q.yaw),v=Math.cos(q.yaw)
    along+=(air[0]*u+air[1]*v)*k;side+=(air[0]*v-air[1]*u)*k;vz+=air[2]*k*.48
   }
+ }
+ // The unoccupied helm can hold the local velocity. Reuse the ordinary
+ // swept terrain checks and transport the velocity as the horizon turns.
+ if(input.cabinHold){
+  along=dot(q.vel,q.nose);side=dot(q.vel,east);vz=dot(q.vel,old)
  }
  const bank=Math.max(-1,Math.min(1,turn*.8+(q.turnPulse||0)+.58*x))
  q.turnPulse=(q.turnPulse||0)*Math.exp(-10*dt)

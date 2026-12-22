@@ -117,6 +117,14 @@ const pad=(()=>{
  // neither release can change the equipped tool, even on an early cancel.
  const kinds={warp:'Teleport',nav:'Navigation',craft:'Building',viewKey:'Camera',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'Nature'}
  function wheelAction({action,kind}){
+  if(action==='cabin')return globalThis.shipCabin?.toggle()
+  if(action==='phone')return globalThis.fieldPhone?.toggle()
+  if(globalThis.shipCabin?.active){
+   if(action==='hover')return shipCabin.hover()
+   if(action==='orbitHold')return shipCabin.coast()
+   if(action==='view')return shipCabin.toggle()
+   if(['down','course','orbit','fall','base','center','god'].includes(action)||kind==='warp')shipCabin.toggle()
+  }
   const panels={up:s.body===0?'reserves':'atlas',left:'bonds',right:'party',atlas:'atlas',guide:'guideBook',hangar:'hangar'}
   if(action==='submarine'){
    if(s.rover?.sub)return submarine.toggle()
@@ -316,8 +324,13 @@ const pad=(()=>{
   $('buggyLabel').textContent=s.rover&&!s.rover.roadster&&!s.rover.tractor&&!s.rover.ski?'Pack truck':'Cybertruck'
   $('wheelShip').textContent=s.rover?'Exit vehicle':s.riding?'Dismount':s.walk?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):
    s.landed?'Exit ship':s.homing||s.launch||s.auto?'Manual':'Land'
+  if($('wheelCabin')){
+   $('wheelCabin').textContent=globalThis.shipCabin?.active?'Pilot ship':'Walk cabin'
+   const orbit=wheel.querySelector?.('[data-action="orbitHold"] span')
+   if(orbit)orbit.textContent=globalThis.shipCabin?.active?'Coast':'Orbit'
+  }
   $('wheelSound').textContent='Sound'
-  $('wheelView').textContent=s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
+  $('wheelView').textContent=globalThis.shipCabin?.active?'Pilot ship':s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
   $('wheelRide').textContent=s.riding?'Dismount':'Ride animal'
   searchHint()
   showRing(wheel)
@@ -666,7 +679,8 @@ const pad=(()=>{
   // Several tools replace the pause dialog with their own modal. Route
   // input to the visible surface, never to the menu underneath it.
   if(paused&&typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
-  const modal=paused&&document.querySelector?.('dialog[open]:not(#menu):not(#ranger)')
+  const modalQuery='dialog[open]:not(#menu):not(#ranger)'
+  const modal=paused&&(document.activeElement?.closest?.(modalQuery)||document.querySelector?.(modalQuery))
   if(modal){navigate(now,pressed,btn,x,y,pitch,modal);return}
   const prompt=paused&&$('worldPrompt')
   if(prompt?.hidden===false&&$('worldFiles')?.hidden===false){
@@ -717,7 +731,7 @@ const pad=(()=>{
    if(pressed[14])handlers.KeyV()
    return {x,y,look,pitch,lift:0,boost:false,quick:false}
   }
-  if(!s.walk&&btn[4]&&!btn[5]&&pressed[3]&&typeof canSkydive==='function'&&canSkydive(s)){
+  if(!s.walk&&!globalThis.shipCabin?.active&&btn[4]&&!btn[5]&&pressed[3]&&typeof canSkydive==='function'&&canSkydive(s)){
    shoulder=0;surfaceMode();walkReset();ready=false;return
   }
   if(downAt==null&&s.riding&&pressed[3]){companions.dismount();walkReset();ready=false;return}
@@ -727,6 +741,14 @@ const pad=(()=>{
    utilityTap=shapeTap=false
    if(rotating){rotating=false;fieldcraft.padRotate(0,0,0)}
    return
+  }
+  if(globalThis.shipCabin?.active){
+   if(pressed[3]){shipCabin.toggle();ready=false;return}
+   if(pressed[0])shipCabin.hover()
+   if(pressed[1])shipCabin.coast()
+   if(pressed[2])globalThis.fieldPhone?.toggle()
+   if(pressed[11])shipCabin.center()
+   return {x,y,look,pitch,lift:0,boost:btn[5]}
   }
   const onFoot=s.walk&&!s.rover&&!s.riding&&(s.body||0)===(globalThis.groundId||0)
   // In placement LT is shape on tap, rotation or snap on a chord.
@@ -988,6 +1010,46 @@ const pad=(()=>{
   }
   return {x,y,look,pitch,lift,boost:running||(!s.walk&&btn[5]),quick:!s.walk&&running&&btn[5],cruise:!s.walk&&running}
  }
+ // Prefer the next visible row/column, preserving alignment even when
+ // a row contains one wide control instead of two tiles.
+ function adjacent(choices,current,dir,delta){
+  const horizontal=dir==='left'||dir==='right'
+  const a=current.getBoundingClientRect()
+  const cx=a.left+a.width/2,cy=a.top+a.height/2
+  let best=null,score=Infinity
+  for(const choice of choices){
+   if(choice===current)continue
+   const b=choice.getBoundingClientRect(),dx=b.left+b.width/2-cx,dy=b.top+b.height/2-cy
+   const forward=delta*(horizontal?dx:dy)
+   const half=(horizontal?a.width+b.width:a.height+b.height)*.5
+   if(forward<Math.max(4,half*.7))continue
+   const offset=Math.abs(horizontal?dy:dx)
+   const gap=Math.max(0,offset-.5*(horizontal?a.height+b.height:a.width+b.width))
+   if(horizontal&&gap>2)continue
+   const cost=Math.max(0,forward-half)+gap*3+offset*.24
+   if(cost<score){best=choice;score=cost}
+  }
+  return best||choices[(choices.indexOf(current)+delta+choices.length)%choices.length]
+ }
+ function scrollMenu(dialog,current,distance){
+  // Long inventories, maps and guides can have their own scroll panel.
+  let e=current.parentElement
+  while(e&&e!==dialog){
+   if(e.scrollHeight>e.clientHeight+1&&/auto|scroll/.test(getComputedStyle(e).overflowY))break
+   e=e.parentElement
+  }
+  const target=e||dialog
+  target.scrollTop+=distance
+ }
+ function menuHint(current){
+  const tip=$('menuPadHelp')
+  if(!tip||!paused)return
+  const action=current.type==='range'||current.tagName==='SELECT'||current.type==='number'?'← → Adjust':
+   ['text','search','textarea'].includes(current.type)?'A Type':'A Select'
+  const jump=current.closest?.('#optionsPage')?'LT / RT Section':'LB / RB Step'
+  const text=legend(action+'   ·   '+jump+'   ·   B Back')
+  if(tip.textContent!==text)tip.textContent=text
+ }
  function navigate(now,pressed,btn,x,y,scroll,modal){
   const quest=paused&&$('ranger')?.open
   const dialog=modal||(quest?$('ranger'):paused?$('menu'):$('drawer'))
@@ -1003,11 +1065,17 @@ const pad=(()=>{
    }
    if(!quest&&paused&&typeof playMenu!=='undefined'&&playMenu.back())return
    quest?$('later').click():paused?menu(false):openPanel('');ui='';return}
+  // Avoid a full layout scan of hundreds of guide entries on idle frames.
+  const focused=document.activeElement
+  if(ui===which&&!scroll&&!x&&!y&&!pressed.some(Boolean)&&!btn[12]&&!btn[13]&&!btn[14]&&!btn[15]&&
+     dialog.contains?.(focused)&&!focused.disabled&&focused.checkVisibility?.()){
+   held='';menuHint(focused);return
+  }
   // Chromium can give descendants of a collapsed <details> a box,
   // even though focus() is ignored. A trapped selection would prevent
   // both the D-pad and shoulders from reaching the next section.
   const choices=Array.from(dialog.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), summary, [role=button][tabindex], a[href], textarea:not(:disabled)')).filter(e=>{
-   if(e.id==='menuBack'||e.closest?.('[inert]'))return false
+   if(e.id==='menuBack'||e.closest?.('[inert],[hidden]')||e.checkVisibility?.()===false)return false
    const parent=e.closest?.('details:not([open])')
    if(parent&&parent.querySelector('summary')!==e)return false
    return !!e.getClientRects().length
@@ -1015,12 +1083,29 @@ const pad=(()=>{
   if(!choices.length)return
   const home=paused&&!quest&&!modal&&choices.includes($('padTravel'))
   let current=document.activeElement
-  const focus=e=>{e.focus({preventScroll:true});e.scrollIntoView({block:'nearest',inline:'nearest'})}
+  const focus=e=>{
+   e.focus({preventScroll:true})
+   const label=e.closest?.('.rangeSetting')
+   const anchor=label&&label.offsetHeight<dialog.clientHeight*.6?label:e
+   anchor.scrollIntoView({block:'nearest',inline:'nearest'})
+   menuHint(e)
+  }
+  if(current&&choices.includes(current)&&current.closest?.('#menu .menuPage'))ui=which
   if((which==='worldPrompt'||current?.classList?.contains('foundControl'))&&choices.includes(current))ui=which
   if(ui!==which||!choices.includes(current)){
    current=dialog.id==='trailBag'&&dialog.dataset.crafting==='yes'?dialog.querySelector('#craftAreas [aria-pressed=true]'):quest?$('takeJob'):home?$('padTravel'):paused?choices[0]:choices.find(e=>e.dataset?.route===panel)||choices.find(e=>e.id!=='close')||choices[0]
    if(!choices.includes(current))current=choices[0]
    focus(current);ui=which;held=''
+  }
+  menuHint(current)
+  if((pressed[6]||pressed[7])&&current.closest?.('#optionsPage')){
+   const groups=choices.filter(e=>e.hasAttribute('data-setting-group'))
+   if(groups.length){
+    const idx=choices.indexOf(current)
+    const goal=pressed[7]?groups.find(e=>choices.indexOf(e)>idx)||groups[0]:
+     groups.slice().reverse().find(e=>choices.indexOf(e)<idx)||groups.at(-1)
+    focus(goal);return
+   }
   }
   // Linear fallback for irregular grids and controls surrounded by
   // larger tiles. Any enabled control is reachable in DOM order.
@@ -1029,18 +1114,17 @@ const pad=(()=>{
    focus(choices[(choices.indexOf(current)+step+choices.length)%choices.length])
    return
   }
-  if(scroll)dialog.scrollTop+=scroll*21
+  if(scroll)scrollMenu(dialog,current,scroll*21)
   const dir=btn[12]||y<-.57?'up':btn[13]||y>.57?'down':btn[14]||x<-.57?'left':btn[15]||x>.57?'right':''
   if(!dir)held=''
   if(dir&&(held!==dir||now>=repeatAt)){
    repeatAt=now+(held===dir?142:365);held=dir
    const delta=dir==='left'||dir==='up'?-1:1
-   // Read the home grid left to right before advancing a row.
-   if(home||dialog.id!=='trailBag'&&(dir==='up'||dir==='down')){
-    focus(choices[(choices.indexOf(current)+delta+choices.length)%choices.length])
+   if(dir==='up'||dir==='down'){
+    focus(adjacent(choices,current,dir,delta))
     return
    }
-   if(current.type==='range'&&(dir==='left'||dir==='right')){
+   if((current.type==='range'||current.type==='number')&&!current.readOnly){
     const step=current.id==='scaleStudio'?100:Number(current.step)||1
     current.value=Number(current.value)+step*delta
     current.dispatchEvent(new Event('input',{bubbles:true}))
@@ -1061,20 +1145,13 @@ const pad=(()=>{
     const names=['Holly','Comet','Pippin','Frost','Pepper','Noel','Maple','Juniper','Star','Willow']
     suggest=(suggest+names.length+delta)%names.length;current.value=names[suggest];return
    }
-   const row=current.getBoundingClientRect(),horizontal=dir==='left'||dir==='right'
-   const center=r=>[r.left+r.width/2,r.top+r.height/2]
-   const [cx,cy]=center(row)
-   let best=null,score=Infinity
-   for(const choice of choices){
-    const [u,v]=center(choice.getBoundingClientRect())
-    const forward=(horizontal?u-cx:v-cy)*delta,offset=Math.abs(horizontal?v-cy:u-cx)
-    if(forward<5||horizontal&&offset>row.height*.8)continue
-    if(forward+offset*1.45<score){score=forward+offset*1.45;best=choice}
-   }
-   focus(best||choices[(choices.indexOf(current)+delta+choices.length)%choices.length])
+   focus(adjacent(choices,current,dir,delta))
   }else if(pressed[0]||pressed[11]&&current.matches?.('[role=switch],#optionsPage [aria-pressed],#labCards [aria-pressed],#christmas,#worldRoads,#kitGrid button[aria-pressed]')){
-   if(current.type==='range')return
-   if(typeof padText!=='undefined'&&!current.readOnly&&['text','search'].includes(current.type)){
+   if(current.type==='range'||current.type==='number')return
+   if(current.tagName==='SELECT'){
+    held='';navigate(now,[],{15:true},0,0,0,modal);held='';return
+   }
+   if(typeof padText!=='undefined'&&!current.readOnly&&['text','search','textarea','url','email','tel'].includes(current.type)){
     padText.open(current);return
    }
    if(current.id==='petName')focus($('petSave'))
@@ -1113,7 +1190,27 @@ const pad=(()=>{
  }
  $('pilot')?.append?.($('padHints'))
  window.addEventListener('pointerdown',()=>mode(false),true)
- window.addEventListener('keydown',e=>{mode(false);wheelKey(e)},true)
+ window.addEventListener('keydown',e=>{
+  mode(false)
+  if(!e.defaultPrevented&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&(paused||panel)){
+   const current=document.activeElement
+   const host=current?.closest?.('#menu,#drawer')
+   const direction={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[e.code]
+   const section={PageUp:6,PageDown:7}[e.code]
+   if(host&&(direction||section&&current.closest('#optionsPage'))&&!current.closest('#padText')&&
+      !current.matches('textarea,input:not([type=range]):not([type=checkbox])')&&
+      !document.querySelector('dialog[open]:not(#menu)')&&panel!=='chartPanel'){
+    e.preventDefault();e.stopImmediatePropagation()
+    held=''
+    const edges=[]
+    if(section)edges[section]=true
+    navigate(performance.now(),edges,direction?{[direction]:true}:{},0,0,0)
+    held=''
+    return
+   }
+  }
+  wheelKey(e)
+ },true)
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
  window.addEventListener('blur',()=>{walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent

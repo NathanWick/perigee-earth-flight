@@ -14,6 +14,15 @@ void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
  bool garden=a.z==15&&sanctuary::open()&&a.x>=215&&a.x<=345&&a.y>=-75&&a.y<=75&&
   (int(a.x)-215)%20<=10&&(int(a.y)+75)%20<=10;
  if(!garden&&n.z>0&&a.z>0&&m!=11&&winterCover(a.x,a.y)>0&&elevation(a.x+.5f,a.y+.5f)<=a.z+.02f)tint=mix(tint,rgb(0xeaf4ff),winterCover(a.x,a.y));
+ // Exposed native soil/rock in a voxel blast shares the ground scar.
+ if((m==6||m==7)&&damage::count){
+  V p=(a+c)*.5f;
+  float ash=impactSoot(p.x,p.y);
+  if(ash>0){
+   float blanket=sm(0,.035f,damage::fresh(p.x,p.y))*sat(n.z);
+   tint=mix(tint,light(mix(rgb(0x211e20),rgb(0xeaf4ff),blanket),k),ash);
+  }
+ }
  if(m==11)tint=rgb(0xffde81);
  if(m==13)tint=color*(.69f+.095f*(int(a.z+1)%4));
  V base=mix(tint,haze,fog(dist));

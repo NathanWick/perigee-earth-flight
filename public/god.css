@@ -425,3 +425,56 @@ body:has(#itemDial[open]) #godBar,#godView:has(#godSites:not([hidden])) :is(#god
 #godClock::before{content:attr(data-keys);font:12px Space,system-ui;color:#b4d9e9;margin-right:3px}
 #godView #godScale #godClock button{min-width:30px;padding:4px 7px}
 #godView #godScale #godClock button:nth-child(2){min-width:103px;color:#85f5dc}
+
+/* The picker changes shape. The controls that commit an edit stay put. */
+#godLayoutRow,#godPath{display:flex;gap:5px;width:100%;flex:none}
+#godView #godLayoutRow button,#godView #godPath button{flex:1;min-height:30px;padding:5px 7px;font-size:13px;background:#102d40f5}
+#godView #godLayout{color:#8cf5dc;white-space:nowrap}
+#godView #godBar[data-menu=wheel] #dialCore{top:calc(92px + var(--size)*.5)}
+#godView #godBar[data-menu]:not([data-menu=wheel]).dialOpen:not([hidden]){
+ width:min(315px,95vw);padding:10px;gap:7px;background:#081e2ef5;border:1px solid #7ebfc76b;
+ box-shadow:0 8px 28px #01142350;border-radius:20px;overflow:auto;align-items:stretch}
+#godView #godBar:not([data-menu=wheel]) .godDial:not([hidden]){
+ display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:auto;gap:5px;
+ border-radius:0;box-shadow:none;background:none}
+#godView #godBar:not([data-menu=wheel]) #godTabs.godDial{grid-template-columns:repeat(2,1fr)}
+#godView #godBar:not([data-menu=wheel]) .godDial button{
+ position:relative;inset:auto!important;width:auto;height:auto;min-height:68px;padding:6px 2px;transform:none;
+ font-size:13px;border-radius:12px;background:#20435a;gap:4px}
+#godView #godBar:not([data-menu=wheel]) .godDial button[aria-pressed=true],
+#godView #godBar #godPath button[aria-pressed=true]{border-color:#90f6d7;background:#235755;color:#c8fff3}
+#godView #godBar:not([data-menu=wheel]) .godDial svg{height:32px;width:36px;flex:none}
+#godView #godBar[data-menu=hotbar].dialOpen:not([hidden]){
+ width:min(94vw,850px);left:50%;bottom:8px;right:auto;transform:translateX(-50%)}
+#godView #godBar[data-menu=hotbar] .godDial:is(#godTabs,#eventTiles,#godTools):not([hidden]){
+ display:flex;flex-wrap:wrap;justify-content:center}
+#godView #godBar[data-menu=hotbar] .godDial button{flex:1 0 72px}
+#godBar[data-menu=hotbar] .godDial button::before{content:attr(data-position);position:absolute;top:4px;left:6px;color:#8ff4dd;font:12px Space,system-ui}
+#godView #godBar[data-menu=deck] .godDial:not([hidden]){display:flex}
+#godView #godBar[data-menu=deck] .godDial button[aria-pressed=false]{display:none}
+#godView #godBar[data-menu=deck] .godDial button[aria-pressed=true]{flex:1;min-height:126px;font-size:20px}
+#godView #godBar[data-menu=deck] .godDial button svg{width:76px;height:72px}
+#godView #godBar[data-menu=quick] .godDial:not([hidden]){display:none}
+#godBar[data-menu=quick] #godPath{display:grid;grid-template-columns:1fr 1fr}
+#godView #godBar[data-menu=quick] #godPath button{justify-content:flex-start;min-height:36px;border-left:3px solid #ffb477}
+#godView #godBar[data-menu=quick] #godPath button:nth-child(n+10){border-left-color:#7ce4cb}
+#godView #godBar[data-menu=trek]:not([hidden]){
+ left:12px;right:auto;transform:none;bottom:14px;background:#090f1cef;border:0;
+ border-left:7px solid #f7b46f;border-radius:22px 8px 8px 22px}
+#godView #godBar[data-menu=trek] #godPath{flex-direction:column;align-items:stretch}
+#godView #godBar[data-menu=trek] #godPath button{
+ justify-content:flex-start;background:#e9ac80;color:#181d30;border-radius:15px 4px 4px 15px}
+#godView #godBar[data-menu=trek] #godPath button:nth-child(n+2){margin-left:12px;background:#bdaaf8}
+#godView #godBar[data-menu=trek] #godPath button:nth-child(n+3){margin-left:24px;background:#8acfe1}
+#godView #godBar[data-menu=trek] .godDial:not([hidden]){display:flex;flex-direction:column;align-items:stretch}
+#godView #godBar[data-menu=trek] .godDial button{flex-direction:row;justify-content:flex-start;
+ min-height:34px;padding:4px 14px;gap:14px;margin-left:16px;border-radius:4px 20px 20px 4px;font-size:14px}
+#godView #godBar[data-menu=trek] .godDial button svg{width:28px;height:25px}
+#godView #godBar[data-menu=trek] .godDial button[aria-pressed=true]{background:#ffd79c;color:#1c1833;border-color:#ffd79c}
+#godView #godHeading{max-width:calc(100vw - 30px);box-sizing:border-box;overflow-x:auto;touch-action:pan-x}
+#godView #godHeading button{flex:none}
+#godView #godBar[data-menu=hotbar].dialOpen:not([hidden])[data-menu]{width:min(94vw,850px)}
+#godView #godBar[data-menu=hotbar] #eventSetup:not([hidden]){width:100%}
+#godView #godBar[data-menu=hotbar] :is(#godBreadcrumb,#godLayoutRow){max-width:400px;align-self:center}
+#godView #eventMap{background:#154c49;color:#b1ffea;border:1px solid #72dcc8}
+body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z-index:89;top:82px;max-width:92vw;white-space:normal}

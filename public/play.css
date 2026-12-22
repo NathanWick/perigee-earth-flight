@@ -761,3 +761,17 @@ body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCa
 #menu #skies button[aria-pressed=true]::before{content:"✓";position:absolute;right:6px;top:6px;z-index:1;padding:4px 6px;color:#062732;background:#87f3d3;border-radius:99px}
 #menu #skies button{position:relative}
 #padWheel [data-action] span{z-index:2}
+
+/* Pad focus must survive switching from a pointer or reopening a list. */
+body.gamepad :is(dialog[open],#drawer) :is(button,input,select,summary,textarea,a[href],[tabindex]):focus{
+ outline:3px solid #ffda89!important;outline-offset:2px;scroll-margin-block:10px}
+body.gamepad :is(dialog[open],#drawer) .rangeSetting:focus-within{
+ background:#183b4b;box-shadow:inset 3px 0 #7eeee0;border-radius:9px}
+#menuPadHelp{display:none}
+body.gamepad #menuPadHelp{
+ position:sticky;top:0;z-index:12;display:block;pointer-events:none;padding:9px 5px;margin:6px 0 12px;
+ background:#0d2536;border:1px solid #76e9d465;border-radius:10px;
+ color:#a0f5db;font:600 clamp(12px,1.25vw,14px)/1.35 Space,system-ui;text-align:center}
+body.gamepad #menu{scroll-padding-block:52px 12px}
+body.gamepad #menu :is(button,summary){min-height:37px}
+body.gamepad #menu input[type=range]{min-height:26px}

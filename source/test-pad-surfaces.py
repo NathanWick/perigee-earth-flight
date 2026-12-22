@@ -83,11 +83,24 @@ async def main():
           check(!$('kitsPage').hidden,'Content kits')
           tap(1);check(!$('optionsPage').hidden,'Kits return to Settings')
           seek('#renderDistance')
+          tap(7)
+          check(document.activeElement.dataset.settingGroup==='Lighting','Jump forward to lighting')
+          tap(6)
+          check(document.activeElement.id==='renderDistance','Jump back to graphics')
+          check($('menuPadHelp').textContent.includes('Adjust'),'Slider help')
           const distance=$('renderDistance').value
           tap(14);check($('renderDistance').value!==distance,'Slider moves')
           tap(15)
           check($('renderDistance').value===distance,'Settings adjustment')
         }""")
+        await page.keyboard.press("ArrowDown")
+        assert await page.evaluate("document.activeElement.id==='detailDistance'")
+        await page.keyboard.press("ArrowUp")
+        assert await page.evaluate("document.activeElement.id==='renderDistance'")
+        await page.keyboard.press("PageDown")
+        assert await page.evaluate("document.activeElement.id==='beamToggle'")
+        await page.keyboard.press("PageUp")
+        assert await page.evaluate("document.activeElement.id==='renderDistance'")
         counts = await page.evaluate("""()=>{
           const result={}
           for(const page of $('menu').querySelectorAll('.menuPage')){

@@ -33,3 +33,11 @@ The near renderer draws the lunar disc before terrain so nearer objects can occl
 The 1280 × 640 LROC colour atlas in `public/compact/lunar.jpg` comes from [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), courtesy of NASA/GSFC/Arizona State University.
 
 Each landing light follows a line of 15 LEDs along the bottom of a swept wing. Ground falloff is measured from the nearest point on that line. Test overhead darkness and both pools independently from the forward beam.
+
+## Distant terrain and map tilt
+
+The second retained terrain buffer carries five nested levels with 32, 64, 128, 256 and 512 m cells. Together they cover the area beyond the finer landscape. On a slow approach or during a God survey, build all directions when the vertex arena has room. The WebGL path then translates and rotates the saved buffer using its original camera basis. A nearby ridge crosses a distant ridge at its true depth. The approach preserves the occlusion and terrain edits of the mesh and costs more on first upload than a single image.
+
+The ring is reusable while its central opening stays on the same 32 m anchor, the atmosphere and lighting remain stable and the terrain and water invalidation checks pass. Camera yaw, pitch and field of view can change independently. The 8 and 16 m rings move separately. In high surveys they become the centre of the view and the old middle buffer must be cleared. Fast travel uses the original clipped upload and its angular guard when rebuilding. Lighting on distant slopes uses adjacent elevations from the same ring, fading at the inner and outer boundaries.
+
+Run `node source/test-mountain-cache.mjs` to inspect all four quadrants on every level, rotate the eye, cross the two cache boundaries and tilt the map through the 8 and 16 m transitions. Also run `node source/test-surface-horizon.mjs` for software horizon continuity and `node source/test-tributaries.mjs` for near and distant edit invalidation.

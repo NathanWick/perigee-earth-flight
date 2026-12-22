@@ -15,7 +15,7 @@ globalThis.worldEvents=(()=>{
  const yields=['','15 kt','100 kt','1 Mt','10 Mt','50 Mt']
  const bombCount=$('eventCount')
  let salvo=1,layout=null
- const flyTime=14,release=1.75,airSpeed=68,waveSpeed=343
+ const flyTime=14,airSpeed=68,waveSpeed=343
  const sat=v=>Math.min(1,Math.max(0,v))
  const ramp=v=>sat(v)**2*(3-2*sat(v))
  const flashButton=$('eventFlash')
@@ -27,15 +27,45 @@ globalThis.worldEvents=(()=>{
   try{localStorage.setItem('perigee.blastFlash',softFlash?'soft':'bright')}catch{}
   show()
  }
- // A brief game-time drop. The aircraft keeps flying while the load
- // loses its forward motion and settles under the opening canopy.
- const planeAlong=t=>airSpeed*(t+.44*release)
- const canopyAt=t=>ramp((t+release-.26)/.39)
- function dropPosition(t,height){
-  if(t<=-release)return [0,planeAlong(t),height]
-  const u=sat(1+t/release)
-  const along=-airSpeed*release*(1-u)*(.56-.44*u)
-  return [0,along,height*(1-u*u*(2.42-1.42*u))]
+ // The pilot predicts a release point in still air. Once detached, each
+ // payload advances independently on the game clock. The prediction never
+ // decides contact or commits a stamp.
+ const quantum=1/80
+ const canopyAt=age=>ramp((age-.26)/.39)
+ const planeAlong=q=>q.age*airSpeed-q.lead
+ function integrate(p,dt){
+  const damping=Math.exp(-(.012+.30*canopyAt(p.elapsed+dt*.5))*dt)
+  const forward=p.forward*damping,vertical=(p.vertical-9.81*dt)*damping
+  p.along+=dt*(p.forward+forward)*.5
+  p.z+=dt*(p.vertical+vertical)*.5
+  p.forward=forward;p.vertical=vertical;p.elapsed+=dt
+ }
+ function falling(z,along=0){
+  return {z,along,forward:airSpeed,vertical:0,elapsed:0}
+ }
+ function payload(q,m,dt){
+  q.age+=dt
+  if(q.age<=0)return [0,planeAlong(q)*q.approach,q.height]
+  const p=q.body
+  while(p.elapsed+quantum<=q.age+1e-9){
+   const lastZ=p.z,lastY=p.along
+   integrate(p,quantum)
+   const y=q.y+p.along*q.approach
+   const bed=m.terrainLevel(q.x,y),water=m.waterDepth(q.x,y)
+   const floor=Math.max(bed+Math.max(0,water),m.footing(q.x,y,lastZ+4))
+   // The rendered nose extends four metres below the centre under canopy.
+   if(p.z-4<=floor){
+    const part=sat((lastZ-4-floor)/(lastZ-p.z))
+    const offset=(lastY+(p.along-lastY)*part)*q.approach
+    q.y+=offset;q.z=floor;q.water=water;q.height=q.altitude-floor
+    q.planeOffset=offset
+    q.time=Math.max(0,q.age-(p.elapsed-quantum*(1-part)))
+    return null
+   }
+  }
+  const pose={...p}
+  integrate(pose,Math.max(0,q.age-p.elapsed))
+  return [0,pose.along*q.approach,pose.z-q.z]
  }
  function formation(q,m){
   const spacing=2*q.r+38
@@ -46,10 +76,21 @@ globalThis.worldEvents=(()=>{
   }
   // Keep the entire formation clear of the sampled ridge on approach.
   const group=[q,...q.children]
-  let ceiling=q.z
+  let ceiling=q.z+Math.max(0,q.water)
+  for(const b of group)ceiling=Math.max(ceiling,b.z+Math.max(0,b.water))
   for(const b of group)for(let i=-32;i<=32;i++)ceiling=Math.max(ceiling,m.terrainLevel(b.x,b.y-i*airSpeed*flyTime/32))
   for(const b of group){
-   b.time=-flyTime;b.height=ceiling+245-b.z
+   b.altitude=ceiling+245
+   b.height=b.altitude-b.z
+   const predicted=falling(b.altitude)
+   const contact=b.z+Math.max(0,b.water)+4
+   do integrate(predicted,quantum)
+   while(predicted.z>contact)
+   b.lead=predicted.along
+   b.duration=predicted.elapsed
+   b.age=-3
+   b.time=b.age-b.duration
+   b.body=falling(b.altitude,-b.lead)
   }
  }
  const meteor=()=>selected===0||selected===8
@@ -118,11 +159,12 @@ globalThis.worldEvents=(()=>{
   $('eventDetail').hidden=picking
   $('eventTune').hidden=!!target
   $('eventControl').classList.toggle('lookout',!!target)
+  $('eventMap').hidden=!target
   $('eventEnd').hidden=!event
   const [name,force,rate,safety]=status()
   $('eventIcon').innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true">'+glyphs[selected]+'</svg>'
   $('eventName').textContent=name
-  $('eventStep').textContent=picking?'Choose a disaster':target?'2 / 2    Pick a lookout':'1 / 2    Aim at the target'
+  $('eventStep').textContent=picking?'Choose a disaster':target?'2 / 2    Choose how to watch':'1 / 2    Aim at the target'
   $('eventForce').textContent=air?yields[power]+(power===5?' · Tsar Bomba':'')+' × '+salvo:selected===8?(target?1+target.children.length:'Up to '+showerCount[power])+' meteors':force
   levels.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===power)))
   $('eventSpeed').textContent=rate
@@ -130,7 +172,7 @@ globalThis.worldEvents=(()=>{
   $('eventHarm').classList.toggle('danger',harm)
   if(controls&&!target)showDialCenter($('eventWatch'),$('eventIcon'),event?'Replace':'Set target')
   else $('eventWatch').textContent=target?'Watch from here':event?'Replace event':'Set target'
-  $('eventHint').textContent=target?'Move the crosshair to where you want to stand.':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · '+(flyTime/speed)+' s':meteor()?showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s · '+hint[selected]:hint[selected]
+  $('eventHint').textContent=target?'Stay on the map or aim at a lookout on the ground.':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · Contact on landing':meteor()?showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s · '+hint[selected]:hint[selected]
   globalThis.godMode?.guide?.()
  }
  function setup(enabled){
@@ -185,6 +227,7 @@ globalThis.worldEvents=(()=>{
  function pad(edge,activate){
   if(edge[3]&&event){$('eventEnd').onclick();return true}
   if(edge[1])return back()
+  if(target&&edge[2]){launchOnMap();return true}
   if(edge[0]){if(picking)choose(selected);else activate();return true}
   if(picking)return false
   if(!target){
@@ -206,7 +249,7 @@ globalThis.worldEvents=(()=>{
   const heading=Math.atan2(q.x-x,q.y-y),a=heading+1.92
   const dx=Math.sin(a)*Math.cos(.51),dy=Math.cos(a)*Math.cos(.51),dz=Math.sin(.51)
   if(q.kind===2){
-   const [,along,z]=dropPosition(-flyTime,q.height)
+   const along=planeAlong(q),z=q.height
    return {direction:[0,1,0],angles:aimAt(q.x-x,q.y+(y<q.y?-along:along)-y,q.z+z-alpine.hydro().terrainLevel(x,y)-1.72,1,0)}
   }
   const high=q.z+dz*range+(q.kind===6||q.kind===8?28:0)-alpine.hydro().terrainLevel(x,y)-1.72
@@ -358,19 +401,28 @@ globalThis.worldEvents=(()=>{
    child.scale=q.scale
   }
  }
- function arrival(){
+ function launchOnMap(){
+  if(!target||picking)return
+  queued=target;target=null
+  arrival(true)
+  show()
+ }
+ $('eventMap').onclick=launchOnMap
+ function arrival(onMap=false){
   if(!queued)return
   const q=event=queued;queued=null
   const [x,y]=alpine.local(s)
-  q.actor=s;q.aim=true;q.heading=Math.atan2(q.x-x,q.y-y)
+  q.actor=s;q.onMap=onMap;q.aim=!onMap;q.heading=Math.atan2(q.x-x,q.y-y)
   if(q.kind===1){
    q.scale=500
    q.duration??=airTime(q.realEntry)
   }
-  q.time=q.kind===1?-q.duration:q.kind===2?-flyTime:-2.5
+  q.time=q.kind===1?-q.duration:q.kind===2?q.time:-2.5
   orient(q,x,y)
-  s.third=false;s.yaw=q.heading;s.tilt=-.04;s.walkOrbit=0
-  firstPerson=true
+  if(!onMap){
+   s.third=false;s.yaw=q.heading;s.tilt=-.04;s.walkOrbit=0
+   firstPerson=true
+  }
   live.hidden=false;step(s,0)
  }
  function stop(){
@@ -411,7 +463,7 @@ globalThis.worldEvents=(()=>{
   if(!event){if(!jump)ambient(actor,seconds);seconds=0}
   const main=event
   if(!main)return
-  if(actor!==main.actor||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||!actor.walk||room||main.wild&&globalThis.fieldSession)return stop()
+  if(actor!==main.actor||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||!actor.walk&&!main.onMap||room||main.wild&&globalThis.fieldSession)return stop()
   const m=alpine.hydro(),[x,y]=alpine.local(actor)
   const dt=seconds*main.speed
   // Submit the whole group every frame. An interrupted frame can't
@@ -435,14 +487,25 @@ globalThis.worldEvents=(()=>{
    main.boom=null
   }
   const {time:t,kind,speed,harm}=main
-  const title=kind===2?main.yieldLabel+' × '+main.count+' · '+(t< -release?'Inbound':t<0?canopyAt(t)>.5?'Chute open':'Released':main.heard?'Impact':'Shock wave'):(main.wild?'Wild ':'')+(main.shower?names[8]+' × '+(1+main.children.length):names[kind-1])
+  const title=kind===2?main.yieldLabel+' × '+main.count+' · '+(main.age<0?'Inbound':t<0?canopyAt(main.age)>.5?'Chute open':'Released':main.heard?'Impact':'Shock wave'):(main.wild?'Wild ':'')+(main.shower?names[8]+' × '+(1+main.children.length):names[kind-1])
   $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,main))+' m')+
    (main.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))
-  if(t>[0,28,plumeLife,18,16,28,24,22,48][kind])stop()
+  if(t>[0,28,plumeLife,18,16,28,24,22,48][kind]&&!main.children?.some(b=>!b.gone&&b.time<0)){
+   stop()
+   if(!panel.hidden)show()
+  }
  }
  function advance(q,actor,m,x,y,dt){
   const prev=q.time
-  const t=q.time=Math.abs(prev+dt)<1e-9?0:prev+dt
+  let drop=null
+  if(q.kind===2&&prev<0){
+   drop=payload(q,m,dt)
+   if(drop)q.time=Math.min(-.001,q.age-q.duration)
+  }else{
+   q.time=Math.abs(prev+dt)<1e-9?0:prev+dt
+   if(q.kind===2)q.age+=dt
+  }
+  const t=q.time
   const {kind,r,power}=q,d=distance(x,y,q)
   if(t>=0&&prev<0){
    // Recheck on contact. A workshop could have been built or moved
@@ -476,9 +539,7 @@ globalThis.worldEvents=(()=>{
   const toward=q.range=kind===1?flightRange(q,t):0
   const [dx,dy,dz]=q.direction
   const east=q.u+dx*toward-x,north=q.v+dy*toward-y
-  const ground=q.z-alpine.height(actor)-1.72-actor.jump
-  const drop=kind===2&&t<0?dropPosition(t,q.height):null
-  if(drop)drop[1]*=q.approach
+  const ground=q.z-alpine.height(actor)-(actor.walk?1.72+(actor.jump||0):actor.h)
   q.drop=drop
   const lift=kind===2&&t>0?.72*columnHeight(q):0
   const high=ground+dz*toward+(storm?28:kind===3?Math.min(1,Math.max(0,t))*r*.4:lift)
@@ -500,7 +561,7 @@ globalThis.worldEvents=(()=>{
   const path=drop||q.direction,rangeArg=kind===2&&t<12?q.height:toward
   if(q.fragment||q.wing)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)
   else m.eventPose(kind===8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
-  if(kind===2&&rangeArg)m.eventPlane(planeAlong(t)*q.approach,q.approach,canopyAt(t))
+  if(kind===2&&rangeArg)m.eventPlane(planeAlong(q)*q.approach-(q.planeOffset||0),q.approach,canopyAt(q.age))
   const range=Math.hypot(d,ground)
   // Light arrives on contact. The sound, visible front and optional
   // player response all travel on one clock, even at 2× or 4×.
@@ -548,7 +609,7 @@ globalThis.worldEvents=(()=>{
    if(q.kind===3)z+=Math.min(1,Math.max(0,q.time))*q.r*.4
    label=(q.shower?names[8]:names[q.kind-1])+(q.time<0?' incoming':q.kind===1?' impact':'')
    if(q.drop){
-    y+=q.drop[1];z+=q.drop[2];label=q.time< -release?'Aircraft inbound':canopyAt(q.time)>.5?'Chute open':'Bomb falling'
+    y+=q.drop[1];z+=q.drop[2];label=q.age<0?'Aircraft inbound':canopyAt(q.age)>.5?'Chute open':'Bomb falling'
    }
    if(q.time>3&&(q.kind===1||q.kind===2))return
   }else return
