@@ -221,6 +221,16 @@ const forge=(()=>{
  // steep lip the closest surface node can differ from the closest XY.
  // Brush size controls the stamp, never its range. The old hand-tool
  // cutoff made the same crosshair lose ground on switching laser modes.
+ function soilVertex(x,y,h,height){
+  let hit=null,best=Infinity
+  for(let i=Math.floor(x);i<=Math.ceil(x);i++)for(let j=Math.floor(y);j<=Math.ceil(y);j++){
+   const d=(x-i)**2+(y-j)**2
+   if(d>1||d>=best||m.soilAt(i,j)<.93||m.modified(i,j)||m.modified(i-1,j)||m.modified(i,j-1)||m.modified(i-1,j-1))continue
+   const score=d+Math.min(.9,(height(i,j)-h)**2)
+   if(score<best){best=score;hit=[i,j]}
+  }
+  return hit
+ }
  function soilHit({survey=false,bed=false,reach=sightReach(),feedback}={}){
   const blocked=()=>{feedback?.('Build protected · Aim at open soil');return null}
   const {u,v,w,ox,oy,oz,drawn}=shovelRay()
@@ -244,13 +254,7 @@ const forge=(()=>{
    if(survey)return [x,y]
    // Never slide a hit off a protected structure onto unrelated ground.
    if(m.modified(Math.floor(x),Math.floor(y)))return blocked()
-   let hit=null,best=Infinity
-   for(let i=Math.floor(x);i<=Math.ceil(x);i++)for(let j=Math.floor(y);j<=Math.ceil(y);j++){
-    const d=(x-i)**2+(y-j)**2
-    if(d>1||d>=best||m.soilAt(i,j)<.93||m.modified(i,j)||m.modified(i-1,j)||m.modified(i,j-1)||m.modified(i-1,j-1))continue
-    const score=d+Math.min(.9,(height(i,j)-h)**2)
-    if(score<best){best=score;hit=[i,j]}
-   }
+   const hit=soilVertex(x,y,h,height)
    if(!hit)feedback?.(m.soilAt(x,y)<.93?'Aim at solid ground':'Foundation here · Aim at open soil')
    return hit?{hit,d:hi,face:[x,y,h],height}:null
   }
@@ -678,6 +682,24 @@ const forge=(()=>{
   if(!memoryOK)notify('Ground changed · Storage full, session only')
   return true
  }
+ function finishShovel(op,z,wake,impact){
+  const [,x,y]=op
+  rendered.push(op);submit(op)
+  if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(x,y,wake)
+  burst([op[0],x-.5,y-.5,z-.55,32],impact)
+ }
+ // A held dive can stamp one ordinary wide Dig operation at touchdown.
+ // Reject water, floors and protected cells before snapping to a soil vertex.
+ function slam(x,y,z,speed){
+  if(speed<48||m.waterDepth(x,y)>.01||m.modified(Math.floor(x),Math.floor(y))||
+     Math.abs(m.terrainLevel(x,y)-z)>.25)return
+  const hit=soilVertex(x,y,z,m.terrainLevel)
+  if(!hit)return
+  const [i,j]=hit,tier=speed>=145?2:speed>=90?1:0
+  const op=[uuid(),i,j,0,23+tier]
+  if(!m.edit(i,j,0,op[4]))return
+  finishShovel(op,z,radii[tier]+1)
+ }
  function workShovel(mode,crafted){
   if(mode==='Dev')return
   if(!m||!s.walk||s.body!==(globalThis.groundId||0)||s.trip||s.climb||!s.wings&&!s.swim&&(s.jump>.12||s.falling))return notify('Land or hover low to shape soil')
@@ -698,9 +720,7 @@ const forge=(()=>{
   const op=[uuid(),x,y,value,kind]
   if(!m.edit(x,y,value,kind))return notify(mode==='Cavern'?'Too little solid cover or excavation full':mode==='Level'?'Already level or obstructed':'Aim at open soil nearby')
   if(s.feet==null&&!s.swim)s.feet=feet
-  rendered.push(op);submit(op)
-  if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(x,y,t.wide?t.radius+1:3)
-  burst([op[0],x-.5,y-.5,z-.55,32],impact)
+  finishShovel(op,z,t.wide?t.radius+1:3,impact)
   const reward=id&&typeof fieldcraft!=='undefined'&&fieldcraft.awardSample?.(op,id,sampleZ,gravel?'river':undefined)
   if(gravel&&reward)return notify('Riverbed · '+reward)
   if(kind===39)return notify('Chamber opened · Cycle 4 to the torch sling')
@@ -903,16 +923,16 @@ const forge=(()=>{
   q.north=mix(q.north,target*(Math.cos(q.yaw)*f-Math.sin(q.yaw)*r),steer)
   const soft=Math.min(1,q.jump/4)
   if(dive){
-   // Approach terminal velocity under thrust. Reserve the last few
-   // metres for a controlled landing, including after crossing a ridge.
-   const terminal=4+Math.min(346,Math.sqrt(310*Math.max(0,q.jump-2)))
-   q.jv=Math.max(-terminal,mix(q.jv,-terminal,1-Math.exp(-dt*4)))
+   // Add downward thrust throughout the dive. The swept floor below
+   // stops the body, so a shrinking altitude cap need not brake it.
+   q.jv=Math.max(-350,q.jv-(65+footGravity(q))*dt)
   }else if(landing){
    // Release the lift. Keep gravity through contact and limit long falls
    // with drag. Positive thrust left over from a climb decays quickly.
    const vz=q.jv>0?q.jv*Math.exp(-dt*6):q.jv
    const g=footGravity(q)
-   q.jv=(vz-g*dt)/(1+dt*g*Math.max(0,-vz)/(19*19))
+   const terminal=q.riding?19:56
+   q.jv=(vz-g*dt)/(1+dt*g*Math.max(0,-vz)/(terminal*terminal))
   }else{
    const rise=l>0?l*turbo*(boost?dragon?21:32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
    q.jv=mix(q.jv,rise*altitudeGain,k)
@@ -953,7 +973,6 @@ const forge=(()=>{
   }
   q.feet=support
   if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z))
-  if(dive)q.jv=Math.max(q.jv,-4-Math.sqrt(310*Math.max(0,z-support-2)))
   let next=z+q.jv*dt
   if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
   const limit=q.riding?175:6000
@@ -961,10 +980,12 @@ const forge=(()=>{
   q.jump=Math.max(0,next-q.feet)
   if(!q.jump&&q.jv<=0){
    if(l<0||q.gliding||dive){
+    const speed=-q.jv
     q.fastDive=false
     landOnFoot(q)
     const retain=landing?Math.min(1,16/Math.max(1,Math.hypot(q.east,q.north))):.22
     q.gliding=q.wings=false;q.glideAge=0;q.east*=retain;q.north*=retain
+    if(dive&&terrain&&q===s&&!stone&&support===floor)slam(a,b,floor,speed)
     if(dragon){dragon.bank=0;dragon.heading=q.yaw}
    }else q.jv=0
   }

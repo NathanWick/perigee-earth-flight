@@ -1,0 +1,46 @@
+// Exercise the same personal-flight solver, terrain and journal as live play.
+import assert from 'node:assert/strict'
+import {game as g,wasm as m,restore,data} from './timber-fixture.mjs'
+function drop(x,y,h,dive=true,release=Infinity){
+ g.at(x,y)
+ const z=m.elevation(x,y),q=g.s
+ Object.assign(q,{wings:true,gliding:!dive,jump:h,feet:z,jv:0,east:0,north:0,impactSpeed:0})
+ let ticks=0,last=0
+ const before=g.forge.history().length
+ while(q.wings&&ticks++<1500){
+  const held=dive&&ticks<=release
+  g.step({fastDive:held,lift:dive&&!held?-1:0})
+  if(q.wings&&held)assert(-q.jv>=last,'slowed before impact')
+  last=-q.jv
+ }
+ assert(!q.wings&&!q.fastDive)
+ const edits=g.forge.history().slice(before)
+ assert(edits.length<=1)
+ if(edits.length){
+  assert(m.elevation(x,y)<z-1)
+  assert(Math.abs(q.feet+q.jump-z)<.01,'body teleported on excavation')
+  for(let i=0;i<120;i++)g.step()
+  assert(q.jump===0&&Math.abs(q.feet-m.elevation(x,y))<.05)
+ }
+ return q.impactSpeed
+}
+assert(drop(0,-32,150,false)>48,'ordinary descent should accelerate past the old glide cap')
+assert(drop(0,-32,6)<48)
+drop(0,-32,26,true,85)
+drop(220.5,-69.5,80) // Existing zoo roof must protect the earth below.
+assert.equal(g.forge.history().length,0,'ordinary, gentle and cancelled dives must leave ground intact')
+drop(0,-32,26)
+drop(0,-57,75)
+drop(0,-85,220)
+const stamps=()=>g.forge.history().map(t=>t.op.slice(1))
+const expected=[[0,-32,0,23],[0,-57,0,24],[0,-85,0,25]]
+assert.deepEqual(stamps(),expected)
+const heights=()=>expected.map(([x,y])=>m.elevation(x,y))
+const dug=heights()
+m.resetWorld()
+restore([...data])
+assert.deepEqual(stamps(),expected)
+assert.deepEqual(heights(),dug)
+g.forge.undo()
+assert(heights()[2]>dug[2]+1)
+console.log('Dive acceleration, release, ordinary falls, three dig sizes, replay and undo passed')

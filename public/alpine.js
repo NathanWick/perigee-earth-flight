@@ -2145,7 +2145,7 @@ const alpine=(()=>{
   m.detailRange?.(earthBoot.state.detailRange||1)
   m.treeRange?.(earthBoot.state.treeRange||1)
   globalThis.garden?.draw(m,p,x,y)
-  m.distanceHaze?.(p.godSurvey?2:p.shipView?(p.aerial===false?4:3):+(p.aerial!==false))
+  m.distanceHaze?.(p.godSurvey?2:p.shipView?(p.aerial===false?4:3):+(p.aerial!==false),+!!p.mapPose)
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]
   config[243]=+(config[241]!==Math.fround(dx)||config[242]!==Math.fround(dy))

@@ -117,7 +117,7 @@ void draw(){
  for(int i=0;i<(gpu?Size:Grass);i++){
   auto &b=batch[i];
   bool sleep=(i!=Blocks&&clearance>warm[i]+(hidden[i]?0:2))||
-             (flightStream&&((i==Trees&&h>=2090*rangeScale)||(i==Grass&&h>=36)));
+             (flightStream&&((i==Trees&&h>=treeCeiling())||(i==Grass&&h>=36)));
   if(sleep){
    load[i]=resumed||!hidden[i]?2:0;
    hidden[i]=true;b.valid=false;

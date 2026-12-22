@@ -1,6 +1,8 @@
 namespace framewood {
 void draw(){
- if(!total||h>1750*rangeScale)return;
+ const bool map=surveyView&&!shadowPass;
+ const float reach=mx(3600,1750*rangeScale);
+ if(!total||h>(map?reach:1750*rangeScale))return;
  float old=fade;
  // Large assemblies share a vertex budget with other batches. Submit all
  // roof courses before the fine spindles so a turn cannot cut a roof in half.
@@ -11,19 +13,49 @@ void draw(){
   // roof. Keep long planks as one broad face and omit only fine trim.
   bool support=(q.style==2&&q.length>5&&q.w>=.2f)||(q.style==1&&q.w>.25f);
   float limit=shadowPass?68:q.style==3?1650:support?860:q.w>.215f?420:q.style==2?205:q.w<.1f?78:150;
-  if(d2>sq(shadowPass?limit:limit*rangeScale)||(!shadowPass&&!visible(q.center,q.length*.5f+q.w+.2f))||obscuresShip(q.center))continue;
+  // A single exposed face per surviving structural board preserves
+  // the real footprint, including missing planks and collapsed lots.
+  bool broad=map&&(q.style==3||support);
+  if(d2>sq(broad?reach:shadowPass?limit:limit*rangeScale)||(!shadowPass&&!visible(q.center,q.length*.5f+q.w+.2f))||obscuresShip(q.center))continue;
   float d=root(d2);space(q.a,0,1,d);
   V a=q.a,b=q.b;
+  if(broad&&d>reach*.78f){
+   V half=q.axis*(.5f*q.length*sm(reach,.78f*reach,d));
+   a=q.center-half;b=q.center+half;
+  }
+  if(broad&&!q.t&&d>650){
+   // A narrow upright silhouette replaces the round support.
+   V side=norm(cross(q.axis,eye-q.center))*q.w;
+   V col=grove::heartwood(q.bark);
+   surface(a-side,b-side,b+side,col);surface(a-side,b+side,a+side,col);
+   continue;
+  }
   bool near=d<18*root(detailScale)&&!shadowPass;
   float k=.89f+.19f*rand1(i*9871);
   if(q.t){
    V u=q.side*q.w,v=q.normal*q.t;
    V col=(q.tint?rgb(q.tint):grove::heartwood(q.bark))*k;
    if(q.style==3&&winterCover(a.x,a.y)>.01f)col=mix(col,rgb(0xe8f2f4),winterCover(a.x,a.y)*.8f);
-   if(!shadowPass&&d>58*detailScale&&ab(dot(eye-q.center,q.normal))>q.t+guard+q.w*2){
+   if(!shadowPass&&d>58*detailScale&&((broad&&d>650)||ab(dot(eye-q.center,q.normal))>q.t+guard+q.w*2)){
     // Keep the outward normal of the visible face. The two pitches of
     // a roof have opposite local axes, even when both face the sky.
     float sign=dot(eye-a,v)>0?1:-1;
+    // Merge touching courses at distance. A cut or a different
+    // footprint ends the run, so no proxy spans an edited opening.
+    if(broad&&d>650){
+     V shift={};
+     while(i+1<total){
+      auto &next=parts[i+1];
+      if(next.style!=q.style||next.lot!=q.lot||next.tint!=q.tint||next.bark!=q.bark||
+         next.w!=q.w||next.t!=q.t||i+1==held||next.lost())break;
+      V step=next.center-parts[i].center;
+      if(ab(dot(step,q.side)-2*q.w)>.002f||ab(dot(step,q.normal))>.001f||
+         ab(dot(step,q.axis))>.001f||ab(next.length-q.length)>.001f||
+         dot(next.axis,q.axis)<.99999f||dot(next.side,q.side)<.99999f)break;
+      shift=next.center-q.center;++i;
+     }
+     a=a+shift*.5f;b=b+shift*.5f;u=u+shift*.5f;
+    }
     V w=v*sign,across=u*sign;
     surface(a+w-across,b+w-across,b+w+across,col);
     surface(a+w-across,b+w+across,a+w+across,col);continue;

@@ -434,7 +434,7 @@ V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu,flightStream;U seen;
 V sun={-.62f,-.55f,.56f},haze;
-bool aerial=true,mapLens=false,shipView=false;
+bool surveyView=false,aerial=true,mapLens=false,shipView=false;
 float flightClarity(){return shipView?sm(100,1600,h):0;}
 float horizonRange(){return mix(9000,18000,flightClarity());}
 float dustDensity=0;
@@ -550,8 +550,12 @@ float rangeScale=1,detailScale=1,treeDetail=1;
 float treeScale(){return mn(3.6f,detailScale*treeDetail);}
 // Retire crowns over a broad band. Keep the height of the treeline
 // until the last few pixels disappear. Branch detail is independent.
+// Survey cameras can look across the valley even at low altitude.
+float treeReach(){return mx(2240*rangeScale,surveyView?3500.f:0.f);}
+float treeCeiling(){return mx(2090*rangeScale,surveyView?3600.f:0.f);}
+float treeAltitude(){return sm(treeCeiling(),surveyView?mx(2400,980*rangeScale):980*rangeScale,h);}
 float treeCover(float d){
- return sm(2240,1510,d/rangeScale)*sm(2090,980,h/rangeScale);
+ return sm(treeReach(),(1510.f/2240)*treeReach(),d)*treeAltitude();
 }
 bool viewChanged=false;
 API(renderRange) float renderRange(float scale){
@@ -1545,7 +1549,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "canopy.h"
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
  float d2=sq(x-X)+sq(y-Y);
- if(d2>sq(2240*rangeScale))return;
+ if(d2>sq(treeReach()))return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  const bool bake=walkTrees::baking;
  if(!bake&&!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
@@ -1775,7 +1779,7 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
  if(!grove::active(x,y)&&!woodland::blocked({x,y,ht})){
   if(walkTrees::collecting){
    float d=root(sq(x-X)+sq(y-Y));
-   if(d>2240*rangeScale)return;
+   if(d>treeReach())return;
    if(walkTrees::add({x,y,ht},id,ground==-1e8f?terrainZ(x,y):ground,d,treeCover(d)))return;
   }
   pineModel(x,y,ht,id,ground);
@@ -1854,7 +1858,7 @@ void forestScene(int allowance=groveBudget){
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
  if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
  for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
- float reach=2240*rangeScale+15;
+ float reach=treeReach()+15;
  if(regions::cleared(X,Y,reach+16))return;
  int cx=fl(X/19),cy=fl(Y/19);
  int r=int(reach/19)+1;
@@ -3053,7 +3057,10 @@ template<bool flatPass=false> void raster(int start,int end){
 #include "walk-raster.h"
 #include "abyss.h"
 #include "submarine.h"
-API(distanceHaze) void distanceHaze(int on){
+API(distanceHaze) void distanceHaze(int on,int chart){
+ bool next=on==2||chart;
+ if(next!=surveyView)viewChanged=true;
+ surveyView=next;
  if(mapLens!=(on==2)||shipView!=(on>=3))viewChanged=true;
  shipView=on>=3;aerial=on==1||on==3;mapLens=on==2;
 }
@@ -3176,7 +3183,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   // reached CAP first, dropping the entire ship or just its far wing.
   drawShip();rooms::draw();sanctuary::galleries();commons::draw();highways::draw();keeps::draw();
   if(!gpu)walkTrees::begin();
-  if(h<2090*rangeScale)forestScene();
+  if(h<treeCeiling())forestScene();
   walkTrees::collecting=false;
   if(h<36)flora();
   winter::square();
