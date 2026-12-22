@@ -212,18 +212,7 @@ API(waterMotion) float* waterMotion(double x,double y,float feet){
   motion[0]=footing(x,y,feet+.85f);motion[1]=0;
  }else{
   motion[0]=freeSurface(x,y);motion[1]=waterDepth(x,y);
-  if(motion[1]>.03f){
-   v=runoff::current(i,j);
-   auto b=habitat(x,y);int k=runoff::reach::streamId(b);
-   int id=runoff::index(i,j);
-   bool retained=id>=0&&(runoff::river::state[id].pool||runoff::river::state[id].downstream||runoff::cells[id].level>runoff::cells[id].z+.06f);
-   if(!retained&&dot(v,v)<.0001f&&land(x,y)>.12f){
-    if(k>=0&&stream(b)<0){
-     float x0=runoff::reach::reserveX(k,b.y-2),x1=runoff::reach::reserveX(k,b.y+2);
-     v=norm({x0-x1,-4,0})*1.42f;
-    }else if(district::channel(x,y)<0&&runoff::reach::flatAxis(x,y,v.x,v.y))v=v*1.28f;
-   }
-  }
+  if(motion[1]>.03f)v=runoff::current(x,y,motion[0],true);
  }
  motion[2]=v.x;motion[3]=v.y;
  return motion;

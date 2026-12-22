@@ -116,7 +116,7 @@ bool riverCell(float x,float y,float span){
  bool route=runoff::reach::near(x,y)&&district::ready;
  if(!s.valid||s.x!=i||s.y!=j||s.local!=local||s.route!=route){
   auto b=habitat(x,y);
-  bool refine=b.w>0&&(b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<51+2.5f*span;
+  bool refine=b.w>0&&b.river()&&stream(b)<51+2.5f*span;
   bool routed=b.kind==0&&route;
   if(!refine&&(local||routed)){
    auto w=district::at(x,y);
@@ -162,7 +162,8 @@ RiverNode* riverNode(int x,int y){
  bool fresh=!old||old->x!=x||old->y!=y||bedCache::dirty(x,y,old->rock,rock);
  if(fresh){
   auto area=habitat(x,y);
-  float bank=area.w*sm(48,23,stream(area));
+  float edge=stream(area);
+  float bank=reserveWater::weight(area,edge)*sm(48,23,edge);
   if(!area.kind&&survey)bank=mx(bank,sm(48,23,district::at(x,y).water));
   if(active(x,y))bank=1;
   if(!pond&&!bank){slot=65535;return nullptr;}

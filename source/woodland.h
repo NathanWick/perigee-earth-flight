@@ -90,6 +90,7 @@ bool populate(Plot &p){
  if(!site(x,y))return false;
  float density=cover(x,y);
  auto b=habitat(x,y);
+ if(b.w<=.25f&&b.river()&&stream(b)<2)return false;
  if(b.w>.25f){
   if(b.kind==4||b.kind==1||stream(b)<2||sq(b.x)+sq(b.y)<sq(38))return false;
   if(b.kind==2||b.kind==9||b.kind==6)density=mx(density,.81f*sm(.27f,.62f,noise(.025f*x,.024f*y)));

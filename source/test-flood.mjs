@@ -39,9 +39,33 @@ const depth=v=>m.waterDepth(a,b+v)
 assert.equal(depth(3),0)
 assert(depth(-2)>.4)
 assert(Math.abs(m.floodVolume()-120)<.001)
-assert(m.edit(a,b,z,8))
+// Remove only the masonry. The open notch passes water immediately.
+const notch=[]
+for(let dx=-2;dx<=2;dx++)for(let dy=-1;dy<=0;dy++){
+ const top=Math.round(m.elevation(a+dx,b+dy))
+ for(let k=1;k<=4;k++){
+  const cell=[a+dx,b+dy,top-k]
+  assert.equal(m.solidAt(...cell),2)
+  assert(m.edit(...cell,0))
+  notch.push(cell)
+ }
+}
 step(6);assert(depth(3)>.05&&depth(14)<.01)
 step(12);assert(depth(14)>.02)
+assert(Math.abs(m.floodVolume()+m.floodOut()-120)<.001)
+// Repeat with a breach that also excavates the bed. The same finite
+// pour must first fill the depression to the height of the far sill.
+m.clearFlood()
+for(const cell of notch.reverse())assert(m.edit(...cell,2))
+assert(m.pourWater(a,b-9,120))
+step(7)
+assert.equal(depth(3),0)
+assert(m.edit(a,b,z,8))
+step(6)
+assert(depth(0)>1&&depth(3)<.01&&depth(14)<.01)
+assert(Math.abs(m.floodVolume()-120)<.001)
+step(4);assert(depth(3)>.05&&depth(14)<.01)
+step(8);assert(depth(14)>.02)
 assert(Math.abs(m.floodVolume()+m.floodOut()-120)<.001)
 assert(m.floodMap(0,161))
 assert(!m.pourWater(0,0,99999))

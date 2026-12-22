@@ -38,10 +38,8 @@ img.save("public/${name}.webp",quality=94,method=5,exact=True)`],{input:pixels})
   const east=x*8-6144,north=y*8-6144
   let count=0
   if(m.shoreDistance(east,north)>12)continue
-  const dx=Math.abs(east-3600*Math.round(east/3600)),dy=Math.abs(north-3600*Math.round(north/3600))
-  const t=Math.max(0,Math.min(1,(1800-Math.max(dx,dy))/660))
   for(const i of [-3,-1,1,3])for(const j of [-3,-1,1,3])count+=+(m.shoreDistance(east+i,north+j)<0)
-  rivers[x+2048*y]=Math.round(255*count/16*t*t*(3-2*t))
+  rivers[x+2048*y]=Math.round(255*count/16)
  }
  execFileSync('python3',['-c',`from PIL import Image
 import sys

@@ -9,7 +9,7 @@ async function texture(name){
  const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),45000)
  let dataBlob
  try{
-  const r=await fetch(name==='moon'?'compact/moon.webp':name==='lunar'?'compact/lunar.jpg':(name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp'+(name==='ground-cover'?'?v=72':name==='valleys'?'?v=81':''),{signal:controller.signal})
+  const r=await fetch(name==='moon'?'compact/moon.webp':name==='lunar'?'compact/lunar.jpg':(name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+'.webp'+(name==='ground-cover'?'?v=72':name==='valleys'?'?v=192':''),{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
@@ -90,7 +90,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=176')
+    let child=new Worker('world.js?terrain&v=192')
     child.postMessage({coast:coastData,islands,rivers,climate:snowGrid,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)

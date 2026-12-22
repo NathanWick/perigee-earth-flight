@@ -194,7 +194,7 @@ void draw(){
    float warp=fresh?4.4f*(noise(.025f*x,.025f*y)-.5f):a.warp;
    a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded,regional};
    if(flow.depth>0){
-    a.current=runoff::current(int(x),int(y));
+    a.current=runoff::current(x,y,z);
     a.local=!a.wide&&(runoff::flood::water(int(x),int(y))>0||ab(sculpt::localOffset(x,y))>.01f);
    }
    if(flow.depth>=0){

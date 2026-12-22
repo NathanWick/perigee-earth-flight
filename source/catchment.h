@@ -17,7 +17,7 @@ int streamId(Habitat);
 float reserveX(int,float);
 bool flatAxis(float x,float y,float &u,float &v){
  auto b=habitat(x,y);
- if((b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<0){
+ if(b.river()&&stream(b)<0){
   int k=streamId(b);
   u=reserveX(k,b.y-1)-reserveX(k,b.y+1);v=-2;
   float length=root(u*u+4);u/=length;v/=length;return true;

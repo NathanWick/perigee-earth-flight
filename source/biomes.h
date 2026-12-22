@@ -1,6 +1,9 @@
 // Eight contiguous watersheds around Pinecrest. Coordinates are metres east
 // and north. Edge weights match the unmodified relief with zero slope.
-struct Habitat {int kind;float x,y,w;};
+struct Habitat {
+ int kind;float x,y,w;
+ bool river()const{return kind==1||kind==2||kind==4||kind==8;}
+};
 Habitat habitat(float x,float y){
  if(planet::id)return {0,x,y,0};
  int i=fl(x/3600+.5f),j=fl(y/3600+.5f);
@@ -15,22 +18,59 @@ Habitat habitat(float x,float y){
 }
 API(region) int region(float x,float y){return habitat(x,y).kind;}
 #include "tributaries.h"
+// A reserve has a finite survey, with no downstream link outside it.
+// Round off each spring and discharge into a broad level pool. Leave
+// enough dry shoulder to rejoin the neighbouring relief at the boundary.
+namespace reserveWater {
+constexpr float spring=1720,mouth=-1700,radius=64,lip=mouth+2*radius;
+float bank(float x,float y,float axis,float width){
+ float d=ab(x-axis)-width;
+ if(y>spring)return root(sq(x-axis)+sq(y-spring))-width;
+ if(y>lip)return d;
+ // Let the channel fan out around its last bends. A rounded bank
+ // closes the basin before the edge of the terrain survey.
+ float spread=sm(lip,mouth,y);
+ float shore=radius*(.78f+.08f*sin1(.078f*y+.02f*x)+.12f*sin1(.043f*x-.04f*y));
+ return root(sq(x-axis)+sq(mn(0,y-mouth)))-mix(width,shore,spread);
+}
+float weight(Habitat b,float edge){
+ // Retain a sloping shoulder on high relief without moving the
+ // drainage divide at the limit of the survey.
+ return b.river()?mx(b.w,sm(136,4,edge)*sm(1800,radius-mouth,ab(b.y))):b.w;
+}
+// Preserve the last metre of bank relief where it defines the lip
+// of shallow inlets, including openings into roofed channels.
+float submerged(float edge){return sm(-1,-2,edge);}
+float ripple(float x,float y){
+ return .038f*sin1(1.25f*y+.48f*x)+.019f*sin1(2.5f*y-.4f*x);
+}
+}
 float stream(Habitat b){
  float x=b.x,y=b.y;
  switch(b.kind){
  case 9:return root(sq(x*.78f)+sq(y-135))-133+3*sin1(x*.074f);
- case 1:return tributaries::bank(1,x,y,ab(x-reserveAxis(1,y))-19-4*sin1(y*.034f));
- case 2:return tributaries::bank(2,x,y,mn(ab(x-reserveAxis(2,y))-19-6*sin1(y*.026f),ab(x-96+63*sin1(.008f*y))-8));
- case 4:return tributaries::bank(4,x,y,ab(x-reserveAxis(4,y))-10);
  case 7:return root(sq(x*.78f)+sq(y*.68f))-47-5*sin1(.068f*y);
- case 8:return tributaries::bank(8,x,y,ab(x-reserveAxis(8,y))-8-2*sin1(.08f*y));
- default:return 9999;
+ default:break;
  }
+ if(!b.river())return 9999;
+ float t=mn(reserveWater::spring,mx(reserveWater::mouth,y));
+ float width=b.kind==1?19+4*sin1(t*.034f):b.kind==2?19+6*sin1(t*.026f):
+             b.kind==4?10:8+2*sin1(.08f*t);
+ float d=reserveWater::bank(x,y,reserveAxis(b.kind,t),width);
+ if(b.kind==2)d=mn(d,reserveWater::bank(x,y,96-63*sin1(.008f*t),8));
+ return tributaries::bank(b.kind,x,y,d);
 }
 float shoreDistance(float x,float y){if(planet::id)return 9999;return mn(commons::bank(x,y),mn(stream(habitat(x,y)),district::channel(x,y)));}
 float wildGround(Habitat b,float z){
  if(!b.w)return z;
  float x=b.x,y=b.y,r=stream(b),d=mx(0,r);
+ // Only blend the banks into the mountains. The wet cross-section
+ // keeps its hydraulic grade even where the surrounding biome fades.
+ // Waves belong to the moving mesh, never to the source head.
+ float grade=mn(reserveWater::spring,mx(reserveWater::lip,y));
+ if(b.river()&&ab(y)>610&&ab(y)<1100)grade=tributaries::grade(b.kind,y);
+ float river=b.river()?.009f*grade:0;
+ if(b.river()&&r<=-2)return 17+river;
  float broad=noise(.004f*x+17,.004f*y+19),fine=noise(x*.053f,y*.053f),m=noise(x*.018f,y*.018f);
  float hills=sm(55,630,root(x*x+y*y));
  float s=0;
@@ -60,14 +100,14 @@ float wildGround(Habitat b,float z){
    +sm(70,213,d)*(136*broad+32*m);break;
  }
  }
- float river=b.kind==1||b.kind==2||b.kind==4||b.kind==8?.009f*(ab(y)>610&&ab(y)<1100?tributaries::grade(b.kind,y):y):0;
  if(river&&d>12&&ab(y)>205){
   // Ridged octaves follow the same rock fields used to route the forks.
   float folds=sq(1-ab(2*broad-1))+.47f*sq(1-ab(2*m-1))+.19f*sq(1-ab(2*fine-1));
   s+=sm(205,420,ab(y))*sm(12,170,d)*folds*(b.kind==4?47:b.kind==2?12:26);
  }
- float ripple=.038f*sin1(1.25f*y+.48f*x)+.019f*sin1(2.5f*y-.4f*x);
- return mix(z,17+river+s+mix(ripple,(fine-.5f)*.48f,sm(0,5,d)),b.w);
+ float ripple=reserveWater::ripple(x,y);
+ if(b.river())ripple*=1-reserveWater::submerged(r);
+ return mix(z,17+river+s+mix(ripple,(fine-.5f)*.48f,sm(0,5,d)),reserveWater::weight(b,r));
 }
 V wildTint(Habitat b,float z,float f,float a,float slope){
  float r=stream(b);

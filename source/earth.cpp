@@ -354,9 +354,15 @@ float bankMeter(float x,float y,float soil){
 }
 float basinDepth(float x,float y,float edge,bool sea){
  if(edge>=0)return 0;
- bool broad=sea||habitat(x,y).kind==9;
+ auto b=habitat(x,y);
+ bool broad=sea||b.kind==9;
  float floor=broad?11.7f:3.35f;
- return mn(-edge*(broad?.245f:.42f),floor*(.78f+.34f*noise(.041f*x,.041f*y))+.41f*noise(.27f*x,.27f*y));
+ float depth=mn(-edge*(broad?.245f:.42f),floor*(.78f+.34f*noise(.041f*x,.041f*y))+.41f*noise(.27f*x,.27f*y));
+ // Keep the old submerged relief (and its spill saddles) when taking
+ // centimetre ripples out of the river head. Taper to zero at the bank.
+ if(!sea&&b.river()&&edge< -1)
+  depth-=reserveWater::ripple(b.x,b.y)*reserveWater::submerged(stream(b));
+ return depth;
 }
 API(waterDepth) float waterDepth(float x,float y);
 #include "orifice.h"
@@ -930,7 +936,8 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
  V diffuse=color*V{.71f,.57f,.38f}*((.3f+.7f*ao)*exposure);
  color=light(color,0)*exposure;
- return {{color,diffuse,n},soil,b0.w,stream(b0),network.water,b0.kind};
+ float edge=stream(b0);
+ return {{color,diffuse,n},soil,reserveWater::weight(b0,edge),edge,network.water,b0.kind};
 }
 API(materialAt) int materialAt(float x,float y,float z){
  float skin=baseTerrain(x,y),level=skin+sculpt::offset(x,y),depth=mx(0,skin-z);
@@ -1722,6 +1729,7 @@ bool placeFir(int i,int j,Fir &tree){
   if(b.kind==7&&ab(b.x)<8&&b.y<0)return false;
   tree={x,y,(b.kind==1?6.f:8.f)+rand1(id+4)*(b.kind==1?9.f:7.f)};return true;
  }
+ if(b.river()&&stream(b)<1)return false;
  if(rand1(id+3)>.86f*forest(x,y)*sm(460,330,sample(x,y))*sm(.2f,.68f,land(x,y)))return false;
  tree={x,y,8.5f+rand1(id+4)*10.5f};return true;
 }

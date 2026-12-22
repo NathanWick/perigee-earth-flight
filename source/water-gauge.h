@@ -107,7 +107,11 @@ void path(float x,float y,int source){
   float u=0,v=0;
   if(source==River){
    if(!reach::flatAxis(x,y,u,v))break;
-   u=-u;v=-v;
+   // Trace the actual supply on a reversed slope, even while the
+   // regional pool is filling. A trapped low spot can have two inlets.
+   if(regions::near(x,y)&&freeSurface(x-u,y-v)<data[8+3*(count-1)+2]-.001f){
+    if(freeSurface(x+u,y+v)<data[8+3*(count-1)+2]-.001f)break;
+   }else{u=-u;v=-v;}
   }else{
    float depth=waterDepth(x,y);
    for(int j=0;j<4;j++){

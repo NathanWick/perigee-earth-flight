@@ -86,6 +86,7 @@ int get(int i,int j,bool add=false){
  return id;
 }
 namespace regional {void resolve();void inlets(int size);}
+namespace river {bool running(float,float);}
 void regionalChange(int x,int y,int r){
  regional::resolve();
  // Wake only existing detail within the footprint, without reserving
@@ -93,6 +94,21 @@ void regionalChange(int x,int y,int r){
  for(int i=0;i<tiles;i++){
   auto &t=tile[i];
   if(sq(t.x*8+4-x)+sq(t.y*8+4-y)<=sq(r+12))t.dirty=pending=true;
+ }
+ // A local fill or grade that closes a river needs the same spill,
+ // backwater and downstream routing as a wall built one block at a time.
+ // Sample at half a tile and bound the footprint before reserving tiles.
+ // Regional inundation already owns submerged ground inside a large cut.
+ auto &edit=regions::list[regions::size-1];
+ // Leave at least as much room for surrounding bank and spill tiles.
+ if(edit.kind!=44&&!regions::affectedCount&&2*sq(4+r/4)<=N-tiles){
+  bool blocked=false;
+  for(int j=-r;j<=r&&!blocked;j+=4)for(int i=-r;i<=r;i+=4){
+   if(i*i+j*j>=r*r||!river::running(x+i,y+j))continue;
+   float d=basinDepth(x+i,y+j,shoreDistance(x+i,y+j),false);
+   if(d>0&&regions::offset(x+i,y+j)>=d){blocked=true;break;}
+  }
+  if(blocked)changed(x,y,r);
  }
  if(flood::on)pending=true;
  ++layout;++epoch;
@@ -604,7 +620,7 @@ U stamp(float x,float y,U &excluded,Bed *bed=nullptr){
 
 // Estimate the current on a wet surface from the downhill differences
 // between its connected neighbours. The pool itself remains level.
-V current(int x,int y){
+V solvedCurrent(int x,int y){
  if(busy)return {};
  if(flood::water(x,y)>.001f)return flood::velocity(x,y);
  int i=index(x,y);if(i<0)return regional::current(x,y);
@@ -651,8 +667,6 @@ V current(int x,int y){
  float slope=root(dot(d,d));
  return slope>.00001f?d*(mn(3,root(19.62f*slope))/slope):V{};
 }
-API(flowEast) float east(int x,int y){return current(x,y).x;}
-API(flowNorth) float north(int x,int y){return current(x,y).y;}
 struct Sample{float depth,lift;};
 Sample point(int x,int y){
  int a=index(x,y);
@@ -721,11 +735,13 @@ Sample baseline(float x,float y,Bed *bed=nullptr){
  }
  if(a.depth<0&&regions::near(x,y)){
   float shift=localChange(x,y);
-  if(shift>0){
+  if(shift!=0){
    float soil=land(x,y);
    if(soil<.12f&&terrainZ(x,y)>0)return {0,0};
    float d=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
-   if(d>0){float left=mx(0,d-shift);return {left,left? -shift:0};}
+   if(d>0&&(shift>0||river::running(x,y))){
+    float left=mx(0,d-shift);a={left,left? -shift:0};
+   }
   }
  }
  if(a.depth<0&&flood::lakeCount){
@@ -857,6 +873,52 @@ Sample sample(float x,float y,Bed *bed=nullptr){
  }
  return a;
 }
+// Survey tangents describe the unedited river. Across a new depression
+// water on the far slope can drain back into the pool until it fills.
+// A travelling front may enter a lower dry cell, never a higher sill.
+V routedCurrent(float x,float y,V v,float z){
+ float speed=root(dot(v,v));
+ if(speed<.0001f)return {};
+ float step=mn(1,speed);
+ auto head=[&](float t){
+  float u=x+v.x*t,w=y+v.y*t;
+  auto f=sample(u,w);
+  float h=terrainZ(u,w)+f.lift;
+  if(auto c=lookup(fl(u),fl(w)))h=mx(h,c->top);
+  return h;
+ };
+ if(head(step/speed)<=z+.001f)return v;
+ return head(-step/speed)<z-.001f?v*(-1):V{};
+}
+// Watercraft also drift on unmodified rivers, where the solver has
+// no moving front. Keep the same head check for drift and wave advection.
+// Mesh and motion callers already know the sampled surface elevation.
+V current(float x,float y,float z=dry,bool drift=false){
+ int i=fl(x),j=fl(y);
+ V v=solvedCurrent(i,j);
+ bool regional=regions::near(x,y);
+ if(!drift&&(!regional||!dot(v,v)))return v;
+ // The local solver owns pond storage and downstream momentum during
+ // drawdown. A nearby regional edit must not reverse a travelling gap.
+ int id=index(i,j);
+ if(id>=0&&(river::state[id].pool||river::state[id].downstream||cells[id].level>cells[id].z+.06f))return v;
+ if(drift&&dot(v,v)<.0001f&&land(x,y)>.12f){
+  auto b=habitat(x,y);
+  bool reserve=b.river()&&stream(b)<0;
+  float u,w;
+  if((!reserve||b.y>reserveWater::lip)&&reach::flatAxis(x,y,u,w))
+   v=V{u,w,0}*(reserve?1.42f:1.28f);
+ }
+ if(!regional||!dot(v,v)||flood::water(i,j)>0)return v;
+ if(z==dry){
+  auto a=sample(x,y);
+  if(a.depth==0)return {};
+  z=terrainZ(x,y)+a.lift;
+ }
+ return routedCurrent(x,y,v,z);
+}
+API(flowEast) float east(int x,int y){return current(x,y).x;}
+API(flowNorth) float north(int x,int y){return current(x,y).y;}
 // Walk on exposed sediment instead of hovering at the old waterline.
 // Do not change the geologic reference used by the terrain editor.
 float floorShift(float x,float y){

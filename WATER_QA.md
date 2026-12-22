@@ -16,6 +16,14 @@ Inspect both simulation and rendering. The runner checks the actual water triang
 
 For each failure, report the location, elapsed simulation time, source type, measured levels and missing or extra geometry. Add a reproducer before changing the engine. Keep the multi-outlet, still-pool, water-mesh and persistence checks in `source/test-lake-outlets.mjs`, `source/test-still-pools.mjs`, `source/test-water-mesh.mjs` and `source/test-watersave.mjs` passing alongside these scenarios.
 
+## River grade, obstructions and continuity
+
+Run `node source/test-river-continuity.mjs` with both the rebuilt engine and the flight textures from `node source/bake-flight.mjs`. The test finds the wet cross-section every 5 m through all four river reserves. At Frostcut Gorge the old southbound waterline rose from 7.0 m to 466.4 m between chart northings 2450 and 1850. Both locations still reported over 3 m of depth. Look south from (0, 2320) at 600 m above ground, then follow the channel at eye level from (45, 2110). The graded reach should remain visible into the level pool, with dry ground beyond its far bank. These pools are the ends of supplied reserve reaches without a surveyed downstream link. They use the river supply model and have no separate finite inventory.
+
+Also check the level brush, a raised barrier and a depression on a flowing reach. The upstream side should back up at an obstruction. Below it, flow should resume after spill without wetting the high crest. During filling, check the current and the phone supply trace against the local surface on the far slope. After a reload, an eastbound drawn channel must reconnect in the original direction. Neither case should leave a permanent simulation job.
+
+Run `node source/test-flood.mjs` to compare a clean opening in a wall with a deep breach in the same channel. With 120 m³, the clean opening passes water to the first downstream gauge within 6 seconds. The deep breach stores it below the sill first. Both must wet the near gauge before the far one and account for all water.
+
 ## A metre-wide breach into a regional basin
 
 Run `node source/test-ocean-breach.mjs`. It uses two coastal sites, checks that the last metre of rock keeps each basin dry and then breaks the sill with the one-metre laser. The first wave crosses the local trench before the larger basin receives water. The test reconciles a saved moving front and changes the observer distance. It then replaces the last block while the pool rises, checks that stored water survives a reload with no incoming supply, and reopens the channel. Processing stops again at sea level.

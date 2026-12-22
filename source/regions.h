@@ -100,13 +100,15 @@ float offset(float x,float y,bool cutsOnly=false){
  auto b=pointRange(x,y);
  for(int i=b.start;i<b.end;i++){
   auto &s=list[i];
-  if(s.kind>=47||(cutsOnly&&s.kind==45))continue;
+  // Only a regional excavation has its own advancing fill front.
+  // A level brush changes the bed on either side of the old datum.
+  if(s.kind>=47||(cutsOnly&&s.kind!=44))continue;
   float d=s.distance2(x,y)/sq(s.r);
   if(d>=1)continue;
   float k=s.weight(d);
   if(s.kind==46){
    float target=s.target-baseTerrain(x,y);
-   if(!cutsOnly||target<dz)dz=mix(dz,target,k);
+   dz=mix(dz,target,k);
   }
   else dz+=s.target*k;
  }

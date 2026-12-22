@@ -15,7 +15,7 @@ const habitat=(()=>{
   c.width=c.height=1
   return result
  }
- const shoreFiles=new Map([['earth-land.png','Continents'],['basin-land.png','Drainage basins'],['islands.png','Islands'],['waterways.png?v=81','Lakes and rivers']])
+ const shoreFiles=new Map([['earth-land.png','Continents'],['basin-land.png','Drainage basins'],['islands.png','Islands'],['waterways.png?v=192','Lakes and rivers']])
  let announce=null
  function watchCoast(fn){
   announce=fn

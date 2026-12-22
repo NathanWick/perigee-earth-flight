@@ -30,7 +30,7 @@ bool edge(int i){
 bool running(float x,float y){
  if(land(x,y)<.12f)return false;
  auto b=habitat(x,y);
- return ((b.kind==1||b.kind==2||b.kind==4||b.kind==8)&&stream(b)<0)
+ return (b.river()&&stream(b)<0)
      ||district::channel(x,y)<0;
 }
 bool running(int i){return running(px(i),py(i));}
@@ -365,10 +365,17 @@ void solve(int size,Cut cut){
  // Each step is bounded by the lowest remaining pass. Keep the donor
  // link even across raised cells that were originally part of the river.
  for(int i=lipAt;i!=exit;){
-  int a=towardOutlet[i];auto &n=cells[a];
+  int a=towardOutlet[i];
   state[a].feeder=i;
-  n.head=mx(n.head,mn(stage,mx(n.bed+.14f,n.spill+.07f)));
   i=a;
+ }
+ // Back up the spillway over each intervening sill. Independent film
+ // heights can otherwise demand more head from a lower feeder forever.
+ float tail=dry;
+ for(int i=exit;i!=lipAt;i=state[i].feeder){
+  auto &n=cells[i];
+  tail=mn(stage,mx(tail,mx(n.bed+.14f,n.spill+.07f)));
+  n.head=mx(n.head,tail);
  }
  // Flood from upstream in order of entry height. Remember each cell's
  // minimum connecting pass so dry hollows wait for the rim to be reached.
