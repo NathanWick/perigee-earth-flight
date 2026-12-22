@@ -1590,7 +1590,7 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,768,1024,0,gl.RED,gl.UNSIGNED_BYTE,alpine.islands())
  for(const [unit,name] of [[13,'uplands'],[14,'valleys']]){
-  const data=await earthBoot.download(name+'.webp'+(name==='valleys'?'?v=192':''))
+  const data=await earthBoot.download(name+'.webp'+(name==='valleys'?'?v=193':''))
   const bmp=await createImageBitmap(new Blob([data],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
   const target=unit===13?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,gl.createTexture())

@@ -1,15 +1,15 @@
 # No Man’s Craft
 
-## Start here · Build 184
+## Start here · Build 193
 
-**Develop on [graphics/planetary-continuity](https://github.com/NathanWick/perigee-earth-flight/tree/graphics/planetary-continuity).** The default branch `main` contains the historical v73 baseline. Check the build in the shell changelog after pulling.
+Build 193 on `main` includes the river continuity fix and build 192 from [graphics/planetary-continuity](https://github.com/NathanWick/perigee-earth-flight/tree/graphics/planetary-continuity). The previous v73 baseline is available at [525a05f](https://github.com/NathanWick/perigee-earth-flight/commit/525a05f9975256dd8dddde5bfe17d37aa7045451). Check the build in the shell changelog after pulling.
 
 ### Reproduce the game
 
 Use Node 24 and npm. Read [AGENTS.md](AGENTS.md), [testing](docs/testing.md) and [Water QA](WATER_QA.md) first. The browser game, both compiled WebAssembly modules and content assets are included.
 
 ```sh
-git clone --branch graphics/planetary-continuity https://github.com/NathanWick/perigee-earth-flight.git
+git clone --branch main https://github.com/NathanWick/perigee-earth-flight.git
 cd perigee-earth-flight
 git status --short --branch
 git log -1 --oneline
@@ -25,7 +25,7 @@ Open http://127.0.0.1:3000/ in a disposable browser profile. If the branch has a
 
 ### Current work
 
-- Use the top entry in the shell changelog to identify your build. The GitHub default branch and older handoff sections describe earlier snapshots.
+- Use the top entry in the shell changelog to identify your build. Older handoff sections describe earlier snapshots.
 - Flight and surface tools live in `public/forge.js` and `public/trail.js`. The live game clock passes calendar changes through `public/garden.js` and `public/alpine.js`. Start a disposable experiment at `/?sandbox=mill`.
 - For water diagnostics see `public/phone-water.js`, `source/water-scope.h`, `source/test-water-clock.mjs` and `source/test-crater-scope.mjs`. Check the visible results with both surface renderers before a release.
 

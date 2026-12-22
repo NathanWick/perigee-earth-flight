@@ -214,7 +214,7 @@ if(typeof document!=='undefined'&&document.getElementById('film'))globalThis.cin
   dialog.showModal();labels();chrome()
   try{
    const [native,hull]=await Promise.all([
-    bytes('./cinema.wasm?v=192').then(buffer=>WebAssembly.instantiate(buffer)),
+    bytes('./cinema.wasm?v=193').then(buffer=>WebAssembly.instantiate(buffer)),
     (typeof earthBoot!=='undefined'&&earthBoot.hull)||bytes('./hull.bin?v=117'),
     import('./cinema-fx.js?v=173'),
     import('./cinema-orbit.js?v=173').then(()=>cinemaOrbit.prepare())

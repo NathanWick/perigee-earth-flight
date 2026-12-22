@@ -69,11 +69,11 @@ float detailDistance(float d){
 }
 float extent(U id){
  float tier=rand1(id^0xfe101u);
- return mn(2240*rangeScale,tier<.115f?2240*rangeScale:710+1510*sq(tier));
+ return mn(treeReach(),tier<.115f?treeReach():710+1510*sq(tier));
 }
 // Beyond individual twigs keep an opaque trunk and two interlocking
 // crowns. The same shape casts onto the ground at all detail settings.
-void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool upper=false,bool economy=false){
+void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool upper=false,bool economy=false,bool planted=false){
  // Keep each silhouette through descent. Scatter its fade band by
  // plot, well above the approach and the transition to branches.
  float depth=detailDistance(d);
@@ -83,12 +83,16 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  // carries the crown as the intervening trees merge into the terrain.
  if(upper&&rand1(id+963)>.33f)edge=mn(edge,565);
  float stop=skyline?extent(id):edge;
- float size=skyline?sm(stop,.67f*stop,d)*sm(2090,980,h/rangeScale):sm(edge,.55f*edge,d/stagger)*
+ float size=skyline?sm(stop,.67f*stop,d)*treeAltitude():sm(edge,.55f*edge,d/stagger)*
      sm((upper?2040:1650)*stagger,upper?890:580,h/mn(1,rangeScale));
  // Reserve room for the horizon in the retained buffer. Beyond
  // individual branch resolution, stagger the retirement of skyline
  // plots into the continuous ground field, independent of range setting.
- if(skyline&&d>380){
+ // Keep planted trees and a stable subset of real skyline plots. Dense
+ // neighbours still retire into the terrain at their usual distances.
+ if(surveyView&&planted)size=treeCover(d);
+ else if(surveyView&&upper&&!skyline)size=sm(edge,.55f*edge,d/stagger)*treeAltitude();
+ else if(skyline&&d>380&&(!surveyView||stop<treeReach())){
   float end=550+940*rand1(id^0x131a25u);
   if(rand1(id^0xa9618u)>.28f)size*=sm(end,end*.7f,d);
  }
@@ -238,16 +242,16 @@ template<class Visit> void radialPlots(int radius,Visit visit){
 void draw(int allowance=groveBudget){
  grounds::each([](Fir p,U id){
   float d=root(sq(p.x-X)+sq(p.y-Y));
-  if(d>(shadowPass?89:2240*rangeScale)||blocked(p))return;
+  if(d>(shadowPass?89:treeReach())||blocked(p))return;
   if(walkTrees::collecting&&walkTrees::add(p,id,terrainZ(p.x,p.y),d,treeCover(d)))return;
   if(shadowPass||grove::gone(p.x,p.y)||grove::active(p.x,p.y)||root(d*d+sq(.88f*h))<branchReach())
    pine(p.x,p.y,p.h,id);
   else {
    float z=terrainZ(p.x,p.y);
-   if(visible({p.x,p.y,z+p.h*.5f},p.h))distant(p,id,z,d,true);
+   if(visible({p.x,p.y,z+p.h*.5f},p.h))distant(p,id,z,d,true,-1,false,false,true);
   }
  });
- if(h>2040)return;
+ if(h>(surveyView?treeCeiling():2040))return;
  const float full=mn(355,285*rangeScale);
  const float radius=shadowPass?89:mn(1200,890*rangeScale);
  int start=count;
@@ -263,7 +267,7 @@ void draw(int allowance=groveBudget){
   if(!shadowPass&&!cachedGrove&&u*front.x+v*front.y< -34-guard-ab(front.z)*(h+36))return;
   if(outer){
    float stagger=.77f+.23f*rand1(hash(seed(i,j)^0xa3719bu)+74);
-   if(radial>sq(radius*stagger+3)||h>2040*stagger)return;
+   if(radial>sq(radius*stagger+3)||(!surveyView&&h>2040*stagger))return;
   }
   Plot *e=at(i,j);if(!e)return;
   auto t=e->tree;

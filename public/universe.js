@@ -378,7 +378,7 @@ function swimStep(q,dt,c){
 const jumpSpeed=4.4
 function footGravity(q){
  // Heavier descent without changing takeoff speed, jump height or mounts.
- return (!q.riding&&q.jv<0?1.42:1.18)*localGravity(q.body,q.jump)
+ return (!q.riding&&q.jv<0?2.05:1.18)*localGravity(q.body,q.jump)
 }
 // Yaw remains the sightline for tools. The body holds its heading during
 // a stationary orbit, including when the camera passes the front of the suit.
