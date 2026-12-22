@@ -159,7 +159,16 @@ Run runs[32768];
 Node nodes[maxPoints];
 Face faces[maxFaces];
 int countP,breaches[128*128];
-int heads[128*128],queue[128*128],nr,nn,nf,nq;
+int heads[128*128],nr,nn,nf,nq;
+struct Address {int x,y;};
+Address queue[32768]; // At least one run per queued column.
+int extent;
+// Only edited passages need cells outside the local terrain stencil.
+// Address those by their stable drill slot for the duration of this bake.
+struct Extension {U stamp;Tile tile;};
+Extension extensions[32768];
+U bake;
+Tile emptyTile;
 bool deep;
 // Camera turns should project an existing neighbourhood. Its cut mask,
 // tessellated rock and daylight openings all come from the same air spans.
@@ -196,11 +205,19 @@ float exitDistance(){
 
 API(rockUsage) int usage(int faces){return faces?nf:nn;}
 int index(int x,int y){return (x&127)+128*(y&127);}
-Tile& tile(int x,int y){return tiles[index(x,y)];}
+bool localCell(int x,int y){return ab(x)<=radius&&ab(y)<=radius;}
+Tile& tile(int x,int y){
+ if(localCell(x,y))return tiles[index(x,y)];
+ auto *d=find(ox+x,oy+y);
+ if(!d)return emptyTile;
+ auto &e=extensions[d-digs];
+ if(e.stamp!=bake)e={bake,{}};
+ return e.tile;
+}
 void begin(){
  for(auto &v:tiles)v.first=0,v.patch=false;
  for(int &v:heads)v=0;
- nr=nn=nf=nq=countP=0;
+ ++bake;extent=radius;nr=nn=nf=nq=countP=0;
 }
 // Register only occupied depth bands. Even a long hole uses a single
 // run. A closed roof keeps at least one sample of solid rock above it.
@@ -211,11 +228,14 @@ void gather(int x,int y,bool patch=false){
  const auto &c=load(x+ox,y+oy);
  bool queued=t.first;
  t.first=0;
- bool aperture=c.breach;
+ // The outer mesh only follows underground spans. Keep the surface
+ // patch mask and aperture apron confined to the near terrain grid.
+ bool near=localCell(x,y);
+ bool aperture=near&&c.breach;
  // A bore through a steep bank can meet open air across a side face
  // while the entire column above it stays solid. Include the same
  // welded exterior apron as a shaft, without lowering the cliff top.
- if(!aperture&&c.n>1&&find(x+ox,y+oy)){
+ if(near&&!aperture&&c.n>1&&find(x+ox,y+oy)){
   float roof=c.air[c.n-2].hi;
   for(int side=0;side<4;side++){
    int dx=(side==0)-(side==1),dy=(side==2)-(side==3);
@@ -247,7 +267,7 @@ void gather(int x,int y,bool patch=false){
   if(t.first)hi=mn(hi,runs[t.first].lo-1);
   int lo=mn(hi-1,fl(a.lo+.5f));
   if(nr>=32766)return;
-  if(!queued&&!t.first)queue[nq++]=index(x,y);
+  if(!queued&&!t.first)queue[nq++]={x,y};
   runs[++nr]={lo,hi,t.first,a.lo,a.hi,a.grade};
   t.first=nr;
  }
@@ -258,7 +278,7 @@ int iy(int k){return ix(k>>7);}
 int add(int x,int y,int k,V centre,const Tile &t,bool pin=false){
  int &first=heads[index(x,y)];
  int a=first;
- while(a&&nodes[a].k!=k)a=nodes[a].next;
+ while(a&&(nodes[a].k!=k||nodes[a].x!=x||nodes[a].y!=y))a=nodes[a].next;
  if(!a){
   if(nn==maxPoints-1)return 0;
   a=++nn;
@@ -319,7 +339,19 @@ void connect(int x,int y){
     bottom=p.roof;
     if(p.hi>z)z=p.hi;
    }
-   if(!open)strip(x,y,dx,dy,z,r.hi,t,bottom,sky);
+   if(!open&&z<r.hi){
+    // At a distant breakthrough the unedited hillside beyond the last
+    // cut has no mesh tile. Only cap the part that is actually solid.
+    if(!q.first&&!localCell(x+dx,y+dy)){
+     const auto &outside=load(ox+x+dx,oy+y+dy);
+     for(int n=0;n<outside.n&&z<r.hi;n++){
+      auto gap=outside.air[n];
+      strip(x,y,dx,dy,z,mn(fl(gap.lo+.5f),r.hi),t,bottom,gap.lo);
+      z=mx(z,fl(gap.hi+.5f));bottom=gap.hi;
+     }
+    }
+    strip(x,y,dx,dy,z,r.hi,t,bottom,sky);
+   }
   }
  }
 }
@@ -491,6 +523,25 @@ Mid half(const Node &a,const Node &b){
 }
 void draw(bool reuse=false){
  if(!reuse){
+ if(!nq)return;
+ // The deep survey ends at 53 m and the surface survey at 59 m.
+ // Continue through adjoining excavated cells before connecting faces.
+ // Otherwise the last loaded air run acquires a solid end wall even
+ // though the next cell is air and the laser can already reach past it.
+ if(active&&params[128]&&chartEast==1){
+  for(int a=0;a<nq;a++){
+   auto [x,y]=queue[a];
+   if(ab(x)<53&&ab(y)<53)continue;
+   if(!find(ox+x,oy+y))continue;
+   for(int side=0;side<4;side++){
+    int i=x+(side==0)-(side==1),j=y+(side==2)-(side==3);
+    auto *d=find(ox+i,oy+j);
+    if(!d||!d->n||tile(i,j).first)continue;
+    gather(i,j);
+    if(tile(i,j).first)extent=mx(extent,mx(ab(i),ab(j)));
+   }
+  }
+ }
  // Pull a narrow apron of the existing hillside into the mesh so
  // the underground and surface triangles can meet around a curved lip.
  for(int n=0;n<countP;n++){
@@ -498,9 +549,8 @@ void draw(bool reuse=false){
   for(int j=y-2;j<=y+2;j++)for(int i=x-2;i<=x+2;i++)
    if(ab(i)<=radius&&ab(j)<=radius&&!tile(i,j).patch)gather(i,j,true);
  }
- if(!nq)return;
  for(int a=0;a<nq;a++){
-  int k=queue[a];connect(ix(k),iy(k));
+  connect(queue[a].x,queue[a].y);
  }
  smooth();shade();
  if(params[128]&&chartEast==1)indexFaces();
@@ -542,7 +592,8 @@ void draw(bool reuse=false){
  if(!deep&&hollows::near(X,Y)){
   ++flowstone::stamp;
   for(int a=0;a<nq&&count<CAP-30000;a++){
-   int k=queue[a],x=ox+ix(k),y=oy+iy(k);
+   if(!localCell(queue[a].x,queue[a].y))continue;
+   int x=ox+queue[a].x,y=oy+queue[a].y;
    const auto &c=load(x,y);
    if(c.water> -2&&ab(c.line-Z)<57){
     auto *a=runoff::passage::at(x,y,c.line);

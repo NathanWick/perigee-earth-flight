@@ -43,11 +43,11 @@ API(digFace) double* digFace(double x,double y,double z,float u,float v,float w,
  // regardless of how much of a large chamber happens to be visible.
  // Clip the traversal to the retained grid, never the hit distance.
  // Scan a constant-width strip along its major axis. A long ray must
- // neither wrap the 128-cell hash nor walk a whole bounding rectangle.
+ // check full coordinates when distant faces share a hash bucket.
  bool swap=ab(v)>ab(u);
  float a=float(swap?y-r.y:x-r.x),b=float(swap?x-r.x:y-r.y);
  float along=swap?v:u,across=swap?u:v;
- constexpr int edge=radius+1;
+ const int edge=extent+1;
  float end=a+along*reach;
  int first=fl(mx(-edge,mn(a,end)-2)),last=fl(mn(edge,mx(a,end)+2));
  for(int major=first;major<=last;major++){
@@ -59,6 +59,7 @@ API(digFace) double* digFace(double x,double y,double z,float u,float v,float w,
    int j=link-1;
    const auto &f=faces[j];
    const auto &p=nodes[f.a],&q=nodes[f.b],&s=nodes[f.c],&t=nodes[f.d];
+   if((p.x<s.x?p.x:s.x)!=cx||(p.y<s.y?p.y:s.y)!=cy)continue;
    V centre=(p.adj+q.adj+s.adj+t.adj)*.25f;
    V rel=centre-origin;
    float along=dot(dir,rel);
