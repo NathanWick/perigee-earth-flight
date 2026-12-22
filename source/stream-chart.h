@@ -4,6 +4,8 @@
 namespace watershed {
 struct Record{float xy[18],r0,r1,z0,z1,supply,arms;};
 Record records[12288];
+float widths[12288][9];
+API(streamWidths) float* streamWidths(){return widths[0];}
 API(streamPort) Record* streamPort(){return records;}
 API(streamLines) int streamLines(float x,float y,float width,float height){
  if(!enabled||!district::ready||width<=0||height<=0||width>24576||height>24576||
@@ -14,7 +16,7 @@ API(streamLines) int streamLines(float x,float y,float width,float height){
   auto &e=build(i,j);
   if(!e.next||e.maxX<l||e.minX>r||e.maxY<b||e.minY>t)continue;
   auto &row=records[count++];
-  for(int a=0;a<=parts;a++){row.xy[a*2]=e.x[a];row.xy[a*2+1]=e.y[a];}
+  for(int a=0;a<=parts;a++){row.xy[a*2]=e.x[a];row.xy[a*2+1]=e.y[a];widths[count-1][a]=e.width(e.s[a]/e.length());}
   row.r0=e.r0;row.r1=e.r1;row.z0=e.z0;row.z1=e.z1;
   row.supply=collect(i,j);row.arms=0;
   for(int u=-1;u<=1;u++)for(int v=-1;v<=1;v++){

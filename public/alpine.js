@@ -1813,7 +1813,7 @@ const alpine=(()=>{
   pose[3]=Math.min(.39,Math.max(0,support)*.72+Math.max(0,1.72-p.h)*.6)
   return pose
  }
- const poseSize=41
+ const poseSize=42
  // One camera and pose for both the Earth scene and the other worlds.
  function pilotPose(p){
   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
@@ -1835,7 +1835,7 @@ const alpine=(()=>{
    return {off,speed,fly:0,drop:{k,load,air,bank:d.bank,dx:a-x,dy:b-y,z:d.floor}}
   }
   const release=s.gliding?smooth(0,.72,s.glideAge||0):0
-  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,speed)*smooth(.45,3,s.jump)*(1-release):0
+  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,Math.max(speed,-s.jv))*smooth(.45,3,s.jump)*(1-release):0
   let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
   if(s.rover?.sub){
    if(off){
@@ -1922,7 +1922,7 @@ const alpine=(()=>{
    config[248]=config[182]=0
   }else if(off&&fly>0){
    const turn=speed>.1?Math.atan2(s.east,s.north)-s.yaw:0
-   avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(speed,(s.gliding?Math.max(0,s.jv):s.jv)+speed*.23)],10)
+   avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(Math.max(.001,speed),(s.gliding?Math.max(0,s.jv):s.jv)+speed*.23)],10)
   }else if(boots){
    if(off&&turn)avatar[11]=turn
    avatar.set(boots,23)
@@ -1931,6 +1931,7 @@ const alpine=(()=>{
    const age=s.time-(s.plantTime??-10),force=s.plantForce||0
    const load=boots&&age>=0?force*smooth(0,.115,age)*smooth(.32+.39*force,.13+.07*force,age):0
    const air=!s.swim&&!s.climb&&(s.jump>0||s.wings||s.falling)
+   avatar[41]=+(!!s.wings&&!s.swim&&!s.gliding&&!s.climb)
    const landing=air&&s.gliding&&s.wings
    const reach=landing?Math.max(2.4,-s.jv*.38):Math.max(.58,-s.jv*.19)
    const brace=air&&s.jv<0?smooth(reach,0,s.jump)*smooth(0,2,-s.jv):

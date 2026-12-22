@@ -672,23 +672,27 @@ float mountains(vec2 p,float base){
   const count=mesh.streamLines(x,y,span,height/scale)
   if(!count)return
   const v=new Float32Array(mesh.memory.buffer,mesh.streamPort(),count*24)
+  const widths=new Float32Array(mesh.memory.buffer,mesh.streamWidths(),count*9)
   ctx.save();ctx.strokeStyle='#46d3eb';ctx.lineCap=ctx.lineJoin='round'
   const dynamic=mesh.riverRoutes()>0
   for(let k=0;k<v.length;k+=24){
    ctx.beginPath()
    let pen=false
+   const row=k/24*9
    for(let a=k;a<=k+16;a+=2){
     const u=v[a],w=v[a+1]
     // An island can dry a vertex without cutting off either bank.
     // Only a real travelling deficit can remove an entire segment.
     if(dynamic&&mesh.riverLoss(u,w)>.001&&mesh.waterDepth(u,w)<.02){pen=false;continue}
     const px=(u-x)*scale+width*.5,py=(y-w)*scale+height*.5
-    if(pen)ctx.lineTo(px,py)
-    else ctx.moveTo(px,py)
-    pen=true
+    if(pen){
+     const i=row+(a-k)/2
+     ctx.lineTo(px,py)
+     ctx.lineWidth=Math.max(1.35,(widths[i-1]+widths[i])*scale)
+     ctx.stroke()
+    }
+    ctx.beginPath();ctx.moveTo(px,py);pen=true
    }
-   ctx.lineWidth=Math.max(1.35,(v[k+18]+v[k+19])*scale)
-   ctx.stroke()
   }
   ctx.restore()
  }

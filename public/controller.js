@@ -72,6 +72,7 @@ const pad=(()=>{
   return {x,y,look,pitch,lift:buildTap.climbing?1:0,boost:running,quick:false}
  }
  let utilityTap=false,shapeTap=false
+ let divePress=null,diving=false
  let running=false,owner=null,travelMode='',raking=false,rotating=false,lastPoll=0,airButton=null
  function releaseTrigger(released=false){globalThis.garden?.release?.('pad');if(typeof trail!=='undefined')trail.stopBeam?.('pad',released);if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pad')}
  function toggleRun(){
@@ -79,7 +80,7 @@ const pad=(()=>{
   const label=s.walk?(s.rover||s.wings||s.swim?'Boost':turbo?'Super sprint':'Run'):'Ship boost'
   notify(label+(running?' on':' off')+' · L3')
  }
- function walkReset(){carryPress=airButton=buildTap=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
+ function walkReset(){divePress=null;diving=false;carryPress=airButton=buildTap=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
  let connected=false,ps=false,suggest=0
  const hints=[['exit','Y'],['bondButton','LB + RB'],['travelButton','View'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB']]
  const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Create'}
@@ -612,6 +613,8 @@ const pad=(()=>{
   return true
  }
  function poll(now){
+  diving=false
+  if(keyboardWheel||paused||panel||globalThis.godMode?.active)divePress=null
   if(globalThis.godMode?.active&&(keyboardWheel||downAt!=null||shoulder))closeWheel()
   if(keyboardWheel){
    if(paused||panel||s.trip||s.homing||s.exitHop||wheel.dataset.mode!==(s.walk?'walk':'ship'))closeWheel()
@@ -718,8 +721,21 @@ const pad=(()=>{
   }
   const placing=s.walk&&s.body===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.placing
   if(!placing||downAt!=null||btn[4]&&btn[5])carryPress=null
-  if(pressed[10]&&!placing&&downAt==null&&!(btn[4]&&btn[5])&&!s.trip&&!s.homing&&
-     !(s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.joining))toggleRun()
+  const canRun=!placing&&downAt==null&&!(btn[4]&&btn[5])&&!s.trip&&!s.homing&&
+     !(s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)
+  // Release a short click to toggle boost. A long press never latches it.
+  if(canRun&&s.walk&&s.wings&&!s.riding&&!s.swim&&!s.rover&&!btn[4]&&!btn[5]){
+   if(pressed[10])divePress=now
+   if(divePress!=null){
+    if(!btn[10]){
+     if(now-divePress<500)toggleRun()
+     divePress=null
+    }else diving=now-divePress>=500
+   }
+  }else{
+   divePress=null
+   if(canRun&&pressed[10])toggleRun()
+  }
   if(pressed[8]){openPanel(s.body===0?'reserves':'atlas');return}
   // Keep the calendar available even during transfers where the main
   // wheel is locked. A lone arrow still controls the camera or landing.
@@ -1178,6 +1194,7 @@ const pad=(()=>{
  function mixInput(c,v){
   if(s.walk){
    c.superSprint=turbo
+   if(s.wings&&!s.riding&&(v&&diving||keys.KeyX&&(keys.ShiftLeft||keys.ShiftRight)))c.fastDive=true
    c.flySprint=flySprint
    c.flightBoost=flightBoost
    if(keys.runToggle)c.boost=true

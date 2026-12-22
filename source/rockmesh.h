@@ -158,7 +158,14 @@ Tile tiles[128*128];
 Run runs[32768];
 Node nodes[maxPoints];
 Face faces[maxFaces];
-int countP,breaches[128*128];
+struct Opening{int x,y;float skin;};
+int countP;
+Opening breaches[32768];
+// An independent apron at the nearest portal fits inside the 512 m
+// terrain mask. Never alias the eye grid when the approach exceeds 64 m.
+Tile portalTiles[128*128];
+int portalX,portalY;
+bool approach;
 int heads[128*128],nr,nn,nf,nq;
 struct Address {int x,y;};
 Address queue[32768]; // At least one run per queued column.
@@ -192,8 +199,8 @@ float exitDistance(){
  // before it comes into view and keep the light itself in every frame.
  if(r.aperture<50){
   for(int j=0;j<countP;j++){
-   int k=breaches[j];
-   V p={float(((k+64)&127)-64)+.5f-(X-r.x),float((((k>>7)+64)&127)-64)+.5f-(Y-r.y),tiles[k].skin-Z};
+   auto k=breaches[j];
+   V p={k.x+.5f-(X-r.x),k.y+.5f-(Y-r.y),k.skin-Z};
    V v=projectRay(p);
    float w=6+root(dot(p,p))*.28f;
    if(v.z> -w&&ab(v.x)<aspect*mx(0,v.z)+w&&ab(v.y)<viewScale*mx(0,v.z)+w)return 0;
@@ -205,9 +212,11 @@ float exitDistance(){
 
 API(rockUsage) int usage(int faces){return faces?nf:nn;}
 int index(int x,int y){return (x&127)+128*(y&127);}
-bool localCell(int x,int y){return ab(x)<=radius&&ab(y)<=radius;}
+bool eyeCell(int x,int y){return ab(x)<=radius&&ab(y)<=radius;}
+bool localCell(int x,int y){return eyeCell(x,y)||(approach&&ab(x-portalX)<=radius&&ab(y-portalY)<=radius);}
 Tile& tile(int x,int y){
- if(localCell(x,y))return tiles[index(x,y)];
+ if(eyeCell(x,y))return tiles[index(x,y)];
+ if(localCell(x,y))return portalTiles[index(x,y)];
  auto *d=find(ox+x,oy+y);
  if(!d)return emptyTile;
  auto &e=extensions[d-digs];
@@ -217,7 +226,7 @@ Tile& tile(int x,int y){
 void begin(){
  for(auto &v:tiles)v.first=0,v.patch=false;
  for(int &v:heads)v=0;
- ++bake;extent=radius;nr=nn=nf=nq=countP=0;
+ approach=false;++bake;extent=radius;nr=nn=nf=nq=countP=0;
 }
 // Register only occupied depth bands. Even a long hole uses a single
 // run. A closed roof keeps at least one sample of solid rock above it.
@@ -255,7 +264,7 @@ void gather(int x,int y,bool patch=false){
    // A sealed, unmodified pocket below the gallery floor cannot
    // contribute visible faces from above that floor.
    if(!deep&&!cut(x+ox,y+oy)&&j+1<n&&a.hi<Z-7&&c.air[j+1].lo<Z+1)continue;
-   if(a.hi<Z-32||a.lo>Z+32&&(c.line< -1e6f||a.lo>Z+65))continue;
+   if(!(approach&&near&&hollows::tube(x+ox+.5f,y+oy+.5f))&&(a.hi<Z-32||a.lo>Z+32&&(c.line< -1e6f||a.lo>Z+65)))continue;
    // The other bands are behind solid rock. An excavated column
    // always keeps its passages, including the view up a deep shaft.
    if(!deep&&!find(x+ox,y+oy)&&c.line< -1e6f&&!hollows::tube(x+ox+.5f,y+oy+.5f))continue;
@@ -271,10 +280,8 @@ void gather(int x,int y,bool patch=false){
   runs[++nr]={lo,hi,t.first,a.lo,a.hi,a.grade};
   t.first=nr;
  }
- if(aperture)breaches[countP++]=index(x,y);
+ if(aperture)breaches[countP++]={x,y,c.skin};
 }
-int ix(int k){return ((k+64)&127)-64;}
-int iy(int k){return ix(k>>7);}
 int add(int x,int y,int k,V centre,const Tile &t,bool pin=false){
  int &first=heads[index(x,y)];
  int a=first;
@@ -420,7 +427,7 @@ void shade(){
   if(countP&&!deep&&depth>.2f){
    for(int r=1;r<=6;r++){
     auto exposed=[&](int i,int j){
-     if(ab(i)>radius||ab(j)>radius)return false;
+     if(!localCell(i,j))return false;
      auto &t=tile(i,j);
      return t.patch&&t.first&&runs[t.first].hi==infinity&&runs[t.first].floor<z+1;
     };
@@ -545,9 +552,9 @@ void draw(bool reuse=false){
  // Pull a narrow apron of the existing hillside into the mesh so
  // the underground and surface triangles can meet around a curved lip.
  for(int n=0;n<countP;n++){
-  int x=ix(breaches[n]),y=iy(breaches[n]);
+  int x=breaches[n].x,y=breaches[n].y;
   for(int j=y-2;j<=y+2;j++)for(int i=x-2;i<=x+2;i++)
-   if(ab(i)<=radius&&ab(j)<=radius&&!tile(i,j).patch)gather(i,j,true);
+   if(localCell(i,j)&&!tile(i,j).patch)gather(i,j,true);
  }
  for(int a=0;a<nq;a++){
   connect(queue[a].x,queue[a].y);
@@ -559,13 +566,15 @@ void draw(bool reuse=false){
  // the hand light in the live pass and diffuse bounce at metre intervals.
  float aperture=deep?52.f:59.f;
  for(int j=0;j<countP;j++){
-  int i=breaches[j];
-  aperture=mn(aperture,root(sq(ix(i))+sq(iy(i)))-2);
+  auto i=breaches[j];
+  aperture=mn(aperture,root(sq(i.x)+sq(i.y))-2);
  }
  retained={revision,lamps,eye,cameraTail,sun,ox,oy,slice,aperture,params[128]&&chartEast==1};
  }else if(countP){
-  for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++)
-   if(tile(x,y).patch)cuts[256+x+ox-cutX+512*(256+y+oy-cutY)]=255;
+  for(int a=0;a<nq;a++){
+   auto [x,y]=queue[a];
+   if(localCell(x,y)&&tile(x,y).patch)cuts[256+x+ox-cutX+512*(256+y+oy-cutY)]=255;
+  }
  }
  V shift=(retained.eye-eye)+(retained.tail-cameraTail);
  for(int i=1;i<=nn;i++)nodes[i].p=projectRay(nodes[i].adj+shift);
@@ -648,7 +657,19 @@ void mesh(){
  }
  deep=false;
  if(in){
-  for(int j=oy-radius+1;j<oy+radius;j++){
+  float end=p.y<hollows::length/2?0:hollows::length;
+  // Load the lip and the first gallery before the eye grid reaches it.
+  // Include both ends and oblique approaches. Keep nearby edits resident.
+  if(ab(p.y-end)<156){
+   using namespace stonework;
+   portalX=fl(X-p.x)-ox;
+   portalY=fl(Y-p.y+end)+(end?-24:24)-oy;
+   approach=true;
+   extent=radius+mx(ab(portalX),ab(portalY));
+   for(auto &v:portalTiles)v.first=0,v.patch=false;
+  }
+  auto gatherRows=[&](int cx,int cy,bool extra){
+  for(int j=cy-radius+1;j<cy+radius;j++){
    float y=j+.5f-(Y-p.y);
    if(y<0||y>=hollows::length)continue;
    float x=X-p.x+hollows::axis(y,p),r=hollows::width(y,p.id);
@@ -656,7 +677,8 @@ void mesh(){
    auto s=p;s.y=y;
    const auto &row=hollows::survey(s);
    float limit=row.lip>.5f?126*row.dir:0;
-   for(int i=row.giant?ox-radius+1:mx(ox-radius+1,fl(x+mn(limit,mn(0,u))-r-19));i<ox+radius&&(row.giant||i<x+mx(limit,mx(0,u))+r+19);i++){
+   for(int i=row.giant?cx-radius+1:mx(cx-radius+1,fl(x+mn(limit,mn(0,u))-r-19));i<cx+radius&&(row.giant||i<x+mx(limit,mx(0,u))+r+19);i++){
+    if(extra&&ab(i-ox)<radius&&ab(j-oy)<radius)continue;
     if(mn(ab(i+.5f-x),ab(i+.5f-x-u))>=r){
      s.x=i+.5f-(X-p.x);
      if(!hollows::wing(s))continue;
@@ -664,6 +686,9 @@ void mesh(){
     cell(i,j);
    }
   }
+  };
+  gatherRows(ox,oy,false);
+  if(stonework::approach)gatherRows(ox+stonework::portalX,oy+stonework::portalY,true);
  }
  for(int a=0;a<active;a++){
   Drill &d=digs[a];if(!d.n||ab(d.x-ox)>=radius||ab(d.y-oy)>=radius)continue;

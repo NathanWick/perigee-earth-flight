@@ -98,6 +98,12 @@ struct Arc {
  Id id,next;
  float x[parts+1],y[parts+1],s[parts+1],z0,z1,r0,r1,minX,minY,maxX,maxY;
  bool outlet;
+ float pool,centre;
+ // A shallow bend impounds the centre of a reach. Recover the full
+ // downhill drop on either side, preserving the two junction levels.
+ float waist(float t)const{return pool?sm(.37f,.11f,ab(t-centre)):0;}
+ float width(float t)const{return mix(r0,r1,t)+pool*waist(t);}
+ float stage(float t)const{return mix(z0,z1,mix(t,centre,waist(t)));}
  float length()const{return s[parts];}
 };
 Arc arcs[128][128];
@@ -107,7 +113,7 @@ Arc& build(int i,int j){
  Id id=key(i,j);
  if(e.id==id)return e;
  SurveyScope survey;
- e.id=id;e.next=0;
+ e.id=id;e.next=0;e.pool=0;e.centre=.5f;
  auto &p=route(i,j);
  if(p.outlet||(!p.dx&&!p.dy)||collect(i,j)<threshold)return e;
  int u=i+p.dx,v=j+p.dy;
@@ -164,6 +170,20 @@ Arc& build(int i,int j){
    break;
   }
  }
+ // Prefer a broad, low-gradient valley, particularly where the
+ // channel changes direction. Keep the margins inside the bin halo.
+ if(!e.outlet&&e.length()>185&&e.z0-e.z1<e.length()*.035f){
+  float turn=0;
+  for(int k=3;k<=5;k++){
+   float ax=e.x[k]-e.x[k-2],ay=e.y[k]-e.y[k-2];
+   float bx=e.x[k+2]-e.x[k],by=e.y[k+2]-e.y[k];
+   float bend=ab(ax*by-ay*bx)/mx(1,root((ax*ax+ay*ay)*(bx*bx+by*by)));
+   if(bend>turn){turn=bend;e.centre=mx(.4f,mn(.6f,e.s[k]/e.length()));}
+  }
+  float flat=sm(.035f,0,(e.z0-e.z1)/e.length());
+  if(rand1(h+417)<.08f+.19f*turn+.16f*flat)
+   e.pool=mn(68-mx(e.r0,e.r1),24+14*flat+12*turn+14*rand1(h+915));
+ }
  return e;
 }
 Arc& arc(Id id){return build(east(id),north(id));}
@@ -177,7 +197,7 @@ Bin& nearby(int i,int j){
  b.id=key(i,j);b.count=0;
  for(int v=j-2;v<=j+2;v++)for(int u=i-2;u<=i+2;u++){
   auto &e=build(u,v);
-  if(e.next&&e.maxX>=i*step-96&&e.minX<=(i+1)*step+96&&e.maxY>=j*step-96&&e.minY<=(j+1)*step+96)b.edges[b.count++]=e.id;
+  if(e.next&&e.maxX>=i*step-136&&e.minX<=(i+1)*step+136&&e.maxY>=j*step-136&&e.minY<=(j+1)*step+136)b.edges[b.count++]=e.id;
  }
  return b;
 }
@@ -190,7 +210,7 @@ void overlay(float x,float y,district::Layer &w){
  float best=1e8f;
  for(int k=0;k<b.count;k++){
   auto &e=arc(b.edges[k]);
-  if(x<e.minX-96||x>e.maxX+96||y<e.minY-96||y>e.maxY+96)continue;
+  if(x<e.minX-136||x>e.maxX+136||y<e.minY-136||y>e.maxY+136)continue;
   float dist=1e8f,s=0;
   for(int a=1;a<=parts&&e.s[a]>e.s[a-1];a++){
    float dx=e.x[a]-e.x[a-1],dy=e.y[a]-e.y[a-1],px=x-e.x[a-1],py=y-e.y[a-1];
@@ -198,11 +218,11 @@ void overlay(float x,float y,district::Layer &w){
    float d=sq(px-t*dx)+sq(py-t*dy);
    if(d<dist){dist=d;s=mix(e.s[a-1],e.s[a],t);}
   }
-  float t=s/e.length(),edge=root(dist)-mix(e.r0,e.r1,t);
+  float t=s/e.length(),edge=root(dist)-e.width(t);
   if(edge>=65)continue;
   if(!surveyed&&(w.water>0?edge<w.water:edge<=0&&dist<best)){
    best=dist;w.reach=e.id;w.t=s;w.span=65;
-   w.level=mix(e.z0,e.z1,t);
+   w.level=e.stage(t);
   }
   w.water=mn(w.water,edge);
  }

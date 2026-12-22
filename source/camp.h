@@ -707,7 +707,8 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 #include "explorers.h"
 #include "equipment.h"
 #include "outfits.h"
-float pilot[41]; // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
+float pilot[42]; // +41 personal flight pose
+ // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
 // in horizontal right, forward and vertical metres relative to the eye.
@@ -731,7 +732,7 @@ struct Motion {
    drive=sm(start,hit,t)*sm(.91f,hit,t);
    follow=sm(hit,hit+.16f,t)*sm(1,hit+.16f,t);
   }
-  freeHands=(release>0||climbing||swimming||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
+  freeHands=((pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
   // Blend into a tuck on ascent and extend the leading foot on approach.
   if(!swimming&&!climbing&&!release&&!pilot[10]&&!pilot[13]&&pilot[0]==1)
    jump=pilot[7]*(1-.85f*brace);
@@ -1046,6 +1047,11 @@ void legs(V o,Motion &m){
              sm(.46f,.98f,m.load));
    }
    elbow=mix(shoulder,hand,.5f)+r*(.108f*k)-f*.088f-u*.09f;
+   if(pilot[41]&&!m.release&&m.brace<.65f){
+    float breath=.036f*sin1(T*2.7f+k*.52f);
+    elbow=shoulder+norm(r*(k*.54f)-u*.76f-f*.34f)*.33f;
+    hand=elbow+norm(f*.73f+r*(k*.19f)-u*(.46f+breath))*.35f;
+   }
    if(m.release>0){
     // Sweep back from the flying reach. The wrists lag the shoulders,
     // then both arms come forward as the boots approach the ground.
@@ -1537,6 +1543,18 @@ void handGeometry(){
   float stride=sat(params[129]*.25f)*sin1(T*9);
   for(int k=-1;k<=1;k+=2){
    if(k<0?params[180]!=0:params[248]==14||pilot[22]>0)continue;
+   if(pilot[41]){
+    float pulse=sin1(T*2.7f+.52f*k),dive=sm(0,-1,pilot[35]);
+    V hand=at(k*(.61f+.085f*dive+.014f*pulse),-.57f+.043f*pulse-.08f*dive,.47f);
+    V wrist=at(k*.87f,-1.37f,.31f);
+    glove(hand,wrist,k);
+    for(int j=0;j<4;j++){
+     V finger=hand+up*(.023f*(j-1.5f))-right*(.027f*k);
+     oval(finger,{.024f,.016f,.036f},rgb(0xa96e45),7);
+    }
+    rod(hand+up*.043f,hand+up*.006f-right*(.05f*k)-front*.025f,.024f,.019f,rgb(0x895136),8);
+    continue;
+   }
    float lift=bob*.58f+.062f*k*stride+.011f*sin1(T*2+k);
    V g=at(.58f*k,-.79f+lift,.43f+.052f*k*stride);
    glove(g,at(.79f*k,-1.32f+lift,.32f));

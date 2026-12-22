@@ -16,7 +16,11 @@ constexpr int size=641,half=320;
 // Cache a signed bank distance at 4 m spacing. Each field is generated
 // locally once. No extra network asset or random state in a saved world.
 struct Field {
- float swing;
+ float swing,centre[2];
+ float grade(float y)const{
+  float delta=y-centre[y>0];
+  return y-delta*sm(163,88,ab(delta));
+ }
  short dist[size*size];
  bool ready;
  void segment(float x,float y,float u,float v,float r,float s){
@@ -70,6 +74,21 @@ struct Field {
   for(int j=0;j<2;j++){
    U id=seed(kind,j);
    float y=j?376:-1090,side=rand1(id)>.5f?1:-1;
+   // Place an elongated pool on the strongest bend in each valley.
+   // Union the signed distance with the tributaries before grading.
+   float score=-1;
+   for(int n=0;n<=12;n++){
+    float b=(j?1:-1)*(790+n*12),a=reserveAxis(kind,b);
+    float turn=ab(reserveAxis(kind,b-49)+reserveAxis(kind,b+49)-2*a);
+    if(turn>score){centre[j]=b;score=turn;}
+   }
+   float cy=centre[j],cx=reserveAxis(kind,cy),r=61+30*rand1(id+47);
+   for(int v=-38;v<=38;v++)for(int u=-34;u<=34;u++){
+    float a=u*4,b=v*4;
+    float d=root(sq(a+.22f*b)+sq(b*.75f))-r+6*sin1(.067f*a+.04f*b)+4*sin1(.09f*b);
+    auto &cell=dist[(half+int(cy/4)+v)*size+half+int(cx/4)+u];
+    cell=mn(cell,10*d);
+   }
    grow(kind,y,side,700,id);
    grow(kind,y+140,-side,548,id+31);
    // A side channel leaves and rejoins the main river around a bar.
@@ -100,6 +119,11 @@ struct Field {
  }
 };
 Field fields[4];
+float grade(int kind,float y){
+ auto& field=fields[kind==1?0:kind==2?1:kind==4?2:3];
+ if(!field.ready)field.generate(kind);
+ return field.grade(y);
+}
 float bank(int kind,float x,float y,float d){
  float w=sm(200,335,ab(y))*sm(1270,1090,mx(ab(x),ab(y)));
  if(!w)return d;

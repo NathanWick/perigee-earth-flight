@@ -60,7 +60,7 @@ float wildGround(Habitat b,float z){
    +sm(70,213,d)*(136*broad+32*m);break;
  }
  }
- float river=b.kind==1||b.kind==2||b.kind==4||b.kind==8?.009f*y:0;
+ float river=b.kind==1||b.kind==2||b.kind==4||b.kind==8?.009f*(ab(y)>610&&ab(y)<1100?tributaries::grade(b.kind,y):y):0;
  if(river&&d>12&&ab(y)>205){
   // Ridged octaves follow the same rock fields used to route the forks.
   float folds=sq(1-ab(2*broad-1))+.47f*sq(1-ab(2*m-1))+.19f*sq(1-ab(2*fine-1));

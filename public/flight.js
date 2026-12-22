@@ -550,6 +550,32 @@ function landingDust(p,pen=ctx){
  }
  pen.restore()
 }
+// Animate the wind at the edges of the view. Keep the reticle clear
+// and use the actual descent speed, so braking fades the streaks.
+function wingWind(p){
+ if(!s.walk||!s.wings||s.riding||s.swim||p.mirror||p.mapPose||p.godSurvey||typeof motionFx!=='undefined'&&motionFx.steady)return
+ const dive=smooth(8,120,-(s.jv||0)),hover=(1-smooth(2,14,s.v))*smooth(0,2,s.jump)
+ if(!dive&&!hover)return
+ ctx.save()
+ ctx.lineCap='round'
+ ctx.strokeStyle='#d5faff'
+ const time=s.time
+ for(let i=0;i<36;i++){
+  const seed=i*.618034%1,k=i%2?1:-1
+  const phase=(time*(.58+seed*.5)+i*.379)%1
+  const fade=Math.sin(Math.PI*phase)
+  ctx.globalAlpha=fade*(.13*hover+.38*dive)
+  ctx.lineWidth=H*(.0008+.0012*seed)
+  const x=W*(.5+k*(.26+.24*seed+.043*Math.sin(4*phase+i)))
+  const y=H*(1.13-1.29*phase)
+  const length=H*(.045+.18*dive)*(.55+seed)
+  ctx.beginPath()
+  ctx.moveTo(x,y)
+  ctx.quadraticCurveTo(x+k*length*.08,y+length*.5,x+k*length*(.22-.29*dive),y+length)
+  ctx.stroke()
+ }
+ ctx.restore()
+}
 function draw(){
  const fresh=flightView(),alpha=alpine.weight(fresh),before=displayed
  let p=fresh
@@ -617,6 +643,7 @@ function draw(){
   }
   if(s.h>38&&(gpuRender||alpha||fresh.surfaceCrew))plasma(fresh)
  }
+ wingWind(p)
  precipitation(ctx,p,W,H,s.v)
  globalThis.atmosphere?.lens?.(ctx,p,W,H)
  if(s.walk&&typeof fieldcraft!=='undefined')fieldcraft.drawBuild?.(fresh)

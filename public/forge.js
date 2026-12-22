@@ -892,7 +892,9 @@ const forge=(()=>{
   if(l>0&&!q.landLatch)q.gliding=false
   // On release carry the actual horizontal velocity through the collision
   // solver. Recover steering as the feet come down, matching the next gait.
+  const dive=!!c.fastDive&&!q.riding&&l<=0
   const landing=q.gliding&&(!q.riding||dragon)
+  q.fastDive=dive
   q.glideAge=landing?(q.glideAge||0)+dt:0
   const brake=smooth(7,0,q.jump)
   const steer=landing?1-Math.exp(-dt*(1.45+brake*7+smooth(.6,1.4,q.glideAge)*2)):k
@@ -900,7 +902,12 @@ const forge=(()=>{
   q.east=mix(q.east,target*(Math.sin(q.yaw)*f+Math.cos(q.yaw)*r),steer)
   q.north=mix(q.north,target*(Math.cos(q.yaw)*f-Math.sin(q.yaw)*r),steer)
   const soft=Math.min(1,q.jump/4)
-  if(landing){
+  if(dive){
+   // Approach terminal velocity under thrust. Reserve the last few
+   // metres for a controlled landing, including after crossing a ridge.
+   const terminal=4+Math.min(346,Math.sqrt(310*Math.max(0,q.jump-2)))
+   q.jv=Math.max(-terminal,mix(q.jv,-terminal,1-Math.exp(-dt*4)))
+  }else if(landing){
    // Release the lift. Keep gravity through contact and limit long falls
    // with drag. Positive thrust left over from a climb decays quickly.
    const vz=q.jv>0?q.jv*Math.exp(-dt*6):q.jv
@@ -946,13 +953,15 @@ const forge=(()=>{
   }
   q.feet=support
   if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z))
+  if(dive)q.jv=Math.max(q.jv,-4-Math.sqrt(310*Math.max(0,z-support-2)))
   let next=z+q.jv*dt
   if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
   const limit=q.riding?175:6000
   if(next>q.feet+limit){next=Math.max(q.feet+limit,z-12*dt);q.jv=Math.min(q.jv,0)}
   q.jump=Math.max(0,next-q.feet)
   if(!q.jump&&q.jv<=0){
-   if(l<0||q.gliding){
+   if(l<0||q.gliding||dive){
+    q.fastDive=false
     landOnFoot(q)
     const retain=landing?Math.min(1,16/Math.max(1,Math.hypot(q.east,q.north))):.22
     q.gliding=q.wings=false;q.glideAge=0;q.east*=retain;q.north*=retain

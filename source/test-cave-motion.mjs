@@ -69,3 +69,12 @@ assert(s.jump>1)
 assert(m.rockStep(...local(s),s.feet+s.jump,.04)<1e6)
 assert(m.rockTop()<45)
 console.log('Saved position against a rounded cave wall can fly within the gallery')
+
+// Approaching in flight, the cave mouth is beyond the local 60 m mesh.
+for(const x of [-131072,-98304]){
+ const c=new Float32Array(m.memory.buffer,m.config(),256)
+ c.fill(0);c.set([x,-72,21.72,90,0,0,1.235,1,0,0,0,.22,.975,0,.975,-.22,0])
+ c[128]=c[20]=1;c[21]=m.walkHeight(x,-72)
+ m.render(640,400,2,0)
+ assert(new Uint8Array(m.memory.buffer,m.maskData(),512**2).some(Boolean),'Missing portal at '+x)
+}

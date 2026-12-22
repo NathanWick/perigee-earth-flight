@@ -175,6 +175,12 @@ console.log('L3 press, hold, idle, wheel speed and toggle off passed')
  tap(10);assert(step().boost);checkMode(8);tap(10)
  game.s.wings=true;game.s.jump=18
  checkMode(8,1)
+ for(let i=0;i<32;i++)assert(!step(10).fastDive,'premature dive')
+ assert(step(10).fastDive,'L3 hold must dive after 500 ms')
+ const release=step()
+ assert(!release.fastDive&&!release.boost,'dive release must not latch')
+ tap(10);assert(step().boost);tap(10)
+ assert(!step().boost)
  game.s.wings=false;game.s.jump=game.s.jv=0
  delete tool.spadeMode
  tool.handTorch=true;checkMode(3);delete tool.handTorch
