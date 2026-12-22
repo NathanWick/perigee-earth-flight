@@ -449,7 +449,7 @@ if(typeof document!=='undefined')globalThis.fieldStation=(()=>{
   const sites=fieldExperiments(m,op=>forge.campEdit(0,0,op,234))
   experiment=sites.find(e=>e.id===session)||sites[0]
   trials.materials=true
-  skyTime.set(Date.UTC(2026,8,26,18),0,false)
+  skyTime.set(Date.UTC(2026,8,26,18),1,false)
   skyRules.set(s,'calm',true)
   experiment.setup?.()
   frame()

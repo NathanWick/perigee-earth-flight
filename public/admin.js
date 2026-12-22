@@ -32,7 +32,7 @@
   if(state.mobile){
    const pixels=(alpine.accelerated?[700,1000,430]:[240,380,160])[level]
    $('qualityNote').textContent='Mobile · Single display canvas · Up to '+pixels+'k surface pixels. Detail changes apply on resume. Renderer changes apply on reload.'
-  }else $('qualityNote').textContent=alpine.accelerated?['Balanced terrain and up to 2.16 million pixels.','Full terrain density and up to 3.6 million pixels.','Coarser terrain, simpler distant animals and up to 720,000 pixels.'][level]+' Balanced and Performance scale the world resolution to limit dropped frames. High keeps fixed detail. Renderer changes apply on reload.':'Software 3D uses a smaller frame for smoother motion. '+(state.switched?'Automatic mode detected slow frames. ':'')+'Renderer changes apply on reload.'
+  }else $('qualityNote').textContent=alpine.accelerated?['Balanced terrain and up to 2.16 million pixels.','Full terrain density and up to 3.6 million pixels.','Coarser terrain, simpler distant animals and up to 720,000 pixels.'][level]+' Balanced and Performance scale the world resolution to limit dropped frames. High keeps fixed detail. Renderer changes apply on reload.':'Software 3D keeps the same resolution budget in motion. High uses a fixed scale. Balanced and Performance adapt to sustained frame load. '+(state.switched?'Automatic mode detected slow frames. ':'')+'Renderer changes apply on reload.'
   $('benchmark').href='./lab.html?quality='+level
  }
  function display(){

@@ -21,7 +21,7 @@ globalThis.phoneWater=(()=>{
    if(below)return m.solidAt(Math.floor(a),Math.floor(b),Math.floor(h))?-1:h-m.caveWater(a,b,h)
    return h-m.terrainLevel(a,b)
   }
-  for(let lo=0,hi=.08;hi<=4096;lo=hi,hi+=below?.2:Math.max(hi/96,hi<12?.25:.5)){
+  for(let lo=0,hi=.08;hi<=Math.max(65536,p.h*5);lo=hi,hi+=below?.2:Math.max(hi/96,hi<12?.25:.5)){
    if(gap(hi)>0){
     if(below&&hi>60)return
     continue
@@ -77,6 +77,48 @@ globalThis.phoneWater=(()=>{
   }
   return out
  }
+ // Integrate the game's seafloor over equal-area latitude bands once.
+ // Ocean replenishment is unlimited, but the mapped water column is finite.
+ let ocean
+ function oceanVolume(m){
+  if(ocean?.m===m)return ocean.volume
+  const radius=6371000,rad=Math.PI/180,rows=64,cols=128
+  let depth=0
+  for(let j=0;j<rows;j++){
+   const y=radius*(Math.asin((j+.5)*2/rows-1)-33.31*rad)
+   for(let i=0;i<cols;i++){
+    const x=radius*Math.cos(33.31*rad)*((i+.5)*2*Math.PI/cols-68.2538*rad)
+    depth+=m.oceanDepth(x,y)
+   }
+  }
+  ocean={m,volume:depth*4*Math.PI*radius**2/(rows*cols)}
+  return ocean.volume
+ }
+ function estimate(label,volume){
+  const value=volume*gallons
+  const unit=[[1e18,'quintillion'],[1e15,'quadrillion'],[1e12,'trillion'],[1e9,'billion'],[1e6,'million']].find(([size])=>value>=size)
+  const text=unit?Number((value/unit[0]).toPrecision(3))+' '+unit[1]:amount(value)
+  return label+' ≈ '+text+' US gal'
+ }
+ // Cross-sections perpendicular to the wet, upstream trace. Stop at dry
+ // banks, including islands. The label gives the measured length.
+ function traceVolume(m,path){
+  let volume=0,length=0
+  for(let k=0;k<path.length-3;k+=36){
+   const end=Math.min(k+36,path.length-3),mid=3*Math.floor((k+end)/6)
+   const dx=path[end]-path[k],dy=path[end+1]-path[k+1],d=Math.hypot(dx,dy)
+   if(!d)continue
+   const x=path[mid],y=path[mid+1]
+   let section=m.waterDepth(x,y)
+   for(const sign of [-1,1])for(let j=1;j<=256;j++){
+    const depth=m.waterDepth(x-sign*j*dy/d,y+sign*j*dx/d)
+    if(depth<=0)break
+    section+=depth
+   }
+   length+=d;volume+=section*d
+  }
+  if(volume>0)return estimate(Math.round(length)+' m reach',volume)
+ }
  function read(m,hit){
   const {x,y,z,below}=hit
   let i=below?Math.floor(x):Math.round(x),j=below?Math.floor(y):Math.round(y)
@@ -105,8 +147,26 @@ globalThis.phoneWater=(()=>{
    if(flags&1)lines.push('Survey limit · partial area')
    else if(flags&4)lines.push('Original basin footprint')
   }else{
-   const [local,kind]=new Float64Array(m.memory.buffer,m.surveyWaterVolume(i,j,z),4)
+   let [local,kind]=new Float64Array(m.memory.buffer,m.surveyWaterVolume(i,j,z),4)
    if(below)title=kind===5?'Cave · Spring supply':kind===3||kind===4?'Cave · Finite water':'Cave water'
+   let total
+   if(source===2&&m.oceanDepth){
+    const depth=m.oceanDepth(x,y)
+    if(depth>0){
+     hit.depth=depth
+     local=0
+     for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++)if(a*a+b*b<=25)local+=m.oceanDepth(i+a,j+b)
+    }
+    total=estimate('World ocean',oceanVolume(m))
+   }else if(!below&&(source===3||source===4)){
+    const mapped=typeof earthChart!=='undefined'&&earthChart.mappedWater?.(x,y)
+    if(mapped){
+     const label=mapped.lake?'Mapped lake':(mapped.length/1000).toLocaleString('en-US',{maximumFractionDigits:1})+' km course'
+     total=estimate((mapped.partial?'Partial ':'')+label,mapped.volume)
+     if(source===4)title=mapped.lake?'Lake · Mapped basin':'River · Mapped course'
+    }else if(path?.length>3)total=traceVolume(m,path)
+   }
+   if(total)lines.push(total)
    lines.push('5 m radius · '+amount(local*gallons)+' US gal')
    if(path?.length>3)lines.push(source===2?'Cyan · Toward deeper water':source===3?'Cyan · Upstream course':'Cyan · Supply route')
    else if(source===4||!source&&!below)lines.push('Supply path unconfirmed')
@@ -126,7 +186,7 @@ globalThis.phoneWater=(()=>{
  }
  function inspect(p,W,H){
   const m=alpine.hydro()
-  const hit=m?.waterSurvey&&p?.basis&&!p.body&&!globalThis.groundId&&p.h<4096&&aim(m,p)
+  const hit=m?.waterSurvey&&p?.basis&&!p.body&&!globalThis.groundId&&aim(m,p)
   if(!hit){sample=null;return null}
   const {x,y,z,below}=hit
   const key=[below,m.worldRevision(),m.waterBedVersion(),m.regionWaterVersion(),m.riverVersion()].join('/')
@@ -139,7 +199,7 @@ globalThis.phoneWater=(()=>{
   sample.hit=hit
   return {title:sample.title,lines:[...sample.lines,'Depth  '+hit.depth.toFixed(2)+' m']}
  }
- function inset(ctx,W,H,hit,area,path,color){
+ function inset(ctx,W,H,hit,area,path,color,lens){
   const r=Math.min(64,H*.13,W*.1)
   if(r<28)return
   let span=1
@@ -147,7 +207,7 @@ globalThis.phoneWater=(()=>{
   if(path)for(let i=0;i<path.length;i+=3)span=Math.max(span,Math.abs(path[i]-hit.x),Math.abs(path[i+1]-hit.y))
   const k=.57*r/span
   ctx.save()
-  ctx.translate(.18*W,.53*H)
+  ctx.translate(lens?.405*W:.18*W,lens?.71*H:.53*H)
   ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI)
   ctx.fillStyle='#071228de';ctx.fill()
   ctx.strokeStyle=color;ctx.lineWidth=1.4;ctx.stroke()
@@ -214,7 +274,7 @@ globalThis.phoneWater=(()=>{
    ctx.strokeStyle='#082435bb';ctx.lineWidth=6;ctx.stroke()
    ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke()
   }
-  inset(ctx,W,H,hit,area,path,color)
+  inset(ctx,W,H,hit,area,path,color,p.depthLens)
   ctx.restore()
  }
  return {inspect,draw,reset(){sample=null}}

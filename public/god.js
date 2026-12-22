@@ -718,8 +718,8 @@ globalThis.godMode=(()=>{
   // controller or another modal taking input cannot finish a prior hold.
   zoomPressed=false
   s.time+=dt
-  if(editing&&!dial()&&tool===7)globalThis.garden?.inspect(...center(),h,!transition&&!placesOpen,dt,readout)
-  else globalThis.garden?.elapse(dt)
+  if(editing&&!dial()&&tool===7)globalThis.garden?.inspect(...center(),h,!transition&&!placesOpen,waterSeconds,readout)
+  else globalThis.garden?.elapse(waterSeconds)
   if(incoming&&effectTime()-incoming.start>=flightTime){
    const shot=incoming;incoming=null;strike(shot)
   }

@@ -133,3 +133,19 @@ For the interactive reset and valve checks, run
 against the served build with Chromium and Playwright available. This opens
 a temporary sandbox and exercises five separate catch tanks, the controller
 chord, keyboard, compact HUD and the red reset button on the middle pedestal.
+
+## World speed and surface clarity
+
+`node source/test-water-clock.mjs` drives the production clock and water adapter
+at 0.5×, 1×, 2× and 4× with a two-second hold during each run. Compare the
+mill outlet meter, both levels and mass, and the pressure yard collector at
+equal simulated time. The pressure yard browser check also changes speed
+through the game clock. Calendar-scale rates above 4× use a bounded hydraulic
+work budget and may lag the calendar.
+
+`python3 source/test-snow-resolution.py http://127.0.0.1:3000/ /tmp/snow`
+turns the wings camera at 27 m in a temporary world, with a lit torch, then
+opens a distant 12 km river basin. It compares surface dimensions under
+the same simulated 65 ms frame intervals, checks the active water bit,
+captures the phone and tests High detail. This is a quality regression
+test, not a measurement of device frame rate.

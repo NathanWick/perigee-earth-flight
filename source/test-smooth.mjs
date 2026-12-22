@@ -55,6 +55,12 @@ assert.equal(feed(1,250),1)
 assert(feed(60,27)<1)
 assert.equal(feed(700,1000/120),1)
 assert.equal(feed(110,33,1),1)
+for(const gpu of [true,false]){
+ const adapt=alpine.resolution()
+ for(let i=1;i<=90;i++)assert(adapt(i*65,0,gpu,true)>=.73,'Balanced collapsed under load')
+ assert.equal(adapt(10000,0,gpu,true),1,'stale adaptation after suspension')
+ for(let i=1;i<=90;i++)assert.equal(adapt(10000+i*65,1,gpu,true),1,'High must stay fixed')
+}
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake();m.seedVillage()
 const hull=read('public/hull.bin')

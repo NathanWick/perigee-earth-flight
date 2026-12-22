@@ -2,17 +2,20 @@
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
  let avatar,waterSeconds=0,waterDebt=0,hydraulicCPU=0
- let m,config,nHull,screen,renderer,image,pen,previous,wasMoving=0
+ let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
  // multiple sustained misses to step down, a longer stable run to step up.
  // A healthy display locked to 60 Hz must not be treated as overloaded.
  function resolution(){
   let last=0,n=0,late=0,fast=0,rung=0,clean=0,mode=-1
-  const ratios=[1,.82,.68,.55]
+  // Balanced keeps at least 54% of the pixel budget, including after
+  // automatic software fallback. Performance allows a deeper reduction.
+  const balanced=[1,.87,.735],performanceRatios=[1,.82,.68]
   return (t,quality,hardware,playing)=>{
+   const ratios=quality===2?performanceRatios:balanced
    const profile=quality+3*Number(hardware),dt=Math.max(1,t-last-hydraulicCPU)
-   if(mode!==profile){mode=profile;rung=0;last=0}
+   if(mode!==profile||dt>1500){mode=profile;rung=0;last=0}
    if(!playing||!last||dt>1500||dt<=0||quality===1){
     last=playing?t:0;n=late=fast=clean=0
     return playing&&quality!==1?ratios[rung]:1
@@ -21,10 +24,10 @@ const alpine=(()=>{
    if(dt>18.8)late++
    if(dt<12)fast++
    // Respond to sustained stalls without waiting a second for a full window.
-   if(dt>50&&n>=5&&late>=5){n=late=fast=clean=0;rung=Math.min(hardware&&quality===0?2:3,rung+1)}
+   if(dt>50&&n>=5&&late>=5){n=late=fast=clean=0;rung=Math.min(ratios.length-1,rung+1)}
    if(++n===(hardware?48:24)){
     if(late>=(hardware?9:5)||(hardware&&fast>=21&&fast<38&&late>=4)){
-     rung=Math.min(hardware&&quality===0?2:3,rung+1);clean=0
+     rung=Math.min(ratios.length-1,rung+1);clean=0
     }else if(late<3){
      if(++clean>=6){rung=Math.max(0,rung-1);clean=0}
     }else clean=0
@@ -695,6 +698,7 @@ const alpine=(()=>{
    uniform int fireCount;
    uniform highp sampler2D grass,rock,shadow,cuts,channels,forms;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
+   uniform vec3 depthLens;
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -1107,12 +1111,22 @@ const alpine=(()=>{
      float range=length(point)/max(1.,handoff.x);
      visibility-=handoff.y*mix(smoothstep(1.04,3.65,range),1.,veil);
     }
+    if(depthLens.z>0.){
+     vec2 uv=gl_FragCoord.xy/depthLens.xy;
+     if(uv.x>=.04&&uv.x<.29&&uv.y>=.33&&uv.y<.59){
+      float z=point.z/depthLens.z;
+      vec3 tint=z<32.?vec3(255,178,92):z<256.?vec3(85,229,204):vec3(169,154,255);
+      col=mix(col,tint/255.,.53);
+     }
+    }
     outColor=vec4(col,opacity)*visibility;
    }`)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
+  const depthLens=loc('depthLens')
+  let lastLens=0
   const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
   const rimStep=loc('rimStep'),rimInk=loc('rimInk')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
@@ -1497,6 +1511,8 @@ const alpine=(()=>{
     lights[k+2]=config[195+k]+.67-config[123];lights[k+3]=Math.abs(config[196+k])
    }
    if(config[192])gl.uniform4fv(hearth,lights)
+   if(lastLens!==p.depthLens){valid=false;lastLens=p.depthLens}
+   gl.uniform3f(depthLens,w,h,lastLens)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    if(markSoil!==!!soil){markSoil=!!soil;valid=false}
    if(markSoil){
@@ -1908,6 +1924,7 @@ const alpine=(()=>{
  }
  function present(p,alpha){
   latestTitan=null
+  p.depthLens=alpha?globalThis.fieldPhone?.lens?.(p)||0:0
   if(!alpha){
    if(typeof fieldcraft!=='undefined')fieldcraft.hide()
    if(typeof trail!=='undefined')trail.hide()
@@ -1922,21 +1939,21 @@ const alpine=(()=>{
   const [x,y]=local(p),origin=p.ship?local(p.ship):p.hullOrigin
   intersection(p,x,y)
   const shift=p.ship?[origin[0]-x,origin[1]-y]:[0,0]
-  const now=performance.now(),moving=p.speed>.3||!previous||previous.yaw!==p.yaw||previous.pitch!==p.pitch||p.h!==previous.h
+  const now=performance.now()
   if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto')){
    fallback()
    if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
    earthBoot.state.switched=true
    notify('Slow graphics detected · Switched Earth to software 3D · F8 settings')
   }
-  if(moving)wasMoving=now
-  const active=now-wasMoving<350
   const level=earthBoot.state.level
   document.body.classList.toggle('lite',mobile||!renderer||level===2||(p.walk&&level===0))
-  // Keep one allocation while alternating between walking and resting.
+  // Camera movement must not apply a second resolution reduction.
+  // At the lowest balanced rung the CPU scene still fits the native
+  // retained-geometry path (at most 500k pixels).
   const budget=p.cabin&&level!==2?(renderer?(mobile?1500000:4600000):(mobile?560000:1450000)):
-   mobile?(renderer?[700000,1000000,430000]:[188000,380000,140000])[level]:
-   renderer?[2160000,3600000,720000][level]:active?[p.walk?195000:215000,480000,180000][level]:[490000,1250000,280000][level]
+   mobile?(renderer?[700000,1000000,430000]:[380000,560000,220000])[level]:
+   renderer?[2160000,3600000,720000][level]:[912000,1450000,490000][level]
   const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
   hydraulicCPU=0
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
@@ -1948,7 +1965,6 @@ const alpine=(()=>{
   }
   earthBoot.state.surfaceSize=w+' × '+h
   earthBoot.state.adaptive=adapt
-  previous=p
   config[144]=earthBoot.state.level
   m.renderRange?.(earthBoot.state.range||1)
   m.detailRange?.(earthBoot.state.detailRange||1)
@@ -2126,6 +2142,7 @@ const alpine=(()=>{
    const mask=m.soilView(+!!soil)
    bits=typeof costScope!=='undefined'&&costScope.on?costScope.render(m,w,h,0,nHull,config):m.render(w,h,0,nHull)
    pen.putImageData(image,0,0)
+   if(p.depthLens)fieldPhone.tint(pen,m,image,w,h,p.depthLens)
    if(soil)softwareSoil(pen,soil,w,h,new Uint32Array(m.memory.buffer,mask,Math.ceil(w*h/32)))
   }
   if(!renderer&&layer)softwareMist(m,pen,layer,w,h)
@@ -2227,13 +2244,23 @@ const alpine=(()=>{
     if(view.body)m.riverView(0,0,-1)
     else m.riverView(...local(view),Math.max(2100,6*(view.h||0)))
    }
-   waterDebt+=Math.max(0,dt)
+   // All cameras feed unscaled play seconds. Scale exactly once here,
+   // before subdividing for the native solver and the station meters.
+   const speed=typeof skyTime==='undefined'?1:skyTime.speed
+   if(!(speed>0&&dt>0))return
+   // Limit catch-up at calendar-scale speeds. Returning to normal must
+   // never replay hours of queued water against newly edited terrain.
+   const fast=speed>4
+   waterDebt=fast?Math.min(4,dt*speed):waterDebt+dt*speed
    let result
-   for(let i=0;waterDebt>0&&i<4;i++){
+   for(let i=0;waterDebt>1e-9&&i<16;i++){
     const step=Math.min(.25,waterDebt)
     result=m.flowStep(step);waterDebt-=step;waterSeconds+=step
     globalThis.fieldStation?.tick?.(step)
-    if(waterDebt>0&&m.waterWork&&!(m.waterWork()&15)){waterDebt=0;break}
+    if(waterDebt>0&&!globalThis.fieldSession&&m.waterWork&&!(m.waterWork()&15)){
+     waterSeconds+=waterDebt;waterDebt=0;break
+    }
+    if(fast&&performance.now()-mark>6){waterDebt=0;break}
    }
    hydraulicCPU+=performance.now()-mark
    return result

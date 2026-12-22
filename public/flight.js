@@ -968,7 +968,6 @@ function tick(t,early=false){
    fly(s,pulse,footTap.ctrl);dt-=pulse
   }
   footTap=flightTap=null
-  alpine.flowStep?.(waterSeconds,s)
   if(!s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip)fieldcraft.raftStep?.(s,fullStep,{})
   if(typeof waterLab!=="undefined")waterLab.monitor(t)
   globalThis.fieldStation?.update(t)
@@ -981,8 +980,12 @@ function tick(t,early=false){
    displays()
   }
   const worldStep=Math.max(0,s.time-before),accelerated=compressed||worldStep>fullStep+.015
-  if(globalThis.garden)garden.update(fullStep,worldStep,accelerated)
-  else if(typeof skyTime!=='undefined')skyTime.update(worldStep,accelerated)
+  // Flight compression is already reflected in the integrated world
+  // step. Retain any wall time excluded by the walking safety clamp.
+  const clockStep=worldStep+Math.max(0,waterSeconds-fullStep)
+  alpine.flowStep?.(clockStep,s)
+  if(globalThis.garden)garden.update(fullStep,clockStep,accelerated)
+  else if(typeof skyTime!=='undefined')skyTime.update(clockStep,accelerated)
   globalThis.plumbing?.step?.(fullStep)
   globalThis.playControls?.update()
   if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)

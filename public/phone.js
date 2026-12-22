@@ -70,7 +70,69 @@ globalThis.fieldPhone=(()=>{
   body.textContent=info.lines.join('\n')
   stats.textContent=costScope.classify(p.h).join(' · ')+'\n'+num(100*alpha)+'% local · '+num(100*(1-alpha))+'% orbital\n'+
    (alpha&&alpine.accelerated&&mesh?mesh:alpha?'Surface · software raster':alpine.refinement.length+' terrain bands ready')+
-   '\n'+alpine.keyframes.pages+' pages · '+alpine.keyframes.restored+' reused'
+   '\n'+(earthBoot.state.surfaceSize&&alpha?earthBoot.state.surfaceSize+' · '+(alpine.accelerated?'GPU':'CPU')+'\n':'')+alpine.keyframes.pages+' pages · '+alpine.keyframes.restored+' reused'
+ }
+ // A small false-colour window over actual camera-space depth. Both
+ // renderers use the same thresholds and leave the centre aim clear.
+ const palette=['#ffb25c','#55e5cc','#a99aff']
+ let previous,velocity=0
+ function lens(p){
+  if(!active||paused||panel||hidden||p.mirror||p.body||p.pinFlight||globalThis.godMode?.active||
+    (s.walk?!trail.phone:!flight)||!p.basis||globalThis.shipCabin?.active&&!shipCabin.windowVisible)return 0
+  return 10**Math.max(0,Math.ceil(Math.log10(Math.max(1,p.h/60))))
+ }
+ function tint(pen,m,image,w,h,unit){
+  const depth=new Float32Array(m.memory.buffer,m.eventDepth(),w*h)
+  const x=Math.floor(w*.04),y=Math.floor(h*.41),width=Math.floor(w*.25),height=Math.floor(h*.26)
+  const patch=pen.createImageData(width,height),out=patch.data
+  for(let j=0,k=0;j<height;j++)for(let i=0;i<width;i++,k+=4){
+   const index=(j+y)*w+x+i,inv=depth[index]*unit
+   const color=inv>1/32?0xffb25c:inv>1/256?0x55e5cc:0xa99aff
+   for(let c=0;c<3;c++){
+    const base=image.data[4*index+c]
+    out[k+c]=inv>0?.47*base+.53*(color>>(16-8*c)&255):base
+   }
+   out[k+3]=image.data[4*index+3]
+  }
+  pen.putImageData(patch,x,y)
+ }
+ function parallax(ctx,p,W,H){
+  const unit=p.depthLens
+  if(!unit){previous=null;velocity=0;return}
+  const [a,b]=alpine.local(p),[u,v]=p.basis[0],now=performance.now()
+  const x=.04*W,y=.41*H,w=.25*W,h=.26*H
+  const dt=previous?(now-previous.now)/1000:0
+  const dx=previous?(a-previous.a)*(p.chartEast||1)*u+(b-previous.b)*v:0
+  // Ignore teleportation and camera rotation. A lateral translation
+  // projects as focal length times camera displacement divided by depth.
+  velocity=dt>0&&dt<1&&Math.abs(dx)<100*unit?velocity+(dx/dt-velocity)*(1-Math.exp(-dt*6)):0
+  previous={a,b,now}
+  const size=Math.min(W/102,H/56),line=1.58*size
+  const dist=d=>d>=1000?+(d/1000).toFixed(1)+' km':d+' m'
+  ctx.save()
+  ctx.fillStyle='#061a29ed';ctx.textAlign='left';ctx.textBaseline='middle'
+  ctx.fillRect(x,y-2*size,w,2*size)
+  ctx.fillRect(x,y+h,w,4*line+.5*size)
+  ctx.lineWidth=Math.max(1,size*.09);ctx.strokeStyle='#cdfaf5a0'
+  ctx.strokeRect(x,y,w,h)
+  ctx.font='bold '+size+'px sans-serif';ctx.fillStyle='#dafbf6'
+  ctx.fillText('PARALLAX   /   DEPTH',x+.65*size,y-size,w-1.3*size)
+  const drift=Math.abs(velocity)>.03*unit
+  const baseline=drift?-velocity:unit
+  ctx.font=size+'px monospace'
+  ctx.fillText(drift?'Side motion · px/s':'Side step · '+dist(unit),x+.65*size,y+h+line*.68,w-1.3*size)
+  for(let i=0;i<3;i++){
+   const d=[10,100,1000][i]*unit,shift=baseline*H/(p.fov*d)
+   const cy=y+h+line*(i+1.7)
+   ctx.fillStyle=palette[i];ctx.fillRect(x+size*.65,cy-size*.39,size*.78,size*.78)
+   ctx.fillText(dist(d),x+size*2,cy)
+   const length=Math.min(w*.28,Math.abs(shift)*.55)
+   ctx.fillRect(x+w*.53,cy-size*.12,Math.sign(shift)*Math.min(length,w*.12),size*.24)
+   ctx.textAlign='right'
+   ctx.fillText((drift?shift<0?'← ':'→ ':'')+Math.abs(shift).toFixed(1)+(drift?'':' px'),x+w-size*.6,cy,w*.32)
+   ctx.textAlign='left'
+  }
+  ctx.restore()
  }
  function draw(ctx,p,W,H,alpha){
   if(s.walk)flight=false
@@ -79,11 +141,12 @@ globalThis.fieldPhone=(()=>{
    active=show;phone.hidden=!active
    ;(active?phone:$('hud')).append(pane)
    pacing.show(active)
-   next=0;water=false;mesh='';phoneWater.reset?.()
+   next=0;water=false;mesh='';previous=null;velocity=0;phoneWater.reset?.()
   }
   if(!active)return
   const now=performance.now()
   if(now>=next){next=now+200;inspect(p,W,H,alpha)}
+  parallax(ctx,p,W,H)
   if(water&&(!globalThis.shipCabin?.active||shipCabin.windowVisible))phoneWater.draw(ctx,p,W,H)
   ctx.save();ctx.beginPath();ctx.arc(W/2,H/2,7,0,Math.PI*2)
   ctx.strokeStyle='#041e28';ctx.lineWidth=4;ctx.stroke()
@@ -93,5 +156,5 @@ globalThis.fieldPhone=(()=>{
   if(s.walk)trail.select(14)
   else flight=!flight
  }
- return {toggle,draw,geometry,get active(){return active}}
+ return {toggle,draw,geometry,lens,tint,get active(){return active}}
 })()

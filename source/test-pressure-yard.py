@@ -89,6 +89,14 @@ with sync_playwright() as pw:
     page.locator('#stationRun').click()
     shot('02-first-jet',12)
     assert lanes()[1][selected][4]==1
+    assert page.evaluate('skyTime.speed')==1
+    normal=lanes()[1][selected]
+    page.evaluate("()=>{garden.clock('clockStop',true);stepYardFrames(6)}")
+    assert lanes()[1][selected]==normal
+    page.evaluate("()=>{garden.clock('clockDouble',true);stepYardFrames(6)}")
+    fast=lanes()[1][selected]
+    assert isclose(fast[6]-normal[6],1.2,abs_tol=.002) and fast[1]>normal[1]
+    page.evaluate("garden.clock('clockNormal',true)")
     page.locator('#stationTool').click()
     assert lanes()[0]==(selected+1)%5
     page.keyboard.press('Shift+Enter')

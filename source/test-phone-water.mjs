@@ -5,7 +5,13 @@ import {m,cityFixture} from './city-fixture.mjs'
 const {civic}=cityFixture()
 m.liveFlow(1)
 const alpine={hydro:()=>m,local:p=>[p.x,p.y],height:p=>p.feet,waterTime:0}
-const phone=Function('alpine',readFileSync('public/phone-water.js','utf8')+';return phoneWater')(alpine)
+const chart=readFileSync('public/chart.js','utf8')
+const earthChart=Function('mesh',chart.slice(chart.indexOf(' function lakeSpacing'),chart.indexOf(' const waterShader='))+`
+ const lines=new Int32Array(mesh.memory.buffer,mesh.lineIndex()+16,new Uint32Array(mesh.memory.buffer,mesh.lineIndex(),1)[0]*5)
+ const enabled=true
+ buildBins()
+ return {mappedWater,lines,routeOffset}`)(m)
+const phone=Function('alpine','earthChart',readFileSync('public/phone-water.js','utf8')+';return phoneWater')(alpine,earthChart)
 const pose=(x,y,tilt=Math.PI/2,h=10)=>({
  x,y,feet:m.terrainLevel(x,y),walk:true,h,fov:1,
  basis:[[1,0,0],[0,Math.sin(tilt),Math.cos(tilt)],[0,Math.cos(tilt),-Math.sin(tilt)]]
@@ -48,7 +54,8 @@ assert.equal(m.waterWork(),work)
 const river=pose(0,3600)
 const readout=inspect(river)
 assert.match(readout.title,/River/)
-assert.match(readout.lines[0],/5 m radius/)
+assert.match(readout.lines[0],/reach.*US gal/)
+assert(readout.lines.some(l=>l.includes('5 m radius')))
 assert(draw(river).some(a=>a[0]==='lineTo'))
 phone.reset()
 assert.equal(draw(river).length,0)
@@ -65,3 +72,26 @@ assert.match(inspect(pose(54,140)).lines[0],/3.17 US gal/)
 assert(m.scoopTin(54,140))
 assert.equal(inspect(pose(54,140)),null)
 console.log('Phone · two Wildhaven bodies, volume, flow, projected strips, chase aim, river route, ocean, reset and 12 L pour passed')
+
+const ocean=inspect(pose(-3000000,0,Math.PI/2,10000))
+assert.match(ocean.lines[0],/World ocean .*quintillion US gal/)
+assert.equal(inspect(pose(-3000000,0)).lines[0],ocean.lines[0])
+console.log(ocean.lines)
+const {lines,routeOffset}=earthChart
+let lake=false,course=false
+for(let i=0;i<lines.length&&!(lake&&course);i+=5){
+ const [a,b,c,d,code]=lines.subarray(i,i+5)
+ if(code<=0||Math.hypot(a,b)<100000)continue
+ const r=code&2047,L=Math.hypot(c-a,d-b)
+ const row=b===d&&[70,186,418,835].includes(code)
+ if(!L||r<70||(row?lake:course))continue
+ const s=routeOffset(code,.5,L,a)/L,x=(a+c)/2-(d-b)*s,y=(b+d)/2+(c-a)*s
+ if(m.waterDepth(x,y)<.1)continue
+ const result=inspect(pose(x,y))
+ if(!result||result.title.includes('Ocean'))continue
+ console.log(x,y,result.title,result.lines.slice(0,2))
+ if(row&&/Mapped lake/.test(result.lines[0]))lake=true
+ if(!row&&/km course/.test(result.lines[0]))course=true
+ if(i>1000000)break
+}
+assert(lake&&course)
