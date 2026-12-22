@@ -888,7 +888,7 @@ function createBinder(geo,shop,sound){
    }
   })
  }
- return {targets,reset,select,action,pointer,draw,get pending(){return chosen.length>0},show(on){dock.hidden=!on}}
+ return {targets,reset,select,action,pointer,draw,get mode(){return points?(ends?'Snap ends':'Exact points'):all?'Bind all':'Pair'},get pending(){return chosen.length>0},show(on){dock.hidden=!on}}
 }
 
 // Anchor each measurement on the corresponding side of the saw plane.

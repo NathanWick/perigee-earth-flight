@@ -624,6 +624,7 @@ function draw(){
  compass()
  if(s.skydive)dropHUD(fresh)
  globalThis.fieldPhone?.draw(ctx,p,W,H,alpha)
+ if(typeof trail!=='undefined')trail.toolBadge?.()
  return sceneSource(alpha,before)
 }
 function entry(p){

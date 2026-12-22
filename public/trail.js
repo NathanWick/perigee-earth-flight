@@ -763,7 +763,7 @@ const trail=(()=>{
  const aerial=()=>enabled()&&state.hand===6&&spade<3&&forge.aerial?.()
  if(state.hand===6&&spade<2){state.hand=8;beamMode=spade?3:1}
  const shaping=()=>state.hand===8&&beamMode!==0
- let holding=null,lastWide=false,lastPad=false,beam=null
+ let holding=null,lastWide=false,lastBeamMode=-1,lastPad=false,beam=null
  function stopBeam(source,released=true){
   // A cancelled trigger (disconnect, blur or menu) is never a tap.
   if(source&&released&&holding?.source===source&&holding.hand===1&&holding.armed&&!paused&&!panel){
@@ -800,7 +800,7 @@ const trail=(()=>{
   const ctl=typeof pad!=='undefined'&&pad.using
   $('shovelDown').textContent=ctl?'↓':'['
   $('shovelUp').textContent=ctl?'↑':']'
-  $('radiusKey').textContent=(ctl?'D-pad · ':'')+(laser?'Width ≈':'Radius')
+  $('radiusKey').textContent=(ctl?'D-pad · ':'')+(laser&&beamMode===2?'Width':laser&&beamMode===1?'Size':'Radius')
   const scale=laser?[1,2,3,6,10]:[3,6,10]
   $('brushRange').max=scale.length-1
   $('brushRange').value=scale.indexOf(radius)
@@ -867,6 +867,54 @@ const trail=(()=>{
   const low=metres<2?'here':metres+' m '+bearing
   const label=status===4?'Overflow · Raise '+low:status===3?'Holding · '+room.toFixed(2)+' m to spill · '+low:'Dam holding'
   shovelHint(label+'\nLake +'+rise.toFixed(2)+' m'+(front>2?'  ·  Downstream ↓ '+path:''))
+ }
+ // Read the same state that consumes the trigger, even if the optional
+ // control guide is off. Only touch the DOM when the readout changes.
+ let lastBadge=''
+ function toolBadge(){
+  const badge=$('toolBadge')
+  const hide=()=>{if(!badge.hidden)badge.hidden=true}
+  const show=(i,name,mode='',detail='')=>{
+   const key=[i,name,mode,detail].join('|')
+   if(badge.hidden)badge.hidden=false
+   if(key===lastBadge)return
+   lastBadge=key
+   badge.dataset.mode=mode
+   $('activeName').textContent=name
+   $('activeMode').textContent=mode
+   $('activeDetail').textContent=detail
+   const icon=$('tool'+i)?.querySelector('svg')?.cloneNode?.(true)
+   const art=$('activeIcon')
+   art.replaceChildren()
+   if(icon)art.append(icon)
+  }
+  if(paused||panel||s.trip||s.exitHop||globalThis.godMode?.active)return hide()
+  if(!s.walk){
+   if(globalThis.fieldPhone?.active)return show(14,'Field phone','Scan')
+   return hide()
+  }
+  if(!enabled()||fieldcraft.seated)return hide()
+  if(fieldcraft.placing)return show(0,'Build',fieldcraft.adjusting?'Adjust':'Place',fieldcraft.toolMode)
+  if(globalThis.fieldStation?.tool)return show(8,'Workshop',fieldStation.tool)
+  if(globalThis.garden?.walking)return garden.sowing?show(13,'Seeds',garden.seedName):show(12,'Hoe','Till')
+  const i=state.hand
+  if(i===8){
+   const mode=['Clear','Dig','Trench','Fill'][beamMode]
+   if(mode==='Dig'&&fieldcraft.rockWidth)return show(8,'Laser',mode,'Rock · Width '+fieldcraft.rockWidth+' m')
+   const size=mode==='Trench'?'Ø '+forge.laserWidth+' m  ·  '+forge.trench.label:beamMode?'Radius '+forge.laserWidth+' m':''
+   return show(8,'Laser',mode,size)
+  }
+  if(i===6)return show(8,'Brush',spadeModes[spade],spade===2?forge.grade.label+'  ·  R '+forge.shovelRadius+' m':spade===3?(compare?'Compare':'Current'):'')
+  if(i===0)return show(0,'Axe',fieldcraft.toolMode)
+  if(i===2)return show(i,'Water tin',state.full?'Pour':'Fill',state.full?'12 L':'Empty')
+  if(i===3||i===7)return show(3,'Torch',i===7?sling?'Sling':'Place':ignite?'Ignite':fieldcraft.lit?'Lit':'Off')
+  if(i===4)return show(i,'Rifle',s.scoped?'Scope':'')
+  if(i===9)return show(i,'Wings',s.gliding?'Glide':s.wings?'Fly':'Ready')
+  if(i===10)return show(i,'Bind',fieldcraft.toolMode)
+  if(i===11)return show(i,'Spawn egg',species[eggType])
+  if(i===14)return show(i,'Field phone','Scan')
+  if(gear[i])return show(i,gear[i])
+  hide()
  }
  function equippedSlot(){
   return globalThis.garden?.walking?(garden.sowing?13:12):slot(state.hand)
@@ -1845,7 +1893,7 @@ const trail=(()=>{
    if($('gradeMode').textContent!==text)$('gradeMode').textContent=text
   }
   const sized=wide||leveling||on&&shaping()
-  if(sizing.hidden===sized||lastPad!==controller){sizing.hidden=!sized;if(sized)showSize()}
+  if(sizing.hidden===sized||lastPad!==controller||lastBeamMode!==beamMode){lastBeamMode=beamMode;sizing.hidden=!sized;if(sized)showSize()}
   if(lastWide!==wide||lastPad!==controller){
    lastWide=wide;lastPad=controller
    if(on&&state.hand===6){readAt=-1;shovelHint()}
@@ -2082,5 +2130,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },saveRemains,restoreRemains,collapse,impact,guideJobs,refreshBelt,guide,autoEquip,assess,noticeBody,calendar,nearby:()=>m?readAnimals().concat(party):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},hide(){$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,refreshBelt,guide,autoEquip,assess,noticeBody,calendar,nearby:()=>m?readAnimals().concat(party):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get selected(){return state.hand===11?previousHand:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},hide(){$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=tray.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

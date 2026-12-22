@@ -637,7 +637,7 @@ const forge=(()=>{
  function beamGround(p,mode,feedback,t=beamTrace(mode,feedback)){
   if(!p||!t)return t
   if(mode==='Dig'||mode==='Trench')drawScoop(p,t)
-  else groundOutline(p,t,'#83f6dc')
+  else footprint(p,t,'#83f6dc')
   return t
  }
  function beamStroke(t){
@@ -991,23 +991,6 @@ const forge=(()=>{
   chartMove(q,ex,ny);q.feet=feet
   return true
  }
- // The wide footprint follows the actual height field. The small moving
- // guide below stays readable even when the outer rim is beyond the screen.
- function groundOutline(p,t,col){
-  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
-  ctx.save();ctx.strokeStyle=col
-  ctx.shadowBlur=4;ctx.shadowColor='#062230';ctx.lineWidth=2*dpr
-  ctx.beginPath()
-  let start=true
-  for(let n=0;n<=80;n++){
-   const a=TAU*n/80,u=t.face[0]+t.radius*Math.cos(a),v=t.face[1]+t.radius*Math.sin(a)
-   const q=pointInView(p,u-x,v-y,t.height(u,v)+.04-z)
-   if(!q||m.modified(Math.floor(u),Math.floor(v))){start=true;continue}
-   if(start)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1])
-   start=false
-  }
-  ctx.stroke();ctx.restore()
- }
  function brushFrame(t){
   const [x,y,z]=t.face||[t.x,t.y,t.z]
   let normal=t.normal
@@ -1203,151 +1186,93 @@ const forge=(()=>{
   })
   return count
  }
- // Preview in world space. Only cache the removal plan, never screen
- // positions. Reproject on every frame, including chase and personal flight.
+ // Keep the numeric estimate from the native dry run. The grid and
+ // individual excavation columns never become overlay geometry.
  let scoopPlan
- function digPlan(t){
+ function cutVolume(t){
   const key=[m.worldRevision(),t.x,t.y,t.value,t.op].join()
-  if(scoopPlan?.key===key)return scoopPlan
-  const a=[t.x,t.y,t.value,t.op]
+  if(scoopPlan?.key===key)return scoopPlan.volume
+  const args=[t.x,t.y,t.value,t.op]
+  let volume=0
   if(t.op===33||t.op===34){
-   const n=m.digVolume(...a),addr=m.digSlices()
-   const pos=new Int32Array(m.memory.buffer,addr,n*4),z=new Float32Array(m.memory.buffer,addr,n*4)
-   const boxes=[]
-   for(let i=0;i<n*4;i+=4)boxes.push([pos[i],pos[i+1],z[i+2],z[i+3]])
-   return scoopPlan={key,boxes}
+   const n=m.digVolume(...args)
+   const slices=new Float32Array(m.memory.buffer,m.digSlices(),4*n)
+   for(let i=0;i<n;i++)volume+=slices[4*i+3]-slices[4*i+2]
+  }else{
+   const side=m.digSurface(...args)
+   const grid=new Float32Array(m.memory.buffer,m.digSkin(),2*side*side)
+   for(let j=0;j<side;j++)for(let i=0;i<side;i++){
+    const k=2*(j*side+i)
+    const weight=(i&&i<side-1?1:.5)*(j&&j<side-1?1:.5)
+    volume+=weight*Math.max(0,grid[k]-grid[k+1])
+   }
   }
-  const side=m.digSurface(...a)
-  return scoopPlan={key,side,grid:new Float32Array(m.memory.buffer,m.digSkin(),2*side*side).slice()}
+  scoopPlan={key,volume}
+  return volume
  }
- // Cutaway beside the reticle. The world outline can be foreshortened to
- // almost nothing when the camera looks straight at the surface.
- function scoopInset(plan){
-  if(W/dpr<460||H/dpr<374)return
-  if(!plan.inset){
-   const {boxes,side,grid}=plan
-   const faces=[]
-   let volume=0,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
-   function quad(v,color){
-    const points=v.map(([x,y,z])=>{
-     const a=(x-y)*.866,b=(x+y)*.42-z
-     left=Math.min(left,a);right=Math.max(right,a)
-     top=Math.min(top,b);bottom=Math.max(bottom,b)
-     return [a,b]
-    })
-    faces.push({points,color})
+ // Horizontal stamps use the same snapped centre and edge as sculpt.h.
+ // On rock, face the ring along the strike normal, including ceilings.
+ function rockWidth(t){return t.value>=1000000?widths[Math.floor((t.value-1000000)/3000000)]:2}
+ function footprint(p,t,color){
+  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
+  const rock=t.op===33||t.op===34||t.op===35
+  const trench=t.op===43,offset=trench&&t.radius%2===0?.5:0
+  const r=trench?t.radius/2:rock?rockWidth(t)/2:t.radius||1
+  const points=[]
+  const frame=rock&&brushFrame(t)
+  for(let k=0;k<96;k++){
+   const angle=k*TAU/96,u=r*Math.cos(angle),v=r*Math.sin(angle)
+   let a,b,h
+   if(frame){
+    const {center,tangent,across}=frame
+    a=center[0]+u*tangent[0]+v*across[0]
+    b=center[1]+u*tangent[1]+v*across[1]
+    h=center[2]+u*tangent[2]+v*across[2]
+   }else{
+    a=t.x+offset+u;b=t.y+offset+v
+    h=(t.height?t.height(a,b):m.terrainLevel(a,b))+.035
    }
-   if(boxes){
-    for(const [x,y,lo,hi] of boxes.slice().sort((a,b)=>a[0]+a[1]-b[0]-b[1]||a[2]-b[2])){
-     volume+=hi-lo
-     quad([[x+1,y,lo],[x+1,y+1,lo],[x+1,y+1,hi],[x+1,y,hi]],'#b95629')
-     quad([[x,y+1,lo],[x+1,y+1,lo],[x+1,y+1,hi],[x,y+1,hi]],'#eb8b42')
-     quad([[x,y,hi],[x+1,y,hi],[x+1,y+1,hi],[x,y+1,hi]],'#ffd58a')
-    }
-   }else if(side){
-    // A vertical section through the dab shows the rounded underside.
-    const mid=(side-1)/2
-    for(let j=0;j<side-1;j++)for(let i=0;i<side-1;i++){
-     const k=j*side+i,ids=[k,k+1,k+1+side,k+side]
-     const depth=ids.map(n=>Math.max(0,grid[n*2]-grid[n*2+1]))
-     if(!depth.some(Boolean))continue
-     volume+=depth.reduce((a,b)=>a+b)/4
-     if(j>=mid)continue
-     const v=ids.map(n=>[n%side,Math.floor(n/side),grid[n*2]])
-     quad(v,'#ffd58a')
-     if(j===mid-1)quad([v[2],v[3],[i,j+1,v[3][2]-depth[3]],[i+1,j+1,v[2][2]-depth[2]]],'#f08c40')
-    }
-   }
-   plan.inset={faces,volume,scale:Math.min(95/(right-left),60/(bottom-top)),x:(left+right)/2,y:(top+bottom)/2}
+   points.push(pointInView(p,a-x,b-y,h-z))
   }
-  const {faces,volume,scale,x,y}=plan.inset
-  if(!faces.length||volume<.001)return
+  // A nearby rim can cross behind the camera. Never close the path
+  // across a missing arc, which would draw a chord through the player.
+  const gap=points.indexOf(null)
   ctx.save()
-  const compact=H/dpr<520
-  ctx.translate((compact?71:90)*dpr,H*.51)
-  const factor=dpr*(compact?.77:1)
-  ctx.scale(factor,factor)
-  ctx.beginPath();ctx.roundRect(-59,-43,118,92,14)
-  ctx.fillStyle='#071e2fe8';ctx.fill()
-  ctx.strokeStyle='#ffcb864f';ctx.lineWidth=1;ctx.stroke()
-  ctx.lineWidth=.65;ctx.strokeStyle='#71371e80';ctx.lineJoin='round'
-  // The small inset never depends on camera pose. Cache its paths and
-  // batch the soil grid by colour. Keep the painter's order for overhangs.
-  if(!plan.inset.paths){
-   const paths=plan.inset.paths=[]
-   for(const {points,color} of faces){
-    if(plan.boxes||paths.at(-1)?.color!==color)paths.push({path:new Path2D(),color})
-    const path=paths.at(-1).path
-    for(let i=0;i<points.length;i++){
-     const u=(points[i][0]-x)*scale,v=(points[i][1]-y)*scale-6
-     if(i)path.lineTo(u,v)
-     else path.moveTo(u,v)
-    }
-    path.closePath()
-   }
+  ctx.beginPath()
+  let start=true
+  for(let i=0;i<points.length;i++){
+   const q=points[(gap+1+i)%points.length]
+   if(!q){start=true;continue}
+   if(start)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1])
+   start=false
   }
-  for(const {path,color} of plan.inset.paths){
-   ctx.fillStyle=color;ctx.fill(path);ctx.stroke(path)
+  if(gap<0){
+   ctx.closePath()
+   ctx.fillStyle=color+'2b';ctx.fill()
   }
-  ctx.textAlign='center';ctx.font='bold 12px system-ui';ctx.fillStyle='#ffdf9f'
-  ctx.fillText('Cut  ≈ '+volume.toFixed(volume<1?2:1)+' m³',0,40)
+  ctx.lineCap=ctx.lineJoin='round'
+  ctx.strokeStyle='#082335b3';ctx.lineWidth=4.5*dpr;ctx.stroke()
+  ctx.strokeStyle=color;ctx.lineWidth=2.4*dpr;ctx.stroke()
   ctx.restore()
  }
  function drawScoop(p,t){
-  const plan=digPlan(t)
-  const {boxes,side,grid}=plan
-  const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
-  const project=(i,j,h)=>pointInView(p,i-x,j-y,h-z)
+  footprint(p,t,t.op===43?'#ffdc74':'#ffb566')
+  const volume=cutVolume(t)
+  if(volume<.001)return
   ctx.save()
-  ctx.lineJoin='round'
-  function face(points,fill,stroke,width=1){
-   if(points.some(q=>!q))return
-   ctx.beginPath()
-   for(const [u,v] of points)ctx.lineTo(u,v)
-   ctx.closePath()
-   if(fill){ctx.fillStyle=fill;ctx.fill()}
-   if(stroke){ctx.lineWidth=width*dpr;ctx.strokeStyle=stroke;ctx.stroke()}
-  }
-  if(boxes){
-   // The far edges remain legible through the rock. Suppress internal
-   // faces between adjacent columns of the same height.
-   for(const [i,j,lo,hi] of boxes){
-    const corners=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]]
-    const base=corners.map(([a,b])=>project(a,b,lo))
-    const top=corners.map(([a,b])=>project(a,b,hi))
-    face(base,'#ff702a26','#ffac68b0',1.2)
-    for(let k=0;k<4;k++){
-     const l=(k+1)%4,u=i+[0,1,0,-1][k],v=j+[-1,0,1,0][k]
-     if(boxes.some(([a,b,c,d])=>a===u&&b===v&&c<=lo&&d>=hi))continue
-     face([base[k],base[l],top[l],top[k]],k%2?'#ff93312e':'#ffa53a1c','#ffd193b0',1.2)
-    }
-    face(top,'#ffce762f','#ffe1a3db',1.55)
-   }
-  }else if(side){
-   const upper=[],lower=[],r=(side-1)/2
-   for(let k=0;k<side*side;k++){
-    const u=t.x+k%side-r,v=t.y+Math.floor(k/side)-r
-    upper.push(project(u,v,grid[k*2]))
-    lower.push(project(u,v,grid[k*2+1]))
-   }
-   const stride=side>9?2:1
-   for(let j=0;j<side-1;j+=stride)for(let i=0;i<side-1;i+=stride){
-    const a=j*side+i,b=a+stride*side,ids=[a,a+stride,b+stride,b]
-    if(ids.every(k=>grid[2*k]===grid[2*k+1]))continue
-    face(ids.map(k=>lower[k]),'#ff802633','#ffb76485',.9)
-    face(ids.map(k=>upper[k]),'#ffcf6b16','#ffe7ae6e',.75)
-    if(i%2===0&&j%2===0)face([upper[a],lower[a]],null,'#ffce779c',1)
-   }
-  }
+  ctx.font='bold '+14*dpr+'px Space,system-ui';ctx.textAlign='center'
+  ctx.shadowBlur=4*dpr;ctx.shadowColor='#071829';ctx.fillStyle='#fff2d3'
+  const label='≈ '+volume.toFixed(volume<1?2:1)+' m³'
+  ctx.strokeStyle='#092032de';ctx.lineJoin='round';ctx.lineWidth=3*dpr
+  ctx.strokeText(label,W/2,H/2+39*dpr);ctx.fillText(label,W/2,H/2+39*dpr)
   ctx.restore()
-  scoopInset(plan)
  }
  function shovelCursor(p,mode,t){
   const dig=mode==='Dig',level=mode==='Level',phase=s.time*1.8%1
   const col=t.picking?'#8bf9ff':t.error?'#ff927d':level?'#ffe391':dig?'#ffbe88':'#89f8dc'
   if(dig&&!t.error&&m.digVolume)drawScoop(p,t)
-  if(t.wide&&!dig)groundOutline(p,t,col)
-  if(!t.error&&t.op!==39)brushPulse(p,t,mode,phase,col)
+  if(t.wide&&!dig)footprint(p,t,col)
+  if(!dig&&!t.wide&&!t.error&&t.op!==39)brushPulse(p,t,mode,phase,col)
   ctx.save();ctx.translate(W/2,H/2);ctx.scale(dpr,dpr)
   ctx.shadowBlur=4;ctx.shadowColor='#061622';ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle=col
   ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,11,0,TAU);ctx.stroke()
@@ -1374,19 +1299,8 @@ const forge=(()=>{
   if(globalThis.fieldStation?.tool&&!fieldcraft.placing){
    const a=airPoint()
    if(a){
-    const [i,j]=a.hit,[x,y]=alpine.local(p),z=alpine.height(p)+p.h
-    const tool=fieldStation.tool,post=tool==='Set post',r=post?.19:1.45
-    const top=post?m.elevation(i,j)+3:tool==='Cut channel'?4.15:7.45
-    ctx.save();ctx.strokeStyle=post?'#ffd27f':'#84ffe2';ctx.fillStyle='#50ffdc29';ctx.lineWidth=1.5*dpr
-    for(const h of [top,null]){
-     ctx.beginPath()
-     for(const [u,v] of [[-r,-r],[r,-r],[r,r],[-r,r]]){
-      const q=pointInView(p,i+u-x,j+v-y,(h??m.terrainLevel(i+u,j+v))-z)
-      if(q)ctx.lineTo(q[0],q[1])
-     }
-     ctx.closePath();ctx.fill();ctx.stroke()
-    }
-    ctx.restore()
+    const [x,y]=a.hit,post=fieldStation.tool==='Set post'
+    footprint(p,{x,y,radius:post?.19:1.45},post?'#ffd27f':'#84ffe2')
    }
   }else if(mode==='Dev'){
    if(trail.editView)worldEdits.overlay(p,rendered)
@@ -1407,5 +1321,5 @@ const forge=(()=>{
    }
   }
  }
- return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
+ return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
 })()

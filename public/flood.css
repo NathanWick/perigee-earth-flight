@@ -60,3 +60,10 @@ body.walking #hud #controlDock #contextAction:not([hidden]){align-self:start;jus
 @media(pointer:coarse){
  body.walking:not(.gamepad) #hud #controlDock{left:50%;transform:translateX(-50%);align-items:center;max-width:65vw;bottom:154px}
 }
+/* Keep touch controls clear of the footprint on landscape screens. */
+@media(pointer:coarse) and (min-width:700px) and (max-height:850px){
+ body.walking:not(.gamepad) #hud #controlDock:has(#shovelSize:not([hidden])){
+  left:max(10px,env(safe-area-inset-left));transform:none;align-items:start;
+  max-width:32vw;bottom:clamp(116px,22vh,154px)
+ }
+}

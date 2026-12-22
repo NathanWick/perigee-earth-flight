@@ -4616,9 +4616,11 @@ const fieldcraft=(()=>{
     return
    }
    if(target?.q){
-    const wood=target.wood
-    if(wood?.group)for(const u of wood.group)if(u!==wood)trace(shop.pose(u),'#71ffdc',false,'parent')
-    trace(target.q,'#ff8769',false,true)
+    // Clear acts on the selected object. Mark the contact rather than
+    // projecting a wireframe bounding box over the whole group.
+    const r=Math.max(16*scale,Math.min(H*.14,H*target.q[6]/(p.fov*Math.max(.1,reach))))
+    ctx.beginPath();ctx.arc(W/2,H/2,r,0,2*Math.PI)
+    ctx.fillStyle='#ff876925';ctx.fill();stroke('#ff987d',2)
    }
    const age=s.time-flashAt
    if(trail.firing||age>=0&&age<.13){
@@ -4637,6 +4639,7 @@ const fieldcraft=(()=>{
     }
     ctx.strokeStyle='#ffab52';ctx.lineWidth=1.8*scale;ctx.stroke();ctx.restore()
    }
+   if(target?.sculpt)return
    ctx.beginPath();ctx.arc(W/2,H/2,(target?12:6)*scale,0,2*Math.PI)
    stroke(target?'#ff8769':'#fff1db',2)
    if(target){
@@ -5414,6 +5417,11 @@ const fieldcraft=(()=>{
   },
   bindPointer(x,y,tap){if(binding())binder.pointer(x,y,tap)},
   bindAction(key){return binding()&&binder.action(key)},
+  get rockWidth(){return target?.sculpt&&!target.sculpt.wide?forge.rockWidth(target.sculpt):0},get toolMode(){
+   if(binding())return binder?.mode
+   if(carrying())return 'Snap · '+snapMode
+   return tree?.wood?.group?(onePiece?'One piece':'Group'):tree?.wood?'Cut':'Chop'
+  },
   get placementItem(){return carrying()},get bindPending(){return !!binder?.pending},
   get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
   get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!carrying()&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
