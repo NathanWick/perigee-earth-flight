@@ -85,6 +85,13 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  float stop=skyline?extent(id):edge;
  float size=skyline?sm(stop,.67f*stop,d)*sm(2090,980,h/rangeScale):sm(edge,.55f*edge,d/stagger)*
      sm((upper?2040:1650)*stagger,upper?890:580,h/mn(1,rangeScale));
+ // Reserve room for the horizon in the retained buffer. Beyond
+ // individual branch resolution, stagger the retirement of skyline
+ // plots into the continuous ground field, independent of range setting.
+ if(skyline&&d>380){
+  float end=550+940*rand1(id^0x131a25u);
+  if(rand1(id^0xa9618u)>.28f)size*=sm(end,end*.7f,d);
+ }
  if(size<=.002f||weather::bare(t.x,t.y)||regions::cover(t.x,t.y)==1)return;
  if(regions::cover(t.x,t.y)==2||succession::snag(id,t.x,t.y)){
   LocalRig rig;
@@ -106,10 +113,14 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  V shade=treeLeaf(kind,id,t.x,t.y,z);
  fade=fog(root(d*d+sq(z-Z)));
  if(kind==10||kind==15)top.z+=w*.10f;
- // At distance only the upper canopy survives. Keep the exact three
- // crown corners of the next LOD. Reduce footprint, not the full tree.
+ // Keep the species footprint through the handoff to filtered ground colour.
  float footprint=root(size),height=sm(0,.28f,size);
  top.z=o.z+(top.z-o.z)*height;
+ if(kind==1||kind==2||kind==7||kind==9){
+  // Preserve saguaro arms and palm fans using their own model.
+  canopy(kind,t.x,t.y,z,w*footprint,d,id,false,1);
+  return;
+ }
  float trunk=sm(93,53,depth/stagger);
  if(!shadowPass&&trunk>.01f)rod(o,o+V{0,0,w*.68f},w*.024f*trunk,w*.014f*trunk,rgb(treeBark(kind)),depth<68?9:6,true);
  // Two intersecting trunk faces support distant crowns. Let them
@@ -120,48 +131,95 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   V bark=rgb(treeBark(kind));
   surface(o-a,o+a,center,bark);surface(o-b,o+b,center,bark);
  }
- // Keep the branch silhouette while reducing a six-sided crown to
- // three facets. The inserted vertices shrink onto the same edges
- // before the simpler fan takes over, even when seen from above.
- float fine=sm(138,69,depth/stagger);
- const int sides=fine>0?6:3;
- // Every wedge has one even and one odd corner. As the odd corners
- // collapse to edge midpoints the old fan lost half its projected area.
- // Compensate continuously, including directly under a climbing camera.
- float spanOdd=mix(.5f,1,fine);
- float radius=w*variation::spread(id)*footprint*crownWidth(kind)/root(spanOdd);
- float round=broad?sm(70,39,depth/stagger):0;
- float second=sm(96,49,depth/stagger);
- int layers=second>.01f?2:1;
- for(int k=0;k<layers;k++){
-  float h0=flat?.64f:broad?.52f:.26f;
-  V tip=top-V{0,0,w*(k?.21f:0)},bottom=o+V{0,0,w*(h0+(k?0:.19f*second))};
-  if(!shadowPass)bottom.z=mix(top.z,bottom.z,footprint*height);
-  float r=radius*(k?second:1-.12f*second);
-  V prev={},upper={};
-  for(int j=0;j<=sides;j++){
-   int index=(j%sides)*(6/sides);
-   float b=a+TAU*index/6+1.8f*k;
-   float span=index&1?spanOdd:1;
-   float noise=rand1(id+index);
-   if(index&1)noise=mix(.5f*(rand1(id+index-1)+rand1(id+(index+1)%6)),noise,fine);
-   V q=bottom+V{r*span*cos1(b),r*span*sin1(b),.055f*w*noise};
-   V shoulder=mix(q,mix(q,tip,.46f)+(q-bottom)*.31f,round);
-   if(j){
-    V col=shade*(k?.88f:1.14f);
-    if(!k&&(index==1||index==2))col=mix(col,rgb(0xe2effc),.58f*winterCover(t.x,t.y));
-    if(round>0){
-     surface(prev,q,upper,col*.84f);
-     surface(upper,q,shoulder,col*.86f);
-    }
-    surface(upper,shoulder,tip,col);
-    if(depth<70)face(q,prev,bottom-V{0,0,.09f*w},tint(shade*.65f,.07f));
+ // Projected crown radius in units of screen height. Resolve the rim
+ // even on the smallest trees. A three-corner canopy is conspicuous in
+ // overhead surveys, where trunk distance alone says little about size.
+ float radius=w*variation::spread(id)*footprint*crownWidth(kind);
+ float scale=radius*stagger/mx(1,depth);
+ float detail=shadowPass?0:sm(.006f,.016f,scale);
+ float mantle=winterCover(t.x,t.y);
+ // A six-point crown with a raised central ridge at very small
+ // projected sizes. The two end caps keep the outline in overhead views.
+ if(scale<.005f){
+  float rise=w*(broad?(flat?.22f:.32f):.64f)*height*footprint;
+  V rim[6];
+  for(int j=0;j<6;j++){
+   float b=a+TAU*j/6,r=radius*(.9f+.2f*rand1(id+j));
+   rim[j]=top+V{cos1(b)*r,sin1(b)*r,-rise*(j%3?1.f:.25f)};
+  }
+  V col=mix(shade,rgb(0xe2effc),.36f*mantle);
+  surface(rim[0],rim[1],rim[2],col);
+  surface(rim[0],rim[2],rim[3],col);
+  surface(rim[3],rim[4],rim[5],col*.94f);
+  surface(rim[3],rim[5],rim[0],col*.94f);
+  return;
+ }
+ if(!broad){
+  // Overlapping, staggered whorls with alternating branch tips.
+  float tiers=sm(.003f,.009f,scale);
+  for(int k=0;k<(tiers>0?3:1);k++){
+   float f=k?tiers:1,span=1-.24f*k;
+   V apex=top-V{0,0,.32f*w*height*tiers*(1-.5f*k)};
+   V center=top-V{0,0,w*height*footprint*(.74f-.193f*k)};
+   V prev={};
+   for(int j=0;j<=8;j++){
+    int i=j%8;
+    float angle=a+i*TAU/8+k*.79f;
+    float noise=rand1(id+182+i+11*k);
+    float r=radius*span*f*(.85f+.25f*noise-(i%2)*.24f);
+    V q=center+V{cos1(angle)*r,sin1(angle)*r,radius*f*(.39f*(i%2)+.18f*noise)};
+    if(j)surface(prev,q,apex,mix(shade*(.74f+.14f*k+.27f*noise),rgb(0xd9ebf8),mantle*(.19f+.22f*k)));
+    prev=q;
    }
-   prev=q;upper=shoulder;
+  }
+  return;
+ }
+ // A lobed, asymmetric deciduous crown. Shoulders fold into the rim
+ // below a few pixels, leaving the full outline in the retained mesh.
+ float half=w*height*footprint*(flat?.20f:.30f)*variation::depth(id);
+ V center=top-V{0,0,half},high=top+V{radius*.085f,0,0},prev={},last={};
+ for(int j=0;j<=8;j++){
+  int i=j%8;
+  float b=a+TAU*i/8,noise=rand1(id+i);
+  V radial=V{cos1(b),sin1(b),0}*(radius*(.85f+.24f*noise-.043f*(i%2)));
+  V q=center+radial-V{0,0,half*(.12f+.26f*noise)};
+  V shoulder=mix(q,center+radial*(.6f+.25f*noise)+V{0,0,half*(.4f+.37f*rand1(id+91+i))},detail);
+  if(j){
+   V col=mix(shade*(1+.2f*noise),rgb(0xe2effc),.58f*mantle);
+   if(detail>0){
+    surface(prev,q,last,shade*.84f);
+    surface(last,q,shoulder,shade*(.87f+.14f*noise));
+   }
+   surface(last,shoulder,high,col);
+   if(depth<95)surface(q,prev,center-V{0,0,half},shade*.7f);
+  }
+  prev=q;last=shoulder;
+ }
+ // As the crown fills more of the screen, emerge from the same volume
+ // with individual leaf clusters. Work in tile metres, independent of the
+ // last actor rig. Retain the high and low caps for oblique views.
+ float lobes=sm(.019f,.037f,scale);
+ if(lobes>0&&!shadowPass){
+  for(int k=0;k<5;k++){
+   float b=a+2.4f*k,noise=rand1(id+k+127);
+   V delta=V{cos1(b),sin1(b),0}*(radius*(.58f+.17f*noise));
+   V mid=center+delta+V{0,0,half*(.52f*rand1(id+k+212)-.06f)};
+   V cap={0,0,half*(.56f+.23f*noise)*lobes};
+   V last={};
+   V leaf=mix(shade*(.96f+.18f*noise),rgb(0xe2effc),mantle*.45f);
+   for(int j=0;j<=6;j++){
+    float t=b+(j%6)*TAU/6;
+    V q=mid+V{cos1(t),sin1(t),0}*(radius*lobes*(.33f+.12f*rand1(id+k*7+j%6)));
+    if(j){
+     surface(last,q,mid+cap,leaf);
+     surface(q,last,mid-cap,leaf*.77f);
+    }
+    last=q;
+   }
   }
  }
 }
-void draw(){
+void draw(int allowance=groveBudget){
  grounds::each([](Fir p,U id){
   float d=root(sq(p.x-X)+sq(p.y-Y));
   if(d>(shadowPass?89:2240*rangeScale)||blocked(p))return;
@@ -176,7 +234,7 @@ void draw(){
  const float full=mn(355,285*rangeScale);
  const float radius=shadowPass?89:mn(1200,890*rangeScale);
  int start=count;
- const int budget=(quick?154000:compact?267000:330000)*mx(1,1+.05f*(treeScale()-1));
+ const int budget=mn(.61f*allowance,(quick?154000:compact?267000:330000)*mx(1,1+.05f*(treeScale()-1)));
  // Expanding rings keep near interactive trees ahead of skyline detail.
  int cx=fl(X/spacing),cy=fl(Y/spacing);
  const float core=shadowPass?radius:h>=1650?0:full+3;

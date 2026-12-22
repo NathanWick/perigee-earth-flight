@@ -135,8 +135,35 @@ const alpine=(()=>{
  // Exact nested lattices in the same metre chart as the surface renderer.
  // Only one slice (1,024 points) per frame, including during a fast descent.
  const bands=[[128,22000,16800,3800],[32,14500,11500,3500],[8,8200,5800,1950]]
-   .map(([step,start,far,near])=>({step,start,far,near,ready:null,job:null,fade:0}))
+   .map(([step,start,far,near])=>({step,start,far,near,ready:null,job:null,fade:0,frames:new Map()}))
  let serial=0,lastEye=null
+ // Retain complete keyframes by grid centre, with an independent
+ // dirty set of 16 x 16 sample blocks at each resolution. The journal
+ // supplies a known footprint. Unknown revisions take the cold path.
+ const cacheStats={restored:0,sampled:0,patched:0}
+ function surfaceEdit(before,x,y,r){
+  if(!m||![before,x,y,r].every(Number.isFinite))return
+  const rev=m.worldRevision()
+  for(const b of bands){
+   const s=b.step
+   for(const t of b.frames.values()){
+    if(t.rev!==before)continue
+    t.rev=rev
+    const span=r+2*s+8
+    const lo=(v,c)=>Math.max(0,Math.floor(((v-c-span)/s+64)/16))
+    const hi=(v,c)=>Math.min(7,Math.floor(((v-c+span)/s+64)/16))
+    for(let j=lo(y,t.y);j<=hi(y,t.y);j++)for(let i=lo(x,t.x);i<=hi(x,t.x);i++)
+     t.dirty.add(i+8*j)
+   }
+   if(b.ready?.dirty.size)b.ready=null
+  }
+ }
+ function remember(b,t){
+  const key=t.x+','+t.y
+  b.frames.delete(key);b.frames.set(key,t)
+  if(b.frames.size>6)b.frames.delete(b.frames.keys().next().value)
+  b.ready=t;b.job=null
+ }
  function survey(p){
   const [x,y]=local(p)
   const active=m&&(p.body||0)===(globalThis.groundId||0)&&p.h<=22000
@@ -163,10 +190,25 @@ const alpine=(()=>{
      const ahead=moving?Math.max(-28*s,Math.min(28*s,(v-old)*(reuse?5:16))):0
      return Math.round((v+ahead)/(16*s))*(16*s)
     }
-    const t=b.job={x:center(x,lastEye?.x),y:center(y,lastEye?.y),rev:revision,
+    const t=b.job={dirty:new Set(),x:center(x,lastEye?.x),y:center(y,lastEye?.y),rev:revision,
       sun:reuse?a.sun:sun.slice(),bare,id:++serial,data:new Uint16Array(16384),color:new Uint8Array(65536),rects:[]}
     const add=(x0,x1,y0,y1)=>{if(x1>x0&&y1>y0)t.rects.push({x0,x1,y0,y1})}
-    if(reuse){
+    const saved=b.frames.get(t.x+','+t.y)
+    if(saved&&saved.rev===revision&&saved.bare===bare&&
+       sun.every((v,i)=>Math.abs(v-saved.sun[i])<=(i===2?.08:.13))){
+     if(!saved.dirty.size){
+      remember(b,saved);cacheStats.restored++
+     }else{
+      // Publish only after every intersecting block is fresh. Use a
+      // new id so the worker and the GPU see the same atomic change.
+      t.sun=saved.sun;t.data.set(saved.data);t.color.set(saved.color)
+      for(const n of saved.dirty){
+       const i=n%8*16,j=(n>>3)*16
+       add(i,i+16,j,j+16)
+      }
+      cacheStats.patched+=saved.dirty.size
+     }
+    }else if(reuse){
      const dx=(t.x-a.x)/s,dy=(t.y-a.y)/s
      const l=Math.max(0,-dx),r=Math.min(128,128-dx),u=Math.max(0,-dy),v=Math.min(128,128-dy)
      for(let j=u;j<v;j++){
@@ -191,11 +233,12 @@ const alpine=(()=>{
       t.data.set(z.subarray(i,i+w),i)
       t.color.set(rgb.subarray(4*i,4*(i+w)),4*i)
      }
+     cacheStats.sampled+=w*(end-y0)
      budget-=w*(end-y0)
      rect.y0=end
      if(end===y1)t.rects.shift()
     }
-    if(!t.rects.length){b.ready=t;b.job=null}
+    if(!t.rects.length)remember(b,t)
    }
    const t=b.ready
    if(!t){result.push(null);continue}
@@ -1110,13 +1153,14 @@ const alpine=(()=>{
   const layers=Array.from({length:farSpans?8:6},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   function upload(layer,start,size){
-   layer.size=size
+   layer.size=size;layer.unique=0
    if(!size)return
    gl.bindBuffer(gl.ARRAY_BUFFER,layer.buffer)
    if(layer===dynamic){
     gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.STREAM_DRAW,start*16,size*16)
    }else{
     const vertices=m.weld(start,size,0)
+    layer.unique=vertices
     gl.bindVertexArray(layer.array)
     gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.DYNAMIC_DRAW,start*16,vertices*16)
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.DYNAMIC_DRAW,0,size)
@@ -1229,6 +1273,8 @@ const alpine=(()=>{
    }
    const split=m.stillEnd()
    upload(dynamic,split,count-split)
+   // The phone reads actual cached draw ranges. No second weld or GPU readback.
+   if(globalThis.fieldPhone?.active)fieldPhone.geometry(layers,spans,farSpans,dynamic.size)
    function drawLayer(index){
     const obj=layers[index],i=index<6?index:1
     if(!obj.size)return
@@ -2167,7 +2213,7 @@ const alpine=(()=>{
    hydraulicCPU+=performance.now()-mark
    return result
   },
-  survey,regional,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
+  survey,surfaceEdit,get keyframes(){return {...cacheStats,pages:bands.reduce((n,b)=>n+b.frames.size,0)}},regional,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimSpace,swimClear(q,dx,dy){

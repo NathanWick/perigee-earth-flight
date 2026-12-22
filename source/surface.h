@@ -180,7 +180,9 @@ void draw(){
    case Trees:
     cachedGrove=true;
     if(gpu)vertexLimit=CAP+groveBudget;
-    forestScene();
+    // Reserve distant trees even beside dense buildings. Use retained
+    // layer lengths so a cache hit cannot change the forest allowance.
+    forestScene(gpu?int(485000+15000*treeScale()-mn(244000,.8f*(ranges[Blocks][1]+ranges[Village][1]))):groveBudget);
     cachedGrove=false;
     // Leave space for the wind layer even on simultaneous rebuilds.
     if(gpu)vertexLimit=CAP+mn(groveBudget,count-start);

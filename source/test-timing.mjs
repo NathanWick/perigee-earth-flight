@@ -5,7 +5,7 @@ const ctx=new Proxy({},{get:()=>()=>{}})
 const el=()=>({style:{},classList:{toggle(){},remove(){}},firstChild:{},querySelector:el,getContext:()=>ctx,append(){},replaceChildren(){this.innerHTML=''},setAttribute(){}})
 const env={body:el(),createElement:el,addEventListener(){}}
 let now=0
-const [fps,scope,key,create]=Function('document','window','$','performance','const s={},alpine={},handlers={},earthBoot={state:{}};'+script('pacing').replace('return {sample,invalidate}', 'return {sample,invalidate,n,old,avg,low,stats,meter}')+'\n'+script('profiler').replace('return {get on()','return {classify,trace,bands,summary,live,get on()')+';return [pacing,costScope,handlers,frameMeter]')(env,env,el,{now:()=>now})
+const [fps,scope,key,create]=Function('document','window','$','performance','const s={},alpine={},handlers={},earthBoot={state:{}};'+script('pacing').replace('return {sample,invalidate,show}', 'return {sample,invalidate,n,old,avg,low,stats,meter}')+'\n'+script('profiler').replace('return {get on()','return {classify,trace,bands,summary,live,get on()')+';return [pacing,costScope,handlers,frameMeter]')(env,env,el,{now:()=>now})
 const close=(v,n,tol=.001)=>assert.ok(Math.abs(v-n)<tol,v+' vs '+n)
 key.F10()
 for(let i=0;i<=1500;i++){

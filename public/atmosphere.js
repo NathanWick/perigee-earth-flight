@@ -413,7 +413,9 @@ globalThis.atmosphere=(()=>{
   const dot=v=>v[0]*(dx-d[0])+v[1]*(n-d[1])+v[2]*(up-d[2])
   return [dot(p.basis[0]),dot(p.basis[1]),dot(p.basis[2])]
  }
+ let aimed=null
  function layer(p,w,h){
+  aimed=null
   load()
   const god=!!p.godSurvey
   if(p.body||p.mirror||p.tune||p.swim||!p.basis||shared()||globalThis.groundId||
@@ -422,6 +424,8 @@ globalThis.atmosphere=(()=>{
   const size=Math.min(1,820/w,480/h),W=Math.round(w*size),H=Math.round(h*size)
   const eye=p.h<8200&&typeof alpine!=='undefined'?(p.anchor??alpine.height(p))*smooth(8200,4750,p.h):0
   const cards=[]
+  const scanning=globalThis.fieldPhone?.active
+  let packet
   function card(kind,x,y,z,r,opacity,flat){
    if(opacity<.009)return
    const pos=project(p,x,y,z,eye)
@@ -430,6 +434,9 @@ globalThis.atmosphere=(()=>{
    const width=r*k,height=width*flat
    if(width<.7||left+width<0||top+height<0||left-width>=W||top-height>=H)return
    const shade=opacity*smooth(.04,.5,d/r)*smooth(.7,2,width)
+   if(scanning&&shade>.035&&(!aimed||d<aimed.depth)&&
+      ((left-W/2)/width)**2+((top-H/2)/height)**2<.55)
+    aimed={pose:p,cloud:packet,depth:d,width:W,height:H}
    if(shade>.008)cards.push({kind,left,top,width,height,shade,d})
   }
   for(const c of a.clouds){
@@ -444,6 +451,7 @@ globalThis.atmosphere=(()=>{
    const [px,py]=local(p),dist=Math.hypot(span(px-x),py-y)*Math.max(.2,Math.cos(p.lat))
    const horizon=Math.sqrt(2*R*Math.max(0,p.h+eye))+Math.sqrt(2*R*(z+1600))
    if(dist>horizon+2*r)continue
+   packet=c
    const count=18
    const vertical=Math.min(1,.18+Math.abs(p.basis[2][2]))
    const flat=vertical+(1-vertical)*Math.min(1,2400/r)
@@ -454,6 +462,10 @@ globalThis.atmosphere=(()=>{
     const u=x+1.1*rad*Math.cos(phi)+c.vx*drift,v=y+.68*rad*Math.sin(phi)+c.vy*drift
     card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*(.51+.48*rand(i+1)),flat)
    }
+  }
+  if(aimed){
+   aimed.cards=cards.length
+   aimed.cloud={...aimed.cloud,...position(aimed.cloud,t)}
   }
   visible=cards.length
   if(!cards.length)return
@@ -541,6 +553,6 @@ globalThis.atmosphere=(()=>{
   }
   ctx.restore()
  }
- return {emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
+ return {get aimed(){return aimed},emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,visible}}}
 })()

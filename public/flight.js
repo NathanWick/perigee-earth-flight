@@ -72,7 +72,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=175':'world.js?v=175')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=176':'world.js?v=176')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  // A reduced climate field is enough for software flight. Copy once,
  // never transfer the engine's memory or send a survey per frame.
@@ -206,6 +206,18 @@ function requestScene(){
   }
   return {step,dx,dy,weight}
  })
+ if((q.body||0)===(globalThis.groundId||0)){
+  const changes=globalThis.godMode?.surface?.(q)
+  if(changes&&(worker!==changeWorker||changes!==sentChanges)){
+   published=true
+   const prior=worker===changeWorker?sentChanges:null
+   worker.postMessage({changes:changes.map(t=>{
+    const index=prior?.indexOf(t)??-1
+    return index<0?t:index
+   })})
+   sentChanges=changes;changeWorker=worker
+  }
+ }else if(sentChanges){published=true;worker.postMessage({changes:[]});sentChanges=null}
  if(!published&&q.mapPose&&scene&&frame?.mapPose===q.mapPose&&frame?.snowState?.join()===q.snowState?.join())return
  let turn=Math.max(Math.abs(s.bank),Math.abs((frame?.pitch??q.pitch)-q.pitch)*12)
  movement=Math.max(movement*.73,turn)
@@ -218,12 +230,6 @@ function requestScene(){
  let factor=Math.min(1,Math.sqrt(budget/W/H))
  q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
  if(!q.body&&q.h<22000&&alpine.survey)q.survey=alpine.survey(q)
- if((q.body||0)===(globalThis.groundId||0)){
-  const changes=globalThis.godMode?.surface?.(q)
-  if(changes&&(worker!==changeWorker||changes!==sentChanges)){
-   worker.postMessage({changes});sentChanges=changes;changeWorker=worker
-  }
- }else if(sentChanges){worker.postMessage({changes:[]});sentChanges=null}
  renderStart=performance.now();rendering=true;worker.postMessage({...q,solar:undefined})
 }
 // Lens sprites are immutable. Scale their cached pixels rather than building
@@ -573,7 +579,7 @@ function draw(){
  }
  if(!gpuRender)globalThis.atmosphere?.airborne?.(ctx,p,W,H,alpha)
  if((fresh.body||0)===(globalThis.groundId||0)&&globalThis.godMode?.active)globalThis.godMode?.overlay(fresh,alpha)
- if(fresh.pinFlight)return sceneSource(alpha,before)
+ if(fresh.pinFlight){globalThis.fieldPhone?.draw(ctx,fresh,W,H,alpha);return sceneSource(alpha,before)}
  if(fresh.surfaceCrew)alpine.surfaceCrew(fresh)
  landingWake(fresh)
  globalThis.worldEvents?.exposure?.(fresh)
@@ -608,6 +614,7 @@ function draw(){
  if(s.walk&&typeof fieldcraft!=='undefined')fieldcraft.drawBuild?.(fresh)
  compass()
  if(s.skydive)dropHUD(fresh)
+ globalThis.fieldPhone?.draw(ctx,p,W,H,alpha)
  return sceneSource(alpha,before)
 }
 function entry(p){
@@ -1567,6 +1574,9 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.spadeMode==='Level'){if(!e.repeat)forge.grade.choose();e.preventDefault();return}
  if(!paused&&!panel&&!e.ctrlKey&&!e.shiftKey&&globalThis.playControls?.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&globalThis.garden?.groundKey(k)){e.preventDefault();return}
+ if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyP'&&globalThis.fieldPhone){
+  e.preventDefault();if(!e.repeat)fieldPhone.toggle();return
+ }
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyJ'){e.preventDefault();globalThis.garden?.onFoot();return}
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyU'&&!e.repeat&&globalThis.fieldCheck?.unwrap?.()){e.preventDefault();return}
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyI'&&!e.repeat&&trail.assess()){e.preventDefault();return}

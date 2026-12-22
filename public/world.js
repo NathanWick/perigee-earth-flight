@@ -90,7 +90,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=175')
+    let child=new Worker('world.js?terrain&v=176')
     child.postMessage({coast:coastData,islands,rivers,climate:snowGrid,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)
@@ -909,7 +909,7 @@ onmessage=e=>{
   return
  }
  if(e.data.changes){
-  changes=e.data.changes
+  changes=e.data.changes.map(t=>typeof t==='number'?changes[t]:t)
   if(!shard)for(const child of pool)child.postMessage(e.data)
   return
  }

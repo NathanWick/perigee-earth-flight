@@ -142,7 +142,7 @@ const pacing=(()=>{
   pane.hidden=!on;toggle.setAttribute('aria-pressed',String(on))
   toggle.firstChild.nodeValue=on?'Hide graph':'Frame graph'
  }
- try{show(((globalThis.worldVault||localStorage).getItem('pg.fps')??(innerWidth<760?'off':'on'))==='on')}catch{show(true)}
+ try{show(((globalThis.worldVault||localStorage).getItem('pg.fps')??'off')==='on')}catch{show(true)}
  handlers.F3=toggle.onclick=()=>{show(pane.hidden);try{(globalThis.worldVault||localStorage).setItem('pg.fps',pane.hidden?'off':'on')}catch{}}
  document.addEventListener('visibilitychange',invalidate)
  function graph(r){
@@ -183,8 +183,8 @@ const pacing=(()=>{
   if(!pane.hidden&&!diagnostic){
    const gauge=globalThis.waterGauge
    if(gauge)gauge.target=null
-   sampleLabel.textContent=typeof fieldcraft!=='undefined'?fieldcraft.inspectText?.(30,gauge)||'':''
-   gauge?.sample(t)
+   sampleLabel.textContent=globalThis.fieldPhone?.active?'':typeof fieldcraft!=='undefined'?fieldcraft.inspectText?.(30,gauge)||'':''
+   if(!globalThis.fieldPhone?.active)gauge?.sample(t)
    n.textContent=value
    low.textContent=worst+' · '+fps(1000/r.peak)+' fps'
    pane.classList.toggle('hitch',hitch)
@@ -202,5 +202,5 @@ const pacing=(()=>{
   const label=(mode||'Waiting for scene')+' · '+value+' fps (250 ms) · '+worst+' worst (2s)'
   if(previousLabel!==label){$('renderer').textContent=label;previousLabel=label}
  }
- return {sample,invalidate}
+ return {sample,invalidate,show}
 })()

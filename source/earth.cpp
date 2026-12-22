@@ -948,7 +948,9 @@ namespace approach {
   if(!spacing)spacing=128;
   if(!right)right=128; // Full rows for the offline bake.
   if(left<0||left>=right||right>128||first<0||end>128)return;
-  watershed::Regional scope(spacing>=128);
+  // Nested approach grids must agree at shared vertices, even where a
+  // narrow watershed cuts a coarse sample. Continental pages stay separate.
+  watershed::Regional scope(false);
   float old=params[131];params[131]=bare;
   V lamp=norm({sx,sy,mx(.11f,sz)});
   for(int j=first;j<end;j++)for(int i=left;i<right;i++){
@@ -1734,12 +1736,12 @@ API(slide) void slide(float x,float y,float dx,float dy){
  params[120]=dx;params[121]=dy;
 }
 #include "race-markers.h"
-void forestScene(){
+void forestScene(int allowance=groveBudget){
  if(planet::barren())return;
  const int groveStart=count;
  raceway::markers();
  if(!shadowPass&&interaction::recording)interaction::scene[0].begin();
- if(!regions::cleared(X,Y,1205))woodland::draw();
+ if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
  if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
  for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
  float reach=2240*rangeScale+15;
@@ -1769,7 +1771,7 @@ void forestScene(){
    // stable transition distance so a hillside never switches as a unit.
    float far=root(d*d+sq(.88f*h));
    if((far>woodland::branchReach()*(.86f+.28f*rand1(id+74))||
-       (d>28&&count-groveStart>groveBudget*3/4))&&
+       (d>28&&count-groveStart>allowance*3/4))&&
       !grove::gone(p.x,p.y)&&!grove::active(p.x,p.y)){
     if(visible({p.x,p.y,v.z+p.h*.5f},p.h)&&!woodland::blocked(p,v.z)){
      if(!v.species)v.species=1+treeKind(p.x,p.y,p.h,id,v.z);
@@ -1780,7 +1782,7 @@ void forestScene(){
  };
  // Retained trees have a fixed share, independent of the number of
  // terrain triangles in this particular view or cache refresh.
- int limit=cachedGrove?groveStart+(gpu?groveBudget:261000):CAP-130000;
+ int limit=cachedGrove?groveStart+(gpu?allowance:261000):CAP-130000;
  for(int ring=0;ring<=r&&count<limit;ring++){
   for(int i=-ring;i<=ring;i++){
    plot(cx+i,cy-ring);

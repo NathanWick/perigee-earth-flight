@@ -652,7 +652,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  earthFS:`
  uniform float footprint;
  uniform int changedCount;
- uniform vec3 changed[32]; // chart centre and inverse diameter
+ uniform vec4 changed[32]; // centre, inverse diameter, persistent atlas slot
  // Use the actual ground intersection. New sea inherits the same glint,
  // clouds and optical depth as the adjoining natural shoreline.
  vec4 changedSurface(vec2 point,float px){
@@ -667,7 +667,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    // world coastline. Interpolate coverage and premultiplied tint
    // together, then unpremultiply once after choosing the best page.
    vec2 address=(uv+vec2(.5))*.5;
-   float layer=float(3+i),width=px*64.*changed[i].z;
+   float layer=changed[i].w,width=px*64.*changed[i].z;
    vec4 sampleBed;
    if(width<1.){
     vec2 lo,hi;
@@ -1404,6 +1404,45 @@ function hullPose(p,aspect){
  center[1]=mix(center[1],(-4.2+z*Math.sin(p.pitch))/Math.cos(p.pitch),ground)
  return {center,body}
 }
+// Rebuild the chain belonging to a single RGBA layer. A global
+// generateMipmap here would invalidate 37 other slices on every edit.
+// Edit pages occupy the middle 64² texels, including transparent edges.
+function surfaceAtlas(gl){
+ const slots=new Map(),sizes=Array.from({length:8},(_,i)=>new Uint8Array(4*(128>>i)**2))
+ function upload(layer,rgba){
+  let src=rgba
+  if(src.length===64*64*4){
+   src=sizes[0]
+   for(let y=0;y<64;y++)src.set(rgba.subarray(y*256,y*256+256),(32+y)*512+128)
+  }
+  for(let level=0,n=128;n;n>>=1,level++){
+   gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,level,0,0,layer,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,src)
+   if(n===1)break
+   const dst=sizes[level+1],stride=4*n
+   let k=0
+   for(let j=0;j<n;j+=2)for(let i=j*stride;i<(j+1)*stride;i+=8)
+    for(let c=i;c<i+4;c++)dst[k++]=(src[c]+src[c+4]+src[c+stride]+src[c+stride+4]+2)>>2
+   src=dst
+  }
+ }
+ function update(tiles){
+  const keep=new Set(tiles)
+  for(const t of slots.keys())if(!keep.has(t))slots.delete(t)
+  const used=new Set(slots.values())
+  const data=new Float32Array(tiles.length*4)
+  let next=3
+  for(const [i,t] of tiles.entries()){
+   if(!slots.has(t)){
+    while(used.has(next))next++
+    upload(next,new Uint8Array(t.pixels.buffer,t.pixels.byteOffset,t.pixels.byteLength))
+    slots.set(t,next++)
+   }
+   data.set([t.x,t.y,.5/t.r,slots.get(t)],4*i)
+  }
+  return data
+ }
+ return {upload,update}
+}
 async function buildRenderer(gl,fixedResolution=false){
  function program(name){
   let prog=gl.createProgram()
@@ -1571,6 +1610,7 @@ async function buildRenderer(gl,fixedResolution=false){
  const tint=gl.createTexture()
  gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,8,gl.RGBA8,128,128,38)
+ const atlas=surfaceAtlas(gl)
  let sentChanges
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
@@ -1670,7 +1710,6 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.uniform4f(earth.loc.chartOrigin,x,y,x%8192,y%8192)
   }
   const patchData=typeof alpine!=='undefined'&&alpine.survey?alpine.survey(p):null
-  let dirty=false
   for(let i=0;i<3;i++){
    const page=i?patchData?.children[i-1]:patchData
    const loc=earth.loc[names[i]]
@@ -1679,8 +1718,8 @@ async function buildRenderer(gl,fixedResolution=false){
     gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D_ARRAY,patch)
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,128,128,1,gl.RED_INTEGER,gl.UNSIGNED_SHORT,page.data)
     gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,128,128,1,gl.RGBA,gl.UNSIGNED_BYTE,page.color)
-    surveyId[i]=page.id;dirty=true
+    atlas.upload(i,page.color)
+    surveyId[i]=page.id
    }
    gl.uniform4f(loc,page.dx,page.dy,page.weight,patchData.eye)
   }
@@ -1691,24 +1730,18 @@ async function buildRenderer(gl,fixedResolution=false){
    regionData.set([page.dx,page.dy,page.step,page.weight],4*i)
    if(regionalId[i]===page.id)continue
    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
-   gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,35+i,128,128,1,gl.RGBA,gl.UNSIGNED_BYTE,page.color)
-   regionalId[i]=page.id;dirty=true
+   atlas.upload(35+i,page.color)
+   regionalId[i]=page.id
   }
   gl.uniform4fv(earth.loc['regionalPages[0]'],regionData)
   const changes=(p.body||0)===(globalThis.groundId||0)&&globalThis.godMode?.surface?.(p)
   gl.uniform1i(earth.loc.changedCount,changes?.length||0)
   if(changes&&changes!==sentChanges){
-   const previous=sentChanges
    sentChanges=changes
-   if(changes.length){
-    gl.uniform3fv(earth.loc['changed[0]'],new Float32Array(changes.flatMap(t=>[t.x,t.y,.5/t.r])))
-    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
-    for(const [i,t] of changes.entries())if(previous?.[i]!==t)
-     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,32,32,3+i,64,64,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(t.pixels.buffer))
-    dirty=true
-   }
+   gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tint)
+   const placement=atlas.update(changes)
+   if(placement.length)gl.uniform4fv(earth.loc['changed[0]'],placement)
   }
-  if(dirty)gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
   gl.uniform1f(earth.loc.footprint,showHull&&!p.walk?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
   gl.bindVertexArray(globeVAO);if(typeof costScope!=='undefined'&&costScope.on)costScope.space(gl,'Planet / clouds',()=>gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0));else gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
   gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)

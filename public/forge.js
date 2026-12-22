@@ -717,6 +717,7 @@ const forge=(()=>{
   const size=[3,6,10].indexOf(r),fine=!explosive&&size>=0&&kind<47&&Math.abs(x)<=16000000&&(!surveyed||Math.abs(gradeCm)<=400000)
   const op=fine?[23,20,29][kind-44]+size:kind
   const v=fine?(kind===46?gradeCm??Math.round(m.terrainLevel(x,y)*100):0):surveyed?[r,gradeCm]:kind===45?-r:r
+  const before=m.worldRevision?.()
   if(op===44&&typeof fieldcraft!=='undefined')fieldcraft.prepareImpact?.()
   if(Array.isArray(v)?!m.levelRegion(x,y,...v):Math.abs(v)>(fine?400000:1500000)||!m.edit(x,y,v,op))return null
   const burned=kind===48&&Math.floor(globalThis.garden?.days||0)
@@ -724,6 +725,7 @@ const forge=(()=>{
   rendered.push(item);submit(item)
   if(kind===48)m.hotGround?.(x,y,r)
   if(kind<47)fieldcraft.wakeGround?.(x,y,r)
+  if(typeof alpine!=='undefined')alpine.surfaceEdit?.(before,x,y,r)
   return item[0]
  }
  function undo(impactOnly=false){

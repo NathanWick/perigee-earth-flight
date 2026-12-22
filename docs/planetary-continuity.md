@@ -1,3 +1,5 @@
+> Build 176 supersedes the three-corner canopy and survey cache described here. See [the current implementation](field-phone-and-keyframes.md).
+
 # Build 175 · Forests from the ground to orbit
 
 Build 174 at `a2804f9` on `work/timber-v74` is the control. The experimental branch is `graphics/planetary-continuity`. This pass addresses tree silhouettes, terrain colour, seasonal coverage and survey scheduling. It keeps the simulation clock, save format, networking, tree positions and gameplay settings intact.

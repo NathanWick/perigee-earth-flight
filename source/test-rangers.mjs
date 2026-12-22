@@ -15,7 +15,7 @@ function notify(v){log=v}
 function menu(v){paused=v}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
 trail.attach(m,c)
-assert.deepEqual($('belt').children.map(b=>b.id),[0,5,12,13,1,2,3,4,8,9].map(i=>'tool'+i))
+assert.deepEqual($('belt').children.map(b=>b.id),[0,5,12,13,1,2,3,4,8,9,14].map(i=>'tool'+i))
 fieldcraft.lit=true
 globalThis.garden={walking:false,onFoot(packet){this.walking=true;this.sowing=packet},leave(){this.walking=false}}
 trail.select(5);trail.cycle(1);assert(garden.walking)
@@ -29,7 +29,11 @@ trail.select(12);assert(!trail.removing,'hoe must suppress the laser preview')
 garden.leave();assert(trail.removing)
 delete globalThis.garden
 trail.select(0)
-for(const i of [5,1,2,3,4,8,9,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+for(const i of [5,1,2,3,4,8,9,14,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+trail.select(14)
+assert(trail.phone);assert.equal(trail.kit()[0],0)
+assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
+assert(trail.press('pad'));assert.equal(trail.selected,0)
 for(const expected of ['Clear','Dig','Fill','Level','Dev','Cavern','Clear']){
  trail.key('Digit9')
  assert.equal(trail.spadeMode||trail.beamMode,expected)

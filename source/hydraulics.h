@@ -73,7 +73,7 @@ API(drawLitres) float drawLitres(double x,double y,float z,float litres){
  float depth=waterDepth(i,j);
  if(depth<=.0001f)return 0;
  auto b=habitat(i,j);
- bool sea=land(i,j)<.12f||regions::tide(i,j)||(b.kind==9&&stream(b)<0);
+ bool sea=land(i,j)<.12f||regions::tide(i,j);
  bool river=(reach::streamId(b)>=0&&stream(b)<0)||district::channel(i,j)<0;
  if(!sea&&!river)return 0;
  return mn(litres,depth*1000);

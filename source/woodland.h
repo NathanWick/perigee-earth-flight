@@ -134,7 +134,7 @@ template<typename Test> bool visit(float x,float y,float reach,Test test){
   if(auto p=at(i,j))if(test(p->tree,p->id))return true;
  return false;
 }
-void draw();
+void draw(int allowance);
 void floor();
 }
 

@@ -419,3 +419,9 @@ body:has(#itemDial[open]) #godBar,#godView:has(#godSites:not([hidden])) :is(#god
  #godView #eventHint{font-size:12px;line-height:1.24}
  #godView #godBar:has(#eventSetup:not([hidden])):not(.dialOpen){max-height:calc(100dvh - 96px);gap:5px}
 }
+
+/* Keep time and zoom usable together, including the compact scale. */
+#godClock{display:flex;align-items:center;gap:4px;grid-column:1/-1}
+#godClock::before{content:attr(data-keys);font:12px Space,system-ui;color:#b4d9e9;margin-right:3px}
+#godView #godScale #godClock button{min-width:30px;padding:4px 7px}
+#godView #godScale #godClock button:nth-child(2){min-width:103px;color:#85f5dc}

@@ -3,10 +3,14 @@
 // even if the edit or the pour touches just one metre at the shore.
 float standingDepth(int x,int y){
  auto b=habitat(x,y);
- // Salt lagoons share the ocean boundary condition. Inland streams
- // have an upstream supply. Neither belongs to a closed fresh basin.
- if(!b.w||b.kind==9||reach::streamId(b)>=0)return 0;
- float edge=stream(b);
+ // Salinity does not establish a hydraulic connection. An enclosed
+ // lagoon and a bathing pool both spend their surveyed depth once.
+ float edge=commons::bank(x,y);
+ if(b.w){
+  float r=stream(b);
+  if(r<0&&reach::streamId(b)>=0)return 0;
+  edge=mn(edge,r);
+ }
  if(edge>=0||land(x,y)<.12f||district::channel(x,y)<0)return 0;
  return basinDepth(x,y,edge,false);
 }

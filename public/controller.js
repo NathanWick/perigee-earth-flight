@@ -439,6 +439,9 @@ const pad=(()=>{
   else closeWheel()
  }
  function wheelKey(e){
+  // The survey hides the HUD, so its invisible wheel cannot own Tab or
+  // consume the next controller poll.
+  if(globalThis.godMode?.active)return
   if(e.metaKey||e.ctrlKey||e.altKey)return
   const k=e.code
   if(!keyboardWheel){
@@ -596,6 +599,7 @@ const pad=(()=>{
   return true
  }
  function poll(now){
+  if(globalThis.godMode?.active&&(keyboardWheel||downAt!=null||shoulder))closeWheel()
   if(keyboardWheel){
    if(paused||panel||s.trip||s.homing||s.exitHop||wheel.dataset.mode!==(s.walk?'walk':'ship'))closeWheel()
    else return
@@ -628,6 +632,11 @@ const pad=(()=>{
   owner=s;travelMode=modeKey
   if(!btn[7]||paused||panel||!s.wings||typeof trail==='undefined'||!trail.aerial)raking=false
   if(document.hidden||!document.hasFocus()){walkReset();ready=false;return}
+  // Entering from a wheel or regaining focus normally waits for a
+  // fully neutral pad. A drifting stick must not block a fresh zoom or
+  // exit press. Carried triggers still need a release before rearming.
+  if(!ready&&globalThis.godMode?.active&&
+     (pressed[9]||pressed[1]||pressed[6]||pressed[7]))ready=true
   if(!ready){
    if(!btn.some(Boolean)&&!x&&!y&&!look&&!pitch)ready=true
    return
@@ -698,6 +707,10 @@ const pad=(()=>{
   if(pressed[10]&&!placing&&downAt==null&&!(btn[4]&&btn[5])&&!s.trip&&!s.homing&&
      !(s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.joining))toggleRun()
   if(pressed[8]){openPanel(s.body===0?'reserves':'atlas');return}
+  // Keep the calendar available even during transfers where the main
+  // wheel is locked. A lone arrow still controls the camera or landing.
+  if(!s.walk&&!btn[4]&&btn[5]&&downAt==null&&(pressed[14]||pressed[15])&&
+     globalThis.playControls?.clockStep?.(pressed[15]?1:-1))return
   if(s.trip||s.exitHop)return
   if(s.skydive){
    if(pressed[0])leap()

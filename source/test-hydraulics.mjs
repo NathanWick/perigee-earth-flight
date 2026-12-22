@@ -71,3 +71,18 @@ tick(3)
 near(m.floodVolume()+m.floodOut(),balance,.02)
 assert(m.waterDepth(...lake)>.01)
 console.log('Live rivers and sea supply a boundary, while a closed lake spends and redistributes its finite inventory')
+
+// A real open sea is distinguishable from a river and a lake survey
+// without marking every inland wet swath as an upstream source.
+function sourceAt(x,y){
+ const address=m.waterSurvey(Math.round(x),Math.round(y))
+ return new Float32Array(m.memory.buffer,address,8).slice()
+}
+assert.equal(sourceAt(...sea)[0],2)
+for(const site of [stream,reserve]){
+ const [kind,n]=sourceAt(...site)
+ assert.equal(kind,3)
+ assert(n>10)
+}
+assert.equal(sourceAt(-206461,318985)[0],4,'Lake Mead cross-section alone cannot prove a river path')
+assert.equal(sourceAt(7200,130)[0],1)

@@ -1,0 +1,20 @@
+#fieldPhone{
+ position:absolute;right:var(--edge,14px);top:48%;transform:translateY(-50%);
+ box-sizing:border-box;width:263px;padding:20px 14px 13px;border:6px solid #101a24;
+ border-radius:29px;background:linear-gradient(165deg,#12353e,#081523 58%);
+ color:#e6f6fa;box-shadow:0 0 0 2px #7598a3,0 10px 24px #00131f70;
+ font:11px/1.52 Mono;letter-spacing:0;pointer-events:none;z-index:6
+}
+#fieldPhone:before{content:"";position:absolute;top:4px;left:40%;width:20%;height:6px;border-radius:5px;background:#050e14}
+#fieldPhone header{font-size:10px;letter-spacing:.13em;color:#b5d5df}
+#fieldPhone header span{float:right;color:#72f7ce}
+#fieldPhone h3{font:17px Space;margin:10px 0 6px;color:#fff}
+#fieldPhone section,#fieldPhone footer{white-space:pre-line;overflow-wrap:anywhere}
+#fieldPhone footer,#hud #fieldPhone #pacing{border:0;border-top:1px solid #a5d9e039;margin:9px 0 0;padding:8px 0 0;color:#92d8df}
+body #hud #fieldPhone #pacing{position:static;transform:none;width:auto;background:none;border-radius:0}
+body #hud #fieldPhone #pacing canvas{display:block;height:39px!important}
+#fieldPhone :is(.fpsKey em,#groundSample,#waterGauge,#pacing small){display:none}
+#hud:has(#padWheel:not([hidden])) #fieldPhone{visibility:hidden}
+@media(max-height:650px),(max-width:750px){#fieldPhone{transform:translateY(-50%) scale(.81);transform-origin:right center}}
+@media(max-height:450px),(max-width:540px){#fieldPhone{transform:translateY(-50%) scale(.64)}}
+body #hud #fieldPhone header{position:static;display:flex;justify-content:space-between;align-items:center;width:auto;margin:0;padding:0;background:none;border:0}

@@ -20,6 +20,15 @@ double escaped;
 U lastEdit;
 int lakeCells[capacity*64],lakeCount,revisionTick;
 bool regroup;
+// One tick of boundary transfers, by natural donor or receiving cell.
+// No saved state or per-frame polling. A sleeping lake has zero flux.
+struct Exchange{int tick;float in,out;};
+Exchange exchanges[capacity*64];
+void record(int k,float in,float out){
+ auto &e=exchanges[k];
+ if(e.tick!=revisionTick)e={revisionTick};
+ e.in+=in;e.out+=out;
+}
 // A passive flow meter for a cross section of a finite release. Integrate
 // the actual signed face transfers, including substeps between draws.
 struct Gauge{int x,y,r;double volume,joules;};
@@ -70,6 +79,7 @@ void discard(){
  passage::clearDose();
  if(!on)return;
  on=awake=limited=false;count=quiet=0;escaped=0;
+ memset(exchanges,0,used*64*sizeof(Exchange));
  memset(pool,0,used*64*sizeof(Cell));memset(chain,0,sizeof chain);
  size=used=lakeCount=revisionTick=0;regroup=false;stored=false;++epoch;
 }
@@ -172,7 +182,11 @@ void emit(){
   }
   for(int v=-reach;v<=reach;v++)for(int u=-reach;u<=reach;u++){
    int k=id(s.x+u,s.y+v);auto &p=pool[k];
-   if(!p.wall&&norm>0&&weight(u,v)>0){list(k);p.water+=rate*weight(u,v)/norm;patches[k>>6].stamp=epoch+1;}
+   if(!p.wall&&norm>0&&weight(u,v)>0){
+    float dose=rate*weight(u,v)/norm;
+    if(p.natural)record(k,dose,0);
+    list(k);p.water+=dose;patches[k>>6].stamp=epoch+1;
+   }
   }
   if(!norm)escaped+=rate;
   s.amount-=rate;
@@ -302,6 +316,8 @@ bool tick(){
     meter.volume+=dx[j]*flux;
     meter.joules+=dx[j]*9810.*flux*dh;
    }
+   if(p.natural&&!q.natural)record(k,0,flux);
+   if(q.natural&&!p.natural)record(b,flux,0);
    p.delta-=flux;q.delta+=flux;list(b);moved+=flux;
    p.u+=dx[j]*flux;p.v+=dy[j]*flux;
   }

@@ -23,6 +23,7 @@ globalThis.godMode=(()=>{
  let editing=false,readOnly=false,placesOpen=false,choice=0
  let incoming=null,experiment=null,tilt=0,heading=0
  let pose,originView,footing,lat,lon,h,goal,transition,tool=0,radius=2,manualSize=false,dragging,confirm='',until=0,usingPad=false
+ const zoomNotice='Release zoom before applying'
  const readout=(msg,ms=2200)=>{$('godMessage').textContent=msg;until=performance.now()+ms}
  // A draft is a single undoable river. Pointer and controller points
  // stay anchored in chart metres through panning, tilt and zoom.
@@ -217,7 +218,7 @@ globalThis.godMode=(()=>{
  Array.from($('levelOptions').children).forEach((b,i)=>b.onclick=()=>gradeOptions(i))
  const brushDial=createActionDial($('godActions'),$('godApply'))
  const refs=Array.from($('levelOptions').children)
- let brushShoulder=false,brushUsed=false
+ let brushShoulder=false,brushUsed=false,nextBrush=false
  const mainBrush=['brushTools','godBig','godUndo','godSmall'].map($)
  const marks=['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   'M12 4v16M4 12h16','M9 4 3 10l6 6M4 10h10a6 6 0 0 1 6 6v4','M4 12h16',
@@ -228,7 +229,7 @@ globalThis.godMode=(()=>{
  })
  $('brushTools').onclick=()=>select(tool,true)
  function select(i,browse=false){
-  brushShoulder=brushUsed=false
+  nextBrush=brushShoulder=brushUsed=false
   brushDial.clear()
   menuOpen=false;terrainOpen=browse;dwell=0
   $('godTabs').hidden=true
@@ -259,15 +260,50 @@ globalThis.godMode=(()=>{
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'+name
   b.onclick=()=>select(i);$('godTools').append(b)
  })
+ // A local calendar control stays visible when the survey hides the HUD.
+ const clock=document.createElement('span')
+ clock.id='godClock'
+ function clockButton(text,title,step){
+  const button=document.createElement('button')
+  button.textContent=text
+  button.title=title
+  button.setAttribute('aria-label',title)
+  button.onclick=()=>playControls.clockStep(step)
+  clock.append(button)
+  return button
+ }
+ const slower=clockButton('‹','Slower calendar (Page Down)',-1)
+ const normal=clockButton('Time · 1×','Restore normal time',0)
+ const faster=clockButton('›','Faster calendar (Page Up)',1)
+ $('godScale').append(clock)
+ function showClock(){
+  const hidden=!globalThis.playControls||garden.clockBlocked
+  if(clock.hidden!==hidden)clock.hidden=hidden
+  if(clock.hidden)return
+  const label='Time · '+garden.speed
+  const keys=usingPad?(typeof pad!=='undefined'?pad.legend('RB + ← →'):'RB + ← →'):'PgDn / PgUp'
+  if(normal.textContent===label&&clock.dataset.keys===keys)return
+  normal.textContent=label;clock.dataset.keys=keys
+  slower.disabled=garden.activeRate(garden.clockSteps[0])
+  faster.disabled=garden.activeRate(garden.clockSteps.at(-1))
+ }
  function scale(value){
-  if(!pose||transition)return
+  if(!pose||!Number.isFinite(value)||transition?.exit||transition?.type==='rise'&&experiment)return
+  // Local navigation can interrupt Locate or the opening flyover.
+  // Scripted sandbox setup and the final return must finish.
+  transition=null
   // A single high-refresh trigger tick is smaller than the old 3.5%
   // snap band. Only snap inward, and cancel entry on the first outward tick.
-  if(!Number.isFinite(value))return
   goal=value<goal&&value<=low*1.035?low:clamp(low,high,value)
   if(goal>low)resetHold()
   if(!draft.length)manualSize=false
   confirm=''
+ }
+ function zoomBy(logStep){
+  // Reverse from the visible height instead of unwinding an old target
+  // (e.g. a tap on Continent followed by a pull on the inward trigger).
+  const from=transition||(goal-h)*logStep<0?h:goal
+  scale(from*Math.exp(logStep))
  }
  function resize(d){
   if(transition)return
@@ -354,7 +390,7 @@ globalThis.godMode=(()=>{
    fromLat:pose.lat,fromLon:pose.lon,fromYaw:pose.yaw,fromPitch:pose.pitch,exit}
   tilt=heading=0
   originView=target;goal=exit?Math.max(1,originView.h):85;manualSize=false
-  readout(exit?'Returning to player':'Locating player',1700)
+  readout(exit?'Returning to player · '+(usingPad?(typeof pad!=='undefined'?pad.legend('Start'):'Start'):'Esc')+' to skip':'Locating player',1700)
  }
  // Stopping at minimum height is safe. Only a sustained physical input
  // can enter the world. A slider change or inertial wheel scroll never can.
@@ -403,6 +439,7 @@ globalThis.godMode=(()=>{
  }
  function finish(){
   if(experiment){$('basinMeter').hidden=true;experiment=null}
+  nextBrush=brushShoulder=false
   resetHold();closeSites();$('godPins').hidden=true
   root.hidden=true;document.body.classList.remove('god-view')
   incoming=null;impacts.clear();smoke.clear()
@@ -416,7 +453,7 @@ globalThis.godMode=(()=>{
  function apply(){
   if(!pose||transition||incoming||!editing||placesOpen||dial())return
   const [x,y]=center(),r=sizes[radius],signature=[x,y,r,tool].join('/')
-  if(Math.abs(Math.log(h/goal))>.02)return readout('Let the zoom settle first',900)
+  if(Math.abs(Math.log(h/goal))>.02)return readout(zoomNotice,900)
   if(tool===7)return globalThis.garden?.work()
   if(tool===6)return globalThis.worldEvents?.pick([x,y],readout,descend)
   if(tool===5)return addPoint([x,y])
@@ -464,11 +501,13 @@ globalThis.godMode=(()=>{
   forge.undo();impacts.delete(last.op[0]);smoke.delete(undoIds.pop());globalThis.atmosphere?.cancel?.(last.op[0]);invalidate();readout('Terrain restored')
  }
  function present(){
+  showClock()
   const ready=!transition
   if(experiment){
    const msg=experiment.read()
    if($('basinDepth').textContent!==msg)$('basinDepth').textContent=msg
   }
+  if($('godMessage').textContent===zoomNotice&&Math.abs(Math.log(h/goal))<=.02)readout('')
   if(performance.now()>until&&$('godMessage').textContent){readout('');confirm=''}
   if(!manualSize){
    radius=0
@@ -557,12 +596,15 @@ globalThis.godMode=(()=>{
    const rate=dt*h*.65
    move((key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'))*rate,(key('KeyW','ArrowUp')-key('KeyS','ArrowDown'))*rate)
    const direction=key('Minus','NumpadSubtract')-key('Equal','NumpadAdd')
-   if(direction)scale(goal*Math.exp(dt*direction*2))
+   if(direction)zoomBy(dt*direction*2)
    const delta=clamp(-dt*2.4,dt*2.4,Math.log(goal/h)*(1-Math.exp(-dt*5)))
    h*=Math.exp(delta)
    if(Math.abs(h-goal)<.0001*h)h=goal
    checkHold(dt,direction<0)
   }
+  // Require a fresh poll for every step of hold-to-enter. A disconnected
+  // controller or another modal taking input cannot finish a prior hold.
+  zoomPressed=false
   s.time+=dt
   if(editing&&!dial()&&tool===7)globalThis.garden?.inspect(...center(),h,!transition&&!placesOpen,dt,readout)
   else globalThis.garden?.elapse(dt)
@@ -597,10 +639,21 @@ globalThis.godMode=(()=>{
    else if(edge[0])$('siteChoices').children[choice]?.click()
    return
   }
-  zoomPressed=!!btn[7]&&!btn[6]&&!placesOpen&&!transition
+  if(edge[9])return transition?.exit?finish():travel(true)
   if(edge[1])return back()
   // All tool dials share zoom, even when they consume stick input.
-  if(btn[6]||btn[7])scale(goal*Math.exp((btn[6]?1:-1)*dt*2.1))
+  if(!!btn[6]!==!!btn[7])zoomBy((btn[6]?1:-1)*dt*2.1)
+  zoomPressed=!!btn[7]&&!btn[6]&&!transition
+  // A tap cycles brushes on release. A time chord never changes tools.
+  if(edge[5])nextBrush=editing&&!transition&&!dial()&&tool<6
+  if(btn[5]&&(edge[14]||edge[15])){
+   nextBrush=false
+   if(playControls.clockStep(edge[15]?1:-1))return
+  }
+  if(!btn[5]&&nextBrush){
+   nextBrush=false
+   if(editing&&!transition&&!dial()&&tool<6)select((tool+1)%6)
+  }
   if(stickLatch){
    if(!btn[4]||Math.hypot(turn,look)<.36)stickLatch=false
    else turn=look=0
@@ -628,8 +681,7 @@ globalThis.godMode=(()=>{
     if(dwell>=1){stickLatch=true;return choose()}
    }else dwell=0
    $(dial()).style.setProperty('--progress',dwell+'turn')
-   if(edge[9])travel(true)
-   else if(edge[8]||edge[17]||edge[10])showSites()
+   if(edge[8]||edge[17]||edge[10])showSites()
    return
   }
   if(editing&&!transition&&tool<6){
@@ -655,14 +707,12 @@ globalThis.godMode=(()=>{
   }
   if(editing&&!transition&&tool===7&&globalThis.garden?.pad(edge,turn,look,dt))return
   if(editing&&tool===6&&!transition&&globalThis.worldEvents?.pad(edge,apply))return
-  if(edge[9])return travel(true)
   if(edge[8]||edge[17]||edge[10])return showSites()
   if(transition)return
   if(edge[14])return editing?back():toggle()
   if(edge[2])return editing&&tool===5?carve():travel(false)
   if(!editing)return
   if(edge[15]&&tool<6)return tool===2?gradeOptions([4,0,3,1,2][forge.mapGrade.mode]):select(6)
-  if(tool<6&&(edge[4]||edge[5]))select((tool+(edge[4]?-1:1)+6)%6)
   if(edge[12]||edge[13])resize(edge[12]?1:-1)
   if(edge[0])apply()
   if(edge[3])undo()
@@ -703,7 +753,7 @@ globalThis.godMode=(()=>{
  window.addEventListener('wheel',e=>{
   if(!pose||placesOpen)return
   e.preventDefault();e.stopImmediatePropagation()
-  scale(goal*Math.exp(clamp(-.55,.55,e.deltaY*(e.deltaMode?.06:.003))))
+  if(e.deltaY)zoomBy(clamp(-.55,.55,e.deltaY*(e.deltaMode?.06:.003)))
  },{capture:true,passive:false})
  window.addEventListener('blur',()=>{held.clear();dragging=null;resetHold()})
  window.addEventListener('keydown',e=>{
@@ -715,6 +765,11 @@ globalThis.godMode=(()=>{
   if(e.metaKey||e.ctrlKey||k==='Tab')return
   e.stopImmediatePropagation()
   if(usingPad){usingPad=false;guide()}
+  if(!placesOpen&&(k==='PageUp'||k==='PageDown')){
+   e.preventDefault()
+   if(!e.repeat)playControls.clockStep(k==='PageUp'?1:-1)
+   return
+  }
   if(dial()&&!placesOpen){
    if(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','Enter','Space'].includes(k)){
     e.preventDefault()
@@ -747,7 +802,7 @@ globalThis.godMode=(()=>{
   }
   if(k==='KeyP')showSites()
   if(k==='KeyF')flyHere()
-  if(k==='Escape')return back()
+  if(k==='Escape')return transition?.exit?finish():back()
   if(k==='KeyG')return toggle()
   if(k==='Home')return travel(false)
   if(!editing)return
@@ -1071,7 +1126,7 @@ globalThis.godMode=(()=>{
    start=blend(start,here[0],here[1])
    rays=Array.from({length:17},(_,i)=>{
     const a=bearing+(i-8)*half/8
-    return blend(near?.rays[i],here[0]+size*Math.cos(a),here[1]+size*Math.sin(a))
+    return blend(near?.rays?.[i],here[0]+size*Math.cos(a),here[1]+size*Math.sin(a))
    })
   }
   const mid=rays[8],radius=Math.hypot(mid[0]-start[0],mid[1]-start[1])

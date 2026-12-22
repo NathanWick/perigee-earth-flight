@@ -49,14 +49,23 @@ globalThis.playControls=(()=>{
   button('quick').textContent=(time?'+1 hour':'Clear')+'  '+(padMode?rb+' ↑':'End')
   $('liveHint').textContent=(padMode?rb+' + ← →   ·   '+rb+' ↓': 'PgUp / PgDn   ·   Del')+' close'
  }
+ // Pinned HUD, flight and the survey all use the same calendar presets.
+ function clockStep(direction){
+  if(!allowed('clockPanel'))return false
+  const steps=garden.clockSteps,index=steps.findIndex(garden.activeRate)
+  const key=!direction||index<0?'clockNormal':steps[index+direction]
+  if(key)garden.clock(key,!!globalThis.godMode?.active||active==='clockPanel')
+  update(true)
+  return true
+ }
  function command(action){
   if(!active)return false
   if(!allowed(active)||action==='close'){close();return true}
-  const i=current(),next=i+(action==='next'?1:-1)
   if(active==='clockPanel'){
-   const k=action==='quick'?'hour':action==='reset'?'clockNormal':garden.clockSteps[next]
-   if(k)garden.clock(k,true)
+   if(action!=='quick')return clockStep(action==='reset'?0:action==='next'?1:-1)
+   garden.clock('hour',true)
   }else{
+   const next=current()+(action==='next'?1:-1)
    const target=action==='quick'?2:action==='reset'?1:next
    if(target===0)skyRules.set(s,'calm',true)
    else if(target>0&&target<=forecasts.length)setForecast(target-1)
@@ -68,6 +77,9 @@ globalThis.playControls=(()=>{
   const b=e.target.closest('button[data-live]')
   if(b){b.blur();command(b.dataset.live)}
  }
- return {toggle,close,command,update,get active(){return active},
-  key:k=>!!(active&&Object.hasOwn(shortcuts,k)&&command(shortcuts[k]))}
+ function key(k){
+  if(active)return Object.hasOwn(shortcuts,k)&&command(shortcuts[k])
+  return !s.walk&&(k==='PageUp'||k==='PageDown')&&clockStep(k==='PageUp'?1:-1)
+ }
+ return {toggle,close,command,update,clockStep,key,get active(){return active}}
 })()
