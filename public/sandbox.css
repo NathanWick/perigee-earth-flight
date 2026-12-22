@@ -39,3 +39,5 @@
 #station:not([hidden])~#lapHud,body.god-view #lapHud{display:none}
 #lapHud:has(+ #station:not([hidden])){top:calc(var(--edge) + 125px)}
 #eggHunt[hidden]{display:none}
+#hud:has(#station:not([hidden])) #timePace{display:none}
+#hud #station #stationMeter{white-space:pre-line;line-height:1.45}

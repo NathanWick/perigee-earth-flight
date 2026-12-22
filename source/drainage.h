@@ -133,7 +133,10 @@ int index(int x,int y){
  int k=get(x>>3,y>>3);return k<0?-1:k*64+(y&7)*8+(x&7);
 }
 void touch(int x,int y){
- if(tiles&&index(x,y)>=0)changed(x,y,1);
+ // Voxel strokes can open a shaft inside a sleeping lake, including
+ // a finite pour outside the river grid. Rebuild its hydrostatic groups.
+ if((tiles&&index(x,y)>=0)||shoreDistance(x,y)<0)changed(x,y,1);
+ else if(flood::on)pending=true;
 }
 
 int neighbour(int i,int j){
@@ -188,6 +191,7 @@ void refresh(int id){
   n.bed=n.z+(shift-cut)+sculpt::localOffset(x,y)-n.depth;
   if(auto b=lookup(x,y)){
    if(b->top>b->base)n.bed=mx(n.bed,b->top);
+   else if(n.finite)n.bed=mn(n.bed,float(b->top));
    else n.bed+=b->top-b->base;
   }
   if(strata::cut(x,y))n.bed=mn(n.bed,strata::ground(x,y));
@@ -791,6 +795,15 @@ Sample columnSample(float x,float y,Bed *bed=nullptr,bool *poured=nullptr){
                 mix(flood::water(i,j+1),flood::water(i+1,j+1),u),v);
  if(rain<.0001f)return a;
  if(poured)*poured=true;
+ // Depth in a drilled column starts at the voxel floor. Report lift
+ // against the survey datum so the mesh cannot rise by the shaft depth.
+ if(auto c=lookup(i,j);c&&c->top<c->base){
+  int k=flood::id(i,j);
+  if(k>=0&&flood::pool[k].bore){
+   float d=flood::pool[k].water;
+   return {d,flood::height(k)+d-terrainZ(x,y)};
+  }
+ }
  if(a.depth<0){
   float soil=land(x,y);
   a.depth=modified(i,j)?0:basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);

@@ -203,6 +203,7 @@ const companions=(()=>{
  let wildCell,eggCell,paging=false
  function clearErased(){
   mesh.clearErased();removed.clear();paging=false;wildCell=null
+  if(!globalThis.fieldSession&&(typeof room==="undefined"||!room))globalThis.wildlifeClock?.reapply?.(mesh)
  }
  function eraseAnimal(id){
   if(!id||removed.has(id))return

@@ -55,13 +55,15 @@ API(digRay) double* digRay(double x,double y,double z,double u,double v,double w
 // For a rock stroke return the parts of the selected 2x2 columns that
 // are still solid. Never preview the air already removed by older cuts.
 struct Slice{int x,y;float bottom,top;};
-Slice slices[4*(maxCuts+8)];
+Slice slices[100*(maxCuts+8)];
 API(digSlices) Slice* digSlices(){return slices;}
 API(digVolume) int digVolume(int x,int y,int cm,int op){
- if((op!=33&&op!=34)||active>32764)return 0;
+ int width=laserWidth(cm);
+ if(!width)width=2;
+ if((op!=33&&op!=34)||active>32768-width*width)return 0;
  int count=0;
  float z=cm*.01f,high=z+(op==34?2.65f:.88f);
- for(int j=y-1;j<=y;j++)for(int i=x-1;i<=x;i++){
+ for(int j=y-width/2;j<y+(width+1)/2;j++)for(int i=x-width/2;i<x+(width+1)/2;i++){
   if(!canCut(i,j))continue;
   auto *old=find(i,j);
   if(old&&old->n>=maxCuts){

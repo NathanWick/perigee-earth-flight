@@ -34,7 +34,10 @@ function describeEdit({op,at,mine},i){
  const [,x,y,z,k]=op
  let label,kind='Built',r=.5,pos=[x+.5,y+.5]
  if(k===19){kind='Graded';label='Till'}
- else if(k>=44&&k<=49){
+ else if(k===43){
+  pos=[x,y];kind='Dug';label='Trench'
+  r=z>=1000000?[1,2,3,6,10][Math.floor((z-1000000)/3000000)]/2:2
+ }else if(k>=44&&k<=49){
   pos=[x,y];r=Math.abs(Array.isArray(z)?z[0]:z)
   label=['Dig','Fill','Level','Clear','Scorch','River'][k-44]
   kind=['Dug','Raised','Graded','Removed','Removed','Dug'][k-44]

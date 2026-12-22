@@ -13,6 +13,7 @@ globalThis.shipCabin=(()=>{
  }
  let touch
  function touchLabels(inside){
+  if(typeof requestResize==="function")requestResize()
   if(!touch)return
   touch.textContent=inside?'Pilot':'Cabin'
   $('ascend').textContent=inside?'Phone':'Up'
@@ -151,16 +152,53 @@ globalThis.shipCabin=(()=>{
   const dark='#09131e',light='#c8feff',cyan='#5ce5f5',amber='#ffb65d',steel='#536e82',pale='#b6ccd3'
   g.save()
   // Pressure shell and glass-bottom observation bay.
+  // Five-metre observation dome over the aisle. The glazing is open
+  // to the live sky pass, including phone rays. Only the frame occludes.
+  const ring=(a,r,z)=>[r*Math.cos(a),.26+r*Math.sin(a),z]
+  const rim=(a)=>ring(a,2.8/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a))),3.22)
+  deck(-2.8,2.8,-4.5,-2.54,3.22,steel,dark)
+  for(const k of [-1,1]){
+   deck(k*.7,k*.85,-4.5,-2.54,3.22,dark)
+   deck(k*.74,k*.81,-4.34,-2.72,3.22,light)
+  }
+  const arc=(a,b,r,z,t,h,...colors)=>face([ring(a,r,z),ring(b,r,z),ring(b,t,h),ring(a,t,h)],...colors)
+  for(let i=0;i<96;i++){
+   const a=i*Math.PI/48,b=(i+1)*Math.PI/48
+   face([rim(a),rim(b),ring(b,2.68,3.22),ring(a,2.68,3.22)],i%12===0?steel:'#253747')
+   arc(a,b,2.68,3.22,2.58,3.14,pale,steel)
+   arc(a,b,2.58,3.14,2.47,3.14,dark)
+   arc(a,b,2.47,3.14,2.42,3.24,steel,pale)
+   arc(a,b,2.42,3.24,2.36,3.49,'#17354a',steel)
+   if(i%12<10)arc(a,b,2.55,3.135,2.52,3.135,i%12===0?amber:cyan)
+   if(i%4===0)arc(a,b,2.39,3.49,2.37,3.53,light)
+  }
+  // A slim circular join supports the uninterrupted glass crown.
+  const edge=.504,rimHeight=3.49+2.14*Math.sin(edge),radius=2.36*Math.cos(edge)
+  for(let i=0;i<96;i++){
+   const a=i*Math.PI/48,b=(i+1)*Math.PI/48
+   arc(a,b,radius+.008,rimHeight-.015,radius-.008,rimHeight+.015,steel,dark)
+  }
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4
+   for(let j=0;j<8;j++){
+    const t=j*.063,u=t+.063
+    arc(a-.013,a+.013,2.36*Math.cos(t),3.49+2.14*Math.sin(t),2.36*Math.cos(u),3.49+2.14*Math.sin(u),j===7?cyan:steel,dark)
+   }
+  }
   for(const z of [0,3.22]){
+   if(!z){
    deck(-2.8,2.8,-4.5,3,z,dark)
    for(let i=-3;i<2;i++)for(let j=-2;j<2;j++){
     const a=j*1.4,b=i*1.5
     deck(a+.025,a+1.375,b+.021,b+1.479,z,z?'#425364':'#304656',z?'#1c2936':'#192533')
     if(!z)for(const d of [.12,1.28])deck(a+d,a+d+.035,b+.12,b+.19,z,steel)
    }
+   }
    for(const k of [-1,1]){
+    if(!z){
     deck(k*.7,k*.84,-4.5,3,z,dark)
     for(let i=-3;i<2;i++)deck(k*.737,k*(z?.801:.763),1.5*i+.09,1.5*i+1.41,z,z?light:cyan)
+    }
     deck(k*2.5,k*2.8,3,4.5,z,steel)
     deck(k*2.45,k*2.5,3,4.5,z,dark)
    }

@@ -49,11 +49,22 @@ bool canCut(int i,int j){
  // inland left a solid, invisible sill in an otherwise open outlet.
  return !modified(i,j)&&land(i+.5f,j+.5f)>=.93f&&shoreDistance(i+.5f,j+.5f)>=-1.5f;
 }
+// Tagged laser strokes store diameter and absolute centimetres together.
+// Existing shafts, passages and fixed grades retain their original values.
+int laserWidth(int &cm){
+ if(cm<1000000||cm>=16000000)return 0;
+ constexpr int widths[]={1,2,3,6,10};
+ int index=(cm-1000000)/3000000;
+ cm-=2500000+3000000*index;
+ return widths[index];
+}
 int excavate(int x,int y,int cm,int op){
- if(cm< -637100000||cm>900000||active>32764)return 0;
+ int width=2;
+ if(op!=35){int d=laserWidth(cm);if(d)width=d;}
+ if(cm< -637100000||cm>900000||active>32768-width*width)return 0;
  float z=cm*.01f;
  int result=0;
- for(int j=y-1;j<=y;j++)for(int i=x-1;i<=x;i++){
+ for(int j=y-width/2;j<y+(width+1)/2;j++)for(int i=x-width/2;i<x+(width+1)/2;i++){
   if(!canCut(i,j))continue;
   int k=slot(i,j);
   if(op==35&&raiseFloor(i,j,z)){result++;continue;}

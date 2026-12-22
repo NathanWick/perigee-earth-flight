@@ -192,6 +192,17 @@ console.log('Manual burn, passive descent, hold, coast, atmosphere, vacuum and f
 
 // Hydrophones hear the animal across the hull. Absolute distance and
 // the listener's facing determine audibility and stereo direction.
+globalThis.shipCabin={active:true}
+game.ship(125000)
+game.updateAudio()
+for(const channel of ['drive','jet','cabin'])assert.equal(game.levels()[channel],0)
+const quietCabin=started.length
+game.advance(3.1);game.updateAudio()
+assert(started.length===quietCabin+1||started.length===quietCabin+2)
+const chirp=started.length
+game.advance(8);game.updateAudio()
+assert.equal(started.length,chirp)
+delete globalThis.shipCabin
 const ocean=game.ship(0)
 Object.assign(ocean,{walk:true,body:0,v:8,yaw:0,east:8,north:0,rain:1,charge:1,rover:{sub:true,depth:35,heading:0}})
 const whale={x:75,y:0,d:2500}

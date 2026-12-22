@@ -16,7 +16,7 @@ assert.equal(saved.get('pg10:solo'),'saved build')
 assert.equal(saved.get('perigee.currentWorld'),'my-world')
 m.worldStreams(1)
 const logs=[],sites=fieldExperiments(m,v=>logs.push(v))
-assert.equal(new Set(sites.map(e=>e.id)).size,17)
+assert.equal(new Set(sites.map(e=>e.id)).size,18)
 function visit(id){
  m.liveFlow(0);m.clearFlood();m.resetWorld();m.liveFlow(1)
  const e=sites.find(e=>e.id===id)

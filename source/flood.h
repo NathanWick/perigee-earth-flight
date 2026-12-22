@@ -6,7 +6,7 @@ struct Cell{
  float base,water,delta,u,v,support,natural;
  int group;
  U revision;
- bool wall,surveyed,wet,listed,rim,checked,ready,deep;
+ bool bore,wall,surveyed,wet,listed,rim,checked,ready,deep;
 };
 struct Patch{int x,y,next;U stamp;};
 Patch patches[capacity];
@@ -98,6 +98,21 @@ float height(int x,int y,Cell &p){
   auto *c=lookup(x,y);
   p.wall=c&&c->top>c->base;
   p.base=c?float(c->top):terrainZ(x,y);
+  p.bore=c&&c->top<c->base;
+  if(!c&&strata::cut(x,y)&&p.base<strata::skin(x,y)-.01f){
+   // A narrow puncture is bounded by rock. A broad excavation has
+   // open lateral faces and remains part of the ordinary reservoir.
+   int banks=0;
+   for(int j=0;j<4;j++)if(terrainZ(x+dx[j],y+dy[j])>p.base+.5f)banks++;
+   p.bore=banks>=3;
+  }
+  if(c&&p.bore&&p.natural){
+   // The original terrain datum in a standing lake is its waterline.
+   // Only excavation below its sediment actually deepens the basin.
+   float bed=terrainZ(x,y)-p.natural;
+   p.bore=c->top<bed;
+   p.base=mn(bed,float(c->top))+p.natural;
+  }
  }
  int i=tiles?index(x,y):-1;
  return p.support=i>=0?cells[i].level:p.base-p.natural;
@@ -308,9 +323,12 @@ bool tick(){
     if(discover(a.x*8+x,a.y*8+y))continue;
    }
    // Subtract terrain before adding depth to keep thin films at high altitude.
-   float dh=(z-height(b))+(d-q.water);
+   float floor=height(b),dh=(z-floor)+(d-q.water);
    if(dh<=.00002f)continue;
-   float flux=transfer(d,dh);
+   // Four sectors feed one square metre of drilled floor. Limit each
+   // donor separately so simultaneous openings cannot overdraw it.
+   float flux=q.bore&&z-floor>=.5f?
+     mn(.24f*d,orifice::discharge(mn(d,dh),.25f)/30):transfer(d,dh);
    if(meter.r&&dx[j]&&ab(a.y*8+v-meter.y)<=meter.r&&
       a.x*8+u-(dx[j]<0)==meter.x){
     meter.volume+=dx[j]*flux;
@@ -331,7 +349,7 @@ bool tick(){
   }
   // Include newly submerged trench floors and poured ponds once a
   // continuous column exists. Advancing films still use local flux.
-  if(review&&!p.group&&p.water>2.f&&!p.wall){
+  if(review&&!p.group&&p.water>2.f&&!p.wall&&!p.bore){
    if(!p.deep){p.deep=true;lakeCells[lakeCount++]=k;}
    regroup=true;
   }

@@ -115,3 +115,21 @@ The gauge regression uses a 224 m² exhibit at (719, −373) and a receiving pit
 `waterSurvey` reads the current wet component without materializing dormant water in the solver. Its finite-body result contains one square metre per cell. A surveyed pond reports the wet part of its original footprint, with transfers across its boundary during the latest 30 Hz solver step. This measures face flux and distributed pours. Direct withdrawals and internal hydrostatic rebalancing are visible in the stored volume. Other flow readings estimate transport across a local 5 m circle. Grouped cells share a level calculation. Active cells remain on the transport work list while the solver is awake. The 131,072-cell survey limit is flagged if exceeded.
 
 Pearl Lagoon is an enclosed salt basin. It shares a deep-water profile with the sea and spends its own finite inventory. The supplied-channel timing and wave-mesh regression uses Frostcut Gorge. A river trace follows the surveyed upstream direction through consecutive wet samples for up to 240 m. An ocean trace follows increasing local depth. Both can end at a local obstruction. A mapped lake cross-section alone cannot establish an upstream source. Large swaths without a verified local axis are marked unverified.
+
+## Pierced beds and the pressure yard
+
+Run `node source/test-pressure.mjs` to open a one-metre bore into a covered,
+dry passage at two sites. Before opening, the roof must hold. The first
+metered discharge must agree with the sharp-edged orifice estimate within
+0.025 m³/s. The lower passage must then fill, the lake level must fall and
+the combined volume must stay within 0.01 m³ of the initial pour. With a
+submerged mouth, only the difference in head drives discharge. This is a
+grid-scale hydraulic approximation. Wide trenches use ordinary surface flow.
+
+Run `node source/test-trench.mjs` for a locked floor, five widths, journal
+replay and a measured pour. Both tests are part of `npm run test:water`.
+For the interactive reset and valve checks, run
+`python3 source/test-pressure-yard.py http://127.0.0.1:3000/ /tmp/pressure-yard`
+against the served build with Chromium and Playwright available. This opens
+a temporary sandbox and exercises five separate catch tanks, the controller
+chord, keyboard, compact HUD and the red reset button on the middle pedestal.

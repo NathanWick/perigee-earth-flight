@@ -94,7 +94,7 @@ bool obstacle(double x,double y,float z,float width){
  return false;
 }
 API(petObstacle) int petObstacle(double x,double y,float z,float width){return obstacle(x,y,z,width);}
-bool seek(double x,double y,float k,double &gx,double &gy,float &hunger){
+bool seek(double x,double y,float k,double &gx,double &gy,float &hunger,bool inspect){
  if(!near(x,y))return false;
  float d2=49,*best=nullptr;
  for(int i=0;i<limit&&i<plots[0];i++){
@@ -111,6 +111,7 @@ bool seek(double x,double y,float k,double &gx,double &gy,float &hunger){
   float f=s/d;double a=x+dx*f,b=y+dy*f;
   if(rail(a,b,mix(z,best[2],f),.11f)||modified(fl(a),fl(b)))return false;
  }
+ if(inspect){gx=best[0];gy=best[1];return true;}
  if(d<=reach){
   best[4]=-2;hunger=.09f;
  }else{

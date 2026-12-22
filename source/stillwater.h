@@ -52,7 +52,7 @@ void groupLakes(){
  for(int i=0;i<lakeCount;i++){
   int k=lakeCells[i];auto &p=pool[k];
   height(k);p.rim=false;
-  p.group=p.water>(p.natural?.015f:.22f)&&!p.wall?-1:0;
+  p.group=p.water>(p.natural?.015f:.22f)&&!p.wall&&!p.bore?-1:0;
   if(!p.group&&p.water>0)list(k);
  }
  static int queue[capacity*64];

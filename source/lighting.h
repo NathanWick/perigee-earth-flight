@@ -90,7 +90,8 @@ void apply(V tint,bool earth,bool cavern=false){
  int n=earth?int(mn(4,params[192])):0;
  const float edge=chartEdge(),invEast=1/chartEast;
  // Avoid reconstructing distant world rays for the near scene.
- const float start=.34f*mn(9000,mn(1,chartEast)/edge)/root(1+aspect*aspect+viewScale*viewScale);
+ const float horizon=horizonRange();
+ const float start=.34f*mn(horizon,mn(1,chartEast)/edge)/root(1+aspect*aspect+viewScale*viewScale);
  V hearth[4];
  for(int i=0;i<n;i++){
   float *l=params+193+i*4;
@@ -127,8 +128,8 @@ void apply(V tint,bool earth,bool cavern=false){
    // backdrop behind it keeps the true horizon colour.
    if(earth&&!mapLens&&depth[k]*start<1){
     V p=(row+right*((i+.5f-W*.5f)/fov))*(1/depth[k]);
-    float r=mx((sq(p.x)+sq(p.y))/sq(9000),(sq(p.x*invEast)+sq(p.y))*sq(edge));
-    result=mix(result,haze,sm(.12f,1,r));
+    float r=mx((sq(p.x)+sq(p.y))/sq(horizon),(sq(p.x*invEast)+sq(p.y))*sq(edge));
+    result=mix(result,haze,sm(.12f+.24f*flightClarity(),1,r));
    }
    image[k]=pack(result);
   }

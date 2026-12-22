@@ -2,7 +2,31 @@
 // ordinary frames is still owned by the behaviour/foraging simulation.
 // A time skip is a local resource estimate, not a replay of every step.
 globalThis.wildlifeClock=(()=>{
- const records=new Map(),traces=[],history=[]
+ const records=new Map(),traces=[],history=[],losses=new Map(),resume=new Set()
+ let seed=(Math.random()*4294967296)>>>0
+ function trait(id,salt){
+  let n=(id^seed^salt)>>>0
+  n=Math.imul(n^(n>>>16),0x7feb352d)
+  n=Math.imul(n^(n>>>15),0x846ca68b)
+  return ((n^(n>>>16))>>>0)/4294967296
+ }
+ function remove(id,m){
+  if(typeof companions!=='undefined'&&companions.eraseAnimal)companions.eraseAnimal(id)
+  else m?.eraseAnimal?.(id)
+ }
+ function reapply(m){for(const id of losses.keys())remove(id,m)}
+ function vitals(id){return records.get('w'+id)}
+ // Stress accumulates only while reserves are exhausted. Recovery needs
+ // a meal or a drink. Count time in view, never time spent on a trip.
+ function metabolism(r,dt,food,water){
+  const f=r.starved||0,w=r.parched||0
+  r.starved=food>=.98?f+dt:Math.max(0,f-2*dt)
+  r.parched=water>=.98?w+dt:Math.max(0,w-3*dt)
+  const tolerance=r.vigor
+  r.health=sat(tolerance-Math.max(r.starved/150,r.parched/90))
+  if(r.health>0)return
+  return r.parched/90>=tolerance&&(r.starved/150<tolerance||90*tolerance-w<=150*tolerance-f)?'Dehydration':'Starvation'
+ }
  let lastDay=0,lastPoll=0,accelerated=0,dirty=true
  const sat=x=>Math.max(0,Math.min(1,x))
  const frac=(id,salt)=>((Math.imul(id,1664525)+salt)>>>0)/4294967296
@@ -62,6 +86,7 @@ globalThis.wildlifeClock=(()=>{
   for(const o of local){
    const p=o.ref,id=p?p.id:o.id,profile=lifeProfiles[o.type]
    if(!id||!profile||p?.down||p?.group||p?.resident)continue
+   if(!p&&losses.has(id)){remove(id,m);continue}
    const ptr=!p&&m.needs(id)
    if(!ptr&&!p)continue
    const v=ptr&&new Float32Array(m.memory.buffer,ptr,6)
@@ -74,6 +99,23 @@ globalThis.wildlifeClock=(()=>{
      stool:days-elapsed+2+frac(id,351),pee:days-elapsed+.15+.24*frac(id,9237)}
    }
    if(r.dead){if(!p)m.defeat(id,s.time+120);continue}
+   if(!p){
+    if(!Number.isFinite(r.vigor)){
+     r.age=trait(id,711)
+     r.vigor=.8+.2*trait(id,837)-.1*r.age**4
+     r.health=r.vigor
+     if(!Number.isFinite(r.last)){
+      hungry=sat(hungry+.14*(trait(id,340)-.5))
+      dry=sat(dry+.14*(trait(id,490)-.5))
+      ill=1-r.health
+      m.seasonNeeds(id,hungry,dry,ill)
+     }
+    }
+    if(resume.delete(key)){
+     hungry=r.hungry;dry=r.dry;ill=r.ill
+     m.seasonNeeds(id,hungry,dry,ill)
+    }
+   }
    const meal=p?s.time-p.lastMeal:v[3],sip=p?s.time-p.lastDrink:v[4]
    if(meal>=0&&meal<=1.2){
     if(!r.meals||days-r.fed>4/86400)r.meals++
@@ -91,11 +133,24 @@ globalThis.wildlifeClock=(()=>{
     if(p){p.hunger=hungry;p.thirst=dry}
     else m.seasonNeeds(id,hungry,dry,ill)
    }
+   const seconds=Math.min(2,Math.max(0,(days-(r.last??days-elapsed))*86400))
    r.hungry=hungry;r.dry=dry;r.ill=ill;r.last=days
-   // Companion ownership is never lost to a resource estimate. Require
-   // several game days without a single observed or available source.
-   if(!p&&ill>.95&&(days-r.fed>6||days-r.drank>4)){
-    r.dead=true;m.defeat(id,s.time+120)
+   if(!p){
+    let cause=metabolism(r,skip?0:seconds,hungry,dry)
+    // Time skips use the existing local food/water survey. Attribute
+    // simultaneous shortages to the first reserve that ran out.
+    if(skip&&ill>.95){
+     const food=r.fed+6*r.vigor,water=r.drank+4*r.vigor
+     if(days>Math.min(food,water))cause=water<=food?'Dehydration':'Starvation'
+    }
+    if(cause){
+     r.dead=true;r.health=0;r.cause=cause
+     losses.set(id,{type:o.type,day:days,x:o.x,y:o.y,z:o.z,cause,age:r.age,vigor:r.vigor,hungry,dry})
+     trail.collapse?.(o,cause)
+     remove(id,m)
+    }else if(!skip&&r.health<.72){
+     r.ill=Math.max(ill,1-r.health);m.seasonNeeds(id,hungry,dry,r.ill)
+    }
    }
    const k=Math.min(1.6,Math.max(.28,o.k))
    function trace(wet){
@@ -133,15 +188,42 @@ globalThis.wildlifeClock=(()=>{
   select.onchange=()=>{
    const rows=select.value===''?table():history[+select.value].rows
    body.replaceChildren()
+   const day=select.value===''?Infinity:history[+select.value].day
+   const list=[...losses.values()].filter(r=>Math.floor(r.day)<=day)
+   const dry=list.filter(r=>r.cause==='Dehydration').length
+   $('lossTotals').textContent='Dehydration '+dry+'  ·  Starvation '+(list.length-dry)
+   $('lossPanel').open=list.length>0
+   const log=$('lossRows')
+   log.replaceChildren()
+   for(const r of list.slice(-24).reverse()){
+    const row=log.insertRow()
+    const seconds=Math.floor(r.day*86400+1e-6)
+    const time=[3600,60,1].map(d=>String(Math.floor(seconds/d)%(d===3600?24:60)).padStart(2,'0')).join(':')
+    for(const v of [species[r.type],r.cause,Math.floor(seconds/86400)+' · '+time,Math.round(r.x)+', '+Math.round(r.y)])row.insertCell().textContent=v
+   }
    for(const [type,...values] of rows){
     const row=body.insertRow()
     for(const v of [species[type],lifeProfiles[type].food,...values])row.insertCell().textContent=v
    }
   }
-  select.onchange();d.onclose=()=>menu(false);d.showModal()
+  select.onchange();d.onclose=()=>menu(false);d.showModal();d.scrollTop=0
  }
- function snapshot(){return {records:[...records],traces,history,accelerated}}
+ function snapshot(){return {records:[...records],traces,history,accelerated,seed,losses:[...losses],remains:typeof trail!=='undefined'?trail.saveRemains?.():[]}}
  function restore(data,day=0){
+  seed=Number.isInteger(data?.seed)?data.seed>>>0:(Math.random()*4294967296)>>>0
+  losses.clear();resume.clear()
+  if(Array.isArray(data?.losses))for(const pair of data.losses){
+   if(!Array.isArray(pair))continue
+   const [id,r]=pair
+   if(id>0&&id===(id>>>0)&&Number.isInteger(r?.type)&&lifeProfiles[r.type]&&
+    ['Dehydration','Starvation'].includes(r.cause)&&[r.day,r.x,r.y,r.z].every(Number.isFinite))losses.set(id,r)
+  }
+  if(losses.size)reapply(alpine.hydro())
+  const poses=Array.isArray(data?.remains)?data.remains.slice(-128):[]
+  if(typeof trail!=='undefined')trail.restoreRemains?.(poses.filter(row=>
+   Array.isArray(row)&&row.length===8&&row.every(Number.isFinite)&&losses.has(row[0])&&
+   Math.abs(row[1])<3e7&&Math.abs(row[2])<1.6e7&&Math.abs(row[3])<3e4&&
+   row[5]>0&&row[5]<100&&Math.abs(row[6])===1&&row[7]>=0&&row[7]<=1.54))
   records.clear();history.length=traces.length=0;lastDay=day;lastPoll=day;dirty=true
   accelerated=Number.isFinite(data?.accelerated)&&data.accelerated>=0&&data.accelerated<1/48?data.accelerated:0
   if(!data)return
@@ -151,8 +233,9 @@ globalThis.wildlifeClock=(()=>{
    if(typeof k==='string'&&/^[wp]\d{1,10}$/.test(k)&&Number.isInteger(r?.type)&&lifeProfiles[r.type]&&
     [r.hungry,r.dry,r.ill,r.fed,r.drank,r.pee,r.stool,r.last,r.meals].every(Number.isFinite))records.set(k,r)
   }
+  for(const key of records.keys())if(key[0]==='w')resume.add(key)
   if(Array.isArray(data.traces))for(const r of data.traces.slice(-160))if(Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&r[2]>0&&r[2]<=1.6&&r[4]>day)traces.push(r)
   if(Array.isArray(data.history))for(const h of data.history.slice(-14))if(Number.isInteger(h?.day)&&Array.isArray(h.rows)&&h.rows.length<=species.length&&h.rows.every(r=>Array.isArray(r)&&r.length===5&&lifeProfiles[r[0]]&&r.every(Number.isInteger)))history.push(h)
  }
- return {observe,snapshot,restore,report,table,signs}
+ return {observe,snapshot,restore,report,table,signs,vitals,reapply,loss:id=>losses.get(id)}
 })()

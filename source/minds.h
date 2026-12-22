@@ -14,6 +14,7 @@ struct Agent{
  U serial,quarry; int action; float panic,shock,dx,dy,avoidUntil;
  float airZ,airV,hunger;bool foodVisit;float limp,chargeUntil;
  float thirst,condition,search,toward,deep,shoreCheck;
+ float foodRange,waterRange;bool surveyed,feeding;
  float lastBite,lastSip,cycle,attendUntil;U visited,family;bool young,social;B tier;
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
@@ -393,8 +394,8 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   o.quarry=0;
   o.winded=T+3.2f+bold*4;stop(Recover,1.7f+bold);
  }else if(o.action==Recover&&waiting){
- }else if(close&&thirst::terrestrial(t)&&!smellsFood[t]&&
-          thirst::visit(o,t,k,stroll*1.27f)){
+ }else if(thirst::terrestrial(t)&&!smellsFood[t]&&
+          thirst::visit(o,t,k,stroll,run,s.prey?dist(s.prey->x-o.x,s.prey->y-o.y):-1)){
  }else if(T<o.avoidUntil){
   // Rest and look for a different drinking site here before returning.
   if(!waiting||o.action==Flee){
@@ -407,13 +408,13 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  }else if(close&&!water&&!air&&o.hunger>.60f&&(all[t].food==graze||all[t].food==browse||all[t].food==forage)&&
           orchard::seek(o.x,o.y,k,o.gx,o.gy,o.hunger)){
   if(o.hunger<.6f){o.lastBite=T+1;stop(Eat,2.45f);}
-  else goal(Roam,o.gx,o.gy,stroll,1.2f);
+  else goal(Roam,o.gx,o.gy,thirst::pace(o.hunger,stroll,run,o.stamina),1.2f);
  }else if(!young&&!water&&!air&&o.stamina>.35f&&social::contest(o,t,home.id,k,run,s.rival)){
  }else if(!young&&!water&&!air&&social::visit(o,t,k,stroll,run)){
  }else if(hunter&&s.prey&&T>=social::nextMeal&&(o.action==Chase||T>=o.winded)&&r.rest<.85f&&o.stamina>.29f){
   const Peer &p=*s.prey;
   float d=dist(p.x-o.x,p.y-o.y);
-  bool rush=d<7.1f||o.action==Chase;
+  bool rush=d<7.1f||o.action==Chase||o.hunger>.88f;
   if(rush&&o.action!=Chase)o.winded=T+3.6f+bold*1.9f;
   o.quarry=p.id;
   float lead=rush?mn(.58f,d*.09f):.24f;
@@ -430,7 +431,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   float gap=dist(o.x-x,o.y-y),roll=random(o);
   bool nomad=water&&(all[t].home==lives::range||all[t].home==shoal);
   if(!nomad&&r.rest>.56f&&gap<2.1f&&sep<.27f)stop(Rest,1.6f+3.3f*random(o));
-  else if(o.hunger>.26f&&!hunter&&!nomad&&gap<3&&roll<.18f+.64f*r.eat)stop(Eat,1.4f+2.5f*random(o));
+  else if(o.hunger>.26f&&!hunter&&!nomad&&(!thirst::herbivore(t)||thirst::pasture(o.x,o.y,t))&&gap<3&&roll<.18f+.64f*r.eat)stop(Eat,1.4f+2.5f*random(o));
   else if(!nomad&&roll>.87f&&gap<4){
    o.look=o.yaw+(random(o)-.5f)*2.6f;stop(Investigate,.7f+1.38f*random(o));
   }else{
@@ -572,7 +573,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
     if(space(u,v)){x=u;y=v;break;}
    }
   }
-  o={};o.impacts=damage::count;o.thirst=.24f+.58f*rand1(key+700);o.search=T+1.5f+5*rand1(key+98);
+  o={};o.impacts=damage::count;o.thirst=.18f+.81f*rand1(key+700);o.condition=.22f*rand1(key+1267);o.search=T;
   o.hunger=.24f+.76f*rand1(key+491);o.id=key;o.x=x;o.y=y;o.yaw=o.look=yaw;o.phase=rand1(key)*TAU;
   o.gx=x;o.gy=y;o.stamp=T;o.stamina=1;o.loft=height;o.rest=r.rest;o.eat=r.eat;
   o.next=T+.24f*random(o);o.action=r.action;
@@ -620,7 +621,8 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   // Integrate in short steps even after a slow frame. Turn in place before
   // taking off, bank into a curve at speed and brake before the destination.
   float step=mn(.24f,dt),remain=step,travel=0;
-  bool fast=o.action==Flee||o.action==Chase||o.action==Charge||o.action==Rival;
+  bool sprint=(o.action==SeekWater||o.action==Roam&&o.foodVisit)&&o.desire>2.2f;
+  bool fast=sprint||o.action==Flee||o.action==Chase||o.action==Charge||o.action==Rival;
   float turnRate=(fast?5.4f:3.1f)/(mn(1.65f,mx(.65f,k))*.62f+.38f);
   if(wing)turnRate=o.loft>.68f?(fast?2.6f:1.47f):turnRate*1.38f;
   while(remain>.00001f){
@@ -680,7 +682,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   if(wing&&o.loft>.025f)nose=rest=0;
   if(bite||o.action==Feed||eating)o.lastBite=T+1;
   if(sip&&o.eat>.76f)o.lastSip=T+1;
-  o.hunger=sat(o.hunger+step*(bite?-.29f:o.action==Feed?-.14f:eating?-.023f:.008f));
+  o.hunger=sat(o.hunger+step*(bite?-.29f:o.action==Feed?-.14f:eating?(o.feeding?-.13f:-.023f):.008f));
   if(thirst::terrestrial(t)){
    o.thirst=sat(o.thirst+step*(sip&&o.eat>.76f?-.16f:(t==19?.0016f:.0056f)*(1+o.gait)));
    // Chronic unmet needs affect condition, not a single missed meal.

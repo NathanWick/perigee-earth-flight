@@ -170,6 +170,60 @@ function circuitExperiment(point){
   tick,resetLap,read,get running(){return start!==null},get result(){return finish},
   score(){return finish&&s.time-finish.at<8?'Lap '+laps+'   '+finish.seconds.toFixed(2)+' s · '+finish.pct.toFixed(0)+'% · '+finish.points+' pts · Best '+best.toFixed(2)+' s':''}}
 }
+function pressureExperiment(m,point){
+ const x=400,y=75,depths=[.5,2,4,2,2],diameters=[22,22,22,11,32]
+ let data,last=-1
+ const offset=()=>8+8*data[5]
+ function refill(i){
+  data.set([depths[i],0,0,diameters[i]/100,0,depths[i],0,0],8+8*i)
+ }
+ return {id:'pressure',place:'Pinecrest Zoo',name:'Pressure yard',
+  hint:'Compare five bottom outlets. Walk to a pedestal or select a tank, then open its valve. Reset refills just that tank.',
+  ground:true,view:point(x,y-20,null,0,0,-.07),
+  setup(){
+   data=new Float32Array(m.memory.buffer,m.stationData(),128)
+   data.fill(0)
+   m.edit(x,y,36,46)
+   data.set([3,x,y,m.elevation(x,y),depths.length,2])
+   depths.forEach((_,i)=>refill(i))
+  },
+  cycle(){data[5]=(data[5]+1)%depths.length},
+  resetOne(){refill(data[5])},
+  // Use the same sightline as the terrain tools. The lever and reset
+  // cap are 52 cm apart at the top of each pedestal.
+  control(){
+   if(last<0)return
+   const {ox,oy,oz,u,v,w}=forge.shovelRay()
+   if(w>=-.01)return
+   const d=(data[3]+1.17-oz)/w
+   const dx=ox+u*d-x-(last-2)*5.5-1.9
+   if(d<0||d>3||Math.abs(dx)>.56||Math.abs(oy+v*d-y+5)>.4)return
+   return {index:last,reset:dx>0}
+  },
+  select(i){data[5]=i},
+  get action(){return data?.[offset()+4]?'Close valve':'Open valve'},
+  run(){
+   const k=offset()
+   if(!data[k])return 'Tank empty · Reset to refill'
+   data[k+4]=1-data[k+4];data[k+6]=0
+   m.stepYard(0)
+  },
+  tick(dt){
+   m.stepYard(dt)
+   // Select on approach. Manual selection still works at the podium.
+   if(typeof alpine==='undefined')return
+   const [a,b]=alpine.local(s)
+   const near=depths.findIndex((_,i)=>Math.hypot(a-x-(i-2)*5.5-1.9,b-y+5)<2.3)
+   if(near!==last&&near>=0)data[5]=near
+   last=near
+  },
+  read(){
+   const i=data[5],k=offset(),d=data[k]
+   return 'Tank '+(i+1)+' · Ø '+diameters[i]+' cm · '+d.toFixed(2)+' m\n'+
+    (9.81*d).toFixed(1)+' kPa · '+data[k+2].toFixed(2)+' m/s · '+(1000*data[k+7]).toFixed(1)+' L/s'
+  }
+ }
+}
 function fieldExperiments(m,wood){
  const step=seconds=>{for(let i=0;i<seconds*4;i++)m.flowStep(.25)}
  function cuts(end,from=end+6){
@@ -192,7 +246,7 @@ function fieldExperiments(m,wood){
  const spring=(u,z)=>m.caveWater(-131072+u+.5,157.5,z)
  let full,extra=0
  return [
-  millExperiment(m,point),gardenExperiment(m,point),channelExperiment(m,wood,point),
+  millExperiment(m,point),pressureExperiment(m,point),gardenExperiment(m,point),channelExperiment(m,wood,point),
   {id:'basin',place:'Colorado River',name:'River impact',hint:'Cut a 12 km radius basin. Follow the advancing shore from orbit to the water.',action:'Launch impact',again:'Inspect basin',
    view:point(-239700,355000,null,52,0,.9),
    survey:{x:-239700,y:355000,h:64000,r:12000},
@@ -331,6 +385,7 @@ if(typeof document!=='undefined')globalThis.fieldStation=(()=>{
  }
  const icons=[
   'M16 2v28M2 16h28M6 6l20 20M26 6L6 26M28 16a12 12 0 1 1-24 0 12 12 0 1 1 24 0M19 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  'M5 4v14h22V4M5 10h22M16 18v6q0 5 7 5M9 29h2m-6 0h1',
   'M16 25V14Q16 4 29 4Q29 16 16 16M16 20Q3 20 3 9Q14 9 16 20M2 26q7-4 14 0t14 0',
   'M2 9h7v15h14V9h7M12 18h8M12 14h8M16 2v8m-3-3 3 3 3-3',
   'M3 25q6-4 13 0t13 0M7 4l12 12m-5-12 9 9M2 9l10 10m13-3a6 6 0 1 1-12 0 6 6 0 1 1 12 0',
@@ -367,7 +422,9 @@ if(typeof document!=='undefined')globalThis.fieldStation=(()=>{
  if(session)setSession(session)
  const reset=()=>visit(experiment.id),exit=()=>visit('')
  $('stationClose').onclick=$('fieldHome').onclick=exit
- $('stationReset').onclick=$('fieldReset').onclick=reset
+ const resetOne=()=>{experiment.resetOne();next=0;update(0)}
+ $('stationReset').onclick=()=>experiment?.resetOne?resetOne():reset()
+ $('fieldReset').onclick=reset
  $('stationChoose').onclick=()=>{menu(true);playMenu.page('fieldPage')}
  $('fieldRelease').onclick=()=>{menu(false);release()}
  $('stationRun').onclick=release
@@ -396,7 +453,8 @@ if(typeof document!=='undefined')globalThis.fieldStation=(()=>{
   skyRules.set(s,'calm',true)
   experiment.setup?.()
   frame()
-  if(experiment.third)trail.select(0)
+  if(experiment.resetOne)trail.select(-1)
+  else if(experiment.third)trail.select(0)
   else if(experiment.ground)trail.select(1)
   else trail.select(9)
   if(experiment.truck)buggy.toggle(typeof location!=='undefined'&&new URLSearchParams(location.search).get('vehicle')==='roadster'?'roadster':'truck')
@@ -426,9 +484,26 @@ if(typeof document!=='undefined')globalThis.fieldStation=(()=>{
   next=0;update(0)
  }
  const cycle=()=>{experiment?.cycle?.();next=0;update(0)}
+ function press(){
+  if(!experiment?.control||!s.walk||paused||panel||s.trip||fieldcraft.placing)return false
+  const target=experiment.control()
+  if(!target)return false
+  experiment.select(target.index)
+  if(target.reset)resetOne()
+  else release()
+  return true
+ }
  $('stationTool').onclick=cycle
  window.addEventListener('keydown',e=>{
   if(globalThis.godMode?.active)return
+  if(!e.shiftKey&&!e.repeat&&e.code==='Enter'&&press()){
+   e.preventDefault();e.stopImmediatePropagation();return
+  }
+  if(experiment?.resetOne&&e.shiftKey&&e.code==='KeyR'&&!paused&&!panel&&started){
+   e.preventDefault();e.stopImmediatePropagation()
+   if(!e.repeat)resetOne()
+   return
+  }
   if(experiment?.cycle&&e.shiftKey&&e.code==='KeyE'&&!paused&&!panel&&started){
    e.preventDefault();e.stopImmediatePropagation()
    if(!e.repeat)cycle()
@@ -454,13 +529,16 @@ if(typeof document!=='undefined')globalThis.fieldStation=(()=>{
   const hint=pad.using?pad.legend('X + →'):'Shift + Enter'
   hud.hidden=paused||!!panel||!!s.trip||!!s.body||!s.walk||!$('padWheel').hidden
   $('stationTool').hidden=!experiment.cycle
-  if(experiment.cycle)$('stationTool').textContent='Change tool · '+(pad.using?pad.legend('X + ←'):'Shift E')
+  if(experiment.cycle)$('stationTool').textContent=(experiment.resetOne?'Next tank · ':'Change tool · ')+(pad.using?pad.legend('X + ←'):'Shift E')
+  $('stationReset').textContent=experiment.resetOne?'Reset · '+(pad.using?pad.legend('X + ↓'):'Shift R'):'Reset'
   $('stationRun').disabled=$('fieldRelease').disabled=done
   $('stationRun').textContent=text+(done||mobileDisplay&&!pad.using?'':'  ·  '+hint)
   $('fieldRelease').textContent=text
-  $('stationMeter').textContent=experiment.third?'Height '+s.jump.toFixed(1)+' m  ·  '+(s.wings?s.gliding?'Landing':'Hover':'Grounded'):experiment.read()
+  const target=experiment.control?.()
+  const aim=target?'\n'+(pad.using?pad.legend('A'):'Enter')+' · '+(target.reset?'Refill':'Toggle')+' tank '+(target.index+1):''
+  $('stationMeter').textContent=experiment.third?'Height '+s.jump.toFixed(1)+' m  ·  '+(s.wings?s.gliding?'Landing':'Hover':'Grounded'):experiment.read()+aim
  }
- return {places:Object.freeze(places),visit,start,release,update,cycle,restoreBed:m=>bed.forEach(a=>m.edit(...a)),resetMeter:()=>experiment?.resetMeter?.(),get tool(){return experiment?.cycle&&experiment.action},
+ return {places:Object.freeze(places),visit,start,release,update,cycle,press,restoreBed:m=>bed.forEach(a=>m.edit(...a)),resetMeter:()=>experiment?.resetMeter?.(),get tool(){return !experiment?.resetOne&&experiment?.cycle&&experiment.action},get yard(){return !!experiment?.resetOne},resetOne,
   tick:dt=>{if(experiment)experiment.tick?.(dt);else if(s.rover||track.running)track.tick()},light:c=>experiment?.light?.(c)}
 
 })()

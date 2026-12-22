@@ -95,7 +95,9 @@ function gardenModel(m,initial,utc){
   // Recycle the oldest stubble before a dead plant. Never evict a living crop.
   const spent=prev||(plots.length>=bedLimit&&(plots.find(p=>p.picked)||plots.find(p=>p.issue===5)))
   if(!spent&&plots.length>=bedLimit)return false
-  const p={type,x,y,z,born:days,g:0,wet:m.rootWetness(x,y,z),damage:0,issue:0,ripe:-1,picked:false}
+  const key=Math.imul(Math.round(x*16),73856093)^Math.imul(Math.round(y*16),19349663)^Math.imul(type+1,83492791)
+  const damage=.08*(Math.imul(key^(key>>>16),0x7feb352d)>>>0)/4294967296
+  const p={type,x,y,z,born:days,g:0,wet:m.rootWetness(x,y,z),damage,issue:0,ripe:-1,picked:false}
   if(spent)plots.splice(plots.indexOf(spent),1)
   activeCount=-1;plots.push(p)
   return p
@@ -114,7 +116,7 @@ function gardenModel(m,initial,utc){
   const conditions=plots.map(p=>{
    if(p.picked||p.issue===5)return
    const z=m.terrainLevel(p.x,p.y),depth=m.waterDepth(p.x,p.y)
-   if(Math.abs(z-depth-p.z)>.65){p.issue=5;return}
+   if(Math.abs(z-depth-p.z)>.65){p.issue=5;p.cause='Ground disturbance';return}
    const rain=globalThis.atmosphere?.rain?.(p.x,p.y)??0
    return {depth,water:Math.max(m.rootWetness(p.x,p.y,p.z),rain),tilled:m.tilled?.(Math.floor(p.x),Math.floor(p.y)),traits:profile(p.type)}
   })
@@ -145,7 +147,10 @@ function gardenModel(m,initial,utc){
     const gain=step*sat((avg-.18)/(tilled?.42:.49))*(p.issue===3?0:efficiency)/length
     if(p.ripe<0&&p.g+gain>=1-1e-8){p.ripe=next;p.g=1}
     else p.g=sat(p.g+gain)
-    if(p.damage>=1||p.ripe>=0&&next-p.ripe>=14||next-p.born>length*3)p.issue=5
+    if(p.damage>=1||p.ripe>=0&&next-p.ripe>=14||next-p.born>length*3){
+     p.cause=p.damage>=1?['Poor growth','Drought','Beetles','Flooding','Heat','Dead','Cold','Low light'][p.issue]:'Old age'
+     p.issue=5
+    }
    }
    days=next
   }
@@ -666,7 +671,7 @@ globalThis.garden=(()=>{
 
   const soil=Math.max(alpine.hydro().rootWetness(p.x,p.y,p.z),globalThis.atmosphere?.rain?.(p.x,p.y)??0)
   const pct=n=>Math.round(n*100)+'%'
-  const state=p.grazed?'Grazed':p.picked?'Harvested':p.issue===5?'Dead':p.wet<.23&&p.issue===0?'Thirsty':g.status[p.issue]
+  const state=p.grazed?'Grazed':p.picked?'Harvested':p.issue===5?(p.cause?'Dead · '+p.cause:'Dead'):p.wet<.23&&p.issue===0?'Thirsty':g.status[p.issue]
   const tip=p.picked||p.issue===5?'Replant':p.issue===6?'Needs warmer soil':p.issue===7?'Wait for more light':p.issue===3?'Drain standing water':soil<.23?'Bring water closer':p.wet<.23?'Let roots soak':p.g>=1?'Ready to harvest':'Keep growing'
   const picture=document.createElement('canvas')
   picture.width=208;picture.height=164
@@ -721,7 +726,7 @@ globalThis.garden=(()=>{
   collectBites()
   if(!point||!showing||room||page>=0)return
   const {x,y,say}=point,g=tick(),p=g.find(x,y)
-  if(walking&&p&&!p.picked&&p.issue!==5&&(inspectOnly||p.g<1))return check(p,g)
+  if(walking&&p&&!p.picked&&(inspectOnly||p.issue!==5&&p.g<1))return check(p,g)
   if(p&&p.issue===5&&!p.picked){g.plots.splice(g.plots.indexOf(p),1);say('Bed cleared')}
   else if(p&&!p.picked){
    const n=g.harvest(p)

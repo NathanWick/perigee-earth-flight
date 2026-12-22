@@ -306,7 +306,11 @@ const forge=(()=>{
   // A passage stamp is 2.65 m tall. Centre a laser cut on the ray
   // within its owning span, independent of the shooter's foot height.
   const z=floor?h-(crafted?.50:.35):roof?h-.12:beam?h-1.325:steps?feet+.52:Math.min(h-.12,Math.max(feet,h-2.4))
-  const value=Math.round(z*100)
+  let value=Math.round(z*100)
+  if(beam&&beamSize!==2&&value>=-1500000&&value<=900000){
+   if(beamSize===0){x=i;y=j}
+   value=laserTag(value)
+  }
   const n=m.digVolume(x,y,value,op)
   // A neighbouring column can be cut even when the actual target is
   // protected. Never report such a miss as a successful pillar cut.
@@ -444,6 +448,15 @@ const forge=(()=>{
  // Width near half the 1.2 m cut depth. At minimum, change one metre
  // node. Interpolation joins it to the untouched banks on either side.
  const widths=[1,2,3,6,10]
+ // The first successful stroke fixes an absolute floor until the player
+ // changes depth or leaves Trench. Persist the grade in every journal dab.
+ const trench={
+  depths:[.5,1,2,3,5,10],index:2,cm:null,
+  get label(){return this.cm==null?'Depth '+this.depths[this.index]+' m':'Floor '+(this.cm/100).toFixed(2)+' m'},
+  choose(){this.index=(this.index+1)%this.depths.length;this.cm=null},
+  reset(){this.cm=null}
+ }
+ const laserTag=cm=>2500000+beamSize*3000000+cm
  function laserSize(d){beamSize=Math.max(0,Math.min(4,beamSize+Math.sign(d)))}
  function surfaceBeam(at,x,y,fill){
   const r=widths[beamSize],op=(fill?20:23)+Math.max(0,beamSize-2)
@@ -614,11 +627,16 @@ const forge=(()=>{
   if(!at)return null
   const [x,y]=at.hit
   if(m.shaftAt(x,y)||m.rockCover(x,y)<=0)return null
+  if(mode==='Trench'){
+   const cm=trench.cm??Math.round((m.elevation(x,y)-trench.depths[trench.index])*100)
+   if(cm< -1500000||cm>=1500000)return null
+   return {...at,x,y,z:m.elevation(x,y),cm,value:laserTag(cm),op:43,wide:true,radius:widths[beamSize],distance:at.d}
+  }
   return surfaceBeam(at,x,y,true)
  }
  function beamGround(p,mode,feedback,t=beamTrace(mode,feedback)){
   if(!p||!t)return t
-  if(mode==='Dig')drawScoop(p,t)
+  if(mode==='Dig'||mode==='Trench')drawScoop(p,t)
   else groundOutline(p,t,'#83f6dc')
   return t
  }
@@ -629,6 +647,7 @@ const forge=(()=>{
   if(!m.edit(x,y,value,kind))return false
   if(s.feet==null&&!s.swim)s.feet=feet
   const op=[uuid(),x,y,value,kind]
+  if(kind===43)trench.cm=t.cm
   beamEdits.add(op[0]);rendered.push(op);submit(op)
   fieldcraft.wakeGround?.(x,y,t.wide?t.radius+1:3)
   burst([op[0],x-.5,y-.5,z-.55,32],impact)
@@ -1388,5 +1407,5 @@ const forge=(()=>{
    }
   }
  }
- return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,beamTrace,beamGround,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
+ return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:()=>m?.size()>0||!!(m?.tubeZone&&s.walk&&m.tubeZone(...alpine.local(s))),queued:()=>more||pending.length}
 })()

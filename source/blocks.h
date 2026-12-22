@@ -61,13 +61,13 @@ API(solidAt) int solidAt(int x,int y,int z){
  if(int wood=framewood::solid(x+.5f,y+.5f,z,1))return wood;
  auto c=lookup(x,y);return c?c->get(z):strata::solid(x,y,z+.5f)?7:0;
 }
-API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y);}
+API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y)||station::yard::nearby(x,y);}
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr||framewood::solid(x+.5f,y+.5f,-50,110);}
 float terrainTop(float x,float y){
  auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y)+runoff::floorShift(x,y);
  return c->top-1+topAt(c->get(c->top-1),x-c->x,y-c->y);
 }
-API(elevation) float elevation(float x,float y){return commons::floor(x,y,1e8f,framewood::floor(x,y,1e8f,highways::floor(x,y,1e8f,terrainTop(x,y))));}
+API(elevation) float elevation(float x,float y){return station::yard::contact<true>(x,y,1e8f,commons::floor(x,y,1e8f,framewood::floor(x,y,1e8f,highways::floor(x,y,1e8f,terrainTop(x,y)))));}
 API(terrainFoot) float terrainFoot(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
  if(!c){
@@ -82,7 +82,7 @@ API(terrainFoot) float terrainFoot(float x,float y,float below){
  return c->base-LOW;
 }
 API(stockFloor) float stockFloor(float x,float y,float below){return framewood::floor(x,y,below,-1e9f);}
-API(footing) float footing(float x,float y,float below){return commons::floor(x,y,below,framewood::floor(x,y,below,highways::floor(x,y,below,terrainFoot(x,y,below))));}
+API(footing) float footing(float x,float y,float below){return station::yard::contact<true>(x,y,below,commons::floor(x,y,below,framewood::floor(x,y,below,highways::floor(x,y,below,terrainFoot(x,y,below)))));}
 float terrainCeiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));
  if(!c)return strata::ceiling(x,y,feet-runoff::floorShift(x,y));
@@ -93,7 +93,7 @@ float terrainCeiling(float x,float y,float feet){
  }
  return 10000;
 }
-API(ceiling) float ceiling(float x,float y,float feet){return commons::ceiling(x,y,feet,framewood::ceiling(x,y,feet,highways::ceiling(x,y,feet,terrainCeiling(x,y,feet))));}
+API(ceiling) float ceiling(float x,float y,float feet){return station::yard::contact<false>(x,y,feet,commons::ceiling(x,y,feet,framewood::ceiling(x,y,feet,highways::ceiling(x,y,feet,terrainCeiling(x,y,feet)))));}
 bool change(int x,int y,int z,int mat){
  int idx=hashSlot(x,y);
  if(!slots[idx]){
@@ -174,7 +174,7 @@ API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
  if(mat>=20&&mat<=31)bedCache::brush(x,y,((mat-20)%3==2?10:(mat-20)%3==1?6:3)+3,true);
- else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:4);
+ else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:z>=1000000?8:4);
  else if(mat==37||mat==39)bedCache::brush(x,y,mat==39?41:13);
  if(mat==39){stored=false;return strata::chamber(x,y,z);}
  if(mat>=44&&mat<=48){
@@ -206,9 +206,10 @@ API(edit) int edit(int x,int y,int z,int mat){
   return n;
  }
  if(mat==43){
-  bedCache::brush(x,y,5,true);stored=false;
+  int r=z>=1000000?7:3;
+  bedCache::brush(x,y,r+2,true);stored=false;
   int n=sculpt::brush(x,y,z,mat);
-  if(n)runoff::changed(x,y,3);
+  if(n)runoff::changed(x,y,r);
   return n;
  }
  if(mat==38){if(z!=35&&z!=50)return 0;stored=false;int n=sculpt::brush(x,y,z,mat);if(n)runoff::changed(x,y,3);return n;}
@@ -220,7 +221,7 @@ API(edit) int edit(int x,int y,int z,int mat){
   int n=mat>=33?strata::excavate(x,y,z,mat):sculpt::brush(x,y,z,mat);
   if(n){
    if(mat<=32)runoff::changed(x,y,mat==32?3:(mat-20)%3==2?10:(mat-20)%3==1?6:3);
-   else runoff::changed(x,y,1);
+   else runoff::changed(x,y,z>=1000000?6:1);
   }
   return n;
  }

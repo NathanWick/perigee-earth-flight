@@ -12,11 +12,11 @@
 <link rel="stylesheet" href="./catalog.css?v=171">
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=165">
-<link rel="stylesheet" href="./sandbox.css?v=142">
+<link rel="stylesheet" href="./sandbox.css?v=178">
 <link rel="stylesheet" href="./play.css?v=177">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
 <link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=171">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=177">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=178">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=157">
 <link rel="stylesheet" href="./god.css?v=177">
@@ -128,7 +128,7 @@
 <div id="wheelHold" hidden>Quick actions<i><b id="wheelProgress"></b></i></div>
 <div id="wheelShield" aria-hidden="true"></div>
 <div id="padWheel" role="group" aria-label="Quick actions" hidden>
- <div data-action="land" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="24" cy="24" r="19" fill="#53addd"/><path fill="#9ae996" d="M6 18 20 6 32 9 30 17 20 19 14 28 7 25ZM26 31 31 24 42 22 39 34 26 42Z"/></g></svg><span>Random land</span></div>
+ <div data-action="land" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="24" cy="24" r="19" fill="#53addd"/><path fill="#9ae996" d="M6 18 20 6 32 9 30 17 20 19 14 28 7 25ZM26 31 31 24 42 22 39 34 26 42Z"/></g></svg><span>Serene view</span></div>
  <div data-action="forest" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><g transform="translate(14 -4)"><path fill="#69c091" d="M2 39 11 25H6L16 8 26 25H21L30 39Z"/></g><path fill="#69c091" d="M2 39 11 25H6L16 8 26 25H21L30 39Z"/></g></svg><span>Forest</span></div>
  <div data-action="mountain" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="31" cy="14" r="10" fill="#ffd572"/><path fill="#7498b1" d="M2 39 20 8 32 26 37 20 47 39Z"/><path fill="#f5fbff" d="M11 23 20 8 29 22 22 20 19 24 16 20Z"/><path fill="#68cb90" d="M4 39 19 33 36 35 44 41 7 43Z"/><path fill="#319973" d="M31 38 35 31 32 31 38 21 44 31 41 31 46 38Z"/></g></svg><span>Mountain</span></div>
  <div data-action="desert" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="32" cy="14" r="9" fill="#ffd572"/><path fill="#ffdc82" d="M2 34 19 17 31 26 37 21 46 41H2Z"/><path fill="#e78945" d="M19 17 14 30 2 38 45 41Z"/></g></svg><span>Desert</span></div>
@@ -350,7 +350,7 @@
  <div id="wildList"></div>
 </details>
 <section id="scout" aria-label="Explore Earth">
- <button data-explore="land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg>Random land</button>
+ <button data-explore="land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg>Serene view</button>
  <span id="scoutStatus" role="status">Worldwide shuffle · Each button finds a new place.</span>
  <div>
   <button data-explore="river">Riverbank</button><button data-explore="cave">Cave</button><button data-explore="cavern">Great cavern</button><button data-explore="lava">Lava tube</button>
@@ -384,8 +384,12 @@
 </div>
 <div id="mapFault" role="alert" hidden><span id="mapReason"></span> <button id="retryMaps">Retry loading</button> <button id="dismissMaps">Stay on Earth</button></div>
 <dialog id="census"><form method="dialog"><h2>Wildlife log</h2><select id="censusDay" aria-label="Observation date"></select><button>Done</button></form>
- <small>Recently observed wild animals in solo play. Losses are estimated from prolonged food or water shortages during time skips.</small>
- <table><thead><tr><th>Species</th><th>Diet</th><th>Seen</th><th>Hungry</th><th>Thirsty</th><th>Losses</th></tr></thead><tbody id="censusRows"></tbody></table></dialog>
+ <small>Recently observed wild animals in solo play. Time skips estimate access to food and water. The log below lists the 24 latest losses with local map coordinates.</small>
+ <details id="lossPanel"><summary><strong id="lossTotals"></strong></summary>
+ <table><thead><tr><th>Species</th><th>Cause</th><th>Day · Time</th><th>East, north (m)</th></tr></thead><tbody id="lossRows"></tbody></table>
+ </details>
+ <table><thead><tr><th>Species</th><th>Diet</th><th>Seen</th><th>Hungry</th><th>Thirsty</th><th>Losses</th></tr></thead><tbody id="censusRows"></tbody></table>
+</dialog>
 <dialog id="quickFind" aria-label="Search menus">
  <div class="findTop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
   <input type="search" id="searchInput" aria-label="Search menus" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Search menus, places, recipes…">
@@ -533,6 +537,14 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="178">
+   <h3>Observation dome &amp; pressure yard</h3>
+   <p>Wild animals start with different reserves and health. Watch thirsty herds run to shore. Check Nature → Wildlife log for deaths by starvation or dehydration and their locations.</p>
+   <p>Choose Teleport → Serene view to compare ten new panoramas and arrive facing the best view.</p>
+   <p>Walk the cabin and look up through the new dome. Clear skies stay visible farther across the horizon on descent. Listen for the occasional instrument chirp.</p>
+   <p>Cycle the laser with LT or 9. Dig removes chunks. Trench locks the floor on the first cut. Change depth with D-pad right or L and width with up or down or the bracket keys.</p>
+   <p>Open Sandbox and choose Pressure yard by Pinecrest Zoo. Compare five valves, watch the jets shorten as water drains and reset individual tanks. Drill through a pond bed to feed a tunnel under pressure.</p>
+  </article>
   <article data-release="177">
    <h3>From the cabin to the canopy</h3>
    <p>Choose Walk cabin on the flight wheel to leave the controls. Walk to the glass, scan a cloud with the phone, then return to the pilot seat. In Settings, use the triggers to jump between sections.</p>
@@ -1033,7 +1045,7 @@
   </article>
   <article data-release="90">
    <h3>Timber town &amp; Earth explorer</h3>
-   <p>Open Travel with U. Pick <b>Random land</b> or search for a riverbank, cave, lava tube, forest, mountain, desert or coast. Arrive on foot with your ship nearby.</p>
+   <p>Open Travel with U. Pick <b>Serene view</b> or search for a riverbank, cave, lava tube, forest, mountain, desert or coast. Arrive on foot with your ship nearby.</p>
    <p>Explore the new inn, cabins and the timber bridges at Pinecrest Zoo. Take a board or beam with the axe and use it in your next build.</p>
    <p>Walk onto logs, land on roofs and use slot 8 to mount torches on top or along the sides of wood.</p>
    <p>Press <b>L3</b> while moving wood to stand it up or lay it down. Keep aiming to slide it into place.</p>
@@ -1406,7 +1418,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=175"></script>
-<script src="./boot.js?v=177"></script>
+<script src="./boot.js?v=178"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -1418,24 +1430,24 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./universe.js?v=171"></script>
 <script src="./scene.js?v=176"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./alpine.js?v=177"></script>
+<script src="./alpine.js?v=178"></script>
 <script src="./ecology.js?v=140"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=171"></script>
-<script src="./flight.js?v=177"></script>
+<script src="./flight.js?v=178"></script>
 <script src="./lives.js?v=171"></script>
 <script src="./world-bestiary.js?v=171"></script>
 <script src="./tracking.js?v=171"></script>
 <script src="./lunar.js?v=169"></script>
 <script src="./expedition.js?v=171"></script>
-<script src="./forge.js?v=177"></script>
+<script src="./forge.js?v=178"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./cabin.js?v=177"></script>
-<script src="./reserves.js?v=171"></script>
+<script src="./cabin.js?v=178"></script>
+<script src="./reserves.js?v=178"></script>
 <script src="./trials.js?v=149"></script>
-<script src="./herd.js?v=171"></script>
+<script src="./herd.js?v=178"></script>
 <script src="./sanctuary.js?v=174"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./companions.js?v=174"></script>
+<script src="./companions.js?v=178"></script>
 <script src="./session.js?v=142"></script><script src="./coop.js?v=168"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=129"></script>
@@ -1446,19 +1458,19 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./juniper.js?v=174"></script>
 <script src="./commons.js?v=174"></script>
 <script src="./camp.js?v=174"></script>
-<script src="./controller.js?v=177"></script>
+<script src="./controller.js?v=178"></script>
 <script src="./admin.js?v=100"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=176"></script><script src="./giants.js?v=171"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=171"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=177"></script><script src="./play.js?v=177"></script><script src="./flood.js?v=177"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=171"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=178"></script><script src="./giants.js?v=171"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=171"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=178"></script><script src="./play.js?v=177"></script><script src="./flood.js?v=177"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=171"></script>
 <script src="./field-items.js?v=171"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./buggy.js?v=171"></script>
-<script src="./sandbox.js?v=165"></script>
+<script src="./sandbox.js?v=178"></script>
 <script src="./survey.js?v=144"></script>
-<script src="./wildlife-clock.js?v=174"></script>
+<script src="./wildlife-clock.js?v=178"></script>
 <script src="./quick-find.js?v=168"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=164"></script>
-<script src="./garden.js?v=174"></script>
+<script src="./garden.js?v=178"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./world-events.js?v=177"></script>
 <script src="./god.js?v=177"></script>
@@ -1474,4 +1486,4 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=176"></script>
 <script src="./phone.js?v=177"></script>
 </template>
-<script src="./world-vault.js?v=171" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>
+<script src="./world-vault.js?v=178" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script></body></html>

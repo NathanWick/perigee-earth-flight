@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import {m} from './earth-fixture.mjs'
+const c=new Float32Array(m.memory.buffer,m.config(),256)
+m.worldStreams(1);m.liveFlow(1)
+c[144]=2;c[170]=c[174]=1;c[177]=.6;c[178]=.8;c[173]=.35
+m.territory(0)
+const x=c[150],y=c[151]-4
+let time=2
+function observe(){
+ c.set([x,y,1.72,time,0,0,1.235,1,0,0,0,0,1,0,1,0,0])
+ c[20]=c[128]=1;c[21]=m.elevation(x,y);c[134]=1;c[147]=1
+ m.prepareFrame(384,216,1,0);m.visualPass(1)
+ time+=.1
+ const f=new Float32Array(m.memory.buffer,m.trailTargets(),m.trailCount()*5)
+ const g=new Uint32Array(f.buffer,f.byteOffset,f.length),herd=[]
+ for(let j=0;j<f.length;j+=5)if(g[j+1]===0){
+  const id=g[j],ptr=m.wildCondition(id)
+  if(!ptr)continue
+  const [hunger,thirst,ill,action]=new Float32Array(m.memory.buffer,ptr,4)
+  const p=m.wildRanges(id)
+  const [food,water,speed,pace]=p?new Float32Array(m.memory.buffer,p,4):[]
+  herd.push({id,x:f[j+2],y:f[j+3],hunger,thirst,ill,action,food,water,speed,pace})
+ }
+ return herd
+}
+const herd=observe()
+assert(herd.length>=2)
+for(const key of ['thirst','hunger','ill'])assert(new Set(herd.map(o=>o[key])).size>1)
+const u=Math.round(herd[0].x)+12,v=Math.round(herd[0].y)
+assert(m.edit(u,v,Math.round((m.elevation(u,v)-1.2)*100),30))
+assert(m.pourWater(u,v,60))
+for(let i=0;i<40;i++)m.flowStep(.25)
+for(const o of herd)m.seasonNeeds(o.id,.22,.97,0)
+let approaching=new Map(),drank=false,peak=0
+for(let j=0;j<190&&!drank;j++)for(const a of observe()){
+ if(a.action===17&&a.water>=0){
+  peak=Math.max(peak,a.speed)
+  if(!approaching.has(a.id))approaching.set(a.id,a)
+ }
+ if(a.action===18&&approaching.has(a.id)&&a.thirst<.68&&a.speed<.2)drank=true
+}
+console.log({x,y,u,v,peak,approached:approaching.size,drank})
+assert(peak>2&&drank)

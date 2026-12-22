@@ -653,6 +653,7 @@ const alpine=(()=>{
    uniform vec2 immersion;
    uniform vec4 caveLight;
    uniform float airLayer;
+   uniform float clarity;
    uniform vec3 solarRay;
    uniform vec2 sunSlope;
    uniform vec3 ambient;
@@ -729,9 +730,9 @@ const alpine=(()=>{
      if(terrain==1){
      vec2 index=floor(vec2(delta.x/chartEast,delta.y)+cutOrigin)+256.;
      if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
-     float t=length(delta.xy)*(mix(.000115,.000067,smoothstep(120.,1650.,camera.z))+.00058*wet);
-     float fog=1.-(1.-smoothstep(7000.,14400.,length(delta.xy)))/(1.+t+t*t);
-     float veil=airLayer*.000041*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
+     float t=length(delta.xy)*(mix(.000115,.000067,smoothstep(120.,1650.,camera.z))*(1.-.68*clarity)+.00058*wet);
+     float fog=1.-(1.-smoothstep(7000.,14400.,length(delta.xy)/(1.+clarity)))/(1.+t+t*t);
+     float veil=airLayer*.000041*(1.-.75*clarity)*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
      fog=airLayer<0.?0.:1.-(1.-fog)/(1.+veil);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
@@ -1093,8 +1094,9 @@ const alpine=(()=>{
     if(terrain==1){
      vec2 p=(axes*point).xy;
      vec2 chart=p/vec2(chartEast,1.);
-     float r=max(dot(p,p)/81000000.,dot(chart,chart)*surfaceHorizon.w*surfaceHorizon.w);
-     veil=airLayer<0.?0.:smoothstep(.12,1.,r);
+     float reach=9000.*(1.+clarity);
+     float r=max(dot(p,p)/(reach*reach),dot(chart,chart)*surfaceHorizon.w*surfaceHorizon.w);
+     veil=airLayer<0.?0.:smoothstep(.12+.24*clarity,1.,r);
      col=mix(col,surfaceHorizon.rgb,veil);
     }
     // During the overlap, the close mesh takes over first beneath
@@ -1117,7 +1119,7 @@ const alpine=(()=>{
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
   const giantLoc=loc('titan[0]'),titan=new Float32Array(48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
-  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer')
+  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -1479,6 +1481,7 @@ const alpine=(()=>{
    gl.uniform4fv(horizon,skyline)
    gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
    gl.uniform1f(chartScaleLoc,chartScale(p))
+   gl.uniform1f(clarity,p.shipView?smooth(100,1600,p.h):0)
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey?-1:+(p.aerial!==false))
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
    gl.uniform2f(immersion,p.diveView?-1:p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
@@ -1931,7 +1934,8 @@ const alpine=(()=>{
   const level=earthBoot.state.level
   document.body.classList.toggle('lite',mobile||!renderer||level===2||(p.walk&&level===0))
   // Keep one allocation while alternating between walking and resting.
-  const budget=mobile?(renderer?[700000,1000000,430000]:[188000,380000,140000])[level]:
+  const budget=p.cabin&&level!==2?(renderer?(mobile?1500000:4600000):(mobile?560000:1450000)):
+   mobile?(renderer?[700000,1000000,430000]:[188000,380000,140000])[level]:
    renderer?[2160000,3600000,720000][level]:active?[p.walk?195000:215000,480000,180000][level]:[490000,1250000,280000][level]
   const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
   hydraulicCPU=0
@@ -1950,7 +1954,7 @@ const alpine=(()=>{
   m.detailRange?.(earthBoot.state.detailRange||1)
   m.treeRange?.(earthBoot.state.treeRange||1)
   globalThis.garden?.draw(m,p,x,y)
-  m.distanceHaze?.(p.godSurvey?2:+(p.aerial!==false))
+  m.distanceHaze?.(p.godSurvey?2:p.shipView?(p.aerial===false?4:3):+(p.aerial!==false))
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]
   config[243]=+(config[241]!==Math.fround(dx)||config[242]!==Math.fround(dy))

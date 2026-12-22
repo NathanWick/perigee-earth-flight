@@ -343,6 +343,7 @@ API(tuneEarth) void tuneEarth(float relief,float width,float frost,float valley)
  ++revision;
 }
 #include "sculpt.h"
+#include "pressure-yard.h"
 #include "blocks.h"
 // The survey and flight floor keep reporting the waterline. Derive a
 // separate bathymetric profile from the very same shoreline and channels.
@@ -358,6 +359,7 @@ float basinDepth(float x,float y,float edge,bool sea){
  return mn(-edge*(broad?.245f:.42f),floor*(.78f+.34f*noise(.041f*x,.041f*y))+.41f*noise(.27f*x,.27f*y));
 }
 API(waterDepth) float waterDepth(float x,float y);
+#include "orifice.h"
 #include "drainage.h"
 #include "impact-snow.h"
 API(waterDepth) float waterDepth(float x,float y){
@@ -432,14 +434,17 @@ V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu,flightStream;U seen;
 V sun={-.62f,-.55f,.56f},haze;
-bool aerial=true,mapLens=false;
+bool aerial=true,mapLens=false,shipView=false;
+float flightClarity(){return shipView?sm(100,1600,h):0;}
+float horizonRange(){return mix(9000,18000,flightClarity());}
 float dustDensity=0;
 float fog(float d){
  if(mapLens)return 0;
- float q=d*(mix(.000115f,.000067f,sm(120,1650,Z))+.00058f*wet+dustDensity);
+ float clarity=flightClarity();
+ float q=d*(mix(.000115f,.000067f,sm(120,1650,Z))*(1-.68f*clarity)+.00058f*wet+dustDensity);
  // Optical depth of a low layer of suspended aerosols, clearest above it.
- float veil=aerial?.000041f*d*sm(240,1900,d)*(1-sm(180,3100,Z)):0;
- return 1-(1-sm(7000,14400,d))/((1+q+q*q)*(1+veil));
+ float veil=aerial?.000041f*(1-.75f*clarity)*d*sm(240,1900,d)*(1-sm(180,3100,Z)):0;
+ return 1-(1-sm(7000,14400,d/(1+clarity)))/((1+q+q*q)*(1+veil));
 }
 V light(V color,float k){
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
@@ -2330,7 +2335,7 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "content.h"
 #include "outposts.h"
 #include "shelters.h"
-namespace orchard { void indexBeds(); bool obstacle(double,double,float,float); bool seek(double,double,float,double&,double&,float&); }
+namespace orchard { void indexBeds(); bool obstacle(double,double,float,float); bool seek(double,double,float,double&,double&,float&,bool=false); }
 namespace hollows { bool mineralBarrier(double,double,float,float); }
 #include "nature.h"
 #include "deep-life.h"
@@ -2988,8 +2993,8 @@ template<bool flatPass=false> void raster(int start,int end){
 #include "abyss.h"
 #include "submarine.h"
 API(distanceHaze) void distanceHaze(int on){
- if(mapLens!=(on==2))viewChanged=true;
- aerial=on==1;mapLens=on==2;
+ if(mapLens!=(on==2)||shipView!=(on>=3))viewChanged=true;
+ shipView=on>=3;aerial=on==1||on==3;mapLens=on==2;
 }
 float key[22],cachedPose[13];
 int savedPart,staticEnd,afterPets;

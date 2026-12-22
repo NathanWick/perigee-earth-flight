@@ -41,7 +41,7 @@ function listReserves(){
  searchTicket++
  const river=$('scout').querySelector?.('[data-explore="river"]')
  if(river)river.textContent='Riverbank · '+riverStyle()
- $('scoutStatus').textContent='Worldwide shuffle · Each button finds a new place.'
+ $('scoutStatus').textContent='Serene view compares ten panoramas and turns you toward the best outlook.'
  const mask=scanMask|journalMask
  const available=species.map((_,i)=>i).filter(i=>globalThis.worldContent?.speciesEnabled?.(i)!==false)
  $('drawerTag').textContent='EARTH  /  '+available.filter(i=>logged(i)).length+' OF '+available.length+' SPECIES'
@@ -98,7 +98,7 @@ function junctionList(m,address,n){
  riverJunctions.set(m,list)
  return list
 }
-function earthScout(m,random=Math.random){
+function earthScout(m,random=Math.random,highland=false){
  const config=new Float32Array(m.memory.buffer,m.config(),256)
  const length=R*Math.cos(HOME_LAT)
  const valid=(x,y)=>Math.abs(x/length+HOME_LON)<Math.PI-.001&&Math.abs(y/R+HOME_LAT)<1.32
@@ -254,10 +254,54 @@ function earthScout(m,random=Math.random){
   }
   if(safe(x,y))return [x,y,yaw,kind==='mountain'?.14:.04]
  }
+ // Sample a panorama from standing eye height. Only reward a feature
+ // visible above the nearer terrain on its bearing. A broad opening is
+ // more useful than a single ray that slips between two close trees.
+ function outlook(x,y,start){
+  const eye=m.elevation(x,y)+1.72,n=16,views=[]
+  for(let i=0;i<n;i++){
+   const yaw=start+i*TAU/n,u=Math.sin(yaw),v=Math.cos(yaw)
+   let horizon=-Infinity,water=0,drop=0,near=-Infinity,far=0,blocked=false
+   for(const d of [3,7,14,28,60,130,300,650,1400,3000,5700]){
+    const a=x+d*u,b=y+d*v
+    if(!valid(a,b)||d<=14&&(m.modified(Math.floor(a),Math.floor(b))||m.petTrunk(a,b,d*.17))){
+     blocked=true;break
+    }
+    const z=m.terrainLevel(a,b)
+    const angle=Math.atan2(z-eye-d*d/(2*R),d)
+    if(d<=28)near=Math.max(near,angle)
+    if(angle<=horizon)continue
+    horizon=angle
+    far=d
+    if(d>=14&&d<=650)drop=Math.max(drop,(eye-z-1.72)/d)
+    if(d>=7&&m.waterDepth(a,b)>.1)water+=d<300?1:.35
+   }
+   views.push({yaw,horizon,near,drop,water,far,blocked:blocked||near>.015||far<60})
+  }
+  let best
+  for(let i=0;i<n;i++){
+   const a=views[i],b=views[(i+n-1)%n],c=views[(i+1)%n]
+   if(a.blocked||b.blocked&&c.blocked)continue
+   const sides=[b,c].filter(v=>!v.blocked)
+   const relief=Math.max(...sides.map(v=>Math.abs(v.horizon-a.horizon)))
+   const water=a.water+.3*sides.reduce((s,v)=>s+v.water,0)
+   const score=1.5*sides.length+Math.min(3,a.far/1000)+(highland?0:Math.min(3,water))
+    +Math.min(highland?7:4,16*a.drop)+Math.min(3,15*relief)-5*Math.max(0,a.horizon-.18)
+   // Place the skyline above centre, with room below it for the near bank.
+   const tilt=Math.max(-.12,Math.min(.38,.09+.42*a.drop+.035*Math.min(2,water)-.65*a.horizon))
+   if(!best||score>best.score)best={score,tilt,yaw:a.yaw,range:a.far,water,drop:a.drop}
+  }
+  return best
+ }
  function find(kind,avoid=[],style){
-  const point=probe(kind,style)
+  const scenic=kind==='land'
+  const roll=scenic?random():1
+  const point=probe(scenic&&highland&&roll<.72?'mountain':roll<.12?'river':roll<.3?'coast':roll<.55?'mountain':kind,style)
   if(!point)return
-  const [x,y,yaw,tilt,hall]=point
+  let [x,y,yaw,tilt,hall]=point
+  const vista=scenic&&outlook(x,y,yaw)
+  if(scenic&&!vista)return
+  if(vista){yaw=vista.yaw;tilt=vista.tilt}
   const q=home()
   setGeo(q,HOME_LAT+y/R,HOME_LON+x/length,yaw,0)
   // Keep the named Arizona stops separate from worldwide exploration.
@@ -269,7 +313,9 @@ function earthScout(m,random=Math.random){
   // an actual landing pad, including the wings and local tree footprints.
   for(let j=0;j<20;j++){
    const dir=yaw+Math.PI+j*2.4,r=15+3*j,X=x+r*Math.sin(dir),Y=y+r*Math.cos(dir)
+   if(scenic&&Math.cos(dir-yaw)>-.12)continue
    if(m.soilAt(X,Y)<.046||m.waterDepth(X,Y)>.001||!m.clearSpan(X,Y,yaw,0,110)||m.treeSpan(X,Y,yaw))continue
+   if(vista){q.outlook=vista;q.third=false}
    q.ship={lat:HOME_LAT+Y/R,lon:HOME_LON+X/length,yaw}
    return q
   }
@@ -282,11 +328,13 @@ async function exploreEarth(button){
  const kind=button.dataset.explore,info=$('scoutStatus')
  if(s.homing||s.trip)return notify('Finish the current flight first')
  if(kind==='river'&&!earthChart.enabled){info.textContent='River map unavailable · Retry after loading Earth';return}
- const ticket=++searchTicket,find=earthScout(alpine.hydro()),source=s
+ const ticket=++searchTicket,find=earthScout(alpine.hydro(),Math.random,!!recentSearches[0]?.waterside),source=s
  const avoid=source.body?recentSearches:[...recentSearches,source]
  const active=()=>ticket===searchTicket&&panel==='reserves'&&s===source&&!s.trip&&!s.homing
  const style=kind==='river'?riverStyle():null
  const label=style?'Riverbank · '+style:button.textContent.trim()
+ const scenic=kind==='land'
+ let best,compared=0
  info.textContent='Searching Earth · '+label+'…'
  for(let j=0;j<24000&&active();){
   await new Promise(resolve=>setTimeout(resolve,8))
@@ -294,12 +342,20 @@ async function exploreEarth(button){
   const start=performance.now()
   do{
    j++
-   const q=find(kind,avoid,style)
+   let q=find(kind,avoid,style)
+   if(scenic){
+    if(q){
+     compared++
+     if(!best||q.outlook.score>best.outlook.score)best=q
+    }
+    if(compared<10&&j<24000)continue
+    q=best
+   }
    if(q){
     info.textContent=label+' · Destination found'
     earthChart.flyScout(q,()=>{
      if(style)riverTurn=(riverTurn+1)%currentRiverStyles().length
-     recentSearches.unshift({lat:q.lat,lon:q.lon})
+     recentSearches.unshift({lat:q.lat,lon:q.lon,waterside:q.outlook?.water>0})
      recentSearches.length=Math.min(4,recentSearches.length)
      arriveEarth(q,q.hall?'Great hall · Follow the cave north about '+q.hall+' m · T for torch':label+' · '+earthChart.coordinates(q,3))
      earthChart.showWorld(!!style)
@@ -307,7 +363,7 @@ async function exploreEarth(button){
     return
    }
   }while(j<24000&&performance.now()-start<6)
-  info.textContent='Searching Earth · '+j.toLocaleString()+' spots checked'
+  info.textContent=scenic?'Comparing views · '+compared+' of 10':'Searching Earth · '+j.toLocaleString()+' spots checked'
  }
  if(active())info.textContent='No safe spot found · Try again'
 }

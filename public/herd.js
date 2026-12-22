@@ -362,7 +362,7 @@ const animalMotion=(()=>{
   p.a=turn(p.a+p.yawRate*dt)
   const doze=idle&&!p.sipping&&!call&&!p.air&&!p.aquatic&&now-p.idle>2.8&&p.attention!=='inspect'
   p.doze=(p.doze||0)+(+doze-(p.doze||0))*Math.min(1,dt*(doze?1.6:5.1))
-  const speed=idle||p.mode==='called'&&now<p.response?0:fleeing?escapePace(p)*(.66+.34*Math.min(1,(p.fright.end-now)/1.4)):whistled?10.6+p.temper*1.2:(p.mode==='browse'||p.mode==='space')?p.amble:
+  const speed=idle||p.mode==='called'&&now<p.response?0:fleeing?escapePace(p)*(.66+.34*Math.min(1,(p.fright.end-now)/1.4)):whistled?10.6+p.temper*1.2:(p.mode==='browse'||p.mode==='space')?p.amble*(p.waterStop?1+2.6*Math.max(0,(p.thirst-.55)/.45):1):
    p.trot+(p.run-p.trot)*Math.min(1,Math.max(0,(left-1.4)/3.4))
   // Faster players can leave a large gap. Accelerate only during pursuit,
   // without coupling nearby animals to the player's speed or heading.

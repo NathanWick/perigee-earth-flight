@@ -9,12 +9,29 @@ const els={},$=id=>els[id]??=stub()
 const lib=['physics','universe','wild','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,traits,regionHit,playerHit,hurt,wounds,down,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
-let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''
+let s=home(),panel='',joined=false,forge={enabled:false,trench:{reset(){},label:'Depth 2 m'}},audio=false,paused=false,stowed=0,log=''
 const waterLab={spill:()=>true},fieldcraft={lit:false,reward(n){stowed+=n},swish(){}}
 function notify(v){log=v}
 function menu(v){paused=v}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
 trail.attach(m,c)
+globalThis.wildlifeClock={loss:()=>({type:0,cause:'Dehydration'})}
+const carcass=trail.collapse({id:777,type:0,x:0,y:0,z:m.elevation(0,0)+1,a:0,k:1},'Dehydration')
+assert.equal(carcass.vx,0)
+const savedBody=trail.saveRemains()
+assert.equal(savedBody.length,1)
+trail.restoreRemains(savedBody)
+let pose
+for(let i=0;i<40;i++){
+ s.time+=.1
+ trail.populate(0,0,.1,b=>{pose=b})
+}
+assert.equal(pose.id,777)
+assert.equal(pose.cause,'Dehydration')
+assert(pose.roll>1.4&&Math.abs(pose.z-pose.base)<.02)
+trail.restoreRemains([])
+assert.equal(trail.saveRemains().length,0)
+delete globalThis.wildlifeClock
 assert.deepEqual($('belt').children.map(b=>b.id),[0,5,12,13,1,2,3,4,8,9,14].map(i=>'tool'+i))
 fieldcraft.lit=true
 globalThis.garden={walking:false,onFoot(packet){this.walking=true;this.sowing=packet},leave(){this.walking=false}}
@@ -34,7 +51,7 @@ trail.select(14)
 assert(trail.phone);assert.equal(trail.kit()[0],0)
 assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
 assert(trail.press('pad'));assert.equal(trail.selected,0)
-for(const expected of ['Clear','Dig','Fill','Level','Dev','Cavern','Clear']){
+for(const expected of ['Clear','Dig','Trench','Fill','Level','Dev','Cavern','Clear']){
  trail.key('Digit9')
  assert.equal(trail.spadeMode||trail.beamMode,expected)
  assert.equal(trail.kit()[0],9)
@@ -225,7 +242,7 @@ assert.deepEqual(JSON.parse(data.get('perigee.rangers.1')).done,[2,4,3])
 for(const ready of [false,true]){
  const saved={hand:2,armor:5,full:true,done:[3,2,4],hp:82,crowns:[{id:'x',name:'Cairn'}],quest:{job:2,x:220,y:-400,id:'6:220:-400',ready}}
  const copy=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
- let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false
+ let s=home(),panel='',joined=false,forge={enabled:false,trench:{reset(){},label:'Depth 2 m'}},audio=false,paused=false
  function notify(){};const fieldcraft={lit:false}
  trail.attach(m,c);return trail.state`)(m,c,$,{createElement:stub,body:stub()},{getItem:()=>JSON.stringify(saved)},assert)
  assert.equal(copy.quest.goal,2);assert.equal(copy.quest.ready,ready);assert.equal(copy.quest.x,6.8)

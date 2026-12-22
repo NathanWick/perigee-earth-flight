@@ -789,7 +789,10 @@ const pad=(()=>{
    else waterLab.drop()
    pressed[12]=pressed[13]=false
   }
-  if(utility&&globalThis.fieldStation?.tool&&pressed[14]){
+  if(utility&&globalThis.fieldStation?.yard&&pressed[13]){
+   globalThis.fieldStation.resetOne();pressed[13]=false
+  }
+  if(utility&&(globalThis.fieldStation?.tool||globalThis.fieldStation?.yard)&&pressed[14]){
    globalThis.fieldStation.cycle();pressed[14]=false
   }
   if(utility&&globalThis.fieldSession&&pressed[15]){
@@ -807,6 +810,7 @@ const pad=(()=>{
    const flying=buildFlight(now,btn,pressed,target,x,y,look,pitch)
    if(flying)return flying
   }else buildTap=null
+  if(s.walk&&pressed[0]&&globalThis.fieldStation?.press?.())return
   if(s.walk&&(pressed[0]||pressed[7])&&globalThis.fieldItems?.primary?.())return
   if(pressed[3]&&typeof buggy!=='undefined'&&buggy.board?.()){walkReset();ready=false;return}
   if(s.rover){
@@ -892,6 +896,8 @@ const pad=(()=>{
      if(utility&&trail.axe)kit.beamKey('Slash')
      else kit.padMove()
      return motion
+    }else if(pressed[15]&&typeof trail!=='undefined'&&trail.beamMode==='Trench'){
+     forge.trench.choose();return motion
     }else if(pressed[15]&&typeof trail!=='undefined'&&trail.spadeMode==='Level'){
      forge.grade.choose();return motion
     }else if(pressed[0]&&kit.beamKey?.('Enter'))return motion

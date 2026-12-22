@@ -12,6 +12,11 @@ function resize(){
  sw=innerWidth;sh=innerHeight
  dpr=Math.min(mobileDisplay?1.5:worker||buffer?1:2,devicePixelRatio||1,2400/sw,
    mobileDisplay?Math.sqrt(1000000/(sw*sh)):Infinity)
+ if(globalThis.shipCabin?.active){
+  // Supersample the projected cabin separately from the world raster.
+  dpr=Math.min(mobileDisplay?1.5:2,Math.max(1.5,devicePixelRatio||1),3200/sw,
+   Math.sqrt((mobileDisplay?1600000:5200000)/(sw*sh)))
+ }
  W=Math.max(1,Math.round(sw*dpr));H=Math.max(1,Math.round(sh*dpr))
  const c=$('compass'),w=c.clientWidth*2,h=c.clientHeight*2
  if(c.width!==w)c.width=w
@@ -226,6 +231,7 @@ function requestScene(){
  let target=mix(maxPixels,Math.min(225000,maxPixels),smooth(.015,.28,movement))
  if(renderMS>39)target*=mix(1,.46,smooth(39,100,renderMS))
  if(s.landed&&!q.mirror)target=s.walk?130000:drag||steering?148000:510000
+ if(q.cabin)target=Math.max(target,mobileDisplay?640000:movement>.28?850000:1800000)
  budget=mix(budget,target,target<budget?.96:.18)
  let factor=Math.min(1,Math.sqrt(budget/W/H))
  q.w=Math.ceil(W*factor/16)*16;q.hgt=Math.round(q.w*H/W)
@@ -304,6 +310,7 @@ function flightView(){
  if(typeof park!=='undefined'&&park.watching){const shot=park.camera();if(shot)return shot}
  if(globalThis.earthStudio?.active&&earthStudio.pose)return {...earthStudio.pose}
  const p=baseView()
+ p.shipView=!s.walk&&!s.trip
  globalThis.worldEvents?.kick?.(p)
  alpine.spaceCamera(p)
  if(!p.body&&skyRules.calm&&skyRules.fair){p.weather=[0,0,0,0];p.fairClouds=true}
@@ -1006,7 +1013,7 @@ function tick(t,early=false){
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio(ctrl)}
  }
 }
-let currentSound,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
+let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
 let underwaterAudio=false,outsideBus,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // A shared short attack keeps both noise and resonant strikes free of
@@ -1052,6 +1059,11 @@ function trailSound(kind,pitch=1,range=null,blast=null){
   if(noise)source.start(t,Math.random()*1.3)
   else source.start(t)
   source.stop(t+length+.01)
+ }
+ if(kind==='instrument'){
+  voice(932,932,.115,.036)
+  if(Math.random()<.38)voice(1244,1244,.1,.024,.16)
+  return
  }
  if(blast){
   // The event clock already delayed the wavefront. Reflections follow
@@ -1333,10 +1345,17 @@ function updateAudio(input,frozen=false){
  // the hull as the broad exterior sound loses its medium.
  const isolation=submarine?1:s.walk&&surface?0:smooth(.72,.02,air)
  const sealed=s.walk&&!submarine?0:isolation
- listenerScene?.step(s,now,isolation,submarine,submerged&&!buried,alpine.local)
- cabin.level.setTargetAtTime(sealed*(.057+.006*Math.sin(now*.67)),now,.36)
+ const inside=!!globalThis.shipCabin?.active&&!s.walk
+ if(!inside)nextInstrument=0
+ else if(!nextInstrument)nextInstrument=now+3
+ else if(now>=nextInstrument){
+  trailSound('instrument')
+  nextInstrument=now+9+Math.random()*16
+ }
+ listenerScene?.step(s,now,inside?0:isolation,submarine,submerged&&!buried,alpine.local)
+ cabin.level.setTargetAtTime(inside?0:sealed*(.057+.006*Math.sin(now*.67)),now,.36)
  cabin.hz.setTargetAtTime((submarine?86:132)+2.4*Math.sin(now*.39),now,.9)
- const drive=soundDrive(s,input),ramp=drive?mix(.045,.15,sealed):mix(.055,.36,sealed)
+ const drive=inside?0:soundDrive(s,input),ramp=drive?mix(.045,.15,sealed):mix(.055,.36,sealed)
  const speed=car?Math.abs(s.v):0,watercraft=submarine||car?.ski&&!car.beached
  const spin=smooth(0,submarine?12:car?.tractor?14:70,speed)
  const roll=car&&!watercraft?smooth(.1,16,speed)*smooth(.65,.08,height):0
@@ -1579,6 +1598,7 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&k==='KeyE'&&$('zooGate')?.hidden===false&&$('zooGate').dataset?.civic==='1'){
   e.preventDefault();$('zooGate').click();return
  }
+ if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.beamMode==='Trench'){if(!e.repeat)forge.trench.choose();e.preventDefault();return}
  if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.spadeMode==='Level'){if(!e.repeat)forge.grade.choose();e.preventDefault();return}
  if(!paused&&!panel&&!e.ctrlKey&&!e.shiftKey&&globalThis.playControls?.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&globalThis.garden?.groundKey(k)){e.preventDefault();return}
@@ -1723,6 +1743,7 @@ canvas.onpointerdown=e=>{
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   return
  }
+ if(s.walk&&e.button===0&&globalThis.fieldStation?.press?.()){e.preventDefault();return}
  if(s.walk&&e.button===0&&globalThis.fieldItems?.primary?.()){e.preventDefault();return}
  if(s.walk&&(fieldcraft.placing||fieldcraft.binding)){
   // Leave the pointer free to reach the dock. Only a tap places wood.

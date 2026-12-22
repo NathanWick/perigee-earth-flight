@@ -52,7 +52,8 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  if((id==20||id==23)&&(cm==-100001||cm==-100002))r=-100000-cm;
  // A fixed invert keeps successive square cuts flush. The outer metre
  // interpolates up to the bank and the corners retain a small bevel.
- if(id==43){mode=3;r=2;}
+ int trench=id==43?strata::laserWidth(cm):0;
+ if(id==43){mode=3;r=trench?trench/2+1:2;}
  if(plow){mode=3;r=hoe?0:3;}
  if(id==38)r=3;
  if(id==37)r=10; // Wide aerial backfill only restores missing soil.
@@ -71,6 +72,10 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  for(int j=y-r;j<=y+r;j++)for(int i=x-r;i<=x+r;i++){
   float d=root(sq(i-x-ox)+sq(j-y-oy))/(plow?2.125f:r);
   if(plow&&(land(i,j)<.93f||strata::cut(i,j)||rockCover(i,j)<=0))continue;
+  if(trench){
+   float centre=trench%2?0:.5f;
+   d=root(sq(i-x-centre)+sq(j-y-centre))/(trench*.5f);
+  }
   if(d>=1||modified(i,j)||modified(i-1,j)||modified(i,j-1)||modified(i-1,j-1))continue;
   if(hand&&(land(i,j)<.93f||shoreDistance(i,j)<-1.5f))continue;
   float b=baseTerrain(i,j)+regions::offset(i,j),old=at(i,j).dz,h=b+old;
@@ -89,7 +94,8 @@ int brush(int x,int y,int cm,int id,bool preview=false){
    if(ab(delta)>1.25f||at(i,j).tilled)continue;
    f=1;
   }
-  if(id==43)f=(i!=x&&j!=y)?.94f:1.f;
+  if(trench){if(delta>=0)continue;f=1;}
+  else if(id==43)f=(i!=x&&j!=y)?.94f:1.f;
   float dz=mn(90,mx(-60,old+delta*f));
   if(id==37)dz=mx(old,mn(0,old+1.2f*f));
   if(hand){
@@ -126,7 +132,7 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  return n;
 }
 API(digSurface) int digSurface(int x,int y,int cm,int id){
- if(!(id>=23&&id<=25)&&!(id==32&&cm<0))return 0;
+ if(id!=43&&!(id>=23&&id<=25)&&!(id==32&&cm<0))return 0;
  return brush(x,y,cm,id,true);
 }
 }
