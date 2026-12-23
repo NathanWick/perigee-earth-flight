@@ -2,7 +2,13 @@
 // Walk in hull coordinates (starboard, forward, up). Only the eye moves
 // relative to the ship. Position, guidance, lights and radio stay on the hull.
 globalThis.shipCabin=(()=>{
- let host,previous,x,y,yaw,pitch,stride,bob,glass=true
+ let host,x,y,yaw,pitch,stride,bob,glass=true
+ // The walker's own view: third person or first, the way the body faces,
+ // its pace, and how far the camera has backed away.
+ let third=false,adrift=false,facing=0,pace=0,boom=0,seen=0
+ const back=2.35,side=.4
+ // The furnished room needs WebGL. Without it the flat drawing below stays.
+ const interior=()=>globalThis.shipInterior?.ready()?shipInterior:null
  const active=()=>host===s&&!s.walk&&!s.trip&&!s.exitHop&&!s.homing&&!s.launch&&!s.auto
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
  function center(){yaw=0;pitch=.09}
@@ -11,56 +17,68 @@ globalThis.shipCabin=(()=>{
   keys={};drag=null;joyX=joyY=0;flightTap=null
   releaseSteering()
  }
- let touch
+ let touch,viewTouch
  function touchLabels(inside){
   if(typeof requestResize==="function")requestResize()
   if(!touch)return
   touch.textContent=inside?'Pilot':'Cabin'
+  viewTouch.hidden=!inside
   $('ascend').textContent=inside?'Scan':'Up'
   $('descend').textContent=inside?'Hover':'Down'
  }
  if(typeof document!=='undefined'&&$('touch')){
   touch=document.createElement('button')
   touch.onclick=toggle
-  $('touch').append(touch)
+  viewTouch=document.createElement('button')
+  viewTouch.textContent='View';viewTouch.onclick=switchView
+  $('touch').append(touch,viewTouch)
   touchLabels(false)
  }
  function sync(){
   // Do not re-enter on the next boarding after an external warp, landing
   // request or world switch.
-  if(host&&!active()){if(host===s&&!s.walk)firstPerson=previous;host=null;touchLabels(false)}
+  if(host&&!active()){if(host===s&&!s.walk)firstPerson=!third;host=null;touchLabels(false)}
+ }
+ function switchView(){
+  if(!active())return
+  third=!third;boom=0
+  notify(third?'Third person':'First person')
  }
  function toggle(){
   if(active()){
-   reset();host=null;firstPerson=previous;touchLabels(false)
-   notify('At the helm · Manual controls');return
+   // The ship goes on as it was until the pilot takes over.
+   s.steady=!s.landed&&!s.coast&&!!s.hold&&s.v>.03&&!adrift
+   reset();host=null;firstPerson=!third;touchLabels(false)
+   notify(s.steady?'At the helm · Speed kept · Thrust to take over':'At the helm · Manual controls');return
   }
   if(s.walk||s.trip||s.homing||s.exitHop||s.launch||s.auto)return notify('Board the ship and finish guidance first')
-  host=s;previous=firstPerson;firstPerson=true;reset();touchLabels(true)
+  host=s;third=!firstPerson;firstPerson=true;reset();touchLabels(true)
+  adrift=s.v<highDrift(s)*.3
   s.duskCruise=null;s.course=s.freeLook=s.fallFast=false
   s.orbitYaw=s.orbitPitch=s.riseTo=0
   if(!s.landed&&!s.coast){s.hold=true;s.free=false;s.launchHold=false}
-  x=0;y=-1.38;stride=bob=0;center()
-  notify(pad.using?pad.legend('Sticks move & look · A Hover · Y Pilot'):'WASD walk · Drag to look · E Pilot · Shift+P Diagnostics')
+  x=0;y=interior()?1.15:-1.38;stride=bob=facing=pace=boom=0;center()
+  notify(pad.using?pad.legend('Sticks move & look · ← View · Y Pilot'):'WASD walk · Drag to look · V View · E Pilot')
  }
  function status(){
-  return s.landed?'PARKED':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':s.v>.03?'VELOCITY HOLD':'HOVER'
+  return s.landed?'PARKED':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':adrift&&highDrift(s)>1?'DRIFTING':s.v>.03?'VELOCITY HOLD':'HOVER'
  }
  function hover(){
   if(s.landed)return notify('Parked · Return to helm to take off')
   s.coast=s.free=s.launchHold=s.flare=false;s.hold=true
-  s.vel=[0,0,0];s.v=0
-  notify('Hover · Thrusters holding station')
+  s.vel=[0,0,0];s.v=0;adrift=true
+  notify(highDrift(s)>1?'Hover · Drifting slowly over the ground':'Hover · Thrusters holding station')
  }
  function coast(){
   if(s.landed)return notify('Parked · Return to helm to take off')
-  s.hold=s.launchHold=false;s.free=true
+  s.hold=s.launchHold=false;s.free=true;adrift=false
   notify('Coasting · Gravity active · 0 to hover')
  }
  function key(k,shift){
   if(k==='KeyI'&&shift){toggle();return true}
   if(!active())return false
-  if(k==='KeyE'||k==='KeyV')toggle()
+  if(k==='KeyE')toggle()
+  else if(k==='KeyV')switchView()
   else if(k==='Digit0')hover()
   else if(k==='KeyK')coast()
   else if(/^(Key[WASDX]|Arrow.*|Shift.*|Space|Control.*)$/.test(k))keys[k]=true
@@ -75,6 +93,7 @@ globalThis.shipCabin=(()=>{
   furniture.push({x:side*2.33,y:-2.98,w:.75,d:2.55,locker:true})
  }
  function clear(a,b){
+  if(interior())return shipInterior.clear(a,b)
   return !furniture.some(o=>Math.abs(a-o.x)<o.w/2+.21&&Math.abs(b-o.y)<o.d/2+.21)
  }
  function step(c,dt){
@@ -82,23 +101,104 @@ globalThis.shipCabin=(()=>{
   look(c.turn*dt*2.25,c.pitch*dt*1.63)
   const dist=(c.boost?3.85:2.12)*dt/Math.max(1,Math.hypot(c.side,c.forward))
   const u=Math.cos(yaw),v=Math.sin(yaw)
-  const a=clamp(x+(u*c.side+v*c.forward)*dist,-2.42,2.42)
-  const b=clamp(y+(u*c.forward-v*c.side)*dist,-4.14,4.12)
+  // The furnished room keeps its own walls.
+  const w=interior()?9:0
+  const a=clamp(x+(u*c.side+v*c.forward)*dist,-2.42-w,2.42+w)
+  const b=clamp(y+(u*c.forward-v*c.side)*dist,-4.14-w,4.12+w)
   const ox=x,oy=y
   if(clear(a,y))x=a
   if(clear(x,b))y=b
   const travel=Math.hypot(x-ox,y-oy)
-  stride+=travel*8
-  bob=mix(bob,travel?Math.sin(stride)*.024:0,1-Math.exp(-dt*19))
-  return {cabinHold:!s.landed&&!s.coast&&s.hold}
+  // Two boots to a stride of 1.36 m, as outside. Turn the body into the walk.
+  const beat=Math.floor(stride/Math.PI+.5)
+  stride+=travel*4.62
+  if(travel>0&&Math.floor(stride/Math.PI+.5)!==beat&&typeof trailSound==='function')trailSound('plank',1.12+.1*Math.random())
+  pace=mix(pace,dt?travel/dt:0,1-Math.exp(-dt*12))
+  if(travel>.0005){
+   const turn=Math.atan2(x-ox,y-oy)-facing
+   facing+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*11))
+  }
+  bob=mix(bob,travel?Math.sin(stride*2)*.02:0,1-Math.exp(-dt*19))
+  return {cabinHold:!s.landed&&!s.coast&&s.hold,adrift}
+ }
+ // Step the camera over the right shoulder and back, as far as the room allows.
+ function follow(eye,[right,,front]){
+  const room=interior()
+  const reach=(at,d,want)=>{
+   if(room)return room.reach(at,d,want)
+   let t=want
+   for(let i=0;i<3;i++){
+    const edge=[2.55,4.2,3.05][i],low=i===2?.2:-edge
+    if(d[i]>1e-6)t=Math.min(t,(edge-at[i])/d[i]);else if(d[i]<-1e-6)t=Math.min(t,(low-at[i])/d[i])
+   }
+   return Math.max(0,t)
+  }
+  const shift=reach(eye,right,side)
+  for(let i=0;i<3;i++)eye[i]+=right[i]*shift
+  const want=reach(eye,front.map(v=>-v),back),dt=Math.max(0,Math.min(.2,s.time-seen));seen=s.time
+  boom=boom?Math.min(want,mix(boom,want,1-Math.exp(-dt*5))):want
+  for(let i=0;i<3;i++)eye[i]-=front[i]*boom
+ }
+ // Boot targets for the engine's figure: right, forward and up from the eye.
+ function boots(){
+  const gait=smooth(.17,1.6,pace),pose=[1,0,0,0]
+  for(const k of [-1,1]){
+   const swing=k*Math.sin(stride)*gait,lift=Math.max(0,k*Math.cos(stride))*gait
+   pose.push(k*.125,-.01+.34*swing,-1.609+.15*lift)
+  }
+  return pose
+ }
+ function crew(p,w,h){
+  const {eye,local}=p.cabin
+  if(!third||boom<.6||typeof alpine==='undefined')return
+  return alpine.cabinCrew?.({eye:[eye[0]-x,eye[1]-y,eye[2]-1.72],basis:local,fov:p.fov,time:s.time,turn:facing-Math.atan2(local[2][0],local[2][1]),step:stride,speed:pace,boots:boots()},w,h)
+ }
+ // What the lamps cannot give: the Sun and the light of the world outside.
+ function daylight(p){
+  const {hull}=p.cabin,sun=p.sun,space=smooth(9000,90000,s.h),air=s.body===0?1-space:0
+  const horizon=-Math.sqrt(s.h*(2*R+s.h))/(R+s.h),up=smooth(horizon-.004,horizon+.02+.1*air,sun[2])
+  const cloud=1-.85*air*Math.max(0,Math.min(1,.4+(p.weather?.[0]??-1)*1.4+(p.weather?.[1]||0)))
+  const day=smooth(-.16,.45,sun[2]),far=(R/(R+s.h))**2
+  const low=[.42,.55,.72].map(v=>v*day*air),high=(s.body===0?[.5,.66,.9]:[.62,.58,.54]).map(v=>v*day*space*far)
+  return {
+   sun:toBasis(hull,sun),sunTone:[1,.95,.87].map((v,i)=>v*3.4*up*cloud*(1-air*(1-smooth(-.02,.4,sun[2]))*[.1,.45,.75][i])),
+   planet:toBasis(hull,[0,0,air>.5?1:-1]),planetTone:low.map((v,i)=>v+high[i])
+  }
+ }
+ function draw(g,p,w,h){
+  const room=interior(),suit=crew(p,w,h)
+  if(room){
+   const {eye,local}=p.cabin,up=unit(s.pos),forward=unit(add(s.nose,up,-dot(s.nose,up)))
+   const info={time:s.time,h:s.h,v:s.v,burn:s.burn||0,bank:s.bank||0,pitch:s.pitch||0,heading:s.yaw,lat:s.lat,lon:s.lon,track:[up,forward],
+    name:titleOf(s.body),status:status(),earth:s.body===0,tint:s.body===0?[.2,.78,1]:[1,.74,.46]}
+   if(room.draw(g,{eye,local,fov:p.fov,...daylight(p),lamps:mix(.8,.56,smooth(9000,90000,s.h)),walker:third&&[x,y],suit,info},w,h)){glass=null;gaze={eye,front:local[2]};return}
+  }
+  flat(g,p,w,h)
+  if(suit)g.drawImage(suit.canvas,0,0,suit.cols,suit.rows,suit.x,suit.y,suit.w,suit.h)
+ }
+ // Only labels and the phone ask, so look for the glass when they do.
+ let gaze
+ function windowVisible(){
+  if(glass===null)glass=globalThis.shipInterior.sees(gaze.eye,gaze.front)
+  return glass
  }
  function camera(aspect){
   const p=mountView(s,true,aspect),lamp=p.lampPose
-  const hull=[cross(lamp.forward,lamp.up),lamp.forward,lamp.up]
-  const eye=[x,y,1.64+bob],offset=fromBasis(hull,[x,y,eye[2]-1.35])
+  let hull=[cross(lamp.forward,lamp.up),lamp.forward,lamp.up]
+  // Far above a world its edge lies well below level. Trim the nose down
+  // to put it across the forward glass, unless the pilot aimed lower still.
+  const wanted=smooth(40000,200000,s.h)*(Math.min(1.25,Math.acos(R/(R+s.h)))+.07)
+  const trim=wanted-Math.asin(clamp(-lamp.forward[2],-1,1))
+  if(trim>0){
+   const [r,f,u]=hull,a=Math.cos(trim),b=Math.sin(trim)
+   hull=[r,add(mul(f,a),u,-b),add(mul(u,a),f,b)]
+  }
+  const eye=[x,y,1.64+(third?0:bob)]
   const u=Math.cos(yaw),v=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch)
   const local=[[u,-v,0],[v*b,u*b,a],[v*a,u*a,-b]]
   const [right,,front]=local.map(axis=>fromBasis(hull,axis))
+  if(third)follow(eye,local)
+  const offset=fromBasis(hull,[eye[0],eye[1],eye[2]-1.35])
   const heading=Math.atan2(front[0],front[1])
   const angle=Math.atan2(-front[2],Math.hypot(front[0],front[1]))
   const roll=Math.atan2(right[2],Math.cos(angle)*(Math.cos(heading)*right[0]-Math.sin(heading)*right[1]))
@@ -109,12 +209,12 @@ globalThis.shipCabin=(()=>{
   p.lat+=offset[1]/R;p.lon+=offset[0]/(R*Math.max(.001,Math.cos(p.lat)))
   p.h=Math.max(.65,p.h+offset[2])
   lamp.center=add(lamp.center,offset,-1)
-  p.cabin={eye,local}
+  p.cabin={eye,local,hull}
   return p
  }
  // Project the deck and bulkheads over the already rendered outside
  // scene. Near-plane clipping also handles walking up to the glass.
- function draw(g,p,w,h){
+ function flat(g,p,w,h){
   const {eye,local}=p.cabin,f=h/p.fov
   const [ex,ey,ez]=eye
   glass=true
@@ -290,6 +390,8 @@ globalThis.shipCabin=(()=>{
   }
   g.restore()
  }
- return {toggle,sync,step,look,center,hover,coast,camera,draw,key,
-  get status(){return status()},get active(){return active()},get windowVisible(){return !active()||glass}}
+ return {toggle,switchView,sync,step,look,center,hover,coast,camera,draw,key,
+  get status(){return status()},get active(){return active()},// Where the walker is, as plain data.
+  get stage(){return {x,y,yaw,pitch,facing,third,adrift}},set stage(v){({x,y,yaw,pitch,facing,third,adrift}=v);boom=0},
+  get third(){return third},get flat(){return !interior()},get windowVisible(){return !active()||windowVisible()}}
 })()
