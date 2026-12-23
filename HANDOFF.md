@@ -35,6 +35,18 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Going somewhere by itself
+
+`public/journeys.js` lets anything that moves have a destination. The first half, `journeyPlan`, is a planner that knows nothing about the game: it is given a `land` (floor, ceiling, water, things, crowd) and a `body` (size, step, slope, turning circle) and answers "head for this point at this speed". The mover's own physics does the moving, so nothing here can pass through a wall. The second half, `journeys`, is the player's trips: `go(q,{name,stops})`, `stop(q)`, `active(q)`, and `steer`, which `advance` in physics.js calls first and which only ever returns input. A villager uses `journeys.planner(body)`, then `.set([{x,y}])` and `.guide({x,y,z,heading,speed},dt,ms)` for the next point.
+
+- Long trips use a coarse grid over the hills first (`country`), then a 1 m grid 30 to 50 m ahead (`local`). When the asked way is open it is followed exactly (`follow`), which is what the zoo tour does.
+- A vehicle checks its real outline along the bend it is about to take (`arc`, `room`). In a tight spot it searches over poses and shunts (`shunt`). New vehicles need a line in `cars`.
+- Planning works a tenth of each frame at most. Trees are the slow question: `rails` leaves them out for the coarse grid.
+- `public/trip-guide.js` has the Take me to dial, the zoo tour and the card. `civic.tour()` is the way round the zoo and `civic.sights()` names the animals on each side.
+- Nothing about a trip is saved. A trip that has no way over land says so.
+- `node source/test-journeys.mjs [vehicles|tour|saddle|water|control|npc]` drives them all through the real physics.
+- `lengthwise` in bodies.js turns rails that are stored on edge. Without it they were invisible walls up to 10 m long.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
@@ -42,12 +54,27 @@
 - A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
 - Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
 - Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Beyond about 110 m a tree is a flat crown image. `crownImages::stem` adds its trunk as one face, and `woodland::screened` skips it where another tree stands in front, so dense forest stays cheap. `source/test-crown-images.mjs` checks it.
 - Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
 - `startTower`, `buildUp` and `followTower` in `camp.js` repeat the last upward step while the pad holds the trigger (`rise` in `controller.js`).
 - Run `node source/test-let-go.mjs` and `node source/test-build-up.mjs`.
+
+## Thrown things
+
+Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81, so it keeps pace with the walker. Test: `node source/test-throws.mjs`.
+
+## Inside the ship
+
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
+- Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
+- High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
+- Speed: inside, `cabinHold` keeps the velocity. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
+- `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on a slow forward drift instead of zero.
+- Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings
 
