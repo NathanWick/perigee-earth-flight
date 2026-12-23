@@ -14,6 +14,12 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
 
+## Vehicles, timber and animals
+
+`node source/test-bodies.mjs` trips, tips and rights a truck, rams one truck with another and checks that momentum is conserved. It then uses the real engine to hit a loose log and a joined wall, reload a world with a truck parked against that wall, stop a thrown log and drive off with one on the roof. It prints the cost of driving beside 200 logs.
+
+In a disposable world, park a truck side-on and hit it with another at about 40 km/h. It should roll and come to rest. Get in, hold steering to one side and drive away. Repeat with a controller and with Grapple suspension on, which should not roll. Walk up to a parked truck from each side and watch a nearby herd go round it.
+
 ## Sound and loudness
 
 `node source/test-sounds.mjs` checks what plays, the recording index and the shape of the output ceiling. `node source/bench-loudness.mjs` needs Playwright. It renders the production mixer offline in Chromium for each effect, the ambient scenes and a deliberate pile-up of blasts, rifle fire and storm. It fails above -6 dBFS peak or -14 LUFS in any 400 ms. Add `--wav folder` to listen to the renders, or `--root folder` to measure another checkout.
@@ -127,6 +133,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 - `node source/test-cave-picking.mjs` covers a missed grazing ray in a great cavern, a gallery sweep, shovel reach and the new surface after an edit. See [TERRAIN-01](visual-bugs.md) for the separate cut-edge report.
 - `node source/test-grip.mjs` checks a complete wall crossing in one frame, sliding, withdrawal, placement and a fresh dresser.
 - `node source/test-furniture.mjs` checks each moving part, independent use after damage, mid-motion removal, rigid movement, copies and reload.
+- `node source/test-doors.mjs` cuts doorways in log, plank, turned and post walls, hangs a door in each, works it from both sides without a careful aim, walks through, reloads and copies. In the game, cut a doorway on sloping ground, let the wall settle and check the door against both sides, then open it in first and third person while watching the glove.
 - `node source/test-timber.mjs` covers door and gate travel, timber processing and floating structures.
 - `node source/test-pad.mjs` checks that the first dial can switch views and toggle sound, and that lingering over either command does nothing until confirmation.
 
