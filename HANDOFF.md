@@ -4,8 +4,8 @@
 
 - House building. A piece placed where it snapped is bound to everything it touches (`fasten` in `camp.js`), as ordinary bind edits. Snap Off, furniture and racks stay separate. The journal format is unchanged and old saves replay to the same poses.
 - A joined group stands while its foundation holds (`footed` in `timber-physics.js`), even if one end hangs over a dip. Storms, strikes and launches pass `force` and still knock it loose. Digging out the footing still drops the wood.
-- New snaps, all in Auto only: `cornerFit` starts a wall at the end of another at the same level, from the crosshair or from the free ghost, because the shoulder camera separates the two. `wallBoard` and `copyFirst` fit new and copied wood between posts at once. `acrossFit` spans a plank from the wall under the crosshair to the opposite one, pitched if their heights differ. X lays it along the wall instead.
-- When testing in the browser, aim with the camera ray that `carryRay` returns, not from the player's eye. Run `node source/test-houses.mjs`: post houses, log cabins and kit cabins on level, sloping and steep ground, each reloaded and compared.
+- New snaps, all in Auto only: `cornerFit` starts a wall at the end of another at the same level, from the crosshair or from the free ghost, because the shoulder camera separates the two. `wallBoard` and `copyFirst` fit new and copied wood between posts at once. `acrossFit` spans a plank from the wall under the crosshair to the opposite one, pitched if their heights differ. X lays it along the wall instead. `miterCorner` seats a board with an angled end at another one from a distance, because on a slope the free board lies along the soil and never comes near the cut. `copyOne` (controller up on joined wood) copies one piece and joins it as it stacks; whole frames still stack as one edit.
+- When testing in the browser, aim with the camera ray that `carryRay` returns, not from the player's eye. Run `node source/test-houses.mjs`: post houses, log cabins, kit cabins and square and six-sided houses of angled boards on level, sloping and steep ground, each reloaded and compared.
 
 ## Build 239
 

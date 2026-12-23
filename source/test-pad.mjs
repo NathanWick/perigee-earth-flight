@@ -228,7 +228,7 @@ step(2,6);step(2);step()
 assert.deepEqual(events.splice(0),['lift','Slash'],'LT lifts a joined build once, X + LT changes cut scope')
 kit.canStack=kit.canCopyOne=true
 tap(12);step(2,12);step(2);step()
-assert.deepEqual(events.splice(0),['ArrowUp','KeyC'],'Up copies one log of a joined build, X + Up copies the selected scope')
+assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one log of a joined build, X + Up copies the selected scope')
 kit.canStack=false
 tap(12);step(2,12);step(2);step()
 assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one upright or board that has no stack')

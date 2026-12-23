@@ -30,6 +30,21 @@ function put(note){
  assert(timber().length>n,note+': '+said+' '+label());return said
 }
 const joined=()=>new Set(timber().map(t=>t.group||t)).size===1
+// D-pad up, as the controller decides it.
+const copy=()=>game.kit.beamKey(game.kit.moveGroupSize&&game.kit.canCopyOne?'copyOne':game.kit.canStack?'ArrowUp':'KeyC')
+// Walk to one end of a board and saw it at an angle.
+const tool={axe:true,saw:false,select(i){this.saw=i===15}}
+const middle=p=>[0,1,2].map(i=>(p[i]+p[i+3])/2)
+function mitre(t,end,angle){
+ const p=t.pose,q=game.joinery.at(p,end?.985:.015),l=Math.hypot(p[3]-p[0],p[4]-p[1])
+ tool.saw=true
+ for(let i=0;i<6;i++)game.kit.sawKey('less')
+ for(let i=0;i<angle/15+3;i++)game.kit.sawKey('more')
+ look(q[0]+1.6*(p[4]-p[1])/l,q[1]-1.6*(p[3]-p[0])/l,...q)
+ assert.equal(game.kit.target.wood,t);assert.equal(game.kit.target.saw.label,'Miter · +'+angle+'°')
+ game.kit.holdAxe('pointer');for(let i=0;i<4;i++){frame(.24);frame(.29)}
+ game.kit.releaseAxe('pointer');frame(.02);tool.saw=false
+}
 // Nothing sags, slides or topples afterwards, and a reload changes nothing.
 function stands(name,count){
  const before=timber().map(t=>[t,t.pose])
@@ -82,7 +97,7 @@ for(const [site,[X,Y]] of Object.entries(sites)){
   // A level sill stands clear of steep ground on its low side.
   const sill=timber().at(-1).pose
   look(x+2.4*a,y+2.4*b,(sill[0]+sill[3])/2,(sill[1]+sill[4])/2,sill[2])
-  for(let k=0;k<6;k++){assert(game.kit.beamKey('ArrowUp'));frame(.02);put('course')}
+  for(let k=0;k<6;k++){assert(copy());frame(.02);put('course')}
  }
  stands(site+' log cabin',28)
  // Planks across its top, from one corner to the other, over a doorway.
@@ -96,6 +111,28 @@ for(const [site,[X,Y]] of Object.entries(sites)){
   assert.match(put('roof board'),/Joined both ends/,site+' cabin roof '+i)
  }
  stands(site+' log cabin roof',before+8)
+ // One board with both ends sawn at an angle, copied round the corners and
+ // then up. Four sides at 45 degrees, six at 30.
+ for(const [sides,angle] of [[4,45],[6,30]]){
+  reset();game.setTool(tool)
+  look(X,Y-3.9,X,Y-1.5,ground(X,Y-1.5)+.1);hold('Plank');put('plank')
+  for(const end of [0,1])mitre(timber()[0],end,angle)
+  const p=timber()[0].pose,[u,v,z]=middle(p),g=game.joinery
+  const radius=Math.hypot(...g.sub(g.miterCenter(p,0),g.miterCenter(p,1)))/2/Math.tan(Math.PI/sides)
+  const face=(i,z)=>{
+   const turn=-Math.PI/2-2*Math.PI*i/sides,a=Math.cos(turn),b=Math.sin(turn)
+   const x=u+radius*a,y=v+radius*(1+b)
+   look(x+2.2*a,y+2.2*b,x,y,z)
+  }
+  for(let i=1;i<sides;i++){
+   face(i-1,z);assert(copy());frame(.02);face(i,z)
+   assert.match(put('angled corner'),/joined/,site+' '+sides+' sides, corner '+i)
+  }
+  for(let k=0;k<10;k++)for(let i=0;i<sides;i++){
+   face(i,z+.13*k);assert(copy());frame(.02);put('angled course')
+  }
+  stands(site+' '+sides+'-sided plank house',11*sides)
+ }
  // Kits with a doorway, a window and the roof from the wall menu.
  reset();kits(X,Y)
  const count=timber().length
@@ -116,7 +153,7 @@ for(const [site,[X,Y]] of Object.entries(sites)){
   const top=y=>walls.filter(t=>Math.abs(t.pose[1]-y)<.1).reduce((a,b)=>a.pose[2]>b.pose[2]?a:b).pose
   const front=top(Math.min(...walls.map(t=>t.pose[1]))),back=top(Math.max(...walls.map(t=>t.pose[1])))
   for(let i=0;i<pitch;i++){
-   look(X,back[1]+3,X,back[1],back[2]+.36*i);assert(game.kit.beamKey('ArrowUp'));frame(.02);put('raise')
+   look(X,back[1]+3,X,back[1],back[2]+.36*i);assert(copy());frame(.02);put('raise')
   }
   for(let i=0;i<8;i++){
    const x=X-1.3+.36*i
@@ -136,7 +173,7 @@ for(const [site,[X,Y]] of Object.entries(sites)){
  reset()
  for(let i=0;i<5;i++){const x=X-1+.37*i;look(x,Y-2,x,Y,ground(x,Y));hold('Plank');press('stand');put('board')}
  stands(site+' board wall',5)
- console.log(site+' ground: post houses, log cabin, kit cabin, plank roofs, floor and board wall passed')
+ console.log(site+' ground: post houses, log cabin, angled planks, kit cabin, plank roofs, floor and board wall passed')
 }
 // Copy a log and aim between two posts. It fits at once, whatever its own
 // length and thickness, also when it is part of a building.
@@ -146,7 +183,7 @@ for(const [site,[X,Y]] of Object.entries(sites)){
   reset()
   for(const x of [X-1.67,X+1.67]){look(x,Y-2,x,Y,0);press('build');press('stand');put('post')}
   look(X+6,Y-2.4,X+6,Y,0);press('build');game.kit.goods.beam.len=length;frame(.02);put('sample')
-  if(grouped){assert(game.kit.beamKey('ArrowUp'));frame(.02);put('second')}
+  if(grouped){assert(copy());frame(.02);put('second')}
   for(const t of timber())if(t.pose[0]>X+3){t.r=radius;t.pose[6]=radius}
   for(const key of ['ArrowUp','copyOne',...(grouped?[]:['KeyC'])]){
    look(X+6,Y-2.4,X+6,Y,.18);assert(game.kit.beamKey(key),key);frame(.02)
