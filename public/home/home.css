@@ -52,6 +52,14 @@ dt,dd{margin:0;padding:7px 0;border-top:1px solid var(--line)}dt{padding-right:2
 table{border-collapse:collapse;width:100%;font-size:15px}
 caption{text-align:left;font-size:20px;padding-bottom:10px;color:var(--mint)}
 th,td{border-top:1px solid var(--line);padding:9px 0;text-align:left;font-weight:400}th{white-space:nowrap;padding-right:16px}td{text-align:right}
+#players{padding-bottom:clamp(36px,5vw,60px)}
+#players .tables{margin-top:28px}
+#players ol{list-style:none;margin:0;padding:0;counter-reset:rank}
+#players h3{font-size:20px;color:var(--mint);margin-bottom:10px}
+#players li{display:flex;gap:12px;align-items:baseline;border-top:1px solid var(--line);padding:9px 0}
+#players li b{font-weight:400;overflow-wrap:anywhere}#players li span{margin-left:auto;color:var(--soft);font-size:15px;white-space:nowrap}
+.ranked li:not(.none){counter-increment:rank}.ranked li:not(.none)::before{content:counter(rank);color:var(--gold);min-width:1.4em}
+.none{color:var(--soft)}
 .aside{margin-top:20px}
 .places{list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px}
 .places h3{margin-top:14px}
