@@ -20,8 +20,20 @@ struct Agent{
  float retryAfter,progressAt,remaining,bearing;int task;
  float foodRange,waterRange;bool surveyed,feeding;
  float lastBite,lastSip,cycle,attendUntil;U visited,family;bool young,social;B tier;
+ float lived; // Off-screen life is accounted for up to this time.
+ bool fedAway,sippedAway,arid; // arid: no open water in its range.
+ // An animal starts out full. Its reserves run down only after its first
+ // visit to the source its family knows. The first trips are staggered.
+ float debt,drinkAt,eatAt,sips,glanceAt;int romp;
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
+// Reserves last about a day. Seconds here are clock seconds at normal
+// speed. The census accounts for an accelerated calendar.
+constexpr float thirstRate=.4f/86400,hungerRate=.45f/86400;
+bool dry(const Agent &o){return o.sips>0||o.thirst>.4f||(!o.drank&&T>=o.drinkAt&&o.waterRange>=0);}
+bool hungry(const Agent &o){return o.hunger>.5f||(!o.ate&&T>=o.eatAt);}
+float thirstOf(const Agent &o){return dry(o)?mx(.45f,o.thirst):o.thirst;}
+float hungerOf(const Agent &o){return hungry(o)?mx(.55f,o.hunger):o.hunger;}
 API(offerFood) void offerFood(int t,int on){
  if(t>=0&&t<int(sizeof(smellsFood)))smellsFood[t]=on;
 }
@@ -51,7 +63,10 @@ API(needs) float* needs(U key){
 }
 API(seasonNeeds) void seasonNeeds(U key,float hunger,float thirst,float sick){
  auto &o=find(key);
- if(key&&o.id==key){o.hunger=sat(hunger);o.thirst=sat(thirst);o.condition=sat(sick);}
+ if(key&&o.id==key){
+  o.hunger=sat(hunger);o.thirst=sat(thirst);o.condition=sat(sick);
+  if(o.hunger>.5f&&!o.lastBite)o.winded=0; // A starving newcomer does not wait.
+ }
 }
 API(animalAssessment) float* assessmentOf(U key){
  auto &o=find(key);
@@ -74,16 +89,20 @@ float random(Agent &o){return rand1(o.id+(++o.serial)*0x9e3779b9u);}
 float dist(float x,float y){return root(x*x+y*y);}
 struct Peer{
  U id,group;int t,action,next;
- double x,y;float dx,dy,k;
+ double x,y;float dx,dy,k;U quarry;
 };
 struct Index {
  int head[1024],n;
  Peer row[total];
+ // Few animals hunt. Listing them lets prey watch far beyond their own
+ // cell, and a hunter look over open ground, without a wider grid scan.
+ int hunters[256],nHunters;
  void add(const Agent &o,U group,int t,float k){
   if(n==total)return;
   auto &cell=head[seed(fl(o.x/9),fl(o.y/9))&1023];
-  row[n]={o.id,group,t,o.action,cell,o.x,o.y,o.speed*cos1(o.yaw),o.speed*sin1(o.yaw),k};
+  row[n]={o.id,group,t,o.action,cell,o.x,o.y,o.speed*cos1(o.yaw),o.speed*sin1(o.yaw),k,o.action==Chase||o.action==Stalk?o.quarry:0};
   cell=++n;
+  if(nHunters<256&&(all[t].food==hunt||all[t].food==fish||t==30))hunters[nHunters++]=n-1;
  }
 };
 Index data[2];int bank=0;
@@ -91,14 +110,14 @@ int activity[13],decisions;
 float last=-10;
 namespace social{void tick(float);}
 void clearHabits();
-namespace thirst{extern int probes;}
+namespace thirst{extern int probes,surveys;}
 void begin(){
- orchard::indexBeds();thirst::probes=0;social::tick(last);
+ orchard::indexBeds();thirst::probes=thirst::surveys=0;social::tick(last);
  encounter::begin();
  bank=1-bank;
- auto &out=data[bank];out.n=decisions=0;
+ auto &out=data[bank];out.n=out.nHunters=decisions=0;
  memset(out.head,0,sizeof out.head);memset(activity,0,sizeof activity);
- if(T-last>2||T<last)memset(data[1-bank].head,0,sizeof out.head);
+ if(T-last>2||T<last){memset(data[1-bank].head,0,sizeof out.head);data[1-bank].n=data[1-bank].nHunters=0;}
  last=T;
 }
 bool hunting(int t){return all[t].food==hunt||t==30;}
@@ -121,14 +140,88 @@ struct Sense{
  float spaceX=0,spaceY=0,avgX=0,avgY=0,flowX=0,flowY=0,friends=0;
  float rally=0,alarmX=0,alarmY=0;
  const Peer *prey=nullptr,*rival=nullptr;
+ float watching=1e6f;double wx=0,wy=0;bool hunted=false;
 };
+// How far off an animal reacts to a predator it can see. Shy species and
+// wary individuals leave early. Big, bold ones let trouble come closer.
+float wariness(const Agent &o,int t,float k){
+ const auto kind=all[t].response;
+ float base=kind==Response::shy?23:kind==Response::curious?17:12;
+ return base*(.75f+.5f*rand1(o.id+79))*mn(1.15f,mx(.45f,1.2f-.22f*k+.12f*o.young));
+}
+// A resting lion is watched. A walking one is given room. A stalking one
+// is hard to see, most of all from behind, and a charge is heard by all.
+float presence(const Agent &o,const Peer &p,float dx,float dy,float d){
+ if(p.action==Chase)return 1.9f;
+ const bool blind=dx*cos1(o.yaw)+dy*sin1(o.yaw)<-.24f*d;
+ if(p.action==Stalk)return blind?.22f:.42f;
+ if(p.action==Rest||p.action==Feed||p.action==Recover)return blind?.3f:.45f;
+ return blind?.5f:.85f;
+}
+// How long a sprint lasts. Cats spring from cover and tire in seconds.
+// Dogs wear a quarry down. Most prey can outlast either in the open.
+float endurance(int t,int action){
+ if(action!=Chase)return 17;
+ return all[t].form==Form::pack||all[t].form==Form::family?17:8.5f;
+}
+constexpr float outlook=52;
+void watchPredators(Agent &o,int t,float k,Sense &s){
+ auto &idx=data[1-bank];
+ const float wary=wariness(o,t,k);
+ for(int i=0;i<idx.nHunters;i++){
+  const auto &p=idx.row[idx.hunters[i]];
+  if(!food(p.t,t)||p.id==o.id)continue;
+  const float dx=p.x-o.x,dy=p.y-o.y,d2=dx*dx+dy*dy;
+  if(d2>sq(outlook))continue;
+  const float d=root(mx(.0001f,d2)),range=wary*presence(o,p,dx,dy,d);
+  if(d>range*1.7f)continue;
+  const float danger=sm(range,.25f*range,d);
+  if(danger<=s.threat&&(danger>0||d>=s.watching))continue;
+  if(!openLine(o.x,o.y,p.x,p.y,d))continue;
+  if(danger>s.threat){s.threat=danger;s.tx=p.x;s.ty=p.y;s.hunted=true;}
+  if(d<s.watching){s.watching=d;s.wx=p.x;s.wy=p.y;}
+ }
+}
+// Each individual leans its own way from its kind's temperament.
+float leaning(const Agent &o,float kind,U salt){return sat(kind*(.45f+1.1f*rand1(o.id+salt)));}
+float playful(const Agent &o,int t){return sat(leaning(o,all[t].play,1201)*(o.young?2.2f:1));}
+float watchful(const Agent &o,int t){return leaning(o,all[t].watch,1409);}
+float nature[4];
+API(wildNature) float* wildNature(U key,int t){
+ auto &o=find(key);
+ if(!key||o.id!=key||t<0||t>=N)return nullptr;
+ nature[0]=rand1(o.id+79);nature[1]=playful(o,t);nature[2]=watchful(o,t);nature[3]=float(all[t].escape);
+ return nature;
+}
+// A keen hunter surveys the ground ahead for a quarry it can reach. Stay
+// with a chosen one. Prefer the young, the weak and the straggler.
+void pickQuarry(Agent &o,int t,Sense &s){
+ auto &idx=data[1-bank];
+ float best=1e9f;
+ const bool committed=o.action==Chase||o.action==Stalk;
+ for(int i=0;i<idx.n;i++){
+  const auto &p=idx.row[i];
+  if(!food(t,p.t)||p.id==o.id)continue;
+  const float dx=p.x-o.x,dy=p.y-o.y,d2=dx*dx+dy*dy;
+  if(d2>sq(outlook)||swims(p.t)!=swims(t)||(flies(p.t)&&!flies(t)))continue;
+  float score=d2*(.7f+.6f*mn(1.5f,p.k/sizeOf(p.t)));
+  if(committed&&o.quarry==p.id)score*=.2f;
+  // A pack closes on one animal instead of chasing five.
+  else if(all[t].team>0)for(int j=0;j<idx.nHunters;j++){
+   const auto &mate=idx.row[idx.hunters[j]];
+   if(mate.t==t&&mate.id!=o.id&&mate.quarry==p.id){score*=1-.75f*all[t].team;break;}
+  }
+  if(score<best&&openLine(o.x,o.y,p.x,p.y,root(d2))){best=score;s.prey=&p;}
+ }
+}
 Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
  Sense s;
  // Only wildlife populates the spatial index.
  auto &idx=data[1-bank];
- bool tracking=hunting(t)&&o.hunger>.5f;
- int col=int(fl(o.x/9)),row=int(fl(o.y/9)),span=tracking?4:close||hunting(t)?2:1;
- float best=tracking?1296:325,border=81;
+ int col=int(fl(o.x/9)),row=int(fl(o.y/9)),span=close?2:1;
+ float border=81;
+ watchPredators(o,t,k,s);
+ if(o.action==Chase||T>=o.winded&&(hunting(t)||all[t].food==fish))pickQuarry(o,t,s);
  U side=social::band(t,group,o.id);
  bool wetAgent=swims(t),wing=flies(t);
  for(int i=col-span;i<=col+span;i++)for(int j=row-span;j<=row+span;j++){
@@ -137,22 +230,9 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
    const auto &p=idx.row[ptr-1];ptr=p.next;
    if(p.id==o.id||int(fl(p.x/9))!=i||int(fl(p.y/9))!=j)continue;
    float dx=p.x-o.x,dy=p.y-o.y,d2=dx*dx+dy*dy;
-   if(d2>324&&(!tracking||d2>=best||!food(t,p.t)))continue;
+   if(d2>324)continue;
    float d=root(mx(.0001f,d2));
-   if(food(p.t,t)){
-    // A stalking predator is harder to notice outside the field of
-    // view. A charging pack can be heard from every direction.
-    bool blind=dx*cos1(o.yaw)+dy*sin1(o.yaw)<-.24f*d;
-    float range=p.action==Chase?17:p.action==Stalk?(blind?3.7f:7.4f):blind?5.6f:9;
-    float danger=sm(range,1.7f,d);
-    if(danger>s.threat&&openLine(o.x,o.y,p.x,p.y,d)){
-     s.threat=danger;s.tx=p.x;s.ty=p.y;
-    }
-   }else if((hunting(t)||all[t].food==fish)&&food(t,p.t)){
-    float score=o.action==Chase&&o.quarry==p.id?0:d2;
-    if(score<best&&openLine(o.x,o.y,p.x,p.y,d)){best=score;s.prey=&p;}
-   }
-   if(d2>324||wetAgent!=swims(p.t)||wing!=flies(p.t))continue;
+   if(wetAgent!=swims(p.t)||wing!=flies(p.t))continue;
    float gap=mn(3,.28f+(p.k+k)*(wetAgent?.51f:.69f));
    // Predicted closest approach prevents two animals sharing a target
    // from first merging and then being forcibly separated.
@@ -306,7 +386,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  if(hazard>-9&&o.panic<=T&&!swims(t)){
   startle(o.id,o.x-4*cos1(hazard),o.y-4*sin1(hazard),2,k);
  }
- if(!swims(t))thirst::review(o,t);
+ if(!swims(t)){thirst::review(o,t);thirst::recall(o,t,home,k);}
  if(o.panic>T){o.next=T+.145f;return;}
  auto s=scan(o,t,home.id,k,young,close);
  const bool water=swims(t),air=flies(t),hunter=hunting(t);
@@ -315,7 +395,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   else {home.x=x=o.bedX;home.y=y=o.bedY;}
  }
  const float bold=rand1(o.id+79),toHome=dist(o.x-home.x,o.y-home.y);
- float leash=(hunter&&o.hunger>.65f?36:all[t].radius)+mx(5,root(groupSize(t,home.id))*k*1.65f);
+ float leash=(hunter&&hungry(o)?36:all[t].radius)+mx(5,root(groupSize(t,home.id))*k*1.65f);
  float stroll=(.57f+.57f*bold)*mn(1.7f,mx(.32f,k))+.24f;
  if(air)stroll=k>.35f?3.3f:1.05f;
  if(water)stroll=mn(3,.42f+1.23f*k);
@@ -338,23 +418,28 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  // walker, individual temperament and approach speed. A slow approach
  // or a matching food offer still lets the player get close.
  if(!air&&!water&&close&&encounter::footstep&&!smellsFood[t]&&
-    o.action!=Charge&&o.action!=Chase&&o.action!=Stalk&&o.action!=Flee){
+    o.action!=Charge&&o.action!=Chase&&o.action!=Flee){
   float dx=o.x-encounter::px,dy=o.y-encounter::py;
   float closing=dx*encounter::dx+dy*encounter::dy;
-  if(closing>0&&dx*dx+dy*dy<81){
+  if(closing>0&&dx*dx+dy*dy<900){
    float d=dist(dx,dy),speed=closing/(mx(.1f,d)*encounter::elapsed);
    float urgency=sm(.7f,3.6f,speed);
    auto response=all[t].response;
-   float caution=response==Response::shy?5.7f:response==Response::curious?3.6f:2.3f;
+   // A walk is noticed at a few metres, a sprint across the meadow.
+   float caution=(response==Response::shy?8.5f:response==Response::curious?5.2f:2.6f)*(1+.9f*sm(3.8f,7,speed));
    float radius=mn(1.5f,.52f+.48f*k)+urgency*caution*(1.15f-.38f*bold);
    float danger=sm(radius,.35f,d)*(.36f+.48f*urgency);
    if(danger>s.threat&&ab(terrainZ(o.x,o.y)-encounter::pz)<1.5f+.25f*d&&
       openLine(o.x,o.y,encounter::px,encounter::py,d)){
-    s.tx=encounter::px;s.ty=encounter::py;s.threat=danger;
+    s.tx=encounter::px;s.ty=encounter::py;s.threat=danger;s.hunted=false;
    }
   }
  }
  bool alarm=s.threat>.055f;
+ // A hunter tries its luck when it has rested, and goes for the kill
+ // only when it needs the meal. Give the stalk room beyond the range.
+ const bool ready=hunter&&s.prey&&T>=social::nextMeal&&(o.action==Chase||T>=o.winded)&&
+  (r.rest<.85f||hungry(o))&&o.stamina>.29f&&toHome<leash+34;
  bool canEcho=s.rally&&T>=o.safe&&o.action!=Flee&&o.stamina>.4f&&toHome<leash;
  bool bad=(wet>.72f&&(air||k<.65f||young))||weather::dust()>.5f||params[134]==6;
  float sep=dist(s.spaceX,s.spaceY);
@@ -379,30 +464,62 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  }else if(o.action==Feed){
   stop(Recover,2.5f);
  }else if(alarm||canEcho){
+  const auto escape=air||water||(young&&all[t].escape==Escape::stand)?Escape::run:all[t].escape;
+  const float threatRange=dist(s.tx-o.x,s.ty-o.y);
+  if(alarm&&escape==Escape::freeze){
+   // Tuck in and wait. It is slower than anything that wants it.
+   o.look=o.yaw;stop(Cover,2.4f+2*bold);o.safe=T+3;return;
+  }
+  if(alarm&&s.hunted&&escape==Escape::stand&&o.stamina>.3f&&o.condition<.5f&&(bold>.3f||s.friends>2)){
+   // Too big to bother running. Face the hunter, then drive it off.
+   o.look=angleOf(s.ty-o.y,s.tx-o.x);
+   if(threatRange<5+2*k){
+    goal(Charge,s.tx,s.ty,mn(6.2f,run),.5f);
+   }else stop(Watch,.8f);
+   return;
+  }
   // Each animal commits to one escape bearing. Only direct danger refreshes
   // the alarm. A herd cannot perpetually re-trigger itself via neighbours.
   if(alarm||o.action!=Flee){
    float dx=alarm?o.x-s.tx:s.alarmX,dy=alarm?o.y-s.ty:s.alarmY;
    float a=angleOf(dy,dx)+(bold-.5f)*.74f;
-   float leg=(alarm?3.4f+4.8f*s.threat:2.65f)*mn(1.27f,mx(.41f,k));
+   // A hunter needs real distance. A footstep needs a few strides.
+   float leg=(alarm?s.hunted?15+12*s.threat:3.4f+4.8f*s.threat:s.friends?6.f:2.65f)*mn(1.27f,mx(.41f,k));
    if(air){
     // Fan out a little, then hold the escape heading past the threat.
     if(o.action==Flee&&waiting&&range>run&&cos1(a-o.yaw)>.36f)return;
     leg=run*(alarm?6.1f:5.3f);
    }
-   goal(Flee,o.x+leg*cos1(a)+s.spaceX,o.y+leg*sin1(a)+s.spaceY,run*(.62f+.38f*o.stamina),air?5.2f+.45f*bold:alarm?1.45f+.45f*bold:1.04f);
+   goal(Flee,o.x+leg*cos1(a)+s.spaceX,o.y+leg*sin1(a)+s.spaceY,run*(.62f+.38f*o.stamina),air?5.2f+.45f*bold:alarm?(s.hunted?3.4f:1.45f)+.45f*bold:1.04f);
+   if(s.hunted){o.avoidUntil=T+9+11*bold;o.settled=o.settled&&dist(o.bedX-s.tx,o.bedY-s.ty)>14;o.sips=0;}
    o.safe=T+4.6f+bold*2;
   }
  }else if(o.action==Flee&&waiting&&range>.48f){
   // Keep running past the first instant of safety.
- }else if(!water&&(air||o.thirst>.4f||o.action==Drink||o.action==SeekWater||
-            o.feeding||o.foodVisit&&o.action==Roam||o.hunger>.5f&&o.thirst<.2f&&!smellsFood[t])&&
+  if(all[t].escape==Escape::zigzag&&!air&&!water&&range>2){
+   // Jink from side to side about the escape bearing.
+   const float side=(int(fl(T*1.9f+rand1(o.id)))&1)?1:-1,a=angleOf(o.gy-o.y,o.gx-o.x)+side*.62f;
+   o.gx=o.x+range*cos1(a);o.gy=o.y+range*sin1(a);
+  }
+ }else if(close&&!air&&!water&&s.watching<1e5f&&o.action!=Chase&&o.action!=Stalk&&o.action!=Charge&&
+          o.action!=Rival&&o.action!=Drink&&(T>=o.glanceAt||o.action==Watch&&waiting)){
+  // Lift the head and keep an eye on it. Then drift off, still grazing.
+  if(o.action==Watch&&waiting)o.look=angleOf(s.wy-o.y,s.wx-o.x);
+  else if(o.action!=Watch){
+   o.look=angleOf(s.wy-o.y,s.wx-o.x);stop(Watch,1.4f+1.8f*random(o));
+  }else{
+   o.glanceAt=T+4+7*random(o);
+   float a=angleOf(o.y-s.wy,o.x-s.wx)+(random(o)-.5f)*1.2f;
+   goal(Roam,o.x+5*cos1(a),o.y+5*sin1(a),stroll*1.3f,3.4f);
+  }
+ }else if(!water&&(air||dry(o)||o.action==Drink||o.action==SeekWater||
+            o.feeding||o.foodVisit&&o.action==Roam||hungry(o)&&o.thirst<.2f&&!smellsFood[t])&&
           thirst::visit(o,t,k,stroll,run,s.prey)){
   // A real bank outranks food and social calls, after escaping danger.
- }else if(water&&o.hunger>.5f&&o.waterRange==0&&(!hunter||s.prey)){
+ }else if(water&&hungry(o)&&o.waterRange==0&&(!hunter||s.prey)){
   if(s.prey&&dist(o.x-s.prey->x,o.y-s.prey->y)>k+1)goal(Chase,s.prey->x,s.prey->y,run,.5f);
   else stop(Eat,3);
- }else if(air&&hunter&&s.prey&&o.hunger>.5f){
+ }else if(air&&hunter&&s.prey&&hungry(o)){
   if(dist(o.x-s.prey->x,o.y-s.prey->y)>k+1)goal(Chase,s.prey->x,s.prey->y,run,.5f);
   else stop(Eat,3);
  }else if(!bad&&close&&o.attendUntil>T&&nRemains&&o.safe<=T){
@@ -444,11 +561,11 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  }else if(!water&&!air&&social::caught(o,t,k,s.prey)){
   stop(Feed,8.65f);
  }else if(o.stamina<.18f||(o.action==Chase&&(!s.prey||s.prey->id!=o.quarry||
-           T>=o.winded||toHome>leash||r.rest>=.85f||o.stamina<=.29f))){
+           T>=o.winded||!ready||o.stamina<=.29f))){
   // Losing the quarry or reaching the edge of the territory also ends
   // the sprint. Never jump directly into a pursuit of a different animal.
   o.quarry=0;
-  o.winded=T+3.2f+bold*4;stop(Recover,1.7f+bold);
+  o.winded=T+38+75*random(o);stop(Recover,2.7f+bold);
  }else if(o.action==Recover&&waiting){
  }else if(thirst::terrestrial(t)&&o.action!=Charge&&o.action!=Sniff&&!smellsFood[t]&&
           thirst::visit(o,t,k,stroll,run,s.prey)){
@@ -459,7 +576,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
    if(random(o)<.4f)stop(Rest,2.2f);
    else goal(Roam,o.x+4*cos1(a),o.y+4*sin1(a),stroll,3);
   }
- }else if(toHome>leash||o.action==Home&&toHome>leash*.61f){
+ }else if(!ready&&(toHome>leash||o.action==Home&&toHome>leash*.61f)){
   goal(Home,home.x+.34f*(x-home.x),home.y+.34f*(y-home.y),stroll*1.78f,1.5f);
  }else if(close&&!water&&!air&&o.hunger>.50f&&(all[t].food==graze||all[t].food==browse||all[t].food==forage)&&
           orchard::seek(o.x,o.y,k,o.gx,o.gy,o.hunger)){
@@ -467,11 +584,22 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   else goal(Roam,o.gx,o.gy,thirst::pace(o.hunger,stroll,run,o.stamina),1.2f);
  }else if(!young&&!water&&!air&&o.stamina>.35f&&social::contest(o,t,home.id,k,run,s.rival)){
  }else if(!young&&!water&&!air&&social::visit(o,t,k,stroll,run)){
- }else if(hunter&&s.prey&&T>=social::nextMeal&&(o.action==Chase||T>=o.winded)&&(!o.ate||o.hunger>.43f||o.action==Chase)&&(r.rest<.85f||o.hunger>.9f)&&o.stamina>.29f){
+ }else if(ready){
   const Peer &p=*s.prey;
   float d=dist(p.x-o.x,p.y-o.y);
-  bool rush=d<7.1f||o.action==Chase||o.hunger>.88f;
-  if(rush&&o.action!=Chase)o.winded=T+3.6f+bold*1.9f;
+  if(p.action==Charge&&d<8&&p.k>k*.7f){
+   // This one fights back. Break off and find easier prey.
+   const float a=angleOf(o.y-p.y,o.x-p.x);
+   o.quarry=0;o.winded=T+45+60*random(o);o.safe=T+4;
+   goal(Flee,o.x+13*cos1(a),o.y+13*sin1(a),run*.9f,2.4f);return;
+  }
+  // Once the quarry bolts there is nothing left to hide.
+  bool rush=d<7.1f||o.action==Chase||o.hunger>.88f||(p.action==Flee&&d<24);
+  if(rush&&o.action!=Chase)o.winded=T+endurance(t,Chase)*(.85f+.3f*bold);
+  if(rush&&d<2.4f&&!hungry(o)){
+   // A fed hunter is only testing the herd. Pull up short of the kill.
+   o.quarry=0;o.winded=T+50+90*random(o);stop(Recover,2.4f);return;
+  }
   o.quarry=p.id;
   float lead=rush?mn(.58f,d*.09f):.24f;
   // Chase speed should not be limited to a multiple of walking speed.
@@ -484,17 +612,29 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   goal(Regroup,o.x+.78f*s.avgX+s.flowX,o.y+.78f*s.avgY+s.flowY,stroll*1.86f,1.3f);
  }else if(sep>.53f&&o.action!=Regroup){
   goal(Regroup,o.x+1.64f*s.spaceX,o.y+1.64f*s.spaceY,stroll*1.22f,.74f);
+ }else if(o.romp>0&&s.friends&&!bad&&o.stamina>.35f&&(!waiting||range<.6f)){
+  // Race around a friend, one short leg at a time.
+  o.romp--;
+  const float a=angleOf(-s.avgY,-s.avgX)+(rand1(o.id+5)<.5f?-1:1)*(1.1f+.8f*random(o)),r=1.6f+1.7f*k;
+  goal(Roam,o.x+s.avgX+r*cos1(a),o.y+s.avgY+r*sin1(a),stroll*1.6f+1.6f,1.3f);
  }else if(waiting&&(o.action==Eat||o.action==Rest||o.action==Investigate)){
  }else if(!waiting||range<.32f||o.action==Cover||o.action==Chase||o.action==Stalk){
   o.quarry=0;
   float gap=dist(o.x-x,o.y-y),roll=random(o);
+  if(close&&!water&&!air&&!r.asleep){
+   const float mood=random(o);
+   if(s.friends&&mood<.3f*playful(o,t)){o.romp=3+int(4*random(o));o.until=T;o.next=T+.1f;return;}
+   if(mood>1-.45f*watchful(o,t)){
+    o.look=o.yaw+(random(o)-.5f)*2.8f;stop(Watch,1.2f+2.2f*random(o));return;
+   }
+  }
   bool nomad=water&&(all[t].home==lives::range||all[t].home==shoal);
   // The colony clock sets the travel window. During a daytime lull,
   // let individuals take turns pausing instead of renewing one group
   // rest until the next excursion. Keep true sleep and roosts intact.
   bool pause=!close||!o.social||water||r.asleep||(o.action!=Rest&&roll<.37f);
   if(!nomad&&pause&&r.rest>.56f&&gap<2.1f&&sep<.27f)stop(Rest,1.6f+3.3f*random(o));
-  else if(o.hunger>.26f&&!hunter&&!nomad&&(water||thirst::pasture(o.x,o.y,t))&&gap<3&&roll<.18f+.64f*r.eat)stop(Eat,1.4f+2.5f*random(o));
+  else if(!hunter&&!nomad&&(water||thirst::pasture(o.x,o.y,t))&&gap<3&&roll<.18f+.64f*r.eat)stop(Eat,1.4f+2.5f*random(o));
   else if(!nomad&&roll>.87f&&gap<4){
    o.look=o.yaw+(random(o)-.5f)*2.6f;stop(Investigate,.7f+1.38f*random(o));
   }else{
@@ -646,16 +786,10 @@ float steer(Agent &o,int t,float k,float a,float z,bool close,const Footpath &st
  o.next=T+.18f;
  return o.yaw;
 }
+#include "away.h"
 Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,const Routine &r,bool young,bool close,float height,bool visitor=false){
  float dt=T-o.stamp;
  bool fresh=o.id!=key||dt<0||dt>3;
- // Streaming a settled territory back in must not reset its biology.
- if(fresh&&o.id==key&&dt>3&&thirst::terrestrial(t)&&o.settled&&dist(x-o.bedX,y-o.bedY)<75&&
-    suitable(t,o.bedX,o.bedY)&&thirst::accessible(o.bedX,o.bedY,k)&&waterDepth(o.bedX,o.bedY)<.02f){
-  o.x=o.gx=o.bedX;o.y=o.gy=o.bedY;
-  o.action=Rest;o.next=o.search=o.stamp=T;o.speed=o.desire=0;
-  o.foodVisit=o.feeding=false;fresh=false;dt=0;
- }
  bool wing=flies(t),water=swims(t);
  const Footpath steps(t,o,visitor,fresh);
  if(fresh){
@@ -670,8 +804,11 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
     if(space(u,v)){x=u;y=v;break;}
    }
   }
-  o={};o.impacts=damage::count;o.thirst=.6f*rand1((key+700)^populationSeed);o.condition=.22f*rand1(key+1267);o.search=T;
-  o.hunger=.6f*rand1((key+491)^populationSeed);o.id=key;o.x=x;o.y=y;o.yaw=o.look=yaw;o.phase=rand1(key)*TAU;
+  o={};o.impacts=damage::count;o.thirst=.16f*rand1((key+700)^populationSeed);o.condition=.22f*rand1(key+1267);o.search=T;
+  o.hunger=.16f*rand1((key+491)^populationSeed);
+  o.drinkAt=T+4+540*rand1((key+233)^populationSeed);o.eatAt=T+4+240*rand1((key+967)^populationSeed);
+  o.winded=T+5+75*rand1(key+1553);
+  o.id=key;o.x=x;o.y=y;o.yaw=o.look=yaw;o.phase=rand1(key)*TAU;
   o.gx=x;o.gy=y;o.stamp=T;o.stamina=1;o.loft=height;o.rest=r.rest;o.eat=r.eat;
   o.next=T+.24f*random(o);o.action=r.action;
   if(thirst::terrestrial(t)&&o.action==Eat)o.action=Rest;
@@ -768,7 +905,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   if(pushX||pushY)travel=dist(o.x-startX,o.y-startY);
   float locomotion=sm(.035f,mx(.19f,.84f*k),travel/step);
   o.gait+=mn(1,step*10)*(locomotion-o.gait);
-  o.stamina=sat(o.stamina+step*(fast&&o.speed>1?-.18f:.13f));
+  o.stamina=sat(o.stamina+step*(fast&&o.speed>1?-.72f/endurance(t,o.action):.13f));
   float rest=o.action==Rest||o.action==Cover&&!walk?1:0;
   float nose=(o.action==Eat?1:o.action==Investigate?.63f:o.action==Stalk?.58f:0);
   bool sip=o.action==Drink&&o.loft<.025f&&o.gait<.15f&&ab(wrap(o.toward-o.yaw))<.39f;
@@ -782,14 +919,18 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   if(wing&&o.loft>.025f)nose=rest=0;
   if(bite||o.action==Feed||eating)o.lastBite=T+1;
   if(sip&&o.eat>.76f)o.lastSip=T+1;
-  o.hunger=sat(o.hunger+step*(bite?-.29f:o.action==Feed?-.14f:eating?(o.feeding?-.13f:-.023f):.0038f));
+  // Batch the slow drain. Added per frame it would round away.
+  o.debt+=step;
+  const float spent=o.debt>=1?o.debt:0;
+  if(spent)o.debt=0;
+  o.hunger=sat(o.hunger+(bite?-.29f*step:o.action==Feed?-.14f*step:eating?-(o.feeding?.13f:.023f)*step:o.ate?spent*hungerRate:0));
   if(eating||bite||o.action==Feed)o.ate=true;
-  if(sip&&o.eat>.76f)o.drank=true;
+  if(sip&&o.eat>.76f){o.drank=true;o.sips=mx(0,o.sips-step);}
   if(water&&o.waterRange==0){
    o.thirst=sat(o.thirst-step*.16f);o.lastSip=T+1;
   }
   else{
-   o.thirst=sat(o.thirst+step*(sip&&o.eat>.76f?-.16f:(t==19?.0016f:.0056f)*(1+o.gait)));
+   o.thirst=sat(o.thirst+(sip&&o.eat>.76f?-.16f*step:o.drank?spent*thirstRate*(t==19?.3f:1+.5f*o.gait):0));
    // Chronic unmet needs affect condition, not a single missed meal.
    bool strained=o.thirst>.95f||o.hunger>.98f;
    o.condition=sat(o.condition+step*(strained?.011f:-.042f));
@@ -857,6 +998,7 @@ void advanceGuests(){
   Routine r={{site.x,site.y,0},0,0,0,p.yaw,Roam};
   float age=succession::phase(regions::day,all[p.t].lifeYears*succession::year)+rand1(p.id^populationSeed);
   age-=fl(age);
+  if(away::returning(o,p.id)&&!away::resume(o,p.t,p.k,r,p.x,p.y,p.yaw,0,true))o.stamp=T-4;
   advance(o,p.id,p.t,site,p.k,p.x,p.y,p.yaw,r,age<.38f,true,0,true);
   o.cycle=age;o.young=age<.38f;
  }
