@@ -6,11 +6,11 @@ export function cityFixture(){
  const el={},$=id=>el[id]??=stub()
  $('toolTabs').children=[stub(),stub(),stub()]
  const data=new Map()
- const code=['physics','universe','alpine','forge','buggy','wild','lives','habitat','joinery','metro','market-place','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ const code=['physics','universe','alpine','forge','buggy','wild','lives','habitat','joinery','metro','collapse','market-place','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  return Function('wasm','$','document','window','canvas','localStorage','handlers',
   code.replace('let m,config,nHull','let m=wasm,config=new Float32Array(wasm.memory.buffer,wasm.config(),256),nHull')+`
   let s=home(),panel='',paused=false,audio=false,dialog,trades=0
-  const itemDial={show(a){dialog=a}},fieldcraft={market(){trades++},clear(){},travel(){},replay(){},rackAck(){}}
+  const itemDial={show(a){dialog=a}},fieldcraft={market(){trades++},clear(){},travel(){},replay(){},rackAck(){},prepareImpact(){}}
   function menu(value){paused=value}
   function notify(text){s.notice=text}
   forge.attach(wasm)
@@ -18,6 +18,6 @@ export function cityFixture(){
    setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),yaw,0)
    Object.assign(s,{yaw,feet,jump:0,jv:0,east:0,north:0,v:0,falling:false})
   }
-  return {run,s,forge,buggy,civic,at,local:()=>alpine.local(s),select:i=>dialog.items[i].choose(),get trades(){return trades}}
+  return {run,s,forge,buggy,civic,collapse,at,local:()=>alpine.local(s),select:i=>dialog.items[i].choose(),get trades(){return trades}}
  `)(m,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}, {})
 }

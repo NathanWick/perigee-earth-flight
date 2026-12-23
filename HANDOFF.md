@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 264
+## Start here · Build 265
+
+- City buildings fall in solo worlds. `public/collapse.js` keeps the hits (never saved) and `forge.raze` writes one edit, `[id,x,y,0,236]`, for the plot under that point. `forge.shared` stops it in rooms and /world. The engine marks the lot `razed` and gives it a one-storey ruin plan (`Ruin` in `source/metro.h`), which is what people climb. Undo replays the log, and `metro::rebuild()` clears every ruin first. Run `node source/test-collapse.mjs`.
+- City trees: a block keeps its trees as `Sprout`s. `metro.tend` plants the nine blocks around the player as ordinary trees through `woodland::grounds::streets`, so every tool and every existing tree edit works. Blocks beyond show `metroCrowns` without the cut ones. A frontage has its own dice, so a fallen building never moves another tree. A tree's address is its square metre: changing the layout of `curbLine`, `frontage` or the parks moves trees away from saved cuts. Run `node source/test-city-trees.mjs`.
+- `cityBlock` in `public/metro.js` rounds what it reads. Some drivers return 6/255 a hair low, and parks were painted as paving.
+
+## Build 264
 
 - A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit.
 - Ordinary play lets a flood that is over its grant run slower. A calendar owes every tick: `flowLocal` holds the time in hand and `flowHeld()` says so.
