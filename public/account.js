@@ -245,6 +245,16 @@ globalThis.account=(()=>{
   if(!await upload(true))throw Error(blocked||'That didn’t save online. Try again.')
  }
  let leaving=false
+ // Before a refresh. An upload cut off by the reload could still reach the
+ // server and make this device's own save look like someone else's.
+ async function finish(){
+  keepDevice()
+  if(!signedIn()||isolated||!here())return
+  if(shared){if(blocked)throw Error(blocked);await send();leaving=true;return}
+  // The copy on this device is already safe, so an outage must not hold it up.
+  leaving=true
+  if(!blocked)await Promise.race([send().catch(()=>{}),new Promise(r=>setTimeout(r,8000))])
+ }
  function bind(){
   label()
   const submit={accountNewName:'accountCreate',accountNewPassword:'accountCreate',accountUnlockPassword:'accountOpen',accountPassword:'accountSetPassword',accountFind:''}
@@ -296,7 +306,7 @@ globalThis.account=(()=>{
   if(blocked)setTimeout(()=>notify(blocked),1500)
  }
  document.addEventListener('perigeeready',bind)
- return {open,bind,meet,upload,shared,get arrival(){return arrival},get name(){return signedIn()?me.name:''},nameOf:id=>names.get(id),
+ return {open,bind,finish,meet,upload,shared,get arrival(){return arrival},get name(){return signedIn()?me.name:''},nameOf:id=>names.get(id),
   // A fresh local save is the moment to send one. Hidden pages may not return.
   saved(){if(!leaving&&!busy)upload(document.hidden&&'last').catch(()=>{})},
   show(){choice=null;status('');show();if(!signedIn()){by('accountNewName').value||=me?.name||'';refresh()}}}

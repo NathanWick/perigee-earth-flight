@@ -10,6 +10,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `source/test-stair-motion.mjs` runs the real walk tick and samples the ankle targets and rendered soles. It also samples between ticks while crossing a 12.5 cm board and checks a 1.25 m carved ledge. `source/test-walk-camera.mjs` replays keyboard and stick input at 30–144 Hz. `source/test-footwork.mjs` covers rock removal, timber, pivots and the unchanged movement trace with pose sampling on and off.
 
+## Refresh and new builds
+
+`node source/test-game-update.mjs` runs the notice, the two-press warnings and the order of saving and reloading against a stand-in page. In a disposable profile, answer `/api/version` with a higher build. The notice should appear once during play, not over a menu or again for the next build. Press Start, go up to Refresh to update and press A. The player should come back to the same spot. Repeat as a guest in `/world`, signed in, and in God mode. A signed-in player should still have one world in Saved worlds after several refreshes.
+
 ## Suit in space and fast dives
 
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
