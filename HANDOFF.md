@@ -1,11 +1,16 @@
 # No Man’s Craft
 
-## Start here · Build 224
+## Start here · Build 225
 
 - A new door carried near a doorway is built to it. `doorways` in `public/joinery.js` measures the bay from the surrounding wood, so sawn walls, leaning walls, posts and older cuts all count. The door is still recipe 4 in action 4: a length of 10 m or more carries the frame height and the radius carries the width in 2 cm steps (`fittedDoor`). Every earlier door is 300 by 24 and replays with its original twelve parts. Finished doors snap to a doorway but keep their size.
 - Doors open away from the player. Opening toward the handle side is action 5 with a leading 1. Plain action 5 is unchanged, and closing always reverses the way the leaf opened.
 - `considerDoor` picks one door or gate within 2.1 m that the player faces, without a precise aim. The aimed object keeps priority if it has its own action in reach. A door does not close through the player.
 - The glove follows the actual handle: `gripFor` chooses the hold and `pilot[43..46]` carries it to `handGeometry`. See `source/test-doors.mjs`.
+
+## Build 224
+
+- Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
+- The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.
 
 ## Build 223
 
