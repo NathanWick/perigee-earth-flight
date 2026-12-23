@@ -460,7 +460,9 @@ void exchange(){
 int work(){return inFlight+int(finite&&quiet<30);}
 int tick(){
  refresh();
- if((touchesSurface&&flood::awake)||(finite&&quiet<30))exchange();
+ // A flood that is half way through a tick has fluxes pending on this
+ // water. Shafts move on with it, once the whole tick has been applied.
+ if(!flood::busy()&&((touchesSurface&&flood::awake)||(finite&&quiet<30)))exchange();
  if(inFlight){
   for(int j=0;j<inFlight;j++){
    auto &a=layer[movingCells[j]];auto &n=a.n;
