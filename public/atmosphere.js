@@ -610,6 +610,8 @@ globalThis.atmosphere=(()=>{
   }
   if(a.flows.length)labels.push('Runoff')
  }
- return {appendActivity,get active(){return a.clouds.length},get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
+ return {appendActivity,get active(){return a.clouds.length},
+  // Sea clouds are the everyday sky. Only these come from an event.
+  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,visible}}}
 })()

@@ -3,7 +3,7 @@
 const alpine=(()=>{
  let settling=false
  const overhead={active:false,levels:5,bakes:0,reuses:0}
- let avatar,waterSeconds=0,waterDebt=0,waterRevision,hydraulicCPU=0,waterCost=0
+ let avatar,waterSeconds=0,waterDebt=0,cellCost=4e-4,floodWork=0,stepSlice=.25,waterRevision,hydraulicCPU=0,waterCost=0
  let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -2862,17 +2862,22 @@ const alpine=(()=>{
     const start=performance.now()
     if(m.worldRevision()!==waterRevision)waterDebt=0
     let now=start
-    while(waterDebt>1e-9){
-     const step=Math.min(.25,waterDebt)
+    const paced=this.paceFlood(budget-1)
+    let held=!!m.flowHeld?.()
+    while(held||waterDebt>1e-9){
+     const step=held?0:Math.min(stepSlice,waterDebt)
      if(!m.flowLocal(step)){m.ageFloodSoil?.(waterDebt-step);waterDebt=0;break}
      waterDebt-=step
      const end=performance.now()
      stepCost=Math.max(.1,end-now,stepCost*.8)
+     if(step)this.fitSlice(step,end-now,budget)
+     held=!!m.flowHeld?.()
      now=end
-     if(end+stepCost>start+budget)break
+     if(held||end+stepCost>start+budget)break
     }
+    if(paced)this.learnFlood(performance.now()-start)
     hydraulicCPU+=performance.now()-start
-    if(waterDebt>1e-9){
+    if(held||waterDebt>1e-9){
      settling=true
      if(status&&start>=refresh){
       refresh=start+250
@@ -2911,6 +2916,26 @@ const alpine=(()=>{
    }
    frame()
   },
+  // A big flood takes more than a frame to work out. Grant it a fixed share
+  // of each frame, so a late frame never asks the next one for extra steps.
+  // The share is counted in cells, at the cost measured on this computer.
+  paceFlood(ms){
+   if(!m.floodPace)return false
+   // A timed experiment measures its own water, so it runs unabridged.
+   if(globalThis.fieldSession){m.floodPace(-1);return false}
+   m.floodPace(Math.round(Math.min(65536,Math.max(2048,ms/cellCost))))
+   return true
+  },
+  fitSlice(step,cost,budget){
+   stepSlice=Math.max(1/30,Math.min(.25,step*Math.max(.25,Math.min(2,.5*budget/Math.max(.05,cost)))))
+  },
+  learnFlood(cost){
+   m.floodPace(-1) // Experiments and tests that step the engine get all of it.
+   const done=m.floodSpent(),cells=done-floodWork
+   floodWork=done
+   // Small batches time the clock and other water rather than the cells.
+   if(cells>=256)cellCost+=.1*(Math.max(2e-5,Math.min(.004,cost/cells))-cellCost)
+  },
   flowStep(dt,view){
    if(!m?.flowStep)return
    const mark=performance.now()
@@ -2938,18 +2963,27 @@ const alpine=(()=>{
    if(speed>4||waterDebt>4||waterDebt>elapsed+1e-8){
     // Only local exchanges need CFL-safe substeps. Carry that work
     // forward until it settles, even after leaving fast forward.
-    const budget=Math.min(16,Math.max(5,dt*500))
-    for(let i=0;i<256&&waterDebt>1e-9;i++){
-     const step=Math.min(.25,waterDebt)
+    // One quarter second is up to eight ticks. Ask for less at a time while
+    // the ticks are dear, or a single step could overrun the whole budget.
+    const budget=speed>4?8:4,paced=this.paceFlood(budget-1),start=performance.now()
+    let held=!!m.flowHeld?.()
+    for(let i=0;i<256&&(held||waterDebt>1e-9);i++){
+     const step=held?0:Math.min(stepSlice,waterDebt),began=performance.now()
      if(!m.flowLocal(step)){m.ageFloodSoil?.(waterDebt-step);waterDebt=0;break}
      waterDebt-=step
-     if(performance.now()-mark>=budget)break
+     const at=performance.now()
+     if(step)this.fitSlice(step,at-began,budget)
+     held=!!m.flowHeld?.()
+     if(held||at-mark>=budget)break
     }
+    if(paced)this.learnFlood(performance.now()-start)
     // Regional storage, dated river arrivals and pressure tanks
     // integrate the full interval without replaying thousands of frames.
     result=m.flowCalendar(elapsed)
     globalThis.fieldStation?.tick?.(elapsed)
    }else{
+    const near=view&&!view.body&&m.floodClose?.(...local(view),400)
+    const paced=this.paceFlood(near?4:1.5),began=performance.now()
     while(waterDebt>1e-9){
      const step=Math.min(.25,waterDebt)
      result=m.flowStep(step);waterDebt-=step
@@ -2959,6 +2993,7 @@ const alpine=(()=>{
       waterDebt=0;break
      }
     }
+    if(paced)this.learnFlood(performance.now()-began)
    }
    const cost=performance.now()-mark
    hydraulicCPU+=cost
