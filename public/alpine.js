@@ -2392,8 +2392,15 @@ const alpine=(()=>{
   const turn=facing==null?0:facing-p.yaw
   return {hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn,crouch:(p.crouch||0)/crouchDrop}
  }
+ function drawDust(p){
+  const dust=globalThis.bootDust
+  if(!dust?.grains.length||p.mirror||p.mapPose||p.h>60||(p.body||0)!==(globalThis.groundId||0))return
+  const [x,y]=local(p)
+  dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
+ }
  function suitPose({hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+  if(globalThis.bootDust)m.bootDust?.(bootDust.coat,...bootDust.tint)
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
    avatar[0]=3;avatar[6]=avatar[7]=0
@@ -3113,6 +3120,7 @@ const alpine=(()=>{
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   // Leave prints where the player and nearby friends have just stepped.
   footprints(q,dt){
+   globalThis.bootDust?.wear((globalThis.groundId||0)+'/'+(q.body||0),dt,!!q.swim||!q.body&&s.rain>.3,!!q.body,kind(q.body||0))
    if(!m||typeof footprints==='undefined'||!q.walk||q.body!==(globalThis.groundId||0)||q.jump>4)return
    const [x,y]=local(q),list=[]
    if(joined)for(const [id,peer] of peers){
@@ -3136,5 +3144,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,drawDust,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
 })()
