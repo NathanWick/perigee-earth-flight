@@ -787,9 +787,12 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    if(detail>0.){
     vec2 stone=textureGrad(rockMap,offset/163840.,gx*(R/163840.),gy*(R/163840.)).rg;
     float chips=textureGrad(rockMap,offset/10240.,gx*(R/10240.),gy*(R/10240.)).r;
-    dust=.32*(stone.x-.5)+.19*(stone.y-.5)+.13*(chips-.5);
+    // Measure from the average of the map, or the Moon darkens on the way down.
+    vec2 even=textureLod(rockMap,vec2(.5),20.).rg;
+    dust=.13*(stone.x-even.x)+.12*(stone.y-even.y)+.10*(chips-even.x);
    }
-   vec3 regolith=mix(vec3(1.02,.99,.945),vec3(.90,.945,1.02),sea);
+   // Close up both turn to the same grey dust that lies underfoot.
+   vec3 regolith=mix(mix(vec3(1.02,.99,.945),vec3(.925,.95,.99),sea),vec3(.985,.975,.95),.8*detail);
    ${typeof regolith==='undefined'?'':`
    // Smaller craters come up as the survey runs out of detail.
    float blur=mapScale*R;

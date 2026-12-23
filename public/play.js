@@ -254,15 +254,7 @@ const playMenu=(()=>{
    const items=groups.slice(1).map(name=>{
     const animals=cards.flatMap((b,i)=>family(i)===name?[{name:species[i],art:b.firstElementChild,
      note:eggMode?'Equip egg':'Spawn now',choose:()=>b.click()}]:[]).sort((a,b)=>a.name.localeCompare(b.name))
-    const children=[]
-    // Keep a family of any size legible, with balanced alphabetical rings.
-    const size=Math.ceil(animals.length/Math.ceil(animals.length/9))
-    for(let i=0;i<animals.length;i+=size){
-     const part=animals.slice(i,i+size)
-     children.push({name:part[0].name+' – '+part.at(-1).name,short:part[0].name.slice(0,2)+' – '+part.at(-1).name.slice(0,2),
-      children:part,art:part[0].art,note:part.length+' species'})
-    }
-    return {name,children:children.length===1?animals:children,note:animals.length+' species',art:animals[0]?.art}
+    return {name,children:dialPages(animals,'species'),note:animals.length+' species',art:animals[0]?.art}
    }).filter(o=>o.children.length)
    itemDial.show({title:eggMode?'Spawn eggs':'Animals',items,exit,listName:'Search',
     list:()=>{category='All';animals();$('spawnSearch').focus()},

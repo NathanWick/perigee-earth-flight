@@ -206,6 +206,6 @@ void buggy(V eyePoint,const float *pilot=grove::pilot){
  const int kind=int(pilot[22]);
  if(kind==4)garage::ski(rig);
  else if(kind==1)garage::roadster(rig);
- else if(kind==2||kind==3)garage::tractor(rig,kind==3);
+ else if(kind==2||kind==3||kind==5)garage::tractor(rig,kind==3,kind==5);
  else garage::truck(rig);
 }

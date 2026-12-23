@@ -14,6 +14,8 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `node source/test-footprints.mjs` walks a flat stand-in field and the real engine. It checks the order of the feet, slow frames, landings, floors, water, digging, a thaw, fading, leaving and returning, friends, and that a world without a city can still draw. In the game, walk through the snow at Pinecrest Green, turn round and look down, at noon and at night. Repeat in the dunes, on the Moon and with a friend in a room. On the Moon, `alpine.accelerated` should stay true.
 
+`node source/test-craters.mjs` checks the shape of the Moon's ground across tile seams and near the poles, that an older Moon keeps its ground, and digging in a crater. In the game, look straight down from 200 km to 2 m and watch one crater the whole way. Repeat with `perigee.surface` set to `cpu`.
+
 ## Notices and panels
 
 `node source/test-hud-room.mjs` checks the layout rule on thousands of made-up screens. `node source/test-overlap-play.mjs http://127.0.0.1:3000 /tmp` runs the game at five screen sizes, opens each notice alone and in crowds during walking, tools, gardening, driving, flight, travel panels, the quick wheel and God mode, and fails if any two cover each other or leave the screen. It takes about two minutes. Add a screen name to run one size. Set `PLACES=laser,god` to run some places, or `WAITING=1` to list what had no room. Add new notices to `notices` there and to `movers` in `public/hud-room.js`.
@@ -35,7 +37,11 @@ Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disp
 Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
 ## Clock Square dragon
 
+`node source/test-button-labels.mjs` checks that every controller label stands on a button the game still has, names a real key and goes away with the controller. `node source/test-button-labels-play.mjs [address] [part/parts]` opens every menu, tool and God mode screen in a running game and compares pressing each labelled key with clicking the control. Set `PLACES=god,menu` for a few screens. Set `PAD` on it, or on `test-overlap-play.mjs`, to play with a named controller.
+
 `node source/test-crouch.mjs` walks the real engine under a low beam, tries to stand there, comes out and stands, and checks speed, jumping and running.
+
+`node source/test-parkour.mjs` climbs a metre block, is refused by two, steps down, vaults a rail walking and running, and stands on a boulder. It also checks that palms stay on the edge and the lens never jumps.
 
 `node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, the clear ground in front, and that it follows the city to its second site. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs, circle it, and wait about 50 seconds for it to stretch and yawn.
 
@@ -214,8 +220,11 @@ The game models water locally in metre cells and carries changes farther downstr
 | `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
 | `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
 | `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |
+| `node source/test-leveler.mjs` | Drive the ground leveler over a slope, down to a lower height, up to a higher one and into a steep hill. The lane ends flat at the set height, flat ground adds no edits, joined timber stops the blade, and saves and replays match. |
 | `node source/test-houses.mjs` | Build post, log and kit houses with controller actions on level, sloping and steep ground. Every part must join, stay still and reload the same. |
 | `node source/test-rolling-copy.mjs` | Copy, hold on to, place and lift a log and a joined pair while they still roll down a slope. |
+| `node source/test-build-reach.mjs` | Set log walls and stacked posts up to 13 m and more from one spot on the ground. |
+| `node source/test-driven-posts.mjs` | Set posts free or drive them in, plumb and leaning, hang a wall on them, copy it, dig a post out and reload. |
 | `node source/test-house.mjs` | Harvest, copy and assemble a cabin, reload it, then open the door and enter. |
 | `node source/test-collisions.mjs` | Live trunks, stumps and removed stumps have distinct contact volumes. |
 | `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |

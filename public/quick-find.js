@@ -4,7 +4,7 @@ globalThis.quickFind=(()=>{
  const box=$('quickFind'),input=$('searchInput'),list=$('findRows')
  const fold=value=>value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
  const aliases={
-  buggy:'vehicle truck car cybertruck',ski:'watercraft jetski',front:'tractor plow',tractor:'plow farming',
+  buggy:'vehicle truck car cybertruck',ski:'watercraft jetski',front:'tractor plow',tractor:'plow farming',leveler:'bulldozer dozer grader flat ground foundation level terrain',
   left:'companion friend',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar',
   sound:'volume audio mute',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
@@ -45,7 +45,7 @@ globalThis.quickFind=(()=>{
     id==='giantsPage'&&$('browseGiants').disabled?'Near Earth only':id==='waterPage'&&(s.body||0)!==(globalThis.groundId||0)?'Land first':''
    items.push({name,section,tags:[aliases[id],aliases[el.id],b.title,b.querySelector('small')?.textContent].join(' '),art:()=>picture(b),reason,
     choose:()=>{
-     if(drawer){openPanel(drawer);if(b.closest('#petExtras')&&$('petExtras').hidden)$('petMore').click();focus(el);return}
+     if(drawer){openPanel(drawer,true);if(b.closest('#petExtras')&&$('petExtras').hidden)$('petMore').click();focus(el);return}
      menu(true)
      if(b.dataset.page)b.click()
      else playMenu.page(id,el)
@@ -74,9 +74,9 @@ globalThis.quickFind=(()=>{
   })
   for(const [i,[name,tags]] of reserves.entries())items.push({name,tags,section:'Travel · Earth',
    art:()=>{const img=document.createElement('img');img.alt='';img.src='reserve'+i+'.webp?v='+(i?18:90);return img},
-   choose:()=>{openPanel('reserves');focus($('trails').querySelector('[data-reserve="'+i+'"]'))}})
+   choose:()=>{openPanel('reserves',true);focus($('trails').querySelector('[data-reserve="'+i+'"]'))}})
   for(const id of atlasDestinations())items.push({name:titleOf(id),section:'Travel · Planets',tags:'space orbit',art:()=>glyph(id),
-   choose:()=>{choose(id);openPanel('atlas');focus($('worldList').querySelector('.selected'))}})
+   choose:()=>{choose(id);openPanel('atlas',true);focus($('worldList').querySelector('.selected'))}})
   return items.map(item=>{
    const name=fold(item.name),words=fold([item.section,aliases[item.tags],item.tags].join(' '))
    return {...item,key:name,words:name+' '+words}

@@ -112,8 +112,8 @@ const pad=(()=>{
   notify(label+(running?' on':' off')+' · L3')
  }
  function walkReset(){divePress=null;diving=false;triangle=carryPress=airButton=buildTap=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
- let connected=false,ps=false,suggest=0
- const hints=[['exit','Y'],['bondButton','LB + RB'],['travelButton','View'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB']]
+ let connected=false,ps=false,touchpad=false,suggest=0
+ const hints=[['exit','Y'],['bondButton','LB + RB'],['travelButton','Travel'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB']]
  const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Create'}
  const legend=str=>ps?str.replace(/\b(A|B|X|Y|RT|LT|LB|RB|Start|View)\b/g,k=>labels[k]):str
  const cap=n=>Math.max(-1,Math.min(1,n))
@@ -133,7 +133,8 @@ const pad=(()=>{
    const key=$(id).querySelector('kbd')
    if(!key)continue
    key.dataset.original??=key.textContent
-   key.textContent=on?legend(label):key.dataset.original
+   // Create opens Travel when a touchpad has the map. Otherwise View has it.
+   key.textContent=on?legend(label==='Travel'?touchpad?'View':'':label):key.dataset.original
   }
   $('padPick').textContent=legend('X')
   if(!on)$('padHints').hidden=true
@@ -177,7 +178,7 @@ const pad=(()=>{
      choose:()=>{menu(false);submarine.toggle(key||undefined)}}))})
    return
   }
-  if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski')return buggy.toggle(action)
+  if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski')return buggy.toggle(action)
   if(action==='fieldGuide')return globalThis.fieldGuide?.open()
   if(action==='equipment')return globalThis.gear?.open()
   if(action==='census')return wildlifeClock.report()
@@ -201,6 +202,7 @@ const pad=(()=>{
   if(panels[action])return openPanel(panels[action])
   if(action==='down')return s.walk||s.landed?surfaceMode():guidance()
   if(kind==='warp'&&action!=='experiments'){
+   if(globalThis.panelDial)return panelDial.explore(action)
    openPanel('reserves')
    return $('scout').querySelector('[data-explore="'+action+'"]').click()
   }
@@ -221,7 +223,7 @@ const pad=(()=>{
   if((action==='weatherPanel'||action==='weather')&&s.body)return 'Earth only'
   if((page==='clock'||action==='clockPanel'||action==='weatherPanel')&&globalThis.garden?.clockBlocked)return 'Solo play only'
   if(action==='god'&&s.body&&!solid(s.body))return 'Choose a planet'
-  if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
+  if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
   if(action==='ride'&&!s.riding&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
@@ -357,7 +359,8 @@ const pad=(()=>{
   $('frontLabel').textContent=s.rover?.front?'Pack tiller':'Front tiller'
   if($('subLabel'))$('subLabel').textContent=s.rover?.sub?'Exit sub':'Submarine'
   $('skiLabel').textContent=s.rover?.ski?'Pack jet ski':'Jet ski'
-  $('tractorLabel').textContent=s.rover?.tractor&&!s.rover.front?'Pack tractor':'Tractor'
+  if($('levelerLabel'))$('levelerLabel').textContent=s.rover?.leveler?'Pack leveler':'Ground leveler'
+  $('tractorLabel').textContent=s.rover?.tractor&&!s.rover.front&&!s.rover.leveler?'Pack tractor':'Tractor'
   $('roadsterLabel').textContent=s.rover?.roadster?'Pack car':'Roadster'
   $('buggyLabel').textContent=s.rover&&!s.rover.roadster&&!s.rover.tractor&&!s.rover.ski?'Pack truck':'Cybertruck'
   $('wheelShip').textContent=s.rover?'Exit vehicle':s.riding?'Dismount':s.walk?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):
@@ -758,10 +761,11 @@ const pad=(()=>{
    game=Array.from(list).find(p=>p&&p.connected!==false&&p.buttons.length>=10&&p.axes.length>=4)
    if(!game)return
    index=game.index;connected=true
-   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)
+   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)&&!/xbox|045e/i.test(game.id)
    const device=/dualsense|054c.*(0ce6|0df2)/i.test(game.id)?'DualSense':ps?'PlayStation controller':'Controller'
    $('padState').textContent=device+' connected'+(game.mapping==='standard'?'':' · standard layout assumed')
-   $('padGuide').textContent=legend($('padGuide').dataset.copy)
+   touchpad=ps&&game.buttons.length>=18
+   $('padGuide').textContent=legend(touchpad?$('padGuide').dataset.copy.replace('Touchpad or View opens the full Earth map','The touchpad opens the full Earth map and View opens Travel'):$('padGuide').dataset.copy)
   }
   const btn=Array.from(game.buttons,b=>b.pressed||b.value>.52)
   if(typeof giants!=='undefined'&&(!btn[6]||panel||paused))giants.zoom(false,'pad')
@@ -815,6 +819,10 @@ const pad=(()=>{
    globalThis.worlds?.askDelete(document.activeElement.dataset.saveId);return
   }
   if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])triangle=buildTap=null
+  // The menu names this shortcut on its God mode button, so it works there.
+  if(paused&&btn[10]&&btn[11]&&(pressed[10]||pressed[11])&&$('menu').open&&$('godButton').checkVisibility?.()&&document.activeElement?.closest?.('#menu')){
+   ready=false;$('godButton').click();return
+  }
   if(typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
   if(!paused&&globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
   if(!paused&&globalThis.questFilm?.active){questFilm.pad(pressed);return}
@@ -985,7 +993,8 @@ const pad=(()=>{
   if(s.rover){
    if(s.rover.sub&&pressed[12])submarine.flood()
    if(s.rover.sub&&pressed[13])submarine.lamps()
-   if(s.rover.tractor&&pressed[13])buggy.plow()
+   if(s.rover.leveler)buggy.levelPad(btn,pressed,step)
+   else if(s.rover.tractor&&pressed[13])buggy.plow()
    if(pressed[3]){buggy.toggle();walkReset();ready=false;return}
    if(pressed[14])handlers.KeyV()
    const drive=(game.buttons[7]?.value||0)-(game.buttons[6]?.value||0)
@@ -1045,6 +1054,10 @@ const pad=(()=>{
       carryPress=null;toggleRun();motion.boost=running;return motion
      }
      if(rotate&&pressed[11]&&kit.wallMove){kit.padBuild('face');return motion}
+     if(rotate&&kit.adjusting&&kit.canDrive&&(btn[12]||btn[13])){
+      if(pressed[12]||pressed[13])kit.chooseDriven(pressed[12]?'ArrowUp':'ArrowDown',true)
+      return motion
+     }
      if(rotate&&(btn[14]||btn[15])){
       if(pressed[14]||pressed[15])kit.padBuild(pressed[14]?'previous':'snap')
       return motion
@@ -1406,7 +1419,7 @@ const pad=(()=>{
   const boardNow=s.walk&&facingShip(s)&&!(typeof fieldcraft!=='undefined'&&fieldcraft.canMove)
   const prompt=legend(!s.walk&&!s.landed?'LB + Y':s.walk&&!s.riding&&!s.rover&&!boardNow?'LB + RB ↓':'Y')
   if(exit&&exit.textContent!==prompt)exit.textContent=prompt
-  const desc=s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    RT  Front':boardNow?'Y  Board ship':
+  const desc=s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.leveler?'RT  Drive    LT  Brake    X  '+(s.rover.plow?'Raise blade':'Lower blade')+'    ↑ ↓  Height    Y  Exit':s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    RT  Front':boardNow?'Y  Board ship':
    s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.canMove?'Y  Move':''
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
   $('padHints').hidden=!desc||paused||!!panel||!$('padWheel').hidden||boardNow
@@ -1443,7 +1456,7 @@ const pad=(()=>{
   toggleRun(){
    if(active)toggleRun()
    else keys.runToggle=!keys.runToggle
-  },get using(){return active}}
+  },get using(){return active},get touchpad(){return touchpad}}
 })()
 let festive=true
 try{festive=(globalThis.worldVault||localStorage).getItem('perigee.winter')!=='off'}catch{}

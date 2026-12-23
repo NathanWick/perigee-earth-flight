@@ -47,7 +47,7 @@
  }
  watch('menu','choices travel world foot pilot tremor')
  watch('padWheel','pilots')
- watch('itemDial','choices animals weather pilots')
+ watch('itemDial','choices animals weather pilots moon zoo park city')
  watch('quickFind','choices animals weather pilots')
  watch('drawer','choices animals snacks moon zoo park city')
  watch('fieldCard','animals')

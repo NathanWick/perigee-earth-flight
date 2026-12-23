@@ -49,7 +49,7 @@ const waterLab=(()=>{
   if(card.hidden)return
   const hauling=placing&&fieldcraft.hauling
   const hints=hauling?['Set down','RT','Click / F','Turn','X','X','Fine turn','← →','[ / ]','Put back','B','Esc',
-   'Fly','A ×2','Space ×2']:s.skydive?['Steer','L','WASD','Look','R','Mouse',...(s.skydive.opened?[]:['Parachute','A','Space'])]:s.rover?.sub?['Drive / back','RT / LT','W / S','Rise / dive','A / B','Space / Ctrl','Full light','↑','R','Headlamps','↓','L','Exit','Y','E']:s.rover?.tractor?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Plow down · Raise':'Plow up · Lower','↓','F','Exit','Y','E']:s.rover?.roadster?['Drive','L','WASD','Jets','R','← ↑ ↓ →','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:s.rover?['Drive','RT','W','Brake / reverse','LT','S','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:placing?
+   'Fly','A ×2','Space ×2']:s.skydive?['Steer','L','WASD','Look','R','Mouse',...(s.skydive.opened?[]:['Parachute','A','Space'])]:s.rover?.sub?['Drive / back','RT / LT','W / S','Rise / dive','A / B','Space / Ctrl','Full light','↑','R','Headlamps','↓','L','Exit','Y','E']:s.rover?.leveler?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Blade down · Raise':'Blade up · Lower','X','F','Height up / down','↑ ↓','] / [','Use ground here','B','G','Exit','Y','E']:s.rover?.tractor?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Plow down · Raise':'Plow up · Lower','↓','F','Exit','Y','E']:s.rover?.roadster?['Drive','L','WASD','Jets','R','← ↑ ↓ →','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:s.rover?['Drive','RT','W','Brake / reverse','LT','S','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:placing?
    ['Place','RT','Click','Cancel','B','Esc','Tilt','LT + R',', / .',...(padKeys?['Snap','LT + ← →','']:[]),'Adjust','R3','R','Turn','X','[ / ]','Join','A','Enter',
     s.wings&&!s.gliding?'Land':'Fly','A ×2','Space ×2',...(s.wings||s.swim?['Up / down','Hold A / B','Space / X']:[])]:
    s.riding?['Dismount','Y','E','Camera','←','V',...(s.v>.35?[]:[s.riding.front?'Back view':'Front view','RT','Q'])]:
@@ -64,6 +64,11 @@ const waterLab=(()=>{
   if(tool){
    hints.unshift(...tool.slice(1))
    if(padKeys)hints.splice(tool.length-1,0,'Switch tool','LB / RB','')
+   // B and X + B belong to a tool that names B itself.
+   if(padKeys&&tool.includes('B'))for(const key of ['B','X + B']){
+    const at=hints.lastIndexOf(key)
+    if(at>=tool.length+1)hints.splice(at-1,3)
+   }
   }
   const id=title+hints.join()+(padKeys?pad.legend('LB'):'keys')
   if(id===guideText)return

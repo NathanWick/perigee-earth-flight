@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 266
+## Start here · Build 269
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
@@ -8,6 +8,44 @@
 - From 12 m up, a stroke is a regional edit and costs about 50 ms among hundreds of overlapping ones, against 95 ms at 25 m.
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
+
+## Trips to the Moon
+
+- One planet's ground is resident at a time (`groundId`, read as the page opens), so reaching another planet still reloads the page. `public/voyage.js` hides that. Near 60% of the trip it takes two pictures of the approach, one through a 3.9 times longer lens, and keeps them growing with compositor animations across the reload. The new page puts the trip back in memory at the moment whose Moon has the same size, and the flight goes on. The save written before the reload is the ordinary arrival, so the format is unchanged.
+- It must stay the first script after `<body>` and depend on nothing. No flight renderer, no room in session storage, a room or sandbox, or a start-up error all fall back to the ordinary loading screen.
+- `planet::airless()` in `source/earth.cpp` is the Moon and Mercury: no fog, neutral light, grey dust over rock. `alpine.openSky` lets the flight renderer draw stars and globe behind that ground. The shader skips everything painted from surveys of the Earth when `offworld.x` is set.
+- `public/regolith.js` has the one crater function that the globe (`scene.js`) and the ground (`alpine.js`) share. Its small `craters()` are light and shade only. `groundTone` matches the ground to the lunar map, so the light does not change at the handover. After a change, compare the middle of the view looking straight down from 6,000 km to 2 m.
+- `public/boot-dust.js` throws grains on ballistic arcs for each print on a barren world and tracks the coat on the boots (`bootDust` in `source/camp.h`). Session only, never saved.
+- Test with `node source/test-moon-trip.mjs`.
+
+## Craters on the Moon
+
+- `source/craters.h` puts real craters, from about 14 m to 16 km in radius, into the shared ground on five grids. Landing, feet, digging and drawing all read it through `regolith::relief`. No survey or saved data is involved.
+- `moonCraters` in `public/regolith.js` repeats the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.
+- `regolith.maps` keeps the slopes in five nested square maps and draws only the strips that come into reach. They borrow the texture slot of the river charts, so bind them just before the draw.
+- **Saves:** `streams` 1 on the Moon's surface means the cratered ground. `settle` in `public/world-vault.js` gives it to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on. A new kind of saved thing needs a line in `marked`.
+- Changing the shape again moves the ground under everything saved on it. It would need a new `streams` number.
+- Test with `node source/test-craters.mjs`.
+
+## Build 269 · Animals among the dead
+
+- Dead animals are obstacles for walkers (`body()` in `source/minds.h`, asked by `orchard::obstacle`). An animal already touching one, or shut in by several, could take no legal step and stood still. `Footpath::clamber` now lets that animal step over the dead until it is clear. `Agent::overUntil` keeps that going for a moment and must stay in the `clockBase` list.
+- Scripts that move an animal or a resident call `m.petStep(fromX, fromY, x, y, z, width)`. Use `petObstacle` only to choose a free spot. A new kind of obstacle that can land on an animal needs the same way out.
+- Run `node source/test-still-herds.mjs`.
+
+## Build 267 · Climbing and vaulting
+
+- `public/parkour.js` finds an edge one stride ahead with the ordinary floor, roof and contact probes. `plan` returns a climb (a wide top, up to 1.62 m) or a vault (a thin one). While `s.scramble` is set, `parkour.step` owns the walker: `feet` stays fixed and the height is in `s.jump`. `s.lower` is a hand on the edge after walking off a ledge and never takes control. Both are objects, so saves skip them.
+- `parkour.limbs(s)` gives hand and boot targets on the real edge. `grips` in `alpine.js` passes them in `pilot[48..63]` (`camp.h`) and to the third-person rig. Tools are hidden while the hands are busy.
+- Boulders are floors: `stoneCap` in `alpine.js`, used by `height()`, `forge.js` and the climb. A new kind of obstacle needs a floor in `surface()` or a contact in `clear()`.
+- Run `node source/test-parkour.mjs`.
+
+## Build 267 · Building from the ground
+
+- Building reach grows with the look angle: `floorReach` along the ground, `buildReach` and `lookUp()` for timber above, in `camp.js`.
+- A post is driven when its foot is at least 22 cm below the ground (`driven(p)` in `timber-physics.js`). Nothing new is saved. A build with a driven member only moves when a storm or blast forces it, or when the post is dug out.
+- `chooseDriven` switches Free and Drive in, `planBeam` sinks the plan, `hammerStep` plays the blows.
+- Run `node source/test-build-reach.mjs` and `node source/test-driven-posts.mjs`.
 
 ## Build 265
 
@@ -24,6 +62,8 @@
 - Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
 
 ## Build 262
+
+- Travel is a dial. `openPanel(id)` asks `panelDial` (`public/dials.js`) first; `openPanel(id,true)` opens the old drawer page, which is the dial's List view and where search results focus a control. To move another panel, add it to `panels` there and keep its choices calling the same functions as its buttons. `itemDial.show` takes `path` (start on an inner ring), `toggle` (the key that opened it closes it too) and choices with `run`/`cancel`, which keep the dial up and report in its middle while they work, such as the Wild Earth search. `dialPages` splits long lists into alphabetical rings. Run `node source/test-catalog.mjs`, and `node source/test-travel-dial-play.mjs` against a running game.
 
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
 - `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
@@ -93,6 +133,7 @@
 ## Build 248
 
 - `public/lessons.js` holds eleven hands-on lessons. Each step has text, a `done` check and an optional tip. Controls are written `{controller|keyboard|touch}`. The card only watches: game code reports actions with one optional call, `globalThis.lessons?.mark('place',…)`, and everything else is read from live state (`fieldcraft.building` is new for this).
+- `public/button-labels.js` writes the controller key beside each action while `pad.using` is true. A new button with a key of its own needs one line in `rules`, in Xbox names. `pad.legend` turns them into the connected controller's. God mode's keys come from `godMode.button(id)`, which must change together with `padInput`. The key is a `data-button` attribute drawn by `button-labels.css`, so labels, search and screen readers never see it. Keyboard help gets its controller wording from `data-pad-text`. `#pressTag` follows the focused control in dialogs and the drawer.
 - `public/hud-room.js` keeps notices and panels apart. CSS sets each one's usual place. If it is taken, the less urgent one moves by the `translate` property, or gets `data-crowded` and waits. Order in `movers` is urgency. A new notice needs a line there, not a CSS rule about its neighbours. Don't animate `translate` on these elements. Canvas drawings can ask `hudRoom.free(w,h,x,y)` for a clear spot.
 - Lessons open from the quick wheel and Menu › On foot, never by themselves. A device that has never seen them gets one short notice. Progress is `perigee.lessons` in this browser only, outside every world save.
 - When a control or a building step changes, change its lesson too. `source/test-lessons.mjs` plays every lesson against a stand-in game.
@@ -170,6 +211,7 @@
 
 - `public/wildfire.js` is the one fire model. `ignite` and `blast` are the only ways in: God mode's Fire, an ignited tree or bush, nuclear bursts, meteors and volcanoes. `source/wildfire.h` reports fuel per cell (`fireFuel`) and draws flames on the listed trees. Spread depends on fuel, wind, slope, cured grass, rain and water. Builds act as a firebreak and never burn from it.
 - Burnt ground uses the existing scorch edit (operation 48), so the save format is unchanged. Every scorch edit rebuilds nearby ground and trees, so cells wait and are saved in about ten batches of covering circles. Keep it that way. Live flames are not saved: a reload keeps the scorch and drops the fire.
+- `public/puffs.js` draws every soft sprite: fire's smoke and glow, ash, fallout and storm clouds near the ground, shower dust and the shock ring. A puff is `[distance, x, y, half width, half height, opacity, art, glow]` in fractions of the view. Never paint puffs of different distances onto one sheet at one depth: that let fires behind a mountain show through it. WebGL draws them small against the nearest and farthest surface of each cell, then the full picture picks between the two by its own depth. If the depth cannot be copied it draws them at full size against the real depth buffer. Without WebGL, `paint` tests each puff against the engine's depth. `atmosphere.layer` still returns sheets for the globe view. Run `node source/test-puffs.mjs`.
 - At most 340 cells burn at once. Solo Earth only. The fire registers in `globalThis.eventSources` with a `hold` switch. Run `node source/test-wildfire.mjs`.
 - `pineModel` now sets its own haze for burnt trunks. Near ones used to inherit the last tree's haze and turn pale grey.
 - `public/quest-film.js` introduces every quest with two shots of the live world: a glide to the target and an orbit around it. `trail.preview` (ranger jobs), `fieldGuide` cards (places and wrecks) and `marketTrip.introduction` supply a target of kind `animal`, `water`, `place` or `wreck`. A new quest only needs to call `questFilm.play({id,name,goal,target})`. It waits for menus to close.
@@ -187,6 +229,13 @@
 - `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and sends after 4 seconds of quiet. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts a session the browser ends early, and waits up to 1.8 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone or a failed send keeps the words for the full screen.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
+
+## Ground leveler
+
+- The leveler is a tractor with `leveler` set (`public/buggy.js`, drawn by `blade` in `source/garage-tractor.h`, pose kind 5). `level` moves the ground at the blade toward the driver's set height, at most half a metre a stroke, so a height far from the ground becomes a ramp.
+- Each stroke is the shovel's ordinary six-metre Level edit, operation 30, about one per 1.6 m. `forge.levelStroke` skips flat ground, so going over a finished pad adds nothing to the journal, and stops at water, caves and joined timber. One pass shares the first 28 characters of its identities and one undo removes it.
+- Vehicle records store it as `tractor` with mode bit 32. A build from before the leveler opens the same world and shows a tractor.
+- `guide` paints the lane ahead, orange to cut and blue to fill, and `#levelCard` shows the set height. Its buttons appear on touch screens only. Run `node source/test-leveler.mjs`.
 
 ## Build 236
 

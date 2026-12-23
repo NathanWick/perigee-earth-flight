@@ -857,6 +857,9 @@ V exposedEarth(float grain,float depth){
  V stone=mix(rgb(0x736354),rgb(0x403b3a),grain);
  return mix(earth,stone,sm(.75f,2.6f,depth));
 }
+// Width of the slope that lights a sample. A coarse ring of the ground looks
+// across its own cells, or every small fold in between turns to noise.
+float slopeSpan=4;
 // Negative local means an unseasoned survey or material query.
 template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr,float local=-1){
  float soil=land(x,y);
@@ -891,6 +894,10 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   if(!atlas&&!swells&&gpu&&planet::pitted()){
    auto pit=[](float a,float b){int i=fl(a/8192),j=fl(b/8192);return craters::relief(i,j,a-8192*i,b-8192*j);};
    gx-=(pit(x+.6f,y)-pit(x-.6f,y))/1.2f;gy-=(pit(x,y+.6f)-pit(x,y-.6f))/1.2f;
+  }
+  if(slopeSpan>4&&!(gpu&&planet::pitted())){
+   gx=(sample(x+slopeSpan,y)-sample(x-slopeSpan,y))/(2*slopeSpan);
+   gy=(sample(x,y+slopeSpan)-sample(x,y-slopeSpan))/(2*slopeSpan);
   }
   gx*=.45f;gy*=.45f;
  }
@@ -1295,7 +1302,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
    for(int k=0;k<3;k++){
     if(share[k]<=0)continue;
     if(!(v.tones&(1<<k))){
+     slopeSpan=mx(4,step*1.5f);
      v.ground=groundPaint(x,y,v.bed,k?1:0,fine,v.water,nullptr,k==2?1:0);
+     slopeSpan=4;
      v.tone[k]={v.ground.earth.base,v.ground.earth.diffuse};v.tones|=1<<k;
     }
     base=base+v.tone[k].base*share[k];diffuse=diffuse+v.tone[k].diffuse*share[k];
@@ -2681,7 +2690,7 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "content.h"
 #include "outposts.h"
 #include "shelters.h"
-namespace orchard { void indexBeds(); bool obstacle(double,double,float,float); bool seek(double,double,float,double&,double&,float&,bool=false); }
+namespace orchard { void indexBeds(); bool obstacle(double,double,float,float,bool=true); bool seek(double,double,float,double&,double&,float&,bool=false); }
 namespace hollows { bool mineralBarrier(double,double,float,float); }
 #include "nature.h"
 #include "deep-life.h"
@@ -3377,13 +3386,13 @@ template<bool flatPass=false> void raster(int start,int end){
        int a=int(fl((eye.x-cutX)+local.x/chartEast))+256,b=int(fl((eye.y-cutY)+local.y))+256;
        if(U(a)<512&&U(b)<512&&cuts[a+512*b])continue;
       }
-      if(loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
+      if(!planet::id&&loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
        float b=loc.z+.031f*loc.x+1.6f*sin1(.047f*loc.y)+.24f*sin1(.31f*loc.x+.16f*loc.y);
        float layer=.10f*sin1(b*1.4f)+.055f*sin1(b*4)+.25f*sm(.81f,.98f,sin1(b*.62f));
        float w=sm(1100,410,dist)*sm(29,46,loc.z)*sm(1800,1200,mx(ab(loc.x+3600),ab(loc.y)));
        paint=paint*(1+w*layer)+V{32,12,2}*w;
       }
-      if(loc.z>85){
+      if(!planet::id&&loc.z>85){
       float zone=mx(ab(loc.x),ab(loc.y));
       float wild=mx(sm(1840,2290,mn(ab(loc.x-7200),ab(loc.x)+5400)),sm(1830,2210,ab(loc.y)));
       wild=mn(wild,sm(5400,5950,zone));

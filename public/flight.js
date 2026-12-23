@@ -398,7 +398,9 @@ function provisional(p){
  }
  const {layer,pen,img}=previewSky,a=img.data
  const [r,u,f]=p.basis,h=Math.max(1,p.h),R0=well(p.body)[0],alt=1+h/R0
- const k=1-1/(alt*alt),fog=Math.exp(-h/27000),sun=p.sun
+ const k=1-1/(alt*alt),sun=p.sun
+ // Without air the first picture is a grey world under a black sky.
+ const bare=kind(p.body)===1||kind(p.body)===3,fog=bare?0:Math.exp(-h/27000)
  for(let j=0,l=0;j<126;j++){
   const y=(.5-(j+.5)/126)*p.fov
   for(let i=0;i<224;i++,l+=4){
@@ -410,7 +412,7 @@ function provisional(p){
     const mu=(alt*sun[2]+t*(p.light[2]+x*p.light[0]+y*p.light[1]))
     v=.09+(.6+.28*Math.exp(-disc*19))*smooth(-.09,.3,mu)
    }
-   a[l]=4+v*77;a[l+1]=9+v*165;a[l+2]=19+v*247;a[l+3]=255
+   a[l]=4+v*(bare?150:77);a[l+1]=(bare?5:9)+v*(bare?147:165);a[l+2]=(bare?9:19)+v*(bare?141:247);a[l+3]=255
   }
  }
  pen.putImageData(img,0,0)
@@ -622,6 +624,7 @@ function draw(){
  globalThis.worldEvents?.exposure?.(fresh)
  globalThis.instruments?.begin()
  forge.draw(fresh);flightDeck.draw(fresh)
+ alpine.bootGrains?.(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  alpine.suitLayer(fresh,alpha,ctx,W,H)
  // A photo keeps the scene and the weather, without labels or the HUD.
@@ -1879,6 +1882,7 @@ window.onkeydown=e=>{
   e.preventDefault();if(!e.repeat)trail.select(15)
   return
  }
+ if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!paused&&!panel&&buggy.levelKey?.(e.code,e.repeat)){e.preventDefault();return}
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!paused&&!panel&&fieldcraft.adjust?.(e.code,e.shiftKey)){e.preventDefault();return}
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code

@@ -11,9 +11,38 @@ void shapeBonnet(){
  }
  bonnet.bake(1.2f,.7f);
 }
-void tractor(const Rig &g,bool front){
- const Finish paint={front?rgb(0xe0701d):rgb(0x3f9a35),.5f},deep={front?rgb(0x9c4315):rgb(0x246427),.35f},stripe={front?rgb(0xffd257):rgb(0xf2d23c),.4f};
- const Finish rim={front?rgb(0xe9e2d2):rgb(0xf0cc35),.35f};
+// The leveler's blade: a curved mouldboard as wide as the ground it finishes,
+// with a height receiver on a mast at each end.
+void blade(const Rig &g,float lift,const Finish &paint,const Finish &deep){
+ constexpr Finish edge={rgb(0xb9c2c6),.6f,.55f},ram={rgb(0xd6dde0),.8f,.8f},arm={rgb(0x323c45),.3f,.3f};
+ constexpr float curve[][2]={{3.24f,.02f},{3.13f,.17f},{3.07f,.4f},{3.09f,.66f},{3.19f,.93f}};
+ constexpr float W=2.6f;
+ const auto &k=g.k;const int step=coach::fine?1:2;
+ for(int i=0;i<4;i+=step){
+  auto a=curve[i],b=curve[i+step];
+  V out=norm(k.f*(b[1]-a[1])-k.u*(b[0]-a[0]));
+  auto p=[&](const float *q,float y,float back){return g.at(q[0]-back,y,q[1]+lift);};
+  coach::plate(p(a,-W,0),p(a,W,0),p(b,W,0),p(b,-W,0),out,i?paint:edge,3);
+  coach::plate(p(a,-W,.06f),p(a,W,.06f),p(b,W,.06f),p(b,-W,.06f),out*-1.f,deep,3);
+  for(int s=-1;s<=1;s+=2)coach::plate(p(a,W*s,0),p(b,W*s,0),p(b,W*s,.06f),p(a,W*s,.06f),k.r*float(s),deep);
+ }
+ g.box(3.15f,0,.95f+lift,.05f,W,.03f,deep);
+ if(coach::fine){
+  for(int j=-6;j<=6;j++)g.box(3.202f,.4f*j,.95f+lift,.004f,.1f,.026f,j&1?black:white);
+  for(int j=-3;j<=3;j++)g.box(3.0f,.78f*j,.48f+lift,.05f,.03f,.36f,deep);
+ }
+ for(int s=-1;s<=1;s+=2){
+  g.pipe(g.at(.9f,.52f*s,.62f),g.at(3.04f,.86f*s,.3f+lift),.075f,arm,8);
+  g.pipe(g.at(2.1f,.34f*s,1.12f),g.at(2.62f,.42f*s,.86f+lift*.6f),.055f,arm,8);
+  g.pipe(g.at(2.5f,.4f*s,.92f+lift*.5f),g.at(3.03f,.5f*s,.7f+lift),.03f,ram,7);
+  g.pipe(g.at(3.1f,(W-.12f)*s,.9f+lift),g.at(3.1f,(W-.12f)*s,1.62f+lift),.022f,ram,6);
+  coach::tube(g.at(3.1f,(W-.12f)*s,1.55f+lift),g.at(3.1f,(W-.12f)*s,1.75f+lift),.06f,.06f,black,9);
+  coach::tube(g.at(3.1f,(W-.12f)*s,1.62f+lift),g.at(3.1f,(W-.12f)*s,1.68f+lift),.066f,.066f,cyan,9);
+ }
+}
+void tractor(const Rig &g,bool front,bool leveler=false){
+ const Finish paint={leveler?rgb(0xf0b21c):front?rgb(0xe0701d):rgb(0x3f9a35),.5f},deep={leveler?rgb(0x3a3f45):front?rgb(0x9c4315):rgb(0x246427),.35f},stripe={leveler?rgb(0x20262c):front?rgb(0xffd257):rgb(0xf2d23c),.4f};
+ const Finish rim={leveler?rgb(0xf0b21c):front?rgb(0xe9e2d2):rgb(0xf0cc35),.35f};
  constexpr Finish iron={rgb(0x323c45),.3f,.3f},blade={rgb(0xb9c2c6),.6f,.55f},tool={rgb(0xc6452a),.35f};
  const auto &k=g.k;const bool cabin=g.cabin(),fine=coach::fine;
  shapeBonnet();
@@ -101,6 +130,11 @@ void tractor(const Rig &g,bool front){
   if(g.pilot[4]>0)driver(g,{-1.02f,0,1.56f},{-.42f,.2f,1.94f},{-.3f,.17f,1.36f});
  }
  const float lift=.85f*sat(g.pilot[23]),end=front?1:-1;
+ if(leveler){
+  garage::blade(g,lift,paint,deep);
+  // A counterweight balances the blade.
+  g.box(-2.36f,0,.86f,.14f,.62f,.26f,deep);
+ }else{
  // Three-point linkage.
  for(int s=-1;s<=1;s+=2){
   g.pipe(g.at(end*1.95f,.36f*s,.64f),g.at(end*3.08f,.55f*s,.42f+lift),.045f,iron,7);
@@ -131,10 +165,12 @@ void tractor(const Rig &g,bool front){
   coach::tube(c-k.r*.066f,c+k.r*.066f,.1f,.1f,rim,10);
   g.pipe(c+k.r*.09f,g.at(end*3.0f,2.75f*s+.09f,.45f+lift),.025f,tool,5);
  }
+ }
  if(cabin){
   g.box(.1f,0,1.54f,.2f,.62f,.17f,trim);
   for(int s=-1;s<=1;s+=2)g.pipe(g.at(.24f,.64f*s,1.3f),g.at(.16f,.62f*s,2.7f),.034f,black,6);
  }
- wheel(g,0,Steer,rim,deep);wheel(g,1,Steer,rim,deep);wheel(g,2,Farm,rim,deep);wheel(g,3,Farm,rim,deep);
+ const Tread nose=leveler?Farm:Steer;
+ wheel(g,0,nose,rim,deep);wheel(g,1,nose,rim,deep);wheel(g,2,Farm,rim,deep);wheel(g,3,Farm,rim,deep);
  if(cabin)console(g,2);
 }
