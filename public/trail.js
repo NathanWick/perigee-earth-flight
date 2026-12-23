@@ -694,6 +694,14 @@ const trail=(()=>{
   o.phase=((o.phase||0)+travel*4.25)%TAU
   return dt?Math.min(1,travel/(dt*2.45)):0
  }
+ // Residents wave once when someone walks up, and again after a real absence.
+ const met=new Map()
+ function greet(item,index,d,dt){
+  if(d>16)met.delete(item.id)
+  else if(d<7&&!met.has(item.id))met.set(item.id,clock+.6)
+  const since=clock-met.get(item.id),wave=item.kind>=4&&since>0&&since<2.6
+  for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+(wave&&i===1)-gestures[j])*(1-Math.exp(-dt*7))}
+ }
  function think(o,item,x,y,dt,index){
   const d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)}
   if(state.hand===4&&enabled()&&!panel&&d<32&&d>.35){
@@ -2145,6 +2153,7 @@ const trail=(()=>{
    // Ease only the rendered stride. Contacts and steering still stop
    // immediately, including when a ranger yields or a patrol turns.
    o.gait=(o.gait||0)+(motion-(o.gait||0))*(1-Math.exp(-dt*16))
+   if(gestures&&!flags.people)greet(item,count,d,dt)
    if(actorKeys&&o.kind>=3)actorKeys[count]=personKey(o)
    if(phases)phases[count]=o.phase||0
    scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
