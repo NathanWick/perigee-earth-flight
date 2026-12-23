@@ -1,5 +1,5 @@
 :root{
- --art-pilots:url(explorers.webp?v=233);
+ --art-pilots:url(explorers.webp?v=235);
 }
 /* Show only actions that are useful at the current position. */
 :root{--edge:clamp(16px,2.5vw,44px);--glass:#061421cb;--line:1px solid #c6efff36}
@@ -830,3 +830,22 @@ body #hud #controlDock :is(#leashPrompt,#exit,#interact,#objectUse){
 }
 body #hud #controlDock :is(#exit,#interact,#objectUse){pointer-events:auto}
 #hud:has(#objectUse[data-seat=true]:not([hidden])) #controlCard{display:none}
+
+/* Running events: switches in the menu, and a passive strip over the game. */
+#eventList{display:grid;gap:8px;margin:10px 0}
+#eventPage :is(#eventList button,#eventPin){display:grid;grid-template-columns:1fr auto;gap:3px 14px;width:100%;text-align:left;align-items:center;padding:12px 16px;height:auto}
+#eventPage [role=switch] strong{font-size:15px}
+#eventPage [role=switch] span{grid-column:1;font-size:13px;opacity:.78;white-space:normal}
+#eventPage [role=switch]::after{content:'Off';grid-area:1/2/3/3;min-width:44px;text-align:center;border-radius:14px;padding:5px 8px;background:#ffffff1c;font:600 13px Space,system-ui}
+#eventPage [role=switch][aria-checked=true]::after{content:'On';background:#2ba784;color:#fff}
+#eventStrip{position:absolute;left:var(--edge,12px);top:calc(var(--below-map,225px) + 12px);width:270px;box-sizing:border-box;padding:9px 12px;pointer-events:none;border-radius:14px;border:1px solid #a4e8fb45;background:#051521d9;color:#e8f4f9;font:600 12px Space,system-ui;font-variant-numeric:tabular-nums;z-index:5}
+#eventStrip p{display:flex;justify-content:space-between;gap:10px;margin:0;padding:3px 0}
+#eventStrip p:first-child{color:#a5e6d3}
+#eventStrip b{font-weight:600}
+#eventStrip span{color:#b3ccdb;text-align:right;flex:none;max-width:60%}
+#eventStrip span:empty{display:none}
+#eventStrip [data-state=held]{color:#ffd098}
+#eventStrip [data-state=held] span{color:#ffb369}
+#eventStrip [data-state=note]{border-top:1px solid #a4e8fb30;margin-top:4px;padding-top:7px;color:#ffe9b8}
+#eventStrip [data-state=hint]{color:#8fa9b8;font-weight:500}
+body:has(#padWheel:not([hidden])) #eventStrip{visibility:hidden}

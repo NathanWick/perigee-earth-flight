@@ -1,7 +1,22 @@
 // One timestamped event stream for interactions, separate from durable
 // construction. The server orders simultaneous strikes before simulation.
 const liveWorld=(()=>{
- let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit,cars
+ let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit,cars,crewFaces
+ // A name keeps its face from visit to visit. When two people in the room
+ // would match, the later arrival takes the next free one.
+ function faceOf(peer,name){
+  if(peers.faces?.get(name)!=null)return peers.faces.get(name)
+  const faces=peers.faces??=new Map(),here=new Set([...peers.keys()].map(callsign))
+  for(const n of faces.keys())if(!here.has(n))faces.delete(n)
+  let h=2166136261
+  for(const c of name)h=Math.imul(h^c.codePointAt(0),16777619)
+  h=(h^h>>>15)>>>0
+  const taken=new Set(faces.values())
+  let face=h%12
+  while(taken.has(face)&&taken.size<12)face=(face+1)%12
+  faces.set(name,face)
+  return face
+ }
  const handlers=new Map()
  const now=()=>room?roomSky.now()/1000:s.time
  function reset(){
@@ -23,6 +38,7 @@ const liveWorld=(()=>{
   poses=new Float64Array(m.memory.buffer,m.poseData(),2048*9)
   remote=new Float64Array(m.memory.buffer,m.sharedPoses(),256*9)
   kit=new Float32Array(m.memory.buffer,m.crewKit(),55)
+  if(m.crewFaces)crewFaces=new Float32Array(m.memory.buffer,m.crewFaces(),11)
   if(m.crewCars)cars=new Float32Array(m.memory.buffer,m.crewCars(),11*27)
  }
  function packet(){
@@ -54,7 +70,8 @@ const liveWorld=(()=>{
   for(const [id,pilot,stamp,a] of data.events)dispatch(id,pilot,stamp*.001,a)
   cursor=data.eventCursor;busy=data.events.length===128
  }
- function guest(peer,k){
+ function guest(peer,k,name=''){
+  if(crewFaces)crewFaces[k]=faceOf(peer,name)
   if(cars){
    const pose=peer.a[22],offset=27*k
    cars[offset]=0
