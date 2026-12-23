@@ -766,6 +766,20 @@ const forge=(()=>{
   else if(!fill&&remaining<=3)notify('Hollow below · '+Math.ceil(remaining*100)+' cm of cover')
   else notify(reward?reward+' · '+depth.toFixed(2)+' m deep':depth<.001?'Ground restored':(fill?'Refilled · ':'Dug · ')+depth.toFixed(2)+' m deep')
  }
+ // The engine remembers a fixed number of cleared trees and of cleared
+ // bushes and rocks. Past that an edit would be saved without effect.
+ function clears(x,y,z,op){
+  if(op===50||op===61||op===235&&z[0]===2&&!m.treeCut?.(x,y))return 'tree'
+  if(op===234&&z[0]===8||op===235&&z[0]===7)return 'brush'
+ }
+ const clearRoom=kind=>(kind==='tree'?m.treeRoom?.():m.brushRoom?.())??Infinity
+ let toldFull=-Infinity
+ function tellFull(kind){
+  const now=performance.now()
+  if(now-toldFull<900)return
+  toldFull=now
+  notify(kind==='tree'?'Tree limit reached · This world can’t clear any more trees':'Limit reached · This world can’t clear any more bushes or rocks')
+ }
  function campEdit(x,y,z,material,id=uuid()){
   if(material===50&&rendered.some(op=>op[4]===50&&op[1]===Math.floor(x)&&op[2]===Math.floor(y)))return true
   if(!m)return false
@@ -775,6 +789,8 @@ const forge=(()=>{
   // A live hit can arrive after the shared edit. Resubmitting its ID would
   // wait forever for a second journal entry and stall water checkpoints.
   if(shared&&(committed.has(id)||pending.some(op=>op[0]===id)))return true
+  const kind=clears(a,b,z,material)
+  if(kind&&clearRoom(kind)<1){tellFull(kind);return false}
   if(material===8&&typeof fieldcraft!=='undefined')fieldcraft.prepareImpact?.()
   const wake=typeof fieldcraft!=='undefined'&&fieldcraft.prepareWood?.(a,b,z,material)
   submit([id,a,b,material===234||material===235?z:Math.round(z),material])
@@ -789,14 +805,22 @@ const forge=(()=>{
  // ordinary removal in the journal, readable by every earlier build.
  const strokeId=()=>uuid().slice(0,28)
  function eraseMany(list,stroke,start=0){
-  if(!m||!list.length)return false
-  const ops=list.map(({ids,data},i)=>[stroke+(start+i).toString(16).padStart(4,'0'),Math.floor(ids[0]),Math.floor(ids[1]),data,235])
+  if(!m||!list.length)return 0
+  const left={tree:clearRoom('tree'),brush:clearRoom('brush')}
+  let full
+  const ops=list.map(({ids,data},i)=>[stroke+(start+i).toString(16).padStart(4,'0'),Math.floor(ids[0]),Math.floor(ids[1]),data,235]).filter(op=>{
+   const kind=clears(op[1],op[2],op[3],235)
+   if(!kind||left[kind]-->0)return true
+   full??=kind
+  })
+  if(full)tellFull(full)
+  if(!ops.length)return 0
   // Preparing timber can journal a piece that is still moving. Finish
   // that for the whole group before the first piece goes.
   const wakes=ops.map(op=>fieldcraft.prepareWood?.(op[1],op[2],op[3],235))
   submitAll(ops)
   for(const wake of wakes)wake?.()
-  return true
+  return ops.length
  }
  // Store the grade, too. Reopening a world during a flood must never
  // resurvey a river against an earlier waterline.

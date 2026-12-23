@@ -394,7 +394,8 @@ const pad=(()=>{
    wheel.setAttribute('aria-label','Quick actions')
    modifier=null;releaseChoice=false
   }
-  globalThis.fixDesk?.endTalk?.()
+  // A button still held as a note ends must not reach the game.
+  if(globalThis.fixDesk?.talking){fixDesk.endTalk();ready=false}
   utilityTap=shapeTap=false
   searchAt=null
   if(keyboardWheel)press?.clear()
@@ -667,7 +668,7 @@ const pad=(()=>{
   }
   if(globalThis.fixDesk?.talking){
    const key=pressed[0]?'send':pressed[1]?'cancel':pressed[2]?'edit':pressed[3]?'new':''
-   if(key){fixDesk.talkKey(key);if(!fixDesk.talking)ready=false}
+   if(key)fixDesk.talkKey(key)
    return true
   }
   if(pressed[1]){
