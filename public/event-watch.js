@@ -12,6 +12,31 @@ globalThis.eventWatch=(()=>{
   if(old<0)sources.push(entry)
   else sources[old]=entry
  }
+ // World-clock time, the same clock that ages the events. It is also how a
+ // sped-up day shows an event ending sooner.
+ const clock=v=>{
+  v=Math.max(0,Math.round(v))
+  const h=Math.floor(v/3600),two=n=>String(n).padStart(2,'0')
+  return (h?h+':'+two(Math.floor(v/60)%60):Math.floor(v/60))+':'+two(v%60)
+ }
+ function span(t){
+  if(!t||!Number.isFinite(t.gone))return ''
+  const left=t.left>20?5*Math.ceil(t.left/5):t.left
+  return clock(t.gone)+' so far'+(t.open?', until you change it':
+   Number.isFinite(left)?', '+(t.least?'at least ':'about ')+clock(left)+' left':'')
+ }
+ // Events without an end of their own are timed from when they were seen.
+ // A short gap, such as water pausing between two steps, is the same event.
+ const seen=new Map()
+ function since(name){
+  const now=performance.now(),at=globalThis.atmosphere?.time?.(s)??s.time
+  let e=seen.get(name)
+  if(!e||now-e.last>6000||at<e.start)seen.set(name,e={start:at})
+  e.last=now
+  return {gone:at-e.start}
+ }
+ const timed=e=>span(e.timing?.()||since(e.id))
+ const described=e=>[e.detail?.(),timed(e)].filter(Boolean).join(' · ')
  // Water kinds come from alpine.waterEvents. The bits match runoff::Pause.
  let water=[],waterAt=-1e9,waterMask=0
  function places(kinds){
@@ -40,11 +65,11 @@ globalThis.eventWatch=(()=>{
   }
  })
  const strikes=()=>globalThis.worldEvents
- add({id:'strikes',name:'Meteor, bomb, volcano or storm',active:()=>!!strikes()?.active,detail:()=>strikes()?.activity||'',hold:on=>strikes()?.hold?.(on)})
- add({id:'quake',name:'Earthquake',active:()=>typeof motionFx!=='undefined'&&motionFx.shaking>0,hold:on=>{if(typeof motionFx!=='undefined')motionFx.hold(on)}})
+ add({id:'strikes',name:'Meteor, bomb, volcano or storm',active:()=>!!strikes()?.active,detail:()=>strikes()?.activity||'',timing:()=>strikes()?.timing,hold:on=>strikes()?.hold?.(on)})
+ add({id:'quake',name:'Earthquake',active:()=>typeof motionFx!=='undefined'&&motionFx.shaking>0,timing:()=>motionFx.timing,hold:on=>{if(typeof motionFx!=='undefined')motionFx.hold(on)}})
  add({id:'timber',name:'Falling timber',active:()=>typeof fieldcraft!=='undefined'&&!!fieldcraft.timberMoving,hold(){}})
  add({id:'clouds',name:'Smoke, ash and drifting clouds',active:()=>!globalThis.groundId&&(globalThis.atmosphere?.drifting||0)>0,
-  detail:()=>{const n=globalThis.atmosphere.drifting;return n+(n===1?' cloud':' clouds')},hold(){}})
+  detail:()=>{const n=globalThis.atmosphere.drifting;return n+(n===1?' cloud':' clouds')},timing:()=>globalThis.atmosphere.timing,hold(){}})
  const running=e=>{try{return !!e.active()}catch{return false}}
  function listed(){
   for(const e of globalThis.eventSources||[])if(!sources.includes(e))add(e)
@@ -69,7 +94,7 @@ globalThis.eventWatch=(()=>{
  // Work is the main thread's share of a frame. Alternate with and without
  // each event, so that turning the camera or loading affects both sides.
  const settle=350,phase=1200,longest=2500,enough=24,rounds=2
- let test=null,summary='',summaryUntil=0,last,work=0,worst=0,world
+ let sampledAt=0,test=null,summary='',summaryUntil=0,last,work=0,worst=0,world
  const sum=()=>({ms:0,squares:0,frames:0,time:0,worst:0})
  let recent={...sum(),start:0},phaseFrames=0
  function find(){
@@ -142,18 +167,21 @@ globalThis.eventWatch=(()=>{
    if(t-recent.start>=1000){work=recent.ms/recent.frames;worst=recent.worst;recent={...sum(),start:t}}
    if(test)advance(gap,cpu)
   }
+  if(t-sampledAt>=1000){sampledAt=t;for(const e of sources)if(!e.timing&&running(e))since(e.id)}
   draw(t)
  }
 
+ const barred=()=>{const bar=el('eventLive');return !!bar&&!bar.hidden&&!bar.hasAttribute('data-crowded')}
  // The strip over the game stays up while anything is paused, so a paused
  // river is never mistaken for a broken one.
  let pinned=false,drawnAt=0,strip
  try{pinned=localStorage.getItem(pinKey)==='on'}catch{}
- function row(name,note,state){
+ function row(name,note,state,more){
   const line=document.createElement('p'),title=document.createElement('b'),text=document.createElement('span')
   title.textContent=name;text.textContent=note
   if(state)line.dataset.state=state
   line.append(title,text)
+  if(more){const small=document.createElement('small');small.textContent=more;line.append(small)}
   return line
  }
  function draw(now){
@@ -169,8 +197,10 @@ globalThis.eventWatch=(()=>{
    work.toFixed(1)+' ms · worst '+Math.round(worst)))
   for(const e of listed()){
    const off=held.has(e.id),r=results.get(e.id)
-   rows.push(row(e.name,test?(step[0]===e?off?'Paused to compare':'Measuring':off?'Paused':''):
-    off?'Paused':r?(r.ms?r.ms.toFixed(1)+' ms':'No cost'):e.detail?.()||'Running',off?'held':''))
+   // The bar with the Cancel button already shows an event the player set off.
+   if(!test&&!off&&!r&&(e.id==='strikes'||e.id==='quake'&&motionFx.called)&&barred())continue
+   rows.push(row(e.id==='strikes'&&strikes()?.activity||e.name,test?(step[0]===e?off?'Paused to compare':'Measuring':off?'Paused':''):
+    off?'Paused':r?(r.ms?r.ms.toFixed(1)+' ms':'No cost'):'',off?'held':'',test||off?'':e.id==='strikes'?timed(e):described(e)))
   }
   if(rows.length===1)rows.push(row('Nothing large is running',''))
   if(!test&&now<summaryUntil&&summary)rows.push(row(summary,'','note'))
@@ -188,7 +218,7 @@ globalThis.eventWatch=(()=>{
   b.type='button';b.dataset.event=e.id
   b.setAttribute('role','switch');b.setAttribute('aria-checked',String(!off))
   name.textContent=e.name
-  note.textContent=(off?'Paused':'Running')+(e.detail?.()?' · '+e.detail():'')+(r?' · '+cost(r):'')
+  note.textContent=(off?'Paused':'Running')+(off?'':' · '+described(e))+(r?' · '+cost(r):'')
   b.append(name,note)
   b.onclick=()=>{cancel();set(e.id,!held.has(e.id));list(e.id)}
   return b
@@ -239,6 +269,6 @@ globalThis.eventWatch=(()=>{
    e.preventDefault();e.stopImmediatePropagation();toggle()
   },true)
  }
- return {add,set,release,find,cancel,sample,listed,show,open,toggle,held:id=>held.has(id),
-  get direct(){return direct},get testing(){return !!test},get results(){return results},get summary(){return summary}}
+ return {span,since,add,set,release,find,cancel,sample,listed,show,open,toggle,held:id=>held.has(id),
+ get barred(){return barred()},get shown(){return !!strip&&!strip.hidden&&!strip.hasAttribute('data-crowded')},get direct(){return direct},get testing(){return !!test},get results(){return results},get summary(){return summary}}
 })()
