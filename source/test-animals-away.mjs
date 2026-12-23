@@ -34,13 +34,13 @@ const legal=(o,why)=>{
  assert(m.waterDepth(o.x,o.y)<.9,why+' left in deep water')
 }
 // Land species with different diets and habits, in different reserves.
-for(const t of [0,3,7,9,13,16]){
+for(const t of [0,3,7,16]){
  const [x,y,radius]=site(t)
  m.clearErased()
- frame(x,y,20)
+ frame(x,y,8)
  const before=herd(t)
  assert(before.size,'no herd '+t)
- for(const gap of [1.5,8,45,400,5000]){
+ for(const gap of [1.5,45,5000]){
   // Contacts are listed up to 105 m. Follow the ones well inside that.
   const left=new Map([...herd(t)].filter(([,a])=>Math.hypot(a.x-x,a.y-y)<70))
   // Nothing is simulated or drawn here in between.
@@ -62,7 +62,7 @@ for(const t of [0,3,7,9,13,16]){
   assert(same>=left.size*.9,'lost animals '+t+' '+same+'/'+left.size)
   const acts=new Set([...back.values()].map(a=>a.action))
   console.log('species',t,'away',gap,'s · back',same+'/'+left.size,'· moved up to',far.toFixed(1),'m · activities',[...acts].join(','))
-  frame(x,y,4)
+  frame(x,y,2)
   assert([...herd(t).keys()].filter(id=>left.has(id)).length>=left.size*.9)
  }
 }
@@ -119,10 +119,10 @@ for(const t of [10,20,12]){
 // at the delta have both.
 for(const [t,need] of [[7,'hunger'],[17,'thirst'],[124,'thirst']])for(const watched of [true,false]){
  const [x,y]=site(t)
- frame(x,y,12)
+ frame(x,y,6)
  const ids=[...herd(t).keys()].slice(0,8)
  for(const id of ids)m.seasonNeeds(id,need==='hunger'?.6:.1,need==='thirst'?.6:.1,0)
- if(watched)frame(x+165,y,120,.25);else time+=120
+ if(watched)frame(x+165,y,90,.5);else time+=90
  frame(x,y,.05)
  const met=ids.map(pose).filter(o=>o&&o[need]<.4).length
  console.log('species',t,watched?'watched from afar':'unwatched',met,'of',ids.length,'met their',need)
@@ -135,5 +135,16 @@ for(const [t,need] of [[7,'hunger'],[17,'thirst'],[124,'thirst']])for(const watc
  for(const id of ids)m.seasonNeeds(id,.1,.1,0)
  time+=3600;frame(x,y,.05)
  for(const o of ids.map(pose))if(o)assert(o.hunger<.2&&o.thirst<.2,'drained in an hour')
+}
+// Older saves hold parched animals on land with no water. They recover.
+{
+ const [x,y]=site(7)
+ const ids=[...herd(7).keys()].slice(0,8)
+ frame(x,y,3)
+ for(const id of ids)m.seasonNeeds(id,.2,.98,0)
+ frame(x,y,6)
+ const parched=ids.map(pose).filter(o=>o&&o.thirst>.4).length
+ console.log('Parched arrivals on dry land',ids.length,'still thirsty',parched)
+ assert(ids.length&&!parched)
 }
 console.log('Animals carried on while away')

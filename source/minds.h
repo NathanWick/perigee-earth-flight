@@ -21,7 +21,7 @@ struct Agent{
  float foodRange,waterRange;bool surveyed,feeding;
  float lastBite,lastSip,cycle,attendUntil;U visited,family;bool young,social;B tier;
  float lived; // Off-screen life is accounted for up to this time.
- bool fedAway,sippedAway;
+ bool fedAway,sippedAway,arid; // arid: no open water in its range.
  // An animal starts out full. Its reserves run down only after its first
  // visit to the source its family knows. The first trips are staggered.
  float debt,drinkAt,eatAt,sips,glanceAt;

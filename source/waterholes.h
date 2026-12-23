@@ -199,7 +199,7 @@ void recall(Agent &o,int t,Site home,float k){
  if(a->diet&&(o.foodRange<0||!o.diet)&&!excluded(&o,t,a->foodX,a->foodY)){
   o.diet=a->diet;o.foodX=a->foodX;o.foodY=a->foodY;o.foodRange=dist(o.foodX-o.x,o.foodY-o.y);
  }
- o.surveyed=true;
+ o.arid=!a->water;o.surveyed=true;
 }
 bool pasture(double x,double y,int t){return forageAt(x,y,t,1)!=0;}
 void settle(Agent &o,int t,float k){
@@ -303,6 +303,9 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
    result[0]=cos1(a)*o.waterRange;result[1]=sin1(a)*o.waterRange;result[2]=a;p=result;
   }
  }
+ // Thirst carried over from an older save cannot be met here. It lives
+ // off its food like its neighbours.
+ if(!p&&o.arid&&!o.drank&&o.thirst>.16f)o.thirst=.16f*rand1(o.id+700);
  double fx=o.x,fy=o.y;
  bool plants=herbivore(t)||all[t].food==nectar;
  bool crop=herbivore(t)&&orchard::seek(o.x,o.y,k,fx,fy,o.hunger,true)&&!excluded(&o,t,fx,fy);

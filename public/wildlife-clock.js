@@ -185,7 +185,9 @@ globalThis.wildlifeClock=(()=>{
    const seconds=Math.min(2,Math.max(0,(days-(r.last??days-elapsed))*86400))
    r.hungry=hungry;r.dry=dry;r.ill=ill;r.last=days
    if(!p){
-    let cause=metabolism(r,skip?0:seconds,hungry,dry)
+    // Nobody wastes away before finding a first meal and a first drink.
+    const begun=plan?new Float32Array(m.memory.buffer,plan+48,2):[1,1]
+    let cause=metabolism(r,skip?0:seconds,begun[0]?hungry:0,begun[1]?dry:0)
     // Time skips use the existing local food/water survey. Attribute
     // simultaneous shortages to the first reserve that ran out.
     if(skip&&ill>.95){
