@@ -348,7 +348,7 @@ void colony(int t,Site p,bool primary){
    float depth=diveLevel(x,y,size,phase);
    if(a.airBreather){
     float cycle=succession::phase(T+rand1(key)*16,16);
-    depth=mix(depth,.015f,sm(.66f,.81f,cycle)*sm(1,.93f,cycle));
+    depth=mix(depth,-.05f*size,sm(.66f,.81f,cycle)*sm(1,.93f,cycle));
    }
    flight=depth-size*.69f+(freeSurface(x,y)-floorZ);
   }

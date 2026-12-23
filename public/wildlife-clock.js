@@ -192,9 +192,11 @@ globalThis.wildlifeClock=(()=>{
     }
     // Only continuous, observed submersion counts. A calendar jump
     // cannot prove that an animal spent the interval underwater.
-    if(profile.breath==='air'&&profile.habitatType!=='aquatic'&&!skip){
-     const surface=m.terrainLevel(o.x,o.y)+m.waterDepth(o.x,o.y)
-     r.submerged=surface>o.z+.25*o.k?(r.submerged||0)+seconds:0
+    if(profile.breath==='air'&&profile.habitatType!=='aquatic'){
+     // terrainLevel is the free surface. A swimmer's head can clear
+     // that surface in any depth of water.
+     const under=!skip&&m.waterDepth(o.x,o.y)>0&&m.terrainLevel(o.x,o.y)>o.z+.25*o.k
+     r.submerged=under?(r.submerged||0)+seconds:0
      if(r.submerged>=12)cause='Drowning'
     }
     if(cause){

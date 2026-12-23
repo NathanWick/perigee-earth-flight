@@ -391,10 +391,11 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   if(waiting&&!o.desire&&o.action!=Flee)return;
   if(o.action==Travel&&waiting&&range>stroll*.45f&&!bad)return;
   if(roost||o.action==Travel||o.action==Flee){
-   if(o.diet&&o.foodRange>=0&&o.foodRange<.8f&&waterDepth(o.x,o.y)<.04f&&!modified(fl(o.x),fl(o.y))&&
+   if(waterDepth(o.x,o.y)<.04f&&!modified(fl(o.x),fl(o.y))&&
       !trunk(o.x,o.y,.2f)&&!woodland::petRock(o.x,o.y,.16f)&&
       !orchard::obstacle(o.x,o.y,terrainZ(o.x,o.y),.2f)){
-    stop(roost?Rest:Eat,5.8f+2.1f*random(o));return;
+    bool feeding=!roost&&o.diet&&o.foodRange>=0&&dist(o.x-o.foodX,o.y-o.foodY)<.8f;
+    stop(feeding?Eat:Rest,5.8f+2.1f*random(o));return;
    }
   }
   const float epoch=fl(T/16.f);

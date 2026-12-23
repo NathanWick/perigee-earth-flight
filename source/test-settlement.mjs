@@ -30,7 +30,8 @@ const u=Math.round(herd[0].x)+12,v=Math.round(herd[0].y)
 assert(m.edit(u,v,Math.round((m.elevation(u,v)-1.2)*100),30))
 assert(m.pourWater(u,v,60))
 for(let i=0;i<40;i++)m.flowStep(.25)
-for(const o of herd)m.seasonNeeds(o.id,.22,.97,0)
+// Demand both resources. At 78% food the herd no longer needs to eat.
+for(const o of herd)m.seasonNeeds(o.id,.74,.97,0)
 const drinks=new Set(),meals=new Set(),homes=new Set()
 for(let j=0;j<300;j++)for(const a of observe()){
  if(a.action===18&&a.thirst<.4)drinks.add(a.id)

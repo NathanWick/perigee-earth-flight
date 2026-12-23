@@ -23,12 +23,13 @@ assert.equal(profiles[80].food,'nectar')
 // Tick the census at ordinary speed. One deer is near the end of its
 // life. A second cannot surface. A fish in the same pool can breathe.
 const samples=new Float32Array(128),deaths=[]
-const animals=[0,0,24,0].map((type,i)=>({id:i+1,type,x:i+1,y:0,z:.7,k:1,a:0}))
+const animals=[0,0,24,0,0].map((type,i)=>({id:i+1,type,x:i+1,y:0,z:.7,k:1,a:0}))
+animals[4].z=3.1 // swimming at the surface over the same deep water
 const s={walk:true,time:0},trail={nearby:()=>animals,collapse:(o,cause)=>deaths.push([o.id,cause])}
 const mesh={
  memory:samples,needs:id=>id*48,animalAssessment:id=>id*48,
  seasonNeeds:(id,...v)=>samples.set(v,id*12),eraseAnimal(){},
- waterDepth:x=>x===2||x===3?3:0,terrainLevel:()=>0
+ waterDepth:x=>x>1&&x!==4?3:0,terrainLevel:x=>x>1&&x!==4?3:0
 }
 const clock=Function('s','trail','lifeProfiles','alpine','species',read('public/wildlife-clock.js','utf8')+';return wildlifeClock')(s,trail,profiles,{hydro:()=>mesh},profiles)
 clock.restore({seed:113})
@@ -47,6 +48,7 @@ assert.deepEqual(deaths,[[1,'Old age']])
 tick(80)
 assert.deepEqual(deaths,[[1,'Old age'],[2,'Drowning']])
 assert(!clock.loss(3))
+assert(!clock.loss(5))
 assert(clock.snapshot().traces.some(r=>r[5]===1))
 const save=structuredClone(clock.snapshot())
 clock.restore(save,s.time/86400)
