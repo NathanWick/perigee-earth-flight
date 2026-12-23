@@ -1760,7 +1760,7 @@ const alpine=(()=>{
    // At touchdown the dust mask still needs the CPU hull silhouette.
    // The terrain editor can retain the same world-space terrain and
    // scenery buffers as free flight, even when hovering by the bank.
-   const air=p.godSurvey||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
+   const air=p.godSurvey||p.film&&!p.diveView||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
    const ground=!p.diveView&&(air||(p.walk&&p.h<210&&config[16]!==2))
    const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
@@ -2238,7 +2238,7 @@ const alpine=(()=>{
   return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn}
  }
  function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,turn,drop},off){
-  avatar[40]=globalThis.pilotStyle||0
+  avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
    avatar[0]=3;avatar[6]=avatar[7]=0
@@ -2561,6 +2561,7 @@ const alpine=(()=>{
   if(p.mirror||p.tune){
    config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
    if(p.zooCam)park.lights(x,y,config)
+   if(p.film&&typeof trail!=='undefined')trail.stand(x,y)
    if(p.zooCam||p.godSurvey||p.mapPose)companions.prepare(p,config,[])
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
@@ -2626,7 +2627,12 @@ const alpine=(()=>{
    // off so a map camera cannot start interactions or alert animals.
    avatar.set([4,x-a.x,y-a.y,config[21]+p.h-a.z,1])
    avatar[11]=a.yaw-p.yaw
-   avatar[40]=globalThis.pilotStyle||0
+   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+  }
+  if(p.submarine&&m.playerPose){
+   // Light a wreck from the same vessel the player takes there.
+   const a=p.submarine
+   avatar.set([5,a.x,a.y,a.z,1,a.yaw,0,0,0,p.time*4,1,1,0])
   }
   // Peer coordinates originate at the player. The renderer adds the
   // final camera origin, including chase distance and collision shortening.
@@ -2643,8 +2649,9 @@ const alpine=(()=>{
   sceneLights(p)
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
-  p.diveView=!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
-  const mist=!p.diveView&&globalThis.worldEvents?.atmosphere(p)
+  p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
+  const shot=!p.diveView&&globalThis.worldEvents?.atmosphere(p),burning=globalThis.wildfire?.layer(p)
+  const mist=shot&&burning?[].concat(shot,burning).sort((a,b)=>a.inverse-b.inverse):shot||!p.diveView&&burning
   const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h)
   const layer=mist&&banks?banks.concat(mist).sort((a,b)=>a.inverse-b.inverse):mist||banks
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)

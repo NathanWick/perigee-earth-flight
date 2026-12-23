@@ -39,7 +39,7 @@ trail.restoreRemains([])
 assert(!trail.scanAnimal(lens))
 assert.equal(trail.saveRemains().length,0)
 delete globalThis.wildlifeClock
-assert.deepEqual($('belt').children.map(b=>b.id),[0,15,5,12,13,1,2,3,4,8,9,14].map(i=>'tool'+i))
+assert.deepEqual($('belt').children.map(b=>b.id),[0,15,5,12,13,1,2,3,4,8,9,16,14].map(i=>'tool'+i))
 fieldcraft.lit=true
 globalThis.garden={walking:false,onFoot(packet){this.walking=true;this.sowing=packet},leave(){this.walking=false}}
 trail.select(5);trail.cycle(1);assert(garden.walking)
@@ -59,7 +59,11 @@ assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
 trail.key('Digit1')
 assert(!trail.saw&&trail.axe)
 trail.select(0)
-for(const i of [15,5,1,2,3,4,8,9,14,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+for(const i of [15,5,1,2,3,4,8,9,16,14,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+// The phone and the diagnostics tool both return to the tool held before them.
+trail.select(16);assert(trail.pocket&&!trail.phone);trail.select(14);trail.select(16)
+assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
+trail.select(16);assert.equal(trail.selected,0)
 trail.select(14)
 assert(trail.phone);assert.equal(trail.kit()[0],0)
 assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)

@@ -272,7 +272,7 @@ globalThis.gear=(()=>{
   if(t-lastFrame<62&&lastFrame||!mesh?.gearPortrait)return
   lastFrame=t
   const hand=pilot?.hand()??-1
-  const ptr=mesh.gearPortrait(globalThis.pilotStyle||0,hand<5?hand+1:hand===5?7:hand===8?10:0,t/1000,angle)
+  const ptr=mesh.gearPortrait((globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16,hand<5?hand+1:hand===5?7:hand===8?10:0,t/1000,angle)
   if(!portrait||portrait.data.buffer!==mesh.memory.buffer)portrait=new ImageData(new Uint8ClampedArray(mesh.memory.buffer,ptr,480*600*4),480,600)
   context.putImageData(portrait,0,0)
  }

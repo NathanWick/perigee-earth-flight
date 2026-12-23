@@ -40,6 +40,24 @@ const playMenu=(()=>{
   let saved=0
   try{saved=Number(localStorage.getItem(key))}catch{}
   equip(Number.isInteger(saved)&&names[saved]?saved:0)
+  // Zero keeps each character's own skin. The plain suit starts out light.
+  const tones=[['Original'],['Fair','#f8d6c4'],['Light','#f2bda2'],['Tan','#d9a077'],['Olive','#b97f55'],['Brown','#8a5238'],['Deep','#5f3a29']]
+  const toneKey='perigee.pilotSkin',swatches=$('skinTones')
+  function wear(i){
+   globalThis.pilotSkin=i
+   $('skinName').textContent='· '+tones[i][0]
+   swatches.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
+  }
+  for(const [i,[name,color]] of tones.entries()){
+   const b=document.createElement('button')
+   b.title=name;b.setAttribute('aria-label',name+' skin')
+   if(color)b.style.setProperty('--tone',color);else b.textContent='Original'
+   b.onclick=()=>{wear(i);try{localStorage.setItem(toneKey,String(i))}catch{}}
+   swatches.append(b)
+  }
+  let tone=0
+  try{tone=Number(localStorage.getItem(toneKey))}catch{}
+  wear(Number.isInteger(tone)&&tones[tone]?tone:0)
  }
  const grades=['Light','Moderate','Strong','Severe','Extreme']
  const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',accountPage:'Your save',waterPage:'Earthworks',labPage:'Dev lab',eventPage:'Running events',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
@@ -479,6 +497,13 @@ const playMenu=(()=>{
    name:b.textContent,art:b.firstElementChild,note:i===at?'Equipped':'Equip',
    choose:()=>{b.click();menu(false);notify(b.textContent+' equipped')}
   }))
+  // The first swatch shows the plain suit's light default.
+  const swatch=b=>{const i=document.createElement('i');i.className='skinSwatch';i.style.background=b.style.getPropertyValue('--tone')||'linear-gradient(135deg,#f2bda2 50%,#8a5238 50%)';return i}
+  const worn=$('skinTones').querySelector('[aria-pressed=true]')
+  items.push({name:'Skin',art:worn&&swatch(worn),note:$('skinName').textContent.slice(2),children:Array.from($('skinTones').querySelectorAll('button'),b=>({
+   name:b.title,art:swatch(b),readState:()=>b.getAttribute('aria-pressed')==='true'?'Active':null,note:'Skin',
+   choose:()=>{b.click();menu(false);notify(b.title+' skin')}
+  }))})
   itemDial.show({title:'Character',items,at,exit:inSettings?back:()=>menu(false),list:()=>page('pilotPage',null,true)})
  }
  function findAnimal(i){

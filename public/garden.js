@@ -317,6 +317,7 @@ globalThis.garden=(()=>{
   tick()
   if(jump)alpine.jumpWater?.(dt)
   globalThis.worldEvents?.step(s,dt,jump)
+  globalThis.wildfire?.step(s,dt,jump)
   globalThis.atmosphere?.sweep?.(s,alpine.hydro(),dt)
   seconds+=dt
   if(seconds>=1||jump)flush()
