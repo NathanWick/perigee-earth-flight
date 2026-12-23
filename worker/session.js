@@ -3,6 +3,9 @@ const key=/^[a-f0-9]{32}$/
 // The full-size city went live in build 241. Older edits decide where it
 // stands in an older room.
 const cityOpened=Date.UTC(2026,11,23,10,45)
+// The five towns, build 282. Older edits decide whether they take their first
+// site in the public world.
+const townsOpened=Date.UTC(2026,11,24,0,0)
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 export async function sync(req,db,now=Date.now(),preview=false){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return response({},405)
@@ -226,6 +229,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
   patch.edits=events.map(e=>JSON.parse(e.op));patch.cursor=events.at(-1)?.seq??after
   // Seen in stream order, so these are the first of the page.
   patch.early=events.filter(e=>e.stamp<cityOpened).length
+  patch.prior=events.filter(e=>e.stamp<townsOpened).length
   patch.recent=events.filter(e=>e.stamp>=now-1800).map(e=>JSON.parse(e.op)[0])
   patch.reject=edits.length?edits.map(e=>e[0]).filter(id=>!result[editAck].results.some(e=>e.token===id)):[]
  }

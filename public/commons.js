@@ -94,22 +94,29 @@ globalThis.civic=(()=>{
  // built on its first site before it arrived. The server says which edits are
  // that old, so every visitor counts the same ones.
  let room='',roomCity=0,early=[0,0]
- const settled=key=>'c7de0123'.includes(key[16])
- function heed(key,edits){
-  if(!mesh||settled(key)||!edits?.length)return false
+ // The public world has a key of its own, older than all of this.
+ const open=key=>key===(typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001')
+ const settled=key=>!open(key)&&'c7de0123'.includes(key[16])
+ // The towns do the same there, with the edits made before they arrived.
+ let taken=new Set()
+ function heed(key,edits,prior){
+  if(!mesh||settled(key))return false
+  const towns=open(key)&&prior?.length?globalThis.townland?.crowded(prior).filter(i=>!taken.has(i)):[]
+  for(const i of towns||[])taken.add(i)
+  if(!edits?.length)return !!towns?.length
   early=early.map((n,i)=>n+metro.occupied(edits,i))
   const n=+(early[0]>early[1]),moved=n!==roomCity
   roomCity=n
-  return moved
+  return moved||!!towns?.length
  }
  // Room visitors must see the same streets independent of solo save history.
  function sync(shared){
   if(room!==(shared||'')){
-   room=shared||'';early=[0,0];roomCity=+(!!shared&&'de23'.includes(room[16]))
+   room=shared||'';early=[0,0];taken=new Set();roomCity=+(!!shared&&'de23'.includes(room[16]))
   }
   const mask=shared?0:soloLots,n=shared?roomCity:soloCity
   const farm=shared?globalThis.farmland?.inRoom(String(shared)):soloFarm
-  const corners=shared?globalThis.townland?.inRoom(String(shared)):soloTowns
+  const corners=shared?globalThis.townland?.inRoom(String(shared),taken):soloTowns
   if(!mesh||activeLots===mask+4*n&&activeFarm===farm&&activeTowns===corners)return false
   activeFarm=farm;activeTowns=corners
   locate(mask,n);build(mesh)

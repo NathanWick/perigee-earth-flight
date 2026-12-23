@@ -538,18 +538,26 @@ globalThis.townland=(()=>{
  // Chosen once for each world, before its edits replay, and saved with it.
  // The slope around the pad moves too, so builds there also count.
  const key='perigee.townLot',slope=92
+const ground=p=>({x:p.x,y:p.y-half,half:{u:half,v:half},margin:slope})
  function choose(log){
   const vault=globalThis.worldVault
   if(!vault)return 0
   let saved=vault.getItem(key)
   if(saved==null){
-   const i=lots.findIndex(p=>farmland.vacant({x:p.x,y:p.y-half,half:{u:half,v:half},margin:slope},log,vault.current))
+   const i=lots.findIndex(p=>farmland.vacant(ground(p),log,vault.current))
    vault.setItem(key,saved=String(i<0?lots.length:i))
   }
   return Math.min(lots.length,Number(saved)|0)
  }
  // An invite key says whether the room began with the towns (civic.invite).
- // Older rooms keep their ground. The public world has them on the first site.
- const inRoom=k=>k===(typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001')||'0123'.includes(k[16])?0:lots.length
- return {lots,towns,half,pals,choose,inRoom,build,name,populate,tick,use,get target(){return target&&{name:species[target.animal.type]}},get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
+ // Older rooms keep their ground. In the public world the towns take the first
+// site nobody had built on, by the edits the server calls older.
+const crowded=log=>lots.map((_,i)=>i).filter(i=>!farmland.vacant(ground(lots[i]),log))
+const everyone=typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001'
+function inRoom(k,taken){
+ if(k!==everyone)return '0123'.includes(k[16])?0:lots.length
+ const i=lots.findIndex((_,i)=>!taken?.has(i))
+ return i<0?lots.length:i
+}
+ return {lots,towns,half,pals,choose,inRoom,crowded,build,name,populate,tick,use,get target(){return target&&{name:species[target.animal.type]}},get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
 })()

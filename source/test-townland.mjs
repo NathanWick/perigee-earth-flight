@@ -94,6 +94,16 @@ assert(z(key).some((h,i)=>Math.abs(h-solo[i])>1),'an older room keeps its ground
 assert.deepEqual(z(marked),solo);assert(folk.every(p=>p.there()));assert.deepEqual(z(''),solo)
 assert.equal(townland.structures().length,townland.structures().filter(Boolean).length)
 
+// In the public world, builds older than the towns keep their ground.
+const open='6e6d63776f72a0000000000000000001',mine=['x',lot.x+96,lot.y+96,90,4]
+civic.sync(open);assert.equal(townland.lot,lot)
+assert.equal(civic.heed(open,[],[['y',10,150,40,4]]),false,'a build elsewhere')
+assert.equal(civic.heed(open,[],[mine]),true);civic.sync(open);assert.equal(townland.lot,townland.lots[1])
+assert.equal(civic.heed(open,[],[mine]),false,'said once');civic.sync(open);assert.equal(townland.lot,townland.lots[1])
+assert.equal(civic.heed(open,[],[['z',-3400,-2600,90,4]]),true);civic.sync(open);assert.equal(townland.lot,null)
+civic.sync('');assert.equal(townland.lot,lot)
+assert.equal(civic.heed(marked,[],[mine]),false,'a newer room is settled')
+
 // A world that already has something here keeps it.
 const vault=(row={},values={})=>({current:row,getItem:k=>values[k]??null,setItem:(k,v)=>values[k]=v,values})
 const pick=(log,row)=>{const v=vault(row);const r=load(v).townland.choose(log);assert.equal(v.values['perigee.townLot'],String(r));return r}
