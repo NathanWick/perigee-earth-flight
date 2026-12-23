@@ -20,7 +20,7 @@ For each failure, report the location, elapsed simulation time, source type, mea
 
 ## Finite spill and dry-down
 
-Run `node source/test-flood-soil.mjs`. A 12 L tin on the meadow leaves a dark patch that can water roots. Check reload, Hold and one day of elapsed time. Dry ground returns to its original map colour and releases its storage. The 120 m³ meadow spill and 3,000 m³ crater spill each travel over 35 m in the first 20 seconds. Both should stop surface work within 600 seconds. A deep pool remains in the crater. Check that the weather card drops “Flood leveling” even if smoke is still present.
+Run `node source/test-flood-soil.mjs`. A 12 L tin on the meadow leaves a dark patch that can water roots. Check reload, Hold and one day of elapsed time. Dry ground returns to its original map colour and releases its storage. The 120 m³ meadow spill and 3,000 m³ crater spill each travel over 35 m in the first 20 seconds. Both should stop surface work within 600 seconds. Water outside the crater soaks away within half an hour. The crater keeps what it holds up to its rim. Check that the weather card drops “Flood leveling” even if smoke is still present.
 
 After emission completes, a standalone surface release with no other inputs or withdrawals should equal `floodVolume() + floodOut() + floodAbsorbed()` within floating point tolerance. The final term records cumulative infiltration. Soil drying never debits the liquid budget twice. Keep the engineered outlets, natural lake gauges and cave springs in the suite.
 

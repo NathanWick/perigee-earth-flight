@@ -186,3 +186,28 @@ assert.equal(blast.family,'Blast plume')
 assert(blast.life<=1800&&blast.r>impact.r)
 for(const c of [impact,blast])assert(c.z>c.z0&&c.r>c.r0&&c.x!==c.x0&&!c.water)
 console.log('Thunderstorm water, meteor smoke and blast dispersion passed')
+
+// Water lost to the ground rises again as a rain cloud over the same place,
+// and every litre is in the soil, in the air or has rained.
+{
+ const sky2={utc:Date.UTC(2025,6,1),speed:1},files2=new Map()
+ const store2={localStorage:{getItem:k=>files2.get(k),setItem:(k,v)=>files2.set(k,v)}}
+ let drunk=900
+ const world=Object.create(m);Object.defineProperty(world,'floodAbsorbed',{value:()=>drunk});Object.defineProperty(world,'floodSoaking',{value:()=>0})
+ let sky3=load(store2,sky2,{calm:false})
+ const pass=(n,dt=10)=>{for(let i=0;i<n;i++){sky2.utc+=dt*1000;sky3.step(dt,{lat:33.31*Math.PI/180,lon:-111.7462*Math.PI/180},world)}}
+ pass(5);assert(!sky3.state().soils,'an older world does not get a cloud for water it lost long ago')
+ drunk+=600;pass(1)
+ const kept=()=>Object.values(sky3.state().soils).reduce((n,v)=>n+v.water+v.vapour,0)
+ near(kept(),600,1e-6)
+ pass(120)
+ const cloud=sky3.state().clouds.find(c=>c.source==='soil')
+ assert(cloud&&cloud.mass>=60&&Math.hypot(cloud.x0,cloud.y0)<1,'a cloud rises over the wet ground')
+ const born=()=>sky3.state().clouds.filter(c=>c.source==='soil').reduce((n,c)=>n+c.mass,0)
+ near(kept()+born(),600,1e-6)
+ const rained=sky3.state().totals.rain+sky3.state().totals.snow
+ pass(200);assert(sky3.state().totals.rain+sky3.state().totals.snow>rained+20,'and it rains out')
+ assert(sky3.valid(sky3.state()))
+ pass(6*360);assert(kept()<60&&!sky3.state().clouds.some(c=>c.source==='soil'),'then it is over')
+ console.log('Flood water sinks, rises, rains and is gone')
+}
