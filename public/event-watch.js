@@ -68,7 +68,7 @@ globalThis.eventWatch=(()=>{
 
  // Work is the main thread's share of a frame. Alternate with and without
  // each event, so that turning the camera or loading affects both sides.
- const settle=350,phase=1200,longest=5000,enough=24,rounds=2
+ const settle=350,phase=1200,longest=2500,enough=24,rounds=2
  let test=null,summary='',summaryUntil=0,last,work=0,worst=0,world
  const sum=()=>({ms:0,squares:0,frames:0,time:0,worst:0})
  let recent={...sum(),start:0},phaseFrames=0
