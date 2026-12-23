@@ -12,7 +12,10 @@ globalThis.godMode=(()=>{
   ['Events','#ffb67c','M21 3 9 7a7 7 0 1 0 8 8L21 3Zm-3 3-6 6m-2 1a2 2 0 1 0 0 4 2 2 0 1 0 0-4Z'],
   ['Garden','#b5f391','M12 21v-7C6 14 3 11 3 6c6 0 9 3 9 8Zm0-3c0-6 3-9 9-9 0 6-3 9-9 9ZM4 21h16']
  ]
- const sizes=[3,6,10,25,60,150,350,800,2000,5000,12000,30000,75000,180000,400000,800000,1500000]
+ // The laser's steps, up to 1,500 km. A survey starts at 75 km.
+ const sizes=forge.sizeSteps.filter(r=>r<=1500000).map(r=>r===70000?75000:r)
+ // Dig, Fill and Level go down to 1 m. The rest start at 3 m.
+ const smallest=()=>tool<3?0:sizes.indexOf(3)
  const low=5,maxTilt=1.32,high=11000000,span=Math.log(high/low),rad=Math.PI/180
  const clamp=(a,b,v)=>Math.max(a,Math.min(b,v)),wrap=v=>Math.atan2(Math.sin(v),Math.cos(v))
  const unitLabel=v=>v>=1000?+(v/1000).toFixed(v<10000?1:0)+' km':Math.round(v)+' m'
@@ -22,7 +25,7 @@ globalThis.godMode=(()=>{
  const effectTime=()=>globalThis.garden?.days==null?s.time:garden.days*86400
  let editing=false,readOnly=false,placesOpen=false,choice=0
  let incoming=null,experiment=null,tilt=0,heading=0
- let pose,originView,footing,lat,lon,h,goal,transition,tool=0,radius=2,manualSize=false,dragging,confirm='',until=0,usingPad=false
+ let pose,originView,footing,lat,lon,h,goal,transition,tool=0,radius=sizes.indexOf(10),manualSize=false,sizeHold=null,dragging,confirm='',until=0,usingPad=false
  const zoomNotice='Release zoom before applying'
  const readout=(msg,ms=2200)=>{$('godMessage').textContent=msg;until=performance.now()+ms}
  // A draft is a single undoable river. Pointer and controller points
@@ -393,6 +396,7 @@ globalThis.godMode=(()=>{
   $('godTabs').hidden=true
   if(tool===5||i===5){manualSize=false;draft.length=0;dragging=null}
   tool=(i+brushes.length)%brushes.length;confirm=''
+  radius=Math.max(radius,smallest())
   globalThis.worldEvents?.setup(editing&&tool===6)
   globalThis.garden?.setup(editing&&tool===7)
   if(tool<6)lastTerrain=tool
@@ -467,7 +471,7 @@ globalThis.godMode=(()=>{
   if(transition)return
   if(tool===5&&d>0&&sizes[radius]>=12000)return
   if(d>0&&sizes[radius+1]>h*.47)return readout('Zoom out for a larger brush')
-  manualSize=true;radius=clamp(0,sizes.length-1,radius+d);confirm=''
+  manualSize=true;radius=clamp(smallest(),sizes.length-1,radius+d);confirm=''
  }
  function move(east,north){
   if(transition||!pose||(!east&&!north))return
@@ -744,8 +748,8 @@ globalThis.godMode=(()=>{
   if($('godMessage').textContent===zoomNotice&&Math.abs(Math.log(h/goal))<=.02)readout('')
   if(performance.now()>until&&$('godMessage').textContent){readout('');confirm=''}
   if(!manualSize){
-   radius=0
-   while(radius<(tool===5?10:sizes.length-1)&&Math.sqrt(sizes[radius]*sizes[radius+1])<h*(tool===5?.018:.11))radius++
+   radius=sizes.indexOf(3)
+   while(radius<(tool===5?sizes.indexOf(12000):sizes.length-1)&&Math.sqrt(sizes[radius]*sizes[radius+1])<h*(tool===5?.018:.11))radius++
   }
   const r=tool===7?.55:tool===6?(globalThis.worldEvents?.locked?3:globalThis.worldEvents?.radius||0):sizes[radius]
   ring.hidden=!ready||!editing||placesOpen||!!dial()
@@ -763,7 +767,7 @@ globalThis.godMode=(()=>{
   $('eventUndo').hidden=!undoIds.length&&!globalThis.worldEvents?.quick
   $('godApply').classList.toggle('confirm',!!confirm)
   $('godApply').disabled=!ready||!!incoming
-  $('godSmall').disabled=!ready||radius===0
+  $('godSmall').disabled=!ready||radius<=smallest()
   $('godBig').disabled=!ready||tool===5&&r>=12000||radius===sizes.length-1||sizes[radius+1]>h*.47
   $('godUndo').disabled=!ready||!incoming&&!undoIds.length&&!draft.length
  }
@@ -1006,6 +1010,14 @@ globalThis.godMode=(()=>{
   if(editing&&tool===6&&!transition&&globalThis.worldEvents?.pad(edge,apply))return
   if(edge[8]||edge[17]||edge[10])return showSites()
   if(transition)return
+  // Hold the D-pad to run through the sizes.
+  if(edge[12]||edge[13])sizeHold={button:edge[12]?12:13,wait:.33}
+  else if(sizeHold&&(!btn[sizeHold.button]||edge.some(Boolean)))sizeHold=null
+  else if(sizeHold&&(sizeHold.wait-=dt)<=0){
+   const before=radius
+   sizeHold.wait=.088;resize(sizeHold.button===12?1:-1)
+   if(radius===before)sizeHold=null
+  }
   if(!editing&&!readOnly&&(edge[12]||edge[13]))return resize(edge[12]?1:-1)
   if(!editing&&!readOnly&&(edge[3]||edge[14]||edge[15])){
    const prior=lastAction?.tool
