@@ -916,8 +916,9 @@ const fieldcraft=(()=>{
      plan.pose.some((v,i)=>v!==shop.pose(t)[i])){
    releaseAxe();notify('Cut stopped · Aim again');return
   }
-  sound(plan.tool===3?310:540,.1,.04)
   if(++swing.done<plan.passes){
+   // Every pass bites. The last one goes through with the heavier blow.
+   if(audio)trailSound('chop',1.03-.02*swing.done)
    t.kerf={cm:target.cm,label:plan.label,done:swing.done,until:s.time+6}
    return
   }
@@ -1610,7 +1611,6 @@ const fieldcraft=(()=>{
    if(!forge.campEdit(...t.ids,[16,p.tool,p.option,t.cm],234))return
    if(t.stage!==4)return notify('Wood changed · Select again')
    if(audio)trailSound(p.tool?'chop':'crack')
-   sound([940,690,510][p.tool],.29,.07)
    notify(p.tool===0?p.poses.length+' separate pieces · Lift one at a time':p.tool===1?'Square beam ready':'Turned wood ready')
    moving=preview=tree=focus=null
    return
@@ -4799,7 +4799,6 @@ const fieldcraft=(()=>{
   if(depth<0){releaseAxe();return notify('No room for new marks')}
   const fall=depth>=.9999
   globalThis.instruments?.hit([tree.x,tree.y,c[21]+contact],10,tree.bark)
-  if(!fall&&depth>.25)sound(110+depth*87,.15+depth*.24,.025+depth*.035)
   if(!online){tree.depth=depth;tree.hits=Math.round(depth*tree.need)}
   if(audio&&!online)trailSound(fall?'crack':'chop',1-.02*tree.hits)
   if(fall||online){

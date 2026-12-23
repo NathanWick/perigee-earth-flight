@@ -1,11 +1,20 @@
 # No Man’s Craft
 
-## Start here · Build 226
+## Start here · Build 228
 
 - A new door carried near a doorway is built to it. `doorways` in `public/joinery.js` measures the bay from the surrounding wood, so sawn walls, leaning walls, posts and older cuts all count. The door is still recipe 4 in action 4: a length of 10 m or more carries the frame height and the radius carries the width in 2 cm steps (`fittedDoor`). Every earlier door is 300 by 24 and replays with its original twelve parts. Finished doors snap to a doorway but keep their size.
 - Doors open away from the player. Opening toward the handle side is action 5 with a leading 1. Plain action 5 is unchanged, and closing always reverses the way the leaf opened.
 - `considerDoor` picks one door or gate within 2.1 m that the player faces, without a precise aim. The aimed object keeps priority if it has its own action in reach. A door does not close through the player.
 - The glove follows the actual handle: `gripFor` chooses the hold and `pilot[43..46]` carries it to `handGeometry`. See `source/test-doors.mjs`.
+
+## Build 227
+
+- Wood hits are one dry blow of about 0.2 s, `chop` for a strike or saw pass and `crack` for the blow that goes through. No tones, tails or cloth swishes on wood: earlier versions sounded like paper. See `thck` in `source/foley.py`.
+
+## Build 226
+
+- The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
+- With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
 
 ## Build 225
 
