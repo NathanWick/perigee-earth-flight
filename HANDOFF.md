@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 228
+## Start here · Build 229
+
+- Start/Options, P, the gear in God mode and the button on picker wheels all call `toggleMenu` and open the top of the main menu. Closing it restores the wheel, map, map flight or God mode underneath (`settingsReturn` in `flight.js`). Pages, switches and preferences keep that place. A command that acts on the world, such as Co-op or Board ship, calls `leaveOverlay` first. From a wheel opened inside the menu, Start goes to the top of the menu. This replaces the build 211 and 213 notes about Settings.
+
+## Build 228
 
 - `public/bodies.js` is the shared physical layer: hull shapes, hull-to-timber and hull-to-hull contact, momentum exchange and a free rigid body. Timber (`timber-physics.js`), vehicles (`buggy.js`) and animals (`companions.timberBodies`) meet through it. Steering, suspension and animal decisions stay where they were.
 - A vehicle past its balance point switches from suspension to the free body (`topple`, `tumble`) and back once it is on its wheels. `rollAngle` in the existing vehicle record holds the pose, so the save format is unchanged and old trucks load with 0. Ordinary cornering and drifting on the flat never roll it. Roadsters right themselves with their jets and Grapple suspension stays planted.
