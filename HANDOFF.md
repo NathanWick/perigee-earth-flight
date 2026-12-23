@@ -8,6 +8,7 @@
 - From 12 m up, a stroke is a regional edit and costs about 50 ms among hundreds of overlapping ones, against 95 ms at 25 m.
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
+- The torch is never restored lit. `toolTorch` in `camp.js` lights it for the torch slot and puts it away with the next tool; its own button (`toggle`) keeps it beside any tool.
 
 ## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
 
