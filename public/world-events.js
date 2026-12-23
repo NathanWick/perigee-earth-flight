@@ -15,6 +15,10 @@ globalThis.worldEvents=(()=>{
  const yields=['','15 kt','100 kt','1 Mt','10 Mt','50 Mt']
  const bombCount=$('eventCount')
  let salvo=1,layout=null
+ // A cast from the survey lands almost at once. The long approach is for
+ // a lookout on the ground, where the sky is the show.
+ const castTime=2.6,castLimit=8
+ let casts=0
  const flyTime=14,airSpeed=68,waveSpeed=343
  const sat=v=>Math.min(1,Math.max(0,v))
  const ramp=v=>sat(v)**2*(3-2*sat(v))
@@ -88,7 +92,8 @@ globalThis.worldEvents=(()=>{
    while(predicted.z>contact)
    b.lead=predicted.along
    b.duration=predicted.elapsed
-   b.age=-3
+   // A cast joins the same fall three seconds before contact.
+   b.age=q.quick?Math.max(-.4,q.duration-3):-3
    b.time=b.age-b.duration
    b.body=falling(b.altitude,-b.lead)
   }
@@ -177,19 +182,20 @@ globalThis.worldEvents=(()=>{
   $('eventPlan').hidden=!staged.length
   $('eventPlan').textContent=staged.map((q,i)=>(i+1)+' · '+(q.kind===2?q.yieldLabel+' × '+q.count:'Meteor '+q.power)).join('   /   ')
   Array.from(tiles.children||[]).forEach((b,i)=>b.hidden=b.disabled=!!staged.length&&i>1)
-  $('eventEnd').hidden=!event
+  $('eventEnd').hidden=!event||!!event.quick
   const [name,force,rate,safety]=status()
   $('eventIcon').innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true">'+glyphs[selected]+'</svg>'
   $('eventName').textContent=name
-  $('eventStep').textContent=picking?'Choose a disaster':target?'2 / 2    Choose how to watch':'1 / 2    Aim at the target'
+  $('eventStep').textContent=picking?'Choose a disaster':target?'Choose how to watch':'Aim and cast'
+  $('eventGround').hidden=!!target||picking
   $('eventForce').textContent=air?yields[power]+(power===5?' · Tsar Bomba':'')+' × '+salvo:selected===8?(target?1+target.children.length:'Up to '+showerCount[power])+' meteors':force
   levels.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===power)))
   $('eventSpeed').textContent=rate
   $('eventHarm').textContent=safety
   $('eventHarm').classList.toggle('danger',harm)
-  if(controls&&!target)showDialCenter($('eventWatch'),$('eventIcon'),event?'Replace':'Set target')
-  else $('eventWatch').textContent=target?(staged.length?'Go · Watch from here':'Watch from here'):event?'Replace event':'Set target'
-  $('eventHint').textContent=target?'Stay on the map or aim at a lookout on the ground.':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · Contact on landing':meteor()?showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s · '+hint[selected]:hint[selected]
+  if(controls&&!target)showDialCenter($('eventWatch'),$('eventIcon'),staged.length?'Set target':'Cast')
+  else $('eventWatch').textContent=target?(staged.length?'Go · Watch from here':'Watch from here'):staged.length?'Set target':'Cast'
+  $('eventHint').textContent=target?'Stay on the map or aim at a lookout on the ground.':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · Contact on landing':meteor()?hint[selected]+' · '+showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s approach from the ground':hint[selected]
   globalThis.godMode?.guide?.()
  }
  function setup(enabled){
@@ -228,29 +234,89 @@ globalThis.worldEvents=(()=>{
   if(target){
    commit();descend();return
   }
-  const m=alpine.hydro(),kind=meteor()?1:selected+1,z=m.terrainLevel(x,y),water=m.waterDepth(x,y)
-  if(kind===5&&water<.3)return say('Aim at open water')
-  if(kind===4&&(water>.03||s.rain>.25))return say('Choose dry land in fair weather')
-  const plan={kind,x,y,z,water,r:radius(),power,speed,harm,realEntry,shower:selected===8}
-  if(kind===2)formation(plan,m)
-  if(plan.shower){
-   plan.duration=airTime(realEntry)
-   // Freeze the landing pattern when the target is set. Changing the
-   // lookout alters the approach direction, never the footprint.
-   fragments(plan)
-   if(!plan.shower)return say('Choose open terrain away from buildings')
-  }
+  const plan=prepareShot(x,y,say)
+  if(!plan)return
   if(event)stop()
   target=plan
   globalThis.divine?.cast(globalThis.worldEvents.options()[selected])
   show()
+ }
+ // The cursor label and every trigger share one answer about a site.
+ function refusal(x,y){
+  const water=alpine.hydro().waterDepth(x,y)
+  return selected===4&&water<.3?'Aim at open water':
+   selected===3&&(water>.03||s.rain>.25)?'Choose dry land in fair weather':''
+ }
+ function prepareShot(x,y,say,quick=false){
+  const reason=refusal(x,y)
+  if(reason){say(reason);return null}
+  const m=alpine.hydro(),kind=meteor()?1:selected+1,z=m.terrainLevel(x,y),water=m.waterDepth(x,y)
+  const plan={kind,x,y,z,water,r:radius(),power,speed,harm,realEntry:realEntry&&!quick,shower:selected===8,quick}
+  if(quick&&kind===1)plan.duration=castTime
+  if(kind===2)formation(plan,m)
+  if(plan.shower){
+   plan.duration??=airTime(realEntry)
+   // Freeze the landing pattern when the target is set. Changing the
+   // lookout alters the approach direction, never the footprint.
+   fragments(plan)
+   if(!plan.shower){say('Choose open terrain away from buildings');return null}
+  }
+  return plan
+ }
+ const parts=q=>[q,...q.children||[]]
+ const landed=q=>parts(q).some(p=>p.time>=0&&!p.gone)
+ const finished=q=>q.gone||q.time>[0,28,plumeLife,18,16,28,24,22,48][q.kind]
+ const over=q=>parts(q).every(finished)
+ // The first shot owns the shared clock. Hand it on when that shot is
+ // removed while others from the same burst are still in the air.
+ function remove(gone){
+  const rest=[event,...event.sites||[]].filter(q=>!gone(q))
+  if(!rest.length)return stop()
+  const [main,...sites]=rest
+  main.secondary=false;event=main;event.sites=sites
+  sites.forEach(q=>delete q.sites)
+ }
+ // Strike from above without leaving the survey. Meteors and bombs can
+ // overlap. Weather, waves and tremors share one sky, so a new one replaces
+ // whatever is running.
+ function cast([x,y],say){
+  if(target||staged.length||picking)return false
+  const q=prepareShot(x,y,say,true)
+  if(!q)return false
+  q.cast=++casts
+  for(const p of parts(q))p.cast=q.cast
+  const overlap=event?.quick&&!event.shower&&event.kind<=2&&q.kind<=2&&!q.shower
+  if(overlap)remove(over)
+  if(overlap&&event){
+   event.sites??=[]
+   if(event.sites.length+1>=castLimit){say('Let one land first');return false}
+   const [a,b]=alpine.local(s)
+   q.secondary=true;prepare(q,a,b,true);event.sites.push(q)
+  }else{
+   if(event)stop()
+   queued=q;arrival(true)
+  }
+  show()
+  return true
+ }
+ // Call off the newest shot still in the air, or a passing storm. Ground
+ // that already changed belongs to the survey's undo.
+ function recall(){
+  if(!event?.quick)return false
+  const q=[event,...event.sites||[]].findLast(q=>!landed(q)||q.kind>4)
+  if(!q)return false
+  remove(p=>p===q);show();return true
+ }
+ function dropCast(id){
+  if(!event?.quick||![event,...event.sites||[]].some(q=>q.cast===id))return
+  remove(q=>q.cast===id);show()
  }
  function tune(edge,x,y,dt){
   return !!(controls&&!target&&!picking&&controls.input(edge,x,y,dt))
  }
  function pad(edge,activate){
   if(edge[3]&&canStage()){addTarget();return true}
-  if(edge[3]&&event){$('eventEnd').onclick();return true}
+  if(edge[3]&&event&&!event.quick){$('eventEnd').onclick();return true}
   if(edge[1])return back()
   if(target&&edge[2]){launchOnMap();return true}
   if(edge[0]){if(picking)choose(selected);else activate();return true}
@@ -419,9 +485,9 @@ globalThis.worldEvents=(()=>{
   const count=q.children.length
   q.shower=count>0
   if(!count)return
-  q.duration=showTime(q.realEntry,count)
+  q.duration=q.quick?castTime+count*.17:showTime(q.realEntry,count)
   q.time=-q.duration
-  const start=q.realEntry?40:10,step=(q.duration-start)/count
+  const start=q.quick?castTime:q.realEntry?40:10,step=(q.duration-start)/count
   q.children.forEach((child,i)=>{
    child.duration=start+(i+.35*Math.random())*step
    child.time=-child.duration
@@ -465,7 +531,7 @@ globalThis.worldEvents=(()=>{
    q.scale=500
    q.duration??=airTime(q.realEntry)
   }
-  q.time=q.kind===1?-q.duration:q.kind===2?q.time:-2.5
+  q.time=q.kind===1?-q.duration:q.kind===2?q.time:q.quick?-.6:-2.5
   orient(q,x,y)
  }
  function stop(){
@@ -483,10 +549,15 @@ globalThis.worldEvents=(()=>{
   if(kind===1||kind===2){
    const id=forge.godEdit(x,y,r,44,null,true)
    if(!id)return false
+   if(q.cast)globalThis.godMode?.record?.(id,q.cast)
    if(event.shower)(event.deposits??=new Set()).add(id)
    if(q.water>=.3&&!q.fragment)m.startSurge(x,y,power,speed)
   }
-  if(kind===3&&!forge.godEdit(x,y,r,45))return false
+  if(kind===3){
+   const id=forge.godEdit(x,y,r,45)
+   if(!id)return false
+   if(q.cast)globalThis.godMode?.record?.(id,q.cast)
+  }
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
   if(kind===6)s.eventStorm={power,u:x,v:y}
   if(kind===8){
@@ -537,8 +608,7 @@ globalThis.worldEvents=(()=>{
   const title=kind===2?main.yieldLabel+' × '+main.count+' · '+(main.age<0?'Inbound':t<0?canopyAt(main.age)>.5?'Chute open':'Released':main.heard?'Impact':'Shock wave'):(main.wild?'Wild ':'')+(main.shower?names[8]+' × '+(1+main.children.length):names[kind-1])
   $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,main))+' m')+
    (main.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))
-  const finished=q=>q.gone||q.time>[0,28,plumeLife,18,16,28,24,22,48][q.kind]
-  if(groups.every(site=>finished(site)&&(!site.children||site.children.every(finished)))){
+  if(groups.every(over)){
    stop()
    if(!panel.hidden)show()
   }
@@ -576,6 +646,7 @@ globalThis.worldEvents=(()=>{
    if(q.band!==band){
     q.band=band
     const burned=forge.godEdit(q.x,q.y,Math.round(r*band/6),48)
+    if(burned&&q.cast)globalThis.godMode?.record?.(burned,q.cast)
     if(burned)globalThis.atmosphere?.burn?.(q,burned,band)
    }
   }
@@ -1190,5 +1261,5 @@ globalThis.worldEvents=(()=>{
    if(event.kind===1)return event.time<0?'Meteor incoming':'Meteor impact'
    return names[event.kind-1]
   },
-  get canStage(){return !!canStage()},guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get planning(){return !!staged.length},options:()=>staged.length?names.slice(0,2):names.slice(),select:choose,setup,pad,pick,arrival,lookout,marker,atmosphere,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get trackingMeteor(){return event?.kind===1&&event.aim},get watchingBlast(){return event?.kind===2&&event.aim}}
+  get canStage(){return !!canStage()},guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get planning(){return !!staged.length},options:()=>staged.length?names.slice(0,2):names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,refusal,arrival,lookout,marker,atmosphere,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return event?.kind===1&&event.aim},get watchingBlast(){return event?.kind===2&&event.aim}}
 })()

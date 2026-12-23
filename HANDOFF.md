@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 219
+## Start here · Build 220
+
+- L3 + R3 (`bothSticks` in `controller.js`) and Shift + G call `godMode.swap()` to enter or leave God mode. R3 waits up to 110 ms for its partner. L3 stays immediate outside the survey, and the chord restores the sprint state it changed. The last power is kept per device in `perigee.godPower`.
+- With a disaster equipped, use casts it from above (`worldEvents.cast`). Up to eight meteors and bombs share one event through `sites`. Other disasters replace the running one. Every edit reports its cast number to `godMode.record`, so one undo restores a whole shower or fire. RB or R starts the earlier two-step lookout plan.
+- Sight (`survey` and `drawSeen` in `god.js`) labels poses the renderer already produced, about six times a second. Run `node source/test-world-events.mjs`, `node source/test-pad.mjs` and `node source/test-god-mode.mjs`.
+
+## Build 219
 
 - A blocked third-party script no longer stops startup. Cloudflare injects an analytics script on nomanscraft.com, and `boot.js` treated its failure as a missing game file. Only same-origin script failures are fatal now. See `source/test-boot.mjs`.
 

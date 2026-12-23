@@ -32,7 +32,7 @@ const game=Function('navigator','document','$','events',`
  const fieldcraft={releaseAxe(){},key(k){events.push(k)}}
  const trail={stopBeam(){},key(){return false},action(){return false},cycle(i){events.push('slot'+i)}}
  function releaseSteering(){}
- const godMode={enter(){events.push('god')}}
+ const godMode={enter(){events.push('god')},swap(){events.push('swap')}}
  const buggy={drive(){},toggle(kind){
   if(kind==='tractor')s.rover={tractor:true,plow:false}
   else delete s.rover
@@ -615,6 +615,26 @@ assert(!game.waterLab.active)
 wheel(14);assert.equal(game.panel,'bonds')
 tap(1);tap(17);assert.equal(game.panel,'chartPanel')
 tap(1);tap(11);assert.equal(events.pop(),'recall')
+// Both sticks together are one gesture. Neither click may leave its own
+// effect behind, and each still works alone.
+{
+ const quiet=()=>{for(let i=0;i<12;i++)step();events.length=0}
+ padDevice.axes.fill(0);quiet()
+ game.s.walk=true;game.s.wings=false;delete game.s.rover
+ quiet()
+ const ran=step().boost
+ step(10);step(10);step(10,11)
+ assert.deepEqual(events.splice(0),['swap'],'left click first')
+ step(10,11);step(10);quiet()
+ assert.equal(step().boost,ran,'the chord cannot leave sprint switched')
+ step(11);step(11);assert.deepEqual(events,[],'the right click waits for its partner')
+ step(10,11);assert.deepEqual(events.splice(0),['swap'],'right click first');quiet()
+ step(10,11);assert.deepEqual(events.splice(0),['swap'],'same poll');quiet()
+ tap(11);assert.deepEqual(events.splice(0),['recall'],'a lone tap still calls')
+ for(let i=0;i<9;i++)step(11)
+ assert.deepEqual(events.splice(0),['recall'],'a lone hold calls once');quiet()
+ console.log('Both sticks enter God mode without side effects')
+}
 tap(4);assert.equal(events.pop(),'slot-1')
 assert(!step(5).boost);step();assert.equal(events.pop(),'slot1')
 wheel(15);assert.equal(game.panel,'party')
