@@ -34,14 +34,38 @@ const buggy=(()=>{
   const ground=(m.modified(Math.floor(x),Math.floor(y))||globalThis.highways?.routes.length&&m.highwayDeck(x,y)>z+.86)?m.footing(x,y,z+.86):sample(x,y)
   return fieldcraft.timberFloor?.(x,y,ground,z+.68)??ground
  }
+ // Wheels roll over natural stones. A stone taller than the ground clearance
+ // also lifts the axle nearest to it, so it never comes up through the floor.
+ function stoneTop(b,x,y,h){
+  for(const o of b.near?.stones||[]){
+   const r=o.r+.25,d=((x-o.x)**2+(y-o.y)**2)/(r*r)
+   if(d<1)h=Math.max(h,o.z+o.h*(1-d))
+  }
+  return h
+ }
+ function stoneLift(b,x,y){
+  let front=0,rear=0
+  const spec=specs[b.kind],clear=spec.low-.07,u=Math.sin(b.heading),v=Math.cos(b.heading)
+  for(const o of b.near?.stones||[]){
+   if(o.h<=clear)continue
+   const a=o.x-x,c=o.y-y,f=a*u+c*v,l=a*v-c*u,r=o.r+.25
+   const d=Math.max(0,Math.abs(f)-spec.length)**2+Math.max(0,Math.abs(l)-spec.width)**2
+   if(d>=r*r)continue
+   const lift=o.h*(1-d/(r*r))-clear
+   if(f>-.5)front=Math.max(front,lift)
+   if(f<.5)rear=Math.max(rear,lift)
+  }
+  return [front,rear]
+ }
  function contact(q,b,m){
   const [x,y]=alpine.local(q),cos=Math.cos(b.heading),sin=Math.sin(b.heading)
   const sample=Math.max(Math.abs(x),Math.abs(y))>=524288&&m.walkHeight?m.walkHeight:m.elevation
-  const h=b.h
+  const h=b.h,lift=stoneLift(b,x,y)
   for(let i=0;i<4;i++){
    const f=i<2?wheelbase/2:-wheelbase/2,r=i%2?track/2:-track/2
    const u=x+sin*f+cos*r,v=y+cos*f-sin*r
    h[i]=floor(m,sample,u,v,b.z)
+   h[i]=stoneTop(b,u,v,h[i]+lift[i>>1])
   }
   const avg=(h[0]+h[1]+h[2]+h[3])*.25
   const grade=(h[0]+h[1]-h[2]-h[3])/(2*wheelbase)
@@ -290,17 +314,19 @@ const buggy=(()=>{
  function survey(q,b,m,{cf,sf,cr,sr},dt){
   const [x,y]=alpine.local(q),sin=Math.sin(b.heading),cos=Math.cos(b.heading)
   const sample=Math.max(Math.abs(x),Math.abs(y))>=524288&&m.walkHeight?m.walkHeight:m.elevation
-  const step=1.05+2.65*dt*q.v
+  const step=1.05+2.65*dt*q.v,lift=stoneLift(b,x,y)
   let blocked=false
   for(let i=0;i<4;i++){
    const f=i<2?wheelbase/2:-wheelbase/2,r=i%2?track/2:-track/2
    const l=f*cf-r*sf*sr,w=r*cr,z=b.z+f*sf+r*cf*sr
-   const h=floor(m,sample,x+sin*l+cos*w,y+cos*l-sin*w,z)
-   if(h-z>step)blocked=true
+   const u=x+sin*l+cos*w,v=y+cos*l-sin*w,bed=floor(m,sample,u,v,z)
+   if(bed-z>step)blocked=true
    if(!i)b.kerb=0
-   // A sudden step, beyond anything a smooth bank rises in one tick.
-   if(dt)b.kerb=Math.max(b.kerb,h-b.h[i]-.07-1.2*dt*q.v)
-   b.h[i]=h
+   // A sudden step, beyond anything a smooth bank rises in one tick. A
+   // rounded stone lifts a wheel without tripping the truck.
+   if(dt)b.kerb=Math.max(b.kerb,bed-Math.max(b.h[i],b.bed?.[i]??-1e9)-.07-1.2*dt*q.v)
+   ;(b.bed??=[])[i]=bed
+   b.h[i]=stoneTop(b,u,v,bed+lift[i>>1])
   }
   return !blocked
  }
@@ -412,12 +438,12 @@ const buggy=(()=>{
  const wheelsAt=[1,-1].flatMap(f=>[-1,1].map(r=>[f*wheelbase/2,r*1.28,-centre]))
  const sides=list=>list.flatMap(([f,r,u])=>[[f,-r,u-centre],[f,r,u-centre]])
  const specs={
-  buggy:{length:2.76,width:1.22,low:.55,high:2.3,mass:3100,profile:cyber,
+  buggy:{length:2.8,width:1.36,low:.55,high:2.3,mass:3100,profile:cyber,
    points:wheelsAt.concat(sides([[2.7,1,.75],[-2.7,1,.75],[2.7,1,1.4],[-2.7,1,1.56],[.27,.77,2.3],[1.56,.97,1.65]]))},
-  roadster:{length:2.66,width:1.2,low:.45,high:1.86,mass:1770},
-  tractor:{length:2.5,width:1.4,low:.6,high:2.78,mass:2600,
+  roadster:{length:2.74,width:1.36,low:.45,high:1.86,mass:1770},
+  tractor:{length:2.52,width:1.4,low:.6,high:2.78,mass:2600,
    points:wheelsAt.concat(sides([[2.4,.6,1.5],[2.4,.6,.75],[-2.4,1.1,1.7],[-1.6,.9,2.78],[.45,.9,2.78]]))},
-  ski:{length:1.7,width:.7,low:-.1,high:1.1,mass:360}
+  ski:{length:1.77,width:.73,low:-.1,high:1.2,mass:360}
  }
  specs.front=specs.tractor
  for(const spec of Object.values(specs)){
@@ -568,8 +594,108 @@ const buggy=(()=>{
    }
   }
  }
- // Sweep the body through timber and other vehicles. Limit only travel into
- // a contact, so a vehicle saved inside a build can always drive out of it.
+ // The working bar of a tractor is wider than its body and lifts with the arm.
+ function barOf(q,b,hull){
+  if(!b.tractor||b.toppled)return
+  const f=b.front?3.14:-3.14,lift=.85*(b.armLift??1)
+  return contacts.hull({x:hull.x+f*hull.sin,y:hull.y+f*hull.cos,yaw:b.heading,z:b.z+limit(b.pitch,-1,1)*f,
+   length:.34,width:3.15,low:.12+lift,high:.75+lift,roll:b.roll})
+ }
+ // What stands around a vehicle. Reuse the search for a few steps. It is wide
+ // enough for the distance covered before the next one.
+ function neighbourhood(q,b,speed){
+  const [x,y]=alpine.local(q),now=q.time??s.time??0,near=b.near
+  if(near&&now>=near.at&&now-near.at<=.1&&Math.hypot(x-near.x,y-near.y)<=1.4)return near
+  const kit=typeof fieldcraft==='undefined'?null:fieldcraft,m=alpine.hydro(),spec=specs[b.kind]
+  const range=spec.length+(b.tractor?4.2:3)+Math.min(6,speed*.1)
+  const list=kit?.hullTimber?.(x,y,range,b.z)||[],columns=[],stones=[]
+  const props=globalThis.fieldItems?.solids||[]
+  for(const o of (kit?.columns?.(x,y,range)||[]).concat(props)){
+   if(Math.hypot(o.x-x,o.y-y)>range+o.r)continue
+   const rock=o.type===2||o.type===3
+   // Seedlings bend and pebbles disappear under a tyre.
+   if(rock&&o.h<.06)continue
+   if(!b.ski&&(rock?o.h<=.75:o.type===1&&o.h<=.5))stones.push(o)
+   else columns.push(rock?{...o,rock}:o)
+  }
+  const fixed=[]
+  if(m.solidMembers){
+   const v=new Float32Array(m.memory.buffer,m.solidMembers(x,y,b.z,range))
+   for(let i=0;i<v[0];i++)fixed.push({pose:Array.from(v.subarray(1+13*i,14+13*i)),fixed:true})
+  }
+  return b.near={x,y,at:now,list:list.concat(fixed),columns,stones,
+   ore:!!m.oreBlock?.(x,y,b.z,range-1)}
+ }
+ // Block walls, cave rock, cliffs and keep walls have no member to test. Follow
+ // the leading edge of the hull instead. A wheel may still climb one block.
+ function probe(q,b,hull,near,dx,dy,turn,hits){
+  const m=alpine.hydro(),[x,y]=alpine.local(q),climb=b.toppled?.3:b.ski?.45:1.06
+  const sample=Math.max(Math.abs(x),Math.abs(y))>=524288&&m.walkHeight?m.walkHeight:m.terrainLevel
+  const deep=m.shaftAt?.(x,y)||b.z<sample(x,y)-1
+  const roads=!!globalThis.highways?.routes.length,keep=typeof fortress==='undefined'?null:fortress.solid
+  const n=[Math.ceil(hull.length/.45),Math.ceil(hull.width/.45)]
+  const point=(f,l)=>[hull.x+f*hull.sin+l*hull.cos,hull.y+f*hull.cos-l*hull.sin]
+  function filled(u,v,f,l){
+   const i=Math.floor(u),j=Math.floor(v),hi=hull.top(f,l)-.06
+   const line=b.toppled?hull.bottom(f,l):b.z+limit(b.pitch,-1.5,1.5)*f+limit(b.roll,-1,1)*l
+   if(near.ore&&m.oreBlock(u,v,line+.3,.06))return true
+   if(keep?.(u,v)&&line<sample(u,v)+25)return true
+   const rough=deep||roads||m.modified(i,j)||m.frameAt?.(u,v)||m.shaftAt?.(u,v)
+   let lo=line+climb
+   if(lo>=hi)return false
+   const solid=()=>{
+    if(!rough)return sample(u,v)>lo
+    if(m.footing(u,v,hi)>lo||m.ceiling(u,v,lo)<hi)return true
+    return !!m.torchSolid&&(!!m.torchSolid(u,v,lo)||!!m.torchSolid(u,v,(lo+hi)/2))
+   }
+   if(!solid())return false
+   // The next tread of a stair is not a wall. Measure from the step before.
+   const r=Math.hypot(u-hull.x,v-hull.y)||1,k=.6/r,a=u-(u-hull.x)*k,c=v-(v-hull.y)*k
+   const tread=rough?m.footing(a,c,line+climb):sample(a,c)
+   if(tread<=line+.05)return true
+   lo=tread+climb
+   return lo<hi&&solid()
+  }
+  const len=Math.hypot(dx,dy)+Math.abs(turn)*hull.reach,steps=Math.max(1,Math.ceil(len/.2))
+  for(let side=0;side<4;side++){
+   const along=side<2,sign=side%2?1:-1,count=along?n[1]:n[0]
+   for(let i=-count;i<=count;i++){
+    // The long sides share their corners with the bumpers.
+    if(!along&&Math.abs(i)===count)continue
+    const f=along?sign*hull.length:hull.length*i/count,l=along?hull.width*i/count:sign*hull.width
+    const [u,v]=point(f,l),mx=dx+turn*(v-y),my=dy-turn*(u-x)
+    const out=along?sign*(mx*hull.sin+my*hull.cos):sign*(mx*hull.cos-my*hull.sin)
+    if(out<=1e-6)continue
+    let k=0,a=u,c=v
+    if(filled(u,v,f,l)){
+     // Already touching. Hold this edge unless the hull is deep inside.
+     const w=Math.hypot(u-hull.x,v-hull.y)
+     if(filled(u-(u-hull.x)*.35/w,v-(v-hull.y)*.35/w,f,l))continue
+    }else{
+     let j=1
+     while(j<=steps&&!filled(u+mx*j/steps,v+my*j/steps,f,l))j++
+     if(j>steps)continue
+     k=(j-1)/steps
+     let end=j/steps
+     for(let t=0;t<5;t++){const h=(k+end)/2;if(filled(u+mx*h,v+my*h,f,l))end=h;else k=h}
+     a=u+mx*end;c=v+my*end
+    }
+    // The face points away from the filled part of a small ring.
+    let nx=0,ny=0
+    for(let t=0;t<8;t++){
+     const e=Math.sin(t*Math.PI/4),h=Math.cos(t*Math.PI/4)
+     if(filled(a+.24*e,c+.24*h,f,l)){nx-=e;ny-=h}
+    }
+    let d=Math.hypot(nx,ny)
+    if(d<.3){nx=-mx;ny=-my;d=Math.hypot(nx,ny)}
+    nx/=d;ny/=d
+    const into=-(mx*nx+my*ny)
+    if(into>1e-7)hits.push({gap:k*into-.002,nx,ny,x:u,y:v,z:b.z+1})
+   }
+  }
+ }
+ // Sweep the whole body through everything solid. Limit only travel into a
+ // contact, so a vehicle saved inside something can always drive out of it.
  // Loose timber takes its share of the momentum. A build stays solid.
  function collide(q,b,dx,dy,dt){
   if(!contacts||!specs[b.kind])return [dx,dy,0]
@@ -578,27 +704,31 @@ const buggy=(()=>{
   const travel=Math.hypot(dx,dy)+Math.abs(turn)*spec.length
   if(travel<1e-6)return [dx,dy,turn]
   const [x,y]=alpine.local(q)
-  // Reuse the neighbourhood for a few steps. It is wide enough for the
-  // distance covered before the next search.
-  const now=q.time??s.time??0,near=b.near
-  if(timber?.hullTimber&&(!near||now<near.at||now-near.at>.1||Math.hypot(x-near.x,y-near.y)>1.4))
-   b.near={x,y,at:now,list:timber.hullTimber(x,y,spec.length+3+Math.min(6,travel/dt*.1),b.z)}
-  const rivals=others(q)
-  if(!b.near?.list.length&&!rivals.length)return [dx,dy,turn]
+  const near=neighbourhood(q,b,travel/dt),rivals=others(q)
   const hull=hullOf(q,b),low=b.toppled?hull:hullOf(q,b,.12),hits=[],quick=travel/dt>3
-  for(const t of b.near?.list||[]){
+  const bar=barOf(q,b,hull)
+  for(const t of near.list){
    const p=t.pose
+   if(bar){
+    const c=contacts.member(bar,p,timber.timberBounds,travel+.05)
+    if(c&&c.gap<=travel)hits.push(t.fixed?c:{...c,timber:t})
+   }
    // At a crawl the wheels climb a low log, a kerb or the end of a ramp.
    // With some speed behind it the bumper kicks a loose log out of the way.
    let c=contacts.member(low,p,timber.timberBounds,travel+.05)
    if(!c||c.gap>travel)continue
-   const kick=quick&&timber.looseTimber?.(t)
+   const kick=quick&&!t.fixed&&timber.looseTimber?.(t)
    if(!kick&&low!==hull)c=contacts.member(hull,p,timber.timberBounds,travel+.05)
    if(!c||c.gap>travel)continue
    const line=b.z+limit(b.pitch,-1,1)*hull.local(c.x,c.y)[0]
    if(!b.toppled&&timber.driveOver?.(t,c.x,c.y,c.z,line,kick?.26:.7))continue
-   hits.push({...c,timber:t})
+   hits.push(t.fixed?c:{...c,timber:t})
   }
+  for(const o of b.toppled?near.columns.concat(near.stones):near.columns)for(const h of bar?[hull,bar]:[hull]){
+   const c=contacts.column(h,o,travel+.05)
+   if(c&&c.gap<=travel)hits.push(c)
+  }
+  probe(q,b,hull,near,dx,dy,turn,hits)
   for(const o of rivals){
    if(o.rover.sub)continue
    const [u,v]=alpine.local(o)
@@ -620,11 +750,11 @@ const buggy=(()=>{
      j=contacts.impulse(speed,own/spec.mass,(1+a*a/k.k[2])/k.mass)
      shove(o,-nx,-ny,j,hit.x,hit.y,hit.z)
     }else{
-     const pushed=timber.strikeTimber?.(hit.timber,-nx,-ny,into,speed,spec.mass/own,hit.x,hit.y)
+     const pushed=hit.timber&&timber.strikeTimber?.(hit.timber,-nx,-ny,into,speed,spec.mass/own,hit.x,hit.y)
      if(pushed){free=pushed.moved;j=pushed.impulse}
      else j=contacts.impulse(speed,own/spec.mass,0)
     }
-    shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.timber?.45:.6)
+    shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.rig?.6:.45)
     const dv=j/spec.mass
     dx+=nx*dv*dt;dy+=ny*dv*dt
     if(!b.toppled)turn+=arm*dv/spec.k[2]*dt
@@ -635,6 +765,41 @@ const buggy=(()=>{
    dx+=nx*left/own;dy+=ny*left/own;turn+=arm*left/own/spec.k[2]
   }
   return [dx,dy,turn]
+ }
+ // Keep the chase camera out of trunks, boulders, timber and other vehicles.
+ // A wall stops it. A slim trunk or post in between may pass through frame.
+ let lens
+ function sight(x,y,z,off,k){
+  const length=Math.hypot(...off),kit=fieldcraft
+  if(!contacts||length<.5)return k
+  const now=performance.now()/1000,range=length+1.5
+  if(!lens||now-lens.at>.25||Math.hypot(x-lens.x,y-lens.y)>1)lens={...lens,x,y,at:now,
+   list:kit.hullTimber?.(x,y,range,z)||[],
+   columns:(kit.columns?.(x,y,range)||[]).filter(o=>o.h>.5)}
+  const ray=off.map(n=>n/length),from=[x,y,z],posts=[]
+  let d=k*length
+  if(kit.timberRay)for(const {pose:p} of lens.list){
+   const hit=kit.timberRay(p,from,ray,.2)
+   if(!hit||hit.depth>=d)continue
+   const post=Math.abs(p[5]-p[2])>.8*Math.hypot(p[3]-p[0],p[4]-p[1],p[5]-p[2])&&p[6]<.4
+   if(post)posts.push(p)
+   else d=Math.max(0,hit.depth-.05)
+  }
+  const rigs=others(s.rover?s:null).filter(q=>{
+   const [u,v]=alpine.local(q);return Math.hypot(u-x,v-y)<range+3
+  }).map(q=>hullOf(q)).filter(Boolean)
+  const inside=d=>{
+   const [u,v,w]=from.map((n,i)=>n+ray[i]*d)
+   return lens.columns.some(o=>w>o.z-.2&&w<o.z+o.h+.25&&Math.hypot(u-o.x,v-o.y)<o.r+.3)||
+    posts.some(p=>Math.hypot(u-(p[0]+p[3])/2,v-(p[1]+p[4])/2)<p[6]+.3)||
+    rigs.some(h=>{const [f,l]=h.local(u,v);return Math.abs(f)<h.length+.25&&Math.abs(l)<h.width+.25&&w<h.top(f,l)+.25&&w>h.bottom(f,l)-.25})
+  }
+  while(d>2&&inside(d))d-=.2
+  // Close in at once, then ease back out when the way is clear.
+  const dt=now-(lens.seen??-9)
+  if(dt<.5&&d>lens.d)d=lens.d+(d-lens.d)*(1-Math.exp(-dt*5))
+  lens.d=d;lens.seen=now
+  return Math.min(k,d/length)
  }
  // Timber and animals ask for vehicles in the same form as each other.
  function bodies(near){
@@ -774,6 +939,7 @@ const buggy=(()=>{
   const wet=m.waterDepth(x,y)>.14,grounded=b.contacts>0
   const curve=grounded?(wet?(input.handbrake?2.3:1.47):1.4):0
   b.yawRate=damp(b.yawRate,curve*turn*(.45+.55*limit(q.v/5,0,1)),6,dt)
+  const before=b.heading
   b.heading+=b.yawRate*dt
   const sn=Math.sin(b.heading),cs=Math.cos(b.heading)
   let v=q.east*sn+q.north*cs,w=q.east*cs-q.north*sn
@@ -787,7 +953,15 @@ const buggy=(()=>{
    v*=glide;w*=glide
    if(gas&&Math.abs(v)<1.8)v=damp(v,1.75*gas,15,dt)
   }
-  const z=m.terrainLevel(x,y),dx=dt*(v*sn+w*cs),dy=dt*(v*cs-w*sn)
+  const z=m.terrainLevel(x,y)
+  let dx=dt*(v*sn+w*cs),dy=dt*(v*cs-w*sn)
+  if(contacts){
+   const driven=b.heading
+   let yaw
+   q.east=dx/dt;q.north=dy/dt;b.heading=before
+   ;[dx,dy,yaw]=collide(q,b,dx,dy,dt)
+   b.heading=yaw===b.yawRate*dt?driven:before+yaw
+  }
   let a=0,c=0,line=z
   const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   for(const [u,r] of [[dx,dy],[dx,0],[0,dy]]){
@@ -959,5 +1133,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {bodies,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow}
+ return {bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow}
 })()

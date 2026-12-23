@@ -86,52 +86,117 @@ void ring(V center,V a,V b,float radius,float thickness,V color,int sides=14){
   rod(p,q,thickness,thickness,color);p=q;
  }
 }
+// Research submersible. The pilot sits inside an open-framed dome, where a
+// pair of highlights stands in for the glass and keeps the view inside clear.
 void pod(){
+ using namespace grove::garage;
+ namespace coach=grove::coach;using coach::Finish;
+ constexpr Finish shell={yellow,.5f},frame={steel,.45f,.35f},ivory={white,.35f},blackout={black,.15f},
+  bronze={rgb(0xc78e43),.6f,.5f},lens={rgb(0x7fa6b4),.8f},beam={bulb,0,0,true},gleam={rgb(0xc9f1f4),0,0,true},signal={rgb(0xff5d2e),.3f},glowing={rgb(0x4fd8c6),0,0,true},panelBlue={rgb(0x2f7fa3),0,0,true};
  const float *p=grove::pilot;
- if(!p[4]){
-  // The forward port rim is mounted in cabin space.
-  V cabin=origin+axisY*1.28f-axisZ*.12f;
-  ring(cabin,axisX,axisZ,1.05f,.048f,steel,28);
-  for(int j=-1;j<=1;j+=2)rod(pos(.48f*j,.61f,-.79f),pos(.73f*j,1.2f,-.82f),.05f,.046f,yellow);
+ Rig g={{origin,axisY,axisX,axisZ},axisY,axisX,axisZ,p,{}};
+ const auto &k=g.k;const bool cabin=!p[4];
+ coach::begin(origin,cabin);
+ const Finish &headlight=lit?beam:lens;
+ // Console and frame of the dome, also seen from the seat.
+ g.box(1.25f,0,-.72f,.2f,.5f,.1f,blackout);
+ V slope=norm(k.f*.55f+k.u*.8f),back=k.r;
+ for(int s=-1;s<=1;s++){
+  coach::brick(g.at(1.3f,s*.31f,-.58f),slope*.09f,back*.135f,cross(back,slope)*.012f,blackout);
+  coach::plate(g.at(1.24f,s*.31f-.115f,-.635f),g.at(1.24f,s*.31f+.115f,-.635f),g.at(1.335f,s*.31f+.115f,-.505f),g.at(1.335f,s*.31f-.115f,-.505f),k.u-k.f,s?panelBlue:glowing);
+ }
+ for(int s=-1;s<=1;s+=2){
+  g.pipe(g.at(1.05f,s*.27f,-.66f),g.at(1.0f,s*.27f,-.5f),.016f,frame,6);
+  coach::orb(k,g.at(1.0f,s*.27f,-.48f),{.035f,.03f,.05f},signal,8);
+ }
+ if(cabin){
+  V ringAt=origin+axisY*1.28f-axisZ*.12f;
+  coach::hoop(ringAt,axisX,axisZ,1.05f,.05f,frame,32,8);
+  coach::hoop(ringAt-axisY*.055f,axisX,axisZ,1.04f,.02f,blackout,32,6);
+  for(int i=0;i<12;i++){float a=TAU*(i+.5f)/12;V d=axisX*cos1(a)+axisZ*sin1(a);coach::orb(k,ringAt+d*1.02f-axisY*.05f,{.018f,.018f,.018f},ivory,6);}
+  for(int j=-1;j<=1;j+=2)g.pipe(g.at(.61f,.48f*j,-.79f),g.at(1.2f,.73f*j,-.82f),.05f,shell,8);
   return;
  }
- oval(origin-axisZ*.12f,{1.02f,1.87f,.918f},yellow,18);
- oval(pos(0,1.09f,0),{.899f,.926f,.801f},glass,17);
- ring(pos(0,1.16f,0),axisX,axisZ,.873f,.045f,steel,18);
- for(int k=-1;k<=1;k+=2){
-  float x=k*.89f;
-  V a=pos(x,-1.19f,-.21f),b=pos(x,1.07f,-.21f);
-  rod(a,b,.206f,.245f,steel,12);
-  rod(b,b+axisY*.12f,.251f,.202f,yellow,12);
-  rod(b+axisY*.12f,b+axisY*.134f,.19f,0,lit?bulb:glass,12);
-  ring(a,axisX,axisZ,.192f,.028f,white);
-  for(int j=0;j<3;j++){
-   float t=p[9]+TAU*j/3;
-   V c=a-axisY*.049f;
-   rod(c,c+(axisX*cos1(t)+axisZ*sin1(t))*.156f,.028f,.056f,black,5);
+ // Pressure hull with a dark waterline and a white service band.
+ const V middle=g.at(.15f,0,-.02f),size={1.95f,.96f,.93f};
+ coach::orb(k,middle,size,shell,26,-1,.22f);
+ coach::orb(k,middle,size*1.006f,ivory,26,-.27f,-.19f);
+ coach::orb(k,middle,size*1.008f,blackout,26,-.18f,-.165f);
+ coach::orb(k,middle,size*1.008f,blackout,26,.05f,.065f);
+ const float wall[][2]={{.02f,.88f},{.02f,0}};
+ coach::lathe(g.at(.8f,0,-.02f),k.f,k.r,wall,2,coach::sides(26),&blackout);
+ // Dome ring, two ribs and glancing highlights.
+ V dome=g.at(.93f,0,-.02f);constexpr float R=.915f;
+ coach::hoop(g.at(.82f,0,-.02f),k.r,k.u,.905f,.055f,frame,30,8);
+ if(coach::fine)for(int i=0;i<16;i++){float a=TAU*i/16;coach::orb(k,g.at(.872f,.905f*cos1(a),-.02f+.905f*sin1(a)),{.014f,.02f,.02f},ivory,6);}
+ for(int j=-1;j<=1;j+=2)coach::hoop(dome,k.f,norm(k.u*.8f+k.r*(.6f*j)),R,.017f,frame,24,5,-1.52f,1.52f);
+ coach::orb(k,dome,{R,R,R},gleam,30,.13f,.5f,2.05f,.17f);
+ coach::orb(k,dome,{R,R,R},gleam,30,.2f,.4f,2.31f,.06f);
+ coach::orb(k,dome,{R,R,R},gleam,30,.16f,.46f,.93f,.12f);
+ // Cabin floor, seat and pilot.
+ g.box(1.08f,0,-.74f,.36f,.42f,.03f,frame);
+ g.box(.98f,0,-.5f,.2f,.22f,.06f,cushion);
+ coach::brick(g.at(.85f,0,-.14f),k.f*.04f,k.r*.21f,k.u*.32f,cushion);
+ driver(g,{.96f,0,-.42f},{1.14f,.27f,-.44f},{1.36f,.2f,-.63f});
+ for(int s=-1;s<=1;s+=2){
+  // Ballast tank with a lamp at the bow and a ducted thruster aft.
+  const float y=s*.92f;
+  const float tank[][2]={{-1.02f,.1f},{-.95f,.17f},{.98f,.185f},{1.05f,.16f},{1.05f,0}};
+  coach::lathe(g.at(0,y,-.3f),k.f,k.r,tank,5,coach::sides(16),&frame);
+  for(int j=-1;j<=1;j+=2)coach::hoop(g.at(j*.55f,y,-.3f),k.r,k.u,.186f,.017f,shell,18,5);
+  const float eye0[][2]={{0,.1f},{.05f,.2f},{.17f,.205f},{.17f,.175f},{.13f,.165f},{.13f,0}};
+  const Finish parts[]={shell,shell,ivory,blackout,headlight};
+  coach::lathe(g.at(1.04f,y,-.3f),k.f,k.r,eye0,6,coach::sides(18),parts,true);
+  const float duct[][2]={{-.16f,.17f},{-.14f,.21f},{.12f,.2f},{.14f,.17f},{-.16f,.165f}};
+  V fan=g.at(-1.22f,y,-.3f);
+  coach::lathe(fan,k.f,k.r,duct,5,coach::sides(18),&ivory);
+  for(int j=0;j<4;j++){
+   float t=p[9]+TAU*j/4;V a=k.r*cos1(t)+k.u*sin1(t),w=cross(k.f,a);
+   coach::sheet(fan+a*.03f-w*.03f,fan+a*.158f-w*.05f+k.f*.025f,fan+a*.158f+w*.05f-k.f*.025f,fan+a*.03f+w*.03f,k.f,bronze);
   }
-  for(int j=-1;j<=1;j+=2)
-   rod(pos(k*.615f,j*.846f,-.46f),pos(k*.79f,j*1.02f,-1.065f),.052f,.047f,steel);
-  rod(pos(k*.79f,-1.25f,-1.065f),pos(k*.79f,1.38f,-1.065f),.062f,.064f,white,8);
-  rod(pos(k*.79f,1.38f,-1.065f),pos(k*.79f,1.53f,-.887f),.064f,.045f,white);
-  V side=pos(k*.959f,.12f,.15f);
-  ring(side,axisY,axisZ,.223f,.041f,white);
-  rod(side,side+axisX*(k*.026f),.203f,0,glass,13);
-  rod(pos(k*.49f,-.68f,.66f),pos(k*.49f,.62f,.66f),.042f,.042f,white);
-  for(int j=-1;j<=1;j+=2)rod(pos(k*.49f,j*.62f,.66f),pos(k*.49f,j*.62f,.37f),.034f,.034f,white);
+  coach::orb(k,fan,{.07f,.045f,.045f},blackout,8);
+  // Bent legs and landing skid.
+  for(int j=-1;j<=1;j+=2)coach::tube(g.at(j*.7f,s*.6f,-.66f),g.at(j*.86f,s*.79f,-1.06f),.048f,.04f,frame,8);
+  g.pipe(g.at(-1.2f,s*.79f,-1.07f),g.at(1.3f,s*.79f,-1.07f),.055f,ivory,9);
+  coach::tube(g.at(1.3f,s*.79f,-1.07f),g.at(1.52f,s*.77f,-.9f),.055f,.04f,ivory,9);
+  coach::orb(k,g.at(1.3f,s*.79f,-1.07f),{.056f,.056f,.056f},ivory,8);
+  // Side port, handrail and stern plane.
+  V side=g.at(.05f,s*.93f,.2f),out=norm(k.r*(1.f*s)+k.u*.2f),upward=norm(cross(k.f,out));
+  coach::hoop(side,k.f,upward,.2f,.035f,ivory,20,6);
+  const float pane[][2]={{.0f,.19f},{.03f,.12f},{.04f,0}};
+  coach::lathe(side,out,k.f,pane,3,coach::sides(16),&grove::garage::glass);
+  g.pipe(g.at(-.68f,s*.5f,.84f),g.at(.55f,s*.5f,.87f),.022f,ivory,6);
+  for(int j=0;j<3;j++)g.pipe(g.at(-.66f+.6f*j,s*.5f,.845f+.012f*j),g.at(-.66f+.6f*j,s*.47f,.68f),.018f,ivory,5);
+  coach::brick(g.at(-1.55f,s*.5f,0),k.f*.17f,k.r*.24f,k.u*.018f,shell);
  }
- rod(pos(0,-.18f,.69f),pos(0,-.18f,.958f),.417f,.345f,yellow,12);
- rod(pos(0,-.18f,.958f),pos(0,-.18f,.989f),.36f,0,steel,12);
- rod(pos(0,-.59f,.51f),pos(0,-.59f,1.12f),.045f,.032f,black);
- oval(pos(0,-.59f,1.133f),{.083f,.083f,.071f},rgb(0xff5d2e),8);
- V hub=pos(0,-1.812f,-.07f);
- ring(hub,axisX,axisZ,.575f,.078f,steel,18);
+ // Hatch tower, sonar, mast and stern shroud.
+ const float tower[][2]={{-.2f,.46f},{.1f,.4f},{.13f,.37f},{.13f,.33f},{.19f,.3f},{.215f,.2f},{.215f,0}};
+ const Finish cap[]={shell,shell,blackout,ivory,ivory,ivory};
+ coach::lathe(g.at(-.18f,0,.9f),k.u,k.f,tower,7,coach::sides(20),cap,true);
+ coach::hoop(g.at(-.18f,0,1.13f),k.f,k.r,.1f,.014f,signal,14,5);
+ g.pipe(g.at(-.74f,0,.75f),g.at(-.74f,0,1.13f),.022f,blackout,6);
+ coach::orb(k,g.at(-.74f,0,1.14f),{.05f,.05f,.05f},signal,10);
+ coach::orb(k,g.at(.45f,0,.9f),{.2f,.12f,.09f},blackout,12);
+ V hub=g.at(-1.8f,0,-.02f);
+ const float shroud[][2]={{-.15f,.5f},{-.13f,.56f},{.13f,.6f},{.16f,.57f},{.12f,.545f},{-.15f,.5f}};
+ coach::lathe(hub,k.f,k.r,shroud,6,coach::sides(28),&frame);
+ for(int j=0;j<4;j++){
+  float t=TAU*(j+.5f)/4;V a=k.r*cos1(t)+k.u*sin1(t),w=cross(k.f,a);
+  coach::brick(hub+a*.33f+k.f*.09f,a*.22f,w*.018f,k.f*.06f,shell);
+ }
  for(int j=0;j<5;j++){
-  float t=TAU*j/5-p[9];
-  V a=axisX*cos1(t)+axisZ*sin1(t),b=cross(axisY,a);
-  rod(hub,hub+a*.452f+b*.091f,.056f,.091f,rgb(0xc78e43),6);
+  float t=TAU*j/5-p[9];V a=k.r*cos1(t)+k.u*sin1(t),w=cross(k.f,a);
+  coach::sheet(hub+a*.06f-w*.05f,hub+a*.5f-w*.1f+k.f*.05f,hub+a*.5f+w*.1f-k.f*.05f,hub+a*.06f+w*.05f,k.f,bronze);
  }
- oval(hub,{.173f,.194f,.173f},white,8);
+ coach::orb(k,hub,{.17f,.1f,.1f},ivory,12);
+ // Folded sampling arm beneath the dome.
+ V a=g.at(.78f,.42f,-.84f),b=g.at(1.38f,.5f,-.93f),c=g.at(1.72f,.26f,-.78f);
+ coach::tube(a,b,.05f,.045f,frame,9);coach::tube(b,c,.042f,.034f,shell,9);
+ coach::orb(k,b,{.065f,.065f,.065f},blackout,10);coach::orb(k,c,{.05f,.05f,.05f},blackout,9);
+ for(int s=-1;s<=1;s+=2){V q=c+k.f*.07f+k.r*(.05f*s);coach::tube(c,q,.017f,.015f,ivory,6);coach::tube(q,q+k.f*.09f-k.r*(.03f*s),.015f,.007f,ivory,6);}
+ // Sample basket.
+ g.box(1.32f,-.32f,-.9f,.17f,.2f,.012f,frame);
+ for(int s=-1;s<=1;s+=2){g.box(1.32f,-.32f+.2f*s,-.85f,.17f,.01f,.055f,frame);g.box(1.32f+.17f*s,-.32f,-.85f,.01f,.2f,.055f,frame);}
 }
 void bubbles(){
  const float *p=grove::pilot;
