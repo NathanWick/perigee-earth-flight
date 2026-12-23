@@ -28,6 +28,8 @@ const trail=(()=>{
  const matches=(g,area)=>!g.basin||area===g.basin
  const state={hand:-1,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
  try{Object.assign(state,JSON.parse((globalThis.worldVault||localStorage).getItem(store)||'{}'))}catch{}
+ // The torch starts put away, also after leaving the game with it in hand.
+ if(state.hand===3)state.hand=-1
  // Regions 0..5 are torso, head, left/right forelimbs and left/right
  // hindlimbs. The stored number is remaining function as a fraction.
  const regions=['Body','Head','Left arm','Right arm','Left leg','Right leg']
@@ -1122,7 +1124,10 @@ const trail=(()=>{
    eggType=chosen
   }
 
-  if(typeof fieldcraft!=='undefined')fieldcraft.stow?.()
+  if(typeof fieldcraft!=='undefined'){
+   fieldcraft.stow?.()
+   if(i!==3&&i!==7)fieldcraft.toolTorch?.(false)
+  }
   if((i===10||state.hand===10)&&typeof fieldcraft!=='undefined')fieldcraft.bindingChanged?.(i===10)
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
   stroke=holding=beam=null
@@ -1142,7 +1147,7 @@ const trail=(()=>{
   if(saw)notify('Saw · Aim at timber · Hold to cut')
   else if(i===6){state.shovel=spade;state.inspect=spade===3;notify(['Dig · Look down for a shaft, up for steps','Fill · Add soil or backfill a hole','Level · '+(forge.grade?.label||'Underfoot'),'Dev · Inspect changes without digging','Cavern · Underground only · Opens a 70 m chamber'][spade])}
   else if(!i)notify(typeof pad!=='undefined'&&pad.using?pad.legend('Axe · Hold RT to chop'):'Axe · Hold click or X to chop')
-  else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
+  else if(i===3)fieldcraft.toolTorch?.(true)
   else if(i===7)notify(sling?'Torch sling · Aim at a wall or floor · 84 m range':'Place torch · Press again for sling')
   else if(i===8)notify(['Clear · One object, or set a range · Tap gold for one joint','Dig · Remove chunks of earth or rock','Trench · First cut locks the floor','Fill · Build up open ground'][beamMode]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('LT'):'9')+' to switch')
   else if(i===14)notify('Diagnostics · Aim to inspect')
