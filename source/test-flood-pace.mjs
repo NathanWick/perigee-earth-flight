@@ -83,11 +83,11 @@ const depths=()=>spots.map(([x,y])=>m.floodAt(x,y))
 {
  const run=(every,dt)=>{
   start();m.floodPace(-2);m.floodRefresh(every)
-  for(let i=0;i<90/dt-.5;i++)m.flowStep(dt)
+  for(let i=0;i<60/dt-.5;i++)m.flowStep(dt)
   assert(m.floodOwed()<1e-3);return depths()
  }
  const always=run(0,1/30)
- assert(always.filter(v=>v>.02).length>20)
+ assert(always.filter(v=>v>.02).length>10)
  assert.deepEqual(run(1,1/30),always);assert.deepEqual(run(0,.25),always)
  console.log('A look every second, every frame or in quarter seconds gives the same flood')
 }

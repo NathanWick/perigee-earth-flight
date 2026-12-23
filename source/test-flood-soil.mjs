@@ -120,8 +120,9 @@ function release(x,r,dose){
  status('')
  balance(dose)
  alpine.jumpWater(86400)
- assert.equal(m.waterWork(),0)
  assert.equal(alpine.localWaterBacklog,0)
+ step(900) // What sank during the day leaves the pool to run level once more.
+ assert.equal(m.waterWork(),0)
  balance(dose)
  const version=m.waterBedVersion()
  step(60)
@@ -132,7 +133,29 @@ function release(x,r,dose){
 release(36,0,120)
 assert(m.floodAbsorbed()>100&&m.floodVolume()<20)
 release(400,14,3000)
-assert(m.floodVolume()>2000&&m.floodAbsorbed()>50)
+assert(m.floodVolume()>300&&m.floodAbsorbed()>2000,'the crater keeps what it holds and the ground around it drinks the rest')
+
+// Every sheet and pool on open ground goes away within half an hour. Water in
+// a pit that was dug, or in a lake, stays where it is.
+{
+ const drain=(x,y,dose,limit,setup)=>{
+  reset();setup?.();assert(m.pourWater(x,y,dose))
+  let t=0;while(t<limit&&(t<30||m.floodVolume()>1)){step(5);t+=5}
+  balance(dose);return t
+ }
+ const meadow=drain(-130,67,3000,1800)
+ assert(m.floodVolume()<=1&&meadow<900,'the meadow drinks it all, not only the edge')
+ step(150)
+ assert.equal(m.floodSoaking(),0,'and then nothing is left to look at')
+ drain(400,138,300,600,()=>m.edit(400,138,14,44))
+ assert(m.floodVolume()>250,'a dug pond keeps its water')
+ // A saved puddle sinks on after it is opened.
+ reset();m.pourWater(-130,67,3000);step(240)
+ const half=save(),before=m.floodVolume();assert(before>300)
+ resume(half);step(180);assert(m.floodVolume()<.4*before)
+ balance(3000)
+ console.log('3,000 m³ on a meadow is gone after',meadow,'s. A dug pond stays')
+}
 
 // The inspection window can move anywhere. Two unfinished releases must
 // still point back to their own coordinates after both emitters empty.

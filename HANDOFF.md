@@ -201,6 +201,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - An event card says how much is left (`fade`) and how often it is worked on (`pulse`) in `event-atlas.js`. A dial option with `share` (0 to 1) gets a bar in the hub.
 - Water out of every view does not redraw the ground (`flood::seen`, `remoteTicks`). Until build 284 a far flood was frozen after 120 s; nothing does that any more.
 - An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
+- Standing water on open ground sinks at `soakRate` (10 cm a minute) after a minute, in `ageSoil`. `drinks()` leaves out ground that was lowered, and `permeable()` leaves out lakes, rivers, rock, dug cells and builds. The same depth goes from every metre, so a level pool stays level and the solver sleeps. `floodSoaking()` is what is still sinking, for the event cards.
+- `soil()` in `atmosphere.js` keeps one store of soil water for each eighth of the globe (`soils`, `drunk` in its save). It dries out by the clock and rises as a rain cloud of 60 m³ or more. Water lost before an old save was opened never comes back.
 - Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
 
 ## Always-on frame rate
