@@ -42,7 +42,10 @@ for(const lat of [-70,0,33.31,65,76]){
  assert(Math.abs(at(q)[0]-x-3.2)<.001,'east speed at '+lat)
 }
 console.log('Consistent ship exit and lateral walking speed at five latitudes')
-const alpine=Function(js('alpine').replace('return {scout(i,time)','return {resolution,scout(i,time)')+';return alpine')()
+const alpine=Function(js('alpine').replace('return {scout(i,time)','return {resolution,keepsStill,scout(i,time)')+';return alpine')()
+// Only Apple GPUs may show a still view through the retained-buffer copy.
+for(const name of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)','Apple GPU'])assert(alpine.keepsStill(name))
+for(const name of ['ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)','ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 Direct3D11 vs_5_0 ps_5_0, D3D11)','Mesa Intel(R) HD Graphics 520','',null])assert(!alpine.keepsStill(name))
 const scale=alpine.resolution()
 let t=1
 function feed(n,dt,q=0){

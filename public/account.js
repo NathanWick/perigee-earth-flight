@@ -282,7 +282,8 @@ globalThis.account=(()=>{
    if(!blocked&&here())try{if(!shared)await worlds.keep();await send()}catch{}
    const token=me.token
    names.delete(pilotId);forget();blocked='';savedAt=0;label()
-   try{await call({action:'leave',token})}catch{}
+   // Do not hold up the next sign-in while the server closes this one.
+   call({action:'leave',token}).catch(()=>{})
    status('Signed out. You can keep playing.');refresh()
   })
   if(shared){

@@ -1,0 +1,26 @@
+# Sound credits
+
+The effects in foley.mp3 are edited, layered, filtered and re-pitched from these recordings, with some synthesized layers. Rain, thunder rumble and drips are synthesized.
+
+## Creative Commons Attribution 3.0
+
+Licence: https://creativecommons.org/licenses/by/3.0/
+
+- AGFX, water footsteps. https://freesound.org/people/AGFX/packs/1253/ (splashes, swimming)
+- Benboncan, pick on rock. https://freesound.org/people/Benboncan/sounds/71823/ (stone)
+- Erdie, footsteps on a hard floor. https://freesound.org/people/Erdie/sounds/41579/ (rock, planks, landing)
+- HerbertBoland, breaking wood. https://freesound.org/people/HerbertBoland/sounds/33206/ (cracking and falling trees)
+- dobroide, small fire. https://freesound.org/people/dobroide/sounds/4211/ (campfire)
+
+## Public domain, CC0 1.0
+
+- Sheyvan, chopping. https://freesound.org/people/Sheyvan/sounds/476113/
+- blukotek, snapping. https://freesound.org/people/blukotek/sounds/251660/
+- Ryding, snow footsteps. https://freesound.org/people/Ryding/sounds/94337/
+- worthahep88, sand footsteps. https://freesound.org/people/worthahep88/sounds/319224/
+- lolamadeus, gravel digging. https://freesound.org/people/lolamadeus/sounds/179341/
+- Yuval, flowing water. https://freesound.org/people/Yuval/sounds/197023/
+- steveygos93, explosion. https://freesound.org/s/80401/
+- SFX Kit by Wyzowl, latches, cloth, wood touches, swishes and a slam. https://github.com/wyzowl/sfx-kit
+
+The Freesound recordings were taken from the versions edited for Minetest Game.

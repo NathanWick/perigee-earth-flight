@@ -1,8 +1,66 @@
 // Authored clips share mute, underwater filtering, room reflection and the
 // limiter with procedural effects. A missing clip must never delay a hit.
 globalThis.fieldAudio=(()=>{
- const clips=new Map()
+ const clips=new Map(),started=new Map(),lastTake=new Map()
+ let bank=null,origin=0,wake=[]
+ // All recordings share one file: one request, one decode. The lone pulse
+ // at its head measures any delay this browser's MP3 decoder adds.
+ async function loadBank(ac){
+  const info=globalThis.foleyBank
+  if(!info)return
+  try{
+   const res=await fetch('./audio/foley.mp3?v='+info.version)
+   if(!res.ok)return
+   const buffer=await ac.decodeAudioData(await res.arrayBuffer()),head=buffer.getChannelData(0)
+   const limit=Math.min(head.length,Math.round(.2*buffer.sampleRate))
+   let peak=0
+   for(let i=0;i<limit;i++)if(Math.abs(head[i])>peak){peak=Math.abs(head[i]);origin=i/buffer.sampleRate}
+   if(peak<.2)return
+   bank=buffer
+   for(const ready of wake)ready()
+   wake=[]
+  }catch{ /* Synthesis keeps playing. */ }
+ }
+ // Steady recordings loop at zero gain until the mixer raises them.
+ function beds(ac,buses){
+  const levels={},out={ready:false,level(name,value,now,time){
+   if(!levels[name])return false
+   levels[name].setTargetAtTime(value,now,time)
+   return true
+  }}
+  const ready=()=>{
+   for(const [name,bus] of Object.entries(buses)){
+    const [start,length,gain]=foleyBank.takes[name][0],rate=bank.sampleRate
+    const size=Math.round(length*rate),copy=ac.createBuffer(1,size,rate),from=Math.round((origin+start)*rate)
+    copy.getChannelData(0).set(bank.getChannelData(0).subarray(from,from+size))
+    const src=ac.createBufferSource(),trim=ac.createGain(),level=ac.createGain()
+    src.buffer=copy;src.loop=true;trim.gain.value=gain;level.gain.value=0
+    src.connect(trim);trim.connect(level);level.connect(bus);src.start()
+    levels[name]=level.gain
+   }
+   out.ready=true
+  }
+  if(bank)ready();else wake.push(ready)
+  return out
+ }
+ function playTake(ac,name,pitch,volume,bus){
+  const takes=bank&&foleyBank.takes[name]
+  if(!takes)return false
+  // Repeats within 45 ms merge into one hit instead of adding up.
+  const now=ac.currentTime
+  if(now-(started.get(name)??-1)<.045)return true
+  started.set(name,now)
+  let pick=Math.floor(Math.random()*takes.length)
+  if(takes.length>1&&pick===lastTake.get(name))pick=(pick+1)%takes.length
+  lastTake.set(name,pick)
+  const [start,length,level]=takes[pick],src=ac.createBufferSource(),gain=ac.createGain()
+  gain.gain.value=level*volume*(.88+.2*Math.random())
+  src.buffer=bank;src.playbackRate.value=pitch
+  src.connect(gain);gain.connect(bus);src.start(now,origin+start,length)
+  return true
+ }
  async function load(ac){
+  await loadBank(ac)
   for(const [name,version] of Object.entries(globalThis.fieldClips||{})){
    try{
     const res=await fetch('./audio/'+name+'.mp3?v='+version)
@@ -19,7 +77,7 @@ globalThis.fieldAudio=(()=>{
  }
  function play(ac,name,pitch,volume,bus){
   const clip=clips.get(name)
-  if(!clip)return false
+  if(!clip)return playTake(ac,name,pitch,volume,bus)
   const target=({rifle:.43,timber:.35,land:.25,chop:.24,crack:.26,drip:.045,spark:.06,bolt:.11,latch:.1})[name]||.15
   const src=ac.createBufferSource(),gain=ac.createGain()
   gain.gain.value=volume*Math.min(1.4,target/clip.peak)
@@ -106,5 +164,5 @@ globalThis.fieldAudio=(()=>{
   }
   return {step}
  }
- return {load,play,scene}
+ return {load,play,scene,beds}
 })()

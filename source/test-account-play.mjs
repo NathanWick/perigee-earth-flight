@@ -88,7 +88,7 @@ await shot(g,'pad')
 await g.evaluate(()=>tap(0))
 await g.waitForFunction("document.getElementById('accountMessage').textContent.startsWith('Saved online as')",null,{timeout:20000})
 await g.evaluate(()=>{seek('#accountLeave');tap(0)})
-await g.waitForFunction("!account.name&&document.querySelector('#accountList button')",null,{timeout:15000})
+await g.waitForFunction(n=>!account.name&&document.getElementById('accountList').textContent.includes(n),padName,{timeout:15000})
 await g.evaluate(n=>{
  for(let i=0;i<80;i++){tap(5);if(document.activeElement.closest('#accountList')&&document.activeElement.textContent.startsWith(n))break}
  tap(0);if(document.activeElement.id!=='accountUnlockPassword')throw Error('No password prompt '+document.activeElement.outerHTML)
