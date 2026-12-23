@@ -458,6 +458,8 @@ const playMenu=(()=>{
   if(!s.trip&&s.body===(globalThis.groundId||0)){
    // An event the player set off has its own bar with a Cancel button.
    const event=!eventWatch.barred&&globalThis.worldEvents?.activity,source=alpine.waterSources?.(s)
+   // Keep its clock running while the box shows it.
+   if(source)eventWatch.since(source.split(' · ')[0])
    if(!listed){
     if(event&&!weather.startsWith(event)){labels.push(event);times.set(event,worldEvents.timing)}
     if(globalThis.wildfire?.burning&&event!=='Fire'){labels.push('Fire');times.set('Fire',wildfire.timing)}

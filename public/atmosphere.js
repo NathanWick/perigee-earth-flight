@@ -26,7 +26,7 @@ globalThis.atmosphere=(()=>{
    v.caps.every(c=>[c.amount,c.r,c.z,c.at].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)&&
    v.flows.every(c=>[c.amount,c.r,c.start].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)
  }
- let a=fresh(),dirty=false,savedAt=0,lastTime=null,loaded=false,visible=0,published=null
+ let a=fresh(),dirty=false,savedAt=0,lastTime=null,loaded=false,visible=0,published=null,ashNext=0
  function load(){
   if(loaded)return
   loaded=true
@@ -300,7 +300,12 @@ globalThis.atmosphere=(()=>{
    flow.set([c.x,c.y,c.r,Math.min(.32,3*c.amount/(Math.PI*c.r*c.r))*4*f*(1-f)],4*i)
   })
   m.publishWeather(a.caps.length,a.flows.length)
-  if(m.ashPort){
+  // New ash redraws the ground out to the horizon. While a plume is still
+  // falling, lay it down in a few batches, and the rest when it has cleared.
+  const real=typeof performance==='undefined'?0:performance.now()
+  const falling=a.clouds.some(c=>c.kind==='ash'&&!c.loft)
+  if(m.ashPort&&!(falling&&real<ashNext)){
+   if(falling)ashNext=real+120000
    const film=new Float32Array(m.memory.buffer,m.ashPort(),256)
    a.deposits.forEach((c,i)=>film.set([c.x,c.y,c.r,c.opacity],4*i))
    m.publishAsh(a.deposits.length)

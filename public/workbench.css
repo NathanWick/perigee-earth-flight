@@ -110,3 +110,9 @@ body.walking #hud:has(#contextAction:not([hidden])) :is(#exit,#toolHint,#padHint
 body.walking #hud:has(#joinTools[data-mode=select]:not([hidden])) #padHints,
 body.walking #hud:has(#objectUse:not([hidden]),#interact:not([hidden])) :is(#exit,#toolHint){display:none!important}
 #controlDock #contextAction button+button{background:#184555;color:#e0fffc}
+/* A small screen has no room for a line per time, so they follow the name. */
+@media(max-width:780px),(max-height:480px){
+ #fieldStatus #worldActivity :is(b,small),body #hud #fieldStatus #severe small{display:inline;margin:0;font-size:9px}
+ #fieldStatus #worldActivity :is(b,small)::after,body #hud #fieldStatus #severe small::before{content:" "}
+ #fieldStatus #worldActivity{line-height:1.25}
+}
