@@ -66,6 +66,9 @@ globalThis.metro=(()=>{
  const signs=[...shopNames,...Array(8).fill(''),...streetNames,...Array(32-streetNames.length).fill(''),...avenueNames]
  const first=['Aster','Beacon','Calder','Dover','Ellery','Fulton','Grant','Hollis','Irving','Juniper','Kepler','Linden','Mercer','Norfolk','Orchard','Pierce','Quincy','Regent','Sutton','Tremont','Union','Vance','Warren','York']
  const suffix={0:['Tower','Building','Center','Exchange'],1:['Apartments','Court','House','Lofts'],2:['Hotel','Grand','Inn','Suites'],5:['Works','Depot','Freight','Supply']}
+ // The storey number of what a lost building leaves behind (Ruin in metro.h).
+ const ruin=255
+ let known=new Set(),falls=[]
  let m,ride=null,player=[0,0,0],serial=0,artworks=0
  const inside=(x,y,margin=0)=>Math.abs(x-centre[0])<span[0]/2+12+margin&&Math.abs(y-centre[1])<span[1]/2+9+margin
  const words=()=>new Int32Array(m.memory.buffer),reals=()=>new Float32Array(m.memory.buffer)
@@ -93,7 +96,7 @@ globalThis.metro=(()=>{
   return 'Juniper · '+streetNames[Math.max(0,Math.min(rows,Math.round(v)))]+' & '+avenueNames[Math.max(0,Math.min(columns,Math.round(u)))]
  }
  function open(mesh){
-  m=mesh;ride=null
+  m=mesh;ride=null;known=new Set();falls=[]
   if(!m.metroStart(...centre,grade))throw Error('Could not lay out the city')
   serial++
  }
@@ -271,19 +274,28 @@ globalThis.metro=(()=>{
   layout(location=4) in vec4 tint;layout(location=5) in vec4 trim;
   layout(location=6) in uvec4 kind;layout(location=7) in vec4 data;
   uniform mat3 axes;uniform vec2 focal;uniform vec3 camera,player;uniform float eastRatio,shut;
+  uniform vec4 fall; // lean east and north, metres sunk, ground
   flat out vec3 base,edge;flat out uvec4 code;flat out vec4 info;flat out vec3 extent;
   out vec3 ray,local,face;
   void main(){
    vec3 p=pos,s=size;
    if(kind.x==7u||kind.x==8u){float t=p.z*.5+.5;p.xy*=mix(1.,kind.z==9u?.02:.76,t);}
-   vec3 at=center+p*s;
+   vec3 at=center+p*s,around=normalize(normal/s);
+   if(kind.y==27u){ // rubble lies as it fell, each piece at its own angle
+    vec3 h=fract(sin(vec3(dot(center.xy,vec2(12.98,78.23)),dot(center.yx,vec2(39.35,11.13)),dot(center.xy,vec2(73.16,52.24))))*43758.55)-.5;
+    float most=max(s.z,min(s.x,s.y));h*=vec3(vec2(.85/max(1.,most*1.4)),1.5);
+    vec3 a=sin(h),c=cos(h);
+    mat3 tip=mat3(c.z,a.z,0.,-a.z,c.z,0.,0.,0.,1.)*mat3(c.y,0.,-a.y,0.,1.,0.,a.y,0.,c.y)*mat3(1.,0.,0.,0.,c.x,a.x,0.,-a.x,c.x);
+    at=center+tip*(p*s);around=tip*around;
+   }
    if(kind.y==12u){ // a door leaf turns about its hinge
     float open=1.5*smoothstep(2.3,1.,distance(player.xy,center.xy))*step(abs(player.z-center.z),2.4);
     vec2 r=at.xy-data.xy;float c=cos(open),d=sin(open);
     at.xy=data.xy+mat2(c,d,-d,c)*r;
    }else if(kind.y==13u)at.xy+=data.xy*smoothstep(2.5,1.4,distance(player.xy,data.zw))*(1.-shut)*step(abs(player.z-center.z),1.6);
+   if(fall.z>0.){float up=max(0.,at.z-fall.w);at.xy+=fall.xy*up*up;at.z-=fall.z;}
    base=tint.bgr;edge=trim.bgr;code=kind;info=data;extent=s;
-   local=p*s;face=normalize(normal/s);
+   local=p*s;face=around;
    vec3 delta=at-camera;delta.x*=eastRatio;
    ray=delta;
    vec3 v=transpose(axes)*delta;
@@ -294,7 +306,7 @@ globalThis.metro=(()=>{
   flat in vec3 base,edge;flat in uvec4 code;flat in vec4 info;flat in vec3 extent;
   in vec3 ray,local,face;
   uniform vec3 camera,sun,ambient,haze;uniform vec4 air; // density, veil, wet, clarity
-  uniform vec2 handoff;uniform float night,grade,clockTurn;
+  uniform vec2 handoff;uniform float night,grade,clockTurn;uniform vec4 fall;
   uniform highp sampler2D grass;
   ${shadowMaps.shader}
 uniform sampler2D letters;
@@ -384,7 +396,7 @@ uniform sampler2D letters;
      float packed=info.w,front=mod(packed,4.),mode=mod(floor(packed/4.),8.),door=floor(packed/32.)/16.-32.;
      bool facing=abs(front-float(side))<.5;
      bool glazed=((flags>>uint(4+side))&1u)==1u;
-     float fh=info.y,entry=info.z,t=entry>0.?world.z-grade-.16:p.z;
+     float fh=info.y,entry=info.z,t=entry>0.?world.z+fall.z-grade-.16:p.z;
      vec3 along=side==0?vec3(1,0,0):side==1?vec3(0,1,0):side==2?vec3(-1,0,0):vec3(0,-1,0);
      vec3 r=vec3(dot(dir,along),dir.z,abs(dot(dir,n)));
      vec2 at=vec2(s,t);
@@ -576,6 +588,14 @@ uniform sampler2D letters;
    else if(what==24u){
     if(look==1u){float q=p.z/(2.*extent.z);vec2 c=vec2(s-len*.5,fract(q*3.)*.28-.14);float i=floor(q*3.);if(length(c)<.085){vec3 k=i>1.5?vec3(.9,.12,.08):i>.5?vec3(.95,.65,.1):vec3(.1,.8,.4);float on=step(abs(i-(abs(n.x)>.5?0.:2.)),.1);lit=false;light_=k*(.16+1.05*on);}else col=vec3(.09,.1,.11);}
     else{lit=false;light_=base*(.5*ambient+.7*night);}
+   }else if(what==27u){
+    vec3 a=abs(n);vec2 q=a.z>.6?world.xy:a.x>a.y?world.yz:world.xz;
+    if(look==1u)col=brick(a.z>.6?p.xy:vec2(a.x>a.y?p.y:p.x,p.z),base,px);
+    else col=base*(1.+.7*tex(q*.31)+.5*tex(q*1.9));
+    if(look==2u&&a.z<.5)col*=.8+.3*step(.5,fract((p.x+p.y)/.4))*(1.-smoothstep(.05,.2,px));
+    // Dust lies on top. The gaps between pieces stay dark.
+    col*=.5+.5*smoothstep(-.1,1.,p.z/(2.*extent.z)+.25*a.z);
+    col=mix(col,vec3(.66,.63,.58),.35*max(0.,n.z));
    }else if(what==26u){
     col=stone(wall,base,px);
     if(abs(n.z)<.5){vec2 q=vec2(s-len*.5,p.z-extent.z);float r=length(q);
@@ -648,7 +668,7 @@ uniform sampler2D letters;
   compile(gl.VERTEX_SHADER,vertex,program);compile(gl.FRAGMENT_SHADER,fragment(),program)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
-  const at={};for(const k of ['axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength'])at[k]=gl.getUniformLocation(program,k)
+  const at={};for(const k of ['fall','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength'])at[k]=gl.getUniformLocation(program,k)
   const {data,ranges}=solids(),mesh=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
   function batch(){
@@ -665,7 +685,33 @@ uniform sampler2D letters;
    gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,n,o+24);gl.vertexAttribPointer(5,4,gl.UNSIGNED_BYTE,true,n,o+28)
    gl.vertexAttribIPointer(6,4,gl.UNSIGNED_BYTE,n,o+32);gl.vertexAttribPointer(7,4,gl.FLOAT,false,n,o+36)
   }
-  const far=batch(),street=batch(),rooms=batch(),cab=batch()
+  const far=batch(),street=batch(),rooms=batch(),cab=batch(),drop=batch(),rubble=batch()
+  // Heaps by address, kept until a crater changes one.
+  let heaps=new Map(),craters=-1,ruins=[]
+  function heap(lot){
+   let q=heaps.get(lot)
+   if(!q)heaps.set(lot,q=view(m.metroPlan(lot,ruin)))
+   return q
+  }
+  // Distant heaps need fewer, broader pieces.
+  function thin(q,every,wide){
+   const n=Math.floor(q.length/stride/every),r=new Int32Array(n*stride),f=new Float32Array(r.buffer)
+   for(let i=0;i<n;i++){r.set(q.subarray(i*every*stride,(i*every+1)*stride),i*stride);f[i*stride+3]*=wide;f[i*stride+4]*=wide}
+   return r
+  }
+  function layRubble(px,py){
+   // One group per few blocks, as for the standing buildings.
+   const areas=new Map()
+   for(const b of ruins){
+    const d=Math.hypot(b.x-px,b.y-py),q=heap(b.lot)
+    const i=Math.floor((b.x-west)/pitch[0]/2),j=Math.floor((b.y-south)/pitch[1]/3),key=i+16*j
+    let area=areas.get(key)
+    if(!area)areas.set(key,area=Object.assign([],{bounds:[west+(i+.5)*2*pitch[0],south+(j+.5)*3*pitch[1],grade+3,Math.hypot(2*pitch[0],3*pitch[1])/2+12]}))
+    area.push(d<120?q:d<420?thin(q,3,1.6):thin(q,9,2.6))
+   }
+   const lists=[...areas.values()]
+   fill(rubble,lists.flat(),lists)
+  }
   const scratch={words:new Int32Array(0)}
   // Bucket instances by solid. Hidden boxes only exist for contact.
   function fill(b,lists,groupsOf=null){
@@ -718,7 +764,7 @@ uniform sampler2D letters;
   function cast(level,v,east){
    gl.useProgram(caster)
    gl.uniform3f(from.origin,v.x,v.y,v.z);gl.uniform2f(from.slope,...v.slope);gl.uniform2f(from.zoom,2/v.wide,1/v.tall);gl.uniform1f(from.eastRatio,east)
-   for(const q of level<2?[street,far]:[far]){
+   for(const q of level<2?[street,far,rubble]:[far]){
     if(!q.groups.length)continue
     gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer)
     for(const g of q.groups){
@@ -729,29 +775,42 @@ uniform sampler2D letters;
    }
   }
   let letters,version=-1,impact=-1,streetKey='',roomKey='',active=[]
+  let rubbleKey=''
   const chunk=[3,4]
+  function parts(lot){
+   const w=words(),f=reals(),start=m.metroShells()/4,n=m.metroShellCount(),out=[];let own=false
+   for(let i=0;i<n;i++){
+    const o=start+i*stride
+    if((w[o+8]>>>8&255)===1){if(own)break;own=Math.round(f[o+9])===lot}
+    if(own)out.push(w.slice(o,o+stride))
+   }
+   return out
+  }
   function shells(){
    const w=words(),f=reals(),start=m.metroShells()/4,n=m.metroShellCount(),chunks=new Map()
+   ruins=[]
+   if(craters!==m.impactCount()){craters=m.impactCount();heaps.clear()}
    for(let i=0;i<n;i++){
     const o=start+i*stride,x=f[o],y=f[o+1]
     // A facade carries its address. Its roof pieces follow it.
     if((w[o+8]>>>8&255)===1)chunks.lost=m.metroLost(Math.round(f[o+9]))
-    if(chunks.lost)continue
+    if(chunks.lost){if((w[o+8]>>>8&255)===1)ruins.push(describe(Math.round(f[o+9])));continue}
     const key=Math.floor((x-west)/pitch[0]/chunk[0])+16*Math.floor((y-south)/pitch[1]/chunk[1])
     let c=chunks.get(key);if(!c)chunks.set(key,c={list:[],x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,top:0})
-    c.list.push(w.slice(o,o+stride))
+    c.list.push(w.subarray(o,o+stride))
     c.x0=Math.min(c.x0,x-f[o+3]);c.x1=Math.max(c.x1,x+f[o+3]);c.y0=Math.min(c.y0,y-f[o+4]);c.y1=Math.max(c.y1,y+f[o+4]);c.top=Math.max(c.top,f[o+2]+f[o+5])
    }
    const groups=[]
    for(const c of chunks.values()){const g=c.list;g.bounds=[(c.x0+c.x1)/2,(c.y0+c.y1)/2,(grade+c.top)/2,Math.hypot(c.x1-c.x0,c.y1-c.y0,c.top-grade)/2];groups.push(g)}
    fill(far,groups.flat(),groups)
+   if(!ruins.length)heaps.clear()
   }
   const roomLists=new Map()
   function survey(x,y,z){
    const px=player[0]||x,py=player[1]||y,pz=player[2]||z
    const i=Math.floor((px-west)/pitch[0]),j=Math.floor((py-south)/pitch[1])
    let dirty=false
-   if(version!==serial||impact!==m.impactVersion()){version=serial;impact=m.impactVersion();shells();streetKey=roomKey='';dirty=true;stamp++}
+   if(version!==serial||impact!==m.impactVersion()){if(version!==serial)heaps.clear();version=serial;impact=m.impactVersion();shells();streetKey=roomKey='';dirty=true;stamp++}
    const low=z-grade<420&&inside(px,py,260)
    const key=low?i+','+j:''
    if(key!==streetKey){
@@ -762,6 +821,8 @@ uniform sampler2D letters;
     }
     stats.near=fill(street,lists.flat(),lists);dirty=true;stamp++
    }
+   const beat=stamp+':'+Math.floor(px/60)+','+Math.floor(py/60)
+   if(beat!==rubbleKey){rubbleKey=beat;if(ruins.length||rubble.groups.length){layRubble(px,py);dirty=true}}
    const chosen=[]
    if(low&&inside(px,py,30)){
     const w=m.metroLots()/4,f=reals(),l=words(),size=m.metroLotSize()/4
@@ -816,7 +877,7 @@ uniform sampler2D letters;
    if(!m||!inside(x,y,9000))return false
    player=s?.walk&&!s.godSurvey?[x+(s.bodyX||0),y+(s.bodyY||0),Number.isFinite(s.feet)?s.feet:z]:[x,y,z]
    const changed=survey(x,y,z)
-   return changed||!!ride
+   return changed||!!ride||falls.length>0
   }
   function draw(u){
    if(!m||!inside(u.camera[0],u.camera[1],14000))return
@@ -834,12 +895,13 @@ uniform sampler2D letters;
    gl.uniform1f(at.eastRatio,u.east);gl.uniform1f(at.shut,+!!ride);gl.uniform3fv(at.sun,u.sun);gl.uniform3fv(at.ambient,u.ambient);gl.uniform3fv(at.haze,u.haze)
    gl.uniform4fv(at.air,u.air);gl.uniform2fv(at.handoff,u.handoff)
    gl.uniform1f(at.night,u.night);gl.uniform1f(at.grade,grade);gl.uniform1f(at.clockTurn,u.clock)
+   gl.uniform4f(at.fall,0,0,0,grade)
    gl.uniform1i(at.activeCount,active.length/4);if(active.length)gl.uniform4fv(at['active_[0]'],active)
    gl.uniform1i(at.fireCount,u.fires);if(u.fires)gl.uniform4fv(at['hearth[0]'],u.lights,0,16)
    stats.draws=0
    if(ride)liftCab();else cab.groups=[]
    const [ax,ay,az]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1]
-   for(const q of [cab,rooms,street,far]){
+   for(const q of [cab,rooms,street,rubble,far]){
     if(!q.groups.length)continue
     gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer)
     for(const g of q.groups){
@@ -854,9 +916,32 @@ uniform sampler2D letters;
      }
     }
    }
+   if(falls.length)drawFalls()
+  }
+  // Buildings on their way down. The heap already lies inside the walls.
+  function drawFalls(){
+   for(const q of falls){
+    if(!q.list)q.list=parts(q.lot)
+    if(q.sink<=0||q.sink>=q.height)continue
+    fill(drop,q.list)
+    gl.uniform4f(at.fall,q.lean[0],q.lean[1],q.sink,grade)
+    gl.bindVertexArray(drop.array);gl.bindBuffer(gl.ARRAY_BUFFER,drop.buffer)
+    for(const [shape,start,n] of drop.groups[0].ranges){point(start);gl.drawArraysInstanced(gl.TRIANGLES,ranges[shape][0],ranges[shape][1],n)}
+   }
   }
   return {prepare,draw,map,cast,near:(x,y)=>!!m&&inside(x,y,14000),get stamp(){return stamp}}
  }
- return {open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
+ function describe(lot){
+  const o=m.metroLots()/4+lot*m.metroLotSize()/4,f=reals(),i=words()[o+11],turn=i&1,levels=i>>>16&255
+  return {lot,x:f[o],y:f[o+1],w:f[o+(turn?3:2)],d:f[o+(turn?2:3)],levels,kind:i>>>8&255,height:.16+(levels?f[o+5]+(levels-1)*f[o+4]:0),z:grade}
+ }
+ // Buildings lost since the last look. Undo and replay only refresh the set.
+ function losses(){
+  const now=new Set(),fresh=[]
+  for(let k=0,n=m?m.metroTotal():0;k<n;k++)if(m.metroLost(k)){now.add(k);if(!known.has(k))fresh.push(k)}
+  known=now
+  return fresh.map(describe)
+ }
+ return {describe,losses,get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
   get centre(){return centre},get grade(){return grade},get west(){return west},get south(){return south},get square(){return square},get riding(){return ride},get stats(){return stats},get mesh(){return m}}
 })()

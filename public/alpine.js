@@ -1266,6 +1266,10 @@ const alpine=(()=>{
     lights,fires:Math.min(4,lamps.length)}
   }
   let cityFrameNow=null
+  const ruinDust=cityView&&globalThis.collapse?.attach(gl,attach)
+  function drawDust(){
+   if(ruinDust?.(cityFrameNow)){gl.useProgram(program);gl.bindVertexArray(vao)}
+  }
   function drawCity(){
    if(!cityFrameNow)return
    cityView.draw(cityFrameNow)
@@ -1877,6 +1881,7 @@ const alpine=(()=>{
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
+    drawDust()
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
     surveyAhead(x,y,p.h,began)
@@ -1912,6 +1917,7 @@ const alpine=(()=>{
    paintSoil(soil)
    silhouette(x,y,w,h,1,null)
    drawMist(layer)
+   drawDust()
    drawStorm(p,w,h)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
@@ -2622,6 +2628,7 @@ const alpine=(()=>{
    if(a.kind===5){config[135]=a.wall;config[138]=a.dir}
   }
   dustFront(p,x,y,climate===5&&grade)
+  globalThis.collapse?.frame()
   if(climate===5&&s.climate===5&&!s.eventStorm&&!p.mapPose&&wall<=haboobPath.end)haboobPassed()
   if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
