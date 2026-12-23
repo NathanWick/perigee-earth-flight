@@ -15,13 +15,16 @@ globalThis.haboobPass=(gl,small)=>{
   uniform vec3 base;
   uniform vec2 heading;  // points from the front into the storm
   uniform vec3 shape;    // height, force, strength
+  uniform float cloud;   // from dust, 0, to a cloud that has faded, 1
   const vec3 SLICES=vec3(12.,42.,130.);
   const float WIDE=1700.,DEEP=310.,SWEPT=300.,LEAD=62.;
+  // Spent dust leaves the ground.
+  float lift(){return 110.*cloud*cloud;}
   vec3 local(vec3 v){return vec3(v.x*heading.y-v.y*heading.x,dot(v.xy,heading),v.z);}
   // Where the ray enters and leaves the box that holds the storm.
   vec2 span(vec3 eye,vec3 ray){
    vec3 inv=1./(ray+vec3(equal(ray,vec3(0.)))*1e-6);
-   vec3 a=(vec3(-WIDE,-LEAD,-220.)-eye)*inv,b=(vec3(WIDE,DEEP+SWEPT,shape.x*1.42)-eye)*inv;
+   vec3 a=(vec3(-WIDE,-LEAD,-220.)-eye)*inv,b=(vec3(WIDE,DEEP+SWEPT,shape.x*1.42+lift())-eye)*inv;
    vec3 n=min(a,b),f=max(a,b);
    return vec2(max(max(n.x,n.y),max(n.z,0.)),min(f.x,min(f.y,f.z)));
   }`
@@ -58,6 +61,7 @@ globalThis.haboobPass=(gl,small)=>{
   }
   void main(){
    vec3 ray=normalize(axes*vec3(uv*lens,1.)),eye=local(-base);
+   float loose=smoothstep(.02,.5,cloud),white=smoothstep(.1,.6,cloud),raised=lift();
    ray=local(ray);
    vec2 range=span(eye,ray);
    one=two=three=four=vec4(0.);
@@ -75,7 +79,7 @@ globalThis.haboobPass=(gl,small)=>{
    int slot=0;
    vec3 sum=vec3(0.);
    for(float i=0.;i<steps&&t<range.y&&left>.012;i++){
-    vec3 p=eye+ray*t;
+    vec3 p=eye+ray*t;p.z-=raised;
     // Past the back of the storm the air is clear, all the way out.
     if(ray.y>0.&&p.y-p.x*p.x/(WIDE*WIDE)*SWEPT>DEEP+30.)break;
     float inside=body(p),stride;
@@ -88,12 +92,16 @@ globalThis.haboobPass=(gl,small)=>{
     bool last=t+stride>=border;
     if(last)stride=max(border-t,.05);
     float at=t+stride*(.15+.7*jitter);
-    p=eye+ray*at;
+    p=eye+ray*at;p.z-=raised;
     inside=body(p);
     if(inside>-44.){
      float b=broad(p),m=.5,puff=b;
      // Behind the head only broad gusts are left to see.
-     float crisp=1.-smoothstep(25.,75.,inside);
+     #ifdef LITE
+     float crisp=mix(1.-smoothstep(25.,75.,inside),.4,loose);
+     #else
+     float crisp=max(1.-smoothstep(25.,75.,inside),loose);
+     #endif
      if(crisp>0.){
       m=middle(p);
       #ifdef LITE
@@ -104,13 +112,15 @@ globalThis.haboobPass=(gl,small)=>{
       // Heads of dust stand out round, with sharp creases between them.
       puff=mix(b,.56*b+.27*(1.-abs(2.*m-1.))+.17*n,crisp);
      }
-     float d=inside+(puff-.5)*92.;
+     // A spent storm parts into separate clouds that shrink as they fade.
+     float d=mix(inside+(puff-.5)*92.,min(inside,34.)+(.6*b+.4*puff-.5)*230.+14.-60.*cloud,loose);
      if(d>0.){
       float back=1.-smoothstep(DEEP*.55,DEEP,p.y-p.x*p.x/(WIDE*WIDE)*SWEPT+60.*(b-.5));
       float dense=mix(.007,.027,shape.y);
       // The head is thickest. Behind it the air opens up in passing gusts.
       float sigma=smoothstep(0.,7.+.008*at,d)*dense*(1.+6.*exp(-d*.042))*(.42+1.16*puff)*back;
       sigma*=mix(1.25,.8,clamp(p.z/shape.x,0.,1.))*shape.z;
+      sigma*=mix(1.,smoothstep(0.,.3*shape.x,p.z+20.*(m-.5)),loose)*(1.-smoothstep(.62,1.,cloud));
       // A little sight for whoever stands in it, and none of it indoors.
       sigma*=.12+.88*smoothstep(2.,24.,at);
       sigma*=1.-shelter*(1.-smoothstep(7.,24.,at));
@@ -128,6 +138,7 @@ globalThis.haboobPass=(gl,small)=>{
       vec3 shade=dust*vec3(.47,.39,.34),bright=min(dust*vec3(1.16,1.2,1.32)+.03,vec3(1.));
       vec3 col=mix(shade,mix(dust*vec3(.86,.80,.74),bright,smoothstep(.35,1.,lit)),smoothstep(0.,.62,lit));
       col+=vec3(.30,.19,.08)*forward*(.25+.75*v)*exp(-max(d,0.)*.004);
+      col=mix(col,mix(vec3(.60,.64,.70),vec3(1.),smoothstep(.1,.75,lit+.12*v)),white);
       col*=ambient;
       float q=at*air;col=mix(haze*ambient,col,1./(1.+q+q*q));
       float gone=1.-exp(-sigma*stride);
@@ -236,13 +247,13 @@ globalThis.haboobPass=(gl,small)=>{
  // Screen rectangle of the storm, in the -1..1 range, or null when it is
  // out of view. A corner behind the eye means it can fill the screen.
  function bounds(v,axes,lens){
-  const [,bx,by,bz,fx,fy,height]=v,ahead=-(bx*fx+by*fy),across=-(bx*fy-by*fx)
-  if(ahead>-64&&ahead<612&&Math.abs(across)<1702&&-bz<height*1.42+2)
+  const [,bx,by,bz,fx,fy,height]=v,lift=110*v[17]**2,ahead=-(bx*fx+by*fy),across=-(bx*fy-by*fx)
+  if(ahead>-64&&ahead<612&&Math.abs(across)<1702&&-bz<height*1.42+2+lift)
    return Object.assign([-1,-1,1,1],{inside:ahead<20})
   let a=1,b=1,c=-1,d=-1,behind=0
   for(let i=0;i<8;i++){
    const u=i&1?1700:-1700,s=i&2?610:-62
-   const x=bx+u*fy+s*fx,y=by-u*fx+s*fy,z=bz+(i&4?height*1.42:-220)
+   const x=bx+u*fy+s*fx,y=by-u*fx+s*fy,z=bz+(i&4?height*1.42+lift:-220)
    const at=k=>axes[k]*x+axes[k+1]*y+axes[k+2]*z,depth=at(6)
    if(depth<1){behind++;continue}
    const sx=at(0)/(depth*lens[0]),sy=at(3)/(depth*lens[1])
@@ -262,7 +273,7 @@ globalThis.haboobPass=(gl,small)=>{
   // inside there are only broad gusts to see, so fewer will do.
   const low=small||level===2,{march,lay}=build(low),most=Math.min(low?.25:.5,Math.sqrt((low?30000:130000)/(w*h)))
   const cover=(box[2]-box[0])*(box[3]-box[1])*.25*w*h
-  const scale=Math.min(most,Math.sqrt((low?box.inside?1600:7000:box.inside?14000:36000)/cover))
+  const scale=Math.min(most,Math.sqrt((low?box.inside?1600:v[17]>0?11000:7000:box.inside?14000:36000)/cover))
   resize(Math.max(8,Math.round(w*most)),Math.max(8,Math.round(h*most)))
   const cw=Math.min(W,Math.max(8,Math.round(w*scale))),ch=Math.min(H,Math.max(8,Math.round(h*scale)))
   distances(w,h,target)
@@ -274,7 +285,7 @@ globalThis.haboobPass=(gl,small)=>{
    gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens)
    gl.uniform3f(at.base,v[1],v[2],v[3]);gl.uniform2f(at.heading,v[4],v[5])
    // A young storm rises out of the ground.
-   gl.uniform3f(at.shape,v[6]*(.3+.7*v[0]),v[7],v[0])
+   gl.uniform3f(at.shape,v[6]*(.3+.7*v[0]),v[7],v[0]);gl.uniform1f(at.cloud,v[17])
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
   gl.viewport(0,0,cw,ch);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND)

@@ -1796,11 +1796,25 @@ function changeWeather(){
 function setForecast(index){
  if(skyRules.calm)skyRules.set(s,'calm',false)
  s.climate=index;s.storm=null
+ // Until the room answers, its clock still belongs to the last weather.
+ if(sharedWeather){
+  const [x,y]=alpine.local(s)
+  sharedWeather={time:0,at:performance.now(),x,y,dir:s.yaw}
+ }
  if(typeof roomSky!=='undefined')roomSky.change('sky')
  $('weather').title='Weather · '+forecasts[s.climate]+' (B)'
  $('weather').setAttribute('aria-pressed','true')
  notify(forecasts[s.climate]+(index>=3?'  ·  Level '+stormLevel(s,index):''))
  $('padWeather').textContent=forecasts[s.climate]
+}
+// A chosen haboob ends by itself. The sky then changes on its own again.
+function haboobPassed(){
+ haboobPath.passed=weatherTime(s)
+ s.climate=0;s.storm=null
+ if(skyRules.calm)return
+ $('weather').title='Weather · '+forecasts[0]+' (B)'
+ $('padWeather').textContent=forecasts[0]
+ notify('The haboob has blown itself out')
 }
 $('padWeather').onclick=$('weather').onclick=changeWeather
 $('climb').onclick=orbitAssist

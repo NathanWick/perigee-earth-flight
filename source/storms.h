@@ -42,6 +42,8 @@ API(stripLeaves) void stripLeaves(float x,float y){
  U id=scar(x,y);
  if(stripped[id%2048]!=id){stripped[id%2048]=id;stored=false;revision++;}
 }
+// How far the haboob has turned from dust into cloud, from 0 to 1.
+float lifted=0;
 bool bare(float x,float y){
  U id=scar(x,y);return stripped[id%2048]==id;
 }
@@ -50,7 +52,7 @@ float frontAhead(){return params[135]-(X-params[136])*sin1(params[138])-(Y-param
 float dust(){
  if(params[134]!=5)return 0;
  float ahead=frontAhead();
- return (.48f+.52f*force())*sm(95,0,ahead)*sm(-260,-95,ahead);
+ return (.48f+.52f*force())*sm(95,0,ahead)*sm(-260,-95,ahead)*sm(.4f,0,lifted);
 }
 // The WebGL surface draws the dust front as a lit volume (public/haboob.js),
 // which also carries the lost visibility inside it. The retained scenery is
@@ -209,19 +211,19 @@ void cyclone(){
 }
 struct Front{
  float on;V base;float east,north,height,force,time;
- V dust,haze;float fog,shelter;
+ V dust,haze;float fog,shelter,cloud;
 };
 Front front;
 API(dustVolume) void dustVolume(int on){frontVolume=on;}
 API(dustView) Front* dustView(){return &front;}
 // The page eases a storm in and out (strength) and says how far the eye is
 // under a roof. It may outlive the weather by the seconds it takes to fade.
-struct {float x,y,ahead,heading,power,strength,shelter;} given;
-API(dustFront) void dustFront(float x,float y,float ahead,float heading,float power,float strength,float shelter){
- given={x,y,ahead,heading,power,strength,shelter};front.on=0;
+struct {float x,y,ahead,heading,power,strength,shelter,cloud;} given;
+API(dustFront) void dustFront(float x,float y,float ahead,float heading,float power,float strength,float shelter,float cloud){
+ given={x,y,ahead,heading,power,strength,shelter,cloud};lifted=cloud;front.on=0;
 }
 void describeFront(){
- const auto &[x,y,ahead,heading,power,strength,shelter]=given;
+ const auto &[x,y,ahead,heading,power,strength,shelter,cloud]=given;
  front.on=0;
  if(!frontVolume||strength<=0||h>12000)return;
  V f={sin1(heading),cos1(heading),0};
@@ -231,7 +233,7 @@ void describeFront(){
   120+120*power,power,now(),
   // Dust from far away, tinged by the ground it now crosses.
   mix(rgb(0xd99a5b),colorAt(X,Y,terrainZ(X,Y),1,0).lit(),.12f)*(1/255.f),
-  haze*(1/255.f),fog(1000),shelter};
+  haze*(1/255.f),fog(1000),shelter,cloud};
 }
 // Sand driven past the eye, fastest close to the ground.
 void grit(){
@@ -270,12 +272,12 @@ void haboob(){
  V f={sin1(a),cos1(a),0},r={f.y,-f.x,0};
  float ahead=frontAhead();
  // Inside, the haze hides them.
- if(ab(ahead)>2500||(ahead<45&&ahead>-230))return;
+ if(ab(ahead)>2500||lifted>=1||(ahead<45&&ahead>-230))return;
  Placed site;
  space(V{x,y,0},0,1,0);
  // Follow the eye along the front in whole columns, so it has no near end.
  float along=(X-x)*r.x+(Y-y)*r.y,mid=fl(along/36)*36;
- V foot=site.at(x,y,seatHeight(x,y))+f*params[135];
+ V foot=site.at(x,y,seatHeight(x,y))+f*params[135]+V{0,0,110*sq(lifted)};
  float tall=120+120*level,day=params[170]?.25f+.75f*grove::daylight:1;
  float glow=.5f-.5f*dot(f,sun);
  // Close to the eye the haze takes over from the sheets.
@@ -291,9 +293,11 @@ void haboob(){
     float bulge=(lobe-.5f)*30+(puff-.5f)*10-54*sq(sq(v))-9*sm(.3f,0,v);
     V p=foot+r*(u+(lobe-.5f)*24)+f*(sheet*44-bulge)+V{0,0,z-26*(1-v)};
     float lit=(.24f+.5f*v)*(.72f+.4f*glow)+.62f*(lobe-.42f)+.42f*(puff-.45f);
-    V col=mix(rgb(0x6d3f24),rgb(0xf4c890),sat(lit))*day;
+    V col=mix(mix(rgb(0x6d3f24),rgb(0xf4c890),sat(lit)),mix(rgb(0x9aa3ae),rgb(0xf8f9fb),sat(lit+.4f)),sm(.08f,.55f,lifted))*day;
     float away=root(sq(p.x-(X-modelTile.x))+sq(p.y-(Y-modelTile.y)));
     float dense=10*sm(1.02f,.66f,v+.5f*(puff-.5f))*sm(26,20,ab(float(i)));
+    // Spent dust leaves the ground first, then parts into drifting clouds.
+    dense*=mix(1,sm(.1f,.4f,v)*sm(.25f,.5f,lobe+.25f*(1-lifted)),sm(0,.4f,lifted))*sm(1,.55f,lifted);
     // Code 52 still covers an eighth, so an empty corner closes up below.
     U ink=(pack(mix(col,haze,fog(away)*.6f))&0xffffff)|(U(52+dense*near)<<24);
     if(j&&i>-26&&near>.03f){
