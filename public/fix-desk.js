@@ -75,14 +75,21 @@ globalThis.fixDesk=(()=>{
  // `phase` follows the microphone, not the button: 'starting' until the
  // browser reports that sound is coming in, 'ready' from then on, 'hearing'
  // once it notices speech. Browsers end a session on their own after a pause
- // or about a minute, so it starts again and keeps the words so far.
- function hear({heard,phase,ended,failed}){
-  let turn=null,before='',text='',done=null,limit=0,silent=0,over=false
-  const quit=()=>{over=true;clearTimeout(limit);if(turn){turn.onresult=turn.onend=turn.onerror=turn.onaudiostart=turn.onaudioend=turn.onspeechstart=null}}
+ // or about a minute. It then starts again and keeps the words so far, so
+ // only the player turns it off.
+ function hear({heard,phase,failed}){
+  let turn=null,before='',text='',done=null,timer=0,misses=0,over=false,idle=false
+  const quit=()=>{over=true;clearTimeout(timer);if(turn)turn.onresult=turn.onend=turn.onerror=turn.onaudiostart=turn.onaudioend=turn.onspeechstart=null}
   const finished=()=>{const tell=done;quit();tell?.()}
+  const fail=code=>{
+   quit()
+   failed(code==='not-allowed'||code==='service-not-allowed'?blocked:code==='audio-capture'?'No microphone found.':
+    code==='network'?'Speech needs the internet. Type instead, or try again.':'Listening stopped. Press Speak to try again.')
+  }
   function begin(){
-   let live=false,words=false
+   let live=false,error=''
    const awake=()=>{if(!live){live=true;if(!done)phase('ready')}}
+   idle=false
    turn=new Listener()
    turn.continuous=true;turn.interimResults=true;turn.lang=navigator.language||'en-US'
    turn.onaudiostart=awake
@@ -91,24 +98,23 @@ globalThis.fixDesk=(()=>{
    turn.onresult=e=>{
     const now=Array.from(e.results,r=>r[0].transcript).join(' ').replace(/\s+/g,' ').trim()
     if(!now)return
-    awake();words=true;silent=0
+    awake();misses=0
     text=(before?before+' ':'')+now
     if(!done)phase('hearing')
     heard(text)
    }
    turn.onerror=e=>{
-    if(e.error==='no-speech'||e.error==='aborted')return
-    if(done)return finished()
-    quit()
-    failed(e.error==='not-allowed'||e.error==='service-not-allowed'?blocked:e.error==='audio-capture'?'No microphone found.':
-     e.error==='network'?'Speech needs the internet. Type instead, or try again.':'Listening stopped. Press Speak to try again.')
+    error=e.error
+    if(['no-speech','aborted','network'].includes(error))return
+    if(done)finished();else fail(error)
    }
    turn.onend=()=>{
     if(done)return finished()
     before=text
-    if(!words&&++silent>2){quit();return ended()}
-    phase('starting')
-    try{begin()}catch{quit();ended()}
+    // Silence is normal. Only a microphone that keeps failing is given up on.
+    if(error&&error!=='no-speech'){if(++misses>5)return fail(error)}else misses=0
+    phase('starting');idle=true
+    timer=setTimeout(()=>{try{begin()}catch{fail('')}},misses*400)
    }
    turn.start()
   }
@@ -117,9 +123,9 @@ globalThis.fixDesk=(()=>{
    cancel(){if(over)return;const last=turn,tell=done;quit();try{last.abort?last.abort():last.stop()}catch{};tell?.()},
    // The last words often arrive only after the microphone is told to stop.
    finish(){
-    if(over)return Promise.resolve()
+    if(over||idle){quit();return Promise.resolve()}
     return new Promise(tell=>{
-     done=tell;limit=setTimeout(finished,1800)
+     done=tell;timer=setTimeout(finished,3000)
      phase('finishing')
      try{turn.stop()}catch{finished()}
     })
@@ -128,9 +134,8 @@ globalThis.fixDesk=(()=>{
  }
  const signs={
   starting:['Wait…','Getting the microphone ready'],
-  ready:['Talk now','The microphone is on'],
-  hearing:['I hear you','Keep talking'],
-  sending:['Sending soon','Talk to add more'],
+  ready:['Talk now','The microphone stays on'],
+  hearing:['I hear you','Pause as long as you like'],
   finishing:['Got it','The microphone is off']
  }
  function sign(host,phase,title,help){
@@ -159,61 +164,73 @@ globalThis.fixDesk=(()=>{
   if(ear){await settle();if(!busy)say('Press Send when it reads right.');return}
   if(!Listener){say('This browser can’t listen. Type your request, or use Chrome or Safari.',true);return}
   const start=words.value.trim()
-  say('')
+  say('Listening until you press Stop or Send.')
   try{
    ear=hear({
     phase:mic,
     heard:text=>{words.value=((start?start+' ':'')+text).slice(0,words.maxLength);words.scrollTop=words.scrollHeight},
-    ended:()=>{hush();say(words.value.trim()?'Press Send, or Speak to add more.':'I didn’t hear anything. Press Speak to try again.')},
     failed:text=>{hush();say(text,true)}
    })
   }catch{hush();say('Listening didn’t start. Press Speak again.',true);return}
   $('fixSpeak').textContent='Stop'
  }
- // The dial's own voice note. The wheel stays up, its hub shows the words,
- // and a pause in speech sends them. Nothing covers the game.
- const voice=$('fixVoice'),quiet=4000,patience=15000
+ // The dial's own voice note. The wheel stays up and shows every word. It
+ // listens through pauses, and only the player sends or cancels it.
+ const voice=$('fixVoice'),said=$('voiceWords')
  let talking=null,draft=null
  function endTalk(){
   const was=talking
   if(!was)return
   talking=null;was.ear?.cancel();voice.hidden=true;$('padWheel').dataset.talking=''
+  // Something else closed the wheel, such as another window or the menu.
+  if(!was.settled&&was.text){draft=was;notify('Not sent yet. Pick Tell Claude again to carry on where you stopped.','warning')}
  }
  function talk(){
   if(!me||!Listener||talking||box.open)return false
-  const ask=asks.find(a=>a.state==='question')||null
-  const mine=talking={text:'',ask,phase:'starting',at:performance.now(),shot:'',detail:null}
+  const last=draft,ask=last?last.ask:asks.find(a=>a.state==='question')||null,start=last?.text||''
+  const mine=talking={text:start,ask,phase:'starting',at:performance.now(),shot:last?.shot,detail:last?.detail,follow:true}
   try{
    mine.ear=hear({
-    phase:p=>{mine.phase=p;if(!mine.text)mine.at=performance.now();if(talking===mine)drawTalk()},
-    heard:text=>{if(text!==mine.text)mine.at=performance.now();mine.text=text.slice(0,words.maxLength);if(talking===mine)drawTalk()},
-    ended:()=>{if(mine.text)sendTalk();else quitTalk('I didn’t hear anything')},
-    failed:text=>{pad.closeWheel();draft=mine.text?mine:null;open();hush();say(text,true)}
+    phase:p=>{mine.phase=p;mine.at=performance.now();if(talking===mine)drawTalk()},
+    heard:text=>{mine.text=((start?start+' ':'')+text).slice(0,words.maxLength);if(talking===mine)drawTalk()},
+    failed:text=>{mine.settled=true;pad.closeWheel();draft=mine.text?mine:null;open();hush();say(text,true)}
    })
   }catch{talking=null;return false}
+  draft=null
   // The picture takes a moment, so the microphone starts first.
-  mine.shot=picture();mine.detail=describe()
+  if(!mine.detail){mine.shot=picture();mine.detail=describe()}
   $('padWheel').dataset.talking='yes';voice.hidden=false;drawTalk()
   return true
  }
- function quitTalk(text){pad.closeWheel();if(text)notify(text)}
+ function quitTalk(text){if(talking)talking.settled=true;pad.closeWheel();if(text)notify(text)}
  function drawTalk(){
   const {ask,text}=talking,keys=pad.using
   signTalk()
   $('voiceFor').textContent=ask?'Answer Claude':'Tell Claude'
   $('voiceAsk').textContent=ask?ask.notes.filter(n=>n.claude).at(-1)?.text||'':''
   $('voiceAsk').hidden=!ask;voice.classList.toggle('asking',!!ask)
-  $('voiceWords').textContent=text;$('voiceWords').hidden=!text;$('voiceWords').scrollTop=$('voiceWords').scrollHeight
+  said.textContent=text;said.hidden=!text
+  // A longer note opens into a card, with smaller words before any scrolling.
+  voice.classList.toggle('long',text.length>(ask?0:44))
+  for(const size of [3.6,3.1,2.7]){said.style.setProperty('--words',size+'cqw');if(said.scrollHeight<=said.clientHeight+1)break}
+  const more=said.scrollHeight>said.clientHeight+1
+  if(talking.follow)said.scrollTop=said.scrollHeight
+  $('voiceMore').hidden=!more;$('voiceMore').textContent=keys?'Stick  Scroll':'↑ ↓  Scroll'
   $('voiceSend').textContent=keys?pad.legend('A  Send'):'Enter  Send'
   $('voiceStop').textContent=keys?pad.legend('B  Cancel'):'Esc  Cancel'
   $('voiceEdit').textContent=keys?pad.legend('X  Type'):'T  Type'
   $('voiceNew').hidden=!ask;$('voiceNew').textContent=keys?pad.legend('Y  New request'):'N  New request'
  }
  function signTalk(){
-  const {phase,text,at}=talking,rest=performance.now()-at,left=quiet-rest
-  if(phase==='starting'&&!text)sign(voice,'starting','',rest>2500?waitingLong:'')
-  else if(text&&phase!=='finishing'&&rest>1200)sign(voice,'sending','Sending in '+Math.max(1,Math.ceil(left/1000)))
+  const {phase,text,at}=talking
+  if(text.length>=words.maxLength&&phase!=='finishing')sign(voice,phase,'Full','Send this one, then start another')
+  else if(phase==='starting')sign(voice,phase,text?'One moment':'',performance.now()-at>2500?waitingLong:'')
   else sign(voice,phase)
+ }
+ function scrollTalk(by){
+  if(!talking||!by)return
+  said.scrollTop+=by
+  talking.follow=said.scrollTop>=said.scrollHeight-said.clientHeight-4
  }
  // Waits for the last words. False when the note was cancelled meanwhile.
  async function wrapUp(){
@@ -241,20 +258,15 @@ globalThis.fixDesk=(()=>{
   if(!talking)return false
   if(key==='send')sendTalk()
   else if(key==='cancel')quitTalk()
-  else if(key==='new'&&talking.ask){talking.ask=null;talking.at=performance.now();drawTalk()}
-  else if(key==='edit')wrapUp().then(on=>{if(on){draft=talking;pad.closeWheel();open()}})
+  else if(key==='up'||key==='down')scrollTalk(key==='up'?-60:60)
+  else if(key==='new'&&talking.ask){talking.ask=null;drawTalk()}
+  else if(key==='edit')wrapUp().then(on=>{if(on){draft=talking;talking.settled=true;pad.closeWheel();open()}})
   return true
  }
- function tickTalk(){
-  if(!talking||talking.closing)return
-  const rest=performance.now()-talking.at
-  signTalk()
-  if(!talking.text){if(rest>patience)quitTalk(talking.phase==='starting'?'The microphone didn’t start':'I didn’t hear anything');return}
-  voice.style.setProperty('--quiet',Math.min(1,rest/quiet))
-  if(rest>=quiet)sendTalk()
- }
+ function tickTalk(){if(talking&&!talking.closing)signTalk()}
  for(const [id,key] of [['voiceSend','send'],['voiceStop','cancel'],['voiceEdit','edit'],['voiceNew','new']])
   $(id).onclick=e=>{e.stopPropagation();talkKey(key)}
+ said.onwheel=e=>{e.stopPropagation();scrollTalk(e.deltaY)}
  voice.onpointerdown=voice.onclick=e=>e.stopPropagation()
  function reveal(){
   const on=!!me
@@ -341,7 +353,7 @@ globalThis.fixDesk=(()=>{
    shot=picture();detail=describe();aim(null);paint()
    say(row.delivered?'Sent. Keep playing, and the answer will pop up here.':'Saved. Claude can’t be reached right now, so the game will keep trying while it’s open.')
    await refresh()
-  }catch(e){say(e.message,true)}finally{busy=false}
+  }catch(e){say(e.message,true);if(!box.open)draft={text,ask:target,shot,detail}}finally{busy=false}
  }
  async function link(){
   if(busy)return
@@ -375,12 +387,15 @@ globalThis.fixDesk=(()=>{
  }
  function close(){
   if(typeof padText!=='undefined')padText.dismiss()
+  // Closing is not cancelling. Unsent words wait for the next time.
+  const text=me&&!busy?words.value.trim():''
+  if(text)draft={text,ask:target,shot,detail}
   hush();$('fixPassword').value='';box.close();menu(false);schedule()
  }
  $('fixClose').onclick=close
  $('fixSpeak').onclick=listen
  $('fixSend').onclick=send
- $('fixFresh').onclick=()=>{words.value='';aim(null);say('');$('fixSpeak').focus()}
+ $('fixFresh').onclick=()=>{hush();words.value='';aim(null);say('');$('fixSpeak').focus()}
  $('fixJoin').onclick=link
  $('fixButton').onclick=()=>open()
  $('fixSetup').onclick=()=>open(true)
@@ -398,5 +413,5 @@ globalThis.fixDesk=(()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();if(talking)quitTalk();clearTimeout(timer)}else refresh()})
  document.addEventListener('perigeeready',refresh)
  reveal()
- return {open,listen,talk,talkKey,tickTalk,endTalk,get talking(){return !!talking},get linked(){return !!me}}
+ return {open,listen,talk,talkKey,tickTalk,scrollTalk,endTalk,get talking(){return !!talking},get linked(){return !!me}}
 })()
