@@ -1591,17 +1591,21 @@ const alpine=(()=>{
     if(typeof costScope!=='undefined'&&costScope.on)costScope.staticDraw(gl,i,obj.size)
     else gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
    }
+   const near=buried(p)
    background(dirty,()=>{
+    if(near)gl.clearColor(...dayLight().map((v,i)=>v*frontView[12+i]),1)
     clearScene()
+    if(near)gl.clearColor(0,0,0,1)
     drawCity()
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder){
+     if(near&&i===0)continue
      if(markSoil&&i===1)markLand(true)
      drawLayer(i)
      if(i===2)for(let k=6+extra;k<layers.length;k++)drawLayer(k)
      if(i===4){for(let k=8;k<6+extra;k++)drawLayer(k);drawForest(scale)}
-     if(i===1&&farSpans){drawLayer(6);drawLayer(7)}
+     if(i===1&&farSpans&&!near){drawLayer(6);drawLayer(7)}
      if(markSoil&&i===1)markLand(false)
     }
     gl.uniform1i(terrain,0)
@@ -1716,12 +1720,23 @@ const alpine=(()=>{
   gl.useProgram(program)
   const frontView=haboob&&m.dustView?new Float32Array(m.memory.buffer,m.dustView(),17):null
   m.dustVolume?.(+!!frontView)
+  // Deep inside a dense haboob nothing far away shows. Leave out the sky and
+  // the distant land there, which cost more than the dust in front of them.
+  function buried(p){
+   const v=frontView
+   if(!v||v[0]<.98||p.h>30||overhead.active)return false
+   const depth=-(v[1]*v[4]+v[2]*v[5]),dense=.007+.02*v[7]
+   return depth>40&&dense*Math.min(depth*1.3+120,240-depth)>2.2
+  }
+  function dayLight(){
+   const day=config[174]+.42*config[245],dusk=config[179]
+   return [.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk]
+  }
   function drawStorm(p,w,h){
    const storm=[[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
    if(!storm.length)return
-   const day=config[174]+.42*config[245],dusk=config[179]
    for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
-    ambient:[.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk],
+    ambient:dayLight(),
     w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
