@@ -1451,7 +1451,7 @@ const pad=(()=>{
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
  window.addEventListener('blur',()=>{walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
- return {poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
+ return {held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()

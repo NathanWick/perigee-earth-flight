@@ -64,7 +64,7 @@ globalThis.worlds=(()=>{
   flushing=true
   try{
    fieldcraft.flush();trail.flush();companions.flush()
-   globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.()
+   globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.();globalThis.farmland?.save?.()
    return {groundId:vault.current.groundId,sites:vault.current.sites,streams:vault.current.streams===1?1:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
     player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
@@ -313,9 +313,10 @@ globalThis.worlds=(()=>{
   try{
    await pending
    vault.carry()
+   await globalThis.voyage?.pack()
    if(intent)sessionStorage.setItem('perigee.arrival',JSON.stringify([vault.current.id,s.body,intent]))
    location.reload()
-  }catch(e){switching=false;report(e)}
+  }catch(e){switching=false;globalThis.voyage?.drop();report(e)}
  }
  function onArrival(){
   let data
@@ -325,5 +326,5 @@ globalThis.worlds=(()=>{
   if(data[2]==='god')godMode.enter()
   if(data[2]==='exit')surfaceMode()
  }
- return {settle,traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ return {get solo(){return solo()},settle,traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()

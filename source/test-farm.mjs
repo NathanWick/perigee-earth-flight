@@ -36,6 +36,17 @@ field()
 const repeat=tractor(m)
 repeat.buggy.plow();repeat.run(480,1);field()
 for(const [,x,y,z,kind] of rendered)assert.equal(m.edit(x,y,z,kind),0,'repeated pass recut soil')
+// A stroke over finished soil must leave the surveyed land elsewhere alone.
+// Losing that survey made every plow stroke redraw all the ground in view.
+{
+ const land=()=>{let z=0;for(let j=0;j<90;j++)for(let i=0;i<90;i++)z+=m.terrainLevel(1480+i,-2800+j);return z}
+ const [,x,y,z,kind]=rendered[0],timed=before=>Math.min(...Array.from({length:7},()=>{before();const t=performance.now();land();return performance.now()-t}))
+ // A hoed square starts from a settled survey.
+ assert(m.edit(990,390,-51200001,19))
+ const level=land(),known=timed(()=>{}),stroke=timed(()=>assert.equal(m.edit(x,y,z,kind),0))
+ assert.equal(land(),level)
+ assert(stroke<known*2.5,`empty stroke resurveyed the land: ${stroke.toFixed(2)} ms against ${known.toFixed(2)} ms`)
+}
 // A hand stroke prepares exactly one cell with no tractor grading.
 const hoeTest=Function('m',brush.slice(brush.indexOf('function till('),brush.indexOf('// Explicit site preparation'))+`
  const fieldcraft={},rendered=[],uuid=()=>String(rendered.length),submit=()=>{}

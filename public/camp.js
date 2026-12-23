@@ -692,7 +692,7 @@ const fieldcraft=(()=>{
  function hitBuilding(look=false){
   if(!globalThis.collapse)return false
   const {u,v,w,ox,oy,oz}=forge.shovelRay()
-  return look?!!collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
+  return look?collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
  }
  function fracture(x,y,target){
   if(target?.terrain){
@@ -5453,6 +5453,10 @@ const fieldcraft=(()=>{
    return true
   }
   if(tree?.wood?.loose)return beamKey('KeyF')
+  if(!tree&&globalThis.collapse){
+   const {u,v,w,ox,oy,oz}=forge.shovelRay()
+   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true};return true}
+  }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
    if(c?.[248]===1&&!snake){
@@ -5672,7 +5676,7 @@ const fieldcraft=(()=>{
    return {name:titles[area]||area,children,examples,art:()=>craftPicture(covers[area]),note:children.length+' recipes'}
   })
   function labelForTool(key,name){return key==='torches'?'Two torches · Slot 4':name+' equipped'}
-  if(globalThis.gear)items.push({name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
+  if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
   if(supply())items.push({name:'Wood type',icon:'tree',note:'Choose for next build',
    children:woodNames.map((name,i)=>({name,art:'<svg viewBox="0 0 80 64"><circle cx="40" cy="32" r="29" fill="'+tones[i]+'"/><circle cx="40" cy="32" r="22" fill="#ffd58e"/><circle cx="40" cy="32" r="14" stroke="#ab6843" stroke-width="4" fill="none"/><circle cx="40" cy="32" r="5" fill="#ab6843"/></svg>',disabled:!unlimited()&&!bins[i],
@@ -5768,10 +5772,12 @@ const fieldcraft=(()=>{
    if(!button.hidden)items.push({key:id,name:$(label||id).textContent,icon,disabled:button.disabled,
     note:button.disabled?'Check campsite or supplies':'Use',choose:()=>button.click()})
   }
-  if(globalThis.gear)items.push({name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
+  if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
-  const food=globalThis.garden?.food?.()
-  if(food)items.push(food)
+  const food=globalThis.garden?.food?.(),farm=globalThis.farmland?.foods?.()||[]
+  if(farm.length)items.push({name:'Harvest',art:farm[0].art,note:farm.length+(farm.length===1?' crop':' crops')+' to eat or brew',
+   children:[...food?[{...food,name:'From your garden'}]:[],...farm]})
+  else if(food)items.push(food)
   if(requested?.gem!=null){
    itemDial.show({title:'Gems',items:items[2].children,at:requested.gem,exit:()=>packDial()})
    return
@@ -6007,10 +6013,10 @@ const fieldcraft=(()=>{
    if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
    lastSculpt=s.time;flashAt=s.time
    if(audio)trailSound('rock',.82)
-   // One held stroke brings down one building.
+   // One held stroke brings down one building or street thing.
    if(felled)return false
    const struck=collapse.strike(hit.wall,.6,true)
-   felled=!!m.metroLost?.(hit.wall.lot)
+   felled=collapse.finished(hit.wall)
    return struck
   }
   if(hit.area)return removeArea(hit.area,repeat)
@@ -6283,7 +6289,7 @@ const fieldcraft=(()=>{
   // A building in the way takes the beam itself, in every mode.
   const wall=!fire&&globalThis.collapse?.aim(from,ray,Math.min(60,target?reach:limit))
   if(wall){
-   target={wall,mode:trail.beamMode,label:'Building',data:[-1]}
+   target={wall,mode:trail.beamMode,label:collapse.title(wall),data:[-1]}
    hits.clear()
    if(firing&&trail.sweeping)removeTarget(true,true)
   }
@@ -6656,7 +6662,7 @@ const fieldcraft=(()=>{
   if(haul)return !nudge&&haulKey('place')
   if(!nudge&&globalThis.fieldItems?.holding)return !!globalThis.fieldItems.grab()
   if(!nudge&&haulable(focus))return liftTree(focus)
-  if(!carrying()&&focus?.stage!==3)return !nudge&&!!globalThis.fieldItems?.grab?.()
+  if(!carrying()&&focus?.stage!==3)return !nudge&&!!(globalThis.fieldItems?.grab?.()||globalThis.farmland?.use?.())
   if(nudge&&(carrying()||focus.loose||focus.board))return false
   if(!axeOut())trail.select(0)
   if(carrying()&&!preview)return true
@@ -7282,13 +7288,15 @@ const fieldcraft=(()=>{
   return {kit:moving?'':kitOf(b),post:vertical&&!moving,plank:b.kind===1,copy:!!moving?.copy,walls:!!moving?.walls,
    room:!!moving?.room,project:moving?.project?.project||'',door:!!preview?.doorFit,problem:preview?.problem||moving?.project?.problem||''}
  }
- return {prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ // A short reach toward something picked by hand.
+ const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
+ return {prepareImpact:()=>dynamics?.flush(true),reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=3.2&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
   return siteHint
  },prepareWood,collectBrush,inspectText,awardSample,undoSample,get rockHint(){
-   const name=inspectText(4.5).split(' · ')[0]
-   if((!name||name==='Built surface'||name==='Timber')&&hitBuilding(true))return 'Building · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to break':'Craft pickaxe in backpack')
+   const name=inspectText(4.5).split(' · ')[0];let struck
+   if((!name||name==='Built surface'||name==='Timber')&&(struck=hitBuilding(true)))return collapse.title(struck)+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(struck.thing?.state>=0?' to clear':' to break'):'Craft pickaxe in backpack')
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')

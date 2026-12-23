@@ -398,7 +398,9 @@ function provisional(p){
  }
  const {layer,pen,img}=previewSky,a=img.data
  const [r,u,f]=p.basis,h=Math.max(1,p.h),R0=well(p.body)[0],alt=1+h/R0
- const k=1-1/(alt*alt),fog=Math.exp(-h/27000),sun=p.sun
+ const k=1-1/(alt*alt),sun=p.sun
+ // Without air the first picture is a grey world under a black sky.
+ const bare=kind(p.body)===1||kind(p.body)===3,fog=bare?0:Math.exp(-h/27000)
  for(let j=0,l=0;j<126;j++){
   const y=(.5-(j+.5)/126)*p.fov
   for(let i=0;i<224;i++,l+=4){
@@ -410,7 +412,7 @@ function provisional(p){
     const mu=(alt*sun[2]+t*(p.light[2]+x*p.light[0]+y*p.light[1]))
     v=.09+(.6+.28*Math.exp(-disc*19))*smooth(-.09,.3,mu)
    }
-   a[l]=4+v*77;a[l+1]=9+v*165;a[l+2]=19+v*247;a[l+3]=255
+   a[l]=4+v*(bare?150:77);a[l+1]=(bare?5:9)+v*(bare?147:165);a[l+2]=(bare?9:19)+v*(bare?141:247);a[l+3]=255
   }
  }
  pen.putImageData(img,0,0)
@@ -596,7 +598,7 @@ function draw(){
   alpine.present(fresh,alpha)
   if(gpuRender){
    frame=fresh
-   if(alpha<1)gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
+   if(alpha<1||alpine.openSky?.(fresh))gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
   }else{
    if(alpha<1)requestScene()
    if(alpha<1&&!scene)ctx.drawImage(provisional(fresh),0,0,W,H)
@@ -622,6 +624,7 @@ function draw(){
  globalThis.worldEvents?.exposure?.(fresh)
  globalThis.instruments?.begin()
  forge.draw(fresh);flightDeck.draw(fresh)
+ alpine.bootGrains?.(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  alpine.suitLayer(fresh,alpha,ctx,W,H)
  // A photo keeps the scene and the weather, without labels or the HUD.
@@ -946,7 +949,9 @@ function loop(timestamp){
 // long task in this very frame. Coalesce an early input draw and the
 // scheduled draw into at most one update per browser display opportunity.
 function reportFrame(source,elapsed){
- if(typeof pacing!=='undefined')pacing.sample(performance.now(),elapsed+extraWork,source||earlyScene)
+ const now=performance.now()
+ if(typeof pacing!=='undefined')pacing.sample(now,elapsed+extraWork,source||earlyScene)
+ if(source||earlyScene)globalThis.fpsCounter?.frame(now)
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
@@ -957,7 +962,9 @@ function tick(t,early=false){
   if(!paused){
    const start=performance.now()
    godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
-   globalThis.eventWatch?.sample(t,performance.now()-start)
+   const now=performance.now()
+   globalThis.eventWatch?.sample(t,now-start)
+   globalThis.fpsCounter?.frame(now)
   }
   return
  }
@@ -974,7 +981,10 @@ function tick(t,early=false){
   const browsing=panel==='chartPanel'&&!travelling
   // The still map pauses scene sampling. Count rendered travel frames
   // so the entire trip isn't reported as one stall.
-  if(browsing&&!staticMap&&typeof pacing!=='undefined')pacing.invalidate()
+  if(browsing&&!staticMap){
+   if(typeof pacing!=='undefined')pacing.invalidate()
+   globalThis.fpsCounter?.reset()
+  }
   staticMap=browsing
   if(browsing||travelling){
    updateAudio(null,true)
@@ -1064,6 +1074,7 @@ function tick(t,early=false){
   }
   alpine.footprints?.(s,fullStep)
   const source=draw()
+  globalThis.voyage?.step(s,frame)
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
   const elapsed=performance.now()-workStart
   if(early){
@@ -1076,6 +1087,7 @@ function tick(t,early=false){
 }
 let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
 let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
+let weatherBeds,squall
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
 let underwaterAudio=false,outsideBus,blastBus,blastFilter,blastMaster,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // A shared short attack keeps both noise and resonant strikes free of
@@ -1315,9 +1327,11 @@ function startAudio(){
   listenerScene=globalThis.fieldAudio?.scene?.(ac,engine,fxBus)
   cabin=band(136,fxBus,9);exhaust=band(130,fxBus);wind=band(630);buffet=band(215);sub=band(51,fxBus)
   currentSound=band(1040);shower=band(2100);rumble=band(64);brise=band(540)
+  squall=band(165)
   immersion=band(245,fxBus);grit=band(1790,fxBus)
   src.start()
   beds=globalThis.fieldAudio?.beds?.(ac,{stream:outsideBus,rain:outsideBus,fire:outsideBus})
+  weatherBeds=globalThis.weatherAudio?.beds(ac,fxBus)
   globalThis.fieldAudio?.load(ac)
  }
  ac.resume();updateAudio()
@@ -1420,6 +1434,17 @@ function fieldVoices(now,volume,high){
   voice.connect(vol);vol.connect(outsideBus);voice.start(t);voice.stop(t+duration+.005)
  }
 }
+// Where the listener stands decides what the weather sounds like. See
+// weather-audio.js. Null keeps the plain mix without an engine.
+function hearSurroundings(buried){
+ const m=alpine.hydro?.()
+ if(!globalThis.weatherAudio||!m?.ceiling)return null
+ const [x,y]=alpine.local(s),jump=s.walk?s.jump||0:s.h||0
+ const feet=(Number.isFinite(s.feet)&&s.walk?s.feet:m.terrainLevel(x,y))+jump
+ const at=weatherAudio.room(m,x,y,feet,feet+1.6-(s.crouch||0),buried)
+ at.x=x;at.y=y;at.z=feet
+ return at
+}
 function updateAudio(input,frozen=false){
  if(!ac)return
  // A suspended clock stands still. One-shots scheduled on it would all
@@ -1438,14 +1463,17 @@ function updateAudio(input,frozen=false){
  underwaterAudio=submerged
  const height=Math.max(0,(s.walk?s.jump:s.h)||0)
  const nearby=surface&&height<65&&!buried&&!submerged
- const indoors=nearby&&alpine.indoors
+ const space=onFoot&&(nearby||buried)&&!submerged?hearSurroundings(buried):null
+ const shell=space&&!buried?weatherAudio.cabin(car,!s.third):null
+ const heard=space?weatherAudio.mix(shell?Math.min(shell.open,space.open):space.open,buried):null
+ const indoors=space?space.covered&&space.open<.3:nearby&&alpine.indoors
  const nearGround=nearby?smooth(65,5,height):0
  const village=nearGround>.4&&festive&&Math.hypot(...alpine.local(s))<70
  const ground=height<8000&&!s.trip?alpine.height(s):0
  const {air,rush}=submerged?{air:0,rush:0}:soundAir(s,height,ground)
- // Seal all outdoor sources together. The pilot hears local footsteps,
+ // Dull all outdoor sources together, by how open the place is. The pilot hears local footsteps,
  // impacts and drips through a separate path with a cave reflection.
- const outside=buried||submerged?0:Math.min(1,air*3)*(indoors?.27:s.walk?1:.79),opening=indoors?980:s.walk?16000:4200
+ const outside=submerged?0:heard?Math.min(1,air*3)*heard.level:buried?0:Math.min(1,air*3)*(indoors?.27:s.walk?1:.79),opening=heard?heard.hz:indoors?980:s.walk?16000:4200
  // A close blast leaves the ears dull for a few seconds.
  const dull=globalThis.blastAudio?.deafness(now)||0,hearing=dull?16000*.02**dull:16000
  globalThis.blastAudio?.flyby(ac,globalThis.worldEvents?.aircraft?.(),outsideBus)
@@ -1484,8 +1512,22 @@ function updateAudio(input,frozen=false){
  // The weather renderer enables rain only on worlds with this climate.
  const wet=air&&!s.trip&&(surface||kind(s.body)===11)?smooth(4100,1800,height)*(s.rain||0):0
  const delay=(weatherTime(s)+3.03)%flashPeriod(s)-.76
- const drops=beds?.level('rain',.62*wet,now,.3)
- shower.level.setTargetAtTime((drops?.035:.14)*wet,now,.21)
+ // Snow falls without a patter and hail knocks. Under cover the nearest
+ // drops land overhead instead: on a roof, a cabin, the hull or leaves.
+ const kindNow=surface&&globalThis.weatherAudio&&wet>.02?weatherAudio.fall(alpine.hydro?.(),space?.y??alpine.local(s)[1],(space?.z??ground)+1.6,stormKind(s),s.body):'rain'
+ const pour=kindNow==='snow'?.03*wet:kindNow==='hail'?.4*wet:wet
+ const near=space?1-.3*(space.covered?1:.5*space.leaves):1
+ const drops=beds?.level('rain',.62*pour*near,now,.3)
+ shower.level.setTargetAtTime((drops?.035:.14)*pour*near,now,.21)
+ if(weatherBeds){
+  const solid=kindNow==='snow'||submerged?0:wet*(kindNow==='hail'?1.5:1),roofed=space?.covered
+  const hull=!s.walk&&surface?globalThis.shipCabin?.active||firstPerson?.5:.12:0
+  weatherBeds.level('roof',solid*(roofed&&!shell?.62/(1+(space.roof/6)**2):0),now)
+  weatherBeds.level('metal',solid*(roofed?0:.5*(shell?.metal??hull)),now)
+  weatherBeds.level('leaves',solid*(shell?0:.32*(space?.leaves||0)),now)
+  weatherBeds.level('hail',kindNow==='hail'&&!submerged?wet*(heard?heard.level:.5)*(roofed?.35:.8):0,now)
+  weatherBeds.hz(roofed||shell?1500+6500*Math.min(1,2*(shell?shell.open:space.open)):8000,now)
+ }
  // One recorded clap follows each flash. The old swell stays beneath it.
  const strike=wet*(s.charge||0)
  if(delay>0&&lastFlash<=0&&strike>.05)globalThis.fieldAudio?.play(ac,'thunder',.88+.24*Math.random(),Math.min(1,strike),outsideBus)
@@ -1493,9 +1535,13 @@ function updateAudio(input,frozen=false){
  rumble.level.setTargetAtTime(delay>0?strike*(beds?.ready?.4:1.64)*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,now,.12)
  const flutter=.89+.066*Math.sin(now*1.79)+.041*Math.sin(now*4.23)
  const walking=s.walk&&!s.wings
- const weather=nearGround&&alpine.severe?.095:walking?.035:.025
+ // A funnel or a wall of dust roars from where it is, and louder as it nears.
+ const storm=nearGround&&!submerged&&alpine.severe&&globalThis.weatherAudio?weatherAudio.gale(...alpine.local(s),alpine.funnel,alpine.dustWall):null
+ const calm=walking?.035:.025,weather=storm?calm+.075*storm.wind:nearGround&&alpine.severe?.095:calm
+ squall.level.setTargetAtTime(storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0,now,.35)
+ squall.hz.setTargetAtTime(150+(storm?70*storm.roar+22*Math.sin(now*.53):0),now,.4)
  brise.level.setTargetAtTime(air*weather*(.87+(walking?.105:.21)*Math.sin(now*.85)),now,.22)
- brise.hz.setTargetAtTime(345+175*flutter+210*wet,now,.4)
+ brise.hz.setTargetAtTime(345+175*flutter+210*wet+(storm?900*storm.hiss:0),now,.4)
  wind.level.setTargetAtTime(.135*rush*flutter,now,walking?.42:.23)
  wind.hz.setTargetAtTime(290+645*rush*flutter,now,.16)
  const shake=walking||typeof motionFx==='undefined'?0:motionFx.air*Math.min(1,air)
@@ -1597,6 +1643,7 @@ function menu(v,help=false,keep=false){
 }
 let settingsReturn=null
 function setPaused(v){
+ globalThis.fpsCounter?.reset()
  if(typeof pacing!=='undefined')pacing.invalidate()
  if(typeof costScope!=='undefined')costScope.invalidate()
  paused=v;lastTime=performance.now();earlyScene=null;extraWork=0

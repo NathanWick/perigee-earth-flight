@@ -10,6 +10,8 @@ Run `node source/test-water-scenarios.mjs` from the repository root after buildi
 | Dam the river, then cut through the crest | The upstream level rises, the downstream bed dries and the breach restores flow. |
 | Cut a 12 km radius basin at (−239700, 355000) beside the Colorado River | Inland ground stays dry until the front arrives, then fills to the 89 m waterline. A mesh sampled while dry must show the arriving water without a camera change. |
 | Connect three overlapping dry excavations to the Colorado impact | Gauges at 0, 7, 12.5, 17.7 and 23 km become wet in order. Reload mid-flow, then after equilibrium. Extend a filled cut and check that the next surge starts at the wet edge. |
+| Dig a 20 m wide pit beside the duck pond at Terrace Farms (−15, 76) | The pond, 497 m³, runs into the pit and both share one surface. A pit saved before the fix fills after loading. |
+| Dig through the brook in the great hall at (13205180, −4996837) | The brook falls into the pit, which fills to its lowest rim at 285.5 m. The hall and the bed below stay dry. |
 | Excavate a deep pit east of the spring-fed cavern at (−131072, 157), then open a higher channel | The lake level falls. At 10 seconds a continuous waterfall reaches the receiving pool. At 35 seconds the pit holds more water. Total volume grows only by the spring inflow. |
 
 Inspect both simulation and rendering. The runner checks the actual water triangles from overhead and side cameras against measured water levels. For shader or visibility changes, also review in-game images from both directions and below the surface. Mesh checks alone cannot detect final shading or depth-buffer errors.

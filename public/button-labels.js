@@ -25,9 +25,9 @@ globalThis.buttonLabels=(()=>{
   ['#seedDone',()=>!s.wings&&!globalThis.garden?.choosing?'B':'','Done'],
   ['#fieldGuide .fg-pin','A'],
   ['#miniOpen',wideMap],
-  ...['godToggle','godSitesToggle','godHome','godBack','godParent','godLayout','godRepeat','dialCore','godSmall','godBig','godUndo','godApply','godFlow',
-   'eventUndo','eventWatch','eventSpeed','eventHarm','eventCount','eventMap','eventAdd','eventEnd'].map(id=>['#'+id,god(id)]),
-  ['#farmPlant',()=>globalThis.garden?.choosing?s.wings&&!globalThis.godMode?.active?'':'B':'RT']
+  ...['godToggle','godSitesToggle','godFly','godClouds','godHome','godBack','godParent','godLayout','godRepeat','dialCore','godSmall','godBig','godUndo','godApply','godFlow',
+   'eventUndo','eventWatch','eventGround','eventOrder','eventRate','eventSpeed','eventHarm','eventCount','eventMap','eventAdd','eventEnd'].map(id=>['#'+id,god(id)]),
+  ['#farmPlant',()=>globalThis.garden?.choosing?s.wings&&!globalThis.godMode?.active?'':'B':globalThis.godMode?.active?'A':'RT']
  ]
  // Help written for a keyboard, with its controller version in the page.
  const sentences=new Map()

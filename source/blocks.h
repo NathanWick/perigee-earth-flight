@@ -173,6 +173,7 @@ API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
 }
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
+ if(mat==237){stored=false;return metro::smash(x,y,z);}
  if(mat==236){bedCache::brush(x,y,1,true);stored=false;return metro::raze(x+.5f,y+.5f);}
  if(mat>=20&&mat<=31)bedCache::brush(x,y,sculpt::brushRadius(z,mat)+3,true);
  else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:z>=1000000?8:4);
@@ -203,7 +204,12 @@ API(edit) int edit(int x,int y,int z,int mat){
    // This tag changes the colour and ground cover only.
    bedCache::till(x,y);
    if(n)stored=false;
-  }else if(n){stored=false;bedCache::brush(x,y,6,true);runoff::changed(x,y,4);}
+  }else{
+   // Plow strokes overlap, so many land on soil that is already tilled.
+   // Name the spot even then: a revision without one refreshes the world.
+   bedCache::brush(x,y,n?6:0,true);
+   if(n){stored=false;runoff::changed(x,y,4);}
+  }
   return n;
  }
  if(mat==43){

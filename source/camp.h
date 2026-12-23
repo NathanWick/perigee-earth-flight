@@ -738,7 +738,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 U skinTone(int style,float code);
 #include "people.h"
 #include "outfits.h"
-float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch
+float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
@@ -905,7 +905,12 @@ float bootRoll(float fore,float weight){
  float s=mx(-1,mn(1,(fore+.01f)/.34f));
  return weight*(.36f*sm(.42f,1,s)-.66f*sm(-.22f,-1,s));
 }
+// Dust that has settled on the player's own boots, 0 to 1, and its colour.
+float dustCoat=0;V dustTone={176,173,166};
+API(bootDust) void bootDust(float amount,float r,float g,float b){dustCoat=sat(amount);dustTone={r,g,b};}
+extern bool guestStance;
 void suitLeg(int style,V a,V b,V c,V toe,V r,int k){
+ const float coat=guestStance||pilot[0]==4?0:dustCoat;
  auto kit=livery(style);
  V suit=rgb(kit.cloth),panel=rgb(kit.shell),dark=rgb(kit.sole),gold=rgb(kit.trim);
  float w=style?.88f:1.f;
@@ -918,10 +923,12 @@ void suitLeg(int style,V a,V b,V c,V toe,V r,int k){
  figure::Band q[]={{-.05f,.056f*w,.056f*w,0,calf},{-.018f,.086f*w,.086f*w,0,calf},{.06f*len,.091f*w,.090f*w,0,calf},
   {.16f*len,.093f*w,.096f*w,.007f*back,calf},{.16f*len,.099f*w,.102f*w,.007f*back,panel},{.32f*len,.099f*w,.108f*w,.014f*back,panel},
   {.60f*len,.083f*w,.087f*w,.006f*back,panel},{.60f*len,.088f*w,.091f*w,.006f*back,gold},{.66f*len,.086f*w,.088f*w,.004f*back,gold},
-  {.66f*len,.080f*w,.082f*w,.004f*back,dark},{.88f*len,.074f*w,.076f*w,0,dark},{len+.02f,.066f*w,.068f*w,0,dark}};
+  {.66f*len,.080f*w,.082f*w,.004f*back,mix(dark,dustTone,.34f*coat)},{.88f*len,.074f*w,.076f*w,0,mix(dark,dustTone,.6f*coat)},{len+.02f,.066f*w,.068f*w,0,mix(dark,dustTone,.72f*coat)}};
  figure::loft(b,axis,out,q,12,10);
  V high=norm(cross(r,toe));if(dot(high,axis)>0)high=high*-1;
- figure::boot(c,toe,high,r,style?.94f:1.04f,dark,mix(dark,rgb(0x05090f),.5f),style?panel:mix(suit,panel,.35f));
+ // It lies thickest on the sole and the toe and thins out up the shin.
+ V cap=style?panel:mix(suit,panel,.35f);
+ figure::boot(c,toe,high,r,style?.94f:1.04f,mix(dark,dustTone,.74f*coat),mix(mix(dark,rgb(0x05090f),.5f),dustTone,.92f*coat),mix(cap,dustTone,.86f*coat));
  // Knee guard sits on the front of the joint and turns with the shin.
  V face=figure::across(toe,axis,high),guard=b+axis*.012f+face*(.071f*w);
  plate(guard,r*(.062f*w),axis*(-.078f*w),face*.030f,panel);
@@ -1089,7 +1096,7 @@ void legs(V o,Motion &m){
    V ankle=a-u*(.795f-.11f*lead-.1f*ascent)
      +f*(k*(.165f+.092f*ascent)-.046f)+r*(k*.039f);
    // A long drop loses the tidy tuck. The legs tread air out of step.
-   float tread=T*7.4f+(k>0?0:2.6f);
+   float tread=T*7.4f*(1-pilot[63])+(k>0?0:2.6f);
    ankle=mix(ankle,a-u*(.69f+.085f*sin1(tread))+f*(.24f*cos1(tread)-.03f)+r*(k*.09f),pilot[59]);
    c=mix(c,ankle,m.jump);
    // Reconstruct the knee from the boot so the shin doesn't stretch.
@@ -1222,7 +1229,7 @@ void legs(V o,Motion &m){
     hand=mix(hand,b+lower*.34f,m.jump);
     if(pilot[59]>0){
      // Arms wide and circling for balance, until the ground is close.
-     float turn=T*6.3f+k*1.9f,w=pilot[59]*(1-m.brace)*m.jump;
+     float turn=T*6.3f*(1-pilot[63])+k*1.9f,w=pilot[59]*(1-m.brace)*m.jump;
      upper=norm(r*k+u*(.12f+.42f*sin1(turn))+f*(.46f*cos1(turn)));
      lower=norm(r*(k*.52f)+u*(.66f+.34f*sin1(turn-.7f))+f*(.52f*cos1(turn-.7f)));
      b=mix(b,a+upper*.32f,w);hand=mix(hand,b+lower*.33f,w);
@@ -1391,7 +1398,7 @@ struct Heft {
    float turn=a-yaw;turn-=TAU*fl(turn/TAU+.5f);
    float pace=sat(params[129]*.28f);
    float goalX=mx(-.050f,mn(.050f,-.011f*turn/dt))+.018f*pace*sin1(pilot[5]-.35f);
-   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9));
+   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9*(1-pilot[63])));
    float ease=1-1/(1+12*dt+60*dt*dt);
    x+=(goalX-x)*ease;y+=(goalY-y)*ease;
    if(tool!=now)drawn=T;
@@ -1438,6 +1445,12 @@ void leanGear(){
 // Set while a crew member borrows the rig. Their tools follow their own aim,
 // never the tilt of the camera that happens to be watching them.
 bool guestStance=false;float guestPitch=0;
+// First vertex of the foreground: what the player holds up to the eye. Both
+// renderers bring it forward in depth, so a trunk or a wall that the arm
+// passes through never cuts it into pieces.
+constexpr int Nothing=1<<30;
+int inFront=Nothing;
+API(foreground) int foreground(){return mn(inFront,count);}
 void handGeometry(){
  Supple rig;
  instrument[5]=0;pocket::clear();
@@ -1451,6 +1464,9 @@ void handGeometry(){
  space(eye,0,1,0);
  Motion motion;
  if(pilot[0]&&!portable::task[0]&&(pilot[4]||pilot[19]||front.z<-.42f))legs(body,motion);
+ // Hands and tools at the eye are closer than anything they can bump into.
+ // A saw in its cut, a carried load and a held knot stay part of the world.
+ if(!pilot[4]&&!guestStance&&pilot[0]<2&&sawing[9]<=0&&portable::task[0]<=0&&!carry::active())inFront=count;
  if(pilot[0]>=3||(pilot[10]>0&&!flightGrip(1)&&!flightGrip(-1))||pilot[19]||motion.freeHands||pocket::state[2]&&!pilot[4]){modelTail={};return;}
  if(pilot[0]&&pilot[23]){
   V r=norm(V{right.x,right.y,0}),f={-r.y,r.x,0};
@@ -1866,7 +1882,7 @@ void handGeometry(){
    if(pilot[59]>0||pilot[7]>0){
     // In the air the arms lift away from the body. A long fall sets them
     // circling, and they come back in as the ground nears.
-    const float air=pilot[7]*(1-.75f*pilot[34]),w=mx(.42f*air,pilot[59]*(1-.6f*pilot[34])),turn=T*6.3f+k*1.9f;
+    const float air=pilot[7]*(1-.75f*pilot[34]),w=mx(.42f*air,pilot[59]*(1-.6f*pilot[34])),turn=T*6.3f*(1-pilot[63])+k*1.9f;
     const float lifted=.10f*mx(0,pilot[35])*air;
     V g=at(k*(.62f+.10f*w+.07f*pilot[59]*cos1(turn)),-1.f+.36f*w+lifted+.12f*pilot[59]*sin1(turn)-.10f*pilot[33],.47f+.03f*pilot[59]*cos1(turn));
     V elbow=g-front*.18f-up*(.23f-.03f*w)-right*(k*.02f);

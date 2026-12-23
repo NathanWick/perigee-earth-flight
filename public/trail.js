@@ -1227,7 +1227,8 @@ const trail=(()=>{
   const version=m.impactVersion?.()
   if(!stations||stationRevision!==version){
    stationRevision=version
-   stations=roster.map(shelter).filter(Boolean)
+   // The village and its guards are on the Earth.
+   stations=globalThis.groundId?[]:roster.map(shelter).filter(Boolean)
   }
   const posts=new Map(sites.map(o=>[o.id,o]))
   sites=stations.map(o=>({...o,z:m.footing(o.x,o.y,m.terrainLevel(o.x,o.y)+1.5)}))
@@ -2335,6 +2336,13 @@ const trail=(()=>{
    actions=[[gamepad?pad.legend('A'):mobileDisplay?'Tap':'Enter',loose.label]]
    if(loose.canTake)actions.push([gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E','Pick up'])
   }
+  // A crop answers only when nothing else is in reach.
+  const crop=!actions.length&&enabled()&&!hidden&&!panel&&!paused&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
+   !globalThis.garden?.walking&&globalThis.farmland?.target
+  if(crop){
+   name=crop.name+(crop.count?' · '+crop.count+' picked':'')
+   actions=[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'F','Pick']]
+  }
   const rideable=enabled()&&!hidden&&!paused&&!panel&&typeof buggy!=='undefined'&&buggy.nearby?.()
   if(rideable&&!loose?.canTake){
    name=buggy.label(rideable)
@@ -2351,12 +2359,13 @@ const trail=(()=>{
    if(name){const title=document.createElement('strong');title.textContent=name;prompt.append(title)}
    for(const [key,label] of actions){
     const ride=label==='Ride',select=label==='Adopt'||label==='Collect'
-    const row=document.createElement(ride||select||label==='Get in'||label==='Check'||label===loose?.label||(loose?.canTake||lift)&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
+    const row=document.createElement(ride||select||label==='Get in'||label==='Pick'||label==='Check'||label===loose?.label||(loose?.canTake||lift)&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
     cap.textContent=key
     row.append(cap,' '+label)
     if(label===loose?.label)row.onclick=()=>loose.use()
     if(loose?.canTake&&label==='Pick up')row.onclick=()=>loose.take()
     else if(lift&&label==='Pick up')row.onclick=()=>fieldcraft.padMove()
+    if(label==='Pick')row.onclick=()=>farmland.use('tap')
     if(label==='Get in')row.onclick=()=>buggy.board()
     if(label==='Check')row.onclick=assess
     if(ride){row.className='rideAction';row.onclick=()=>companions.quickRide()}

@@ -67,7 +67,7 @@ bool scene(){
  cutX=maskX;cutY=maskY;
  layer(Blocks);landStart=landEnd=0;blockEnd=count;raster(0,count);
  count=blockEnd=0;
- layer(Village);layer(Trees);if(!insideRock){drawShip();if(h<36)flora();}raster(0,count);
+ layer(Village);layer(Trees);if(!insideRock){drawShip();if(h<36){flora();farmland::cropDraw();}}raster(0,count);
  interaction::used=0;
  // The city needs the whole buffer, so it has a pass of its own.
  if(!insideRock){count=0;metro::draw();raster(0,count);}

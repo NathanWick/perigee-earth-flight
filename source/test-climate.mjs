@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const source=n=>readFileSync('public/'+n+'.js','utf8')
-const nodes={},$=id=>nodes[id]??={style:{setProperty(){},removeProperty(){}},classList:{add(){},toggle(){}},append(){},setAttribute(){},getAttribute(){}}
+const nodes={},$=id=>nodes[id]??={style:{setProperty(){},removeProperty(){}},classList:{add(){},toggle(){}},append(){},replaceChildren(){},setAttribute(){},getAttribute(){}}
 const s={walk:true,third:false,body:0,time:0,rain:0,lat:33.31*Math.PI/180,lon:-111.7462*Math.PI/180,jump:0}
 const shots=[],poses=[],skySteps=[]
 const mesh=Object.create(m,{eventPose:{value:(...args)=>{poses.push(args);m.eventPose(...args)}}})
@@ -74,7 +74,7 @@ assert.equal(skySteps.at(-1),1)
 function launch(id,x){
  events.setup(true);events.select(id)
  events.pick([x,0],assert.fail,()=>{})
- events.pick([415,-250],assert.fail,()=>{})
+ events.pick([415,-250],assert.fail,()=>events.commit())
  events.arrival()
  assert(events.active&&!garden.clockBlocked)
 }

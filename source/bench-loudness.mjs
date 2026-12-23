@@ -15,6 +15,9 @@ globalThis.fieldClips={};${existsSync(root+'/public/audio/clips.js')?js('audio/c
 ${existsSync(root+'/public/audio/foley.js')?js('audio/foley'):''}
 ${js('field-audio')}
 ${existsSync(root+'/public/blast-audio.js')?js('blast-audio'):''}
+${existsSync(root+'/public/weather-audio.js')?js('weather-audio'):''}
+// Scenes describe a place instead of building one.
+if(globalThis.weatherAudio){weatherAudio.room=(...a)=>a[0].place||{open:1,covered:false,roof:Infinity,leaves:0}}
 globalThis.scene=async(play,seconds)=>{
  const rate=48000,offline=new OfflineAudioContext(2,rate*seconds,rate)
  const AudioContext=function(){return offline}
@@ -28,9 +31,10 @@ globalThis.scene=async(play,seconds)=>{
  const local={buried:false,z:0,material:5,water:0,shore:9999}
  const fieldcraft={fireRange:Infinity,night:false}
  const alpine={region:()=>0,shore:()=>local.shore,height:()=>local.z,belowRock:()=>local.buried,local:()=>[0,0],
-  hydro:()=>({surfaceMaterial:()=>local.material,waterDepth:()=>local.water,caveDrips:()=>true})},$=()=>({setAttribute(){}})
+  severe:false,funnel:null,dustWall:null,
+  hydro:()=>({place:local.place,ceiling:()=>1e4,terrainLevel:()=>0,memory:{buffer:new Float32Array([local.cold?-5:18]).buffer},climateSample:()=>0,surfaceMaterial:()=>local.material,waterDepth:()=>local.water,caveDrips:()=>true})},$=()=>({setAttribute(){}})
  `)}+${JSON.stringify(engine)}+${JSON.stringify(`
- return {start:startAudio,trailSound,updateAudio,local,fieldcraft,get s(){return s},
+ return {start:startAudio,trailSound,updateAudio,local,alpine,fieldcraft,get s(){return s},
   ship(h){s=initial();setGeo(s,0,0,0,h);s.v=0;s.vel=[0,0,0];return s}}`)})(AudioContext)
  game.start();await loaded;await globalThis.blastAudio?.warm(offline);fieldAudio.load=load
  for(let i=1;i<seconds*12.5;i++){
@@ -60,6 +64,16 @@ globalThis.scenes={
  'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'nuclear 1 km':boom('nuclear',1000,3),'nuclear 15 km':boom('nuclear',15000,5),'bomber passing':[24,(g,t,at)=>{const y=-900+68*t,d=Math.hypot(y,300);globalThis.worldEvents={aircraft:()=>({range:d,away:68*y/d,behind:y/d,pan:.3,left:30,count:1})}}],'bomber 3 km away':[8,()=>{globalThis.worldEvents={aircraft:()=>({range:3000,away:-60,behind:-.9,pan:.3,left:30,count:1})}}],'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
  meadow:steady((s,l)=>{}),'river bank':steady((s,l)=>{l.shore=3}),campfire:steady((s,l,g)=>{g.fieldcraft.fireRange=2.5}),
  rain:steady(s=>{s.rain=.8}),storm:steady((s,l,g,t)=>{s.rain=1;s.charge=1;s.time=1+t},14),
+ 'rain under a canopy':steady((s,l)=>{s.rain=.8;l.place={open:.61,covered:true,roof:7.5,leaves:0}}),
+ 'rain on a stall':steady((s,l)=>{s.rain=1;l.place={open:.88,covered:true,roof:1.4,leaves:0}}),
+ 'rain in a house':steady((s,l)=>{s.rain=.8;l.place={open:.06,covered:true,roof:5.9,leaves:0}}),
+ 'rain under a tree':steady((s,l)=>{s.rain=.8;l.place={open:1,covered:false,roof:Infinity,leaves:1}}),
+ 'rain in a truck':steady(s=>{Object.assign(s,{rain:.8,east:0,north:0,rover:{heading:0}})}),
+ hail:steady(s=>{Object.assign(s,{rain:1,climate:7})}),
+ 'hail on a roof':steady((s,l)=>{Object.assign(s,{rain:1,climate:7});l.place={open:.06,covered:true,roof:3,leaves:0}}),
+ snowfall:steady((s,l)=>{s.rain=1;l.cold=true}),
+ 'tornado 30 m':steady((s,l,g)=>{Object.assign(s,{rain:1,charge:1,climate:6});Object.assign(g.alpine,{severe:true,funnel:[0,30,5]})}),
+ 'inside a haboob':steady((s,l,g)=>{s.climate=5;Object.assign(g.alpine,{severe:true,dustWall:[-90,5]})}),
  'personal flight':steady(s=>{Object.assign(s,{wings:true,jump:60,v:80})}),'terminal dive':steady(s=>{Object.assign(s,{wings:true,jump:400,v:260,jv:-260})}),
  'roadster 120 mph':steady(s=>{Object.assign(s,{v:54,east:0,north:54,rover:{roadster:true,heading:0}})}),tractor:steady(s=>{Object.assign(s,{v:8,east:0,north:8,rover:{tractor:true,heading:0}})}),
  'ship burn':[6,(g,t,at)=>{if(!g.input){g.ship(300);g.input={forward:1}};Object.assign(g.s,{thrust:1,free:true,v:200,h:300,landed:false})}],

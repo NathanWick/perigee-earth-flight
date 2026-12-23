@@ -93,7 +93,7 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
   for(const v of p.basis)assert(Math.abs(Math.hypot(...v)-1)<1e-9)
   return Math.acos(Math.min(1,p.basis[2][1]))}
  const launch=()=>{
-  api.stop();api.setup(true);api.select(1);api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>{});api.arrival();buzzes.length=0
+  api.stop();api.setup(true);api.select(1);api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>api.commit());api.arrival();buzzes.length=0
  }
  const watch=seconds=>{let most=0;for(let i=0;i<seconds*60;i++){api.step(s,1/60);most=Math.max(most,tilt())}return most}
  launch()
@@ -105,7 +105,7 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
  assert.equal(buzzes.filter(b=>!b[1]).length,1)
  watch(9);assert.equal(tilt(),0,'steady again')
  // An asteroid turns to light on contact too, weaker than a bomb.
- api.stop();api.setup(true);api.select(0);here=[415,-300];api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>{});api.arrival()
+ api.stop();api.setup(true);api.select(0);here=[415,-300];api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>api.commit());api.arrival()
  for(let i=0;i<9000&&!(api.blasts()[0]?.time>=0);i++)api.step(s,1/60)
  lit.length=0;api.exposure({walk:true,h:1.72,basis:[null,null,[0,1,0]]})
  assert(lit[0]>.2&&lit[0]<.85,'impact flash '+lit[0]);here=[415,-1250]
@@ -120,11 +120,12 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
   const z=m.terrainLevel(x,y),drop=Math.max(...[[250,0],[-250,0],[0,250],[0,-250]].map(([a,b])=>m.terrainLevel(x+a,y+b)-z))
   slopes.push([drop,x,y])
  }
+ let bursts=0
  slopes.sort((a,b)=>b[0]-a[0]);assert(slopes[0][0]>150,'a real mountain side')
  for(const [,x,y] of [...slopes.slice(0,8),[0,415,0]])for(const side of [-1,1]){
   here=[x,y+side*1500];api.stop();api.setup(true);api.select(1)
   let refused=false;api.pick([x,y],()=>refused=true,()=>{});if(refused||!api.locked)continue
-  api.pick(here,()=>refused=true,()=>{});if(refused)continue
+  api.pick(here,()=>refused=true,()=>api.commit());if(refused)continue
   api.arrival()
   let q,near=Infinity,least=Infinity,coming=0,going=0
   for(let i=0;i<60*90&&!(q?.time>48);i++){
@@ -141,7 +142,9 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
   }
   assert(going>20&&least>150,'the aircraft leaves '+[going,coming,least|0,near|0,x,y,side,q.burst|0])
   if(side<0)assert(coming>0||near>least+100,'and was heard coming')
+  bursts++
  }
+ assert(bursts>=10,'most sites are open')
 }
 console.log('Ground shudder, shock and soft setting passed')
 
