@@ -1111,7 +1111,7 @@ const pad=(()=>{
       const b=$(id)
       if(b?.hidden===false&&b.onclick){b.click();return}
      }
-     notify('Aim at wood to lift it');return
+     notify('Aim at something to pick it up');return
     }else if(kit.removing&&pressed[2]){
      forge.undo(trail.beamMode&&trail.beamMode!=='Clear'?'beam':'remove');return
     }else if(kit.binding){

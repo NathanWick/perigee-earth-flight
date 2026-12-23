@@ -70,11 +70,12 @@ V treeLeaf(int kind,U id,float x,float y,float z){
  if(climate::enabled&&(kind==6||kind==14))base=mix(base,rgb(0x427835),.78f);
  return succession::foliage(base,id,x,y,z,succession::Tree,kind);
 }
-void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,float transition){
+void canopy(int kind,float x,float y,float z,float ht,float d,U site,bool stump,float transition,U id,float turn){
+ // The shape may come from a shared model. Colour belongs to the site.
  float k=ht*treeCover(d);
  if(k<.06f)return;
- space({x,y,z},id%23,k,d);
- V bark=rgb(treeBark(kind)),leaf=treeLeaf(kind,id,x,y,z);
+ space({x,y,z},id%23+turn,k,d);
+ V bark=rgb(treeBark(kind)),leaf=treeLeaf(kind,site,x,y,z);
  bool palm=kind==9||kind==2||kind==7,flat=kind==3||kind==5||kind==12,cactus=kind==1;
  if(kind==10||kind==15){axisX=axisX*.60f;axisY=axisY*.64f;axisZ=axisZ*1.12f;}
  if(cactus){
@@ -100,7 +101,11 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,fl
   surface(origin-a,origin+a,top,bark);surface(origin-b,origin+b,top,bark);
  }
  float wood=k*grove::girth(x,y,ht);
- if(close>.001f)grove::trunk(pos(0,0,-.08f),top,wood*.035f*close,wood*.014f*close,bark,d<90?7:4,z,d,stump);
+ // The trunk is measured with its girth already. Only its top follows.
+ const bool shaped=grove::shaped;grove::shaped=false;
+ const V crest=shaped?grove::shape(top):top;
+ if(close>.001f)grove::trunk(pos(0,0,-.08f),crest,wood*.035f*close,wood*.014f*close,bark,d<90?7:4,z,d,stump);
+ grove::shaped=shaped;
  // Small horizontal lenticels follow the taper of the original trunk.
  // Clip individual marks at the wound instead of hiding a whole band.
  if((kind==10||kind==11)&&d<36*treeScale()&&!shadowPass){
@@ -108,8 +113,8 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U id,bool stump,fl
   V base=pos(0,0,-.08f);
   float kerf=grove::atHeight(x,y)*(stump&&grove::cell(fl(x),fl(y)).chipped?.51f:1.f);
   for(int i=0;i<58;i++){
-   float u=.102f+.65f*rand1(id+11*i),a=TAU*rand1(id+11*i+1);
-   V mid=mix(base,top,u);float height=mid.z-z;
+   float u=.102f+.65f*rand1(id+11*i),a=TAU*rand1(id+11*i+1)+turn;
+   V mid=mix(base,crest,u);float height=mid.z-z;
    if((stump&&height>kerf-.024f)||(grove::severed&&height<kerf+.024f))continue;
    float width=.086f+.34f*rand1(id+11*i+2);
    float size=.006f+.016f*rand1(id+11*i+3);
