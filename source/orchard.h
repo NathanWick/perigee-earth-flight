@@ -99,7 +99,7 @@ bool obstacle(double x,double y,float z,float width){
 }
 API(petObstacle) int petObstacle(double x,double y,float z,float width){return obstacle(x,y,z,width);}
 bool seek(double x,double y,float k,double &gx,double &gy,float &hunger,bool inspect){
- if(!near(x,y))return false;
+ if(!near(x,y))return farmland::seek(x,y,k,gx,gy,hunger,inspect);
  float d2=49,*best=nullptr;
  for(int i=0;i<limit&&i<plots[0];i++){
   auto a=plots+1+i*8;
@@ -107,7 +107,7 @@ bool seek(double x,double y,float k,double &gx,double &gy,float &hunger,bool ins
   float d=sq(x-a[0])+sq(y-a[1]);
   if(d<d2){best=a;d2=d;}
  }
- if(!best)return false;
+ if(!best)return farmland::seek(x,y,k,gx,gy,hunger,inspect);
  float d=root(d2),reach=mx(.52f,mn(1.18f,.85f*k));
  float dx=best[0]-x,dy=best[1]-y,z=terrainZ(x,y);
  if(ab(z-best[2])>d*.6f+.35f)return false;

@@ -165,8 +165,11 @@
 - The farms north of the village are one plan in `public/farmland.js`: plots, pens, buildings, trees and herds. `u` is metres north of the gate and `v` metres east of the lane. `farmOpen` and `farmPlot` hand the plots to `source/farmland.h`, which answers height, paddy and pond water, soil colour and snow (`thaw`). `source/farmland-view.h` draws crop rows in the retained Village layer and single swaying plants near the player in the Grass layer.
 - `farmland.choose` picks the hillside once per world and stores it as `perigee.farmLot`: 0 beside the village, 1 to the north-east, 2 for no farms because both already hold a player's work. Keep `touches` conservative. The terrain changes under anything it misses.
 - Rooms cannot read that value. `/world` always has the farms. An invite room has them only when character 16 of its key is `f` (`farmland.mark`), so older rooms keep their ground. `civic.sync` therefore takes the room key, not a flag.
-- Herds, hens and ducks follow paths computed from the clock, so every player sees the same animals. They are `publicPen` residents with no hunger or hunting. Each pen has feed, water and a shelter in reach.
-- Run `node source/test-farmland.mjs`.
+- Herds, hens and ducks follow paths computed from the clock, so every player sees the same animals. They are `publicPen` residents with no hunting. Each pen has feed, water and a shelter in reach, and the herd walks between fodder plants (`penCrop`, `meals`) that shrink and grow back on the same clock.
+- Farm crops are always full grown. `eachPlant` in `source/farmland-view.h` is the one list of plants for drawing, aiming and grazing, so what you see is what you pick. A plant's address is its plot, row and place, and a `Gap` marks one that is picked or eaten. `crops` in `public/farmland.js` owns the clock (30 minutes to grow back) and the save, `perigee.farmCrops`: the harvest and at most 2,048 gaps. Changing a plot's size or `habits` moves the addresses, so old gaps would open elsewhere until they grow back. In a room the gaps last for the visit and only the harvest is saved.
+- Wild animals, pets and spawned animals find farm crops through `farmland::seek`. They leave tea and lavender alone.
+- The software renderer draws single plants too. Check a crop change there as well as with `perigee.surface` set to gpu.
+- Run `node source/test-farmland.mjs` and `node source/test-farm-crops.mjs`.
 - A deposit is one bed with 6–9 numbered ores (`ore` and `nodule` in `source/underground.h`). Edit 58 stores the ore's number in its value, 0 in old worlds, and `Change.gone` holds the mask. `oreParts` gives JavaScript the position and reach of each ore, and `oreAim` in `camp.js` picks one along the view. Run `node source/test-deposits.mjs`.
 
 ## Build 239

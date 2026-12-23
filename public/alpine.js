@@ -598,7 +598,7 @@ const alpine=(()=>{
   // Slots 12–15 are filled at the actual held flame by handGeometry.
   emitters.set(up,16)
  }
- let warmBlasts=null,blastReady=null
+ let warmBlasts=null,blastReady=null,parting=[0,0,1e5]
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
   const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
@@ -636,6 +636,7 @@ const alpine=(()=>{
    uniform int pass;
    uniform float mistDepth;
    uniform float breeze;
+   uniform vec3 walker;
    uniform vec3 camera;
    out vec3 paint,point;
    out float receiveSun;
@@ -693,6 +694,10 @@ const alpine=(()=>{
      vec3 delta=prior*pos;delta.x*=eastRatio;delta+=translation;
      if(pass==3&&color.a<1.){
       delta.x+=.31875*color.a*sin(breeze+dot(vec2(.37,.64),delta.xy));
+      // Grass and crops part around someone walking through them.
+      vec2 away=delta.xy-walker.xy;
+      float gap=length(away),push=min(.62,color.a*.95)*(1.-smoothstep(.16,.95,gap))*step(abs(delta.z-walker.z-.5),1.6);
+      delta.xy+=away/max(gap,.04)*push;delta.z-=.38*push;
       receiveSun=1.;
      }
      point=transpose(axes)*delta;
@@ -1517,7 +1522,7 @@ const alpine=(()=>{
     first+=lengths[i]
    }
   }
-  const drawOrder=[2,3,4,1,0],breeze=loc('breeze')
+  const drawOrder=[2,3,4,1,0],breeze=loc('breeze'),walker=loc('walker')
   // Replay only the selected triangles. The depth buffer clips foreground
   // occluders, and the stencil masks every interior edge of a complex model.
   function silhouette(x,y,w,h,scale,split){
@@ -1637,7 +1642,8 @@ const alpine=(()=>{
      gl.bindVertexArray(vehicle.array);gl.drawElements(gl.TRIANGLES,shellCount,gl.UNSIGNED_INT,0)
     }
    })
-   gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI));drawLayer(5)
+   gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
+   gl.uniform3f(walker,...parting);drawLayer(5)
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
@@ -2679,6 +2685,9 @@ const alpine=(()=>{
   m.detailRange?.(reach('detailRange',1))
   m.treeRange?.(reach('treeRange',1))
   globalThis.garden?.draw(m,p,x,y)
+  // The walker's boots, measured from the eye. No one walks in a photo or on the map.
+  if(p.walk&&!p.mirror&&!p.mapPose&&!p.godSurvey&&!p.wings){const [a,b,h]=p.shoulder||[0,0,0];parting=[-a,-b,-p.h-h]}
+  else parting=[0,0,1e5]
   m.distanceHaze?.(p.godSurvey?2:p.shipView?(p.aerial===false?4:3):+(p.aerial!==false),+!!p.mapPose)
   config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]
@@ -2763,6 +2772,7 @@ const alpine=(()=>{
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   if(typeof park!=='undefined')park.lights(x,y,config)
+  globalThis.farmland?.tick?.()
   globalThis.villageDoors?.tick();globalThis.villageDoors?.lights(x,y,config)
   globalThis.fieldStation?.light?.(config)
   companions.prepare(p,config,companionsNearby)

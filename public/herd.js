@@ -406,6 +406,11 @@ const animalMotion=(()=>{
    // A head dip to sniff is not a meal. Eating progressively suppresses interest.
    const forage=!p.sipping&&graze&&p.attention!=='sniff'&&['graze','browse','forage','nectar','filter'].includes(p.traits.activity)
    if(dt>0&&(eating||forage))p.lastMeal=now
+   // A pet left in a field takes a mouthful of what grows under its nose.
+   if(forage&&p.graze>.8&&p.hunger>.12&&now>=(p.biteAt||0)){
+    p.biteAt=now+2.4
+    if(globalThis.farmland?.graze?.(p.x+Math.cos(p.a)*.62*p.scale,p.y+Math.sin(p.a)*.62*p.scale))p.hunger=Math.max(0,p.hunger-.16)
+   }
    p.hunger=Math.min(1,Math.max(0,p.hunger+dt*(eating?-.29:forage?-.023:.0038)))
    p.graze+=((graze?1:0)-p.graze)*(1-Math.exp(-dt*(graze?2.45:5.2)))
    const gaze=(idle?.147:.031)*Math.sin(now*(1.12+p.curiosity)+p.temper*19)+p.yawRate*.054
