@@ -794,10 +794,12 @@ globalThis.garden=(()=>{
     if(forge.till(u+i+.5,v+j+.5))changed=true
    }
    if(!changed)return !repeating&&say(m.tilled(u,v)?'Soil ready · Choose Seeds':'Aim at exposed soil')
+   globalThis.lessons?.mark('till')
    if(!repeating)say('Soil prepared · Choose Seeds')
   }else{
    const bed=g.plant(x,y,selected)
    if(!bed)return !repeating&&say(g.plots.length>=bedLimit&&!g.plots.some(p=>p.picked||p.issue===5)?'4096 crops growing · Harvest to plant more':'Aim at exposed soil')
+   globalThis.lessons?.mark('plant')
    if(walking)walking.sow={bed,start:s.time}
    if(!repeating)say(g.crops[selected][0]+' planted')
   }
@@ -856,5 +858,5 @@ globalThis.garden=(()=>{
    alpine.hydro().seedAim(sow.bed.x-x,sow.bed.y-y,sow.bed.z)
   }
  }
- return {impact,undoImpact,get siteRevision(){return siteRevision},beds:()=>room?[]:model?.plots||[],seeds,seedMenu,get sowing(){return !!walking&&!tilling},get seedName(){return cropList[selected][0]},get packet(){return {name:cropList[selected][0],art:packetArt(selected)}},food,press,release,back,track,hands,key:dialKey,get days(){return tick().days+seconds/86400},clock,adjust,elapse,get clockBlocked(){return !!room},clockSteps:Object.keys(speeds),get stamp(){return stamp()},get speed(){return paceLabel()},get calendar(){return stamp()+' · '+paceLabel()},activeRate:key=>speeds[key]===rate,onFoot,leave,update,groundKey,groundPad,soilLayer,get walking(){return !!walking},setup,pass,inspect,work,draw,pad:navigate,snapshot,restore,validate:checkGarden}
+ return {impact,undoImpact,get siteRevision(){return siteRevision},beds:()=>room?[]:model?.plots||[],seeds,seedMenu,get sowing(){return !!walking&&!tilling},get seedName(){return cropList[selected][0]},get packet(){return {name:cropList[selected][0],art:packetArt(selected)}},food,press,release,back,track,hands,key:dialKey,get days(){return tick().days+seconds/86400},clock,adjust,elapse,get clockBlocked(){return !!room},clockSteps:Object.keys(speeds),get stamp(){return stamp()},get speed(){return paceLabel()},get calendar(){return stamp()+' · '+paceLabel()},activeRate:key=>speeds[key]===rate,onFoot,leave,update,groundKey,groundPad,soilLayer,get walking(){return !!walking},get choosing(){return page>=0},setup,pass,inspect,work,draw,pad:navigate,snapshot,restore,validate:checkGarden}
 })()

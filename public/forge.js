@@ -599,6 +599,7 @@ const forge=(()=>{
   fieldcraft.wakeGround?.(x,y,3)
   const reward=fieldcraft.awardSample(op,t.id,t.z,t.id===3?'crystal':loose?undefined:'rock')
   burst([op[0],t.i-.5,t.j-.5,t.z-.5,32],undefined,voice==='digrock'?'mine':voice)
+  globalThis.lessons?.mark('mine')
   notify(reward||(loose?'Ground dug':'Rock cut'))
   return true
  }
@@ -682,6 +683,7 @@ const forge=(()=>{
   if(!token){notify('No terrain change here');return false}
   if(beam)beamEdits.add(token)
   if(t.cut)trench.cm=t.cm
+  globalThis.lessons?.mark('shape')
   return true
  }
  function beamStroke(t){
@@ -696,6 +698,7 @@ const forge=(()=>{
   const op=[uuid(),x,y,value,kind]
   if(kind===43)trench.cm=t.cm
   beamEdits.add(op[0]);rendered.push(op);submit(op)
+  globalThis.lessons?.mark('shape')
   fieldcraft.wakeGround?.(x,y,t.wide?t.radius+1:3)
   burst([op[0],x-.5,y-.5,z-.55,32],impact,voice)
   if(!memoryOK)notify('Ground changed · Storage full, session only')
@@ -772,6 +775,7 @@ const forge=(()=>{
   submit([id,a,b,material===234||material===235?z:Math.round(z),material])
   if(wake)wake()
   if(!shared&&material===234&&z[0]===8)fieldcraft.collectBrush(z[2],[id,a,b,z,material])
+  if(material>=61&&material<=62)globalThis.lessons?.mark(material===61?'fell':'trim',Math.round(z))
   if(!shared&&(material===53||material===57))fieldcraft.stumpLog(a+.5,b+.5,material)
   return true
  }
@@ -851,6 +855,7 @@ const forge=(()=>{
   if(op[4]===44||op[4]===8)globalThis.garden?.undoImpact?.(op[0])
   if(shared)submit([uuid(),op[0]])
   else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
+  globalThis.lessons?.mark('undo')
   notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':'Edit undone')
  }
  function offset(q){

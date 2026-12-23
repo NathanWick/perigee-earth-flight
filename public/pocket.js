@@ -108,6 +108,7 @@ globalThis.pocketPhone=(()=>{
    const row={blob,subject,...spot,taken:Date.now(),w:sheet.width,h:sheet.height}
    const id=await run('readwrite',o=>o.add(row))
    ids.push(id)
+   globalThis.lessons?.mark('photo')
    if(mode==='camera'||at>=ids.length-2)await show(ids.length-1)
    if(docked)notify('Photo saved'+(subject?' · '+subject:''))
   }catch{say('Photo not saved');notify('Photo could not be saved on this computer')}

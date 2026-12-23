@@ -723,6 +723,7 @@ const fieldcraft=(()=>{
   const dx=x-a-.5,dy=y-b-.5,d=Math.hypot(dx,dy)||1,reach=Math.min(d,.8*now.bulk+.25)
   const slide=Math.max(-.6,Math.min(.6,((at[1]-b-.5)*dx-(at[0]-a-.5)*dy)/d))
   scatter(a+.5+(dx*reach-dy*slide)/d,b+.5+(dy*reach+dx*slide)/d,z,kind)
+  globalThis.lessons?.mark('mine')
   notify(terrainNames[kind]+' knocked loose · '+(left?left+' of '+now.total+' left':'Deposit mined out'+(gem?' · +1 '+gem:'')))
  }
  // Whole trees use the same ordered edit stream as stumps and hearths.
@@ -1768,6 +1769,7 @@ const fieldcraft=(()=>{
   moving=preview=fine=null;drawer=''
   if(audio)trailSound('joint',.73)
   notify('Four walls joined · '+countLabel()+' logs left')
+  globalThis.lessons?.mark('square')
  }
  const millTools=['Rip saw','Hand plane','Lathe']
  function beginMill(tool=0,option=0){
@@ -1873,6 +1875,7 @@ const fieldcraft=(()=>{
    spend(p.cost);save()
    notify('Roof joined · '+p.cost+' logs')
   }else notify(projectNames[p.project]+' cut · '+p.poses.length+' pieces on this wall')
+  globalThis.lessons?.mark(p.project)
   sound(720,.16,.067);moving=preview=tree=focus=null;drawer=''
  }
  let buildCamera=null
@@ -3794,6 +3797,7 @@ const fieldcraft=(()=>{
     const edit=hinge?shop.payload(actor,5,...(open&&openToward(use)?[1]:[])):[26,+open]
     if(!forge.campEdit(...actor.ids,edit,234)||h.open!==open)return
    }
+   if(door&&open)globalThis.lessons?.mark('open')
    const list=hinge?shop.parts(actor).filter(u=>u.hinge===hinge):control.ids.map(i=>t.item.list[i])
    const duration=pulse?2.4:control?.mode==='slide'?.34:.44
    // The glove takes hold of a door first. The leaf follows the hand.
@@ -4360,6 +4364,17 @@ const fieldcraft=(()=>{
    const rack=shop?.rackState(focus)
    if(rack)return rackUse(rack,k!=='KeyX')
   }
+  // One key builds on from a wall: four walls from a copy, then doorway,
+  // window and roof. A controller has the same on its D-pad.
+  if(k==='KeyH'){
+   if(moving?.copy&&moving.walls&&!fine){beginSquare();return true}
+   if(moving?.project){
+    if(moving.project.project!=='mill')padBuild('turn')
+    return true
+   }
+   if(carrying()||!wallChoices(focus).length)return false
+   padBuild('house');return true
+  }
   if(moving?.project){
    if(k==='Escape'){projectAction('cancel');return true}
    projectAction(k)
@@ -4372,8 +4387,10 @@ const fieldcraft=(()=>{
    notify('Trimmed to '+len.toFixed(2)+' m · Check the fit before placing')
    return true
   }
+  if(moving?.room&&k==='KeyG'&&preview?.problem?.startsWith('Uneven')){buildAction('levelSite');return true}
   if(moving&&k==='KeyG'){lockHeight();return true}
   if(moving?.copy&&k==='KeyC'&&moving.room){beginSquare();return true}
+  if(moving?.room&&k==='Enter'){placeSquare();return true}
   if(k==='ArrowUp'&&!carrying()&&!canStack())return false
   if(joinKey(k,dragLoose))return true
   if(carrying()){
@@ -4424,7 +4441,7 @@ const fieldcraft=(()=>{
     if(!moving)delete goods.beam
     else if(moving.copy)spend(moving.cost)
     moving=fine=preview=focus=tree=postPair=null;drawer='';save()
-    sound(980,.21,.07);notify('Wall fitted · Both ends joined')
+    sound(980,.21,.07);notify('Wall fitted · Both ends joined');globalThis.lessons?.mark('fit')
     return true
    }
    if(next.peg&&k!=='joinPlace'){
@@ -4469,6 +4486,7 @@ const fieldcraft=(()=>{
      if(!copy||--copy.remaining<=0||copy.source.group!==copy.group||supply()<copy.cost)moving=null
      postLock=postPair=courseChoice=fine=preview=focus=tree=lastSnap=null;drawer='';save()
      if(audio)trailSound('joint')
+     globalThis.lessons?.mark('fit')
      notify(next.short?'Attached to one post':next.over?'Joined both posts · Trim the ends with the axe':'Fitted to both posts · '+next.fit.toFixed(2)+' m')
     }
     return true
@@ -4492,7 +4510,9 @@ const fieldcraft=(()=>{
     moving=fine=preview=null;notify('Check your supplies and select the sample again');return true
    }
    const token=join||copy?crypto.randomUUID().replaceAll('-',''):undefined
+   const made={kit:moving?'':kitOf(carrying()),post:vertical&&!moving,copy:!!copy,stack:!!(next.layer||next.stack),across:!!next.across,door:!!next.doorFit}
    if(forge.campEdit(...next.edit,token)){
+    globalThis.lessons?.mark('place',made)
     const placed=copy||!moving&&join?shop.lookup(address(token)):moving&&shop.lookup(moving.source.ids)
     if(copy){
      if(!placed){moving=fine=preview=null;notify('Sample changed · No logs spent');return true}
@@ -6659,7 +6679,7 @@ const fieldcraft=(()=>{
    const choices=wallChoices(t),index=choices.indexOf(current)
    const next=choices[(index+1)%choices.length]
    return choices.filter(k=>k!==current).map(k=>{
-    const hint=gamepad&&k===next?(current?pad.legend('X '):'↓ '):''
+    const hint=gamepad&&k===next?(current?pad.legend('X '):'↓ '):!gamepad&&k===next?'H · ':''
     return button(k,hint+projectNames[k],k)
    }).join('')
   }
@@ -6738,7 +6758,7 @@ const fieldcraft=(()=>{
     actions=button('square',item.room.n===1?'Free copy':'Back')
     if(item.room.n===1)actions+=button('height','Slide at this height')
     if(item.room.n===3)actions+=button('flip','Flip','flip')
-    if(preview.problem?.startsWith('Uneven'))actions+=button('levelSite','Level soil · 6 m')
+    if(preview.problem?.startsWith('Uneven'))actions+=button('levelSite',(gamepad?'':'G · ')+'Level soil · 6 m')
     else if(!preview.problem)actions+=button('joinPlace',item.room.n===1?'Join both':'Build square','join')
    }else{
    const centerButton=freeGrip()?button('centerGrip',preview.course?'Center grip':'↑ Center grip'):''
@@ -6753,7 +6773,7 @@ const fieldcraft=(()=>{
      html+=row(button('mode-Stack','Stack on top','Stack',preview.mode==='Stack')+button('mode-Side','Side by side','Side',preview.mode==='Side')+(['Side','Corner'].includes(snapMode)?button('flip','Flip','flip'):''),'modes')
     let locks=button('height',item.lock?'Height locked':(gamepad?'':'G · ')+'Lock height',null,!!item.lock)
     if(item.lock&&preview.problem?.startsWith('Uneven'))locks+=buildButton('levelSite',(gamepad?'↑ ':'')+'Level soil · 6 m')
-    else if(item.copy&&item.walls)locks+=button('square','Square · '+item.cost*(item.walls.b?1:3))
+    else if(item.copy&&item.walls)locks+=button('square',(gamepad?'':'H · ')+'Square · '+item.cost*(item.walls.b?1:3))
     if(gamepad)locks+=button('stand',wantsPost()?'Stand on end':'Level')
     if(!gamepad)locks+=button('upright',item.group?'Level wall':'Lay flat')+button('post','Stand on end')
     html+=row(locks+button('face','Face me','aim'),'modes')
@@ -7091,7 +7111,14 @@ const fieldcraft=(()=>{
   }
   return false
  }
- return {prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ // What is in hand and what stands in its way, for the lessons.
+ function building(){
+  const b=carrying()
+  if(!b||!axeOut())return null
+  return {kit:moving?'':kitOf(b),post:vertical&&!moving,plank:b.kind===1,copy:!!moving?.copy,walls:!!moving?.walls,
+   room:!!moving?.room,project:moving?.project?.project||'',door:!!preview?.doorFit,problem:preview?.problem||moving?.project?.problem||''}
+ }
+ return {get building(){return building()},prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=3.2&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
   return siteHint
