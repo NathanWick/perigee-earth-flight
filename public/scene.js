@@ -1529,22 +1529,50 @@ async function buildRenderer(gl,fixedResolution=false){
  const files=['earth','basin','range','relief','galaxy','vapor']
  // Two in flight, yield between uploads and avoid decoding every large map at once.
  let pits=null
- let next=0,starAtlas,dayAtlas,coverAtlas,moonAtlas,moonWidth=0,moonLoading=false,moonDetail
+ let next=0,starAtlas,dayAtlas,coverAtlas,moonAtlas,moonWidth=0,moonLoading=false,moonPending=false
  // Only fetch the large lunar dataset when approaching the Moon. Keep
  // the small sky atlas ready throughout, including on a failed fetch.
  const lunarWidth=mobile||max<8192?4096:8192
  function requestMoon(){
   if(moonLoading||max<4096)return
-  moonLoading=true
-  const image=new Image()
-  image.onload=()=>{if(image.naturalWidth===lunarWidth)moonDetail=image}
-  image.src=(lunarWidth===4096?'compact/':'')+'moon.webp'
+  moonLoading=moonPending=true
+  earthBoot.download((lunarWidth===4096?'compact/':'')+'moon.webp').then(async data=>{
+   const image=await createImageBitmap(new Blob([data],{type:'image/webp'}))
+   if(image.width!==lunarWidth||gl.isContextLost())return image.close()
+   const texture=gl.createTexture()
+   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,texture)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+   // One-channel luminance keeps the 8k orbital texture to 32 MiB before mipmaps.
+   await pour(gl.TEXTURE4,texture,image,gl.R8,gl.RED)
+   gl.generateMipmap(gl.TEXTURE_2D)
+   gl.deleteTexture(moonAtlas);moonAtlas=texture;moonWidth=lunarWidth
+  }).catch(error=>console.warn('Lunar survey unavailable',error)).finally(()=>{moonPending=false})
  }
+ // A whole planetary map handed over at once holds up a frame of flight.
+ // Give it to the driver in strips. Leaves the texture bound to its unit.
+ async function pour(unit,texture,image,internal=gl.RGBA,format=gl.RGBA){
+  const {width,height}=image
+  for(let y=-1;y<height;y=y<0?0:y+256){
+   gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,texture)
+   if(y<0)gl.texImage2D(gl.TEXTURE_2D,0,internal,width,height,0,format,gl.UNSIGNED_BYTE,null)
+   else{
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS,y)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,width,Math.min(256,height-y),format,gl.UNSIGNED_BYTE,image)
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0)
+   }
+   await earthBoot.delay()
+  }
+  image.close()
+  gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,texture)
+ }
+ // Loaded ahead for a trip, this page must not disturb the one in view.
+ const unseen=!!globalThis.voyage?.waiting
  const coverDownload=earthBoot.download('ground-cover.webp?v=72').catch(()=>null)
  async function upload(){
   while(next<files.length){
    const i=next++,name=files[i]
-   let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob)
+   let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob,unseen&&i===0?{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'}:{})
    let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2||earthBoot.state.level!==1&&earthBoot.state.graphics?.tier===2)?4096:8192)
    if(bmp.width>limit){
     let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:Math.round(bmp.height*limit/bmp.width),resizeQuality:'high'})
@@ -1561,7 +1589,8 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,flat?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
    if(i!==2&&i!==3&&i!==5)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()
+   if(unseen)await pour(gl.TEXTURE0+i,texture,bmp)
+   else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()}
    if(!flat)gl.generateMipmap(gl.TEXTURE_2D)
    await earthBoot.delay()
   }
@@ -1579,8 +1608,9 @@ async function buildRenderer(gl,fixedResolution=false){
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,dayAtlas)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap)
-  bitmap.close();gl.generateMipmap(gl.TEXTURE_2D)
+  if(unseen)await pour(gl.TEXTURE4,dayAtlas,bitmap)
+  else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);bitmap.close()}
+  gl.generateMipmap(gl.TEXTURE_2D)
   if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(dayAtlas);dayAtlas=null}
  }catch(error){dayAtlas=null;console.warn('Using climate colours',error)}
  // Make the ground hierarchy available from the first orbital frame.
@@ -1592,8 +1622,9 @@ async function buildRenderer(gl,fixedResolution=false){
   gl.activeTexture(gl.TEXTURE0+16);gl.bindTexture(gl.TEXTURE_2D,tex)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp)
-  bmp.close();gl.generateMipmap(gl.TEXTURE_2D)
+  if(unseen)await pour(gl.TEXTURE0+16,tex,bmp)
+  else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()}
+  gl.generateMipmap(gl.TEXTURE_2D)
   gl.activeTexture(unit)
   if(gl.getError()===gl.NO_ERROR)coverAtlas=tex
   else gl.deleteTexture(tex)
@@ -1673,12 +1704,12 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  gl.useProgram(life.prog);gl.uniform1i(gl.getUniformLocation(life.prog,'life'),6)
  let scale=1,last=0,cost=16,index=0,stalls=0,priorLevel=-1
- return function render(p,w,h,showHull){
+ function render(p,w,h,showHull){
   const now=performance.now(),elapsed=now-last,level=earthBoot.state.level
   // A slow GPU can miss every old 160 ms cutoff. Count sustained misses
   // while flying, excluding tab switches. Keep HUD and star chart native.
   if(level!==priorLevel){scale=1;index=stalls=0;cost=16;priorLevel=level}
-  if(!fixedResolution&&(mobile||level!==1)&&last&&elapsed<1600&&!document.hidden){
+  if(!fixedResolution&&(mobile||level!==1)&&last&&elapsed<1600&&!document.hidden&&!globalThis.voyage?.loading){
    cost=mix(cost,Math.min(180,elapsed),.13)
    stalls=elapsed>90?stalls+1:0
    if(stalls>=5||++index>=32){
@@ -1735,16 +1766,14 @@ async function buildRenderer(gl,fixedResolution=false){
   }
   // Earth and Moon use the same sampler slot, in mutually exclusive passes.
   if(p.body===1||typeof s!=='undefined'&&s?.trip?.to===1)requestMoon()
-  const moonSource=moonDetail||(typeof lunarSky!=='undefined'&&lunarSky.atlas)
+  const moonSource=typeof lunarSky!=='undefined'&&lunarSky.atlas
   if(p.body===1&&moonSource&&moonSource.naturalWidth>moonWidth){
    moonWidth=moonSource.naturalWidth
    moonAtlas??=gl.createTexture()
    gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,moonAtlas)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
-   // One-channel luminance keeps the 8k orbital texture to 32 MiB before mipmaps.
    gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,moonSource)
-   moonDetail=null
    gl.generateMipmap(gl.TEXTURE_2D)
   }
   const surfaceMap=p.body===1?moonAtlas:dayAtlas
@@ -1849,4 +1878,9 @@ async function buildRenderer(gl,fixedResolution=false){
    if(banks)for(const b of banks)if(b.inverse>=1/53)composite(b.canvas,b.inverse,true)
   }
  }
+ // Still fetching the map of the world in view.
+ Object.defineProperty(render,'pending',{get:()=>moonPending})
+ // How finely a slow computer can afford to draw.
+ Object.defineProperty(render,'scale',{get:()=>scale,set(v){scale=v;index=stalls=0}})
+ return render
 }
