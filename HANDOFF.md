@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 221
+## Start here · Build 222
+
+- The `crack` clip plays for every wood cut. It is built from axe hits and struck-log modes and stays below 4 kHz, because bright snapping recordings sounded like paper.
+
+## Build 221
 
 - The ground view fades into the globe between 6.05 and 8.2 km and used to take the suit with it. Tools vanished earlier, at 320 m. `alpine.suitLayer` now draws the explorer and held tool over the orbital view, using `suitLayer` in `source/earth.cpp` for a small transparent raster. It saves and restores the engine state it borrows, so the retained ground stays valid.
 - `flightGrip` and `leanGear` in `source/camp.h` keep a tool or torch in hand in the fast flight pose. They pose it upright, then turn it with the body. `trail.wield(true)` rests the tool when the ground is out of reach.
