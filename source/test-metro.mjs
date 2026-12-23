@@ -123,9 +123,10 @@ const tallest=all.reduce((a,b)=>b.lifted&&b.kind===0&&b.levels>a.levels?b:a)
  at(...city.square,0,ground)
  assert(city.stalls.every(p=>civic.trading(...p))&&!civic.trading(...city.square))
 }
-// The square keeps room for something very large.
+// The square stays clear around its dragon. test-dragon.mjs covers the body.
 for(let x=-18;x<=18;x+=2)for(let y=-46;y<=38;y+=2){
  const p=[city.square[0]+x,city.square[1]+y]
+ if(Math.hypot(p[0]-civic.dragon.x,p[1]-civic.dragon.y)<20)continue
  close(m.footing(...p,ground+.3),ground,'square')
  assert(m.ceiling(...p,ground)>ground+16)
 }
