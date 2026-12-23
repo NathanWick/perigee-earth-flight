@@ -1580,12 +1580,13 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "succession.h"
 #include "canopy.h"
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
- float d2=sq(x-X)+sq(y-Y);
+ const bool moved=grove::laid>=0;
+ float d2=moved?sq(grove::laid):sq(x-X)+sq(y-Y);
  if(d2>sq(treeReach()))return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  const bool bake=walkTrees::baking;
  if(!bake&&!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
- if(!bake&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
+ if(!bake&&!moved&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
  float soilHeight=z;
  if(!bake&&!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;

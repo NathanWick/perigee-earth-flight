@@ -2455,6 +2455,7 @@ const alpine=(()=>{
   globalThis.marketGoods?.frame(p)
   globalThis.plumbing?.draw?.(p)
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
+  if(typeof fieldcraft!=='undefined')fieldcraft.haulHands?.()
   if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
   globalThis.garden?.hands?.(config)
   if(typeof liveWorld!=='undefined')liveWorld.animals()

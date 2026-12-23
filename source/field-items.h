@@ -1,16 +1,21 @@
 // Portable products use world depth and the same lighting as timber.
+namespace woodland {void stone(V o,float size,U id,float snow);}
 namespace portable {
 float rows[128][10],task[5];
 int used;
 API(portableData) float* portableRows(){return rows[0];}
 API(portableCount) float* setPortableCount(int n){used=mn(128,n);return task;}
 // Both the hand rig and the table use this geometry and the same materials.
-void shape(int kind,bool bird,bool horns){
+void shape(int kind,bool bird,bool horns,float rock=1){
   V bark=rgb(0x94582f),bone=rgb(0xffdc98),strap=rgb(0x443024),gold=rgb(0xf19636);
   auto stick=[&](V a,V b,float width,V col){rod(a,b,width,width*.89f,col,8);};
   if(kind==1){
    stick(pos(-.33f,0,.03f),pos(.33f,0,.03f),.031f,bark);
    stick(pos(.09f,0,.03f),pos(.22f,.093f,.05f),.018f,bark);
+  }else if(kind==2&&rock>1){
+   // The rock from the hillside, at its own size. The size also picks its
+   // facets, so it looks the same wherever it is carried.
+   woodland::stone(pos(0,0,.035f*rock),rock*.182f,hash(__builtin_bit_cast(U,rock)),0);
   }else if(kind==2){
    oval(pos(0,0,.074f),{.126f,.15f,.091f},rgb(0x777e8e),6);
   }else if(kind==3||kind==9){
@@ -81,11 +86,11 @@ void shape(int kind,bool bird,bool horns){
 void draw(){
  for(int i=0;i<used&&count<vertexLimit-7000;i++){
   auto p=rows[i];int kind=p[3];
-  if(!visible({p[0],p[1],p[2]+.25f},1))continue;
+  if(!visible({p[0],p[1],p[2]+.25f},kind==2?1+.2f*p[5]:1))continue;
   int start=count;
   LocalRig tile;modelTail={p[7],p[8],0};
   space({p[0],p[1],p[2]},p[4],1,0);
-  shape(kind,int(p[6])&1,p[9]);
+  shape(kind,int(p[6])&1,p[9],kind==2?p[5]:1);
   if(p[6]>=2)interaction::add(start,count);
  }
 }

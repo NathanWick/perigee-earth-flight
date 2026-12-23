@@ -910,6 +910,7 @@ const trail=(()=>{
    return hide()
   }
   if(!enabled()||fieldcraft.seated)return hide()
+  if(fieldcraft.hauling)return show(0,'Carry','Tree')
   if(fieldcraft.placing)return show(0,'Build',fieldcraft.adjusting?'Adjust':'Place',fieldcraft.toolMode)
   if(globalThis.fieldStation?.tool)return show(8,'Workshop',fieldStation.tool)
   if(globalThis.garden?.walking)return garden.sowing?show(13,'Seeds',garden.seedName):show(12,'Hoe','Till')
@@ -1911,6 +1912,8 @@ const trail=(()=>{
   if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true
   if(k==='KeyF'&&(globalThis.gear?.collect()||takeReading()))return true
   if(k==='KeyF'&&nearest){converse();return true}
+  // Lifting never depends on the tool in hand. The axe comes out for wood.
+  if(k==='KeyF'&&typeof fieldcraft!=='undefined'&&fieldcraft.padMove?.())return true
   if(k==='KeyV'&&typeof handlers!=='undefined'){handlers.KeyV();return true}
   if(k==='KeyZ')refresh()
   return k==='KeyX'&&press('key')
@@ -2171,7 +2174,7 @@ const trail=(()=>{
    navigate(...alpine.local(s),0,false)
   }
   const prompt=$('contextAction')
-  let name='',actions=[],animal=0,slot=0
+  let name='',actions=[],animal=0,slot=0,lift=''
   const gamepad=pad.using
   if(enabled()&&!hidden&&!panel&&!paused&&!s.riding&&talk.hidden&&
      typeof fieldcraft!=='undefined'&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
@@ -2193,6 +2196,11 @@ const trail=(()=>{
     const equipped=site.rock?state.hand===5:state.hand===0
     actions.push([equipped?(gamepad?pad.legend('RT'):'Click'):gamepad?pad.legend('LB / RB'):site.rock?'6':'1',
      equipped?(site.rock?'Mine':'Clear'):site.rock?'Pickaxe':'Axe'])
+   }
+   lift=state.hand!==0&&fieldcraft.liftable
+   if(lift&&!actions.length){
+    name=lift
+    actions.push([gamepad?pad.legend('Y'):mobileDisplay?'Tap':'F','Pick up'])
    }
    if(foxPrompt)actions.push([mobileDisplay?'Tap Punch':gamepad?pad.legend('RT'):'Click or X','Send pets home'])
   }
@@ -2218,11 +2226,12 @@ const trail=(()=>{
    if(name){const title=document.createElement('strong');title.textContent=name;prompt.append(title)}
    for(const [key,label] of actions){
     const ride=label==='Ride',select=label==='Adopt'||label==='Collect'
-    const row=document.createElement(ride||select||label==='Get in'||label==='Check'||label===loose?.label||loose?.canTake&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
+    const row=document.createElement(ride||select||label==='Get in'||label==='Check'||label===loose?.label||(loose?.canTake||lift)&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
     cap.textContent=key
     row.append(cap,' '+label)
     if(label===loose?.label)row.onclick=()=>loose.use()
     if(loose?.canTake&&label==='Pick up')row.onclick=()=>loose.take()
+    else if(lift&&label==='Pick up')row.onclick=()=>fieldcraft.padMove()
     if(label==='Get in')row.onclick=()=>buggy.board()
     if(label==='Check')row.onclick=assess
     if(ride){row.className='rideAction';row.onclick=()=>companions.quickRide()}
