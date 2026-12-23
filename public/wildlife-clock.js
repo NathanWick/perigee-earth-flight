@@ -2,6 +2,7 @@
 // ordinary frames is still owned by the behaviour/foraging simulation.
 // A time skip is a local resource estimate, not a replay of every step.
 globalThis.wildlifeClock=(()=>{
+ const causes=['Dehydration','Starvation','Predation','Old age','Drowning']
  const records=new Map(),traces=[],history=[],losses=new Map(),resume=new Set()
  let seed=(Math.random()*4294967296)>>>0
  function trait(id,salt){
@@ -57,7 +58,7 @@ globalThis.wildlifeClock=(()=>{
   // Count a meal only where a plausible supply is present. Keep the
   // real hunting and real grazing decisions in the regular simulation.
   const {x,y}=o
-  const plant=['graze','browse','forage'].includes(profile.food)&&m.wildForage
+  const plant=['graze','browse','forage','nectar'].includes(profile.food)&&m.wildForage
   const edible=(u,v)=>plant?!!m.wildForage(u,v,o.type,1):m.soilAt(u,v)>.65
   let wet=m.waterDepth(x,y)>.04,soil=edible(x,y)
   const addr=!o.ref&&m.wildPlan?.(o.id)
@@ -80,10 +81,11 @@ globalThis.wildlifeClock=(()=>{
    if(sky.ice&&food!=='filter'&&food!=='fish')wet=false
   }
   let supply=food==='filter'||food==='fish'?wet:soil
-  if(food==='hunt'||food==='scavenge'){
+  if(food==='scavenge')supply=profile.habitatType==='aquatic'?wet:
+   (trail.saveRemains?.()||[]).some(([,u,v])=>Math.hypot(u-x,v-y)<12)
+  if(food==='hunt'){
    supply=local.some(p=>!p.ref&&p.type!==o.type&&Math.abs(p.x-x)<32&&Math.abs(p.y-y)<32&&
-    (m.dietMatch?.(o.type,p.type)||['browse','graze','forage'].includes(lifeProfiles[p.type]?.food)&&
-       p.k<=o.k*1.25))
+    m.dietMatch?.(o.type,p.type))
   }
   return {wet,supply,heat:sky?sat((sky.temperature-18)/16):0,cold:sky?.frost||0}
  }
@@ -128,12 +130,13 @@ globalThis.wildlifeClock=(()=>{
    if(r.dead){if(!p)m.defeat(id,s.time+120);continue}
    if(!p){
     if(!Number.isFinite(r.vigor)){
-     r.age=trait(id,711)
+     // Use the same life phase that sizes the rendered body. Age then
+     // advances monotonically, even across a calendar phase wrap.
+     const assessment=m.animalAssessment?.(id)
+     r.age=assessment?new Float32Array(m.memory.buffer,assessment,7)[6]:trait(id,711)
      r.vigor=.8+.2*trait(id,837)-.1*r.age**4
      r.health=r.vigor
      if(!Number.isFinite(r.last)){
-      hungry=sat(hungry+.14*(trait(id,340)-.5))
-      dry=sat(dry+.14*(trait(id,490)-.5))
       ill=1-r.health
       m.seasonNeeds(id,hungry,dry,ill)
      }
@@ -152,15 +155,20 @@ globalThis.wildlifeClock=(()=>{
    }
    const meal=p?s.time-p.lastMeal:v[3],sip=p?s.time-p.lastDrink:v[4]
    if(meal>=0&&meal<=1.2){
+    if(!r.meals)r.stool=days+(75+105*trait(id,351))/86400
     if(!r.meals||days-r.fed>4/86400)r.meals++
     r.fed=days
    }
-   if(sip>=0&&sip<=1.2){r.drank=days;r.sipped=true}
+   function drank(){
+    if(!r.sipped)r.pee=days+(32+48*trait(id,9237))/86400
+    r.drank=days;r.sipped=true
+   }
+   if(sip>=0&&sip<=1.2)drank()
    if(skip){
     const {supply,wet,heat,cold}=resources(m,o,profile,local)
     const satisfied=supply&&days-r.fed>=.2,water=wet&&days-r.drank>=.12
     if(satisfied){r.meals+=Math.max(1,Math.floor(elapsed));r.fed=days}
-    if(water){r.drank=days;r.sipped=true}
+    if(water)drank()
     hungry=satisfied?.23:sat(hungry+elapsed*(.77+.34*cold))
     dry=water?.16:sat(dry+elapsed*(1.65+.92*heat))
     ill=sat(Math.max(0,days-r.fed-1.5)*.35+Math.max(0,days-r.drank-.8)*.55)
@@ -176,6 +184,18 @@ globalThis.wildlifeClock=(()=>{
     if(skip&&ill>.95){
      const food=r.fed+6*r.vigor,water=r.drank+4*r.vigor
      if(days>Math.min(food,water))cause=water<=food?'Dehydration':'Starvation'
+    }
+    if(profile.lifeYears){
+     const dt=Math.max(0,days-(r.ageDay??days))
+     r.ageDay=days;r.age+=dt/(365.2425*profile.lifeYears)
+     if(r.age>=1-.002*trait(id,708))cause='Old age'
+    }
+    // Only continuous, observed submersion counts. A calendar jump
+    // cannot prove that an animal spent the interval underwater.
+    if(profile.breath==='air'&&profile.habitatType!=='aquatic'&&!skip){
+     const surface=m.terrainLevel(o.x,o.y)+m.waterDepth(o.x,o.y)
+     r.submerged=surface>o.z+.25*o.k?(r.submerged||0)+seconds:0
+     if(r.submerged>=12)cause='Drowning'
     }
     if(cause){
      r.dead=true;r.health=0;r.cause=cause
@@ -210,7 +230,7 @@ globalThis.wildlifeClock=(()=>{
   for(const [key,r] of records){
    if(key[0]!=='w')continue
    const row=counts.get(r.type)||[r.type,0,0,0,0]
-   row[1]++;row[2]+=!r.dead&&r.hungry>.78;row[3]+=!r.dead&&r.dry>.78;row[4]+=!!r.dead
+   row[1]++;row[2]+=!r.dead&&r.hungry>.5;row[3]+=!r.dead&&r.dry>.4;row[4]+=!!r.dead
    counts.set(r.type,row)
   }
   return [...counts.values()].sort((a,b)=>b[1]-a[1])
@@ -224,9 +244,7 @@ globalThis.wildlifeClock=(()=>{
    body.replaceChildren()
    const day=select.value===''?Infinity:history[+select.value].day
    const list=[...losses.values()].filter(r=>Math.floor(r.day)<=day)
-   const dry=list.filter(r=>r.cause==='Dehydration').length
-   const prey=list.filter(r=>r.cause==='Predation').length
-   $('lossTotals').textContent='Dehydration '+dry+'  ·  Starvation '+(list.length-dry-prey)+'  ·  Predation '+prey
+   $('lossTotals').textContent=causes.map(c=>c+' '+list.filter(r=>r.cause===c).length).join('  ·  ')
    $('lossPanel').open=list.length>0
    const log=$('lossRows')
    log.replaceChildren()
@@ -246,12 +264,13 @@ globalThis.wildlifeClock=(()=>{
  function snapshot(){return {records:[...records],traces,history,accelerated,seed,losses:[...losses],remains:typeof trail!=='undefined'?trail.saveRemains?.():[]}}
  function restore(data,day=0){
   seed=Number.isInteger(data?.seed)?data.seed>>>0:(Math.random()*4294967296)>>>0
+  if(typeof alpine!=='undefined')alpine.hydro()?.populationSeed?.(seed)
   losses.clear();resume.clear()
   if(Array.isArray(data?.losses))for(const pair of data.losses){
    if(!Array.isArray(pair))continue
    const [id,r]=pair
    if(id>0&&id===(id>>>0)&&Number.isInteger(r?.type)&&lifeProfiles[r.type]&&
-    ['Dehydration','Starvation','Predation'].includes(r.cause)&&[r.day,r.x,r.y,r.z].every(Number.isFinite))losses.set(id,r)
+    causes.includes(r.cause)&&[r.day,r.x,r.y,r.z].every(Number.isFinite))losses.set(id,r)
   }
   if(losses.size)reapply(alpine.hydro())
   const poses=Array.isArray(data?.remains)?data.remains.slice(-128):[]

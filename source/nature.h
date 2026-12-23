@@ -11,7 +11,9 @@ float now;
 constexpr float east[]={0,-3600,3600,0,0,-3600,3600,3600,-3600,7200};
 constexpr float north[]={0,0,0,-3600,3600,-3600,3600,-3600,3600,0};
 float sizeOf(int t){return all[t].scale;}
-bool swims(int t){return t==12||t==24||(t>=27&&t<=58)||t>=140||t==77;}
+bool swims(int t){return all[t].aquatic;}
+U populationSeed=0;
+API(populationSeed) void setPopulationSeed(U seed){populationSeed=seed;}
 bool flies(int t){return t==139||t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&t<=131);}
 bool riverbank(int t){return t==17||t==18||t==65||t==73||t==76||t==85||t==86||t==124||t==125||t==133||t==134;}
 bool suitable(int t,float x,float y){
@@ -267,11 +269,11 @@ void colony(int t,Site p,bool primary){
   U id=hash(p.id+4117*i);
   // Keep one adult in a social group. Smaller species mature sooner.
   // A fast calendar changes age, walking a route never does.
-  float birth=rand1(id+5),life=succession::year*mn(34,2+8*k);
+  float birth=rand1((id+5)^populationSeed),life=succession::year*a.lifeYears;
   float age=succession::phase(regions::day+birth*life,life);
   float juvenile=(i||n==1)?.38f:0;
   bool young=age<juvenile;
-  float size=k*(i?.85f+.19f*rand1(id):1)*(young?.57f+.43f*sm(0,juvenile,age):1);
+  float size=k*(i?.85f+.19f*rand1(id^populationSeed):.96f+.08f*rand1(id^populationSeed))*(young?.57f+.43f*sm(0,juvenile,age):1);
   float phase=now*(.78f+rand1(id+1)*.21f)+birth*TAU;
   float a0=rand1(p.id+401)*TAU;
   float spreadAngle=i*2.39996f+a0+(1-r.rest)*.28f*sin1(phase*.39f);
@@ -342,7 +344,13 @@ void colony(int t,Site p,bool primary){
   }
   if(water){
    if(waterDepth(x,y)<.42f+.75f*size)continue;
-   flight=diveLevel(x,y,size,phase)-size*.69f+(freeSurface(x,y)-floorZ);
+   // Bring the airway through the surface before exhausting a dive.
+   float depth=diveLevel(x,y,size,phase);
+   if(a.airBreather){
+    float cycle=succession::phase(T+rand1(key)*16,16);
+    depth=mix(depth,.015f,sm(.66f,.81f,cycle)*sm(1,.93f,cycle));
+   }
+   flight=depth-size*.69f+(freeSurface(x,y)-floorZ);
   }
   if(tracked&&!live){
    params[148]=x;params[149]=y;params[156]=floorZ+lift+flight+(water?.69f:.85f)*size;

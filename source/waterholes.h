@@ -13,7 +13,7 @@ float hazard(float x,float y){
 }
 API(animalHeat) float heat(float x,float y){return hazard(x,y);}
 bool wader(int t){return riverbank(t)||t==25;}
-bool terrestrial(int t){return !flies(t)&&!swims(t)&&!(t>=87&&t<=99);}
+bool terrestrial(int t){return !flies(t)&&!swims(t);}
 API(drinkReach) float reach(int t,float k){return mx(.42f,k*((t==7||t==0||t==1||t==26)?1.08f:.85f));}
 API(wadeLimit) float limitDepth(int t,float k){
  return wader(t)?mx(.39f,k*.58f):mn(.48f,.29f*k);
@@ -24,7 +24,7 @@ bool accessible(double x,double y,float k){
 }
 float result[5];
 API(drinkSite) float* drinkSite(double x,double y,int t,float k,float angle,int escape){
- if(t<0||t>=N||!terrestrial(t))return nullptr;
+ if(t<0||t>=N||swims(t))return nullptr;
  float nose=reach(t,k),limit=limitDepth(t,k);
  bool found=false;float best=66;
  // Stagger the rays. A waterline must be reachable from the same
@@ -65,7 +65,7 @@ bool herbivore(int t){
 // A diet is a preference with alternatives. Sample vegetation at the
 // mouth, not a second random acceptance mask over the visible pasture.
 API(wildForage) int forageAt(double x,double y,int t,float hunger){
- if(t<0||t>=N||!herbivore(t)||planet::barren()||land(x,y)<.16f||
+ if(t<0||t>=N||(!herbivore(t)&&all[t].food!=nectar)||planet::barren()||land(x,y)<.16f||
     waterDepth(x,y)>.02f||hazard(x,y)>-9||!grassGround(x,y))return 0;
  float z=terrainZ(x,y);
  if(winterCover(x,y,z)>.85f||succession::shoots(x,y,z,succession::Grass)<.001f)return 0;
@@ -80,6 +80,7 @@ API(wildForage) int forageAt(double x,double y,int t,float hunger){
  float patch=noise(.221f*x+.157f*y,.221f*y-.157f*x);
  bool leaves=patch>.5f,seed=patch>.36f;
  auto diet=all[t].food;
+ if(diet==nectar)return !sparse&&leaves&&wet<.8f?7:0;
  if(diet==browse&&leaves)return 2;
  if(diet==forage&&seed)return 3;
  if(!sparse&&(diet==graze||hunger>.38f))return 1;
@@ -89,7 +90,7 @@ API(wildForage) int forageAt(double x,double y,int t,float hunger){
 }
 bool pasture(double x,double y,int t){return forageAt(x,y,t,1)!=0;}
 void settle(Agent &o,int t,float k){
- if(o.settled||!o.ate||!o.drank||o.hunger>.4f||o.thirst>.45f||o.waterRange<0||waterDepth(o.waterX,o.waterY)<.025f)return;
+ if(o.settled||o.foodRange<0||!o.diet||o.hunger>.5f||o.thirst>.4f||o.waterRange<0||waterDepth(o.waterX,o.waterY)<.025f)return;
  // A resting site just inland, biased toward the last meal. Large
  // animals need more clearance and burrows stay farther from the bank.
  float angle=angleOf(o.y-o.waterY,o.x-o.waterX);
@@ -98,24 +99,34 @@ void settle(Agent &o,int t,float k){
   float a=angle+i*2.39996f,r=3+2*k+(all[t].home==burrow?4:0)+i*.6f;
   double x=o.waterX+r*cos1(a),y=o.waterY+r*sin1(a);
   float d=dist(x-o.x,y-o.y);
-  if(d>=best||!accessible(x,y,k)||waterDepth(x,y)>.01f||hazard(x,y)>-9||
+  if(!accessible(x,y,k)||waterDepth(x,y)>.01f||hazard(x,y)>-9||
      !suitable(t,x,y)||ab(terrainZ(x,y)-terrainZ(o.x,o.y))>1.5f||!openLine(o.x,o.y,x,y,d))continue;
-  o.bedX=x;o.bedY=y;o.settled=true;best=d;
+  const float meal=dist(x-o.foodX,y-o.foodY);
+  if(meal>mx(14,all[t].radius*1.6f))continue;
+  // Prefer cover beside a trunk or rock over open ground. Clearance
+  // above still checks that the animal fits at the chosen spot.
+  const float cover=trunk(x,y,2+k)||woodland::petRock(x,y,1+k)?4:0;
+  float score=.28f*d+.42f*meal+.30f*r-cover;
+  if(score<best){o.bedX=x;o.bedY=y;o.settled=true;best=score;}
  }
 }
 float pace(float need,float stroll,float run,float stamina){
- return mix(stroll*1.18f,run*.84f,sm(.57f,.94f,need)*sm(.2f,.7f,stamina));
+ if(need>.70f)return run*(.78f+.22f*stamina);
+ return mix(stroll*1.08f,run*.65f,sm(.4f,.70f,need));
 }
 bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
+ auto edible=[&](double x,double y){
+  return all[t].food==fish?o.waterRange>=0&&waterDepth(o.waterX,o.waterY)>.025f:pasture(x,y,t);
+ };
  if(o.feeding){
-  if(o.action==Eat&&T<o.until&&o.hunger>.22f&&(o.thirst<.93f||o.waterRange<0)&&pasture(o.x,o.y,t))return true;
+  if(o.action==Eat&&T<o.until&&o.hunger>.22f&&(o.thirst<=.4f||o.waterRange<0)&&edible(o.x,o.y))return true;
   o.feeding=false;o.search=T;
  }
  if(o.foodVisit){
   float d=dist(o.x-o.gx,o.y-o.gy);
-  if(o.action==Roam&&T<o.until&&o.stuck<.28f&&(o.thirst<.94f||o.waterRange<0)&&pasture(o.gx,o.gy,t)){
+  if(o.action==Roam&&T<o.until&&o.stuck<.28f&&(o.thirst<=.4f||o.waterRange<0)&&edible(o.gx,o.gy)){
    if(d>.26f){o.desire=pace(o.hunger,stroll,run,o.stamina);return true;}
-   if(pasture(o.x,o.y,t)){
+   if(edible(o.x,o.y)){
     o.foodVisit=false;o.feeding=true;o.action=Eat;o.desire=0;o.until=T+6;return true;
    }
   }
@@ -132,13 +143,13 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
     o.desire=.36f;o.action=SeekWater;
    }
    if(d>=.09f&&o.action==SeekWater){
-    o.desire=pace(o.drank?o.thirst:mx(.79f,o.thirst),stroll,run,o.stamina);return true;
+    o.desire=pace(o.thirst,stroll,run,o.stamina);return true;
    }
   }
   o.action=Roam;o.until=T;o.desire=0;o.search=T;
  }
  settle(o,t,k);
- if(T<o.search||probes>=8||o.action==Chase||o.action==Rival)return false;
+ if(T<o.search||probes>=8||(o.thirst<=.4f&&(o.action==Chase||o.action==Rival)))return false;
  ++probes;
  o.search=T+1.7f+rand1(o.id+152)*2;
  float angle=o.yaw+T*.31f;
@@ -164,8 +175,8 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
   }
  }
  double fx=o.x,fy=o.y;
- bool plants=herbivore(t);
- bool crop=plants&&orchard::seek(o.x,o.y,k,fx,fy,o.hunger,true);
+ bool plants=herbivore(t)||all[t].food==nectar;
+ bool crop=herbivore(t)&&orchard::seek(o.x,o.y,k,fx,fy,o.hunger,true);
  o.foodRange=crop?dist(fx-o.x,fy-o.y):prey?dist(prey->x-o.x,prey->y-o.y):-1;
  if(plants)o.diet=crop?4:0;
  if(crop){o.foodX=fx;o.foodY=fy;}
@@ -182,25 +193,30 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
    crop=false;o.diet=meal;o.foodX=fx;o.foodY=fy;o.foodRange=radius;break;
   }
  }
+ if(!swims(t)&&all[t].food==fish&&p){
+  o.diet=6;o.foodX=o.x+p[0];o.foodY=o.y+p[1];o.foodRange=dist(p[0],p[1]);
+  fx=o.foodX;fy=o.foodY;plants=true;
+ }
  o.surveyed=true;
+ settle(o,t,k);
  float waterNeed=o.thirst-.0056f*o.waterRange/stroll;
  float foodNeed=o.hunger-.008f*o.foodRange/stroll;
- if(p&&(!o.drank||o.thirst>=.52f)&&(!o.drank||o.thirst>.85f||o.foodRange<0||o.hunger<.60f||waterNeed+.08f>=foodNeed)){
-  o.gx=o.x+p[0];o.gy=o.y+p[1];o.toward=p[2];o.desire=pace(o.drank?o.thirst:mx(.79f,o.thirst),stroll,run,o.stamina);
+ if(p&&o.thirst>.20f&&(o.thirst>.40f||o.foodRange<0||o.hunger<=.50f||waterNeed+.08f>=foodNeed)){
+  o.gx=o.x+p[0];o.gy=o.y+p[1];o.toward=p[2];o.desire=pace(o.thirst,stroll,run,o.stamina);
   o.action=SeekWater;o.until=T+9+1.6f*o.waterRange/stroll;return true;
  }
- if(!p&&o.thirst>.8f&&!hunting(t)&&(!plants||o.hunger<.48f||o.foodRange<0)&&!prey){
+ if(!p&&o.thirst>.40f&&(o.thirst>.70f||o.hunger<=.50f||o.foodRange<0)){
   o.gx=o.x+cos1(angle)*9;o.gy=o.y+sin1(angle)*9;
   o.desire=pace(o.thirst,stroll,run,o.stamina);o.action=Roam;o.until=o.search;return true;
  }
- if(!plants||crop||(o.ate&&o.hunger<.48f)||o.avoidUntil>T)return false;
+ if(!plants||crop||o.hunger<=.50f||o.avoidUntil>T)return false;
  if(o.foodRange>=0){
   o.gx=fx;o.gy=fy;o.foodVisit=o.foodRange>0;o.feeding=!o.foodVisit;
-  o.action=o.foodVisit?Roam:Eat;o.desire=o.foodVisit?pace(o.ate?o.hunger:mx(.79f,o.hunger),stroll,run,o.stamina):0;
+  o.action=o.foodVisit?Roam:Eat;o.desire=o.foodVisit?pace(o.hunger,stroll,run,o.stamina):0;
   o.until=T+6+o.foodRange/stroll;return true;
  }
  // No local supply. Follow a short search leg and scan again at its end.
- if(o.hunger>.81f){
+ if(o.hunger>.50f){
   o.gx=o.x+cos1(angle)*7;o.gy=o.y+sin1(angle)*7;
   o.desire=pace(o.hunger,stroll,run,o.stamina);o.action=Roam;o.until=o.search;return true;
  }

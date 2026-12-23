@@ -25,6 +25,7 @@ function observe(){
 }
 const herd=observe()
 assert(herd.length>=2)
+for(const o of herd)assert(o.thirst>=0&&o.thirst<=.9&&o.hunger>=0&&o.hunger<=.9)
 for(const key of ['thirst','hunger','ill'])assert(new Set(herd.map(o=>o[key])).size>1)
 const u=Math.round(herd[0].x)+12,v=Math.round(herd[0].y)
 assert(m.edit(u,v,Math.round((m.elevation(u,v)-1.2)*100),30))

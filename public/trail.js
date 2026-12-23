@@ -1702,11 +1702,13 @@ const trail=(()=>{
   const state=['Resting','Exploring','Eating','Returning home','Fleeing','Sheltering','Watching','Stalking','Chasing','Regrouping','Investigating','Recovering','Travelling','Sniffing','Charging','Competing','Feeding','Seeking water','Drinking','Swimming to shore'][action]
   const meal=['','Grass','Leaves','Seeds','Crops',species[prey],'Aquatic food','Nectar','Carrion'][diet]
   const lines=[(state||'Companion')+' · Health '+percent(health),'Fullness '+percent(1-hunger)+' · Water '+percent(1-thirst)]
+  const urgency=thirst>.7?'Water critical':thirst>.4?'Very thirsty':hunger>.7?'Very hungry':hunger>.5?'Hungry':thirst>.2?'Thirsty':''
+  if(type.breath)lines.push([urgency,'Breathes '+type.breath,type.habitatType,vital?.age!=null?(vital.age*type.lifeYears).toFixed(1)+' yr':''].filter(Boolean).join(' · '))
   if(address)lines.push('Energy '+percent(energy),'Food · '+(meal?meal+' '+where(fx,fy):'Seeking '+wanted),
    'Water · '+(wet?where(wx,wy):'No known source'),'Home · '+(home?type.home+' '+where(hx,hy):'Unsettled'))
   else if(o.ref){
    const food=m.wildForage?.(o.x,o.y,o.type,hunger||0)
-   lines.push('Food · '+(food?['','Grass','Leaves','Seeds'][food]+' here':wanted))
+   lines.push('Food · '+(food?['','Grass','Leaves','Seeds','Crops','Prey','Aquatic food','Nectar'][food]+' here':wanted))
    if(o.ref.waterStop)lines.push('Water · '+where(o.ref.waterStop.x,o.ref.waterStop.y))
   }
   return {o,fallen,title,lines}
@@ -1748,12 +1750,12 @@ const trail=(()=>{
    const hunger=f?.[0]??p.hunger,thirst=f?.[1]??p.thirst
    const ago=n=>!(n>=0)?'Unknown':n<3?'Just now':n<60?Math.floor(n)+'s ago':Math.floor(n/60)+' min ago'
    const hurt=record?.condition?.map((x,i)=>x<.995?['Body','Head','Left front','Right front','Left rear','Right rear'][i]:'').filter(Boolean)
-   const status=hp<max*.25?'Critical':hp<max?'Injured':f?.[2]>.25?'Weak':thirst>.8?'Needs water':hunger>.8?'Needs food':f||!p.visitor?'Doing well':'Watching…'
+   const status=hp<max*.25?'Critical':hp<max?'Injured':f?.[2]>.25?'Weak':thirst>.7?'Urgent water':thirst>.4?'Very thirsty':hunger>.5?'Needs food':thirst>.2?'Thirsty':f||!p.visitor?'Doing well':'Watching…'
    const family=f?.[7]?'Parent nearby':f?.[8]?f[8]+' young nearby':f?.[9]?'With group':''
    return {kind:p.visitor?'Wildlife':'Companion',title:focus.name,state:status,picture,meters:[
     ['health','Health',Math.min(hp/max,vital?.health??1),hurt?.length?hurt.join(', '):vital?Math.round(100*vital.health)+'% condition':hp+' / '+max+' HP'],
     ['food',hunger>.92?'Starving':hunger>.65?'Hungry':'Fullness',1-hunger,'Last meal · '+ago(f?.[3]??s.time-p.lastMeal)+resource(0)],
-    ['water',thirst>.75?'Thirsty':'Hydration',1-thirst,'Last drink · '+ago(f?.[4]??s.time-p.lastDrink)+resource(1)]],
+    ['water',thirst>.2?'Thirsty':'Hydration',1-thirst,'Last drink · '+ago(f?.[4]??s.time-p.lastDrink)+resource(1)]],
     details:[f?(f[5]?'Young':'Adult'):'',family,wraps.has(id)?'Bandaged':''],
     remove:wraps.has(id)?()=>bandage(id,false):null}
   })

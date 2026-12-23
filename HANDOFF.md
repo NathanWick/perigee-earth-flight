@@ -5,6 +5,8 @@
 - Aim the axe at stripped timber and use Q, R3 or Modify. A tap keeps the wheel open. Select a hand tool and point to an action, then release or confirm. Miters are measured across the width of a free board at the nearer end. The adze carves a 20 cm notch or a 2.4–6 m dugout from a log at least 80 cm across. Look for redwoods in dense woodland.
 - Journal 234 action 29 replays shaping. Board slot 13 stores both miter angles in local coordinates. Regenerate `public/earth3d.wasm` with `source/forge.sh`.
 
+- `node source/ecology.mjs` generates diets, prey, predators, respiration and habitat across the roster. Wild thirst and hunger are deficits. Drink above 0.2, prioritize above 0.4, run above 0.7. Food is urgent above 0.5. The local census saves elapsed age and diagnoses old age and submersion.
+
 ## Build 195
 
 Build 195 includes the v192 survey visibility fixes, v193 rivers and v194 timber fitting. The native changes to preview terrain and render tools are included in `public/earth3d.wasm`. The separate large-cache experiment is outside this build.

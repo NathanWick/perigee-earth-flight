@@ -162,7 +162,7 @@ const animalMotion=(()=>{
   p.gx=p.x;p.gy=p.y;p.aim=p.a;p.mode='rest'
   p.eyes=now+.13+.54*sample(p);p.wait=now+1.2+5.1*sample(p)
   p.graze=p.glance=0;p.idle=now-sample(p)*1.7
-  p.whistle=null;p.crowdedAt=null;p.hunger??=.24+.76*mixSeed(key,491)
+  p.whistle=null;p.crowdedAt=null;p.hunger??=.9*mixSeed(key,491)
  }
  function rest(p,now){
   p.mode='rest';p.gx=p.x;p.gy=p.y
@@ -362,7 +362,7 @@ const animalMotion=(()=>{
   p.a=turn(p.a+p.yawRate*dt)
   const doze=idle&&!p.sipping&&!call&&!p.air&&!p.aquatic&&now-p.idle>2.8&&p.attention!=='inspect'
   p.doze=(p.doze||0)+(+doze-(p.doze||0))*Math.min(1,dt*(doze?1.6:5.1))
-  const speed=idle||p.mode==='called'&&now<p.response?0:fleeing?escapePace(p)*(.66+.34*Math.min(1,(p.fright.end-now)/1.4)):whistled?10.6+p.temper*1.2:(p.mode==='browse'||p.mode==='space')?p.amble*(p.waterStop?1+2.6*Math.max(0,(p.thirst-.55)/.45):1):
+  const speed=idle||p.mode==='called'&&now<p.response?0:fleeing?escapePace(p)*(.66+.34*Math.min(1,(p.fright.end-now)/1.4)):whistled?10.6+p.temper*1.2:(p.mode==='browse'||p.mode==='space')?p.amble*(p.waterStop?1+2.6*Math.max(0,Math.min(1,(p.thirst-.4)/.3)):1):
    p.trot+(p.run-p.trot)*Math.min(1,Math.max(0,(left-1.4)/3.4))
   // Faster players can leave a large gap. Accelerate only during pursuit,
   // without coupling nearby animals to the player's speed or heading.
@@ -406,7 +406,7 @@ const animalMotion=(()=>{
    // A head dip to sniff is not a meal. Eating progressively suppresses interest.
    const forage=!p.sipping&&graze&&p.attention!=='sniff'&&['graze','browse','forage','nectar','filter'].includes(p.traits.activity)
    if(dt>0&&(eating||forage))p.lastMeal=now
-   p.hunger=Math.min(1,Math.max(0,p.hunger+dt*(eating?-.29:forage?-.023:.008)))
+   p.hunger=Math.min(1,Math.max(0,p.hunger+dt*(eating?-.29:forage?-.023:.0038)))
    p.graze+=((graze?1:0)-p.graze)*(1-Math.exp(-dt*(graze?2.45:5.2)))
    const gaze=(idle?.147:.031)*Math.sin(now*(1.12+p.curiosity)+p.temper*19)+p.yawRate*.054
    p.glance+=(Math.max(-.245,Math.min(.245,gaze))-p.glance)*Math.min(1,dt*6)
