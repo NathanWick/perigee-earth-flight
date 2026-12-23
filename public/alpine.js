@@ -2814,7 +2814,9 @@ const alpine=(()=>{
   const age=sharedWeather?(s.climate?wt:Math.max(0,wt%440-(climate===6?322:160))):wt-cell.start
   const range=climate===6?97+26*Math.sin(age*.078):0
   const shiftSide=climate===6?36*Math.sin(age*.14):0
-  cell.wall-=Math.max(0,wt-cell.last)*haboobPath.speed(grade);cell.last=wt
+  // A fast clock can cross the edge of the dust within one step.
+  const passed=Math.max(0,wt-cell.last);cell.last=wt
+  cell.wall-=s.climate===5?haboobPath.swept(grade,cell.wall,passed):passed*haboobPath.speed(grade)
   const wall=climate===5&&sharedWeather?haboobPath.from-(s.climate?age*haboobPath.speed(grade):haboobPath.travelled(age)):cell.wall
   config.set([p.noClouds?0:climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
   if(s.eventStorm&&!p.noClouds){
