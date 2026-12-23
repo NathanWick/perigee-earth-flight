@@ -819,7 +819,6 @@ body #hud #controlDock #note{
 }
 body #hud #controlDock #note:empty,body.gamepad.walking #hud #padHints:not([hidden]){display:none!important}
 #waterSources:not(:empty){white-space:pre-line;font:12px/1.6 Mono,monospace;color:#a5e6ff;max-height:25dvh;overflow:auto}
-#godScale #godWater{max-width:210px;text-align:center;color:#a5e6ff}
 #waterAdvance:not([hidden]){
  width:max-content;max-width:calc(100vw - 48px);box-sizing:border-box;
  position:fixed;z-index:500;left:50%;top:12px;transform:translateX(-50%);display:flex;

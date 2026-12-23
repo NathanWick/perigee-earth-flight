@@ -21,7 +21,11 @@ dial.style.setProperty=(k,v)=>dial.style[k]=v
 dial.querySelectorAll=()=>commands
 $('scout').querySelector=selector=>({click(){events.push(selector)}})
 const flight=source('flight'),exp=source('expedition')
-const game=Function('navigator','document','$','events',`
+// Sprint speeds are remembered by the device. A linked owner's computer keeps
+// the ordinary ones, which the rest of this file measures.
+const kept=new Map([['nmc.fix','{}']])
+const localStorage={getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,String(v)),removeItem:k=>kept.delete(k)}
+const boot=()=>Function('navigator','document','$','events','localStorage',`
  let keys={},joyX=0,joyY=0,pendingFlight,drag,firstPerson,mobileDisplay=false
  const listeners={},window={addEventListener(k,f){listeners[k]=f}},innerWidth=900,innerHeight=600,started=true,flightDeck={advance(){},settings:{level:true}}
  let panel='',paused=false
@@ -64,8 +68,8 @@ const game=Function('navigator','document','$','events',`
   const c=navInput();pad.mixInput(c,v)
   if(!paused){courseInput(s,c,.016);fly(s,.016,c)}
   return c
- }}`)(navigator,document,$,events)
-let t=0
+ }}`)(navigator,document,$,events,localStorage)
+let game=boot(),t=0
 function step(...buttons){
  padDevice.buttons.forEach((b,i)=>{b.value=+buttons.includes(i);b.pressed=!!b.value})
  return game.step(t+=16)
@@ -534,7 +538,9 @@ for(const factor of [2,3,4,8,16,0]){
 }
 padDevice.axes.fill(0);step()
 point(action('runSprint'));confirm()
-assert.equal(action('runSprint').dataset.state,'On')
+assert.equal(action('runSprint').dataset.state,'2×')
+confirm()
+assert.equal(action('runSprint').dataset.state,'Super')
 assert.equal(action('flySprint').dataset.state,'Off')
 tap(1);tap(1)
 assert(dial.hidden)
@@ -547,7 +553,10 @@ for(const factor of [2,3,4,8,16,0]){
  assert.equal(c.flightBoost,factor||16)
 }
 $('sprintSpeed').onclick()
-assert(!step().superSprint&&!step().flySprint)
+assert(!step().superSprint&&!step().flySprint&&step().runBoost===1)
+$('sprintSpeed').onclick()
+assert(!step().superSprint&&step().runBoost===2)
+$('sprintSpeed').onclick();$('sprintSpeed').onclick()
 step(4,5);game.step(t+=1010)
 point(action('god'));confirm();step()
 assert(dial.hidden)
@@ -707,3 +716,32 @@ step();step(9);assert(!game.paused,'no neutral stick required to resume')
 padDevice.axes.fill(0);step()
 console.log('DualSense glyphs, D-pad, touchpad, recall and Options passed')
 console.log('Gamepad movement, dead zone, jumping, leashing, building, flight, menus, focus loss and disconnect passed')
+
+// Who gets which sprint speeds. A new visitor starts at double speed on foot
+// and in the air. Saved choices and the owner's linked computer are left alone.
+connected=true;focus=true
+padDevice.axes.fill(0);padDevice.buttons.forEach(b=>{b.value=0;b.pressed=false})
+function arrive(saved){
+ kept.clear()
+ for(const [k,v] of Object.entries(saved))kept.set(k,v)
+ game=boot();for(let i=0;i<4;i++)step()
+ const c=step()
+ return [c.superSprint,c.runBoost,c.flySprint,c.flightBoost]
+}
+function sprintPace(){
+ tap(10);padDevice.axes[1]=-1
+ for(let i=0;i<340;i++)step()
+ padDevice.axes.fill(0)
+ return game.s.v
+}
+assert.deepEqual(arrive({}),[false,2,true,2])
+assert(Math.abs(sprintPace()-22)<.1,'a new player runs twice as fast')
+assert.deepEqual(arrive({'nmc.fix':'{}'}),[false,1,false,3])
+assert(Math.abs(sprintPace()-11)<.1,'the linked computer keeps its speed')
+assert.deepEqual(arrive({'perigee.superSprint':'0','perigee.flySprint':'0'}),[false,1,false,3])
+assert.deepEqual(arrive({'perigee.superSprint':'1'}),[true,1,true,3])
+assert.deepEqual(arrive({'perigee.superSprint':'0','perigee.flySprint':'1','perigee.flightBoost':'8'}),[false,1,true,8])
+// A new player's own choice is remembered.
+arrive({});$('sprintSpeed').onclick();$('sprintSpeed').onclick();$('airSprint').onclick()
+assert.deepEqual(arrive(Object.fromEntries(kept)),[false,1,true,3])
+console.log('New players start at 2x, saved choices and the linked computer keep theirs')
