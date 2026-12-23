@@ -2864,7 +2864,7 @@ const alpine=(()=>{
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
    const sample=typeof costScope!=='undefined'&&costScope.on,at=sample?performance.now():0
-   giants.frame(p,x,y)
+   giants.frame(p,x,y);globalThis.marksman?.frame()
    if(sample&&config[252])costScope.measure('Giant motion',performance.now()-at)
   }
   }

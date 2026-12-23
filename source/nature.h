@@ -258,15 +258,24 @@ void noteStray(int t,Site p,bool primary){
  for(int i=0;i<nStrays;i++)if(strays[i].p.id==p.id&&strays[i].t==t)return;
  if(nStrays<48)strays[nStrays++]={p,t,primary,int(planet::id)};
 }
+// Everything the player can aim at, in the order it was drawn.
+void target(U key,int t,float x,float y,float z,float size,float facing,double u,double v){
+ if(bonds::nWild>=2048)return;
+ auto dim=bonds::sizes[bonds::nWild];dim[0]=size;dim[1]=facing;
+ bonds::wild[bonds::nWild]={key,t,x,y,z};
+ bonds::trailXY(bonds::nWild++,u,v);
+}
 // Outside local perception use the same route, group offsets, age and
 // identity, without scheduling another territory's AI or claiming a target.
 void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
  if(!zoo::enabled(t))return;
  float d2=sq(X-p.x)+sq(Y-p.y);
  remote=remote||d2>sq((bonds::wide()?176:114)+all[t].radius);
- if(remote&&!stray&&d2>sq(wildlifeView::reach()+wildlifeView::routeMargin))return;
+ if(remote&&!stray&&!wildlifeView::searched(p.x,p.y))return;
  const Site home=p;
  auto a=all[t];float k=sizeOf(t);
+ const bool distant=remote&&!stray&&d2>sq(wildlifeView::localReach()+wildlifeView::routeMargin);
+ if(distant&&!wildlifeView::noticeable(k,d2))return;
  bool water=swims(t),air=flies(t),bank=riverbank(t);
  int n=colonySize(t,p,primary);
  bool tracked=primary&&int(params[147])==t+1;
@@ -280,9 +289,9 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
  Routine r;
  if(!tracked&&d2>sq(45+a.radius)&&params[145]!=3){
   struct Entry{U id;int t;float from;Routine left,right;};
-  static Entry table[1024];
-  auto &entry=table[hash(p.id)&1023];
-  float span=params[144]==2?.16f:.1f;
+  static Entry table[4096];
+  auto &entry=table[hash(p.id)&4095];
+  float span=distant?.4f:params[144]==2?.16f:.1f;
   float phase=rand1(p.id);
   sampleTime=(fl(now/span+phase)-phase)*span;
   if(entry.id!=p.id||entry.t!=t||entry.from!=sampleTime){
@@ -382,17 +391,21 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    }
    const float span=sq(u-X)+sq(v-Y);
    if(span>sq(wildlifeView::reach()))continue;
-   if(known&&d2>sq(.8f*wildlifeView::reach()))noteStray(t,home,primary);
+   const bool shown=wildlifeView::ahead(u-X,v-Y,3*size+2);
+   if(span>sq(wildlifeView::localReach())&&!shown)continue;
+   if(known&&d2>sq(.8f*wildlifeView::localReach())&&span<sq(wildlifeView::localReach()))noteStray(t,home,primary);
    // A herd is remote by its home, and slow frames hold back whole herds.
    // The animal itself can still be standing beside the viewer. Give any
    // animal in skin range its body. Only a truly distant one is a shape.
-   if(span<sq(wildlifeView::skinRange())){flight=route;goto near;}
+   if(span<sq(wildlifeView::skinRange())||(shown&&span<sq(wildlifeView::sighted(0,size)))){flight=route;goto near;}
    x=u;y=v;
    float z=drawHeight(u,v)+flight;
    if(water){
     if(waterDepth(x,y)<.42f+.75f*size)continue;
     z=freeSurface(x,y)+diveLevel(x,y,size,phase);
    }
+   // A shape in the sights is as real a target as a finished animal.
+   if(wildlifeView::hunting()&&h<210&&shown)target(key,t,x,y,z+(water?0:.69f*size),size,facing,u,v);
    wildlifeView::distant(key,t,{x,y,z},{float(u-x),float(v-y),0},size,facing,rest,true);
    continue;
   }
@@ -439,11 +452,11 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    params[157]=action;
   }
   live++;
-  if(h<210&&d<(bonds::wide()?152:105)&&bonds::nWild<2048){
-   auto dim=bonds::sizes[bonds::nWild];dim[0]=size;dim[1]=facing;
-   bonds::wild[bonds::nWild]={key,t,x,y,floorZ+lift+flight+size*.69f};
-   bonds::trailXY(bonds::nWild++,agent.x,agent.y);
-  }
+  // Far terrain is drawn in larger steps than it is walked on. Stand a
+  // distant animal on the ground the player sees, not above or inside it.
+  if(!air&&!water&&d>110)lift+=(drawHeight(agent.x,agent.y)-floorZ-lift)*sm(110,170,d);
+  if(h<210&&(d<(bonds::wide()?152:105)||(wildlifeView::hunting()&&wildlifeView::ahead(x-X,y-Y,3*size+2))))
+   target(key,t,x,y,floorZ+lift+flight+size*.69f,size,facing,agent.x,agent.y);
   if(wildlifeView::distant(key,t,{x,y,floorZ+lift+flight+(water?.69f*size:0)},offset,size,facing,sharedRest))continue;
   if(!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
   encounter::drinking=action==minds::Drink;
@@ -591,6 +604,7 @@ namespace admission {
  }
 }
 void draw(){
+ const int before=count;
  init();now=params[127]?params[127]:T;migration::clock=now;
  Stray away[48];const int nAway=nStrays;
  memcpy(away,strays,nAway*sizeof(Stray));nStrays=0;
@@ -614,11 +628,11 @@ void draw(){
  float local=bonds::wide()?184:123;
  admission::used=admission::waiting=admission::added=0;
  for(int i=a-reach;i<=a+reach;i++)for(int j=c-reach;j<=c+reach;j++){
-  if(sq(X-(i+.5f)*41)+sq(Y-(j+.5f)*41)>sq(wildlifeView::reach()+wildlifeView::routeMargin+22))continue;
+  if(!wildlifeView::searched((i+.5f)*41,(j+.5f)*41,22))continue;
   // Cache immutable territory selection between edits, never its pose.
   struct Cell{int i,j,t;U rev,world;bool mythical;Site site;};
-  static Cell map[32][32];
-  auto &cell=map[i&31][j&31];
+  static Cell map[128][128];
+  auto &cell=map[i&127][j&127];
   if(cell.rev!=revision||cell.i!=i||cell.j!=j||cell.world!=planet::id||cell.mythical!=zoo::mythical){
    Site site={};
    int t=localSpecies(i,j,X,Y,1e9f,site);
@@ -632,8 +646,7 @@ void draw(){
  for(int i=0;i<nAway;i++){
   auto &q=away[i];if(q.world!=int(planet::id))continue;
   const float u=q.primary?q.p.x:(fl(q.p.x/41)+.5f)*41,v=q.primary?q.p.y:(fl(q.p.y/41)+.5f)*41;
-  const float range=wildlifeView::reach()+wildlifeView::routeMargin;
-  if(sq(X-q.p.x)+sq(Y-q.p.y)>sq(range)||(!q.primary&&sq(X-u)+sq(Y-v)>sq(range+22)))
+  if(!wildlifeView::searched(q.p.x,q.p.y)||(!q.primary&&!wildlifeView::searched(u,v,22)))
    colony(q.t,q.p,q.primary,true,true);
  }
  admission::previous=admission::used;
@@ -642,6 +655,7 @@ void draw(){
   admission::recovering=false;
   admission::peak=0;
  }
+ wildlifeView::settle(count-before,bonds::nWild);
  minds::social::remains();
  minds::summary();
 }

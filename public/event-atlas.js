@@ -440,8 +440,10 @@ globalThis.eventAtlas=(()=>{
   rows.hidden=folded||small&&!!chosen;card.hidden=!chosen||folded
   if(!rows.hidden){
    const key=list.slice(0,7).map(e=>e.key+e.name+brief(e)+(impact(e)?.score??'')+(e.key===chosen?.key)).join('|')
-   if(rows.dataset.text!==key){
-    rows.dataset.text=key
+   // A press that has not been let go keeps its row.
+   if(rows.dataset.text!==key&&!rows.matches(':active')){
+    const scroll=rows.scrollTop,focus=[...rows.children].indexOf(document.activeElement),moved=rows.dataset.chosen!==chosen?.key
+    rows.dataset.text=key;rows.dataset.chosen=chosen?.key||''
     rows.replaceChildren(...list.slice(0,7).map(e=>{
      const b=document.createElement('button'),name=document.createElement('strong'),time=document.createElement('small')
      b.type='button';b.style.setProperty('--event',e.color);b.setAttribute('aria-pressed',String(e.key===chosen?.key))
@@ -450,9 +452,12 @@ globalThis.eventAtlas=(()=>{
      return b
     }))
     if(list.length>7){const more=document.createElement('small');more.textContent=list.length-7+' more farther away';rows.append(more)}
+    rows.scrollTop=scroll
+    if(focus>=0)rows.children[focus]?.focus({preventScroll:true})
+    if(moved)rows.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
    }
   }
-  if(chosen)fill(card,chosen,small)
+  if(chosen)fill(card,chosen,small||list.findIndex(e=>e.key===chosen.key)>6)
  }
  if(typeof document!=='undefined'&&el('atlasFold')){
   el('atlasFold').onclick=()=>{folded=!folded;drawnAt=0;draw(performance.now())}

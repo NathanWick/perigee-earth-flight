@@ -10,7 +10,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
  // individual clock independent of the stride and the path around a shoal.
  if(t>=140)phase+=.19f*sin1(T*1.67f+(seed&63));
  float d=root(sq(X-x)+sq(Y-y));
- if(d>(dive<1e6f?198:bonds::wide()?155:88)||k<.01f)return;
+ if(d>wildlifeView::rigRange(dive<1e6f?198:bonds::wide()?155:88)||k<.01f)return;
  bool afloat=f<=seaTurtle||f==seal||f==axolotl||f==gator;
  bool fly=f==dragon||(f>=bee&&f<=dragonfly)||(f>=owl&&f<=bird);
  float ground=bonds::ground(x,y);
@@ -25,8 +25,8 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
  if(!visible({x,y,z+k*.3f},k*(f==dragon?2.41f:1.76f)))return;
  bonds::Capture capture(seed,t,x,y,k,a);if(capture.skip)return;
  if(!bonds::active&&d<36&&visible({x,y,z+k*.34f},k*.45f))logbook[t/32]|=1u<<(t%32);
- if(dive<1e6f)k*=sm(198,160,d);
- else if(!bonds::active&&!bonds::wide())k*=sm(88,51,d);
+ if(dive<1e6f)k*=wildlifeView::rigSize(198,160,d);
+ else if(!bonds::active&&!bonds::wide())k*=wildlifeView::rigSize(88,51,d);
  space({x,y,z},a,k,d);
  float catchWeight=swimming||(fly&&z>ground+.07f)?0:catchStep(encounter::identity(seed),x,y,z,k,d);
  if(mounted&&f==dragon){
