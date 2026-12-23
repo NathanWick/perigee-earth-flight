@@ -580,7 +580,7 @@ globalThis.fieldItems=(()=>{
     if(focus){
      title=name(focus)
      label=focus.patient?bench(focus)?'Treat · Apply wrap':'Rescue · Pick up':bench(focus)?'Table actions':[3,9].includes(focus.kind)?'Use meal':'Pick up'
-    }else if(fieldcraft.siteHint&&(fieldcraft.siteHint.rock||fieldcraft.siteHint.size<.74)&&!fieldcraft.canMove){
+    }else if(fieldcraft.siteHint&&!fieldcraft.siteHint.ore&&(fieldcraft.siteHint.rock||fieldcraft.siteHint.size<.74)&&!fieldcraft.canMove){
      site=fieldcraft.siteHint
      const large=site.rock&&rockScale(site.size)>1
      title=large?'Rock':site.rock?'Stone':'Bush';label=large?'Lift rock':site.rock?'Lift stone':'Gather stick'

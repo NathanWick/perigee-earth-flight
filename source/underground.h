@@ -135,7 +135,7 @@ void nodule(V at,V out,float r,int kind,U seed,bool close){
    U s=hash(seed+59*j);
    float t=TAU*j/3+1.3f*rand1(s),k=r*(j?.4f+.15f*rand1(s+2):.58f);
    V p=at+(axisX*cos1(t)+axisY*sin1(t))*(j?r*.52f:0)+axisZ*(r*(j?.12f:.3f));
-   boulder(p,{k,k*.86f,k*.94f},mix(color,rgb(0x8a4a31),.22f*rand1(s+5)),s,4);
+   boulder(p,{k,k*.86f,k*.94f},mix(color,rgb(0x8a4a31),.16f+.44f*rand1(s+5)),s,4);
   }
  }else{
   // Copper: rounded native lumps, weathered green low down.
