@@ -1257,6 +1257,36 @@ const trail=(()=>{
   if(!m.wildRange(g.type,x,y))return null
   return {x:field[0],y:field[1],name:species[g.type]+' habitat',range:true}
  }
+ // What a quest introduction should show. A live sighting leads to that same
+ // animal, a range to the herd that lives there.
+ function preview(goal){
+  if(!m||!goals[goal])return null
+  const g=goals[goal],q={job:g.job,goal},p=aim(q,...alpine.local(s))
+  if(!p)return null
+  const target=g.job===0?{kind:'water',x:p.x,y:p.y,name:'Fresh water'}:
+   g.job===2?{kind:'place',x:p.x,y:p.y,radius:p.radius,name:p.name}:
+   {kind:'animal',type:g.type,x:p.x,y:p.y,name:species[g.type]}
+  // Say what to do. The buttons depend on the device and are in the prompts.
+  const task=g.job===0?'Fill your water tin '+(g.basin?'at '+where(g.basin):'with fresh water')+'.':
+   g.job===2?'Stand at '+(g.site?where(g.site):'the North summit')+' and take a reading.':
+   observed(g)?'Get within 15 m of a wild '+species[g.type].toLowerCase()+' and watch it for two seconds.':
+   'Hunt a wild '+species[g.type].toLowerCase()+' with your sword or Longshot.'
+  return {id:'ranger.'+goal,name:g.title,goal:task,target}
+ }
+ // Leave the rangers and sentinels in place while a film visits the village.
+ function stand(x,y){
+  let count=0
+  actorKeys?.fill(0)
+  for(const item of sites){
+   if(count>=64||item.kind<3||distance(item,x,y)>310||down.get(item.id)>clock)continue
+   const o=guards.get(item.id)||item
+   if(actorKeys)actorKeys[count]=personKey(o)
+   if(phases)phases[count]=o.phase||0
+   scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),o.renderYaw??item.renderYaw??0,0,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
+  }
+  m.targetRanger?.(-1)
+  c[247]=count
+ }
  function trackReset(){
   target=null;lastSearch=-3;watchId=0;watchTime=0
  }
@@ -1330,6 +1360,7 @@ const trail=(()=>{
     }else if(!same){
      state.quest={job,goal,x:npc.x,y:npc.y,id:npc.id,ready:supplied}
      notify(supplied?'Tin ready · Talk to Mira':g.title)
+     if(!supplied)globalThis.questFilm?.play(preview(goal))
     }
     trackReset();save();refresh()
    }
@@ -2265,5 +2296,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,refreshBelt,guide,autoEquip,scanAnimal,assess,noticeBody,calendar,people:()=>actors.map(({kind,x,y})=>({kind,x,y,name:rangers[kind-4]||(kind===3?'Sentinel':'Visitor')})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,noticeBody,calendar,people:()=>actors.map(({kind,x,y})=>({kind,x,y,name:rangers[kind-4]||(kind===3?'Sentinel':'Visitor')})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

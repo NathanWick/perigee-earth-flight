@@ -796,6 +796,7 @@ const pad=(()=>{
   if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])triangle=buildTap=null
   if(typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
   if(!paused&&globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
+  if(!paused&&globalThis.questFilm?.active){questFilm.pad(pressed);return}
   if(!paused&&typeof earthChart!=='undefined'&&earthChart.travelling){
    if(pressed[0]||pressed[1]){ready=false;$(pressed[0]?'geoSkip':'geoStop').click()}
    return

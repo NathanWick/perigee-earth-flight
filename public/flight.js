@@ -305,6 +305,7 @@ function plasma(p,pen=ctx,masked=false){
 }
 function flightView(){
  if(globalThis.godMode?.camera)return godMode.camera
+ if(globalThis.questFilm?.pose)return questFilm.pose
  const survey=typeof earthChart!=='undefined'&&earthChart.camera
  if(survey)return survey
  if(typeof park!=='undefined'&&park.watching){const shot=park.camera();if(shot)return shot}
@@ -974,6 +975,16 @@ function tick(t,early=false){
    if(travelling)reportFrame(source,performance.now()-workStart)
    return
   }
+ }
+ // A quest introduction moves only the camera and the world clock.
+ if(!paused&&globalThis.questFilm?.step(dt)){
+  footTap=flightTap=null
+  alpine.flowStep?.(dt,questFilm.pose||s);globalThis.garden?.elapse(dt)
+  const source=draw()
+  if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
+  reportFrame(source,performance.now()-workStart)
+  if(t-lastHUD>80){lastHUD=t;updateAudio()}
+  return
  }
  if(!paused){
   const waterSeconds=dt
