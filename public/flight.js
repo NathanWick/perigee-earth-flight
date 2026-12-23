@@ -955,6 +955,8 @@ function reportFrame(source,elapsed){
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
+ // Loaded ahead for a trip. The page in view still flies.
+ if(globalThis.voyage?.waiting){lastTime=t;return}
  if(globalThis.godMode?.active){
   // Keep input bounded without losing hydraulic time on a slow draw.
   const elapsed=Math.max(0,(t-lastTime)*.001);lastTime=t
@@ -1837,7 +1839,8 @@ const landingSpeed=(()=>{
   release(){if(timer===null)return false;close();open();return true}}
 })()
 async function full(){
- try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
+ const page=(globalThis.voyage?.page||window).document
+ try{if(page.fullscreenElement)await page.exitFullscreen();else await page.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
 $('menuBack').onclick=()=>{if(!playMenu.back())menu(false)}
 $('resumeGame').onclick=()=>menu(false)

@@ -1,167 +1,184 @@
-// The approach that hides the loading of another world. A surface can only
-// be built while the page opens, so the arrival reloads it. Two pictures of
-// the approach, one through a longer lens, keep growing on the compositor
-// across that reload. The flight then goes on at the size they reached.
-// Loads right after <body>, before the game, so the pictures come first.
+// Trips between planets without a loading screen. A page can only build the
+// ground of one planet, while it opens. So during the trip a second copy of
+// the page opens unseen in a frame, at the next planet. Once it has drawn
+// this very flight it takes over between two frames, and the page that flew
+// here is put to rest. Loads right after <body>, before the game.
 globalThis.voyage=(()=>{
- const KEY='perigee.voyage',FROM=.58,LAST=.69,LENS=3.9
- const byId=id=>document.getElementById(id)
- // Growth starts at the speed of the flight and settles while loading.
- const growth=t=>Math.exp(.5*(1-Math.exp(-t/.9))+(Math.log(LENS)-.5)*(1-Math.exp(-t/5)))
- let curtain=null,born=0,flight=null,pace=1,watch=0,shown=0,steady=0
- function build(near,far,crew,centre,time){
-  drop();born=time
-  const box=document.createElement('div'),zoom=document.createElement('div')
-  box.id='voyage';box.setAttribute('role','status');box.setAttribute('aria-label','Approaching')
-  box.style.cssText='position:fixed;inset:0;z-index:90;overflow:hidden;background:#020511;pointer-events:none'
-  zoom.style.cssText='position:absolute;inset:0;will-change:transform;transform-origin:50% '+centre*100+'%'
-  for(const [n,picture] of [near,far].entries()){
-   picture.style.cssText='position:absolute;inset:0;width:100%;height:100%'
-   // Feather the rim of the long lens into the wide picture around it.
-   if(n)picture.style.cssText+=';transform:scale('+1/LENS+');-webkit-mask:radial-gradient(closest-side,#000 82%,#0000);mask:radial-gradient(closest-side,#000 82%,#0000)'
-   zoom.append(picture)
-  }
-  crew.style.cssText='position:absolute;inset:0;width:100%;height:100%;will-change:transform'
-  box.append(zoom);rush(box);box.append(crew)
-  document.body.append(box);curtain=box
-  const age=Date.now()-born,run=(el,frames,options)=>{const a=el.animate?.(frames,{fill:'both',...options});if(a)a.currentTime=age}
-  run(zoom,Array.from({length:61},(_,i)=>({transform:'scale('+growth(i/2)+')'})),{duration:30000})
-  run(crew,[{transform:'none'},{transform:'translate(.25%,-.5%)'},{transform:'none'}],{duration:4600,iterations:Infinity,easing:'ease-in-out'})
-  // Never leave the pictures over a page that cannot start.
-  watch=setInterval(()=>{
-   const again=byId('retry')
-   if(Date.now()-born>45000||again&&!again.hidden)drop()
-  },400)
- }
- // The same starlight as the live flight, in three layers that take turns.
- function rush(box){
-  for(let n=0;n<3;n++){
-   const c=document.createElement('canvas'),w=c.width=960,h=c.height=Math.round(960*innerHeight/innerWidth),g=c.getContext('2d')
-   g.lineCap='round'
-   for(let i=0;i<34;i++){
-    const a=(i*3+n)*2.39996,r=.16+.84*((i*.618034+n*.29)%1),reach=Math.hypot(w,h)*.5
-    const x=Math.cos(a)*reach,y=Math.sin(a)*reach,tail=r*.86
-    const ink=g.createLinearGradient(w/2+x*tail,h/2+y*tail,w/2+x*r,h/2+y*r)
-    ink.addColorStop(0,'#dfe9ff00');ink.addColorStop(1,i%4?'#dfe9ff':'#9fc6ff')
-    g.strokeStyle=ink;g.lineWidth=.5+r;g.beginPath();g.moveTo(w/2+x*tail,h/2+y*tail);g.lineTo(w/2+x*r,h/2+y*r);g.stroke()
-   }
-   c.style.cssText='position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;will-change:transform,opacity'
-   box.append(c)
-   const a=c.animate?.([{transform:'scale(.45)',opacity:0},{opacity:.5,offset:.4},{transform:'scale(1.9)',opacity:0}],{duration:2400,iterations:Infinity,easing:'cubic-bezier(.4,0,.8,.7)'})
-   if(a)a.currentTime=Date.now()-born+n*800
-  }
- }
- function drop(){
-  clearInterval(watch);curtain?.remove();curtain=null;flight=null;pace=1;steady=0
- }
- const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
- function photo(p,craft,limit){
-  const k=Math.min(1,limit/W),c=sheet(Math.round(W*k),Math.round(H*k))
-  gpuRender(p,W,H,craft)
-  c.getContext('2d').drawImage(byId('gpu'),0,0,c.width,c.height)
-  return c
- }
- // Lift the ship off its background. Space is black, so what is lost where
- // the two match is black as well.
- function lift(p){
-  const back=photo(p,false,1280),c=photo(p,true,1280),g=c.getContext('2d')
-  const a=g.getImageData(0,0,c.width,c.height),b=back.getContext('2d').getImageData(0,0,c.width,c.height).data,d=a.data
-  for(let i=0;i<d.length;i+=4)d[i+3]=Math.min(255,14*Math.max(Math.abs(d[i]-b[i]),Math.abs(d[i+1]-b[i+1]),Math.abs(d[i+2]-b[i+2])))
-  g.putImageData(a,0,0)
-  return c
- }
- // Relative size of the world ahead, at a moment of the arriving half.
- function size(q,u){
-  const x=2*(1-u),k=x*x*(3-2*x)
-  const h=(START+3500)*Math.exp(Math.log((farRange+3500)/(START+3500))*k)-3500
-  return 1/Math.sqrt(h*(2*R+h))
- }
- function moment(q,scale){
-  let a=FROM,b=.8
-  const goal=size(q,flight.at)*scale
-  for(let i=0;i<30;i++){const m=(a+b)/2;if(size(q,m)<goal)a=m;else b=m}
-  return a
- }
- function begin(q,p){
-  const b=q.trip,at=b.time/b.duration
-  // About one minute of arc from straight down, as routePitch looks.
-  const centre=.5+Math.tan(Math.PI/2-1.56)/p.fov
-  const near=photo(p,false,1920),far=photo({...p,fov:p.fov/LENS},false,1920)
-  let crew
-  if(q.walk){
-   crew=sheet(W,H)
-   alpine.suitLayer(p,0,crew.getContext('2d'),W,H)
-  }else crew=firstPerson?sheet(8,8):lift(p)
-  const {suit,from,to,duration,lat,lon,yaw,h}=b
-  const plan={at,centre,trip:{suit,from,to,duration,lat,lon,yaw,h,pitch:0,bank:0,v:0,time:at*duration,dest:b.dest,arriving:b.arriving},full:!!document.fullscreenElement}
-  build(near,far,crew,centre,Date.now())
-  // Save exactly what an ordinary arrival saves.
-  b.time=b.duration;travel(q,1e-6)
-  const encode=(c,type)=>new Promise((ok,fail)=>c.toBlob(blob=>{
-   if(!blob)return fail(Error('No picture'))
-   const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>fail(r.error);r.readAsDataURL(blob)
-  },type,.86))
-  pictures=Promise.all([encode(near,'image/jpeg'),encode(far,'image/jpeg'),encode(crew,'image/webp')])
-   .then(images=>({...plan,images}))
-  pictures.catch(()=>{})
-  globalThis.worlds.changeBody()
- }
- let pictures=null
- // Called by the arrival after the world is safely stored. Without room for
- // the pictures the ordinary loading screen does the job.
- async function pack(){
-  if(!pictures)return
-  try{sessionStorage.setItem(KEY,JSON.stringify({...await pictures,born}))}catch{drop()}
- }
- function resume(q){
-  if(q.body!==flight.trip.to||(globalThis.groundId||0)!==q.body||globalThis.room){drop();return}
-  if(!q.trip){
-   q.trip={...flight.trip};pace=0
-   if(q.trip.suit){q.walk=q.wings=true;q.landed=false}
-  }
-  const now=Date.now(),ready=gpuRender||typeof scene!=='undefined'&&scene
-  shown||=now
-  if(steady<4){
-   // Let the globe, the suit and the new surface settle behind the pictures.
-   q.trip.time=moment(q,growth((now-born)/1000))*q.trip.duration
-   if(ready)steady++
-   else if(now-shown>16000)steady=4
-   if(steady<4)return
-   shown=now
-   const box=curtain
-   curtain.animate?.([{opacity:1},{opacity:0}],{duration:650,fill:'forwards',easing:'ease-in-out'})
-   setTimeout(()=>{if(curtain===box){clearInterval(watch);box.remove();curtain=null}},660)
-  }
-  // Pick the speed of the flight up again from the slow drift.
-  const k=Math.min(1,(now-shown)/1700)
-  pace=.08+.92*k*k*(3-2*k)
-  if(k===1){pace=1;flight=null}
- }
- // A frame can span many steps of flight. Hold at the moment the pictures
- // are taken, so a slow computer cannot fly past it.
- const plain=new WeakSet()
- function limit(b,dt){
-  const next=b.time+dt*pace,hold=LAST*b.duration
-  return b.time<=hold&&next>hold&&!plain.has(b)&&awaits(b)?hold:next
- }
- const awaits=b=>b.to!==(globalThis.groundId||0)&&!curtain&&!flight&&!!gpuRender&&!mobileDisplay&&solid(b.to)&&!!b.dest&&!!globalThis.worlds?.solo&&!document.hidden
- function step(q,p){
-  if(flight?.trip){resume(q);return}
-  const b=q.trip,u=b?b.time/b.duration:0
-  if(!(u>=FROM)||!b||plain.has(b))return
-  // One try. A view from elsewhere has nothing to show of the approach.
-  plain.add(b)
-  if(u>LAST||!p?.transit||p.mirror||!awaits(b))return
-  try{begin(q,p)}catch(e){console.warn('Plain arrival',e);drop()}
- }
+ // Shares of the trip: when loading may start, when both sides look at the
+ // next planet, and where a flight that has to wait slows down and hovers.
+ const LOAD=.1,MEET=.5,EASE=.56,HOLD=.68,PATIENCE=45000
+ // The page at the bottom owns the address bar, full screen and the frames.
+ let root=window,cast=null
  try{
-  const kept=JSON.parse(sessionStorage.getItem(KEY));sessionStorage.removeItem(KEY)
-  if(kept&&Date.now()-kept.born<20000&&kept.images.length===3){
-   build(...kept.images.map(src=>{const i=new Image();i.decoding='sync';i.src=src;return i}),kept.centre,kept.born)
-   flight=kept
-   // Full screen ends with the page. Only a real press may ask for it again.
-   if(kept.full)addEventListener('keydown',()=>document.documentElement.requestFullscreen?.().catch(()=>{}),{once:true})
+  const up=window.parent
+  if(up!==window&&up.voyage?.page){
+   root=up.voyage.page
+   if(root.voyage.cast?.frame===window.frameElement)cast=root.voyage.cast
   }
+ }catch{root=window;cast=null}
+ const byId=id=>document.getElementById(id)
+ // `waiting` is true in the unseen page until it takes over.
+ let waiting=!!cast,ready=false,failed=false,pace=1,quick=0
+ let next=null
+ const tried=new WeakSet(),calls={frame:window.requestAnimationFrame?.bind(window),later:window.setTimeout.bind(window)}
+ if(cast&&navigator.getGamepads)try{
+  // A controller stays hidden from a new page until a button goes down.
+  Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>root.navigator.getGamepads()})
  }catch{}
- return {step,limit,pack,drop,growth,get pace(){return pace},get active(){return !!curtain}}
+
+ // For a few seconds both planets are in memory, about 1.5 GB more.
+ const roomy=()=>!(navigator.deviceMemory<8)
+ const calm=()=>!paused&&!panel&&!room&&!globalThis.godMode?.active&&!globalThis.earthStudio?.active&&
+  !globalThis.questFilm?.active&&!globalThis.cinema?.active&&!earthChart?.travelling
+ const awaits=b=>b.to!==(globalThis.groundId||0)&&!waiting&&!!gpuRender&&!mobileDisplay&&solid(b.to)&&roomy()&&
+  (next?.trip===b||!!globalThis.worlds?.solo)&&!document.hidden
+ // A flight ahead of its planet slows down gently and never stops dead.
+ function limit(b,dt){
+  if(next?.trip===b||!tried.has(b)&&awaits(b)){
+   const u=b.time/b.duration
+   pace=Math.min(1,Math.max(0,(HOLD-u)/(HOLD-EASE)))
+   return Math.max(b.time,Math.min(HOLD*b.duration,b.time+Math.min(dt,.1)*pace))
+  }
+  if(pace<1){quick+=dt;pace=Math.min(1,pace+dt*(.25+quick))}
+  else quick=0
+  return b.time+dt*pace
+ }
+ // Where this flight ends, exactly as flying there ends it.
+ function landed(q){
+  const end={...q,trip:{...q.trip,time:q.trip.duration}}
+  if(q.ship)end.ship={...q.ship}
+  tried.add(end.trip);travel(end,1e-6)
+  return end
+ }
+ function prepare(q){
+  const mine=next={trip:q.trip,actor:q,born:performance.now(),frame:null}
+  tried.add(q.trip)
+  worlds.stage(landed(q)).then(()=>{
+   if(next!==mine)return
+   const frame=mine.frame=root.document.createElement('iframe')
+   frame.title='No Man’s Craft';frame.allowFullscreen=true;frame.tabIndex=-1
+   frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;opacity:0;pointer-events:none;background:#020511'
+   root.voyage.cast={frame,host:window}
+   frame.src=location.href.split('#')[0]
+   root.document.body.append(frame)
+  }).catch(e=>{
+   console.warn('Plain arrival',e)
+   if(next===mine)drop()
+  })
+ }
+ // Give the unseen page up. The flight then ends with the ordinary loading
+ // screen, unless `again` lets this same trip try once more.
+ function drop(again=false){
+  if(!next)return
+  const old=next
+  next=null
+  if(root.voyage.cast?.host===window)root.voyage.cast=null
+  old.frame?.remove()
+  if(again)tried.delete(old.trip)
+  worlds.unstage()
+ }
+ // Everything about this moment that a save does not hold.
+ function moment(){
+  return {player:s,keys,firstPerson,audio,selectedBody,pace,scale:gpuRender?.scale,
+   hull:flightDeck.condition,seen:[...sightings],
+   sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
+   modules:{pad:pad.stage,shipCabin:globalThis.shipCabin?.stage}}
+ }
+ // Called after every drawn frame of play.
+ function step(q,p){
+  const b=q.trip
+  if(next){
+   const other=next.frame?.contentWindow?.voyage
+   if(b!==next.trip||q!==next.actor||room||other?.failed||performance.now()-next.born>PATIENCE){drop();return}
+   if(!other?.ready||b.time/b.duration<MEET||!calm())return
+   // Something was picked up or crafted on the way. Load once more with it.
+   if(worlds.outdated()){
+    const again=!b.reloaded
+    b.reloaded=true;drop(again);return
+   }
+   try{other.take(moment())}catch(e){console.warn('Plain arrival',e);drop();return}
+   retire()
+   return
+  }
+  if(!b||tried.has(b)||!p?.transit||p.mirror||b.time/b.duration<LOAD||(q.walk?q.jump:q.h)<30000||!calm()||!awaits(b))return
+  prepare(q)
+ }
+ // The other page is on. Stop everything here and hand its memory back.
+ function retire(){
+  const {frame}=next
+  next=null;root.voyage.cast=null
+  frame.style.opacity='1';frame.style.pointerEvents='auto'
+  root.voyage.front(frame)
+  window.requestAnimationFrame=()=>0
+  try{updateAudio(null,true)}catch{}
+  for(let i=calls.later(()=>{},0);i>0;i--)clearTimeout(i)
+  calls.later(()=>{
+   if(typeof ac!=='undefined')ac?.close?.().catch(()=>{})
+   for(const c of document.querySelectorAll('canvas')){
+    // The game would answer a lost context with a software renderer.
+    c.addEventListener('webglcontextlost',e=>e.stopImmediatePropagation(),true)
+    try{(c.getContext('webgl2'))?.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
+    c.width=c.height=1
+   }
+   if(root!==window)root.voyage.clear(window.frameElement)
+   else for(const el of document.body.children)if(el!==frame&&el.tagName!=='IFRAME')el.style.display='none'
+  },500)
+ }
+ // The unseen page: draw this flight, then the ground below, so nothing is
+ // left to prepare when it takes over.
+ async function rehearse(){
+  const beat=()=>new Promise(ok=>calls.later(()=>calls.frame(ok),0))
+  while(!(typeof started!=='undefined'&&started&&gpuRender)){
+   const stuck=byId('retry')
+   if(stuck&&!stuck.hidden||typeof earthBoot!=='undefined'&&earthBoot.stopped||typeof softwareStarted!=='undefined'&&softwareStarted){failed=true;return}
+   await new Promise(ok=>calls.later(ok,60))
+  }
+  try{
+   const mine=s,low={...mine,trip:null},view=firstPerson
+   if(low.walk)low.jump=1800;else low.h=1800
+   low.pos=null;setGeo(low,mine.lat,mine.lon,0,low.walk?low.jump:low.h)
+   for(const height of [low,null,null,null]){
+    await beat()
+    while(waiting&&gpuRender?.pending)await beat()
+    if(!waiting)return
+    if(height)s=height
+    else{
+     const from=structuredClone(cast.host.voyage.moment)
+     s=from.player;firstPerson=from.firstPerson;skyTime.set(from.sky.utc,from.sky.speed,from.sky.follow,true)
+     if(s.trip)s.trip.time=Math.max(s.trip.time,MEET*s.trip.duration)
+    }
+    resize();draw()
+   }
+   s=mine;firstPerson=view;ready=true
+  }catch(e){console.warn(e);failed=true}
+ }
+ // Called by the page that flew here. What it shows now is drawn here first.
+ function take(from){
+  const now=structuredClone(from)
+  delete now.player.feet
+  s=now.player;keys=now.keys;drag=null
+  tried.add(s.trip)
+  firstPerson=now.firstPerson;selectedBody=now.selectedBody;pace=now.pace
+  flightDeck.restoreHull(now.hull)
+  for(const id of now.seen)sight(id)
+  skyTime.set(now.sky.utc,now.sky.speed,now.sky.follow,true);skyTime.figures=now.sky.figures
+  if(now.modules.pad)pad.stage=now.modules.pad
+  if(now.modules.shipCabin&&globalThis.shipCabin)shipCabin.stage=now.modules.shipCabin
+  audio=now.audio;soundIcon()
+  if(now.scale)gpuRender.scale=now.scale
+  resize();displays();draw()
+  waiting=false;lastTime=performance.now()
+  wakeAudio()
+ }
+ if(cast)rehearse()
+ return {step,limit,drop,take,get moment(){return moment()},
+  // Keys and controllers only reach the frame in front.
+  front(frame){frame.focus();frame.contentWindow.focus()},
+  clear(frame){calls.later(()=>{
+   frame?.remove()
+   const rest=document.querySelectorAll('iframe[title]')
+   if(rest.length)globalThis.voyage.front(rest[rest.length-1])
+  },200)},
+  get page(){return root},get waiting(){return waiting},get ready(){return ready},get failed(){return failed},
+  get loading(){return !!next},get pace(){return pace},cast:null}
 })()

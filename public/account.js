@@ -112,6 +112,8 @@ globalThis.account=(()=>{
  }
  async function open(){
   await worldVault.open()
+  // The page that is flying here just saved this very world.
+  if(globalThis.voyage?.waiting)return
   if(shared)await openShared(worldVault)
   else if(!isolated)await openSolo(worldVault)
  }
@@ -230,7 +232,7 @@ globalThis.account=(()=>{
     if(at&&(await worldVault.list()).some(w=>w.id===at.world))worldVault.select(at.world)
     else setLink(undefined)
    }
-   leaving=true;location.reload();return
+   leaving=true;(globalThis.voyage?.page||window).location.reload();return
   }
   revision=0
   if(!shared){await worlds.keep();setLink({world:worldVault.current.id,revision:0,local:0})}
@@ -254,6 +256,12 @@ globalThis.account=(()=>{
   // The copy on this device is already safe, so an outage must not hold it up.
   leaving=true
   if(!blocked)await Promise.race([send().catch(()=>{}),new Promise(r=>setTimeout(r,8000))])
+ }
+ // The same care before another page of this tab takes the world over.
+ async function hush(){
+  leaving=true
+  for(let i=0;sending&&i<40;i++)await new Promise(r=>setTimeout(r,200))
+  if(sending)throw Error('The online save is still on its way.')
  }
  function bind(){
   label()
@@ -306,7 +314,7 @@ globalThis.account=(()=>{
   if(blocked)setTimeout(()=>notify(blocked),1500)
  }
  document.addEventListener('perigeeready',bind)
- return {open,bind,finish,meet,upload,shared,get arrival(){return arrival},get name(){return signedIn()?me.name:''},get token(){return signedIn()?me.token:''},nameOf:id=>names.get(id),
+ return {open,bind,finish,hush,resume(){leaving=false},meet,upload,shared,get arrival(){return arrival},get name(){return signedIn()?me.name:''},get token(){return signedIn()?me.token:''},nameOf:id=>names.get(id),
   // A fresh local save is the moment to send one. Hidden pages may not return.
   saved(){if(!leaving&&!busy)upload(document.hidden&&'last').catch(()=>{})},
   show(){choice=null;status('');show();if(!signedIn()){by('accountNewName').value||=me?.name||'';refresh()}}}

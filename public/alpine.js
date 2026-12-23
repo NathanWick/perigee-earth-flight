@@ -2664,7 +2664,7 @@ const alpine=(()=>{
   config.set([0,0,1.72+(pose.off?.[2]||0),engineClock(p.time),0,-1,p.fov,...p.basis.flat(),0,0,0,0,1,0])
   config[118]=config[180]=config[181]=config[182]=config[192]=config[248]=0
   config[128]=1;config[129]=p.speed;config[144]=earthBoot.state.level
-  config.set([1,...sun,smooth(-.096,.122,light),0,...unit([sun[0],sun[1],Math.max(mix(.11,-1,space),sun[2])]),(1-smooth(0,.157,Math.abs(sun[2])))*(1-space)],170)
+  config.set([1,...sun,smooth(-.096,.122,light),space,...unit([sun[0],sun[1],Math.max(mix(.11,-1,space),sun[2])]),(1-smooth(0,.157,Math.abs(sun[2])))*(1-space)],170)
   if(!fieldcraft.placing){
    if(typeof trail!=='undefined')trail.wield(true)
    if(fieldcraft.snake)config[248]=6

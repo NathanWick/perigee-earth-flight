@@ -140,16 +140,16 @@ function startRoom(key,join,live=previewCrewHost&&!join){
  roomSky.reset();forge.world(key,!join);room=key;joined=false;joinNew=join&&!(key===sharedRoom&&account.arrival);previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
  if(compatible)worlds.resumeWater(initialWater)
  netState='Connecting to expedition…';sequence++
- history.replaceState(null,'',key===sharedRoom?'/world':location.pathname+(liveCrew?'#livecrew=':'#crew=')+key)
+ ;(globalThis.voyage?.page||window).history.replaceState(null,'',key===sharedRoom?'/world':location.pathname+(liveCrew?'#livecrew=':'#crew=')+key)
  crewUI();syncCrew(sequence)
 }
 function leaveRoom(){
  if(!room)return
  const body=JSON.stringify({room,pilot:pilotId,leave:true})
  fetch(crewEndpoint(),{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
- if(room===sharedRoom){room='';sequence++;location.assign('/');return}
+ if(room===sharedRoom){room='';sequence++;(globalThis.voyage?.page||window).location.assign('/');return}
  roomSky.reset();forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
- history.replaceState(null,'',location.pathname);crewUI();globalThis.worlds?.resumeSolo()
+ ;(globalThis.voyage?.page||window).history.replaceState(null,'',location.pathname);crewUI();globalThis.worlds?.resumeSolo()
 }
 async function syncCrew(seq){
  if(seq!==sequence||!room)return
@@ -277,7 +277,7 @@ $('host').onclick=()=>{
 $('leave').onclick=leaveRoom
 $('sharedWorld').onclick=async()=>{
  try{await globalThis.worlds?.keep()}catch(e){notify(e.message);return}
- location.assign('/world')
+ ;(globalThis.voyage?.page||window).location.assign('/world')
 }
 $('copy').onclick=async()=>{
  if(!joined||!room||!$('invite').value)return

@@ -1477,7 +1477,10 @@ const pad=(()=>{
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
  window.addEventListener('blur',()=>{walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
- return {held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
+ // What a button already does must not start again on the next page.
+ return {get stage(){return {index,prev,active,ready,connected,ps,touchpad,running}},
+  set stage(v){({index,prev,ready,connected,ps,touchpad}=v);mode(v.active);running=v.running},
+  held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()
