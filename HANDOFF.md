@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 211
+## Start here · Build 212
+
+- Adaptive resolution now settles. On a 60 Hz machine that missed frames at one scale and kept up at the next, it used to resize the canvas every few seconds indefinitely. Each step up is now a trial. A failed trial waits eight times longer before the next, up to 384 good windows. A menu or flight keeps the settled scale. `source/test-smooth.mjs` models slow GPU and software machines for four minutes each. Actual Windows hardware is unverified.
+
+## Build 211
 
 - P or Start/Options opens Settings and pauses on foot, at the helm, in the cabin, during travel and on the map. Repeat to resume. Esc and Menu still open the main menu. On the map, O opens Places. Use the gear button on touch.
 - Wheels take input while simulation continues. Open Crafting, choose a category and pause during a recipe. Resume should restore the selection without confirming it. Check a moving ship and the travel camera for drift or jumps on resume. See `source/test-catalog.mjs` and `source/test-pad.mjs`.
