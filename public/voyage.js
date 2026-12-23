@@ -51,7 +51,7 @@ globalThis.voyage=(()=>{
   return end
  }
  function prepare(q){
-  const mine=next={trip:q.trip,actor:q,born:performance.now(),frame:null}
+  const mine=next={trip:q.trip,actor:q,age:0,seen:performance.now(),frame:null}
   tried.add(q.trip)
   worlds.stage(landed(q)).then(()=>{
    if(next!==mine)return
@@ -88,8 +88,10 @@ globalThis.voyage=(()=>{
  function step(q,p){
   const b=q.trip
   if(next){
-   const other=next.frame?.contentWindow?.voyage
-   if(b!==next.trip||q!==next.actor||room||other?.failed||performance.now()-next.born>PATIENCE){drop();return}
+   const other=next.frame?.contentWindow?.voyage,now=performance.now()
+   // Time in a hidden tab, where nothing loads either, does not count.
+   next.age+=Math.min(1000,now-next.seen);next.seen=now
+   if(b!==next.trip||q!==next.actor||room||other?.failed||next.age>PATIENCE&&!other?.ready){drop();return}
    if(!other?.ready||b.time/b.duration<MEET||!calm())return
    // Something was picked up or crafted on the way. Load once more with it.
    if(worlds.outdated()){
