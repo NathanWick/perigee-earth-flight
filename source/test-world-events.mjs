@@ -223,9 +223,9 @@ assert(api.active&&globalThis.wildfire.burning>20,'trees carry the fire outwards
 assert(changes>old&&changes<=old+24,'burnt ground is saved in batches')
 assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'),'a growing fire feeds smoke')
 s.rain=1;assert.throws(()=>{for(let i=0;i<160;i++)advance(.25)},/Rain/);advance(1.1);assert(!api.active);s.rain=0
-// The smallest smoke lives 79 seconds, a forest fire's seven minutes.
-air.step(45,s,m)
-assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=45),'quenching does not erase downwind smoke')
+// The smallest smoke lives for five minutes, a forest fire's for up to thirty.
+air.step(180,s,m)
+assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=180),'quenching does not erase downwind smoke')
 reset();choose([415,100]);for(let i=0;i<24;i++)advance(.5)
 assert.equal(changes>0&&globalThis.wildfire.burning,0,'bare ground has nothing to burn')
 advance(12);advance(12);assert(!api.active)
@@ -431,7 +431,10 @@ const ground=()=>{assert(api.commit());next=[8000,-6000];api.arrival()}
  s.yaw+=1;advance(.1);const free=s.yaw
  advance(6);assert.equal(craters.length,begin+3);assert.equal(s.yaw,free,'looking away stops the tour')
  for(let i=0;i<30;i++)advance(1)
- assert(!s.eventStorm,'the storm leaves while the impact cloud remains')
+ assert(s.eventStorm,'a called storm stays for about ten minutes')
+ for(let i=0;i<580;i++)advance(1)
+ assert(!s.eventStorm,'then it leaves')
+ assert(air.drifting,'and the smoke of the impact remains')
  api.stop()
 }
 {
