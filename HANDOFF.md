@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 238
+## Start here · Build 240
 
 - The farms north of the village are one plan in `public/farmland.js`: plots, pens, buildings, trees and herds. `u` is metres north of the gate and `v` metres east of the lane. `farmOpen` and `farmPlot` hand the plots to `source/farmland.h`, which answers height, paddy and pond water, soil colour and snow (`thaw`). `source/farmland-view.h` draws crop rows in the retained Village layer and single swaying plants near the player in the Grass layer.
 - `farmland.choose` picks the hillside once per world and stores it as `perigee.farmLot`: 0 beside the village, 1 to the north-east, 2 for no farms because both already hold a player's work. Keep `touches` conservative. The terrain changes under anything it misses.
@@ -8,6 +8,34 @@
 - Herds, hens and ducks follow paths computed from the clock, so every player sees the same animals. They are `publicPen` residents with no hunger or hunting. Each pen has feed, water and a shelter in reach.
 - Run `node source/test-farmland.mjs`.
 - A deposit is one bed with 6–9 numbered ores (`ore` and `nodule` in `source/underground.h`). Edit 58 stores the ore's number in its value, 0 in old worlds, and `Change.gone` holds the mask. `oreParts` gives JavaScript the position and reach of each ore, and `oreAim` in `camp.js` picks one along the view. Run `node source/test-deposits.mjs`.
+
+## Build 239
+
+- `source/terrain-ahead.h` draws the far terrain rings (32 m cells and coarser) for the next crossing a few rows at a time, into a side buffer. `terrainBands::begin` takes the set when the camera enters that cell, otherwise the frame draws the rings as before. Anything that invalidates the outer rings must also call `terrainAhead::drop()`. `surveyAhead` in `public/alpine.js` shares its allowance between `warmTerrain` and `warmBands`. Run `node source/test-terrain-ahead.mjs`.
+- The far rings now accept a height change of 1.5% (3 m at least) before a redraw, instead of 3 m at any height.
+- `source/regions.h` holds 16,384 large terrain edits. Excavations carry a water survey and stop at 4,096. `regions::at(x,y)` finds the edits over a point from a grid of links by size, in journal order. Run `node source/test-terrain-limits.mjs`.
+- `flushJournal` in `public/world-vault.js` appends new edits to the cached save text. The format is unchanged and "Save now" still writes everything. Run `node source/test-journal-text.mjs`.
+- `source/water-pass.h`: while only metre tiles can change, the survey covers only those (`narrow`).
+- `source/cave-view.h` holds the ground at the nearest cave entrance on a metre grid so the rock shell's pinned rim meets it. `caveView::span` is 1 wherever the shell can be drawn. Portal cells must stay inside the 512 m cut mask, which is why the shell stops at 168 m. `caveView::stain` puts the opening in the overhead pages. Run `node source/test-cave-entrance.mjs`.
+- `haul` in `public/camp.js` carries a felled tree that is not fully trimmed. Nothing is saved until it is set down, then op 234 code 32 moves it. `t.x/t.y` is where it lies, `t.rootX/t.rootY` where it grew. Use the root for the stump, shape and trimming edits. Large rocks are loose items of kind 2 with a scale above 1 and `id` holding the look of their site. A tree drawn on its own (cut, falling, felled) repeats the shared model of its site: `twin` in `pineModel`. Run `node source/test-tree-pose.mjs`, `node source/test-lift-tree.mjs` and `node source/test-lift-rock.mjs`.
+- The laser's Clear mode has a range (`eraseSizes` in `public/camp.js`, 0 is one object). `eraseArea` collects everything within it around the aim point from the surface sites, local timber, settlement pieces, wild animals, ore and fires. It separates caves from the ground above, and what it returns is both the preview and what is deleted. A press takes up to 240 objects, or 24 in a shared world.
+- `forge.eraseMany` journals ordinary 235 removals with one save. Edits of one press share the first 28 characters of their identity, and `undo('remove')` restores them together, also after a reload. The save format is unchanged. A joint pin always acts on its own joint.
+- Clear no longer swaps to the axe or pickaxe next to a tree or rock. Run `node source/test-erase-range.mjs`, and `node source/test-erase-play.mjs` against a running game.
+- Bare rock stays minable: in `groundPaint`, a shallow hole keeps the material class of the untouched surface when that was rock or ore.
+
+## Build 238
+
+- `public/wildfire.js` is the one fire model. `ignite` and `blast` are the only ways in: God mode's Fire, an ignited tree or bush, nuclear bursts, meteors and volcanoes. `source/wildfire.h` reports fuel per cell (`fireFuel`) and draws flames on the listed trees. Spread depends on fuel, wind, slope, cured grass, rain and water. Builds act as a firebreak and never burn from it.
+- Burnt ground uses the existing scorch edit (operation 48), so the save format is unchanged. Every scorch edit rebuilds nearby ground and trees, so cells wait and are saved in about ten batches of covering circles. Keep it that way. Live flames are not saved: a reload keeps the scorch and drops the fire.
+- At most 340 cells burn at once. Solo Earth only. The fire registers in `globalThis.eventSources` with a `hold` switch. Run `node source/test-wildfire.mjs`.
+- `pineModel` now sets its own haze for burnt trunks. Near ones used to inherit the last tree's haze and turn pale grey.
+- `public/quest-film.js` introduces every quest with two shots of the live world: a glide to the target and an orbit around it. `trail.preview` (ranger jobs), `fieldGuide` cards (places and wrecks) and `marketTrip.introduction` supply a target of kind `animal`, `water`, `place` or `wreck`. A new quest only needs to call `questFilm.play({id,name,goal,target})`. It waits for menus to close.
+- `filmPlan` tries the move from 20 directions and two lengths against trunks, buildings, terrain and line of sight. Winter decorations such as snowmen have no collision data, so a camera can still pass one. The film loads behind black, moves only the camera and the clock, and ends at once if the player, world or panel changes.
+- A film pose sets `p.film`. `alpine.js` draws it through the retained flight stream (`air`), which cost about a fifth of the immediate path in a software-rendered comparison. `p.submarine` lights a wreck. `trail.stand` keeps the rangers in place.
+- Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
+- The phone is `public/pocket.js`, `public/pocket.css` and `source/pocket.h`, hand 16 on the belt. The diagnostics tool is still `public/phone.js` (`fieldPhone`, hand 14, Shift + P). `pocketPose()` takes the shutter press, the raise and a hand-free flag, and returns the four corners of the glass after sway and flight lean. The screen is a DOM canvas mapped onto those corners, or docked at the side when the glass is out of view (third person). `shoot()` draws one frame without the hand or labels (`pocketPhone.shooting`), then the normal frame before anything is shown. Photos are JPEGs in the browser database `Perigee.photos`, at most 200, outside world saves and accounts. The save keeps the tool held before the phone.
+- Skin tone is `pilotSkin` (0 to 6), kept in `perigee.pilotSkin` on the device, like the chosen character. It is not part of a save. It travels as sixteenths added to the style number in `pilot[40]` and in the shared kit, so older pages still read the style. `skinTone()` in `source/outfits.h` turns it into a color. Zero means light skin for the plain suit and co-op people, or an outfit's own tone.
+- `gloves()` in `camp.h` returns bare hands for the plain suit, unless hand armor is worn, and gloves for the ten outfits. Run `node source/test-figures.mjs`.
 
 ## Build 237
 

@@ -15,7 +15,7 @@ int ahead(double at,float speed,float step,int now){
 API(warmTerrain) int warm(int amount,float east,float north,float rise){
  if(regolith::active||planet::id||!gpu||!amount||amount<0)return 0;
  const int first=firstRing-(rise<0&&firstRing>0?1:0);
- int left=amount;
+ int left=amount-caveView::warm(amount);
  for(int level=first;level<11&&left>0;level++){
   float step=.5f*(1<<level);
   if(level<firstRing){

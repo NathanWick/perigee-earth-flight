@@ -552,7 +552,7 @@ bool inCastRange(V p,float r){
 }
 float groundAt(float,float);
 #include "grove.h"
-void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
+void face(V a,V b,V c,U color){if(grove::shaped){a=grove::shape(a);b=grove::shape(b);c=grove::shape(c);}if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;float cover,edge;};
 int N=36,firstRing=0;
 // Visibility controls the outer footprint. Detail controls the distance
@@ -612,8 +612,9 @@ V terrainCam(V p){return projectRay(geographic(p-terrainEye));}
 // Find the drawn surface directly under a root, including the moving part
 // of each grid ring. Interpolate along the actual diagonal of its triangle.
 namespace bankMesh {bool read(double,double,float&);}
+namespace caveView {bool read(double,double,float&);}
 API(drawHeight) float drawHeight(double east,double north){
- float localZ;if(bankMesh::read(east,north,localZ))return localZ;
+ float localZ;if(bankMesh::read(east,north,localZ)||caveView::read(east,north,localZ))return localZ;
  float x=east-terrainOrigin.x,y=north-terrainOrigin.y;
  for(int l=firstRing;l<11;l++){
   V c=corner[l];float u=(x-c.x)/c.z,v=(y-c.y)/c.z;
@@ -927,9 +928,14 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   if(w>0){color=mix(color,raceway::color(x,y,d),w);if(w>.5f)id=geology::Soil;}
  }
  if(dug>.001f){
-  if(dug>.115f)id=dug<1.65f?geology::Soil:geology::Stone;
+  // Soil covers rock, except where the untouched surface was already bare.
+  // The atlas survey ignores excavation, so it still sees that surface.
+  int natural=geology::Grass;
+  if(dug<2.6f)groundPaint<true>(x,y,z+dug,0,0,flow,&natural);
+  bool bare=natural>=geology::Copper&&natural<=geology::Stone;
+  if(dug>.115f)id=dug<1.65f&&!bare?geology::Soil:geology::Stone;
   float grain=noise(x*1.81f,y*1.81f);
-  color=mix(color,exposedEarth(grain,dug),sm(.002f,.22f,dug));
+  color=mix(color,exposedEarth(grain,bare?2.6f:dug),sm(.002f,.22f,dug));
  }
  // Damp sand and gravel reveal the shape of an exposed channel.
  if(flow.lift<-.05f&&flow.depth>=0&&flow.depth<.28f){
@@ -1014,6 +1020,7 @@ int siltBand(runoff::Sample flow){
 // Export the actual walkable surface's diffuse colour and elevation
 // together. The sky, camera fog and shadow maps are deliberately absent.
 namespace overhead {V cover(V ground,float x,float y,int step);}
+namespace caveView {V stain(V ground,float x,float y,int step);}
 namespace approach {
  unsigned short heights[128*128];
  U colors[128*128];
@@ -1063,7 +1070,7 @@ namespace approach {
     }),rock);
    }
    // A town seen through the approach survey keeps its roofs.
-   if(spacing<=32&&spacing>1)lit=overhead::cover(lit,x,y,spacing);
+   if(spacing<=32&&spacing>1)lit=overhead::cover(caveView::stain(lit,x,y,int(spacing)),x,y,spacing);
    int k=i+j*128;
    heights[k]=int(mx(0,mn(65535,fl((z>5632?61440+(z-5632):(z+2048)*8)+.5f))));
    colors[k]=pack(lit);
@@ -1286,9 +1293,128 @@ API(walkHeight) float walkHeight(double x,double y){
 #include "pad.h"
 V unpack(U);
 #include "lighting.h"
+#include "cave-view.h"
 #include "riverbank.h"
 #include "terrain-bands.h"
 #include "ocean-floor.h"
+// One nested grid. A whole ring is drawn at once in the frame, or a few
+// rows at a time when a distant one is prepared before it is needed.
+struct RingPlace{int level,ox,oy;float step,cx,cy,px,py,hole,morph,collapse;Grid (*grid)[73];};
+struct Ring{RingPlace at;V (*lattice)[73];int from,to,room,left=0,right=72;};
+void ringNodes(const Ring &r){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
+ const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
+ for(int j=r.from-N;j<r.to-N;j++)for(int i=-N;i<=N;i++){
+  float east=cx+i*step,north=cy+j*step;
+  if(ab(east-px)<hole&&ab(north-py)<hole)continue;
+  int ix=ox+i,iy=oy+j;
+  float x=ix*step,y=iy*step,dx=east-terrainEye.x,dy=north-terrainEye.y;
+  float dist=mx(ab(dx),ab(dy))/step;
+  // Sample at fixed chart addresses. At every shared boundary
+  // the fine triangles become subdivisions of the exact parent surface.
+  float factor=level==10?0:mx(collapse,sm(morph,N-2,dist));
+  if(!regolith::active&&(runoff::tiles||runoff::flood::used)&&step==1)factor*=1-bankMesh::weight(int(x),int(y));
+  if(step==caveView::span&&caveView::strength>0)factor*=1-caveView::weight(int(x),int(y));
+  if(landing::blend&&step<=1)factor=mix(factor,step<1?1.f:0.f,landing::weight(x,y));
+  float d=root(sq(dx*chartEast)+sq(dy));
+  float along=front.x*dx*chartEast+front.y*dy+ab(front.z)*(ab(Z)+1800);
+  bool paint=radialTerrain||params[145]==1||along>-step*9-apron;
+  if(!radialTerrain&&paint&&params[145]!=1&&ab(right.z)<.01f){
+   float side=ab(right.x*dx*chartEast+right.y*dy);
+   paint=side<aspect*along+step*18+apron+ab(right.z)*(ab(Z)+1800);
+  }
+  auto node=terrainNode(level,ix,iy,step,paint);
+  if(factor>0&&((i|j)&1)){
+   // Horizontal, vertical, or the SW -> NE diagonal used by groundFace.
+   int u=i&1,v=j&1;
+   auto lo=terrainNode(level+1,(ix-u)/2,(iy-v)/2,step*2,paint);
+   auto hi=terrainNode(level+1,(ix+u)/2,(iy+v)/2,step*2,paint);
+   node=blendNode(node,blendNode(lo,hi,.5f),factor);
+  }
+  float z=node.z,bed=node.depth;V color=node.color;
+  if(bed>0&&d<78&&h<108){
+   float f=sm(78,22,d)*sm(108,15,h);
+   // Only the optical backing under the translucent waves needs to
+   // descend. Stretching its outer ring over kilometres draws radial
+   // streaks. Retain the actual bottom when diving and for physics.
+   z-=(Z>z?mn(16,bed):bed)*f;
+   V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(bed*.086f+.33f*noise(x*.122f,y*.122f)));
+   color=mix(color,sand,f*f*sm(0,.24f,bed)*sm(12,3,bed));
+  }
+  V a={east,north,z-d*d/12742000};
+  auto &p=grid[j+N][i+N];
+  r.lattice[j+N][i+N]=a;
+  p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;
+  if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
+   // At high latitudes the grid can end before 9 km. Midday software
+   // frames skip the local lighting pass, so seal the outer nodes too.
+   float veil=mapLens||(regolith::active&&regolith::kind==1)?0:mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
+   p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,veil);
+  }else p.col=haze;
+ }
+}
+void ringShade(const Ring &r){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
+ // Distant faces already contain fine material normals. Recover the
+ // broad illumination of entire mountain flanks from adjacent samples
+ // at this level's scale, never from the view direction or a second DEM.
+ // The one-cell stencil stays inside this ring. Fade at both seams and
+ // into atmospheric extinction to leave the horizon and joins intact.
+ for(int j=2;j<2*N-1;j++)for(int i=2;i<2*N-1;i++){
+  float margin=mx(ab(cx+(i-N)*step-px),ab(cy+(j-N)*step-py))-hole;
+  if(margin<=step)continue;
+  auto &p=grid[j][i];
+  float sx=(grid[j][i-1].local.z-grid[j][i+1].local.z)/chartEast;
+  float sy=grid[j-1][i].local.z-grid[j+1][i].local.z;
+  float slope=(sx*sx+sy*sy)/sq(2*step);
+  if(slope<.003f)continue;
+  float dx=p.local.x-terrainEye.x,dy=p.local.y-terrainEye.y;
+  float d=root(sq(dx*chartEast)+sq(dy));
+  float opacity=mapLens?1:1-mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
+  float seams=sm(step,4*step,margin)*sm(N-1,N-5,mx(ab(i-N),ab(j-N)));
+  float side=dot(norm({sx,sy,2*step}),sun)-sun.z;
+  p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
+ }
+}
+void ringFaces(const Ring &r){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
+ const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
+ for(int j=r.from;j<mn(r.to,2*N);j++)for(int i=r.left;i<mn(r.right,2*N);i++){
+  float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
+  if(ab(x-px)<hole&&ab(y-py)<hole)continue;
+  Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
+  if(!radialTerrain&&params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
+  if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
+  else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
+   bankMesh::draw(a,b,c,e,int(step));
+  else if(caveView::overlaps(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step))&&step>1&&step>=caveView::span)
+   bankMesh::draw(a,b,c,e,int(step),caveView::span);
+  else if(bankMesh::riverCell(x+terrainOrigin.x,y+terrainOrigin.y,step)&&count<r.room)
+   bankMesh::river(a,b,c,e,int(step));
+  else{groundFace(a,b,e);groundFace(a,e,c);}
+ }
+}
+RingPlace ringPlace(int level,float morph,Grid (*grid)[73]){
+ const float step=.5f*(1<<level);
+ float limit=detailScale*float(170<<level);
+ float collapse=level==firstRing&&level<5?sm(limit*.71f,limit,h):0;
+ // Even integer centres make each hole coincide with the finer ring.
+ // Never add a half-cell to an absolute float. Rounding that midpoint
+ // can select an uninitialised vertex inside the excluded rectangle.
+ auto even=[](double at,float step){return 2*int(__builtin_floor(at/(2*step)));};
+ const double x=double(X)+cameraTail.x,y=double(Y)+cameraTail.y;
+ int ox=even(x,step),oy=even(y,step);
+ float cx=double(ox)*step-terrainOrigin.x,cy=double(oy)*step-terrainOrigin.y,px=0,py=0,hole=0;
+ if(level>firstRing){
+  px=double(even(x,step/2))*(step/2)-terrainOrigin.x;py=double(even(y,step/2))*(step/2)-terrainOrigin.y;
+  hole=N*step*.5f;
+ }
+ return {level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid};
+}
+// Even a full lattice keeps fine relief longer at higher detail.
+// Reserve the outer two cells for a complete morph to the parent.
+float ringMorph(){return mx(N-12,N*.5f+2)+5*(detailScale-1);}
+#include "terrain-ahead.h"
 void terrain(bool streaming=false){
  ++bankMesh::frame;
  landing::anchor();
@@ -1298,113 +1424,25 @@ void terrain(bool streaming=false){
  float size=mn(36,mx(18,N*rangeScale));
  size=detailScale>1?mix(size,36,(detailScale-1)/.8f):size*detailScale;
  N=int(mn(36,mx(18,2*fl(.5f+size*.5f))));
- // Even a full lattice keeps fine relief longer at higher detail.
- // Reserve the outer two cells for a complete morph to the parent.
- float morph=mx(N-12,N*.5f+2)+5*(detailScale-1);
+ const float morph=ringMorph();
  // Retire subpixel rings as the camera climbs. Morph the last fine
  // vertices onto their parent before letting the parent fill the centre.
  firstRing=0;
  float resolution=detailScale*regions::lens(X,Y);
  while(firstRing<5&&h>=resolution*float(170<<firstRing))firstRing++;
+ caveView::begin();
  // A whole-metre local origin also keeps the hole comparisons exact
  // at fractional camera positions near the village.
  int stop=terrainBands::begin(streaming);
  if(stop==11)terrainOrigin={fl(X),fl(Y),0};
  terrainEye=(eye-terrainOrigin)+cameraTail;
- float step=.5f*(1<<firstRing),px=0,py=0;
- for(int level=firstRing;level<stop;level++,step*=2){
+ for(int level=firstRing;level<stop;level++){
   if(streaming)terrainBands::mark(level);
-  float limit=detailScale*float(170<<level);
-  float collapse=level==firstRing&&level<5?sm(limit*.71f,limit,h):0;
-  // Even integer centres make each hole coincide with the finer ring.
-  // Never add a half-cell to an absolute float. Rounding that midpoint
-  // can select an uninitialised vertex inside the excluded rectangle.
-  int ox=2*int(__builtin_floor((double(X)+cameraTail.x)/(2*step)));
-  int oy=2*int(__builtin_floor((double(Y)+cameraTail.y)/(2*step)));
-  float cx=double(ox)*step-terrainOrigin.x,cy=double(oy)*step-terrainOrigin.y;
-  float hole=(level>firstRing?N*step*.5f:0);
-  corner[level]={cx-N*step,cy-N*step,step};
-  float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
-  for(int j=-N;j<=N;j++)for(int i=-N;i<=N;i++){
-   float east=cx+i*step,north=cy+j*step;
-   if(ab(east-px)<hole&&ab(north-py)<hole)continue;
-   int ix=ox+i,iy=oy+j;
-   float x=ix*step,y=iy*step,dx=east-terrainEye.x,dy=north-terrainEye.y;
-   float dist=mx(ab(dx),ab(dy))/step;
-   // Sample at fixed chart addresses. At every shared boundary
-   // the fine triangles become subdivisions of the exact parent surface.
-   float factor=level==10?0:mx(collapse,sm(morph,N-2,dist));
-   if(!regolith::active&&(runoff::tiles||runoff::flood::used)&&step==1)factor*=1-bankMesh::weight(int(x),int(y));
-   if(landing::blend&&step<=1)factor=mix(factor,step<1?1.f:0.f,landing::weight(x,y));
-   float d=root(sq(dx*chartEast)+sq(dy));
-   float along=front.x*dx*chartEast+front.y*dy+ab(front.z)*(ab(Z)+1800);
-   bool paint=radialTerrain||params[145]==1||along>-step*9-apron;
-   if(!radialTerrain&&paint&&params[145]!=1&&ab(right.z)<.01f){
-    float side=ab(right.x*dx*chartEast+right.y*dy);
-    paint=side<aspect*along+step*18+apron+ab(right.z)*(ab(Z)+1800);
-   }
-   auto node=terrainNode(level,ix,iy,step,paint);
-   if(factor>0&&((i|j)&1)){
-    // Horizontal, vertical, or the SW -> NE diagonal used by groundFace.
-    int u=i&1,v=j&1;
-    auto lo=terrainNode(level+1,(ix-u)/2,(iy-v)/2,step*2,paint);
-    auto hi=terrainNode(level+1,(ix+u)/2,(iy+v)/2,step*2,paint);
-    node=blendNode(node,blendNode(lo,hi,.5f),factor);
-   }
-   float z=node.z,bed=node.depth;V color=node.color;
-   if(bed>0&&d<78&&h<108){
-    float f=sm(78,22,d)*sm(108,15,h);
-    // Only the optical backing under the translucent waves needs to
-    // descend. Stretching its outer ring over kilometres draws radial
-    // streaks. Retain the actual bottom when diving and for physics.
-    z-=(Z>z?mn(16,bed):bed)*f;
-    V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(bed*.086f+.33f*noise(x*.122f,y*.122f)));
-    color=mix(color,sand,f*f*sm(0,.24f,bed)*sm(12,3,bed));
-   }
-   V a={east,north,z-d*d/12742000};
-   auto &p=grid[j+N][i+N];
-   lattice[level][j+N][i+N]=a;
-   p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;
-   if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
-    // At high latitudes the grid can end before 9 km. Midday software
-    // frames skip the local lighting pass, so seal the outer nodes too.
-    float veil=mapLens||(regolith::active&&regolith::kind==1)?0:mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
-    p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,veil);
-   }else p.col=haze;
-  }
-  // Distant faces already contain fine material normals. Recover the
-  // broad illumination of entire mountain flanks from adjacent samples
-  // at this level's scale, never from the view direction or a second DEM.
-  // The one-cell stencil stays inside this ring. Fade at both seams and
-  // into atmospheric extinction to leave the horizon and joins intact.
-  if(level>=6&&!planet::id)for(int j=2;j<2*N-1;j++)for(int i=2;i<2*N-1;i++){
-   float margin=mx(ab(cx+(i-N)*step-px),ab(cy+(j-N)*step-py))-hole;
-   if(margin<=step)continue;
-   auto &p=grid[j][i];
-   float sx=(grid[j][i-1].local.z-grid[j][i+1].local.z)/chartEast;
-   float sy=grid[j-1][i].local.z-grid[j+1][i].local.z;
-   float slope=(sx*sx+sy*sy)/sq(2*step);
-   if(slope<.003f)continue;
-   float dx=p.local.x-terrainEye.x,dy=p.local.y-terrainEye.y;
-   float d=root(sq(dx*chartEast)+sq(dy));
-   float opacity=mapLens?1:1-mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
-   float seams=sm(step,4*step,margin)*sm(N-1,N-5,mx(ab(i-N),ab(j-N)));
-   float side=dot(norm({sx,sy,2*step}),sun)-sun.z;
-   p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
-  }
-  for(int j=0;j<2*N;j++)for(int i=0;i<2*N;i++){
-   float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
-   if(ab(x-px)<hole&&ab(y-py)<hole)continue;
-   Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
-   if(!radialTerrain&&params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
-   if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
-   else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
-    bankMesh::draw(a,b,c,e,int(step));
-   else if(bankMesh::riverCell(x+terrainOrigin.x,y+terrainOrigin.y,step)&&count<CAP-270000)
-    bankMesh::river(a,b,c,e,int(step));
-   else{groundFace(a,b,e);groundFace(a,e,c);}
-  }
-  px=cx;py=cy;
+  Ring r={ringPlace(level,morph,grid),lattice[level],0,2*N+1,CAP-270000};
+  corner[level]={r.at.cx-N*r.at.step,r.at.cy-N*r.at.step,r.at.step};
+  ringNodes(r);
+  if(level>=6&&!planet::id)ringShade(r);
+  ringFaces(r);
  }
  radialTerrain=false;
 }
@@ -1693,12 +1731,13 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "succession.h"
 #include "canopy.h"
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
- float d2=sq(x-X)+sq(y-Y);
+ const bool moved=grove::laid>=0;
+ float d2=moved?sq(grove::laid):sq(x-X)+sq(y-Y);
  if(d2>sq(treeReach()))return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  const bool bake=walkTrees::baking;
  if(!bake&&!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
- if(!bake&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
+ if(!bake&&!moved&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
  float soilHeight=z;
  if(!bake&&!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
@@ -1710,6 +1749,8 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  const float u=x-modelTile.x,v=y-modelTile.y;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
  if(!bake&&!stump&&(regions::cover(x,y)==2||succession::snag(id,x,y))){
+  // The previous tree's haze must not bleach this one.
+  fade=fog(d);
   V a={u,v,z},b=a+V{0,0,.62f*ht};
   rod(a,b,.029f*ht,.009f*ht,rgb(0x352723),8);
   for(int j=0;j<4;j++){
@@ -1719,10 +1760,19 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   }
   return;
  }
+ // Use the shape, turn and snow of the shared model this tree stands in
+ // for. The first cut must not turn it or change a single branch.
+ const bool twin=!bake&&walkTrees::enabled&&(stump||grove::bend||grove::severed||grove::cutLayers(x,y));
+ const U look=twin?walkTrees::model(kind*walkTrees::variants+walkTrees::variant(id)):id;
+ const float turn=twin?walkTrees::turn(id):0,girth=grove::girth(x,y,ht);
+ grove::Shaped shaped;
+ if(twin){
+  grove::stem={u,v,z};grove::tall=ht;grove::inner=girth;grove::broad=variation::spread(id);
+ }
  // The second bake keeps the very same branch tiers, seed and root.
  // Omit bark ridges, root flares and fine sprays at this scale.
  if(bake&&walkTrees::reduced)d=kind?110*treeScale():36*detailScale;
- if(kind){canopy(kind,x,y,z,ht,d,id,stump,transition);return;}
+ if(kind){grove::shaped=twin;canopy(kind,x,y,z,ht,d,id,stump,transition,look,turn);return;}
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
  float lod=d/detailScale,alt=h/detailScale;
@@ -1755,17 +1805,20 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  float canopy=sm(quick?110:204,54,lod)*(1-.56f*transition),close=sm(quick?64:105,30,lod)*(1-transition);
  // Keep the branch tips at their original span in both resident models.
  if(bake)close=1;
- float trunk=ht*.017f*far*grove::girth(x,y,ht);
+ float trunk=ht*.017f*far*girth;
  fade=mix(fog(d),.25f,1-far);
  V bark=rgb(grove::redwood(ht)?0x863f2a:treeBark(0));
  V col=treeLeaf(0,id,x,y,soilHeight);
+ if(twin){col=mix(col,rgb(0xe4f5ff),.29f*mantle);mantle=0;}
  // Collapse fine branches inside the distant crown.
  z-=ht*(1-far);
  if(lod>90)z-=sm(90,330,lod)*ht*.18f;
+ const float phase=rand1(look+10)*TAU+turn;
+ if(twin)grove::roots=phase;
  V base={u,v,z-.44f-d*.005f},apex={u,v,z+ht};
  grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d,stump);
  if(!bake&&!stump&&!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
- float phase=rand1(id+10)*TAU;
+ grove::roots=-.14f;
  if(lod<35&&!stump&&!grove::severed&&!shadowPass&&(bake||!grove::cutLayers(x,y))){
   float g=sm(35,18,lod);
   for(int j=0;j<5;j++){
@@ -1780,34 +1833,35 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(lod<15&&!shadowPass&&!grove::bend&&(bake||!grove::cutLayers(x,y))){
   float amount=sm(15,7,lod);
   for(int i=0;i<52;i++){
-   float a=phase+i*2.4f,b=.045f+.37f*rand1(id+i+253);
+   float a=phase+i*2.4f,b=.045f+.37f*rand1(look+i+253);
    V n={cos1(a),sin1(a),0},side={-n.y,n.x,0};
    auto at=[&](float t){return mix(base,apex,t)+n*(mix(trunk*1.31f,.013f,t)+.002f);};
-   V l=at(b),r=at(b+.08f*rand1(id+102+i)),p=mix(l,r,.47f)+n*.004f;
-   V width=side*(amount*trunk*(.03f+.062f*rand1(id+50+i)));
+   V l=at(b),r=at(b+.08f*rand1(look+102+i)),p=mix(l,r,.47f)+n*.004f;
+   V width=side*(amount*trunk*(.03f+.062f*rand1(look+50+i)));
    V col=bark*(i%2?.64f:1.29f);
    surface(l,p+width,r,col);surface(l,r,p-width,col);
   }
  }
+ grove::shaped=twin;
  for(int tier=0;tier<7-grove::trim*2;tier++){
   float ratio=tier/7.f;
   float growth=tier%2==1?canopy:tier==0||tier==4?sm(345,196,lod):1;
   if(growth<.002f)continue;
-  float bottom=(.19f+.42f*(1-variation::depth(id))*(1-ratio)+.678f*ratio+.027f*rand1(id+33+tier))*ht;
-  float span=ht*variation::spread(id)*(.199f-.158f*ratio)*(.91f+.22f*rand1(id+tier))*growth*far;
+  float bottom=(.19f+.42f*(1-variation::depth(look))*(1-ratio)+.678f*ratio+.027f*rand1(look+33+tier))*ht;
+  float span=ht*variation::spread(look)*(.199f-.158f*ratio)*(.91f+.22f*rand1(look+tier))*growth*far;
   V peak={u,v,z+bottom+ht*mn(1-bottom/ht,.285f-ratio*.102f)};
-  int sides=(quick&&lod>75)||(compact&&lod>112)?5:5+int((id+tier)%3);
+  int sides=(quick&&lod>75)||(compact&&lod>112)?5:5+int((look+tier)%3);
   V first={},prev={},edge={};
   V under={u,v,z+bottom+ht*.026f};
   for(int i=0;i<=sides*2;i++){
    int j=i%(sides*2);
    float a=phase+2.4f*tier+TAU*j/(sides*2);
-   float length=span*(.89f+rand1(id+182*tier+j)*.31f)*(j&1?.54f:1.f);
+   float length=span*(.89f+rand1(look+182*tier+j)*.31f)*(j&1?.54f:1.f);
    V dir={cos1(a),sin1(a),0};
-   V tip=V{u,v,z+bottom+ht*(j&1?.03f:-.023f*rand1(id+j+28))}+dir*length;
+   V tip=V{u,v,z+bottom+ht*(j&1?.03f:-.023f*rand1(look+j+28))}+dir*length;
    if(i){
-    V k=col*(.78f+.39f*ratio+.26f*rand1(id+i+tier*12));
-    if((tier+int(id%3))%3==0)k=mix(k,rgb(0xe4f5ff),.88f*mantle);
+    V k=col*(.78f+.39f*ratio+.26f*rand1(look+i+tier*12));
+    if((tier+int(look%3))%3==0)k=mix(k,rgb(0xe4f5ff),.88f*mantle);
     surface(prev,tip,peak,k);
     if(bake)walkTrees::triangle(under,tip,prev,k*.56f);else face(under,tip,prev,tint(k*.56f,0));
    }
@@ -1825,7 +1879,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
       V v=left*(s*growth);
       V p=mix(mid,tip,.3f*j),q=p+v*(1.31f-.24f*j)+dir*(length*.16f*growth);
       V c=p+v*.53f+V{0,0,length*.085f*growth};
-      V needles=col*(1.28f+.33f*rand1(id+i*7+j));
+      V needles=col*(1.28f+.33f*rand1(look+i*7+j));
       if(tier%3==1)needles=mix(needles,rgb(0xc2e6fc),mantle*.83f);
       surface(p,q,c,needles);
       surface(c,q,p+dir*(length*.27f),needles*.84f);
@@ -2069,6 +2123,7 @@ bool grassGround(float x,float y){
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
   return true;
 }
+#include "wildfire.h"
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
@@ -2727,7 +2782,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  pilot[5]=s.phase;pilot[6]=speed;pilot[11]=turn-TAU*fl(turn/TAU+.5f);
  int armor=kit[1],tool=kit[0];
  const int outfit=grove::styleIndex(armor>>3);
- pilot[40]=outfit&&outfit<11?outfit:11;pilot[33]=.42f*brace;
+ pilot[40]=(outfit&&outfit<11?outfit:11)+kit[1]-armor;pilot[33]=.42f*brace;
  const equipment::Finish copper={0xc98a4a,0x7a4224,1};
  if(armor&1)equipment::kit[equipment::Head]=copper;
  if(armor&2)equipment::kit[equipment::Torso]=copper;
@@ -2791,6 +2846,7 @@ void explorers(){
   if(style){auto skin=grove::livery(style);suit=rgb(skin.shell);blue=rgb(skin.cloth);boot=rgb(skin.sole);}
   float brace=catchStep(0xf2010000u+i,x,y,z,1,d);
   if(d<(params[144]==2?15:34)*detailScale&&count<vertexLimit-62000){crewRig(i,x,y,z,q,kit,brace);continue;}
+  portrait::Restore own(grove::pilot[40]);grove::pilot[40]=kit[1];
   if(armor&2)blue=rgb(0xbd722c);
   if(armor&4)boot=rgb(0x865136);
   float swingTool=kit[2];
@@ -2830,9 +2886,10 @@ void explorers(){
   auto face=person;
   if(style){
    auto &skin=grove::outfit::looks[style];
-   face.skin=skin.skin;face.hair=skin.hair;face.hat=grove::people::Bare;face.beard=0;
+   face.hair=skin.hair;face.hat=grove::people::Bare;face.beard=0;
    if(d<65)grove::gear(style,pos(0,0,1.66f),axisX,axisY*-1,axisZ,pos(-.23f,0,1.66f),swing);
   }
+  face.skin=grove::skinTone(style,kit[1]);
   if(armor&1)oval(pos(0,0,1.64f),{.215f,.210f,.225f},rgb(0xc49458),9);
   else grove::people::head(face,{pos(0,0,1.655f),axisY*-1,axisX,axisZ,1.13f},axisX,0,.5f,0,0);
  }
@@ -3598,7 +3655,7 @@ API(visualPass) int visualPass(int id){
   case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
   case 2: commons::moving();farmland::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
-  case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;
+  case 4: hollows::draw();rubble();seismic::render();spectacle::draw();wildfire::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){

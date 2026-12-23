@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=237">
-<link rel="stylesheet" href="./sanctuary.css?v=238">
+<link rel="stylesheet" href="./play.css?v=238">
+<link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=233"><link rel="stylesheet" href="./navigation.css?v=231"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=238">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=240">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=237">
@@ -26,7 +26,8 @@
 <link rel="stylesheet" href="./kits.css?v=171">
 <link rel="stylesheet" href="./water-gauge.css?v=171">
 <link rel="stylesheet" href="./cinema.css?v=223">
-<link rel="stylesheet" href="./phone.css?v=183">
+<link rel="stylesheet" href="./phone.css?v=238"><link rel="stylesheet" href="./pocket.css?v=238">
+<link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./instruments.css?v=195">
 </head>
 <body class="parked walking">
@@ -185,13 +186,14 @@
  <div data-flight data-action="fast" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M5 5l7 6 7-6M5 13l7 6 7-6"/></svg><span>Fast land</span></div>
  <div data-action="down" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M9 14v-4q0-6 3-9 3 3 3 9v4l5 4v3l-6-2h-4l-6 2v-3zM10 10h4M12 21v2"/></svg><span id="wheelShip">Ship</span></div>
  <div data-action="cabin" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M3 20h18M6 20V4h12v16M14 12h2M9 7h6v2H9z"/></svg><span id="wheelCabin">Walk cabin</span></div>
- <div data-action="phone" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M6 2h12v20H6zM10 18h4"/></svg><span>Phone</span></div>
+ <div data-action="phone" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M6 2h12v20H6zM10 18h4"/></svg><span>Diagnostics</span></div>
  <div data-flight data-action="fall" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M12 2v15m-6-6 6 6 6-6M4 21h16"/></svg><span>Free fall</span></div>
  <div data-flight data-action="levelFly" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M2 12h7l3 3 3-3h7M5 6h14M7 20h10"/></svg><span>Level flight</span></div>
  <div data-flight data-action="hangar" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M14 3a6 6 0 0 0-7 8L2 17l5 5 6-6a6 6 0 0 0 8-7l-5 3-4-4Z"/></svg><span>Ship setup</span></div>
  <div data-flight data-action="repair" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/></svg><span>Repair</span></div>
  <div data-action="fps" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#6296b2" d="M3 7H45V36H3ZM21 36H27V41H36V44H12V41H21Z"/><path fill="#142e43" d="M7 11H41V32H7Z"/><path d="M10 24H15L19 15 25 29 31 20H38" stroke="#89ffd2" stroke-width="3"/></g></svg><span>Inspect</span></div>
  <div data-action="equipment" data-kind="crew"><svg class="art" viewBox="0 0 48 48"><path fill="#ffc36e" d="M5 9l11-5q8 11 16 0l11 5-4 13-5-1 3 21H11l3-21-5 1z"/><path fill="#275171" d="M19 17h10v10H19zM13 32h22v4H13z"/></svg><span>Equipment</span></div>
+ <div data-walk data-action="pocket" data-kind="crew"><svg class="art" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.5"><rect x="13" y="3" width="23" height="42" rx="5" fill="#2f8f8a"/><path fill="#8fd0f0" d="M16 8h17v27H16z"/></g><path fill="#4f9a62" d="M17 34v-6l5-5 4 4 3-3 3 4v6z"/><circle cx="24.500" cy="40" r="2.300" fill="#fff"/></svg><span>Phone</span></div>
  <div data-action="character" data-kind="view"><i id="wheelPilot" class="pilotPortrait" aria-hidden="true"></i><span>Character</span></div>
  <div data-action="options" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#bad8ea" d="M6 10H42V14H6Z"/><circle cx="16" cy="12" r="5" fill="#ffd572"/><path fill="#bad8ea" d="M6 22H42V26H6Z"/><circle cx="32" cy="24" r="5" fill="#7af2b9"/><path fill="#bad8ea" d="M6 34H42V38H6Z"/><circle cx="21" cy="36" r="5" fill="#ff9b79"/></g></svg><span>All settings</span></div>
  <div data-flight data-action="center" data-kind="view"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v6m0 10v6M1 12h6m10 0h6"/></svg><span>Recenter</span></div>
@@ -593,12 +595,42 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="238">
+  <article data-release="240">
    <h3>Terrace Farms</h3>
    <p>Walk north from the village to a rising valley of working farms. Rice terraces climb above thatched farmhouses, with wheat, tea, lavender, sunflowers, vegetables and orchards around them.</p>
    <p>Cows, sheep, goats, pigs, horses and alpacas graze in fenced fields with their own feed, water and shelter. Open Travel to go straight to the gate.</p>
    <h3>Deposits full of ore</h3>
    <p>Copper, iron and quartz deposits now hold six to nine separate ores on one rock. Aim at the one you want. Each strike of the pickaxe knocks that ore loose and leaves the rest in place.</p>
+  </article>
+  <article data-release="239">
+   <h3>Smoother flight and quicker saves</h3>
+   <p>Distant ground is now prepared before you reach it, so flying has fewer small hitches. Worlds with a lot of building save faster, and digging trenches is quick again.</p>
+   <p>A world can hold four times as many large terrain edits, up to 16,384.</p>
+   <h3>Pick up whole trees and big rocks</h3>
+   <p>A felled tree can be carried away with its branches still on. Press F or Y to lift it, X to turn it, and F, click or RT to set it down. Trim it wherever you like.</p>
+   <p>Rocks of any size can be lifted too, and loose things can be picked up with any tool in your hand.</p>
+   <p>Trees stay exactly as they are when you start cutting. They used to jump to a different angle and shape.</p>
+   <h3>Delete several things at once</h3>
+   <p>The laser’s Clear mode now has a <b>Range</b>. Leave it on One to delete a single object, or widen it up to 10 m to delete everything inside the ring. Each object is outlined and counted before you fire. Change the range with D-pad up and down, [ and ], or the slider.</p>
+   <p>Undo brings back everything from your last press in one step. A gold joint button still detaches only that joint, whatever the range.</p>
+   <p>Clear also deletes the tree, bush or rock right in front of you now, without swapping to the axe or pickaxe first.</p>
+   <h3>Pickaxes dig rock and dirt</h3>
+   <p>The pickaxe now digs grass, soil, sand and snow. Keep swinging at bare rock and it keeps cutting stone.</p>
+   <h3>Cave entrances and animal care</h3>
+   <p>Cave entrances look right from the air and stay visible as you fly down to them. Your arms stay whole while you work on a big animal beside the table.</p>
+  </article>
+  <article data-release="238">
+   <h3>Fire that behaves like fire</h3>
+   <p>Fire now burns what is really there. It climbs trees, jumps to the next one, runs uphill and downwind, and leaves blackened trunks behind. Bare ground lets it die in seconds. Water, rain and your builds stop it.</p>
+   <p>In God mode, <b>Forest fire</b> is now <b>Fire</b>. It starts a fire where you aim, and it becomes a forest fire only if there are trees to carry it. One undo still brings everything back.</p>
+   <p>Nuclear bursts set fires around the crater. Meteors and volcanoes can too, and so can a tree you light with the torch.</p>
+   <h3>Quest cinematics</h3>
+   <p>Accept a quest and a short film shows you where it leads: through the trees to the animal, up to the summit, along the river or down to the Titanic. It lasts about ten seconds. Press A, Space or Skip to move on. Choose Show me on a quest in the Field guide to watch it again, or turn films off in Settings → Quest cinematics.</p>
+   <h3>A phone with a camera</h3>
+   <p>Take the new phone from your belt or press Shift + C. It sits in your hand with a live picture on its screen. Click or pull RT for a photo, and press C or LT to flip through your album. [ and ] or left and right zoom the camera and browse photos. Save a favourite to your computer with Enter or R3.</p>
+   <p>The old field phone is now the Diagnostics tool. It keeps all its readings and stays on Shift + P.</p>
+   <h3>Hands that match your character</h3>
+   <p>The plain suit now has bare hands with light skin. Outfits keep their gloves. Pick another skin tone under Character, and your hands, your face and what your friends see all change together.</p>
   </article>
   <article data-release="237">
    <h3>Refresh without leaving the game</h3>
@@ -1693,6 +1725,7 @@
 </div>
 <div id="pilotPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Choose your explorer</div>
+ <fieldset id="skinTones"><legend>Skin <span id="skinName"></span></legend></fieldset>
  <div id="pilotGrid"></div>
 </div>
 <div id="kitsPage" class="menuPage" hidden>
@@ -1717,6 +1750,7 @@
  <button id="eggSetting" data-icon="animals" aria-pressed="false">Painted egg hunt <span id="eggState">Off</span></button>
  <button id="targetTint" data-icon="eye" aria-pressed="true">Target outline · On</button>
  <button id="controlGuide" data-icon="settings" aria-pressed="true">Control guide · On</button>
+ <button id="questFilms" data-icon="eye" aria-pressed="true">Quest cinematics · On</button>
  </div>
  <div class="rangeSetting">
   <button id="truckGrapple" data-icon="spring" aria-pressed="false" aria-describedby="truckRide">Grapple suspension · Off</button>
@@ -1839,11 +1873,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=211"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=238"></script>
+<script src="./boot.js?v=240"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=234"></script>
+<script src="./atmosphere.js?v=238"></script>
 <script src="./physics.js?v=228"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
@@ -1853,27 +1887,27 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
 <script src="./shadow-maps.js?v=234"></script>
- <script src="./alpine.js?v=238"></script>
+ <script src="./alpine.js?v=240"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script>
 <script src="./instruments.js?v=221"></script>
-<script src="./flight.js?v=238"></script>
+<script src="./flight.js?v=240"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=171"></script>
 <script src="./lunar.js?v=169"></script>
 <script src="./expedition.js?v=232"></script>
-<script src="./forge.js?v=238"></script>
+<script src="./forge.js?v=240"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./cabin.js?v=178"></script>
+<script src="./cabin.js?v=238"></script>
 <script src="./reserves.js?v=190"></script>
 <script src="./trials.js?v=207"></script>
 <script src="./herd.js?v=198"></script>
 <script src="./sanctuary.js?v=197"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./companions.js?v=224"></script>
-<script src="./session.js?v=235"></script><script src="./coop.js?v=238"></script>
+<script src="./session.js?v=235"></script><script src="./coop.js?v=240"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=230"></script>
@@ -1882,40 +1916,42 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./builder.js?v=224"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./juniper.js?v=174"></script>
-<script src="./farmland.js?v=238"></script>
-<script src="./commons.js?v=238"></script>
-<script src="./camp.js?v=238"></script>
-<script src="./controller.js?v=237"></script>
+<script src="./farmland.js?v=240"></script>
+<script src="./commons.js?v=240"></script>
+<script src="./camp.js?v=240"></script>
+<script src="./controller.js?v=239"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=236"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=234"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=237"></script><script src="./flood.js?v=234"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
-<script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=236"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=239"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=234"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=239"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
+<script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=239"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=236"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=209"></script>
 <script src="./event-watch.js?v=234"></script>
 <script src="./wildlife-clock.js?v=236"></script>
-<script src="./quick-find.js?v=237"></script>
+<script src="./quick-find.js?v=238"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=199"></script>
+<script src="./garden.js?v=238"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./world-events.js?v=234"></script>
+<script src="./wildfire.js?v=238"></script>
+<script src="./world-events.js?v=238"></script>
 <script src="./god.js?v=237"></script>
+<script src="./quest-film.js?v=238"></script>
 <script src="./marine-life.js?v=171"></script>
-<script src="./field-guide.js?v=184"></script>
+<script src="./field-guide.js?v=238"></script>
 <script src="./kits.js?v=171"></script>
 <script src="./cargo.js?v=228"></script>
 <script src="./market.js?v=174"></script>
-<script src="./trip.js?v=174"></script>
+<script src="./trip.js?v=238"></script>
 <script src="./plumbing.js?v=195"></script>
 <script src="./plumbing-art.js?v=171"></script>
 <script src="./water-gauge.js?v=176"></script>
 <script src="./phone-water.js?v=185"></script>
-<script src="./phone.js?v=231"></script>
-<script src="./game-update.js?v=237"></script>
-<script src="./fix-desk.js?v=237"></script>
+<script src="./phone.js?v=238"></script><script src="./pocket.js?v=238"></script>
+<script src="./game-update.js?v=239"></script>
+<script src="./fix-desk.js?v=239"></script>
 </template>
 <script src="./account.js?v=237"></script>
-<script src="./world-vault.js?v=238" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./world-vault.js?v=240" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

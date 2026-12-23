@@ -9,7 +9,7 @@ globalThis.quickFind=(()=>{
   sound:'volume audio mute',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
   refreshGame:'reload restart tab update new version latest build',
-  autoGraphics:'slow fps lag performance quality weak computer',renderDistance:'graphics view distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'companions zone',pilotPage:'character skins',animalsPage:'wildlife spawn eggs',
+  autoGraphics:'slow fps lag performance quality weak computer',renderDistance:'graphics view distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'companions zone',pilotPage:'character skins skin tone color hands',animalsPage:'wildlife spawn eggs',
   fieldPage:'experiments playground',waterPage:'water physics',gearPage:'tools',weatherPage:'sky climate'
  }
  let entries=[],visible=[],index=0,held=0,again=0,pad,labels

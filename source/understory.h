@@ -133,7 +133,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  }
  if(kind==1||kind==2||kind==7||kind==9){
   // Preserve saguaro arms and palm fans using their own model.
-  canopy(kind,t.x,t.y,z,w*footprint,d,id,false,1);
+  canopy(kind,t.x,t.y,z,w*footprint,d,id,false,1,id,0);
   return;
  }
  float detail=shadowPass?0:sm(.006f,.016f,scale);
@@ -440,6 +440,8 @@ API(brushNear) float* brushNear(float x,float y){
  nearbyBrush[0]=n;
  return nearbyBrush;
 }
+// A rock's colour and facets come from its site, so a lifted one keeps them.
+API(rockLook) U rockLook(int x,int y,int layer){return layer?seed(x,y):hash(seed(x,y)^0x735389u);}
 // Visit the nearest rings first. A south-to-north scan used to spend the
 // mesh budget behind a bush, deleting it even at arm's length when turning.
 template<class Visit> void patchRings(int step,int radius,Visit visit){

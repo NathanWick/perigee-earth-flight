@@ -1704,7 +1704,7 @@ const alpine=(()=>{
   }
   // Survey the ground ahead of the camera after a light frame, so the next
   // terrain refresh finds its samples ready. A busy frame gets no extra work.
-  const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0}
+  const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0,pace:0}
   function surveyAhead(x,y,h,began){
    const now=performance.now(),dt=(now-travel.t)/1000
    const dx=x-travel.x,dy=y-travel.y,dh=h-travel.h
@@ -1713,10 +1713,19 @@ const alpine=(()=>{
    if(!m.warmTerrain||dt<=0||dt>.25||Math.hypot(dx,dy,dh)>4000*dt)return
    const k=Math.min(1,dt*6)
    travel.east+=(dx/dt-travel.east)*k;travel.north+=(dy/dt-travel.north)*k;travel.rise+=(dh/dt-travel.rise)*k
-   if(now-began>7)return
-   // Moving water surveys its own samples. Both share the same 2 ms.
-   const end=now+2-waterTime
-   while(performance.now()<end&&m.warmTerrain(48,travel.east,travel.north,travel.rise)>0);
+   // A slower computer needs this most. Judge a busy frame by its own pace.
+   const cost=now-began,busy=cost>Math.max(7,1.4*travel.pace)
+   travel.pace+=(Math.min(cost,40)-travel.pace)*.1
+   if(busy)return
+   // Moving water surveys its own samples from the same allowance. It is
+   // 2 ms at 60 frames a second and an eighth of a longer frame, so that a
+   // slow computer also finishes before the camera arrives.
+   const spare=Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
+   const near=until=>{while(performance.now()<until)if(!(m.warmTerrain(48,...ahead)>0))return true}
+   // Keep a share for the far rings. The near ground can always use more.
+   const done=near(now+.55*spare)
+   while(performance.now()<now+spare&&m.warmBands?.(...ahead));
+   if(!done)near(now+spare)
   }
   return (w,h,p,x,y,layer,soil)=>{
    const began=performance.now()
@@ -1727,7 +1736,7 @@ const alpine=(()=>{
    // At touchdown the dust mask still needs the CPU hull silhouette.
    // The terrain editor can retain the same world-space terrain and
    // scenery buffers as free flight, even when hovering by the bank.
-   const air=p.godSurvey||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
+   const air=p.godSurvey||p.film&&!p.diveView||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
    const ground=!p.diveView&&(air||(p.walk&&p.h<210&&config[16]!==2))
    const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
@@ -2195,7 +2204,7 @@ const alpine=(()=>{
   return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn}
  }
  function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,turn,drop},off){
-  avatar[40]=globalThis.pilotStyle||0
+  avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
    avatar[0]=3;avatar[6]=avatar[7]=0
@@ -2518,6 +2527,7 @@ const alpine=(()=>{
   if(p.mirror||p.tune){
    config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
    if(p.zooCam)park.lights(x,y,config)
+   if(p.film&&typeof trail!=='undefined')trail.stand(x,y)
    if(p.zooCam||p.godSurvey||p.mapPose)companions.prepare(p,config,[])
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
@@ -2529,6 +2539,7 @@ const alpine=(()=>{
   globalThis.marketGoods?.frame(p)
   globalThis.plumbing?.draw?.(p)
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
+  if(typeof fieldcraft!=='undefined')fieldcraft.haulHands?.()
   if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
   globalThis.garden?.hands?.(config)
   if(typeof liveWorld!=='undefined')liveWorld.animals()
@@ -2583,7 +2594,12 @@ const alpine=(()=>{
    // off so a map camera cannot start interactions or alert animals.
    avatar.set([4,x-a.x,y-a.y,config[21]+p.h-a.z,1])
    avatar[11]=a.yaw-p.yaw
-   avatar[40]=globalThis.pilotStyle||0
+   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+  }
+  if(p.submarine&&m.playerPose){
+   // Light a wreck from the same vessel the player takes there.
+   const a=p.submarine
+   avatar.set([5,a.x,a.y,a.z,1,a.yaw,0,0,0,p.time*4,1,1,0])
   }
   // Peer coordinates originate at the player. The renderer adds the
   // final camera origin, including chase distance and collision shortening.
@@ -2600,8 +2616,9 @@ const alpine=(()=>{
   sceneLights(p)
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
-  p.diveView=!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
-  const mist=!p.diveView&&globalThis.worldEvents?.atmosphere(p)
+  p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
+  const shot=!p.diveView&&globalThis.worldEvents?.atmosphere(p),burning=globalThis.wildfire?.layer(p)
+  const mist=shot&&burning?[].concat(shot,burning).sort((a,b)=>a.inverse-b.inverse):shot||!p.diveView&&burning
   const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h)
   const layer=mist&&banks?banks.concat(mist).sort((a,b)=>a.inverse-b.inverse):mist||banks
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)

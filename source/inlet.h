@@ -63,8 +63,9 @@ void inlets(int size){
    float head=ocean?0:a.head;
    if(n.z>=head-.012f||cells[river::towardOutlet[i]].z<head-.012f)continue;
    if(a.bed>=head||(!ocean&&!river::running(source)))continue;
-   auto b=regions::pointRange(x,y);
-   for(int j=b.start;j<b.end;j++){
+   auto hits=regions::at(x,y);
+   for(int h=0;h<hits.n;h++){
+    const int j=hits[h];
     auto &s=regions::list[j];
     if(s.kind!=44||(s.end&&(!s.inlet.width||s.front||s.inlet.gauge!=i))||s.distance2(x,y)>=sq(s.r)||s.ocean[s.cell(x,y)]==1)continue;
     regions::Inlet candidate={i,0,head};
