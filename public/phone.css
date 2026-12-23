@@ -26,3 +26,12 @@ body #hud #fieldPhone header{position:static;display:flex;justify-content:space-
 #flowLoad i{display:block;margin:4px 0 5px;height:4px;border-radius:4px;background:linear-gradient(to right,var(--hot) var(--load),#304456 var(--load))}
 @media(max-height:810px){#hud #fieldPhone{top:50%;font-size:10px;line-height:1.3;padding-block:14px 9px}#fieldPhone h3{margin:4px 0}}
 @media(max-height:585px){#hud #fieldPhone footer{display:none}}
+
+#fieldPhone .eventCard{margin-top:8px;font-size:11px;line-height:1.35;padding:7px 9px}
+#fieldPhone .eventCard header{display:flex;margin:0}
+#flowLoad.told :is(strong,i){display:none}
+#fieldPhone.eventful:not(.expanded) :is(section,h3,footer){display:none}
+@media(max-height:810px){#fieldPhone.eventful:not(.expanded) :is(#flowLoad,canvas.sample){display:none}}
+@media(max-height:450px){#hud #fieldPhone.eventful{scale:.62}}
+#hud #fieldPhone .eventCard header{font:700 14px/1.2 Space,system-ui;letter-spacing:0;color:#fff;text-transform:none}
+#hud #fieldPhone .eventCard header b{font:inherit;letter-spacing:0}

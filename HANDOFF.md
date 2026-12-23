@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 278
+## Start here · Build 279
 
 - Tools share one `radius` in `public/forge.js`. `sizes(kind)` lists what a tool can do, `sizeOf(kind)` gives its closest size without touching the shared one, and `resize(direction, kind)` is the only way to change it. Kinds are dig, trench, fill (laser), brush and clear. Clear also has One, kept apart in `single`: it starts there until a size is chosen.
 - A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
@@ -17,6 +17,14 @@
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 - The torch is never restored lit. `toolTorch` in `camp.js` lights it for the torch slot and puts it away with the next tool; its own button (`toggle`) keeps it beside any tool.
+
+## Build 279 · What every event is doing
+
+- `public/event-atlas.js` gathers all running events into one list and draws every view of them: the list and card on the map (`tick`, `fill`), the marks and arrows on both maps (`marks`) and the card on the diagnostics tool (`near`, `#eventNear` in `phone.js`). A new kind of event belongs in `event-watch.js` first and then in the atlas. Never write a second description elsewhere.
+- Cost is measured and never estimated. Scripts charge their own time with `eventAtlas.charge(kind, ms)`. The engine times its water by Pause switch in `source/water-cost.h`, using the page's clock lent through the function table (`--export-table` in `source/forge.sh`). Impact 100 is one whole frame of 16.7 ms. Graphics card time is not included, and the score's tooltip says so.
+- Time left is always an estimate and says "about". `source/water-news.h` gives each moving body of water its place, direction, volume and flow; the time left comes from how fast its flow falls. Nothing about events is stored in saves: start time comes from what the save already holds, or from when this session first saw it.
+- Next event is N, or RB on a controller, and only while the map is in map mode. In edit mode those keys keep their old use.
+- Run `node source/test-event-atlas.mjs`, `node source/test-event-watch.mjs` and `node source/test-flood-soil.mjs`.
 
 ## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
 

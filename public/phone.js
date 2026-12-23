@@ -3,11 +3,11 @@
 globalThis.fieldPhone=(()=>{
  const phone=document.createElement('aside'),pane=$('pacing')
  phone.id='fieldPhone';phone.hidden=true
- phone.innerHTML='<header>DIAGNOSTICS <span>● LIVE</span></header><canvas class="sample" width="320" height="126"></canvas><h3></h3><section></section><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer><button type="button">Expand analysis</button>'
+ phone.innerHTML='<header>DIAGNOSTICS <span>● LIVE</span></header><canvas class="sample" width="320" height="126"></canvas><h3></h3><section></section><div id="eventNear" class="eventCard" hidden></div><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer><button type="button">Expand analysis</button>'
  $('hud').append(phone)
  const title=phone.querySelector('h3'),body=phone.querySelector('section'),stats=phone.querySelector('footer')
  const expand=phone.querySelector('button'),sample=phone.querySelector('canvas.sample')
- let survey,expanded=false
+ let survey,expanded=false,telling=''
  expand.onclick=()=>{
   expanded=!expanded
   expand.setAttribute('aria-expanded',String(expanded))
@@ -90,6 +90,15 @@ globalThis.fieldPhone=(()=>{
   survey=wet?null:probe
   water=!!wet
   flowLoad(p,!inside&&!sky)
+  // Beside an event, or with one of its clouds in view, its card says what
+  // is going on. The same card opens on the map.
+  const box=$('eventNear'),event=inside||p.mirror?null:sky&&globalThis.atmosphere?.aimed?.cloud&&eventAtlas.cloud(atmosphere.aimed.cloud.id)||eventAtlas.near()
+  box.hidden=!event;telling=event?.kind||''
+  // The card comes first. Expand analysis brings the raw readings back.
+  phone.classList.toggle('eventful',!!event)
+  // The card already has the cost of its own water.
+  $('flowLoad').classList.toggle('told',!!event&&event.kind.startsWith('water'))
+  if(event)eventAtlas.fill(box,event)
   const info=inside?{title:'Inside ship',lines:[
    'Aim through a window to scan outside',
    num(s.h)+' m altitude · '+num(s.v)+' m/s'
@@ -235,5 +244,5 @@ globalThis.fieldPhone=(()=>{
   if(s.walk)trail.select(14)
   else flight=!flight
  }
- return {toggle,draw,geometry,lens,lensBox,tint,get active(){return active}}
+ return {toggle,draw,geometry,lens,lensBox,tint,get active(){return active},get telling(){return active?telling:''}}
 })()
