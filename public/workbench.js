@@ -381,7 +381,7 @@ const padText=(()=>{
    box.append(key)
   })
   const cancel=document.createElement('button');cancel.type='button'
-  cancel.textContent=el.id==='searchInput'?'Cancel':pad.legend('B Cancel   ·   X Erase   ·   Y Done');cancel.onclick=()=>close(false);box.append(cancel)
+  cancel.textContent=pad.legend('B Cancel   ·   X Erase   ·   Y Done');cancel.onclick=()=>close(false);box.append(cancel)
   el.closest('dialog, #drawer').append(box)
   box.children[1].focus()
  }

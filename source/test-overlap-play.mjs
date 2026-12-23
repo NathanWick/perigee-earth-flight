@@ -1,6 +1,8 @@
 // Open every kind of on-screen notice and panel in a running game and fail if
 // two of them cover each other or leave the screen.
 // node source/test-overlap-play.mjs [http://127.0.0.1:3000] [screenshot directory] [screen name]
+// PAD="DualSense Wireless Controller" plays with that controller, which adds its
+// buttons to the labels.
 import {createRequire} from 'node:module'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const url=process.argv[2]||'http://127.0.0.1:3000/',shots=process.argv[3],only=process.argv[4]
@@ -47,7 +49,7 @@ function helpers(){
    [...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())
  }
  // World views, aiming marks and full-screen layers are meant to be covered.
- const scenery='#gpu,#alpine,#space,#pocketGlass,#shade,#wheelShield,#load,script,style,#marketCaption,#godPan,#godPins,#divineArms,#aim,#jointPins,.postTarget,#costRects,#godRing,#godTarget,#questFilm,#dialCore'
+ const scenery='#gpu,#alpine,#space,#pocketGlass,#shade,#wheelShield,#load,script,style,#marketCaption,#godPan,#godPins,#divineArms,#aim,#jointPins,.postTarget,#costRects,#godRing,#godTarget,#questFilm,#dialCore,#pressTag'
  window.overlaps=()=>{
   const list=[]
   const walk=(e,alpha)=>{
@@ -93,6 +95,11 @@ const found=new Map(),errors=[]
 async function run(name,options){
  const c=await browser.newContext(options),p=await c.newPage()
  p.on('pageerror',e=>errors.push(name+': '+e.stack.slice(0,300)))
+ if(process.env.PAD)await p.addInitScript(id=>{
+  const pad={index:0,id,mapping:'standard',axes:[0,0,0,0]}
+  window.hold=(...k)=>pad.buttons=Array.from({length:18},(_,i)=>({pressed:k.includes(i),value:+k.includes(i)}))
+  hold();Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+ },process.env.PAD)
  // Draw only when asked: a software renderer spends the whole run on frames.
  await p.addInitScript(()=>{
   localStorage.setItem('perigee.surface','gpu')
@@ -121,7 +128,10 @@ async function run(name,options){
   const why=await p.evaluate(code=>{try{(0,eval)(code)}catch(e){return e.message}},enter)
   if(why)errors.push(name+' '+place+': '+why)
   if(place==='wheel'){if(options.isMobile)continue;await p.keyboard.press('Tab')}
-  await steps(3);await p.waitForTimeout(320)
+  await steps(3)
+  // A press that does nothing by itself brings the controller labels up.
+  if(process.env.PAD){await p.evaluate(()=>hold(16));await steps(2);await p.evaluate(()=>hold());await steps(2)}
+  await p.waitForTimeout(320)
   const inGod=place==='god'||place==='terrain'
   for(const group of [[],...inGod?god:outside]){
    const r=await p.evaluate(group=>{

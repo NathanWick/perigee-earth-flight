@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
 <link rel="stylesheet" href="./instruments.css?v=195">
+<link rel="stylesheet" href="./button-labels.css?v=262">
 </head>
 <body class="parked walking">
 <div id="geoFilm" hidden role="dialog" aria-modal="true" aria-label="Earth fast travel">
@@ -327,12 +328,12 @@
  <small>DIFFICULTY</small>
  <div id="levels"><button value="0">Explorer</button><button value="1">Pilot</button><button value="2">Expert</button></div>
  <p id="difficultyNote"></p>
- <button id="level" data-icon="plane" role="switch"><span>Level flight<em>Right-drag to steer. Space climbs and X descends.</em></span><i></i></button>
+ <button id="level" data-icon="plane" role="switch"><span>Level flight<em data-pad-text="The right stick steers. RT climbs and LT descends.">Right-drag to steer. Space climbs and X descends.</em></span><i></i></button>
  <button id="heavy" data-icon="shield" role="switch"><span>Heavy armor<em>Absorbs 81% of damage until depleted.</em></span><i></i></button>
  <button id="invulnerable" data-icon="star" role="switch"><span>Invincible<em>Crash through structures without taking damage.</em></span><i></i></button>
  <button id="deckHome" data-icon="home">Land at Pinecrest &amp; repair</button>
  <button id="repair" data-icon="wrench">Repair ship</button>
- <p>Press Z to undo the last impact. At zero hull, rescue brings your ship home.</p>
+ <p data-pad-text="At zero hull, rescue brings your ship home.">Press Z to undo the last impact. At zero hull, rescue brings your ship home.</p>
 </div>
 <div id="chartPanel" hidden>
 <div id="geoPosition"><div><strong id="geoYou"></strong><span id="geoRange"></span></div></div>
@@ -1703,7 +1704,7 @@
  </div>
  <div id="worldMessage" role="alert"></div>
  <div id="worldShelf"></div>
- <p>Save now creates a restore point that autosave leaves alone. Select another save and press X to delete it. Dev worlds reset on reload. Export to keep a backup.</p>
+ <p>Save now creates a restore point that autosave leaves alone. Select another save and press <span data-pad-text="X">X</span> to delete it. Dev worlds reset on reload. Export to keep a backup.</p>
 </div>
 <div id="accountPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Online save</div>
@@ -1796,9 +1797,9 @@
  <p>Choose how much water to pour. Gold marks your spot.</p>
  <div class="waterChoices"><button data-rain="100">Pool<small>100 m³</small></button><button data-rain="600" aria-pressed="true">Surge<small>600 m³</small></button><button data-rain="2400">Deluge<small>2,400 m³</small></button></div>
  <div class="optionGrid"><button id="rainGo">Enable &amp; drop water</button><button id="rainSwitch">Enable water mode</button><button id="rainReset">Clear water</button></div>
- <p>Pour with <b>.</b> or X + ↑. Exit with Shift + . or X + ↓. Clear water removes pours and refills lakes.</p>
+ <p><span data-pad-text="Pour with X + ↑. Exit with X + ↓.">Pour with . and exit with Shift + .</span> Clear water removes pours and refills lakes.</p>
  <div data-foot><h3>Earthworks</h3><div class="waterChoices"><button data-shovel="Dig">Dig</button><button data-shovel="Fill">Fill</button><button data-shovel="Level">Level</button></div>
- <p>Press 9 or LT to cycle laser modes. Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet. Adjust the ground width on foot or in flight with [ and ], D-pad down and up, or tap − and +. Cliff and tunnel shots follow the beam.</p></div>
+ <p><span data-pad-text="Press LT to cycle laser modes.">Press 9 to cycle laser modes.</span> Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet. Adjust the ground width on foot or in flight with <span data-pad-text="D-pad down and up">[ and ]</span>, or tap − and +. Cliff and tunnel shots follow the beam.</p></div>
 </div>
 <div id="editPage" class="menuPage" hidden>
  <div class="editBar"><button data-page="">‹ Dev lab</button><strong id="editCount"></strong><button id="editScope" hidden>Mine</button></div>
@@ -2099,6 +2100,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=253"></script><script src="./pocket.js?v=248"></script>
 <script src="./game-update.js?v=239"></script>
+<script src="./button-labels.js?v=262"></script>
 <script src="./play-time.js?v=259"></script>
 <script src="./fix-desk.js?v=255"></script>
 </template>

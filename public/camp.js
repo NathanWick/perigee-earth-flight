@@ -262,7 +262,7 @@ const fieldcraft=(()=>{
    goods.beam={len:3,r:.36,board:true,world:scope(),...reserve(1)}
    vertical=false;preview=null;snake=false;save();close()
    if(typeof trail!=='undefined')trail.select(0)
-   notify('Plank ready · Aim at water or another plank · Click or RT')
+   notify('Plank ready · Aim at water or another plank · '+(pad.using?pad.legend('RT'):'Click'))
    return
   }
   spend(cost)
@@ -4669,7 +4669,7 @@ const fieldcraft=(()=>{
    return true
   }
   if(focus?.board&&k==='KeyX'&&!goods.beam){
-   if(!supply()){notify('One log to add a plank · F or △ to lift');return true}
+   if(!supply()){notify('One log to add a plank · '+(pad.using?pad.legend('Y'):'F')+' to lift');return true}
    const [x,y]=alpine.local(s)
    const plan=rafts.plan(x+2*Math.sin(s.yaw),y+2*Math.cos(s.yaw),s.feet??c[21],0,
      {len:Math.min(3,focus.cm/100),bark:barks[nextWood()]},focus,true)
@@ -6907,7 +6907,7 @@ const fieldcraft=(()=>{
     else if(!preview.problem)actions+=button('joinPlace',item.room.n===1?'Join both':'Build square','join')
    }else{
    const centerButton=freeGrip()?button('centerGrip',preview.course?'Center grip':'↑ Center grip'):''
-   if(!postLock&&canLock()&&(openings.length>1||!preview.posts))html+=row(button('nextSnap',gamepad?'□ + ← → · Target':'Next opening'),'modes')
+   if(!postLock&&canLock()&&(openings.length>1||!preview.posts))html+=row(button('nextSnap',gamepad?pad.legend('X + ← →')+' · Target':'Next opening'),'modes')
    if(canLock()||centerButton)html+=row(centerButton+(canLock()?button('postLock',gamepad?'R3 · Lock posts':'J · Lock posts'):''),'modes')
    if(preview.drivable)html+=row(button('drive-free','Free',null,!driving)+button('drive-in','Drive in',null,driving),'modes')
    if(preview.course&&!fine&&!drawer){
@@ -7061,8 +7061,8 @@ const fieldcraft=(()=>{
    hint=pad.legend(hint.replaceAll('△','Y'))
   }
   if(tree&&!tree.wood&&Math.round(tree.h*100)===2046)hint='Redwood · '+hint
-  if(tree?.crossings>1&&axeOut())hint='Cut all '+tree.crossings+' · '+cutLabel(focus,tree)+(pad.using?' · RT':' · Click')
-  if(tree?.cm&&tree.single&&axeOut())hint='Cut one · '+cutLabel(focus,tree)+(pad.using?' · RT':' · Click')
+  if(tree?.crossings>1&&axeOut())hint='Cut all '+tree.crossings+' · '+cutLabel(focus,tree)+(pad.using?pad.legend(' · RT'):' · Click')
+  if(tree?.cm&&tree.single&&axeOut())hint='Cut one · '+cutLabel(focus,tree)+(pad.using?pad.legend(' · RT'):' · Click')
   if(sawActive()){
    hint=sawHint()
    if(!paused&&!panel)hideHit=false

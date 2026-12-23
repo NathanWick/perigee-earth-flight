@@ -101,6 +101,7 @@ const itemDial=(()=>{
  document.body.append(dialog)
  const settings=document.createElement('button')
  settings.type='button'
+ settings.id='dialMenu'
  settings.textContent='Menu'
  settings.title='Pause and open the menu (P)'
  settings.onclick=()=>toggleMenu()

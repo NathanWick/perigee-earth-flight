@@ -124,7 +124,7 @@ function lessonList(){
    {say:'Aim at bare soil and hold {RT|Click|Till}',done:b=>b.saw('till')},
    {say:'Seeds are next on the tool bar: {RB|Q|the seed packet}. Choose a kind, then a seed, with {D-pad and A|the arrows and Enter|a tap}',done:()=>!!garden.sowing&&!garden.choosing},
    {say:'Aim at the dark soil and plant with {RT|Click|Plant}',done:b=>b.saw('plant')},
-   {say:'Put the seeds away with {LT + B|Esc|Done}',done:()=>!garden.walking}
+   {say:'Put the seeds away with {B|Esc|Done}',done:()=>!garden.walking}
   ],end:'{LT + right stick|Q|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
   {id:'animals',name:'Make an animal friend',note:'Adopt a pet and ride it',icon:'animals',steps:[
    {say:'Walk up to a wild animal and aim at it. Go slowly',done:()=>!!companions.inspectAim?.()?.select},
