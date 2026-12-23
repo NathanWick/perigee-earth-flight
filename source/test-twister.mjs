@@ -33,7 +33,9 @@ pose(-11,-20,2,5);triangles();const strong=[...view()]
 assert(weak[4]<strong[4]&&weak[5]<strong[5]&&weak[6]===0&&strong[6]===1)
 // It switches off with the storm, with height and with distance.
 pose(-11,-20,2,4,1);triangles();assert.equal(view()[0],0)
-pose(-11,-20,1500,4);triangles();assert.equal(view()[0],0)
+// God mode looks down on it, until the globe takes over at 8.2 km.
+pose(-11,-20,1500,4);triangles();assert.equal(view()[0],1)
+pose(-11,-20,9500,4);triangles();assert.equal(view()[0],0)
 pose(-11,-9000,2,4);triangles();assert.equal(view()[0],0)
 m.twisterVolume(0)
 // A browser that cannot build the pass must fall back, and the script has
