@@ -177,7 +177,7 @@ const pad=(()=>{
   if(globalThis.shipCabin?.active){
    if(action==='hover')return shipCabin.hover()
    if(action==='orbitHold')return shipCabin.coast()
-   if(action==='view')return shipCabin.toggle()
+   if(action==='view')return shipCabin.switchView()
    if(['down','course','orbit','fall','base','center','god'].includes(action)||kind==='warp')shipCabin.toggle()
   }
   const panels={up:s.body===0?'reserves':'atlas',left:'bonds',right:'party',atlas:'atlas',guide:'guideBook',hangar:'hangar'}
@@ -392,7 +392,7 @@ const pad=(()=>{
    if(orbit)orbit.textContent=globalThis.shipCabin?.active?'Coast':'Orbit'
   }
   $('wheelSound').textContent='Sound'
-  $('wheelView').textContent=globalThis.shipCabin?.active?'Pilot ship':s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
+  $('wheelView').textContent=globalThis.shipCabin?.active?shipCabin.third?'First person':'Third person':s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
   $('wheelRide').textContent=s.riding?'Dismount':'Ride animal'
   searchHint()
   showRing(wheel)
@@ -940,6 +940,7 @@ const pad=(()=>{
    if(pressed[0])shipCabin.hover()
    if(pressed[1])shipCabin.coast()
    if(pressed[2])globalThis.fieldPhone?.toggle()
+   if(pressed[14])shipCabin.switchView()
    if(pressed[11])shipCabin.center()
    return {x,y,look,pitch,lift:0,boost:btn[5]}
   }
