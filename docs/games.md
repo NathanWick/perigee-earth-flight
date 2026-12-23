@@ -48,7 +48,7 @@ Games hold only data, so one can be saved, sent or edited later. The test checks
 
 | Signal | Fields |
 |---|---|
-| `animal` | `outcome` (`killed`, `hurt`, `injured`, `knocked`), `cause` (`rifle`, `blade`, `vehicle`), `by` (`player`, `other`), `pet`, `distance` in metres, `id`, `type`, `species`, and who it was: `sex`, `stage`, `mass` in kg, `antlers`, `points` (both antlers together), `horn` (0 to 1), `label` |
+| `animal` | `outcome` (`killed`, `hurt`, `injured`, `knocked`), `cause` (`rifle`, `blade`, `vehicle`), `by` (`player`, `other`), `pet`, `distance` in metres, `id`, `type`, `species`, and who it was: `sex`, `stage`, `mass` in kg, `antlers`, `points` (both antlers together), `horn` (0 to 1), `trophy` (0 to 100 against its own kind), `label` |
 | `travel` | `metres` since the last reading, `by` (`foot`, `animal`, `vehicle`, `wings`, `ship`) |
 | `fell`, `trim`, `mine`, `shape`, `undo`, `place`, `fit`, `square`, `door`, `roof`, `open`, `till`, `plant`, `adopt`, `photo`, `god` | What the lessons also watch. A plain detail arrives as `value` |
 

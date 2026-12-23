@@ -57,7 +57,7 @@ signals.measure('travel',odometer(
 const animalTraits=({id,type,scale})=>{
  const name=species[type],t=globalThis.wildTraits?.of({id,type,scale})||standInTraits(id,name,scale)
  const points=t.antlers?t.antlers[0]+t.antlers[1]:0
- return {...t,mass:Math.round(t.mass||0),horn:t.horn||0,points,label:t.label||name}
+ return {...t,mass:Math.round(t.mass||0),horn:t.horn||0,trophy:t.trophy||0,points,label:t.label||name}
 }
 const standInTraits=(id,name,scale)=>{
  const roll=n=>{let x=Math.imul((id>>>0)^n,0x7feb352d);x=Math.imul(x^x>>>15,0x846ca68b);return ((x^x>>>16)>>>0)/4294967296}

@@ -20,8 +20,9 @@ const gameList=(()=>{
     {on:'animal',when:{...taken,sex:'male',points:{min:'$trophy'}},if:{trophy:{min:1}},add:{found:1},more:true},
     {on:'animal',when:{...taken,sex:'male',points:{min:1}},add:{score:{points:10,mass:.2},bucks:1},max:{best:'points'},
      say:'{label} · {mass} kg · {gain}',tone:'good'},
-    // Rams, bulls and others that carry horns instead of antlers.
-    {on:'animal',when:{...taken,sex:'male',horn:{above:0}},add:{score:{horn:100,mass:.1},bucks:1},say:'{label} · {mass} kg · {gain}',tone:'good'},
+    // Rams, bulls and others with horns score 0 to 100 against their own kind,
+    // so an elephant is not worth more than a great stag.
+    {on:'animal',when:{...taken,sex:'male',horn:{above:0}},add:{score:'trophy',bucks:1},say:'{label} · {mass} kg · {gain}',tone:'good'},
     {on:'animal',when:taken,say:'{label} · No points'}
    ],
    end:[{if:{found:{min:1}}}],
