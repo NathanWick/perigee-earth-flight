@@ -3,9 +3,17 @@
 globalThis.fieldPhone=(()=>{
  const phone=document.createElement('aside'),pane=$('pacing')
  phone.id='fieldPhone';phone.hidden=true
- phone.innerHTML='<header>FIELD PHONE <span>● LIVE</span></header><h3></h3><section></section><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer>'
+ phone.innerHTML='<header>FIELD PHONE <span>● LIVE</span></header><canvas class="sample" width="320" height="126"></canvas><h3></h3><section></section><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer><button type="button">Expand analysis</button>'
  $('hud').append(phone)
  const title=phone.querySelector('h3'),body=phone.querySelector('section'),stats=phone.querySelector('footer')
+ const expand=phone.querySelector('button'),sample=phone.querySelector('canvas.sample')
+ let survey,expanded=false
+ expand.onclick=()=>{
+  expanded=!expanded
+  expand.setAttribute('aria-expanded',String(expanded))
+  expand.textContent=expanded?'Close analysis':'Expand analysis'
+  phone.classList.toggle('expanded',expanded)
+ }
  let flight=false,active=false,next=0,water=false,mesh=''
  const num=new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format
  const format=new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format
@@ -74,9 +82,12 @@ globalThis.fieldPhone=(()=>{
   const m=alpine.hydro(),probe={}
   const inside=globalThis.shipCabin?.active&&!shipCabin.windowVisible
   const animal=!inside&&trail.scanAnimal?.(p)
-  const sky=inside||animal?null:cloud(p,m)
+  // A large weather packet can cover the camera, even while the ray
+  // ends at the player's feet. Resolve nearby surfaces first.
+  const terrain=!inside&&!animal&&p.walk?fieldcraft.inspectText(30,probe):''
+  const sky=inside||animal||terrain?null:cloud(p,m)
   const wet=!inside&&!animal&&!sky&&phoneWater.inspect(p,W,H)
-  const terrain=!inside&&!animal&&!sky&&!wet&&p.walk?fieldcraft.inspectText(30,probe):''
+  survey=wet?null:probe
   water=!!wet
   flowLoad(p,!inside&&!sky)
   const info=inside?{title:'Inside ship',lines:[
@@ -91,6 +102,7 @@ globalThis.fieldPhone=(()=>{
   if(title.textContent!==info.title)title.textContent=info.title
   let text=info.lines.join('\n')
   if(wet&&alpine.localWaterBacklog>.25)text+='\nLocal flow catching up · '+num(alpine.localWaterBacklog)+' s queued'
+  if(!wet&&probe.layers)text+='\n0.15 / 0.6 / 1.5 / 3 m below\n'+probe.layers.join(' → ')
   if(body.textContent!==text)body.textContent=text
   const footer=costScope.classify(p.h).join(' · ')+'\n'+num(100*alpha)+'% local · '+num(100*(1-alpha))+'% orbital\n'+
    (alpha&&alpine.accelerated&&mesh?mesh:alpha?'Surface · software raster':alpine.refinement.length+' terrain bands ready')+
@@ -102,7 +114,7 @@ globalThis.fieldPhone=(()=>{
  const palette=['#ffb25c','#55e5cc','#a99aff']
  let previous,velocity=0
  function lens(p){
-  if(!active||paused||panel||hidden||p.mirror||p.body||p.pinFlight||globalThis.godMode?.active||
+  if(!active||!expanded&&innerWidth<1100||paused||panel||hidden||p.mirror||p.body||p.pinFlight||globalThis.godMode?.active||
     (s.walk?!trail.phone:!flight)||!p.basis||globalThis.shipCabin?.active&&!shipCabin.windowVisible)return 0
   return 10**Math.max(0,Math.ceil(Math.log10(Math.max(1,p.h/60))))
  }
@@ -172,9 +184,29 @@ globalThis.fieldPhone=(()=>{
   const now=performance.now()
   if(now>=next){
    inspect(p,W,H,alpha)
+   // A crop of the displayed image, never another scene render.
+   if(sample?.getContext&&ctx.canvas){
+    const src=mobileDisplay?ctx.canvas:alpha>.5?$('alpine'):gpuRender?$('gpu'):buffer||ctx.canvas
+    const w=Math.min(src.width*.4,src.height*.65),h=w*126/320
+    sample.getContext('2d').drawImage(src,(src.width-w)/2,(src.height-h)/2,w,h,0,0,320,126)
+   }
    // Leave breathing room after an expensive connected-body survey.
    const end=performance.now()
    next=end+Math.max(200,Math.min(800,(end-now)*20))
+  }
+  if(globalThis.instruments&&survey){
+   const {path,project}=instruments
+   ctx.save()
+   if(survey.root||survey.wood){
+    const show=project(p)
+    if(survey.root)for(let i=0;i<8;i++){
+     const [x,y,z]=survey.root
+     path([show(survey.root),show([x+.82*Math.sin(i*.785),y+.82*Math.cos(i*.785),z-.4])],'#97df92',1.4)
+    }
+    if(survey.wood)for(const q of survey.wood)path([show(q),show(q.slice(3))],'#ffd88c',2.5)
+   }
+   path([[W/2+9,H/2],[W*.57,H*.43],[W*.69,H*.43]],'#91f7dbad',1.25)
+   ctx.restore()
   }
   parallax(ctx,p,W,H)
   if(water&&(!globalThis.shipCabin?.active||shipCabin.windowVisible))phoneWater.draw(ctx,p,W,H)

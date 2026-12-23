@@ -242,6 +242,7 @@ globalThis.worldEvents=(()=>{
   }
   if(event)stop()
   target=plan
+  globalThis.divine?.cast(globalThis.worldEvents.options()[selected])
   show()
  }
  function tune(edge,x,y,dt){

@@ -44,10 +44,10 @@ close(move({forward:1}),.36,.02)
 assert(local()[1]>y+.5)
 start(9,0)
 s.jv=game.jumpSpeed
-move({},88)
+move({},76)
 assert(s.jump>0)
 move({},5)
-assert.equal(s.jump,0,'back on the ground within 0.775 seconds')
+assert.equal(s.jump,0,'heavier descent lands by 0.675 seconds')
 start(5,0)
 s.jv=game.jumpSpeed
 close(move({}),.42)

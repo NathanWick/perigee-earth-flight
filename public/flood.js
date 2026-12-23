@@ -159,9 +159,9 @@ const waterLab=(()=>{
   trail.select(6,b.dataset.shovel)
  }
  let pour=null
- function spill(){
+ function pourTarget(){
   const m=alpine.hydro(),[u,v]=alpine.local(s),floor=s.feet??m.elevation(u,v)
-  if(s.wings||s.swim||s.jump>.12){notify('Stand on solid ground to pour');return false}
+  if(s.wings||s.swim||s.jump>.12)return {error:'Stand on solid ground to pour'}
   const below=m.ceiling(u,v,floor)<9999,reach=Math.min(2.8,Math.max(.85,1.6/Math.tan(Math.max(.1,s.tilt))))
   let hit
   for(let r=.25;r<=reach+.125;r+=.125){
@@ -171,16 +171,31 @@ const waterLab=(()=>{
    if(m.modified(x,y)||z>h+.12||m.ceiling(a,b,z)<h)break
    if(r>=.5&&Math.abs(z-floor)<2.4)hit={x,y,z}
   }
-  if(!hit){notify('Aim at open soil within reach');return false}
+  return hit?{hit,below,m}:{error:'Aim at open soil within reach'}
+ }
+ function spill(){
+  const {hit,below,m,error}=pourTarget()
+  if(error){notify(error);return false}
   const {x,y,z}=hit
   if(!(below?m.spillTinBelow(x,y,z+.08):m.spillTin(x,y))){notify('Cannot pour here · Tin still full');return false}
   if(typeof crewWater!=='undefined')crewWater.record(below?4:3,x,y,below?z+.08:0)
   pour={x:x+(below?.5:0),y:y+(below?.5:0),z:below?z:m.terrainLevel(x,y),start:s.time}
+  globalThis.instruments?.hit([pour.x,pour.y,pour.z],0)
   if(mode){origin=last=[x,y];row=next=0;map.hidden=true;m.floodFocus(x,y)}
   notify('Poured 12 L · Tin empty')
   return true
  }
  function drawTin(p){
+  if(globalThis.instruments&&trail.tin&&trail.tinFull&&p.walk&&!s.trip){
+   const {hit,below,error}=pourTarget()
+   if(error)instruments.reject(error)
+   else{
+    const show=instruments.project(p),d=below?.5:0
+    ctx.save()
+    instruments.path(Array.from({length:25},(_,i)=>show([hit.x+d+.4*Math.cos(i*Math.PI/12),hit.y+d+.4*Math.sin(i*Math.PI/12),hit.z+.035])),'#74ddff',1.6,'#54bdff43')
+    ctx.restore()
+   }
+  }
   if(!pour||s.time<pour.start||s.time-pour.start>1.18)return
   const [x,y]=alpine.local(p),age=s.time-pour.start
   const a=pointInView(p,pour.x-x,pour.y-y,pour.z-alpine.height(p)-p.h)

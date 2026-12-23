@@ -212,6 +212,13 @@ tap(3);kit.placing=false
 step(2);step(2,3);step(2);step();kit.placing=false
 step(3,2);step();kit.placing=false
 assert.deepEqual(events.splice(0),['lift','nudge','nudge'],'Utility release must not cycle snap or tools')
+kit.canNudge=true
+tap(3);kit.placing=false
+for(let i=0;i<25;i++)step(3)
+step()
+assert.deepEqual(events.splice(0),['lift','nudge'],'tap lifts once, holding starts nudge without placing')
+kit.placing=false
+delete kit.canNudge
 delete kit.padMove
 Object.assign(kit,{placing:true,joining:true,wallMove:true,padBuild(action){events.push(action)}})
 padDevice.axes[1]=-1

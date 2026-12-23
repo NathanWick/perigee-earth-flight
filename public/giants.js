@@ -614,6 +614,7 @@ const giants=(()=>{
   const t=liveWorld.now()
   if(t-fireAt<(ship?1.2:trail.chase?.52:reload)||t<stunned)return
   fireAt=t;boltStage=0
+  if(!ship)globalThis.instruments?.shot()
   if(!ship&&typeof trailSound==='function')trailSound('rifle')
   else {play(ship?92:184,.48,.28);play(910,.088,.11)}
   if(ship){airgun=true;volley=t}
@@ -621,6 +622,10 @@ const giants=(()=>{
   const {x,y,z}=camera
   trail.reportShot?.(x,y,z,ship)
   if(!ship&&typeof trail.shoot==='function'&&trail.shoot())return
+  if(!ship&&!hit&&globalThis.instruments&&typeof fieldcraft!=='undefined'){
+   const surface=fieldcraft.inspect?.(90)
+   if(surface)instruments.hit([surface.i,surface.j,surface.z],surface.id)
+  }
   if(!ship&&trail.chase)return notify('Miss · '+trail.chaseText())
   if(!o||!o.hp||(!hit&&aim(o,x,y,z).diff>.26))return notify('Miss · 5 to locate · F2 to summon')
   if(o.d<range||o.d>reach)return notify('Fire from 0.6–5.9 km away')

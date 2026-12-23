@@ -1,4 +1,4 @@
-importScripts('physics.js?v=171','universe.js?v=171','climate.js?v=175')
+importScripts('physics.js?v=195','universe.js?v=195','climate.js?v=175')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
@@ -90,7 +90,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=193')
+    let child=new Worker('world.js?terrain&v=195')
     child.postMessage({coast:coastData,islands,rivers,climate:snowGrid,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)

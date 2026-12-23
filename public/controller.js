@@ -45,7 +45,7 @@ const pad=(()=>{
  const nextFlight=()=>setSprint(!flySprint?2:flightBoost===4?0:flightBoost+1)
  $('airSprint').onclick=nextFlight
  sprintLabel()
- let carryPress=null,buildTap=null
+ let triangle=null,carryPress=null,buildTap=null
  // Cross/A also joins wood and sets loose items down. Wait through the
  // double-tap window before committing a single tap to the same object.
  function buildFlight(now,btn,pressed,target,x,y,look,pitch){
@@ -80,7 +80,7 @@ const pad=(()=>{
   const label=s.walk?(s.rover||s.wings||s.swim?'Boost':turbo?'Super sprint':'Run'):'Ship boost'
   notify(label+(running?' on':' off')+' · L3')
  }
- function walkReset(){divePress=null;diving=false;carryPress=airButton=buildTap=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
+ function walkReset(){divePress=null;diving=false;triangle=carryPress=airButton=buildTap=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
  let connected=false,ps=false,suggest=0
  const hints=[['exit','Y'],['bondButton','LB + RB'],['travelButton','View'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB']]
  const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Create'}
@@ -638,6 +638,7 @@ const pad=(()=>{
   const btn=Array.from(game.buttons,b=>b.pressed||b.value>.52)
   if(typeof giants!=='undefined'&&(!btn[6]||panel||paused))giants.zoom(false,'pad')
   if(!btn[7]||panel||paused||companions.armed)releaseTrigger(!btn[7]&&!panel&&!paused&&!companions.armed)
+  globalThis.instruments?.connect(game)
   const edge=i=>btn[i]&&!prev[i]
   const pressed=btn.map((_,i)=>edge(i))
   prev=btn
@@ -670,7 +671,7 @@ const pad=(()=>{
   if(paused&&pressed[2]&&document.activeElement?.dataset?.saveId){
    globalThis.worlds?.askDelete(document.activeElement.dataset.saveId);return
   }
-  if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])buildTap=null
+  if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])triangle=buildTap=null
   if(globalThis.godMode?.active&&typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn))return
   if(globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
   if(typeof earthChart!=='undefined'&&earthChart.travelling){
@@ -853,8 +854,19 @@ const pad=(()=>{
     // Keep climbing if the flight button was already held on pickup.
     const heldLift=(s.wings||s.swim)&&!pressed[0]&&!pressed[1]?+btn[0]-btn[1]:0
     const motion={x,y,look,pitch,lift:heldLift,boost:running,quick:false}
+    if(placing)triangle=null
+    if(!placing&&pressed[3]&&!utility&&kit.canNudge)triangle=now
+    if(triangle!=null){
+     const hold=now-triangle>=330
+     if(hold||!btn[3]){
+      triangle=null
+      kit.padMove(hold)
+     }
+     return motion
+    }
     if(!placing||!(s.wings||s.swim))airButton=null
     if(placing){
+     if(btn[2]&&(pressed[14]||pressed[15])&&kit.cycleSnap?.(pressed[14]?-1:1))return motion
      if(rotate&&pressed[10]){
       carryPress=null;toggleRun();motion.boost=running;return motion
      }

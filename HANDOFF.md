@@ -1,6 +1,15 @@
 # No Man’s Craft
 
-## Start here · Build 194
+## Start here · Build 195
+
+Build 195 includes the v192 survey visibility fixes, v193 rivers and v194 timber fitting. The native changes to preview terrain and render tools are included in `public/earth3d.wasm`. The separate large-cache experiment is outside this build.
+
+- With the axe, tap Triangle to lift or hold it for 330 ms to nudge placed wood. The camera moves into first person, tightens when looking down and widens when looking up. Use Square + left/right to select another opening and R3 to lock it. Cancelling restores the previous camera.
+- In God mode, L1 opens the picker. With a power equipped, R2 uses it and L2 + the right stick zooms. Circle holsters it. All six layouts are available in Settings.
+- Boost upward with personal flight to reach space. Select a solid destination in Planets to travel in the suit. The ship stays behind unless recalled. An uninterrupted fast dive must descend at least 100 m and hit diggable ground at 120 m/s or more to dig a crater. Releasing fast dive cancels the impact.
+- Run `node source/test-map-visibility.mjs`, `node source/test-build-aim.mjs`, `node source/test-dig-volume.mjs`, `node source/test-suit.mjs`, `node source/test-slam.mjs` and `node source/test-sounds.mjs` for focused regressions. The Playwright scripts `source/test-post-play.py` and `source/test-god-pad.py` take the preview URL and use a simulated controller.
+
+### Previous builds
 
 Build 194 fits timber and stacked walls to posts leaning up to 30° from vertical. The browser playtest and save compatibility checks are in [testing](docs/testing.md#picking-moving-and-cutting).
 

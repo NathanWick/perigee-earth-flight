@@ -1227,7 +1227,11 @@ API(seedAim) void seedAim(float x,float y,float z){seedBed={x,y,z};}
 API(hoeLift) void hoeLift(float tool,float hand){
  equippedHoe=sm(0,1,tool);openPalm=sm(0,1,hand);
 }
+// Mode, trigger, lean, wind and the actual screen and muzzle anchors.
+float instrument[12];
+API(toolPose) float* toolPose(){return instrument;}
 void handGeometry(){
+ instrument[5]=0;
  // Survey is an independent lens. Never mark the camera as a walking
  // player, which would wake wildlife and change local collision queries.
  if(!params[128]&&pilot[0]!=4)return;
@@ -1701,29 +1705,45 @@ void handGeometry(){
   glove(g,at(.75f,-1.48f,.36f));
  }else if(params[248]==10){
   // Keep the emitter and the projected beam on the same sightline.
-  V hand=at(.59f,-.83f+bob,.43f),base=at(.57f,-.62f,.46f),tip=at(.31f,-.33f,.91f);
+  const int mode=int(instrument[0])&7;
+  constexpr int tint[]={0xff8f43,0x58f4ac,0x53beff,0xe2f6ff,0xff6066,0xc889ff,0xffda56,0x55eab1};
+  const int glow=tint[mode];
+  float kick=instrument[1],shift=instrument[2],lift=bob-.043f*kick;
+  V hand=at(.59f+shift,-.83f+lift,.43f),base=at(.56f+shift,-.59f+lift,.46f),tip=at(.31f+shift,-.33f+lift,.91f);
+  if(!pilot[4]){
+   auto screen=[&](V a,int i){
+    V c=modelCam(a);
+    instrument[i]=.5f+.5f*c.x/(aspect*c.z);
+    instrument[i+1]=.5f-.5f*c.y/(viewScale*c.z);
+   };
+   screen(base,5);screen(tip,7);
+  }
   auto section=[&](float a,float b,float r,float d,int color){
    rod(mix(base,tip,a),mix(base,tip,b),r,d,rgb(color),10);
   };
   rod(hand-up*.081f,base,.042f,.046f,rgb(0x242f47),7);
   section(-.14f,.17f,.065f,.089f,0x334662);
-  section(.17f,.24f,.09f,.09f,0xff6638);
+  section(.17f,.24f,.09f,.09f,glow);
   section(.24f,.84f,.082f,.043f,0x102037);
   for(int j=0;j<4;j++){
-   float a=.33f+.114f*j,r=.086f-.009f*j;
-   section(a,a+.05f,r,r,j==3?0xffcf78:0xff5330);
+   float a=.33f+.114f*j+.034f*kick,r=.086f-.009f*j;
+   section(a,a+.05f,r,r,j==3?0xffe8aa:glow);
   }
   for(int k=-1;k<=1;k+=2){
-   V a=mix(base,tip,.16f)+right*(k*.082f),b=mix(base,tip,.88f)+right*(k*.054f);
+   V a=mix(base,tip,.16f)+right*(k*.082f),b=mix(base,tip,.88f-.07f*kick)+right*(k*(.052f+.008f*instrument[3]));
    rod(a,b,.016f,.011f,rgb(0x879fb4),6);
-   rod(a+up*.011f,b+up*.008f,.006f,.004f,rgb(0x7df6ee),6);
+   rod(a+up*.011f,b+up*.008f,.006f,.004f,rgb(glow),6);
   }
   section(.8f,.96f,.056f,.061f,0x455773);
-  section(.96f,1.f,.059f,.037f,0xff6638);
+  section(.96f,1.f,.059f,.037f,glow);
   section(1.f,1.02f,.028f,.02f,0xfff7c4);
   glove(hand,at(.71f,-1.4f,.36f));
  }else if(params[248]>=7&&params[248]<=9){
   V g,u,bit,cuff;stroke(params[249],.164f/.49f,g,u,bit,cuff);
+  if(params[248]==7){
+   V reach=forward*(instrument[4]*.22f*sm(0,.34f,params[249])*sm(.9f,.34f,params[249]));
+   g=g+reach;cuff=cuff+reach*.7f;
+  }
   V end=g+u*.59f,across=norm(cross(u,bit)),wood=rgb(0xb87b42);
   rod(g-u*.16f,end,.021f,.036f,wood,10);
   rod(g-u*.13f,g+u*.136f,.029f,.028f,rgb(0x472d29),9);
@@ -1784,7 +1804,13 @@ void handGeometry(){
   rod(rim-cap*.01f,rim+cap*.005f,.111f,.111f,rgb(0xffd398),18);
   rod(bottom,bottom+cap*.012f,.089f,.089f,rgb(0x324459),18);
   rod(rim,rim-cap*.06f,.103f,.092f,rgb(0x2d4253),16);
-  rod(rim-cap*(params[250]?.012f:.06f),rim-cap*(params[250]?.013f:.061f),.101f,0,rgb(params[250]?0x41d5ef:0x172b38),18);
+  V liquid=rim-cap*(params[250]?.016f:.06f);
+  V slosh=cap+right*(.1f*sin1(T*7)*sat(params[129]*.3f))+side*(.1f*dip);
+  rod(liquid,liquid-slosh*.002f,.098f,0,rgb(params[250]?0x41d5ef:0x172b38),18);
+  for(int j=1;j<6;j++){
+   V mark=bottom+cap*(j*.035f)-side*(.088f+j*.003f);
+   rod(mark,mark+right*(j%2?.024f:.041f),.003f,.003f,rgb(0xffdb94),5);
+  }
   rod(p-cap*.048f,p-cap*.036f,.094f,.095f,rgb(0x405974),18);
   rod(p+cap*.067f,p+cap*.076f,.105f,.106f,rgb(0xffca79),18);
   rod(p-side*.109f,p+side*.109f,.014f,.014f,rgb(0xcc9055),9);

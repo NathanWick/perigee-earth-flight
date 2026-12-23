@@ -1,5 +1,7 @@
 // Project the actual placement geometry through the walking camera. The
 // guide lives above the lighting pass so a dark log stays legible at night.
+// Only walk the joint graph when a different member comes under the cursor.
+let selectionWave
 function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
  const [x,y]=alpine.local(p)
  const project=([a,b,z])=>pointInView(p,a-x,b-y,z-eye-p.h)
@@ -89,7 +91,27 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
  ctx.save()
  ctx.lineJoin='round';ctx.lineCap='round'
  const joined=!plan&&selected?.group
- if(joined)for(const u of joined)if(u!==selected)trace(u.pose,mint,false,'parent')
+ if(!joined)selectionWave=null
+ else{
+  const time=performance.now()
+  if(selectionWave?.member!==selected||selectionWave.group!==joined){
+   const neighbors=new Map(),depth=new Map([[selected,0]])
+   for(const u of joined)neighbors.set(u,[])
+   for(const {a,b} of joined.joints||[]){
+    neighbors.get(a)?.push(b);neighbors.get(b)?.push(a)
+   }
+   // Map visits newly added entries in insertion order.
+   for(const [u,d] of depth)for(const v of neighbors.get(u)||[])if(!depth.has(v))depth.set(v,d+1)
+   selectionWave={member:selected,group:joined,depth,time}
+  }
+  ctx.save()
+  for(const u of joined)if(u!==selected){
+   const delay=Math.min(240,35*(selectionWave.depth.get(u)||1))
+   ctx.globalAlpha=.32+.68*Math.max(0,Math.min(1,(time-selectionWave.time-delay)/110))
+   trace(u.pose,mint,false,'parent')
+  }
+  ctx.restore()
+ }
  if(overlay)overlay({trace,project,scale,stroke})
  if(marked)trace(marked.pose,mint,false)
  function patch(vertices,tint,locked){
@@ -563,12 +585,13 @@ function timberRayHit(geo,q,from,ray,pad=0){
 
 // Resolve the actual face of the finite solid, including reversed posts.
 // A small rim at the high end also lets a shorter player target a tall cap.
-function timberFace(geo,p,hit,ray){
+function timberFace(geo,p,hit,ray,prior){
  const {axes:[axis,side,up]}=geo.bounds(p),length=Math.hypot(...geo.span(p))
  const post=geo.postAxis(axis),top=axis[2]>0?1:0
  // Looking up, the near side hides the cap centre by one radius.
  const hidden=post&&ray[2]>0?p[6]*ray[2]/Math.max(.1,Math.hypot(ray[0],ray[1])):0
- const rim=post&&Math.abs(hit.f-top)*length<Math.min(.19+hidden,length*.2)
+ const margin=prior?.p===p?(prior.upper?.145:.065):.10
+ const rim=post&&Math.abs(hit.f-top)*length<Math.min(margin+hidden,length*.14)
  const cap=rim||Math.min(hit.f,1-hit.f)*length<.0001
  const f=cap?(rim?top:Math.round(hit.f)):hit.f
  const center=geo.at(p,f),offset=geo.sub(hit.point,center)
@@ -759,6 +782,7 @@ function createBinder(geo,shop,sound){
   }
   effect={marks:chosen.splice(0),time:s.time,size:result.group.size}
   warning='';cursor=null
+  globalThis.instruments?.buzz('snap')
   sound(1230,.17,.055);sound(820,.23,.04);update()
  }
  function action(key){
@@ -865,9 +889,11 @@ function createBinder(geo,shop,sound){
     for(const pt of [one,two]){
      pt[0]+=(x-pt[0])*progress;pt[1]+=(y-pt[1])*progress
     }
-    ctx.beginPath();ctx.moveTo(one[0],one[1])
-    ctx.quadraticCurveTo(x,y-38*scale*(1-progress),two[0],two[1])
-    stroke(gold,3)
+    for(const sign of [-1,1]){
+     ctx.beginPath();ctx.moveTo(one[0],one[1])
+     ctx.quadraticCurveTo(x,y+sign*(21+7*Math.sin(s.time*8))*scale*(1-progress),two[0],two[1])
+     stroke(sign>0?mint:gold,2.3)
+    }
     if(progress>.84){
      for(let i=0;i<10&&age<.68;i++){
       const a=i*Math.PI/5,r=scale*(19+Math.max(0,age-.15)*62)

@@ -43,7 +43,7 @@ void insert(Span *p,int &n,Span a){
  else{for(int j=k;j<n;j++)p[i+1+j-k]=p[j];n-=k-i-1;}
  p[i]=a;
 }
-bool raiseFloor(int,int,float);
+bool raiseFloor(int,int,float,float *preview=nullptr);
 bool canCut(int i,int j){
  // A channel outline describes surface water, not the material below it.
  // Look up actual solid spans in digVolume. Keep foundations and the
@@ -105,12 +105,14 @@ int excavate(int x,int y,int cm,int op){
 }
 // A single replayable stroke in the same sparse air columns used for
 // tunnelling. Preflight the full footprint before touching any rock.
-int chamber(int x,int y,int cm){
+struct ChamberSlot{int i,j;Span span;};
+ChamberSlot chamberPlan[75*75];
+API(chamberCells) ChamberSlot* chamberCells(){return chamberPlan;}
+int chamber(int x,int y,int cm,bool preview=false){
  if(cm< -637100000||cm>900000||ab(float(x))>30000000||ab(float(y))>15000000)return 0;
  float base=cm*.01f;
  if(baseTerrain(x,y)-base<6)return 0;
- struct Slot{int i,j;Span span;};
- Slot plan[75*75];int count=0,extra=0;
+ auto &plan=chamberPlan;int count=0,extra=0;
  for(int j=y-37;j<=y+37;j++)for(int i=x-37;i<=x+37;i++){
   float a=i+.5f,b=j+.5f;
   float d=sq(a-x)+sq(b-y);
@@ -133,6 +135,7 @@ int chamber(int x,int y,int cm){
   plan[count++]={i,j,{base,top,0}};
  }
  if(active+extra>32768)return 0;
+ if(preview)return count;
  for(int n=0;n<count;n++){
   auto &a=plan[n];int &index=bins[slot(a.i,a.j)];
   if(!index){index=++active;auto &d=digs[index-1];d.x=a.i;d.y=a.j;d.n=d.deposits=0;}
@@ -140,6 +143,7 @@ int chamber(int x,int y,int cm){
  }
  return count;
 }
+API(chamberPreview) int chamberPreview(int x,int y,int cm){return chamber(x,y,cm,true);}
 struct Column {
  float skin,line,water,stream,light,originalBed;
  bool breach,lava,still;
@@ -227,23 +231,24 @@ Column section(int i,int j,int slice){
  c.breach=c.top().lo<c.skin-.001f;
  return c;
 }
-bool raiseFloor(int i,int j,float z){
+bool raiseFloor(int i,int j,float z,float *preview){
  auto c=section(i,j,band(z));
  for(int t=0;t<c.n;t++){
   Span a=c.air[t];
   if(a.hi>=sky||z<=a.lo+.001f||z>a.lo+1.6f||z>=a.hi-.15f)continue;
   int k=slot(i,j);
   if(!bins[k]){
+   if(preview){*preview=a.lo;return true;}
    auto &d=digs[active];d.x=i;d.y=j;d.n=d.deposits=0;bins[k]=++active;
   }
   auto &d=digs[bins[k]-1];
   // Restore excavated rock first, using the original backfill semantics.
   for(int b=0;b<d.n;b++)if(d.gaps[b].lo<=a.lo+.001f&&d.gaps[b].hi>a.lo)return false;
   for(int b=0;b<d.deposits;b++)if(ab(d.soil[b].hi-a.lo)<.015f){
-   d.soil[b].hi=z;return true;
+   if(preview)*preview=a.lo;else d.soil[b].hi=z;return true;
   }
   if(d.deposits==4)return false;
-  d.soil[d.deposits++]={a.lo,z,0};return true;
+  if(preview)*preview=a.lo;else d.soil[d.deposits++]={a.lo,z,0};return true;
  }
  return false;
 }

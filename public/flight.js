@@ -77,7 +77,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=193':'world.js?v=193')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=195':'world.js?v=195')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  // A reduced climate field is enough for software flight. Copy once,
  // never transfer the engine's memory or send a survey per frame.
@@ -331,7 +331,7 @@ function baseView(){
   if(s.walk&&s.scoped&&!s.trip)p.fov/=typeof giants==='undefined'?6:giants.magnification()
   else if(s.walk&&typeof fieldcraft!=='undefined'){
    fieldcraft.buildView?.(p,innerWidth/innerHeight)
-   if(p.buildThird!=null)p.fov=1.235*(p.buildThird?1:s.lens||1)
+   if(p.buildThird!=null)p.fov=1.235*(p.buildThird?1:(s.lens||1)*(p.buildLens||1))
   }
   return globalThis.fieldItems?.camera(p)??p
  }
@@ -554,7 +554,9 @@ function landingDust(p,pen=ctx){
 // and use the actual descent speed, so braking fades the streaks.
 function wingWind(p){
  if(!s.walk||!s.wings||s.riding||s.swim||p.mirror||p.mapPose||p.godSurvey||typeof motionFx!=='undefined'&&motionFx.steady)return
- const dive=smooth(8,120,-(s.jv||0)),hover=(1-smooth(2,14,s.v))*smooth(0,2,s.jump)
+ const pressure=smooth(.0001,.35,airDensity({body:s.body,h:s.jump,trip:s.trip}))
+ if(!pressure)return
+ const dive=smooth(8,185,-(s.jv||0)),hover=(1-smooth(2,14,s.v))*smooth(0,2,s.jump)
  if(!dive&&!hover)return
  ctx.save()
  ctx.lineCap='round'
@@ -564,7 +566,7 @@ function wingWind(p){
   const seed=i*.618034%1,k=i%2?1:-1
   const phase=(time*(.58+seed*.5)+i*.379)%1
   const fade=Math.sin(Math.PI*phase)
-  ctx.globalAlpha=fade*(.13*hover+.38*dive)
+  ctx.globalAlpha=pressure*fade*(.13*hover+.38*dive)
   ctx.lineWidth=H*(.0008+.0012*seed)
   const x=W*(.5+k*(.26+.24*seed+.043*Math.sin(4*phase+i)))
   const y=H*(1.13-1.29*phase)
@@ -617,6 +619,7 @@ function draw(){
  if(fresh.surfaceCrew)alpine.surfaceCrew(fresh)
  landingWake(fresh)
  globalThis.worldEvents?.exposure?.(fresh)
+ globalThis.instruments?.begin()
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  skyTargets(p)
@@ -647,6 +650,7 @@ function draw(){
  precipitation(ctx,p,W,H,s.v)
  globalThis.atmosphere?.lens?.(ctx,p,W,H)
  if(s.walk&&typeof fieldcraft!=='undefined')fieldcraft.drawBuild?.(fresh)
+ globalThis.instruments?.draw(fresh)
  if(fresh.cabin)shipCabin.draw(ctx,fresh,W,H)
  compass()
  if(s.skydive)dropHUD(fresh)
@@ -983,7 +987,7 @@ function tick(t,early=false){
   if(!s.walk&&!s.trip&&!s.homing){
    if(s.landed&&Math.hypot(joyX,joyY)>.1)flightKey('KeyW')
   }
-  if(!gpuRender&&!scene&&(s.body!==0||s.trip||s.h>180||s.launch)){
+  if(!gpuRender&&!scene&&(s.body!==0||s.trip||s.h>180||s.walk&&s.jump>2200||s.launch)){
    prepareFlight()
    if(ready)requestScene()
   }
@@ -1000,7 +1004,9 @@ function tick(t,early=false){
   if(!s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip)fieldcraft.raftStep?.(s,fullStep,{})
   if(typeof waterLab!=="undefined")waterLab.monitor(t)
   globalThis.fieldStation?.update(t)
+  const transferringSuit=s.trip?.suit
   fly(s,dt,ctrl)
+  if(transferringSuit&&!s.trip&&!room)globalThis.worlds?.changeBody?.()
   globalThis.cargo?.step?.(fullStep,s)
   if(typeof companions!=='undefined')companions.step(fullStep)
   fieldcraft.woodStep?.(s.time)
@@ -1332,7 +1338,7 @@ function updateAudio(input,frozen=false){
  const {air,rush}=submerged?{air:0,rush:0}:soundAir(s,height,ground)
  // Seal all outdoor sources together. The pilot hears local footsteps,
  // impacts and drips through a separate path with a cave reflection.
- outsideBus.gain.setTargetAtTime(!air||buried||submerged?0:indoors?.27:s.walk?1:.79,now,.036)
+ outsideBus.gain.setTargetAtTime(buried||submerged?0:Math.min(1,air*3)*(indoors?.27:s.walk?1:.79),now,.036)
  shelterFilter.frequency.setTargetAtTime(indoors?980:s.walk?16000:4200,now,.085)
  suitFilter.frequency.setTargetAtTime(submerged?submarine?870:mix(760,410,smooth(0,22,depth)):16000,now,.06)
  reflection.gain.setTargetAtTime(buried&&!submerged?.19:0,now,.045)
@@ -1375,7 +1381,7 @@ function updateAudio(input,frozen=false){
  sub.level.setTargetAtTime(1.5*quake+.16*shake,now,.09)
  // Retain narrow electrical resonance and machinery conducted through
  // the hull as the broad exterior sound loses its medium.
- const isolation=submarine?1:s.walk&&surface?0:smooth(.72,.02,air)
+ const isolation=submarine?1:s.walk&&surface&&!s.wings?0:smooth(.72,.02,air)
  const sealed=s.walk&&!submarine?0:isolation
  const inside=!!globalThis.shipCabin?.active&&!s.walk
  if(!inside)nextInstrument=0
@@ -1385,8 +1391,10 @@ function updateAudio(input,frozen=false){
   nextInstrument=now+9+Math.random()*16
  }
  listenerScene?.step(s,now,inside?0:isolation,submarine,submerged&&!buried,alpine.local)
- cabin.level.setTargetAtTime(inside?0:sealed*(.057+.006*Math.sin(now*.67)),now,.36)
- cabin.hz.setTargetAtTime((submarine?86:132)+2.4*Math.sin(now*.39),now,.9)
+ const suit=s.walk&&s.wings&&!car&&!s.riding
+ const pack=suit?Math.min(1,.13+Math.abs(s.jv)/115+Math.abs(input?.lift||0)*.25):0
+ cabin.level.setTargetAtTime(suit?.012+.035*pack:inside?0:sealed*(.057+.006*Math.sin(now*.67)),now,.36)
+ cabin.hz.setTargetAtTime((suit?97+128*pack:submarine?86:132)+2.4*Math.sin(now*.39),now,.9)
  const drive=inside?0:soundDrive(s,input),ramp=drive?mix(.045,.15,sealed):mix(.055,.36,sealed)
  const speed=car?Math.abs(s.v):0,watercraft=submarine||car?.ski&&!car.beached
  const spin=smooth(0,submarine?12:car?.tractor?14:70,speed)

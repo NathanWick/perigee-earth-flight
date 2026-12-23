@@ -64,7 +64,7 @@ int brush(int x,int y,int cm,int id,bool preview=false){
   if(cm<0&&(dz<=-2.999f||strata::cut(x,y)||rockCover(x,y)<=0))
    return preview?0:strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,33);
   if(cm>0&&strata::cut(x,y))
-   return strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,35);
+   return preview?0:strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,35);
   if(id==32&&cm>0&&dz>=-.001f)return 0;
  }
  // Calculate the entire dab before writing any samples so smoothing has no directional bias.
@@ -132,7 +132,8 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  return n;
 }
 API(digSurface) int digSurface(int x,int y,int cm,int id){
- if(id!=43&&!(id>=23&&id<=25)&&!(id==32&&cm<0))return 0;
+ // Read-only mode must never enter the backfill writer.
+ if(id!=43&&!(id>=20&&id<=25)&&!(id>=29&&id<=32)&&id!=37&&id!=38)return 0;
  return brush(x,y,cm,id,true);
 }
 }

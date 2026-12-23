@@ -129,8 +129,8 @@ fly(q,7,{lift:1,boost:true})
 assert(q.jump>175)
 q.jump=5998
 fly(q,1,{lift:1,boost:true})
-assert.equal(q.jump,6000)
-fly(q,1,{lift:-1,boost:true})
+assert(q.jump>6100 && q.jv>0,'unobstructed climb past former ceiling')
+fly(q,2,{lift:-1,boost:true})
 assert(q.jump<5900)
 q.jump=175;q.jv=0
 g.leap();g.leap()

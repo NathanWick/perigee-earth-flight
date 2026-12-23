@@ -39,7 +39,9 @@ assert(m.edit(roof.x,roof.y,roof.value,roof.op))
 assert(m.ceiling(-.5,-39,-12)>-9)
 // The exact surface dab, including its rounded edge, must match the
 // projection without applying any edits during repeated previews.
-for(const op of [[0,-36,-35,32],[0,-36,0,23],[0,-36,0,24],[0,-36,0,25]]){
+for(const op of [[0,-36,-35,32],[0,-36,0,23],[0,-36,0,24],[0,-36,0,25],
+ [0,-36,0,20],[0,-36,0,21],[0,-36,0,22],[0,-36,75,29],[0,-36,75,30],
+ [0,-36,75,31],[0,-36,50,38],[0,-36,-150,43]]){
  m.resetWorld()
  const rev=m.worldRevision(),n=m.digSurface(...op)
  const plan=new Float32Array(m.memory.buffer,m.digSkin(),2*n*n).slice()
@@ -49,4 +51,15 @@ for(const op of [[0,-36,-35,32],[0,-36,0,23],[0,-36,0,24],[0,-36,0,25]]){
  for(let k=0;k<n*n;k++)
   assert(Math.abs(m.terrainLevel(k%n-r,Math.floor(k/n)-r-36)-plan[2*k+1])<.001)
 }
+// A fill inside an existing cut must be repeatable and invalidate only on edit.
+await import('../public/instruments.js')
+m.resetWorld()
+assert(m.edit(0,-36,-1200,34))
+const target={x:0,y:-36,value:-1150,op:35},rev=m.worldRevision()
+const plan=instruments.plan(m,target)
+assert(plan.spans.length&&plan.volume>0)
+assert.equal(instruments.plan(m,{...target}),plan)
+assert.equal(m.worldRevision(),rev)
+assert(m.edit(0,-36,-1150,35))
+assert.equal(instruments.plan(m,target).volume,0)
 console.log('Twelve pillar angles, suspended rock, ceiling, no phantom cuts and exact brush volumes passed')

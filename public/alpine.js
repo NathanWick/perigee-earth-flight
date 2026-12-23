@@ -136,7 +136,7 @@ const alpine=(()=>{
   return p.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x+e,y+n,z):z
  }
  // Keep the volume in front of the ship until it clears the upper deck.
- const weight=p=>m&&p.body===(globalThis.groundId||0)?(p.walk&&p.h<6050?1:smooth(8200,4750,p.h/(p.blendScale||1))):0
+ const weight=p=>m&&p.body===(globalThis.groundId||0)?(smooth(8200,p.walk?6050:4750,(p.walk&&p.jump!=null?p.jump+1.72:p.h)/(p.blendScale||1))):0
  // Exact nested lattices in the same metre chart as the surface renderer.
  // Only one slice (1,024 points) per frame, including during a fast descent.
  const bands=[[128,22000,16800,3800],[32,14500,11500,3500],[8,8200,5800,1950]]

@@ -227,7 +227,19 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   }
   return yaw
  }
- function advance(b){
+ // Only on request. Use the solver's actual feet and support polygon
+ // without waking a body, integrating forces or journalling a transform.
+ function balance(poses,t={}){
+  if(!poses.length||poses.length>64)return
+  const weights=poses.map(p=>Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]))
+  const mass=weights.reduce((a,b)=>a+b)
+  if(!(mass>0))return
+  const center=poses.reduce((sum,p,i)=>add(sum,scale(mid(p),weights[i]/mass)),zero)
+  const radius=Math.max(...poses.flatMap(p=>[0,1].map(i=>Math.hypot(...sub(g.at(p,i),center))+p[6]+(p[12]||0))))
+  if(radius>40)return
+  return advance({poses,t:t||{},center,radius,inertia:radius*radius,age:0,mass:mass*560,list:poses},true)
+ }
+ function advance(b,inspect=false){
   b.age+=step
   if(b.age<0)return
   const {list,t,vel,poses}=b,m=mesh(),dt=step,wheel=t.item?.key==='wheel'
@@ -296,6 +308,12 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    if(d<=gap+.025)contacts.push({p,d,supported})
   }
   for(const p of poses)samples(p,v=>test(v,p))
+  if(inspect){
+   const feet=contacts.filter(a=>a.d<=gap+patch).map(a=>a.p)
+   if(!feet.length)return
+   const pivot=support(feet.slice(),b.center)
+   return {center:b.center,mass:b.mass,feet,gap,pivot:pivot&&Math.hypot(pivot[0]-b.center[0],pivot[1]-b.center[1])>.028?pivot:null}
+  }
   // Apply wind to the assembly as a whole. Long joined walls catch
   // lateral gusts but have much more dead weight per exposed face.
   const wind=typeof alpine!=='undefined'&&alpine.gust?.(b.center[0],b.center[1],Math.max(0,gap))
@@ -485,5 +503,5 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   body.vel=velocity(body.mass)
   body.grounded=false;body.age=body.quiet=0
  }
- return {tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
+ return {balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
 }

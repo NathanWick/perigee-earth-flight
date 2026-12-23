@@ -110,17 +110,24 @@ globalThis.godMode=(()=>{
  }
  let showSight=true
  const sightYaw=()=>s.yaw-(s.third?s.walkOrbit||0:0)
- const categories=['disasters','earthTools','gardening','godSight']
+ const categories=['disasters','earthTools','gardening','godWorld']
+ const directions=[1,0,3,2],worldButtons=['godSight','worldClouds','worldTime','worldSlow']
+ let worldOpen=false,worldIndex=0
+ function worldMenu(open){
+  worldOpen=open
+  $('godWorldTools').hidden=!open
+ }
  let menuOpen=false,terrainOpen=false,category=0,dwell=0,stickLatch=false
  const playHold=.68
  let enterTime=0,pressing=false,zoomPressed=false
- const dial=()=>!editing?null:menuOpen?'godTabs':terrainOpen?'godTools':tool===6&&globalThis.worldEvents?.picking?'eventTiles':null
- const index=()=>menuOpen?category:terrainOpen?tool:globalThis.worldEvents?.index??0
- const count=()=>menuOpen?categories.length:terrainOpen?6:globalThis.worldEvents?.options().length||0
+ const dial=()=>!editing?null:worldOpen?'godWorldTools':menuOpen?'godTabs':terrainOpen?'godTools':tool===6&&globalThis.worldEvents?.picking?'eventTiles':null
+ const index=()=>worldOpen?worldIndex:menuOpen?category:terrainOpen?tool:globalThis.worldEvents?.index??0
+ const count=()=>worldOpen?4:menuOpen?categories.length:terrainOpen?6:globalThis.worldEvents?.options().length||0
  function highlight(i){
   if(i===index())return
   dwell=0
-  if(menuOpen)category=i
+  if(worldOpen)worldIndex=i
+  else if(menuOpen)category=i
   else if(terrainOpen)tool=i
   else return globalThis.worldEvents.highlight(i)
   guide()
@@ -128,7 +135,8 @@ globalThis.godMode=(()=>{
  function choose(){
   dwell=0
   if(layout===4&&dial())return $('godPath').children[quickIndex].onclick()
-  if(menuOpen)$(categories[category]).onclick()
+  if(worldOpen)$(worldButtons[worldIndex]).onclick()
+  else if(menuOpen)$(categories[category]).onclick()
   else if(terrainOpen)select(tool)
   else if(dial())globalThis.worldEvents.select(index())
  }
@@ -139,8 +147,12 @@ globalThis.godMode=(()=>{
  const layoutKey='perigee.godLayout'
  let layout=0,lastAction=null,quickIndex=0
  try{layout=Math.max(0,layouts.indexOf(localStorage.getItem(layoutKey)))}catch{}
- function switchLayout(){
-  layout=(layout+1)%layouts.length
+ const layoutPicker=$('powerLayout')
+ layoutPicker.selectedIndex=layout
+ layoutPicker.onchange=()=>switchLayout(layoutPicker.selectedIndex)
+ function switchLayout(selected){
+  layout=Number.isInteger(selected)?selected:(layout+1)%layouts.length
+  layoutPicker.selectedIndex=layout
   dwell=0;stickLatch=true
   try{localStorage.setItem(layoutKey,layouts[layout])}catch{}
   guide()
@@ -215,18 +227,19 @@ globalThis.godMode=(()=>{
  }
  function guide(){
   const wheel=dial(),n=count(),i=index(),events=globalThis.worldEvents
-  $('godSection').textContent=menuOpen?'God mode':terrainOpen?'Shape terrain':tool===6?'Disasters':tool===7?'Garden':brushes[tool][0]
+  $('godSection').textContent=worldOpen?'World':menuOpen?'God mode':terrainOpen?'Shape terrain':tool===6?'Disasters':tool===7?'Garden':brushes[tool][0]
   $('godParent').textContent=menuOpen?'‹ Map':'‹ Back'
   if(editing&&!wheel&&tool===6&&events&&!events.locked&&!events.picking)
    lastAction={tool,event:events.index,name:events.options()[events.index]}
   if(editing&&!wheel&&tool<6)lastAction={tool,name:brushes[tool][0]}
+  if(editing&&!wheel&&tool===7)lastAction={tool,name:'Garden'}
   showLayout(wheel,i,n)
   $('dialCore').hidden=!wheel||layout!==0
   $('godBar').classList.toggle('dialOpen',!!wheel)
   if(wheel){
-   const buttons=menuOpen?categories.map($):Array.from($(wheel).children||[]).slice(0,n)
+   const buttons=menuOpen?categories.map($):worldOpen?worldButtons.map($):Array.from($(wheel).children||[]).slice(0,n)
    buttons.forEach((b,j)=>{
-    const a=j*2*Math.PI/n,r=n===3?33:37
+    const a=(menuOpen?directions[j]:j)*2*Math.PI/n,r=n===3?33:37
     b.style.left=(50+Math.sin(a)*r)+'%'
     b.style.top=(50-Math.cos(a)*r)+'%'
     b.setAttribute('aria-pressed',String(j===i))
@@ -234,7 +247,7 @@ globalThis.godMode=(()=>{
     b.onpointerenter=e=>{if(layout===0&&e.pointerType==='mouse')highlight(j)}
    })
    $('dialCore').classList.toggle('brushArt',terrainOpen)
-   showDialCenter($('dialCore'),buttons[i],menuOpen?['Disasters','Terrain','Garden',showSight?'Cone on':'Cone off'][i]:terrainOpen?brushes[i][0]:events.options()[i])
+   showDialCenter($('dialCore'),buttons[i],worldOpen?buttons[i].textContent:menuOpen?['Disasters','Terrain','Nature','World'][i]:terrainOpen?brushes[i][0]:events.options()[i])
    $(wheel).style.setProperty('--progress',dwell+'turn')
   }
   let help=usingPad?'R tilt · LB/RB tool · ↑↓ size · A apply · Y undo':'Q/E tilt · [ ] size · Space apply · Z undo'
@@ -246,9 +259,10 @@ globalThis.godMode=(()=>{
   if(tool===6&&events?.index===1&&!events.locked)help=usingPad?'↑↓ Yield · ←→ Count · A Set target':'↑↓ Yield · ←→ Count · Enter set target'
   if(tool===7)help=usingPad?'LB + R dial · A use':'WASD pan · Arrows choose · Enter use'
   if(usingPad&&tool<6&&!wheel)help+=' · Hold LB + R dial'
-  if(wheel)help=usingPad?'Hold LB + R · A select · B back':'Arrows · Enter · Esc'
+  if(wheel)help=usingPad?'R Aim · A select · B back':'Arrows · Enter · Esc'
   if(wheel&&layout!==0)help=usingPad?'D-pad choose · A select · B back':layout===2?'1–'+n+' choose · Esc back':layout===4?'Click a command · Esc back':'Arrows · Enter · Esc'
   if(wheel)help+=usingPad?' · RB layout':' · M layout'
+  if(usingPad&&editing&&!wheel)help='LB Powers · RT '+(tool===6&&events?.locked?'Lookout · X Run':tool===5?'Point · X Carve':'Use')+' · LT + R Zoom · B Holster'+(events?.canStage?' · Y Add target':tool<6?' · ↑↓ Size · Y Undo':'')
   if(usingPad&&editing&&typeof pad!=='undefined')help=pad.legend(help)
   if(events?.active&&editing&&tool===6)help+=usingPad?(typeof pad!=='undefined'?pad.legend(' · Y Cancel'):' · Y Cancel'):' · C cancel event'
   $('godGuide').textContent=help
@@ -257,10 +271,11 @@ globalThis.godMode=(()=>{
    const selected=list.children[layout===4?quickIndex:i]
    selected?.scrollIntoView?.({block:'nearest',inline:'nearest'})
   }
-  $('mapGuide').textContent=usingPad?(typeof pad!=='undefined'?pad.legend('L Pan · R Tilt · LT / RT Zoom · LB + R3 Clouds · L3 Places · ← God mode'):'L Pan · R Tilt · LT / RT Zoom · LB + R3 Clouds · L3 Places · ← God mode'):'Drag or WASD · Q/E tilt · J/K rotate · G God mode'
+  $('mapGuide').textContent=usingPad?(typeof pad!=='undefined'?pad.legend('L Pan · R Tilt · LT / RT Zoom · LB Powers · L3 Places · R3 Reset'):'L Pan · R Tilt · LT / RT Zoom · LB Powers · L3 Places · R3 Reset'):'Drag or WASD · Q/E tilt · J/K rotate · G God mode'
   if(readOnly)$('mapGuide').textContent='Zoom in to play here · Editing unavailable'
  }
  function categoriesMenu(){
+  worldMenu(false)
   menuOpen=true;terrainOpen=false;dwell=0;draft.length=0;confirm='';dragging=null
   globalThis.worldEvents?.setup(false);globalThis.garden?.setup(false)
   for(const id of ['godTools','terrainDock','godActions','levelOptions'])$(id).hidden=true
@@ -270,7 +285,8 @@ globalThis.godMode=(()=>{
  }
  function back(){
   if(!editing)return travel(true)
-  if(menuOpen)return toggle()
+  if(worldOpen)return categoriesMenu()
+  if(menuOpen)return lastAction?$('godRepeat').onclick():toggle()
   if(tool===6&&globalThis.worldEvents?.back())return
   if(tool===7&&globalThis.garden?.back?.())return
   if(tool<6&&!terrainOpen)return select(tool,true)
@@ -281,6 +297,7 @@ globalThis.godMode=(()=>{
  function setEditing(on){
   draft.length=0;dragging=null
   editing=!!on&&!readOnly
+  worldMenu(false)
   menuOpen=terrainOpen=false
   if(editing){category=0;categoriesMenu()}
   else{globalThis.worldEvents?.setup(false);globalThis.garden?.setup(false)}
@@ -302,11 +319,17 @@ globalThis.godMode=(()=>{
  }
  let lastTerrain=0
  categories.forEach((id,i)=>$(id).onclick=()=>{
-  if(id!=='godSight')return select([6,lastTerrain,7][i],i===1)
-  category=i;showSight=!showSight
+  if(id!=='godWorld')return select([6,lastTerrain,7][i],i===1)
+  category=i;menuOpen=false;$('godTabs').hidden=true;worldMenu(true);guide()
+ })
+ $('godSight').onclick=()=>{
+  showSight=!showSight
   $('godSightState').textContent=showSight?'Cone on':'Cone off'
   guide()
- })
+ }
+ $('worldClouds').onclick=()=>$('godClouds').onclick()
+ $('worldTime').onclick=()=>playControls.clockStep(1)
+ $('worldSlow').onclick=()=>playControls.clockStep(-1)
  function gradeOptions(i){
   const grade=forge.mapGrade
   if(i!=null){grade.choose(i);confirm=''}
@@ -330,6 +353,7 @@ globalThis.godMode=(()=>{
  function select(i,browse=false){
   nextBrush=brushShoulder=brushUsed=false
   brushDial.clear()
+  worldMenu(false)
   menuOpen=false;terrainOpen=browse;dwell=0
   $('godTabs').hidden=true
   if(tool===5||i===5){manualSize=false;draft.length=0;dragging=null}
@@ -553,9 +577,9 @@ globalThis.godMode=(()=>{
   if(!pose||transition||incoming||!editing||placesOpen||dial())return
   const [x,y]=center(),r=sizes[radius],signature=[x,y,r,tool].join('/')
   if(Math.abs(Math.log(h/goal))>.02)return readout(zoomNotice,900)
-  if(tool===7)return globalThis.garden?.work()
+  if(tool===7){globalThis.divine?.cast('Garden');return globalThis.garden?.work()}
   if(tool===6)return globalThis.worldEvents?.pick([x,y],readout,descend)
-  if(tool===5)return addPoint([x,y])
+  if(tool===5){globalThis.divine?.cast('River');return addPoint([x,y])}
   if(tool===2&&forge.mapGrade.picking){
    readout(forge.mapGrade.pick(x,y));gradeOptions();return
   }
@@ -566,6 +590,7 @@ globalThis.godMode=(()=>{
   const m=alpine.hydro()
   if(tool===4&&m.waterDepth(x,y)>.04)return readout('Underwater · Choose dry ground')
   const reduced=!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  globalThis.divine?.cast(brushes[tool][0])
   const shot={x,y,r,tool,reduced,start:effectTime()}
   // Pin the destination now. Panning while the rock falls cannot
   // move the strike or change which brush is applied.
@@ -769,10 +794,23 @@ globalThis.godMode=(()=>{
    return
   }
   if(edge[9])return transition?.exit?finish():travel(true)
-  if(edge[1])return back()
-  // All tool dials share zoom, even when they consume stick input.
-  if(!!btn[6]!==!!btn[7])zoomBy((btn[6]?1:-1)*dt*2.1)
-  zoomPressed=!!btn[7]&&!btn[6]&&!transition
+  const armed=editing&&!dial()&&!transition
+  const staging=tool===6&&(globalThis.worldEvents?.locked||globalThis.worldEvents?.planning)
+  if(edge[1])return armed&&!staging?setEditing(false):back()
+  if(edge[4]&&!transition&&!btn[11]&&!staging&&!incoming&&!draft.length){
+   if(!editing)return toggle()
+   if(dial()&&lastAction)return $('godRepeat').onclick()
+   if(!dial())return categoriesMenu()
+  }
+  if(armed){
+   zoomPressed=false
+   globalThis.divine?.move(turn,look)
+   if(btn[6]){zoomBy(look*dt*2.1);turn=look=0}
+   else if(edge[7])return apply()
+  }else{
+   if(!!btn[6]!==!!btn[7])zoomBy((btn[6]?1:-1)*dt*2.1)
+   zoomPressed=!!btn[7]&&!btn[6]&&!transition
+  }
   // A tap cycles brushes on release. A time chord never changes tools.
   if(dial()&&edge[5]&&!transition&&!btn[14]&&!btn[15])return switchLayout()
   if(edge[11]&&btn[4]&&!transition){$('godClouds').onclick();return}
@@ -786,12 +824,12 @@ globalThis.godMode=(()=>{
    if(editing&&!transition&&!dial()&&tool<6)select((tool+1)%6)
   }
   if(stickLatch){
-   if(!btn[4]||Math.hypot(turn,look)<.36)stickLatch=false
+   if(Math.hypot(turn,look)<.36)stickLatch=false
    else turn=look=0
   }
   // Pan and zoom stay live even during a dwell. A shoulder reserves
   // only the right stick for the non-modal tool wheels.
-  const aiming=editing&&btn[4]&&!(tool===6&&globalThis.worldEvents?.locked)
+  const aiming=!!dial()||editing&&btn[4]&&!(tool===6&&globalThis.worldEvents?.locked)
   if(!transition){
    if(!aiming){
     heading=wrap(heading+turn*dt*1.55)
@@ -807,7 +845,8 @@ globalThis.godMode=(()=>{
    if(edge[12]||edge[13]||edge[14]||edge[15])stepMenu(edge[12]||edge[14]?-1:1,edge[12]||edge[13])
    if(!layout&&Math.hypot(turn,look)>.55){
     const n=count()
-    highlight((Math.round(Math.atan2(turn,-look)*n/(2*Math.PI))+n)%n)
+    const slot=(Math.round(Math.atan2(turn,-look)*n/(2*Math.PI))+n)%n
+    highlight(menuOpen?directions.indexOf(slot):slot)
     dwell+=Math.min(.08,dt)/.78
     if(dwell>=1){stickLatch=true;return choose()}
    }else dwell=0
@@ -840,7 +879,17 @@ globalThis.godMode=(()=>{
   if(editing&&tool===6&&!transition&&globalThis.worldEvents?.pad(edge,apply))return
   if(edge[8]||edge[17]||edge[10])return showSites()
   if(transition)return
-  if(edge[14])return editing?back():toggle()
+  if(!editing&&!readOnly&&(edge[12]||edge[13]))return resize(edge[12]?1:-1)
+  if(!editing&&!readOnly&&(edge[3]||edge[14]||edge[15])){
+   const prior=lastAction?.tool
+   toggle()
+   if(prior!=null&&!edge[3])select(((prior<6?prior:lastTerrain)+(edge[15]?1:5))%6)
+   return
+  }
+  if(editing&&tool<6&&(edge[14]||edge[15])){
+   if(tool===2)return gradeOptions((edge[15]?[4,0,3,1,2]:[1,3,4,2,0])[forge.mapGrade.mode])
+   return brushDial.key(edge[15]?'ArrowRight':'ArrowLeft')
+  }
   if(edge[2])return editing&&tool===5?carve():travel(false)
   if(!editing)return
   if(edge[15]&&tool<6)return tool===2?gradeOptions([4,0,3,1,2][forge.mapGrade.mode]):select(6)
@@ -1316,6 +1365,7 @@ globalThis.godMode=(()=>{
    const radial=along*Math.cos(d)-east*Math.sin(d)
    return pointInView(p,along*Math.sin(d)+east*Math.cos(d),cos*up-sin*radial,cos*radial+sin*up-R-p.h)
   }
+  if(editing&&!dial()&&!placesOpen)globalThis.divine?.draw(p,tool===6?globalThis.worldEvents?.options()[index()]:brushes[tool][0],sizes[radius],tilt)
   if(!editing&&!p.body)globalThis.highways?.overlay(ctx,project,ox,oy,p,W,H)
   const here=drawSites(project,ox,oy)
   if(showSight)drawSight(p,ox,oy,axis,here,project)

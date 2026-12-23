@@ -122,7 +122,20 @@ game.updateAudio({forward:1})
 assert.equal(game.levels().drive,0)
 assert.equal(game.levels().river,0)
 assert(game.levels().wind>lastWind*4)
-Object.assign(s,{v:0,jump:0,wings:false,rain:0})
+const lowRush=game.levels().wind
+Object.assign(s,{v:260,jv:-260})
+game.updateAudio()
+assert(game.levels().wind>lowRush,'dive rush increases with speed')
+for(const [body,jump] of [[0,120000],[1,30]]){
+ Object.assign(s,{body,jump,v:0,jv:0})
+ game.updateAudio()
+ const idle=game.levels().cabin
+ Object.assign(s,{v:320,jv:320})
+ game.updateAudio({lift:1})
+ assert(idle>0&&game.levels().cabin>idle,'suit motor remains audible under thrust')
+ for(const channel of ['wind','breeze','drive','jet','rain','exterior'])assert.equal(game.levels()[channel],0,channel)
+}
+Object.assign(s,{body:0,v:0,jv:0,jump:0,wings:false,rain:0})
 game.fieldcraft.fireRange=2.5
 game.fieldcraft.night=true
 const quiet=ended.length

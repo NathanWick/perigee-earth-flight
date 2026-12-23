@@ -140,6 +140,7 @@ globalThis.plumbing=(()=>{
    art:()=>'<svg viewBox="0 0 64 64"><text x="32" y="46" text-anchor="middle" font-size="41">'+glyph+'</text></svg>'})
   const items=[
    action(w.open?'Close tap':'Open tap','🚰',head.flow.toFixed(1)+' L/s',()=>{
+    globalThis.instruments?.buzz('pump')
     w.open=!w.open
     if(w.open&&!head.flow)notify('No pressure · Prime or connect a turning wheel')
    },dry&&!w.open),
@@ -236,6 +237,8 @@ globalThis.plumbing=(()=>{
  }
  function draw(p){
   if(!sites.length||!allowed())return globalThis.plumbingArt?.frame(p,[])
+  const w=extending||held||nearest
+  if(w&&!hud?.hidden)globalThis.instruments?.plumbing(p,w,line,w.tip||loose(w),pressure(w))
   globalThis.plumbingArt?.frame(p,sites.map(w=>({...w,tip:w.wet?w.tip||loose(w):null})))
  }
  return {bore,start,use,step,save,valid,draw,get holding(){return !!held},get active(){return sites.length>0}}

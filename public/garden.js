@@ -622,6 +622,7 @@ globalThis.garden=(()=>{
   roots(ctx,p,x,y,m,g)
   const label=probe==null?'':'1 m deep · '+Math.round(probe*100)+'%'
   if($('rootMeter').textContent!==label)$('rootMeter').textContent=label
+  if(walking)globalThis.instruments?.gardenAim(p,at,m,tilling,probe,ctx)
   const crowded=g.competition(at.x,at.y,at)>0
   ctx.save();ctx.beginPath()
   for(let i=0;i<=24;i++){

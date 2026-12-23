@@ -105,3 +105,50 @@ for(const reversed of [false,true]){
  close(stems[16+3],3*dx);close(stems[16+5],3*dz)
 }
 console.log('Leaning and reversed post axes continue through the side and cap, including replay')
+
+// A lock can arrive between pickup and the next frame. Do not rely on
+// rendering, dropping the rail or adopting it into a second journal edit.
+at()
+place(-1.67);place(1.67);place(0,0,.18)
+game.s.tilt=Math.atan2(1.54,3);frame()
+assert(game.kit.padMove())
+game.kit.padBuild('adjust')
+assert(game.kit.postLocked,'R3 on first grip must lock both posts')
+game.kit.padBuild('up');frame()
+assert(stems[2]>.26)
+game.kit.padBuild('place');frame()
+assert.equal(JSON.parse(data.get('pg10:solo')).length,4)
+const firstHold=new Map(data)
+wasm.resetWorld();restore(firstHold);game.at(0,y-3);game.s.tilt=Math.atan2(1.44,3);frame()
+assert.equal(game.kit.target.wood.group.size,3)
+console.log('First-grip lock, raise, place and replay passed')
+
+at()
+place(0,0,.18)
+game.s.third=true;game.s.tilt=Math.atan2(1.54,3);frame()
+assert(game.kit.padMove(true))
+const lens=()=>{
+ const p=frame()
+ game.kit.buildView(p,1.4)
+ assert.equal(p.buildThird,false)
+ return p.buildLens
+}
+assert(lens()<1)
+game.s.tilt=-1
+assert(lens()>1)
+game.kit.padBuild('cancel')
+assert.equal(game.kit.selectionView(),undefined)
+assert(game.s.third)
+console.log('Nudge focuses the floor, opens up for ceilings and preserves third person')
+
+at()
+place(-1.67);place(1.67);place(5.01);place(0,0,.18)
+game.s.tilt=Math.atan2(1.54,3);frame()
+assert(game.kit.padMove());frame()
+const center=()=>.5*(stems[0]+stems[3])
+close(center(),0)
+assert(game.kit.cycleSnap(1));frame();frame()
+close(center(),3.34)
+assert(game.kit.cycleSnap(-1));frame()
+close(center(),0)
+console.log('Two adjacent openings can be selected in either direction without regripping')

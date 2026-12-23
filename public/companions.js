@@ -237,7 +237,7 @@ const companions=(()=>{
   // Loading a world never initiates a transfer.
   if(typeof park!=='undefined'){park.attach(m);herd.resume()}
  }
- let recallUntil=-1,rally=null,snack,offered,offerUntil=0,server
+ let recallUntil=-1,rally=null,snack,offered,offerUntil=0,server,gestureAt=-10
  function offer(food){
   if(!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.riding||s.rover)return notify('Stand on Earth to offer a snack')
   snack=food;server=s;offerUntil=s.time+20
@@ -255,7 +255,7 @@ const companions=(()=>{
   delete s.tracking
   const total=records.filter(r=>!r.yard&&r.house==null&&!r.journey).length+herd.following
   if(!total){notify(records.length?'Use Companions to bring pets back from the zoo':'Adopt a companion in the field guide');return}
-  recallUntil=s.time+7;const [x,y]=alpine.local(s);rally={x,y,angle:s.yaw}
+  gestureAt=s.time;recallUntil=s.time+7;const [x,y]=alpine.local(s);rally={x,y,angle:s.yaw}
   openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
  }
  // Stagger shore searches. Fleeing takes priority over food and calls.
@@ -714,6 +714,7 @@ const companions=(()=>{
   }
   const food=foodAtHand()
   if(offered!==food){
+   if(food)gestureAt=s.time
    offered=food
    if(mesh.offerFood)for(let i=0;i<species.length;i++)mesh.offerFood(i,+(!!food&&animalMotion.profile(i).snack===food))
   }
@@ -804,6 +805,29 @@ const companions=(()=>{
  function draw(p){
   if(hidden||p.body!==(globalThis.groundId||0)||p.h>160||s.trip||!mesh)return
   const [x,y]=alpine.local(p)
+  const age=s.time-gestureAt,calling=s.time<recallUntil
+  const leash=s.walk&&!panel&&(armed||keys.KeyL)
+  const hand=[W*.66,H*.91]
+  if(s.walk&&!panel&&!s.third&&age>=0&&age<.92){
+   const lift=Math.sin(age*Math.PI/.92),scale=H/720
+   hand[1]=H+scale*(60-190*lift)
+   ctx.save()
+   ctx.translate(...hand);ctx.scale(scale,scale)
+   ctx.rotate(calling?.41*Math.sin(13*age):.72*lift)
+   ctx.lineCap='round'
+   function finger(x,y,u,v,w,color){
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()
+   }
+   finger(30,250,0,24,54,'#2b4451')
+   finger(0,31,-2,-5,50,'#995537')
+   for(let i=0;i<4;i++){
+    const x=i*12-19
+    finger(x,0,x*1.25,-31-(i===1||i===2?8:0)+9*Math.sin(age*15),11,'#d49368')
+   }
+   finger(-17,9,-34,-14,15,'#ce8757')
+   if(!calling&&offered)finger(-15,-13,5,-16,21,'#dfad4e')
+   ctx.restore()
+  }
   for(let i=0;i<labels.length;i++){
    const j=i*16,r=labels[i]
    if(s.riding?.animal===r)continue
@@ -811,6 +835,15 @@ const companions=(()=>{
    if(i>8&&Math.hypot(r.x-x,r.y-y)>5)continue
    if(!slots[j+15]||Math.hypot(r.x-x,r.y-y)>36)continue
    const pt=pointInView(p,r.x-x,r.y-y,slots[j+14]+.19-alpine.height(p)-p.h)
+   if(pt&&leash&&!r.yard&&r.house==null&&!r.journey&&i<8){
+    const end=pointInView(p,r.x-x,r.y-y,slots[j+14]-.26*r.scale-alpine.height(p)-p.h)
+    if(end){
+     ctx.save();ctx.beginPath();ctx.moveTo(...hand)
+     ctx.quadraticCurveTo((hand[0]+end[0])/2,Math.max(hand[1],end[1])+15*dpr,end[0],end[1])
+     ctx.strokeStyle='#482d20';ctx.lineWidth=3*dpr;ctx.stroke()
+     ctx.strokeStyle='#f1c77d';ctx.lineWidth=1.5*dpr;ctx.stroke();ctx.restore()
+    }
+   }
    if(pt)tag(pt[0],Math.max(26*dpr,pt[1]),r.name,colors[r.color][1])
   }
  }

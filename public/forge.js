@@ -549,6 +549,7 @@ const forge=(()=>{
   if(!m.edit(x,y,code,19))return false
   const op=[uuid(),x,y,code,19]
   rendered.push(op);submit(op)
+  if(hoe)globalThis.instruments?.hit([u,v,m.terrainLevel(u,v)],6)
   if(!hoe)fieldcraft.wakeGround?.(x,y,4)
   return true
  }
@@ -571,7 +572,7 @@ const forge=(()=>{
  }
  // Use the same journal, undo and water wake as hand excavation.
  function mineFace(t){
-  if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb||t.d>3.5)return false
+  if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb||t.d>4.5)return false
   const x=Math.round(t.i),y=Math.round(t.j)
   if(m.modified(Math.floor(t.i),Math.floor(t.j)))return notify('Build protected')
   const surface=t.depth<3&&m.rockCover(x,y)>0&&!m.shaftAt(x,y)&&
@@ -655,6 +656,7 @@ const forge=(()=>{
  }
  function beamGround(p,mode,feedback,t=beamTrace(mode,feedback)){
   if(!p||!t)return t
+  globalThis.instruments?.preview(p,mode,t,m,t.error?null:brushFrame(t))
   if(mode==='Dig'||mode==='Trench')drawScoop(p,t)
   else footprint(p,t,'#83f6dc')
   return t
@@ -673,6 +675,7 @@ const forge=(()=>{
   const {x,y,z,value,op:kind}=t,impact=brushFrame(t)
   const feet=s.feet??m.elevation(...alpine.local(s))
   if(!m.edit(x,y,value,kind))return false
+  globalThis.instruments?.hit(impact.center,m.surfaceMaterial(x,y,z-.2)||6)
   if(s.feet==null&&!s.swim)s.feet=feet
   const op=[uuid(),x,y,value,kind]
   if(kind===43)trench.cm=t.cm
@@ -684,6 +687,7 @@ const forge=(()=>{
  }
  function finishShovel(op,z,wake,impact){
   const [,x,y]=op
+  globalThis.instruments?.hit(impact?.center||[x,y,z],m.surfaceMaterial(x,y,z-.2)||6)
   rendered.push(op);submit(op)
   if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(x,y,wake)
   burst([op[0],x-.5,y-.5,z-.55,32],impact)
@@ -691,11 +695,11 @@ const forge=(()=>{
  // A held dive can stamp one ordinary wide Dig operation at touchdown.
  // Reject water, floors and protected cells before snapping to a soil vertex.
  function slam(x,y,z,speed){
-  if(speed<48||m.waterDepth(x,y)>.01||m.modified(Math.floor(x),Math.floor(y))||
+  if(speed<120||m.waterDepth(x,y)>.01||m.modified(Math.floor(x),Math.floor(y))||
      Math.abs(m.terrainLevel(x,y)-z)>.25)return
   const hit=soilVertex(x,y,z,m.terrainLevel)
   if(!hit)return
-  const [i,j]=hit,tier=speed>=145?2:speed>=90?1:0
+  const [i,j]=hit,tier=speed>=320?2:speed>=220?1:0
   const op=[uuid(),i,j,0,23+tier]
   if(!m.edit(i,j,0,op[4]))return
   finishShovel(op,z,radii[tier]+1)
@@ -906,7 +910,12 @@ const forge=(()=>{
   // of descent under the same control as a normal landing.
   const turbo=(c.flySprint??c.superSprint)&&!q.riding?(c.flightBoost===2||c.flightBoost===4?c.flightBoost:3):1
   const cruise=dragon?(boost?38:12):boost?c.padPower?10.5+14*c.padPower:51:10.5
-  const altitudeGain=dragon||!boost?1:1+7*smooth(175,1800,q.jump)
+  // Above the detailed terrain use the transported tangent, avoiding
+  // thousands of ground collision probes per tick at orbital speeds.
+  const space=!q.riding?smooth(6000,16000,q.jump):0
+  const cruiseGain=space*Math.min(150000,q.jump*.27)
+  const altitudeGain=(dragon||!boost?1:1+7*smooth(175,1800,q.jump))+cruiseGain/(boost?51:64)
+  const orbital=!q.riding&&q.jump>6000
   const pace=altitudeGain*turbo*cruise/Math.max(1,Math.hypot(f,r))
   if(l<=0)q.landLatch=false
   if(l>0&&!q.landLatch)q.gliding=false
@@ -914,6 +923,7 @@ const forge=(()=>{
   // solver. Recover steering as the feet come down, matching the next gait.
   const dive=!!c.fastDive&&!q.riding&&l<=0
   const landing=q.gliding&&(!q.riding||dragon)
+  if(!dive||!q.fastDive)q.slamDrop=0
   q.fastDive=dive
   q.glideAge=landing?(q.glideAge||0)+dt:0
   const brake=smooth(7,0,q.jump)
@@ -925,24 +935,33 @@ const forge=(()=>{
   if(dive){
    // Add downward thrust throughout the dive. The swept floor below
    // stops the body, so a shrinking altitude cap need not brake it.
-   q.jv=Math.max(-350,q.jv-(65+footGravity(q))*dt)
+   q.jv=Math.max(-410-cruiseGain,q.jv-(79+footGravity(q)+cruiseGain*2)*dt)
   }else if(landing){
    // Release the lift. Keep gravity through contact and limit long falls
    // with drag. Positive thrust left over from a climb decays quickly.
    const vz=q.jv>0?q.jv*Math.exp(-dt*6):q.jv
    const g=footGravity(q)
-   const terminal=q.riding?19:56
+   const terminal=q.riding?19:62
    q.jv=(vz-g*dt)/(1+dt*g*Math.max(0,-vz)/(terminal*terminal))
   }else{
    const rise=l>0?l*turbo*(boost?dragon?21:32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
    q.jv=mix(q.jv,rise*altitudeGain,k)
   }
-  const wind=terrain&&alpine.gust?.(x,y,q.jump)
+  const wind=terrain&&!orbital&&alpine.gust?.(x,y,q.jump)
   if(wind&&!alpine.belowRock(q)){
    q.east+=k*wind[0];q.north+=k*wind[1];q.jv+=k*wind[2]*.42
   }
   if(Math.abs(q.jv)<.015)q.jv=0
   q.skid=0;q.falling=false;q.dashTime=0
+  if(orbital){
+   const ratio=R/(R+q.jump)
+   displace(q,q.east*dt*ratio,q.north*dt*ratio)
+   q.jump=Math.min(farRange,q.jump+q.jv*dt)
+   if(q.jump>=farRange)q.jv=Math.min(0,q.jv)
+   if(dive)q.slamDrop+=Math.max(0,-q.jv*dt)
+   q.v=Math.hypot(q.east,q.north,q.jv)
+   return
+  }
   let a=x,b=y
   const steps=Math.ceil(Math.max(1,Math.hypot(q.east,q.north)*dt/.21))
   function moveTo(u,v){
@@ -975,9 +994,10 @@ const forge=(()=>{
   if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z))
   let next=z+q.jv*dt
   if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
-  const limit=q.riding?175:6000
+  const limit=q.riding?175:farRange
   if(next>q.feet+limit){next=Math.max(q.feet+limit,z-12*dt);q.jv=Math.min(q.jv,0)}
   q.jump=Math.max(0,next-q.feet)
+  if(dive)q.slamDrop+=Math.max(0,z-Math.max(next,support))
   if(!q.jump&&q.jv<=0){
    if(l<0||q.gliding||dive){
     const speed=-q.jv
@@ -985,7 +1005,7 @@ const forge=(()=>{
     landOnFoot(q)
     const retain=landing?Math.min(1,16/Math.max(1,Math.hypot(q.east,q.north))):.22
     q.gliding=q.wings=false;q.glideAge=0;q.east*=retain;q.north*=retain
-    if(dive&&terrain&&q===s&&!stone&&support===floor)slam(a,b,floor,speed)
+    if(dive&&q.slamDrop>=100&&terrain&&q===s&&!stone&&support===floor)slam(a,b,floor,speed)
     if(dragon){dragon.bank=0;dragon.heading=q.yaw}
    }else q.jv=0
   }
@@ -1256,10 +1276,10 @@ const forge=(()=>{
   })
   return count
  }
- // Keep the numeric estimate from the native dry run. The grid and
- // individual excavation columns never become overlay geometry.
+ // The instrument and the volume label share one native dry run.
  let scoopPlan
  function cutVolume(t){
+  if(globalThis.instruments)return instruments.plan(m,t).volume
   const key=[m.worldRevision(),t.x,t.y,t.value,t.op].join()
   if(scoopPlan?.key===key)return scoopPlan.volume
   const args=[t.x,t.y,t.value,t.op]
@@ -1339,6 +1359,7 @@ const forge=(()=>{
   ctx.restore()
  }
  function shovelCursor(p,mode,t){
+  globalThis.instruments?.preview(p,mode,t,m,t.error?null:brushFrame(t))
   const dig=mode==='Dig',level=mode==='Level',phase=s.time*1.8%1
   const col=t.picking?'#8bf9ff':t.error?'#ff927d':level?'#ffe391':dig?'#ffbe88':'#89f8dc'
   if(dig&&!t.error&&m.digVolume)drawScoop(p,t)
@@ -1375,7 +1396,8 @@ const forge=(()=>{
    }
   }else if(mode==='Dev'){
    if(trail.editView)worldEdits.overlay(p,rendered)
-  }else if(mode)shovelCursor(p,mode,shovelTarget(mode,true))
+  }else if(mode==='Dev'&&globalThis.instruments)instruments.inspect(p,m)
+  else if(mode)shovelCursor(p,mode,shovelTarget(mode,true))
   if(trail.tin)waterLab.drawTin(p)
  }
  // Map redrawing is explicit. Only revisit tiles touched by the existing

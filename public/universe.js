@@ -75,7 +75,7 @@ function surfaceDelta(q,lat,lon){
 // Use the same bearing for the hint and Triangle. The ship can only be
 // recalled through an explicit action, never by missing a move target.
 function facingShip(q){
- if(!q.walk||!q.ship||q.ship.altitude||q.skydive||!q.landed||q.wings||q.climb||q.trip||q.exitHop)return false
+ if(!q.walk||!q.ship||(q.ship.body??q.body)!==q.body||q.ship.altitude||q.skydive||!q.landed||q.wings||q.climb||q.trip||q.exitHop)return false
  const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
  if(d>11||d<.01)return false
  const ahead=e*Math.sin(q.yaw)+n*Math.cos(q.yaw)
@@ -378,7 +378,7 @@ function swimStep(q,dt,c){
 const jumpSpeed=4.4
 function footGravity(q){
  // Heavier descent without changing takeoff speed, jump height or mounts.
- return (!q.riding&&q.jv<0?2.05:1.18)*localGravity(q.body,q.jump)
+ return (!q.riding&&q.jv<0?2.36:1.18)*localGravity(q.body,q.jump)
 }
 // Yaw remains the sightline for tools. The body holds its heading during
 // a stationary orbit, including when the camera passes the front of the suit.
@@ -488,7 +488,7 @@ function run(q,dt,c){
  else q.feet=undefined
  if(q.v>0||q.falling){
   const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
-  if(d<6&&d>.001){
+  if((q.ship.body??q.body)===q.body&&d<6&&d>.001){
    const approach=(e*q.east+n*q.north)/d
    if(approach>0&&d-approach*dt<4.6){
     q.east-=e*approach/d;q.north-=n*approach/d
@@ -528,10 +528,11 @@ function run(q,dt,c){
 }
 const farRange=3.4e8
 function depart(q,id){
- if(!validBody(id)||id===q.body||q.trip||q.walk)return false
+ const suit=q.walk&&q.wings&&!q.riding&&!q.swim&&!q.rover&&!q.climb&&solid(id)
+ if(!validBody(id)||id===q.body||q.trip||q.walk&&!suit)return false
  const inter=starOf(id)!==starOf(q.body)
  q.flare=false
- q.trip={from:q.body,to:id,time:0,duration:inter?22:16,lat:q.lat,lon:q.lon,yaw:q.yaw,h:q.h,pitch:view(q).pitch,bank:q.bank,v:q.v}
+ q.trip={suit:!!suit,from:q.body,to:id,time:0,duration:inter?22:16,lat:q.lat,lon:q.lon,yaw:q.yaw,h:suit?q.jump:q.h,pitch:view(q).pitch,bank:q.bank,v:q.v}
  q.brake=0;q.fallFast=q.launchHold=q.hold=q.free=false
  q.pan=q.tilt=q.pitch=q.riseTo=0;q.auto=q.launch=q.coast=q.fast=q.landed=false
  return true
@@ -551,8 +552,21 @@ function travel(q,dt){
  const yaw=arrival?0:b.yaw
  q.bank=b.bank*(1-smooth(0,.1,u));q.thrust=smooth(0,.22,u)*smooth(1,.78,u)
  q.v=Math.abs(h-q.h)/dt
+ if(b.suit){
+  q.v=Math.abs(h-q.jump)/dt
+  q.jump=h;q.east=q.north=q.jv=0
+  q.fastDive=q.gliding=false;q.slamDrop=0
+ }
  setGeo(q,lat,lon,yaw,h)
  if(u>=.9999999){
+  if(b.suit){
+   q.landed=q.walk=q.wings=true
+   q.feet=undefined;q.tilt=.54
+   // Retain the departure address for the return trip. Recall can
+   // explicitly bring the craft to the new planet.
+   if(q.ship)q.ship.body??=b.from
+   setGeo(q,lat,lon,yaw,0)
+  }
   q.trip=null;q.thrust=q.v=0;q.vel=[0,0,0]
   q.elapsed=0;q.pitch=0;q.lookTilt=.54;q.aimed=false;q.orbitYaw=q.orbitPitch=0
  }

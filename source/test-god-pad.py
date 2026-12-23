@@ -43,7 +43,9 @@ with sync_playwright() as pw:
         if(mode!=='quick')tap(0)
         tap(15);tap(14);tap(0)
         check(!worldEvents.picking&&!worldEvents.active&&!worldEvents.locked,'choose without firing '+mode)
-        tap(1);tap(1)
+        tap(1)
+        check($('godBar').hidden,'holster '+mode)
+        tap(4)
         check(!$('godTabs').hidden,'return to root '+mode)
         tap(5)
       }
@@ -87,12 +89,12 @@ with sync_playwright() as pw:
       tap(0)
       check($('godMessage').textContent.includes('zoom'),'guard against editing while zooming')
       const moving=alt()
-      step(7)
+      device.axes[3]=-1;step(6);device.axes[3]=0
       check(alt()<moving,'immediate reversal during preset zoom')
       step()
       tap(2)
       const locating=alt()
-      step(6)
+      device.axes[3]=1;step(6);device.axes[3]=0
       check(alt()>locating,'interrupt Locate')
       step()
       $('godScale').querySelector('[data-alt="5500000"]').click()
@@ -120,9 +122,9 @@ with sync_playwright() as pw:
     page.evaluate("""()=>{
       check(skyTime.speed===1,'pointer normal')
       step()
-      run(4,7)
+      device.axes[3]=-1;run(4,6)
       const inward=alt()
-      run(4,6)
+      device.axes[3]=1;run(4,6);device.axes[3]=0
       check(alt()>inward,'zoom out after clock control')
       tap(9)
       run(58)

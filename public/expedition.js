@@ -18,7 +18,7 @@ function surfaceMode(){
  pendingFlight=null
  // Recall only relocates the parked ship. Preserve held keys, touch
  // movement and pointer lock until the player actually changes seats.
- const recall=s.walk&&(s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17)
+ const recall=s.walk&&((s.ship.body??s.body)!==s.body||s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17)
  if(!recall){
   if(document.pointerLockElement)document.exitPointerLock()
   keys={};drag=null;joyX=joyY=0
@@ -398,7 +398,7 @@ function listAtlas(){
  $('featured').replaceChildren(glyph(id),info)
  const reason=s.trip?'In transit':s.homing?'Returning home':s.climb?'Dismount first':s.body===id?'Current location':''
  $('engage').disabled=!!reason
- $('engage').textContent=reason||((s.walk?'Board & fly to ':'Fly to ')+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s')
+ $('engage').textContent=reason||((s.walk&&s.wings&&!s.riding&&solid(id)?'Fly in suit to ':s.walk?'Board & fly to ':'Fly to ')+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s')
  lunarSky.offer(id)
  const list=$('worldList');list.replaceChildren()
  const entries=atlasDestinations()
@@ -549,11 +549,12 @@ function togglePanel(id){openPanel(panel===id?'':id)}
 function launchDrive(id){
  if(!validBody(id)||s.homing||s.trip||s.climb||id===s.body)return
  if(waitForMaps(()=>{if(panel==='atlas'&&selectedBody===id)launchDrive(id)}))return
- if(s.walk)board(s)
+ const suit=s.walk&&s.wings&&!s.riding&&!s.swim&&!s.rover&&solid(id)
+ if(s.walk&&!suit)board(s)
  joyX=joyY=0
  if(!depart(s,id))return
  firstPerson=false;keys={};drag=null;openPanel('');displays()
- notify('Drive engaged · '+titleOf(id))
+ notify((suit?'Suit flight · ':'Drive engaged · ')+titleOf(id))
 }
 let nextLakeReading=0
 function showLakeGauge(foot){
@@ -643,7 +644,7 @@ function expeditionHUD(){
   $('jumpTip').textContent=airborne?'Up · X down':'Jump'
   $('wingMenu').textContent=airborne?'Land on foot':'Personal flight'
  }
- const exitLabel=canSkydive(s)?'Skydive':s.rover?(s.v>3.5?'Bail out':'Exit vehicle'):s.riding?'Dismount':foot?(s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
+ const exitLabel=canSkydive(s)?'Skydive':s.rover?(s.v>3.5?'Bail out':'Exit vehicle'):s.riding?'Dismount':foot?((s.ship.body??s.body)!==s.body||s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
  if($('exit').firstChild.nodeValue!==exitLabel+' ')$('exit').firstChild.nodeValue=exitLabel+' '
  if(!foot){
   $('route').hidden=false
@@ -658,12 +659,12 @@ function expeditionHUD(){
   $('hu').textContent=d>=1000?'km':'m'
   $('hs').style.setProperty('--level',sat(d/500)*100+'%')
   $('ss').style.setProperty('--level',sat(s.v/620)*100+'%')
-  $('route').textContent=s.dashTime>0&&s.v>3.2&&!s.wings&&!s.swim&&!s.falling?'SPRINT':d>17?'SHIP  ·  '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
+  $('route').textContent=(s.ship.body??s.body)!==s.body?'SHIP · '+titleOf(s.ship.body):s.dashTime>0&&s.v>3.2&&!s.wings&&!s.swim&&!s.falling?'SPRINT':d>17?'SHIP  ·  '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
   if(airborne){
    $('height').textContent=integer.format(s.jump);$('hu').textContent='m'
-   $('hs').style.setProperty('--level',sat(s.jump/(s.riding?175:6000))*100+'%')
+   $('hs').style.setProperty('--level',(s.riding?sat(s.jump/175):sat(Math.log1p(s.jump)/Math.log1p(farRange)))*100+'%')
    $('ss').style.setProperty('--level',sat(s.v/51)*100+'%')
-   $('route').textContent=s.gliding?'LANDING':s.jump>=(s.riding?174.9:5999.9)?'FLIGHT LIMIT':s.v>18?'BOOST':''
+   $('route').textContent=s.gliding?'LANDING':s.riding&&s.jump>=174.9?'FLIGHT LIMIT':s.jump>100000?'SPACE · PLANETS':s.v>18?'BOOST':''
   }
   if(s.skydive)$('route').textContent=''
   $('route').hidden=!$('route').textContent

@@ -27,11 +27,12 @@ function drop(x,y,h,dive=true,release=Infinity){
 assert(drop(0,-32,150,false)>48,'ordinary descent should accelerate past the old glide cap')
 assert(drop(0,-32,6)<48)
 drop(0,-32,26,true,85)
-drop(220.5,-69.5,80) // Existing zoo roof must protect the earth below.
+drop(220.5,-69.5,160) // Existing zoo roof must protect the earth below.
+drop(0,-32,85)
 assert.equal(g.forge.history().length,0,'ordinary, gentle and cancelled dives must leave ground intact')
-drop(0,-32,26)
-drop(0,-57,75)
-drop(0,-85,220)
+drop(0,-32,120)
+drop(0,-57,300)
+drop(0,-85,650)
 const stamps=()=>g.forge.history().map(t=>t.op.slice(1))
 const expected=[[0,-32,0,23],[0,-57,0,24],[0,-85,0,25]]
 assert.deepEqual(stamps(),expected)

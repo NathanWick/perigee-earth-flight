@@ -85,5 +85,32 @@ with sync_playwright() as pw:
             out = Path(sys.argv[2])
             out.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=out/f'wall-{angle}.png')
+    # Hold Triangle on the existing rail, without lifting the entire
+    # wall first. Verify camera and controls using the real input path.
+    page.evaluate("""()=>{
+      const game={index:0,id:'DualSense',mapping:'standard',buttons:[],axes:[0,0,0,0]}
+      Object.defineProperty(navigator,'getGamepads',{value:()=>[game]})
+      let stamp=performance.now()
+      function poll(down){
+        game.buttons=Array.from({length:18},(_,i)=>({pressed:down===i,value:+(down===i)}))
+        pad.poll(stamp+=50)
+      }
+      poll()
+      if(!fieldcraft.canNudge)throw Error('No selected rail')
+      s.third=true
+      for(let i=0;i<8;i++)poll(3)
+      poll()
+      draw();draw()
+      const camera=flightView()
+      if(!fieldcraft.placing||camera.buildThird!==false||!(camera.buildLens<1))
+        throw Error('Unexpected view '+JSON.stringify([fieldcraft.placing,camera.buildThird,camera.buildLens]))
+      window.cancelNudge=()=>{poll(1);poll();draw();draw()}
+    }""")
+    if len(sys.argv)>2:
+        page.screenshot(path=out/'nudge.png')
+    page.evaluate("""()=>{
+      cancelNudge()
+      if(fieldcraft.placing||!s.third)throw Error('Lost prior camera on cancel')
+    }""")
     assert not errors, errors
     browser.close()

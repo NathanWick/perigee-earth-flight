@@ -58,6 +58,21 @@ struct Slice{int x,y;float bottom,top;};
 Slice slices[100*(maxCuts+8)];
 API(digSlices) Slice* digSlices(){return slices;}
 API(digVolume) int digVolume(int x,int y,int cm,int op){
+ if(op==35){
+  if(active>32764)return 0;
+  int n=0;float z=cm*.01f;
+  for(int j=y-1;j<=y;j++)for(int i=x-1;i<=x;i++){
+   if(!canCut(i,j))continue;
+   float lo;
+   if(raiseFloor(i,j,z,&lo))slices[n++]={i,j,lo,z};
+   else if(auto d=find(i,j))for(int k=0;k<d->n;k++){
+    auto r=d->gaps[k];
+    if(z<=r.lo+.001f||z>r.lo+1.6f)continue;
+    slices[n++]={i,j,r.lo,mn(r.hi,z)};break;
+   }
+  }
+  return n;
+ }
  int width=laserWidth(cm);
  if(!width)width=2;
  if((op!=33&&op!=34)||active>32768-width*width)return 0;

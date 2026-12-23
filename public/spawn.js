@@ -19,11 +19,12 @@ const spawnLife=(()=>{
   }
   return h
  }
- function place(t,egg=false){
+ function place(t,egg=false,preview=false){
+  const reject=text=>preview?{error:text}:notify(text)
   if(egg&&pending)return
   if(!Number.isInteger(t)||!species[t])return
-  if(globalThis.worldContent?.speciesEnabled?.(t)===false)return notify('Enable its wildlife pack first')
-  if(!mesh||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip||s.jump>32)return notify('Spawn on foot or fly lower than 32 m')
+  if(globalThis.worldContent?.speciesEnabled?.(t)===false)return reject('Enable its wildlife pack first')
+  if(!mesh||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip||s.jump>32)return reject('Spawn on foot or fly lower than 32 m')
   const [x,y]=alpine.local(s),z=s.swim?alpine.line(s):alpine.height(s),k=scale(t)
   const size=family(t),tiny=size==='Bugs'||[94,96,97,98].includes(t)
   const aim=(1.72+s.jump)/Math.tan(s.tilt)
@@ -43,6 +44,7 @@ const spawnLife=(()=>{
    if(h==null)continue
    const now=liveWorld.now()
    if([...animals.values()].some(a=>now-a.born<lifetime&&Math.hypot(a.x-u,a.y-v)<radius(a.type)+radius(t)+.24))continue
+   if(preview)return {t,u,v,h,k}
    const id=1+Math.floor(Math.random()*4294967294)
    const a=Math.atan2(Math.sin(-yaw-.55),Math.cos(-yaw-.55))
    const event=[5,t,u,v,h,a,id]
@@ -58,8 +60,8 @@ const spawnLife=(()=>{
    notify(species[t]+' · '+(joined?'Shared with crew':'Nearby for 3 min')+' · '+(mobileDisplay?'Tap Adopt to keep':pad.using?pad.legend('↑ to adopt'):'L + click to adopt'))
    return
   }
-  if(aquatic(t))return notify('Face deep water · Try U → Pearl Lagoon')
-  notify('No open space ahead · Face a wider clearing')
+  if(aquatic(t))return reject('Face deep water · Try U → Pearl Lagoon')
+  return reject('No open space ahead · Face a wider clearing')
  }
  liveWorld.on(5,(a,event)=>{
   if(!a){pending=null;animals.clear();return}
@@ -95,20 +97,39 @@ const spawnLife=(()=>{
   liveWorld.post(e.event)
   notify(species[t]+' hatched · Adopt within 3 min to keep')
  }
- function drawEgg(p,x,y,base){
+ let preview,nextPreview=0,atlas
+ function drawEgg(p,x,y,base,type=-1){
+  if(type>=0&&!pending&&globalThis.instruments){
+   if(!atlas){atlas=new Image();atlas.src='./animals.webp?v=171'}
+   if(s.time>=nextPreview||nextPreview-s.time>.13||preview?.type!==type){
+    preview={type,...place(type,true,true)}
+    nextPreview=s.time+.12
+   }
+   if(preview.error)instruments.reject(preview.error)
+   else if(preview.t!=null){
+    const {u,v,h,k}=preview,a=pointInView(p,u-x,v-y,h-base-p.h)
+    if(a&&atlas.naturalWidth){
+     const w=atlas.width/12,b=atlas.height/12,size=Math.max(22,Math.min(H*.4,a[2]*k*1.2))
+     ctx.save();ctx.globalAlpha=.5
+     ctx.drawImage(atlas,type%12*w,Math.floor(type/12)*b,w,b,a[0]-size*.63,a[1]-size,size*1.26,size)
+     ctx.restore()
+    }
+   }
+  }
   const e=pending
   if(!e||e.owner!==s)return
   const [,t,u,v,h]=e.event,k=Math.max(0,Math.min(1,(s.time-e.start)/.52))
   const z=mix(e.z,h+.2,k)+3.6*k*(1-k)
   const pt=pointInView(p,mix(e.x,u,k)-x,mix(e.y,v,k)-y,z-base-p.h)
   if(!pt)return
-  ctx.save();ctx.translate(...pt.slice(0,2));ctx.rotate(k*4)
+  ctx.save();ctx.translate(...pt.slice(0,2));ctx.rotate(k*4+.19*Math.sin(14*k))
   const r=(18-8*k)*dpr
   ctx.scale(r,r)
   ctx.fillStyle=['#63e0cc','#ffb164','#8bc8ff','#ffa1b6','#c8a3ff','#bddf78'][t%6]
   ctx.strokeStyle='#143245';ctx.lineWidth=.11
   ctx.beginPath();ctx.ellipse(0,0,.8,1,0,0,Math.PI*2);ctx.fill();ctx.stroke()
-  ctx.fillStyle='#275269'
+  ctx.rotate(t*.49)
+  ctx.fillStyle='hsl('+(t*137%360)+' 58% 29%)'
   for(const [a,b] of [[-.28,-.25],[.3,.08],[-.12,.54]]){
    ctx.beginPath();ctx.arc(a,b,.18,0,Math.PI*2);ctx.fill()
   }
