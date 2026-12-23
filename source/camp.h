@@ -1997,6 +1997,7 @@ void handGeometry(){
   rod(p-cap*.048f,p-cap*.036f,.094f,.095f,rgb(0x405974),18);
   rod(p+cap*.067f,p+cap*.076f,.105f,.106f,rgb(0xffca79),18);
   rod(p-side*.109f,p+side*.109f,.014f,.014f,rgb(0xcc9055),9);
+  for(int i=-1;i<=1;i+=2)oval(p+side*(.109f*i),{.0145f,.0145f,.0145f},rgb(0xcc9055),9);
   V point=p-side*.09f;
   for(int i=1;i<=10;i++){
    float t=.314159f*i;

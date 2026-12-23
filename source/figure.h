@@ -72,8 +72,12 @@ void palm(V root,V along,V thumb,V out,const Glove &g){
   V k=root+thumb*((1.5f-i)*.0225f*s)+back*(.017f*s);
   rod(k+along*(.04f*s),k+along*(.082f*s),.004f*s,.0075f*s,g.pad,6);
  }
- V plate=root+along*(.047f*s)+back*(.0105f*s);
- rod(plate-along*(.017f*s),plate+along*(.012f*s),.013f*s,.019f*s,g.trim,6);
+ V plate=root+along*(.055f*s)+back*(.0095f*s);
+ rod(plate-along*(.011f*s),plate+along*(.010f*s),.012f*s,.016f*s,g.trim,6);
+ // A round wrist keeps a bent hand from ending in a corner past the sleeve.
+ V x=axisX,y=axisY,z=axisZ;axisX=along;axisY=thumb;axisZ=back;
+ oval(root+along*(.002f*s)+back*(.002f*s),{.036f*s,.040f*s,.036f*s},g.hide,12);
+ axisX=x;axisY=y;axisZ=z;
 }
 // Fingers close around a handle of the given radius. The thumb lies on the
 // side of the tool head. Returns the wrist, where the sleeve must end.
