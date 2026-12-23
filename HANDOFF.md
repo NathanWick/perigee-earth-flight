@@ -1,11 +1,19 @@
 # No Man’s Craft
 
-## Start here · Build 232
+## Start here · Build 233
 
 - `public/quest-film.js` introduces every quest with two shots of the live world: a glide to the target and an orbit around it. `trail.preview` (ranger jobs), `fieldGuide` cards (places and wrecks) and `marketTrip.introduction` supply a target of kind `animal`, `water`, `place` or `wreck`. A new quest only needs to call `questFilm.play({id,name,goal,target})`. It waits for menus to close.
 - `filmPlan` tries the move from 20 directions and two lengths against trunks, buildings, terrain and line of sight. Winter decorations such as snowmen have no collision data, so a camera can still pass one. The film loads behind black, moves only the camera and the clock, and ends at once if the player, world or panel changes.
 - A film pose sets `p.film`. `alpine.js` draws it through the retained flight stream (`air`), which cost about a fifth of the immediate path in a software-rendered comparison. `p.submarine` lights a wreck. `trail.stand` keeps the rangers in place.
 - Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
+
+## Build 232
+
+- Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
+- The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
+- `gesture()` holds each power's pose and color. `begin` and `end` bracket the God mode frame and hide the layer when nothing drew it. Phones and lower quality levels shade fewer pixels. Run `node source/test-divine.mjs`.
+- A fast dive can start from a jump or a fall. `canPlunge` in `universe.js` decides when. `plunge` marks such a dive: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms there and 500 ms in flight.
+- Mining clips: `mine` for a rock face, `ore` for a vein strike, `shatter` when a rock or vein breaks. `burst` in `forge.js` picks the dig clip from the material under the tool. The old tones on these actions are gone.
 
 ## Build 231
 

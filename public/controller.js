@@ -757,7 +757,7 @@ const pad=(()=>{
   if(keyboardWheel&&!pressed[9])return
   let [x,y]=stick(...game.axes.slice(0,2)),[look,pitch]=stick(...game.axes.slice(2,4),1.58)
   if(s.scoped){look*=1.05;pitch*=1.05}else if(typeof trail!=='undefined'&&trail.rifle){look*=1.24;pitch*=1.24}
-  const modeKey=s.walk?s.wings?'wings':s.swim?'swim':'foot':'ship'
+  const modeKey=s.walk?s.wings&&!s.plunge?'wings':s.swim?'swim':'foot':'ship'
   if(owner!==s||travelMode!==modeKey||s.trip)walkReset()
   owner=s;travelMode=modeKey
   if(!btn[7]||paused||panel||!s.wings||typeof trail==='undefined'||!trail.aerial)raking=false
@@ -843,13 +843,15 @@ const pad=(()=>{
   const canRun=!placing&&downAt==null&&!(btn[4]&&btn[5])&&!s.trip&&!s.homing&&
      !(s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)
   // Release a short click to toggle boost. A long press never latches it.
-  if(canRun&&s.walk&&s.wings&&!s.riding&&!s.swim&&!s.rover&&!btn[4]&&!btn[5]){
+  if(canRun&&s.walk&&(s.wings||canPlunge(s))&&!s.riding&&!s.swim&&!s.rover&&!btn[4]&&!btn[5]){
+   // A jump is short, so its slam starts sooner than one from flight.
+   const hold=s.wings&&!s.plunge?500:180
    if(pressed[10])divePress=now
    if(divePress!=null){
     if(!btn[10]){
-     if(now-divePress<500)toggleRun()
+     if(now-divePress<hold)toggleRun()
      divePress=null
-    }else diving=now-divePress>=500
+    }else diving=now-divePress>=hold
    }
   }else{
    divePress=null
@@ -1338,7 +1340,7 @@ const pad=(()=>{
  function mixInput(c,v){
   if(s.walk){
    c.superSprint=turbo
-   if(s.wings&&!s.riding&&(v&&diving||keys.KeyX&&(keys.ShiftLeft||keys.ShiftRight)))c.fastDive=true
+   if((s.wings||canPlunge(s))&&!s.riding&&(v&&diving||keys.KeyX&&(keys.ShiftLeft||keys.ShiftRight)))c.fastDive=true
    c.flySprint=flySprint
    c.flightBoost=flightBoost
    if(keys.runToggle)c.boost=true
