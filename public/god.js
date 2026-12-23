@@ -1501,7 +1501,7 @@ globalThis.godMode=(()=>{
  function rideHere(){
   if(transition||incoming||editing)return
   const [x,y]=center()
-  rebase();finish();tripGuide.go('the place you picked',x,y)
+  rebase();finish();tripGuide.go('Your spot on the map',x,y)
  }
  function flyHere(){
   if(readOnly||transition||incoming)return
