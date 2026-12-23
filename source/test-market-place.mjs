@@ -58,7 +58,7 @@ for(const dir of [1,-1]){
  let ticks=0
  for(;ticks<18000;ticks++){
   const d=dir*(to.y-local()[1])
-  const forward=s.v*s.v/46>d-.08&&s.v>.24?-1:d<.27?0:d<5?.35:s.v<22?1:0
+  const forward=s.v*s.v/17>d-.08&&s.v>.24?-1:d<.27?0:d<5?.35:s.v<22?1:0
   buggy.drive(s,dt,{forward,handbrake:d<.27})
   assert(Math.abs(local()[0]-bay.x)<.66)
   if(d<.33&&s.v<.09)break

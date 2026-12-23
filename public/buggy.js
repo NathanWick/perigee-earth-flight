@@ -19,7 +19,8 @@ const buggy=(()=>{
  }
  // The pull on vehicles and loose parts, against that of the world they are in.
  const worlds=[['Earth',1],['Mars',.378],['Moon',.165]],puller=typeof document!=='undefined'&&document.getElementById?.('vehicleGravity')
- if(puller&&contacts)puller.onclick=()=>{
+ if(puller&&typeof physicalBodies!=='undefined')puller.onclick=()=>{
+  const contacts=physicalBodies
   const i=(worlds.findIndex(([,k])=>Math.abs(k-contacts.pull)<.01)+1)%worlds.length
   contacts.pull=worlds[i][1];puller.textContent='Vehicle gravity · '+worlds[i][0]
  }
@@ -1482,7 +1483,9 @@ const buggy=(()=>{
   const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   if(d<6&&dx*ex+dy*ny>0){dx=dy=0}
   const ahead=m.terrainLevel(x+dx,y+dy)
-  if(ahead>b.z+1.02+(rig?Math.max(0,b.vz)*dt:0)||m.ceiling(x+dx,y+dy,Math.max(ahead,b.z))<b.z+1.88){dx=dy=0}
+  // The belly slides over a block that the wheels have already passed.
+  const belly=Math.max(ahead,b.z,m.footing(x+dx,y+dy,b.z+1.05))
+  if(ahead>b.z+1.02+(rig?Math.max(0,b.vz)*dt:0)||m.ceiling(x+dx,y+dy,belly)<belly+1.88-Math.min(.6,belly-b.z)){dx=dy=0}
   const wet=m.waterDepth(x+dx,y+dy)
   if(wet>.8&&b.z<ahead+.8&&q.jump<.35&&wet>m.waterDepth(x,y)){dx=dy=0}
   q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
