@@ -63,13 +63,44 @@ function createJoinery(){
  // Round timber uses the radius of its circular section on each test axis.
  // Board slot 13 travels with the local axes through lifts, copies and
  // journal replay. Two signed 15-degree steps, base 7. 0/1 are legacy.
+ const hasMiter=p=>!!p?.[12]&&p[13]>=10&&p[13]<=58
  function miters(p){
-  if(!p[12]||!(p[13]>=10))return [0,0]
+  if(!hasMiter(p))return [0,0]
   const code=p[13]-10
   return [Math.floor(code/7)-3,code%7-3]
  }
  const slope=step=>Math.tan(step*Math.PI/12)
  function trim(p,step,y){return p[6]*Math.abs(slope(step))+y*slope(step)}
+ function miterCenter(p,end){
+  const inset=trim(p,miters(p)[end],0)
+  return add(at(p,end),scale(unit(span(p)),end?-inset:inset))
+ }
+ function miterNormal(p,end){
+  const {axes:[axis,side]}=bounds(p)
+  return unit(add(scale(axis,end?1:-1),scale(side,slope(miters(p)[end]))))
+ }
+ function miterFit(p,end,q,heldEnd,flip=false){
+  const step=miters(p)[end]
+  if(!step)return
+  const up=bounds(p).axes[2]
+  const choices=miters(q).map((k,i)=>({k,i})).filter(({k,i})=>k&&(heldEnd==null||heldEnd===i))
+  if(!choices.length)return
+  // Each plane mates two ways. Put the long edges on the outside
+  // for a corner (sum of cuts), or flip for a splice (difference).
+  // Prefer the end that keeps the visible face up when either fits.
+  const turn=({k,i})=>Math.sign(step*k)*(i===end?-1:1)*(flip?-1:1)
+  const choice=choices.find(c=>turn(c)>0)||choices[0]
+  const {k,i}=choice,sign=i?1:-1
+  const n=miterNormal(p,end)
+  const normal=scale(up,turn(choice))
+  const dir=unit(add(scale(n,-sign),scale(cross(normal,n),slope(k))))
+  const joint=miterCenter(p,end)
+  const dist=Math.hypot(...span(q))/2-trim(q,k,0)
+  const [yaw,tilt,roll]=orient(q,dir,normal,[q])
+  const center=add(joint,scale(dir,-sign*dist))
+  const angle=15*Math.abs(Math.abs(step)+(flip?-1:1)*Math.abs(k))
+  return {mode:'Miter',joint,center,yaw,tilt,roll,end,heldEnd:i,angle}
+ }
  function bounds(p){
   const v=span(p),axis=unit(v)
   const side=p[12]?p.slice(9,12):unit(cross(Math.abs(axis[2])>.99?[0,1,0]:[0,0,1],axis))
@@ -81,21 +112,38 @@ function createJoinery(){
  }
  function touching(a,b,margin=.08){
   const A=bounds(a),B=bounds(b),delta=sub(A.center,B.center)
-  const separated=n=>Math.abs(dot(delta,n))>A.extent(n)+B.extent(n)+margin
-  for(const n of [...A.axes,...B.axes])if(separated(n))return false
-  // The bounding boxes can meet in an offcut. Check the slanted faces too.
-  function beyond(p,P,Q){
-   if(!p[12]||!(p[13]>=10))return false
-   const [axis,side]=P.axes
-   return miters(p).some((step,i)=>{
-    if(!step)return false
-    const normal=unit(add(scale(axis,i?1:-1),scale(side,slope(step))))
-    const face=at(p,i)
-    return dot(sub(Q.center,face),normal)+Math.abs(dot(side,normal))*p[6]>Q.extent(normal)+margin
+  // Project the sawn prism itself. Both pieces can be missing the
+  // same corner of their bounding box, so a box against a plane is
+  // insufficient. Include the bevel edges for rolled/skew contacts.
+  function profile(p,box){
+   const [axis,side,up]=box.axes,half=Math.hypot(...span(p))/2
+   const slopes=miters(p).map(slope),edges=[...box.axes],faces=[...box.axes]
+   slopes.forEach((k,i)=>{
+    if(!k)return
+    const run=i?k:-k
+    faces.push(unit(add(axis,scale(side,run))))
+    edges.push(unit(sub(side,scale(axis,run))))
    })
+   function reach(n){
+    const x=dot(axis,n),k=slopes[x>0?1:0],a=Math.abs(x)
+    return a*(half-p[6]*Math.abs(k))+p[6]*Math.abs(dot(side,n)-a*k)+p[12]*Math.abs(dot(up,n))
+   }
+   return {edges,faces,reach}
   }
-  if(beyond(a,A,B)||beyond(b,B,A))return false
-  for(const i of A.axes)for(const j of B.axes){
+  const sawn=(p,box)=>hasMiter(p)?profile(p,box):{edges:box.axes,faces:box.axes,reach:box.extent}
+  // Reject distant pairs before constructing the cut profiles.
+  const cut=hasMiter(a)||hasMiter(b)
+  const apart=n=>Math.abs(dot(delta,n))>A.extent(n)+B.extent(n)+margin
+  if(A.axes.some(apart)||B.axes.some(apart))return false
+  const P=cut?sawn(a,A):null,Q=cut?sawn(b,B):null
+  function separated(n){
+   const d=dot(delta,n)
+   if(!cut)return apart(n)
+   const neg=scale(n,-1)
+   return d>P.reach(neg)+Q.reach(n)+margin||-d>P.reach(n)+Q.reach(neg)+margin
+  }
+  if(cut&&(P.faces.some(separated)||Q.faces.some(separated)))return false
+  for(const i of P?.edges||A.axes)for(const j of Q?.edges||B.axes){
    const n=cross(i,j)
    if(Math.hypot(...n)>.0001&&separated(unit(n)))return false
   }
@@ -812,7 +860,7 @@ function createJoinery(){
   const target=post?[[0,0,1],cross([0,0,1],dir),scale(dir,-1)]:[dir,cross([0,0,1],dir),[0,0,1]]
   return angles(v=>target.reduce((sum,a,i)=>add(sum,scale(a,dot(v,from[i]))),[0,0,0]))
  }
- return {miters,slope,trim,postAxis,postAt,postRadius,courseStep,penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
+ return {hasMiter,miters,slope,trim,miterCenter,miterNormal,miterFit,postAxis,postAt,postRadius,courseStep,penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
 }
 
 // Each join, move or cut is a single ordered edit. Rebuild the operation
@@ -848,11 +896,33 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   }
   return edges
  }
+ // Closing a frame can seat both ends at once. Require coincident
+ // face centres and opposing normals, not just nearby bounding boxes.
+ function seatedMiter(p,q){
+  if(!geo.hasMiter(p)||!geo.hasMiter(q))return
+  for(const [i,k] of geo.miters(p).entries())if(k){
+   const a=geo.miterCenter(p,i)
+   for(const [j,l] of geo.miters(q).entries())if(l){
+    if(Math.hypot(...geo.sub(a,geo.miterCenter(q,j)))<.002&&
+       geo.dot(geo.miterNormal(p,i),geo.miterNormal(q,j))<-.99999)return a
+   }
+  }
+ }
+ function miterLinks(pair,joints){
+  if(!seatedMiter(pose(pair.a),pose(pair.b)))return
+  for(const a of parts(pair.a))for(const b of parts(pair.b)){
+   if(a===pair.a&&b===pair.b)continue
+   if(seatedMiter(pose(a),pose(b)))joints.push({a,b})
+  }
+  return true
+ }
  // Project onto each finite solid, including a rolled plank's wide face.
  // The midpoint of a shared face is stable even on anti-parallel beams.
  function jointPoint({a,b,offset}){
   if(offset)return geo.add(geo.mid(pose(a)),offset)
   const p=pose(a),q=pose(b)
+  const seated=seatedMiter(p,q)
+  if(seated)return seated
   function closest(p){
    const {axes:[u,v,w],center}=geo.bounds(p),half=Math.hypot(...geo.span(p))/2
    const clamp=(x,r)=>Math.max(-r,Math.min(r,x))
@@ -916,6 +986,28 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const [x,y,z]=geo.bounds(q).axes.map(u=>Math.abs(geo.dot(u,d)))
   const gap=Math.max(x-Math.hypot(...geo.span(q))/2,q[12]?Math.max(y-q[6],z-q[12]):Math.hypot(y,z)-q[6])
   if(Math.abs(gap)<.002)return geo.add(geo.mid(q),d)
+  if(q[12]&&q[13]>=10&&gap<0){
+   const [axis,side]=geo.bounds(q).axes
+   const end=geo.dot(axis,d)>0?1:0
+   const run=geo.trim(q,geo.miters(q)[end],geo.dot(side,d))
+   if(Math.abs(x+run-Math.hypot(...geo.span(q))/2)<.002)return geo.add(geo.mid(q),d)
+  }
+ }
+ // Snap ends is a rigid rotation and translation. Store the two
+ // endpoint choices separately from legacy point-to-point translations.
+ function pullMiter(a,b,i,j){
+  if(!a||!b||a===b||a.group&&a.group===b.group)return {problem:'Pick separate wood'}
+  const left=parts(a),right=parts(b)
+  if(left.length+right.length>limit)return {problem:'Too many pieces'}
+  if([...left,...right].some(t=>t.board||t.rig||t.stock))return {problem:'Pick loose or built wood'}
+  const fit=geo.miterFit(pose(a),i,pose(b),j)
+  if(!fit)return {problem:'Pick two cut ends'}
+  const from=geo.miterCenter(pose(b),j),to=fit.joint
+  if(Math.hypot(...geo.sub(to,from))>28.01)return {problem:'Too far apart'}
+  const rotate=geo.rotation(fit.yaw,fit.tilt,fit.roll)
+  const poses=geo.transform(right.map(pose),from,to,rotate)
+  if(poses.some(q=>left.some(t=>geo.touching(q,pose(t),-.002))))return {problem:'Wood in the way'}
+  return {from,to,rotate,poses,angle:fit.angle,payload:[30,...b.ids,left.length,right.length,i,j]}
  }
  function pull(a,b,oa,ob){
   if(!a||!b||!oa||!ob)return {problem:'Pick both points again'}
@@ -1900,6 +1992,17 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    return
   }
   if(action===14&&v.length===3&&t.rig?.natural){anchor(t,v);return}
+  if(action===30&&v.length===6){
+   const other=lookup(v.slice(0,2))
+   if(!other||parts(t).length!==v[2]||parts(other).length!==v[3])return
+   const plan=pullMiter(t,other,v[4],v[5])
+   if(plan.problem)return
+   change(parts(other),plan.from,plan.to,plan.rotate)
+   const pair={a:t,b:other},joints=[...links(t),...links(other),pair]
+   miterLinks(pair,joints)
+   group([...parts(t),...parts(other)],token,joints)
+   return
+  }
   if(action===12&&v.length===10){
    const other=lookup(v.slice(0,2))
    if(!other||parts(t).length!==v[2]||parts(other).length!==v[3])return
@@ -1930,7 +2033,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
     const joints=[...links(a),...links(b),pair]
     // A closed frame has two distinct end seams. Record both so
     // detaching one seam still leaves the other one connected.
-    if(geo.wallShape(parts(a).map(pose))?.b&&geo.wallShape(parts(b).map(pose))?.b){
+    if(!miterLinks(pair,joints)&&geo.wallShape(parts(a).map(pose))?.b&&geo.wallShape(parts(b).map(pose))?.b){
      const dir=geo.unit(geo.span(pose(pair.a)))
      outer:for(const u of parts(a))if(Math.abs(geo.dot(dir,geo.unit(geo.span(pose(u)))))<.05)
       for(const w of parts(b))if(geo.touching(pose(u),pose(w))){joints.push({a:u,b:w});break outer}
@@ -1988,5 +2091,5 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    if(rest.size)regroup(rest,set.joints.filter(e=>rest.has(e.a)&&rest.has(e.b)),token+'.'+rest.values().next().value.key+'.')
   }
  }
- return {carve,canCut,workable,signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
+ return {seatedMiter,carve,canCut,workable,signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pullMiter,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
 }

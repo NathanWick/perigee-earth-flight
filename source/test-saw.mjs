@@ -85,7 +85,7 @@ for(const [q,flip,label] of [[board(.18,.065),false,'Edge'],[board(.12,.04),fals
  assert.equal([...piece.group].filter(t=>geo.touching(t.pose,fitted,.002)).length,1)
 }
 assert(!fit(geo,{t:piece,f:.5},board(.2,.16)))
-const match=fit(geo,{t:left,f:1},right.pose)
+const match=fit(geo,{t:left,f:1},right.pose,true)
 assert.equal(match.mode,'Miter')
 const joined=position(right.pose,match)
 assert(geo.touching(left.pose,joined,.001))
@@ -96,7 +96,7 @@ function endPoint(p,i,y){
 }
 for(const y of [-.18,0,.18])
  assert(Math.hypot(...geo.sub(endPoint(left.pose,1,y),endPoint(joined,0,y)))<.00001)
-const corner=position(right.pose,fit(geo,{t:left,f:1},right.pose,true))
+const corner=position(right.pose,fit(geo,{t:left,f:1},right.pose))
 assert(Math.abs(geo.dot(geo.unit(geo.span(corner)),geo.unit(geo.span(left.pose))))<.001)
 for(const y of [-.18,0,.18])
  assert(Math.hypot(...geo.sub(endPoint(left.pose,1,y),endPoint(corner,0,-y)))<.00001)

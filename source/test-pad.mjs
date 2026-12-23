@@ -217,6 +217,22 @@ tap(3);kit.placing=false
 for(let i=0;i<25;i++)step(3)
 step()
 assert.deepEqual(events.splice(0),['lift','nudge'],'tap lifts once, holding starts nudge without placing')
+kit.placementItem={nudge:true}
+kit.switchCamera=()=>events.push('view')
+kit.padBuild=action=>events.push(action)
+for(let i=0;i<55;i++)step(3)
+step()
+assert.deepEqual(events.splice(0),['view'],'second hold changes camera once without dropping')
+for(let i=0;i<25;i++)step(3)
+step()
+tap(3)
+assert.deepEqual(events.splice(0),['view','place'],'toggle back and tap to place')
+step(3)
+kit.placementItem={nudge:true}
+step()
+assert.deepEqual(events.splice(0),[],'stale release cannot place another pickup')
+delete kit.placementItem
+delete kit.switchCamera
 kit.placing=false
 delete kit.canNudge
 delete kit.padMove

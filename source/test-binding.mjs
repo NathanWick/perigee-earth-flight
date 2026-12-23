@@ -176,3 +176,25 @@ assert.equal(parts[0].group.size,7)
 assert.equal(parts[0].group.joints.length,6)
 assert(!parts[7].group)
 console.log('Bind all previews and cancels, then joins seven touching logs in one edit with six seams')
+
+// Snap ends must rotate B onto A's slanted face. The picks are on
+// the long edges, with room between the pieces before confirmation.
+binder.reset()
+beams.clear()
+edits.length=parts.length=0
+add([-4.2,4,1.6,-.2,4,1.6,.2,0,4,0,1,0,.1,37])
+add([.5,4,1.6,4.5,4,1.6,.2,0,4,0,1,0,.1,13])
+binder.action('mode')
+draw();tap(430,400);tap(700,400)
+assert.match(hint(),/Miter · 90°/)
+const [fixed,loose]=parts
+const before=loose.pose
+binder.action('join')
+assert.equal(edits[0][2][0],30)
+assert(fixed.group.has(loose))
+assert(Math.abs(geo.dot(geo.span(fixed.pose),geo.span(loose.pose)))<.0001)
+assert(!geo.touching(fixed.pose,loose.pose,-.002))
+assert(geo.touching(fixed.pose,loose.pose,.002))
+assert(Math.hypot(...geo.sub(shop.jointPoint(fixed.group.joints[0]),geo.miterCenter(fixed.pose,1)))<.001)
+assert.notDeepEqual(before,loose.pose)
+console.log('Point-to-point Snap ends seats complementary miters on the chosen corner')

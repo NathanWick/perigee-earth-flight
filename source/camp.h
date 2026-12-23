@@ -419,8 +419,15 @@ void sawnBoard(V a,V b,float *p){
   }
   if(!shadowPass){
    surface(at(.08f,-.66f*w,i*(t+.002f)),at(.86f,-.6f*w,i*(t+.002f)),at(.28f,-.55f*w,i*(t+.002f)),edge);
-   auto band=[&](float f,V col){
+   auto band=[&](float f,V col,bool follow=false){
     float h=i*(t+.006f),y=i*(w+.006f);
+    // Grip bands follow the actual bevel. The axe marker stays square.
+    if(follow&&code>=0){
+     rod(at(f,-w,h),at(f,w,h),.014f,.014f,col,5);
+     V edge=side*(y-i*w);
+     rod(at(f,i*w,-t)+edge,at(f,i*w,t)+edge,.014f,.014f,col,5);
+     return;
+    }
     V q=mix(a,b,f);
     rod(q-side*w+up*h,q+side*w+up*h,.014f,.014f,col,5);
     rod(q+side*y-up*t,q+side*y+up*t,.014f,.014f,col,5);
@@ -428,7 +435,7 @@ void sawnBoard(V a,V b,float *p){
    if(p[14]>0&&p[14]<1)band(p[14],rgb(0xffcf52));
    if(p[8]==5||p[15]==2){
     V tint=rgb(p[15]==1?0xffbd55:0x79cbb7);
-    band(.025f,tint);band(.975f,tint);
+    band(.025f,tint,true);band(.975f,tint,true);
    }
   }
  }

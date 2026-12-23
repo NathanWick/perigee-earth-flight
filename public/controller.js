@@ -939,13 +939,19 @@ const pad=(()=>{
      kit.sawKey(pressed[11]?'next':pressed[14]?'less':'more')
      return motion
     }
-    if(placing)triangle=null
-    if(!placing&&pressed[3]&&!utility&&kit.canNudge)triangle=now
-    if(triangle!=null){
-     const hold=now-triangle>=330
+    // A fresh press while nudging owns this pickup only. Defer
+    // Place until release so holding again can change the view.
+    const nudging=placing&&kit.placementItem?.nudge?kit.placementItem:null
+    if(triangle&&(triangle.item!==nudging||!!placing!==!!triangle.item||
+       pressed.some((v,i)=>v&&i!==3)))triangle=null
+    if(pressed[3]&&!utility&&!btn[6]&&(nudging||!placing&&kit.canNudge))triangle={at:now,item:nudging}
+    if(triangle){
+     const hold=now-triangle.at>=330
      if(hold||!btn[3]){
       triangle=null
-      kit.padMove(hold)
+      if(!nudging)kit.padMove(hold)
+      else if(hold)kit.switchCamera()
+      else kit.padBuild('place')
      }
      return motion
     }

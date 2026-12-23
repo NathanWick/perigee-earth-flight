@@ -40,7 +40,7 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
  function trace(q,tint,ghost,binding=false){
   // A board has four real corners. Round timber uses rings at the caps.
   const board=q[8]===6||q[8]===7||q[8]>=4&&q[12]>0
-  const {axes:[,side,up]}=geo.bounds(q)
+  const {axes:[axis,side,up]}=geo.bounds(q),cuts=geo.miters(q)
   const points=[],caps=[[],[]],rings=[[],[]]
   // Clip edges in camera space. A cap behind the eye still has a
   // visible barrel, and leaving the near plane must never erase it.
@@ -59,7 +59,8 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
    const a=q[6]*(board?(j<2?1:-1):Math.cos(j*Math.PI*2/n))
    const b=board?(q[12]||.12)*(j%2?1:-1):q[6]*Math.sin(j*Math.PI*2/n)
    for(let k=0;k<2;k++){
-    const pos=side.map((d,i)=>q[3*k+i]+d*a+up[i]*b-off[i])
+    const inset=cuts[k]?(k?-1:1)*geo.trim(q,cuts[k],a):0
+    const pos=side.map((d,i)=>q[3*k+i]+axis[i]*inset+d*a+up[i]*b-off[i])
     const v=toBasis(p.basis,[pos[0]-x,pos[1]-y,pos[2]-eye-p.h])
     rings[k].push(v)
     if(v[2]>=near)append(v,k)
@@ -465,7 +466,7 @@ function canSnapGroup(item){
 
 // Fit the actual cut surfaces, in the supporting timber's local frame.
 // A groove takes either the flat face or the narrow edge of a board.
-function timberCutFit(g,hit,q,flip=false){
+function timberCutFit(g,hit,q,flip=false,heldEnd){
  const t=hit.t,p=t.pose
  if(!p[12])return
  const {axes:[axis,side,up]}=g.bounds(p)
@@ -484,15 +485,7 @@ function timberCutFit(g,hit,q,flip=false){
  const end=hit.f>.5?1:0,step=g.miters(p)[end]
  const len=Math.hypot(...g.span(p)),slope=g.slope(step)
  if(!step||Math.abs(hit.f-end)*len>2*p[6]*Math.abs(slope)+.12)return
- const choices=g.miters(q).map((k,i)=>({k,i})).filter(({k})=>k)
- if(!choices.length)return
- const {k,i}=choices[flip?choices.length-1:0],sign=i?1:-1
- const n=g.unit(g.add(g.scale(axis,end?1:-1),g.scale(side,slope)))
- const normal=flip&&choices.length===1?g.scale(up,-1):up
- const dir=g.unit(g.add(g.scale(n,-sign),g.scale(g.cross(normal,n),g.slope(k))))
- const joint=g.add(g.at(p,end),g.scale(axis,(end?-1:1)*p[6]*Math.abs(slope)))
- const dist=Math.hypot(...g.span(q))/2-q[6]*Math.abs(g.slope(k))
- return pose('Miter',dir,normal,joint,g.scale(dir,-sign*dist))
+ return g.miterFit(p,end,q,heldEnd,flip)
 }
 
 // Follow only the contiguous row in the requested direction. A wall
@@ -705,11 +698,11 @@ function pickTimber(geo,targets,p,eye,u,v,points=false,ends=true){
   // A few screen pixels of forgiveness only on a complete miss. An
   // actual timber hit always wins, even between two adjacent endpoints.
   if(points&&ends&&!pick)for(const f of [0,1]){
-   const pt=geo.at(q,f),d=geo.sub(pt,from),depth=geo.dot(d,front)
+   const pt=geo.miterCenter(q,f),d=geo.sub(pt,from),depth=geo.dot(d,front)
    if(depth<=0||Math.hypot(pt[0]-x,pt[1]-y,pt[2]-eye-p.h)>bindReach())continue
    const residual=geo.sub(d,geo.scale(ray,depth))
    const px=Math.hypot(...residual)*innerHeight/(p.fov*depth)
-   if(px<miss){miss=px;nearby={ids:t.ids,f,offset:geo.sub(pt,geo.mid(q)).map(n=>Math.round(n*1000))}}
+   if(px<miss){miss=px;nearby={ids:t.ids,f,end:f,offset:geo.sub(pt,geo.mid(q)).map(n=>Math.round(n*1000))}}
   }
   const hit=timberRayHit(geo,q,from,ray,points?0:.012)
   if(!hit||hit.depth>=best)continue
@@ -718,8 +711,9 @@ function pickTimber(geo,targets,p,eye,u,v,points=false,ends=true){
   if(Math.hypot(point[0]-x,point[1]-y,point[2]-eye-p.h)>bindReach())continue
   best=lo;pick={ids:t.ids,f}
   if(points){
-   const end=ends&&Math.min(f,1-f)*Math.hypot(...geo.span(q))<Math.min(.12,t.cm*.002)
-   const pin=end?geo.at(q,f<.5?0:1):hit.point
+   const end=f<.5?0:1,run=geo.trim(q,geo.miters(q)[end],0)
+   if(ends&&Math.abs(f-end)*Math.hypot(...geo.span(q))<2*run+Math.min(.12,t.cm*.002))pick.end=end
+   const pin=pick.end==null?hit.point:geo.miterCenter(q,end)
    pick.offset=geo.sub(pin,geo.mid(q)).map(n=>Math.round(n*1000))
   }
  }
@@ -752,7 +746,7 @@ function createBinder(geo,shop,sound){
   let hint=warning||(effect?'Joined · '+effect.size+' pieces':chosen.length===2?'Ready to join':chosen.length?'Tap touching wood':'Tap the first piece')
   if(padMode&&!warning&&!effect)hint=pad.legend(chosen.length===2?'A  Join':chosen.length?'RT  Pick touching wood':'RT  Pick first piece')
   if(points&&!warning&&!effect){
-   hint=chosen.length===2?'Pull B to A':chosen.length?'Pick B · moves to A':'Pick A · stays here'
+   hint=chosen.length===2?(plan?.angle?'Miter · '+plan.angle+'°':'Pull B to A'):chosen.length?'Pick B · moves to A':'Pick A · stays here'
    if(padMode)hint=pad.legend((chosen.length===2?'A  ':'RT  ')+hint)
   }
   if(all&&!warning&&!effect)hint=batch?batch.members.length+' pieces · '+batch.seams.length+' new joints':(padMode?pad.legend('RT  '):'')+'Pick touching wood'
@@ -787,7 +781,9 @@ function createBinder(geo,shop,sound){
   if(same(a,b))return 'Already joined'
   if(shop.parts(a).length+shop.parts(b).length>shop.limit)return 'Too many pieces'
   if(points){
-   plan=shop.pull(a,b,chosen[0].offset,pick.offset)
+   const i=chosen[0].end,j=pick.end
+   plan=ends&&geo.miters(shop.pose(a))[i]&&geo.miters(shop.pose(b))[j]?
+    shop.pullMiter(a,b,i,j):shop.pull(a,b,chosen[0].offset,pick.offset)
    return plan.problem
   }
   if(!shop.connect(a,b))return 'Pieces must touch'
@@ -890,6 +886,7 @@ function createBinder(geo,shop,sound){
    const mint='#7dffdc',gold='#ffce68',marks=effect?.marks||chosen
    const at=pick=>{
     const q=shop.pose(read(pick))
+    if(points&&pick.end!=null)return project(geo.miterCenter(q,pick.end))
     return project(points?geo.add(geo.mid(q),pick.offset.map(n=>n/1000)):geo.at(q,pick.f))
    }
    const lit=new Set()

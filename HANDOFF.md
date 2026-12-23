@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 202
+## Start here · Build 203
+
+- Two 45° cut ends snap to a right angle by default. Aim at a bevel with Auto snap, bring the ends together in Nudge, or use Point to point with Snap ends. Flip fit chooses a straight splice in placement. Join fastens both seams when closing a square. Exact point picks and Snap Off still allow manual placement.
+- Hold Triangle or Y to nudge. Release, then hold again to toggle the camera for that pickup. A tap places the board. The usual walking camera preference stays unchanged.
+- The rigid fit and contact tests live in `public/joinery.js`. Journal 234 action 30 records the two chosen miter ends for point binding. Action 12 remains a translation for old saves. Run `node source/test-miter-fit.mjs`, `node source/test-binding.mjs`, `node source/test-saw.mjs` and `node source/test-pad.mjs`. Run `node source/test-crew.mjs` after building.
+
+## Build 202
 
 - Walk up the Roost ladder between the rails or approach a staircase on foot. The renderer alternates planted boots at the resolved changes of support. The camera eases the vertical motion separately from collision and aiming.
 - Run `node source/test-stair-motion.mjs`, `node source/test-walk-camera.mjs` and `node source/test-footwork.mjs`. See the [walking checks](docs/testing.md#walking-up-steps) for the routes and what to watch for.

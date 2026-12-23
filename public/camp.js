@@ -2006,11 +2006,11 @@ const fieldcraft=(()=>{
  // Keep the table a physical support. A workpiece placed here remains
  // independent of the furniture and can be picked up after every cut.
  const cuttingTable=t=>['craftTable','workTable','fieldTable'].includes(t?.item?.key)
- function cutPlacement(b,hit){
-  if(!hit||vertical||b.kind>1||b.source?.rig||b.source?.hinge||b.source===hit.t)return
+ function cutPlacement(b,hit,heldEnd,near){
+  if(!hit||vertical||b.kind>1||b.source?.rig||b.source?.hinge||!b.copy&&b.source===hit.t)return
   const t=hit.t,p=t.pose,q=b.pose||geo.pattern(b.kind||0,b.len,b.r,b.bark)[0]
-  let fit=timberCutFit(geo,hit,q,flip)
-  const bench=cuttingTable(t)&&counterAt(t,...hit.point)
+  let fit=timberCutFit(geo,hit,q,b.flipCut,heldEnd)
+  const bench=hit.point&&cuttingTable(t)&&counterAt(t,...hit.point)
   if(bench&&Math.abs(bench.z-hit.point[2])<.02){
    const {axes:[axis,,up]}=geo.bounds(p)
    if(up[2]<.9)return
@@ -2021,8 +2021,49 @@ const fieldcraft=(()=>{
   if(!fit)return
   const {center:[x,y,base],yaw,tilt,roll,mode,joint}=fit
   const plan=planBuild(x,y,b,0,p,{yaw,tilt,roll,base})
-  if(!geo.touching(plan.pose,p,.004))return
+  const index=b.group&&!b.single?shop.parts(b.source).indexOf(b.source):0
+  if(!geo.touching(plan.poses[index],p,.004))return
+  if(mode==='Miter'){
+   // Keep a nudge on its locked plane, including when an upper
+   // course passes directly over a lower course.
+   if(b.lock&&Math.abs(base-b.lock.base)>.002)return
+   const others=near||supports().filter(u=>!lifted(u)&&!u.board&&Math.abs(u.pose[0]-x)<32&&Math.abs(u.pose[1]-y)<32)
+   if(plan.poses.some(a=>others.some(u=>geo.touching(a,u.pose,-.002))))plan.problem=woodObstruction
+   plan.miter=fit
+   for(const u of others){
+    if(u===t)continue
+    const second=shop.seatedMiter(plan.poses[index],u.pose)
+    if(second&&Math.hypot(...geo.sub(second,joint))>.002){
+     plan.other=u;plan.second=second;break
+    }
+   }
+  }
   return {...plan,mode,joint,support:t,seat:p,bench:mode==='Cutting table'}
+ }
+ // Nudge tracks the grabbed point, not the crosshair. Test the actual
+ // ends before the rectangular wall sweep can push a bevel away.
+ function nearbyMiter(b,plan,near){
+  if(snapMode!=='Auto'||b.pin||!geo.hasMiter(b.pose))return
+  const q=plan.poses[b.group?shop.parts(b.source).indexOf(b.source):0]
+  let best
+  for(const [i,k] of geo.miters(q).entries()){
+   if(!k)continue
+   const a=geo.miterCenter(q,i)
+   for(const t of near){
+    const p=t.pose
+    if(!geo.hasMiter(p))continue
+    for(const [end,step] of geo.miters(p).entries()){
+     if(!step)continue
+     const delta=geo.sub(a,geo.miterCenter(p,end)),d=Math.hypot(...delta)
+     if(d>Math.min(.6,.12+p[6]+q[6])||best&&d>=best.d)continue
+     // A board stacked on top is a separate course, not a corner.
+     if(Math.abs(geo.dot(delta,geo.bounds(p).axes[2]))>=p[12]+q[12]-.002)continue
+     const fit=cutPlacement(b,{t,f:end},i,near)
+     if(fit?.miter)best={d,fit}
+    }
+   }
+  }
+  return best?.fit
  }
  function planBeam(x,y,b){
   openings.length=0
@@ -2431,6 +2472,8 @@ const fieldcraft=(()=>{
    const dz=groundLift(plan.poses,settle)
    if(dz>.0005||settle&&dz<-.0005&&dz>=-.16)plan=move(X,Y,plan.base+dz)
   }
+  const miter=nearbyMiter(b,plan,near)
+  if(miter)return miter
   // Stay at the original height. Only the very end of a rail can
   // attract a post. Do not recenter on the cursor or stack on a wall.
   if(b.nudge){
@@ -2444,6 +2487,14 @@ const fieldcraft=(()=>{
    }
    const slide=wallSlide(b,plan,near,grip,angles)
    if(slide)return slide
+   // Falling through to a loose join must not bury a cut end in
+   // another board. Free placement remains available with Snap Off.
+   if(snapMode==='Auto'&&plan.poses.some(q=>near.some(t=>
+      (geo.hasMiter(q)||geo.hasMiter(t.pose))&&geo.touching(q,t.pose,-.002)))){
+    if(grip.clear)return grip.clear
+    plan.problem=woodObstruction
+    return plan
+   }
    plan.support=near.find(t=>plan.poses.some(q=>geo.touching(q,t.pose,.025)))
    if(b.lock)plan.problem=checkFootprint(plan,b)
    return plan
@@ -3507,7 +3558,9 @@ const fieldcraft=(()=>{
     return true
    }
    const join=!next.bench&&(k==='joinPlace'||!!moving?.pin||next.attached)
-   if(join&&(!next.support||next.support!==preview?.support)){notify('Aim at the joint again');return true}
+   if(join&&(!next.support||next.support!==preview?.support||
+    (next.miter||preview?.miter)&&(next.miter?.end!==preview?.miter?.end||
+     next.miter?.heldEnd!==preview?.miter?.heldEnd||next.other!==preview?.other))){notify('Aim at the joint again');return true}
    // Releasing a prebuilt part in its original slot keeps its fastenings.
    // Do not replace it with a loose body or add a no-op to the journal.
    if(!join&&(moving?.source?.stock||moving?.nudge)&&!moving.copy&&next.pose&&
@@ -5089,7 +5142,22 @@ const fieldcraft=(()=>{
   }
   p.buildThird=selectionView()
   // Change only the projection. Keep the aim ray and locked height fixed.
-  if(moving?.nudge&&!p.buildThird)p.buildLens=.74+.38*smooth(.15,-.8,s.tilt||0)
+  if(moving?.nudge&&!p.buildThird){
+   p.buildLens=.74+.38*smooth(.15,-.8,s.tilt||0)
+   // A long cut board can run down past the bottom of the zoomed
+   // view. Widen just enough to keep its ends in frame near the feet.
+   if(geo.hasMiter(moving.pose)&&preview?.poses){
+    const [x,y]=alpine.local(p),eye=(s.feet??c[21])+p.h
+    const q=preview.poses[moving.group?shop.parts(moving.source).indexOf(moving.source):0]
+    if(q)for(const i of [0,3]){
+     const point=[q[i]-x,q[i+1]-y,q[i+2]-eye]
+     const [a,b,d]=p.basis.map(v=>geo.dot(v,point))
+     const margin=Math.max(q[6],q[12])
+     const span=Math.max((Math.abs(a)+margin)/aspect,Math.abs(b)+margin)
+     if(d>0)p.buildLens=Math.max(p.buildLens,Math.min(1.32,2.12*span/(d*1.235)))
+    }
+   }
+  }
   if(!(p.buildThird??s.third)){pullback=0;lastFrameTime=s.time;return}
   const item=carrying(),plan=item&&axeOut()&&!panel&&!paused&&preview
   if(!plan&&!pullback)return
@@ -5244,7 +5312,8 @@ const fieldcraft=(()=>{
    return
   }
   if(key.startsWith('mode-')||key==='flip'){
-   if(key==='flip')flip=!flip
+   if(key==='flip'&&(preview?.miter||preview?.mode?.startsWith('Groove')))item.flipCut=!item.flipCut
+   else if(key==='flip')flip=!flip
    else{
     snapMode=key.slice(5)
     if(item?.nudge&&!['Auto','Off'].includes(snapMode)){
@@ -5486,6 +5555,8 @@ const fieldcraft=(()=>{
    if(preview.posts)hint=preview.short?'One end · '+(preview.fit-item.len).toFixed(2)+' m short':preview.over?'Trim '+((item.len-preview.fit)/2).toFixed(2)+' m per end':'Between posts · '+preview.fit.toFixed(2)+' m'
    if(gamepad&&s.wings&&!fine&&!preview.snap&&!outOfView)hint=pad.legend('Hold A / B · Fly ↑ ↓')
    if(item.nudge&&!fine&&!item.lock&&!outOfView)hint=gamepad?'Right stick · Slide':'Drag to slide'
+   if(preview.miter)hint='Miter · '+(preview.miter.angle?preview.miter.angle+'°':'Straight')
+   if(item.nudge&&gamepad&&!fine&&!outOfView)hint+=pad.legend(' · Hold Y for '+(selectionView()?'1st':'3rd')+' person')
    if(fine?.stickGrip)hint='Turn '+Math.round(fine.yaw)+'° · Tilt '+Math.round(fine.tilt)+'°'
    if(preview.wallFit)hint='Both posts · '+preview.fit.toFixed(2)+' m'
    if(preview.wallSlide)hint='Against wall · Slide or pull back'
@@ -5556,7 +5627,7 @@ const fieldcraft=(()=>{
     if(count>1)actions+=button('KeyC','Copies ×'+moving.remaining,'copy',moving.remaining>1)
    }
    if(!vertical)actions+=button('turn',fine&&[2,4,5].includes(axisIndex)?'45°':'90°','turn')
-   if(!(gamepad&&fine))actions+=button('snap',item.nudge?(snapMode==='Off'?'Snap · Off':'Snap · Posts'):gamepad?'Snap · '+snapMode:'Snap','snap',drawer==='snap')
+   if(!(gamepad&&fine))actions+=button('snap',item.nudge?(snapMode==='Off'?'Snap · Off':'Snap · Auto'):gamepad?'Snap · '+snapMode:'Snap','snap',drawer==='snap')
    if(gamepad&&!fine&&['Side','Corner'].includes(snapMode))actions+=button('flip','Flip')
    if(!gamepad||!canLock())actions+=button('KeyR',fine?'Free aim':'Adjust',fine?'aim':'tune',!!fine)
    if(outOfView)actions+=button('find','Find','aim')
@@ -5566,8 +5637,8 @@ const fieldcraft=(()=>{
     else if(preview.endFit)actions+=buildButton('KeyF',(gamepad?pad.legend('RT')+' · ':'')+'Fit ends','join',true)
     else if(preview.peg)actions+=buildButton('KeyF',(gamepad?pad.legend('RT')+' · ':'')+'Pin end','join',true)
     else if(!preview.problem)actions+=button('KeyF',preview.rack?'Store log':'Place','place')
-    if(preview.mode==='Miter'||preview.mode?.startsWith('Groove'))actions+=button('flip','Flip fit','flip',flip)
-    if(preview.support&&!preview.bench&&!preview.endFit&&!preview.posts&&!preview.problem)actions+=button('joinPlace',preview.mode==='Both ends'?'Join both':'Join','join')
+    if(preview.mode==='Miter'||preview.mode?.startsWith('Groove'))actions+=button('flip','Flip fit','flip',!!item.flipCut)
+    if(preview.support&&!preview.bench&&!preview.endFit&&!preview.posts&&!preview.problem)actions+=button('joinPlace',preview.mode==='Both ends'||preview.miter&&preview.other?'Join both':'Join','join')
    }
    }
   }else{
