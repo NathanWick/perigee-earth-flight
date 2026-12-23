@@ -404,13 +404,17 @@ function lineElement(name,value){let el=document.createElement(name);el.textCont
 function atlasDestinations(){
  return new Set([...systemMembers(selectedBody),...systemMembers(s.body),0,100+4*3450132])
 }
+function driveBlocked(id){return s.trip?'In transit':s.homing?'Returning home':s.climb?'Dismount first':s.body===id?'Current location':''}
+function driveLabel(id){
+ return (s.walk&&s.wings&&!s.riding&&solid(id)?'Fly in suit to ':s.walk?'Board & fly to ':'Fly to ')+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s'
+}
 function listAtlas(){
  const id=selectedBody,info=document.createElement('div')
  info.append(lineElement('strong',titleOf(id)),lineElement('span',describe(id)))
  $('featured').replaceChildren(glyph(id),info)
- const reason=s.trip?'In transit':s.homing?'Returning home':s.climb?'Dismount first':s.body===id?'Current location':''
+ const reason=driveBlocked(id)
  $('engage').disabled=!!reason
- $('engage').textContent=reason||((s.walk&&s.wings&&!s.riding&&solid(id)?'Fly in suit to ':s.walk?'Board & fly to ':'Fly to ')+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s')
+ $('engage').textContent=reason||driveLabel(id)
  lunarSky.offer(id)
  const list=$('worldList');list.replaceChildren()
  const entries=atlasDestinations()
@@ -530,16 +534,20 @@ const journal=(()=>{
  }
 })()
 $('speciesSearch').oninput=()=>{category='All';journal()}
-function openPanel(next){
+// A panel opens as a dial. Its page remains as the list view, for typing a
+// search and for controls that a search result points to.
+function openPanel(next,list=false){
  if(next!=='zooMap'&&typeof park!=='undefined'&&park.watching)park.stopWatching()
  if(next&&typeof trail!=='undefined')trail.stopBeam?.()
  if(next!=='chartPanel')$('drawer').classList?.remove?.('bigMap')
  if(next&&typeof landingSpeed!=='undefined')landingSpeed.close()
  if(typeof companions!=='undefined')companions.arm(false)
  if(document.pointerLockElement)document.exitPointerLock()
- panel=next;keys={};drag=null
+ const dial=next&&!list&&globalThis.panelDial?.has(next)?next:''
+ panel=dial?'':next;keys={};drag=null
  $('drawer').hidden=!panel
  for(const id of ['atlas','chartPanel','party','guideBook','hangar','reserves','bonds','zooMap'])$(id).hidden=id!==panel
+ if(dial)return panelDial.open(dial)
  if(!panel)return
  const travel=['atlas','chartPanel','reserves'].includes(panel)
  $('travelTabs').hidden=!travel
@@ -560,7 +568,8 @@ function openPanel(next){
 function togglePanel(id){openPanel(panel===id?'':id)}
 function launchDrive(id){
  if(!validBody(id)||s.homing||s.trip||s.climb||id===s.body)return
- if(waitForMaps(()=>{if(panel==='atlas'&&selectedBody===id)launchDrive(id)}))return
+ const from=panel
+ if(waitForMaps(()=>{if(panel===from&&selectedBody===id)launchDrive(id)}))return
  const suit=s.walk&&s.wings&&!s.riding&&!s.swim&&!s.rover&&solid(id)
  // Boarding opens the chase camera. A pilot already aboard keeps the view.
  const aboard=!s.walk
@@ -627,7 +636,7 @@ function expeditionHUD(){
  if(s.rover){
   const b=s.rover
   if(b.sub)$('summit').textContent=submarine.readout()
-  const motion=b.sub?'':b.toppled?' · Rolled over':b.beached?(pad.using?' · RT push':' · W push'):!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
+  const motion=b.sub?'':b.toppled?' · Rolled over':b.beached?(pad.using?pad.legend(' · RT push'):' · W push'):!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
   $('zone').textContent=(b.sub?'Submarine · ':b.ski?'Jet ski · ':b.leveler?'Ground leveler · Blade '+(b.plow?'down':'up')+' · ':b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up')+' · ':b.roadster?'Roadster · ':'Cybertruck · ')+Math.round(s.v*3.6)+' km/h'+(b.grapple?' · Grapple':'')+motion
  }
  else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
@@ -696,7 +705,7 @@ $('atlasButton').onclick=()=>togglePanel('atlas')
 $('location').onclick=()=>togglePanel(s.body===0?'reserves':'atlas')
 for(const route of ['atlas','reserves']){
  const tab=$('travelTabs').querySelector('[data-route="'+route+'"]')
- tab.onclick=()=>openPanel(route)
+ tab.onclick=()=>openPanel(route,panel!=='chartPanel')
 }
 $('crewButton').onclick=()=>togglePanel('party')
 $('close').onclick=()=>openPanel('')

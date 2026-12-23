@@ -261,10 +261,47 @@ globalThis.godMode=(()=>{
    }
   }
  }
+
+ // A power is in hand, so LB opens the powers and B puts it away.
+ const padPowers=()=>usingPad&&editing&&!dial()&&!globalThis.garden?.choosing&&
+  !(tool===6&&(globalThis.worldEvents?.locked||globalThis.worldEvents?.planning))
+ // The controller button that does the same as an on-screen one right now,
+ // or nothing. Keep this beside padInput and change them together.
+ function button(id){
+  const events=globalThis.worldEvents,wheel=!!dial(),disaster=editing&&!wheel&&tool===6,terrain=editing&&!wheel&&tool<6
+  if(transition?.exit||placesOpen)return ''
+  const busy=!!incoming||!!draft.length
+  switch(id){
+   case 'godToggle':return !editing?readOnly?'':'LB':padPowers()?'B':menuOpen&&!lastAction?'B':''
+   // L3 is the safety switch while a disaster is in hand.
+   case 'godSitesToggle':return disaster&&!events?.locked?pad.touchpad?'Touchpad':'':'L3'
+   case 'godHome':return wheel||terrain&&tool===5||disaster?'':'X'
+   case 'godBack':return editing?'L3 + R3':'B'
+   case 'godParent':return padPowers()?busy?'':'LB':'B'
+   case 'godLayout':return wheel?'RB':''
+   case 'godRepeat':return wheel?'LB':''
+   case 'dialCore':return wheel?'A':''
+   case 'godSmall':return terrain?'↓':''
+   case 'godBig':return terrain?'↑':''
+   case 'godUndo':return terrain?'Y':''
+   case 'godApply':return terrain?'RT':''
+   case 'godFlow':return terrain&&tool===5?'X':''
+   case 'eventUndo':return disaster&&!events?.canStage&&!(events?.active&&!events.quick)?'Y':''
+   case 'eventWatch':return disaster?'RT':''
+   case 'eventSpeed':return disaster&&!events?.locked?'X':''
+   case 'eventHarm':return disaster&&!events?.locked?'L3':''
+   case 'eventCount':return disaster&&!events?.locked&&events?.index===1?'← →':''
+   case 'eventMap':return disaster&&events?.locked?'X':''
+   case 'eventAdd':return disaster&&events?.canStage?'Y':''
+   case 'eventEnd':return tool===6&&!menuOpen&&!events?.canStage?'Y':''
+  }
+  return ''
+ }
  function guide(){
   const wheel=dial(),n=count(),i=index(),events=globalThis.worldEvents
   $('godSection').textContent=worldOpen?'World':menuOpen?'God mode':terrainOpen?'Shape terrain':tool===6?'Disasters':tool===7?'Garden':brushes[tool][0]
-  $('godParent').textContent=menuOpen?'‹ Map':'‹ Back'
+  // With a power in hand LB opens the powers, while B puts the power away.
+  $('godParent').textContent=menuOpen&&!lastAction?'‹ Map':padPowers()?'‹ Powers':'‹ Back'
   if(editing&&!wheel&&tool===6&&events&&!events.locked&&!events.picking)
    rememberPower({tool,event:events.index,name:events.options()[events.index]})
   if(editing&&!wheel&&tool<6)rememberPower({tool,name:brushes[tool][0]})
@@ -298,7 +335,7 @@ globalThis.godMode=(()=>{
   if(wheel)help=usingPad?'R Aim · A select · B back':'Arrows · Enter · Esc'
   if(wheel&&layout!==0)help=usingPad?'D-pad choose · A select · B back':layout===2?'1–'+n+' choose · Esc back':layout===4?'Click a command · Esc back':'Arrows · Enter · Esc'
   if(wheel)help+=usingPad?' · RB layout':' · M layout'
-  if(usingPad&&editing&&!wheel)help='LB Powers · RT '+(tool===6&&events?.locked?'Lookout · X Run':tool===5?'Point · X Carve':'Use')+' · LT Zoom out · LT + R↑ In · B Holster'+(events?.canStage?' · Y Add target':tool<6?' · ↑↓ Size · Y Undo':'')
+  if(usingPad&&editing&&!wheel)help='LB Powers · RT '+(tool===6&&events?.locked?'Lookout · X Run':tool===5?'Point · X Carve':'Use')+' · LT Zoom out · LT + R↑ In · B '+(tool===7&&globalThis.garden?.choosing?'Back':'Holster')+(events?.canStage?' · Y Add target':tool<6?' · ↑↓ Size · Y Undo':'')
   if(usingPad&&editing&&!wheel&&tool===6&&events&&!events.locked)help='RT Cast · Y Undo · ↑↓ Power'+(events.index===1?' · ←→ Drops':'')+' · LB Powers · LT Zoom out · LT + R↑ In'
   $('eventGround').textContent='Ground view · '+(!usingPad?'R':typeof pad!=='undefined'?pad.legend('RB'):'RB')
   if(usingPad&&editing&&typeof pad!=='undefined')help=pad.legend(help)
@@ -330,7 +367,7 @@ globalThis.godMode=(()=>{
   if(tool<6&&!terrainOpen)return select(tool,true)
   categoriesMenu()
  }
- $('godParent').onclick=back
+ $('godParent').onclick=()=>padPowers()?categoriesMenu():back()
  $('dialCore').onclick=choose
  function setEditing(on){
   draft.length=0;dragging=null
@@ -916,6 +953,8 @@ globalThis.godMode=(()=>{
   if(edge[1]&&transition?.exit)return finish()
   const armed=editing&&!dial()&&!transition
   const staging=tool===6&&(globalThis.worldEvents?.locked||globalThis.worldEvents?.planning)
+  // An open seed list goes back a page before B puts the hands away.
+  if(edge[1]&&armed&&tool===7&&globalThis.garden?.back?.())return guide()
   if(edge[1])return armed&&!staging?setEditing(false):back()
   // Create / View names what is in view while a power is in hand. L3 and
   // the touchpad still open Places.
@@ -1684,5 +1723,5 @@ globalThis.godMode=(()=>{
   ctx.restore()
  }
  setReveal(reveal)
- return {guide,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get armed(){return !!pose&&editing&&!transition&&!dial()},get camera(){return pose}}
+ return {guide,button,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get moving(){return !!transition},get armed(){return !!pose&&editing&&!transition&&!dial()},get camera(){return pose}}
 })()

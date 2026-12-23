@@ -35,7 +35,11 @@ Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disp
 Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
 ## Clock Square dragon
 
+`node source/test-button-labels.mjs` checks that every controller label stands on a button the game still has, names a real key and goes away with the controller. `node source/test-button-labels-play.mjs [address] [part/parts]` opens every menu, tool and God mode screen in a running game and compares pressing each labelled key with clicking the control. Set `PLACES=god,menu` for a few screens. Set `PAD` on it, or on `test-overlap-play.mjs`, to play with a named controller.
+
 `node source/test-crouch.mjs` walks the real engine under a low beam, tries to stand there, comes out and stands, and checks speed, jumping and running.
+
+`node source/test-parkour.mjs` climbs a metre block, is refused by two, steps down, vaults a rail walking and running, and stands on a boulder. It also checks that palms stay on the edge and the lens never jumps.
 
 `node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, the clear ground in front, and that it follows the city to its second site. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs, circle it, and wait about 50 seconds for it to stretch and yawn.
 
@@ -217,6 +221,8 @@ The game models water locally in metre cells and carries changes farther downstr
 | `node source/test-leveler.mjs` | Drive the ground leveler over a slope, down to a lower height, up to a higher one and into a steep hill. The lane ends flat at the set height, flat ground adds no edits, joined timber stops the blade, and saves and replays match. |
 | `node source/test-houses.mjs` | Build post, log and kit houses with controller actions on level, sloping and steep ground. Every part must join, stay still and reload the same. |
 | `node source/test-rolling-copy.mjs` | Copy, hold on to, place and lift a log and a joined pair while they still roll down a slope. |
+| `node source/test-build-reach.mjs` | Set log walls and stacked posts up to 13 m and more from one spot on the ground. |
+| `node source/test-driven-posts.mjs` | Set posts free or drive them in, plumb and leaning, hang a wall on them, copy it, dig a post out and reload. |
 | `node source/test-house.mjs` | Harvest, copy and assemble a cabin, reload it, then open the door and enter. |
 | `node source/test-collisions.mjs` | Live trunks, stumps and removed stumps have distinct contact volumes. |
 | `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |

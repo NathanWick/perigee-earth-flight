@@ -258,7 +258,7 @@ const buggy=(()=>{
    q.rover=b;q.third=true;q.tilt=.24;q.scoped=q.falling=q.swim=false
    q.dive=q.east=q.north=q.v=q.jump=q.jv=0
    b.z=q.feet=m.terrainLevel(x,y)
-   return notify(typeof pad!=='undefined'&&pad.using?'RT throttle · LT reverse · A carve':'W throttle · S reverse · Space carve')
+   return notify(typeof pad!=='undefined'&&pad.using?pad.legend('RT throttle · LT reverse · A carve'):'W throttle · S reverse · Space carve')
   }
   const {avg,grade,bank}=contact(q,b,m)
   if(Math.abs(avg-z)>1.1||Math.abs(grade)>.9||Math.abs(bank)>.8)return notify('Find flatter ground for the truck')

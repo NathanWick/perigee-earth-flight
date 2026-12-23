@@ -9,14 +9,14 @@
 <link rel="preload" as="image" href="./no-mans-craft.webp">
 <link rel="stylesheet" href="./app.css?v=142">
 <link rel="stylesheet" href="./camp.css?v=246">
-<link rel="stylesheet" href="./catalog.css?v=171">
+<link rel="stylesheet" href="./catalog.css?v=267">
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=253">
+<link rel="stylesheet" href="./play.css?v=267">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=253"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=266">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=267">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=255">
@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
 <link rel="stylesheet" href="./instruments.css?v=195">
+<link rel="stylesheet" href="./button-labels.css?v=267">
 </head>
 <body class="parked walking">
 <div id="geoFilm" hidden role="dialog" aria-modal="true" aria-label="Earth fast travel">
@@ -328,12 +329,12 @@
  <small>DIFFICULTY</small>
  <div id="levels"><button value="0">Explorer</button><button value="1">Pilot</button><button value="2">Expert</button></div>
  <p id="difficultyNote"></p>
- <button id="level" data-icon="plane" role="switch"><span>Level flight<em>Right-drag to steer. Space climbs and X descends.</em></span><i></i></button>
+ <button id="level" data-icon="plane" role="switch"><span>Level flight<em data-pad-text="The right stick steers. RT climbs and LT descends.">Right-drag to steer. Space climbs and X descends.</em></span><i></i></button>
  <button id="heavy" data-icon="shield" role="switch"><span>Heavy armor<em>Absorbs 81% of damage until depleted.</em></span><i></i></button>
  <button id="invulnerable" data-icon="star" role="switch"><span>Invincible<em>Crash through structures without taking damage.</em></span><i></i></button>
  <button id="deckHome" data-icon="home">Land at Pinecrest &amp; repair</button>
  <button id="repair" data-icon="wrench">Repair ship</button>
- <p>Press Z to undo the last impact. At zero hull, rescue brings your ship home.</p>
+ <p data-pad-text="At zero hull, rescue brings your ship home.">Press Z to undo the last impact. At zero hull, rescue brings your ship home.</p>
 </div>
 <div id="chartPanel" hidden>
 <div id="geoPosition"><div><strong id="geoYou"></strong><span id="geoRange"></span></div></div>
@@ -605,6 +606,17 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="267">
+   <h3>Climb, vault and fall like a person</h3>
+   <p>Walk into a ledge or rock up to shoulder height and you put your hands on it, pull up and step onto the top. Walk or run at a fence and you vault it. Stepping down, one hand stays on the edge. You see all of it in first and third person.</p>
+   <p>In a long fall your arms and legs work for balance, and your knees take the landing. Running has bent arms and a longer stride. Boulders are now solid, so you climb over them. Two meters is still a wall.</p>
+   <h3>Build higher, and drive posts into the ground</h3>
+   <p>Look up and keep stacking: walls and pillars now go up well past your head while you stand on the ground.</p>
+   <p>A post can be set free or driven in. With a post in hand, D-pad down drives it in and D-pad up sets it free. Three blows of the axe sink it about a foot. It then keeps its angle and holds still, whatever you attach to it.</p>
+   <h3>Travel on a dial, and buttons beside every choice</h3>
+   <p>Travel and Planets now open as a dial, like the quick wheel. Pick a kind of place, then where to go. Press the same button again to close it, or choose List view for the old page with search.</p>
+   <p>With a controller in hand, the button sits beside the word in every menu: Back ○, Resume Options, Places L3. The names match your controller, PlayStation or Xbox, and step aside for the mouse or keyboard.</p>
+  </article>
   <article data-release="266">
    <h3>More tool sizes, and houses you can live in</h3>
    <p>The laser, the brush and God mode have many more sizes, each about a fifth larger than the last. Digs can now be 4, 5, 7 or 8 m, the brush goes down to 1 m, and Clear has every range in between. Hold D-pad up or down, or [ or ], to run through them.</p>
@@ -1710,7 +1722,7 @@
  </div>
  <div id="worldMessage" role="alert"></div>
  <div id="worldShelf"></div>
- <p>Save now creates a restore point that autosave leaves alone. Select another save and press X to delete it. Dev worlds reset on reload. Export to keep a backup.</p>
+ <p>Save now creates a restore point that autosave leaves alone. Select another save and press <span data-pad-text="X">X</span> to delete it. Dev worlds reset on reload. Export to keep a backup.</p>
 </div>
 <div id="accountPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Online save</div>
@@ -1803,9 +1815,9 @@
  <p>Choose how much water to pour. Gold marks your spot.</p>
  <div class="waterChoices"><button data-rain="100">Pool<small>100 m³</small></button><button data-rain="600" aria-pressed="true">Surge<small>600 m³</small></button><button data-rain="2400">Deluge<small>2,400 m³</small></button></div>
  <div class="optionGrid"><button id="rainGo">Enable &amp; drop water</button><button id="rainSwitch">Enable water mode</button><button id="rainReset">Clear water</button></div>
- <p>Pour with <b>.</b> or X + ↑. Exit with Shift + . or X + ↓. Clear water removes pours and refills lakes.</p>
+ <p><span data-pad-text="Pour with X + ↑. Exit with X + ↓.">Pour with . and exit with Shift + .</span> Clear water removes pours and refills lakes.</p>
  <div data-foot><h3>Earthworks</h3><div class="waterChoices"><button data-shovel="Dig">Dig</button><button data-shovel="Fill">Fill</button><button data-shovel="Level">Level</button></div>
- <p>Press 9 or LT to cycle laser modes. Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet. Adjust the ground width on foot or in flight with [ and ], D-pad down and up, or tap − and +. Cliff and tunnel shots follow the beam.</p></div>
+ <p><span data-pad-text="Press LT to cycle laser modes.">Press 9 to cycle laser modes.</span> Dig opens channels and tunnels. Fill adds soil. Level matches the ground beneath your feet. Adjust the ground width on foot or in flight with <span data-pad-text="D-pad down and up">[ and ]</span>, or tap − and +. Cliff and tunnel shots follow the beam.</p></div>
 </div>
 <div id="editPage" class="menuPage" hidden>
  <div class="editBar"><button data-page="">‹ Dev lab</button><strong id="editCount"></strong><button id="editScope" hidden>Mine</button></div>
@@ -2021,8 +2033,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 </dialog>
 <template id="gameFiles">
 <script src="./cinema.js?v=193"></script>
-<script src="./catalog.js?v=229"></script>
-<script src="./menu-art.js?v=166"></script>
+<script src="./catalog.js?v=267"></script>
+<script src="./menu-art.js?v=267"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./hud-room.js?v=253"></script>
 <script src="./chart.js?v=253"></script>
@@ -2032,11 +2044,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
 <script src="./atmosphere.js?v=264"></script>
-<script src="./physics.js?v=258"></script>
+<script src="./physics.js?v=267"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=258"></script>
+<script src="./universe.js?v=267"></script>
 <script src="./scene.js?v=234"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
@@ -2048,7 +2060,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./metro.js?v=265"></script>
 <script src="./collapse.js?v=265"></script>
 <script src="./footprints.js?v=262"></script>
- <script src="./alpine.js?v=266"></script>
+ <script src="./alpine.js?v=267"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=263"></script>
 <script src="./instruments.js?v=263"></script>
@@ -2058,48 +2070,49 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=169"></script>
-<script src="./expedition.js?v=258"></script>
-<script src="./forge.js?v=266"></script>
+<script src="./expedition.js?v=267"></script>
+<script src="./forge.js?v=267"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./cabin.js?v=238"></script>
-<script src="./reserves.js?v=190"></script>
+<script src="./cabin.js?v=267"></script>
+<script src="./reserves.js?v=267"></script>
 <script src="./trials.js?v=207"></script>
 <script src="./herd.js?v=198"></script>
-<script src="./sanctuary.js?v=197"></script>
+<script src="./sanctuary.js?v=267"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./companions.js?v=248"></script>
 <script src="./session.js?v=244"></script><script src="./coop.js?v=252"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=243"></script>
-<script src="./timber-physics.js?v=264"></script>
+<script src="./timber-physics.js?v=267"></script>
 <script src="./aim-dock.js?v=207"></script>
-<script src="./builder.js?v=243"></script>
+<script src="./builder.js?v=267"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./farmland.js?v=245"></script>
-<script src="./commons.js?v=245"></script>
+<script src="./commons.js?v=267"></script>
 <script src="./village-doors.js?v=266"></script>
-<script src="./camp.js?v=266"></script>
-<script src="./controller.js?v=266"></script>
+<script src="./camp.js?v=267"></script>
+<script src="./controller.js?v=267"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=266"></script><script src="./giants.js?v=258"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=258"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=266"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=258"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=266"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=267"></script><script src="./giants.js?v=258"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=258"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=267"></script><script src="./flood.js?v=267"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=266"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=258"></script>
 <script src="./submarine.js?v=171"></script>
-<script src="./bodies.js?v=236"></script><script src="./buggy.js?v=265"></script>
+<script src="./bodies.js?v=236"></script><script src="./buggy.js?v=267"></script><script src="./parkour.js?v=267"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=209"></script>
 <script src="./event-watch.js?v=264"></script>
 <script src="./wildlife-clock.js?v=236"></script>
-<script src="./quick-find.js?v=238"></script>
+<script src="./quick-find.js?v=267"></script>
+<script src="./dials.js?v=267"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=248"></script>
+<script src="./garden.js?v=267"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./wildfire.js?v=238"></script>
 <script src="./world-events.js?v=263"></script>
-<script src="./god.js?v=266"></script>
+<script src="./god.js?v=267"></script>
 <script src="./quest-film.js?v=238"></script>
-<script src="./lessons.js?v=258"></script>
+<script src="./lessons.js?v=267"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>
@@ -2112,6 +2125,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=253"></script><script src="./pocket.js?v=248"></script>
 <script src="./game-update.js?v=239"></script>
+<script src="./button-labels.js?v=267"></script>
 <script src="./play-time.js?v=259"></script>
 <script src="./fix-desk.js?v=255"></script>
 </template>
