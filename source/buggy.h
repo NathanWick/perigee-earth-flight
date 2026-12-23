@@ -187,6 +187,7 @@ void console(const Rig &g,int style){
 #include "garage-ski.h"
 }
 void buggy(V eyePoint,const float *pilot=grove::pilot){
+ Supple body;supple=false;
  const float yaw=pilot[5],grade=pilot[6],bank=pilot[7];
  V f0={sin1(yaw),cos1(yaw),0},r0={cos1(yaw),-sin1(yaw),0},up={0,0,1};
  V f=norm(f0+up*grade),r=norm(r0+up*bank-f*dot(f,r0+up*bank)),u=cross(r,f);

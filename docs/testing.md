@@ -114,6 +114,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 ## Characters and controls
 
 - `source/test-anatomy.mjs` exercises all 137 species at three poses. `source/test-expressions.mjs` keeps stride fixed for 102 terrestrial and flying rigs, then samples eight close-ups through a blink cycle. Inspect the portraits after running `node source/gallery.mjs` and compare the eyes, feet and accessories with a moving animal.
+- `source/test-figures.mjs` draws co-op friends near and far, checks that the local player pose returns unchanged, and checks that each held tool has its own grip.
 - Run `source/test-rangers.mjs` and visit the three rangers in Gilbert. Watch a greeting, leave and return. Check the helmet, hands and boots from both sides.
 - On foot and aboard, press Tab, use arrows and Enter, then Esc to back out of a category. Check that Tab still advances focus in the pause menu.
 
