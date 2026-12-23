@@ -222,7 +222,9 @@ const forge=(()=>{
  // chase boom follows the reticle without extending the tool's reach.
  function shovelRay(){
   const [x,y]=alpine.local(s),pitch=s.tilt||0
-  const camera=shovelCamera?.actor===s&&Math.abs(s.time-shovelCamera.time)<.18?shovelCamera:null
+  // A pickaxe lands a fifth of a second after the press. On a slow screen
+  // it must still land where the outline was, not beside it.
+  const camera=shovelCamera?.actor===s&&Math.abs(s.time-shovelCamera.time)<(shovelCamera.pick?.6:.18)?shovelCamera:null
   const current=camera&&camera.yaw===s.yaw&&camera.pitch===pitch
   const [u,v,w]=current?camera.direction:[Math.sin(s.yaw)*Math.cos(pitch),Math.cos(s.yaw)*Math.cos(pitch),-Math.sin(pitch)]
   const eye=(s.feet??m.elevation(x,y))+(current?camera.height:1.72+(s.jump||0)-(s.crouch||0))
@@ -315,7 +317,18 @@ const forge=(()=>{
  }
  function rockStamp(hit,feet,crafted,hand,w,beam=false){
   const face=hit.length===13
-  const [a,b,impact,i,j,nx,ny,nz,d,h=impact]=hit
+  let [a,b,impact,i,j,nx,ny,nz,d,h=impact]=hit
+  // Rounded corners let a floor or roof face stand almost upright at the
+  // end of a bore. Judge it by the wall that the player sees, and cut the
+  // solid column behind it instead of a slot in the floor or roof.
+  if(face&&nz&&Math.abs(hit[12])<.6){
+   const east=Math.abs(hit[10])>Math.abs(hit[11]),u=east?Math.sign(hit[10]):0,v=east?0:Math.sign(hit[11])
+   const behind=m.digVolume(i-u+1,j-v+1,Math.round((impact-.1)*100),33)
+   const cells=new Int32Array(m.memory.buffer,m.digSlices(),behind*4)
+   for(let k=0;k<behind*4;k+=4)if(cells[k]===i-u&&cells[k+1]===j-v&&!m.modified(i-u,j-v)){
+    i-=u;j-=v;nx=u;ny=v;nz=0;h=impact;break
+   }
+  }
   if(m.modified(i,j))return {error:'Build protected'}
   let x=i+Number(nx<0||!nx&&a-i>=.5),y=j+Number(ny<0||!ny&&b-j>=.5)
   const close=hand&&d<=4.55
@@ -330,6 +343,13 @@ const forge=(()=>{
   // A passage stamp is 2.65 m tall. Centre a laser cut on the ray
   // within its owning span, independent of the shooter's foot height.
   const z=floor?h-(crafted?.50:.35):roof?h-.12:beam?h-1.325:steps?feet+.52:Math.min(h-.12,Math.max(feet,h-2.4))
+  // The foot of a bank slopes up inside the cell in front of the wall. From
+  // eye level that cell looks open, yet it would leave a sill across the hole.
+  if(op===34&&(!beam||beamSize===1||beamSize===2)&&!m.shaftAt(i+nx,j+ny)&&!m.modified(i+nx,j+ny)){
+   const sill=m.elevation(i+nx+.5,j+ny+.5)
+   // In a cave this is the hill overhead, far above the aim.
+   if(sill>z+.53&&sill<=h){x+=nx;y+=ny}
+  }
   let value=Math.round(z*100)
   if(beam&&beamSize!==2&&value>=-1500000&&value<=900000){
    if(beamSize===0){x=i;y=j}
@@ -341,7 +361,9 @@ const forge=(()=>{
   const cells=new Int32Array(m.memory.buffer,m.digSlices(),n*4)
   let owner=false
   for(let k=0;k<n*4;k+=4)if(cells[k]===i&&cells[k+1]===j){owner=true;break}
-  if(!owner)return {error:'Protected or empty rock'}
+  // A natural hollow behind an uncut bank is not drawn until it is opened,
+  // so the bank still shows a wall there. Let the stroke break through it.
+  if(!owner&&(m.soilAt(i+.5,j+.5)<.93||m.shaftAt(i,j)))return {error:'Protected or empty rock'}
   const len=Math.hypot(nx,ny,nz)
   return {x,y,z:floor?h:z,value,op,steps,roof,d,face:[a,b,impact],
    normal:face?Array.from(hit.subarray(10,13)):[nx/len,ny/len,nz/len]}
@@ -589,15 +611,66 @@ const forge=(()=>{
   fieldcraft.wakeGround?.(x,y,7)
   notify('Soil leveled · Check the preview')
  }
+ // The bank of a trench is one steep triangle between two metre nodes, so
+ // the ground under the reticle can belong to a column whose centre is open.
+ function steepAt(x,y){
+  const h=m.terrainLevel
+  return Math.hypot(h(x+.5,y)-h(x-.5,y),h(x,y+.5)-h(x,y-.5))>1.2
+ }
+ // One plan for the pickaxe outline and its strike. Open ground takes a
+ // scoop. A bank, cave or shaft shares the shovel's rock stamp, which
+ // finds the solid column behind the visible face.
+ function mineTarget(){
+  if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb)return null
+  const ray=shovelRay(),t=fieldcraft.inspect(4.5,null,ray)
+  const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v),open=m.ceiling(u,v,feet)>=9999
+  let stamp
+  if(t){
+   if(t.id>9||!t.id)return t
+   if(m.modified(Math.floor(t.i),Math.floor(t.j)))return {...t,error:'Build protected'}
+   const x=Math.round(t.i),y=Math.round(t.j)
+   const outside=open&&t.z>m.elevation(t.i,t.j)-.3&&!m.shaftAt(t.i,t.j)&&!m.shaftAt(x,y)&&(ray.w<-.85||!steepAt(t.i,t.j))
+   if(outside){
+    const at={x,y,z:t.z,d:t.d,face:[t.i,t.j,t.z]}
+    if(t.depth<3&&m.rockCover(x,y)>0&&Math.abs(m.elevation(x,y)-t.z)<.7)stamp={...at,op:32,value:-50}
+    else{
+     const value=Math.round((t.z-.44)*100)
+     if(m.digVolume(x,y,value,33))stamp={...at,op:33,value}
+    }
+   }
+  }
+  if(!stamp){
+   // A bank not cut before has no drawn columns yet. The first solid one
+   // can stand up to a metre behind its slope.
+   stamp=rockTarget(feet,true,t?5.6:4.5,false,true)
+   if(stamp.error){
+    if(!t)return null
+    // The crest of a bank can rise above the centre of every column beside
+    // it. Lower that crest, or there would be nothing to cut.
+    const at=open&&soilVertex(t.i,t.j,t.z,m.elevation)
+    if(!at||m.shaftAt(...at)||m.rockCover(...at)<=0||!m.digSurface(...at,-50,32))return {...t,error:stamp.error}
+    stamp={x:at[0],y:at[1],z:t.z,d:t.d,face:[t.i,t.j,t.z],op:32,value:-50}
+   }
+  }
+  const [i,j,z]=stamp.face
+  if(!t||stamp.op!==32&&Math.hypot(i-t.i,j-t.j,z-t.z)>.05){
+   // Read the rock just behind the face. The face itself touches air.
+   const n=stamp.normal||[0,0,1],id=m.surfaceMaterial(i-.1*n[0],j-.1*n[1],z-.1*n[2])||t?.id
+   if(!id||id>9)return t||null
+   return {terrain:true,id,name:t?.id===id?t.name:'',i,j,z,d:stamp.d,depth:m.buriedDepth(i,j,z),stamp}
+  }
+  return {...t,stamp}
+ }
+ function mineGuide(p,t){
+  if(!t?.stamp||cutVolume(t.stamp)<.001)return
+  globalThis.instruments?.preview(p,'Mine',t.stamp,m,brushFrame(t.stamp))
+  drawScoop(p,t.stamp)
+ }
  // Use the same journal, undo and water wake as hand excavation.
  function mineFace(t){
-  const loose=t.id>4&&t.id<9,voice=digVoice(t.id)
-  if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb||t.d>4.5)return false
-  const x=Math.round(t.i),y=Math.round(t.j)
-  if(m.modified(Math.floor(t.i),Math.floor(t.j)))return notify('Build protected')
-  const surface=t.depth<3&&m.rockCover(x,y)>0&&!m.shaftAt(x,y)&&
-   Math.abs(m.elevation(x,y)-t.z)<.7&&m.ceiling(...alpine.local(s),s.feet??m.elevation(...alpine.local(s)))>9999
-  const kind=surface?32:33,value=surface?-50:Math.round((t.z-.44)*100)
+  if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb)return false
+  if(!t.stamp)return notify(t.error||'Cannot mine here · Aim at open rock')
+  const loose=t.id>4&&t.id<9,voice=digVoice(t.id),{x,y,value,op:kind}=t.stamp
   if(!m.edit(x,y,value,kind))return notify('Cannot mine here · Aim at open rock')
   const op=[uuid(),x,y,value,kind]
   rendered.push(op);submit(op)
@@ -1491,7 +1564,7 @@ const forge=(()=>{
   paintEffects(p)
   if(!s.walk||panel||typeof trail==='undefined'||globalThis.garden?.walking)return
   const mode=trail.spadeMode
-  shovelCamera=mode||trail.removing||trail.torchTool?{actor:s,time:s.time,third:p.buildThird??s.third,offset:p.shoulder,height:p.h,direction:p.basis[2],
+  shovelCamera=mode||trail.removing||trail.torchTool||trail.pickaxe?{actor:s,pick:!!trail.pickaxe,time:s.time,third:p.buildThird??s.third,offset:p.shoulder,height:p.h,direction:p.basis[2],
    yaw:s.yaw,pitch:s.tilt||0,revision:m.worldRevision()}:null
   if(globalThis.fieldStation?.tool&&!fieldcraft.placing){
    const a=airPoint()
@@ -1519,5 +1592,5 @@ const forge=(()=>{
    }
   }
  }
- return {headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineFace,strokeId,eraseMany,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
+ return {headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
 })()
