@@ -31,11 +31,13 @@ const places={
 // These start a cast, a recording or a cut at the aim point. What they do
 // depends on the ground under the pointer, so only the key itself is read.
 const aimed=['eventWatch','godApply','farmPlant','fixSpeak','godFlow','godUndo','eventUndo','eventEnd']
+// These do the same on every screen, so pressing them once is enough.
+const once=['pause','dialMenu','miniOpen','godSettings','godSitesToggle','godBack','godHome'],pressed=new Set()
 const keys={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,View:8,Create:8,Start:9,Options:9,L3:10,R3:11,'↑':12,'↓':13,'←':14,'→':15,Touchpad:17,
  '×':0,'○':1,'□':2,'△':3,L1:4,R1:5,L2:6,R2:7}
 
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
-const p=await browser.newPage({viewport:{width:1280,height:720}}),errors=[]
+const p=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:.35}),errors=[]
 let now='',checked=0,failed=0
 p.on('pageerror',e=>errors.push(now+': '+e.message))
 await p.addInitScript(id=>{
@@ -55,42 +57,46 @@ await p.addInitScript(id=>{
 await p.goto(url)
 await p.waitForFunction("typeof started!=='undefined'&&started&&typeof pocketPhone!=='undefined'&&document.readyState==='complete'",null,{timeout:90000})
 const steps=async n=>{await p.evaluate(n=>draws(n),n);await p.waitForFunction('frames_<=0',null,{timeout:30000})}
+const until=async(test,most)=>{for(let i=0;i<most&&!await p.evaluate(test);i+=4)await steps(4)}
 const press=async(...k)=>{await p.evaluate(k=>hold(...k),k);await steps(1);await p.evaluate(()=>hold());await steps(1)}
 async function enter(code){
  await p.evaluate(()=>{
   hold();padText.dismiss();if(earthStudio.active)document.getElementById('quitStudio').click()
-  for(const d of document.querySelectorAll('dialog[open]'))if(d.id==='itemDial')for(let i=0;i<5&&d.open;i++)document.getElementById('dialBack').click();else if(d.id!=='menu')d.close()
+  // A wheel closes through its own Back, which can reopen what was under it.
+  for(let i=0;i<9&&document.querySelector('dialog[open]');i++)for(const d of document.querySelectorAll('dialog[open]'))
+   if(d.id==='itemDial')document.getElementById('dialBack').click();else if(d.id==='menu')menu(false);else d.close()
   if(godMode.active)godMode.leave()
   if(document.getElementById('menu').open||paused)menu(false)
   if(panel)openPanel('');playControls.close();if(garden.walking)garden.onFoot();pad.closeWheel()
+  const layout=document.getElementById('powerLayout');layout.selectedIndex=0;layout.onchange()
   s.landed=true;s.h=0;s.v=0;s.wings=false;s.jump=0;s.walk=true;trail.select(-1)
  })
  await steps(2)
- if(await p.evaluate('godMode.active')){await p.waitForTimeout(1300);await steps(60)}
+ if(await p.evaluate('godMode.active'))await until('!godMode.active',80)
  const why=await p.evaluate(code=>{try{(0,eval)(code)}catch(e){return e.message}},code)
  if(why)errors.push(now+': '+why)
  await steps(3)
- if(code.startsWith('godMode')){await p.waitForTimeout(1400);await steps(4);await p.waitForTimeout(500);await steps(3)}
+ if(code.startsWith('godMode')){await until('!godMode.moving',80);await steps(2)}
  // Wake the controller labels without pressing anything that acts.
- await press(16);await p.evaluate(()=>buttonLabels.refresh(1e12))
+ await press(16);await p.evaluate(()=>{buttonLabels.collect();buttonLabels.refresh()})
 }
 const labels=()=>p.evaluate(()=>{
  for(const e of document.querySelectorAll('[data-at]'))e.removeAttribute('data-at')
- const top=[...document.querySelectorAll('dialog[open]')].pop()||document.body
+ const top=document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('dialog[open]')||[...document.querySelectorAll('dialog[open]')].pop()||document.body
  return [...top.querySelectorAll('[data-button]')].filter(e=>e.checkVisibility({visibilityProperty:true,opacityProperty:true})&&!e.disabled).map((e,i)=>{
   e.dataset.at=i
   return {at:i,id:e.id,key:e.dataset.button,text:(e.dataset.word||e.innerText||e.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim().slice(0,30)}
  })
 })
 // What is on screen, without words and numbers that move by themselves.
-const state=()=>p.evaluate(()=>JSON.stringify({
+const state=()=>p.evaluate(()=>JSON.stringify([...document.querySelectorAll('dialog[open]')].map(d=>d.id).join()==='menu'?{menu:document.getElementById('menuTitle')?.textContent,items:[...document.querySelectorAll('#menu [id]')].filter(e=>e.checkVisibility()).map(e=>e.id)}:{
  open:[...document.querySelectorAll('dialog[open]')].map(d=>d.id||d.className),panel,paused,god:godMode.active,armed:godMode.armed,garden:!!garden.walking,choosing:!!garden.choosing,tool:trail.selected,
  heading:['menuTitle','godSection','godParent','dialTitle','packetPage','eventCount','eventHarm','eventSpeed','godRadius'].map(id=>document.getElementById(id)).filter(e=>e?.checkVisibility()).map(e=>e.textContent),
  pressed:[...document.querySelectorAll('[id][aria-pressed=true]')].filter(e=>e.checkVisibility()).map(e=>e.id),
  shown:[...document.querySelectorAll('dialog[open] [id],#drawer [id],#godBar [id],#chart [id]')].filter(e=>e.checkVisibility()).map(e=>e.id)
 }))
 // God mode flies in and out, which takes longer than opening a menu.
-const settle=async()=>{await steps(3);await p.waitForTimeout(now.startsWith('god')?1300:120);await steps(3)}
+const settle=async()=>{await steps(3);await p.waitForTimeout(120);await until('!godMode.moving',80);await steps(1)}
 const wanted=Object.entries(places).filter(([n],i)=>process.env.PLACES?process.env.PLACES.split(',').includes(n):i%parts===part)
 try{
  for(const [place,code] of wanted){
@@ -102,13 +108,14 @@ try{
    const chord=(l.key==='← →'?'→':l.key).split(' + ').map(k=>keys[k])
    checked++
    if(chord.includes(undefined)){failed++;console.log(place+' · '+l.text+' names an unknown button '+l.key);continue}
-   if(aimed.includes(l.id))continue
+   if(aimed.includes(l.id)||once.includes(l.id)&&pressed.has(l.id+l.key))continue
+   pressed.add(l.id+l.key)
    const seen=[]
    for(const way of ['click','press']){
     await enter(code)
     const before=await state()
     await labels()
-    if(way==='click')await p.evaluate(at=>document.querySelector('[data-at="'+at+'"]').click(),l.at)
+    if(way==='click')await p.evaluate(at=>document.querySelector('[data-at="'+at+'"]')?.click(),l.at)
     else await press(...chord)
     await settle()
     const after=await state()

@@ -34,7 +34,7 @@ globalThis.buttonLabels=(()=>{
  let list=[],due=0,shown=false
  // Most of these are in the page from the start. Pages and save slots that
  // are built later are picked up within half a second.
- function collect(now){
+ function collect(now=performance.now()){
   due=now+500
   list=rules.flatMap(([where,key,word])=>[...document.querySelectorAll(where)].map(e=>({e,key,word})))
  }
@@ -91,5 +91,5 @@ globalThis.buttonLabels=(()=>{
   requestAnimationFrame(tick)
  }
  requestAnimationFrame(tick)
- return {refresh,rules}
+ return {refresh,collect,rules}
 })()
