@@ -5632,7 +5632,7 @@ const fieldcraft=(()=>{
   if(tree?.wood?.loose)return beamKey('KeyF')
   if(!tree&&globalThis.collapse){
    const {u,v,w,ox,oy,oz}=forge.shovelRay()
-   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true};return true}
+   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true,bite:1};return true}
   }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
@@ -5650,12 +5650,15 @@ const fieldcraft=(()=>{
   if(audio)trailSound('swing')
   return true
  }
+ let missed=false
+ const miss=text=>{missed=true;releaseAxe();return notify(text)}
  function strike(x,y){
+  missed=false
   // Commit to the chosen trunk through the backswing. Do not steal
   // the hit if the next frame sees a different trunk or a new yaw.
   const target=swing.tree
   if(Math.hypot(target.x-x,target.y-y)>3.45||!eligible()){
-   releaseAxe();return notify('Swing missed · Move within 3.2 m')
+   return miss('Swing missed · Move within 3.2 m')
   }
   if(target.saw)return sawStroke(target)
   if(target.brush){releaseAxe();return clearSite(target)}
@@ -5684,10 +5687,10 @@ const fieldcraft=(()=>{
    return
   }
   if(!m.findTree(x,y,Math.atan2(target.x-x,target.y-y),c[21],+festive)||point(c[162],c[163])!==target.key){
-   releaseAxe();return notify('Trunk blocked or already cut')
+   return miss('Trunk blocked or already cut')
   }
   let contact=axeImpact(x,y,target)
-  if(contact<=0){releaseAxe();notify('Swing missed · Face the trunk and adjust height');return}
+  if(contact<=0)return miss('Swing missed · Face the trunk and adjust height')
   tree=target;impact=s.time
   const online=scope()
   let dir=c[124]
@@ -7373,7 +7376,14 @@ const fieldcraft=(()=>{
   }
   if(swing){
    const t=s.time-swing.start
-   if(t>=.218&&!swing.struck){swing.struck=true;strike(x,y)}
+   if(t>=.218&&!swing.struck){
+    swing.struck=true
+    const plane=swing.tree?.saw?.tool===2
+    strike(x,y)
+    // The edge stops in the wood. The last blow and a plane carry on through.
+    if(swing)swing.bite=missed||plane?0:action?.mode===2&&action.start===s.time?.35:1
+   }
+   m.toolBite?.(t>=.218&&swing?.bite||0)
    if(t>=.502){
     const queued=swing.buffered&&swing.key===tree?.key
     if(swing.tree?.saw&&heldAxe&&sawActive()&&swing.done<swing.tree.saw.passes){
@@ -7392,9 +7402,11 @@ const fieldcraft=(()=>{
    const split=fallTime(action.h)
    if(age>=split&&!action.sound){if(audio)trailSound('timber');action.sound=true}
   }
-  if(mine&&(!on||s.time-mine.start>=.215)){
-   const deposit=mine.target&&!mine.target.terrain
-   if(on&&(deposit||!hitBuilding()))fracture(x,y,mine.target)
+  // The chips fly as the point lands.
+  if(mine&&(!on||s.time-mine.start>=.164)){
+   const deposit=mine.target&&!mine.target.terrain,wall=on&&!deposit&&hitBuilding()
+   if(on&&!wall)fracture(x,y,mine.target)
+   m.toolBite?.(wall||mine.target?1:0)
    mine=null
   }
   if(debris&&s.time-debris.time>.65)debris=null
