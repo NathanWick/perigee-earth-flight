@@ -51,6 +51,9 @@ const pad=(()=>{
  let triangle=null,carryPress=null,buildTap=null
  // Cross/A also joins wood and sets loose items down. Wait through the
  // double-tap window before committing a single tap to the same object.
+ let dropPress=null,rise=null
+ const inHand=()=>!!(globalThis.fieldItems?.holding||globalThis.cargo&&(cargo.holding!=null||cargo.box?.held))
+ const dropHeld=()=>!!(globalThis.fieldItems?.letGo?.()||globalThis.cargo?.letGo?.())
  function buildFlight(now,btn,pressed,target,x,y,look,pitch){
   if(!target||pressed.some((v,i)=>v&&i!==0)){buildTap=null;return}
   if(buildTap?.target!==target)buildTap=null
@@ -1045,6 +1048,16 @@ const pad=(()=>{
      return motion
     }
     if(!placing||!(s.wings||s.swim))airButton=null
+    // Hold the trigger that set a piece on top of another to go on building
+    // upwards. Turning the view or any other button ends it.
+    if(rise&&(placing||!btn[7]||look||pitch||pressed.some(Boolean))){rise=null;kit.stopBuildUp?.()}
+    if(rise){
+     if(now>=rise.at){
+      rise.at=now+340
+      if(!kit.buildUp())rise=null
+     }
+     return motion
+    }
     // Holding the D-pad runs through the brush sizes. Aim, movement and a
     // cut in progress carry on meanwhile.
     if(sizeHold&&(placing||!btn[sizeHold.button]||pressed.some(Boolean)))sizeHold=null
@@ -1094,7 +1107,7 @@ const pad=(()=>{
        }
       }
      }
-     if(kit.stacking&&btn[12]&&pressed[7]){kit.padBuild('place');return motion}
+     if(kit.stacking&&btn[12]&&pressed[7]){kit.padBuild('place');rise=kit.canBuildUp?{at:now+480}:null;return motion}
      if(!kit.postLocked&&!kit.adjusting&&(btn[12]||btn[13])&&(kit.wallMove||kit.stackable)){
       if(rotate&&pressed[13]&&kit.wallMove){kit.padBuild('height')}
       else if(pressed[12]||pressed[13])kit.padBuild(pressed[12]?'up':'down')
@@ -1108,7 +1121,10 @@ const pad=(()=>{
      }
      const k=[1,3,7,0,2,6,11].findIndex(i=>pressed[i])
      if(k===1&&btn[6])return motion // L2 + Triangle is a lift, never an instant drop.
-     if(k>=0)kit.padBuild(['cancel','place','place','join','turn','shape','adjust'][k])
+     if(k>=0){
+      kit.padBuild(['cancel','place','place','join','turn','shape','adjust'][k])
+      if(k===2)rise=kit.canBuildUp?{at:now+480}:null
+     }
      else if(s.swim)motion.lift=+btn[0]-btn[1]
      return motion
     }else if(pressed[6]&&kit.moveGroupSize&&!(typeof trail!=='undefined'&&trail.rifle)){
@@ -1156,7 +1172,7 @@ const pad=(()=>{
     else if(pressed[13]&&(kit.target?.wood?.group||kit.canOpenWall)){kit.padBuild('house');return motion}
     else if(pressed[12]&&kit.beamKey?.(copyKey)){
      if(copyKey==='copyOne'){copyHold={at:now};stepKey=-1}
-     if(pressed[7]&&kit.stacking&&kit.placing)kit.padBuild('place')
+     if(pressed[7]&&kit.stacking&&kit.placing){kit.padBuild('place');rise=kit.canBuildUp?{at:now+480}:null}
      return motion
     }
     else if(pressed[14]||pressed[15]){
@@ -1172,6 +1188,16 @@ const pad=(()=>{
   if(s.walk){
    if(s.body!==(globalThis.groundId||0)&&pressed[3]&&facingShip(s)){surfaceMode();walkReset();ready=false;return}
    if(pressed[0]&&!companions.armed)leap()
+   // Back lets go of what is in the hand. In the air B still descends, so
+   // only a tap counts there.
+   if(pressed[1]&&!btn[2]&&inHand()){
+    if(!(s.wings||s.swim)){if(dropHeld())return}
+    else dropPress=now
+   }
+   if(dropPress!=null&&!btn[1]){
+    const tap=now-dropPress<210;dropPress=null
+    if(tap&&dropHeld())return
+   }
    if(pressed[1]&&!btn[2]&&!companions.armed&&crouch()&&s.ducking)running=false
    if(s.body===(globalThis.groundId||0)){
     if(typeof fieldcraft!=='undefined'&&!companions.armed){
@@ -1455,7 +1481,7 @@ const pad=(()=>{
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
  window.addEventListener('blur',()=>{walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
- return {poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
+ return {held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()

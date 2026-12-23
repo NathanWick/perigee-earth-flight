@@ -181,15 +181,15 @@ const costScope=(()=>{
   timed(gl,name,()=>gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0))
   measure(name,performance.now()-a,n)
  }
- function draw(gl,start,length){
+ function draw(gl,start,length,put){
   // The retained path emits articulated landing gear before pass zero.
   if(length){
    const gear=length-(range[labels.length]-range[0])
-   if(gear>0){gl.drawArrays(gl.TRIANGLES,start,gear);start+=gear}
+   if(gear>0){put(start,gear);start+=gear}
   }
   for(let i=0;i<labels.length;i++){
    const n=range[i+1]-range[i]
-   if(n>0){const t=performance.now();timed(gl,labels[i],()=>gl.drawArrays(gl.TRIANGLES,range[i]-range[0]+start,n));measure(labels[i],performance.now()-t)}
+   if(n>0){const t=performance.now();timed(gl,labels[i],()=>put(range[i]-range[0]+start,n));measure(labels[i],performance.now()-t)}
   }
  }
  function space(gl,name,fn){

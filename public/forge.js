@@ -611,7 +611,9 @@ const forge=(()=>{
   const a=Math.round(u*16),b=Math.round(v*16),x=Math.floor(hoe?u:a/16),y=Math.floor(hoe?v:b/16)
   if(!m||Math.abs(x)>30000000||Math.abs(y)>16000000||m.waterDepth(u,v)>.025)return false
   const code=hoe?-51200001:cm*256+(a&15)+16*(b&15)
-  if(!m.edit(x,y,code,19))return false
+  const before=m.worldRevision(),done=m.edit(x,y,code,19)
+  if(typeof alpine!=='undefined')alpine.surfaceEdit?.(before,x,y,done?6:0)
+  if(!done)return false
   const op=[uuid(),x,y,code,19]
   rendered.push(op);submit(op)
   if(hoe)globalThis.instruments?.hit([u,v,m.terrainLevel(u,v)],6)

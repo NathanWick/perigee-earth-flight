@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 270
+## Start here · Build 272
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
@@ -17,6 +17,19 @@
 - Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
 - Giants still take an instant hit when the sight rests on one and nobody stands in between.
 - Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
+## Build 272 · Letting go and building up
+
+- `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
+- `startTower`, `buildUp` and `followTower` in `camp.js` repeat the last upward step while the pad holds the trigger (`rise` in `controller.js`).
+- Run `node source/test-let-go.mjs` and `node source/test-build-up.mjs`.
+
+## Weather and surroundings
+
+- `public/weather-audio.js` decides what a place does to the weather. `room` sends level lines out from the ear: how many reach the sky sets loudness and brightness of the whole outdoor bus. A roof alone never dulls it. `alpine.indoors` is still used by the picture, but only as a fallback for sound.
+- Underground the lines follow the cave floor, so a storm fades from the mouth inwards and is silent past a few bends.
+- Drops overhead are written in code (`surfaces`: roof, metal, leaves, hail) when first needed. They bypass the outdoor filter. Closed cabins count only in first person.
+- Snow uses the freezing point of `weather::rain` in `source/storms.h` and is almost silent. Hail knocks. Tornadoes and dust fronts roar by distance (`alpine.funnel`, `alpine.dustWall`).
+- Run `node source/test-weather-audio.mjs` and `node source/bench-loudness.mjs rain`.
 
 ## Build 270 · Rising water, and how long events last
 
@@ -74,6 +87,8 @@
 
 ## Build 264
 
+- A regional cut (kinds 44 and 46) has no metre tiles, so `flood::breach` in `source/drainage.h` looks for a closed lake under it and hands the water to the solver. Closed lakes exist in four places only: the zoo, the farms, Mirage Springs and Pearl Lagoon. Add a new one to that list. `restoreLakes` repeats the search after loading, so worlds dug before this fix drain too.
+- A cave brook may fill a small chamber to its own level (`spread` in `source/passage.h`). When it would run over more than 600 metres of natural floor, `contain` keeps it in the cut: each pit fills to its lowest rim, and a brook whose bed is dug away falls in and leaves the lower bed dry. Run `node source/test-dig-drain.mjs`.
 - A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit.
 - Ordinary play lets a flood that is over its grant run slower. A calendar owes every tick: `flowLocal` holds the time in hand and `flowHeld()` says so.
 - 120 s after the last pour or edit, flood patches out of every view rest (`flood::rest`). `riverView` wakes them. The save format is unchanged and a resting flood is saved as unfinished.
@@ -107,6 +122,8 @@
 - `blastVolume` and `blastAir` in `source/event-view.h` drop the flat water sheet and ring and report the air and soil colour of a place.
 - `public/blast-audio.js` writes four takes (crack, roar, debris, spray) while the bomb or rock is still falling. Blasts have their own bus in `flight.js`: past the leveler, which would flatten the crack, but still under the ceiling. A close one dulls every other sound for some seconds.
 - `kick` in `world-events.js` turns only the camera. The ground wave comes first at 2,600 m/s, the front follows at 343 m/s. `instruments.quake` gives the controller the same. Soft flash and reduced motion switch both off.
+- Bombs burst in the air. `formation` in `world-events.js` sets `q.fuse`, the planned height (`burstHeight`, 158 to 700 m), and raises the aircraft by it. `payload` fires at that height over ground, water or roofs, or sooner when `slopeNear` finds a hillside within .6 of it. `q.burst` is the real height; `q.z` stays the ground below, where the crater, fires and damage are. Never draw or time a blast from `q.z` alone.
+- The aircraft is heard from 9 s before release (`inbound`) until 48 s after the burst (`leaving`). `worldEvents.aircraft()` gives the nearest one as it was when the sound left it, and `blastAudio.flyby` turns that into two loops (roar and whine) with pitch, pan and distance. Its climb is written twice: `climbing` in `source/event-view.h` and `aircraft` in `world-events.js`.
 - Craters, damage and saves are as before. Run `node source/test-blast.mjs`, `node source/test-world-events.mjs` and `node source/bench-loudness.mjs`.
 
 ## Build 261
@@ -221,8 +238,11 @@
 - The farms north of the village are one plan in `public/farmland.js`: plots, pens, buildings, trees and herds. `u` is metres north of the gate and `v` metres east of the lane. `farmOpen` and `farmPlot` hand the plots to `source/farmland.h`, which answers height, paddy and pond water, soil colour and snow (`thaw`). `source/farmland-view.h` draws crop rows in the retained Village layer and single swaying plants near the player in the Grass layer.
 - `farmland.choose` picks the hillside once per world and stores it as `perigee.farmLot`: 0 beside the village, 1 to the north-east, 2 for no farms because both already hold a player's work. Keep `touches` conservative. The terrain changes under anything it misses.
 - Rooms cannot read that value. `/world` always has the farms. An invite room has them only when character 16 of its key is `f` (`farmland.mark`), so older rooms keep their ground. `civic.sync` therefore takes the room key, not a flag.
-- Herds, hens and ducks follow paths computed from the clock, so every player sees the same animals. They are `publicPen` residents with no hunger or hunting. Each pen has feed, water and a shelter in reach.
-- Run `node source/test-farmland.mjs`.
+- Herds, hens and ducks follow paths computed from the clock, so every player sees the same animals. They are `publicPen` residents with no hunting. Each pen has feed, water and a shelter in reach, and the herd walks between fodder plants (`penCrop`, `meals`) that shrink and grow back on the same clock.
+- Farm crops are always full grown. `eachPlant` in `source/farmland-view.h` is the one list of plants for drawing, aiming and grazing, so what you see is what you pick. A plant's address is its plot, row and place, and a `Gap` marks one that is picked or eaten. `crops` in `public/farmland.js` owns the clock (30 minutes to grow back) and the save, `perigee.farmCrops`: the harvest and at most 2,048 gaps. Changing a plot's size or `habits` moves the addresses, so old gaps would open elsewhere until they grow back. In a room the gaps last for the visit and only the harvest is saved.
+- Wild animals, pets and spawned animals find farm crops through `farmland::seek`. They leave tea and lavender alone.
+- The software renderer draws single plants too. Check a crop change there as well as with `perigee.surface` set to gpu.
+- Run `node source/test-farmland.mjs` and `node source/test-farm-crops.mjs`.
 - A deposit is one bed with 6–9 numbered ores (`ore` and `nodule` in `source/underground.h`). Edit 58 stores the ore's number in its value, 0 in old worlds, and `Change.gone` holds the mask. `oreParts` gives JavaScript the position and reach of each ore, and `oreAim` in `camp.js` picks one along the view. Run `node source/test-deposits.mjs`.
 
 ## Build 239
@@ -266,6 +286,7 @@
 
 - The leveler is a tractor with `leveler` set (`public/buggy.js`, drawn by `blade` in `source/garage-tractor.h`, pose kind 5). `level` moves the ground at the blade toward the driver's set height, at most half a metre a stroke, so a height far from the ground becomes a ramp.
 - Each stroke is the shovel's ordinary six-metre Level edit, operation 30, about one per 1.6 m. `forge.levelStroke` skips flat ground, so going over a finished pad adds nothing to the journal, and stops at water, caves and joined timber. One pass shares the first 28 characters of its identities and one undo removes it.
+- Every `edit` that raises `revision` must also name its place with `bedCache::brush`, even if it changed nothing. One missing record makes the whole view stale. The plow's overlapping strokes did that, at about 200 ms a stroke.
 - Vehicle records store it as `tractor` with mode bit 32. A build from before the leveler opens the same world and shows a tractor.
 - `guide` paints the lane ahead, orange to cut and blue to fill, and `#levelCard` shows the set height. Its buttons appear on touch screens only. Run `node source/test-leveler.mjs`.
 
@@ -300,6 +321,7 @@
 ## Build 233
 
 - `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
+- First-person hands and tools are the foreground: `grove::inFront` in `camp.h` marks their first vertex, and everything after it in the frame is theirs. `moving` in `alpine.js` draws them in the nearest tenth of the depth range, and `raster` in `earth.cpp` adds `nearer` to their depth, so a trunk, leaf or wall never cuts them. A saw in its cut, a carried load and a held knot stay in the world's depth. Draw nothing after `grove::hands()` that belongs to the world. `node source/test-figures.mjs` checks both.
 - `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
 - `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players use a simple figure with the same colours. Run `node source/test-figures.mjs`.
 - `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change. Run `node source/rest-shapes.mjs` as well.
