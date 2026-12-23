@@ -133,6 +133,25 @@ const physicalBodies=(()=>{
  // Momentum passed between two bodies closing at this speed. Each side
  // supplies the inverse of its effective mass at the point of contact.
  const impulse=(speed,first,second,bounce=.12)=>speed>0?(1+(speed>.85?bounce:0))*speed/(first+second):0
+ // The map reports the waterline as the ground. Anything heavy goes through it:
+ // the bed lies one depth further down.
+ function water(m,x,y){
+  const depth=m.waterDepth?.(x,y)||0
+  return depth>.05?{depth,top:m.terrainLevel(x,y)}:null
+ }
+ function bed(m,x,y,ground){
+  const w=water(m,x,y)
+  return w&&Math.abs(ground-w.top)<.05?ground-w.depth:ground
+ }
+ // Water on a body, by the share of it that is under. `lift` is the weight of
+ // water it pushes aside when fully under, against its own weight: above 1 it
+ // floats. `drag` is the share of speed lost for each metre travelled.
+ function immerse(v,dt,under,lift,drag,g=gravity()){
+  if(!(under>0))return v
+  const side=1/(1+dt*under*(drag*Math.hypot(v[0],v[1])+.35)),up=1/(1+dt*under*(drag*2.2*Math.abs(v[2])+1.3))
+  v[0]*=side;v[1]*=side;v[2]=(v[2]+g*under*lift*dt)*up
+  return v
+ }
  // Free rigid body of unit mass. Rows of axes are forward, right and up.
  // Points are fixed to the body. The floor may be ground, a deck or rock.
  function rigid(body,dt,points,floor,normal,friction=.55,g=gravity()){
@@ -183,5 +202,5 @@ const physicalBodies=(()=>{
   for(let i=0;i<3;i++)w[i]*=loss
   return {hits,wall}
  }
- return {hull,member,column,pair,impulse,rigid,dot,cross,gravity,get pull(){return pull},set pull(n){pull=Math.max(.02,Math.min(5,+n||1))}}
+ return {hull,member,column,pair,impulse,rigid,water,bed,immerse,dot,cross,gravity,get pull(){return pull},set pull(n){pull=Math.max(.02,Math.min(5,+n||1))}}
 })()
