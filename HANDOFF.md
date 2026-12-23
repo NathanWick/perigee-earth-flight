@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 286
+## Start here · Build 287
+
+- A player can wear the look of anyone in `public/characters.js`, from Character › People. `characters.wear(slot,id)` and `disguise()` in `source/people.h` dress the player's own rig, for this player and for guests. Read "Wear a look" in `docs/characters.md`.
+- The choice is `perigee.pilotLook` on the device, never in a save. `pilotStyle` is 11 while a look is worn, and older code that reads it must expect that. In rooms it is the fraction of `kit[0]`, so read the tool as a whole number.
+
+## Build 286
 
 - Garden bushes at Pinecrest and in the zoo are ordinary brush. `garden` in `source/rooms.h` gives each a fixed number, and the number a brush address (cells -14..13, -19..-1 of layer 0) under the village, where nothing grows wild. Clearing one saves the same entry as a wild bush. Never renumber them, and add new ones at the end.
 - `woodland::gardenNear` lists the ones still standing for the axe, the laser and `fireFuel`. An address is not a place here: use `forge.brushSpot(i,j,layer)`. Zoo plants stand on a building, so they can be cut but do not burn.
