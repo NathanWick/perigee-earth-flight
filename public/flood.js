@@ -48,16 +48,17 @@ const waterLab=(()=>{
    !box.hidden||!padKeys&&typeof mobileDisplay!=='undefined'&&mobileDisplay
   if(card.hidden)return
   const hauling=placing&&fieldcraft.hauling
-  const hints=hauling?['Set down','RT','Click / F','Turn','X','X','Fine turn','← →','[ / ]','Put back','B','Esc',
+  const hints=hauling?['Set down','RT','Click / F','Turn','X','X','Fine turn','← →','[ / ]','Let go','B','Esc',
    'Fly','A ×2','Space ×2']:s.skydive?['Steer','L','WASD','Look','R','Mouse',...(s.skydive.opened?[]:['Parachute','A','Space'])]:s.rover?.sub?['Drive / back','RT / LT','W / S','Rise / dive','A / B','Space / Ctrl','Full light','↑','R','Headlamps','↓','L','Exit','Y','E']:s.rover?.leveler?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Blade down · Raise':'Blade up · Lower','X','F','Height up / down','↑ ↓','] / [','Use ground here','B','G','Exit','Y','E']:s.rover?.tractor?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Plow down · Raise':'Plow up · Lower','↓','F','Exit','Y','E']:s.rover?.roadster?['Drive','L','WASD','Jets','R','← ↑ ↓ →','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:s.rover?['Drive','RT','W','Brake / reverse','LT','S','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:placing?
-   ['Place','RT','Click','Cancel','B','Esc','Tilt','LT + R',', / .',...(padKeys?['Snap','LT + ← →','']:[]),'Adjust','R3','R','Turn','X','[ / ]','Join','A','Enter',
+   ['Place','RT','Click','Let go','B','Backspace','Tilt','LT + R',', / .',...(padKeys?['Snap','LT + ← →','']:[]),'Adjust','R3','R','Turn','X','[ / ]','Join','A','Enter',
     s.wings&&!s.gliding?'Land':'Fly','A ×2','Space ×2',...(s.wings||s.swim?['Up / down','Hold A / B','Space / X']:[])]:
    s.riding?['Dismount','Y','E','Camera','←','V',...(s.v>.35?[]:[s.riding.front?'Back view':'Front view','RT','Q'])]:
    globalThis.shipCabin?.active?['Walk','L','WASD','Look','R','Drag','Pilot','Y','E','Scan','X','Shift + P',...(s.landed?[]:['Hover','A','0','Coast','B','K'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift','Wheel','LB + RB','Tab']:
    ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
     s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / X':'Shift',
-    ...(s.wings||s.swim?[]:[s.ducking?'Stand':'Crouch','B','C','Torch','X + B','T'])]
+    ...(globalThis.fieldItems?.holding?['Let go','B','Backspace']:[]),
+    ...(s.wings||s.swim?[]:[...(globalThis.fieldItems?.holding?[]:[s.ducking?'Stand':'Crouch','B','C']),'Torch','X + B','T'])]
   const tool=s.walk&&!s.skydive&&!placing&&!s.rover&&!s.riding&&typeof trail!=='undefined'&&trail.guide?.()
   if((s.wings||s.falling)&&!placing&&!s.riding&&!s.swim&&s.walk)hints.push('Fast dive','Hold L3','Shift + X')
   const title=tool?tool[0]:hauling?'Carrying a tree':placing?'Building':''

@@ -3286,6 +3286,9 @@ API(soilView) U* soilView(int enabled){
  if(surveying!=bool(enabled)){stored=false;surveying=enabled;}
  return soilBits;
 }
+// Depth is reciprocal metres and nothing closer than .055 is drawn, so this
+// puts the hands and tools in front of everything and keeps their own order.
+constexpr float nearer=20;
 template<bool flatPass=false> void raster(int start,int end){
  bool illumination=lamps::active();
  const float *car=grove::pilot;
@@ -3293,6 +3296,7 @@ template<bool flatPass=false> void raster(int start,int end){
  const float forwardX=driving?sin1(car[5]):0,forwardY=driving?cos1(car[5]):0;
  for(int v=start;v<end;v+=3){
   Point a=project(verts[v]),b=project(verts[v+1]),c=project(verts[v+2]);
+  if(v>=grove::inFront){a.z+=nearer;b.z+=nearer;c.z+=nearer;}
   if(quick){
    float x0=mn(a.x,mn(b.x,c.x)),x1=mx(a.x,mx(b.x,c.x));
    float y0=mn(a.y,mn(b.y,c.y)),y1=mx(a.y,mx(b.y,c.y));
@@ -3540,7 +3544,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  dynamicBase=0;vertexLimit=CAP;
  interaction::recording=true;
  interaction::used=0;
- W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;
+ W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;grove::inFront=grove::Nothing;
  flightStream=hardware==4;
  bool stream=flightStream||(hardware==2&&params[128]&&params[16]!=2&&params[2]<210);
  compact=((stream&&!flightStream)||(!gpu&&params[128]))&&params[144]!=1;
@@ -3747,6 +3751,8 @@ API(waterEye) void waterEye(float depth){submerged=depth;}
 API(finishFrame) int finishFrame(){
  interaction::recording=false;
  if(!gpu){
+  // Light, water and smoke read the depth next, so give it back in metres.
+  if(grove::inFront<count)for(int i=0;i<W*H;i++)if(depth[i]>nearer)depth[i]-=nearer;
   if(surveying){
    for(int i=0;i<W*H;i+=32){
     U mask=0;
@@ -3794,7 +3800,7 @@ API(surfaceCrew) void surfaceCrew(int width,int height,int hullCount,U id,int ki
  V oldSun=sun;
  // This pass owns the terrain lattice and framebuffer until Earth returns.
  batches::invalidate();flightStream=false;
- W=width;H=height;gpu=0;nHull=hullCount;count=0;dynamicBase=0;vertexLimit=CAP;
+ W=width;H=height;gpu=0;nHull=hullCount;count=0;dynamicBase=0;vertexLimit=CAP;grove::inFront=grove::Nothing;
  quick=compact=stored=shadowPass=false;guard=0;
  regolith::active=true;regolith::frame(id,east,north);regolith::kind=kind;
  regolith::pigment={params[115],params[116],params[117]};

@@ -1087,6 +1087,7 @@ function tick(t,early=false){
 }
 let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
 let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
+let weatherBeds,squall
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
 let underwaterAudio=false,outsideBus,blastBus,blastFilter,blastMaster,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // A shared short attack keeps both noise and resonant strikes free of
@@ -1326,9 +1327,11 @@ function startAudio(){
   listenerScene=globalThis.fieldAudio?.scene?.(ac,engine,fxBus)
   cabin=band(136,fxBus,9);exhaust=band(130,fxBus);wind=band(630);buffet=band(215);sub=band(51,fxBus)
   currentSound=band(1040);shower=band(2100);rumble=band(64);brise=band(540)
+  squall=band(165)
   immersion=band(245,fxBus);grit=band(1790,fxBus)
   src.start()
   beds=globalThis.fieldAudio?.beds?.(ac,{stream:outsideBus,rain:outsideBus,fire:outsideBus})
+  weatherBeds=globalThis.weatherAudio?.beds(ac,fxBus)
   globalThis.fieldAudio?.load(ac)
  }
  ac.resume();updateAudio()
@@ -1431,6 +1434,17 @@ function fieldVoices(now,volume,high){
   voice.connect(vol);vol.connect(outsideBus);voice.start(t);voice.stop(t+duration+.005)
  }
 }
+// Where the listener stands decides what the weather sounds like. See
+// weather-audio.js. Null keeps the plain mix without an engine.
+function hearSurroundings(buried){
+ const m=alpine.hydro?.()
+ if(!globalThis.weatherAudio||!m?.ceiling)return null
+ const [x,y]=alpine.local(s),jump=s.walk?s.jump||0:s.h||0
+ const feet=(Number.isFinite(s.feet)&&s.walk?s.feet:m.terrainLevel(x,y))+jump
+ const at=weatherAudio.room(m,x,y,feet,feet+1.6-(s.crouch||0),buried)
+ at.x=x;at.y=y;at.z=feet
+ return at
+}
 function updateAudio(input,frozen=false){
  if(!ac)return
  // A suspended clock stands still. One-shots scheduled on it would all
@@ -1449,16 +1463,20 @@ function updateAudio(input,frozen=false){
  underwaterAudio=submerged
  const height=Math.max(0,(s.walk?s.jump:s.h)||0)
  const nearby=surface&&height<65&&!buried&&!submerged
- const indoors=nearby&&alpine.indoors
+ const space=onFoot&&(nearby||buried)&&!submerged?hearSurroundings(buried):null
+ const shell=space&&!buried?weatherAudio.cabin(car,!s.third):null
+ const heard=space?weatherAudio.mix(shell?Math.min(shell.open,space.open):space.open,buried):null
+ const indoors=space?space.covered&&space.open<.3:nearby&&alpine.indoors
  const nearGround=nearby?smooth(65,5,height):0
  const village=nearGround>.4&&festive&&Math.hypot(...alpine.local(s))<70
  const ground=height<8000&&!s.trip?alpine.height(s):0
  const {air,rush}=submerged?{air:0,rush:0}:soundAir(s,height,ground)
- // Seal all outdoor sources together. The pilot hears local footsteps,
+ // Dull all outdoor sources together, by how open the place is. The pilot hears local footsteps,
  // impacts and drips through a separate path with a cave reflection.
- const outside=buried||submerged?0:Math.min(1,air*3)*(indoors?.27:s.walk?1:.79),opening=indoors?980:s.walk?16000:4200
+ const outside=submerged?0:heard?Math.min(1,air*3)*heard.level:buried?0:Math.min(1,air*3)*(indoors?.27:s.walk?1:.79),opening=heard?heard.hz:indoors?980:s.walk?16000:4200
  // A close blast leaves the ears dull for a few seconds.
  const dull=globalThis.blastAudio?.deafness(now)||0,hearing=dull?16000*.02**dull:16000
+ globalThis.blastAudio?.flyby(ac,globalThis.worldEvents?.aircraft?.(),outsideBus)
  outsideBus.gain.setTargetAtTime(outside*(1-.6*dull),now,.036)
  blastBus.gain.setTargetAtTime(outside,now,.036)
  blastFilter.frequency.setTargetAtTime(opening,now,.085)
@@ -1494,8 +1512,22 @@ function updateAudio(input,frozen=false){
  // The weather renderer enables rain only on worlds with this climate.
  const wet=air&&!s.trip&&(surface||kind(s.body)===11)?smooth(4100,1800,height)*(s.rain||0):0
  const delay=(weatherTime(s)+3.03)%flashPeriod(s)-.76
- const drops=beds?.level('rain',.62*wet,now,.3)
- shower.level.setTargetAtTime((drops?.035:.14)*wet,now,.21)
+ // Snow falls without a patter and hail knocks. Under cover the nearest
+ // drops land overhead instead: on a roof, a cabin, the hull or leaves.
+ const kindNow=surface&&globalThis.weatherAudio&&wet>.02?weatherAudio.fall(alpine.hydro?.(),space?.y??alpine.local(s)[1],(space?.z??ground)+1.6,stormKind(s),s.body):'rain'
+ const pour=kindNow==='snow'?.03*wet:kindNow==='hail'?.4*wet:wet
+ const near=space?1-.3*(space.covered?1:.5*space.leaves):1
+ const drops=beds?.level('rain',.62*pour*near,now,.3)
+ shower.level.setTargetAtTime((drops?.035:.14)*pour*near,now,.21)
+ if(weatherBeds){
+  const solid=kindNow==='snow'||submerged?0:wet*(kindNow==='hail'?1.5:1),roofed=space?.covered
+  const hull=!s.walk&&surface?globalThis.shipCabin?.active||firstPerson?.5:.12:0
+  weatherBeds.level('roof',solid*(roofed&&!shell?.62/(1+(space.roof/6)**2):0),now)
+  weatherBeds.level('metal',solid*(roofed?0:.5*(shell?.metal??hull)),now)
+  weatherBeds.level('leaves',solid*(shell?0:.32*(space?.leaves||0)),now)
+  weatherBeds.level('hail',kindNow==='hail'&&!submerged?wet*(heard?heard.level:.5)*(roofed?.35:.8):0,now)
+  weatherBeds.hz(roofed||shell?1500+6500*Math.min(1,2*(shell?shell.open:space.open)):8000,now)
+ }
  // One recorded clap follows each flash. The old swell stays beneath it.
  const strike=wet*(s.charge||0)
  if(delay>0&&lastFlash<=0&&strike>.05)globalThis.fieldAudio?.play(ac,'thunder',.88+.24*Math.random(),Math.min(1,strike),outsideBus)
@@ -1503,9 +1535,13 @@ function updateAudio(input,frozen=false){
  rumble.level.setTargetAtTime(delay>0?strike*(beds?.ready?.4:1.64)*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,now,.12)
  const flutter=.89+.066*Math.sin(now*1.79)+.041*Math.sin(now*4.23)
  const walking=s.walk&&!s.wings
- const weather=nearGround&&alpine.severe?.095:walking?.035:.025
+ // A funnel or a wall of dust roars from where it is, and louder as it nears.
+ const storm=nearGround&&!submerged&&alpine.severe&&globalThis.weatherAudio?weatherAudio.gale(...alpine.local(s),alpine.funnel,alpine.dustWall):null
+ const calm=walking?.035:.025,weather=storm?calm+.075*storm.wind:nearGround&&alpine.severe?.095:calm
+ squall.level.setTargetAtTime(storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0,now,.35)
+ squall.hz.setTargetAtTime(150+(storm?70*storm.roar+22*Math.sin(now*.53):0),now,.4)
  brise.level.setTargetAtTime(air*weather*(.87+(walking?.105:.21)*Math.sin(now*.85)),now,.22)
- brise.hz.setTargetAtTime(345+175*flutter+210*wet,now,.4)
+ brise.hz.setTargetAtTime(345+175*flutter+210*wet+(storm?900*storm.hiss:0),now,.4)
  wind.level.setTargetAtTime(.135*rush*flutter,now,walking?.42:.23)
  wind.hz.setTargetAtTime(290+645*rush*flutter,now,.16)
  const shake=walking||typeof motionFx==='undefined'?0:motionFx.air*Math.min(1,air)
@@ -1885,6 +1921,7 @@ window.onkeydown=e=>{
   if(e.code==='F1'&&globalThis.fieldGuide){e.preventDefault();fieldGuide.open();return}
   if(s.walk&&!s.rover&&((e.code==='KeyF'&&(globalThis.plumbing?.use?.()||globalThis.marketTrip?.use?.()))||
     (e.code==='KeyT'&&globalThis.cargo?.canThrow&&(cargo.throw(),true))||
+    (e.code==='Backspace'&&!globalThis.fieldItems?.busy&&(globalThis.fieldItems?.letGo?.()||globalThis.cargo?.letGo?.()))||
     (e.code==='KeyG'&&globalThis.cargo?.grab?.()))){e.preventDefault();return}
  }
  if(['petName','wildSearch','speciesSearch','spawnSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return

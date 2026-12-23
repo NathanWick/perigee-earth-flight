@@ -613,7 +613,7 @@ const alpine=(()=>{
   // Slots 12–15 are filled at the actual held flame by handGeometry.
   emitters.set(up,16)
  }
- let warmBlasts=null,blastReady=null
+ let warmBlasts=null,blastReady=null,parting=[0,0,1e5]
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
   const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
@@ -651,6 +651,7 @@ const alpine=(()=>{
    uniform int pass;
    uniform float mistDepth;
    uniform float breeze;
+   uniform vec3 walker;
    uniform vec3 camera;
    out vec3 paint,point;
    out float receiveSun;
@@ -708,6 +709,10 @@ const alpine=(()=>{
      vec3 delta=prior*pos;delta.x*=eastRatio;delta+=translation;
      if(pass==3&&color.a<1.){
       delta.x+=.31875*color.a*sin(breeze+dot(vec2(.37,.64),delta.xy));
+      // Grass and crops part around someone walking through them.
+      vec2 away=delta.xy-walker.xy;
+      float gap=length(away),push=min(.62,color.a*.95)*(1.-smoothstep(.16,.95,gap))*step(abs(delta.z-walker.z-.5),1.6);
+      delta.xy+=away/max(gap,.04)*push;delta.z-=.38*push;
       receiveSun=1.;
      }
      point=transpose(axes)*delta;
@@ -1545,9 +1550,24 @@ const alpine=(()=>{
     first+=lengths[i]
    }
   }
-  const drawOrder=[2,3,4,1,0],breeze=loc('breeze')
+  const drawOrder=[2,3,4,1,0],breeze=loc('breeze'),walker=loc('walker')
   // Replay only the selected triangles. The depth buffer clips foreground
   // occluders, and the stencil masks every interior edge of a complex model.
+  // Everything rebuilt this frame. The hands and tools come last, in the nearest
+  // tenth of the depth range, so no trunk, leaf or wall can cut through them.
+  function moving(start,size,split){
+   const own=start+Math.max(0,m.foreground()-split)
+   const draw=(from,n)=>{
+    const world=Math.min(n,Math.max(0,own-from))
+    if(world)gl.drawArrays(gl.TRIANGLES,from,world)
+    if(world===n)return
+    gl.depthRange(.9,1)
+    gl.drawArrays(gl.TRIANGLES,from+world,n-world)
+    gl.depthRange(0,1)
+   }
+   if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,start,size,draw)
+   else draw(start,size)
+  }
   function silhouette(x,y,w,h,scale,split){
    if(!m.targetRanges)return
    const batch=split!=null
@@ -1667,13 +1687,13 @@ const alpine=(()=>{
      gl.bindVertexArray(vehicle.array);gl.drawElements(gl.TRIANGLES,shellCount,gl.UNSIGNED_INT,0)
     }
    })
-   gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI));drawLayer(5)
+   gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
+   gl.uniform3f(walker,...parting);drawLayer(5)
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
-    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0,dynamic.size)
-    else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
+    moving(0,dynamic.size,split)
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    }
    paintSoil(soil)
@@ -1997,8 +2017,7 @@ const alpine=(()=>{
    paint()
    gl.uniform1i(terrain,0)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
-   if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
-   else gl.drawArrays(gl.TRIANGLES,split,count-split)
+   moving(split,count-split,split)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    paintSoil(soil)
    silhouette(x,y,w,h,1,null)
@@ -2738,6 +2757,9 @@ const alpine=(()=>{
   m.detailRange?.(reach('detailRange',1))
   m.treeRange?.(reach('treeRange',1))
   globalThis.garden?.draw(m,p,x,y)
+  // The walker's boots, measured from the eye. No one walks in a photo or on the map.
+  if(p.walk&&!p.mirror&&!p.mapPose&&!p.godSurvey&&!p.wings){const [a,b,h]=p.shoulder||[0,0,0];parting=[-a,-b,-p.h-h]}
+  else parting=[0,0,1e5]
   m.distanceHaze?.(p.godSurvey?2:p.shipView?(p.aerial===false?4:3):+(p.aerial!==false),+!!p.mapPose)
   config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]
@@ -2823,6 +2845,7 @@ const alpine=(()=>{
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   if(typeof park!=='undefined')park.lights(x,y,config)
+  globalThis.farmland?.tick?.()
   globalThis.villageDoors?.tick();globalThis.villageDoors?.lights(x,y,config)
   globalThis.fieldStation?.light?.(config)
   companions.prepare(p,config,companionsNearby)
@@ -3027,6 +3050,12 @@ const alpine=(()=>{
    const x=config[136],y=config[137],offset=id===5?config[135]:0
    return [x+Math.sin(config[138])*offset,y+Math.cos(config[138])*offset,
     m.terrainLevel(x,y)+28,id===5?'Haboob':'Tornado']
+  },
+  // Metres to the dust front, negative once it has passed, and its grade.
+  get dustWall(){
+   if(config?.[134]!==5||s.body!==(globalThis.groundId||0)||s.trip||stormKind(s)!==5)return null
+   const [x,y]=local(s)
+   return [config[135]-(x-config[136])*Math.sin(config[138])-(y-config[137])*Math.cos(config[138]),config[244]]
   },
   get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
   gust(x,y,h=0){

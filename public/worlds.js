@@ -64,7 +64,7 @@ globalThis.worlds=(()=>{
   flushing=true
   try{
    fieldcraft.flush();trail.flush();companions.flush()
-   globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.()
+   globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.();globalThis.farmland?.save?.()
    return {groundId:vault.current.groundId,sites:vault.current.sites,streams:vault.current.streams===1?1:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
     player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
