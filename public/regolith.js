@@ -33,10 +33,12 @@ const regolith=(()=>{
    vec3 airlessGround(vec3 col,vec2 world,vec2 near,vec2 ray,float dist,vec2 key,float day){
     float blur=max(length(dFdx(ray)),length(dFdy(ray)));
     float plain=texture(grass,world/5760.).r+texture(grass,world.yx/1970.).g-.9;
-    float share=clamp(.5+.9*plain,.18,.8);
-    vec3 pit=craters(world,1310.,0.,blur,.72)+craters(world+371.,356.,0.,blur,share);
-    pit+=craters(near,64.,16.,blur,share)*.85+craters(near+9.,16.,64.,blur,share*.8)*.7;
-    if(dist<90.)pit+=craters(near+2.7,4.,256.,blur,share*.7)*.55;
+    // Whole craters fade with the age of the ground. Choosing them per pixel
+    // would cut them off along a line.
+    float worn=clamp(.75+.9*plain,.35,1.15);
+    vec3 pit=craters(world,1310.,0.,blur,.72)+craters(world+371.,356.,0.,blur,.5)*worn;
+    pit+=craters(near,64.,16.,blur,.5)*.85*worn+craters(near+9.,16.,64.,blur,.4)*.7*worn;
+    if(dist<90.)pit+=craters(near+2.7,4.,256.,blur,.35)*.55*worn;
     // Low sun draws long relief. Keep a floor of light in every hollow.
     float shade=(1.-dot(pit.xy,key))/sqrt(1.+dot(pit.xy,pit.xy));
     col*=mix(1.,clamp(shade,.22,1.5),day);
