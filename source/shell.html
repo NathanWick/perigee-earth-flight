@@ -1616,6 +1616,10 @@
   <small id="petZocTip">How far you can go before pets follow. Slide right for more room to roam.</small>
  </div>
  <div class="rangeSetting">
+  <button id="autoGraphics" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="autoGraphicsTip">Automatic graphics · On</button>
+  <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
+ </div>
+ <div class="rangeSetting">
   <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
   <input id="renderDistance" data-setting-group="Graphics" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
   <small id="distanceTip">See farther. Longer views can slow the game.</small>
@@ -1722,6 +1726,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=211"></script>
+<script src="./auto-graphics.js?v=227"></script>
 <script src="./boot.js?v=226"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>

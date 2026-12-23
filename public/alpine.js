@@ -2385,10 +2385,17 @@ const alpine=(()=>{
   earthBoot.state.surfaceSize=w+' × '+h
   earthBoot.state.adaptive=adapt
   config[144]=earthBoot.state.level
-  m.fullDetail?.(earthBoot.state.fullDetail||2000)
-  m.renderRange?.(earthBoot.state.range||1)
-  m.detailRange?.(earthBoot.state.detailRange||1)
-  m.treeRange?.(earthBoot.state.treeRange||1)
+  // High keeps every setting exactly as chosen.
+  const graphics=earthBoot.state.graphics
+  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused,adapt,adapt<=.735)
+  const reach=(name,normal)=>{
+   const value=earthBoot.state[name]||normal
+   return graphics&&level!==1?graphics.scale(name,value):value
+  }
+  m.fullDetail?.(reach('fullDetail',2000))
+  m.renderRange?.(reach('range',1))
+  m.detailRange?.(reach('detailRange',1))
+  m.treeRange?.(reach('treeRange',1))
   globalThis.garden?.draw(m,p,x,y)
   m.distanceHaze?.(p.godSurvey?2:p.shipView?(p.aerial===false?4:3):+(p.aerial!==false),+!!p.mapPose)
   config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])

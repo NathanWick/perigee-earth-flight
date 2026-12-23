@@ -1513,7 +1513,7 @@ async function buildRenderer(gl,fixedResolution=false){
   while(next<files.length){
    const i=next++,name=files[i]
    let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob)
-   let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2)?4096:8192)
+   let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2||earthBoot.state.level!==1&&earthBoot.state.graphics?.tier===2)?4096:8192)
    if(bmp.width>limit){
     let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:Math.round(bmp.height*limit/bmp.width),resizeQuality:'high'})
     bmp.close();bmp=small
@@ -1523,11 +1523,14 @@ async function buildRenderer(gl,fixedResolution=false){
    const texture=gl.createTexture()
    if(i===4)starAtlas=texture
    gl.bindTexture(gl.TEXTURE_2D,texture)
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+   // The star map is only ever read at full size. Its mipmaps would
+   // hold a third more graphics memory for nothing.
+   const flat=i===4
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,flat?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
    if(i!==2&&i!==3&&i!==5)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()
-   gl.generateMipmap(gl.TEXTURE_2D)
+   if(!flat)gl.generateMipmap(gl.TEXTURE_2D)
    await earthBoot.delay()
   }
  }
