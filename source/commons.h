@@ -4,6 +4,7 @@
 extern U revision;
 namespace commons {
 constexpr int cells=12,grid=96,capacity=81920,maxLinks=327680,maxSites=6;
+constexpr int cityGround=999;
 struct Site {float x,y,z,w,d,margin;U color;};
 Site sites[maxSites];
 int nSites;
@@ -84,6 +85,7 @@ int which(float x,float y){
   float t;auto &q=roads[i];
   if(offRoad(x,y,q,t)<sq(q.r+3))return maxSites+i;
  }
+ if(metro::inside(x,y))return cityGround;
  return -1;
 }
 int plot(float &x,float &y){
@@ -109,6 +111,7 @@ bool poolWithin(float x,float y,float r){
  return false;
 }
 float grade(float x,float y,float z){
+ z=metro::grade(x,y,z);
  if(!ready)return z;
  float weight=0,level=z;
  for(int i=0;i<nSites;i++){
@@ -135,6 +138,8 @@ float grade(float x,float y,float z){
 V landscape(float x,float y,V base){
  int k=which(x,y);
  if(k<0||impactArea(x,y))return base;
+ // The dragon's site lies on the square and keeps its paving.
+ if(k==cityGround||(k>1&&metro::inside(x,y)))return metro::paving(x,y)*(.9f+.18f*noise(x*.42f,y*.42f));
  if(k>=maxSites){
   float t;auto &q=roads[k-maxSites];
   float d=root(offRoad(x,y,q,t));
@@ -151,9 +156,8 @@ V landscape(float x,float y,V base){
   float path=sm(9.6f,10.7f,mx(ab(x),ab(y)));
   tint=mix(rgb(ground[zone]),rgb(0xebca91),path);
  }else{
-  float curb=mn(ab(x-38*fl(x/38+.5f)),ab(y-38*fl(y/38+.5f)));
-  tint=mix(rgb(0x414b56),rgb(0xc5b8a7),sm(4.95f,5.42f,curb));
-  if(mx(ab(x),ab(y))<32)tint=rgb(0xd9b88e);
+  // The old town's level ground is a green now.
+  tint=rgb(0x7ba653);
  }
  return mix(base,tint*(.89f+.19f*noise(x*.36f,y*.36f)),sm(174,162,d));
 }
@@ -221,6 +225,7 @@ int local(float x,float y){
  return link;
 }
 float floor(float x,float y,float below,float ground){
+ ground=metro::floor(x,y,below,ground);
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b<=below+.0001f)ground=mx(ground,b);
@@ -228,6 +233,7 @@ float floor(float x,float y,float below,float ground){
  return ground;
 }
 float ceiling(float x,float y,float feet,float sky){
+ sky=metro::ceiling(x,y,feet,sky);
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b>feet+.001f)sky=mn(sky,a);

@@ -6,7 +6,7 @@ import {readFileSync as read} from 'node:fs'
 import {m,cityFixture} from './city-fixture.mjs'
 globalThis.worldContent={register(){},get:()=>true}
 const {civic}=cityFixture()
-const place=civic.dragon,town={x:place.x,y:place.y+12.5}
+const place=civic.dragon
 assert(m.dragonHere())
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 let clock=0
@@ -56,8 +56,9 @@ for(let y=-22;y<9;y+=.25)for(const x of [-.9,0,.9]){
  assert(m.footing(place.x+x,place.y+y,z+.3)<z+.3,'blocked path '+[x,y])
  assert(m.ceiling(place.x+x,place.y+y,z+.3)>z+2.5,'headroom '+[x,y])
 }
-for(const lamp of [-26,-20.78,-15.56,-10.34,-5.12])for(const x of [-7,7])
- assert(!m.torchSolid(town.x+x+.35*Math.sign(-x),town.y+lamp,z+1.4),'touches lamp '+[x,lamp])
+// The square's stalls, trees, lamps and benches stay clear of the whole body.
+for(let x=-18;x<=18;x++)for(let y=-48;y<-9;y++)
+ assert(m.ceiling(place.x+x,place.y+y,z+.3)>z+16&&m.footing(place.x+x,place.y+y,z+.3)<z+.3,'room in front '+[x,y])
 // A blast removes it with its contacts. Undo restores it.
 const hole=[Math.round(place.x),Math.round(place.y),6,44]
 assert(m.edit(...hole));assert(!m.dragonHere());assert.equal(view(0,-30,1.72).n,0)
@@ -65,19 +66,22 @@ assert(!m.torchSolid(place.x+2.85,place.y-4.6,z+.4))
 m.resetWorld();m.seedVillage();m.seedPark()
 assert(m.dragonHere()&&view(0,-30,1.72).n>9000)
 console.log('Dragon drawn, animated, watching, solid, passable and removable')
-// Old builds under a foot move it across the tower, then away. Edits that
-// only shape the ground, or stand elsewhere in the square, do not.
-const code=['wild','lives','habitat','joinery','juniper','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
-function install(log){const q=Function('$',code+';return civic')(()=>({}));q.install(m,log);return q}
-const south=['log',town.x+3,town.y-17,z,10],north=['house',0,0,[4,11,300,24,0,(town.x+3)*1000,(town.y+18)*1000,0,0,0,0],234]
-assert.equal(install([]).dragon.y,town.y-12.5)
-assert.equal(install([['cut',town.x+3,town.y-17,0,0],['mark',town.x+3,town.y-17,2,53],['log',town.x+20,town.y-26,z,10]]).dragon.y,town.y-12.5)
-assert.equal(install([south,north]).dragon,undefined);assert(!m.dragonHere())
-const moved=install([south]);assert.equal(moved.dragon.y,town.y+22.5);assert(m.dragonHere())
-assert(!m.torchSolid(town.x+2.8,town.y-17,z+.4),'old site clear')
-// Everyone in a room sees it in the same place, then the solo world returns.
-assert(moved.sync(true));assert.equal(moved.dragon.y,town.y-12.5);assert(!moved.sync(true))
-assert(moved.sync(false));assert.equal(moved.dragon.y,town.y+22.5)
-install([])
+// It stands in the city's own square, and goes with the city when a solo
+// world gives it the second site. Everyone in a room sees the first.
+assert(Math.hypot(place.x-metro.square[0],place.y-metro.square[1])<12&&place.z===metro.grade)
+const code=['wild','lives','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+function install(log){
+ const data=new Map(),worldVault={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)}
+ const q=Function('$','worldVault',code+';return civic')(()=>({}),worldVault);globalThis.worldVault=worldVault;q.install(m,log);return q
+}
+const first=[place.x,place.y],here=q=>[q.dragon.x,q.dragon.y]
+assert.deepEqual(here(install([])),first)
+const moved=install([['log',place.x+3,place.y-4,z,10]]),second=here(moved)
+assert(second[1]<first[1]-3000);assert(m.dragonHere())
+assert.equal(m.elevation(place.x,place.y),m.terrainLevel(place.x,place.y),'old site clear')
+assert(m.elevation(...second)>m.terrainLevel(...second)+7,'no back at the second site')
+assert(moved.sync(true));assert.deepEqual(here(moved),first);assert(!moved.sync(true))
+assert(moved.sync(false));assert.deepEqual(here(moved),second)
+install([]);delete globalThis.worldVault
 console.log('Old builds and shared rooms respected')
 console.log('CPU ms, near '+near.cost.toFixed(2)+' ('+Math.round(near.n/3)+' triangles), 420 m '+far.cost.toFixed(2)+' ('+Math.round(far.n/3)+')')

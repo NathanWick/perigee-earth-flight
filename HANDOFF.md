@@ -1,6 +1,21 @@
 # No Man’s Craft
 
-## Start here · Build 240
+## Start here · Build 242
+
+- The surface view went black on Macs while the player stood still. A still view was not drawn, only copied from a retained framebuffer into the visible one with `blitFramebuffer`. Chrome clears the visible buffer lazily after presenting it, which can wipe such a copy, so nothing was left but the black canvas behind. Build 215 had already stopped this off Apple GPUs for the same reason. The copy is gone: `background` in `public/alpine.js` draws every view in full, as it does while walking. Never blit into the default framebuffer. The overhead page (`overheadPage`) is safe, because it reaches the screen through a shader.
+- To reproduce on the old code, report an Apple renderer from `UNMASKED_RENDERER_WEBGL` and stand still. Frames that reused the retained view read back as transparent. `source/test-smooth.mjs` guards the rule.
+
+## Build 241
+
+- Juniper City is `source/metro.h` (plan, rooms, contact) and `public/metro.js` (drawing, lifts, shops, names). 18 x 20 blocks of 130.8 x 79.6 m, centred on (-3637.6, -4016) at 62 m. Nothing is stored: a block, floor or room is derived from its address by a seeded recipe and held in a small ring of plans while someone is near. Change a recipe and only that part of the city changes.
+- Contact is a column query. `metro::floor` and `metro::ceiling` answer inside `commons::floor` and `ceiling`, and `frameAt` is true everywhere in the city. A storey keeps its boxes in a 16 x 16 grid (`Index`).
+- One draw call per solid shape. Each building is one box until the player is within 22 m. The facade shader finds the window under each pixel and traces the view into an imaginary room behind it. The nearest six buildings open their windows onto the real rooms on the player's floor and its neighbours. Streets are painted by the terrain shader from `metro.ground`. `source/metro-view.h` is the plain version for browsers without WebGL.
+- Street lamps, stalls and door positions appear in both files. Change `post`, `stall` or the facade's door code in `metro.h` together with the matching lines in `metro.js`.
+- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. Shared worlds always use the first site. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
+- The dragon from build 236 stands in the middle of the new Clock Square. `perch` in `public/commons.js` gives it a small site of its own there. Keep the middle 36 m of the square clear.
+- Run `node source/test-metro.mjs`. It walks sampled buildings of every kind, rides a lift, drives both kinds of street and checks a blast.
+
+## Build 240
 
 - The farms north of the village are one plan in `public/farmland.js`: plots, pens, buildings, trees and herds. `u` is metres north of the gate and `v` metres east of the lane. `farmOpen` and `farmPlot` hand the plots to `source/farmland.h`, which answers height, paddy and pond water, soil colour and snow (`thaw`). `source/farmland-view.h` draws crop rows in the retained Village layer and single swaying plants near the player in the Grass layer.
 - `farmland.choose` picks the hillside once per world and stores it as `perigee.farmLot`: 0 beside the village, 1 to the north-east, 2 for no farms because both already hold a player's work. Keep `touches` conservative. The terrain changes under anything it misses.
@@ -174,7 +189,7 @@
 
 ## Build 215
 
-- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. `keepsStill` in `alpine.js` now allows that copy only on Apple GPUs. Others redraw as they do while moving. Confirm on that PC before widening it.
+- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. That copy was limited to Apple GPUs here and removed for everyone in build 242.
 
 ## Build 214
 
