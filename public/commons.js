@@ -25,7 +25,7 @@ globalThis.civic=(()=>{
  const extras=species.slice(order.length).map((_,i)=>order.length+i)
  const plots=[],byType=[],sites=[]
  const lots=[[{x:576,y:-516,z:58},{x:1100,y:0,z:85}],[{x:0,y:-550,z:17},{x:-1050,y:0,z:85}]]
- let soloLots=0,activeLots,soloCity=0,soloFarm=0,activeFarm
+ let soloLots=0,activeLots,soloCity=0,soloFarm=0,activeFarm,soloTowns=0,activeTowns
  function locate(mask,n=0){
   activeLots=mask+4*n
   metro.place(n)
@@ -109,8 +109,9 @@ globalThis.civic=(()=>{
   }
   const mask=shared?0:soloLots,n=shared?roomCity:soloCity
   const farm=shared?globalThis.farmland?.inRoom(String(shared)):soloFarm
-  if(!mesh||activeLots===mask+4*n&&activeFarm===farm)return false
-  activeFarm=farm
+  const corners=shared?globalThis.townland?.inRoom(String(shared)):soloTowns
+  if(!mesh||activeLots===mask+4*n&&activeFarm===farm&&activeTowns===corners)return false
+  activeFarm=farm;activeTowns=corners
   locate(mask,n);build(mesh)
   return true
  }
@@ -261,12 +262,14 @@ globalThis.civic=(()=>{
   globalThis.marketPlace?.install(m,globalThis.worldContent?.base==='trip')
   perch(m)
   globalThis.farmland?.build(m,activeFarm)
+  globalThis.townland?.build(m,activeTowns)
   m.groundsFinish()
  }
  function install(m,log){
   if(!m.groundsStart||mesh===m)return
   soloLots=chooseLots(log);soloCity=chooseCity(log);locate(soloLots,soloCity)
   soloFarm=activeFarm=globalThis.farmland?.choose(log)
+  soloTowns=activeTowns=globalThis.townland?.choose(log)
   const geo=createJoinery()
   geo.recipes.forEach(([key,name],i)=>recipes.set(key,{name,parts:geo.pattern(i+1,3,.18,0)}))
   build(m);mesh=m
@@ -318,7 +321,7 @@ globalThis.civic=(()=>{
   return metro.trading(x,y)
  }
  function name(x,y,z){
-  const market=globalThis.marketPlace?.name(x,y)||globalThis.farmland?.name(x,y)
+  const market=globalThis.marketPlace?.name(x,y)||globalThis.farmland?.name(x,y)||globalThis.townland?.name(x,y)
   if(market)return market
   if(Math.max(Math.abs(x-sites[0].x),Math.abs(y-sites[0].y))<173){
    const p=nearby(x,y)
@@ -395,7 +398,7 @@ globalThis.civic=(()=>{
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- const all=()=>[...layouts,...globalThis.farmland?.places||[]]
+ const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.townland?.places||[]]
  return {get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
   use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,nearby,entrance,name,directory,search,zones,get mapped(){return !!mesh},standing:p=>enabled(p.type)&&!destroyed(p),bind,trading}
 })()

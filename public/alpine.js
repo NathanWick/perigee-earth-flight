@@ -395,7 +395,7 @@ const alpine=(()=>{
   }
   const order=p.h>130000?[0,1,2]:p.h>27000?[1,0,2]:[2,1,0]
   const lots=globalThis.civic?.places
-  const recipe=[m.racewayEnabled?.(-1),lots?.[0]?.x,lots?.[1]?.x,globalThis.farmland?.lot?.y].join('/')
+  const recipe=[m.racewayEnabled?.(-1),lots?.[0]?.x,lots?.[1]?.x,globalThis.farmland?.lot?.y,globalThis.townland?.lot?.y].join('/')
   for(const i of order){
    const b=regions[i],s=b.step
    // Cap the lead at eight cells. The page still covers the full

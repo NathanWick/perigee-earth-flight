@@ -461,6 +461,7 @@ void flood::breach(const regions::Stroke &s){
   auto &zoo=commons::sites[0];
   search(zoo.x-156,zoo.y-156,zoo.x+156,zoo.y+156);
   if(farmland::site>=0)search(farmland::X0-farmland::width,farmland::Y0,farmland::X0+farmland::width,farmland::Y0+farmland::length);
+  for(int i=0;i<townland::nPonds;i++){auto &p=townland::ponds[i];search(townland::X0+p.v-p.d-2,townland::Y0+p.u-p.w-2,townland::X0+p.v+p.d+2,townland::Y0+p.u+p.w+2);}
  }
  search(3500,-3700,3700,-3500); // Mirage Springs
  search(7000,-20,7400,290);     // Pearl Lagoon
