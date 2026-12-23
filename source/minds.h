@@ -1086,7 +1086,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    if(o.loft<.001f)o.loft=0;
   }
  }
- if(!water&&(params[134]==6||o.airZ>0)&&!fresh&&dt>0){
+ if(!water&&(weather::blowing()||o.airZ>0)&&!fresh&&dt>0){
   float age=mn(.2f,dt);
   V air=weather::gust(o.x,o.y,o.airZ);
   float drag=1/mx(1,.52f+k*.5f);

@@ -1,14 +1,12 @@
 // Personal expedition progress is independent of the shared building journal.
 const trail=(()=>{
  const store='perigee.rangers.1',gear=['Axe','Sword','Water tin','Torch','Longshot','Pickaxe','Laser earthworks','Place torch','Laser','Flight pack','Binding tool'],parts=['Helm','Vest','Boots']
- const rangers=['Mira','Rowan','Ivo']
- // Coordinates of the original residents on Pinecrest Green. All three
- // exist whether or not a quest has been read. IDs stay stable across saves.
- const residents=[[2.65,5.8],[-4.8,6.4],[6.8,-1]].map(([x,y],j)=>({kind:j+4,x,y,id:[j+4,x,y].join(':')}))
- // Keep a handful of pre-existing wilderness sentinels at their original
- // homes. No generated camps or duplicated quest givers across the grid.
- const patrols=[[-3736,-19],[-3425,51],[97,3599],[-3607,3679],[3594,-3520],[3603,-124],[174,1630]].map(([x,y])=>({kind:3,x,y,id:[3,x,y].join(':')}))
- const roster=residents.concat(patrols)
+ // Everyone comes from characters.js. The rest of this file asks a person
+ // for their traits, never for who they are.
+ const roster=characters.list,anyone=characters.find('mira').traits
+ const traitsOf=o=>o.traits||characters.find(o.id)?.traits||anyone
+ // Whoever hands out a line of quests.
+ const residents=[0,1,2].map(job=>roster.find(p=>p.traits.job===job)),rangers=residents.map(p=>p.name)
  // Goal numbers also identify the exact objective in the shared event log.
  // The first three retain the original save format and reward counters.
  const goals=[
@@ -47,7 +45,7 @@ const trail=(()=>{
   const hunt=bold&&(bear||profile?.food==='hunt')
   return {bird,bear,max,bold,hunt,scale:size,damage:definition?.damage??(bear?29:heavy?34:Math.round(10+6*size))}
  })
- const maxHealth=o=>o.kind===3?90:o.kind?100:traits[o.type]?.max||60
+ const maxHealth=o=>o.kind?traitsOf(o).health:traits[o.type]?.max||60
  const mobility=v=>v?.length?Math.max(.24,1-.29*(2-v[4]-v[5])-.18*(1-v[1])):1
  const dexterity=()=>.5*(2-state.condition[2]-state.condition[3])
  function wound(v,part,points,max){
@@ -61,7 +59,7 @@ const trail=(()=>{
  // Intersect the nearest oriented body volumes before testing cover. Wild
  // coordinates are at 69% of the unit rig, people are anchored at the feet.
  function regionHit(o,x,y,z,ray,reach=181){
-  const person=!!o.kind,k=person?1:Math.max(.12,o.k||1),a=person?o.renderYaw??o.facing??0:o.a||0
+  const person=!!o.kind,k=person?o.tall||1:Math.max(.12,o.k||1),a=person?o.renderYaw??o.facing??0:o.a||0
   const u=Math.cos(a),v=Math.sin(a),px=x-o.x,py=y-o.y
   const rel=[(px*u+py*v)/k,(py*u-px*v)/k,(z-o.z)/k+(person?0:.69)]
   const dir=[(ray[0]*u+ray[1]*v)/k,(ray[1]*u-ray[0]*v)/k,ray[2]/k]
@@ -191,13 +189,13 @@ const trail=(()=>{
  'M10 8h12v17H10ZM6 9h4v12H4ZM22 9h4l2 12h-6ZM12 26v4m8-4v4']
  const html=(tag,id,host,content='')=>{const el=document.createElement(tag);el.id=id;el.innerHTML=content;host.append(el);return el}
  const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',$('controlDock')),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
- const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · 3 logs and full health</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="tradeGoods">Trade</button><button id="later">Close</button></div>')
+ const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · 3 logs and full health</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="walkAlong"></button><button id="tradeGoods">Trade</button><button id="later">Close</button></div>')
  const gearBox=html('div','outfit',$('trailBag'))
  $('trailBag').querySelector('h2').after(gearBox)
  const story=html('div','mission',gearBox),arm=html('div','armorSlots',gearBox)
  const icons=arts.map((path,i)=>path&&'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+path+'"/></svg><small>'+('1234567890'[i])+'</small>')
  const enabled=()=>s.walk&&!s.skydive&&!s.trip&&(s.body||0)===(globalThis.groundId||0)&&!s.riding&&!s.rover
- let m,c,scene,actorKeys,wild,field,waterCache,watchTime=0,watchId=0,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
+ let m,c,scene,wears,actorKeys,wild,field,waterCache,watchTime=0,watchId=0,nearest,target,sites=[],actors=[],key='',lastTime=0,clock=0,swing=-2,struck=true,hitUntil=0,lastWound=-10,lastSearch=-3,previous
  const wounds=new Map(),guards=new Map(),down=new Map()
  // Independent observers use the same immutable stimulus. No polling the player's
  // velocity or permanent avoidance radius. The observer can be any NPC.
@@ -505,7 +503,7 @@ const trail=(()=>{
   return trafficSweep(b,x,y,z,dx,dy,dt,visit,dodge,bump,hit)
  }
  function guard(o){
-  if(!guards.has(o.id))guards.set(o.id,{...o,facing:o.facing||0,resolve:.52})
+  if(!guards.has(o.id))guards.set(o.id,{...o,facing:o.facing||0,resolve:o.brave??.52})
   return guards.get(o.id)
  }
  function crash(o,vx,vy,vz,critical,age=0){
@@ -525,7 +523,7 @@ const trail=(()=>{
   body.patient={id:o.kind?id:pet?o.ref.id:id,kind:o.kind||0,pet:!!pet,critical}
   body.recover=clock+life-age
   if(!online()&&critical&&!o.kind&&globalThis.garden)body.patient.until=garden.days+(life-age)/86400
-  if(!online()&&critical)notify((o.kind?rangers[o.kind-4]||'Sentinel':species[o.type])+' injured · Bring to a table and apply a wrap')
+  if(!online()&&critical)notify((o.kind?characters.name(o.id,o.kind):species[o.type])+' injured · Bring to a table and apply a wrap')
  }
  function wake(patient,o,ref){
   const {kind,id,pet}=patient
@@ -594,14 +592,13 @@ const trail=(()=>{
  // Residents live their day around a home spot. The person keeps this
  // record while they walk about or run from trouble.
  function resident(item,x,y){
-  if(!guards.has(item.id))guards.set(item.id,{...item,facing:Math.atan2(y-item.y,x-item.x),
-   resolve:Math.abs(Math.sin(item.x*1.27+item.y*.66))})
+  if(!guards.has(item.id))guards.set(item.id,{...item,facing:Math.atan2(y-item.y,x-item.x),resolve:item.brave})
   return guards.get(item.id)
  }
  // A short walk, then a pause. The shared clock picks the spot, so a crew
  // sees much the same thing. Anyone who comes close gets their attention.
  function stroll(o,item,x,y,d,dt){
-  const near=d<7
+  const t=traitsOf(item),far=t.roam>6,near=d<7&&distance(o,item.x,item.y)<t.roam+4
   if(near||dt<=0){
    o.speed=0
    if(near){
@@ -610,11 +607,12 @@ const trail=(()=>{
    }
    return 0
   }
-  const beat=(clock+o.resolve*13)/13,turn=Math.floor(beat)
+  const span=far?Math.min(90,13+2*t.roam/t.walk*.5):13
+  const beat=(clock+o.resolve*13)/span,turn=Math.floor(beat)
   const pick=k=>{const v=Math.sin(turn*12.9898+item.x*.731+item.y*.417+k*78.233)*43758.5453;return v-Math.floor(v)}
-  if(distance(o,item.x,item.y)<=3.4&&(beat-turn>.55||pick(3)<.25)){o.speed=0;return 0}
-  const a=pick(1)*TAU,r=1+1.9*pick(2)
-  return walkActor(o,item.x+r*Math.cos(a),item.y+r*Math.sin(a),1.12,dt)
+  if(distance(o,item.x,item.y)<=t.roam+.5&&(beat-turn>(far?.8:.55)||pick(3)<.25)){o.speed=0;return 0}
+  const a=pick(1)*TAU,r=1+(t.roam-1)*(far?Math.sqrt(pick(2)):pick(2))
+  return walkActor(o,item.x+r*Math.cos(a),item.y+r*Math.sin(a),t.walk,dt)
  }
  function respond(src,victim){
   const sound=!victim
@@ -652,15 +650,18 @@ const trail=(()=>{
     else m.startle(o.id,origin.x,origin.y,severity,o.k||1)
    }
   }
-  // Residents always react to a blow, to one of them or close by. The
-  // trial adds the sentinels, aiming and watching from farther off.
+  // Everyone reacts to a blow, to one of them or close by. The trial adds
+  // aiming and watching from farther off. Someone who fights stands their
+  // ground until a blow leaves them below their nerve.
   for(let o of actors){
-   if(!flags.people){
-    if(o.kind<4)continue
-    o=resident(o,src.x,src.y)
+   const t=traitsOf(o),struck=o===victim||victim?.id===o.id
+   if(!flags.people)o=resident(o,src.x,src.y)
+   if(t.fight&&!flags.people){
+    if(struck)o.angry=clock+20
+    if((wounds.get(o.id)?.hp??t.health)>t.health*t.nerve)continue
    }
    const p=victim||src,d=distance(o,p.x,p.y)
-   if(o===victim||victim?.id===o.id)alertActor(o,src,4)
+   if(struck)alertActor(o,src,4)
    else if(!flags.people&&!victim?.kind&&(sound?!flags.sound:d>14))continue
    else if(sound?Math.hypot(d,o.z-p.z)<88:d<34&&sees(o,p,d))alertActor(o,src,sound?2:3)
   }
@@ -685,7 +686,7 @@ const trail=(()=>{
  }
  function alertActor(o,src,rank,direct=false){
   if(o.until>clock&&o.rank>=rank)return
-  const brave=o.resolve,armed=o.kind===3
+  const brave=o.resolve,armed=traitsOf(o).fight?.when==='near'
   const yieldNow=rank===1&&direct&&brave<.62
   const signal=rank===1&&!direct&&brave>.63
   const cautious=rank===2&&armed&&distance(o,src.x,src.y)>27
@@ -751,14 +752,15 @@ const trail=(()=>{
  // Residents wave once when someone walks up, and again after a real absence.
  const met=new Map()
  function greet(item,index,d,dt){
-  if(d>16)met.delete(item.id)
-  else if(d<7&&!met.has(item.id))met.set(item.id,clock+.6)
-  const since=clock-met.get(item.id),wave=item.kind>=4&&since>0&&since<2.6
+  const {chatty}=traitsOf(item)
+  if(d>22-10*chatty)met.delete(item.id)
+  else if(d<4+5*chatty&&!met.has(item.id))met.set(item.id,clock+.6)
+  const since=clock-met.get(item.id),wave=chatty>0&&since>0&&since<1.8+1.4*chatty
   for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+(wave&&i===1)-gestures[j])*(1-Math.exp(-dt*7))}
  }
  function think(o,item,x,y,dt,index){
-  const d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)-(s.crouch||0)}
-  if(state.hand===4&&enabled()&&!panel&&d<32&&d>.35){
+  const t=traitsOf(o),d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)-(s.crouch||0)}
+  if(flags.people&&state.hand===4&&enabled()&&!panel&&d<32&&d>.35){
    const v=[o.x-x,o.y-y,o.z+1.18-src.z],ray=[c[13],c[14],c[15]],along=dot(v,ray)
    const aimed=along>0&&length3(add(v,ray,-along))<.76+d*.018&&sees(o,src,d)
    o.aim=aimed?(o.aim||0)+dt:0
@@ -771,7 +773,7 @@ const trail=(()=>{
     }
    }
   }else o.aim=0
-  if(!(o.until>clock)){
+  if(flags.people&&!(o.until>clock)){
    const b=noticeBody(o,clock)
    if(b){
     const d=Math.max(1.6,distance(o,b.x,b.y))
@@ -788,23 +790,97 @@ const trail=(()=>{
    const rank=o.rank
    o.until=0;alertActor(o,src,rank,true);o.planAt=clock+.45
   }
-  // Rangers keep their post available to visitors. In cold or hot
-  // conditions they shorten the walk and take breaks between greetings.
-  const season=!active&&o.kind>=4&&globalThis.worldClimate?.at(o.x,o.y,o.z)
-  const cold=season&&season.temperature<10,hot=season&&season.temperature>24
-  const resting=(cold||hot)&&(clock+o.resolve*12)%16<6
-  if(resting)o.mode=cold?'Warming up':'Cooling off'
-  // An idle sentinel has a separate patrol goal. Never integrate both.
-  const moving=!active&&(o.kind===3||resting)?0:walkActor(o,active?o.gx:item.x,active?o.gy:item.y,
-   !active?1.55:retreat?3.35+.34*o.resolve:1.6,dt)
-  if(!moving&&!(o.kind===3&&!active)){
+  if(!active)return null
+  const moving=walkActor(o,o.gx,o.gy,retreat?t.run+.34*o.resolve:Math.min(1.6,t.run),dt)
+  if(!moving){
    const angle=(o.mode==='Checking'?Math.atan2(o.watchY-o.y,o.watchX-o.x):Math.atan2(y-o.y,x-o.x))-o.facing
    o.facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*6))
   }
-  const wave=!active&&!resting&&o.kind!==3&&d<5&&d>1.5&&clock%9<1.45
-  const pose=[o.mode==='Hands up',wave||o.mode==='Warning',active&&!moving&&o.rank>=2]
+  const pose=[o.mode==='Hands up',o.mode==='Warning',!moving&&o.rank>=2]
   for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+pose[i]-gestures[j])*(1-Math.exp(-dt*9))}
   return moving
+ }
+ // Flames within reach send anyone to open ground. Cover is no help here,
+ // and running from one flame must not lead through the next, so every
+ // direction is judged by the closest it comes to any of them.
+ function fleeFire(o){
+  if(clock<(o.fireCheck||0)||!globalThis.wildfire?.active)return
+  o.fireCheck=clock+.4
+  const flames=[]
+  for(const f of wildfire.fires){
+   if(Math.hypot(f.x-o.x,f.y-o.y)>f.span+f.size+22)continue
+   for(const v of f.live)if(Math.hypot(v.x-o.x,v.y-o.y)<22)flames.push(v)
+  }
+  const room=(x,y)=>flames.reduce((d,v)=>Math.min(d,Math.hypot(v.x-x,v.y-y)),22)
+  const now=room(o.x,o.y)
+  if(now>=10||o.rank>3&&o.until>clock)return
+  let best=now
+  o.mode='Retreating';o.rank=3;o.until=clock+1.2;o.gx=o.x;o.gy=o.y
+  for(let j=0;j<16;j++){
+   const u=Math.cos(j*Math.PI/8)*.48,v=Math.sin(j*Math.PI/8)*.48
+   let z=o.z,tight=now
+   for(let k=1;k<=24;k++){
+    const x=o.x+u*k,y=o.y+v*k,h=m.footing(x,y,z+.61)
+    if(Math.abs(h-z)>.59||m.ceiling(x,y,h)<h+1.87||m.petTrunk(x,y,.31))break
+    z=h
+    if(k%3)continue
+    const d=room(x,y);tight=Math.min(tight,d)
+    if(d-3*(now-tight)>best){best=d-3*(now-tight);o.gx=x;o.gy=y}
+   }
+  }
+ }
+ // In cold or heat people shorten the walk and take breaks.
+ function weatherBreak(o){
+  const {temperature:t}=globalThis.worldClimate?.at(o.x,o.y,o.z)||{}
+  if(!(t<10||t>24)||(clock+o.resolve*12)%16>=6)return false
+  o.mode=t<10?'Warming up':'Cooling off'
+  return true
+ }
+ // Close in on the nearest explorer and strike. Sight is measured from the
+ // home, so nobody is hunted across the map.
+ function duel(o,item,x,y,d,dt,on){
+  const f=traitsOf(o).fight
+  if(!f||!(f.when==='near'||o.angry>clock)||(wounds.get(o.id)?.hp??Infinity)<=traitsOf(o).health*traitsOf(o).nerve)return null
+  const sight=f.sight*(o.angry>clock?2.5:1)
+  let u=x,v=y,near=on?d:Infinity,self=true
+  if(joined)for(const peer of peers.values()){
+   if(peer.a[0]!==0||peer.a[5]!==2)continue
+   const [a,b]=alpine.local({lat:peer.a[1],lon:peer.a[2]}),r=distance(item,a,b)
+   if(r<near){near=r;u=a;v=b;self=false}
+  }
+  if(near>=sight)return null
+  if(Math.hypot(u-o.x,v-o.y)>f.reach)return walkActor(o,u,v,f.speed,dt,f.reach-.06)
+  const turn=Math.atan2(v-o.y,u-o.x)-o.facing
+  o.facing+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*6))
+  if(self&&clock-lastWound>f.every&&clear(o,x,y)){
+   const c=wounds.get(o.id)?.condition,power=c?.55+.225*(c[2]+c[3]):1
+   if(playerHit(f.damage*power,Math.floor(clock*3)%6,item.name))down.set(o.id,clock+35)
+  }
+  return 0
+ }
+ // Someone asked along keeps a step behind. Solo only: in a room each
+ // explorer would lead a different copy.
+ function tagAlong(o,x,y,dt){
+  if(!o.follows)return null
+  const d=distance(o,x,y)
+  if(online()||d>90){o.follows=false;notify(o.name+' turned back');return null}
+  o.mode='With you'
+  return walkActor(o,x,y,d>6?Math.max(traitsOf(o).run,5.2):Math.max(traitsOf(o).walk,2.4),dt,2.1)
+ }
+ // One person's next step. Each rule asks for a trait and returns how far
+ // the stride goes, or null to leave it to the next rule.
+ function live(o,item,x,y,dt,index,on){
+  const t=traitsOf(o),d=distance(o,x,y)
+  if(o.avoidCar>clock){o.mode='Dodging';return walkActor(o,o.gx,o.gy,4.5,dt)}
+  delete o.avoidCar
+  if(t.fire)fleeFire(o)
+  if(flags.people||o.until>clock){
+   const moving=think(o,item,x,y,dt,index)
+   if(moving!=null)return moving
+  }
+  o.mode=''
+  greet(item,index,d,dt)
+  return duel(o,item,x,y,d,dt,on)??tagAlong(o,x,y,dt)??(t.weather&&d>=7&&weatherBreak(o)?(o.speed=0):stroll(o,item,x,y,d,dt))
  }
  // Visitors share the companion renderer, but have no owner. Bonded
  // animals remain protected unless the solo pet-chase trial is on.
@@ -842,7 +918,7 @@ const trail=(()=>{
   wildOffset=mesh.trailOffsets?new Float32Array(mesh.memory.buffer,mesh.trailOffsets(),4096):new Float32Array(4096)
   phases=mesh.trailPhases?new Float32Array(mesh.memory.buffer,mesh.trailPhases(),64):null
   gestures=new Float32Array(mesh.memory.buffer,mesh.trailGestures(),192)
-  m=mesh;c=config;showFolk();syncWraps();syncCuts();actorKeys=m.actorKeys&&new Uint32Array(m.memory.buffer,m.actorKeys(),64);scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
+  m=mesh;c=config;characters.attach(mesh);wears=mesh.castWears&&new Int32Array(mesh.memory.buffer,mesh.castWears(),64);showFolk();syncWraps();syncCuts();actorKeys=m.actorKeys&&new Uint32Array(m.memory.buffer,m.actorKeys(),64);scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
   key=null;stations=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
@@ -1226,10 +1302,11 @@ const trail=(()=>{
  // Rebuild only on a change to the impact journal. Patrols at an
  // erased camp are gone. Essential quest NPCs respawn on safe ground
  // beyond the rim. Keep original roster coordinates as wire IDs.
- let stations,stationRevision
+ let stations,stationRevision,rosterVersion
  function shelter(o){
+  if(o.there&&!o.there())return null
   if(!m.impactArea?.(o.x,o.y,0))return o
-  if(o.kind===3)return null
+  if(o.traits.fight?.when==='near')return null
   for(let d=8;d<4e6;d*=1.65)for(let i=0;i<12;i++){
    const a=(i+o.kind*4)*Math.PI/6,x=o.x+d*Math.cos(a),y=o.y+d*Math.sin(a)
    if(m.impactArea(x,y,3)||m.waterDepth(x,y)>.1||m.modified(Math.floor(x),Math.floor(y)))continue
@@ -1246,7 +1323,8 @@ const trail=(()=>{
  const distance=(a,x,y)=>Math.hypot(a.x-x,a.y-y)
  function locate(x,y){
   const revision=m.worldRevision()
-  if(revision===key)return
+  if(revision===key&&rosterVersion===characters.version)return
+  if(rosterVersion!==characters.version){stations=null;rosterVersion=characters.version}
   key=revision
   const version=m.impactVersion?.()
   if(!stations||stationRevision!==version){
@@ -1384,6 +1462,7 @@ const trail=(()=>{
    const o=guards.get(item.id)||item
    if(actorKeys)actorKeys[count]=personKey(o)
    if(phases)phases[count]=o.phase||0
+   if(wears)wears[count]=item.look||0
    scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),o.renderYaw??item.renderYaw??0,0,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   m.targetRanger?.(-1)
@@ -1431,11 +1510,28 @@ const trail=(()=>{
  function converse(){
   const npc=nearest
   if(!npc)return
-  const job=npc.kind-4,q=state.quest,same=q?.job===job
-  const [offered,alt=null]=jobOffers(job)
+  const t=traitsOf(npc),{job}=t,q=state.quest,same=job!=null&&q?.job===job
+  const main=$('takeJob'),other=$('otherJob'),info=$('jobInfo'),along=$('walkAlong')
   menu(true);$('menu').close()
-  sheet.querySelector('small').textContent=rangers[job]+'  /  PINECREST GREEN'
-  const main=$('takeJob'),other=$('otherJob'),info=$('jobInfo')
+  sheet.querySelector('small').textContent=job==null?[npc.title,npc.place.toUpperCase()].filter(Boolean).join('  /  '):npc.name+(npc.place?'  /  '+npc.place.toUpperCase():'')
+  sheet.querySelector('.pay').hidden=main.hidden=job==null
+  $('tradeGoods').hidden=!t.trades
+  const who=resident(npc,npc.x,npc.y)
+  along.hidden=!t.follows||online()
+  along.textContent=who.follows?'Head home':'Walk with me'
+  along.onclick=()=>{
+   who.follows=!who.follows;sheet.close();menu(false)
+   notify(npc.name+(who.follows?' is coming along · Talk again to part ways':' is heading home'))
+  }
+  if(job==null){
+   const says=npc.says.length?npc.says:['Nice day for a walk.']
+   const say=()=>{who.line=((who.line??-1)+1)%says.length;sheet.querySelector('p').textContent=says[who.line]}
+   sheet.querySelector('h2').textContent=npc.name
+   info.textContent='';other.hidden=says.length<2;other.textContent='Go on';other.onclick=say
+   say();sheet.showModal()
+   return
+  }
+  const [offered,alt=null]=jobOffers(job)
   function offer(goal){
    const g=goals[goal],ready=same&&q.ready
    const guide=same?q:{job,goal},pos=aim(guide,npc.x,npc.y)
@@ -1461,7 +1557,7 @@ const trail=(()=>{
      notify('Quest complete · +3 logs · Full health'+(reward?' · '+reward.name:''))
     }else if(!same){
      state.quest={job,goal,x:npc.x,y:npc.y,id:npc.id,ready:supplied}
-     notify(supplied?'Tin ready · Talk to Mira':g.title)
+     notify(supplied?'Tin ready · Talk to '+rangers[job]:g.title)
      if(!supplied)globalThis.questFilm?.play(preview(goal))
     }
     trackReset();save();refresh()
@@ -1670,7 +1766,7 @@ const trail=(()=>{
  // Slit coordinates travel with the target, including on co-op clients.
  // A glancing swing inside the melee cone may miss the centre ray. In
  // that case the contact is the near flank at the height of the blade.
- const personKey=o=>1+roster.findIndex(p=>p.id===o.id)
+ const personKey=o=>characters.find(o.id)?.key||0
  function bladePoint(o,x,y){
   const z=c[21]+1.72+(s.jump||0)-(s.crouch||0),ray=[c[13],c[14],c[15]]
   const k=o.kind?1:Math.max(.12,o.k||1),a=o.renderYaw??o.a??o.facing??0
@@ -1752,7 +1848,7 @@ const trail=(()=>{
    if(visitor)o.ref.injury=record
    else injuries.set(o.id,record)
    const area=o.kind?regions[part]:['Body','Head',traits[o.type]?.bird?'Left wing':'Left front',traits[o.type]?.bird?'Right wing':'Right front','Left hind','Right hind'][part]
-   if(mine)notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+area+' · '+health+' / '+max+' HP')
+   if(mine)notify((o.kind?characters.name(o.id,o.kind):species[o.type])+' · '+area+' · '+health+' / '+max+' HP')
    return
   }
   injuries.delete(o.id)
@@ -1774,8 +1870,10 @@ const trail=(()=>{
    return
   }
   if(o.kind){
-   down.set(o.id,clock-age+(o.kind===3?65:12))
-   if(mine)notify(o.kind===3?'Sentinel defeated':'Sparring over · Ranger resting')
+   const t=traitsOf(o)
+   down.set(o.id,clock-age+t.rest)
+   const who=guards.get(o.id);if(who)who.angry=0
+   if(mine)notify(characters.name(o.id,o.kind)+(t.fight?.when==='near'?' defeated':' is out of breath · Resting'))
   }else{
    const life=flags.falls&&!online()?1e9:150
    down.set(o.id,clock-age+life);if(age<life)m.defeat(o.id,s.time+life-age)
@@ -1823,7 +1921,7 @@ const trail=(()=>{
    return !Number.isFinite(z)||m.ceiling(o.x,o.y,z)>=9999||m.buriedDepth(o.x,o.y,z)<1
   }
   if(typeof spawnLife!=='undefined')spawnLife.impact?.(hit)
-  for(const o of actors)if(hit(o))down.set(o.id,clock+(o.kind===3?65:12))
+  for(const o of actors)if(hit(o))down.set(o.id,clock+traitsOf(o).rest)
   // Use the existing opt-in policy for owned companions. As with other
   // Dev lab hits, a reset restores the original bonded pet.
   if(chase())for(const {ref} of party){
@@ -2240,63 +2338,32 @@ const trail=(()=>{
   let count=0,rangerSlot=-1;actors=[]
   actorKeys?.fill(0)
   for(const item of sites){
-   const d=distance(item,x,y)
+   // Someone who was led away is where they walked to, not at home.
+   const d=distance(guards.get(item.id)||item,x,y)
+   if(d>310)guards.delete(item.id)
    if(d>310||down.get(item.id)>clock||globalThis.fieldItems?.treating?.(item.id)||count>=64)continue
-   let o=item,motion=0,alarmed=false
-   const driver=guards.get(item.id)
-   if(driver?.avoidCar>clock){
-    o=driver;o.mode='Dodging';motion=walkActor(o,o.gx,o.gy,4.5,dt)
-   }else if(driver&&!flags.people&&driver.avoidCar!=null){
-    o=driver;o.mode='';motion=walkActor(o,item.x,item.y,1.55,dt)
-    if(distance(o,item.x,item.y)<.05)delete o.avoidCar
-   }else if(flags.people){
-    if(!guards.has(item.id))guards.set(item.id,{...item,facing:Math.atan2(y-item.y,x-item.x),resolve:item.kind===3?.86:Math.abs(Math.sin(item.x*1.27+item.y*.66))})
-    o=guards.get(item.id);motion=think(o,item,x,y,dt,count)
-   }
-   else if(item.kind>=4&&d<120){
+   // Beyond 120 m people stand at home, unless something is under way.
+   let o=item,motion=0
+   if(d<120||guards.has(item.id)){
     o=resident(item,x,y)
-    alarmed=o.until>clock
-    if(alarmed)motion=think(o,item,x,y,dt,count)
-    else{o.mode='';motion=stroll(o,item,x,y,distance(o,x,y),dt)}
-   }
-   if(item.kind===3&&!o.mode){
-    if(!guards.has(item.id))guards.set(item.id,{...item})
-    o=guards.get(item.id)
-    let goalX=x,goalY=y,targetD=on?d:Infinity,self=true
-    if(joined)for(const peer of peers.values()){
-     if(peer.a[0]!==0||peer.a[5]!==2)continue
-     const [u,v]=alpine.local({lat:peer.a[1],lon:peer.a[2]}),r=distance(item,u,v)
-     if(r<targetD){targetD=r;goalX=u;goalY=v;self=false}
-    }
-    const chase=targetD<16,dx=(chase?goalX:item.x)-o.x,dy=(chase?goalY:item.y)-o.y
-    const dist=Math.hypot(dx,dy)
-    if(dist>(chase?1.65:.3)){
-     motion=walkActor(o,goalX,goalY,chase?2.23:1.6,dt,chase?1.64:.28)
-    }else if(chase&&self&&clock-lastWound>1.55&&clear(o,x,y)){
-     const v=wounds.get(o.id)?.condition
-     const power=v ? .55+.225*(v[2]+v[3]):1
-     if(playerHit(18*power,Math.floor(clock*3)%6,'Sentinel'))down.set(o.id,clock+35)
-    }
+    motion=live(o,item,x,y,dt,count,on)
    }
    if(item.kind>=3){
-    if(typeof blowLoose==='function'&&(o.windHeight||alpine.funnel)){
-     if(o===item){
-      if(!guards.has(item.id))guards.set(item.id,{...item})
-      o=guards.get(item.id)
-     }
+    if(typeof blowLoose==='function'&&(o.windHeight||alpine.airMoving)){
+     o=resident(item,x,y)
      if(blowLoose(o,dt,m,o.z))o.z=m.elevation(o.x,o.y)
     }
     actors.push(o)
-    if(o.kind>=4&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y))){nearest=o;rangerSlot=count}
+    if(!(traitsOf(o).fight?.when==='near')&&!(o.angry>clock)&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y))){nearest=o;rangerSlot=count}
    }
-   const yaw=flags.people||motion||o!==item&&o.kind>=4?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
+   const yaw=o.facing??Math.atan2(y-o.y,x-o.x)
    o.renderYaw=yaw
    // Ease only the rendered stride. Contacts and steering still stop
    // immediately, including when a ranger yields or a patrol turns.
    o.gait=(o.gait||0)+(motion-(o.gait||0))*(1-Math.exp(-dt*16))
-   if(gestures&&!flags.people&&!alarmed)greet(item,count,d,dt)
    if(actorKeys&&o.kind>=3)actorKeys[count]=personKey(o)
    if(phases)phases[count]=o.phase||0
+   if(wears)wears[count]=item.look
    scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   for(let i=bodies.length-1;i>=0;i--){
@@ -2304,10 +2371,12 @@ const trail=(()=>{
    if(!b.kind)continue
    if(!(down.get(b.id)>clock)){bodies.splice(i,1);continue}
    if(actorKeys)actorKeys[count]=personKey(b)
+   if(count<64&&wears)wears[count]=characters.find(b.id)?.look||0
    if(count<64&&distance(b,x,y)<154)
     scene.set([b.kind,b.x,b.y,b.z,b.a,-Math.max(.001,b.roll),b.x-Math.fround(b.x),b.y-Math.fround(b.y)],count++*8)
   }
   for(const o of globalThis.fieldItems?.people||[]){
+   if(count<64&&wears)wears[count]=characters.find(o.id)?.look||0
    if(count<64)scene.set([o.kind,o.x,o.y,o.z,o.a,-1.54,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   m.targetRanger?.(on&&nearest&&(typeof earthBoot==='undefined'||earthBoot.state.highlight!==false)?rangerSlot:-1)
@@ -2340,7 +2409,7 @@ const trail=(()=>{
    }
   }
   if(nearest){
-   talk.hidden=false;talk.textContent='Talk to '+rangers[nearest.kind-4]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'F')
+   talk.hidden=false;talk.textContent='Talk to '+nearest.name+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'F')
   }
   navigate(x,y,dt,true)
  }
@@ -2460,12 +2529,12 @@ const trail=(()=>{
   for(const o of actors){
    const d=distance(o,x,y)
    if(d>32||d<1||Math.abs(o.z-c[21]-p.h)>32||!clear(o,x,y))continue
-   const pt=pointInView(p,o.x-x,o.y-y,o.z+2.17-c[21]-p.h)
+   const pt=pointInView(p,o.x-x,o.y-y,o.z+2.17*(o.tall||1)-c[21]-p.h)
    if(!pt||pt[1]<86*dpr)continue
-   let label=o.kind===3?'Sentinel':rangers[o.kind-4]+'  ·  '+['Water','Wildlife','Survey'][o.kind-4]
-   if(o.mode)label=(o.kind===3?"Sentinel":rangers[o.kind-4])+" · "+o.mode
+   const foe=traitsOf(o).fight?.when==='near'||o.angry>clock
+   let label=o.name+(o.mode?' · '+o.mode:o.title?'  ·  '+o.title:'')
    if(wounds.has(o.id))label+='  '+wounds.get(o.id).hp+' HP'
-   tag(pt[0],pt[1],label,o.kind===3?'#ffac92':'#ffde8f')
+   tag(pt[0],pt[1],label,foe?'#ffac92':'#ffde8f')
   }
   if(clock<hitUntil){
    ctx.save();ctx.strokeStyle='#fff2be';ctx.lineWidth=2*dpr;ctx.translate(W/2,H/2)
@@ -2476,5 +2545,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,people:()=>actors.map(({kind,x,y})=>({kind,x,y,name:rangers[kind-4]||(kind===3?'Sentinel':'Visitor')})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,people:()=>actors.map(({kind,x,y,name})=>({kind,x,y,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

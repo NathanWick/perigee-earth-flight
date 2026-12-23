@@ -99,7 +99,7 @@ globalThis.eventAtlas=(()=>{
    const speed=Math.hypot(...f.wind)
    add({id:'wildfire',key:'fire '+f.id,kind:'fire',name:f.name==='Firestorm'?'Firestorm':'Fire',what:f.burning+(f.burning===1?' spot is':' spots are')+' burning'+(f.rained?', and rain is putting it out.':'.'),
     x:f.x,y:f.y,r:f.r,color:colors.fire,age:f.age,left:f.left,least:true,dir:speed>.5?f.wind:null,drift:'The wind drives it',
-    why:f.name==='Firestorm'?'The heat of a nuclear burst lit it':f.cast?'You set it off in God mode':'Something hot touched the ground, such as a torch or an impact'})
+    why:f.cause?'The heat of a '+f.cause+' lit it':f.cast?'You set it off in God mode':'Something hot touched the ground, such as a torch or an impact'})
   }
  }
  function clouds(add,at){
@@ -121,6 +121,10 @@ globalThis.eventAtlas=(()=>{
   const c=motionFx.centre
   add({id:'quake',key:'quake',kind:'quake',name:'Earthquake',what:'The ground shakes at level '+motionFx.shaking+'.',x:c?.x,y:c?.y,r:c?2100:0,color:colors.quake,
    age:motionFx.timing?.gone,left:motionFx.timing?.left,why:c?'You set it off':'It came by itself',place:c?'':'Felt everywhere'})
+ }
+ function lagoon(add){
+  const q=globalThis.crossroads?.report()
+  if(q)add({id:'crossroads',key:'crossroads',kind:'crossroads',name:'Bikini Atoll test',color:colors.strike,...q,why:'You set it off at the firing post'})
  }
  function flows(add,m){
   if(!m?.waterEvents||!m.waterNews)return
@@ -220,7 +224,7 @@ globalThis.eventAtlas=(()=>{
   if(typeof alpine==='undefined'||typeof s==='undefined')return events=[]
   noteEdits(now)
   const at=clock(),found=[],taken=new Set(),add=e=>found.push(e),m=alpine.hydro?.()
-  for(const source of [strikes,storm,quake,fires,add=>flows(add,m),add=>clouds(add,at)]){
+  for(const source of [strikes,storm,quake,fires,lagoon,add=>flows(add,m),add=>clouds(add,at)]){
    try{source(add)}catch(error){console.warn('Event list',error)}
   }
   for(const e of globalThis.eventWatch?.listed()||[]){

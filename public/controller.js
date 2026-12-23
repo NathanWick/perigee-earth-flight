@@ -198,6 +198,7 @@ const pad=(()=>{
    return
   }
   if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski')return buggy.toggle(action)
+  if(action==='takeMe')return tripGuide.open()
   if(action==='fieldGuide')return globalThis.fieldGuide?.open()
   if(action==='equipment')return globalThis.gear?.open()
   if(action==='census')return wildlifeClock.report()
@@ -244,6 +245,7 @@ const pad=(()=>{
   if(action==='god'&&s.body&&!solid(s.body))return 'Choose a planet'
   if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
+  if(action==='takeMe')return globalThis.journeys?.refusal()||''
   if(action==='ride'&&!s.riding&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
   if((action==='water'||action==='zoo')&&s.body!==(globalThis.groundId||0))return 'Earth only'
@@ -1000,6 +1002,8 @@ const pad=(()=>{
    if(dial)look=pitch=0
    return {x,y,look,pitch,lift:s.wings&&!dial?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
+  // Walking somewhere by yourself: the same button ends it.
+  if(onFoot&&pressed[15]&&globalThis.journeys?.active()){journeys.stop(s);return}
   if(onFoot&&!placing&&trail.pocket){
    // B still descends in the air, where the belt puts the phone away.
    const hit=pressed.slice(),air=s.wings||s.swim
@@ -1015,6 +1019,7 @@ const pad=(()=>{
   if(s.walk&&pressed[0]&&globalThis.fieldStation?.press?.())return
   if(s.walk&&(pressed[0]||pressed[7])&&globalThis.fieldItems?.primary?.())return
   if(pressed[3]&&typeof buggy!=='undefined'&&buggy.board?.()){walkReset();ready=false;return}
+  if(pressed[15]&&globalThis.tripGuide&&(s.rover||s.riding)&&!btn[6]){tripGuide.press();return}
   if(s.rover){
    if(s.rover.sub&&pressed[12])submarine.flood()
    if(s.rover.sub&&pressed[13])submarine.lamps()
@@ -1468,7 +1473,7 @@ const pad=(()=>{
   const boardNow=s.walk&&facingShip(s)&&!(typeof fieldcraft!=='undefined'&&fieldcraft.canMove)
   const prompt=legend(!s.walk&&!s.landed?'LB + Y':s.walk&&!s.riding&&!s.rover&&!boardNow?'LB + RB ↓':'Y')
   if(exit&&exit.textContent!==prompt)exit.textContent=prompt
-  const desc=s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.leveler?'RT  Drive    LT  Brake    X  '+(s.rover.plow?'Raise blade':'Lower blade')+'    ↑ ↓  Height    Y  Exit':s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    RT  Front':boardNow?'Y  Board ship':
+  const desc=globalThis.journeys?.active()?'→  Stop    L  Take over    Y  '+(s.rover?'Exit':s.riding?'Dismount':'Use'):s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.leveler?'RT  Drive    LT  Brake    X  '+(s.rover.plow?'Raise blade':'Lower blade')+'    ↑ ↓  Height    Y  Exit':s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    →  Take me to    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    →  Take me to    RT  Front':boardNow?'Y  Board ship':
    s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.canMove?'Y  Move':''
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
   $('padHints').hidden=!desc||paused||!!panel||!$('padWheel').hidden||boardNow
@@ -1501,7 +1506,10 @@ const pad=(()=>{
  // A voice note keeps listening while another window has the focus.
  window.addEventListener('blur',()=>{if(!globalThis.fixDesk?.talking)walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
- return {held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
+ // What a button already does must not start again on the next page.
+ return {get stage(){return {index,prev,active,ready,connected,ps,touchpad,running}},
+  set stage(v){({index,prev,ready,connected,ps,touchpad}=v);mode(v.active);running=v.running},
+  held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()

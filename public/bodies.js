@@ -23,10 +23,31 @@ const physicalBodies=(()=>{
    local:(u,v)=>[(u-x)*sin+(v-y)*cos,(u-x)*cos-(v-y)*sin],
    bottom:(f,l)=>slope(f,l)+low,top:(f,l)=>slope(f,l)+roof(f)}
  }
+ // A rail can be stored on edge, with its long side as the width or the
+ // thickness. Turn it to run along its length. The tests below follow that line.
+ function lengthwise(p){
+  if(!p[12])return p
+  const d=[(p[3]-p[0])/2,(p[4]-p[1])/2,(p[5]-p[2])/2],l=Math.hypot(...d)
+  if(l<1e-6)return p
+  const a=d.map(v=>v/l),b=[p[9],p[10],p[11]]
+  const c=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+  const run=Math.hypot(d[0],d[1]),wide=p[6]*Math.hypot(b[0],b[1]),thick=p[12]*Math.hypot(c[0],c[1])
+  if(run>=Math.max(wide,thick)-1e-3)return p
+  const turned=wide>=thick,k=turned?b:c,half=turned?p[6]:p[12],n=Array.from(p)
+  for(let i=0;i<3;i++){
+   const mid=p[i]+d[i]
+   n[i]=mid-k[i]*half;n[3+i]=mid+k[i]*half
+   if(turned)n[9+i]=a[i]
+  }
+  if(turned)n[6]=l
+  else n[12]=l
+  return n
+ }
  // Separating axes in plan between a hull and a timber member. A leaning
  // member only counts where it passes through the height of the hull.
  // The normal points from the member toward the hull.
  function member(h,p,bounds,margin=.5){
+  p=lengthwise(p)
   const size=p[6]+(p[12]||0),range=h.reach+size+margin
   if(Math.min(p[0],p[3])-range>h.x||Math.max(p[0],p[3])+range<h.x||
      Math.min(p[1],p[4])-range>h.y||Math.max(p[1],p[4])+range<h.y)return

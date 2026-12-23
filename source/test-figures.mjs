@@ -55,6 +55,34 @@ for(const [name,hold] of Object.entries(tools)){
 stage();pose[0]=pose[23]=1;c[182]=1;c[181]=1;const rest=draw(9);c[181]=.3;const swing=draw(9)
 let moved=0;for(let i=0;i<Math.min(rest.length,swing.length);i+=4)moved=Math.max(moved,Math.hypot(rest[i]-swing[i],rest[i+1]-swing[i+1]))
 assert(moved>.05,'axe strike moves the hands')
+// A blow is one movement: it gathers speed into the hit, stays in the wood,
+// and comes back without a jump, also when the next blow follows at once.
+const strokes=(hold,span,hit,bite,every)=>{
+ const path=[]
+ for(let i=-4;i<100;i++){
+  const t=i/60,u=t<0?0:every?t%every:t
+  stage();pose[0]=pose[23]=1;c[3]=30+t;hold(u<span?u/span:0);m.toolBite(u>=hit?bite:0)
+  m.prepareFrame(480,270,1,0);m.visualPass(9)
+  const from=m.foreground(),v=view(m.geometry()+from*16,(m.triangles()*3-from)*4)
+  let x=0,y=0,n=0;for(let k=0;k<v.length;k+=4){x+=v[k];y+=v[k+1];n++}
+  path.push([x/n,y/n])
+ }
+ return path.slice(4)
+}
+const chop=u=>{c[182]=1;c[181]=u},pick=u=>{c[248]=7;c[249]=u||1}
+for(const [name,hold,span,hit] of [['axe',chop,.502,.218],['pickaxe',pick,.49,.164]]){
+ for(const every of [0,span]){
+  const p=strokes(hold,span,hit,1,every),step=p.map((q,i)=>i?Math.hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]):0)
+  const at=Math.floor(hit*60),blow=Math.max(...step.slice(at-3,at+2)),end=every?Math.floor(span*60):99
+  assert(Math.max(...step.slice(at+3,end))<blow*.5,name+' leaves the wood slower than it went in')
+  // Only the slow breathing sway is left at rest.
+  if(!every)assert(step.at(-1)<4e-4&&Math.hypot(p.at(-1)[0]-p[0][0],p.at(-1)[1]-p[0][1])<.012,name+' comes to rest where it began')
+  for(let i=at+3;i<end-1;i++)assert(Math.abs(step[i+1]-step[i])<blow*.25,name+' recovers without a jump at frame '+i)
+ }
+ const stuck=strokes(hold,span,hit,1,0),missed=strokes(hold,span,hit,0,0),i=Math.floor(hit*60)+6
+ assert(stuck[i][1]>missed[i][1]+.03,name+' stays in what it hits and swings through the air')
+}
+m.toolBite(0)
 // Empty hands hang low and swing in turn, each against its own boot. A boot
 // is forward when its side times the sine of the stride is positive.
 const reach=(side,phase,speed,crouch=0)=>{
