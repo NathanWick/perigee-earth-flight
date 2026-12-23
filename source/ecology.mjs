@@ -280,7 +280,7 @@ Red deer|names stag/hind/calf size 1.2 males .34 grow .72 horn antler .82 0 poin
 Elk|names bull/cow/calf size 1.14 males .32 grow .72 horn antler 1.12 0 points 7 sack .7 udder .3 group 1 7 apart 560 wary 2.3
 Bison|names bull/cow/calf size 1.2 males .4 grow .7 horn cow .5 .36 sack .9 udder .4 group 3 14 apart 950 wary 1.2
 Red fox|names dog/vixen/cub size 1.06 sack .3 apart 460 wary 2.2
-Grey wolf|names dog/bitch/pup size 1.08 sack .4 group 2 7 apart 1500 wary 2.2
+Grey wolf|names male/female/pup size 1.08 sack .4 group 2 7 apart 1500 wary 2.2
 Brown bear|names boar/sow/cub size 1.22 grow .7 sack .3 apart 1400 wary 1.2
 Hare|names buck/doe/leveret size .97 apart 230 wary 1.5
 Wild horse|names stallion/mare/foal size 1.04 males .3 grow .5 sack .8 udder .35 group 2 8 apart 900 wary 2
@@ -354,10 +354,10 @@ Black widow|names male/female/spiderling size .5 apart 140
 Bark scorpion|size .9 apart 160
 Emperor scorpion|size .93 apart 160
 Garden snail|names snail/snail/young snail males -1
-Siberian husky|names dog/bitch/pup size 1.07 sack .5
-Golden retriever|names dog/bitch/pup size 1.06 sack .5
-Border collie|names dog/bitch/pup size 1.06 sack .5
-Corgi|names dog/bitch/pup size 1.05 sack .4
+Siberian husky|names male/female/pup size 1.07 sack .5
+Golden retriever|names male/female/pup size 1.06 sack .5
+Border collie|names male/female/pup size 1.06 sack .5
+Corgi|names male/female/pup size 1.05 sack .4
 Tabby cat|names tom/queen/kitten size 1.09 sack .4
 Tuxedo cat|names tom/queen/kitten size 1.09 sack .4
 Siamese cat|names tom/queen/kitten size 1.09 sack .4
