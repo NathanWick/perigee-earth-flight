@@ -800,7 +800,7 @@ const pad=(()=>{
   if(changed&&typeof wakeAudio==='function')wakeAudio()
   if(keyboardWheel&&!pressed[9])return
   let [x,y]=stick(...game.axes.slice(0,2)),[look,pitch]=stick(...game.axes.slice(2,4),1.58)
-  if(s.scoped){look*=1.05;pitch*=1.05}else if(typeof trail!=='undefined'&&trail.rifle){look*=1.24;pitch*=1.24}
+  if(s.scoped){look*=1.05;pitch*=1.05}else if(typeof trail!=='undefined'&&trail.rifle){const rate=1.24*(globalThis.marksman?.hip()??1);look*=rate;pitch*=rate}
   const modeKey=s.walk?s.wings&&!s.plunge?'wings':s.swim?'swim':'foot':'ship'
   if(owner!==s||travelMode!==modeKey||s.trip)walkReset()
   owner=s;travelMode=modeKey
@@ -973,6 +973,10 @@ const pad=(()=>{
     pressed.fill(false,12,16)
     playControls.command(['quick','close','prev','next'][i-12])
    }
+  }
+  // Through the sight, the D-pad steps the zoom.
+  if(s.scoped&&!utility&&(pressed[12]||pressed[13])&&typeof giants!=='undefined'){
+   giants.power?.(pressed[12]?1:-1);pressed[12]=pressed[13]=false
   }
   if(utility&&(pressed[12]||pressed[13])&&typeof waterLab!=='undefined'&&waterLab.active){
    if(pressed[13])waterLab.exit()

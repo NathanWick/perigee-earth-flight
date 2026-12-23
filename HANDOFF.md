@@ -20,6 +20,14 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Long-range rifle
+
+- `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
+- `huntRange(m)` widens the wildlife search to a wedge along the view: 700 m with the rifle drawn, 1,500 m through the sight or while a round flies. The circle around the player is unchanged. `wildlifeView::settle` pulls the far end in where a frame gets crowded, and weak computers ask for less (`huntView` in `public/giants.js`).
+- A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
+- Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
+- Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
