@@ -1807,16 +1807,16 @@ void handGeometry(){
    }
    // Arms hang beside the body with the thumbs up and swing from the
    // shoulder, each against its own boot. The hand rises and turns in on
-   // the way forward and drops out of view behind. A run bends the elbows
-   // and closes the fists.
+   // the way forward and drops out of view behind. A run closes the fists
+   // but keeps them down by the hips: they never reach ahead.
    const float swing=-k*sin1(pilot[5]),fore=mx(0,swing),rear=mx(0,-swing);
-   const float step=walk*(1-.35f*duck),reach=step*swing,rise=step*(fore*fore*(.36f+.07f*run)-rear*(.11f+.16f*run));
+   const float step=walk*(1-.35f*duck),reach=step*swing,rise=step*(fore*fore*(.22f-.11f*run)-rear*(.11f-.02f*run));
    const float breath=.010f*sin1(T*1.7f+.6f*k)*(1-walk);
-   V g=at(k*(.63f-.03f*duck-.05f*run-step*fore*(.10f+.12f*run)),-1.f+.09f*duck+.03f*walk+.11f*run+rise+breath+bob*.4f,.47f+(.055f+.045f*run)*reach);
+   V g=at(k*(.63f-.03f*duck-.05f*run-step*fore*(.08f-.03f*run)),-1.f+.09f*duck+.03f*walk+.01f*run+rise+breath+bob*.4f,.47f+(.040f-.020f*run)*reach);
    // Keep the forearm below the hand, so a sleeve never crosses the view.
    V elbow=g-front*.17f-up*(.24f-.05f*run)+right*(k*(.03f+.05f*run));
-   const float bent=run*(.36f+.28f*fore*step);
-   V aim[]={norm(front*.86f+up*(.26f+.30f*step*swing+bent)-right*(k*(.02f+.26f*run))),
+   const float bent=run*-.14f;
+   V aim[]={norm(front*.86f+up*(.26f+(.24f-.14f*run)*step*swing+bent)-right*(k*(.02f+.05f*run))),
     norm(right*(-.90f*k)-up*(.36f-.12f*run)+front*.10f)};
    glove(g,elbow,k,{},0,.92f+.08f*step*rear+.14f*run,nullptr,aim);
   }
