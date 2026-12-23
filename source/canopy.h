@@ -11,6 +11,7 @@ namespace woodland { namespace grounds { int species(float x,float y,U id); } }
 int treeKind(float x,float y,float ht,U id,float soil){
  int planted=woodland::grounds::species(x,y,id);
  if(planted>=0)return planted;
+ if(grove::redwood(ht))return 0;
  Habitat b=habitat(x,y);
  // Patches share the same dominant species. Occasional neighbours
  // follow the local moisture, with willows favouring low banks.
@@ -47,6 +48,7 @@ U treeBark(int kind){
 }
 API(logBark) int logBark(float x,float y,float ht,int lo,int hi){
  U id=U(lo)+(U(hi)<<16);
+ if(grove::redwood(ht))return 0x863f2a;
  return treeBark(ht<4?-1:treeKind(x,y,ht,id,terrainZ(x,y)));
 }
 float crownWidth(int kind){

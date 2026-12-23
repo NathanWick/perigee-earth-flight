@@ -1,0 +1,71 @@
+// Exercise the production menu callbacks and replay without a player save.
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+import {game,frame,wasm,stems,data,restore,draw} from './timber-fixture.mjs'
+const {geo,hit,rafts}=Function(['joinery','builder','rafts'].map(f=>read('public/'+f+'.js','utf8')).join('\n')+
+ ';return {geo:createJoinery(),hit:timberRayHit,rafts:createRafts(()=>({}),()=>true)}')()
+function aim(x=0,z=.5){
+ game.at(x,-34);game.s.feet=0;game.s.tilt=Math.atan2(1.72-z,2);frame()
+ return game.kit.target?.wood
+}
+function reset(save=new Map()){
+ wasm.resetWorld();restore(save);game.trials.materials=true;aim()
+}
+function place(kind,r=18){
+ assert(game.forge.campEdit(0,0,[4,kind,300,r,0x70432a,0,-32000,500,0,0,0],234))
+ return aim()
+}
+const menu=()=>game.kit.modifiers()
+function pick(label,m=menu()){
+ const o=m?.options.find(x=>x.label===label)
+ assert(o,[label,m?.title,m?.options.map(x=>x.label),game.notice])
+ return o.run()
+}
+reset()
+const log=place(0)
+assert(!menu().options.some(x=>x.label==='+45°'))
+pick('2 planks',pick('Plane'))
+assert.equal(log.stage,4)
+assert(aim(0,.57).pose[12]>0)
+reset()
+const plank=place(1),saw=pick('Saw')
+assert(plank.pose[12])
+pick('+45°',saw)
+const p=aim().pose
+assert.deepEqual(geo.miters(p),[3,0])
+assert.equal(stems[13],p[13])
+draw()
+const ray=[0,0,-1],near=[p[0]+.01,p[1]+p[6]*.75,2]
+assert(!hit(geo,p,near,ray))
+assert.equal(geo.floor(p,...near),undefined)
+assert(hit(geo,p,[p[0]+2*p[6],near[1],2],ray))
+reset(new Map(data))
+assert.deepEqual(geo.miters(aim(1).pose),[3,0])
+pick('−30°',pick('Saw'))
+assert.deepEqual(geo.miters(aim().pose),[3,-2])
+pick('Cut here')
+assert.deepEqual(geo.miters(aim(-.7).pose),[3,0])
+assert.deepEqual(geo.miters(aim(.7).pose),[0,-2])
+reset()
+place(0)
+const stale=pick('Adze')
+assert(!stale.options.some(x=>x.label==='Dugout'))
+aim(9)
+pick('Notch',stale)
+assert.match(game.notice,/changed/)
+aim()
+pick('Notch')
+const notch=aim(0,.44).group
+assert.equal(notch.size,3)
+assert.equal(new Set([...notch].map(t=>t.pose[12])).size,2)
+reset()
+place(0,62)
+pick('Dugout',pick('Adze'))
+reset(new Map(data))
+const canoe=[...aim(0,.35).group]
+assert.equal(canoe.length,5)
+assert.equal(canoe[0].group.joints.length,4)
+assert(Math.abs(canoe.reduce((n,t)=>n+t.stockCm,0)-300)<1e-6)
+rafts.launch(canoe,'boat')
+assert(canoe.every(t=>t.rig===canoe[0].rig&&t.rig.ride))
+console.log('Planks, both miters, crosscuts, stale focus, notch and buoyant dugout replayed')

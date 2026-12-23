@@ -762,10 +762,89 @@ const fieldcraft=(()=>{
   notify(woodNames[woodIndex(log.bark)]+(take?' → Pack':' → Rack')+' · '+(loads.length+(take?-1:1))+' / '+capacity)
   return true
  }
+ const woodTools=['Axe','Saw','Plane','Adze']
+ let handTool=0
+ const toolArt=[
+  'M4 21L16 3M9 5l6 4 6 2-4 6-4-5-7-3Z',
+  'M2 17L17 3l5 5-3 3-3-3-1 4-3 1-1 3-3 1-2 3Z',
+  'M2 15h20v5H2zM5 15V9h3v6m4 0 6-12 3 2-5 10',
+  'M3 21L17 5M10 6l6-3 5 3-2 5-6-2Z'
+ ]
+ // Capture the exact workpiece and cut station. Never retarget an edit
+ // if the player changes tools or a peer moves or cuts the stock.
+ function modifiers(tool=handTool){
+  const t=focus,hit=tree
+  if(!shop||!axeOut()||!eligible()||paused||panel||sitting||swing||marked||carrying()||
+     !t||t.stage!==3||hit?.wood!==t||t.board||t.loose||shop.rackState(t))return
+  const {cm,half,single}=hit,group=t.group,pose=t.pose,original=shop.pose(t).slice()
+  const board=!!original[12],end=cm>t.cm/2?1:0
+  const title=woodTools[tool]+' · '+(board?'Plank':'Log')
+  const options=[]
+  function option(label,icon,tip,apply){
+   options.push({label,icon,tip,run(){
+    if(!eligible()||paused||panel||sitting||!axeOut()||tool!==handTool||swing||marked||carrying()||
+       focus!==t||tree?.wood!==t||shop.lookup(t.ids)!==t||group!==t.group||pose!==t.pose||
+       original.some((v,i)=>v!==shop.pose(t)[i])){notify('Timber changed · Aim again');return}
+    return apply()
+   }})
+  }
+  function edit(data,label){
+   if(!forge.campEdit(...t.ids,[...data,t.cm],234)||t.stage!==4)return
+   notify(label);sound(460,.14,.06);releaseAxe()
+   tree=focus=null;impact=s.time
+  }
+  const cut=(n,h)=>()=>{
+   if(t.group&&!single&&hit.review){startProject('through',t,{...hit,cm:n,half:h});return}
+   if(!t.built){shape(t,n,h);return}
+   if(crosscut(t,n,h,single)){
+    notify('Cut at '+measure(n));tree=focus=null;impact=s.time
+    if(audio)trailSound('crack')
+   }
+  }
+  const scopeLabel=group?(single?'One piece':'Group'):'Crosscut'
+  if((tool===0||tool===1)&&cm){
+   option('Cut here','M2 9h20v6H2zM9 4v16',scopeLabel+' · '+measure(cm),cut(cm,half))
+   if(!half&&t.cm>1)option('Halve','M2 9h20v6H2zM12 4v16',scopeLabel+' · ½',cut(Math.round(t.cm/2),true))
+  }
+  const mill=shop.canMill(t)
+  let hint=group?'Detach to shape one piece':measure(t.cm)+' · Choose tool'
+  if(tool===1&&board){
+   const side=end?'Second':'First'
+   for(const angle of [-3,-2,-1,1,2,3]){
+    if(!shop.carve(t,end,angle))continue
+    const label=(angle<0?'−':'+')+Math.abs(angle)*15+'°'
+    const dx=6*geo.slope(angle)*(end?-1:1),x=end?16:8,back=end?2:22
+    option(label,'M'+back+' 6H'+(x-dx)+'L'+(x+dx)+' 18H'+back+'Z',side+' end · '+measure(t.cm),()=>edit([29,end,angle],'Miter · '+label))
+   }
+   if(!group)hint=geo.miters(original)[end]?'Already cut · Aim at other end':side+' end · Miter across width'
+  }
+  if(mill&&(tool===1||tool===2))for(const i of [0,1]){
+   const label=(2+i)+(board?' slats':' planks')
+   option(label,'M3 4h18v16H3zM3 '+(i?'9h18M3 15':'12')+'h18','Rip along the grain',()=>edit([16,0,i],label))
+  }
+  if(mill&&tool===2)for(const i of [0,1]){
+   const label=i?'Slim beam':'Square'
+   option(label,toolArt[2],i?'Plane to ⅔ width':'Plane four faces',()=>edit([16,1,i],label))
+  }
+  if(tool===3){
+   if(shop.carve(t,2,cm))option('Notch','M2 7h6v6h8V7h6v11H2Z','20 cm wide · Half depth',()=>edit([29,2,cm],'Notch · '+measure(cm)))
+   if(shop.carve(t,3,0))option('Dugout','M2 8q10 6 20 0l-4 9H6ZM8 12l8-9','Hew hull · Hollow center',()=>edit([29,3,0],'Dugout · Lift onto water'))
+   else if(!group)hint='Dugout · 2.4–6 m log · Ø 80 cm+'
+  }
+  if(tool===0)option('Lift','M3 16v4h18v-4M12 16V3m-5 5 5-5 5 5','Pick up timber',()=>{beamKey('KeyF')})
+  woodTools.forEach((name,i)=>{
+   if(i!==tool)option(name,toolArt[i],['Lift & cut','Crosscuts & miters','Planks & beams','Notch & hollow'][i],()=>{
+    handTool=i
+    return modifiers()
+   })
+  })
+  return {title,hint,options}
+ }
  function crosscut(t,cm,half=false,single=false){
   if(single&&(!t.group||t.group.size>=shop.limit)){
    notify('Detach one piece first · Assembly limit');return false
   }
+  if(!shop.canCut(t,half?t.cm/2:cm,single)){notify('Move the cut clear of the miter');return false}
   const data=single?shop.payload(t,27,cm,+!!half,t.group.size):shop.payload(t,2,cm,half&&t.cm%2?2:1)
   liveCut=crypto.randomUUID().replaceAll('-','')
   try{return forge.campEdit(...t.ids,data,234,liveCut)}
@@ -866,7 +945,7 @@ const fieldcraft=(()=>{
    for(const t of list)dynamics.wake(t,delay)
    if(beams.size>count)for(const t of [...beams.values()].slice(count))dynamics.wake(t,delay)
    if(op===235&&z[0]===5)dynamics.nearby(x,y)
-   if(op===232||op===235||op===234&&[1,2,3,5,12,15,16,18,19,26].includes(z[0]))for(const p of before){
+   if(op===232||op===235||op===234&&[1,2,3,5,12,15,16,18,19,26,29].includes(z[0]))for(const p of before){
     const n=Math.ceil(Math.hypot(...geo.span(p)))
     for(let j=0;j<=n;j++){
      const [a,b]=geo.at(p,j/(n||1))
@@ -958,7 +1037,7 @@ const fieldcraft=(()=>{
    if(h<1||cut>=h||fallen.has(key))return
    m.fell(Math.floor(x),Math.floor(y));m.setCut(x,y,cut);scars.delete(key)
    if(action?.key===key&&action.mode===1)action=null
-   const bark=m.logBark(x,y,h,lo,hi),r=Math.min(.31,Math.max(.08,h*.019))
+   const bark=m.logBark(x,y,h,lo,hi),r=h===20.46?.62:Math.min(.31,Math.max(.08,h*.019))
    fallen.set(key,{key,x,y,h,cut,lo,hi,angle,bark,r,stage:0,cm:Math.round((h-cut)*100),ids:address(token)})
    return
   }
@@ -1069,6 +1148,7 @@ const fieldcraft=(()=>{
   const enter=Math.max(0,dist-Math.sqrt(Math.max(0,p[6]*p[6]-gap*gap)/Math.max(.0001,1-q*q/l2)))
   const eye=c[21]+1.72+(s.jump||0)
   const precise=geo&&timberRayHit(geo,p[8]===3?p.slice(0,9):p,[x,y,eye],[u,v,w])
+  if(!precise&&p[8]===4&&p[12]&&p[13]>=10)return
   const f=precise?.f??clamp((q*enter-r)/l2)
   const X=p[0]+dx*f,Y=p[1]+dy*f,d=Math.hypot(x-X,y-Y)
   if(d>reach)return
@@ -3676,6 +3756,7 @@ const fieldcraft=(()=>{
     }
    }
   }
+  m.woodTool?.(use&&tree?.wood?handTool:0)
   m.stemSize(n,+dirty);dirty=false
  }
  function cutLabel(t,hit){
@@ -4012,6 +4093,7 @@ const fieldcraft=(()=>{
  function chop(){
   if(sitting){standUp();return true}
   if(!m||!eligible()||panel||paused)return false
+  if(handTool>=2&&tree?.wood?.stage===3&&!carrying()&&!marked&&pad.openModifier?.())return true
   if(beamKey("KeyX"))return true
   if(swing){
    if(swing.struck&&swing.key!=null&&s.time-swing.start>.25)swing.buffered=true
@@ -4108,11 +4190,11 @@ const fieldcraft=(()=>{
     if(r>reach){reach=r;best=a}
    }
    if(online){
-    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(whole()?[0,1]:[])])
+    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(whole()||Math.round(tree.h*100)===2046?[0,1]:[])])
     return
    }
    releaseAxe()
-   const long=whole()
+   const long=whole()||Math.round(tree.h*100)===2046
    if(!(long?fellWhole({...tree,angle:best},contact,undefined,s.time):forge.campEdit(tree.x,tree.y,contact*100,50)))return
    continueFall()
    action={...tree,start:s.time,mode:2,angle:best,n:long?0:Math.max(3,Math.floor(tree.h/3))}
@@ -4906,6 +4988,7 @@ const fieldcraft=(()=>{
  function buildAction(key){
   if(!key||!eligible()||panel||paused||!axeOut())return
   const item=carrying()
+  if(key==='modify')return pad.openModifier()
   if(key==='nextSnap'){cycleSnap();return}
   if(key==='postLock'){togglePosts();return}
   if(key==='centerGrip'){centerGrip();return}
@@ -5157,7 +5240,7 @@ const fieldcraft=(()=>{
   controls.hidden=!show||!shop||!!sitting||!axeOut()||!!(s.wings&&!item&&!marked&&focus?.stage!==3)
   if(controls.hidden||item&&!preview)return
   const gamepad=pad.using&&pad.legend
-  const shortcuts={toggleRun:'LT + L3',nudge:'Hold Y',face:'LT + R3',KeyG:'L3',left:'←',right:'→',house:'↓',square:item?.room?'B':'↑',height:'↓',stand:'L3',levelSite:'X',KeyC:item?'LT':'↑',KeyF:'Y',KeyB:'←',Enter:'A',Backspace:'L3 + X',build:'→',crafting:'X',cancel:'B',turn:'X',snap:'LT + ← →',shape:'LT',KeyR:'R3',joinPlace:'A',flip:item?.room?'L3':'X + L3',fine:'LT + →',find:'Y'}
+  const shortcuts={modify:'R3',toggleRun:'LT + L3',nudge:'Hold Y',face:'LT + R3',KeyG:'L3',left:'←',right:'→',house:'↓',square:item?.room?'B':'↑',height:'↓',stand:'L3',levelSite:'X',KeyC:item?'LT':'↑',KeyF:'Y',KeyB:'←',Enter:'A',Backspace:'L3 + X',build:'→',crafting:'X',cancel:'B',turn:'X',snap:'LT + ← →',shape:'LT',KeyR:'R3',joinPlace:'A',flip:item?.room?'L3':'X + L3',fine:'LT + →',find:'Y'}
   if(canLock())shortcuts.postLock='R3'
   if(preview?.course)shortcuts.height='LT + ↓'
   const button=(key,label,icon,active)=>{
@@ -5314,6 +5397,7 @@ const fieldcraft=(()=>{
     actions+=button('Slash',(gamepad?pad.legend('LT'):'/')+' · Take','lift',n>0)
     actions+=button('KeyF','Lift')+button('nudge',gamepad?'Nudge':'Shift F · Nudge')
    }else if(active){
+    if(!marked&&!focus.loose&&!focus.board)actions+=button('modify',(gamepad?'':'Q · ')+'Modify · '+woodTools[handTool],['log','saw','plane','log'][handTool])
     if(!marked&&shop.canMill(focus))actions+=button('KeyG',(gamepad?'':'G · ')+'Woodshop')
     if(focus.group&&!marked){
      html+=row('<small>'+(gamepad?pad.legend('LT move group · X + LT cut/copy'):'/ · Cut or copy')+'</small>'+
@@ -5376,6 +5460,7 @@ const fieldcraft=(()=>{
    else if(tree?.wood&&focus?.stage<3)hint='RT  Strip branches · '+focus.stage+'/3'
    hint=pad.legend(hint.replaceAll('△','Y'))
   }
+  if(tree&&!tree.wood&&Math.round(tree.h*100)===2046)hint='Redwood · '+hint
   if(tree?.review&&axeOut())hint=(pad.using?pad.legend('RT'):'Click')+' to review · '+tree.crossings+' pieces in cut'
   if(tree?.cm&&tree.single&&axeOut())hint='One piece · '+cutLabel(focus,tree)+(pad.using?' · RT':' · Click')
   if(!hint||lighting()||!$('contextAction').hidden&&$('contextAction').textContent)hit.hidden=true
@@ -5584,5 +5669,5 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return carrying()},get bindPending(){return !!binder?.pending},
   get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!carrying()&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
+  modifiers,get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!carrying()&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
 })()

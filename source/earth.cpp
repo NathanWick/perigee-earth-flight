@@ -1614,7 +1614,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  float canopy=sm(quick?110:204,54,lod)*(1-.56f*transition),close=sm(quick?64:105,30,lod)*(1-transition);
  float trunk=ht*.017f*far*grove::girth(x,y,ht);
  fade=mix(fog(d),.25f,1-far);
- V bark=rgb(treeBark(0));
+ V bark=rgb(grove::redwood(ht)?0x863f2a:treeBark(0));
  V col=treeLeaf(0,id,x,y,soilHeight);
  // Collapse fine branches inside the distant crown.
  z-=ht*(1-far);

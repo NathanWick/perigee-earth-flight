@@ -214,6 +214,7 @@ const pad=(()=>{
   counts[action]=Math.min(99999,1+(Number(counts[action])||0))
   try{localStorage.setItem(usageKey,JSON.stringify(counts))}catch{}
  }
+ let modifier=null,releaseChoice=false
  let dwelling=null,dwellAt=0,keyboardWheel=false,holdSource=null
  const press=typeof dialPress!=='undefined'?dialPress:null
  const deltaAngle=(a,b)=>((a-b)%360+540)%360-180
@@ -352,6 +353,11 @@ const pad=(()=>{
   quickFind.open(entries,pad,legend)
  }
  function closeWheel(){
+  if(modifier){
+   for(const item of ring)item.remove()
+   wheel.setAttribute('aria-label','Quick actions')
+   modifier=null;releaseChoice=false
+  }
   utilityTap=shapeTap=false
   searchAt=null
   if(keyboardWheel)press?.clear()
@@ -381,6 +387,13 @@ const pad=(()=>{
   if(choice)wheel.style.setProperty('--bearing',angles[ring.indexOf(choice)]+'deg')
   const style=action==='river'&&typeof riverStyle==='function'?riverStyle()+' · ':''
   const write=(id,val)=>{if($(id).textContent!==val)$(id).textContent=val}
+  if(modifier){
+   const pick=modifier.options[ring.indexOf(choice)]
+   write('wheelType',modifier.title)
+   write('wheelHelp',pick?.label||'Modify')
+   write('wheelTip',pick?.tip||modifier.hint)
+   return
+  }
   const direct={up:'Travel',down:$('wheelShip').textContent,left:'Pets',right:'Co-op'}
   const title=shortcut?direct[shortcut]:!page&&kind==='pilot'&&s.walk?direct.down:choice?.querySelector?.('span')?.textContent.trim()||choice?.textContent.trim()
   write('wheelType',page==='clock'&&globalThis.garden?garden.calendar:page?groups[page]:opens?'Quick actions':kind?kinds[kind]:'Quick actions')
@@ -419,6 +432,16 @@ const pad=(()=>{
   return true
  }
  function activate(changeRing){
+  if(modifier){
+   const action=modifier.options[ring.indexOf(choice)]
+   if(!action)return true
+   const keyboard=keyboardWheel
+   closeWheel()
+   const next=action.run()
+   if(next?.options)showModifier(next,keyboard,false)
+   else ready=false
+   return true
+  }
   const {kind}=choice.dataset
   const direct=shortcut||(!page&&kind==='pilot'&&s.walk?'down':'')
   if(!direct&&group(choice)){
@@ -442,28 +465,51 @@ const pad=(()=>{
   choice=next
   trackChoice(wheel)
  }
+ function showModifier(menu,keyboard,held){
+  keyboardWheel=keyboard;modifier=menu;releaseChoice=held
+  if(!keyboard){downAt=performance.now();neutral=false;releaseTrigger()}
+  wheel.hidden=false
+  wheel.dataset.choice=wheel.dataset.kind=''
+  wheel.dataset.input=keyboard?'keyboard':'gamepad'
+  wheel.dataset.mode='walk';page=wheel.dataset.page='modify'
+  $('wheelArt').hidden=true
+  wheel.setAttribute('aria-label',menu.title)
+  $('wheelSprint').hidden=true
+  $('wheelCancel').textContent=keyboard?'Esc  Close':legend('B  Cancel')
+  $('wheelStep').textContent=keyboard?'← →  ·  Enter or release Q':legend('A  Select  ·  Release R3')
+  for(const item of wheel.querySelectorAll('[data-action]'))item.hidden=true
+  for(const example of wheel.querySelectorAll('.dialExample'))example.remove()
+  ring=menu.options.map(({label,icon},i)=>{
+   const item=document.createElement('div')
+   item.dataset.action='modify'+i;item.dataset.kind='craft'
+   item.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icon+'"/></svg><span></span>'
+   item.lastElementChild.textContent=label
+   wheel.append(item)
+   return item
+  })
+  wheel.dataset.dense=String(ring.length>8)
+  spaceRing(wheel);trackChoice(wheel)
+ }
+ function openModifier(){
+  const menu=fieldcraft.modifiers?.()
+  if(!menu)return false
+  prepareWheel()
+  showModifier(menu,true,false)
+  return true
+ }
  function armWheel(e){
+  if(modifier)return
   if(!choice||locked(choice.dataset.action)||!press)return
   press.arm(e,confirmKey,holdMs,()=>wheel.dataset.filling='')
   wheel.dataset.filling='key'
  }
  function confirmKey(){activate(next=>showRing(wheel,next))}
  function backKey(){
-  if(page)showRing(wheel,'',page)
+  if(modifier)closeWheel()
+  else if(page)showRing(wheel,'',page)
   else closeWheel()
  }
- function wheelKey(e){
-  // The survey hides the HUD, so its invisible wheel cannot own Tab or
-  // consume the next controller poll.
-  if(globalThis.godMode?.active)return
-  if(e.metaKey||e.ctrlKey||e.altKey)return
-  const k=e.code
-  if(!keyboardWheel){
-   if(k!=='Tab'||e.shiftKey||e.repeat||!started||paused||panel||s.trip||s.homing||s.exitHop||
-      document.querySelector?.('dialog[open]'))return
-   // A just-closed dialog can leave focus on an invisible slider until
-   // the next layout. Only visible editors own native Tab traversal.
-   if(e.target?.closest?.('input,select,textarea,[contenteditable=true]')?.getClientRects().length)return
+ function prepareWheel(){
    // Don't leave a held movement key, swing, or captured mouse steering
    // the player while the arrow keys and pointer belong to the wheel.
    closeWheel()
@@ -474,17 +520,36 @@ const pad=(()=>{
    if(document.pointerLockElement)document.exitPointerLock()
    fieldcraft.releaseAxe()
    trail.stopBeam()
-   keyboardWheel=true
-   layoutWheel(wheel)
-  }else if(k==='Slash'||k==='KeyF'){
+ }
+ function wheelKey(e){
+  // The survey hides the HUD, so its invisible wheel cannot own Tab or
+  // consume the next controller poll.
+  if(globalThis.godMode?.active)return
+  if(e.metaKey||e.ctrlKey||e.altKey)return
+  const k=e.code
+  if(!keyboardWheel){
+   if(k!=='Tab'&&k!=='KeyQ'||e.shiftKey||e.repeat||!started||paused||panel||s.trip||s.homing||s.exitHop||
+      document.querySelector?.('dialog[open]'))return
+   // A just-closed dialog can leave focus on an invisible slider until
+   // the next layout. Only visible editors own native Tab traversal.
+   if(e.target?.closest?.('input,select,textarea,[contenteditable=true]')?.getClientRects().length)return
+   const menu=k==='KeyQ'&&s.walk&&fieldcraft.modifiers?.()
+   if(k==='KeyQ'&&!menu)return
+   prepareWheel()
+   if(menu)showModifier(menu,true,true)
+   else{keyboardWheel=true;layoutWheel(wheel)}
+  }else if(modifier&&k==='KeyQ'){
+   if(!e.repeat)confirmKey()
+  }else if(!modifier&&(k==='Slash'||k==='KeyF')){
    if(!e.repeat)findMenu(false)
   }else if(k.startsWith('Arrow')){
    if(!e.repeat){
-    chooseIndex(ring.indexOf(choice)+(['ArrowLeft','ArrowUp'].includes(k)?-1:1))
+    const back=['ArrowLeft','ArrowUp'].includes(k)
+    chooseIndex((choice?ring.indexOf(choice):back?0:-1)+(back?-1:1))
     armWheel(e)
    }
   }else if(!e.repeat){
-   if(k==='KeyR')quickSetting()
+   if(!modifier&&k==='KeyR')quickSetting()
    else if(k==='Tab')closeWheel()
    else if(k==='Escape'||k==='Backspace')backKey()
    else if(k==='Enter'||k==='NumpadEnter'||k==='Space')confirmKey()
@@ -514,7 +579,14 @@ const pad=(()=>{
   else if(pointAtWheel(e)||e.target.closest('.hub'))confirmKey()
  }
  $('wheelStep').onpointerdown=e=>e.stopPropagation()
- $('wheelStep').onclick=e=>{e.stopPropagation();findMenu(false)}
+ $('wheelStep').onclick=e=>{e.stopPropagation();if(!modifier)findMenu(false)}
+ window.addEventListener('keyup',e=>{
+  if(e.code==='KeyQ'&&modifier&&keyboardWheel&&releaseChoice){
+   releaseChoice=false
+   if(choice)confirmKey()
+   e.preventDefault();e.stopImmediatePropagation()
+  }
+ },true)
  $('wheelShield').onclick=closeWheel
  function quickMenu(now,btn,pressed,x,y,look,pitch){
   if(downAt==null){
@@ -548,7 +620,7 @@ const pad=(()=>{
    if(amount>=.36)aim=sectorAtStick()
   }
   if(pressed[1]){
-   if(page)changeRing('',page)
+   if(page&&!modifier)changeRing('',page)
    else{closeWheel();ready=false}
    return true
   }
@@ -561,7 +633,7 @@ const pad=(()=>{
    }
    layoutWheel(wheel)
   }
-  if(btn[2]&&globalThis.quickFind){
+  if(!modifier&&btn[2]&&globalThis.quickFind){
    searchAt??=now;dwelling=holdSource=null;press?.clear()
    const progress=Math.min(1,(now-searchAt)/480)
    wheel.dataset.filling=''
@@ -570,12 +642,12 @@ const pad=(()=>{
    return true
   }
   if(searchAt!=null){searchAt=null;searchHint();neutral=false}
-  if(pressed[11]&&quickSetting())return true
+  if(!modifier&&pressed[11]&&quickSetting())return true
   if(pressed[0]&&choice)return activate(changeRing)
   const size=ring.length
   const dpad=[12,15,13,14].findIndex(i=>pressed[i])
   if(amount<.36){neutral=true;aim=-1}
-  if(s.walk&&pressed[10]){
+  if(!modifier&&s.walk&&pressed[10]){
    toggleSprint();refreshSettings()
    choice=shortcut=holdSource=null;neutral=false;aim=-1
   }else if(pressed[6]||pressed[7]){
@@ -602,7 +674,11 @@ const pad=(()=>{
   // cannot spend wood or teleport until the player aims again.
   const steady=holdSource==='stick'?neutral&&amount>=.58&&ring[aim]===choice&&sectorAtStick()===aim:
    holdSource!=null&&btn[holdSource]
-  if(steady&&choice&&!locked(shortcut||choice.dataset.action)){
+  if(modifier&&releaseChoice&&!btn[11]){
+   releaseChoice=false
+   if(choice)return activate(changeRing)
+  }
+  if(!modifier&&steady&&choice&&!locked(shortcut||choice.dataset.action)){
    if(dwelling!==choice){dwelling=choice;dwellAt=now}
    const fraction=Math.min(1,(now-dwellAt)/holdMs)
    wheel.style.setProperty('--hold-arc',360*fraction+'deg')
@@ -754,6 +830,10 @@ const pad=(()=>{
   if(downAt==null&&s.riding&&pressed[3]){companions.dismount();walkReset();ready=false;return}
   // The two shoulders belong to the belt, including while aiming or
   // carrying. Only an overlapping pair can enter the wheel.
+  if(downAt==null&&s.walk&&!s.riding&&!s.rover&&pressed[11]&&!btn[4]&&!btn[5]&&!btn[2]&&!btn[6]){
+   const menu=fieldcraft.modifiers?.()
+   if(menu){closeWheel();showModifier(menu,false,true)}
+  }
   if(quickMenu(now,btn,pressed,x,y,look,pitch)){
    utilityTap=shapeTap=false
    if(rotating){rotating=false;fieldcraft.padRotate(0,0,0)}
@@ -1260,7 +1340,7 @@ const pad=(()=>{
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
  window.addEventListener('blur',()=>{walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
- return {poll,mixInput,display,legend,
+ return {poll,mixInput,display,legend,openModifier,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()

@@ -61,6 +61,15 @@ function createJoinery(){
  }
  // Finite oriented boxes, including end contacts, crossed axes and edges.
  // Round timber uses the radius of its circular section on each test axis.
+ // Board slot 13 travels with the local axes through lifts, copies and
+ // journal replay. Two signed 15-degree steps, base 7. 0/1 are legacy.
+ function miters(p){
+  if(!p[12]||!(p[13]>=10))return [0,0]
+  const code=p[13]-10
+  return [Math.floor(code/7)-3,code%7-3]
+ }
+ const slope=step=>Math.tan(step*Math.PI/12)
+ function trim(p,step,y){return p[6]*Math.abs(slope(step))+y*slope(step)}
  function bounds(p){
   const v=span(p),axis=unit(v)
   const side=p[12]?p.slice(9,12):unit(cross(Math.abs(axis[2])>.99?[0,1,0]:[0,0,1],axis))
@@ -74,6 +83,18 @@ function createJoinery(){
   const A=bounds(a),B=bounds(b),delta=sub(A.center,B.center)
   const separated=n=>Math.abs(dot(delta,n))>A.extent(n)+B.extent(n)+margin
   for(const n of [...A.axes,...B.axes])if(separated(n))return false
+  // The bounding boxes can meet in an offcut. Check the slanted faces too.
+  function beyond(p,P,Q){
+   if(!p[12]||!(p[13]>=10))return false
+   const [axis,side]=P.axes
+   return miters(p).some((step,i)=>{
+    if(!step)return false
+    const normal=unit(add(scale(axis,i?1:-1),scale(side,slope(step))))
+    const face=at(p,i)
+    return dot(sub(Q.center,face),normal)+Math.abs(dot(side,normal))*p[6]>Q.extent(normal)+margin
+   })
+  }
+  if(beyond(a,A,B)||beyond(b,B,A))return false
   for(const i of A.axes)for(const j of B.axes){
    const n=cross(i,j)
    if(Math.hypot(...n)>.0001&&separated(unit(n)))return false
@@ -708,7 +729,8 @@ function createJoinery(){
   const d=[x-p[0],y-p[1],0]
   d[2]=(Math.sign(n[2])*p[12]-dot(d,n))/n[2]
   const u=dot(d,axis)
-  if(u>=-.04&&u<=Math.hypot(...span(p))+.04&&Math.abs(dot(d,side))<=p[6]+.04)return p[2]+d[2]
+  const offset=dot(d,side),[a,b]=miters(p)
+  if(u>=trim(p,a,offset)-.04&&u<=Math.hypot(...span(p))-trim(p,b,offset)+.04&&Math.abs(offset)<=p[6]+.04)return p[2]+d[2]
  }
  // A horizontal course has an axis, a centre and a thickness. Group
  // parallel courses at the same footprint, regardless of grab height.
@@ -790,7 +812,7 @@ function createJoinery(){
   const target=post?[[0,0,1],cross([0,0,1],dir),scale(dir,-1)]:[dir,cross([0,0,1],dir),[0,0,1]]
   return angles(v=>target.reduce((sum,a,i)=>add(sum,scale(a,dot(v,from[i]))),[0,0,0]))
  }
- return {postAxis,postAt,postRadius,courseStep,penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
+ return {miters,slope,trim,postAxis,postAt,postRadius,courseStep,penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
 }
 
 // Each join, move or cut is a single ordered edit. Rebuild the operation
@@ -1044,9 +1066,32 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    onSettle?.(token,side,delta,i,ends[i])
   }
  }
+ function setEnds(p,a,b){
+  p[13]=a||b?10+(a+3)*7+(b+3):0
+  return p
+ }
+ // A crosscut must pass through a full section of the board.
+ function clearCut(p,f){
+  if(!p[12]||!(p[13]>=10))return true
+  const length=Math.hypot(...geo.span(p))
+  return geo.miters(p).every((step,i)=>!step||length*(i?1-f:f)>2*p[6]*Math.abs(geo.slope(step))+.001)
+ }
+ function canCut(t,cm,single){
+  if(!t.built)return true
+  if(single||!t.group)return clearCut(t.pose,cm/t.cm)
+  const cut=geo.plane(t,cm)
+  return parts(t).every(u=>{
+   const {f}=cut(u.pose),n=Math.round(u.cm*f)
+   return n<=0||n>=u.cm||clearCut(u.pose,f)
+  })
+ }
  // Clip the original lathe profile when cutting a turned rail.
  function section(p,from,to){
   const q=[...geo.at(p,from),...geo.at(p,to),...p.slice(6)]
+  if(p[12]&&p[13]>=10){
+   const [a,b]=geo.miters(p)
+   setEnds(q,from===0?a:0,to===1?b:0)
+  }
   if(!q[12]&&q[9]===-1)q[10]+=Math.hypot(...geo.span(p))*from
   return q
  }
@@ -1120,9 +1165,57 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  }
  // A mill consumes one free stem or board. Both the preview and replay
  // use local section axes. Leave a 4 mm kerf between independent pieces.
+ function workable(t){
+  return t?.stage===3&&!t.group&&!t.rig&&!t.stock&&!t.board&&!t.hull&&!t.loose&&!t.hinge&&
+   (!t.placed||t.pose[9]!==-1||!!t.pose[12])
+ }
+ // Use the same solid sections for the wheel preview and committed edit.
+ // 0/1 trim the near/far end, 2 carves a half-depth seat, 3 hews a canoe.
+ function carve(t,kind,value){
+  if(!workable(t)||!Number.isInteger(value))return
+  const p=pose(t),r=p[6],length=Math.hypot(...geo.span(p))
+  if(kind===0||kind===1){
+   if(!p[12]||!value||Math.abs(value)>3)return
+   const ends=geo.miters(p)
+   if(ends[kind])return
+   ends[kind]=value
+   if(ends.reduce((n,k)=>n+2*r*Math.abs(geo.slope(k)),0)+.02>length)return
+   return [setEnds(p.slice(),...ends)]
+  }
+  if(p[12]&&p[13]>=10)return
+  const {axes:[axis,side,up]}=geo.bounds(p),origin=p.slice(0,3)
+  const point=(x,y,z)=>geo.add(origin,geo.add(geo.scale(axis,x),geo.add(geo.scale(side,y),geo.scale(up,z))))
+  const board=(a,b,y,z,w,h)=>[...point(a,y,z),...point(b,y,z),w,p[7],4,...side,h]
+  if(kind===2){
+   const w=p[12]?r:r*.70,h=p[12]||w,center=value*length/t.cm
+   const a=center-.1,b=center+.1
+   if(a<.05||b>length-.05||h<.025)return
+   return [board(0,a,0,0,w,h),board(a,b,0,-h/2,w,h/2),board(b,length,0,0,w,h)]
+  }
+  if(kind!==3||value!==0||p[12]||r<.4||length<2.399||length>6.001)return
+  // Each facet fits inside the original circular cross section. End
+  // the floor before each raked stem.
+  const w=.78*r,lip=.13*r,low=-.51*r,high=.46*r,run=.58*r
+  const hull=[board(run,length-run,0,low+lip/2,w,lip)]
+  for(const sign of [-1,1]){
+   hull.push(board(run,length-run,sign*(w-lip/2),(high+low+lip)/2,lip/2,(high-low-lip)/2))
+   const x=sign<0?0:length
+   hull.push([...point(x-sign*run,0,low+lip/2),...point(x-sign*lip,0,high-lip/2),w,p[7],4,...side,lip/2])
+  }
+  return hull
+ }
+ function carveStock(t,kind,value,token){
+  const shapes=carve(t,kind,value)
+  if(!shapes)return
+  t.stage=4
+  const make=build(token),list=shapes.map(p=>make(p))
+  const total=list.reduce((n,u)=>n+u.cm,0)
+  for(const u of list)u.stockCm=(t.stockCm??t.cm)*u.cm/total
+  group(list,token)
+ }
  function canMill(t){
   return t?.stage===3&&!t.group&&!t.rig&&!t.stock&&!t.board&&!t.hull&&!t.loose&&!t.hinge&&
-   t.cm>=10&&t.r>=.045&&(!t.placed||t.pose[9]!==-1||!!t.pose[12])
+   t.cm>=10&&t.r>=.045&&!(t.pose?.[12]&&t.pose[13]>=10)&&(!t.placed||t.pose[9]!==-1||!!t.pose[12])
  }
  function mill(t,tool,option){
   if(!canMill(t)||![0,1,2].includes(tool)||![0,1].includes(option))return
@@ -1546,6 +1639,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(!isPost(a)||!isPost(b))return
   const same=a.group&&a.group===b.group
   const raw=t?pose(t):stock
+  if(raw[12]&&raw[13]>=10)return
   const r=raw[6],h=raw[12]||r,cm=t?t.cm:Math.round(100*Math.hypot(...geo.span(raw)))
   const low=p=>Math.min(p[2],p[5]),high=p=>Math.max(p[2],p[5])
   const bottom=Math.max(low(a.pose),low(b.pose))+h,top=Math.min(high(a.pose),high(b.pose))-h
@@ -1765,10 +1859,12 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(!t)return
   // Record the handoff between land and water once. Replaying the
   // journal must not depend on the current camera or the current tide.
+  if(action===29&&v.length===3&&v[2]===t.cm)return carveStock(t,v[0],v[1],token)
   if(action===16&&v.length===3&&v[2]===t.cm)return millStock(t,v[0],v[1],token)
   if((action===15||action===27)&&t.built&&t.group&&v[2]===t.group.size&&v[2]<limit&&
      v.length===(t.rig?6:3)&&v[0]>0&&v[0]<t.cm&&
      (v[1]===0||v[1]===1&&v[0]===Math.round(t.cm/2))){
+   if(!canCut(t,v[1]?t.cm/2:v[0],true))return
    anchor(t,v.slice(3))
    return severOne(t,v[0],v[1],token,action===27)
   }
@@ -1823,6 +1919,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    const nudge=half||[2,5].includes(v.length)&&v[1]===1
    if(!nudge&&![1,4].includes(v.length))return
    if(t.stock&&!adopt(t,[]))return
+   if(!canCut(t,half?t.cm/2:v[0],false))return
    anchor(t,v.slice(nudge?2:1))
    sever(t,half?t.cm/2:v[0],token,nudge)
   }else if(action===3&&v.length===6&&!t.board&&!t.loose){
@@ -1864,5 +1961,5 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    if(rest.size)regroup(rest,set.joints.filter(e=>rest.has(e.a)&&rest.has(e.b)),token+'.'+rest.values().next().value.key+'.')
   }
  }
- return {signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
+ return {carve,canCut,workable,signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
 }

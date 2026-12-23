@@ -159,7 +159,7 @@ void treeAction(float *guest=nullptr){
  bool falling=params[188]==2;
  V axis={cos1(params[189]),sin1(params[189]),0},side={axis.y,-axis.x,0};
  V rootPoint={x,y,z+kerf};
- float radius=ht*.022f,impact=fallSeconds(ht),span=mx(.2f,ht-kerf);
+ float radius=redwood(ht)?.62f:ht*.022f,impact=fallSeconds(ht),span=mx(.2f,ht-kerf);
  float stop=falling?stopAngle(rootPoint,axis,radius,span,params[190]?0:.11f*ht):0;
  if(!falling||t<impact){
   float q=sat(t/impact);
@@ -399,7 +399,14 @@ void turnedWood(V a,V b,float *p,float len){
 void sawnBoard(V a,V b,float *p){
  V side={p[9],p[10],p[11]},up=norm(cross(b-a,side));
  float w=p[6],t=p[12];
- auto at=[&](float f,float y,float z){return mix(a,b,f)+side*y+up*z;};
+ // Slot 13 encodes two signed 15-degree miter angles (see joinery.js).
+ int code=int(p[13])-10;
+ auto slope=[](int k){constexpr float angles[]={-1,-.57735027f,-.26794919f,0,.26794919f,.57735027f,1};return angles[k+3];};
+ float left=code<0?0:slope(code/7-3),right=code<0?0:slope(code%7-3);
+ V dir=norm(b-a);
+ auto at=[&](float f,float y,float z){
+  return mix(a+dir*(w*ab(left)+y*left),b-dir*(w*ab(right)+y*right),f)+side*y+up*z;
+ };
  auto quad=[](V a,V b,V c,V d,V col){surface(a,b,c,col);surface(a,c,d,col);};
  V face=heartwood(U(p[7])),end=face*1.16f,edge=face*.68f;
  for(int i=-1;i<=1;i+=2){
@@ -414,8 +421,9 @@ void sawnBoard(V a,V b,float *p){
    surface(at(.08f,-.66f*w,i*(t+.002f)),at(.86f,-.6f*w,i*(t+.002f)),at(.28f,-.55f*w,i*(t+.002f)),edge);
    auto band=[&](float f,V col){
     float h=i*(t+.006f),y=i*(w+.006f);
-    rod(at(f,-w,h),at(f,w,h),.014f,.014f,col,5);
-    rod(at(f,y,-t),at(f,y,t),.014f,.014f,col,5);
+    V q=mix(a,b,f);
+    rod(q-side*w+up*h,q+side*w+up*h,.014f,.014f,col,5);
+    rod(q+side*y-up*t,q+side*y+up*t,.014f,.014f,col,5);
    };
    if(p[14]>0&&p[14]<1)band(p[14],rgb(0xffcf52));
    if(p[8]==5||p[15]==2){
@@ -1230,6 +1238,8 @@ API(hoeLift) void hoeLift(float tool,float hand){
 // Mode, trigger, lean, wind and the actual screen and muzzle anchors.
 float instrument[12];
 API(toolPose) float* toolPose(){return instrument;}
+int woodTool=0;
+API(woodTool) void setWoodTool(int tool){woodTool=tool;}
 void handGeometry(){
  instrument[5]=0;
  // Survey is an independent lens. Never mark the camera as a walking
@@ -1837,6 +1847,31 @@ void handGeometry(){
     g=g+correction;cuff=cuff+correction;
    }
   }
+  if(woodTool){
+   V n=norm(cross(u,d)),metal=rgb(0xc1d6dd),wood=rgb(0xb66437);
+   rod(g-u*.09f,g+u*.13f,.032f,.035f,wood,9);
+   if(woodTool==1){
+    V a=g+u*.12f,b=a+u*.42f+d*.18f;
+    surface(a-d*.08f,a+d*.08f,b+d*.04f,metal);
+    surface(a-d*.08f,b-d*.04f,b+d*.04f,metal);
+    for(int i=0;i<16;i++){
+     V q=mix(a+d*.08f,b+d*.04f,i/16.f);
+     surface(q,q+d*.019f,q+u*.024f,rgb(0x829bab));
+    }
+   }else if(woodTool==2){
+    V p=g+u*.13f;
+    rod(p-d*.11f,p+d*.23f,.065f,.065f,wood,4);
+    rod(p-u*.046f-d*.11f,p-u*.046f+d*.23f,.044f,.044f,metal,4);
+    rod(p,p+u*.135f-d*.056f,.039f,.035f,rgb(0x455f70),4);
+   }else{
+    V p=g+u*.34f;
+    rod(g+u*.1f,p,.024f,.021f,wood,8);
+    rod(p-d*.05f,p+d*.09f,.032f,.038f,metal,6);
+    V edge=p+d*.15f-u*.064f;
+    surface(p+d*.03f,edge-n*.084f,edge+n*.084f,metal);
+   }
+   glove(g,cuff,1);
+  }else{
   V p=g+u*.522f;
   rod(g-u*.14f,p+u*.05f,.021f,.027f,rgb(0xc28245),9);
   rod(g-u*.12f,g+u*.11f,.026f,.026f,rgb(0x503126),9);
@@ -1871,6 +1906,7 @@ void handGeometry(){
   rod(g+u*.105f,g+u*.123f,.029f,.029f,rgb(0xcf8e45),9);
   rod(p-u*.092f,p-u*.049f,.031f,.032f,rgb(0x33465a),9);
   glove(g,cuff,1);
+  }
  }
  modelTail={};
 }

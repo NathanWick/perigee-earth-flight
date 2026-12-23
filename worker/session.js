@@ -136,6 +136,9 @@ export async function sync(req,db,now=Date.now(),preview=false){
      [18,19].includes(z[0])&&z.length===10&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&
       [-1,0,1].includes(z[6])&&z[7]>=10&&z[7]<=2047&&z[8]>=1&&z[8]<=64&&z[9]>=0&&z[9]<=0xffffff||
      z[0]===17&&z.length===7&&z.slice(1,4).every(n=>Math.abs(n)<=20000)&&z.slice(4).every(n=>Math.abs(n)<=861)||
+     z[0]===29&&z.length===4&&z[3]>=1&&z[3]<=2047&&(
+      (z[1]===0||z[1]===1)&&Math.abs(z[2])>=1&&Math.abs(z[2])<=3||
+      z[1]===2&&z[2]>0&&z[2]<z[3]||z[1]===3&&z[2]===0)||
      z[0]===16&&z.length===4&&[0,1,2].includes(z[1])&&[0,1].includes(z[2])&&z[3]>=10&&z[3]<=2047||
      [15,27].includes(z[0])&&[4,7].includes(z.length)&&z[1]>0&&z[1]<=2046&&[0,1].includes(z[2])&&z[3]>=2&&z[3]<192||
      z[0]===13&&z.length===2&&z[1]>0&&z[1]<=192||z[0]===14&&z.length===4||

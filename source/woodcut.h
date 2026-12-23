@@ -4,7 +4,9 @@ namespace grove {
 constexpr int sides=20,rings=48;
 // A deterministic girth on the original forest coordinates. Keep the
 // home grove and nest saplings compatible with old builds.
+bool redwood(float ht){return ab(ht-20.46f)<.005f;}
 float girth(float x,float y,float ht){
+ if(redwood(ht))return 1.78f;
  if(ht<4||x*x+y*y<10000)return 1;
  float t=rand1(seed(fl(x),fl(y))+03571);
  return .94f+.69f*t*t;

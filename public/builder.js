@@ -567,6 +567,16 @@ function timberRayHit(geo,q,from,ray,pad=0){
   lo=Math.max(lo,Math.min(start,end));hi=Math.min(hi,Math.max(start,end))
  }
  if(lo>hi)return
+ if(q[12]&&q[13]>=10){
+  for(const [i,step] of geo.miters(q).entries()){
+   if(!step)continue
+   const sign=i?-1:1
+   const gap=half+pad+sign*a[0]-geo.trim(q,step,a[1]),speed=sign*d[0]-geo.slope(step)*d[1]
+   if(Math.abs(speed)<1e-8){if(gap<0)return}
+   else if(speed>0)lo=Math.max(lo,-gap/speed)
+   else hi=Math.min(hi,-gap/speed)
+  }
+ }
  if(!q[12]){
   const A=d[1]**2+d[2]**2,B=a[1]*d[1]+a[2]*d[2]
   const C=a[1]**2+a[2]**2-(q[6]+pad)**2

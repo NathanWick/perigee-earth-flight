@@ -103,6 +103,9 @@ bool populate(Plot &p){
  }
  float age=rand1(id+4);
  p.tree={x,y,5.1f+age*(6.2f+6.5f*density)+1.7f*noise(x*.1f,y*.08f)};
+ // Reserve 2046 cm for rare mature redwoods in dense stands. This
+ // survives the 11-bit height field of an existing whole-trunk edit.
+ if(density>.55f&&age>.90f&&rand1(id+607)<.35f)p.tree.h=20.46f;
  p.mature=p.tree.h;
  return true;
 }
