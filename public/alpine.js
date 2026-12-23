@@ -1285,9 +1285,10 @@ const alpine=(()=>{
   // Split the outer terrain from the metre-scale work area. Each
   // retained range keeps the pose in which its vertices were emitted.
   // Two distant terrain rings, then the forest parts after the first.
-  const extra=m.terrainBands?2+(m.forestParts?.()??1)-1:0
-  const farSpans=extra?new Int32Array(m.memory.buffer,m.terrainBands(),2*extra):null
-  const layers=Array.from({length:6+extra},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
+  const extra=m.terrainBands?2+(m.forestParts?.()??1)-1:0,farTimber=extra?m.timberParts?.()||0:0
+  const farSpans=extra?new Int32Array(m.memory.buffer,m.terrainBands(),2*(extra+farTimber)):null
+  const layers=Array.from({length:6+extra+farTimber},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
+  for(const part of layers.slice(6+extra))part.timber=true
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   function upload(layer,start,size){
    layer.size=size;layer.unique=0
@@ -1560,7 +1561,7 @@ const alpine=(()=>{
    // The phone reads actual cached draw ranges. No second weld or GPU readback.
    if(globalThis.fieldPhone?.active)fieldPhone.geometry(layers,spans,farSpans,dynamic.size)
    function drawLayer(index){
-    const obj=layers[index],i=index<6?index:index<8?1:4
+    const obj=layers[index],i=index<6?index:index<8?1:index<6+extra?4:2
     if(!obj.size)return
     gl.uniform1i(pass,i===5?3:i===4?6:1)
     gl.bindVertexArray(obj.array)
@@ -1578,7 +1579,8 @@ const alpine=(()=>{
     for(const i of drawOrder){
      if(markSoil&&i===1)markLand(true)
      drawLayer(i)
-     if(i===4){for(let k=8;k<layers.length;k++)drawLayer(k);drawForest(scale)}
+     if(i===2)for(let k=6+extra;k<layers.length;k++)drawLayer(k)
+     if(i===4){for(let k=8;k<6+extra;k++)drawLayer(k);drawForest(scale)}
      if(i===1&&farSpans){drawLayer(6);drawLayer(7)}
      if(markSoil&&i===1)markLand(false)
     }
@@ -1809,7 +1811,7 @@ const alpine=(()=>{
     markLand(false)
    }
    if(ground){
-    if(spans[8]>=0||farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0))picked=-1
+    if(spans[8]>=0||farSpans?.some((v,i)=>i>3&&i<2*extra&&!(i&1)&&v>=0))picked=-1
     if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)){valid=false;if(page)page.valid=false}
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)

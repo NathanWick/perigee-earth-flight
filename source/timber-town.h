@@ -1,14 +1,16 @@
 namespace framewood {
-void draw(){
+// Returns whether every piece in sight found room in the buffer.
+bool draw(){
  const bool map=surveyView&&!shadowPass;
  const float reach=mx(mx(3600,1.25f*detailTop),1750*rangeScale);
- if(!total||h>(map?reach:1750*rangeScale))return;
+ if(!total||h>(map?reach:1750*rangeScale))return true;
  float old=fade;
  // Large assemblies share a vertex budget with other batches. Submit all
  // roof courses before the fine spindles so a turn cannot cut a roof in half.
  for(int pass=0;pass<2;pass++)for(int i=0;i<total&&(shadowPass||count<CAP-74000);i++){
   auto &q=parts[i];if(casters::skips(i)||(q.style==3)!=(pass==0)||q.lost()||i==held)continue;
   float d2=dot(eye-q.center,eye-q.center);
+  if(!shadowPass&&!timberPart::owns(i,d2,18*root(detailScale)))continue;
   // Distant elevated decks need their load-bearing posts beneath the
   // roof. Keep long planks as one broad face and omit only fine trim.
   bool support=(q.style==2&&q.length>5&&q.w>=.2f)||(q.style==1&&q.w>.25f);
@@ -86,5 +88,6 @@ void draw(){
   }
  }
  fade=old;
+ return shadowPass||count<CAP-74000;
 }
 }
