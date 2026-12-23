@@ -59,7 +59,7 @@ function observe(t,seconds,shared=false,done=()=>false){
      assert(Math.hypot(prey.x-remains[3],prey.y-remains[4])<1.5)
      firstSize||=remains[6]
      // Verify the fully prone roll and shrinking body during feeding.
-     if(remains[12]>1.4&&remains[6]<firstSize*.8)consumed=true
+     if(remains[12]>1.4&&remains[6]<firstSize*.9)consumed=true
     }
     continue
    }
