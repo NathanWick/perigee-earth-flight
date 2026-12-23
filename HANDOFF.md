@@ -205,6 +205,7 @@ Open http://127.0.0.1:3000/ in a disposable browser profile. If the branch has a
 
 - Use the top entry in the shell changelog to identify your build. Older handoff sections describe earlier snapshots.
 - Flight and surface tools live in `public/forge.js` and `public/trail.js`. The live game clock passes calendar changes through `public/garden.js` and `public/alpine.js`. Start a disposable experiment at `/?sandbox=mill`.
+- The phone is `public/pocket.js`, `public/pocket.css` and `source/pocket.h`, hand 16 on the belt. The diagnostics tool is still `public/phone.js` (`fieldPhone`, hand 14, Shift + P). `pocketPose()` takes the shutter press, the raise and a hand-free flag, and returns the four corners of the glass after sway and flight lean. The screen is a DOM canvas mapped onto those corners, or docked at the side when the glass is out of view (third person). `shoot()` draws one frame without the hand or labels (`pocketPhone.shooting`), then the normal frame before anything is shown. Photos are JPEGs in the browser database `Perigee.photos`, at most 200, outside world saves and accounts. The save keeps the tool held before the phone.
 - For water diagnostics see `public/phone-water.js`, `source/water-scope.h`, `source/test-water-clock.mjs` and `source/test-crater-scope.mjs`. Check the visible results with both surface renderers before a release.
 
 ### Where to work

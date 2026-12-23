@@ -3,7 +3,7 @@
 globalThis.fieldPhone=(()=>{
  const phone=document.createElement('aside'),pane=$('pacing')
  phone.id='fieldPhone';phone.hidden=true
- phone.innerHTML='<header>FIELD PHONE <span>● LIVE</span></header><canvas class="sample" width="320" height="126"></canvas><h3></h3><section></section><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer><button type="button">Expand analysis</button>'
+ phone.innerHTML='<header>DIAGNOSTICS <span>● LIVE</span></header><canvas class="sample" width="320" height="126"></canvas><h3></h3><section></section><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer><button type="button">Expand analysis</button>'
  $('hud').append(phone)
  const title=phone.querySelector('h3'),body=phone.querySelector('section'),stats=phone.querySelector('footer')
  const expand=phone.querySelector('button'),sample=phone.querySelector('canvas.sample')

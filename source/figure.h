@@ -125,6 +125,24 @@ V open(V center,V along,V out,float curl,int k,const Glove &g){
  digit(p,4,.0132f*s,g);
  return root;
 }
+// A flat phone rests on the palm. Fingers wrap the far edge and the thumb lies
+// along the near edge. Out is the direction the glass faces.
+V cradle(V c,V up,V out,float w,float d,float press,int k,const Glove &g){
+ float s=g.size;V side=cross(up,out)*float(k);
+ V along=norm(up*.80f-side*.60f),thumb=norm(side*.80f+up*.60f);
+ V root=c-up*.052f+side*.004f-out*(d+.025f*s)-along*(.060f*s);
+ palm(root,along,thumb,out,g);
+ for(int i=0;i<4;i++){
+  float y=(.034f-.0255f*i)*s,thick=(i==3?.0098f:.0115f)*s;
+  V p[]={root+along*(.088f*s)+thumb*((1.5f-i)*.0225f*s),c-side*(w*.72f)+up*(y-.004f)-out*(d+.017f*s),
+   c-side*(w+.0085f*s)+up*y-out*(d*.2f),c-side*(w-.003f)+up*(y+.002f)+out*(d+.0085f*s)};
+  digit(p,4,thick,g);
+ }
+ V p[]={root+along*(.020f*s)+thumb*(.028f*s)+out*(.006f*s),c+side*(w+.017f*s)-up*(.052f*s)-out*(d*.6f),
+  c+side*(w+.0135f*s-.002f*press)-up*(.018f*s)+out*(.003f*s),c+side*(w+.0125f*s-.004f*press)+up*(.014f*s)+out*(.002f*s)};
+ digit(p,4,.0132f*s,g);
+ return root;
+}
 // A boot with a heel, arch and toe box. Pitch turns it about the ankle.
 void boot(V ankle,V toe,V up,V side,float s,V hide,V sole,V trim){
  V heel=ankle-toe*(.092f*s)-up*(.018f*s);
