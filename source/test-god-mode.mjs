@@ -154,6 +154,20 @@ console.log('Eye to orbit and back, large edit confirmation, real shovel and res
 player.third=true
 godMode.enter();run(41)
 assert($('godTabs').hidden&&!$('terrainDock').hidden,'the last power is ready on entry')
+{
+ // With a power in hand LT alone zooms out. The right stick under LT
+ // steers both ways, and RT stays with the power.
+ const pull=(n,look=0,btn={6:true})=>{for(let i=0;i<n;i++){godMode.pad([],btn,0,0,.1,0,look);godMode.frame(.1)}run(60);return godMode.camera.h}
+ const from=godMode.camera.h,out=pull(5)
+ assert(out>from*2,'LT alone zooms out with a power in hand')
+ assert(pull(5,-1)<out*.6,'LT with the stick up zooms back in')
+ const still=godMode.camera.h
+ assert.equal(pull(5,-1,{}),still,'the stick alone does not zoom')
+ assert(pull(5,1)>still*2,'LT with the stick down zooms out')
+ assert($('godTabs').hidden&&!$('terrainDock').hidden,'zooming keeps the power in hand')
+ assert.equal(pull(120),11000000,'zoom out reaches the whole planet')
+ $('godBack').onclick();run(44);godMode.enter();run(41)
+}
 $('godParent').onclick();$('godParent').onclick()
 godMode.pad([],[],1,0,.1);run(3)
 const destination=godMode.camera.lon
