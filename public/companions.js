@@ -487,7 +487,7 @@ const companions=(()=>{
   if(type===512)return {name:'Painted egg',select:'Collect',id}
   if(!species[type])return
   const animal={id,type,name:species[type],scale:v.getFloat32(16,true),color:0,visitor:true}
-  return {name:animal.name,id,select:records.some(p=>p.id===id)?null:'Adopt',ride:near,animal}
+  return {name:globalThis.wildTraits?.of(animal)?.label||animal.name,id,select:records.some(p=>p.id===id)?null:'Adopt',ride:near,animal}
  }
  function quickRide(){
   if(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.binding||fieldcraft.seated||fieldcraft.canMove))return false
