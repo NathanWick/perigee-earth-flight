@@ -20,6 +20,10 @@ Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disp
 
 Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one nearby nuclear blast. Build 216 measures about -12 dBFS and -20 LUFS, and about -21 LUFS. Takes are chosen at random, so expect results to move by a decibel or so. These are electronic levels. Judge realism by ear in the game.
 
+## Wild lives
+
+`node source/test-wild-lives.mjs` watches the savanna and the delta for four minutes with the real census and fails if an animal starves or dries out, if nothing hunts, or if prey grazes beside an active predator. Give it minutes and place numbers to explore, such as `node source/test-wild-lives.mjs 6 0 5`. `node source/test-animals-away.mjs` leaves herds for 1.5 seconds to 83 minutes and compares each individual on return. In the game, walk 200 m from a herd, wait, and return. Then sprint at some deer, and walk up slowly to others.
+
 ## Wildlife and winter canopy
 
 Run `node source/test-wild-view.mjs`, `node source/test-sanctuary.mjs` and `node source/test-walk-forest.mjs` after rebuilding the engine. In God mode over open grassland near (0, −3600), follow several groups while zooming from 115 m through 205, 210, 240 and 335 m and back. Pan sideways and tilt while watching the same individuals. Repeat over a populated park after a reload. In personal flight check both the near silhouettes and the view through 210 m.

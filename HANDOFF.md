@@ -1,6 +1,36 @@
 # No Man’s Craft
 
-## Start here · Build 222
+## Start here · Build 228
+
+- Animals drained in about a minute, surveyed 96 m for water, and most land has none within 800 m, so about nine in ten died of thirst in six minutes of play. Reserves now last about a day (`thirstRate`, `hungerRate` in `source/minds.h`) and start to run down only after the first meal and first drink. `knownRange` in `source/waterholes.h` surveys 400 m once per territory and gives every member that knowledge. Where there is no open water in reach, the animals live off the moisture in their food and never thirst.
+- `source/away.h` accounts for the time an animal was not simulated: it finishes its errand, eats, drinks and rests between places it already knew. Distant silhouettes read the same account, so nothing jumps on the way back. Shared rooms and birds and swimmers stay on the common territory clock.
+- Prey reads a short list of hunters out to 52 m (`watchPredators`). Distance depends on species, individual and what the predator is doing. Hunters stalk, sprint until their endurance runs out, and kill only when they need the meal. Kills still go to the census.
+- Old saves keep the animals already recorded as lost. The save format is unchanged. Run `node source/test-wild-lives.mjs` and `node source/test-animals-away.mjs`.
+
+## Build 227
+
+- Wood hits are one dry blow of about 0.2 s, `chop` for a strike or saw pass and `crack` for the blow that goes through. No tones, tails or cloth swishes on wood: earlier versions sounded like paper. See `thck` in `source/foley.py`.
+
+## Build 226
+
+- The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
+- With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
+
+## Build 225
+
+- From about 190 m up, the ground is coloured by overhead pages: 32 by 32 blocks of 1 to 16 m texels baked by `detailRows` in `source/overhead.h` from the close materials, real tree crowns and rooftops. `public/ground-detail.js` keeps them in one wrapped texture array, fills them inside a per-frame time budget and repaints only blocks touched by an edit or moving water. The mesh still supplies height and water. Before this, the ground above 1.2 km switched to generic dark forest sampled at 8 to 32 m vertices.
+- Full detail height in Settings (`perigee.detailHeight`, 500 to 4500 m, 2000 by default, 1000 on phones) sets `detailTop`, where building and tree models stop. It belongs to the computer, not the world file. The software renderer keeps its earlier building range, because its triangle budget is smaller. See `source/test-ground-detail.mjs`.
+
+## Build 224
+
+- Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
+- The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.
+
+## Build 223
+
+- Travel, World and On foot left the Start menu for the quick wheel (L1 + R1 or Tab). Nature is now World, with All world tools. Navigate is now Travel, with Places and, aboard ship, Chase sunset. On foot has its own sector. `wheelReady` in `play.js` keeps the three menu cards where no wheel can open: touch without a controller, and trips. Settings is the first row of the menu. Run `node source/test-pad.mjs`.
+
+## Build 222
 
 - The `crack` clip plays for every wood cut. It is built from axe hits and struck-log modes and stays below 4 kHz, because bright snapping recordings sounded like paper.
 
