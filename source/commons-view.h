@@ -12,7 +12,7 @@ float viewRange(const framewood::Timber &q){
  return range>2000?(h<250?range:top):mn(range*rise(),top);
 }
 void drawMember(const framewood::Timber &q){
-  if(q.lost())return;
+  if(q.lost()||q.style==Hidden)return;
   float r=radius(q);
   float d2=dot(eye-q.center,eye-q.center);
   float limit=shadowPass?casters::active?105:57:viewRange(q);
