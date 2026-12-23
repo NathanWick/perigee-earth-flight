@@ -52,7 +52,7 @@ namespace weather {void resetFoliage();}
 namespace nature::minds{void clearHabits();}
 API(resetWorld) void resetWorld(){
  nature::minds::clearHabits();
- weather::resetFoliage();damage::reset();
+ weather::resetFoliage();damage::reset();metro::rebuild();
  drawn::clear();framewood::reset();runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
@@ -173,7 +173,8 @@ API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
 }
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
- if(mat>=20&&mat<=31)bedCache::brush(x,y,((mat-20)%3==2?10:(mat-20)%3==1?6:3)+3,true);
+ if(mat==236){bedCache::brush(x,y,1,true);stored=false;return metro::raze(x+.5f,y+.5f);}
+ if(mat>=20&&mat<=31)bedCache::brush(x,y,sculpt::brushRadius(z,mat)+3,true);
  else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:z>=1000000?8:4);
  else if(mat==37||mat==39)bedCache::brush(x,y,mat==39?41:13);
  if(mat==39){stored=false;return strata::chamber(x,y,z);}
@@ -220,7 +221,7 @@ API(edit) int edit(int x,int y,int z,int mat){
   stored=false;
   int n=mat>=33?strata::excavate(x,y,z,mat):sculpt::brush(x,y,z,mat);
   if(n){
-   if(mat<=32)runoff::changed(x,y,mat==32?3:(mat-20)%3==2?10:(mat-20)%3==1?6:3);
+   if(mat<=32)runoff::changed(x,y,mat==32?3:sculpt::brushRadius(z,mat));
    else runoff::changed(x,y,z>=1000000?6:1);
   }
   return n;

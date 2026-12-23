@@ -99,8 +99,7 @@ for(const [mode,sign] of [['Dig',-1],['Fill',1]]){
   const f=game.forge
   Object.assign(game.s,{wings:true,jump:8,feet:0,tilt:1.1,yaw:0})
   frame()
-  f.sizeShovel(-1);f.sizeShovel(-1)
-  for(let n=0;n<i;n++)f.sizeShovel(1)
+  while(f.shovelRadius!==r)f.sizeShovel(Math.sign(r-f.shovelRadius))
   assert.equal(f.shovelRadius,r)
   const [x,y]=f.airPoint().hit
   f.workShovel(mode,false)

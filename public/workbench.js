@@ -36,14 +36,14 @@ function describeEdit({op,at,mine},i){
  if(k===19){kind='Graded';label='Till'}
  else if(k===43){
   pos=[x,y];kind='Dug';label='Trench'
-  r=z>=1000000?[1,2,3,6,10][Math.floor((z-1000000)/3000000)]/2:2
+  r=z>=1000000?forge.strokeSize(op)/2:2
  }else if(k>=44&&k<=49){
   pos=[x,y];r=Math.abs(Array.isArray(z)?z[0]:z)
   label=['Dig','Fill','Level','Clear','Scorch','River'][k-44]
   kind=['Dug','Raised','Graded','Removed','Removed','Dug'][k-44]
  }else if(k>=20&&k<=39){
   pos=[x,y]
-  r=k<=31?[3,6,10][(k-20)%3]:k===37?10:k===39?13:[32,38].includes(k)?3:1
+  r=k<=31?forge.strokeSize(op):k===37?10:k===39?13:[32,38].includes(k)?3:1
   label=k<=31?['Raise','Dig','Smooth','Level'][Math.floor((k-20)/3)]:
    ({32:z>0?'Fill':'Dig',33:'Shaft',34:'Tunnel',35:'Backfill',36:'Bank',37:'Refill',38:'Fill',39:'Excavate'})[k]
   kind=['Raise','Fill','Refill','Backfill','Bank'].includes(label)?'Raised':label==='Level'||label==='Smooth'?'Graded':'Dug'

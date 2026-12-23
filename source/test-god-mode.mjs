@@ -141,6 +141,20 @@ $('godApply').onclick();run(5)
 assert.equal(forge.history().at(-1).op[4],25,'10 m dig uses shovel')
 $('godUndo').onclick()
 assert.equal(m.terrainLevel(0,128),original)
+// Holding the D-pad runs through the sizes, down to 1 m for Dig. Clear
+// needs at least 3 m.
+{
+ const buttons=i=>Array.from({length:18},(_,k)=>k===i),none=buttons(-1),label=()=>$('godRadius').textContent
+ const hold=(i,n)=>{godMode.pad(buttons(i),buttons(i),0,0,.016);for(let k=0;k<n;k++)godMode.pad(none,buttons(i),0,0,.016);godMode.pad(none,none,0,0,.016);run(1);return label()}
+ assert.equal(label(),'Radius 10 m')
+ assert.equal(hold(13,0),'Radius 8 m');assert.equal(hold(12,0),'Radius 10 m')
+ assert.equal(hold(13,120),'Radius 1 m')
+ $('godApply').onclick();run(5)
+ assert.deepEqual(forge.history().at(-1).op.slice(3),[-100001,23]);$('godUndo').onclick()
+ $('godTools').children[3].onclick();run(1);assert.equal(label(),'Radius 3 m')
+ $('godTools').children[0].onclick();run(1)
+ assert.equal(hold(12,60),hold(-1,0))
+}
 $('godZoom').value=950;$('godZoom').oninput();run(92)
 assert(godMode.camera.h>5000000)
 $('godApply').onclick()

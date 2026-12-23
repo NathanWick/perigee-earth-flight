@@ -23,7 +23,7 @@ struct Item {
  bool covers(float a,float b)const{return ab(a-x)<hx&&ab(b-y)<hy;}
 };
 enum Shape {Box,Pillar,AxleX,AxleY,Oval,GableX,GableY,CabinX,CabinY};
-enum Material {Plain,Facade,Roof,Brick,Wood,Tile,Carpet,Concrete,Glass,Leaves,Lamp,Paint,Door,Slide,Picture,Books,Shingle,Sign,Screen,Goods,Slab,Metal,Fabric,Stone,Signal,Grass,Clock};
+enum Material {Plain,Facade,Roof,Brick,Wood,Tile,Carpet,Concrete,Glass,Leaves,Lamp,Paint,Door,Slide,Picture,Books,Shingle,Sign,Screen,Goods,Slab,Metal,Fabric,Stone,Signal,Grass,Clock,Rubble};
 enum Flag {Solid=1,Indoor=2,Hidden=4};
 enum Zone {Downtown,Midtown,Residences,Rowhouses,Houses,Industry,Park,Plaza,Civic,Lot};
 enum Kind {Office,Flats,Hotel,Rowhouse,House,Shed,Library,Church,Museum,School,Hospital,Market,Garage,Tower};
@@ -59,18 +59,22 @@ struct Building {
  short block;
  mutable U checked;
  mutable bool collapsed;
+ bool razed; // brought down by hits, from edit 236
  float reach()const{return turn&1?d*.5f:w*.5f;}
  float depth()const{return turn&1?w*.5f:d*.5f;}
  float level(int i)const{return i?entry+(i-1)*floorHeight:0;}
  float height()const{return plinth+level(levels);}
  bool covers(float a,float b)const{return ab(a-x)<=reach()&&ab(b-y)<=depth();}
  bool lost()const{
+  if(razed)return true;
   if(!damage::count)return false;
   if(checked!=impactRevision){checked=impactRevision;collapsed=impactBox(x,y,reach(),depth());}
   return collapsed;
  }
 };
 Building lots[maxLots];
+struct Fall {int lot;float sink;} falling[8];
+int falls;
 int total,firstLot[columns*rows+1];
 struct Block {B zone,closedWest,closedSouth,seed;};
 Block blocks[columns*rows];
@@ -498,8 +502,10 @@ void lobby(float a0,float b0,float a1,float b1,float top,Dice &r,U c){
 }
 
 // ------------------------------------------------------ whole floors
-struct Plan {int lot,level,count,rooms;Item items[1800];Room room[48];Index index;};
+struct Plan {int lot,level,count,rooms;U impact;Item items[1800];Room room[48];Index index;};
 constexpr int planSlots=96;
+// A lost building keeps one more storey: what is left of it on the ground.
+constexpr int Ruin=255;
 Plan plans[planSlots];
 struct Extent {float u0,v0,u1,v1;};
 Extent extent(const Building &b,int level){
@@ -790,19 +796,71 @@ void roofDeck(const Building &b,const Extent &e){
  for(int s=-1;s<=1;s+=2){Within q(s*mn(5,b.w*.25f),b.corridor-3,s>0?1:3);put(-1.1f,1.1f,0,.5f,.35f,.45f,woods[1],Wood);put(-1,1,.05f,.45f,0,.35f,0x5c646a);
   Within z(1.8f,.3f);plant(1.3f);}
 }
+// The heap a building leaves. A dome of broken floors that a person can climb,
+// stumps of the outer wall, slabs, pipes and loose lumps. Every ruin comes from
+// its address, so nothing but the building's place is ever saved.
+float heap(const Building &b){return mn(7.5f,.6f+b.height()*.085f);}
+void ruin(const Building &b){
+ Dice r{hash(b.key^0x51c3u)};
+ const float W=b.w*.5f,D=b.d,H=heap(b);
+ const U dust=0x9a948a,shade[]={b.wall,dust,0x857f76,b.trim,0xa8a196,0x746e67};
+ // The page tips every piece of rubble about its middle. Contact stays upright.
+ const int skin=b.style==0||b.style==4?Brick:Concrete,red=skin==Brick;
+ const int n=mx(3,mn(18,int(b.w/2.2f+.5f))),m=mx(3,mn(18,int(D/2.2f+.5f)));
+ const float du=b.w/n,dv=D/m;
+ auto rise=[&](float u,float v){float e=mx(ab(u)/W,ab(v-D*.5f)/(D*.5f));return H*(1-.86f*e*root(e));};
+ for(int j=0;j<m;j++)for(int i=0;i<n;i++){
+  const float u=-W+(i+.5f)*du,v=(j+.5f)*dv,z=mx(.14f,rise(u,v)*r.range(.72f,1.16f)),k=r.range(.5f,.68f),l=r.range(.5f,.68f);
+  put(mx(-W,u-du*k),mn(W,u+du*k),mx(0,v-dv*l),mn(D,v+dv*l),-.4f,z,shade[r(6)],Rubble,Box,0,r(3)?0:red);
+ }
+ // Pieces of the outer wall still stand, with gaps to walk through.
+ for(int side=0;side<4;side++){
+  const bool along=side<2;const float length=along?b.w:D;
+  for(float a=r.range(0,2);a<length-1;){
+   const float w=mn(r.range(.8f,2.8f),length-a),z=r.range(.5f,1.1f)+r.range(0,1)*mn(2.6f,b.height()*.2f);
+   if(r(5)<3){
+    const float s=a-(along?W:0),in=side&1?1:0;
+    if(along)put(s,s+w,in?D-.3f:0,in?D:.3f,0,z,b.wall,skin);
+    else put(in?W-.3f:-W,in?W:-W+.3f,s,s+w,0,z,b.wall,skin);
+   }
+   a+=w+r.range(.3f,3);
+  }
+ }
+ const int pieces=mn(170,8+int(b.w*D*.11f));
+ for(int k=0;k<pieces;k++){
+  const float u=r.range(-W+1,W-1),v=r.range(1,D-1),z=rise(u,v),a=r.range(.5f,1.9f),c=r.range(.4f,1.4f);
+  switch(r(4)){
+   case 0:case 1:{ // a slab of floor, resting on the heap
+    put(mx(-W,u-a),mn(W,u+a),mx(0,v-c),mn(D,v+c),z*.92f,z*.92f+.2f,r(2)?dust:0x6f6a63,Rubble,Box,0,2);break;}
+   case 2:{ // bent pipe and steel
+    const bool x=r(2);loose(u-(x?a:.05f),u+(x?a:.05f),v-(x?.05f:a),v+(x?.05f:a),z+.12f,z+.22f,r(3)?0x5a4a40:0x7d5a48,Metal,x?AxleX:AxleY);break;}
+   default:loose(u-c*.6f,u+c*.6f,v-c*.5f,v+c*.5f,z-.2f,z+c*.7f,shade[r(6)],Rubble,r(3)?Box:r(2)?GableX:GableY,0,r(3)?0:red);
+  }
+ }
+ // Lumps thrown clear of the walls.
+ for(int k=0;k<4+int(b.w*.5f);k++){
+  const float s=r.range(.12f,.42f),out=r.range(.4f,3);const int side=r(4);
+  const float u=side<2?r.range(-W,W):side==2?-W-out:W+out,v=side>1?r.range(0,D):side?D+out:-out;
+  loose(u-s,u+s,v-s*.8f,v+s*.8f,-.1f,s*1.3f,shade[r(6)],Rubble,r(3)?Box:GableX,0,r(2)?0:red);
+ }
+ // A blast clears its own crater.
+ if(damage::count){int kept=0;for(int k=0;k<listSize;k++)if(!impactArea(list[k].x,list[k].y))list[kept++]=list[k];listSize=kept;}
+}
 Plan &plan(int lot,int level){
  const Building &b=lots[lot];
  auto &p=plans[hash(lot*131+level)%planSlots];
- if(p.count&&p.lot==lot&&p.level==level)return p;
+ const U scar=level==Ruin?U(damage::count):0;
+ if(p.count&&p.lot==lot&&p.level==level&&p.impact==scar)return p;
  // Nested use restores the caller's drawing frame.
  struct State {Item *l;int n,c;Room *r;int k;Frame f;float z;B m;} old{list,listSize,listCap,roomList,roomCount,at,base,common};
- p.lot=lot;p.level=level;
+ p.lot=lot;p.level=level;p.impact=scar;
  list=p.items;listSize=0;listCap=1800;roomList=p.room;roomCount=0;common=Solid|Indoor;
  const float ux=axis[b.turn],uy=axis[(b.turn+3)&3];
  at={b.x+uy*b.d*.5f,b.y-ux*b.d*.5f,b.turn};
- base=ground+plinth+b.level(level);
+ base=ground+plinth+b.level(level==Ruin?0:level);
  const Extent e=extent(b,level<b.levels?level:b.levels-1);
- if(level>=b.levels)roofDeck(b,e);
+ if(level==Ruin){base=ground;common=Solid;ruin(b);}
+ else if(level>=b.levels)roofDeck(b,e);
  else{
   const float rise=b.level(level+1)-b.level(level),top=rise-slab;
   Dice r{hash(b.key^U(level*0x51ed27)^0x7f4a)};
@@ -819,7 +877,11 @@ Plan &plan(int lot,int level){
 }
 
 // --------------------------------------------------- the street itself
-struct Street {int cell,count;U impact;Item items[1100];Index index;};
+// A street tree. Around the player these are ordinary trees from
+// woodland.h, so every tool works on them. Farther off they are four ovals.
+struct Sprout {float x,y,h;int kind;U look;};
+struct Street {int cell,count;U impact;Item items[1100];Index index;int trees;Sprout sprouts[160];};
+Street *growing=nullptr;
 constexpr int streetSlots=48;
 Street streets[streetSlots];
 constexpr U cars[]={0xe8eaec,0x1d2024,0x8b9399,0xa3272d,0x244a7c,0x5c6a72,0xc9ccce,0x35503f,0xd2b48c,0x702f38};
@@ -835,11 +897,22 @@ void car(Dice &r){
  }
 }
 void tree(Dice &r,float k=1){
- const float h=(5.2f+r(5)*.7f)*k;const U green=r(5)==0?0x6f9440:r(3)?0x4b7a3a:0x5c8a45;
+ const float h=(5.2f+r(5)*.7f)*k;const U look=r(1<<20);
+ if(!growing||growing->trees>=160)return;
+ V p=place(0,0);
+ growing->sprouts[growing->trees++]={p.x,p.y,h,look%5==0?15:look%3?12:11,look};
+}
+U leafTint(const Sprout &t);
+// Cut trees and those that ordinary trees stand in for are left out.
+void crown(const Sprout &t){
+ const float h=t.h,k=h/6.6f;Dice r{t.look};
+ const U green=leafTint(t);
+ const float wide=t.kind==12?1.5f:t.kind==15?.8f:1.1f,flat=t.kind==12?.62f:1;
+ at={t.x,t.y,0};base=ground;common=Solid;
  put(-.13f*k,.13f*k,-.13f*k,.13f*k,0,h*.55f,0x6a5442,Wood,Pillar);
  for(int i=0;i<4;i++){
-  float a=r.range(-.8f,.8f)*k,b=r.range(-.8f,.8f)*k,s=(1.15f+.12f*r(6))*k,z=h*(.52f+.12f*i);
-  loose(a-s,a+s,b-s,b+s,z-s*.62f,z+s*.85f,green,Leaves,Oval,0,r(200));
+  float a=r.range(-.8f,.8f)*k,b=r.range(-.8f,.8f)*k,s=(1.15f+.12f*r(6))*k*wide,z=h*(.52f+(t.kind==12?.09f:.12f)*i);
+  loose(a-s,a+s,b-s,b+s,z-s*.62f*flat,z+s*.85f*flat,green,Leaves,Oval,0,r(200));
  }
 }
 void post(){
@@ -879,9 +952,11 @@ void curbLine(float length,float margin,float lane,float walk,Dice &r,bool busy,
  }
  for(float a=margin+6;a<length-margin-6;a+=5.7f)if(r(100)<(busy?68:45)){Within q(a,-lane,r(12)?1:3);car(r);}
 }
-void frontage(int id,Dice &r){
+void frontage(int id){
  const Building &b=lots[id];
  if(b.lost())return;
+ // Its own dice, so that a fallen building leaves its neighbours alone.
+ Dice r{hash(b.key+77)};
  Frame old=at;
  const float ux=axis[b.turn],uy=axis[(b.turn+3)&3];
  at={b.x+uy*b.d*.5f,b.y-ux*b.d*.5f,b.turn};base=ground;
@@ -943,6 +1018,7 @@ Street &scene(int i,int j){
  q.cell=cell;q.impact=impactRevision;
  struct State {Item *l;int n,c;Room *r;int k;Frame f;float z;B m;} old{list,listSize,listCap,roomList,roomCount,at,base,common};
  static Room unused[48];
+ growing=&q;q.trees=0;
  list=q.items;listSize=0;listCap=1100;roomList=unused;roomCount=0;common=Solid;base=ground;
  const auto &block=blocks[cell];Dice r{dice(i*3+5,j*5+11)};
  const float x=west+i*pitchX,y=south+j*pitchY;
@@ -963,7 +1039,7 @@ Street &scene(int i,int j){
   auto &s=loose(-.7f,.7f,-.02f,.02f,3.75f,4,0x1f6b4a,Sign,Box,0xffffff);s.data[0]=64+(n?j+1:j)%32;
   auto &t=loose(-.02f,.02f,-.7f,.7f,4.05f,4.3f,0x1f6b4a,Sign,Box,0xffffff);t.data[0]=96+(e?i+1:i)%32;
  }
- for(int k=firstLot[cell];k<firstLot[cell+1];k++)frontage(k,r);
+ for(int k=firstLot[cell];k<firstLot[cell+1];k++)frontage(k);
  at={x,y,0};base=ground;
  if(block.zone==Park){
   for(int k=0;k<26;k++){
@@ -987,7 +1063,9 @@ Street &scene(int i,int j){
   for(int k=0;k<13;k++)if(r(4)){Within q(avenueLot+12+k*6.6f,streetLot+9);car(r);}
  }
  // An impact clears whatever stood on its crater and apron.
- if(damage::count){int kept=0;for(int k=0;k<listSize;k++)if(!impactArea(q.items[k].x,q.items[k].y))q.items[kept++]=q.items[k];listSize=kept;}
+ if(damage::count){int kept=0;for(int k=0;k<listSize;k++)if(!impactArea(q.items[k].x,q.items[k].y))q.items[kept++]=q.items[k];listSize=kept;
+  kept=0;for(int k=0;k<q.trees;k++)if(!impactArea(q.sprouts[k].x,q.sprouts[k].y))q.sprouts[kept++]=q.sprouts[k];q.trees=kept;}
+ growing=nullptr;
  q.count=listSize;q.index.build(q.items,q.count);
  list=old.l;listSize=old.n;listCap=old.c;roomList=old.r;roomCount=old.k;at=old.f;base=old.z;common=old.m;
  return q;
@@ -1046,7 +1124,7 @@ void shell(int id){
 }
 API(metroStart) int  metroStartApi(float x,float y,float z){
  west=x-columns*pitchX*.5f;south=y-rows*pitchY*.5f;ground=z;
- total=shellCount=0;ready=false;
+ total=shellCount=0;ready=false;falls=0;
  for(auto &p:plans)p.count=0;
  for(auto &q:streets)q.count=0;
  for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
@@ -1063,6 +1141,12 @@ API(metroStart) int  metroStartApi(float x,float y,float z){
  ready=true;++revision;
  return total;
 }
+// Buildings on their way down, for the software renderer: address and metres
+// already sunk. metro.js keeps the time.
+API(metroFall) void metroFallApi(int lot,float sink){
+ for(int i=0;i<falls;i++)if(falling[i].lot==lot){if(sink>=0)falling[i].sink=sink;else falling[i]=falling[--falls];return;}
+ if(sink>=0&&falls<8)falling[falls++]={lot,sink};
+}
 API(metroShells) Item* metroShellsApi(){return shells;}
 API(metroShellCount) int  metroShellCountApi(){return shellCount;}
 API(metroLots) Building* metroLotsApi(){return lots;}
@@ -1072,11 +1156,20 @@ int cellAt(float x,float y){
  int i=fl((x-west)/pitchX),j=fl((y-south)/pitchY);
  return U(i)<U(columns)&&U(j)<U(rows)?i+j*columns:-1;
 }
-int lotAt(float x,float y){
+int plotAt(float x,float y){
  int c=cellAt(x,y);if(c<0)return -1;
- for(int k=firstLot[c];k<firstLot[c+1];k++)if(lots[k].covers(x,y))return lots[k].lost()?-1:k;
+ for(int k=firstLot[c];k<firstLot[c+1];k++)if(lots[k].covers(x,y))return k;
  return -1;
 }
+int lotAt(float x,float y){int k=plotAt(x,y);return k>=0&&lots[k].lost()?-1:k;}
+// Edit 236. The journal keeps the place, never the address of a building.
+bool raze(float x,float y){
+ if(!ready||!inside(x,y))return false;
+ int k=lotAt(x,y);if(k<0)return false;
+ lots[k].razed=true;++impactRevision;
+ return true;
+}
+void rebuild(){for(int k=0;k<total;k++)lots[k].razed=false;}
 int levelAt(const Building &b,float z){
  z-=ground+plinth;
  if(z<b.entry)return 0;
@@ -1092,10 +1185,27 @@ int highest(const Building &b,float x,float y){
  if(b.tiers>2&&!in(b.step[1]))return b.step[1];
  return b.levels;
 }
+// Trunks are solid until somebody cuts them. The nine blocks around the
+// walker are planted with ordinary trees; see woodland.h.
+bool planted=false;int plantedI,plantedJ;U plantedImpact,plantedRevision;
+void plantTrees(const Sprout *trees,int n);
+bool cutTree(float x,float y);
+const Sprout *trunkAt(const Street &q,float x,float y){
+ for(int k=0;k<q.trees;k++){
+  auto &t=q.sprouts[k];const float r=t.h*.02f;
+  if(ab(x-t.x)<r&&ab(y-t.y)<r)return cutTree(t.x,t.y)?nullptr:&t;
+ }
+ return nullptr;
+}
 float floor(float x,float y,float below,float z){
  if(!inside(x,y))return z;
  int c=cellAt(x,y);if(c<0)return z;
- int k=lotAt(x,y);
+ int k=plotAt(x,y);
+ if(k>=0&&lots[k].lost()){
+  auto &p=plan(k,Ruin);
+  p.index.at(p.items,x,y,[&](const Item &q){float t=q.z+q.hz;if(t<=below+.0001f)z=mx(z,t);});
+  return z;
+ }
  if(k>=0){
   auto &b=lots[k];int top=highest(b,x,y);
   float roof=ground+plinth+b.level(top);
@@ -1116,12 +1226,18 @@ float floor(float x,float y,float below,float z){
  }
  auto &s=scene(c%columns,c/columns);
  s.index.at(s.items,x,y,[&](const Item &q){float t=q.z+q.hz;if(t<=below+.0001f)z=mx(z,t);});
+ if(auto t=trunkAt(s,x,y)){float top=ground+t->h*.55f;if(top<=below+.0001f)z=mx(z,top);}
  return z;
 }
 float ceiling(float x,float y,float feet,float sky){
  if(!inside(x,y))return sky;
  int c=cellAt(x,y);if(c<0)return sky;
- int k=lotAt(x,y);
+ int k=plotAt(x,y);
+ if(k>=0&&lots[k].lost()){
+  auto &p=plan(k,Ruin);
+  p.index.at(p.items,x,y,[&](const Item &q){if(q.z+q.hz>feet+.001f)sky=mn(sky,q.z-q.hz);});
+  return sky;
+ }
  if(k>=0){
   auto &b=lots[k];int top=highest(b,x,y);
   if(feet>ground+plinth+b.level(top)+4)return sky;
@@ -1134,6 +1250,7 @@ float ceiling(float x,float y,float feet,float sky){
  }
  auto &s=scene(c%columns,c/columns);
  s.index.at(s.items,x,y,[&](const Item &q){if(q.z+q.hz>feet+.001f)sky=mn(sky,q.z-q.hz);});
+ if(auto t=trunkAt(s,x,y))if(ground+t->h*.55f>feet+.001f)sky=mn(sky,ground);
  return sky;
 }
 // ------------------------------------------------------- for the page
@@ -1141,13 +1258,38 @@ struct View {int count;Item *items;};
 View answer;
 API(metroPlan) View* metroPlanApi(int lot,int level){
  answer={0,nullptr};
- if(U(lot)<U(total)&&level>=0&&level<=lots[lot].levels&&!lots[lot].lost()){auto &p=plan(lot,level);answer={p.count,p.items};}
+ if(U(lot)<U(total)&&(lots[lot].lost()?level==Ruin:level>=0&&level<=lots[lot].levels)){auto &p=plan(lot,level);answer={p.count,p.items};}
  return &answer;
 }
 API(metroStreet) View* metroStreetApi(int i,int j){
  answer={0,nullptr};
  if(U(i)<U(columns)&&U(j)<U(rows)){auto &q=scene(i,j);answer={q.count,q.items};}
  return &answer;
+}
+// The trees of one block, as shapes for the distance.
+Item woods_[160*5];
+View* crowns(int i,int j){
+ answer={0,nullptr};
+ if(U(i)>=U(columns)||U(j)>=U(rows)||(planted&&ab(i-plantedI)<=1&&ab(j-plantedJ)<=1))return &answer;
+ auto &q=scene(i,j);
+ struct State {Item *l;int n,c;Frame f;float z;B m;} old{list,listSize,listCap,at,base,common};
+ list=woods_;listSize=0;listCap=160*5;
+ for(int k=0;k<q.trees;k++)if(!cutTree(q.sprouts[k].x,q.sprouts[k].y))crown(q.sprouts[k]);
+ answer={listSize,woods_};
+ list=old.l;listSize=old.n;listCap=old.c;at=old.f;base=old.z;common=old.m;
+ return &answer;
+}
+API(metroCrowns) View* metroCrownsApi(int i,int j){return crowns(i,j);}
+// Hand over the trees of the nine blocks around a point. Trees that the
+// walker leaves behind go back to the distant shapes, and cut ones stay cut.
+API(metroPlant) int metroPlantApi(float x,float y,int near){
+ const int i=fl((x-west)/pitchX),j=fl((y-south)/pitchY);
+ if(!near||!ready){if(!planted)return 0;planted=false;plantTrees(nullptr,0);return 1;}
+ if(planted&&plantedI==i&&plantedJ==j&&plantedImpact==impactRevision&&plantedRevision==revision)return 0;
+ planted=true;plantedI=i;plantedJ=j;plantedImpact=impactRevision;plantedRevision=revision;
+ plantTrees(nullptr,0);
+ for(int b=j-1;b<=j+1;b++)for(int a=i-1;a<=i+1;a++)if(U(a)<U(columns)&&U(b)<U(rows)){auto &q=scene(a,b);plantTrees(q.sprouts,q.trees);}
+ return 1;
 }
 API(metroLotAt) int  metroLotAtApi(float x,float y){return inside(x,y)?lotAt(x,y):-1;}
 API(metroLevel) int  metroLevelApi(int lot,float z){return U(lot)<U(total)?levelAt(lots[lot],z):0;}

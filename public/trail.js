@@ -876,7 +876,7 @@ const trail=(()=>{
   $('brushRange').value=scale.indexOf(radius)
   $('brushRange').setAttribute?.('aria-valuetext',erase&&!radius?'One object':radius+' metres')
   $('shovelRadius').textContent=erase&&!radius?'One':radius+' m'
-  $('shovelLess').disabled=radius===(erase?0:laser?1:3)
+  $('shovelLess').disabled=radius===scale[0]
   $('shovelMore').disabled=radius===scale.at(-1)
  }
  function resizeShovel(dir){

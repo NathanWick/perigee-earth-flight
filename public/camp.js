@@ -688,6 +688,12 @@ const fieldcraft=(()=>{
    dugSamples.delete(k);save();break
   }
  }
+ // Bare walls take the pickaxe once nothing nearer was chosen.
+ function hitBuilding(look=false){
+  if(!globalThis.collapse)return false
+  const {u,v,w,ox,oy,oz}=forge.shovelRay()
+  return look?!!collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
+ }
  function fracture(x,y,target){
   if(target?.terrain){
    const t=forge.mineTarget()
@@ -3701,7 +3707,7 @@ const fieldcraft=(()=>{
  // Doors and gates answer to a nearby walker, without a precise aim at
  // one board. The range is what an outstretched arm and a step can cover.
  const doorReach=2.1
- const swings=use=>!!use?.hinge||use?.control?.label==='gate'
+ const swings=use=>!!use?.hinge||use?.control?.label==='gate'||use?.village!=null
  const leafOf=use=>{
   const {list}=use.actor.item
   return use.hinge?list.filter(u=>u?.hinge===use.hinge):use.control.ids.map(i=>list[i])
@@ -3747,6 +3753,14 @@ const fieldcraft=(()=>{
    const open=idle&&!shop.rackState(focus)&&itemUse(door)
    if(swings(open))return {t:door,use:open,near:true}
   }
+  // The village's own doors answer in the same way.
+  if(!swings(use)&&!binding()&&!marked&&!carrying()&&!sitting&&!s.wings&&!s.swim&&!(s.jump>.1)){
+   const [x,y]=alpine.local(s),own=globalThis.villageDoors?.use(x,y)
+   if(own){
+    const [a,b]=use?nearestOn(focus.pose,x,y):[]
+    if((!use||/^(Measure|Hide size)$/.test(use.label)||Math.hypot(a-x,b-y)>own.range+.5)&&!shop.rackState(focus))return {use:own,near:true}
+   }
+  }
   return use?{t:focus,use}:null
  }
  function itemUse(t){
@@ -3788,6 +3802,15 @@ const fieldcraft=(()=>{
  }
  function useFurniture(t,use){
   const {label,control,hinge,actor,pulse}=use
+  if(use.village!=null){
+   const hand=villageDoors.press(use.village)
+   if(hand==='blocked')return notify('Step clear of the doorway')
+   if(!hand)return
+   if(hand.open)globalThis.lessons?.mark('open')
+   sound(hand.open?335:225,.14,.043)
+   gesture={start:s.time,actor:{stage:3},grip:hand,end:.1+.44*.62}
+   return
+  }
   if(label==='Well & hose')return plumbing.bore(t)
   if(label==='Write sign')return writeSign(t.item)
   if(label==='Habitat')return habitatMenu(t.item)
@@ -5896,12 +5919,23 @@ const fieldcraft=(()=>{
   }
   return points.length
  }
+ let felled=false
  function removeTarget(repeat=false,quiet=false){
   if(globalThis.fieldItems?.priority)return false
   if(repeat&&target?.a)return false
   if(!target||!removing()){if(!quiet)notify('Aim at a piece, wall or wild animal');return false}
   const hit=target;target=null
   if(hit.mode&&hit.mode!==trail.beamMode)return false
+  if(hit.wall){
+   if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
+   lastSculpt=s.time;flashAt=s.time
+   if(audio)trailSound('rock',.82)
+   // One held stroke brings down one building.
+   if(felled)return false
+   const struck=collapse.strike(hit.wall,.6,true)
+   felled=!!m.metroLost?.(hit.wall.lot)
+   return struck
+  }
   if(hit.area)return removeArea(hit.area,repeat)
   if(hit.sculpt){
    if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
@@ -5921,7 +5955,7 @@ const fieldcraft=(()=>{
  // Clear takes one object, or everything within a radius of the aim
  // point. A joint pin always acts on its own joint, whatever the range.
  // A shared world takes one network packet's worth of edits at a time.
- const eraseSizes=[0,1,2,4,7,10],eraseLimit=()=>scope()?24:240
+ const eraseSizes=[0,1,2,3,4,5,6,7,8,10],eraseLimit=()=>scope()?24:240
  let eraseSize=0,areaStroke=null,areaAt=-10,stockCache
  const clearing=()=>typeof trail!=='undefined'&&trail.beamMode==='Clear'
  function sizeEraser(d){
@@ -6125,7 +6159,7 @@ const fieldcraft=(()=>{
   // (changing cameras, teleporting or starting a different stroke).
   const firing=trail.firing&&!fire&&!globalThis.fieldItems?.priority
   const range=sculpt||fire?0:eraseSizes[eraseSize]
-  if(!trail.firing)areaStroke=null
+  if(!trail.firing){areaStroke=null;felled=false}
   const previous=firing&&lastBeam&&lastBeam.player===s&&s.time-lastBeam.at<.26&&
    Math.hypot(...from.map((v,i)=>v-lastBeam.from[i]))<2?lastBeam.ray:ray
   const arc=Math.hypot(...ray.map((v,i)=>v-previous[i]))
@@ -6169,11 +6203,18 @@ const fieldcraft=(()=>{
    if(firing&&hit&&!range&&(!sculpt||mode==='Dig'&&hit.data[0]===2)&&(arc>.002||trail.sweeping))hits.set(hit.data+'@'+hit.ids,hit)
    if(k===steps)target=hit
   }
+  // A building in the way takes the beam itself, in every mode.
+  const wall=!fire&&globalThis.collapse?.aim(from,ray,Math.min(60,target?reach:limit))
+  if(wall){
+   target={wall,mode:trail.beamMode,label:'Building',data:[-1]}
+   hits.clear()
+   if(firing&&trail.sweeping)removeTarget(true,true)
+  }
   // A solid object shields the soil. Do not cut through a wall or
   // erase a build while aiming the terrain beam. Trees absorb a Dig hit.
   const occluded=!!target
   let area
-  if(range){
+  if(range&&!wall){
    // Without an object under the reticle, centre on the first surface.
    let depth=target?reach:ground?ground.d-geo.dot(off,ray):Infinity
    if(!target)for(let d=.25;d<Math.min(depth,limit);d+=Math.max(.2,d/100)){
@@ -6201,7 +6242,8 @@ const fieldcraft=(()=>{
    return
   }
   if(sculpt){
-   if(occluded){
+   if(wall)status=''
+   else if(occluded){
     if(target&&(mode!=='Dig'||target.data[0]!==2)){status=target.label+' · Blocked';target=null}
    }else if(!hits.size){
     const t=forge.beamGround(p,mode,null,ground)
@@ -6287,8 +6329,8 @@ const fieldcraft=(()=>{
    if(age<0||age>gesture.end+.2||gesture.actor.stage!==3||carrying()||sitting)gesture=null
    else if(!gesture.grip)p.useReach=smooth(0,.16,age)*smooth(.48,.18,age)
    else{
-    const {u,f}=gesture.grip,q=u.motion?furniturePose(u):u.pose
-    const [x,y]=alpine.local(p),hold=geo.at(q,f)
+    const {u,f,at}=gesture.grip,q=u?.motion?furniturePose(u):u?.pose
+    const [x,y]=alpine.local(p),hold=at?at():geo.at(q,f)
     p.useHand=[hold[0]-x,hold[1]-y,hold[2]-(s.feet??c[21])-p.h]
     // Let go when the leaf swings beyond a comfortable stretch.
     p.useReach=smooth(0,.1,age)*smooth(gesture.end+.2,gesture.end,age)*smooth(2.7,2.2,Math.hypot(...p.useHand))
@@ -7073,7 +7115,8 @@ const fieldcraft=(()=>{
    if(age>=split&&!action.sound){if(audio)trailSound('timber');action.sound=true}
   }
   if(mine&&(!on||s.time-mine.start>=.215)){
-   if(on)fracture(x,y,mine.target)
+   const deposit=mine.target&&!mine.target.terrain
+   if(on&&(deposit||!hitBuilding()))fracture(x,y,mine.target)
    mine=null
   }
   if(debris&&s.time-debris.time>.65)debris=null
@@ -7163,11 +7206,23 @@ const fieldcraft=(()=>{
   return siteHint
  },prepareWood,collectBrush,inspectText,awardSample,undoSample,get rockHint(){
    const name=inspectText(4.5).split(' · ')[0]
+   if((!name||name==='Built surface'||name==='Timber')&&hitBuilding(true))return 'Building · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to break':'Craft pickaxe in backpack')
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')
   },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canCopyOne(){return canCopyOne()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!haul||!!carrying()||focus?.stage===3||haulable(focus)},get liftable(){return haul||carrying()||!haulable(focus)?'':'Felled tree'},get hauling(){return !!haul},haulHands,ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
+  // Settled pieces that players built, for the village to make room for.
+  standingTimber(west,south,east,north){
+   const list=[]
+   for(const t of beams.values()){
+    const p=t.pose
+    if(t.stage!==3||!t.placed||t.stock||t.loose||t.board||t.rig||!p||lifted(t))continue
+    if(Math.max(p[0],p[3])<west||Math.min(p[0],p[3])>east||Math.max(p[1],p[4])<south||Math.min(p[1],p[4])>north)continue
+    list.push(p)
+   }
+   return list
+  },
   get fireRange(){
    // Reuse the visible light shortlist, bounded to four nearest fixtures.
    if(!c||player!==s||!c[192])return Infinity
