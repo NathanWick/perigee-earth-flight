@@ -1382,10 +1382,47 @@ void surface(V a,V b,V c,V col){
  float k=sat(dot(n,sun)*.78f+.2f+n.z*.18f);
  face(a,b,c,tint(col,k));
 }
+// Bodies, gloves and hand tools are lit at their vertices. Buildings, trees
+// and timber keep one tone per face. Only the rigs open this scope.
+bool supple=false;
+// Round the outline of a part that fills enough of the screen to show corners.
+int rounder(V p,float r,int n){
+ if(crowdLOD||quick||n<5||n>9||params[144]==2)return n;
+ V d=(eye-modelTile)-p;
+ return dot(d,d)<sq(r*fov*.055f)?n+(n<7?3:2):n;
+}
+struct Supple {bool old=supple;Supple(){supple=true;}~Supple(){supple=old;}};
+U sheen(V n,V col){return tint(col,sat(dot(n,sun)*.78f+.2f+n.z*.18f));}
+// A model point with its projection, so shared corners are transformed once.
+struct Corner {V p,cam;U ink;};
+Corner bead(V p,U ink){return {p,shadowPass||grove::bend?V{}:modelCam(p),ink};}
+void soft(const Corner &a,const Corner &b,const Corner &c){
+ if(shadowPass||grove::bend){
+  V x=a.p,y=b.p,z=c.p;
+  if(grove::bend){x=grove::rotate(x);y=grove::rotate(y);z=grove::rotate(z);}
+  if(shadowPass)castFace(x,y,z,modelTile);
+  else tri(modelCam(x),modelCam(y),modelCam(z),a.ink,b.ink,c.ink);
+  return;
+ }
+ tri(a.cam,b.cam,c.cam,a.ink,b.ink,c.ink);
+}
 void rod(V a,V b,float r,float end,V col,int n=5,bool structural=false){
  if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}
  else if(!structural&&n>3&&smallProp(a,mx(r,end)))n=3;
  V f=norm(b-a),l=norm(cross(f,ab(f.z)>.92f?V{0,1,0}:V{0,0,1})),t=cross(f,l);
+ if(supple&&n!=4&&!structural&&!walkTrees::baking){
+  n=rounder(a,mx(r,end),n);
+  V d=b-a,slope=f*((r-end)/mx(.0001f,root(dot(d,d))));
+  Corner p,q;
+  for(int i=0;i<=n;i++){
+   V v=l*cos1(TAU*i/n)+t*sin1(TAU*i/n);
+   U ink=sheen(norm(v+slope),col);
+   Corner x=bead(a+v*r,ink),y=bead(b+v*end,ink);
+   if(i){soft(p,x,q);if(end>0)soft(q,x,y);}
+   p=x;q=y;
+  }
+  return;
+ }
  V p=a+l*r,q=b+l*end;
  for(int i=1;i<=n;i++){
   V v=l*cos1(TAU*i/n)+t*sin1(TAU*i/n);
@@ -1399,8 +1436,27 @@ void oval(V a,V size,V col,int n=7){
   if(crowdLOD>1&&mx(size.x,mx(size.y,size.z))<.095f)return;
   n=crowdLOD>1?4:5;
  }else if(n>5&&smallProp(a,mx(size.x,mx(size.y,size.z))*root(dot(axisX,axisX))))n=5;
+ if(supple&&!walkTrees::baking)n=rounder(a,mx(size.x,mx(size.y,size.z))*root(dot(axisX,axisX)),n);
  V l=axisX*size.x,t=axisY*size.y,u=axisZ*size.z;
  V prev[5]={};int rows=n>=7?5:3;
+ if(supple&&!walkTrees::baking){
+  V nx=axisX*(1/size.x),ny=axisY*(1/size.y),nz=axisZ*(1/size.z);
+  Corner band[6]={};
+  for(int i=0;i<=n;i++){
+   float c=cos1(TAU*i/n),s=sin1(TAU*i/n);
+   V dir=l*c+t*s,out=nx*c+ny*s;Corner last={},old={};
+   for(int j=0;j<=rows;j++){
+    float b=PI*j/rows-PI*.5f,w=cos1(b),h=sin1(b);
+    Corner q=bead(a+dir*w+u*h,sheen(norm(out*w+nz*h),col));
+    if(i&&j){
+     if(j>1)soft(old,last,q);
+     if(j<rows)soft(old,q,band[j]);
+    }
+    old=band[j];band[j]=last=q;
+   }
+  }
+  return;
+ }
  for(int i=0;i<=n;i++){
   V dir=l*cos1(TAU*i/n)+t*sin1(TAU*i/n),p=a-u,old=p;
   for(int j=1;j<=rows;j++){
@@ -1415,6 +1471,7 @@ void oval(V a,V size,V col,int n=7){
   }
  }
 }
+#include "figure.h"
 // An overhead block is never the floor for a hoof or a shadow. Resolve
 // against the body's own support plane and cap leg reach at discontinuities.
 float supportAt(float x,float y,float z,float reach){
@@ -3281,10 +3338,10 @@ API(visualPass) int visualPass(int id){
   return count;
  }
  switch(id){
-  case 0: if(h<210||wildlifeView::enabled())bonds::draw();afterPets=count;break;
-  case 1: if(h<210||wildlifeView::enabled())fauna();break;
-  case 2: commons::moving();crossing::draw();if(params[247])outposts::render();explorers();break;
-  case 3: titanBegin=count;if(params[252]||params[253])summits::draw();titanEnd=count;break;
+  case 0: if(h<210||wildlifeView::enabled()){Supple rig;bonds::draw();}afterPets=count;break;
+  case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
+  case 2: commons::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}break;
+  case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;

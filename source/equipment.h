@@ -106,9 +106,8 @@ void boots(V knee,V foot,V f,V r,V u){
 void wrist(V elbow,V palm,int k,V r,V f,V u,bool allowGuard=false){
  if(auto h=kit[Hands]){
   V dir=norm(palm-elbow);
-  rod(mix(elbow,palm,.2f),palm,.104f,.08f,h.shell(),9);
+  rod(mix(elbow,palm,.2f),palm-dir*.012f,.104f,.076f,h.shell(),10);
   rod(palm-dir*.114f,palm-dir*.078f,.098f,.096f,h.trim(),10);
-  oval(palm,{.088f,.086f,.097f},h.shell(),8);
   plate(palm+r*(.074f*k),f*.045f,u*.041f,r*(k*.016f),h.trim());
  }
  if(k<0&&allowGuard&&kit[Guard]){
