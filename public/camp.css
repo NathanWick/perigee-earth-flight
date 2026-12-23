@@ -109,7 +109,7 @@
 #joinTools button{display:flex;align-items:center;justify-content:center;gap:5px;font:600 14px Space,system-ui;min-height:38px;min-width:0;flex:1 1 auto;padding:5px 7px;background:#19394c;color:#f3fbff;border:1px solid #95d6fc33;border-radius:10px;white-space:normal;touch-action:manipulation}
 #joinTools[data-mode=select] .actions,#joinTools .cutScope,#joinTools .axes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
 #joinTools .axes{grid-template-columns:repeat(3,minmax(0,1fr))}
-#joinTools .cutScope :is(small,[data-key=KeyC]),#joinTools .actions button:only-child{grid-column:1/-1}
+#joinTools .cutScope :is(small,[data-key=KeyC],[data-key=copyAll]:nth-child(4)),#joinTools .actions button:only-child{grid-column:1/-1}
 #joinTools .actions:empty{display:none}
 @media(max-width:1360px),(max-height:850px){
  #joinTools button{padding:4px;font-size:13px}
