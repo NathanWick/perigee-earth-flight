@@ -440,6 +440,8 @@ API(brushNear) float* brushNear(float x,float y){
  nearbyBrush[0]=n;
  return nearbyBrush;
 }
+// A rock's colour and facets come from its site, so a lifted one keeps them.
+API(rockLook) U rockLook(int x,int y,int layer){return layer?seed(x,y):hash(seed(x,y)^0x735389u);}
 // Visit the nearest rings first. A south-to-north scan used to spend the
 // mesh budget behind a bush, deleting it even at arm's length when turning.
 template<class Visit> void patchRings(int step,int radius,Visit visit){

@@ -80,7 +80,7 @@ for(let stage=1;stage<=3;stage++){
  const [x,y]=game.local()
  // Village walls and posts refuse a tree. It stays in hand until it fits.
  for(let i=1;i<=30&&game.kit.hauling;i++){
-  game.at(x,y+i);frame(.05)
+  game.at(x-i,y-i);frame(.05)
   if(i>4){const n=log().length;game.kit.padMove();if(game.kit.hauling){assert.match(game.notice,/in the way/);assert.equal(log().length,n)}}
  }
  assert(!game.kit.hauling,game.notice);settle()

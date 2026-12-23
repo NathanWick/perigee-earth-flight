@@ -1358,10 +1358,10 @@ const fieldcraft=(()=>{
   if(!haulable(t)||haul||carrying()||marked||sitting||s.swim||!eligible()||panel||paused||globalThis.cargo?.carrying||globalThis.fieldItems?.busy||globalThis.fieldItems?.holding)return false
   if(!axeOut())trail.select(0)
   const len=t.h-t.cut
-  // Hold the trunk under the crown, across the body or ahead of it. A top
+  // Hold the bare foot of the trunk, clear of the branches. A top
   // that pointed back through the player swings to the nearer side.
   const turn=Math.max(-tau/4,Math.min(tau/4,wrap(tau/4-s.yaw-t.angle)))
-  haul={t,turn,to:turn,along:Math.min(len*.27,3.6),from:trunkPose(t).slice(),start:s.time,last:s.time}
+  haul={t,turn,to:turn,along:Math.min(len*.07,.8),from:trunkPose(t).slice(),start:s.time,last:s.time}
   releaseAxe();swing=tree=focus=null
   if(audio)trailSound('plank',.7)
   notify('Picked up the whole tree · '+(pad.using?pad.legend('RT Set down · X Turn · B Put back'):'Click or tap to set down · X to turn'))

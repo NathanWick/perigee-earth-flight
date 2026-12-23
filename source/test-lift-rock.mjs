@@ -42,8 +42,10 @@ for(const [name,{u,w,z,size}] of Object.entries(found)){
  assert.equal(o.scale,name==='big'?size*5.5:1)
  if(name==='big'){
   const at=10*(saved().length-1)
-  assert.equal(rows[at+3],2,'drawn in front of the player');assert(rows[at+5]>1)
+  assert.equal(rows[at+3],2,'drawn in front of the player');assert(Math.abs(rows[at+5])>1)
   assert(props.dimensions(o).weight>100)
+  assert(o.id>0,'keeps the look of its place')
+  assert.equal(new Uint32Array(rows.buffer,rows.byteOffset,1280)[at+9],o.id%2**32)
  }
  for(let i=0;i<8&&!props.label.startsWith('Set down');i++){g.s.tilt=.4+i*.1;tick()}
  assert.equal(props.label,'Set down')
@@ -54,7 +56,7 @@ for(const [name,{u,w,z,size}] of Object.entries(found)){
  assert.equal(saved().at(-1).scale,o.scale)
  let shown=false
  const n=saved().length
- for(let i=0;i<n;i++)if(Math.abs(rows[10*i]-put.x)<.01&&rows[10*i+3]===2){shown=true;if(name==='big')assert(Math.abs(rows[10*i+5]-o.scale)<.01,'full size on the ground')}
+ for(let i=0;i<n;i++)if(Math.abs(rows[10*i]-put.x)<.01&&rows[10*i+3]===2){shown=true;if(name==='big')assert(Math.abs(Math.abs(rows[10*i+5])-o.scale)<.01,'full size on the ground')}
  assert(shown);draw()
 }
 console.log('Rocks: big and small lift, keep their size, set down and reload OK')

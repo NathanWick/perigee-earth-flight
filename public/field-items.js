@@ -21,7 +21,7 @@ globalThis.fieldItems=(()=>{
  // takes both arms. Its scale is relative to the small stone.
  const rock=o=>o.kind===2&&o.scale>1
  const rockScale=size=>size<.74?1:size*5.5
- let loaded=false,held,spot,focus,site,task,fallen,title='',label='',rows,progress
+ let loaded=false,held,spot,focus,site,task,fallen,title='',label='',rows,looks,progress
  // Stay in the live first-person view. This strip owns the primary action
  // while open, including the laser trigger and the controller's use button.
  const bar=globalThis.document?.getElementById?.('tableActions')
@@ -528,7 +528,7 @@ globalThis.fieldItems=(()=>{
   solids.length=0;carried.clear()
   if(!m.portableData)return
   if(!rows||rows.buffer!==m.memory.buffer){
-   rows=new Float32Array(m.memory.buffer,m.portableData(),1280)
+   rows=new Float32Array(m.memory.buffer,m.portableData(),1280);looks=new Uint32Array(rows.buffer,rows.byteOffset,1280)
    progress=new Float32Array(m.memory.buffer,m.portableCount(0),5)
   }
   people.length=0;progress[0]=0;label=title='';focus=site=spot=null;fallen=bodies
@@ -624,7 +624,9 @@ globalThis.fieldItems=(()=>{
      color:0,resident:true,graze:1,glance:1.54*(1-belly*p.b)-.16*wobble,highlight:glow&&(o===held||targeted)},-5)
    }else if(n<128){
     const outline=(targeted||o===held)&&glow
-    rows.set([p.x,p.y,p.z,o.kind,yaw,rock(o)?p.k:o.type,+bird(o)+2*outline,p.x-Math.fround(p.x),p.y-Math.fround(p.y),+horns(o)],10*n++)
+    rows.set([p.x,p.y,p.z,o.kind,yaw,rock(o)?o.id>=2**32?-p.k:p.k:o.type,+bird(o)+2*outline,p.x-Math.fround(p.x),p.y-Math.fround(p.y),+horns(o)],10*n)
+    if(rock(o))looks[10*n+9]=o.id
+    n++
    }
   }
   m.portableCount(n)
@@ -645,8 +647,8 @@ globalThis.fieldItems=(()=>{
    to={...p,z:ground(m,p.x,p.y,(s.feet??0)+.6),k:o.scale,c:0,b:0}
   }else if(rock(o)){
    // Hugged below the line of sight, and never lower than the ground.
-   const r=.35+Math.max(w,h),tall=height(o)
-   to={x:x+Math.sin(s.yaw)*r,y:y+Math.cos(s.yaw)*r,z:Math.max(eye-.55-tall,eye-1.6+tall),a:-s.yaw,k:o.scale,c:1,b:1}
+   const r=.35+Math.max(w,h),top=.17*o.scale
+   to={x:x+Math.sin(s.yaw)*r,y:y+Math.cos(s.yaw)*r,z:Math.max(eye-.6-top,eye-1.6),a:-s.yaw,k:o.scale,c:1,b:1}
   }else to={x:x+dir[0]*1.22,y:y+dir[1]*1.22,z:eye+dir[2]*1.22-shape(o).tall*o.scale-.2,a:-s.yaw,k:o.scale,c:1,b:1}
   // Ease relative to the player, so walking does not leave it behind.
   if(ghost?.o!==o)ghost={o,time:s.time,p:{...(ghost?.from||to)}}
@@ -753,7 +755,8 @@ globalThis.fieldItems=(()=>{
    return true
   }
   if(site&&fieldcraft.gatherLoose(site)){
-   const o=make(site.rock?2:1,{x:site.x,y:site.y,z:site.point[2]},0,site.rock?rockScale(site.size):1)
+   const o=make(site.rock?2:1,{x:site.x,y:site.y,z:site.point[2]},0,site.rock?rockScale(site.size):1,
+    site.rock&&rockScale(site.size)>1?(alpine.hydro().rockLook(site.i,site.j,site.layer)>>>0)+site.layer*2**32:0)
    lift(o);save();return true
   }
   let o=focus
