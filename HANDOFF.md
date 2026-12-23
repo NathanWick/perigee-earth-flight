@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 266
+## Start here · Build 269
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
@@ -8,6 +8,12 @@
 - From 12 m up, a stroke is a regional edit and costs about 50 ms among hundreds of overlapping ones, against 95 ms at 25 m.
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
+
+## Build 269 · Animals among the dead
+
+- Dead animals are obstacles for walkers (`body()` in `source/minds.h`, asked by `orchard::obstacle`). An animal already touching one, or shut in by several, could take no legal step and stood still. `Footpath::clamber` now lets that animal step over the dead until it is clear. `Agent::overUntil` keeps that going for a moment and must stay in the `clockBase` list.
+- Scripts that move an animal or a resident call `m.petStep(fromX, fromY, x, y, z, width)`. Use `petObstacle` only to choose a free spot. A new kind of obstacle that can land on an animal needs the same way out.
+- Run `node source/test-still-herds.mjs`.
 
 ## Build 267 · Climbing and vaulting
 
