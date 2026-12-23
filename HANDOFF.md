@@ -1,6 +1,8 @@
 # No Man’s Craft
 
-## Start here · Build 195
+## Start here · Build 196
+
+Build 196 keeps close branches in personal flight and uses per-tree distance through the canopy. Run `node source/test-walk-forest.mjs` and see the [flight checks](docs/testing.md#personal-flight-over-trees) for the height ranges and benchmark.
 
 Build 195 includes the v192 survey visibility fixes, v193 rivers and v194 timber fitting. The native changes to preview terrain and render tools are included in `public/earth3d.wasm`. The separate large-cache experiment is outside this build.
 

@@ -39,8 +39,8 @@ float seasonKey(int layer){
  return layer==Land||layer==Village||layer==Blocks?snowSeason():params[131];
 }
 void draw(){
- static bool wasWalking;
- if(wasWalking!=walkTrees::grounded()){batch[Trees].valid=false;wasWalking=walkTrees::grounded();}
+ static bool wasPersonal;
+ if(wasPersonal!=walkTrees::personal()){batch[Trees].valid=false;wasPersonal=walkTrees::personal();}
  static bool wasFlight;
  if(wasFlight!=flightStream){invalidate();wasFlight=flightStream;}
  terrainBands::nextFrame();

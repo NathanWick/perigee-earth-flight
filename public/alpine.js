@@ -1329,9 +1329,9 @@ const alpine=(()=>{
   // Keep the complete branch meshes resident. A walking frame uploads only
   // 48 bytes per visible site, independently of the terrain vertex budget.
   const walkArray=gl.createVertexArray(),instances=gl.createBuffer()
-  const modelCount=m.enableWalkTrees()
-  const lengths=new Int32Array(m.memory.buffer,m.walkLengths(),64)
-  const populations=new Int32Array(m.memory.buffer,m.walkCounts(),64)
+  const modelCount=m.enableWalkTrees(),groups=m.walkGroups()
+  const lengths=new Int32Array(m.memory.buffer,m.walkLengths(),groups)
+  const populations=new Int32Array(m.memory.buffer,m.walkCounts(),groups)
   const forestMist=loc('forestMist'),forestSun=loc('forestSun')
   const mistColor=new Float32Array(m.memory.buffer,m.walkHaze(),3)
   gl.bindVertexArray(walkArray)
