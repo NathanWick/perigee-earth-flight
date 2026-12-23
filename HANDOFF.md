@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 226
+## Start here · Build 227
+
+- Wood hits are one dry blow of about 0.2 s, `chop` for a strike or saw pass and `crack` for the blow that goes through. No tones, tails or cloth swishes on wood: earlier versions sounded like paper. See `thck` in `source/foley.py`.
+
+## Build 226
 
 - The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
 - With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
