@@ -79,9 +79,23 @@ for(const [site,[X,Y]] of Object.entries(sites)){
  for(let i=0;i<4;i++){
   const [a,b]=quarter(i),x=X+1.5*a,y=Y+1.5*b
   look(x+2.4*a,y+2.4*b,x,y,ground(x,y)+.1);press('build');put('sill')
+  // A level sill stands clear of steep ground on its low side.
+  const sill=timber().at(-1).pose
+  look(x+2.4*a,y+2.4*b,(sill[0]+sill[3])/2,(sill[1]+sill[4])/2,sill[2])
   for(let k=0;k<6;k++){assert(game.kit.beamKey('ArrowUp'));frame(.02);put('course')}
  }
  stands(site+' log cabin',28)
+ // Planks across its top, from one corner to the other, over a doorway.
+ look(X,Y-4,X,Y-1.5,ground(X,Y-1.5)+1.2);press('house')
+ assert.match(press('join'),/Doorway cut/)
+ const front=timber().map(t=>t.pose).filter(p=>Math.abs(p[1]-p[4])<.1&&p[1]<Y).sort((a,b)=>b[2]-a[2])[0]
+ const before=timber().length
+ for(let i=0;i<8;i++){
+  const x=front[0]+.05+.36*i
+  look(x,front[1]-3,x,front[1],front[2]+.18);hold('Plank')
+  assert.match(put('roof board'),/Joined both ends/,site+' cabin roof '+i)
+ }
+ stands(site+' log cabin roof',before+8)
  // Kits with a doorway, a window and the roof from the wall menu.
  reset();kits(X,Y)
  const count=timber().length

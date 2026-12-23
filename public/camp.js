@@ -2239,7 +2239,7 @@ const fieldcraft=(()=>{
   const shapes=b.source?(b.single?[b.pose]:shop.parts(b.source).map(t=>t===b.source?b.pose:t.pose)):geo.pattern(b.kind||0,b.len,b.r,b.bark)
   const own=geo.unit(b.source?geo.span(b.pose):[1,0,0])
   if(b.source&&(b.pose[12]||Math.abs(own[2])>.05||!shapes.every(p=>Math.abs(geo.dot(geo.unit(geo.span(p)),own))>.999)))return
-  const aim=carryRay(x,y,b),heading=Math.atan2(own[1],own[0])
+  const aim=carryRay(x,y,b),ghost=b.source?null:beamTarget(x,y,b),heading=Math.atan2(own[1],own[0])
   const facing=b.copy&&!pad.using?[own[0],own[1],0]:[Math.cos(s.yaw),-Math.sin(s.yaw),0]
   const near=[...beams.values()].filter(t=>structural(t)&&Math.abs(t.pose[0]-x)<24&&Math.abs(t.pose[1]-y)<24)
   const refs=near.filter(({pose:p})=>{
@@ -2280,9 +2280,12 @@ const fieldcraft=(()=>{
      const middle=geo.add(start,geo.scale(dir,length/2))
      // Where the view crosses the level of this course.
      const depth=aim.ray[2]<-.02?(base+.1-aim.from[2])/aim.ray[2]:buildReach()
-     if(hit&&hit.depth<depth-.05&&!refs.includes(hit.t))continue
+     const covered=hit&&hit.depth<depth-.05&&!refs.includes(hit.t)
      const at=geo.add(aim.from,geo.scale(aim.ray,Math.min(depth,buildReach()+2)))
-     const gap=Math.hypot(at[0]-middle[0],at[1]-middle[1])
+     // From behind the shoulder the crosshair and new wood are apart.
+     // Either of them near the corner is a request for it.
+     const gap=Math.min(covered?Infinity:Math.hypot(at[0]-middle[0],at[1]-middle[1]),
+      ghost&&!(covered&&hit.t.group?.has(ref))?Math.hypot(ghost.X-middle[0],ghost.Y-middle[1]):Infinity)
      if(gap>.5+.2*length)continue
      const score=gap+(mode==='butt'?0:mode==='lap'?.12:.2)
      if(best&&best.closed&&score-.6>=best.score)continue
@@ -2355,7 +2358,7 @@ const fieldcraft=(()=>{
    if(u===t||q[12]&&Math.abs(q[11])<.9||Math.abs(geo.dot(geo.unit(geo.span(q)),line))<.995)continue
    const d=geo.sub(geo.mid(q),first.at),run=geo.dot(d,out),rise=d[2],length=Math.hypot(...geo.span(q))
    if(Math.abs(run)<.6||Math.hypot(run,rise)>b.len*1.2||Math.abs(rise)>Math.abs(run)*1.75||
-      Math.abs(geo.dot(d,line))>length/2+.35)continue
+      Math.abs(geo.dot(d,line))>length/2+.8)continue
    const at=geo.add(geo.mid(q),geo.scale(line,-geo.dot(d,line)))
    if(!open(u,at,true))continue
    // Prefer the wall ahead, then the nearest support.
@@ -2386,7 +2389,7 @@ const fieldcraft=(()=>{
   const start=-first.f*first.length+w,end=(1-first.f)*first.length-w
   if(places.length===1)places.push(start,end)
   let best
-  for(const [i,shift] of [...places,...[.09,.18,.27,.36,.45,.54].flatMap(n=>[n,-n])].entries()){
+  for(const [i,shift] of [...places,...[.09,.18,.27,.36,.45,.54,.63,.72].flatMap(n=>[n,-n])].entries()){
    const snapped=i&&i<places.length
    if(snapped&&Math.abs(shift)>(places.length===3?.38:w*1.5))continue
    const at=geo.add(middle,geo.scale(line,shift)),score=Math.abs(shift)-(snapped?.6:0)
