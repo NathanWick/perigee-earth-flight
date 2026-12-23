@@ -3,7 +3,7 @@
 namespace grove {
 U treeStamp=1;
 struct Cut{int x,y;bool used,removed,chipped;float height,cx,cy,radius;};
-constexpr int cutSlots=131072;
+constexpr int cutSlots=131072,cutLimit=cutSlots*3/4;
 Cut table[cutSlots];
 int total=0;
 API(clearGrove) void clear(){if(total){memset(table,0,sizeof table);total=0;}stored=false;++treeStamp;}
@@ -13,10 +13,13 @@ Cut& cell(int x,int y){
  return table[k];
 }
 API(fell) void remove(int x,int y){
- if(total>=cutSlots*3/4)return;
+ if(total>=cutLimit)return;
  Cut &c=cell(x,y);if(c.used)return;
  c={x,y,true};++total;stored=false;++treeStamp;
 }
+// Room left for cleared trees. A cut tree can still lose its stump.
+API(treeRoom) int treeRoom(){return cutLimit-total;}
+API(treeCut) int treeCut(int x,int y){return cell(x,y).used;}
 API(chipStump) void chipStump(int x,int y){
  auto &c=cell(x,y);if(c.used){c.chipped=true;stored=false;++treeStamp;}
 }

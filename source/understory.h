@@ -367,6 +367,8 @@ U brushStamp=1;
 struct Site {int x,y,layer;};
 Site cleared[131072];
 int clearedCount;
+constexpr int clearedLimit=98304;
+API(brushRoom) int brushRoom(){return clearedLimit-clearedCount;}
 int siteIndex(int i,int j,int layer){
  int k=hash(seed(i,j)^U(layer))&131071;
  while(cleared[k].layer&&(cleared[k].x!=i||cleared[k].y!=j||cleared[k].layer!=layer+1))k=(k+1)&131071;
@@ -376,7 +378,7 @@ API(clearBrush) void clearBrush(){clearedCount=0;for(auto& s:cleared)s.layer=0;s
 API(harvestBrush) void harvestBrush(int i,int j,int layer){
  if(layer!=0&&layer!=1)return;
  // Keep empty buckets for failed probes even after a very long game.
- if(clearedCount>=98304)return;
+ if(clearedCount>=clearedLimit)return;
  Site &site=cleared[siteIndex(i,j,layer)];
  if(site.layer)return;
  ++clearedCount;site={i,j,layer+1};
