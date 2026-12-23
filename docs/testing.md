@@ -123,6 +123,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 - `node source/test-cave-picking.mjs` covers a missed grazing ray in a great cavern, a gallery sweep, shovel reach and the new surface after an edit. See [TERRAIN-01](visual-bugs.md) for the separate cut-edge report.
 - `node source/test-grip.mjs` checks a complete wall crossing in one frame, sliding, withdrawal, placement and a fresh dresser.
 - `node source/test-furniture.mjs` checks each moving part, independent use after damage, mid-motion removal, rigid movement, copies and reload.
+- `node source/test-doors.mjs` cuts doorways in log, plank, turned and post walls, hangs a door in each, works it from both sides without a careful aim, walks through, reloads and copies. In the game, cut a doorway on sloping ground, let the wall settle and check the door against both sides, then open it in first and third person while watching the glove.
 - `node source/test-timber.mjs` covers door and gate travel, timber processing and floating structures.
 - `node source/test-pad.mjs` checks that the first dial can switch views and toggle sound, and that lingering over either command does nothing until confirmation.
 
