@@ -52,7 +52,7 @@ namespace passage{
 // the same event. Edits still route and still displace water at once.
 enum Pause {Channels=1,Regions=2,Waves=4,Rivers=8,Floods=16,Passages=32};
 int paused;
-namespace flood{extern int used;void rebed();bool discover(int,int);void rouse(float,float,float);}
+namespace flood{extern int used;void rebed();bool discover(int,int);void rouse(float,float,float);void breach(const regions::Stroke &);}
 // Keep a compact footprint for inland edits. Only connected waterways
 // need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
 struct Footprint{int x,y,next;bool idle;};
@@ -117,6 +117,7 @@ void regionalChange(int x,int y,int r){
   }
   if(blocked)changed(x,y,r);
  }
+ flood::breach(edit);
  if(flood::used)pending=true;
  ++layout;++epoch;
 }
@@ -434,6 +435,36 @@ API(restoreFlow) void restoreFlow(int count){
 #include "water-scope.h"
 #include "flood.h"
 #include "region-flow.h"
+// A wide cut has no metre tiles to refresh, so nothing else tells a closed
+// lake that its bed or bank has gone. Look for one under the cut or at its
+// rim and hand its water to the solver once. Every closed lake lies in one
+// of four known places, so a cut elsewhere costs four comparisons.
+void flood::breach(const regions::Stroke &s){
+ if(planet::id||(s.kind!=44&&s.kind!=46))return;
+ auto search=[&](float left,float bottom,float right,float top){
+  const int reach=s.r+4;
+  left=mx(left,s.x-reach);right=mn(right,s.x+reach);
+  bottom=mx(bottom,s.y-reach);top=mn(top,s.y+reach);
+  for(int y=fl(bottom);y<=top;y+=4)for(int x=fl(left);x<=right;x+=4){
+   float d2=s.distance2(x,y);
+   if(d2>sq(reach)||!standingDepth(x,y))continue;
+   // A level stroke can also raise the ground. Look one step inward,
+   // where the bank beside this water changes the most.
+   float in=mn(1,4/mx(4,root(d2)));
+   if(regions::offset(x,y)>-.01f&&regions::offset(mix(x,s.x,in),mix(y,s.y,in))>-.01f)continue;
+   // The sea or a river that now covers the lake keeps its own level.
+   if(regions::tide(x,y)||regional::surface(x,y)>dry)continue;
+   discover(x,y);
+  }
+ };
+ if(commons::ready){
+  auto &zoo=commons::sites[0];
+  search(zoo.x-156,zoo.y-156,zoo.x+156,zoo.y+156);
+  if(farmland::site>=0)search(farmland::X0-farmland::width,farmland::Y0,farmland::X0+farmland::width,farmland::Y0+farmland::length);
+ }
+ search(3500,-3700,3700,-3500); // Mirage Springs
+ search(7000,-20,7400,290);     // Pearl Lagoon
+}
 // Open channels above or below ground use the same wetting front,
 // acceleration by head difference and recession on a disconnected bed.
 constexpr float flowDt=1.f/30;
@@ -761,6 +792,16 @@ Sample baseline(float x,float y,Bed *bed=nullptr){
    }
   }
  }
+ // A surveyed lake owns its water. The solver has already displaced it
+ // for any earthwork, so test this before the unsurveyed fallback below.
+ if(a.depth<0&&flood::lakeCount){
+  int i=fl(x),j=fl(y);
+  auto depth=[](int u,int v){
+   int k=flood::id(u,v);return k<0?0.f:flood::pool[k].natural;
+  };
+  float d=mix(mix(depth(i,j),depth(i+1,j),x-i),mix(depth(i,j+1),depth(i+1,j+1),x-i),y-j);
+  if(d>0)return {0,-d};
+ }
  if(a.depth<0&&regions::near(x,y)){
   float shift=localChange(x,y);
   if(shift!=0){
@@ -771,14 +812,6 @@ Sample baseline(float x,float y,Bed *bed=nullptr){
     float left=mx(0,d-shift);a={left,left? -shift:0};
    }
   }
- }
- if(a.depth<0&&flood::lakeCount){
-  int i=fl(x),j=fl(y);
-  auto depth=[](int u,int v){
-   int k=flood::id(u,v);return k<0?0.f:flood::pool[k].natural;
-  };
-  float d=mix(mix(depth(i,j),depth(i+1,j),x-i),mix(depth(i,j+1),depth(i+1,j+1),x-i),y-j);
-  if(d>0)return {0,-d};
  }
  if(a.depth<0&&(river::lake::used||river::lake::previous)){
   float pool=river::lake::surface(x,y);

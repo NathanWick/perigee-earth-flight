@@ -294,6 +294,7 @@ constexpr float film=.04f,dryTime=43200,soakTime=150,poolTime=60;
 #include "stillwater.h"
 void restoreLakes(){
  for(int i=0;i<tiles*64;i++)if(cells[i].finite)discover(river::px(i),river::py(i));
+ for(int i=0;i<regions::size;i++)breach(regions::list[i]);
 }
 // A tin holds 12 L. Deposit into the actual wet cell rather than rounding
 // a hand pour up to an entire cubic metre or scaling a flood footprint.
