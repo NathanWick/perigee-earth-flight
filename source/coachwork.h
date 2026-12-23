@@ -1,6 +1,7 @@
 // Bodywork shared by the vehicles. Curved panels carry a normal at every
 // vertex, so paint, steel and glass pick up the sky without a texture or a
 // second pass. Local X is forward, Y is to the right and Z is up, in metres.
+#include "crumple.h"
 namespace coach {
 struct Finish {V color;float gloss=0,metal=0;bool lamp=false;};
 struct Frame {
@@ -11,6 +12,7 @@ struct Frame {
 // Small fittings and round sections follow the size on screen. The shadow
 // map resolves 17 cm, so it never needs them.
 bool fine=true,open=false;
+int side=1; // the half of a symmetric body being drawn
 V lens;
 void begin(V centre,bool cabin){
  lens=(eye-modelTile)-(modelTail-cameraTail);
@@ -37,8 +39,21 @@ U shine(V p,V n,const Finish &m){
  }
  return pack(mix(c,haze,fade));
 }
+V fresh(V n,V was,V now){
+ float a=root(dot(was,was)),b=root(dot(now,now));
+ return a<1e-7f||b<1e-7f?n:norm(n+now*(1.25f/b)-was*(1.25f/a));
+}
 // The winding follows the supplied normals. Hidden faces stop here.
 void facet(V a,V b,V c,V na,V nb,V nc,const Finish &m){
+ if(crumple::active){
+  float moved=0;V p=crumple::bend(a,moved),q=crumple::bend(b,moved),s=crumple::bend(c,moved);
+  if(moved>0){
+   auto *cage=crumple::active;crumple::active=nullptr;
+   V was=cross(b-a,c-a),now=cross(q-p,s-p);if(dot(was,na+nb+nc)<0){was=was*(-1);now=now*(-1);}
+   facet(p,q,s,fresh(na,was,now),fresh(nb,was,now),fresh(nc,was,now),m);
+   crumple::active=cage;return;
+  }
+ }
  V g=cross(b-a,c-a),n=na+nb+nc;
  if(dot(g,n)<0){V t=b;b=c;c=t;t=nb;nb=nc;nc=t;g=g*(-1);}
  if(shadowPass){castFace(a,b,c,modelTile);return;}
@@ -47,6 +62,33 @@ void facet(V a,V b,V c,V na,V nb,V nc,const Finish &m){
 }
 // Two triangles that share a diagonal. Each corner is lit once.
 void quad(V a,V b,V c,V d,V na,V nb,V nc,V nd,const Finish &m){
+ if(crumple::active){
+  // Split a dented panel, so a trunk leaves its shape in a flat hood.
+  float moved=0;crumple::bend(a,moved);crumple::bend(b,moved);crumple::bend(c,moved);crumple::bend(d,moved);crumple::bend((a+b+c+d)*.25f,moved);
+  if(moved>0){
+   auto *cage=crumple::active;
+   auto parts=[](V p,V q,V s,V t){return fine&&!shadowPass?mx(1,mn(6,int(root(mx(dot(q-p,q-p),dot(t-s,t-s)))/.26f+.8f))):1;};
+   const int w=parts(a,b,d,c),h=parts(a,d,b,c);
+   auto at=[&](V p,V q,V s,V t,float x,float y){return mix(mix(p,q,x),mix(t,s,x),y);};
+   V row[7],old[7];
+   for(int j=0;j<=h;j++)for(int i=0;i<=w;i++){
+    V p=at(a,b,c,d,float(i)/w,float(j)/h);p=crumple::bend(p,moved);
+    if(i&&j){
+     float x0=float(i-1)/w,x1=float(i)/w,y0=float(j-1)/h,y1=float(j)/h;
+     V n0=at(na,nb,nc,nd,x0,y0),n1=at(na,nb,nc,nd,x1,y0),n2=at(na,nb,nc,nd,x1,y1),n3=at(na,nb,nc,nd,x0,y1);
+     V was=cross(at(a,b,c,d,x1,y1)-at(a,b,c,d,x0,y0),at(a,b,c,d,x0,y1)-at(a,b,c,d,x1,y0)),now=cross(p-old[i-1],row[i-1]-old[i]);
+     if(dot(was,n0+n2)<0){was=was*(-1);now=now*(-1);}
+     crumple::active=nullptr;
+     quad(old[i-1],old[i],p,row[i-1],fresh(n0,was,now),fresh(n1,was,now),fresh(n2,was,now),fresh(n3,was,now),m);
+     crumple::active=cage;
+    }
+    if(i)old[i-1]=row[i-1];
+    row[i]=p;
+    if(i==w)old[w]=p;
+   }
+   return;
+  }
+ }
  V g=cross(b-a,c-a),h=cross(c-a,d-a);
  if(dot(g+h,na+nc)<0){V t=b;b=d;d=t;t=nb;nb=nd;nd=t;V e=g;g=h*(-1);h=e*(-1);}
  if(shadowPass){castFace(a,b,c,modelTile);castFace(a,c,d,modelTile);return;}
@@ -59,6 +101,7 @@ void quad(V a,V b,V c,V d,V na,V nb,V nc,V nd,const Finish &m){
 }
 // One face with a known outward direction. Matte faces need one shade.
 void flat(V a,V b,V c,V d,V out,const Finish &m,int strips=1){
+ if(crumple::active){V n=norm(out);quad(a,b,c,d,n,n,n,n,m);return;}
  if(shadowPass){castFace(a,b,c,modelTile);castFace(a,c,d,modelTile);return;}
  if(!open&&dot(out,a-lens)>=0)return;
  V n=norm(out);
@@ -188,6 +231,7 @@ template<int R,int C> struct Skin {
  // choose(row,column) returns a finish, or null for an opening.
  template<class F> void draw(const Frame &k,F choose){
   for(int s=-1;s<=1;s+=2){
+   coach::side=s;
    V side=k.r*float(s);
    auto at=[&](V q){return k.o+k.f*q.x+side*q.y+k.u*q.z;};
    auto turn=[&](V q){return k.f*q.x+side*q.y+k.u*q.z;};

@@ -2889,6 +2889,14 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
 }
 #include "dragon.h"
 void explorers(){
+ for(int i=0;i<int(grove::garage::pieceRow[0])&&i<24;i++){
+  const float *q=grove::garage::pieceRow+1+20*i;
+  V center={X+q[1],Y+q[2],q[3]};
+  if(!visible(center,1.3f))continue;
+  LocalRig rig;space(center,0,1,root(sq(q[1])+sq(q[2])));
+  Supple soft;supple=false;
+  grove::garage::piece(pos(0,0,0),q);
+ }
  for(int i=0;i<grove::fleet.n&&i<12;i++){
   const float* car=grove::fleet.rig[i];
   V center={car[1],car[2],car[3]};

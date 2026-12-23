@@ -3,7 +3,10 @@
 // test and the same exchange of momentum, whichever of them moved first.
 // Metres, kilograms, seconds. Axes are chart east, chart north and up.
 const physicalBodies=(()=>{
- const g=9.81
+ // Weight in this world. A game can set `physicalBodies.pull` to make the Earth
+ // feel like the Moon (.165), Mars (.38) or Jupiter (2.5). 1 is real.
+ let pull=1
+ const gravity=()=>(typeof localGravity==='function'&&typeof s==='object'&&s?localGravity(s.body||0,0):9.81)*pull
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
  const limit=(n,a,b)=>Math.max(a,Math.min(n,b))
@@ -132,7 +135,7 @@ const physicalBodies=(()=>{
  const impulse=(speed,first,second,bounce=.12)=>speed>0?(1+(speed>.85?bounce:0))*speed/(first+second):0
  // Free rigid body of unit mass. Rows of axes are forward, right and up.
  // Points are fixed to the body. The floor may be ground, a deck or rock.
- function rigid(body,dt,points,floor,normal,friction=.55){
+ function rigid(body,dt,points,floor,normal,friction=.55,g=gravity()){
   const {p,v,w,axes,k}=body
   const world=r=>axes.reduce((sum,a,i)=>sum.map((n,j)=>n+a[j]*r[i]),[0,0,0])
   const turnable=t=>world(axes.map((a,i)=>dot(a,t)/k[i]))
@@ -159,11 +162,13 @@ const physicalBodies=(()=>{
    hits.push({r,i});deepest=Math.max(deepest,depth)
   }
   const n=normal
-  for(let pass=0;pass<4;pass++)for(const {r} of hits){
+  for(let pass=0;pass<4;pass++)for(let k=0;k<hits.length;k++){
+   const {r}=hits[k]
    const spin=cross(w,r),u=v.map((c,j)=>c+spin[j]),into=-dot(u,n)
    if(into<=0)continue
    const give=t=>{const c=cross(r,t);return 1+dot(c,turnable(c))}
-   const j=(1+(into>1.5&&!pass?.14:0))*into/give(n)
+   const j=(1+(into>1.5&&!pass?.06:0))*into/give(n)
+   if(!pass)hits[k].into=into
    const slide=u.map((c,q)=>c+n[q]*into),rate=Math.hypot(...slide)
    const push=n.map(c=>c*j)
    if(rate>1e-6){
@@ -174,9 +179,9 @@ const physicalBodies=(()=>{
    for(let q=0;q<3;q++){v[q]+=push[q];w[q]+=turn[q]}
   }
   if(deepest>.006)for(let i=0;i<3;i++)p[i]+=n[i]*(deepest-.006)*.35
-  const loss=Math.exp(-dt*(hits.length?1.5:.12))
+  const loss=Math.exp(-dt*(hits.length?2.4:.08))
   for(let i=0;i<3;i++)w[i]*=loss
   return {hits,wall}
  }
- return {hull,member,column,pair,impulse,rigid,dot,cross}
+ return {hull,member,column,pair,impulse,rigid,dot,cross,gravity,get pull(){return pull},set pull(n){pull=Math.max(.02,Math.min(5,+n||1))}}
 })()
