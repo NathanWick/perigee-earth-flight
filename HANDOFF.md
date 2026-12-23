@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 241
+## Start here · Build 242
+
+- The surface view went black on Macs while the player stood still. A still view was not drawn, only copied from a retained framebuffer into the visible one with `blitFramebuffer`. Chrome clears the visible buffer lazily after presenting it, which can wipe such a copy, so nothing was left but the black canvas behind. Build 215 had already stopped this off Apple GPUs for the same reason. The copy is gone: `background` in `public/alpine.js` draws every view in full, as it does while walking. Never blit into the default framebuffer. The overhead page (`overheadPage`) is safe, because it reaches the screen through a shader.
+- To reproduce on the old code, report an Apple renderer from `UNMASKED_RENDERER_WEBGL` and stand still. Frames that reused the retained view read back as transparent. `source/test-smooth.mjs` guards the rule.
+
+## Build 241
 
 - Juniper City is `source/metro.h` (plan, rooms, contact) and `public/metro.js` (drawing, lifts, shops, names). 18 x 20 blocks of 130.8 x 79.6 m, centred on (-3637.6, -4016) at 62 m. Nothing is stored: a block, floor or room is derived from its address by a seeded recipe and held in a small ring of plans while someone is near. Change a recipe and only that part of the city changes.
 - Contact is a column query. `metro::floor` and `metro::ceiling` answer inside `commons::floor` and `ceiling`, and `frameAt` is true everywhere in the city. A storey keeps its boxes in a 16 x 16 grid (`Index`).
@@ -188,7 +193,7 @@
 
 ## Build 215
 
-- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. `keepsStill` in `alpine.js` now allows that copy only on Apple GPUs. Others redraw as they do while moving. Confirm on that PC before widening it.
+- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. That copy was limited to Apple GPUs here and removed for everyone in build 242.
 
 ## Build 214
 

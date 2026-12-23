@@ -162,4 +162,22 @@ for(const [x,y,yaw] of [[city.west+4*city.pitch[0]+1.6,city.south-6,0],[city.wes
  m.resetWorld()
  assert(!m.metroLost(w.lot))
 }
+// Browsers without WebGL draw small windows from retained layers and large
+// ones directly. Both must show the same skyline from the square.
+{
+ const c=new Float32Array(m.memory.buffer,m.config(),256),w=384,h=216,keep=c.slice()
+ const frame=small=>{
+  c.fill(0)
+  c.set([city.square[0],city.square[1]-34,1.72,8,.1,.1,1.235,1,0,0,0,0,1,0,1,0,0]);c[20]=1;c[21]=ground;c[128]=small
+  c.set([1,.4,.3,.86,1,.47,.4,.3,.86],170)
+  let a=m.prepareFrame(w,h,0,0)
+  for(let i=0;i<10;i++){const b=m.visualPass(i);m.rasterPass(a,b);a=b}
+  m.finishFrame()
+  return new Uint8Array(m.memory.buffer,m.framebuffer(),w*h/2*4).slice()
+ }
+ const direct=frame(0),retained=frame(1);let off=0
+ for(let i=0;i<direct.length;i+=4)off+=Math.abs(direct[i]-retained[i])+Math.abs(direct[i+1]-retained[i+1])>40
+ assert(off<direct.length/4*.1,'skyline missing from small software windows: '+(off/direct.length*400).toFixed(0)+'%')
+ c.set(keep)
+}
 console.log(total+' buildings on '+city.columns*city.rows+' blocks, '+minutes.toFixed(0)+' minutes across at a real walk. '+rooms+' sampled rooms and '+climbs+' stairs reached. Lift, shops, square, streets and damage passed.')
