@@ -92,6 +92,17 @@ globalThis.gear=(()=>{
   save();refresh();pilot?.save()
   return true
  }
+ function wearSet(id){
+  const pieces=Array.from(owned.values()).filter(item=>item.setId===id)
+  for(const item of pieces)attachments.set(owner,item.slot,item)
+  if(pieces.some(item=>item.slot==='blade'))pilot?.select(1)
+  save();refresh();pilot?.save()
+ }
+ function undress(){
+  for(const id of worn.keys())attachments.set(owner,id,null)
+  if(worn.has('blade')&&pilot?.hand()===1)pilot.select(-1)
+  save();refresh();pilot?.save()
+ }
  function catalog(){return Array.from(items.values(),item=>({...item,owned:owned.has(item.id),equipped:worn.get(item.slot)===item}))}
  function next(source){return [...items.values()].find(item=>item.source===source&&!owned.has(item.id))||null}
  function grant(id){
@@ -210,11 +221,7 @@ globalThis.gear=(()=>{
    button.onclick=()=>selectSlot(id)
    node('kitSlots').append(button)
   }
-  node('kitClear').onclick=()=>{
-   for(const id of worn.keys())attachments.set(owner,id,null)
-   if(worn.has('blade')&&pilot.hand()===1)pilot.select(-1)
-   save();refresh();pilot.save()
-  }
+  node('kitClear').onclick=undress
  }
  function selectSlot(id){
   slot=id;angle=slot==='back'?2.85:-.37;draw()
@@ -257,9 +264,7 @@ globalThis.gear=(()=>{
   const group=node('kitSet');group.disabled=!pieces.length||pieces.every(item=>worn.get(item.slot)===item)
   group.textContent=set?'Equip '+set.set+' · '+pieces.length:'Equip set'
   group.onclick=()=>{
-   for(const item of pieces)attachments.set(owner,item.slot,item)
-   if(pieces.some(item=>item.slot==='blade'))pilot.select(1)
-   save();refresh();pilot.save()
+   wearSet(set.setId)
   }
   node('kitClear').disabled=!worn.size
   node('kitHelp').textContent=slot==='blade'?'Wield a sword with 2. Bonus damage applies in solo play.':
@@ -276,8 +281,9 @@ globalThis.gear=(()=>{
   if(!portrait||portrait.data.buffer!==mesh.memory.buffer)portrait=new ImageData(new Uint8ClampedArray(mesh.memory.buffer,ptr,480*600*4),480,600)
   context.putImageData(portrait,0,0)
  }
- function open(){
+ function open(list=false){
   if(dialog?.open)return
+  if(!list&&globalThis.panelDial)return panelDial.equipment()
   if(!dialog)create()
   pausedHere=!paused
   if(pausedHere){menu(true);$('menu').close()}
@@ -326,6 +332,6 @@ globalThis.gear=(()=>{
  }
  rebuild()
  globalThis.addEventListener?.('contentchange',rebuild)
- return {open,close,key,pad,get active(){return !!dialog?.open},connect,attach,catalog,art,grant,reward,next,chests,frame,collect,wear,
+ return {wearSet,undress,get slots(){return ids.map((id,i)=>[id,labels[i]])},get held(){return pilot?.hand()},open,close,key,pad,get active(){return !!dialog?.open},connect,attach,catalog,art,grant,reward,next,chests,frame,collect,wear,
   get armor(){return Math.min(85,bonuses.armor||0)},get power(){return bonuses.power||0}}
 })()

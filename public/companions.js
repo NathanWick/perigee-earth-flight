@@ -407,7 +407,9 @@ const companions=(()=>{
   if(Number.isFinite(x))Object.assign(pet,{x,y,a})
   records.push(pet);selected=records.length-1
   globalThis.lessons?.mark('adopt')
-  save();refresh();arm(false);openPanel('bonds')
+  save();refresh();arm(false)
+  if(globalThis.panelDial)panelDial.pet(selected)
+  else openPanel('bonds')
  }
  // Back heights in centimetres at unit scale, measured at the seat on
  // each articulated rig. Fins, horns, wing beats and tails are excluded.
@@ -1048,6 +1050,6 @@ const companions=(()=>{
   if(i<0)return
   records.splice(i,1);selected=Math.max(0,Math.min(selected,records.length-1));save();refresh()
  }
- return {get paged(){return paging},losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
+ return {get paged(){return paging},get pets(){return records},get selected(){return selected},get eggs(){return collected.size},get nudging(){return nudge},colors,select,losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
 })()
 companions.bind()

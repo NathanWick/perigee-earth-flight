@@ -313,9 +313,10 @@ globalThis.worlds=(()=>{
   try{
    await pending
    vault.carry()
+   await globalThis.voyage?.pack()
    if(intent)sessionStorage.setItem('perigee.arrival',JSON.stringify([vault.current.id,s.body,intent]))
    location.reload()
-  }catch(e){switching=false;report(e)}
+  }catch(e){switching=false;globalThis.voyage?.drop();report(e)}
  }
  function onArrival(){
   let data
@@ -325,5 +326,5 @@ globalThis.worlds=(()=>{
   if(data[2]==='god')godMode.enter()
   if(data[2]==='exit')surfaceMode()
  }
- return {settle,traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ return {get solo(){return solo()},settle,traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()

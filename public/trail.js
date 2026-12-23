@@ -1227,7 +1227,8 @@ const trail=(()=>{
   const version=m.impactVersion?.()
   if(!stations||stationRevision!==version){
    stationRevision=version
-   stations=roster.map(shelter).filter(Boolean)
+   // The village and its guards are on the Earth.
+   stations=globalThis.groundId?[]:roster.map(shelter).filter(Boolean)
   }
   const posts=new Map(sites.map(o=>[o.id,o]))
   sites=stations.map(o=>({...o,z:m.footing(o.x,o.y,m.terrainLevel(o.x,o.y)+1.5)}))

@@ -12,7 +12,7 @@ const lunarSky=(()=>{
  }
  atlas.src='compact/lunar.jpg'
  function albedo(u,v){
-  const i=Math.floor((.5+u/TAU)*map.width),j=Math.floor((.5-v/Math.PI)*map.height)
+  const i=Math.min(map.width-1,Math.floor((.5+u/TAU)*map.width)),j=Math.floor((.5-v/Math.PI)*map.height)
   return .24+.0039*map.data[(j*map.width+i)*4]
  }
  // Preserve the apparent diameter used for naked-eye play. Approach

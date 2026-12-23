@@ -723,6 +723,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec3 layer=mix(shaded,cloud,mask*mix(cloudOpacity(h),.93,weather.y));
   return layer;
  }
+${typeof regolith==='undefined'?'':regolith.shader}
  void main(){
   vec3 n=normalize(radial),v=normalize(-local);
   float facing=max(0.,dot(n,v));
@@ -772,8 +773,12 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    // atmospheric scattering or the generic planet colour remapping.
    vec2 uv=mapUV(geo),scale=vec2(.5,-1.)/PI;
    float lunar=hasColour>.5?textureGrad(earthColour,uv,gx*scale,gy*scale).r:.54;
-   float mu=dot(n,sun);
-   float phase=.145+smoothstep(-.042,.07,mu)*(.61+.40*sqrt(max(0.,mu)));
+   float mu=dot(n,sun),day=smoothstep(-.042,.07,mu);
+   // Seas are cool basalt and highlands warm dust. Open up the contrast
+   // between them, which the survey records rather flat.
+   lunar=clamp(.5+(lunar-.5)*1.34,.02,1.1);
+   float sea=1.-smoothstep(.3,.62,lunar);
+   float phase=.04+day*(.62+.48*sqrt(max(0.,mu)));
    // World-locked smaller scales take over as individual map pixels
    // become visible. The longitude wrap and the local tile both repeat.
    float detail=1.-smoothstep(80.,2400.,mapScale*R);
@@ -781,10 +786,26 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    if(detail>0.){
     vec2 stone=textureGrad(rockMap,offset/163840.,gx*(R/163840.),gy*(R/163840.)).rg;
     float chips=textureGrad(rockMap,offset/10240.,gx*(R/10240.),gy*(R/10240.)).r;
-    dust=.32*(stone.x-.5)+.19*(stone.y-.5)+.13*(chips-.5);
+    // Measure from the average of the map, or the Moon darkens on the way down.
+    vec2 even=textureLod(rockMap,vec2(.5),20.).rg;
+    dust=.13*(stone.x-even.x)+.12*(stone.y-even.y)+.10*(chips-even.x);
    }
-   vec3 regolith=mix(vec3(.985,.982,.968),vec3(.94,.953,.984),detail);
-   frag=vec4(regolith*(.18+lunar+dust*detail)*phase*(.74+.26*facing),1.);
+   // Close up both turn to the same grey dust that lies underfoot.
+   vec3 regolith=mix(mix(vec3(1.02,.99,.945),vec3(.925,.95,.99),sea),vec3(.985,.975,.95),.8*detail);
+   ${typeof regolith==='undefined'?'':`
+   // Smaller craters come up as the survey runs out of detail.
+   float blur=mapScale*R;
+   if(blur<7000.){
+    vec3 pit=craters(offset,40960.,4.,blur,.62)+craters(offset+9000.,10240.,16.,blur,.62)
+     +craters(offset+700.,2560.,64.,blur,.6);
+    vec2 key=sun.xy/max(.12,sun.z);
+    // sun is given at the point below the eye. Close to it that is exact.
+    float shade=clamp((1.-dot(pit.xy,key))/sqrt(1.+dot(pit.xy,pit.xy)),.25,1.5);
+    lunar*=(1.+pit.z)*mix(1.,shade,day*(1.-smoothstep(2500.,7000.,blur)));
+   }`}
+   // Earthshine keeps the night side readable instead of plain black.
+   vec3 lit=regolith*(.13+lunar+dust*detail)*phase*(.80+.20*facing);
+   frag=vec4(lit+vec3(.010,.013,.020)*(1.-day)*(.4+lunar),1.);
    return;
   }
   float land=groundCover(geo,local.xy,mapScale*R);
@@ -1776,7 +1797,9 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.drawArrays(gl.TRIANGLES,0,vertices)
    gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS)
   }
-  const animals=p.body===0?null:habitat.draw(p,width,height)
+  // Close to airless ground this is only the sky and the far horizon.
+  const backdrop=typeof alpine!=='undefined'&&alpine.openSky?.(p)&&alpine.weight(p)===1
+  const animals=p.body===0||backdrop?null:habitat.draw(p,width,height)
   function composite(canvas,inverse=0,close=false){
    if(!inverse)gl.disable(gl.DEPTH_TEST)
    gl.depthMask(false);gl.depthFunc(gl.LEQUAL)
@@ -1789,7 +1812,7 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.depthMask(true);gl.depthFunc(gl.LESS)
   }
   if(animals)composite(animals)
-  if(p.walk&&p.ship&&!p.surfaceCrew){
+  if(p.walk&&p.ship&&!p.surfaceCrew&&!backdrop){
    const [x,y,d]=surfaceDelta(p,p.ship.lat,p.ship.lon)
    if(d<130&&d>1.6){
     const ang=p.ship.yaw

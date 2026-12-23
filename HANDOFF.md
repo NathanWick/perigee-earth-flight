@@ -9,6 +9,15 @@
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 
+## Long-range rifle
+
+- `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
+- `huntRange(m)` widens the wildlife search to a wedge along the view: 700 m with the rifle drawn, 1,500 m through the sight or while a round flies. The circle around the player is unchanged. `wildlifeView::settle` pulls the far end in where a frame gets crowded, and weak computers ask for less (`huntView` in `public/giants.js`).
+- A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
+- Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
+- Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
+
 ## Build 270 · Rising water, and how long events last
 
 - The dug network (`source/passage.h`) floods from native water at its mouths. `Layer.mouth` holds the stage last seen above each opening. During play it looks every `scanEvery` frames and rebuilds at most once per interval that grows with its size, longer when out of view. It used to rebuild every dug cell in the world on each frame that any basin rose.
@@ -18,6 +27,15 @@
 - An event shows its time through a `timing` getter and `span()` in `public/event-watch.js`. The Running events box and the place card below the map never list the same event twice.
 - Run `node source/test-dug-network.mjs` and `node source/test-event-times.mjs`.
 
+
+## Trips to the Moon
+
+- One planet's ground is resident at a time (`groundId`, read as the page opens), so reaching another planet still reloads the page. `public/voyage.js` hides that. Near 60% of the trip it takes two pictures of the approach, one through a 3.9 times longer lens, and keeps them growing with compositor animations across the reload. The new page puts the trip back in memory at the moment whose Moon has the same size, and the flight goes on. The save written before the reload is the ordinary arrival, so the format is unchanged.
+- It must stay the first script after `<body>` and depend on nothing. No flight renderer, no room in session storage, a room or sandbox, or a start-up error all fall back to the ordinary loading screen.
+- `planet::airless()` in `source/earth.cpp` is the Moon and Mercury: no fog, neutral light, grey dust over rock. `alpine.openSky` lets the flight renderer draw stars and globe behind that ground. The shader skips everything painted from surveys of the Earth when `offworld.x` is set.
+- `public/regolith.js` has the one crater function that the globe (`scene.js`) and the ground (`alpine.js`) share. Craters are light and shade only. `groundTone` matches the ground to the lunar map, so the light does not change at the handover. After a change, compare the middle of the view looking straight down from 6,000 km to 2 m.
+- `public/boot-dust.js` throws grains on ballistic arcs for each print on a barren world and tracks the coat on the boots (`bootDust` in `source/camp.h`). Session only, never saved.
+- Test with `node source/test-moon-trip.mjs`.
 ## Build 269 · Animals among the dead
 
 - Dead animals are obstacles for walkers (`body()` in `source/minds.h`, asked by `orchard::obstacle`). An animal already touching one, or shut in by several, could take no legal step and stood still. `Footpath::clamber` now lets that animal step over the dead until it is clear. `Agent::overUntil` keeps that going for a moment and must stay in the `clockBase` list.
@@ -27,8 +45,10 @@
 ## Build 267 · Climbing and vaulting
 
 - `public/parkour.js` finds an edge one stride ahead with the ordinary floor, roof and contact probes. `plan` returns a climb (a wide top, up to 1.62 m) or a vault (a thin one). While `s.scramble` is set, `parkour.step` owns the walker: `feet` stays fixed and the height is in `s.jump`. `s.lower` is a hand on the edge after walking off a ledge and never takes control. Both are objects, so saves skip them.
+- A vault has three parts: hips rise beside the fence (`up`), cross above it, then come down (`down`). Keep that order when tuning, or the body cuts through the rail. Boulders above 34 cm are climbed too, read over a longer slope because they are round.
 - `parkour.limbs(s)` gives hand and boot targets on the real edge. `grips` in `alpine.js` passes them in `pilot[48..63]` (`camp.h`) and to the third-person rig. Tools are hidden while the hands are busy.
 - Boulders are floors: `stoneCap` in `alpine.js`, used by `height()`, `forge.js` and the climb. A new kind of obstacle needs a floor in `surface()` or a contact in `clear()`.
+- Low gravity: `footTempo(q)` in `universe.js` is the square root of gravity against Earth (Moon .41, Mars .62). It slows the stride clock, landings, climbs and falling arms (`pilot[63]`). `footLope` is the float in each stride. Travel speed, jump height and Earth are unchanged. A new player animation with its own clock should use `footTempo` too. Run `node source/test-low-gravity.mjs`.
 - Run `node source/test-parkour.mjs`.
 
 ## Build 267 · Building from the ground
@@ -37,6 +57,14 @@
 - A post is driven when its foot is at least 22 cm below the ground (`driven(p)` in `timber-physics.js`). Nothing new is saved. A build with a driven member only moves when a storm or blast forces it, or when the post is dug out.
 - `chooseDriven` switches Free and Drive in, `planBeam` sinks the plan, `hammerStep` plays the blows.
 - Run `node source/test-build-reach.mjs` and `node source/test-driven-posts.mjs`.
+
+## City street things
+
+- In solo worlds, lamps, traffic lights, benches, bins, hydrants, stalls, planters and parked cars break. `public/collapse.js` keeps the hits (never saved) and `forge.smash` writes one edit, `[id,x,y,0-4,237]`: the square metre of the thing, then 0-3 for the way it fell (east, north, west, south) or 4 once its remains are cleared. `forge.shared` stops it in rooms and /world.
+- The engine keeps them in `broken` in `source/metro.h`, at most 12,000 per world. `Mark` tags each thing's boxes while a street scene is built, and `wreck` turns them a quarter turn or squashes them. While `public/metro.js` plays the fall, `metroHold` hides the remains.
+- A thing's address is its square metre, so changing the layout of `curbLine` or the parks leaves saved entries without a thing. They are then ignored.
+- `metroLampsOut` gives each block a 16-bit mask of its broken lamps. `map()` in `public/metro.js` puts it in extra rows of the zoning texture, and the ground shader leaves those pools of light out. Its steps must match `curbLine`.
+- Vehicles above 5 m/s go through poles, benches and bins (`plow`). Street trees still stop them. Run `node source/test-street-things.mjs`.
 
 ## Build 265
 
@@ -52,9 +80,22 @@
 - An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
 - Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
 
+## Always-on frame rate
+
+- `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
+## God mode: triggers zoom, plans and the pin
+
+- L2 and R2 zoom in God mode exactly as on the map, never act. A uses the power. `button(id)` in `god.js` names the key for each on-screen button: keep it beside `padInput` and change both together.
+- `world-events.js` holds one `plan` (up to eight, 48 bodies, one storm and one tsunami). X adds the disaster in hand (`add`), Y takes the last one out, and menus never lose it. `forget()` clears it when the world changes. Nothing starts until `commit`, which `descend` in `god.js` calls on the way down, so any way of going down starts the plan.
+- `schedule` sets the landing times: 7 s to look around, then one every 6 s in the order placed, or all in the same second. A single disaster keeps its long approach. From above (X at the pin) the same plan runs as quick casts with one undo each.
+- Holding RB turns the D-pad into time (← →), Fly here (↑) and Clouds (↓) everywhere in God mode and on the map, so a tap of RB acts on release.
+- RB opens the pin (`locked`). `suggest` puts it on dry land outside every danger with a clear view, and `slide` moves the map there. With no plan and something already happening, RB goes to watch that. `adopt` moves a running event to the new player object.
+- `follow` turns the camera to whatever lands next until the player looks away. `lead` is the event with a body that opens the engine's list. `showerPose` takes volcanoes (kind 3) as well.
+- Run `node source/test-world-events.mjs`, `node source/test-god-mode.mjs` and `node source/test-lessons.mjs`.
+
 ## Build 262
 
-- Travel is a dial. `openPanel(id)` asks `panelDial` (`public/dials.js`) first; `openPanel(id,true)` opens the old drawer page, which is the dial's List view and where search results focus a control. To move another panel, add it to `panels` there and keep its choices calling the same functions as its buttons. `itemDial.show` takes `path` (start on an inner ring), `toggle` (the key that opened it closes it too) and choices with `run`/`cancel`, which keep the dial up and report in its middle while they work, such as the Wild Earth search. `dialPages` splits long lists into alphabetical rings. Run `node source/test-catalog.mjs`, and `node source/test-travel-dial-play.mjs` against a running game.
+- Travel, companions, zoo homes, wildlife, co-op and ship setup are dials, and so are sky and time (F7), equipment and running events. The map, the live view of one zoo animal, typing a name or a date, and reading about an animal keep their own screens. `openPanel(id)` asks `panelDial` (`public/dials.js`) first; `openPanel(id,true)` opens the old drawer page, which is the dial's List view and where search results focus a control. To move another panel, add it to `panels` there and keep its choices calling the same functions as its buttons. `itemDial.show` takes `path` (start on an inner ring), `toggle` (the key that opened it closes it too) and choices with `run`/`cancel`, which keep the dial up and report in its middle while they work, such as the Wild Earth search. A choice with `cycleValue` acts and stays on its ring; give it getters for `note` and `disabled` so they stay true. `ask()` puts a second ring in front of a release, leaving a room or a ten-year skip. `dialPages` splits long lists into alphabetical rings. Run `node source/test-catalog.mjs`, and `node source/test-travel-dial-play.mjs` and `node source/test-panel-dials-play.mjs` against a running game.
 
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
 - `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
@@ -470,7 +511,7 @@ Build 196 keeps close branches in personal flight and uses per-tree distance thr
 Build 195 includes the v192 survey visibility fixes, v193 rivers and v194 timber fitting. The native changes to preview terrain and render tools are included in `public/earth3d.wasm`. The separate large-cache experiment is outside this build.
 
 - With the axe, tap Triangle to lift or hold it for 330 ms to nudge placed wood. The camera moves into first person, tightens when looking down and widens when looking up. Use Square + left/right to select another opening and R3 to lock it. Cancelling restores the previous camera.
-- In God mode, L1 opens the picker. With a power equipped, R2 uses it and L2 + the right stick zooms. Circle holsters it. All six layouts are available in Settings.
+- In God mode, L1 opens the picker. Cross uses the power in hand, and L2 and R2 only ever zoom. Circle puts it away. All six layouts are available in Settings.
 - Boost upward with personal flight to reach space. Select a solid destination in Planets to travel in the suit. The ship stays behind unless recalled. An uninterrupted fast dive must descend at least 100 m and hit diggable ground at 120 m/s or more to dig a crater. Releasing fast dive cancels the impact.
 - Run `node source/test-map-visibility.mjs`, `node source/test-build-aim.mjs`, `node source/test-dig-volume.mjs`, `node source/test-suit.mjs`, `node source/test-slam.mjs` and `node source/test-sounds.mjs` for focused regressions. The Playwright scripts `source/test-post-play.py` and `source/test-god-pad.py` take the preview URL and use a simulated controller.
 

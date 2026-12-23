@@ -46,7 +46,7 @@ function game({solo=true,saved=null}={}){
   room:solo?null:'camp',paused:false,panel:'',started:true,
   fieldcraft:{logs:0,unlimited:true,building:null},
   trail:{axe:false,removing:false,beamMode:'Clear',pickaxe:false,pocket:false},
-  garden:{walking:false,sowing:false,choosing:false},godMode:{active:false,armed:false},
+  garden:{walking:false,sowing:false,choosing:false},godMode:{active:false,armed:false},worldEvents:{planning:0,locked:false},
   companions:{inspectAim:()=>env.animal},
   alpine:{local:()=>[env.x||0,env.y||0],height:()=>env.z||0,hydro:()=>({terrainLevel:()=>0,modified:()=>false,waterDepth:()=>0})},
   itemDial:{show:o=>env.dial=o},menu(){},notify:t=>notes.push(t),sound(){},console
@@ -75,7 +75,8 @@ const act={
  animals:g=>[()=>g.env.animal={select:'Adopt'},()=>g.env.lessons.mark('adopt'),()=>g.env.s.riding={}],
  drive:g=>[()=>g.env.s.rover={},()=>g.env.x=60,()=>g.env.s.rover=null],
  photo:g=>[()=>g.env.trail.pocket=true,()=>g.env.lessons.mark('photo'),()=>g.env.trail.pocket=false],
- god:g=>[()=>g.env.godMode.active=true,()=>g.env.godMode.armed=true,()=>g.env.lessons.mark('god'),()=>g.env.godMode.active=false]
+ god:g=>[()=>g.env.godMode.active=true,()=>g.env.godMode.armed=true,()=>g.env.lessons.mark('god'),()=>g.env.godMode.active=false],
+ disasters:g=>[()=>g.env.godMode.active=true,()=>Object.assign(g.env.godMode,{armed:true,disaster:true}),()=>g.env.worldEvents.planning=1,()=>g.env.worldEvents.planning=2,()=>g.env.worldEvents.locked=true,()=>g.env.godMode.active=false]
 }
 const all=game().env.lessons.list.map(l=>l.id)
 assert.deepEqual(all,Object.keys(act))

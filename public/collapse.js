@@ -12,8 +12,41 @@ globalThis.collapse=(()=>{
  const random=(a,b)=>a+(b-a)*Math.random()
  // Pickaxe blows it takes. A house goes in five, the tallest tower in 26.
  const strength=b=>Math.round(clamp(4+b.levels*.55,5,26))
+ // What stands on the streets: name, pickaxe blows it takes, and height that
+ // decides how long it takes to go over. Cars, stalls and planters give way
+ // where they are.
+ const wares=[,['Street lamp',3,'spark'],['Bench',2,'timber'],['Market stall',3,'crack'],['Bin',1,'land'],['Hydrant',2,'land'],['Traffic light',3,'spark'],['Car',4,'shatter'],['Planter',3,'stone']]
+ const tippy=new Set([1,2,4,5,6])
+ const place=t=>'t'+t.x+','+t.y
+ const cell=(x,y)=>{const c=city();return [Math.floor((x-c.west)/c.pitch[0]),Math.floor((y-c.south)/c.pitch[1])]}
+ function nearby(x,y,r){
+  const c=city(),[a,b]=cell(x-r,y-r),[i,j]=cell(x+r,y+r),list=[]
+  for(let v=b;v<=j;v++)for(let u=a;u<=i;u++)for(const t of c.things(u,v))
+   if(Math.abs(t.cx-x)<r+t.hx&&Math.abs(t.cy-y)<r+t.hy)list.push(t)
+  return list
+ }
+ // The first bench, lamp or car on a ray. Thin poles get a little margin.
+ function touch(from,dir,reach){
+  const c=city()
+  if(!c?.mesh?.metroThings||!allowed()||!c.inside(from[0],from[1],reach)||from[2]-c.grade>reach+7)return
+  let best
+  for(const t of nearby(from[0]+dir[0]*reach/2,from[1]+dir[1]*reach/2,reach/2+1)){
+   let a=0,b=reach
+   for(const [p,v,m,h] of [[from[0],dir[0],t.cx,t.hx+.07],[from[1],dir[1],t.cy,t.hy+.07],[from[2],dir[2],(t.low+t.high)/2,(t.high-t.low)/2+.05]]){
+    if(Math.abs(v)<1e-9){if(Math.abs(p-m)>h)b=-1;continue}
+    const k=(m-h-p)/v,l=(m+h-p)/v;a=Math.max(a,Math.min(k,l));b=Math.min(b,Math.max(k,l))
+   }
+   if(a<=b&&(!best||a<best.d))best={thing:t,d:a,point:from.map((p,i)=>p+dir[i]*a),dir}
+  }
+  return best
+ }
+ const title=hit=>!hit.thing?'Building':hit.thing.state<0?wares[hit.thing.what][0]:'Broken '+wares[hit.thing.what][0].toLowerCase()
  // Follow a ray to the first wall, floor or roof of a standing building.
  function aim(from,dir,reach){
+  const thing=touch(from,dir,reach),wall=front(from,dir,thing?thing.d:reach)
+  return wall||thing
+ }
+ function front(from,dir,reach){
   const c=city(),m=c?.mesh
   if(!m||!allowed()||!c.inside(from[0],from[1],reach))return
   const start=m.metroLotAt(from[0],from[1])
@@ -32,6 +65,7 @@ globalThis.collapse=(()=>{
  const share=lot=>clamp((hits.get(lot)||0)/strength(city().describe(lot)),0,1)
  function strike(hit,amount,quiet=false){
   const c=city()
+  if(hit?.thing)return bump(hit,amount,quiet)
   if(!hit||!allowed()||c.mesh.metroLost(hit.lot))return false
   const b=c.describe(hit.lot),full=strength(b),before=hits.get(hit.lot)||0,now=before+amount
   hits.set(hit.lot,now)
@@ -44,6 +78,63 @@ globalThis.collapse=(()=>{
   }
   return true
  }
+ // Which way it goes: along the blow, unless a wall is in the way.
+ const ways=[[1,0],[0,1],[-1,0],[0,-1]]
+ function heading(t,dir){
+  const m=city().mesh,tall=tippy.has(t.what)?t.high-t.low:1
+  const free=([a,b])=>{for(let d=.6;d<tall+.3;d+=.6)if(m.metroLotAt(t.cx+a*d,t.cy+b*d)>=0)return false;return true}
+  // A bench goes over backwards or forwards, never onto its end.
+  const order=[0,1,2,3].filter(k=>t.what!==2||(k&1?t.hy<t.hx:t.hx<t.hy)).sort((a,b)=>ways[b][0]*dir[0]+ways[b][1]*dir[1]-ways[a][0]*dir[0]-ways[a][1]*dir[1])
+  return order.find(k=>free(ways[k]))??order[0]
+ }
+ function bump(hit,amount,quiet){
+  const t=hit.thing,key=place(t),[name,full]=wares[t.what],now=(hits.get(key)||0)+amount
+  if(!allowed())return false
+  blow(hit.point,.35)
+  // What is left on the ground goes at the next blow.
+  if(t.state>=0){
+   if(!forge.smash(t.x,t.y,4))return false
+   hits.delete(key);dust(t,.7)
+   if(!quiet)notify(name+' cleared away')
+   return true
+  }
+  hits.set(key,now)
+  if(now<full-1e-6){if(!quiet)notify(name+' · '+Math.ceil(full-now)+(Math.ceil(full-now)===1?' more hit':' more hits'));return true}
+  hits.delete(key)
+  return topple(t,hit.dir)
+ }
+ function topple(t,dir,quiet=false){
+  const c=city(),m=c.mesh,way=heading(t,dir),[name,,noise]=wares[t.what]
+  if(!forge.smash(t.x,t.y,way))return false
+  t.far=Math.hypot(t.cx-alpine.local(s)[0],t.cy-alpine.local(s)[1])
+  if(typeof trailSound==='function')trailSound(noise,.95+.1*Math.random(),t.far)
+  if(tippy.has(t.what)&&c.live&&c.tips.length<8){
+   // The bounds of a lamp include its arm. Its address is where it stands.
+   const [cx,cy]=foot(t)
+   m.metroHold(t.x,t.y,1)
+   c.tips.push({x:t.x,y:t.y,cx,cy,dx:ways[way][0],dy:ways[way][1],start:s.time,time:.35+.33*Math.sqrt(t.high-t.low),angle:0,tall:t.high-t.low,far:t.far})
+  }else dust(t,1)
+  if(!quiet)notify(name+(t.what===7?' wrecked':t.what===3||t.what===8?' smashed':' knocked over')+' · Undo with the laser')
+  return true
+ }
+ const foot=t=>{const w=city().mesh.metroFoot(t.x,t.y)/4,f=new Float32Array(city().mesh.memory.buffer);return [f[w],f[w+1]]}
+ function dust(t,k){
+  const n=t.what===7?9:5
+  for(let i=0;i<n;i++)puff(s.time+random(0,.12),t.cx+random(-t.hx,t.hx),t.cy+random(-t.hy,t.hy),t.low+random(.1,.5),random(-1,1),random(-1,1),random(.1,.7),.25*k,.9*k,random(1.2,2.6),.05)
+ }
+ // Anything light in the path of a vehicle goes down before the body meets
+ // it. Cars and planters stop the truck first; see ram.
+ function plow(q,x,y,sin,cos,long,wide,u,v,speed,mass){
+  if(q!==s||speed<5||!allowed()||!city()?.mesh?.metroThings||!city().inside(x,y,8))return 0
+  let lost=0
+  for(const t of nearby(x,y,long+1)){
+   if(t.state>=0||t.what>6||t.low>city().grade+1)continue
+   const [a,b]=foot(t),dx=a-x,dy=b-y,ahead=dx*sin+dy*cos,side=dx*cos-dy*sin
+   if(Math.abs(side)>wide+.3||Math.abs(ahead)>long+.35||dx*u+dy*v<0)continue
+   if(topple(t,[u,v]))lost+=60/mass,globalThis.instruments?.hit([a,b,t.low+.6],7)
+  }
+  return Math.min(.4,lost)
+ }
  function bring(lot){
   const c=city(),b=c.describe(lot)
   hits.delete(lot)
@@ -52,24 +143,41 @@ globalThis.collapse=(()=>{
  function pick(from,dir){
   const hit=aim(from,dir,4.5)
   if(!hit)return false
-  if(typeof trailSound==='function')trailSound('rock',.94)
+  if(typeof trailSound==='function')trailSound(hit.thing?hit.thing.what===2||hit.thing.what===3?'chop':'stone':'rock',.94)
   globalThis.instruments?.hit(hit.point,4)
+  strike(hit,1)
+  return true
+ }
+ // The axe takes street things only. Trees come first in camp.js.
+ function chop(from,dir){
+  const hit=touch(from,dir,3.2)
+  if(!hit||front(from,dir,hit.d))return false
+  if(typeof trailSound==='function')trailSound('chop',1)
   strike(hit,1)
   return true
  }
  // A suit dive onto a roof, by its speed.
  function slam(x,y,z,speed){
   const m=city()?.mesh,lot=m&&allowed()?m.metroLotAt(x,y):-1
-  if(lot<0)return false
+  if(lot<0){
+   if(!m?.metroThings||!allowed()||!city().inside(x,y,12)||z>city().grade+2)return false
+   const r=speed>=320?11:speed>=220?8:5
+   nearby(x,y,r).filter(t=>t.state<0).map(t=>[Math.hypot(t.cx-x,t.cy-y),t]).filter(q=>q[0]<r).sort((a,b)=>a[0]-b[0]).slice(0,14)
+    .forEach(([,t],i)=>topple(t,[t.cx-x,t.cy-y],i>0))
+   return false
+  }
   if(typeof trailSound==='function')trailSound('shatter',.7)
   strike({lot,point:[x,y,z]},speed>=320?34:speed>=220?18:10)
   return true
  }
  // A vehicle has to mean it. Parking bumps and street corners do nothing.
  function ram(q,x,y,z,u,v,speed,mass){
-  if(q!==s||speed<13||!allowed()||s.time-rammed<.6)return
+  if(q!==s||speed<6||!allowed()||s.time-rammed<.6)return
   const m=city()?.mesh
   if(!m)return
+  const hit=m.metroThings&&nearby(x+u*.4,y+v*.4,.4).find(t=>t.state<0)
+  if(hit){rammed=s.time;strike({thing:hit,point:[x,y,z],dir:[u,v]},(speed-3)/3*clamp(mass/2000,.4,2));return}
+  if(speed<13)return
   for(const d of [.3,.8,1.4]){
    const lot=m.metroLotAt(x+u*d,y+v*d)
    if(lot<0)continue
@@ -144,6 +252,16 @@ globalThis.collapse=(()=>{
    q.done=k>=1||!c.mesh.metroLost(q.lot)
    c.mesh.metroFall?.(q.lot,q.done?-1:q.sink)
   }
+  for(let i=c.tips.length-1;i>=0;i--){
+   const q=c.tips[i],k=clamp((t-q.start)/q.time,0,1.35)
+   // Slow off its foot, then faster, and one short bounce.
+   q.angle=Math.PI/2*(k<1?Math.pow(k,2.2):1-.045*Math.sin((k-1)/.35*Math.PI))
+   if(k>=1&&!q.landed){
+    q.landed=true;sound({...q,height:q.tall*2},'land',1.1)
+    for(let n=0;n<5;n++){const d=q.tall*random(.3,1);puff(t,q.cx+q.dx*d+random(-.4,.4),q.cy+q.dy*d+random(-.4,.4),c.grade+.1,random(-.8,.8),random(-.8,.8),random(.1,.5),.2,.7,random(1,2),.05)}
+   }
+   if(k>=1.35||t<q.start-.5||!c.live){c.tips.splice(i,1);c.mesh.metroHold(q.x,q.y,0)}
+  }
   for(let i=c.falls.length-1;i>=0;i--)if(c.falls[i].done)c.falls.splice(i,1)
   puffs=puffs.filter(p=>t<p.at+p.life)
  }
@@ -151,7 +269,7 @@ globalThis.collapse=(()=>{
   const force=clamp(1.2-q.far/(20+q.height*1.4),0,1)*clamp(q.height/40,.25,1)
   if(force>.05&&!globalThis.worldEvents?.soft)globalThis.instruments?.quake?.(force)
  }
- function clear(){hits.clear();puffs=[];const c=city();if(c?.mesh){for(const q of c.falls)c.mesh.metroFall?.(q.lot,-1);c.falls.length=0}}
+ function clear(){hits.clear();puffs=[];const c=city();if(c?.mesh){for(const q of c.falls)c.mesh.metroFall?.(q.lot,-1);c.falls.length=0;for(const q of c.tips)c.mesh.metroHold?.(q.x,q.y,0);c.tips.length=0}}
  // ---------------------------------------------------------------- the dust
  function attach(gl,compile){
   const program=gl.createProgram()
@@ -221,5 +339,7 @@ globalThis.collapse=(()=>{
    return true
   }
  }
- return {code,aim,strike,pick,slam,ram,notice,frame,clear,attach,share,strength,get puffs(){return puffs}}
+ // Whether the last hit finished what it struck.
+ const finished=hit=>hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
+ return {code,aim,title,finished,strike,pick,chop,plow,nearby,slam,ram,notice,frame,clear,attach,share,strength,get puffs(){return puffs}}
 })()

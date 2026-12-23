@@ -22,7 +22,7 @@ API(blastAir) float* blastAir(float x,float y){
 API(showerCapacity) int showerCapacity(){return showerLimit;}
 int total;
 API(showerPose) void showerPose(float x,float y,float z,float dx,float dy,float dz,float radius,float t,float travel,float depth,int type){
- if(total>0&&total<showerLimit)bodies[total++]={type==2?2:1,t,radius,travel,depth,{x,y,z},{dx,dy,dz}};
+ if(total>0&&total<showerLimit)bodies[total++]={type==2||type==3?type:1,t,radius,travel,depth,{x,y,z},{dx,dy,dz}};
 }
 API(eventPose) void eventPose(int type,float x,float y,float z,float dx,float dy,float dz,float radius,float t,float travel,float depth){
  total=type?1:0;
