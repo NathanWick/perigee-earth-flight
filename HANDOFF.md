@@ -219,6 +219,13 @@
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 
+## Ground leveler
+
+- The leveler is a tractor with `leveler` set (`public/buggy.js`, drawn by `blade` in `source/garage-tractor.h`, pose kind 5). `level` moves the ground at the blade toward the driver's set height, at most half a metre a stroke, so a height far from the ground becomes a ramp.
+- Each stroke is the shovel's ordinary six-metre Level edit, operation 30, about one per 1.6 m. `forge.levelStroke` skips flat ground, so going over a finished pad adds nothing to the journal, and stops at water, caves and joined timber. One pass shares the first 28 characters of its identities and one undo removes it.
+- Vehicle records store it as `tractor` with mode bit 32. A build from before the leveler opens the same world and shows a tractor.
+- `guide` paints the lane ahead, orange to cut and blue to fill, and `#levelCard` shows the set height. Its buttons appear on touch screens only. Run `node source/test-leveler.mjs`.
+
 ## Build 236
 
 - `buggy.collide` tests the whole hull. Trunks, stumps and stones are upright columns (`fieldcraft.columns`, from `contactSites`). Village and public joinery comes from the export `solidMembers`. Block walls, caves, cliffs, ore and keep walls have no member, so `probe` follows the leading edge of the hull. All of it limits inward travel only: a vehicle saved inside something can leave.
