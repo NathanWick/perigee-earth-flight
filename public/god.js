@@ -1070,7 +1070,7 @@ globalThis.godMode=(()=>{
    if(k!=='KeyG'||!e.shiftKey||e.repeat||e.ctrlKey||e.metaKey||e.altKey||paused||!started||panel||e.target.matches?.('input,textarea'))return
    e.preventDefault();e.stopImmediatePropagation();enter();return
   }
-  if(e.metaKey||e.ctrlKey||k==='Tab')return
+  if(e.metaKey||e.ctrlKey||k==='Tab'||k==='F7')return
   e.stopImmediatePropagation()
   if(usingPad){usingPad=false;guide()}
   if(!placesOpen&&k==='KeyV'){
