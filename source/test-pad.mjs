@@ -42,7 +42,7 @@ const game=Function('navigator','document','$','events',`
  function openPanel(p){panel=p}
  function menu(v){paused=v}
  function canToggleSettings(){return true}
- function toggleSettings(){menu(!paused)}
+ function toggleMenu(){menu(!paused)}
  function orbitAssist(){events.push('orbit')}
  function displays(){}
  function guidance(){events.push('land')}

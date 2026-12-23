@@ -105,7 +105,7 @@ const sim=Function('itemDial','$','window','document',[
  slice(flight,'function menu(v,help=', 'function manual('),
  `board(s);s.landed=false;setGeo(s,.3,.3,0,450)
  s.v=42;s.vel=mul(s.nose,42)
- return {s,menu,toggleSettings,playMenu,cabin:shipCabin,get paused(){return paused},
+ return {s,menu,toggleSettings,toggleMenu,setPanel(v){panel=v},playMenu,cabin:shipCabin,get paused(){return paused},
  advance(dt){tick(lastTime+dt);return [s.time,s.lat,water]}}`
 ].join('\n'))(dial,get,{addEventListener(){}},document)
 for(const inside of [false,true]){
@@ -138,4 +138,29 @@ assert.equal(sim.playMenu.current,'worldTools')
 step(1);step(1)
 assert(!dial.active&&sim.paused,'back to a non-wheel page restores its pause')
 assert.deepEqual(sim.advance(1000),moving)
+
+// Start opens the main menu in play and leaves it from any wheel inside it.
+dial.show({...root,at:0})
+sim.toggleMenu()
+assert(!dial.active&&!sim.paused&&!get('menu').open,'Start leaves a menu wheel and resumes')
+sim.toggleMenu()
+assert(sim.paused&&get('menu').open)
+assert.equal(sim.playMenu.current,'')
+sim.toggleMenu()
+assert(!sim.paused&&!get('menu').open)
+// A wheel opened during play and the map keep their place under Settings.
+dial.show({...root,at:0})
+sim.toggleMenu()
+assert.equal(sim.playMenu.current,'optionsPage')
+assert(!dial.active&&sim.paused)
+sim.toggleMenu()
+assert(dial.active&&!sim.paused)
+dial.suspend()
+sim.setPanel('chartPanel')
+sim.toggleMenu()
+assert.equal(sim.playMenu.current,'optionsPage')
+sim.toggleMenu()
+assert(!sim.paused)
+sim.setPanel('')
+console.log('Start opens the main menu, or Settings over a wheel or the map.')
 console.log('Settings freezes the pilot, cabin and water. Nested wheels run live and retain selection.')
