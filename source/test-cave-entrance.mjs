@@ -24,7 +24,7 @@ assert(mouths.length>3)
 let worst=0
 for(const [mx,my] of mouths)for(const end of [0,4224]){
  const turn=end?-1:1,x=mx+.5,y=my+end
- for(const [back,h] of [[45,30],[100,80],[180,300]]){
+ for(const [back,h] of [[45,30],[100,80],[160,300]]){
   look(x,y-turn*back,h)
   const cut=mask()
   let open=0

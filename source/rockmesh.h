@@ -641,7 +641,7 @@ void mesh(){
  // the terrain carries its shade. Portal cells stay inside the cut mask.
  auto mouth=caveView::nearest(X,Y);
  const bool entrance=mouth.any&&h<caveView::shellHeight&&
-  mx(ab(float(X-mouth.x)),ab(float(Y-mouth.y)))<188;
+  mx(ab(float(X-mouth.x)),ab(float(Y-mouth.y)))<168; // 24 m in, 60 m around: inside 256
  if(h>230&&!params[128]&&!entrance)return;
  auto &r=stonework::retained;
  V delta=(eye-r.eye)+(cameraTail-r.tail);
