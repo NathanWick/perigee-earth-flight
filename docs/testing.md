@@ -14,6 +14,8 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `node source/test-footprints.mjs` walks a flat stand-in field and the real engine. It checks the order of the feet, slow frames, landings, floors, water, digging, a thaw, fading, leaving and returning, friends, and that a world without a city can still draw. In the game, walk through the snow at Pinecrest Green, turn round and look down, at noon and at night. Repeat in the dunes, on the Moon and with a friend in a room. On the Moon, `alpine.accelerated` should stay true.
 
+`node source/test-craters.mjs` checks the shape of the Moon's ground across tile seams and near the poles, that an older Moon keeps its ground, and digging in a crater. In the game, look straight down from 200 km to 2 m and watch one crater the whole way. Repeat with `perigee.surface` set to `cpu`.
+
 ## Notices and panels
 
 `node source/test-hud-room.mjs` checks the layout rule on thousands of made-up screens. `node source/test-overlap-play.mjs http://127.0.0.1:3000 /tmp` runs the game at five screen sizes, opens each notice alone and in crowds during walking, tools, gardening, driving, flight, travel panels, the quick wheel and God mode, and fails if any two cover each other or leave the screen. It takes about two minutes. Add a screen name to run one size. Set `PLACES=laser,god` to run some places, or `WAITING=1` to list what had no room. Add new notices to `notices` there and to `movers` in `public/hud-room.js`.
