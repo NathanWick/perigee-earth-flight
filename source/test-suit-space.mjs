@@ -4,7 +4,7 @@ import {readFileSync as read} from 'node:fs'
 import {game as g,wasm as m,c} from './timber-fixture.mjs'
 const W=960,H=540
 g.at(0,-32)
-const pose=()=>new Float32Array(m.memory.buffer,m.playerPose(),43)
+const pose=()=>new Float32Array(m.memory.buffer,m.playerPose(),47)
 function shoot({third,hand=0,torch=0,fly=0,lean=0,jv=0}){
  Object.assign(g.s,{wings:true,jump:3e5,jv,tilt:.2,yaw:0,third})
  const p=g.view(g.s),posed=g.alpine.pilotPose(p),before=c.slice()

@@ -11,7 +11,8 @@ void buggy(V eyePoint,const float *pilot=grove::pilot){
  V f=norm(f0+up*grade),r=norm(r0+up*bank-f*dot(f,r0+up*bank)),u=cross(r,f);
  V origin=eyePoint-up*1.89f;
  bool sport=pilot[22]==1,tractor=pilot[22]==2||pilot[22]==3;
- if(sport&&pilot[4]){
+ // Stunts and rollovers turn the body about its centre of mass.
+ if(pilot[22]!=4&&pilot[4]&&(pilot[25]!=0||pilot[26]!=0)){
   V pivot=origin+u*.94f;
   float p=pilot[26],b=pilot[25];
   f=f*cos1(p)+u*sin1(p);u=cross(r,f);

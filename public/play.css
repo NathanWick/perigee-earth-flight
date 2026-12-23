@@ -1,5 +1,5 @@
 :root{
- --art-pilots:url(explorers.webp?v=226);
+ --art-pilots:url(explorers.webp?v=233);
 }
 /* Show only actions that are useful at the current position. */
 :root{--edge:clamp(16px,2.5vw,44px);--glass:#061421cb;--line:1px solid #c6efff36}
@@ -721,12 +721,12 @@ body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCa
 
 /* Use the current boolean for both the knob and the text, including when
    the control is reached through another menu. */
-#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed]:not(#truckGrapple)::after,
+#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed]:not(#truckGrapple,#autoGraphics)::after,
 #worldRoads::after{
  content:"";margin-inline-start:auto;flex:0 0 29px;height:17px;border-radius:12px;
  background:radial-gradient(circle at 8.5px 50%,#f6fbff 5.5px,transparent 6px),#536d80
 }
-#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed=true]:not(#truckGrapple)::after,
+#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed=true]:not(#truckGrapple,#autoGraphics)::after,
 #worldRoads[aria-pressed=true]::after{
  background:radial-gradient(circle at 20.5px 50%,#0a3541 5.5px,transparent 6px),#85efd0
 }

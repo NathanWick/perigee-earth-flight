@@ -56,6 +56,8 @@ for(const [name,x,y,h,speed,turn] of [
    m.weld(list[k],list[k+1],0)
   }
   const end=performance.now()
+  // The game fills the terrain cache after each frame, within a budget.
+  if(process.env.WARM){const w=performance.now();while(performance.now()-w<+process.env.WARM&&m.warmTerrain(48,0,speed,0));}
   if(i<0)continue
   assert(Number.isFinite(end-t))
   if(ship)assert(retained?pose[15]===1:m.triangles()>0)
