@@ -1048,6 +1048,6 @@ const companions=(()=>{
   if(i<0)return
   records.splice(i,1);selected=Math.max(0,Math.min(selected,records.length-1));save();refresh()
  }
- return {losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
+ return {get paged(){return paging},losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
 })()
 companions.bind()

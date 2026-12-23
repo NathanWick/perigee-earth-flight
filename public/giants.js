@@ -677,7 +677,7 @@ const giants=(()=>{
   scope=s.scoped=aiming.size>0
  }
  function magnification(){
-  return 1+5*smooth(0,145,performance.now()-aimStart)
+  return 1+((globalThis.marksman?.magnification()??6)-1)*smooth(0,145,performance.now()-aimStart)
  }
  function key(k){
   if(k==='KeyC'){zoom();return true}
@@ -701,24 +701,48 @@ const giants=(()=>{
   const t=liveWorld.now()
   if(t-fireAt<(ship?1.2:trail.chase?.52:reload)||t<stunned)return
   fireAt=t;boltStage=0
-  if(!ship)globalThis.instruments?.shot()
+  if(!ship){globalThis.instruments?.shot();globalThis.marksman?.recoil()}
   if(!ship&&typeof trailSound==='function')trailSound('rifle')
   else {play(ship?92:184,.48,.28);play(910,.088,.11)}
   if(ship){airgun=true;volley=t}
   const hit=m.scopePick(),o=hit?near[Math.abs(hit)-1]:target()
   const {x,y,z}=camera
   trail.reportShot?.(x,y,z,ship)
-  if(!ship&&typeof trail.shoot==='function'&&trail.shoot())return
-  if(!ship&&!hit&&globalThis.instruments&&typeof fieldcraft!=='undefined'){
-   const surface=fieldcraft.inspect?.(90)
-   if(surface)instruments.hit([surface.i,surface.j,surface.z],surface.id)
+  // A guardian takes the shot when the sight rests on it and nobody
+  // stands in between. Anything else is up to the round in flight.
+  if(!ship&&typeof trail.shoot==='function'&&(!hit||trail.inFront?.())){
+   const surface=!hit&&globalThis.instruments&&typeof fieldcraft!=='undefined'?fieldcraft.inspect?.(90):null
+   const close=!hit&&o?.hp&&o.d<=reach&&aim(o,x,y,z).diff<=.26
+   trail.shoot((round,end)=>{
+    if(end&&surface&&round.gone<92)instruments.hit([surface.i,surface.j,surface.z],surface.id)
+    const by=marksman.missText(round)
+    if(trail.chase)notify('Miss · '+trail.chaseText())
+    else if(by)notify('Miss · '+by)
+    else if(close)notify(o.d<range?'Fire from 0.6–5.9 km away':'No clear hit · Aim at the jewel')
+    else notify(end?'Miss · Struck '+Math.round(round.gone)+' m away':'Miss')
+   })
+   return
   }
-  if(!ship&&trail.chase)return notify('Miss · '+trail.chaseText())
   if(!o||!o.hp||(!hit&&aim(o,x,y,z).diff>.26))return notify('Miss · 5 to locate · F2 to summon')
   if(o.d<range||o.d>reach)return notify('Fire from 0.6–5.9 km away')
   if(!hit){notify('No clear hit · Aim at the jewel');return}
   if(hit<0)notify('Stone armor · Aim higher at the crown jewel')
   liveWorld.post([0,o.id,(ship?2:0)+(hit>0?2:1),...(ship?pilot():[x,y,z]),Math.random()*2-1,m.scopePart()])
+ }
+ // A drawn rifle keeps animals in view far out, and the sight farther
+ // still, until the last round has landed. Weak computers look less far.
+ let hunt=0,huntAt=0
+ function huntView(on){
+  if(!m?.huntRange)return
+  const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-huntAt)/1000));huntAt=now
+  if(!on){if(hunt)m.huntRange(hunt=0);return}
+  const state=typeof earthBoot==='undefined'?null:earthBoot.state
+  const share=(state?.level===2?.6:1)*[1,.75,.55][state?.graphics?.tier||0]
+  let want=(scope||globalThis.marksman?.flying()?1500:700)*share
+  // Past the usual list of removals, stay inside the page that is loaded.
+  if(typeof companions!=='undefined'&&companions.paged)want=Math.min(want,360)
+  hunt=hunt?hunt+Math.max(-4000*dt,Math.min(4000*dt,want-hunt)):235
+  m.huntRange(hunt)
  }
  function frame(p,x,y){
   const t=liveWorld.now()
@@ -728,6 +752,7 @@ const giants=(()=>{
   if(!on||seen!==s||paused)releaseAim()
   seen=s;camera={x,y,z:c[21]+p.h,scoped:!!(on&&scope)}
   c[254]=+camera.scoped
+  huntView(on)
   c[252]=c[253]=0
   tailHint=null
   layer.hidden=true;alert.hidden=palm.hidden=route.hidden=cannon.hidden=true
@@ -880,17 +905,29 @@ const giants=(()=>{
   ctx.fillStyle='rgba(1,6,12,.93)';ctx.beginPath();ctx.rect(-W,-H,W*2,H*2);ctx.arc(0,0,R,0,TAU);ctx.fill('evenodd')
   ctx.strokeStyle='#b7d9d3';ctx.lineWidth=dpr;ctx.beginPath();ctx.arc(0,0,R,0,TAU);ctx.stroke()
   ctx.shadowColor='#ffffffb5';ctx.shadowBlur=2*dpr;ctx.strokeStyle='#0b1519'
+  const sight=globalThis.marksman,posts=sight?.reticle(p,R)||[]
   for(let j=0;j<4;j++){
    ctx.beginPath();ctx.moveTo(0,R*.028);ctx.lineTo(0,R*.91)
-   for(let i=1;i<15;i++){const v=R*i/16,w=R*(i%4?.009:.022);ctx.moveTo(-w,v);ctx.lineTo(w,v)}
+   // The lower post shows where a round lands, not even steps.
+   if(!j&&posts.length)for(const {y} of posts){ctx.moveTo(-R*.03,y);ctx.lineTo(R*.03,y)}
+   else for(let i=1;i<15;i++){const v=R*i/16,w=R*(i%4?.009:.022);ctx.moveTo(-w,v);ctx.lineTo(w,v)}
    ctx.stroke();ctx.rotate(Math.PI/2)
   }
   ctx.fillStyle='#ff4e28';ctx.beginPath();ctx.arc(0,0,2*dpr,0,TAU);ctx.fill()
   ctx.shadowBlur=0;ctx.font=12*dpr+'px Mono';ctx.fillStyle='#e4fcfa';ctx.textAlign='center'
-  ctx.fillText('LONGSHOT   /   6×',0,-R*.81)
+  ctx.fillText('LONGSHOT   /   '+(sight?.power||6)+'×',0,-R*.81)
+  if(sight){
+   const {range:far,name}=sight.range(),mark=(text,x,y,color='#e4fcfa')=>{
+    ctx.lineWidth=3*dpr;ctx.strokeStyle='#06121acc';ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y)
+   }
+   mark(far?Math.round(far)+' m'+(name?'  ·  '+name:''):'—  m',0,-R*.7,name?'#9dffe6':'#e4fcfa')
+   if(sight.note)mark(sight.note,0,-R*.59,'#ffe08a')
+   ctx.textAlign='left';ctx.font=10*dpr+'px Mono'
+   for(const {r,y} of posts)mark(String(r),R*.045,y+3.5*dpr)
+  }
   if(t-fireAt<.18){ctx.fillStyle='rgba(255,204,116,'+(.4*smooth(.18,0,t-fireAt))+')';ctx.fillRect(-W,-H,2*W,2*H)}
   ctx.restore()
  }
- function hide(){layer.hidden=alert.hidden=cannon.hidden=palm.hidden=route.hidden=plate.hidden=true;tailHint=null;camera=null;releaseAim()}
- return {frame,draw,attach,hide,equip,tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;releaseAim()}}
+ function hide(){huntView(false);layer.hidden=alert.hidden=cannon.hidden=palm.hidden=route.hidden=plate.hidden=true;tailHint=null;camera=null;releaseAim()}
+ return {frame,draw,attach,hide,equip,power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;releaseAim()}}
 })()

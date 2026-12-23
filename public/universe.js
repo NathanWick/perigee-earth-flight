@@ -406,7 +406,7 @@ function walkHeading(q,dt,c){
   const offset=t?t*t*(3-2*t)/(left*left*(3-2*left))*q.walkOrbit:0
   q.walkOrbit=offset;q.orbitReturn=t
  }
- turnWalker(q,(c.look||0)*dt*(q.scoped?.32:2.15),free&&!moving&&!q.orbitReturn)
+ turnWalker(q,(c.look||0)*dt*(q.scoped?.32*(globalThis.marksman?.turn()??1):2.15),free&&!moving&&!q.orbitReturn)
  return q.yaw
 }
 // A jump or a fall can turn into the same slam as personal flight.
@@ -454,7 +454,7 @@ function run(q,dt,c){
   if(Math.abs(rig.orbit-target)<.001)rig.orbit=target
  }
  const heading=walkHeading(q,dt,c)
- q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
+ q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25*(globalThis.marksman?.turn()??1):1.7)*dt))
  if(!q.body&&globalThis.civic?.step?.(q,dt))return
  if((q.body||0)===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.seatStep?.(q,dt,c))return
  if(!q.wings)q.plunge=false

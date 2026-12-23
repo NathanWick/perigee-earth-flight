@@ -19,7 +19,7 @@ bool extended=false;
 bool wide(){return extended||params[254];}
 float detail(){
  if(!params[254]||count-dynamicBase>560000)return detailScale;
- float zoom=mn(6,1.235f/mx(.2f,params[6]));
+ float zoom=mn(16,1.235f/mx(.2f,params[6]));
  return mx(detailScale,zoom*mix(1,1.7f,sm(1,6,zoom)));
 }
 API(wideWild) void wideWild(int v){extended=v;}
