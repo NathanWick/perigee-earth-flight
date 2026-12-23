@@ -696,7 +696,7 @@ const trail=(()=>{
   const gap=a=>Math.atan2(Math.sin(a),Math.cos(a))
   const clearStep=(a,b)=>{
    const z=m.footing(a,b,o.z+.53)
-   return Math.abs(z-o.z)<.54&&m.ceiling(a,b,z)>z+1.82&&!m.petTrunk(a,b,.23)&&!m.tallRock?.(a,b,.23)&&!m.petObstacle?.(a,b,z,.25)?z:null
+   return Math.abs(z-o.z)<.54&&m.ceiling(a,b,z)>z+1.82&&!m.petTrunk(a,b,.23)&&!m.tallRock?.(a,b,.23)&&!m.petStep?.(o.x,o.y,a,b,z,.25)?z:null
   }
   for(let left=dt;left>1e-6;){
    const h=Math.min(left,1/40);left-=h

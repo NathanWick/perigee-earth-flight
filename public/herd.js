@@ -594,8 +594,10 @@ const herd=(()=>{
  function move(mesh,x,y,dt,reset,call,push){
   if(!count)return
   const floor=Number.isFinite(s.feet)?s.feet:mesh.elevation(x,y)
+  // Who is taking the step. One already against a body may step over it.
+  let mover=null
   function free(u,w){
-   if(mesh.petTrunk?.(u,w,.21)||mesh.tallRock?.(u,w,.21)||mesh.petObstacle?.(u,w,floor,.21))return false
+   if(mesh.petTrunk?.(u,w,.21)||mesh.tallRock?.(u,w,.21)||mesh.petStep?.(mover?.x??u,mover?.y??w,u,w,floor,.21))return false
    if(!mesh.modified(Math.floor(u),Math.floor(w)))return true
    return mesh.elevation(u,w)<floor+1.25&&mesh.ceiling(u,w,floor)>=9999
   }
@@ -632,6 +634,7 @@ const herd=(()=>{
     ;[p.meetX,p.meetY]=place(call.x,call.y,call.angle+wrap(p.angle+offset)*.452,Math.sqrt(7.5+i*2.39))
    }
    const prevX=p.x,prevY=p.y
+   mover=p
    animalMotion.move(p,s.time,x,y,dt,call,free)
    // Local separation. Only check nearby animals, even with 500 followers.
    const col=Math.floor(p.x/1.7),row=Math.floor(p.y/1.7)
@@ -670,6 +673,7 @@ const herd=(()=>{
    grid[cell]=i+1
    animalMotion.animate(p,dt,Math.sqrt((p.x-prevX)**2+(p.y-prevY)**2),(rx*rx+ry*ry)>256)
    push(p,-1)
+   mover=null
   }
  }
  // One 32-bit word per follower: two signed offsets at 1/16 m, yaw and gait.
