@@ -42,7 +42,7 @@ const playMenu=(()=>{
   equip(Number.isInteger(saved)&&names[saved]?saved:0)
  }
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
+ const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',accountPage:'Your save',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
  function distanceSetting(id,output,state,initial,describe){
   const input=$(id),key='perigee.'+id
   if(!input||typeof earthBoot==='undefined')return
@@ -117,6 +117,7 @@ const playMenu=(()=>{
   $('title').textContent=pages[id]||(s.walk?'Explore':s.trip?'In transit':'Flight')
   if(id==='editPage')worldEdits.open()
   if(id==='worldFiles')globalThis.worlds?.show()
+  if(id==='accountPage')globalThis.account?.show()
   if(id==='kitsPage')globalThis.kitPanel?.show()
   if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
   if(id==='weatherPage')weather()

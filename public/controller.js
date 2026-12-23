@@ -1298,7 +1298,7 @@ const pad=(()=>{
    if(current.tagName==='SELECT'){
     held='';navigate(now,[],{15:true},0,0,0,modal);held='';return
    }
-   if(typeof padText!=='undefined'&&!current.readOnly&&['text','search','textarea','url','email','tel'].includes(current.type)){
+   if(typeof padText!=='undefined'&&!current.readOnly&&['text','search','textarea','url','email','tel','password'].includes(current.type)){
     padText.open(current);return
    }
    if(current.id==='petName')focus($('petSave'))

@@ -260,10 +260,24 @@ function openWorldVault(env){
    const initial={id:'first',revision:0,name:'Pinecrest',entries:legacy,streams:legacy['pg10:solo']||legacy['perigee.flight13']||legacy['perigee.raftMotion.v1']?0:1,runtime:null,water:null}
    try{current=await write(initial)}catch{current=await get('data','first')||initial}
   }
+  settle()
+ }
+ function settle(){
   const pilot=current.runtime?.player
   if(pilot&&!pilot.trip)current=mount(current,pilot.body)
   entries={...current.entries}
   try{select(current.id)}catch{}
+ }
+ // Open a newer copy of this world from another device. Progress here that
+ // was never sent (its revision moved past `sent`) is kept as its own world.
+ async function adopt(id,data,sent){
+  const row=await get('data',id)
+  if(row&&row.revision!==sent){
+   const spare=id+'-device',old=await get('data',spare)
+   await write({...row,id:spare,name:clean(row.name).slice(0,34)+' (this device)',revision:old?.revision||0})
+  }
+  current=await write({runtime:null,water:null,...data,id,revision:row?.revision||0,checkpointAt:row?.checkpointAt})
+  settle()
  }
  // Serialize writes per tab. The revision guard also protects against a
  // stale autosave from a second tab or a page restored from browser history.
@@ -315,7 +329,7 @@ function openWorldVault(env){
    })
   })
  }
- return {open,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},
+ return {open,adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},
   set onChange(fn){change=fn},set active(v){active=v},
   setJournal(list){if(active){journal=list;change?.()}},
   getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},
@@ -347,7 +361,7 @@ if(typeof document!=='undefined'){
  ;(async()=>{
   let slow,failed=false
   try{
-   await worldVault.open()
+   await (globalThis.account?.open()??worldVault.open())
    globalThis.groundId=worldVault.current.groundId||0
    const files=document.getElementById('gameFiles').content.querySelectorAll('script')
    const detail=document.getElementById('stepInfo'),retry=document.getElementById('retry')

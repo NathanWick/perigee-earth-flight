@@ -69,15 +69,16 @@ export async function sync(req,db,now=Date.now(),preview=false){
      ![x,y,bearing].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>30000000||Math.abs(bearing)>10)return response({},400)
   // One namespaced row per setting, using the existing room snapshot store.
   // Refresh the expiry timestamp, retaining the original reference instant.
+  // Every player polls several times a second, so only write when it is due.
   for(const k of ['clock','sky']){
    const v=k==='clock'&&live?[now,1,true]:e[k]
-   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment',k,now,JSON.stringify([...v,now]),e[k+'Edit']===true?1:0,now-60000))
+   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END WHERE ? OR pilots.stamp<?',room+':environment',k,now,JSON.stringify([...v,now]),e[k+'Edit']===true?1:0,now-60000,e[k+'Edit']===true?1:0,now-15000))
   }
   for(const k of ['calm','dayLock'])if(typeof e[k]==='boolean'){
-   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment',k,now,JSON.stringify(e[k]),e[k+'Edit']===true?1:0,now-60000))
+   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END WHERE ? OR pilots.stamp<?',room+':environment',k,now,JSON.stringify(e[k]),e[k+'Edit']===true?1:0,now-60000,e[k+'Edit']===true?1:0,now-15000))
   }
   if(typeof e.festive==='boolean'){
-   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END',room+':environment','festive',now,JSON.stringify(e.festive),e.seasonEdit===true?1:0,now-60000))
+   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END WHERE ? OR pilots.stamp<?',room+':environment','festive',now,JSON.stringify(e.festive),e.seasonEdit===true?1:0,now-60000,e.seasonEdit===true?1:0,now-15000))
   }
   conditions=actions.length
   actions.push(sql('SELECT pilot,state FROM pilots WHERE room=?',room+':environment'))
@@ -199,7 +200,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
  let lease=-1
  if(flow){
   const scope=room+':flow'
-  actions.push(sql("INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,'owner',?,?) ON CONFLICT(room,pilot) DO UPDATE SET state=excluded.state,stamp=excluded.stamp WHERE pilots.state=excluded.state OR pilots.stamp<?",scope,now,pilot,now-7500))
+  actions.push(sql("INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,'owner',?,?) ON CONFLICT(room,pilot) DO UPDATE SET state=excluded.state,stamp=excluded.stamp WHERE pilots.state=excluded.state AND pilots.stamp<? OR pilots.stamp<?",scope,now,pilot,now-2000,now-7500))
   if(frame)actions.push(sql("INSERT OR REPLACE INTO pilots(room,pilot,stamp,state) SELECT ?,'water',?,? WHERE EXISTS(SELECT 1 FROM pilots WHERE room=? AND pilot='owner' AND state=?)",scope,now,JSON.stringify(frame),scope,pilot))
   lease=actions.length
   actions.push(sql("SELECT state FROM pilots WHERE room=? AND pilot='owner'",scope))
