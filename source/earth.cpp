@@ -459,10 +459,14 @@ float fog(float d){
  float veil=aerial?.000041f*(1-.75f*clarity)*d*sm(240,1900,d)*(1-sm(180,3100,Z)):0;
  return 1-(1-sm(7000,14400,d/(1+clarity)))/((1+q+q*q)*(1+veil));
 }
+// How far above the air the suit is, so that every world lights it alike there.
+float airGone=0;
 V light(V color,float k){
  // Sunlight without a blue sky: neutral, with deep shade.
- if(planet::airless())return color*V{.17f+k*1.02f,.17f+k*1.01f,.18f+k*.97f}+V{2,2,3};
- return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
+ const V bare=color*V{.17f+k*1.02f,.17f+k*1.01f,.18f+k*.97f}+V{2,2,3};
+ if(planet::airless()||airGone>=1)return bare;
+ const V sky=color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
+ return airGone>0?mix(sky,bare,airGone):sky;
 }
 V projectRay(V d){return {dot(d,right),dot(d,up),dot(d,front)};}
 V cameraTail;
@@ -3909,7 +3913,7 @@ API(suitLayer) float* suitLayer(int width,int height,int budget){
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  sun={params[176],params[177],params[178]};
- grove::daylight=params[174];grove::dusk=params[179];
+ grove::daylight=params[174];grove::dusk=params[179];airGone=params[175];
  grove::hands();
  float x0=W,x1=0,y0=H,y1=0;
  for(int i=first;i<count;i++){
@@ -3954,7 +3958,7 @@ API(suitLayer) float* suitLayer(int width,int height,int budget){
  W=oldW;H=oldH;count=oldCount;vertexLimit=oldLimit;landStart=oldLand;landEnd=oldEnd;blockEnd=oldBlock;interaction::used=oldUsed;
  gpu=oldGpu;quick=oldQuick;compact=oldCompact;
  X=oldX;Y=oldY;Z=oldZ;h=oldh;T=oldT;fov=oldFov;aspect=oldAspect;viewScale=oldScale;guard=oldGuard;fade=oldFade;chartEast=oldEast;
- grove::daylight=oldDay;grove::dusk=oldDusk;
+ grove::daylight=oldDay;grove::dusk=oldDusk;airGone=0;
  eye=oldEye;right=oldRight;up=oldUp;front=oldFront;sun=oldSun;cameraTail=oldTail;modelTile=oldTile;modelTail=oldModel;
  return box;
 }
