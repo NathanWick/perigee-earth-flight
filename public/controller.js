@@ -1038,6 +1038,10 @@ const pad=(()=>{
       carryPress=null;toggleRun();motion.boost=running;return motion
      }
      if(rotate&&pressed[11]&&kit.wallMove){kit.padBuild('face');return motion}
+     if(rotate&&kit.adjusting&&kit.canDrive&&(btn[12]||btn[13])){
+      if(pressed[12]||pressed[13])kit.chooseDriven(pressed[12]?'ArrowUp':'ArrowDown',true)
+      return motion
+     }
      if(rotate&&(btn[14]||btn[15])){
       if(pressed[14]||pressed[15])kit.padBuild(pressed[14]?'previous':'snap')
       return motion
