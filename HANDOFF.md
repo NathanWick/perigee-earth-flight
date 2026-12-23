@@ -1,9 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 223
+## Start here · Build 224
 
 - Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
 - The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.
+
+## Build 223
+
+- Travel, World and On foot left the Start menu for the quick wheel (L1 + R1 or Tab). Nature is now World, with All world tools. Navigate is now Travel, with Places and, aboard ship, Chase sunset. On foot has its own sector. `wheelReady` in `play.js` keeps the three menu cards where no wheel can open: touch without a controller, and trips. Settings is the first row of the menu. Run `node source/test-pad.mjs`.
 
 ## Build 222
 
