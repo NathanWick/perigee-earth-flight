@@ -1045,12 +1045,18 @@ const alpine=(()=>{
        vec3 delta=rel-emitters[3].xyz;
        energy=emitters[3].w*fireFalloff(dot(delta,delta));
       }
+      // A face turned away stays dark. Thin roofs are slimmer than the
+      // tolerance in the shadow map.
+      vec3 facing=cross(dFdx(rel),dFdy(rel));
+      facing*=(dot(facing,rel)>0.?-1.:1.)/max(1.e-12,length(facing));
+      // Rounded rock bulges past the plain faces that cast its shadow.
+      bool rough=receiveSun>.845&&receiveSun<.994;
       for(int k=0;k<16;k++){
        if(k>=fireCount)break;
        vec3 delta=rel-hearth[k].xyz;
        float r=dot(delta,delta);
        if(r>=196.)continue;
-       float reach=terrain!=0&&lampSlot[k]>=0?lampReach(lampSlot[k],delta):1.;
+       float reach=terrain!=0&&lampSlot[k]>=0?lampReach(lampSlot[k],delta,facing,rough?.24:.03)*(rough?1.:.1+.9*smoothstep(-.02,.1,-dot(facing,delta)/max(.1,sqrt(r)))):1.;
        energy+=hearth[k].w*fireFalloff(r)*reach;
       }
      }

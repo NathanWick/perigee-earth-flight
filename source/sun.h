@@ -11,12 +11,16 @@ V projectSun(V p,V local={}){
 // and for lamps too. Collect every nearby face once, relative to a shared
 // whole-metre origin. Software rendering keeps the map above.
 namespace casters {
-enum Part {Plants,Buildings,Moving,Stands,Parts};
-constexpr int first[Parts+1]={0,360000,690000,780000,900000};
+// Timber is dealt into four hands, so walking through a town refreshes a
+// quarter of it at a time.
+enum Part {Plants,Buildings,Moving=5,Stands,Parts};
+constexpr int hands=4,first[Parts+1]={0,330000,440000,535000,630000,725000,810000,930000};
 V points[first[Parts]];
 struct Range {int start,count;U stamp;} parts[Parts];
 int x,y,part;
 bool active;
+// Keep one hand of a long list of building pieces.
+bool skips(int i){return active&&part>=Buildings&&part<Moving&&(i&(hands-1))!=part-Buildings;}
 API(casters) V* casterPoints(){return points;}
 API(casterParts) Range* casterParts(){return parts;}
 API(casterX) int casterOriginX(){return x;}

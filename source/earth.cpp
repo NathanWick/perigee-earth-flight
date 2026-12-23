@@ -2865,28 +2865,28 @@ void castStands(bool moved){
 void collectCasters(){
  using namespace casters;
  struct Pose {float x,y,season;V light;U rev,trees;int held;};
- static Pose made[2];static U wood;static V ship;static bool moving;
+ static Pose made[Moving];static U wood;static V ship;static bool moving;
  bool moved=ab(X-x)>1500||ab(Y-y)>1500;
  if(moved){x=fl(X);y=fl(Y);}
  castStands(moved);
  if(h>64){params[125]=params[126]=-1.e8f;return;}
  params[125]=params[126]=0;
- if(moved)made[0].season=made[1].season=-1;
- int due=-1;float worst=81;bool edited[2];
- for(int i=0;i<2;i++){
+ if(moved)for(auto &p:made)p.season=-1;
+ int due=-1;float worst=81;U edited=0;
+ for(int i=0;i<Moving;i++){
   auto &p=made[i];V d=sun-p.light;
-  edited[i]=p.season!=params[131]||p.trees!=grove::treeStamp||p.held!=framewood::held||dot(d,d)>.002f||
-   (p.rev!=revision&&!bedCache::onlyTilled(p.rev));
   float gone=sq(X-p.x)+sq(Y-p.y);
-  if(gone>900)edited[i]=true;
+  if(gone>900||p.season!=params[131]||p.trees!=grove::treeStamp||p.held!=framewood::held||dot(d,d)>.002f||
+     (p.rev!=revision&&!bedCache::onlyTilled(p.rev)))edited|=1u<<i;
   if(gone>worst){worst=gone;due=i;}
  }
  const int emitted=count;
  shadowPass=true;
- for(int i=0;i<2;i++)if(edited[i]||(i==due&&!edited[1-i])){
+ for(int i=0;i<Moving;i++)if(edited?edited>>i&1:i==due){
   begin(i);
   if(i==Plants)castPlants();
-  else{castBuildings();rooms::draw();sanctuary::galleries();keeps::draw();}
+  else if(i==Buildings){castBuildings();rooms::draw();sanctuary::galleries();keeps::draw();}
+  else framewood::draw();
   made[i]={X,Y,params[131],sun,revision,grove::treeStamp,framewood::held};
  }
  bool action=params[188]||params[255]||params[16]==2;

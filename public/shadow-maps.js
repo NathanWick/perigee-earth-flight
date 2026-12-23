@@ -65,15 +65,15 @@ globalThis.shadowMaps=(gl,m,mobile)=>{
  gl.clear(gl.DEPTH_BUFFER_BIT)
  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
  // One buffer for each part, so carried timber never uploads the forest.
- const table=new Int32Array(m.memory.buffer,m.casterParts(),12)
- const points=()=>new Uint8Array(m.memory.buffer,m.casters(),12*900000)
+ const table=new Int32Array(m.memory.buffer,m.casterParts(),21)
+ const points=()=>new Uint8Array(m.memory.buffer,m.casters(),12*930000)
  const makeArray=()=>{
   const array=gl.createVertexArray(),buffer=gl.createBuffer()
   gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,12,0)
   return {array,buffer,stamp:0,size:0}
  }
- const parts=[0,1,2,3].map(makeArray),near=makeArray()
+ const parts=Array.from({length:7},makeArray),near=makeArray()
  gl.bindVertexArray(null)
  const same=new Float32Array([1,0,0,0,1,0,0,0,1])
  const looks=[[0,1,0],[0,-1,0],[1,0,0],[1,0,0],[1,0,0],[1,0,0]].map((_,i)=>{
@@ -87,7 +87,7 @@ globalThis.shadowMaps=(gl,m,mobile)=>{
  let version=0,frame=0,scenery=0,lastFar=-99,view
  function sync(){
   let changed=0
-  for(let i=0;i<4;i++){
+  for(let i=0;i<7;i++){
    const [start,count,stamp]=table.subarray(3*i,3*i+3),p=parts[i]
    if(p.stamp===stamp)continue
    p.stamp=stamp;p.size=count;changed|=1<<i
@@ -115,8 +115,8 @@ globalThis.shadowMaps=(gl,m,mobile)=>{
   gl.uniform1i(sun.crowns,9);gl.uniform1i(sun.cards,0);gl.uniform1i(sun.skipWater,0)
   gl.uniformMatrix3fv(sun.basis,false,same);gl.uniform1f(sun.east,s.east)
   gl.uniform3f(sun.offset,(m.casterX()-v.x)*s.east,m.casterY()-v.y,-z)
-  for(let k=0;k<4;k++){
-   if(!parts[k].size||k<3&&!s.close)continue
+  for(let k=0;k<7;k++){
+   if(!parts[k].size||k<6&&!s.close)continue
    gl.bindVertexArray(parts[k].array);gl.drawArrays(gl.TRIANGLES,0,parts[k].size)
   }
   if(i===2)for(const k of [2,3,4]){
@@ -158,7 +158,7 @@ globalThis.shadowMaps=(gl,m,mobile)=>{
    const turn=v.live?Math.hypot(s.slope[0]-v.slope[0],s.slope[1]-v.slope[1])/(1+s.slope[0]**2+s.slope[1]**2):1
    const wide=views[2].span*s.zoom
    let due=shift>v.drift*(i===2?s.zoom:1)||turn>(i===2?.004:.0015)||i===2&&v.wide!==wide
-   if(i<2)due||=!!(changed&7)
+   if(i<2)due||=!!(changed&63)
    // Distant scenery arrives in several batches. Fold them together.
    else if(scenery!==v.scenery&&frame-lastFar>12)due=true
    if(!due)continue
@@ -169,7 +169,7 @@ globalThis.shadowMaps=(gl,m,mobile)=>{
  }
  function lamplight(list,changed){
   lampSlots.fill(-1)
-  if(changed&7)for(const h of held)if(h)h.old=true
+  if(changed&63)for(const h of held)if(h)h.old=true
   const near=list.slice(0,slots),free=[]
   const key=l=>[l.x,l.y,l.z].map(n=>Math.round(n*16)).join()
   const wanted=new Set(near.map(key))
@@ -243,13 +243,15 @@ shadowMaps.shader=`
     }
     return shade;
    }
-   float lampReach(int slot,vec3 d){
+   float lampReach(int slot,vec3 d,vec3 normal,float slack){
+    // Step off the surface by about one texel, more with distance.
+    d+=normal*(.02+.018*length(d));
     vec3 a=abs(d);float m=max(a.x,max(a.y,a.z)),face;vec2 uv;
     if(a.x>=a.y&&a.x>=a.z){face=d.x>0.?0.:1.;uv=d.yz;}
     else if(a.y>=a.z){face=d.y>0.?2.:3.;uv=d.xz;}
     else{face=d.z>0.?4.:5.;uv=d.xy;}
     if(m<.25)return 1.;
-    vec2 grid=vec2(textureSize(lampMaps,0));float tile=grid.x/6.,ref=.1/(m*.975-.07),shade=0.;
+    vec2 grid=vec2(textureSize(lampMaps,0));float tile=grid.x/6.,ref=.1/max(.1,m*.99-slack),shade=0.;
     uv=(uv/m*.49+.5)*tile;
     for(int k=0;k<4;k++){
      vec2 o=vec2(k==0||k==3?-.9:.9,k<2?-.9:.9);

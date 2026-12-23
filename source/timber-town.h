@@ -7,7 +7,7 @@ void draw(){
  // Large assemblies share a vertex budget with other batches. Submit all
  // roof courses before the fine spindles so a turn cannot cut a roof in half.
  for(int pass=0;pass<2;pass++)for(int i=0;i<total&&(shadowPass||count<CAP-74000);i++){
-  auto &q=parts[i];if((q.style==3)!=(pass==0)||q.lost()||i==held)continue;
+  auto &q=parts[i];if(casters::skips(i)||(q.style==3)!=(pass==0)||q.lost()||i==held)continue;
   float d2=dot(eye-q.center,eye-q.center);
   // Distant elevated decks need their load-bearing posts beneath the
   // roof. Keep long planks as one broad face and omit only fine trim.
