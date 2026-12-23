@@ -42,7 +42,7 @@ float remainder;
 namespace river {namespace lake{void clear();float surface(float,float);} extern int halo;void init(int);}
 namespace reach{void reset();}
 #include "surge.h"
-namespace passage{
+namespace passage{extern bool relaxed;extern int frame;
  void reset();void refresh();void settle();int tick();int work();
  bool snapshot();void restore();
  float volume();void clearDose();float mapDepth(int,int);
@@ -466,6 +466,7 @@ API(flowCalendar) int flowCalendar(float seconds){
  if(!live||!(seconds>0))return 0;
  update();
  flood::since+=seconds;
+ ++passage::frame;
  if(!(paused&Regions))regional::step(seconds);
  if(!(paused&Rivers))reach::step(seconds);
  return regions::active;
@@ -489,6 +490,7 @@ int runFlow(float seconds,bool localOnly){
  // One fixed clock for every connected channel. Even when a slow
  // frame spans multiple ticks, an opening exchanges water each tick,
  // before the next one can read either side. Keep sleeping cells idle.
+ if(!localOnly)++passage::frame;
  passage::refresh();
  if(flood::used&&flood::lastEdit!=revision){
   if(!flood::distantEdit())flood::wake();
