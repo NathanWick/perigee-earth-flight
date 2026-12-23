@@ -240,7 +240,7 @@ globalThis.questFilm=(()=>{
    film.frames++
    if(!film.path)plan()
    camera(0)
-   if(film.frames<4||film.frames<16&&dt>.05)return true
+   if(film.frames<9||film.frames<20&&dt>.05)return true
    cast();camera(0)
    film.phase='show';film.time=0;root.dataset.phase='show'
    return true
