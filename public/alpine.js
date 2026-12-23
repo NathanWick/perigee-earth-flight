@@ -1871,13 +1871,10 @@ const alpine=(()=>{
    if(!list.length)return
    const east=chartScale(p)
    for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
-   const [f,ar,ag,ab,dr,dg,db]=new Float32Array(m.memory.buffer,m.blastAir(list[0].x+1.6*list[0].r,list[0].y),7)
-   // Grass and leaves burn off. What flies is the earth under them.
-   const bare=Math.min(1,Math.max(0,(dg-.9*dr)/(.1*dr+.001)))*.85,light=.35+.65*(dr+dg+db)/3
-   const soil=[.72,.58,.45].map((v,i)=>v*light*bare+[dr,dg,db][i]*(1-bare))
+   const {dust,haze,air}=blastEarth(list[0])
    const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
     w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
-    dust:soil,haze:[ar,ag,ab],air:-Math.log(1-Math.min(.6,f))/1000})
+    dust,haze,air})
    if(!drawn&&blast.failed)m.blastVolume(0)
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
@@ -2088,13 +2085,20 @@ const alpine=(()=>{
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
+ // Colour of the soil a blast throws up, and of the air around it.
+ function blastEarth(q){
+  const [f,ar,ag,ab,dr,dg,db]=new Float32Array(m.memory.buffer,m.blastAir(q.x+1.6*q.r,q.y),7)
+  // Grass and leaves burn off. What flies is the earth under them.
+  const bare=Math.min(1,Math.max(0,(dg-.9*dr)/(.1*dr+.001)))*.85,light=.35+.65*(dr+dg+db)/3
+  return {dust:[.72,.58,.45].map((v,i)=>v*light*bare+[dr,dg,db][i]*(1-bare)),haze:[ar,ag,ab],air:-Math.log(1-Math.min(.6,f))/1000}
+ }
  // The dust front as it is drawn. It rises when a storm begins and only ever
  // moves on. Late in its path, or when the forecast drops it early, it lifts
  // into clouds that fade while they drift away.
  let front=null
  function dustFront(p,x,y,grade){
   if(!m.dustFront)return
-  if(p.noClouds||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey){m.dustFront(0,0,0,0,0,0,0,0);return}
+  if(p.noClouds&&!p.godSurvey||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey){m.dustFront(0,0,0,0,0,0,0,0);return}
   const wall=config[135],u=config[136],v=config[137],dir=config[138]
   const moved=front&&(Math.abs(wall-front.wall)>70||Math.hypot(u-front.u,v-front.v)>150||Math.abs(Math.sin((dir-front.dir)/2))>.1)
   if(grade&&(!front||moved))front={rise:0,fade:0,time:p.time,shelter:indoors?1:0}
@@ -2110,8 +2114,9 @@ const alpine=(()=>{
   // Under a roof the dust stays outside.
   const roof=indoors||!!p.walk&&p.h<4&&m.ceiling(x,y,config[21]+(p.jump||0)+.4)<config[21]+p.h+14
   front.shelter+=((roof?1:0)-front.shelter)*(1-Math.exp(-dt*2.5))
-  // From God mode the ground stays readable through a thinner storm.
-  m.dustFront(front.u,front.v,front.wall,front.dir,front.power,smooth(0,1,front.rise)*(p.godSurvey?.3:1),front.shelter,spent)
+  // From God mode the ground stays readable through a thinner storm. Farther
+  // out it thickens again, or it would be lost against the ground.
+  m.dustFront(front.u,front.v,front.wall,front.dir,front.power,smooth(0,1,front.rise)*(p.godSurvey?.3+.65*smooth(500,3500,p.h):1),front.shelter,spent)
  }
  // The atmosphere is transparent. Composite after opaque objects while
  // their depth is still available, before the HUD and mobile blit.
@@ -2903,8 +2908,8 @@ const alpine=(()=>{
   const passed=Math.max(0,wt-cell.last);cell.last=wt
   cell.wall-=s.climate===5?haboobPath.swept(grade,cell.wall,passed):passed*haboobPath.speed(grade)
   const wall=climate===5&&sharedWeather?haboobPath.from-(s.climate?age*haboobPath.speed(grade):haboobPath.travelled(age)):cell.wall
-  config.set([p.noClouds?0:climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
-  if(s.eventStorm&&!p.noClouds){
+  config.set([p.noClouds&&!p.godSurvey?0:climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
+  if(s.eventStorm&&(!p.noClouds||p.godSurvey)){
    const a=s.eventStorm
    config[136]=a.u;config[137]=a.v
    if(a.kind===5){config[135]=a.wall;config[138]=a.dir}
@@ -3130,7 +3135,7 @@ const alpine=(()=>{
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
   // True while the hardware renderer draws blasts as volumes.
-  get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:(sea=false)=>renderer&&warmBlasts?.(sea),
+  blastEarth,get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:(sea=false)=>renderer&&warmBlasts?.(sea),
   // The visible funnel and gameplay sample the same world-space field.
   get stormTarget(){
    const id=config?.[134]
