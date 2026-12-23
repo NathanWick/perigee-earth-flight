@@ -2,8 +2,9 @@
 // and co-op explorers share these parts, and every joint comes from the
 // caller, so walking, waving and climbing stay with the rig that owns them.
 namespace people {
-enum Hair {Short,Ponytail,Curls,Bob,Bun,Cropped,Braids,Swept};
-enum Hat {Bare,Brim,Knit,Goggles,Helmet,Headset};
+// Only add to the end: public/characters.js names these by number.
+enum Hair {Short,Ponytail,Curls,Bob,Bun,Cropped,Braids,Swept,Bald,Spikes,Beehive,Jagged};
+enum Hat {Bare,Brim,Knit,Goggles,Helmet,Headset,Cap,Hood};
 struct Look {
  U skin,hair,streak,iris,coat,lining,shirt,trousers,boots,trim;
  int cut,hat,beard; // beard: 0 none, 1 stubble-length, 2 full, 3 moustache
@@ -13,6 +14,10 @@ struct Look {
 // big hands and boots, bright eyes and strong brows. Zero keeps the crew's build.
 float bold=0;
 struct Bold {float old=bold;Bold(){bold=1;}~Bold(){bold=old;}};
+// Proportions of whoever is being drawn. One is the ordinary figure.
+struct Shape {float eyes=1,shoulders=1,belly=0,hem=0;};
+Shape shape;
+struct Shaped {Shape old=shape;Shaped(Shape now){shape=now;}~Shaped(){shape=old;}};
 // A local frame in metres: x to the person's right, y ahead, z up.
 struct Frame {
  V p,r,f,u;float s;
@@ -141,7 +146,8 @@ void visage(U skinColor,U hairColor,U irisColor,const Frame &h,V gaze,float blin
  }
  const V look={dot(gaze,h.r),dot(gaze,h.f),dot(gaze,h.u)};
  for(int k=-1;k<=1;k+=2){
-  const float big=1+.26f*bold,r=.0232f*big;V eye={.0425f*k,.0785f-.0045f*bold,.006f+.002f*bold};
+  const float big=(1+.26f*bold)*shape.eyes,r=.0232f*big,extra=mx(0,r-.0292f);
+  V eye={mx(.0425f,r+.0008f)*k,.0785f-.0045f*bold-.62f*extra,.006f+.002f*bold+.45f*extra};
   float upper=mix(.66f,-.42f,blink)+.22f*look.z,lower=-.56f+.13f*smile;
   if(blink<.95f){
    lid(h,eye,r,mx(-1.1f,lower-.1f),mn(1.1f,upper+.1f),rgb(0xfbf6ef)*1.04f,detail>1?8:4);
@@ -176,7 +182,7 @@ void visage(U skinColor,U hairColor,U irisColor,const Frame &h,V gaze,float blin
   V arch[5];float w[]={.0036f,.0062f,.0066f,.0052f,.0014f};
   for(int i=0;i<5;i++){
    float x=.017f+(.0145f+.0012f*bold)*i,z=.0395f+.0075f*sin1(.55f*i+.2f)+.004f*smile-.004f*blink+mn(0,smile)*(.036f-.012f*i);
-   z+=.004f*bold*sin1(.9f*i-.8f);arch[i]=h.at(x*k,brow(x,z)+.0025f+.002f*bold,z);w[i]*=h.s*(1+.55f*bold);
+   z+=.004f*bold*sin1(.9f*i-.8f)+1.35f*mx(0,.0232f*shape.eyes-.0232f);arch[i]=h.at(x*k,brow(x,z)+.0025f+.002f*bold,z);w[i]*=h.s*(1+.55f*bold);
   }
   strand(arch,w,5,shade,shade,detail>1?6:4);
  }
@@ -202,7 +208,8 @@ void visage(U skinColor,U hairColor,U irisColor,const Frame &h,V gaze,float blin
 // A tuft grows out of the scalp along the surface, then tapers to a point.
 void hair(const Look &l,const Frame &h,float sway,int detail){
  const V base=rgb(l.hair),light=rgb(l.streak);
- const bool cap=l.hat==Brim||l.hat==Knit||l.hat==Helmet;
+ if(l.cut==Bald)return;
+ const bool cap=l.hat==Brim||l.hat==Knit||l.hat==Helmet||l.hat==Cap||l.hat==Hood;
  const bool low=l.cut==Bob||l.cut==Ponytail||l.cut==Bun||l.cut==Braids;
  float volume=l.cut==Cropped?.005f:l.cut==Curls?.030f:l.cut==Swept?.021f:.015f;
  if(cap)volume=mn(volume,.010f);
@@ -227,6 +234,30 @@ void hair(const Look &l,const Frame &h,float sway,int detail){
   for(int i=0;i<6;i++){float t=.2f*i;V q=mix(mix(a,b,t),mix(b,c,t),t);p[i]=h.at(q.x,q.y,q.z);w[i]=h.s*r*(i==5?.10f:i==4?.55f:i?1.f-.06f*i:.6f);}
   strand(p,w,6,base,light,sides);
  };
+ // Tall shapes: stiff spikes, a tower of hair and a short jagged crest.
+ if(l.cut==Spikes&&!cap){
+  const int many=detail>1?19:11;
+  for(int i=0;i<many;i++){
+   const float a=i*2.39996f,v=.16f+.84f*(i+.5f)/many,q=root(mx(0,1-v*v));
+   const V n={q*sin1(a),q*cos1(a),v};
+   if(n.y>.62f&&v<.5f)continue;
+   const V root0={n.x*.092f,-.018f+n.y*.104f,.030f+n.z*.106f};
+   const float tall=.135f+.105f*v+.03f*rand1(i+5);
+   lock(root0,root0+V{n.x*.075f,n.y*.075f,.030f+tall*.42f},root0+V{n.x*(.150f-.06f*v),n.y*(.150f-.06f*v)-.012f,.036f+tall},.052f);
+  }
+ }
+ if(l.cut==Jagged&&!cap)for(int i=0;i<(detail>1?16:9);i++){
+  const int many=detail>1?16:9;const float a=TAU*i/many,ring=i&1?.072f:.092f;
+  const V low={ring*sin1(a),-.018f+ring*1.12f*cos1(a),.098f};
+  lock(low,low+V{0,0,.050f},low+V{.012f*sin1(a),.012f*cos1(a),.128f},.040f);
+ }
+ if(l.cut==Beehive&&!cap)sheet(detail>1?20:10,detail>1?10:6,h.at(0,-.03f,.30f),[&](int i,int j,V &col){
+  const int nu=detail>1?20:10,nv=detail>1?10:6;
+  const float t=TAU*(i%nu)/nu,v=float(j)/nv,comb=sin1(t*7+v*5);
+  const float w=(.126f+.018f*sin1(v*PI)-.030f*v)*root(mx(0,1-sq(sq(sq(v)))))+.0035f*comb*(1-v);
+  col=mix(base,light,.2f+.16f*comb)*(.88f+.12f*v);
+  return h.at(w*sin1(t),-.026f+w*cos1(t),.070f+.460f*v);
+ });
  if(l.cut==Curls&&detail>0){
   V x=axisX,y=axisY,z=axisZ;axisX=h.r;axisY=h.f;axisZ=h.u;
   for(int i=0;i<(detail>1?30:14);i++){
@@ -320,6 +351,27 @@ void hat(const Look &l,const Frame &h,int detail){
   V x=axisX,y=axisY,z=axisZ;axisX=h.r;axisY=h.f;axisZ=h.u;
   oval(h.at(0,-.024f,.206f),{.036f*h.s,.036f*h.s,.034f*h.s},t,detail>1?10:6);
   axisX=x;axisY=y;axisZ=z;
+ }else if(l.hat==Cap){
+  Row q[]={{.056f,.121f,.137f,-.014f,t},{.066f,.122f,.138f,-.014f,t},{.066f,.121f,.137f,-.014f,b},{.110f,.114f,.129f,-.015f,b},{.145f,.090f,.102f,-.018f,b},{.166f,.048f,.054f,-.020f,b},{.171f,.002f,.002f,-.020f,b}};
+  crown(q,7,0);
+  sheet(8,2,h.at(0,.15f,.2f),[&](int i,int j,V &c){
+   const float g=(i/4.f-1)*.98f,o=.5f*j;c=(j==2?t:b)*.94f;
+   return h.at(.119f*sin1(g)*(1-.10f*o),-.014f+.134f*cos1(g)+.098f*o*root(mx(0,cos1(g))),.060f-.016f*o);
+  },false);
+ }else if(l.hat==Hood){
+  // A deep hood drawn around the face, with a trimmed edge.
+  const int nu=detail>1?22:12,nv=detail>1?9:5;
+  sheet(nu,nv,h.at(0,-.02f,0),[&](int i,int j,V &c){
+   const float g=TAU*(i%nu)/nu,v=float(j)/nv,back=PI*(.30f+.70f*v);
+   const float q=sin1(back),y=.148f*cos1(back);
+   c=v<.12f?t:a*(.95f+.05f*v);
+   return h.at(.158f*q*sin1(g),y-.020f,-.008f+.180f*q*cos1(g));
+  },false);
+  V last={};
+  for(int i=0;i<=(detail>1?20:10);i++){
+   const float g=TAU*i/(detail>1?20:10);V p=h.at(.129f*sin1(g),.066f,-.008f+.147f*cos1(g));
+   if(i)rod(last,p,.020f*h.s,.020f*h.s,t,detail>1?7:5);last=p;
+  }
  }else if(l.hat==Goggles){
   V last={};
   for(int i=0;i<=16;i++){
@@ -359,7 +411,9 @@ void head(const Look &l,const Frame &h,V gaze,float blink,float smile,float sway
  if(!detail){
   V x=axisX,y=axisY,z=axisZ;axisX=h.r;axisY=h.f;axisZ=h.u;
   oval(h.at(0,-.006f,-.02f),{.104f*h.s,.112f*h.s,.140f*h.s},rgb(l.skin),7);
-  oval(h.at(0,-.030f,.040f),{.121f*h.s,.124f*h.s,.124f*h.s},l.hat==Brim||l.hat==Knit?rgb(l.lining):l.hat==Helmet?rgb(l.coat):rgb(l.hair),7);
+  oval(h.at(0,-.030f,.040f),{.121f*h.s,.124f*h.s,.124f*h.s},l.hat==Brim||l.hat==Knit||l.hat==Cap?rgb(l.lining):l.hat==Helmet||l.hat==Hood?rgb(l.coat):rgb(l.cut==Bald?l.skin:l.hair),7);
+  if(!l.hat&&l.cut==Beehive)oval(h.at(0,-.026f,.27f),{.122f*h.s,.122f*h.s,.250f*h.s},rgb(l.hair),7);
+  if(!l.hat&&(l.cut==Spikes||l.cut==Jagged))rod(h.at(0,-.02f,.08f),h.at(0,-.03f,l.cut==Spikes?.36f:.24f),(l.cut==Spikes?.17f:.115f)*h.s,(l.cut==Spikes?.03f:.09f)*h.s,rgb(l.hair),7);
   if(l.beard)oval(h.at(0,.030f,-.105f),{.070f*h.s,.078f*h.s,.058f*h.s},rgb(l.hair),6);
   axisX=x;axisY=y;axisZ=z;
   if(l.hat==Brim)rod(h.at(0,-.014f,.064f),h.at(0,-.014f,.076f),.222f*h.s,.214f*h.s,rgb(l.lining),9);
@@ -378,8 +432,9 @@ Trunk trunk(float build,float z){
  int i=0;while(i<9&&z>slight[i+1].z)i++;
  float t=sat((z-slight[i].z)/(slight[i+1].z-slight[i].z));
  auto m=[&](float a,float b,float c,float d){return mix(mix(a,b,t),mix(c,d,t),build);};
- const float wide=1+bold*(.02f+.17f*sm(.12f,.34f,z)*sm(.54f,.47f,z)),deep=1+.10f*bold*sm(.53f,.45f,z);
- return {z,wide*m(slight[i].w,slight[i+1].w,broad[i].w,broad[i+1].w),deep*m(slight[i].d,slight[i+1].d,broad[i].d,broad[i+1].d),m(slight[i].o,slight[i+1].o,broad[i].o,broad[i+1].o)};
+ const float round=shape.belly*sm(.44f,.14f,z);
+ const float wide=(1+bold*(.02f+.17f*sm(.12f,.34f,z)*sm(.54f,.47f,z)))*(1+.52f*round)*mix(1,shape.shoulders,sm(.12f,.36f,z)*sm(.56f,.47f,z)),deep=(1+.10f*bold*sm(.53f,.45f,z))*(1+.95f*round);
+ return {z,wide*m(slight[i].w,slight[i+1].w,broad[i].w,broad[i+1].w),deep*m(slight[i].d,slight[i+1].d,broad[i].d,broad[i+1].d),m(slight[i].o,slight[i+1].o,broad[i].o,broad[i+1].o)+.045f*round};
 }
 // A shirt, a coat that hangs open over it, a collar, belt and neck. The body
 // frame starts at the hips with u along the spine.
@@ -406,7 +461,9 @@ void clothes(const Look &l,const Frame &b,V chin,float hem,float open,float pace
   c=coat*(1+.035f*fold);
   if(faced&&e<2)c=trim;
   if(detail>1&&j<2)c=trim;
-  return b.at((q.w+pad)*s,q.o+(q.d+pad)*k+swing,z+.010f*loose*k);
+  // A long hem hangs clear of the knees and follows the stride.
+  const float skirt=sm(-.18f,-.42f,hem)*loose;
+  return b.at((q.w+pad+.055f*skirt)*s,q.o+(q.d+pad+(.125f+.13f*ab(pace))*skirt)*k+swing,z+.010f*loose*k);
  },false);
  if(!detail)return;
  // Fold-down collar and the neck that rises through it.
@@ -461,10 +518,12 @@ void arm(const Look &l,V a,V b,V c,V side,int k,V palm,float curl,V grip,float r
 void leg(const Look &l,V a,V b,V c,V toe,V r,int detail){
  const V cloth=rgb(l.trousers),hide=rgb(l.boots),trim=rgb(l.trim);
  const float w=(1+.10f*l.build)*(1+.12f*bold);const int n=detail>1?11:detail?7:5;
- figure::limb(a,b,toe,.086f*w,.062f*w,1.03f,-.004f,cloth,cloth,n);
+ // A stride presses the thigh against a skirt, so it wears the same cloth.
+ const V thigh=shape.hem>.28f?rgb(l.coat):cloth,knee=shape.hem>.42f?thigh:cloth;
+ figure::limb(a,b,toe,.086f*w,.062f*w,1.03f,-.004f,thigh,thigh,n);
  V d=c-b;float len=root(dot(d,d));V axis=norm(d),out=figure::across(r,axis,toe);
  float back=dot(cross(axis,out),toe)>0?-1.f:1.f;
- figure::Band q[]={{-.040f,.040f*w,.040f*w,0,cloth},{-.014f,.060f*w,.060f*w,0,cloth},{.10f*len,.061f*w,.062f*w,0,cloth},{.30f*len,.062f*w,.067f*w,.009f*back,cloth},
+ figure::Band q[]={{-.040f,.040f*w,.040f*w,0,knee},{-.014f,.060f*w,.060f*w,0,knee},{.10f*len,.061f*w,.062f*w,0,knee},{.30f*len,.062f*w,.067f*w,.009f*back,cloth},
   {.52f*len,.060f*w,.063f*w,.006f*back,cloth},{.52f*len,.067f*w,.070f*w,.006f*back,trim},{.57f*len,.067f*w,.070f*w,.006f*back,trim},{.57f*len,.063f*w,.066f*w,.004f*back,hide},{.84f*len,.054f*w,.056f*w,0,hide},{len+.02f,.052f*w,.056f*w,0,hide}};
  figure::loft(b,axis,out,q,10,n);
  V high=norm(cross(r,toe));if(dot(high,axis)>0)high=high*-1;

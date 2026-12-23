@@ -44,6 +44,7 @@ float seasonKey(int layer){
 void draw(){
  static bool wasPersonal;
  if(wasPersonal!=walkTrees::personal()){batch[Trees].valid=false;wasPersonal=walkTrees::personal();}
+ if(!gpu&&weather::swaying())batch[Trees].valid=false;
  static bool wasFlight;
  if(wasFlight!=flightStream){invalidate();wasFlight=flightStream;}
  terrainBands::nextFrame();

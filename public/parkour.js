@@ -60,12 +60,77 @@ globalThis.parkour=(()=>{
   }
   return true
  }
+ // Nobody sprints up a staircase at full speed. Read the treads ahead, slow
+ // down before the first one and keep to a pace the legs can follow. The
+ // steeper the flight, the slower, but quick enough to take two treads at a
+ // time (see `walkTread`). A single kerb or a wide shallow step does
+ // not count, and a post or a log ahead only takes the edge off a fast sprint.
+ const paces=new WeakMap()
+ function treads(q,dx,dy,speed){
+  const [x,y]=alpine.local(q),feet=q.feet??alpine.height(q),stones=alpine.stones?.(x,y)||[]
+  const fine=.13,reachOut=Math.min(8,2+speed*speed/60),edges=[]
+  let level=feet
+  for(let d=-.4;d<reachOut;d+=fine){
+   const z=surface(x+d*dx,y+d*dy,level,.98,stones)
+   if(z===Infinity)break
+   const rise=z-level
+   level=z
+   if(d<-.35)continue
+   if(rise>.62||rise<-.7)return {at:Math.max(0,d-1.2),slow:rise>0?9:99}
+   if(Math.abs(rise)>.1)edges.push([d,rise,z])
+   const n=edges.length
+   if(n<3)continue
+   const [a,b,c]=edges.slice(-3)
+   // Three edges the same way, close together, make a flight of steps.
+   if(Math.sign(a[1])===Math.sign(b[1])&&Math.sign(b[1])===Math.sign(c[1])&&c[0]-a[0]<1.7){
+    const grade=Math.abs(c[2]-a[2])/(c[0]-a[0])
+    return {at:Math.max(0,a[0]-.6),slow:Math.max(4.1,(c[1]>0?2.5:3)/Math.max(.12,grade))}
+   }
+  }
+  return null
+ }
+ function pace(q,dt,f,r,limit){
+  const speed=Math.hypot(q.east,q.north)
+  if(limit>40||!ground(q)||q.jump>.4||!alpine.hydro?.())return limit
+  let p=paces.get(q)
+  if(!p)paces.set(q,p={wait:0,hold:0,cap:Infinity})
+  // A fresh sprint starts with nothing held back.
+  if(Math.abs(q.time-p.last)>.2)Object.assign(p,{wait:0,hold:0,cap:Infinity,found:null,hill:0})
+  p.last=q.time;p.wait-=dt;p.hold-=dt
+  if(p.found)p.found.at-=speed*dt
+  if(p.wait<=0){
+   const h=q.yaw,l=Math.hypot(f,r)
+   const found=treads(q,(f*Math.sin(h)+r*Math.cos(h))/l,(f*Math.cos(h)-r*Math.sin(h))/l,speed)
+   p.wait=Math.min(.06,.3/Math.max(1,speed))
+   const [x,y]=alpine.local(q),m=alpine.hydro(),u=q.east/(speed||1),v=q.north/(speed||1)
+   p.hill=lerp(p.hill||0,smooth(.45,1.1,(m.elevation(x+2*u,y+2*v)-m.elevation(x-u,y-v))/3),.4)
+   // The last treads leave fewer than three edges ahead. Keep the pace for
+   // one more stride so that the speed does not jump on the top step.
+   if(found){p.found=found;p.hold=.55/found.slow}
+   else if(p.hold<=0)p.found=null
+  }
+  // A steep hillside takes some of the speed as well. Gentle ground takes none.
+  if(limit>6)limit*=1-.5*(p.hill||0)
+  // Pick the speed up again over a stride or two, so that a landing between
+  // two flights does not turn into a dash.
+  if(!p.found){
+   // Infinity means that no stairs held this sprint back.
+   p.cap=Math.max(p.cap,speed)+16*dt
+   if(p.cap>=limit){p.cap=Infinity;return limit}
+   return p.cap
+  }
+  // A faster sprint still climbs a little faster.
+  const slow=p.found.slow*(1+.25*smooth(11,22,limit))
+  p.cap=Math.min(limit,Math.sqrt(slow*slow+55*Math.max(0,p.found.at)))
+  return p.cap
+ }
  // Find an edge within one stride of travel and decide how to cross it.
- function plan(q,dx,dy,speed){
-  const [x,y]=alpine.local(q),feet=(q.feet??alpine.height(q))+(q.jump||0),air=q.jump>.05
+ // `shift` reads a line beside the body, for a post a shoulder would hit.
+ function plan(q,dx,dy,speed,shift=0){
+  const [x0,y0]=alpine.local(q),x=x0+shift*dy,y=y0-shift*dx,feet=(q.feet??alpine.height(q))+(q.jump||0),air=q.jump>.05
   const m=alpine.hydro(),stones=alpine.stones?.(x,y)||[]
   const at=d=>surface(x+d*dx,y+d*dy,feet,reach,stones)
-  const ahead=.46+Math.min(.85,speed*.075),fine=.06,floors=[]
+  const ahead=.46+Math.min(.85,speed*.075)+.9*smooth(12,22,speed),fine=.06,floors=[]
   // `level` follows whatever ordinary steps would already carry us up.
   let edge=0,foot=0,wood=false,rock=false,level=feet
   for(let d=0;d<=ahead;d+=fine){
@@ -83,9 +148,20 @@ globalThis.parkour=(()=>{
    if(i&&z-before>.4&&z-feet>.25&&(wooden?z-feet>(air?.28:.47):z-level>(air?.28:low))){edge=d;foot=before;wood=wooden;break}
    if(z-level<(air?.25:.53))level=z
   }
+  // A runner hops a low log or stone. Walking just steps over it.
+  let hop=false
+  // The same goes for a thicker log that small steps would carry a walker up.
+  if(wood&&strolls(x,y,feet,dx,dy,edge)){if(air||speed<=6)return null;edge=0;wood=false}
+  if(!edge&&!air&&speed>6){
+   const i=floors.findIndex((z,i)=>i&&z-feet>.17&&z-floors[Math.max(0,i-3)]>.15)
+   if(i>0)for(let d=i*fine;d<i*fine+1.3;d+=fine){
+    const z=at(d)
+    if(z===Infinity||z-feet>low)break
+    if(Math.abs(z-feet)<.14){edge=i*fine;foot=feet;hop=true;break}
+   }
+  }
   if(!edge)return null
-  if(wood&&strolls(x,y,feet,dx,dy,edge))return null
-  const rise=at(rock?edge+.18:edge)-feet
+  let rise=at(rock?edge+.18:edge)-feet
   // Beyond the edge: a place to stand means climb, a drop means vault.
   const beyond=[]
   for(let d=edge;d<edge+1.7;d+=.08)beyond.push([d,at(d)])
@@ -93,12 +169,13 @@ globalThis.parkour=(()=>{
   for(let i=0;i<beyond.length;i++){
    const [d,z]=beyond[i]
    if(z===Infinity)break
-   if(z<crest-(rock?.3:.4)&&(!rock||d>edge+.2)){far=d;break}
+   if(hop?z<feet+.14&&d>edge:z<crest-(rock?.3:.4)&&(!rock||d>edge+.2)){far=d;break}
    crest=Math.max(crest,z)
    const a=beyond[i-1]?.[1],b=beyond[i+2]?.[1]
    if(!target&&d>=edge+.29&&Math.abs(z-a)<.12&&Math.abs((b??Infinity)-z)<.2)target=[d,z]
   }
-  const run=smooth(4,10,speed),dir={dx,dy,edge,rise,foot,run,speed,x,y,feet,wood,rock,air:q.jump||0}
+  if(hop){rise=crest-feet;target=null;if(!far)return null}
+  const run=smooth(4,10,speed),dir={dx,dy,edge,rise,foot,run,speed,x,y,feet,wood,rock,hop,air:q.jump||0}
   // Room above the start and over the edge, bent low across it.
   const over=(d,z)=>{
    const u=x+d*dx,v=y+d*dy
@@ -108,19 +185,19 @@ globalThis.parkour=(()=>{
   // A narrow top is crossed in one move, a wide one is stood on.
   if(target&&(!far||far-edge>(rock&&run>.3?1.7:wood||run>.3?1:.62))){
    const [d,z]=target
-   if(!clear(q,x+d*dx,y+d*dy,z,dx,dy))return null
+   if(!clear(q,x0+d*dx,y0+d*dy,z,dx,dy))return null
    const h=z-feet
    return {...dir,kind:'climb',end:d,floor:z,crest,time:lerp(.42+.62*h,.34+.36*h,run)}
   }
   if(!far||rise>reach-.02)return null
   // A runner carries on past the far side, where there is room to land.
   let end=far+.42,floor=at(end)
-  for(const more of [1.1*run,.55*run]){
+  for(const more of [1.1*run+1.3*smooth(12,22,speed),1.1*run,.55*run]){
    const z=more>.15?at(end+more):Infinity
-   if(Math.abs(z-floor)<.12&&Math.abs(at(end+more/2)-floor)<.12&&clear(q,x+(end+more)*dx,y+(end+more)*dy,z,dx,dy)){end+=more;floor=z;break}
+   if(Math.abs(z-floor)<.12&&Math.abs(at(end+more/2)-floor)<.12&&clear(q,x0+(end+more)*dx,y0+(end+more)*dy,z,dx,dy)){end+=more;floor=z;break}
   }
-  if(floor===Infinity||floor>feet+rise-.3||!over((edge+far)/2,crest)||!clear(q,x+end*dx,y+end*dy,Math.max(floor,feet-.6),dx,dy))return null
-  return {...dir,kind:'vault',far,end,floor,crest,time:lerp(.62+.34*rise,.56+.17*rise,run)}
+  if(floor===Infinity||floor>feet+rise-(hop?.05:.3)||!over((edge+far)/2,crest)||!clear(q,x0+end*dx,y0+end*dy,Math.max(floor,feet-.6),dx,dy))return null
+  return {...dir,kind:'vault',far,end,floor,crest,time:hop?Math.max(.26,Math.min(.6,end/Math.max(5,speed*.75))):lerp(.62+.34*rise,.56+.17*rise,run)}
  }
  // A smooth curve through times t and places v that never turns back.
  function curve(t,v){
@@ -142,6 +219,20 @@ globalThis.parkour=(()=>{
   q.scramble.lat=q.lat;q.scramble.lon=q.lon
   const a=q.scramble
   if(a.kind==='vault'){
+   // The hand goes where there is something to hold: a rail reaches out to the
+   // side, a lone post does not. A post on the right mirrors the whole move.
+   const mid=(a.edge+a.far)/2,[x,y]=alpine.local(q),stones=alpine.stones?.(x,y)||[]
+   a.mirror=(a.shift||0)>0;a.hold=.27
+   for(const j of [.27,.18,.09,0,.36]){
+    const j1=a.mirror?j:-j,z=surface(x+mid*a.dx+j1*a.dy,y+mid*a.dy-j1*a.dx,a.feet,reach,stones)
+    if(z!==Infinity&&z>a.crest-.12){a.hold=j;break}
+   }
+  }
+  if(a.hop){
+   // A hop keeps its stride: one even pace, up before the log, down after it.
+   a.up=Math.max(.12,(a.edge-.08)/a.end);a.down=Math.min(.88,(a.far+.12)/a.end)
+   a.along=t=>a.end*t
+  }else if(a.kind==='vault'){
    // Someone pressed against it makes room first. The hips rise beside the fence, cross above it and only then come down.
    const near=Math.max(-.22,a.edge-.28),far=Math.max(near+.02,Math.min(a.far+.24,a.end-.05))
    a.up=lerp(.36,.3,a.run);a.down=lerp(.68,.62,a.run)
@@ -153,7 +244,7 @@ globalThis.parkour=(()=>{
   if(drop>.5){q.jump=drop;q.jv=-1.4}
   else{q.jump=q.jv=0;q.plantTime=q.time;q.plantForce=a.kind==='vault'?.42:.2}
   q.feet=a.floor
-  const v=a.kind==='vault'?Math.max(2.6,Math.min(6.5,a.speed*.9)):Math.min(a.speed,lerp(3,8,a.run))
+  const v=a.kind==='vault'?Math.max(2.6,Math.min(a.hop?a.end/a.time:a.speed>12?8.5:6.5,a.speed*.9)):Math.min(a.speed,lerp(3,8,a.run))
   q.east=a.dx*v;q.north=a.dy*v;q.v=v
   delete q.scramble
  }
@@ -164,7 +255,7 @@ globalThis.parkour=(()=>{
    // Load the legs, press up beside the edge, then step in over it.
    a.lift=(a.floor-a.feet)*ease(.12,.84,t)-.07*Math.sin(Math.PI*sat(t/.3))
   }else{
-   const drop=Math.max(a.floor-a.feet,-.45-a.air),high=Math.max(.3,a.crest-a.feet-.62)
+   const drop=Math.max(a.floor-a.feet,-.45-a.air),high=a.hop?.2+.45*a.rise:Math.max(.3,a.crest-a.feet-.62)
    a.lift=high*ease(.03,a.up+.03,t)*ease(1,a.down-.03,t)+drop*ease(a.down,1,t)-.05*Math.sin(Math.PI*sat(t/.2))
   }
  }
@@ -213,7 +304,13 @@ globalThis.parkour=(()=>{
   const speed=Math.hypot(q.east,q.north),h=q.yaw,l=Math.hypot(f,r)
   const dx=(f*Math.sin(h)+r*Math.cos(h))/l,dy=(f*Math.cos(h)-r*Math.sin(h))/l
   p.wait=Math.min(.07,.22/Math.max(1,speed))
-  const move=plan(q,dx,dy,speed)
+  let move=plan(q,dx,dy,speed)
+  // A runner clips a post with a shoulder or a hip as easily as head on.
+  // Something narrow beside the middle line is crossed too, not brushed past.
+  if(!move&&speed>5&&!q.jump)for(const shift of [.17,-.17,.32,-.32]){
+   const m=plan(q,dx,dy,speed,shift)
+   if(m?.kind==='vault'&&!m.rock&&m.far-m.edge<.5){move={...m,shift};break}
+  }
   if(!move){p.push=0;return false}
   // At a walk, a short push says the fence is meant to be crossed.
   if(speed<4.5&&!q.jump&&move.kind==='vault'){
@@ -268,7 +365,7 @@ globalThis.parkour=(()=>{
   }else{
    const arc=ease(.02,a.up,t)*ease(1,a.down,t),plant=grip*ease(.04,a.up*.7,t)*ease(a.down+.1,a.down-.04,t)
    const mid=(a.edge+a.far)/2,wide=smooth(.6,1,a.rise)
-   out.hands.push([mid-go,-.27,top+.045-eye,plant],[.3,.5,-.52+.18*arc,.8*arc])
+   out.hands.push([mid-go,-a.hold,top+.045-eye,plant],[.3,.5,-.52+.18*arc,.8*arc])
    for(const k of [-1,1]){
     // Knees come up before the legs swing over on the free side. The boots
     // stay above the top until the hips have crossed, then reach down.
@@ -278,9 +375,10 @@ globalThis.parkour=(()=>{
     const stand=t<.5?0:Math.max(a.floor-a.feet,a.lift-.03)
     boot(k,go+lerp(t>.5?.12+k*.04:-.10,.24+.06*k,over),k*.125+over*(wide*(.32-.02*k)+.02*k),lerp(stand+.108,Math.max(top+.2,a.lift+.34),up))
    }
+   if(a.mirror)for(const list of [out.hands,out.boots]){list.reverse();for(const v of list)v[1]=-v[1]}
    out.lean=.26*arc*lerp(.5,1,wide);out.sink=.05*arc
   }
   return out
  }
- return {step,after:lower,limbs,plan,surface,stop(q){delete q.scramble;delete q.lower;probes.delete(q)},low,reach}
+ return {step,pace,after:lower,limbs,plan,surface,stop(q){delete q.scramble;delete q.lower;probes.delete(q)},low,reach}
 })()
