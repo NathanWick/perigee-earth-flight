@@ -412,7 +412,7 @@ function walkHeading(q,dt,c){
 // A jump or a fall can turn into the same slam as personal flight.
 function canPlunge(q){
  return !!q.walk&&!q.wings&&solid(q.body)&&!!(q.falling||q.jump>0||q.jv>0)&&!q.riding&&!q.rideExit&&
-  !q.swim&&!q.rover&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive
+  !q.swim&&!q.rover&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive&&!q.scramble
 }
 // Crouching lowers the eye, the body and its collision height together.
 // ducking is the player's choice. crouch is the drop in metres right now.
@@ -439,6 +439,8 @@ function run(q,dt,c){
   q.ship.altitude=Math.max(0,h-dt*Math.min(28,1.5+Math.sqrt(h*6)))
  }
  crouchStep(q,dt,c)
+ // Flight, water, a mount or a seat always takes over from a climb.
+ if((q.scramble||q.lower)&&(q.wings||q.swim||q.riding||q.rover||q.climb||q.skydive||q.exitHop||q.trip))globalThis.parkour?.stop(q)
  if(q.skydive)return stepSkydive(q,dt,c)
  if(q.exitHop&&stepExit(q,dt))return
  if(q.rideExit&&(q.time-q.rideExit.start>=.68||c.forward||c.side||q.jv||q.wings||q.swim)){
@@ -480,6 +482,7 @@ function run(q,dt,c){
  }
  if(q.body===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
  if(q.body===(globalThis.groundId||0)&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
+ if(globalThis.parkour?.step(q,dt,c))return
  const f=c.forward||0,x=c.side||0
  const low=(q.crouch||0)/crouchDrop,drive=c.boost&&(f||x)&&low<.3
  q.dashTime=drive?(q.dashTime||0)+dt:0
@@ -553,6 +556,9 @@ function run(q,dt,c){
    if(q.falling){
     q.jump+=q.jv*dt-rise
     if(q.jump<=0)landOnFoot(q)
+   }else if(!q.riding&&(rise<-.66||q.jump>0&&Math.abs(rise)>.3)){
+    // Off the side of a log or a stone. Keep the height and fall from it.
+    q.jump=Math.max(0,q.jump-rise)
    }else if(length>0){
     const factor=length/Math.hypot(length,rise)
     dx*=factor;dy*=factor
