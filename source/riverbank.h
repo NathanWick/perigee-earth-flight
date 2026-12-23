@@ -41,6 +41,7 @@ Grid vertex(int x,int y,Grid parent){
  auto &v=cache[x&255][y&255];
  if(v.frame==frame&&v.x==x&&v.y==y)return v.point;
  float k=weight(x,y);
+ if(k<1)parent=caveView::vertex(x,y,parent);
  if(k>0){
   int index=runoff::index(x,y);
   auto f=runoff::sample(x,y);
@@ -77,11 +78,12 @@ Grid vertex(int x,int y,Grid parent){
  }
  v={x,y,frame,parent};return parent;
 }
-void draw(Grid a,Grid b,Grid c,Grid e,int span){
+void draw(Grid a,Grid b,Grid c,Grid e,int span,int pitch=1){
  int x=int(a.local.x)+int(terrainOrigin.x),y=int(a.local.y)+int(terrainOrigin.y);
- Grid row[2][17];
- for(int j=0;j<=span;j++)for(int i=0;i<=span;i++){
-  float f=float(mn(i,j))/span,g=float(ab(i-j))/span;
+ static Grid row[2][65];
+ const int n=span/pitch;
+ for(int j=0;j<=n;j++)for(int i=0;i<=n;i++){
+  float f=float(mn(i,j))/n,g=float(ab(i-j))/n;
   auto &side=i>=j?b:c;
   Grid p;
   p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
@@ -91,7 +93,7 @@ void draw(Grid a,Grid b,Grid c,Grid e,int span){
   p.col=a.col+(e.col-a.col)*f+(side.col-a.col)*g;
   p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
   auto &curr=row[j&1],&prev=row[1-(j&1)];
-  curr[i]=vertex(x+i,y+j,p);
+  curr[i]=vertex(x+i*pitch,y+j*pitch,p);
   if(!j||!i)continue;
   groundFace(prev[i-1],prev[i],curr[i]);
   groundFace(prev[i-1],curr[i],curr[i-1]);

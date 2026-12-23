@@ -8,7 +8,7 @@ int range[2+grovePart::extra][2]; // two borders, then the other forest parts
 struct Border {
  int x,y,n;
  U stamp,water;
- float t,altitude,wetness,season,weather,hf,vf,east;
+ float t,altitude,wetness,season,weather,hf,vf,east,cave;int caveSpan;
  V forward,side,star;
  bool valid,extended,radial;
 };
@@ -26,7 +26,7 @@ bool reusable(const Border &b,int step){
  // Sun, motion, wetness, terrain and flow stamps drive their lifetime.
  if(!b.valid||N!=b.n||T<b.t||ab(h-b.altitude)>3||
     ab(wet-b.wetness)>.03f||snowSeason()!=b.season||params[134]!=b.weather||
-    ab(chartEast-b.east)>.001f||
+    ab(chartEast-b.east)>.001f||ab(caveView::strength-b.cave)>.06f||caveView::span!=b.caveSpan||
     (!b.radial&&(aspect>b.hf+.01f||viewScale>b.vf+.01f||
      dot(front-b.forward,front-b.forward)>.004f||dot(right-b.side,right-b.side)>.004f))||
     dot(grove::star-b.star,grove::star-b.star)>.00016f)return false;
@@ -64,7 +64,7 @@ void mark(int level){
  // by using the usual clipped guard band and its angular invalidation.
  radialTerrain=id==1&&(mapLens||ab(params[129])<32)&&count<CAP-420000;
  kept[id]={snap(double(X)+cameraTail.x,step),snap(double(Y)+cameraTail.y,step),N,
-           revision,runoff::epoch,T,h,wet,snowSeason(),params[134],aspect,viewScale,chartEast,
+           revision,runoff::epoch,T,h,wet,snowSeason(),params[134],aspect,viewScale,chartEast,caveView::strength,caveView::span,
            front,right,grove::star,true,
            bool(regions::active||runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::used),radialTerrain};
 }
