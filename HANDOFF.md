@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 217
+## Start here · Build 218
+
+- Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
+- The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.
+
+## Build 217
 
 - Rain in `source/foley.py` is dense unpitched taps over a wash. Ringing sine drops sounded like puddles.
 
