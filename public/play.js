@@ -98,6 +98,23 @@ const playMenu=(()=>{
    pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
   distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')
   distanceSetting('treeDetailDistance','treeDetailRead','treeRange',250,pct=>pct+'%')
+  const height=$('detailHeight')
+  if(height){
+   // What this computer can draw stays with it, not with a world file.
+   const key='perigee.detailHeight'
+   const update=()=>{
+    const metres=height.valueAsNumber
+    earthBoot.state.fullDetail=metres
+    $('detailHeightRead').textContent=(metres/1000).toFixed(2).replace(/0$/,'')+' km'
+    height.setAttribute('aria-valuetext',metres+' metres')
+   }
+   let saved
+   try{saved=Number(localStorage.getItem(key))}catch{}
+   // Phones have smaller pages and vertex budgets.
+   height.value=saved>0?saved:earthBoot.state.mobile?1000:2000
+   update()
+   height.oninput=()=>{update();try{localStorage.setItem(key,height.value)}catch{}}
+  }
  }
  let selected=0,level=3,category='All',cards=[]
  let activePage=''
@@ -110,7 +127,6 @@ const playMenu=(()=>{
  }
  function back(){
   if(!activePage)return false
-  if(activePage==='optionsPage'&&settingsReturn){menu(false);return true}
   const from=activePage
   if((from==='worldTools'||from==='gearPage')&&wheelReady()){menu(false);return true}
   page(parent[from]||'')
@@ -352,7 +368,10 @@ const playMenu=(()=>{
  art($('browseAnimals').firstElementChild,1)
  art($('browseSkies').firstElementChild,6,true)
  art($('browseGiants').firstElementChild,11,true)
- for(const b of all('[data-page]'))b.onclick=()=>b.dataset.page?page(b.dataset.page):back()
+ for(const b of all('[data-page]'))b.onclick=()=>{
+  if(!activePage)playMenu.rooted=true
+  b.dataset.page?page(b.dataset.page):back()
+ }
  for(const b of all('[data-act],[data-key]'))b.onclick=()=>{
   if(b.id==='menuSound'){
    $('sound').click()
@@ -365,6 +384,7 @@ const playMenu=(()=>{
   else $(b.dataset.act).click()
  }
  function show(help,keepPanel=false){
+  playMenu.rooted=false
   if(panel&&!keepPanel)openPanel('')
   selected=s.climate;level=selected>=3?stormLevel(s,selected):3;weather()
   const here=s.body===(globalThis.groundId||0)&&!s.trip,foot=here&&s.walk

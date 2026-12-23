@@ -1,6 +1,34 @@
 # No Man’s Craft
 
-## Start here · Build 224
+## Start here · Build 229
+
+- Start/Options, P, the gear in God mode and the button on picker wheels all call `toggleMenu` and open the top of the main menu. Closing it restores the wheel, map, map flight or God mode underneath (`settingsReturn` in `flight.js`). Pages, switches and preferences keep that place. A command that acts on the world, such as Co-op or Board ship, calls `leaveOverlay` first. From a wheel opened inside the menu, Start goes to the top of the menu. This replaces the build 211 and 213 notes about Settings.
+
+## Build 228
+
+- `public/bodies.js` is the shared physical layer: hull shapes, hull-to-timber and hull-to-hull contact, momentum exchange and a free rigid body. Timber (`timber-physics.js`), vehicles (`buggy.js`) and animals (`companions.timberBodies`) meet through it. Steering, suspension and animal decisions stay where they were.
+- A vehicle past its balance point switches from suspension to the free body (`topple`, `tumble`) and back once it is on its wheels. `rollAngle` in the existing vehicle record holds the pose, so the save format is unchanged and old trucks load with 0. Ordinary cornering and drifting on the flat never roll it. Roadsters right themselves with their jets and Grapple suspension stays planted.
+- `looseTimber` decides what gives way: one placed log with no joint, fitting, load on top or group. Everything else in a build is solid to a vehicle. Trees and rocks still use the narrower path check in `alpine.deflect`.
+- `source/buggy.h` turns the body about the centre of mass (0.94 m) for every wheeled vehicle. Run `node source/test-bodies.mjs`.
+
+
+
+
+## Build 227
+
+- Wood hits are one dry blow of about 0.2 s, `chop` for a strike or saw pass and `crack` for the blow that goes through. No tones, tails or cloth swishes on wood: earlier versions sounded like paper. See `thck` in `source/foley.py`.
+
+## Build 226
+
+- The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
+- With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
+
+## Build 225
+
+- From about 190 m up, the ground is coloured by overhead pages: 32 by 32 blocks of 1 to 16 m texels baked by `detailRows` in `source/overhead.h` from the close materials, real tree crowns and rooftops. `public/ground-detail.js` keeps them in one wrapped texture array, fills them inside a per-frame time budget and repaints only blocks touched by an edit or moving water. The mesh still supplies height and water. Before this, the ground above 1.2 km switched to generic dark forest sampled at 8 to 32 m vertices.
+- Full detail height in Settings (`perigee.detailHeight`, 500 to 4500 m, 2000 by default, 1000 on phones) sets `detailTop`, where building and tree models stop. It belongs to the computer, not the world file. The software renderer keeps its earlier building range, because its triangle budget is smaller. See `source/test-ground-detail.mjs`.
+
+## Build 224
 
 - Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
 - The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.

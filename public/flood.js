@@ -165,7 +165,7 @@ const waterLab=(()=>{
   const absorbed=m.floodAbsorbed?.()||0
   const volume=v=>v.toLocaleString('en-US',{maximumFractionDigits:1})+' m³'
   $('rainRead').textContent=m.floodLimited()?'Area full · Clear water':
-   'N ↑  ·  '+(shown>161?shown+' m wide · ':'')+volume(m.floodVolume())+(absorbed>=.05?' · '+volume(absorbed)+' soaked in':' total')
+   'N ↑  ·  '+(shown>161?shown+' m · ':'')+volume(m.floodVolume())+(absorbed>=.05?' · '+volume(absorbed)+' soaked in':' total')
  }
  function settings(){
   if(!paused)menu(true)
