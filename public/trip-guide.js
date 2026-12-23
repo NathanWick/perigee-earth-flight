@@ -9,6 +9,7 @@ globalThis.tripGuide=(()=>{
  const pads=()=>typeof pad!=='undefined'&&pad.using
  let next=null
  function go(name,x,y){
+  if(gap(x,y)>reach)return notify('Too far to ride · '+far(gap(x,y)))
   if(journeys.go(s,{name,stops:[{x,y}]})){openPanel('');notify('Off to '+name+' · Steer to take over')}
  }
  function place(name,x,y,option={}){
@@ -59,7 +60,7 @@ globalThis.tripGuide=(()=>{
   if(last?.stops.length)list.push({name:'Carry on',icon:'pin',note:last.name,choose(){
    if(journeys.go(s,{...last,begun:true})){openPanel('');notify('On the way · '+last.name)}
   }})
-  if(civic.mapped)list.push({name:'Zoo tour',art:art.wheel('animals'),note:'Past every animal · About 12 minutes',children:tourRing()})
+  if(civic.mapped)list.push({name:'Zoo tour',art:()=>art.portrait(13),note:'Past every animal · About 12 minutes',children:tourRing()})
   if(pin)list.push(place('Map pin',pin.x,pin.y,{icon:'pin'}))
   for(const [id,name,photo] of [['wildpark','Wildhaven Zoo','park'],['city','Juniper City','city'],['farms','Terrace Farms','farms']]){
    const p=civic.places.find(p=>p.id===id)
@@ -68,9 +69,9 @@ globalThis.tripGuide=(()=>{
   list.push(place('Pinecrest',0,-34,{art:art.photo('zoo')}))
   const [e,n,d]=surfaceDelta(s,s.ship.lat,s.ship.lon)
   if(d<reach){const [x,y]=spot();list.push(place('My ship',x+e*(1-9/Math.max(9,d)),y+n*(1-9/Math.max(9,d)),{art:art.wheel('groupPilot')}))}
-  if(civic.mapped)list.push({name:'Zoo animals',art:art.wheel('animals'),note:'Stop beside any animal',
+  if(civic.mapped)list.push({name:'Zoo animals',art:()=>art.portrait(14),note:'Stop beside any animal',
    children:panelDial.pens(p=>place(species[p.type],p.x,p.y-12.65))})
-  list.push({name:'Pick on the map',art:art.wheel('map'),note:'Pin a spot, then ride there',choose:()=>openPanel('chartPanel')})
+  list.push({name:'Pick on the map',art:art.wheel('map'),note:'Move the map to a spot, then ride there',choose:()=>$('openChart').click()})
   return list
  }
  function open(){

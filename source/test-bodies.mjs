@@ -233,3 +233,14 @@ game.kit.dynamics.clear()
 const busy=cost()
 console.log('Real timber: loose log, joined wall, parked truck, save, roof passed',{driveMs:open.toFixed(3),beside200Logs:busy.toFixed(3)})
 assert(busy<1,'driving near a build stays well inside a frame')
+
+// A rail stored on edge, with its length as the width or the thickness, is the
+// same rail. It used to reach as an invisible wall across the open lane.
+{
+ const kit=Function(source('bodies')+';return physicalBodies')(),geo=Function(source('joinery')+';return createJoinery()')()
+ const hull=kit.hull({x:3,y:-4.7,z:0,yaw:-1.17,pitch:0,roll:0,length:2.8,width:1.36,low:.12,high:2.3})
+ const along=[-10,0,.81,10,0,.81,.065,0,4,0,1,0,.08],wide=[0,0,.75,0,0,.88,10,0,4,1,0,0,.08],thick=[0,0,.75,0,0,.88,.08,0,4,0,1,0,10]
+ const gaps=[along,wide,thick].map(p=>kit.member(hull,p,geo.bounds,3)?.gap)
+ assert(gaps[0]>1.5,'the rail is two metres away');for(const g of gaps)assert(Math.abs(g-gaps[0])<.05,'one rail, three ways to store it: '+gaps)
+ console.log('Rails stored on edge have the same outline')
+}

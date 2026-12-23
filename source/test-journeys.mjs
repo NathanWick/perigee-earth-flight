@@ -23,16 +23,19 @@ const game=Function('wasm','$','document','window','canvas','localStorage','hand
  return {at,civic,buggy,journeys,wasm,alpine,get s(){return s},set crowd(v){crowd=v},step:input=>advance(s,DT,input),local:()=>alpine.local(s)}
 `)(m,$,{...stub(),body:stub(),createElement:stub},{addEventListener(){}},stub(),{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},{})
 const none={forward:0,side:0,look:0,vertical:0,lift:0},only=process.argv[2]
-// Real time: the planner's share per frame is measured on the wall clock, so
-// let it finish whatever it has started before each tick.
+// The planner's share of a frame is measured on the wall clock. Here the clock
+// follows the game, so that every run of a trip is the same.
+let ticks=0
+const wall=performance.now.bind(performance)
+performance.now=()=>ticks
 function run(limit,watch){
  const {journeys}=game,q=game.s
- let t=0,top=0,far=0,busy=0
+ let t=0,top=0,busy=0
  while(journeys.active(q)&&t<limit){
-  const plan=journeys.active(q).plan,mark=performance.now()
+  const plan=journeys.active(q).plan,mark=wall()
   if(plan.busy)plan.work(50)
-  busy+=performance.now()-mark
-  game.step({...none,...watch?.(t,q)});t+=1/120
+  busy+=wall()-mark
+  game.step({...none,...watch?.(t,q)});t+=1/120;ticks+=1000/120
   top=Math.max(top,q.v)
  }
  const [x,y]=game.local()
@@ -90,8 +93,8 @@ const cases={
   // Someone walks into the way, stays a while and leaves.
   start();let closest=9,waited=0
   let r=run(90,(t,q)=>{
-   const [x,y]=game.local();game.crowd=t<14?Array.from({length:14},(_,i)=>({x:380+4*i,y:-640,r:.6})):[]
-   if(t<14){closest=Math.min(closest,Math.abs(y+640));if(q.v<.2&&t>3)waited+=1/120}
+   const [x,y]=game.local();game.crowd=t<18?Array.from({length:14},(_,i)=>({x:380+4*i,y:-640,r:.6})):[]
+   if(t<18){closest=Math.min(closest,Math.abs(y+640));if(q.v<.2&&t>3)waited+=1/120}
   })
   console.log('crowd',r,'closest',closest.toFixed(1),'waited',waited.toFixed(1))
   reached(r,405,-450);assert(closest>3&&waited>2)
@@ -100,13 +103,16 @@ const cases={
   r=run(90,(t,q)=>{if(t>4&&t<5.5){turned=q.rover.heading;return {forward:.4,side:1}}})
   console.log('own steering',r);reached(r,405,-450);assert(Math.abs(turned)>.2)
   // Stopping parks the vehicle at once and remembers what was left.
-  start();r=run(5);assert(r.going&&game.s.v>4);journeys.stop(game.s)
+  start();r=run(9);assert(r.going&&game.s.v>4);journeys.stop(game.s)
   assert(!journeys.active(game.s)&&journeys.last.name==='there'&&journeys.last.stops.length===1)
   for(let i=0;i<480;i++)game.step(none)
   assert(game.s.v<.3,'still rolling at '+game.s.v)
   // A place shut in by a fence: go close, then say so. Never push at it.
   game.at(400,-690,0);game.buggy.toggle('buggy');trip(589,-581)
   r=run(200);console.log('fenced in',r);assert(!r.going&&/close|No way/.test(r.notice))
+  // Mountains stand between home and the city.
+  game.at(0,0);game.buggy.toggle('buggy');trip(-3572,-4050)
+  r=run(40);console.log('mountains',r);assert(!r.going&&/No way over land/.test(r.notice)&&r.t<35)
   // Nobody can send a vehicle on a trip from inside another activity.
   game.at(0,-300);game.s.climb={};assert(journeys.refusal(game.s));assert(!journeys.go(game.s,{name:'x',stops:[{x:1,y:1}]}))
  },

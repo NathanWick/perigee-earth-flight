@@ -1396,7 +1396,7 @@ float mountains(vec2 p,float base){
   globalThis.mapPin=()=>pinned
   $('geoRide').onclick=()=>{
    if(!target||$('geoRide').hidden)return
-   globalThis.tripGuide?.go(target[0]==='Map point'?'the pin':target[0],target[1],target[2])
+   globalThis.tripGuide?.go(target[0]==='Map point'?'Your pin':target[0],target[1],target[2])
   }
   $('geoGo').onclick=()=>{
    if(journey)return
