@@ -42,6 +42,7 @@
 - L2 and R2 zoom in God mode exactly as on the map, never act. A uses the power. `button(id)` in `god.js` names the key for each on-screen button: keep it beside `padInput` and change both together.
 - `world-events.js` holds one `plan` (up to eight, 48 bodies, one storm and one tsunami). X adds the disaster in hand (`add`), Y takes the last one out, and menus never lose it. `forget()` clears it when the world changes. Nothing starts until `commit`, which `descend` in `god.js` calls on the way down, so any way of going down starts the plan.
 - `schedule` sets the landing times: 7 s to look around, then one every 6 s in the order placed, or all in the same second. A single disaster keeps its long approach. From above (X at the pin) the same plan runs as quick casts with one undo each.
+- Holding RB turns the D-pad into time (← →), Fly here (↑) and Clouds (↓) everywhere in God mode and on the map, so a tap of RB acts on release.
 - RB opens the pin (`locked`). `suggest` puts it on dry land outside every danger with a clear view, and `slide` moves the map there. With no plan and something already happening, RB goes to watch that. `adopt` moves a running event to the new player object.
 - `follow` turns the camera to whatever lands next until the player looks away. `lead` is the event with a body that opens the engine's list. `showerPose` takes volcanoes (kind 3) as well.
 - Run `node source/test-world-events.mjs`, `node source/test-god-mode.mjs` and `node source/test-lessons.mjs`.

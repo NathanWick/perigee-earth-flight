@@ -129,6 +129,16 @@ godMode.pad({11:true},[],0,0,.016);run(1)
 assert.equal(godMode.camera.pitch,Math.PI/2)
 assert.equal(godMode.camera.lon,target)
 assert.equal(godMode.camera.yaw,0)
+{
+ // Held, RB gives the D-pad to Clouds and Fly here and never changes the tool.
+ let shown='true'
+ $('godClouds').setAttribute=(_,v)=>shown=v
+ const tool=$('godSection').textContent,sky=()=>shown,before=sky()
+ const chord=()=>{godMode.pad({5:true},{5:true},0,0,.016);godMode.pad({13:true},{5:true,13:true},0,0,.016);godMode.pad([],[],0,0,.016);run(1)}
+ chord();assert.notEqual(sky(),before);chord();assert.equal(sky(),before)
+ assert.equal($('godSection').textContent,tool)
+ assert.deepEqual(['godFly','godClouds'].map(godMode.button),['RB + ↑','RB + ↓'])
+}
 const original=m.terrainLevel(0,128)
 godMode.pad({7:true},{7:true},0,0,.016);run(8);godMode.pad([],[],0,0,.016);run(1)
 $('godUndo').onclick();run(20)

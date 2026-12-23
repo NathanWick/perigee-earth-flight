@@ -275,6 +275,8 @@ globalThis.godMode=(()=>{
    case 'godToggle':return !editing?readOnly?'':'LB':padPowers()?'B':menuOpen&&!lastAction?'B':''
    // L3 is the safety switch while a disaster is in hand.
    case 'godSitesToggle':return disaster&&!events?.locked?pad.touchpad?'Touchpad':'':'L3'
+   case 'godFly':return readOnly?'':'RB + ↑'
+   case 'godClouds':return 'RB + ↓'
    case 'godHome':return wheel||terrain&&tool===5||disaster?'':'X'
    case 'godBack':return editing?'L3 + R3':'B'
    case 'godParent':return padPowers()?busy?'':'LB':'B'
@@ -427,7 +429,7 @@ globalThis.godMode=(()=>{
  Array.from($('levelOptions').children).forEach((b,i)=>b.onclick=()=>gradeOptions(i))
  const brushDial=createActionDial($('godActions'),$('godApply'))
  const refs=Array.from($('levelOptions').children)
- let brushShoulder=false,brushUsed=false,nextBrush=false
+ let brushShoulder=false,brushUsed=false,nextBrush=''
  const mainBrush=['brushTools','godBig','godUndo','godSmall'].map($)
  const marks=['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   'M12 4v16M4 12h16','M9 4 3 10l6 6M4 10h10a6 6 0 0 1 6 6v4','M4 12h16',
@@ -1025,17 +1027,23 @@ globalThis.godMode=(()=>{
   // The triggers only ever zoom, with or without a power in hand.
   if(!!btn[6]!==!!btn[7])zoomBy((btn[6]?1:-1)*dt*2.1)
   zoomPressed=!!btn[7]&&!btn[6]&&!transition
-  // A tap cycles brushes on release. A time chord never changes tools.
-  if(dial()&&edge[5]&&!transition&&!btn[14]&&!btn[15])return switchLayout()
   if(edge[11]&&btn[4]&&!transition){$('godClouds').onclick();return}
-  if(edge[5])nextBrush=editing&&!transition&&!dial()&&(tool<6||tool===6&&!globalThis.worldEvents?.locked)
+  // A tap of RB acts on release. Held, it turns the D-pad into time,
+  // Fly here and Clouds, with or without a power in hand.
+  if(edge[5])nextBrush=!editing||transition?'':dial()?'layout':tool<6||tool===6&&!globalThis.worldEvents?.locked?'tool':''
   if(btn[5]&&(edge[14]||edge[15])){
-   nextBrush=false
+   nextBrush=''
    if(playControls.clockStep(edge[15]?1:-1))return
   }
+  if(btn[5]&&(edge[12]||edge[13])){
+   nextBrush=''
+   return edge[12]?flyHere():$('godClouds').onclick()
+  }
   if(!btn[5]&&nextBrush){
-   nextBrush=false
-   if(editing&&!transition&&!dial()&&tool<6)select((tool+1)%6)
+   const layoutTap=nextBrush==='layout'
+   nextBrush=''
+   if(layoutTap){if(dial()&&!transition)switchLayout()}
+   else if(editing&&!transition&&!dial()&&tool<6)select((tool+1)%6)
    else if(tool===6)lookout()
   }
   if(stickLatch){
