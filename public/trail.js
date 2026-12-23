@@ -344,6 +344,7 @@ const trail=(()=>{
   checkPatients()
   m.clearRemains?.();m.clearPlaced?.()
   globalThis.fieldItems?.populate(m,bodies,x,y,push)
+  if(!online()&&typeof buggy!=='undefined')buggy.obstruct?.(m,near=>typeof companions!=='undefined'&&companions.timberBodies?.(near)||[])
   if(globalThis.fieldItems?.priority){stopBeam();holding=null;fieldcraft.releaseAxe?.()}
   const terrainRev=bodies.length?m.worldRevision():0
   for(const b of bodies){

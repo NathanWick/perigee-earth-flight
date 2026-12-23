@@ -593,7 +593,7 @@ const fieldcraft=(()=>{
   if(!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return
   globalThis.instruments?.hit(hit.point,hit.rock?4:5)
   if(hit.rock)debris={a:hit.x-.5,b:hit.y-.5,z:hit.point[2],kind:2,time:s.time}
-  sound(hit.rock?470:180,.16,.07)
+  if(audio)trailSound(hit.rock?'shatter':'chop',hit.rock?1.08:1.3)
   brush=tree=null
  }
  // A material is sampled at the first solid intersection. Refine the
@@ -669,7 +669,6 @@ const fieldcraft=(()=>{
    if(forge.mineFace(t)){
     debris={a:t.i-.5,b:t.j-.5,z:t.z,kind:Math.min(3,t.id),time:s.time}
     globalThis.instruments?.hit([t.i,t.j,t.z],t.id)
-    sound([0,675,485,1110,320][t.id]||240,.17,.095)
    }
    return
   }
@@ -680,7 +679,11 @@ const fieldcraft=(()=>{
   if(!forge.campEdit(a,b,0,hits>=3?55:57+hits,extraction))return
   debris={a,b,z,kind,time:s.time}
   globalThis.instruments?.hit([a+.5,b+.5,z],kind)
-  sound(([0,895,630,1380][kind]||930)*(hits>=3?.52:1-hits*.075),.22,.085);sound(156,.14,.06)
+  // Copper, iron and quartz ring at different pitches. The third blow frees it.
+  if(audio){
+   trailSound('ore',[1,1,.84,1.22][kind]||1)
+   if(hits>=3)trailSound('shatter',1.12)
+  }
   let gem
   if(hits>=3){
    const source=[scope(),'outcrop',a,b].join('/')
@@ -916,8 +919,9 @@ const fieldcraft=(()=>{
      plan.pose.some((v,i)=>v!==shop.pose(t)[i])){
    releaseAxe();notify('Cut stopped · Aim again');return
   }
-  sound(plan.tool===3?310:540,.1,.04)
   if(++swing.done<plan.passes){
+   // Every pass bites. The last one goes through with the heavier blow.
+   if(audio)trailSound('chop',1.03-.02*swing.done)
    t.kerf={cm:target.cm,label:plan.label,done:swing.done,until:s.time+6}
    return
   }
@@ -1079,7 +1083,48 @@ const fieldcraft=(()=>{
  }
  const dynamics=shop&&typeof timberPhysics==='function'?timberPhysics(geo,shop,beams,()=>m,saveMotion,list=>{
   if(rafts?.afloat(list))forge.campEdit(...list[0].ids,[13,list.length],234)
- },near=>typeof companions!=='undefined'?companions.timberBodies?.(near):null):null
+ },near=>[...(typeof companions!=='undefined'&&companions.timberBodies?.(near)||[]),
+  ...(typeof buggy!=='undefined'&&buggy.bodies?.(near)||[])]):null
+ // What a vehicle can run into. A joined, fitted or loaded piece belongs to
+ // a build and holds. A single log lying free gives way.
+ function hullTimber(x,y,range,z){
+  const list=[]
+  for(const t of beams.values()){
+   if(t.stage!==3||t.board||t.rig||t.loose||lifted(t))continue
+   const p=t.pose,r=range+p[6]+(p[12]||0)
+   if(Math.min(p[0],p[3])>x+r||Math.max(p[0],p[3])<x-r||Math.min(p[1],p[4])>y+r||Math.max(p[1],p[4])<y-r||
+      Math.min(p[2],p[5])>z+r+4||Math.max(p[2],p[5])<z-r)continue
+   list.push(t)
+  }
+  return list
+ }
+ function looseTimber(t){
+  if(!dynamics||scope()||t.group||t.item||t.hinge||t.control||t.rig||t.board||t.stock||!t.placed||t.stage!==3)return false
+  const p=t.pose,axis=geo.unit(geo.span(p))
+  if(Math.abs(axis[2])>.5)return false
+  if(t.bearing?.pose===p&&t.bearing.count===beams.size&&t.bearing.until>s.time)return t.bearing.free
+  let free=true
+  const size=p[6]+(p[12]||0)
+  for(const o of beams.values()){
+   if(o===t||o.stage!==3)continue
+   const q=o.pose,r=size+q[6]+(q[12]||0)+.05
+   if(q[2]+q[5]<=p[2]+p[5]||Math.min(q[2],q[5])>Math.max(p[2],p[5])+r||
+      Math.min(q[0],q[3])>Math.max(p[0],p[3])+r||Math.max(q[0],q[3])<Math.min(p[0],p[3])-r||
+      Math.min(q[1],q[4])>Math.max(p[1],p[4])+r||Math.max(q[1],q[4])<Math.min(p[1],p[4])-r)continue
+   if(geo.touching(p,q,.035)){free=false;break}
+  }
+  t.bearing={pose:p,count:beams.size,until:s.time+.5,free}
+  return free
+ }
+ function driveOver(t,x,y,z,line,rise){
+  const p=t.pose,axis=geo.unit(geo.span(p)),{axes,extent}=geo.bounds(p)
+  const tall=extent([0,0,1])-.5*Math.abs(p[5]-p[2])
+  const top=Math.abs(axis[2])>.6?Math.max(p[2],p[5]):z+tall
+  if(top<=line+rise)return true
+  // A sloping deck lifts the nose before it lifts the wheels.
+  return !!p[12]&&Math.abs(axes[2][2])>.72&&Math.abs(axes[2][2])<.997&&top<=line+1.15
+ }
+ const strikeTimber=(t,...hit)=>looseTimber(t)?dynamics.strike(t,...hit):null
  // Wake the changed members and anything they were supporting. Keep
  // unrelated saved structures asleep, even after a full journal replay.
  function prepareWood(x,y,z,op){
@@ -1610,7 +1655,6 @@ const fieldcraft=(()=>{
    if(!forge.campEdit(...t.ids,[16,p.tool,p.option,t.cm],234))return
    if(t.stage!==4)return notify('Wood changed · Select again')
    if(audio)trailSound(p.tool?'chop':'crack')
-   sound([940,690,510][p.tool],.29,.07)
    notify(p.tool===0?p.poses.length+' separate pieces · Lift one at a time':p.tool===1?'Square beam ready':'Turned wood ready')
    moving=preview=tree=focus=null
    return
@@ -2170,7 +2214,9 @@ const fieldcraft=(()=>{
    const fitted=cutPlacement(b,aim.hit)
    if(fitted)return fitted
   }
-  let plan=coursePlan(b,placement(x,y,b,aim))
+  const placed=placement(x,y,b,aim)
+  if(placed?.doorFit)return placed
+  let plan=coursePlan(b,placed)
   if(courseChoice&&(courseChoice.item!==b||courseChoice.rail!==plan.course))courseChoice=null
   const wall=wallOpening(b,plan)
   if(wall)return wall
@@ -2619,6 +2665,51 @@ const fieldcraft=(()=>{
   if(b.lock)plan.problem=checkFootprint(plan,b)
   return plan
  }
+ // Hang a carried door in the doorway under the reticle. A fresh door is
+ // built to the opening. A finished one keeps its size and must fit it.
+ function doorFit(x,y,b,aim){
+  const item=b.source?.item
+  if(fine||snapMode!=='Auto'||b.nudge||b.lock||b.pin||b.single||
+     !(b.source?item?.key==='door'&&shop.parts(b.source).length===item.list.length&&shop.intact(b.source,item.list.map((_,i)=>i)):supplies[b.kind-1]?.[0]==='door'))return
+  aim??=carryRay(x,y,b)
+  const feet=s.feet??c[21],target=beamTarget(x,y,b)
+  const skip=b.source&&!b.copy?new Set(shop.parts(b.source)):null
+  let bay,best=Infinity
+  for(const q of shop.doorways(x,y,feet,foot,buildReach()-.5,skip)){
+   const side=geo.cross(q.up,q.along),center=geo.add([q.x,q.y,q.z],geo.scale(q.up,q.height/2))
+   const run=geo.dot(aim.ray,side),depth=geo.dot(geo.sub(center,aim.from),side)/(run||1e-9)
+   const point=geo.sub(geo.add(aim.from,geo.scale(aim.ray,depth)),center)
+   const through=depth>0&&depth<buildReach()+5&&Math.abs(geo.dot(point,q.along))<q.width/2+.35&&Math.abs(geo.dot(point,q.up))<q.height/2+.5
+   const near=Math.hypot(target.X-q.x,target.Y-q.y)
+   if(!through&&near>1.15)continue
+   const score=(through?0:2)+Math.hypot(q.x-x,q.y-y)*.1+near*.2
+   if(score<best){best=score;bay=q}
+  }
+  if(!bay)return
+  // Face the pull toward the builder. Turn hangs it from the other side.
+  const {along}=bay,front=(x-bay.x)*along[1]-(y-bay.y)*along[0]>0
+  const flip=front===!!b.flipDoor?-1:1
+  const yaw=Math.round(Math.atan2(-along[1]*flip,along[0]*flip)*360/tau*1000)/1000
+  const tilt=Math.round(Math.asin(along[2]*flip)*360/tau*1000)/1000,base=bay.z
+  let plan
+  if(!b.source){
+   const stock=geo.doorStock(bay.width,bay.height)
+   if(!stock)return
+   plan=planBuild(bay.x,bay.y,{...b,...stock},0,bay.wall.pose,{yaw,tilt,roll:0,base})
+  }else{
+   const list=item.list.map(u=>u===b.source?b.pose:u.pose),[p,q]=list
+   // Rotate the finished frame, including one that already leans.
+   const target=geo.rotation(yaw,tilt,0),own=geo.unit(geo.sub(q.slice(0,3),p.slice(0,3))),post=geo.unit(geo.span(p)),back=geo.cross(post,own)
+   const [turn,pitch,roll]=geo.angles(v=>target([geo.dot(v,own),geo.dot(v,back),geo.dot(v,post)])).map(n=>Math.round(n*1000)/1000)
+   const rotate=geo.rotation(turn,pitch,roll),foot=geo.scale(geo.add(p.slice(0,3),q.slice(0,3)),.5)
+   const center=geo.add([bay.x,bay.y,base],rotate(geo.sub(geo.mid(b.pose),foot)))
+   plan=planBuild(center[0],center[1],b,0,bay.wall.pose,{yaw:turn,tilt:pitch,roll,base:center[2]})
+   const width=Math.hypot(...geo.sub(q.slice(0,3),p.slice(0,3)))+p[6]+q[6]
+   if(Math.hypot(...geo.span(p))>bay.height+.02)plan.problem='Door is too tall · Craft a new one to fit'
+   else if(width>bay.width+.01)plan.problem='Door is too wide · Craft a new one to fit'
+  }
+  return {...plan,doorFit:true,support:bay.wall,seat:bay.wall.pose,mode:'Doorway',joint:geo.add([bay.x,bay.y,base],geo.add(geo.scale(along,-bay.width/2),geo.scale(bay.up,bay.height/2)))}
+ }
  function placement(x,y,b,aim){
   if(b.project){
    b.project.problem=projectProblem(b)
@@ -2628,6 +2719,8 @@ const fieldcraft=(()=>{
    b.room.problem=supply()<b.room.cost?'Need '+b.room.cost+' logs':checkFootprint(b.room,b)
    return b.room
   }
+  const hung=geo&&shop&&doorFit(...alpine.local(s),b,aim)
+  if(hung)return hung
   // Match startGrip's simulation position, including between display frames.
   if(!fine&&b.grip&&(snapMode==='Auto'||snapMode==='Off'))return dragPlacement(...alpine.local(s),b,aim)
   if(aim?.hit&&shop.isPost(aim.hit.t)){
@@ -2970,7 +3063,7 @@ const fieldcraft=(()=>{
  }
  // Animations live on the members they actually move. Only the final
  // state belongs to the world journal. Replaying a save never starts a sound.
- let sitting=null,measured=null,gesture=null
+ let sitting=null,measured=null,gesture=null,nearDoor=null
  const actionsByItem={
   craftTable:'Craft',workTable:'Craft',fieldTable:'Craft',
   hallTable:'Craft',trestle:'Craft',sideTable:'Craft',lowTable:'Craft',potting:'Craft',writing:'Craft',
@@ -3111,10 +3204,62 @@ const fieldcraft=(()=>{
   siteHint=brush=tree=null;save()
   return true
  }
+ // Doors and gates answer to a nearby walker, without a precise aim at
+ // one board. The range is what an outstretched arm and a step can cover.
+ const doorReach=2.1
+ const swings=use=>!!use?.hinge||use?.control?.label==='gate'
+ const leafOf=use=>{
+  const {list}=use.actor.item
+  return use.hinge?list.filter(u=>u?.hinge===use.hinge):use.control.ids.map(i=>list[i])
+ }
+ function doorRange(use){
+  const [x,y]=alpine.local(s),z=(s.feet??c[21])+(s.jump||0)
+  let range=Infinity
+  for(const u of leafOf(use)){
+   const p=u.pose
+   if(Math.min(p[2],p[5])>z+2.4||Math.max(p[2],p[5])<z-.6)continue
+   const [a,b]=nearestOn(p,x,y)
+   range=Math.min(range,Math.hypot(a-x,b-y))
+  }
+  return range
+ }
+ // Score one door for the frame. Look toward the leaf or toward the bay
+ // it closes, so an open door can be shut from the middle of its doorway.
+ function considerDoor(t,x,y,best){
+  const p=t.pose
+  if(Math.abs(p[0]-x)>6||Math.abs(p[1]-y)>6)return best
+  const use=shop.mechanism(t)
+  if(!use||use.actor!==t||!swings(use))return best
+  const range=doorRange(use)
+  if(range>doorReach)return best
+  const leaf=leafOf(use).map(u=>geo.mid(u.pose)),n=leaf.length
+  const places=[[leaf.reduce((sum,q)=>sum+q[0],0)/n,leaf.reduce((sum,q)=>sum+q[1],0)/n]]
+  if(use.hinge)places.push(geo.mid([...geo.mid(t.item.list[0].pose),...geo.mid(t.item.list[1]?.pose||t.item.list[0].pose)]))
+  const facing=Math.max(...places.map(([a,b])=>{
+   const d=Math.hypot(a-x,b-y)
+   return d<.45?.6:((a-x)*Math.sin(s.yaw)+(b-y)*Math.cos(s.yaw))/d
+  }))
+  const score=range+1.5*(1-facing)
+  if(facing<.42||best&&best.score<=score)return best
+  return {t,score}
+ }
+ // The aimed object keeps priority when it has its own action in reach.
+ function currentUse(){
+  const use=focus&&itemUse(focus)
+  const door=nearDoor?.t
+  if(door&&door!==focus&&!swings(use)&&!binding()&&!marked&&!carrying()){
+   const [x,y]=alpine.local(s),[a,b]=use?nearestOn(focus.pose,x,y):[]
+   const idle=!use||/^(Measure|Hide size)$/.test(use.label)||Math.hypot(a-x,b-y)>2.6
+   const open=idle&&!shop.rackState(focus)&&itemUse(door)
+   if(swings(open))return {t:door,use:open,near:true}
+  }
+  return use?{t:focus,use}:null
+ }
  function itemUse(t){
   if(!t?.item||t.stage!==3||marked||carrying())return
   const {item}=t
   const mech=shop.mechanism(t)
+  if(mech&&swings(mech)&&!(doorRange(mech)<=doorReach))return
   if(mech&&item.key==='well'&&globalThis.plumbing&&!globalThis.groundId&&typeof room!=='undefined'&&!room)
    return {...mech,label:'Well & hose'}
   if(mech)return mech
@@ -3157,21 +3302,23 @@ const fieldcraft=(()=>{
    if(actor.motion&&s.time<actor.motion.end)return
    const seat=pulse&&t.item.seat!=null?t.item.list[t.item.seat]:null
    if(seat&&sitDown(seat)!==true)return
-   const open=!h.open
+   const open=!h.open,door=swings(use)
+   if(door&&!open&&doorBlocked(use))return notify('Step clear of the doorway')
    if(!pulse){
-    const edit=hinge?shop.payload(actor,5):[26,+open]
+    const edit=hinge?shop.payload(actor,5,...(open&&openToward(use)?[1]:[])):[26,+open]
     if(!forge.campEdit(...actor.ids,edit,234)||h.open!==open)return
    }
    const list=hinge?shop.parts(actor).filter(u=>u.hinge===hinge):control.ids.map(i=>t.item.list[i])
-   const duration=pulse?2.4:control?.mode==='slide'?.34:.48
-   const start=s.time+(seat?sitting.approach+.39:0)
+   const duration=pulse?2.4:control?.mode==='slide'?.34:.44
+   // The glove takes hold of a door first. The leaf follows the hand.
+   const wait=door?.1:0,start=s.time+(seat?sitting.approach+.39:wait)
    const motion={actor,h,open,start,end:start+duration,duration}
    for(const u of list)u.motion=motion
    if(t.item.key==='belfry'){
     for(const f of [392,784,1177])sound(f,2,.09)
    }else sound(pulse?236:open?335:225,.14,.043)
    dirty=true
-   if(!seat)gesture={start:s.time,actor}
+   if(!seat)gesture={start:s.time,actor,grip:pulse?null:gripFor(use),end:pulse?.48:wait+duration*.62}
    return
   }
   if(use.seat)return sitDown(use.seat)
@@ -3197,11 +3344,61 @@ const fieldcraft=(()=>{
      u.group!==a.actor.group||u.stage!==3){
    delete u.motion;return u.pose
   }
-  if(s.time<a.start)return u.pose
-  const t=(s.time-a.start)/a.duration,ease=progress(a),h=a.h
+  const h=a.h
+  if(s.time<a.start&&(h.mode==='rock'||h.mode==='pulse'))return u.pose
+  const t=(s.time-a.start)/a.duration,ease=progress(a)
   const amount=h.mode==='rock'?Math.sin(t*Math.PI*6)*(1-t)**1.4:
    h.mode==='pulse'?ease:(a.open?-1:1)*(1-ease)
-  return shop.motionPose(u.pose,h.axis||h.ends,h.angle??Math.PI/2,amount)
+  return shop.motionPose(u.pose,h.axis||h.ends,h.angle??(h.back?-1:1)*Math.PI/2,amount)
+ }
+ // Swing a hinged leaf away from whoever opens it, unless something
+ // stands on that side only.
+ function openToward(use){
+  const h=use.hinge,leaf=leafOf(use),grip=leaf.find(u=>!u.pose[12])
+  if(!grip)return false
+  const [x,y]=alpine.local(s),out=geo.unit(geo.span(grip.pose))
+  const behind=geo.dot(geo.sub([x,y,0],[grip.pose[0],grip.pose[1],0]),[out[0],out[1],0])<-.1
+  const own=new Set(shop.parts(use.actor).filter(u=>u.item===use.actor.item))
+  const near=[...beams.values()].filter(u=>u.stage===3&&!own.has(u)&&Math.abs(u.pose[0]-x)<9&&Math.abs(u.pose[1]-y)<9)
+  const blocked=back=>leaf.some(u=>{
+   const p=shop.motionPose(u.pose,h.ends,Math.PI/2,back?-1:1)
+   return near.some(q=>geo.touching(p,q.pose,-.03))
+  })
+  return behind!==(blocked(behind)&&!blocked(!behind))
+ }
+ // Never shut a door through the person standing in it.
+ function doorBlocked(use){
+  const h=use.hinge||use.control,[x,y]=alpine.local(s),z=(s.feet??c[21])+(s.jump||0)
+  return leafOf(use).some(u=>{
+   const p=shop.motionPose(u.pose,h.axis||h.ends,h.angle??(h.back?-1:1)*Math.PI/2,-1)
+   if(Math.min(p[2],p[5])>z+1.78||Math.max(p[2],p[5])<z+.2)return false
+   const [a,b]=nearestOn(p,x,y)
+   return Math.hypot(a-x,b-y)<p[6]+.14
+  })
+ }
+ // Find what the glove holds: this side's pull, a drawer knob, or the free
+ // edge of a plain leaf. Keep the choice for the whole swing.
+ function gripFor(use){
+  const {item}=use.actor
+  if(use.hinge){
+   const [x,y]=alpine.local(s),pulls=leafOf(use).filter(u=>!u.pose[12])
+   const facing=u=>{
+    const out=geo.unit(geo.span(u.pose))
+    return geo.dot(geo.sub([x,y,0],[u.pose[0],u.pose[1],0]),[out[0],out[1],0])
+   }
+   const u=pulls.sort((a,b)=>facing(b)-facing(a))[0]
+   if(!u)return
+   return facing(u)>-.12?{u,f:.85}:{u,f:-1.35}
+  }
+  const list=use.control.ids.map(i=>item.list[i])
+  if(!swings(use))return {u:list.at(-1),f:.5}
+  const pivot=use.control.axis
+  let best,far=-1
+  for(const u of list)for(const f of [0,1]){
+   const p=geo.at(u.pose,f),d=Math.hypot(p[0]-pivot[0],p[1]-pivot[1])-Math.abs(p[2]-pivot[2]-1)*.5
+   if(d>far){far=d;best={u,f}}
+  }
+  return best
  }
  // Probe once per wheel, not once per spoke. The moving water that turns
  // the paddles remains in the channel. Only the pump intake spends water.
@@ -3656,9 +3853,9 @@ const fieldcraft=(()=>{
    if(globalThis.fieldItems?.use())return true
    const rack=shop?.rackState(focus)
    if(rack)return rackUse(rack,!!rack.loads.length)
-   const use=itemUse(focus)
-   if(!use)return false
-   useFurniture(focus,use);return true
+   const target=currentUse()
+   if(!target)return false
+   useFurniture(target.t,target.use);return true
   }
   if(!axeOut()||sitting)return false
   if(carrying()&&k==='KeyJ'&&!preview&&!fine)preview=planBeam(...alpine.local(s),carrying())
@@ -3937,7 +4134,7 @@ const fieldcraft=(()=>{
   return !!focus&&(wood===focus||wood?.stock&&focus.stock&&wood.key===focus.key)
  }
  function woodFrame(x,y,on){
-  cutHint=focus=preview=null
+  cutHint=focus=preview=nearDoor=null
   if(repeatLayer)layerTarget()
   if(!stems)return
   let n=0,best=1e6
@@ -4051,8 +4248,10 @@ const fieldcraft=(()=>{
    }
    nearby=bands.flat()
   }
+  const reaching=on&&geo&&!b&&!marked&&!binding()&&!sitting&&!s.wings&&!s.swim&&!(s.jump>.1)
   for(const t of nearby){
    if(t.stage!==3)continue
+   if(reaching&&(t.hinge||t.control?.label==='gate'))nearDoor=considerDoor(t,x,y,nearDoor)
    let p=t.motion?furniturePose(t):settlingPose(t)
    if(t.control&&t.item?.key==='wheel'&&Math.abs(x-p[0])<woodRange&&Math.abs(y-p[1])<woodRange)p=wheelPose(t,p)
    if(t.group)t.row=-1
@@ -4196,7 +4395,7 @@ const fieldcraft=(()=>{
     tree.cm=swing.tree.cm;tree.point=swing.tree.point;tree.half=swing.tree.half
    }
    if(sawActive())tree.saw=stillFocused(swing?.tree?.wood)?swing.tree.saw:sawPlan(tree)
-   const crosscut=!sawActive()||!!(focus.group&&tree.saw)
+   const crosscut=!gesture&&(!sawActive()||!!(focus.group&&tree.saw))
    stems[16*selected+14]=!crosscut?0:tree.half?.5:tree.cm/focus.cm
    if(crosscut&&focus.group&&tree.cm&&!tree.single){
     const cut=geo.plane(focus,tree.half?focus.cm/2:tree.cm)
@@ -4331,7 +4530,7 @@ const fieldcraft=(()=>{
   }
  })
  function clear(){
-  sitting=measured=gesture=null
+  sitting=measured=gesture=nearDoor=null
   for(const d of buried)drops.push(d)
   buried.length=0
   transfers.clear();rackFlight=null
@@ -4471,7 +4670,7 @@ const fieldcraft=(()=>{
   else if(op===56){farm.add(k);m.fieldEdit(x,y,op)}
  }
  function travel(id){
-  sitting=measured=gesture=null
+  sitting=measured=gesture=nearDoor=null
   bolt=null
   if(id!==undefined){burning.clear();dynamics?.flush()}
   tinder=null
@@ -4644,7 +4843,6 @@ const fieldcraft=(()=>{
   if(depth<0){releaseAxe();return notify('No room for new marks')}
   const fall=depth>=.9999
   globalThis.instruments?.hit([tree.x,tree.y,c[21]+contact],10,tree.bark)
-  if(!fall&&depth>.25)sound(110+depth*87,.15+depth*.24,.025+depth*.035)
   if(!online){tree.depth=depth;tree.hits=Math.round(depth*tree.need)}
   if(audio&&!online)trailSound(fall?'crack':'chop',1-.02*tree.hits)
   if(fall||online){
@@ -5372,8 +5570,15 @@ const fieldcraft=(()=>{
   seatView(p)
   if(gesture){
    const age=s.time-gesture.start
-   if(age<0||age>.48||gesture.actor.stage!==3||carrying()||sitting)gesture=null
-   else p.useReach=smooth(0,.16,age)*smooth(.48,.18,age)
+   if(age<0||age>gesture.end+.2||gesture.actor.stage!==3||carrying()||sitting)gesture=null
+   else if(!gesture.grip)p.useReach=smooth(0,.16,age)*smooth(.48,.18,age)
+   else{
+    const {u,f}=gesture.grip,q=u.motion?furniturePose(u):u.pose
+    const [x,y]=alpine.local(p),hold=geo.at(q,f)
+    p.useHand=[hold[0]-x,hold[1]-y,hold[2]-(s.feet??c[21])-p.h]
+    // Let go when the leaf swings beyond a comfortable stretch.
+    p.useReach=smooth(0,.1,age)*smooth(gesture.end+.2,gesture.end,age)*smooth(2.7,2.2,Math.hypot(...p.useHand))
+   }
   }
   p.buildThird=selectionView()
   // Change only the projection. Keep the aim ray and locked height fixed.
@@ -5449,6 +5654,8 @@ const fieldcraft=(()=>{
   if(binding()){binder.draw(p,c[21]);return}
   if(brush?.rock&&trail.pickaxe)drawAxeGuide(p,c[21],brush,mine?s.time-mine.start:0)
   if(!axeOut())return
+  // Cut marks belong to a still piece, not to a leaf in the hand.
+  if(gesture){outOfView=false;return}
   if(!sawActive()&&tree?.point&&!tree.fresh&&!swing?.struck&&!paused&&!panel)
    drawAxeGuide(p,c[21],tree,swing?s.time-swing.start:0)
   if(controls.hidden)return
@@ -5575,6 +5782,7 @@ const fieldcraft=(()=>{
   }
   drawer=''
   if(key==='turn'){
+   if(!fine&&preview?.doorFit){item.flipDoor=!item.flipDoor;preview=null;return}
    if(fine&&[2,4,5].includes(axisIndex)){
     const axis=axisIndex===2?'yaw':axisIndex===4?'tilt':'roll'
     const angle=Math.round(fine[axis]/45)*45+45
@@ -5734,13 +5942,15 @@ const fieldcraft=(()=>{
   const ready=supply()&&!goods.beam&&!marked
   const passive=show&&!axeOut()&&!item&&!marked&&!(binding()&&binder.pending)
   const rack=passive&&shop?.rackState(focus)
-  const label=sitting?'Stand':rack?(rack.loads.length?'Take log':'Store log'):passive&&itemUse(focus)?.label
+  const target=(passive||show&&!item&&!marked&&!sitting)&&!rack?currentUse():null
+  const label=sitting?'Stand':rack?(rack.loads.length?'Take log':'Store log'):(passive||target?.near)&&target?.use.label
   const usable=show&&label&&!globalThis.fieldItems?.label
-  if(!globalThis.aimDock?.hold(usePrompt,usable?'use':'',!passive||!!sitting||usePrompt.dataset.seat==='true')){
+  if(!globalThis.aimDock?.hold(usePrompt,usable?'use':'',!passive&&!target?.near||!!sitting||usePrompt.dataset.seat==='true')){
    usePrompt.hidden=!usable
    if(usePrompt.dataset.seat!==String(!!sitting))usePrompt.dataset.seat=String(!!sitting)
    if(usable){
-    const name=sitting||!focus?.item?'':measured===focus.item?measureItem(focus):focus.item.name
+    const thing=target?.t||focus
+    const name=sitting||!thing?.item||swings(target?.use)?'':measured===thing.item?measureItem(thing):thing.item.name
     const text=(pad.using&&pad.legend?pad.legend('A'):'Enter')+' · '+label+(name?' · '+name:'')
     if(usePrompt.textContent!==text)usePrompt.textContent=text
    }
@@ -5818,7 +6028,7 @@ const fieldcraft=(()=>{
    const form=formOf(item)
    const simple=!moving&&!(item.kind>1),full=!vertical&&(!item.board||fine?.sawn)
    title=moving?.copy?(moving.single?'Copy one · ':'Copy · ')+moving.cost+(moving.cost===1?' log':' logs')+' / '+countLabel():moving?(moving.nudge?'Nudge · ':'Move · ')+preview.poses.length+(preview.poses.length===1?' pc':' pcs'):simple?form+' · '+Number(item.len.toFixed(2))+' m':supplies[item.kind-1]?.[1]||'Timber'
-   hint=outOfView?'Out of view':fine?(preview.snap&&fine.mode==='Stack'?'Parallel · Pinned':gamepad?'↑ ↓ Reach':'Pinned · drag to look'):preview.slide!=null?(preview.mode==='Stack'?'Parallel':preview.mode)+' · Slide ↔':preview.snap?'Snapped · '+(preview.mode||'Raft'):preview.guides?.some(g=>g.label==='Door')?'Door gap · 1.53 m':preview.guides?.length?'Aligned · Adjust to nudge':snapMode==='Off'?'Free · snap off':gamepad?'Right stick · Aim':'Drag to aim'
+   hint=outOfView?'Out of view':fine?(preview.snap&&fine.mode==='Stack'?'Parallel · Pinned':gamepad?'↑ ↓ Reach':'Pinned · drag to look'):preview.slide!=null?(preview.mode==='Stack'?'Parallel':preview.mode)+' · Slide ↔':preview.doorFit?'Fits the doorway':preview.snap?'Snapped · '+(preview.mode||'Raft'):preview.guides?.some(g=>g.label==='Door')?'Door gap · 1.53 m':preview.guides?.length?'Aligned · Adjust to nudge':snapMode==='Off'?'Free · snap off':gamepad?'Right stick · Aim':'Drag to aim'
    if(preview.support?.group&&preview.slide===0)hint=preview.mode==='Side'?'Outside edge · Flush':'Top edge · Flush'
    if(item.lock&&!fine)hint=preview.mode==='Both ends'?'Both ends fit · Height locked':'Height locked · Slide to aim'
    if(preview.post&&preview.mode)hint=preview.mode+' · '+(fine?'Nudge':'Slide to adjust')
@@ -6214,7 +6424,7 @@ const fieldcraft=(()=>{
    if(['Grass','Sand','Soil','Snow'].includes(name))return name+' · Use laser 9'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to mine':'Craft pickaxe in backpack')
-  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
+  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
   get fireRange(){
    // Reuse the visible light shortlist, bounded to four nearest fixtures.

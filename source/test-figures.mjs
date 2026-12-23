@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 const view=(at,n)=>new Float32Array(m.memory.buffer,at,n)
-const c=view(m.config(),256),pose=view(m.playerPose(),43),kit=view(m.crewKit(),5)
+const c=view(m.config(),256),pose=view(m.playerPose(),47),kit=view(m.crewKit(),5)
 const sun=[.46,-.62,.64]
 function stage(){
  c.fill(0);pose.fill(0);kit.fill(0)

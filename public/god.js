@@ -295,8 +295,8 @@ globalThis.godMode=(()=>{
   if(wheel)help=usingPad?'R Aim · A select · B back':'Arrows · Enter · Esc'
   if(wheel&&layout!==0)help=usingPad?'D-pad choose · A select · B back':layout===2?'1–'+n+' choose · Esc back':layout===4?'Click a command · Esc back':'Arrows · Enter · Esc'
   if(wheel)help+=usingPad?' · RB layout':' · M layout'
-  if(usingPad&&editing&&!wheel)help='LB Powers · RT '+(tool===6&&events?.locked?'Lookout · X Run':tool===5?'Point · X Carve':'Use')+' · LT + R Zoom · B Holster'+(events?.canStage?' · Y Add target':tool<6?' · ↑↓ Size · Y Undo':'')
-  if(usingPad&&editing&&!wheel&&tool===6&&events&&!events.locked)help='RT Cast · Y Undo · ↑↓ Power'+(events.index===1?' · ←→ Drops':'')+' · LB Powers · LT + R Zoom'
+  if(usingPad&&editing&&!wheel)help='LB Powers · RT '+(tool===6&&events?.locked?'Lookout · X Run':tool===5?'Point · X Carve':'Use')+' · LT Zoom out · LT + R↑ In · B Holster'+(events?.canStage?' · Y Add target':tool<6?' · ↑↓ Size · Y Undo':'')
+  if(usingPad&&editing&&!wheel&&tool===6&&events&&!events.locked)help='RT Cast · Y Undo · ↑↓ Power'+(events.index===1?' · ←→ Drops':'')+' · LB Powers · LT Zoom out · LT + R↑ In'
   $('eventGround').textContent='Ground view · '+(!usingPad?'R':typeof pad!=='undefined'?pad.legend('RB'):'RB')
   if(usingPad&&editing&&typeof pad!=='undefined')help=pad.legend(help)
   if(events?.active&&!events.quick&&editing&&tool===6)help+=usingPad?(typeof pad!=='undefined'?pad.legend(' · Y Cancel'):' · Y Cancel'):' · C cancel event'
@@ -895,7 +895,9 @@ globalThis.godMode=(()=>{
    }
   }
   updateWater()
+  globalThis.divine?.begin()
   draw();present()
+  globalThis.divine?.end()
  }
  function padInput(edge,btn,x,y,dt,turn=0,look=0){
   if(!usingPad){usingPad=true;guide()}
@@ -920,7 +922,14 @@ globalThis.godMode=(()=>{
   if(armed){
    zoomPressed=false
    globalThis.divine?.move(turn,look)
-   if(btn[6]){zoomBy(look*dt*2.1);turn=look=0}
+   // LT alone pulls back, exactly as it does with empty hands. RT belongs
+   // to the power, so the right stick steers the zoom both ways under LT.
+   if(btn[6]){
+    const steer=Math.abs(look)>.2
+    zoomBy((steer?look:1)*dt*2.1)
+    if(steer)turn=0
+    look=0
+   }
    else if(edge[7])return apply()
   }else{
    if(!!btn[6]!==!!btn[7])zoomBy((btn[6]?1:-1)*dt*2.1)
@@ -1053,7 +1062,7 @@ globalThis.godMode=(()=>{
  },{capture:true,passive:false})
  function releaseInput(){held.clear();dragging=null;resetHold()}
  window.addEventListener('blur',releaseInput)
- $('godSettings').onclick=()=>toggleSettings()
+ $('godSettings').onclick=()=>toggleMenu()
  window.addEventListener('keydown',e=>{
   if(paused)return
   const k=e.code
@@ -1546,7 +1555,7 @@ globalThis.godMode=(()=>{
   if(editing&&tool<3&&!dial()&&!placesOpen&&!incoming&&!(tool===2&&forge.mapGrade.picking)){
    globalThis.instruments?.mapPreview?.(m,...center(),sizes[radius],44+tool,tool===2?forge.mapGrade.cm:null,project)
   }
-  if(editing&&!dial()&&!placesOpen)globalThis.divine?.draw(p,tool===6?globalThis.worldEvents?.options()[index()]:brushes[tool][0],sizes[radius],tilt)
+  if(editing&&!dial()&&!placesOpen)globalThis.divine?.draw(p,tool===6?globalThis.worldEvents?.options()[index()]:brushes[tool][0],tilt)
   if(!editing&&!p.body)globalThis.highways?.overlay(ctx,project,ox,oy,p,W,H)
   const looking=reveal&&!placesOpen&&$('playHere').hidden
   $('godTarget').hidden=!looking
@@ -1661,5 +1670,5 @@ globalThis.godMode=(()=>{
   ctx.restore()
  }
  setReveal(reveal)
- return {guide,enter,swap,record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
+ return {guide,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
 })()

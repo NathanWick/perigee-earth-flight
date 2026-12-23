@@ -56,6 +56,7 @@ function wings(){
  if(s.riding&&!s.riding.air)return notify('Dismount first or ride a flying animal')
  if(!s.walk||s.trip||!solid(s.body)||s.climb||s.exitHop){notify('Start personal flight on foot');return}
  if(panel)openPanel('')
+ if(s.plunge)s.wings=s.plunge=false
  if(s.swim){
   s.wings=!s.wings;s.gliding=s.landLatch=false;s.jv=0
   notify(s.wings?'Flight on · Rising to open air':'Flight off · Swimming')
@@ -615,7 +616,7 @@ function expeditionHUD(){
  if(s.rover){
   const b=s.rover
   if(b.sub)$('summit').textContent=submarine.readout()
-  const motion=b.sub?'':b.beached?(pad.using?' · RT push':' · W push'):!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
+  const motion=b.sub?'':b.toppled?' · Rolled over':b.beached?(pad.using?' · RT push':' · W push'):!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
   $('zone').textContent=(b.sub?'Submarine · ':b.ski?'Jet ski · ':b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up')+' · ':b.roadster?'Roadster · ':'Cybertruck · ')+Math.round(s.v*3.6)+' km/h'+(b.grapple?' · Grapple':'')+motion
  }
  else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])

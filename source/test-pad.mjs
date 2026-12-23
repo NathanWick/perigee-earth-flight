@@ -43,7 +43,7 @@ const game=Function('navigator','document','$','events',`
  const handlers={KeyK:()=>events.push('orbit hold'),KeyY:()=>events.push('home'),KeyV:()=>events.push('camera'),KeyM:()=>events.push('sound')}
  function openPanel(p){panel=p}
  function menu(v){paused=v}
- function canToggleSettings(){return true}
+ function canToggleMenu(){return true}
  function toggleMenu(){menu(!paused)}
  function orbitAssist(){events.push('orbit')}
  function displays(){}
@@ -194,6 +194,14 @@ console.log('L3 press, hold, idle, wheel speed and toggle off passed')
  tap(10);assert(step().boost);tap(10)
  assert(!step().boost)
  game.s.wings=false;game.s.jump=game.s.jv=0
+ // On foot the same button slams from a jump. A tap still toggles the run.
+ game.s.jump=.5;game.s.jv=2
+ for(let i=0;i<8;i++)assert(!step(10).fastDive,'jump slam too eager')
+ for(let i=0;i<14;i++)step(10)
+ assert(step(10).fastDive,'L3 hold must slam from a jump')
+ game.s.jump=game.s.jv=0;assert(!step(10).fastDive)
+ game.s.jump=.5;for(let i=0;i<40;i++)assert(!step(10).fastDive,'a held button must not slam the next jump')
+ game.s.jump=0;step();assert(!step().boost,'a slam must not latch the run')
  delete tool.spadeMode
  tool.handTorch=true;checkMode(3);delete tool.handTorch
  tool.torchTool=true;checkMode(7);delete tool.torchTool

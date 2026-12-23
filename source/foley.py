@@ -108,17 +108,21 @@ blast = mt('tnt', 'explode')
 wood = kit('foley/foley-wood-touch')
 
 # Axe work. A trunk answers with a short low mode under the recorded bite.
-clips['chop'] = [fade(mix((c, 1), (thump(150 + 14 * i, 96, .26, .05), .5)), .3) for i, c in enumerate(chops)]
-def timbre(hz, seconds=.3):
-    """A struck log. Bending modes are inharmonic and the high ones die first."""
-    return mix(*[(thump(hz * r * 1.02, hz * r, seconds, .052 / r ** .7), g) for r, g in ((1, 1), (2.32, .55), (3.9, .28), (5.6, .12))])
-def split(i):
-    # The blade goes through, fibres give way, then the freed end knocks down.
-    # Keep it below 4 kHz. Bright snapping recordings sound like torn paper.
-    fibres = band(pitch(breaks[i], .52), 160, 1500)[:n(.3)]
-    return fade(band(mix((pitch(chops[i], .86), 1), (timbre(236 + 17 * i), .42), (fibres, .32, .035),
-                         (pitch(chops[(i + 1) % 3], .74), .42, .125), (timbre(178 + 11 * i), .3, .127)), 45, 3800), .52, .25)
-clips['crack'] = [split(i) for i in range(3)]
+def thck(i, hz, weight=1):
+    """One dry, earthy blow: a bite, a short thud, and the grain letting go.
+
+    Everything is over in a fifth of a second. A longer tail, a second knock
+    or loose brightness above 4 kHz stops it reading as an axe in green wood.
+    """
+    bite = band(pitch(chops[i % 3], .9 + .035 * i), 90, 3600)
+    bite = bite * np.exp(-np.arange(len(bite)) / SR / (.034 * weight))
+    edge = band(noise(.03), 1300, 3800) * decay(.03, .0032)
+    grain = band(noise(.05), 700, 2300) * decay(.05, .007)
+    return fade(mix((bite, 1), (edge, .22), (thump(hz * 1.25, hz, .22, .027 * weight), .62), (thump(hz * .62, hz * .52, .22, .036 * weight), .5 * weight),
+                    (thump(hz * 2.3, hz * 2.15, .1, .013), .22), (grain, .16, .03)), .17 + .05 * weight, .07)
+clips['chop'] = [thck(i, h) for i, h in enumerate((212, 228, 203, 236, 220))]
+# The blow that goes all the way through is the same wood, only heavier.
+clips['crack'] = [thck(i, h, 1.45) for i, h in enumerate((172, 184, 165))]
 def fall(i):
     # Fibres part, boughs sweep the ground, then the trunk settles.
     parts = [(band(pitch(breaks[j % 3], .5 + .05 * j), 90, 2400), .5 / (1 + .2 * j), .06 * j + .03 * rng.random()) for j in range(5)]
@@ -142,12 +146,40 @@ clips['stroke'] = [fade(band(pitch(w, .72), 0, 3400), 1.0, .7) for w in water]
 clips['land'] = [fade(mix((band(pitch(h, .7), 0, 2600), .8), (band(d, 0, 2400), .6, .012), (thump(88, 46, .3, .06), .9)), .42) for h, d in zip(hard, dug)]
 
 # Ground work and tools.
-clips['dig'] = [fade(mix((d, 1), (thump(105, 70, .14, .03), .35)), .3) for d in dig + dug]
+# A steel pick rings for an instant, the stone cracks, and the ground takes the
+# weight. The ring must die fast: a sustained one turns into a chime.
+def steel(hz, tau):
+    return mix(*[(thump(hz * r, hz * r, .3, tau / r ** .5), g) for r, g in ((1, 1), (1.51, .6), (2.27, .45), (3.13, .2))])
+def rubble(seconds, count, low):
+    """Loose pieces landing, large ones first, slowing as they settle."""
+    parts = [(np.zeros(n(seconds)), 1)]
+    for j in range(count):
+        at = seconds * .72 * ((j + rng.random() * .7) / count) ** 1.25
+        piece = band(pitch((dug + dig)[rng.integers(0, 5)], rng.uniform(.5, .95)), 110, low)[:n(.16)]
+        parts.append((fade(piece, .16, .1), rng.uniform(.4, 1) * (1 - .7 * at / seconds), at))
+    return mix(*parts)
+def strike(i, weight=1):
+    p = band(pitch(pick[i % 3], .74 + .05 * i), 140, 6000)
+    return mix((p, 1), (steel(1870 + 130 * i, .011), .13), (thump(205 + 11 * i, 150, .2, .024 * weight), .58 * weight),
+               (thump(395 + 20 * i, 350, .1, .014), .35), (rubble(.26, 4, 3800), .16, .045))
+clips['mine'] = [fade(strike(i), .32, .16) for i in range(5)]
+clips['ore'] = [fade(mix((strike(i), .8), (steel(1240 + 170 * i, .055), .15)), .38, .2) for i in range(3)]
+clips['shatter'] = [fade(mix((strike(i, 1.6), 1), (band(pitch(breaks[i], .4), 120, 2200)[:n(.35)], .3, .02), (rubble(.95, 13, 3200), .55, .06),
+                             (thump(82, 50, .4, .07), .7, .03)), 1.05, .5) for i in range(3)]
+# Soil is dull and heavy. Broken rock keeps its grit.
+clips['dig'] = [fade(mix((band(pitch(d, .82), 150, 2300), 1), (band(sand[j % 3], 300, 2600), .22, .02), (thump(178, 112, .18, .03), .34)), .3, .16)
+                for j, d in enumerate(dig + dug)]
+clips['digrock'] = [fade(mix((band(pitch(d, .88), 170, 4000), 1), (band(pitch(pick[j % 3], .7), 150, 4500), .5), (thump(190, 130, .14, .024), .3)), .3, .15)
+                    for j, d in enumerate(dig + dug)]
 clips['stone'] = [fade(p, .28) for p in pick]
 knock = band(pitch(wood, .72), 90, 5000)
 clips['joint'] = [fade(mix((band(pitch(chops[i], .85), 90, 3200), .6), (knock, .7), (thump(212 + 17 * i, 186, .16, .028), .5), (knock, .4, .075)), .3) for i in range(2)]
 clips['pickup'] = [fade(mix((kit('foley/foley-fabric-touch'), .5), (knock, .8, .03), (pitch(wood, 1.12), .35, .085)), .32)]
-clips['swing'] = [fade(band(pitch(kit(f'swishes-and-zips/swish-{k}'), .74), 160, 4200), .42) for k in ('medium', 'soft')]
+# Only the low air of a heavy head. Cloth and swish recordings sound like paper.
+def whoosh(top):
+    t = np.arange(n(.3)) / SR
+    return fade(band(noise(.3), 130, top) * np.sin(np.pi * np.minimum(1, t / .3) ** 1.5) ** 2, .3, .1)
+clips['swing'] = [whoosh(h) for h in (520, 610)]
 clips['sling'] = [fade(mix((band(pitch(snap, 1.3), 300), .6), (band(kit('swishes-and-zips/swish-hard'), 500), .7, .015), (thump(190, 120, .09, .02), .5)), .4)]
 clips['bolt'] = [fade(kit('mechanical/mechanical-lock-heavy'), .42)]
 clips['latch'] = [fade(kit('mechanical/mechanical-latch-heavy'), .19)]
@@ -204,7 +236,7 @@ LOOPS = {'stream', 'rain', 'fire'}
 # Loudest 400 ms after K weighting, in dB. Footsteps sit well under tools,
 # tools under blasts. The mixer's own ceiling is a second line of defence.
 TARGET = dict(chop=-26, crack=-25, timber=-22, snow=-35, sand=-37, earth=-37, rock=-36, plank=-34, splash=-32, stroke=-31, land=-27,
-              dig=-29, stone=-33, joint=-31, pickup=-34, swing=-37, sling=-31, bolt=-33, latch=-33, rifle=-22, spark=-40, drip=-38,
+              dig=-29, digrock=-28, mine=-25, ore=-25, shatter=-24, stone=-33, joint=-31, pickup=-34, swing=-42, sling=-31, bolt=-33, latch=-33, rifle=-22, spark=-40, drip=-38,
               touchdown=-24, boom=-19, bigboom=-18, thunder=-19, rumble=-22, stream=-20, rain=-20, fire=-20)
 def loudness(x):
     x = np.concatenate([x, np.zeros(max(0, n(.4) - len(x)))])
@@ -234,6 +266,6 @@ OUT.mkdir(exist_ok=True)
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-fflags', '+bitexact',
                 '-c:a', 'libmp3lame', '-b:a', '112k', str(OUT / 'foley.mp3')], input=tape.astype(np.float32).tobytes(), check=True)
 (OUT / 'foley.js').write_text('// Generated by source/foley.py. Each take is [start, length, gain] in seconds.\nglobalThis.foleyBank='
-                              + json.dumps({'version': 222, 'loops': sorted(LOOPS), 'takes': index}, separators=(',', ':')) + '\n')
+                              + json.dumps({'version': 232, 'loops': sorted(LOOPS), 'takes': index}, separators=(',', ':')) + '\n')
 print(f'{len(tape) / SR:.1f} s, {(OUT / "foley.mp3").stat().st_size / 1024:.0f} KB, {sum(map(len, clips.values()))} takes of {len(clips)} sounds')
 for k, v in index.items(): print(k.ljust(10), ' '.join(f'{d:.2f}s x{g:.3f}' for _, d, g in v))
