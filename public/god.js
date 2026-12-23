@@ -277,6 +277,7 @@ globalThis.godMode=(()=>{
    case 'godToggle':return !editing?readOnly?'':'LB':padPowers()?'B':menuOpen&&!lastAction?'B':''
    // L3 is the safety switch while a disaster is in hand.
    case 'godSitesToggle':return disaster&&!events?.locked?pad.touchpad?'Touchpad':'':'L3'
+   case 'atlasNext':return editing?'':'RB'
    case 'godFly':return readOnly?'':'RB + ↑'
    case 'godClouds':return 'RB + ↓'
    case 'godHome':return wheel||terrain&&tool===5||disaster?'':'X'
@@ -566,7 +567,7 @@ globalThis.godMode=(()=>{
    return
   }
   areaStamp=null
-  nextWaterStatus=0
+  globalThis.eventAtlas?.open({go:visit,center:overlook})
   readOnly=!!restricted
   setEditing(!map)
   if(paused)menu(false)
@@ -680,6 +681,7 @@ globalThis.godMode=(()=>{
   nextBrush=brushShoulder=false
   resetHold();closeSites();$('godPins').hidden=true
   root.hidden=true;document.body.classList.remove('god-view')
+  globalThis.eventAtlas?.close()
   incoming=null;impacts.clear();smoke.clear()
   pose=null;transition=null;dragging=null;held.clear();keys={}
   globalThis.garden?.setup(false)
@@ -821,15 +823,19 @@ globalThis.godMode=(()=>{
   }
   forge.undo();impacts.delete(last.op[0]);smoke.delete(undoIds.pop());globalThis.atmosphere?.cancel?.(last.op[0]);invalidate();readout('Terrain restored')
  }
- let nextWaterStatus=0,waterEvents=[]
- function updateWater(){
-  const now=performance.now()
-  if(now<nextWaterStatus)return
-  nextWaterStatus=now+500
-  waterEvents=alpine.waterEvents?.()||[]
-  const source=alpine.waterSources?.({lat,lon},false,waterEvents)||''
-  $('godWater').textContent=source
-  $('godWater').hidden=!source
+ // The list of events moves the view to one, and opens the card of
+ // whichever is nearest to the middle.
+ function visit(e){
+  if(transition||incoming||placesOpen)return
+  resetHold();held.clear();dragging=null;confirm=''
+  lat=HOME_LAT+e.y/R;lon=wrap(HOME_LON+e.x/(R*Math.cos(HOME_LAT)))
+  tilt=heading=0
+  scale(clamp(420,high,Math.max(3.2*(e.r||0),e.to?2.6*Math.hypot(e.to[0]-e.x,e.to[1]-e.y):0)))
+ }
+ function overlook(){
+  if(!pose||placesOpen)return null
+  const [x,y]=center()
+  return {x,y,h,free:!transition}
  }
  function present(){
   showClock()
@@ -999,7 +1005,6 @@ globalThis.godMode=(()=>{
     pose.observer={x,y,z,yaw:sightYaw(),pitch:originView.pitch,cone:showSight}
    }
   }
-  updateWater()
   globalThis.divine?.begin()
   draw();present()
   globalThis.divine?.end()
@@ -1033,7 +1038,7 @@ globalThis.godMode=(()=>{
   if(edge[11]&&btn[4]&&!transition){$('godClouds').onclick();return}
   // A tap of RB acts on release. Held, it turns the D-pad into time,
   // Fly here and Clouds, with or without a power in hand.
-  if(edge[5])nextBrush=!editing||transition?'':dial()?'layout':tool<6||tool===6&&!globalThis.worldEvents?.locked?'tool':''
+  if(edge[5])nextBrush=transition?'':!editing?'event':dial()?'layout':tool<6||tool===6&&!globalThis.worldEvents?.locked?'tool':''
   if(btn[5]&&(edge[14]||edge[15])){
    nextBrush=''
    if(playControls.clockStep(edge[15]?1:-1))return
@@ -1045,7 +1050,8 @@ globalThis.godMode=(()=>{
   if(!btn[5]&&nextBrush){
    const layoutTap=nextBrush==='layout'
    nextBrush=''
-   if(layoutTap){if(dial()&&!transition)switchLayout()}
+   if(!editing){if(!transition)globalThis.eventAtlas?.next()}
+   else if(layoutTap){if(dial()&&!transition)switchLayout()}
    else if(editing&&!transition&&!dial()&&tool<6)select((tool+1)%6)
    else if(tool===6)lookout()
   }
@@ -1249,7 +1255,7 @@ globalThis.godMode=(()=>{
   if(k==='Escape')return transition?.exit?finish():back()
   if(k==='KeyG')return e.shiftKey?swap():toggle()
   if(k==='Home')return travel(false)
-  if(!editing)return
+  if(!editing){if(k==='KeyN')globalThis.eventAtlas?.next();return}
   if(k==='BracketRight'||k==='BracketLeft')resize(k==='BracketRight'?1:-1)
   if(k==='KeyL'&&tool===2)return gradeOptions([4,0,3,1,2][forge.mapGrade.mode])
   if(/^Digit[1-8]$/.test(k))select(+k.slice(-1)-1)
@@ -1691,7 +1697,7 @@ globalThis.godMode=(()=>{
   if(showSight)drawSight(p,ox,oy,axis,here,project)
   showRoute(project)
   if(editing&&(tool===6||globalThis.worldEvents?.planning))globalThis.worldEvents?.marker(project,...center())
-  if(waterEvents.length)earthSurvey.waterArrows(ctx,waterEvents,project,W/innerWidth,here)
+  globalThis.eventAtlas?.marks(ctx,project,W/innerWidth)
   if(!incoming&&!impacts.size&&!smoke.size)return
   ctx.save()
   if(incoming){
