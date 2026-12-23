@@ -731,6 +731,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 // Wing transfer adds airborne tuck, arm sweep and landing compression.
 #include "explorers.h"
 #include "equipment.h"
+#include "people.h"
 #include "outfits.h"
 float pilot[47]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
@@ -860,20 +861,20 @@ void dropZone(V diver){
 // The colours of a suit's hands. Work gloves on the original suit, armoured
 // fingers on the explorers, and the finish of any gauntlet that is worn.
 figure::Glove gloves(int style,bool fine){
- auto kit=expedition[style];
+ auto kit=livery(style);
  if(auto h=equipment::kit[equipment::Hands])return {h.dark(),h.shell(),h.trim(),1.12f,fine};
  if(style)return {mix(rgb(kit.sole),rgb(kit.cloth),.32f),rgb(kit.shell)*.8f,rgb(kit.trim),1.05f,fine};
  return {rgb(0x7d4b30),rgb(0xb0764a),rgb(0xc58a55),1.12f,fine};
 }
 // Quilted sleeve with one soft elbow, a forearm guard and a stitched cuff.
 void suitArm(int style,V shoulder,V elbow,V wrist,int k,V r){
- auto kit=expedition[style];
+ auto kit=livery(style);
  V suit=rgb(kit.cloth),panel=rgb(kit.shell),dark=rgb(kit.sole),gold=rgb(kit.trim);
  V side=r*float(k),upper=style==8||style==3?panel:suit;
- float w=style?.86f:1.f;
+ float w=style==11?.80f:style?.86f:1.f;
  if(style==8&&k<0)upper=rgb(outfit::looks[8].skin);
- figure::limb(shoulder,elbow,side,style?.086f:.112f,.079f*w,1.03f,.004f,upper,style==8&&k<0?upper:suit,10);
- if(style)rod(mix(shoulder,elbow,.52f),mix(shoulder,elbow,.62f),.089f,.086f,dark,10);
+ figure::limb(shoulder,elbow,side,style==11?.074f:style?.086f:.112f,.079f*w,1.03f,.004f,upper,style==8&&k<0?upper:suit,10);
+ if(style&&style!=11)rod(mix(shoulder,elbow,.52f),mix(shoulder,elbow,.62f),.089f,.086f,dark,10);
  V d=wrist-elbow;float len=root(dot(d,d));if(len<.01f)return;V axis=d*(1/len);
  V out=figure::across(side,axis,up);
  figure::Band q[]={{-.052f,.055f,.055f,0,suit},{-.02f,.082f,.082f,0,suit},{.05f*len,.086f,.084f,0,suit},
@@ -891,10 +892,10 @@ float bootRoll(float fore,float weight){
  return weight*(.36f*sm(.42f,1,s)-.66f*sm(-.22f,-1,s));
 }
 void suitLeg(int style,V a,V b,V c,V toe,V r,int k){
- auto kit=expedition[style];
+ auto kit=livery(style);
  V suit=rgb(kit.cloth),panel=rgb(kit.shell),dark=rgb(kit.sole),gold=rgb(kit.trim);
  float w=style?.88f:1.f;
- V thigh=style==8?panel:suit,calf=style?dark:suit;
+ V thigh=style==8||style==11?panel:suit,calf=style?dark:suit;
  figure::limb(a,b,toe,.123f*w,.092f*w,1.05f,-.006f,thigh,thigh,10);
  V d=c-b;float len=root(dot(d,d));if(len<.01f)return;V axis=d*(1/len);
  V out=figure::across(r,axis,toe);
@@ -925,7 +926,7 @@ void legs(V o,Motion &m){
  V origin=o;
  if(pilot[23])o=o+weightShift(r,f);
  int style=styleIndex(int(pilot[40]));
- auto kit=expedition[style];
+ auto kit=livery(style);
  V suit=rgb(kit.cloth),panel=rgb(kit.shell),dark=rgb(kit.sole),gold=rgb(kit.trim);
  // Rotate the whole suit from upright into the direction of travel.
  // The camera and collisions stay independent of the visual pose.
@@ -1108,7 +1109,7 @@ void legs(V o,Motion &m){
    equipment::wrist(b,hand,k,r,f,u);
    if(canopy>.5f)rod(hand,a+u*.86f,.011f,.009f,gold,5);
   }else if(m.freeHands){
-   V shoulder=o+shoulderAxis*(k*.286f)-u*.294f;
+   V shoulder=o+shoulderAxis*(k*(style==11?.238f:.286f))-u*.294f;
    V hand,elbow;
    if(m.swimming||m.climbing){
     float a=k*sin1(m.stroke),drive=k*cos1(m.stroke);
@@ -1151,7 +1152,7 @@ void legs(V o,Motion &m){
    sleeve(shoulder,elbow,hand,k,m.swimming?.12f:m.climbing?.8f:.4f);
   }else if(fly>0){
    if(flightGrip(k))continue;
-   V shoulder=o+r*(k*.282f)-u*.308f;
+   V shoulder=o+r*(k*(style==11?.238f:.282f))-u*.308f;
    float stretch=2.6f-2.94f*fly;
    V reach=norm(u*cos1(stretch)+f*sin1(stretch)+r*(k*.19f));
    V elbow=shoulder+reach*.332f+r*(.044f*k);
@@ -1159,7 +1160,7 @@ void legs(V o,Motion &m){
    equipment::wrist(elbow,fist,k,r,f,u);
    sleeve(shoulder,elbow,fist,k,1.25f);
   }else if(saddle){
-   V shoulder=o+r*(k*.276f)-u*.302f;
+   V shoulder=o+r*(k*(style==11?.238f:.276f))-u*.302f;
    V elbow=shoulder-u*.283f+f*.055f+r*(k*.018f);
    V grip=hip+f*.326f+u*.188f+r*(k*.168f);
    grip=mix(grip,shoulder-u*.62f+f*.04f,sm(.32f,1.f,stepOff));
@@ -1168,7 +1169,7 @@ void legs(V o,Motion &m){
    sleeve(shoulder,elbow,grip,k,1.25f);
   }else if(pilot[4]&&(carry::active()?k<0&&carry::target().mode==1:
          !(k==1&&pilot[22])&&(k==-1?params[180]==0:!params[248]&&!params[182]))){
-   V a=o+shoulderAxis*(k*(style?.266f:.296f))-u*.294f,b=a-u*.31f-f*(.05f+.12f*phase);
+   V a=o+shoulderAxis*(k*(style==11?.238f:(style?.266f:.296f)))-u*.294f,b=a-u*.31f-f*(.05f+.12f*phase);
    b=b+r*(.24f*k*tuck)+u*(.20f*tuck)+f*(.165f*sweep-.14f*bend);
    V hand=b+f*(.21f-.165f*phase)+u*(.26f*sweep-.222f+.15f*bend)+r*(.115f*k*tuck);
    hand=hand+u*(.12f*m.run);
@@ -1434,14 +1435,14 @@ void handGeometry(){
  };
  float bob=carryBob();
  space(eye,0,1,0);
- int style=styleIndex(int(pilot[40]));auto kit=expedition[style];
+ int style=styleIndex(int(pilot[40]));auto kit=livery(style);
  // A handle direction closes the fingers around it. Without one the hand is
  // empty: a negative radius lays it flat and a larger curl makes a fist.
  figure::Glove leather=gloves(style,true);leather.size*=1.1f;
  auto glove=[&](V hand,V wrist,float side=0.f,V handle={},float radius=.028f,float curl=.42f){
   int k=side?(side>0?1:-1):dot(hand-body,right)>0?1:-1;
   if(pilot[4]){
-   V shoulder=chest+motion.across(horizontal,forward)*(k*.286f)-V{0,0,.294f};
+   V shoulder=chest+motion.across(horizontal,forward)*(k*(style==11?.238f:.286f))-V{0,0,.294f};
    V delta=hand-shoulder,axis=norm(delta);
    V pole=right*(k*.61f)-V{0,0,1}-forward*(.32f+motion.wind);
    wrist=mix(shoulder,hand,.48f)+norm(pole-axis*dot(pole,axis))*root(mx(.003f,sq(.349f)-.25f*dot(delta,delta)));

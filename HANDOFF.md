@@ -1,6 +1,39 @@
 # No Man’s Craft
 
-## Start here · Build 234
+## Start here · Build 238
+
+- House building. A piece placed where it snapped is bound to everything it touches (`fasten` in `camp.js`), as ordinary bind edits. Snap Off, furniture and racks stay separate. The journal format is unchanged and old saves replay to the same poses.
+- A joined group stands while its foundation holds (`footed` in `timber-physics.js`), even if one end hangs over a dip. Storms, strikes and launches pass `force` and still knock it loose. Digging out the footing still drops the wood.
+- New snaps, all in Auto only: `cornerFit` starts a wall at the end of another at the same level, from the crosshair or from the free ghost, because the shoulder camera separates the two. `wallBoard` and `copyFirst` fit new and copied wood between posts at once. `acrossFit` spans a plank from the wall under the crosshair to the opposite one, pitched if their heights differ. X lays it along the wall instead.
+- When testing in the browser, aim with the camera ray that `carryRay` returns, not from the player's eye. Run `node source/test-houses.mjs`: post houses, log cabins and kit cabins on level, sloping and steep ground, each reloaded and compared.
+
+## Build 237
+
+- `GET /api/version` returns the live build and its newest changelog title, read from the shell (`worker/release.js`). No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
+- `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition.
+- `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
+- Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
+
+## Build 236
+
+- `buggy.collide` tests the whole hull. Trunks, stumps and stones are upright columns (`fieldcraft.columns`, from `contactSites`). Village and public joinery comes from the export `solidMembers`. Block walls, caves, cliffs, ore and keep walls have no member, so `probe` follows the leading edge of the hull. All of it limits inward travel only: a vehicle saved inside something can leave.
+- Stones up to 0.75 m lift the wheels, and `stoneLift` raises an axle over one taller than the ground clearance. A wheel still climbs one block. The jet ski uses the same path, and a tractor's bar is a second hull that rises with `armLift`. `buggy.sight` keeps the chase camera out of trunks, timber and other vehicles. Low conifer foliage is not solid. Run `node source/test-clearance.mjs`.
+- Vehicle bodies live in `source/garage-*.h` and `source/submarine.h`, on the shared panels in `source/coachwork.h`. Curved skins are baked once in local space. Every corner is lit with a sky and sun reflection, so there are no textures or extra passes. Hidden faces stop before projection. `coach::fine` drops tread, seams and fittings by size on screen and in the shadow map.
+- Keep each body inside the solid shape in `public/buggy.js`. Wheelbase, track, wheel radius and the 0.94 m turning centre are shared with the suspension. `node source/test-vehicle-models.mjs` measures them. Tractor cabs and the submarine dome are open frames, because the engine draws no clear glass.
+- A dragon stands in Clock Square (`source/dragon.h`), placed by `public/commons.js`. Its solid parts use the last member style, Hidden. Run `node source/test-dragon.mjs`.
+- Animals drained in about a minute, surveyed 96 m for water, and most land has none within 800 m, so about nine in ten died of thirst in six minutes of play. Reserves now last about a day (`thirstRate`, `hungerRate` in `source/minds.h`) and start to run down only after the first meal and first drink. `knownRange` in `source/waterholes.h` surveys 400 m once per territory and gives every member that knowledge. Where there is no open water in reach, the animals live off the moisture in their food and never thirst.
+- `source/away.h` accounts for the time an animal was not simulated: it finishes its errand, eats, drinks and rests between places it already knew. Distant silhouettes read the same account, so nothing jumps on the way back. Shared rooms and birds and swimmers stay on the common territory clock.
+- Prey reads a short list of hunters out to 52 m (`watchPredators`). Distance depends on species, individual and what the predator is doing. Hunters stalk, sprint until their endurance runs out, and kill only when they need the meal. Kills still go to the census.
+- Temperament (`temperRows` in `source/ecology.mjs`) gives each species an escape style (run, zigzag, freeze, stand) and levels of play, watchfulness and teamwork. `leaning` in `source/minds.h` varies them per individual. A new species needs only a row, or nothing for the defaults. See `node source/test-temperament.mjs`.
+- Old saves keep the animals already recorded as lost. The save format is unchanged. Run `node source/test-wild-lives.mjs` and `node source/test-animals-away.mjs`.
+- Nothing changes size on a table. `arrange` in `public/field-items.js` places real sizes only, and lets heads, tails and the legs of an animal lying on its side reach over the edge. `beside` finds open ground next to the table for an animal that is too big. `bench` tells whether an animal, on or beside a table, can be worked on. It is worked out from positions and never saved. Parts without room on the table use `floorSpot`. Run `node source/test-field-items.mjs`.
+
+## Build 235
+
+- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+
+## Build 234
 
 - Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
 - Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.
@@ -13,7 +46,7 @@
 
 - `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
 - `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
-- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players keep the simple figure. Run `node source/test-figures.mjs`.
+- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players use a simple figure with the same colours. Run `node source/test-figures.mjs`.
 - `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change. Run `node source/rest-shapes.mjs` as well.
 
 ## Build 232
@@ -46,7 +79,7 @@
 
 - `public/bodies.js` is the shared physical layer: hull shapes, hull-to-timber and hull-to-hull contact, momentum exchange and a free rigid body. Timber (`timber-physics.js`), vehicles (`buggy.js`) and animals (`companions.timberBodies`) meet through it. Steering, suspension and animal decisions stay where they were.
 - A vehicle past its balance point switches from suspension to the free body (`topple`, `tumble`) and back once it is on its wheels. `rollAngle` in the existing vehicle record holds the pose, so the save format is unchanged and old trucks load with 0. Ordinary cornering and drifting on the flat never roll it. Roadsters right themselves with their jets and Grapple suspension stays planted.
-- `looseTimber` decides what gives way: one placed log with no joint, fitting, load on top or group. Everything else in a build is solid to a vehicle. Trees and rocks still use the narrower path check in `alpine.deflect`.
+- `looseTimber` decides what gives way: one placed log with no joint, fitting, load on top or group. Everything else in a build is solid to a vehicle.
 - `source/buggy.h` turns the body about the centre of mass (0.94 m) for every wheeled vehicle. Run `node source/test-bodies.mjs`.
 
 ## Build 227
@@ -65,7 +98,7 @@
 
 ## Build 224
 
-- Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
+- `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
 - The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.
 
 ## Build 223
@@ -158,7 +191,7 @@
 - Use the bottom-left control dock for in-play actions. Timber selection, placement, binding, terrain tools and water mode share the same space above the optional shortcut guide. Check short screens with scrolling, switching tools, and the guide turned off.
 - The weather card, Earth Map and date-jump indicator show moving water. Solo play lists bearings, distances and coordinates. The map measures from its centre. Surface releases keep their origins through save and reload. Mixed flows have a representative source. Untagged water, including older saves, uses an active location.
 - Flood transport caches static supports and neighbouring patches. Pool balancing visits current members in the original order. Time jumps use idle browser time and bounded frame work. The 30 Hz exchanges, absorption rules and water ledger are unchanged. See [Water QA](WATER_QA.md) for the release and time-jump checks.
-- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or D-pad up copies that scope. Square + Up (X + Up) stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
+- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or Square + Up (X + Up) copies that scope. D-pad up copies and stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
 
 ## Build 205
 

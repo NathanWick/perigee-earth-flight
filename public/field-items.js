@@ -15,10 +15,7 @@ globalThis.fieldItems=(()=>{
   const [x0,x1,y0,y1,h,belly]=(globalThis.restShapes?.[o.type]||[-90,90,-65,45,80,0]).map((v,i)=>i<5?v/100:v)
   return {w:(x1-x0)/2,h:(y1-y0)/2,cx:(x0+x1)/2,cy:(y0+y1)/2,tall:h,belly}
  }
- // Share of its real size an animal is shown at while on a table.
- const fits=new WeakMap()
- const size=o=>o.scale*(o.anchor?fits.get(o)??1:1)
- const height=o=>[o.anchor?.5*shape(o).tall*size(o):.34*o.scale,.04,.09,.1,.05,.1,.08,.15,.79,.1,.1,.08,.06,.08,.09][o.kind]
+ const height=o=>[o.anchor?.5*shape(o).tall*o.scale:.34*o.scale,.04,.09,.1,.05,.1,.08,.15,.79,.1,.1,.08,.06,.08,.09][o.kind]
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
  let loaded=false,held,spot,focus,site,task,fallen,title='',label='',rows,progress
  // Stay in the live first-person view. This strip owns the primary action
@@ -28,19 +25,24 @@ globalThis.fieldItems=(()=>{
  let picker,session
  const same=(a,b)=>!!a?.anchor&&!!b?.anchor&&fieldcraft.sameCounter(a.anchor,b.anchor)
  const contents=o=>items.filter(t=>t!==held&&same(t,o))
+ // A table's contents, with any large animal lying beside it.
+ const bundle=o=>{
+  const anchor=bench(o)
+  return anchor?items.filter(t=>t!==held&&dist(t,o)<14&&same({anchor:bench(t)},{anchor})):[o]
+ }
  const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
  const glides=new WeakMap()
  // One pose for drawing, wherever the object is. c shifts an animal from its
  // rig's anchor (on the ground) to its visual centre (on a table or in hand).
+ // b rests a low, sprawling animal on its belly for work.
  function pose(o){
   const table=!!o.anchor&&!o.cargo
-  if(table&&!o.kind&&!o.patient?.kind&&!fits.has(o))refit(o)
-  return {x:o.x,y:o.y,z:o.z,a:o.yaw,k:table?size(o):o.scale,c:+table}
+  return {x:o.x,y:o.y,z:o.z,a:o.yaw,k:o.scale,c:+table,b:+(table||!!bench(o))}
  }
  const turn=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t
  function blend(p,q,t){
   const v={a:turn(p.a,q.a,t)}
-  for(const k of ['x','y','z','k','c'])v[k]=p[k]+(q[k]-p[k])*t
+  for(const k of ['x','y','z','k','c','b'])v[k]=p[k]+(q[k]-p[k])*t
   return v
  }
  function glide(o,from,duration=.33,arc=.07,land=false){
@@ -62,16 +64,15 @@ globalThis.fieldItems=(()=>{
   p.z+=g.arc*Math.sin(t*Math.PI)
   return p
  }
- function move(o,p,k=1){
-  const from=displayed(o),was=fits.get(o)
+ function move(o,p){
+  const from=displayed(o)
   // Turn with the boards, but keep whichever way round it already lies.
   const flip=o.anchor&&Math.cos(o.yaw-p.a)<0?Math.PI:0
-  if(!o.kind)fits.set(o,k)
   place(o,p);o.yaw=p.a+flip
-  if(dist(from,p)>.01||Math.abs((was??k)-k)>.01)glide(o,from)
+  if(dist(from,p)>.01)glide(o,from)
  }
  // Conservative half extents of portable meshes, aligned to the grain.
- // Products keep their real scale on the worktop.
+ // Everything keeps its real size on the worktop.
  const bounds=[null,[.34,.12],[.16,.16],[.23,.23],[.29,.15],[.1,.14],[.19,.17],
   [.3,.19],[.3,.19],[.23,.23],[.09,.09],[.35,.24],[.43,.26],[.4,.2],[.37,.13]]
  const bigger='Table is full · Clear a space or get a bigger table'
@@ -81,80 +82,165 @@ globalThis.fieldItems=(()=>{
   const {w,h}=shape(o)
   return [w*o.scale,h*o.scale]
  }
- // Heads and tails may hang past the ends of a table. Across it, keep
- // everything on, or the legs would take the space and the torso would hang.
- const overhang=o=>o.kind?[1,1]:o.patient?.kind?[1.4,1]:[1.22,1]
- const smallest=.16
+ // Heads and tails may hang past the ends of a table, and the legs of an
+ // animal lying on its side may reach over the edge they point to. The torso
+ // always lies on the boards.
+ const overhang=o=>o.kind?[1,1]:o.patient?.kind?[1.4,1]:[1.22,shape(o).belly?1:.4]
+ const holds=(p,w,h,over,side)=>w/over[0]+.004<=p.along&&
+  (side<=0&&h+.004<=p.high&&h*over[1]+.004<=p.low||side>=0&&h+.004<=p.low&&h*over[1]+.004<=p.high)
+ const fitsTable=(o,anchor)=>{
+  const [w,h]=footprint(o),over=overhang(o)
+  return fieldcraft.counterTop(anchor).some(p=>holds(p,w,h,over,0))
+ }
+ const animal=o=>!o.kind&&!o.patient?.kind
  // The corners of an animal's bounds are empty. Let small parts tuck in.
  const tuck=(a,b)=>a.soft!==b.soft?.86:1
- // Sizes for a saved animal whose fit has not been worked out this session.
- function refit(o){
-  const seats=fieldcraft.counterTop(o.anchor)
-  if(!seats.length)return
-  const p=seats.reduce((a,b)=>dist(b,o)<dist(a,o)?b:a),[w,h]=footprint(o),over=overhang(o)
-  let k=Math.min(1,over[0]*p.along/w,over[1]*p.across/h)
-  for(const t of contents(o)){
-   if(t===o)continue
-   const [a,b]=footprint(t),q=t.kind?1:fits.get(t)??0
-   const dx=t.x-o.x,dy=t.y-o.y,u=Math.abs(dx*Math.cos(p.a)+dy*Math.sin(p.a)),v=Math.abs(dy*Math.cos(p.a)-dx*Math.sin(p.a))
-   k=Math.min(k,Math.max((u-a*q)/w,(v-b*q)/h)/(t.kind?.86:1))
-  }
-  fits.set(o,Math.max(smallest/Math.max(w,h),k))
- }
  // Put o where the player points, or front-centre, and leave the rest alone
- // if possible. Large animals are drawn smaller until everything fits. Only
- // then repack from a corner. Nothing moves until the whole layout works.
+ // if possible. Only then repack from a corner. Nothing ever changes size,
+ // and nothing moves until the whole layout works.
  function arrange(o,preview=false,skip=null,anchor=o.anchor,at=null){
   const seats=fieldcraft.counterTop(anchor)
   if(!seats.length)return false
   const [x,y]=alpine.local(s)
-  let u=0,v=0,long=0
-  for(const p of seats){u+=p.x;v+=p.y;long=Math.max(long,p.along)}
+  let u=0,v=0
+  for(const p of seats){u+=p.x;v+=p.y}
   u/=seats.length;v/=seats.length
   const d=Math.hypot(x-u,y-v)||1,front={x:u+.15*(x-u)/d,y:v+.15*(y-v)/d}
   const settled=!!o.anchor&&items.includes(o)&&same(o,{anchor})
-  const wish=at||(settled?o:front)
+  const wish=at||(settled?o:front),A=fieldcraft.counterAnchor(anchor).a
+  // Which edge the legs point to: 1 is up the board frame, -1 is down.
+  const legs=t=>(t!==o||settled?Math.cos(t.yaw-A):(y-v)*Math.cos(A)-(x-u)*Math.sin(A))<0?-1:1
   const entries=[o,...contents({anchor}).filter(t=>t!==o&&t!==skip)].map(t=>{
    const [w,h]=footprint(t)
-   return {t,w,h,over:overhang(t),soft:!t.kind&&!t.patient?.kind}
+   return {t,w,h,over:overhang(t),soft:animal(t),side:legs(t)}
   })
-  const soft=entries.filter(e=>e.soft)
-  const largest=Math.min(1.25*long,Math.max(smallest,...soft.map(e=>Math.max(e.w,e.h))))
   for(const compact of [false,true]){
    const order=entries.slice().sort(compact?(a,b)=>b.h-a.h||b.w-a.w:
     (a,b)=>(settled?0:(a.t===o)-(b.t===o))||b.w*b.h-a.w*a.h)
-   for(let cap=largest;;cap=Math.max(smallest,cap*.9)){
-    const plan=[]
-    for(const e of order){
-     const k=e.soft?Math.min(1,cap/Math.max(e.w,e.h)):1,w=e.w*k,h=e.h*k
-     let best,score=Infinity
-     for(const p of seats){
-      if(w/e.over[0]+.004>p.along||h/e.over[1]+.004>p.across)continue
-      if(plan.some(q=>{
-       const f=tuck(e,q),a=e.soft?f:1,b=q.soft?f:1
-       return Math.abs(q.p.u-p.u)<w*a+q.w*b+.03&&Math.abs(q.p.v-p.v)<h*a+q.h*b+.03
-      }))continue
-      const goal=e.t===o?wish:e.t
-      const cost=compact?p.v*100+p.u:Math.hypot(p.x-goal.x,p.y-goal.y)
-      if(cost<score){score=cost;best=p}
-     }
-     if(!best)break
-     plan.push({t:e.t,soft:e.soft,w,h,k,p:best})
+   const plan=[]
+   for(const e of order){
+    let best,score=Infinity
+    for(const p of seats){
+     if(!holds(p,e.w,e.h,e.over,e.side))continue
+     if(plan.some(q=>{
+      const f=tuck(e,q),a=e.soft?f:1,b=q.soft?f:1
+      return Math.abs(q.p.u-p.u)<e.w*a+q.w*b+.03&&Math.abs(q.p.v-p.v)<e.h*a+q.h*b+.03
+     }))continue
+     const goal=e.t===o?wish:e.t
+     // Keep heads and tails on the boards where there is room for them.
+     const cost=compact?p.v*100+p.u:Math.hypot(p.x-goal.x,p.y-goal.y)+(e.t===o?3*Math.max(0,e.w-p.along)+3*Math.max(0,e.h-p.across):0)
+     if(cost<score){score=cost;best=p}
     }
-    if(plan.length===entries.length){
-     if(preview){const q=plan.find(q=>q.t===o);return {...q.p,k:q.k}}
-     for(const {t,p,k} of plan)move(t,p,k)
-     return true
-    }
-    if(!soft.length||cap<=smallest)break
+    if(!best)break
+    plan.push({...e,p:best})
    }
+   if(plan.length<entries.length)continue
+   if(preview){const q=plan.find(q=>q.t===o);return {...q.p,face:A+(q.side<0?Math.PI:0)}}
+   for(const {t,p} of plan)move(t,p)
+   return true
   }
   return false
+ }
+ // An animal on the ground is drawn from its rig's anchor. These convert
+ // between that and the middle of its measured bounds.
+ function rooted(o,x,y,a){
+  const {cx,cy}=shape(o),C=Math.cos(a)*o.scale,S=Math.sin(a)*o.scale
+  return {x:x-cx*C+cy*S,y:y-cx*S-cy*C,a}
+ }
+ function frameOf(o){
+  const [w,h]=footprint(o),a=o.anchor?o.yaw:o.yaw??o.a??0,{x,y}=rooted(o,0,0,a)
+  return {w,h,a,x:o.x-(o.anchor?0:x),y:o.y-(o.anchor?0:y)}
+ }
+ const local=(b,x,y)=>{
+  const c=Math.cos(b.a),d=Math.sin(b.a)
+  return [(x-b.x)*c+(y-b.y)*d,(y-b.y)*c-(x-b.x)*d]
+ }
+ // Distance from a point to the outline of an animal, 0 inside.
+ function gap(b,x,y){
+  const [u,v]=local(b,x,y)
+  return Math.hypot(Math.max(0,Math.abs(u)-b.w),Math.max(0,Math.abs(v)-b.h))
+ }
+ const range=(o,x,y)=>o.anchor||!animal(o)?Math.hypot(o.x-x,o.y-y):gap(frameOf(o),x,y)
+ function ground(m,x,y,z){
+  const base=m.footing(x,y,z)
+  return fieldcraft.timberFloor(x,y,base,z)
+ }
+ // Open ground for something b.w by b.h, with no wall, tree, table or step.
+ function open(m,b,z,slope){
+  const n=Math.min(4,Math.ceil(b.w/.45)),k=Math.min(3,Math.ceil(b.h/.45)),c=Math.cos(b.a),d=Math.sin(b.a)
+  for(let i=-n;i<=n;i++)for(let j=-k;j<=k;j++){
+   const u=b.w*i/n,v=b.h*j/k,x=b.x+u*c-v*d,y=b.y+u*d+v*c,h=m.footing(x,y,z+.5)
+   if(Math.abs(h-z)>.25+slope*Math.hypot(u,v)||m.torchSolid(x,y,h+.35)||m.waterDepth(x,y)>.36)return false
+   if(fieldcraft.timberFloor(x,y,h,h+1.65)>h+.1)return false
+  }
+  return !m.petTrunk?.(b.x,b.y,Math.min(b.w,b.h))
+ }
+ // An animal that is too big for the table lies full size on the ground
+ // beside it, close to the player, and is worked on there.
+ function beside(o,anchor){
+  const at=fieldcraft.counterAnchor(anchor),seats=fieldcraft.counterTop(anchor)
+  if(!at||!seats.length)return
+  const m=alpine.hydro(),[x,y]=alpine.local(s),[w,h]=footprint(o)
+  let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity
+  for(const p of seats){u0=Math.min(u0,p.u);u1=Math.max(u1,p.u);v0=Math.min(v0,p.v);v1=Math.max(v1,p.v)}
+  const U=(u0+u1)/2,V=(v0+v1)/2,W=(u1-u0)/2+.3,H=(v1-v0)/2+.3,C=Math.cos(at.a),S=Math.sin(at.a)
+  const mx=at.x+U*C-V*S,my=at.y+U*S+V*C,tall=shape(o).tall*o.scale,list=[]
+  for(const turned of [0,1]){
+   const e=turned?h:w,f=turned?w:h
+   for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])for(let k=-4;k<=4;k++){
+    const u=U+(i?i*(W+e):k/4*(W+e)),v=V+(j?j*(H+f):k/4*(H+f))
+    const b={x:at.x+u*C-v*S,y:at.y+u*S+v*C,a:at.a+turned*Math.PI/2,w,h}
+    const d=gap(b,x,y)
+    if(d<.4||Math.hypot(b.x-x,b.y-y)<.45*o.scale+.3)continue
+    // Keep the table in view: off to a side, not in front of it or behind
+    // the player, and further back the taller the animal is.
+    let hides=false
+    for(let q=.1;q<1;q+=.1)hides||=gap(b,x+(mx-x)*q,y+(my-y)*q)<.25
+    const ahead=((b.x-x)*(mx-x)+(b.y-y)*(my-y))/(Math.hypot(b.x-x,b.y-y)*Math.hypot(mx-x,my-y)||1)
+    b.cost=Math.abs(d-.7-.25*tall)+.12*Math.abs(k)+4*hides+1.2*Math.max(0,.6-ahead)
+    list.push(b)
+   }
+  }
+  list.sort((a,b)=>a.cost-b.cost)
+  for(const slope of [.25,.7])for(const b of list){
+   const z=ground(m,b.x,b.y,at.z-.2)
+   if(Math.abs(z-(s.feet??z))>2||!open(m,b,z,slope))continue
+   return {...rooted(o,b.x,b.y,facing({...b})),z}
+  }
+ }
+ // Parts that do not fit on the table go on the ground at the player's feet.
+ function floorSpot(o,kind){
+  const m=alpine.hydro(),[x,y]=alpine.local(s),[w,h]=footprint({...o,kind}),z=s.feet??m.footing(x,y,o.z+.3)
+  const toward=Math.atan2(o.y-y,o.x-x),nearby=items.filter(t=>t!==held&&!t.anchor&&!t.cargo&&dist(t,{x,y,z})<12)
+  for(const r of [.8,1.1,1.45,1.8])for(let i=0;i<13;i++){
+   const a=toward+(i%2?1:-1)*Math.ceil(i/2)*.5,b={x:x+r*Math.cos(a),y:y+r*Math.sin(a),a:-s.yaw,w,h}
+   if(nearby.some(t=>animal(t)?gap(frameOf(t),b.x,b.y)<Math.max(w,h)+.03:Math.hypot(t.x-b.x,t.y-b.y)<Math.max(w,h)+Math.max(...footprint(t))))continue
+   const base=ground(m,b.x,b.y,z+.3)
+   if(open(m,b,base,.6))return {x:b.x,y:b.y,z:base,a:b.a}
+  }
+ }
+ // The table that a too-big animal is lying beside, if any.
+ const stations=new WeakMap()
+ function bench(o){
+  if(!o)return
+  if(o.anchor)return o.anchor
+  if(!animal(o)||o.cargo||o===held||!items.includes(o))return
+  const old=stations.get(o)
+  if(old&&s.time>=old.time&&s.time-old.time<.25&&old.x===o.x&&old.y===o.y)return old.anchor
+  const b=frameOf(o),p=fieldcraft.counterNear(b.x,b.y,o.z,Math.hypot(b.w,b.h)+1)
+  const anchor=p&&gap(b,p.x,p.y)<1&&!fitsTable(o,p.anchor)?p.anchor:undefined
+  stations.set(o,{time:s.time,x:o.x,y:o.y,anchor})
+  return anchor
  }
  // Lie with the legs (or the near edge) toward the player.
  function facing(p){
   const [x,y]=alpine.local(s)
   return p.a+((x-p.x)*Math.sin(p.a)-(y-p.y)*Math.cos(p.a)>0?Math.PI:0)
+ }
+ // On the table if it fits there, otherwise beside it if it never could.
+ function seat(o,p){
+  const fit=arrange(o,true,null,p.anchor,p)
+  return {fit,floor:!fit&&animal(o)&&!fitsTable(o,p.anchor)?beside(o,p.anchor):null}
  }
  // Hovering should cost one layout per approach, not one per frame.
  // Always solve again on release in case a board or another item moved.
@@ -163,10 +249,11 @@ globalThis.fieldItems=(()=>{
   if(!hover||hover.held!==held||!same(table,hover.table)||
      Math.abs(table.z-hover.table.z)>.01||Math.hypot(x-hover.x,y-hover.y)>.18||dist(table,hover.table)>.05||
      s.time<hover.at||s.time-hover.at>.25){
-   hover={held,table,x,y,at:s.time,fit:arrange(held,true,null,table.anchor,table)}
+   hover={held,table,x,y,at:s.time,...seat(held,table)}
   }
-  return hover.fit
+  table.fit=hover.fit;table.floor=hover.floor
  }
+ const crowded=o=>fitsTable(o,o.anchor)?bigger:'No room beside the table · Clear a space'
  function close(){
   picker=session=null
   if(bar)bar.hidden=true
@@ -194,19 +281,19 @@ globalThis.fieldItems=(()=>{
  }
  function resume(o,result){
   if(!session)return
-  const next=items.includes(result)?result:items.includes(o)?o:contents(o)[0]
-  if(!next?.anchor)return close()
-  arrange(next)
+  const next=[result,o,...contents(o)].find(t=>items.includes(t)&&bench(t))
+  if(!next)return close()
+  if(next.anchor)arrange(next)
   actions(next)
  }
  function cycle(dir){
   if(!picker)return
-  const list=contents(picker.o)
+  const list=bundle(picker.o)
   if(list.length>1)actions(list[(list.indexOf(picker.o)+dir+list.length)%list.length])
  }
  function take(){
   const o=picker?.o||focus
-  if(task||held||!o?.anchor||!available()||paused||panel||!items.includes(o))return false
+  if(task||held||!bench(o)||!available()||paused||panel||!items.includes(o))return false
   lift(o);return true
  }
  function controls(k){
@@ -228,18 +315,18 @@ globalThis.fieldItems=(()=>{
   if(!bar)return
   if(document.pointerLockElement)document.exitPointerLock?.()
   bar.hidden=false
-  const switchable=contents(o).length>1
+  const switchable=bundle(o).length>1
   for(const b of bar.querySelectorAll('[data-cycle]')){
    b.hidden=!switchable
    b.onclick=()=>cycle(+b.dataset.cycle)
   }
   const grab=bar.querySelector('[data-grab]')
-  grab.hidden=!o.anchor
+  grab.hidden=!bench(o)
   grab.onclick=take
   bar.querySelector('strong').textContent=name(o)
   bar.querySelector('footer').textContent=typeof pad!=='undefined'&&pad.using?
-   pad.legend((switchable?'↑↓ Item · ':'')+'← → Action · A Use · '+(o.anchor?'Y Pick up · ':'')+'B Back'):
-   (switchable?'↑↓ Item · ':'')+'← → Action · Enter Use · '+(o.anchor?'E Pick up · ':'')+'Esc Back'
+   pad.legend((switchable?'↑↓ Item · ':'')+'← → Action · A Use · '+(bench(o)?'Y Pick up · ':'')+'B Back'):
+   (switchable?'↑↓ Item · ':'')+'← → Action · Enter Use · '+(bench(o)?'E Pick up · ':'')+'Esc Back'
   const list=bar.querySelector('div')
   list.replaceChildren(...options.map((opt,i)=>{
    const b=document.createElement('button')
@@ -256,7 +343,7 @@ globalThis.fieldItems=(()=>{
  }
  function primary(){
   if(picker||task)return controls('Enter')
-  return (held||focus?.anchor||focus?.patient)&&use()
+  return (held||bench(focus)||focus?.patient)&&use()
  }
  // Release beside the worktop, never inside it or through a wall.
  function releaseSpot(o){
@@ -317,6 +404,16 @@ globalThis.fieldItems=(()=>{
  function available(){return s.walk&&!s.trip&&(s.body||0)===(globalThis.groundId||0)&&!s.climb&&!s.riding&&!s.rover&&!fieldcraft.seated&&!fieldcraft.placing&&!room&&
    globalThis.cargo?.holding==null&&!globalThis.cargo?.box?.held&&!globalThis.plumbing?.holding}
  const supports=new WeakMap(),nudges=new WeakMap(),carried=new Map()
+ const checked=new WeakSet()
+ function misfit(o){
+  if(!fitsTable(o,o.anchor))return true
+  const b=frameOf(o)
+  return contents(o).some(t=>{
+   if(t===o)return false
+   const [u,v]=local(b,t.x,t.y)
+   return Math.abs(u)<.6*b.w&&Math.abs(v)<.6*b.h // Buried in the body.
+  })
+ }
  let ghost
  function support(o,m){
   if(o.anchor){
@@ -324,12 +421,21 @@ globalThis.fieldItems=(()=>{
    if(p?.preview){carried.set(o,p);return}
    if(p){
     if(Number.isFinite(o.angle))o.yaw+=p.a-o.angle
-    place(o,p);return
+    place(o,p)
+    // Saves from build 224 can hold animals that were shrunk to fit.
+    if(!checked.has(o)){
+     checked.add(o)
+     if(animal(o)&&misfit(o)&&!arrange(o)){
+      const q=beside(o,o.anchor)
+      if(q){delete o.anchor;place(o,q);o.yaw=q.a}
+     }
+    }
+    return
    }
    // The board is gone. Drop from where it was last seen.
    const from=displayed(o)
    delete o.anchor
-   supports.delete(o);fits.delete(o)
+   supports.delete(o)
    glide(o,from,.4,0,true)
   }
   const due=supports.get(o)
@@ -354,18 +460,46 @@ globalThis.fieldItems=(()=>{
   if(!p)return
   const base=m.footing(p.x,p.y,p.z+.18)
   p.z=fieldcraft.timberFloor(p.x,p.y,base,p.z+.12)
-  return fieldcraft.counterSpot(p.x,p.y,p.z)||p
+  const top=fieldcraft.counterSpot(p.x,p.y,p.z)
+  if(top||!held||!animal(held))return top||p
+  // Keep a large animal clear of the player, with its legs toward them.
+  const [,half]=footprint(held),c=Math.sin(s.yaw),e=Math.cos(s.yaw)
+  const near=Math.hypot(p.x-x,p.y-y),d=Math.max(near,half+.5)
+  for(let r=near;r<d;r+=.2)if(m.torchSolid(x+c*r,y+e*r,p.z+.5))return
+  const q=rooted(held,x+c*d,y+e*d,Math.PI-s.yaw)
+  return {...q,z:d>near?ground(m,x+c*d,y+e*d,p.z+.5):p.z}
  }
  function target(m,x,y,eye,dir){
   let best=Infinity,found
+  const board=items.length?fieldcraft.counterRay(x,y,eye,dir):null
+  const top=board?Math.hypot(board.x-x,board.y-y,board.z-eye):Infinity
+  // Large animals on the ground are aimed at by their outline.
+  function outline(o){
+   const b=frameOf(o)
+   if(Math.max(b.w,b.h)<.6)return
+   const [u,v]=local(b,x,y),[p,q]=local({...b,x:0,y:0},dir[0],dir[1])
+   let near=0,far=3.65
+   for(const [at,d,lo,hi] of [[u,p,-b.w,b.w],[v,q,-b.h,b.h],[eye-o.z,dir[2],0,shape(o).tall*o.scale]]){
+    if(Math.abs(d)<1e-6){if(at<lo||at>hi)return;continue}
+    const s=(lo-at)/d,e=(hi-at)/d
+    near=Math.max(near,Math.min(s,e));far=Math.min(far,Math.max(s,e))
+   }
+   return near<=far?near:undefined
+  }
   function test(o,body){
    if(o.cargo)return
    if(body&&((o.kind||o.ref&&!o.ref.visitor)&&!o.patient||o.age<.25||o.patient&&Math.hypot(o.vx,o.vy,o.vz)>2))return
+   const hit=!o.anchor&&animal(o)?outline(o):undefined
+   if(hit!==undefined){
+    if(hit>top||hit*.047>=best)return
+    for(let r=.18;r<hit-.3;r+=.16)if(m.torchSolid(x+r*dir[0],y+r*dir[1],eye+r*dir[2]))return
+    best=hit*.047;found=o;return
+   }
    const a=o.x-x,b=o.y-y,h=o.z-eye+(body ? .34*o.scale : height(o))
    const d=a*dir[0]+b*dir[1]+h*dir[2]
    if(d<.08||d>3.65)return
    const error=Math.hypot(a-dir[0]*d,b-dir[1]*d,h-dir[2]*d)
-   const radius=!o.kind?Math.max(.36,Math.min(1.15,.56*size(o))):o.kind===8?.54:.24
+   const radius=!o.kind?Math.max(.36,Math.min(1.15,.56*o.scale)):o.kind===8?.54:.24
    if(error>radius+.05*d||error+d*.047>=best)return
    for(let r=.18;r<d-radius;r+=.16)if(m.torchSolid(x+r*dir[0],y+r*dir[1],eye+r*dir[2]))return
    best=error+d*.047;found=o
@@ -375,7 +509,7 @@ globalThis.fieldItems=(()=>{
   // The board under the cursor is a useful target too. Prefer an exact
   // item hit, otherwise take the nearest item on this same assembly.
   if(!found&&items.some(o=>o.anchor)){
-   const p=fieldcraft.counterRay(x,y,eye,dir)
+   const p=board
    if(p?.anchor){
     for(const o of items)if(same(p,o)){
      const d=dist(p,o)
@@ -408,12 +542,12 @@ globalThis.fieldItems=(()=>{
   for(const o of nearby)if(o!==held&&!o.cargo)support(o,m)
   if(picker){
    const {o}=picker
-   if(!items.includes(o)||(!o.anchor&&![3,9].includes(o.kind))||Math.hypot(o.x-x,o.y-y)>3.65||paused||panel)close()
+   if(!items.includes(o)||(!bench(o)&&![3,9].includes(o.kind))||range(o,x,y)>3.65||paused||panel)close()
    else progress[0]=-2
   }
   if(task){
    const {o,other}=task
-   if(!active||!o.anchor||!items.includes(o)||Math.hypot(o.x-x,o.y-y)>3.65||
+   if(!active||!bench(o)||!!o.anchor!==task.raised||!items.includes(o)||range(o,x,y)>3.65||
        other&&(!items.includes(other)||!same(o,other)||dist(o,other)>1.7)){
     task=null;close();notify('Work stopped · Return to the table')
    }else{
@@ -431,16 +565,16 @@ globalThis.fieldItems=(()=>{
   }else if(!picker&&active&&!paused&&!panel){
    if(held){
     spot=destination(m,x,y,eye,dir)
-    if(spot?.anchor)spot.fit=fitPreview(spot,x,y)
+    if(spot?.anchor)fitPreview(spot,x,y)
     else hover=null
     title=name(held)
     progress.set([-1,held.kind,held.type,+bird(held)+2*horns(held),held.scale])
-    label=spot?.anchor&&!spot.fit?bigger:spot?.anchor?held.patient?'Set on table · Treat':'Set on table':spot?'Set down':'Aim at a clear spot'
+    label=spot?.floor?'Set beside table':spot?.anchor&&!spot.fit?crowded({...held,anchor:spot.anchor}):spot?.anchor?held.patient?'Set on table · Treat':'Set on table':spot?'Set down':'Aim at a clear spot'
    }else{
     focus=target(m,x,y,eye,dir)
     if(focus){
      title=name(focus)
-     label=focus.patient?focus.anchor?'Treat · Apply wrap':'Rescue · Pick up':focus.anchor?'Table actions':[3,9].includes(focus.kind)?'Use meal':'Pick up'
+     label=focus.patient?bench(focus)?'Treat · Apply wrap':'Rescue · Pick up':bench(focus)?'Table actions':[3,9].includes(focus.kind)?'Use meal':'Pick up'
     }else if(fieldcraft.siteHint?.size<.74&&!fieldcraft.canMove){
      site=fieldcraft.siteHint
      title=site.rock?'Stone':'Bush';label=site.rock?'Lift stone':'Gather stick'
@@ -481,7 +615,7 @@ globalThis.fieldItems=(()=>{
     const {cx,cy,belly}=shape(o),C=Math.cos(yaw)*p.k*p.c,S=Math.sin(yaw)*p.k*p.c
     push({id:o.id||0x76dc901,skinId:o.skinId,fatigue:o.fatigue,type:o.type,scale:p.k,x:p.x-cx*C+cy*S,y:p.y-cx*S-cy*C,z:p.z,a:yaw,phase:0,flat:p.c>.5,
      motion:o.patient?.critical?.14*Math.sin(s.time*26):.68*wobble+.3*jolt,
-     color:0,resident:true,graze:1,glance:1.54*(1-belly*p.c)-.16*wobble,highlight:glow&&(o===held||targeted)},-5)
+     color:0,resident:true,graze:1,glance:1.54*(1-belly*p.b)-.16*wobble,highlight:glow&&(o===held||targeted)},-5)
    }else if(n<128){
     const outline=(targeted||o===held)&&glow
     rows.set([p.x,p.y,p.z,o.kind,yaw,o.type,+bird(o)+2*outline,p.x-Math.fround(p.x),p.y-Math.fround(p.y),+horns(o)],10*n++)
@@ -489,17 +623,21 @@ globalThis.fieldItems=(()=>{
   }
   m.portableCount(n)
  }
- // Hold an animal at arm's length, small enough to see past. Near a table or
- // clear ground it eases into the exact pose it will be set down in.
+ // Carry an animal at its real size, below the line of sight. One that is
+ // too big for that is dragged alongside. Near a table or clear ground it
+ // eases into the exact pose it will be set down in.
  function carry(o,x,y,eye,dir){
   let to
-  const low=spot&&!spot.anchor&&!(spot.z<eye-1.3&&dir[2]>-.4&&Math.hypot(spot.x-x,spot.y-y)>1.3)
-  if(spot?.fit)to={...spot.fit,a:facing(spot.fit),k:o.scale*spot.fit.k,c:1}
-  else if(low)to={...spot,a:s.yaw,k:o.scale,c:0}
-  else{
-   const k=Math.min(1,.62/Math.max(...footprint(o)))
-   to={x:x+dir[0]*1.22,y:y+dir[1]*1.22,z:eye+dir[2]*1.22-.6*shape(o).tall*o.scale*k-.27,a:s.yaw,k:o.scale*k,c:1}
-  }
+  const [w,h]=footprint(o),large=animal(o)&&Math.max(w,h)>.95
+  const low=spot&&!spot.anchor&&(large||!(spot.z<eye-1.3&&dir[2]>-.4&&Math.hypot(spot.x-x,spot.y-y)>1.3))
+  if(spot?.fit)to={...spot.fit,a:spot.fit.face,k:o.scale,c:1,b:1}
+  else if(spot?.floor)to={...spot.floor,k:o.scale,c:0,b:1}
+  else if(low)to={...spot,a:spot.a??-s.yaw,k:o.scale,c:0,b:0}
+  else if(large){
+   const c=Math.sin(s.yaw),d=Math.cos(s.yaw),r=h+.8,m=alpine.hydro()
+   const p=rooted(o,x+.3*c+r*d,y+.3*d-r*c,Math.PI/2-s.yaw)
+   to={...p,z:ground(m,p.x,p.y,(s.feet??0)+.6),k:o.scale,c:0,b:0}
+  }else to={x:x+dir[0]*1.22,y:y+dir[1]*1.22,z:eye+dir[2]*1.22-shape(o).tall*o.scale-.2,a:-s.yaw,k:o.scale,c:1,b:1}
   // Ease relative to the player, so walking does not leave it behind.
   if(ghost?.o!==o)ghost={o,time:s.time,p:{...(ghost?.from||to)}}
   else Object.assign(ghost.p,{x:ghost.p.x+x-ghost.x,y:ghost.p.y+y-ghost.y,z:ghost.p.z+eye-ghost.eye})
@@ -520,19 +658,28 @@ globalThis.fieldItems=(()=>{
  // blade stay in view instead of sinking into a large body.
  function workPoint(o,x,y){
   if(o.kind||o.patient?.kind)return o
-  const near=.45*shape(o).h*size(o),d=Math.hypot(x-o.x,y-o.y)||1
-  return {x:o.x+near*(x-o.x)/d,y:o.y+near*(y-o.y)/d,z:o.z+.72*shape(o).tall*size(o)}
+  const {h,tall}=shape(o)
+  if(!o.anchor){
+   // The near side of the torso, which lies away from the legs, at a handy
+   // height. The corners of the bounds are empty.
+   const b=frameOf(o),[u,v]=local(b,x,y),belly=shape(o).belly
+   const i=Math.max(-.35*b.w,Math.min(.35*b.w,u)),j=Math.max((belly?-.35:-.7)*b.h,Math.min((belly?.35:-.05)*b.h,v))
+   const c=Math.cos(b.a),d=Math.sin(b.a)
+   return {x:b.x+i*c-j*d,y:b.y+i*d+j*c,z:o.z+Math.min(.95,.65*tall*o.scale)}
+  }
+  const near=.45*h*o.scale,d=Math.hypot(x-o.x,y-o.y)||1
+  return {x:o.x+near*(x-o.x)/d,y:o.y+near*(y-o.y)/d,z:o.z+.72*tall*o.scale}
  }
  // Where a small object leaves the hand when it is set down.
  function handPose(){
   const [x,y]=alpine.local(s),tilt=s.tilt||0
-  return {x:x+Math.sin(s.yaw)*.62,y:y+Math.cos(s.yaw)*.62,z:(s.feet??0)+1.72+(s.jump||0)-.45-.3*Math.max(0,Math.sin(tilt)),a:s.yaw,k:1,c:0}
+  return {x:x+Math.sin(s.yaw)*.62,y:y+Math.cos(s.yaw)*.62,z:(s.feet??0)+1.72+(s.jump||0)-.45-.3*Math.max(0,Math.sin(tilt)),a:-s.yaw,k:1,c:0,b:0}
  }
  function camera(p){
   if(!s.walk||s.rover||s.riding||(!picker&&!task&&!held))return p
   const work=task||picker
   if(!work)return {...view({...s,third:false}),buildThird:false,fov:1.235}
-  const [x,y]=alpine.local(s),dest=displayed(work.o)
+  const [x,y]=alpine.local(s),low=!work.o.anchor&&animal(work.o),dest=low?workPoint(work.o,x,y):displayed(work.o)
   // One camera blend per visit, with a short pan between workpieces.
   const w=ease((s.time-session.start)/.28)
   if(session.subject!==work.o)Object.assign(session,{subject:work.o,from:session.at||dest,pan:s.time})
@@ -540,8 +687,8 @@ globalThis.fieldItems=(()=>{
   const o=session.at={x:from.x+(dest.x-from.x)*k,y:from.y+(dest.y-from.y)*k,z:dest.z}
   const a=Math.atan2(o.x-x,o.y-y)-s.yaw
   const yaw=s.yaw+Math.atan2(Math.sin(a),Math.cos(a))*w
-  const dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy),body=work.o.kind||work.o.patient?.kind?0:size(work.o)*shape(work.o).h
-  const lean=w*Math.max(0,1-(.78+.75*Math.max(0,body-.2))/Math.max(.01,d))
+  const dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy),body=low||!animal(work.o)?0:work.o.scale*shape(work.o).h
+  const lean=w*Math.min(low?1.8/d:1,Math.max(0,1-(.78+.75*Math.max(0,body-.2)+(low?.3*Math.min(3,shape(work.o).tall*work.o.scale):0))/Math.max(.01,d)))
   const workLean=[dx*lean,dy*lean,-.1*w]
   const pitch=Math.atan2(s.feet+1.72+s.jump-o.z-.12-.35*body+workLean[2],d*(1-lean))
   return {...view({...s,third:false,yaw,cameraPitch:s.tilt+w*(pitch-s.tilt)}),workLean,buildThird:false,fov:1.235}
@@ -580,18 +727,19 @@ globalThis.fieldItems=(()=>{
    if(!held.patient&&globalThis.cargo?.deposit?.())return true
    if(!spot){notify('Aim at a clear spot');return true}
    if(spot.anchor){
-    const fit=arrange(held,true,null,spot.anchor,spot)
-    if(!fit){hover=null;notify(bigger);return true}
+    const {fit,floor}=seat(held,spot)
+    if(!fit&&!floor){hover=null;notify(crowded({...held,anchor:spot.anchor}));return true}
     // Commit exactly what was previewed, already turned toward the player.
     delete held.anchor
-    held.yaw=facing(fit)
-    const yaw=held.yaw
-    arrange(held,false,null,spot.anchor,spot)
+    const yaw=fit?fit.face:floor.a
+    if(fit)arrange(held,false,null,spot.anchor,spot)
+    else place(held,floor)
     held.yaw=yaw
-   }else{delete held.anchor;fits.delete(held);place(held,spot);held.yaw=s.yaw}
+   }else{delete held.anchor;place(held,spot);held.yaw=spot.a??-s.yaw}
+   const where=held.anchor?'On table · Aim at it for actions':spot.anchor?'Beside table · Aim at it for actions':'Set down'
    glide(held,held.kind||ghost?.o!==held?handPose():ghost.p,held.kind?.26:.2,.05,true)
    held=ghost=null;label='';save()
-   notify(spot.anchor?'On table · Aim at it for actions':'Set down')
+   notify(where)
    return true
   }
   if(site&&fieldcraft.gatherLoose(site)){
@@ -620,12 +768,12 @@ globalThis.fieldItems=(()=>{
    }
    save()
   }
-  if(o.anchor||[3,9].includes(o.kind))actions(o)
+  if(o===focus&&bench(o)||[3,9].includes(o.kind))actions(o)
   else lift(o)
   return true
  }
  function freeSpot(o,kind){
-  return arrange({...o,kind},true)
+  return arrange({...o,kind,anchor:undefined},true,null,bench(o))||floorSpot(o,kind)
  }
  const art=path=>'<svg viewBox="0 0 32 32" width="100%" height="100%" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path stroke="currentColor" d="'+path+'"/></svg>'
  function actions(o){
@@ -633,14 +781,17 @@ globalThis.fieldItems=(()=>{
   const add=(name,note,path,run,disabled=false)=>options.push({name,note,art:art(path),disabled,run})
   const work=(action,finish,other,motion=0,uses=false)=>()=>{
    const duration=motion===6?2.4:motion===4?2:motion===3?1.28:1.6
-   task={action,o,other,finish,start:s.time,motion,duration,uses}
+   task={action,o,other,finish,start:s.time,motion,duration,uses,raised:!!o.anchor}
   }
   const change=(k,item=o,mate=null)=>{
-   const old=item.kind,from=displayed(item)
+   const old=item.kind,from=displayed(item),anchor=bench(item)
    item.kind=k
-   if(!arrange(item,false,mate)){item.kind=old;notify(bigger);return}
+   if(!arrange(item,false,mate,anchor)){
+    const p=floorSpot(item,k)
+    if(!p){item.kind=old;notify(bigger);return}
+    place(item,p);item.yaw=p.a
+   }
    if(mate)remove(mate)
-   fits.delete(item)
    glide(item,{...from,z:from.z+.16,a:item.yaw},.3,.05,true)
    notify(name(item)+' ready')
    return item
@@ -651,20 +802,21 @@ globalThis.fieldItems=(()=>{
     const p=freeSpot(o,kind)
     if(!p)return notify(bigger)
     o[flag]=true;const result=make(kind,p,o.type)
+    result.yaw=p.a
     const from=displayed(o)
     glide(result,{...from,z:from.z+.21,a:result.yaw},.38,.12,true)
-    notify(names[kind]+' · On the table')
+    notify(names[kind]+(p.anchor?' · On the table':' · On the ground'))
     return result
    },null,kind===10?3:kind===5?4:kind===6?5:1),!free)
   }
   if(o.patient)add('Apply wrap','First aid · Wrap and release','M4 11l7-7 17 17-7 7zM9 16l-5 5 7 7 5-5M23 16l5-5-7-7-5 5M13 16h6m-3-3v6',work('Wrapping',()=>{
    if(!o.patient)return notify('No longer responsive')
-   const p=releaseSpot(o)
+   const p=o.anchor?releaseSpot(o):{x:o.x,y:o.y,z:o.z}
    if(!p)return notify('Clear a safe space beside the table')
    trail.wake(o.patient,{...o,...p,bandaged:true})
    remove(o);notify('Wrap applied · Back on their feet')
   },null,6))
-  if(!o.anchor)add('Pick up','Move this piece','M5 21v-8q0-3 3-1l4 4V5q2-4 4 0v9-7q2-3 4 0v8-5q2-3 4 0v6-3q3-3 3 2v6l-4 7H12Z',()=>lift(o))
+  if(!bench(o))add('Pick up','Move this piece','M5 21v-8q0-3 3-1l4 4V5q2-4 4 0v9-7q2-3 4 0v8-5q2-3 4 0v6-3q3-3 3 2v6l-4 7H12Z',()=>lift(o))
   if(!o.kind&&!o.patient){
    if(bird(o)){
     if(!o.plucked)part('Pluck','Gather feathers','M4 28L22 10M8 24Q6 4 28 4Q28 22 8 24M15 17H24',4,'plucked')
@@ -702,11 +854,11 @@ globalThis.fieldItems=(()=>{
   show(o,options)
  }
  return {solids,dimensions,releaseCargo,liftCargo,groundBodies:()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held),
-  nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,take,get canTake(){return !!focus?.anchor},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
+  nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){if(progress?.[0]>0)for(let i=0;i<3;i++)progress[1+i]-=delta[i]},
   treating:id=>items.some(o=>o.patient?.kind&&o.patient.id===id),
   get heldItem(){return held},get holding(){return !!held},
-  get priority(){return !!(focus?.anchor||focus?.patient||held||picker||task)},
+  get priority(){return !!(bench(focus)||focus?.patient||held||picker||task)},
   get food(){return [3,9,10].includes(held?.kind)?'Meat':null},get title(){return title},get label(){return label},
   seed(x,y,z,type=species.findIndex(v=>/mallard/i.test(v)),scale=.6){
    if(!globalThis.fieldSession)return

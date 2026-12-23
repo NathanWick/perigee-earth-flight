@@ -6,151 +6,152 @@ enum Diet{graze,browse,hunt,forage,fish,nectar,filter,scavenge};
 enum Active{day,night,dawn,any};
 enum class Form{solo,pair,herd,pack,pod,pride,colony,school,flock,family,sounder,coalition,bloom,gathering};
 enum class Response{shy,curious,bold};
-struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[5];};
+enum class Escape{run,zigzag,freeze,stand};
+struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[5]; Escape escape; float play,watch,team;};
 inline Profile all[]={
- {0,4,13,bed,graze,dawn,13.0f,1.000f,Form::herd,Response::shy,false,false,true,10.0000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Red deer
- {6,5,18,bed,graze,dawn,16.0f,1.190f,Form::herd,Response::shy,false,false,true,11.5200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Elk
- {5,12,38,bed,graze,day,19.0f,1.550f,Form::herd,Response::bold,true,false,true,14.4000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Bison
- {6,1,1,den,hunt,dawn,10.0f,0.800f,Form::solo,Response::curious,false,false,true,8.4000f,{0x40u,0x0u,0x0u,0x4000000u,0x0u}}, // Red fox
- {4,4,12,den,hunt,dawn,22.0f,1.000f,Form::pack,Response::bold,true,false,true,10.0000f,{0x143u,0x0u,0x0u,0x800000u,0x0u}}, // Grey wolf
- {6,1,1,den,forage,any,14.0f,1.340f,Form::solo,Response::bold,false,false,true,12.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Brown bear
- {5,1,1,bed,graze,dawn,6.0f,0.540f,Form::solo,Response::curious,false,false,true,6.3200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Hare
- {5,4,12,bed,graze,day,19.0f,1.420f,Form::herd,Response::curious,false,false,true,13.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Wild horse
- {1,4,14,rock,graze,day,11.0f,0.970f,Form::herd,Response::curious,true,false,true,9.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Mountain sheep
- {6,3,10,bed,forage,night,11.0f,0.870f,Form::sounder,Response::bold,true,false,true,8.9600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Boar
- {0,1,2,nest,fish,day,22.0f,1.000f,Form::pair,Response::shy,false,false,true,10.0000f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Eagle
- {0,1,5,flower,nectar,day,3.0f,0.115f,Form::gathering,Response::shy,false,false,true,2.9200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Butterfly
- {9,4,12,range,fish,any,21.0f,1.000f,Form::pod,Response::shy,false,true,true,10.0000f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Dolphin
- {3,8,15,range,browse,any,19.0f,1.700f,Form::herd,Response::curious,false,false,true,15.6000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Elephant
- {3,3,12,range,browse,day,16.0f,1.580f,Form::herd,Response::shy,false,false,true,14.6400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Giraffe
- {3,5,12,bed,graze,day,18.0f,1.360f,Form::herd,Response::curious,false,false,true,12.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Zebra
- {3,5,16,den,hunt,night,19.0f,1.240f,Form::pride,Response::bold,true,false,true,11.9200f,{0x8003u,0x0u,0x0u,0x1800000u,0x0u}}, // Lion
- {2,20,48,reed,filter,any,9.0f,1.030f,Form::colony,Response::shy,false,false,true,10.2400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Flamingo
- {2,1,1,reed,hunt,night,8.0f,1.450f,Form::solo,Response::bold,false,false,true,13.6000f,{0x20000u,0x0u,0x0u,0x30000000u,0x0u}}, // Crocodile
- {7,4,13,range,browse,day,19.0f,1.610f,Form::herd,Response::shy,false,false,true,14.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Dromedary
- {1,4,16,rock,browse,day,10.0f,1.130f,Form::herd,Response::shy,true,false,true,11.0400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Ibex
- {5,3,9,roost,forage,day,17.0f,0.400f,Form::flock,Response::shy,false,false,true,5.2000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Starling
- {8,2,6,nest,forage,day,16.0f,0.680f,Form::flock,Response::shy,false,false,true,7.4400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Scarlet macaw
- {6,8,32,flower,nectar,day,7.0f,0.119f,Form::gathering,Response::shy,false,false,true,2.9520f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Monarch
- {1,6,20,shoal,forage,any,10.0f,1.000f,Form::school,Response::shy,false,true,false,10.0000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Salmon
- {8,1,1,bed,browse,night,8.0f,1.220f,Form::solo,Response::curious,false,false,true,11.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Tapir
- {4,1,1,ice,graze,dawn,9.0f,1.360f,Form::solo,Response::shy,false,false,true,12.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Aurora reindeer
- {9,1,1,range,hunt,any,24.0f,2.250f,Form::solo,Response::shy,false,true,false,20.0000f,{0x0u,0xffcu,0x0u,0x0u,0x20u}}, // Great white shark
- {9,5,18,range,hunt,day,17.0f,1.650f,Form::school,Response::shy,false,true,false,15.2000f,{0x0u,0xffcu,0x0u,0x0u,0x20u}}, // Hammerhead shark
- {9,1,1,range,filter,any,20.0f,3.100f,Form::solo,Response::shy,false,true,false,26.8000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Whale shark
- {9,2,6,reef,fish,dawn,11.0f,1.160f,Form::school,Response::shy,false,true,false,11.2800f,{0x0u,0xffcu,0x0u,0x0u,0x20u}}, // Blacktip reef shark
- {9,1,1,rock,hunt,night,3.0f,1.230f,Form::solo,Response::shy,false,true,false,11.8400f,{0x0u,0x18826fcu,0x0u,0x0u,0x0u}}, // Giant Pacific octopus
- {9,1,1,reef,hunt,night,2.0f,0.480f,Form::solo,Response::shy,false,true,false,5.8400f,{0x0u,0x1000008u,0x0u,0x0u,0x0u}}, // Blue-ringed octopus
- {9,1,4,reef,filter,day,14.0f,1.650f,Form::gathering,Response::shy,false,true,false,15.2000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Manta ray
- {9,1,3,shoal,forage,any,8.0f,0.880f,Form::gathering,Response::shy,false,true,false,9.0400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Spotted stingray
- {9,2,5,reef,forage,day,1.8f,0.430f,Form::family,Response::shy,false,true,false,5.4400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Clownfish
- {9,4,12,reef,graze,day,5.0f,0.500f,Form::school,Response::shy,false,true,false,6.0000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Blue tang
- {9,2,2,reef,forage,day,3.0f,0.370f,Form::pair,Response::shy,false,true,false,4.9600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Butterflyfish
- {9,1,1,reef,fish,dawn,4.0f,0.560f,Form::solo,Response::shy,false,true,false,6.4800f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Lionfish
- {9,1,1,reef,forage,day,4.0f,0.550f,Form::solo,Response::shy,false,true,false,6.4000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Pufferfish
- {9,1,1,range,fish,night,21.0f,1.300f,Form::solo,Response::shy,false,true,false,12.4000f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Swordfish
- {9,1,1,reef,fish,day,13.0f,0.860f,Form::solo,Response::shy,false,true,false,8.8800f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Barracuda
- {2,3,9,shoal,forage,day,5.0f,0.550f,Form::school,Response::shy,false,true,false,6.4000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Koi
- {1,1,3,shoal,hunt,dawn,5.0f,0.600f,Form::gathering,Response::shy,false,true,false,6.8000f,{0x0u,0x1000028u,0x0u,0x0u,0x0u}}, // Rainbow trout
- {8,6,20,shoal,hunt,day,5.0f,0.390f,Form::school,Response::shy,false,true,false,5.1200f,{0x0u,0xc00u,0x0u,0x0u,0x0u}}, // Piranha
- {2,1,3,shoal,scavenge,night,5.0f,0.760f,Form::gathering,Response::shy,false,true,false,8.0800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Catfish
- {9,1,1,reef,fish,night,3.0f,0.980f,Form::solo,Response::shy,false,true,false,9.8400f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Moray eel
- {8,1,1,reed,fish,night,5.0f,1.130f,Form::solo,Response::shy,false,true,false,11.0400f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Electric eel
- {9,3,10,range,hunt,any,22.0f,2.660f,Form::pod,Response::shy,false,true,true,23.2800f,{0x0u,0xffcu,0x0u,0x0u,0x20u}}, // Orca
- {9,1,3,range,filter,any,23.0f,3.600f,Form::pod,Response::shy,false,true,true,30.8000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Humpback whale
- {9,5,12,shoal,fish,any,17.0f,1.950f,Form::pod,Response::shy,false,true,true,17.6000f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Beluga
- {9,8,28,shoal,filter,any,5.0f,0.640f,Form::bloom,Response::shy,false,true,false,7.1200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Moon jellyfish
- {9,3,13,shoal,hunt,any,5.0f,0.750f,Form::bloom,Response::shy,false,true,false,8.0000f,{0x0u,0x1000038u,0x0u,0x0u,0x0u}}, // Sea nettle
- {9,4,15,reef,hunt,dawn,7.0f,0.820f,Form::school,Response::shy,false,true,false,8.5600f,{0x0u,0x10004f8u,0x0u,0x0u,0x0u}}, // Reef squid
- {9,1,1,shoal,hunt,night,5.0f,0.480f,Form::solo,Response::shy,false,true,false,5.8400f,{0x0u,0x1000018u,0x0u,0x0u,0x0u}}, // Cuttlefish
- {9,3,12,rock,scavenge,any,5.0f,0.680f,Form::gathering,Response::shy,false,true,false,7.4400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Red king crab
- {2,1,3,reed,scavenge,night,4.0f,0.420f,Form::gathering,Response::shy,false,true,false,5.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Blue crab
- {9,1,1,reef,graze,day,11.0f,0.990f,Form::solo,Response::shy,false,true,true,9.9200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Green sea turtle
- {9,1,1,range,hunt,any,22.0f,1.360f,Form::solo,Response::shy,false,true,true,12.8800f,{0x0u,0x38866fcu,0x0u,0x0u,0x0u}}, // Leatherback turtle
- {5,1,2,bed,graze,day,5.0f,1.090f,Form::pair,Response::shy,false,false,true,10.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Galápagos tortoise
- {0,1,1,bed,forage,day,3.0f,0.420f,Form::solo,Response::shy,false,false,true,5.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Box turtle
- {8,1,1,den,hunt,day,7.0f,1.180f,Form::solo,Response::shy,false,false,true,11.4400f,{0xe00840u,0x10000000u,0x2f1d8114u,0x140280d8u,0x10fu}}, // King cobra
- {1,1,1,rock,hunt,dawn,4.0f,0.880f,Form::solo,Response::shy,false,false,true,9.0400f,{0xa00840u,0x10000000u,0x2f1d8110u,0x14000088u,0x10eu}}, // Western rattlesnake
- {8,1,1,roost,hunt,night,3.0f,0.950f,Form::solo,Response::shy,false,false,true,9.6000f,{0xe00840u,0x10000000u,0x2f1d8110u,0x14000088u,0x10eu}}, // Emerald tree boa
- {5,1,1,burrow,hunt,dawn,4.0f,0.630f,Form::solo,Response::shy,false,false,true,7.0400f,{0xa00800u,0x10000000u,0x2f158010u,0x4000008u,0x4u}}, // Corn snake
- {2,1,1,reed,hunt,night,7.0f,1.920f,Form::solo,Response::shy,false,false,true,17.3600f,{0x6728763u,0x18000000u,0x2f1d8134u,0x3fc380f8u,0x13fu}}, // Green anaconda
- {1,1,1,burrow,forage,dawn,3.0f,0.700f,Form::solo,Response::shy,false,false,true,7.6000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Gila monster
- {7,1,1,rock,hunt,dawn,2.0f,0.470f,Form::solo,Response::shy,false,false,true,5.7600f,{0x800800u,0x0u,0x2e018000u,0x8u,0x0u}}, // Leopard gecko
- {8,1,1,roost,forage,night,2.0f,0.440f,Form::solo,Response::shy,false,false,true,5.5200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Crested gecko
- {8,1,1,roost,browse,day,5.0f,0.940f,Form::solo,Response::shy,false,false,true,9.5200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Green iguana
- {8,1,1,roost,hunt,day,2.0f,0.630f,Form::solo,Response::shy,false,false,true,7.0400f,{0xa00800u,0x10000000u,0x2f158010u,0x4000008u,0x4u}}, // Panther chameleon
- {3,1,1,burrow,scavenge,day,9.0f,1.680f,Form::solo,Response::shy,false,false,true,15.4400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Komodo dragon
- {7,1,1,rock,forage,day,3.0f,0.590f,Form::solo,Response::shy,false,false,true,6.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Bearded dragon
- {2,1,1,reed,hunt,night,8.0f,1.560f,Form::solo,Response::bold,false,false,true,14.4800f,{0x20000u,0x0u,0x0u,0x30000000u,0x0u}}, // American alligator
- {8,1,2,bed,hunt,day,2.0f,0.330f,Form::pair,Response::shy,false,false,true,4.6400f,{0x800800u,0x0u,0xc000000u,0x0u,0x0u}}, // Dart frog
- {8,1,3,roost,hunt,night,2.0f,0.360f,Form::gathering,Response::shy,false,false,true,4.8800f,{0x800800u,0x0u,0xc008000u,0x0u,0x0u}}, // Red-eyed tree frog
- {2,1,1,reed,hunt,night,3.0f,0.500f,Form::solo,Response::shy,false,false,true,6.0000f,{0x800800u,0x0u,0x2e018000u,0x8u,0x4u}}, // Bullfrog
- {2,1,1,reed,hunt,night,2.0f,0.540f,Form::solo,Response::shy,false,true,false,6.3200f,{0x0u,0x20u,0x0u,0x0u,0x0u}}, // Axolotl
- {6,1,1,rock,hunt,night,2.0f,0.420f,Form::solo,Response::shy,false,false,true,5.3600f,{0x800800u,0x0u,0xe008000u,0x0u,0x0u}}, // Fire salamander
- {0,8,22,hive,nectar,day,8.0f,0.250f,Form::colony,Response::shy,false,false,true,4.0000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Honeybee
- {6,3,7,burrow,nectar,day,7.0f,0.330f,Form::colony,Response::shy,false,false,true,4.6400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Bumblebee
- {3,3,8,hive,hunt,day,6.0f,0.290f,Form::colony,Response::shy,false,false,true,4.3200f,{0x800800u,0x0u,0x8000000u,0x0u,0x0u}}, // Hornet
- {8,1,4,flower,forage,day,4.0f,0.420f,Form::gathering,Response::shy,false,false,true,5.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Blue morpho
- {6,1,1,roost,forage,night,4.0f,0.460f,Form::solo,Response::shy,false,false,true,5.6800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Luna moth
- {0,1,4,flower,nectar,day,5.0f,0.380f,Form::gathering,Response::shy,false,false,true,5.0400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Swallowtail
- {2,1,1,reed,hunt,day,6.0f,0.380f,Form::solo,Response::shy,false,false,true,5.0400f,{0x800800u,0x0u,0xc008000u,0x0u,0x0u}}, // Emperor dragonfly
- {8,1,2,reed,hunt,day,4.0f,0.370f,Form::pair,Response::shy,false,false,true,4.9600f,{0x800800u,0x0u,0xc008000u,0x0u,0x0u}}, // Scarlet dragonfly
- {0,1,5,flower,hunt,day,1.5f,0.220f,Form::gathering,Response::shy,false,false,true,3.7600f,{0x800800u,0x0u,0x0u,0x0u,0x0u}}, // Seven-spot ladybird
- {8,1,1,roost,forage,night,2.0f,0.370f,Form::solo,Response::shy,false,false,true,4.9600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Hercules beetle
- {6,1,3,roost,browse,day,2.0f,0.280f,Form::gathering,Response::shy,false,false,true,4.2400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Jewel beetle
- {5,8,23,mound,forage,night,3.0f,0.220f,Form::colony,Response::shy,false,false,true,3.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Carpenter ant
- {3,12,32,mound,forage,any,3.0f,0.210f,Form::colony,Response::shy,false,false,true,3.6800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Fire ant
- {6,1,1,flower,hunt,day,1.4f,0.410f,Form::solo,Response::shy,false,false,true,5.2800f,{0x800800u,0x0u,0xe008000u,0x0u,0x0u}}, // Praying mantis
- {5,2,9,bed,graze,day,2.0f,0.320f,Form::gathering,Response::shy,false,false,true,4.5600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Grasshopper
- {1,1,1,burrow,hunt,night,2.0f,0.390f,Form::solo,Response::shy,false,false,true,5.1200f,{0x800800u,0x0u,0xe008000u,0x0u,0x0u}}, // Tarantula
- {6,1,1,flower,hunt,day,1.2f,0.270f,Form::solo,Response::shy,false,false,true,4.1600f,{0x800800u,0x0u,0x0u,0x0u,0x0u}}, // Jumping spider
- {1,1,1,rock,hunt,night,1.0f,0.310f,Form::solo,Response::shy,false,false,true,4.4800f,{0x800800u,0x0u,0xc000000u,0x0u,0x0u}}, // Black widow
- {1,1,1,rock,hunt,night,2.0f,0.390f,Form::solo,Response::shy,false,false,true,5.1200f,{0x800800u,0x0u,0xe008000u,0x0u,0x0u}}, // Bark scorpion
- {8,1,5,burrow,hunt,night,2.0f,0.480f,Form::gathering,Response::shy,false,false,true,5.8400f,{0x800800u,0x0u,0x2e018000u,0x8u,0x0u}}, // Emperor scorpion
- {0,1,5,bed,graze,night,1.0f,0.310f,Form::gathering,Response::shy,false,false,true,4.4800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Garden snail
- {4,2,7,lodge,forage,day,10.0f,0.840f,Form::pack,Response::curious,false,false,true,8.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Siberian husky
- {0,1,2,lodge,forage,day,7.0f,0.870f,Form::pair,Response::curious,false,false,true,8.9600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Golden retriever
- {5,1,2,lodge,forage,day,12.0f,0.780f,Form::pair,Response::curious,false,false,true,8.2400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Border collie
- {0,1,2,lodge,forage,day,7.0f,0.610f,Form::pair,Response::curious,false,false,true,6.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Corgi
- {0,1,1,lodge,hunt,dawn,5.0f,0.530f,Form::solo,Response::curious,false,false,true,6.2400f,{0x800800u,0x0u,0x2f118000u,0x8u,0x4u}}, // Tabby cat
- {0,1,1,lodge,hunt,dawn,6.0f,0.540f,Form::solo,Response::curious,false,false,true,6.3200f,{0x800800u,0x0u,0x2f118000u,0x4000008u,0x4u}}, // Tuxedo cat
- {0,1,1,lodge,hunt,dawn,5.0f,0.510f,Form::solo,Response::curious,false,false,true,6.0800f,{0x800800u,0x0u,0x2f018000u,0x8u,0x4u}}, // Siamese cat
- {4,1,1,rock,hunt,dawn,14.0f,1.050f,Form::solo,Response::bold,false,false,true,10.4000f,{0x100100u,0x0u,0x0u,0x400000u,0x0u}}, // Snow leopard
- {8,1,1,den,hunt,night,18.0f,1.460f,Form::solo,Response::bold,false,false,true,13.6800f,{0x2000201u,0x0u,0x0u,0x0u,0x0u}}, // Bengal tiger
- {8,1,1,den,hunt,dawn,16.0f,1.130f,Form::solo,Response::bold,false,false,true,11.0400f,{0x2000201u,0x0u,0x0u,0x0u,0x0u}}, // Jaguar
- {3,1,3,bed,hunt,day,17.0f,1.130f,Form::coalition,Response::shy,false,false,true,11.0400f,{0x8003u,0x0u,0x0u,0x1800000u,0x0u}}, // Cheetah
- {6,1,1,roost,browse,dawn,5.0f,0.760f,Form::solo,Response::curious,false,false,true,8.0800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Red panda
- {6,1,1,den,browse,any,6.0f,1.320f,Form::solo,Response::shy,false,false,true,12.5600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Giant panda
- {6,1,2,den,forage,night,6.0f,0.710f,Form::pair,Response::curious,false,false,true,7.6800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Raccoon
- {4,1,1,ice,hunt,any,18.0f,1.970f,Form::solo,Response::bold,false,false,true,17.7600f,{0x67287e3u,0x18000000u,0x2f1d8134u,0x3fd380f8u,0x53fu}}, // Polar bear
- {6,1,1,den,forage,dawn,10.0f,1.450f,Form::solo,Response::bold,false,false,true,13.6000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Black bear
- {5,5,16,bed,graze,day,10.0f,1.410f,Form::herd,Response::curious,false,false,true,13.2800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Highland cow
- {5,7,22,bed,graze,day,10.0f,1.460f,Form::herd,Response::curious,false,false,true,13.6800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Holstein cow
- {1,3,10,rock,graze,day,9.0f,0.990f,Form::herd,Response::curious,true,false,true,9.9200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Mountain goat
- {5,4,12,bed,graze,day,9.0f,1.050f,Form::herd,Response::curious,false,false,true,10.4000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Alpaca
- {1,3,9,bed,graze,day,9.0f,1.260f,Form::herd,Response::curious,false,false,true,12.0800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Llama
- {5,3,10,lodge,forage,day,6.0f,0.880f,Form::sounder,Response::curious,false,false,true,9.0400f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Pig
- {0,1,1,burrow,forage,night,3.0f,0.390f,Form::solo,Response::curious,false,false,true,5.1200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Hedgehog
- {4,18,48,ice,fish,any,9.0f,0.910f,Form::colony,Response::shy,false,false,true,9.2800f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Emperor penguin
- {2,3,7,reed,forage,day,6.0f,0.600f,Form::flock,Response::shy,false,false,true,6.8000f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Mallard duck
- {2,2,2,reed,graze,day,8.0f,1.070f,Form::pair,Response::shy,false,false,true,10.5600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Mute swan
- {6,1,2,roost,hunt,night,13.0f,0.690f,Form::pair,Response::shy,false,false,true,7.5200f,{0xa00800u,0x10000000u,0x2f1d8010u,0x4000008u,0x6u}}, // Barn owl
- {4,1,1,rock,hunt,any,14.0f,0.730f,Form::solo,Response::shy,false,false,true,7.8400f,{0xa00800u,0x10000000u,0x2f1d8010u,0x4000008u,0x6u}}, // Snowy owl
- {8,3,8,nest,forage,day,9.0f,0.790f,Form::flock,Response::shy,false,false,true,8.3200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Toucan
- {2,1,1,burrow,fish,day,8.0f,0.470f,Form::solo,Response::shy,false,false,true,5.7600f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Kingfisher
- {8,1,1,nest,nectar,day,6.0f,0.360f,Form::solo,Response::shy,false,false,true,4.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Hummingbird
- {4,4,9,burrow,fish,day,11.0f,0.540f,Form::colony,Response::shy,false,false,true,6.3200f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Puffin
- {3,3,7,roost,forage,day,7.0f,1.020f,Form::flock,Response::shy,false,false,true,10.1600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Peacock
- {9,3,12,rock,fish,any,10.0f,1.180f,Form::colony,Response::shy,false,false,true,11.4400f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u}}, // Harbor seal
- {4,9,25,ice,forage,any,10.0f,1.720f,Form::herd,Response::shy,false,false,true,15.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Walrus
- {7,2,6,burrow,hunt,night,6.0f,0.580f,Form::family,Response::curious,false,false,true,6.6400f,{0xa00800u,0x10000000u,0x2f158000u,0x4000008u,0x4u}}, // Fennec fox
- {7,8,24,burrow,forage,day,7.0f,0.590f,Form::family,Response::curious,false,false,true,6.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Meerkat
- {5,1,1,burrow,hunt,night,11.0f,0.700f,Form::solo,Response::shy,true,false,true,7.6000f,{0xa00800u,0x10000000u,0x2f1d8010u,0x4000008u,0x6u}}, // American badger
- {6,2,4,bed,graze,dawn,16.0f,1.420f,Form::herd,Response::curious,false,false,true,13.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Unicorn
- {1,1,1,nest,hunt,day,24.0f,2.450f,Form::solo,Response::bold,true,false,true,21.6000f,{0x67ae7e7u,0x18000000u,0x2f1d81b4u,0x3ffb80f8u,0x57fu}}, // Dragon
- {9,1,1,range,filter,any,24.0f,3.720f,Form::solo,Response::shy,false,true,true,31.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u}}, // Blue whale
- {9,1,1,range,hunt,night,18.0f,2.910f,Form::solo,Response::shy,false,true,false,25.2800f,{0x41001000u,0x38ce7feu,0x0u,0x0u,0x0u}}, // Giant squid
- {9,1,1,range,hunt,any,13.0f,1.660f,Form::solo,Response::shy,false,true,false,15.2800f,{0x41001000u,0x388e6fcu,0x0u,0x0u,0x0u}}, // Goblin shark
- {9,1,1,range,hunt,any,23.0f,3.410f,Form::solo,Response::bold,true,true,false,29.2800f,{0x41001000u,0x38ce7feu,0x0u,0x0u,0x0u}}, // Megalodon
+ {0,4,13,bed,graze,dawn,13.0f,1.000f,Form::herd,Response::shy,false,false,true,10.0000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Red deer
+ {6,5,18,bed,graze,dawn,16.0f,1.190f,Form::herd,Response::shy,false,false,true,11.5200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Elk
+ {5,12,38,bed,graze,day,19.0f,1.550f,Form::herd,Response::bold,true,false,true,14.4000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::stand,0.12f,0.12f,0.00f}, // Bison
+ {6,1,1,den,hunt,dawn,10.0f,0.800f,Form::solo,Response::curious,false,false,true,8.4000f,{0x40u,0x0u,0x0u,0x4000000u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Red fox
+ {4,4,12,den,hunt,dawn,22.0f,1.000f,Form::pack,Response::bold,true,false,true,10.0000f,{0x4000347u,0x0u,0x0u,0x800000u,0x0u},Escape::run,0.40f,0.12f,1.00f}, // Grey wolf
+ {6,1,1,den,forage,any,14.0f,1.340f,Form::solo,Response::bold,false,false,true,12.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::stand,0.25f,0.12f,0.00f}, // Brown bear
+ {5,1,1,bed,graze,dawn,6.0f,0.540f,Form::solo,Response::curious,false,false,true,6.3200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::zigzag,0.12f,0.60f,0.00f}, // Hare
+ {5,4,12,bed,graze,day,19.0f,1.420f,Form::herd,Response::curious,false,false,true,13.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.40f,0.30f,0.00f}, // Wild horse
+ {1,4,14,rock,graze,day,11.0f,0.970f,Form::herd,Response::curious,true,false,true,9.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.30f,0.45f,0.00f}, // Mountain sheep
+ {6,3,10,bed,forage,night,11.0f,0.870f,Form::sounder,Response::bold,true,false,true,8.9600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::stand,0.12f,0.12f,0.00f}, // Boar
+ {0,1,2,nest,fish,day,22.0f,1.000f,Form::pair,Response::shy,false,false,true,10.0000f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Eagle
+ {0,1,5,flower,nectar,day,3.0f,0.115f,Form::gathering,Response::shy,false,false,true,2.9200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Butterfly
+ {9,4,12,range,fish,any,21.0f,1.000f,Form::pod,Response::shy,false,true,true,10.0000f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Dolphin
+ {3,8,15,range,browse,any,19.0f,1.700f,Form::herd,Response::curious,false,false,true,15.6000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::stand,0.40f,0.30f,0.00f}, // Elephant
+ {3,3,12,range,browse,day,16.0f,1.580f,Form::herd,Response::shy,false,false,true,14.6400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Giraffe
+ {3,5,12,bed,graze,day,18.0f,1.360f,Form::herd,Response::curious,false,false,true,12.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.30f,0.40f,0.00f}, // Zebra
+ {3,5,16,den,hunt,night,19.0f,1.240f,Form::pride,Response::bold,true,false,true,11.9200f,{0x8c207u,0x0u,0x0u,0x1800000u,0x0u},Escape::stand,0.35f,0.12f,0.80f}, // Lion
+ {2,20,48,reed,filter,any,9.0f,1.030f,Form::colony,Response::shy,false,false,true,10.2400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Flamingo
+ {2,1,1,reed,hunt,night,8.0f,1.450f,Form::solo,Response::bold,false,false,true,13.6000f,{0x20000u,0x0u,0x0u,0x30000000u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Crocodile
+ {7,4,13,range,browse,day,19.0f,1.610f,Form::herd,Response::shy,false,false,true,14.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Dromedary
+ {1,4,16,rock,browse,day,10.0f,1.130f,Form::herd,Response::shy,true,false,true,11.0400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.30f,0.45f,0.00f}, // Ibex
+ {5,3,9,roost,forage,day,17.0f,0.400f,Form::flock,Response::shy,false,false,true,5.2000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Starling
+ {8,2,6,nest,forage,day,16.0f,0.680f,Form::flock,Response::shy,false,false,true,7.4400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Scarlet macaw
+ {6,8,32,flower,nectar,day,7.0f,0.119f,Form::gathering,Response::shy,false,false,true,2.9520f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Monarch
+ {1,6,20,shoal,forage,any,10.0f,1.000f,Form::school,Response::shy,false,true,false,10.0000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Salmon
+ {8,1,1,bed,browse,night,8.0f,1.220f,Form::solo,Response::curious,false,false,true,11.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Tapir
+ {4,1,1,ice,graze,dawn,9.0f,1.360f,Form::solo,Response::shy,false,false,true,12.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Aurora reindeer
+ {9,1,1,range,hunt,any,24.0f,2.250f,Form::solo,Response::shy,false,true,false,20.0000f,{0x0u,0xffcu,0x0u,0x0u,0x20u},Escape::run,0.00f,0.12f,0.00f}, // Great white shark
+ {9,5,18,range,hunt,day,17.0f,1.650f,Form::school,Response::shy,false,true,false,15.2000f,{0x0u,0xffcu,0x0u,0x0u,0x20u},Escape::run,0.00f,0.30f,0.00f}, // Hammerhead shark
+ {9,1,1,range,filter,any,20.0f,3.100f,Form::solo,Response::shy,false,true,false,26.8000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Whale shark
+ {9,2,6,reef,fish,dawn,11.0f,1.160f,Form::school,Response::shy,false,true,false,11.2800f,{0x0u,0xffcu,0x0u,0x0u,0x20u},Escape::run,0.00f,0.30f,0.00f}, // Blacktip reef shark
+ {9,1,1,rock,hunt,night,3.0f,1.230f,Form::solo,Response::shy,false,true,false,11.8400f,{0x0u,0x18826fcu,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Giant Pacific octopus
+ {9,1,1,reef,hunt,night,2.0f,0.480f,Form::solo,Response::shy,false,true,false,5.8400f,{0x0u,0x1000008u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Blue-ringed octopus
+ {9,1,4,reef,filter,day,14.0f,1.650f,Form::gathering,Response::shy,false,true,false,15.2000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Manta ray
+ {9,1,3,shoal,forage,any,8.0f,0.880f,Form::gathering,Response::shy,false,true,false,9.0400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Spotted stingray
+ {9,2,5,reef,forage,day,1.8f,0.430f,Form::family,Response::shy,false,true,false,5.4400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Clownfish
+ {9,4,12,reef,graze,day,5.0f,0.500f,Form::school,Response::shy,false,true,false,6.0000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Blue tang
+ {9,2,2,reef,forage,day,3.0f,0.370f,Form::pair,Response::shy,false,true,false,4.9600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Butterflyfish
+ {9,1,1,reef,fish,dawn,4.0f,0.560f,Form::solo,Response::shy,false,true,false,6.4800f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Lionfish
+ {9,1,1,reef,forage,day,4.0f,0.550f,Form::solo,Response::shy,false,true,false,6.4000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Pufferfish
+ {9,1,1,range,fish,night,21.0f,1.300f,Form::solo,Response::shy,false,true,false,12.4000f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Swordfish
+ {9,1,1,reef,fish,day,13.0f,0.860f,Form::solo,Response::shy,false,true,false,8.8800f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Barracuda
+ {2,3,9,shoal,forage,day,5.0f,0.550f,Form::school,Response::shy,false,true,false,6.4000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Koi
+ {1,1,3,shoal,hunt,dawn,5.0f,0.600f,Form::gathering,Response::shy,false,true,false,6.8000f,{0x0u,0x1000028u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Rainbow trout
+ {8,6,20,shoal,hunt,day,5.0f,0.390f,Form::school,Response::shy,false,true,false,5.1200f,{0x0u,0xc00u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Piranha
+ {2,1,3,shoal,scavenge,night,5.0f,0.760f,Form::gathering,Response::shy,false,true,false,8.0800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Catfish
+ {9,1,1,reef,fish,night,3.0f,0.980f,Form::solo,Response::shy,false,true,false,9.8400f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Moray eel
+ {8,1,1,reed,fish,night,5.0f,1.130f,Form::solo,Response::shy,false,true,false,11.0400f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Electric eel
+ {9,3,10,range,hunt,any,22.0f,2.660f,Form::pod,Response::shy,false,true,true,23.2800f,{0x0u,0xffcu,0x0u,0x0u,0x20u},Escape::run,0.12f,0.12f,0.00f}, // Orca
+ {9,1,3,range,filter,any,23.0f,3.600f,Form::pod,Response::shy,false,true,true,30.8000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Humpback whale
+ {9,5,12,shoal,fish,any,17.0f,1.950f,Form::pod,Response::shy,false,true,true,17.6000f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Beluga
+ {9,8,28,shoal,filter,any,5.0f,0.640f,Form::bloom,Response::shy,false,true,false,7.1200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Moon jellyfish
+ {9,3,13,shoal,hunt,any,5.0f,0.750f,Form::bloom,Response::shy,false,true,false,8.0000f,{0x0u,0x1000038u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Sea nettle
+ {9,4,15,reef,hunt,dawn,7.0f,0.820f,Form::school,Response::shy,false,true,false,8.5600f,{0x0u,0x10004f8u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Reef squid
+ {9,1,1,shoal,hunt,night,5.0f,0.480f,Form::solo,Response::shy,false,true,false,5.8400f,{0x0u,0x1000018u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Cuttlefish
+ {9,3,12,rock,scavenge,any,5.0f,0.680f,Form::gathering,Response::shy,false,true,false,7.4400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Red king crab
+ {2,1,3,reed,scavenge,night,4.0f,0.420f,Form::gathering,Response::shy,false,true,false,5.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Blue crab
+ {9,1,1,reef,graze,day,11.0f,0.990f,Form::solo,Response::shy,false,true,true,9.9200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Green sea turtle
+ {9,1,1,range,hunt,any,22.0f,1.360f,Form::solo,Response::shy,false,true,true,12.8800f,{0x0u,0x38866fcu,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Leatherback turtle
+ {5,1,2,bed,graze,day,5.0f,1.090f,Form::pair,Response::shy,false,false,true,10.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::freeze,0.12f,0.12f,0.00f}, // Galápagos tortoise
+ {0,1,1,bed,forage,day,3.0f,0.420f,Form::solo,Response::shy,false,false,true,5.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::freeze,0.12f,0.12f,0.00f}, // Box turtle
+ {8,1,1,den,hunt,day,7.0f,1.180f,Form::solo,Response::shy,false,false,true,11.4400f,{0xe00840u,0x10000000u,0x2f1d8114u,0x140280d8u,0x10fu},Escape::run,0.12f,0.12f,0.00f}, // King cobra
+ {1,1,1,rock,hunt,dawn,4.0f,0.880f,Form::solo,Response::shy,false,false,true,9.0400f,{0xa00840u,0x10000000u,0x2f1d8110u,0x14000088u,0x10eu},Escape::run,0.12f,0.12f,0.00f}, // Western rattlesnake
+ {8,1,1,roost,hunt,night,3.0f,0.950f,Form::solo,Response::shy,false,false,true,9.6000f,{0xe00840u,0x10000000u,0x2f1d8110u,0x14000088u,0x10eu},Escape::run,0.12f,0.12f,0.00f}, // Emerald tree boa
+ {5,1,1,burrow,hunt,dawn,4.0f,0.630f,Form::solo,Response::shy,false,false,true,7.0400f,{0xa00800u,0x10000000u,0x2f158010u,0x4000008u,0x4u},Escape::run,0.12f,0.12f,0.00f}, // Corn snake
+ {2,1,1,reed,hunt,night,7.0f,1.920f,Form::solo,Response::shy,false,false,true,17.3600f,{0x2000040u,0x0u,0x0u,0x32020000u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Green anaconda
+ {1,1,1,burrow,forage,dawn,3.0f,0.700f,Form::solo,Response::shy,false,false,true,7.6000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Gila monster
+ {7,1,1,rock,hunt,dawn,2.0f,0.470f,Form::solo,Response::shy,false,false,true,5.7600f,{0x800800u,0x0u,0x2e018000u,0x8u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Leopard gecko
+ {8,1,1,roost,forage,night,2.0f,0.440f,Form::solo,Response::shy,false,false,true,5.5200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Crested gecko
+ {8,1,1,roost,browse,day,5.0f,0.940f,Form::solo,Response::shy,false,false,true,9.5200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Green iguana
+ {8,1,1,roost,hunt,day,2.0f,0.630f,Form::solo,Response::shy,false,false,true,7.0400f,{0xa00800u,0x10000000u,0x2f158010u,0x4000008u,0x4u},Escape::run,0.12f,0.12f,0.00f}, // Panther chameleon
+ {3,1,1,burrow,scavenge,day,9.0f,1.680f,Form::solo,Response::shy,false,false,true,15.4400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Komodo dragon
+ {7,1,1,rock,forage,day,3.0f,0.590f,Form::solo,Response::shy,false,false,true,6.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Bearded dragon
+ {2,1,1,reed,hunt,night,8.0f,1.560f,Form::solo,Response::bold,false,false,true,14.4800f,{0x20000u,0x0u,0x0u,0x30000000u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // American alligator
+ {8,1,2,bed,hunt,day,2.0f,0.330f,Form::pair,Response::shy,false,false,true,4.6400f,{0x800800u,0x0u,0xc000000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Dart frog
+ {8,1,3,roost,hunt,night,2.0f,0.360f,Form::gathering,Response::shy,false,false,true,4.8800f,{0x800800u,0x0u,0xc008000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Red-eyed tree frog
+ {2,1,1,reed,hunt,night,3.0f,0.500f,Form::solo,Response::shy,false,false,true,6.0000f,{0x800800u,0x0u,0x2e018000u,0x8u,0x4u},Escape::run,0.12f,0.12f,0.00f}, // Bullfrog
+ {2,1,1,reed,hunt,night,2.0f,0.540f,Form::solo,Response::shy,false,true,false,6.3200f,{0x0u,0x20u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Axolotl
+ {6,1,1,rock,hunt,night,2.0f,0.420f,Form::solo,Response::shy,false,false,true,5.3600f,{0x800800u,0x0u,0xe008000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Fire salamander
+ {0,8,22,hive,nectar,day,8.0f,0.250f,Form::colony,Response::shy,false,false,true,4.0000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Honeybee
+ {6,3,7,burrow,nectar,day,7.0f,0.330f,Form::colony,Response::shy,false,false,true,4.6400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Bumblebee
+ {3,3,8,hive,hunt,day,6.0f,0.290f,Form::colony,Response::shy,false,false,true,4.3200f,{0x800800u,0x0u,0x8000000u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Hornet
+ {8,1,4,flower,forage,day,4.0f,0.420f,Form::gathering,Response::shy,false,false,true,5.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Blue morpho
+ {6,1,1,roost,forage,night,4.0f,0.460f,Form::solo,Response::shy,false,false,true,5.6800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Luna moth
+ {0,1,4,flower,nectar,day,5.0f,0.380f,Form::gathering,Response::shy,false,false,true,5.0400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Swallowtail
+ {2,1,1,reed,hunt,day,6.0f,0.380f,Form::solo,Response::shy,false,false,true,5.0400f,{0x800800u,0x0u,0xc008000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Emperor dragonfly
+ {8,1,2,reed,hunt,day,4.0f,0.370f,Form::pair,Response::shy,false,false,true,4.9600f,{0x800800u,0x0u,0xc008000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Scarlet dragonfly
+ {0,1,5,flower,hunt,day,1.5f,0.220f,Form::gathering,Response::shy,false,false,true,3.7600f,{0x800800u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Seven-spot ladybird
+ {8,1,1,roost,forage,night,2.0f,0.370f,Form::solo,Response::shy,false,false,true,4.9600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Hercules beetle
+ {6,1,3,roost,browse,day,2.0f,0.280f,Form::gathering,Response::shy,false,false,true,4.2400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Jewel beetle
+ {5,8,23,mound,forage,night,3.0f,0.220f,Form::colony,Response::shy,false,false,true,3.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Carpenter ant
+ {3,12,32,mound,forage,any,3.0f,0.210f,Form::colony,Response::shy,false,false,true,3.6800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.30f,0.00f}, // Fire ant
+ {6,1,1,flower,hunt,day,1.4f,0.410f,Form::solo,Response::shy,false,false,true,5.2800f,{0x800800u,0x0u,0xe008000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Praying mantis
+ {5,2,9,bed,graze,day,2.0f,0.320f,Form::gathering,Response::shy,false,false,true,4.5600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Grasshopper
+ {1,1,1,burrow,hunt,night,2.0f,0.390f,Form::solo,Response::shy,false,false,true,5.1200f,{0x800800u,0x0u,0xe008000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Tarantula
+ {6,1,1,flower,hunt,day,1.2f,0.270f,Form::solo,Response::shy,false,false,true,4.1600f,{0x800800u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Jumping spider
+ {1,1,1,rock,hunt,night,1.0f,0.310f,Form::solo,Response::shy,false,false,true,4.4800f,{0x800800u,0x0u,0xc000000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Black widow
+ {1,1,1,rock,hunt,night,2.0f,0.390f,Form::solo,Response::shy,false,false,true,5.1200f,{0x800800u,0x0u,0xe008000u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Bark scorpion
+ {8,1,5,burrow,hunt,night,2.0f,0.480f,Form::gathering,Response::shy,false,false,true,5.8400f,{0x800800u,0x0u,0x2e018000u,0x8u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Emperor scorpion
+ {0,1,5,bed,graze,night,1.0f,0.310f,Form::gathering,Response::shy,false,false,true,4.4800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::freeze,0.12f,0.12f,0.00f}, // Garden snail
+ {4,2,7,lodge,forage,day,10.0f,0.840f,Form::pack,Response::curious,false,false,true,8.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.80f,0.12f,0.70f}, // Siberian husky
+ {0,1,2,lodge,forage,day,7.0f,0.870f,Form::pair,Response::curious,false,false,true,8.9600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.90f,0.12f,0.00f}, // Golden retriever
+ {5,1,2,lodge,forage,day,12.0f,0.780f,Form::pair,Response::curious,false,false,true,8.2400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.80f,0.50f,0.00f}, // Border collie
+ {0,1,2,lodge,forage,day,7.0f,0.610f,Form::pair,Response::curious,false,false,true,6.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.80f,0.12f,0.00f}, // Corgi
+ {0,1,1,lodge,hunt,dawn,5.0f,0.530f,Form::solo,Response::curious,false,false,true,6.2400f,{0x800800u,0x0u,0x2f118000u,0x8u,0x4u},Escape::zigzag,0.50f,0.12f,0.00f}, // Tabby cat
+ {0,1,1,lodge,hunt,dawn,6.0f,0.540f,Form::solo,Response::curious,false,false,true,6.3200f,{0x800800u,0x0u,0x2f118000u,0x4000008u,0x4u},Escape::zigzag,0.50f,0.12f,0.00f}, // Tuxedo cat
+ {0,1,1,lodge,hunt,dawn,5.0f,0.510f,Form::solo,Response::curious,false,false,true,6.0800f,{0x800800u,0x0u,0x2f018000u,0x8u,0x4u},Escape::zigzag,0.60f,0.40f,0.00f}, // Siamese cat
+ {4,1,1,rock,hunt,dawn,14.0f,1.050f,Form::solo,Response::bold,false,false,true,10.4000f,{0x100100u,0x0u,0x0u,0x400000u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Snow leopard
+ {8,1,1,den,hunt,night,18.0f,1.460f,Form::solo,Response::bold,false,false,true,13.6800f,{0x2000201u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Bengal tiger
+ {8,1,1,den,hunt,dawn,16.0f,1.130f,Form::solo,Response::bold,false,false,true,11.0400f,{0x2000201u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Jaguar
+ {3,1,3,bed,hunt,day,17.0f,1.130f,Form::coalition,Response::shy,false,false,true,11.0400f,{0x8043u,0x0u,0x0u,0x1800000u,0x0u},Escape::run,0.30f,0.50f,0.60f}, // Cheetah
+ {6,1,1,roost,browse,dawn,5.0f,0.760f,Form::solo,Response::curious,false,false,true,8.0800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.50f,0.12f,0.00f}, // Red panda
+ {6,1,1,den,browse,any,6.0f,1.320f,Form::solo,Response::shy,false,false,true,12.5600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::freeze,0.60f,0.12f,0.00f}, // Giant panda
+ {6,1,2,den,forage,night,6.0f,0.710f,Form::pair,Response::curious,false,false,true,7.6800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.50f,0.12f,0.00f}, // Raccoon
+ {4,1,1,ice,hunt,any,18.0f,1.970f,Form::solo,Response::bold,false,false,true,17.7600f,{0x67287e3u,0x18000000u,0x2f1d8134u,0x3fd380f8u,0x53fu},Escape::stand,0.20f,0.12f,0.00f}, // Polar bear
+ {6,1,1,den,forage,dawn,10.0f,1.450f,Form::solo,Response::bold,false,false,true,13.6000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.35f,0.12f,0.00f}, // Black bear
+ {5,5,16,bed,graze,day,10.0f,1.410f,Form::herd,Response::curious,false,false,true,13.2800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::stand,0.12f,0.30f,0.00f}, // Highland cow
+ {5,7,22,bed,graze,day,10.0f,1.460f,Form::herd,Response::curious,false,false,true,13.6800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Holstein cow
+ {1,3,10,rock,graze,day,9.0f,0.990f,Form::herd,Response::curious,true,false,true,9.9200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.50f,0.40f,0.00f}, // Mountain goat
+ {5,4,12,bed,graze,day,9.0f,1.050f,Form::herd,Response::curious,false,false,true,10.4000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Alpaca
+ {1,3,9,bed,graze,day,9.0f,1.260f,Form::herd,Response::curious,false,false,true,12.0800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Llama
+ {5,3,10,lodge,forage,day,6.0f,0.880f,Form::sounder,Response::curious,false,false,true,9.0400f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::zigzag,0.40f,0.12f,0.00f}, // Pig
+ {0,1,1,burrow,forage,night,3.0f,0.390f,Form::solo,Response::curious,false,false,true,5.1200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::freeze,0.12f,0.12f,0.00f}, // Hedgehog
+ {4,18,48,ice,fish,any,9.0f,0.910f,Form::colony,Response::shy,false,false,true,9.2800f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Emperor penguin
+ {2,3,7,reed,forage,day,6.0f,0.600f,Form::flock,Response::shy,false,false,true,6.8000f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Mallard duck
+ {2,2,2,reed,graze,day,8.0f,1.070f,Form::pair,Response::shy,false,false,true,10.5600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Mute swan
+ {6,1,2,roost,hunt,night,13.0f,0.690f,Form::pair,Response::shy,false,false,true,7.5200f,{0xa00800u,0x10000000u,0x2f1d8010u,0x4000008u,0x6u},Escape::run,0.12f,0.12f,0.00f}, // Barn owl
+ {4,1,1,rock,hunt,any,14.0f,0.730f,Form::solo,Response::shy,false,false,true,7.8400f,{0xa00800u,0x10000000u,0x2f1d8010u,0x4000008u,0x6u},Escape::run,0.12f,0.12f,0.00f}, // Snowy owl
+ {8,3,8,nest,forage,day,9.0f,0.790f,Form::flock,Response::shy,false,false,true,8.3200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Toucan
+ {2,1,1,burrow,fish,day,8.0f,0.470f,Form::solo,Response::shy,false,false,true,5.7600f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Kingfisher
+ {8,1,1,nest,nectar,day,6.0f,0.360f,Form::solo,Response::shy,false,false,true,4.8800f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Hummingbird
+ {4,4,9,burrow,fish,day,11.0f,0.540f,Form::colony,Response::shy,false,false,true,6.3200f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Puffin
+ {3,3,7,roost,forage,day,7.0f,1.020f,Form::flock,Response::shy,false,false,true,10.1600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.30f,0.00f}, // Peacock
+ {9,3,12,rock,fish,any,10.0f,1.180f,Form::colony,Response::shy,false,false,true,11.4400f,{0x1000000u,0xc38u,0x0u,0x0u,0x0u},Escape::run,0.40f,0.30f,0.00f}, // Harbor seal
+ {4,9,25,ice,forage,any,10.0f,1.720f,Form::herd,Response::shy,false,false,true,15.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::stand,0.12f,0.30f,0.00f}, // Walrus
+ {7,2,6,burrow,hunt,night,6.0f,0.580f,Form::family,Response::curious,false,false,true,6.6400f,{0xa00800u,0x10000000u,0x2f158000u,0x4000008u,0x4u},Escape::zigzag,0.60f,0.50f,0.00f}, // Fennec fox
+ {7,8,24,burrow,forage,day,7.0f,0.590f,Form::family,Response::curious,false,false,true,6.7200f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::zigzag,0.60f,0.90f,0.00f}, // Meerkat
+ {5,1,1,burrow,hunt,night,11.0f,0.700f,Form::solo,Response::shy,true,false,true,7.6000f,{0xa00800u,0x10000000u,0x2f1d8010u,0x4000008u,0x6u},Escape::stand,0.12f,0.12f,0.00f}, // American badger
+ {6,2,4,bed,graze,dawn,16.0f,1.420f,Form::herd,Response::curious,false,false,true,13.3600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.50f,0.30f,0.00f}, // Unicorn
+ {1,1,1,nest,hunt,day,24.0f,2.450f,Form::solo,Response::bold,true,false,true,21.6000f,{0x67ae7e7u,0x18000000u,0x2f1d81b4u,0x3ffb80f8u,0x57fu},Escape::run,0.12f,0.12f,0.00f}, // Dragon
+ {9,1,1,range,filter,any,24.0f,3.720f,Form::solo,Response::shy,false,true,true,31.7600f,{0x0u,0x0u,0x0u,0x0u,0x0u},Escape::run,0.12f,0.12f,0.00f}, // Blue whale
+ {9,1,1,range,hunt,night,18.0f,2.910f,Form::solo,Response::shy,false,true,false,25.2800f,{0x41001000u,0x38ce7feu,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Giant squid
+ {9,1,1,range,hunt,any,13.0f,1.660f,Form::solo,Response::shy,false,true,false,15.2800f,{0x41001000u,0x388e6fcu,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Goblin shark
+ {9,1,1,range,hunt,any,23.0f,3.410f,Form::solo,Response::bold,true,true,false,29.2800f,{0x41001000u,0x38ce7feu,0x0u,0x0u,0x0u},Escape::run,0.00f,0.12f,0.00f}, // Megalodon
 };
 }
