@@ -571,6 +571,11 @@ const alpine=(()=>{
   // Slots 12–15 are filled at the actual held flame by handGeometry.
   emitters.set(up,16)
  }
+ // A still view can copy retained colour and depth straight into the visible
+ // buffer. On a player's slower PC that view flickered until they moved, and
+ // a failed copy need not raise a GL error. Keep it for Apple GPUs, where it
+ // holds. Everyone else draws a still view exactly like a moving one.
+ const keepsStill=name=>/Apple|Metal/i.test(name||'')
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
   const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
@@ -1600,7 +1605,8 @@ const alpine=(()=>{
   let stored=null,valid=false,allocated=0,lastShadow=-1
   // Mobile tile renderers can discard default framebuffer attachments
   // between presents. Keep geometry reuse but draw the entire color pass.
-  let cache=!mobile&&gl.getParameter(gl.SAMPLES)===0&&gl.getParameter(gl.DEPTH_BITS)===24
+  const adapter=gl.getExtension('WEBGL_debug_renderer_info')
+  let cache=!mobile&&keepsStill(adapter&&gl.getParameter(adapter.UNMASKED_RENDERER_WEBGL))&&gl.getParameter(gl.SAMPLES)===0&&gl.getParameter(gl.DEPTH_BITS)===24
   function target(w,h){
    if(stored&&stored.w===w&&stored.h===h)return
    if(stored){gl.deleteFramebuffer(stored.fb);gl.deleteRenderbuffer(stored.color);gl.deleteRenderbuffer(stored.depth)}
