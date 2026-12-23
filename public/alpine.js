@@ -807,8 +807,16 @@ const alpine=(()=>{
      vec3 world=camera+vec3(delta.x/chartEast,delta.yz);
      float dist=length(point);
      if(terrain==1){
-     vec2 index=floor(vec2(delta.x/chartEast,delta.y)+cutOrigin)+256.;
-     if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
+     // Rasterised rock and this per-pixel mask round the same rim in
+     // different ways. Keep under a pixel of turf over the shared edge,
+     // or the sky shows through as a dotted line around every cut.
+     vec2 cell=vec2(delta.x/chartEast,delta.y)+cutOrigin+256.;
+     vec2 rim=clamp(.75*fwidth(cell),.004,.12);
+     vec2 index=floor(cell);
+     if(all(greaterThanEqual(index,vec2(1.)))&&all(lessThan(index,vec2(511.)))&&texelFetch(cuts,ivec2(index),0).r>.5){
+      ivec2 lo=ivec2(floor(cell-rim)),hi=ivec2(floor(cell+rim));
+      if(min(min(texelFetch(cuts,lo,0).r,texelFetch(cuts,hi,0).r),min(texelFetch(cuts,ivec2(lo.x,hi.y),0).r,texelFetch(cuts,ivec2(hi.x,lo.y),0).r))>.5)discard;
+     }
      float t=length(delta.xy)*(mix(.000115,.000067,smoothstep(120.,1650.,camera.z))*(1.-.68*clarity)+.00058*wet);
      float fog=1.-(1.-smoothstep(7000.,14400.,length(delta.xy)/(1.+clarity)))/(1.+t+t*t);
      float veil=airLayer*.000041*(1.-.75*clarity)*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));

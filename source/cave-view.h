@@ -69,7 +69,7 @@ Node& node(int x,int y){
  return n;
 }
 V color(Node &n,float canopy){
- if(T>=n.until||T+6<n.until||n.season!=snowSeason()){n.tones&=~12u;n.until=T+4;n.season=snowSeason();}
+ if(T>=n.until||T+8<n.until||n.season!=snowSeason()){n.tones&=~12u;n.until=T+4+3*rand1(seed(n.x,n.y));n.season=snowSeason();}
  V out={};
  for(int k=0;k<2;k++){
   float share=k?canopy:1-canopy;
@@ -90,7 +90,7 @@ int warm(int amount){
   int i=cursor%(2*half+1)-half,j=cursor/(2*half+1);
   int t=place.turn>0?j-front:j-back;
   auto &n=node(int(place.x)+i,int(place.y)+t);
-  color(n,0);
+  color(n,.5f); // bare and wooded, or the first look computes them all
  }
  return amount-left;
 }
@@ -107,7 +107,7 @@ void begin(){
  strength=0;
  if(d>=1500)return;
  // A jump straight to the entrance cannot wait for the background survey.
- warm(!gpu||d<330?total:900);
+ warm(!gpu||d<330?total:2200);
  if(cursor<total)return;
  strength=sm(1400,950,d);
  // The shell needs the full metre grid. It is long gone at this range.
@@ -126,8 +126,8 @@ Grid vertex(int x,int y,Grid parent){
  float calm=.5f*sm(30,90,root(d2+h*h));
  if(calm>0)col=mix(col,(color(node(x,y-1),canopy)+color(node(x,y+1),canopy))*.5f,calm);
  float opening=n.hole*sm(70,170,root(d2+h*h));
- // Soil and pale rock line the lip. The floor lies in shade.
- if(opening>0)col=mix(col,mix(rgb(0x6d4a30),rgb(0x221e1f),sm(1.5f,8,n.drop)),.94f*opening);
+ // The low arch is in shade. Soil lines the taller lip above it.
+ if(opening>0)col=mix(col,mix(rgb(0x221e1f),rgb(0x6d4a30),sm(5,10,n.drop)),.94f*opening);
  parent.cover=mix(parent.cover,n.cover,k);
  parent.local.z=mix(parent.local.z,n.z-d2/12742000,k);
  parent.p=terrainCam(parent.local);

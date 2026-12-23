@@ -321,9 +321,12 @@ void cap(int x,int y,int k,float z,const Tile &t,bool roof,bool apron,float grad
  };
  face(corner(x,y),corner(x+1,y),corner(x+1,y+1),corner(x,y+1),roof,z,z);
 }
-void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,float top){
+void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,float top,bool apron=false){
  if(hi<=lo)return;
  int i=x+(dx>0),j=y+(dy>0),u=dy!=0,v=dx!=0;
+ // Two steps of a steep apron share one point of ground at the rim. Every
+ // level between them belongs there too, or the join is left open.
+ const bool a=apron&&rim(i,j),b=apron&&rim(i+u,j+v);
  for(int z=lo;z<hi;){
   // Away from the eye compress long uninterrupted runs of rock.
   int end=z+1;
@@ -331,7 +334,7 @@ void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,fl
   // slits between them, so keep an entrance seen from the air on metres.
   if((z<Z-40||z>Z+40)&&!(approach&&localCell(x,y)))end=mn(hi,z+1+int(ab(z-Z)*.08f));
   V hit={i+.5f*u,j+.5f*v,(z+end)*.5f};
-  face(add(i,j,z,hit,t),add(i+u,j+v,z,hit,t),add(i+u,j+v,end,hit,t),add(i,j,end,hit,t),dx>0||dy<0,bottom,top);
+  face(add(i,j,z,hit,t,a),add(i+u,j+v,z,hit,t,b),add(i+u,j+v,end,hit,t,b),add(i,j,end,hit,t,a),dx>0||dy<0,bottom,top);
   z=end;
  }
 }
@@ -349,7 +352,7 @@ void connect(int x,int y){
    for(int b=q.first;b&&z<r.hi;b=runs[b].next){
     auto &p=runs[b];
     // This wall is the solid space between the neighbour's air runs.
-    strip(x,y,dx,dy,z,mn(p.lo,r.hi),t,bottom,p.floor);
+    strip(x,y,dx,dy,z,mn(p.lo,r.hi),t,bottom,p.floor,open&&p.hi==infinity);
     bottom=p.roof;
     if(p.hi>z)z=p.hi;
    }
