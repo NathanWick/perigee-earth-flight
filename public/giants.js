@@ -250,7 +250,7 @@ const giants=(()=>{
  }
  function footfall(o,x,y,d,power){
   if(!outdoors())return
-  const near=1/Math.sqrt(1+d/360),bus=horizon(d,x,y,o),rate=.92+.16*Math.random()
+  const near=1.9/Math.sqrt(1+d/360),bus=horizon(d,x,y,o),rate=.92+.16*Math.random()
   const recorded=globalThis.fieldAudio?.play(ac,'bigboom',.52*rate,.62*power*near,bus)
   if(recorded)fieldAudio.play(ac,o.kind===2?'land':'digrock',.34*rate,.34*power*near,bus)
   // The pressure wave itself, too low for small speakers to exaggerate.
@@ -268,7 +268,7 @@ const giants=(()=>{
  // a pair of foghorns.
  function voice(o,x,y,d,power=1){
   if(!outdoors()||d>7000)return
-  const bus=horizon(d,x,y,o),near=power/Math.sqrt(1+d/900),throat=ac.createBiquadFilter()
+  const bus=horizon(d,x,y,o),near=4.2*power/Math.sqrt(1+d/900),throat=ac.createBiquadFilter()
   throat.type='lowpass';throat.Q.value=2.2;throat.connect(bus)
   const t=ac.currentTime
   if(o.kind===2){
@@ -276,13 +276,13 @@ const giants=(()=>{
    for(const [hz,late] of [[55,0],[55.4,0],[82.6,.05],[41.2,3.6],[41.5,3.6],[61.9,3.65]])tone(throat,hz,hz*.988,late?4.6:3.2,.05*near,.35,'sawtooth',late)
   }else if(o.kind===1){
    throat.frequency.setValueAtTime(150,t);throat.frequency.linearRampToValueAtTime(520,t+1.7);throat.frequency.linearRampToValueAtTime(120,t+6)
-   for(const [a,b] of [[63,34],[64.6,34.7],[95,50]])tone(throat,a,b,6.2,.062*near,.9,'sawtooth')
+   for(const [a,b] of [[63,34],[64.6,34.7],[95,50]])tone(throat,a,b,6.2,.04*near,.9,'sawtooth')
    globalThis.fieldAudio?.play(ac,'thunder',.6,.3*near,throat)
   }else{
    throat.frequency.setValueAtTime(210,t);throat.frequency.linearRampToValueAtTime(330,t+3)
    for(const [a,b] of [[37,31],[38.1,31.8]])tone(throat,a,b,6.4,.07*near,1.4,'sawtooth')
-   globalThis.fieldAudio?.play(ac,'shatter',.26,.6*near,bus)
-   globalThis.fieldAudio?.play(ac,'rumble',.6,.5*near,bus)
+   globalThis.fieldAudio?.play(ac,'shatter',.26,.28*near,bus)
+   globalThis.fieldAudio?.play(ac,'rumble',.6,.25*near,bus)
   }
  }
  function impacts(o,t,x,y){
@@ -306,7 +306,7 @@ const giants=(()=>{
   }
   // One call as each rest begins, and one as a summons takes shape.
   const rest=Math.floor((clock(o,t)+17)/240)
-  if(continuous&&o.hp){
+  if(t>o.tick&&t-o.tick<3&&o.hp){
    if(o.rest!==undefined&&rest!==o.rest||o.born>=0&&o.tick-o.born<2.5&&t-o.born>=2.5)voice(o,x,y,o.d)
   }
   o.rest=rest
