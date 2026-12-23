@@ -876,7 +876,8 @@ Settings button Vehicle gravity uses the same value.
 `meet()` in buggy.js decides what happens at something fixed. `trunkHold`
 gives the strength of a trunk from the cube of its width. A vehicle that can
 break it fells the tree through `fieldcraft.ramTree`, which writes the axe's own
-record and plays the axe's own fall. Anything stronger folds the bodywork over
+record and plays the axe's own fall. `vehiclesFell` in camp.js holds this back
+until Nathan agrees to save those trees; until then they only shake. Anything stronger folds the bodywork over
 a few hundredths of a second. `fells` in a spec multiplies the reach of a
 machine such as the tractor. A new vehicle, a motorcycle for example, needs
 only its own spec.

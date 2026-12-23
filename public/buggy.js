@@ -886,6 +886,11 @@ const buggy=(()=>{
     return {j:mass*(speed-Math.sqrt(Math.max(.04,speed*speed-spent))),free:9}
    }
    if(speed>2)tree(o,-nx,-ny,false,speed)
+   if(down){
+    // It should have gone over but may not. Fold no more than it would have.
+    if(fold>.004){crumple.fold(b,face,point,[...push,0],fold,.5);shed(q,b,crumple.torn(b,face,side,speed*.5),push,speed*.5);wrecked(q,b,dead)}
+    return stop()
+   }
   }
   if(b.toppled&&speed>crumple.firm){
    // A tumbling body strikes with whichever side comes first, roof included.

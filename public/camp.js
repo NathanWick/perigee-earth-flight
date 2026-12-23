@@ -1178,8 +1178,12 @@ const fieldcraft=(()=>{
  }
  // A vehicle runs into a standing tree. It shakes, or it goes over with the
  // same journal entry and the same fall as under the axe. Returns its key.
+ // A felled tree is part of the saved world. Vehicles only shake trees until
+ // Nathan has said that their felled trees may be saved too.
+ const vehiclesFell=false
  const rammed=new Map()
  function ramTree(o,u,v,down,speed){
+  down&&=vehiclesFell
   if(!m||s.body!==(globalThis.groundId||0))return
   const key=point(o.x,o.y),dir=Math.atan2(v,u)
   if(!down&&s.time-(rammed.get(key)??-9)<.7)return

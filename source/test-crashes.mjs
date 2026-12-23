@@ -75,6 +75,11 @@ const crash=(kind,r,v,input={},y=12)=>{
  const push=crash('tractor',.4,5,{forward:1});assert(push.fell&&push.s.y>13&&!push.dead,'a tractor walks through it')
  assert(!crash('buggy',.4,2,{},3.4).b.wreck?.crush?.some(n=>n>.02),'parking against a tree leaves no mark')
 }
+// A tree that has to stay up stops the vehicle without wrecking it.
+for(const kind of ['buggy','tractor']){
+ const tree={type:0,x:.4,y:12,z:0,h:9,r:.1},f=run(kind,{v:12,input:{forward:1},kit:{columns:()=>[tree],ramTree:()=>{}}})
+ assert(f.s.y<12&&!f.dead,'a sapling that stays up wrecks nothing')
+}
 // One thing becomes many, and a piece can become something else.
 {
  const f=spawn(flat,'buggy',{});let born
