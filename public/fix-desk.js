@@ -35,17 +35,11 @@ globalThis.fixDesk=(()=>{
  function picture(){
   try{
    draw()
-   const layers=[],alpha=alpine.weight(flightView())
-   if(!mobileDisplay){
-    if(alpha<1)layers.push([gpuRender?$('gpu'):buffer,1])
-    if(alpha>0)layers.push([$('alpine'),alpha])
-    if(globalThis.godMode?.active)layers.push([$('divineArms'),1])
-   }
-   layers.push([canvas,1])
+   const layers=sceneLayers()
    const w=1280,h=Math.round(w*innerHeight/innerWidth),sheet=document.createElement('canvas')
    sheet.width=w;sheet.height=Math.min(h,1600)
    const ink=sheet.getContext('2d');ink.fillStyle='#071019';ink.fillRect(0,0,w,sheet.height)
-   for(const [from,weight] of layers)if(from?.width&&from.height){ink.globalAlpha=weight;ink.drawImage(from,0,0,w,sheet.height)}
+   for(const [from,weight,,top=0] of layers)if(from?.width&&from.height){ink.globalAlpha=weight;ink.drawImage(from,0,top*sheet.height,w,(1-top)*sheet.height)}
    const url=sheet.toDataURL('image/jpeg',.8)
    return url.length<1200000?url:sheet.toDataURL('image/jpeg',.5)
   }catch(e){fault('Picture: '+e?.message);return ''}

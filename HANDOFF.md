@@ -180,6 +180,15 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Always-on frame rate
 
 - `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
+## God mode: no cuts, dropped disasters and living hands
+
+- Nothing may cut. `sceneVeil.take()` (`public/scene-veil.js`) keeps the last picture on top and dissolves it. Call it just before anything that changes the view at once: `enter`, `finish` and `visit` in `god.js` do. WebGL canvases are empty once shown, so it copies them in the task that drew them. `sceneLayers()` in `flight.js` lists what makes up the picture, and the fix desk's picture uses it too.
+- `horizon()` in `flight.js` puts a plain sky beneath the surface until the globe has its first picture, then fades it. Never draw that placeholder on `#space`: it lies above the surface and hides it.
+- In the air above 100 m, `enter` calls `stay`: the survey's target goes where the middle of the view meets the ground, so its eye lands on the player's. `perch` holds back the ridge margin of `surveyView` until the view moves, and `between` glides both ways.
+- `showHands` passes `form` to `divine.draw`: 0 is the player's own hands, 1 the god's. It only runs in between when the player's hands were in view (`own`). `omen` holds the signs the hands make after about seven idle seconds, and none with reduced motion. The nails are part of the mesh (`talon` in `source/divine-hand.mjs`).
+- Drag and drop: `load` in `god.js` starts from any icon in `#eventTiles`, `#eventIcon` or `#eventWatch`, casts at `penPoint`, or adds to a plan that already exists, and leaves the picker open. A finger aims 58 px above itself. Panels fade while dragging, and dropping on the icon's own place cancels.
+- Run `node source/test-divine.mjs`, `node source/test-god-mode.mjs`, and with a local server `node source/test-god-drag-play.mjs`.
+
 ## God mode: triggers zoom, plans and the pin
 
 - L2 and R2 zoom in God mode exactly as on the map, never act. A uses the power. `button(id)` in `god.js` names the key for each on-screen button: keep it beside `padInput` and change both together.
@@ -210,7 +219,9 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 263 · Blasts
 
 - `public/blast.js` draws nuclear bursts and asteroid impacts. `blastModel.shape` turns the age of a blast into fireball, cap, stem, dust and light, after Glasstone and Dolan. `blastPass` relights the finished scene from the fireball, bends it through the shock front, then marches the cloud in a small picture and lays it over the scene by depth. `worldEvents.blasts()` says which exist. The lowest graphics level and phones compile a lite version. If a browser refuses it, `alpine.blastVolumes` is false, the older sprites return and the console says "Blast volume".
-- A nuclear cloud lasts 95 s and an impact 60 s. The eighth cast removes the oldest landed one. From God mode the cloud thins early, so the crater shows. The fallout cloud in `atmosphere.js` hides behind a live volume and takes over from it.
+- A nuclear cloud lasts 95 s and an impact 60 s. The eighth cast removes the oldest landed one. The fallout cloud in `atmosphere.js` hides behind a live volume and takes over from it.
+- `far-effects.js` shows the same events over the globe, from about 5 km up to space, because `alpine.js` fades out by 8.2 km. Blasts use a second `blastPass` in `bare` mode (no depth texture, the globe as an analytic sphere). Fires, fireballs and incoming asteroids are points of light with a least size in pixels, and fires melt together with distance. Tornadoes and dust fronts are cards in the atmosphere sheets. `scene.js` draws blasts after the cloud sheets, and `atmosphere.js` puts smoke and storms on top of the weather, so no cloud deck hides an event from God mode.
+- The Clouds button of God mode hides weather only, never smoke, fallout, storms or dust. A new effect must be visible from both renderers: check it with `zoom.mjs` at 2, 7, 15 and 80 km.
 - `blastVolume` and `blastAir` in `source/event-view.h` drop the flat water sheet and ring and report the air and soil colour of a place.
 - `public/blast-audio.js` writes four takes (crack, roar, debris, spray) while the bomb or rock is still falling. Blasts have their own bus in `flight.js`: past the leveler, which would flatten the crack, but still under the ceiling. A close one dulls every other sound for some seconds.
 - `kick` in `world-events.js` turns only the camera. The ground wave comes first at 2,600 m/s, the front follows at 343 m/s. `instruments.quake` gives the controller the same. Soft flash and reduced motion switch both off.
