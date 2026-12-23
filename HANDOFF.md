@@ -8,6 +8,10 @@
 - An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
 - Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
 
+## Always-on frame rate
+
+- `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
+
 ## Build 262
 
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
