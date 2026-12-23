@@ -861,7 +861,7 @@ float mountains(vec2 p,float base){
    if(now<nextMarkCheck)return
    nextMarkCheck=now+500
    // A moving storm or front counts once it has gone a pixel or so.
-   const step=ranges[level]/120,events=globalThis.groundId?[]:eventAtlas.read()
+   const step=ranges[level]/120,events=globalThis.groundId?[]:globalThis.eventAtlas?.read()||[]
    const next=events.map(e=>[e.kind,...[e.x,e.y,...(e.to||[])].map(v=>Math.round(v/step))]).join('/')
    if(next===marks)return
    marks=next
@@ -931,7 +931,7 @@ float mountains(vec2 p,float base){
    }
    if(range>5000)gilbert(hud,u(0),v(0))
    position(hud,u(px),v(py))
-   if(!globalThis.groundId)eventAtlas.marks(hud,(x,y)=>{
+   if(!globalThis.groundId)globalThis.eventAtlas?.marks(hud,(x,y)=>{
     const dx=x-a
     return [180+(dx-earthWidth*Math.round(dx/earthWidth))*unit,v(y)]
    },1.1,{small:true})
@@ -1201,7 +1201,7 @@ float mountains(vec2 p,float base){
     position(g,i,j,true)
     if(i<0||i>width||j<0||j>height)$('geoRange').textContent+=' · Off map'
    }
-   if(!globalThis.groundId)eventAtlas.marks(g,project,1.25)
+   if(!globalThis.groundId)globalThis.eventAtlas?.marks(g,project,1.25)
    $('geoGo').hidden=!target
    for(const [i,b] of Array.from($('geoStops').children).entries())b.setAttribute('aria-pressed',String(target===stops[i]))
    if(!target){

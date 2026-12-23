@@ -77,8 +77,8 @@ restore([...data]);forge=game.forge
 kit=game.kit
 assert.equal(kit.eraseRadius,0,'starts on one object')
 kit.sizeEraser(-1);assert.equal(kit.eraseRadius,0)
-for(const r of kit.eraseSizes.slice(1)){kit.sizeEraser(1);assert.equal(kit.eraseRadius,r)}
-kit.sizeEraser(1);assert.equal(kit.eraseRadius,kit.eraseSizes.at(-1))
+for(const r of forge.sizes('clear').slice(1)){kit.sizeEraser(1);assert.equal(kit.eraseRadius,r)}
+kit.sizeEraser(1);assert.equal(kit.eraseRadius,forge.sizes('clear').at(-1))
 // A shared world sends ordinary edits, and undo names each of them.
 forge.world('3'.repeat(32))
 const room=sites().slice(0,20),group=forge.strokeId()

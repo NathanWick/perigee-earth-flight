@@ -6223,11 +6223,11 @@ const fieldcraft=(()=>{
  // Clear takes one object, or everything within a radius of the aim
  // point. A joint pin always acts on its own joint, whatever the range.
  // A shared world takes one network packet's worth of edits at a time.
- const eraseSizes=[0,1,2,3,4,5,6,7,8,10],eraseLimit=()=>scope()?24:240
- let eraseSize=0,areaStroke=null,areaAt=-10,stockCache
+ const eraseLimit=()=>scope()?24:240
+ let areaStroke=null,areaAt=-10,stockCache
  const clearing=()=>typeof trail!=='undefined'&&trail.beamMode==='Clear'
  function sizeEraser(d){
-  eraseSize=Math.max(0,Math.min(eraseSizes.length-1,eraseSize+Math.sign(d)))
+  forge.resize(d,'clear')
   stockCache=null
  }
  // Settlement pieces around the aim point. The nearby list used for
@@ -6426,7 +6426,7 @@ const fieldcraft=(()=>{
   // Interpolate the angular sweep. Limit the arc on discontinuities
   // (changing cameras, teleporting or starting a different stroke).
   const firing=trail.firing&&!fire&&!globalThis.fieldItems?.priority
-  const range=sculpt||fire?0:eraseSizes[eraseSize]
+  const range=sculpt||fire?0:forge.sizeOf('clear')
   if(!trail.firing){areaStroke=null;felled=false}
   const previous=firing&&lastBeam&&lastBeam.player===s&&s.time-lastBeam.at<.26&&
    Math.hypot(...from.map((v,i)=>v-lastBeam.from[i]))<2?lastBeam.ray:ray
@@ -7525,5 +7525,5 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return haul||carrying()},get bindPending(){return !!binder?.pending},
   handVelocity,letGo,get canBuildUp(){return !!tower&&!carrying()},buildUp,stopBuildUp(){tower=null},get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  modifiers,sawKey,sizeEraser,eraseSizes,get eraseRadius(){return eraseSizes[eraseSize]},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
+  modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
 })()
