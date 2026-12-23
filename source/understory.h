@@ -136,6 +136,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   canopy(kind,t.x,t.y,z,w*footprint,d,id,false,1,id,0);
   return;
  }
+ if(stand::live&&gpu&&shadowPass){stand::shade(t,id,z);return;}
  float detail=shadowPass?0:sm(.006f,.016f,scale);
  float trunk=sm(93,53,depth/stagger);
  if(!shadowPass&&trunk>.01f)rod(o,o+V{0,0,w*.68f},w*.024f*trunk,w*.014f*trunk,rgb(treeBark(kind)),depth<68?9:6,true);

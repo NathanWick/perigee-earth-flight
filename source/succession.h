@@ -53,6 +53,18 @@ float shoots(float x,float y,float z,Layer layer){
  if(sky.ice)return 0;
  return mix(layer==Grass?.23f:.84f,1,sky.growth);
 }
+// Share of the leaves on the branches at this date. Buds open as the soil
+// warms, and each tree lets go in its own week of the cold season. Oak and
+// beech hold on to dry leaves. Evergreens keep theirs.
+float leafing(int kind,U k,float x,float y,float z){
+ if(!climate::enabled||!kind||kind==1||kind==2||kind==7||kind==8||kind==9||kind==15)return 1;
+ const auto sky=response(x,y,z);
+ if(sky.ice)return 0;
+ const float own=(rand1(k+848)-.5f)*2.6f,hold=kind==4||kind==14?.07f:.02f;
+ // Short days end the season where winters are cool. Frost ends it anywhere.
+ const float dark=sm(11.1f,10.1f,sky.hours-.2f*own)*sm(17,11,sky.temperature),cold=sm(6,1,sky.temperature-own);
+ return mix(1,hold+.05f*rand1(k+849),mx(dark,cold));
+}
 V foliage(V leaf,U k,float x,float y,float z,Layer layer,int kind=0){
  if(!climate::enabled)return leaf;
  auto sky=response(x,y,z);
@@ -66,10 +78,18 @@ V foliage(V leaf,U k,float x,float y,float z,Layer layer,int kind=0){
  float stress=sat(mx(drought,.64f*shortDay+.55f*chill)+.34f*old);
  float flush=sky.growth*(.08f+.34f*young+.14f*sm(.85f,.42f,sky.sun));
  leaf=mix(leaf,rgb(0x9acb4d),flush);
- bool needles=layer==Tree&&(!kind||kind==1||kind==2||kind==7||kind==9);
+ bool needles=layer==Tree&&(!kind||kind==1||kind==2||kind==7||kind==8||kind==9||kind==15);
  if(needles)return mix(leaf,rgb(0x324f39),.39f*stress);
  V dry=layer==Grass?mix(rgb(0xb18a47),rgb(0xe1bd67),rand1(k+764)):
                    mix(rgb(0xb33e21),rgb(0xe1ac32),rand1(k+765));
+ // Aspen and birch turn gold, maple scarlet, beech copper, willow lemon.
+ if(layer==Tree){
+  const float r=rand1(k+765);
+  if(kind==10||kind==11)dry=mix(rgb(0xd99a1c),rgb(0xf0cb3c),r);
+  else if(kind==6)dry=mix(rgb(0xc2301c),rgb(0xec8526),r);
+  else if(kind==14)dry=mix(rgb(0xa9552a),rgb(0xd98f3a),r);
+  else if(kind==13)dry=mix(rgb(0xb9a63a),rgb(0xe0cf5a),r);
+ }
  dry=mix(dry,rgb(0x775341),mx(sky.frost,.63f*old));
  return mix(leaf,dry,.88f*stress);
 }

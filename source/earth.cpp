@@ -1803,6 +1803,12 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "woodcut.h"
 #include "succession.h"
 #include "canopy.h"
+struct Fir{float x,y,h;};
+namespace stand {
+extern bool live;
+void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump);
+bool shade(Fir,U,float);
+}
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
  const bool moved=grove::laid>=0;
  float d2=moved?sq(grove::laid):sq(x-X)+sq(y-Y);
@@ -1816,6 +1822,10 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(shadowPass)d=15;
  int kind=bake?walkTrees::species:treeKind(x,y,ht,id,soilHeight);
  if(!bake&&!kind&&!stump&&regions::cover(x,y)!=2)winter::ornaments(x,y,z,ht,id,d);
+ if(stand::live&&gpu&&!bake){
+  if(stump||grove::bend||!shadowPass||!stand::shade({x,y,ht},id,z))stand::draw(x,y,ht,id,kind,d,z,stump);
+  return;
+ }
  // Generate rings, cuts and foliage in local metres. Adding the radius
  // to a planet coordinate first can round a whole trunk onto one plane.
  LocalRig rig;
@@ -1971,7 +1981,6 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   }
  }
 }
-struct Fir{float x,y,h;};
 constexpr Fir originalTrees[]={{-11,13,17},{-10,8,14},{-19,10,11},{-18,21,13},{18,22,14},{21,16,17},{-28,39,15},{-15,54,14},{-12,59,9},{22,60,19},{-6,56,6},{8,73,8},{-26,-11,11},{15,-24,16},{-24,-25,15},{11,10,12},{-27,18,14},{26,35,13}};
 Fir trees[sizeof(originalTrees)/sizeof(Fir)];
 void ageGrove(){
@@ -2070,6 +2079,7 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
 #include "crown-images.h"
 #include "understory.h"
 #include "crown-field.h"
+#include "stand.h"
 // Query the actual ground and tree identities around the low-level
 // inflow. Never use the camera's axe target or the render visibility set.
 namespace weather {
@@ -2138,6 +2148,7 @@ void forestScene(int allowance=groveBudget){
  winter::TreeLights decorations(cachedGrove&&!gpu?261000:allowance);
  if(grovePart::part<1)raceway::markers();
  if(!shadowPass&&interaction::recording)interaction::scene[interaction::page(1)].begin();
+ if(stand::live&&gpu&&!shadowPass){stand::near();return;}
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
  if(!params[131]&&grovePart::part<1){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
  for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)if(grovePart::owns(4*i,0))pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
@@ -3745,7 +3756,7 @@ API(visualPass) int visualPass(int id){
     weather::rain();
    }
    winter::flurry();break;
-  case 8: framewood::fittings::draw();if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
+  case 8: stand::retire(stand::moving);stand::part=stand::moving;framewood::fittings::draw();if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
   case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<vertexLimit-30000)grove::hands();break;
  }
  return count;
