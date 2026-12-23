@@ -316,7 +316,10 @@ void colony(int t,Site p,bool primary,bool remote=false){
     float f=1-(j+1)/9.f;x=p.x+u*f;y=p.y+v*f;
    }
   }
-  if(arrival&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y)))continue;
+  // A remembered animal keeps its own place, even if the route's current
+  // point is built over. Only a newcomer has to start on the route.
+  const bool known=minds::away::remembers(memory,key);
+  if(arrival&&!known&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y)))continue;
   if(i&&r.rest>.75f)facing=spreadAngle;
   float perch=shelters::perch(t,p.id);
   float flight=air?mix(perch+.18f+.05f*sin1(phase),k>.36f?3.25f:1.12f,motion):0;
@@ -327,7 +330,11 @@ void colony(int t,Site p,bool primary,bool remote=false){
    double u=x,v=y;
    if(r.rest>=.6f)flight=0;
    float rest=r.rest;
-   if(!arrival){
+   if(known&&!minds::away::routed(t)){
+    minds::away::live(memory,t,size,r,x,y);
+    u=memory.x;v=memory.y;facing=memory.yaw;phase=memory.phase;rest=memory.rest;
+    flight=0;
+   }else if(!arrival){
     float f=sm(.15f,3,T-memory.stamp);
     u=memory.x+(u-memory.x)*f;v=memory.y+(v-memory.y)*f;
     flight=mix(memory.loft+memory.airZ,flight,f);
@@ -348,6 +355,10 @@ void colony(int t,Site p,bool primary,bool remote=false){
    continue;
   }
   if(!tracked&&count>vertexLimit-50000)break;
+  if(minds::away::returning(memory,key)&&!minds::away::resume(memory,t,size,r,x,y,facing,flight)){
+   if(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y))continue;
+   memory.stamp=T-4; // Start over on the route.
+  }
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   agent.cycle=age;agent.young=young;agent.social=n>1;
   agent.family=young&&i&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;

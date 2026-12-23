@@ -63,9 +63,10 @@ globalThis.wildlifeClock=(()=>{
   let wet=m.waterDepth(x,y)>.04,soil=edible(x,y)
   const addr=!o.ref&&m.wildPlan?.(o.id)
   if(addr){
+   // The engine remembers sources within a day's walk.
    const [diet,fx,fy,water,wx,wy]=new Float32Array(m.memory.buffer,addr,6)
-   wet||=water&&Math.hypot(wx-x,wy-y)<60&&m.waterDepth(wx,wy)>.035
-   soil||=plant&&diet>0&&diet<4&&Math.hypot(fx-x,fy-y)<50&&edible(fx,fy)
+   wet||=water&&m.waterDepth(wx,wy)>.035
+   soil||=plant&&diet>0&&diet<4&&edible(fx,fy)
   }
   for(let j=0;j<8&&(!wet||!soil);j++){
    const a=j*.7854,u=x+5*Math.cos(a),v=y+5*Math.sin(a)
@@ -166,11 +167,17 @@ globalThis.wildlifeClock=(()=>{
    if(sip>=0&&sip<=1.2)drank()
    if(skip){
     const {supply,wet,heat,cold}=resources(m,o,profile,local)
+    // Reserves start to run down at the first meal and the first drink.
+    // Until then a new arrival stays full, wherever it was placed.
+    const needs=plan?new Float32Array(m.memory.buffer,plan+48,2):[1,1]
+    if(!needs[0]&&!supply)r.fed=days
+    if(!needs[1]&&!wet)r.drank=days
     const satisfied=supply&&days-r.fed>=.2,water=wet&&days-r.drank>=.12
     if(satisfied){r.meals+=Math.max(1,Math.floor(elapsed));r.fed=days}
     if(water)drank()
-    hungry=satisfied?.23:sat(hungry+elapsed*(.77+.34*cold))
-    dry=water?.16:sat(dry+elapsed*(1.65+.92*heat))
+    hungry=satisfied?.12:needs[0]||supply?sat(hungry+elapsed*(.45+.2*cold)):hungry
+    // A drink lasts about a day, less in the heat.
+    dry=water?.08:needs[1]||wet?sat(dry+elapsed*(.4+.25*heat)):dry
     ill=sat(Math.max(0,days-r.fed-1.5)*.35+Math.max(0,days-r.drank-.8)*.55)
     if(p){p.hunger=hungry;p.thirst=dry}
     else m.seasonNeeds(id,hungry,dry,ill)
@@ -178,7 +185,9 @@ globalThis.wildlifeClock=(()=>{
    const seconds=Math.min(2,Math.max(0,(days-(r.last??days-elapsed))*86400))
    r.hungry=hungry;r.dry=dry;r.ill=ill;r.last=days
    if(!p){
-    let cause=metabolism(r,skip?0:seconds,hungry,dry)
+    // Nobody wastes away before finding a first meal and a first drink.
+    const begun=plan?new Float32Array(m.memory.buffer,plan+48,2):[1,1]
+    let cause=metabolism(r,skip?0:seconds,begun[0]?hungry:0,begun[1]?dry:0)
     // Time skips use the existing local food/water survey. Attribute
     // simultaneous shortages to the first reserve that ran out.
     if(skip&&ill>.95){
