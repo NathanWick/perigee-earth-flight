@@ -136,12 +136,22 @@ bool riverCell(float x,float y,float span){
 // texture thrashed on opposite bends. Index a whole 4 km window, spending
 // a full pigment record only on actual river vertices. Dry samples are a
 // shared sentinel. Page tags and owner checks make wraparound harmless.
-struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;float edge;U excluded,rock;float channel;};
+struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;float edge;U excluded,rock;float channel;int pass;bool pond;};
 struct Page{int x,y;U rev;float season;bool survey;unsigned short slot[16][16];};
 Page pages[64][64];
 RiverNode banks[65535];
 int cursor;
-RiverNode* riverNode(int x,int y){
+// A node already on record, without surveying a new one.
+RiverNode* known(int x,int y){
+ int i=x>>6,j=y>>6;
+ auto &p=pages[i&63][j&63];
+ if(p.x!=i||p.y!=j)return nullptr;
+ auto slot=p.slot[(x>>2)&15][(y>>2)&15];
+ if(!slot||slot==65535)return nullptr;
+ auto &v=banks[slot];
+ return v.x==x&&v.y==y?&v:nullptr;
+}
+RiverNode* riverNode(int x,int y,int level){
  int i=x>>6,j=y>>6;
  auto &p=pages[i&63][j&63];
  bool survey=(drawn::count&&drawn::sample(x,y).id>=0)||watershed::eligible(x,y)||(runoff::reach::near(x,y)&&district::ready);
@@ -155,9 +165,10 @@ RiverNode* riverNode(int x,int y){
  auto &slot=p.slot[(x>>2)&15][(y>>2)&15];
  // Only shelf and flood edges can turn previously dry land into water
  // between terrain edits. The local core is fixed by the edit revision.
- bool pond=runoff::river::lake::surface(x,y)>runoff::dry||runoff::flood::stamp(x,y);
- if(slot==65535&&!pond&&!active(x,y))return nullptr;
  auto *old=slot&&slot<65535?&banks[slot]:nullptr;
+ bool kept=old&&old->x==x&&old->y==y&&waterPass::hold(level,old->pass);
+ bool pond=kept?old->pond:runoff::river::lake::surface(x,y)>runoff::dry||runoff::flood::stamp(x,y);
+ if(slot==65535&&!pond&&!active(x,y))return nullptr;
  U rock=bedCache::at(x,y);
  bool fresh=!old||old->x!=x||old->y!=y||bedCache::dirty(x,y,old->rock,rock);
  if(fresh){
@@ -175,7 +186,12 @@ RiverNode* riverNode(int x,int y){
  if(v.bank<1&&active(x,y))v.bank=1;
  if(!v.bank&&!pond)return nullptr;
  if(fresh)v.excluded=0;
- U flow=runoff::stamp(x,y,v.excluded);
+ U flow=v.flow;
+ if(fresh||!kept){
+  v.pond=pond;
+  flow=runoff::stamp(x,y,v.excluded);
+  v.pass=waterPass::band[waterPass::bandOf(level)].pass;
+ }
  if(fresh||flow!=v.flow){
   v.flow=flow;
   runoff::Bed column={v.bed,fresh?-1.f:v.channel};
@@ -190,6 +206,12 @@ RiverNode* riverNode(int x,int y){
  }
  return old;
 }
+float riverWeight(int x,int y){
+ float r=mx(ab(x-X),ab(y-Y));
+ float strength=mx(sm(4*N,6*N,r),sm(220,510,h));
+ if(strength<=0||r>=1880)return 0;
+ return sm(1880,1140,root(sq(x-X)+sq(y-Y)))*sm(4100,3100,h)*strength;
+}
 void river(Grid a,Grid b,Grid c,Grid e,int span){
  // The broad survey can flag a whole 64 m tile around a bend. A
  // tile with no changed samples was emitting 512 coplanar triangles.
@@ -203,14 +225,10 @@ void river(Grid a,Grid b,Grid c,Grid e,int span){
  U any=0;
  for(int j=0;j<=n;j++)for(int i=0;i<=n;i++){
   int x=x0+4*i,y=y0+4*j;
-  float r=mx(ab(x-X),ab(y-Y));
-  float strength=mx(sm(4*N,6*N,r),sm(220,510,h));
-  if(strength<=0||r>=1880)continue;
-  float d2=sq(x-X)+sq(y-Y);
-  float k=sm(1880,1140,root(d2))*sm(4100,3100,h)*strength;
+  float d2=sq(x-X)+sq(y-Y),k=riverWeight(x,y);
   if(k<=0)continue;
-  if(auto v=riverNode(x,y)){
-   if(v->bank<1&&runoff::river::lake::surface(x,y)<=runoff::dry&&!runoff::flood::stamp(x,y))k*=v->bank;
+  if(auto v=riverNode(x,y,__builtin_ctz(span)+1)){
+   if(v->bank<1&&!v->pond)k*=v->bank;
    if(k<=0)continue;
    detail[j][i]={k,d2,v->z,v->cover,v->s.lit(),v->edge};
    wet[j]|=1u<<i;any=1;
