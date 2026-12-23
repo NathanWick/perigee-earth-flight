@@ -64,6 +64,11 @@ const waterLab=(()=>{
   if(tool){
    hints.unshift(...tool.slice(1))
    if(padKeys)hints.splice(tool.length-1,0,'Switch tool','LB / RB','')
+   // B and X + B belong to a tool that names B itself.
+   if(padKeys&&tool.includes('B'))for(const key of ['B','X + B']){
+    const at=hints.lastIndexOf(key)
+    if(at>=tool.length+1)hints.splice(at-1,3)
+   }
   }
   const id=title+hints.join()+(padKeys?pad.legend('LB'):'keys')
   if(id===guideText)return

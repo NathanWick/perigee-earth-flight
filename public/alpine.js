@@ -191,8 +191,23 @@ const alpine=(()=>{
   if(!e&&!n&&Number.isFinite(p.anchor))return p.anchor
   if(!e&&!n&&p.walk&&Number.isFinite(p.feet))return p.feet
   if(!e&&!n&&p.walk===false)return m.terrainLevel(x,y)
-  const z=p.walk?walkingGround(x+e,y+n):m.elevation(x+e,y+n)
+  const z=p.walk?stoneFloor(p,x,y,e,n,walkingGround(x+e,y+n)):m.elevation(x+e,y+n)
   return p.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x+e,y+n,z):z
+ }
+ // A loose boulder is part of the ground under a walker. Its rounded cap
+ // meets the terrain at the rim, so low stones are simply walked over.
+ function stoneFloor(p,x,y,e,n,z){
+  if((p.mounted??(p.riding||p.rover||p.wings))||Math.abs(e)>4||Math.abs(n)>4||!m.contactSites||!m.contactStamp)return z
+  return stoneCap(stoneContacts(x,y).rocks,x+e,y+n,z)
+ }
+ function stoneCap(rocks,x,y,z){
+  let top=z
+  if(rocks)for(const o of rocks){
+   const a=x-o.x,b=y-o.y,d=a*a+b*b,r=o.r*o.r
+   // An older dig can leave a boulder's site far from the present ground.
+   if(d<r&&Math.abs(o.z-z)<2.2)top=Math.max(top,o.z+o.h*Math.sqrt(1-d/r))
+  }
+  return top
  }
  // Keep the volume in front of the ship until it clears the upper deck.
  const weight=p=>m&&p.body===(globalThis.groundId||0)?(smooth(8200,p.walk?6050:4750,(p.walk&&p.jump!=null?p.jump+1.72:p.h)/(p.blendScale||1))):0
@@ -2095,6 +2110,8 @@ const alpine=(()=>{
   const items=[],v=new Float32Array(m.memory.buffer,m.contactSites(x,y,0))
   for(let i=1;i<=8*v[0];i+=8)if(v[i]>0)
    items.push({stump:v[i]===1,rock:v[i]===2||v[i]===3,x:v[i+3],y:v[i+4],z:v[i+5],h:v[i+6],r:v[i+7]})
+  // Only stones a person can get on top of. Taller ones stay walls.
+  items.rocks=items.filter(o=>o.rock&&o.h<=2.05)
   steps={x,y,stamp,items}
   return items
  }
@@ -2235,7 +2252,7 @@ const alpine=(()=>{
   const [rx,ry]=facing==null?p.basis[0]:[Math.cos(facing),-Math.sin(facing)],fx=-ry,fy=rx
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
-  const phase=s.stride||0,stride=smooth(.17,4,speed)
+  const phase=s.stride||0,stride=smooth(.17,4,speed),sprint=third?smooth(6,11,speed):0
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
   const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
@@ -2274,14 +2291,16 @@ const alpine=(()=>{
    }
    const rise=Math.max(-.24,Math.min(.8,z-base))
    support=Math.min(support,rise)
-   pose.push(side,fore,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift)
+   // At a run the heel folds up behind and the stride opens out.
+   const fold=sprint*Math.max(0,k*Math.cos(phase)),kick=fold*fold*(1-.6*sat(rise/.6))
+   pose.push(side+.13*sprint*swing*across,fore+(.13*swing-.09*kick)*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick)
   }
   const offset=1.72-p.crouch-p.h
   pose[3]=Math.min(.39,Math.max(0,support)*.72+offset*(offset<0?1:.6))
   if(p.tread)stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third)
   return pose
  }
- const poseSize=48
+ const poseSize=64
  // One camera and pose for both the Earth scene and the other worlds.
  // The engine keeps time in single precision. Hours of play, a fast
  // flight or a friend's clock can carry the game clock past the point
@@ -2353,11 +2372,24 @@ const alpine=(()=>{
   }
   const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&!s.climb&&s.jump<=0&&!p.sitting
   const facing=grounded&&third&&s.walkOrbit?s.yaw-s.walkOrbit:null
-  const boots=grounded?footwork(p,third,speed,facing):null
-  const turn=facing==null?0:facing-p.yaw
-  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn,crouch:(p.crouch||0)/crouchDrop}
+  const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
+  const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
+  const turn=hold?hold.turn:facing==null?0:facing-p.yaw
+  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
  }
- function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,turn,drop,crouch},off){
+ // Planted hands and boots, turned from the direction of the climb into the
+ // axes the rig uses. They stay put in the world as the lens moves past.
+ function grips(p,third){
+  const a=globalThis.parkour?.limbs(s)
+  if(!a)return null
+  const [x,y]=local(p),[u,v]=local(s),dx=Math.sin(a.turn),dy=Math.cos(a.turn)
+  const go=(x-u)*dx+(y-v)*dy,rise=height(p)+p.h-height(s)-(s.jump||0)-1.72
+  const face=third?a.turn:p.yaw,c=Math.cos(a.turn-face),n=Math.sin(a.turn-face)
+  const turn=([along,side,up])=>[side*c+(along-go)*n,(along-go)*c-side*n,up-rise]
+  return {turn:third?Math.atan2(Math.sin(a.turn-p.yaw),Math.cos(a.turn-p.yaw)):0,t:a.t,lean:a.lean,sink:a.sink,
+   boots:[1,0,0,0,...a.boots.flatMap(turn)],hands:a.hands.flatMap(h=>[...turn([h[0],h[1],h[2]]),h[3]])}
+ }
+ function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
@@ -2412,6 +2444,7 @@ const alpine=(()=>{
   }else if(boots){
    if(off&&turn)avatar[11]=turn
    avatar.set(boots,23)
+   if(off)avatar[61]=smooth(6.5,11,speed)*(1-crouch)
    // A glove reaches before the leading boot takes the weight. Keep the
    // real tool equipped and resume its normal pose after the transfer.
    if(off){
@@ -2426,6 +2459,13 @@ const alpine=(()=>{
     }
     if(age>=0&&age<.4)avatar[42]=smooth(.4,.04,age)*smooth(.32,1.1,s.ledgeRise)
    }
+  }
+  if(hold){
+   // Both hands are busy. The tool comes back as soon as they are free.
+   config[248]=config[180]=config[182]=0
+   avatar[5]=avatar[6]=avatar[7]=avatar[42]=0
+   avatar.set([1,hold.lean,hold.sink,...hold.hands],48);avatar[62]=hold.t
+   return
   }
   if(boots)avatar[47]=crouch
   if(!hop&&!sitting&&!s.riding&&!s.rideExit&&!useReach){
@@ -2443,6 +2483,7 @@ const alpine=(()=>{
    avatar.set([load,brace,air?Math.max(-1,Math.min(1,s.jv/5)):0,
     +!!s.swim,s.swim?s.time*2.4+s.stride*1.42:climb?(s.climb.j||0)*2.85:0,
     +!!climb,landing?smooth(0,.62,s.glideAge||0):0],33)
+   if(air&&!s.wings)avatar[59]=smooth(5.8,11,-s.jv)*smooth(.3,1.2,s.jump)
   }
  }
  function spaceCamera(p){
@@ -2693,6 +2734,7 @@ const alpine=(()=>{
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   if(typeof park!=='undefined')park.lights(x,y,config)
+  globalThis.villageDoors?.tick();globalThis.villageDoors?.lights(x,y,config)
   globalThis.fieldStation?.light?.(config)
   companions.prepare(p,config,companionsNearby)
   if(typeof buggy!=='undefined')buggy.displayFleet?.(m,x,y)
@@ -2838,11 +2880,19 @@ const alpine=(()=>{
  // The boots follow walkable caps. Taller stones and unmined seams
  // constrain the body, including movement across a corner at a sprint.
  function stoneStep(q,x,y,dx,dy){
-  const z=(q.feet??walkingGround(x,y))+(q.jump||0)
+  const z=(q.feet??height(q))+(q.jump||0)
   const stones=steppingStones(x,y)
   function blocked(u,v){
    for(const o of stones){
-    if(o.z+o.h<=z+.46||o.z>z+1.68||o.rock&&o.h<=2.05&&o.z<=z+.55)continue
+    if(o.rock&&o.h<=2.05){
+     if(q.riding)continue
+     // The cap is walkable. Only a flank too steep for a stride stops here,
+     // and pressing on climbs it.
+     const a=u-o.x,b=v-o.y,d=a*a+b*b
+     if(d<o.r*o.r&&o.z<z+1.68&&o.z+o.h*Math.sqrt(1-d/(o.r*o.r))>z+.62)return true
+     continue
+    }
+    if(o.z+o.h<=z+.46||o.z>z+1.68)continue
     const r=o.r+.24
     if(Math.abs(u-o.x)<r&&(u-o.x)**2+(v-o.y)**2<r*r)return true
    }
@@ -3092,5 +3142,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
 })()

@@ -1,6 +1,29 @@
 # No Man’s Craft
 
-## Start here · Build 265
+## Start here · Build 266
+
+- `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
+- Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
+- Bores at the 3 m setting are now 3 m wide. They used to be saved without a size and came out at 2 m. Old ones are unchanged.
+- From 12 m up, a stroke is a regional edit and costs about 50 ms among hundreds of overlapping ones, against 95 ms at 25 m.
+- A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
+- Pinecrest's doors and furniture: see “Pinecrest's houses” below.
+
+## Build 267 · Climbing and vaulting
+
+- `public/parkour.js` finds an edge one stride ahead with the ordinary floor, roof and contact probes. `plan` returns a climb (a wide top, up to 1.62 m) or a vault (a thin one). While `s.scramble` is set, `parkour.step` owns the walker: `feet` stays fixed and the height is in `s.jump`. `s.lower` is a hand on the edge after walking off a ledge and never takes control. Both are objects, so saves skip them.
+- `parkour.limbs(s)` gives hand and boot targets on the real edge. `grips` in `alpine.js` passes them in `pilot[48..63]` (`camp.h`) and to the third-person rig. Tools are hidden while the hands are busy.
+- Boulders are floors: `stoneCap` in `alpine.js`, used by `height()`, `forge.js` and the climb. A new kind of obstacle needs a floor in `surface()` or a contact in `clear()`.
+- Run `node source/test-parkour.mjs`.
+
+## Build 267 · Building from the ground
+
+- Building reach grows with the look angle: `floorReach` along the ground, `buildReach` and `lookUp()` for timber above, in `camp.js`.
+- A post is driven when its foot is at least 22 cm below the ground (`driven(p)` in `timber-physics.js`). Nothing new is saved. A build with a driven member only moves when a storm or blast forces it, or when the post is dug out.
+- `chooseDriven` switches Free and Drive in, `planBeam` sinks the plan, `hammerStep` plays the blows.
+- Run `node source/test-build-reach.mjs` and `node source/test-driven-posts.mjs`.
+
+## Build 265
 
 - City buildings fall in solo worlds. `public/collapse.js` keeps the hits (never saved) and `forge.raze` writes one edit, `[id,x,y,0,236]`, for the plot under that point. `forge.shared` stops it in rooms and /world. The engine marks the lot `razed` and gives it a one-storey ruin plan (`Ruin` in `source/metro.h`), which is what people climb. Undo replays the log, and `metro::rebuild()` clears every ruin first. Run `node source/test-collapse.mjs`.
 - City trees: a block keeps its trees as `Sprout`s. `metro.tend` plants the nine blocks around the player as ordinary trees through `woodland::grounds::streets`, so every tool and every existing tree edit works. Blocks beyond show `metroCrowns` without the cut ones. A frontage has its own dice, so a fallen building never moves another tree. A tree's address is its square metre: changing the layout of `curbLine`, `frontage` or the parks moves trees away from saved cuts. Run `node source/test-city-trees.mjs`.
@@ -19,6 +42,8 @@
 - `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
 
 ## Build 262
+
+- Travel is a dial. `openPanel(id)` asks `panelDial` (`public/dials.js`) first; `openPanel(id,true)` opens the old drawer page, which is the dial's List view and where search results focus a control. To move another panel, add it to `panels` there and keep its choices calling the same functions as its buttons. `itemDial.show` takes `path` (start on an inner ring), `toggle` (the key that opened it closes it too) and choices with `run`/`cancel`, which keep the dial up and report in its middle while they work, such as the Wild Earth search. `dialPages` splits long lists into alphabetical rings. Run `node source/test-catalog.mjs`, and `node source/test-travel-dial-play.mjs` against a running game.
 
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
 - `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
@@ -40,6 +65,14 @@
 ## Build 260
 
 - `metro::floor` returns the bare roof only to a search from the sky (`elevation`). Any body in flight gets the real top of the tank, mast or lift house below it. Its answer goes straight into `metro::ceiling`, which counts everything above that height as a lid, so a rounded-down floor closes the whole column of sky. Run `node source/test-city-flight.mjs`.
+
+## Pinecrest's houses
+
+- `source/fittings.h` adds doors, windows, closed gables and furniture to the ten cabins and both manor wings. They are ordinary stock members placed after the park (`parkEnd`), so every number in an older journal keeps its meaning. Only append: a cut of a fitting is saved by its number.
+- Members form groups. A group is away while a member it hangs from is gone, or while something a player built runs through it (`room` in `public/village-doors.js`, `standingTimber` in `camp.js`). Neither is saved: both follow from the journal, so every player sees the same.
+- Doors are shut when a world opens, and their state is not saved or sent. `turnDoor` moves the contact of both leaves, `swingDoor` the picture. They are drawn with the loose timber each frame (`fittings::draw`), so a swing rebuilds no retained layer. In a room, a door opens by itself for a friend who walks through it.
+- Contact of a leaf is thicker than its picture, which keeps the eye out of the wood. Styles 6 (leaf) and 7 (pane) never reach the axe. The great hall stays an open street: spawn runs and residents pass through it.
+- Run `node source/test-village-doors.mjs`.
 
 ## Build 259
 
@@ -80,6 +113,7 @@
 ## Build 248
 
 - `public/lessons.js` holds eleven hands-on lessons. Each step has text, a `done` check and an optional tip. Controls are written `{controller|keyboard|touch}`. The card only watches: game code reports actions with one optional call, `globalThis.lessons?.mark('place',…)`, and everything else is read from live state (`fieldcraft.building` is new for this).
+- `public/button-labels.js` writes the controller key beside each action while `pad.using` is true. A new button with a key of its own needs one line in `rules`, in Xbox names. `pad.legend` turns them into the connected controller's. God mode's keys come from `godMode.button(id)`, which must change together with `padInput`. The key is a `data-button` attribute drawn by `button-labels.css`, so labels, search and screen readers never see it. Keyboard help gets its controller wording from `data-pad-text`. `#pressTag` follows the focused control in dialogs and the drawer.
 - `public/hud-room.js` keeps notices and panels apart. CSS sets each one's usual place. If it is taken, the less urgent one moves by the `translate` property, or gets `data-crowded` and waits. Order in `movers` is urgency. A new notice needs a line there, not a CSS rule about its neighbours. Don't animate `translate` on these elements. Canvas drawings can ask `hudRoom.free(w,h,x,y)` for a clear spot.
 - Lessons open from the quick wheel and Menu › On foot, never by themselves. A device that has never seen them gets one short notice. Progress is `perigee.lessons` in this browser only, outside every world save.
 - When a control or a building step changes, change its lesson too. `source/test-lessons.mjs` plays every lesson against a stand-in game.

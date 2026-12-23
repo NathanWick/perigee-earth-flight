@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {game,wasm as m,data,restore} from './timber-fixture.mjs'
 const close=(a,b)=>assert(Math.abs(a-b)<.011,[a,b])
-const widths=[1,2,3,6,10]
+const widths=[1,2,3,4,5,6,7,8,10]
 for(const width of widths){
  m.resetWorld();restore(new Map())
  const f=game.forge

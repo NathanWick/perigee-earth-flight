@@ -695,7 +695,7 @@ void swingPose(float t,float hit,bool axe,V o,V front,V right,V up,float bob,V &
   edge=norm(bit-axis*dot(axis,bit));
 
 }
-extern float pilot[48];
+extern float pilot[64];
 // A carried load settles just after each footfall, on the boots' own clock.
 // The contact ray below uses this too, so the edge still meets the mark.
 float carryBob(){return .008f*sin1(T*1.7f)+.016f*sat(params[129]*.28f)*sin1(2*pilot[5]-.7f);}
@@ -738,11 +738,14 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 U skinTone(int style,float code);
 #include "people.h"
 #include "outfits.h"
-float pilot[48]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch
+float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
 // in horizontal right, forward and vertical metres relative to the eye.
+// Climbing and vaulting: +48 active, +49 chest lean, +50 sink, +51..54 and
+// +55..58 the left and right hand in the boot targets' axes with a hold
+// weight, +62 progress. +59 is a long fall, +61 a full run.
 API(playerPose) float* playerPose(){return pilot;}
 // +33 contact compression, approach, vertical speed, swimming, stroke
 // phase, climb, flight release weight. The same shoulder drives the arm and tool.
@@ -763,7 +766,7 @@ struct Motion {
    drive=sm(start,hit,t)*sm(.91f,hit,t);
    follow=sm(hit,hit+.16f,t)*sm(1,hit+.16f,t);
   }
-  freeHands=!pilot[22]&&(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
+  freeHands=!pilot[22]&&(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||pilot[48]>0||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
   // Blend into a tuck on ascent and extend the leading foot on approach.
   if(!swimming&&!climbing&&!release&&!pilot[10]&&!pilot[13]&&pilot[0]==1)
    jump=pilot[7]*(1-.85f*brace);
@@ -778,7 +781,8 @@ struct Motion {
    .09f*run-.064f*wind+.14f*drive+.055f*follow+.246f*plant+.063f*brace+.093f*jump,
    bounce*weight+.037f*wind-.08f*drive-.036f*follow-.54f*load-.08f*brace};
   chest.y+=.19f*pilot[42];chest.z-=.21f*pilot[42];
-  pelvis={chest.x*.58f,-.136f*load-.04f*brace,chest.z*.63f};
+  chest.y+=pilot[49]+.12f*pilot[61];chest.z-=.36f*pilot[49]+pilot[50]+.03f*pilot[61];
+  pelvis={chest.x*.58f,-.136f*load-.04f*brace-.34f*pilot[49],chest.z*.63f};
   // Fold at the waist. The hips go back over the heels, the chest forward.
   chest.y+=.17f*pilot[47];pelvis.y-=.2f*pilot[47];pelvis.z+=.14f*pilot[47];
  }
@@ -1084,6 +1088,9 @@ void legs(V o,Motion &m){
    float lead=.5f+.5f*k,ascent=sm(-.67f,.64f,m.rise);
    V ankle=a-u*(.795f-.11f*lead-.1f*ascent)
      +f*(k*(.165f+.092f*ascent)-.046f)+r*(k*.039f);
+   // A long drop loses the tidy tuck. The legs tread air out of step.
+   float tread=T*7.4f+(k>0?0:2.6f);
+   ankle=mix(ankle,a-u*(.69f+.085f*sin1(tread))+f*(.24f*cos1(tread)-.03f)+r*(k*.09f),pilot[59]);
    c=mix(c,ankle,m.jump);
    // Reconstruct the knee from the boot so the shin doesn't stretch.
    V axis=norm(c-a),pole=f+r*(k*.16f);
@@ -1158,6 +1165,22 @@ void legs(V o,Motion &m){
     elbow=shoulder+arm*.32f;
     hand=elbow+wrist*.34f;
    }
+   if(pilot[48]>0){
+    const float *p=pilot+(k<0?51:55);
+    V loose=shoulder+r*(k*.17f)+f*.16f-u*.46f,grip=origin+r*p[0]+f*p[1]+u*p[2];
+    V arm=mix(loose,grip,p[3])-shoulder;
+    float span=root(mx(.0001f,dot(arm,arm)));if(span>.645f)arm=arm*(.645f/span);
+    hand=shoulder+arm;
+    V axis=norm(arm),pole=r*(k*.62f)-f*.5f+u*.12f;
+    elbow=mix(shoulder,hand,.5f)+norm(pole-axis*dot(pole,axis))*root(mx(.001f,sq(.333f)-.25f*dot(arm,arm)));
+    equipment::wrist(elbow,hand,k,r,f,u);
+    // The palm lies flat on the edge with the fingers over it.
+    V line=norm(hand-elbow),along=norm(mix(line,f*.95f-r*(.18f*k)-u*.1f,p[3]));
+    V in=norm(mix(figure::across(r*(-.86f*k)-f*.5f,line,u),u*-1.f,p[3]));
+    suitArm(style,shoulder,elbow,hand,k,r);
+    figure::open(hand+along*.052f,along,in,mix(.5f,.26f,p[3]),k,gloves(style,false));
+    continue;
+   }
    equipment::wrist(elbow,hand,k,r,f,u);
    sleeve(shoulder,elbow,hand,k,m.swimming?.12f:m.climbing?.8f:.4f);
   }else if(fly>0){
@@ -1183,6 +1206,13 @@ void legs(V o,Motion &m){
    b=b+r*(.24f*k*tuck)+u*(.20f*tuck)+f*(.165f*sweep-.14f*bend);
    V hand=b+f*(.21f-.165f*phase)+u*(.26f*sweep-.222f+.15f*bend)+r*(.115f*k*tuck);
    hand=hand+u*(.12f*m.run);
+   if(m.run>0){
+    // Runners hold a right angle at the elbow and drive from the shoulder.
+    float drive=.08f-.92f*phase;
+    V upper=norm(f*sin1(drive)-u*cos1(drive)+r*(k*(.20f+.10f*mx(0,phase))));
+    V lower=norm(f*cos1(drive+.22f)+u*sin1(drive+.22f)-r*(k*(.12f+.26f*mx(0,-phase))));
+    b=mix(b,a+upper*.31f,m.run);hand=mix(hand,b+lower*.31f,m.run);
+   }
    if(m.jump>0){
     // Opposite arm drives forward, then both elbows open for balance.
     float drive=sm(-.8f,.6f,m.rise);
@@ -1190,6 +1220,13 @@ void legs(V o,Motion &m){
     V lower=norm(f*(.68f-.26f*k*drive)+r*(k*(.57f-.46f*drive))+u*(.18f-.61f*k*drive));
     b=mix(b,a+upper*.32f,m.jump);
     hand=mix(hand,b+lower*.34f,m.jump);
+    if(pilot[59]>0){
+     // Arms wide and circling for balance, until the ground is close.
+     float turn=T*6.3f+k*1.9f,w=pilot[59]*(1-m.brace)*m.jump;
+     upper=norm(r*k+u*(.12f+.42f*sin1(turn))+f*(.46f*cos1(turn)));
+     lower=norm(r*(k*.52f)+u*(.66f+.34f*sin1(turn-.7f))+f*(.52f*cos1(turn-.7f)));
+     b=mix(b,a+upper*.32f,w);hand=mix(hand,b+lower*.33f,w);
+    }
    }
    float brace=ab(pilot[18]);
    if(brace>0){
@@ -1207,7 +1244,7 @@ void legs(V o,Motion &m){
    }
    V arm=hand-a,axis=norm(arm),pole=r*(k*.45f)-f-u*.25f;
    V elbow=mix(a,hand,.5f)+norm(pole-axis*dot(axis,pole))*root(mx(.001f,sq(.303f)-dot(arm,arm)*.25f));
-   b=mix(b,elbow,.78f*(1-seat)*(1-brace));
+   b=mix(b,elbow,.78f*(1-seat)*(1-brace)*(1-.85f*mx(m.run,pilot[59])));
    equipment::wrist(b,hand,k,r,f,u,params[248]!=5);
    sleeve(a,b,hand,k,.42f+.38f*m.run);
   }
@@ -1354,7 +1391,7 @@ struct Heft {
    float turn=a-yaw;turn-=TAU*fl(turn/TAU+.5f);
    float pace=sat(params[129]*.28f);
    float goalX=mx(-.050f,mn(.050f,-.011f*turn/dt))+.018f*pace*sin1(pilot[5]-.35f);
-   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33]-.030f*sprint();
+   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9));
    float ease=1-1/(1+12*dt+60*dt*dt);
    x+=(goalX-x)*ease;y+=(goalY-y)*ease;
    if(tool!=now)drawn=T;
@@ -1809,10 +1846,38 @@ void handGeometry(){
    // shoulder, each against its own boot. The hand rises and turns in on
    // the way forward and drops out of view behind. A run bends the elbows
    // and closes the fists.
+   if(pilot[48]>0){
+    // The real hold, seen from the eye. Keep it inside the lower part of
+    // the view while the arms work, then let it pass below as we rise.
+    const float *p=pilot+(k<0?51:55),w=p[3],t=pilot[62];
+    V d=horizontal*p[0]+forward*p[1]+V{0,0,p[2]};
+    float depth=mx(.43f,mn(.60f,dot(d,front)));
+    float b=mx(dot(d,up)/(depth*viewScale),mix(-.60f,-1.75f,sm(.42f,.86f,t))-.10f*mx(0,1-2.4f*t)),a=dot(d,right)/(depth*mn(aspect,.96f));
+    a=k*mx(.30f,mn(.62f,a*k));b=mn(b,.1f);
+    V rest=at(k*.62f,-1.03f,.45f),hold=at(a,b,depth),g=mix(rest,hold,w);
+    g=g+up*(.05f*sin1(PI*w)*(1-t));
+    // Press down hard as the weight comes on.
+    float press=w*sm(.18f,.4f,t);
+    V elbow=g-front*(.21f-.07f*press)-up*(.23f+.03f*press)+right*(k*(.035f+.075f*press));
+    V aim[]={norm(front*.90f+up*(.30f-.22f*w)-right*(k*(.05f+.16f*w))),norm(mix(right*(-.90f*k)-up*.3f,up*-1.f+front*.12f,w))};
+    glove(g,elbow,k,{},0,mix(.8f,.20f+.10f*press,w),nullptr,aim);
+    continue;
+   }
+   if(pilot[59]>0||pilot[7]>0){
+    // In the air the arms lift away from the body. A long fall sets them
+    // circling, and they come back in as the ground nears.
+    const float air=pilot[7]*(1-.75f*pilot[34]),w=mx(.42f*air,pilot[59]*(1-.6f*pilot[34])),turn=T*6.3f+k*1.9f;
+    const float lifted=.10f*mx(0,pilot[35])*air;
+    V g=at(k*(.62f+.10f*w+.07f*pilot[59]*cos1(turn)),-1.f+.36f*w+lifted+.12f*pilot[59]*sin1(turn)-.10f*pilot[33],.47f+.03f*pilot[59]*cos1(turn));
+    V elbow=g-front*.18f-up*(.23f-.03f*w)-right*(k*.02f);
+    V aim[]={norm(front*.82f+up*(.28f+.26f*w)+right*(k*(.05f+.34f*w))),norm(mix(right*(-.90f*k)-up*.36f+front*.1f,up*-.86f+front*.42f-right*(.2f*k),w))};
+    glove(g,elbow,k,{},0,mix(.92f,.22f,w),nullptr,aim);
+    continue;
+   }
    const float swing=-k*sin1(pilot[5]),fore=mx(0,swing),rear=mx(0,-swing);
    const float step=walk*(1-.35f*duck),reach=step*swing,rise=step*(fore*fore*(.36f+.07f*run)-rear*(.11f+.16f*run));
    const float breath=.010f*sin1(T*1.7f+.6f*k)*(1-walk);
-   V g=at(k*(.63f-.03f*duck-.05f*run-step*fore*(.10f+.12f*run)),-1.f+.09f*duck+.03f*walk+.11f*run+rise+breath+bob*.4f,.47f+(.055f+.045f*run)*reach);
+   V g=at(k*(.63f-.03f*duck-.05f*run-step*fore*(.10f+.12f*run)),-1.f+.09f*duck+.03f*walk+.11f*run+rise+breath+bob*.4f-.16f*pilot[33],.47f+(.055f+.045f*run)*reach);
    // Keep the forearm below the hand, so a sleeve never crosses the view.
    V elbow=g-front*.17f-up*(.24f-.05f*run)+right*(k*(.03f+.05f*run));
    const float bent=run*(.36f+.28f*fore*step);
