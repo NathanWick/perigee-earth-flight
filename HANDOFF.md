@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 254
+## Start here · Build 256
+
+- `/homepage` is the guide: `source/homepage.html`, filled in by `worker/homepage.js`, with its style, script and pictures in `public/home/`. The main address still opens the game. Controls are written `{controller|keyboard|touch}` as in lessons, and an empty one hides its row on that device. When a control changes, change it here as well as in `public/lessons.js`. The latest six notes come from What's new by themselves. Run `node source/test-homepage.mjs` after a build.
+
+## Build 254
 
 - The engine remembers 98,304 cleared trees (`cutLimit` in `source/grove.h`) and as many cleared bushes and rocks (`clearedLimit` in `source/understory.h`). `treeRoom()` and `brushRoom()` give what is left. `campEdit` and `eraseMany` in `public/forge.js` refuse a clearing that has no room, say so and save nothing. Stumps of trees already cut can still go. Run `node source/test-erase-range.mjs`.
 
