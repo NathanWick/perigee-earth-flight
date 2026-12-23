@@ -498,7 +498,7 @@
  <small id="mapGuide" class="godGlass"></small>
  <div id="godBar" class="godGlass" hidden>
   <div id="godBreadcrumb"><button id="godParent">‹ Back</button><strong id="godSection">God mode</strong></div>
-  <div id="godLayoutRow"><button id="godLayout" title="Next layout (M or RB while choosing)">Layout</button><button id="godRepeat" hidden>Last</button></div>
+  <div id="godLayoutRow"><button id="godLayout" title="Next layout (M or RB while choosing)">Layout</button><button id="godRepeat" hidden>Last</button><button id="dropUndo" hidden title="Take the last one back (Z)">Undo</button></div>
   <div id="godPath" hidden></div>
   <nav id="godTabs" class="godDial" aria-label="God mode tools">
    <button id="disasters"><svg viewBox="0 0 48 48"><path fill="#ff713e" d="M4 28 28 8l-4 9L45 2 31 32l-2-7-7 16Z"/><circle fill="#ffbe57" cx="16" cy="31" r="13"/><circle fill="#fff6cc" cx="16" cy="31" r="8"/></svg>Disasters</button>
@@ -573,6 +573,7 @@
  </div>
  <div id="basinMeter" class="godGlass" hidden><output id="basinDepth"></output><button id="basinReset">Reset</button></div>
  <output id="godMessage" role="status"></output>
+ <div id="dropGhost" hidden aria-hidden="true"></div>
 </div>
 <div id="eventLive" hidden><output id="eventReadout"></output> <button id="eventStop">Cancel</button></div>
 <section id="tableActions" hidden aria-label="Table actions">
@@ -2178,7 +2179,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
 <script src="./flight.js?v=279"></script>
-<script src="./divine.js?v=232"></script>
+<script src="./scene-veil.js?v=280"></script>
+<script src="./divine.js?v=280"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=244"></script>

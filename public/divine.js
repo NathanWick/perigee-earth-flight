@@ -1,6 +1,9 @@
 // The God mode hands: one sculpted mesh (source/divine-hand.mjs), skinned and
 // lit in its own small WebGL layer beneath the God mode panels. The mesh is a
-// left hand seen from behind. The right hand mirrors it.
+// left hand seen from behind. The right hand mirrors it. The flesh is half
+// light: the world shows through it, stars drift inside it, and ribbons of
+// energy never stop circling. `form` runs from the player's own bare hands (0)
+// to the god's (1), and the change burns from the fingertips to the elbows.
 globalThis.divine=(()=>{
  const toggle=$('divineHands')
  try{toggle.checked=localStorage.getItem('perigee.hands')!=='off'}catch{}
@@ -12,6 +15,7 @@ globalThis.divine=(()=>{
  // The layer covers the lower part of the view, where the arms reach in.
  const cover=.78,BONES=17,DEG=Math.PI/180
  let start=-20,action='',dx=0,dy=0,lastInput=-10,last=0,shown=0,drawn=false
+ let sign='',signAt=0,nextSign=0,signs=0,surge=0,sunk=0
  let gl=null,kit=null,mesh=null,failed=false
  const held={},now=()=>performance.now()/1000
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t
@@ -20,7 +24,7 @@ globalThis.divine=(()=>{
   if(mesh||failed)return
   mesh='loading'
   try{
-   const r=await fetch('./divine-hand.bin?v=232')
+   const r=await fetch('./divine-hand.bin?v=280')
    if(!r.ok)throw Error('Hands: '+r.status)
    const bytes=await new Response((await r.blob()).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
    const head=new Uint32Array(bytes,0,2),joints=[]
@@ -50,7 +54,7 @@ globalThis.divine=(()=>{
  const pixelSource=`#version 300 es
  precision highp float;
  in vec3 at,normal,rest;in vec2 st;in vec4 detail;in float shade;flat in int kind;
- uniform vec3 sun,sunTint,sky,ground,glow;uniform vec4 power;uniform float side;
+ uniform vec3 sun,sunTint,sky,ground,glow,mortal;uniform vec4 power;uniform float side,form,time;
  out vec4 color;
  float hash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
  float noise(vec3 p){
@@ -162,6 +166,12 @@ globalThis.divine=(()=>{
     h=.03*wear;base*=1.-.6*smoothstep(.1,.04,abs(weave-.25));
    }
   }
+  // The change runs up the arm as a ragged, burning edge.
+  float front=rest.y+3.2*noise(seed*.8)+1.3*noise(seed*2.6)-mix(22.,-40.,form)-2.2;
+  float holy=smoothstep(0.,1.7,front),burn=exp(-front*front*.55)*smoothstep(0.,.05,form)*smoothstep(1.,.95,form);
+  float claw=kind==0?smoothstep(.485,.53,detail.y):0.;
+  base=mix(mortal*(.8+.3*noise(seed*1.4)+.1*noise(seed*9.))*mix(1.,1.12,claw),base,holy);
+  metal*=holy;through=max(through,1.-holy);rough=mix(.62,rough,holy);h*=mix(.35,1.,holy);
   // Bend the normal by the slope of the surface detail.
   vec3 X=dFdx(at),Y=dFdy(at),R1=cross(Y,N),R2=cross(N,X);float det=dot(X,R1);
   vec3 slope=sign(det)*(dFdx(h)*R1+dFdy(h)*R2);
@@ -182,9 +192,29 @@ globalThis.divine=(()=>{
   float under=max(dot(N,normalize(vec3(-.15*side,-.35,-.75))),0.)+.35*fres;
   light+=(base+.04)*glow*under*(power.x*1.1+power.w*2.2);
   vec3 hot=mix(glow*glow,vec3(1),clamp(fire*.16-.12,0.,.6));
-  light=mix(light,light*.2,clamp(fire*1.7,0.,1.))+hot*fire*1.25;
+  light=mix(light,light*.2,clamp(fire*1.7*holy,0.,1.))+hot*fire*1.25*holy;
+  float body=1.;
+  if(kind==0){
+   // Under the skin lies a sky: drifting light, and stars that keep still
+   // while the hand moves across them.
+   vec2 deep=at.xy/at.z*vec2(26.)+N.xy*1.5;
+   float mist=fbm(vec3(deep*.42,time*.07)),veil=fbm(vec3(deep*.9+7.,time*.11));
+   vec2 cell=floor(deep*1.7),off=fract(deep*1.7)-.5;float seedy=hash(vec3(cell,3.));
+   vec2 spot=vec2(hash(vec3(cell,7.)),hash(vec3(cell,11.)))-.5;
+   float star=step(.45,seedy)*exp(-dot(off-spot*.7,off-spot*.7)*(60.+190.*seedy))*(.55+.45*sin(time*(1.+3.*seedy)+seedy*40.));
+   vec3 night=mix(vec3(.012,.03,.13),vec3(.1,.025,.21),smoothstep(.3,.7,veil))+glow*glow*.42*smoothstep(.45,.72,mist);
+   float edge=pow(1.-facing,2.2),inner=holy*(1.-claw);
+   light=mix(light,light*.32+night+star*vec3(2.2,2.3,2.6),.88*inner);
+   light+=inner*(mix(glow,vec3(1),.25)*edge*1.7);
+   // Nails like cut crystal, lit from the root.
+   float root=smoothstep(.0,1.,noise(vec3(st.x*5.,st.y*.8-time*.5,side))),glint=pow(max(dot(N,H),0.),60.);
+   light=mix(light,mix(glow*glow*.35,glow*1.15+.06,.25+.6*root)*(.75+.35*lit)+edge*(glow*.6+.3)+glint*vec3(3.),holy*claw*.92);
+   body=mix(1.,clamp(.84+.16*edge+fire*.5+star*.4+claw*.2,0.,.98),holy);
+  }else body=mix(1.,.93,holy);
+  vec3 flame=mix(glow,vec3(1),.55);
+  light=mix(light,light*.25,burn*.8)+flame*burn*2.6;body=max(body,burn);
   light=light*(2.51*light+.03)/(light*(2.43*light+.59)+.14);
-  color=vec4(pow(clamp(light,0.,1.),vec3(1./2.2)),1);
+  color=vec4(pow(clamp(light,0.,1.),vec3(1./2.2))*body,body);
  }`
  const emberSource=`#version 300 es
  layout(location=0) in vec4 a;uniform vec4 lens;uniform float size;out float life;
@@ -193,6 +223,42 @@ globalThis.divine=(()=>{
  precision mediump float;in float life;uniform vec3 glow;out vec4 color;
  void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),2.2)*life;color=vec4(mix(glow,vec3(1),smoothstep(.45,1.,a))*a,a*.25);}`
 
+ // Ribbons of energy circle each hand for as long as it is in view. Each one
+ // is a comet: a bright head on a tilted, slowly turning orbit with a long tail.
+ const STEPS=56,RIBBONS=7
+ const flowSource=`#version 300 es
+ uniform vec4 frame[4],lens;uniform float time,side,force,gather;
+ out vec2 uv;out float bright;
+ vec3 path(float n,float a){
+  float k=n*2.399,big=step(n,4.5);
+  // Five rings around the palm and fingers, two that climb the forearm.
+  vec3 c=mix(vec3(.4,-7.+9.*fract(a*.07+n*.5),.0),vec3(.3,7.+2.2*sin(k*1.7),.1),big);
+  float r=mix(5.4,7.6+1.5*sin(k*2.3)+.5*sin(time*.9+k),big);r=mix(r,3.1+.5*n,gather*big);
+  c=mix(c,vec3(.6,8.2,-5.2),gather*big);
+  float tilt=mix(.22,.45+.55*sin(k+time*.17),big),turn=k+time*.23;
+  vec3 p=vec3(cos(a)*r,sin(a)*r*.42,sin(a)*r);
+  float ct=cos(tilt),st=sin(tilt);p=vec3(p.x*ct-p.y*st,p.x*st+p.y*ct,p.z);
+  float cu=cos(turn),su=sin(turn);p=vec3(p.x*cu-p.z*su,p.y,p.x*su+p.z*cu);
+  return c+p+.35*vec3(sin(a*3.+k),cos(a*2.+k),sin(a*2.6-k));
+ }
+ vec3 world(vec3 p){return (frame[0]*p.x+frame[1]*p.y+frame[2]*p.z+frame[3]).xyz;}
+ void main(){
+  float n=float(gl_InstanceID),s=float(gl_VertexID/2)/float(${STEPS-1}),edge=float(gl_VertexID&1)*2.-1.;
+  float pace=(1.5+.35*sin(n*4.1))*(1.+force*1.4),way=mod(n,2.)<.5?1.:-1.;
+  float a=way*(time*pace+n*1.9)-way*(1.-s)*(3.1+.6*sin(n*3.));
+  vec3 p=world(path(n,a)),q=world(path(n,a+way*.04)),along=normalize(q-p);
+  vec3 wide=normalize(cross(along,normalize(p)));
+  p+=wide*edge*(.3+.3*force)*(.35+1.3*smoothstep(0.,.9,s)*smoothstep(1.,.96,s));
+  uv=vec2(s,edge);bright=(.8+.3*sin(n*5.+time*1.3))*(.9+force);
+  float w=-p.z;gl_Position=vec4(p.x*lens.x,p.y*lens.y+lens.z*w,w*1.002-4.,w);
+ }`
+ const flowPixels=`#version 300 es
+ precision mediump float;in vec2 uv;in float bright;uniform vec3 glow;uniform float form;out vec4 color;
+ void main(){
+  float tail=uv.x*uv.x,core=exp(-uv.y*uv.y*7.),halo=1.-uv.y*uv.y;
+  float a=tail*(core*.9+halo*.35)*bright*form*smoothstep(1.,.97,uv.x);
+  color=vec4(mix(glow,vec3(1),core*tail*.7)*a,min(1.,a*.85));
+ }`
  function program(vs,fs){
   const p=gl.createProgram()
   for(const [type,text] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -210,7 +276,7 @@ globalThis.divine=(()=>{
   gl??=layer.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'})
   if(!gl){failed=true;return}
   try{
-   const skin=program(vertexSource,pixelSource),spark=program(emberSource,sparkSource)
+   const skin=program(vertexSource,pixelSource),spark=program(emberSource,sparkSource),flow=program(flowSource,flowPixels)
    const body=gl.createVertexArray();gl.bindVertexArray(body)
    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW)
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW)
@@ -222,7 +288,7 @@ globalThis.divine=(()=>{
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,embers.byteLength,gl.DYNAMIC_DRAW)
    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)
    gl.bindVertexArray(null)
-   kit={skin,spark,body,dots,buffer}
+   kit={skin,spark,flow,body,dots,buffer,none:gl.createVertexArray()}
   }catch(e){failed=true;console.warn(e)}
  }
  layer.addEventListener('webglcontextlost',e=>{e.preventDefault();kit=null})
@@ -268,13 +334,41 @@ globalThis.divine=(()=>{
   return g
  }
 
- function cast(name){action=name;start=now();globalThis.instruments?.buzz('pump')}
+ // Left alone for a while, a god shows what these hands are. Each sign adds to
+ // the resting pose and fades back into it. `e` swells and dies with the sign.
+ const SIGN=3.6
+ function omen(g,lead,side,q,e){
+  const beat=Math.exp(-(((q-.55)/.09)**2))
+  if(sign==='gather'){
+   // One palm turns up and draws all the light in the air into it.
+   if(lead){g.roll+=2.5*e;g.curl=mix(g.curl,.36,e);g.thumb=mix(g.thumb,.3,e);g.lift+=6*e+1.5*Math.sin(q*9)*e;g.reach+=3*e;g.pitch-=.25*e;g.gather=e}
+   else g.curl=mix(g.curl,.3,e)
+  }else if(sign==='clench'){
+   // Both fists close on the power, then burst open.
+   const shut=smooth(.05,.42,q)*(1-smooth(.52,.6,q)),open=smooth(.52,.62,q)*(1-smooth(.75,1,q))
+   g.curl=mix(g.curl,1,shut)-.12*open;g.thumb=mix(g.thumb,.75,shut);g.spread+=.24*open;g.lift+=5*shut+7*open;g.push-=2*shut;g.reach+=.25*Math.sin(q*170)*shut;g.gather=shut
+  }else if(sign==='rise'){
+   // The whole world, lifted.
+   g.lift+=9*e;g.reach-=3.5*e;g.spread+=.2*e;g.curl=mix(g.curl,.02,e);g.yaw+=.35*side*e;g.pitch+=.3*e
+  }else if(sign==='ripple'){
+   g.ripple=e;g.lift+=3*e;g.wrist+=.3*Math.sin(q*13)*e
+  }
+  g.heat+=.45*e+.8*beat
+ }
+ const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
+
+ function cast(name){action=name;start=now();sign='';nextSign=start+9;globalThis.instruments?.buzz('pump')}
  function move(x,y){dx=x;dy=y;lastInput=now()}
  // God mode brackets each frame, so the layer clears whenever nothing drew.
  function begin(){drawn=false;load()}
  function end(){if(!drawn&&!layer.hidden){layer.hidden=true;shown=0}}
+ // The player's skin, as chosen under Settings.
+ const tones=[[.95,.74,.64],[.97,.84,.77],[.95,.74,.64],[.85,.63,.47],[.73,.5,.33],[.54,.32,.22],[.37,.23,.16]].map(c=>c.map(v=>v**2.2))
 
- function draw(p,name,tilt){
+ // `form` is explained above. `away` lowers the hands out of view, and `rest`
+ // keeps them low while a menu is open. `flying` tells where the player's own
+ // hands are: held out ahead in the suit, or hanging low on foot.
+ function draw(p,name,tilt,{form=1,away=false,rest=false,flying=false}={}){
   if(!toggle.checked||failed||!mesh?.joints)return
   if(gl?.isContextLost())return
   if(!kit){build();if(!kit)return}
@@ -283,7 +377,11 @@ globalThis.divine=(()=>{
   const u=quiet||age<0?1:Math.min(1,age/.95),power=u<1?action:name
   const wave=Math.sin(Math.PI*u),pulse=Math.exp(-(((u-.56)/.13)**2))*(u<1?1:0)
   const ease=quiet?1:1-Math.exp(-dt*13),shift=quiet?0:Math.max(0,1-3*(now()-lastInput))
-  shown=quiet?1:Math.min(1,shown+dt*2.6)
+  // The player's own hands are already up when they start to change.
+  if(layer.hidden){nextSign=now()+7;if(form<1)shown=1}
+  shown=quiet?+!away:clamp(shown+dt*(away?-3.4:2.6))
+  sunk=mix(sunk,+rest,ease)
+  if(away&&!shown){layer.hidden=true;return}
   const arrive=1-(1-shown)**3
 
   // Phones and slower machines shade fewer pixels.
@@ -316,20 +414,37 @@ globalThis.divine=(()=>{
   gl.useProgram(skin.p);gl.bindVertexArray(kit.body)
   gl.uniform4fv(skin.at.lens,lens);gl.uniform3fv(skin.at.sun,sun);gl.uniform3fv(skin.at.sunTint,tint)
   gl.uniform3f(skin.at.sky,mix(.06,.27,bright),mix(.08,.31,bright),mix(.14,.38,bright))
+  gl.uniform3fv(skin.at.mortal,tones[globalThis.pilotSkin||0]||tones[0]);gl.uniform1f(skin.at.form,form);gl.uniform1f(skin.at.time,t%1000)
   gl.uniform3f(skin.at.ground,mix(.03,.13,bright),mix(.03,.105,bright),mix(.045,.085,bright))
+  // Now and then, with nothing else to do, a sign.
+  const calm=!quiet&&form===1&&!away&&u===1&&now()-lastInput>1.2
+  if(!calm){sign='';nextSign=Math.max(nextSign,now()+6)}
+  else if(!sign&&now()>nextSign){sign=['gather','rise','clench','ripple'][signs++%4];signAt=now()}
+  let q=0,swell=0
+  if(sign){
+   q=(now()-signAt)/SIGN;swell=smooth(0,.3,q)*(1-smooth(.68,1,q))
+   if(q>=1){sign='';swell=0;nextSign=now()+9+(signs*37%8)}
+  }
+  surge=mix(surge,Math.min(1,wave*.9+swell*.75+(1-form)*form*3.2),ease)
+  const frames=[]
   for(const side of [-1,1]){
-   const goal=gesture(power,side>0,side,u,wave,pulse),g=held[side]||={...goal,glow:[...goal.glow]}
+   const goal=gesture(power,side>0,side,u,wave,pulse)
+   goal.gather=goal.ripple=0
+   if(sign)omen(goal,side>0,side,q,swell)
+   const g=held[side]||={...goal,glow:[...goal.glow]}
    for(const k in goal){
     if(k==='glow')for(let i=0;i<3;i++)g.glow[i]=mix(g.glow[i],goal.glow[i],ease)
     else g[k]=mix(g[k],goal[k],ease)
    }
    const breathe=Math.sin(t*1.25+side*.7),sway=Math.sin(t*.83+side*1.9)
-   const x=side*(centre-g.reach-.35*sway)+dx*shift*1.1
-   const y=-near*depth*.79+g.lift+.45*breathe-dy*shift*.7-26*(1-arrive)
-   const z=-depth-g.push
+   // A person's hands are smaller and lower than a god's.
+   const mortal=1-smooth(0,1,form)
+   const x=side*(centre*mix(1,flying?1.2:.75,mortal)-g.reach-.35*sway)+dx*shift*1.1
+   const y=-near*depth*(.79+(flying?.42:1)*mortal)+g.lift*(1-mortal)+.45*breathe-dy*shift*.7-26*(1-arrive)-5*sunk
+   const z=-depth*(1+.75*mortal)-g.push
    // Fingers reach up and into the world. The backs of the hands face us.
-   let arm=times(move4(x,y,z),turn([0,0,1],side*(.2+g.yaw*.6)-dx*shift*.05))
-   arm=times(arm,turn([1,0,0],-(24*DEG)+g.pitch*.8+tilt*.06+.015*breathe))
+   let arm=times(move4(x,y,z),turn([0,0,1],side*(.2+g.yaw*.6+(flying?.42*mortal:0))-dx*shift*.05))
+   arm=times(arm,turn([1,0,0],-(24*DEG)-.6*mortal+g.pitch*.8+tilt*.06+.015*breathe))
    if(side>0)arm=times(arm,new Float32Array([-1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]))
    arm=times(arm,turn([0,1,0],-.16-g.roll))
    const bones=new Float32Array(BONES*16),J=mesh.joints
@@ -337,7 +452,8 @@ globalThis.divine=(()=>{
    bones.set(arm,0);bones.set(wrist,16)
    for(let f=0;f<5;f++){
     let m=wrist
-    const lag=.035*Math.sin(t*1.3+f*.9+side)+.05*shift*(dy+Math.abs(dx))
+    const roll=g.ripple*.55*(.5+.5*Math.sin(q*22-f*1.1))
+    const lag=roll+.035*Math.sin(t*1.3+f*.9+side)+.05*shift*(dy+Math.abs(dx))
     const own=f===4?g.thumb+g.curl*.5:mix(g.curl+lag+(f-1)*.035,f===0?.02:.98,g.point)
     for(let k=0;k<3;k++){
      const j=J[f*3+k]
@@ -354,19 +470,31 @@ globalThis.divine=(()=>{
    // Steady heat, the crest running down the arm, its strength, the flash.
    gl.uniform4f(skin.at.power,g.heat*(.82+.18*Math.sin(t*2.1+side))+wave*.55,mix(-24,20,clamp(u/.6)),wave*2.2,pulse+wave*.25)
    gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0)
+   frames.push([side,wrist,g.gather])
    // Embers rise off the knuckles and stream out as the power leaves.
    for(let i=0;i<44;i++){
     const o=((side>0?44:0)+i)*4,q=(t*(.35+.3*((i*.37)%1))+i*.618)%1,k=2+(i%5)*3+(i%3),s=J[k-2].at
     const l=[s[0]+Math.sin(i*7)*1.2,s[1]+Math.cos(i*5)*1.2,s[2]+1+q*2],v=bones.subarray(k*16,k*16+16)
     for(let r=0;r<3;r++)embers[o+r]=v[r]*l[0]+v[4+r]*l[1]+v[8+r]*l[2]+v[12+r]
     embers[o]+=Math.sin(i+t*2)*q*1.6;embers[o+1]+=q*(4+9*wave);embers[o+2]-=q*6*wave
-    embers[o+3]=quiet?0:Math.sin(q*Math.PI)*(i<12+32*wave?.35+g.heat*.5+wave*.4:0)
+    embers[o+3]=quiet?0:form*Math.sin(q*Math.PI)*(i<12+32*wave?.35+g.heat*.5+wave*.4:0)
    }
   }
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
   gl.useProgram(spark.p);gl.bindVertexArray(kit.dots);gl.bindBuffer(gl.ARRAY_BUFFER,kit.buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,embers)
   gl.uniform4fv(spark.at.lens,lens);gl.uniform1f(spark.at.size,h*.62);gl.uniform3fv(spark.at.glow,glow)
-  gl.drawArrays(gl.POINTS,0,88);gl.depthMask(true);gl.bindVertexArray(null)
+  gl.drawArrays(gl.POINTS,0,88)
+  const {flow}=kit
+  gl.useProgram(flow.p);gl.bindVertexArray(kit.none);gl.disable(gl.CULL_FACE)
+  gl.uniform4fv(flow.at.lens,lens);gl.uniform3fv(flow.at.glow,glow);gl.uniform1f(flow.at.time,quiet?4:t%1000)
+  gl.uniform1f(flow.at.force,surge);gl.uniform1f(flow.at.form,smooth(.1,.8,form)*arrive)
+  for(const [side,wrist,gather] of frames){
+   gl.uniform4fv(flow.at.frame,wrist);gl.uniform1f(flow.at.side,side);gl.uniform1f(flow.at.gather,gather)
+   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*STEPS,light?4:RIBBONS)
+  }
+  gl.depthMask(true);gl.bindVertexArray(null)
  }
- return {cast,move,draw,begin,end}
+ // Fetch the mesh once the game has settled, so the first change has hands.
+ if(!globalThis.earthBoot?.state?.mobile)globalThis.setTimeout?.(load,9000)
+ return {cast,move,draw,begin,end,omen(name){sign=name;signAt=now();signs++},get sign(){return sign}}
 })()

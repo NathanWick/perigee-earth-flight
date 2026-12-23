@@ -390,6 +390,38 @@ function drawMobile(fresh,alpha){
 // Very small ray-cast surface while maps stream or WebGL recovers.
 // Keep current pose, horizon, illumination and input on the same tick.
 let previewSky
+// Until the globe has its first picture, a plain sky and ground stand in for
+// it beneath the surface. Then they fade, so neither the wait nor the arrival
+// ever cuts to a flat colour or to black.
+let globeSince=0
+function horizon(p,alpha){
+ if(gpuRender||scene){
+  if(!previewSky?.shown)return
+  globeSince||=performance.now()
+  const left=1-(performance.now()-globeSince)/500
+  previewSky.layer.style.opacity=Math.max(0,left)
+  if(left<=0){previewSky.layer.hidden=true;previewSky.shown=false}
+  return
+ }
+ globeSince=0
+ if(alpha===1)return
+ const layer=provisional(p),surface=$('alpine')
+ if(surface&&layer.nextSibling!==surface){layer.id='horizon';surface.before(layer)}
+ layer.style.opacity=1;layer.hidden=false;previewSky.shown=true
+}
+// Everything that makes up the picture right now, from the back to the front:
+// canvas, opacity, filter, and how far down the screen it starts.
+function sceneLayers(){
+ const layers=[],alpha=alpine.weight(flightView()),surface=$('alpine')
+ if(!mobileDisplay){
+  if(alpha<1||alpine.openSky?.(flightView()))layers.push([gpuRender?$('gpu'):buffer,1])
+  if(previewSky?.shown)layers.push([previewSky.layer,+previewSky.layer.style.opacity])
+  if(alpha>0)layers.push([surface,alpha,surface?.style.filter])
+ }
+ layers.push([canvas,1])
+ if(!mobileDisplay&&globalThis.godMode?.active&&!$('divineArms').hidden)layers.push([$('divineArms'),1,'',.22])
+ return layers
+}
 function provisional(p){
  if(!previewSky){
   const layer=document.createElement('canvas');layer.width=224;layer.height=126
@@ -596,12 +628,12 @@ function draw(){
   fitDisplay()
   ctx.clearRect(0,0,W,H)
   alpine.present(fresh,alpha)
+  horizon(fresh,alpha)
   if(gpuRender){
    frame=fresh
    if(alpha<1||alpine.openSky?.(fresh))gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
   }else{
    if(alpha<1)requestScene()
-   if(alpha<1&&!scene)ctx.drawImage(provisional(fresh),0,0,W,H)
    if(alpha<1&&scene){
     const old=displaySoftware()
     if(!alpha)p=old

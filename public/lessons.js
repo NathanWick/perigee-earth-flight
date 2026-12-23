@@ -154,7 +154,7 @@ function lessonList(){
    {say:'Add another one somewhere else. {LB|Esc|Back} shows the others',done:()=>worldEvents.planning>1},
    {say:'Choose where to stand: {RB|R|Pick your spot and start}',done:()=>worldEvents.locked},
    {say:'Move the pin if you like, then press {A|Enter|Stand here and start}',done:()=>!godMode.active}
-  ],end:'They start once you are standing there. Look around as much as you like'}
+  ],end:'In a hurry? Drag an icon out of the Disasters menu with a mouse or a finger and drop it on the map'}
  ]
 }
 globalThis.lessons=(()=>{
