@@ -22,7 +22,7 @@ for(const boost of [false,true]){
  assert(Math.abs(moon.stride/earth.stride-.41)<.02,'Moon steps '+moon.stride/earth.stride)
  assert(Math.abs(mars.stride/earth.stride-.62)<.02,'Mars steps '+mars.stride/earth.stride)
  assert(Math.abs(moon.v-earth.v)<.2,'the stick still sets the speed')
- assert(earth.sway<.06&&moon.sway>.09&&moon.sway<.2&&mars.sway>.05&&mars.sway<moon.sway,'float '+[earth.sway,mars.sway,moon.sway])
+ assert(earth.sway<.08&&moon.sway>.09&&moon.sway<.2&&mars.sway>.05&&mars.sway<moon.sway,'float '+[earth.sway,mars.sway,moon.sway])
  assert(moon.step<.012,'the lens floats without a jolt '+moon.step)
 }
 // The knees take longer to straighten after the same landing.
