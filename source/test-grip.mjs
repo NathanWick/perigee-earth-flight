@@ -53,22 +53,24 @@ for(const gap of [2,2.49,2.5,2.727,2.728,3,3.333,3.334,3.75,3.76,5]){
  place(-x,0,0,2);place(x,0,0,2)
  game.s.tilt=Math.atan2(1.72-.9,2);frame()
  tap('build')
+ // A new log that is too long for the opening is cut to it.
  const fits=gap*1.1>=3&&gap*.9<=3,short=gap*.9>3
- const label=fits?'Fit both':short?'Attach end':'Join both'
+ const label=short?'Attach end':'Fit both'
  assert(dock().innerHTML.includes(label),gap+' '+dock().innerHTML)
- const start=short?-gap/2:fits?-gap/2:-1.5
- const end=start+(fits?gap:3)
- near(stems[0],start);near(stems[3],end)
+ const start=-gap/2,end=start+(short?3:gap)
+ // The cut is recorded in whole centimetres.
+ const close=(a,b)=>assert(Math.abs(a-b)<.0051,a+' '+b)
+ close(stems[0],start);close(stems[3],end)
  tap('mode-Off');assert(!dock().innerHTML.includes(label))
  tap('mode-Auto');assert(dock().innerHTML.includes(label))
  game.kit.padBuild('place');frame()
- assert.equal(ops().at(-1)[3][0],fits?18:19)
+ assert.equal(ops().at(-1)[3][0],fits?18:short?19:0)
  const saved=new Map(data)
  wasm.resetWorld();restore(saved);game.at(0,y-2);game.s.tilt=Math.atan2(1.72-.9,2);frame()
  assert.equal(game.kit.target.wood.group.size,short?2:3)
- near(stem(2)[0],start);near(stem(2)[3],end)
+ close(stem(2)[0],start);close(stem(2)[3],end)
 }
-console.log('90–110% fit, one-end support, overhangs and journal replay passed')
+console.log('90–110% fit, one-end support, new logs cut to length and journal replay passed')
 reset(-1.25)
 game.pad.using=true
 place(0);frame()

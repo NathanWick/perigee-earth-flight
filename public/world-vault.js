@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.civicLots']
+ const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.civicLots','perigee.cityLot','perigee.farmLot']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,131072]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -39,7 +39,7 @@ function openWorldVault(env){
  }
  // Only one planet is resident in the renderer. Park each other
  // surface's edits and simulation state alongside the player's save.
- const regional=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.atmosphere.v1','perigee.guide.v1','pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.raceway','perigee.zoo.settled.v1']
+ const regional=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.atmosphere.v1','perigee.guide.v1','pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.raceway','perigee.zoo.settled.v1']
  const surfaceId=id=>Number.isInteger(id)&&((id>=0&&id<9)||(id>=100&&id<100+4608*2048*4&&id%4!==0))
  function mount(row,id){
   const before=row.groundId||0
@@ -154,7 +154,9 @@ function openWorldVault(env){
   for(const [k,v] of Object.entries(f.entries)){
    check(keys.has(k)&&typeof v==='string')
    if(['pg.fps','perigee.quality1','perigee.surface','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.steady','perigee.winter','perigee.fairClouds','perigee.nudge.v1','perigee.zoo.settled.v1'].includes(k)){check(v.length<50);continue}
+   if(k==='perigee.farmLot'){check(/^[0-2]$/.test(v));continue}
    if(k==='perigee.civicLots'){check(/^[0-3]$/.test(v));continue}
+   if(k==='perigee.cityLot'){check(/^[01]$/.test(v));continue}
    if(k==='perigee.raceway'){check(v==='1'||v==='0');continue}
    const data=parse(v)
    if(k==='perigee.shipLights'){check(Array.isArray(data)&&data.length===4&&data.every(Number.isFinite));continue}

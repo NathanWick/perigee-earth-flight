@@ -17,7 +17,7 @@ globalThis.fixDesk=(()=>{
  window.addEventListener('unhandledrejection',e=>fault(e.reason?.stack||e.reason))
  const say=(text,bad=false)=>{state.textContent=text;state.classList.toggle('bad',bad)}
  const newId=()=>crypto.randomUUID().replaceAll('-','')
- const build=()=>document.querySelector('script[src*="flight.js"]')?.src.match(/v=(\d+)/)?.[1]||''
+ const build=()=>String(globalThis.gameUpdate?.build||'')
  async function call(msg,timeout=20000){
   let res,data
   try{
@@ -70,31 +70,102 @@ globalThis.fixDesk=(()=>{
   return out
  }
  // Listening. Chrome sends speech to Google and Safari to Apple to turn it
- // into text, so it only ever runs while this page is open.
- function hush(){const was=ear;ear=null;if(was){was.onresult=was.onend=was.onerror=null;try{was.stop()}catch{}}box.classList.remove('hearing');$('fixSpeak').textContent='Speak'}
+ // into text, so it only ever runs while the player asked for it.
+ const blocked='The microphone is blocked. Click the icon next to the web address, allow it, then press Speak.'
+ function hear({heard,ended,failed}){
+  const turn=new Listener()
+  turn.continuous=true;turn.interimResults=true;turn.lang=navigator.language||'en-US'
+  turn.onresult=e=>heard(Array.from(e.results,r=>r[0].transcript).join(' ').replace(/\s+/g,' ').trim())
+  turn.onerror=e=>{
+   if(e.error==='no-speech')return ended()
+   failed(e.error==='not-allowed'||e.error==='service-not-allowed'?blocked:e.error==='audio-capture'?'No microphone found.':
+    e.error==='network'?'Speech needs the internet. Type instead, or try again.':'Listening stopped. Press Speak to try again.')
+  }
+  turn.onend=ended
+  turn.start()
+  return ()=>{turn.onresult=turn.onend=turn.onerror=null;try{turn.stop()}catch{}}
+ }
+ function hush(){ear?.();ear=null;box.classList.remove('hearing');$('fixSpeak').textContent='Speak'}
  function listen(){
   if(ear){hush();say('Press Send when it reads right.');return}
   if(!Listener){say('This browser can’t listen. Type your request, or use Chrome or Safari.',true);return}
-  const start=words.value.trim(),turn=new Listener()
-  let heard=''
-  turn.continuous=true;turn.interimResults=true;turn.lang=navigator.language||'en-US'
-  turn.onresult=e=>{
-   heard=Array.from(e.results,r=>r[0].transcript).join(' ').replace(/\s+/g,' ').trim()
-   words.value=((start?start+' ':'')+heard).slice(0,words.maxLength);words.scrollTop=words.scrollHeight
-  }
-  turn.onerror=e=>{
-   if(ear!==turn)return
-   hush()
-   if(e.error==='not-allowed'||e.error==='service-not-allowed')say('The microphone is blocked. Click the icon next to the web address, allow it, then press Speak.',true)
-   else if(e.error==='audio-capture')say('No microphone found.',true)
-   else if(e.error==='network')say('Speech needs the internet. Type instead, or try again.',true)
-   else say(heard?'Press Send when it reads right.':'I didn’t hear anything. Press Speak to try again.')
-  }
-  turn.onend=()=>{if(ear===turn){hush();say(words.value.trim()?'Press Send, or Speak to add more.':'Press Speak to try again.')}}
-  ear=turn
-  try{turn.start()}catch{hush();say('Listening didn’t start. Press Speak again.',true);return}
+  const start=words.value.trim()
+  try{
+   ear=hear({
+    heard:text=>{words.value=((start?start+' ':'')+text).slice(0,words.maxLength);words.scrollTop=words.scrollHeight},
+    ended:()=>{hush();say(words.value.trim()?'Press Send, or Speak to add more.':'I didn’t hear anything. Press Speak to try again.')},
+    failed:text=>{hush();say(text,true)}
+   })
+  }catch{hush();say('Listening didn’t start. Press Speak again.',true);return}
   box.classList.add('hearing');$('fixSpeak').textContent='Stop';say('Listening…')
  }
+ // The dial's own voice note. The wheel stays up, its hub shows the words,
+ // and a pause in speech sends them. Nothing covers the game.
+ const voice=$('fixVoice'),quiet=3000,patience=12000
+ let talking=null,draft=null
+ function endTalk(){
+  const was=talking
+  if(!was)return
+  talking=null;was.stop?.();voice.hidden=true;$('padWheel').dataset.talking=''
+ }
+ function talk(){
+  if(!me||!Listener||talking||box.open)return false
+  const ask=asks.find(a=>a.state==='question')||null
+  talking={text:'',ask,at:performance.now(),shot:picture(),detail:describe()}
+  try{
+   talking.stop=hear({
+    heard:text=>{if(talking){if(text!==talking.text)talking.at=performance.now();talking.text=text.slice(0,words.maxLength);drawTalk()}},
+    // Chrome closes the microphone by itself after a long silence.
+    ended:()=>{if(talking?.text)sendTalk();else quitTalk('I didn’t hear anything')},
+    failed:text=>{const kept=talking;pad.closeWheel();draft=kept?.text?kept:null;open();hush();say(text,true)}
+   })
+  }catch{talking=null;return false}
+  $('padWheel').dataset.talking='yes';voice.hidden=false;drawTalk()
+  return true
+ }
+ function quitTalk(text){pad.closeWheel();if(text)notify(text)}
+ function drawTalk(){
+  const {ask,text}=talking,keys=pad.using
+  $('voiceFor').textContent=ask?'Answer Claude':'Tell Claude'
+  $('voiceAsk').textContent=ask?ask.notes.filter(n=>n.claude).at(-1)?.text||'':''
+  $('voiceAsk').hidden=!ask
+  $('voiceWords').textContent=text||'Listening…';$('voiceWords').scrollTop=$('voiceWords').scrollHeight
+  $('voiceSend').textContent=keys?pad.legend('A  Send'):'Enter  Send'
+  $('voiceStop').textContent=keys?pad.legend('B  Cancel'):'Esc  Cancel'
+  $('voiceEdit').textContent=keys?pad.legend('X  Type'):'T  Type'
+  $('voiceNew').hidden=!ask;$('voiceNew').textContent=keys?pad.legend('Y  New request'):'N  New request'
+ }
+ async function sendTalk(){
+  const {text,ask,shot,detail,sending}=talking
+  if(sending)return
+  if(!text)return quitTalk('Nothing to send yet')
+  const kept={text,ask,shot,detail,note:newId()}
+  quitTalk('Sending to Claude…')
+  try{
+   const row=await call({action:'send',note:kept.note,text,...ask?{ask:ask.id}:{detail,picture:shot.split(',')[1]||''}})
+   notify(row.delivered?'Sent to Claude · '+(text.length>90?text.slice(0,89)+'…':text):'Saved · The game will keep trying to reach Claude','claude')
+   refresh()
+  }catch(e){draft=kept;notify('Not sent. Your words are kept in Tell Claude in the menu.','warning')}
+ }
+ // One input path for the controller, the keyboard and the two buttons.
+ function talkKey(key){
+  if(!talking)return false
+  if(key==='send')sendTalk()
+  else if(key==='cancel')quitTalk()
+  else if(key==='new'&&talking.ask){talking.ask=null;talking.at=performance.now();drawTalk()}
+  else if(key==='edit'){draft=talking;pad.closeWheel();open()}
+  return true
+ }
+ function tickTalk(){
+  if(!talking)return
+  const rest=performance.now()-talking.at
+  if(!talking.text){if(rest>patience)quitTalk('I didn’t hear anything');return}
+  voice.style.setProperty('--quiet',Math.min(1,rest/quiet))
+  if(rest>=quiet)sendTalk()
+ }
+ for(const [id,key] of [['voiceSend','send'],['voiceStop','cancel'],['voiceEdit','edit'],['voiceNew','new']])
+  $(id).onclick=e=>{e.stopPropagation();talkKey(key)}
+ voice.onpointerdown=voice.onclick=e=>e.stopPropagation()
  function reveal(){
   const on=!!me
   for(const id of ['fixButton','fixUnlink'])$(id).hidden=!on
@@ -137,14 +208,14 @@ globalThis.fixDesk=(()=>{
    else{await worlds.keep();location.reload()}
   }catch(e){say(e?.message||'The world didn’t save, so nothing was reloaded.',true)}
  }
- function aim(a){
+ function aim(a,quietly=false){
   target=a||null;note=newId()
   $('fixTitle').textContent=a?'Reply to Claude':'Tell Claude'
   $('fixAbout').textContent=a?'About: '+(a.notes[0]?.text||''):[detail?.place,detail?.doing,'Build '+detail?.build].filter(Boolean).join(' · ')
   $('fixShot').hidden=!!a||!shot
   $('fixFresh').hidden=!a
   words.placeholder=a?'Your answer':'What should change?'
-  if(a){hush();words.value='';box.scrollTop=0;$('fixSpeak').focus();listen()}
+  if(a&&!quietly){hush();words.value='';box.scrollTop=0;$('fixSpeak').focus();listen()}
  }
  async function refresh(){
   if(!me||polling)return
@@ -202,8 +273,13 @@ globalThis.fixDesk=(()=>{
   reveal();say('')
   $('fixKeys').textContent=pad.using?pad.legend('A  Choose     X  Speak or stop     B  Close'):'Enter  Send     Esc  Close     F7  Open from anywhere'
   if(!me){$('fixPassword').focus();return}
-  aim(null);paint();show();$('fixSend').focus()
-  if(!setup)listen()
+  const kept=draft
+  draft=null
+  if(kept){shot=kept.shot;detail=kept.detail}
+  words.value=''
+  aim(kept?.ask||null,!!kept);paint();show()
+  if(kept){words.value=kept.text;note=kept.note||note;say('Change anything you like, then press Send.');words.focus()}
+  else{$('fixSend').focus();if(!setup)listen()}
   refresh()
  }
  function close(){
@@ -228,8 +304,8 @@ globalThis.fixDesk=(()=>{
   if(e.code!=='F7'||e.repeat||!me||!started||e.altKey||e.ctrlKey||e.metaKey)return
   e.preventDefault();e.stopImmediatePropagation();box.open?close():open()
  },true)
- document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();clearTimeout(timer)}else refresh()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();if(talking)quitTalk();clearTimeout(timer)}else refresh()})
  document.addEventListener('perigeeready',refresh)
  reveal()
- return {open,listen,get linked(){return !!me}}
+ return {open,listen,talk,talkKey,tickTalk,endTalk,get talking(){return !!talking},get linked(){return !!me}}
 })()

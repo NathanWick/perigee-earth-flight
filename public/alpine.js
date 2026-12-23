@@ -365,7 +365,7 @@ const alpine=(()=>{
   }
   const order=p.h>130000?[0,1,2]:p.h>27000?[1,0,2]:[2,1,0]
   const lots=globalThis.civic?.places
-  const recipe=[m.racewayEnabled?.(-1),lots?.[0]?.x,lots?.[1]?.x].join('/')
+  const recipe=[m.racewayEnabled?.(-1),lots?.[0]?.x,lots?.[1]?.x,globalThis.farmland?.lot?.y].join('/')
   for(const i of order){
    const b=regions[i],s=b.step
    // Cap the lead at eight cells. The page still covers the full
@@ -583,11 +583,6 @@ const alpine=(()=>{
   // Slots 12–15 are filled at the actual held flame by handGeometry.
   emitters.set(up,16)
  }
- // A still view can copy retained colour and depth straight into the visible
- // buffer. On a player's slower PC that view flickered until they moved, and
- // a failed copy need not raise a GL error. Keep it for Apple GPUs, where it
- // holds. Everyone else draws a still view exactly like a moving one.
- const keepsStill=name=>/Apple|Metal/i.test(name||'')
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
   const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
@@ -785,6 +780,7 @@ const alpine=(()=>{
    uniform highp sampler2D grass,rock,cuts,channels,forms;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
    uniform vec3 depthLens;
+   ${typeof metro==='undefined'?'':metro.ground}
    ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
@@ -808,6 +804,7 @@ const alpine=(()=>{
     if(immersion.x<0.){outColor=vec4(paint,1.);return;}
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
+    vec3 streetGlow=vec3(0.);
     if(pelage.z<-.5){
      float coverage=texture(crowns,vec3(pelage.xy,-1.-pelage.z)).r;
      if(coverage<.32)discard;
@@ -935,6 +932,14 @@ const alpine=(()=>{
       water=mix(water,sqrt(water),smoothstep(14.,64.,width))*reserveSupply(world.xy);
       col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water*surveyWater*smoothstep(300.,1100.,dist));
      }
+     ${typeof metro==='undefined'?'':`if(cityFrame.w>0.&&abs(world.z-cityFrame.z)<.05+dist*.0004){
+      vec2 p=cityFrame.xy+vec2(delta.x/chartEast,delta.y),q=min(p,vec2(${metro.span.map(v=>v.toFixed(1)).join()})-p);
+      if(q.x>-12.&&q.y>-9.){
+       vec4 street=cityGround(p,max(length(dFdx(p)),length(dFdy(p))),dist);
+       streetGlow=street.rgb*street.a*(1.-fog);
+       col=mix(street.rgb*(vec3(.50,.60,.73)+(.38+.78*max(0.,solarRay.z))*vec3(.71,.57,.38)),haze,fog);
+      }
+     }`}
      }
      vec2 lean=vec2(0.);
      float openSky=1.;
@@ -1075,7 +1080,7 @@ const alpine=(()=>{
      if(receiveSun<.245||receiveSun>.255){
       float spot=emitters[0].w+emitters[1].w>0.?shipLight(rel):0.;
       vec3 reflected=spring?max(ambient,vec3(.29,.38,.43)):ambient;
-      col=col*reflected+(col+.065)*(vec3(.84,.50,.21)*light+vec3(.77,.92,1.)*spot);
+      col=col*reflected+streetGlow*vec3(1.05,.76,.44)+(col+.065)*(vec3(.84,.50,.21)*light+vec3(.77,.92,1.)*spot);
       // Soft highlight rolloff keeps snow and pale clothing legible.
       vec3 shoulder=max(col-.76,vec3(0.));
       col=min(col,vec3(.76))+.24*shoulder/(.24+shoulder);
@@ -1234,7 +1239,27 @@ const alpine=(()=>{
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
   const depthLens=loc('depthLens')
-  let lastLens=0
+  const cityView=typeof metro==='undefined'?null:metro.attach(gl,attach,mobile||earthBoot.state.level===2)
+  const cityFrame=loc('cityFrame'),cityNight=loc('cityNight')
+  const lerp=(a,b,t)=>a+(b-a)*t,skylight=[1,1,1]
+  // Everything the city shader needs from this frame. It shares the sun,
+  // haze, shadows and lamps with the surface around it.
+  function cityScene(p,x,y,w,h){
+   const z=config[123],clear=p.shipView?smooth(100,1600,p.h):0,wet=p.weather[1],air=p.godSurvey?0:1
+   const sun=config.subarray(171,174)
+   return {camera:[x,y,z],axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],east:chartScale(p),
+    sun,ambient:skylight,night:1-smooth(.1,.55,config[174]+.42*config[245]),clock:typeof daylight==='function'&&typeof s!=='undefined'?daylight(s).hour*Math.PI/6:0,
+    haze:[.7569,.851,.918].map((v,i)=>lerp(v,[.475,.545,.608][i],wet)),
+    air:[air*(lerp(.000115,.000067,smooth(120,1650,z))*(1-.68*clear)+.00058*wet),air*.000041*(1-.75*clear)*(1-smooth(180,3100,z)),wet,air?clear:1e6],
+    handoff:[p.h,mobile?0:.86*(1-weight(p))],shadows,strength:smooth(-.03,.1,sun[2])*(1-.68*wet)*(1-smooth(900,1650,p.h)),
+    lights,fires:Math.min(4,lamps.length)}
+  }
+  let cityFrameNow=null
+  function drawCity(){
+   if(!cityFrameNow)return
+   cityView.draw(cityFrameNow)
+   gl.useProgram(program)
+  }
   const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
   const rimStep=loc('rimStep'),rimInk=loc('rimInk')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
@@ -1386,41 +1411,27 @@ const alpine=(()=>{
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(vao)
   }
-  function background(idle,dirty,w,h,paint){
-   if(overhead.active){
-    valid=false
-    const {base,live,w:a,h:b}=page
-    if(dirty||!page.valid){
-     gl.bindFramebuffer(gl.FRAMEBUFFER,base.fb);paint()
-     page.valid=true;overhead.bakes++
-    }else overhead.reuses++
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,base.fb)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,live.fb)
-    gl.blitFramebuffer(0,0,a,b,0,0,a,b,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0),gl.NEAREST)
-    gl.bindFramebuffer(gl.FRAMEBUFFER,live.fb)
-    return
-   }
-   if(cache&&idle)target(w,h)
-   if(cache&&idle){
-    if(dirty||!valid){
-     gl.bindFramebuffer(gl.FRAMEBUFFER,stored.fb);paint();valid=true
-    }
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,stored.fb)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
-    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0),gl.NEAREST)
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-    if(!stored.tested){
-     stored.tested=true
-     if(gl.getError()!==gl.NO_ERROR){cache=false;paint()}
-    }
-   }else{valid=false;paint()}
+  // Draw every view in full, also one that has not changed. A browser may
+  // clear the visible buffer once a frame has been shown, so pixels copied
+  // into it from a retained framebuffer can vanish and leave a black screen.
+  function background(dirty,paint){
+   if(!overhead.active){paint();return}
+   const {base,live,w:a,h:b}=page
+   if(dirty||!page.valid){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,base.fb);paint()
+    page.valid=true;overhead.bakes++
+   }else overhead.reuses++
+   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,base.fb)
+   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,live.fb)
+   gl.blitFramebuffer(0,0,a,b,0,0,a,b,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0),gl.NEAREST)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,live.fb)
   }
   const lamps=[]
   // Call after the frame's scenery uploads and before anything samples it.
   function shade(x,y,p,scale,batch,fresh){
    const close=config[125]>-1e7,sunny=smooth(-.03,.1,config[173])
    shadows.update({x,y,z:config[123],ground:config[21],h:p.h,east:scale,slope:[config[209],config[210]],light:sunny,
-    close,rock:!!m.interiorPass?.(),zoom:p.h<170?1:p.h<420?2:4,rockStamp:m.rockVersion()},batch,fresh,lamps,program)
+    close,rock:!!m.interiorPass?.(),zoom:p.h<170?1:p.h<420?2:4,rockStamp:m.rockVersion(),city:cityFrameNow&&cityView},batch,fresh,lamps,program)
    lastShadow=shadows.version
    gl.uniform4fv(sunFrame,shadows.cameraRows);gl.uniform2fv(sunTilt,shadows.slopes)
    gl.uniform1f(sunStrength,sunny*(1-.68*p.weather[1])*(1-smooth(900,1650,p.h)))
@@ -1540,16 +1551,13 @@ const alpine=(()=>{
    upload(obj,start,range[offset+1])
   }
   function drawGround(x,y,count,w,h,air,scale,soil,p){
-   const idle=!air&&config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
    const fresh=[2,3,4].some(i=>spans[2*i]>=0)||!!farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0)
    for(let i=0;i<layers.length;i++)receive(i,x,y,scale)
    shade(x,y,p,scale,layers,fresh)
    let dirty=received||lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
-   if(idle||overhead.active){
-    if(overhead.active){
-     if(page.shadow!==lastShadow||page.soil!==markSoil||config[192]||config[188]||config[255]||config[245]>.005)dirty=true
-     page.shadow=lastShadow;page.soil=markSoil
-    }
+   if(overhead.active){
+    if(page.shadow!==lastShadow||page.soil!==markSoil||config[192]||config[188]||config[255]||config[245]>.005)dirty=true
+    page.shadow=lastShadow;page.soil=markSoil
     for(let i=6;i<20;i++)if(config[i]!==priorState[i])dirty=true
     for(let i=0;i<20;i++)if(emitters[i]!==priorLights[i])dirty=true
     priorLights.set(emitters)
@@ -1572,8 +1580,9 @@ const alpine=(()=>{
     if(typeof costScope!=='undefined'&&costScope.on)costScope.staticDraw(gl,i,obj.size)
     else gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
    }
-   background(idle,dirty,w,h,()=>{
+   background(dirty,()=>{
     clearScene()
+    drawCity()
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder){
@@ -1648,36 +1657,14 @@ const alpine=(()=>{
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
   const shadows=shadowMaps(gl,m,mobile||earthBoot.state.level===2)
   gl.useProgram(program)
+  gl.uniform1i(loc('cityBlocks'),12)
   gl.uniform1i(loc('sunMaps'),shadows.sunUnit);gl.uniform1i(loc('lampMaps'),shadows.lampUnit)
   const sunFrame=loc('sunFrame[0]'),sunTilt=loc('sunTilt[0]'),sunStrength=loc('sunStrength'),lampSlot=loc('lampSlot[0]')
   const extraLamps=new Float32Array(m.memory.buffer,m.lampBuffer(),48)
   const cut=texture(3,'cuts',512,m.maskData(),true)
   gl.clearColor(0,0,0,1)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
-  // Keep static color and depth together. The exact camera, light and edit
-  // generation must match before this frame can reuse the previous drawing.
-  let stored=null,valid=false,allocated=0,lastShadow=-1
-  // Mobile tile renderers can discard default framebuffer attachments
-  // between presents. Keep geometry reuse but draw the entire color pass.
-  const adapter=gl.getExtension('WEBGL_debug_renderer_info')
-  let cache=!mobile&&keepsStill(adapter&&gl.getParameter(adapter.UNMASKED_RENDERER_WEBGL))&&gl.getParameter(gl.SAMPLES)===0&&gl.getParameter(gl.DEPTH_BITS)===24
-  function target(w,h){
-   if(stored&&stored.w===w&&stored.h===h)return
-   if(stored){gl.deleteFramebuffer(stored.fb);gl.deleteRenderbuffer(stored.color);gl.deleteRenderbuffer(stored.depth)}
-   valid=false
-   const fb=gl.createFramebuffer()
-   gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
-   const layer=(format,at)=>{
-    const obj=gl.createRenderbuffer()
-    gl.bindRenderbuffer(gl.RENDERBUFFER,obj)
-    gl.renderbufferStorage(gl.RENDERBUFFER,format,w,h)
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,at,gl.RENDERBUFFER,obj)
-    return obj
-   }
-   stored={fb,w,h,color:layer(gl.RGBA8,gl.COLOR_ATTACHMENT0),depth:layer(gl.DEPTH24_STENCIL8,gl.DEPTH_STENCIL_ATTACHMENT)}
-   cache=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
-   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-  }
+  let allocated=0,lastShadow=-1
   // Event-only texture. Reuse the surface depth buffer without a GPU
   // readback or rebuilding the cached terrain when the trail moves.
   const mistDepth=loc('mistDepth')
@@ -1771,7 +1758,6 @@ const alpine=(()=>{
    }
    const changed=m.updateTracks(x,y)
    if(changed){
-    valid=false
     gl.uniform3f(printLoc,m.trackOriginX(),m.trackOriginY(),changed)
     if(changed>0){
      gl.activeTexture(gl.TEXTURE6)
@@ -1789,7 +1775,8 @@ const alpine=(()=>{
    gl.uniform3f(solarRay,config[171],config[172],config[173])
    const day=config[174]+.42*config[245],dusk=config[179]
    gl.uniform2f(slope,config[209],config[210])
-   gl.uniform3f(ambient,.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk)
+   skylight[0]=.15+.85*day+.23*dusk;skylight[1]=.235+.765*day+.05*dusk;skylight[2]=.405+.595*day-.06*dusk
+   gl.uniform3fv(ambient,skylight)
    gl.uniform4fv(lightVectors,emitters)
    lamps.length=0
    const more=config[192]?Math.min(12,m.lampCount()):0
@@ -1801,10 +1788,16 @@ const alpine=(()=>{
    }
    gl.uniform1i(nFire,lamps.length)
    if(lamps.length)gl.uniform4fv(hearth,lights)
-   if(lastLens!==p.depthLens){valid=false;lastLens=p.depthLens}
-   gl.uniform3f(depthLens,w,h,lastLens)
+   gl.uniform3f(depthLens,w,h,p.depthLens)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
-   if(markSoil!==!!soil){markSoil=!!soil;valid=false}
+   if(cityView){
+    if(cityView.prepare(x,y,config[123],p)&&page)page.valid=false
+    cityFrameNow=cityView.near(x,y)?cityScene(p,x,y,w,h):null
+    cityView.map()
+    gl.uniform4f(cityFrame,x-metro.west,y-metro.south,metro.grade,cityFrameNow?1:0)
+    gl.uniform1f(cityNight,cityFrameNow?.night||0)
+   }
+   markSoil=!!soil
    if(markSoil){
     gl.enable(gl.STENCIL_TEST)
     gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)
@@ -1812,7 +1805,7 @@ const alpine=(()=>{
    }
    if(ground){
     if(spans[8]>=0||farSpans?.some((v,i)=>i>3&&i<2*extra&&!(i&1)&&v>=0))picked=-1
-    if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)){valid=false;if(page)page.valid=false}
+    if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)&&page)page.valid=false
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
@@ -1832,6 +1825,8 @@ const alpine=(()=>{
    }else gl.bufferSubData(gl.ARRAY_BUFFER,saved*16,new Uint8Array(m.memory.buffer,m.geometry()+saved*16,(count-saved)*16))
    const paint=()=>{
     clearScene()
+    drawCity()
+    gl.bindVertexArray(vao)
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,0,first)
     if(markSoil)markLand(true)
     gl.uniform1i(terrain,1);gl.drawArrays(gl.TRIANGLES,first,end-first)
@@ -1839,7 +1834,7 @@ const alpine=(()=>{
     gl.uniform1i(terrain,2);gl.drawArrays(gl.TRIANGLES,end,blocks-end)
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
    }
-   valid=false;paint()
+   paint()
    gl.uniform1i(terrain,0)
    if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)

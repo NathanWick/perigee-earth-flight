@@ -2,8 +2,8 @@
 // never reloads by itself, and a refresh waits for the save to finish.
 globalThis.gameUpdate=(()=>{
  const minute=60000,every=5*minute,remind=60*minute
- const sources=[...$('gameFiles').content.querySelectorAll('script')]
- const build=Number(sources.map(tag=>tag.getAttribute('src').match(/flight\.js\?v=(\d+)/)?.[1]).find(Boolean))||0
+ // The newest changelog entry, as in worker/release.js.
+ const build=Number(document.querySelector('[data-release]')?.dataset.release)||0
  const pill=$('updateNotice'),button=$('updateButton'),label=$('updateLabel'),setting=$('refreshGame'),status=$('refreshStatus')
  let latest=null,asked=-Infinity,told=-Infinity,busy=false,armed='',message='',disarm=0,hide=0
  const ready=()=>!!latest&&latest.build>build
