@@ -18,6 +18,8 @@ Then hold L3, or Shift + X, during a jump and during a long fall. Each should sl
 
 ## Vehicles, timber and animals
 
+`node source/test-clearance.mjs` drives every wheeled vehicle at trunks, stones, block walls and the village and measures how far anything reaches inside the body. It also checks the chase camera, backing out of a trunk and the cost of a step in woodland.
+
 `node source/test-bodies.mjs` trips, tips and rights a truck, rams one truck with another and checks that momentum is conserved. It then uses the real engine to hit a loose log and a joined wall, reload a world with a truck parked against that wall, stop a thrown log and drive off with one on the roof. It prints the cost of driving beside 200 logs.
 
 In a disposable world, park a truck side-on and hit it with another at about 40 km/h. It should roll and come to rest. Get in, hold steering to one side and drive away. Repeat with a controller and with Grapple suspension on, which should not roll. Walk up to a parked truck from each side and watch a nearby herd go round it.
