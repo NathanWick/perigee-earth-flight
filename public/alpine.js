@@ -2693,6 +2693,7 @@ const alpine=(()=>{
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   if(typeof park!=='undefined')park.lights(x,y,config)
+  globalThis.villageDoors?.tick();globalThis.villageDoors?.lights(x,y,config)
   globalThis.fieldStation?.light?.(config)
   companions.prepare(p,config,companionsNearby)
   if(typeof buggy!=='undefined')buggy.displayFleet?.(m,x,y)
