@@ -3,7 +3,7 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const js=name=>read('public/'+name+'.js','utf8')
-const code=js('flight'),started=[],ended=[],panners=[]
+const code=js('flight'),started=[],ended=[],panners=[],shapes=[]
 Function(js('field-audio'))()
 function finite(...values){assert(values.every(Number.isFinite))}
 function positive(value,time){finite(value,time);assert(value>0)}
@@ -18,9 +18,10 @@ function node(){
 class AudioContext{
  currentTime=10;sampleRate=48000;destination={}
  createGain=node;createBufferSource=node;createOscillator=node;createBiquadFilter=node
- createBuffer(n,size){assert.equal(n,2);return {getChannelData:()=>new Float32Array(size)}}
+ createBuffer(n,size){assert(n===1||n===2);return {getChannelData:()=>new Float32Array(size)}}
  createPeriodicWave(real,imag){assert.equal(real.length,imag.length);return imag}
  createStereoPanner(){const p={...node(),pan:param()};panners.push(p);return p}
+ createWaveShaper(){return {...node(),set curve(v){shapes.push(v)}}}
  createDelay(){return {...node(),delayTime:param()}}
  createDynamicsCompressor(){return {...node(),threshold:param(),knee:param(),ratio:param(),attack:param(),release:param()}}
  resume(){}
@@ -93,6 +94,14 @@ console.log('Timed slide, landing, forestry, shared mute and map pause passed')
  game.setAudio();device.state='suspended';game.wakeAudio()
  assert.equal(resumed,1,'muted stays muted');assert(!game.audio)
  delete device.state;delete device.resume;game.setAudio()
+}
+// The last node before the speakers bounds every possible sum of effects.
+{
+ const [curve]=shapes
+ assert.equal(shapes.length,1)
+ assert(curve.every((v,i)=>Math.abs(v)<=.5&&(!i||v>=curve[i-1])),'ceiling at -6 dBFS, no folding')
+ const at=x=>curve[Math.round((x+1)*2048)]
+ assert(Math.abs(at(.1)-.1)<1e-3&&Math.abs(at(-.25)+.25)<1e-3,'quiet sound passes unchanged')
 }
 const {s,local}=game
 assert.equal(game.levels().cabin,0)
@@ -265,3 +274,34 @@ game.advance(30);game.updateAudio()
 assert.equal(songs().length,4,'No call while paused')
 assert.equal(started.length,ended.length+2)
 console.log('Submarine, swimming, whale range, stereo bearing and release passed')
+
+// Every effect resolves to a take inside the shipped recording. A decoder
+// delay shifts all of them together and must not cut an attack.
+{
+ Function(js('audio/foley'))()
+ const {takes,version,loops}=foleyBank,html=read('source/shell.html','utf8')
+ assert(html.includes('audio/foley.js?v='+version+'"'),'index and recording are cached as a pair')
+ let end=0
+ for(const [name,list] of Object.entries(takes))for(const [start,length,gain] of list){
+  assert(start>=end&&length>.1&&gain>0&&gain<=1,name);end=start+length
+ }
+ for(const kind of new Set([...code.matchAll(/case '(\w+)'/g)].map(m=>m[1])))assert(takes[kind],kind+' has a recording')
+ const delay=.025,rate=44100,tape=new Float32Array(Math.ceil((end+.3)*rate));tape[Math.round((.05+delay)*rate)]=.9
+ const buffer={sampleRate:rate,numberOfChannels:1,length:tape.length,getChannelData:()=>tape}
+ const played=[],make=()=>({gain:param(),playbackRate:param(),connect(){},start(...a){played.push(a)}})
+ const ac={currentTime:1,createGain:make,createBufferSource:make,decodeAudioData:async()=>buffer,createBuffer:(n,size,r)=>({getChannelData:()=>new Float32Array(size)})}
+ const {fetch}=globalThis
+ globalThis.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)})
+ const beds=fieldAudio.beds(ac,Object.fromEntries(loops.map(k=>[k,{}])))
+ assert(!beds.ready&&!beds.level('rain',1,0,1)&&!fieldAudio.play(ac,'chop',1,1,{}),'synthesis covers the download')
+ await fieldAudio.load(ac)
+ assert(beds.ready&&beds.level('rain',1,0,1)&&played.length===loops.length)
+ played.length=0
+ for(let i=0;i<30;i++)fieldAudio.play(ac,'dig',1,1,{})
+ assert.equal(played.length,1,'simultaneous repeats merge')
+ for(let i=0;i<30;i++){ac.currentTime+=.1;fieldAudio.play(ac,'dig',1,1,{})}
+ assert(played.every(([,offset],i)=>!i||offset!==played[i-1][1]),'no take twice in a row')
+ assert(played.every(([,offset])=>takes.dig.some(([start])=>Math.abs(offset-start-.05-delay)<.001)))
+ globalThis.fetch=fetch
+}
+console.log('Recording index, loading, repeats and output ceiling passed')

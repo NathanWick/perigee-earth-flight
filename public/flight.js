@@ -1052,6 +1052,7 @@ function tick(t,early=false){
  }
 }
 let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
+let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
 let underwaterAudio=false,outsideBus,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // A shared short attack keeps both noise and resonant strikes free of
@@ -1078,10 +1079,22 @@ function trailSound(kind,pitch=1,range=null,blast=null){
   filter.frequency.value=throughWater?310:440+12500/(1+range/540)
   filter.connect(destination);destination=filter
  }
+ // Air and foliage dull a nearby sound sooner than they silence it.
+ if(!blast&&range>4){
+  const air=ac.createBiquadFilter();air.type='lowpass';air.Q.value=.5
+  air.frequency.value=16000/(1+range/7);air.connect(destination);destination=air
+ }
  if(!blast&&globalThis.fieldAudio?.play(ac,kind,rate,levelAtEar,destination))return
  if(blast&&ac.createStereoPanner){
   const pan=ac.createStereoPanner()
   pan.pan.value=.76*blast.pan;pan.connect(destination);destination=pan
+ }
+ if(blast){
+  const large=kind==='nuclear'||kind==='eruption'
+  if(globalThis.fieldAudio?.play(ac,large?'bigboom':'boom',(large?1:1.14-.03*blast.power)*(blast.small?1.2:1)*(.96+.08*Math.random()),levelAtEar,destination)){
+   if(kind==='seaImpact')fieldAudio.play(ac,'stroke',.42,3*levelAtEar,destination)
+   return
+  }
  }
  function voice(hz,end,length,level,delay=0,noise=false){
   const t=now+delay,source=noise?ac.createBufferSource():ac.createOscillator(),g=ac.createGain()
@@ -1177,6 +1190,18 @@ function trailSound(kind,pitch=1,range=null,blast=null){
 }
 // The preference is available at boot. Start the device separately on
 // a user gesture, so unlocking browser audio never toggles the setting.
+// Measured inverse of both compressors' make-up gain on a quiet tone.
+const masterTrim=.318
+// Linear up to -10 dBFS, then a smooth bend that never passes -6 dBFS.
+// A shaper clamps larger inputs, so no stack of effects can exceed it.
+function ceilingCurve(){
+ const curve=new Float32Array(4097),knee=.32,top=.5
+ for(let i=0;i<curve.length;i++){
+  const x=i/2048-1,a=Math.abs(x)
+  curve[i]=Math.sign(x)*(a<knee?a:knee+(top-knee)*Math.tanh((a-knee)/(top-knee)))
+ }
+ return curve
+}
 function startAudio(){
  if(!ac){
   ac=new AudioContext()
@@ -1185,10 +1210,20 @@ function startAudio(){
   // All sources end here, including tools, touchdown, joints and giants.
   // Keep transient headroom even when several nearby edits land together.
   soundMaster=ac.createGain();soundMaster.gain.value=0
-  const limiter=ac.createDynamicsCompressor()
-  limiter.threshold.value=-8;limiter.knee.value=6;limiter.ratio.value=8
-  limiter.attack.value=.003;limiter.release.value=.14
-  soundMaster.connect(limiter);limiter.connect(ac.destination)
+  // The leveler turns sustained loudness down, the limiter catches hits,
+  // and the shaper is an absolute ceiling at half of full scale. Browsers
+  // add make-up gain to a compressor, so trim restores quiet sounds.
+  const compress=(threshold,knee,ratio,attack,release)=>{
+   const c=ac.createDynamicsCompressor()
+   c.threshold.value=threshold;c.knee.value=knee;c.ratio.value=ratio
+   c.attack.value=attack;c.release.value=release
+   return c
+  }
+  const leveler=compress(-20,12,3,.006,.3),limiter=compress(-9,4,16,.001,.1)
+  const trim=ac.createGain(),ceiling=ac.createWaveShaper()
+  trim.gain.value=masterTrim;ceiling.curve=ceilingCurve()
+  soundMaster.connect(leveler);leveler.connect(limiter);limiter.connect(trim)
+  trim.connect(ceiling);ceiling.connect(ac.destination)
   outsideBus=ac.createGain();fxBus=ac.createGain()
   const filter=(bus,hz)=>{
    const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=hz
@@ -1207,22 +1242,41 @@ function startAudio(){
    const a=noiseBuffer.getChannelData(channel)
    for(let i=0;i<size;i++)a[i]=Math.random()*2-1
   }
-  const src=ac.createBufferSource();src.buffer=noiseBuffer;src.loop=true
+  // Wind, surf and rolling tyres lose energy toward the treble. White
+  // noise makes them hiss. Filter a second copy to pink, running the loop
+  // twice so its end meets its start.
+  const pink=ac.createBuffer(2,size,ac.sampleRate)
+  for(let channel=0;channel<2;channel++){
+   const white=noiseBuffer.getChannelData(channel),a=pink.getChannelData(channel)
+   let low=0,mid=0,high=0
+   for(let i=0;i<2*size;i++){
+    const v=white[i%size]
+    low=.99765*low+v*.099046;mid=.963*mid+v*.2965164;high=.57*high+v*1.0526913
+    if(i>=size)a[i-size]=(low+mid+high+v*.1848)*.142
+   }
+  }
+  const src=ac.createBufferSource();src.buffer=pink;src.loop=true
   function band(frequency,output=outsideBus,q=.73){
-   const node=ac.createBiquadFilter(),vol=ac.createGain()
+   const node=ac.createBiquadFilter(),even=ac.createGain(),vol=ac.createGain()
    node.type='bandpass';node.frequency.value=frequency;node.Q.value=q;vol.gain.value=0
-   src.connect(node);node.connect(vol);vol.connect(output)
+   // Pink noise matches white at 500 Hz. Keep each band's old level,
+   // including the lift the previous limiter gave to quiet textures.
+   even.gain.value=1.65*Math.sqrt(frequency/500)
+   src.connect(node);node.connect(even);even.connect(vol);vol.connect(output)
    return {level:vol.gain,hz:node.frequency}
   }
   // The drive reaches the pilot through the hull even in vacuum. Slipstream
   // and weather use the exterior bus, independent of the engine envelope.
   amp=ac.createGain();amp.gain.value=0;amp.connect(fxBus)
-  engine=ac.createOscillator();engine.type='triangle';engine.frequency.value=49;engine.connect(amp);engine.start()
+  engine=ac.createOscillator();engine.type='triangle';engine.frequency.value=49
+  engineTone=ac.createBiquadFilter();engineTone.type='lowpass';engineTone.frequency.value=16000
+  engine.connect(engineTone);engineTone.connect(amp);engine.start()
   listenerScene=globalThis.fieldAudio?.scene?.(ac,engine,fxBus)
   cabin=band(136,fxBus,9);exhaust=band(130,fxBus);wind=band(630);buffet=band(215);sub=band(51,fxBus)
   currentSound=band(1040);shower=band(2100);rumble=band(64);brise=band(540)
   immersion=band(245,fxBus);grit=band(1790,fxBus)
   src.start()
+  beds=globalThis.fieldAudio?.beds?.(ac,{stream:outsideBus,rain:outsideBus,fire:outsideBus})
   globalThis.fieldAudio?.load(ac)
  }
  ac.resume();updateAudio()
@@ -1362,13 +1416,17 @@ function updateAudio(input,frozen=false){
  const river=nearGround?alpine.shore(s):9999
  const crest=.5+.33*Math.sin(now*1.28)+.17*Math.sin(now*.61+1.3)
  const shoreline=nearGround*smooth(48,1,river)
- currentSound.level.setTargetAtTime(shoreline*(.066+.056*crest),now,.24)
+ // Recorded water carries the detail. Filtered noise adds the swell.
+ const wetBed=beds?.level('stream',shoreline*(.34+.08*crest),now,.3)
+ currentSound.level.setTargetAtTime(shoreline*(wetBed?.012+.05*crest:.066+.056*crest),now,.24)
  currentSound.hz.setTargetAtTime(640+590*crest,now,.26)
  const swimSpeed=smooth(0,submarine?12:5,Math.abs(s.v))
  const wash=submarine?.046+.155*swimSpeed:s.swim?(submerged?.14:.046)+.09*swimSpeed:0
  immersion.hz.setTargetAtTime((submarine?105:205)+75*swimSpeed+20*crest,now,.17)
  immersion.level.setTargetAtTime(wash*(.8+.2*crest),now,.12)
  const hearth=onFoot&&nearGround&&now>=nextSpark?fieldcraft.fireRange:Infinity
+ if(now>=nextSpark||!onFoot||!nearGround)hearthLevel=hearth<9?.3*smooth(9,1.5,hearth):0
+ beds?.level('fire',hearthLevel,now,.4)
  if(hearth<9){
   nextSpark=now+.22+Math.random()*.74
   trailSound('spark',.7+.65*Math.random(),hearth)
@@ -1377,8 +1435,13 @@ function updateAudio(input,frozen=false){
  // The weather renderer enables rain only on worlds with this climate.
  const wet=air&&!s.trip&&(surface||kind(s.body)===11)?smooth(4100,1800,height)*(s.rain||0):0
  const delay=(weatherTime(s)+3.03)%flashPeriod(s)-.76
- shower.level.setTargetAtTime(.14*wet,now,.21)
- rumble.level.setTargetAtTime(delay>0?wet*s.charge*1.64*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,now,.12)
+ const drops=beds?.level('rain',.62*wet,now,.3)
+ shower.level.setTargetAtTime((drops?.035:.14)*wet,now,.21)
+ // One recorded clap follows each flash. The old swell stays beneath it.
+ const strike=wet*(s.charge||0)
+ if(delay>0&&lastFlash<=0&&strike>.05)globalThis.fieldAudio?.play(ac,'thunder',.88+.24*Math.random(),Math.min(1,strike),outsideBus)
+ lastFlash=delay
+ rumble.level.setTargetAtTime(delay>0?strike*(beds?.ready?.4:1.64)*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,now,.12)
  const flutter=.89+.066*Math.sin(now*1.79)+.041*Math.sin(now*4.23)
  const walking=s.walk&&!s.wings
  const weather=nearGround&&alpine.severe?.095:walking?.035:.025
@@ -1417,7 +1480,18 @@ function updateAudio(input,frozen=false){
  const blades=watercraft?.82+.18*Math.sin(now*(18+32*spin)):1
  const revs=watercraft?38+74*spin:car?.tractor?36+47*spin:52+(car?.roadster?260:171)*spin
  const motor=watercraft?.039*spin*blades:car?.tractor?(.013+.026*spin)*(.88+.12*Math.sin(now*27)):.012*roll+.016*spin
- amp.gain.setTargetAtTime(car?motor:(.033+.025*sealed)*drive,now,ramp)
+ // Buggies and the tractor burn fuel. Uneven cylinders give a rough pulse,
+ // and a wider throttle lets more of it through. The roadster is electric.
+ const fuel=!!car&&!watercraft&&!car.roadster
+ if(fuel!==firing&&ac.createPeriodicWave){
+  if(fuel){
+   pistons??=ac.createPeriodicWave(new Float32Array(13),new Float32Array([0,.42,1,.3,.62,.22,.4,.16,.27,.1,.17,.07,.1]))
+   engine.setPeriodicWave(pistons)
+  }else engine.type='triangle'
+  firing=fuel
+ }
+ engineTone.frequency.setTargetAtTime(fuel?210+820*spin:16000,now,.12)
+ amp.gain.setTargetAtTime(1.65*(car?motor:(.033+.025*sealed)*drive),now,ramp)
  engine.frequency.setTargetAtTime(car?revs:38+49*drive+1.4*Math.sin(now*2.37),now,Math.max(.07,ramp))
  const washLevel=watercraft?.11*spin*blades:.34*drive*(1-.88*sealed)+.21*jets+.105*roll
  exhaust.level.setTargetAtTime(washLevel*flutter,now,ramp)

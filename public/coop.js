@@ -2,6 +2,8 @@
 // Short snapshots let players recover after a suspended tab or lost packet.
 const keygen=()=>crypto.randomUUID().replaceAll('-','')
 const pilotId=keygen(),peers=new Map()
+// Everyone at /world shares this room. Its marker selects current terrain.
+const sharedRoom='6e6d63776f72a0000000000000000001'
 let room='',joined=false,netState='',sequence=0,joinNew=false,previousBits=0
 // A Cloud preview is private. New preview hosts use the published room
 // service. Keep old preview rooms local so a reload cannot publish them.
@@ -10,7 +12,7 @@ const gameSite='https://perigee-earth-flight-4n7.beautifulchant8.chatgpt.site'
 let liveCrew=false,inviteOrigin=''
 function crewEndpoint(){return liveCrew?gameSite+'/api/crew':'/api/crew'}
 const names=['Vega','Pioneer','Arc','Skylark','Apollo','Aster','Ceres','Helix','Ibis','Echo','Quest','Tern']
-function callsign(id){return names[parseInt(id.slice(0,2),16)%names.length]+' '+id.slice(2,4).toUpperCase()}
+function callsign(id){return globalThis.account?.nameOf(id)||names[parseInt(id.slice(0,2),16)%names.length]+' '+id.slice(2,4).toUpperCase()}
 // Only explicit edits write room settings. Rejoining and ordinary movement
 // seed missing state but cannot stamp over the active clock or weather.
 const roomSky=(()=>{
@@ -74,12 +76,13 @@ function matchFlight(q,motion){
 function crewUI(){
  $('sharedSite').hidden=!previewCrewHost||joined
  $('sharedSite').href=gameSite+'/'
- $('host').hidden=!!room;$('online').hidden=!room
+ $('host').hidden=$('sharedWorld').hidden=!!room;$('online').hidden=!room
  $('crewCount').textContent=room?'Crew '+(peers.size+1):'Co-op'
  $('crewButton').classList.toggle('live',!!room&&joined)
  if(!room){$('crewInfo').textContent='Fly together and share a wildlife survey. Anyone in the crew can change the time and weather.';return}
  $('copy').disabled=!joined
- $('invite').value=joined?inviteOrigin+'/#crew='+room:''
+ $('invite').value=joined?inviteOrigin+(room===sharedRoom?'/world':'/#crew='+room):''
+ $('leave').textContent=room===sharedRoom?'Leave shared world':'Leave room'
  $('invite').placeholder='Waiting for room…'
  $('crewInfo').textContent=netState||('You’re '+callsign(pilotId)+' · Shared time and weather. '+(peers.size?'Use Quick travel to join a friend wherever they are.':'Send this link to bring friends into your expedition.'))
  const ids=Array.from(peers.keys()).sort()
@@ -93,6 +96,7 @@ function crewUI(){
    action.onclick=()=>meet(id)
   }
   const a=peer.a
+  entry.querySelector('div').firstChild.textContent=callsign(id)
   entry.querySelector('span').textContent=titleOf(a[0])+' · '+(a[11]>=0?'In transit':a[5]===2?'Exploring':a[5]===1?'Parked':'Flying')
   entry.querySelector('button').disabled=a[11]>=0
  }
@@ -125,20 +129,22 @@ function startRoom(key,join,live=previewCrewHost&&!join){
  }
  if(globalThis.fieldSession)return notify('Leave the sandbox before joining a crew')
  liveCrew=live;inviteOrigin=''
- const initialWater=globalThis.worlds?.pauseSolo()
+ // The shared world never opens a solo save, so there is none to set aside.
+ const initialWater=key===sharedRoom?null:globalThis.worlds?.pauseSolo()
  // Region-scale God edits are not exported to a crew. Use saved water
  // only when both worlds share the same terrain.
  const compatible=!join&&initialWater&&!forge.history().some(r=>r.op[4]>=44&&r.op[4]<=49)
- roomSky.reset();forge.world(key,!join);room=key;joined=false;joinNew=join;previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
+ roomSky.reset();forge.world(key,!join);room=key;joined=false;joinNew=join&&!(key===sharedRoom&&account.arrival);previousBits=0;peers.clear();journalMask=0;crewSightings.clear()
  if(compatible)worlds.resumeWater(initialWater)
  netState='Connecting to expedition…';sequence++
- history.replaceState(null,'',location.pathname+(liveCrew?'#livecrew=':'#crew=')+key)
+ history.replaceState(null,'',key===sharedRoom?'/world':location.pathname+(liveCrew?'#livecrew=':'#crew=')+key)
  crewUI();syncCrew(sequence)
 }
 function leaveRoom(){
  if(!room)return
  const body=JSON.stringify({room,pilot:pilotId,leave:true})
  fetch(crewEndpoint(),{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
+ if(room===sharedRoom){room='';sequence++;location.assign('/');return}
  roomSky.reset();forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
  history.replaceState(null,'',location.pathname);crewUI();globalThis.worlds?.resumeSolo()
 }
@@ -166,6 +172,7 @@ async function syncCrew(seq){
    if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,stamp:data.now-item.age,group:old?.group,strides:old?.strides})
   }
   for(const id of peers.keys())if(!ids.has(id))peers.delete(id)
+  globalThis.account?.meet([...ids])
   previousBits|=bits;netState='';joined=true;journalMask=data.seen;for(const n of data.wild||[])crewSightings.add(n)
   if(joinNew){
    // Invitations never teleport new arrivals away from the Earth start.
@@ -263,6 +270,10 @@ $('host').onclick=()=>{
  startRoom(key.slice(0,12)+(race?(streams?'a':'9'):(streams?'8':'4'))+key.slice(13),false)
 }
 $('leave').onclick=leaveRoom
+$('sharedWorld').onclick=async()=>{
+ try{await globalThis.worlds?.keep()}catch(e){notify(e.message);return}
+ location.assign('/world')
+}
 $('copy').onclick=async()=>{
  if(!joined||!room||!$('invite').value)return
  try{await navigator.clipboard.writeText($('invite').value);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1800)}
@@ -278,6 +289,7 @@ function quickTravel(){
 handlers.KeyJ=quickTravel
 $('jumpTo').onclick=quickTravel
 function joinCrewFromLink(){
+ if(globalThis.account?.shared&&!location.hash){if(room!==sharedRoom)startRoom(sharedRoom,true);return}
  const match=location.hash.match(/^#(live)?crew=([a-f0-9]{32})$/i)
  if(!match||globalThis.fieldSession)return
  const key=match[2].toLowerCase()

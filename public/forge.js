@@ -1144,11 +1144,13 @@ const forge=(()=>{
  }
  function sound(blast,distance){
   if(!audio||!ac||!noiseBuffer||!soundLive)return
+  const bus=blast&&!underwaterAudio?outsideBus:fxBus
+  if(globalThis.fieldAudio?.play(ac,blast?'boom':'dig',(blast?1.16:1)*(.92+.16*Math.random()),1/(1+distance*.083),bus))return
   const t=ac.currentTime,g=ac.createGain(),f=ac.createBiquadFilter(),n=ac.createBufferSource()
   n.buffer=noiseBuffer;f.type='lowpass';f.frequency.value=blast?1150:2300
   f.frequency.exponentialRampToValueAtTime(85,t+(blast?.72:.10))
   soundEnvelope(g.gain,t,blast?1.1:.16,(blast?.82:.17)/(1+distance*.083),.003)
-  n.connect(f);f.connect(g);g.connect(blast&&!underwaterAudio?outsideBus:fxBus);n.start(t,Math.random()*2);n.stop(t+(blast?1.12:.18))
+  n.connect(f);f.connect(g);g.connect(bus);n.start(t,Math.random()*2);n.stop(t+(blast?1.12:.18))
  }
  function burst(op,impact){
   const [,x,y,z,k]=op,[a,b]=alpine.local(s),boom=k===8||k>=40

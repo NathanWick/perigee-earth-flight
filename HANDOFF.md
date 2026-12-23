@@ -1,6 +1,26 @@
 # No Man’s Craft
 
-## Start here · Build 215
+## Start here · Build 219
+
+- A blocked third-party script no longer stops startup. Cloudflare injects an analytics script on nomanscraft.com, and `boot.js` treated its failure as a missing game file. Only same-origin script failures are fatal now. See `source/test-boot.mjs`.
+
+## Build 218
+
+- `/world` is one public co-op room with a fixed key (`sharedRoom` in `public/coop.js`). It never opens or writes a solo save: `public/account.js` gives it an in-memory vault. Leaving goes to `/`. Invite rooms are unchanged. The room service still returns the 12 most recently active players.
+- Sign-in is optional and lives in the main menu. `worker/players.js` serves `/api/player`, creating its tables (`drizzle/0003_players.sql`) on first use. The browser derives the password key and the server stores only a salted hash. A name with no password is open to anyone.
+- The online solo save follows one linked local world. Each upload names the revision it replaces, so an older device gets a conflict instead of overwriting. When a newer save opens, unsent local progress is kept as a separate "(this device)" world. The `/world` save holds the player's position, pack, gear, pets and vehicles.
+- Room settings and the water lease are now written only when due. Twenty idle polls write 20 rows instead of 140. See `source/test-players.mjs` and `source/test-account-play.mjs`.
+
+## Build 217
+
+- Rain in `source/foley.py` is dense unpitched taps over a wash. Ringing sine drops sounded like puddles.
+
+## Build 216
+
+- Effects play from one recorded bank, `public/audio/foley.mp3`, indexed by `foley.js`. Rebuild both with `source/foley.py`. Authors and licences are in `public/audio/CREDITS.md`. Use only CC0 or CC BY recordings and update that file with any change. Synthesis remains the fallback until the bank loads or if it cannot.
+- The master chain is leveler, limiter, trim, then a hard ceiling at -6 dBFS. Everything must connect through `soundMaster`. Run `node source/bench-loudness.mjs` after changing any level. See [sound checks](docs/testing.md#sound-and-loudness).
+
+## Build 215
 
 - A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. `keepsStill` in `alpine.js` now allows that copy only on Apple GPUs. Others redraw as they do while moving. Confirm on that PC before widening it.
 

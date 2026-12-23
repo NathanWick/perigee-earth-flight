@@ -26,7 +26,6 @@ const groundDetail=(()=>{
     return sum;
    }`
  let source,layers=null,pending=0,epoch=null,revision=-1,sun=null,refreshAt=0,built=0,lastTime=0
- const edits=[]
  const make=n=>({keys:new Int32Array(n*n*2).fill(0x7fffffff),state:new Uint8Array(n*n),water:new Int32Array(n*n)})
  const wrap=(v,n)=>((v%n)+n)%n
  // 0 empty, 1 current, 2 usable but out of date
@@ -59,7 +58,7 @@ const groundDetail=(()=>{
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT)
   gl.uniform1i(loc('detailPages'),unit)
-  layers={n,pages:sizes.map(()=>make(n)),jobs:null}
+  layers={n,pages:sizes.map(()=>make(n)),job:null}
   const pageLoc=loc('detailPage[0]'),boundsLoc=loc('detailBounds[0]'),mixLoc=loc('detailMix')
   const blank=new Uint8Array(side*side*4),pages=new Float32Array(12),bounds=new Float32Array(12)
   gl.uniform2f(mixLoc,0,0)
