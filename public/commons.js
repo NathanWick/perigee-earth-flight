@@ -278,6 +278,7 @@ globalThis.civic=(()=>{
  // wild spawn records. Only evaluate the cells around the visitor.
  function populate(x,y,time,push,range=76){
   globalThis.farmland?.populate(x,y,time,push,range)
+  globalThis.townland?.populate(x,y,time,push,range)
   const park=sites[0]
   if(!mesh||Math.abs(x-park.x)>range+160||Math.abs(y-park.y)>range+160)return
   const u=Math.floor((x-park.x)/26)+6,v=Math.floor((y-park.y)/26)+6

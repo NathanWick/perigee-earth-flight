@@ -123,6 +123,18 @@ void tint(int start){
   c=(c&0xff030303u)|(ink&0x00fcfcfcu);
  }
 }
+// Any animal can wear a coat of one colour. Its own light and dark markings
+// stay, and so do bright eyes and dark noses.
+void dye(int start,U coat){
+ const V want=rgb(coat);
+ for(int j=start;j<count;j++){
+  U &c=verts[j].c;V q=unpack(c);
+  float hi=mx(q.x,mx(q.y,q.z)),lo=mn(q.x,mn(q.y,q.z)),light=(q.x+q.y+q.z)*(1/3.f);
+  float keep=mx(sm(46,22,hi),sm(205,235,lo));
+  U ink=pack(mix(want*mn(1.3f,.42f+light*.0062f),q,keep));
+  c=(c&0xff030303u)|(ink&0x00fcfcfcu);
+ }
+}
 float itemOffsets[4096][2];
 API(itemOffsets) float* itemCoords(){return itemOffsets[0];}
 API(petBuffer) float* buffer(){return pets[0];}

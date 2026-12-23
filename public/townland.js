@@ -28,7 +28,9 @@ globalThis.townland=(()=>{
 
  function build(m,index){
   mesh=m;lot=lots[index]||null;site=-1;places=[];built=[]
-  if(!lot||!m.townOpen)return
+  if(!m.townOpen)lot=null
+  townland.settle?.(lot)
+  if(!lot)return
   site=m.groundsDistrict(lot.x,lot.y,lot.z,half,half,90,0x7ba653)
   if(site<0)throw Error('No room for the towns')
   m.townOpen(site,lot.x,lot.y,lot.z)
@@ -181,7 +183,7 @@ globalThis.townland=(()=>{
   m.townSnow(north.u+3,north.v+3,75,75,1,14)
   // Two avenues cross in the middle, and each town has its own street.
   road(112,0,60,3.4);road(-112,0,60,3.4);road(0,112,3.4,60);road(0,-112,3.4,60)
-  road(96,-86,3.2,82);road(96,86,3.2,82,{color:0x59606b,side:0xdfe6ec});road(-96,-86,3.2,82,{line:0xf4efe0,side:0xb9a58c})
+  road(96,-86,3.2,82);road(96,86,3.2,82,{color:0x59606b,side:0xdfe6ec,line:0});road(-96,-86,3.2,82,{line:0xf4efe0,side:0xb9a58c})
   road(-96,84,3.4,80,{color:0xc58d52,side:0,line:0})
   for(const lay of roads)lay()
   patch('paving',0,0,50,50,{color:0xf3dfa6,round:1});patch('lawn',0,0,45,45,{color:0x86d35a,round:1})
@@ -249,7 +251,7 @@ globalThis.townland=(()=>{
     for(let i=0;i<3;i++){pole(-5+i*4,1.8,.2,2.6,1,0xb9c4c8,furniture);f.beam([-5+i*4,1.8,2.8],[-3+i*4,1.8,3.6],.14,0xe2513e,furniture)}
    })
    for(const b of [-46,-20,8,34]){lamp(U-5.8,V+b,{pole:0x5a8f86});hydrant(U+5.6,V+b+9,b===8?0xf4c542:0xd8392c)}
-   for(const [a,b,h] of [[52,-60,11],[56,-44,12],[54,-26,10],[58,-8,12],[-50,-60,10],[-52,-38,12],[-50,-14,11],[-52,12,10],[-48,46,10],[62,-34,13]])tree(U+a,V+b,h,b%3?0:12)
+   for(const [a,b,h] of [[52,-60,11],[56,-44,12],[54,-26,10],[58,-8,12],[-50,-60,10],[-52,-38,12],[-50,-14,11],[-52,12,10],[-48,46,10],[62,-34,13]])tree(U+a,V+b,h,b%3?0:8)
    sign(U+7.5,V+68,2,'BUTTERFIELD',{size:.75,board:0x3f9d8a,letters:0xfff3b0})
    bench(U-7.5,V+15,3,0x3f9d8a)
   }
@@ -298,7 +300,7 @@ globalThis.townland=(()=>{
    bench(U-36,V+18,3,0x99682a);bench(U-36,V+26,3,0x99682a)
    // Crags behind the houses.
    for(const [a,b,h,r] of [[60,-30,17,12],[64,-8,24,14],[62,18,19,13],[64,42,27,15],[44,64,21,13],[18,68,15,10]]){const f=frame(U+a,V+b,1);f.cone(0,0,-1,h,r,.6,0x77808c);f.cone(.4,.2,h*.42,h*.62,r*.6,.3,snow);f.cone(r*.6,1,-1,h*.55,r*.55,.4,0x868f9b)}
-   let n=0;for(const [a,b] of [[36,-62],[40,-48],[34,-34],[42,-20],[36,-4],[42,8],[36,24],[40,36],[36,56],[8,62],[-10,62],[-26,56],[-34,48],[-44,56],[-58,48],[-62,30],[-62,8],[-60,-8],[-50,-22],[-38,-36],[-54,-36],[-38,-2],[9,13],[9,35],[-9,-46],[-9,-1],[-9,21]])tree(U+a,V+b,6.5+6*random(n++*77+5),[13,14,1][n%3]??0)
+   let n=0;for(const [a,b] of [[36,-62],[40,-48],[34,-34],[42,-20],[36,-4],[42,8],[36,24],[40,36],[36,56],[8,62],[-10,62],[-26,56],[-34,48],[-44,56],[-58,48],[-62,30],[-62,8],[-60,-8],[-50,-22],[-38,-36],[-54,-36],[-38,-2],[9,13],[9,35],[-9,-46],[-9,-1],[-9,21]])tree(U+a,V+b,6.5+6*random(n++*77+5),[0,15,0][n%3])
    for(const b of [-48,-19,9,37])lamp(U-5.6,V+b,{pole:0x3b4350,light:0xffd98a})
    sign(U+8,V-72,0,'NORTH PARK',{size:.8,board:0x5a4636,letters:snow})
   }
@@ -358,7 +360,7 @@ globalThis.townland=(()=>{
     f.pole(0,0,14.3,.25,2,0x2b2a33,skyline);f.pole(0,0,14.5,1.7,.95,0xffe08a,skyline);f.cone(0,0,16.2,1.4,1.35,.1,0xd8392c);for(let i=0;i<10;i++)f.pole(1.8*Math.cos(i*.628),1.8*Math.sin(i*.628),14.5,.9,.04,ink,rail)
     box(-2.52,0,2.3,.2,1.1,2,0x24435f,near)
    })
-   for(const [a,b,h,k] of [[44,-58,12,0],[46,-40,13,12],[44,-20,11,0],[46,0,13,12],[46,18,11,0],[46,54,12,12],[22,56,10,0],[-10,-58,9,0],[-8,-44,8,12],[-10,52,10,0],[56,-30,14,0],[58,8,13,12],[9,-44,7,0],[9,-24,7,0],[9,-4,7,0]])tree(U+a,V+b,h,k)
+   for(const [a,b,h,k] of [[44,-58,12,0],[46,-40,13,11],[44,-20,11,0],[46,0,13,11],[46,18,11,0],[46,54,12,11],[22,56,10,0],[-10,-58,9,0],[-8,-44,8,11],[-10,52,10,0],[56,-30,14,0],[58,8,13,11],[9,-44,7,0],[9,-24,7,0],[9,-4,7,0]])tree(U+a,V+b,h,k)
    for(const b of [-46,-22,2,30]){lamp(U+5.7,V+b,{pole:0x24343f,light:0xffe3a0});bench(U-7.5,V+b-6,1,0x47596b)}
    for(let i=0;i<4;i++)picket(U+10.6,V-59.4+i*20,U+10.6,V-49.6+i*20+(i%2),0xf5f1e6)
    for(const [a,b,k] of [[-66,-30,2],[-69,-12,2.6],[-62,14,1.9],[-54,-60,2.2]])rock(U+a,V+b,k,0x7d7f80)
@@ -469,7 +471,7 @@ globalThis.townland=(()=>{
    }
    const candy=[pink,sky,sun,mint,plum]
    for(let i=0;i<10;i++){const q=.314+i*.628,[a,b]=ring(q,46);if(Math.min(Math.abs(a),Math.abs(b))>7){lamp(a,b,{pole:candy[i%5],light:0xfff3b8,h:3});}}
-   for(let i=0;i<16;i++){const q=.2+i*.3927,[a,b]=ring(q,42);if(Math.min(Math.abs(a),Math.abs(b))>6.5)tree(a,b,5+random(i*7)*2.5,[0,12,9][i%3])}
+   for(let i=0;i<16;i++){const q=.2+i*.3927,[a,b]=ring(q,42);if(Math.min(Math.abs(a),Math.abs(b))>6.5)tree(a,b,5+random(i*7)*2.5,[4,8,9][i%3])}
    for(let i=0;i<28;i++){const [a,b]=ring(i*.2244+.1,16.4);if(Math.min(Math.abs(a),Math.abs(b))<5)continue;const f=frame(a,b,1);f.pole(0,0,0,.42,.04,0x3f9a4c,furniture);f.ball(0,0,.5,.5,.5,.34,candy[i%5])}
    for(const [a,b,t] of [[7,-9,2],[7,9,0],[-7,9,0],[-7,-9,2]])bench(a,b,t,candy[(a+b+20)%5])
    for(const [u,v,t] of [[48,6.6,3],[-48,-6.6,1]])sign(u,v,t,'CRITTERTON',{size:.7,board:plum,letters:sun,post:pink})
@@ -484,6 +486,55 @@ globalThis.townland=(()=>{
   if(Math.hypot(u,v)<52)return 'Critterton'
   return towns.find(t=>Math.abs(u-t.u)<78&&Math.abs(v-t.v)<78)?.name||'Saturday Corners'
  }
+ // Critters roam the lawns on paths worked out from the clock, so everyone
+ // sees the same ones. [species, size, coat, u, v, reach].
+ const pals=[[103,.62,0xff8fb8,14,-14,7],[104,.6,0x58b8ee,17,-10,6],[111,.7,0xffd23f,12,-22,6],[135,.62,0x9a62d8,15,14,7],[6,.52,0x63d6a4,18,20,8],[122,.5,0xff9d3c,11,22,5],
+  [103,.58,0x63d6a4,-14,13,7],[105,.6,0xf0524f,-17,18,6],[113,.68,0x58b8ee,-12,22,6],[72,.72,0xff8fb8,-15,-14,6],[121,.6,0x9a62d8,-18,-18,7],[135,.6,0xffd23f,-11,-22,6],[131,.62,0x63d6a4,7.5,-7.5,4],[123,.6,0xff8fb8,-7.5,7.5,4]]
+  .map(([type,scale,coat,u,v,reach],i)=>({u,v,reach,i,animal:{type,scale,coat,id:0,resident:true,publicPen:true,color:0,name:'Critter'}}))
+ let target=null,lookedAt=-1
+ const away=new Set()
+ function pose(q,time){
+  const leg=9+q.i%4,n=Math.floor(time/leg+q.i*.37),f=time/leg+q.i*.37-n,r=q.animal
+  const spot=k=>{const a=6.283*random(q.i*131+k*17),d=q.reach*Math.sqrt(random(q.i*57+k*29));return [q.u+d*Math.sin(a),q.v+d*Math.cos(a)]}
+  const [u,v]=spot(n),[a,b]=spot(n+1),span=Math.hypot(a-u,b-v),run=Math.min(.7,span/(1.5*leg)+.12),t=Math.min(1,f/run),e=t*t*(3-2*t)
+  const turn=Math.atan2(a-u,b-v),[c,d]=spot(n+2),after=Math.atan2(c-a,d-b),bend=Math.max(0,(f-.86)/.14)
+  ;[r.x,r.y]=at(u+(a-u)*e,v+(b-v)*e)
+  r.a=turn+Math.atan2(Math.sin(after-turn),Math.cos(after-turn))*bend*bend*(3-2*bend)
+  r.motion=t<1?Math.min(1,6*t*(1-t)*span/(run*leg)/1.3):0;r.phase=(n+e)*0+e*span*3.4/r.scale+q.i
+  r.graze=t<1?0:.7*Math.max(0,Math.sin((f-run)/(1-run)*3.1416))*(n+q.i&1);r.glance=.24*Math.sin(time*.9+q.i)*(1-r.motion);r.sipping=false
+  r.z=mesh.footing(r.x,r.y,mesh.terrainLevel(r.x,r.y)+.4)
+  return r
+ }
+ function populate(x,y,time,push,range=76){
+  if(!lot||!mesh||site<0||Math.hypot(x-lot.x,y-lot.y)>range+36)return
+  const enabled=t=>globalThis.worldContent?.speciesEnabled?.(t)??true
+  for(const q of pals){
+   if(away.has(q.i)||!enabled(q.animal.type)||mesh.impactArea?.(...at(q.u,q.v)))continue
+   const r=pose(q,time);if((r.x-x)**2+(r.y-y)**2<range*range)push(r,-3)
+  }
+ }
+ // A critter in reach and in view can be adopted, like any other pet.
+ function tick(){
+  if(!lot||site<0){target=null;return}
+  if(s.time-lookedAt<.12&&s.time>=lookedAt)return
+  lookedAt=s.time;target=null
+  if(!s.walk||s.rover||s.riding||s.wings||s.swim||s.trip||s.body||panel||paused)return
+  const [x,y]=alpine.local(s)
+  if(Math.hypot(x-lot.x,y-lot.y)>48)return
+  let best=3
+  for(const q of pals){
+   if(away.has(q.i)||!Number.isFinite(q.animal.x))continue
+   const dx=q.animal.x-x,dy=q.animal.y-y,d=Math.hypot(dx,dy)
+   if(d<best&&(dx*Math.sin(s.yaw)+dy*Math.cos(s.yaw))>.55*d){best=d;target=q}
+  }
+ }
+ function use(){
+  if(!target)return false
+  const r=target.animal,before=companions.pets.length
+  companions.adopt(r.type,0,r.scale,r.x,r.y,r.a)
+  if(companions.pets.length>before)away.add(target.i)
+  target=null;return true
+ }
  const choose=()=>0,inRoom=()=>lots.length
- return {lots,towns,half,choose,inRoom,build,name,get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
+ return {lots,towns,half,pals,choose,inRoom,build,name,populate,tick,use,get target(){return target&&{name:species[target.animal.type]}},get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
 })()

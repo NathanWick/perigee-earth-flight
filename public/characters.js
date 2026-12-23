@@ -66,7 +66,7 @@ const characters=(()=>{
   const t=traits(roles.get(c.role),c.traits)
   // Saves and co-op messages know a person by kind and home. Neither needs
   // the look or the name, so old worlds and rooms accept newcomers.
-  const person={id:wire,name:c.name,title:c.title||'',place:c.place||'',kind,x:c.x,y:c.y,who:c.id,traits:t,says:c.says||[],key:number(wire,list.length),look:0,tall:c.look?.height??1,
+  const person={id:wire,name:c.name,title:c.title||'',place:c.place||'',kind,x:c.x,y:c.y,who:c.id,traits:t,says:c.says||[],there:c.there,key:number(wire,list.length),look:0,tall:c.look?.height??1,
    brave:t.brave??Math.abs(Math.sin(c.x*1.27+c.y*.66))}
   if(c.look){
    if(wardrobe.length>=room)throw new Error('The wardrobe is full')
@@ -80,6 +80,8 @@ const characters=(()=>{
   const v=new Float32Array(mesh.memory.buffer,mesh.castLooks(),room*row)
   wardrobe.forEach((r,i)=>v.set(r,i*row))
  }
+ // For when the land itself has changed under some of them.
+ const refresh=()=>{version++}
  function attach(m){mesh=m;dress()}
  // Water, Wildlife and Survey are the lines of work on Pinecrest Green.
  // Quests are numbered by job in saves, so keep these three in order.
@@ -89,7 +91,7 @@ const characters=(()=>{
   add({id,name,title,place:'Pinecrest Green',kind:4+job,x,y,role:'ranger',traits:{job}})
  for(const [i,[x,y]] of [[-3736,-19],[-3425,51],[97,3599],[-3607,3679],[3594,-3520],[3603,-124],[174,1630]].entries())
   add({id:'sentinel.'+(i+1),name:'Sentinel',kind:3,x,y,role:'sentinel'})
- return {add,role,attach,list,cuts,hats,gears,ordinary,plain,get version(){return version},
+ return {add,refresh,role,attach,list,cuts,hats,gears,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
   find:id=>byWire.get(id)||byId.get(id),
   name:(id,kind)=>byWire.get(id)?.name||(kind===3?'Sentinel':'Visitor')}

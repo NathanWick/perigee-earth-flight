@@ -14,7 +14,7 @@ struct Drift {float u,v,w,d,depth,edge;};
 Pond ponds[most];Drift drifts[most];
 int count,nPonds,nDrifts,site=-1;
 float X0,Y0,Z0;
-B zone[side*side]; // patch index + 1 for each square metre
+B zone[side*side],under[side*side]; // patch index + 1 for each square metre, and the one it covers
 void clear(){site=-1;count=nPonds=nDrifts=0;}
 bool inside(float u,float v){return site>=0&&ab(u)<half&&ab(v)<half;}
 int patchAt(float u,float v){return inside(u,v)?zone[int(u+half)+side*int(v+half)]-1:-1;}
@@ -59,12 +59,14 @@ float snow(float x,float y){
 V soil(float x,float y,V base){
  float u=y-Y0,v=x-X0,n=noise(x*.42f,y*.42f);
  V color=mix(rgb(0x5f9440),rgb(0x86b050),.2f+.6f*noise(x*.06f,y*.06f));
- int k=patchAt(u,v);
- if(k>=0){
+ // The lower of two covers shows through the worn rim of the upper one.
+ const int cell=inside(u,v)?int(u+half)+side*int(v+half):-1;
+ for(int top=0;cell>=0&&top<2;top++){
+  const int k=(top?zone:under)[cell]-1;if(k<0)continue;
   auto &p=patches[k];V c=rgb(p.color);
-  float worn=p.cover==Paving||p.cover==Ice?1:sm(.3f,-1.2f,beyond(p,u,v)+(noise(x*.9f,y*.9f)-.5f));
   if(p.cover==Lawn)c=mix(c*.86f,c*1.1f,noise(x*.13f,y*.13f));
-  color=mix(color,c,worn);
+  const float soft=p.cover==Paving||p.cover==Ice?.12f:1.1f;
+  color=mix(color,c,top?sm(0,-soft,beyond(p,u,v)+.7f*soft*(noise(x*.9f,y*.9f)-.5f)):1);
  }
  return mix(base,color*(.92f+.14f*n),sm(0,9,half-mx(ab(u),ab(v))-9*noise(x*.09f,y*.09f)));
 }
@@ -75,7 +77,7 @@ bool meadow(float x,float y){
  int k=patchAt(u,v);return k<0||patches[k].cover==Lawn;
 }
 API(townOpen) void townOpen(int index,float x,float y,float z){
- clear();memset(zone,0,sizeof zone);site=index;X0=x;Y0=y;Z0=z;
+ clear();memset(zone,0,sizeof zone);memset(under,0,sizeof under);site=index;X0=x;Y0=y;Z0=z;
 }
 // A positive margin grades the patch to one level, blending outwards.
 API(townPatch) int townPatch(int cover,float u,float v,float w,float d,float height,float margin,U color,int round){
@@ -83,7 +85,7 @@ API(townPatch) int townPatch(int cover,float u,float v,float w,float d,float hei
  patches[count]={u,v,w,d,height,margin,color,B(cover),B(round)};
  auto &p=patches[count++];
  if(color)for(int j=mx(0,fl(v-d+half));j<mn(side,v+d+half);j++)for(int i=mx(0,fl(u-w+half));i<mn(side,u+w+half);i++)
-  if(beyond(p,i+.5f-half,j+.5f-half)<=0)zone[i+side*j]=B(count);
+  if(beyond(p,i+.5f-half,j+.5f-half)<=0){under[i+side*j]=zone[i+side*j];zone[i+side*j]=B(count);}
  return count;
 }
 API(townPond) int townPond(float u,float v,float w,float d){
