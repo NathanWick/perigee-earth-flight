@@ -15,18 +15,31 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
 
 Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
+## Clock Square dragon
+
+`node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, and where it stands beside older builds and in shared rooms. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs to the clocktower door, circle it, and wait about 50 seconds for it to stretch and yawn.
 
 ## Vehicles, timber and animals
+
+`node source/test-clearance.mjs` drives every wheeled vehicle at trunks, stones, block walls and the village and measures how far anything reaches inside the body. It also checks the chase camera, backing out of a trunk and the cost of a step in woodland.
 
 `node source/test-bodies.mjs` trips, tips and rights a truck, rams one truck with another and checks that momentum is conserved. It then uses the real engine to hit a loose log and a joined wall, reload a world with a truck parked against that wall, stop a thrown log and drive off with one on the roof. It prints the cost of driving beside 200 logs.
 
 In a disposable world, park a truck side-on and hit it with another at about 40 km/h. It should roll and come to rest. Get in, hold steering to one side and drive away. Repeat with a controller and with Grapple suspension on, which should not roll. Walk up to a parked truck from each side and watch a nearby herd go round it.
+
+## Vehicle models
+
+`node source/test-vehicle-models.mjs` draws each parked vehicle through the real engine. It checks that the body stays inside the solid shape in `public/buggy.js`, touches the ground and drops small fittings with distance. In the game, walk around each vehicle, open the truck bed, steer, brake after dark and switch to first person. Check the submarine with headlamps and with Full light, and look at a rolled truck from below.
 
 ## Sound and loudness
 
 `node source/test-sounds.mjs` checks what plays, the recording index and the shape of the output ceiling. `node source/bench-loudness.mjs` needs Playwright. It renders the production mixer offline in Chromium for each effect, the ambient scenes and a deliberate pile-up of blasts, rifle fire and storm. It fails above -6 dBFS peak or -14 LUFS in any 400 ms. Add `--wav folder` to listen to the renders, or `--root folder` to measure another checkout.
 
 Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one nearby nuclear blast. Build 216 measures about -12 dBFS and -20 LUFS, and about -21 LUFS. Takes are chosen at random, so expect results to move by a decibel or so. These are electronic levels. Judge realism by ear in the game.
+
+## Wild lives
+
+`node source/test-wild-lives.mjs` watches the savanna and the delta for four minutes with the real census and fails if an animal starves or dries out, if nothing hunts, or if prey grazes beside an active predator. Give it minutes and place numbers to explore, such as `node source/test-wild-lives.mjs 6 0 5`. `node source/test-animals-away.mjs` leaves herds for 1.5 seconds to 83 minutes and compares each individual on return. In the game, walk 200 m from a herd, wait, and return. Then sprint at some deer, and walk up slowly to others.
 
 ## Wildlife and winter canopy
 
@@ -55,6 +68,7 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 
 - `python3 source/test-world-ui.py http://127.0.0.1:3000/` exercises creation, base selection, content kits, reload, restore and dev worlds.
 - `python3 source/test-pad-surfaces.py http://127.0.0.1:3000/` exercises the controller menus with simulated input, including Cinema, the guide, settings and equipment.
+- `node source/test-people.mjs` checks village residents and crew faces: vertex budget by distance, a full room, low detail, the wave, and that nobody in a room shares a face. In the game, walk up to Mira, Rowan and Ivo and look for a wave on arrival.
 - `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
 - `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.
 - `node source/test-account-play.mjs http://127.0.0.1:3000 /tmp` plays the shared world and sign-in across several browser profiles, including controller typing. It needs Playwright and a local database with the migrations applied. Omit the last argument to skip screenshots.

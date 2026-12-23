@@ -3200,7 +3200,7 @@ const fieldcraft=(()=>{
    const n=Math.floor(row.w/.115),m=Math.floor(row.h/.115)
    for(let j=-m;j<=m;j++)for(let i=-n;i<=n;i++){
     const u=row.c+.115*i,v=row.v+.115*j,hit=point(row,u,v)
-    if(hit)seats.push({...hit,u,v,along:row.w-Math.abs(u-row.c),across:Math.min(v-low,high-v)})
+    if(hit)seats.push({...hit,u,v,along:row.w-Math.abs(u-row.c),across:Math.min(v-low,high-v),low:v-low,high:high-v})
    }
   }
   return seats
@@ -3213,6 +3213,23 @@ const fieldcraft=(()=>{
    if(hit&&Math.abs(hit.z-z)<.12&&(!highest||hit.z>highest.z))highest=hit
   }
   return highest
+ }
+ // The closest point of any worktop to something on the ground.
+ function counterNear(x,y,z,reach){
+  let best=reach,result
+  for(const t of beams.values()){
+   const p=t.pose
+   if(!t.item||!p?.[12]||Math.abs(p[0]-x)>reach+7||Math.abs(p[1]-y)>reach+7)continue
+   const l=Math.hypot(p[3]-p[0],p[4]-p[1])
+   if(l<.05)continue
+   const u=(p[3]-p[0])/l,v=(p[4]-p[1])/l
+   const i=Math.max(.02,Math.min(l-.02,(x-p[0])*u+(y-p[1])*v)),j=Math.max(.02-p[6],Math.min(p[6]-.02,(y-p[1])*u-(x-p[0])*v))
+   const a=p[0]+i*u-j*v,b=p[1]+i*v+j*u,d=Math.hypot(a-x,b-y)
+   if(d>=best)continue
+   const spot=counterAt(t,a,b)
+   if(spot&&spot.z>z-.3&&spot.z<z+1.8){best=d;result=spot}
+  }
+  return result
  }
  function counterRay(x,y,z,dir){
   if(dir[2]>=-.025)return
@@ -6446,7 +6463,7 @@ const fieldcraft=(()=>{
   }
   return false
  }
- return {prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterRay,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=3.2&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
   return siteHint
@@ -6456,7 +6473,7 @@ const fieldcraft=(()=>{
    if(['Grass','Sand','Soil','Snow'].includes(name))return name+' · Use laser 9'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to mine':'Craft pickaxe in backpack')
-  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
+  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
   get fireRange(){
    // Reuse the visible light shortlist, bounded to four nearest fixtures.

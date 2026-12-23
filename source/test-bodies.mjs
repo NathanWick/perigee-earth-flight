@@ -117,7 +117,7 @@ function ram(speed,heading,offset=0){
  assert(placed.length>=2&&Math.abs(deer.x)>1.6)
  for(const [x,y] of [[0,0],[0,2.5],[0,-2.5],[1,1]])assert(placed.some(p=>Math.hypot(p[0]-x,p[1]-y)<p[3]+.21))
  // The pilot walks up to the door and stops. From inside, out is open.
- assert(Math.abs(buggy.block({feet:0},-2,0,.6,0)[0]-.48)<.02)
+ assert(Math.abs(buggy.block({feet:0},-2,0,.6,0)[0]-.34)<.02)
  assert.deepEqual(buggy.block({feet:0},-1,0,-.1,0),[-.1,0])
  assert.deepEqual(buggy.block({feet:0},-2,0,0,.3),[0,.3])
 }
@@ -143,8 +143,13 @@ const run=(seconds,input={})=>{
   game.frame(0)
  }
 }
+// Everything upright near a point: trunk, stump, small or large boulder.
+const upright=(x,y)=>{const v=new Float32Array(wasm.memory.buffer,wasm.contactSites(x,y,0))
+ return Array.from({length:v[0]},(_,i)=>{const [type,,,x,y,z,h,r]=v.subarray(1+8*i,9+8*i);return {type,x,y,z,h,r}})}
+const lane=(x,y)=>![-10,0,10,20].some(d=>upright(x,y+d).some(o=>Math.abs(o.x-x)<3.2+o.r&&Math.abs(o.y-y-8)<16&&(!o.type||o.h>.17)))
 let site
-for(let x=-60;x<60&&!site;x+=5)for(let y=-3700;y<-3500&&!site;y+=5){
+for(let x=-1500;x<1500&&!site;x+=5)for(let y=-3700;y<-3300&&!site;y+=5){
+ if(!lane(x,y))continue
  const h=[[0,0],[0,14],[3,7],[-3,7],[0,-5],[0,22]].map(([a,b])=>ground(x+a,y+b))
  if(Math.max(...h)-Math.min(...h)<.25&&wasm.waterDepth(x,y)<=0&&wasm.waterDepth(x,y+14)<=0)site=[x,y]
 }
