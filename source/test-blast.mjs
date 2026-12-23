@@ -81,7 +81,7 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
   for(const v of p.basis)assert(Math.abs(Math.hypot(...v)-1)<1e-9)
   return Math.acos(Math.min(1,p.basis[2][1]))}
  const launch=()=>{
-  api.stop();api.setup(true);api.select(1);api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>{});api.arrival();buzzes.length=0
+  api.stop();api.setup(true);api.select(1);api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>api.commit());api.arrival();buzzes.length=0
  }
  const watch=seconds=>{let most=0;for(let i=0;i<seconds*60;i++){api.step(s,1/60);most=Math.max(most,tilt())}return most}
  launch()
@@ -93,7 +93,7 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
  assert.equal(buzzes.filter(b=>!b[1]).length,1)
  watch(9);assert.equal(tilt(),0,'steady again')
  // An asteroid turns to light on contact too, weaker than a bomb.
- api.stop();api.setup(true);api.select(0);here=[415,-300];api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>{});api.arrival()
+ api.stop();api.setup(true);api.select(0);here=[415,-300];api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>api.commit());api.arrival()
  for(let i=0;i<9000&&!(api.blasts()[0]?.time>=0);i++)api.step(s,1/60)
  lit.length=0;api.exposure({walk:true,h:1.72,basis:[null,null,[0,1,0]]})
  assert(lit[0]>.2&&lit[0]<.85,'impact flash '+lit[0]);here=[415,-1250]

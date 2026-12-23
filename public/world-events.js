@@ -1,10 +1,11 @@
-// First choose a ground target, then move the same map to a lookout.
-// Only start the clock once the player's arrival transition has finished.
+// Cast at once from above, or line several disasters up as a plan and put a
+// pin where you want to stand. A plan starts its clock only once the player
+// has arrived there.
 globalThis.worldEvents=(()=>{
  const names=['Meteor','Nuclear burst','Volcano','Fire','Tsunami','Tornado','Earthquake','Haboob','Meteor shower']
  const hint=['Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Burns what is there · Trees can carry it into a forest fire','Push existing water outward','Moving wind funnel','Tremor through the ground','A rolling wall of desert dust','Staggered strikes · Largest lands last']
  const panel=$('eventSetup'),live=$('eventLive')
- let selected=0,target=null,queued=null,event=null,power=3,speed=1,realEntry=true,harm=false,picking=true
+ let selected=0,queued=null,event=null,power=3,speed=1,realEntry=true,harm=false,picking=true
  const levels=Array.from($('eventLevels').children||[])
  const controls=typeof createActionDial==='function'&&createActionDial($('eventControl'),$('eventWatch'))
  if(controls){
@@ -73,8 +74,8 @@ globalThis.worldEvents=(()=>{
  }
  function formation(q,m){
   const spacing=2*q.r+38
-  q.yieldLabel=yields[q.power];q.count=salvo;q.children=[]
-  for(let i=1;i<salvo;i++){
+  q.yieldLabel=yields[q.power];q.count??=salvo;q.children=[]
+  for(let i=1;i<q.count;i++){
    const x=q.x+(i%2?1:-1)*Math.ceil(i/2)*spacing
    q.children.push({...q,x,z:m.terrainLevel(x,q.y),water:m.waterDepth(x,q.y),children:null,wing:true})
   }
@@ -138,20 +139,92 @@ globalThis.worldEvents=(()=>{
  glyphs.push([[1,5,.64],[18,18,.54],[2,-3,.43]].map(([x,y,k])=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+glyphs[0]+'</g>').join(''))
  tiles.innerHTML=names.map((name,i)=>'<button aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 40 40">'+glyphs[i]+'</svg>'+(i===8?'Shower':name)+'</button>').join('')
  Array.from(tiles.children||[]).forEach((b,i)=>b.onclick=()=>choose(i))
- const staged=[]
- const canStage=()=>target&&!target.shower&&target.kind<=2&&staged.length<7
- function addTarget(){
-  if(!canStage())return
-  staged.push(target);target=null;picking=true;show()
+ // Disasters waiting to start, in order. The pin step only decides where the
+ // player stands. A single one picked for watching joins the plan as `solo`,
+ // so stepping back takes it out again.
+ const plan=[],planLimit=8
+ let pinning=false,solo=false,together=false,planBody
+ // A stray meteor nobody chose is not something to go and watch.
+ const running=()=>!!event&&!event.wild
+ const label=q=>q.shower?names[8]:names[q.kind-1]
+ const stormy=q=>q.kind===6||q.kind===8
+ const bodies=list=>list.reduce((n,q)=>n+parts(q).length,0)
+ // One sky holds one storm, and one sea holds one wave.
+ const clash=(q,p)=>stormy(q)&&stormy(p)||q.kind===5&&p.kind===5
+ function checkPlan(){
+  // Places mean nothing on another planet.
+  if(plan.length&&planBody!==(s.body||0)){plan.length=0;pinning=solo=false}
  }
- $('eventAdd').onclick=addTarget
- function commit(){
-  queued=target;target=null
-  if(staged.length)queued.sites=staged.splice(0)
+ function add([x,y],say,whole=false){
+  if(picking||pinning)return false
+  checkPlan()
+  if(plan.length>=planLimit){say('The plan is full · Start it first');return false}
+  const room=alpine.hydro().showerCapacity()-bodies(plan)
+  const q=prepareShot(x,y,say,false,whole?room:Math.min(40,room))
+  if(!q)return false
+  const rival=plan.find(p=>clash(q,p))
+  if(rival){say(q.kind===5?'One tsunami at a time':'One storm at a time · '+label(rival)+' is planned');return false}
+  if(bodies([q])>room){say('The sky is full · Start these first');return false}
+  planBody=s.body||0;plan.push(q)
+  show();return true
+ }
+ function unplan(i=plan.length-1){
+  const [q]=plan.splice(i,1)
+  if(!plan.length)pinning=solo=false
+  show()
+  return q?label(q):''
+ }
+ // Some time before the first one lands, then one after another in the order
+ // they were placed, or all in the same second.
+ function pace(q,total,first){
+  q.duration=total;q.time=-total
+  const step=(total-first)/(q.children?.length||1)
+  for(const child of q.children||[]){child.duration=first+(child.i2+child.wait)*step;child.time=-child.duration}
+ }
+ function schedule(list,quick){
+  if(list.length===1&&!quick){
+   const [q]=list
+   if(q.kind===1&&q.realEntry!==realEntry){
+    q.realEntry=realEntry
+    if(q.shower)pace(q,showTime(realEntry,q.children.length),realEntry?40:10)
+    else q.duration=airTime(realEntry)
+   }
+   return
+  }
+  const need=q=>q.kind===1?(quick?castTime:8)+(q.shower?q.children.length*.17+(quick?0:2):0):
+   q.kind===2?(quick?Math.min(3,q.duration+.4):Math.max(...parts(q).map(p=>p.duration))+1.5):quick?.6:3
+  const last=Math.max(quick?0:7,...list.map(need))
+  let at=0
+  list.forEach((q,i)=>{
+   at=together?last:Math.max(i?at+(quick?1.6:6):quick?0:7,need(q))
+   q.realEntry=false
+   if(q.kind===1)pace(q,at,at*.6)
+   else if(q.kind===2)for(const p of parts(q)){p.age=p.duration-at;p.time=-at}
+   else q.at=at
+  })
+ }
+ function commit(quick=false){
+  if(!plan.length)return false
+  checkPlan()
+  const list=plan.splice(0),m=alpine.hydro()
+  pinning=solo=false
+  if(!list.length)return false
+  if(event)stop()
+  for(const q of list){
+   // Earlier casts may have changed the ground since this one was placed.
+   for(const p of parts(q)){p.z=m.terrainLevel(p.x,p.y);p.water=m.waterDepth(p.x,p.y)}
+   if(q.kind===2)formation(q,m)
+   q.quick=quick
+   for(const p of parts(q)){p.speed=speed;p.harm=harm}
+   if(quick){q.cast=++casts;for(const p of parts(q))p.cast=q.cast}
+  }
+  schedule(list,quick)
+  queued=list.shift()
+  if(list.length)queued.sites=list
+  return true
  }
  function choose(i,preview=false){
-  if(staged.length&&i>1)return
-  if(target||!names[i])return
+  if(pinning||!names[i])return
   if(selected!==i)realEntry=(i===0||i===8)&&speed===1
   selected=i;picking=preview;show()
  }
@@ -174,71 +247,94 @@ globalThis.worldEvents=(()=>{
   tiles.hidden=!picking
   Array.from(tiles.children||[]).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))
   $('eventDetail').hidden=picking
-  $('eventTune').hidden=!!target
-  $('eventControl').classList.toggle('lookout',!!target)
-  $('eventMap').hidden=!target
-  $('eventMap').textContent=staged.length?'Go · Run on map':'Run on map'
-  $('eventAdd').hidden=!canStage()
-  $('eventPlan').hidden=!staged.length
-  $('eventPlan').textContent=staged.map((q,i)=>(i+1)+' · '+(q.kind===2?q.yieldLabel+' × '+q.count:'Meteor '+q.power)).join('   /   ')
-  Array.from(tiles.children||[]).forEach((b,i)=>b.hidden=b.disabled=!!staged.length&&i>1)
+  $('eventTune').hidden=pinning
+  $('eventControl').classList.toggle('lookout',pinning)
+  const many=plan.length>1,going=!plan.length&&running()
+  $('eventMap').hidden=!pinning||!plan.length
+  // Once a plan has begun, the button in the middle adds to it as well.
+  $('eventAdd').hidden=pinning||picking||plan.length>0
+  $('eventOrder').hidden=!pinning||!many
+  $('eventRate').hidden=!pinning||!plan.length
+  $('eventOrder').textContent=together?'All at once':'One by one'
+  $('eventRate').textContent=many||!alone()?(speed===1?'Normal speed':speed+'× faster'):status()[2]
+  $('eventPlan').hidden=!plan.length||solo
+  drawPlan()
   $('eventEnd').hidden=!event||!!event.quick
   const [name,force,rate,safety]=status()
   $('eventIcon').innerHTML='<svg viewBox="0 0 40 40" aria-hidden="true">'+glyphs[selected]+'</svg>'
   $('eventName').textContent=name
-  $('eventStep').textContent=picking?'Choose a disaster':target?'Choose how to watch':'Aim and cast'
-  $('eventGround').hidden=!!target||picking
-  $('eventForce').textContent=air?yields[power]+(power===5?' · Tsar Bomba':'')+' × '+salvo:selected===8?(target?1+target.children.length:'Up to '+showerCount[power])+' meteors':force
+  $('eventStep').textContent=picking?'Choose a disaster':pinning?'Move the map to place your pin':plan.length?plan.length+' in your plan':'Aim and cast'
+  if(pinning)$('eventName').textContent='Where will you stand?'
+  $('eventGround').hidden=pinning||picking
+  $('eventGround').textContent=plan.length?'Pick your spot and start':going?'Go and watch':'Watch from the ground'
+  $('eventForce').textContent=air?yields[power]+(power===5?' · Tsar Bomba':'')+' × '+salvo:selected===8?'Up to '+showerCount[power]+' meteors':force
   levels.forEach((b,i)=>b.setAttribute('aria-pressed',String(i+1===power)))
   $('eventSpeed').textContent=rate
   $('eventHarm').textContent=safety
   $('eventHarm').classList.toggle('danger',harm)
-  if(controls&&!target)showDialCenter($('eventWatch'),$('eventIcon'),staged.length?'Set target':'Cast')
-  else $('eventWatch').textContent=target?(staged.length?'Go · Watch from here':'Watch from here'):staged.length?'Set target':'Cast'
-  $('eventHint').textContent=target?'Stay on the map or aim at a lookout on the ground.':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · Contact on landing':meteor()?hint[selected]+' · '+showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s approach from the ground':hint[selected]
+  if(controls&&!pinning)showDialCenter($('eventWatch'),$('eventIcon'),plan.length?'Add '+(plan.length+1):'Cast')
+  else $('eventWatch').textContent=pinning?plan.length?'Stand here and start':'Stand here':plan.length?'Add':'Cast'
+  $('eventHint').textContent=pinning?'':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · Contact on landing':meteor()?hint[selected]+' · '+showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s approach from the ground':hint[selected]
   globalThis.godMode?.guide?.()
  }
+ let drawn=''
+ function drawPlan(){
+  const box=$('eventPlan'),key=plan.map(label).join('/')
+  if(key===drawn||typeof document==='undefined'||!document.createElement)return
+  drawn=key
+  box.replaceChildren(...plan.map((q,i)=>{
+   const b=document.createElement('button')
+   b.textContent=i+1+' '+label(q)+' ×'
+   b.setAttribute('aria-label','Take '+label(q)+' out of the plan')
+   b.onclick=()=>{if(!pinning)unplan(i)}
+   return b
+  }))
+ }
+ const alone=()=>plan.length===1&&plan[0].kind===1
+ // The plan outlives this panel. Changing the power, the brush or the menu
+ // must never lose what the player lined up.
  function setup(enabled){
-  staged.length=0
-  panel.hidden=!enabled;target=null;picking=true
+  if(solo)plan.length=0
+  checkPlan()
+  panel.hidden=!enabled;pinning=solo=false;picking=true
   if(controls)controls.clear()
   if(enabled)show()
  }
  function back(){
   if(controls)controls.clear()
-  if(target)target=null
-  else if(!picking)picking=true
-  else if(staged.length){
-   target=staged.pop();selected=target.kind-1;picking=false
-   ;({power,speed,harm,realEntry}=target)
-   if(target.count)salvo=target.count
-  }
+  if(pinning){
+   if(solo)plan.length=0
+   pinning=solo=false
+  }else if(!picking)picking=true
   else return false
   show();return true
  }
- function changeSpeed(){
-  const modes=meteor()?[0,1,2,4]:[1,2,4]
-  const next=modes[(modes.indexOf(meteor()&&realEntry?0:speed)+1)%modes.length]
+ function changeSpeed(step=1){
+  const real=pinning?alone():meteor(),modes=real?[0,1,2,4]:[1,2,4]
+  const next=modes[(modes.indexOf(real&&realEntry?0:speed)+step+modes.length)%modes.length]
   realEntry=next===0;speed=next||1;show()
  }
  levels.forEach((b,i)=>b.onclick=()=>{power=i+1;show()})
  function countBy(n){salvo=(salvo+4+n)%5+1;show()}
  bombCount.onclick=()=>countBy(1)
- $('eventSpeed').onclick=changeSpeed
+ $('eventSpeed').onclick=$('eventRate').onclick=()=>changeSpeed()
+ const changeOrder=()=>{together=!together;show()}
+ $('eventOrder').onclick=changeOrder
  $('eventHarm').onclick=()=>{harm=!harm;show()}
  $('eventEnd').onclick=$('eventStop').onclick=()=>{stop();show()}
+ // The ground route has two presses: one asks where to stand, one goes there.
+ // A plan starts on arrival. With none, whatever is already happening keeps
+ // running, and with nothing happening the disaster in hand is used.
  function pick([x,y],say,descend){
   if(picking)return choose(selected)
-  // The lookout freezes while navigating the map. A new valid site
-  // replaces that shot. Committed terrain and water keep their history.
-  if(target){
-   commit();descend();return
+  checkPlan()
+  if(pinning){descend();return}
+  if(!plan.length&&!running()){
+   if(!add([x,y],say,true))return
+   solo=true
+   globalThis.divine?.cast(names[selected])
   }
-  const plan=prepareShot(x,y,say)
-  if(!plan)return
-  if(event)stop()
-  target=plan
-  globalThis.divine?.cast(globalThis.worldEvents.options()[selected])
+  pinning=true
   show()
  }
  // The cursor label and every trigger share one answer about a site.
@@ -247,7 +343,7 @@ globalThis.worldEvents=(()=>{
   return selected===4&&water<.3?'Aim at open water':
    selected===3&&(water>.03||s.rain>.25)?'Choose dry land in fair weather':''
  }
- function prepareShot(x,y,say,quick=false){
+ function prepareShot(x,y,say,quick=false,room=Infinity){
   const reason=refusal(x,y)
   if(reason){say(reason);return null}
   const m=alpine.hydro(),kind=meteor()?1:selected+1,z=m.terrainLevel(x,y),water=m.waterDepth(x,y)
@@ -258,7 +354,7 @@ globalThis.worldEvents=(()=>{
    plan.duration??=airTime(realEntry)
    // Freeze the landing pattern when the target is set. Changing the
    // lookout alters the approach direction, never the footprint.
-   fragments(plan)
+   fragments(plan,undefined,room)
    if(!plan.shower){say('Choose open terrain away from buildings');return null}
   }
   return plan
@@ -271,24 +367,31 @@ globalThis.worldEvents=(()=>{
  // The first shot owns the shared clock. Hand it on when that shot is
  // removed while others from the same burst are still in the air.
  function remove(gone){
-  const rest=[event,...event.sites||[]].filter(q=>!gone(q))
+  const all=[event,...event.sites||[]],rest=all.filter(q=>!gone(q))
+  if(rest.length===all.length)return
   if(!rest.length)return stop()
+  if(all.some(q=>stormy(q)&&!rest.includes(q)))calm()
+  if(rest[0]!==event)rest[0].deposits=event.deposits
   const [main,...sites]=rest
   main.secondary=false;event=main;event.sites=sites
   sites.forEach(q=>delete q.sites)
  }
- // Strike from above without leaving the survey. Meteors and bombs can
- // overlap. Weather, waves and tremors share one sky, so a new one replaces
- // whatever is running.
+ function calm(){
+  delete s.eventStorm;shelved=null
+  if(event?.actor?.eventStorm)delete event.actor.eventStorm
+ }
+ // Strike from above without leaving the survey. Everything can overlap,
+ // except that a new storm or wave replaces the last one.
  function cast([x,y],say){
-  if(target||staged.length||picking)return false
-  const q=prepareShot(x,y,say,true)
+  if(pinning||plan.length||picking)return false
+  const free=event?.quick?alpine.hydro().showerCapacity()-bodies([event,...event.sites||[]].filter(q=>!over(q))):Infinity
+  const q=prepareShot(x,y,say,true,free)
   if(!q)return false
+  if(bodies([q])>free){say('Let one land first');return false}
   q.cast=++casts
   for(const p of parts(q))p.cast=q.cast
-  const overlap=event?.quick&&!event.shower&&event.kind<=2&&q.kind<=2&&!q.shower
-  if(overlap)remove(over)
-  if(overlap&&event){
+  if(event?.quick)remove(p=>over(p)||clash(p,q))
+  if(event?.quick){
    event.sites??=[]
    // A cloud stands for a minute and a half. The oldest makes room.
    if(event.sites.length+1>=castLimit){
@@ -297,7 +400,7 @@ globalThis.worldEvents=(()=>{
    }
    if(event.sites?.length+1>=castLimit){say('Let one land first');return false}
    const [a,b]=alpine.local(s)
-   q.secondary=true;prepare(q,a,b,true);event.sites.push(q)
+   q.secondary=true;prepare(q,a,b,true);(event.sites??=[]).push(q)
   }else{
    if(event)stop()
    queued=q;arrival(true)
@@ -320,20 +423,22 @@ globalThis.worldEvents=(()=>{
   remove(q=>q.cast===id);show()
  }
  function tune(edge,x,y,dt){
-  return !!(controls&&!target&&!picking&&controls.input(edge,x,y,dt))
+  return !!(controls&&!pinning&&!picking&&controls.input(edge,x,y,dt))
  }
  function pad(edge,activate){
-  if(edge[3]&&canStage()){addTarget();return true}
-  if(edge[3]&&event&&!event.quick){$('eventEnd').onclick();return true}
   if(edge[1])return back()
-  if(target&&edge[2]){launchOnMap();return true}
   if(edge[0]){if(picking)choose(selected);else activate();return true}
   if(picking)return false
-  if(!target){
-   if(selected===1&&(edge[14]||edge[15])){countBy(edge[15]?1:-1);return true}
-   if(edge[12]||edge[13]){power=Math.max(1,Math.min(5,power+(edge[12]?1:-1)));show();return true}
-   if(edge[2]||edge[10]){(edge[2]?$('eventSpeed'):$('eventHarm')).onclick();return true}
+  const side=+!!edge[15]-+!!edge[14],up=+!!edge[12]-+!!edge[13]
+  if(pinning){
+   if(edge[2]){launchOnMap();return true}
+   if(side&&plan.length>1)changeOrder()
+   if(up&&plan.length)changeSpeed(up)
+   return !!(edge[3]||side||up)
   }
+  if(side){if(selected===1)countBy(side);else changeSpeed(side);return true}
+  if(up){power=Math.max(1,Math.min(5,power+up));show();return true}
+  if(edge[10]){$('eventHarm').onclick();return true}
   return !!(edge[12]||edge[13]||edge[14]||edge[15])
  }
  // Share the actual tracked camera angles, including meteor lead, with
@@ -354,60 +459,113 @@ globalThis.worldEvents=(()=>{
   const high=q.z+dz*range+(q.kind===6||q.kind===8?28:0)-alpine.hydro().terrainLevel(x,y)-1.72
   return {direction:[dx,dy,dz],angles:aimAt(q.x+dx*range-x,q.y+dy*range-y,high,distance(x,y,q),range)}
  }
+ // How close is dangerous, how far back shows it well, and how high it stands.
+ const danger=q=>[0,1.8*q.r,3*q.r,1.8*q.r,1.2*q.r,0,28+9*q.power,0,28+9*q.power][q.kind]
+ const vantage=q=>[0,2.6*q.r+60,3.6*q.r+100,2.5*q.r+40,1.6*q.r+30,34*(2+q.power),260,60,300][q.kind]
+ const tall=q=>[0,.3*q.r,1.2*q.r,.5*q.r,8,3,60,0,40][q.kind]
+ const subjects=()=>plan.length?plan.flatMap(parts):running()?[event,...event.sites||[]].filter(q=>!q.gone).flatMap(parts):[]
+ function sees(m,x,y,q){
+  if(!tall(q))return true
+  const eye=m.terrainLevel(x,y)+1.72,top=q.z+tall(q)
+  for(let i=1;i<10;i++){
+   const f=i/10
+   if(m.terrainLevel(x+f*(q.x-x),y+f*(q.y-y))>eye+f*(top-eye))return false
+  }
+  return true
+ }
+ // A good first place for the pin: outside every danger, on dry land, with
+ // hills out of the way. It also says how high the map must be to show it all.
+ function suggest(){
+  const list=subjects(),m=alpine.hydro()
+  if(!list.length)return null
+  const cx=list.reduce((n,q)=>n+q.x,0)/list.length,cy=list.reduce((n,q)=>n+q.y,0)/list.length
+  // Look at the largest few. A shower has dozens of small ones.
+  const seen=[...list].sort((a,b)=>b.r-a.r).slice(0,8)
+  let best=null
+  for(let i=0;i<24;i++){
+   const a=i*Math.PI/12,u=Math.sin(a),v=Math.cos(a)
+   let far=20
+   for(const q of list){
+    const e=q.x-cx,n=q.y-cy,along=e*u+n*v,off=e*e+n*n-along*along,d=vantage(q)
+    if(d*d>off)far=Math.max(far,along+Math.sqrt(d*d-off))
+   }
+   for(const k of [1,1.25,1.6]){
+    const x=Math.round(cx+u*far*k),y=Math.round(cy+v*far*k)
+    const score=3*seen.filter(q=>sees(m,x,y,q)).length/seen.length+(m.waterDepth(x,y)>.05?0:1.5)-k
+    if(!best||score>best.score+.001)best={x,y,score}
+   }
+  }
+  const reach=Math.max(...list.map(q=>Math.abs(q.x-best.x)*.8+Math.abs(q.y-best.y)*1.1+q.r))
+  return {x:best.x,y:best.y,h:Math.max(60,reach*2)}
+ }
+ // First thing to look at from a place: the next one to land.
+ function facing(x,y){
+  const q=plan[0]||subject()
+  if(!q)return null
+  return [Math.atan2(q.x-x,q.y-y),0]
+ }
+ function verdict(x,y){
+  const list=subjects()
+  if(!list.length)return ['Nothing is happening here now',false]
+  const near=list.reduce((a,b)=>distance(x,y,a)-danger(a)<distance(x,y,b)-danger(b)?a:b),d=distance(x,y,near)
+  const away=(d>=1000?(d/1000).toFixed(1)+' km':Math.round(d)+' m')+' from the '+label(near.fragment||near.wing?list.find(q=>q.children?.includes(near))||near:near).toLowerCase()
+  const inside=d<danger(near)
+  return [away+' · '+(inside?(harm?'You will be hurt here':'Right inside it'):alpine.hydro().waterDepth(x,y)>.65?'Hovering over water':'Safe distance'),inside]
+ }
  function marker(project,x,y){
-  if(panel.hidden)return
-  staged.forEach((site,i)=>{
-   ctx.save();ctx.strokeStyle='#99ffda';ctx.fillStyle='#99ffda';ctx.font='bold 16px system-ui'
-   for(const q of [site,...site.children||[]]){
+  const px=W/innerWidth
+  const text=(line,u,v,size,color)=>{
+   ctx.font='600 '+size*px+'px Space, system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+   ctx.fillStyle=color;ctx.fillText(line,u,v)
+  }
+  ctx.save()
+  plan.forEach((site,i)=>{
+   for(const q of parts(site)){
     const hit=project(q.x,q.y)
     if(!hit)continue
-    ctx.beginPath();ctx.arc(hit[0],hit[1],Math.max(9,q.r*hit[2]),0,Math.PI*2);ctx.stroke()
-    if(q===site)ctx.fillText(String(i+1),hit[0]-5,hit[1]+5)
+    ctx.beginPath();ctx.arc(hit[0],hit[1],Math.max((q===site?9:4)*px,q.r*hit[2]),0,Math.PI*2)
+    ctx.fillStyle='#ff982b22';ctx.fill();ctx.lineWidth=2*px;ctx.strokeStyle='#ffd78c';ctx.stroke()
+    if(q!==site)continue
+    if(pinning&&danger(q)*hit[2]>12*px){
+     ctx.setLineDash([7*px,6*px]);ctx.strokeStyle='#ff8d7bcc';ctx.beginPath()
+     ctx.arc(hit[0],hit[1],danger(q)*hit[2],0,Math.PI*2);ctx.stroke();ctx.setLineDash([])
+    }
+    if(plan.length>1||!solo){
+     ctx.beginPath();ctx.arc(hit[0],hit[1],12*px,0,Math.PI*2);ctx.fillStyle='#ffcf94';ctx.fill()
+     text(String(i+1),hit[0],hit[1]+.5*px,14,'#291e14')
+    }
+    ctx.lineJoin='round';ctx.lineWidth=4*px;ctx.strokeStyle='#071c2bd9';ctx.font='600 '+12*px+'px Space, system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.strokeText(label(q),hit[0],hit[1]+24*px);text(label(q),hit[0],hit[1]+24*px,12,'#ffe6c4')
    }
-   ctx.restore()
   })
-  if(!target)return
-  const {kind,r}=target,d=distance(x,y,target),p=project(target.x,target.y)
-  $('eventHint').textContent=names[selected]+' · '+Math.round(d)+' m away · '+(d>48*(2+power)&&kind===5?'Move closer for waves':d<r?'Inside target':'Lookout')
-  const start=project(x,y,1.72)
-  if(!start)return
-  const range=kind===1?entryRange:0
-  const [yaw,pitch]=lookout(target,x,y,range).angles
-  const deg=180/Math.PI,az=Math.round(360+yaw*deg)%360
-  $('eventHint').textContent+=' · '+(kind===1?'First look ':'Facing ')+az+'° '+(pitch<0?'↑':'↓')+Math.round(Math.abs(pitch)*deg)+'°'
-  // Project the corners of the observer's frustum into the map. The
-  // gold line is the eventual target, cyan is the initial view.
-  const len=Math.min(32000,Math.max(1,145/Math.max(.00001,start[2])))
-  const z=alpine.hydro().terrainLevel(x,y)+1.72,half=.6175*(s.lens||1)
-  const ray=(side,rise)=>{
-   const run=(Math.cos(pitch)+rise*Math.sin(pitch))*len
-   const u=x+run*Math.sin(yaw)+side*len*Math.cos(yaw),v=y+run*Math.cos(yaw)-side*len*Math.sin(yaw)
-   const altitude=z+len*(-Math.sin(pitch)+rise*Math.cos(pitch))
-   return project(u,v,altitude-alpine.hydro().terrainLevel(u,v))
-  }
-  const w=half*W/H,corners=[ray(-w,half),ray(w,half),ray(w,-half),ray(-w,-half)]
-  const center=ray(0,0)
-  ctx.save()
-  ctx.lineWidth=1.35;ctx.strokeStyle='#89f6e3ac';ctx.fillStyle='#57fbd411'
-  for(let i=0;i<4;i++){
-   const a=corners[i],b=corners[(i+1)%4]
-   if(!a||!b)continue
-   ctx.beginPath();ctx.moveTo(start[0],start[1]);ctx.lineTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.closePath();ctx.fill();ctx.stroke()
-  }
-  if(center){
-   ctx.beginPath();ctx.moveTo(start[0],start[1]);ctx.lineTo(center[0],center[1]);ctx.strokeStyle='#bbfff5';ctx.stroke()
-   ctx.beginPath();ctx.arc(center[0],center[1],4,0,2*Math.PI);ctx.fillStyle='#bbfff5';ctx.fill()
+  const foot=pinning&&project(x,y)
+  if(foot){
+   const [u,v]=foot,list=subjects(),q=plan[0]||subject(),at=q&&project(q.x,q.y)
+   // What the player will look at first, as wide as their view.
+   if(at){
+    const a=Math.atan2(at[1]-v,at[0]-u),half=Math.atan(.6175*(s.lens||1)*W/H),size=130*px
+    const glow=ctx.createRadialGradient(u,v,0,u,v,size)
+    glow.addColorStop(0,'#8bffe39c');glow.addColorStop(1,'#8bffe300')
+    ctx.beginPath();ctx.moveTo(u,v);ctx.arc(u,v,size,a-half,a+half);ctx.closePath();ctx.fillStyle=glow;ctx.fill()
+    ctx.setLineDash([6*px,6*px]);ctx.lineWidth=1.5*px;ctx.strokeStyle='#d8fff4cc'
+    ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(at[0],at[1]);ctx.stroke();ctx.setLineDash([])
+   }
+   const [line,bad]=verdict(x,y),tint=bad?'#ff9c86':'#7df7d8'
+   ctx.beginPath();ctx.ellipse(u,v,11*px,4.5*px,0,0,Math.PI*2);ctx.fillStyle='#03182699';ctx.fill()
+   // A map pin with a person in it. Its tip is exactly where they will stand.
+   const r=19*px,top=v-46*px
+   ctx.beginPath();ctx.moveTo(u,v)
+   ctx.quadraticCurveTo(u-4*px,v-14*px,u-.86*r,top+.52*r);ctx.arc(u,top,r,Math.PI*.83,Math.PI*2.17)
+   ctx.quadraticCurveTo(u+4*px,v-14*px,u,v);ctx.closePath()
+   ctx.fillStyle=tint;ctx.fill();ctx.lineWidth=2.5*px;ctx.strokeStyle='#04202f';ctx.stroke()
+   ctx.fillStyle='#04202f';ctx.beginPath();ctx.arc(u,top-6*px,5*px,0,Math.PI*2);ctx.fill()
+   ctx.beginPath();ctx.arc(u,top+10.5*px,9*px,Math.PI,0);ctx.fill()
+   ctx.font='600 '+13*px+'px Space, system-ui'
+   const w=ctx.measureText(line).width+22*px,y0=top-r-20*px
+   ctx.fillStyle='#071c2be6';ctx.beginPath();ctx.roundRect(u-w/2,y0-13*px,w,26*px,12*px);ctx.fill()
+   text(line,u,y0+.5*px,13,tint)
   }
   ctx.restore()
-  if(!p)return
-  ctx.save()
-  ctx.lineWidth=2;ctx.strokeStyle='#ffd78c';ctx.fillStyle='#ff982b28'
-  ctx.beginPath();ctx.arc(p[0],p[1],Math.max(6,r*p[2]),0,Math.PI*2);ctx.fill();ctx.stroke()
-  for(const q of target.children||[]){
-   const hit=project(q.x,q.y)
-   if(hit){ctx.beginPath();ctx.arc(hit[0],hit[1],Math.max(4,q.r*hit[2]),0,Math.PI*2);ctx.fill();ctx.stroke()}
-  }
-  ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(start[0],start[1]);ctx.stroke();ctx.restore()
  }
  // Ambient strikes use elapsed solo play time, never wall time or a
  // calendar skip. Do no terrain sampling at all between opportunities.
@@ -448,7 +606,7 @@ globalThis.worldEvents=(()=>{
   return hi-lo>24
  }
  function ambient(actor,seconds){
-  if(!enabled||target||queued||!actor.walk||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||actor.swim||actor.rover||
+  if(!enabled||plan.length||queued||!actor.walk||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||actor.swim||actor.rover||
     room||globalThis.fieldSession||globalThis.godMode?.active||globalThis.garden?.activeRate&&!garden.activeRate('clockNormal'))return
   due-=seconds
   if(due>0)return
@@ -471,8 +629,8 @@ globalThis.worldEvents=(()=>{
  }
  // Leading fragments follow nearby paths and hit in a staggered fan.
  // The main body lands last so a later edit cannot kill its water surge.
- function fragments(q,areas=exclusions()){
-  const m=alpine.hydro(),n=q.wild?3:Math.min(showerCount[q.power],m.showerCapacity())-1
+ function fragments(q,areas=exclusions(),room=Infinity){
+  const m=alpine.hydro(),n=q.wild?3:Math.min(showerCount[q.power],m.showerCapacity(),room)-1
   const spread=q.wild?90:q.r*1.55
   q.children=[]
   const rotation=Math.random()*2*Math.PI
@@ -497,7 +655,8 @@ globalThis.worldEvents=(()=>{
   q.time=-q.duration
   const start=q.quick?castTime:q.realEntry?40:10,step=(q.duration-start)/count
   q.children.forEach((child,i)=>{
-   child.duration=start+(i+.35*Math.random())*step
+   child.i2=i;child.wait=.35*Math.random()
+   child.duration=start+(i+child.wait)*step
    child.time=-child.duration
   })
  }
@@ -512,14 +671,13 @@ globalThis.worldEvents=(()=>{
   }
  }
  function launchOnMap(){
-  if(!target||picking)return
-  commit()
+  if(!pinning||!commit(true))return
   arrival(true)
   show()
  }
  $('eventMap').onclick=launchOnMap
  function arrival(onMap=false){
-  if(!queued)return
+  if(!queued)return adopt()
   const q=event=queued;queued=null
   const [x,y]=alpine.local(s)
   for(const site of q.sites||[]){
@@ -528,20 +686,42 @@ globalThis.worldEvents=(()=>{
   }
   prepare(q,x,y,onMap)
   if(!onMap){
-   s.third=false;s.yaw=q.heading;s.tilt=-.04;s.walkOrbit=0
+   const first=order()[0]
+   first.aim=q.follow=true
+   s.third=false;s.yaw=first.heading;s.tilt=-.04;s.walkOrbit=0
    firstPerson=true
   }
   live.hidden=false
-  if(q.kind===1||q.kind===2){alpine.warmBlasts?.();if(typeof ac!=='undefined')globalThis.blastAudio?.warm(ac)}
+  if([q,...q.sites||[]].some(q=>q.kind===1||q.kind===2)){alpine.warmBlasts?.();if(typeof ac!=='undefined')globalThis.blastAudio?.warm(ac)}
   step(s,0)
  }
+ // Going down to watch replaces the player object. What is already running
+ // carries on around the new one.
+ function adopt(){
+  pinning=solo=false
+  const old=event?.actor
+  if(!old||old===s||(old.body||0)!==(s.body||0))return
+  for(const q of [event,...event.sites||[]])q.actor=s
+  if(old.eventStorm){s.eventStorm=old.eventStorm;delete old.eventStorm}
+ }
+ const sites=()=>event?[event,...event.sites||[]]:[]
+ const order=()=>sites().filter(q=>!q.gone).sort((a,b)=>b.time-a.time)
+ // The one to watch: the next to land, and each one for a moment after.
+ const subject=()=>order().find(q=>q.time<3.2)||event
+ function follow(){
+  if(!event.follow||!event.sites)return
+  const now=sites().find(q=>q.aim),next=order().find(q=>q.time<3.2)
+  if(!next||next===now||next.watched)return
+  if(now)now.aim=false
+  next.aim=next.watched=true;next.yaw=null;next.ease=0
+ }
  function prepare(q,x,y,onMap){
-  q.actor=s;q.onMap=onMap;q.aim=!onMap&&!q.secondary;q.heading=Math.atan2(q.x-x,q.y-y)
+  q.actor=s;q.onMap=onMap;q.aim=false;q.heading=Math.atan2(q.x-x,q.y-y)
   if(q.kind===1){
    q.scale=500
    q.duration??=airTime(q.realEntry)
   }
-  q.time=q.kind===1?-q.duration:q.kind===2?q.time:q.quick?-.6:-2.5
+  q.time=q.kind===1?-q.duration:q.kind===2?q.time:q.at!=null?-q.at:q.quick?-.6:-2.5
   orient(q,x,y)
  }
  // While suspended the strike keeps its clock and leaves the scene. A storm
@@ -565,8 +745,7 @@ globalThis.worldEvents=(()=>{
  }
  function stop(){
   shelved=null
-  staged.length=0
-  queued=target=null
+  queued=null
   if(!event)return
   const q=event
   q.time=100
@@ -581,7 +760,7 @@ globalThis.worldEvents=(()=>{
    const id=forge.godEdit(x,y,r,44,null,true)
    if(!id)return false
    if(q.cast)globalThis.godMode?.record?.(id,q.cast)
-   if(event.shower)(event.deposits??=new Set()).add(id)
+   if(event.shower||event.sites)(event.deposits??=new Set()).add(id)
    if(q.water>=.3&&!q.fragment)m.startSurge(x,y,power,speed)
   }
   if(kind===3){
@@ -625,12 +804,18 @@ globalThis.worldEvents=(()=>{
   if(actor!==main.actor||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||!actor.walk&&!main.onMap||room||main.wild&&globalThis.fieldSession)return stop()
   if(suspended)return
   const m=alpine.hydro(),[x,y]=alpine.local(actor)
-  const groups=main.sites?[main,...main.sites]:[main]
+  // One body opens the engine's list and the rest join it, so begin with one
+  // that has a shape. Weather, waves and tremors have none.
+  const solidFirst=q=>q.kind>=1&&q.kind<=3?0:1
+  const groups=sites().sort((a,b)=>solidFirst(a)-solidFirst(b))
+  lead=groups[0]
   if(main.sites)m.eventPose(0,0,0,0,0,0,0,0,0)
+  follow()
   for(const site of groups){
    const dt=seconds*site.speed
    if(!site.gone)advance(site,actor,m,x,y,dt)
    if(!event)return
+   if(main.sites&&stormy(site)&&!site.passed&&finished(site)){site.passed=true;calm()}
    for(const child of site.children||[]){
     if(!child.gone)advance(child,actor,m,x,y,dt)
     if(!event)return
@@ -647,16 +832,17 @@ globalThis.worldEvents=(()=>{
    }
    main.boom=null
   }
-  const {time:t,kind,speed,harm}=main
-  const title=kind===2?main.yieldLabel+' × '+main.count+' · '+(main.age<0?'Inbound':t<0?canopyAt(main.age)>.5?'Chute open':'Released':main.heard?'Impact':'Shock wave'):(main.wild?'Wild ':'')+(main.shower?names[8]+' × '+(1+main.children.length):names[kind-1])
-  $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,main))+' m')+
-   (main.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))+
-   strikeTime(main)
+  const q=subject(),{time:t,kind,speed,harm}=q,more=groups.filter(p=>p!==q&&p.time<0).length
+  const title=kind===2?q.yieldLabel+' × '+q.count+' · '+(q.age<0?'Inbound':t<0?canopyAt(q.age)>.5?'Chute open':'Released':q.heard?'Impact':'Shock wave'):(q.wild?'Wild ':'')+(q.shower?names[8]+' × '+(1+q.children.length):names[kind-1])
+  $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,q))+' m')+(more?'  ·  '+more+' more to come':'')+
+   (q.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))+
+   strikeTime(q)
   if(groups.every(over)){
    stop()
    if(!panel.hidden)show()
   }
  }
+ let lead=null
  // A front reached the player. A weaker one never cuts a strong shake short.
  function shaken(main,strength){
   const left=main.kickAt==null?0:main.kickStrength*Math.exp((main.kickAt-main.time)/main.speed/1.4)
@@ -706,12 +892,15 @@ globalThis.worldEvents=(()=>{
   const high=ground+dz*toward+(storm?28:kind===3?Math.min(1,Math.max(0,t))*r*.4:lift)
   if(q.aim){
    // Any deliberate look input releases tracking immediately.
-   if(q.yaw!=null&&(Math.abs(Math.sin((actor.yaw-q.yaw)/2))>.003||Math.abs(actor.tilt-q.pitch)>.006))q.aim=false
+   if(q.yaw!=null&&(Math.abs(Math.sin((actor.yaw-q.yaw)/2))>.003||Math.abs(actor.tilt-q.pitch)>.006))q.aim=event.follow=false
    else{
     // Frame the destination slightly ahead of the fireball. Lead
     // decays at contact so the view arrives at the crater with it.
     const [facing,tilt]=aimAt(east,north+(drop?.[1]||0),high+(drop?.[2]||0),d,toward,toward?-t/q.duration:0)
-    const k=prev===t||kind===1?1:1-Math.exp(-(drop?24:12)*dt),angle=facing-actor.yaw
+    // Turn to a new subject like a head would, then keep up with it.
+    const turning=q.ease<1.6
+    if(turning)q.ease+=dt/q.speed
+    const k=turning?1-Math.exp(-(2.5+12*q.ease)*dt/q.speed):prev===t||kind===1?1:1-Math.exp(-(drop?24:12)*dt),angle=facing-actor.yaw
     actor.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*k
     actor.tilt+=(tilt-actor.tilt)*k
     actor.tilt=Math.max(-1.4,Math.min(1.4,actor.tilt))
@@ -720,7 +909,7 @@ globalThis.worldEvents=(()=>{
   }
   if(t>(kind===2?29:1.2)&&kind!==6)q.aim=false
   const path=drop||q.direction,rangeArg=kind===2&&t<12?q.height:toward
-  if(q.fragment||q.wing||q.secondary)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)
+  if(q!==lead){if(kind<=3)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)}
   else m.eventPose(kind===8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
   if(kind===2&&rangeArg)m.eventPlane(planeAlong(q)*q.approach-(q.planeOffset||0),q.approach,canopyAt(q.age))
   const range=Math.hypot(d,ground)
@@ -771,7 +960,7 @@ globalThis.worldEvents=(()=>{
  // as the mesh, including shoulder offset and the moving dust front.
  function guide(p){
   if(hidden||paused||p.mirror||(p.body||0)!==(globalThis.groundId||0)||p.h>1200||globalThis.godMode?.active)return
-  const q=event,storm=alpine.stormTarget
+  const q=event&&subject(),storm=alpine.stormTarget
   if(!q&&!storm)return
   let x,y,z,label
   if(storm&&(!q||(q.kind===6||q.kind===8)&&q.time>=0)){
@@ -1062,11 +1251,11 @@ globalThis.worldEvents=(()=>{
     ctx.restore()
    }
   }
-  if(main.kickAt!=null){
-   const dt=(main.time-main.kickAt)/main.speed
+  if(event.kickAt!=null){
+   const dt=(event.time-event.kickAt)/event.speed
    if(dt>=.68)return
    ctx.save()
-   ctx.globalAlpha=(softFlash?.06:.22)*main.kickStrength*Math.exp(-dt*6)
+   ctx.globalAlpha=(softFlash?.06:.22)*event.kickStrength*Math.exp(-dt*6)
    ctx.fillStyle=main.water>=.3?'#d2f2ff':'#edd1a7'
    ctx.fillRect(0,0,W,H);ctx.restore()
   }
@@ -1351,9 +1540,10 @@ globalThis.worldEvents=(()=>{
   },
   get activity(){
    if(!event)return ''
+   if(event.sites?.length)return 1+event.sites.length+' disasters'
    if(event.shower)return names[8]
    if(event.kind===1)return event.time<0?'Meteor incoming':'Meteor impact'
    return names[event.kind-1]
   },
-  get canStage(){return !!canStage()},guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get planning(){return !!staged.length},options:()=>staged.length?names.slice(0,2):names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,refusal,arrival,lookout,marker,atmosphere,step,stop,hold,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return !suspended&&event?.kind===1&&event.aim},get watchingBlast(){return !suspended&&event?.kind===2&&event.aim}}
+guide,exposure,kick,back,tune,add,unplan,commit,suggest,facing,adopt,browse(){picking=true;show()},clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get running(){return running()},get planning(){return plan.length},get alone(){return plan.length<2},forget(){plan.length=0;pinning=solo=false},options:()=>names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,refusal,arrival,lookout,marker,atmosphere,step,stop,hold,get radius(){return radius()},get locked(){return pinning},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return !suspended&&sites().some(q=>q.kind===1&&q.aim)},get watchingBlast(){return !suspended&&sites().some(q=>q.kind===2&&q.aim)}}
 })()

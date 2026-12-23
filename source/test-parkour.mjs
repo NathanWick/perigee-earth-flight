@@ -38,7 +38,7 @@ let held=0,moves=go(1.5,F,()=>{
 })
 assert.deepEqual(moves.map(a=>a.kind),['climb']);assert(held>10)
 near(eye(),G+1+1.72);assert(spot()[1]>Y+.3&&!s.jump&&!s.scramble)
-assert(moves[0].time<.75,'a climb stays quick: '+moves[0].time)
+assert(moves[0].time<1.1,'a climb stays quick: '+moves[0].time)
 place(X-10,Y-1.5);assert.equal(go(1.5,F).length,0);assert(spot()[1]<Y,'two metres is a wall')
 // Backing or sidling into it does nothing new.
 place(X,Y-1.5,undefined,Math.PI);assert.equal(go(1.2,{forward:-1}).length,0)
@@ -52,9 +52,18 @@ const rail=y=>assert(game.forge.campEdit(0,0,[4,0,400,14,0x70432a,0,y*1000,Math.
 rail(-32)
 for(const [c,back] of [[F,1.3],[R,6]]){
  place(0,-32-back);const at=spot()[1]
- moves=go(2,c,()=>spot()[1]>-31&&!s.scramble)
+ moves=go(2,c,()=>{
+  const a=s.scramble
+  // Hips and boots pass above the rail, never through it.
+  if(a&&a.go>a.edge-.14&&a.go<a.far+.14){
+   assert(a.lift+.86>a.crest-a.feet+.12,'hips clear the rail '+a.lift)
+   for(const b of parkour.limbs(s).boots)if(a.go+b[0]>a.edge-.1&&a.go+b[0]<a.far+.1)assert(a.lift+1.72+b[2]>a.crest-a.feet+.05,'boots clear the rail '+b)
+  }
+  return spot()[1]>-31&&!a
+ })
+ assert(moves[0].time>.6,'a vault takes its time '+moves[0].time)
  assert.deepEqual(moves.map(a=>a.kind),['vault'],c.boost?'run':'walk')
- assert(spot()[1]>-31.3);near(eye(),m.footing(...spot(),eye()-1)+1.72,.12);assert(s.v>(c===F?2.5:7),'speed after the vault '+s.v)
+ assert(spot()[1]>-31.3);near(eye(),m.footing(...spot(),eye()-1)+1.72,.12);assert(s.v>(c===F?2.5:5),'speed after the vault '+s.v)
 }
 place(0,-33.3);s.ducking=true;for(let i=0;i<60;i++)game.walkStep(s,{});assert.equal(go(1,F).length,0);s.ducking=false;s.crouch=0 // goes under it
 // Flight cuts in halfway without losing height.

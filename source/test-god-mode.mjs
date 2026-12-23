@@ -85,7 +85,7 @@ for(const sign of [-1,1]){
  const p=godMode.camera
  godMode.pad({4:true},{4:true},0,0,.016);run(1)
  assert.equal(godMode.camera.h,p.h);assert.equal(p.lat,godMode.camera.lat)
- assert(!$('godBar').hidden&&$('godRing').hidden)
+ assert.equal(godMode.camera.h,p.h);assert(!$('godBar').hidden&&!$('godRing').hidden&&godMode.armed,'the hands come out over the same view')
  $('earthTools').onclick();$('godTools').children[0].onclick();run(1)
  assert(!$('godRing').hidden)
  assert.equal(godMode.camera.chartEast,1)
@@ -129,8 +129,21 @@ godMode.pad({11:true},[],0,0,.016);run(1)
 assert.equal(godMode.camera.pitch,Math.PI/2)
 assert.equal(godMode.camera.lon,target)
 assert.equal(godMode.camera.yaw,0)
+{
+ // Held, RB gives the D-pad to Clouds and Fly here and never changes the tool.
+ let shown='true'
+ $('godClouds').setAttribute=(_,v)=>shown=v
+ const tool=$('godSection').textContent,sky=()=>shown,before=sky()
+ const chord=()=>{godMode.pad({5:true},{5:true},0,0,.016);godMode.pad({13:true},{5:true,13:true},0,0,.016);godMode.pad([],[],0,0,.016);run(1)}
+ chord();assert.notEqual(sky(),before);chord();assert.equal(sky(),before)
+ assert.equal($('godSection').textContent,tool)
+ assert.deepEqual(['godFly','godClouds'].map(godMode.button),['RB + ↑','RB + ↓'])
+}
 const original=m.terrainLevel(0,128)
-godMode.pad({7:true},{7:true},0,0,.016);run(2)
+godMode.pad({7:true},{7:true},0,0,.016);run(8);godMode.pad([],[],0,0,.016);run(1)
+$('godUndo').onclick();run(20)
+assert.equal(forge.history().length,0,'R2 never uses a power')
+godMode.pad({0:true},[],0,0,.016);run(2)
 assert.equal(forge.history().length,0,'no excavation before impact')
 $('godUndo').onclick();run(4)
 assert.equal(forge.history().length,0,'cancel in flight')
@@ -169,17 +182,15 @@ player.third=true
 godMode.enter();run(41)
 assert($('godTabs').hidden&&!$('terrainDock').hidden,'the last power is ready on entry')
 {
- // With a power in hand LT alone zooms out. The right stick under LT
- // steers both ways, and RT stays with the power.
- const pull=(n,look=0,btn={6:true})=>{for(let i=0;i<n;i++){godMode.pad([],btn,0,0,.1,0,look);godMode.frame(.1)}run(60);return godMode.camera.h}
- const from=godMode.camera.h,out=pull(5)
- assert(out>from*2,'LT alone zooms out with a power in hand')
- assert(pull(5,-1)<out*.6,'LT with the stick up zooms back in')
- const still=godMode.camera.h
- assert.equal(pull(5,-1,{}),still,'the stick alone does not zoom')
- assert(pull(5,1)>still*2,'LT with the stick down zooms out')
+ // The triggers zoom with a power in hand exactly as they do without one.
+ const pull=(n,btn)=>{for(let i=0;i<n;i++){godMode.pad([],btn,0,0,.1);godMode.frame(.1)}run(60);return godMode.camera.h}
+ const from=godMode.camera.h,out=pull(5,{6:true})
+ assert(out>from*2,'LT zooms out with a power in hand')
+ assert(Math.abs(pull(5,{7:true})/from-1)<.05,'RT zooms back in')
+ assert.equal(forge.history().length,0,'and uses nothing')
+ assert(Math.abs(pull(5,{6:true,7:true})/from-1)<.05,'both together cancel out')
  assert($('godTabs').hidden&&!$('terrainDock').hidden,'zooming keeps the power in hand')
- assert.equal(pull(120),11000000,'zoom out reaches the whole planet')
+ assert.equal(pull(120,{6:true}),11000000,'zoom out reaches the whole planet')
  $('godBack').onclick();run(44);godMode.enter();run(41)
 }
 $('godParent').onclick();$('godParent').onclick()
