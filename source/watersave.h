@@ -21,11 +21,15 @@ struct Row{int x,y;float a,b,c,d,e,f;};
 constexpr int capacity=N*64;
 Row rows[capacity];
 API(waterPort) Row* port(){return rows;}
-API(waterWork) int work(){
- update();passage::refresh();
+// Read-only HUD snapshot. Never trigger a survey from a status label.
+API(waterSignals) int signals(){
  return (surge::active||regions::active||movingCount||shelf::previous||shelf::filling()?1:0)|(reach::active?2:0)|
   (passage::inFlight||(passage::finite&&passage::quiet<30)?4:0)|
   (flood::awake||flood::count?8:0)|((limited||reach::clipped||flood::limited)?16:0);
+}
+API(waterWork) int work(){
+ update();passage::refresh();
+ return signals();
 }
 API(waterTravel) float distance(){
  float d=0;for(int i=0;i<reach::count;i++)d=mx(d,reach::sources[i].span);
@@ -89,11 +93,15 @@ API(saveWater) int write(int k){
   }
  }else if(k==6&&flood::on){
   for(int j=0;j<flood::used*64;j++){
-   auto &p=flood::pool[j];if(p.water<=0&&!p.natural)continue;
+   auto &p=flood::pool[j];if(p.water<=0&&!p.natural&&!p.soil)continue;
    auto &a=flood::patches[j>>6];
-   rows[len++]={a.x*8+(j&7),a.y*8+((j>>3)&7),p.water,p.u,p.v,p.natural,float(p.deep)};
+   rows[len++]={a.x*8+(j&7),a.y*8+((j>>3)&7),p.water,p.u,p.v,p.natural,p.deep?1.f+p.age:-p.age,p.soil};
   }
  }else if(k==7&&flood::on){
+  // Radius zero is metadata, never an emitter. Preserve the old eight
+  // blocks and all legacy release rows (radius >= 1).
+  if(flood::absorbed||flood::soilClock)
+   rows[len++]={0,0,0,float(flood::absorbed),float(flood::soilClock)};
   for(int j=0;j<flood::count;j++){
    auto &s=flood::sources[j];rows[len++]={s.x,s.y,s.radius,s.amount,s.perTick};
   }
@@ -213,13 +221,22 @@ API(loadWater) int read(int k,int len){
    if(!flood::on||r.a<0||r.a>1.e6f)return 0;
    int i=flood::id(x,y,true);if(i<0)return 0;
    auto &p=flood::pool[i];p.water=r.a;p.u=r.b;p.v=r.c;
+   // Positive e still denotes a deep cell. A negative value records
+   // residence time in a shallow film. Old rows have zero spare depth.
+   p.age=mn(flood::soakTime,mx(0,r.e>0?r.e-1:-r.e));p.soil=mn(flood::film,mx(0,r.f));
+   flood::drying|=p.soil>0;
+   flood::checkFilms|=p.water>0&&p.water<=flood::film;
    if((r.d>0||r.e>0)&&!p.deep){
     if(r.d>0)p.natural=flood::standingDepth(x,y);
     p.deep=true;flood::lakeCells[flood::lakeCount++]=i;flood::regroup=true;
    }
-   if(!p.natural)flood::list(i);
+   if(!p.natural&&p.water>0)flood::list(i);
    flood::patches[i>>6].stamp=epoch+1;
   }else if(k==7){
+   if(!r.a&&flood::on&&!j){
+    if(!(r.b>=0&&r.b<1e15f&&r.c>=0&&r.c<=900))return 0;
+    flood::absorbed=r.b;flood::soilClock=r.c;continue;
+   }
    if(!flood::on||flood::count>=12||r.a<1||r.a>9||r.b<0||r.b>3001||r.c<=0||r.c>24)return 0;
    int b=int(r.a);
    for(int j=-b;j<=b;j++)for(int i=-b;i<=b;i++)if(flood::id(x+i,y+j,true)<0)return 0;

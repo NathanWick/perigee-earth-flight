@@ -2440,7 +2440,7 @@ const alpine=(()=>{
     if(m.worldRevision()!==waterRevision)waterDebt=0
     while(waterDebt>1e-9){
      const step=Math.min(.25,waterDebt)
-     if(!m.flowLocal(step)){waterDebt=0;break}
+     if(!m.flowLocal(step)){m.ageFloodSoil?.(waterDebt-step);waterDebt=0;break}
      waterDebt-=step
      if(performance.now()-start>=10)break
     }
@@ -2490,7 +2490,7 @@ const alpine=(()=>{
     const budget=Math.min(16,Math.max(5,dt*500))
     for(let i=0;i<256&&waterDebt>1e-9;i++){
      const step=Math.min(.25,waterDebt)
-     if(!m.flowLocal(step)){waterDebt=0;break}
+     if(!m.flowLocal(step)){m.ageFloodSoil?.(waterDebt-step);waterDebt=0;break}
      waterDebt-=step
      if(performance.now()-mark>=budget)break
     }
@@ -2504,6 +2504,7 @@ const alpine=(()=>{
      result=m.flowStep(step);waterDebt-=step
      globalThis.fieldStation?.tick?.(step)
      if(waterDebt>0&&!globalThis.fieldSession&&m.waterWork&&!(m.waterWork()&15)){
+      m.ageFloodSoil?.(waterDebt)
       waterDebt=0;break
      }
     }

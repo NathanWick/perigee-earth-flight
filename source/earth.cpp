@@ -753,6 +753,10 @@ struct WaterPaint{
   // Lay down snow after biome, farm and exposure pigments, before water.
   // Stable ground-space texture breaks a retreating pack into patches.
   if(flow.depth<=.001f){
+   if(live&&runoff::flood::drying){
+    float damp=runoff::flood::soilWetness(fl(x+.5f),fl(y+.5f));
+    color=color*(1-.25f*damp);diffuse=diffuse*(1-.32f*damp);
+   }
    float cover=live?winterCover(x,y,z):sm(0,.035f,runoff::precipitation::snowDepth(x,y));
    if(cover>0){
     cover=snowPatch(cover,a,b,n.z);
@@ -1140,7 +1144,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  }
  if(fresh)v.excluded=0;
  U flow=0;
- if(regional||runoff::flood::on||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout))
+ if(regional||runoff::flood::used||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout))
   flow=runoff::stamp(x,y,v.excluded,regional?&v.column:nullptr);
  bool changed=fresh||v.flow!=flow;
  // The water tint saturates at 4.5 m. Still update geometry on every
@@ -1274,7 +1278,7 @@ void terrain(bool streaming=false){
    // Sample at fixed chart addresses. At every shared boundary
    // the fine triangles become subdivisions of the exact parent surface.
    float factor=level==10?0:mx(collapse,sm(morph,N-2,dist));
-   if(!regolith::active&&(runoff::tiles||runoff::flood::on)&&step==1)factor*=1-bankMesh::weight(int(x),int(y));
+   if(!regolith::active&&(runoff::tiles||runoff::flood::used)&&step==1)factor*=1-bankMesh::weight(int(x),int(y));
    if(landing::blend&&step<=1)factor=mix(factor,step<1?1.f:0.f,landing::weight(x,y));
    float d=root(sq(dx*chartEast)+sq(dy));
    float along=front.x*dx*chartEast+front.y*dy+ab(front.z)*(ab(Z)+1800);

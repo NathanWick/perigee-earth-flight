@@ -17,7 +17,7 @@ bool active(int x,int y){
 // An inland laser cut can hold a finite pour without a river tile.
 // Resolve its edited metre grid too, including the dry shoulders.
 bool detailed(int x,int y){
- return active(x,y)||(runoff::flood::on&&runoff::footprint(x>>3,y>>3)>=0&&runoff::flood::id(x,y)>=0);
+ return active(x,y)||(runoff::flood::used&&runoff::footprint(x>>3,y>>3)>=0&&runoff::flood::id(x,y)>=0);
 }
 bool interior(int x,int y){
  return detailed(x,y)&&((x&7)||detailed(x-1,y))&&((y&7)||detailed(x,y-1))
@@ -32,7 +32,7 @@ float weight(int x,int y){
 bool refine(int x,int y,int span){
  if(h>=1320||span<=1||span>16||ab(x-X)>440+span||ab(y-Y)>440+span)return false;
  if(landing::blend&&mx(ab(x-landing::x),ab(y-landing::y))<13+span)return true;
- if(!runoff::tiles&&!runoff::flood::on)return false;
+ if(!runoff::tiles&&!runoff::flood::used)return false;
  for(int j=y;j<y+span;j+=8)for(int i=x;i<x+span;i+=8)
   if(detailed(i,j))return true;
  return false;
@@ -125,9 +125,9 @@ bool riverCell(float x,float y,float span){
   s={i,j,true,refine,local,route};
  }
  if(s.refine)return true;
- if(!runoff::tiles&&!runoff::flood::on)return false;
+ if(!runoff::tiles&&!runoff::flood::used)return false;
  if(runoff::river::lake::surface(x,y)>runoff::dry)return true;
- if(!runoff::flood::on&&!runoff::gridArea.overlaps(x,y,span/2))return false;
+ if(!runoff::flood::used&&!runoff::gridArea.overlaps(x,y,span/2))return false;
  for(int j=int(y-span/2);j<=y+span/2;j+=8)for(int i=int(x-span/2);i<=x+span/2;i+=8)
   if(active(i,j)||runoff::flood::stamp(i,j))return true;
  return false;

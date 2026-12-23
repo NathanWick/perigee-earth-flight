@@ -600,6 +600,16 @@ globalThis.atmosphere=(()=>{
   }
   ctx.restore()
  }
- return {get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
+ // Up to 48 weather packets. Report each active effect once, excluding
+ // background cloud cover, future emissions and settled deposits.
+ function appendActivity(labels){
+  for(const c of a.clouds){
+   if(c.start>a.time||!c.dust||c.loft)continue
+   const name=c.kind==='smoke'?'Smoke':c.kind==='ash'?'Volcanic ash':c.kind==='fallout'?'Blast plume':''
+   if(name&&!labels.includes(name))labels.push(name)
+  }
+  if(a.flows.length)labels.push('Runoff')
+ }
+ return {appendActivity,get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,visible}}}
 })()

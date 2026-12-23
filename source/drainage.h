@@ -45,7 +45,7 @@ namespace passage{
  bool snapshot();void restore();
  float volume();void clearDose();float mapDepth(int,int);
 }
-namespace flood{extern bool on;void rebed();bool discover(int,int);}
+namespace flood{extern int used;void rebed();bool discover(int,int);}
 // Keep a compact footprint for inland edits. Only connected waterways
 // need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
 struct Footprint{int x,y,next;bool idle;};
@@ -110,7 +110,7 @@ void regionalChange(int x,int y,int r){
   }
   if(blocked)changed(x,y,r);
  }
- if(flood::on)pending=true;
+ if(flood::used)pending=true;
  ++layout;++epoch;
 }
 void changed(int x,int y,int r){
@@ -123,7 +123,7 @@ void changed(int x,int y,int r){
   for(int k=0;k<4&&!connected;k++)if(get(i+dx[k],j+dy[k])>=0)connected=true;
   if(footprint(i,j,true)<0)connected=true;
  }
- if(!connected){pending|=flood::on;return;}
+ if(!connected){pending|=flood::used!=0;return;}
  pending=true;
  int n=0;
  auto activate=[&](int i,int j){
@@ -152,7 +152,7 @@ void touch(int x,int y){
  // Voxel strokes can open a shaft inside a sleeping lake, including
  // a finite pour outside the river grid. Rebuild its hydrostatic groups.
  if((tiles&&index(x,y)>=0)||shoreDistance(x,y)<0)changed(x,y,1);
- else if(flood::on)pending=true;
+ else if(flood::used)pending=true;
 }
 
 int neighbour(int i,int j){
@@ -461,6 +461,7 @@ API(flowCalendar) int flowCalendar(float seconds){
 int runFlow(float seconds,bool localOnly){
  if(!live)return 0;
  update();
+ flood::ageSoil(mn(.35f,seconds));
  if(surge::active&&seconds>0)surge::tick(mn(.35f,seconds));
  if(!localOnly){
   regional::step(mn(.35f,mx(0,seconds)));
@@ -470,7 +471,7 @@ int runFlow(float seconds,bool localOnly){
  // frame spans multiple ticks, an opening exchanges water each tick,
  // before the next one can read either side. Keep sleeping cells idle.
  passage::refresh();
- if(flood::on&&flood::lastEdit!=revision){
+ if(flood::used&&flood::lastEdit!=revision){
   if(!flood::distantEdit())flood::wake();
   flood::lastEdit=revision;
  }
@@ -544,7 +545,7 @@ int runFlow(float seconds,bool localOnly){
    else moving[out++]=i;
    if(n.level!=n.next){
     n.level=n.next;changed=true;
-    if(flood::on&&!flood::awake)flood::levelChanged(tile[i>>6].x*8+(i&7),tile[i>>6].y*8+((i>>3)&7));
+    if(flood::used&&!flood::awake)flood::levelChanged(tile[i>>6].x*8+(i&7),tile[i>>6].y*8+((i>>3)&7));
     tile[i>>6].stamp=epoch+1;
    }
   }
@@ -602,7 +603,7 @@ U stamp(float x,float y,U &excluded,Bed *bed=nullptr){
  U basin=basinStamp(x,y,bed);
  if(precipitation::rivers.at(x,y)>0)basin^=precipitation::stamp;
  if(surge::near(x,y))basin^=surge::stamp;
- if(!flood::on){
+ if(!flood::used){
   if(excluded==layout)return basin;
   if(!reach::count&&!gridArea.overlaps(x,y,0)&&!river::lake::bounds.overlaps(x,y,0)){
    excluded=layout;return basin;
@@ -614,7 +615,7 @@ U stamp(float x,float y,U &excluded,Bed *bed=nullptr){
  bool watch=a>=0||river::lake::bounds.overlaps(x,y,0);
  if(a<0&&watch&&river::lake::surface(x,y)>dry)mark^=epoch;
  if(reach::count)mark^=reach::wetStamp(x,y,watch);
- if(!watch&&!flood::on)excluded=layout;
+ if(!watch&&!flood::used)excluded=layout;
  return mark+basin;
 }
 
@@ -823,7 +824,7 @@ Sample columnSample(float x,float y,Bed *bed=nullptr,bool *poured=nullptr){
   }
   a.depth+=d;a.lift+=d;
  }
- if(!flood::on||busy)return a;
+ if(!flood::used||busy)return a;
  int i=fl(x),j=fl(y);
  float u=x-i,v=y-j;
  float rain=mix(mix(flood::water(i,j),flood::water(i+1,j),u),
@@ -855,7 +856,7 @@ Sample sample(float x,float y,Bed *bed=nullptr){
  // fractional samples on every other river and regional shoreline.
  bool poured=false;
  auto a=columnSample(x,y,bed,&poured);
- if(busy||a.depth<=0||(!tiles&&!flood::on))return a;
+ if(busy||a.depth<=0||(!tiles&&!flood::used))return a;
  int i=fl(x),j=fl(y);
  if((x==i&&y==j)||(!poured&&!gridArea.overlaps(x,y,1)))return a;
  float total=0,wet=0;
@@ -946,7 +947,7 @@ API(impounded) int impounded(float x,float y){
   float top=c?float(c->top):terrainZ(x,y);
   if((top<0&&regions::tide(x,y))||regional::surface(x,y)>top)return 1;
  }
- if(!tiles&&!flood::on)return 0;
+ if(!tiles&&!flood::used)return 0;
  if(pending)update();
  int k=flood::id(fl(x),fl(y));
  if(k>=0){

@@ -16,6 +16,12 @@ Inspect both simulation and rendering. The runner checks the actual water triang
 
 For each failure, report the location, elapsed simulation time, source type, measured levels and missing or extra geometry. Add a reproducer before changing the engine. Keep the multi-outlet, still-pool, water-mesh and persistence checks in `source/test-lake-outlets.mjs`, `source/test-still-pools.mjs`, `source/test-water-mesh.mjs` and `source/test-watersave.mjs` passing alongside these scenarios.
 
+## Finite spill and dry-down
+
+Run `node source/test-flood-soil.mjs`. A 12 L tin on the meadow leaves a dark patch that can water roots. Check reload, Hold and one day of elapsed time. Dry ground returns to its original map colour and releases its storage. The 120 m³ meadow spill and 3,000 m³ crater spill each travel over 35 m in the first 20 seconds. Both should stop surface work within 600 seconds. A deep pool remains in the crater. Check that the weather card drops “Flood leveling” even if smoke is still present.
+
+After emission completes, a standalone surface release with no other inputs or withdrawals should equal `floodVolume() + floodOut() + floodAbsorbed()` within floating point tolerance. The final term records cumulative infiltration. Soil drying never debits the liquid budget twice. Keep the engineered outlets, natural lake gauges and cave springs in the suite.
+
 ## River grade, obstructions and continuity
 
 Run `node source/test-river-continuity.mjs` with both the rebuilt engine and the flight textures from `node source/bake-flight.mjs`. The test finds the wet cross-section every 5 m through all four river reserves. At Frostcut Gorge the old southbound waterline rose from 7.0 m to 466.4 m between chart northings 2450 and 1850. Both locations still reported over 3 m of depth. Look south from (0, 2320) at 600 m above ground, then follow the channel at eye level from (45, 2110). The graded reach should remain visible into the level pool, with dry ground beyond its far bank. These pools are the ends of supplied reserve reaches without a surveyed downstream link. They use the river supply model and have no separate finite inventory.

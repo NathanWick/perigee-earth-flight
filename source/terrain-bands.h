@@ -37,7 +37,7 @@ bool reusable(const Border &b,int step){
  if(b.water!=runoff::epoch){
   if(b.extended||regions::active)return false;
   // Remote routes, overspill and finite releases can leave the grid.
-  if(runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::on)return false;
+  if(runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::used)return false;
   for(int i=0;i<runoff::tiles;i++){
    auto &a=runoff::tile[i];
    if(a.stamp>b.water&&!inside(a.x*8+4,a.y*8+4,6))return false;
@@ -66,7 +66,7 @@ void mark(int level){
  kept[id]={snap(double(X)+cameraTail.x,step),snap(double(Y)+cameraTail.y,step),N,
            revision,runoff::epoch,T,h,wet,snowSeason(),params[134],aspect,viewScale,chartEast,
            front,right,grove::star,true,
-           bool(regions::active||runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::on),radialTerrain};
+           bool(regions::active||runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::used),radialTerrain};
 }
 void finish(int *near){
  if(!enabled)return;

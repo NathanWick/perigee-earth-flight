@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 199
+## Start here · Build 200
+
+- The weather card samples world events, atmospheric plumes and read-only `waterSignals()` twice a second. Bit 8 means finite surface transport. Damp ground and sleeping pools keep no activity label. Bit 16 indicates a capacity limit, not motion.
+- A finite spill on exposed soil stops feeding sub-millimetre fronts. A sheet up to 4 cm deep stops spreading after 30 seconds of exposure, then soaks into the ground at 150 seconds. Drying takes at most 12 game hours and continues across calendar jumps. Root moisture and the flood map read the same soil store. Clear water resets the release ledger.
+- Run `node source/test-flood-soil.mjs` for the tin, meadow, crater, water balance, map and status row. Rebuild with `source/forge.sh` and run `npm run test:water` after changing the engine.
+
+## Build 199
 
 - Each crop in `public/garden.js` has a mature root radius in metres, a relative water draw and a tolerance. Each live neighbor contributes `draw × max(0, 1 − distance / (radius + neighborRadius))²`. The crop receives `1 / (1 + max(0, total − tolerance))` of the available soil water. Two radishes 22 cm either side of a third leave its full share intact. Four at that distance leave about 83%.
 - The seed ring previews the mature footprint. Visible roots expand with growth. Red indicates competition beyond the crop’s tolerance. Existing saves recalculate the shares from their living plants. Run `node source/test-farm.mjs` for mixed beds, density, planting previews and harvest recovery.

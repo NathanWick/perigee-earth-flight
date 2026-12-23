@@ -140,7 +140,10 @@ const waterLab=(()=>{
   pen.save();pen.translate(80+u-origin[0],80-v+origin[1]);pen.rotate(s.yaw)
   pen.beginPath();pen.moveTo(0,-6);pen.lineTo(-4,4);pen.lineTo(0,2);pen.lineTo(4,4);pen.closePath()
   pen.fillStyle='#ffdb8f';pen.strokeStyle='#182838';pen.stroke();pen.fill();pen.restore()
-  $('rainRead').textContent=m.floodLimited()?'Area full · Clear water':'N ↑  ·  '+m.floodVolume().toLocaleString('en-US',{maximumFractionDigits:1})+' m³ total'
+  const absorbed=m.floodAbsorbed?.()||0
+  const volume=v=>v.toLocaleString('en-US',{maximumFractionDigits:1})+' m³'
+  $('rainRead').textContent=m.floodLimited()?'Area full · Clear water':
+   'N ↑  ·  '+volume(m.floodVolume())+(absorbed>=.05?' · '+volume(absorbed)+' soaked in':' total')
  }
  function settings(){
   if(!paused)menu(true)

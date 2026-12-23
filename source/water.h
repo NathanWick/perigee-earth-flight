@@ -93,7 +93,7 @@ void garden(){
   if(d>19||count>vertexLimit-55000)continue;
   float depth=waterDepth(x,y);
   if(depth<1.4f||strata::cut(x,y)||ab(sculpt::offset(x,y))>.01f)continue;
-  if(runoff::flood::on&&runoff::flood::water(fl(x),fl(y))>0&&shoreDistance(x,y)>0)continue;
+  if(runoff::flood::used&&runoff::flood::water(fl(x),fl(y))>0&&shoreDistance(x,y)>0)continue;
   V base={x,y,freeSurface(x,y)-depth-.17f};
   if(!visible(base,2.4f))continue;
   float k=sm(19,12,d)*(.55f+.73f*rand1(id+5));

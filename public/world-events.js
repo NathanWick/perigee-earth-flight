@@ -1183,5 +1183,12 @@ globalThis.worldEvents=(()=>{
   const depth=H/(p.fov*k),margin=q.r*(t<0?.28:1.4)
   return {canvas,inverse:1/Math.max(.1,depth*.34,depth-margin)}
  }
- return {get canStage(){return !!canStage()},guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get planning(){return !!staged.length},options:()=>staged.length?names.slice(0,2):names.slice(),select:choose,setup,pad,pick,arrival,lookout,marker,atmosphere,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get trackingMeteor(){return event?.kind===1&&event.aim},get watchingBlast(){return event?.kind===2&&event.aim}}
+ return {
+  get activity(){
+   if(!event)return ''
+   if(event.shower)return names[8]
+   if(event.kind===1)return event.time<0?'Meteor incoming':'Meteor impact'
+   return names[event.kind-1]
+  },
+  get canStage(){return !!canStage()},guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get planning(){return !!staged.length},options:()=>staged.length?names.slice(0,2):names.slice(),select:choose,setup,pad,pick,arrival,lookout,marker,atmosphere,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get trackingMeteor(){return event?.kind===1&&event.aim},get watchingBlast(){return event?.kind===2&&event.aim}}
 })()

@@ -15,8 +15,8 @@
 <link rel="stylesheet" href="./sandbox.css?v=178">
 <link rel="stylesheet" href="./play.css?v=184">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
-<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=171">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=198">
+<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=200">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=200">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=157">
 <link rel="stylesheet" href="./god.css?v=190">
@@ -66,6 +66,7 @@
 <div id="terrainStats" hidden><svg viewBox="0 0 26 21"><path d="M1 18L10 4l9 14ZM14 10l4-6 7 14h-6M6 11l4 1 2-3"/></svg><span id="summit"></span></div>
 <output id="severe" hidden></output>
 <span id="lakeGauge" hidden></span>
+<span id="worldActivity" aria-label="Active world events" hidden></span>
 <button id="worldStamp" title="Local time · Open time controls"></button>
 </div>
 <section id="miniMap" aria-label="Earth minimap" hidden>
@@ -555,6 +556,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="200">
+   <h3>Floods recede into the soil</h3>
+   <p>Shallow floodwater soaks into open ground and waters roots. Damp soil dries over time. Deeper pools stay behind.</p>
+   <p>Watch the weather display for meteor impacts, smoke, runoff and flood leveling. Each label clears when that activity ends.</p>
+  </article>
   <article data-release="199">
    <h3>Planting in closer rows</h3>
    <p>Roots can overlap without slowing growth. Radishes and onions fit closer together than pumpkins. Pick a seed to preview its full root spread. A red ring means nearby crops will reduce its share of water.</p>
@@ -1530,11 +1536,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=186"></script>
-<script src="./boot.js?v=198"></script>
+<script src="./boot.js?v=200"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=190"></script>
+<script src="./atmosphere.js?v=200"></script>
 <script src="./physics.js?v=195"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
@@ -1542,11 +1548,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./universe.js?v=195"></script>
 <script src="./scene.js?v=193"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./alpine.js?v=198"></script>
+<script src="./alpine.js?v=200"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=171"></script>
 <script src="./instruments.js?v=198"></script>
-<script src="./flight.js?v=199"></script>
+<script src="./flight.js?v=200"></script>
 <script src="./divine.js?v=195"></script>
 <script src="./lives.js?v=198"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -1574,7 +1580,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=198"></script>
 <script src="./controller.js?v=198"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=198"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=197"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=184"></script><script src="./play.js?v=177"></script><script src="./flood.js?v=195"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=171"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=198"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=197"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=184"></script><script src="./play.js?v=200"></script><script src="./flood.js?v=200"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=171"></script>
 <script src="./field-items.js?v=171"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./buggy.js?v=171"></script>
@@ -1586,7 +1592,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./action-dial.js?v=164"></script>
 <script src="./garden.js?v=199"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./world-events.js?v=195"></script>
+<script src="./world-events.js?v=200"></script>
 <script src="./god.js?v=198"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=184"></script>

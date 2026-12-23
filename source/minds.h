@@ -514,7 +514,7 @@ bool legal(int t,double x,double y,float z,float stride,float w,bool careful){
  if(!suitable(t,x,y)&&!(thirst::wader(t)&&land(x,y)>.13f&&waterDepth(x,y)>.01f&&
     waterDepth(x,y)<=thirst::limitDepth(t,sizeOf(t))))return false;
  if(swims(t))return true;
- if((runoff::gridArea.overlaps(x,y,0)||regions::near(x,y)||runoff::flood::on)&&
+ if((runoff::gridArea.overlaps(x,y,0)||regions::near(x,y)||runoff::flood::used)&&
     waterDepth(x,y)>thirst::limitDepth(t,sizeOf(t)))return false;
  if(trunk(x,y,w)||orchard::obstacle(x,y,z,w))return false;
  if(woodland::tallRock(x,y,w))return false;

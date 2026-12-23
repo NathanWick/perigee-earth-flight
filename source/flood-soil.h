@@ -1,0 +1,102 @@
+// Finite releases only. One metre cells hold a depth in metres, so the
+// transfer to soil is also a volume in m³. Absorbed water leaves the liquid
+// budget once. Root wetness fades separately as the soil drains.
+API(floodSoil) float soilWetness(int x,int y){
+ if(!drying)return 0;
+ int k=id(x,y);
+ return k<0?0:sat(pool[k].soil/.015f);
+}
+bool permeable(int k,int x,int y){
+ auto &p=pool[k];
+ if(p.natural||p.wall||p.bore||p.wet||planet::id)return false;
+ int i=index(x,y);
+ if(i>=0&&(cells[i].depth>.001f||cells[i].level>cells[i].bed+.001f))return false;
+ // Keep exposed rock, masonry, lined channels and standing water intact.
+ auto &bed=sculpt::at(x,y);
+ return (!bed.used||bed.tilled)&&!modified(x,y)&&!strata::cut(x,y)&&regions::offset(x,y)>-1.65f&&land(x,y)>=.12f;
+}
+// Let the front meet the receiving channel before arresting traces
+// below a millimetre. Excavated spillways must still drain completely.
+bool pinned(int k){
+ auto &p=pool[k];
+ if(p.group||p.natural||p.bore||p.water>film)return false;
+ if(p.age>=30||p.soil>0)return true;
+ if(p.water>=.001f||!p.surveyed)return false;
+ auto &a=patches[k>>6];
+ return permeable(k,a.x*8+(k&7),a.y*8+((k>>3)&7));
+}
+// Compact only at rest. All persistent references are world addresses.
+// Rebuild the two transient lists and hash chains after moving a patch.
+void reclaim(){
+ int n=0;
+ for(int i=0;i<used;i++){
+  bool keep=false;
+  for(int j=0;j<64;j++){
+   auto &p=pool[i*64+j];
+   if(p.natural||p.water>0||p.soil>0){keep=true;break;}
+  }
+  if(!keep)continue;
+  if(n!=i){
+   patches[n]=patches[i];
+   memcpy(pool+n*64,pool+i*64,sizeof(Cell)*64);
+  }
+  n++;
+ }
+ if(n==used)return;
+ memset(chain,0,sizeof chain);
+ memset(pool+n*64,0,(used-n)*64*sizeof(Cell));
+ memset(exchanges,0,used*64*sizeof(Exchange));
+ used=n;limited=false;lakeCount=size=0;
+ for(int i=0;i<used;i++){
+  auto &a=patches[i];int &slot=chain[seed(a.x,a.y)&4095];
+  a.next=slot;slot=i+1;
+  for(int j=i*64;j<i*64+64;j++){
+   auto &p=pool[j];
+   if(p.listed)active[size++]=j;
+   if(p.deep)lakeCells[lakeCount++]=j;
+  }
+ }
+ ++layout;++epoch;stored=false;
+}
+// No hydraulic work bit for damp soil. Once transport sleeps, a calendar
+// jump can consume the whole remaining interval in one pass.
+API(ageFloodSoil) void ageSoil(double seconds){
+ if(!on||!(seconds>0)||(!checkFilms&&!drying&&!awake))return;
+ soilClock+=seconds;
+ if(soilClock<((checkFilms||awake)?15:900))return;
+ float elapsed=soilClock;soilClock=0;
+ bool changed=false;
+ drying=checkFilms=false;
+ for(int i=0;i<used;i++){
+  auto &a=patches[i];bool dirty=false;
+  for(int k=i*64;k<i*64+64;k++){
+   auto &p=pool[k];
+   if(p.soil>0){
+    p.soil=mx(0,p.soil-film*elapsed/dryTime);
+    dirty=true;
+   }
+   if(p.water>0&&permeable(k,a.x*8+(k&7),a.y*8+((k>>3)&7))){
+    float age=p.age;
+    p.age=mn(soakTime,age+elapsed);
+    // A connected pool equalises much faster than repeated centimetre
+    // transfers. Admit mature columns only after the initial surge.
+    if(awake&&p.age>=poolTime&&p.water>film&&!p.group){
+     if(!p.deep){p.deep=true;lakeCells[lakeCount++]=k;}
+     regroup=true;
+    }
+    if(p.water<=film&&!p.group){
+     if(p.age>=soakTime){
+      absorbed+=p.water;
+      p.soil=mx(0,mn(film,p.soil+p.water)-film*mx(0,elapsed-(soakTime-age))/dryTime);
+      p.water=p.age=p.u=p.v=0;
+      dirty=true;
+     }else checkFilms=true;
+    }
+   }else p.age=0;
+   drying|=p.soil>0;
+  }
+  if(dirty){a.stamp=epoch+1;changed=true;}
+ }
+ if(changed){++epoch;stored=false;}
+ if(!awake&&!count&&!checkFilms&&!drying)reclaim();
+}

@@ -4,6 +4,7 @@ namespace flood {
 constexpr int width=161,half=width/2,total=width*width,capacity=2048;
 struct Cell{
  float base,water,delta,u,v,support,natural;
+ float soil,age;
  int group;
  U revision;
  bool bore,wall,surveyed,wet,listed,rim,checked,ready,deep;
@@ -15,8 +16,12 @@ int chain[4096],used,active[capacity*64],size;
 struct Source{int x,y;float radius,amount,perTick;};
 Source sources[12];
 int ox,oy,count,quiet;
+// The ledger and inspection map can outlive every surface patch.
+// Use used for spatial queries and on for the persistent release record.
 bool on,awake,limited;
-double escaped;
+double escaped,absorbed,soilClock;
+bool drying,checkFilms;
+API(floodAbsorbed) double floodAbsorbed(){return absorbed;}
 U lastEdit;
 int lakeCells[capacity*64],lakeCount,revisionTick;
 bool regroup;
@@ -68,7 +73,10 @@ void list(int k){
  if(pool[k].listed)return;
  active[size++]=k;pool[k].listed=true;
 }
-void wake(){awake=true;quiet=0;}
+void wake(){
+ if(!awake&&!checkFilms)soilClock=0;
+ checkFilms=awake=true;quiet=0;
+}
 void levelChanged(int x,int y){
  if(!on||awake)return;
  // A dam or river can keep receding after the original edit.
@@ -80,7 +88,7 @@ void discard(){
  meter={};
  passage::clearDose();
  if(!on)return;
- on=awake=limited=false;count=quiet=0;escaped=0;
+ on=awake=limited=drying=checkFilms=false;count=quiet=0;escaped=absorbed=soilClock=0;
  memset(exchanges,0,used*64*sizeof(Exchange));
  memset(pool,0,used*64*sizeof(Cell));memset(chain,0,sizeof chain);
  size=used=lakeCount=revisionTick=0;regroup=false;stored=false;++epoch;
@@ -140,6 +148,7 @@ API(floodFocus) void focus(int x,int y){
  ox=x-half;oy=y-half;
  memset(patch,0,sizeof patch);
 }
+constexpr float film=.04f,dryTime=43200,soakTime=150,poolTime=60;
 #include "stillwater.h"
 void restoreLakes(){
  for(int i=0;i<tiles*64;i++)if(cells[i].finite)discover(river::px(i),river::py(i));
@@ -301,6 +310,7 @@ bool receiving(int k,int x,int y){
  float blend=0,edge=0;
  return !reach::near(x,y)||reach::at(x,y,blend,edge)*blend<.99f;
 }
+#include "flood-soil.h"
 bool tick(){
  if(regroup)groupLakes();
  bool review=++revisionTick%6==0;
@@ -321,6 +331,10 @@ bool tick(){
    if(scope::recording&&scope::nearby(a.x*8+u,a.y*8+v))scope::sample[4]+=30*d;
    p.delta-=d;escaped+=d;moved+=d;continue;
   }
+  // Surface tension arrests residual sheets. Only undisturbed soil
+  // columns age into this regime. A replenished front can still spill.
+  if(pinned(k))continue;
+  float drag=p.age>=soakTime?.005f:p.age>=poolTime?.002f:.00002f;
   for(int j=0;j<4;j++){
    int x=u+dx[j],y=v+dy[j];
    int b=U(x)<8&&U(y)<8?(k&~63)+8*y+x:id(a.x*8+x,a.y*8+y,true);
@@ -333,7 +347,7 @@ bool tick(){
    }
    // Subtract terrain before adding depth to keep thin films at high altitude.
    float floor=height(b),dh=(z-floor)+(d-q.water);
-   if(dh<=.00002f)continue;
+   if(dh<=(q.bore?.00002f:drag))continue;
    // Four sectors feed one square metre of drilled floor. Limit each
    // donor separately so simultaneous openings cannot overdraw it.
    float flux=q.bore&&z-floor>=.5f?
@@ -363,7 +377,7 @@ bool tick(){
    if(!p.deep){p.deep=true;lakeCells[lakeCount++]=k;}
    regroup=true;
   }
-  if(p.group?p.rim:p.water>=.000001f)active[n++]=k;
+  if(p.group?p.rim:p.water>=.000001f&&!pinned(k))active[n++]=k;
   else p.listed=false; // retain even a dormant film in the volume ledger
  }
  size=n;
@@ -371,6 +385,7 @@ bool tick(){
  // Steady flow through a chain of cells can have almost no *net*
  // change per cell. Sleep only when face transport has also stopped.
  quiet=count||regroup||moved>.000025f?0:quiet+1;
+ if(quiet>=30)checkFilms=true;
  return quiet<30;
 }
 V velocity(int x,int y){
@@ -406,6 +421,7 @@ API(floodMap) U* map(int start,int rows){
   float g=mn(158,mx(32,78+slope*55));
   U c=p.wall?0x91caff:d>.005f?0x814422:U(g*.73f)+(U(g)<<8)+(U(g*.93f)<<16);
   p.water=water(ox+i,oy+width-1-j)+passage::mapDepth(ox+i,oy+width-1-j);
+  if(float wet=soilWetness(ox+i,oy+width-1-j))c=U(g*(.73f-.31f*wet))+(U(g*(1-.37f*wet))<<8)+(U(g*(.93f-.25f*wet))<<16);
   if(p.water>.003f){
    float a=sat(p.water*.73f);
    c=U(68-46*a)+(U(241-125*a)<<8)+(252<<16);

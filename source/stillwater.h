@@ -52,7 +52,7 @@ void groupLakes(){
  for(int i=0;i<lakeCount;i++){
   int k=lakeCells[i];auto &p=pool[k];
   height(k);p.rim=false;
-  p.group=p.water>(p.natural?.015f:.22f)&&!p.wall&&!p.bore?-1:0;
+  p.group=p.water>(p.natural?.015f:p.age>=poolTime?film:.22f)&&!p.wall&&!p.bore?-1:0;
   if(!p.group&&p.water>0)list(k);
  }
  static int queue[capacity*64];
@@ -69,7 +69,7 @@ void groupLakes(){
     auto &q=pool[b];
     float head=p.support+p.water,other=q.support+q.water;
     // A cascade has a free face. Pool only through a drowned sill.
-    if(mn(head,other)<mx(p.support,q.support)+.01f||ab(head-other)>.65f){
+    if(mn(head,other)<mx(p.support,q.support)+.01f||ab(head-other)>((p.age>=poolTime||q.age>=poolTime)?.035f:.65f)){
      p.rim=true;continue;
     }
     if(pool[b].group==-1){pool[b].group=groups;queue[end++]=b;}
@@ -103,7 +103,7 @@ void balanceLakes(){
   auto &b=bodies[p.group];
   float d=mx(0,float((b.volume+b.bed)/b.area-p.support));
   if(d!=p.water)patches[k>>6].stamp=epoch+1;
-  if(d<.01f)regroup=true;
+  if(d<.01f||(p.age>=poolTime&&d<=film))regroup=true;
   p.water=d;b.volume-=d;b.bed-=p.support;b.area--;
  }
 }

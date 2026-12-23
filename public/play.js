@@ -385,6 +385,26 @@ const playMenu=(()=>{
   $('quickTip').textContent=typeof pad!=='undefined'&&pad.using?pad.legend('D-pad  Browse    ·    LB / RB  Cycle    ·    A  Select    ·    B  Back'):''
   page(help?'controlsPage':'')
  }
+ // Reuse the weather card. Read the live flags twice a second without
+ // requesting a water survey, walking the map or starting another clock.
+ let nextActivity=0
+ function showActivity(now,weather){
+  if(now<nextActivity)return
+  nextActivity=now+500
+  const row=$('worldActivity'),labels=[]
+  if(!s.trip&&s.body===(globalThis.groundId||0)){
+   const event=globalThis.worldEvents?.activity
+   if(event&&!weather.startsWith(event))labels.push(event)
+   const work=alpine.hydro()?.waterSignals?.()||0
+   if(work&8)labels.push('Flood leveling')
+   if(work&3)labels.push(work&2?'River flow':'Water leveling')
+   if(work&4)labels.push('Tunnel flow')
+   if(!s.body)globalThis.atmosphere?.appendActivity?.(labels)
+  }
+  const text=labels.join(' · ')
+  if(row.textContent!==text)row.textContent=text
+  if(row.hidden!==!text)row.hidden=!text
+ }
  function hud(){
   const id=stormKind(s),l=stormLevel(s,id),tag=$('severe')
   tag.hidden=s.body!==(globalThis.groundId||0)||!!s.trip||s.h>3600||id<3
@@ -397,6 +417,7 @@ const playMenu=(()=>{
    tag.hidden=false;tag.textContent='Earthquake  ·  Lv '+motionFx.level
    tag.classList.toggle('extreme',motionFx.level>=4)
   }
+  showActivity(performance.now(),tag.hidden?'':tag.textContent)
   const close=s.walk&&s.ship&&surfaceDelta(s,s.ship.lat,s.ship.lon)[2]<=17
   $('exit').classList.toggle('nearShip',!!close||!!s.riding||!!s.rover||canSkydive(s))
   $('condition').classList.toggle('alert',!!$('damage').textContent)

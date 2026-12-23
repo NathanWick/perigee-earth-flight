@@ -11,6 +11,10 @@ API(rootWetness) float moisture(float x,float y,float z){
  auto probe=[&](float u,float v,float d2){
   if(d2>=sq(reach))return;
   float depth=waterDepth(u,v),line=freeSurface(u,v);
+  if(runoff::flood::drying){
+   float damp=runoff::flood::soilWetness(fl(u+.5f),fl(v+.5f));
+   if(damp>0)best=mx(best,damp*sm(2,0,root(d2))*sm(1.6f,.25f,ab(z-terrainZ(u,v))));
+  }
   auto column=[&](float low,float high){
    float dz=mx(0,mx(z-high,low-z)),d=root(d2+sq(1.55f*dz*reach/4.4f));
    best=mx(best,sm(reach,.42f,d)*sat((high-low)*10));
