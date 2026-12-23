@@ -100,8 +100,8 @@ assert(game.kit.padMove());game.s.tilt=0;point(1.15)
 assert.match(labels(),/Above/)
 game.kit.padBuild('down');frame();near(stems[2],.64)
 game.kit.padBuild('up');frame();near(stems[2],1.36)
-game.kit.padBuild('cancel');frame();assert.equal(ops().length,2)
-console.log('Moving an existing log can switch sides and cancel without changing the build')
+game.kit.padBuild('cancel');frame();assert.equal(ops().length,3);assert(!game.kit.placing);near(stems[18],1.36)
+console.log('Moving an existing log can switch sides and is let go above the build')
 
 reset();posts();place(0,.18,0,-.85)
 game.s.tilt=Math.atan2(1.54,1.15);frame();tap('KeyC')
@@ -138,8 +138,8 @@ point(1.15);near(stems[2],1.15)
 assert(game.kit.beamKey('KeyJ'));frame()
 assert(game.kit.postLocked)
 tap('cancel')
-assert(!game.kit.postLocked);assert.equal(ops().length,2)
-console.log('Lock both posts, slide independently of aim, clamp, replay, unlock and cancel passed')
+assert(!game.kit.postLocked&&!game.kit.placing);assert.equal(ops().length,3)
+console.log('Lock both posts, slide independently of aim, clamp, replay, unlock and let go passed')
 
 // No manual camera adjustment between individual courses. Exercise a
 // stack beyond the old arm's reach and across the player's eye level.

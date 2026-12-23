@@ -48,8 +48,10 @@ for(const action of ['cancel','place']){
   assert(stems[0]-original[0]>.4)
   near(stems[2],original[2]);near(stems[5],original[5])
  }
- kit.padBuild(action)
+ // Back in its own place it is left alone, with everything resting on it.
  s.yaw=0
+ if(action==='cancel')view()
+ kit.padBuild(action)
  frame(.1)
  assert.equal(kit.placing,false)
  assert.equal(kit.selectionView(),undefined)

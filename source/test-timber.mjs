@@ -306,6 +306,9 @@ assert(game.kit.padMove())
 game.at(0,4);frame(.06)
 assert.deepEqual([0,1,2].map(i=>stem(i)[8]),[5,5,5],'cut scope cannot break a group lift')
 beamKey('Backspace')
+assert(!game.kit.placing)
+assert(Math.abs((stem()[1]+stem()[4])/2-4)>.5&&gap(stem(0),stem(1))<.5,'let go as one piece')
+restore(wallSave)
 target(lower);beamKey('through')
 const tool={axe:false,select(i){this.axe=i===0}}
 game.setTool(tool)
@@ -316,6 +319,7 @@ assert(game.kit.padMove()&&tool.axe)
 game.setTool(undefined)
 game.at(0,4);frame(.06)
 beamKey('Backspace')
+restore(wallSave)
 assert.equal(target(lower).group.size,3)
 beamKey('KeyF')
 game.at(-8,2);game.s.tilt=.8;frame(.03)
@@ -440,7 +444,7 @@ for(const mode of ['Auto','Stack','Side','Extend','Corner','Off']){
  assert.equal(ghost[8],5)
  assert.equal(ghost[15],+(mode!=='Off'))
  if(mode==='Off'){
-  tap('cancel');assert.equal(game.kit.logs,1)
+  tap('cancel');assert.equal(game.kit.logs,0)
   assert(!game.kit.goods.beam);continue
  }
  if(mode==='Stack')assert(Math.abs(ghost[2]-.50)<.005)

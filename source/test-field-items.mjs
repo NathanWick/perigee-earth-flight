@@ -103,7 +103,13 @@ props.save()
 assert.deepEqual(rows()[0].anchor,anchor)
 assert.equal(rows()[0].x,origin,'preview must not change the save')
 assert(g.kit.beamKey('Backspace'));tick()
-assert(Math.abs(rigs[0].x-origin)<.01,'cancel restores the worktop and load')
+{
+ // The table is let go where it is, with its load on it.
+ const at=g.kit.counterAnchor(anchor)
+ assert(at&&!at.preview&&Math.abs(at.x-origin)>.15,'the worktop stays where it was let go')
+ assert(Math.abs(rigs[0].x-at.x)<.02,'and keeps its load')
+}
+reloadTable();aim(.45,-34,.93)
 assert(g.forge.campEdit(...id,[6,450,-34000,882,0,0,0],234))
 tick()
 const moved=g.kit.counterAnchor(anchor)

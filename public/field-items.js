@@ -537,7 +537,7 @@ globalThis.fieldItems=(()=>{
   const eye=(s.feet??m.elevation(x,y))+1.72+(s.jump||0)-(s.crouch||0),tilt=s.tilt||0
   const dir=[Math.sin(s.yaw)*Math.cos(tilt),Math.cos(s.yaw)*Math.cos(tilt),-Math.sin(tilt)]
   const active=available()
-  if(!active){held=null;task=null;close()}
+  if(!active){if(held)letGo();held=null;task=null;close()}
   if(!items.length&&!bodies.length&&!fieldcraft.siteHint){m.portableCount(0);task=null;close();return}
   const nearby=items.filter(o=>o===held||Math.abs(o.x-x)<100&&Math.abs(o.y-y)<100)
   if(nearby.length>128){
@@ -709,7 +709,7 @@ globalThis.fieldItems=(()=>{
   close();hover=null
   ghost={from:displayed(o)}
   glides.delete(o);held=o;focus=site=null;label=''
-  notify(name(o)+' · Aim at a table or the ground')
+  notify(name(o)+' · Aim at a table or the ground · '+(typeof pad!=='undefined'&&pad.using?pad.legend('B'):'Backspace')+' lets go')
  }
  function dimensions(o){
   const [a,b]=footprint(o)
@@ -724,6 +724,23 @@ globalThis.fieldItems=(()=>{
   delete held.anchor
   held.cargo=record
   hover=spot=focus=held=null;label=''
+  return true
+ }
+ // Let go without choosing a spot. Whatever it is keeps the speed of the
+ // hand. A patient is laid down instead.
+ function letGo(){
+  const o=held
+  if(!o)return false
+  const seen=o.kind&&!rock(o)||ghost?.o!==o?handPose():ghost.p
+  const v=fieldcraft.handVelocity?.(1.2,dimensions(o).weight)||[0,0,0]
+  if(!o.patient){
+   if(seen.a!=null)o.yaw=seen.a
+   if(globalThis.cargo?.fling?.(seen,v)){ghost=null;save();notify('Let go');return true}
+  }
+  const m=alpine.hydro(),p=spot&&!spot.anchor?spot:{x:seen.x,y:seen.y,z:m.footing(seen.x,seen.y,(s.feet??seen.z)+.6)}
+  delete o.anchor;place(o,p);o.yaw=p.a??-s.yaw
+  glide(o,seen,.26,.05,true)
+  held=ghost=hover=null;label='';save();notify('Set down')
   return true
  }
  function liftCargo(o){
@@ -875,7 +892,7 @@ globalThis.fieldItems=(()=>{
   if(!options.length)add('Pick up','Move this piece','M6 18l10-10 10 10M16 8v21',()=>lift(o))
   show(o,options)
  }
- return {solids,dimensions,releaseCargo,liftCargo,groundBodies:()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held),
+ return {solids,dimensions,releaseCargo,liftCargo,letGo,groundBodies:()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return
