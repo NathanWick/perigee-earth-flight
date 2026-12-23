@@ -169,6 +169,7 @@ const pacing=(()=>{
  }
  function sample(t,cpu,scene){
   if(document.hidden)return
+  globalThis.eventWatch?.sample(t,cpu)
   if(scene){
    mode=scene
    if(typeof panel!=='undefined'&&panel)ambientLoad.reset()

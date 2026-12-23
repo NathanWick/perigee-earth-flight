@@ -2,7 +2,7 @@
 // time so fast-forward never accelerates the vibration or moves the reticle.
 const motionFx=(()=>{
  let steady=false,t=0,air=0,level=0,age=0,ground=0,actor,manual,load=0,response=0
- let throttle=0,silenced=-1
+ let throttle=0,silenced=-1,shaking=0,stilled=false
  try{steady=((globalThis.worldVault||localStorage).getItem('perigee.steady')??String(matchMedia('(prefers-reduced-motion: reduce)').matches))==='true'}catch{}
  function reduce(v){steady=v;try{(globalThis.worldVault||localStorage).setItem('perigee.steady',String(v))}catch{}}
  function tremor(wt){
@@ -51,6 +51,9 @@ const motionFx=(()=>{
     level=power
    }else age=0
   }
+  // A paused quake keeps its own clock and finishes unseen.
+  shaking=level
+  if(stilled)level=ground=age=0
   const pressure=flying?airLoad(q):0
   const follow=flying&&!q.scoped&&!steady&&!(typeof trials!=='undefined'&&trials.classic)
   throttle=follow?mix(throttle,Math.max(0,Math.min(1,q.thrust||0)),1-Math.exp(-dt*3.9)):0
@@ -142,5 +145,5 @@ const motionFx=(()=>{
   }
   return p
  }
- return {epicentre(x,y,strength,event){manual={x,y,strength,event}},update,camera,trigger,reduce,tremor,get air(){return air},get ground(){return ground},get level(){return level},get age(){return age},get steady(){return steady},get pressure(){return load}}
+ return {epicentre(x,y,strength,event){manual={x,y,strength,event}},update,camera,trigger,reduce,tremor,get air(){return air},get ground(){return ground},get level(){return level},get shaking(){return shaking},hold(on){stilled=on},get age(){return age},get steady(){return steady},get pressure(){return load}}
 })()
