@@ -129,6 +129,8 @@ void profile(Section &s,Notch *m,int j,float lo,float hi,float width){
  s.add(hi,amount(hi));
 }
 
+// Bearing of one root flare. The other four are spaced evenly.
+float roots=-.14f;
 void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stump=false){
  float x=base.x+modelTile.x,y=base.y+modelTile.y;
  auto cut=!walkTrees::baking&&marked&&d<90?findMark(fl(x),fl(y),false):nullptr;
@@ -167,7 +169,7 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
   float flare=0;
   if(foot){
    s.split(0);s.split(.42f*collar);s.split(collar);
-   float flute=.5f+.5f*cos1(5*yaw+.7f);
+   float flute=.5f+.5f*cos1(5*(yaw-roots));
    flare=.16f+.38f*flute*flute+.045f*rand1(451+j);
   }
   for(int k=0;k<s.count;k++){

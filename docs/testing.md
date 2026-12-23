@@ -141,6 +141,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 
 ## Picking, moving and cutting
 
+- `node source/test-erase-range.mjs` clears groups with one save, undoes each press as one step after a reload and checks the edits sent to a shared world. `node source/test-erase-play.mjs http://127.0.0.1:3000 /tmp` plays Clear with a controller: range, joint pin, held sweep and single picks. Omit the last argument to skip screenshots.
 - `source/test-collisions.mjs` drops timber on positive and negative grades with several initial angles and update rates. Inspect both end rings and verify a raised ridge still supports the log.
 - `source/test-furniture.mjs` checks seating, a complete orbit, moving seats, standing by movement and confirmation, seat removal and drawer use with other tools. In the browser, use Enter or ×/A with the pickaxe and the binding tool, then check the selected tool and original camera after getting up.
 
@@ -154,11 +155,14 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 
 ## Cave aiming and furniture
 
+- `node source/test-cave-entrance.mjs` looks down on both ends of several caves from 30 to 300 m up. The drawn ground must match the metre surface around the opening and the opening must stay cut. In the game, hover 80 m over a mouth in personal flight and descend to it. Look for sky, dark spikes or a closed hillside at the rim.
 - `node source/test-cave-picking.mjs` covers a missed grazing ray in a great cavern, a gallery sweep, shovel reach and the new surface after an edit. See [TERRAIN-01](visual-bugs.md) for the separate cut-edge report.
 - `node source/test-grip.mjs` checks a complete wall crossing in one frame, sliding, withdrawal, placement and a fresh dresser.
 - `node source/test-furniture.mjs` checks each moving part, independent use after damage, mid-motion removal, rigid movement, copies and reload.
 - `node source/test-doors.mjs` cuts doorways in log, plank, turned and post walls, hangs a door in each, works it from both sides without a careful aim, walks through, reloads and copies. In the game, cut a doorway on sloping ground, let the wall settle and check the door against both sides, then open it in first and third person while watching the glove.
 - `node source/test-timber.mjs` covers door and gate travel, timber processing and floating structures.
+- `node source/test-tree-pose.mjs` compares a standing tree with the mesh that replaces it at the first cut, in every species.
+- `node source/test-lift-tree.mjs` carries an untrimmed tree, puts it back, sets it down elsewhere, then trims and reloads it there. `node source/test-lift-rock.mjs` lifts a large and a small rock from the hillside, sets them down and reloads them.
 - `node source/test-pad.mjs` checks that the first dial can switch views and toggle sound, and that lingering over either command does nothing until confirmation.
 
 ## Rivers and dams

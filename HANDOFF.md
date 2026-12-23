@@ -1,9 +1,23 @@
 # No Man’s Craft
 
-## Start here · Build 239
+## Start here · Build 240
 
 - Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper and Beacon, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
 - A guardian takes about 4.5 s per step (`rate`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
+
+## Build 239
+
+- `source/terrain-ahead.h` draws the far terrain rings (32 m cells and coarser) for the next crossing a few rows at a time, into a side buffer. `terrainBands::begin` takes the set when the camera enters that cell, otherwise the frame draws the rings as before. Anything that invalidates the outer rings must also call `terrainAhead::drop()`. `surveyAhead` in `public/alpine.js` shares its allowance between `warmTerrain` and `warmBands`. Run `node source/test-terrain-ahead.mjs`.
+- The far rings now accept a height change of 1.5% (3 m at least) before a redraw, instead of 3 m at any height.
+- `source/regions.h` holds 16,384 large terrain edits. Excavations carry a water survey and stop at 4,096. `regions::at(x,y)` finds the edits over a point from a grid of links by size, in journal order. Run `node source/test-terrain-limits.mjs`.
+- `flushJournal` in `public/world-vault.js` appends new edits to the cached save text. The format is unchanged and "Save now" still writes everything. Run `node source/test-journal-text.mjs`.
+- `source/water-pass.h`: while only metre tiles can change, the survey covers only those (`narrow`).
+- `source/cave-view.h` holds the ground at the nearest cave entrance on a metre grid so the rock shell's pinned rim meets it. `caveView::span` is 1 wherever the shell can be drawn. Portal cells must stay inside the 512 m cut mask, which is why the shell stops at 168 m. `caveView::stain` puts the opening in the overhead pages. Run `node source/test-cave-entrance.mjs`.
+- `haul` in `public/camp.js` carries a felled tree that is not fully trimmed. Nothing is saved until it is set down, then op 234 code 32 moves it. `t.x/t.y` is where it lies, `t.rootX/t.rootY` where it grew. Use the root for the stump, shape and trimming edits. Large rocks are loose items of kind 2 with a scale above 1 and `id` holding the look of their site. A tree drawn on its own (cut, falling, felled) repeats the shared model of its site: `twin` in `pineModel`. Run `node source/test-tree-pose.mjs`, `node source/test-lift-tree.mjs` and `node source/test-lift-rock.mjs`.
+- The laser's Clear mode has a range (`eraseSizes` in `public/camp.js`, 0 is one object). `eraseArea` collects everything within it around the aim point from the surface sites, local timber, settlement pieces, wild animals, ore and fires. It separates caves from the ground above, and what it returns is both the preview and what is deleted. A press takes up to 240 objects, or 24 in a shared world.
+- `forge.eraseMany` journals ordinary 235 removals with one save. Edits of one press share the first 28 characters of their identity, and `undo('remove')` restores them together, also after a reload. The save format is unchanged. A joint pin always acts on its own joint.
+- Clear no longer swaps to the axe or pickaxe next to a tree or rock. Run `node source/test-erase-range.mjs`, and `node source/test-erase-play.mjs` against a running game.
+- Bare rock stays minable: in `groundPaint`, a shallow hole keeps the material class of the untouched surface when that was rock or ore.
 
 ## Build 238
 

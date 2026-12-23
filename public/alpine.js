@@ -1715,7 +1715,7 @@ const alpine=(()=>{
   }
   // Survey the ground ahead of the camera after a light frame, so the next
   // terrain refresh finds its samples ready. A busy frame gets no extra work.
-  const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0}
+  const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0,pace:0}
   function surveyAhead(x,y,h,began){
    const now=performance.now(),dt=(now-travel.t)/1000
    const dx=x-travel.x,dy=y-travel.y,dh=h-travel.h
@@ -1724,10 +1724,19 @@ const alpine=(()=>{
    if(!m.warmTerrain||dt<=0||dt>.25||Math.hypot(dx,dy,dh)>4000*dt)return
    const k=Math.min(1,dt*6)
    travel.east+=(dx/dt-travel.east)*k;travel.north+=(dy/dt-travel.north)*k;travel.rise+=(dh/dt-travel.rise)*k
-   if(now-began>7)return
-   // Moving water surveys its own samples. Both share the same 2 ms.
-   const end=now+2-waterTime
-   while(performance.now()<end&&m.warmTerrain(48,travel.east,travel.north,travel.rise)>0);
+   // A slower computer needs this most. Judge a busy frame by its own pace.
+   const cost=now-began,busy=cost>Math.max(7,1.4*travel.pace)
+   travel.pace+=(Math.min(cost,40)-travel.pace)*.1
+   if(busy)return
+   // Moving water surveys its own samples from the same allowance. It is
+   // 2 ms at 60 frames a second and an eighth of a longer frame, so that a
+   // slow computer also finishes before the camera arrives.
+   const spare=Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
+   const near=until=>{while(performance.now()<until)if(!(m.warmTerrain(48,...ahead)>0))return true}
+   // Keep a share for the far rings. The near ground can always use more.
+   const done=near(now+.55*spare)
+   while(performance.now()<now+spare&&m.warmBands?.(...ahead));
+   if(!done)near(now+spare)
   }
   return (w,h,p,x,y,layer,soil)=>{
    const began=performance.now()
@@ -2556,6 +2565,7 @@ const alpine=(()=>{
   globalThis.marketGoods?.frame(p)
   globalThis.plumbing?.draw?.(p)
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
+  if(typeof fieldcraft!=='undefined')fieldcraft.haulHands?.()
   if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
   globalThis.garden?.hands?.(config)
   if(typeof liveWorld!=='undefined')liveWorld.animals()
