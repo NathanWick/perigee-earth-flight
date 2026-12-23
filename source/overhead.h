@@ -112,6 +112,7 @@ API(detailRows) void draw(int bi,int bj,int step,int first,int end){
   if(wet){out=0;continue;}
   sum=sum*(1.f/taps);
   V c={root(sum.x),root(sum.y),root(sum.z)};
+  c=caveView::stain(c,x,y,step);
   if(step>=2)c=cover(c,x,y,step);
   out=pack(c);
  }

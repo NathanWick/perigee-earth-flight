@@ -13,6 +13,7 @@ struct Node {
  float z,cover,hole,drop,until,season;
  bool open;U tones;
  runoff::Sample water;WaterPaint paint[2];Surface tone[2];
+ V calm[2],light;float settled; // even colour for distant views, already lit
 };
 Node nodes[side][side];
 struct Place {bool any;double x,y;float turn;};
@@ -20,6 +21,26 @@ Place place;
 float strength;int span=1,cursor;
 constexpr int total=(2*half+1)*(front+back+1);
 bool same(Place a,Place b){return a.any==b.any&&a.x==b.x&&a.y==b.y&&a.turn==b.turn;}
+// The low arch is in shade. Soil lines the taller lip above it.
+V shade(float drop){return mix(rgb(0x221e1f),rgb(0x6d4a30),sm(5,10,drop));}
+bool opening(float x,float y,float &drop){
+ if(!hollows::tube(x,y)||strata::cover(x,y)>=0)return false;
+ drop=strata::skin(x,y)-strata::ground(x,y);return true;
+}
+// Overhead colour pages cover the terrain from 90 m up, and the approach
+// survey follows them. They need the same opening. Average a wide texel.
+V stain(V ground,float x,float y,int step){
+ if(planet::id)return ground;
+ auto s=hollows::site(x,y);
+ float t=mn(s.y,hollows::length-s.y);
+ if(ab(s.x)>40+step||t<-step||t>back+step)return ground;
+ int n=step<2?1:step<8?2:4,air=0;V sum={};
+ for(int j=0;j<n;j++)for(int i=0;i<n;i++){
+  float drop;
+  if(opening(x+((i+.5f)/n-.5f)*step,y+((j+.5f)/n-.5f)*step,drop)){air++;sum=sum+shade(drop);}
+ }
+ return air?mix(ground,sum*(1.f/air),.94f*air/(n*n)):ground;
+}
 // The entrance nearest to a chart position. Both ends of a cave open out.
 Place nearest(double x,double y){
  if(planet::id||regolith::active)return {};
@@ -54,9 +75,8 @@ Node& node(int x,int y){
   // Count the real breakthroughs around this corner.
   int air=0;n.drop=0;
   for(int j=-1;j<=0;j++)for(int i=-1;i<=0;i++){
-   float a=x+i+.5f,b=y+j+.5f;
-   if(!hollows::tube(a,b)||strata::cover(a,b)>=0)continue;
-   air++;n.drop+=strata::skin(a,b)-strata::ground(a,b);
+   float drop;
+   if(opening(x+i+.5f,y+j+.5f,drop)){air++;n.drop+=drop;}
   }
   n.hole=air*.25f;if(air)n.drop/=air;
  }
@@ -64,7 +84,7 @@ Node& node(int x,int y){
  if(fresh||flow!=n.flow){
   n.flow=flow;n.water=runoff::sample(x,y);
   n.z=strata::skin(x,y)+n.water.lift;
-  n.cover=chartWater(x,y,n.water);n.tones=0;
+  n.cover=chartWater(x,y,n.water);n.tones=0;n.settled=-1;
  }
  return n;
 }
@@ -83,6 +103,18 @@ V color(Node &n,float canopy){
  }
  return out;
 }
+// Dune ripples are two metres long. On this grid they alternate from row to
+// row, and from a distance that reads as ribbing. Average them out once per
+// refresh instead of on every terrain rebuild.
+V even(Node &n,float canopy){
+ V turn=sun-n.light;
+ if(n.settled<0||T>=n.settled||T+8<n.settled||n.season!=snowSeason()||dot(turn,turn)>.0001f){
+  Node &a=node(n.x,n.y-1),&b=node(n.x,n.y+1);
+  for(int k=0;k<2;k++)n.calm[k]=color(n,k)*.5f+(color(a,k)+color(b,k))*.25f;
+  n.light=sun;n.settled=T+4+3*rand1(seed(n.x,n.y)+1);
+ }
+ return mix(n.calm[0],n.calm[1],canopy);
+}
 // Survey a few cells between frames on the way in.
 int warm(int amount){
  int left=amount;
@@ -90,7 +122,7 @@ int warm(int amount){
   int i=cursor%(2*half+1)-half,j=cursor/(2*half+1);
   int t=place.turn>0?j-front:j-back;
   auto &n=node(int(place.x)+i,int(place.y)+t);
-  color(n,.5f); // bare and wooded, or the first look computes them all
+  even(n,0); // or the first look colours them all at once
  }
  return amount-left;
 }
@@ -110,8 +142,12 @@ void begin(){
  warm(!gpu||d<330?total:2200);
  if(cursor<total)return;
  strength=sm(1400,950,d);
- // The shell needs the full metre grid. It is long gone at this range.
- span=d<620?1:2;
+ // The shell needs the full metre grid under its rim. Beyond its reach a
+ // cell of a few pixels carries the same shape and shade. Overhead, never go
+ // coarser than the closest ring, which would show the plain hillside.
+ const bool close=away(double(X)+cameraTail.x,double(Y)+cameraTail.y)<230;
+ span=d<750?2:4;
+ if(close)span=h<shellHeight+30?1:mn(span,mx(1,(1<<firstRing)/2));
 }
 // Near rings hand over to the shell, whose open rock is really there.
 Grid vertex(int x,int y,Grid parent){
@@ -120,14 +156,11 @@ Grid vertex(int x,int y,Grid parent){
  auto &n=node(x,y);
  float dx=(x-X)*chartEast,dy=y-Y,d2=dx*dx+dy*dy,d=root(d2);
  float canopy=mx(sm(125,355,d/mn(rangeScale,1.25f)),sm(580,1600,h/mn(1,rangeScale)));
- V col=color(n,canopy);
- // Dune ripples are two metres long. On this grid they alternate from row
- // to row, and from a distance that reads as ribbing. Average them out.
- float calm=.5f*sm(30,90,root(d2+h*h));
- if(calm>0)col=mix(col,(color(node(x,y-1),canopy)+color(node(x,y+1),canopy))*.5f,calm);
- float opening=n.hole*sm(70,170,root(d2+h*h));
- // The low arch is in shade. Soil lines the taller lip above it.
- if(opening>0)col=mix(col,mix(rgb(0x221e1f),rgb(0x6d4a30),sm(5,10,n.drop)),.94f*opening);
+ float calm=sm(30,90,root(d2+h*h));
+ V col=calm<1?color(n,canopy):V{};
+ if(calm>0)col=mix(col,even(n,canopy),calm);
+ float dark=n.hole*sm(70,170,root(d2+h*h));
+ if(dark>0)col=mix(col,shade(n.drop),.94f*dark);
  parent.cover=mix(parent.cover,n.cover,k);
  parent.local.z=mix(parent.local.z,n.z-d2/12742000,k);
  parent.p=terrainCam(parent.local);

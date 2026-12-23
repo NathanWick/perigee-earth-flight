@@ -1012,6 +1012,7 @@ int siltBand(runoff::Sample flow){
 // Export the actual walkable surface's diffuse colour and elevation
 // together. The sky, camera fog and shadow maps are deliberately absent.
 namespace overhead {V cover(V ground,float x,float y,int step);}
+namespace caveView {V stain(V ground,float x,float y,int step);}
 namespace approach {
  unsigned short heights[128*128];
  U colors[128*128];
@@ -1061,7 +1062,7 @@ namespace approach {
     }),rock);
    }
    // A town seen through the approach survey keeps its roofs.
-   if(spacing<=32&&spacing>1)lit=overhead::cover(lit,x,y,spacing);
+   if(spacing<=32&&spacing>1)lit=overhead::cover(caveView::stain(lit,x,y,int(spacing)),x,y,spacing);
    int k=i+j*128;
    heights[k]=int(mx(0,mn(65535,fl((z>5632?61440+(z-5632):(z+2048)*8)+.5f))));
    colors[k]=pack(lit);
@@ -1305,9 +1306,9 @@ void terrain(bool streaming=false){
  firstRing=0;
  float resolution=detailScale*regions::lens(X,Y);
  while(firstRing<5&&h>=resolution*float(170<<firstRing))firstRing++;
+ caveView::begin();
  // A whole-metre local origin also keeps the hole comparisons exact
  // at fractional camera positions near the village.
- caveView::begin();
  int stop=terrainBands::begin(streaming);
  if(stop==11)terrainOrigin={fl(X),fl(Y),0};
  terrainEye=(eye-terrainOrigin)+cameraTail;
@@ -1401,7 +1402,7 @@ void terrain(bool streaming=false){
    if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
    else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
     bankMesh::draw(a,b,c,e,int(step));
-   else if(caveView::overlaps(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step))&&step>caveView::span)
+   else if(caveView::overlaps(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step))&&step>1&&step>=caveView::span)
     bankMesh::draw(a,b,c,e,int(step),caveView::span);
    else if(bankMesh::riverCell(x+terrainOrigin.x,y+terrainOrigin.y,step)&&count<CAP-270000)
     bankMesh::river(a,b,c,e,int(step));
