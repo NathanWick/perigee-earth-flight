@@ -42,7 +42,7 @@
 - `public/boot-dust.js` throws grains on ballistic arcs for each print on a barren world and tracks the coat on the boots (`bootDust` in `source/camp.h`). Session only, never saved.
 - Test with `node source/test-moon-trip.mjs`.
 
-## Craters on the Moon
+## Build 273 · Craters on the Moon
 
 - `source/craters.h` puts real craters, from about 14 m to 16 km in radius, into the shared ground on five grids. Landing, feet, digging and drawing all read it through `regolith::relief`. No survey or saved data is involved.
 - `moonCraters` in `public/regolith.js` repeats the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.

@@ -30,7 +30,7 @@ Run `node source/test-surface-horizon.mjs` and compare nighttime ascents at 2.5 
 
 ## Moon and landing lights
 
-The near renderer draws the lunar disc before terrain so nearer objects can occlude it. The orbital renderer takes the same position and texture through the crossover. The Earth-facing side is centred on lunar longitude zero. The disc is deliberately larger than its real angular size. The local lunar landscape is procedural. See Craters on the Moon in HANDOFF.md. Run `node source/test-moon.mjs` for camera continuity and phase at arrival.
+The near renderer draws the lunar disc before terrain so nearer objects can occlude it. The orbital renderer takes the same position and texture through the crossover. The Earth-facing side is centred on lunar longitude zero. The disc is deliberately larger than its real angular size. The local lunar landscape is procedural. See “Craters on the Moon” in HANDOFF.md. Run `node source/test-moon.mjs` for camera continuity and phase at arrival.
 
 The 1280 × 640 LROC colour atlas in `public/compact/lunar.jpg` comes from [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), courtesy of NASA/GSFC/Arizona State University.
 
