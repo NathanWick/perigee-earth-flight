@@ -17,7 +17,7 @@ globalThis.fixDesk=(()=>{
  window.addEventListener('unhandledrejection',e=>fault(e.reason?.stack||e.reason))
  const say=(text,bad=false)=>{state.textContent=text;state.classList.toggle('bad',bad)}
  const newId=()=>crypto.randomUUID().replaceAll('-','')
- const build=()=>document.querySelector('script[src*="flight.js"]')?.src.match(/v=(\d+)/)?.[1]||''
+ const build=()=>String(globalThis.gameUpdate?.build||'')
  async function call(msg,timeout=20000){
   let res,data
   try{
