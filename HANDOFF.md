@@ -1,8 +1,22 @@
 # No Man’s Craft
 
-## Start here · Build 234
+## Start here · Build 236
+
+- Skin tone is `pilotSkin` (0 to 6), kept in `perigee.pilotSkin` on the device, like the chosen character. It is not part of a save. It travels as sixteenths added to the style number in `pilot[40]` and in the shared kit, so older pages still read the style. `skinTone()` in `source/outfits.h` turns it into a color. Zero means light skin for the plain suit and co-op people, or an outfit's own tone.
+- `gloves()` in `camp.h` returns bare hands for the plain suit, unless hand armor is worn, and gloves for the ten outfits. Run `node source/test-figures.mjs`.
+
+## Build 235
 
 - `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+
+## Build 234
+
+- Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
+- Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.
+- Moving water used to rebuild the ground out to the horizon every 96 ms in one frame. `source/water-pass.h` now resurveys the cached water samples in slices after each frame (`waterSlice`, called by `surveyWater` in `alpine.js`, 1.8 ms at most) and redraws a band only when its level moved visibly or has settled. A renderer that never calls it keeps the old behaviour. The solver and collision are untouched. `source/bench-events.mjs` measures eleven events; `--whole` shows the old cost.
+- `waterPause(mask)` in `source/drainage.h` freezes one kind of water without discarding it. The save format is unchanged, a paused event is saved as unfinished, and pauses themselves are never saved.
+- `public/event-watch.js` is the list of running events. Add a source with `eventWatch.add({id,name,active,detail,hold})`, or push it to `globalThis.eventSources` before the script loads. A held source must do no work, keep its state and not catch up later. Shared worlds cannot pause. Run `node source/test-water-pass.mjs` and `node source/test-event-watch.mjs`.
+- Animated waves reach 192 m in three levels of detail (`source/water.h`), and the water map in `public/flood.js` changes scale by itself. See `WATER_QA.md` and `source/test-water-reach.mjs`.
 
 ## Build 233
 

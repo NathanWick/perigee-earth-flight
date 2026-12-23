@@ -88,6 +88,17 @@ const alpine=(()=>{
   'Impact wave','Basin inlet','River inlet','River change','Tunnel flow','Reservoir fill','Receding water','Channel flow','Runoff']
  // Copy the read-only port. It is reused on every poll, while map
  // projections need a stable snapshot between simulation updates.
+ // Moving water reaches the ground mesh through short surveys between
+ // frames. Each redraw then waits for a change that is large enough to see.
+ let waterTime=0
+ function surveyWater(){
+  waterTime=0
+  if(!m.waterSlice)return
+  const start=performance.now()
+  while(m.waterSlice(64)&&performance.now()-start<1.8);
+  waterTime=performance.now()-start
+  if(typeof costScope!=='undefined'&&costScope.on)costScope.measure('Water survey',performance.now()-start)
+ }
  function waterEvents(){
   if(!m?.waterEvents)return []
   const at=m.waterEvents(),data=new Int32Array(m.memory.buffer,at,256*3)
@@ -723,7 +734,7 @@ const alpine=(()=>{
    uniform vec3 camera;
    uniform mat3 axes;
    uniform int terrain;
-   uniform vec2 shadowOrigin,cutOrigin,fieldPhase;
+   uniform vec2 cutOrigin,fieldPhase;
    uniform float wet,chartEast;
    uniform vec2 handoff;
    uniform vec4 surfaceHorizon;
@@ -768,9 +779,10 @@ const alpine=(()=>{
    }
    uniform vec4 truckFrame;
    uniform vec3 truckOffset;
-   uniform vec4 hearth[4];
+   uniform vec4 hearth[16];
+   ${shadowMaps.shader}
    uniform int fireCount;
-   uniform highp sampler2D grass,rock,shadow,cuts,channels,forms;
+   uniform highp sampler2D grass,rock,cuts,channels,forms;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
    uniform vec3 depthLens;
    ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
@@ -807,8 +819,16 @@ const alpine=(()=>{
      vec3 world=camera+vec3(delta.x/chartEast,delta.yz);
      float dist=length(point);
      if(terrain==1){
-     vec2 index=floor(vec2(delta.x/chartEast,delta.y)+cutOrigin)+256.;
-     if(all(greaterThanEqual(index,vec2(0)))&&all(lessThan(index,vec2(512)))&&texelFetch(cuts,ivec2(index),0).r>.5)discard;
+     // Rasterised rock and this per-pixel mask round the same rim in
+     // different ways. Keep under a pixel of turf over the shared edge,
+     // or the sky shows through as a dotted line around every cut.
+     vec2 cell=vec2(delta.x/chartEast,delta.y)+cutOrigin+256.;
+     vec2 rim=clamp(.75*fwidth(cell),.004,.12);
+     vec2 index=floor(cell);
+     if(all(greaterThanEqual(index,vec2(1.)))&&all(lessThan(index,vec2(511.)))&&texelFetch(cuts,ivec2(index),0).r>.5){
+      ivec2 lo=ivec2(floor(cell-rim)),hi=ivec2(floor(cell+rim));
+      if(min(min(texelFetch(cuts,lo,0).r,texelFetch(cuts,hi,0).r),min(texelFetch(cuts,ivec2(lo.x,hi.y),0).r,texelFetch(cuts,ivec2(hi.x,lo.y),0).r))>.5)discard;
+     }
      float t=length(delta.xy)*(mix(.000115,.000067,smoothstep(120.,1650.,camera.z))*(1.-.68*clarity)+.00058*wet);
      float fog=1.-(1.-smoothstep(7000.,14400.,length(delta.xy)/(1.+clarity)))/(1.+t+t*t);
      float veil=airLayer*.000041*(1.-.75*clarity)*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
@@ -916,7 +936,7 @@ const alpine=(()=>{
       col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water*surveyWater*smoothstep(300.,1100.,dist));
      }
      }
-     vec2 bias=vec2(0.);
+     vec2 lean=vec2(0.);
      float openSky=1.;
      if(terrain==2||spring){
       // Eroded rock has its own range in the material byte. Both
@@ -1012,7 +1032,7 @@ const alpine=(()=>{
       if(spring)col=mix(col,vec3(.053,.09,.129),smoothstep(43.,59.,length(delta.xy)));
       vec3 n=cross(dFdx(delta),dFdy(delta));
       float slope=dot(n,vec3(sunSlope,1.));
-      if(abs(slope)>1.e-12)bias=-n.xy/(6.*slope);
+      if(abs(slope)>1.e-12)lean=-n.xy/slope;
      }
      // Contact shade follows the suspension plane and fades on jumps.
      if(truckOffset.z<99.&&dist<28.){
@@ -1022,15 +1042,8 @@ const alpine=(()=>{
       float shade=(1.-smoothstep(1.98,3.2,abs(lr.x)))*(1.-smoothstep(.68,1.61,abs(lr.y)));
       col*=1.-.47*shade*(1.-smoothstep(0.,2.2,gap))*smoothstep(-.8,-.12,gap);
      }
-     vec2 uv=(delta.xy-sunSlope*world.z)*6.+shadowOrigin-.5;
-     float edge=max(abs(uv.x-256.),abs(uv.y-256.))/6.;
-     if(edge<41.&&dist<64.&&receiveSun>.6){
-      ivec2 st=ivec2(floor(uv));
-      vec2 f=fract(uv);
-      vec4 depth=vec4(texelFetch(shadow,st,0).r,texelFetch(shadow,st+ivec2(1,0),0).r,texelFetch(shadow,st+ivec2(0,1),0).r,texelFetch(shadow,st+ivec2(1),0).r);
-      vec4 offsets=vec4(0.,bias.x,bias.y,bias.x+bias.y)-dot(bias,f);
-      vec4 occ=step(vec4(world.z+.115)+clamp(offsets,0.,.85),depth);
-      float shade=mix(mix(occ.x,occ.y,f.x),mix(occ.z,occ.w,f.x),f.y)*(1.-smoothstep(31.,41.,edge))*(1.-smoothstep(33.,64.,dist))*(1.-.68*wet);
+     if(sunStrength>0.&&receiveSun>.6){
+      float shade=sunShade(delta,lean)*sunStrength;
       if(receiveSun>.605&&receiveSun<.743)shade*=smoothstep(155.,189.,receiveSun*255.);
       col*=1.-vec3(.59,.49,.32)*shade*openSky*(terrain==2?.68:1.);
      }
@@ -1043,10 +1056,19 @@ const alpine=(()=>{
        vec3 delta=rel-emitters[3].xyz;
        energy=emitters[3].w*fireFalloff(dot(delta,delta));
       }
-      for(int k=0;k<4;k++){
+      // A face turned away stays dark. Thin roofs are slimmer than the
+      // tolerance in the shadow map.
+      vec3 facing=cross(dFdx(rel),dFdy(rel));
+      facing*=(dot(facing,rel)>0.?-1.:1.)/max(1.e-12,length(facing));
+      // Rounded rock bulges past the plain faces that cast its shadow.
+      bool rough=receiveSun>.845&&receiveSun<.994;
+      for(int k=0;k<16;k++){
        if(k>=fireCount)break;
        vec3 delta=rel-hearth[k].xyz;
-       energy+=hearth[k].w*fireFalloff(dot(delta,delta));
+       float r=dot(delta,delta);
+       if(r>=196.)continue;
+       float reach=terrain!=0&&lampSlot[k]>=0?lampReach(lampSlot[k],delta,facing,rough?.24:.03)*(rough?1.:.1+.9*smoothstep(-.02,.1,-dot(facing,delta)/max(.1,sqrt(r)))):1.;
+       energy+=hearth[k].w*fireFalloff(r)*reach;
       }
      }
      float light=min(energy,2.6)*(terrain==2&&receiveSun>.82&&receiveSun<.946?1.45:1.-.72*ambient.r);
@@ -1221,7 +1243,7 @@ const alpine=(()=>{
   const giantLoc=loc('titan[0]'),titan=new Float32Array(48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
-  const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(16)
+  const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
   const immediate=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
@@ -1392,6 +1414,17 @@ const alpine=(()=>{
     }
    }else{valid=false;paint()}
   }
+  const lamps=[]
+  // Call after the frame's scenery uploads and before anything samples it.
+  function shade(x,y,p,scale,batch,fresh){
+   const close=config[125]>-1e7,sunny=smooth(-.03,.1,config[173])
+   shadows.update({x,y,z:config[123],ground:config[21],h:p.h,east:scale,slope:[config[209],config[210]],light:sunny,
+    close,rock:!!m.interiorPass?.(),zoom:p.h<170?1:p.h<420?2:4,rockStamp:m.rockVersion()},batch,fresh,lamps,program)
+   lastShadow=shadows.version
+   gl.uniform4fv(sunFrame,shadows.cameraRows);gl.uniform2fv(sunTilt,shadows.slopes)
+   gl.uniform1f(sunStrength,sunny*(1-.68*p.weather[1])*(1-smooth(900,1650,p.h)))
+   gl.uniform1iv(lampSlot,shadows.lampSlots)
+  }
   let lastX,lastY,lastZ,lastVersion,lastHull
   const priorState=new Float32Array(20),priorLights=new Float32Array(20)
   // Keep the complete branch meshes resident. A walking frame uploads only
@@ -1495,9 +1528,22 @@ const alpine=(()=>{
    gl.bindVertexArray(vao)
    gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true)
   }
-  function drawGround(x,y,count,w,h,air,scale,soil){
+  let received=false
+  function receive(i,x,y,scale){
+   if(!i)received=false
+   const range=i<6?spans:farSpans,offset=(i<6?i:i-6)*2
+   const obj=layers[i],start=range[offset]
+   if(start<0)return
+   if(i!==5)received=true
+   obj.x=x;obj.y=y;obj.east=scale;obj.z=config[123];obj.basis.set(config.subarray(7,16))
+   upload(obj,start,range[offset+1])
+  }
+  function drawGround(x,y,count,w,h,air,scale,soil,p){
    const idle=!air&&config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
-   let dirty=lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
+   const fresh=[2,3,4].some(i=>spans[2*i]>=0)||!!farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0)
+   for(let i=0;i<layers.length;i++)receive(i,x,y,scale)
+   shade(x,y,p,scale,layers,fresh)
+   let dirty=received||lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
    if(idle||overhead.active){
     if(overhead.active){
      if(page.shadow!==lastShadow||page.soil!==markSoil||config[192]||config[188]||config[255]||config[245]>.005)dirty=true
@@ -1508,14 +1554,6 @@ const alpine=(()=>{
     priorLights.set(emitters)
     if(Math.abs(config[4]-priorState[4])>.015)dirty=true
     priorState.set(config.subarray(0,20));lastHull=parked[0];lastX=x;lastY=y;lastZ=config[123];lastVersion=lastShadow
-   }
-   for(let i=0;i<layers.length;i++){
-    const range=i<6?spans:farSpans,offset=(i<6?i:i-6)*2
-    const obj=layers[i],start=range[offset]
-    if(start<0)continue
-    if(i!==5)dirty=true
-    obj.x=x;obj.y=y;obj.east=scale;obj.z=config[123];obj.basis.set(config.subarray(7,16))
-    upload(obj,start,range[offset+1])
    }
    const split=m.stillEnd()
    upload(dynamic,split,count-split)
@@ -1606,8 +1644,12 @@ const alpine=(()=>{
   const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-  const depths=texture(2,'shadow',512,m.shadows(),true)
-  const cut=texture(3,'cuts',512,m.maskData(),true),origin=loc('shadowOrigin')
+  const shadows=shadowMaps(gl,m,mobile||earthBoot.state.level===2)
+  gl.useProgram(program)
+  gl.uniform1i(loc('sunMaps'),shadows.sunUnit);gl.uniform1i(loc('lampMaps'),shadows.lampUnit)
+  const sunFrame=loc('sunFrame[0]'),sunTilt=loc('sunTilt[0]'),sunStrength=loc('sunStrength'),lampSlot=loc('lampSlot[0]')
+  const extraLamps=new Float32Array(m.memory.buffer,m.lampBuffer(),48)
+  const cut=texture(3,'cuts',512,m.maskData(),true)
   gl.clearColor(0,0,0,1)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
   // Keep static color and depth together. The exact camera, light and edit
@@ -1672,7 +1714,8 @@ const alpine=(()=>{
    const k=Math.min(1,dt*6)
    travel.east+=(dx/dt-travel.east)*k;travel.north+=(dy/dt-travel.north)*k;travel.rise+=(dh/dt-travel.rise)*k
    if(now-began>7)return
-   const end=now+2
+   // Moving water surveys its own samples. Both share the same 2 ms.
+   const end=now+2-waterTime
    while(performance.now()<end&&m.warmTerrain(48,travel.east,travel.north,travel.rise)>0);
   }
   return (w,h,p,x,y,layer,soil)=>{
@@ -1696,16 +1739,10 @@ const alpine=(()=>{
    if(meter)hydraulicCPU+=Math.max(0,performance.now()-mark-4)
    const count=m.triangles()*3,first=m.first(),end=m.last()
    gl.viewport(0,0,w,h)
-   if(lastShadow!==m.shadowVersion()){
-    gl.activeTexture(gl.TEXTURE2)
-    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.FLOAT,depths)
-    lastShadow=m.shadowVersion()
-   }
    if(ground?spans[4]>=0:!m.reused()){
     gl.activeTexture(gl.TEXTURE3)
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,cut)
    }
-   gl.uniform2f(origin,x*6-config[125],y*6-config[126])
    gl.uniform2f(fieldPhase,x%1024,y%1024)
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
@@ -1743,13 +1780,16 @@ const alpine=(()=>{
    gl.uniform2f(slope,config[209],config[210])
    gl.uniform3f(ambient,.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk)
    gl.uniform4fv(lightVectors,emitters)
-   gl.uniform1i(nFire,config[192])
-   for(let i=0;i<config[192];i++){
-    const k=i*4
-    lights[k]=config[193+k]-x;lights[k+1]=config[194+k]-y
-    lights[k+2]=config[195+k]+.67-config[123];lights[k+3]=Math.abs(config[196+k])
+   lamps.length=0
+   const more=config[192]?Math.min(12,m.lampCount()):0
+   for(let i=0;i<config[192]+more;i++){
+    const from=i<config[192]?config:extraLamps,k=i<config[192]?193+4*i:4*(i-config[192]),j=i*4
+    const l={x:from[k],y:from[k+1],z:from[k+2]+.67}
+    lamps.push(l)
+    lights[j]=l.x-x;lights[j+1]=l.y-y;lights[j+2]=l.z-config[123];lights[j+3]=Math.abs(from[k+3])
    }
-   if(config[192])gl.uniform4fv(hearth,lights)
+   gl.uniform1i(nFire,lamps.length)
+   if(lamps.length)gl.uniform4fv(hearth,lights)
    if(lastLens!==p.depthLens){valid=false;lastLens=p.depthLens}
    gl.uniform3f(depthLens,w,h,lastLens)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
@@ -1763,7 +1803,7 @@ const alpine=(()=>{
     if(spans[8]>=0||farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0))picked=-1
     if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)){valid=false;if(page)page.valid=false}
     overheadPage(w,h,p)
-    drawGround(x,y,count,w,h,air,chartScale(p),soil)
+    drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
     if(overhead.active)finishPage(w,h)
     surveyAhead(x,y,p.h,began)
@@ -1772,6 +1812,8 @@ const alpine=(()=>{
    if(page)page.valid=false
    gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
    const saved=m.reused(),split=m.stillEnd(),blocks=m.blockEnd()
+   shade(x,y,p,chartScale(p),null,false)
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
    if(count*16>allocated){
     allocated=Math.ceil(count*16/1048576)*1048576
     gl.bufferData(gl.ARRAY_BUFFER,allocated,gl.DYNAMIC_DRAW)
@@ -2571,6 +2613,7 @@ const alpine=(()=>{
     fallback();earthBoot.state.switched=true
     return present(p,alpha)
    }
+   surveyWater()
    bits=m.survey()
   }else{
    const mask=m.soilView(+!!soil)
