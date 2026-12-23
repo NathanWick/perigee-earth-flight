@@ -5,6 +5,8 @@ import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import {release} from '../worker/release.js'
 const shell=read('source/shell.html','utf8'),now=release(shell)
+// Open games learn about a release from this number alone.
+assert.equal(now.build,Number(shell.match(/data-release="(\d+)"/)[1]),'bump flight.js with every release')
 assert(now.build>=233&&now.title.length>3,'the shell names its own build')
 assert.deepEqual(release('nothing here'),{build:0,title:''})
 const code=read('public/game-update.js','utf8')
