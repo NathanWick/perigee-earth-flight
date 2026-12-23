@@ -798,7 +798,8 @@ uniform sampler2D letters;
   // The terrain shader reads the zoning map from its own texture unit.
   function map(){
    gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,block)
-   if(painted===serial)return
+   // Other worlds have no city, so there is no plan to upload.
+   if(!m||painted===serial)return
    painted=serial
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,columns,rows,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(m.memory.buffer,m.metroBlocks(),columns*rows*4))
    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
