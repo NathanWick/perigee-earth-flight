@@ -86,9 +86,28 @@ globalThis.civic=(()=>{
   if(saved==null)vault.setItem(key,saved=String(+(metro.occupied(log,0)>metro.occupied(log,1))))
   return +(saved==='1')
  }
+ // A room copies its host's builds, so its key records the host's farms and
+ // city site. The digit is 8 to b in keys that predate both, and f in those
+ // that only know about farms.
+ const invite=key=>key.slice(0,16)+'c7de'[+(soloFarm===0)+2*soloCity]+key.slice(17)
+ // Other rooms are older than the city. It stands aside if anything had been
+ // built on its first site before it arrived. The server says which edits are
+ // that old, so every visitor counts the same ones.
+ let room='',roomCity=0,early=[0,0]
+ const settled=key=>'c7de'.includes(key[16])
+ function heed(key,edits){
+  if(!mesh||settled(key)||!edits?.length)return false
+  early=early.map((n,i)=>n+metro.occupied(edits,i))
+  const n=+(early[0]>early[1]),moved=n!==roomCity
+  roomCity=n
+  return moved
+ }
  // Room visitors must see the same streets independent of solo save history.
  function sync(shared){
-  const mask=shared?0:soloLots,n=shared?0:soloCity
+  if(room!==(shared||'')){
+   room=shared||'';early=[0,0];roomCity=+(!!shared&&'de'.includes(room[16]))
+  }
+  const mask=shared?0:soloLots,n=shared?roomCity:soloCity
   const farm=shared?globalThis.farmland?.inRoom(String(shared)):soloFarm
   if(!mesh||activeLots===mask+4*n&&activeFarm===farm)return false
   activeFarm=farm
@@ -374,6 +393,6 @@ globalThis.civic=(()=>{
  }
  const all=()=>[...layouts,...globalThis.farmland?.places||[]]
  return {get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
-  use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
+  use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,nearby,entrance,name,directory,bind,trading}
 })()
 civic.bind()
