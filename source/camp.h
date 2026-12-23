@@ -2001,7 +2001,7 @@ void handGeometry(){
    V next=p-side*(.09f*cos1(t))+cap*(.17f*sin1(t));
    rod(point,next,.006f,.006f,rgb(0xddac6b),5);point=next;
   }
-  glove(p-up*.062f,at(.76f,-1.42f,.39f),1,cap,.084f);
+  glove(p-up*.062f,at(.76f,-1.42f,.39f),1,cap,.097f);
  }else if(params[182]&&woodTool==1){
   float w=sawing[9],phase=sawing[10];
   V dir={sawing[3],sawing[4],sawing[5]},normal={sawing[6],sawing[7],sawing[8]};

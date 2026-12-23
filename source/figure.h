@@ -72,7 +72,7 @@ void palm(V root,V along,V thumb,V out,const Glove &g){
   V k=root+thumb*((1.5f-i)*.0225f*s)+back*(.017f*s);
   rod(k+along*(.04f*s),k+along*(.082f*s),.004f*s,.0075f*s,g.pad,6);
  }
- V plate=root+along*(.047f*s)+back*(.0215f*s);
+ V plate=root+along*(.047f*s)+back*(.0105f*s);
  rod(plate-along*(.017f*s),plate+along*(.012f*s),.013f*s,.019f*s,g.trim,6);
 }
 // Fingers close around a handle of the given radius. The thumb lies on the
@@ -84,13 +84,16 @@ V grip(V center,V handle,V elbow,float radius,int k,const Glove &g){
  float R=radius+.0115f*s;
  V root=center+back*(radius+.020f*s)-along*(.058f*s);
  palm(root,along,handle,out,g);
+ // Fingers have a fixed length, so they cover less of a wide object.
+ float wide=sat((R-.058f)/.03f);
+ auto turn=[&](float slim,float arc){return mix(slim,arc*s/R,wide);};
  auto around=[&](float a,float lift){return center+handle*lift+(back*cos1(a)+along*sin1(a))*R;};
  for(int i=0;i<4;i++){
   float lift=(1.5f-i)*.0225f*s,thick=(i==3?.0098f:.0115f)*s;
-  V p[]={root+along*(.088f*s)+handle*lift,around(1.32f,lift),around(2.55f,lift),around(3.72f-(i==3?.25f:0),lift)};
+  V p[]={root+along*(.088f*s)+handle*lift,around(turn(1.32f,.075f),lift),around(turn(2.55f,.112f),lift),around(turn(3.72f-(i==3?.25f:0),i==3?.134f:.142f),lift)};
   digit(p,4,thick,g);
  }
- V p[]={root+along*(.022f*s)+handle*(.026f*s)+out*(.008f*s),around(-1.35f,.043f*s),around(-2.55f,.046f*s),around(-3.45f,.036f*s)};
+ V p[]={root+along*(.022f*s)+handle*(.026f*s)+out*(.008f*s),around(turn(-1.35f,-.066f),.043f*s),around(turn(-2.55f,-.098f),.052f*s),around(turn(-3.45f,-.124f),.056f*s)};
  digit(p,4,.0132f*s,g);
  return root;
 }
