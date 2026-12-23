@@ -1,6 +1,8 @@
 # No Man’s Craft
 
-## Start here · Build 196
+## Start here · Build 197
+
+Build 197 keeps moving animal groups visible farther out in God mode and personal flight. Winter lights now use the tree budget left after the canopy is drawn. See the [wildlife and winter checks](docs/testing.md#wildlife-and-winter-canopy) for ranges, reproduction steps and timings.
 
 Build 196 keeps close branches in personal flight and uses per-tree distance through the canopy. Run `node source/test-walk-forest.mjs` and see the [flight checks](docs/testing.md#personal-flight-over-trees) for the height ranges and benchmark.
 

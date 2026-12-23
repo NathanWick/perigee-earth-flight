@@ -528,10 +528,10 @@ const herd=(()=>{
   if(!left){marching=false;inZoo=count>released.size;save()}
   return left
  }
- function parade(x,y,time,push){
+ function parade(x,y,time,push,range=125){
   for(const r of animals){
    if(r.house!=null)park.pose(r,time)
-   if((r.house!=null||r.journey)&&Math.abs(r.x-x)<125&&Math.abs(r.y-y)<125)push(r,-1)
+   if((r.house!=null||r.journey)&&Math.abs(r.x-x)<range&&Math.abs(r.y-y)<range)push(r,-1)
   }
  }
  function release(r){
@@ -574,11 +574,11 @@ const herd=(()=>{
  }
  function reserved(i){return released.size?members(i).length:span(i)}
  function occupancy(i){return marching?members(i).filter(r=>r.house!=null).length:reserved(i)}
- function exhibit(x,y,time,push,n=count,choice=kind,owner=-1,packed){
-  if(Math.abs(x-280)>128||Math.abs(y)>138)return
+ function exhibit(x,y,time,push,range=37,n=count,choice=kind,owner=-1,packed){
+  if(Math.abs(x-280)>range+91||Math.abs(y)>range+101)return
   for(const [house,indices] of plan(n,choice)){
    const [a,b]=park.center(house)
-   if(Math.hypot(a-x,b-y)>37)continue
+   if(Math.hypot(a-x,b-y)>range)continue
    for(const [slot,i] of indices.entries()){
     if(packed?packed[i+1]!==1:owner===-1&&released.has(i))continue
     const r=owner===-1?animals[i]:Object.assign(animal(i,choice),{house,penSlot:slot,penCount:indices.length})
@@ -692,8 +692,8 @@ const herd=(()=>{
  function remote(peer,index,t,push,x,y,localTime){
   const data=peer.a[18],old=peer.from[18]
   if(!data?.length)return
-  if(data.length===2)return exhibit(x,y,park.clock(s),push,data[1],data[0],index)
-  if(data.indexOf(1,1)>0)exhibit(x,y,park.clock(s),push,data.length-1,data[0],index,data)
+  if(data.length===2)return exhibit(x,y,park.clock(s),push,37,data[1],data[0],index)
+  if(data.indexOf(1,1)>0)exhibit(x,y,park.clock(s),push,37,data.length-1,data[0],index,data)
   const [u,v]=alpine.local({lon:peer.a[2],lat:peer.a[1]})
   if(Math.hypot(u-x,v-y)>130)return
   const [e,n]=alpine.local({lon:peer.from[2],lat:peer.from[1]})
@@ -714,5 +714,8 @@ const herd=(()=>{
    push(p,index)
   }
  }
- return {beginTrip:depart,advance,parade,resume,save,bring,release,members,span,reserved,get following(){return following()},get marching(){return marching},get onWay(){return marching?remaining:0},squad,exhibit,occupancy,get inZoo(){return inZoo},get count(){return count},get kind(){return kind},sizes,set,move,packet,remote}
+ function survey(push){
+  for(const r of animals)if(r&&r.house==null&&!r.journey&&Number.isFinite(r.x))push(r,-1)
+ }
+ return {survey,beginTrip:depart,advance,parade,resume,save,bring,release,members,span,reserved,get following(){return following()},get marching(){return marching},get onWay(){return marching?remaining:0},squad,exhibit,occupancy,get inZoo(){return inZoo},get count(){return count},get kind(){return kind},sizes,set,move,packet,remote}
 })()

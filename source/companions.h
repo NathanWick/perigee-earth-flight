@@ -95,15 +95,25 @@ void draw(int begin=0,int end=nPets){
   if(p[10]==-2)continue;
   float x=p[3],y=p[4],a=p[5],k=p[6],phase=p[7];
   bool fallen=p[10]==-5;
-  if(sq(X-x)+sq(Y-y)>(fallen||wide()?155*155:110*110))continue;
-  if(fallen&&(!visible({x,y,p[13]+.6f*k},k*3+2)||count>vertexLimit-120000))continue;
   int type=p[2];
+  if(!zoo::enabled(type))continue;
+  if(sq(X-x)+sq(Y-y)>sq(fallen?155:wildlifeView::reach()+1)||(fallen&&h>=210))continue;
+  if(fallen&&(!visible({x,y,p[13]+.6f*k},k*3+2)||count>vertexLimit-120000))continue;
   bool spawned=p[10]==-4;
   int firstSpawn=count;
   if(spawned){
-   bool aquatic=type==12||type==24||(type>=27&&type<=58)||type>=140||type==77;
+   bool aquatic=wildlifeView::water(type);
    float center=p[13]+(aquatic?diveLevel(x,y,k,phase):1.f);
    if(!visible({x,y,center},4*k+2)||unavailable(identity(p)))continue;
+  }
+  if(!fallen&&p[10]!=-6){
+   active=p;
+   float z=ground(x,y);
+   if(wildlifeView::wing(type))z+=sm(.04f,.86f,p[8])*(1.42f+.14f*sin1(phase*1.7f));
+   if(wildlifeView::water(type))z+=cruise(x,y,k,phase);
+   active=nullptr;
+   if(wildlifeView::distant(identity(p)?identity(p):hash(i),type,{x,y,z},
+       {tails[i][0],tails[i][1],0},k,a,sat(-p[11])))continue;
   }
   bool follower=!fallen&&!identity(p)&&p[10]!=-3;
   if(follower){
@@ -150,7 +160,7 @@ void draw(int begin=0,int end=nPets){
   // Ground idle pets and hatched wildlife. Slot 8 carries their
   // actual gait, including braking and takeoff, independent of the camera.
   float oldLoft=loft,oldRest=resting;
-  bool wing=type==139||type==10||type==11||(type>=21&&type<=23)||(type>=79&&type<=86)||(type>=126&&type<=131);
+  bool wing=wildlifeView::wing(type);
   if(wing&&!fallen&&!ridden()){
    loft=sm(.04f,.86f,p[8])*(1.42f+.14f*sin1(phase*1.7f));
    resting=sm(.51f,.02f,loft);

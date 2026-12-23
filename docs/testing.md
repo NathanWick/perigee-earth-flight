@@ -4,6 +4,16 @@ The test specialist protects behaviour players can see. Start with the failing p
 
 Run from the project root with Node 24. Rebuild `public/earth3d.wasm` with Zig 0.13 and `sh source/forge.sh` when engine sources change. Use `npm test` for the routine checks. The Node fixtures use private WebAssembly memory and temporary save data. Browser playtests belong in a separate profile.
 
+## Wildlife and winter canopy
+
+Run `node source/test-wild-view.mjs`, `node source/test-sanctuary.mjs` and `node source/test-walk-forest.mjs` after rebuilding the engine. In God mode over open grassland near (0, −3600), follow several groups while zooming from 115 m through 205, 210, 240 and 335 m and back. Pan sideways and tilt while watching the same individuals. Repeat over a populated park after a reload. In personal flight check both the near silhouettes and the view through 210 m.
+
+Build 196 stopped the wildlife pass at 210 m and usually searched only 91 m horizontally for colonies. The survey also cleared the resident list. Build 197 uses a moving, depth-tested 12-triangle body at distance. The normal rig retires between 58 and 75 m of slant distance depending on the individual, farther with enhanced detail. Animals taper separately near the view edges. Maximum horizontal radii from the camera are 360 m in survey, 235 m in personal flight and 275 m with wide range. Height limits are 680 m in survey and 420 m in personal flight. These are outer bounds. Occlusion still applies and the extra range does not extend interaction or full AI simulation.
+
+Run `node source/bench-wild-view.mjs` for the median of 32 warmed wildlife passes at 960 × 540. On the development host at (0, −3600), the 115 m survey went from 135,438 vertices and 18.24 ms in build 196 to 3,528 and 1.68 ms in build 197. At 335 m and 500 m the previously empty pass cost 2.31 and 2.46 ms. At walking height it went from 10.58 to 10.87 ms. These are CPU times for the native wildlife pass only. Resident collection, terrain, GPU work and frame presentation are separate.
+
+For the winter check, fly from 83 to 133 m and back over (14600, 2550250) with holiday lights enabled. Compare the same tree sites with lights disabled. In build 196 ornaments consumed the retained tree budget before distant stands could be drawn. Crossing 100 m freed that space at the next rebuild. Between 99.9 and 100.1 m the number of matching crowns beyond 400 m jumped from 5,018 to 7,772. Build 197 draws nearby lights out of spare capacity after the trees and retained all 7,772 at both heights.
+
 ## Storms, impacts and seasonal snow
 
 Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and choose Time. Use R3 on Time speed to reach 1 day/sec, or advance by 60 days at a time. Compare a temperate site in January and July, then check the opposite hemisphere. Return to normal speed afterward. Fast-forwarding also ages crops and wildlife.

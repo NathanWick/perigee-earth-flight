@@ -239,6 +239,28 @@ for(let i=0;i<56;i++)g.herd.exhibit(...park.center(i),5,r=>{
  seen.add(r.house+'/'+r.penSlot)
 })
 assert.equal(seen.size,500)
+// A survey must carry the saved herd into the renderer without calling
+// its followers over to the lens. Move the eye well outside the old
+// 37 m pen selection range, zoom past 210 m and come back.
+const saved=JSON.stringify(g.herd.packet())
+wasm.distanceHaze(2,0)
+const surveySlots=new Float32Array(wasm.memory.buffer,wasm.petBuffer(),4096*16)
+for(const [h,offset] of [[85,0],[104,0],[115,-80],[209,-105],[215,-105],[310,0],[95,0]]){
+ const p=at(280,offset,0)
+ Object.assign(p,{h,time:18,walk:false,godSurvey:true,mirror:true})
+ g.companions.prepare(p,config,[])
+ let housed=0
+ for(let i=0;i<config[130];i++){
+  const j=i*16
+  if(surveySlots[j+10]!==-1||surveySlots[j]||surveySlots[j+1])continue
+  assert(Math.abs(surveySlots[j+3]-280)<75&&Math.abs(surveySlots[j+4])<85)
+  assert.equal(surveySlots[j+13],15)
+  housed++
+ }
+ assert.equal(housed,500,'missing saved group at '+h)
+ assert.equal(JSON.stringify(g.herd.packet()),saved)
+}
+wasm.distanceHaze(0,0)
 g.$('takeHerd').onclick()
 assert(!g.herd.inZoo)
 assert.deepEqual(JSON.parse(data.get(key)),sorted)

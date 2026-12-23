@@ -619,21 +619,27 @@ const companions=(()=>{
   return bodies
  }
  function prepare(p,config,nearby){
+  const survey=p.godSurvey||p.mapPose
+  // A survey is a spectator. Keep the simulation, followers, interaction
+  // lists and elapsed time anchored to the player, never to the orbit eye.
+  const range=(mesh.animalReach?.()??155)+10
+  const visible=p.h<(mesh.animalCeiling?.()??210)
+  if(survey&&(!visible||(p.body||0)!==(globalThis.groundId||0))){config[130]=0;return}
   const windDt=Math.min(.14,Math.max(0,p.time-(windAt??p.time)))
-  windAt=p.time
-  labels=[];stepGrid.clear()
-  const watch=!p.zooCam&&typeof trail!=='undefined'&&trail.beginParty
+  if(!survey)windAt=p.time
+  labels=[];if(!survey)stepGrid.clear()
+  const watch=!survey&&!p.zooCam&&typeof trail!=='undefined'&&trail.beginParty
   if(watch)trail.beginParty()
   const [x,y]=alpine.local(p)
   if(paging||collected.size)localIds(x,y)
-  loose.length=0
-  const ground=s.walk&&!p.zooCam&&!s.rover&&!s.riding&&!s.wings&&!s.swim&&(s.body||0)===(globalThis.groundId||0)&&p.h<2.25
-  mesh.contactPilot?.(x,y,config[21],+ground)
+  if(!survey)loose.length=0
+  const ground=!survey&&s.walk&&!p.zooCam&&!s.rover&&!s.riding&&!s.wings&&!s.swim&&(s.body||0)===(globalThis.groundId||0)&&p.h<2.25
+  if(!survey)mesh.contactPilot?.(x,y,config[21],+ground)
   function push(r,owner){
    if(r.down&&owner!==-5)return
    if(owner===-4&&s.riding?.animal.id===r.id)return
    // Reserve the original packet index for saved pets even on dry land.
-   if(!r.journey&&r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&(r.type===12||r.type===24||r.type>=27&&r.type<=58||r.type>=140||r.type===77)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
+   if(owner!==-2&&!r.journey&&r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&(r.type===12||r.type===24||r.type>=27&&r.type<=58||r.type>=140||r.type===77)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
    // Keep saved pets (and their IDs) in the roster if the platform
    // was destroyed. Never display them standing on a missing deck.
    const home=r.house??(r.journey?.atGate?r.journey.house:null)
@@ -644,9 +650,13 @@ const companions=(()=>{
    // Smooth stair steps, with a tight bound on the separation from terrain.
    const housed=r.house!=null
    const placed=(r.publicPen||owner===-5||owner===-1||owner===-4||housed)&&Number.isFinite(r.x)
-   const physical=placed&&!r.yard&&(owner===-1||owner===-4)&&!r.journey&&!housed&&!r.air&&!aquatic(r.type)&&!(r.windHeight>.3)
+   const physical=!survey&&placed&&!r.yard&&(owner===-1||owner===-4)&&!r.journey&&!housed&&!r.air&&!aquatic(r.type)&&!(r.windHeight>.3)
    if(physical&&owner===-4&&ground&&touching)touch(r,null,true)
-   if(r.publicPen||owner===-4||owner===-5)r.visualZ=r.z
+   let surveyZ
+   if(survey){
+    if(placed)surveyZ=r.publicPen||owner===-4?r.z:housed?mesh.footing(r.x,r.y,15.06):
+      r.visualZ??r.floor??mesh.footing(r.x,r.y,mesh.elevation(r.x,r.y)+.82)
+   }else if(r.publicPen||owner===-4||owner===-5)r.visualZ=r.z
    else if(housed){
     r.visualZ=mesh.footing(r.x,r.y,15.06)
    }else if(placed&&!r.journey){
@@ -656,7 +666,7 @@ const companions=(()=>{
     const lag=Math.max(-.27,Math.min(.27,(r.visualZ??z)-z))
     r.visualZ=r.swimming?mesh.terrainLevel(r.x,r.y)-Math.min(mesh.waterDepth(r.x,r.y),.54*r.scale):z+lag*Math.exp(-dt*19)
    }
-   if(placed&&!r.publicPen&&!r.yard&&!r.journey&&!housed&&owner!==-5&&typeof blowLoose==='function'&&
+   if(!survey&&placed&&!r.publicPen&&!r.yard&&!r.journey&&!housed&&owner!==-5&&typeof blowLoose==='function'&&
      blowLoose(r,windDt,mesh,r.visualZ,.7+.3*r.scale)){
     const floor=mesh.elevation(r.x,r.y)
     r.visualZ=floor+r.windHeight
@@ -666,12 +676,12 @@ const companions=(()=>{
    const scale=housed||r.journey?park.displaySize(r):r.gateExit?.size??r.scale
    const skin=owner===-5?r.skinId??r.id:r.id
    const tint=owner===-5?(r.highlight?-1-(r.fatigue||0):r.fatigue||0):parseInt(colors[r.color][1].slice(1),16)
-   slots.set([skin&65535,skin>>>16,r.type,r.x||0,r.y||0,r.a||0,scale,r.phase,r.motion,tint,owner,owner!==-5&&r.doze>.01&&!r.sipping?-r.doze:(r.sipping?2:0)+(r.graze||0),r.glance||0,placed?r.visualZ:0,placed?-1:0,0],j)
+   slots.set([skin&65535,skin>>>16,r.type,r.x||0,r.y||0,r.a||0,scale,r.phase,r.motion,tint,owner,owner!==-5&&r.doze>.01&&!r.sipping?-r.doze:(r.sipping?2:0)+(r.graze||0),r.glance||0,placed?surveyZ??r.visualZ:0,placed?-1:0,0],j)
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
    if(watch&&placed&&!r.publicPen)trail.listMember(r,owner)
    if(petKeys)petKeys[j/16]=r.cutKey||r.id||0
    const exit=s.rideExit
-   if(exit&&r.id===exit.rig.animal.id&&(!r.group||r===exit.rig.animal)){
+   if(!survey&&exit&&r.id===exit.rig.animal.id&&(!r.group||r===exit.rig.animal)){
     const t=smooth(.1,.68,p.time-exit.start)
     const a=mix(exit.x,r.x,t),b=mix(exit.y,r.y,t)
     slots[j+3]=a;slots[j+4]=b;slots[j+6]=mix(exit.rig.scale,scale,t)
@@ -679,6 +689,23 @@ const companions=(()=>{
     if(tails){tails[j/8]=a-slots[j+3];tails[j/8+1]=b-slots[j+4]}
    }
    labels.push(r)
+  }
+  if(survey){
+   const clock=park.clock(p)
+   // Named pets must precede the zero-ID residents for wild suppression.
+   for(const r of records){
+    if(r.down||globalThis.worldContent?.speciesEnabled?.(r.type)===false)continue
+    const pose=r.house!=null?park.pose({...r},clock):r
+    push(pose,Number.isFinite(pose.x)&&Math.hypot(pose.x-x,pose.y-y)<range?-1:-2)
+   }
+   if(typeof spawnLife!=='undefined')spawnLife.populate(x,y,push,range,true)
+   park.populate(x,y,clock,push,range)
+   globalThis.civic?.populate(x,y,clock,push,range)
+   if(herd.inZoo)herd.exhibit(x,y,clock,push,range)
+   else if(herd.marching)herd.parade(x,y,clock,push,range)
+   if(herd.following)herd.survey(push)
+   config[130]=labels.length
+   return
   }
   if(p.zooCam){
    // Never use a spectator position to move another pet or the player.
@@ -764,7 +791,7 @@ const companions=(()=>{
    }
    if(r.journey){push(r,-1);return}
    if(r.yard&&stay(r,dt,p.time)){
-    if(r.penCache&&Math.hypot(x-r.x,y-r.y)<155){
+    if(r.penCache&&Math.hypot(x-r.x,y-r.y)<range){
      r.floor??=r.penCache.origin[2]
      push(r,-1)
     }else push(r,-2)
@@ -790,13 +817,13 @@ const companions=(()=>{
   }
   // A zero ID marks the end of the named pet range in the wildlife engine.
   if(riding?.animal.group)saddleSlot()
-  if(typeof spawnLife!=='undefined'&&p.body===(globalThis.groundId||0))spawnLife.populate(x,y,push)
-  if(typeof park!=='undefined'&&p.body===(globalThis.groundId||0)&&p.h<100){
-   park.populate(x,y,clock,push)
-   globalThis.civic?.populate(x,y,clock,push)
+  if(typeof spawnLife!=='undefined'&&p.body===(globalThis.groundId||0))spawnLife.populate(x,y,push,range)
+  if(typeof park!=='undefined'&&p.body===(globalThis.groundId||0)&&visible){
+   park.populate(x,y,clock,push,range)
+   globalThis.civic?.populate(x,y,clock,push,range)
   }
-  if(herd.inZoo&&p.body===(globalThis.groundId||0))herd.exhibit(x,y,clock,push)
-  else if(herd.marching&&p.body===(globalThis.groundId||0))herd.parade(x,y,clock,push)
+  if(herd.inZoo&&p.body===(globalThis.groundId||0))herd.exhibit(x,y,clock,push,range)
+  else if(herd.marching&&p.body===(globalThis.groundId||0))herd.parade(x,y,clock,push,range)
   if(herd.following&&s.walk&&s.body===(globalThis.groundId||0))herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
   if(watch&&p.body===(globalThis.groundId||0))trail.populate(x,y,dt,push,follow)

@@ -1866,6 +1866,7 @@ API(slide) void slide(float x,float y,float dx,float dy){
 void forestScene(int allowance=groveBudget){
  if(planet::barren())return;
  const int groveStart=count;
+ winter::TreeLights decorations(cachedGrove&&!gpu?261000:allowance);
  raceway::markers();
  if(!shadowPass&&interaction::recording)interaction::scene[0].begin();
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
@@ -2407,6 +2408,7 @@ void dolphin(float x,float y,float a,float t,U id){
 }
 #include "migrations.h"
 #include "zoo.h"
+#include "wild-view.h"
 #include "companions.h"
 #include "lives.h"
 #include "content.h"
@@ -2419,7 +2421,7 @@ namespace hollows { bool mineralBarrier(double,double,float,float); }
 void fauna(){
  if(!planet::id&&h<64)winter::hunt();
  nature::draw();
- marine::draw();
+ if(h<210)marine::draw();
 }
 #include "landing.h"
 // Reuse the triangles already projected by the current chase camera,
@@ -3268,8 +3270,8 @@ API(visualPass) int visualPass(int id){
   return count;
  }
  switch(id){
-  case 0: if(h<210)bonds::draw();afterPets=count;break;
-  case 1: if(h<210)fauna();break;
+  case 0: if(h<210||wildlifeView::enabled())bonds::draw();afterPets=count;break;
+  case 1: if(h<210||wildlifeView::enabled())fauna();break;
   case 2: commons::moving();crossing::draw();if(params[247])outposts::render();explorers();break;
   case 3: titanBegin=count;if(params[252]||params[253])summits::draw();titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;

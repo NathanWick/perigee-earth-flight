@@ -15,15 +15,37 @@ void jewel(V p,float r,U color){
   V tmp=e;e=n;n=tmp*(-1);
  }
 }
+// Decorations are optional. They used to spend up to 1,920 vertices
+// per fir *during* plot traversal, even when their glow was almost zero.
+// Collect them separately, then spend only the unused forest allowance.
+struct Strand{float x,y,z,ht;U id;int next;};
+constexpr int bands=12;
+Strand strands[2048];
+int heads[bands],used;
+bool queueLights;
 void ornaments(float x,float y,float z,float ht,U id,float d){
- if(params[131]||shadowPass||d>166||h>100)return;
+ if(params[131]||shadowPass||d>110)return;
  if((ab(x)>46||ab(y)>57)&&id%5!=0&&!(x==-11&&y==13)&&!(x==18&&y==22))return;
- float glow=sm(166,94,d)*sm(100,62,h);
+ // Measure to the crown. Use progressively fewer bulbs as individual
+ // lights become subpixel, independently of eye altitude and heading.
+ float distance=root(sq(d)+sq(mx(0,mx(z-Z,Z-z-ht))));
+ float end=82+27*rand1(id+837);
+ float glow=sm(end,.56f*end,distance);
+ if(glow<.02f)return;
+ if(queueLights){
+  if(used>=int(sizeof strands/sizeof *strands))return;
+  int &head=heads[int(distance/10)];
+  strands[used]={x,y,z,ht,id,head};head=++used;
+  return;
+ }
  constexpr U bulbs[]={0xff3851,0xffdd47,0x54faff,0xff79cf,0xffed96};
  for(int j=0;j<76;j++){
+  float stop=j%4?27+37*rand1(id+5391+j):end;
+  float strength=j%4?sm(stop,stop*.64f,distance):glow;
+  if(strength<.02f)continue;
   float u=j/76.f,a=u*TAU*5+id%5,k=ht*(.194f-.156f*u);
   V p={x+k*cos1(a),y+k*sin1(a),z+ht*(.191f+u*.69f)+.16f*sin1(a*4)};
-  jewel(p,ht*glow*(j%4?.0105f:.016f),bulbs[j%5]);
+  jewel(p,ht*strength*(j%4?.0105f:.016f),bulbs[j%5]);
  }
  V c={x,y,z+ht*1.043f};
  for(int j=0;j<8;j++){
@@ -34,6 +56,23 @@ void ornaments(float x,float y,float z,float ht,U id,float d){
   face(c-r,c+v,tip,0xff94ffff);face(c-r,c-v,tip,0xff48dfff);
  }
 }
+// Flush even on an early return (e.g. a clearing). Near strands
+// get first choice. Leave the same reserve for other scene layers.
+struct TreeLights {
+ int limit;
+ TreeLights(int allowance){
+  limit=mn(count+allowance,vertexLimit-120000);
+  used=0;memset(heads,0,sizeof heads);queueLights=true;
+ }
+ ~TreeLights(){
+  queueLights=false;
+  for(int head:heads)for(int i=head;i;i=strands[i-1].next){
+   if(count+76*24+8*12>limit)return;
+   auto &q=strands[i-1];
+   ornaments(q.x,q.y,q.z,q.ht,q.id,root(sq(q.x-X)+sq(q.y-Y)));
+  }
+ }
+};
 // The save owns the full set. JS keeps only collected IDs in this
 // neighbourhood, enough for the 5 by 5 view and camera pullback.
 constexpr int eggCount=1+9*9,eggType=512;
