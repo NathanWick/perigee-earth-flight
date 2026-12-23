@@ -624,7 +624,7 @@ function expeditionHUD(){
  document.body.classList.toggle('atHatch',!!s.exitHop)
  document.body.classList.toggle('transit',travel)
  $('bondButton').hidden=!(foot&&s.body===(globalThis.groundId||0))
- $('terrainStats').hidden=!(foot&&s.body===(globalThis.groundId||0))
+ $('terrainStats').hidden=travel||!(foot&&s.body===(globalThis.groundId||0))
  showLakeGauge(foot&&s.body===(globalThis.groundId||0))
  if(typeof park!=='undefined')park.localGate?.(...alpine.local(s))
  if(foot&&s.body===(globalThis.groundId||0)){
