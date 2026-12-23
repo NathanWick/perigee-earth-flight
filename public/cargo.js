@@ -469,6 +469,18 @@ globalThis.cargo=(()=>{
   return false
  }
  return {step,valid,save,reset,transfer,capacity,items,placements,point,pickup,stow,pull,toggleCart,carryBox,dropBox,attach,deposit,velocity,
+  // An overturned bed drops its load as ordinary loose goods.
+  spill(velocity){
+   load()
+   const all=[...stock.values(),...[...loose].map(f=>f.cargo),box].filter(o=>o?.place==='truck')
+   all.forEach((o,i)=>{
+    const p=position(o)
+    if(!p)return
+    Object.assign(o,at(p),{z:p.z+.2,place:'flight',vx:velocity[0]*.7+Math.cos(i*2.4),vy:velocity[1]*.7+Math.sin(i*2.4),vz:velocity[2]})
+    delete o.slot
+   })
+   if(all.length)changed(true)
+  },
   count(name){load();return occupants(name).length},
   use:()=>interact(false),grab:()=>interact(true),throw:()=>launch(),
   get cart(){load();return cart},get box(){load();return box},

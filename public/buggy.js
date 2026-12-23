@@ -141,7 +141,7 @@ const buggy=(()=>{
    if(!q.coasting)continue
    q.time=s.time;q.ship=s.ship||q.ship
    drive(q,dt,{})
-   if(q.rover.contacts&&q.v<.13&&Math.abs(q.rover.vz)<.3){
+   if(q.rover.toppled?q.rover.rested:q.rover.contacts&&q.v<.13&&Math.abs(q.rover.vz)<.3){
     q.coasting=false;q.v=q.east=q.north=q.rover.vz=0
    }
   }
@@ -183,6 +183,8 @@ const buggy=(()=>{
     grapple:!!(mode&1),cargoAnchor:!!(mode&2),bedOpen:!!(mode&4),armLift:1,plow:false,jetX:0,jetY:0,armed:true}
    fields.forEach((k,i)=>b[k]=data[i])
    arrays.forEach((k,i)=>b[k]=new Float64Array(data.slice(fields.length+4*i,fields.length+4*i+4)))
+   // Only a stunt car used this angle before rollovers. Older trucks hold 0.
+   if(!b.roadster&&!b.ski&&b.rollAngle&&specs[kind]?.points)b.toppled=true
    if(kind==='submarine'){
     if(driving&&s.walk&&!s.body&&lat===s.lat&&lon===s.lon){
      b.lamps=!!(mode&8);b.god=!!(mode&16)
@@ -295,6 +297,9 @@ const buggy=(()=>{
    const l=f*cf-r*sf*sr,w=r*cr,z=b.z+f*sf+r*cf*sr
    const h=floor(m,sample,x+sin*l+cos*w,y+cos*l-sin*w,z)
    if(h-z>step)blocked=true
+   if(!i)b.kerb=0
+   // A sudden step, beyond anything a smooth bank rises in one tick.
+   if(dt)b.kerb=Math.max(b.kerb,h-b.h[i]-.07-1.2*dt*q.v)
    b.h[i]=h
   }
   return !blocked
@@ -400,6 +405,332 @@ const buggy=(()=>{
   b.rollAngle=steerAngle(b.rollAngle+b.spinRoll*dt)*upright
   b.pitchAngle=steerAngle(b.pitchAngle+b.spinPitch*dt)*upright
  }
+ // Solid shape and weight of each vehicle. The centre of mass sits .94 m up,
+ // where the renderer also turns the body. Points touch down in a rollover.
+ const centre=.94,armHalf=track/2
+ const cyber=[[-2.7,1.38],[-1.04,1.94],[.27,2.3],[1.56,1.65],[2.71,1.4]]
+ const wheelsAt=[1,-1].flatMap(f=>[-1,1].map(r=>[f*wheelbase/2,r*1.28,-centre]))
+ const sides=list=>list.flatMap(([f,r,u])=>[[f,-r,u-centre],[f,r,u-centre]])
+ const specs={
+  buggy:{length:2.76,width:1.22,low:.55,high:2.3,mass:3100,profile:cyber,
+   points:wheelsAt.concat(sides([[2.7,1,.75],[-2.7,1,.75],[2.7,1,1.4],[-2.7,1,1.56],[.27,.77,2.3],[1.56,.97,1.65]]))},
+  roadster:{length:2.66,width:1.2,low:.45,high:1.86,mass:1770},
+  tractor:{length:2.5,width:1.4,low:.6,high:2.78,mass:2600,
+   points:wheelsAt.concat(sides([[2.4,.6,1.5],[2.4,.6,.75],[-2.4,1.1,1.7],[-1.6,.9,2.78],[.45,.9,2.78]]))},
+  ski:{length:1.7,width:.7,low:-.1,high:1.1,mass:360}
+ }
+ specs.front=specs.tractor
+ for(const spec of Object.values(specs)){
+  const h=spec.high-spec.low
+  // Radius of gyration squared for turning about forward, right and up.
+  spec.k=[((2*spec.width)**2+h*h)/12,((2*spec.length)**2+h*h)/12,((2*spec.length)**2+(2*spec.width)**2)/12]
+ }
+ const contacts=typeof physicalBodies==='undefined'?null:physicalBodies
+ function hullOf(q,b=q.rover,low){
+  let spec=specs[b.kind]
+  if(!spec)return
+  if(low!=null&&low<spec.low)spec={...spec,low}
+  const [x,y]=alpine.local(q)
+  if(!b.toppled)return contacts.hull({...spec,x,y,z:b.z,yaw:b.heading,pitch:b.pitch,roll:b.roll})
+  // Lying on its side or roof. Project the turned box onto the ground.
+  const p=Math.atan(b.pitch),a=b.rollAngle,h=(spec.high-spec.low)/2,mid=(spec.high+spec.low)/2-centre
+  const [cp,sp,ca,sa]=[Math.cos(p),Math.sin(p),Math.cos(a),Math.sin(a)].map(Math.abs)
+  const up=Math.cos(p)*Math.cos(a)
+  const tall=h*cp*ca+spec.width*cp*sa+spec.length*sp
+  // From the drawing origin to the middle of the box.
+  const u=Math.sin(b.heading),v=Math.cos(b.heading)
+  const f=-Math.sin(p)*(centre+mid*Math.cos(a)),r=-mid*Math.sin(a)
+  const z=b.z+centre*Math.cos(p)+mid*up
+  return contacts.hull({x:x+f*u+r*v,y:y+f*v-r*u,yaw:b.heading,z,low:-tall,high:tall,
+   length:spec.length*cp+h*sp*ca+spec.width*sp*sa,width:spec.width*ca+h*sa})
+ }
+ const others=q=>{
+  const list=fleet().filter(o=>o!==q)
+  if(s.rover&&s!==q&&!s.rover.sub)list.unshift(s)
+  return list
+ }
+ // Push the struck side. Tyres hold the ground, so a hard sideways shove
+ // also leans the chassis. The impulse is momentum along the normal.
+ function shove(q,nx,ny,j,x,y,z,grip=.6){
+  const b=q.rover,spec=specs[b.kind]
+  if(!spec||j/spec.mass<.02)return
+  const [u,v]=alpine.local(q),rx=x-u,ry=y-v,dv=j/spec.mass
+  q.east+=nx*dv;q.north+=ny*dv
+  if(q!==s||b.toppled)q.v=Math.hypot(q.east,q.north)
+  b.yawRate=limit(b.yawRate+(ry*nx-rx*ny)*dv/spec.k[2],-3,3)
+  b.still=0
+  if(q!==s)q.coasting=true
+  const side=(nx*Math.cos(b.heading)-ny*Math.sin(b.heading))*dv
+  if(b.toppled)b.w=null
+  else lean(q,b,side*grip,Math.max(.3,z-b.z))
+ }
+ // Sideways speed taken at this height, turned into rotation about the
+ // tyres on the far side. A gentle knock stays within the suspension.
+ function lean(q,b,speed,height){
+  const spec=specs[b.kind]
+  if(!spec.points||b.grapple||!contacts)return false
+  const rate=Math.abs(speed)*height/(spec.k[0]+centre**2+armHalf**2)
+  if(rate<1.15){b.rollRate=limit((b.rollRate||0)-Math.sign(speed)*rate,-4.6,4.6);return false}
+  topple(q,b,-Math.sign(speed)*rate)
+  b.vz=Math.max(b.vz,rate*armHalf)
+  return true
+ }
+ function topple(q,b,rate=0){
+  if(b.toppled||b.grapple||!specs[b.kind].points||!contacts)return
+  const {cf,sf,cr,sr}=frame(b)
+  // Keep the centre of mass where it is while changing the description of
+  // the pose. The drawing origin then hangs below it, at right angles to
+  // the pitched chassis.
+  const off=-centre*sr,back=centre*(1-cr)*sf,u=Math.sin(b.heading),v=Math.cos(b.heading)
+  chartMove(q,off*v+back*u,back*v-off*u)
+  b.z+=centre*cf*(cr-1)
+  b.rollAngle=Math.atan2(sr,cr);b.roll=0
+  b.spinRoll=rate+(b.rollRate||0);b.spinPitch=b.pitchRate||0
+  b.pitchRate=b.rollRate=0
+  b.toppled=true;b.still=0;b.w=null;b.plow=false;b.steer=0
+  if(q===s){b.cabin=!q.third;q.third=true}
+  if(b.kind==='buggy'&&carrier()===q)globalThis.cargo?.spill?.([q.east,q.north,1.2])
+ }
+ // Rows are forward, right and up, matching the frame in buggy.h.
+ function toppledAxes(b){
+  const c=1/Math.hypot(1,b.pitch),t=b.pitch*c,u=Math.sin(b.heading),v=Math.cos(b.heading)
+  const f=[u*c,v*c,t],r=[v,-u,0],n=[-u*t,-v*t,c]
+  const a=Math.cos(b.rollAngle),d=Math.sin(b.rollAngle)
+  return [f,r.map((x,i)=>x*a+n[i]*d),n.map((x,i)=>x*a-r[i]*d)]
+ }
+ function tumble(q,b,dt,input){
+  const m=alpine.hydro(),spec=specs[b.kind],steer=limit(input.side||0,-1,1)
+  const revision=m.worldRevision?.()
+  if(b.rested&&!steer&&b.revision===revision&&b.w){q.v=q.east=q.north=b.vz=0;return}
+  b.revision=revision;b.rested=false
+  const axes=toppledAxes(b),[f,r,n]=axes,{dot}=contacts
+  // Turning rates survive a reload in the ordinary vehicle record.
+  const w=b.w||[0,1,2].map(i=>-f[i]*b.spinRoll+r[i]*b.spinPitch-n[i]*b.yawRate)
+  const [x,y]=alpine.local(q),sample=Math.max(Math.abs(x),Math.abs(y))>=524288&&m.walkHeight?m.walkHeight:m.elevation
+  const cp=1/Math.hypot(1,b.pitch),sp=b.pitch*cp
+  const start=[-centre*sp*Math.sin(b.heading),-centre*sp*Math.cos(b.heading)]
+  // Steering rocks the body about its length. Hold it to climb back over.
+  const rolling=-dot(w,f)
+  if(steer&&b.contacts&&-rolling*steer<2.5){
+   const k=(n[2]<-.6?21:17)*steer*dt
+   for(let i=0;i<3;i++)w[i]+=f[i]*k
+  }
+  let dx=q.east*dt,dy=q.north*dt
+  const move=collide(q,b,dx,dy,dt)
+  dx=move[0];dy=move[1]
+  if(q.jump<2.4)[dx,dy]=alpine.deflect(q,dx,dy)
+  q.east=dx/dt;q.north=dy/dt
+  const e=(floor(m,sample,x+.6,y,b.z+.6)-floor(m,sample,x-.6,y,b.z+.6))/1.2
+  const h=(floor(m,sample,x,y+.6,b.z+.6)-floor(m,sample,x,y-.6,b.z+.6))/1.2
+  const flat=Math.hypot(e,h)>2?1:1/Math.hypot(1,e,h)
+  const normal=flat===1?[0,0,1]:[-e*flat,-h*flat,flat]
+  const origin=[x+start[0],y+start[1],b.z+centre*cp]
+  const body={p:[...origin],v:[q.east,q.north,b.vz],w,axes,k:spec.k}
+  const {hits,wall}=contacts.rigid(body,dt,spec.points,(u,v,z)=>floor(m,sample,u,v,z-.2),normal)
+  if(wall){
+   // A cliff face stops the slide. It never lifts the body to its top.
+   body.p[0]=origin[0];body.p[1]=origin[1];body.v[0]*=-.15;body.v[1]*=-.15
+  }
+  if(m.waterDepth(x,y)>.8&&b.z<m.terrainLevel(x,y))for(let i=0;i<3;i++)body.v[i]*=Math.exp(-1.8*dt)
+  const [F,R,U]=body.axes,run=Math.hypot(F[0],F[1])
+  if(run>.01)b.heading=Math.atan2(F[0],F[1])
+  b.pitch=limit(F[2]/Math.max(run,1e-4),-200,200)
+  const c=1/Math.hypot(1,b.pitch),t=b.pitch*c,u=Math.sin(b.heading),v=Math.cos(b.heading)
+  b.rollAngle=Math.atan2(-R[0]*u*t-R[1]*v*t+R[2]*c,R[0]*v-R[1]*u)
+  chartMove(q,body.p[0]+centre*t*u-x,body.p[1]+centre*t*v-y)
+  b.z=body.p[2]-centre*c
+  b.w=w;b.spinRoll=-dot(w,F);b.spinPitch=dot(w,R);b.yawRate=-dot(w,U)
+  ;[q.east,q.north,b.vz]=body.v
+  b.contacts=Math.min(4,hits.length);b.mask=0;b.load=0;b.slide=0;b.braking=false
+  const [a,d]=alpine.local(q)
+  q.feet=floor(m,sample,a,d,body.p[2]);q.jump=Math.max(0,b.z-q.feet);q.jv=0
+  b.lastFloor=q.feet
+  q.v=Math.hypot(q.east,q.north,b.vz)
+  const spin=Math.hypot(...w)
+  if(dot(U,normal)>.93&&Math.abs(R[2])<.7&&spin<1.5&&hits.filter(h=>h.i<4).length>=2){
+   // Back on its wheels. Hand the pose to the suspension.
+   const tan=Math.tan(b.rollAngle)
+   chartMove(q,body.p[0]-U[0]*centre-a,body.p[1]-U[1]*centre-d)
+   b.z=body.p[2]-U[2]*centre;b.roll=tan/c
+   b.toppled=b.rested=false;b.w=null
+   b.rollAngle=b.spinRoll=b.spinPitch=b.yawRate=0
+   initSprings(q,b,m)
+   if(q===s&&b.cabin)q.third=false
+   return
+  }
+  b.still=q.v<.13&&spin<.13&&hits.length>2?(b.still||0)+dt:0
+  if(b.still>.45){
+   b.rested=true;q.v=q.east=q.north=b.vz=0;b.w.fill(0)
+   b.spinRoll=b.spinPitch=b.yawRate=0
+   if(q===s&&!b.told){
+    b.told=true
+    notify(typeof pad!=='undefined'&&pad.using?'Rolled over · Hold left stick sideways to right it':'Rolled over · Hold steering to one side to right it')
+   }
+  }
+ }
+ // Sweep the body through timber and other vehicles. Limit only travel into
+ // a contact, so a vehicle saved inside a build can always drive out of it.
+ // Loose timber takes its share of the momentum. A build stays solid.
+ function collide(q,b,dx,dy,dt){
+  if(!contacts||!specs[b.kind])return [dx,dy,0]
+  const spec=specs[b.kind],timber=typeof fieldcraft==='undefined'?null:fieldcraft
+  let turn=b.toppled?0:b.yawRate*dt
+  const travel=Math.hypot(dx,dy)+Math.abs(turn)*spec.length
+  if(travel<1e-6)return [dx,dy,turn]
+  const [x,y]=alpine.local(q)
+  // Reuse the neighbourhood for a few steps. It is wide enough for the
+  // distance covered before the next search.
+  const now=q.time??s.time??0,near=b.near
+  if(timber?.hullTimber&&(!near||now<near.at||now-near.at>.1||Math.hypot(x-near.x,y-near.y)>1.4))
+   b.near={x,y,at:now,list:timber.hullTimber(x,y,spec.length+3+Math.min(6,travel/dt*.1),b.z)}
+  const rivals=others(q)
+  if(!b.near?.list.length&&!rivals.length)return [dx,dy,turn]
+  const hull=hullOf(q,b),low=b.toppled?hull:hullOf(q,b,.12),hits=[],quick=travel/dt>3
+  for(const t of b.near?.list||[]){
+   const p=t.pose
+   // At a crawl the wheels climb a low log, a kerb or the end of a ramp.
+   // With some speed behind it the bumper kicks a loose log out of the way.
+   let c=contacts.member(low,p,timber.timberBounds,travel+.05)
+   if(!c||c.gap>travel)continue
+   const kick=quick&&timber.looseTimber?.(t)
+   if(!kick&&low!==hull)c=contacts.member(hull,p,timber.timberBounds,travel+.05)
+   if(!c||c.gap>travel)continue
+   const line=b.z+limit(b.pitch,-1,1)*hull.local(c.x,c.y)[0]
+   if(!b.toppled&&timber.driveOver?.(t,c.x,c.y,c.z,line,kick?.26:.7))continue
+   hits.push({...c,timber:t})
+  }
+  for(const o of rivals){
+   if(o.rover.sub)continue
+   const [u,v]=alpine.local(o)
+   if(Math.hypot(u-x,v-y)>7+travel)continue
+   const other=hullOf(o),c=other&&contacts.pair(hull,other)
+   if(c&&c.gap<=travel)hits.push({...c,rig:o})
+  }
+  for(let pass=0;pass<3;pass++)for(const hit of hits){
+   const {nx,ny,gap}=hit,rx=hit.x-x,ry=hit.y-y,arm=ry*nx-rx*ny
+   const into=-(dx*nx+dy*ny+turn*arm)-Math.max(0,gap)
+   if(into<=1e-7)continue
+   const own=1+arm*arm/spec.k[2]
+   let speed=-(q.east*nx+q.north*ny+(b.toppled?0:b.yawRate)*arm),free=0
+   if(hit.rig)speed+=hit.rig.east*nx+hit.rig.north*ny
+   if(!pass&&speed>.05){
+    let j=0
+    if(hit.rig){
+     const o=hit.rig,k=specs[o.rover.kind],[u,v]=alpine.local(o),a=(hit.y-v)*nx-(hit.x-u)*ny
+     j=contacts.impulse(speed,own/spec.mass,(1+a*a/k.k[2])/k.mass)
+     shove(o,-nx,-ny,j,hit.x,hit.y,hit.z)
+    }else{
+     const pushed=timber.strikeTimber?.(hit.timber,-nx,-ny,into,speed,spec.mass/own,hit.x,hit.y)
+     if(pushed){free=pushed.moved;j=pushed.impulse}
+     else j=contacts.impulse(speed,own/spec.mass,0)
+    }
+    shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.timber?.45:.6)
+    const dv=j/spec.mass
+    dx+=nx*dv*dt;dy+=ny*dv*dt
+    if(!b.toppled)turn+=arm*dv/spec.k[2]*dt
+    hit.gap=Math.max(0,gap)+free
+   }
+   const left=-(dx*nx+dy*ny+turn*arm)-Math.max(0,hit.gap)
+   if(left<=0)continue
+   dx+=nx*left/own;dy+=ny*left/own;turn+=arm*left/own/spec.k[2]
+  }
+  return [dx,dy,turn]
+ }
+ // Timber and animals ask for vehicles in the same form as each other.
+ function bodies(near){
+  if(!contacts||(s.body||0)!==(globalThis.groundId||0)||s.trip)return []
+  const list=[]
+  for(const q of others(null)){
+   const [x,y]=alpine.local(q)
+   if(near&&!near(x,y))continue
+   const hull=hullOf(q,q.rover,.12)
+   if(!hull)continue
+   list.push({hull,x:hull.x,y:hull.y,z:q.rover.z,h:3,r:hull.reach,mass:specs[q.rover.kind].mass,moving:q.v>.05,
+    velocity:[q.east,q.north],
+    strike:(nx,ny,j,x,y,z)=>shove(q,nx,ny,j,x,y,z,.45)})
+  }
+  return list
+ }
+ // A parked vehicle is an obstacle to every animal, wild or tame. Anything
+ // already standing there is eased out before the space closes.
+ function obstruct(m,animals){
+  if(!contacts||!m.placedItem||(s.body||0)!==(globalThis.groundId||0))return
+  const [x,y]=alpine.local(s)
+  for(const q of fleet()){
+   const b=q.rover
+   if(b.sub||q.coasting||q.v>.05){b.closed=false;continue}
+   const [u,v]=alpine.local(q)
+   if(Math.hypot(u-x,v-y)>170)continue
+   const hull=hullOf(q),r=Math.min(hull.length,hull.width)
+   if(!b.closed){
+    let clear=true
+    for(const o of animals?.((a,c)=>Math.hypot(a-hull.x,c-hull.y)<hull.reach+1)||[]){
+     const [f,l]=hull.local(o.x,o.y),w=o.r+.12
+     if(Math.abs(f)>hull.length+w||Math.abs(l)>hull.width+w||o.z>hull.top(0,0))continue
+     const side=l<0?-1:1
+     if(o.push(side*hull.cos,-side*hull.sin,.06,0))clear=false
+    }
+    if(!clear&&(b.easing=(b.easing||0)+1)<240)continue
+    b.closed=true;b.easing=0
+   }
+   const n=Math.max(1,Math.ceil(hull.length/r))
+   for(let i=0;i<n;i++){
+    const f=n>1?(hull.length-r)*(2*i/(n-1)-1):0
+    m.placedItem(hull.x+f*hull.sin,hull.y+f*hull.cos,hull.bottom(0,0)-.55,r,hull.top(0,0)-hull.bottom(0,0)+.55)
+   }
+  }
+ }
+ // Someone on foot or in the saddle walks round a vehicle. As with timber,
+ // only the step into it is refused.
+ function block(q,x,y,dx,dy){
+  if(!contacts||!fleet().length)return [dx,dy]
+  const z=(q.feet??0)+(q.jump||0),r=.3
+  for(const o of fleet()){
+   if(o.rover.sub)continue
+   const [u,v]=alpine.local(o)
+   if(Math.hypot(u-x,v-y)>5)continue
+   const h=hullOf(o),[f,l]=h.local(x,y)
+   if(q.feet!=null&&(z>h.top(0,0)+.6||z+1.8<h.bottom(0,0)))continue
+   const df=dx*h.sin+dy*h.cos,dl=dx*h.cos-dy*h.sin
+   const a=Math.abs(f+df)-h.length-r,c=Math.abs(l+dl)-h.width-r
+   if(a>=0||c>=0)continue
+   const lengthwise=Math.abs(f)-h.length>Math.abs(l)-h.width
+   const at=lengthwise?f:l,d=lengthwise?df:dl
+   if(at*d>=0)continue
+   const back=-Math.sign(d)*Math.min(Math.abs(d),-(lengthwise?a:c))
+   if(lengthwise){dx+=back*h.sin;dy+=back*h.cos}
+   else{dx+=back*h.cos;dy-=back*h.sin}
+  }
+  return [dx,dy]
+ }
+ // Four ways to go over: tripping sideways on a step, a side slope past the
+ // balance point, landing on one side and a knock from another body.
+ function upset(q,b,slip,airborne,corner,dt){
+  if(b.grapple||!contacts||!specs[b.kind].points)return false
+  if(b.kerb>.05&&b.contacts&&Math.abs(slip)>4){
+   const hold=Math.min(1,b.kerb/.3)
+   if(lean(q,b,slip*hold,centre-.1))return true
+  }
+  if(!b.contacts){b.tipping=0;return false}
+  const {cf,cr,sr}=frame(b)
+  if(airborne&&Math.abs(b.pitch)>2){topple(q,b);return true}
+  // Weigh gravity against the turn, so a fast banked curve stays planted.
+  const side=-g*sr*cf-corner*cr,down=g*cr*cf-corner*sr
+  const over=Math.abs(sr)>.768&&Math.abs(side)*centre>down*armHalf&&side*sr<0
+  b.tipping=over?(b.tipping||0)+dt:0
+  if(!(over&&airborne)&&!(b.tipping>.12))return false
+  topple(q,b,-Math.sign(side)*.3);return true
+ }
+ function overturned(q,b,dt,input){
+  const [x,y]=alpine.local(q),z=b.z
+  tumble(q,b,dt,input)
+  if(typeof trail!=='undefined'&&trail.vehicleStep&&q.v>.08){
+   const [u,v]=alpine.local(q)
+   trail.vehicleStep(b,x,y,z,u-x,v-y,dt)
+  }
+  q.yaw+=(input.look||0)*dt*2.6
+  q.tilt=limit(q.tilt+(input.vertical||0)*dt*1.4,-.45,1.12)
+ }
  // Space strokes by actual hitch travel, after collision and rollback.
  // A stopped tractor, an airborne axle or a teleport must leave no trail.
  function hitch(q,b){
@@ -500,6 +831,7 @@ const buggy=(()=>{
   const b=q.rover,m=alpine.hydro(),startZ=b.z
   if(b.sub)return submarine.step(q,dt,input)
   if(b.ski)return rideWater(q,b,m,dt,input)
+  if(b.toppled)return overturned(q,b,dt,input)
   const gas=limit(input.forward||0,-1,1),steering=limit(input.side||0,-1,1)
   const hand=input.handbrake,boost=input.boost&&gas>0
   const sin=Math.sin(b.heading),cos=Math.cos(b.heading)
@@ -531,6 +863,7 @@ const buggy=(()=>{
   const maxTurn=sport?2.12:1.54
   const turn=limit(Math.tan(b.steer)*along/wheelbase,-maxTurn,maxTurn)*(1+.51*skid)
   b.yawRate=damp(b.yawRate,turn*load,load?(sport?15:7):1.7,dt)
+  const heading=b.heading
   b.heading+=b.yawRate*dt
   const grip=(sport?1.65:1)*(1-.91*skid)*(rig?b.load:load)
   if(rig){
@@ -550,6 +883,18 @@ const buggy=(()=>{
   b.spin=(b.spin+along*dt/radius)%(Math.PI*2)
   let dx=resting?0:q.east*dt,dy=resting?0:q.north*dt
   const [x,y]=alpine.local(q)
+  if(contacts){
+   const driven=b.heading
+   let yaw
+   // Timber resting on the roof wakes as the vehicle leaves with it.
+   if(q.v>.05&&!(b.jolt>0)){b.jolt=12;fieldcraft.unseat?.(hullOf(q))}
+   b.jolt--
+   b.heading=heading
+   ;[dx,dy,yaw]=collide(q,b,dx,dy,dt)
+   // A hard knock can take the wheels off the ground at once.
+   if(b.toppled){b.heading=heading;return overturned(q,b,dt,input)}
+   b.heading=yaw===b.yawRate*dt?driven:heading+yaw
+  }
   if(q.jump<2.4)[dx,dy]=alpine.deflect(q,dx,dy)
   const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   if(d<6&&dx*ex+dy*ny>0){dx=dy=0}
@@ -567,7 +912,9 @@ const buggy=(()=>{
     q.east=q.north=b.yawRate=0
     survey(q,b,m,rig,dt)
    }
+   const airborne=!b.contacts,slip=lateral
    springs(q,b,rig,force,along*b.yawRate,dt)
+   if(upset(q,b,slip,airborne,along*b.yawRate,dt))return overturned(q,b,dt,input)
    if(resting)q.east=q.north=0
    q.v=resting?0:Math.hypot(q.east,q.north,b.vz)
   }else{
@@ -608,7 +955,9 @@ const buggy=(()=>{
    pilot[23]=b.lid
   }
   if(b.tractor)pilot[23]=b.armLift
-  if(b.roadster)pilot.set([b.jetX,b.jetY,b.rollAngle,b.pitchAngle],23)
+  if(b.roadster)pilot.set([b.jetX,b.jetY],23)
+  pilot[25]=b.roadster||b.toppled?b.rollAngle:0
+  pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow}
+ return {bodies,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow}
 })()

@@ -1,11 +1,18 @@
 # No Man’s Craft
 
-## Start here · Build 228
+## Start here · Build 229
 
 - A new door carried near a doorway is built to it. `doorways` in `public/joinery.js` measures the bay from the surrounding wood, so sawn walls, leaning walls, posts and older cuts all count. The door is still recipe 4 in action 4: a length of 10 m or more carries the frame height and the radius carries the width in 2 cm steps (`fittedDoor`). Every earlier door is 300 by 24 and replays with its original twelve parts. Finished doors snap to a doorway but keep their size.
 - Doors open away from the player. Opening toward the handle side is action 5 with a leading 1. Plain action 5 is unchanged, and closing always reverses the way the leaf opened.
 - `considerDoor` picks one door or gate within 2.1 m that the player faces, without a precise aim. The aimed object keeps priority if it has its own action in reach. A door does not close through the player.
 - The glove follows the actual handle: `gripFor` chooses the hold and `pilot[43..46]` carries it to `handGeometry`. See `source/test-doors.mjs`.
+
+## Build 228
+
+- `public/bodies.js` is the shared physical layer: hull shapes, hull-to-timber and hull-to-hull contact, momentum exchange and a free rigid body. Timber (`timber-physics.js`), vehicles (`buggy.js`) and animals (`companions.timberBodies`) meet through it. Steering, suspension and animal decisions stay where they were.
+- A vehicle past its balance point switches from suspension to the free body (`topple`, `tumble`) and back once it is on its wheels. `rollAngle` in the existing vehicle record holds the pose, so the save format is unchanged and old trucks load with 0. Ordinary cornering and drifting on the flat never roll it. Roadsters right themselves with their jets and Grapple suspension stays planted.
+- `looseTimber` decides what gives way: one placed log with no joint, fitting, load on top or group. Everything else in a build is solid to a vehicle. Trees and rocks still use the narrower path check in `alpine.deflect`.
+- `source/buggy.h` turns the body about the centre of mass (0.94 m) for every wheeled vehicle. Run `node source/test-bodies.mjs`.
 
 ## Build 227
 
