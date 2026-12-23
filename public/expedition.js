@@ -185,7 +185,27 @@ function tag(x,y,text,color){
  ctx.fillStyle='#051221cb';ctx.beginPath();ctx.roundRect(-width/2,-22,width,22,6);ctx.fill()
  ctx.fillStyle=color;ctx.fillText(text,0,-7);ctx.restore()
 }
+// Thin starlight between worlds. Every streak leaves the point ahead and
+// grows as it passes, so the eye reads one direction of travel.
+function starRush(b){
+ ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round'
+ const reach=Math.hypot(W,H)*.56
+ for(let i=0;i<90;i++){
+  const t=(hash01(i)*7+s.trip.time*(.34+.5*hash01(i+159)))%1
+  const r=.10+.98*t*t,a=i*2.39996,tail=Math.max(.09,r-.03-.2*t*t*b)
+  const x=Math.cos(a)*reach,y=Math.sin(a)*reach
+  ctx.strokeStyle=i%4?'#dfe9ff':'#9fc6ff'
+  ctx.lineWidth=dpr*(.5+1.1*t)
+  // Two overlaid lengths fade the tail without a gradient for each streak.
+  for(const [from,power] of [[tail,.22],[mix(tail,r,.55),.34]]){
+   ctx.globalAlpha=b*power*smooth(0,.35,t)*smooth(1,.86,t)
+   ctx.beginPath();ctx.moveTo(W*.5+x*from,H*.5+y*from);ctx.lineTo(W*.5+x*r,H*.5+y*r);ctx.stroke()
+  }
+ }
+ ctx.restore()
+}
 function speedFX(p){
+ if(s.trip?.suit)return s.thrust&&starRush(s.thrust)
  let b=s.trip?s.thrust:s.walk?smooth(22,430,s.v):s.boostTime&&!s.auto&&!s.launch?.34*smooth(40000,900000,s.v):0
  if(!b)return
  ctx.save();ctx.globalCompositeOperation='lighter'

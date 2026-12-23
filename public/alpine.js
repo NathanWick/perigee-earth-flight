@@ -2338,7 +2338,11 @@ const alpine=(()=>{
    return {off,speed,fly:0,drop:{k,load,air,bank:d.bank,dx:a-x,dy:b-y,z:d.floor}}
   }
   const release=s.gliding?smooth(0,.72,s.glideAge||0):0
-  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,Math.max(speed,-s.jv))*smooth(.45,3,s.jump)*(1-release):0
+  // Between worlds nothing below shows the speed. The body alone has to
+  // say it, stretched out along the line of sight toward the destination.
+  const cruise=s.trip?.suit?smooth(0,.09,s.trip.time/s.trip.duration)*smooth(1,.95,s.trip.time/s.trip.duration):0
+  // A slow rise stays upright. A fast climb stretches out like a dive.
+  const fly=third&&!s.riding&&s.wings&&!s.swim?Math.max(cruise,smooth(9,23,Math.max(speed,-s.jv,s.jv-25))*smooth(.45,3,s.jump)*(1-release)):0
   let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
   if(s.rover?.sub){
    if(off){
@@ -2378,9 +2382,9 @@ const alpine=(()=>{
   const facing=grounded&&third&&s.walkOrbit?s.yaw-s.walkOrbit:null
   const boots=grounded?footwork(p,third,speed,facing):null
   const turn=facing==null?0:facing-p.yaw
-  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn,crouch:(p.crouch||0)/crouchDrop}
+  return {hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn,crouch:(p.crouch||0)/crouchDrop}
  }
- function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,turn,drop,crouch},off){
+ function suitPose({hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
@@ -2429,6 +2433,14 @@ const alpine=(()=>{
     avatar.set(boots,23)
    }
    config[248]=config[182]=0
+  }else if(cruise>0&&!off){
+   // Boots trail behind, out of the helmet's sight.
+   if(cruise>.4)avatar[0]=0
+  }else if(off&&cruise>0){
+   // Head first, with the back a little above the line of sight. A slow
+   // drift keeps the suit from looking pinned to the glass.
+   const t=s.trip.time
+   avatar.set([fly,cruise*.13*Math.sin(t*.83),cruise*(Math.PI/2+pitch-.36+.045*Math.sin(t*1.21))],10)
   }else if(off&&fly>0){
    const turn=speed>.1?Math.atan2(s.east,s.north)-s.yaw:0
    avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(Math.max(.001,speed),(s.gliding?Math.max(0,s.jv):s.jv)+speed*.23)],10)
