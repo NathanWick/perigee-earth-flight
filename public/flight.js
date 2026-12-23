@@ -1476,6 +1476,7 @@ function updateAudio(input,frozen=false){
  const outside=submerged?0:heard?Math.min(1,air*3)*heard.level:buried?0:Math.min(1,air*3)*(indoors?.27:s.walk?1:.79),opening=heard?heard.hz:indoors?980:s.walk?16000:4200
  // A close blast leaves the ears dull for a few seconds.
  const dull=globalThis.blastAudio?.deafness(now)||0,hearing=dull?16000*.02**dull:16000
+ globalThis.blastAudio?.flyby(ac,globalThis.worldEvents?.aircraft?.(),outsideBus)
  outsideBus.gain.setTargetAtTime(outside*(1-.6*dull),now,.036)
  blastBus.gain.setTargetAtTime(outside,now,.036)
  blastFilter.frequency.setTargetAtTime(opening,now,.085)
