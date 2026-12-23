@@ -15,12 +15,15 @@ function centreDepth(expected=0){
  }
  return depth
 }
-function tunnel(x,y,dx,dy,size,goal=145){
+function resize(width){
+ while(game.forge.laserWidth!==width)game.forge.laserSize(Math.sign(width-game.forge.laserWidth))
+}
+function tunnel(x,y,dx,dy,width,goal=145){
  m.resetWorld();restore([])
  let feet=-120
  game.at(x,y)
  Object.assign(game.s,{feet,tilt:0,yaw:Math.atan2(dx,dy),jump:0})
- for(let i=0;i<Math.abs(size);i++)game.forge.laserSize(Math.sign(size))
+ resize(width)
  // Start in a small sealed chamber. Log it too for the reload check.
  for(let k=-2;k<=4;k+=2)for(let j=-2;j<=4;j+=2)
   assert(game.forge.beamStroke({x:Math.floor(x)+k,y:Math.floor(y)+j,
@@ -58,7 +61,7 @@ function tunnel(x,y,dx,dy,size,goal=145){
  draw()
  const end=game.forge.beamTrace('Dig').d
  assert(end>last)
- if(!size){
+ if(width===3){
   const saved=[...data]
   game.forge.undo('beam')
   draw()
@@ -85,19 +88,18 @@ function tunnel(x,y,dx,dy,size,goal=145){
   }
  }
 }
-tunnel(8.5,-203.5,1,0,0,512)
-tunnel(8.5,-203.5,0,1,-2)
-tunnel(8.5,-203.5,.6,.8,1)
+tunnel(8.5,-203.5,1,0,3,512)
+tunnel(8.5,-203.5,0,1,1)
+for(const width of [2,4,5,7,8,10])tunnel(8.5,-203.5,.6,.8,width,60)
 // A landscape radius must still cut a bore on a straight rock shot.
-tunnel(8.5,-203.5,-1,0,8)
+tunnel(8.5,-203.5,-1,0,5000)
 console.log('Visible tunnel ends track repeated cuts through 512 m, including undo, reload and oversized surface settings')
 
 // A crater crosses the historic riverbank. Drill inside its wall at a
 // constant height below the bed, across the channel into another void.
 function crossChannel(offset){
  m.resetWorld();restore([]);m.liveFlow(1)
- game.forge.laserSize(1)
- assert.equal(game.forge.laserWidth,6)
+ resize(6)
  const y=.5,feet=4
  game.at(-3634.5+offset,y)
  assert(game.forge.godEdit(-3670+offset,0,81,44))
@@ -137,7 +139,7 @@ function crossChannel(offset){
  }
  assert(last>=-3569+offset)
  const end=target(inside).d,saved=[...data]
- m.resetWorld();restore(saved);game.forge.laserSize(1)
+ m.resetWorld();restore(saved);resize(6)
  assert(Math.abs(target(inside).d-end)<.1)
  assert(game.forge.beamStroke(target(-3575.5+offset)))
  console.log('6 m laser crossed a crater and second opening, then continued after reload',offset?'in dry rock':'under a riverbed')

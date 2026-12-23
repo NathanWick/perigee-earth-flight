@@ -3172,7 +3172,7 @@ void collectCasters(){
  bool action=params[188]||params[255]||params[16]==2;
  V at=params[16]?V{params[16],params[17]+X,params[18]+Y}:V{},d=at-ship;
  if(wood!=grove::woodStamp||dot(d,d)>.015f||action||moving||parts[Moving].stamp==0){
-  begin(Moving);castShip();grove::action();
+  begin(Moving);castShip();grove::action();framewood::fittings::draw();
   wood=grove::woodStamp;ship=at;moving=action;
  }
  shadowPass=active=false;
@@ -3194,7 +3194,7 @@ void cast(){
    // Composite just the new timber silhouettes into this same depth map.
    wood=grove::woodStamp;++shadowSequence;
    memcpy(shade,baseShade,sizeof shade);
-   shadowPass=true;grove::action();shadowPass=false;
+   shadowPass=true;grove::action();framewood::fittings::draw();shadowPass=false;
   }
   return;
  }
@@ -3209,7 +3209,7 @@ void cast(){
  castPlants();castBuildings();
  castShip();
  memcpy(baseShade,shade,sizeof shade);wood=grove::woodStamp;
- grove::action();shadowPass=false;
+ grove::action();framewood::fittings::draw();shadowPass=false;
 }
 int cutX,cutY;
 // Sunlit dust in a shaft. Integrate a soft column only over the visible
@@ -3700,7 +3700,7 @@ API(visualPass) int visualPass(int id){
     weather::rain();
    }
    winter::flurry();break;
-  case 8: if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
+  case 8: framewood::fittings::draw();if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
   case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<vertexLimit-30000)grove::hands();break;
  }
  return count;

@@ -355,6 +355,15 @@ kit.binding=false
 padDevice.axes.fill(0);step()
 game.trail.resizeShovel=dir=>{events.push(dir);return true}
 tap(13);tap(12);assert.deepEqual(events.splice(0),[-1,1])
+// Held, it runs on after a third of a second, and stops on release, on any
+// other press or once nothing can be resized.
+for(let i=0;i<20;i++)step(12)
+assert.deepEqual(events.splice(0),[1],'a short hold is still one step')
+for(let i=0;i<30;i++)step(12)
+assert(events.length>=4&&events.length<=6&&events.every(d=>d===1),events.join());events.length=0
+step();for(let i=0;i<40;i++)step();assert.deepEqual(events.splice(0),[])
+step(13);step(13,14);for(let i=0;i<60;i++)step(13);assert.deepEqual(events.splice(0).filter(Number),[-1])
+step();
 delete game.trail.resizeShovel
 console.log('Build actions, binding and flight keep the stick live, L3 tap and hold are separate')
 tap(0);assert(game.s.jump>0)
