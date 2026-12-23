@@ -149,7 +149,7 @@ body.walking #hud #pilot{bottom:calc(max(17px,env(safe-area-inset-bottom)) + 64p
 #titanName[hidden]{display:none}
 @keyframes titanName{0%,100%{opacity:0}16%,72%{opacity:1}}
 #incoming.clear{background:#103938ed;border-color:#7bffe1}
-#hud:has(#cannon:not([hidden])) #pilot,#hud:has(#hunt:not([hidden])) #aim{display:none!important}
+#hud:has(#cannon:not([hidden])) #pilot,#hud:has(#hunt:not([hidden])) #aim,#hud:has(#hunt.sighting) #aim{display:none!important}
 #belt #tool1 svg{fill:#fac377;stroke:#ffd096}
 body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!important}
 #relay[hidden]{display:none}

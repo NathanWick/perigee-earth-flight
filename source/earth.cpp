@@ -2400,12 +2400,12 @@ Paw footfall(float phase,int fore,int side,float weight,float run){
 #include "pelagic.h"
 void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float z=bonds::ground(x,y),d=root(sq(x-X)+sq(y-Y));
- if(d>154||(!bonds::active&&z>terrainZ(x,y)+1.5f)||!visible({x,y,z+k*.85f},k*1.6f))return;
+ if(d>wildlifeView::rigRange(154)||(!bonds::active&&z>terrainZ(x,y)+1.5f)||!visible({x,y,z+k*.85f},k*1.6f))return;
  bonds::Capture record(id,type,x,y,k,heading);
  if(record.skip)return;
  bool silver=type==26,stag=type==1||silver,deer=type<2||silver,bison=type==2,fox=type==3,wolf=type==4,bear=type==5,hare=type==6,horse=type==7,sheep=type==8,boar=type==9;
  if(!bonds::active&&d<43&&visible({x,y,z+k*.75f},.1f))seen|=1<<type;
- float growth=bonds::ridden()?1:(bonds::wide()?1:sm(154,100,d))*sm(210,100,h);
+ float growth=bonds::ridden()?1:(bonds::wide()?1:wildlifeView::rigSize(154,100,d))*sm(210,100,h);
  k*=growth;if(k<.002f)return;
  constexpr U coat[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,0x998171,0x92512c,0xe1dbc0,0x674335};
  V fur=rgb(silver?0xdce6f5:coat[type]),cream=rgb(0xf5dfb4),black=rgb(0x231b1a),dark=fur*.55f;
@@ -2678,7 +2678,7 @@ float cruise(float x,float y,float scale,float phase){
  return dive;
 }
 void dolphin(float x,float y,float a,float t,U id){
- float d=root(sq(x-X)+sq(y-Y)),k=sm(154,93,d)*sm(210,100,h);
+ float d=root(sq(x-X)+sq(y-Y)),k=wildlifeView::rigSize(154,93,d)*sm(210,100,h);
  V p={x,y,(bonds::active?bonds::ground(x,y):freeSurface(x,y))+cruise(x,y,1,t)};
  if(k<.01f||!visible(p,2))return;
  bonds::Capture record(id,12,x,y,k,a);if(record.skip)return;
