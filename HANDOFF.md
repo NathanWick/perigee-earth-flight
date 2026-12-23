@@ -197,6 +197,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
 - `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
 
+## Trees on the graphics card
+
+- With WebGL2, `public/trees.js` draws every standing tree. It grows three mature shapes and a sapling for each of the 16 kinds from one table (`kinds`), at three levels of detail, and photographs each from 8 sides and 3 heights for the distance. Without WebGL2, or on a card with fewer than 20 texture units, `treeline.attach` returns null and the engine draws its older trees, so keep both.
+- `source/stand.h` says which trees stand in a square of the map. `standFill` depends on the world and the date alone, never on the camera, so squares stay on the card until `standStamp` changes. A tree's place, number, size and age are the engine's own (`woodland::at`, `forestCell`, `succession`): nothing about trees is saved anew.
+- The look follows from the date. `succession::leafing` and `foliage` give leaves and colour, `winterCover` the snow, `treeScale` the age. Never play days forward to find a look.
+- No pop between levels: before a level changes, the leaves that the next one lacks shrink to nothing and the rest grow (`SPREAD`, `SHARE`, `morph` in the shader). Only the last model dissolves into its picture. If you change one of these numbers, check a slow approach from 400 m.
+- The engine still draws stumps, axe cuts and the trunks of cut, falling and carried trees. It hands over their branches as poses (`standCrowns`). `trunk` in stand.h and `trunk` in `kinds` are the same numbers: change them together.
+- Squares refill nearest first, at most about 2 ms a frame, and four of them share one draw call (`blockOf`). The closest sun map takes real models and the wider ones pictures turned to the sun. `stand.stats` in the console shows trees, triangles, calls and squares still waiting.
+- Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
+- Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
+
 ## The wind and heat of explosions
 
 - `public/shockwave.js` is the one place an explosion announces itself: `shockwave.add({x,y,r,burst,rate})`. Each of up to eight waves runs out at 343 m/s, pushes for up to 3.5 s and then draws a little air back. `impact()` in `world-events.js` adds one for bombs, meteors and volcanoes. Anything new that blows up needs only that call. Nothing about a wave is saved.
