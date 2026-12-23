@@ -518,7 +518,7 @@ function timberApproach(g,p,end,source,heldEnd,center,prior){
 
 // Score from the free hand pose on every frame, never from last frame's
 // snapped preview. Pulling away can then release a fit without a drop.
-function timberBoardFits(g,p,q,source,heldFaces,prior){
+function timberBoardFits(g,p,q,source,heldFaces,prior,reach=.105){
  const {add,sub,scale,dot,cross}=g,results=[]
  const {center,axes:[axis,,up]}=g.bounds(q)
  for(const a of timberBoardFaces(g,p))for(const b of heldFaces){
@@ -540,7 +540,7 @@ function timberBoardFits(g,p,q,source,heldFaces,prior){
   const ends=a.id<2&&b.id<2
   if(cosine<(ends?.68:.84))continue
   const gap=dot(delta,a.n)
-  if(gap>(stay?.17:.105)||gap<-.14||dot(sub(center,a.c),a.n)<=0)continue
+  if(gap>(stay?Math.max(reach,.17):reach)||gap<-.14||dot(sub(center,a.c),a.n)<=0)continue
   const k=cross(a.n,b.n)
   const rotate=v=>{
    const r=cross(k,v)
@@ -1226,7 +1226,7 @@ function fitTimberPost(g,post,others,player,magnet){
   for(const rail of rails){
    if(rail.overhead)continue
    const {gap,n}=rail.contact()
-   if(gap>=-.0008&&(!magnet||gap>.075||gap<.001||moved.has(rail)))continue
+   if(!n||gap>=-.0008&&(!magnet||gap>.075||gap<.001||moved.has(rail)))continue
    x=Math.round((x-gap*n[0])*1000)/1000;y=Math.round((y-gap*n[1])*1000)/1000
    moved.add(rail);changed=true
   }
@@ -1236,6 +1236,7 @@ function fitTimberPost(g,post,others,player,magnet){
  let limit=Infinity,blocked=false
  for(const rail of rails){
   const {gap,n}=rail.contact()
+  if(!n)continue
   if(gap<-.001){
    if(rail.overhead)limit=Math.min(limit,rail.ceiling()-floor)
    else blocked=true

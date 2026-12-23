@@ -59,7 +59,7 @@ const game=Function('navigator','document','$','events',`
  source('controller')+`
  let s=home()
  $('padTravel').onclick=()=>menu(false)
- return {get wakes(){return wakes},s,fieldcraft,trail,companions,waterLab,listeners,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
+ return {get pad(){return pad},get wakes(){return wakes},s,fieldcraft,trail,companions,waterLab,listeners,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
   const v=pad.poll(t);pad.display()
   const c=navInput();pad.mixInput(c,v)
   if(!paused){courseInput(s,c,.016);fly(s,.016,c)}
@@ -226,10 +226,13 @@ assert(kit.placing)
 kit.placing=false
 step(2,6);step(2);step()
 assert.deepEqual(events.splice(0),['lift','Slash'],'LT lifts a joined build once, X + LT changes cut scope')
-kit.canStack=true
+kit.canStack=kit.canCopyOne=true
 tap(12);step(2,12);step(2);step()
-assert.deepEqual(events.splice(0),['KeyC','ArrowUp'],'joined timber copies the selected scope, X + Up explicitly stacks')
-delete kit.canStack
+assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one log of a joined build, X + Up copies the selected scope')
+kit.canStack=false
+tap(12);step(2,12);step(2);step()
+assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one upright or board that has no stack')
+delete kit.canStack;delete kit.canCopyOne
 delete kit.moveGroupSize;delete kit.beamKey;delete game.trail.axe
 padDevice.axes.fill(0);step()
 tap(3);kit.placing=false
@@ -463,7 +466,24 @@ function testRing(ship){
 }
 testRing(false)
 // Tell Claude joins the first ring only on a computer the owner linked.
-globalThis.fixDesk={linked:true};testRing(false);delete globalThis.fixDesk
+globalThis.fixDesk={linked:true};testRing(false)
+{
+ // A spoken note keeps the dial up and owns every button until it ends.
+ const keys=[]
+ Object.assign(fixDesk,{talking:false,talk(){return this.talking=true},endTalk(){this.talking=false},
+  talkKey(key){keys.push(key);if(key!=='new')game.pad.closeWheel()}})
+ const speak=()=>{step();step();step(4,5);game.step(t+=1010);point(action('fix'));confirm();assert(!dial.hidden&&fixDesk.talking)}
+ speak();tap(3);tap(12);assert(!dial.hidden);tap(0);assert(dial.hidden&&!fixDesk.talking)
+ speak();tap(1);assert(dial.hidden)
+ speak();tap(2);assert(dial.hidden)
+ assert.deepEqual(keys,['new','send','cancel','edit'])
+ // Without a microphone the full screen opens instead.
+ let opened=0
+ fixDesk.talk=()=>false;fixDesk.open=()=>opened++
+ step();step();step(4,5);game.step(t+=1010);point(action('fix'));confirm()
+ assert(dial.hidden);assert.equal(opened,1);step();step()
+}
+delete globalThis.fixDesk
 {
  const opened=[]
  globalThis.quickFind={open:(entries,controller)=>opened.push({entries,controller}),move:()=>false}

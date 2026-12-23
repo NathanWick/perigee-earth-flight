@@ -150,7 +150,9 @@ for(let i=1;i<=9;i++){
  assert(game.kit.beamKey('ArrowUp'));frame()
  near(stems[2],.18+i*.36)
  game.kit.padBuild('place');frame()
- assert.equal(ops().length,1+i)
+ // Each course is placed and then fastened to the one below it.
+ assert.equal(ops().length,1+2*i)
+ assert.equal(game.kit.target.wood.group.size,1+i)
  near(game.kit.target.wood.pose[2],.18+i*.36)
  near(game.s.tilt,Math.atan2(1.54-i*.36,5))
 }

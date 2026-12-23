@@ -8,7 +8,7 @@ const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
 const code=['physics','universe','alpine','forge','bodies','buggy','rafts','joinery','timber-physics','builder','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('stumpLog,goods,market','stumpLog,goods,trade,coins,market')
- .replace('return {prepareImpact:','return {dynamics,shop,address,prepareImpact:')
+ .replace('return {prepareImpact:','return {dynamics,shop,beams,address,prepareImpact:')
  .replace('exitBlocked,get indoors','pilotPose,suitPose,exitBlocked,get indoors')
 const run=()=>{
  const events={},el={},$=id=>el[id]??=stub()
