@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=253">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=253"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=260">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=264">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=255">
@@ -604,6 +604,22 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="264">
+   <h3>Smooth frames with a flood running</h3>
+   <p>Water you poured could pull the game down to 10 frames a second, even from kilometers away and long after you left. A flood now gets a small fixed share of each frame. When nobody is near, it rests at the depth it has, and it flows on when you come back.</p>
+   <p>Animals keep their real shape beside you. One that had wandered far from its herd used to turn into a small diamond.</p>
+   <h3>Trolls move into the village</h3>
+   <p>The masked troll from the Cinema short now lives in the village, with three relatives. Mira, Rowan, Ivo and the sentinels wear carved masks, horns and tusks, and carry a staff with a boar's head on top. Walk up to one and it raises the staff and roars hello.</p>
+   <p>Their jobs and quests are the same. Settings, then Village, brings the people back. They have new proportions too: bigger heads and hands, broader shoulders and brighter clothes.</p>
+   <h3>Natural hands, steady boots and rolling logs</h3>
+   <p>Your hands hang at your sides and swing with your steps, one arm at a time. Running bends your elbows and closes your fists, and tools sway as you carry them.</p>
+   <p>Both boots stay on the floor in caves. You can also copy a log while it is still rolling or falling, and the copy stays in your hands until you place it.</p>
+  </article>
+  <article data-release="263">
+   <h3>Nuclear and asteroid blasts like the real thing</h3>
+   <p>The flash lights the whole land and throws long shadows. A fireball swells, cools and climbs into a rolling mushroom cloud, and an asteroid throws up a curtain of rock. You see the shock wave cross the ground toward you.</p>
+   <p>The ground shudders first. Then the crack hits, the view and the controller shake, and the roar rolls around the hills. Soft flash, under Disasters, makes all of it gentler.</p>
+  </article>
   <article data-release="262">
    <h3>Footprints</h3>
    <p>Your boots leave prints in snow, sand, clay, bare soil and Moon dust, and so do your friends’ boots in co-op. Prints fill in after about twelve minutes, sooner when it snows or rains.</p>
@@ -1869,6 +1885,7 @@
  <button id="targetTint" data-icon="eye" aria-pressed="true">Target outline · On</button>
  <button id="controlGuide" data-icon="settings" aria-pressed="true">Control guide · On</button>
  <button id="questFilms" data-icon="eye" aria-pressed="true">Quest cinematics · On</button>
+ <button id="villageFolk" data-icon="crew">Village · Trolls</button>
  </div>
  <div class="rangeSetting">
   <button id="truckGrapple" data-icon="spring" aria-pressed="false" aria-describedby="truckRide">Grapple suspension · Off</button>
@@ -1993,11 +2010,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=253"></script>
 <script src="./chart.js?v=253"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=260"></script>
+<script src="./boot.js?v=264"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=238"></script>
+<script src="./atmosphere.js?v=264"></script>
 <script src="./physics.js?v=258"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
@@ -2010,13 +2027,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./titan-skin.js?v=244"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
+<script src="./blast.js?v=263"></script>
 <script src="./metro.js?v=262"></script>
 <script src="./footprints.js?v=262"></script>
- <script src="./alpine.js?v=262"></script>
+ <script src="./alpine.js?v=264"></script>
 <script src="./ecology.js?v=193"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script>
-<script src="./instruments.js?v=244"></script>
-<script src="./flight.js?v=262"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=263"></script>
+<script src="./instruments.js?v=263"></script>
+<script src="./flight.js?v=264"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -2036,22 +2054,22 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=243"></script>
-<script src="./timber-physics.js?v=243"></script>
+<script src="./timber-physics.js?v=264"></script>
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=243"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./farmland.js?v=245"></script>
 <script src="./commons.js?v=245"></script>
-<script src="./camp.js?v=258"></script>
+<script src="./camp.js?v=264"></script>
 <script src="./controller.js?v=258"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=258"></script><script src="./giants.js?v=258"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=258"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=258"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=264"></script><script src="./giants.js?v=258"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=258"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=258"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=258"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=236"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=209"></script>
-<script src="./event-watch.js?v=234"></script>
+<script src="./event-watch.js?v=264"></script>
 <script src="./wildlife-clock.js?v=236"></script>
 <script src="./quick-find.js?v=238"></script>
 <script src="./field-check.js?v=168"></script>
@@ -2059,7 +2077,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./garden.js?v=248"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./wildfire.js?v=238"></script>
-<script src="./world-events.js?v=238"></script>
+<script src="./world-events.js?v=263"></script>
 <script src="./god.js?v=248"></script>
 <script src="./quest-film.js?v=238"></script>
 <script src="./lessons.js?v=258"></script>

@@ -1,0 +1,692 @@
+// Nuclear bursts and asteroid impacts as lit volumes, the light they throw on
+// the land and the shock front that crosses it. world-events.js says which
+// blasts exist and how old they are (worldEvents.blasts). Lengths are metres
+// around the eye.
+//
+// Three passes share a copy of the finished scene and its depth:
+//  scene  Relights every visible surface, darkens the picture while the eye is
+//         dazzled, bends the view through the shock front and raises its dust.
+//  march  Gathers fireball, cap, stem, dust and ejecta along each view ray in a
+//         small picture that keeps running totals at four depths.
+//  lay    Blends those totals over the scene by the distance of each pixel.
+globalThis.blastModel=(()=>{
+ const sat=v=>Math.min(1,Math.max(0,v)),ramp=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)}
+ const kilotons=[0,15,100,1000,10000,50000]
+ const life=q=>q.kind===2?95:60
+ // Everything the picture needs about one blast at its present age. Rise
+ // speeds, fireball sizes and pulse times follow Glasstone and Dolan, "The
+ // Effects of Nuclear Weapons", scaled by the crater the game digs.
+ function shape(q){
+  const nuclear=q.kind===2,t=Math.max(0,q.time),r=q.r
+  const size=nuclear?r:r*1.5,pace=Math.sqrt(size/1100)
+  // The second, long pulse of light peaks later for a larger yield.
+  const peak=nuclear?Math.min(1.6,.0417*kilotons[q.power]**.44):.16+.1*pace
+  const climb=(nuclear?155:120)*(size/1100)**.7
+  const rise=climb*85*(1-Math.exp(-t/85))*(1-Math.exp(-(t+.02)/(2.2*pace+.5)))
+  const ball=size*(nuclear?.78:.72)*(1-Math.exp(-1.9*(t/(1.1*pace+.12))**.5))
+  const cap=ball+.25*rise,turn=ramp(1.5*pace,9*pace+2,t)
+  const cool=nuclear?15*pace+3:9*pace+.9
+  const heat=Math.exp(-t/cool),pulse=nuclear?Math.exp(-t/.022)*1.2+.5*Math.exp(-t/peak)+2*(t/peak)**2/(1+(t/peak)**3.1):1.7*Math.exp(-t/(.35+pace))
+  const end=life(q),fade=1-ramp(end*.62,end,t)
+  const speed=1.75*Math.sqrt(r*9.81)
+  return {nuclear,t,r,size,pace,peak,rise,ball,cap,turn,heat,pulse,fade,
+   floor:Math.max(0,.1*size*(1-turn)),
+   skirt:size*(.75+2.1*(1-Math.exp(-t/(13*pace+4))))*(1-Math.exp(-t/(.9*pace+.1))),
+   skirtHeight:size*(.05+.17*(1-Math.exp(-t/(4*pace+.5)))),
+   // Rock thrown from an impact flies as one spreading, falling curtain.
+   curtain:nuclear?0:ramp(0,.12,t)*(1-ramp(1.45*speed/9.81,2.1*speed/9.81,t)),
+   throwOut:speed*.68*t,throwUp:Math.max(0,speed*.8*t-4.905*t*t)+.18*r*(1-Math.exp(-t*3)),
+   mist:(q.wet?1:.24)*ramp(.25*pace+.05,.9*pace+.2,t)*(1-ramp(2.2*pace+.8,5.5*pace+1.4,t))*(nuclear?1:.7)}
+ }
+ return {shape,life,ramp,sat}
+})()
+globalThis.blastPass=(gl,small)=>{
+ const NOISE=12,DEPTH=12,LAYERS=14,PHOTO=10,RING=48,MAX=4
+ const {shape,ramp}=blastModel
+ const full='void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}'
+ const common=`
+  uniform vec2 lens;
+  uniform mat3 axes;
+  vec3 burn(float x){
+   vec3 c=mix(vec3(.16,.012,.0),vec3(.95,.22,.02),smoothstep(0.,.34,x));
+   c=mix(c,vec3(1.,.62,.19),smoothstep(.28,.62,x));
+   return mix(c,vec3(1.,.965,.86),smoothstep(.55,1.,x));
+  }`
+ const volume=`
+  uniform vec3 base;     // ground zero
+  uniform vec4 body;     // height of the cap, its radius, how far it has rolled into a ring, floor
+  uniform vec4 foot;     // dust radius, dust height, size, bound
+  uniform vec2 lean;     // drift of the cap with the wind
+  const vec3 SLICES=vec3(.22,.45,.7);
+  vec2 span(vec3 eye,vec3 ray){
+   float a=max(dot(ray.xy,ray.xy),1e-7),b=dot(eye.xy,ray.xy),c=dot(eye.xy,eye.xy)-foot.w*foot.w,d=b*b-a*c;
+   if(d<=0.)return vec2(1.,0.);
+   d=sqrt(d);
+   float z=abs(ray.z)<1e-6?1e-6:ray.z;
+   float u=(-.3*foot.z-eye.z)/z,v=(body.x+1.25*body.y-eye.z)/z;
+   return vec2(max(max((-b-d)/a,min(u,v)),0.),min((-b+d)/a,max(u,v)));
+  }`
+ const sources={
+  march:['out vec2 uv;'+full,common+volume+`
+  in vec2 uv;
+  layout(location=0) out vec4 one;
+  layout(location=1) out vec4 two;
+  layout(location=2) out vec4 three;
+  layout(location=3) out vec4 four;
+  uniform sampler3D noise;
+  uniform vec3 sun,ambient,dust,haze;
+  uniform vec4 fire;     // heat, light on the dust, age over its whole life, opacity
+  uniform vec4 curtain;  // strength, reach, height, crater radius
+  uniform vec3 flow;     // roll of the ring, climb of the stem, seed
+  uniform vec2 air;      // haze per metre, wet
+  uniform float steps;
+  float billow(vec3 p){return textureLod(noise,p,0.).r;}
+  float soft(vec3 p){return textureLod(noise,p,0.).g;}
+  void main(){
+   vec3 ray=normalize(axes*vec3((uv*2.-1.)*lens,1.)),eye=-base;
+   one=two=three=four=vec4(0.);
+   vec2 range=span(eye,ray);
+   if(range.y<=range.x)discard;
+   float H=body.x,R=body.y,turn=body.z,S=foot.z,reach=range.y-range.x;
+   float ringR=.47*R*turn,tube=R-ringR,squash=1.+.34*turn+.35*fire.z*turn;
+   float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   vec3 light=normalize(vec3(sun.xy,max(sun.z,.1)));
+   float day=smoothstep(-.12,.12,sun.z);
+   float t=range.x,left=1.,border=range.x+SLICES.x*reach;
+   int slot=0;
+   vec3 sum=vec3(0.);
+   for(float i=0.;i<steps&&t<range.y&&left>.012;i++){
+    vec3 p=eye+ray*t;
+    float k=clamp(p.z/max(H,1.),0.,1.3);
+    vec2 q=p.xy-lean*k*k;
+    float rho=length(q);
+    // Signed distances, metres, negative inside.
+    vec2 c=vec2(rho-ringR,(p.z-H)*squash);
+    float ring=length(c)-tube;
+    // The dome closes over the top of the ring.
+    vec2 e=vec2(rho/(ringR+.42*tube+1.),(p.z-H-.12*R)*squash/(.86*tube));
+    float dome=(length(e)-1.)*min(ringR+.42*tube,.86*tube);
+    float cap=min(ring,mix(ring,dome,turn));
+    // A stem that narrows in the middle and opens at both ends.
+    float waist=S*(.17+.11*fire.z)+.30*S*exp(-p.z/(.22*S))+.36*tube*smoothstep(.45,1.02,k);
+    float stem=max(rho-waist,max(p.z-H,-p.z-.2*S));
+    // Dust rolls outward along the ground with a thick, rounded edge.
+    float along=rho/max(foot.x,1.);
+    float roll=foot.y*(.38+.85*smoothstep(.3,.85,along))*sqrt(max(1.-pow(along,5.),0.));
+    float skirt=max(p.z-roll,(rho-foot.x)*.8)*.8;
+    float near=min(cap,min(stem,skirt));
+    float veil=1e6;
+    if(curtain.x>0.){
+     // An inverted cone of thrown rock.
+     float up=max(p.z,0.)/max(curtain.z,1.);
+     float at=curtain.w*.72+curtain.y*(.42+.58*up)+.1*curtain.w*up;
+     veil=max(abs(rho-at)*.7-(.07*curtain.w+.09*curtain.y)*(1.2-.5*up),(p.z-1.25*curtain.z)*.7);
+     near=min(near,veil);
+    }
+    float grain=max(.035*R,.028*S)+.006*t;
+    // Leap to the torn surface, then keep an even pace so that its folds show
+    // no trace of where each ray happened to start.
+    float rim=.34*max(tube*step(cap,min(stem,skirt)+.1*tube),.6*foot.y);
+    float stride=near>rim+grain?near-rim:grain*(1.+2.2*smoothstep(0.,.5*tube,-near));
+    bool last=t+stride>=border;
+    if(last)stride=max(border-t,.05);
+    float at=t+stride*jitter;
+    p=eye+ray*at;
+    if(near<rim+grain){
+     k=clamp(p.z/max(H,1.),0.,1.3);q=p.xy-lean*k*k;rho=length(q);
+     vec2 dir=q/max(rho,.01);
+     // Follow the overturning ring: up through the middle, out over the top
+     // and back in underneath.
+     vec2 o=vec2(rho-ringR,p.z-H);
+     float turned=flow.x*turn,cs=cos(turned),sn=sin(turned);
+     vec2 w=vec2(o.x*cs-o.y*sn,o.x*sn+o.y*cs);
+     // Keep the folds as wide on the inner side as on the rim.
+     vec3 u=vec3(dir*(1.25*R+w.x),w.y)/R;
+     u=mix(vec3(q,o.y)/R,u,turn*(1.-.35*fire.z)*smoothstep(.15,.75,rho/R))+flow.z;
+     // A young fireball burns through the dust it stands in.
+     float isCap=cap<mix(.14,.4,smoothstep(.45,.7,fire.x))*tube||cap<=min(stem,skirt)?1.:0.;
+     vec3 v=vec3(q/S*.9,p.z/S*.55-flow.y)+flow.z;
+     vec3 s=vec3(dir*(rho-foot.x*.8)/S,p.z/S)*1.5+flow.z;
+     bool low=isCap<.5&&skirt<stem;
+     vec3 a=isCap>.5?u*.5:low?s:v;
+     float warp=soft(a*.7+.37);
+     float big=billow(a+.10*warp),fine=billow(a*2.7+.3*big),tiny=1.;
+     #ifndef LITE
+     tiny=at<30.*R?billow(a*6.3-.2*fine):.5;
+     float puff=big*.55+fine*.29+tiny*.16;
+     #else
+     float puff=big*.64+fine*.36;
+     #endif
+     float swell=isCap>.5?tube*.62*min(1.,.25+2.2*turn+.4*fire.z):low?foot.y*mix(1.9,1.,fire.x):waist*.75;
+     vec2 cc=vec2(rho-ringR,(p.z-H)*squash);
+     // How deep the sample lies under the torn surface.
+     float shell=isCap>.5?cap:min(cap,min(stem,skirt));
+     float d=(puff-.47)*swell-shell;
+     float sigma=smoothstep(0.,.10*swell+.004*at,d)*(isCap>.5?9./tube:low?2.6/foot.y*mix(1.,.45,smoothstep(.08,.5,fire.z)):5./waist);
+     float rooted=smoothstep(-.12*S,.02*S,p.z+.05*S);
+     float rays=0.;
+     if(veil<.05*curtain.w&&curtain.x>0.){
+      // Streaks of debris along the paths of the thrown rock.
+      float up=p.z/max(curtain.z,1.);
+      float streak=soft(vec3(dir*1.9,flow.z)),clod=billow(vec3(dir*4.3,.16*up+flow.z)),fleck=billow(vec3(dir*9.,.7*up-fire.z));
+      // Long fingers of different height, solid at the foot, ragged above.
+      float tip=.35+1.1*streak;
+      rays=curtain.x*smoothstep(tip,tip*.25,up)*smoothstep(.12,.62,.55*clod+.45*fleck+.28*(1.-up))*smoothstep(.04*curtain.w,-.05*curtain.w,veil);
+      sigma=max(sigma,rays*7./curtain.w);
+     }
+     sigma*=rooted*fire.w;
+     // Leave a little sight to whoever stands inside.
+     sigma*=.10+.90*smoothstep(3.,90.,at);
+     if(sigma*stride>.0004){
+      float dim=clamp(d/(.5*swell),0.,1.);
+      vec3 n=isCap>.5?normalize(vec3(dir*cc.x,cc.y)+vec3(0.,0.,.15*tube)):low?normalize(vec3(dir*.45,1.)):normalize(vec3(dir,.12));
+      // Relief from the billows: brighter where they bulge to the sun.
+      #ifdef LITE
+      float lean2=(puff-.5)*1.1;
+      #else
+      float lean2=(big-billow(a+light*(isCap>.5?.085:.12)+.10*warp))*1.15+(puff-.5)*.75;
+      #endif
+      float lit=clamp(.40+.42*dot(n,light)+lean2,0.,1.)*(1.-.45*dim)+.1*n.z;
+      float under=isCap>.5?.74+.26*smoothstep(-.75,.35,cc.y/tube):1.;
+      lit=clamp(lit*under,0.,1.);
+      // Soil in the stem and the skirt. The cap whitens as water freezes out
+      // high up, over the brown of burnt air.
+      vec3 soil=mix(dust,vec3(.55,.47,.40),.35);
+      vec3 smoke=mix(vec3(.60,.47,.39),vec3(.96,.93,.89),clamp(1.25*fire.z+.25*n.z*fire.z+air.y*.6,0.,1.));
+      vec3 tint=isCap>.5?mix(smoke,soil,.45*curtain.w/max(curtain.w,S)*step(.5,curtain.w)):mix(soil,vec3(.86,.90,.93),air.y*.85);
+      if(rays>.02)tint=mix(tint,dust*.52,min(1.,rays*1.5));
+      vec3 dark=tint*mix(vec3(.62,.62,.66),vec3(.24,.225,.25),day),bright=min(tint*vec3(1.22,1.18,1.10),vec3(1.));
+      vec3 col=mix(dark,bright,lit)*ambient;
+      // Light of the fireball on everything around it.
+      vec3 toFire=vec3(lean,H)-p;
+      float gap=length(toFire)/R;
+      float throwLight=fire.y*(.25+.75*clamp(dot(n,toFire/(gap*R+1.))*.5+.6+lean2,0.,1.))/(1.+gap*gap*1.3);
+      col+=tint*vec3(1.,.55,.22)*throwLight;
+      // White hot at first. Then the fire shows through cooler folds, and
+      // last in the core of the ring.
+      float hot=isCap>.5?smoothstep(1.05,.1,length(cc)/tube*(.75+.25*turn)):.8*smoothstep(1.6*R,.2*R,H-p.z)*smoothstep(waist,.1*waist,rho)*turn;
+      float glow=fire.x*(1.95-.45*turn)*(.68+.5*hot)-(1.-fire.x)*(puff*1.2-.40)-.10*turn*(1.-hot);
+      glow+=(1.-day)*.3*fire.x*(1.-puff);
+      // The first flash has no folds to see, only light.
+      glow=mix(glow,1.2,smoothstep(.74,.92,fire.x));
+      if(low||rays>.05)glow=0.;
+      col=mix(haze*ambient,col,exp(-at*air.x*.7));
+      // Fire cuts through haze that hides plain smoke.
+      col=mix(col,burn(clamp(glow,0.,1.))*(.62+.38*smoothstep(.15,.5,glow)),smoothstep(.02,.34,glow)*exp(-at*air.x*.04));
+      float gone=1.-exp(-sigma*stride);
+      sum+=min(col,vec3(1.))*gone*left;left*=1.-gone;
+     }
+    }
+    t+=stride;
+    if(last){
+     vec4 total=vec4(sum,1.-left);
+     if(slot==0)one=total;else if(slot==1)two=total;else if(slot==2)three=total;
+     slot++;
+     border=slot==1?range.x+SLICES.y*reach:slot==2?range.x+SLICES.z*reach:1e9;
+    }
+   }
+   four=vec4(sum,1.-left);
+   if(slot<3)three=four;
+   if(slot<2)two=four;
+   if(slot<1)one=four;
+  }`],
+  lay:['out vec2 uv;'+full,common+volume+`
+  in vec2 uv;uniform sampler2DArray layers;uniform highp sampler2D depth;uniform vec2 texel,used;out vec4 pixel;
+  vec4 total(float i){
+   vec2 at=uv*used,o=texel*vec2(.5,.25);
+   return .5*(texture(layers,vec3(min(at+o,used-.5*texel),i))+texture(layers,vec3(min(at-o,used-.5*texel),i)));
+  }
+  void main(){
+   vec3 look=vec3((uv*2.-1.)*lens,1.);
+   float away=length(look),near=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r;
+   vec2 range=span(-base,axes*look/away);
+   if(range.y<=range.x)discard;
+   // The scene stores .05 over its distance. The sky stores nothing.
+   float reach=range.y-range.x,t=near>0.?.05/near*away-range.x:1e9;
+   if(t<=0.)discard;
+   if(t>=reach)pixel=total(3.);
+   else{
+    t/=reach;
+    int i=t<SLICES.x?0:t<SLICES.y?1:t<SLICES.z?2:3;
+    float from=i==0?0.:SLICES[i-1],to=i==3?1.:SLICES[i];
+    pixel=mix(i==0?vec4(0.):total(float(i-1)),total(float(i)),clamp((t-from)/(to-from),0.,1.));
+   }
+   if(pixel.a<.003)discard;
+   pixel.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.*pixel.a;
+  }`],
+  // How much of the fireball the land leaves in view is counted once per
+  // corner from the depth of the scene, so a hill also hides the glare.
+  scene:[`uniform highp sampler2D depth;uniform vec4 glare[${MAX}];uniform vec2 extent[${MAX}];uniform int count;
+  out vec2 uv;flat out float seen[${MAX}];
+  void main(){
+   for(int k=0;k<${MAX};k++){
+    seen[k]=0.;
+    if(k>=count||glare[k].z<=0.)continue;
+    ivec2 size=textureSize(depth,0);
+    for(int i=0;i<24;i++){
+     float a=2.39996*float(i),r=sqrt((float(i)+.5)/24.);
+     vec2 at=glare[k].xy+r*extent[k]*vec2(cos(a),sin(a));
+     vec2 in01=clamp(at,vec2(0.),vec2(.999));
+     float near=texelFetch(depth,ivec2(in01*vec2(size)),0).r;
+     seen[k]+=near*glare[k].z<.05?1./24.:0.;
+    }
+   }
+   uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);
+  }`,common+`
+  in vec2 uv;flat in float seen[${MAX}];out vec4 pixel;
+  uniform highp sampler2D depth;uniform sampler2D photo;uniform sampler3D noise;
+  uniform int count;
+  uniform vec3 ambient,dust;
+  uniform vec4 lamp[${MAX}];    // where the light stands and its reach
+  uniform vec4 shine[${MAX}];   // its colour, and the size of the source
+  uniform vec4 glare[${MAX}];uniform vec2 extent[${MAX}];
+  uniform vec4 zero[${MAX}];    // ground zero and the radius of the front
+  uniform vec4 front[${MAX}];   // strength, thickness, height, condensation radius
+  uniform vec2 veil[${MAX}];    // condensation strength, wet
+  uniform vec4 ground[${RING}];  // height of the land under each front
+  uniform vec4 mood;            // dazzle, dust in the air around the eye, clock, shadows
+  uniform vec2 pixelSize;
+  uniform vec2 area;            // used part of the copy
+  vec3 scene(vec2 at){return texture(photo,clamp(at,vec2(.001),vec2(.999))).rgb;}
+  float level(int k,vec2 d){
+   float a=(atan(d.y,d.x)/6.2831853+.5)*${RING}.;
+   int i=int(floor(a))%${RING};
+   return mix(ground[i][k],ground[(i+1)%${RING}][k],fract(a));
+  }
+  void main(){
+   vec3 look=vec3((uv*2.-1.)*lens,1.);float away=length(look);
+   vec3 ray=axes*look/away;
+   float near=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r;
+   // Beyond 25 km the depth is too coarse to place anything.
+   bool sky=near<2e-6;
+   float d=sky?1e7:.05/near*away;
+   vec3 P=ray*d;
+   vec2 bend=vec2(0.);float lip=0.;
+   for(int k=0;k<count;k++){
+    vec4 z=zero[k];
+    if(front[k].x<=0.||z.w<1.)continue;
+    // The front is a sphere of squeezed air. Seen from outside, its rim
+    // bends what lies behind it.
+    float along=dot(z.xyz,ray),miss=length(ray*along-z.xyz),out2=length(z.xyz);
+    if(out2>z.w&&along>0.&&along<d){
+     float w=.022*z.w+4.,x=(miss-z.w)/w,rim=exp(-x*x)+.35*exp(-(x+2.6)*(x+2.6)*.3)*step(x,0.);
+     vec3 side=(ray*along-z.xyz)/max(miss,1.);
+     vec3 screen=side*axes;
+     bend+=screen.xy*rim*front[k].x*.022/lens;
+     lip+=rim*front[k].x*step(-.02*z.w,(ray*along-z.xyz).z);
+    }
+   }
+   vec3 src=scene(uv+bend),col=src;
+   float alpha=texelFetch(photo,ivec2(gl_FragCoord.xy),0).a;
+   // What the surface would look like in white light.
+   vec3 paint=min(src/(ambient+.06),vec3(1.));
+   vec3 N=vec3(0.,0.,1.);
+   if(!sky){
+    N=cross(dFdx(P),dFdy(P));
+    N*=(dot(N,ray)>0.?-1.:1.)/max(1e-9,length(N));
+   }
+   float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   vec3 more=vec3(0.),halo=vec3(0.);
+   for(int k=0;k<count;k++){
+    vec3 L=lamp[k].xyz-P;float gap=length(L);L/=max(gap,1.);
+    float power=max(shine[k].r,max(shine[k].g,shine[k].b));
+    if(power>.003){
+     float fall=1./(1.+(gap*gap)/(lamp[k].w*lamp[k].w));
+     if(!sky){
+      float face=mix(mix(.22,1.,clamp(dot(N,L)*1.15+.12,0.,1.)),.72,smoothstep(1500.,6000.,d));
+      #ifndef LITE
+      if(mood.w>0.&&power*fall>.05){
+       // Walk from the surface toward the light through the depth picture.
+       float block=0.,len=min(gap*.6,.16*d+20.);
+       for(float i=0.;i<9.;i++){
+        float f=(i+.3+.7*jitter)/9.;f*=f;
+        vec3 v=(P+N*.004*d+L*len*f)*axes;
+        if(v.z<.2)break;
+        vec2 at=v.xy/(v.z*lens)*.5+.5;
+        if(at.x<0.||at.y<0.||at.x>1.||at.y>1.)break;
+        float s=texelFetch(depth,ivec2(at*vec2(textureSize(depth,0))),0).r,deep=s>0.?.05/s:1e9;
+        if(deep<v.z*.994-.05&&deep>v.z*.8-3.){block=1.;break;}
+       }
+       face*=1.-.82*block*mood.w*smoothstep(2.,5.,d);
+      }
+      #endif
+      more+=paint*shine[k].rgb*fall*face;
+     }
+     // Light scattered by the air on its way here.
+     float ang=length((uv-glare[k].xy)*lens/max(vec2(lens.y),vec2(1e-4)));
+     float disc=max(extent[k].y,.004);
+     if(glare[k].z>0.){
+      float g=ang/disc;
+      halo+=shine[k].rgb*seen[k]*(.75*exp(-g*g*.35)+.30/(1.+g*g*.55)+.05/(1.+ang*ang*9.));
+     }
+     if(sky)more+=shine[k].rgb*.16*fall*(.5+.5*max(dot(ray,normalize(lamp[k].xyz)),0.))*vec3(1.,.9,.8);
+    }
+   }
+   // The eye closes down against the glare, then recovers. Behind a hill
+   // there is little to close down for.
+   float open=0.;for(int k=0;k<count;k++)open=max(open,seen[k]);
+   col*=1.-mood.x*(.2+.8*min(1.,open*2.));
+   col+=more;
+   col+=lip*(.05+.10*ambient)*vec3(.9,.97,1.);
+   // Dust kicked up along the ground by the front.
+   vec3 kicked=mix(dust,vec3(.8,.72,.62),.25)*(ambient*.92)+.35*more;
+   for(int k=0;k<count;k++){
+    vec4 z=zero[k],f=front[k];
+    if(veil[k].x>.004){
+     // A shell of cloud condenses in the thin air behind the front.
+     float R2=f.w,b=dot(z.xyz,ray),c=dot(z.xyz,z.xyz)-R2*R2,q=b*b-c;
+     if(q>0.){
+      float s=sqrt(q),a0=max(b-s,0.),a1=min(b+s,d);
+      if(a1>a0){
+       float in2=max(q-R2*R2*.13,0.);
+       vec3 hit=ray*(b-s>0.?b-s:b+s)-z.xyz;
+       float curl=textureLod(noise,hit/R2*1.1,0.).r*.6+textureLod(noise,hit/R2*2.9,0.).g*.4;
+       float shell=(2.*s-2.*sqrt(in2))/(R2*.75);
+       float seenPart=clamp((a1-a0)/max(2.*s,1.),0.,1.);
+       float amount=clamp(shell,0.,1.)*seenPart*veil[k].x*smoothstep(.30,.72,curl+.18*veil[k].y+.10)*smoothstep(-.02,.10,hit.z/R2);
+       col=mix(col,vec3(.93,.95,.97)*(ambient*.9+.08)+shine[k].rgb*.25,min(.86,amount));
+      }
+     }
+    }
+    if(f.x<=0.||z.w<3.)continue;
+    // Raised dust on the ground the front has already crossed.
+    if(!sky){
+     vec2 q=P.xy-z.xy;float rr=length(q),behind=z.w-length(P-z.xyz);
+     float grit=textureLod(noise,vec3(q/(f.y*7.)+.13*mood.z,mood.z*.05),0.).r;
+     float cover=step(0.,behind)*exp(-behind/(f.y*3.5))*f.x*(1.-veil[k].y*.6);
+     col=mix(col,kicked,clamp(cover*(.35+.9*grit),0.,.85));
+     // The pressure jump itself, a bright line racing over the land.
+     float line=behind/(.006*z.w+2.5);
+     col+=exp(-line*line)*f.x*(.10*ambient+.05);
+    }
+    // And the rolling wall of it, standing at the front.
+    float a=dot(ray.xy,ray.xy),b=dot(z.xy,ray.xy),c=dot(z.xy,z.xy);
+    for(int side=1;side>=0;side--)for(int j=1;j>=0;j--){
+     float R2=z.w-float(j)*f.y*.55,q=b*b-a*(c-R2*R2);
+     if(q<=0.)continue;
+     float t=(b+(side==1?1.:-1.)*sqrt(q))/max(a,1e-6);
+     if(t<=1.||t>d+f.y*.3)continue;
+     vec3 hit=ray*t-z.xyz;
+     float g=level(k,hit.xy),tall=f.z*(j==0?.75:1.15),u=(hit.z-g)/tall;
+     if(u>1.6||u<-3.)continue;
+     vec2 dir=hit.xy/R2;
+     vec3 n=vec3(dir*R2/(tall*3.2),hit.z/(tall*1.6)-.35*mood.z+float(j)*.4);
+     float puff=textureLod(noise,n,0.).r*.62+textureLod(noise,n*2.6+.3,0.).r*.38;
+     float body2=smoothstep(0.,.42,puff*1.25-max(u,0.)*.75-.12);
+     float amount=body2*f.x*.62*smoothstep(1.,28.,t)*smoothstep(-.4*f.y,.3*f.y,d-t+f.y*.4);
+     vec3 shade=mix(kicked,vec3(.86,.91,.95)*(ambient*.95),veil[k].y*.8)*(.66+.62*puff)*(.86+.2*clamp(u,0.,1.));
+     col=mix(col,shade,clamp(amount,0.,.92));
+    }
+   }
+   // Wind and grit around the eye after the front has passed.
+   if(mood.y>.003){
+    float thick=1.-exp(-min(d,1500.)*.012*mood.y);
+    float gust=textureLod(noise,vec3(ray.xy*.8+vec2(mood.z*.22,0.),ray.z+mood.z*.06),0.).g;
+    col=mix(col,kicked*(.8+.4*gust),clamp(thick*(.55+.7*gust),0.,.9)*min(1.,mood.y*1.6));
+   }
+   col+=halo;
+   // Roll off toward white instead of clipping.
+   vec3 over=max(col-.72,vec3(0.));
+   col=min(col,vec3(.72))+.28*(1.-exp(-over/.28));
+   pixel=vec4(col+(jitter-.5)/255.,max(alpha,.0));
+  }`]
+ }
+ // Compile while the bomb is still falling and ask for the result only when
+ // it is needed, so the browser can do the work beside the game.
+ const programs=[]
+ function begin(lite){
+  return programs[+lite]??=Object.fromEntries(Object.entries(sources).map(([name,[vertex,fragment]])=>{
+   const p=gl.createProgram(),parts=[[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]].map(([type,src])=>{
+    const shader=gl.createShader(type)
+    gl.shaderSource(shader,'#version 300 es\n'+(lite?'#define LITE\n':'')+'precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;\n'+src)
+    gl.compileShader(shader);gl.attachShader(p,shader);return shader
+   })
+   gl.linkProgram(p)
+   return [name,{p,parts}]
+  }))
+ }
+ function finish(lite){
+  const set=begin(lite)
+  for(const v of Object.values(set)){
+   if(v.at)continue
+   if(!gl.getProgramParameter(v.p,gl.LINK_STATUS))throw Error(v.parts.map(s=>gl.getShaderInfoLog(s)).join('\n')+gl.getProgramInfoLog(v.p))
+   v.at={}
+   for(let i=gl.getProgramParameter(v.p,gl.ACTIVE_UNIFORMS);i--;){const n=gl.getActiveUniform(v.p,i).name;v.at[n]=gl.getUniformLocation(v.p,n)}
+   v.parts.forEach(s=>gl.deleteShader(s));v.parts=[]
+  }
+  return set
+ }
+ // Rounded cells with sharp creases (red) and smooth waves (green), both
+ // repeating. The creases are what makes smoke look like cauliflower.
+ let noise
+ function makeNoise(){
+  const N=48,cells=6,data=new Uint8Array(N*N*N*2),one=new Float32Array(N*N*N)
+  let seed=7127
+  const rand=()=>(seed=seed*16807%2147483647)/2147483647
+  const points=Float32Array.from({length:cells**3*3},rand),lattice=Float32Array.from({length:cells**3},rand)
+  const cell=(a,b,c)=>(a+cells)%cells+cells*((b+cells)%cells+cells*((c+cells)%cells)),ease=t=>t*t*(3-2*t)
+  const waves=new Float32Array(N*N*N)
+  for(let z=0,i=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++,i++){
+   const u=x*cells/N,v=y*cells/N,w=z*cells/N,a=u|0,b=v|0,c=w|0
+   let best=9
+   for(let n=-1;n<2;n++)for(let m=-1;m<2;m++)for(let l=-1;l<2;l++){
+    const j=3*cell(a+l,b+m,c+n),dx=a+l+points[j]-u,dy=b+m+points[j+1]-v,dz=c+n+points[j+2]-w,d=dx*dx+dy*dy+dz*dz
+    if(d<best)best=d
+   }
+   one[i]=Math.max(0,1-best*1.05)
+   const p=ease(u-a),q=ease(v-b),r=ease(w-c),row=(m,n)=>lattice[cell(a,b+m,c+n)]*(1-p)+lattice[cell(a+1,b+m,c+n)]*p
+   waves[i]=(row(0,0)*(1-q)+row(1,0)*q)*(1-r)+(row(0,1)*(1-q)+row(1,1)*q)*r
+  }
+  const at=(g,x,y,z)=>g[x%N+N*(y%N+N*(z%N))]
+  for(let z=0,i=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++,i++){
+   data[2*i]=255*Math.min(1,.68*one[i]+.32*at(one,2*x,2*y,2*z)+.02)
+   data[2*i+1]=255*(.67*waves[i]+.33*at(waves,2*x,2*y,2*z))
+  }
+  noise=gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0+NOISE);gl.bindTexture(gl.TEXTURE_3D,noise)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.RG8,N,N,N,0,gl.RG,gl.UNSIGNED_BYTE,data)
+  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  gl.bindTexture(gl.TEXTURE_3D,null)
+ }
+ const plain=(target,unit,texture,filter)=>{
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,texture)
+  for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(target,k,filter)
+  for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(target,k,gl.CLAMP_TO_EDGE)
+ }
+ let layers,fb,W=0,H=0,copy,photo,deep,sw=0,sh=0
+ function resize(w,h){
+  if(w===W&&h===H)return
+  W=w;H=h
+  if(layers)gl.deleteTexture(layers)
+  fb??=gl.createFramebuffer();layers=gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0+LAYERS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,layers)
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA8,w,h,4)
+  plain(gl.TEXTURE_2D_ARRAY,LAYERS,layers,gl.LINEAR)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+  const all=[0,1,2,3].map(i=>gl.COLOR_ATTACHMENT0+i)
+  all.forEach((a,i)=>gl.framebufferTextureLayer(gl.FRAMEBUFFER,a,layers,0,i))
+  gl.drawBuffers(all)
+ }
+ function snapshot(w,h,target,colour){
+  if(w!==sw||h!==sh){
+   sw=w;sh=h
+   for(const t of [photo,deep])if(t)gl.deleteTexture(t)
+   copy??=gl.createFramebuffer();photo=gl.createTexture();deep=gl.createTexture()
+   gl.activeTexture(gl.TEXTURE0+PHOTO);gl.bindTexture(gl.TEXTURE_2D,photo);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h)
+   plain(gl.TEXTURE_2D,PHOTO,photo,gl.LINEAR)
+   gl.activeTexture(gl.TEXTURE0+DEPTH);gl.bindTexture(gl.TEXTURE_2D,deep);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH24_STENCIL8,w,h)
+   plain(gl.TEXTURE_2D,DEPTH,deep,gl.NEAREST)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,copy)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,photo,0)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.TEXTURE_2D,deep,0)
+  }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,target);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,copy)
+  gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.DEPTH_BUFFER_BIT|(colour?gl.COLOR_BUFFER_BIT:0),gl.NEAREST)
+ }
+ // Try the copy once. A browser that refuses it keeps the painted sprites.
+ {
+  while(gl.getError()&&!gl.isContextLost());
+  snapshot(gl.drawingBufferWidth,gl.drawingBufferHeight,null,true)
+  const ok=!gl.getError()&&gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+  gl.activeTexture(gl.TEXTURE0+DEPTH);gl.bindTexture(gl.TEXTURE_2D,null)
+  gl.activeTexture(gl.TEXTURE0+PHOTO);gl.bindTexture(gl.TEXTURE_2D,null)
+  for(const t of [photo,deep])gl.deleteTexture(t)
+  photo=deep=null;sw=sh=0
+  if(!ok)throw Error('The scene cannot be copied')
+ }
+ let failed=false,lite=false,ready=false
+ function warm(level){
+  lite=small||level===2
+  if(!failed&&!ready){begin(lite);if(!noise)makeNoise();ready=true}
+ }
+ const dot=(a,i,v)=>a[i]*v[0]+a[i+1]*v[1]+a[i+2]*v[2]
+ // Part of the view a blast can cover, in the -1..1 range.
+ function bounds(v,axes,lens,wide,top){
+  let a=1,b=1,c=-1,d=-1,behind=0
+  for(let i=0;i<8;i++){
+   const q=[v[0]+(i&1?wide:-wide),v[1]+(i&2?wide:-wide),v[2]+(i&4?top:-.3*wide)],depth=dot(axes,6,q)
+   if(depth<1){behind++;continue}
+   const sx=dot(axes,0,q)/(depth*lens[0]),sy=dot(axes,3,q)/(depth*lens[1])
+   a=Math.min(a,sx);c=Math.max(c,sx);b=Math.min(b,sy);d=Math.max(d,sy)
+  }
+  if(behind===8)return null
+  if(behind)return [-1,-1,1,1]
+  a=Math.max(-1,a);b=Math.max(-1,b);c=Math.min(1,c);d=Math.min(1,d)
+  return c>a&&d>b?[a,b,c,d]:null
+ }
+ // list: blasts nearest first, each with its place `at` around the eye.
+ function draw(list,view){
+  if(failed||!list.length)return false
+  warm(view.level)
+  let set
+  try{set=finish(lite=small||view.level===2)}
+  catch(error){failed=true;console.warn('Blast volume',error);return false}
+  const {axes,lens,w,h,target,sun,ambient}=view
+  const all=list.map(q=>({q,at:q.at,...shape(q)}))
+  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.bindVertexArray(null)
+  gl.disable(gl.SCISSOR_TEST)
+  const busy=lights(all,view)
+  snapshot(w,h,target,busy)
+  const use=({p,at})=>{gl.useProgram(p);gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens);return at}
+  const bind=(unit,kind,texture)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(kind,texture)}
+  // The volume and the depth copy share a unit number for different kinds of
+  // texture, which WebGL allows as long as one program does not use both.
+  if(busy){
+   const at=use(set.scene)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h)
+   bind(DEPTH,gl.TEXTURE_2D,deep);bind(PHOTO,gl.TEXTURE_2D,photo)
+   bind(LAYERS,gl.TEXTURE_2D_ARRAY,null);bind(LAYERS,gl.TEXTURE_3D,noise)
+   gl.uniform1i(at.depth,DEPTH);gl.uniform1i(at.photo,PHOTO);gl.uniform1i(at.noise,LAYERS)
+   gl.uniform1i(at.count,busy.count);gl.uniform3fv(at.ambient,ambient);gl.uniform3fv(at.dust,view.dust)
+   for(const k of ['lamp','shine','glare','zero','front'])gl.uniform4fv(at[k+'[0]'],busy[k])
+   for(const k of ['extent','veil'])gl.uniform2fv(at[k+'[0]'],busy[k])
+   gl.uniform4fv(at['ground[0]'],busy.ground);gl.uniform4fv(at.mood,busy.mood)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   bind(LAYERS,gl.TEXTURE_3D,null);bind(PHOTO,gl.TEXTURE_2D,null);bind(DEPTH,gl.TEXTURE_2D,null)
+  }
+  // Farthest first. All share one allowance of pixels.
+  const drawn=all.filter(b=>b.q.time>=0&&b.fade>0).map(b=>{
+   // A distant or thin wind keeps the cap over its stem.
+   const k=.55*b.t*blastModel.sat(b.rise/b.size),lean=[b.q.wind[0]*k,b.q.wind[1]*k]
+   const wide=Math.max(b.cap*1.12+Math.hypot(...lean),b.skirt*1.12,b.curtain?b.r+b.throwOut*1.25:0)
+   // From God mode the crater matters more than the cloud. It thins early,
+   // and at once around a camera it has swallowed.
+   let clear=1
+   if(view.above){
+    const swallowed=(1-ramp(.9,1.5,Math.hypot(b.at[0],b.at[1])/wide))*(1-ramp(1,1.3,-b.at[2]/(b.rise+b.cap*1.25)))
+    clear=.7*(1-.72*ramp(10,24,b.t))*(1-swallowed*ramp(1,4,b.t))
+   }
+   return Object.assign(b,{lean,wide,clear,box:bounds(b.at,axes,lens,wide,b.rise+b.cap*1.25)})
+  }).filter(b=>b.box&&b.clear>.01).sort((a,b)=>Math.hypot(...b.at)-Math.hypot(...a.at))
+  const most=Math.min(lite?.25:.5,Math.sqrt((lite?34000:150000)/(w*h)))
+  resize(Math.max(8,Math.round(w*most)),Math.max(8,Math.round(h*most)))
+  for(const b of drawn){
+   const box=b.box,cover=(box[2]-box[0])*(box[3]-box[1])*.25*w*h
+   const scale=Math.min(most,Math.sqrt((lite?8000:42000)/drawn.length/Math.max(1,cover)))
+   const cw=Math.min(W,Math.max(8,Math.round(w*scale))),ch=Math.min(H,Math.max(8,Math.round(h*scale)))
+   const clip=(W,H,pad)=>{
+    const x=Math.max(0,Math.floor((box[0]*.5+.5)*W)-pad),y=Math.max(0,Math.floor((box[1]*.5+.5)*H)-pad)
+    gl.scissor(x,y,Math.min(W,Math.ceil((box[2]*.5+.5)*W)+pad)-x,Math.min(H,Math.ceil((box[3]*.5+.5)*H)+pad)-y)
+   }
+   const place=at=>{
+    gl.uniform3fv(at.base,b.at);gl.uniform4f(at.body,b.rise,Math.max(1,b.cap),b.turn,b.floor)
+    gl.uniform4f(at.foot,Math.max(1,b.skirt),b.skirtHeight,b.size,b.wide)
+    if(at.lean)gl.uniform2fv(at.lean,b.lean)
+   }
+   bind(LAYERS,gl.TEXTURE_2D_ARRAY,null);bind(NOISE,gl.TEXTURE_3D,noise)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,cw,ch);gl.disable(gl.BLEND)
+   gl.enable(gl.SCISSOR_TEST);clip(cw,ch,2)
+   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.clearColor(0,0,0,1)
+   let at=use(set.march);place(at)
+   gl.uniform1i(at.noise,NOISE);gl.uniform3fv(at.sun,sun);gl.uniform3fv(at.ambient,ambient)
+   gl.uniform3fv(at.dust,view.dust);gl.uniform3fv(at.haze,view.haze)
+   gl.uniform4f(at.fire,b.heat,Math.min(2.4,(.9*b.pulse+1.5*b.heat)*(view.soft?.6:1)),Math.min(1,b.t/65),b.fade*b.clear)
+   gl.uniform4f(at.curtain,b.curtain,b.throwOut,Math.max(1,b.throwUp),b.nuclear?0:b.r)
+   const seed=b.q.x*.0137+b.q.y*.0071
+   gl.uniform3f(at.flow,2.6*Math.log1p(b.t/(3.2*b.pace+1.2)),.42*Math.log1p(b.t/3)+.006*b.t,seed-Math.floor(seed))
+   gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.steps,lite?34:72)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h)
+   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);clip(w,h,4)
+   at=use(set.lay);place(at)
+   bind(NOISE,gl.TEXTURE_3D,null);bind(DEPTH,gl.TEXTURE_2D,deep);bind(LAYERS,gl.TEXTURE_2D_ARRAY,layers)
+   gl.uniform1i(at.layers,LAYERS);gl.uniform1i(at.depth,DEPTH)
+   gl.uniform2f(at.texel,1/W,1/H);gl.uniform2f(at.used,cw/W,ch/H)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   bind(DEPTH,gl.TEXTURE_2D,null)
+  }
+  gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
+  return true
+ }
+ const data={lamp:new Float32Array(4*MAX),shine:new Float32Array(4*MAX),glare:new Float32Array(4*MAX),extent:new Float32Array(2*MAX),
+  zero:new Float32Array(4*MAX),front:new Float32Array(4*MAX),veil:new Float32Array(2*MAX),ground:new Float32Array(RING*MAX),mood:new Float32Array(4)}
+ // Light and front of the strongest blasts, or null once they no longer
+ // change the scene.
+ function lights(all,{axes,lens,soft,above,level,clock}){
+  const out=data
+  let dazzle=0,grit=0,any=false
+  const picks=all.map(b=>{
+   const d=Math.hypot(...b.at),q=b.q
+   let power,reach,at,size
+   if(q.time<0){
+    // An asteroid outshines the sun on its way in.
+    at=b.at.map((v,i)=>v+q.direction[i]*q.range);size=Math.max(6,q.r*.2)
+    power=q.kind===1?1.5*ramp(26000,1500,q.range):0;reach=q.r*17
+   }else{
+    at=[b.at[0],b.at[1],b.at[2]+b.rise*.9+.12*b.size];size=Math.max(b.ball*.8,1)
+    power=(b.nuclear?2.6:2.1)*Math.min(1.6,b.pulse)+1.15*b.heat*b.heat;reach=b.size*(b.nuclear?6.5:8)
+   }
+   power*=soft?.3:1
+   // The front loses its force with distance.
+   const F=q.front||0,force=q.time>0?Math.min(1,1.25/(1+(F/(b.size*5.5))**2))*ramp(.02,.4,q.time)*(q.quiet?0:1):0
+   const seen=power/(1+(Math.hypot(...at)/reach)**2)
+   return {b,q,d,at,size,power,reach,F,force:force<.03?0:force,seen}
+  }).sort((a,b)=>b.seen+b.force-a.seen-a.force).slice(0,MAX)
+  out.ground.fill(0)
+  picks.forEach((v,i)=>{
+   const {b,q,at,size,power,F,force}=v,c=q.time<0?0:1-b.heat
+   out.lamp.set([...at,v.reach],4*i)
+   out.shine.set([power,power*(.93-.42*c),power*(.82-.66*c),size],4*i)
+   const depth=dot(axes,6,at),front=depth>1
+   out.glare.set(front?[dot(axes,0,at)/(depth*lens[0])*.5+.5,dot(axes,3,at)/(depth*lens[1])*.5+.5,Math.max(1,depth-size),0]:[0,0,0,0],4*i)
+   out.extent.set(front?[.5*size/(depth*lens[0]),.5*size/(depth*lens[1])]:[0,0],2*i)
+   const wide=Math.min(140,7+.035*F),tall=Math.min(95,6+.026*F)*Math.sqrt(Math.max(.05,force))
+   out.zero.set([...b.at,F],4*i);out.front.set([force*(above?.6:1),wide,tall,b.size*(1.05+.42*b.t/(b.pace+.3))],4*i)
+   out.veil.set([force?b.mist:0,q.wet?1:0],2*i)
+   if(force&&q.ring)q.ring.forEach((z,j)=>out.ground[4*j+i]=z)
+   if(power>.01||force||b.mist>.004)any=true
+   if(q.time>=0){
+    const near=v.seen/(.35+v.seen)
+    dazzle=Math.max(dazzle,near*.74*ramp(0,.12,q.time)*(1-ramp(1.5*b.pace+.8,8*b.pace+3,q.time)))
+    const since=(F-v.d)/343
+    if(since>0&&!above)grit=Math.max(grit,Math.min(1,1.5*force)*ramp(0,.25,since)*Math.exp(-since/3.2)*(q.wet?.35:1))
+   }
+  })
+  if(!any)return null
+  out.mood.set([soft?.4*dazzle:dazzle,grit,clock%997,1])
+  return Object.assign(out,{count:picks.length})
+ }
+ return {draw,warm,get failed(){return failed}}
+}

@@ -43,8 +43,8 @@ globalThis.eventWatch=(()=>{
  add({id:'strikes',name:'Meteor, bomb, volcano or storm',active:()=>!!strikes()?.active,detail:()=>strikes()?.activity||'',hold:on=>strikes()?.hold?.(on)})
  add({id:'quake',name:'Earthquake',active:()=>typeof motionFx!=='undefined'&&motionFx.shaking>0,hold:on=>{if(typeof motionFx!=='undefined')motionFx.hold(on)}})
  add({id:'timber',name:'Falling timber',active:()=>typeof fieldcraft!=='undefined'&&!!fieldcraft.timberMoving,hold(){}})
- add({id:'clouds',name:'Smoke, ash and drifting clouds',active:()=>!globalThis.groundId&&(globalThis.atmosphere?.active||0)>0,
-  detail:()=>{const n=globalThis.atmosphere.active;return n+(n===1?' cloud':' clouds')},hold(){}})
+ add({id:'clouds',name:'Smoke, ash and drifting clouds',active:()=>!globalThis.groundId&&(globalThis.atmosphere?.drifting||0)>0,
+  detail:()=>{const n=globalThis.atmosphere.drifting;return n+(n===1?' cloud':' clouds')},hold(){}})
  const running=e=>{try{return !!e.active()}catch{return false}}
  function listed(){
   for(const e of globalThis.eventSources||[])if(!sources.includes(e))add(e)

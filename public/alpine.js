@@ -3,7 +3,7 @@
 const alpine=(()=>{
  let settling=false
  const overhead={active:false,levels:5,bakes:0,reuses:0}
- let avatar,waterSeconds=0,waterDebt=0,waterRevision,hydraulicCPU=0,waterCost=0
+ let avatar,waterSeconds=0,waterDebt=0,cellCost=4e-4,floodWork=0,stepSlice=.25,waterRevision,hydraulicCPU=0,waterCost=0
  let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -583,6 +583,7 @@ const alpine=(()=>{
   // Slots 12–15 are filled at the actual held flame by handGeometry.
   emitters.set(up,16)
  }
+ let warmBlasts=null,blastReady=null
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
   const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
@@ -1723,6 +1724,29 @@ const alpine=(()=>{
   gl.useProgram(program)
   const frontView=haboob&&m.dustView?new Float32Array(m.memory.buffer,m.dustView(),18):null
   m.dustVolume?.(+!!frontView)
+  // The same copy carries nuclear bursts and impacts (blast.js).
+  let blast=null
+  try{blast=m.blastVolume&&globalThis.blastPass?.(gl,mobile)||null}
+  catch(error){console.warn('Blast volume',error)}
+  gl.useProgram(program);m.blastVolume?.(+!!blast)
+  warmBlasts=()=>{if(blast){blast.warm(earthBoot.state.level);gl.useProgram(program);gl.bindVertexArray(vao)}}
+  blastReady=()=>!!blast&&!blast.failed
+  function drawBlasts(p,x,y,w,h){
+   if(!blast||p.diveView||(p.body||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
+   const list=globalThis.worldEvents?.blasts?.()
+   if(!list?.length)return
+   const east=chartScale(p)
+   for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
+   const [f,ar,ag,ab,dr,dg,db]=new Float32Array(m.memory.buffer,m.blastAir(list[0].x+1.6*list[0].r,list[0].y),7)
+   // Grass and leaves burn off. What flies is the earth under them.
+   const bare=Math.min(1,Math.max(0,(dg-.9*dr)/(.1*dr+.001)))*.85,light=.35+.65*(dr+dg+db)/3
+   const soil=[.72,.58,.45].map((v,i)=>v*light*bare+[dr,dg,db][i]*(1-bare))
+   const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
+    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
+    dust:soil,haze:[ar,ag,ab],air:-Math.log(1-Math.min(.6,f))/1000})
+   if(!drawn&&blast.failed)m.blastVolume(0)
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  }
   // Deep inside a dense haboob nothing far away shows. Leave out the sky and
   // the distant land there, which cost more than the dust in front of them.
   function buried(p){
@@ -1882,6 +1906,7 @@ const alpine=(()=>{
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
+    drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
     surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
@@ -1917,6 +1942,7 @@ const alpine=(()=>{
    silhouette(x,y,w,h,1,null)
    drawMist(layer)
    drawStorm(p,w,h)
+   drawBlasts(p,x,y,w,h)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
@@ -2068,8 +2094,22 @@ const alpine=(()=>{
  }
  // Probe the same floor used by walking, including rooms below roofs.
  function treadHeight(x,y,base){
-  const z=typeof forge!=='undefined'&&forge.cavity?.(x,y)?m.rockStep(x,y,base,1.025):
-   m.modified(Math.floor(x),Math.floor(y))||m.frameAt(x,y)?m.footing(x,y,base+1.025):walkingGround(x,y)
+  const reach=base+1.025
+  let z
+  if(typeof forge!=='undefined'&&forge.cavity?.(x,y)){
+   // A wall beside the boot has no tread. Keep the sole on this floor.
+   z=m.rockStep(x,y,base,1.025)
+   if(z>reach)z=base
+  }else if(m.modified(Math.floor(x),Math.floor(y))||m.frameAt(x,y))z=m.footing(x,y,reach)
+  else{
+   z=walkingGround(x,y)
+   // An uncut cave has a floor of its own far below the land. Never lift
+   // a boot toward the hillside overhead, or into the wall of the cave.
+   if(z>reach&&underground({feet:base},...local(s))){
+    z=m.footing(x,y,reach)
+    if(z>reach)z=base
+   }
+  }
   return typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x,y,z,base+.46,true):z
  }
  // Find a discrete lip with room for a sole beyond it. Sample the next
@@ -2832,6 +2872,8 @@ const alpine=(()=>{
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
+  // True while the hardware renderer draws blasts as volumes.
+  get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:()=>renderer&&warmBlasts?.(),
   // The visible funnel and gameplay sample the same world-space field.
   get stormTarget(){
    const id=config?.[134]
@@ -2877,17 +2919,22 @@ const alpine=(()=>{
     const start=performance.now()
     if(m.worldRevision()!==waterRevision)waterDebt=0
     let now=start
-    while(waterDebt>1e-9){
-     const step=Math.min(.25,waterDebt)
+    const paced=this.paceFlood(budget-1)
+    let held=!!m.flowHeld?.()
+    while(held||waterDebt>1e-9){
+     const step=held?0:Math.min(stepSlice,waterDebt)
      if(!m.flowLocal(step)){m.ageFloodSoil?.(waterDebt-step);waterDebt=0;break}
      waterDebt-=step
      const end=performance.now()
      stepCost=Math.max(.1,end-now,stepCost*.8)
+     if(step)this.fitSlice(step,end-now,budget)
+     held=!!m.flowHeld?.()
      now=end
-     if(end+stepCost>start+budget)break
+     if(held||end+stepCost>start+budget)break
     }
+    if(paced)this.learnFlood(performance.now()-start)
     hydraulicCPU+=performance.now()-start
-    if(waterDebt>1e-9){
+    if(held||waterDebt>1e-9){
      settling=true
      if(status&&start>=refresh){
       refresh=start+250
@@ -2926,6 +2973,26 @@ const alpine=(()=>{
    }
    frame()
   },
+  // A big flood takes more than a frame to work out. Grant it a fixed share
+  // of each frame, so a late frame never asks the next one for extra steps.
+  // The share is counted in cells, at the cost measured on this computer.
+  paceFlood(ms){
+   if(!m.floodPace)return false
+   // A timed experiment measures its own water, so it runs unabridged.
+   if(globalThis.fieldSession){m.floodPace(-1);return false}
+   m.floodPace(Math.round(Math.min(65536,Math.max(2048,ms/cellCost))))
+   return true
+  },
+  fitSlice(step,cost,budget){
+   stepSlice=Math.max(1/30,Math.min(.25,step*Math.max(.25,Math.min(2,.5*budget/Math.max(.05,cost)))))
+  },
+  learnFlood(cost){
+   m.floodPace(-1) // Experiments and tests that step the engine get all of it.
+   const done=m.floodSpent(),cells=done-floodWork
+   floodWork=done
+   // Small batches time the clock and other water rather than the cells.
+   if(cells>=256)cellCost+=.1*(Math.max(2e-5,Math.min(.004,cost/cells))-cellCost)
+  },
   flowStep(dt,view){
    if(!m?.flowStep)return
    const mark=performance.now()
@@ -2953,18 +3020,27 @@ const alpine=(()=>{
    if(speed>4||waterDebt>4||waterDebt>elapsed+1e-8){
     // Only local exchanges need CFL-safe substeps. Carry that work
     // forward until it settles, even after leaving fast forward.
-    const budget=Math.min(16,Math.max(5,dt*500))
-    for(let i=0;i<256&&waterDebt>1e-9;i++){
-     const step=Math.min(.25,waterDebt)
+    // One quarter second is up to eight ticks. Ask for less at a time while
+    // the ticks are dear, or a single step could overrun the whole budget.
+    const budget=speed>4?8:4,paced=this.paceFlood(budget-1),start=performance.now()
+    let held=!!m.flowHeld?.()
+    for(let i=0;i<256&&(held||waterDebt>1e-9);i++){
+     const step=held?0:Math.min(stepSlice,waterDebt),began=performance.now()
      if(!m.flowLocal(step)){m.ageFloodSoil?.(waterDebt-step);waterDebt=0;break}
      waterDebt-=step
-     if(performance.now()-mark>=budget)break
+     const at=performance.now()
+     if(step)this.fitSlice(step,at-began,budget)
+     held=!!m.flowHeld?.()
+     if(held||at-mark>=budget)break
     }
+    if(paced)this.learnFlood(performance.now()-start)
     // Regional storage, dated river arrivals and pressure tanks
     // integrate the full interval without replaying thousands of frames.
     result=m.flowCalendar(elapsed)
     globalThis.fieldStation?.tick?.(elapsed)
    }else{
+    const near=view&&!view.body&&m.floodClose?.(...local(view),400)
+    const paced=this.paceFlood(near?4:1.5),began=performance.now()
     while(waterDebt>1e-9){
      const step=Math.min(.25,waterDebt)
      result=m.flowStep(step);waterDebt-=step
@@ -2974,6 +3050,7 @@ const alpine=(()=>{
       waterDebt=0;break
      }
     }
+    if(paced)this.learnFlood(performance.now()-began)
    }
    const cost=performance.now()-mark
    hydraulicCPU+=cost
