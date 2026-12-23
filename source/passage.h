@@ -9,7 +9,7 @@ struct Layer{
  float roof,source,extra,delta,scanned,remaining,rate;
  int x,y,link;
  bool edited,external,inlet;
- float natural,stage;int gate,route;
+ float natural,stage,mouth;int gate,route; // mouth: the open water last seen above it
  bool stream,regulated,basin,listed;
 };
 struct Saved {int x,y,link;float bed,roof,line,front,extra,remaining,rate;bool basin;};
@@ -34,6 +34,14 @@ void wakeAround(Layer &a);
 WaterBounds footprintArea;
 bool touchesSurface;
 U stamp,waterStamp;
+// Rebuilding walks every dug cell in the world. A slowly rising basin moves
+// the level at the mouth of a shaft on every tick, so during play the network
+// follows it in steps: sooner for a small network in view, later for a large
+// or distant one. Experiments and tests, which never ask, follow every tick.
+bool relaxed;
+int frame,scanAt,buildAt,builds;
+API(channelBuilds) int buildCount(){return builds;}
+constexpr int scanEvery=8;
 void reset(){
  memset(head,0,sizeof head);
  wetCount=interfaceCount=mouthCount=0;
@@ -50,6 +58,7 @@ void altered(int x,int y,int z){
  changes[alterations++]={x,y,z,z};
 }
 int bucket(int x,int y){return seed(x,y)&mask;}
+float mouth=absent;
 template<class F>void each(int x,int y,F fn){
  if(!size)return;
  for(int k=head[bucket(x,y)];k;k=layer[k-1].link){
@@ -102,7 +111,7 @@ void add(int x,int y,float bed,float roof,float source,bool edited,bool external
  }
  Layer &a=layer[size++];
  a={};a.x=x;a.y=y;a.link=b;b=size;a.roof=roof;a.scanned=absent;
- a.edited=edited;a.external=external;a.stream=stream;a.natural=natural;a.gate=-1;
+ a.edited=edited;a.external=external;a.stream=stream;a.natural=natural;a.gate=-1;a.mouth=mouth;
  auto &n=a.n;
  n.bed=bed;n.level=n.head=bed;
  a.source=source>bed+.002f?mn(source,roof-.015f):absent;
@@ -121,9 +130,9 @@ void gather(int x,int y,float low,float high,bool remember,bool anchor=false){
  // Reuse only its solid spans. Live heads and openings are read below.
  footprintArea.include(x,y,2);
  struct ColumnSample{int x,y,k;U rev;strata::Column c;};
- static ColumnSample cache[4096];
+ static ColumnSample cache[16384];
  int band=strata::band(low);
- auto &p=cache[seed(x,y)&4095];
+ auto &p=cache[seed(x,y)&16383];
  U rev=bedCache::at(x,y);
  if(p.rev!=rev||p.x!=x||p.y!=y||p.k!=band)p={x,y,band,rev,strata::section(x,y,band)};
  const auto &c=p.c;
@@ -139,6 +148,7 @@ void gather(int x,int y,float low,float high,bool remember,bool anchor=false){
     mx(0,c.line-c.originalBed):-1;
   float source=native?c.line:absent;
   bool external=false;
+  mouth=absent;
   if(sky){
    float u=x+.5f,v=y+.5f;
 
@@ -149,7 +159,7 @@ void gather(int x,int y,float low,float high,bool remember,bool anchor=false){
    auto surface=baseline(u,v);
    if(surface.depth>.005f){
     float top=terrainZ(u,v)+surface.lift;
-    if(top>bed+.005f){source=mx(source,top);external=true;}
+    if(top>bed+.005f){source=mx(source,top);mouth=top;external=true;}
    }
    if(!dug&&!c.breach&&!native&&!external&&reserve<0)return;
    if(!c.breach&&!native&&!external&&reserve<0&&bed>=c.skin-.04f)return;
@@ -183,6 +193,7 @@ void schedule(){
  }
 }
 void rebuild(bool remember){
+ ++builds;
  wetCount=interfaceCount=mouthCount=0;
  size=front=tail=0;touchesSurface=false;footprintArea={};
  finite=false;quiet=0;
@@ -272,17 +283,23 @@ void refresh(){
     })){
   stamp=revision;
   if(!touchesSurface||waterStamp==epoch)return;
-  bool changed=false;
-  for(int i=0;i<size&&!changed;i++){
+  if(relaxed&&frame<scanAt)return;
+  scanAt=frame+scanEvery;
+  bool changed=false,seen=false;
+  for(int i=0;i<size&&!(changed&&(seen||!relaxed));i++){
    auto &a=layer[i];
    if(a.roof<strata::sky)continue;
    float x=a.x+.5f,y=a.y+.5f;
    auto f=baseline(x,y);
    float stage=f.depth>.005f?terrainZ(x,y)+f.lift:absent;
    bool open=stage>a.n.bed+.005f;
-   changed=open!=a.external||(open&&a.source!=stage);
+   if(open==a.external&&(!open||a.mouth==stage))continue;
+   changed=true;
+   seen|=observer.r>=0&&ab(x-observer.x)<=observer.r&&ab(y-observer.y)<=observer.r;
   }
   if(!changed){waterStamp=epoch;return;}
+  if(relaxed&&frame<buildAt+(seen?0:4*size/40))return;
+  buildAt=frame+30+size/40;
  }
  rebuild(snapshot());
 }
