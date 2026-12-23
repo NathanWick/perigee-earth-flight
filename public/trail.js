@@ -2256,7 +2256,7 @@ const trail=(()=>{
     }
    }
    if(item.kind>=3){
-    if(typeof blowLoose==='function'&&(o.windHeight||alpine.funnel)){
+    if(typeof blowLoose==='function'&&(o.windHeight||alpine.airMoving)){
      if(o===item){
       if(!guards.has(item.id))guards.set(item.id,{...item})
       o=guards.get(item.id)

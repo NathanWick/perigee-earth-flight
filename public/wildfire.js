@@ -15,7 +15,17 @@ globalThis.wildfire=(()=>{
  const engine=()=>typeof alpine!=='undefined'?alpine.hydro():null
  const solo=()=>!(typeof room!=='undefined'&&room)&&!globalThis.groundId&&!globalThis.fieldSession
  const wind=(x,y)=>globalThis.atmosphere?.wind?.(x,y)||[0,0]
- const raining=(x,y)=>(actor?.rain||0)>.25||globalThis.atmosphere?.rain?.(x,y)>.25
+ // How wet the weather keeps the fuel, 0 to 1. Drizzle slows a fire, a proper
+ // downpour stops it. A chosen forecast rains everywhere. Otherwise the rain
+ // over the player says nothing about a fire kilometres away.
+ function damp(x,y){
+  let here=0
+  if(actor?.rain){
+   const [u,v]=typeof alpine!=='undefined'&&alpine.local&&Number.isFinite(actor.lat)?alpine.local(actor):[x,y]
+   if(actor.climate||Math.hypot(u-x,v-y)<2500)here=actor.rain
+  }
+  return ramp(.12,.7,Math.max(here,globalThis.atmosphere?.rain?.(x,y)||0))
+ }
  // Ask the engine once per cell what stands there. Homes, beds and other
  // builds act as a firebreak, so a fire never runs through a cabin.
  function survey(f,i,j){
@@ -46,39 +56,53 @@ globalThis.wildfire=(()=>{
  function ignite(x,y,options={}){
   const m=engine()
   if(!m?.fireFuel||!solo()||![x,y].every(Number.isFinite))return null
-  if(raining(x,y)||m.waterDepth(x,y)>.04)return null
+  // A flash is hot enough to dry what it lights. A spark is not.
+  if(!options.flash&&(damp(x,y)>=.13||m.waterDepth(x,y)>.04))return null
   const power=Math.max(1,Math.min(5,options.power||1))
   // A second spark inside a burning area joins that fire.
-  const near=!options.cast&&fires.find(f=>!f.cast&&!f.blast&&Math.hypot(f.x-x,f.y-y)<f.span+f.size)
+  const near=!options.cast&&!options.flash&&fires.find(f=>!f.cast&&!f.blast&&Math.hypot(f.x-x,f.y-y)<f.span+f.size)
   if(near){
    kindle(near,survey(near,Math.round((x-near.x)/near.size),Math.round((y-near.y)/near.size)))
    return near
   }
-  if(fires.length>=8)return null
+  if(fires.length>=8){
+   if(!options.flash)return null
+   // A great flash matters more than the smallest fire still going.
+   const least=fires.reduce((a,b)=>b.live.length<a.live.length?b:a)
+   for(const c of least.live)if(!c.spent){c.spent=true;if(c.fuel>.02)least.pending.push(c)}
+   if(least.pending.length)commit(least,true)
+   drop(least)
+  }
   const f={id:++serial,x,y,power,reach:options.reach||reaches[power],size:options.size||8,speed:options.speed||1,
    cast:options.cast||0,name:options.name||'Fire',cells:new Map(),live:[],embers:[],pending:[],edits:[],
    span:0,burnt:0,since:0,wait:batchEvery,smoked:0,alarm:0,began:clock,limit:options.limit||1400}
   const spot=options.spot??Math.max(0,(power-1)*4)
-  const n=Math.ceil(spot/f.size)
+  const n=spot<0?-1:Math.ceil(spot/f.size)
   for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)
    if(Math.hypot(i,j)*f.size<=spot)kindle(f,survey(f,i,j))
-  if(!f.live.length)return null
+  if(!f.live.length&&!options.flash)return null
   fires.push(f)
   return f
  }
- // The flash of a nuclear burst lights whatever is dry beyond the crater.
- // Shaded ground escapes, so the ring starts as scattered fires.
+ // The heat of an explosion lights whatever is dry beyond the crater. Shaded
+ // ground escapes, so the ring starts as scattered fires. heat: 1 for a
+ // nuclear flash, less for glowing rock. In rain only the hottest inner part
+ // catches, burns out where it stands and hardly spreads.
  function blast(x,y,r,power,options={}){
-  const size=Math.max(8,r/26),outer=r*2
-  const f=ignite(x,y,{...options,power,size,spot:0,reach:outer*1.12,limit:900,name:'Firestorm'})
+  const {heat=1}=options,wet=damp(x,y)
+  const size=Math.max(8,r/26),wide=.25+.65*heat,close=1-.65*wet
+  const f=ignite(x,y,{...options,flash:true,power,size,spot:-1,reach:Math.max(r*2.24,r+180*heat+90),limit:900,name:options.name||'Firestorm'})
   if(!f)return null
-  f.blast=true
-  const sparks=70+22*power
-  for(let k=0;k<sparks;k++){
-   const a=k*2.39996+Math.random(),d=r*(1.02+.9*Math.random()**1.5)
+  f.blast=true;f.drowned=wet>.5
+  const sparks=Math.round((70+22*power)*(.45+.55*heat)*(1-.45*wet)),tries=sparks*(heat<1?4:2)
+  let lit=0
+  for(let k=0;k<tries&&lit<sparks;k++){
+   const a=k*2.39996+Math.random(),d=r*(1.02+wide*close*Math.random()**1.5)+Math.random()*28*close
    const c=survey(f,Math.round(d*Math.cos(a)/size),Math.round(d*Math.sin(a)/size))
-   if(c.fuel>.1&&alight<cellLimit)kindle(f,c)
+   if(c.fuel>(wet>.3?.5:.1)&&alight<cellLimit&&kindle(f,c))lit++
   }
+  if(!lit){drop(f);return null}
+  if(f.drowned&&typeof notify==='function')notify('Too wet for the fires to spread')
   return f
  }
  const around=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
@@ -86,17 +110,20 @@ globalThis.wildfire=(()=>{
  function advance(f){
   const dt=tick*f.speed
   f.since+=tick
-  if(raining(f.x,f.y))f.rained=true
+  // Rain counts while it falls. A fire that outlives a shower picks up again.
+  const wet=damp(f.x,f.y)
+  f.rained=wet>.5
+  if(f.rained)f.soaked=true
   const [wx,wy]=wind(f.x,f.y),pace=Math.sqrt(8/f.size)
   const still=[]
   for(const c of f.live){
-   c.age+=dt*(f.rained?3:1)
+   c.age+=dt*(1+(f.drowned?.6:2)*wet)
    if(!c.spent&&c.age>c.life*.45){
     c.spent=true;f.burnt++
     if(c.fuel>.02)f.pending.push(c)
    }
    const force=strength(c)
-   if(!f.rained&&force>.15&&c.fuel>.02)for(const [i,j] of around){
+   if(wet<.95&&force>.15&&c.fuel>.02)for(const [i,j] of around){
     if(Math.abs(c.i+i)>=half||Math.abs(c.j+j)>=half)continue
     const n=survey(f,c.i+i,c.j+j)
     if(n.age>=0||n.fuel<.02)continue
@@ -104,7 +131,7 @@ globalThis.wildfire=(()=>{
     // Heat rises, so fire runs uphill and downwind.
     const push=Math.exp(.055*(wx*i+wy*j)/d+1.9*Math.max(-.6,Math.min(.6,(n.z-c.z)/(d*f.size))))
     const edge=1-ramp(.68,1,Math.hypot(n.x-f.x,n.y-f.y)/f.reach)
-    n.heat+=dt*force*(.35+.65*c.fuel)*n.fuel*push*edge*pace*.19/d
+    n.heat+=dt*(1-wet)*force*(.35+.65*c.fuel)*n.fuel*push*edge*pace*.19/d
     if(n.heat>=n.need&&alight<cellLimit&&f.burnt+f.live.length<f.limit)kindle(f,n)
    }
    // Keep a low flame until the blackened trees are ready to replace it.
@@ -216,7 +243,7 @@ globalThis.wildfire=(()=>{
     advance(f)
     if(!f.live.length&&!f.embers.length){
      drop(f)
-     if(f.rained&&typeof notify==='function')notify('Rain put the fire out')
+     if(f.soaked&&!f.drowned&&typeof notify==='function')notify('Rain put the fire out')
     }
    }
   }
@@ -330,7 +357,7 @@ globalThis.wildfire=(()=>{
  // still has to finish, so that is the least it can last.
  function timing(){
   if(!fires.length)return null
-  const lasts=f=>f.live.reduce((n,c)=>Math.max(n,(c.life-c.age)/f.speed/(f.rained?3:1)),0)
+  const lasts=f=>f.live.reduce((n,c)=>Math.max(n,(c.life-c.age)/f.speed/(f.rained?f.drowned?1.6:3:1)),0)
   return {gone:clock-Math.min(...fires.map(f=>f.began)),left:Math.max(0,...fires.map(lasts)),least:true}
  }
  const count=()=>fires.reduce((n,f)=>n+f.live.length,0)

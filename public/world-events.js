@@ -793,10 +793,11 @@ globalThis.worldEvents=(()=>{
   // Heat outlives the shot. Leave the fires of a passing wild meteor out,
   // because nobody chose them.
   const hot={cast:q.cast,speed}
-  if(kind===2)globalThis.wildfire?.blast(x,y,r,power,hot)
-  if((kind===1&&!q.wild&&!q.fragment||kind===3)&&q.water<.3){
-   const a=Math.random()*6.283
-   globalThis.wildfire?.ignite(x+Math.sin(a)*r*1.12,y+Math.cos(a)*r*1.12,{...hot,power:Math.min(3,power),spot:8,reach:r*1.5+40})
+  if(kind<=3){
+   // Whatever explodes makes the same wind and the same heat, by its size.
+   // A cone that rises out of the ground is slower than a bomb or a rock.
+   globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed})
+   if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',heat:kind===2?1:.5})
   }
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
   if(kind===6)s.eventStorm={power,u:x,v:y}
