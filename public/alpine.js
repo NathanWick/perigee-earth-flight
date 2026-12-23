@@ -11,13 +11,25 @@ const alpine=(()=>{
  // A healthy display locked to 60 Hz must not be treated as overloaded.
  function resolution(){
   let last=0,n=0,late=0,fast=0,rung=0,clean=0,mode=-1
+  // A display locked to its refresh rate hides how much headroom is left.
+  // Raising the scale is therefore a trial. If the machine misses again
+  // soon after, wait far longer before the next one. Otherwise the picture
+  // resizes every few seconds forever on hardware between two rungs.
+  const PATIENCE=6,PATIENCE_MAX=384
+  let patience=PATIENCE,trial=0
+  function lower(ratios){
+   if(trial)patience=Math.min(PATIENCE_MAX,patience*8)
+   trial=clean=0
+   rung=Math.min(ratios.length-1,rung+1)
+  }
   // Balanced keeps at least 54% of the pixel budget, including after
   // automatic software fallback. Performance allows a deeper reduction.
   const balanced=[1,.87,.735],performanceRatios=[1,.82,.68]
   return (t,quality,hardware,playing)=>{
    const ratios=quality===2?performanceRatios:balanced
    const profile=quality+3*Number(hardware),dt=Math.max(1,t-last-hydraulicCPU)
-   if(mode!==profile||dt>1500){mode=profile;rung=0;last=0}
+   // last is zero after a menu or a flight. Resume at the settled scale.
+   if(mode!==profile||last&&dt>1500){mode=profile;rung=trial=0;patience=PATIENCE;last=0}
    if(!playing||!last||dt>1500||dt<=0||quality===1){
     last=playing?t:0;n=late=fast=clean=0
     return playing&&quality!==1?ratios[rung]:1
@@ -26,13 +38,16 @@ const alpine=(()=>{
    if(dt>18.8)late++
    if(dt<12)fast++
    // Respond to sustained stalls without waiting a second for a full window.
-   if(dt>50&&n>=5&&late>=5){n=late=fast=clean=0;rung=Math.min(ratios.length-1,rung+1)}
+   if(dt>50&&n>=5&&late>=5){n=late=fast=0;lower(ratios)}
    if(++n===(hardware?48:24)){
     if(late>=(hardware?9:5)||(hardware&&fast>=21&&fast<38&&late>=4)){
-     rung=Math.min(ratios.length-1,rung+1);clean=0
-    }else if(late<3){
-     if(++clean>=6){rung=Math.max(0,rung-1);clean=0}
-    }else clean=0
+     lower(ratios)
+    }else{
+     // A trial that holds for this long has proved itself.
+     if(trial&&++trial>48){trial=0;patience=PATIENCE}
+     if(late>=3)clean=0
+     else if(++clean>=patience&&rung){rung--;clean=0;trial=1}
+    }
     n=late=fast=0
    }
    return ratios[rung]
