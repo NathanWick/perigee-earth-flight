@@ -171,7 +171,8 @@ globalThis.shipCabin=(()=>{
   const room=interior(),suit=crew(p,w,h)
   if(room){
    const {eye,local}=p.cabin,up=unit(s.pos),forward=unit(add(s.nose,up,-dot(s.nose,up)))
-   const info={time:s.time,h:s.h,v:s.v,burn:s.burn||0,bank:s.bank||0,pitch:s.pitch||0,heading:s.yaw,lat:s.lat,lon:s.lon,track:[up,forward],
+   const trips=globalThis.shipTrips,trip=trips?.active&&{name:trips.active.name||'your stop',time:trips.time()}
+   const info={trip,time:s.time,h:s.h,v:s.v,burn:s.burn||0,bank:s.bank||0,pitch:s.pitch||0,heading:s.yaw,lat:s.lat,lon:s.lon,track:[up,forward],
     name:titleOf(s.body),status:status(),earth:s.body===0,tint:s.body===0?[.2,.78,1]:[1,.74,.46]}
    if(room.draw(g,{eye,local,fov:p.fov,...daylight(p),lamps:mix(.8,.56,smooth(9000,90000,s.h)),walker:third&&[x,y],suit,info},w,h)){glass=null;gaze={eye,front:local[2]};return}
   }
