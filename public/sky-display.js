@@ -79,8 +79,9 @@ const starChart=(()=>{
 })()
 ;(()=>{
  const dialog=$('skyPanel'),field=$('utcInput'),rate=$('clockSpeed')
- function open(){
+ function open(exact){
   if(paused||!started)return
+  if(exact!==true&&globalThis.panelDial)return panelDial.sky()
   openPanel('');menu(true);$('menu').close()
   field.value=new Date(skyTime.utc).toISOString().slice(0,16)
   for(const n of [.5,2,4,360,1440,86400]){
@@ -121,6 +122,7 @@ const starChart=(()=>{
  dialog.addEventListener('keydown',e=>e.stopPropagation())
  $('zoomIn').onclick=()=>lensZoom(-1);$('zoomOut').onclick=()=>lensZoom(1)
  handlers.F7=open
+ globalThis.skyPanel=()=>open(true)
  handlers.F9=()=>{
   skyTime.set(skyTime.utc,skyTime.speed===600?1:600)
   notify('World clock · '+skyTime.speed+'× · F7 for date and time')

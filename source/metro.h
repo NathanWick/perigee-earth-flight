@@ -880,13 +880,32 @@ Plan &plan(int lot,int level){
 // A street tree. Around the player these are ordinary trees from
 // woodland.h, so every tool works on them. Farther off they are four ovals.
 struct Sprout {float x,y,h;int kind;U look;};
-struct Street {int cell,count;U impact;Item items[1100];Index index;int trees;Sprout sprouts[160];};
+// Everything loose on a street. A broken one keeps its place in the list and
+// shows its remains; the journal knows it by its square metre alone.
+enum What {LampPost=1,Bench,Stall,Bin,Hydrant,TrafficLight,Car,Planter};
+struct Thing {float x,y,hx,hy,low,high;int what,state,first,count;};
+constexpr int thingCap=240,intact=-1,cleared=4;
+struct Street {int cell,count;U impact,stamp;Item items[1100];Index index;int trees;Sprout sprouts[160];int things;Thing list[thingCap];};
 Street *growing=nullptr;
+struct Mark {
+ Thing *t=nullptr;
+ Mark(int what){if(growing&&growing->things<thingCap){t=&growing->list[growing->things++];*t={at.x,at.y,0,0,0,0,what,intact,listSize,0};}}
+ ~Mark(){if(t)t->count=listSize-t->first;}
+};
+struct Broken {int x,y;B state;bool used;};
+constexpr int brokenSlots=16384,brokenLimit=12000;
+Broken broken[brokenSlots];int brokenCount;U brokenVersion,stamps[columns*rows];
+Broken &brokenAt(int x,int y){
+ U k=hash(U(x)*73856093u^U(y)*19349663u)&(brokenSlots-1);
+ while(broken[k].used&&(broken[k].x!=x||broken[k].y!=y))k=(k+1)&(brokenSlots-1);
+ return broken[k];
+}
 constexpr int streetSlots=48;
 Street streets[streetSlots];
 constexpr U cars[]={0xe8eaec,0x1d2024,0x8b9399,0xa3272d,0x244a7c,0x5c6a72,0xc9ccce,0x35503f,0xd2b48c,0x702f38};
 void car(Dice &r){
  // Two metres wide, four and a half long, along b.
+ Mark mark(Car);
  const U c=cars[r(10)];const bool van=r(6)==0;const float l=van?2.45f:2.2f;
  put(-.9f,.9f,-l,l,.32f,van?1:.82f,c,Paint);
  put(-.82f,.82f,-l*(van?.95f:.62f),l*(van?.55f:.36f),van?1:.82f,van?2:1.42f,c,Paint,CabinY,0,1);
@@ -916,16 +935,19 @@ void crown(const Sprout &t){
  }
 }
 void post(){
+ Mark mark(LampPost);
  put(-.07f,.07f,-.07f,.07f,0,5.4f,0x3a4248,Metal,Pillar);
  loose(-.05f,.05f,-.1f,1.5f,5.3f,5.4f,0x3a4248,Metal);
  loose(-.14f,.14f,.95f,1.55f,5.2f,5.32f,0xffe2ae,Lamp,Box,0,2);
 }
 void bench(){
+ Mark mark(Bench);
  put(-.9f,.9f,-.2f,.25f,.38f,.45f,woods[1],Wood);loose(-.9f,.9f,-.25f,-.18f,.45f,.88f,woods[1],Wood);
  for(int s=-1;s<=1;s+=2)loose(s*.75f-.05f,s*.75f+.05f,-.2f,.2f,0,.38f,0x33393e);
 }
 // An open counter under a striped canopy. It faces +b.
 void stall(Dice &r){
+ Mark mark(Stall);
  const U c=fabrics[r(8)];
  for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2)put(s*1.7f-.05f,s*1.7f+.05f,t*1.05f-.05f,t*1.05f+.05f,0,2.35f,0x6a4a32,Wood);
  loose(-1.95f,1.95f,-1.35f,1.35f,2.3f,3.1f,c,Fabric,GableX,c,1);
@@ -947,8 +969,8 @@ void curbLine(float length,float margin,float lane,float walk,Dice &r,bool busy,
    if(leafy||r(3)){Within q(t,.95f);tree(r,.95f);}
    else if(busy&&r(3)==0){Within q(t,walk-.6f,2);bench();}
   }
-  if(busy&&r(4)==0&&a+3<length-margin){Within q(a+2.4f,.6f);put(-.28f,.28f,-.28f,.28f,0,1,0x3f5247,Metal,Pillar);}
-  if(r(9)==0&&a+5<length-margin){Within q(a+4.4f,.5f);put(-.14f,.14f,-.14f,.14f,0,.75f,0xb52c2c,Plain,Pillar);}
+  if(busy&&r(4)==0&&a+3<length-margin){Within q(a+2.4f,.6f);Mark mark(Bin);put(-.28f,.28f,-.28f,.28f,0,1,0x3f5247,Metal,Pillar);}
+  if(r(9)==0&&a+5<length-margin){Within q(a+4.4f,.5f);Mark mark(Hydrant);put(-.14f,.14f,-.14f,.14f,0,.75f,0xb52c2c,Plain,Pillar);}
  }
  for(float a=margin+6;a<length-margin-6;a+=5.7f)if(r(100)<(busy?68:45)){Within q(a,-lane,r(12)?1:3);car(r);}
 }
@@ -1011,11 +1033,68 @@ void frontage(int id){
  }
  at=old;base=ground;
 }
+// What is left of a thing that was hit. Upright ones fall over a side of
+// their foot, a quarter turn, so every piece is still a plain box or rod.
+void wreck(Item *q,Thing &t,int dir){
+ const float sx=axis[dir],sy=axis[(dir+3)&3];const bool north=dir&1;
+ auto dark=[](U c,float k){const V v=rgb(c)*k;return U(v.x)<<16|U(v.y)<<8|U(v.z);};
+ auto along=[&](const Item &p){return (p.x-t.x)*sx+(p.y-t.y)*sy;};
+ auto lay=[&](Item &p,float edge){
+  float &h=north?p.hy:p.hx;
+  const float a=along(p),up=p.z-ground;float z=edge-a;
+  if(z<h)z=mx(h,edge+a);
+  p.x+=(edge+up-a)*sx;p.y+=(edge+up-a)*sy;p.z=ground+z;
+  const float old=h;h=p.hz;p.hz=old;
+  const int axle=north?AxleY:AxleX;
+  if(p.shape==Pillar)p.shape=axle;else if(p.shape==axle)p.shape=Pillar;
+ };
+ float foot=0;
+ for(int k=0;k<t.count;k++)if(q[k].flags&Solid)foot=mx(foot,along(q[k])+(north?q[k].hy:q[k].hx));
+ bool wheel=false;
+ for(int k=0;k<t.count;k++){
+  Item &p=q[k];Dice r{hash(U(k*31)^U(fl(t.x)*7+fl(t.y)))};
+  if(p.material==Lamp||p.material==Signal){p.material=Plain;p.tint=p.trim=dark(p.tint,.3f);}
+  if(t.what==Car){
+   p.x+=sx*.7f;p.y+=sy*.7f;
+   if(p.shape==CabinX||p.shape==CabinY){p.z-=p.hz*.45f;p.hz*=.55f;}
+   if(p.material==Paint)p.tint=p.trim=dark(p.tint,.62f);
+   if(!wheel&&(p.shape==AxleX||p.shape==AxleY)){
+    wheel=true;
+    float &h=p.shape==AxleX?p.hx:p.hy;const float thin=h;h=p.hz;p.hz=thin;
+    p.shape=Pillar;p.z=ground+thin;p.x+=sx*2.6f;p.y+=sy*2.6f;
+   }
+   continue;
+  }
+  p.flags&=~Solid;
+  if(t.what==Stall){
+   if(p.material==Fabric){p.hz*=.4f;p.z=ground+.62f+p.hz;p.x+=sx*.5f;p.y+=sy*.5f;}
+   else if(p.hz>1&&p.hx<.1f){const float x=t.x,y=t.y;t.x=p.x;t.y=p.y;lay(p,.05f);t.x=x;t.y=y;p.x-=sx*(p.hx+p.hy)*.8f;p.y-=sy*(p.hx+p.hy)*.8f;}
+   else if(p.hz<.12f){p.z=ground+p.hz;p.x+=sx*r.range(.4f,2.2f)+r.range(-.5f,.5f);p.y+=sy*r.range(.4f,2.2f)+r.range(-.5f,.5f);}
+   else {p.hz*=.36f;p.z=ground+p.hz;}
+  }else if(t.what==Planter){p.hz*=.42f;p.z=ground+p.hz*(p.material==Leaves?1.7f:1);}
+  else lay(p,foot);
+ }
+}
+void measure(const Item *q,Thing &t){
+ float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f;t.low=1e9f;t.high=-1e9f;
+ for(int k=0;k<t.count;k++){auto &p=q[k];x0=mn(x0,p.x-p.hx);x1=mx(x1,p.x+p.hx);y0=mn(y0,p.y-p.hy);y1=mx(y1,p.y+p.hy);t.low=mn(t.low,p.z-p.hz);t.high=mx(t.high,p.z+p.hz);}
+ if(!t.count)x0=x1=y0=y1=t.low=t.high=0;
+ t.hx=(x1-x0)*.5f;t.hy=(y1-y0)*.5f;t.x=(x0+x1)*.5f;t.y=(y0+y1)*.5f;
+}
+void settle(Street &q);
+// Going over right now, drawn by metro.js. The remains wait until it lands.
+struct Held {int x,y;bool on;};
+Held held[8];
+Street &compose(Street &q,int i,int j,bool standing);
 Street &scene(int i,int j){
  int cell=i+j*columns;
  auto &q=streets[cell%streetSlots];
- if(q.count&&q.cell==cell&&q.impact==impactRevision)return q;
- q.cell=cell;q.impact=impactRevision;
+ if(q.count&&q.cell==cell&&q.impact==impactRevision&&q.stamp==stamps[cell])return q;
+ return compose(q,i,j,false);
+}
+Street &compose(Street &q,int i,int j,bool standing){
+ int cell=i+j*columns;
+ q.cell=cell;q.impact=impactRevision;q.stamp=stamps[cell];q.things=0;
  struct State {Item *l;int n,c;Room *r;int k;Frame f;float z;B m;} old{list,listSize,listCap,roomList,roomCount,at,base,common};
  static Room unused[48];
  growing=&q;q.trees=0;
@@ -1034,6 +1113,7 @@ Street &scene(int i,int j){
   bool e=c==1||c==2,n=c>1;
   if((e?eastClosed:block.closedWest)||(n?northClosed:block.closedSouth))continue;
   Within q(e?pitchX-avenue-.8f:avenue+.8f,n?pitchY-street-.8f:street+.8f);
+  Mark mark(TrafficLight);
   put(-.08f,.08f,-.08f,.08f,0,3.6f,0x2f3438,Metal,Pillar);
   loose(-.17f,.17f,-.17f,.17f,2.75f,3.6f,0x23282c,Signal,Box,0,1);
   auto &s=loose(-.7f,.7f,-.02f,.02f,3.75f,4,0x1f6b4a,Sign,Box,0xffffff);s.data[0]=64+(n?j+1:j)%32;
@@ -1056,19 +1136,41 @@ Street &scene(int i,int j){
    for(int k=0;k<3;k++){Within q(a+s*(avenueLot+12),20+k*16.f,e?1:3);stall(r);}
    for(int k=0;k<4;k++){Within q(a+s*(avenueLot+20),12+k*16.f,e?1:3);bench();}
   }
-  if(!block.closedSouth)for(int k=0;k<8;k++)if(k!=3&&k!=4){Within q(24+k*11.8f,14);put(-1.4f,1.4f,-.7f,.7f,0,.55f,stones[1],Stone);loose(-1.3f,1.3f,-.6f,.6f,.45f,1.15f,0x5c8a45,Leaves,Oval,0,k);}
+  if(!block.closedSouth)for(int k=0;k<8;k++)if(k!=3&&k!=4){Within q(24+k*11.8f,14);Mark mark(Planter);put(-1.4f,1.4f,-.7f,.7f,0,.55f,stones[1],Stone);loose(-1.3f,1.3f,-.6f,.6f,.45f,1.15f,0x5c8a45,Leaves,Oval,0,k);}
  }else if(block.zone==Lot){
   for(int k=0;k<14;k++)for(int s=0;s<4;s++)if(r(5)>1){Within q(avenueLot+8+k*6.6f*1.0f,streetLot+8+s*14.6f,s&1?2:0);car(r);}
  }else if(block.zone==Civic&&lots[firstLot[cell]].kind==Market){
   for(int k=0;k<13;k++)if(r(4)){Within q(avenueLot+12+k*6.6f,streetLot+9);car(r);}
  }
+ if(!standing)settle(q);
  // An impact clears whatever stood on its crater and apron.
- if(damage::count){int kept=0;for(int k=0;k<listSize;k++)if(!impactArea(q.items[k].x,q.items[k].y))q.items[kept++]=q.items[k];listSize=kept;
-  kept=0;for(int k=0;k<q.trees;k++)if(!impactArea(q.sprouts[k].x,q.sprouts[k].y))q.sprouts[kept++]=q.sprouts[k];q.trees=kept;}
- growing=nullptr;
+ if(damage::count||(brokenCount&&!standing)){
+  int kept=0,t=0,start=0;
+  for(int k=0;k<=listSize;k++){
+   for(;t<q.things&&q.list[t].first+q.list[t].count<=k;t++)q.list[t].count=kept-mn(kept,start),q.list[t].first=start;
+   if(t<q.things&&q.list[t].first==k)start=kept;
+   if(k<listSize&&q.items[k].flags!=255&&!impactArea(q.items[k].x,q.items[k].y))q.items[kept++]=q.items[k];
+  }
+  listSize=kept;
+ }
+ if(damage::count){
+  int kept=0;for(int k=0;k<q.trees;k++)if(!impactArea(q.sprouts[k].x,q.sprouts[k].y))q.sprouts[kept++]=q.sprouts[k];q.trees=kept;}
+  growing=nullptr;
  q.count=listSize;q.index.build(q.items,q.count);
  list=old.l;listSize=old.n;listCap=old.c;roomList=old.r;roomCount=old.k;at=old.f;base=old.z;common=old.m;
  return q;
+}
+// Swap each broken thing for its remains.
+void settle(Street &q){
+ for(int k=0;k<q.things;k++){
+  auto &t=q.list[k];const auto &b=brokenAt(fl(t.x),fl(t.y));
+  if(!b.used)continue;
+  t.state=b.state;
+  bool going=b.state==cleared;
+  for(auto &h:held)going|=h.on&&h.x==b.x&&h.y==b.y;
+  if(going)for(int n=0;n<t.count;n++)q.items[t.first+n].flags=255;
+  else wreck(q.items+t.first,t,b.state);
+ }
 }
 
 // ----------------------------------------------------- city-wide shells
@@ -1169,7 +1271,30 @@ bool raze(float x,float y){
  lots[k].razed=true;++impactRevision;
  return true;
 }
-void rebuild(){for(int k=0;k<total;k++)lots[k].razed=false;}
+void rebuild(){
+ for(int k=0;k<total;k++)lots[k].razed=false;
+ if(!brokenCount)return;
+ memset(broken,0,sizeof broken);brokenCount=0;++brokenVersion;
+ for(auto &n:stamps)++n;
+}
+// Edit 237: the thing on this square metre lies toward 0 east, 1 north,
+// 2 west or 3 south, or is cleared away with 4.
+bool smash(int x,int y,int state){
+ const int c=cellAt(x+.5f,y+.5f);
+ if(!ready||c<0||U(state)>cleared)return false;
+ auto &b=brokenAt(x,y);
+ if(b.used&&(b.state==state||b.state==cleared))return false;
+ if(!b.used){if(brokenCount>=brokenLimit)return false;++brokenCount;}
+ b={x,y,B(state),true};++brokenVersion;++stamps[c];
+ return true;
+}
+API(metroHold) void metroHoldApi(int x,int y,int on){
+ const int c=cellAt(x+.5f,y+.5f);if(c<0)return;
+ for(auto &h:held)if(on?!h.on:h.on&&h.x==x&&h.y==y){h={x,y,bool(on)};break;}
+ ++brokenVersion;++stamps[c];
+}
+API(metroRoom) int metroRoomApi(){return brokenLimit-brokenCount;}
+API(metroBroken) int metroBrokenApi(){return brokenVersion;}
 int levelAt(const Building &b,float z){
  z-=ground+plinth;
  if(z<b.entry)return 0;
@@ -1290,6 +1415,68 @@ API(metroPlant) int metroPlantApi(float x,float y,int near){
  plantTrees(nullptr,0);
  for(int b=j-1;b<=j+1;b++)for(int a=i-1;a<=i+1;a++)if(U(a)<U(columns)&&U(b)<U(rows)){auto &q=scene(a,b);plantTrees(q.sprouts,q.trees);}
  return 1;
+}
+// Things on one block: address, bounds, what it is and its state.
+struct Listed {int x,y,what,state;float cx,cy,hx,hy,low,high;};
+Listed listed[thingCap];
+API(metroThings) View* metroThingsApi(int i,int j){
+ answer={0,nullptr};
+ if(U(i)>=U(columns)||U(j)>=U(rows))return &answer;
+ auto &q=scene(i,j);int n=0;
+ for(int k=0;k<q.things;k++){
+  Thing t=q.list[k];
+  if(t.state==cleared||!t.count||(damage::count&&impactArea(t.x,t.y)))continue;
+  const int x=fl(t.x),y=fl(t.y);
+  measure(q.items+t.first,t);
+  listed[n++]={x,y,t.what,t.state,t.x,t.y,t.hx,t.hy,t.low,t.high};
+ }
+ answer={n,reinterpret_cast<Item*>(listed)};
+ return &answer;
+}
+// Which street lamps are out, for the pools of light in the ground shader.
+// Bits run along each kerb of a block: south, north, west, east.
+unsigned short lampsOut[columns*rows];
+API(metroLampsOut) unsigned short* metroLampsOutApi(){
+ constexpr int across=int(pitchX/26+.5f),along=int(pitchY/26+.5f);
+ static_assert(2*(across+along)<=16);
+ const Frame old=at;
+ for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
+  const float x=west+i*pitchX,y=south+j*pitchY;
+  U mask=0;
+  auto kerb=[&](float length,int n,float start,bool vertical,int first){
+   for(int k=0;k<n;k++){
+    // The same steps as curbLine, so that both land on the same square metre.
+    Within lamp((k+.5f)*(length/n),.55f,2);
+    if(!brokenAt(fl(at.x),fl(at.y)).used&&!(damage::count&&impactArea(at.x,at.y)))continue;
+    mask|=1u<<(first+int(((vertical?at.y:at.x)-start)*n/length));
+   }
+  };
+  at={x,y,0};
+  {Within q(0,street,0);kerb(pitchX,across,x,false,0);}
+  {Within q(pitchX,pitchY-street,2);kerb(pitchX,across,x,false,across);}
+  {Within q(avenue,pitchY,3);kerb(pitchY,along,y,true,2*across);}
+  {Within q(pitchX-avenue,0,1);kerb(pitchY,along,y,true,2*across+along);}
+  lampsOut[i+j*columns]=mask;
+ }
+ at=old;
+ return lampsOut;
+}
+// One thing as it stood, to show it going over.
+API(metroWhole) View* metroWholeApi(int x,int y){
+ answer={0,nullptr};
+ const int c=cellAt(x+.5f,y+.5f);if(c<0)return &answer;
+ static Street still;
+ compose(still,c%columns,c/columns,true);
+ for(int k=0;k<still.things;k++){auto &t=still.list[k];if(fl(t.x)==x&&fl(t.y)==y){answer={t.count,still.items+t.first};break;}}
+ return &answer;
+}
+// Where a thing stands, apart from its overhanging parts.
+API(metroFoot) float* metroFootApi(int x,int y){
+ static float foot[2];foot[0]=x+.5f;foot[1]=y+.5f;
+ const int c=cellAt(x+.5f,y+.5f);if(c<0)return foot;
+ auto &q=scene(c%columns,c/columns);
+ for(int k=0;k<q.things;k++){auto &t=q.list[k];if(fl(t.x)==x&&fl(t.y)==y){foot[0]=t.x;foot[1]=t.y;break;}}
+ return foot;
 }
 API(metroLotAt) int  metroLotAtApi(float x,float y){return inside(x,y)?lotAt(x,y):-1;}
 API(metroLevel) int  metroLevelApi(int lot,float z){return U(lot)<U(total)?levelAt(lots[lot],z):0;}

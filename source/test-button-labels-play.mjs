@@ -26,15 +26,17 @@ const places={
  godSeeds:god("document.querySelector('#gardening').click();document.querySelector('#farmSeeds').click()"),
  godDig:tile('#earthTools','#godTools',0),godLevel:tile('#earthTools','#godTools',2),godRiver:tile('#earthTools','#godTools',5),
  godMeteor:tile('#disasters','#eventTiles',0),godNuclear:tile('#disasters','#eventTiles',1),godTornado:tile('#disasters','#eventTiles',5),
+ godPlan:tile('#disasters','#eventTiles',0)+";worldEvents.add([400,300],()=>{});worldEvents.select(5);worldEvents.add([900,300],()=>{})",
+ godPin:tile('#disasters','#eventTiles',0)+";worldEvents.add([400,300],()=>{});worldEvents.select(5);worldEvents.add([900,300],()=>{});worldEvents.pick([0,0],()=>{})",
  godMap:'godMode.enter(null,true)'
 }
 // These start a cast, a recording or a cut at the aim point. What they do
 // depends on the ground under the pointer, so only the key itself is read.
-const aimed=['eventWatch','godApply','farmPlant','fixSpeak','godFlow','godUndo','eventUndo','eventEnd']
+const aimed=['eventWatch','eventAdd','eventGround','godApply','farmPlant','fixSpeak','godFlow','godUndo','eventUndo','eventEnd']
 // These do the same on every screen, so pressing them once is enough.
 const once=['pause','dialMenu','miniOpen','godSettings','godSitesToggle','godBack','godHome'],pressed=new Set()
 // The choice these step through is kept, so the two ways end one step apart.
-const steppers=['eventSpeed','eventHarm','eventCount','eventMap']
+const steppers=['eventSpeed','eventHarm','eventCount','eventOrder','eventRate','eventMap']
 const keys={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,View:8,Create:8,Start:9,Options:9,L3:10,R3:11,'↑':12,'↓':13,'←':14,'→':15,Touchpad:17,
  '×':0,'○':1,'□':2,'△':3,L1:4,R1:5,L2:6,R2:7}
 
@@ -93,7 +95,7 @@ const labels=()=>p.evaluate(()=>{
 // What is on screen, without words and numbers that move by themselves.
 const state=()=>p.evaluate(()=>JSON.stringify([...document.querySelectorAll('dialog[open]')].map(d=>d.id).join()==='menu'?{menu:document.getElementById('title')?.textContent,items:[...document.querySelectorAll('#menu [id]')].filter(e=>e.checkVisibility()).map(e=>e.id)}:{
  open:[...document.querySelectorAll('dialog[open]')].map(d=>d.id||d.className),panel,paused,god:godMode.active,armed:godMode.armed,garden:!!garden.walking,choosing:!!garden.choosing,tool:trail.selected,
- heading:['title','godSection','godParent','dialTitle','packetPage','eventCount','eventHarm','eventSpeed','godRadius'].map(id=>document.getElementById(id)).filter(e=>e?.checkVisibility()).map(e=>e.textContent),
+ heading:['title','godSection','godParent','dialTitle','packetPage','eventCount','eventHarm','eventSpeed','eventOrder','eventRate','godRadius'].map(id=>document.getElementById(id)).filter(e=>e?.checkVisibility()).map(e=>e.textContent),
  pressed:[...document.querySelectorAll('[id][aria-pressed=true]')].filter(e=>e.checkVisibility()).map(e=>e.id),
  shown:[...document.querySelectorAll('dialog[open] [id],#drawer [id],#godBar [id],#chart [id]')].filter(e=>e.checkVisibility()).map(e=>e.id)
 }))
@@ -107,7 +109,7 @@ try{
   if(process.env.LIST)console.log(place+': '+all.map(l=>l.text+' ['+l.key+']').join(', '))
   if(!all.length){failed++;console.log(place+' names no button at all')}
   for(const l of all){
-   const chord=(l.key==='← →'?'→':l.key).split(' + ').map(k=>keys[k])
+   const chord=(l.key==='← →'?'→':l.key==='↑ ↓'?'↑':l.key).split(' + ').map(k=>keys[k])
    checked++
    if(chord.includes(undefined)){failed++;console.log(place+' · '+l.text+' names an unknown button '+l.key);continue}
    if(aimed.includes(l.id)||once.includes(l.id)&&pressed.has(l.id+l.key))continue
