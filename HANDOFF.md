@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 229
+## Start here · Build 230
+
+- A fast dive can start from a jump or a fall as well as from personal flight. `canPlunge` in `universe.js` decides when. `plunge` marks a dive that began that way: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms from a jump or fall, because a jump lasts about 0.7 s, and still 500 ms in flight. A tap toggles the run in both cases.
+
+## Build 229
 
 - Start/Options, P, the gear in God mode and the button on picker wheels all call `toggleMenu` and open the top of the main menu. Closing it restores the wheel, map, map flight or God mode underneath (`settingsReturn` in `flight.js`). Pages, switches and preferences keep that place. A command that acts on the world, such as Co-op or Board ship, calls `leaveOverlay` first. From a wheel opened inside the menu, Start goes to the top of the menu. This replaces the build 211 and 213 notes about Settings.
 

@@ -1848,7 +1848,7 @@ window.onkeydown=e=>{
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
- if(!paused&&!panel&&s.walk&&(s.wings||s.swim)&&k==='KeyX'&&!(typeof trail!=='undefined'&&trail.removing)){keys.KeyX=true;e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&(s.wings||s.swim||e.shiftKey&&canPlunge(s))&&k==='KeyX'&&!(typeof trail!=='undefined'&&trail.removing)){keys.KeyX=true;e.preventDefault();return}
  if(!paused&&!panel&&s.skydive&&['Space','KeyE','Digit0'].includes(k)){e.preventDefault();leap();return}
  if(!paused&&!panel&&s.rover?.tractor&&k==='KeyF'){e.preventDefault();if(!e.repeat)buggy.plow();return}
  if(!paused&&!panel&&s.rover&&k==='KeyE'){e.preventDefault();if(!e.repeat)buggy.toggle();return}
