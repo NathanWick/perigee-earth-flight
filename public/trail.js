@@ -1799,6 +1799,13 @@ const trail=(()=>{
   const lines=[(state||'Companion')+' · Health '+percent(health),'Fullness '+percent(1-hunger)+' · Water '+percent(1-thirst)]
   const urgency=thirst>.7?'Water critical':thirst>.4?'Very thirsty':hunger>.7?'Very hungry':hunger>.5?'Hungry':thirst>.2?'Thirsty':''
   if(type.breath)lines.push([urgency,'Breathes '+type.breath,type.habitatType,vital?.age!=null?(vital.age*type.lifeYears).toFixed(1)+' yr':''].filter(Boolean).join(' · '))
+  const lean=address&&m.wildNature?.(id,o.type)
+  if(lean){
+   const [bold,play,watch,escape]=new Float32Array(m.memory.buffer,lean,4)
+   const nature=[bold>.66?'Bold':bold<.33?'Timid':'Steady',play>.3&&'playful',watch>.3&&'watchful',
+    ['','darts when chased','hides when scared','stands its ground'][escape]].filter(Boolean)
+   lines.push('Nature · '+nature.join(', '))
+  }
   if(address)lines.push('Energy '+percent(energy),'Food · '+(meal?meal+' '+where(fx,fy):'Seeking '+wanted),
    'Water · '+(wet?where(wx,wy):'No known source'),'Home · '+(home?type.home+' '+where(hx,hy):'Unsettled'))
   else if(o.ref){

@@ -1,7 +1,6 @@
 # No Man’s Craft
 
-<<<<<<< HEAD
-## Start here · Build 900
+## Start here · Build 238
 
 - `public/wildfire.js` is the one fire model. `ignite` and `blast` are the only ways in: God mode's Fire, an ignited tree or bush, nuclear bursts, meteors and volcanoes. `source/wildfire.h` reports fuel per cell (`fireFuel`) and draws flames on the listed trees. Spread depends on fuel, wind, slope, cured grass, rain and water. Builds act as a firebreak and never burn from it.
 - Burnt ground uses the existing scorch edit (operation 48), so the save format is unchanged. Every scorch edit rebuilds nearby ground and trees, so cells wait and are saved in about ten batches of covering circles. Keep it that way. Live flames are not saved: a reload keeps the scorch and drops the fire.
@@ -12,12 +11,22 @@
 - A film pose sets `p.film`. `alpine.js` draws it through the retained flight stream (`air`), which cost about a fifth of the immediate path in a software-rendered comparison. `p.submarine` lights a wreck. `trail.stand` keeps the rangers in place.
 - Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
 - The phone is `public/pocket.js`, `public/pocket.css` and `source/pocket.h`, hand 16 on the belt. The diagnostics tool is still `public/phone.js` (`fieldPhone`, hand 14, Shift + P). `pocketPose()` takes the shutter press, the raise and a hand-free flag, and returns the four corners of the glass after sway and flight lean. The screen is a DOM canvas mapped onto those corners, or docked at the side when the glass is out of view (third person). `shoot()` draws one frame without the hand or labels (`pocketPhone.shooting`), then the normal frame before anything is shown. Photos are JPEGs in the browser database `Perigee.photos`, at most 200, outside world saves and accounts. The save keeps the tool held before the phone.
-=======
-## Start here · Build 236
-
 - Skin tone is `pilotSkin` (0 to 6), kept in `perigee.pilotSkin` on the device, like the chosen character. It is not part of a save. It travels as sixteenths added to the style number in `pilot[40]` and in the shared kit, so older pages still read the style. `skinTone()` in `source/outfits.h` turns it into a color. Zero means light skin for the plain suit and co-op people, or an outfit's own tone.
 - `gloves()` in `camp.h` returns bare hands for the plain suit, unless hand armor is worn, and gloves for the ten outfits. Run `node source/test-figures.mjs`.
->>>>>>> c1be031
+
+## Build 236
+
+- `buggy.collide` tests the whole hull. Trunks, stumps and stones are upright columns (`fieldcraft.columns`, from `contactSites`). Village and public joinery comes from the export `solidMembers`. Block walls, caves, cliffs, ore and keep walls have no member, so `probe` follows the leading edge of the hull. All of it limits inward travel only: a vehicle saved inside something can leave.
+- Stones up to 0.75 m lift the wheels, and `stoneLift` raises an axle over one taller than the ground clearance. A wheel still climbs one block. The jet ski uses the same path, and a tractor's bar is a second hull that rises with `armLift`. `buggy.sight` keeps the chase camera out of trunks, timber and other vehicles. Low conifer foliage is not solid. Run `node source/test-clearance.mjs`.
+- Vehicle bodies live in `source/garage-*.h` and `source/submarine.h`, on the shared panels in `source/coachwork.h`. Curved skins are baked once in local space. Every corner is lit with a sky and sun reflection, so there are no textures or extra passes. Hidden faces stop before projection. `coach::fine` drops tread, seams and fittings by size on screen and in the shadow map.
+- Keep each body inside the solid shape in `public/buggy.js`. Wheelbase, track, wheel radius and the 0.94 m turning centre are shared with the suspension. `node source/test-vehicle-models.mjs` measures them. Tractor cabs and the submarine dome are open frames, because the engine draws no clear glass.
+- A dragon stands in Clock Square (`source/dragon.h`), placed by `public/commons.js`. Its solid parts use the last member style, Hidden. Run `node source/test-dragon.mjs`.
+- Animals drained in about a minute, surveyed 96 m for water, and most land has none within 800 m, so about nine in ten died of thirst in six minutes of play. Reserves now last about a day (`thirstRate`, `hungerRate` in `source/minds.h`) and start to run down only after the first meal and first drink. `knownRange` in `source/waterholes.h` surveys 400 m once per territory and gives every member that knowledge. Where there is no open water in reach, the animals live off the moisture in their food and never thirst.
+- `source/away.h` accounts for the time an animal was not simulated: it finishes its errand, eats, drinks and rests between places it already knew. Distant silhouettes read the same account, so nothing jumps on the way back. Shared rooms and birds and swimmers stay on the common territory clock.
+- Prey reads a short list of hunters out to 52 m (`watchPredators`). Distance depends on species, individual and what the predator is doing. Hunters stalk, sprint until their endurance runs out, and kill only when they need the meal. Kills still go to the census.
+- Temperament (`temperRows` in `source/ecology.mjs`) gives each species an escape style (run, zigzag, freeze, stand) and levels of play, watchfulness and teamwork. `leaning` in `source/minds.h` varies them per individual. A new species needs only a row, or nothing for the defaults. See `node source/test-temperament.mjs`.
+- Old saves keep the animals already recorded as lost. The save format is unchanged. Run `node source/test-wild-lives.mjs` and `node source/test-animals-away.mjs`.
+- Nothing changes size on a table. `arrange` in `public/field-items.js` places real sizes only, and lets heads, tails and the legs of an animal lying on its side reach over the edge. `beside` finds open ground next to the table for an animal that is too big. `bench` tells whether an animal, on or beside a table, can be worked on. It is worked out from positions and never saved. Parts without room on the table use `floorSpot`. Run `node source/test-field-items.mjs`.
 
 ## Build 235
 
@@ -69,7 +78,7 @@
 
 - `public/bodies.js` is the shared physical layer: hull shapes, hull-to-timber and hull-to-hull contact, momentum exchange and a free rigid body. Timber (`timber-physics.js`), vehicles (`buggy.js`) and animals (`companions.timberBodies`) meet through it. Steering, suspension and animal decisions stay where they were.
 - A vehicle past its balance point switches from suspension to the free body (`topple`, `tumble`) and back once it is on its wheels. `rollAngle` in the existing vehicle record holds the pose, so the save format is unchanged and old trucks load with 0. Ordinary cornering and drifting on the flat never roll it. Roadsters right themselves with their jets and Grapple suspension stays planted.
-- `looseTimber` decides what gives way: one placed log with no joint, fitting, load on top or group. Everything else in a build is solid to a vehicle. Trees and rocks still use the narrower path check in `alpine.deflect`.
+- `looseTimber` decides what gives way: one placed log with no joint, fitting, load on top or group. Everything else in a build is solid to a vehicle.
 - `source/buggy.h` turns the body about the centre of mass (0.94 m) for every wheeled vehicle. Run `node source/test-bodies.mjs`.
 
 ## Build 227
@@ -88,7 +97,7 @@
 
 ## Build 224
 
-- Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
+- `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
 - The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.
 
 ## Build 223

@@ -77,6 +77,13 @@ const fortress=(()=>{
   }
   return [dx,dy]
  }
+ const solid=(x,y)=>{
+  if(gates)for(let i=0;i<6;i+=2){
+   const a=x-gates[i],b=y-gates[i+1]
+   if(Math.abs(a)<36&&Math.abs(b-18)<32)return wall(a,b)&&!destroyed(i/2)
+  }
+  return false
+ }
  function approach(q){
   let id=-1
   if(gates&&q.walk&&!q.body&&!q.climb&&!q.trip&&!panel&&!paused&&q.jump<6){
@@ -296,5 +303,5 @@ const fortress=(()=>{
   }
   paint()
  }
- return {attach,approach,block,blockedPad,cards,tick,get active(){return !!g}}
+ return {attach,approach,block,solid,blockedPad,cards,tick,get active(){return !!g}}
 })()

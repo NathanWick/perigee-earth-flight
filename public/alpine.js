@@ -2565,6 +2565,7 @@ const alpine=(()=>{
       }else if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.footing(a,b,z)>z-.18||m.ceiling(a,b,z-.17)<z+.18)break
       t=k
      }
+     if(pose.rover&&s.third&&!s.rover.sub&&typeof buggy!=='undefined')t=buggy.sight(x,y,config[21]+p.h,off,t)
      if(t>.24){
       const [dx,dy,dz]=p.shoulder=mul(off,t)
       renderX=x+dx;renderY=y+dy
