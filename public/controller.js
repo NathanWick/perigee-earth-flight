@@ -533,6 +533,7 @@ const pad=(()=>{
    // A just-closed dialog can leave focus on an invisible slider until
    // the next layout. Only visible editors own native Tab traversal.
    if(e.target?.closest?.('input,select,textarea,[contenteditable=true]')?.getClientRects().length)return
+   if(k==='KeyQ'&&s.walk&&fieldcraft.sawKey?.('next')){e.preventDefault();e.stopImmediatePropagation();return}
    const menu=k==='KeyQ'&&s.walk&&fieldcraft.modifiers?.()
    if(k==='KeyQ'&&!menu)return
    prepareWheel()
@@ -831,7 +832,7 @@ const pad=(()=>{
   // The two shoulders belong to the belt, including while aiming or
   // carrying. Only an overlapping pair can enter the wheel.
   if(downAt==null&&s.walk&&!s.riding&&!s.rover&&pressed[11]&&!btn[4]&&!btn[5]&&!btn[2]&&!btn[6]){
-   const menu=fieldcraft.modifiers?.()
+   const menu=!fieldcraft.sawActive&&fieldcraft.modifiers?.()
    if(menu){closeWheel();showModifier(menu,false,true)}
   }
   if(quickMenu(now,btn,pressed,x,y,look,pitch)){
@@ -934,6 +935,10 @@ const pad=(()=>{
     // Keep climbing if the flight button was already held on pickup.
     const heldLift=(s.wings||s.swim)&&!pressed[0]&&!pressed[1]?+btn[0]-btn[1]:0
     const motion={x,y,look,pitch,lift:heldLift,boost:running,quick:false}
+    if(!placing&&kit.sawActive&&(pressed[11]||pressed[14]||pressed[15])&&!btn[6]&&!btn[2]){
+     kit.sawKey(pressed[11]?'next':pressed[14]?'less':'more')
+     return motion
+    }
     if(placing)triangle=null
     if(!placing&&pressed[3]&&!utility&&kit.canNudge)triangle=now
     if(triangle!=null){

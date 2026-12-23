@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 200
+## Start here · Build 201
+
+- A regular axe click chops directly. The optional Q wheel has no effect on later clicks. Equip the saw with Shift + 1, the belt or the timber controls. Q or R3 cycles Crosscut, Rip, Groove, Square and Dugout. Brackets or D-pad left and right adjust the setting. Hold click or RT for two to four strokes. Work on loose timber anywhere or place it on a crafting, workshop or field table with Auto snap. The player stays free to walk around.
+- Journal 234 action 29 adds a width in centimetres for grooves and a signed 15° step for angled through cuts. Each offcut retains its own local miter. Aim at the recess or miter with Auto snap, use Flip fit to change orientation and Join to fasten. The existing woodshop and its lathe remain on G.
+- Run `node source/test-saw.mjs` for the walking saw, save replay, real workshop table and groove placement. Also run `node source/test-modifiers.mjs`, `node source/test-build-aim.mjs`, `node source/test-rangers.mjs` and `node source/test-pad.mjs`.
+
+## Build 200
 
 - The weather card samples world events, atmospheric plumes and read-only `waterSignals()` twice a second. Bit 8 means finite surface transport. Damp ground and sleeping pools keep no activity label. Bit 16 indicates a capacity limit, not motion.
 - A finite spill on exposed soil stops feeding sub-millimetre fronts. A sheet up to 4 cm deep stops spreading after 30 seconds of exposure, then soaks into the ground at 150 seconds. Drying takes at most 12 game hours and continues across calendar jumps. Root moisture and the flood map read the same soil store. Clear water resets the release ledger.

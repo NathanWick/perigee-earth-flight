@@ -181,6 +181,10 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
 @media(max-height:540px){#joinTools[data-mode=select]{max-height:calc(100dvh - 190px)}}
 
 /* Cutting and shaping share the axe's contextual controls. */
+#joinTools[data-mode=select] .bladeSetting{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#joinTools .bladeSetting span{grid-row:1;grid-column:1/-1;text-align:center;color:#ffcf61;font:600 14px Mono,monospace}
+#joinTools .bladeSetting button{min-width:0;font-size:18px}
+#joinTools[data-mode=select]:has(.bladeSetting) button{white-space:normal;padding-inline:4px}
 #joinTools .cutScope{padding:6px;gap:4px;background:#03131eb8;border-radius:12px}
 #joinTools .cutScope small,#joinTools[data-mill=true] small{font:12px Space,system-ui;color:#bfd7e5;text-align:center}
 #joinTools .cutScope button{min-height:32px;padding:3px 6px;font-size:13px;border-radius:8px}

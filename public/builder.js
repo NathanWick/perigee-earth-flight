@@ -220,6 +220,28 @@ function timberAlignment(geo,poses,nearby,pinned){
  return {shift,guides}
 }
 
+// A dark underlay keeps the kerf legible against bark, snow and water.
+// The mint segment advances with each completed tool stroke.
+function drawSawGuide(project,scale,stroke,plan,progress){
+ ctx.save()
+ ctx.lineCap='round'
+ for(const line of plan.lines){
+  const [a,b]=line.map(project)
+  if(!a||!b)continue
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])
+  stroke('#081625',5);stroke('#ffcf61',2.5)
+  if(progress){
+   ctx.beginPath();ctx.moveTo(a[0],a[1])
+   ctx.lineTo(a[0]+(b[0]-a[0])*progress,a[1]+(b[1]-a[1])*progress)
+   stroke('#74ffe1',3)
+  }
+  for(const pt of [a,b]){
+   ctx.beginPath();ctx.arc(pt[0],pt[1],3*scale,0,2*Math.PI)
+   ctx.fillStyle='#fff4cc';ctx.fill()
+  }
+ }
+ ctx.restore()
+}
 function drawTimberMarks(geo,project,scale,stroke,aim,plan){
  const mint='#89ffe0',gold='#ffd06a'
  function tag(pt,label,color){
@@ -439,6 +461,38 @@ function timberSlideLimit(g,poses,near,back){
 
 function canSnapGroup(item){
  return !item.source.rig&&Math.hypot(...item.source.pose.slice(0,3).map((x,i)=>item.source.pose[i+3]-x))>.001
+}
+
+// Fit the actual cut surfaces, in the supporting timber's local frame.
+// A groove takes either the flat face or the narrow edge of a board.
+function timberCutFit(g,hit,q,flip=false){
+ const t=hit.t,p=t.pose
+ if(!p[12])return
+ const {axes:[axis,side,up]}=g.bounds(p)
+ const pose=(mode,dir,normal,joint,offset)=>{
+  const [yaw,tilt,roll]=g.orient(q,dir,normal,[q])
+  return {mode,joint,center:g.add(joint,offset),yaw,tilt,roll}
+ }
+ if(t.groove&&t.group){
+  const gap=Math.hypot(...g.span(p)),h=q[12]||q[6]
+  const edge=q[12]&&(flip||2*q[6]>gap+.001)&&2*h<=gap+.001
+  if(2*(edge?h:q[6])>gap+.001)return
+  const joint=g.add(g.mid(p),g.scale(up,p[12]))
+  return pose(edge?'Groove · Edge':'Groove · Flat',side,edge?axis:up,joint,g.scale(up,edge?q[6]:h))
+ }
+ if(!q[12])return
+ const end=hit.f>.5?1:0,step=g.miters(p)[end]
+ const len=Math.hypot(...g.span(p)),slope=g.slope(step)
+ if(!step||Math.abs(hit.f-end)*len>2*p[6]*Math.abs(slope)+.12)return
+ const choices=g.miters(q).map((k,i)=>({k,i})).filter(({k})=>k)
+ if(!choices.length)return
+ const {k,i}=choices[flip?choices.length-1:0],sign=i?1:-1
+ const n=g.unit(g.add(g.scale(axis,end?1:-1),g.scale(side,slope)))
+ const normal=flip&&choices.length===1?g.scale(up,-1):up
+ const dir=g.unit(g.add(g.scale(n,-sign),g.scale(g.cross(normal,n),g.slope(k))))
+ const joint=g.add(g.at(p,end),g.scale(axis,(end?-1:1)*p[6]*Math.abs(slope)))
+ const dist=Math.hypot(...g.span(q))/2-q[6]*Math.abs(g.slope(k))
+ return pose('Miter',dir,normal,joint,g.scale(dir,-sign*dist))
 }
 
 // Follow only the contiguous row in the requested direction. A wall

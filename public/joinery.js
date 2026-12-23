@@ -1171,7 +1171,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  }
  // Use the same solid sections for the wheel preview and committed edit.
  // 0/1 trim the near/far end, 2 carves a half-depth seat, 3 hews a canoe.
- function carve(t,kind,value){
+ function carve(t,kind,value,setting){
   if(!workable(t)||!Number.isInteger(value))return
   const p=pose(t),r=p[6],length=Math.hypot(...geo.span(p))
   if(kind===0||kind===1){
@@ -1182,13 +1182,26 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    if(ends.reduce((n,k)=>n+2*r*Math.abs(geo.slope(k)),0)+.02>length)return
    return [setEnds(p.slice(),...ends)]
   }
+  // Two complementary bevels share the same cut plane in board space.
+  // Each piece has its own bounding length. The blade consumes 4 mm.
+  if(kind===4){
+   if(!p[12]||!Number.isInteger(setting)||!setting||Math.abs(setting)>3)return
+   const [left,right]=geo.miters(p),run=r*Math.abs(geo.slope(setting))
+   const station=value*length/t.cm
+   if(station-run<.025+2*r*Math.abs(geo.slope(left))||
+      length-station-run<.025+2*r*Math.abs(geo.slope(right)))return
+   return [setEnds(section(p,0,(station+run-.002)/length),left,-setting),
+           setEnds(section(p,(station-run+.002)/length,1),setting,right)]
+  }
   if(p[12]&&p[13]>=10)return
   const {axes:[axis,side,up]}=geo.bounds(p),origin=p.slice(0,3)
   const point=(x,y,z)=>geo.add(origin,geo.add(geo.scale(axis,x),geo.add(geo.scale(side,y),geo.scale(up,z))))
   const board=(a,b,y,z,w,h)=>[...point(a,y,z),...point(b,y,z),w,p[7],4,...side,h]
   if(kind===2){
    const w=p[12]?r:r*.70,h=p[12]||w,center=value*length/t.cm
-   const a=center-.1,b=center+.1
+   const width=setting??20
+   if(![10,20,30,40].includes(width))return
+   const a=center-width/200,b=center+width/200
    if(a<.05||b>length-.05||h<.025)return
    return [board(0,a,0,0,w,h),board(a,b,0,-h/2,w,h/2),board(b,length,0,0,w,h)]
   }
@@ -1211,14 +1224,19 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   }
   return hull
  }
- function carveStock(t,kind,value,token){
-  const shapes=carve(t,kind,value)
+ function carveStock(t,kind,value,token,setting){
+  const shapes=carve(t,kind,value,setting)
   if(!shapes)return
   t.stage=4
   const make=build(token),list=shapes.map(p=>make(p))
   const total=list.reduce((n,u)=>n+u.cm,0)
   for(const u of list)u.stockCm=(t.stockCm??t.cm)*u.cm/total
-  group(list,token)
+  if(kind===4){
+   for(const u of list)group([u])
+  }else{
+   if(kind===2)list[1].groove=true
+   group(list,token)
+  }
  }
  function canMill(t){
   return t?.stage===3&&!t.group&&!t.rig&&!t.stock&&!t.board&&!t.hull&&!t.loose&&!t.hinge&&
@@ -1617,7 +1635,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const make=build(token),hinges=new Map()
   const copies=list.map(u=>{
    const q=make(place(u.pose),u.cm)
-   q.stockCm=u.stockCm;q.hull=u.hull
+   q.stockCm=u.stockCm;q.hull=u.hull;q.groove=u.groove
    const h=!single&&u.hinge
    if(h){
     if(!hinges.has(h))hinges.set(h,{open:h.open,ends:place(h.ends)})
@@ -1866,6 +1884,8 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(!t)return
   // Record the handoff between land and water once. Replaying the
   // journal must not depend on the current camera or the current tide.
+  if(action===29&&v.length===4&&(v[0]===2||v[0]===4)&&v[3]===t.cm)
+   return carveStock(t,v[0],v[1],token,v[2])
   if(action===29&&v.length===3&&v[2]===t.cm)return carveStock(t,v[0],v[1],token)
   if(action===16&&v.length===3&&v[2]===t.cm)return millStock(t,v[0],v[1],token)
   if((action===15||action===27)&&t.built&&t.group&&v[2]===t.group.size&&v[2]<limit&&

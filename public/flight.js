@@ -1631,6 +1631,10 @@ window.onkeydown=e=>{
     (e.code==='KeyG'&&globalThis.cargo?.grab?.()))){e.preventDefault();return}
  }
  if(['petName','wildSearch','speciesSearch','spawnSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
+ if(started&&!paused&&!panel&&s.walk&&e.shiftKey&&e.code==='Digit1'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+  e.preventDefault();if(!e.repeat)trail.select(15)
+  return
+ }
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!paused&&!panel&&fieldcraft.adjust?.(e.code,e.shiftKey)){e.preventDefault();return}
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code

@@ -97,7 +97,7 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
 body.walking #hud:has(#belt:not([hidden])) #toolHint:not(:empty){display:block;box-sizing:border-box;max-width:94vw;text-align:center;white-space:pre-wrap;text-wrap:balance;padding:6px 13px;border:1px solid #addced49;border-radius:20px;color:#c7f7ff;font:600 12px/1.5 Mono,monospace;background:#061824ed;pointer-events:none}
 #belt button{position:relative;border:1px solid transparent;border-radius:10px;width:44px;height:42px;background:#aed3e90c;padding:4px}
 #belt svg{width:29px;height:29px;stroke:#aacedc;fill:#366581;stroke-width:1.7}
-#belt button:nth-child(2) svg{fill:#bedee7;stroke:#91cae8}
+#belt #tool5 svg{fill:#bedee7;stroke:#91cae8}
 #belt #tool1 svg{fill:#bd752b;stroke:#ffd78b}
 #belt small{position:absolute;left:3px;top:2px;font:10px Mono;color:#cdefff}
 #belt button[aria-pressed=true],#belt button:hover,#armorSlots button[aria-pressed=true]{border-color:#94e9fb;background:#32678399}
@@ -145,7 +145,7 @@ body.walking #hud #pilot{bottom:calc(max(17px,env(safe-area-inset-bottom)) + 64p
 #incoming{top:24%;color:white;background:#8e2b17ef;border:1px solid #ffb65d;padding:9px 15px;font:14px Space}
 #incoming.clear{background:#103938ed;border-color:#7bffe1}
 #hud:has(#cannon:not([hidden])) #pilot,#hud:has(#hunt:not([hidden])) #aim{display:none!important}
-#belt button:nth-child(5) svg{fill:#fac377;stroke:#ffd096}
+#belt #tool1 svg{fill:#fac377;stroke:#ffd096}
 body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!important}
 #relay[hidden]{display:none}
 #relay{position:absolute;inset:0;z-index:60;pointer-events:none;color:#f6fbff;background:linear-gradient(#020a1499,transparent 20%,transparent 72%,#030d1bdd);font:13px Mono}
