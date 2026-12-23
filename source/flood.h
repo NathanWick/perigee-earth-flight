@@ -16,7 +16,6 @@ struct Patch{
  int adjacent[4];
  U terrain,routing;
  unsigned long long fixed;
- bool resting;
 };
 Patch patches[capacity];
 Cell pool[capacity*64];
@@ -93,12 +92,24 @@ bool ready(){return !paced||credit>0;}
 double spent;
 void spend(float cells){spent+=cells;if(paced)credit-=cells;}
 void complete();
-// Seconds since the last pour, edit or draw. After that long, a flood far
-// from every viewer rests: its depths stay, it costs nothing, and it runs on
-// from the same state when somebody comes back.
-constexpr float restAfter=120;
-float since;
-int resting;
+// Time always drives a flood, watched or not. Ordinary play owes it every
+// second that passes. A far one takes up its debt less often, a few seconds
+// at once, and a large one in as many frames as its grant needs.
+float owed,interval;
+bool settling;
+void owe(float dt){
+ owed+=dt;
+ if(owed+1.e-6f>=interval)settling=true;
+}
+API(ageFloodSoil) void ageSoil(double);
+void paid(float dt){
+ ageSoil(dt);
+ owed=mx(0,owed-dt);
+ if(owed<1.e-5f){owed=0;settling=false;}
+}
+// Everything a flood has touched, to tell whether any of it is in view.
+WaterBounds extent;
+bool seen(){return observer.sees(extent);}
 int id(int x,int y,bool create=false){
  if(!on)return -1;
  int u=x>>3,v=y>>3,local=(y&7)*8+(x&7);
@@ -110,6 +121,7 @@ int id(int x,int y,bool create=false){
  if(!create)return -1;
  if(used>=capacity){limited=true;return -1;}
  patches[used]={u,v,slot,0};
+ extent.include(8*u+4,8*v+4,4);
  slot=++used;
  return (used-1)*64+local;
 }
@@ -160,40 +172,6 @@ void wake(){
  if(!awake&&!checkFilms)soilClock=0;
  checkFilms=awake=true;quiet=0;
 }
-bool within(const Patch &a,float x,float y,float r){
- return ab(x-(a.x*8+4))<=r+4&&ab(y-(a.y*8+4))<=r+4;
-}
-// Return a resting area to the work list at the depths it was left with.
-void rouse(float x,float y,float r){
- if(!resting)return;
- bool any=false;
- for(int i=0;i<used;i++){
-  auto &a=patches[i];
-  if(!a.resting||!within(a,x,y,r))continue;
-  a.resting=false;resting--;any=true;
-  for(int k=i*64;k<i*64+64;k++)if(pool[k].water>0)list(k);
- }
- if(any){regroup=true;wake();}
-}
-void disturbed(float x,float y){since=0;rouse(x,y,60);}
-void rest(){
- if(!observer.set||since<restAfter||count)return;
- bool any=false;
- for(int i=0;i<used;i++){
-  auto &a=patches[i];
-  if(a.resting||(observer.r>=0&&within(a,observer.x,observer.y,1.15f*observer.r)))continue;
-  a.resting=any=true;resting++;
- }
- if(!resting)return;
- int n=0;
- for(int i=0;i<size;i++){
-  int k=active[i];
-  if(patches[k>>6].resting)pool[k].listed=false;
-  else active[n++]=k;
- }
- size=n;
- if(any)regroup=true;
-}
 void levelChanged(int x,int y){
  if(!on||awake)return;
  // A dam or river can keep receding after the original edit.
@@ -208,7 +186,7 @@ void discard(){
  on=awake=limited=drying=checkFilms=false;count=quiet=0;escaped=absorbed=soilClock=0;
  memset(exchanges,0,used*64*sizeof(Exchange));
  memset(pool,0,used*64*sizeof(Cell));memset(chain,0,sizeof chain);
- cursor=-1;resting=0;since=credit=0;
+ cursor=-1;owed=credit=0;settling=false;extent={};
  size=used=lakeCount=memberCount=revisionTick=0;regroup=false;stored=false;++epoch;
  forgetOrigins();
 }
@@ -303,7 +281,6 @@ int deposit(int x,int y,float amount){
  if(!on){on=true;focus(x,y);}
  discover(x,y);
  int k=id(x,y,true);if(k<0)return 0;
- disturbed(x,y);
  pool[k].origin=trace(x,y,Pour);
  height(k);list(k);pool[k].water+=amount;patches[k>>6].stamp=++epoch;wake();
  return 1;
@@ -320,7 +297,6 @@ float withdraw(int k,float amount){
  p.water-=taken;patches[k>>6].stamp=++epoch;
  auto &a=patches[k>>6];
  trace(a.x*8+(k&7),a.y*8+((k>>3)&7),Draw);
- disturbed(a.x*8+(k&7),a.y*8+((k>>3)&7));
  if(p.group)regroup=true;
  list(k);wake();return taken;
 }
@@ -339,7 +315,6 @@ API(pourWater) int pour(int x,int y,int amount){
  for(int j=-int(r);j<=int(r);j++)for(int i=-int(r);i<=int(r);i++)
   if(id(x+i,y+j,true)<0)return 0;
  if(ab(x-ox-half)>half-18||ab(y-oy-half)>half-18)focus(x,y);
- disturbed(x,y);
  sources[count++]={x,y,r,float(amount),releaseRate(amount),trace(x,y,Release)};
  wake();
  return 1;
@@ -382,8 +357,7 @@ bool distantEdit(){
 // intact banks, and leave ordinary transport to the next fixed tick.
 void rebed(){
  if(!on||distantEdit())return;
- complete();since=0;
- for(int i=0;resting&&i<used;i++)if(patches[i].resting)rouse(patches[i].x*8+4,patches[i].y*8+4,0);
+ complete();
  if(lakeCount){
   regroup=true;wake();
   for(int j=0;j<lakeCount;j++){
@@ -466,7 +440,6 @@ bool receiving(int k,int x,int y){
 #include "flood-soil.h"
 bool tick(){
  if(!busy()){
-  if(revisionTick%6==0)rest();
   if(regroup){groupLakes();spend(.25f*lakeCount+memberCount);}
   ++revisionTick;
   emit();
@@ -571,7 +544,18 @@ API(floodPace) void pace(int cells){
  if(paced)credit=mn(2.f*cells,credit+cells);
 }
 API(floodSpent) double workDone(){return spent;}
-API(floodResting) int restingPatches(){return resting;}
+// Seconds of play between two looks at a flood. 0 follows every frame.
+API(floodRefresh) void refreshEvery(float seconds){interval=mx(0,mn(10,seconds));}
+API(floodOwed) float timeOwed(){return awake?owed:0;}
+// Distance from a point to the nearest ground a flood has touched.
+API(floodAway) float away(float x,float y){
+ float best=1.e12f;
+ if(on)for(int i=0;i<used;i++){
+  auto &a=patches[i];
+  best=mn(best,sq(mx(0,ab(x-(a.x*8+4))-4))+sq(mx(0,ab(y-(a.y*8+4))-4)));
+ }
+ return root(best);
+}
 API(floodClose) int close(float x,float y,float r){return awake&&near(x,y,r);}
 V velocity(int x,int y){
  int k=id(x,y);if(k<0||!awake)return {};

@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 289
+## Start here · Build 290
 
 - A player can wear the look of anyone in `public/characters.js`, from Character › People. `characters.wear(slot,id)` and `disguise()` in `source/people.h` dress the player's own rig, for this player and for guests. Read "Wear a look" in `docs/characters.md`.
 - The choice is `perigee.pilotLook` on the device, never in a save. `pilotStyle` is 11 while a look is worn, and older code that reads it must expect that. In rooms it is the fraction of `kit[0]`, so read the tool as a whole number.
@@ -199,9 +199,12 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - A regional cut (kinds 44 and 46) has no metre tiles, so `flood::breach` in `source/drainage.h` looks for a closed lake under it and hands the water to the solver. Closed lakes exist in four places only: the zoo, the farms, Mirage Springs and Pearl Lagoon. Add a new one to that list. `restoreLakes` repeats the search after loading, so worlds dug before this fix drain too.
 - A cave brook may fill a small chamber to its own level (`spread` in `source/passage.h`). When it would run over more than 600 metres of natural floor, `contain` keeps it in the cut: each pit fills to its lowest rim, and a brook whose bed is dug away falls in and leaves the lower bed dry. Run `node source/test-dig-drain.mjs`.
-- A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit.
-- Ordinary play lets a flood that is over its grant run slower. A calendar owes every tick: `flowLocal` holds the time in hand and `flowHeld()` says so.
-- 120 s after the last pour or edit, flood patches out of every view rest (`flood::rest`). `riverView` wakes them. The save format is unchanged and a resting flood is saved as unfinished.
+- A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit. The grant grows on slow screens, which draw fewer frames.
+- Time drives a flood, watched or not. Ordinary play owes it every tick in `flood::owed` and pays when the grant allows. `floodRefresh(seconds)` sets how often it looks: 0 within 600 m, up to 4 s from 4.6 km (`refreshFlood` in `alpine.js`), always 0 in a room. Beside the player it catches up at no more than twice the usual speed. A calendar owes ticks separately: `flowLocal` holds the time in hand and `flowHeld()` says so.
+- While a flood moves, its soil ages with its own ticks (`flood::paid`), so the result is the same to the bit for any frame rate or refresh. Keep it that way. Do not age it by the frame.
+- Fires follow the same rule: `carry` in `wildfire.js` is the time owed and `refresh()` the seconds between looks, from the player or the camera, whichever is closer. Never cap `carry`.
+- An event card says how much is left (`fade`) and how often it is worked on (`pulse`) in `event-atlas.js`. A dial option with `share` (0 to 1) gets a bar in the hub.
+- Water out of every view does not redraw the ground (`flood::seen`, `remoteTicks`). Until build 284 a far flood was frozen after 120 s; nothing does that any more.
 - An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
 - Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
 

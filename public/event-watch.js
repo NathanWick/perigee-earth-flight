@@ -213,14 +213,25 @@ globalThis.eventWatch=(()=>{
  // The list itself is a menu page, so mouse, touch, keyboard and controller
  // all use the same switches.
  let direct=false,timer
+ // The dial has room for one line and a bar: where it is, how much of it is
+ // left and how often the game works on it.
+ function brief(e){
+  const state=held.has(e.id)?null:globalThis.eventAtlas?.gauge?.(e.id)
+  return {share:state?.fade,note:[e.detail?.(),state?.fade!=null&&Math.round(100*state.fade)+'% left',state?.pulse&&'Refresh: '+state.pulse.toLowerCase()].filter(Boolean).join(' · ')}
+ }
  function button(e){
   const b=document.createElement('button'),name=document.createElement('strong'),note=document.createElement('span')
-  const off=held.has(e.id),r=results.get(e.id),hit=globalThis.eventAtlas?.impact(e)
+  const off=held.has(e.id),r=results.get(e.id),hit=globalThis.eventAtlas?.impact(e),state=off?null:globalThis.eventAtlas?.gauge?.(e.id)
   b.type='button';b.dataset.event=e.id
   b.setAttribute('role','switch');b.setAttribute('aria-checked',String(!off))
   name.textContent=e.name
-  note.textContent=(off?'Paused':'Running')+(off?'':' · '+described(e))+(off||r||!hit?'':' · Impact '+hit.score+' · '+hit.ms.toFixed(1)+' ms a frame')+(r?' · '+cost(r):'')
+  note.textContent=(off?'Paused':'Running')+(off?'':' · '+described(e))+(off||r||!hit?'':' · Impact '+hit.score+' · '+hit.ms.toFixed(1)+' ms a frame')+(r?' · '+cost(r):'')+(state?.pulse?' · Refreshed: '+state.pulse.toLowerCase():'')
   b.append(name,note)
+  if(state?.fade!=null){
+   const left=document.createElement('small');left.className='fadeLine'
+   left.append(eventAtlas.bar(state.fade),Math.round(100*state.fade)+'% left')
+   b.append(left)
+  }
   b.onclick=()=>{cancel();set(e.id,!held.has(e.id));list(e.id)}
   return b
  }
@@ -270,6 +281,6 @@ globalThis.eventWatch=(()=>{
    e.preventDefault();e.stopImmediatePropagation();toggle()
   },true)
  }
- return {clock,span,since,add,set,release,find,cancel,sample,listed,show,open,toggle,held:id=>held.has(id),
+ return {clock,span,since,add,brief,set,release,find,cancel,sample,listed,show,open,toggle,held:id=>held.has(id),
  get barred(){return barred()},get shown(){return !!strip&&!strip.hidden&&!strip.hasAttribute('data-crowded')},get direct(){return direct},get testing(){return !!test},get results(){return results},get summary(){return summary}}
 })()

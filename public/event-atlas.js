@@ -98,7 +98,7 @@ globalThis.eventAtlas=(()=>{
   for(const f of list){
    const speed=Math.hypot(...f.wind)
    add({id:'wildfire',key:'fire '+f.id,kind:'fire',name:f.name==='Firestorm'?'Firestorm':'Fire',what:f.burning+(f.burning===1?' spot is':' spots are')+' burning'+(f.rained?', and rain is putting it out.':'.'),
-    x:f.x,y:f.y,r:f.r,color:colors.fire,age:f.age,left:f.left,least:true,dir:speed>.5?f.wind:null,drift:'The wind drives it',
+    x:f.x,y:f.y,r:f.r,color:colors.fire,age:f.age,left:f.left,least:true,size:f.burning,dir:speed>.5?f.wind:null,drift:'The wind drives it',
     why:f.cause?'The heat of a '+f.cause+' lit it':f.cast?'You set it off in God mode':'Something hot touched the ground, such as a torch or an impact'})
   }
  }
@@ -191,6 +191,8 @@ globalThis.eventAtlas=(()=>{
    stories.set(e.key,story)
   }
   Object.assign(story,{x:e.x,y:e.y,last:now})
+  if(e.id==='floods'&&e.rank>0)e.size=e.rank // Water still on the move.
+  if(e.size>0)e.peak=story.peak=Math.max(story.peak||0,e.size)
   if(e.age!=null&&e.id!=='floods'){story.start=at-e.age;story.known=true}
   // Without a schedule, watch how fast the remaining work shrinks. Water
   // slows down as it settles, so take the time until a fiftieth is left. Say
@@ -303,6 +305,36 @@ globalThis.eventAtlas=(()=>{
   if(e.dir&&Math.hypot(...e.dir)>1e-6)return (e.drift||'Going')+' '+bearing(...e.dir)+(e.speed>=1?', about '+Math.round(e.speed)+' m/s':'')
   return ''
  }
+ // How much of the event is left, 1 to 0. A schedule gives the share of its
+ // time. Without one, its size now is set against the largest it has been.
+ function fade(e){
+  const share=e.kind==='held'||e.open||e.note?null:e.size>0?e.size/e.peak:e.left!=null&&Number.isFinite(e.left)?e.left/Math.max(1,e.left+e.gone):null
+  return share==null?null:Math.max(0,Math.min(1,share))
+ }
+ // When the game works on an event again. Floods and fires are followed
+ // closely beside the player and every few seconds from afar.
+ function pulse(e){
+  if(e.kind==='held')return ''
+  if(e.id==='floods'||e.id==='wildfire'){
+   const p=e.id==='floods'?alpine.floodPulse:globalThis.wildfire?.pulse
+   if(!p)return ''
+   const rate=p.every<.05?'Every frame':p.every<.95?Math.round(1/p.every)+' times a second':p.every<1.05?'Every second':'Every '+Number(p.every.toFixed(1))+' seconds'
+   return rate+(p.behind>Math.max(1.5,1.5*p.every)?', catching up '+Math.ceil(p.behind)+' s':'')
+  }
+  return e.id==='clouds'||e.id==='storm'||e.id==='inlets'?'Worked out from the clock':e.id==='rivers'?'When the water gets somewhere new':
+   e.id==='channels'||e.id==='tunnels'?'30 times a second':'Every frame'
+ }
+ // The same for a whole kind, for the list of running events.
+ function gauge(id){
+  const list=events.filter(e=>e.id===id&&e.kind!=='held'),shares=list.map(fade).filter(v=>v!=null)
+  return {fade:shares.length?Math.max(...shares):null,pulse:list.length?pulse(list[0]):''}
+ }
+ function bar(share){
+  const b=document.createElement('i'),fill=document.createElement('i')
+  b.className='fading';b.setAttribute('role','img');b.setAttribute('aria-label',Math.round(100*share)+'% left')
+  fill.style.width=Math.max(2,Math.round(100*share))+'%';b.append(fill)
+  return b
+ }
  function where(e,from){
   if(e.place)return e.place
   if(!from||!Number.isFinite(e.x))return ''
@@ -321,6 +353,9 @@ globalThis.eventAtlas=(()=>{
    out.push(['Why',e.why])
   }
   out.push(['Time left',left(e)])
+  const share=fade(e),rate=pulse(e)
+  if(share!=null)out.push(['Fading',Math.round(100*share)+'% left',share])
+  if(rate)out.push(['Refreshed',rate])
   out.push(['Cost',cost?(cost.ms<.05?'Under 0.1':cost.ms.toFixed(1))+' of '+frame.toFixed(1)+' ms a frame · measured'+
    (cost.shared>1?', '+cost.shared+' of these together':''):'Being measured'])
   return out
@@ -341,10 +376,12 @@ globalThis.eventAtlas=(()=>{
    const head=document.createElement('header'),name=document.createElement('b')
    name.textContent=e.name;head.style.setProperty('--event',e.color);head.append(name,badge(e));rows.push(head)
   }
-  for(const [label,line] of parts){
+  for(const [label,line,share] of parts){
    const row=document.createElement('p')
    if(label){const b=document.createElement('b');b.textContent=label;row.append(b)}
-   const span=document.createElement('span');span.textContent=line;row.append(span);rows.push(row)
+   const span=document.createElement('span');span.textContent=line;row.append(span)
+   if(share!=null)row.append(bar(share))
+   rows.push(row)
   }
   box.replaceChildren(...rows)
  }
@@ -490,5 +527,5 @@ globalThis.eventAtlas=(()=>{
   return best?.e||null
  }
  const cloud=id=>read().find(e=>e.key==='cloud '+id)||null
- return {get shown(){return !!center&&!el('eventAtlas')?.hidden},tick,read,cloud,charge,impact,lines,fill,near,marks:marksOn,open,close,next,pick,brief,get chosen(){return chosen},get events(){return events}}
+ return {get shown(){return !!center&&!el('eventAtlas')?.hidden},tick,read,cloud,charge,impact,fade,pulse,gauge,bar,lines,fill,near,marks:marksOn,open,close,next,pick,brief,get chosen(){return chosen},get events(){return events}}
 })()

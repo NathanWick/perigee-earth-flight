@@ -851,6 +851,8 @@ body #hud #controlDock :is(#exit,#interact,#objectUse){pointer-events:auto}
 #eventPage :is(#eventList button,#eventPin){display:grid;grid-template-columns:1fr auto;gap:3px 14px;width:100%;text-align:left;align-items:center;padding:12px 16px;height:auto}
 #eventPage [role=switch] strong{font-size:15px}
 #eventPage [role=switch] span{grid-column:1;font-size:13px;opacity:.78;white-space:normal}
+#eventPage .fadeLine{grid-column:1;display:grid;grid-template-columns:minmax(60px,180px) auto;gap:10px;align-items:center;justify-content:start;font-size:12px;opacity:.85}
+#eventPage .fadeLine .fading{grid-column:1}
 #eventPage [role=switch]::after{content:'Off';grid-area:1/2/3/3;min-width:44px;text-align:center;border-radius:14px;padding:5px 8px;background:#ffffff1c;font:600 13px Space,system-ui}
 #eventPage [role=switch][aria-checked=true]::after{content:'On';background:#2ba784;color:#fff}
 #eventStrip{position:absolute;left:var(--edge,12px);top:calc(var(--below-map,225px) + 12px);width:270px;box-sizing:border-box;padding:9px 12px;pointer-events:none;border-radius:14px;border:1px solid #a4e8fb45;background:#051521d9;color:#e8f4f9;font:600 12px Space,system-ui;font-variant-numeric:tabular-nums;z-index:5}

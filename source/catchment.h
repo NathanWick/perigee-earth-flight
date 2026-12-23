@@ -440,9 +440,8 @@ API(riverSnapshot) void snapshot(){
 }
 API(riverView) void view(float x,float y,float radius){
  observer={x,y,radius,true};
- if(radius>=0)flood::rouse(x,y,radius);
  if(observer.sees(deferred)){publish();++epoch;}
- if(fineBehind&&observer.sees(fineArea)){fineBehind=false;++epoch;}
+ if(fineBehind&&(observer.sees(fineArea)||flood::seen())){fineBehind=false;++epoch;}
 }
 void step(float dt){
  if(!count||!active)return;

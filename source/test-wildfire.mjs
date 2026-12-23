@@ -11,7 +11,7 @@ function world({rain=0,near=()=>false,ground=0,say=()=>{}}={}){
  const edits=[],records=[],smoke=[],g={groundId:ground,godMode:{record:(id,cast)=>records.push([id,cast])},
   atmosphere:{wind:()=>[9,2],rain:()=>rain,emit:(...a)=>smoke.push(a),cancel(){}}}
  const fire=Function('globalThis','alpine','forge','fieldcraft','room','notify',source+';return globalThis.wildfire')(
-  g,{hydro:()=>m},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',say)
+  g,{hydro:()=>m,local:q=>[q.x,q.y]},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',say)
  return {fire,edits,records,smoke,g}
 }
 const actor={rain:0}
@@ -87,3 +87,23 @@ assert.equal(w.fire.blast(sea[0],sea[1],350,1),null)
 }
 Math.random=random
 console.log('Water, rain, builds, undo, hold and nuclear ignition passed',{lit,peak:r.peak})
+
+// Far away it is looked at every few seconds, and no time is lost on it.
+{
+ const last=away=>{
+  const q={rain:0,lat:0,lon:0,h:2,x:forest[0]+away,y:forest[1]},w=world();w.fire.ignite(...forest,{power:2})
+  let t=0,looks=0,late=0
+  for(let n=0;w.fire.burning&&t<600;){
+   w.fire.step(q,.05);t+=.05
+   const {behind}=w.fire.pulse,[f]=w.fire.report()
+   if(behind<n)looks++
+   n=behind;late=Math.max(late,behind)
+   if(f)assert(Math.abs(f.age+behind-t)<1e-6,'every second is burnt or still owed')
+  }
+  return {t:Math.round(t),looks,late}
+ }
+ const near=last(0),far=last(5000)
+ console.log('A fire beside the player and one 5 km away',near,far)
+ assert(near.late<.26&&far.late<4.3&&far.t<300,'both keep the time and burn out')
+ assert(far.looks/far.t<.4*near.looks/near.t,'a far fire is looked at less often')
+}

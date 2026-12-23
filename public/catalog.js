@@ -111,6 +111,10 @@ const itemDial=(()=>{
  picture.className='dialSample'
  picture.setAttribute('aria-hidden','true')
  hub.append(picture)
+ // A bar for a choice that says how much of it is left (share, 0 to 1).
+ const meter=document.createElement('i')
+ meter.className='dialMeter'
+ hub.append(meter)
  const colors=['#7edaff','#ffa9ca','#ffe183','#bae884','#ffb476','#8cf7d9','#c5aeff','#86e4ff','#ffa685','#e6cf8c','#95d1ff']
  const needle=document.querySelector?.('#padWheel .wheelNeedle')?.cloneNode(true)
  if(needle)face.append(needle)
@@ -144,6 +148,8 @@ const itemDial=(()=>{
   const state=buttons[i].dataset.state
   hub.children[2].textContent=state?state+(option.cycleValue?(usingPad?' · R3 Toggle':' · R Toggle'):'')+(option.note?' · '+option.note:''):option.note||(option.children?'Open':'Select')
   hub.disabled=!!option.disabled
+  meter.hidden=option.share==null
+  if(!meter.hidden)meter.style.setProperty('--share',Math.max(2,100*option.share)+'%')
  }
  function help(){
   usingPad=typeof pad!=='undefined'&&pad.using
