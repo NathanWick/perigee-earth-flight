@@ -42,6 +42,15 @@ c=card(atlas.events.find(e=>e.kind==='fire'))
 assert.match(c['Time left'],/^At least 0:09 · estimate$/);assert.match(c.Where,/The wind drives it north/)
 assert.equal(atlas.near([20,60],60).kind,'fire','beside a fire the tool shows the fire')
 assert.equal(atlas.near([5000,5000],60),null)
+assert.equal(c.Fading,'100% left');assert.equal(atlas.gauge('wildfire').fade,1)
+// A fire is as strong as its flames, set against the most it ever had.
+fires[0].burning=1;root.wildfire.pulse={every:2.5,behind:1};turn(.6)
+c=card(atlas.events.find(e=>e.kind==='fire'))
+assert.equal(c.Fading,'33% left');assert.equal(c.Refreshed,'Every 2.5 seconds')
+root.wildfire.pulse={every:.25,behind:0};assert.equal(atlas.pulse(atlas.events.find(e=>e.kind==='fire')),'4 times a second')
+root.wildfire.pulse={every:2,behind:9};assert.match(atlas.gauge('wildfire').pulse,/catching up 9 s$/)
+// Smoke has a schedule, so the share of its time that is left.
+c=card(atlas.events.find(e=>e.kind==='cloud smoke'));assert.match(c.Fading,/^9\d% left$/);assert.equal(c.Refreshed,'Worked out from the clock')
 fires=[];clouds=[];turn(.6);assert.deepEqual(atlas.events,[])
 
 // Water: a real pour, and a change to the ground that set it off.

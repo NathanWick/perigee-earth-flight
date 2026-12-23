@@ -46,9 +46,10 @@ void reclaim(){
  memset(chain,0,sizeof chain);
  memset(pool+n*64,0,(used-n)*64*sizeof(Cell));
  memset(exchanges,0,used*64*sizeof(Exchange));
- used=n;limited=false;lakeCount=size=0;
+ used=n;limited=false;lakeCount=size=0;extent={};
  for(int i=0;i<used;i++){
   auto &a=patches[i];int &slot=chain[seed(a.x,a.y)&4095];
+  extent.include(8*a.x+4,8*a.y+4,4);
   memset(a.adjacent,0,sizeof a.adjacent);
   a.next=slot;slot=i+1;
   for(int j=i*64;j<i*64+64;j++){

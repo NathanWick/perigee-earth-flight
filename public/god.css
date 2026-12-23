@@ -524,6 +524,8 @@ body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z
 .eventCard p>span:only-child{grid-column:1/-1;color:#fff}
 .eventCard p b{color:#9cc6d6;font-weight:600}
 .impact{font:600 11px/1 ui-monospace,monospace;font-style:normal;padding:4px 7px;border-radius:9px;background:#1b3c4c;color:#b9e9f7;white-space:nowrap;align-self:center}
+.fading{display:block;height:5px;border-radius:3px;background:#ffffff24;overflow:hidden;grid-column:2}
+.fading>i{display:block;height:100%;border-radius:3px;background:var(--event,#52e6ff)}
 .impact[data-level="low"]{background:#174a3f;color:#a4f5d1}
 .impact[data-level="medium"]{background:#594514;color:#ffe29a}
 .impact[data-level="high"]{background:#692c25;color:#ffc9b8}

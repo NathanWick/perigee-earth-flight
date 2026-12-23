@@ -11,7 +11,7 @@ globalThis.wildfire=(()=>{
  const sat=v=>Math.min(1,Math.max(0,v))
  const ramp=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)}
  const fires=[]
- let carry=0,clock=0,serial=0,held=false,alight=0,actor=null
+ let carry=0,clock=0,serial=0,held=false,alight=0,actor=null,camera=null,gap=0,catching=false
  const engine=()=>typeof alpine!=='undefined'?alpine.hydro():null
  const solo=()=>!(typeof room!=='undefined'&&room)&&!globalThis.groundId&&!globalThis.fieldSession
  const wind=(x,y)=>globalThis.atmosphere?.wind?.(x,y)||[0,0]
@@ -225,6 +225,15 @@ globalThis.wildfire=(()=>{
    if(cast!=null)globalThis.atmosphere?.cancel?.('wildfire'+f.id)
   }
  }
+ // Seconds between two looks at the fires, from how far the closest one is
+ // from the player and from the camera. Zero follows every tick.
+ function refresh(){
+  if(typeof alpine==='undefined'||!alpine.local||!Number.isFinite(actor?.lat))return 0
+  const [x,y]=alpine.local(actor),from=[[x,y,actor.h||0]]
+  if(camera)from.push(camera)
+  const away=Math.min(...fires.flatMap(f=>from.map(([a,b,h])=>Math.hypot(Math.max(0,Math.hypot(f.x-a,f.y-b)-f.span),h))))
+  return Math.max(0,Math.min(4,(away-600)/1000))
+ }
  function step(q,seconds,jump=false){
   if(!fires.length||held)return
   if(!engine()||!solo()||q.trip||(q.body||0)!==(globalThis.groundId||0))return douse()
@@ -238,9 +247,13 @@ globalThis.wildfire=(()=>{
    }
    return
   }
-  // A fast world clock may hand over minutes at once. Stay in the frame.
-  carry=Math.min(carry+seconds,tick*6)
-  while(carry>=tick&&fires.length){
+  // A fast world clock may hand over minutes at once, and a far fire is only
+  // looked at every few seconds. The time is owed either way. Work it off in
+  // small steps, so that a fire ends when the clock says it should.
+  carry+=seconds
+  gap=refresh()
+  if(carry+1e-9>=gap)catching=true
+  for(let n=0;n<6&&catching&&carry>=tick&&fires.length;n++){
    carry-=tick;clock+=tick
    for(const f of fires.slice()){
     advance(f)
@@ -250,6 +263,7 @@ globalThis.wildfire=(()=>{
     }
    }
   }
+  if(carry<tick)catching=false
  }
 
  // Rendering. The engine draws solid flames on the listed trees. Soft
@@ -283,8 +297,9 @@ globalThis.wildfire=(()=>{
  function layer(p){
   if(!fires.length){if(lit.length){lit=[];clear()}return}
   const m=engine()
-  if(!m?.flameBuffer||p.mirror&&!p.godSurvey||!p.basis||(p.body||0)||p.h>9000){clear();return}
+  if(!m?.flameBuffer||p.mirror&&!p.godSurvey||!p.basis||(p.body||0)||p.h>9000){camera=null;clear();return}
   const [x,y]=alpine.local(p),z=(p.anchor??alpine.height(p))+p.h
+  camera=[x,y,p.h]
   const seen=[]
   for(const f of fires){
    for(const c of f.live)seen.push([Math.hypot(c.x-x,c.y-y,c.z-z),c,f,strength(c)])
@@ -372,5 +387,5 @@ globalThis.wildfire=(()=>{
  ;(globalThis.eventSources??=[]).push({id:'wildfire',name:'Fire',active:()=>count()>0,
   detail:()=>count()+' burning',timing,hold(on){held=!!on;carry=0}})
  return {ignite,blast,douse,report,step,layer,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
-  get burning(){return count()},get timing(){return timing()},get held(){return held}}
+  get burning(){return count()},get timing(){return timing()},get held(){return held},get pulse(){return {every:Math.max(tick,gap),behind:carry}}}
 })()

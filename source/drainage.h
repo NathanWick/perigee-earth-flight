@@ -53,7 +53,7 @@ namespace passage{extern bool relaxed;extern int frame;
 enum Pause {Channels=1,Regions=2,Waves=4,Rivers=8,Floods=16,Passages=32};
 int paused;
 #include "water-cost.h"
-namespace flood{extern int used;void rebed();bool discover(int,int);void rouse(float,float,float);void breach(const regions::Stroke &);}
+namespace flood{extern int used;void rebed();bool discover(int,int);bool seen();void breach(const regions::Stroke &);}
 // Keep a compact footprint for inland edits. Only connected waterways
 // need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
 struct Footprint{int x,y,next;bool idle;};
@@ -497,22 +497,29 @@ API(waterPause) int pause(int mask){
 API(flowCalendar) int flowCalendar(float seconds){
  if(!live||!(seconds>0))return 0;
  update();
- flood::since+=seconds;
  ++passage::frame;
  if(!(paused&Regions)){cost::Timer timer(Regions);regional::step(seconds);}
  if(!(paused&Rivers)){cost::Timer timer(Rivers);reach::step(seconds);}
  return regions::active;
 }
 // A calendar owes every tick. Out of credit, it keeps the time in hand and
-// takes up the same tick later. Ordinary play lets a big flood run slower.
+// takes up the same tick later. Ordinary play keeps its own account of the
+// time a flood still has coming, in flood::owed.
 bool held;
+void flowFlood(){
+ cost::Timer timer(Floods);
+ flood::awake=flood::tick();stored=false;++epoch;
+ // Nobody sees this water, so the ground need not be drawn again for it.
+ if(!flood::seen()){++remoteTicks;fineBehind=true;}
+}
 API(flowHeld) int flowHeld(){return held;}
 int runFlow(float seconds,bool localOnly){
  held=false;
  if(!live)return 0;
  update();
- if(!localOnly)flood::since+=mx(0,seconds); // A calendar adds its own.
- flood::ageSoil(mn(.35f,seconds));
+ // Soil keeps the time of the water on it. A flood that is owed time ages
+ // tick by tick, so a late look finds exactly what a constant one would.
+ if(localOnly||!flood::awake||(paused&Floods))flood::ageSoil(mn(.35f,seconds));
  const bool waves=surge::active&&!(paused&Waves);
  if(waves&&seconds>0){cost::Timer timer(Waves);surge::tick(mn(.35f,seconds));}
  if(!localOnly){
@@ -532,6 +539,7 @@ int runFlow(float seconds,bool localOnly){
  auto spread=[](){return flood::awake&&!(paused&Floods);};
  auto tunnels=[](){return !(paused&Passages)&&passage::work();};
  auto active=[&](){return surface()||spread()||tunnels();};
+ if(!flood::awake)flood::owed=0;
  if(!active()){if(!paused)remainder=0;return localOnly?int(waves&&surge::active):regions::active;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=flowDt;
@@ -541,7 +549,11 @@ int runFlow(float seconds,bool localOnly){
   const bool fresh=!flood::busy(),owed=localOnly&&spread();
   if(owed&&!flood::ready()){held=true;break;}
   if(fresh)scope::begin();
-  if(spread()&&flood::ready()){cost::Timer timer(Floods);flood::awake=flood::tick();stored=false;++epoch;}
+  if(!localOnly&&spread())flood::owe(dt);
+  if(spread()&&flood::ready()&&(localOnly||flood::settling)){
+   flowFlood();
+   if(!localOnly&&!flood::busy())flood::paid(dt);
+  }
   if(owed&&flood::busy()){held=true;break;}
   remainder=mx(0,remainder-dt);
   const bool sampling=scope::recording;
@@ -615,6 +627,13 @@ int runFlow(float seconds,bool localOnly){
    ++epoch;
    if(!observer.sees(fineArea)){++remoteTicks;fineBehind=true;}
   }
+ }
+ // Pay back what is left. Beside the player, water may run at most twice as
+ // fast as usual to catch up. Out of sight only the grant limits it.
+ if(!localOnly&&seconds>0)for(int n=flood::interval>0?1200:mx(1,int(seconds/dt+.5f));
+   n>0&&flood::settling&&flood::owed+1.e-5f>=dt&&spread()&&flood::ready();n--){
+  flowFlood();
+  if(!flood::busy())flood::paid(dt);
  }
  if(!active()&&!paused)remainder=0;
  if(localOnly)return int(active()||(waves&&surge::active));

@@ -1,5 +1,5 @@
 // A big flood may use only its share of a frame, near or far, at any clock.
-// It keeps every litre and rests when nobody is near, also in a save.
+// It keeps every litre and goes on by the clock when nobody is near.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
@@ -74,32 +74,53 @@ speed(1)
  assert(times[60]<9,'owed water took '+times[60]+' ms a frame')
 }
 
-// Nobody near: the flood rests, and it costs nothing.
-const sum=kept()
-for(let i=0;i<4000&&(flooding()||!m.floodResting());i++)alpine.flowStep(.1,at(0,4000))
-assert(!flooding()&&m.floodResting()>0,'a flood far away comes to rest')
-close(kept(),sum,.5)
+// Watched or not, a flood gets the same time. Release one, walk away and
+// come back later: the water has to be where it is when somebody stayed.
+const start=(x=3200)=>{m.liveFlow(0);m.clearFlood();m.resetWorld();m.liveFlow(1);m.pourWater(x,-3200,3000)}
+const spots=[];for(let j=-240;j<=240;j+=16)for(let i=-240;i<=240;i+=16)spots.push([3200+i,-3200+j])
+const depths=()=>spots.map(([x,y])=>m.floodAt(x,y))
+// Looked at once a second instead of every frame, it is the same to the bit.
 {
- const before=m.floodSpent();for(let i=0;i<60;i++)alpine.flowStep(.1,at(0,4000))
- assert.equal(m.floodSpent(),before)
+ const run=(every,dt)=>{
+  start();m.floodPace(-2);m.floodRefresh(every)
+  for(let i=0;i<90/dt-.5;i++)m.flowStep(dt)
+  assert(m.floodOwed()<1e-3);return depths()
+ }
+ const always=run(0,1/30)
+ assert(always.filter(v=>v>.02).length>20)
+ assert.deepEqual(run(1,1/30),always);assert.deepEqual(run(0,.25),always)
+ console.log('A look every second, every frame or in quarter seconds gives the same flood')
 }
-// A save still calls it unfinished, and an opened save carries on.
+const minutes=(n,view,seen)=>{for(let i=0;i<n*60*30;i++){alpine.flowStep(1/30,view);seen?.()}}
+start();minutes(2,at(3200,-3200))
+const stayed=depths()
+start()
+let worked=0,behind=0,ticks=m.floodSpent()
+const drawn=m.waterBedVersion()
+await new Promise(done=>setTimeout(done,260)) // The distance is measured four times a second.
+minutes(2,at(0,4000),()=>{
+ const now=m.floodSpent()
+ if(now>ticks)worked++
+ ticks=now;behind=Math.max(behind,m.floodOwed())
+})
+assert(alpine.floodPulse.every===4,'4 km away it is looked at every 4 seconds')
+assert(worked<3600*.35,'most frames leave a far flood alone, not '+worked)
+assert(behind<12,'the time in between is worked off, '+behind)
+assert(m.waterBedVersion()-drawn<20,'water out of view does not redraw the ground')
+const left=depths(),wet=stayed.filter(v=>v>.02).length
+const off=stayed.reduce((n,v,i)=>n+Math.abs(v-left[i]),0)/stayed.reduce((n,v)=>n+v,0)
+console.log('Far flood after 2 minutes: worked on in',worked,'of 3600 frames, at most',behind.toFixed(1),'s behind,',(100*off).toFixed(1)+'% different from staying at',wet,'wet places')
+assert(wet>5&&off<.3,'the water is where it was at most four seconds ago')
+close(kept(),3000,.5)
+// A save made while nobody looks is unfinished, and it carries on.
 const pages=()=>[...Array(9)].map((_,k)=>{const n=m.saveWater(k);return new Uint8Array(m.memory.buffer,m.waterPort(),n*32).slice()})
-const saved=pages(),resting=m.floodResting()
+const saved=pages(),moving=m.floodSpent()
 assert(new Int32Array(saved[0].buffer)[0]&8)
-const load=()=>saved.forEach((page,k)=>{new Uint8Array(m.memory.buffer,m.waterPort(),page.length).set(page);assert(m.loadWater(k,page.length/32),'page '+k)})
-assert.equal(m.floodResting(),resting)
-m.clearFlood();load()
-assert(flooding());close(m.floodVolume()+m.floodAbsorbed()+m.floodOut(),sum,.5)
-for(let i=0;i<200&&flooding();i++)alpine.flowStep(.1,at(0,4000))
-assert(!flooding(),'an old flood that is loaded far away rests at once')
-// Coming back wakes it where it stopped.
-alpine.flowStep(1/60,at(3200,-3200));alpine.flowStep(1/60,at(3200,-3200))
-assert(flooding()&&!m.floodResting())
-for(let i=0;i<100;i++)alpine.flowStep(1/60,at(3200,-3200))
-close(kept(),sum,.5)
-// So does new water, whoever pours it.
-for(let i=0;i<4000&&!m.floodResting();i++)alpine.flowStep(.1,at(0,4000))
-m.pourWater(3200,-3200,600);alpine.flowStep(.1,at(0,4000))
-assert(flooding(),'a pour wakes the water around it')
-console.log('Far floods rest, keep',kept().toFixed(0),'m³, survive a save and wake on return')
+m.clearFlood();saved.forEach((page,k)=>{new Uint8Array(m.memory.buffer,m.waterPort(),page.length).set(page);assert(m.loadWater(k,page.length/32),'page '+k)})
+minutes(.2,at(0,4000));assert(m.floodSpent()>moving,'an opened save runs on while nobody is near')
+close(kept(),3000,.5)
+// Beside the player it follows every frame.
+await new Promise(done=>setTimeout(done,260))
+alpine.flowStep(1/30,at(3200,-3200));assert.equal(alpine.floodPulse.every,0)
+minutes(.2,at(3200,-3200));assert(m.floodOwed()<.1)
+assert(!m.floodResting,'nothing freezes a flood any more')
