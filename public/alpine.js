@@ -3038,7 +3038,7 @@ const alpine=(()=>{
   paceFlood(ms){
    if(!m.floodPace)return false
    // A timed experiment measures its own water, so it runs unabridged.
-   if(globalThis.fieldSession){m.floodPace(-1);return false}
+   if(globalThis.fieldSession){m.floodPace(-2);return false}
    m.floodPace(Math.round(Math.min(65536,Math.max(2048,ms/cellCost))))
    return true
   },
