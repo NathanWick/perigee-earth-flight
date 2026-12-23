@@ -70,6 +70,23 @@ const physicalBodies=(()=>{
   return {gap,nx:nf*h.sin+nl*h.cos,ny:nf*h.cos-nl*h.sin,
    x:p[0]+dx*at,y:p[1]+dy*at,z:p[2]+dz*at}
  }
+ // A hull against an upright trunk, stump or boulder. The normal points from
+ // the column toward the hull. A boulder is rounded and narrows with height.
+ function column(h,o,margin=.5){
+  const range=h.reach+o.r+margin
+  if(Math.abs(o.x-h.x)>range||Math.abs(o.y-h.y)>range)return
+  const [f,l]=h.local(o.x,o.y),u=limit(f,-h.length,h.length),v=limit(l,-h.width,h.width)
+  const low=h.bottom(u,v)
+  if(o.z>h.top(u,v)-.03||o.z+o.h<=low)return
+  const r=o.rock?o.r*Math.sqrt(1-limit((low-.25-o.z)/o.h,0,1)**2):o.r
+  const d=Math.hypot(f-u,l-v)
+  let gap,nf=0,nl=0
+  if(d>1e-6){gap=d-r;nf=(u-f)/d;nl=(v-l)/d}
+  else if(Math.abs(f)-h.length>Math.abs(l)-h.width){gap=Math.abs(f)-h.length-r;nf=f>0?-1:1}
+  else{gap=Math.abs(l)-h.width-r;nl=l>0?-1:1}
+  const nx=nf*h.sin+nl*h.cos,ny=nf*h.cos-nl*h.sin
+  return {gap,nx,ny,x:o.x+nx*r,y:o.y+ny*r,z:Math.max(o.z,Math.min(o.z+o.h,(low+h.top(u,v))/2))}
+ }
  // Two hulls. The normal points from the second toward the first.
  function pair(a,b){
   if(Math.hypot(a.x-b.x,a.y-b.y)>a.reach+b.reach+.5)return
@@ -140,5 +157,5 @@ const physicalBodies=(()=>{
   for(let i=0;i<3;i++)w[i]*=loss
   return {hits,wall}
  }
- return {hull,member,pair,impulse,rigid,dot,cross}
+ return {hull,member,column,pair,impulse,rigid,dot,cross}
 })()

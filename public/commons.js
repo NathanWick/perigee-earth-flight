@@ -51,7 +51,7 @@ globalThis.civic=(()=>{
   }
   layouts=[
    {id:'wildpark',name:'Wildhaven Zoo',place:'Habitats & gardens',icon:paw,x:park.x,y:park.y-165,tilt:-.16},
-   {id:'city',name:'Juniper City',place:'2.4 km of streets & towers',icon:cityIcon,x:metro.square[0],y:metro.square[1]-52,tilt:.02},
+   {id:'city',name:'Juniper City',place:'2.4 km of streets & towers',icon:cityIcon,x:metro.square[0],y:metro.square[1]-34,tilt:.02},
    {id:'pineZoo',name:'Pinecrest Zoo',place:'56 habitats',icon:paw,x:280.5,y:-76},
    {id:'oldTown',name:'Pinecrest Village',place:'Home & shops',icon:cityIcon,x:0,y:0}
   ].map(a=>({...a,landmark:true}))
@@ -96,6 +96,20 @@ globalThis.civic=(()=>{
  const wood=0x864c32,honey=0xcb8549,trim=0xffda8d,cream=0xffedc3,ink=0x26394a,teal=0x146777
  const signs=[-1,1]
  const recipes=new Map()
+ // The dragon stands in the clear middle of Clock Square and faces the
+ // people arriving from the south.
+ let dragon
+ function perch(m){
+  dragon=undefined
+  if(!m.groundsDragon)return
+  const [x,y]=metro.square,z=metro.grade,at=y+10
+  const site=m.groundsDistrict(x,y,z,50,60,1,0xa8947a)
+  const structure=m.groundsGroup?.()
+  if(!m.groundsDragon(site,x,at,z,-Math.PI/2))throw Error('No room for the dragon')
+  m.groundsEndGroup?.()
+  dragon={x,y:at,z,structure}
+ }
+
  function build(m){
   const [park,town]=sites
   m.clearGroundsTrees()
@@ -224,6 +238,7 @@ globalThis.civic=(()=>{
   }
   metro.open(m)
   globalThis.marketPlace?.install(m,globalThis.worldContent?.base==='trip')
+  perch(m)
   m.groundsFinish()
  }
  function install(m,log){
@@ -297,7 +312,9 @@ globalThis.civic=(()=>{
   if(place.id==='pineZoo')return park.travel()
   if(place.id==='oldTown')return visitReserve(0)
   const q=home(),gate=place.type>=0
-  const x=place.x,y=place.y-(gate?12.65:0)
+  // Step back far enough to see the whole dragon, not just its feet.
+  const facing=place.id==='city'&&dragon&&!destroyed(dragon)&&dragon.y<place.y+30
+  const x=place.x,y=place.y-(gate?12.65:facing?16:0)
   setGeo(q,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
   q.tilt=gate?(place.swim?.28:.106):place.tilt
   arriveEarth(q,gate?place.code+' · '+species[place.type]+' · '+zones[place.zone]:place.name)
@@ -345,7 +362,7 @@ globalThis.civic=(()=>{
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- return {get places(){return layouts},get city(){return metro},action:(q,x,y)=>metro.action(q,x,y),
+ return {get places(){return layouts},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
   use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
 })()
 civic.bind()

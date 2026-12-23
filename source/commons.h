@@ -37,6 +37,7 @@ bool ready;
 int head[maxSites][grid][grid],next[maxLinks],piece[maxLinks],links,size;
 framewood::Timber parts[capacity];
 int nextLot,activeLot;
+bool dragonPlaced; // cleared with the grounds, set by dragon::install
 API(groundsGroup) int startGroup(){
  activeLot=framewood::beginLot(nextLot,framewood::assemblyLimit);
  return activeLot;
@@ -50,8 +51,9 @@ API(groundsDestroyed) bool gone(int id){
 constexpr int batch=32;
 // Near walls and their opaque skyline stand-ins exchange as one block.
 // The lift floor and landing gates move vertically within fixed XY bins.
-enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail };
-constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39};
+enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail, Hidden };
+// Hidden members carry the contact and roof plan of an animated resident.
+constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39,0};
 // Keep the main fence runs, posts and facade bands across a whole
 // district. Their tiny plaques and decorative joints retire sooner.
 float memberRange(const framewood::Timber &q){
@@ -134,7 +136,8 @@ float grade(float x,float y,float z){
 V landscape(float x,float y,V base){
  int k=which(x,y);
  if(k<0||impactArea(x,y))return base;
- if(k==cityGround)return metro::paving(x,y)*(.9f+.18f*noise(x*.42f,y*.42f));
+ // The dragon's site lies on the square and keeps its paving.
+ if(k==cityGround||(k>1&&metro::inside(x,y)))return metro::paving(x,y)*(.9f+.18f*noise(x*.42f,y*.42f));
  if(k>=maxSites){
   float t;auto &q=roads[k-maxSites];
   float d=root(offRoad(x,y,q,t));
@@ -157,7 +160,7 @@ V landscape(float x,float y,V base){
 }
 API(groundsStart) B* start(float x,float y,float z,float u,float v,float w){
  size=links=buildings=nMovable=0;ready=false;
- nSites=nRoads=0;nextLot=framewood::firstCivic;activeLot=0;
+ nSites=nRoads=0;nextLot=framewood::firstCivic;activeLot=0;dragonPlaced=false;
  groundsDistrict(x,y,z,174,174,62,0);groundsDistrict(u,v,w,174,174,62,0);
  memset(head,0,sizeof head);
  return zones;
