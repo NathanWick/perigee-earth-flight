@@ -105,6 +105,7 @@ globalThis.wildlifeClock=(()=>{
   if((s.body||0)!==(globalThis.groundId||0)||s.trip||globalThis.fieldSession)return
   const m=alpine.hydro()
   if(!m?.needs)return
+  globalThis.wildRules?.tick(m)
   recordCatch(m,days)
   if(!s.walk)return
   const local=trail.nearby()

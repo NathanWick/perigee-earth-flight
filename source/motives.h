@@ -1,0 +1,57 @@
+// Inside nature::minds. What an animal wants, and how much. Every kind uses
+// the same reserves, the same list of missions and the same settings. The
+// decisions in minds.h weigh this list, and the card a player opens reads it.
+namespace motives {
+enum Mission { Safety, Water, Food, Shelter, Defend, Company, Rally, People, Rest, Look, Kinds };
+// A game may change how hungry and how aggressive a kind is, for a while.
+// Kept less one, so that a fresh engine is normal. Never saved.
+struct Rule{float hunger,aggression;double x,y;bool rally;};
+Rule rows[N],everyone;
+const Rule normal={};
+float appetite(int t){return (1+everyone.hunger)*(1+rows[t].hunger);}
+float aggression(int t){return (1+everyone.aggression)*(1+rows[t].aggression);}
+const Rule *rallied(int t){return rows[t].rally?&rows[t]:everyone.rally?&everyone:nullptr;}
+API(wildRule) void wildRule(int t,float hunger,float aggression){
+ if(t==-2){everyone=normal;for(auto &r:rows)r=normal;return;}
+ if(t<-1||t>=N)return;
+ auto &r=t<0?everyone:rows[t];
+ r.hunger=mx(0,mn(20,hunger))-1;r.aggression=mx(0,mn(10,aggression))-1;
+}
+API(wildRally) void wildRally(int t,double x,double y,int on){
+ if(t<-1||t>=N)return;
+ auto &r=t<0?everyone:rows[t];r.x=x;r.y=y;r.rally=on!=0;
+}
+API(wildRuleOf) float wildRuleOf(int t,int which){return t<0||t>=N?1:which?aggression(t):appetite(t);}
+// Residents nearby, for animals a game has made very aggressive.
+double folk[48][2];int nFolk;
+API(clearFolk) void clearFolk(){nFolk=0;}
+API(noteFolk) void noteFolk(double x,double y){if(nFolk<48){folk[nFolk][0]=x;folk[nFolk++][1]=y;}}
+
+// Appetite comes back long before an animal starts to waste away. A fed
+// hunter looks for prey again within the hour, a grazer sooner. From there
+// to starving still takes about a day, so nobody dies of a missed hunt.
+constexpr float peckish=.3f,wanting=.5f;
+bool predator(int t){return all[t].food==hunt||t==30;}
+float refill(U id,int t){
+ return wanting/((predator(t)?2700.f:1500.f)*(.7f+.6f*rand1(id+2203)));
+}
+float hungrier(float h,U id,int t,float dt,bool begun){
+ const float f=appetite(t),rate=refill(id,t)*f;
+ if(h<wanting){
+  const float left=(wanting-h)/mx(1e-9f,rate);
+  if(dt<=left)return h+rate*dt;
+  h=wanting;dt-=left;
+ }
+ // Nobody wastes away before finding a first meal.
+ return begun?mn(1,h+hungerRate*dt):h;
+}
+// The same stomach asks for more under a hungrier rule. A full one does not.
+float felt(float h,int t){const float f=appetite(t);return h*f/mx(.05f,1+(f-1)*h);}
+// Most animals are content when you meet them. A few hunters in a group are
+// looking for a meal, a few more could be tempted, and the rest have eaten.
+float firstHunger(U key,int t,U seed){
+ const float u=rand1((key+491)^seed),v=rand1((key+3571)^seed);
+ if(predator(t))return u<.3f?.51f+.2f*v:u<.55f?.3f+.18f*v:.03f+.25f*v;
+ return u<.1f?.5f+.08f*v:.02f+.4f*v*v;
+}
+}

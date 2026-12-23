@@ -1627,7 +1627,8 @@ globalThis.godMode=(()=>{
    const ptr=near.id&&m.wildCondition?.(near.id)
    if(ptr){
     const [hunger,thirst,ill,action]=new Float32Array(m.memory.buffer,ptr,4)
-    text+=' · '+(ill>.25?'Weak':thirst>.4?'Thirsty':hunger>.5?'Hungry':moods[action]||'Watching')
+    const goal=globalThis.wildMotives?.of(near.id)?.missions.find(q=>q.now)
+    text+=' · '+(goal?goal.text:ill>.25?'Weak':thirst>.4?'Thirsty':hunger>.5?'Hungry':moods[action]||'Watching')
    }
   }
   if(!text){
