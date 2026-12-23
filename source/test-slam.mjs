@@ -54,4 +54,25 @@ for(const h of [2000,120000,1.25e6,3.4e8]){
  assert(!q.wings,'still falling after 20 s from '+h+' m')
  assert(q.impactSpeed>=320,'arrived without a slam')
 }
+// A jump and a fall both turn into a slam, even with the jump button held.
+function plunge(h,jv,falling,release=Infinity){
+ g.at(-300,-300);const q=g.s
+ Object.assign(q,{wings:false,gliding:false,plunge:false,swim:false,falling,jump:h,feet:undefined,jv,east:0,north:0,impactSpeed:0})
+ let t=0,flew=false
+ while(q.falling||q.wings||q.jump>0||q.jv>0){
+  assert(t<2400,'never landed')
+  g.step({fastDive:t<release,lift:1});flew||=q.wings
+  if(t>release)assert(!q.wings,'kept flying after release')
+  if(q.impactSpeed&&!q.wings)break
+  t++
+ }
+ assert(flew&&!q.wings&&!q.falling,'slam did not finish on foot')
+ return {t:t/120,v:q.impactSpeed}
+}
+const hop=plunge(.4,3,false),free=plunge(300,-20,true),dropped=plunge(300,-20,true,30)
+assert(hop.t<.25&&hop.v>5,'jump slam should reach the ground quickly')
+assert(free.t<2.5&&free.v>220,'a fall should speed up into a slam')
+assert(dropped.t>free.t,'letting go should end the slam')
+g.at(-300,-300);Object.assign(g.s,{wings:false,jump:0,jv:0,falling:false})
+g.step({fastDive:true});assert(!g.s.wings,'started a slam on the ground')
 console.log('Dive acceleration, release, ordinary falls, three dig sizes, replay and undo passed')

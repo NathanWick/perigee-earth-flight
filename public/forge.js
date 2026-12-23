@@ -583,7 +583,7 @@ const forge=(()=>{
   rendered.push(op);submit(op)
   fieldcraft.wakeGround?.(x,y,3)
   const reward=fieldcraft.awardSample(op,t.id,t.z,t.id===3?'crystal':'rock')
-  burst([op[0],t.i-.5,t.j-.5,t.z-.5,32])
+  burst([op[0],t.i-.5,t.j-.5,t.z-.5,32],undefined,'mine')
   notify(reward||'Rock cut')
   return true
  }
@@ -674,6 +674,7 @@ const forge=(()=>{
   if(t.regional)return regionalStroke(t,true)
   const {x,y,z,value,op:kind}=t,impact=brushFrame(t)
   const feet=s.feet??m.elevation(...alpine.local(s))
+  const voice=groundVoice(x,y,z,impact)
   if(!m.edit(x,y,value,kind))return false
   globalThis.instruments?.hit(impact.center,m.surfaceMaterial(x,y,z-.2)||6)
   if(s.feet==null&&!s.swim)s.feet=feet
@@ -681,16 +682,16 @@ const forge=(()=>{
   if(kind===43)trench.cm=t.cm
   beamEdits.add(op[0]);rendered.push(op);submit(op)
   fieldcraft.wakeGround?.(x,y,t.wide?t.radius+1:3)
-  burst([op[0],x-.5,y-.5,z-.55,32],impact)
+  burst([op[0],x-.5,y-.5,z-.55,32],impact,voice)
   if(!memoryOK)notify('Ground changed · Storage full, session only')
   return true
  }
- function finishShovel(op,z,wake,impact){
+ function finishShovel(op,z,wake,impact,voice){
   const [,x,y]=op
   globalThis.instruments?.hit(impact?.center||[x,y,z],m.surfaceMaterial(x,y,z-.2)||6)
   rendered.push(op);submit(op)
   if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(x,y,wake)
-  burst([op[0],x-.5,y-.5,z-.55,32],impact)
+  burst([op[0],x-.5,y-.5,z-.55,32],impact,voice)
  }
  // A held dive can stamp one ordinary wide Dig operation at touchdown.
  // Reject water, floors and protected cells before snapping to a soil vertex.
@@ -721,10 +722,10 @@ const forge=(()=>{
   const sampleZ=t.face?.[2]??(kind===34?z+1.3:z)
   const id=harvest?m.surfaceMaterial?.(x,y,sampleZ):0
   const gravel=id&&m.riverGravel?.(x,y,sampleZ)
-  const op=[uuid(),x,y,value,kind]
+  const op=[uuid(),x,y,value,kind],voice=groundVoice(x,y,z,impact)
   if(!m.edit(x,y,value,kind))return notify(mode==='Cavern'?'Too little solid cover or excavation full':mode==='Level'?'Already level or obstructed':'Aim at open soil nearby')
   if(s.feet==null&&!s.swim)s.feet=feet
-  finishShovel(op,z,t.wide?t.radius+1:3,impact)
+  finishShovel(op,z,t.wide?t.radius+1:3,impact,voice)
   const reward=id&&typeof fieldcraft!=='undefined'&&fieldcraft.awardSample?.(op,id,sampleZ,gravel?'river':undefined)
   if(gravel&&reward)return notify('Riverbed · '+reward)
   if(kind===39)return notify('Chamber opened · Cycle 4 to the torch sling')
@@ -1145,21 +1146,28 @@ const forge=(()=>{
   ring(travel*ease,inward?1-.24*ease:.76+.24*ease,Math.sin(phase*Math.PI),2.1)
   ctx.restore()
  }
- function sound(blast,distance){
+ function sound(blast,distance,name='dig'){
   if(!audio||!ac||!noiseBuffer||!soundLive)return
   const bus=blast&&!underwaterAudio?outsideBus:fxBus
-  if(globalThis.fieldAudio?.play(ac,blast?'boom':'dig',(blast?1.16:1)*(.92+.16*Math.random()),1/(1+distance*.083),bus))return
+  if(globalThis.fieldAudio?.play(ac,blast?'boom':name,(blast?1.16:1)*(.92+.16*Math.random()),(name==='snow'||name==='sand'?2.2:1)/(1+distance*.083),bus))return
   const t=ac.currentTime,g=ac.createGain(),f=ac.createBiquadFilter(),n=ac.createBufferSource()
   n.buffer=noiseBuffer;f.type='lowpass';f.frequency.value=blast?1150:2300
   f.frequency.exponentialRampToValueAtTime(85,t+(blast?.72:.10))
   soundEnvelope(g.gain,t,blast?1.1:.16,(blast?.82:.17)/(1+distance*.083),.003)
   n.connect(f);f.connect(g);g.connect(bus);n.start(t,Math.random()*2);n.stop(t+(blast?1.12:.18))
  }
- function burst(op,impact){
+ // The ground under the tool decides how a dig sounds. Read it before the
+ // edit: a fresh cut always reports soil.
+ const digVoice=material=>material===8?'snow':material===7?'sand':material===5||material===6||material===9||material===10?'dig':'digrock'
+ const groundVoice=(x,y,z,impact)=>{
+  const [a,b,c]=impact?.center||[x,y,z]
+  return digVoice(m.surfaceMaterial?.(a,b,c-.02)||6)
+ }
+ function burst(op,impact,voice='dig'){
   const [,x,y,z,k]=op,[a,b]=alpine.local(s),boom=k===8||k>=40
   const distance=Math.hypot(x-a,y-b,impact?impact.center[2]-(s.feet??0)-(s.jump||0):0)
-  if(distance>52){if(impact)sound(false,distance);return}
-  sound(boom,distance)
+  if(distance>52){if(impact)sound(false,distance,voice);return}
+  sound(boom,distance,voice)
   if(boom)flash={x:x+.5,y:y+.5,z:z+.8,t:s.time}
   for(let i=0;i<(boom?92:10);i++){
    const angle=TAU*Math.random(),v=(boom?11:2.8)*Math.random()
