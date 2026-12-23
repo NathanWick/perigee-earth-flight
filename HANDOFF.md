@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Build 291 · Saturday Corners, the five towns
+## Build 295 · Saturday Corners, the five towns
 
 - `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
 - Names, buildings and people are our own inventions. The shows only set the mood. Keep it that way: the site is public.
@@ -20,6 +20,12 @@
 - Garden bushes at Pinecrest and in the zoo are ordinary brush. `garden` in `source/rooms.h` gives each a fixed number, and the number a brush address (cells -14..13, -19..-1 of layer 0) under the village, where nothing grows wild. Clearing one saves the same entry as a wild bush. Never renumber them, and add new ones at the end.
 - `woodland::gardenNear` lists the ones still standing for the axe, the laser and `fireFuel`. An address is not a place here: use `forge.brushSpot(i,j,layer)`. Zoo plants stand on a building, so they can be cut but do not burn.
 - `garden::stamp` and `tracks::dirty|=4` redraw the Village batch and the shadows after a cut. Run `node source/test-garden-shrubs.mjs`.
+
+## Build 292
+
+- The trailer is at the top of `/homepage` and nowhere in the game, so opening the game loads none of it. Until someone presses Watch the page has only its poster, `public/home/trailer.webp` (`preload="none"`).
+- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So the film ships as parts, `public/home/trailer-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/trailer.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges.
+- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
 
 ## Build 283
 
@@ -160,10 +166,12 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 273 · Craters on the Moon
 
-- `source/craters.h` puts real craters, from about 14 m to 16 km in radius, into the shared ground on five grids. Landing, feet, digging and drawing all read it through `regolith::relief`. No survey or saved data is involved.
-- `moonCraters` in `public/regolith.js` repeats the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.
-- `regolith.maps` keeps the slopes in five nested square maps and draws only the strips that come into reach. They borrow the texture slot of the river charts, so bind them just before the draw.
-- **Saves:** `streams` 1 on the Moon's surface means the cratered ground. `settle` in `public/world-vault.js` gives it to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on. A new kind of saved thing needs a line in `marked`.
+- `source/craters.h` puts craters into the shared ground. Landing, feet, digging and drawing all read it through `regolith::relief`. The 31,042 widest (above 0.252% of the Moon's width) are the real ones in their real places, from `source/moon-craters.h`, so they lie under the lunar photograph. Smaller ones, down to about 31 m across, come from ten nested grids whose shares follow the real count.
+- `source/moon-craters.py` writes that header from the crater database of the US Geological Survey (Robbins, 2019). `COUNT=1 node source/test-craters.mjs` prints the game's count in 13 sizes. The test holds each within 30% of the real one.
+- The game's Moon is as wide as its Earth, 3.67 times the real one. Compare sizes as a share of the Moon's width.
+- `moonCraters` and `craterTilt` in `public/regolith.js` repeat the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.
+- `regolith.maps` keeps the slopes in five nested square maps and draws only the strips that come into reach. The real craters are added to them as one rectangle each (`reaching`). The maps borrow the texture slot of the river charts, so bind them just before the draw.
+- **Saves:** on the Moon's surface `streams` tells which ground is under a save: 2 today's, 1 the craters of build 273, 0 the smooth one before. `settle` in `public/world-vault.js` gives today's ground to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on, so the engine keeps all three. A new kind of saved thing needs a line in `marked`.
 - Changing the shape again moves the ground under everything saved on it. It would need a new `streams` number.
 - Test with `node source/test-craters.mjs`.
 
@@ -246,6 +254,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
 - `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
+
+## Trees on the graphics card
+
+- With WebGL2, `public/trees.js` draws every standing tree. It grows three mature shapes and a sapling for each of the 16 kinds from one table (`kinds`), at three levels of detail, and photographs each from 8 sides and 3 heights for the distance. Without WebGL2, or on a card with fewer than 20 texture units, `treeline.attach` returns null and the engine draws its older trees, so keep both.
+- `source/stand.h` says which trees stand in a square of the map. `standFill` depends on the world and the date alone, never on the camera, so squares stay on the card until `standStamp` changes. A tree's place, number, size and age are the engine's own (`woodland::at`, `forestCell`, `succession`): nothing about trees is saved anew.
+- The look follows from the date. `succession::leafing` and `foliage` give leaves and colour, `winterCover` the snow, `treeScale` the age. Never play days forward to find a look.
+- No pop between levels: before a level changes, the leaves that the next one lacks shrink to nothing and the rest grow (`SPREAD`, `SHARE`, `morph` in the shader). Only the last model dissolves into its picture. If you change one of these numbers, check a slow approach from 400 m.
+- The engine still draws stumps, axe cuts and the trunks of cut, falling and carried trees. It hands over their branches as poses (`standCrowns`). `trunk` in stand.h and `trunk` in `kinds` are the same numbers: change them together.
+- Squares refill nearest first, at most about 2 ms a frame, and four of them share one draw call (`blockOf`). The closest sun map takes real models and the wider ones pictures turned to the sun. `stand.stats` in the console shows trees, triangles, calls and squares still waiting.
+- Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
+- Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
 
 ## The wind and heat of explosions
 
@@ -943,6 +962,22 @@ public/pieces.js is the general way to turn one thing into several: `split` and
 `launch` give a parent's motion to free bodies, and `born` turns a piece into
 another actor once it lies still. source/pieces.h draws them. Add a shape to
 both files. source/test-crashes.mjs holds the real-world limits.
+
+### Vehicles in water
+
+The map reports the waterline as the ground. `physicalBodies.water` gives the
+depth and the waterline at a place, `bed` turns a waterline height into the
+bed, and `immerse` applies lift and drag to any velocity by the share that is
+under. Use these for anything heavy that enters water: vehicles, tumbling
+bodies and loose pieces already do.
+
+`wade()` in buggy.js floats a vehicle (`float` in its spec, against its own
+weight) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
+drains on land and starts again, so nothing in the truck bed is lost: Grapple
+suspension crawls out along the bed. None of it is in the save format; only
+where the vehicle stands is, as before. `rover.sink` takes the chase camera
+under. The jet ski rides on a spring of displaced water, and the submarine has
+thrust, drag and momentum.
 
 ## Run locally
 

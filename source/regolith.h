@@ -3,7 +3,7 @@
 namespace regolith {
 bool active=false;
 // A Moon that was dug or built on before it had craters keeps its old ground.
-bool cratered=true;
+int cratered=2;
 int bx,by,kind,column,row;
 U world;
 V pigment;
@@ -22,10 +22,11 @@ float ridge(float a,float b,int f){
  return sq(1-ab(2*m-1));
 }
 // The Moon has no folded mountains or terraces. Impacts shape its ground,
-// over broad swells. The lift keeps every crater floor above zero.
+// over broad swells. The lift keeps the crater floors above zero.
+constexpr float LIFT=6700;
 float swell(float x,float y){
  float a=x/8192,b=y/8192;
- return 1600+210*field(a,b,1)+75*field(a,b,6)+7*field(a,b,24)+
+ return (cratered==2?LIFT:1600)+210*field(a,b,1)+75*field(a,b,6)+7*field(a,b,24)+
      1.3f*field(a,b,96)+.3f*field(a,b,384)+.1f*field(a,b,1536);
 }
 float relief(float x,float y){
@@ -47,7 +48,7 @@ void frame(U id,int east,int north){
  bx=east+int(hash(id)&2047);
  by=north+int(hash(id+197)&2047);
 }
-API(moonGround) void moonGround(int craters){cratered=craters;}
+API(moonGround) void moonGround(int kind){cratered=kind;craters::choose(kind);}
 API(otherFloor) float floor(U id,int east,int north,float x,float y){
  frame(id,east,north);return floorAt(x,y);
 }

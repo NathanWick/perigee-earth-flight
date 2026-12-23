@@ -11,9 +11,9 @@ const pieces=(()=>{
  // Half length, half width, half height. A round shape also touches the
  // ground around its rim. Size and look agree with source/pieces.h.
  const shapes={
-  wheel:{id:1,half:[.5,.19,.5],round:true,mass:38,noise:'land'},
+  wheel:{id:1,half:[.5,.19,.5],round:true,mass:38,float:1.7,noise:'land'},
   hood:{id:2,half:[.57,.97,.05],mass:22,noise:'latch'},
-  bumper:{id:3,half:[.16,1,.2],mass:19,noise:'latch'},
+  bumper:{id:3,half:[.16,1,.2],mass:19,float:1.3,noise:'latch'},
   door:{id:4,half:[.5,.06,.42],mass:34,noise:'latch'},
   engine:{id:5,half:[.36,.4,.3],mass:190,noise:'land'},
   shard:{id:6,half:[.22,.16,.03],mass:3,noise:'spark'},
@@ -56,7 +56,7 @@ const pieces=(()=>{
  const split=(parent,parts)=>parts.map(p=>launch(parent,p)).filter(Boolean)
  function advance(q,dt,m,near,cars){
   q.age+=dt;q.clear-=dt
-  const g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>m.footing(a,b,c+.3)
+  const {water,bed,immerse}=physicalBodies,g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>bed(m,a,b,m.footing(a,b,c+.3))
   const e=(ground(x+.3,y,z)-ground(x-.3,y,z))/.6,n=(ground(x,y+.3,z)-ground(x,y-.3,z))/.6
   const steep=Math.hypot(e,n)>2,k=steep?1:1/Math.hypot(1,e,n)
   const before=q.v[2],old=[x,y]
@@ -84,8 +84,8 @@ const pieces=(()=>{
    const into=(c.velocity[0]-q.v[0])*nx+(c.velocity[1]-q.v[1])*ny
    if(into>0){q.v[0]+=nx*into*1.1;q.v[1]+=ny*into*1.1;q.v[2]+=Math.min(2.4,into*.16);q.asleep=false}
   }
-  const wet=m.waterDepth?.(q.p[0],q.p[1])||0
-  if(wet>.3&&q.p[2]<m.terrainLevel(q.p[0],q.p[1]))for(let i=0;i<3;i++){q.v[i]*=Math.exp(-2.2*dt);q.w[i]*=Math.exp(-2*dt)}
+  const wet=water(m,q.p[0],q.p[1]),under=wet?limit((wet.top-q.p[2])/(.5*q.size)+.5,0,1):0
+  if(under){immerse(q.v,dt,under,q.kind.float||.35,.6,g);for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}
   if(hits.length&&before<-2.4&&q.age-(q.rang??-1)>.3){
    q.rang=q.age
    if(typeof trailSound==='function'&&typeof s!=='undefined'){
@@ -93,7 +93,7 @@ const pieces=(()=>{
    }
   }
   const speed=Math.hypot(...q.v),turn=Math.hypot(...q.w)
-  q.still=hits.length&&speed<.22&&turn<.5?q.still+dt:0
+  q.still=(hits.length||under)&&speed<.22&&turn<.5?q.still+dt:0
   if(q.still>.4||q.age>25&&hits.length&&speed<1){
    q.asleep=true;q.v.fill(0);q.w.fill(0);q.revision=m.worldRevision?.()
    const born=q.born;q.born=null
