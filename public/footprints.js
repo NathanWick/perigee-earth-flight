@@ -105,12 +105,16 @@ const footprints=(()=>{
  // at each whole half-turn of the stride, when the step is heard.
  function walk(m,q,x,y,z,barren){
   const on=q.walk&&!q.rover&&!q.riding&&!q.swim&&!q.climb&&!q.falling&&!q.wings&&!q.gliding&&!q.skydive&&!q.trip&&!q.exitHop&&!q.skid&&!(q.jump>0)
-  const now={x,y,stride:q.stride||0,on,jump:q.jump>0}
+  const now={x,y,stride:q.stride||0,on,jump:q.jump>0,fall:q.jv}
   const was=last;last=now
   if(!on||!was||Math.hypot(x-was.x,y-was.y)>12)return
   const yaw=q.yaw-(q.third?q.walkOrbit||0:0),r=[Math.cos(yaw),-Math.sin(yaw)],wide=q.third?.125:.169
-  const plant=(u,v,k)=>press(m,u+r[0]*k*wide,v+r[1]*k*wide,ground(m,u+r[0]*k*wide,v+r[1]*k*wide)+(z-ground(m,x,y)),yaw,k,barren)
-  if(was.jump){plant(x,y,-1);plant(x,y,1);return}
+  const plant=(u,v,k,landing=false)=>{
+   const a=u+r[0]*k*wide,b=v+r[1]*k*wide,floor=ground(m,a,b)
+   if(!press(m,a,b,floor+(z-ground(m,x,y)),yaw,k,barren)||!barren)return
+   globalThis.bootDust?.press(a,b,floor,yaw,landing?Math.max(1.5,-(was.fall||0)):q.v||0,landing,q.time)
+  }
+  if(was.jump){plant(x,y,-1,true);plant(x,y,1,true);return}
   if(!was.on||q.v<.3)return
   const a=was.stride/Math.PI,b=now.stride/Math.PI
   for(let i=Math.floor(a)+1;i<=Math.floor(b)&&i<a+8;i++){

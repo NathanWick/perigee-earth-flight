@@ -692,7 +692,7 @@ const fieldcraft=(()=>{
  function hitBuilding(look=false){
   if(!globalThis.collapse)return false
   const {u,v,w,ox,oy,oz}=forge.shovelRay()
-  return look?!!collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
+  return look?collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
  }
  function fracture(x,y,target){
   if(target?.terrain){
@@ -1257,6 +1257,7 @@ const fieldcraft=(()=>{
  function bindingChanged(enter){
   binder?.reset()
   if(enter){
+   letGo()
    moving=marked=fine=preview=swing=freshEnds=null
    if(typeof clearNotice==='function'&&!noticeState)clearNotice()
    if(document.pointerLockElement===canvas)document.exitPointerLock?.()
@@ -1435,17 +1436,18 @@ const fieldcraft=(()=>{
   haul={t,turn,to:turn,along:Math.min(len*.07,.8),from:trunkPose(t).slice(),start:s.time,last:s.time}
   releaseAxe();swing=tree=focus=null
   if(audio)trailSound('plank',.7)
-  notify('Picked up the whole tree · '+(pad.using?pad.legend('RT Set down · X Turn · B Put back'):'Click or tap to set down · X to turn'))
+  notify('Picked up the whole tree · '+(pad.using?pad.legend('RT Set down · X Turn · B Let go'):'Click or tap to set down · X to turn'))
   return true
  }
  function haulFrame(x,y){
   const {t}=haul
-  if(!eligible()||t.stage>=3||fallen.get(t.key)!==t){
+  if(t.stage>=3||fallen.get(t.key)!==t){
    haul=null;dirty=true
-   notify('Tree left where it was');return
+   notify('Tree changed · Pick it up again');return
   }
+  if(!eligible()){flingTree();return}
   // Changing tools frees both hands. Leave the tree here, not far behind.
-  if(!axeOut()){if(!dropTree())haul=null;return}
+  if(!axeOut()){flingTree();return}
   const dt=Math.max(0,Math.min(.1,s.time-haul.last));haul.last=s.time
   haul.turn+=(haul.to-haul.turn)*(1-Math.exp(-dt*11))
   const sin=Math.sin(s.yaw),cos=Math.cos(s.yaw),reach=.58+t.r
@@ -1477,12 +1479,13 @@ const fieldcraft=(()=>{
   }
   haul.shown=p;dirty=true
   haul.problem=haulProblem(x,y)
+  if(!haul.problem)haul.good={at,rest:haul.rest,pose:haul.pose,lift}
  }
  // Felled trees rest on open ground. Refuse a place under a roof, inside a
  // cave or through a wall, instead of moving the tree somewhere unseen.
- function haulProblem(x,y){
+ function haulProblem(x,y,loose=false){
   const p=haul.rest,{at}=haul
-  if(!s.wings&&Math.abs((s.feet??c[21])-m.terrainLevel(x,y))>1.6)return 'Step onto open ground'
+  if(!s.wings&&Math.abs((s.feet??c[21])-m.terrainLevel(x,y))>(loose?4:1.6))return 'Step onto open ground'
   const n=Math.ceil((at.h-at.cut)*5)
   for(let i=0;i<=n;i++){
    const [a,b,z]=geo.at(haul.pose,i/n)
@@ -1493,10 +1496,34 @@ const fieldcraft=(()=>{
    if(geo.touching(p.slice(0,9),o.pose,-.03))return 'Timber is in the way'
   }
  }
- function dropTree(){
+ // Let go of the whole tree. It lands as far on as it was moving, or as
+ // close to that as there is room.
+ function flingTree(){
+  if(haul?.at){
+   const {t,at,rest,pose,lift}=haul,[x,y]=[at.x,at.y]
+   const mass=560*Math.PI*t.r*t.r*(t.h-t.cut)*.6,time=Math.min(1.6,Math.sqrt(2*lift/9.81))
+   const v=handVelocity(1,mass),far=Math.min(1,4/Math.max(.01,Math.hypot(v[0],v[1])*time))*time
+   for(const f of [1,.5,0]){
+    const X=x+v[0]*far*f,Y=y+v[1]*far*f
+    const to={...at,x:X,y:Y,pose:null,rev:-1},down=trunkPose(to).slice()
+    const up=pose.slice();up[0]=X;up[1]=Y;up[3]+=X-x;up[4]+=Y-y
+    Object.assign(haul,{at:to,rest:down,pose:up})
+    haul.problem=haulProblem(X,Y,true)
+    if(!haul.problem&&dropTree(pose)){notify('Let go');return true}
+    if(!haul)return true
+   }
+   if(haul.good){
+    Object.assign(haul,haul.good,{problem:null})
+    if(dropTree()){notify('Let go');return true}
+   }else Object.assign(haul,{at,rest,pose})
+  }
+  haul=null;dirty=true;notify('No room · Tree left where it was')
+  return false
+ }
+ function dropTree(shown){
   if(!haul?.at)return false
   if(haul.problem){notify(haul.problem);return false}
-  const {t,at,lift}=haul,from=haul.pose
+  const {t,at,lift}=haul,from=shown||haul.pose
   const bearing=((Math.round(at.angle*10000)%62832)+62832)%62832
   if(!forge.campEdit(...t.ids,[32,Math.round(at.x*1000),Math.round(at.y*1000),bearing],234))return false
   haul=null;focus=tree=null;dirty=true
@@ -1507,7 +1534,7 @@ const fieldcraft=(()=>{
   if(['KeyF','Enter','place','join'].includes(k)){
    if(s.time-haul.start>=.25)dropTree()
   }else if(k==='Backspace'||k==='Escape'||k==='cancel'){
-   haul=null;dirty=true;notify('Tree put back')
+   flingTree()
   }else if(k==='KeyX'||k==='turn'||k==='shape'){
    // Right side, straight ahead, left side.
    haul.to=haul.to>.1?0:haul.to>-.1?-tau/4:tau/4
@@ -2262,6 +2289,105 @@ const fieldcraft=(()=>{
   save()
   return true
  }
+ // How fast the hand is moving: the player's own speed plus the sweep of the
+ // view, over the last tenth of a second. The trace stops when the player
+ // leaves, so a thing let go by boarding still gets the speed before it.
+ const trace=[]
+ function traceHand(){
+  const last=trace.at(-1)
+  if(last&&s.time===last.t)return
+  if(last&&(s.time<last.t||s.time-last.t>.3||last.actor!==s))trace.length=0
+  trace.push({t:s.time,actor:s,yaw:s.yaw,tilt:s.tilt||0,v:[s.east||0,s.north||0,(s.jv||0)]})
+  while(trace.length>2&&s.time-trace[0].t>.12)trace.shift()
+ }
+ function handVelocity(reach=1,mass=1){
+  const a=trace[0],b=trace.at(-1)
+  if(!b)return [0,0,0]
+  const dt=b.t-a.t,limit=v=>Math.max(-7,Math.min(7,v))
+  const turn=dt?limit(wrap(b.yaw-a.yaw)/dt):0,nod=dt?limit((b.tilt-a.tilt)/dt):0
+  const sin=Math.sin(b.yaw),cos=Math.cos(b.yaw),level=Math.cos(b.tilt),drop=Math.sin(b.tilt)
+  // Arms swing a heavy load slower than a light one.
+  const arm=Math.min(3,reach)/(1+mass/900)
+  const side=arm*turn*level,push=-arm*nod*drop
+  const v=[b.v[0]+side*cos+push*sin,b.v[1]-side*sin+push*cos,b.v[2]-arm*nod*level]
+  const speed=Math.hypot(v[0],v[1])
+  // A thing on the move leaves the hand in an arc, not along the ground.
+  if(speed>.6)v[2]+=Math.min(2.2,speed*.4)
+  const total=Math.hypot(...v)
+  return total>19?v.map(n=>n*19/total):v
+ }
+ // The piece in hand and the spot where the player last saw it.
+ let grip=null
+ // A copied group, a kit or a house plan is only a plan until it is placed.
+ // Everything else in the hand is a real piece of wood.
+ function solidGrip(b=carrying()){
+  if(!b||b.project||b.room)return false
+  if(b.copy)return !(b.group&&!b.single)&&supply()>=b.cost
+  return !!b.source||!(b.cost>1)&&!(b.kind>2)
+ }
+ // Wood in the way, or ground above the bottom of the piece.
+ function blockedAt(poses,b){
+  const own=b.copy?null:b.source&&(b.single?[b.source]:shop.parts(b.source))
+  for(const t of beams.values()){
+   if(t.stage!==3||own?.includes(t)||Math.abs(t.pose[0]-poses[0][0])>45||Math.abs(t.pose[1]-poses[0][1])>45)continue
+   if(poses.some(p=>geo.touching(p,t.pose,-.03)))return true
+  }
+  return poses.some(p=>[.05,.5,.95].some(f=>m.torchSolid(...geo.at(p,f))))
+ }
+ function releasePlans(b,held){
+  const {plan,x,y}=held,list=[],shape=b.source?b.pose:geo.pattern(b.kind||0,b.len,b.r,b.bark)[0]
+  const add=(X,Y,base,yaw,tilt,roll)=>{
+   if([X,Y,base,yaw,tilt,roll].every(Number.isFinite))list.push(planBuild(X,Y,b,0,false,{base,yaw,tilt,roll}))
+  }
+  if(plan&&!plan.board){
+   if(b.group&&!b.single)for(const up of [0,.15,.4,.8])add(plan.x,plan.y,plan.base+up,plan.yaw,plan.pitch,plan.roll)
+   else{
+    const p=plan.pose
+    const [line,,normal]=geo.bounds(p).axes
+    const angles=geo.orient(shape,line,normal,[shape]),[u,v,z]=geo.mid(p)
+    const out=plan.driven?geo.scale(plan.driven.axis,plan.driven.sink):[0,0,0]
+    for(const up of [0,.15,.4])add(u+out[0],v+out[1],z+out[2]+up,...angles)
+   }
+  }
+  if(!b.group||b.single){
+   const [u,v,z]=geo.mid(carryPose(x,y,b)),angles=geo.orient(shape,[Math.cos(s.yaw),-Math.sin(s.yaw),0],[0,0,1],[shape])
+   for(const up of [0,.6,1.2])add(u,v,z+up,...angles)
+  }
+  return list
+ }
+ // Let go without placing. The piece leaves from where it was shown, at the
+ // speed of the hand, and never goes back to where it was picked up.
+ function letGo(){
+  const b=carrying(),held=grip
+  if(!geo||!shop||haul||!solidGrip(b)||held?.item!==b||held.world!==scope()||held.ground!==(globalThis.groundId||0))return false
+  if(b.source&&(b.source.stage!==3||b.source.group!==b.group))return false
+  const done=()=>{
+   if(!moving)delete goods.beam
+   moving=fine=preview=focus=tree=lastSnap=marked=craftGrip=postLock=buildCursor=grip=null;drawer='';save()
+   return true
+  }
+  // Not lifted yet. Leave it, with its joints.
+  if(b.source&&!b.copy&&held.plan){
+   const parts=b.group&&!b.single?shop.parts(b.source):[b.source],to=held.plan.poses||[held.plan.pose]
+   if(parts.length===to.length&&parts.every((t,i)=>[0,1,2,3,4,5].every(j=>Math.abs(t.pose[j]-to[i][j])<.06))){notify('Left in place');return done()}
+  }
+  const plain=held.plan?.board||b.board||b.source?.rig||b.source?.board
+  const next=plain?!held.plan?.problem&&held.plan:releasePlans(b,held).find(p=>!blockedAt(p.poses,b)&&groundLift(p.poses)<.05)
+  if(!next)return false
+  const copy=b.copy,token=crypto.randomUUID().replaceAll('-','')
+  if(!forge.campEdit(...next.edit,token))return false
+  if(copy)spend(b.cost)
+  const placed=plain?null:shop.lookup(!copy&&b.source?.ids||address(token))
+  if(placed&&dynamics){
+   const mass=shop.parts(placed).reduce((a,{pose:p})=>a+560*Math.hypot(...geo.span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
+   const [u,v]=geo.mid(placed.pose),speed=handVelocity(Math.hypot(u-held.x,v-held.y),mass)
+   if(Math.hypot(...speed)>.6)dynamics.launch(placed,()=>speed)
+   else dynamics.wake(placed)
+  }
+  if(audio)trailSound('plank',.6)
+  notify('Let go')
+  return done()
+ }
  function storeTimber(next,from){
   const token=crypto.randomUUID().replaceAll('-','')
   if(!forge.campEdit(...next.rack.root.ids,next.args,234,token))return
@@ -2614,6 +2740,48 @@ const fieldcraft=(()=>{
  // Placing a piece where it snapped fastens it to every part of the building
  // it touches. Separate walls then share one body and hold each other up.
  // Snap Off, furniture and stored timber still leave pieces separate.
+ // The last piece went on top of another one like it. Holding the trigger
+ // repeats that step, so a pillar or a wall grows until the wood, the room
+ // or the reach runs out. The view follows the top.
+ let tower=null
+ function startTower(placed,below,one){
+  tower=null
+  if(!placed?.pose||!one||!below?.pose||!structural(placed)||!structural(below)||below===placed)return
+  const step=geo.sub(geo.mid(placed.pose),geo.mid(below.pose))
+  if(step[2]<Math.hypot(...step)*.7||!geo.touching(placed.pose,below.pose,.02)||
+     Math.abs(geo.dot(geo.unit(geo.span(placed.pose)),geo.unit(geo.span(below.pose))))<.99)return
+  tower={t:placed,step,look:null}
+ }
+ function buildUp(){
+  const held=tower
+  if(!held||carrying()||haul||!eligible()||!axeOut()||paused||panel||held.t.stage!==3||!held.t.pose)return false
+  const t=held.t,cost=shop.copyCost(t,true),stop=text=>{tower=null;notify(text);return false}
+  if(!shop.canCopy(t))return tower=null,false
+  if(supply()<cost)return stop('Out of logs')
+  const b={source:t,group:t.group,pose:shop.pose(t),copy:true,single:!!t.group,cost,len:t.cm/100,turnStart:s.yaw}
+  const [x,y]=alpine.local(s),[u,v,z]=geo.add(geo.mid(t.pose),held.step)
+  if(Math.hypot(u-x,v-y,z-(c[21]+1.72+(s.jump||0)-(s.crouch||0)))>24)return stop('As high as you can reach from here')
+  const plan=planBuild(u,v,b,0,t.pose,{base:z,yaw:0,tilt:0,roll:0})
+  if(blockedAt(plan.poses,b))return stop('Something is in the way')
+  const token=crypto.randomUUID().replaceAll('-','')
+  if(!forge.campEdit(...plan.edit,token))return tower=null,false
+  const placed=shop.lookup(address(token))
+  if(!placed)return tower=null,false
+  spend(cost)
+  if(snapMode!=='Off')fasten(placed)
+  tower={t:placed,step:held.step,look:geo.mid(placed.pose)}
+  repeatLayer=null;focus=tree=null;save()
+  if(audio)trailSound('joint')
+  notify('Built up · '+countLabel()+' logs left')
+  return true
+ }
+ function followTower(dt){
+  if(!tower?.look)return
+  const [x,y]=alpine.local(s),[u,v,z]=tower.look,d=Math.hypot(u-x,v-y)
+  if(d<.12)return
+  const f=1-Math.exp(-9*dt),tilt=Math.max(-1.44,Math.atan2(c[21]+1.72+(s.jump||0)-(s.crouch||0)-z,d))
+  s.yaw+=wrap(Math.atan2(u-x,v-y)-s.yaw)*f;s.tilt+=(tilt-s.tilt)*f
+ }
  function fasten(placed){
   if(!structural(placed))return 0
   let count=0
@@ -4334,6 +4502,7 @@ const fieldcraft=(()=>{
  function joinKey(k,dragLoose=false){
   if(!shop||swing)return false
   if(k==='Backspace'&&(moving||marked)){
+   if(moving&&letGo())return true
    moving=marked=fine=preview=null
    notify('Cancelled');return true
   }
@@ -4462,7 +4631,7 @@ const fieldcraft=(()=>{
   }
   // R3/J can arrive before the next render. Seed its candidates now.
   if(!copy){buildCamera=null;lastSnap=hoverPosts=null;preview=planBeam(...alpine.local(s),moving)}
-  notify(copy?'Aim to place a copy · Original stays put':nudge?'Nudge · Height locked · Slide faces together':pad.using?pad.legend((moving.group?moving.group.size+' pieces · ':'')+'RT place · B cancel'):'Drag to move · Cancel puts it back')
+  notify(copy?pad.using&&(moving.single||!moving.group)&&Math.abs(geo.unit(geo.span(sample.pose))[2])>.9?pad.legend('Aim at the top · Hold RT to keep building up'):'Aim to place a copy · Original stays put':nudge?'Nudge · Height locked · Slide faces together':pad.using?pad.legend((moving.group?moving.group.size+' pieces · ':'')+'RT place · B let go'):'Drag to move · Backspace lets go')
   return true
  }
  function beamKey(k,dragLoose=false){
@@ -4668,6 +4837,7 @@ const fieldcraft=(()=>{
     const bound=join&&placed&&shop.connect(placed,next.support)&&forge.campEdit(...placed.ids,shop.bind(placed,next.support),234)
     const both=bound&&next.other&&(placed.group?.has(next.other)||shop.connect(placed,next.other)&&forge.campEdit(...placed.ids,shop.bind(placed,next.other),234))
     if(join&&placed&&snapMode!=='Off')fasten(placed)
+    startTower(placed,copy?copy.source:next.support,!copy||copy.single||!copy.group)
     drawer='';lastSnap=craftGrip=null
     if(copy&&--copy.remaining>0&&copy.source.group===copy.group&&supply()>=copy.cost)moving=copy
     else if(moving)moving=null
@@ -4826,6 +4996,9 @@ const fieldcraft=(()=>{
   if(haul)haulFrame(x,y)
   const use=on&&!sitting&&axeOut()&&!haul,picking=on&&!haul&&on&&(binding()||removing()||lighting())
   let b=use&&carrying()
+  // Another tool, a vehicle or a ship: the hands are gone, so it falls.
+  if(!b&&!sitting&&grip&&!paused&&carrying()===grip.item)letGo()
+  if(!b)grip=null
   if(!b||b!==rackApproach?.item){
    rackApproach=b?{item:b,x,y,armed:true}:null
    if(b&&rackDrop(x,y,b,true))rackApproach.armed=false
@@ -4866,6 +5039,8 @@ const fieldcraft=(()=>{
    const snap=preview.snap?(preview.support?.key||'raft')+preview.mode:null
    if(snap&&snap!==lastSnap){sound(960,.095,.045);globalThis.instruments?.buzz('snap')}
    lastSnap=snap
+   tower=null
+   grip={item:b,plan:preview,x,y,world:scope(),ground:globalThis.groundId||0}
    if(preview.rack){
     // Keep the carried log in view while approaching a bay. Do not teleport
     // its preview to the slot just because the camera turned toward it.
@@ -4988,7 +5163,9 @@ const fieldcraft=(()=>{
      const angle=a=>Math.asin(Math.max(-1,Math.min(1,(a[5]-a[2])/len)))
      const a=angle(from)*(1-f)+angle(p)*f,run=len*Math.cos(a)
      q[2]=from[2]*(1-f)+p[2]*f
-     q[3]=t.x+run*Math.cos(t.angle);q[4]=t.y+run*Math.sin(t.angle);q[5]=q[2]+len*Math.sin(a)
+     // It keeps moving sideways at an even speed while it falls.
+     q[0]=from[0]*(1-u)+p[0]*u;q[1]=from[1]*(1-u)+p[1]*u
+     q[3]=q[0]+run*Math.cos(t.angle);q[4]=q[1]+run*Math.sin(t.angle);q[5]=q[2]+len*Math.sin(a)
      draw(q);continue
     }
     delete t.release
@@ -5453,6 +5630,10 @@ const fieldcraft=(()=>{
    return true
   }
   if(tree?.wood?.loose)return beamKey('KeyF')
+  if(!tree&&globalThis.collapse){
+   const {u,v,w,ox,oy,oz}=forge.shovelRay()
+   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true};return true}
+  }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
    if(c?.[248]===1&&!snake){
@@ -5672,7 +5853,7 @@ const fieldcraft=(()=>{
    return {name:titles[area]||area,children,examples,art:()=>craftPicture(covers[area]),note:children.length+' recipes'}
   })
   function labelForTool(key,name){return key==='torches'?'Two torches · Slot 4':name+' equipped'}
-  if(globalThis.gear)items.push({name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
+  if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
   if(supply())items.push({name:'Wood type',icon:'tree',note:'Choose for next build',
    children:woodNames.map((name,i)=>({name,art:'<svg viewBox="0 0 80 64"><circle cx="40" cy="32" r="29" fill="'+tones[i]+'"/><circle cx="40" cy="32" r="22" fill="#ffd58e"/><circle cx="40" cy="32" r="14" stroke="#ab6843" stroke-width="4" fill="none"/><circle cx="40" cy="32" r="5" fill="#ab6843"/></svg>',disabled:!unlimited()&&!bins[i],
@@ -5768,10 +5949,12 @@ const fieldcraft=(()=>{
    if(!button.hidden)items.push({key:id,name:$(label||id).textContent,icon,disabled:button.disabled,
     note:button.disabled?'Check campsite or supplies':'Use',choose:()=>button.click()})
   }
-  if(globalThis.gear)items.push({name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
+  if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
-  const food=globalThis.garden?.food?.()
-  if(food)items.push(food)
+  const food=globalThis.garden?.food?.(),farm=globalThis.farmland?.foods?.()||[]
+  if(farm.length)items.push({name:'Harvest',art:farm[0].art,note:farm.length+(farm.length===1?' crop':' crops')+' to eat or brew',
+   children:[...food?[{...food,name:'From your garden'}]:[],...farm]})
+  else if(food)items.push(food)
   if(requested?.gem!=null){
    itemDial.show({title:'Gems',items:items[2].children,at:requested.gem,exit:()=>packDial()})
    return
@@ -6007,10 +6190,10 @@ const fieldcraft=(()=>{
    if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
    lastSculpt=s.time;flashAt=s.time
    if(audio)trailSound('rock',.82)
-   // One held stroke brings down one building.
+   // One held stroke brings down one building or street thing.
    if(felled)return false
    const struck=collapse.strike(hit.wall,.6,true)
-   felled=!!m.metroLost?.(hit.wall.lot)
+   felled=collapse.finished(hit.wall)
    return struck
   }
   if(hit.area)return removeArea(hit.area,repeat)
@@ -6283,7 +6466,7 @@ const fieldcraft=(()=>{
   // A building in the way takes the beam itself, in every mode.
   const wall=!fire&&globalThis.collapse?.aim(from,ray,Math.min(60,target?reach:limit))
   if(wall){
-   target={wall,mode:trail.beamMode,label:'Building',data:[-1]}
+   target={wall,mode:trail.beamMode,label:collapse.title(wall),data:[-1]}
    hits.clear()
    if(firing&&trail.sweeping)removeTarget(true,true)
   }
@@ -6560,6 +6743,7 @@ const fieldcraft=(()=>{
    return
   }
   if(key==='cancel'&&item){
+   if(letGo())return
    postLock=null
    if(moving)beamKey('Backspace')
    else if(Number.isInteger(item.cost)&&item.cost>0&&item.cost<=(supplies[item.kind-1]?.[2]||4)){
@@ -6656,7 +6840,7 @@ const fieldcraft=(()=>{
   if(haul)return !nudge&&haulKey('place')
   if(!nudge&&globalThis.fieldItems?.holding)return !!globalThis.fieldItems.grab()
   if(!nudge&&haulable(focus))return liftTree(focus)
-  if(!carrying()&&focus?.stage!==3)return !nudge&&!!globalThis.fieldItems?.grab?.()
+  if(!carrying()&&focus?.stage!==3)return !nudge&&!!(globalThis.fieldItems?.grab?.()||globalThis.farmland?.use?.())
   if(nudge&&(carrying()||focus.loose||focus.board))return false
   if(!axeOut())trail.select(0)
   if(carrying()&&!preview)return true
@@ -6847,7 +7031,7 @@ const fieldcraft=(()=>{
   }
   let html='',extra='',title='',hint='',actions=''
   if(haul){
-   html=row('<strong>Whole tree · '+(haul.t.h-haul.t.cut).toFixed(1)+' m</strong><span>'+(haul.problem||'Walk to move it')+'</span>'+button('cancel','Put back'),'summary')
+   html=row('<strong>Whole tree · '+(haul.t.h-haul.t.cut).toFixed(1)+' m</strong><span>'+(haul.problem||'Walk to move it')+'</span>'+button('cancel','Let go'),'summary')
    actions=button('turn',(gamepad?'':'X · ')+'Turn','turn')+buildButton('KeyF',(gamepad?'<kbd>'+pad.legend('RT')+'</kbd>':'F · ')+'Set down','place',!haul.problem)
   }else if(haulable(focus)&&!marked){
    html='<strong>Felled tree · '+(focus.h-focus.cut).toFixed(1)+' m</strong>'
@@ -6910,7 +7094,7 @@ const fieldcraft=(()=>{
    if(preview.rack)hint='Walk up to store · '+preview.rack.loads.length+' / '+preview.rack.capacity
    if(preview.problem)hint=preview.problem
    if(item.room){title=(item.room.n===1?'Close square':'Square')+' · '+item.room.cost+' logs / '+countLabel();hint=preview.problem||(item.room.n===1?'Both ends fit · 180°':'Four walls fit')}
-   html=row('<strong>'+title+'</strong><span>'+hint+'</span>'+button('toggleRun',(s.wings||s.swim?'Boost':'Run')+(pad.running?' ✓':''),null,pad.running)+button('cancel',moving||item.cost?'Cancel':'Stow'),'summary')
+   html=row('<strong>'+title+'</strong><span>'+hint+'</span>'+button('toggleRun',(s.wings||s.swim?'Boost':'Run')+(pad.running?' ✓':''),null,pad.running)+button('cancel',solidGrip(item)?'Let go':moving||item.cost?'Cancel':'Stow'),'summary')
    if(postLock){
     actions=button('below','↓ Lower')+button('above','↑ Raise')+button('postLock',gamepad?'Unlock':'J · Unlock')+button('KeyF',preview.wallFit?'Fit wall':'Fit both','join',true)
    }else if(item.pin){
@@ -7158,6 +7342,9 @@ const fieldcraft=(()=>{
   if(player!==s){travel();player=s}
   flyTorch()
   const on=eligible()
+  if(on&&!paused){
+   followTower(Math.max(0,Math.min(.1,s.time-(trace.at(-1)?.t??s.time))));traceHand()
+  }
   woodStep(s.time)
   const minutes=Math.floor(p.solar.hour*60)
   clock=String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
@@ -7282,13 +7469,15 @@ const fieldcraft=(()=>{
   return {kit:moving?'':kitOf(b),post:vertical&&!moving,plank:b.kind===1,copy:!!moving?.copy,walls:!!moving?.walls,
    room:!!moving?.room,project:moving?.project?.project||'',door:!!preview?.doorFit,problem:preview?.problem||moving?.project?.problem||''}
  }
- return {prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ // A short reach toward something picked by hand.
+ const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
+ return {prepareImpact:()=>dynamics?.flush(true),reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=3.2&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
   return siteHint
  },prepareWood,collectBrush,inspectText,awardSample,undoSample,get rockHint(){
-   const name=inspectText(4.5).split(' · ')[0]
-   if((!name||name==='Built surface'||name==='Timber')&&hitBuilding(true))return 'Building · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to break':'Craft pickaxe in backpack')
+   const name=inspectText(4.5).split(' · ')[0];let struck
+   if((!name||name==='Built surface'||name==='Timber')&&(struck=hitBuilding(true)))return collapse.title(struck)+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(struck.thing?.state>=0?' to clear':' to break'):'Craft pickaxe in backpack')
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')
@@ -7325,6 +7514,6 @@ const fieldcraft=(()=>{
    return tree?.wood?.group?(tree.single?'One piece':'Group'):tree?.wood?'Cut':'Chop'
   },
   get placementItem(){return haul||carrying()},get bindPending(){return !!binder?.pending},
-  get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
+  handVelocity,letGo,get canBuildUp(){return !!tower&&!carrying()},buildUp,stopBuildUp(){tower=null},get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
   modifiers,sawKey,sizeEraser,eraseSizes,get eraseRadius(){return eraseSizes[eraseSize]},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
 })()

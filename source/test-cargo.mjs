@@ -136,6 +136,34 @@ assert.equal(rows.length,1)
 assert(!rows[0].cargo&&rows[0].y>p.y+1.5)
 assert.equal(c.items('shelf').length+JSON.parse(data.get('perigee.cargo.v1')).items.length,80)
 console.log('Loose field object retains identity after flight and reload')
+// Let go: the thing keeps the speed of the hand and does not return.
+const only=()=>JSON.parse(storage.getItem(loose)).items[0]
+const glide=(east,turn=0)=>{for(let i=0;i<20;i++){s.time+=1/60;p.x+=east/60;s.yaw+=turn/60;s.east=east;frame(0);populate()}}
+for(const [east,turn,leave] of [[0,0,'back'],[4,0,'back'],[0,3,'back'],[4,0,'ride']]){
+ at(place.bay,0,.96)
+ storage.setItem(loose,JSON.stringify({items:[{id:0,type:0,kind:2,scale:1,x:p.x,y:p.y+1.2,z:s.feet,yaw:0}]}))
+ c=load();field();populate()
+ const from=p.y+1.2
+ assert(env.fieldItems.use());s.tilt=.3;game.kit.handVelocity();glide(east,turn)
+ assert(env.fieldItems.holding)
+ const hand=[p.x+.62*Math.sin(s.yaw),p.y+.62*Math.cos(s.yaw)],yaw=s.yaw
+ if(leave==='back')assert(env.fieldItems.letGo())
+ else{s.rover={};populate();s.rover=null}
+ assert(!env.fieldItems.holding,leave);Object.assign(s,{east:0})
+ step(4)
+ const o=only(),d=[o.x-hand[0],o.y-hand[1]]
+ assert(!o.cargo,'at rest')
+ if(!east&&!turn)assert(Math.hypot(...d)<.1&&Math.abs(o.y-from)>.3,'drops from the hand')
+ else assert((turn?d[0]*Math.cos(yaw)-d[1]*Math.sin(yaw):d[0])>.5,leave+' '+d)
+}
+// Groceries too.
+{
+ at(place.shelves[c.items('shelf')[0]]);const id=c.items('shelf')[0]
+ assert(c.use());step();at(place.bay);s.tilt=.2
+ assert(!c.letGo.length&&c.letGo());assert.equal(c.holding,null);step(3)
+ assert.equal(locate(id).place,'ground');assert(!c.letGo(),'empty hands')
+}
+console.log('Rocks and groceries drop or fly on when let go')
 // Existing timber dynamics own mass, impact, rolling, rest and persistence.
 game.at(0,-36)
 Object.assign(s,{yaw:0,tilt:0,feet:0})

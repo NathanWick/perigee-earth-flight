@@ -24,14 +24,19 @@ globalThis.blastModel=(()=>{
   const climb=(nuclear?155:120)*(size/1100)**.7
   const rise=climb*85*(1-Math.exp(-t/85))*(1-Math.exp(-(t+.02)/(2.2*pace+.5)))
   const ball=size*(nuclear?.78:.72)*(1-Math.exp(-1.9*(t/(1.1*pace+.12))**.5))
-  const cap=ball+.25*rise,turn=ramp(1.5*pace,9*pace+2,t)
+  const burst=q.burst||0,cap=ball+.25*rise,turn=ramp(1.5*pace,9*pace+2,t)
   const cool=nuclear?15*pace+3:9*pace+.9
   const heat=Math.exp(-t/cool),pulse=nuclear?Math.exp(-t/.022)*1.2+.5*Math.exp(-t/peak)+2*(t/peak)**2/(1+(t/peak)**3.1):1.7*Math.exp(-t/(.35+pace))
   const end=life(q),fade=1-ramp(end*.62,end,t)
   const speed=1.75*Math.sqrt(r*9.81)
-  return {nuclear,t,r,size,pace,peak,rise,ball,cap,turn,heat,pulse,fade,
+  // Seconds until the front of an air burst reaches the ground.
+  const reach=burst/343
+  return {nuclear,t,r,size,pace,peak,burst,rise:burst+rise,ball,
+   // How far the dust under it has been drawn up toward the cloud.
+   dustTop:burst?(burst+rise)*ramp(reach+.2,reach+5*pace+2,t):1e9,
+   cap,turn,heat,pulse,fade,
    floor:Math.max(0,.1*size*(1-turn)),
-   skirt:size*(.75+2.1*(1-Math.exp(-t/(13*pace+4))))*(1-Math.exp(-t/(.9*pace+.1))),
+   skirt:size*(.75+2.1*(1-Math.exp(-t/(13*pace+4))))*(1-Math.exp(-t/(.9*pace+.1)))*(burst?ramp(.7*reach,reach+1.5,t):1),
    skirtHeight:size*(.05+.17*(1-Math.exp(-t/(4*pace+.5)))),
    // Rock thrown from an impact flies as one spreading, falling curtain.
    curtain:nuclear?0:ramp(0,.12,t)*(1-ramp(1.45*speed/9.81,2.1*speed/9.81,t)),
@@ -79,7 +84,7 @@ globalThis.blastPass=(gl,small)=>{
   uniform vec4 curtain;  // strength, reach, height, crater radius
   uniform vec3 flow;     // roll of the ring, climb of the stem, seed
   uniform vec2 air;      // haze per metre, wet
-  uniform float steps;
+  uniform float steps,dustTop;
   float billow(vec3 p){return textureLod(noise,p,0.).r;}
   float soft(vec3 p){return textureLod(noise,p,0.).g;}
   void main(){
@@ -109,7 +114,7 @@ globalThis.blastPass=(gl,small)=>{
     float cap=min(ring,mix(ring,dome,turn));
     // A stem that narrows in the middle and opens at both ends.
     float waist=S*(.17+.11*fire.z)+.30*S*exp(-p.z/(.22*S))+.36*tube*smoothstep(.45,1.02,k);
-    float stem=max(rho-waist,max(p.z-H,-p.z-.2*S));
+    float stem=max(rho-waist,max(p.z-min(H,dustTop),-p.z-.2*S));
     // Dust rolls outward along the ground with a thick, rounded edge.
     float along=rho/max(foot.x,1.);
     float roll=foot.y*(.38+.85*smoothstep(.3,.85,along))*sqrt(max(1.-pow(along,5.),0.));
@@ -284,6 +289,7 @@ globalThis.blastPass=(gl,small)=>{
   uniform vec4 front[${MAX}];   // strength, thickness, height, condensation radius
   uniform vec2 veil[${MAX}];    // condensation strength, wet
   uniform vec4 ground[${RING}];  // height of the land under each front
+  uniform float lift[${MAX}];    // height of the burst over ground zero
   uniform vec4 mood;            // dazzle, dust in the air around the eye, clock, shadows
   uniform vec2 pixelSize;
   uniform vec2 area;            // used part of the copy
@@ -313,7 +319,7 @@ globalThis.blastPass=(gl,small)=>{
      vec3 side=(ray*along-z.xyz)/max(miss,1.);
      vec3 screen=side*axes;
      bend+=screen.xy*rim*front[k].x*.022/lens;
-     lip+=rim*front[k].x*step(-.02*z.w,(ray*along-z.xyz).z);
+     lip+=rim*front[k].x*step(-.02*z.w-lift[k],(ray*along-z.xyz).z);
     }
    }
    vec3 src=scene(uv+bend),col=src;
@@ -383,7 +389,7 @@ globalThis.blastPass=(gl,small)=>{
        float curl=textureLod(noise,hit/R2*1.1,0.).r*.6+textureLod(noise,hit/R2*2.9,0.).g*.4;
        float shell=(2.*s-2.*sqrt(in2))/(R2*.75);
        float seenPart=clamp((a1-a0)/max(2.*s,1.),0.,1.);
-       float amount=clamp(shell,0.,1.)*seenPart*veil[k].x*smoothstep(.30,.72,curl+.18*veil[k].y+.10)*smoothstep(-.02,.10,hit.z/R2);
+       float amount=clamp(shell,0.,1.)*seenPart*veil[k].x*smoothstep(.30,.72,curl+.18*veil[k].y+.10)*smoothstep(-.02,.10,(hit.z+lift[k])/R2);
        col=mix(col,vec3(.93,.95,.97)*(ambient*.9+.08)+shine[k].rgb*.25,min(.86,amount));
       }
      }
@@ -401,12 +407,14 @@ globalThis.blastPass=(gl,small)=>{
     }
     // And the rolling wall of it, standing at the front.
     float a=dot(ray.xy,ray.xy),b=dot(z.xy,ray.xy),c=dot(z.xy,z.xy);
+    float G=sqrt(max(z.w*z.w-lift[k]*lift[k],0.));
+    if(G<3.)continue;
     for(int side=1;side>=0;side--)for(int j=1;j>=0;j--){
-     float R2=z.w-float(j)*f.y*.55,q=b*b-a*(c-R2*R2);
+     float R2=G-float(j)*f.y*.55,q=b*b-a*(c-R2*R2);
      if(q<=0.)continue;
      float t=(b+(side==1?1.:-1.)*sqrt(q))/max(a,1e-6);
      if(t<=1.||t>d+f.y*.3)continue;
-     vec3 hit=ray*t-z.xyz;
+     vec3 hit=ray*t-z.xyz+vec3(0.,0.,lift[k]);
      float g=level(k,hit.xy),tall=f.z*(j==0?.75:1.15),u=(hit.z-g)/tall;
      if(u>1.6||u<-3.)continue;
      vec2 dir=hit.xy/R2;
@@ -582,7 +590,7 @@ globalThis.blastPass=(gl,small)=>{
    gl.uniform1i(at.count,busy.count);gl.uniform3fv(at.ambient,ambient);gl.uniform3fv(at.dust,view.dust)
    for(const k of ['lamp','shine','glare','zero','front'])gl.uniform4fv(at[k+'[0]'],busy[k])
    for(const k of ['extent','veil'])gl.uniform2fv(at[k+'[0]'],busy[k])
-   gl.uniform4fv(at['ground[0]'],busy.ground);gl.uniform4fv(at.mood,busy.mood)
+   gl.uniform1fv(at['lift[0]'],busy.lift);gl.uniform4fv(at['ground[0]'],busy.ground);gl.uniform4fv(at.mood,busy.mood)
    gl.drawArrays(gl.TRIANGLES,0,3)
    bind(LAYERS,gl.TEXTURE_3D,null);bind(PHOTO,gl.TEXTURE_2D,null);bind(DEPTH,gl.TEXTURE_2D,null)
   }
@@ -626,7 +634,7 @@ globalThis.blastPass=(gl,small)=>{
    gl.uniform4f(at.curtain,b.curtain,b.throwOut,Math.max(1,b.throwUp),b.nuclear?0:b.r)
    const seed=b.q.x*.0137+b.q.y*.0071
    gl.uniform3f(at.flow,2.6*Math.log1p(b.t/(3.2*b.pace+1.2)),.42*Math.log1p(b.t/3)+.006*b.t,seed-Math.floor(seed))
-   gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.steps,lite?34:72)
+   gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.steps,lite?34:72);gl.uniform1f(at.dustTop,b.dustTop)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h)
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);clip(w,h,4)
@@ -641,7 +649,7 @@ globalThis.blastPass=(gl,small)=>{
   return true
  }
  const data={lamp:new Float32Array(4*MAX),shine:new Float32Array(4*MAX),glare:new Float32Array(4*MAX),extent:new Float32Array(2*MAX),
-  zero:new Float32Array(4*MAX),front:new Float32Array(4*MAX),veil:new Float32Array(2*MAX),ground:new Float32Array(RING*MAX),mood:new Float32Array(4)}
+  zero:new Float32Array(4*MAX),front:new Float32Array(4*MAX),veil:new Float32Array(2*MAX),lift:new Float32Array(MAX),ground:new Float32Array(RING*MAX),mood:new Float32Array(4)}
  // Light and front of the strongest blasts, or null once they no longer
  // change the scene.
  function lights(all,{axes,lens,soft,above,level,clock}){
@@ -673,7 +681,7 @@ globalThis.blastPass=(gl,small)=>{
    out.glare.set(front?[dot(axes,0,at)/(depth*lens[0])*.5+.5,dot(axes,3,at)/(depth*lens[1])*.5+.5,Math.max(1,depth-size),0]:[0,0,0,0],4*i)
    out.extent.set(front?[.5*size/(depth*lens[0]),.5*size/(depth*lens[1])]:[0,0],2*i)
    const wide=Math.min(140,7+.035*F),tall=Math.min(95,6+.026*F)*Math.sqrt(Math.max(.05,force))
-   out.zero.set([...b.at,F],4*i);out.front.set([force*(above?.6:1),wide,tall,b.size*(1.05+.42*b.t/(b.pace+.3))],4*i)
+   out.lift[i]=b.burst;out.zero.set([b.at[0],b.at[1],b.at[2]+b.burst,F],4*i);out.front.set([force*(above?.6:1),wide,tall,b.size*(1.05+.42*b.t/(b.pace+.3))],4*i)
    out.veil.set([force?b.mist:0,q.wet?1:0],2*i)
    if(force&&q.ring)q.ring.forEach((z,j)=>out.ground[4*j+i]=z)
    if(power>.01||force||b.mist>.004)any=true

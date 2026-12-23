@@ -40,7 +40,7 @@ console.log('Fireball, double pulse, climb and fade passed')
 }
 
 const started=[],param=()=>({value:0,setValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(v){this.target=v}})
-const node=()=>({gain:param(),frequency:param(),playbackRate:param(),connect(){},disconnect(){},start(t){started.push({at:t,node:this})}})
+const node=()=>({gain:param(),frequency:param(),playbackRate:param(),Q:param(),connect(){},disconnect(){},start(t){started.push({at:t,node:this})}})
 const ac={currentTime:5,sampleRate:48000,createGain:node,createBufferSource:node,createBiquadFilter:node,
  createBuffer(n,size,rate){const ch=Array.from({length:n},()=>new Float32Array(size));return {length:size,sampleRate:rate,getChannelData:c=>ch[c]}}}
 const energy=(b,from,to)=>{let e=0;for(let c=0;c<2;c++){const a=b.getChannelData(c);for(let i=from*b.sampleRate|0;i<to*b.sampleRate;i++)e+=a[i]*a[i]}return e/(to-from)}
@@ -62,6 +62,18 @@ play('meteor',9000);assert.equal(blastAudio.deafness(ac.currentTime),0,'a distan
 started.length=0;blastAudio.play(ac,'meteor',{power:3,range:900,level:1},{})
 assert.equal(started.length,2,'a burst of arrivals shares one shower')
 blastAudio.fade(ac)
+{
+ // The aircraft is one pair of loops, however often the mixer asks.
+ const stops=[];started.length=0
+ const make=ac.createBufferSource;ac.createBufferSource=()=>({...make(),stop(t){stops.push(t)}})
+ const at={range:900,away:-60,behind:-.9,pan:-.4,left:40,count:1}
+ for(let i=0;i<20;i++){ac.currentTime+=.08;blastAudio.flyby(ac,at,{})}
+ assert.equal(started.length,2);assert(started.every(q=>q.node.loop&&q.node.playbackRate.target>1.1),'higher on the way in')
+ blastAudio.flyby(ac,{...at,away:60,behind:.9},{});assert(started[0].node.playbackRate.target<.9,'lower on the way out')
+ blastAudio.flyby(ac,null,{});blastAudio.flyby(ac,null,{});assert.equal(stops.length,2,'and it ends')
+ for(const {node} of started)for(let c=0;c<2;c++){const a=node.buffer.getChannelData(c);assert(Math.abs(a[0]-a.at(-1))<.35,'no click where the loop closes')}
+ ac.createBufferSource=make
+}
 console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
 
 // The camera shake is a view, never a movement, and it always ends.
@@ -81,7 +93,7 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
   for(const v of p.basis)assert(Math.abs(Math.hypot(...v)-1)<1e-9)
   return Math.acos(Math.min(1,p.basis[2][1]))}
  const launch=()=>{
-  api.stop();api.setup(true);api.select(1);api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>{});api.arrival();buzzes.length=0
+  api.stop();api.setup(true);api.select(1);api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>api.commit());api.arrival();buzzes.length=0
  }
  const watch=seconds=>{let most=0;for(let i=0;i<seconds*60;i++){api.step(s,1/60);most=Math.max(most,tilt())}return most}
  launch()
@@ -93,12 +105,46 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
  assert.equal(buzzes.filter(b=>!b[1]).length,1)
  watch(9);assert.equal(tilt(),0,'steady again')
  // An asteroid turns to light on contact too, weaker than a bomb.
- api.stop();api.setup(true);api.select(0);here=[415,-300];api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>{});api.arrival()
+ api.stop();api.setup(true);api.select(0);here=[415,-300];api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>api.commit());api.arrival()
  for(let i=0;i<9000&&!(api.blasts()[0]?.time>=0);i++)api.step(s,1/60)
  lit.length=0;api.exposure({walk:true,h:1.72,basis:[null,null,[0,1,0]]})
  assert(lit[0]>.2&&lit[0]<.85,'impact flash '+lit[0]);here=[415,-1250]
- get('eventFlash').onclick();launch();assert.equal(watch(26),0,'Soft flash keeps the view still')
+ get('eventFlash').onclick();launch();assert.equal(watch(34),0,'Soft flash keeps the view still')
  assert.equal(buzzes.length,0,'and the controller')
- get('eventFlash').onclick();launch();assert(watch(26)>.01,'and the setting turns back')
+ get('eventFlash').onclick();launch();assert(watch(34)>.01,'and the setting turns back')
+ // Bombs burst in clear air, on a plain and against the steepest slopes.
+ // The aircraft clears the ridges, is heard coming, passes and goes.
+ get('eventFlash').onclick()
+ const slopes=[]
+ for(let x=-9000;x<=9000;x+=600)for(let y=-9000;y<=9000;y+=600){
+  const z=m.terrainLevel(x,y),drop=Math.max(...[[250,0],[-250,0],[0,250],[0,-250]].map(([a,b])=>m.terrainLevel(x+a,y+b)-z))
+  slopes.push([drop,x,y])
+ }
+ let bursts=0
+ slopes.sort((a,b)=>b[0]-a[0]);assert(slopes[0][0]>150,'a real mountain side')
+ for(const [,x,y] of [...slopes.slice(0,8),[0,415,0]])for(const side of [-1,1]){
+  here=[x,y+side*1500];api.stop();api.setup(true);api.select(1)
+  let refused=false;api.pick([x,y],()=>refused=true,()=>{});if(refused||!api.locked)continue
+  api.pick(here,()=>refused=true,()=>api.commit());if(refused)continue
+  api.arrival()
+  let q,near=Infinity,least=Infinity,coming=0,going=0
+  for(let i=0;i<60*90&&!(q?.time>48);i++){
+   api.step(s,1/60);q??=api.blasts()[0]
+   if(i%6)continue
+   const a=api.aircraft();if(!a)continue;assert(Number.isFinite(a.range+a.away+a.pan)&&Math.abs(a.pan)<=1)
+   if(!i)near=a.range
+   least=Math.min(least,a.range);if(a.away<-20)coming++;if(a.away>20)going++
+  }
+  assert(q.burst>=90,'height of burst '+q.burst+' at '+[x,y])
+  for(let k=0;k<24;k++)for(const d of [30,60]){
+   const a=k*Math.PI/12
+   assert(m.terrainLevel(q.x+d*Math.sin(a),q.y+d*Math.cos(a))<q.z+q.burst,'open air around the burst')
+  }
+  assert(going>20&&least>150,'the aircraft leaves '+[going,coming,least|0,near|0,x,y,side,q.burst|0])
+  if(side<0)assert(coming>0||near>least+100,'and was heard coming')
+  bursts++
+ }
+ assert(bursts>=10,'most sites are open')
 }
 console.log('Ground shudder, shock and soft setting passed')
+

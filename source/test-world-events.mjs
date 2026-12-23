@@ -35,7 +35,7 @@ const dry=[415,0],sea=[-1100000,0]
 function choose(site=dry,d=40){
  next=[site[0],site[1]-d];s.third=true
  const before=descended
- const point=xy=>api.pick(xy,assert.fail,()=>descended++)
+ const point=xy=>api.pick(xy,assert.fail,()=>{descended++;api.commit()})
  point(site)
  assert(api.locked&&!api.active)
  assert.equal(descended,before)
@@ -135,7 +135,7 @@ assert(m.waterWork()>0)
 for(let i=0;i<35;i++)m.flowStep(.1)
 assert(Math.abs(m.surgeVolume())<.1)
 reset();select();$('eventHarm').onclick()
-choose();advance(1)
+choose();advance(7)
 const aircraft=poses.at(-1)
 assert.equal(aircraft[0],2)
 assert.equal(aircraft[6],aircraft[9],'payload aboard')
@@ -153,7 +153,7 @@ assert(falling[5]>planes.at(-1)[0],'the plane continues past the descending load
 assert(falling[5]<aircraft[5]&&falling[6]<aircraft[6]&&falling[6]>0)
 assert.equal(hits,0)
 advance(-falling[8]);assert.equal(hits,0)
-advance(.3);advance(.3);assert.equal(hits,1)
+advance(.3);assert.equal(hits,0,'the front needs time to come down');advance(2.2);assert.equal(hits,1)
 assert(planes.at(-1)[0]<0,'aircraft continues beyond the target')
 const booms=()=>sounds.filter(a=>a[0]==='nuclear').length
 const watch=direction=>api.exposure({walk:true,h:1.72,basis:[null,null,[0,direction,0]]})
@@ -223,8 +223,9 @@ assert(api.active&&globalThis.wildfire.burning>20,'trees carry the fire outwards
 assert(changes>old&&changes<=old+24,'burnt ground is saved in batches')
 assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'),'a growing fire feeds smoke')
 s.rain=1;assert.throws(()=>{for(let i=0;i<160;i++)advance(.25)},/Rain/);advance(1.1);assert(!api.active);s.rain=0
-air.step(180,s,m)
-assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=180),'quenching does not erase downwind smoke')
+// The smallest smoke lives 79 seconds, a forest fire's seven minutes.
+air.step(45,s,m)
+assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=45),'quenching does not erase downwind smoke')
 reset();choose([415,100]);for(let i=0;i<24;i++)advance(.5)
 assert.equal(changes>0&&globalThis.wildfire.burning,0,'bare ground has nothing to burn')
 advance(12);advance(12);assert(!api.active)
@@ -321,11 +322,13 @@ assert.equal($('eventName').textContent,previous)
 api.pad({12:true},assert.fail);assert.notEqual($('eventForce').textContent,force)
 api.pad({13:true},assert.fail);assert.equal($('eventForce').textContent,force)
 choose()
-api.pick(dry,assert.fail,assert.fail)
-assert(api.locked&&!api.active,'new lookout replaces a frozen previous event')
+descended=0
+api.pick([9000,0],assert.fail,assert.fail)
+assert(api.locked&&api.active&&!api.planning,'going to watch keeps what is happening')
+api.pick([9000,0],assert.fail,()=>descended++);assert.equal(descended,1)
 api.pad({1:true},assert.fail)
-choose();api.pad({3:true},assert.fail)
-assert(!api.active&&!api.locked)
+assert(!api.locked&&api.active)
+api.stop();assert(!api.active&&!api.locked)
 
 // Fixed random draws give a 25th-minute attempt 3050 m north of the
 // observer. Use a real hillside, including the bank, roads and wet mask.
@@ -368,13 +371,13 @@ const mapStartCount=craters.length
 api.pad({2:true},assert.fail)
 assert(api.active&&!api.locked)
 const whole=-poses.at(-1)[8]
-advance(4)
+advance(.8)
 assert.equal(craters.length,mapStartCount)
 raised=poses.at(-1)[3]+poses.at(-1)[6]-10
 advance(1)
-assert(whole>5)
+assert(whole>2&&whole<=3.01,'from above it comes as quickly as a cast')
 assert.equal(craters.length,mapStartCount+1)
-assert(Math.abs(craters.at(-1)[1]-dry[1])>10,'interception must shift the strike')
+assert(Math.abs(craters.at(-1)[1]-dry[1])>.3,'interception must shift the strike')
 assert.equal(poses.at(-1)[3],raised)
 assert.equal(s.yaw,.15)
 assert.equal(s.tilt,.65)
@@ -383,31 +386,93 @@ assert.equal(craters.length,mapStartCount+1)
 console.log('Airborne map launch, late surface interception and no duplicate crater passed')
 
 raised=-Infinity
-reset()
-api.select(1)
-const begin=craters.length
-api.pick(dry,assert.fail,assert.fail)
-assert(api.canStage)
-api.pad({3:true})
-assert(api.picking&&!api.locked&&!api.active)
-assert(api.back()&&api.locked)
-$('eventAdd').onclick()
-api.select(1)
-api.pick([6000,0],assert.fail,assert.fail)
-api.pad({3:true})
-api.select(0)
-api.pick([11000,0],assert.fail,assert.fail)
-assert.equal(craters.length,begin)
-const flights=planes.length
-$('eventMap').onclick()
-assert.equal(planes.length,flights+2)
-assert.equal(poses.at(-1)[0],1)
-assert.deepEqual(extras.slice(-2).map(body=>body[0]),[415,6000])
-for(let i=0;i<125&&api.active;i++)advance(1)
-assert(!api.active)
-assert.deepEqual(craters.slice(begin).map(c=>c[0]).sort((a,b)=>a-b),[415,6000,11000])
-assert(air.state().clouds.some(c=>c.source==='meteor'&&c.x0===11000))
-console.log('Mixed map plan launches two aircraft and a meteor together, persists smoke and edits each site once')
+// Any mix of disasters waits on the map, survives a visit to another menu,
+// and starts together or one by one only once the player has arrived.
+function lineUp(...list){
+ reset();api.forget();s.walk=true;s.third=false
+ for(const [kind,...at] of list){api.select(kind);assert(api.add(at,assert.fail))}
+}
+const ground=()=>{assert(api.commit());next=[8000,-6000];api.arrival()}
+{
+ lineUp([1,415,0],[1,6000,0],[0,11000,0])
+ const begin=craters.length,flights=planes.length
+ api.setup(false);api.setup(true);assert.equal(api.planning,3,'menus keep the plan')
+ api.select(5);assert(api.add([20000,0],assert.fail));api.select(7)
+ let why='';assert(!api.add([22000,0],t=>why=t));assert.match(why,/One storm/)
+ assert.equal(api.unplan(),'Tornado')
+ api.select(1);assert(!api.cast(dry,assert.fail),'nothing goes off while a plan waits')
+ assert.equal(craters.length,begin)
+ api.pick(dry,assert.fail,assert.fail);assert(api.locked)
+ assert(api.back()&&!api.locked);assert.equal(api.planning,3,'back keeps the plan')
+ api.pick(dry,assert.fail,assert.fail);api.pad({2:true},assert.fail)
+ assert(api.active&&api.quick&&!api.planning)
+ assert.equal(planes.length,flights+2)
+ for(let i=0;i<125&&api.active;i++)advance(1)
+ assert(!api.active)
+ assert.deepEqual(craters.slice(begin).map(c=>c[0]),[415,6000,11000],'in the order they were placed')
+ assert(air.state().clouds.some(c=>c.source==='meteor'&&c.x0===11000))
+}
+{
+ // Two volcanoes, a quake, a storm and a meteor, watched from the ground.
+ lineUp([2,415,0],[6,3000,0],[5,5000,0],[2,9000,0],[0,12000,0])
+ const begin=craters.length,shook=quakes
+ ground()
+ assert.equal(api.activity,'5 disasters')
+ advance(5);assert.equal(craters.length,begin,'time to look around first')
+ advance(3);assert.equal(craters.length,begin+1);assert.equal(quakes,shook)
+ const face=x=>Math.atan2(x-8000,6000),off=x=>Math.abs(s.yaw-face(x))
+ assert(off(415)<.05,'looking at the first')
+ for(let i=0;i<300;i++)advance(1/60)
+ assert(off(3000)<.05,'then turning to the next, '+off(3000))
+ advance(1.2);assert.equal(quakes,shook+1)
+ advance(6);assert(s.eventStorm);assert.equal(craters.length,begin+1)
+ advance(6);assert.equal(craters.length,begin+2)
+ assert.deepEqual([poses.at(-1)[0],extras.at(-2)[10]],[3,3],'both cones smoke')
+ s.yaw+=1;advance(.1);const free=s.yaw
+ advance(6);assert.equal(craters.length,begin+3);assert.equal(s.yaw,free,'looking away stops the tour')
+ for(let i=0;i<30;i++)advance(1)
+ assert(!s.eventStorm,'the storm leaves while the impact cloud remains')
+ api.stop()
+}
+{
+ lineUp([0,415,0],[1,6000,0],[6,9000,0])
+ api.pick(dry,assert.fail,assert.fail);api.pad({15:true});assert.equal($('eventOrder').textContent,'All at once')
+ api.pad({12:true});assert.equal($('eventRate').textContent,'2× faster')
+ const begin=craters.length,shook=quakes
+ ground()
+ let first=0;for(let i=0;i<3000&&craters.length<begin+2;i++){advance(1/60);if(!first&&craters.length>begin)first=i}
+ assert(first/60>3&&first/60<10);assert.equal(craters.length,begin+2);assert.equal(quakes,shook+1,'all in the same second')
+ lineUp([0,415,0],[0,6000,0]);api.pick(dry,assert.fail,assert.fail);api.pad({14:true})
+ api.pad({13:true});assert.equal($('eventRate').textContent,'Normal speed');api.back()
+}
+{
+ // The suggested spot is dry, outside every danger, and sees something.
+ for(const list of [[[0,415,0]],[[1,6000,0]],[[2,9000,0],[5,9400,300]],[[0,415,0],[0,1400,600],[3,3600,-140]]]){
+  lineUp(...list)
+  const p=api.suggest()
+  assert(m.waterDepth(p.x,p.y)<=.05)
+  for(const [k,x,y] of list)assert(Math.hypot(p.x-x,p.y-y)>[210,3700,300,170,0,55][k],'outside '+k)
+  assert(p.h>=60&&Number.isFinite(p.h))
+  const [yaw]=api.facing(p.x,p.y);assert(Math.abs(yaw-Math.atan2(list[0][1]-p.x,list[0][2]-p.y))<1e-9)
+ }
+ reset();api.forget();assert.equal(api.suggest(),null)
+}
+{
+ // Going down replaces the player object. A running storm follows along.
+ reset();api.select(5);next=[415,-900];assert(api.cast(dry,assert.fail));advance(2);assert(s.eventStorm)
+ const was=s.eventStorm;const actor=api
+ api.adopt();assert.equal(s.eventStorm,was)
+ // A storm and an impact share the sky. A second storm takes the first one's place.
+ api.select(0);assert(api.cast([3000,0],assert.fail));advance(1);assert(s.eventStorm&&api.active)
+ api.select(7);assert(api.cast([600,0],assert.fail));advance(1);assert.equal(s.eventStorm.kind,5)
+ api.stop();assert(!s.eventStorm)
+ for(let i=0;i<8;i++){api.select(0);assert(api.add([i*3000,4000],assert.fail))}
+ let full='';assert(!api.add([0,9000],t=>full=t));assert.match(full,/full/)
+ s.body=3;assert(!api.setup(true)&&api.planning===0,'a plan stays on its own planet');delete s.body
+}
+for(let i=0;i<6&&$('eventOrder').textContent!=='One by one';i++)$('eventOrder').onclick()
+api.select(1);while($('eventCount').textContent!=='×1')api.pad({14:true})
+console.log('Plans of mixed disasters, order, camera tour, pin suggestions, overlapping weather and planet change passed')
 
 // A cast from the survey lands within seconds. Bursts overlap, the newest
 // can be called off in the air, and one undo covers every edit of a cast.
