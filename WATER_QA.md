@@ -61,6 +61,12 @@ These are accelerated game seconds. Regional flow uses a shallow advancing sheet
 
 Run `node source/bench-god-water.mjs` on an idle machine. The harness measures CPU time in the engine at 1060 × 710, with four warmup and 40 measured frames per case. At 25 m while panning during a flood, the v136 immediate path measured 27.85 ms mean and 85.08 ms p95. The v137 retained path measured 9.05 ms mean and 18.83 ms p95. The flow step itself averaged under 0.01 ms on both builds. These measurements exclude browser compositing and GPU time. Use `--immediate` for a rendering path comparison on the same build.
 
+## Reach of the wave mesh and the water map
+
+Run `node source/test-water-reach.mjs`. Waves reach 192 m on three levels. Near edits, floods and regional basins the cells are 1 m wide to 64 m, 2 m to 112 m and 4 m beyond. Elsewhere they are 2 m to 64 m and 4 m beyond. Columns outside the view are not surveyed. In continuous play the rings query the hydraulics every sixth frame. After a jump in time every column in view is current in one frame. The map spans 161 m and widens to 321 m when water nears its edge. The solver, its budget of 131,072 metre cells and the save format are the same as before.
+
+Compare any change to the rings with `node source/bench-dams.mjs` against the previous engine. Host timings drift by a third between runs. Interleave the two engines on identical frames in one process before drawing a conclusion. A version with 1 m cells to 88 m and 2 m cells beyond cost 2 to 3 ms more per frame during a breach.
+
 ## Lake shorelines and extreme zoom
 
 The water scenarios include the software shoreline test. Run `node source/test-rivers.mjs` for survey coverage. Run `python3 source/test-lake-shore.py` with Python Playwright and Chromium for GPU readback. The browser test loads the local shader and survey into an isolated page. It checks both Lake Mead banks and the interior tint at 8 m per pixel. For a visual comparison, centre the map on chart metres (−206461, 318985) at a width of 6.5 km. Check that the formerly round-ended rows join without stripes. Turn on Rivers and compare again. Walk the actual bank at ground level to inspect the original terrain.
