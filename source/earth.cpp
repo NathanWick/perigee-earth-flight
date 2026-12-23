@@ -483,6 +483,7 @@ float guard=0;
 // Contact fitting needs the far flank and the off-screen feet too.
 bool completeRig=false;
 bool quick=false,compact=false;
+#include "grove-parts.h"
 #include "walk-trees.h"
 bool riderBounds=false;
 // A retained forest contains complete trees on all sides of the eye.
@@ -1128,7 +1129,13 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;};
+// Ground colour changes with the share of canopy it stands in for. That
+// share follows the eye, so repainting it from the climate, geology and
+// river surveys touched thousands of settled samples on every rebuild.
+// Paint three fixed cases once and blend them: bare ground, the regional
+// canopy estimate and the measured crowns of the surrounding plots.
+struct Tone{V base,diffuse;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;Tone tone[3];B tones;};
 #include "regolith.h"
 float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);
@@ -1187,9 +1194,21 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // A fully submerged vertex has zero ground contribution. Retain the
   // original canopy key so exposed ground is repainted on drawdown.
   bool opaque=v.water.depth>=4.5f;
-  if(v.until<0||(!opaque&&(ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f||
-       (canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination))))||T+6<v.until){
-   v.ground=groundPaint(x,y,v.bed,canopy,fine,v.water,nullptr,local);
+  bool shift=ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f;
+  bool aged=canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination);
+  if(v.until<0||(!opaque&&(shift||aged))||T+6<v.until){
+   if(v.until<0||aged||T+6<v.until)v.tones=0;
+   const float share[3]={1-canopy,canopy*(1-local),canopy*local};
+   V base={},diffuse={};
+   for(int k=0;k<3;k++){
+    if(share[k]<=0)continue;
+    if(!(v.tones&(1<<k))){
+     v.ground=groundPaint(x,y,v.bed,k?1:0,fine,v.water,nullptr,k==2?1:0);
+     v.tone[k]={v.ground.earth.base,v.ground.earth.diffuse};v.tones|=1<<k;
+    }
+    base=base+v.tone[k].base*share[k];diffuse=diffuse+v.tone[k].diffuse*share[k];
+   }
+   v.ground.earth.base=base;v.ground.earth.diffuse=diffuse;
    v.declination=climate::declination;v.trees=grove::treeStamp;v.prints=tracks::serial;v.edit=revision;v.local=local;v.canopy=canopy;
    changed=true;deep=false;
   }
@@ -1366,6 +1385,7 @@ void terrain(bool streaming=false){
  }
  radialTerrain=false;
 }
+#include "terrain-warm.h"
 namespace strata {void mesh();}
 #include "masonry.h"
 V axisX={1,0,0},axisY={0,1,0},origin,axisZ={0,0,1};
@@ -1893,11 +1913,11 @@ void forestScene(int allowance=groveBudget){
  if(planet::barren())return;
  const int groveStart=count;
  winter::TreeLights decorations(cachedGrove&&!gpu?261000:allowance);
- raceway::markers();
- if(!shadowPass&&interaction::recording)interaction::scene[0].begin();
+ if(grovePart::part<1)raceway::markers();
+ if(!shadowPass&&interaction::recording)interaction::scene[interaction::page(1)].begin();
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
- if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
- for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
+ if(!params[131]&&grovePart::part<1){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
+ for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)if(grovePart::owns(4*i,0))pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
  float reach=treeReach()+15;
  if(regions::cleared(X,Y,reach+16))return;
  int cx=fl(X/19),cy=fl(Y/19);
@@ -1905,6 +1925,7 @@ void forestScene(int allowance=groveBudget){
  // Near rings have first claim on the frame, independent of compass
  // heading. Keep room for ground cover, moving objects and water.
  auto plot=[&](int i,int j){
+  if(!grovePart::owns(2*i,2*j))return;
   float dx=i*19+9.5f-X,dy=j*19+9.5f-Y;
   float radial=dx*dx+dy*dy;
   if(radial>reach*reach)return;
