@@ -4,8 +4,8 @@
 // new survey is needed. The distant silhouettes and the animal that
 // greets a returning player both read this one account.
 namespace away {
-// Needs repeat about once a minute. Older history has no influence
-// on the present, so replay at most this many seconds of a long absence.
+// Where an animal stands depends on its last few errands. Replay those
+// and account for the reserves spent over the rest of a long absence.
 constexpr float span=150;
 // A source that was never found cannot be used. The animal comes back
 // wanting it, and starts looking, but does not starve out of sight.
@@ -20,17 +20,22 @@ float cycle(float v,bool &met,float dt,float lo,float hi,float rise,float fall){
  u-=period*fl(u/period);met=u>=up;
  return met?hi-fall*(u-up):lo+rise*u;
 }
-float parch(int t){return t==19?.0016f:.0056f;}
+float parch(int t){return thirstRate*(t==19?.3f:1.25f);}
+void spend(Agent &o,int t,float dt){
+ if(o.ate)o.hunger=mn(mx(o.hunger,wanting),o.hunger+hungerRate*dt);
+ if(o.drank)o.thirst=mn(mx(o.thirst,wanting),o.thirst+parch(t)*dt);
+}
 void unseenNeeds(Agent &o,int t,float dt){
- o.hunger=cycle(o.hunger,o.fedAway,dt,.22f,.5f,.0038f,.13f);
+ if(o.ate)o.hunger=cycle(o.hunger,o.fedAway,dt,.05f,.5f,hungerRate,.13f);
  if(swims(t))o.thirst=mx(0,o.thirst-.16f*dt);
- else o.thirst=cycle(o.thirst,o.sippedAway,dt,.08f,.4f,parch(t)*1.3f,.16f);
+ else if(o.drank)o.thirst=cycle(o.thirst,o.sippedAway,dt,.08f,.4f,parch(t),.16f);
 }
 bool passable(Agent &o,int t,double x,double y){
  float d=dist(x-o.x,y-o.y);
  for(int i=1;i<=3;i++){
   double u=o.x+(x-o.x)*i/3,v=o.y+(y-o.y)*i/3;
-  if(!suitable(t,u,v)||waterDepth(u,v)>thirst::limitDepth(t,sizeOf(t)))return false;
+  // Along a bank the straight line can cut a corner or cross a shallow.
+  if(land(u,v)<.14f||commons::which(u,v)>=0||waterDepth(u,v)>thirst::limitDepth(t,sizeOf(t)))return false;
  }
  return openLine(o.x,o.y,x,y,d)&&!modified(__builtin_floor(x),__builtin_floor(y));
 }
@@ -56,30 +61,30 @@ void decide(Agent &o,int t,float k,const Routine &r,double x,double y,float at){
  const float stroll=(.57f+.57f*rand1(o.id+79))*mn(1.7f,mx(.32f,k))+.24f;
  const float reach=thirst::reach(t,k);
  const bool arrived=o.desire>0&&dist(o.x-o.gx,o.y-o.gy)<.12f;
- if(o.action==SeekWater&&arrived&&o.thirst>.08f){
+ if(o.action==SeekWater&&arrived){
   float a=angleOf(o.waterY-o.y,o.waterX-o.x);
-  stay(o,Drink,at,(o.thirst-.08f)/.16f+.1f);o.toward=o.look=a;return;
+  stay(o,Drink,at,mx(4,(o.thirst-.08f)/.16f));o.toward=o.look=a;return;
  }
  if(o.foodVisit&&o.action==Roam&&arrived){
   o.foodVisit=false;o.feeding=true;
-  stay(o,Eat,at,mx(1,(o.hunger-.22f)/.13f));return;
+  stay(o,Eat,at,mx(1,(o.hunger-.05f)/.13f));return;
  }
  if(o.action==Flee){stay(o,Watch,at,1.5f);return;}
  o.foodVisit=o.feeding=false;
- if(o.surveyed&&o.thirst>.4f&&waterThere(o)){
+ if(dry(o)&&waterThere(o)){
   // Stand on the near side of the water it remembers.
   float a=angleOf(o.waterY-o.y,o.waterX-o.x),d=mx(0,dist(o.waterX-o.x,o.waterY-o.y)-reach);
   double u=o.x+d*cos1(a),v=o.y+d*sin1(a);
   if(d<.12f){
-   stay(o,Drink,at,(o.thirst-.08f)/.16f+.1f);o.toward=o.look=a;return;
+   stay(o,Drink,at,mx(4,(o.thirst-.08f)/.16f));o.toward=o.look=a;return;
   }
-  if(go(o,t,SeekWater,u,v,thirst::pace(o.thirst,stroll,stroll*2,1),at)){o.toward=a;return;}
+  if(go(o,t,SeekWater,u,v,thirst::pace(thirstOf(o),stroll,stroll*2,1),at)){o.toward=a;return;}
  }
- if(o.surveyed&&o.hunger>.5f&&foodThere(o,t)){
+ if(hungry(o)&&foodThere(o,t)){
   if(dist(o.foodX-o.x,o.foodY-o.y)<.3f){
-   o.feeding=true;stay(o,Eat,at,(o.hunger-.22f)/.13f);return;
+   o.feeding=true;stay(o,Eat,at,mx(1,(o.hunger-.05f)/.13f));return;
   }
-  if(go(o,t,Roam,o.foodX,o.foodY,thirst::pace(o.hunger,stroll,stroll*2,1),at)){o.foodVisit=true;return;}
+  if(go(o,t,Roam,o.foodX,o.foodY,thirst::pace(hungerOf(o),stroll,stroll*2,1),at)){o.foodVisit=true;return;}
  }
  const float gap=dist(x-o.x,y-o.y),roll=random(o);
  const bool settle=r.asleep||r.rest>.65f;
@@ -87,7 +92,7 @@ void decide(Agent &o,int t,float k,const Routine &r,double x,double y,float at){
  if(settle||gap>mx(4,all[t].radius*.7f)){
   if(go(o,t,Home,x+random(o)-.5f,y+random(o)-.5f,stroll*1.4f,at))return;
  }else if(roll<.4f){stay(o,Rest,at,2+4*random(o));return;}
- else if(roll<.62f&&grazes(t)&&o.hunger>.26f&&thirst::pasture(o.x,o.y,t)){
+ else if(roll<.62f&&grazes(t)&&thirst::pasture(o.x,o.y,t)){
   stay(o,Eat,at,2+3*random(o));return;
  }
  const float a=random(o)*TAU,step=(.6f+random(o)*1.8f)*mn(1.7f,mx(.32f,k));
@@ -115,8 +120,7 @@ void live(Agent &o,int t,float k,const Routine &r,double x,double y){
    else o.until=from+dist(o.gx-o.x,o.gy-o.y)/o.desire+.1f;
   }else if(!pause)stay(o,o.action==Chase||o.action==Charge?Recover:Rest,from,2);
  }
- if(whole>span){from=T-span;stay(o,Rest,from,0);}
- if(!o.surveyed)unseenNeeds(o,t,whole);
+ if(whole>span){spend(o,t,whole-span);from=T-span;stay(o,Rest,from,0);}
  float yaw=o.yaw;
  for(int n=0;n<240&&from<T;n++){
   float d=dist(o.gx-o.x,o.gy-o.y);
@@ -134,12 +138,9 @@ void live(Agent &o,int t,float k,const Routine &r,double x,double y){
    o.x+=(o.gx-o.x)*(move/d);o.y+=(o.gy-o.y)*(move/d);
    o.phase+=move*2.18f/mx(.24f,k);
   }else if(o.action==Drink)yaw=o.toward;
-  if(o.surveyed){
-   if(o.action==Drink){o.thirst=mx(0,o.thirst-.16f*step);o.lastSip=from+step;o.drank=true;}
-   else o.thirst=mn(mx(o.thirst,wanting),o.thirst+parch(t)*(walking?2:1)*step);
-   if(o.action==Eat){o.hunger=mx(0,o.hunger-(o.feeding?.13f:.023f)*step);o.lastBite=from+step;o.ate=true;}
-   else o.hunger=mn(mx(o.hunger,wanting),o.hunger+.0038f*step);
-  }
+  if(o.action==Drink){o.thirst=mx(0,o.thirst-.16f*step);o.lastSip=from+step;o.drank=true;o.sips=0;}
+  if(o.action==Eat){o.hunger=mx(0,o.hunger-(o.feeding?.13f:.023f)*step);o.lastBite=from+step;o.ate=true;}
+  spend(o,t,step);
   from+=step;
  }
  const bool moving=o.desire>0&&dist(o.gx-o.x,o.gy-o.y)>.02f;
@@ -183,16 +184,21 @@ bool resume(Agent &o,int t,float k,const Routine &r,double x,double y,float yaw,
   stay(o,Rest,T,0);
  }else live(o,t,k,r,x,y);
  if(!swim&&!wing){
-  const Footpath steps(t,o,visitor);
+  // Look for open ground first. Only an animal that lives among
+  // buildings, or has just been walled in, may stand on built floors.
+  const Footpath wild(t,o,visitor,true),indoors(t,o,visitor);
   const float w=mn(.53f,.31f*k);
-  auto fits=[&](double u,double v){return steps.legal(u,v,steps.height(u,v),0,w,true);};
   double u=o.x,v=o.y;
+  auto fits=[&](double a,double b){
+   return wild.legal(a,b,wild.height(a,b),0,w,true);
+  };
   bool found=fits(u,v);
   for(int j=1;j<=40&&!found;j++){
    float a=j*2.39996f+rand1(o.id)*TAU,b=.21f+.13f*j;
    u=o.x+cos1(a)*b;v=o.y+sin1(a)*b;found=fits(u,v);
   }
   if(!found&&o.settled&&fits(o.bedX,o.bedY)){u=o.bedX;v=o.bedY;found=true;}
+  if(!found&&indoors.legal(o.x,o.y,indoors.height(o.x,o.y),0,w,true)){u=o.x;v=o.y;found=true;}
   if(!found)return false;
   if(u!=o.x||v!=o.y){o.x=u;o.y=v;if(!o.desire){o.gx=u;o.gy=v;}}
  }

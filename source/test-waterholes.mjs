@@ -28,6 +28,8 @@ function observe(t){
 }
 for(const t of [19,17]){
  const frame=observe(t),first=new Map()
+ // A drink lasts about a day. Start this herd at the end of one.
+ for(const id of frame().keys())m.seasonNeeds(id,.1,.7,0)
  let drinking=false
  for(let i=0;i<140&&!drinking;i++)for(const [id,a] of frame()){
   if(a.action!==18)continue

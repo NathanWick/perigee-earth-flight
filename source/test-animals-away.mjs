@@ -7,7 +7,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 m.worldStreams(1);m.liveFlow(1)
 c[131]=1;c[144]=2;c[170]=c[174]=1;c[177]=.6;c[178]=.8;c[173]=.35
 let time=2
-function frame(x,y,dt=.1,step=dt){
+function frame(x,y,dt=.1,step=.1){
  for(let left=dt;left>1e-6;left-=step){
   time+=Math.min(step,left)
   c.set([x,y,1.72,time,0,0,1.235,1,0,0,0,0,1,0,1,0,0])
@@ -110,24 +110,30 @@ for(const t of [10,20,12]){
  for(const id of left.keys())m.seasonNeeds(id,.45,.1,0)
  time+=6;frame(x,y,.05)
  const back=herd(t)
- for(const [id,a] of back)if(left.has(id))assert(a.hunger>.44&&a.hunger<.51,'needs were reset '+t+' '+a.hunger)
+ for(const [id,a] of back)if(left.has(id))assert(a.hunger>.2&&a.hunger<.51,'needs were reset '+t+' '+a.hunger)
  console.log('species',t,'kept needs',back.size)
 }
-// Needs keep cycling whether a distant observer draws every frame or
-// nobody looks at all. They must not settle at one shared value.
-for(const watched of [true,false]){
+// Hungry and thirsty animals see to it themselves, whether a distant
+// observer draws every frame or nobody looks at all.
+// Horses have grass here but no open water. Ducks and boar-sized waders
+// at the delta have both.
+for(const [t,need] of [[7,'hunger'],[17,'thirst'],[124,'thirst']])for(const watched of [true,false]){
+ const [x,y]=site(t)
+ frame(x,y,12)
+ const ids=[...herd(t).keys()].slice(0,8)
+ for(const id of ids)m.seasonNeeds(id,need==='hunger'?.6:.1,need==='thirst'?.6:.1,0)
+ if(watched)frame(x+165,y,120,.25);else time+=120
+ frame(x,y,.05)
+ const met=ids.map(pose).filter(o=>o&&o[need]<.4).length
+ console.log('species',t,watched?'watched from afar':'unwatched',met,'of',ids.length,'met their',need)
+ assert(ids.length&&met>=ids.length*.6)
+}
+// A drink lasts about a day, and an hour away costs only a little.
+{
  const [x,y]=site(7)
- frame(x,y,1)
- const ids=[...herd(7).keys()].slice(0,8),low=new Map(),high=new Map()
- for(let j=0;j<24;j++){
-  if(watched)frame(x+165,y,5,.25);else{time+=5;frame(x,y,.05)}
-  for(const id of ids){
-   const o=pose(id);if(!o)continue
-   low.set(id,Math.min(low.get(id)??1,o.hunger));high.set(id,Math.max(high.get(id)??0,o.hunger))
-  }
- }
- const eaten=ids.filter(id=>high.get(id)-low.get(id)>.15).length
- console.log(watched?'watched from afar':'unwatched',eaten,'of',ids.length,'got hungry and ate')
- assert(eaten>=ids.length*.7)
+ const ids=[...herd(7).keys()].slice(0,8)
+ for(const id of ids)m.seasonNeeds(id,.1,.1,0)
+ time+=3600;frame(x,y,.05)
+ for(const o of ids.map(pose))if(o)assert(o.hunger<.2&&o.thirst<.2,'drained in an hour')
 }
 console.log('Animals carried on while away')
