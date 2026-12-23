@@ -16,7 +16,7 @@ globalThis.farEffects=(()=>{
  }
  // Bombs and asteroids of God mode, and the test at sea in the Pacific.
  const blasts=()=>[...globalThis.worldEvents?.blasts?.()||[],...globalThis.crossroads?.blasts?.()||[]]
- const reach=b=>b.sea?b.size:b.cap
+ const reach=b=>b.sea?b.top:b.cap
  const turn=(m,v)=>m.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2])
  const eyeOf=p=>p.h<8200&&typeof alpine!=='undefined'?(p.anchor??alpine.height(p))*ramp(8200,4750,p.h):0
  // Points of light: fireballs, asteroids on the way in and burning ground. `grain` is what
