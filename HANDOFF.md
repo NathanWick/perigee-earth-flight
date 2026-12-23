@@ -1,11 +1,20 @@
 # No Man’s Craft
 
-## Start here · Build 243
+## Start here · Build 244
 
 - Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper and Beacon, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
 - A guardian takes about 4.5 s per step (`rate`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
 - `public/twister.js` draws the tornado as a volume from `weather::Twister` (`source/storms.h`). `girth` and `axis` in its shader mirror the mesh in `cyclone()`; change both together. Sample its noise with `textureLod`, because Windows drivers reject gradients inside the loop. It uses texture units 12 and 14, which the city shares with other texture types. Run `node source/test-twister.mjs`.
 - `shelters::draw` shapes dens, burrows, nests and hives in metres around the eye (`shelters::Site`). Planet coordinates rounded their corners to a 2 m grid far from the village. Run `node source/test-shelter-shape.mjs`.
+- The engine clock `T` is single precision. After hours of play or a fast flight the game clock grew so large that one frame no longer registered, and every animal stood still, even when struck. `engineClock` in `public/alpine.js` now hands the engine a clock that starts again every 15,360 s (64 territory rounds, the same for a whole crew), and `clockBase` in `source/nature.h` moves every remembered moment with it. A new absolute time in `minds::Agent` belongs in that list. Pass game time to the engine as a double and subtract `bonds::clockStart`, as `defeat` does. `s.time` and the save format are unchanged.
+- Under Always day, animals follow the sun on screen as well as the real one (`shownLight`), so day animals no longer sleep in full light. Night animals keep their real hours.
+- A crew mate who pauses or hides the tab stops leading the shared animals (`beat`, `leading` in `public/session.js`, `ticked` in `public/coop.js`).
+- Village residents take short walks around their post (`stroll`) and run from a blow to one of them, or to an animal within 14 m. The Threat response trial still adds sentinels, aiming and longer sight. Run `node source/test-still-herds.mjs`.
+
+## Build 242
+
+- The surface view went black on Macs while the player stood still. A still view was not drawn, only copied from a retained framebuffer into the visible one with `blitFramebuffer`. Chrome clears the visible buffer lazily after presenting it, which can wipe such a copy, so nothing was left but the black canvas behind. Build 215 had already stopped this off Apple GPUs for the same reason. The copy is gone: `background` in `public/alpine.js` draws every view in full, as it does while walking. Never blit into the default framebuffer. The overhead page (`overheadPage`) is safe, because it reaches the screen through a shader.
+- To reproduce on the old code, report an Apple renderer from `UNMASKED_RENDERER_WEBGL` and stand still. Frames that reused the retained view read back as transparent. `source/test-smooth.mjs` guards the rule.
 
 ## Build 241
 
@@ -16,10 +25,6 @@
 - Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. Shared worlds always use the first site. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
 - The dragon from build 236 stands in the middle of the new Clock Square. `perch` in `public/commons.js` gives it a small site of its own there. Keep the middle 36 m of the square clear.
 - Run `node source/test-metro.mjs`. It walks sampled buildings of every kind, rides a lift, drives both kinds of street and checks a blast.
-- The engine clock `T` is single precision. After hours of play or a fast flight the game clock grew so large that one frame no longer registered, and every animal stood still, even when struck. `engineClock` in `public/alpine.js` now hands the engine a clock that starts again every 15,360 s (64 territory rounds, the same for a whole crew), and `clockBase` in `source/nature.h` moves every remembered moment with it. A new absolute time in `minds::Agent` belongs in that list. Pass game time to the engine as a double and subtract `bonds::clockStart`, as `defeat` does. `s.time` and the save format are unchanged.
-- Under Always day, animals follow the sun on screen as well as the real one (`shownLight`), so day animals no longer sleep in full light. Night animals keep their real hours.
-- A crew mate who pauses or hides the tab stops leading the shared animals (`beat`, `leading` in `public/session.js`, `ticked` in `public/coop.js`).
-- Village residents take short walks around their post (`stroll`) and run from a blow to one of them, or to an animal within 14 m. The Threat response trial still adds sentinels, aiming and longer sight. Run `node source/test-still-herds.mjs`.
 
 ## Build 240
 
@@ -195,7 +200,7 @@
 
 ## Build 215
 
-- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. `keepsStill` in `alpine.js` now allows that copy only on Apple GPUs. Others redraw as they do while moving. Confirm on that PC before widening it.
+- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. That copy was limited to Apple GPUs here and removed for everyone in build 242.
 
 ## Build 214
 
