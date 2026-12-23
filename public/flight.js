@@ -947,7 +947,11 @@ function tick(t,early=false){
   // Keep input bounded without losing hydraulic time on a slow draw.
   const elapsed=Math.max(0,(t-lastTime)*.001);lastTime=t
   pad.poll(t)
-  if(!paused)godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
+  if(!paused){
+   const start=performance.now()
+   godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
+   globalThis.eventWatch?.sample(t,performance.now()-start)
+  }
   return
  }
  if(globalThis.earthStudio?.active){lastTime=t;pad.poll(t);if(earthStudio.active)earthStudio.render(t);return}

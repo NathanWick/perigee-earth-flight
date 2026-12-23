@@ -1143,7 +1143,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // Paint three fixed cases once and blend them: bare ground, the regional
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;Tone tone[3];B tones;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;Tone tone[3];B tones;int pass;};
 #include "regolith.h"
 float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);
@@ -1151,6 +1151,15 @@ float planet::ground(float x,float y){
  return regolith::relief(x-8192*i,y-8192*j);
 }
 Sample samples[11][76][76];
+// Water moves on every tick, but its bed is redrawn a band at a time. While
+// a sliced survey is running, a build uses the levels that survey left.
+namespace waterPass {
+struct Band{int pass;U epoch;float started,drift;int level,cursor;bool busy;};
+Band band[3];
+bool live,surveying;
+int bandOf(int level){return level<4?0:level<6?1:2;}
+bool hold(int level,int pass){return live&&!surveying&&pass&&pass>=band[bandOf(level)].pass-1;}
+}
 Sample& fetch(int level,int i,int j,float step,bool paint){
  if(regolith::active)return regolith::fetch(level,i,j,step,paint);
  watershed::Regional scope(step>=128);
@@ -1171,7 +1180,10 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  }
  if(fresh)v.excluded=0;
  U flow=0;
- if(regional||runoff::flood::used||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout))
+ const bool held=!fresh&&waterPass::hold(level,v.pass);
+ if(held)flow=v.flow;
+ else v.pass=waterPass::band[waterPass::bandOf(level)].pass;
+ if(!held&&(regional||runoff::flood::used||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
   flow=runoff::stamp(x,y,v.excluded,regional?&v.column:nullptr);
  bool changed=fresh||v.flow!=flow;
  // The water tint saturates at 4.5 m. Still update geometry on every
@@ -3223,6 +3235,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 #include "water-gauge.h"
 #include "hydraulics.h"
 #include "surface.h"
+#include "water-pass.h"
 #include "overhead.h"
 #include "software.h"
 #include "walk-raster.h"
@@ -3306,7 +3319,9 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  // of the opaque bed under it (sub-centimetre pool rise per refresh).
  // Camera movement, lighting, edits and revision changes remain immediate.
  static float bedTime;
- if(waterEpoch!=runoff::bedVersion()&&(T<bedTime||T-bedTime>=.096f||!waterEpoch||
+ waterPass::nextFrame(stream);
+ if(waterPass::live)waterEpoch=0;
+ else if(waterEpoch!=runoff::bedVersion()&&(T<bedTime||T-bedTime>=.096f||!waterEpoch||
     (!regions::active&&!runoff::movingCount&&!runoff::river::lake::previous&&!runoff::river::lake::filling()&&!runoff::reach::active))){
   waterEpoch=runoff::bedVersion();bedTime=T;changedLight=true;stored=false;batches::batch[batches::Land].valid=false;
  }

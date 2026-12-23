@@ -88,6 +88,14 @@ const alpine=(()=>{
   'Impact wave','Basin inlet','River inlet','River change','Tunnel flow','Reservoir fill','Receding water','Channel flow','Runoff']
  // Copy the read-only port. It is reused on every poll, while map
  // projections need a stable snapshot between simulation updates.
+ // Moving water reaches the ground mesh through short surveys between
+ // frames. Each redraw then waits for a change that is large enough to see.
+ function surveyWater(){
+  if(!m.waterSlice)return
+  const start=performance.now()
+  while(m.waterSlice(64)&&performance.now()-start<1.8);
+  if(typeof costScope!=='undefined'&&costScope.on)costScope.measure('Water survey',performance.now()-start)
+ }
  function waterEvents(){
   if(!m?.waterEvents)return []
   const at=m.waterEvents(),data=new Int32Array(m.memory.buffer,at,256*3)
@@ -2601,6 +2609,7 @@ const alpine=(()=>{
     fallback();earthBoot.state.switched=true
     return present(p,alpha)
    }
+   surveyWater()
    bits=m.survey()
   }else{
    const mask=m.soilView(+!!soil)
