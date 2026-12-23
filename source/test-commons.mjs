@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const data=['wild','lives','habitat','joinery','juniper','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const data=['wild','lives','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 function create(){
  return Function('$',data+';return {civic,species,profiles:lifeProfiles}')(()=>({}))
 }
@@ -48,11 +48,11 @@ for(const p of civic.byType){
 assert(new Set(civic.byType.map(p=>p.fittings.join())).size>=9)
 civic.populate(home.x,home.y,0,()=>assert.fail('distant residents should sleep'))
 checkEntry(park.x,park.y);checkEntry(city.x,city.y)
-assert(civic.trading(city.x+18,city.y+18))
+assert(civic.trading(...civic.city.stalls[0]))
 assert(!civic.trading(city.x,city.y))
 for(let i=0;i<2;i++){
- const clock=m.elevation(city.x,city.y+35)
- assert(clock>m.terrainLevel(city.x,city.y+35)+25,'clocktower collision')
+ const x=civic.city.square[0],y=civic.city.square[1]+57
+ assert(m.ceiling(x,y,m.terrainLevel(x,y)+20)<1000,'clocktower collision')
  assert.equal(m.footing(pine.x,-69.5,15.06),15)
  m.resetWorld();m.seedVillage();m.seedPark()
 }
@@ -62,8 +62,9 @@ console.log('Both zoos, '+sections+' public sections, '+species.length+' unique 
 const saves=new Map()
 globalThis.worldVault={getItem:k=>saves.get(k),setItem:(k,v)=>saves.set(k,v)}
 const legacy=create().civic
-legacy.install(mesh,[['building',0,0,[4,11,300,24,0,park.x*1000,park.y*1000,0,0,0,0],234],['cut',city.x,city.y,0,1]])
+legacy.install(mesh,[['building',0,0,[4,11,300,24,0,park.x*1000,park.y*1000,0,0,0,0],234],['cut',0,-550,0,1],['cut',city.x,city.y,0,1]])
 assert.equal(saves.get('perigee.civicLots'),'3')
+assert.equal(saves.get('perigee.cityLot'),'1')
 const alternate=legacy.places
 assert.notEqual(alternate[0].x,park.x)
 assert.notEqual(alternate[1].x,city.x)
