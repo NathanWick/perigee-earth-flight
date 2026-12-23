@@ -63,17 +63,17 @@ globalThis.shipCabin=(()=>{
   notify(pad.using?pad.legend('Sticks move & look · ← View · Y Pilot'):'WASD walk · Drag to look · V View · E Pilot')
  }
  function status(){
-  return s.landed?'PARKED':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':adrift&&highDrift(s)>1?'DRIFTING':sped>s.v*1.05&&s.v>.03?'SLOW GLIDE':s.v>.03?'VELOCITY HOLD':'HOVER'
+  return s.landed?'PARKED':s.scenic?'FLYING ITSELF':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':adrift&&highDrift(s)>1?'DRIFTING':sped>s.v*1.05&&s.v>.03?'SLOW GLIDE':s.v>.03?'VELOCITY HOLD':'HOVER'
  }
  function hover(){
   if(s.landed)return notify('Parked · Return to helm to take off')
   s.coast=s.free=s.launchHold=s.flare=false;s.hold=true
-  s.vel=[0,0,0];s.v=0;adrift=true;sped=0
+  s.vel=[0,0,0];s.v=0;adrift=true;sped=0;s.scenic=null
   notify(highDrift(s)>1?'Hover · Drifting slowly over the ground':'Hover · Thrusters holding station')
  }
  function coast(){
   if(s.landed)return notify('Parked · Return to helm to take off')
-  s.hold=s.launchHold=false;s.free=true;adrift=false;sped=0
+  s.hold=s.launchHold=false;s.free=true;adrift=false;sped=0;s.scenic=null
   notify('Coasting · Gravity active · 0 to hover')
  }
  function key(k,shift){
@@ -171,7 +171,8 @@ globalThis.shipCabin=(()=>{
   const room=interior(),suit=crew(p,w,h)
   if(room){
    const {eye,local}=p.cabin,up=unit(s.pos),forward=unit(add(s.nose,up,-dot(s.nose,up)))
-   const info={time:s.time,h:s.h,v:s.v,burn:s.burn||0,bank:s.bank||0,pitch:s.pitch||0,heading:s.yaw,lat:s.lat,lon:s.lon,track:[up,forward],
+   const trips=globalThis.shipTrips,trip=trips?.active&&{name:trips.active.name||'your stop',time:trips.time()}
+   const info={trip,time:s.time,h:s.h,v:s.v,burn:s.burn||0,bank:s.bank||0,pitch:s.pitch||0,heading:s.yaw,lat:s.lat,lon:s.lon,track:[up,forward],
     name:titleOf(s.body),status:status(),earth:s.body===0,tint:s.body===0?[.2,.78,1]:[1,.74,.46]}
    if(room.draw(g,{eye,local,fov:p.fov,...daylight(p),lamps:mix(.8,.56,smooth(9000,90000,s.h)),walker:third&&[x,y],suit,info},w,h)){glass=null;gaze={eye,front:local[2]};return}
   }

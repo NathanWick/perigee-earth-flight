@@ -11,6 +11,13 @@ float viewRange(const framewood::Timber &q){
  float top=mx(range,1.3f*detailTop);
  return range>2000?(h<250?range:top):mn(range*rise(),top);
 }
+// Plants and what stands indoors keep their colour. The rest weathers.
+float damp;
+V aged(const framewood::Timber &q,int i){
+ V c=rgb(q.tint);
+ if(!ages::shown()||q.style==Foliage||q.style==Furniture||q.style==Inside||q.style==Hidden)return c;
+ return ages::worn(c,ages::Painted,ages::since(0),damp,rand1(i*9871+1331));
+}
 void drawMember(const framewood::Timber &q){
   if(q.lost()||q.style==Hidden)return;
   float r=radius(q);
@@ -19,7 +26,7 @@ void drawMember(const framewood::Timber &q){
   if(d2>sq(limit+r)||(!shadowPass&&!visible(q.center,r)))return;
   float d=root(d2);
   space(q.center,0,1,d);
-  V col=rgb(q.tint);
+  V col=aged(q,int(&q-parts));
   if(q.style==3){
    oval(q.center,{q.w,q.t,q.length*.5f},col,d<40?7:5);
   }else if(!q.t){
@@ -66,6 +73,7 @@ void draw(){
  bool inRange=false;
  for(int i=0;i<nSites;i++)if(distance2(X,Y,i)<mx(2350,gpu?1.3f*top:0)){inRange=true;break;}
  if(!inRange)return;
+ damp=ages::shown()?1-dryland(X,Y):0;
  float saved=fade;
  // Reserve silhouettes before decorative parts. A shadow caster can
  // lie behind the eye while its shadow lands in the visible foreground.

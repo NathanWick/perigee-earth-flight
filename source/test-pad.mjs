@@ -437,7 +437,7 @@ function testRing(ship){
   assert.equal(dial.dataset.page,kind)
   assert.equal(dial.dataset.choice,'','held direction must not pick a destination')
   const items=visible(),fixed=geometry()
-  assert(items.length>1&&items.length<=(kind==='clock'||kind==='warp'?12:11))
+  assert(items.length>1&&items.length<=(kind==='clock'||kind==='warp'||kind==='pilot'?12:11))
   if(kind==='clock')assert.deepEqual(items.map(i=>i.dataset.action),['clockPanel','hour','day','week','month','twoMonths','decade','clockRate'])
   if(kind==='vehicles')assert.deepEqual(items.map(i=>i.dataset.action),['buggy','roadster','tractor','front','leveler','submarine','ski','takeMe'])
   if(kind==='warp'){assert.equal(items.length,ship?11:12);assert(items.includes(action('lake')))}
@@ -471,7 +471,7 @@ function testRing(ship){
  const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined&&(i.dataset.action!=='fix'||linked))
  assert.equal(found.includes('roadster'),!ship)
  assert.equal(found.includes('submarine'),!ship)
- assert.equal(found.length,(ship?56:62)+(linked?1:0))
+ assert.equal(found.length,(ship?57:62)+(linked?1:0))
  assert(found.includes('fieldGuide')&&found.includes('equipment'))
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
  point(action(ship?'groupPilot':'groupWarp'));confirm()

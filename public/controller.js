@@ -199,7 +199,7 @@ const pad=(()=>{
    return
   }
   if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski')return buggy.toggle(action)
-  if(action==='takeMe')return tripGuide.open()
+  if(action==='takeMe'||action==='flyMe')return tripGuide.open()
   if(action==='fieldGuide')return globalThis.fieldGuide?.open()
   if(action==='equipment')return globalThis.gear?.open()
   if(action==='census')return wildlifeClock.report()
@@ -247,6 +247,7 @@ const pad=(()=>{
   if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
   if(action==='takeMe')return globalThis.journeys?.refusal()||''
+  if(action==='flyMe')return globalThis.shipTrips?.refusal()||''
   if(action==='ride'&&!s.riding&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
   if((action==='water'||action==='zoo')&&s.body!==(globalThis.groundId||0))return 'Earth only'
@@ -942,8 +943,14 @@ const pad=(()=>{
    if(pressed[1])shipCabin.coast()
    if(pressed[2])globalThis.fieldPhone?.toggle()
    if(pressed[14])shipCabin.switchView()
+   if(pressed[15])tripGuide.press()
    if(pressed[11])shipCabin.center()
    return {x,y,look,pitch,lift:0,boost:btn[5]}
+  }
+  // On a trip the ship needs nobody at the helm.
+  if(!s.walk&&globalThis.shipTrips?.active){
+   if(pressed[3]&&!btn[4]){shipCabin.toggle();ready=false;return}
+   if(pressed[15]){tripGuide.press();return}
   }
   const onFoot=s.walk&&!s.rover&&!s.riding&&(s.body||0)===(globalThis.groundId||0)
   // In placement LT is shape on tap, rotation or snap on a chord.
