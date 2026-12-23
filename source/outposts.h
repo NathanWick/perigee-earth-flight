@@ -6,6 +6,142 @@ API(trailGestures) float* trailGestures(){return pose[0];}
 API(trailObjects) float* trailBuffer(){return objects[0];}
 int speaking=-1;
 API(targetRanger) void targetRanger(int i){speaking=i;}
+namespace people=grove::people;
+using people::Look;
+// Mira keeps the springs, Rowan the wildlife and Ivo the summits. Sentinels
+// guard the crowns and never smile.
+constexpr Look folk[]={
+ {0xb98263,0x2a1c1a,0x4b2f26,0x8a5a2c,0x8e2f2f,0x2c2f3a,0x3a3f4c,0x2b2e39,0x2a2024,0xd9a441,people::Cropped,people::Helmet,1,1},
+ {0x9a5f41,0x2b1a18,0x6b3a24,0x6b3f1f,0xe07a2c,0xf3dfb8,0x1f8f8c,0x3c4a5e,0x5c3a28,0x2f6f78,people::Braids,people::Brim,0,0},
+ {0xf0bd98,0xa9481f,0xe07b35,0x4f8f55,0x2f7a4f,0xe8c069,0xf1e6cf,0x5b4a38,0x4a3020,0xd8a13a,people::Curls,people::Knit,2,1},
+ {0xe2a681,0xc9ccd4,0xffffff,0x4d86b8,0x5a4fa8,0xf2c9b4,0xe9e4dc,0x2f3650,0x3b2c30,0xf08f6a,people::Swept,people::Goggles,3,.55f}
+};
+void resident(int i,int kind,float x,float y,float z,float heading,float grow,float d,bool fallen,float stride,V viewer){
+ const bool guard=kind==3;const Look &l=folk[guard?0:kind-3];
+ const int detail=d<people::closeUp()*1.15f?2:d<48*detailScale?1:0;
+ NearSide visible;
+ figure::plain=d>11;
+ float t=fallen?0:T,gait=fallen?0:stride,cycle=phase[i],still=1-gait;
+ float lift=fallen?0:pose[i][0],signal=fallen?0:pose[i][1],duck=fallen?0:pose[i][2];
+ float pace=sin1(cycle)*gait,step=cos1(cycle)*gait;
+ float breath=fallen?0:sin1(t*1.9f+kind);
+ float brace=fallen?0:catchStep(0xf4010000u+i,x,y,z,grow,d);
+ // Weight drifts from one leg to the other. The hips lead and the chest answers.
+ float lean=still*(1-duck)*sm(-.5f,.5f,sin1(t*.37f+kind*1.9f))-.5f*still;if(fallen)lean=0;
+ float bob=.028f*pace*pace-.022f*gait-duck*.27f-.012f*brace;
+ V r=axisY*-1,f=axisX,u=axisZ;
+ V hip=pos(-.01f-.05f*duck,.030f*lean+.018f*step,.925f+bob);
+ V spine=norm(u+f*(.055f*gait+.30f*duck)-r*(-.030f*lean));
+ float turn=-.13f*pace+.05f*lean;
+ V chestR=norm(r*cos1(turn)+f*sin1(turn)),pelvisR=norm(r*cos1(turn*.7f)-f*sin1(turn*.7f));
+ V chestF=norm(cross(spine,chestR));
+ people::Frame body={hip,norm(cross(chestF,spine)),chestF,spine,1};
+ body.r=body.r*root(dot(axisX,axisX));body.f=body.f*root(dot(axisX,axisX));body.u=body.u*root(dot(axisX,axisX));
+ if(!fallen)contact(x,y,.36f,.26f,d,z,rgb(0x464635),true);
+ for(int j=-1;j<=1;j+=2){ // +1 is the person's left
+  float swing=mx(0,j*step),fore=.30f*j*pace;
+  V boot=pos(fore+(j>0?.02f:-.015f)*still,j*(.094f+.012f*still),.092f+swing*swing*.15f);
+  if(d<32&&!fallen)boot.z=legSupport(boot.x,boot.y,z,.19f)+.092f*grow+swing*swing*.15f*grow;
+  float roll=grove::bootRoll(.34f*j*pace-.01f,fallen?0:sat(gait*1.4f));
+  V ahead=norm(f-r*(.22f*j*still)),toe=ahead*cos1(roll)+norm(u)*sin1(roll);
+  if(roll<0)boot=boot+u*(-.13f*sin1(roll));
+  V top=hip-pelvisR*(.088f*j)*grow+u*(-.035f);
+  V knee=people::bent(top,boot,.432f*grow,ahead-r*(.10f*j));
+  people::leg(l,top,knee,boot,toe,norm(r),detail);
+ }
+ float smile=guard?-.25f:.45f+.55f*mx(signal,sm(9,4,d)*still);
+ V crown=body.at(0,.012f+.03f*gait,.735f+.004f*breath);
+ // Look at whoever is close by. Otherwise glance around the green.
+ float near=fallen?0:sm(guard?22.f:14.f,guard?16.f:9.f,d);
+ float glance=still*(.5f*sin1(.41f*t+kind)*sm(.1f,.8f,sin1(t*.23f+kind*2)));
+ V idle=norm(chestF*cos1(glance)+chestR*sin1(glance)),gaze=people::regard(crown,viewer,norm(f),norm(r),norm(u),1);
+ V see=norm(mix(idle,gaze,near)),turned=norm(mix(norm(f),see,.80f));
+ people::Frame head;head.p=crown;head.s=1.13f*grow;
+ head.u=norm(spine-turned*dot(spine,turned)+norm(chestR)*(.055f*sin1(t*.31f+kind)*still+.10f*signal));
+ head.f=norm(turned-head.u*dot(turned,head.u));head.r=norm(cross(head.f,head.u));
+ float shut=fallen?1:sm(.988f,.998f,cos1(t*(1.13f+.071f*kind)+kind*2.17f));
+ people::clothes(l,body,head.at(0,-.022f,-.080f),guard?-.10f:kind==4?-.17f:-.13f,guard?.02f:kind==6?.14f:.34f,pace,detail);
+ people::head(l,head,see,mx(shut,duck*.3f),smile,.5f*pace+.12f*sin1(t*1.3f+kind),detail);
+ for(int j=-1;j<=1;j+=2){
+  V side=body.r*float(-j);
+  V shoulder=body.at(-j*(.172f+.030f*l.build),-.008f-j*.020f*pace,.432f+.006f*breath+.03f*mx(lift,j>0?signal:0));
+  // Arms hang with a soft elbow and swing against the legs.
+  V hand=body.at(-j*(.262f+.020f*l.build),.055f+.012f*breath-j*.27f*pace,-.075f+.07f*pace*pace+.04f*gait);
+  V pole=body.f*-1+side*.45f,palm=side*-1+body.f*.15f,handle={};float curl=.42f,radius=.02f;
+  if(!guard&&still>0&&!fallen){
+   V rest=hand;
+   if(kind==4&&j<0){rest=body.at(.205f,.040f,.055f);pole=side*1.2f-body.f*.5f;curl=mix(.42f,.75f,still);}
+   if(kind==5&&j<0){rest=body.at(.075f,.215f,.185f+.004f*breath);curl=.9f;palm=body.f*-1;pole=side*.9f-body.u*.8f;}
+   if(kind==5&&j>0){rest=body.at(-.060f,.222f,.150f+.004f*breath);curl=.9f;palm=body.f*-1;pole=side*.9f-body.u*.8f;}
+   hand=mix(hand,rest,still*(1-duck));
+  }
+  if(kind==6&&j<0&&!fallen){ // walking pole, planted at rest and swung in step
+   V tip=pos(.27f+.12f*pace,-.38f,.02f);
+   hand=mix(pos(.30f+.05f*pace,-.36f,1.02f+bob),hand,.15f);
+   handle=norm(hand-tip);radius=.014f;
+   rod(tip,hand+handle*(.10f*grow),.010f*grow,.013f*grow,rgb(0xc8d0da),detail>1?8:5);
+   rod(hand-handle*(.055f*grow),hand+handle*(.085f*grow),.017f*grow,.019f*grow,rgb(0x2a2630),detail>1?9:5);
+   if(detail)rod(tip+handle*(.07f*grow),tip+handle*(.078f*grow),.042f*grow,.030f*grow,rgb(l.trim),9);
+  }
+  if(guard&&j<0){
+   hand=mix(hand,body.at(.27f,.20f+.04f*pace,.03f),fallen?0:.8f);handle=norm(body.f*.72f+body.u*.52f+body.r*.1f);radius=.017f;
+  }
+  hand=hand+side*(brace*.15f)+u*(brace*.16f);
+  float raise=mx(lift,j>0?signal:0);
+  if(raise>.001f){
+   V high=body.at(-j*(.39f+.085f*signal*sin1(t*7.4f)),.12f,.735f+.02f*cos1(t*14.8f));
+   hand=mix(hand,high,raise);pole=mix(pole,side*1.1f-body.u*.7f,raise);palm=mix(palm,body.f,raise);curl=mix(curl,.04f,raise);if(raise>.3f)handle={};
+  }
+  V elbow=people::bent(shoulder,hand,.292f*grow,pole);
+  // A raised palm keeps its fingers up while the forearm rocks.
+  people::arm(l,shoulder,elbow,hand,norm(side),j,palm,curl,handle,radius*grow,detail,guard);
+  if(guard&&j<0){
+   V p=hand+handle*(.075f*grow);
+   rod(p-norm(chestR)*(.095f*grow),p+norm(chestR)*(.095f*grow),.016f*grow,.016f*grow,rgb(l.trim),7);
+   rod(hand-handle*(.12f*grow),hand-handle*(.085f*grow),.026f*grow,.020f*grow,rgb(l.trim),8);
+   rod(p,p+handle*(.62f*grow),.030f*grow,.022f*grow,rgb(0xcfd8e2),4);rod(p+handle*(.62f*grow),p+handle*(.76f*grow),.022f*grow,.001f,rgb(0xe6edf4),4);
+  }
+ }
+ if(!detail){figure::plain=false;return;}
+ V x0=axisX,y0=axisY,z0=axisZ;axisX=body.f;axisY=body.r;axisZ=body.u;
+ const V hide=rgb(l.boots),brass=rgb(l.trim),ink=rgb(0x2a2630);
+ auto at=[&](float a,float b,float c){return body.at(a,b,c);};
+ auto strap=[&](V a,V b,V c,float w,V col){V p[5]={a,mix(mix(a,b,.5f),b,.3f),b,mix(b,mix(b,c,.5f),.7f),c};float s[]={w,w,w,w,w};people::strand(p,s,5,col,col,6);};
+ if(guard){
+  for(int k=-1;k<=1;k+=2){
+   oval(at(.215f*k,-.006f,.462f),{.082f,.088f,.062f},ink,11);
+   oval(at(.222f*k,-.006f,.480f),{.066f,.072f,.054f},brass,10);
+  }
+  people::sheet(12,5,at(0,.10f,.2f),[&](int a,int b,V &c){
+   float s=a/6.f-1,v=b/5.f;c=rgb(0x7a2228)*(1-.10f*v+.07f*sin1(a*2.1f));
+   return at(s*(.20f+.10f*v),-.135f-.07f*v-.03f*sq(s)*(1-2*v)-.05f*gait*v+.012f*v*sin1(a*2.1f+t*2),.50f-.98f*v);
+  },false);
+ }else if(kind==4){ // Water bottle, satchel and its strap
+  strap(at(.15f,.095f,.455f),at(-.02f,.165f,.235f),at(-.185f,.070f,.015f),.0135f,hide);
+  strap(at(.15f,.02f,.480f),at(.02f,-.150f,.27f),at(-.190f,-.050f,.020f),.0135f,hide);
+  oval(at(-.236f,.010f,-.050f),{.092f,.046f,.080f},hide,11);
+  oval(at(-.250f,.012f,-.022f),{.095f,.043f,.056f},hide*1.22f,11);
+  oval(at(-.294f,.014f,-.052f),{.014f,.008f,.014f},rgb(0xe3b04b),7);
+  V p=at(.196f,-.085f,-.06f);
+  rod(p-body.u*.075f,p+body.u*.070f,.036f*grow,.036f*grow,rgb(0x2aa7b5),11);rod(p+body.u*.070f,p+body.u*.090f,.036f*grow,.018f*grow,rgb(0x2aa7b5),11);rod(p+body.u*.090f,p+body.u*.115f,.019f*grow,.017f*grow,ink,9);
+ }else if(kind==5){ // Binoculars held ready and a field scarf
+  for(int k=-1;k<=1;k+=2){
+   V p=at(.034f*k,.225f,.205f+.004f*breath);
+   rod(p-body.u*.052f,p+body.u*.010f,.031f*grow,.026f*grow,ink,11);rod(p+body.u*.010f,p+body.u*.050f,.020f*grow,.022f*grow,ink,10);
+   rod(p-body.u*.056f,p-body.u*.050f,.033f*grow,.033f*grow,brass,11);
+   strap(p+body.u*.03f,at(.085f*k,.165f,.38f),at(.088f*k,.02f,.545f),.0060f,hide);
+  }
+  oval(at(0,.226f,.200f+.004f*breath),{.018f,.030f,.020f},ink,8);
+ }else{ // Coiled rope over a small summit pack
+  for(int k=-1;k<=1;k+=2){strap(at(.125f*k,-.10f,.480f),at(.128f*k,.085f,.480f),at(.132f*k,.150f,.350f),.0165f,ink);strap(at(.132f*k,.150f,.350f),at(.160f*k,.120f,.200f),at(.170f*k,-.08f,.130f),.0165f,ink);};
+  oval(at(0,-.205f,.270f),{.088f,.142f,.190f},rgb(0xd9603f),12);
+  oval(at(0,-.262f,.190f),{.060f,.105f,.085f},rgb(0xb84c35),10);
+  oval(at(0,-.190f,.450f),{.072f,.150f,.052f},rgb(0x33405c),11);
+  V last={};
+  for(int k=0;k<=30;k++){float g=TAU*k/10.f;V p=at(.115f*sin1(g),-.292f-.006f*(k/10),.300f+.090f*cos1(g)+.012f*(k/10));if(k)rod(last,p,.0125f*grow,.0125f*grow,rgb(k%2?0xf2c14e:0xe9e2cf),6);last=p;}
+ }
+ axisX=x0;axisY=y0;axisZ=z0;figure::plain=false;
+}
 void render(){
  for(int i=0;i<int(params[247])&&i<64;i++){
   auto q=objects[i];int kind=q[0];
@@ -13,116 +149,12 @@ void render(){
   if(count>vertexLimit-22000||!visible({x,y,z+2},7))continue;
   float grow=sm(310,219,d)*sm(320,190,h);
   if(grow<.01f)continue;
-  LocalRig tile;modelTail={q[6],q[7],0};
+  LocalRig tile;const V gazeAt=eye-modelTile;modelTail={q[6],q[7],0};
   int start=count;bool fallen=q[5]<0;
   if(fallen)rollBody=-q[5];
   space({x,y,z},a,grow,d);
   rollBody=0;
-  const V trim=rgb(0xeabb68),night=rgb(0x1a3041),cyan=rgb(0x71efed);
-  if(kind>=3){
-   // Foot phase follows distance covered. Only the swing foot leaves
-   // the floor. Opposite arm swing blends continuously into a greeting.
-   float t=fallen?0:T,gait=fallen?0:q[5],cycle=phase[i];
-   float lift=pose[i][0],signal=pose[i][1],duck=pose[i][2];
-   if(fallen)lift=signal=duck=0;
-   float pace=sin1(cycle)*gait,step=cos1(cycle)*gait;
-   float breath=fallen?0:sin1(t*2.14f+kind);
-   float brace=fallen?0:catchStep(0xf4010000u+i,x,y,z,grow,d);
-   float bob=.014f*breath+.047f*pace*pace-duck*.29f;
-   float sway=.031f*step+.012f*breath*(1-gait);
-   bool close=d<32,guard=kind==3;
-   V coat=guard?rgb(0xaf423b):kind==4?rgb(0xee8932):kind==5?rgb(0x248b72):rgb(0x7261bc);
-   V scarf=guard?trim:kind==4?rgb(0x54eee3):kind==5?rgb(0xffb341):rgb(0xf49aba);
-   V cream=rgb(0xffedd0),sole=rgb(0x473339);
-   if(!fallen)contact(x,y,.39f,.27f,d,z,rgb(0x464635),true);
-   for(int j=-1;j<=1;j+=2){
-    float swing=mx(0,j*step);
-    V boot=pos(.042f+j*.285f*pace,j*.129f,.102f+swing*swing*.165f);
-    if(close&&!fallen)boot.z=legSupport(boot.x,boot.y,z,.19f)+.102f+swing*swing*.165f;
-    V hip=pos(.02f*gait+j*.025f*pace,j*.118f+sway,.865f+bob*.77f);
-    V knee=mix(boot,hip,.49f)+axisX*(.055f+.105f*swing+.126f*duck);
-    // Heel down first, roll across the sole, then push off the toe.
-    float roll=grove::bootRoll(.34f*j*pace-.01f,fallen?0:sat(gait*1.4f));
-    V toe=norm(axisX)*cos1(roll)+norm(axisZ)*sin1(roll),shin=norm(knee-boot);
-    if(roll<0)boot=boot+axisZ*(-.13f*sin1(roll));
-    int sides=close?10:7;
-    figure::limb(hip,knee,axisX,.129f*grow,.096f*grow,1.03f,0,night,night,sides);
-    figure::limb(knee,boot,axisX,.098f*grow,.083f*grow,1.05f,-.006f*grow,night,night,sides);
-    V side=norm(axisY);
-    figure::boot(boot+axisZ*.022f,toe,norm(cross(toe,side)),side,1.12f*grow,sole,night,mix(sole,coat,.22f));
-    if(close)rod(boot+shin*(.092f*grow),boot+shin*(.168f*grow),.111f*grow,.106f*grow,coat,10);
-    float raise=mx(lift,j>0?signal:0);
-    V arm=pos(.015f-j*.044f*pace,j*.211f+sway,1.284f+bob+.044f*raise);
-    V elbow=pos(.013f-pace*.132f*j,(.30f+.155f*raise)*j,1.074f+bob+.245f*raise);
-    V hand=pos(.113f-pace*.276f*j,.321f*j,.872f+bob+.045f*pace*pace);
-    hand=hand+axisY*(j*brace*.18f)+axisZ*(brace*.17f);
-    hand=mix(hand,pos(.145f+.072f*cos1(t*7),(.47f+signal*.125f*sin1(t*7))*j,1.59f+bob+.043f*cos1(t*14)),raise);
-    figure::limb(arm,elbow,axisY*float(j),.121f*grow,.091f*grow,1.02f,0,coat,coat,sides);
-    figure::limb(elbow,hand,axisY*float(j),.092f*grow,.070f*grow,1.04f,0,coat,coat,sides);
-    if(close)rod(mix(elbow,hand,.62f),mix(elbow,hand,.82f),.087f*grow,.083f*grow,cream,10);
-    const figure::Glove mitten={night,mix(night,scarf,.35f),scarf,1.5f*grow,d<7};
-    V reach=norm(hand-elbow);
-    if(j==1&&guard)figure::grip(hand,axisX*.54f+axisZ*.28f,elbow,.040f*grow,-j,mitten);
-    else{
-     // Waving turns the palm to the visitor and opens the fingers.
-     V palm=norm(axisY*(-.9f*j)*(1-raise)+axisX*(raise*1.2f-.15f));
-     figure::open(hand+reach*(.05f*grow),reach,palm,mix(.5f,.06f,raise),-j,mitten);
-    }
-    if(j==1&&guard)rod(hand,hand+axisX*.54f+axisZ*.28f,.046f,.008f,trim,5);
-   }
-   oval(pos(0,0,1.10f+bob),{.235f,.276f,.37f},coat,10);
-   oval(pos(-.185f,0,1.12f+bob),{.156f,.237f,.294f},night,8);
-   oval(pos(.005f,0,1.401f+bob),{.239f,.236f,.096f},scarf,9);
-   if(close){
-    oval(pos(-.285f,0,1.13f+bob),{.086f,.198f,.219f},coat,7);
-    rod(pos(0,0,.90f+bob),pos(0,0,.973f+bob),.249f,.263f,sole,10);
-    oval(pos(.243f,0,.94f+bob),{.032f,.069f,.047f},trim,6);
-    // The zip follows the curve of the chest.
-    rod(pos(.234f,0,.99f+bob),pos(.226f,0,1.2f+bob),.014f,.013f,cream,5);
-    rod(pos(.226f,0,1.2f+bob),pos(.186f,0,1.34f+bob),.013f,.012f,cream,5);
-    oval(pos(.194f,-.11f,1.214f+bob),{.031f,.064f,.063f},night,7);
-    oval(pos(.216f,-.116f,1.221f+bob),{.016f,.041f,.041f},scarf,6);
-    rod(pos(-.18f,.108f,1.407f+bob),pos(-.39f,.132f,1.23f+bob+.047f*breath),.074f,.046f,scarf,5);
-   }
-   // Individual helmets, ear protectors and an expressive glass face.
-   V top=pos(.022f+.026f*gait,sway,1.641f+bob+.011f*breath);
-   float glance=fallen?0:.12f*sin1(.94f*t+kind)*sm(.2f,.9f,sin1(t*.56f+kind))*(1-gait)+.08f*signal;
-   V look=axisX*cos1(glance)+axisY*sin1(glance),side=axisY*cos1(glance)-axisX*sin1(glance);
-   auto at=[&](float x,float y,float z){return top+look*x+side*y+axisZ*z;};
-   V shell=kind==4?cream:coat;
-   oval(top,{.258f,.267f,.267f},shell,11);
-   oval(at(.135f,0,-.009f),{.172f,.242f,.196f},guard?sole:cream,11);
-   oval(at(.158f,0,-.011f),{.17f,.224f,.177f},night,11);
-   float blink=fallen?0:sm(.994f,.976f,cos1(t*(1.36f+.076f*kind)+kind*2.17f));
-   for(int j=-1;j<=1;j+=2){
-    oval(at(0,j*.245f,-.02f),{.114f,.059f,.117f},night,8);
-    if(close)oval(at(0,j*.28f,-.02f),{.077f,.034f,.08f},scarf,7);
-    oval(at(.313f,.086f*j,.009f),{.019f,.029f,.009f+blink*(guard?.026f:.046f)},guard?trim:cyan,8);
-    if(close&&!fallen){
-     if(blink>.2f)oval(at(.327f,.082f*j,.009f+.026f*blink),{.009f,.013f,.012f*blink},cream,5);
-     if(!guard){
-      oval(at(.283f,j*.126f,-.054f),{.014f,.031f,.014f},rgb(0xf58a76),6);
-      rod(at(.32f,0,-.077f),at(.319f,.041f*j,-.061f+.016f*signal),.008f,.009f,cyan,5);
-     }
-    }
-    if(kind==5){
-     oval(at(-.03f,j*.19f,.188f),{.077f,.09f,.094f},sole,8);
-     if(close)oval(at(.023f,j*.192f,.189f),{.035f,.056f,.057f},trim,6);
-    }
-   }
-   if(kind==4){
-    oval(at(.097f,0,.157f),{.27f,.275f,.046f},coat,10);
-    oval(at(.157f,0,.208f),{.03f,.048f,.048f},scarf,7);
-   }else if(kind==6){
-    rod(at(-.06f,-.241f,.04f),at(-.1f,-.277f,.302f),.023f,.012f,night,6);
-    oval(at(-.1f,-.277f,.302f),{.046f,.046f,.046f},scarf,6);
-    oval(at(.129f,0,.166f),{.094f,.084f,.084f},trim,7);
-    oval(at(.203f,0,.18f),{.037f,.055f,.054f},cyan,7);
-   }else if(guard){
-    oval(at(.063f,0,.17f),{.246f,.264f,.06f},sole,9);
-    rod(at(.055f,0,.235f),at(-.091f,0,.35f),.067f,.025f,trim,7);
-   }
-  }
+  if(kind>=3)resident(i,kind,x,y,z,a,grow,d,fallen,q[5],gazeAt);
   if(kind>=3)care::marks(start,care::people[i],true,toCam({x,y,z}),
     projectRay({cos1(a),sin1(a),0}),projectRay({-sin1(a),cos1(a),0}),projectRay({0,0,1}),grow);
   if(fallen)settleRig(start,x,y,1,z);

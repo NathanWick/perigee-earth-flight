@@ -124,12 +124,12 @@ assert.equal(savedPatient[0].id,77)
 assert.equal(rows().length,0)
 console.log('Loaded worktop priority, cancel treatment and rescue passed')
 
-// Every animal in the game fits every kind of table, at up to real size, and
-// keeps its true size in the save. Use the shipping roster and rig bounds.
+// Every animal in the game can be worked at every kind of table, always at
+// its real size: on the table if it fits, otherwise on the ground beside it.
 const roster=Function(source('wild')+';return species')()
+const natural=Function(source('lives')+';return lifeProfiles')().map(p=>p.scale)
 Function(source('rest-shapes'))()
 assert.equal(restShapes.length,roster.length)
-const largest=globalThis.restShapes.map((v,type)=>[type,Math.max(v[1]-v[0],v[3]-v[2])]).sort((a,b)=>b[1]-a[1])[0][0]
 function tableWorld(key){
  m.resetWorld();restore(new Map([['perigee.loose.v1','{"items":[]}']]));boot(roster)
  const recipe=geo.recipes.findIndex(r=>r[0]===key)+1
@@ -146,65 +146,102 @@ function bring(type,scale,id=78,extra={}){
  aim(.35,-35.1,.3);assert.equal(props.label,'Pick up',roster[type]);use()
  assert.equal(corpses.length,0)
 }
-const top=key=>key==='craftTable'?[.8,.55,.84]:[1.5,.825,.935]
-for(const [key,types] of [['craftTable',roster.map((_,i)=>i)],['workTable',[0,5,13,14,largest]]]){
+const inside=(c,b,x,y,margin=0)=>{
+ const d=Math.cos(b.a),e=Math.sin(b.a),u=(x-c.x)*d+(y-c.y)*e,v=(y-c.y)*d-(x-c.x)*e
+ return Math.abs(u)<c.w+margin&&Math.abs(v)<c.h+margin
+}
+// Look along the animal for a part that the table does not cover.
+const look=(c,b)=>{
+ for(const k of [0,-.4,.4,-.8,.8]){
+  aim(c.x+k*c.w*Math.cos(b.a),c.y+k*c.w*Math.sin(b.a),.3)
+  if(props.label==='Table actions')return
+ }
+}
+const seen={}
+for(const [key,w,h] of [['craftTable',.8,.55],['workTable',1.5,.825]]){
  tableWorld(key)
- const [w,h]=top(key)
+ const on=[],by=[]
  let z
- for(const type of types)for(const scale of [.3,1,2.6]){
-  if(scale===.3&&type%9)continue
+ for(const type of roster.keys())for(const scale of new Set([natural[type],1])){
   bring(type,scale)
   aim(0,-34,.9);tick(.3)
-  assert.equal(props.label,'Set on table',roster[type]);use()
-  assert.match(notice,/On table/,roster[type])
+  const [x0,x1,y0,y1]=restShapes[type].map(v=>v/100*scale)
+  const fits=(x1-x0)/2<1.2*w&&(y1-y0)/2*(restShapes[type][5]?1:.7)<.93*h
+  const label=props.label;use()
   tick(.6)
-  const o=rows()[0],b=rigs[0],c=centre(b)
-  assert(o.anchor);assert.equal(o.scale,scale,'the save keeps the real size')
-  assert(b.flat&&b.scale<=scale)
-  z??=b.z;assert.equal(b.z,z)
-  assert(Math.hypot(c.x,c.y+34)<.12,roster[type]+' is centred where the player aimed')
-  assert(c.w<=1.22*w&&c.h<=h,roster[type]+' fits')
-  assert(b.scale===scale||c.w>.6*w||c.h>.6*h,roster[type]+' is only as small as it needs to be')
-  use();assert(props.options.some(v=>v.name==='Prepare food'&&!v.disabled),roster[type])
+  const o=rows()[0],b=rigs[0],c=centre(b),what=roster[type]+' '+scale
+  assert.equal(o.scale,scale);assert.equal(b.scale,scale,what+' keeps its size')
+  if(o.anchor){
+   assert.equal(label,'Set on table',what);assert.match(notice,/On table/)
+   assert(c.w<=1.22*w&&c.y+c.h<=h-33.99&&c.y-.4*c.h>=-34.01-h,what+' has its body on the boards')
+   z??=b.z;assert.equal(b.z,z);assert(b.flat)
+   assert(Math.hypot(c.x,c.y+34)<.5&&Math.abs(c.x)+c.w<1.23*w+.01,what+' sits well on the boards')
+  }else{
+   assert(!fits,what+' should be on the table')
+   assert.equal(label,'Set beside table',what);assert.match(notice,/Beside table/)
+   assert(!b.flat&&Math.abs(b.z)<.3,what+' is on the ground')
+   assert(!inside(c,b,0,-36,.35),what+' is clear of the player')
+   for(const x of [-w,0,w])for(const y of [-h,0,h])assert(!inside(c,b,x,y-34),what+' is clear of the table')
+   look(c,b)
+   assert.equal(props.label,'Table actions',what)
+  }
+  if(scale===natural[type])(o.anchor?on:by).push(type)
+  use();assert(props.options.some(v=>v.name==='Prepare food'&&!v.disabled),what)
   assert(props.take());tick()
+  assert.equal(rigs[0].scale,scale,what+' keeps its size in hand')
   aim(.35,-35.1,0);use();tick(.6)
-  assert.equal(rigs[0].scale,scale,'full size on the ground')
+  assert.equal(rigs[0].scale,scale)
   props.save();data.set('perigee.loose.v1','{"items":[]}');boot(roster);tick()
  }
+ seen[key]=[on.length,by.length]
 }
-console.log(roster.length,'animals lifted, set on a crafting table, worked and returned at full size')
+console.log('Animals worked on the table and beside it, all at real size:',JSON.stringify(seen))
 
-// Products share the table with a large animal. Neither overlaps, and the
-// same layout is recovered from a save that knows nothing about fits.
-tableWorld('craftTable')
-bring(0,1);aim(0,-34,.9);tick(.3);use();tick(.6)
-const alone=rigs[0].scale
-use()
-for(const label of ['Skin','Remove horns']){
- while(!props.options.some(v=>v.name===label))props.controls('ArrowDown')
+// A deer fills the crafting table. Its parts are laid on the ground, and
+// nothing changes size. On a longer table everything shares the top.
+const act=label=>{
+ for(let i=0;i<6&&!props.options.some(v=>v.name===label);i++)props.controls('ArrowDown')
  choose(label);tick(2);tick(.6)
 }
-const parts=rows()
-assert.deepEqual(parts.map(o=>o.kind).sort(),[0,5,6])
-const layout=()=>{
- const b=rigs[0],c=centre(b)
- for(const o of rows())if(o.kind){
-  const [w,h]=o.kind===5?[.1,.14]:[.19,.17]
-  assert(Math.abs(o.x-c.x)>=w+.86*c.w-.001||Math.abs(o.y-c.y)>=h+.86*c.h-.001,'deer covers '+o.kind)
+for(const key of ['craftTable','fieldTable']){
+ tableWorld(key)
+ bring(0,1);aim(0,-34,.9);tick(.3);use();tick(.6)
+ assert.equal(rigs[0].scale,1)
+ use();act('Skin');if(!props.busy)use();act('Remove horns')
+ const parts=rows()
+ assert.deepEqual(parts.map(o=>o.kind).sort(),[0,5,6])
+ assert.equal(rigs[0].scale,1);assert(parts[0].anchor)
+ const c=centre(rigs[0])
+ for(const o of parts)if(o.kind){
+  assert.equal(!!o.anchor,key==='fieldTable',key)
+  assert(o.anchor?!inside({...c,w:.86*c.w,h:.86*c.h},rigs[0],o.x,o.y):Math.hypot(o.x,o.y+36)<2.2,'part '+o.kind+' is in reach')
  }
- return b.scale
+ const full=new Map(data)
+ m.resetWorld();restore(full);boot(roster);tick();tick(.6)
+ assert.equal(rigs[0].scale,1);assert(Math.hypot(centre(rigs[0]).x-c.x,centre(rigs[0]).y-c.y)<.05)
 }
-assert(layout()<=alone)
-assert(!JSON.stringify(parts).includes('fit'))
-const full=new Map(data)
-m.resetWorld();restore(full);boot(roster);tick();tick(.6)
-layout()
-console.log('Deer, hide and horns share a crafting table before and after reload')
+console.log('Deer, hide and horns at real size before and after reload')
+
+// An elephant is skinned and prepared on the ground. The meal is served on
+// the table. A build 224 save that had one on the table lays it beside.
+tableWorld('craftTable')
+bring(13,natural[13]);aim(0,-34,.9);tick(.3);use();tick(.6)
+let c=centre(rigs[0]);look(c,rigs[0])
+use();act('Skin');assert.equal(rows().length,2)
+assert(rows()[1].anchor,'the hide goes on the table')
+act('Prepare food')
+assert.deepEqual(rows().map(o=>[o.kind,!!o.anchor]),[[3,true],[5,true]])
+const old=rows()[0]
+data.set('perigee.loose.v1',JSON.stringify({items:[{...old,kind:0,type:13,scale:natural[13]}]}))
+boot(roster);tick();tick(.6)
+c=centre(rigs[0])
+assert.equal(rigs[0].scale,natural[13]);assert(!rigs[0].flat&&!inside(c,rigs[0],0,-34))
+console.log('Large animals worked beside the table, older saves laid out again')
 
 // Hatched visitors carry a string combat key. They can be used too, but
 // downed companions still cannot.
 tableWorld('craftTable')
-bring(13,1.7,'local/4',{ref:{visitor:true,id:912}})
+bring(0,1,'local/4',{ref:{visitor:true,id:912}})
 props.save();assert.equal(rows()[0].id,912)
 aim(0,-34,.9);tick(.3);use();assert(rows()[0].anchor)
 corpses.push({id:'local/5',type:0,scale:1,x:.35,y:-35.1,z:0,a:0,age:1,ref:{id:5}})

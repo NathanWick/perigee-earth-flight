@@ -77,8 +77,9 @@ assert.equal(bison.starts[1],1)
 assert.equal(bison.starts[4],1)
 // The precise steering integrator can carry prey around the first
 // ambush. Follow multiple natural patrols, including the quiet interval.
-const savanna=observe(110,155)
-assert(savanna.starts[2]>=1&&savanna.starts[2]<=2,"one or two contests in 155 seconds with 92-second cooldown")
+// Hunters rest between attempts, so allow four minutes for a catch.
+const savanna=observe(110,240)
+assert(savanna.starts[2]>=1&&savanna.starts[2]<=3,"one to three contests in 240 seconds with 92-second cooldown")
 assert(savanna.peak[2]>=2&&savanna.peak[2]<=4)
 assert.equal(savanna.peak[3],1)
 assert(savanna.starts[3]>=1)

@@ -78,13 +78,38 @@ globalThis.civic=(()=>{
  // Room visitors must see the same streets independent of solo save history.
  function sync(shared){
   const mask=shared?0:soloLots
-  if(!mesh||activeLots===mask)return false
+  const place=shared?0:soloPerch
+  if(!mesh||activeLots===mask&&activePerch===place)return false
+  activePerch=place
   locate(mask);build(mesh)
   return true
  }
  const wood=0x864c32,honey=0xcb8549,trim=0xffda8d,cream=0xffedc3,ink=0x26394a,teal=0x146777
  const signs=[-1,1]
  const recipes=new Map()
+ // Clock Square's dragon stands over the path to the clocktower and faces
+ // arrivals. If a solo build already stands where a foot would go, it takes
+ // the other side of the tower, or stays away when both are in use.
+ const perches=[{y:-12.5,turn:-Math.PI/2},{y:22.5,turn:Math.PI/2}]
+ const soles=[[-4.4,2.9],[-4.4,-2.9],[4.35,2.8],[4.35,-2.8]]
+ let soloPerch=0,activePerch=0,dragon
+ function choosePerch(log){
+  const town=sites[1]
+  return perches.findIndex(({y,turn})=>!log.some(([,a,b,z,m])=>{
+   if(m===234&&z?.[0]===4){a=z[5]/1000;b=z[6]/1000}
+   else if(!m||m>=44)return false
+   return soles.some(([u,v])=>Math.hypot(town.x+u*Math.cos(turn)-v*Math.sin(turn)-a,town.y+y+u*Math.sin(turn)+v*Math.cos(turn)-b)<2.8)
+  }))
+ }
+ function perch(m){
+  const place=perches[activePerch],town=sites[1]
+  dragon=undefined
+  if(!place||!m.groundsDragon)return
+  const structure=m.groundsGroup?.()
+  if(!m.groundsDragon(1,town.x,town.y+place.y,town.z,place.turn))throw Error('No room for the dragon')
+  m.groundsEndGroup?.()
+  dragon={x:town.x,y:town.y+place.y,z:town.z,structure}
+ }
  function build(m){
   const [park,town]=sites
   m.clearGroundsTrees()
@@ -207,11 +232,12 @@ globalThis.civic=(()=>{
   m.groundsEndGroup?.()
   city=buildJuniper(m,town)
   globalThis.marketPlace?.install(m,globalThis.worldContent?.base==='trip')
+  perch(m)
   m.groundsFinish()
  }
  function install(m,log){
   if(!m.groundsStart||mesh===m)return
-  soloLots=chooseLots(log);locate(soloLots)
+  soloLots=chooseLots(log);locate(soloLots);activePerch=soloPerch=choosePerch(log)
   const geo=createJoinery()
   geo.recipes.forEach(([key,name],i)=>recipes.set(key,{name,parts:geo.pattern(i+1,3,.18,0)}))
   build(m);mesh=m
@@ -279,7 +305,9 @@ globalThis.civic=(()=>{
   if(place.id==='pineZoo')return park.travel()
   if(place.id==='oldTown')return visitReserve(0)
   const q=home(),gate=place.type>=0
-  const x=place.x,y=place.y-(gate?12.65:0)
+  // Step back far enough to see the whole dragon, not just its feet.
+  const facing=place.id==='city'&&dragon&&!destroyed(dragon)&&dragon.y<place.y+30
+  const x=place.x,y=place.y-(gate?12.65:facing?16:0)
   setGeo(q,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
   q.tilt=gate?(place.swim?.28:.106):place.tilt
   arriveEarth(q,gate?place.code+' · '+species[place.type]+' · '+zones[place.zone]:place.name)
@@ -327,7 +355,7 @@ globalThis.civic=(()=>{
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- return {get places(){return layouts},get city(){return city},action:(q,x,y)=>city?.action(q,x,y),
+ return {get places(){return layouts},get city(){return city},get dragon(){return dragon},action:(q,x,y)=>city?.action(q,x,y),
   use:(q,x,y)=>city?.use(q,x,y),step:(q,dt)=>city?.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
 })()
 civic.bind()
