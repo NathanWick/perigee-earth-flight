@@ -165,7 +165,7 @@ const buggy=(()=>{
   const [x,y]=alpine.local(q)
   q.feet=m.footing(x,y,b.z+.8)
   q.swim=m.waterDepth(x,y)>.82&&b.z<=m.terrainLevel(x,y)+.6;q.dive=0
-  if(q.swim)q.feet=m.terrainLevel(x,y)-1.39
+  if(q.swim){q.dive=-.33;q.feet=m.terrainLevel(x,y)-1.39} // Eyes above the surface.
   else if(b.z-q.feet>.6){q.jump=b.z-q.feet;q.jv=b.vz;q.falling=true}
   if(pack)notify(label({rover:b})+' packed · Vehicles')
  }
