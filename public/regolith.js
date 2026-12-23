@@ -6,7 +6,7 @@
 // distance. Anything smaller is light and shade only.
 const regolith=(()=>{
  // Decided once, like the engine's own ground. 0 is the ground from before
- // the craters, 1 the craters of builds 273 to 285, 2 those of today.
+ // the craters, 1 the craters of build 273, 2 those of today.
  const grade=globalThis.worldVault?.cratered??2,old=!grade,real=grade===2
  // The shape of one crater. q is metres from its middle. Returns the tilt,
  // and how far out the pixel is in crater radii.

@@ -53,4 +53,4 @@ Looks are 32 numbers per person, written by `pack` and read by `outfit()`. Add n
 
 ## Trees and things
 
-The same rule holds for the ground they walk on. A new place plants its trees through the shared tree system, so they chop, fall, burn and pass fire on by moisture. Do not draw a tree as decoration. Known decoration that cannot be cut or burned on its own: garden shrubs and hedges in the manor and village furnishings, planting inside the zoo's conservatory, and leaves in animal dens.
+The same rule holds for the ground they walk on. A new place plants its trees through the shared tree system, so they chop, fall, burn and pass fire on by moisture. Do not draw a tree as decoration. Known decoration that cannot be cut or burned on its own: leaves in animal dens. Garden bushes at Pinecrest and in the zoo are real brush (`garden` in `source/rooms.h`); plant new ones the same way.

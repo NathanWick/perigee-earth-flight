@@ -873,6 +873,7 @@ function displays(){
  if(s.course)$('route').textContent=pad.using?'COURSE LOCK · R3 Release':'COURSE LOCK · Q Release'
  else if(s.freeLook&&!s.landed&&!s.auto&&!s.homing&&!s.launch&&!s.coast)$('route').textContent='FREE LOOK · Middle-click to center'
  if(s.duskCruise)$('route').textContent='WEST · SOLAR CRUISE   F4'
+ if(s.scenic)$('route').textContent='FLYING ITSELF'
  expeditionHUD()
  if(globalThis.shipCabin?.active)$('route').textContent=shipCabin.status
  if(typeof playMenu!=='undefined')playMenu.hud()
@@ -904,7 +905,7 @@ function courseInput(q,c,dt){
   if(q.course)q.course=q.freeLook=false
   if(q.walk||q.trip||q.homing){q.freeLook=false;q.orbitYaw=q.orbitPitch=0;return}
  }
- if(q.landed||q.auto){
+ if(q.landed||q.auto||q.scenic){
   if(c.turn||c.pitch)panShip(q,c.turn*dt*2.43,c.pitch*dt*1.65)
   c.turn=c.pitch=0
  }else if(q.course){
@@ -1748,7 +1749,7 @@ window.addEventListener('keydown',e=>{
 },true)
 function manual(){
  if(s.auto||s.launch||s.coast)s.freeLook=false
- s.duskCruise=null;s.fallFast=false
+ s.duskCruise=s.scenic=null;s.fallFast=false
  if(noticeState)clearNotice()
  if(s.trip||s.walk||s.homing)return
  if(s.auto||s.launch||s.coast){
@@ -1899,6 +1900,7 @@ function coast(){
 function toggleHover(){
  s.course=s.freeLook=false
  if(s.walk||s.landed||s.trip||s.homing)return
+ if(shipTrips.stop())return notify('Trip over · Holding here')
  // A ship still moving as its cabin left it stops first.
  manual();s.launchHold=false;s.hold=s.hold&&s.steady||!s.hold;s.steady=false
  notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
@@ -1956,6 +1958,7 @@ window.onkeydown=e=>{
   e.preventDefault();return
  }
  if(started&&!paused&&!panel&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!globalThis.godMode?.active){
+  if(!s.walk&&!e.shiftKey&&globalThis.tripGuide?.key(e.code)){e.preventDefault();return}
   if(!s.walk&&globalThis.shipCabin?.key(e.code,e.shiftKey)){e.preventDefault();return}
   if(s.rover?.sub&&['KeyR','KeyL'].includes(e.code)){
    e.preventDefault();e.code==='KeyR'?submarine.flood():submarine.lamps();return
@@ -2094,7 +2097,7 @@ function releaseSteering(){
 function mouseSteer(x,y){
  if(globalThis.shipCabin?.active)return shipCabin.look(x*.0038,y*.0038)
  if(s.homing||!x&&!y)return
- if(s.landed){panShip(s,x*.0044,y*.0038);return}
+ if(s.landed||s.scenic){panShip(s,x*.0044,y*.0038);return}
  manual()
  s.freeLook=false
  steerMount(s,x*.0044,y*.0038)

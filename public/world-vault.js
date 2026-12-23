@@ -43,7 +43,7 @@ function openWorldVault(env){
  const surfaceId=id=>Number.isInteger(id)&&((id>=0&&id<9)||(id>=100&&id<100+4608*2048*4&&id%4!==0))
  // The Moon got its craters after some worlds had already dug or built on
  // it, and a new mix of sizes later. On the Moon, streams tells which ground
- // is under a save: 2 today's, 1 the craters of builds 273 to 285, 0 the one
+ // is under a save: 2 today's, 1 the craters of build 273, 0 the one
  // before. Anything placed on an older ground keeps that ground under it.
  function marked(site){
   if(!site)return false

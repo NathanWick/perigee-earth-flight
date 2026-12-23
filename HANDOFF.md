@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 283
+## Start here · Build 286
+
+- Garden bushes at Pinecrest and in the zoo are ordinary brush. `garden` in `source/rooms.h` gives each a fixed number, and the number a brush address (cells -14..13, -19..-1 of layer 0) under the village, where nothing grows wild. Clearing one saves the same entry as a wild bush. Never renumber them, and add new ones at the end.
+- `woodland::gardenNear` lists the ones still standing for the axe, the laser and `fireFuel`. An address is not a place here: use `forge.brushSpot(i,j,layer)`. Zoo plants stand on a building, so they can be cut but do not burn.
+- `garden::stamp` and `tracks::dirty|=4` redraw the Village batch and the shadows after a cut. Run `node source/test-garden-shrubs.mjs`.
+
+## Build 283
 
 - Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
 - `source/fleet.h` owns the ships, waves and sinking as pure functions of one clock, `fleetClock(seconds, volumes)`. Negative is calm. Pictures, decks underfoot and the water line all read it. Coordinates there are so large that floats step by 2 m: subtract the anchorage in double first and build models with `Placed`.
@@ -18,6 +24,16 @@
 - A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
 - God mode keeps its chosen size across tools too. `step()` applies the limits of the current tool. River stays thin only while the size is automatic.
 - Direction arrows are drawn by `arrow` in `public/instruments.js`, spaced by the test in `drawPlan`.
+
+## Everything ages by the date
+
+- `source/ages.h` is the one table for how things age: grass, shrubs, trees, stone, timber, painted wood, road surface and road paint. A row holds the lifetime, whether the kind renews or ends, when its shape starts to go, and what its surface turns into. A new kind that ages is a new row.
+- A state follows from the kind, a stable number, the day it began and `regions::day`. Nothing is stepped, stored or saved, so ten years cost the same as one frame. Never keep an age anywhere.
+- Lasting things show a new date once a month (`ages::shown`), so running time fast does not rebuild towns every day. Living things use the exact day, through `succession.h`, which reads its lifetimes from the table.
+- Everything here began on world day 0. Shared worlds stay on day 0 and look new. Timber placed by players has no recorded day, so it keeps its colour.
+- A rock's worn size is set in `patchAt`, so drawing, contact, cutting and lifting agree. A road's deck, grade and collision never change: only its slabs break up, and the ground and grass (`ages::reclaimed`) come through.
+- Wrap timber models in `ages::Wearing` to colour them. Outside a scope wood keeps the colour it was given.
+- Run `node source/test-ages.mjs`.
 
 ## Build 276
 
@@ -59,6 +75,13 @@
 - `node source/test-journeys.mjs [vehicles|tour|saddle|water|control|npc]` drives them all through the real physics.
 - `lengthwise` in bodies.js turns rails that are stored on edge. Without it they were invisible walls up to 10 m long.
 
+## The ship flies itself
+
+- `public/ship-trips.js` flies the ship to a latitude and longitude. The trip is `s.scenic`, stepped at the top of `advance` like `duskCruise`, so the cabin stays open (`s.homing` would lock it). It is never saved.
+- It is a great circle, climbed and descended on a logarithmic curve. Ground speed follows height, so a point below always passes at `pace` (.005 rad/s, Nathan wants the view slow). Longer trips fly higher, up to 7,000 km, so most take six to twelve minutes.
+- Thrust at the helm, Hover, Coast or any other flight command ends it. Looking about does not. `t.armed` ignores the button that chose the place until it is let go.
+- The dial, the card and the map buttons are in `trip-guide.js` (`openShip`, `fly`, `offer`). Test: `node source/test-ship-trips.mjs`.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
@@ -80,7 +103,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Inside the ship
 
-- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. The room has the plan and section of `hull.bin`, about 2.2 times the size: `canopy` and `bubble` are the glass over the middle, `barrel` the two engine nacelles, with the engine spheres aft. Change those tables and the walls, the windows, `clear` and `hollow` follow. The nose, wings and fins seen through the glass are part of this mesh (paint `hull`), not the flying model. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints. `sheet` and `porthole` add to it by themselves.
 - No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
 - Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
 - High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
@@ -127,7 +150,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - The game's Moon is as wide as its Earth, 3.67 times the real one. Compare sizes as a share of the Moon's width.
 - `moonCraters` and `craterTilt` in `public/regolith.js` repeat the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.
 - `regolith.maps` keeps the slopes in five nested square maps and draws only the strips that come into reach. The real craters are added to them as one rectangle each (`reaching`). The maps borrow the texture slot of the river charts, so bind them just before the draw.
-- **Saves:** on the Moon's surface `streams` tells which ground is under a save: 2 today's, 1 the craters of builds 273 to 285, 0 the smooth one before. `settle` in `public/world-vault.js` gives today's ground to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on, so the engine keeps all three. A new kind of saved thing needs a line in `marked`.
+- **Saves:** on the Moon's surface `streams` tells which ground is under a save: 2 today's, 1 the craters of build 273, 0 the smooth one before. `settle` in `public/world-vault.js` gives today's ground to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on, so the engine keeps all three. A new kind of saved thing needs a line in `marked`.
 - Changing the shape again moves the ground under everything saved on it. It would need a new `streams` number.
 - Test with `node source/test-craters.mjs`.
 

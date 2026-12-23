@@ -34,7 +34,7 @@ void stamp(const framewood::Timber &q,V color,float west,float south,float cell,
   if(hi>top[k]){top[k]=hi;skin[k]=tone;}
  }
 }
-U stockKey(){return revision*31+impactRevision*7+commons::size*3+framewood::total+(framewood::complete?1:0);}
+U stockKey(){return revision*31+impactRevision*7+commons::size*3+framewood::total+(framewood::complete?1:0)+(ages::shown()/3)*13;}
 // Alpha is the share of the cell under a roof, deck, canopy or bridge.
 Roof &block(int bi,int bj,int step){
  auto &r=roofs[(U(bi)*73+U(bj)*31+U(step)*7)&63];
@@ -55,13 +55,14 @@ Roof &block(int bi,int bj,int step){
   }
   auto &q=commons::parts[i];
   if(q.style==commons::Moving||q.style==commons::Inside||q.style==commons::Proxy||q.lost())continue;
-  stamp(q,rgb(q.tint),west,south,cell,q.style==commons::Foliage);
+  stamp(q,commons::aged(q,i),west,south,cell,q.style==commons::Foliage);
  }
  if(town)for(int i=0;i<framewood::total;i++){
   auto &q=framewood::parts[i];
   float reach=q.length*.5f+q.w+q.t+width*.5f;
   if(ab(q.center.x-x)>reach||ab(q.center.y-y)>reach||q.lost())continue;
-  V color=q.tint?rgb(q.tint):grove::heartwood(q.bark);
+  ages::Wearing coat(q.tint?ages::Painted:ages::Timber,i*9871,town&&ages::shown()?1-dryland(x,y):0,q.style==5||q.style==6?regions::day:0);
+  V color=q.tint?ages::worn(rgb(q.tint)):grove::heartwood(q.bark);
   stamp(q,color*(.89f+.19f*rand1(i*9871)),west,south,cell);
  }
  for(int j=0;j<side;j++)for(int i=0;i<side;i++){

@@ -9,7 +9,7 @@
 // source/test-craters.mjs.
 namespace craters {
 constexpr int LAYERS=10,TILE=13,COARSEST=16;
-// 1 is the ground of builds 273 to 285, kept under what was built on it.
+// 1 is the ground of build 273, kept under what was built on it.
 int edition=2;
 int layers(){return edition==2?10:5;}
 int cellBits(int layer){return COARSEST-(edition==2?1:2)*layer;}
