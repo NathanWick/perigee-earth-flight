@@ -187,7 +187,8 @@ API(loadWater) int read(int k,int len){
   remainder=mn(flowDt,mx(0,flags&1?r.a:flags&4?r.b:r.c));
   passage::quiet=int(mx(0,mn(30,r.f)));
   if(flags&2){reach::keep=false;reach::reset();}
-  limited|=(flags&16)!=0;
+  // Bit 16 only reports a full simulation when the file was written.
+  // Replaying the journal has just found out again whether it still is.
   return 1;
  }
  if(k==8){

@@ -40,7 +40,9 @@ function overhead(east,north,z,pass){
 assert(overhead(x-14,y,1087,'lake').size>100)
 assert(m.edit(x,y,floor*100,39)>0)
 const line=m.caveWater(x+.5,y+.5,floor)
-assert(line>floor+5)
+// The brook fills the chamber to its lowest natural rim, 2.9 m up. It used
+// to stand at the height of the spring and run off across the cave.
+assert(line>floor+2.5)
 for(const [dx,dy] of [[0,0],[.66,-.44],[-2.35,1.125]]){
  const cells=overhead(x+dx,y+dy,floor,'flood')
  for(let i=x-6;i<x+7;i++)for(let j=y-4;j<y+4;j++){

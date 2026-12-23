@@ -54,6 +54,8 @@
 
 ## Build 264
 
+- A regional cut (kinds 44 and 46) has no metre tiles, so `flood::breach` in `source/drainage.h` looks for a closed lake under it and hands the water to the solver. Closed lakes exist in four places only: the zoo, the farms, Mirage Springs and Pearl Lagoon. Add a new one to that list. `restoreLakes` repeats the search after loading, so worlds dug before this fix drain too.
+- A cave brook may fill a small chamber to its own level (`spread` in `source/passage.h`). When it would run over more than 600 metres of natural floor, `contain` keeps it in the cut: each pit fills to its lowest rim, and a brook whose bed is dug away falls in and leaves the lower bed dry. Run `node source/test-dig-drain.mjs`.
 - A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit.
 - Ordinary play lets a flood that is over its grant run slower. A calendar owes every tick: `flowLocal` holds the time in hand and `flowHeld()` says so.
 - 120 s after the last pour or edit, flood patches out of every view rest (`flood::rest`). `riverView` wakes them. The save format is unchanged and a resting flood is saved as unfinished.
