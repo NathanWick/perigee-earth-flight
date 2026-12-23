@@ -877,7 +877,14 @@ globalThis.fieldItems=(()=>{
  }
  return {solids,dimensions,releaseCargo,liftCargo,groundBodies:()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
-  lean(delta){if(progress?.[0]>0)for(let i=0;i<3;i++)progress[1+i]-=delta[i]},
+  lean(delta){
+   if(!(progress?.[0]>0))return
+   for(let i=0;i<3;i++)progress[1+i]-=delta[i]
+   // Keep the hands within arm's reach when the body of a large animal is
+   // further away. They work in front of it instead of leaving the sleeves.
+   const d=Math.hypot(progress[1],progress[2],progress[3])
+   if(task&&!task.raised&&d>.85)for(let i=0;i<3;i++)progress[1+i]*=.85/d
+  },
   treating:id=>items.some(o=>o.patient?.kind&&o.patient.id===id),
   get heldItem(){return held},get holding(){return !!held},
   get priority(){return !!(bench(focus)||focus?.patient||held||picker||task)},
