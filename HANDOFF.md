@@ -74,6 +74,13 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Motives: hunger, missions and rules a game can change
+
+- `source/motives.h` holds appetite and the missions. Appetite returns within the hour, and starving from there takes about a day. `firstHunger` keeps most animals content when they are first met. `chooseGoal` in `source/minds.h` weighs every mission in `Agent::want`, then acts.
+- A game changes a kind with `wildRules.set('Lion', {count, aggression, hunger})` in `public/wild-rules.js`. 1 is normal. `'*'` is every kind. Aggression 0 is harmless, and above 1.5 the kind goes for people. `wildRules.rally('Lion', {x, y})` gathers it, and `wildRules.reset()` returns to nature. Outside a kind's habitat, density counts from its natural spacing: `count: 60` puts a few lions by the village. Rules are never saved and do nothing in a room.
+- `wildMotives.of(id)` returns the missions in order of urgency, with place, heading, speed and target. The field card, the phone and God mode's label read it.
+- A new absolute time on `Agent` must also shift in `clockBase` (`source/nature.h`). Run `node source/test-motives.mjs` and `node source/test-wild-social.mjs`.
+
 ## Males, females and how common animals are
 
 - A species' ways are one row in `sexRows` in `source/ecology.mjs`: the share of males, how much bigger one sex is, how long it keeps growing, horns or antlers by sex, anatomy, group size, metres between groups (`apart`) and wariness. Run `node source/ecology.mjs` after a change.

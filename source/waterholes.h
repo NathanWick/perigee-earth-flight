@@ -354,7 +354,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  if(!plants){
   // A hungry hunter without visible prey should leave an empty patch.
   // Live prey and carcasses have their own pursuit / investigation.
-  if(!hunting(t)||prey||starved<.5f)return false;
+  if(!hunting(t)||prey||starved<.5f||o.scented||T<o.winded)return false;
   o.gx=o.x+cos1(o.bearing)*10;o.gy=o.y+sin1(o.bearing)*10;
   o.desire=stroll*1.5f;o.action=Roam;o.until=o.search;return true;
  }

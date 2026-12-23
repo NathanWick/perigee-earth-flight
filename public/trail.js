@@ -128,7 +128,7 @@ const trail=(()=>{
       distance(o,x,y)<=1.05+.77*o.k&&clear(o,x,y)){
     const health=wounds.get(id),part=(id+Math.floor(clock*3))%6
     const strength=health?(.4+.6*health.condition[1])*(.65+.175*(health.condition[2]+health.condition[3])):1
-    playerHit(traits[o.type].damage*strength,part,species[o.type])
+    playerHit((traits[o.type].damage||Math.min(18,4+9*o.k))*strength,part,species[o.type])
    }
    scanAt=clock+.39
    return
@@ -140,11 +140,18 @@ const trail=(()=>{
    if(down.get(o.id)>clock)continue
    const health=wounds.get(o.id)
    if(health)m.injury?.(o.id,mobility(health.condition))
-   if(!profile?.bold)continue
+   // A game can make any kind harmless, or set it on people.
+   const fierce=globalThis.wildRules?.get(o.type).aggression??1,hostile=fierce>1.5
+   if(!fierce||!profile?.bold&&!hostile)continue
    const d=distance(o,x,y)
    const provoked=health?.angry>clock
-   // Only some roaming hunters seek out a player unprovoked.
-   if(d>(provoked?29:8)||!provoked&&(!profile.hunt||o.id%7!==0))continue
+   // Only some roaming hunters seek out a player unprovoked, and only
+   // with room in the stomach. A fed one has no reason to.
+   if(d>(provoked?29:Math.min(45,8*Math.max(1,fierce)))||!provoked&&!hostile&&(!profile.hunt||o.id%7!==0))continue
+   if(!provoked&&!hostile){
+    const ptr=m.needs?.(o.id)
+    if(ptr&&new Float32Array(m.memory.buffer,ptr,1)[0]<.3)continue
+   }
    if(!clear(o,x,y))continue
    const reach=1.05+.77*o.k
    m.pursue?.(o.id,x,y,reach*.8)
@@ -658,6 +665,19 @@ const trail=(()=>{
    else if(!flags.people&&!victim?.kind&&(sound?!flags.sound:d>14))continue
    else if(sound?Math.hypot(d,o.z-p.z)<88:d<34&&sees(o,p,d))alertActor(o,src,sound?2:3)
   }
+ }
+ // An animal ran into a resident. They run, and a few blows put them down
+ // for a moment. Nothing about it is kept.
+ const mauls=new Map()
+ function mauled(x,y,a){
+  let o,best=2.2
+  for(const p of actors){const d=distance(p,x,y);if(d<best&&!(down.get(p.id)>clock)){best=d;o=p}}
+  if(!o)return
+  const src={x:x-3*Math.cos(a),y:y-3*Math.sin(a),z:c[21]}
+  alertActor(resident(o,src.x,src.y),src,4)
+  const hits=(mauls.get(o.id)||0)+1
+  mauls.set(o.id,hits%3)
+  if(hits>=3)down.set(o.id,clock+12)
  }
  function reportShot(x,y,z,ship){
   const src={x,y,z,ship}
@@ -2009,6 +2029,8 @@ const trail=(()=>{
     ['','darts when chased','hides when scared','stands its ground'][escape]].filter(Boolean)
    lines.push('Nature · '+nature.join(', '))
   }
+  const agenda=address&&globalThis.wildMotives?.of(id)
+  if(agenda)lines.push(agenda.heading,...agenda.missions.slice(0,4).map((q,i)=>(i+1)+' '+q.text+' · '+q.strength))
   if(address)lines.push('Energy '+percent(energy),'Food · '+(meal?meal+' '+where(fx,fy):'Seeking '+wanted),
    'Water · '+(wet?where(wx,wy):'No known source'),'Home · '+(home?type.home+' '+where(hx,hy):'Unsettled'))
   else if(o.ref){
@@ -2057,7 +2079,8 @@ const trail=(()=>{
    const hurt=record?.condition?.map((x,i)=>x<.995?['Body','Head','Left front','Right front','Left rear','Right rear'][i]:'').filter(Boolean)
    const status=hp<max*.25?'Critical':hp<max?'Injured':f?.[2]>.25?'Weak':thirst>.7?'Urgent water':thirst>.4?'Very thirsty':hunger>.5?'Needs food':thirst>.2?'Thirsty':f||!p.visitor?'Doing well':'Watching…'
    const family=f?.[7]?'Parent nearby':f?.[8]?f[8]+' young nearby':f?.[9]?'With group':''
-   return {kind:p.visitor?'Wildlife':'Companion',title:focus.name,state:status,picture,meters:[
+   const agenda=p.visitor&&globalThis.wildMotives?.of(id)
+   return {kind:p.visitor?'Wildlife':'Companion',title:focus.name,state:status,picture,agenda,meters:[
     ['health','Health',Math.min(hp/max,vital?.health??1),hurt?.length?hurt.join(', '):vital?Math.round(100*vital.health)+'% condition':hp+' / '+max+' HP'],
     ['food',hunger>.92?'Starving':hunger>.65?'Hungry':'Fullness',1-hunger,'Last meal · '+ago(f?.[3]??s.time-p.lastMeal)+resource(0)],
     ['water',thirst>.2?'Thirsty':'Hydration',1-thirst,'Last drink · '+ago(f?.[4]??s.time-p.lastDrink)+resource(1)]],
@@ -2525,5 +2548,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,noticeBody,calendar,people:()=>actors.map(({kind,x,y,name})=>({kind,x,y,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,people:()=>actors.map(({kind,x,y,name})=>({kind,x,y,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

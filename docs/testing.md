@@ -77,6 +77,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 ## Wild lives
 
+`node source/test-motives.mjs` watches a pride: some lions are hungry, they look and chase, most hunts fail and prey is faster. It also checks the settings a game can change.
+
 `node source/test-wild-lives.mjs` watches the savanna and the delta for four minutes with the real census and fails if an animal starves or dries out, if nothing hunts, or if prey grazes beside an active predator. Give it minutes and place numbers to explore, such as `node source/test-wild-lives.mjs 6 0 5`. `node source/test-animals-away.mjs` leaves herds for 1.5 seconds to 83 minutes and compares each individual on return. In the game, walk 200 m from a herd, wait, and return. Then sprint at some deer, and walk up slowly to others.
 
 ## Wildlife and winter canopy

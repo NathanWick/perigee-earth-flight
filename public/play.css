@@ -555,6 +555,12 @@ body:has(#tableActions:not([hidden])) :is(#belt,#toolHint,#contextAction,#aim,#c
 .fieldTrack i{display:block;height:100%;border-radius:9px;background:var(--tone);transition:width .26s,background .26s}
 .fieldRow small{grid-column:2/4;color:#b9d1dd;font-size:11px}
 .fieldRow[data-tone=red] small{color:#ffb2aa}
+#fieldMissions{display:grid;gap:5px;margin:0 0 9px;padding-top:9px;border-top:1px solid #b2ecff28}
+#fieldMissions[hidden]{display:none}
+#fieldMissions div{font-size:12px;line-height:1.25;color:#b9d1dd}
+#fieldMissions i{display:block;height:3px;margin-top:3px;border-radius:3px;background:linear-gradient(90deg,#8fb6c8 var(--w,0%),#304859 0)}
+#fieldMissions .missionHead{color:#ccf6ee;font-weight:650}#fieldMissions .missionHead i{display:none}
+#fieldMissions .now{color:#fff;font-weight:700}#fieldMissions .now i{background:linear-gradient(90deg,#ffd275 var(--w,0%),#304859 0)}
 #fieldFacts{color:#c2d8e4;font-size:12px;line-height:1.4}
 #fieldCard footer{display:flex;justify-content:space-between;gap:6px;padding-top:9px;margin-top:8px;border-top:1px solid #b2ecff28}
 #fieldCard button{pointer-events:auto;background:transparent;color:#adeddf;border:0;font:600 12px Space,system-ui;padding:2px 0}
@@ -564,7 +570,7 @@ body:has(#tableActions:not([hidden])) :is(#belt,#toolHint,#contextAction,#aim,#c
  #fieldMeters{gap:6px;margin:8px 0}.fieldTrack{height:6px}
  #fieldName{font-size:15px}#fieldFacts{font-size:11px}
 }
-@media(max-height:540px){#fieldCard .fieldRow small,#fieldFacts,#fieldKind{display:none}#fieldCard{transform:scale(.88);transform-origin:top right}}
+@media(max-height:540px){#fieldCard .fieldRow small,#fieldMissions div:nth-child(n+4),#fieldFacts,#fieldKind{display:none}#fieldCard{transform:scale(.88);transform-origin:top right}}
 
 #census{background:#0a2131;color:#ecfffb;border:1px solid #629395;border-radius:20px;max-height:75vh;width:min(600px,92vw);padding:18px}
 #census form{display:flex;align-items:center;gap:8px}#census h2{flex:1}#census table{border-collapse:collapse;width:100%;margin-top:16px}
