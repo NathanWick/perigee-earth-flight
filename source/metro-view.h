@@ -1,0 +1,78 @@
+// The city for browsers without WebGL. metro.js draws it everywhere else.
+// Windows become open bands around the player and dark bands farther out.
+namespace metro {
+void block(const Item &q,V col,float z0,float z1){
+ // The eye sees at most three sides of an upright box.
+ const V c{q.x,q.y,(z0+z1)*.5f};const float hx=q.hx,hy=q.hy,hz=(z1-z0)*.5f;
+ if(hz<=0)return;
+ auto face=[&](V n,V a,V b){
+  V p=c+n;
+  if(dot(eye-p,n)<0)return;
+  surface(p-a-b,p+a-b,p+a+b,col);surface(p+a+b,p-a+b,p-a-b,col);
+ };
+ for(int s=-1;s<=1;s+=2){
+  face({s*hx,0,0},{0,hy,0},{0,0,hz});face({0,s*hy,0},{0,0,hz},{hx,0,0});face({0,0,s*hz},{hx,0,0},{0,hy,0});
+ }
+}
+void facade(const Item &q,bool open,V col,float d){
+ const float bottom=q.z-q.hz,top=q.z+q.hz,rise=q.data[1],entry=q.data[2];
+ if(d>260&&!open){block(q,col*.86f,bottom,top);return;}
+ const V dark=mix(rgb(0x2b3742),col,.18f);
+ float z=entry?ground+plinth:bottom;
+ if(entry&&z>bottom)block(q,col*.7f,bottom,z);
+ for(int i=0;i<64&&z<top-.3f;i++){
+  float next=mn(top,z+(i||!entry?rise:entry)),sill=i||!entry?z+.85f:z,head=mx(sill,next-.8f);
+  if(count>CAP-9000)return;
+  if(sill>z)block(q,col,z,sill);
+  if(!open)block(q,dark,sill,head);
+  else for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2){
+   Item pier=q;pier.x+=s*(q.hx-.25f);pier.y+=t*(q.hy-.25f);pier.hx=pier.hy=.25f;block(pier,col,sill,head);
+  }
+  block(q,col,head,next);
+  z=next;
+ }
+}
+void draw(const Item &q,float limit){
+ if(q.flags&Hidden||q.material==Slide)return;
+ const V c{q.x,q.y,q.z};const float r=root(q.hx*q.hx+q.hy*q.hy+q.hz*q.hz),d=root(dot(eye-c,eye-c));
+ if(d-r>mn(limit,60+r*140)||!visible(c,r))return;
+ space(c,0,1,d);
+ V col=rgb(q.tint);
+ if(q.shape==Oval){oval(c,{q.hx,q.hy,q.hz},col,d<30?7:5);return;}
+ if(q.shape==Pillar){rod({q.x,q.y,q.z-q.hz},{q.x,q.y,q.z+q.hz},q.hx,q.hx,col,d<25?8:5,true);return;}
+ block(q,col,q.z-q.hz,q.z+q.hz);
+}
+void draw(){
+ if(!ready||gpu||shadowPass||!inside(X,Y,1500)||h>900)return;
+ const float saved=fade;
+ const int i=int(fl((X-west)/pitchX)),j=int(fl((Y-south)/pitchY));
+ const float feet=eye.z-1.6f;
+ int near[4],n=0;
+ if(inside(X,Y,20)&&feet<ground+400)for(int b=j-1;b<=j+1;b++)for(int a=i-1;a<=i+1;a++){
+  if(a<0||b<0||a>=columns||b>=rows)continue;
+  for(int k=firstLot[a+b*columns];k<firstLot[a+b*columns+1]&&n<4;k++){
+   auto &q=lots[k];
+   if(mx(ab(X-q.x)-q.reach(),ab(Y-q.y)-q.depth())<5&&!q.lost())near[n++]=k;
+  }
+ }
+ for(int k=0;k<n&&count<CAP-60000;k++){
+  const int l=levelAt(lots[near[k]],feet+.4f);
+  for(int f=mx(0.f,l-1.f);f<=l+1&&f<=lots[near[k]].levels;f++){auto &p=plan(near[k],f);for(int t=0;t<p.count&&count<CAP-40000;t++)draw(p.items[t],55);}
+ }
+ bool gone=false;int id=-1;
+ for(int k=0;k<shellCount&&count<CAP-30000;k++){
+  auto &q=shells[k];
+  if(q.material==Facade){id=int(q.data[0]);gone=lots[id].lost();}
+  if(gone)continue;
+  const V c{q.x,q.y,q.z};const float r=root(q.hx*q.hx+q.hy*q.hy+q.hz*q.hz),d=root(dot(eye-c,eye-c));
+  if(d-r>1400||!visible(c,r))continue;
+  bool open=false;for(int t=0;t<n;t++)open|=near[t]==id;
+  space(c,0,1,d);
+  if(q.material==Facade)facade(q,open,rgb(q.tint),d);
+  else if(q.hz>.7f||d<200)block(q,rgb(q.tint),q.z-q.hz,q.z+q.hz);
+ }
+ if(feet<ground+90)for(int b=j-1;b<=j+1;b++)for(int a=i-1;a<=i+1;a++)
+  if(a>=0&&b>=0&&a<columns&&b<rows){auto &q=scene(a,b);for(int t=0;t<q.count&&count<CAP-20000;t++)draw(q.items[t],110);}
+ fade=saved;
+}
+}
