@@ -147,10 +147,12 @@ const pad=(()=>{
  }
  // Delay single shoulder taps until release. Once the buttons overlap
  // neither release can change the equipped tool, even on an early cancel.
- const kinds={warp:'Teleport',nav:'Travel',craft:'Building',gear:'On foot',viewKey:'Camera',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
+ const kinds={warp:'Teleport',nav:'Travel',craft:'Building',gear:'On foot',viewKey:'Camera',fix:'Fix request',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
  function wheelAction({action,kind}){
   if(action==='cabin')return globalThis.shipCabin?.toggle()
+  if(action==='fix')return globalThis.fixDesk?.open()
   if(action==='phone')return globalThis.fieldPhone?.toggle()
+  if(action==='pocket')return trail.select(16)
   if(globalThis.shipCabin?.active){
    if(action==='hover')return shipCabin.hover()
    if(action==='orbitHold')return shipCabin.coast()
@@ -311,9 +313,10 @@ const pad=(()=>{
   const available=commands.filter(b=>!group(b)&&(s.walk?b.dataset.flight:b.dataset.walk)===undefined)
   const favorite=available.filter(b=>score(b)>0).sort((a,b)=>score(b)-score(a)).slice(0,3)
   ring=commands.filter(item=>{
+   if(item.dataset.action==='fix'&&!globalThis.fixDesk?.linked){item.hidden=true;return false}
    item.dataset.favorite=String(favorite.includes(item)||group(item)&&favorite.some(b=>b.dataset.kind===item.dataset.kind&&b.dataset.action!=='god'))
    const {kind,flight,walk}=item.dataset
-   const main=group(item)||['craft','gear','viewKey','soundKey'].includes(kind)||item.dataset.action==='god'
+   const main=group(item)||['craft','gear','viewKey','soundKey','fix'].includes(kind)||item.dataset.action==='god'
    item.hidden=(s.walk?flight!==undefined:walk!==undefined)||(page?main||kind!==page:!main)
    return !item.hidden
   })
@@ -375,7 +378,7 @@ const pad=(()=>{
  }
  function findMenu(pad){
   if(!globalThis.quickFind||wheel.hidden)return
-  const entries=Array.from(wheel.querySelectorAll('[data-action]')).filter(b=>!group(b)).map(b=>{
+  const entries=Array.from(wheel.querySelectorAll('[data-action]')).filter(b=>!group(b)&&(b.dataset.action!=='fix'||globalThis.fixDesk?.linked)).map(b=>{
    const {action,kind}=b.dataset
    const reason=(s.walk?b.dataset.flight:b.dataset.walk)!==undefined?(s.walk?'Board the ship first':'On foot only'):locked(action)
    return {name:b.querySelector('span')?.textContent||b.textContent.trim(),section:groups[kind]||'Quick wheel',
@@ -797,6 +800,7 @@ const pad=(()=>{
   if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])triangle=buildTap=null
   if(typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
   if(!paused&&globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
+  if(!paused&&globalThis.questFilm?.active){questFilm.pad(pressed);return}
   if(!paused&&typeof earthChart!=='undefined'&&earthChart.travelling){
    if(pressed[0]||pressed[1]){ready=false;$(pressed[0]?'geoSkip':'geoStop').click()}
    return
@@ -808,6 +812,7 @@ const pad=(()=>{
   const modalQuery='dialog[open]:not(#menu):not(#ranger)'
   const modal=paused&&!document.activeElement?.closest?.('#menu')&&
     (document.activeElement?.closest?.(modalQuery)||document.querySelector?.(modalQuery))
+  if(modal?.id==='fixDesk'&&pressed[2]&&globalThis.fixDesk.linked){fixDesk.listen();return}
   if(modal){navigate(now,pressed,btn,x,y,pitch,modal);return}
   const prompt=paused&&$('worldPrompt')
   if(prompt?.hidden===false&&$('worldFiles')?.hidden===false){
@@ -944,6 +949,12 @@ const pad=(()=>{
    garden.groundPad(pressed,dial,look,pitch,step)
    if(dial)look=pitch=0
    return {x,y,look,pitch,lift:s.wings&&!dial?+btn[0]-btn[1]:0,boost:running,quick:false}
+  }
+  if(onFoot&&!placing&&trail.pocket){
+   // B still descends in the air, where the belt puts the phone away.
+   const hit=pressed.slice(),air=s.wings||s.swim
+   if(air)hit[1]=false
+   if(pocketPhone.button(hit))return {x,y,look,pitch,lift:air?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
   if(onFoot&&typeof fieldcraft!=='undefined'){
    const target=placing?fieldcraft.placementItem||fieldcraft:globalThis.fieldItems?.heldItem||
@@ -1270,7 +1281,7 @@ const pad=(()=>{
    menuHint(e)
   }
   if(current&&choices.includes(current)&&current.closest?.('#menu .menuPage'))ui=which
-  if((which==='worldPrompt'||current?.classList?.contains('foundControl'))&&choices.includes(current))ui=which
+  if((which==='worldPrompt'||which==='fixDesk'||current?.classList?.contains('foundControl'))&&choices.includes(current))ui=which
   if(ui!==which||!choices.includes(current)){
    current=dialog.id==='trailBag'&&dialog.dataset.crafting==='yes'?dialog.querySelector('#craftAreas [aria-pressed=true]'):quest?$('takeJob'):home?$('settingsButton'):paused?choices[0]:choices.find(e=>e.dataset?.route===panel)||choices.find(e=>e.id!=='close')||choices[0]
    if(!choices.includes(current))current=choices[0]

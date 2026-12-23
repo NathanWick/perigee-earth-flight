@@ -14,6 +14,17 @@ constexpr Look looks[]={
  {0x764038,0x301c36,0xff5625,0xffb634,true},
  {0xab644a,0x153b43,0x52c497,0xfec952,false}
 };
+}
+// The player's skin choice travels as sixteenths added to the style number,
+// so older visitors still read the style. No choice means light skin, or the
+// tone an outfit was drawn with.
+constexpr U skinTones[]={0xf8d6c4,0xf2bda2,0xd9a077,0xb97f55,0x8a5238,0x5f3a29};
+U skinTone(int style,float code){
+ int k=int((code-int(code))*16+.5f);
+ if(k>=1&&k<=6)return skinTones[k-1];
+ return style>0&&style<11?outfit::looks[style].skin:skinTones[1];
+}
+namespace outfit {
 struct Ring {float height,width,depth,offset;V fabric;};
 // Smooth lighting on continuous curved surfaces. Keep hard bevels at seams.
 template<int n> void cut(V p,V r,V f,V u,const Ring (&pattern)[n],int sides=16){
@@ -56,7 +67,7 @@ void sweep(V start,V through,V end,float radius,V dark,V high){
  }
 }
 void head(int id,V p,V f,V u,float pace){
- auto kit=livery(id);auto look=looks[id];V r=norm(cross(f,u));
+ auto kit=livery(id);auto look=looks[id];look.skin=skinTone(id,pilot[40]);V r=norm(cross(f,u));
  V skin=rgb(look.skin),hair=rgb(look.hair),line=rgb(look.streak),iris=rgb(look.iris);
  V ink=rgb(kit.sole),accent=rgb(kit.trim),shell=rgb(kit.shell),black=rgb(0x1c142a);
  auto pt=[&](float a,float b,float c){return p+r*a+f*b+u*c;};
@@ -135,7 +146,7 @@ void body(int id,V o,V hip,V r,V u,V gaze,float pace){
  cut(hip,r,f,axis*scale,suit);
  auto locate=[&](float x,float y,float z){return hip+axis*(scale*z)+r*x+f*y;};
  V neck=locate(0,0,.57f);
- rod(neck,o-u*.082f,.093f,.078f,rgb(looks[id].skin),12);
+ rod(neck,o-u*.082f,.093f,.078f,rgb(skinTone(id,pilot[40])),12);
  rod(neck-u*.042f,neck+u*.048f,.144f,.108f,ink,14);
  rod(neck+u*.031f,neck+u*.045f,.116f,.114f,trim,14);
  Ring belt[]={{.078f,.207f,.149f,0,ink},{.095f,.21f,.15f,0,trim},{.103f,.211f,.15f,0,ink},{.158f,.19f,.136f,0,ink}};

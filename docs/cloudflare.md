@@ -20,6 +20,17 @@ nomanscraft.com runs as a Cloudflare Worker named `nomanscraft`, with a D1 datab
 3. Check the game and a co-op room on the `workers.dev` address.
 4. When the domain is active in Cloudflare, add `nomanscraft.com` and `www.nomanscraft.com` under the Worker's **Settings > Domains & Routes** as custom domains. Remove any old placeholder records for those two names first.
 
+## Fix requests from the game
+
+The owner can send requests to Claude from inside the game. It stays off until both secrets exist under the Worker's **Settings > Variables and Secrets**, each with type **Secret**:
+
+| Name | Value |
+| --- | --- |
+| `CLAUDE_FIRE_TOKEN` | The API token of the scheduled task that receives requests |
+| `FIX_PASSWORD` | A password of at least 12 characters, used once per computer to link it |
+
+The task's address is `CLAUDE_FIRE_URL` in `scripts/deploy-cloudflare.mjs`. Changing `FIX_PASSWORD` does not unlink computers. Delete the rows in `fix_devices` to do that.
+
 ## Later changes
 
 The name and online save tables in `drizzle/0003_players.sql` are created by the Worker on first use, so that file needs no manual step. For other files:

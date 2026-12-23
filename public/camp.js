@@ -3170,7 +3170,7 @@ const fieldcraft=(()=>{
    const n=Math.floor(row.w/.115),m=Math.floor(row.h/.115)
    for(let j=-m;j<=m;j++)for(let i=-n;i<=n;i++){
     const u=row.c+.115*i,v=row.v+.115*j,hit=point(row,u,v)
-    if(hit)seats.push({...hit,u,v,along:row.w-Math.abs(u-row.c),across:Math.min(v-low,high-v)})
+    if(hit)seats.push({...hit,u,v,along:row.w-Math.abs(u-row.c),across:Math.min(v-low,high-v),low:v-low,high:high-v})
    }
   }
   return seats
@@ -3183,6 +3183,23 @@ const fieldcraft=(()=>{
    if(hit&&Math.abs(hit.z-z)<.12&&(!highest||hit.z>highest.z))highest=hit
   }
   return highest
+ }
+ // The closest point of any worktop to something on the ground.
+ function counterNear(x,y,z,reach){
+  let best=reach,result
+  for(const t of beams.values()){
+   const p=t.pose
+   if(!t.item||!p?.[12]||Math.abs(p[0]-x)>reach+7||Math.abs(p[1]-y)>reach+7)continue
+   const l=Math.hypot(p[3]-p[0],p[4]-p[1])
+   if(l<.05)continue
+   const u=(p[3]-p[0])/l,v=(p[4]-p[1])/l
+   const i=Math.max(.02,Math.min(l-.02,(x-p[0])*u+(y-p[1])*v)),j=Math.max(.02-p[6],Math.min(p[6]-.02,(y-p[1])*u-(x-p[0])*v))
+   const a=p[0]+i*u-j*v,b=p[1]+i*v+j*u,d=Math.hypot(a-x,b-y)
+   if(d>=best)continue
+   const spot=counterAt(t,a,b)
+   if(spot&&spot.z>z-.3&&spot.z<z+1.8){best=d;result=spot}
+  }
+  return result
  }
  function counterRay(x,y,z,dir){
   if(dir[2]>=-.025)return
@@ -4890,6 +4907,8 @@ const fieldcraft=(()=>{
    const [a,b,z]=fire.pos,d=(a-x)**2+(b-y)**2+(z-c[21])**2
    if(d<10000)list.push({x:a,y:b,z,d,burn:fire})
   }
+  for(const f of globalThis.wildfire?.lights()||[])
+   list.push({x:f.x,y:f.y,z:f.z,d:(f.x-x)**2+(f.y-y)**2+(f.z-c[21])**2,burn:f})
   list.sort((a,b)=>a.d-b.d)
   const mounts=new Float32Array(m.memory.buffer,m.torchBuffer(),193)
   const previous=mounts[0]
@@ -4904,6 +4923,8 @@ const fieldcraft=(()=>{
   for(let i=0;i<count;i++){
    const f=list[i],t=s.time+f.x,into=i<4?c:extra,at=i<4?193+4*i:4*(i-4)
    if(f.burn){
+    // A wildfire draws its own flames. It only lends its light here.
+    if(f.burn.light){c.set([f.x,f.y,f.z+1,-f.burn.light*(1+.07*Math.sin(9*t)+.05*Math.sin(15.1*t))],193+4*i);continue}
     // Values above 3 identify a free flame, not a torch stand.
     into.set([f.x,f.y,f.z,3+f.burn.size],at)
     continue
@@ -5389,6 +5410,11 @@ const fieldcraft=(()=>{
     b.plume??={x,y,z,r:30,power:b.label==='Tree'?.46:b.label==='Bush'?.09:.18}
     globalThis.atmosphere?.burn?.(b.plume,key,band)
     b.band=band
+   }
+   // A burning tree or bush lights what stands around it.
+   if(outdoor&&f>.4&&!b.passed&&(b.label==='Tree'||b.label==='Bush')){
+    b.passed=true
+    globalThis.wildfire?.ignite(b.q[0],b.q[1],{power:1,reach:140})
    }
    if(f>=1){
     burning.delete(key)
@@ -6416,7 +6442,7 @@ const fieldcraft=(()=>{
   }
   return false
  }
- return {prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterRay,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=3.2&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
   return siteHint
@@ -6426,7 +6452,7 @@ const fieldcraft=(()=>{
    if(['Grass','Sand','Soil','Snow'].includes(name))return name+' · Use laser 9'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to mine':'Craft pickaxe in backpack')
-  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
+  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
   get fireRange(){
    // Reuse the visible light shortlist, bounded to four nearest fixtures.

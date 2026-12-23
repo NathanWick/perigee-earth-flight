@@ -206,20 +206,6 @@ template<int fixedKind=0> void drawBody(const Body &body,bool fragment){
   entry(origin+path*range,path,r*.14f,t,fragment&&total>8);
   return;
  }
- if(kind==4){
-  // A moving fire line avoids open water and rain.
-  if(wet>.25f)return;
-  for(int j=0;j<94;j++){
-   float a=TAU*rand1(j+57),d=r*sat(t/12)*(.77f+.23f*rand1(j+338));
-   V p=centre+V{cos1(a),sin1(a),0}*d;
-   if(waterDepth(p.x,p.y)>.05f)continue;
-   p.z=terrainZ(p.x,p.y);p=p-modelTile;
-   float u=.5f+.5f*sin1(8*t+j*5.1f),size=mn(5,r*.055f)*sm(16,11,t);
-   rod(p,p+V{.3f,0,1+1.5f*u}*size,size*.4f,.04f,mix(fire,core,u),5);
-   if(j%2==0)oval(p+up*(size*3),V{1,1,1.6f}*size,rgb(0x62504b),5);
-  }
-  return;
- }
  if(kind==1||kind==2){
   const bool small=fragment&&total>8;
   if(small&&(t>6||!visible(centre,5*r)))return;

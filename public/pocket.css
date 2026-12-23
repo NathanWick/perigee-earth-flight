@@ -1,0 +1,9 @@
+#pocketGlass{position:fixed;left:0;top:0;width:300px;height:616px;transform-origin:0 0;border-radius:24px;pointer-events:auto;touch-action:none;backface-visibility:visible}
+#pocketGlass[hidden]{display:none}
+body.locked #pocketGlass{pointer-events:none}
+.hide #pocketGlass{opacity:0;pointer-events:none}
+#pocketGlass.docked{left:auto;top:auto;right:max(16px,env(safe-area-inset-right));bottom:112px;width:min(196px,34vw);height:auto;aspect-ratio:300/616;border-radius:20px;
+ box-shadow:0 0 0 5px #0b1a24,0 0 0 8px #2f8f8a,0 12px 30px #00131f99}
+@media(max-height:620px){#pocketGlass.docked{width:min(150px,30vw)}}
+/* The aiming dot would sit on top of the picture. */
+body.album #aim{visibility:hidden}

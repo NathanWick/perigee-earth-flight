@@ -128,20 +128,22 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
  // when several forest layers or overlapping searches report the same site.
  const cells=new Map()
  let stamp,animals,held
- function scenery(b,m){
-  if(!m.contactSites)return []
-  const holiday=typeof festive!=='undefined'&&festive?1:0
-  const revision=2*(m.contactStamp?.()||0)+holiday
+ const holiday=()=>typeof festive!=='undefined'&&festive?1:0
+ function survey(m){
+  const revision=2*(m.contactStamp?.()||0)+holiday()
   if(stamp!==revision){cells.clear();stamp=revision}
-  const [x,y,z]=b.center,r=b.radius+2.65
-  const old=b.region
-  if(old&&old.revision===revision&&Math.hypot(x-old.x,y-old.y,z-old.z)<.9)return old.items
+  return revision
+ }
+ // Trunks, stumps and boulders around a point, shared by timber and vehicles.
+ function columns(x,y,r,m){
+  if(!m?.contactSites)return []
+  survey(m)
   const items=[]
   for(let i=Math.floor((x-r)/10);i<=Math.floor((x+r)/10);i++)
   for(let j=Math.floor((y-r)/10);j<=Math.floor((y+r)/10);j++){
    const key=i+','+j
    if(!cells.has(key)){
-    const ptr=m.contactSites(10*i+5,10*j+5,holiday)
+    const ptr=m.contactSites(10*i+5,10*j+5,holiday())
     const v=new Float32Array(m.memory.buffer,ptr),found=new Map()
     for(let k=1;k<=v[0]*8;k+=8){
      const u=v[k+3],w=v[k+4]
@@ -151,8 +153,16 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
     if(cells.size>=96)cells.delete(cells.keys().next().value)
     cells.set(key,[...found.values()])
    }
-   for(const o of cells.get(key))if(Math.hypot(o.x-x,o.y-y)<b.radius+o.r+1.28)items.push(o)
+   items.push(...cells.get(key))
   }
+  return items
+ }
+ function scenery(b,m){
+  if(!m.contactSites)return []
+  const [x,y,z]=b.center,r=b.radius+2.65
+  const old=b.region,revision=survey(m)
+  if(old&&old.revision===revision&&Math.hypot(x-old.x,y-old.y,z-old.z)<.9)return old.items
+  const items=columns(x,y,r,m).filter(o=>Math.hypot(o.x-x,o.y-y)<b.radius+o.r+1.28)
   // Include the original joinery at the village and zoo, even before a
   // player picks those pieces up and turns them into editable timber.
   const stock=[]
@@ -622,5 +632,5 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   body.vel=velocity(body.mass)
   body.grounded=false;body.age=body.quiet=0
  }
- return {strike,unseat,balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
+ return {strike,unseat,columns,balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
 }

@@ -65,7 +65,7 @@ bool claimed(U key){
 // One catch at a time, with individual recovery afterwards. The hunt
 // still has to win the distance, facing and line-of-sight tests in play.
 bool caught(Agent &o,int t,float k,const Peer *p){
- if(o.action!=Chase||!p||o.quarry!=p->id||T<nextMeal||o.airZ>0||
+ if(o.action!=Chase||!p||o.quarry!=p->id||!hungry(o)||T<nextMeal||o.airZ>0||
     params[127]||swims(t)||swims(p->t)||flies(p->t)||claimed(p->id))return false;
  float x=p->x,y=p->y,d=dist(x-o.x,y-o.y);
  if(d>k*(t==16?1.17f:.91f)+.23f*p->k||d<.05f||
@@ -81,7 +81,7 @@ bool caught(Agent &o,int t,float k,const Peer *p){
  nextMeal=T+9;
  bonds::defeat(p->id,T+120);
  o.look=angleOf(y-o.y,x-o.x);
- o.winded=T+45+rand1(o.id+17)*20;o.quarry=0;o.speed=0;
+ o.winded=T+260+rand1(o.id+17)*240;o.quarry=0;o.speed=0;
  return true;
 }
 void remains(){
