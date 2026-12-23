@@ -2179,7 +2179,7 @@ const alpine=(()=>{
   }
   // The damped lens trails the steps. Bring the hips with the lower
   // ankle so neither leg stretches to reach a descending tread.
-  const hips=Math.min(pose[6],pose[9])+1.72-.108
+  const hips=Math.min(pose[6],pose[9])+1.72-p.crouch-.108
   pose[3]=mix(pose[3],hips,w)
  }
  // Render-only targets. Travel speed, collision response and aim are still
@@ -2230,12 +2230,12 @@ const alpine=(()=>{
    support=Math.min(support,rise)
    pose.push(side,fore,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift)
   }
-  const offset=1.72-p.h
+  const offset=1.72-p.crouch-p.h
   pose[3]=Math.min(.39,Math.max(0,support)*.72+offset*(offset<0?1:.6))
   if(p.tread)stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third)
   return pose
  }
- const poseSize=47
+ const poseSize=48
  // One camera and pose for both the Earth scene and the other worlds.
  // The engine keeps time in single precision. Hours of play, a fast
  // flight or a friend's clock can carry the game clock past the point
@@ -2309,9 +2309,9 @@ const alpine=(()=>{
   const facing=grounded&&third&&s.walkOrbit?s.yaw-s.walkOrbit:null
   const boots=grounded?footwork(p,third,speed,facing):null
   const turn=facing==null?0:facing-p.yaw
-  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn}
+  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn,crouch:(p.crouch||0)/crouchDrop}
  }
- function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,turn,drop},off){
+ function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
@@ -2381,6 +2381,7 @@ const alpine=(()=>{
     if(age>=0&&age<.4)avatar[42]=smooth(.4,.04,age)*smooth(.32,1.1,s.ledgeRise)
    }
   }
+  if(boots)avatar[47]=crouch
   if(!hop&&!sitting&&!s.riding&&!s.rideExit&&!useReach){
    const age=s.time-(s.plantTime??-10),force=s.plantForce||0
    const load=boots&&age>=0?force*smooth(0,.115,age)*smooth(.32+.39*force,.13+.07*force,age):0

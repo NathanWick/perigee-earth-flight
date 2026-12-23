@@ -43,9 +43,9 @@ globalThis.cargo=(()=>{
  }
  function hand(big=false){
   const q=actor(),tilt=q?.tilt||0
-  if(q.third)return turned(feet(q),big?0:.17,big?.64:.55,1.09)
+  if(q.third)return turned(feet(q),big?0:.17,big?.64:.55,1.09-(q.crouch||0))
   const f=big?.78:.64,down=big?.23:.136
-  return turned(feet(q),big?0:.17,f*Math.cos(tilt)-down*Math.sin(tilt),1.72-f*Math.sin(tilt)-down*Math.cos(tilt))
+  return turned(feet(q),big?0:.17,f*Math.cos(tilt)-down*Math.sin(tilt),1.72-(q.crouch||0)-f*Math.sin(tilt)-down*Math.cos(tilt))
  }
  function validBody(o){
   if(!o||!['cart','truck','box','fridge','ground','flight','hand'].includes(o.place))return false

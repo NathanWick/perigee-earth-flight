@@ -206,7 +206,7 @@ globalThis.plumbing=(()=>{
     else{
      const yaw=s.yaw-(s.third?s.walkOrbit||0:0),pitch=s.tilt||0
      const f=s.third?.55:.64*Math.cos(pitch)-.14*Math.sin(pitch)
-     const h=s.third?1.09:1.72-.64*Math.sin(pitch)-.14*Math.cos(pitch)
+     const h=(s.third?1.09:1.72-.64*Math.sin(pitch)-.14*Math.cos(pitch))-(s.crouch||0)
      w.tip=[p[0]+Math.sin(yaw)*f+.2*Math.cos(yaw),p[1]+Math.cos(yaw)*f-.2*Math.sin(yaw),p[2]+h]
     }
    }
