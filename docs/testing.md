@@ -10,6 +10,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `source/test-stair-motion.mjs` runs the real walk tick and samples the ankle targets and rendered soles. It also samples between ticks while crossing a 12.5 cm board and checks a 1.25 m carved ledge. `source/test-walk-camera.mjs` replays keyboard and stick input at 30–144 Hz. `source/test-footwork.mjs` covers rock removal, timber, pivots and the unchanged movement trace with pose sampling on and off.
 
+## People
+
+`node source/test-characters.mjs` adds people the game does not have and checks that they stroll, follow, flee, fight and trade by the same rules as the villagers. In a disposable world, talk to someone at Pinecrest Green, choose Walk with me, and lead them round a house and up a step. Light a tree near someone and watch them back off. Hit a sentinel, then a villager. Repeat with `perigee.surface` set to `cpu` and with a controller.
+
 ## Footprints
 
 `node source/test-footprints.mjs` walks a flat stand-in field and the real engine. It checks the order of the feet, slow frames, landings, floors, water, digging, a thaw, fading, leaving and returning, friends, and that a world without a city can still draw. In the game, walk through the snow at Pinecrest Green, turn round and look down, at noon and at night. Repeat in the dunes, on the Moon and with a friend in a room. On the Moon, `alpine.accelerated` should stay true.
