@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 c[20]=c[128]=c[131]=c[134]=1
+// Wild animals are rare. Fill the land with them, so there is plenty to check.
+m.wildCount(-1,200)
 // Look down the ground from each point, so camera x is chart x. Count the vertices
 // outside animal models that landed exactly on the coarse grid.
 function look(x,y,facing=1){

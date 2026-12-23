@@ -38,7 +38,7 @@ globalThis.wildTraits=(()=>{
    ({tusk:'tusks',ivory:'tusks',ossicone:'horns'}[s.horn]||'horns'):''
   const years=age*p.lifeYears,kind=species[o.type]
   // Lion, lioness: the word says the species already.
-  const own=kind.toLowerCase().split(' ').pop(),said=name.startsWith(own)||name===own
+  const last=kind.toLowerCase().split(' ').pop(),said=name.startsWith(last)
   const told=stage==='subadult'?'young '+name:name
   return {sex:['female','male','both'][sex],stage,age:years,growth,mass:s.kg*(size/p.scale)**3,antlers,horn:share,hornLength:horn,trophy,name,
    label:(said?told[0].toUpperCase()+told.slice(1):kind+' '+told)+(head?', '+head:''),

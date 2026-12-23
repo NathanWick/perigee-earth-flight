@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake();m.seedVillage()
+// Wild animals are rare. Fill the land with them, so there is plenty to check.
+m.wildCount(-1,200)
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
@@ -180,7 +182,7 @@ console.log('Tap slash, follow-up jab, held sweep and cancellation passed')
 {
  s=home();joined=false;s.time+=100;dt=.05;s.yaw=0;s.tilt=.25
  frame(0,0)
- const herd=trail.readAnimals().filter(o=>o.type===0&&Math.hypot(o.x,o.y)<50)
+ const herd=trail.readAnimals().filter(o=>(o.type===0||o.type===1)&&Math.hypot(o.x,o.y)<50)
  assert(herd.length>=5)
  const deer=herd[0]
  m.placedItem(deer.x,deer.y,m.terrainLevel(deer.x,deer.y)-1,.9,3)
