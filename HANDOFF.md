@@ -65,6 +65,13 @@
 - `node source/test-journeys.mjs [vehicles|tour|saddle|water|control|npc]` drives them all through the real physics.
 - `lengthwise` in bodies.js turns rails that are stored on edge. Without it they were invisible walls up to 10 m long.
 
+## The ship flies itself
+
+- `public/ship-trips.js` flies the ship to a latitude and longitude. The trip is `s.scenic`, stepped at the top of `advance` like `duskCruise`, so the cabin stays open (`s.homing` would lock it). It is never saved.
+- It is a great circle, climbed and descended on a logarithmic curve. Ground speed follows height, so a point below always passes at `pace` (.005 rad/s, Nathan wants the view slow). Longer trips fly higher, up to 7,000 km, so most take six to twelve minutes.
+- Thrust at the helm, Hover, Coast or any other flight command ends it. Looking about does not. `t.armed` ignores the button that chose the place until it is let go.
+- The dial, the card and the map buttons are in `trip-guide.js` (`openShip`, `fly`, `offer`). Test: `node source/test-ship-trips.mjs`.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
