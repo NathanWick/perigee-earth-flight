@@ -1453,9 +1453,22 @@ int rounder(V p,float r,int n){
 struct Supple {bool old=supple;Supple(){supple=true;}~Supple(){supple=old;}};
 U sheen(V n,V col){return tint(col,sat(dot(n,sun)*.78f+.2f+n.z*.18f));}
 // A model point with its projection, so shared corners are transformed once.
-struct Corner {V p,cam;U ink;};
-Corner bead(V p,U ink){return {p,shadowPass||grove::bend?V{}:modelCam(p),ink};}
+struct Corner {V p,cam;U ink;bool away;};
+Corner bead(V p,U ink){return {p,shadowPass||grove::bend?V{}:modelCam(p),ink,false};}
+// The far side of a closed limb is never seen. Mark corners that face away,
+// with a margin for the curve between them, and skip those triangles. Only
+// residents and crew open this scope. Animals and the player keep every face.
+bool nearSide=false;
+struct NearSide {bool old=nearSide;NearSide(){nearSide=true;}~NearSide(){nearSide=old;}};
+Corner bead(V p,U ink,V n){
+ Corner q=bead(p,ink);
+ if(nearSide&&!shadowPass&&!grove::bend&&!completeRig&&guard<=0){
+  V d=eye-modelTile-p;float a=dot(n,d);q.away=a<0&&a*a>.02f*dot(d,d);
+ }
+ return q;
+}
 void soft(const Corner &a,const Corner &b,const Corner &c){
+ if(a.away&&b.away&&c.away)return;
  if(shadowPass||grove::bend){
   V x=a.p,y=b.p,z=c.p;
   if(grove::bend){x=grove::rotate(x);y=grove::rotate(y);z=grove::rotate(z);}
@@ -2687,6 +2700,7 @@ struct CrewStep {float x,y,at,phase,strike,was;};
 CrewStep crewSteps[11];
 bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float brace){
  using grove::pilot;namespace equipment=grove::equipment;
+ NearSide side;
  auto &s=crewSteps[i];
  float dt=T-s.at,moved=root(sq(x-s.x)+sq(y-s.y));
  if(dt<0||dt>.6f||moved>6){s={x,y,T,rand1(i+91)*TAU,-9,0};}
@@ -2710,7 +2724,8 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  pilot[0]=pilot[4]=1;pilot[1]=eye.x-x;pilot[2]=eye.y-y;pilot[3]=eye.z-z-1.72f;
  pilot[5]=s.phase;pilot[6]=speed;pilot[11]=turn-TAU*fl(turn/TAU+.5f);
  int armor=kit[1],tool=kit[0];
- pilot[40]=grove::styleIndex(armor>>3);pilot[33]=.42f*brace;
+ const int outfit=grove::styleIndex(armor>>3);
+ pilot[40]=outfit&&outfit<11?outfit:11;pilot[33]=.42f*brace;
  const equipment::Finish copper={0xc98a4a,0x7a4224,1};
  if(armor&1)equipment::kit[equipment::Head]=copper;
  if(armor&2)equipment::kit[equipment::Torso]=copper;
@@ -2732,9 +2747,10 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  else if(tool==2||tool==3||tool==5||(tool>=7&&tool<=9)){params[248]=tool;params[249]=tool==5?0:strike;}
  params[180]=kit[4];
  T+=i*1.7f;
+ figure::plain=sq(x-X)+sq(y-Y)>sq(params[144]==2?6:11);
  grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,kit[3]));
  grove::handGeometry();
- grove::guestStance=false;
+ grove::guestStance=figure::plain=false;
  return true;
 }
 void explorers(){
@@ -2764,10 +2780,12 @@ void explorers(){
    continue;
   }
   auto kit=summits::kit[i];int tool=kit[0],armor=kit[1];
-  V suit=rgb(grove::expedition[0].shell),blue=rgb(grove::expedition[0].cloth),boot=rgb(grove::expedition[0].sole);
+  grove::people::chosen=int(mx(0,mn(999,grove::people::faces[i])))%grove::people::Crew;
+  const auto &person=grove::people::crew[grove::people::chosen];grove::guestLivery=grove::people::wear(person);
+  V suit=rgb(person.coat),blue=rgb(person.trousers),boot=rgb(person.boots);
   float swing=sin1(T*12)*sm(0,5,q[4]);
   int style=grove::styleIndex(armor>>3);
-  if(style){auto skin=grove::expedition[style];suit=rgb(skin.shell);blue=rgb(skin.cloth);boot=rgb(skin.sole);}
+  if(style){auto skin=grove::livery(style);suit=rgb(skin.shell);blue=rgb(skin.cloth);boot=rgb(skin.sole);}
   float brace=catchStep(0xf2010000u+i,x,y,z,1,d);
   if(d<(params[144]==2?15:34)*detailScale&&count<vertexLimit-62000){crewRig(i,x,y,z,q,kit,brace);continue;}
   if(armor&2)blue=rgb(0xbd722c);
@@ -2790,24 +2808,30 @@ void explorers(){
    V foot=pos(swing*.29f*j,j*.115f,.106f);
    if(d<38)foot.z=legSupport(foot.x,foot.y,z,.19f)+.106f+.13f*mx(0,cos1(T*12)*j)*sm(0,5,q[4]);
    V knee=mix(foot,pos(0,j*.115f,.88f),.49f)+axisX*(.087f+.11f*brace);
-   rod(knee,foot,.10f,.078f,suit);rod(pos(0,j*.115f,.88f),knee,.122f,.093f,blue);
+   rod(knee,foot,.088f,.070f,boot);rod(pos(0,j*.108f,.90f),knee,.105f,.082f,blue);
    oval(foot,{.17f,.102f,.10f},boot);
    V hand=pos(-swing*.29f*j,j*.305f,.803f);
    if(j<0&&tool)hand=pos(.14f,-.31f,1.05f);
    hand=hand+axisY*(j*.16f*brace)+axisZ*(.13f*brace);
    V arm=pos(0,j*.235f,1.32f),joint=mix(arm,hand,.52f)-axisX*(.115f+.06f*swing*j);
-   rod(arm,joint,.11f,.083f,suit);rod(joint,hand,.088f,.071f,blue);
-   oval(hand,{.075f,.073f,.099f},boot);
+   rod(arm,joint,.088f,.068f,suit);rod(joint,hand,.070f,.055f,suit);
+   oval(hand,{.058f,.056f,.076f},boot);
   }
   if(style&&d<16&&count<CAP-62000){
    grove::outfit::body(style,pos(0,0,1.69f),pos(0,0,.87f),axisY*-1,axisZ,axisX,swing);continue;
   }
-  oval(pos(0,0,1.1f),{.19f,.25f,.37f},suit,9);
-  oval(pos(-.175f,0,1.11f),{.123f,.22f,.279f},blue);
-  oval(pos(0,0,1.587f),{.22f,.218f,.23f},(armor&1)?rgb(0xc49458):suit,9);
-  oval(pos(.117f,0,1.591f),{.14f,.196f,.126f},boot,9);
-  if(style&&d<65)grove::gear(style,pos(0,0,1.66f),axisX,axisY*-1,axisZ,pos(-.23f,0,1.66f),swing);
-  oval(pos(.222f,.002f,1.618f),{.042f,.12f,.025f},rgb(0x7cfeff));
+  // Beyond the full rig a friend is still a person: coat, pack, face and hair.
+  rod(pos(0,0,.86f),pos(0,0,1.16f),.168f,.160f,(armor&2)?blue:suit,8);
+  oval(pos(.004f,0,1.23f),{.142f,.215f,.225f},(armor&2)?blue:suit,9);
+  oval(pos(-.18f,0,1.18f),{.095f,.140f,.200f},boot,7);
+  auto face=person;
+  if(style){
+   auto &skin=grove::outfit::looks[style];
+   face.skin=skin.skin;face.hair=skin.hair;face.hat=grove::people::Bare;face.beard=0;
+   if(d<65)grove::gear(style,pos(0,0,1.66f),axisX,axisY*-1,axisZ,pos(-.23f,0,1.66f),swing);
+  }
+  if(armor&1)oval(pos(0,0,1.64f),{.215f,.210f,.225f},rgb(0xc49458),9);
+  else grove::people::head(face,{pos(0,0,1.655f),axisY*-1,axisX,axisZ,1.13f},axisX,0,.5f,0,0);
  }
 }
 #include "weather-field.h"

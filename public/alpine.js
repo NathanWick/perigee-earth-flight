@@ -2465,13 +2465,13 @@ const alpine=(()=>{
   let count=0
   p.crewTime=now
   const companionsNearby=[]
-  if(joined)for(const peer of peers.values()){
+  if(joined)for(const [id,peer] of peers){
    const {a,from,at}=peer
    const t=crewBlend(p,peer)
    if(a[0]!==0||a[11]>=0||count>=11)continue
    const [e,n,d]=crewVector(p,peer,t)
    if(d>1600)continue
-   if(typeof liveWorld!=='undefined')liveWorld.guest(peer,count)
+   if(typeof liveWorld!=='undefined')liveWorld.guest(peer,count,callsign(id))
    if(a[5]===2)companionsNearby.push([peer,count,t])
    const yaw=from[4]+Math.atan2(Math.sin(a[4]-from[4]),Math.cos(a[4]-from[4]))*t
    config.set([e,n,mix(from[3]+from[14],a[3]+a[14],t),yaw,a[6],+(a[5]===2)],26+count++*6)
