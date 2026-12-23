@@ -1,6 +1,33 @@
 # No Man’s Craft
 
-## Start here · Build 260
+## Start here · Build 264
+
+- A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit.
+- Ordinary play lets a flood that is over its grant run slower. A calendar owes every tick: `flowLocal` holds the time in hand and `flowHeld()` says so.
+- 120 s after the last pour or edit, flood patches out of every view rest (`flood::rest`). `riverView` wakes them. The save format is unchanged and a resting flood is saved as unfinished.
+- An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
+- Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
+
+## Build 262
+
+- `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
+- `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
+
+## Build 263 · Blasts
+
+- `public/blast.js` draws nuclear bursts and asteroid impacts. `blastModel.shape` turns the age of a blast into fireball, cap, stem, dust and light, after Glasstone and Dolan. `blastPass` relights the finished scene from the fireball, bends it through the shock front, then marches the cloud in a small picture and lays it over the scene by depth. `worldEvents.blasts()` says which exist. The lowest graphics level and phones compile a lite version. If a browser refuses it, `alpine.blastVolumes` is false, the older sprites return and the console says "Blast volume".
+- A nuclear cloud lasts 95 s and an impact 60 s. The eighth cast removes the oldest landed one. From God mode the cloud thins early, so the crater shows. The fallout cloud in `atmosphere.js` hides behind a live volume and takes over from it.
+- `blastVolume` and `blastAir` in `source/event-view.h` drop the flat water sheet and ring and report the air and soil colour of a place.
+- `public/blast-audio.js` writes four takes (crack, roar, debris, spray) while the bomb or rock is still falling. Blasts have their own bus in `flight.js`: past the leveler, which would flatten the crack, but still under the ceiling. A close one dulls every other sound for some seconds.
+- `kick` in `world-events.js` turns only the camera. The ground wave comes first at 2,600 m/s, the front follows at 343 m/s. `instruments.quake` gives the controller the same. Soft flash and reduced motion switch both off.
+- Craters, damage and saves are as before. Run `node source/test-blast.mjs`, `node source/test-world-events.mjs` and `node source/bench-loudness.mjs`.
+
+## Build 261
+
+- The pickaxe plans with `forge.mineTarget()`. The outline (`mineGuide`), the name in the hint and the strike (`mineFace`) all use that one plan, along the camera's sight line in third person. Open ground takes the 50 cm scoop (32). A bank, cave or shaft takes the shovel's rock stamp (33 or 34) through `rockStamp`, so saves did not change.
+- The bank of a trench is part of the height field: one steep triangle between two metre nodes. The ground under the reticle can belong to a column whose centre is already open, so cut the solid column behind it, and the sill at its foot. `gradient` in `public/alpine.js` reads the floor of a hole in a bank, or `slopeStep` pushes the player away from it like a cliff. Run `node source/test-trench-wall.mjs`.
+
+## Build 260
 
 - `metro::floor` returns the bare roof only to a search from the sky (`elevation`). Any body in flight gets the real top of the tank, mast or lift house below it. Its answer goes straight into `metro::ceiling`, which counts everything above that height as a lid, so a rounded-down floor closes the whole column of sky. Run `node source/test-city-flight.mjs`.
 
@@ -162,6 +189,7 @@
 
 ## Build 235
 
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It uses the same joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`. `people::Bold` gives the human residents wider shoulders, larger hands and stronger faces without changing co-op players.
 - `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234

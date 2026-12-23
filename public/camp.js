@@ -277,7 +277,7 @@ const fieldcraft=(()=>{
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   if(i===5){
    if(!goods.pick&&!unlimited())return notify('Craft a wooden pickaxe in your backpack · Z')
-   if(!mine){mine={start:s.time,target:brush?.rock?brush:vein(x,y,u,v)||inspect(4.5)}}
+   if(!mine){mine={start:s.time,target:brush?.rock?brush:vein(x,y,u,v)||forge.mineTarget()}}
    return
   }
   if(i===7)return mountTorch(x,y,u,v,mode==='Sling')
@@ -624,11 +624,11 @@ const fieldcraft=(()=>{
  }
  // A material is sampled at the first solid intersection. Refine the
  // boundary so an oblique ray cannot identify stone beneath shallow snow.
- function inspect(limit=30,camera=null){
+ function inspect(limit=30,camera=null,ray=null){
   if(!eligible()||!m?.surfaceMaterial||panel||paused)return
   const [px,py]=alpine.local(s),base=(s.feet??m.elevation(px,py))+1.72+(s.jump||0)-(s.crouch||0)
-  const [dx,dy,dz]=camera?.shoulder||[0,0,0],x=px+dx,y=py+dy,eye=base+dz
-  const a=s.tilt||0,[u,v,w]=camera?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a)]
+  const [dx,dy,dz]=ray?[ray.ox-px,ray.oy-py,ray.oz-base]:camera?.shoulder||[0,0,0],x=px+dx,y=py+dy,eye=base+dz
+  const a=s.tilt||0,[u,v,w]=ray?[ray.u,ray.v,ray.w]:camera?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a)]
   const reach=limit
   limit+=Math.hypot(dx,dy,dz)
   const hit=d=>m.torchSolid(x+u*d,y+v*d,eye+w*d)
@@ -651,7 +651,9 @@ const fieldcraft=(()=>{
   const close=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
   if(brush?.rock)return brush.ore?terrainNames[brush.ore]+' · Single ore':'Stone · Loose rock'
   if(close)return terrainNames[close.kind]+' · Deposit · '+close.left+' of '+close.total+' left'
-  const t=inspect(limit)
+  // Name what the pickaxe will strike, along the same sight line.
+  const t=!probe&&limit<=4.5&&typeof trail!=='undefined'&&trail?.pickaxe&&forge.mineTarget?forge.mineTarget():inspect(limit)
+  if(t&&!t.name)t.name=terrainNames[t.id]
   if(probe){
    probe.target=t
    if(focus?.stage===3&&!focus.board){
@@ -688,8 +690,8 @@ const fieldcraft=(()=>{
  }
  function fracture(x,y,target){
   if(target?.terrain){
-   const t=inspect(4.5)
-   if(!t||t.id!==target.id||Math.hypot(t.i-target.i,t.j-target.j,t.z-target.z)>.55)return notify('Keep aiming at the seam')
+   const t=forge.mineTarget()
+   if(!t||t.id!==target.id||Math.hypot(t.i-target.i,t.j-target.j,t.z-target.z)>.55)return notify('Keep aiming at the same spot')
    if(t.id>9||!t.id)return notify('Aim at natural ground')
    if(forge.mineFace(t)){
     // Loose ground throws dust. Only rock and clay break into chips.
@@ -700,6 +702,7 @@ const fieldcraft=(()=>{
   }
   if(target?.brush)return clearSite(target)
   const now=target&&vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
+  if(!target)return notify('Move closer · The pickaxe reaches 4.5 m')
   if(!now||now.key!==target.key)return notify('Face exposed crystals within 4.5 m')
   // Keep the ore chosen as the swing began, unless a friend took it first.
   const {a,b,z,kind,part,point:at}=m.oreTaken(target.a,target.b,target.part)?now:target
@@ -4303,6 +4306,27 @@ const fieldcraft=(()=>{
   }
   return pickTimber(k,dragLoose,focus)
  }
+ // Corners and flat bundles fit in their own ways. Read this from the
+ // assembly as it lies, not while it is tumbling.
+ function readShape(b){
+  const t=b.source,whole=!b.single&&t.group
+  b.unread=false
+  b.walls=whole&&geo.wallShape(shop.parts(t).map(u=>u.pose))
+  if(!b.copy||!whole)return
+  const axis=geo.unit(geo.span(t.pose))
+  b.flat=Math.abs(axis[2])<.01&&shop.parts(t).every(u=>
+   Math.abs(geo.mid(u.pose)[2]-geo.mid(t.pose)[2])<.035&&Math.abs(geo.dot(axis,geo.unit(geo.span(u.pose))))>.999)
+ }
+ // A copy leaves its original free to roll or fall. The new wood is made
+ // from the original's pose at that moment, so keep up with it. An edit by
+ // someone else still has to pass the source checks.
+ function followSource(b){
+  if(b.source.pose!==b.original&&b.source.stage===3&&b.source.group===b.group&&dynamics?.awake(b.source)){
+   b.pose=b.original=b.source.pose
+   if(dynamics.rolling(b.source)){b.stack=b.room=null;b.walls=b.flat=false;b.unread=true}
+  }
+  if(b.unread&&!dynamics.awake(b.source))readShape(b)
+ }
  function pickTimber(k,dragLoose,sample,repeatFraction){
   // One piece or the whole assembly, whatever the axe is set to cut.
   const one=k==='copyOne',all=k==='copyAll',alone=!all&&(one||onePiece)
@@ -4313,7 +4337,9 @@ const fieldcraft=(()=>{
    const top=topLayer(sample,layer,alone)
    if(top!==sample){sample=top;followStack(sample,fraction)}
   }
-  const stack=!!layer||(one||k==='ArrowUp')&&stackableLog(sample)&&snapMode!=='Off'
+  // Nothing can be stacked on wood that is rolling away. Copy it freely.
+  const rolling=!!dynamics?.rolling(sample)
+  const stack=!rolling&&(!!layer||(one||k==='ArrowUp')&&stackableLog(sample)&&snapMode!=='Off')
   if(k==='ArrowUp')k='KeyC'
   if(!sample.built&&!(dragLoose&&!sample.loose&&!sample.board)&&!(['KeyC','copyOne'].includes(k)&&shop.canCopy(sample)))return false
   if(k==='Slash'){notify('Use Backspace to detach · Click to cut');return true}
@@ -4329,8 +4355,9 @@ const fieldcraft=(()=>{
   const [x,y]=geo.mid(sample.pose)
   const run=Math.max(.5,...shop.parts(sample).map(t=>Math.hypot(t.pose[3]-t.pose[0],t.pose[4]-t.pose[1])))
   moving={source:sample,group:sample.group,pose:shop.pose(sample),original:sample.pose,len:sample.cm/100,
-   copy,single,wall:one,turnStart:s.yaw,cost:copy?shop.copyCost(sample,single):0,remaining:1,walls:!single&&sample.group&&geo.wallShape(shop.parts(sample).map(u=>u.pose)),
-   gradeX:geo.grade(foot,x,y,0,run),gradeY:geo.grade(foot,x,y,-90,2)}
+   copy,single,wall:one,turnStart:s.yaw,cost:copy?shop.copyCost(sample,single):0,remaining:1,gradeX:geo.grade(foot,x,y,0,run),gradeY:geo.grade(foot,x,y,-90,2)}
+  if(rolling)moving.unread=true
+  else readShape(moving)
   if(nudge){
    moving.nudge=true;moving.lock={};snapMode='Auto'
    resumeCarry({x,y,base:geo.mid(moving.pose)[2],yaw:0,tilt:0,roll:0})
@@ -4340,11 +4367,6 @@ const fieldcraft=(()=>{
    moving.stack={x,y,yaw:s.yaw,tilt:s.tilt,layer,fraction}
   }
   repeatLayer=null
-  if(copy&&!single&&sample.group){
-   const axis=geo.unit(geo.span(sample.pose))
-   moving.flat=Math.abs(axis[2])<.01&&shop.parts(sample).every(u=>
-    Math.abs(geo.mid(u.pose)[2]-geo.mid(sample.pose)[2])<.035&&Math.abs(geo.dot(axis,geo.unit(geo.span(u.pose))))>.999)
-  }
   marked=fine=focus=tree=null;vertical=false
   // The most likely destination of a copied elbow is its own opposite.
   // Offer a complete preview immediately, with an explicit free-copy exit.
@@ -4697,6 +4719,7 @@ const fieldcraft=(()=>{
   if(repeatLayer)layerTarget()
   if(!stems)return
   let n=0,best=1e6
+  if(moving?.copy)followSource(moving)
   if(moving&&(moving.source.stage!==3||moving.source.group!==moving.group||moving.source.pose!==(moving.original||moving.pose))){
    moving=fine=null;notify('Timber changed · Pick it up again')
   }
@@ -6348,11 +6371,12 @@ const fieldcraft=(()=>{
    const [x,y]=alpine.local(s)
    if(trail.torchTool)mountTorch(x,y,Math.sin(s.yaw),Math.cos(s.yaw),trail.sling,p)
    if(trail.pickaxe||axeOut()){
-    const t=trail.pickaxe&&(brush?.rock?brush:vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))||inspect(4.5))
+    const t=trail.pickaxe&&(brush?.rock?brush:vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))||forge.mineTarget())
     if(preview?.poses){
      instruments.assembly(p,carrying(),preview)
      if($('loadGuide')?.checked&&dynamics?.balance)instruments.supports(p,preview,()=>dynamics.balance(preview.poses,moving?.source))
     }
+    if(t?.terrain&&!paused&&!panel&&(goods.pick||unlimited()))forge.mineGuide(p,t)
     instruments.detail(p,tree,t,0,preview,moving?.nudge||fine)
    }
   }

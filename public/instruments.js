@@ -14,6 +14,26 @@ globalThis.instruments=(()=>{
   const [duration,strongMagnitude,weakMagnitude]=vibration[kind]||vibration.laser
   try{a.playEffect('dual-rumble',{duration,strongMagnitude,weakMagnitude})?.catch(()=>{})}catch{}
  }
+ // The controller follows an explosion: one full strike, then a long shake
+ // that dies away. The ground wave ahead of it is the heavy motor alone.
+ let shaking=0
+ function quake(force,ground=false){
+  const a=controller?.vibrationActuator
+  clearTimeout(shaking)
+  if(!a?.playEffect||force<.08)return
+  const run=(duration,strongMagnitude,weakMagnitude)=>{
+   lastBuzz=performance.now()
+   try{a.playEffect('dual-rumble',{duration,strongMagnitude:Math.min(1,strongMagnitude),weakMagnitude:Math.min(1,weakMagnitude)})?.catch(()=>{})}catch{}
+  }
+  if(ground)return run(900,force,0)
+  let step=0
+  const tail=()=>{
+   if(step)run(330,.75*force*Math.exp(-step/4),.4*force*Math.exp(-step/2))
+   else run(260,1.3*force,1.2*force)
+   if(++step<11&&force*Math.exp(-step/4)>.05)shaking=setTimeout(tail,step===1?250:310)
+  }
+  tail()
+ }
  function equip(m,id,firing){
   if(!m.toolPose)return
   if(!pose||pose.buffer!==m.memory.buffer)pose=new Float32Array(m.memory.buffer,m.toolPose(),12)
@@ -108,7 +128,7 @@ globalThis.instruments=(()=>{
  }
  function preview(p,name,t,m,frame){
   if(!p.walk||!t||globalThis.godMode?.active)return
-  const ink=colors[mode]||'#a3f4ff',show=project(p),at=t.face||[t.x,t.y,t.z]
+  const ink=name==='Mine'?colors[0]:colors[mode]||'#a3f4ff',show=project(p),at=t.face||[t.x,t.y,t.z]
   if(t.error){warning=t.error;return}
   if(!Number.isFinite(at[2]))return
   const id=m.surfaceMaterial(...at)||m.surfaceMaterial(at[0],at[1],at[2]-.1)
@@ -444,6 +464,6 @@ globalThis.instruments=(()=>{
   }
   ctx.restore()
  }
- return {mapPreview,assemble,assembly,supports,inspect,torch,gardenAim,plumbing,shot(){shot=s.time;buzz('rock')},plan,equip,hit,buzz,project,path,dot,label,preview,detail,draw,connect:g=>controller=g,
+ return {mapPreview,assemble,assembly,supports,inspect,torch,gardenAim,plumbing,shot(){shot=s.time;buzz('rock')},plan,equip,hit,buzz,quake,project,path,dot,label,preview,detail,draw,connect:g=>controller=g,
   begin(){info=warning=null},reject:t=>warning=t,target:(at,label)=>info={at,label}}
 })()
