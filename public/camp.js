@@ -277,7 +277,7 @@ const fieldcraft=(()=>{
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   if(i===5){
    if(!goods.pick&&!unlimited())return notify('Craft a wooden pickaxe in your backpack · Z')
-   if(!mine){mine={start:s.time,target:brush?.rock?brush:vein(x,y,u,v)||inspect(4.5)}}
+   if(!mine){mine={start:s.time,target:brush?.rock?brush:vein(x,y,u,v)||forge.mineTarget()}}
    return
   }
   if(i===7)return mountTorch(x,y,u,v,mode==='Sling')
@@ -624,11 +624,11 @@ const fieldcraft=(()=>{
  }
  // A material is sampled at the first solid intersection. Refine the
  // boundary so an oblique ray cannot identify stone beneath shallow snow.
- function inspect(limit=30,camera=null){
+ function inspect(limit=30,camera=null,ray=null){
   if(!eligible()||!m?.surfaceMaterial||panel||paused)return
   const [px,py]=alpine.local(s),base=(s.feet??m.elevation(px,py))+1.72+(s.jump||0)-(s.crouch||0)
-  const [dx,dy,dz]=camera?.shoulder||[0,0,0],x=px+dx,y=py+dy,eye=base+dz
-  const a=s.tilt||0,[u,v,w]=camera?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a)]
+  const [dx,dy,dz]=ray?[ray.ox-px,ray.oy-py,ray.oz-base]:camera?.shoulder||[0,0,0],x=px+dx,y=py+dy,eye=base+dz
+  const a=s.tilt||0,[u,v,w]=ray?[ray.u,ray.v,ray.w]:camera?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a)]
   const reach=limit
   limit+=Math.hypot(dx,dy,dz)
   const hit=d=>m.torchSolid(x+u*d,y+v*d,eye+w*d)
@@ -651,7 +651,9 @@ const fieldcraft=(()=>{
   const close=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
   if(brush?.rock)return brush.ore?terrainNames[brush.ore]+' · Single ore':'Stone · Loose rock'
   if(close)return terrainNames[close.kind]+' · Deposit · '+close.left+' of '+close.total+' left'
-  const t=inspect(limit)
+  // Name what the pickaxe will strike, along the same sight line.
+  const t=!probe&&limit<=4.5&&typeof trail!=='undefined'&&trail?.pickaxe&&forge.mineTarget?forge.mineTarget():inspect(limit)
+  if(t&&!t.name)t.name=terrainNames[t.id]
   if(probe){
    probe.target=t
    if(focus?.stage===3&&!focus.board){
@@ -688,8 +690,8 @@ const fieldcraft=(()=>{
  }
  function fracture(x,y,target){
   if(target?.terrain){
-   const t=inspect(4.5)
-   if(!t||t.id!==target.id||Math.hypot(t.i-target.i,t.j-target.j,t.z-target.z)>.55)return notify('Keep aiming at the seam')
+   const t=forge.mineTarget()
+   if(!t||t.id!==target.id||Math.hypot(t.i-target.i,t.j-target.j,t.z-target.z)>.55)return notify('Keep aiming at the same spot')
    if(t.id>9||!t.id)return notify('Aim at natural ground')
    if(forge.mineFace(t)){
     // Loose ground throws dust. Only rock and clay break into chips.
@@ -700,6 +702,7 @@ const fieldcraft=(()=>{
   }
   if(target?.brush)return clearSite(target)
   const now=target&&vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
+  if(!target)return notify('Move closer · The pickaxe reaches 4.5 m')
   if(!now||now.key!==target.key)return notify('Face exposed crystals within 4.5 m')
   // Keep the ore chosen as the swing began, unless a friend took it first.
   const {a,b,z,kind,part,point:at}=m.oreTaken(target.a,target.b,target.part)?now:target
@@ -6331,11 +6334,12 @@ const fieldcraft=(()=>{
    const [x,y]=alpine.local(s)
    if(trail.torchTool)mountTorch(x,y,Math.sin(s.yaw),Math.cos(s.yaw),trail.sling,p)
    if(trail.pickaxe||axeOut()){
-    const t=trail.pickaxe&&(brush?.rock?brush:vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))||inspect(4.5))
+    const t=trail.pickaxe&&(brush?.rock?brush:vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))||forge.mineTarget())
     if(preview?.poses){
      instruments.assembly(p,carrying(),preview)
      if($('loadGuide')?.checked&&dynamics?.balance)instruments.supports(p,preview,()=>dynamics.balance(preview.poses,moving?.source))
     }
+    if(t?.terrain&&!paused&&!panel&&(goods.pick||unlimited()))forge.mineGuide(p,t)
     instruments.detail(p,tree,t,0,preview,moving?.nudge||fine)
    }
   }
