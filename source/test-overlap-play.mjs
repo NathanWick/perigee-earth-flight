@@ -28,7 +28,7 @@ function helpers(){
   strike(){show('incoming','LIGHTNING  ·  MOVE!  1.4 s')},
   whale(){show('whaleCall','🐋  Humpback whale nearby  ·  ↗  120 m  ·  18 m deep')},
   zoom(){show('lensValue','2.0×')},
-  storm(){show('severe','Thunderstorm  ·  Lv 4');show('worldActivity','Flood leveling · River flow')},
+  storm(){html('severe','Thunderstorm  ·  Lv 4<small>2:10 so far, until you change it</small>');html('worldActivity','<b>River inlet · 721 m NE +2</b><small>0:45 so far</small><b>Smoke</b><small>1:10 so far, about 5:20 left</small>')},
   clock(){playControls.toggle('clockPanel')},
   animal(){const e=show('fieldCard');document.getElementById('fieldName').textContent='Mule deer';document.getElementById('fieldState').textContent='Grazing · Calm';document.getElementById('fieldFacts').textContent='Adult · 84 kg · Follows the herd'
    document.getElementById('fieldMeters').innerHTML='<div class="fieldRow"><svg viewBox="0 0 24 24"></svg><span>Food</span><strong>60%</strong><div class="fieldTrack"><i></i></div></div>'.repeat(4)},

@@ -458,37 +458,55 @@ const playMenu=(()=>{
  function showActivity(now,weather){
   if(now<nextActivity)return
   nextActivity=now+500
-  const row=$('worldActivity'),labels=[]
+  // The Running events box lists the same events with their cost, so while
+  // it is up this row keeps only what the box does not cover.
+  const row=$('worldActivity'),labels=[],times=new Map(),listed=!!eventWatch.shown
   if(!s.trip&&s.body===(globalThis.groundId||0)){
-   const event=globalThis.worldEvents?.activity
-   if(event&&!weather.startsWith(event))labels.push(event)
-   const work=alpine.hydro()?.waterSignals?.()||0
-   if(work&8)labels.push('Flood leveling')
-   if(work&3)labels.push(work&2?'River flow':'Water leveling')
-   if(work&4)labels.push('Tunnel flow')
-   if(!s.body)globalThis.atmosphere?.appendActivity?.(labels)
-   const source=alpine.waterSources?.(s)
-   if(source){
-    const same=labels.indexOf(source.split(' · ')[0])
-    if(same>=0)labels[same]=source
-    else labels.push(source)
-   }
+   // An event the player set off has its own bar with a Cancel button.
+   const event=!eventWatch.barred&&globalThis.worldEvents?.activity,source=alpine.waterSources?.(s)
+   // Keep its clock running while the box shows it.
+   if(source)eventWatch.since(source.split(' · ')[0])
+   if(!listed){
+    if(event&&!weather.startsWith(event)){labels.push(event);times.set(event,worldEvents.timing)}
+    if(globalThis.wildfire?.burning&&event!=='Fire'){labels.push('Fire');times.set('Fire',wildfire.timing)}
+    // A named water event already says what the water is doing.
+    const work=alpine.hydro()?.waterSignals?.()||0
+    if(source)labels.push(source)
+    else if(work&8)labels.push('Flood leveling')
+    else if(work&3)labels.push(work&2?'River flow':'Water leveling')
+    else if(work&4)labels.push('Tunnel flow')
+    if(!s.body)globalThis.atmosphere?.appendActivity?.(labels,times)
+    if(source?.startsWith('Runoff')&&labels.at(-1)==='Runoff')labels.pop()
+   }else if(!s.body&&globalThis.atmosphere?.runoffSites?.length)labels.push('Runoff')
   }
-  const text=labels.join(' · ')
-  if(row.textContent!==text)row.textContent=text
+  const lines=labels.map(label=>{
+   const name=label.split(' · ')[0]
+   return [label,eventWatch.span(times.has(name)?times.get(name):eventWatch.since(name))]
+  }),text=lines.flat().join('')
+  if(row.textContent!==text)row.replaceChildren(...lines.flatMap(([label,time])=>[lineElement('b',label),lineElement('small',time)]))
   if(row.hidden!==!text)row.hidden=!text
+ }
+ // The time sits on its own line, so the name keeps its place.
+ function stormTag(tag,name,timing){
+  const time=eventWatch.span(timing),text=name+(time)
+  if(tag.textContent===text)return
+  const small=lineElement('small',time)
+  tag.replaceChildren(name,small)
  }
  function hud(){
   const id=stormKind(s),l=stormLevel(s,id),tag=$('severe')
   // Weather needs air. Only the Earth and worlds like it have any.
   tag.hidden=s.body!==(globalThis.groundId||0)||!!s.body&&kind(s.body)!==11||!!s.trip||s.h>3600||id<3
   if(!tag.hidden){
-   const text=forecasts[id]+'  ·  Lv '+l
-   if(tag.textContent!==text)tag.textContent=text
+   stormTag(tag,forecasts[id]+'  ·  Lv '+l,stormTiming(s))
    tag.classList.toggle('extreme',l>=4)
   }
-  if(motionFx.level){
-   tag.hidden=false;tag.textContent='Earthquake  ·  Lv '+motionFx.level
+  // An event the player set off is in its own bar, and a quake is in the
+  // Running events box while that is up.
+  const barred=eventWatch.barred
+  if(barred&&s.eventStorm)tag.hidden=true
+  if(motionFx.level&&!eventWatch.shown&&!(barred&&motionFx.called)){
+   tag.hidden=false;stormTag(tag,'Earthquake  ·  Lv '+motionFx.level,motionFx.timing)
    tag.classList.toggle('extreme',motionFx.level>=4)
   }
   showActivity(performance.now(),tag.hidden?'':tag.textContent)
