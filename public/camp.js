@@ -1498,7 +1498,12 @@ const fieldcraft=(()=>{
  }
  // Project the sight ray onto the finite 3-D axis. For rays that hit
  // the bark, use entry depth instead of the (hidden) centre of the stem.
- const buildReach=()=>s.wings?16:8
+ // How far ahead wood can be set on the ground. Looking up, the same hand
+ // also reaches the top of a tall wall or pillar, from close by or from
+ // far enough back to see it.
+ const floorReach=()=>s.wings?16:8
+ const buildReach=()=>s.wings?16+8*lookUp():8+16*lookUp()
+ const lookUp=()=>sat((-(s.tilt||0)-.12)/.45)
  const woodRange=280
  function sight(p,x,y,reach,assist){
   const pitch=s.tilt||0,cs=Math.cos(pitch)
@@ -1839,7 +1844,7 @@ const fieldcraft=(()=>{
   if(t.stage!==3||t.pose!==b.pose||t.group!==b.group||shop.lookup(t.ids)!==t)return 'Wood changed · Select again'
   const [x,y]=alpine.local(s)
   const [u,v]=p.sections?nearestOn(t.pose,x,y):[p.x,p.y]
-  if(Math.hypot(u-x,v-y)>(s.wings?15:7))return 'Move closer'
+  if(Math.hypot(u-x,v-y)>buildReach()-1)return 'Move closer'
   if(p.sections){
    if(p.sections.some(({u,pose,group})=>u.stage!==3||u.pose!==pose||u.group!==group))return 'Wall changed · Select again'
    if(p.blocked)return 'Wood in the opening · Slide the cut'
@@ -2017,7 +2022,7 @@ const fieldcraft=(()=>{
    const alignment=(dx*axis[0]+dy*axis[1])/width
    if(!(Math.abs(alignment)>.82))continue
    const u=(A[0]+B[0])/2,v=(A[1]+B[1])/2
-   if(Math.hypot(u-x,v-y)>(s.wings?13:7))continue
+   if(Math.hypot(u-x,v-y)>(s.wings?13:7)+16*lookUp())continue
    const distance=Math.hypot(u-center[0],v-center[1])
    const stay=b.bay?.includes(a)&&b.bay.includes(d)
    if(distance>Math.min(2.3,.58+.22*width)+(stay?.35:0))continue
@@ -2112,7 +2117,7 @@ const fieldcraft=(()=>{
   const {item:b,plan,panel,original}=postLock
   const [a,d]=plan.posts
   if(plan.posts.some((t,i)=>shop.lookup(t.ids)!==t||t.pose!==original[i])||
-     Math.hypot(plan.x-x,plan.y-y)>(s.wings?13:7))return
+     Math.hypot(plan.x-x,plan.y-y)>(s.wings?13:7)+16*lookUp())return
   const level=mm/1000,edit=plan.edit.slice()
   edit[2]=plan.edit[2].slice()
   if(!plan.cutToFit)edit[2][5]=mm
@@ -3212,7 +3217,9 @@ const fieldcraft=(()=>{
   if(target)return target
   if(b.source&&!fine&&(b.lock||!b.orient&&b.walls?.b)){
    const z=b.lock?.base??geo.mid(b.pose)[2]
-   const d=Math.min(buildReach(),Math.max(.42,(c[21]+1.72+(s.jump||0)-(s.crouch||0)-z)/Math.tan(Math.max(.04,s.tilt||0))))
+   // The locked plane can be over the player's head.
+   const drop=c[21]+1.72+(s.jump||0)-(s.crouch||0)-z
+   const d=Math.min(buildReach(),Math.max(.42,drop<0?drop/Math.tan(Math.min(-.04,s.tilt||0)):drop/Math.tan(Math.max(.04,s.tilt||0))))
    const X=x+Math.sin(s.yaw)*d,Y=y+Math.cos(s.yaw)*d
    const match=!b.lock||!b.lock.tilt&&!b.lock.roll?matchCorner(b,X,Y):null
    if(match)return {...match,problem:checkFootprint(match,b)}
@@ -3317,12 +3324,12 @@ const fieldcraft=(()=>{
  }
  function beamTarget(x,y,b){
   const dir=vertical?16:fine?fine.yaw/22.5:Math.round(s.yaw*16/tau)&15
-  const d=Math.max(s.swim?.9:1.45,Math.min(s.swim?2.85:buildReach(),(s.swim?.46:1.68+(s.wings?s.jump||0:0))/Math.tan(Math.max(.12,s.tilt||0))))
+  const d=Math.max(s.swim?.9:1.45,Math.min(s.swim?2.85:floorReach(),(s.swim?.46:1.68+(s.wings?s.jump||0:0))/Math.tan(Math.max(.12,s.tilt||0))))
   let X=fine?fine.x:Math.round((x+Math.sin(s.yaw)*d)*100)/100,Y=fine?fine.y:Math.round((y+Math.cos(s.yaw)*d)*100)/100
   // On a slope the view meets the ground nearer or farther than on a flat
   // floor. Follow the ground so the wood lands under the crosshair.
   if(!fine&&!s.swim&&!s.wings&&(s.tilt||0)>.12){
-   const eye=c[21]+1.68+(s.jump||0),far=buildReach(),slope=Math.tan(s.tilt)
+   const eye=c[21]+1.68+(s.jump||0),far=floorReach(),slope=Math.tan(s.tilt)
    let run=d
    for(let i=0;i<4;i++){
     const rise=foot(x+Math.sin(s.yaw)*run,y+Math.cos(s.yaw)*run)-c[21]
@@ -3334,7 +3341,7 @@ const fieldcraft=(()=>{
   if(!fine&&!s.swim&&typeof timberFootAim==='function'){
    const ray=!pad.using&&buildCursor?.item===b?carryRay(x,y,b):null
    const foot=timberFootAim(x,y,1.72+(s.jump||0)-(s.crouch||0),s.yaw,s.tilt||0,ray)
-   if(foot&&Math.hypot(foot.x-x,foot.y-y)<=(buildReach())){
+   if(foot&&Math.hypot(foot.x-x,foot.y-y)<=floorReach()){
     X+=(foot.x-X)*foot.weight
     Y+=(foot.y-Y)*foot.weight
    }
@@ -3349,7 +3356,7 @@ const fieldcraft=(()=>{
   // A freshly stripped stem is also a valid support, before its first lift.
   function consider(t,p){
    if(!b.copy&&(t===b.source||b.group&&t.group===b.group)||t.stage!==3||Math.abs(x-p[0])>27||Math.abs(y-p[1])>27)return
-   const hit=sight(p,x,y,s.wings?13:5.4,.32)
+   const hit=sight(p,x,y,(s.wings?13:5.4)+18*lookUp(),.32)
    if(!hit||hit.score>=best)return
    best=hit.score;seat=p;support=t;contact=hit
   }

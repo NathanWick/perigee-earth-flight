@@ -768,7 +768,7 @@ function timberFace(geo,p,hit,ray,prior){
  // Looking up, the near side hides the cap centre by one radius.
  const hidden=post&&ray[2]>0?p[6]*ray[2]/Math.max(.1,Math.hypot(ray[0],ray[1])):0
  const margin=prior?.p===p?(prior.upper?.145:.065):.10
- const rim=post&&Math.abs(hit.f-top)*length<Math.min(margin+hidden,length*.14)
+ const rim=post&&Math.abs(hit.f-top)*length<Math.min(margin,length*.14)+Math.min(hidden,length*.3)
  const cap=rim||Math.min(hit.f,1-hit.f)*length<.0001
  const f=cap?(rim?top:Math.round(hit.f)):hit.f
  const center=geo.at(p,f),offset=geo.sub(hit.point,center)
