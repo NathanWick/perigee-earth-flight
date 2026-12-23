@@ -1,5 +1,6 @@
 // Fixed public grounds use the same section/interval math as player timber.
 // Keep their addresses separate from the historical Pinecrest salvage IDs.
+#include "farmland.h"
 extern U revision;
 namespace commons {
 constexpr int cells=12,grid=96,capacity=81920,maxLinks=327680,maxSites=6;
@@ -93,7 +94,8 @@ int plot(float &x,float &y){
  return (i< -6||i>=6||j< -6||j>=6)?0:zones[int(i+6)+12*int(j+6)];
 }
 float bank(float x,float y){
- if(!ready||distance2(x,y,0)>=156)return 9999;
+ if(!ready)return 9999;
+ if(distance2(x,y,0)>=156)return farmland::bank(x,y);
  x-=sites[0].x;y-=sites[0].y;
  if(plot(x,y)!=1)return 9999;
  // The very same signed bank feeds bathymetry, runoff and surface colour.
@@ -118,7 +120,7 @@ float grade(float x,float y,float z){
   if(d>=s.margin)continue;
   float a=sm(s.margin,0,d);
   if(a>weight){
-   weight=a;level=s.z;
+   weight=a;level=i==farmland::site?farmland::level(x,y):s.z;
    if(!i)level-=.48f*sm(1.5f,0,bank(x,y));
    if(d<=0)return level;
   }
@@ -143,6 +145,7 @@ V landscape(float x,float y,V base){
   float d=root(offRoad(x,y,q,t));
   return mix(rgb(q.color),base,sm(q.r-.4f,q.r+1.1f,d));
  }
+ if(k==farmland::site)return farmland::soil(x,y,base);
  if(k>=2)return rgb(sites[k].color)*(.9f+.18f*noise(x*.42f,y*.42f));
  float d=distance2(x,y,k);
  x-=sites[k].x;y-=sites[k].y;
@@ -160,7 +163,7 @@ V landscape(float x,float y,V base){
 }
 API(groundsStart) B* start(float x,float y,float z,float u,float v,float w){
  size=links=buildings=nMovable=0;ready=false;
- nSites=nRoads=0;nextLot=framewood::firstCivic;activeLot=0;dragonPlaced=false;
+ nSites=nRoads=0;farmland::clear();nextLot=framewood::firstCivic;activeLot=0;dragonPlaced=false;
  groundsDistrict(x,y,z,174,174,62,0);groundsDistrict(u,v,w,174,174,62,0);
  memset(head,0,sizeof head);
  return zones;

@@ -14,9 +14,9 @@
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
 <link rel="stylesheet" href="./play.css?v=238">
-<link rel="stylesheet" href="./sanctuary.css?v=166">
+<link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=233"><link rel="stylesheet" href="./navigation.css?v=231"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=239">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=240">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=237">
@@ -364,6 +364,7 @@
 <div id="civicTrips">
  <button id="goPark"><strong>Wildhaven Zoo</strong><small>137 habitats · Main gate</small></button>
  <button id="goCity"><strong>Juniper City</strong><small>2.4 km of streets, towers &amp; shops</small></button>
+ <button id="goFarms"><strong>Terrace Farms</strong><small>Rice terraces · Herds</small></button>
 </div>
 <details id="wildGuideList">
  <summary>Wildhaven animal directory <span id="wildCount">137 pens</span></summary>
@@ -599,6 +600,13 @@
    <p>Juniper City is now a real-size city southwest of Pinecrest: 2.4 km long, 4,773 buildings, towers, apartments, row houses, parks and a market square. Crossing it on foot takes about as long as a walk through a real downtown. Bring a truck.</p>
    <p>Walk into any building. Every floor has furnished rooms, stairs and, in taller buildings, an elevator to the roof. Shops trade, and the windows light up at night. Travel there from Earth Map → Places.</p>
    <p>The small old town is now a green. If you had already built where the new city stands, your world gets it on empty ground farther south, so nothing you made is covered.</p>
+  </article>
+  <article data-release="240">
+   <h3>Terrace Farms</h3>
+   <p>Walk north from the village to a rising valley of working farms. Rice terraces climb above thatched farmhouses, with wheat, tea, lavender, sunflowers, vegetables and orchards around them.</p>
+   <p>Cows, sheep, goats, pigs, horses and alpacas graze in fenced fields with their own feed, water and shelter. Open Travel to go straight to the gate.</p>
+   <h3>Deposits full of ore</h3>
+   <p>Copper, iron and quartz deposits now hold six to nine separate ores on one rock. Aim at the one you want. Each strike of the pickaxe knocks that ore loose and leaves the rest in place.</p>
   </article>
   <article data-release="239">
    <h3>Smoother flight and quicker saves</h3>
@@ -1871,7 +1879,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=211"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=239"></script>
+<script src="./boot.js?v=240"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -1897,7 +1905,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./tracking.js?v=171"></script>
 <script src="./lunar.js?v=169"></script>
 <script src="./expedition.js?v=232"></script>
-<script src="./forge.js?v=239"></script>
+<script src="./forge.js?v=240"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./cabin.js?v=238"></script>
 <script src="./reserves.js?v=190"></script>
@@ -1906,7 +1914,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sanctuary.js?v=197"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./companions.js?v=224"></script>
-<script src="./session.js?v=235"></script><script src="./coop.js?v=218"></script>
+<script src="./session.js?v=235"></script><script src="./coop.js?v=240"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=230"></script>
@@ -1914,8 +1922,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=224"></script>
 <script src="./market-place.js?v=174"></script>
+<script src="./farmland.js?v=240"></script>
 <script src="./commons.js?v=241"></script>
-<script src="./camp.js?v=239"></script>
+<script src="./camp.js?v=240"></script>
 <script src="./controller.js?v=239"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
 <script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=239"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=234"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=239"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
@@ -1946,8 +1955,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./water-gauge.js?v=176"></script>
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=238"></script><script src="./pocket.js?v=238"></script>
-<script src="./game-update.js?v=237"></script>
-<script src="./fix-desk.js?v=237"></script>
+<script src="./game-update.js?v=239"></script>
+<script src="./fix-desk.js?v=239"></script>
 </template>
 <script src="./account.js?v=237"></script>
 <script src="./world-vault.js?v=241" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
