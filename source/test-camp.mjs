@@ -199,7 +199,7 @@ const shapes=()=>Array.from({length:wasm.oreCount()},(_,i)=>[
  veins.getInt32(i*16,true),veins.getInt32(i*16+4,true),veins.getInt32(i*16+8,true),wasm.oreCrystals(i),wasm.oreScale(i)])
 const initialShapes=shapes()
 assert(initialShapes.every(row=>row[4]>=1.38&&row[4]<1.84),'large ore-bearing boulders')
-assert.deepEqual([...new Set(initialShapes.map(s=>s[3]))].sort(),[2,3,4])
+assert(initialShapes.every(row=>row[3]>=6&&row[3]<=9)&&new Set(initialShapes.map(row=>row[3])).size>1,'many ores to each bed, and not always the same number')
 game.at(40,165);draw();game.at(-3516,0);draw()
 assert.deepEqual(shapes(),initialShapes,'Revisiting must preserve ore positions, types and crystals')
 // Steep slopes should host most surface clusters. Include actual
@@ -219,25 +219,38 @@ game.at(-3516,0);draw()
 assert.deepEqual(shapes(),initialShapes)
 console.log('Stable ore and crystal counts', {count,face,flat})
 }
-let mined=false,expectedOre
-for(let j=0;j<wasm.oreCount();j++){
+let lode
+for(let j=0;j<wasm.oreCount()&&!lode;j++){
  const x=veins.getInt32(16*j,true),y=veins.getInt32(16*j+4,true)
- const primary=veins.getInt32(16*j+8,true)
- expectedOre=[primary+1,primary+1]
- game.at(x+.5,y-1.55);game.kit.useCraft(5);frame(.23)
- if(!game.notice.includes('/3'))continue
- for(let n=1;n<=2;n++){
-  frame(.28);draw();game.kit.useCraft(5);frame(.24)
- }
- frame(1);draw();mined=true;break
+ const primary=veins.getInt32(16*j+8,true),total=wasm.oreTotal(j)
+ game.at(x+.5,y-1.55);draw();game.kit.useCraft(5);frame(.23)
+ if(game.notice.includes('knocked loose'))lode={x,y,primary,total}
 }
-assert(mined)
+assert(lode)
+const taken=()=>Array.from({length:lode.total},(_,k)=>wasm.oreTaken(lode.x,lode.y,k+1))
+const strike=()=>{frame(.28);draw();game.kit.useCraft(5);frame(.24)}
+assert.equal(taken().filter(Boolean).length,1,'one strike frees one ore')
+strike()
+assert.equal(taken().filter(Boolean).length,2)
 assert.equal(bag().drops.length,2)
-assert.deepEqual(bag().drops.map(d=>d.pose[8]).sort(),expectedOre,'each attached piece yields the same mineral')
-assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,0)
+// The holes stay where they were after a reload.
+{
+ const holes=taken()
+ reload();game.at(lode.x+.5,lode.y-1.55);draw()
+ assert.deepEqual(taken(),holes)
+}
+for(let n=2;n<lode.total;n++)strike()
+assert(game.notice.includes('mined out'),game.notice)
+assert(taken().every(Boolean))
+frame(1);draw()
+assert(!shapes().some(r=>r[0]===lode.x&&r[1]===lode.y),'the empty bed breaks up')
+// Pieces that land within reach are already in the pack. Walk to the rest.
+assert(bag().drops.every(d=>d.pose[8]===lode.primary+1),'each ore yields its own mineral')
 gather()
-reload();assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,2)
-console.log('Three pickaxe impacts, two ore pieces, proximity pickup, inventory reload')
+reload()
+assert.equal(game.kit.goods[['copper','iron','quartz'][lode.primary]],lode.total)
+assert.equal(game.kit.goods.copper+game.kit.goods.iron+game.kit.goods.quartz,lode.total)
+console.log('One ore per strike, reload, last ore, proximity pickup')
 
 reload()
 const dig=()=>game.kit.useCraft(6,'Dig')

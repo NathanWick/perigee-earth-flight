@@ -676,11 +676,12 @@ float forest(float x,float y){
 float snowSeason(){return params[131]+(climate::enabled&&!planet::id?2+climate::lagged:0);}
 float winterCover(float x,float y,float z=0){
  if(planet::id)return 0;
+ float open=farmland::thaw(x,y);
  float holiday=params[131]?0:sm(970,560,mx(ab(x),ab(y)));
  float storm=sm(0,.035f,runoff::precipitation::snowDepth(x,y));
- if(!climate::enabled)return mx(storm,holiday);
+ if(!climate::enabled)return mx(storm,holiday)*open;
  auto sky=climate::site(x,y,z);
- return mx(storm,mx(sky.snow,holiday*sm(12,5,sky.temperature)));
+ return mx(storm,mx(sky.snow,holiday*sm(12,5,sky.temperature)))*open;
 }
 // The same patch edge drives exposed material and footfall sounds.
 float snowPatch(float cover,float a,float b,float up){
@@ -805,6 +806,8 @@ struct WaterPaint{
   V water=mix(rgb(kind==4?0x16487a:0x006984),rgb(0x49dace),sat(.67f+sm(-18,0,r)*.53f-.62f*b-.3f*a));
   float spec=fineWater*sin1(2.4f*y+.47f*x+6*a+T*2.4f)*sin1(.93f*y+2*b+T);
   water=mix(water,rgb(0xcafff6),.72f*sm(.68f,1,spec)+.23f*sm(-3,0,r));
+  // Flooded fields hold still, brown-green water over dark mud.
+  if(bank<1&&farmland::flooded(x,y))water=mix(rgb(0x4a5a3c),rgb(0x86a196),.3f+.4f*a+.25f*sm(.8f,1,spec));
   // Sun glitter follows the view-reflection vector on each wave.
   V incident=norm(V{X-x,Y-y,Z-z}),nWave=norm(V{.031f*(a-.5f),.043f*spec,1});
   V mirrored=nWave*(2*dot(nWave,incident))-incident;
@@ -2115,7 +2118,7 @@ void forestScene(int allowance=groveBudget){
 }
 // Shared by the grass scatter and wildlife, including player clearings.
 bool grassGround(float x,float y){
-  if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
+  if((commons::which(x,y)>=0&&!farmland::meadow(x,y))||raceway::lane(x,y)||highways::lane(x,y)||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
   if(tracks::hit(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f)return false;
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
   return true;
@@ -2231,7 +2234,10 @@ void flora(){
   float patch=noise(.221f*x+.157f*y,.221f*y-.157f*x);
   float growth=sm(.19f,.83f,patch+.32f*(rand1(id+38)-.5f));
   if(rand1(id+90)>.56f+.58f*growth)continue;
-  w*=succession::plant(id,x,y,0)*succession::shoots(x,y,z,succession::Grass);
+  // Fields on warm ground stay green when wild grass has died back.
+  float shoots=succession::shoots(x,y,z,succession::Grass);
+  if(shoots<.8f&&farmland::meadow(x,y))shoots=.8f;
+  w*=succession::plant(id,x,y,0)*shoots;
   if(w<.001f)continue;
   float len=w*(.09f+.36f*rand1(id+3))*(.57f+.72f*growth);
   float sway=guard?0:.15f*sin1(T*2.1f+.37f*x+y*.64f);
@@ -2297,6 +2303,7 @@ float angleOf(float y,float x){
  if(x<0)r=PI-r;
  return y<0?-r:r;
 }
+#include "farmland-view.h"
 #include "encounters.h"
 #include "gait.h"
 // Stance moves backward by the distance the body advanced. The toe
@@ -3570,11 +3577,11 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   masonry();blockEnd=count;
   // Submit the hull before the optional scenery. Large stands previously
   // reached CAP first, dropping the entire ship or just its far wing.
-  drawShip();rooms::draw();sanctuary::galleries();commons::draw();highways::draw();keeps::draw();
+  drawShip();rooms::draw();sanctuary::galleries();commons::draw();farmland::rowsDraw();highways::draw();keeps::draw();
   if(!gpu)walkTrees::begin();
   if(h<treeCeiling())forestScene();
   walkTrees::collecting=false;
-  if(h<36)flora();
+  if(h<36){flora();farmland::cropDraw();}
   winter::square();
   cast();
   }
@@ -3646,7 +3653,7 @@ API(visualPass) int visualPass(int id){
  switch(id){
   case 0: if(h<210||wildlifeView::enabled()){Supple rig;bonds::draw();}afterPets=count;break;
   case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
-  case 2: commons::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
+  case 2: commons::moving();farmland::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();wildfire::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
