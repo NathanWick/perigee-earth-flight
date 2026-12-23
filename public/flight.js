@@ -1064,6 +1064,7 @@ function tick(t,early=false){
   }
   alpine.footprints?.(s,fullStep)
   const source=draw()
+  globalThis.voyage?.step(s,frame)
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
   const elapsed=performance.now()-workStart
   if(early){
