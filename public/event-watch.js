@@ -44,6 +44,11 @@ globalThis.eventWatch=(()=>{
   if(now-waterAt>240){waterAt=now;water=alpine.waterEvents?.()||[]}
   return water.filter(e=>kinds.includes(e[0]))
  }
+ // Standing water that only sinks into the ground is still an event.
+ const soaking=()=>{
+  const m=alpine.hydro?.(),at=m?.floodSoaking?.()
+  return !!at&&new Float64Array(m.memory.buffer,at,1)[0]>=.5
+ }
  for(const [id,name,bit,kinds] of [
   ['channels','Dam and channel water',1,[12,13,14]],
   ['inlets','River inlet or large flood',2,[8,9]],
@@ -52,7 +57,7 @@ globalThis.eventWatch=(()=>{
   ['floods','Poured and spreading water',16,[1,2,3,4,5,6]],
   ['tunnels','Tunnel water',32,[11]]])add({
   id,name,
-  active:()=>places(kinds).length>0,
+  active:()=>places(kinds).length>0||id==='floods'&&soaking(),
   detail(){
    const list=places(kinds)
    if(!list.length)return ''

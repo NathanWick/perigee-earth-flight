@@ -106,6 +106,8 @@ globalThis.eventAtlas=(()=>{
   if(globalThis.groundId||!globalThis.atmosphere?.state)return
   const names={tornado:['Tornado cloud','A tornado drew this cloud up'],ash:['Volcanic ash','A volcano threw it out'],fallout:['Blast cloud','A nuclear burst raised it']}
   for(const c of atmosphere.state().clouds){
+   if(c.source==='soil'&&c.start<=at)add({id:'clouds',key:'cloud '+c.id,kind:'cloud rain',name:'Rain cloud',what:'It carries '+Math.round(c.water)+' m³ of water that the ground gave back.',
+    x:c.x,y:c.y,r:c.r,color:colors.storm,age:at-c.start,left:c.life-(at-c.start),dir:[c.vx,c.vy],speed:Math.hypot(c.vx,c.vy),why:'Flood water soaked into the soil and rose as vapour'})
    if(c.kind==='ocean'||c.kind==='front'||c.start>at)continue
    const [name,why]=names[c.kind]||['Smoke',c.source==='meteor'?'A meteor impact raised it':'A fire gave it off']
    add({id:'clouds',key:'cloud '+c.id,kind:'cloud '+c.kind,name,what:'It drifts with the wind and thins out, '+far(c.z)+' up.',x:c.x,y:c.y,r:c.r,
@@ -125,6 +127,17 @@ globalThis.eventAtlas=(()=>{
  function lagoon(add){
   const q=globalThis.crossroads?.report()
   if(q)add({id:'crossroads',key:'crossroads',kind:'crossroads',name:'Bikini Atoll test',color:colors.strike,...q,why:'You set it off at the firing post'})
+ }
+ // Water that no longer runs, only sinks. Nothing moves, so the engine lists
+ // no event for it, but it is still going away.
+ const sinkRate=.1/60
+ function puddles(add,m){
+  const at=m?.floodSoaking?.()
+  if(!at||m.waterSignals()&8)return
+  const [volume,deepest,x,y,r]=new Float64Array(m.memory.buffer,at,5)
+  if(volume<.5)return
+  add({id:'floods',key:'soaking',kind:'soaking',name:'Water soaking in',what:Math.round(volume).toLocaleString('en-US')+' m³ is sinking into the ground, '+(deepest<1?Math.round(100*deepest)+' cm':deepest.toFixed(1)+' m')+' deep at most. It comes back later as a rain cloud.',
+   x,y,r,rank:volume,moved:'Straight down',color:colors.water,left:Math.max(0,deepest-.04)/sinkRate,why:'Water was poured or spilled on open ground'})
  }
  function flows(add,m){
   if(!m?.waterEvents||!m.waterNews)return
@@ -226,7 +239,7 @@ globalThis.eventAtlas=(()=>{
   if(typeof alpine==='undefined'||typeof s==='undefined')return events=[]
   noteEdits(now)
   const at=clock(),found=[],taken=new Set(),add=e=>found.push(e),m=alpine.hydro?.()
-  for(const source of [strikes,storm,quake,fires,lagoon,add=>flows(add,m),add=>clouds(add,at)]){
+  for(const source of [strikes,storm,quake,fires,lagoon,add=>flows(add,m),add=>puddles(add,m),add=>clouds(add,at)]){
    try{source(add)}catch(error){console.warn('Event list',error)}
   }
   for(const e of globalThis.eventWatch?.listed()||[]){
