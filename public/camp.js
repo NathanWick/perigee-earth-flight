@@ -2637,7 +2637,7 @@ const fieldcraft=(()=>{
    const row=z=>[fit.first,fit.last].map((point,i)=>geo.add(point,geo.sub(atHeight(pair[i].pose,z),atHeight(pair[i].pose,level))))
    const bay=[...row(low-h),...row(high+h).reverse()]
    if(!groundAim&&!through&&!byHand){if(!pick.bay)pick.bay=bay;continue}
-   const opening={...plan,bay,course,score,depth:through?depth:undefined}
+   const opening={...plan,bay,course,score,depth}
    if(groundAim){
     opening.rank=score+(samePosts(hoverPosts,pair)?2:0)
     openings.push(opening)
@@ -2645,7 +2645,7 @@ const fieldcraft=(()=>{
    if(!best||score<best.score)best=opening
   }
   // A finished wall hides the openings behind it.
-  if(best?.depth>full+.2)best=undefined
+  if(best&&full<Infinity&&!(best.depth<full+.2))best=undefined
   if(!groundAim)postPair=best?.posts
   return best
  }
