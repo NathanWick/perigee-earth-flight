@@ -1,6 +1,14 @@
 # No Man’s Craft
 
-## Start here · Build 262
+## Start here · Build 264
+
+- A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit.
+- Ordinary play lets a flood that is over its grant run slower. A calendar owes every tick: `flowLocal` holds the time in hand and `flowHeld()` says so.
+- 120 s after the last pour or edit, flood patches out of every view rest (`flood::rest`). `riverView` wakes them. The save format is unchanged and a resting flood is saved as unfinished.
+- An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
+- Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
+
+## Build 262
 
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
 - `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
