@@ -1,12 +1,23 @@
 # No Man’s Craft
 
-## Start here · Build 233
+## Start here · Build 234
+
+- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+
+## Build 233
 
 - `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
 - `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
 - `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players use a simple figure with the same colours. Run `node source/test-figures.mjs`.
-- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 - `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change. Run `node source/rest-shapes.mjs` as well.
+
+## Build 232
+
+- Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
+- The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
+- `gesture()` holds each power's pose and color. `begin` and `end` bracket the God mode frame and hide the layer when nothing drew it. Phones and lower quality levels shade fewer pixels. Run `node source/test-divine.mjs`.
+- A fast dive can start from a jump or a fall. `canPlunge` in `universe.js` decides when. `plunge` marks such a dive: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms there and 500 ms in flight.
+- Mining clips: `mine` for a rock face, `ore` for a vein strike, `shatter` when a rock or vein breaks. `burst` in `forge.js` picks the dig clip from the material under the tool. The old tones on these actions are gone.
 
 ## Build 231
 
