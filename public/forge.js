@@ -199,6 +199,20 @@ const forge=(()=>{
   // The hand hoe never moves the floor, even when working underfoot.
   if(op[4]!==19||op[3]!==-51200001)settleChanges()
  }
+ // Save and settle once for a group, never once per object.
+ function submitAll(ops){
+  activityRevision++
+  if(shared){
+   for(const op of ops)owned.add(op[0])
+   pending.push(...ops)
+   save('mine'+shared,[...owned]);save('queue'+shared,pending)
+  }else{
+   log.push(...ops);save('solo',log)
+  }
+  if(ops[0].length===2)return update()
+  for(const op of ops){applyEdit(op,true,true);rendered.push(op)}
+  settleChanges()
+ }
  // Aim in camera space. Project the shoulder onto the eye plane so a
  // chase boom follows the reticle without extending the tool's reach.
  function shovelRay(){
@@ -572,6 +586,7 @@ const forge=(()=>{
  }
  // Use the same journal, undo and water wake as hand excavation.
  function mineFace(t){
+  const loose=t.id>4&&t.id<9,voice=digVoice(t.id)
   if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb||t.d>4.5)return false
   const x=Math.round(t.i),y=Math.round(t.j)
   if(m.modified(Math.floor(t.i),Math.floor(t.j)))return notify('Build protected')
@@ -582,9 +597,9 @@ const forge=(()=>{
   const op=[uuid(),x,y,value,kind]
   rendered.push(op);submit(op)
   fieldcraft.wakeGround?.(x,y,3)
-  const reward=fieldcraft.awardSample(op,t.id,t.z,t.id===3?'crystal':'rock')
-  burst([op[0],t.i-.5,t.j-.5,t.z-.5,32],undefined,'mine')
-  notify(reward||'Rock cut')
+  const reward=fieldcraft.awardSample(op,t.id,t.z,t.id===3?'crystal':loose?undefined:'rock')
+  burst([op[0],t.i-.5,t.j-.5,t.z-.5,32],undefined,voice==='digrock'?'mine':voice)
+  notify(reward||(loose?'Ground dug':'Rock cut'))
   return true
  }
  // Beam and shovel commit the same terrain operations. The exact ray,
@@ -760,6 +775,20 @@ const forge=(()=>{
   if(!shared&&(material===53||material===57))fieldcraft.stumpLog(a+.5,b+.5,material)
   return true
  }
+ // A stroke's edits share the first 28 characters of their identity, so
+ // one undo restores all of them, also after a reload. Each stays an
+ // ordinary removal in the journal, readable by every earlier build.
+ const strokeId=()=>uuid().slice(0,28)
+ function eraseMany(list,stroke,start=0){
+  if(!m||!list.length)return false
+  const ops=list.map(({ids,data},i)=>[stroke+(start+i).toString(16).padStart(4,'0'),Math.floor(ids[0]),Math.floor(ids[1]),data,235])
+  // Preparing timber can journal a piece that is still moving. Finish
+  // that for the whole group before the first piece goes.
+  const wakes=ops.map(op=>fieldcraft.prepareWood?.(op[1],op[2],op[3],235))
+  submitAll(ops)
+  for(const wake of wakes)wake?.()
+  return true
+ }
  // Store the grade, too. Reopening a world during a flood must never
  // resurvey a river against an earlier waterline.
  function godRiver(points,r){
@@ -803,6 +832,19 @@ const forge=(()=>{
   const op=rendered.findLast(e=>(removing?e[4]===235||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
+  if(op[4]===235){
+   const stroke=op[0].slice(0,28)
+   const ops=rendered.filter(e=>e[4]===235&&e[0].slice(0,28)===stroke&&(!shared||owned.has(e[0])))
+   if(ops.length>1){
+    dust=[];flash=null
+    if(shared)submitAll(ops.map(e=>[uuid(),e[0]]))
+    else{
+     const ids=new Set(ops.map(e=>e[0]))
+     log=log.filter(e=>!ids.has(e[0]));save('solo',log);update()
+    }
+    return notify(ops.length+' objects restored')
+   }
+  }
   beamEdits.delete(op[0])
   dust=[];flash=null
   if(typeof fieldcraft!=='undefined')fieldcraft.undoSample?.(op[0])
@@ -1430,5 +1472,5 @@ const forge=(()=>{
    }
   }
  }
- return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineFace,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
+ return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineFace,strokeId,eraseMany,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
 })()
