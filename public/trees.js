@@ -374,7 +374,7 @@ globalThis.treeline=(()=>{
  }
 
  // Shared by the models, the distant pictures and the shadows.
- const siting=`
+ const siting=blast=>blast+`
   layout(location=4) in vec4 siteA; // place, height
   layout(location=5) in vec4 siteB; // leaf colour, turn
   layout(location=6) in vec4 siteC; // width, girth, reach, kind
@@ -384,8 +384,14 @@ globalThis.treeline=(()=>{
   vec3 stem(){return vec3((corner+siteA.xy)*vec2(eastRatio,1.),siteA.z-cameraZ);}
   float gust(vec2 at){return .62+.38*sin(wind.w*1.3+at.x*.021+at.y*.017+siteB.w)*sin(wind.w*.47+at.y*.031);}
   // The whole trunk leans with the wind, more towards the top.
-  vec2 lean(float up){return wind.xy*wind.z*siteA.w*.045*up*up*gust(siteA.xy);}
+  // A blast throws it over, each tree a little stiffer or softer.
+  vec3 lean(float up){
+   vec3 way=vec3(wind.xy*wind.z*siteA.w*.045*up*up*gust(siteA.xy),0.);
+   if(shocks>0){vec2 over=blastLean(stem())*(.85+.05*siteB.w)*(1.+.06*sin(9.*shock[1].x+siteB.w*7.));way+=bent(over,siteA.w*max(up,0.),clamp(up,0.,1.));}
+   return way;
+  }
  `
+ const still='uniform int shocks;uniform vec4 shock[8];vec2 blastLean(vec3 p){return vec2(0.);}vec3 bent(vec2 a,float b,float c){return vec3(0.);}'
  const posing=`
   layout(location=0) in vec3 pos;
   layout(location=1) in vec4 facing;
@@ -420,7 +426,7 @@ globalThis.treeline=(()=>{
    p=vec3(turn*q,up)*h;n=normalize(vec3(turn*facing.xy,facing.z));
    float flex=float(trait.x)/255.,phase=float(trait.y)*.0246+siteB.w;
    if(!posed||fallen.x<.5){
-    p.xy+=lean(up);
+    p+=lean(up);
     float t=wind.w,power=.25+wind.z;
     p+=h*flex*flex*.0075*power*vec3(sin(t*1.9+phase+up*5.),cos(t*1.6+phase*1.3),.7*sin(t*2.3+phase*.7));
     if(leafMat())p+=n*.045*power*flex*sin(t*(5.+3.*fract(phase*3.7))+phase*7.);
@@ -465,16 +471,17 @@ globalThis.treeline=(()=>{
   uvec4 v=trait;`
 
  // The renderer. It returns null when the card cannot hold the models.
- function attach(gl,m,compile,small){
+ function attach(gl,m,compile,small,blast=still){
   if(!m.standFill||gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)<20)return null
   const LEAVES=16,BARK=17,CARDS=18,side=small?256:512,tile=small?64:128,ways=8,tiers=3,slopes=[0,40,78].map(n=>n*Math.PI/180)
+  const place=siting(blast)
   const make=(vertex,fragment)=>{
    const p=gl.createProgram();compile(gl.VERTEX_SHADER,vertex,p);compile(gl.FRAGMENT_SHADER,fragment,p);gl.linkProgram(p)
    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
    const at={};return {program:p,at:k=>k in at?at[k]:at[k]=gl.getUniformLocation(p,k)}
   }
   const meshVertex=`
-   ${siting}${posing}${shadowMaps.shader}
+   ${place}${posing}${shadowMaps.shader}
    uniform mat3 axes;uniform vec2 focal,rimStep;uniform float pixels;uniform vec3 sun;
    out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_;
    vec3 tint_(float code){int c=int(code+.5);return vec3(c&255,(c>>8)&255,c>>16)/255.;}
@@ -537,7 +544,7 @@ globalThis.treeline=(()=>{
     pixel=finish(lit(col,n,shade,mix(.42,1.,open_),through,ray),ray);
    }`)
   const card=make(`
-   ${siting}
+   ${place}
    layout(location=0) in vec2 at;
    uniform mat3 axes;uniform vec2 focal;uniform float pixels,scale;uniform float layers[128];uniform vec4 extents[64];
    out vec3 ray,leaf_,right_,up_,front_;out vec2 at_;out float size_,snow_,shade_,near_;flat out vec4 frame;flat out vec2 layer_;flat out vec3 bark_,mixing;
@@ -560,7 +567,7 @@ globalThis.treeline=(()=>{
     float high=e.y*length(to.xy)+e.x*siteC.x*max(0.,to.z);
     at_=at;
     vec3 p=vec3(0.,0.,h*e.z)+right*at.x*e.x*siteC.x*h+up*at.y*high*h;
-    p.xy+=lean(clamp(p.z/h,0.,1.));p.x*=eastRatio;
+    p+=lean(clamp(p.z/h,0.,1.));p.x*=eastRatio;
     ray=base+p;right_=right;up_=up;front_=to;
     leaf_=siteB.rgb/255.;bark_=tint(siteD.z);snow_=siteD.x;
     layer_=vec2(layers[model*2],layers[model*2+1]);
@@ -605,7 +612,7 @@ globalThis.treeline=(()=>{
   // Pictures for the distance: brightness with a mark for wood or leaf, and
   // the direction the surface faces.
   const photo=make(`
-   ${siting}${posing}
+   ${place}${posing}
    uniform vec3 right,up,front;uniform vec4 frame; // half width, half height, middle
    out vec2 uv_;out vec3 normal_;out float open_,tone_;flat out uint mat_;
    void main(){
@@ -625,13 +632,13 @@ globalThis.treeline=(()=>{
   const casting=`uniform vec3 origin;uniform vec2 slope,zoom;
    void put(vec3 p){vec3 d=p;gl_Position=vec4((d.xy-slope*d.z)*zoom.x,clamp(d.z*zoom.y,-1.,1.),1.);}`
   const caster=make(`
-   ${siting}${posing}${casting}
+   ${place}${posing}${casting}
    out vec2 uv_;flat out uint mat_;
    void main(){vec3 p,n;pose(p,n);p.x*=eastRatio;uv_=uv/2048.;mat_=trait.w;put(stem()+p);if(dropped())gl_Position=vec4(2.,2.,2.,1.);}`,`
    precision highp int;in vec2 uv_;flat in uint mat_;${weaving}
    void main(){if((mat_&128u)!=0u&&texture(leaves,vec3(uv_,float(mat_&15u))).a<.42)discard;}`)
   const farCaster=make(`
-   ${siting}${casting}
+   ${place}${casting}
    layout(location=0) in vec2 at;uniform float layers[128],scale,reach_;uniform vec4 extents[64];uniform vec2 toward;
    out vec2 at_;flat out float way,layer;
    void main(){
@@ -699,7 +706,7 @@ globalThis.treeline=(()=>{
    }
    album=next;room=count
   }
-  const still=(use,q)=>{gl.uniform1i(use.at('posed'),0);gl.uniform3f(use.at('morph'),0,1,1);gl.uniform4f(use.at('wind'),0,0,0,0);gl.uniform1i(use.at('leaves'),LEAVES);gl.uniform1i(use.at('barks'),BARK);gl.uniform4f(use.at('stemShape'),q.trunk[0],q.trunk[1],0,0)}
+  const pose=(use,q)=>{gl.uniform1i(use.at('posed'),0);gl.uniform3f(use.at('morph'),0,1,1);gl.uniform4f(use.at('wind'),0,0,0,0);gl.uniform1i(use.at('leaves'),LEAVES);gl.uniform1i(use.at('barks'),BARK);gl.uniform4f(use.at('stemShape'),q.trunk[0],q.trunk[1],0,0)}
   // Mips are built level by level for one layer only, so that a new species
   // never makes the card rebuild the pictures of all others.
   let halve
@@ -708,7 +715,7 @@ globalThis.treeline=(()=>{
    const layer=used++,{size,middle,mesh:g}=model,half=[size[0],size[1]]
    gl.bindFramebuffer(gl.FRAMEBUFFER,studio);gl.viewport(0,0,wide,tall)
    gl.clearColor(bare?.25:.75,.5,.5,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-   gl.useProgram(photo.program);still(photo,model.q)
+   gl.useProgram(photo.program);pose(photo,model.q)
    gl.uniform2f(photo.at('corner'),0,0);gl.uniform1f(photo.at('eastRatio'),1);gl.uniform1f(photo.at('cameraZ'),0)
    gl.bindVertexArray(model.array);places(lone,0)
    for(let t=0;t<tiers;t++)for(let w=0;w<ways;w++){
@@ -875,6 +882,7 @@ globalThis.treeline=(()=>{
    gl.uniform4fv(at('sunFrame[0]'),u.shadows.cameraRows);gl.uniform2fv(at('sunTilt[0]'),u.shadows.slopes);gl.uniform1f(at('sunStrength'),u.strength)
    gl.uniform1i(at('leaves'),LEAVES);gl.uniform1i(at('barks'),BARK);gl.uniform1i(at('cards'),CARDS)
    gl.uniform4fv(at('wind'),u.wind);gl.uniform1f(at('pixels'),u.pixels)
+   gl.uniform1i(at('shocks'),u.shocks||0);if(u.shocks)gl.uniform4fv(at('shock[0]'),u.shock)
   }
   function crownPose(use,c,o){
    gl.uniform1i(use.at('posed'),1)
@@ -892,12 +900,13 @@ globalThis.treeline=(()=>{
     gl.useProgram(use.program)
     const one=c.slice(o,o+16);one[0]=dx;one[1]=dy
     gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0)
-    crownPose(use,c,o);gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
+    // The engine keeps the notched trunk upright, so its branches stay too.
+    crownPose(use,c,o);gl.uniform1i(use.at('shocks'),0);gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
     if(use===mesh){gl.uniform2f(use.at('range'),.001,1e9);gl.uniform3f(use.at('morph'),0,1,1)}
     const g=model.mesh[level],start=g.branches[0],size=g.leaves[0]+g.leaves[1]-start
     gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4);stats.triangles+=size/3;stats.draws++
    }
-   gl.uniform1i(use.at('posed'),0)
+   gl.uniform1i(use.at('posed'),0);if(view)gl.uniform1i(use.at('shocks'),use===mesh?view.shocks||0:0)
   }
   function draw(u){
    view=u

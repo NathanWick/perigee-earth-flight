@@ -657,18 +657,49 @@ API(findStump) int findStump(float x,float y,float yaw,float feet){
  }
  return best<3.21f;
 }
-void swingPose(float t,float hit,bool axe,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
+// How far a stroke has gone. The arm winds up, gathers speed all the way into
+// the hit, then either carries on through or bites and holds.
+struct Swing {
+ float wind=0,drive=0;  // Raised, and at the mark.
+ float follow=0,drop=0; // Blade past the mark, and the hand sinking after it.
+ float stick=0,pull=0;  // Sunk into the wood, and worked loose along the haft.
+ float away=0;          // Off the resting pose.
+};
+// The recovery outlasts the stroke itself, so nothing has to snap back.
+constexpr float strokeEnd=1.5f;
+Swing strokeAt(float t,float hit,float bite,float end){
+ Swing s;
+ if(t<=0||t>=end)return s;
+ const float top=hit*.49f;
+ if(t<hit){
+  float q=sat((t-top)/(hit-top));
+  s.drive=q*q;s.wind=sm(0,top,t)*(1-s.drive);s.away=sm(0,hit,t);
+  return s;
+ }
+ const float v=t-hit,through=1-bite;
+ // Without anything in the way the edge leaves the mark at the speed it came.
+ float passed=1-sq(1-sat(v/.19f)),free=1-sm(hit+.15f,end,t);
+ float held=1-sm(hit+.17f,end,t),sunk=1-1/(1+46*v+900*v*v);
+ s.drive=free*through+held*bite;
+ s.follow=passed*free*through;s.drop=sm(0,.24f,v)*free*through;
+ s.stick=sunk*held*bite;
+ s.pull=sm(.10f,.30f,v)*sm(.72f,.30f,v)*bite;
+ s.away=s.drive;
+ return s;
+}
+void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
  auto at=[&](float a,float b,float depth){
   return o+front*depth+right*(a*depth*mn(.96f,aspect>0?aspect:.96f))+up*(b*depth*(viewScale>0?viewScale:.6175f));
  };
-  float wind=sm(0,hit*.49f,t)*(1-sm(hit*.49f,hit,t));
-  float drive=sm(hit*.49f,hit,t)*(1-sm(hit+.09f,.99f,t));
-  float follow=sm(hit,hit+.17f,t)*(1-sm(hit+.17f,.98f,t));
-  g=at(.45f+.067f*wind-.29f*drive,-.74f+.23f*wind+.36f*drive-.37f*follow+bob,.5f+.17f*drive);
-  cuff=at(.73f+.05f*wind-.34f*drive,-1.34f+.36f*wind+.46f*drive-.32f*follow,.36f+.08f*drive);
+  float wind=s.wind,drive=s.drive,follow=s.follow;
+  g=at(.45f+.067f*wind-.29f*drive,-.74f+.23f*wind+.36f*drive-.37f*s.drop+bob,.5f+.17f*drive);
+  cuff=at(.73f+.05f*wind-.34f*drive,-1.34f+.36f*wind+.46f*drive-.32f*s.drop,.36f+.08f*drive);
+  // The hands press on into the cut, then draw the head out along the haft.
+  V press=front*(.018f*s.stick-.075f*s.pull)+up*(.030f*s.pull-.022f*s.stick);
+  g=g+press;cuff=cuff+press;
 
   float ready=axe?1.01f:.88f,contact=axe?.58f:.315f;
-  float a=ready+(1.68f-ready)*wind+(contact-ready)*drive-(contact+.32f)*follow;
+  float a=ready+(1.68f-ready)*wind+(contact-ready)*drive-(contact+.32f)*follow-.085f*s.stick+.10f*s.pull;
   // Turn the right-hand axe inward at rest. Keep the strike on target.
   float restSide=(.45f*cos1(a)+(axe?-.071f:.045f))*mn(.96f,aspect);
   float hitSide=-.20f*mn(.96f,aspect);
@@ -677,7 +708,7 @@ void swingPose(float t,float hit,bool axe,V o,V front,V right,V up,float bob,V &
   if(!axe&&params[248]==2){
    if(params[250]==1){
     // Extend through the target, then retract along the same line.
-    float jab=sm(hit*.49f,hit,t)*sm(.85f,hit+.04f,t);
+    float jab=drive*(1-.35f*follow);
     g=mix(g,at(.078f,-.16f+bob,.85f),jab);
     cuff=mix(cuff,at(.25f,-.47f,.55f),jab);
     axis=norm(mix(axis,front-right*.084f+up*.108f,jab));
@@ -714,7 +745,10 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
  float hit=.218f/.502f,bob=carryBob();
  for(int i=0;i<=36;i++){
   V hand,axis,edge,cuff;
-  swingPose(hit-.105f+i*.005f,hit,true,{},f,r,u,bob,hand,axis,edge,cuff);
+  // Even steps along the arc, a little past the mark for a low trunk.
+  float t=hit-.105f+i*.005f;Swing s;
+  s.drive=sm(hit*.49f,hit,t);s.wind=1-s.drive;s.follow=s.drop=sm(hit,hit+.17f,t);
+  swingPose(s,true,{},f,r,u,bob,hand,axis,edge,cuff);
   for(int j=-4;j<=4;j++){
    V p=hand+axis*(.522f+j*.02375f)+edge*.17f;
    float reach=mx(.02f,root(p.x*p.x+p.y*p.y));
@@ -749,6 +783,44 @@ float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold f
 API(playerPose) float* playerPose(){return pilot;}
 // +33 contact compression, approach, vertical speed, swimming, stroke
 // phase, climb, flight release weight. The same shoulder drives the arm and tool.
+extern bool guestStance;
+// What the last blow met: 0 is air, 1 is something that stops the edge.
+float toolBite=0;
+API(toolBite) void setToolBite(float v){toolBite=sat(v);}
+// The player's own stroke. The game's clock for it ends or starts again before
+// the arm is back, so the rest of the old stroke runs on and fades into the
+// next wind-up. A skipped or repeated frame shows the plain pose.
+struct Stroke {
+ float at=-1,last=0,tail=9,met=0,aim[3]={};int tool=-1;bool aimed=false;Swing now;
+ static float mark(){return params[182]?.218f/.502f:params[248]==15?.43f:.164f/.49f;}
+ static float phase(){return params[182]?params[181]:params[249];}
+ Swing read(){
+  const float hit=mark(),t=phase();
+  const bool active=t>0&&t<1;
+  if(guestStance)return active?strokeAt(t,hit,0,1):Swing{};
+  const int id=params[182]?100:int(params[248]);
+  const float dt=T-at,span=params[182]?.502f:id==2&&params[250]>=3?.69f:.49f;
+  if(dt==0&&t==last&&id==tool)return now;
+  const bool fresh=id!=tool||dt<=0||dt>.2f;
+  if(fresh){tail=9;aimed=false;}
+  else{
+   if(tail<strokeEnd)tail+=dt/span;
+   if(last>0&&last<1&&(!active||t<last-.001f)){tail=last+dt/span;aimed=aimed&&!active;}
+  }
+  // A hoe always meets soil. Only the axe and the pickaxe report a hit.
+  const float bite=id==15?1:id==100||id==7?toolBite:0;
+  now=active?strokeAt(t,hit,bite,strokeEnd):Swing{};
+  if(tail<strokeEnd){
+   Swing o=strokeAt(tail,hit,met,strokeEnd);
+   float k=active?sm(hit*.8f,0,t):1;
+   now.wind+=o.wind*k;now.drive+=o.drive*k;now.follow+=o.follow*k;now.drop+=o.drop*k;
+   now.stick+=o.stick*k;now.pull+=o.pull*k;now.away=mx(now.away,o.away*k);
+  }
+  if(active&&t>=hit)met=bite;
+  at=T;last=t;tool=id;
+  return now;
+ }
+} strokes;
 struct Motion {
  float jump=0,release=pilot[39],load=pilot[33],brace=pilot[34],rise=pilot[35],stroke=pilot[37];
  float walk=sm(.17f,4,pilot[6])*pilot[23],run=sm(4,10,pilot[6])*walk;
@@ -759,13 +831,7 @@ struct Motion {
  Motion(){
   if(!pilot[4]||pilot[17]||pilot[19]||pilot[16])return;
   bool axe=params[182],tool=axe||params[248]==2||params[248]==7||params[248]==8||params[248]==9;
-  float hit=axe?.218f/.502f:.164f/.49f,t=axe?params[181]:params[249];
-  if(tool&&t>0&&t<1){
-   float start=hit*.49f;
-   wind=sm(0,start,t)*sm(hit,start,t);
-   drive=sm(start,hit,t)*sm(.91f,hit,t);
-   follow=sm(hit,hit+.16f,t)*sm(1,hit+.16f,t);
-  }
+  if(tool){Swing s=strokes.read();wind=s.wind;drive=s.drive;follow=s.follow;}
   freeHands=!pilot[22]&&(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||pilot[48]>0||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
   // Blend into a tuck on ascent and extend the leading foot on approach.
   if(!swimming&&!climbing&&!release&&!pilot[10]&&!pilot[13]&&pilot[0]==1)
@@ -1404,8 +1470,7 @@ struct Heft {
    if(tool!=now)drawn=T;
   }
   at=T;yaw=a;pitch=b;tool=now;
-  float t=params[182]?params[181]:params[249];
-  float calm=t>0&&t<1?1-sm(0,.14f,t)*sm(1,.72f,t):1;
+  float calm=1-strokes.read().away;
   float lift=1-sm(0,.32f,T-drawn);
   // The shoulders turn against the hips, so a carried tool also tips.
   roll=(.016f*sat(params[129]*.28f)+.026f*sprint())*sin1(pilot[5]-.5f)*calm*(1-sat(sawing[9]));
@@ -1571,12 +1636,13 @@ void handGeometry(){
  }
  // The hand translates. The tool rotates as a rigid body in a near-sagittal
  // plane, crossing the sight line on the same frame as the gameplay hit.
- auto stroke=[&](float t,float hit,V& g,V& axis,V& edge,V& cuff){
-  swingPose(t,hit,params[248]!=2,body,front,right,up,bob,g,axis,edge,cuff);
+ const Swing swing=strokes.read();
+ auto stroke=[&](V& g,V& axis,V& edge,V& cuff){
+  swingPose(swing,params[248]!=2,body,front,right,up,bob,g,axis,edge,cuff);
   if(pilot[4]){
    // Chamber the axe behind the right shoulder and turn the shoulders
    // through contact. Offsets vanish exactly at the gameplay hit.
-   float rest=sm(hit,.99f,t)+sm(hit,0,t);
+   float rest=1-swing.away;
    g=g+right*(.132f*rest-.32f*motion.follow)+forward*(.06f*rest-.36f*motion.wind)
       +V{0,0,-.29f*rest+.27f*motion.wind-.19f*motion.follow};
    float turn=.51f*motion.wind-.54f*motion.follow;
@@ -1605,7 +1671,7 @@ void handGeometry(){
   V steel=rgb(0x476579),silver=rgb(0xd5eef1),brass=rgb(0xeaae53);
   if(params[250]<0){
    V g,shaft,edge,wrist;
-   swingPose(params[249],.43f,false,body,front,right,up,bob,g,shaft,edge,wrist);
+   swingPose(swing,false,body,front,right,up,bob,g,shaft,edge,wrist);
    // Use the same inboard swing plane and rest angle as the pickaxe.
    V lower=up*(.68f*(1-equippedHoe));
    g=g-lower;wrist=wrist-lower;
@@ -2082,7 +2148,7 @@ void handGeometry(){
   section(1.f,1.02f,.028f,.02f,0xfff7c4);
   glove(hand,at(.71f,-1.4f,.36f),1,base-hand,.043f);
  }else if(params[248]>=7&&params[248]<=9){
-  V g,u,bit,cuff;stroke(params[249],.164f/.49f,g,u,bit,cuff);
+  V g,u,bit,cuff;stroke(g,u,bit,cuff);
   if(params[248]==7){
    V reach=forward*(instrument[4]*.22f*sm(0,.34f,params[249])*sm(.9f,.34f,params[249]));
    g=g+reach;cuff=cuff+reach*.7f;
@@ -2111,7 +2177,7 @@ void handGeometry(){
   glove(g,cuff,1,u,.029f);
  }else if(params[248]==2){
   V g,u,edge,cuff;
-  stroke(params[249],.164f/.49f,g,u,edge,cuff);
+  stroke(g,u,edge,cuff);
   V tip=g+u*.855f,side=norm(cross(u,edge)),v=norm(cross(u,side));
   auto blade=equipment::kit[equipment::Blade];
   V base=g+u*.145f,neck=mix(base,tip,.76f),gold=blade?blade.trim():rgb(0xecac48);
@@ -2188,19 +2254,25 @@ void handGeometry(){
   if(w>.88f)sawCurls(origin,dir,normal,phase);
  }else if(params[182]){
   V g,u,d,cuff;
-  float hit=.218f/.502f,t=params[181];
-  stroke(t,hit,g,u,d,cuff);
+  stroke(g,u,d,cuff);
   // Bring the centre of the cutting edge onto the marked ray at contact.
-  // Move the grip and cuff together, keeping the axe rigid throughout.
-  if(params[118]&&t>0&&t<hit+.16f){
+  // Move the grip and cuff together, keeping the axe rigid throughout. The
+  // mark may change with the cut, so the blow keeps the aim it landed with.
+  const float t=params[181];
+  if(params[118]&&t>0&&(t<Stroke::mark()||!strokes.aimed)){
    V ray={params[115],params[116],params[117]};
    float depth=dot(ray,front);
    if(depth>.12f){
-    V edge=g-body+u*.522f+d*.17f;
-    V correction=ray*mn(1.f,dot(edge,front)/depth)-edge;
-    correction=correction*(sm(.47f*hit,hit,t)*sm(hit+.16f,hit,t));
-    g=g+correction;cuff=cuff+correction;
+    Swing mark;mark.drive=mark.away=1;
+    V hand,shaft,bit,arm;swingPose(mark,true,{},front,right,up,bob,hand,shaft,bit,arm);
+    V edge=hand+shaft*.522f+bit*.17f,off=ray*mn(1.f,dot(edge,front)/depth)-edge;
+    strokes.aim[0]=dot(off,right);strokes.aim[1]=dot(off,up);strokes.aim[2]=dot(off,front);
+    strokes.aimed=true;
    }
+  }
+  if(strokes.aimed){
+   V shift=(right*strokes.aim[0]+up*strokes.aim[1]+front*strokes.aim[2])*(swing.drive*(1-swing.drop));
+   g=g+shift;cuff=cuff+shift;
   }
   if(woodTool){
    V n=norm(cross(u,d)),metal=rgb(0xc1d6dd),wood=rgb(0xb66437);

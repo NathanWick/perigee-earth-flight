@@ -177,7 +177,7 @@ const pad=(()=>{
   if(globalThis.shipCabin?.active){
    if(action==='hover')return shipCabin.hover()
    if(action==='orbitHold')return shipCabin.coast()
-   if(action==='view')return shipCabin.toggle()
+   if(action==='view')return shipCabin.switchView()
    if(['down','course','orbit','fall','base','center','god'].includes(action)||kind==='warp')shipCabin.toggle()
   }
   const panels={up:s.body===0?'reserves':'atlas',left:'bonds',right:'party',atlas:'atlas',guide:'guideBook',hangar:'hangar'}
@@ -198,6 +198,7 @@ const pad=(()=>{
    return
   }
   if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski')return buggy.toggle(action)
+  if(action==='takeMe')return tripGuide.open()
   if(action==='fieldGuide')return globalThis.fieldGuide?.open()
   if(action==='equipment')return globalThis.gear?.open()
   if(action==='census')return wildlifeClock.report()
@@ -244,6 +245,7 @@ const pad=(()=>{
   if(action==='god'&&s.body&&!solid(s.body))return 'Choose a planet'
   if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
+  if(action==='takeMe')return globalThis.journeys?.refusal()||''
   if(action==='ride'&&!s.riding&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
   if((action==='water'||action==='zoo')&&s.body!==(globalThis.groundId||0))return 'Earth only'
@@ -390,7 +392,7 @@ const pad=(()=>{
    if(orbit)orbit.textContent=globalThis.shipCabin?.active?'Coast':'Orbit'
   }
   $('wheelSound').textContent='Sound'
-  $('wheelView').textContent=globalThis.shipCabin?.active?'Pilot ship':s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
+  $('wheelView').textContent=globalThis.shipCabin?.active?shipCabin.third?'First person':'Third person':s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
   $('wheelRide').textContent=s.riding?'Dismount':'Ride animal'
   searchHint()
   showRing(wheel)
@@ -605,8 +607,8 @@ const pad=(()=>{
    if(menu)showModifier(menu,true,true)
    else{keyboardWheel=true;layoutWheel(wheel)}
   }else if(globalThis.fixDesk?.talking){
-   const key={Enter:'send',NumpadEnter:'send',Escape:'cancel',Backspace:'cancel',Tab:'cancel',KeyT:'edit',KeyN:'new'}[k]
-   if(key&&!e.repeat)fixDesk.talkKey(key)
+   const key={Enter:'send',NumpadEnter:'send',Escape:'cancel',Backspace:'cancel',Tab:'cancel',KeyT:'edit',KeyN:'new',ArrowUp:'up',ArrowDown:'down'}[k]
+   if(key&&(!e.repeat||k.startsWith('Arrow')))fixDesk.talkKey(key)
   }else if(modifier&&k==='KeyQ'){
    if(!e.repeat)confirmKey()
   }else if(!modifier&&(k==='Slash'||k==='KeyF')){
@@ -691,6 +693,7 @@ const pad=(()=>{
   if(globalThis.fixDesk?.talking){
    const key=pressed[0]?'send':pressed[1]?'cancel':pressed[2]?'edit':pressed[3]?'new':''
    if(key)fixDesk.talkKey(key)
+   else fixDesk.scrollTalk?.((Math.abs(y)>.25?y:Math.abs(pitch)>.25?pitch:0)*12)
    return true
   }
   if(pressed[1]){
@@ -805,7 +808,7 @@ const pad=(()=>{
   if(owner!==s||travelMode!==modeKey||s.trip)walkReset()
   owner=s;travelMode=modeKey
   if(!btn[7]||paused||panel||!s.wings||typeof trail==='undefined'||!trail.aerial)raking=false
-  if(document.hidden||!document.hasFocus()){walkReset();ready=false;return}
+  if(document.hidden||!document.hasFocus()){if(!globalThis.fixDesk?.talking)walkReset();ready=false;return}
   // Start is independent of helm, cabin, travel, placement and wheel
   // controls. A held stick must not prevent pausing or commit a choice.
   if(pressed[9]&&canToggleMenu()){
@@ -937,6 +940,7 @@ const pad=(()=>{
    if(pressed[0])shipCabin.hover()
    if(pressed[1])shipCabin.coast()
    if(pressed[2])globalThis.fieldPhone?.toggle()
+   if(pressed[14])shipCabin.switchView()
    if(pressed[11])shipCabin.center()
    return {x,y,look,pitch,lift:0,boost:btn[5]}
   }
@@ -998,6 +1002,8 @@ const pad=(()=>{
    if(dial)look=pitch=0
    return {x,y,look,pitch,lift:s.wings&&!dial?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
+  // Walking somewhere by yourself: the same button ends it.
+  if(onFoot&&pressed[15]&&globalThis.journeys?.active()){journeys.stop(s);return}
   if(onFoot&&!placing&&trail.pocket){
    // B still descends in the air, where the belt puts the phone away.
    const hit=pressed.slice(),air=s.wings||s.swim
@@ -1013,6 +1019,7 @@ const pad=(()=>{
   if(s.walk&&pressed[0]&&globalThis.fieldStation?.press?.())return
   if(s.walk&&(pressed[0]||pressed[7])&&globalThis.fieldItems?.primary?.())return
   if(pressed[3]&&typeof buggy!=='undefined'&&buggy.board?.()){walkReset();ready=false;return}
+  if(pressed[15]&&globalThis.tripGuide&&(s.rover||s.riding)&&!btn[6]){tripGuide.press();return}
   if(s.rover){
    if(s.rover.sub&&pressed[12])submarine.flood()
    if(s.rover.sub&&pressed[13])submarine.lamps()
@@ -1466,7 +1473,7 @@ const pad=(()=>{
   const boardNow=s.walk&&facingShip(s)&&!(typeof fieldcraft!=='undefined'&&fieldcraft.canMove)
   const prompt=legend(!s.walk&&!s.landed?'LB + Y':s.walk&&!s.riding&&!s.rover&&!boardNow?'LB + RB ↓':'Y')
   if(exit&&exit.textContent!==prompt)exit.textContent=prompt
-  const desc=s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.leveler?'RT  Drive    LT  Brake    X  '+(s.rover.plow?'Raise blade':'Lower blade')+'    ↑ ↓  Height    Y  Exit':s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    RT  Front':boardNow?'Y  Board ship':
+  const desc=globalThis.journeys?.active()?'→  Stop    L  Take over    Y  '+(s.rover?'Exit':s.riding?'Dismount':'Use'):s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.leveler?'RT  Drive    LT  Brake    X  '+(s.rover.plow?'Raise blade':'Lower blade')+'    ↑ ↓  Height    Y  Exit':s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    →  Take me to    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    →  Take me to    RT  Front':boardNow?'Y  Board ship':
    s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.canMove?'Y  Move':''
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
   $('padHints').hidden=!desc||paused||!!panel||!$('padWheel').hidden||boardNow
@@ -1496,9 +1503,13 @@ const pad=(()=>{
   wheelKey(e)
  },true)
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
- window.addEventListener('blur',()=>{walkReset();ready=false})
+ // A voice note keeps listening while another window has the focus.
+ window.addEventListener('blur',()=>{if(!globalThis.fixDesk?.talking)walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
- return {held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
+ // What a button already does must not start again on the next page.
+ return {get stage(){return {index,prev,active,ready,connected,ps,touchpad,running}},
+  set stage(v){({index,prev,ready,connected,ps,touchpad}=v);mode(v.active);running=v.running},
+  held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()

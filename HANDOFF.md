@@ -1,6 +1,18 @@
 # No Man’s Craft
 
-## Start here · Build 279
+## Start here · Build 283
+
+- Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
+- `source/fleet.h` owns the ships, waves and sinking as pure functions of one clock, `fleetClock(seconds, volumes)`. Negative is calm. Pictures, decks underfoot and the water line all read it. Coordinates there are so large that floats step by 2 m: subtract the anchorage in double first and build models with `Placed`.
+- `public/crossroads.js` runs the clock from `garden.pass`: 12 s of countdown, the burst, and 560 s until it rests. Nothing is saved. In a room each player runs their own.
+- `blast.js` has a second march, `sea`, built only when a burst has `sea:true`. Browsers without volumes get `column()` in `source/fleet-view.h`. Both use the same sizes, and `node source/test-crossroads.mjs` checks that.
+- Everyone who can be met is one entry in `public/characters.js`: home, look, traits and lines. What they do lives once in `live()` in `public/trail.js` and reads traits, never a name or a kind. Read `docs/characters.md` before adding a person or an ability. Run `node source/test-characters.mjs`.
+- People are still saved and shared by `kind:x:y`, so saves and rooms did not change. Do not move or renumber the first ten.
+- Load `characters.js` before `marksman.js` and `trail.js`. Looks reach the engine through `castLooks` (128 rows of 32 numbers), and `castWears` says which one each drawn person has on.
+- People near a fire run from it. It does not hurt them yet.
+- `moist` in `public/wildfire.js` makes trees burn slower in lush ground and faster in drought. The two festive trees at the manor door now burn too.
+
+## Build 279
 
 - Tools share one `radius` in `public/forge.js`. `sizes(kind)` lists what a tool can do, `sizeOf(kind)` gives its closest size without touching the shared one, and `resize(direction, kind)` is the only way to change it. Kinds are dig, trench, fill (laser), brush and clear. Clear also has One, kept apart in `single`: it starts there until a size is chosen.
 - A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
@@ -35,6 +47,18 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Going somewhere by itself
+
+`public/journeys.js` lets anything that moves have a destination. The first half, `journeyPlan`, is a planner that knows nothing about the game: it is given a `land` (floor, ceiling, water, things, crowd) and a `body` (size, step, slope, turning circle) and answers "head for this point at this speed". The mover's own physics does the moving, so nothing here can pass through a wall. The second half, `journeys`, is the player's trips: `go(q,{name,stops})`, `stop(q)`, `active(q)`, and `steer`, which `advance` in physics.js calls first and which only ever returns input. A villager uses `journeys.planner(body)`, then `.set([{x,y}])` and `.guide({x,y,z,heading,speed},dt,ms)` for the next point.
+
+- Long trips use a coarse grid over the hills first (`country`), then a 1 m grid 30 to 50 m ahead (`local`). When the asked way is open it is followed exactly (`follow`), which is what the zoo tour does.
+- A vehicle checks its real outline along the bend it is about to take (`arc`, `room`). In a tight spot it searches over poses and shunts (`shunt`). New vehicles need a line in `cars`.
+- Planning works a tenth of each frame at most. Trees are the slow question: `rails` leaves them out for the coarse grid.
+- `public/trip-guide.js` has the Take me to dial, the zoo tour and the card. `civic.tour()` is the way round the zoo and `civic.sights()` names the animals on each side.
+- Nothing about a trip is saved. A trip that has no way over land says so.
+- `node source/test-journeys.mjs [vehicles|tour|saddle|water|control|npc]` drives them all through the real physics.
+- `lengthwise` in bodies.js turns rails that are stored on edge. Without it they were invisible walls up to 10 m long.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
@@ -42,12 +66,27 @@
 - A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
 - Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
 - Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Beyond about 110 m a tree is a flat crown image. `crownImages::stem` adds its trunk as one face, and `woodland::screened` skips it where another tree stands in front, so dense forest stays cheap. `source/test-crown-images.mjs` checks it.
 - Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
 - `startTower`, `buildUp` and `followTower` in `camp.js` repeat the last upward step while the pad holds the trigger (`rise` in `controller.js`).
 - Run `node source/test-let-go.mjs` and `node source/test-build-up.mjs`.
+
+## Thrown things
+
+Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81, so it keeps pace with the walker. Test: `node source/test-throws.mjs`.
+
+## Inside the ship
+
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
+- Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
+- High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
+- Speed: inside, `cabinHold` keeps the velocity, but eases a fast ship down to `scenicPace` (physics.js) so the ground passes slowly. `s.regain` gives the helm its old speed back. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
+- `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on the scenic pace instead of zero.
+- Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings
 
@@ -69,8 +108,13 @@
 
 ## Trips to the Moon
 
-- One planet's ground is resident at a time (`groundId`, read as the page opens), so reaching another planet still reloads the page. `public/voyage.js` hides that. Near 60% of the trip it takes two pictures of the approach, one through a 3.9 times longer lens, and keeps them growing with compositor animations across the reload. The new page puts the trip back in memory at the moment whose Moon has the same size, and the flight goes on. The save written before the reload is the ordinary arrival, so the format is unchanged.
-- It must stay the first script after `<body>` and depend on nothing. No flight renderer, no room in session storage, a room or sandbox, or a start-up error all fall back to the ordinary loading screen.
+- A page can only build one planet's ground (`groundId`), while it opens. About 54 scripts read it, so nothing swaps it in place. Instead `public/voyage.js` opens the next planet as a second copy of the page in an unseen frame during the trip. It draws the same flight for practice, then `take()` moves the pilot, clock, keys and controller across and it shows on the very next frame. No page load.
+- The save is written at the start of loading (`worlds.stage`) and is the ordinary arrival, so the format is unchanged. From then on the old page writes nothing. If something the player carries changes on the way (`worlds.outdated`), the frame is thrown away and loaded once more. Opening Worlds, a refresh or a room calls it off (`voyage.drop`).
+- A flight ahead of its planet slows down near 60% and hovers before 68%. No flight renderer, a phone, under 8 GB of memory, a page that can't start, or 45 seconds of waiting fall back to the ordinary loading screen.
+- State kept outside `s` that must survive a trip needs a `stage` getter and setter on its module, listed in `moment()` and `take()`.
+- After a trip the game runs inside a frame. Page changes and full screen must go through `voyage.page`, and a line may not start with `(` after one without a semicolon. The first page stays underneath at rest, later ones are removed.
+- Work in the unseen page still shares the main thread. Keep each piece short: `pour()` in `scene.js` hands big maps over in strips. `airGone` in `earth.cpp` lights the suit alike on both sides.
+- voyage.js must stay the first script after `<body>`.
 - `planet::airless()` in `source/earth.cpp` is the Moon and Mercury: no fog, neutral light, grey dust over rock. `alpine.openSky` lets the flight renderer draw stars and globe behind that ground. The shader skips everything painted from surveys of the Earth when `offworld.x` is set.
 - `public/regolith.js` has the one crater function that the globe (`scene.js`) and the ground (`alpine.js`) share. Its small `craters()` are light and shade only. `groundTone` matches the ground to the lunar map, so the light does not change at the handover. After a change, compare the middle of the view looking straight down from 6,000 km to 2 m.
 - `public/boot-dust.js` throws grains on ballistic arcs for each print on a barren world and tracks the coat on the boots (`bootDust` in `source/camp.h`). Session only, never saved.
@@ -98,7 +142,9 @@
 - `parkour.limbs(s)` gives hand and boot targets on the real edge. `grips` in `alpine.js` passes them in `pilot[48..63]` (`camp.h`) and to the third-person rig. Tools are hidden while the hands are busy.
 - Boulders are floors: `stoneCap` in `alpine.js`, used by `height()`, `forge.js` and the climb. A new kind of obstacle needs a floor in `surface()` or a contact in `clear()`.
 - Low gravity: `footTempo(q)` in `universe.js` is the square root of gravity against Earth (Moon .41, Mars .62). It slows the stride clock, landings, climbs and falling arms (`pilot[63]`). `footLope` is the float in each stride. Travel speed, jump height and Earth are unchanged. A new player animation with its own clock should use `footTempo` too. Run `node source/test-low-gravity.mjs`.
-- Run `node source/test-parkour.mjs`.
+- A sprint reads the ground ahead: `parkour.pace` in `run()` lowers the speed before three or more treads in a row (up and down) and on steep hillsides, then lets it rise again over a stride or two. It only slows a sprint, and open ground is unchanged. The floor is 4.1 m/s because `walkTread` in `alpine.js` takes two treads at a time from 3.9 m/s.
+- A runner hops low logs and stones (`hop`) at an even pace. A post that only a shoulder would hit is found with `shift` in `plan`, and `hold` and `mirror` put the right palm on it.
+- Run `node source/test-parkour.mjs` and `node source/test-sprint-surfaces.mjs`.
 
 ## Build 267 · Building from the ground
 
@@ -150,6 +196,16 @@
 
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
 - `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
+
+## The wind and heat of explosions
+
+- `public/shockwave.js` is the one place an explosion announces itself: `shockwave.add({x,y,r,burst,rate})`. Each of up to eight waves runs out at 343 m/s, pushes for up to 3.5 s and then draws a little air back. `impact()` in `world-events.js` adds one for bombs, meteors and volcanoes. Anything new that blows up needs only that call. Nothing about a wave is saved.
+- `Shock` in `source/storms.h` holds the wind itself, and `weather::gust` adds it to the tornado's. Everything that already felt a tornado through `alpine.gust` or `gust` feels a blast too: people on foot or flying, the ship, animals, rafts, timber and loose things. Vehicles have no wind of their own, so `buggy.blast` shoves each one as the front passes it.
+- `shockPeak` and `shockPush` are written three times: in storms.h, in shockwave.js and in `blastLean` in `alpine.js`. Change them together. `test-shockwave.mjs` compares them.
+- Trees lean by `weather::shockLean(x,y)`, in radians east and north. With WebGL the surface shader bends them (`blastLean`, `bent`), using the height codes that `Rooted` in earth.cpp writes into the alpha of retained trees. Without it `walkTrees::paint` tips the near models and `Swayed` the others. A retained picture stays valid until `weather::swaying()`.
+- `snapStep` in `camp.js` fells up to 12 trees within 75 m of the player when the front passes 48 m/s. They go through `fellWhole`, the same saved entry as a tree a tornado brings down, solo only.
+- `wildfire.blast(x,y,r,power,{heat,cause})` lights fires around the crater. `heat` is 1 for a nuclear flash and .5 for glowing rock. `damp(x,y)` is how wet it is, 0 to 1: rain means fewer fires that go out where they stand, never a silent refusal.
+- Run `node source/test-shockwave.mjs` and `node source/test-wildfire.mjs`.
 
 ## Build 263 · Blasts
 
@@ -314,7 +370,7 @@
 
 - `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
-- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and sends after 4 seconds of quiet. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts a session the browser ends early, and waits up to 1.8 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone or a failed send keeps the words for the full screen.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts every session the browser ends, and waits up to 3 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs`.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 
@@ -342,8 +398,8 @@
 
 ## Build 235
 
-- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It uses the same joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`. `people::Bold` gives the human residents wider shoulders, larger hands and stronger faces without changing co-op players.
-- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`. `people::Bold` gives the human residents wider shoulders, larger hands and stronger faces without changing co-op players.
+- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, the original looks in `folk`, everyone else's from `characters.js`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234
 
@@ -357,6 +413,7 @@
 ## Build 233
 
 - `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
+- Every tool swing is one `Swing` from `strokeAt` in `camp.h`: wind-up, a drive that keeps gathering speed until the hit, then either a bite (stop, hold, pull out) or a follow-through. `strokes` plays the tail on its own clock after the game's swing ends, and fades it into the next wind-up when a held button strikes again. `camp.js` says how deep a blow bit with `toolBite` (1 stuck, .35 felled the tree, 0 missed). Move the hit time in both places or chips and blade come apart. `node source/test-figures.mjs` checks it.
 - First-person hands and tools are the foreground: `grove::inFront` in `camp.h` marks their first vertex, and everything after it in the frame is theirs. `moving` in `alpine.js` draws them in the nearest tenth of the depth range, and `raster` in `earth.cpp` adds `nearer` to their depth, so a trunk, leaf or wall never cuts them. A saw in its cut, a carried load and a held knot stay in the world's depth. Draw nothing after `grove::hands()` that belongs to the world. `node source/test-figures.mjs` checks both.
 - `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
 - `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players use a simple figure with the same colours. Run `node source/test-figures.mjs`.

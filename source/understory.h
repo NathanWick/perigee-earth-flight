@@ -71,6 +71,22 @@ float extent(U id){
  float tier=rand1(id^0xfe101u);
  return mn(treeReach(),tier<.115f?treeReach():710+1510*sq(tier));
 }
+// A tree with another right in front of it hides its own trunk, so a stand
+// only pays for the trunks along its edge. Ask only about plots that are
+// drawn at this distance: those are already surveyed, so a look at the
+// retained entry is enough, and the answer never depends on the cache.
+bool screened(float x,float y,float d){
+ const float full=mn(355,285*rangeScale),reach=mn(1200,890*rangeScale);
+ float u=(X-x)*spacing/d,v=(Y-y)*spacing/d;
+ for(int k=1;k<3;k++){
+  int i=fl((x+k*u)/spacing),j=fl((y+k*v)/spacing);
+  bool top=peak(i,j);
+  if(d>(top?reach:full))continue;
+  auto &p=top?peaks[((U(i)>>1)&255)+256*((U(j)>>1)&255)]:plots[(U(i)&255)+256*(U(j)&255)];
+  if(p.i==i&&p.j==j&&p.state?!(p.state&1):at(i,j)!=nullptr)return true;
+ }
+ return false;
+}
 // Beyond individual twigs keep an opaque trunk and two interlocking
 // crowns. The same shape casts onto the ground at all detail settings.
 void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool upper=false,bool economy=false,bool planted=false){
@@ -129,6 +145,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  float parallax=offset*root(treeScale())*stagger;
  if(!shadowPass&&depth>50&&(economy||(scale<.024f&&parallax<.062f))&&kind!=1){
   crownImages::draw(o,w*height,radius,kind,id,shade,mantle);
+  if(!economy&&d>1&&h<185&&size>.05f&&!screened(t.x,t.y,d))crownImages::stem(o,w*height,radius,kind,d,size);
   return;
  }
  if(kind==1||kind==2||kind==7||kind==9){

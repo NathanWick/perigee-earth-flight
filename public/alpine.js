@@ -169,7 +169,7 @@ const alpine=(()=>{
   if(site)return site.line
   const [x,y]=local(q),z=caveLine(q,x,y)
   if(z> -1e6)return Math.max(z,m.footing(x,y,z+.025))
-  return underground(q,x,y)?m.footing(x,y,q.feet+.98):m.terrainLevel(x,y)
+  return underground(q,x,y)?m.footing(x,y,q.feet+.98):m.seaLine(x,y,m.terrainLevel(x,y))
  }
  // Keep sub-centimetre camera motion even when the longitude is
  // millions of metres away from zero. Each chart spans 8 km.
@@ -635,6 +635,35 @@ const alpine=(()=>{
    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
    gl.attachShader(destination,shader);gl.deleteShader(shader)
   }
+  // Shared with the trees in trees.js.
+  const blastShader=`
+   // Blast waves around the camera: burst point and crater radius, then age.
+   // Lean of a stem at a place, as weather::shockLean in source/storms.h.
+   uniform vec4 shock[8];
+   uniform int shocks;
+   vec2 blastLean(vec3 foot){
+    vec2 sum=vec2(0.);
+    for(int i=0;i<shocks;i++){
+     vec4 w=shock[2*i];
+     vec3 to=vec3(foot.xy-w.xy,shock[2*i+1].y);
+     float d=max(1.,length(to)),t=shock[2*i+1].x-d/343.;
+     if(t<=0.||t>45.)continue;
+     float k=max(.5,d/w.w),top=max(0.,min(110.,250./(k*sqrt(sqrt(k))))-2.);
+     float hold=.5+1.5*min(3.5,.35+.0011*w.w+.00012*d);
+     float over=max(0.,t-.8*hold),a=t*t/(hold*hold);
+     float swing=smoothstep(0.,.28,t)*(1./(1.+a+.5*a*a+.17*a*a*a)+.3*clamp((top-30.)/60.,0.,1.)/(1.+t*t*.004))*(1.-smoothstep(30.,45.,t))
+      -.3*sin(min(2.1*over,60.))/(1.+over*over*.35);
+     sum+=to.xy/max(1.,length(to.xy))*(1.2*top/(top+38.)*swing);
+    }
+    return sum;
+   }
+   // A stem of this height bends more towards its top and keeps its length.
+   vec3 bent(vec2 lean,float height,float top){
+    float a=length(lean);
+    if(a<.001)return vec3(0.);
+    float turn=min(1.35,a*(.4+.6*top));
+    return vec3(lean/a*sin(turn)*height,(cos(turn)-1.)*height);
+   }`
   attach(gl.VERTEX_SHADER,`
    layout(location=0) in vec3 pos;
    layout(location=1) in vec4 color;
@@ -664,6 +693,7 @@ const alpine=(()=>{
    out vec4 titanHide;
    uniform vec2 rimStep;
    uniform int terrain;
+   ${blastShader}
    void main(){
     if(pass==5){
      vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
@@ -721,7 +751,18 @@ const alpine=(()=>{
       vec2 away=delta.xy-walker.xy;
       float gap=length(away),push=min(.62,color.a*.95)*(1.-smoothstep(.16,.95,gap))*step(abs(delta.z-walker.z-.5),1.6);
       delta.xy+=away/max(gap,.04)*push;delta.z-=.38*push;
+      if(shocks>0)delta+=bent(blastLean(delta),color.a*1.6,1.);
       receiveSun=1.;
+     }
+     if(pass==6){
+      // Codes from 208 give a point's height in its tree. The distant crowns
+      // below them are painted whole, so they move as one.
+      int code=int(color.a*255.+.5);
+      if(shocks>0&&code>79){
+       float up=code>207?float(code-208):code<255?8.:0.;
+       delta+=bent(blastLean(delta),up,clamp(up/12.,0.,1.));
+      }
+      if(code>207)receiveSun=1.;
      }
      point=transpose(axes)*delta;
     }
@@ -731,6 +772,12 @@ const alpine=(()=>{
      float spread=mix(profile.y,profile.x,smoothstep(.04,.17,length(pos.xy)));
      vec3 offset=vec3(rotate*pos.xy*spread,pos.z)*rootHeight.w;
      offset.x*=eastRatio;
+     // Every tree is a little stiffer or softer, and trembles while it blows.
+     if(shocks>0){
+      vec2 over=blastLean(rootHeight.xyz)*(.85+.05*angle);
+      over*=1.+.06*sin(9.*shock[1].x+angle*7.);
+      offset+=bent(over,offset.z,clamp(pos.z,0.,1.));
+     }
      point=transpose(axes)*(rootHeight.xyz+offset);
      vec3 n=normalize(vec3(rotate*normal.xy,normal.z*spread));
      float k=clamp(dot(n,forestSun)*.78+.2+n.z*.18,0.,1.);
@@ -1337,12 +1384,12 @@ const alpine=(()=>{
   }
   let cityFrameNow=null,grownNow=null
   let grown=null
-  try{grown=globalThis.treeline?.attach(gl,m,attach,mobile||earthBoot.state.level===2)||null}
+  try{grown=globalThis.treeline?.attach(gl,m,attach,mobile||earthBoot.state.level===2,blastShader)||null}
   catch(error){console.warn('Tree models',error)}
   // The wind that every tree feels. Rain and storms bring more of it.
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
-   return {...u,pixels:(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
+   return {...u,shocks:0,shock,pixels:(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
     wind:[.83,.56,Math.min(1.8,.32+.75*p.weather[1]+storm),p.time%3600]}
   }
   // The outline of a standing tree comes from its own model.
@@ -1354,8 +1401,9 @@ const alpine=(()=>{
    if(drawn){gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)}
    return drawn
   }
-  function drawTrees(){
+  function drawTrees(waves=0){
    if(!grownNow)return
+   grownNow.shocks=waves
    grown.draw(grownNow);gl.useProgram(program)
   }
   const ruinDust=cityView&&globalThis.collapse?.attach(gl,attach)
@@ -1592,6 +1640,18 @@ const alpine=(()=>{
     first+=lengths[i]
    }
   }
+  // The blast waves that still bend trees near the camera, in its own frame.
+  const shockLoc=loc('shock[0]'),shocksLoc=loc('shocks'),shock=new Float32Array(32)
+  let shocked=0
+  function shockwaves(x,y,scale){
+   const list=globalThis.shockwave?.active?shockwave.bends(x,y):[]
+   list.forEach((w,i)=>shock.set([(w.x-x)*scale,w.y-y,0,w.r,w.age,w.burst,0,0],8*i))
+   const moving=!!list.length||!!shocked
+   shocked=list.length
+   gl.uniform1i(shocksLoc,shocked)
+   if(shocked)gl.uniform4fv(shockLoc,shock)
+   return moving
+  }
   const drawOrder=[2,3,4,1,0],breeze=loc('breeze'),walker=loc('walker')
   // Replay only the selected triangles. The depth buffer clips foreground
   // occluders, and the stencil masks every interior edge of a complex model.
@@ -1629,7 +1689,7 @@ const alpine=(()=>{
     const obj=batch&&!tree?(layer?layers[layer]:dynamic):null
     if(start<0||obj&&start+n>obj.size)continue
     gl.bindVertexArray(tree?walkArray:batch?obj.array:vao)
-    gl.uniform1i(pass,tree?7:layer===5?3:layer?1:0)
+    gl.uniform1i(pass,tree?7:layer===5?3:layer===4?6:layer?1:0)
     if(tree){
      gl.bindBuffer(gl.ARRAY_BUFFER,instances);treeAttributes(picked,8)
      gl.uniform1f(eastRatio,scale)
@@ -1687,6 +1747,7 @@ const alpine=(()=>{
     if(Math.abs(config[4]-priorState[4])>.015)dirty=true
     priorState.set(config.subarray(0,20));lastHull=parked[0];lastX=x;lastY=y;lastZ=config[123];lastVersion=lastShadow
    }
+   if(shockwaves(x,y,scale))dirty=true
    const split=m.stillEnd()
    upload(dynamic,split,count-split)
    // The phone reads actual cached draw ranges. No second weld or GPU readback.
@@ -1710,7 +1771,7 @@ const alpine=(()=>{
     if(open)gl.clearColor(0,0,0,0)
     clearScene()
     if(near||open)gl.clearColor(0,0,0,1)
-    drawCity();drawTrees()
+    drawCity();drawTrees(shocked)
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder){
@@ -1846,12 +1907,12 @@ const alpine=(()=>{
   try{blast=m.blastVolume&&globalThis.blastPass?.(gl,mobile)||null}
   catch(error){console.warn('Blast volume',error)}
   gl.useProgram(program);m.blastVolume?.(+!!blast)
-  warmBlasts=()=>{if(blast){blast.warm(earthBoot.state.level);gl.useProgram(program);gl.bindVertexArray(vao)}}
+  warmBlasts=sea=>{if(blast){blast.warm(earthBoot.state.level,sea);gl.useProgram(program);gl.bindVertexArray(vao)}}
   blastReady=()=>!!blast&&!blast.failed
   function drawBlasts(p,x,y,w,h){
    if(!blast||p.diveView||(p.body||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
-   const list=globalThis.worldEvents?.blasts?.()
-   if(!list?.length)return
+   const list=[...globalThis.worldEvents?.blasts?.()||[],...globalThis.crossroads?.blasts()||[]]
+   if(!list.length)return
    const east=chartScale(p)
    for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
    const [f,ar,ag,ab,dr,dg,db]=new Float32Array(m.memory.buffer,m.blastAir(list[0].x+1.6*list[0].r,list[0].y),7)
@@ -2044,6 +2105,7 @@ const alpine=(()=>{
    gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
    const saved=m.reused(),split=m.stillEnd(),blocks=m.blockEnd()
    shade(x,y,p,chartScale(p),null,false)
+   gl.uniform1i(shocksLoc,0)
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
    if(count*16>allocated){
     allocated=Math.ceil(count*16/1048576)*1048576
@@ -2296,7 +2358,7 @@ const alpine=(()=>{
   const matches=t=>t&&Math.abs(t.z-base)<.025
   const side=()=>plant?-plant.k:Math.cos(q.stride)>=0?1:-1
   const passing=matches(via)
-  if(passing&&speed>=4&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
+  if(passing&&speed>=3.5&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
   if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03){
    const k=side()
    back=plant
@@ -2306,7 +2368,7 @@ const alpine=(()=>{
    next=via=null
   }else if(plant&&(!matches(plant)||distance(plant)>.57))plant=back=next=via=null
   const check=via||next
-  if(check&&distance(check)<.02&&(!via||speed>=4)&&Math.abs(treadHeight(check.x+.1*dx,check.y+.1*dy,base)-check.z)<.03)return state
+  if(check&&distance(check)<.02&&(!via||speed>=3.5)&&Math.abs(treadHeight(check.x+.1*dx,check.y+.1*dy,base)-check.z)<.03)return state
   next=treadEdge(x,y,dx,dy,base,!!plant)
   via=null
   if(next){
@@ -2314,7 +2376,7 @@ const alpine=(()=>{
    if(!plant)next.runIn=Math.min(.42,-distance(next))
    // Only bound across a regular flight. Commit at takeoff, with a
    // lower speed to cancel the skip when braking on the middle tread.
-   if(plant&&speed>=5){
+   if(plant&&speed>=3.9){
     const second=treadEdge(next.x,next.y,dx,dy,next.z,true)
     if(second&&Math.abs(distance(plant)+distance(second)-2*distance(next))<.085&&
        Math.abs((second.z-next.z)-(next.z-base))<.055&&
@@ -2558,7 +2620,7 @@ const alpine=(()=>{
   }else if(s.riding||s.rideExit){
    const exit=s.rideExit,rig=s.riding||exit.rig
    avatar[6]=avatar[7]=0
-   avatar[11]=exit?exit.angle-s.yaw:s.third?-rig.orbit:0
+   avatar[11]=exit?exit.angle-s.yaw:s.third||rig.gaze?-rig.orbit:0
    avatar[19]=rig.width
    // The footwork slots are free while seated. Supply unseated
    // fraction and the difference between saddle and standing eye.
@@ -2698,6 +2760,41 @@ const alpine=(()=>{
  // The ground view fades into the globe with height and takes the suit with
  // it. Keep the explorer and the tool opaque over whichever view is below.
  let suitCanvas,suitInk,suitPixels
+ // Draw the posed player alone, on a canvas that is reused between calls.
+ function suitRaster(w,h){
+  const box=new Float32Array(m.memory.buffer,m.suitLayer(w,h,earthBoot.state.mobile||earthBoot.state.level===2?420000:900000),6)
+  const [x,y,wide,high,cols,rows]=box
+  if(!cols||!rows)return
+  if(!suitCanvas){suitCanvas=document.createElement('canvas');suitCanvas.width=suitCanvas.height=1;suitInk=suitCanvas.getContext('2d')}
+  // Grow in steps. Reallocating for every pose would stall the frame.
+  if(suitCanvas.width<cols||suitCanvas.height<rows){
+   suitCanvas.width=Math.max(suitCanvas.width,Math.ceil(cols/128)*128)
+   suitCanvas.height=Math.max(suitCanvas.height,Math.ceil(rows/128)*128)
+  }
+  if(suitPixels?.width!==cols||suitPixels.height!==rows)
+   suitPixels=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),cols*rows*4),cols,rows)
+  suitInk.putImageData(suitPixels,0,0)
+  return {canvas:suitCanvas,cols,rows,x,y,w:wide,h:high}
+ }
+ // The player inside the ship, in the cabin's own axes. eye is the camera
+ // relative to the head, step carries the boots, turn faces the body.
+ function cabinCrew({eye,basis,fov,time,turn,step,speed,boots},w,h){
+  if(!m?.suitLayer)return
+  avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
+  avatar.fill(0)
+  const old=config.slice()
+  config.set([0,0,1.72+eye[2],engineClock(time),0,-1,fov,...basis.flat(),0,0,0,0,1,0])
+  config[118]=config[180]=config[181]=config[182]=config[192]=config[248]=0
+  config[128]=1;config[129]=speed;config[144]=earthBoot.state.level
+  // Even light from the lamps overhead, whatever the hour outside.
+  config.set([1,.25,.35,.9,.94,0,...unit([.25,.35,.9]),0],170)
+  avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+  avatar.set([1,...eye,1,step,speed,0,+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
+  avatar[11]=turn;avatar.set(boots,23)
+  const art=suitRaster(w,h)
+  config.set(old);avatar.fill(0)
+  return art
+ }
  function suitLayer(p,alpha,pen,w,h){
   const ground=(p.body||0)===(globalThis.groundId||0)
   const covered=ground?alpha:p.surfaceCrew?p.crust:0
@@ -2711,7 +2808,7 @@ const alpine=(()=>{
   config.set([0,0,1.72+(pose.off?.[2]||0),engineClock(p.time),0,-1,p.fov,...p.basis.flat(),0,0,0,0,1,0])
   config[118]=config[180]=config[181]=config[182]=config[192]=config[248]=0
   config[128]=1;config[129]=p.speed;config[144]=earthBoot.state.level
-  config.set([1,...sun,smooth(-.096,.122,light),0,...unit([sun[0],sun[1],Math.max(mix(.11,-1,space),sun[2])]),(1-smooth(0,.157,Math.abs(sun[2])))*(1-space)],170)
+  config.set([1,...sun,smooth(-.096,.122,light),space,...unit([sun[0],sun[1],Math.max(mix(.11,-1,space),sun[2])]),(1-smooth(0,.157,Math.abs(sun[2])))*(1-space)],170)
   if(!fieldcraft.placing){
    if(typeof trail!=='undefined')trail.wield(true)
    if(fieldcraft.snake)config[248]=6
@@ -2719,21 +2816,11 @@ const alpine=(()=>{
    globalThis.garden?.hands?.(config)
   }
   suitPose(pose,pose.off)
-  const box=new Float32Array(m.memory.buffer,m.suitLayer(w,h,earthBoot.state.mobile||earthBoot.state.level===2?420000:900000),6)
-  const [x,y,wide,high,cols,rows]=box
+  const art=suitRaster(w,h)
   config.set(old)
-  if(!cols||!rows)return
-  if(!suitCanvas){suitCanvas=document.createElement('canvas');suitCanvas.width=suitCanvas.height=1;suitInk=suitCanvas.getContext('2d')}
-  // Grow in steps. Reallocating for every pose would stall the frame.
-  if(suitCanvas.width<cols||suitCanvas.height<rows){
-   suitCanvas.width=Math.max(suitCanvas.width,Math.ceil(cols/128)*128)
-   suitCanvas.height=Math.max(suitCanvas.height,Math.ceil(rows/128)*128)
-  }
-  if(suitPixels?.width!==cols||suitPixels.height!==rows)
-   suitPixels=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),cols*rows*4),cols,rows)
-  suitInk.putImageData(suitPixels,0,0)
+  if(!art)return
   pen.save();pen.globalAlpha=1-smooth(.85,1,covered)
-  pen.drawImage(suitCanvas,0,0,cols,rows,x,y,wide,high)
+  pen.drawImage(art.canvas,0,0,art.cols,art.rows,art.x,art.y,art.w,art.h)
   pen.restore()
  }
  function intersection(p,x,y){
@@ -3091,7 +3178,7 @@ const alpine=(()=>{
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
   // True while the hardware renderer draws blasts as volumes.
-  get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:()=>renderer&&warmBlasts?.(),
+  get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:(sea=false)=>renderer&&warmBlasts?.(sea),
   // The visible funnel and gameplay sample the same world-space field.
   get stormTarget(){
    const id=config?.[134]
@@ -3117,9 +3204,12 @@ const alpine=(()=>{
    return {x:x-dir[0]*front[0],y:y-dir[1]*front[0],dir,speed:s.climate===5?haboobPath.swept(grade,config[135],1):haboobPath.speed(grade)}
   },
   get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
+  // Whether a storm or a blast is moving the air anywhere near here.
+  get airMoving(){return !!this.funnel||!!globalThis.shockwave?.active},
   gust(x,y,h=0){
-   if(config?.[134]!==6||!m?.windAt||(s.body||0)!==(globalThis.groundId||0)||s.trip||stormKind(s)!==6||h>110||
-      Math.abs(x-config[136])>77||Math.abs(y-config[137])>77)return
+   if(!m?.windAt||(s.body||0)!==(globalThis.groundId||0)||s.trip)return
+   if(!(config?.[134]===6&&stormKind(s)===6&&h<=110&&Math.abs(x-config[136])<=77&&Math.abs(y-config[137])<=77)&&
+      !globalThis.shockwave?.near(x,y,h))return
    const air=new Float32Array(m.memory.buffer,m.windAt(x,y,h),3)
    if(air[0]||air[1]||air[2])return air
   },
@@ -3319,5 +3409,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
 })()
