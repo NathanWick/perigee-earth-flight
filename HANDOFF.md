@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 243
+## Start here · Build 244
+
+- Copying joined wood on a controller: D-pad up starts `copyOne` at once, and holding it for 0.4 s sends `copyAll`, which swaps the single copy in hand for its whole group (`copyHold` in `controller.js`). X + Up sends `copyAll` directly. Both ignore the axe's Cut one or Cut all setting; C on the keyboard still follows it. Run `node source/test-pad.mjs` and `node source/test-houses.mjs`.
+
+## Build 243
 
 - House building. A piece placed where it snapped is bound to everything it touches (`fasten` in `camp.js`), as ordinary bind edits. Snap Off, furniture and racks stay separate. The journal format is unchanged and old saves replay to the same poses.
 - A joined group stands while its foundation holds (`footed` in `timber-physics.js`), even if one end hangs over a dip. Storms, strikes and launches pass `force` and still knock it loose. Digging out the footing still drops the wood.
@@ -243,7 +247,7 @@
 - Use the bottom-left control dock for in-play actions. Timber selection, placement, binding, terrain tools and water mode share the same space above the optional shortcut guide. Check short screens with scrolling, switching tools, and the guide turned off.
 - The weather card, Earth Map and date-jump indicator show moving water. Solo play lists bearings, distances and coordinates. The map measures from its centre. Surface releases keep their origins through save and reload. Mixed flows have a representative source. Untagged water, including older saves, uses an active location.
 - Flood transport caches static supports and neighbouring patches. Pool balancing visits current members in the original order. Time jumps use idle browser time and bounded frame work. The 30 Hz exchanges, absorption rules and water ledger are unchanged. See [Water QA](WATER_QA.md) for the release and time-jump checks.
-- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or Square + Up (X + Up) copies that scope. D-pad up copies and stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
+- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C copies that scope. Tap D-pad up for one log, hold it or use Square + Up (X + Up) for the group. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
 
 ## Build 205
 
