@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 270
+## Start here · Build 272
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
