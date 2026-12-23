@@ -153,6 +153,8 @@ assert.equal(player.jump,3)
 console.log('Eye to orbit and back, large edit confirmation, real shovel and restoration of hover height passed')
 player.third=true
 godMode.enter();run(41)
+assert($('godTabs').hidden&&!$('terrainDock').hidden,'the last power is ready on entry')
+$('godParent').onclick();$('godParent').onclick()
 godMode.pad([],[],1,0,.1);run(3)
 const destination=godMode.camera.lon
 assert(Math.abs(destination-player.lon)*6371000>1)

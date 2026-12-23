@@ -10,6 +10,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `source/test-stair-motion.mjs` runs the real walk tick and samples the ankle targets and rendered soles. It also samples between ticks while crossing a 12.5 cm board and checks a 1.25 m carved ledge. `source/test-walk-camera.mjs` replays keyboard and stick input at 30–144 Hz. `source/test-footwork.mjs` covers rock removal, timber, pivots and the unchanged movement trace with pose sampling on and off.
 
+## Suit in space and fast dives
+
+Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
+
 ## Sound and loudness
 
 `node source/test-sounds.mjs` checks what plays, the recording index and the shape of the output ceiling. `node source/bench-loudness.mjs` needs Playwright. It renders the production mixer offline in Chromium for each effect, the ambient scenes and a deliberate pile-up of blasts, rifle fire and storm. It fails above -6 dBFS peak or -14 LUFS in any 400 ms. Add `--wav folder` to listen to the renders, or `--root folder` to measure another checkout.
@@ -43,6 +47,8 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 - `python3 source/test-world-ui.py http://127.0.0.1:3000/` exercises creation, base selection, content kits, reload, restore and dev worlds.
 - `python3 source/test-pad-surfaces.py http://127.0.0.1:3000/` exercises the controller menus with simulated input, including Cinema, the guide, settings and equipment.
 - `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
+- `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.
+- `node source/test-account-play.mjs http://127.0.0.1:3000 /tmp` plays the shared world and sign-in across several browser profiles, including controller typing. It needs Playwright and a local database with the migrations applied. Omit the last argument to skip screenshots.
 - `python3 source/test-cinema.py http://127.0.0.1:3000/ /tmp` checks opening, scrubbing, replay, ending and closing the film. Omit the last argument to skip screenshots.
 
 Cinema loads an isolated engine instance so playing and seeking cannot change the running world. Gamora uses the gameplay asteroid, pressure front and ejecta from `event-view.h`. At 18 seconds the stage samples the same dry excavation profile as a radius 30 m God mode edit. The returning ship uses the game hull, a cached river course and the same floor as the rubble and the pilot. The cameras, flight, cast, wreckage and supplementary smoke and lighting are choreographed for the 50-second film.

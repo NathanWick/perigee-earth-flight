@@ -16,10 +16,10 @@
 <link rel="stylesheet" href="./play.css?v=206">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
 <link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=211"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=218">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=221">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
-<link rel="stylesheet" href="./worlds.css?v=157">
-<link rel="stylesheet" href="./god.css?v=190">
+<link rel="stylesheet" href="./worlds.css?v=218">
+<link rel="stylesheet" href="./god.css?v=220">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=171">
@@ -335,6 +335,7 @@
 <div id="party" hidden>
 <p id="crewInfo">Fly together and share a wildlife survey. Anyone in the crew can change the time and weather.</p>
 <button id="host">Create co-op link</button>
+<button id="sharedWorld">Enter the shared world</button>
 <a id="sharedSite" hidden target="_blank" rel="noopener noreferrer" style="color:#84ffed" href="/">Open public game in a new tab</a>
 <div id="online" hidden><label for="invite">INVITE LINK</label>
 <div class="link"><input id="invite" readonly><button id="copy">Copy</button></div>
@@ -448,6 +449,7 @@
  </div>
  <button id="playHere" hidden><span id="enterArc"></span><span id="enterHint">Hold to play here</span></button>
  <div id="godRing" hidden></div>
+ <output id="godTarget" hidden></output>
  <small id="mapGuide" class="godGlass"></small>
  <div id="godBar" class="godGlass" hidden>
   <div id="godBreadcrumb"><button id="godParent">‹ Back</button><strong id="godSection">God mode</strong></div>
@@ -464,6 +466,7 @@
    <button id="worldClouds">Clouds</button>
    <button id="worldTime">Time +</button>
    <button id="worldSlow">Time −</button>
+   <button id="godReveal" aria-label="Name what is in view"><svg viewBox="0 0 48 48"><path fill="#eafcff" stroke="#8cf5dc" stroke-width="2.5" d="M3 24Q24 2 45 24 24 46 3 24Z"/><circle cx="24" cy="24" r="10" fill="#2f8fb5"/><circle cx="24" cy="24" r="4.5" fill="#08243a"/></svg><span id="godRevealState">Sight on</span></button>
   </nav>
   <div id="godTools" class="godDial" hidden></div>
   <button id="dialCore" hidden></button>
@@ -484,9 +487,9 @@
   <div id="eventSetup" hidden>
    <div id="eventTiles" class="godDial" role="group" aria-label="Choose a disaster"></div>
    <div id="eventDetail" hidden>
-    <div class="eventTitle"><span id="eventIcon"></span><div><small id="eventStep"></small><strong id="eventName"></strong></div></div>
+    <div class="eventTitle"><span id="eventIcon"></span><div><small id="eventStep"></small><strong id="eventName"></strong></div><button id="eventGround" hidden title="Pick a lookout and watch it from the ground (R)">Ground view</button></div>
     <div id="eventHint"></div>
-    <div class="powerCaption"><span id="powerLabel">Intensity</span> <output id="eventForce"></output></div>
+    <div class="powerCaption"><span id="powerLabel">Intensity</span> <button id="eventUndo" hidden title="Undo the last cast (Z)">Undo</button> <output id="eventForce"></output></div>
     <div id="eventControl">
      <div id="eventTune">
      <div id="eventLevels" role="group" aria-label="Power"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button></div>
@@ -536,8 +539,9 @@
  <button class="scenic" data-page="worldTools"><strong>World</strong><small>Wildlife &amp; weather</small></button>
  <button class="scenic" data-page="gearPage"><strong id="gearTitle">On foot</strong><small id="gearAbout">Tools &amp; companions</small></button>
  <button id="worldButton" data-page="worldFiles"><strong>Saved worlds</strong><small id="worldLabel">Pinecrest</small><span aria-hidden="true">›</span></button>
+ <button id="accountButton" data-page="accountPage"><strong>Sign in to save</strong><small id="accountLabel">Guest</small><span aria-hidden="true">›</span></button>
  <button id="fieldButton" data-icon="lab" data-page="fieldPage">Sandbox</button>
- <button id="godButton" data-icon="pin">God mode <kbd>⇧ G</kbd></button>
+ <button id="godButton" data-icon="pin">God mode <kbd>⇧ G · L3 + R3</kbd></button>
  <button data-icon="ship" data-act="exit"><span id="menuExit"></span><kbd>E</kbd></button>
  <button data-icon="down" data-fly data-act="auto"><span id="menuLand"></span><kbd>L</kbd></button>
  <button data-icon="crew" id="padCrew">Co-op<kbd>O</kbd></button>
@@ -559,12 +563,29 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="222">
+   <h3>Cutting wood sounds like wood</h3>
+   <p>Slicing, splitting and breaking timber now lands with a solid thunk and a knock as the piece comes free. Falling trees sound heavier too.</p>
+  </article>
+  <article data-release="221">
+   <h3>Your view, all the way to space</h3>
+   <p>Personal flight keeps your view, your arms and whatever you are holding from the ground to orbit and between planets. In third person, tools and the torch stay in hand at full speed too. The ship keeps its cockpit view when you fly to another planet.</p>
+   <p>Slam down with Shift + X, or hold L3. It now keeps speeding up, so even the farthest dive reaches the ground in about 15 seconds.</p>
+  </article>
+  <article data-release="220">
+   <h3>Quicker, sharper God mode</h3>
+   <p>Click both sticks together, or press Shift + G, to rise into God mode and again to come back. The last power you used is ready when you arrive.</p>
+   <p>Disasters strike as soon as you cast them, and meteors and bombs can overlap. The camera backs up to show the whole target. Y or Z calls off a shot in the air or restores the ground after it lands. To watch from below, press RB or R and pick a lookout.</p>
+   <p>Sight names the animals, people and places in view and tells you what is under the cursor. Switch it with Create, View or N.</p>
+  </article>
+  <article data-release="219">
+   <h3>Starts with an ad blocker on</h3>
+   <p>If your browser blocks ads or trackers, the game no longer stops at “Earth could not start”.</p>
+  </article>
   <article data-release="218">
-   <h3>Any animal on the crafting table</h3>
-   <p>Every animal now fits on every table, from a butterfly to a whale. Big ones shrink to fit while they are up there and return to full size on the ground. Hatched animals can be picked up too.</p>
-   <p>Things land where you point and glide into place. Hides, horns and other parts are laid out beside the animal instead of pushing it around.</p>
-   <h3>Cut without the menu</h3>
-   <p>The axe and saw cut straight away. On a finished building a swing cuts one piece. Press / or X + LT (Square + L2) to switch between <b>Cut one</b> and <b>Cut all</b>.</p>
+   <h3>A shared world, and saves you can sign in to</h3>
+   <p>Go to nomanscraft.com/world, or open Co-op and choose Enter the shared world. Everyone there explores and builds in the same place. Your solo worlds stay as they are.</p>
+   <p>You still start playing right away. To keep your save online, press Start/Options or Esc and choose Sign in to save. Pick a name once, then choose it from the list on any computer. Add a password if you want to be the only one who can open it.</p>
   </article>
   <article data-release="217">
    <h3>Softer rain</h3>
@@ -1392,6 +1413,48 @@
  <div id="worldShelf"></div>
  <p>Save now creates a restore point that autosave leaves alone. Select another save and press X to delete it. Dev worlds reset on reload. Export to keep a backup.</p>
 </div>
+<div id="accountPage" class="menuPage" hidden>
+ <div class="sectionTitle"><button data-page="">‹ Back</button>Online save</div>
+ <div id="accountGuest">
+  <p id="accountIntro"></p>
+  <section>
+   <h3>New here</h3>
+   <label for="accountNewName">Your name</label>
+   <input type="text" id="accountNewName" maxlength="20" autocomplete="off" spellcheck="false">
+   <label for="accountNewPassword">Password (optional)</label>
+   <input type="password" id="accountNewPassword" maxlength="64" autocomplete="new-password">
+   <small>Leave it blank and anyone can pick your name and open your save.</small>
+   <button id="accountCreate" class="accountMain">Save with this name</button>
+  </section>
+  <section>
+   <h3>Played before</h3>
+   <input type="search" id="accountFind" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Find your name" aria-label="Find your name">
+   <div id="accountUnlock" hidden>
+    <label for="accountUnlockPassword" id="accountUnlockLabel">Password</label>
+    <input type="password" id="accountUnlockPassword" maxlength="64" autocomplete="current-password">
+    <button id="accountOpen" class="accountMain">Open save</button>
+   </div>
+   <div id="accountList"></div>
+   <p id="accountEmpty" hidden></p>
+  </section>
+ </div>
+ <div id="accountMember" hidden>
+  <section>
+   <strong id="accountName"></strong>
+   <small id="accountState" role="status"></small>
+   <button id="accountDone" class="accountMain">Save now</button>
+   <button id="accountReplace" hidden>Make this world my online save</button>
+  </section>
+  <section>
+   <small id="accountLock"></small>
+   <label for="accountPassword">New password</label>
+   <input type="password" id="accountPassword" maxlength="64" autocomplete="new-password">
+   <div class="worldRow"><button id="accountSetPassword">Add password</button><button id="accountClearPassword" hidden>Remove password</button></div>
+  </section>
+  <button id="accountLeave">Sign out</button>
+ </div>
+ <div id="accountMessage" role="alert"></div>
+</div>
 <div id="worldTools" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>World</div>
  <div id="skySwitches">
@@ -1572,7 +1635,7 @@
 <details open><summary data-icon="pad">Controller</summary>
 <p id="padGuide">Tap D-pad right to build, left to bind. Press X for the Crafting and Backpack. On mouse and keyboard press Z. Looking at a wild animal, press D-pad up to adopt or hold LB + RB and choose Ride. Press Y to dismount. Choose Torch again or tap LT with it equipped for Ignite mode. RT sets the highlighted object on fire. Tap LT to switch back. In menus, use up and down to visit each item, left and right to adjust values.
 
-Move with the left stick and look with the right. Click L3 to toggle running or ship boost. Hold RB during ship boost for extra speed.
+Move with the left stick and look with the right. Click L3 to toggle running or ship boost. Click both sticks together to enter or leave God mode. Hold RB during ship boost for extra speed.
 
 Start opens the main menu and pauses. With Crafting, the map or God mode open, it pauses in Settings. Press again to resume or B to go back. Touchpad or View opens the full Earth map. Use the D-pad to navigate, A to select and the right stick to scroll.
 
@@ -1631,7 +1694,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=211"></script>
-<script src="./boot.js?v=218"></script>
+<script src="./boot.js?v=221"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -1643,18 +1706,18 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./universe.js?v=210"></script>
 <script src="./scene.js?v=193"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./alpine.js?v=215"></script>
+<script src="./alpine.js?v=221"></script>
 <script src="./ecology.js?v=193"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=217"></script><script src="./field-audio.js?v=216"></script>
-<script src="./instruments.js?v=209"></script>
-<script src="./flight.js?v=218"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=222"></script><script src="./field-audio.js?v=216"></script>
+<script src="./instruments.js?v=221"></script>
+<script src="./flight.js?v=222"></script>
 <script src="./divine.js?v=195"></script>
 <script src="./lives.js?v=198"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=171"></script>
 <script src="./lunar.js?v=169"></script>
-<script src="./expedition.js?v=195"></script>
-<script src="./forge.js?v=216"></script>
+<script src="./expedition.js?v=221"></script>
+<script src="./forge.js?v=221"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./cabin.js?v=178"></script>
 <script src="./reserves.js?v=190"></script>
@@ -1662,8 +1725,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=198"></script>
 <script src="./sanctuary.js?v=197"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./companions.js?v=218"></script>
-<script src="./session.js?v=142"></script><script src="./coop.js?v=168"></script>
+<script src="./companions.js?v=198"></script>
+<script src="./session.js?v=142"></script><script src="./coop.js?v=218"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=208"></script>
@@ -1673,11 +1736,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./market-place.js?v=174"></script>
 <script src="./juniper.js?v=174"></script>
 <script src="./commons.js?v=197"></script>
-<script src="./camp.js?v=218"></script>
-<script src="./controller.js?v=214"></script>
+<script src="./camp.js?v=211"></script>
+<script src="./controller.js?v=220"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=207"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=211"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=214"></script>
-<script src="./rest-shapes.js?v=218"></script><script src="./field-items.js?v=218"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=221"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=218"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=218"></script>
+<script src="./field-items.js?v=171"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./buggy.js?v=171"></script>
 <script src="./sandbox.js?v=179"></script>
@@ -1685,11 +1748,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./wildlife-clock.js?v=198"></script>
 <script src="./quick-find.js?v=168"></script>
 <script src="./field-check.js?v=168"></script>
-<script src="./action-dial.js?v=164"></script>
+<script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=199"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./world-events.js?v=200"></script>
-<script src="./god.js?v=211"></script>
+<script src="./world-events.js?v=220"></script>
+<script src="./god.js?v=220"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=184"></script>
 <script src="./kits.js?v=171"></script>
@@ -1702,5 +1765,6 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=195"></script>
 </template>
-<script src="./world-vault.js?v=208" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./account.js?v=218"></script>
+<script src="./world-vault.js?v=218" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

@@ -2260,6 +2260,47 @@ const alpine=(()=>{
   }
   ctx.restore()
  }
+ // The ground view fades into the globe with height and takes the suit with
+ // it. Keep the explorer and the tool opaque over whichever view is below.
+ let suitCanvas,suitInk,suitPixels
+ function suitLayer(p,alpha,pen,w,h){
+  const ground=(p.body||0)===(globalThis.groundId||0)
+  const covered=ground?alpha:p.surfaceCrew?p.crust:0
+  if(covered>=1||!m?.suitLayer||!s.walk||!p.walk||p.mirror||p.tune||p.mapPose||p.godSurvey||p.observer||s.scoped||s.skydive||s.exitHop||s.riding||s.rover)return
+  const pose=p.suit||pilotPose(p)
+  if(!pose)return
+  const old=config.slice(),space=smooth(8000,60000,p.h),sun=p.sun
+  // The horizon drops away with height, so the Sun sets later up here.
+  const light=sun[2]+Math.sqrt(p.h*(2*R+p.h))/(R+p.h)
+  avatar.fill(0)
+  config.set([0,0,1.72+(pose.off?.[2]||0),p.time,0,-1,p.fov,...p.basis.flat(),0,0,0,0,1,0])
+  config[118]=config[180]=config[181]=config[182]=config[192]=config[248]=0
+  config[128]=1;config[129]=p.speed;config[144]=earthBoot.state.level
+  config.set([1,...sun,smooth(-.096,.122,light),0,...unit([sun[0],sun[1],Math.max(mix(.11,-1,space),sun[2])]),(1-smooth(0,.157,Math.abs(sun[2])))*(1-space)],170)
+  if(!fieldcraft.placing){
+   if(typeof trail!=='undefined')trail.wield(true)
+   if(fieldcraft.snake)config[248]=6
+   if(fieldcraft.lit&&config[248]!==5)config[180]=1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10)
+   globalThis.garden?.hands?.(config)
+  }
+  suitPose(pose,pose.off)
+  const box=new Float32Array(m.memory.buffer,m.suitLayer(w,h,earthBoot.state.mobile||earthBoot.state.level===2?420000:900000),6)
+  const [x,y,wide,high,cols,rows]=box
+  config.set(old)
+  if(!cols||!rows)return
+  if(!suitCanvas){suitCanvas=document.createElement('canvas');suitCanvas.width=suitCanvas.height=1;suitInk=suitCanvas.getContext('2d')}
+  // Grow in steps. Reallocating for every pose would stall the frame.
+  if(suitCanvas.width<cols||suitCanvas.height<rows){
+   suitCanvas.width=Math.max(suitCanvas.width,Math.ceil(cols/128)*128)
+   suitCanvas.height=Math.max(suitCanvas.height,Math.ceil(rows/128)*128)
+  }
+  if(suitPixels?.width!==cols||suitPixels.height!==rows)
+   suitPixels=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),cols*rows*4),cols,rows)
+  suitInk.putImageData(suitPixels,0,0)
+  pen.save();pen.globalAlpha=1-smooth(.85,1,covered)
+  pen.drawImage(suitCanvas,0,0,cols,rows,x,y,wide,high)
+  pen.restore()
+ }
  function intersection(p,x,y){
   if(!m.streetSign||typeof junctions==='undefined')return
   let best=110**2,cross
@@ -2277,7 +2318,7 @@ const alpine=(()=>{
   p.depthLens=alpha?globalThis.fieldPhone?.lens?.(p)||0:0
   if(!alpha){
    if(typeof fieldcraft!=='undefined')fieldcraft.hide()
-   if(typeof trail!=='undefined')trail.hide()
+   if(typeof trail!=='undefined')trail.hide(p.walk&&!p.mirror&&!p.mapPose&&!p.godSurvey)
    if(typeof giants!=='undefined')giants.hide()
    sampleAt=0;screen.hidden=true;return
   }
@@ -2726,5 +2767,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,spaceCamera,surfaceCrew,deflect,get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
 })()

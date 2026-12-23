@@ -54,8 +54,11 @@ const earthBoot=(()=>{
  if(!lab){
   el('retry').onclick=el('retryMaps').onclick=()=>location.reload()
   el('dismissMaps').onclick=()=>el('mapFault').hidden=true
+  // The host adds its own analytics script. An ad blocker stopping that
+  // one must not stop the game, so only our own files count.
+  const ours=tag=>tag instanceof HTMLScriptElement&&new URL(tag.src,location.href).origin===location.origin
   window.addEventListener('error',e=>{
-   if(!done&&(e.target instanceof HTMLScriptElement||e.error))fail(Error('A game script failed to load'))
+   if(!done&&(ours(e.target)||e.error))fail(Error('A game script failed to load'))
   },true)
  }
  async function download(path,update){
@@ -136,7 +139,7 @@ const earthBoot=(()=>{
    finally{file.done=true;atlasProgress()}
   }
   const chart=globalThis.groundId||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=218','hull.bin?v=117','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm?v=221','hull.bin?v=117','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')

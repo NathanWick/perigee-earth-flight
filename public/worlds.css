@@ -1,4 +1,8 @@
 #menu #quickOptions #worldButton{grid-column:1/-1;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:11px 16px}
+#menu #quickOptions #accountButton{grid-column:1/-1;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:11px 16px}
+#accountButton[hidden]{display:none!important}
+#accountButton small{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#94dfdf;font-size:13px}
+#accountButton span{font:22px/1 Inter}
 #worldButton small{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#94dfdf;font-size:13px}
 #worldButton span{font:22px/1 Inter}
 #worldFiles:not([hidden]){display:grid;gap:12px;font:14px/1.45 Inter;color:#c1d4df}
@@ -31,3 +35,26 @@
 #changesPage p{font:14px/1.5 Inter;color:#bdd1dc;margin:6px 0 0}
 #changesPage b{font-weight:600;color:#e6fff9}
 @media(max-width:520px){#menu #menuLinks{display:grid;grid-template-columns:1fr 1fr}#menu #menuLinks button{flex-direction:row}}
+#accountPage{font:14px/1.45 Inter;color:#c1d4df}
+#accountPage :is(#accountGuest,#accountMember):not([hidden]){display:grid;gap:12px}
+#accountPage p{margin:0;font:14px/1.5 Inter;color:#c1d4df}
+#accountPage section{padding:16px;border:1px solid #40636e;border-radius:15px;background:linear-gradient(115deg,#113441,#112330)}
+#accountPage h3{font:18px Space;margin:0 0 10px;color:#f4fbff}
+#accountPage label{display:block;margin:10px 0 5px;color:#d5e6ee}
+#accountPage input{display:block;width:100%;box-sizing:border-box;background:#0c1d28;border:1px solid #568793;border-radius:8px;font:16px Inter;padding:10px;color:white}
+#accountPage section small{display:block;font-size:13px;color:#a9c8d5;margin-top:6px}
+#accountPage section>button{width:100%;margin-top:12px;padding:11px}
+#accountPage .accountMain{background:#83e1dd;color:#052332;border-color:#a4fafa}
+#accountPage .worldRow{display:flex;gap:7px;margin-top:12px}
+#accountPage .worldRow button{flex:1 0 0;min-width:0;padding:10px 2px}
+#menu #accountUnlock:not([hidden]){display:block;margin:12px 0}
+#accountUnlock button{width:100%;margin-top:8px;padding:11px}
+#accountList:not(:empty){display:grid;gap:7px;max-height:34vh;overflow:auto;margin-top:12px;padding:2px}
+#accountList button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:10px 14px}
+#accountList strong{min-width:0;overflow-wrap:anywhere;color:white}
+#accountPage #accountList small{margin:0;flex:none}
+#accountEmpty:not([hidden]){margin-top:12px}
+#accountName{font:23px Space;color:#f4fbff;overflow-wrap:anywhere}
+#accountMessage:empty{display:none}
+#accountMessage{position:sticky;bottom:0;margin-top:12px;padding:11px 14px;border-radius:10px;background:#15434d;color:#d4fbf6}
+#accountMessage.bad{background:#54301f;color:#ffe1c9}

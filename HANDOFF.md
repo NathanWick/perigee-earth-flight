@@ -1,9 +1,32 @@
 # No Man’s Craft
 
-## Start here · Build 218
+## Start here · Build 222
 
-- Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
-- The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.
+- The `crack` clip plays for every wood cut. It is built from axe hits and struck-log modes and stays below 4 kHz, because bright snapping recordings sounded like paper.
+
+## Build 221
+
+- The ground view fades into the globe between 6.05 and 8.2 km and used to take the suit with it. Tools vanished earlier, at 320 m. `alpine.suitLayer` now draws the explorer and held tool over the orbital view, using `suitLayer` in `source/earth.cpp` for a small transparent raster. It saves and restores the engine state it borrows, so the retained ground stays valid.
+- `flightGrip` and `leanGear` in `source/camp.h` keep a tool or torch in hand in the fast flight pose. They pose it upright, then turn it with the body. `trail.wield(true)` rests the tool when the ground is out of reach.
+- Fast dive in `forge.soar` closes a fixed share of the remaining height each second. Orbit takes about 9 seconds and the 340,000 km limit about 15. Crater sizes for ordinary dives are unchanged. See [suit checks](docs/testing.md#suit-in-space-and-fast-dives).
+- Zig 0.13.0 also comes from PyPI: `pip download ziglang==0.13.0 --no-deps`, unzip the wheel and set `ZIG` for `source/forge.sh`.
+
+## Build 220
+
+- L3 + R3 (`bothSticks` in `controller.js`) and Shift + G call `godMode.swap()` to enter or leave God mode. R3 waits up to 110 ms for its partner. L3 stays immediate outside the survey, and the chord restores the sprint state it changed. The last power is kept per device in `perigee.godPower`.
+- With a disaster equipped, use casts it from above (`worldEvents.cast`). Up to eight meteors and bombs share one event through `sites`. Other disasters replace the running one. Every edit reports its cast number to `godMode.record`, so one undo restores a whole shower or fire. RB or R starts the earlier two-step lookout plan.
+- Sight (`survey` and `drawSeen` in `god.js`) labels poses the renderer already produced, about six times a second. Run `node source/test-world-events.mjs`, `node source/test-pad.mjs` and `node source/test-god-mode.mjs`.
+
+## Build 219
+
+- A blocked third-party script no longer stops startup. Cloudflare injects an analytics script on nomanscraft.com, and `boot.js` treated its failure as a missing game file. Only same-origin script failures are fatal now. See `source/test-boot.mjs`.
+
+## Build 218
+
+- `/world` is one public co-op room with a fixed key (`sharedRoom` in `public/coop.js`). It never opens or writes a solo save: `public/account.js` gives it an in-memory vault. Leaving goes to `/`. Invite rooms are unchanged. The room service still returns the 12 most recently active players.
+- Sign-in is optional and lives in the main menu. `worker/players.js` serves `/api/player`, creating its tables (`drizzle/0003_players.sql`) on first use. The browser derives the password key and the server stores only a salted hash. A name with no password is open to anyone.
+- The online solo save follows one linked local world. Each upload names the revision it replaces, so an older device gets a conflict instead of overwriting. When a newer save opens, unsent local progress is kept as a separate "(this device)" world. The `/world` save holds the player's position, pack, gear, pets and vehicles.
+- Room settings and the water lease are now written only when due. Twenty idle polls write 20 rows instead of 140. See `source/test-players.mjs` and `source/test-account-play.mjs`.
 
 ## Build 217
 
