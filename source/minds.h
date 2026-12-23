@@ -25,6 +25,7 @@ struct Agent{
  // An animal starts out full. Its reserves run down only after its first
  // visit to the source its family knows. The first trips are staggered.
  float debt,drinkAt,eatAt,sips,glanceAt;int romp;
+ float overUntil; // Hemmed in by the dead: may step over them until then.
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 // Reserves last about a day. Seconds here are clock seconds at normal
@@ -324,6 +325,14 @@ API(noteRemains) void noteRemains(U id,int type,double x,double y,float z,float 
  if(!id||nRemains>=128)return;
  auto &memory=find(id);
  remains[nRemains++]={id,memory.id==id?memory.family:0,type,x,y,z,size};
+}
+// Does a footprint of this width rest against one of the dead?
+bool body(double x,double y,float z,float width){
+ for(int i=0;i<nRemains;i++){
+  const auto &b=remains[i];
+  if(ab(b.z-z)<1.25f&&sq(x-b.x)+sq(y-b.y)<sq(width+.45f*b.k))return true;
+ }
+ return false;
 }
 bool payAttention(Agent &o,int t,float k,float pace){
  if(!nRemains||o.safe>T||o.avoidUntil>T||o.action==Flee||o.thirst>.9f||o.action==Feed||
@@ -674,10 +683,17 @@ API(petTrunk) int petTrunk(double x,double y,float width){return trunk(x,y,width
 struct Footpath{
  int t;
  bool placed;
+ // The living walk around the dead. One that falls against a neighbour,
+ // or closes a ring around it, must not hold it there: every step would
+ // begin inside the body. That animal steps over until it is clear.
+ bool over=false;
  static bool edited(double x,double y){return modified(__builtin_floor(x),__builtin_floor(y));}
  static bool built(double x,double y){return lookup(__builtin_floor(x),__builtin_floor(y))||frameAt(x,y);}
  Footpath(int type,const Agent &o,bool visitor=false,bool fresh=false):t(type){
   placed=thirst::terrestrial(t)&&(visitor||(!fresh&&(edited(o.x,o.y)||commons::which(o.x,o.y)>=0)));
+ }
+ void clamber(const Agent &o,float w){
+  over=nRemains&&(T<o.overUntil||body(o.x,o.y,height(o.x,o.y),w));
  }
  float height(double x,double y)const{
   if(placed&&built(x,y))return footing(x,y,terrainZ(x,y)+.6f);
@@ -691,7 +707,7 @@ struct Footpath{
   if(!landOK&&!(thirst::wader(t)&&land(x,y)>.13f&&waterDepth(x,y)>.01f&&waterDepth(x,y)<=depth))return false;
   if(swims(t))return true;
   if((runoff::gridArea.overlaps(x,y,0)||regions::near(x,y)||runoff::flood::used)&&waterDepth(x,y)>depth)return false;
-  if(trunk(x,y,w)||orchard::obstacle(x,y,z,w)||woodland::tallRock(x,y,w))return false;
+  if(trunk(x,y,w)||orchard::obstacle(x,y,z,w,!over)||woodland::tallRock(x,y,w))return false;
   const float rise=.31f+stride*((t==8||t==20||t==118)?1.8f:.95f);
   if(!placed){
    if(!careful)return true;
@@ -744,17 +760,24 @@ void neighbours(Agent &o,float k,float step,float &heading,float &pushX,float &p
  }
  heading+=limit(bias,1.08f);
 }
-float steer(Agent &o,int t,float k,float a,float z,bool close,const Footpath &steps){
+float steer(Agent &o,int t,float k,float a,float z,bool close,Footpath steps){
  float w=mn(.53f,.31f*k);
  const bool fleeing=o.action==Flee&&!flies(t)&&!swims(t);
  float probe=mn(1.65f,.46f+.23f*o.speed);
  if(fleeing)probe=mx(1.2f,probe);
  o.blocked=false;
+ int tight=-1;
+ auto pressed=[&]{
+  if(tight<0)tight=!steps.legal(o.x,o.y,z,0,w,close);
+  return tight>0;
+ };
  auto path=[&](float heading){
   float dx=cos1(heading),dy=sin1(heading);
   // Testing only the distant end of a heading can skip the near rim
   // of a rock. After contact, check that the very first step also fits.
-  if(o.stuck>0&&!steps.legal(o.x+.025f*dx,o.y+.025f*dy,z,.025f,w,close))return false;
+  // Something that landed against the animal already breaks that rule,
+  // so then only its centre has to stay clear.
+  if(o.stuck>0&&!steps.legal(o.x+.025f*dx,o.y+.025f*dy,z,.025f,pressed()?0:w,close))return false;
   if(probe>.78f&&!steps.legal(o.x+.54f*dx,o.y+.54f*dy,z,.54f,w,close))return false;
   return steps.legal(o.x+probe*dx,o.y+probe*dy,z,probe,w,close);
  };
@@ -769,7 +792,15 @@ float steer(Agent &o,int t,float k,float a,float z,bool close,const Footpath &st
  // Include the direction directly behind a trapped animal. In a
  // narrow opening a short legal step can expose a longer route.
  for(int pass=0;pass<(fleeing?2:1);pass++){
-  if(pass)probe=.24f;
+  if(pass){
+   // Every way out is closed. Go over the dead before circling them.
+   if(nRemains&&!steps.over){
+    steps.over=true;
+    if(path(a)){o.overUntil=T+1.4f;return a;}
+    steps.over=false;
+   }
+   probe=.24f;
+  }
   for(int j=pass?0:1;j<=6;j++)for(int dir=1;dir>=-1;dir-=2){
    float angle=a+dir*o.steer*j*(PI/6);
    if(path(angle)){
@@ -783,6 +814,7 @@ float steer(Agent &o,int t,float k,float a,float z,bool close,const Footpath &st
  // A target relative to current yaw would move every decision and
  // cause continuous rotation. Wait in place, then probe again.
  o.blocked=true;o.turn=o.speed=o.stuck=0;
+ if(nRemains)o.overUntil=T+1.4f;
  o.next=T+.18f;
  return o.yaw;
 }
@@ -791,7 +823,8 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
  float dt=T-o.stamp;
  bool fresh=o.id!=key||dt<0||dt>3;
  bool wing=flies(t),water=swims(t);
- const Footpath steps(t,o,visitor,fresh);
+ Footpath steps(t,o,visitor,fresh);
+ if(!fresh&&!wing&&!water)steps.clamber(o,mn(.53f,.31f*k));
  if(fresh){
   // Route seeds can sit on the edge of a wall. Find a full footprint
   // before the first presentation, not just an open centre point.
@@ -1012,7 +1045,7 @@ API(pushWild) float pushWild(int index,U key,float nx,float ny,float distance,fl
  auto &o=find(key);
  if(o.id!=key||ab(T-o.stamp)>.35f||o.airZ+o.loft>.45f)return 0;
  float k=bonds::sizes[index][0],w=mn(.53f,.31f*k);double x=o.x+distance*nx,y=o.y+distance*ny;
- const Footpath steps(r.type,o);
+ Footpath steps(r.type,o);steps.clamber(o,w);
  if(steps.legal(x,y,steps.height(o.x,o.y),distance,w,true)){
   o.x=x;o.y=y;bonds::trailXY(index,x,y);o.phase+=distance*2.18f/mx(.24f,k);o.gait=mx(o.gait,.42f);
  }else distance=0;

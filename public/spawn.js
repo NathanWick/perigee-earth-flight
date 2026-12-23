@@ -7,12 +7,13 @@ const spawnLife=(()=>{
  const clearance=t=>[13,14].includes(t)?4.1:family(t)==='Birds'?2.5:Math.max(1,1.6*scale(t))
  const radius=t=>Math.min(1.55,Math.max(.25,scale(t)*.58))
  const aquatic=t=>t===12||t===24||t>=27&&t<=58||t>=140||t===77
- function findFloor(x,y,z,t){
+ // A walker that is already against a body may step over it.
+ function findFloor(x,y,z,t,from){
   if(aquatic(t)&&mesh.waterDepth(x,y)<.42+.75*scale(t))return
   const h=mesh.footing(x,y,z+.85)
   if(Math.abs(h-z)>1.25||mesh.ceiling(x,y,h)-h<clearance(t))return
   const r=radius(t)
-  if(mesh.petObstacle?.(x,y,h,r)||mesh.petTrunk?.(x,y,r)||!aquatic(t)&&mesh.petRock?.(x,y,Math.min(.49,.28*scale(t))))return
+  if((from?mesh.petStep?.(from.x,from.y,x,y,h,r):mesh.petObstacle?.(x,y,h,r))||mesh.petTrunk?.(x,y,r)||!aquatic(t)&&mesh.petRock?.(x,y,Math.min(.49,.28*scale(t))))return
   for(const [a,b] of [[r,0],[-r,0],[0,r],[0,-r]]){
    const v=mesh.footing(x+a,y+b,h+.65)
    if(Math.abs(v-h)>.8||mesh.ceiling(x+a,y+b,v)-v<clearance(t))return
@@ -173,8 +174,8 @@ const spawnLife=(()=>{
      q.blocked=true
      for(const offset of [0,.55,-.55,1.1,-1.1,1.65,-1.65,2.2,-2.2,Math.PI]){
       const bearing=q.dir+offset,dx=Math.cos(bearing),dy=Math.sin(bearing)
-      const z=findFloor(r.x+.18*dx,r.y+.18*dy,r.z,r.type)
-      if(z==null||findFloor(r.x+dx,r.y+dy,z,r.type)==null)continue
+      const z=findFloor(r.x+.18*dx,r.y+.18*dy,r.z,r.type,r)
+      if(z==null||findFloor(r.x+dx,r.y+dy,z,r.type,r)==null)continue
       q.heading=bearing;q.blocked=false
       if(offset)q.checkAt=s.time+.72
       break
@@ -185,7 +186,7 @@ const spawnLife=(()=>{
     const target=q.blocked?0:top*Math.max(0,Math.cos(a))*Math.min(1,Math.max(0,(q.end-s.time)/.75))
     q.speed=(q.speed||0)+Math.max(-9*dt,Math.min(6*dt,target-(q.speed||0)))
     const step=dt*q.speed,u=r.x+Math.cos(r.a)*step,v=r.y+Math.sin(r.a)*step
-    const z=findFloor(u,v,r.z,r.type)
+    const z=findFloor(u,v,r.z,r.type,r)
     if(z!=null){r.x=u;r.y=v;r.z=z;r.phase+=step*2.2;r.motion=Math.min(1,q.speed/1.6)}
     else{q.speed=r.motion=0}
     if(s.time>q.end){r.fright=null;r.motion=0;planWalk(r,now)}
@@ -220,7 +221,7 @@ const spawnLife=(()=>{
    const n=Math.max(1,Math.ceil(Math.hypot(px-r.x,py-r.y)/.23))
    let floor=r.z
    for(let j=1;j<=n&&floor!=null;j++)
-    floor=findFloor(r.x+(px-r.x)*j/n,r.y+(py-r.y)*j/n,floor,r.type)
+    floor=findFloor(r.x+(px-r.x)*j/n,r.y+(py-r.y)*j/n,floor,r.type,r)
    r.motion=0;r.glance=.21*Math.sin(age*1.6)
    if(floor!=null){
     r.x=px;r.y=py;r.z=floor

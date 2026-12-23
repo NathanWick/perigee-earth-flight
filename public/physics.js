@@ -660,11 +660,14 @@ const haboobPath={
  spent(wall){return sat((this.weak-wall)/(this.weak-this.end))},
  over(age,level){return this.from-age*this.speed(level)<=this.end}
 }
+// A tornado picked from the weather menu also ends by itself. It loses
+// strength on the way out, like the haboob. Seconds of weather time.
+const twisterPath={life:300,weak:45,passed:-1e9}
 // Rare dust fronts crossing the dune field and canyon. Use the same
 // regional field as the ground mesh; the timer is shared by crew members.
 function naturalStorm(q,wt){
  const cycle=wt%440
- if(cycle>322&&cycle<375)return 6
+ if(cycle>322&&cycle<375)return !sharedWeather&&Math.abs(wt-twisterPath.passed)<440?0:6
  if(cycle<=160||cycle>=201||q.body!==0||q.h>3000||typeof alpine==='undefined')return 0
  // A storm that has just blown itself out is not followed by the next.
  if(!sharedWeather&&Math.abs(wt-haboobPath.passed)<440)return 0
@@ -687,8 +690,41 @@ function stormLevel(s,id){
   const t=weatherTime(s)%440
   return id===5||id===6?(id===5?haboobPath.natural(t-160):1+Math.round(4*Math.sin(Math.PI*(t-322)/53))):Math.max(1,Math.ceil(s.rain*5))
  }
- return s.grades?.[id]||3
+ const level=s.grades?.[id]||3
+ if(id!==6||s.climate!==6)return level
+ const left=twisterPath.life-stormAge(s)
+ return Math.max(1,Math.min(level,Math.ceil(level*left/twisterPath.weak)))
 }
+function stormAge(s){
+ const wt=weatherTime(s)
+ return sharedWeather?wt:s.storm&&s.storm.kind===s.climate?Math.max(0,wt-s.storm.start):0
+}
+// How long the weather overhead has lasted and about how long is left.
+// Rain, thunder and hail picked by hand stay until the player changes them.
+function stormTiming(s){
+ if(s.eventStorm)return globalThis.worldEvents?.timing||null
+ const id=stormKind(s),wt=weatherTime(s),cycle=wt%440
+ if(id<3)return null
+ if(!s.climate){
+  if(id===5)return {gone:cycle-160,left:201-cycle}
+  if(id===6)return {gone:cycle-322,left:375-cycle}
+  const gone=s.storm?.kind===id?Math.max(0,wt-s.storm.start):0
+  // The passing front is a known wave. Rain from a drifting cloud is not.
+  if(frontRain(s,wt)<.1)return {gone}
+  let left=2
+  while(left<400&&frontRain(s,wt+left)>.1)left+=2
+  return {gone,left}
+ }
+ const gone=stormAge(s)
+ if(id===6)return {gone,left:Math.max(0,twisterPath.life-gone)}
+ if(id!==5)return {gone,open:true}
+ const pace=haboobPath.speed(stormLevel(s,5)),wall=sharedWeather||s.storm?.kind!==5?haboobPath.from-gone*pace:s.storm.wall
+ return {gone,left:Math.max(0,(wall-haboobPath.end)/pace)}
+}
+function frontPhase(s,wt){
+ return sharedWeather?.5+.31*Math.sin(wt*.036)+.19*Math.sin(wt*.061):.5+.31*Math.sin(s.lon*44+s.lat*19+wt*.036)+.19*Math.sin(s.lat*58+wt*.061)
+}
+function frontRain(s,wt){return smooth(.72,.98,frontPhase(s,wt))}
 function flashPeriod(s){return 19.1-1.8*stormLevel(s,s.climate)}
 function advance(s,dt,input){
  if(typeof buggy!=='undefined'&&s.body===0)buggy.coast?.(dt)
@@ -697,7 +733,7 @@ function advance(s,dt,input){
  else{
  // A moving front in automatic mode. Manual forecasts have the same easing.
  const wt=weatherTime(s),cycle=wt%440
- const phase=sharedWeather?.5+.31*Math.sin(wt*.036)+.19*Math.sin(wt*.061):.5+.31*Math.sin(s.lon*44+s.lat*19+wt*.036)+.19*Math.sin(s.lat*58+wt*.061)
+ const phase=frontPhase(s,wt)
  const event=s.climate||naturalStorm(s,wt)
  const force=(stormLevel(s,event)-1)*.25
  const bias=event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force
