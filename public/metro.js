@@ -837,7 +837,7 @@ uniform sampler2D letters;
    if(key!==streetKey){
     streetKey=key;const lists=[],reach=mobile?1:2
     if(low)for(let b=j-reach-1;b<=j+reach+1;b++)for(let a=i-reach;a<=i+reach;a++){
-     let q=view(m.metroStreet(a,b));const far=view(m.metroCrowns(a,b)),x=west+(a+.5)*pitch[0],y=south+(b+.5)*pitch[1]
+     let q=view(m.metroStreet(a,b));const far=globalThis.stand?new Int32Array(0):view(m.metroCrowns(a,b)),x=west+(a+.5)*pitch[0],y=south+(b+.5)*pitch[1]
      if(far.length){const all=new Int32Array(q.length+far.length);all.set(q);all.set(far,q.length);q=all}
      if(q.length)lists.push(Object.assign([sift(q,Math.hypot(a-i,(b-j)*.6))],{bounds:[x,y,grade+5,82],plain:a!==i||Math.abs(b-j)>1}))
     }

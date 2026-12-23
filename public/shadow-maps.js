@@ -131,6 +131,8 @@ globalThis.shadowMaps=(gl,m,small)=>{
   // The city keeps its own meshes, so it casts them here itself.
   s.city?.cast(i,v,s.east)
   v.city=s.city?.stamp
+  s.trees?.cast(i,v,s.east)
+  v.trees=s.trees?.stamp
   version++
  }
  function drawLamp(slot,l){
@@ -164,6 +166,7 @@ globalThis.shadowMaps=(gl,m,small)=>{
    const wide=views[2].span*s.zoom
    let due=shift>v.drift*(i===2?s.zoom:1)||turn>(i===2?.004:.0015)||i===2&&v.wide!==wide
    due||=v.city!==s.city?.stamp
+   if(v.trees!==s.trees?.stamp&&(i<2||frame-lastFar>12))due=true
    if(i<2)due||=!!(changed&63)
    // Distant scenery arrives in several batches. Fold them together.
    else if(scenery!==v.scenery&&frame-lastFar>12)due=true
