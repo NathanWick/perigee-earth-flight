@@ -67,7 +67,8 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 - `source/test-grip.mjs` pushes a log into left and right corners, reverses direction, collects offcuts during a lift, switches Snap on a stripped trunk and retries a blocked drop. Check that the ghost follows your next input, the journal records only committed changes and a removed source stays gone.
 
 - `source/test-catalog.mjs` checks confirmation and back on nested dials. `source/test-pad.mjs` holds Sound to the one-second threshold and checks the same gesture on nested commands. Keep holding across a page change and verify nothing else fires until a new aim.
-- `source/test-course.mjs` checks the first pickup between posts, low and high aiming, stacking above and below a rail, blocked placement, copy, cancellation and replay.
+- `source/test-build-aim.mjs` checks post caps and sides in both endpoint orders. `source/test-course.mjs` covers uneven footings, parallel and splayed posts, wall kits, stacking above and below, blocked placement, cancellation and replay of old and new saves.
+- `python3 source/test-post-play.py http://127.0.0.1:3000/ /tmp` builds two seven-log walls on slopes in an isolated Chromium world. It compares every preview with the joined timber. Inspect `wall-0.png` and `wall-20.png` for gaps at both ends. Omit the output directory to skip screenshots.
 - `source/test-cabin.mjs` cuts a window twice in each direction and lifts the middle of one log. Check both wall ends again after replay. `source/test-stair-grip.mjs` covers the temporary camera on lift and nudge. `source/test-detail.mjs` varies tree detail with terrain and grass held constant.
 - In the browser, aim at a joined wall. Compare the gold member to the mint parent and check both measurements. Open Crafting, choose Building and confirm Log wall. Cancel and open the full recipe list. Repeat with an animal egg and the weather level dial.
 

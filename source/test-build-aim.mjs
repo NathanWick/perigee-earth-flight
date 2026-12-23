@@ -84,3 +84,24 @@ place(0,1,.65);frame();tap('build')
 point(.32,.65);label(/Side face/);close(stems[1],y-.36)
 point(.32,.715);label(/Top face/);close(stems[2],.715+stems[6])
 console.log('High post rim, release and plank face selection passed')
+
+// A carried upright should continue the picked axis on both the cap and
+// side, even when the target was made by turning a log upside down.
+for(const reversed of [false,true]){
+ at()
+ const angle=20*Math.PI/180,L=1.5
+ const dx=L*Math.sin(angle),dz=L*Math.cos(angle)
+ assert(game.forge.campEdit(0,0,[4,0,150,17,0x70432a,
+  Math.round(dx*500),y*1000,Math.round(dz*500),0,reversed?-110:70,0],234))
+ frame();tap('build');tap('form-Post')
+ point(dx/2,dz/2);label(/Side face/)
+ close(stems[3]-stems[0],2*dx);close(stems[5]-stems[2],2*dz)
+ point(dx,dz);label(/Top face/)
+ close(stems[0],dx);close(stems[2],dz)
+ close(stems[3],3*dx);close(stems[5],3*dz)
+ tap('joinPlace')
+ const saved=new Map(data)
+ wasm.resetWorld();restore(saved);game.at(0,y-3);frame()
+ close(stems[16+3],3*dx);close(stems[16+5],3*dz)
+}
+console.log('Leaning and reversed post axes continue through the side and cap, including replay')

@@ -1,6 +1,8 @@
 # No Man’s Craft
 
-## Start here · Build 193
+## Start here · Build 194
+
+Build 194 fits timber and stacked walls to posts leaning up to 30° from vertical. The browser playtest and save compatibility checks are in [testing](docs/testing.md#picking-moving-and-cutting).
 
 Build 193 on `main` includes the river continuity fix and build 192 from [graphics/planetary-continuity](https://github.com/NathanWick/perigee-earth-flight/tree/graphics/planetary-continuity). The previous v73 baseline is available at [525a05f](https://github.com/NathanWick/perigee-earth-flight/commit/525a05f9975256dd8dddde5bfe17d37aa7045451). Check the build in the shell changelog after pulling.
 

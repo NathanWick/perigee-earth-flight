@@ -44,6 +44,21 @@ function createJoinery(){
    return q
   })
  }
+ // Recognise supports up to 30 degrees from vertical, in either order.
+ const postAxis=axis=>Math.abs(axis[2])>=Math.cos(30*rad)
+ const postAt=(p,z)=>at(p,(z-p[2])/(p[5]-p[2]))
+ const postSlope=p=>scale(span(p),1/(p[5]-p[2]))
+ function postRadius(p,n){
+  const [axis,side,up]=bounds(p).axes
+  return p[12]?Math.min(p[6]/Math.abs(dot(side,n)),p[12]/Math.abs(dot(up,n))):
+   p[6]/Math.sqrt(1-dot(axis,n)**2)
+ }
+ // A course must advance one diameter perpendicular to the rail. A
+ // component along the rail moves the ends, but adds no clearance.
+ function courseStep(axis,posts){
+  const rise=scale(posts.map(postSlope).reduce(add),1/posts.length)
+  return scale(rise,1/(Math.hypot(...cross(axis,rise))||1))
+ }
  // Finite oriented boxes, including end contacts, crossed axes and edges.
  // Round timber uses the radius of its circular section on each test axis.
  function bounds(p){
@@ -775,7 +790,7 @@ function createJoinery(){
   const target=post?[[0,0,1],cross([0,0,1],dir),scale(dir,-1)]:[dir,cross([0,0,1],dir),[0,0,1]]
   return angles(v=>target.reduce((sum,a,i)=>add(sum,scale(a,dot(v,from[i]))),[0,0,0]))
  }
- return {penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
+ return {postAxis,postAt,postRadius,courseStep,penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
 }
 
 // Each join, move or cut is a single ordered edit. Rebuild the operation
@@ -1524,7 +1539,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  function isPost(u){
   // A level wall can have a small lean after it settles on a slope.
   // Intersect each post at the rail's height, including reversed posts.
-  return u?.stage===3&&u.placed&&!u.stock&&!u.loose&&!u.board&&!u.rig&&!u.hinge&&Math.abs(geo.unit(geo.span(u.pose))[2])>.985
+  return u?.stage===3&&u.placed&&!u.stock&&!u.loose&&!u.board&&!u.rig&&!u.hinge&&geo.postAxis(geo.unit(geo.span(u.pose)))
  }
  function postFit(a,b,level,t,stock,legacy=false){
   if(!a||!b||a===b||t&&(t.group||t.hinge||t.rig||t.board||t===a||t===b))return
@@ -1535,14 +1550,9 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const low=p=>Math.min(p[2],p[5]),high=p=>Math.max(p[2],p[5])
   const bottom=Math.max(low(a.pose),low(b.pose))+h,top=Math.min(high(a.pose),high(b.pose))-h
   if(top<bottom||level<bottom-.001||level>top+.001)return
-  const at=p=>geo.at(p,(level-p[2])/(p[5]-p[2]))
-  const x=at(a.pose),y=at(b.pose),n=geo.unit(geo.sub(y,x))
-  const face=p=>{
-   const {axes:[axis,side,up]}=geo.bounds(p)
-   if(!p[12])return p[6]/Math.sqrt(1-geo.dot(axis,n)**2)
-   return Math.min(p[6]/Math.abs(geo.dot(side,n)),p[12]/Math.abs(geo.dot(up,n)))
-  }
-  const first=geo.add(x,geo.scale(n,face(a.pose))),last=geo.sub(y,geo.scale(n,face(b.pose)))
+  const x=geo.postAt(a.pose,level),y=geo.postAt(b.pose,level),n=geo.unit(geo.sub(y,x))
+  const first=geo.add(x,geo.scale(n,geo.postRadius(a.pose,n)))
+  const last=geo.sub(y,geo.scale(n,geo.postRadius(b.pose,n)))
   const gap=geo.dot(geo.sub(last,first),n)
   if(gap<.1||gap>20.47)return
   // Valid v92 saves keep their original 80–120% fit. New mismatches
@@ -1584,26 +1594,28 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(hi-lo<.25)return
   return {list,axis,side,up,length,lo,hi,offsets}
  }
- function wallFit(panel,a,b,base,copy){
+ function wallFit(panel,a,b,base,follow=true){
   if(!panel||!isPost(a)||!isPost(b)||a===b||a.group?.has(panel.list[0])||b.group?.has(panel.list[0]))return
   const {list,axis,side,up,length,lo,offsets}=panel
   const posts=[...new Set([...parts(a),...parts(b)])]
   if(list.length+posts.length>limit)return
-  const at=(p,z)=>geo.at(p,(z-p[2])/(p[5]-p[2]))
+  const at=geo.postAt
   const bottom=p=>Math.min(p[2],p[5]),top=p=>Math.max(p[2],p[5])
   const dir=geo.unit(geo.sub(at(b.pose,base),at(a.pose,base)))
-  const across=[-dir[1],dir[0],0]
-  const rotate=v=>geo.add(geo.add(geo.scale(dir,geo.dot(axis,v)),geo.scale(across,geo.dot(side,v))),[0,0,geo.dot(up,v)])
+  const step=geo.courseStep(dir,[a.pose,b.pose])
+  const tilted=follow&&step[2]<1-1e-8,lowest=Math.min(...offsets)
+  const across=tilted?geo.unit(geo.cross(step,dir)):[-dir[1],dir[0],0]
+  const normal=geo.cross(dir,across)
+  const rotate=v=>geo.add(geo.add(geo.scale(dir,geo.dot(axis,v)),geo.scale(across,geo.dot(side,v))),geo.scale(normal,geo.dot(up,v)))
   const poses=[]
   for(let i=0;i<list.length;i++){
-   const src=list[i].pose,z=base+offsets[i]-lo
+   const src=list[i].pose
+   // Keep the bottom log clear of the sill, then measure along the wall.
+   const z=base+offsets[i]-lo+(tilted?(offsets[i]-lowest)*(step[2]-1):0)
    if(z<Math.max(bottom(a.pose),bottom(b.pose))-.01||z>Math.min(top(a.pose),top(b.pose))+.01)return
    const l=at(a.pose,z),r=at(b.pose,z),n=geo.unit(geo.sub(r,l))
-   const face=p=>{
-    const [u,v,w]=geo.bounds(p).axes
-    return p[12]?Math.min(p[6]/Math.abs(geo.dot(v,n)),p[12]/Math.abs(geo.dot(w,n))):p[6]/Math.sqrt(1-geo.dot(u,n)**2)
-   }
-   const x=geo.add(l,geo.scale(n,face(a.pose))),y=geo.sub(r,geo.scale(n,face(b.pose)))
+   const x=geo.add(l,geo.scale(n,geo.postRadius(a.pose,n)))
+   const y=geo.sub(r,geo.scale(n,geo.postRadius(b.pose,n)))
    const gap=geo.dot(n,geo.sub(y,x))
    if(gap<.2||gap>20.47||Math.abs(length-gap)>gap*.15+.001)return
    const forward=geo.dot(axis,geo.span(src))>0
@@ -1611,7 +1623,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    if(src[12])p.splice(9,3,...rotate(src.slice(9,12)))
    poses.push(p)
   }
-  return {poses,posts,rotate}
+  return {poses,posts,rotate,tilted}
  }
  // Only the exposed ends of a stack may stretch. Work from the rounded
  // rigid move in the journal, so the ghost and a replay share the same tip.
@@ -1622,7 +1634,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const turn=geo.rotation(...args.slice(3).map(n=>n/1000))
   const dest=args.slice(0,3).map(n=>n/1000),origin=geo.mid(t.pose)
   const poses=geo.transform(list.map(u=>u.pose),origin,dest,turn)
-  const pole=post.pose,{axes:[up,side,normal]}=geo.bounds(pole)
+  const pole=post.pose
   const hits=[]
   for(const [i,p] of poses.entries()){
    const length=Math.hypot(...geo.span(p))
@@ -1634,8 +1646,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
     const center=geo.at(pole,fraction),delta=geo.sub(center,tip)
     const offset=Math.abs(delta[0]*along[1]-delta[1]*along[0])
     if(offset>Math.min(.12,pole[6]*.7,p[6]*.9))continue
-    const radius=pole[12]?Math.min(pole[6]/Math.abs(geo.dot(side,along)),pole[12]/Math.abs(geo.dot(normal,along))):
-     pole[6]/Math.sqrt(1-geo.dot(up,along)**2)
+    const radius=geo.postRadius(pole,along)
     const gap=geo.dot(along,delta)-radius
     if(gap<.002||gap>Math.min(.38,.15*length)||length+gap>20.47)continue
     // Keep the far end and the course elevation exactly where they were.
@@ -1673,11 +1684,13 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   group([...list,...parts(post)],token,[...links(t),...links(post),{a:list[fit.rows[0].i],b:post}])
  }
  function fitPanel(t,v,token){
-  const fresh=v[6]===2
-  if(fresh?v.length!==8||v[5]!==7:v.length!==7||t?.group?.size!==v[5]||![0,1].includes(v[6]))return
-  const a=lookup(v.slice(0,2)),b=lookup(v.slice(2,4)),copy=v[6]
+  // 0..2 replay the original world-height offsets. 3..5 measure the
+  // same move, copy or kit along the inclined face of the wall.
+  const follow=v[6]>=3,mode=follow?v[6]-3:v[6],fresh=mode===2
+  if(fresh?v.length!==8||v[5]!==7:v.length!==7||t?.group?.size!==v[5]||![0,1].includes(mode))return
+  const a=lookup(v.slice(0,2)),b=lookup(v.slice(2,4)),copy=mode
   const panel=fresh?wallPanel(null,v[7]):wallPanel(t)
-  const fit=wallFit(panel,a,b,v[4]/1000,copy)
+  const fit=wallFit(panel,a,b,v[4]/1000,follow)
   if(!fit)return
   const make=build(token),members=panel.list.map((u,i)=>{
    const p=fit.poses[i],part=copy?make(p):u

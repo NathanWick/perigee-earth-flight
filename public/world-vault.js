@@ -78,8 +78,8 @@ function openWorldVault(env){
      z[9]>=2&&z[9]<192&&z[10]>=2&&z[10]<=z[9]||
      z[0]===24&&z.length>=4&&z.length<=384&&z.length%2===0&&z[1]>=z.length/2&&z[1]<=192&&z.slice(2).every(n=>Math.abs(n)<=2400000000)||
      z[0]===23&&z.slice(1,5).every(n=>Math.abs(n)<=2400000000)&&Math.abs(z[5])<=30000000&&(
-      z.length===8&&z[6]>=2&&z[6]<=190&&[0,1].includes(z[7])||
-      z.length===9&&z[6]===7&&z[7]===2&&z[8]>=0&&z[8]<=0xffffff)||
+      z.length===8&&z[6]>=2&&z[6]<=190&&[0,1,3,4].includes(z[7])||
+      z.length===9&&z[6]===7&&[2,5].includes(z[7])&&z[8]>=0&&z[8]<=0xffffff)||
      z[0]===21&&z[1]>=0&&z[1]<48&&(
       z.length===4&&z.slice(2).every(n=>Math.abs(n)<=2400000000)||
       z[2]>=0&&z[2]<=0xffffff&&(z.length===3||z.length===5&&z[3]>=1&&z[3]<=2047&&z[4]>0&&z[4]<=640000))||

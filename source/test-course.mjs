@@ -166,3 +166,121 @@ game.s.yaw=.45;game.s.tilt=0;frame()
 game.kit.padBuild('up');frame()
 near((stems[0]+stems[3])*.5*Math.cos(.45)-((stems[1]+stems[4])*.5-y+2)*Math.sin(.45),0)
 console.log('Up centres a free grip')
+
+// The right foot is higher up the slope. Both posts lean away from
+// the player. Aim through the actual opening, then build without re-aiming.
+for(const angle of [0,20]){
+ reset()
+ const lean=angle*Math.PI/180,dy=z=>z*Math.tan(lean)
+ for(const sign of [-1,1]){
+  const foot=sign===1?.24:0
+  assert(game.forge.campEdit(0,0,[4,2,340,18,0x70432a,sign*1670,
+   Math.round((y+dy(foot))*1000),foot*1000,0,0,-angle],234))
+ }
+ frame();tap('build')
+ const aim=z=>{game.kit.buildPointer(0,(z-1.72)/((2+dy(z))*1.235));frame()}
+ aim(.48)
+ assert.match(labels(),/Fit both/)
+ near(stems[2],.42);near(stems[1],y+dy(.42))
+ tap('postLock');tap('above');near(stems[1],y+dy(.52))
+ tap('KeyF')
+ game.s.tilt=Math.atan2(1.2,2+dy(.52));frame()
+ const height=i=>.52+i*.36*Math.cos(lean)
+ const check=(p,i)=>{
+  assert(Math.abs(p[2]-height(i))<.004)
+  for(const k of [0,3]){
+   near(Math.abs(p[k]),1.5)
+   near(p[k+1],y+dy(p[k+2]))
+  }
+ }
+ for(let i=1;i<=5;i++){
+  assert(game.kit.beamKey('ArrowUp'));frame()
+  check(stems,i)
+  game.kit.padBuild('place');frame()
+  const t=game.kit.target.wood
+  check(t.pose,i)
+  assert.equal(t.group?.size,i+3)
+ }
+ const saved=new Map(data)
+ wasm.resetWorld();restore(saved);game.at(0,y-2)
+ game.s.tilt=Math.atan2(1.72-height(5),2+dy(height(5)));frame()
+ const wall=game.kit.target.wood.group
+ assert.equal(wall.size,8)
+ const rows=[...wall].map(t=>t.pose).filter(p=>Math.abs(p[2]-p[5])<.001)
+ assert.equal(rows.length,6)
+ rows.sort((a,b)=>a[2]-b[2]).forEach(check)
+}
+console.log('Upright and outward posts on unequal footings keep both seams through lock, repeated Stack and reload')
+
+// Moving each row up a world diameter would leave daylight between logs.
+reset()
+for(const sign of [-1,1])assert(game.forge.campEdit(0,0,[4,2,300,18,0x70432a,
+ sign*1670,(y+1)*1000,0,0,0,-20],234))
+game.s.tilt=Math.atan2(1.72,3)
+game.$('makewallKit').onclick();frame()
+assert.match(labels(),/Fit wall/)
+const row=i=>Array.from(stems.slice(i*16,i*16+6))
+const ghost=Array.from({length:7},(_,i)=>row(i))
+tap('KeyF')
+assert.equal(ops().at(-1)[3][7],5)
+const kit=new Map(data)
+wasm.resetWorld();restore(kit);game.at(0,y-2);frame()
+for(const [i,p] of ghost.entries()){
+ near(p[1],y+1+p[2]*Math.tan(Math.PI/9))
+ near(p[4],p[1])
+ if(i)near(Math.hypot(p[1]-ghost[i-1][1],p[2]-ghost[i-1][2]),.36)
+ row(i+2).forEach((n,j)=>near(n,p[j]))
+}
+console.log('Inclined kit courses touch their neighbours and replay the preview')
+
+// A pre-update kit could already be on a slightly inclined pair.
+// Old saves used world-height offsets and must keep those exact positions.
+const old=ops()
+old[0][3][10]=old[1][3][10]=-8
+old[2][3][7]=2
+kit.set('pg10:solo',JSON.stringify(old))
+wasm.resetWorld();restore(kit);game.at(0,y-2);frame()
+for(let i=0;i<7;i++){
+ const p=row(i+2)
+ near(p[2],.18+i*.36)
+ near(p[1],y+1+p[2]*Math.tan(8*Math.PI/180))
+}
+console.log('Older fitted wall edits retain their original world-height spacing')
+
+// Diverging posts change the span, even though their average lean is zero.
+reset()
+for(const sign of [-1,1])assert(game.forge.campEdit(0,0,[4,2,330,18,0x70432a,
+ sign*1540,y*1000,0,0,-sign*12,0],234))
+frame();tap('build');point(.65);tap('KeyF')
+game.s.tilt=Math.atan2(1.72-.65,2);frame()
+for(let i=1;i<=3;i++){
+ assert(game.kit.beamKey('ArrowUp'));frame()
+ const z=.65+i*.36,angle=Math.PI/15
+ const half=1.54+Math.tan(angle)*z-.17/Math.cos(angle)
+ near(stems[2],z);near(Math.abs(stems[0]),half);near(Math.abs(stems[3]),half)
+ tap('KeyF')
+ assert.equal(game.kit.target.wood.group.size,3+i)
+}
+console.log('Splayed posts refit each growing span at both ends')
+
+// A single side-mounted rail has no second end to refit. Repeated copies
+// must retain its offset from the post, in both stacking directions.
+reset()
+assert(game.forge.campEdit(0,0,[4,2,350,18,0x70432a,0,y*1000,0,0,0,-20],234))
+frame();tap('build');point(1.15)
+assert.match(labels(),/Side face/)
+const base=stems[2],north=stems[1]
+tap('joinPlace')
+game.s.tilt=Math.atan2(1.72-base,north-y+2);frame()
+for(let i=1;i<=3;i++){
+ assert(game.kit.beamKey('ArrowUp'));frame()
+ if(i===1){
+  tap('below');near(stems[1],north-.36*Math.sin(Math.PI/9))
+  tap('above')
+ }
+ near(stems[1],north+i*.36*Math.sin(Math.PI/9))
+ near(stems[2],base+i*.36*Math.cos(Math.PI/9))
+ tap('KeyF')
+ assert.equal(game.kit.target.wood.group.size,2+i)
+}
+console.log('Above and below follow a single side attachment without drifting')

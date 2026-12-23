@@ -430,12 +430,13 @@ function timberSide(geo,p,player,hit){
  const sense=Math.abs(aim)>Math.min(.035,p[6]*.25)?aim:offset(player)
  return geo.scale(side,Math.sign(sense||side[0]||side[1]))
 }
-function timberEdge(geo,t,mode,flip,player,toward=timberSide(geo,t.pose,player)){
+function timberEdge(geo,t,mode,flip,player,toward=timberSide(geo,t.pose,player),step){
  if(!t.group||!['Side','Stack'].includes(mode))return t
  const p=t.pose,{axes:[axis,side,up],center}=geo.bounds(p)
  if(Math.abs(axis[2])>.98)return t
  const sign=(geo.dot(toward,side)<0?-1:1)*(flip?-1:1)
- const n=mode==='Side'?geo.scale(side,sign):up,across=mode==='Side'?up:side
+ const rise=step?geo.unit(geo.sub(step,geo.scale(axis,geo.dot(step,axis)))):up
+ const n=mode==='Side'?geo.scale(side,sign):rise,across=mode==='Side'?up:geo.cross(rise,axis)
  const end=geo.bounds(p).extent(axis)
  const options=[]
  for(const u of t.group){
@@ -456,7 +457,7 @@ function timberEdge(geo,t,mode,flip,player,toward=timberSide(geo,t.pose,player))
 // Use the full frame of the grabbed rail. A world yaw alone leaves a
 // tilted wall touching at just one end. Rotate every member about the
 // grabbed centre, then seat the lowest parallel rail against the support.
-function timberSnap(geo,p,f,item,mode,flip,player,toward=timberSide(geo,p,player)){
+function timberSnap(geo,p,f,item,mode,flip,player,toward=timberSide(geo,p,player),step){
  const v=geo.span(p),len=Math.hypot(...v),run=Math.hypot(v[0],v[1])
  if(len<.01||item.kind>1||item.board||p[8]===6||item.source&&!canSnapGroup(item))return
  if(run<.02&&mode!=='Extend'&&mode!=='Side')return
@@ -473,7 +474,8 @@ function timberSnap(geo,p,f,item,mode,flip,player,toward=timberSide(geo,p,player
  const grab=item.pose||item.source?.pose,origin=grab?geo.mid(grab):[0,0,0]
  const beams=grab?[...(!item.single&&item.group||[item.source])].map(t=>t===item.source?grab:t.pose):geo.pattern(item.kind||0,item.len,item.r,item.bark)
  const dest=mode==='Corner'?side.map(x=>x*sign):axis
- const normal=mode==='Corner'?[0,0,1]:up
+ const rise=stack&&step?geo.unit(geo.sub(step,geo.scale(axis,geo.dot(step,axis)))):up
+ const normal=mode==='Corner'?[0,0,1]:rise
  const angles=geo.orient(grab||beams[0],dest,normal,beams)
  const shapes=geo.transform(beams,origin,[0,0,0],geo.rotation(...angles))
  const support=geo.bounds(p)
@@ -487,9 +489,10 @@ function timberSnap(geo,p,f,item,mode,flip,player,toward=timberSide(geo,p,player
   center.splice(0,3,...joint)
   advance(center,dest,item.len/2)
  }else{
-  const n=mode==='Side'?side.map(x=>sign*x):mode==='Below'?geo.scale(up,-1):up
+  const n=mode==='Side'?side.map(x=>sign*x):mode==='Below'?geo.scale(rise,-1):rise
   advance(joint,n,support.extent(n))
-  advance(center,n,support.extent(n)-bottom(n))
+  const travel=stack&&step?geo.scale(step,mode==='Below'?-1:1):n
+  advance(center,travel,support.extent(n)-bottom(n))
  }
  if(!stack&&run>.01)advance(center,normal,-bottom(normal)-support.extent(up))
  const [yaw,pitch,roll]=angles
@@ -562,7 +565,7 @@ function timberRayHit(geo,q,from,ray,pad=0){
 // A small rim at the high end also lets a shorter player target a tall cap.
 function timberFace(geo,p,hit,ray){
  const {axes:[axis,side,up]}=geo.bounds(p),length=Math.hypot(...geo.span(p))
- const post=Math.abs(axis[2])>.985,top=axis[2]>0?1:0
+ const post=geo.postAxis(axis),top=axis[2]>0?1:0
  // Looking up, the near side hides the cap centre by one radius.
  const hidden=post&&ray[2]>0?p[6]*ray[2]/Math.max(.1,Math.hypot(ray[0],ray[1])):0
  const rim=post&&Math.abs(hit.f-top)*length<Math.min(.19+hidden,length*.2)

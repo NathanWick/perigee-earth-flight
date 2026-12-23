@@ -1439,36 +1439,68 @@ const fieldcraft=(()=>{
   if(standing||face.post){
    if(!face.upper&&!standing&&Math.abs(axis[2])>.01)return
    if(!face.post&&(!face.upper||Math.abs(geo.unit(geo.span(p))[2])>.01))return
-   const box=geo.bounds(geo.transform([shape],[0,0,0],[0,0,0],turn)[0])
-   const offset=b.kind===2?0:box.extent([0,0,1])
-   let [X,Y,z]=joint,base=z+offset,pose=pin
-   if(!face.upper){
-    if(face.cap)return
-    const n=geo.unit([...face.normal.slice(0,2),0])
-    let r=box.extent(n)
-    if(standing)base=Math.min(p[2],p[5])+offset
-    else{
-     // A horizontal rail sits tangent to the picked side of the post.
-     const tangent=[-n[1],n[0],0]
-     const [yaw,tilt,roll]=geo.orient(shape,tangent,[0,0,1],[shape])
-     pose={yaw,tilt,roll};r=shape[6];base=z
-    }
-    X+=r*n[0];Y+=r*n[1]
-    const minimum=(m.terrainFoot?.(X,Y,(s.feet??c[21])+2)??foot(X,Y))+offset
-    if(base<minimum+.16)base=minimum
+   if(face.cap&&!face.upper)return
+   // Carry the chosen orientation into the post frame, even when the
+   // original post was placed upside down. A side rail runs tangent to it.
+   const up=face.post?geo.unit(geo.scale(geo.span(p),Math.sign(p[5]-p[2]))):[0,0,1]
+   const n=face.normal
+   let pose=pin
+   if(!standing&&!face.cap){
+    const [yaw,tilt,roll]=geo.orient(shape,geo.unit(geo.cross(up,n)),up,[shape])
+    pose={yaw,tilt,roll}
+   }else if(up[2]<.999999){
+    // Shortest rotation from world up to post up preserves the hand's roll.
+    const k=[-up[1],up[0],0]
+    const [yaw,tilt,roll]=geo.angles(v=>{
+     const a=turn(v),b=geo.cross(k,a)
+     return geo.add(geo.add(a,b),geo.scale(geo.cross(k,b),1/(1+up[2])))
+    })
+    pose={yaw,tilt,roll}
    }
-   plan=planBuild(X,Y,b,0,p,{...pose,base})
+   const rotate=geo.rotation(pose.yaw,pose.tilt,pose.roll)
+   const box=geo.bounds(geo.transform([shape],[0,0,0],[0,0,0],rotate)[0])
+   const offset=b.kind===2?0:box.extent(up)
+   let center=joint
+   if(!face.upper){
+    const foot=geo.at(p,p[5]>p[2]?0:1)
+    const anchor=standing?geo.add(foot,geo.sub(joint,face.center)):joint
+    center=geo.add(anchor,geo.scale(n,box.extent(n)))
+   }
+   if(standing||face.upper)center=geo.add(center,geo.scale(up,offset))
+   const place=([x,y,base])=>planBuild(x,y,b,0,p,{...pose,base})
+   plan=place(center)
+   if(!face.upper){
+    const lift=groundLift(plan.poses,true)
+    if(lift>-.16)plan=place(geo.add(center,geo.scale(up,lift/up[2])))
+    if(groundLift(plan.poses)>.02)return
+   }
    if(!geo.touching(plan.pose,p,.004))return
   }else{
    if(face.cap||face.f<.085||face.f>.915||Math.abs(axis[2])>.01||Math.abs(geo.unit(geo.span(p))[2])>.01)return
    if(t.group&&!aim.cursor&&b.copy||(!face.upper&&face.normal[2]<-.5))return
-   const fit=timberSnap(geo,p,face.f,b,face.upper?'Stack':'Side',false,aim.from,face.normal)
+   const fit=timberSnap(geo,p,face.f,b,face.upper?'Stack':'Side',false,aim.from,face.normal,face.upper&&courseRise(t))
    if(!fit)return
    const [X,Y,base]=fit.center
    plan=planBuild(X,Y,b,0,p,{yaw:fit.yaw,tilt:fit.pitch,roll:fit.roll,base})
    joint=fit.joint
   }
   return {...plan,face,joint,seat:p,support:t,mode:face.upper?'Top face':'Side face'}
+ }
+ // The plane through the two posts is tilted. With unequal leans its
+ // direction also changes with height, so refine near the cursor.
+ function openingDepth(p,q,z,step,{from,ray}){
+  let depth
+  for(let pass=0;pass<3;pass++){
+   const a=geo.postAt(p,z),b=geo.postAt(q,z)
+   const normal=geo.unit(geo.cross(step,geo.sub(b,a)))
+   const den=geo.dot(ray,normal)
+   if(Math.abs(den)<=.12)return
+   depth=geo.dot(geo.sub(a,from),normal)/den
+   const next=from[2]+ray[2]*depth
+   if(Math.abs(next-z)<.0001)break
+   z=next
+  }
+  return depth
  }
  function wallOpening(b,plan){
   if(!shop||b.single||!plan.poses||b.room||b.project||fine||snapMode!=='Auto'||b.nudge&&!b.pin)return
@@ -1484,7 +1516,10 @@ const fieldcraft=(()=>{
   for(let i=0;i<posts.length;i++)for(let j=i+1;j<posts.length;j++){
    let a=posts[i],d=posts[j]
    if(b.pin&&b.pin.post!==a&&b.pin.post!==d)continue
-   const A=geo.mid(a.pose),B=geo.mid(d.pose)
+   const sill=Math.max(...[a,d].map(t=>Math.min(t.pose[2],t.pose[5])))
+   const ceiling=Math.min(...[a,d].map(t=>Math.max(t.pose[2],t.pose[5])))
+   if(ceiling<=sill)continue
+   const A=geo.postAt(a.pose,sill),B=geo.postAt(d.pose,sill)
    const dx=B[0]-A[0],dy=B[1]-A[1],width=Math.hypot(dx,dy)
    const alignment=(dx*axis[0]+dy*axis[1])/width
    if(!(Math.abs(alignment)>.82))continue
@@ -1493,20 +1528,21 @@ const fieldcraft=(()=>{
    const distance=Math.hypot(u-center[0],v-center[1])
    const stay=b.bay?.includes(a)&&b.bay.includes(d)
    if(distance>Math.min(2.3,.58+.22*width)+(stay?.35:0))continue
-   const sill=Math.max(...[a,d].map(t=>Math.min(t.pose[2],t.pose[5])))
    // A tall wall carried past a post often hovers above its foot.
    // Seat it on the shared sill without overriding an explicit height.
-   const ceiling=Math.min(...[a,d].map(t=>Math.max(t.pose[2],t.pose[5])))
    const headroom=Math.max(0,ceiling-sill-(panel.hi-panel.lo))
    const catchHeight=Math.min(1.35,.52+.28*(panel.hi-panel.lo))+(stay?.2:0)
    // A copied assembly may already have snapped onto the top course
    // before we inspect the opening. Prefer the gap under the reticle.
    let through=false
    if((b.copy||fresh)&&!b.lock&&headroom<.65){
-    const {from:[ox,oy,oz],ray:[east,north,vertical]}=carryRay(x,y,b)
-    const depth=((u-ox)*dy-(v-oy)*dx)/(east*dy-north*dx)
-    const z=oz+depth*vertical
-    through=depth>0&&z>=sill-.12&&z<=ceiling&&Math.hypot(ox+east*depth-u,oy+north*depth-v)<width*.43
+    const pick=carryRay(x,y,b),step=geo.courseStep(geo.unit(geo.sub(B,A)),[a.pose,d.pose])
+    const depth=openingDepth(a.pose,d.pose,(sill+ceiling)/2,step,pick)
+    if(depth>0){
+     const point=geo.add(pick.from,geo.scale(pick.ray,depth))
+     const middle=geo.add([u,v,sill],geo.scale(step,(point[2]-sill)/step[2]))
+     through=point[2]>=sill-.12&&point[2]<=ceiling&&Math.hypot(...geo.sub(point,middle))<width*.43
+    }
    }
    if(!through&&(base<sill-catchHeight||base>ceiling+.05))continue
    const seat=!b.lock&&(through||Math.abs(base-sill)<.65||headroom<.65&&Math.abs(base-sill)<catchHeight)
@@ -1514,13 +1550,14 @@ const fieldcraft=(()=>{
    const score=distance+(1-Math.abs(alignment))*width+Math.abs(width-a.pose[6]-d.pose[6]-panel.length)+Math.abs(level/1000-base)*.3-(stay?.22:0)
    if(best&&best.score<=score)continue
    if(alignment*geo.dot(geo.span(b.source?.pose||panel.list[0].pose),geo.span(panel.list[0].pose))<0)[a,d]=[d,a]
-   const fit=shop.wallFit(panel,a,d,level/1000,fresh||b.copy)
+   const fit=shop.wallFit(panel,a,d,level/1000)
    if(!fit)continue
    const poses=fit.poses,ordered=poses.slice().sort((p,q)=>p[2]-q[2])
    if(groundLift(poses)>.045)continue
    const rail=ordered[0],high=ordered.at(-1),span=Math.hypot(...geo.span(rail))
    for(const p of poses){p[8]=5;p[15]=1}
    const data=[23,...a.ids,...d.ids,level,poses.length,...(fresh?[2,b.bark]:[+b.copy])]
+   if(fit.tilted)data[7]+=3
    best={...plan,wallFit:true,score,problem:null,poses,pose:poses[0],snap:true,mode:'Fit wall',posts:[a,d],
     seat:a.pose,support:a,joint:geo.at(high,0),second:geo.at(high,1),fit:span,
     bay:[geo.at(rail,0),geo.at(rail,1),geo.at(high,1),geo.at(high,0)],edit:[...(fresh?[0,0]:b.source.ids),data,234]}
@@ -1577,7 +1614,7 @@ const fieldcraft=(()=>{
   edit[2]=plan.edit[2].slice();edit[2][5]=mm
   let joint,second,poses
   if(plan.wallFit){
-   const fit=shop.wallFit(panel,a,d,level,!b.source||b.copy)
+   const fit=shop.wallFit(panel,a,d,level)
    if(!fit)return
    poses=fit.poses
    const high=poses.reduce((p,q)=>p[2]>q[2]?p:q)
@@ -1633,7 +1670,7 @@ const fieldcraft=(()=>{
   const p=rail.placed?rail.pose:shop.pose(rail),v=geo.span(p)
   const f=sat(geo.dot(geo.sub(geo.mid(plan.pose),p),v)/geo.dot(v,v))
   const mode=courseChoice.direction>0?'Stack':'Below'
-  const fit=timberSnap(geo,p,f,b,mode,false,alpine.local(s))
+  const fit=timberSnap(geo,p,f,b,mode,false,alpine.local(s),undefined,courseRise(rail))
   if(!fit)return plan
   const [X,Y,base]=fit.center
   const result=planBuild(X,Y,b,0,p,{yaw:fit.yaw,tilt:fit.pitch,roll:fit.roll,base})
@@ -1757,6 +1794,18 @@ const fieldcraft=(()=>{
   if(b.nudge)b.grip.nudge=true
   b.magnet=postPair=null
  }
+ // Both direct placement and quick stack record the same two live seams.
+ function railPlan(b,shape,pair,level,fit){
+  const source=b.copy?null:b.source,pose=fit.rail
+  const kind=source?-1:b.copy?+!!shape[12]:b.kind||0
+  const data=[fit.short||fit.over?19:18,...pair[0].ids,...pair[1].ids,Math.round(level*1000),kind,Math.round(b.len*100),Math.round(shape[6]*100),shape[7]]
+  const [yaw,pitch,roll]=b.source?geo.orient(b.pose,geo.unit(geo.span(pose)),[0,0,1],[b.pose]):[Math.atan2(pose[1]-pose[4],pose[3]-pose[0])*360/tau,0,0]
+  const [x,y]=geo.mid(pose)
+  pose[8]=5;pose[15]=1
+  return {x,y,base:level,yaw,pitch,roll,mode:'Between posts',
+   snap:true,pose,poses:[pose],joint:fit.first,second:fit.short?null:fit.last,posts:pair,seat:pair[0].pose,fit:fit.gap,short:fit.short,over:fit.over,
+   edit:[...(source?.ids||[0,0]),data,234]}
+ }
  function betweenPosts(x,y,b,center,shape,near,pick,groundAim){
   if(snapMode!=='Auto'||b.group&&!b.single||b.board||b.source?.rig||b.source?.hinge||
    !groundAim&&Math.abs(geo.unit(geo.span(shape))[2])>.55)return
@@ -1773,7 +1822,7 @@ const fieldcraft=(()=>{
   }
   const eye=c[21]+1.72+(s.jump||0)
   const axis=geo.unit(geo.span(shape))
-  const atHeight=(p,z)=>geo.at(p,(z-p[2])/(p[5]-p[2]))
+  const atHeight=geo.postAt
   let best
   for(let i=0;i<posts.length;i++)for(let j=i+1;j<posts.length;j++){
    const a=posts[i],d=posts[j],p=a.pose,q=d.pose
@@ -1783,23 +1832,23 @@ const fieldcraft=(()=>{
    if(high<low)continue
    const reach=Math.hypot((p[0]+p[3]+q[0]+q[3])/4-x,(p[1]+p[4]+q[1]+q[4])/4-y)
    let aim=center?center[2]:eye-reach*Math.tan(s.tilt||0)
-   // Intersect the cursor with the vertical plane of the opening. The
-   // held centre can be metres away from the spot under the pointer.
    let through=false,edge=false,depth,course
+   const left=atHeight(p,low),right=atHeight(q,low)
+   const step=geo.courseStep(geo.unit(geo.sub(right,left)),[p,q])
+   const inBay=r=>{
+    if(Math.abs(r[2]-r[5])>.03)return false
+    const z=(r[2]+r[5])/2,d=(z-low)/step[2]
+    if(Math.hypot((r[0]+r[3]-left[0]-right[0])/2-d*step[0],
+                  (r[1]+r[4]-left[1]-right[1])/2-d*step[1])>.13)return false
+    const span=geo.sub(atHeight(q,z),atHeight(p,z))
+    return Math.abs(geo.dot(geo.unit(geo.span(r)),geo.unit(span)))>.995
+   }
    if(pick){
-    const mid=(low+high)/2,A=atHeight(p,mid),B=atHeight(q,mid)
-    const dir=geo.unit(geo.sub(B,A)),normal=[-dir[1],dir[0],0]
-    const den=geo.dot(pick.ray,normal)
-    if(Math.abs(den)>.12){
-     depth=geo.dot(geo.sub(A,pick.from),normal)/den
+    depth=openingDepth(p,q,(low+high)/2,step,pick)
+    if(depth>0){
      const point=geo.add(pick.from,geo.scale(pick.ray,depth))
-     const onPost=pick.hit&&(pick.hit.t===a||pick.hit.t===d)
-     const hit=pick.hit?.t
-     if(hit&&!onPost&&Math.abs(depth-pick.hit.depth)<.85){
-      const r=hit.pose,C=geo.mid(r)
-      if(Math.abs(r[2]-r[5])<.03&&Math.abs(geo.dot(geo.unit(geo.span(r)),dir))>.995&&
-         Math.hypot(C[0]-(A[0]+B[0])/2,C[1]-(A[1]+B[1])/2)<.13)course=hit
-     }
+     const hit=pick.hit?.t,onPost=hit===a||hit===d
+     if(hit&&!onPost&&Math.abs(depth-pick.hit.depth)<.85&&inBay(hit.pose))course=hit
      if(depth>.05&&(course||onPost||depth<(pick.hit?.depth??Infinity)+.025)&&point[2]>low-h-.25&&point[2]<high+h+.25){
       const a=atHeight(p,point[2]),d=atHeight(q,point[2])
       const v=geo.unit(geo.sub(d,a))
@@ -1846,12 +1895,12 @@ const fieldcraft=(()=>{
    const chosen=course&&courseChoice?.item===b&&courseChoice.rail===course
    if(chosen){
     const r=course.pose
-    level=geo.mid(r)[2]+courseChoice.direction*((r[12]||r[6])+h)
+    level=geo.mid(r)[2]+courseChoice.direction*step[2]*((r[12]||r[6])+h)
     if(level<low-.001||level>high+.001)continue
    }else if(!b.lock||groundAim)for(const rail of near){
-    const r=rail.pose,m=geo.mid(r)
-    if(Math.hypot(m[0]-u,m[1]-v)>.13||Math.abs(r[2]-r[5])>.03)continue
-    const top=m[2]+(r[12]||r[6])+h
+    const r=rail.pose
+    if(!inBay(r))continue
+    const top=(r[2]+r[5])/2+step[2]*((r[12]||r[6])+h)
     if(top>=level-.085&&top-aim<2*h+.2&&top<=high)level=top
    }
    if(b.lock&&!groundAim&&Math.abs(level-aim)>.001)continue
@@ -1860,7 +1909,9 @@ const fieldcraft=(()=>{
    // Lift a low rail over a small ridge, but never break a height lock.
    if(!b.lock||groundAim){
     let ground=level
-    for(let j=1;j<8;j++)ground=Math.max(ground,foot(L[0]+dx*width*j/8,L[1]+dy*width*j/8)+h)
+    const start=atHeight(p,level),end=atHeight(q,level)
+    for(let j=1;j<8;j++)ground=Math.max(ground,foot(
+     start[0]+(end[0]-start[0])*j/8,start[1]+(end[1]-start[1])*j/8)+h)
     if(ground>high+.001||!groundAim&&ground-level>(chosen?.02:.45))continue
     level=Math.ceil(ground*1000-.00001)/1000
    }
@@ -1874,18 +1925,11 @@ const fieldcraft=(()=>{
    const source=b.copy?null:b.source
    const fit=shop.postFit(...pair,level,source,shape)
    if(!fit||groundAim&&fit.short)continue
-   const pose=fit.rail
-   if([0,.25,.5,.75,1].some(f=>{const [X,Y]=geo.at(pose,f);return foot(X,Y)>level-h+.04}))continue
+   if(groundLift([fit.rail])>.04)continue
    const row=z=>[fit.first,fit.last].map((point,i)=>geo.add(point,geo.sub(atHeight(pair[i].pose,z),atHeight(pair[i].pose,level))))
    const bay=[...row(low-h),...row(high+h).reverse()]
    if(!groundAim&&!through&&!byHand){if(!pick.bay)pick.bay=bay;continue}
-   const kind=source?-1:b.copy?+!!shape[12]:b.kind||0
-   const data=[fit.short||fit.over?19:18,...pair[0].ids,...pair[1].ids,Math.round(level*1000),kind,Math.round(length*100),Math.round(shape[6]*100),shape[7]]
-   const angles=b.source?geo.orient(b.pose,geo.unit(geo.span(pose)),[0,0,1],[b.pose]):[Math.atan2(pose[1]-pose[4],pose[3]-pose[0])*360/tau,0,0]
-   pose[8]=5;pose[15]=1
-   const opening={bay,course,score,x:u,y:v,base:level,yaw:angles[0],pitch:angles[1],roll:angles[2],mode:'Between posts',
-    snap:true,pose,poses:[pose],joint:fit.first,second:fit.short?null:fit.last,posts:pair,seat:pair[0].pose,fit:fit.gap,short:fit.short,over:fit.over,
-    edit:[...(source?.ids||[0,0]),data,234]}
+   const opening={...railPlan(b,shape,pair,level,fit),bay,course,score}
    if(groundAim)openings.push(opening)
    if(!best||score<best.score)best=opening
   }
@@ -1912,10 +1956,7 @@ const fieldcraft=(()=>{
  function pegFace(post,z,dir){
   const p=post.pose
   if(z<Math.min(p[2],p[5])-.001||z>Math.max(p[2],p[5])+.001)return
-  const axis=geo.at(p,(z-p[2])/(p[5]-p[2]))
-  const {axes:[up,side,normal]}=geo.bounds(p)
-  const r=p[12]?Math.min(p[6]/Math.abs(geo.dot(side,dir)),p[12]/Math.abs(geo.dot(normal,dir))):
-   p[6]/Math.sqrt(1-geo.dot(up,dir)**2)
+  const axis=geo.postAt(p,z),r=geo.postRadius(p,dir)
   return {axis,point:geo.add(axis,geo.scale(dir,r))}
  }
  function fitStackEnd(b,plan,near){
@@ -2343,13 +2384,14 @@ const fieldcraft=(()=>{
     c[21]+1.72+(s.jump||0)-contact.d*Math.tan(s.tilt||0)<seat[2]-.04
    const want=snapMode==='Auto'?(b.flat||lowAim?'Side':f<.085||f>.915?b.walls&&!b.walls.b?'Corner':'Extend':'Stack'):snapMode
    const toward=timberSide(geo,seat,[x,y],lowAim?null:contact.aim)
-   const edge=timberEdge(geo,support,want,flip,[x,y],toward)
+   const step=want==='Stack'&&courseRise(support)
+   const edge=timberEdge(geo,support,want,flip,[x,y],toward,step)
    if(edge!==support){
     const q=edge.pose,line=geo.span(q)
     f=sat(geo.dot(geo.sub(geo.at(seat,f),q),line)/geo.dot(line,line))
     support=edge;seat=q
    }
-   const fit=timberSnap(geo,seat,f,b,want,flip,[x,y],toward)
+   const fit=timberSnap(geo,seat,f,b,want,flip,[x,y],toward,step)
    if(fit){
     if(['Corner','Side','Extend'].includes(fit.mode)&&support.group&&b.source){
      const wall=geo.wallShape(shop.parts(support).map(t=>t.pose))
@@ -2904,6 +2946,34 @@ const fieldcraft=(()=>{
   return t?.stage===3&&shop.canCopy(t)&&!t.rack&&!t.hinge&&!t.board&&
     !t.pose[12]&&Math.abs(geo.unit(geo.span(t.pose))[2])<.25
  }
+ // Find actual end contacts, including a sill placed before binding.
+ // A house group can contain many other posts and perpendicular walls.
+ function coursePosts(rail){
+  const p=rail.pose,ends=[geo.at(p,0),geo.at(p,1)]
+  const axis=geo.unit(geo.span(p)),dir=geo.unit([axis[0],axis[1],0])
+  const pair=[],dist=[.035,.035]
+  let side
+  for(const t of beams.values()){
+   const q=t.pose
+   if(t===rail||!q||Math.abs(q[0]-p[0])>34||Math.abs(q[1]-p[1])>34||!shop.isPost(t))continue
+   for(const [i,tip] of ends.entries()){
+    if(tip[2]<Math.min(q[2],q[5])-.001||tip[2]>Math.max(q[2],q[5])+.001)continue
+    const delta=geo.sub(geo.postAt(q,tip[2]),tip)
+    if(Math.hypot(...delta)>q[6]+(q[12]||0)+.18)continue
+    const face=geo.add(delta,geo.scale(dir,(i?-1:1)*geo.postRadius(q,dir)))
+    const gap=Math.hypot(...face)
+    if(gap<dist[i]){pair[i]=t;dist[i]=gap}
+   }
+   if(rail.group?.has(t)&&geo.touching(p,q,.005))side=t
+  }
+  const posts=pair.filter(Boolean)
+  return posts.length?posts:side?[side]:[]
+ }
+ function courseRise(rail,posts){
+  if(!rail.placed||Math.abs(geo.unit(geo.span(rail.pose))[2])>.25)return
+  posts??=coursePosts(rail)
+  if(posts.length)return geo.courseStep(geo.unit(geo.span(rail.pose)),posts.map(t=>t.pose))
+ }
  function stackPlan(x,y,b){
   const a=b.stack
   if(!a)return
@@ -2915,13 +2985,24 @@ const fieldcraft=(()=>{
   const rail=b.source,seat=rail.pose
   const direction=courseChoice?.item===b?courseChoice.direction:1
   const mode=direction===1?'Stack':'Below'
-  const fit=timberSnap(geo,seat,.5,b,mode,false,[x,y])
+  const posts=coursePosts(rail)
+  const step=courseRise(rail,posts)
+  const fit=timberSnap(geo,seat,.5,b,mode,false,[x,y],undefined,step)
   if(!fit)return
   const [u,v,base]=fit.center
-  const plan=planBuild(u,v,b,0,seat,{yaw:fit.yaw,tilt:fit.pitch,roll:fit.roll,base})
+  let plan
+  if(posts.length===2&&Math.abs(seat[5]-seat[2])<.002&&Math.abs(seat[6]*100-Math.round(seat[6]*100))<.001){
+   const level=Math.round(base*1000)/1000
+   const span=shop.postFit(...posts,level,null,seat)
+   if(span&&!span.short&&!span.over)plan=railPlan(b,seat,posts,level,span)
+  }
+  plan??=planBuild(u,v,b,0,seat,{yaw:fit.yaw,tilt:fit.pitch,roll:fit.roll,base})
   if(groundLift(plan.poses)>.02)plan.problem='Ground in the way · ↑ Above'
   if(Math.hypot(x-u,y-v,base-(c[21]+1.72+(s.jump||0)))>buildReach()+.3)plan.problem='Move closer to stack'
-  return {...plan,mode,support:rail,course:rail,joint:fit.joint,stack:true}
+  // A one-ended stack uses a rigid copy. Keep the new course in the
+  // assembly while it touches the same post, including side-mounted rails.
+  const attached=posts.some(t=>rail.group?.has(t)&&geo.touching(plan.pose,t.pose,.005))
+  return {...plan,mode,support:rail,course:rail,joint:plan.joint||fit.joint,stack:true,attached}
  }
  function followStack(log){
   if(!log?.pose)return
@@ -3133,9 +3214,11 @@ const fieldcraft=(()=>{
      notify('Sample or supplies changed · Pick again');return true
     }
     const expected=new Set((next.short?next.posts.slice(0,1):next.posts).flatMap(t=>shop.parts(t))).size+1
-    if(forge.campEdit(...next.edit)){
+    const token=crypto.randomUUID().replaceAll('-','')
+    if(forge.campEdit(...next.edit,token)){
      const rail=next.posts[0].group
      if(rail?.size!==expected||!next.short&&!rail.has(next.posts[1])){notify('Posts changed · Try again');return true}
+     if(next.stack)followStack(shop.lookup(address(token)))
      if(!moving)delete goods.beam
      if(copy)spend(copy.cost)
      if(!copy||--copy.remaining<=0||copy.source.group!==copy.group||supply()<copy.cost)moving=null
@@ -3145,7 +3228,7 @@ const fieldcraft=(()=>{
     }
     return true
    }
-   const join=k==='joinPlace'||!!moving?.pin
+   const join=k==='joinPlace'||!!moving?.pin||next.attached
    if(join&&(!next.support||next.support!==preview?.support)){notify('Aim at the joint again');return true}
    // Releasing a prebuilt part in its original slot keeps its fastenings.
    // Do not replace it with a loose body or add a no-op to the journal.
