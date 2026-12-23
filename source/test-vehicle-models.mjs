@@ -40,7 +40,7 @@ function model(kind,distance){
 }
 // Half width, reach behind and ahead, underside, height.
 const box={Cybertruck:[0,1.36,-2.8,2.8,-.02,2.33],Roadster:[1,1.36,-2.78,2.75,-.02,1.86],Tractor:[2,3.2,-3.48,2.56,-.03,2.95],
- 'Front tiller':[3,3.2,-2.5,3.48,-.03,2.95],'Jet ski':[4,.75,-1.8,1.77,-.25,1.25]}
+ 'Front tiller':[3,3.2,-2.5,3.48,-.03,2.95],'Jet ski':[4,.75,-1.8,1.77,-.25,1.25],'Ground leveler':[5,2.7,-2.6,3.34,-.03,2.95]}
 const report={}
 for(const [name,[kind,side,back,ahead,bottom,top]] of Object.entries(box)){
  const near=model(kind,7),far=model(kind,120)
@@ -54,4 +54,4 @@ for(const [name,[kind,side,back,ahead,bottom,top]] of Object.entries(box)){
  report[name]=[near.triangles,far.triangles]
 }
 fleet.fill(0)
-console.log('Five vehicle bodies fit their solid shapes, touch the ground and simplify with distance',report)
+console.log('Six vehicle bodies fit their solid shapes, touch the ground and simplify with distance',report)
