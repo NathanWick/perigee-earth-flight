@@ -94,7 +94,7 @@ function lessonList(){
    logs(6,'This wall'),
    {say:'Take a log: {→|Z › Timber|Build}',done:()=>!!hand()&&!hand().copy&&!hand().kit},
    {say:'Stand it on end with {L3|/|Stand on end}',done:()=>!!hand()?.post,tip:()=>hand()?'':'Take a log first: {→|Z › Timber|Build}'},
-   {say:'Place the post with {RT|Click|Place}',tip:trouble,done:b=>b.saw('place',e=>e.post)},
+   {say:'Place the post with {RT|Click|Place}. {↓|↓|Drive in} first sinks it into the ground, so it stays put',tip:trouble,done:b=>b.saw('place',e=>e.post)},
    {say:'Now a second post, about 3 steps to the side. {→|Z › Timber|Build} takes another log',tip:()=>hand()&&!hand().post?'{L3|/|Stand on end} stands it up':trouble(),done:b=>b.saw('place',e=>e.post)},
    {say:'Take a third log, aim at the gap between the posts and place it. It is cut to fit',tip:()=>hand()?.post?'{L3|/|Stand on end} lays the log flat again':trouble(),done:b=>b.saw('fit')},
    {say:'Stack it higher: aim at that log, press {↑|↑|Copy one}, then {RT|Click|Place}',tip:trouble,done:b=>b.saw('fit')||b.saw('place',e=>e.copy||e.stack)}
