@@ -855,15 +855,16 @@ float mountains(vec2 p,float base){
   let level=2,previous=2,folded=false,tile,lastMini='',lastChart='',lastPaint=0
   // Refresh markers even for a stationary player. A changing source
   // invalidates the overlay only, never the cached terrain thumbnail.
-  let floods=[],nextFloodCheck=0
-  function refreshFloods(){
+  let marks='',nextMarkCheck=0
+  function refreshEvents(){
    const now=performance.now()
-   if(now<nextFloodCheck)return
-   nextFloodCheck=now+500
-   const events=globalThis.groundId?[]:alpine.waterEvents?.()||[]
-   if(events.length===floods.length&&events.every(([k,x,y],i)=>
-    k===floods[i][0]&&x===floods[i][1]&&y===floods[i][2]))return
-   floods=events
+   if(now<nextMarkCheck)return
+   nextMarkCheck=now+500
+   // A moving storm or front counts once it has gone a pixel or so.
+   const step=ranges[level]/120,events=globalThis.groundId?[]:globalThis.eventAtlas?.read()||[]
+   const next=events.map(e=>[e.kind,...[e.x,e.y,...(e.to||[])].map(v=>Math.round(v/step))]).join('/')
+   if(next===marks)return
+   marks=next
    lastMini=lastChart=''
   }
   function waterKey(){
@@ -916,7 +917,7 @@ float mountains(vec2 p,float base){
   }
   function miniDraw(){
    if(!enabled||s.body||s.trip||folded||mini.hidden)return
-   refreshFloods()
+   refreshEvents()
    const range=ranges[level],unit=360/range,[px,py]=alpine.local(s),[a,b]=frame(px,py,range,.6)
    const u=n=>180+(n-a)*unit,v=n=>108-(n-b)*unit
    const key=[level,Math.round(px*unit),Math.round(py*unit),Math.round((s.yaw+(s.orbitYaw||0))*40),s.walk,mesh.riverVersion?.(),range>=1200000?heatBand():0].join()
@@ -930,10 +931,10 @@ float mountains(vec2 p,float base){
    }
    if(range>5000)gilbert(hud,u(0),v(0))
    position(hud,u(px),v(py))
-   if(floods.length)earthSurvey.waterArrows(hud,floods,(x,y)=>{
+   if(!globalThis.groundId)globalThis.eventAtlas?.marks(hud,(x,y)=>{
     const dx=x-a
     return [180+(dx-earthWidth*Math.round(dx/earthWidth))*unit,v(y)]
-   },1.1,[u(px),v(py)])
+   },1.1,{small:true})
    if(level!==last){
     badge(hud,'N',22,22,'#fff')
     badge(hud,range<1000?range+' m':range/1000+' km',56,193,'#fff')
@@ -1050,7 +1051,7 @@ float mountains(vec2 p,float base){
    }
    if(!hide)miniDraw()
    if(!panel.hidden&&enabled){
-    refreshFloods()
+    refreshEvents()
     const now=performance.now(),key=[s.lat,s.lon,s.body,s.trip,s.yaw,s.orbitYaw].join()
     if(key!==lastChart&&now-lastPaint>300){
      if(following&&onEarth)[x,y]=alpine.local(s)
@@ -1137,7 +1138,7 @@ float mountains(vec2 p,float base){
    dirty=false
    if(panel.hidden||journey)return
    if(!enabled){$('geoLoc').textContent='Geography unavailable · reload to retry';$('geoGo').disabled=true;return}
-   refreshFloods()
+   refreshEvents()
    lastPaint=performance.now()
    lastChart=[s.lat,s.lon,s.body,s.trip,s.yaw,s.orbitYaw].join()
    ;[x,y]=frame(x,y,span,height/width)
@@ -1200,8 +1201,7 @@ float mountains(vec2 p,float base){
     position(g,i,j,true)
     if(i<0||i>width||j<0||j>height)$('geoRange').textContent+=' · Off map'
    }
-   if(floods.length)earthSurvey.waterArrows(g,floods,project,1.25,
-    !s.body&&!s.trip?project(...alpine.local(s)):null)
+   if(!globalThis.groundId)globalThis.eventAtlas?.marks(g,project,1.25)
    $('geoGo').hidden=!target
    for(const [i,b] of Array.from($('geoStops').children).entries())b.setAttribute('aria-pressed',String(target===stops[i]))
    if(!target){
