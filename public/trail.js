@@ -2304,7 +2304,7 @@ const trail=(()=>{
     name=resource.name
     actions.push([gamepad?pad.legend('RT'):mobileDisplay?'Tap':'Click or X',resource.verb])
    }else if(site&&!ignite&&!fieldcraft.removing&&!fieldcraft.canMove){
-    name=site.rock?'Rock':'Bush'
+    name=site.ore?['Copper','Iron','Quartz'][site.ore-1]:site.rock?'Rock':'Bush'
     const equipped=site.rock?state.hand===5:state.hand===0
     actions.push([equipped?(gamepad?pad.legend('RT'):'Click'):gamepad?pad.legend('LB / RB'):site.rock?'6':'1',
      equipped?(site.rock?'Mine':'Clear'):site.rock?'Pickaxe':'Axe'])

@@ -71,6 +71,7 @@ For the winter check, fly from 83 to 133 m and back over (14600, 2550250) with h
 
 Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and choose Time. Use R3 on Time speed to reach 1 day/sec, or advance by 60 days at a time. Compare a temperate site in January and July, then check the opposite hemisphere. Return to normal speed afterward. Fast-forwarding also ages crops and wildlife.
 
+- `node source/test-lone-ore.mjs` counts the loose rocks that carry one ore, mines one of each mineral and a plain rock, and checks that each pays once.
 - `node source/test-deposits.mjs` takes single ores from a cave deposit and checks that the rest do not move, that repeated and simultaneous edits agree, and that older one- and two-strike records still load. `node source/test-camp.mjs` mines a surface deposit through the pickaxe, reload included.
 - `node source/test-climate.mjs` checks the actual clock, snow cover, melt, seasonal hemispheres, accelerated time, saved state, and rain versus flakes. The seasonal tint contributes no extra runoff. Atmospheric deposits retain their own measured water balance.
 - `node source/test-atmosphere.mjs` checks mass transfer, capacity, altitude separation, cancellation and reload. `node source/test-storm-mixture.mjs` checks spray, forest pickup, plume carry, near-camera transparency and the voxel bed beneath a crater.
@@ -89,6 +90,7 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 - `node source/test-people.mjs` checks village residents and crew faces: vertex budget by distance, a full room, low detail, the wave, and that nobody in a room shares a face. In the game, walk up to Mira, Rowan and Ivo and look for a wave on arrival.
 - `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
 - `node source/test-fixes.mjs` checks who can send a fix request, its delivery and retry, and answers, against the built worker.
+- `node source/test-homepage.mjs` checks the guide at `/homepage` against a fresh `npm run build`. If you change a control, change it in `source/homepage.html` too. Choose each device on the page and look at it at phone width.
 - `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.
 - `node source/test-account-play.mjs http://127.0.0.1:3000 /tmp` plays the shared world and sign-in across several browser profiles, including controller typing. It needs Playwright and a local database with the migrations applied. Omit the last argument to skip screenshots.
 - `python3 source/test-cinema.py http://127.0.0.1:3000/ /tmp` checks opening, scrubbing, replay, ending and closing the film. Omit the last argument to skip screenshots.

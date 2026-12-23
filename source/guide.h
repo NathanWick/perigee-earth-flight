@@ -76,7 +76,7 @@ API(guideScan) float* scan(int layer,int type,float x,float y,int start,int coun
    Fir p;if(firAt(i,j,p))tree(p,seed(i,j));
   }else if(layer==SmallBrush||layer==LargeBrush){
    woodland::Patch p;
-   if(woodland::patchAt(i,j,layer-SmallBrush,p,range,x,y,false)&&p.size>.05f&&p.rock==bool(type))
+   if(woodland::patchAt(i,j,layer-SmallBrush,p,range,x,y,false)&&p.size>.05f&&p.rock==bool(type)&&!p.ore)
     add(p.x,p.y,i,j);
   }else if(layer==Outcrops){
    float a,b,dx,dy;U id;

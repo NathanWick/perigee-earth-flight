@@ -4,12 +4,17 @@
 
 - B / Circle, C and the touch Crouch button call `crouch()` in `public/expedition.js`. `s.ducking` is the choice and `s.crouch` the eased drop in metres (`crouchStep` in `public/universe.js`). The eye is `1.72+(s.jump||0)-(s.crouch||0)` everywhere: use all three terms in new aiming code. `bodyHeight`, `roofLimit` and `timberBlock` shrink with it, and `forge.headroom` keeps the player low until there is room. Neither value is saved or sent to a room, so friends see a standing player. The body pose is `pilot[47]`. The torch toggle moved to X + B. Run `node source/test-crouch.mjs`.
 
+## Build 256
+
+- `/homepage` is the guide: `source/homepage.html`, filled in by `worker/homepage.js`, with its style, script and pictures in `public/home/`. The main address still opens the game. Controls are written `{controller|keyboard|touch}` as in lessons, and an empty one hides its row on that device. When a control changes, change it here as well as in `public/lessons.js`. The latest six notes come from What's new by themselves. Run `node source/test-homepage.mjs` after a build.
+
 ## Build 254
 
 - The engine remembers 98,304 cleared trees (`cutLimit` in `source/grove.h`) and as many cleared bushes and rocks (`clearedLimit` in `source/understory.h`). `treeRoom()` and `brushRoom()` give what is left. `campEdit` and `eraseMany` in `public/forge.js` refuse a clearing that has no room, say so and save nothing. Stumps of trees already cut can still go. Run `node source/test-erase-range.mjs`.
 
 ## Build 252
 
+- About one loose rock in ten carries a single ore (`loneOre` in `source/understory.h`, from the rock's own seed). It is an ordinary rock patch with the same address, contact and clearing edit (234, `[8,layer,0]`), so saves did not change. `brushNear` reports the mineral, `collectBrush` pays it, and such a rock can't be lifted as plain stone. Run `node source/test-lone-ore.mjs`.
 - A haboob crosses once. `haboobPath` in `public/physics.js` holds its path: 174 m ahead at the start, weakening from 130 m past, spent at 650 m past. Never wrap the wall distance: that made one storm jump back in front of the player for as long as Haboob was chosen, alone and in rooms. When a chosen haboob is spent, `haboobPassed` returns the forecast to Dynamic. In a room nothing is written: `receive` in `public/coop.js` reads a haboob older than its path as Dynamic, on every page alike.
 - `dustFront` passes `spent` (0 to 1) to the engine, `weather::lifted`. The volume and the plain sheets then leave the ground, turn white, part into clouds and fade. A storm that loses its forecast early (a natural one, a world event, or another choice in the menu) does the same over 20 seconds while it drifts on. Leaving the dunes and coming back finds the same natural storm. Run `node source/test-haboob.mjs`.
 
