@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 258
+## Start here · Build 259
+
+- Player lists: an open game reports once a minute while someone moves (`public/play-time.js`), and `worker/plays.js` serves `/api/play`. The server adds time from its own clock, ignores reports under 20 seconds apart and treats more than 90 seconds as a break. The table (`drizzle/0005_play_time.sql`) is created on first use. Guests are stored as a hash of a random browser id and shown by callsign. Signing in moves that browser's guest time to the name. A player costs one request and one row written a minute. Run `node source/test-plays.mjs`.
+
+## Build 258
 
 - B / Circle, C and the touch Crouch button call `crouch()` in `public/expedition.js`. `s.ducking` is the choice and `s.crouch` the eased drop in metres (`crouchStep` in `public/universe.js`). The eye is `1.72+(s.jump||0)-(s.crouch||0)` everywhere: use all three terms in new aiming code. `bodyHeight`, `roofLimit` and `timberBlock` shrink with it, and `forge.headroom` keeps the player low until there is room. Neither value is saved or sent to a room, so friends see a standing player. The body pose is `pilot[47]`. The torch toggle moved to X + B. Run `node source/test-crouch.mjs`.
 
