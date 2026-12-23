@@ -121,7 +121,7 @@ console.log('Level, diagonal and rising sightlines, intact roof, open lips, walk
 for(const mode of ['Dig','Fill','Trench']){
  m.resetWorld();restore(new Map());game.at(0,-38)
  Object.assign(game.s,{feet:0,tilt:1.56,yaw:0,wings:true,jump:4200})
- for(let i=0;i<15;i++)game.forge.laserSize(1)
+ for(let i=0;i<8;i++)game.forge.laserSize(1)
  const hit=game.forge.beamTrace(mode)
  assert(hit?.regional&&hit.distance>4100&&hit.radius===2000,mode)
  const before=m.elevation(hit.x,hit.y)
@@ -131,4 +131,10 @@ for(const mode of ['Dig','Fill','Trench']){
  assert(mode==='Fill'?after>before:after<before)
  game.forge.undo('beam')
  assert(Math.abs(m.elevation(hit.x,hit.y)-before)<.01)
+}
+for(const size of [5000,12000]){
+ game.forge.laserSize(1)
+ const hit=game.forge.beamTrace('Fill')
+ assert.equal(hit.radius,size)
+ assert(hit.regional&&hit.distance>4100)
 }

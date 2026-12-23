@@ -114,6 +114,18 @@ float offset(float x,float y,bool cutsOnly=false){
  }
  return dz;
 }
+// Read-only displacement for a regional stroke. Reuse the journal's
+// exact profile, including player Fill and the absolute Level datum.
+// Local metre edits ride on top of the regional layer in both states.
+API(regionDelta) float regionDelta(int x,int y,int radius,int kind,int cm,float u,float v){
+ if(kind<44||kind>46||radius<3||radius>1500000)return 0;
+ Stroke s;
+ s.shape(x,y,radius,kind,cm*.01f,kind==45);
+ float d=s.distance2(u,v)/sq(s.r);
+ if(d>=1)return 0;
+ float delta=kind==46?s.target-baseTerrain(u,v)-offset(u,v):s.target;
+ return delta*s.weight(d);
+}
 // Separate excavated channel relief from obstructions. A positive
 // stamp in an older cut can still have a *negative* net offset.
 float cutDatum(float x,float y,float net){

@@ -7,6 +7,8 @@
 
 - `node source/ecology.mjs` generates diets, prey, predators, respiration and habitat across the roster. Wild thirst and hunger are deficits. Drink above 0.2, prioritize above 0.4, run above 0.7. Food is urgent above 0.5. The local census saves elapsed age and diagnoses old age and submersion.
 
+- Solo shovel and laser sizes include 5 and 12 km. Regional previews sample the same radial weights as the native journal. `test-dig-volume.mjs` compares the actual change in bed height because water may cover a new excavation.
+
 ## Build 195
 
 Build 195 includes the v192 survey visibility fixes, v193 rivers and v194 timber fitting. The native changes to preview terrain and render tools are included in `public/earth3d.wasm`. The separate large-cache experiment is outside this build.

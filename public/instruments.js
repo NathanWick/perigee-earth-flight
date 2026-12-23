@@ -23,7 +23,38 @@ globalThis.instruments=(()=>{
   pose[3]=Math.max(0,1-4*Math.abs(s.time-dial));pose[4]=reach
   pose[5]=pose[7]=0
  }
+ // A constant number of samples from 25 m to map scale. Concentric
+ // rings follow the radial falloff and share vertices at every seam.
+ function regionalPlan(m,t){
+  const r=t.cut?Math.floor(t.radius/2):t.radius
+  const cm=t.cm??Math.round(m.terrainLevel(t.x,t.y)*100)
+  const key=['region',m.worldRevision(),t.x,t.y,r,t.op,cm].join('/')
+  if(last?.key===key&&last.m===m)return last
+  const quads=[],spans=[],sides=32,bands=8
+  let prev,volume=0
+  for(let j=0;j<=bands;j++){
+   const row=[],radius=r*j/bands
+   for(let k=0;k<(j?sides:1);k++){
+    const angle=k*Math.PI*2/sides
+    const x=t.x+radius*Math.cos(angle),y=t.y+radius*Math.sin(angle)
+    const from=m.originalHeight(x,y)+m.soilChange(x,y),delta=m.regionDelta(t.x,t.y,r,t.op,cm,x,y)
+    row.push([x,y,from+delta])
+    if(Math.abs(delta)>.001){
+     if(k%2===0)spans.push([x,y,from+delta,from])
+     const area=Math.PI*(r/bands)**2*(j?2*j/sides:.25)
+     volume+=Math.abs(delta)*area
+    }
+   }
+   if(j)for(let k=0;k<sides;k++){
+    const n=(k+1)%sides
+    quads.push(j===1?[prev[0],row[k],row[n]]:[prev[k],row[k],row[n],prev[n]])
+   }
+   prev=row
+  }
+  return last={m,key,spans,quads,volume}
+ }
  function plan(m,t){
+  if(t.regional)return regionalPlan(m,t)
   const key=[m.worldRevision(),t.x,t.y,t.op,t.value].join('/')
   if(last?.key===key&&last.m===m)return last
   const args=[t.x,t.y,t.value,t.op],spans=[],quads=[]
@@ -84,9 +115,25 @@ globalThis.instruments=(()=>{
   const rock=t.op===33||t.op===34||t.op===35
   const diameter=rock?forge.rockWidth(t):t.op===43||t.cut?t.radius:t.radius*2
   info={label:materials[id],at,ink,diameter}
-  if(t.regional||t.picking||!t.op)return
+  if(t.picking||!t.op)return
   const {spans,quads}=plan(m,t)
   if(!spans.length){warning='No change at this surface';return}
+  drawPlan(t,ink,show,spans,quads,frame)
+  // When a distant metre brush would occupy just a few pixels, show
+  // its actual sampled surface in a labelled loupe beside the reticle.
+  const center=show(at)
+  if(!rock&&center&&diameter*center[2]<25*dpr&&W>410*dpr){
+   const cx=center[0]+96*dpr,cy=center[1]-62*dpr,scale=40*dpr/diameter
+   ctx.save()
+   ctx.beginPath();ctx.arc(cx,cy,44*dpr,0,Math.PI*2)
+   ctx.fillStyle='#031c2cdb';ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=dpr;ctx.stroke()
+   ctx.clip()
+   drawPlan(t,ink,([x,y,z])=>[cx+(x-t.x)*scale,cy-((y-t.y)*.63+(z-t.z)*.52)*scale],spans,quads)
+   ctx.restore()
+   label([cx-33*dpr,cy+58*dpr],'Detail · Ø '+diameter+' m',ink)
+  }
+ }
+ function drawPlan(t,ink,show,spans,quads,frame){
   const u=(s.time*1.5)%1
   ctx.save()
   for(const q of quads)path(q.map(show),ink+'66',.75,ink+'30')
@@ -105,6 +152,13 @@ globalThis.instruments=(()=>{
     ctx.scale(dpr,dpr);path([[-4,-3],[0,0],[-4,3]],color,1.6);ctx.restore()
    }
   }
+  // From directly above a vertical arrow collapses to a point. Keep
+  // the footprint legible with a moving contour on the preview surface.
+  if(t.regional){
+   const band=(t.op===44?1-u:u)*7,index=Math.floor(band),f=band-index
+   const points=quads.slice(index*32,index*32+32).map(q=>show(q[0].map((x,j)=>x+f*(q[1][j]-x))))
+   path([...points,points[0]],ink+'d9',1.8)
+  }
   if(frame&&[33,34,35,39].includes(t.op)){
    const {center,normal,tangent,across}=frame
    const radius=t.op===39?1.4:forge.rockWidth(t)/2
@@ -118,6 +172,20 @@ globalThis.instruments=(()=>{
    }
   }
   ctx.restore()
+ }
+ function mapPreview(m,x,y,r,op,cm,project){
+  if(!m.regionDelta||r<25)return
+  const t={x,y,radius:r,op,cm,regional:true}
+  const {spans,quads}=plan(m,t)
+  if(!spans.length)return
+  const projected=new Map()
+  drawPlan(t,colors[op-44],point=>{
+   if(!projected.has(point)){
+    const [u,v,z]=point
+    projected.set(point,project(u,v,z-m.terrainLevel(u,v)))
+   }
+   return projected.get(point)
+  },spans,quads)
  }
  function hit(at,id=4,bark){
   recoil=s.time
@@ -359,6 +427,6 @@ globalThis.instruments=(()=>{
   }
   ctx.restore()
  }
- return {assemble,assembly,supports,inspect,torch,gardenAim,plumbing,shot(){shot=s.time;buzz('rock')},plan,equip,hit,buzz,project,path,dot,label,preview,detail,draw,connect:g=>controller=g,
+ return {mapPreview,assemble,assembly,supports,inspect,torch,gardenAim,plumbing,shot(){shot=s.time;buzz('rock')},plan,equip,hit,buzz,project,path,dot,label,preview,detail,draw,connect:g=>controller=g,
   begin(){info=warning=null},reject:t=>warning=t,target:(at,label)=>info={at,label}}
 })()

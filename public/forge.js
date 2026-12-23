@@ -449,7 +449,7 @@ const forge=(()=>{
  }
  // The first three sizes use metre-scale journals. Larger surface
  // stamps share the regional journal, cache invalidation and undo path.
- const radii=[3,6,10,25,60,150,350,800,2000]
+ const radii=[3,6,10,25,60,150,350,800,2000,5000,12000]
  let size=0,shovelCamera,beamSize=2
  // Width near half the 1.2 m cut depth. At minimum, change one metre
  // node. Interpolation joins it to the untouched banks on either side.

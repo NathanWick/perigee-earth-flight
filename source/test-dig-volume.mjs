@@ -63,3 +63,23 @@ assert.equal(m.worldRevision(),rev)
 assert(m.edit(0,-36,-1150,35))
 assert.equal(instruments.plan(m,target).volume,0)
 console.log('Twelve pillar angles, suspended rock, ceiling, no phantom cuts and exact brush volumes passed')
+
+// Large tools use an analytic regional stamp. The number of preview
+// samples must be bounded even at the largest radius, and never mutate it.
+for(const op of [45,44,46]){
+ m.resetWorld()
+ const x=-240000,y=355000,cm=56000
+ const target={x,y,cm,op,radius:12000,regional:true}
+ const before=m.soilChange(x,y),rev=m.worldRevision(),p=instruments.plan(m,target)
+ assert.equal(m.worldRevision(),rev)
+ assert.equal(p.quads.length,256)
+ assert(p.spans.length>60&&p.spans.length<=129)
+ assert.equal(p,instruments.plan(m,{...target}))
+ assert.notEqual(p,instruments.plan(m,{...target,radius:5000}))
+ assert.equal(m.regionDelta(x,y,12000,op,cm,x+12000,y),0)
+ assert(op===46?m.levelRegion(x,y,12000,cm):m.edit(x,y,op===45?-12000:12000,op))
+ // The free surface can remain at river level while the bed drops.
+ const [a,b,to,from]=p.spans[0]
+ assert(Math.abs(m.soilChange(a,b)-before-(to-from))<.1,[op,to,from,m.soilChange(a,b)])
+}
+console.log('12 km Dig, Fill and Level previews match journal edits without sampling every metre')

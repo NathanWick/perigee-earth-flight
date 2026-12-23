@@ -1365,6 +1365,9 @@ globalThis.godMode=(()=>{
    const radial=along*Math.cos(d)-east*Math.sin(d)
    return pointInView(p,along*Math.sin(d)+east*Math.cos(d),cos*up-sin*radial,cos*radial+sin*up-R-p.h)
   }
+  if(editing&&tool<3&&!dial()&&!placesOpen&&!incoming&&!(tool===2&&forge.mapGrade.picking)){
+   globalThis.instruments?.mapPreview?.(m,...center(),sizes[radius],44+tool,tool===2?forge.mapGrade.cm:null,project)
+  }
   if(editing&&!dial()&&!placesOpen)globalThis.divine?.draw(p,tool===6?globalThis.worldEvents?.options()[index()]:brushes[tool][0],sizes[radius],tilt)
   if(!editing&&!p.body)globalThis.highways?.overlay(ctx,project,ox,oy,p,W,H)
   const here=drawSites(project,ox,oy)
