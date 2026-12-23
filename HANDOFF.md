@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 234
+## Start here · Build 235
+
+- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+
+## Build 234
 
 - Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
 - Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.
@@ -13,7 +17,7 @@
 
 - `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
 - `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
-- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players keep the simple figure. Run `node source/test-figures.mjs`.
+- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players use a simple figure with the same colours. Run `node source/test-figures.mjs`.
 - `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change. Run `node source/rest-shapes.mjs` as well.
 
 ## Build 232

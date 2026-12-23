@@ -572,6 +572,7 @@ const forge=(()=>{
  }
  // Use the same journal, undo and water wake as hand excavation.
  function mineFace(t){
+  const loose=t.id>4&&t.id<9,voice=digVoice(t.id)
   if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb||t.d>4.5)return false
   const x=Math.round(t.i),y=Math.round(t.j)
   if(m.modified(Math.floor(t.i),Math.floor(t.j)))return notify('Build protected')
@@ -582,9 +583,9 @@ const forge=(()=>{
   const op=[uuid(),x,y,value,kind]
   rendered.push(op);submit(op)
   fieldcraft.wakeGround?.(x,y,3)
-  const reward=fieldcraft.awardSample(op,t.id,t.z,t.id===3?'crystal':'rock')
-  burst([op[0],t.i-.5,t.j-.5,t.z-.5,32],undefined,'mine')
-  notify(reward||'Rock cut')
+  const reward=fieldcraft.awardSample(op,t.id,t.z,t.id===3?'crystal':loose?undefined:'rock')
+  burst([op[0],t.i-.5,t.j-.5,t.z-.5,32],undefined,voice==='digrock'?'mine':voice)
+  notify(reward||(loose?'Ground dug':'Rock cut'))
   return true
  }
  // Beam and shovel commit the same terrain operations. The exact ray,
