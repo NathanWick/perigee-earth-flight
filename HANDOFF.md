@@ -1,6 +1,26 @@
 # No Man’s Craft
 
-## Start here · Build 261
+## Start here · Build 265
+
+- City buildings fall in solo worlds. `public/collapse.js` keeps the hits (never saved) and `forge.raze` writes one edit, `[id,x,y,0,236]`, for the plot under that point. `forge.shared` stops it in rooms and /world. The engine marks the lot `razed` and gives it a one-storey ruin plan (`Ruin` in `source/metro.h`), which is what people climb. Undo replays the log, and `metro::rebuild()` clears every ruin first. Run `node source/test-collapse.mjs`.
+- City trees: a block keeps its trees as `Sprout`s. `metro.tend` plants the nine blocks around the player as ordinary trees through `woodland::grounds::streets`, so every tool and every existing tree edit works. Blocks beyond show `metroCrowns` without the cut ones. A frontage has its own dice, so a fallen building never moves another tree. A tree's address is its square metre: changing the layout of `curbLine`, `frontage` or the parks moves trees away from saved cuts. Run `node source/test-city-trees.mjs`.
+- `cityBlock` in `public/metro.js` rounds what it reads. Some drivers return 6/255 a hair low, and parks were painted as paving.
+
+## Build 262
+
+- `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
+- `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
+
+## Build 263 · Blasts
+
+- `public/blast.js` draws nuclear bursts and asteroid impacts. `blastModel.shape` turns the age of a blast into fireball, cap, stem, dust and light, after Glasstone and Dolan. `blastPass` relights the finished scene from the fireball, bends it through the shock front, then marches the cloud in a small picture and lays it over the scene by depth. `worldEvents.blasts()` says which exist. The lowest graphics level and phones compile a lite version. If a browser refuses it, `alpine.blastVolumes` is false, the older sprites return and the console says "Blast volume".
+- A nuclear cloud lasts 95 s and an impact 60 s. The eighth cast removes the oldest landed one. From God mode the cloud thins early, so the crater shows. The fallout cloud in `atmosphere.js` hides behind a live volume and takes over from it.
+- `blastVolume` and `blastAir` in `source/event-view.h` drop the flat water sheet and ring and report the air and soil colour of a place.
+- `public/blast-audio.js` writes four takes (crack, roar, debris, spray) while the bomb or rock is still falling. Blasts have their own bus in `flight.js`: past the leveler, which would flatten the crack, but still under the ceiling. A close one dulls every other sound for some seconds.
+- `kick` in `world-events.js` turns only the camera. The ground wave comes first at 2,600 m/s, the front follows at 343 m/s. `instruments.quake` gives the controller the same. Soft flash and reduced motion switch both off.
+- Craters, damage and saves are as before. Run `node source/test-blast.mjs`, `node source/test-world-events.mjs` and `node source/bench-loudness.mjs`.
+
+## Build 261
 
 - The pickaxe plans with `forge.mineTarget()`. The outline (`mineGuide`), the name in the hint and the strike (`mineFace`) all use that one plan, along the camera's sight line in third person. Open ground takes the 50 cm scoop (32). A bank, cave or shaft takes the shovel's rock stamp (33 or 34) through `rockStamp`, so saves did not change.
 - The bank of a trench is part of the height field: one steep triangle between two metre nodes. The ground under the reticle can belong to a column whose centre is already open, so cut the solid column behind it, and the sill at its foot. `gradient` in `public/alpine.js` reads the floor of a hole in a bank, or `slopeStep` pushes the player away from it like a cliff. Run `node source/test-trench-wall.mjs`.

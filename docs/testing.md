@@ -10,6 +10,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `source/test-stair-motion.mjs` runs the real walk tick and samples the ankle targets and rendered soles. It also samples between ticks while crossing a 12.5 cm board and checks a 1.25 m carved ledge. `source/test-walk-camera.mjs` replays keyboard and stick input at 30–144 Hz. `source/test-footwork.mjs` covers rock removal, timber, pivots and the unchanged movement trace with pose sampling on and off.
 
+## Footprints
+
+`node source/test-footprints.mjs` walks a flat stand-in field and the real engine. It checks the order of the feet, slow frames, landings, floors, water, digging, a thaw, fading, leaving and returning, friends, and that a world without a city can still draw. In the game, walk through the snow at Pinecrest Green, turn round and look down, at noon and at night. Repeat in the dunes, on the Moon and with a friend in a room. On the Moon, `alpine.accelerated` should stay true.
+
 ## Notices and panels
 
 `node source/test-hud-room.mjs` checks the layout rule on thousands of made-up screens. `node source/test-overlap-play.mjs http://127.0.0.1:3000 /tmp` runs the game at five screen sizes, opens each notice alone and in crowds during walking, tools, gardening, driving, flight, travel panels, the quick wheel and God mode, and fails if any two cover each other or leave the screen. It takes about two minutes. Add a screen name to run one size. Set `PLACES=laser,god` to run some places, or `WAITING=1` to list what had no room. Add new notices to `notices` there and to `movers` in `public/hud-room.js`.
@@ -51,7 +55,7 @@ In a disposable world, park a truck side-on and hit it with another at about 40 
 
 `node source/test-sounds.mjs` checks what plays, the recording index and the shape of the output ceiling. `node source/bench-loudness.mjs` needs Playwright. It renders the production mixer offline in Chromium for each effect, the ambient scenes and a deliberate pile-up of blasts, rifle fire and storm. It fails above -6 dBFS peak or -14 LUFS in any 400 ms. Add `--wav folder` to listen to the renders, or `--root folder` to measure another checkout.
 
-Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one nearby nuclear blast. Build 216 measures about -12 dBFS and -20 LUFS, and about -21 LUFS. Takes are chosen at random, so expect results to move by a decibel or so. These are electronic levels. Judge realism by ear in the game.
+Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one nearby nuclear blast. Build 216 measures about -12 dBFS and -20 LUFS, and about -21 LUFS. Since the blast sounds of build 263, a nearby nuclear blast measures about -6 dBFS and -19 LUFS, because its first crack is allowed up to the ceiling. Takes are chosen at random, so expect results to move by a decibel or so. These are electronic levels. Judge realism by ear in the game.
 
 ## Wild lives
 
@@ -79,6 +83,8 @@ Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and ch
 - `node source/test-older-rooms.mjs` runs a co-op room's journal through the real server code and checks that the city stands clear of builds older than it.
 - `node source/test-metro.mjs` checks Juniper City's scale, building footprints, sampled rooms and stairs, lifts, shops, streets and blast damage.
 - `node source/test-city-flight.mjs` checks that the sky above Juniper City is open everywhere, flies eight ways from over a roof and lands on rooftop equipment.
+- `node source/test-collapse.mjs` checks hits, falling, rubble, undo, ramming, craters and rooms for the buildings of Juniper City.
+- `node source/test-city-trees.mjs` fells a city tree, walks away and back, undoes it, and checks that a falling building leaves other trees in place.
 - `node source/test-civic-damage.mjs`, `node source/test-timber-impacts.mjs` and `node source/test-wildlife-impacts.mjs` exercise targeting and collision, displaced animals, generated and player-built structures, undo and replay.
 - `python3 source/test-storm-play.py http://127.0.0.1:3000/` follows an impact through crop loss, a tornado picking up fallout, and undo in an isolated Chromium world.
 - `python3 source/test-smoke-depth.py http://127.0.0.1:3000/ /tmp` uses Chromium WebGL to compare hull pixels with a layer on each side of the ship. It then captures an actual fallout plume viewed from orbit. The last argument is an optional output directory.

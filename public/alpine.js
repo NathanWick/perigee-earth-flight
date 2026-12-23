@@ -583,6 +583,7 @@ const alpine=(()=>{
   // Slots 12–15 are filled at the actual held flame by handGeometry.
   emitters.set(up,16)
  }
+ let warmBlasts=null,blastReady=null
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
   const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
@@ -802,6 +803,7 @@ const alpine=(()=>{
    ${titanShader}
    ${typeof metro==='undefined'?'':metro.ground}
    ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
+   ${typeof footprints==='undefined'?'':footprints.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -1059,6 +1061,7 @@ const alpine=(()=>{
       float slope=dot(n,vec3(sunSlope,1.));
       if(abs(slope)>1.e-12)lean=-n.xy/slope;
      }
+     ${typeof footprints==='undefined'?'':'if(bootMarks.x>0.&&!spring&&openSky>.5&&dist<bootMarks.w)col=bootPrints(col,fieldPhase+vec2(delta.x/chartEast,delta.y),delta,dist);'}
      // Contact shade follows the suspension plane and fades on jumps.
      if(truckOffset.z<99.&&dist<28.){
       vec3 v=delta+truckOffset;
@@ -1674,6 +1677,7 @@ const alpine=(()=>{
   const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  const boots=typeof footprints==='undefined'?null:footprints.attach(gl,loc,15)
   const shadows=shadowMaps(gl,m,mobile||earthBoot.state.level===2)
   gl.useProgram(program)
   gl.uniform1i(loc('cityBlocks'),12)
@@ -1724,6 +1728,29 @@ const alpine=(()=>{
   gl.useProgram(program)
   const frontView=haboob&&m.dustView?new Float32Array(m.memory.buffer,m.dustView(),18):null
   m.dustVolume?.(+!!frontView)
+  // The same copy carries nuclear bursts and impacts (blast.js).
+  let blast=null
+  try{blast=m.blastVolume&&globalThis.blastPass?.(gl,mobile)||null}
+  catch(error){console.warn('Blast volume',error)}
+  gl.useProgram(program);m.blastVolume?.(+!!blast)
+  warmBlasts=()=>{if(blast){blast.warm(earthBoot.state.level);gl.useProgram(program);gl.bindVertexArray(vao)}}
+  blastReady=()=>!!blast&&!blast.failed
+  function drawBlasts(p,x,y,w,h){
+   if(!blast||p.diveView||(p.body||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
+   const list=globalThis.worldEvents?.blasts?.()
+   if(!list?.length)return
+   const east=chartScale(p)
+   for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
+   const [f,ar,ag,ab,dr,dg,db]=new Float32Array(m.memory.buffer,m.blastAir(list[0].x+1.6*list[0].r,list[0].y),7)
+   // Grass and leaves burn off. What flies is the earth under them.
+   const bare=Math.min(1,Math.max(0,(dg-.9*dr)/(.1*dr+.001)))*.85,light=.35+.65*(dr+dg+db)/3
+   const soil=[.72,.58,.45].map((v,i)=>v*light*bare+[dr,dg,db][i]*(1-bare))
+   const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
+    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
+    dust:soil,haze:[ar,ag,ab],air:-Math.log(1-Math.min(.6,f))/1000})
+   if(!drawn&&blast.failed)m.blastVolume(0)
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  }
   // Deep inside a dense haboob nothing far away shows. Leave out the sky and
   // the distant land there, which cost more than the dust in front of them.
   function buried(p){
@@ -1832,6 +1859,7 @@ const alpine=(()=>{
      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,prints)
     }
    }
+   boots?.(p,h,config[173])
    m.surfaceHorizon()
    gl.uniform4fv(horizon,skyline)
    gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
@@ -1883,6 +1911,7 @@ const alpine=(()=>{
     drawMist(layer)
     drawDust()
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
+    drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
     surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
@@ -1919,6 +1948,7 @@ const alpine=(()=>{
    drawMist(layer)
    drawDust()
    drawStorm(p,w,h)
+   drawBlasts(p,x,y,w,h)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
@@ -2836,6 +2866,8 @@ const alpine=(()=>{
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
+  // True while the hardware renderer draws blasts as volumes.
+  get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:()=>renderer&&warmBlasts?.(),
   // The visible funnel and gameplay sample the same world-space field.
   get stormTarget(){
    const id=config?.[134]
@@ -2986,6 +3018,18 @@ const alpine=(()=>{
   },
   survey,surfaceEdit,get keyframes(){return {...cacheStats,pages:bands.reduce((n,b)=>n+b.frames.size,0)}},regional,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
+  // Leave prints where the player and nearby friends have just stepped.
+  footprints(q,dt){
+   if(!m||typeof footprints==='undefined'||!q.walk||q.body!==(globalThis.groundId||0)||q.jump>4)return
+   const [x,y]=local(q),list=[]
+   if(joined)for(const [id,peer] of peers){
+    const {a}=peer
+    if(a[0]!==q.body||a[11]>=0)continue
+    const [e,n,d]=crewVector(q,peer)
+    if(d<footprints.reach)list.push({id,x:x+e,y:y+n,yaw:a[4],v:a[6],lift:a[14],foot:a[5]===2&&a[22]?.[0]!==2})
+   }
+   footprints.step(m,q,x,y,height(q),dt,(globalThis.groundId||0)+'/'+(room||globalThis.worldVault?.current?.id||''),s.rain||0,list)
+  },
   walkTread,exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimSpace,swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy
