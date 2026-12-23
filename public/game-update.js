@@ -51,7 +51,7 @@ globalThis.gameUpdate=(()=>{
   display()
   return text
  }
- const reload=()=>location.reload()
+ const reload=()=>(globalThis.voyage?.page||globalThis).location.reload()
  // Returns the reason when it stays, or nothing once the page is reloading.
  async function refresh(){
   if(busy)return

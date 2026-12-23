@@ -774,7 +774,7 @@ const companions=(()=>{
    // The seat and rendering camera share one interpolated footprint.
    // The mounted animal replaces its follower slot and never resolves
    // collisions with its own rider or gets a second wind impulse.
-   r.x=x;r.y=y;r.a=Math.PI/2-(p.yaw-(s.third?riding.orbit:0))
+   r.x=x;r.y=y;r.a=Math.PI/2-(p.yaw-(s.third||riding.gaze?riding.orbit:0))
    r.phase=(s.stride||0)*.51+p.time*(riding.air?1.33:riding.water?.78:.14)
    r.motion=Math.min(1,p.speed/4)
    const bottom=config[21]+p.h-.98-back

@@ -157,8 +157,10 @@ float cubic(float a,float b,float c,float d,float f){
  float s=1-f;
  return (a*s*s*s+b*(4-6*f*f+3*f*f*f)+c*(4-6*s*s+3*s*s*s)+d*f*f*f)/6;
 }
+#include "atoll.h"
 float land(float x,float y){
  if(planet::id||!coastReady)return 1;
+ if(atoll::near(x,y))return atoll::soil(x,y);
  float u=.189593889f+x/(TAU*6371000*.835711526f);
  float v=.314944444f-y/(PI*6371000);
  u-=fl(u);v=sat(v);
@@ -196,6 +198,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "impact-area.h"
 #include "framework.h"
 #include "metro.h"
+#include "fleet.h"
 #include "commons.h"
 #include "biomes.h"
 #include "peaks.h"
@@ -325,7 +328,7 @@ bool dirty(float x,float y,U prior,U now){
 // air intervals, channel state or visual height. Compare the actual
 // fractional coordinates so neither side of a bank borrows the other.
 float surveyTerrain(float x,float y){
- auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);return commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y)));};
+ auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);return commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y)));};
  if(bedCache::last!=revision||watershed::regional||!district::ready)return survey();
  struct Bed {float x,y,z;U key;};
  static Bed beds[32768][2];
@@ -378,8 +381,12 @@ API(waterDepth) float waterDepth(float x,float y){
  auto f=runoff::sample(x,y);
  if(f.depth>=0)return f.depth;
  float soil=land(x,y);
- if(modified(fl(x),fl(y)))return 0;
- return basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+ if(modified(fl(x),fl(y))||fleet::aboard(x,y))return 0;
+ // A wave from the test runs up the beach and lifts the lagoon.
+ const float edge=bankMeter(x,y,soil),bed=basinDepth(x,y,edge,soil<.12f),rise=fleet::seaRise(x,y);
+ if(rise==0)return bed;
+ if(edge>=0)return rise>0?mx(0,rise-terrainZ(x,y)):0;
+ return mx(.02f,bed+rise);
 }
 // Displace existing water with a radial momentum impulse. A dry point
 // cannot create a wave. Peak velocity scales with local wave celerity.
@@ -459,10 +466,14 @@ float fog(float d){
  float veil=aerial?.000041f*(1-.75f*clarity)*d*sm(240,1900,d)*(1-sm(180,3100,Z)):0;
  return 1-(1-sm(7000,14400,d/(1+clarity)))/((1+q+q*q)*(1+veil));
 }
+// How far above the air the suit is, so that every world lights it alike there.
+float airGone=0;
 V light(V color,float k){
  // Sunlight without a blue sky: neutral, with deep shade.
- if(planet::airless())return color*V{.17f+k*1.02f,.17f+k*1.01f,.18f+k*.97f}+V{2,2,3};
- return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
+ const V bare=color*V{.17f+k*1.02f,.17f+k*1.01f,.18f+k*.97f}+V{2,2,3};
+ if(planet::airless()||airGone>=1)return bare;
+ const V sky=color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
+ return airGone>0?mix(sky,bare,airGone):sky;
 }
 V projectRay(V d){return {dot(d,right),dot(d,up),dot(d,front)};}
 V cameraTail;
@@ -782,7 +793,7 @@ V seaColor(float x,float y,float near){
  float blue=.14f+.51f*swell+.21f*shoal;
  blue+=.19f*(noise(x*.0061f+42,y*.0061f)-.5f);
  if(near>0)blue+=near*.14f*(noise(.046f*x+.032f*y,.031f*y-.026f*x)-.5f);
- return mix(rgb(0x06476b),rgb(0x32b4bc),sat(blue));
+ return atoll::water(x,y,mix(rgb(0x06476b),rgb(0x32b4bc),sat(blue)));
 }
 struct WaterPaint{
  Surface earth;
@@ -970,6 +981,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   color=commons::landscape(x,y,color);id=geology::Grass;
   network.water=mn(network.water,commons::bank(x,y));
  }
+ if(coastReady&&!planet::id&&atoll::near(x,y)){color=atoll::ground(x,y,color);id=geology::Sand;}
  float dug=atlas?0:-sculpt::offset(x,y);
  if(highways::size&&highways::lane(x,y)&&network.water>0){color=rgb(0x45494c);id=geology::Soil;}
  if(raceway::nearby(x,y)){
@@ -1355,7 +1367,7 @@ TerrainNode terrainNode(int level,int i,int j,float step,bool paint,bool walking
 // excavations and cave mouths still using their own collision geometry.
 API(walkHeight) float walkHeight(double x,double y){
  int i=__builtin_floor(x*2),j=__builtin_floor(y*2);
- if(highways::lane(x,y)||modified(i>>1,j>>1)||strata::cut(x,y)||hollows::tube(x,y)||framewood::nearby(x,y))
+ if(highways::lane(x,y)||modified(i>>1,j>>1)||strata::cut(x,y)||hollows::tube(x,y)||framewood::nearby(x,y)||fleet::aboard(x,y))
   return elevation(x,y);
  float u=x*2-i,v=y*2-j;
  auto at=[](int a,int b){return terrainNode(0,a,b,.5f,false,true).z;};
@@ -1793,6 +1805,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "storms.h"
 #include "seismic.h"
 #include "event-view.h"
+#include "fleet-view.h"
 
 #include "rooms.h"
 #include "keeps.h"
@@ -1803,6 +1816,23 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "woodcut.h"
 #include "succession.h"
 #include "canopy.h"
+// The retained forest is a plain list of triangles. Write how high each corner
+// sits in its tree into the spare byte of its colour, in metres from code 208,
+// so the surface shader can bend a whole stand in the wind of a blast.
+struct Rooted {
+ int start;V up;float foot;bool on;
+ Rooted(float z):start(count),on(gpu&&cachedGrove&&!shadowPass&&!walkTrees::baking){
+  if(!on)return;
+  V o=modelCam({0,0,0}),a=modelCam({0,0,1});
+  up=a-o;foot=dot(o,up)+z;
+ }
+ ~Rooted(){
+  if(on)for(int i=start;i<count;i++){
+   auto &v=verts[i];
+   if((v.c>>24)==255)v.c=(v.c&0xffffff)|(U(208.5f+mx(0,mn(46,dot(v.p,up)-foot)))<<24);
+  }
+ }
+};
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
  const bool moved=grove::laid>=0;
  float d2=moved?sq(grove::laid):sq(x-X)+sq(y-Y);
@@ -1811,6 +1841,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  const bool bake=walkTrees::baking;
  if(!bake&&!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
  if(!bake&&!moved&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
+ Rooted rooted(z);
  float soilHeight=z;
  if(!bake&&!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
@@ -1821,6 +1852,16 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  LocalRig rig;
  const float u=x-modelTile.x,v=y-modelTile.y;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
+ // Without a graphics card the stem is tilted here, as one rigid piece.
+ struct Swayed {bool on=false;~Swayed(){if(on)grove::bend=false;}} swayed;
+ if(!gpu&&weather::shocks.count>0&&!bake&&!stump&&!shadowPass&&!grove::bend){
+  V lean=weather::shockLean(x,y);
+  float a=root(dot(lean,lean));
+  if(a>.02f){
+   swayed.on=grove::bend=true;grove::pivot={u,v,z};grove::dir=lean*(1/a);grove::restShift={};
+   grove::sine=sin1(.8f*a);grove::cosine=cos1(.8f*a);
+  }
+ }
  if(!bake&&!stump&&(regions::cover(x,y)==2||succession::snag(id,x,y))){
   // The previous tree's haze must not bleach this one.
   fade=fog(d);
@@ -1997,6 +2038,12 @@ bool placeFir(int i,int j,Fir &tree){
  float x=(i+.07f+rand1(id+1)*.86f)*19,y=(j+.07f+rand1(id+2)*.86f)*19;
  if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||keeps::treeless(x,y))return false;
  if((ab(x)<45&&ab(y)<57)||(ab(x)<9&&y>0&&y<165))return false;
+ if(coastReady&&!planet::id&&atoll::near(x,y)){
+  // Coconut palms from the storm ridge inland, clear of the firing post.
+  const float d=atoll::spot(x-atoll::zeroX,y-atoll::zeroY).inland;
+  if(d<24||rand1(id+3)>.62f*sm(18,60,d)||fleet::lookout(x,y))return false;
+  tree={x,y,10.f+rand1(id+4)*8};return true;
+ }
  Habitat b=habitat(x,y);
  if(b.w>rand1(id+72)){
   constexpr float density[]={0,.039f,.64f,.106f,.046f,.028f,.73f,.5f,.88f,.37f};
@@ -3616,7 +3663,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  if(grove::pilot[16]!=lastDoor){changedLight=true;stored=false;lastDoor=grove::pilot[16];}
  bool skip=gpu&&params[245]<.01f&&!changedLight&&!params[243]&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
  if(skip)for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&pose[i]!=params[i])skip=false;
- bool reuse=params[245]<.01f&&!params[243]&&profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
+ bool reuse=!weather::swaying()&&params[245]<.01f&&!params[243]&&profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
  // When hovering, redraw only dynamic objects if the camera, ship and gear
  // are stationary. Voxel edits invalidate stored even at the same pose.
@@ -3726,7 +3773,7 @@ API(visualPass) int visualPass(int id){
   case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
   case 2: commons::moving();farmland::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
-  case 4: hollows::draw();rubble();seismic::render();spectacle::draw();wildfire::draw();break;
+  case 4: hollows::draw();rubble();seismic::render();fleet::render();spectacle::draw();wildfire::draw();break;
   case 5: weather::twister.on=0;if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: weather::describeFront();if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){
@@ -3870,7 +3917,7 @@ API(suitLayer) float* suitLayer(int width,int height,int budget){
  eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  sun={params[176],params[177],params[178]};
- grove::daylight=params[174];grove::dusk=params[179];
+ grove::daylight=params[174];grove::dusk=params[179];airGone=params[175];
  grove::hands();
  float x0=W,x1=0,y0=H,y1=0;
  for(int i=first;i<count;i++){
@@ -3915,7 +3962,7 @@ API(suitLayer) float* suitLayer(int width,int height,int budget){
  W=oldW;H=oldH;count=oldCount;vertexLimit=oldLimit;landStart=oldLand;landEnd=oldEnd;blockEnd=oldBlock;interaction::used=oldUsed;
  gpu=oldGpu;quick=oldQuick;compact=oldCompact;
  X=oldX;Y=oldY;Z=oldZ;h=oldh;T=oldT;fov=oldFov;aspect=oldAspect;viewScale=oldScale;guard=oldGuard;fade=oldFade;chartEast=oldEast;
- grove::daylight=oldDay;grove::dusk=oldDusk;
+ grove::daylight=oldDay;grove::dusk=oldDusk;airGone=0;
  eye=oldEye;right=oldRight;up=oldUp;front=oldFront;sun=oldSun;cameraTail=oldTail;modelTile=oldTile;modelTail=oldModel;
  return box;
 }

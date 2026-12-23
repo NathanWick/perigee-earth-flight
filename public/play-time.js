@@ -15,6 +15,8 @@ globalThis.playTime=(()=>{
  function check(){
   if(testing||!visitor||!started||paused||document.hidden||globalThis.fieldSession||globalThis.devWorld)return false
   const now=performance.now(),at=mark()
+  // The page that flew here has counted this minute.
+  if(globalThis.voyage?.waiting){sent=now;return false}
   if(at!==last){if(last)moved=now;last=at}
   if(now-moved>rest||now-sent<every)return false
   sent=now

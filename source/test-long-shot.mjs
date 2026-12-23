@@ -6,7 +6,7 @@ import {m} from './earth-fixture.mjs'
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','herd','traffic','marksman','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const lib=['physics','universe','wild','herd','traffic','marksman','characters','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {flush:save,attach','return {flush:save,hurt,bodies,readAnimals,attach')
 const reserves=read('public/reserves.js','utf8').split('function reservePoint')[0]
 Function('m','c','$','document','localStorage','assert','const trials={sound:true,fear:true,falls:true},heard={},room="",H=1080;const liveWorld={on(k,f){heard[k]=f},post(a){heard[a[0]]?.(a,{mine:true,age:0,time:s.time})},now:()=>s.time};'+reserves+lib+`

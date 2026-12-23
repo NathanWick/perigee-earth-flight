@@ -207,8 +207,8 @@ void staff(const Look &l,const Frame &body,V grip,V up,V ahead,float below,float
  Frame h=g;h.p=g.at(0,0,top+.255f);boar(l,h);
 }
 // Weight, stride and mood of one resident troll. Arguments follow resident().
-void draw(int i,int kind,const float *pose,float cycle,float x,float y,float z,float grow,float d,bool fallen,float stride,V viewer,float brace,int detail){
- const bool guard=kind==3;const Look &l=folk[guard?0:kind-3];
+void draw(const Look &l,int i,int kind,const float *pose,float cycle,float x,float y,float z,float grow,float d,bool fallen,float stride,V viewer,float brace,int detail){
+ const bool guard=kind==3;
  // A troll carries more detail than a person, so its finest cut stays closer.
  fine=detail>1&&d>people::closeUp()*.62f?1:detail;
  const float k=l.size,own=kind*1.7f+(guard?i:0);
