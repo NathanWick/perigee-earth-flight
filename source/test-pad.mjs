@@ -386,9 +386,10 @@ function point(item,extra=0){
 }
 function confirm(){padDevice.axes.fill(0);tap(0)}
 function testRing(ship){
+ const linked=!!globalThis.fixDesk?.linked
  step(4,5);game.step(t+=1010)
  const main=visible(),found=[]
- assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','gear','speed']),'pilot','view','soundKey','nav'])
+ assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','gear','speed']),'pilot','view','soundKey',...(linked?['fix']:[]),'nav'])
  const geometry=()=>visible().map(item=>[item.style.left,item.style.top,item.style.width,item.style.height])
  const before=geometry()
  for(const parent of main){
@@ -441,10 +442,10 @@ function testRing(ship){
   assert.equal(dial.dataset.choice,parent.dataset.action,'return to highlighted parent')
   assert.deepEqual(geometry(),before)
  }
- const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined)
+ const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined&&(i.dataset.action!=='fix'||linked))
  assert.equal(found.includes('roadster'),!ship)
  assert.equal(found.includes('submarine'),!ship)
- assert.equal(found.length,ship?56:57)
+ assert.equal(found.length,(ship?56:57)+(linked?1:0))
  assert(found.includes('fieldGuide')&&found.includes('equipment'))
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
  point(action(ship?'groupPilot':'groupWarp'));confirm()
@@ -461,6 +462,8 @@ function testRing(ship){
  assert.equal(events.length,0)
 }
 testRing(false)
+// Tell Claude joins the first ring only on a computer the owner linked.
+globalThis.fixDesk={linked:true};testRing(false);delete globalThis.fixDesk
 {
  const opened=[]
  globalThis.quickFind={open:(entries,controller)=>opened.push({entries,controller}),move:()=>false}

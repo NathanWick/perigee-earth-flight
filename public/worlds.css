@@ -58,3 +58,13 @@
 #accountMessage:empty{display:none}
 #accountMessage{position:sticky;bottom:0;margin-top:12px;padding:11px 14px;border-radius:10px;background:#15434d;color:#d4fbf6}
 #accountMessage.bad{background:#54301f;color:#ffe1c9}
+#menu #quickOptions #updateButton{grid-column:1/-1;order:-1;display:flex;align-items:center;gap:12px;padding:11px 16px;border-color:#8aebe1a6;background:#1d5a5c80}
+#updateButton[hidden]{display:none!important}
+#updateButton small{margin-left:auto;min-width:0;color:#b5f3ea;font-size:13px;text-align:right}
+#updateButton span{font:20px/1 Inter}
+#updateNotice{position:fixed;z-index:6;top:max(64px,env(safe-area-inset-top));left:50%;transform:translate(-50%,-8px);opacity:0;transition:opacity .35s,transform .35s;padding:8px 14px;border:1px solid #8aebe180;border-radius:999px;background:#061423e6;color:#e2f7f5;font:14px Inter;white-space:nowrap;cursor:pointer}
+#updateNotice.shown{opacity:1;transform:translate(-50%,0)}
+#updateNotice[hidden]{display:none}
+#updateNotice kbd{margin:0 3px;padding:2px 7px;border:1px solid #8aebe180;border-radius:6px;font:600 13px Inter;color:#8aebe1}
+#optionsPage #refreshGame{min-height:44px}
+#optionsPage #refreshStatus{margin-top:9px}
