@@ -325,7 +325,7 @@ globalThis.eventAtlas=(()=>{
   const cost=impact(e),b=document.createElement('i')
   b.className='impact';b.dataset.level=cost?cost.level:''
   b.textContent=cost?'Impact '+cost.score:'Impact …'
-  b.title=cost?'Impact '+cost.score+' of 100, '+cost.level+'. 100 fills a whole frame at 60 FPS.':'Being measured'
+  b.title=cost?'Impact '+cost.score+' of 100, '+cost.level+'. 100 fills a whole frame at 60 FPS. Processor time only, without the graphics card.':'Being measured'
   return b
  }
  function fill(box,e,title=true){

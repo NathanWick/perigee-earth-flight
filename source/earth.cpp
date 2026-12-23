@@ -1825,8 +1825,12 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   // The previous tree's haze must not bleach this one.
   fade=fog(d);
   V a={u,v,z},b=a+V{0,0,.62f*ht};
-  rod(a,b,.029f*ht,.009f*ht,rgb(0x352723),8);
+  // Dead wood takes the axe like living wood: the same wound, and the same
+  // clean break when it comes down.
+  if(grove::severed||grove::cutLayers(x,y))grove::trunk(a-V{0,0,.08f},b,.029f*ht,.009f*ht,rgb(0x352723),8,z,d);
+  else rod(a,b,.029f*ht,.009f*ht,rgb(0x352723),8);
   for(int j=0;j<4;j++){
+   if(grove::severed&&(.24f+j*.075f)*ht<grove::atHeight(x,y))continue;
    float t=j*2.4f+rand1(id)*TAU;
    V arm=a+V{0,0,(.24f+j*.075f)*ht};
    rod(arm,arm+V{cos1(t),sin1(t),.8f}*(ht*.13f),.013f*ht,.004f*ht,rgb(0x473630));
