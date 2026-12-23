@@ -20,6 +20,8 @@ struct Agent{
  float retryAfter,progressAt,remaining,bearing;int task;
  float foodRange,waterRange;bool surveyed,feeding;
  float lastBite,lastSip,cycle,attendUntil;U visited,family;bool young,social;B tier;
+ float lived; // Off-screen life is accounted for up to this time.
+ bool fedAway,sippedAway;
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 API(offerFood) void offerFood(int t,int on){
@@ -646,16 +648,10 @@ float steer(Agent &o,int t,float k,float a,float z,bool close,const Footpath &st
  o.next=T+.18f;
  return o.yaw;
 }
+#include "away.h"
 Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,const Routine &r,bool young,bool close,float height,bool visitor=false){
  float dt=T-o.stamp;
  bool fresh=o.id!=key||dt<0||dt>3;
- // Streaming a settled territory back in must not reset its biology.
- if(fresh&&o.id==key&&dt>3&&thirst::terrestrial(t)&&o.settled&&dist(x-o.bedX,y-o.bedY)<75&&
-    suitable(t,o.bedX,o.bedY)&&thirst::accessible(o.bedX,o.bedY,k)&&waterDepth(o.bedX,o.bedY)<.02f){
-  o.x=o.gx=o.bedX;o.y=o.gy=o.bedY;
-  o.action=Rest;o.next=o.search=o.stamp=T;o.speed=o.desire=0;
-  o.foodVisit=o.feeding=false;fresh=false;dt=0;
- }
  bool wing=flies(t),water=swims(t);
  const Footpath steps(t,o,visitor,fresh);
  if(fresh){
@@ -857,6 +853,7 @@ void advanceGuests(){
   Routine r={{site.x,site.y,0},0,0,0,p.yaw,Roam};
   float age=succession::phase(regions::day,all[p.t].lifeYears*succession::year)+rand1(p.id^populationSeed);
   age-=fl(age);
+  if(away::returning(o,p.id)&&!away::resume(o,p.t,p.k,r,p.x,p.y,p.yaw,0,true))o.stamp=T-4;
   advance(o,p.id,p.t,site,p.k,p.x,p.y,p.yaw,r,age<.38f,true,0,true);
   o.cycle=age;o.young=age<.38f;
  }
