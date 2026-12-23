@@ -1,11 +1,16 @@
 # No Man’s Craft
 
-## Start here · Build 242
+## Start here · Build 243
 
 - House building. A piece placed where it snapped is bound to everything it touches (`fasten` in `camp.js`), as ordinary bind edits. Snap Off, furniture and racks stay separate. The journal format is unchanged and old saves replay to the same poses.
 - A joined group stands while its foundation holds (`footed` in `timber-physics.js`), even if one end hangs over a dip. Storms, strikes and launches pass `force` and still knock it loose. Digging out the footing still drops the wood.
 - New snaps, all in Auto only: `cornerFit` starts a wall at the end of another at the same level, from the crosshair or from the free ghost, because the shoulder camera separates the two. `wallBoard` and `copyFirst` fit new and copied wood between posts at once. `acrossFit` spans a plank from the wall under the crosshair to the opposite one, pitched if their heights differ. X lays it along the wall instead. `miterCorner` seats a board with an angled end at another one from a distance, because on a slope the free board lies along the soil and never comes near the cut. `copyOne` (controller up on joined wood) copies one piece and joins it as it stacks; whole frames still stack as one edit.
 - When testing in the browser, aim with the camera ray that `carryRay` returns, not from the player's eye. Run `node source/test-houses.mjs`: post houses, log cabins, kit cabins and square and six-sided houses of angled boards on level, sloping and steep ground, each reloaded and compared.
+
+## Build 242
+
+- The surface view went black on Macs while the player stood still. A still view was not drawn, only copied from a retained framebuffer into the visible one with `blitFramebuffer`. Chrome clears the visible buffer lazily after presenting it, which can wipe such a copy, so nothing was left but the black canvas behind. Build 215 had already stopped this off Apple GPUs for the same reason. The copy is gone: `background` in `public/alpine.js` draws every view in full, as it does while walking. Never blit into the default framebuffer. The overhead page (`overheadPage`) is safe, because it reaches the screen through a shader.
+- To reproduce on the old code, report an Apple renderer from `UNMASKED_RENDERER_WEBGL` and stand still. Frames that reused the retained view read back as transparent. `source/test-smooth.mjs` guards the rule.
 
 ## Build 241
 
@@ -191,7 +196,7 @@
 
 ## Build 215
 
-- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. `keepsStill` in `alpine.js` now allows that copy only on Apple GPUs. Others redraw as they do while moving. Confirm on that PC before widening it.
+- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. That copy was limited to Apple GPUs here and removed for everyone in build 242.
 
 ## Build 214
 
