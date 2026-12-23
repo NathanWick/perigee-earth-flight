@@ -64,6 +64,7 @@ void publish(int id){
  b.drift=0;
  batches::batch[batches::Land].valid=false;
  if(id)terrainBands::kept[id-1].valid=false;
+ if(id==2)terrainAhead::drop();
 }
 // Survey about `amount` samples. Returns zero once the bands are current.
 API(waterSlice) int slice(int amount){

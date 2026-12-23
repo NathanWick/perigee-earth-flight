@@ -1291,6 +1291,121 @@ V unpack(U);
 #include "riverbank.h"
 #include "terrain-bands.h"
 #include "ocean-floor.h"
+// One nested grid. A whole ring is drawn at once in the frame, or a few
+// rows at a time when a distant one is prepared before it is needed.
+struct RingPlace{int level,ox,oy;float step,cx,cy,px,py,hole,morph,collapse;Grid (*grid)[73];};
+struct Ring{RingPlace at;V (*lattice)[73];int from,to,room,left=0,right=72;};
+void ringNodes(const Ring &r){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
+ const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
+ for(int j=r.from-N;j<r.to-N;j++)for(int i=-N;i<=N;i++){
+  float east=cx+i*step,north=cy+j*step;
+  if(ab(east-px)<hole&&ab(north-py)<hole)continue;
+  int ix=ox+i,iy=oy+j;
+  float x=ix*step,y=iy*step,dx=east-terrainEye.x,dy=north-terrainEye.y;
+  float dist=mx(ab(dx),ab(dy))/step;
+  // Sample at fixed chart addresses. At every shared boundary
+  // the fine triangles become subdivisions of the exact parent surface.
+  float factor=level==10?0:mx(collapse,sm(morph,N-2,dist));
+  if(!regolith::active&&(runoff::tiles||runoff::flood::used)&&step==1)factor*=1-bankMesh::weight(int(x),int(y));
+  if(landing::blend&&step<=1)factor=mix(factor,step<1?1.f:0.f,landing::weight(x,y));
+  float d=root(sq(dx*chartEast)+sq(dy));
+  float along=front.x*dx*chartEast+front.y*dy+ab(front.z)*(ab(Z)+1800);
+  bool paint=radialTerrain||params[145]==1||along>-step*9-apron;
+  if(!radialTerrain&&paint&&params[145]!=1&&ab(right.z)<.01f){
+   float side=ab(right.x*dx*chartEast+right.y*dy);
+   paint=side<aspect*along+step*18+apron+ab(right.z)*(ab(Z)+1800);
+  }
+  auto node=terrainNode(level,ix,iy,step,paint);
+  if(factor>0&&((i|j)&1)){
+   // Horizontal, vertical, or the SW -> NE diagonal used by groundFace.
+   int u=i&1,v=j&1;
+   auto lo=terrainNode(level+1,(ix-u)/2,(iy-v)/2,step*2,paint);
+   auto hi=terrainNode(level+1,(ix+u)/2,(iy+v)/2,step*2,paint);
+   node=blendNode(node,blendNode(lo,hi,.5f),factor);
+  }
+  float z=node.z,bed=node.depth;V color=node.color;
+  if(bed>0&&d<78&&h<108){
+   float f=sm(78,22,d)*sm(108,15,h);
+   // Only the optical backing under the translucent waves needs to
+   // descend. Stretching its outer ring over kilometres draws radial
+   // streaks. Retain the actual bottom when diving and for physics.
+   z-=(Z>z?mn(16,bed):bed)*f;
+   V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(bed*.086f+.33f*noise(x*.122f,y*.122f)));
+   color=mix(color,sand,f*f*sm(0,.24f,bed)*sm(12,3,bed));
+  }
+  V a={east,north,z-d*d/12742000};
+  auto &p=grid[j+N][i+N];
+  r.lattice[j+N][i+N]=a;
+  p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;
+  if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
+   // At high latitudes the grid can end before 9 km. Midday software
+   // frames skip the local lighting pass, so seal the outer nodes too.
+   float veil=mapLens||(regolith::active&&regolith::kind==1)?0:mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
+   p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,veil);
+  }else p.col=haze;
+ }
+}
+void ringShade(const Ring &r){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
+ // Distant faces already contain fine material normals. Recover the
+ // broad illumination of entire mountain flanks from adjacent samples
+ // at this level's scale, never from the view direction or a second DEM.
+ // The one-cell stencil stays inside this ring. Fade at both seams and
+ // into atmospheric extinction to leave the horizon and joins intact.
+ for(int j=2;j<2*N-1;j++)for(int i=2;i<2*N-1;i++){
+  float margin=mx(ab(cx+(i-N)*step-px),ab(cy+(j-N)*step-py))-hole;
+  if(margin<=step)continue;
+  auto &p=grid[j][i];
+  float sx=(grid[j][i-1].local.z-grid[j][i+1].local.z)/chartEast;
+  float sy=grid[j-1][i].local.z-grid[j+1][i].local.z;
+  float slope=(sx*sx+sy*sy)/sq(2*step);
+  if(slope<.003f)continue;
+  float dx=p.local.x-terrainEye.x,dy=p.local.y-terrainEye.y;
+  float d=root(sq(dx*chartEast)+sq(dy));
+  float opacity=mapLens?1:1-mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
+  float seams=sm(step,4*step,margin)*sm(N-1,N-5,mx(ab(i-N),ab(j-N)));
+  float side=dot(norm({sx,sy,2*step}),sun)-sun.z;
+  p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
+ }
+}
+void ringFaces(const Ring &r){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
+ const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
+ for(int j=r.from;j<mn(r.to,2*N);j++)for(int i=r.left;i<mn(r.right,2*N);i++){
+  float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
+  if(ab(x-px)<hole&&ab(y-py)<hole)continue;
+  Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
+  if(!radialTerrain&&params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
+  if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
+  else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
+   bankMesh::draw(a,b,c,e,int(step));
+  else if(bankMesh::riverCell(x+terrainOrigin.x,y+terrainOrigin.y,step)&&count<r.room)
+   bankMesh::river(a,b,c,e,int(step));
+  else{groundFace(a,b,e);groundFace(a,e,c);}
+ }
+}
+RingPlace ringPlace(int level,float morph,Grid (*grid)[73]){
+ const float step=.5f*(1<<level);
+ float limit=detailScale*float(170<<level);
+ float collapse=level==firstRing&&level<5?sm(limit*.71f,limit,h):0;
+ // Even integer centres make each hole coincide with the finer ring.
+ // Never add a half-cell to an absolute float. Rounding that midpoint
+ // can select an uninitialised vertex inside the excluded rectangle.
+ auto even=[](double at,float step){return 2*int(__builtin_floor(at/(2*step)));};
+ const double x=double(X)+cameraTail.x,y=double(Y)+cameraTail.y;
+ int ox=even(x,step),oy=even(y,step);
+ float cx=double(ox)*step-terrainOrigin.x,cy=double(oy)*step-terrainOrigin.y,px=0,py=0,hole=0;
+ if(level>firstRing){
+  px=double(even(x,step/2))*(step/2)-terrainOrigin.x;py=double(even(y,step/2))*(step/2)-terrainOrigin.y;
+  hole=N*step*.5f;
+ }
+ return {level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid};
+}
+// Even a full lattice keeps fine relief longer at higher detail.
+// Reserve the outer two cells for a complete morph to the parent.
+float ringMorph(){return mx(N-12,N*.5f+2)+5*(detailScale-1);}
+#include "terrain-ahead.h"
 void terrain(bool streaming=false){
  ++bankMesh::frame;
  landing::anchor();
@@ -1300,9 +1415,7 @@ void terrain(bool streaming=false){
  float size=mn(36,mx(18,N*rangeScale));
  size=detailScale>1?mix(size,36,(detailScale-1)/.8f):size*detailScale;
  N=int(mn(36,mx(18,2*fl(.5f+size*.5f))));
- // Even a full lattice keeps fine relief longer at higher detail.
- // Reserve the outer two cells for a complete morph to the parent.
- float morph=mx(N-12,N*.5f+2)+5*(detailScale-1);
+ const float morph=ringMorph();
  // Retire subpixel rings as the camera climbs. Morph the last fine
  // vertices onto their parent before letting the parent fill the centre.
  firstRing=0;
@@ -1313,100 +1426,13 @@ void terrain(bool streaming=false){
  int stop=terrainBands::begin(streaming);
  if(stop==11)terrainOrigin={fl(X),fl(Y),0};
  terrainEye=(eye-terrainOrigin)+cameraTail;
- float step=.5f*(1<<firstRing),px=0,py=0;
- for(int level=firstRing;level<stop;level++,step*=2){
+ for(int level=firstRing;level<stop;level++){
   if(streaming)terrainBands::mark(level);
-  float limit=detailScale*float(170<<level);
-  float collapse=level==firstRing&&level<5?sm(limit*.71f,limit,h):0;
-  // Even integer centres make each hole coincide with the finer ring.
-  // Never add a half-cell to an absolute float. Rounding that midpoint
-  // can select an uninitialised vertex inside the excluded rectangle.
-  int ox=2*int(__builtin_floor((double(X)+cameraTail.x)/(2*step)));
-  int oy=2*int(__builtin_floor((double(Y)+cameraTail.y)/(2*step)));
-  float cx=double(ox)*step-terrainOrigin.x,cy=double(oy)*step-terrainOrigin.y;
-  float hole=(level>firstRing?N*step*.5f:0);
-  corner[level]={cx-N*step,cy-N*step,step};
-  float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
-  for(int j=-N;j<=N;j++)for(int i=-N;i<=N;i++){
-   float east=cx+i*step,north=cy+j*step;
-   if(ab(east-px)<hole&&ab(north-py)<hole)continue;
-   int ix=ox+i,iy=oy+j;
-   float x=ix*step,y=iy*step,dx=east-terrainEye.x,dy=north-terrainEye.y;
-   float dist=mx(ab(dx),ab(dy))/step;
-   // Sample at fixed chart addresses. At every shared boundary
-   // the fine triangles become subdivisions of the exact parent surface.
-   float factor=level==10?0:mx(collapse,sm(morph,N-2,dist));
-   if(!regolith::active&&(runoff::tiles||runoff::flood::used)&&step==1)factor*=1-bankMesh::weight(int(x),int(y));
-   if(landing::blend&&step<=1)factor=mix(factor,step<1?1.f:0.f,landing::weight(x,y));
-   float d=root(sq(dx*chartEast)+sq(dy));
-   float along=front.x*dx*chartEast+front.y*dy+ab(front.z)*(ab(Z)+1800);
-   bool paint=radialTerrain||params[145]==1||along>-step*9-apron;
-   if(!radialTerrain&&paint&&params[145]!=1&&ab(right.z)<.01f){
-    float side=ab(right.x*dx*chartEast+right.y*dy);
-    paint=side<aspect*along+step*18+apron+ab(right.z)*(ab(Z)+1800);
-   }
-   auto node=terrainNode(level,ix,iy,step,paint);
-   if(factor>0&&((i|j)&1)){
-    // Horizontal, vertical, or the SW -> NE diagonal used by groundFace.
-    int u=i&1,v=j&1;
-    auto lo=terrainNode(level+1,(ix-u)/2,(iy-v)/2,step*2,paint);
-    auto hi=terrainNode(level+1,(ix+u)/2,(iy+v)/2,step*2,paint);
-    node=blendNode(node,blendNode(lo,hi,.5f),factor);
-   }
-   float z=node.z,bed=node.depth;V color=node.color;
-   if(bed>0&&d<78&&h<108){
-    float f=sm(78,22,d)*sm(108,15,h);
-    // Only the optical backing under the translucent waves needs to
-    // descend. Stretching its outer ring over kilometres draws radial
-    // streaks. Retain the actual bottom when diving and for physics.
-    z-=(Z>z?mn(16,bed):bed)*f;
-    V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(bed*.086f+.33f*noise(x*.122f,y*.122f)));
-    color=mix(color,sand,f*f*sm(0,.24f,bed)*sm(12,3,bed));
-   }
-   V a={east,north,z-d*d/12742000};
-   auto &p=grid[j+N][i+N];
-   lattice[level][j+N][i+N]=a;
-   p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;
-   if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
-    // At high latitudes the grid can end before 9 km. Midday software
-    // frames skip the local lighting pass, so seal the outer nodes too.
-    float veil=mapLens||(regolith::active&&regolith::kind==1)?0:mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
-    p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,veil);
-   }else p.col=haze;
-  }
-  // Distant faces already contain fine material normals. Recover the
-  // broad illumination of entire mountain flanks from adjacent samples
-  // at this level's scale, never from the view direction or a second DEM.
-  // The one-cell stencil stays inside this ring. Fade at both seams and
-  // into atmospheric extinction to leave the horizon and joins intact.
-  if(level>=6&&!planet::id)for(int j=2;j<2*N-1;j++)for(int i=2;i<2*N-1;i++){
-   float margin=mx(ab(cx+(i-N)*step-px),ab(cy+(j-N)*step-py))-hole;
-   if(margin<=step)continue;
-   auto &p=grid[j][i];
-   float sx=(grid[j][i-1].local.z-grid[j][i+1].local.z)/chartEast;
-   float sy=grid[j-1][i].local.z-grid[j+1][i].local.z;
-   float slope=(sx*sx+sy*sy)/sq(2*step);
-   if(slope<.003f)continue;
-   float dx=p.local.x-terrainEye.x,dy=p.local.y-terrainEye.y;
-   float d=root(sq(dx*chartEast)+sq(dy));
-   float opacity=mapLens?1:1-mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
-   float seams=sm(step,4*step,margin)*sm(N-1,N-5,mx(ab(i-N),ab(j-N)));
-   float side=dot(norm({sx,sy,2*step}),sun)-sun.z;
-   p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
-  }
-  for(int j=0;j<2*N;j++)for(int i=0;i<2*N;i++){
-   float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
-   if(ab(x-px)<hole&&ab(y-py)<hole)continue;
-   Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
-   if(!radialTerrain&&params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
-   if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
-   else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
-    bankMesh::draw(a,b,c,e,int(step));
-   else if(bankMesh::riverCell(x+terrainOrigin.x,y+terrainOrigin.y,step)&&count<CAP-270000)
-    bankMesh::river(a,b,c,e,int(step));
-   else{groundFace(a,b,e);groundFace(a,e,c);}
-  }
-  px=cx;py=cy;
+  Ring r={ringPlace(level,morph,grid),lattice[level],0,2*N+1,CAP-270000};
+  corner[level]={r.at.cx-N*r.at.step,r.at.cy-N*r.at.step,r.at.step};
+  ringNodes(r);
+  if(level>=6&&!planet::id)ringShade(r);
+  ringFaces(r);
  }
  radialTerrain=false;
 }

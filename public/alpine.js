@@ -1717,6 +1717,7 @@ const alpine=(()=>{
    // Moving water surveys its own samples. Both share the same 2 ms.
    const end=now+2-waterTime
    while(performance.now()<end&&m.warmTerrain(48,travel.east,travel.north,travel.rise)>0);
+   while(performance.now()<end&&m.warmBands?.(travel.east,travel.north,travel.rise));
   }
   return (w,h,p,x,y,layer,soil)=>{
    const began=performance.now()
