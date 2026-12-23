@@ -1617,6 +1617,8 @@ void handGeometry(){
   auto t=portable::task;
   V z={0,0,1},cotton=rgb(0xfff5ce),twine=rgb(0xebbb73),steel=rgb(0xd2eff8);
   V lw=at(-.59f,-1.27f,.39f),rw=at(.62f,-1.27f,.39f);
+  // Reach in from the lower corners so the forearms frame the work.
+  if(t[0]>0){lw=at(-1.12f,-1.2f,.34f);rw=at(1.12f,-1.2f,.34f);}
   if(t[0]<0){
    int kind=t[0]==-1?int(t[1]):0;
    float sway=.014f*sin1(T*3.1f)+bob;
