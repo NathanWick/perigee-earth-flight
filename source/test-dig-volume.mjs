@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const src=readFileSync('public/forge.js','utf8')
 const aim=Function('s','alpine','m',src.slice(src.indexOf(' function shovelRay('),src.indexOf(' // Explicit site preparation'))+
- 'return shovelTarget("Dig",false)')
+ 'const shared=null;return shovelTarget("Dig",false)')
 function pillar(){
  m.resetWorld()
  for(let x=-5;x<=4;x++)for(let y=-41;y<=-31;y++){
