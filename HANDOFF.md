@@ -1,12 +1,18 @@
 # No Man’s Craft
 
-## Start here · Build 226
+## Start here · Build 227
 
 - `public/bodies.js` is the shared physical layer: hull shapes, hull-to-timber and hull-to-hull contact, momentum exchange and a free rigid body. Timber (`timber-physics.js`), vehicles (`buggy.js`) and animals (`companions.timberBodies`) meet through it. Steering, suspension and animal decisions stay where they were.
 - A vehicle past its balance point switches from suspension to the free body (`topple`, `tumble`) and back once it is on its wheels. `rollAngle` in the existing vehicle record holds the pose, so the save format is unchanged and old trucks load with 0. Ordinary cornering and drifting on the flat never roll it. Roadsters right themselves with their jets and Grapple suspension stays planted.
 - `looseTimber` decides what gives way: one placed log with no joint, fitting, load on top or group. Everything else in a build is solid to a vehicle. Trees and rocks still use the narrower path check in `alpine.deflect`.
 - `source/buggy.h` turns the body about the centre of mass (0.94 m) for every wheeled vehicle. Run `node source/test-bodies.mjs`.
 
+
+
+## Build 226
+
+- The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
+- With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
 
 ## Build 225
 
