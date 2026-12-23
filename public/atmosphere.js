@@ -488,7 +488,9 @@ globalThis.atmosphere=(()=>{
   return [dot(p.basis[0]),dot(p.basis[1]),dot(p.basis[2])]
  }
  let aimed=null
- function layer(p,w,h){
+ // The sheets suit the globe. On the ground, `loose` hands over the puffs
+ // themselves, each with its own distance, for hills to hide (puffs.js).
+ function layer(p,w,h,loose){
   aimed=null
   load()
   const god=!!p.godSurvey
@@ -549,6 +551,7 @@ globalThis.atmosphere=(()=>{
   }
   visible=cards.length
   if(!cards.length)return
+  if(loose)return cards.map(c=>[c.d,c.left/W,c.top/H,c.width/W,c.height/H,c.shade,tile(c.kind,night)])
   cards.sort((a,b)=>b.d-a.d)
   // Keep nearby trees, hills and buildings in front using the surface
   // renderer's own depth texture, without a depth readback on WebGL.

@@ -178,7 +178,7 @@ const pad=(()=>{
      choose:()=>{menu(false);submarine.toggle(key||undefined)}}))})
    return
   }
-  if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski')return buggy.toggle(action)
+  if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski')return buggy.toggle(action)
   if(action==='fieldGuide')return globalThis.fieldGuide?.open()
   if(action==='equipment')return globalThis.gear?.open()
   if(action==='census')return wildlifeClock.report()
@@ -223,7 +223,7 @@ const pad=(()=>{
   if((action==='weatherPanel'||action==='weather')&&s.body)return 'Earth only'
   if((page==='clock'||action==='clockPanel'||action==='weatherPanel')&&globalThis.garden?.clockBlocked)return 'Solo play only'
   if(action==='god'&&s.body&&!solid(s.body))return 'Choose a planet'
-  if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
+  if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
   if(action==='ride'&&!s.riding&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
@@ -359,7 +359,8 @@ const pad=(()=>{
   $('frontLabel').textContent=s.rover?.front?'Pack tiller':'Front tiller'
   if($('subLabel'))$('subLabel').textContent=s.rover?.sub?'Exit sub':'Submarine'
   $('skiLabel').textContent=s.rover?.ski?'Pack jet ski':'Jet ski'
-  $('tractorLabel').textContent=s.rover?.tractor&&!s.rover.front?'Pack tractor':'Tractor'
+  if($('levelerLabel'))$('levelerLabel').textContent=s.rover?.leveler?'Pack leveler':'Ground leveler'
+  $('tractorLabel').textContent=s.rover?.tractor&&!s.rover.front&&!s.rover.leveler?'Pack tractor':'Tractor'
   $('roadsterLabel').textContent=s.rover?.roadster?'Pack car':'Roadster'
   $('buggyLabel').textContent=s.rover&&!s.rover.roadster&&!s.rover.tractor&&!s.rover.ski?'Pack truck':'Cybertruck'
   $('wheelShip').textContent=s.rover?'Exit vehicle':s.riding?'Dismount':s.walk?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):
@@ -992,7 +993,8 @@ const pad=(()=>{
   if(s.rover){
    if(s.rover.sub&&pressed[12])submarine.flood()
    if(s.rover.sub&&pressed[13])submarine.lamps()
-   if(s.rover.tractor&&pressed[13])buggy.plow()
+   if(s.rover.leveler)buggy.levelPad(btn,pressed,step)
+   else if(s.rover.tractor&&pressed[13])buggy.plow()
    if(pressed[3]){buggy.toggle();walkReset();ready=false;return}
    if(pressed[14])handlers.KeyV()
    const drive=(game.buttons[7]?.value||0)-(game.buttons[6]?.value||0)
@@ -1417,7 +1419,7 @@ const pad=(()=>{
   const boardNow=s.walk&&facingShip(s)&&!(typeof fieldcraft!=='undefined'&&fieldcraft.canMove)
   const prompt=legend(!s.walk&&!s.landed?'LB + Y':s.walk&&!s.riding&&!s.rover&&!boardNow?'LB + RB ↓':'Y')
   if(exit&&exit.textContent!==prompt)exit.textContent=prompt
-  const desc=s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    RT  Front':boardNow?'Y  Board ship':
+  const desc=s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.leveler?'RT  Drive    LT  Brake    X  '+(s.rover.plow?'Raise blade':'Lower blade')+'    ↑ ↓  Height    Y  Exit':s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    RT  Front':boardNow?'Y  Board ship':
    s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.canMove?'Y  Move':''
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
   $('padHints').hidden=!desc||paused||!!panel||!$('padWheel').hidden||boardNow
