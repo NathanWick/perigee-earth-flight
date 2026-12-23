@@ -8,6 +8,17 @@ struct Body {int kind;float age,r,range,water;V centre,path,carrier;};
 // interrupted shower or draw duplicate geometry in a different world.
 constexpr int showerLimit=48;
 Body bodies[showerLimit];
+// Set when the page draws blasts as volumes. The splash sheet and the hoop
+// are the plain picture of them. Thrown rocks stay solid either way.
+bool volumes=false;
+API(blastVolume) void blastVolume(int on){volumes=on;}
+// Haze after a distance, then the colours of the air and of the ground there.
+API(blastAir) float* blastAir(float x,float y){
+ static float out[7];
+ V air=haze*(1/255.f),soil=colorAt(x,y,terrainZ(x,y),1,0).lit()*(1/255.f);
+ out[0]=fog(1000);out[1]=air.x;out[2]=air.y;out[3]=air.z;out[4]=soil.x;out[5]=soil.y;out[6]=soil.z;
+ return out;
+}
 API(showerCapacity) int showerCapacity(){return showerLimit;}
 int total;
 API(showerPose) void showerPose(float x,float y,float z,float dx,float dy,float dz,float radius,float t,float travel,float depth,int type){
@@ -77,7 +88,7 @@ void eject(V origin,float t,bool sea,float r,int particles){
   base[j]=origin+radial*(r*expansion*(1.22f+.12f*noise))-V{0,0,.028f*r};
   crest[j]=base[j]+radial*(lift*.75f)+V{0,0,lift};
  }
- for(int j=0;j<n;j++){
+ if(!volumes||particles<24)for(int j=0;j<n;j++){
   int k=(j+1)%n;
   V col=mix(sea?rgb(0xb9efff):rgb(0xc1986a),rgb(0xffde91),sm(.7f,0,t));
   surface(base[j],crest[j],base[k],col);
@@ -212,7 +223,7 @@ template<int fixedKind=0> void drawBody(const Body &body,bool fragment){
   if(small&&(t>6||!visible(centre,5*r)))return;
   // Nuclear fronts use the depth-clipped atmospheric pass, including
   // the approach to the viewer. Don't draw a second opaque hoop.
-  if(!small&&kind==1)pressure(origin,t,r);
+  if(!small&&kind==1&&!volumes)pressure(origin,t,r);
   eject(origin,t,water>=.3f,r,small?12:fragment?64:220);
   return;
  }

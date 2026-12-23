@@ -4289,6 +4289,27 @@ const fieldcraft=(()=>{
   }
   return pickTimber(k,dragLoose,focus)
  }
+ // Corners and flat bundles fit in their own ways. Read this from the
+ // assembly as it lies, not while it is tumbling.
+ function readShape(b){
+  const t=b.source,whole=!b.single&&t.group
+  b.unread=false
+  b.walls=whole&&geo.wallShape(shop.parts(t).map(u=>u.pose))
+  if(!b.copy||!whole)return
+  const axis=geo.unit(geo.span(t.pose))
+  b.flat=Math.abs(axis[2])<.01&&shop.parts(t).every(u=>
+   Math.abs(geo.mid(u.pose)[2]-geo.mid(t.pose)[2])<.035&&Math.abs(geo.dot(axis,geo.unit(geo.span(u.pose))))>.999)
+ }
+ // A copy leaves its original free to roll or fall. The new wood is made
+ // from the original's pose at that moment, so keep up with it. An edit by
+ // someone else still has to pass the source checks.
+ function followSource(b){
+  if(b.source.pose!==b.original&&b.source.stage===3&&b.source.group===b.group&&dynamics?.awake(b.source)){
+   b.pose=b.original=b.source.pose
+   if(dynamics.rolling(b.source)){b.stack=b.room=null;b.walls=b.flat=false;b.unread=true}
+  }
+  if(b.unread&&!dynamics.awake(b.source))readShape(b)
+ }
  function pickTimber(k,dragLoose,sample,repeatFraction){
   // One piece or the whole assembly, whatever the axe is set to cut.
   const one=k==='copyOne',all=k==='copyAll',alone=!all&&(one||onePiece)
@@ -4299,7 +4320,9 @@ const fieldcraft=(()=>{
    const top=topLayer(sample,layer,alone)
    if(top!==sample){sample=top;followStack(sample,fraction)}
   }
-  const stack=!!layer||(one||k==='ArrowUp')&&stackableLog(sample)&&snapMode!=='Off'
+  // Nothing can be stacked on wood that is rolling away. Copy it freely.
+  const rolling=!!dynamics?.rolling(sample)
+  const stack=!rolling&&(!!layer||(one||k==='ArrowUp')&&stackableLog(sample)&&snapMode!=='Off')
   if(k==='ArrowUp')k='KeyC'
   if(!sample.built&&!(dragLoose&&!sample.loose&&!sample.board)&&!(['KeyC','copyOne'].includes(k)&&shop.canCopy(sample)))return false
   if(k==='Slash'){notify('Use Backspace to detach · Click to cut');return true}
@@ -4315,8 +4338,9 @@ const fieldcraft=(()=>{
   const [x,y]=geo.mid(sample.pose)
   const run=Math.max(.5,...shop.parts(sample).map(t=>Math.hypot(t.pose[3]-t.pose[0],t.pose[4]-t.pose[1])))
   moving={source:sample,group:sample.group,pose:shop.pose(sample),original:sample.pose,len:sample.cm/100,
-   copy,single,wall:one,turnStart:s.yaw,cost:copy?shop.copyCost(sample,single):0,remaining:1,walls:!single&&sample.group&&geo.wallShape(shop.parts(sample).map(u=>u.pose)),
-   gradeX:geo.grade(foot,x,y,0,run),gradeY:geo.grade(foot,x,y,-90,2)}
+   copy,single,wall:one,turnStart:s.yaw,cost:copy?shop.copyCost(sample,single):0,remaining:1,gradeX:geo.grade(foot,x,y,0,run),gradeY:geo.grade(foot,x,y,-90,2)}
+  if(rolling)moving.unread=true
+  else readShape(moving)
   if(nudge){
    moving.nudge=true;moving.lock={};snapMode='Auto'
    resumeCarry({x,y,base:geo.mid(moving.pose)[2],yaw:0,tilt:0,roll:0})
@@ -4326,11 +4350,6 @@ const fieldcraft=(()=>{
    moving.stack={x,y,yaw:s.yaw,tilt:s.tilt,layer,fraction}
   }
   repeatLayer=null
-  if(copy&&!single&&sample.group){
-   const axis=geo.unit(geo.span(sample.pose))
-   moving.flat=Math.abs(axis[2])<.01&&shop.parts(sample).every(u=>
-    Math.abs(geo.mid(u.pose)[2]-geo.mid(sample.pose)[2])<.035&&Math.abs(geo.dot(axis,geo.unit(geo.span(u.pose))))>.999)
-  }
   marked=fine=focus=tree=null;vertical=false
   // The most likely destination of a copied elbow is its own opposite.
   // Offer a complete preview immediately, with an explicit free-copy exit.
@@ -4683,6 +4702,7 @@ const fieldcraft=(()=>{
   if(repeatLayer)layerTarget()
   if(!stems)return
   let n=0,best=1e6
+  if(moving?.copy)followSource(moving)
   if(moving&&(moving.source.stage!==3||moving.source.group!==moving.group||moving.source.pose!==(moving.original||moving.pose))){
    moving=fine=null;notify('Timber changed · Pick it up again')
   }
