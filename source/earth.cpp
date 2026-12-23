@@ -854,6 +854,9 @@ V exposedEarth(float grain,float depth){
  V stone=mix(rgb(0x736354),rgb(0x403b3a),grain);
  return mix(earth,stone,sm(.75f,2.6f,depth));
 }
+// Width of the slope that lights a sample. A coarse ring of the ground looks
+// across its own cells, or every small fold in between turns to noise.
+float slopeSpan=4;
 // Negative local means an unseasoned survey or material query.
 template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr,float local=-1){
  float soil=land(x,y);
@@ -874,7 +877,13 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  // foundations, channels and the shared collision surface unchanged.
  float relief=sm(.075f,.52f,ab(gx)+ab(gy))*(1-city)*sm(42,150,z);
  // Dust rounds off the small folds of airless ground.
- if(planet::airless()){relief=0;gx*=.45f;gy*=.45f;}
+ if(planet::airless()){
+  if(slopeSpan>4){
+   gx=(sample(x+slopeSpan,y)-sample(x-slopeSpan,y))/(2*slopeSpan);
+   gy=(sample(x,y+slopeSpan)-sample(x,y-slopeSpan))/(2*slopeSpan);
+  }
+  relief=0;gx*=.45f;gy*=.45f;
+ }
  if(relief>.002f){
   float fold=noise(.032f*x,.032f*y)*.44f;
   gx+=relief*(noise(x*.108f+fold,y*.06f)-.5f)*.32f;
@@ -1268,7 +1277,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
    for(int k=0;k<3;k++){
     if(share[k]<=0)continue;
     if(!(v.tones&(1<<k))){
+     slopeSpan=mx(4,step*1.5f);
      v.ground=groundPaint(x,y,v.bed,k?1:0,fine,v.water,nullptr,k==2?1:0);
+     slopeSpan=4;
      v.tone[k]={v.ground.earth.base,v.ground.earth.diffuse};v.tones|=1<<k;
     }
     base=base+v.tone[k].base*share[k];diffuse=diffuse+v.tone[k].diffuse*share[k];

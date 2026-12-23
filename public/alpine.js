@@ -871,6 +871,8 @@ const alpine=(()=>{
      if(detailMix.x>0.){
       vec2 ray=vec2(delta.x/chartEast,delta.y);
       vec4 close=detailGround(ray,max(length(dFdx(ray)),length(dFdy(ray))));
+      // On bare dust the survey's edge would show as a square from high up.
+      if(offworld.y>0.)close*=1.-smoothstep(260.,950.,dist);
       if(close.a>.002)col=mix(col,mix(close.rgb/close.a,haze,fog),close.a*detailMix.x);
      }
      // Everything below is painted from surveys of the Earth: its cliffs,
