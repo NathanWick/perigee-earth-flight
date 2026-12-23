@@ -1,12 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 232
+## Start here · Build 231
 
-- Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
-- The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
-- `gesture()` holds each power's pose and color. `begin` and `end` bracket the God mode frame and hide the layer when nothing drew it. Phones and lower quality levels shade fewer pixels. Run `node source/test-divine.mjs`.
-- A fast dive can start from a jump or a fall. `canPlunge` in `universe.js` decides when. `plunge` marks such a dive: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms there and 500 ms in flight.
-- Mining clips: `mine` for a rock face, `ore` for a vein strike, `shatter` when a rock or vein breaks. `burst` in `forge.js` picks the dig clip from the material under the tool. The old tones on these actions are gone.
+- The retained forest is written in four parts, one per frame (`source/grove-parts.h`, `batches::draw`). Plots are dealt to parts in small world squares, so every part has a quarter of each distance and a tree never changes part. Each part keeps its own camera pose. JavaScript opts in with `forestParts()`; ranges for parts 1 to 3 follow the two borders in `terrainBands`. Without that call the whole forest is one layer, as before.
+- `warmTerrain` (`source/terrain-warm.h`) fills the terrain sample cache just ahead of the camera. `surveyAhead` in `public/alpine.js` calls it for up to 2 ms after a frame that took less than 7 ms. It only fills the cache, so skipping it is always safe.
+- Ground colour blends three cached tones by canopy share instead of repainting when the eye moves. The river node ring holds 131,072 records. It used to hold 65,535, and high views over branching rivers evicted every record before its next use, repainting about 55,000 nodes per refresh. Run `node source/test-engine-pacing.mjs`.
+- `public/auto-graphics.js` lowers draw distances on a computer that still misses frames at its lowest resolution, and remembers the result in this browser (`perigee.autoGraphics`). The sliders are the most it will draw, High quality ignores it, and it undoes itself when less detail does not help, as on a display locked to 30 Hz. The star map no longer builds unused mipmaps. Run `node source/test-auto-graphics.mjs`.
 
 ## Build 230
 
