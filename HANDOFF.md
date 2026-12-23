@@ -9,6 +9,14 @@
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 
+## Weather and surroundings
+
+- `public/weather-audio.js` decides what a place does to the weather. `room` sends level lines out from the ear: how many reach the sky sets loudness and brightness of the whole outdoor bus. A roof alone never dulls it. `alpine.indoors` is still used by the picture, but only as a fallback for sound.
+- Underground the lines follow the cave floor, so a storm fades from the mouth inwards and is silent past a few bends.
+- Drops overhead are written in code (`surfaces`: roof, metal, leaves, hail) when first needed. They bypass the outdoor filter. Closed cabins count only in first person.
+- Snow uses the freezing point of `weather::rain` in `source/storms.h` and is almost silent. Hail knocks. Tornadoes and dust fronts roar by distance (`alpine.funnel`, `alpine.dustWall`).
+- Run `node source/test-weather-audio.mjs` and `node source/bench-loudness.mjs rain`.
+
 ## Build 267 · Climbing and vaulting
 
 - `public/parkour.js` finds an edge one stride ahead with the ordinary floor, roof and contact probes. `plan` returns a climb (a wide top, up to 1.62 m) or a vault (a thin one). While `s.scramble` is set, `parkour.step` owns the walker: `feet` stays fixed and the height is in `s.jump`. `s.lower` is a hand on the edge after walking off a ledge and never takes control. Both are objects, so saves skip them.

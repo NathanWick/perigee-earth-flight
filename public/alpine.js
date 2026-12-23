@@ -2940,6 +2940,12 @@ const alpine=(()=>{
    return [x+Math.sin(config[138])*offset,y+Math.cos(config[138])*offset,
     m.terrainLevel(x,y)+28,id===5?'Haboob':'Tornado']
   },
+  // Metres to the dust front, negative once it has passed, and its grade.
+  get dustWall(){
+   if(config?.[134]!==5||s.body!==(globalThis.groundId||0)||s.trip||stormKind(s)!==5)return null
+   const [x,y]=local(s)
+   return [config[135]-(x-config[136])*Math.sin(config[138])-(y-config[137])*Math.cos(config[138]),config[244]]
+  },
   get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
   gust(x,y,h=0){
    if(config?.[134]!==6||!m?.windAt||(s.body||0)!==(globalThis.groundId||0)||s.trip||stormKind(s)!==6||h>110||
