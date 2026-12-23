@@ -45,9 +45,15 @@ characters.add({
 
 Looks are 32 numbers per person, written by `pack` and read by `outfit()`. Add new fields to the end of both, with a default that leaves everyone else unchanged. A new haircut, hat or item needs its name in `characters.js` and its shape in `people.h` or `outposts.h`, in the same order.
 
+## Wear a look
+
+Every look in the list can be worn by a player, from **Character › People**. Nothing needs adding: `characters.looks()` offers each different appearance once, with a picture drawn by `gearPortrait`. `characters.wear(slot,id)` dresses this player (slot 0) or a guest in a room (1 to 11), and `disguise()` in `people.h` reads it while the player's own rig keeps the joints, hands and tools. Height and leg length stay the player's. Trolls lend their mask and colours.
+
+The choice stays on the device (`perigee.pilotLook`), never in a save. In a room it travels as the fraction of the tool number in `trail.kit()`, a 14-bit `characters.sign(id)`, so the server and older pages need no change. Do not rename a released `id`.
+
 ## Still separate
 
-- Co-op players are drawn from `crew` in `people.h`, or from an explorer outfit. They share faces and limbs with everyone here, but are moved by a person.
+- Co-op players are drawn from `crew` in `people.h`, from an explorer outfit, or from a worn look. They share faces and limbs with everyone here, but are moved by a person.
 - The three quest givers' quests are numbered by `job` in saves.
 - Animals decide for themselves in `source/minds.h`. They have their own shared system.
 

@@ -1518,6 +1518,7 @@ int inFront=Nothing;
 API(foreground) int foreground(){return mn(inFront,count);}
 void handGeometry(){
  Supple rig;
+ if(!guestStance)people::disguise(0);
  instrument[5]=0;pocket::clear();
  // Survey is an independent lens. Never mark the camera as a walking
  // player, which would wake wildlife and change local collision queries.

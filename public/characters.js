@@ -74,14 +74,37 @@ const characters=(()=>{
    if(wardrobe.length>=room)throw new Error('The wardrobe is full')
    wardrobe.push(pack(c.look));person.look=wardrobe.length
   }
-  list.push(person);byId.set(c.id,person);byWire.set(wire,person);version++;dress()
+  list.push(person);byId.set(c.id,person);signs.set(sign(c.id),c.id);byWire.set(wire,person);version++;dress()
   return person
  }
  function dress(){
   if(!mesh?.castLooks)return
   const v=new Float32Array(mesh.memory.buffer,mesh.castLooks(),room*row)
   wardrobe.forEach((r,i)=>v.set(r,i*row))
+  if(mesh.wearLook)for(const [slot,id] of worn)put(slot,id)
  }
+ // Any look can be worn by a player. Slot 0 is this player and 1 to 11 are
+ // the others in a room. A look from a town that is still loading, or from a
+ // newer build, is put on when its owner turns up.
+ const worn=new Map()
+ function put(slot,id){
+  const p=byId.get(id)
+  mesh.wearLook(slot,p?p.look||-p.kind:0)
+ }
+ function wear(slot,id){
+  if(!id&&!worn.has(slot))return
+  if(id)worn.set(slot,id);else worn.delete(slot)
+  if(mesh?.wearLook)put(slot,id)
+ }
+ // Fourteen bits that stand for one look in a co-op message.
+ const signs=new Map()
+ function sign(id){
+  let h=2166136261
+  for(const c of id||'')h=Math.imul(h^c.charCodeAt(0),16777619)
+  return id?((h>>>0)%16383)+1:0
+ }
+ // One entry for each different appearance.
+ const looks=()=>{const seen=new Set();return list.filter(p=>{const k=p.look||-p.kind;return !seen.has(k)&&seen.add(k)})}
  function attach(m){mesh=m;dress()}
  // Water, Wildlife and Survey are the lines of work on Pinecrest Green.
  // Quests are numbered by job in saves, so keep these three in order.
@@ -93,7 +116,7 @@ const characters=(()=>{
   add({id:'sentinel.'+(i+1),name:'Sentinel',kind:3,x,y,role:'sentinel'})
  // Call this when the land changes under people whose place may be missing.
  const refresh=()=>{version++}
- return {add,role,attach,refresh,list,cuts,hats,gears,ordinary,plain,get version(){return version},
+ return {add,role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
   find:id=>byWire.get(id)||byId.get(id),
   name:(id,kind)=>byWire.get(id)?.name||(kind===3?'Sentinel':'Visitor')}
