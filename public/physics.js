@@ -650,6 +650,22 @@ function weatherTime(s){return sharedWeather?sharedWeather.time+(performance.now
 const haboobPath={
  from:174,weak:-130,end:-650,passed:-1e9,
  speed:level=>4+7*(level-1)*.25,
+ // A called storm arrives at full speed. Its thickest part then stands over
+ // the player for nine minutes, and it lifts and thins out at full speed.
+ inside:-20,outside:-170,stay:.28,
+ remaining(level,wall){
+  const slow=Math.max(0,Math.min(wall,this.inside)-this.outside)
+  return Math.max(0,wall-this.end-slow)/this.speed(level)+slow/this.stay
+ },
+ swept(level,start,age){
+  const pace=this.speed(level)
+  let wall=start
+  for(const [edge,v] of [[this.inside,pace],[this.outside,this.stay]])if(wall>edge&&age>0){
+   const t=Math.min(age,(wall-edge)/v)
+   wall-=t*v;age-=t
+  }
+  return start-wall+Math.max(0,age)*pace
+ },
  // A natural storm grows and dies down, so its speed changes on the way.
  natural:age=>1+Math.round(4*Math.sin(Math.PI*Math.min(41,Math.max(0,age))/41)),
  travelled(age){
@@ -662,7 +678,7 @@ const haboobPath={
 }
 // A tornado picked from the weather menu also ends by itself. It loses
 // strength on the way out, like the haboob. Seconds of weather time.
-const twisterPath={life:300,weak:45,passed:-1e9}
+const twisterPath={life:900,weak:150,passed:-1e9}
 // Rare dust fronts crossing the dune field and canyon. Use the same
 // regional field as the ground mesh; the timer is shared by crew members.
 function naturalStorm(q,wt){
@@ -718,8 +734,10 @@ function stormTiming(s){
  const gone=stormAge(s)
  if(id===6)return {gone,left:Math.max(0,twisterPath.life-gone)}
  if(id!==5)return {gone,open:true}
- const pace=haboobPath.speed(stormLevel(s,5)),wall=sharedWeather||s.storm?.kind!==5?haboobPath.from-gone*pace:s.storm.wall
- return {gone,left:Math.max(0,(wall-haboobPath.end)/pace)}
+ const level=stormLevel(s,5),pace=haboobPath.speed(level)
+ // A shared room follows one formula in every version of the game.
+ if(sharedWeather)return {gone,left:Math.max(0,(haboobPath.from-gone*pace-haboobPath.end)/pace)}
+ return {gone,left:haboobPath.remaining(level,s.storm?.kind===5?s.storm.wall:haboobPath.from)}
 }
 function frontPhase(s,wt){
  return sharedWeather?.5+.31*Math.sin(wt*.036)+.19*Math.sin(wt*.061):.5+.31*Math.sin(s.lon*44+s.lat*19+wt*.036)+.19*Math.sin(s.lat*58+wt*.061)

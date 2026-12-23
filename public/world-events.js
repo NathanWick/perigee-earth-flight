@@ -265,7 +265,11 @@ globalThis.worldEvents=(()=>{
  }
  const parts=q=>[q,...q.children||[]]
  const landed=q=>parts(q).some(p=>p.time>=0&&!p.gone)
- const lasts=q=>q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):[0,28,plumeLife,18,0,28,24,22,48][q.kind]
+ // A called storm is there to live through. The funnel slows down after its
+ // first minute, so it keeps circling within sight of the place it hit.
+ const stormLife=q=>haboobPath.remaining(q.power,q.startDistance??700)
+ const funnelWay=(q,t)=>(4+q.power)*(Math.min(t,60)+.2*Math.max(0,t-60))
+ const lasts=q=>q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):[0,28,plumeLife,18,0,28,600,22][q.kind]
  const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>lasts(q))
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
@@ -693,10 +697,11 @@ globalThis.worldEvents=(()=>{
   }
   // A storm crosses the selected point and continues through the valley.
   const storm=kind===6||kind===8
-  const sweep=storm?Math.max(0,t)*(kind===6?4+power:4+7*(power-1)/4):0
+  const sweep=!storm||t<=0?0:kind===6?funnelWay(q,t):haboobPath.swept(power,q.startDistance,t)
   if(kind===8&&actor.eventStorm?.kind===5)actor.eventStorm.wall=q.startDistance-sweep
   q.u=q.x-Math.sin(q.heading)*sweep;q.v=q.y-Math.cos(q.heading)*sweep
-  if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v})
+  // The last two minutes take the strength out of the funnel.
+  if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v,power:Math.max(1,Math.min(power,Math.ceil(power*(lasts(q)-t)/120)))})
   const toward=q.range=kind===1?flightRange(q,t):0
   const [dx,dy,dz]=q.direction
   const east=q.u+dx*toward-x,north=q.v+dy*toward-y

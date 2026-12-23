@@ -15,14 +15,15 @@ const hydro=Object.create(m,{footing:{value:(x,y,z)=>Math.max(raised,m.footing(x
 let roll=.5,next,quakes=0,hits=0,descended=0,changes=0
 const flashes=[]
 const display={save(){},restore(){},fillRect(){flashes.push(this.globalAlpha)},createRadialGradient(){return {addColorStop(){}}}}
-const api=Function('ctx','s','$','alpine','motionFx','trail','forge','fieldcraft','Math','sounds',`
- const W=800,H=600,pointInView=()=>[400,300,1]
+const storms=readFileSync('public/physics.js','utf8'),path=Function('sat',storms.slice(storms.indexOf('const haboobPath='),storms.indexOf('// A tornado picked from'))+'return haboobPath')(v=>Math.max(0,Math.min(1,v)))
+const api=Function('path','ctx','s','$','alpine','motionFx','trail','forge','fieldcraft','Math','sounds',`
+ const haboobPath=path,W=800,H=600,pointInView=()=>[400,300,1]
  let firstPerson=false,room=''
  function trailSound(...args){sounds.push(args)}
  function notify(text){throw new Error(text)}
  ${readFileSync('public/world-events.js','utf8')}
  return globalThis.worldEvents
-`)(display,s,$,{height:()=>m.terrainLevel(...next),local:()=>next,hydro:()=>hydro},
+`)(path,display,s,$,{height:()=>m.terrainLevel(...next),local:()=>next,hydro:()=>hydro},
  {epicentre(){quakes++}},{eventHit(){hits++}},{godEdit(x,y,r,op){changes++;craters.push([x,y,r]);return m.edit(x,y,r,op)}},craft,Object.assign(Object.create(Math),{random:()=>roll}),sounds)
 // Fire is its own system. Load the real one, driven by the same clock.
 globalThis.wildfire=Function('alpine','forge','room','notify',readFileSync('public/wildfire.js','utf8')+'\nreturn globalThis.wildfire')(
@@ -235,6 +236,7 @@ choose(sea);advance(2.55);assert(m.waterWork()>0)
 reset();select();choose();advance(2.65);const first=s.eventStorm.v
 assert.equal(air.state().clouds.at(-1).kind,'tornado')
 advance(.1);assert(s.eventStorm.v<first);assert.equal(s.eventStorm.power,3)
+assert(api.timing.left>550,'the funnel stays for about ten minutes')
 reset();assert(!s.eventStorm)
 select();choose();advance(2.55);assert.equal(quakes,1)
 advance(25);assert(!api.active&&$('eventLive').hidden)
@@ -242,6 +244,7 @@ reset();select();choose();advance(2.6)
 assert.equal(s.eventStorm.kind,5)
 const wall=s.eventStorm.wall
 advance(1);assert(s.eventStorm.wall<wall)
+assert(api.timing.left>600,'a called storm stands for more than ten minutes')
 reset();select()
 assert.equal(api.options()[api.index],'Meteor shower')
 api.pick(dry,msg=>assert.match(msg,/open terrain/),assert.fail)
