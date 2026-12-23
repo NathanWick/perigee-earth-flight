@@ -118,7 +118,7 @@ U identity(float *p){return U(p[0])+(U(p[1])<<16);}
 // A companion can walk on an upper floor or under the mansion roof.
 float ground(float x,float y){
  if(!active)return footing(x,y,terrainZ(x,y)+.6f);
- if(active[14]==-1)return active[13];
+ if(active[14]<0)return active[13];
  int owner=active[10];
  float floor=params[21];
  if(owner>=0){

@@ -196,6 +196,7 @@ const alpine=(()=>{
  const cacheStats={restored:0,sampled:0,patched:0}
  function surfaceEdit(before,x,y,r){
   if(!m||![before,x,y,r].every(Number.isFinite))return
+  if(typeof groundDetail!=='undefined')groundDetail.touched(before,x,y,r)
   const rev=m.worldRevision()
   for(const b of bands){
    const s=b.step
@@ -772,6 +773,7 @@ const alpine=(()=>{
    uniform highp sampler2D grass,rock,shadow,cuts,channels,forms;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
    uniform vec3 depthLens;
+   ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -812,6 +814,11 @@ const alpine=(()=>{
      float veil=airLayer*.000041*(1.-.75*clarity)*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
      fog=airLayer<0.?0.:1.-(1.-fog)/(1.+veil);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
+     if(detailMix.x>0.){
+      vec2 ray=vec2(delta.x/chartEast,delta.y);
+      vec4 close=detailGround(ray,max(length(dFdx(ray)),length(dFdy(ray))));
+      if(close.a>.002)col=mix(col,mix(close.rgb/close.a,haze,fog),close.a*detailMix.x);
+     }
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
       float layer=.10*sin(b*1.4)+.055*sin(b*4.)+.25*smoothstep(.81,.98,sin(b*.62));
@@ -1591,6 +1598,7 @@ const alpine=(()=>{
   gl.generateMipmap(gl.TEXTURE_2D)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.uniform1i(loc('channels'),4)
+  const closeGround=typeof groundDetail==='undefined'?null:groundDetail.attach(gl,m,loc,11,mobile)
   const tuning=loc('terrainTune'),waterLoc=loc('riverCentre[0]'),chartHeight=loc('chartHeight'),regional=typeof earthChart!=='undefined'?earthChart.upload(gl,5):null
   gl.uniform1i(loc('district'),5)
   const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
@@ -1735,6 +1743,7 @@ const alpine=(()=>{
    }
    if(ground){
     if(spans[8]>=0)picked=-1
+    if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)){valid=false;if(page)page.valid=false}
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil)
     drawMist(layer)
@@ -2357,6 +2366,7 @@ const alpine=(()=>{
   earthBoot.state.surfaceSize=w+' × '+h
   earthBoot.state.adaptive=adapt
   config[144]=earthBoot.state.level
+  m.fullDetail?.(earthBoot.state.fullDetail||2000)
   m.renderRange?.(earthBoot.state.range||1)
   m.detailRange?.(earthBoot.state.detailRange||1)
   m.treeRange?.(earthBoot.state.treeRange||1)
