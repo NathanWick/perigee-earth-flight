@@ -31,6 +31,14 @@ for(const behind of [[0,1],[1,0],[-.6,-.8]]){
  const p=filmPoint(shot,1,.5,plan.angle,plan.side)
  assert(p.x*behind[0]+p.y*behind[1]<0)
 }
+// A cliff behind the target turns the camera toward the open side.
+{
+ const wall=(x,y)=>y<0?1:0,plan=filmPlan(filmShots.place(1,12),{x:0,y:0,z:0},{floor:()=>0,blocked:()=>false,hidden:()=>false,wall})
+ for(let u=0;u<=1;u+=.1)assert(filmPoint(plan.shot,1,u,plan.angle,plan.side,plan.reach).y>-1)
+ // A ledge that hides the target from low angles gets the high move.
+ const ledge=filmPlan(filmShots.place(1,12),{x:0,y:0,z:0},{floor:()=>0,blocked:()=>false,hidden:(x,y,z)=>z<.6*Math.hypot(x,y),wall:()=>0})
+ assert(ledge.shot.lift>filmShots.place(1,12).lift)
+}
 
 const names='R HOME_LAT HOME_LON alpine earthStudio earthChart trail pad view unit toBasis notify $ innerWidth innerHeight performance document localStorage matchMedia'.split(' ')
 let now=0,reduced=false,herd=[]
