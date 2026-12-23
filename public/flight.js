@@ -77,7 +77,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=195':'world.js?v=195')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=229':'world.js?v=229')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  // A reduced climate field is enough for software flight. Copy once,
  // never transfer the engine's memory or send a survey per frame.

@@ -90,7 +90,7 @@ async function init(){
  if(navigator.hardwareConcurrency>=4&&(!navigator.deviceMemory||navigator.deviceMemory>=4) && typeof Worker==='function'){
   for(let i=0;i<2;i++){
    try{
-    let child=new Worker('world.js?terrain&v=195')
+    let child=new Worker('world.js?terrain&v=229')
     child.postMessage({coast:coastData,islands,rivers,climate:snowGrid,forms,stone,range,vapor,uplands,valleys})
     child.onerror=()=>{pool=pool.filter(v=>v!==child);child.terminate()}
     pool.push(child)

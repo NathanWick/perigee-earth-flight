@@ -1080,7 +1080,48 @@ const fieldcraft=(()=>{
  }
  const dynamics=shop&&typeof timberPhysics==='function'?timberPhysics(geo,shop,beams,()=>m,saveMotion,list=>{
   if(rafts?.afloat(list))forge.campEdit(...list[0].ids,[13,list.length],234)
- },near=>typeof companions!=='undefined'?companions.timberBodies?.(near):null):null
+ },near=>[...(typeof companions!=='undefined'&&companions.timberBodies?.(near)||[]),
+  ...(typeof buggy!=='undefined'&&buggy.bodies?.(near)||[])]):null
+ // What a vehicle can run into. A joined, fitted or loaded piece belongs to
+ // a build and holds. A single log lying free gives way.
+ function hullTimber(x,y,range,z){
+  const list=[]
+  for(const t of beams.values()){
+   if(t.stage!==3||t.board||t.rig||t.loose||lifted(t))continue
+   const p=t.pose,r=range+p[6]+(p[12]||0)
+   if(Math.min(p[0],p[3])>x+r||Math.max(p[0],p[3])<x-r||Math.min(p[1],p[4])>y+r||Math.max(p[1],p[4])<y-r||
+      Math.min(p[2],p[5])>z+r+4||Math.max(p[2],p[5])<z-r)continue
+   list.push(t)
+  }
+  return list
+ }
+ function looseTimber(t){
+  if(!dynamics||scope()||t.group||t.item||t.hinge||t.control||t.rig||t.board||t.stock||!t.placed||t.stage!==3)return false
+  const p=t.pose,axis=geo.unit(geo.span(p))
+  if(Math.abs(axis[2])>.5)return false
+  if(t.bearing?.pose===p&&t.bearing.count===beams.size&&t.bearing.until>s.time)return t.bearing.free
+  let free=true
+  const size=p[6]+(p[12]||0)
+  for(const o of beams.values()){
+   if(o===t||o.stage!==3)continue
+   const q=o.pose,r=size+q[6]+(q[12]||0)+.05
+   if(q[2]+q[5]<=p[2]+p[5]||Math.min(q[2],q[5])>Math.max(p[2],p[5])+r||
+      Math.min(q[0],q[3])>Math.max(p[0],p[3])+r||Math.max(q[0],q[3])<Math.min(p[0],p[3])-r||
+      Math.min(q[1],q[4])>Math.max(p[1],p[4])+r||Math.max(q[1],q[4])<Math.min(p[1],p[4])-r)continue
+   if(geo.touching(p,q,.035)){free=false;break}
+  }
+  t.bearing={pose:p,count:beams.size,until:s.time+.5,free}
+  return free
+ }
+ function driveOver(t,x,y,z,line,rise){
+  const p=t.pose,axis=geo.unit(geo.span(p)),{axes,extent}=geo.bounds(p)
+  const tall=extent([0,0,1])-.5*Math.abs(p[5]-p[2])
+  const top=Math.abs(axis[2])>.6?Math.max(p[2],p[5]):z+tall
+  if(top<=line+rise)return true
+  // A sloping deck lifts the nose before it lifts the wheels.
+  return !!p[12]&&Math.abs(axes[2][2])>.72&&Math.abs(axes[2][2])<.997&&top<=line+1.15
+ }
+ const strikeTimber=(t,...hit)=>looseTimber(t)?dynamics.strike(t,...hit):null
  // Wake the changed members and anything they were supporting. Keep
  // unrelated saved structures asleep, even after a full journal replay.
  function prepareWood(x,y,z,op){
@@ -6215,7 +6256,7 @@ const fieldcraft=(()=>{
    if(['Grass','Sand','Soil','Snow'].includes(name))return name+' · Use laser 9'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to mine':'Craft pickaxe in backpack')
-  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
+  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!carrying()||focus?.stage===3},ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
   get fireRange(){
    // Reuse the visible light shortlist, bounded to four nearest fixtures.

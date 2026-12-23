@@ -2628,6 +2628,7 @@ const alpine=(()=>{
  function deflect(q,dx,dy){
   const [x,y]=local(q)
   if(typeof fieldcraft!=="undefined"&&fieldcraft.timberBlock)[dx,dy]=fieldcraft.timberBlock(q,x,y,dx,dy)
+  if(!q.rover&&typeof buggy!=='undefined'&&buggy.block)[dx,dy]=buggy.block(q,x,y,dx,dy)
   if(q.walk&&!q.rover&&m.oreBlock&&m.contactSites&&m.contactStamp&&Math.hypot(dx,dy)>0)
    [dx,dy]=stoneStep(q,x,y,dx,dy)
   if(m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
