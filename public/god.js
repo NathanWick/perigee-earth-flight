@@ -895,7 +895,9 @@ globalThis.godMode=(()=>{
    }
   }
   updateWater()
+  globalThis.divine?.begin()
   draw();present()
+  globalThis.divine?.end()
  }
  function padInput(edge,btn,x,y,dt,turn=0,look=0){
   if(!usingPad){usingPad=true;guide()}
@@ -1553,7 +1555,7 @@ globalThis.godMode=(()=>{
   if(editing&&tool<3&&!dial()&&!placesOpen&&!incoming&&!(tool===2&&forge.mapGrade.picking)){
    globalThis.instruments?.mapPreview?.(m,...center(),sizes[radius],44+tool,tool===2?forge.mapGrade.cm:null,project)
   }
-  if(editing&&!dial()&&!placesOpen)globalThis.divine?.draw(p,tool===6?globalThis.worldEvents?.options()[index()]:brushes[tool][0],sizes[radius],tilt)
+  if(editing&&!dial()&&!placesOpen)globalThis.divine?.draw(p,tool===6?globalThis.worldEvents?.options()[index()]:brushes[tool][0],tilt)
   if(!editing&&!p.body)globalThis.highways?.overlay(ctx,project,ox,oy,p,W,H)
   const looking=reveal&&!placesOpen&&$('playHere').hidden
   $('godTarget').hidden=!looking
