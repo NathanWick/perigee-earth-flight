@@ -102,10 +102,17 @@ const playMenu=(()=>{
  let selected=0,level=3,category='All',cards=[]
  let activePage=''
  const parent={kitsPage:'optionsPage',pilotPage:'optionsPage',editPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
+ // Travel, World and On foot live on the L1 + R1 or Tab wheel. Touch has no
+ // wheel, and trips block it, so their menu cards remain there.
+ function wheelReady(){
+  return !s.trip&&!s.homing&&!s.exitHop&&
+   (pad.using||!matchMedia('(hover:none) and (pointer:coarse)').matches)
+ }
  function back(){
   if(!activePage)return false
   if(activePage==='optionsPage'&&settingsReturn){menu(false);return true}
   const from=activePage
+  if((from==='worldTools'||from==='gearPage')&&wheelReady()){menu(false);return true}
   page(parent[from]||'')
   dialog.querySelector('[data-page="'+from+'"]')?.focus()
   return true
@@ -375,7 +382,9 @@ const playMenu=(()=>{
   $('gearTitle').textContent=foot?'On foot':s.walk?'Camera':'Flight'
   $('gearLabel').textContent=foot?'Tools & companions':'Pilot controls'
   $('gearAbout').textContent=foot?'Tools & companions':s.walk?'Change view':'Pilot controls'
-  $('gearTitle').parentElement.hidden=!!s.trip
+  const wheel=wheelReady()
+  $('padTravel').hidden=$('worldCard').hidden=wheel
+  $('gearTitle').parentElement.hidden=wheel||!!s.trip
   $('gearTitle').parentElement.classList.toggle('pilotCard',!foot)
   if(typeof waterLab!=='undefined'){$('waterMenu').hidden=!here;waterLab.display()}
   $('menuLand').textContent=$('autoText').textContent

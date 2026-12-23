@@ -1,10 +1,9 @@
 #menu #menuLinks #openCinema{color:#ffe09c}
-#menu #menuLinks:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}
+#menu #menuLinks:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
 #menu #menuLinks button{flex-direction:column;gap:6px;min-width:0;font-size:13px;white-space:nowrap}
 @media(max-width:440px){
  #menu #menuLinks:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
  #menu #menuLinks button{flex-direction:row}
- #menu #menuLinks #openCinema{grid-column:1/-1}
 }
 #film{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;color:#faf5ec;background:#05050a;padding:0;border:0;font:16px Space,system-ui;overflow:hidden;margin:0}
 #film[open]{display:grid;place-items:center}

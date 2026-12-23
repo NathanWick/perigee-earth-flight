@@ -1,10 +1,10 @@
-#menu #quickOptions #worldButton{grid-column:1/-1;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:11px 16px}
+#menu #quickOptions :is(#settingsButton,#worldButton){grid-column:1/-1;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:11px 16px}
 #menu #quickOptions #accountButton{grid-column:1/-1;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:11px 16px}
-#accountButton[hidden]{display:none!important}
+#menu #quickOptions :is(#padTravel,.scenic)[hidden],#accountButton[hidden]{display:none!important}
 #accountButton small{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#94dfdf;font-size:13px}
 #accountButton span{font:22px/1 Inter}
-#worldButton small{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#94dfdf;font-size:13px}
-#worldButton span{font:22px/1 Inter}
+:is(#settingsButton,#worldButton) small{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#94dfdf;font-size:13px}
+:is(#settingsButton,#worldButton) span{font:22px/1 Inter}
 #worldFiles:not([hidden]){display:grid;gap:12px;font:14px/1.45 Inter;color:#c1d4df}
 #worldCard,#worldPrompt{padding:16px;border:1px solid #40636e;border-radius:15px;background:linear-gradient(115deg,#113441,#112330)}
 #worldCard>strong{font:23px Space;display:block;color:#f4fbff;margin:6px 0 3px;overflow-wrap:anywhere}
