@@ -2,6 +2,7 @@
 // as field timber. A two-metre spatial index selects candidates only. Its
 // cell boundaries never participate in drawing, aiming or player contact.
 namespace framewood {
+namespace fittings {void settle();void clear();}
 constexpr int base=65536,capacity=32768,stride=224,rows=112,links=245760;
 // Generated buildings collapse as a unit, including the proxy, roof and
 // interior. Bound actual member footprints as each plan is emitted. Handles
@@ -35,17 +36,19 @@ struct Timber {
  V a,b,axis,side,normal,center;
  float length,w,t;
  U bark,tint;
- int style; // 0 shaft, 1 post, 2 board, 3 roof, 4 spindle, 5 detail
+ int style; // 0 shaft, 1 post, 2 board, 3 roof, 4 spindle, 5 furnishing, 6 door leaf, 7 pane
  bool removed;
  mutable bool hit;
  unsigned short lot;
  mutable U checked;
+ bool away; // its host is gone, or a player has built here (fittings.h)
  void attach(int id,float dx,float dy){
   lot=id;
   if(id)lots[id].include(center,dx,dy);
  }
  bool lost()const{
-  if(removed||!damage::count)return removed;
+  if(removed||away)return true;
+  if(!damage::count)return false;
   if(lot)return lots[lot].lost();
   // Standalone sections (road paint, lamps, etc.) stay local.
   if(checked!=impactRevision){
@@ -86,12 +89,12 @@ struct Timber {
  }
 };
 Timber parts[capacity];
-int total,townEnd,entries,head[stride*rows],next[links],member[links];
+int total,townEnd,parkEnd,entries,head[stride*rows],next[links],member[links];
 bool complete;
 // Local preview only. The actual part stays in the world until Place.
 int held=-1;
 API(previewStock) void previewStock(int id){held=id>=base&&id<base+total?id-base:-1;}
-void reset(){held=-1;nextLot=1;activeLot=0;complete=false;total=townEnd=entries=0;memset(head,0,sizeof head);}
+void reset(){held=-1;nextLot=1;activeLot=0;complete=false;total=townEnd=parkEnd=entries=0;fittings::clear();memset(head,0,sizeof head);}
 int slot(int x,int y){return U(x)<stride&&U(y)<rows?x+y*stride:-1;}
 int nearby(float x,float y){
  int k=slot(fl(x*.5f)+32,fl(y*.5f)+56);
@@ -99,7 +102,9 @@ int nearby(float x,float y){
  while(link&&parts[member[link]].lost())link=next[link];
  return link;
 }
-int add(V a,V b,float w,float t,V side,U bark,U tint,int style){
+// A door leaf turns about its hinge. `reach` lists it in every cell it can
+// pass through, so its pose may change without touching the index.
+int add(V a,V b,float w,float t,V side,U bark,U tint,int style,float reach=0){
  V f=b-a;float len=root(dot(f,f));
  if(total>=capacity||len<.005f)return -1;
  f=f*(1/len);
@@ -109,6 +114,7 @@ int add(V a,V b,float w,float t,V side,U bark,U tint,int style){
  q={a,b,f,cross(n,f),n,c,len,w,t,bark,tint,style,false};
  float dx=q.extent({1,0,0})+.002f,dy=q.extent({0,1,0})+.002f;
  q.attach(activeLot,dx,dy);
+ dx=mx(dx,reach);dy=mx(dy,reach);
  for(int i=fl((c.x-dx)/2);i<=fl((c.x+dx)/2);i++)
   for(int j=fl((c.y-dy)/2);j<=fl((c.y+dy)/2);j++){
    int k=slot(i+32,j+56);
