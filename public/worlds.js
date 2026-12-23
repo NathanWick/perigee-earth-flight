@@ -24,6 +24,7 @@ globalThis.worlds=(()=>{
   return blocks
  }
  function resumeWater(blocks){
+  globalThis.eventWatch?.release()
   if(!blocks)return
   const m=alpine.hydro()
   for(let k=0;k<8;k++){

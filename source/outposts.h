@@ -41,28 +41,33 @@ void render(){
     if(close&&!fallen)boot.z=legSupport(boot.x,boot.y,z,.19f)+.102f+swing*swing*.165f;
     V hip=pos(.02f*gait+j*.025f*pace,j*.118f+sway,.865f+bob*.77f);
     V knee=mix(boot,hip,.49f)+axisX*(.055f+.105f*swing+.126f*duck);
-    rod(hip,knee,.127f,.094f,night,7);
-    rod(knee,boot,.099f,.086f,night,6);
-    oval(boot,{.177f,.112f,.105f},sole,7);
-    if(close){
-     oval(knee,{.102f,.093f,.101f},night,6);
-     oval(boot-axisZ*.062f,{.175f,.11f,.04f},night,7);
-     rod(mix(boot,knee,.22f),mix(boot,knee,.41f),.107f,.103f,coat,7);
-    }
+    // Heel down first, roll across the sole, then push off the toe.
+    float roll=grove::bootRoll(.34f*j*pace-.01f,fallen?0:sat(gait*1.4f));
+    V toe=norm(axisX)*cos1(roll)+norm(axisZ)*sin1(roll),shin=norm(knee-boot);
+    if(roll<0)boot=boot+axisZ*(-.13f*sin1(roll));
+    int sides=close?10:7;
+    figure::limb(hip,knee,axisX,.129f*grow,.096f*grow,1.03f,0,night,night,sides);
+    figure::limb(knee,boot,axisX,.098f*grow,.083f*grow,1.05f,-.006f*grow,night,night,sides);
+    V side=norm(axisY);
+    figure::boot(boot+axisZ*.022f,toe,norm(cross(toe,side)),side,1.12f*grow,sole,night,mix(sole,coat,.22f));
+    if(close)rod(boot+shin*(.092f*grow),boot+shin*(.168f*grow),.111f*grow,.106f*grow,coat,10);
     float raise=mx(lift,j>0?signal:0);
     V arm=pos(.015f-j*.044f*pace,j*.211f+sway,1.284f+bob+.044f*raise);
     V elbow=pos(.013f-pace*.132f*j,(.30f+.155f*raise)*j,1.074f+bob+.245f*raise);
     V hand=pos(.113f-pace*.276f*j,.321f*j,.872f+bob+.045f*pace*pace);
     hand=hand+axisY*(j*brace*.18f)+axisZ*(brace*.17f);
     hand=mix(hand,pos(.145f+.072f*cos1(t*7),(.47f+signal*.125f*sin1(t*7))*j,1.59f+bob+.043f*cos1(t*14)),raise);
-    rod(arm,elbow,.124f,.093f,coat,8);
-    rod(elbow,hand,.096f,.078f,coat,7);
-    if(close){
-     oval(elbow,{.09f,.095f,.093f},coat,6);
-     rod(mix(elbow,hand,.53f),mix(elbow,hand,.72f),.096f,.09f,cream,7);
-     oval(hand+axisX*.063f+axisZ*.04f,{.052f,.05f,.061f},night,5);
+    figure::limb(arm,elbow,axisY*float(j),.121f*grow,.091f*grow,1.02f,0,coat,coat,sides);
+    figure::limb(elbow,hand,axisY*float(j),.092f*grow,.070f*grow,1.04f,0,coat,coat,sides);
+    if(close)rod(mix(elbow,hand,.62f),mix(elbow,hand,.82f),.087f*grow,.083f*grow,cream,10);
+    const figure::Glove mitten={night,mix(night,scarf,.35f),scarf,1.5f*grow,d<7};
+    V reach=norm(hand-elbow);
+    if(j==1&&guard)figure::grip(hand,axisX*.54f+axisZ*.28f,elbow,.040f*grow,-j,mitten);
+    else{
+     // Waving turns the palm to the visitor and opens the fingers.
+     V palm=norm(axisY*(-.9f*j)*(1-raise)+axisX*(raise*1.2f-.15f));
+     figure::open(hand+reach*(.05f*grow),reach,palm,mix(.5f,.06f,raise),-j,mitten);
     }
-    oval(hand,{.101f,.092f,.114f},night,7);
     if(j==1&&guard)rod(hand,hand+axisX*.54f+axisZ*.28f,.046f,.008f,trim,5);
    }
    oval(pos(0,0,1.10f+bob),{.235f,.276f,.37f},coat,10);
@@ -72,7 +77,9 @@ void render(){
     oval(pos(-.285f,0,1.13f+bob),{.086f,.198f,.219f},coat,7);
     rod(pos(0,0,.90f+bob),pos(0,0,.973f+bob),.249f,.263f,sole,10);
     oval(pos(.243f,0,.94f+bob),{.032f,.069f,.047f},trim,6);
-    rod(pos(.217f,0,1.011f+bob),pos(.148f,0,1.37f+bob),.018f,.012f,cream,5);
+    // The zip follows the curve of the chest.
+    rod(pos(.234f,0,.99f+bob),pos(.226f,0,1.2f+bob),.014f,.013f,cream,5);
+    rod(pos(.226f,0,1.2f+bob),pos(.186f,0,1.34f+bob),.013f,.012f,cream,5);
     oval(pos(.194f,-.11f,1.214f+bob),{.031f,.064f,.063f},night,7);
     oval(pos(.216f,-.116f,1.221f+bob),{.016f,.041f,.041f},scarf,6);
     rod(pos(-.18f,.108f,1.407f+bob),pos(-.39f,.132f,1.23f+bob+.047f*breath),.074f,.046f,scarf,5);

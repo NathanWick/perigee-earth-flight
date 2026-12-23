@@ -63,7 +63,7 @@ void reclaim(){
 // No hydraulic work bit for damp soil. Once transport sleeps, a calendar
 // jump can consume the whole remaining interval in one pass.
 API(ageFloodSoil) void ageSoil(double seconds){
- if(!on||!(seconds>0)||(!checkFilms&&!drying&&!awake))return;
+ if(!on||(paused&Floods)||!(seconds>0)||(!checkFilms&&!drying&&!awake))return;
  soilClock+=seconds;
  if(soilClock<((checkFilms||awake)?15:900))return;
  float elapsed=soilClock;soilClock=0;
