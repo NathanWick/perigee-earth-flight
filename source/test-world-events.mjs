@@ -222,8 +222,9 @@ assert(api.active&&globalThis.wildfire.burning>20,'trees carry the fire outwards
 assert(changes>old&&changes<=old+24,'burnt ground is saved in batches')
 assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'),'a growing fire feeds smoke')
 s.rain=1;assert.throws(()=>{for(let i=0;i<160;i++)advance(.25)},/Rain/);advance(1.1);assert(!api.active);s.rain=0
-air.step(180,s,m)
-assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=180),'quenching does not erase downwind smoke')
+// The smallest smoke lives 79 seconds, a forest fire's seven minutes.
+air.step(45,s,m)
+assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=45),'quenching does not erase downwind smoke')
 reset();choose([415,100]);for(let i=0;i<24;i++)advance(.5)
 assert.equal(changes>0&&globalThis.wildfire.burning,0,'bare ground has nothing to burn')
 advance(12);advance(12);assert(!api.active)
