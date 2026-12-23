@@ -657,9 +657,10 @@ function expeditionHUD(){
   const b=s.rover
   if(b.sub)$('summit').textContent=submarine.readout()
   const motion=b.sub?'':b.toppled?' · Rolled over':b.beached?(pad.using?pad.legend(' · RT push'):' · W push'):!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
-  $('zone').textContent=(b.sub?'Submarine · ':b.ski?'Jet ski · ':b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up')+' · ':b.roadster?'Roadster · ':'Cybertruck · ')+Math.round(s.v*3.6)+' km/h'+(b.grapple?' · Grapple':'')+motion
+  $('zone').textContent=(b.sub?'Submarine · ':b.ski?'Jet ski · ':b.leveler?'Ground leveler · Blade '+(b.plow?'down':'up')+' · ':b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up')+' · ':b.roadster?'Roadster · ':'Cybertruck · ')+Math.round(s.v*3.6)+' km/h'+(b.grapple?' · Grapple':'')+motion
  }
  else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
+ buggy.levelCard?.()
  const airborne=!!(foot&&s.wings)
  $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
  const lower=airborne||s.riding?'Down':s.ducking?'Stand':'Crouch',dive=$('diveSwitches')
