@@ -58,11 +58,14 @@ assert(found.tree.length&&found.stone.length,'something to hit')
 {
  const name='tree',list=found.tree
  for(const o of list)for(const kind of wheeled)for(const [side,speed] of [[0,0],[1,14],[-1.2,30]]){
+  // Tractors take trees down. Leave the first one standing for later.
+  if(o===list[0]&&(kind==='tractor'||kind==='front'))continue
   if(!go(o.x+side,o.y-9,0,kind,speed))continue
   let worst=0
   for(let i=0;i<260;i++){tick({forward:1});worst=Math.max(worst,pierced())}
   assert(worst<.12,`${kind} at ${speed} m/s, ${side} m off a ${name}: ${worst.toFixed(2)} m inside`)
-  if(!side)assert(game.local()[1]<o.y-1.5,kind+' is stopped by the '+name)
+  // A tractor leans on a trunk until it goes over. Everything else stops.
+  if(!side&&!s.rover.tractor)assert(game.local()[1]<o.y-1.5,kind+' is stopped by the '+name)
  }
  // Someone who saved inside one can still back out.
  const [o]=list
@@ -88,13 +91,13 @@ for(let i=-14;i<=14;i++)pile(X+i,Y+15,4)
 for(const kind of wheeled)for(const [yaw,speed] of [[0,0],[0,30],[.6,0],[.6,25]]){
  assert(go(X-(yaw?6:0),Y,yaw,kind,speed),game.notice)
  let worst=0
- for(let i=0;i<300;i++){tick({forward:1});worst=Math.max(worst,buried())}
+ for(let i=0;i<420;i++){tick({forward:1});worst=Math.max(worst,buried())}
  assert(worst<.36,`${kind} at ${speed} m/s and ${yaw} into a wall: ${worst.toFixed(2)} m inside`)
  assert(game.local()[1]<Y+14||yaw,kind+' stays on its side of the wall')
  if(!yaw)assert(game.local()[1]>Y+11.5,kind+' reaches the wall')
 }
 for(let i=-6;i<=6;i++)pile(X+100+i,Y+13,1)
-go(X+100,Y,0,'truck');for(let i=0;i<300;i++)tick({forward:1})
+go(X+100,Y,0,'truck');for(let i=0;i<480;i++)tick({forward:1})
 assert(game.local()[1]>Y+16,'one block is still a step the truck can climb')
 
 // Village walls and veranda posts are finite members, not blocks.

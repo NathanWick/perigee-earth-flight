@@ -1,0 +1,133 @@
+// One thing becomes many. Any actor can split into separate bodies or launch
+// one: a wreck sheds its wheels today, and an animal could bear young or a
+// ship drop cargo through the same calls. A piece is a free rigid body with
+// its own mass, shape and spin. It meets the ground, trunks and vehicles, then
+// sleeps. Pieces last for the session and are never saved.
+// Metres, kilograms, seconds. Axes are chart east, chart north and up.
+const pieces=(()=>{
+ const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=24,row=20,step=1/60
+ const list=[]
+ let lag=0,buffer
+ // Half length, half width, half height. A round shape also touches the
+ // ground around its rim. Size and look agree with source/pieces.h.
+ const shapes={
+  wheel:{id:1,half:[.5,.19,.5],round:true,mass:38,noise:'land'},
+  hood:{id:2,half:[.57,.97,.05],mass:22,noise:'latch'},
+  bumper:{id:3,half:[.16,1,.2],mass:19,noise:'latch'},
+  door:{id:4,half:[.5,.06,.42],mass:34,noise:'latch'},
+  engine:{id:5,half:[.36,.4,.3],mass:190,noise:'land'},
+  shard:{id:6,half:[.22,.16,.03],mass:3,noise:'spark'},
+  tailgate:{id:7,half:[.05,.87,.27],mass:26,noise:'latch'}
+ }
+ const corners=h=>[-1,1].flatMap(a=>[-1,1].flatMap(b=>[-1,1].map(c=>[a*h[0],b*h[1],c*h[2]])))
+ const rim=h=>[-1,1].flatMap(b=>Array.from({length:10},(_,i)=>[h[0]*Math.cos(i*Math.PI/5),b*h[1],h[0]*Math.sin(i*Math.PI/5)]))
+ for(const p of Object.values(shapes)){
+  const [a,b,c]=p.half.map(n=>(2*n)**2)
+  p.points=p.round?rim(p.half):corners(p.half)
+  // Gyration about forward, right and up.
+  p.k=p.round?[a/16+b/12,a/8,a/16+b/12]:[(b+c)/12,(a+c)/12,(a+b)/12]
+  p.k=p.k.map(n=>Math.max(n,.004))
+  p.reach=Math.hypot(...p.half)
+ }
+ // A parent gives its place, axes (forward, right, up), velocity and turning
+ // rate, all in the chart. The child starts with the motion of the spot it
+ // sat on, plus its own kick. `born` runs once, as soon as it lies still, so
+ // a piece can turn into any other actor there.
+ // Without a parent it starts at a place in the chart: north, east, up.
+ const nowhere={position:[0,0,0],velocity:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]]}
+ function launch(parent,{shape,at=[0,0,0],velocity=[0,0,0],spin=[0,0,0],size=1,paint=0,style=0,axes,born}){
+  const kind=shapes[shape]
+  if(!kind||typeof physicalBodies==='undefined')return
+  parent??=nowhere
+  const {cross}=physicalBodies,[f,r,u]=parent.axes
+  const out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2])
+  const arm=out(at),swing=cross(parent.spin||[0,0,0],arm),kick=out(velocity)
+  const piece={shape,kind,size,paint,style,born,parent:parent.id,p:parent.position.map((n,i)=>n+arm[i]),
+   v:parent.velocity.map((n,i)=>n+swing[i]+kick[i]),w:out(spin).map((n,i)=>n+(parent.spin?.[i]||0)),
+   axes:(axes||parent.axes).map(a=>[...a]),k:kind.k.map(n=>n*size*size),points:kind.points.map(q=>q.map(n=>n*size)),
+   mass:kind.mass*size**3,age:0,still:0,clear:.35,asleep:false}
+  if(list.length>=most){
+   // The oldest sleeping piece makes room.
+   const i=list.findIndex(q=>q.asleep);list.splice(Math.max(0,i),1)
+  }
+  list.push(piece)
+  return piece
+ }
+ const split=(parent,parts)=>parts.map(p=>launch(parent,p)).filter(Boolean)
+ function advance(q,dt,m,near,cars){
+  q.age+=dt;q.clear-=dt
+  const g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>m.footing(a,b,c+.3)
+  const e=(ground(x+.3,y,z)-ground(x-.3,y,z))/.6,n=(ground(x,y+.3,z)-ground(x,y-.3,z))/.6
+  const steep=Math.hypot(e,n)>2,k=steep?1:1/Math.hypot(1,e,n)
+  const before=q.v[2],old=[x,y]
+  const {hits,wall}=physicalBodies.rigid(q,dt,q.points,ground,steep?[0,0,1]:[-e*k,-n*k,k],q.kind.round?.5:.85,g)
+  // Light parts are slowed by the air, and all of them dig into soft ground.
+  const drag=Math.exp(-dt*(.5*Math.hypot(...q.v)/q.kind.mass+(hits.length?q.kind.round?.45:.9:0)))
+  for(let i=0;i<3;i++)q.v[i]*=drag
+  if(wall){q.p[0]=old[0];q.p[1]=old[1];q.v[0]*=-.25;q.v[1]*=-.25}
+  // Trunks and boulders turn it back.
+  const reach=q.kind.reach*q.size*.7
+  for(const o of near(q)){
+   const a=q.p[0]-o.x,b=q.p[1]-o.y,d=Math.hypot(a,b)||1,r=o.r+reach
+   if(d>=r||q.p[2]>o.z+o.h||q.p[2]<o.z-.5)continue
+   const into=-(q.v[0]*a+q.v[1]*b)/d
+   q.p[0]+=a/d*(r-d);q.p[1]+=b/d*(r-d)
+   if(into>0){q.v[0]+=a/d*into*1.25;q.v[1]+=b/d*into*1.25}
+  }
+  // A vehicle kicks a light piece aside. A new piece first clears its parent.
+  if(q.clear<0)for(const c of cars){
+   const [f,l]=c.hull.local(q.p[0],q.p[1]),a=c.hull.length+reach-Math.abs(f),b=c.hull.width+reach-Math.abs(l)
+   if(a<=0||b<=0||q.p[2]>c.hull.top(0,0)+reach)continue
+   const side=b<a?1:0,s=Math.sign(side?l:f)||1,h=c.hull
+   const nx=side?s*h.cos:s*h.sin,ny=side?-s*h.sin:s*h.cos,d=Math.min(a,b,.12)
+   q.p[0]+=nx*d;q.p[1]+=ny*d
+   const into=(c.velocity[0]-q.v[0])*nx+(c.velocity[1]-q.v[1])*ny
+   if(into>0){q.v[0]+=nx*into*1.1;q.v[1]+=ny*into*1.1;q.v[2]+=Math.min(2.4,into*.16);q.asleep=false}
+  }
+  const wet=m.waterDepth?.(q.p[0],q.p[1])||0
+  if(wet>.3&&q.p[2]<m.terrainLevel(q.p[0],q.p[1]))for(let i=0;i<3;i++){q.v[i]*=Math.exp(-2.2*dt);q.w[i]*=Math.exp(-2*dt)}
+  if(hits.length&&before<-2.4&&q.age-(q.rang??-1)>.3){
+   q.rang=q.age
+   if(typeof trailSound==='function'&&typeof s!=='undefined'){
+    const [a,b]=alpine.local(s);trailSound(q.kind.noise,.8+.3*Math.random(),Math.hypot(a-q.p[0],b-q.p[1]))
+   }
+  }
+  const speed=Math.hypot(...q.v),turn=Math.hypot(...q.w)
+  q.still=hits.length&&speed<.22&&turn<.5?q.still+dt:0
+  if(q.still>.4||q.age>25&&hits.length&&speed<1){
+   q.asleep=true;q.v.fill(0);q.w.fill(0);q.revision=m.worldRevision?.()
+   const born=q.born;q.born=null
+   if(born?.({position:[...q.p],axes:q.axes})===true)q.gone=true
+  }
+ }
+ function tick(dt){
+  if(!list.length)return
+  lag=Math.min(.1,lag+dt)
+  if(lag<step)return
+  const m=alpine.hydro(),kit=typeof fieldcraft==='undefined'?null:fieldcraft
+  if(!m)return
+  const revision=m.worldRevision?.(),awake=list.filter(q=>!q.asleep||q.revision!==revision)
+  const cars=typeof buggy==='undefined'?[]:buggy.movers?.()||[]
+  // A sleeping piece only wakes for a vehicle on the move beside it.
+  for(const q of list)if(q.asleep&&cars.some(c=>c.speed>.4&&Math.hypot(c.hull.x-q.p[0],c.hull.y-q.p[1])<c.hull.reach+1)){q.asleep=false;q.still=0;awake.push(q)}
+  const near=q=>{
+   if(!kit?.columns)return []
+   if(!q.site||Math.hypot(q.site.x-q.p[0],q.site.y-q.p[1])>1.5)q.site={x:q.p[0],y:q.p[1],items:kit.columns(q.p[0],q.p[1],3).filter(o=>o.h>.3)}
+   return q.site.items
+  }
+  while(lag>=step){
+   lag-=step
+   for(const q of new Set(awake))if(!q.asleep||q.revision!==revision){q.asleep=false;advance(q,step,m,near,cars)}
+  }
+  for(let i=list.length;i--;)if(list[i].gone||!list[i].p.every(Number.isFinite))list.splice(i,1)
+ }
+ function draw(m,x,y){
+  if(!m.pieceRows)return
+  if(!buffer||buffer.buffer!==m.memory.buffer)buffer=new Float32Array(m.memory.buffer,m.pieceRows(),1+row*shown)
+  const near=list.map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<260**2).sort((a,b)=>a[0]-b[0]).slice(0,shown)
+  buffer[0]=near.length
+  near.forEach(([,q],i)=>buffer.set([q.kind.id,q.p[0]-x,q.p[1]-y,q.p[2],...q.axes[0],...q.axes[1],q.size,q.paint,q.style],1+row*i))
+ }
+ return {shapes,launch,split,tick,draw,clear(){list.length=0;lag=0},get list(){return list}}
+})()
+globalThis.pieces=pieces
