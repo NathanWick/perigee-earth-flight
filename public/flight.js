@@ -622,7 +622,7 @@ function draw(){
  globalThis.worldEvents?.exposure?.(fresh)
  globalThis.instruments?.begin()
  forge.draw(fresh);flightDeck.draw(fresh)
- alpine.drawDust?.(fresh)
+ alpine.bootGrains?.(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  alpine.suitLayer(fresh,alpha,ctx,W,H)
  // A photo keeps the scene and the weather, without labels or the HUD.

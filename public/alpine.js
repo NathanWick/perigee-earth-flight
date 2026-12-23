@@ -2392,7 +2392,7 @@ const alpine=(()=>{
   const turn=facing==null?0:facing-p.yaw
   return {hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn,crouch:(p.crouch||0)/crouchDrop}
  }
- function drawDust(p){
+ function bootGrains(p){
   const dust=globalThis.bootDust
   if(!dust?.grains.length||p.mirror||p.mapPose||p.h>60||(p.body||0)!==(globalThis.groundId||0))return
   const [x,y]=local(p)
@@ -3144,5 +3144,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,drawDust,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
 })()
