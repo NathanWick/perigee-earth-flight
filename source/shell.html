@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=277">
+<link rel="stylesheet" href="./play.css?v=279">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=271"><link rel="stylesheet" href="./workbench.css?v=271">
 <link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=277">
@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="./phone.css?v=253"><link rel="stylesheet" href="./pocket.css?v=238">
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
+<link rel="stylesheet" href="./games.css?v=279">
 <link rel="stylesheet" href="./instruments.css?v=195">
 <link rel="stylesheet" href="./button-labels.css?v=267">
 </head>
@@ -220,6 +221,7 @@
  <div data-action="groupWorld" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="31" cy="14" r="10" fill="#ffd572"/><path fill="#7498b1" d="M2 39 20 8 32 26 37 20 47 39Z"/><path fill="#f5fbff" d="M11 23 20 8 29 22 22 20 19 24 16 20Z"/><path fill="#68cb90" d="M4 39 19 33 36 35 44 41 7 43Z"/><path fill="#319973" d="M31 38 35 31 32 31 38 21 44 31 41 31 46 38Z"/></g></svg><span>World</span></div>
  <div data-action="groupClock" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#ffe19a" stroke="#122536" stroke-width="2"/><circle cx="24" cy="24" r="17" fill="#fff5db"/><path d="M24 11v13l10 5" fill="none" stroke="#233d57" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="3" fill="#e67142"/></svg><span>Time</span></div>
  <div data-walk data-action="craft" data-kind="craft"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#b87549" d="M5 32 14 25 33 30 35 43 26 45 26 38 13 35 13 40 5 39Z"/><path fill="#f1b26c" d="M2 23 17 17 46 24 31 32 2 27Z"/><path fill="#a85833" d="M31 32 46 24 46 30 31 37Z"/><path fill="#ffda84" d="M15 29 24 11 29 14 20 31Z"/><path fill="#c4e7f9" d="M17 5 32 9 40 20 33 17 28 18 21 13 16 14 12 11Z"/></g></svg><span>Crafting</span></div>
+ <div data-walk data-action="games" data-kind="games"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round"><path fill="#ffd572" d="M13 5H35V17Q35 29 24 30 13 29 13 17Z"/><path fill="none" stroke="#ffd572" stroke-width="4" d="M13 9H5Q5 20 14 21M35 9H43Q43 20 34 21"/><path fill="#ff9d5c" d="M21 29H27V37H21Z"/><path fill="#5d8fe0" d="M13 36H35V44H13Z"/></g><path fill="#fff5db" d="m24 9 2.2 4.6 5 .6-3.7 3.4 1 5L24 20l-4.500 2.600 1-5-3.700-3.400 5-.600Z"/></svg><span>Games</span></div>
  <div data-walk data-action="lessons" data-kind="learn"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round"><path fill="#ffda84" d="M11 23V34Q24 43 37 34V23Z"/><path fill="#5d8fe0" d="M24 7 46 18 24 29 2 18Z"/></g><path fill="none" stroke="#ffe98f" stroke-width="3" stroke-linecap="round" d="M42 20V34"/><circle cx="42" cy="37" r="3.4" fill="#ff9d5c"/></svg><span>Lessons</span></div>
  <div data-walk data-action="gear" data-kind="gear"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#b87549" d="M12 4H27L28 23 41 29Q45 31 44 38H10Z"/><path fill="#ffda84" d="M10 3H29V10H10Z"/><path fill="#354559" d="M8 37H45V44H8Z"/><path d="M21 15H28M21 20H28M27 26 32 23" stroke="#fff1d2" stroke-width="2.4"/></g></svg><span>On foot</span></div>
  <div data-walk data-action="groupSpeed" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#ff965a" d="M10 21 17 10 27 20 33 26 42 29Q46 31 44 37L31 38 6 26Z"/><path fill="#f5fbff" d="M5 25 30 35 44 34 44 39 29 40 3 29Z"/><path fill="#ffd572" d="M14 4 25 3 20 10 27 9 13 24 16 14 9 15Z"/><path d="M2 18H9M3 35H12M27 24L30 21M31 27L34 24" stroke="#fff5c4" stroke-width="2.5"/></g></svg><span id="wheelPace">Super sprint</span></div>
@@ -611,6 +613,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="279">
+   <h3>Games in the world</h3>
+   <p>The quick wheel (L1 + R1 or Tab) has a new choice, Games. Timed hunt gives you the rifle and 5 or 10 minutes: big bucks score by their antler points and weight, while females and young animals cost you points. Trophy buck asks for one with 10 points or more. Distance dash scores every 100 m you run, ride or drive.</p>
+   <p>A small card shows the clock and your score. Leave or start over from the same place. The world itself plays exactly as before.</p>
+  </article>
   <article data-release="278">
    <h3>One size for every tool</h3>
    <p>The size you pick now stays the same when you switch between Dig, Trench, Fill, Level and Clear, on the laser and the brush. God mode keeps its size between tools too. Trenches and tunnels are now as wide as the ring you see on the ground.</p>
@@ -1886,6 +1893,7 @@
  <div class="sectionTitle"><button data-page="">‹ Back</button><span id="gearLabel"></span></div>
  <div class="optionGrid">
  <button data-icon="craft" data-foot id="openCrafting">Crafting</button>
+ <button data-icon="star" data-foot id="openGames">Games</button>
  <button data-icon="book" data-foot id="openLessons">Lessons</button>
  <button data-icon="pack" data-foot data-act="packOpen">Backpack<kbd>Z</kbd></button>
  <button data-icon="paw" data-foot data-act="bondButton">Companions<kbd>K</kbd></button>
@@ -2110,6 +2118,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <div class="skyActions"><button type="button" id="sunsetHere">Next sunset</button><button type="button" id="realTime">Use current UTC</button><button type="submit">Apply</button></div>
 <small>Astronomy Engine · XHIP stars and d3-celestial figures</small>
 </form></dialog>
+<aside id="gameCard" aria-label="Game" hidden><div class="gameTop"><strong></strong><time></time></div><dl></dl><p aria-live="polite" hidden></p><footer><span></span><button type="button" id="gameAgain" tabindex="-1" hidden>Play again</button><button type="button" id="gameLeave" tabindex="-1">Leave game</button></footer></aside>
 <aside id="lessonCard" aria-label="Lesson" aria-live="polite" hidden><strong></strong><i></i><p></p><div class="lessonWay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#83f6c4" d="M12 2 20 21 12 16 4 21Z"/></svg><span></span></div><small hidden></small><footer><span></span><button type="button" id="lessonSkip" tabindex="-1">Skip step</button><button type="button" id="lessonStop" tabindex="-1">Stop</button></footer></aside>
 <aside id="levelCard" aria-label="Ground leveler" hidden>
  <header><strong>Ground leveler</strong><span data-show="state"></span></header>
@@ -2135,7 +2144,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./catalog.js?v=267"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./hud-room.js?v=271"></script>
+<script src="./hud-room.js?v=279"></script>
 <script src="./chart.js?v=271"></script>
 <script src="./auto-graphics.js?v=231"></script>
 <script src="./boot.js?v=277"></script>
@@ -2162,6 +2171,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
  <script src="./alpine.js?v=277"></script>
 <script src="./ecology.js?v=193"></script>
+<script src="./signals.js?v=279"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
 <script src="./flight.js?v=278"></script>
@@ -2192,9 +2202,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./commons.js?v=267"></script>
 <script src="./village-doors.js?v=266"></script>
 <script src="./camp.js?v=278"></script>
-<script src="./controller.js?v=277"></script>
+<script src="./controller.js?v=279"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=278"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=270"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=271"></script><script src="./flood.js?v=272"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=272"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=279"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=270"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=271"></script><script src="./flood.js?v=272"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=272"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=272"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=271"></script><script src="./parkour.js?v=271"></script>
@@ -2212,7 +2222,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-events.js?v=275"></script>
 <script src="./god.js?v=278"></script>
 <script src="./quest-film.js?v=238"></script>
-<script src="./lessons.js?v=271"></script>
+<script src="./lessons.js?v=279"></script>
+<script src="./game-list.js?v=279"></script><script src="./games.js?v=279"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>

@@ -337,7 +337,7 @@ globalThis.lessons=(()=>{
  }
  setTimeout(greet,6000)
  return {
-  mark(name,detail){if(active){events.push([name,detail]);if(events.length>40)events.shift()}},
+  mark(name,detail){globalThis.signals?.report(name,typeof detail==='object'?detail||{}:{value:detail});if(active){events.push([name,detail]);if(events.length>40)events.shift()}},
   open,start,skip,stop:quit,step,list,
   get active(){return active&&{id:active.id,step:at,of:active.steps.length,ticked:!!ticked}},
   get done(){return [...saved.done]}

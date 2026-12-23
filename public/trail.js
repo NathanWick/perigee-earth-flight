@@ -501,13 +501,14 @@ const trail=(()=>{
   if(!guards.has(o.id))guards.set(o.id,{...o,facing:o.facing||0,resolve:.52})
   return guards.get(o.id)
  }
- function crash(o,vx,vy,vz,critical,age=0){
+ function crash(o,vx,vy,vz,critical,age=0,by=!!s.rover){
   if(o.ref?.down||down.get(o.id)>clock)return
   const visitor=o.ref?.visitor,pet=o.ref&&!visitor
   const id=visitor?o.ref.id:o.id
   const life=online()?critical?35:6:critical?180:5
   if(age>=life)return
   if(critical&&!online())globalThis.marketTrip?.incident('casualty')
+  if(!o.kind&&age<4)animalReport(o,critical?'injured':'knocked','vehicle',by)
   const body=fall({...o,id}, {x:o.x-vx,y:o.y-vy})
   Object.assign(body,{vx,vy,vz,spin:2+vz*.5,stamp:s.time-age})
   if(!pet){
@@ -1636,7 +1637,7 @@ const trail=(()=>{
   return best<reach?{range:best,name}:{range:0,name:''}
  }
  function shotHit(victim,part){
-  if(victim.patient){expire(victim);return true}
+  if(victim.patient){animalReport(victim,'killed','rifle',true);expire(victim);return true}
   if(!online()&&flags.tag&&!victim.kind){
    if(!victim.ref){marked=victim.id;notify('Tagged '+species[victim.type]+' · L + click within 6 m')}
    else notify('Capture mode · Aim at wild animals')
@@ -1702,6 +1703,15 @@ const trail=(()=>{
   hurt(victim,true,0,false,0,cut,heavy)
  }
  let assisting=false
+ // Tell listeners what became of an animal. Who was hit, by what and how
+ // far away are facts of the world. What they are worth is a game's business.
+ function animalReport(o,outcome,cause,by){
+  globalThis.signals?.report('animal',()=>{
+   const id=o.ref?.visitor||o.ref?.wildAgent?o.ref.id:o.skinId??o.id,scale=o.k||o.scale||1,[x,y]=alpine.local(s)
+   return {...animalTraits({id,type:o.type,scale}),id,type:o.type,species:species[o.type],outcome,cause,by:by?'player':'other',
+    pet:!!o.ref&&!o.ref.visitor,distance:Math.round(Math.hypot(o.x-x,o.y-y))}
+  })
+ }
  function hurt(o,mine,age,rifle=false,part=0,cut,heavy=false){
   if(o.ref&&!canHit(o.ref))return
   if((down.get(o.id)??-Infinity)>clock-age)return
@@ -1728,6 +1738,7 @@ const trail=(()=>{
   }
   if(mine)hitUntil=clock+.18
   if(mine&&audio)trailSound('stone',1.37)
+  if(!o.kind&&age<4)animalReport(o,health>0?'hurt':'killed',rifle?'rifle':'blade',mine)
   if(health>0){
    if(visitor)o.ref.injury=record
    else injuries.set(o.id,record)
@@ -1769,7 +1780,7 @@ const trail=(()=>{
    const [,kind,key,type,x,y,z,k,heading,vx,vy,vz,critical,hx,hy]=a
    const id=kind?[kind,hx,hy].join(':'):key
    if(kind&&!roster.some(o=>o.id===id))return
-   crash({id,kind,type,x,y,z,k,a:heading},vx,vy,vz,!!critical,event.age)
+   crash({id,kind,type,x,y,z,k,a:heading},vx,vy,vz,!!critical,event.age,event.mine)
   })
   liveWorld.on(8,(a,event)=>{
    if(a&&!event.mine&&event.age<2)respond({x:a[1],y:a[2],z:a[3],ship:a[4]})
