@@ -24,10 +24,10 @@ function snow(){
  let u=x,v=y
  for(let j=0;j<8;j++){
   const [a,b]=air.wind(u,v)
-  u=x-242*a;v=y-242*b
+  u=x-105.6*a;v=y-105.6*b
  }
  air.emit('tornado',u,v,0,860,5)
- air.step(242,null,m)
+ air.step(105.6,null,m)
 }
 function strike(live){
  assert(m.edit(x,y,r,44))

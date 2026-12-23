@@ -74,8 +74,9 @@ console.log('Surface tin → damp soil → dry soil, hold and reload passed')
 // and a sleeping pool or a moisture timer must never keep the label up.
 const play=readFileSync('public/play.js','utf8')
 const air=Function('globalThis',readFileSync('public/atmosphere.js','utf8')+';return globalThis.atmosphere')({})
-const row={hidden:true,textContent:''},world={atmosphere:air,worldEvents:{}}
-const show=Function('s','alpine','globalThis','$',play.slice(play.indexOf('let nextActivity='),play.indexOf('function hud()'))+';return showActivity')(view,alpine,world,()=>row)
+const row={hidden:true,textContent:'',replaceChildren(...list){this.textContent=list.filter(e=>e.tag==='b').map(e=>e.value).join(' · ')}},world={atmosphere:air,worldEvents:{}}
+const watch={shown:false,barred:false,since:()=>({gone:1}),span:()=>'0:01 so far'}
+const show=Function('s','alpine','globalThis','$','eventWatch','worldEvents','lineElement',play.slice(play.indexOf('let nextActivity='),play.indexOf('function hud()'))+';return showActivity')(view,alpine,world,()=>row,watch,world.worldEvents,(tag,value)=>({tag,value}))
 let now=0
 function status(label){
  show(now+=500,'')
@@ -103,9 +104,11 @@ function release(x,r,dose){
  air.emit('smoke',x,138,0,50,1,'meteor')
  const source=alpine.waterSources(view)
  assert.match(source,/^Water release · /)
- status('Meteor impact · Flood leveling · Smoke · '+source)
+ status('Meteor impact · '+source+' · Smoke')
  world.worldEvents.activity=''
- status('Flood leveling · Smoke · '+source)
+ status(source+' · Smoke')
+ // The Running events box or the bar with Cancel already shows them.
+ watch.shown=true;status('');watch.shown=false
  let t=20
  while(t<600&&(m.waterWork()&8)){step(1);t++}
  assert.equal(m.waterWork(),0)
