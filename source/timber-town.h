@@ -6,6 +6,7 @@ bool draw(){
  const float reach=mx(mx(3600,1.25f*detailTop),1750*rangeScale);
  if(!total||h>(map?reach:1750*rangeScale))return true;
  float old=fade;
+ const float damp=ages::shown()?1-dryland(X,Y):0;
  // Large assemblies share a vertex budget with other batches. Submit all
  // roof courses before the fine spindles so a turn cannot cut a roof in half.
  for(int pass=0;pass<2;pass++)for(int i=0;i<total&&(shadowPass||count<CAP-74000);i++){
@@ -25,6 +26,8 @@ bool draw(){
   if(d2>sq(broad?reach:shadowPass?limit:limit*rangeScale)||(!shadowPass&&!visible(q.center,q.length*.5f+q.w+.2f))||obscuresShip(q.center))continue;
   float d=root(d2);space(q.a,0,1,d);
   if(q.style==7){fittings::glint(q);continue;}
+  // Rooms are swept and doors oiled. Everything outside greys with the years.
+  ages::Wearing coat(q.tint?ages::Painted:ages::Timber,i*9871,damp,q.style==5||q.style==6?regions::day:0);
   V a=q.a,b=q.b;
   if(broad&&d>reach*.78f){
    V half=q.axis*(.5f*q.length*sm(reach,.78f*reach,d));
@@ -41,7 +44,7 @@ bool draw(){
   float k=.89f+.19f*rand1(i*9871);
   if(q.t){
    V u=q.side*q.w,v=q.normal*q.t;
-   V col=(q.tint?rgb(q.tint):grove::heartwood(q.bark))*k;
+   V col=(q.tint?ages::worn(rgb(q.tint)):grove::heartwood(q.bark))*k;
    if(q.style==3&&winterCover(a.x,a.y)>.01f)col=mix(col,rgb(0xe8f2f4),winterCover(a.x,a.y)*.8f);
    if(!shadowPass&&d>58*detailScale&&((broad&&d>650)||ab(dot(eye-q.center,q.normal))>q.t+guard+q.w*2)){
     // Keep the outward normal of the visible face. The two pitches of
