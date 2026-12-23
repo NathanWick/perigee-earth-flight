@@ -228,10 +228,20 @@ step(2,6);step(2);step()
 assert.deepEqual(events.splice(0),['lift','Slash'],'LT lifts a joined build once, X + LT changes cut scope')
 kit.canStack=kit.canCopyOne=true
 tap(12);step(2,12);step(2);step()
-assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one log of a joined build, X + Up copies the selected scope')
+assert.deepEqual(events.splice(0),['copyOne','copyAll'],'Up copies one log of a joined build, X + Up copies all of it')
 kit.canStack=false
 tap(12);step(2,12);step(2);step()
-assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one upright or board that has no stack')
+assert.deepEqual(events.splice(0),['copyOne','copyAll'],'Up copies one upright or board that has no stack')
+// Hold Up: the copy in hand grows to the whole group, once.
+kit.beamKey=k=>{events.push(k);kit.placing=true;return true}
+kit.padBuild=k=>events.push(k)
+for(let i=0;i<30;i++)step(12)
+step();assert.deepEqual(events.splice(0),['copyOne','copyAll'],'holding Up copies the group')
+kit.placing=false
+step(12);step(12);step(12,7);for(let i=0;i<30;i++)step(12)
+step();assert.deepEqual(events.splice(0),['copyOne','place'],'placing during the hold keeps the single copy')
+kit.placing=false
+kit.beamKey=k=>events.push(k);delete kit.padBuild
 delete kit.canStack;delete kit.canCopyOne
 delete kit.moveGroupSize;delete kit.beamKey;delete game.trail.axe
 padDevice.axes.fill(0);step()

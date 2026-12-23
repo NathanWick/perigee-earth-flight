@@ -1,6 +1,25 @@
 # No Man’s Craft
 
-## Start here · Build 243
+## Start here · Build 246
+
+- Copying joined wood on a controller: D-pad up starts `copyOne` at once, and holding it for 0.4 s sends `copyAll`, which swaps the single copy in hand for its whole group (`copyHold` in `controller.js`). X + Up sends `copyAll` directly. Both ignore the axe's Cut one or Cut all setting; C on the keyboard still follows it. Run `node source/test-pad.mjs` and `node source/test-houses.mjs`.
+
+## Build 245
+
+- Which site the city takes in a room: `civic.invite` writes the host's farms and city site into digit 16 of a new room key (c, 7, d or e). Any other room is older than the city. The server marks edits from before it opened (`early` in `worker/session.js`), `civic.heed` counts how many each site would cover (`metro.occupied`), and `forge.receive` replays the journal if the city has to move. Every visitor counts the same edits, so all agree. No room data is changed. A new kind of edit that places something needs a line in `footprint` in `public/metro.js`. Run `node source/test-older-rooms.mjs`.
+
+## Build 244
+
+- Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper and Beacon, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
+- A guardian takes about 4.5 s per step (`rate`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
+- `public/twister.js` draws the tornado as a volume from `weather::Twister` (`source/storms.h`). `girth` and `axis` in its shader mirror the mesh in `cyclone()`; change both together. Sample its noise with `textureLod`, because Windows drivers reject gradients inside the loop. It uses texture units 12 and 14, which the city shares with other texture types. Run `node source/test-twister.mjs`.
+- `shelters::draw` shapes dens, burrows, nests and hives in metres around the eye (`shelters::Site`). Planet coordinates rounded their corners to a 2 m grid far from the village. Run `node source/test-shelter-shape.mjs`.
+- The engine clock `T` is single precision. After hours of play or a fast flight the game clock grew so large that one frame no longer registered, and every animal stood still, even when struck. `engineClock` in `public/alpine.js` now hands the engine a clock that starts again every 15,360 s (64 territory rounds, the same for a whole crew), and `clockBase` in `source/nature.h` moves every remembered moment with it. A new absolute time in `minds::Agent` belongs in that list. Pass game time to the engine as a double and subtract `bonds::clockStart`, as `defeat` does. `s.time` and the save format are unchanged.
+- Under Always day, animals follow the sun on screen as well as the real one (`shownLight`), so day animals no longer sleep in full light. Night animals keep their real hours.
+- A crew mate who pauses or hides the tab stops leading the shared animals (`beat`, `leading` in `public/session.js`, `ticked` in `public/coop.js`).
+- Village residents take short walks around their post (`stroll`) and run from a blow to one of them, or to an animal within 14 m. The Threat response trial still adds sentinels, aiming and longer sight. Run `node source/test-still-herds.mjs`.
+
+## Build 243
 
 - House building. A piece placed where it snapped is bound to everything it touches (`fasten` in `camp.js`), as ordinary bind edits. Snap Off, furniture and racks stay separate. The journal format is unchanged and old saves replay to the same poses.
 - A joined group stands while its foundation holds (`footed` in `timber-physics.js`), even if one end hangs over a dip. Storms, strikes and launches pass `force` and still knock it loose. Digging out the footing still drops the wood.
@@ -18,7 +37,7 @@
 - Contact is a column query. `metro::floor` and `metro::ceiling` answer inside `commons::floor` and `ceiling`, and `frameAt` is true everywhere in the city. A storey keeps its boxes in a 16 x 16 grid (`Index`).
 - One draw call per solid shape. Each building is one box until the player is within 22 m. The facade shader finds the window under each pixel and traces the view into an imaginary room behind it. The nearest six buildings open their windows onto the real rooms on the player's floor and its neighbours. Streets are painted by the terrain shader from `metro.ground`. `source/metro-view.h` is the plain version for browsers without WebGL.
 - Street lamps, stalls and door positions appear in both files. Change `post`, `stall` or the facade's door code in `metro.h` together with the matching lines in `metro.js`.
-- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. Shared worlds always use the first site. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
+- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
 - The dragon from build 236 stands in the middle of the new Clock Square. `perch` in `public/commons.js` gives it a small site of its own there. Keep the middle 36 m of the square clear.
 - Run `node source/test-metro.mjs`. It walks sampled buildings of every kind, rides a lift, drives both kinds of street and checks a blast.
 
@@ -243,7 +262,7 @@
 - Use the bottom-left control dock for in-play actions. Timber selection, placement, binding, terrain tools and water mode share the same space above the optional shortcut guide. Check short screens with scrolling, switching tools, and the guide turned off.
 - The weather card, Earth Map and date-jump indicator show moving water. Solo play lists bearings, distances and coordinates. The map measures from its centre. Surface releases keep their origins through save and reload. Mixed flows have a representative source. Untagged water, including older saves, uses an active location.
 - Flood transport caches static supports and neighbouring patches. Pool balancing visits current members in the original order. Time jumps use idle browser time and bounded frame work. The 30 Hz exchanges, absorption rules and water ledger are unchanged. See [Water QA](WATER_QA.md) for the release and time-jump checks.
-- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or Square + Up (X + Up) copies that scope. D-pad up copies and stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
+- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C copies that scope. Tap D-pad up for one log, hold it or use Square + Up (X + Up) for the group. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
 
 ## Build 205
 

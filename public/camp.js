@@ -148,7 +148,7 @@ const fieldcraft=(()=>{
  $('toolRack').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2 id="bagTitle">Crafting</h2><nav id="packTabs"><button id="viewCraft">Craft</button><button id="viewPack">Backpack</button></nav><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><details id="woodGuide"><summary>How to gather and build</summary><p><b>Drag</b> to aim. Tap <b>Place</b> to set wood down. When it turns gold, <b>Join</b> sticks the pieces together. Try <b>Snap</b> to make a corner or <b>Adjust</b> for small moves.</p><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold click, X or RT. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Chop bushes for kindling. Mine small stones with a pickaxe. Aim the Arc beam at a gold dot to detach a joint. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Trim fallen crowns for kindling. Strip three sections, then aim the axe. The gold line shows the cut and both lengths. Click or RT cuts, pieces up to 2 m go in your pack when you walk close or press F or △. F or △ lifts longer beams, / or LT makes firewood. Aim at water to float a beam or use a raft plank below. Click or RT on a plank to lash another log beside it. Walk onto the deck to ride. To build a log raft, bind two or three logs side by side and set the bundle on deep water. Step on and ride. On land, / or LT cycles through beam, post and plank. Press R to pin the preview. Nudge with arrows, turn with [ ], tilt with comma and period. Hold Shift for 1 cm or 1°. Press R again to aim freely. One kindling replaces one campfire log.</p><p><b>Woodshop</b> · With the axe, aim at a separate log or board. Press G or L3 to try the rip saw, hand plane or lathe. Choose a size, then Make. On joined wood, LT lifts the whole group. Use /, X + LT or Square + L2 to switch between one piece and the group. D-pad up copies one log and stacks it. C, or X + Up (Square + Up), copies the selection. Cut twice in One piece mode and lift the middle to make a custom gap, or use Doorway or Window to preview an opening through stacked logs and planks. Slide it with the arrows, then choose Cut opening.</p><p><b>Joinery</b> · Choose Bind → Point to point. Pick A on the wall that stays, then B on the wall to move. Join pulls B to A. Turn off Snap ends to pick an exact spot. With the axe, aim at one piece and press B, then B on a touching piece. Ends and sides can meet at any angle. F lifts the whole assembly. Backspace cancels a move or detaches a piece. Gold bands mark every piece a cut will cross. Enter swings a door or gate.</p><p>B while carrying a log makes a plank. In Adjust, use Page Up/Down for height and semicolon/apostrophe for roll. Tracks are wooden rails and sleepers.</p></details><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2 id="bagTitle">Crafting</h2><nav id="packTabs"><button id="viewCraft">Craft</button><button id="viewPack">Backpack</button></nav><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><details id="woodGuide"><summary>How to gather and build</summary><p><b>Drag</b> to aim. Tap <b>Place</b> to set wood down. When it turns gold, <b>Join</b> sticks the pieces together. Try <b>Snap</b> to make a corner or <b>Adjust</b> for small moves.</p><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold click, X or RT. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Chop bushes for kindling. Mine small stones with a pickaxe. Aim the Arc beam at a gold dot to detach a joint. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Trim fallen crowns for kindling. Strip three sections, then aim the axe. The gold line shows the cut and both lengths. Click or RT cuts, pieces up to 2 m go in your pack when you walk close or press F or △. F or △ lifts longer beams, / or LT makes firewood. Aim at water to float a beam or use a raft plank below. Click or RT on a plank to lash another log beside it. Walk onto the deck to ride. To build a log raft, bind two or three logs side by side and set the bundle on deep water. Step on and ride. On land, / or LT cycles through beam, post and plank. Press R to pin the preview. Nudge with arrows, turn with [ ], tilt with comma and period. Hold Shift for 1 cm or 1°. Press R again to aim freely. One kindling replaces one campfire log.</p><p><b>Woodshop</b> · With the axe, aim at a separate log or board. Press G or L3 to try the rip saw, hand plane or lathe. Choose a size, then Make. On joined wood, LT lifts the whole group. Use /, X + LT or Square + L2 to switch between one piece and the group. Tap D-pad up to copy one log and stack it, or hold it to copy the whole group. C copies the selection. Cut twice in One piece mode and lift the middle to make a custom gap, or use Doorway or Window to preview an opening through stacked logs and planks. Slide it with the arrows, then choose Cut opening.</p><p><b>Joinery</b> · Choose Bind → Point to point. Pick A on the wall that stays, then B on the wall to move. Join pulls B to A. Turn off Snap ends to pick an exact spot. With the axe, aim at one piece and press B, then B on a touching piece. Ends and sides can meet at any angle. F lifts the whole assembly. Backspace cancels a move or detaches a piece. Gold bands mark every piece a cut will cross. Enter swings a door or gate.</p><p>B while carrying a log makes a plank. In Adjust, use Page Up/Down for height and semicolon/apostrophe for roll. Tracks are wooden rails and sleepers.</p></details><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  const geo=typeof createJoinery==='function'?createJoinery():null
  const supplies=geo?.recipes||[]
@@ -4247,7 +4247,7 @@ const fieldcraft=(()=>{
    return true
   }
   if(k==='KeyB'&&marked&&focus?.stage!==3){notify('Aim at the second piece · Backspace cancels');return true}
-  const repeat=['KeyC','ArrowUp','copyOne'].includes(k)&&['Auto','Stack'].includes(snapMode)&&layerTarget()
+  const repeat=['KeyC','ArrowUp','copyOne','copyAll'].includes(k)&&['Auto','Stack'].includes(snapMode)&&layerTarget()
   if(goods.beam)return false
   if(repeat)return pickTimber(k,dragLoose,repeat,repeatLayer.fraction)
   if(!focus||focus.stage!==3)return false
@@ -4285,11 +4285,13 @@ const fieldcraft=(()=>{
   return pickTimber(k,dragLoose,focus)
  }
  function pickTimber(k,dragLoose,sample,repeatFraction){
-  const one=k==='copyOne'
-  const layer=(one||k==='KeyC'||k==='ArrowUp')&&['Auto','Stack'].includes(snapMode)&&plankLayer(sample,one||onePiece)
+  // One piece or the whole assembly, whatever the axe is set to cut.
+  const one=k==='copyOne',all=k==='copyAll',alone=!all&&(one||onePiece)
+  if(all)k='KeyC'
+  const layer=(one||k==='KeyC'||k==='ArrowUp')&&['Auto','Stack'].includes(snapMode)&&plankLayer(sample,alone)
   const fraction=repeatFraction??(tree?.wood===sample&&tree.cm?tree.cm/sample.cm:.5)
   if(layer&&repeatFraction==null){
-   const top=topLayer(sample,layer,one||onePiece)
+   const top=topLayer(sample,layer,alone)
    if(top!==sample){sample=top;followStack(sample,fraction)}
   }
   const stack=!!layer||(one||k==='ArrowUp')&&stackableLog(sample)&&snapMode!=='Off'
@@ -4297,7 +4299,7 @@ const fieldcraft=(()=>{
   if(!sample.built&&!(dragLoose&&!sample.loose&&!sample.board)&&!(['KeyC','copyOne'].includes(k)&&shop.canCopy(sample)))return false
   if(k==='Slash'){notify('Use Backspace to detach · Click to cut');return true}
   if(one)k='KeyC'
-  const copy=k==='KeyC',nudge=k==='nudge',single=!!(copy&&(one||onePiece||stack&&!layer)&&sample.group)
+  const copy=k==='KeyC',nudge=k==='nudge',single=!!(copy&&(alone||stack&&!layer)&&sample.group)
   if(copy){
    if(sample.rig){notify('Bring the raft ashore to copy');return true}
    const cost=shop.copyCost(sample,single)
@@ -4333,7 +4335,7 @@ const fieldcraft=(()=>{
   }
   if(stack){
    preview=planBeam(...alpine.local(s),moving)
-   notify(pad.using?pad.legend('RT · Stack above'):'X or click · Stack above')
+   notify(pad.using?pad.legend('RT · Stack above'+(one&&sample.group?' · Hold ↑ for the whole group':'')):'X or click · Stack above')
    return true
   }
   // R3/J can arrive before the next render. Seed its candidates now.
@@ -4344,6 +4346,14 @@ const fieldcraft=(()=>{
  function beamKey(k,dragLoose=false){
   if(!eligible()||panel||paused)return false
   if(haul)return haulKey(k)
+  // Holding Up turns the single copy in hand into a copy of its group.
+  if(k==='copyAll'&&carrying()){
+   const held=moving
+   if(!held?.copy||!held.single||held.source.group!==held.group)return false
+   moving=preview=fine=lastSnap=null
+   if(!pickTimber(k,false,held.source)||!moving)moving=held
+   return true
+  }
   if(k==='KeyF'&&globalThis.fieldItems?.holding)return !!globalThis.fieldItems.grab()
   if(k==='KeyF'&&haulable(focus))return liftTree(focus)
   if(k==='Enter'&&sitting){standUp();return true}
@@ -6654,6 +6664,7 @@ const fieldcraft=(()=>{
   const gamepad=pad.using&&pad.legend
   const shortcuts={modify:'R3',toggleRun:'LT + L3',nudge:'Hold Y',face:'LT + R3',KeyG:'L3',left:'←',right:'→',house:'↓',square:item?.room?'B':'↑',height:'↓',stand:'L3',levelSite:'X',KeyC:item?'LT':'↑',KeyF:'Y',KeyB:'←',Enter:'A',Backspace:'L3 + X',build:'→',crafting:'X',cancel:'B',turn:'X',snap:'LT + ← →',shape:'LT',KeyR:'R3',joinPlace:'A',flip:item?.room?'L3':'X + L3',fine:'LT + →',find:'Y'}
   if(canLock())shortcuts.postLock='R3'
+  shortcuts.copyOne='Tap ↑';shortcuts.copyAll=canCopyOne()?'Hold ↑':'↑'
   if(!item&&focus?.group)shortcuts.KeyF='LT'
   if(preview?.course)shortcuts.height='LT + ↓'
   const button=(key,label,icon,active)=>{
@@ -6664,16 +6675,17 @@ const fieldcraft=(()=>{
   const choices=(prefix,values,current)=>values.map(k=>button(prefix+k,k,prefix==='mode-'?k:null,k===current)).join('')
   const scoped=active&&focus.group&&!marked&&!item&&!shop.rackState(focus)
   const scopeButtons=()=>{
-   const text=gamepad?pad.legend('X + LT'):'/'
+   const text=gamepad?pad.legend('X + LT')+' · Cut one or all':'/ · Cut or copy'
    // An aim outside reach or on a seam has no cut to describe yet.
    const single=tree?.wood===focus&&tree.cm?tree.single:onePiece
    const n=tree?.wood===focus&&(tree.wide||tree.crossings)
    let buttons=button('only','Cut one',null,single)+button('through','Cut all'+(n?' '+n:''),null,!single)
    if(shop.canCopy(focus)){
-    const cost=shop.copyCost(focus,onePiece)
-    buttons+=button('KeyC',(gamepad?canCopyOne()?pad.legend('X + ↑ · '):'':'C · ')+(onePiece?'Copy one':'Copy group')+' · '+cost,'copy')
+    if(gamepad&&canCopyOne())buttons+=button('copyOne','Copy one','copy')
+    buttons+=gamepad?button('copyAll','Copy group · '+shop.copyCost(focus),'copy'):
+     button('KeyC','C · '+(onePiece?'Copy one':'Copy group')+' · '+shop.copyCost(focus,onePiece),'copy')
    }
-   return row('<small>'+text+' · Cut or copy</small>'+buttons,'cutScope')
+   return row('<small>'+text+'</small>'+buttons,'cutScope')
   }
   function wallButtons(t,current){
    const choices=wallChoices(t),index=choices.indexOf(current)
@@ -6858,8 +6870,7 @@ const fieldcraft=(()=>{
     if(!marked&&!focus.loose&&!focus.board)actions+=button('nudge',gamepad?'Nudge':'Shift F · Nudge')
     if(!marked&&focus.placed&&!focus.built&&!focus.loose&&!focus.board&&!focus.group)actions+=button('pack','Pack','log')
     if(!marked&&shop.canCopy(focus)){
-     if(gamepad&&scoped&&canCopyOne())actions+=button('copyOne','↑ Copy one','copy')
-     else if(canStack())actions+=button('ArrowUp','↑ Stack','copy')
+     if(!(gamepad&&scoped)&&canStack())actions+=button('ArrowUp','↑ Stack','copy')
      if(!scoped)actions+=button('KeyC',(gamepad?'':'C · ')+'Copy · '+shop.copyCost(focus,false),'copy')
     }
     actions+=button('KeyB',marked?'Join here':'Bind','join')

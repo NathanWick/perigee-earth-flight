@@ -100,6 +100,19 @@ for(const [site,[X,Y]] of Object.entries(sites)){
   for(let k=0;k<6;k++){assert(copy());frame(.02);put('course')}
  }
  stands(site+' log cabin',28)
+ // Tap Up takes one log, holding it takes the whole cabin, even while the
+ // axe is set to cut one piece.
+ {
+  const [a,b]=quarter(0),p=timber()[3].pose,aim=()=>look(X+3.9*a,Y+3.9*b,...[0,1,2].map(i=>(p[i]+p[i+3])/2))
+  aim();for(const scope of ['through','only']){
+   game.kit.beamKey(scope);aim()
+   assert.match(label(),/Tap ↑\|Copy one/);assert.match(label(),/Hold ↑\|Copy group · 28/)
+   assert(copy());frame(.02);assert.match(label(),/Copy one · 1 log/)
+   assert(game.kit.beamKey('copyAll'));frame(.02)
+   assert.match(label(),/Copy · 28 logs|Square/,site+' '+label());press('cancel');aim()
+  }
+  game.kit.beamKey('through')
+ }
  // Planks across its top, from one corner to the other, over a doorway.
  look(X,Y-4,X,Y-1.5,ground(X,Y-1.5)+1.2);press('house')
  assert.match(press('join'),/Doorway cut/)

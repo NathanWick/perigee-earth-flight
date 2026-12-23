@@ -101,11 +101,10 @@ globalThis.farmland=(()=>{
   return Math.min(lots.length,Number(saved)|0)
  }
  // The public world was empty here when the farms were added. An invite
- // room says in its key whether it began with them, so nothing shifts
- // under a room that is already in use.
- const marked='f'
- const mark=k=>k.slice(0,16)+marked+k.slice(17)
- const inRoom=k=>k===(typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001')||k[16]===marked?0:lots.length
+ // room says in its key whether it began with them (civic.invite), so
+ // nothing shifts under a room that is already in use.
+ const marked=k=>'f7e'.includes(k[16])
+ const inRoom=k=>k===(typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001')||marked(k)?0:lots.length
 
  function build(m,index){
   mesh=m;lot=lots[index]||null;site=-1;places=[];built=[]
@@ -474,6 +473,6 @@ globalThis.farmland=(()=>{
   const area=p?.name||areas.find(([,a,b,c,d])=>u>=a&&u<=b&&v>=c&&v<=d)?.[0]
   return 'Terrace Farms'+(area?' · '+area:'')
  }
- return {lots,plots,pens,ducks,half,length,kinds,choose,vacant,touches,mark,inRoom,build,populate,name,
+ return {lots,plots,pens,ducks,half,length,kinds,choose,vacant,touches,inRoom,build,populate,name,
   get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
 })()

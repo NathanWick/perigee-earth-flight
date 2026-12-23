@@ -169,7 +169,7 @@ async function syncCrew(seq){
    const a=item.state,id=item.id,old=peers.get(id)
    if(!validBody(a[0])||Math.abs(a[1])>Math.PI/2||Math.abs(a[2])>Math.PI||a[3]<0||a[3]>1e9||a[6]>1e10||a[6]<0||a[7]<0||a[7]>1e9)continue
    ids.add(id)
-   if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,stamp:data.now-item.age,group:old?.group,strides:old?.strides})
+   if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,ticked:old&&old.a[7]===a[7]?old.ticked:now,stamp:data.now-item.age,group:old?.group,strides:old?.strides})
   }
   for(const id of peers.keys())if(!ids.has(id))peers.delete(id)
   globalThis.account?.meet([...ids])
@@ -268,8 +268,8 @@ $('host').onclick=()=>{
  const streams=globalThis.worldVault?.current?.streams===1
  const race=alpine.hydro()?.racewayEnabled?.(-1)
  const recipe=key.slice(0,12)+(race?(streams?'a':'9'):(streams?'8':'4'))+key.slice(13)
- // A room copies this world's builds, so it keeps the same hillside.
- startRoom(globalThis.farmland?.lot===globalThis.farmland?.lots[0]?farmland.mark(recipe):recipe,false)
+ // A room copies this world's builds, so it keeps the same farms and city.
+ startRoom(civic.invite(recipe),false)
 }
 $('leave').onclick=leaveRoom
 $('sharedWorld').onclick=async()=>{

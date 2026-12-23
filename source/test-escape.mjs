@@ -109,6 +109,10 @@ peers.set('a',{at:0,from:{},a:{20:[row]}})
 joined=true;liveWorld.animals();c[127]=s.time;frame(x,y)
 const peer=trail.readAnimals(o.id)[0]
 assert(Math.hypot(peer.x-row[1],peer.y-row[2])<1e-5)
+// Someone who just joined follows the crew before leading any animals.
+assert.equal(liveWorld.packet().poses.length,0)
+{const now=performance.now.bind(performance);performance.now=()=>now()+1000}
+s.time+=.01;liveWorld.animals()
 const echoed=liveWorld.packet().poses.find(v=>v[0]===o.id)
 assert.equal(echoed.length,row.length)
 assert(Math.hypot(echoed[1]-row[1],echoed[2]-row[2])<.001)

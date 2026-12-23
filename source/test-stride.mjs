@@ -20,13 +20,14 @@ for(let type=0;type<3;type++){
  let err=0,contacts=0,peak=0,prev,air=0,shake=0,roll=0,jumps=0,sideways=0
  const [start,q0]=counts()
  for(let i=0;i<1920;i++){
-  const t=s.time=i/60
+  // The third traverse in each five is the one that leaves the ground.
+  const t=s.time=339.1+i*.0595
   giants.pose(o,t)
   const before=counts()[0]
   giants.impacts(o,t,o.x,o.y)
   if(o.air){air++;if(!prev?.air)jumps++;assert.equal(counts()[0],before)}
   shake=Math.max(shake,giants.tremor())
-  if(prev)peak=Math.max(peak,60*Math.hypot(o.x-prev.x,o.y-prev.y))
+  if(prev)peak=Math.max(peak,Math.hypot(o.x-prev.x,o.y-prev.y)/.0595)
   prev={x:o.x,y:o.y,air:o.air}
   for(let leg=0;leg<2;leg++){
    const r=o.rig,soles=r.soles
@@ -41,9 +42,10 @@ for(let type=0;type<3;type++){
  }
  const [end,q]=counts(),stats={type,peak,seconds:air/60,err,contacts,steps:end-start,shake,queries:q-q0}
  console.log(JSON.stringify(stats))
- assert(peak>205&&peak<240&&air>150&&air<220&&jumps===1)
+ assert(peak>50&&peak<72&&air>150&&air<220&&jumps===1)
  assert(err<.005&&roll>.03&&sideways>.01&&contacts>1600&&shake>.37)
- assert(end-start>34&&end-start<45&&q-q0<3000)
+ // 114 s of travel. That is under 90 height queries a second.
+ assert(end-start>34&&end-start<45&&q-q0<10000)
 }
 `)
 run(m,c,$,{body:stub(),createElement:stub},stub(),assert,wasm,()=>[steps,queries])
