@@ -1718,13 +1718,13 @@ const alpine=(()=>{
   try{haboob=globalThis.haboobPass?.(gl,mobile)||null}
   catch(error){console.warn('Dust storm volume',error)}
   gl.useProgram(program)
-  const frontView=haboob&&m.dustView?new Float32Array(m.memory.buffer,m.dustView(),17):null
+  const frontView=haboob&&m.dustView?new Float32Array(m.memory.buffer,m.dustView(),18):null
   m.dustVolume?.(+!!frontView)
   // Deep inside a dense haboob nothing far away shows. Leave out the sky and
   // the distant land there, which cost more than the dust in front of them.
   function buried(p){
    const v=frontView
-   if(!v||v[0]<.98||p.h>30||overhead.active)return false
+   if(!v||v[0]<.98||v[17]>0||p.h>30||overhead.active)return false
    const depth=-(v[1]*v[4]+v[2]*v[5]),dense=.007+.02*v[7]
    return depth>40&&dense*Math.min(depth*1.3+120,240-depth)>2.2
   }
@@ -1912,27 +1912,30 @@ const alpine=(()=>{
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
- // The dust front as it is drawn. It rises when a storm begins, sinks when it
- // ends and stays where it was meanwhile, whatever the forecast says next.
+ // The dust front as it is drawn. It rises when a storm begins and only ever
+ // moves on. Late in its path, or when the forecast drops it early, it lifts
+ // into clouds that fade while they drift away.
  let front=null
  function dustFront(p,x,y,grade){
   if(!m.dustFront)return
-  if(p.noClouds||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey){m.dustFront(0,0,0,0,0,0,0);return}
+  if(p.noClouds||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey){m.dustFront(0,0,0,0,0,0,0,0);return}
   const wall=config[135],u=config[136],v=config[137],dir=config[138]
   const moved=front&&(Math.abs(wall-front.wall)>70||Math.hypot(u-front.u,v-front.v)>150||Math.abs(Math.sin((dir-front.dir)/2))>.1)
-  if(grade&&(!front||moved))front={rise:0,time:p.time,shelter:indoors?1:0}
-  if(!front){m.dustFront(0,0,0,0,0,0,0);return}
+  if(grade&&(!front||moved))front={rise:0,fade:0,time:p.time,shelter:indoors?1:0}
+  if(!front){m.dustFront(0,0,0,0,0,0,0,0);return}
   const dt=Math.min(.25,Math.max(0,p.time-front.time))
   front.time=p.time
   if(grade)Object.assign(front,{wall,u,v,dir,power:(grade-1)*.25})
-  front.rise=Math.min(1,front.rise+(grade?dt/3.5:-dt/4))
-  if(front.rise<0){front=null;m.dustFront(0,0,0,0,0,0,0);return}
+  else front.wall-=dt*(4+7*front.power)
+  front.rise=Math.min(1,front.rise+dt/3.5)
+  front.fade=grade?Math.max(0,front.fade-dt/3):front.fade+dt/20
+  const spent=Math.max(front.fade,haboobPath.spent(front.wall))
+  if(spent>=1){if(!grade)front=null;m.dustFront(0,0,0,0,0,0,0,0);return}
   // Under a roof the dust stays outside.
   const roof=indoors||!!p.walk&&p.h<4&&m.ceiling(x,y,config[21]+(p.jump||0)+.4)<config[21]+p.h+14
   front.shelter+=((roof?1:0)-front.shelter)*(1-Math.exp(-dt*2.5))
-  const past=s.eventStorm?1:smooth(-309,-250,front.wall)
   // From God mode the ground stays readable through a thinner storm.
-  m.dustFront(front.u,front.v,front.wall,front.dir,front.power,smooth(0,1,front.rise)*past*(p.godSurvey?.3:1),front.shelter)
+  m.dustFront(front.u,front.v,front.wall,front.dir,front.power,smooth(0,1,front.rise)*(p.godSurvey?.3:1),front.shelter,spent)
  }
  // The atmosphere is transparent. Composite after opaque objects while
  // their depth is still available, before the HUD and mobile blit.
@@ -2595,15 +2598,18 @@ const alpine=(()=>{
   let cell=p.mapPose?{...s.storm}:s.storm
   if(!cell||cell.kind!==climate){
    const dir=sharedWeather?.dir??p.yaw
-   cell={kind:climate,start:wt,dir,x:sharedWeather?.x??x,y:sharedWeather?.y??y,wall:174,last:wt}
+   // Stepping out of the dunes and back finds the same storm, further on.
+   const held=cell?.kind===5?cell:cell?.held,pass=s.climate||s.eventStorm?-1:Math.floor(wt/440)
+   cell=climate===5&&held&&pass>=0&&held.pass===pass?held:
+    {kind:climate,start:wt,dir,x:sharedWeather?.x??x,y:sharedWeather?.y??y,wall:haboobPath.from,last:wt,pass,held}
+   if(cell.held)delete cell.held.held
   }
   if(!p.mapPose)s.storm=cell
   const age=sharedWeather?(s.climate?wt:Math.max(0,wt%440-(climate===6?322:160))):wt-cell.start
   const range=climate===6?97+26*Math.sin(age*.078):0
   const shiftSide=climate===6?36*Math.sin(age*.14):0
-  cell.wall-=(wt-cell.last)*(4+7*force);cell.last=wt
-  if(cell.wall< -310)cell.wall=295
-  const wall=sharedWeather?174-((age*(4+7*force))%484):cell.wall
+  cell.wall-=Math.max(0,wt-cell.last)*haboobPath.speed(grade);cell.last=wt
+  const wall=climate===5&&sharedWeather?haboobPath.from-(s.climate?age*haboobPath.speed(grade):haboobPath.travelled(age)):cell.wall
   config.set([p.noClouds?0:climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
   if(s.eventStorm&&!p.noClouds){
    const a=s.eventStorm
@@ -2611,6 +2617,7 @@ const alpine=(()=>{
    if(a.kind===5){config[135]=a.wall;config[138]=a.dir}
   }
   dustFront(p,x,y,climate===5&&grade)
+  if(climate===5&&s.climate===5&&!s.eventStorm&&!p.mapPose&&wall<=haboobPath.end)haboobPassed()
   if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)

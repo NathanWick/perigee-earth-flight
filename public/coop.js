@@ -46,13 +46,16 @@ const roomSky=(()=>{
   }
   if(sent.sky!==revision.sky)return
   revision.sky=0
-  const [k,l,x,y,dir,when]=sky
+  const [called,l,x,y,dir,when]=sky,age=Math.max(0,(now-when)*.001)
+  // The room keeps the haboob it was asked for. Once it has blown itself
+  // out, everyone has a changing sky again, also those who join later.
+  const k=called===5&&haboobPath.over(age,l)?0:called
   if(actor!==s||stamp!==when||k!==s.climate){
    actor=s;stamp=when;s.climate=k;s.storm=null
    if(k>=3)(s.grades??={})[k]=l
    $('padWeather').textContent=forecasts[k]
   }
-  sharedWeather={time:Math.max(0,(now-when)*.001),at:end,x,y,dir}
+  sharedWeather={time:age,at:end,x,y,dir}
  }
  return {change,packet,receive,reset,now:()=>offset==null?Date.now():performance.now()+offset}
 })()

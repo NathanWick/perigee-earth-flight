@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 251
+## Start here · Build 252
+
+- A haboob crosses once. `haboobPath` in `public/physics.js` holds its path: 174 m ahead at the start, weakening from 130 m past, spent at 650 m past. Never wrap the wall distance: that made one storm jump back in front of the player for as long as Haboob was chosen, alone and in rooms. When a chosen haboob is spent, `haboobPassed` returns the forecast to Dynamic. In a room nothing is written: `receive` in `public/coop.js` reads a haboob older than its path as Dynamic, on every page alike.
+- `dustFront` passes `spent` (0 to 1) to the engine, `weather::lifted`. The volume and the plain sheets then leave the ground, turn white, part into clouds and fade. A storm that loses its forecast early (a natural one, a world event, or another choice in the menu) does the same over 20 seconds while it drifts on. Leaving the dunes and coming back finds the same natural storm. Run `node source/test-haboob.mjs`.
+
+## Build 251
 
 - The haboob has a lite version of both its programs (`#define LITE` in `public/haboob.js`) for graphics level 2 and phones, built on first use. `buried` in `public/alpine.js` leaves out the sky and the far land bands while thick dust hides them, at every level. The empty background then takes the haze colour.
 

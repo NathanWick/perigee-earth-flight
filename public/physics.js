@@ -632,12 +632,30 @@ function mountStep(q,dt,input){
 // Levels are game intensity settings. Each event remembers its own grade.
 let sharedWeather=null
 function weatherTime(s){return sharedWeather?sharedWeather.time+(performance.now()-sharedWeather.at)/1000:globalThis.atmosphere?.time?.(s)??s.time}
+// A haboob crosses once, in one direction. The wall is the distance from the
+// place it was called to its front. Once most of it has gone by it weakens,
+// lifts into clouds and is spent. Everyone in a room can work this out.
+const haboobPath={
+ from:174,weak:-130,end:-650,passed:-1e9,
+ speed:level=>4+7*(level-1)*.25,
+ // A natural storm grows and dies down, so its speed changes on the way.
+ natural:age=>1+Math.round(4*Math.sin(Math.PI*Math.min(41,Math.max(0,age))/41)),
+ travelled(age){
+  let sum=0
+  for(let t=0;t<age;t+=.5)sum+=Math.min(.5,age-t)*this.speed(this.natural(t))
+  return sum
+ },
+ spent(wall){return sat((this.weak-wall)/(this.weak-this.end))},
+ over(age,level){return this.from-age*this.speed(level)<=this.end}
+}
 // Rare dust fronts crossing the dune field and canyon. Use the same
 // regional field as the ground mesh; the timer is shared by crew members.
 function naturalStorm(q,wt){
  const cycle=wt%440
  if(cycle>322&&cycle<375)return 6
  if(cycle<=160||cycle>=201||q.body!==0||q.h>3000||typeof alpine==='undefined')return 0
+ // A storm that has just blown itself out is not followed by the next.
+ if(!sharedWeather&&Math.abs(wt-haboobPath.passed)<440)return 0
  // At most one passage every four cycles, with deterministic gaps.
  const pass=Math.floor(wt/440)
  if(pass%4!==2||Math.sin(pass*85.13)<-.52)return 0
@@ -655,7 +673,7 @@ function stormLevel(s,id){
  if((id===5||id===6)&&s.eventStorm)return s.eventStorm.power
  if(!s.climate&&id>=3){
   const t=weatherTime(s)%440
-  return id===5||id===6?1+Math.round(4*Math.sin(Math.PI*(id===5?(t-160)/41:(t-322)/53))):Math.max(1,Math.ceil(s.rain*5))
+  return id===5||id===6?(id===5?haboobPath.natural(t-160):1+Math.round(4*Math.sin(Math.PI*(t-322)/53))):Math.max(1,Math.ceil(s.rain*5))
  }
  return s.grades?.[id]||3
 }
