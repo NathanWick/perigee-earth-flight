@@ -12,11 +12,12 @@
 globalThis.blastModel=(()=>{
  const sat=v=>Math.min(1,Math.max(0,v)),ramp=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)}
  const kilotons=[0,15,100,1000,10000,50000]
- const life=q=>q.kind===2?95:60
+ const life=q=>q.sea?560:q.kind===2?95:60
  // Everything the picture needs about one blast at its present age. Rise
  // speeds, fireball sizes and pulse times follow Glasstone and Dolan, "The
  // Effects of Nuclear Weapons", scaled by the crater the game digs.
  function shape(q){
+  if(q.sea)return seaShape(q)
   const nuclear=q.kind===2,t=Math.max(0,q.time),r=q.r
   const size=nuclear?r:r*1.5,pace=Math.sqrt(size/1100)
   // The second, long pulse of light peaks later for a larger yield.
@@ -42,6 +43,25 @@ globalThis.blastModel=(()=>{
    curtain:nuclear?0:ramp(0,.12,t)*(1-ramp(1.45*speed/9.81,2.1*speed/9.81,t)),
    throwOut:speed*.68*t,throwUp:Math.max(0,speed*.8*t-4.905*t*t)+.18*r*(1-Math.exp(-t*3)),
    mist:(q.wet?1:.24)*ramp(.25*pace+.05,.9*pace+.2,t)*(1-ramp(2.2*pace+.8,5.5*pace+1.4,t))*(nuclear?1:.7)}
+ }
+ // A burst 27 m under a lagoon, after the measurements of July 1946: a hollow
+ // column of a million tons of water 600 m across and 1,800 m high, a cloud of
+ // condensed air around it for about three seconds, a crown that spreads at the
+ // top, and from ten seconds on the fallen water running outward as fog. The
+ // plain picture in source/fleet-view.h uses the same sizes.
+ function seaShape(q){
+  const t=Math.max(0,q.time),size=600,out=v=>1-Math.exp(-v)
+  const fall=ramp(14,75,t),height=1850*out(t/3.4)*(1-.78*fall),wide=310*out(t/.9)*(1+.55*fall)
+  const crown=820*ramp(1.6,22,t)*(1+.35*ramp(25,200,t)),crownAt=1250+1000*out(Math.max(0,t-2)/16)+260*ramp(40,220,t)
+  // The real fog went on over the islands. Here it stops off the beach, so
+  // that whoever fired the bomb can go on watching.
+  const surge=t>7?280+1130*out((t-7)/52):0,surgeHeight=(150+330*ramp(20,230,t))*ramp(7,17,t)
+  const mist=330*Math.max(0,t-.35)+200
+  return {sea:true,nuclear:true,t,r:q.r,size,pace:.6,peak:.1,burst:0,rise:0,ball:60,heat:0,mist:0,turn:0,cap:1,curtain:0,
+   pulse:.62*Math.exp(-t/.22),fade:1-ramp(400,560,t),floor:0,skirt:surge,skirtHeight:surgeHeight,dustTop:1e9,
+   height,wide,stand:1-ramp(28,95,t),crown,crownAt,crownLeft:1-ramp(110,270,t),surge,surgeHeight,surgeLeft:1-.75*ramp(130,480,t),
+   mist0:Math.min(mist,1500),mistLeft:ramp(.35,.9,t)*(1-ramp(2.3,5.2,t)),
+   top:Math.max(height*1.25,crownAt+crown*.8,t<5.4?Math.min(mist,1500)*.75:0,surgeHeight*1.5)}
  }
  return {shape,life,ramp,sat}
 })()
@@ -218,6 +238,124 @@ globalThis.blastPass=(gl,small)=>{
       col=mix(haze*ambient,col,exp(-at*air.x*.7));
       // Fire cuts through haze that hides plain smoke.
       col=mix(col,burn(clamp(glow,0.,1.))*(.62+.38*smoothstep(.15,.5,glow)),smoothstep(.02,.34,glow)*exp(-at*air.x*.04));
+      float gone=1.-exp(-sigma*stride);
+      sum+=min(col,vec3(1.))*gone*left;left*=1.-gone;
+     }
+    }
+    t+=stride;
+    if(last){
+     vec4 total=vec4(sum,1.-left);
+     if(slot==0)one=total;else if(slot==1)two=total;else if(slot==2)three=total;
+     slot++;
+     border=slot==1?range.x+SLICES.y*reach:slot==2?range.x+SLICES.z*reach:1e9;
+    }
+   }
+   four=vec4(sum,1.-left);
+   if(slot<3)three=four;
+   if(slot<2)two=four;
+   if(slot<1)one=four;
+  }`],
+  // The same walk through a column of water, its crown, the short-lived
+  // condensation around it and the ring of fog that runs out over the sea.
+  sea:['out vec2 uv;'+full,common+volume+`
+  in vec2 uv;
+  layout(location=0) out vec4 one;
+  layout(location=1) out vec4 two;
+  layout(location=2) out vec4 three;
+  layout(location=3) out vec4 four;
+  uniform sampler3D noise;
+  uniform vec3 sun,ambient,haze;
+  uniform vec4 column;   // height, radius, how much still stands, light from below
+  uniform vec4 crown;    // height, radius, how much is left, seconds since the burst
+  uniform vec4 surge;    // reach, height, how much is left, opacity of everything
+  uniform vec2 mist;     // reach and strength of the condensation
+  uniform float air,steps;
+  float billow(vec3 p){return textureLod(noise,p,0.).r;}
+  float soft(vec3 p){return textureLod(noise,p,0.).g;}
+  void main(){
+   vec3 ray=normalize(axes*vec3((uv*2.-1.)*lens,1.)),eye=-base;
+   one=two=three=four=vec4(0.);
+   vec2 range=span(eye,ray);
+   if(range.y<=range.x)discard;
+   float reach=range.y-range.x,time=crown.w;
+   float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   vec3 light=normalize(vec3(sun.xy,max(sun.z,.12)));
+   float day=smoothstep(-.12,.12,sun.z);
+   float t=range.x,left=1.,border=range.x+SLICES.x*reach;
+   int slot=0;
+   vec3 sum=vec3(0.);
+   float tube=.50*crown.y,ringR=.52*crown.y;
+   for(float i=0.;i<steps&&t<range.y&&left>.012;i++){
+    vec3 p=eye+ray*t;
+    vec2 q=p.xy-lean*clamp(p.z/2000.,0.,1.2);
+    float rho=length(q),k=p.z/max(column.x,1.);
+    // The skin of the column flares at the foot and toward the top.
+    float trunk=column.y*(.86+.22*k*k+.55*smoothstep(.62,1.02,k)*smoothstep(4.,16.,time)+.30*exp(-p.z/(.35*column.y+1.)));
+    float stem=column.z>.01?max(rho-trunk,p.z-column.x*1.06):1e6;
+    vec2 cc=vec2(rho-ringR,(p.z-crown.x)*1.28);
+    float head=crown.y>5.&&crown.z>.01?length(cc)-tube:1e6;
+    float veil=mist.y>.01?length(vec3(q,p.z*1.55-.1*mist.x))-mist.x:1e6;
+    float along=rho/max(surge.x,1.);
+    float roll=surge.y*(.30+.95*smoothstep(.35,.86,along))*sqrt(max(1.-pow(along,6.),0.));
+    float fog=surge.x>1.?max(p.z-roll,(rho-surge.x)*.8)*.8:1e6;
+    float near=min(min(stem,head),min(veil,fog));
+    #ifdef LITE
+    float grain=13.+.012*t;
+    #else
+    float grain=7.+.006*t+.03*time;
+    #endif
+    float rim=near==stem?.30*column.y:near==head?.36*tube:near==veil?.16*mist.x:.6*surge.y;
+    float stride=near>rim+grain?near-rim:grain*(1.+2.4*smoothstep(0.,.3*column.y+60.,-near));
+    bool last=t+stride>=border;
+    if(last)stride=max(border-t,.05);
+    float at=t+stride*jitter;
+    p=eye+ray*at;
+    if(near<rim+grain&&p.z>-12.){
+     q=p.xy-lean*clamp(p.z/2000.,0.,1.2);rho=length(q);
+     vec2 dir=q/max(rho,.01);
+     bool isStem=near==stem,isHead=near==head,isVeil=near==veil;
+     vec3 a;float swell;
+     if(isStem){a=vec3(q/column.y*.95,p.z/column.y*.30-.55*log(1.+time*.5)+.012*time);swell=.52*column.y;}
+     else if(isHead){float turned=.55*log(1.+time*.35),cs=cos(turned),sn=sin(turned);vec2 o=vec2(rho-ringR,p.z-crown.x);
+      a=vec3(dir*(1.1*crown.y+o.x*cs-o.y*sn),o.x*sn+o.y*cs)/crown.y*.72;swell=1.05*tube;}
+     else if(isVeil){a=vec3(q,p.z*1.4)/mist.x*.8;swell=.26*mist.x;}
+     else{a=vec3(dir*(rho-surge.x*.8),p.z)/(2.3*surge.y+140.)+vec3(dir*.9,0.);swell=surge.y*1.15;}
+     float big=billow(a),fine=billow(a*2.9+.3*big),tiny=.5;
+     #ifndef LITE
+     tiny=at<9000.?billow(a*7.1-.2*fine):.5;
+     float puff=big*.52+fine*.30+tiny*.18;
+     #else
+     float puff=big*.62+fine*.38;
+     #endif
+     if(isStem){
+      // Jets outrun the rest of the crest.
+      float spike=billow(vec3(dir*.7,.3))*.6+billow(vec3(dir*1.9,.7))*.4;
+      puff-=smoothstep(.62+.5*spike,1.+.35*spike,p.z/max(column.x,1.))*.9;
+     }
+     float d=(puff-.44)*swell-near;
+     float sigma=smoothstep(0.,.10*swell+.004*at,d);
+     if(isStem)sigma*=8./column.y*mix(smoothstep(.15,.75,puff)*.35,1.,column.z)*smoothstep(0.,.25,column.z);
+     else if(isHead)sigma*=6./tube*crown.z*mix(smoothstep(.2,.8,puff),1.,crown.z);
+     else if(isVeil)sigma*=5./mist.x*mist.y*mix(smoothstep(.35,.75,puff),1.,mist.y);
+     else sigma*=2.6/surge.y*surge.z;
+     sigma*=surge.w*smoothstep(-10.,4.,p.z);
+     // Leave a little sight to whoever stands inside.
+     sigma*=.10+.90*smoothstep(3.,90.,at);
+     if(sigma*stride>.0004){
+      vec3 n=isStem?normalize(vec3(dir,.10)):isHead?normalize(vec3(dir*cc.x,cc.y+.15*tube)):isVeil?normalize(vec3(q,p.z*2.)):normalize(vec3(dir*.55*smoothstep(.4,1.,along),1.));
+      #ifdef LITE
+      float relief=(puff-.5)*1.2;
+      #else
+      float relief=(big-billow(a+light*.10))*1.25+(puff-.5)*.85;
+      #endif
+      float lit=clamp(.46+.40*dot(n,light)+relief,0.,1.);
+      if(isHead)lit*=.72+.28*smoothstep(-.8,.3,cc.y/tube);
+      // Coral mud from the crater greys the foot of the column.
+      vec3 tint=mix(vec3(.97,.98,1.),vec3(.80,.79,.74),isVeil?0.:.55*exp(-max(p.z,0.)/260.));
+      vec3 dark=tint*mix(vec3(.60,.62,.68),vec3(.50,.56,.64),day),bright=min(tint*vec3(1.08,1.06,1.03),vec3(1.));
+      vec3 col=mix(dark,bright,lit)*ambient;
+      col+=vec3(.85,.95,1.)*column.w*exp(-length(p)/420.);
+      col=mix(haze*ambient,col,exp(-at*air*.7));
       float gone=1.-exp(-sigma*stride);
       sum+=min(col,vec3(1.))*gone*left;left*=1.-gone;
      }
@@ -441,22 +579,28 @@ globalThis.blastPass=(gl,small)=>{
  }
  // Compile while the bomb is still falling and ask for the result only when
  // it is needed, so the browser can do the work beside the game.
- const programs=[]
- function begin(lite){
-  return programs[+lite]??=Object.fromEntries(Object.entries(sources).map(([name,[vertex,fragment]])=>{
+ // The march for bursts under water is only built when one is on its way.
+ const programs=[{},{}]
+ function begin(lite,sea=false){
+  const set=programs[+lite]
+  for(const [name,[vertex,fragment]] of Object.entries(sources)){
+   if(set[name]||name===(sea?'march':'sea'))continue
    const p=gl.createProgram(),parts=[[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]].map(([type,src])=>{
     const shader=gl.createShader(type)
     gl.shaderSource(shader,'#version 300 es\n'+(lite?'#define LITE\n':'')+'precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;\n'+src)
     gl.compileShader(shader);gl.attachShader(p,shader);return shader
    })
    gl.linkProgram(p)
-   return [name,{p,parts}]
-  }))
+   set[name]={p,parts}
+  }
+  return set
  }
- function finish(lite){
-  const set=begin(lite)
-  for(const v of Object.values(set)){
-   if(v.at)continue
+ function finish(lite,list){
+  const sea=list.some(q=>q.sea),land=list.some(q=>!q.sea)
+  const set=sea?begin(lite,true):begin(lite)
+  if(sea&&land)begin(lite)
+  for(const [name,v] of Object.entries(set)){
+   if(v.at||name==='sea'&&!sea||name==='march'&&!land)continue
    if(!gl.getProgramParameter(v.p,gl.LINK_STATUS))throw Error(v.parts.map(s=>gl.getShaderInfoLog(s)).join('\n')+gl.getProgramInfoLog(v.p))
    v.at={}
    for(let i=gl.getProgramParameter(v.p,gl.ACTIVE_UNIFORMS);i--;){const n=gl.getActiveUniform(v.p,i).name;v.at[n]=gl.getUniformLocation(v.p,n)}
@@ -544,10 +688,11 @@ globalThis.blastPass=(gl,small)=>{
   photo=deep=null;sw=sh=0
   if(!ok)throw Error('The scene cannot be copied')
  }
- let failed=false,lite=false,ready=false
- function warm(level){
+ let failed=false,lite=false
+ const ready=new Set()
+ function warm(level,sea=false){
   lite=small||level===2
-  if(!failed&&!ready){begin(lite);if(!noise)makeNoise();ready=true}
+  if(!failed&&!ready.has(sea)){begin(lite,sea);if(!noise)makeNoise();ready.add(sea)}
  }
  const dot=(a,i,v)=>a[i]*v[0]+a[i+1]*v[1]+a[i+2]*v[2]
  // Part of the view a blast can cover, in the -1..1 range.
@@ -567,9 +712,9 @@ globalThis.blastPass=(gl,small)=>{
  // list: blasts nearest first, each with its place `at` around the eye.
  function draw(list,view){
   if(failed||!list.length)return false
-  warm(view.level)
+  warm(view.level,!!list[0].sea)
   let set
-  try{set=finish(lite=small||view.level===2)}
+  try{set=finish(lite=small||view.level===2,list)}
   catch(error){failed=true;console.warn('Blast volume',error);return false}
   const {axes,lens,w,h,target,sun,ambient}=view
   const all=list.map(q=>({q,at:q.at,...shape(q)}))
@@ -597,7 +742,11 @@ globalThis.blastPass=(gl,small)=>{
   // Farthest first. All share one allowance of pixels.
   const drawn=all.filter(b=>b.q.time>=0&&b.fade>0).map(b=>{
    // A distant or thin wind keeps the cap over its stem.
-   const k=.55*b.t*blastModel.sat(b.rise/b.size),lean=[b.q.wind[0]*k,b.q.wind[1]*k]
+   const k=b.sea?Math.min(b.t,200):.55*b.t*blastModel.sat(b.rise/b.size),lean=[b.q.wind[0]*k,b.q.wind[1]*k]
+   if(b.sea){
+    const wide=Math.max(b.wide*1.7,b.crown*1.2,b.surge*1.12,b.mistLeft?b.mist0*1.15:0)+Math.hypot(...lean)
+    return Object.assign(b,{lean,column:b.wide,wide,clear:view.above?.75:1,box:bounds(b.at,axes,lens,wide,b.top)})
+   }
    const wide=Math.max(b.cap*1.12+Math.hypot(...lean),b.skirt*1.12,b.curtain?b.r+b.throwOut*1.25:0)
    // From God mode the crater matters more than the cloud. It thins early,
    // and at once around a camera it has swallowed.
@@ -619,22 +768,33 @@ globalThis.blastPass=(gl,small)=>{
     gl.scissor(x,y,Math.min(W,Math.ceil((box[2]*.5+.5)*W)+pad)-x,Math.min(H,Math.ceil((box[3]*.5+.5)*H)+pad)-y)
    }
    const place=at=>{
-    gl.uniform3fv(at.base,b.at);gl.uniform4f(at.body,b.rise,Math.max(1,b.cap),b.turn,b.floor)
-    gl.uniform4f(at.foot,Math.max(1,b.skirt),b.skirtHeight,b.size,b.wide)
+    gl.uniform3fv(at.base,b.at)
+    if(b.sea){gl.uniform4f(at.body,b.top,0,0,0);gl.uniform4f(at.foot,1,1,20,b.wide)}
+    else{
+     gl.uniform4f(at.body,b.rise,Math.max(1,b.cap),b.turn,b.floor)
+     gl.uniform4f(at.foot,Math.max(1,b.skirt),b.skirtHeight,b.size,b.wide)
+    }
     if(at.lean)gl.uniform2fv(at.lean,b.lean)
    }
    bind(LAYERS,gl.TEXTURE_2D_ARRAY,null);bind(NOISE,gl.TEXTURE_3D,noise)
    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,cw,ch);gl.disable(gl.BLEND)
    gl.enable(gl.SCISSOR_TEST);clip(cw,ch,2)
    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.clearColor(0,0,0,1)
-   let at=use(set.march);place(at)
-   gl.uniform1i(at.noise,NOISE);gl.uniform3fv(at.sun,sun);gl.uniform3fv(at.ambient,ambient)
-   gl.uniform3fv(at.dust,view.dust);gl.uniform3fv(at.haze,view.haze)
-   gl.uniform4f(at.fire,b.heat,Math.min(2.4,(.9*b.pulse+1.5*b.heat)*(view.soft?.6:1)),Math.min(1,b.t/65),b.fade*b.clear)
-   gl.uniform4f(at.curtain,b.curtain,b.throwOut,Math.max(1,b.throwUp),b.nuclear?0:b.r)
-   const seed=b.q.x*.0137+b.q.y*.0071
-   gl.uniform3f(at.flow,2.6*Math.log1p(b.t/(3.2*b.pace+1.2)),.42*Math.log1p(b.t/3)+.006*b.t,seed-Math.floor(seed))
-   gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.steps,lite?34:72);gl.uniform1f(at.dustTop,b.dustTop)
+   let at=use(b.sea?set.sea:set.march);place(at)
+   gl.uniform1i(at.noise,NOISE);gl.uniform3fv(at.sun,sun);gl.uniform3fv(at.ambient,ambient);gl.uniform3fv(at.haze,view.haze)
+   gl.uniform1f(at.steps,lite?b.sea?46:34:72)
+   if(b.sea){
+    gl.uniform4f(at.column,Math.max(1,b.height),Math.max(1,b.column),b.stand,(view.soft?.5:1.4)*Math.exp(-b.t/.35))
+    gl.uniform4f(at.crown,b.crownAt,b.crown,b.crownLeft,b.t);gl.uniform4f(at.surge,b.surge,Math.max(1,b.surgeHeight),b.surgeLeft,b.fade*b.clear)
+    gl.uniform2f(at.mist,b.mist0,b.mistLeft);gl.uniform1f(at.air,view.air)
+   }else{
+    gl.uniform3fv(at.dust,view.dust)
+    gl.uniform4f(at.fire,b.heat,Math.min(2.4,(.9*b.pulse+1.5*b.heat)*(view.soft?.6:1)),Math.min(1,b.t/65),b.fade*b.clear)
+    gl.uniform4f(at.curtain,b.curtain,b.throwOut,Math.max(1,b.throwUp),b.nuclear?0:b.r)
+    const seed=b.q.x*.0137+b.q.y*.0071
+    gl.uniform3f(at.flow,2.6*Math.log1p(b.t/(3.2*b.pace+1.2)),.42*Math.log1p(b.t/3)+.006*b.t,seed-Math.floor(seed))
+    gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.dustTop,b.dustTop)
+   }
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h)
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);clip(w,h,4)
@@ -676,7 +836,7 @@ globalThis.blastPass=(gl,small)=>{
   picks.forEach((v,i)=>{
    const {b,q,at,size,power,F,force}=v,c=q.time<0?0:1-b.heat
    out.lamp.set([...at,v.reach],4*i)
-   out.shine.set([power,power*(.93-.42*c),power*(.82-.66*c),size],4*i)
+   out.shine.set(b.sea?[power*.86,power,power*.97,size]:[power,power*(.93-.42*c),power*(.82-.66*c),size],4*i)
    const depth=dot(axes,6,at),front=depth>1
    out.glare.set(front?[dot(axes,0,at)/(depth*lens[0])*.5+.5,dot(axes,3,at)/(depth*lens[1])*.5+.5,Math.max(1,depth-size),0]:[0,0,0,0],4*i)
    out.extent.set(front?[.5*size/(depth*lens[0]),.5*size/(depth*lens[1])]:[0,0],2*i)
@@ -687,7 +847,7 @@ globalThis.blastPass=(gl,small)=>{
    if(power>.01||force||b.mist>.004)any=true
    if(q.time>=0){
     const near=v.seen/(.35+v.seen)
-    dazzle=Math.max(dazzle,near*.74*ramp(0,.12,q.time)*(1-ramp(1.5*b.pace+.8,8*b.pace+3,q.time)))
+    dazzle=Math.max(dazzle,near*(b.sea?.16:.74)*ramp(0,.12,q.time)*(1-ramp(1.5*b.pace+.8,8*b.pace+3,q.time)))
     const since=(F-v.d)/343
     if(since>0&&!above)grit=Math.max(grit,Math.min(1,1.5*force)*ramp(0,.25,since)*Math.exp(-since/3.2)*(q.wet?.35:1))
    }
