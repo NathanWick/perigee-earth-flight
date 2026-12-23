@@ -108,7 +108,7 @@ const forge=(()=>{
   settleChanges()
  }
  function world(id,copy=false){
-  globalThis.worldEvents?.stop()
+  globalThis.worldEvents?.stop();globalThis.wildfire?.douse()
   grade.choose(0);mapGrade.choose(0)
   warnedFlow=false;beamEdits.clear()
   m?.clearFlood?.()

@@ -1,8 +1,8 @@
 // First choose a ground target, then move the same map to a lookout.
 // Only start the clock once the player's arrival transition has finished.
 globalThis.worldEvents=(()=>{
- const names=['Meteor','Nuclear burst','Volcano','Forest fire','Tsunami','Tornado','Earthquake','Haboob','Meteor shower']
- const hint=['Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Spread scorch across dry ground','Push existing water outward','Moving wind funnel','Tremor through the ground','A rolling wall of desert dust','Staggered strikes · Largest lands last']
+ const names=['Meteor','Nuclear burst','Volcano','Fire','Tsunami','Tornado','Earthquake','Haboob','Meteor shower']
+ const hint=['Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Burns what is there · Trees can carry it into a forest fire','Push existing water outward','Moving wind funnel','Tremor through the ground','A rolling wall of desert dust','Staggered strikes · Largest lands last']
  const panel=$('eventSetup'),live=$('eventLive')
  let selected=0,target=null,queued=null,event=null,power=3,speed=1,realEntry=true,harm=false,picking=true
  const levels=Array.from($('eventLevels').children||[])
@@ -100,7 +100,7 @@ globalThis.worldEvents=(()=>{
  }
  const meteor=()=>selected===0||selected===8
  const showerCount=[0,5,10,18,30,48]
- const radius=()=>(selected===1?[0,350,650,1100,1800,2750]:[0,45,75,110,165,220])[power]
+ const radius=()=>(selected===3?[0,70,130,210,320,450]:selected===1?[0,350,650,1100,1800,2750]:[0,45,75,110,165,220])[power]
  const distance=(x,y,t)=>Math.hypot(t.x-x,t.y-y)
  const status=()=>[names[selected], 'Level '+power, speed===1?(meteor()&&!realEntry?'Cinematic':'Real time'):speed+'× faster', harm?'Damage on':'Safe']
  // Distance remaining is shared by the camera, 3D body, wake and impact.
@@ -265,7 +265,7 @@ globalThis.worldEvents=(()=>{
  }
  const parts=q=>[q,...q.children||[]]
  const landed=q=>parts(q).some(p=>p.time>=0&&!p.gone)
- const finished=q=>q.gone||q.time>[0,28,plumeLife,18,16,28,24,22,48][q.kind]
+ const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>[0,28,plumeLife,18,0,28,24,22,48][q.kind])
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
  // removed while others from the same burst are still in the air.
@@ -303,11 +303,13 @@ globalThis.worldEvents=(()=>{
  // that already changed belongs to the survey's undo.
  function recall(){
   if(!event?.quick)return false
-  const q=[event,...event.sites||[]].findLast(q=>!landed(q)||q.kind>4)
+  const q=[event,...event.sites||[]].findLast(q=>!landed(q)||q.kind>4||q.kind===4&&!q.fire?.edits.length)
   if(!q)return false
+  if(q.kind===4)globalThis.wildfire?.douse(q.cast)
   remove(p=>p===q);show();return true
  }
  function dropCast(id){
+  globalThis.wildfire?.douse(id)
   if(!event?.quick||![event,...event.sites||[]].some(q=>q.cast===id))return
   remove(q=>q.cast===id);show()
  }
@@ -558,6 +560,18 @@ globalThis.worldEvents=(()=>{
    if(!id)return false
    if(q.cast)globalThis.godMode?.record?.(id,q.cast)
   }
+  if(kind===4){
+   q.fire=globalThis.wildfire?.ignite(x,y,{power,speed,cast:q.cast})
+   if(!q.fire)return false
+  }
+  // Heat outlives the shot. Leave the fires of a passing wild meteor out,
+  // because nobody chose them.
+  const hot={cast:q.cast,speed}
+  if(kind===2)globalThis.wildfire?.blast(x,y,r,power,hot)
+  if((kind===1&&!q.wild&&!q.fragment||kind===3)&&q.water<.3){
+   const a=Math.random()*6.283
+   globalThis.wildfire?.ignite(x+Math.sin(a)*r*1.12,y+Math.cos(a)*r*1.12,{...hot,power:Math.min(3,power),spot:8,reach:r*1.5+40})
+  }
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
   if(kind===6)s.eventStorm={power,u:x,v:y}
   if(kind===8){
@@ -639,17 +653,6 @@ globalThis.worldEvents=(()=>{
     stop();if(!q.wild)notify('Event needs a different site');return
    }
   }
-  if(t>=0&&kind===4){
-   if(actor.rain>.25||globalThis.atmosphere?.rain?.(q.x,q.y)>.25){stop();notify('Rain put the fire out');return}
-   if(m.waterDepth(q.x,q.y)>.04){stop();notify('Water put the fire out');return}
-   const band=Math.min(6,1+Math.floor(t/2))
-   if(q.band!==band){
-    q.band=band
-    const burned=forge.godEdit(q.x,q.y,Math.round(r*band/6),48)
-    if(burned&&q.cast)globalThis.godMode?.record?.(burned,q.cast)
-    if(burned)globalThis.atmosphere?.burn?.(q,burned,band)
-   }
-  }
   // A storm crosses the selected point and continues through the valley.
   const storm=kind===6||kind===8
   const sweep=storm?Math.max(0,t)*(kind===6?4+power:4+7*(power-1)/4):0
@@ -704,8 +707,8 @@ globalThis.worldEvents=(()=>{
   }
   if(t>=0&&q.harm&&!q.hit){
    const delta=storm?Math.hypot(east,north):d
-   const reach=storm?28+9*power:kind===4?r*Math.min(1,t/12):kind===7?1250:kind===2?3*r:r*1.8
-   const exposed=kind===2?q.crossed===t&&range<reach:kind===5?d<48*(2+power)&&actor.swim&&m.terrainLevel(x,y)>q.z+.12:
+   const reach=storm?28+9*power:kind===7?1250:kind===2?3*r:r*1.8
+   const exposed=kind===4?!!globalThis.wildfire?.heatAt(x,y):kind===2?q.crossed===t&&range<reach:kind===5?d<48*(2+power)&&actor.swim&&m.terrainLevel(x,y)>q.z+.12:
     delta<reach&&t>=delta/(kind===7?1500:kind===3?24:waveSpeed)
    if(exposed){
     q.hit=true

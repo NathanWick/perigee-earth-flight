@@ -42,7 +42,7 @@ globalThis.divine=(()=>{
     case 'Earthquake':curl=.59+wave*.62;lift=54*wave-70*pulse;reach=15*Math.sin(64*u)*pulse;break
     case 'Tornado':point=true;reach=36*Math.sin(4*Math.PI*u);lift=wave*(45+26*Math.cos(4*Math.PI*u));break
     case 'Tsunami':lift=58*wave;reach=78*wave;curl=.08;spread=.23;glow='#70c7ff';break
-    case 'Forest fire':if(lead){pinch=.85-.8*wave;glow='#ff832a';dust=-1;lift=45*wave}break
+    case 'Fire':if(lead){pinch=.85-.8*wave;glow='#ff832a';dust=-1;lift=45*wave}break
     case 'Haboob':curl=.06;reach=side*Math.sin(2*Math.PI*u)*156;roll+=.6*wave;dust=1;break
    }
    const pose=held[side]||={curl,reach,roll,lift,spread,pinch,point:+point}

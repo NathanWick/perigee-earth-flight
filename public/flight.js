@@ -1427,7 +1427,8 @@ function updateAudio(input,frozen=false){
  immersion.level.setTargetAtTime(wash*(.8+.2*crest),now,.12)
  const hearth=onFoot&&nearGround&&now>=nextSpark?fieldcraft.fireRange:Infinity
  if(now>=nextSpark||!onFoot||!nearGround)hearthLevel=hearth<9?.3*smooth(9,1.5,hearth):0
- beds?.level('fire',hearthLevel,now,.4)
+ const blaze=onFoot&&height<200&&!submerged?globalThis.wildfire?.loudness()||0:0
+ beds?.level('fire',Math.max(hearthLevel,.75*blaze),now,.4)
  if(hearth<9){
   nextSpark=now+.22+Math.random()*.74
   trailSound('spark',.7+.65*Math.random(),hearth)

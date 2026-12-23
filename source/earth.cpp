@@ -1597,6 +1597,8 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  const float u=x-modelTile.x,v=y-modelTile.y;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
  if(!bake&&!stump&&(regions::cover(x,y)==2||succession::snag(id,x,y))){
+  // The previous tree's haze must not bleach this one.
+  fade=fog(d);
   V a={u,v,z},b=a+V{0,0,.62f*ht};
   rod(a,b,.029f*ht,.009f*ht,rgb(0x352723),8);
   for(int j=0;j<4;j++){
@@ -1955,6 +1957,7 @@ bool grassGround(float x,float y){
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
   return true;
 }
+#include "wildfire.h"
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
@@ -3300,7 +3303,7 @@ API(visualPass) int visualPass(int id){
   case 1: if(h<210||wildlifeView::enabled())fauna();break;
   case 2: commons::moving();crossing::draw();if(params[247])outposts::render();explorers();break;
   case 3: titanBegin=count;if(params[252]||params[253])summits::draw();titanEnd=count;break;
-  case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;
+  case 4: hollows::draw();rubble();seismic::render();spectacle::draw();wildfire::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){

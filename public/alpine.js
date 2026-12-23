@@ -2526,7 +2526,8 @@ const alpine=(()=>{
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
   p.diveView=!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
-  const mist=!p.diveView&&globalThis.worldEvents?.atmosphere(p)
+  const shot=!p.diveView&&globalThis.worldEvents?.atmosphere(p),burning=globalThis.wildfire?.layer(p)
+  const mist=shot&&burning?[].concat(shot,burning).sort((a,b)=>a.inverse-b.inverse):shot||!p.diveView&&burning
   const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h)
   const layer=mist&&banks?banks.concat(mist).sort((a,b)=>a.inverse-b.inverse):mist||banks
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
