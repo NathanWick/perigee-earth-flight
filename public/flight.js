@@ -1071,7 +1071,8 @@ function tick(t,early=false){
    notify('Arrived · '+titleOf(s.body)+(solid(s.body)?' · Falling · 0 hold · 8 fast':' · K for orbit'));selectedBody=s.body===0?1:0;displays()
    if(panel==='atlas')listAtlas()
   }
-  if(!was&&s.landed){
+  // A suit ends its trip high above the ground. That is no touchdown.
+  if(!was&&s.landed&&!travel){
    keys={};drag=null;joyX=joyY=0;notify(s.docked?'Pinecrest · Landed and repaired':pad.using?'Touchdown · '+pad.legend('Y')+' to dismount':'Touchdown · E to dismount');s.docked=false;displays();updateAudio()
    trailSound('touchdown',.91+.19*smooth(0,15,s.contactSpeed||0))
   }
