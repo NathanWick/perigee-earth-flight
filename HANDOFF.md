@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 213
+## Start here · Build 214
+
+- Saved Sound on starts on the first controller button as well as a key, click or tap. Pad buttons raise no DOM event, so `controller.js` calls `wakeAudio` on each press and release. Nothing is scheduled while the audio device is suspended. See `source/test-pad.mjs` and `source/test-sounds.mjs`.
+
+## Build 213
 
 - Start/Options opens the main menu (World, weather, Dev lab, Settings) on foot, at the helm and in the cabin. Repeat to resume, including from a World or Dev lab wheel opened inside the menu. Over a picker wheel opened during play (Crafting), the map, travel or God mode it still pauses in Settings, because main menu commands would replace what is underneath. P opens Settings everywhere. See `toggleMenu` in `public/flight.js` and `source/test-catalog.mjs`.
 

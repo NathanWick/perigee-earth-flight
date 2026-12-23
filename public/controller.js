@@ -720,7 +720,12 @@ const pad=(()=>{
   globalThis.instruments?.connect(game)
   const edge=i=>btn[i]&&!prev[i]
   const pressed=btn.map((_,i)=>edge(i))
+  const changed=btn.some((down,i)=>down!==!!prev[i])
   prev=btn
+  // Pad buttons raise no DOM event, so the page's gesture listeners never
+  // hear them. Browsers that count a press as a gesture start sound here.
+  // The release retries when activation lands just after the first sample.
+  if(changed&&typeof wakeAudio==='function')wakeAudio()
   if(keyboardWheel&&!pressed[9])return
   let [x,y]=stick(...game.axes.slice(0,2)),[look,pitch]=stick(...game.axes.slice(2,4),1.58)
   if(s.scoped){look*=1.05;pitch*=1.05}else if(typeof trail!=='undefined'&&trail.rifle){look*=1.24;pitch*=1.24}
