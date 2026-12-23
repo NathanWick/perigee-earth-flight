@@ -1837,6 +1837,87 @@ const alpine=(()=>{
   steps={x,y,stamp,items}
   return items
  }
+ // Probe the same floor used by walking, including rooms below roofs.
+ function treadHeight(x,y,base){
+  const z=typeof forge!=='undefined'&&forge.cavity?.(x,y)?m.rockStep(x,y,base,1.025):
+   m.modified(Math.floor(x),Math.floor(y))||m.frameAt(x,y)?m.footing(x,y,base+1.025):walkingGround(x,y)
+  return typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x,y,z,base+.46,true):z
+ }
+ // Advance contacts at the walk tick, independent of how many times the
+ // renderer samples the pose. Only a resolved ascent changes the stance leg.
+ function walkTread(q,state,base,rise){
+  if(!m||q.body!==(globalThis.groundId||0)||!Number.isFinite(base))return
+  const [x,y]=local(q),speed=Math.hypot(q.east,q.north)
+  if(speed<.08)return state?.plant&&Math.abs(base-state.plant.z)<.03?state:null
+  const dx=q.east/speed,dy=q.north/speed
+  if(state&&(state.dx*dx+state.dy*dy<.8||rise<-.07))state=null
+  let {plant,back,next}=state||{}
+  const distance=t=>(x-t.x)*dx+(y-t.y)*dy
+  if(plant&&distance(plant)>.57)plant=back=null
+  if(rise>.075&&rise<=1.03){
+   const k=plant?-plant.k:next?.k??(Math.cos(q.stride)>=0?1:-1)
+   back=plant
+   plant=next&&Math.abs(next.z-base)<.025&&Math.abs(distance(next))<speed*DT+.02?
+    next:{x:x-dx*speed*DT*.5,y:y-dy*speed*DT*.5,z:base,k,dx,dy}
+   back??={x:plant.x-.32*dx,y:plant.y-.32*dy,z:base-rise,k:-k,dx,dy}
+   next=null
+  }else if(plant&&Math.abs(base-plant.z)>.035)plant=back=null
+  if(next&&plant===state.plant&&distance(next)<.02&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
+  next=null
+  // A short probe catches narrow ladder rungs even when the following
+  // rung is out of reach. Reject smooth grades and the underside of a deck.
+  const floor=d=>treadHeight(x+d*dx,y+d*dy,base)
+  let lo=0,hi=.24,z=floor(hi)
+  if(z<=base+.075){lo=hi;hi=.46;z=floor(hi)}
+  if(plant&&z<=base+.075){lo=hi;hi=.54;z=floor(hi)}
+  if(z>base+.075&&z<=base+1.03){
+   for(let i=0;i<5;i++){
+    const mid=(lo+hi)*.5
+    if(floor(mid)>base+.065)hi=mid
+    else lo=mid
+   }
+   const top=floor(hi)
+   if(top-floor(lo)>.055&&Math.abs(floor(hi+.12)-top)<.04){
+    const k=plant?-plant.k:Math.cos(q.stride)>=0?1:-1
+    next={x:x+dx*hi,y:y+dy*hi,z:top,k,dx,dy}
+   }
+  }
+  if(plant||next)return {plant,back,next,dx,dy}
+ }
+ // Store the centre of the sole on the tread, not the ankle. In stance
+ // its world position stays fixed. The swing clears the lip before landing.
+ function stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third){
+  const {plant,back,next,dx,dy}=p.tread
+  const along=t=>(x-t.x)*dx+(y-t.y)*dy
+  const place=t=>{
+   // Project the stance across the step. Keep a narrower stance when
+   // strafing so a boot stays on its rung through a sideways turn.
+   const width=t.k*(third?.125:.169)*(t.dy*rx-t.dx*ry)
+   const depth=.135+t.k*.065*(t.dx*rx+t.dy*ry)
+   const e=t.x-x+depth*t.dx+width*t.dy,n=t.y-y+depth*t.dy-width*t.dx
+   return [rx*e+ry*n,fx*e+fy*n-.066,t.z-eye+.108]
+  }
+  function apply(k,point,w){
+   const j=k<0?4:7
+   for(let i=0;i<3;i++)pose[j+i]=mix(pose[j+i],point[i],w)
+  }
+  const w=plant?next?1:smooth(.57,.26,along(plant)):smooth(-.44,-.22,along(next))
+  if(plant)apply(plant.k,place(plant),w)
+  else apply(-next.k,place({...next,x:next.x-.32*dx,y:next.y-.32*dy,z:base,k:-next.k}),w)
+  const k=plant?-plant.k:next.k
+  const span=plant&&next?along(plant)-along(next):.42
+  const t=sat(next?1+along(next)/Math.min(.54,span):along(plant)/.34)
+  const from=back?place(back):[k*(third?.125:.169),-.12,base-eye+.108]
+  const to=next?place(next):[k*(third?.125:.169),-.055,plant.z-eye+.108]
+  const swing=smooth(.15,.94,t)
+  apply(k,[mix(from[0],to[0],swing),mix(from[1],to[1],swing),
+   mix(from[2],to[2],smooth(0,.68,t))+.12*Math.sin(Math.PI*t)],w)
+  if(plant){
+   const rest=smooth(1,.04,Math.hypot(s.east,s.north))
+   if(rest)apply(k,place({...plant,k}),w*rest)
+  }
+  pose[3]*=1-w
+ }
  // Render-only targets. Travel speed, collision response and aim are still
  // governed by the walk tick. Use the interpolated eye before the chase offset.
  function footwork(p,third,speed,facing){
@@ -1849,10 +1930,7 @@ const alpine=(()=>{
   const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
    if((p.body||0)!==(globalThis.groundId||0))return height(p,e,n)
-   const a=x+e,b=y+n
-   const z=forge.cavity(a,b)?m.rockStep(a,b,base,1.025):
-    m.modified(Math.floor(a),Math.floor(b))||m.frameAt(a,b)?m.footing(a,b,base+1.025):walkingGround(a,b)
-   return fieldcraft.timberFloor(a,b,z,base+.46)
+   return treadHeight(x+e,y+n,base)
   }
   // Read the grade along travel, including strafing and backing downhill.
   // A second long beat makes successive weight transfers a little uneven.
@@ -1889,6 +1967,7 @@ const alpine=(()=>{
    pose.push(side,fore,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift)
   }
   pose[3]=Math.min(.39,Math.max(0,support)*.72+Math.max(0,1.72-p.h)*.6)
+  if(p.tread)stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third)
   return pose
  }
  const poseSize=43
@@ -2516,7 +2595,7 @@ const alpine=(()=>{
   },
   survey,surfaceEdit,get keyframes(){return {...cacheStats,pages:bands.reduce((n,b)=>n+b.frames.size,0)}},regional,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
-  exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
+  walkTread,exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimSpace,swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy
    const site=swimSite(q,a,b)

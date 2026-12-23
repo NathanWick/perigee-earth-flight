@@ -201,10 +201,20 @@ function heating(q,dt,speed,axial,side){
  q.flux=flux
 }
 const footFrames=new WeakMap()
+// Open terrain is sampled at the walker. Built surfaces and caves can
+// supply a lower, explicit floor instead of the highest surface there.
+function walkFloor(q){
+ return q.feet??(typeof alpine!=='undefined'?alpine.height?.(q):undefined)
+}
+function onFoot(q){
+ return !q.rover&&!q.riding&&!q.wings&&!q.swim&&!q.falling&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive
+}
 function walkStep(s,input){
  let a=footFrames.get(s)
  if(!a){a={};footFrames.set(s,a)}
- const feet=s.feet,up=s.jump
+ const continuous=a.t===s.time&&a.endLat===s.lat&&a.endLon===s.lon&&a.body===s.body&&a.feet===s.feet
+ const walking=onFoot(s)&&s.v<18
+ const feet=walking?(continuous?a.floor:walkFloor(s)):s.feet,up=s.jump
  a.lat=s.lat;a.lon=s.lon;a.height=up;a.phase=s.stride||0;a.bob0=a.bob||0
  const yaw=s.yaw,tilt=s.tilt
  advance(s,DT,input)
@@ -215,21 +225,38 @@ function walkStep(s,input){
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
  a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
- // Ease the eye across stair risers. Keep the physical boot location,
- // reach, jump and collision clearance at the resolved position.
- const rise=(s.feet-feet)+s.jump-up
- const old=a.lag||0
- const scramble=s.time-s.ledgeTime<.33
- const stepLimit=scramble?1.46:1.05
- a.lag=Number.isFinite(rise)&&!s.falling&&!s.climb&&s.v<18&&Math.abs(rise)<stepLimit?
-  Math.min(.54,old+(rise>.16?rise:0))*Math.exp(-DT*(scramble?9:17)):0
- if(Number.isFinite(s.feet-feet)&&Math.abs(s.feet-feet)<stepLimit)
-  a.height=Math.max(-.55,up+feet-s.feet)
- a.height-=Math.min(old,Math.max(0,a.height+.55))
+ // Track the change in support in world metres, including the first
+ // step off plain terrain. A drop can transfer floor height into jump
+ // in one tick. Follow that ballistic motion directly, never filter it twice.
+ const active=walking&&onFoot(s)&&s.v<18
+ const floor=active?walkFloor(s):s.feet
+ const rise=floor-feet
+ const follow=active&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<=1.46
+ const old=follow&&continuous?a.lag:0
+ const step=follow&&s.jump===0&&up===0?rise:0
+ // Exact critically damped response at the simulation rate. Keep velocity
+ // through successive risers so the camera climbs in one continuous sweep.
+ const rate=24+18*smooth(4,12,s.v),decay=Math.exp(-rate*DT)
+ const speed=follow&&continuous?a.speed:0,gap=old+step,slope=rate*gap-speed
+ a.lag=Math.max(-.3,Math.min(1.42,(gap+slope*DT)*decay))
+ a.speed=(speed+rate*slope*DT)*decay
+ if(Math.abs(a.lag)<.00001&&Math.abs(a.speed)<.0002)a.lag=a.speed=0
+ a.floor=floor;a.feet=s.feet;a.body=s.body
+ a.offset=!s.rover&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<1.47?rise+old:0
+ // No need to scan the same patch of level ground on every 120 Hz
+ // tick. Always sample a real rise and recheck an active contact.
+ if(!follow||s.jump!==0||!continuous){a.tread=null;a.probe=0}
+ if(follow&&s.jump===0&&typeof alpine!=='undefined'&&alpine.walkTread){
+  a.probe+=s.v*DT
+  if(a.tread||a.probe>=.05||Math.abs(step)>.075){
+   a.tread=alpine.walkTread(s,a.tread,floor,step)
+   a.probe=0
+  }
+ }
 }
 function walkingView(s){
  const a=footFrames.get(s)
- if(!a||a.t!==s.time||a.endLat!==s.lat||a.endLon!==s.lon||s.climb||s.trip||s.body!==0||
+ if(!a||a.t!==s.time||a.endLat!==s.lat||a.endLon!==s.lon||s.climb||s.trip||s.body!==a.body||
     Math.abs(s.lon-a.lon)>.001||Math.abs(s.lat-a.lat)>.001)return view(s)
  const f=sat(s.accumulator/DT)
  // Interpolate only keyboard / stick rotation. Raw mouse input since the
@@ -237,9 +264,13 @@ function walkingView(s){
  const q=a.preview??=Object.create(s)
  q.lat=mix(a.lat,s.lat,f);q.lon=mix(a.lon,s.lon,f)
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
- q.jump=mix(a.height,s.jump-a.lag,f)
+ q.jump=mix(a.height,s.jump,f)
  q.time=s.time-(1-f)*DT
  const p=view(q)
+ // The interpolated chart position can straddle the cell boundary even
+ // when neither endpoint had an explicit floor.
+ if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-mix(a.offset,a.lag,f)
+ if(a.tread&&s.feet===a.feet)p.tread=a.tread
  if(!s.third&&!s.swim&&!s.wings&&!s.scoped)
   p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))
  return p

@@ -1,0 +1,132 @@
+// Real fixed-step walking, collision, interpolated lens and rendered suit.
+import assert from 'node:assert/strict'
+import {game as g,wasm as m,c,data,restore} from './timber-fixture.mjs'
+const dt=1/120
+function build(key,x,y,angle=0){
+ const kind=g.joinery.recipes.findIndex(r=>r[0]===key)+1
+ assert(kind)
+ assert(g.forge.campEdit(0,0,[4,kind,300,18,0x70432a,x*1000,y*1000,0,angle,0,0],234))
+}
+function start(x,y,feet,yaw,third){
+ const {s}=g
+ // Replay each ascent from the same instant, before the unsupported
+ // gallery kit can tip over under its own weight.
+ Object.assign(s,{time:0,walk:true,third,feet,jump:0,jv:0,skid:0,falling:false,wings:false,
+  v:0,east:0,north:0,stride:0,walkOrbit:0,orbitReturn:0,accumulator:dt})
+ g.at(x,y)
+ s.yaw=yaw
+}
+const eye=p=>g.alpine.height(p)+p.h
+const close=(a,b,tolerance=.001)=>assert(Math.abs(a-b)<tolerance,[a,b,tolerance])
+function climb(name,x,y,startZ,levels,third,angle=0,boost=false){
+ start(x,y,startZ,angle,third)
+ const {s}=g
+ let last=eye(g.view(s)),peak=0,foot,anchor,n=0
+ for(let i=0;i<300;i++){
+  g.walkStep(s,{forward:1,boost})
+  const p=g.walkingView(s),z=eye(p),v=g.pose(p)
+  const floor=g.alpine.height(p)
+  assert.equal(p.pitch,s.tilt)
+  assert.equal(p.yaw,angle)
+  assert(z-last>-.012,[name,i,'reversed',z-last])
+  peak=Math.max(peak,z-last)
+  // Compare the rendered world height at each end of the physics step.
+  s.accumulator=0
+  close(eye(g.walkingView(s)),last)
+  s.accumulator=dt
+  last=z
+  if(floor<=startZ+.01)continue
+  const [a,b]=g.local()
+  const along=(a-x)*Math.sin(angle)+(b-y)*Math.cos(angle)
+  if(!n||floor>levels[n-1][0]+.05){
+   const [top,centre,width]=levels[n++]
+   close(floor,top)
+   const next=[27,30].find(j=>Math.abs(v[j+2]+z-.108-top)<.004)
+   assert(next&&next!==foot,[name,i,'missed or repeated step',n,foot,next])
+   foot=next
+   anchor=along+v[foot+1]+.066
+   close(anchor,centre,width)
+  }
+  close(along+v[foot+1]+.066,anchor)
+  close(v[foot+2]+z-.108,floor)
+  if(n===levels.length)break
+ }
+ assert.equal(n,levels.length,name)
+ assert(peak<(boost?.19:.075),[name,peak])
+ console.log(name,third?'chase':'first person',n,'plants, peak eye rise per tick',peak.toFixed(4))
+}
+build('roost',0,-32)
+build('roost',6,-32,90)
+build('stair',-6,-32)
+const rungs=Array.from({length:5},(_,i)=>[.611+.4*i,.95+.27*i,.035])
+const boards=Array.from({length:10},(_,i)=>[.235+.23*i,.645+.39*i,.14])
+climb('Roost',0,-33.38,0,rungs,true)
+climb('Turned ladder',4.62,-32,0,rungs,false,Math.PI/2)
+climb('Gallery',-6,-34.4,0,boards,true)
+climb('Sprint',-6,-34.4,0,boards,false,0,true)
+climb('Zoo',220.5,-83,10,Array.from({length:10},(_,i)=>[10.5+.5*i,.75+.5*i,.18]),true)
+// Check the actual boot sole vertices in camera space on a stopped rung.
+start(0,-33.38,0,0,true)
+const {s}=g
+for(let j=0;j<140;j++)g.walkStep(s,{forward:+(j<48)})
+close(s.feet,1.011)
+const p=g.walkingView(s),v=g.pose(p)
+close(p.h,1.72)
+const [x,y]=g.local()
+c.set([x+v[1],y+v[2],p.h+v[3],s.time,0,0,p.fov,...p.basis.flat(),0])
+c[20]=c[128]=1;c[21]=s.feet
+const first=m.prepareFrame(640,400,1,0),end=m.visualPass(9)
+const points=new Float32Array(m.memory.buffer,m.geometry()+16*first,4*(end-first))
+for(const side of [-1,1]){
+ let low=Infinity
+ for(let i=0;i<points.length;i+=4){
+  const east=points[i]+v[1]
+  if(east*side<=0)continue
+  const dz=p.basis[1][2]*points[i+1]+p.basis[2][2]*points[i+2]
+  low=Math.min(low,eye(p)+v[3]+dz)
+ }
+ close(low,s.feet,.006)
+}
+m.finishFrame()
+// Let timber dynamics settle and save the free-standing ladder.
+for(let j=0;j<90;j++)g.frame(1/30)
+g.kit.flush()
+climb('Settled Roost',0,-33.38,0,rungs,true)
+// Replaying stored boards must produce the same contacts.
+const snapshot=new Map(data)
+m.resetWorld();restore(snapshot)
+climb('Reload',0,-33.38,0,rungs,true)
+// An isolated board is lower than the old 16 cm smoothing threshold.
+// Cross from open ground (no explicit feet) and stop on top. Even if
+// the render falls between two ticks, the lens must never snap or dip.
+assert(g.forge.campEdit(0,0,[4,1,300,18,0x70432a,-10000,-32000,60,0,0,0],234))
+start(-10,-32.9,0,0,true)
+let previous=1.72
+for(let j=0;j<120;j++){
+ g.walkStep(g.s,{forward:+(j<35)})
+ for(const f of [0,.25,.5,.75,1]){
+  g.s.accumulator=dt*f
+  const h=eye(g.walkingView(g.s))
+  assert(h>=previous-1e-6&&h-previous<.003,[j,h,previous])
+  previous=h
+ }
+}
+close(g.s.feet,.125)
+close(previous,1.845)
+// A tall scramble in a carved gallery still uses the physical ledge and
+// full headroom. The camera can take several frames to reach it.
+for(let y=-204;y<=-198;y+=2)
+ for(const z of [-12000,-11800])assert(m.edit(8,y,z+(y>=-202?125:0),34))
+start(8.5,-203.5,-120,0,true)
+let z=-118.28,peak=0
+for(let j=0;j<165;j++){
+ g.walkStep(g.s,{forward:+(j<65)})
+ const p=g.walkingView(g.s),next=eye(p)
+ peak=Math.max(peak,next-z)
+ assert(next>=z-.001)
+ z=next
+}
+close(g.s.feet,-118.75)
+close(z,g.s.feet+1.72)
+assert(peak<.105,peak)
+console.log('Both boot soles rendered on a rung and 1.25 m ledge crossed, peak rise',peak.toFixed(4))

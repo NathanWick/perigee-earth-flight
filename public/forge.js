@@ -816,8 +816,8 @@ const forge=(()=>{
   if(!Number.isFinite(q.feet))return 0
   return q.feet-m.elevation(...alpine.local(q))
  }
- function deck(x,y,floor,limit){
-  return typeof fieldcraft==='undefined'?floor:fieldcraft.timberFloor?.(x,y,floor,limit)??floor
+ function deck(x,y,floor,limit,walking=false){
+  return typeof fieldcraft==='undefined'?floor:fieldcraft.timberFloor?.(x,y,floor,limit,walking)??floor
  }
  // A cave is an opening in the terrain. Sweep the same column
  // intervals as the terrain mesh, in chart metres even at high latitude.
@@ -1038,8 +1038,9 @@ const forge=(()=>{
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/(rock?.22:.37)))
   const buried=q.feet!=null&&q.feet<m.terrainLevel(x,y)-1
   const cut=(a,b)=>buried||m.frameAt?.(a,b)||m.modified(Math.floor(a),Math.floor(b))||m.tubeZone?.(a,b)||m.shaftAt?.(a,b)
+  const onFoot=timberStep(q)>.02&&!q.riding
   let near=cut(x,y)||feetOnDeck(x,y)
-  function feetOnDeck(a,b){return deck(a,b,-Infinity,(q.feet??m.elevation(a,b))+q.jump+timberStep(q))>-Infinity}
+  function feetOnDeck(a,b){return deck(a,b,-Infinity,(q.feet??m.elevation(a,b))+q.jump+timberStep(q),onFoot)>-Infinity}
   for(let i=1;!near&&i<=n;i++)near=cut(x+i*dx/n,y+i*dy/n)||feetOnDeck(x+i*dx/n,y+i*dy/n)
   if(!near)return false
   let feet=q.feet,ex=0,ny=0
@@ -1052,7 +1053,7 @@ const forge=(()=>{
    const limit=walking?1.45:1.025
    const ground=stone?m.rockStep(a,b,level,limit):m.footing(a,b,level+1.025)
    if(ground>1e6)return false
-   const floor=deck(a,b,ground,level+timberStep(q))
+   const floor=deck(a,b,ground,level+timberStep(q),onFoot)
    if(edge&&(floor>level+limit+.005||(stone?m.rockTop():m.ceiling(a,b,floor))<Math.max(floor,level)+bodyHeight(q,stone)))return false
    // Leave head clearance for the curved rock between air samples.
    // Only test the leading edge so a player against a wall can slide out.

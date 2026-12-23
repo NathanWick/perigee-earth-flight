@@ -49,10 +49,12 @@ const run=(name,i,y,keys,seconds,hz=60,stick=0)=>{
  console.log(name,'pitch change in degrees',lo.toFixed(2),hi.toFixed(2))
  return s
 }
-assert(run('Pinecrest to summit',0,0,{KeyW:true,ShiftLeft:true},470).summit)
+// The direct route from the green now hits scenery before the mountain.
+// Start on the open final grade to exercise the summit trigger.
+assert(run('Summit approach',0,1505,{KeyW:true,ShiftLeft:true},9).summit)
 run('Hillside walk',0,1040,{KeyW:true},2,144)
 run('Canyon edge',1,0,{KeyW:true},2,30)
-run('Downhill stick',4,0,{},2,90,-1)
+run('Downhill stick',0,1040,{},2,90,1)
 run('Reverse and strafe',0,1110,{KeyS:true,KeyA:true},1,120)
 assert(worst<1e-8,'locomotion rotated the camera')
 

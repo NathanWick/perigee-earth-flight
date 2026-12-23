@@ -3567,20 +3567,43 @@ const fieldcraft=(()=>{
  function lifted(t){
   return moving&&(!moving.project||moving.project.project==='mill')&&!moving.copy&&axeOut()&&(t===moving.source||moving.group&&t.group===moving.group)
  }
+ // The boot spans the gap on either side of a round rung. Use the live
+ // timber axes so a turned, moved or dismantled ladder follows the build.
+ function ladderRung(t,x,y){
+  if(t.item?.key!=='roost'||!t.group)return
+  const list=t.item.list,i=list.indexOf(t)
+  // Two sets of feet, inclined rails and uprights precede the rungs.
+  if(i<6||!shop.intact(t,[1,4]))return
+  const p=t.pose,rail=list[1].pose
+  if(Math.abs(p[5]-p[2])>.04||rail[5]-rail[2]<1.8)return
+  const u=p[3]-p[0],v=p[4]-p[1],length=Math.hypot(u,v)
+  const a=x-(p[0]+p[3])*.5,b=y-(p[1]+p[4])*.5
+  if(Math.abs(a*u+b*v)>.31*length)return
+  const depth=(b*u-a*v)/length
+  return {depth,top:(p[2]+p[5])*.5+p[6],first:i===6}
+ }
  // Cast onto the actual round side, flat end or top of a board. Only
  // the surface below the feet (or a single walking step) is a floor.
- function timberFloor(x,y,z,limit=z+.46){return timberSurface(x,y,z,limit,false)}
+ function timberFloor(x,y,z,limit=z+.46,walking=false){return timberSurface(x,y,z,limit,false,walking)}
  function timberCeiling(x,y,z){return timberSurface(x,y,z+1,z+2.1,true)}
- function timberSurface(x,y,z,limit,overhead){
+ function timberSurface(x,y,z,limit,overhead,walking){
   let level=overhead?Infinity:z
   if(!geo)return level
   const sample=t=>{
    if(t.stage!==3||t.loose||t.board||t.rig||lifted(t))return
    const p=t.placed?t.pose:t.pose?.slice(0,9)
    if(!p)return
-   const r=p[6]+(p[12]||0)
+   const ladder=!overhead&&t.item?.key==='roost'
+   const r=Math.max(ladder?.136:0,p[6]+(p[12]||0))
    if(x<Math.min(p[0],p[3])-r||x>Math.max(p[0],p[3])+r||
       y<Math.min(p[1],p[4])-r||y>Math.max(p[1],p[4])+r||Math.min(p[2],p[5])-r>limit)return
+   if(ladder){
+    const rung=ladderRung(t,x,y)
+    if(rung&&Math.abs(rung.depth)<=.135001){
+     if(rung.top<=limit+(walking&&rung.first?.18:.001))level=Math.max(level,rung.top)
+     return
+    }
+   }
    if(overhead){
     if(Math.max(p[2],p[5])+r<z)return
     const hit=timberRayHit(geo,p,[x,y,z],[0,0,1])
@@ -3612,6 +3635,12 @@ const fieldcraft=(()=>{
    const {center,extent}=geo.bounds(p)
    const height=extent([0,0,1])
    if(center[2]+height<=z+step||center[2]-height>=z+1.78)continue
+   if(step>.02&&!q.riding&&t.item?.key==='roost'){
+    const rung=ladderRung(t,x+dx,y+dy)
+    // Only approach from the climbing face, with an unbroken path
+    // from the bottom. Keep the back and unsupported rails solid.
+    if(rung&&rung.depth<=.135&&shop.intact(t,[6,7,8,9,10])&&t.item.list[6].pose[2]+p[6]<=z+.64)continue
+   }
    if(t.built&&p[12]){
     const floor=geo.floor(p,x+dx,y+dy)
     if(floor!=null&&floor<=z+ramp)continue

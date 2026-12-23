@@ -4,6 +4,12 @@ The test specialist protects behaviour players can see. Start with the failing p
 
 Run from the project root with Node 24. Rebuild `public/earth3d.wasm` with Zig 0.13 and `sh source/forge.sh` when engine sources change. Use `npm test` for the routine checks. The Node fixtures use private WebAssembly memory and temporary save data. Browser playtests belong in a separate profile.
 
+## Walking up steps
+
+In a disposable world, place a Roost ladder on flat ground. Approach from the low end between the two rails. Hold forward, stop on a rung, orbit the suit and resume. Repeat with a turned ladder after a reload. Walk up the gallery stairs at the zoo in first and third person, then try the edge of a low plank and a rock ledge. The leading sole should land on each successive tread. The planted boot should stay put while the other clears the lip. Manual aim should stay steady as the eye catches up.
+
+`source/test-stair-motion.mjs` runs the real walk tick and samples the ankle targets and rendered soles. It also samples between ticks while crossing a 12.5 cm board and checks a 1.25 m carved ledge. `source/test-walk-camera.mjs` replays keyboard and stick input at 30–144 Hz. `source/test-footwork.mjs` covers rock removal, timber, pivots and the unchanged movement trace with pose sampling on and off.
+
 ## Wildlife and winter canopy
 
 Run `node source/test-wild-view.mjs`, `node source/test-sanctuary.mjs` and `node source/test-walk-forest.mjs` after rebuilding the engine. In God mode over open grassland near (0, −3600), follow several groups while zooming from 115 m through 205, 210, 240 and 335 m and back. Pan sideways and tilt while watching the same individuals. Repeat over a populated park after a reload. In personal flight check both the near silhouettes and the view through 210 m.

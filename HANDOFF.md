@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 201
+## Start here · Build 202
+
+- Walk up the Roost ladder between the rails or approach a staircase on foot. The renderer alternates planted boots at the resolved changes of support. The camera eases the vertical motion separately from collision and aiming.
+- Run `node source/test-stair-motion.mjs`, `node source/test-walk-camera.mjs` and `node source/test-footwork.mjs`. See the [walking checks](docs/testing.md#walking-up-steps) for the routes and what to watch for.
+
+## Build 201
 
 - A regular axe click chops directly. The optional Q wheel has no effect on later clicks. Equip the saw with Shift + 1, the belt or the timber controls. Q or R3 cycles Crosscut, Rip, Groove, Square and Dugout. Brackets or D-pad left and right adjust the setting. Hold click or RT for two to four strokes. Work on loose timber anywhere or place it on a crafting, workshop or field table with Auto snap. The player stays free to walk around.
 - Journal 234 action 29 adds a width in centimetres for grooves and a signed 15° step for angled through cuts. Each offcut retains its own local miter. Aim at the recess or miter with Auto snap, use Flip fit to change orientation and Join to fasten. The existing woodshop and its lathe remain on G.
