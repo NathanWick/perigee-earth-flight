@@ -245,7 +245,7 @@ const playMenu=(()=>{
    itemDial.show({title:'Dev lab',items,exit,list,listName:'All controls'})
   }else if(id==='eventPage'){
    const running=globalThis.eventWatch.listed(),shared=!!room
-   const items=shared?[]:running.map(e=>({name:e.name,icon:{quake:'shake',strikes:'flame',timber:'tree',clouds:'cloud'}[e.id]||'drop',note:e.detail?.()||'',
+   const items=shared?[]:running.map(e=>({name:e.name,icon:{quake:'shake',strikes:'flame',wildfire:'flame',timber:'tree',clouds:'cloud'}[e.id]||'drop',...eventWatch.brief(e),
     readState:()=>eventWatch.held(e.id)?'Paused':'Running',cycleValue:()=>{eventWatch.cancel();eventWatch.set(e.id,!eventWatch.held(e.id))}}))
    if(!items.length)items.push({name:shared?'Shared world':'Nothing large is running',icon:'drop',disabled:true,
     note:shared?'Events here run for everyone':'Start one, then come back'})
