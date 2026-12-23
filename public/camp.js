@@ -4907,6 +4907,8 @@ const fieldcraft=(()=>{
    const [a,b,z]=fire.pos,d=(a-x)**2+(b-y)**2+(z-c[21])**2
    if(d<10000)list.push({x:a,y:b,z,d,burn:fire})
   }
+  for(const f of globalThis.wildfire?.lights()||[])
+   list.push({x:f.x,y:f.y,z:f.z,d:(f.x-x)**2+(f.y-y)**2+(f.z-c[21])**2,burn:f})
   list.sort((a,b)=>a.d-b.d)
   const mounts=new Float32Array(m.memory.buffer,m.torchBuffer(),193)
   const previous=mounts[0]
@@ -4921,6 +4923,8 @@ const fieldcraft=(()=>{
   for(let i=0;i<count;i++){
    const f=list[i],t=s.time+f.x,into=i<4?c:extra,at=i<4?193+4*i:4*(i-4)
    if(f.burn){
+    // A wildfire draws its own flames. It only lends its light here.
+    if(f.burn.light){c.set([f.x,f.y,f.z+1,-f.burn.light*(1+.07*Math.sin(9*t)+.05*Math.sin(15.1*t))],193+4*i);continue}
     // Values above 3 identify a free flame, not a torch stand.
     into.set([f.x,f.y,f.z,3+f.burn.size],at)
     continue
@@ -5406,6 +5410,11 @@ const fieldcraft=(()=>{
     b.plume??={x,y,z,r:30,power:b.label==='Tree'?.46:b.label==='Bush'?.09:.18}
     globalThis.atmosphere?.burn?.(b.plume,key,band)
     b.band=band
+   }
+   // A burning tree or bush lights what stands around it.
+   if(outdoor&&f>.4&&!b.passed&&(b.label==='Tree'||b.label==='Bush')){
+    b.passed=true
+    globalThis.wildfire?.ignite(b.q[0],b.q[1],{power:1,reach:140})
    }
    if(f>=1){
     burning.delete(key)

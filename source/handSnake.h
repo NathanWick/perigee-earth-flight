@@ -1,6 +1,7 @@
 // Close-up rig in the same camera-local metre frame as the other tools.
 void handSnake(V palm,float k){
- V skin=rgb(0xbc7a54),tip=rgb(0xd89c74),cloth=rgb(0x284051),trim=rgb(0xd88339);
+ const figure::Glove worn=gloves(styleIndex(int(pilot[40])),true);
+ V skin=worn.hide,tip=worn.pad,cloth=rgb(0x284051),trim=rgb(0xd88339);
  V u=up*k,r=right*(-k),f=front*k;
  V wrist=palm-u*.128f-r*.047f-f*.04f;
  rod(wrist-u*.24f-r*.16f,wrist,.089f*k,.061f*k,cloth,12);
