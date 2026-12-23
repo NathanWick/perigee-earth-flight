@@ -5,7 +5,8 @@ float terrainZ(float,float);
 // Player and large-scale fill use the same normalized radial brush.
 float soilWeight(float ratio){return 1-sm(.03f,1,ratio);}
 namespace regions {
-constexpr int side=33,half=16,limit=4096;
+// Only an excavation holds water. Every other brush is a small record.
+constexpr int side=33,half=16,limit=16384,cutLimit=4096;
 // A detailed channel can enter a much larger basin between survey
 // nodes. Retain the final metre cell as an upstream gauge.
 struct Inlet {int gauge,node;float head,width,depth;};
@@ -13,9 +14,10 @@ struct Stroke {
  Inlet inlet;
  int x,y,r,kind;bool playerFill;
  float target;
- B ocean[side*side];
+ // Shared, always dry survey until an excavation claims its own.
+ B *ocean;
  // Surveyed time of first contact in regional seconds. Zero is dry.
- float route[side*side];
+ float *route;
  float head,front,fill,end,legacySpeed,stage,rate;
  int component;
  U wetStamp;
@@ -65,6 +67,9 @@ struct Stroke {
   return hit;
  }
 };
+struct Survey {B ocean[side*side];float route[side*side];};
+Survey surveys[cutLimit],drySurvey;
+int cuts;
 Stroke list[limit];
 int size;
 int day,fireDay[limit];
@@ -83,34 +88,70 @@ struct Range {unsigned short start,end;};
 Range ranges[128][256];
 Range &districtAt(int i,int j){return ranges[j&127][i&255];}
 Range bounds(float x,float y){return districtAt(int(fl(x))>>18,int(fl(y))>>18);}
-// A shower can put dozens of separate edits in one 262 km district.
-// Restrict point lookups to a conservative journal interval per 128 m.
-// Hash collisions only widen the scan. Large edits keep the district path.
-Range patches[128][256];
-bool wide;
-Range pointRange(float x,float y){
- if(wide||size<8)return bounds(x,y);
- return patches[(int(fl(y))>>7)&127][(int(fl(x))>>7)&255];
+// Find the brushes over one point without scanning a district. A brush is
+// filed in the grid whose cell is at least as wide as itself, so it covers
+// at most four cells. Return the matches in journal order.
+struct Link {int x,y,tier,id,next;};
+Link links[4*limit];
+int heads[32768],linked;
+U tiers;
+int bucket(int i,int j,int t){return (seed(i,j)^U(t)*0x9e3779b1u)>>17;}
+void file(const Stroke &s,int id){
+ int t=5;while((1<<t)<2*s.r)t++;
+ tiers|=1u<<t;
+ for(int j=(s.y-s.r)>>t;j<=(s.y+s.r)>>t;j++)for(int i=(s.x-s.r)>>t;i<=(s.x+s.r)>>t;i++){
+  int &head=heads[bucket(i,j,t)];
+  links[linked]={i,j,t,id,head};head=++linked;
+ }
+}
+struct Hits {
+ int n,first;bool range;int id[96];
+ int operator[](int i)const{return range?first+i:id[i];}
+};
+Hits at(float x,float y){
+ Hits hits;hits.n=hits.first=0;hits.range=false;
+ int u=int(fl(x)),v=int(fl(y));
+ if(size>=8)for(U left=tiers;left;left&=left-1){
+  int t=__builtin_ctz(left);
+  for(int k=heads[bucket(u>>t,v>>t,t)];k;k=links[k-1].next){
+   auto &a=links[k-1];
+   if(a.x!=u>>t||a.y!=v>>t||a.tier!=t)continue;
+   auto &s=list[a.id];
+   if(s.distance2(x,y)>sq(s.r))continue;
+   if(hits.n==96){left=0;hits.range=true;break;}
+   int i=hits.n++;
+   while(i&&hits.id[i-1]>a.id){hits.id[i]=hits.id[i-1];i--;}
+   hits.id[i]=a.id;
+  }
+  if(!left)break;
+ }
+ // Very few brushes, or a tall stack of them. Scan the district.
+ if(size<8||hits.range){
+  auto b=bounds(x,y);
+  hits.range=true;hits.first=b.start;hits.n=b.end-b.start;
+ }
+ return hits;
 }
 bool near(float x,float y){return size&&x>=west&&x<=east&&y>=south&&y<=north&&bounds(x,y).end;}
-void clear(){if(size){memset(ranges,0,sizeof ranges);memset(patches,0,sizeof patches);}wide=false;hasFire=false;size=active=0;hasRaised=false;++waterVersion;}
+void clear(){if(size){memset(ranges,0,sizeof ranges);memset(heads,0,sizeof heads);}linked=0;tiers=0;hasFire=false;size=active=cuts=0;hasRaised=false;++waterVersion;}
 float offset(float x,float y,bool cutsOnly=false){
  if(!near(x,y))return 0;
  float dz=0;
- auto b=pointRange(x,y);
- for(int i=b.start;i<b.end;i++){
+ auto hits=at(x,y);
+ for(int k=0;k<hits.n;k++){
+  const int i=hits[k];
   auto &s=list[i];
   // Only a regional excavation has its own advancing fill front.
   // A level brush changes the bed on either side of the old datum.
   if(s.kind>=47||(cutsOnly&&s.kind!=44))continue;
   float d=s.distance2(x,y)/sq(s.r);
   if(d>=1)continue;
-  float k=s.weight(d);
+  float w=s.weight(d);
   if(s.kind==46){
    float target=s.target-baseTerrain(x,y);
-   dz=mix(dz,target,k);
+   dz=mix(dz,target,w);
   }
-  else dz+=s.target*k;
+  else dz+=s.target*w;
  }
  return dz;
 }
@@ -133,8 +174,9 @@ float cutDatum(float x,float y,float net){
 }
 float sinceFire(float x,float y){
  if(!hasFire||!near(x,y))return -1;
- auto b=pointRange(x,y);
- for(int i=b.end-1;i>=b.start;i--){
+ auto hits=at(x,y);
+ for(int k=hits.n-1;k>=0;k--){
+  const int i=hits[k];
   auto &s=list[i];
   if(s.kind==48&&s.distance2(x,y)<sq(s.r))return mx(0,day-fireDay[i]);
  }
@@ -143,8 +185,9 @@ float sinceFire(float x,float y){
 API(regionCover) int cover(float x,float y){
  if(drawn::count&&drawn::sample(x,y).edge<=0)return 1;
  if(!near(x,y))return 0;
- auto b=pointRange(x,y);
- for(int i=b.end-1;i>=b.start;i--){
+ auto hits=at(x,y);
+ for(int k=hits.n-1;k>=0;k--){
+  const int i=hits[k];
   auto &s=list[i];
   if(s.distance2(x,y)<sq(s.r)*(s.kind==44||s.kind>=47?1:.91f)){
    if(s.kind!=48)return 1;
@@ -184,8 +227,9 @@ API(regionDetail) float lens(float x,float y){
 }
 bool tide(float x,float y,bool refine=true){
  if(!near(x,y))return false;
- auto b=pointRange(x,y);
- for(int i=b.end-1;i>=b.start;i--){
+ auto hits=at(x,y);
+ for(int k=hits.n-1;k>=0;k--){
+  const int i=hits[k];
   auto &s=list[i];
   if(s.kind==44&&s.distance2(x,y)<=sq(s.r)&&(refine?s.connected(x,y,true)>=0:s.ocean[s.cell(x,y)]==1))return true;
  }
@@ -226,7 +270,7 @@ bool coast(Stroke &s,bool survey){
 // once, following newly reached neighbours until the queue is empty.
 // Both the sea and inland supply passes need this same set, including
 // older cuts reached through intermediate strokes.
-int affected[limit],affectedCount;
+int affected[cutLimit],affectedCount;
 void resolve(Stroke &edit){
  int *ids=affected,n=0;
  B seen[limit]={};
@@ -251,10 +295,12 @@ void resolve(Stroke &edit){
  }
 }
 int add(int x,int y,int r,int kind,float z,bool playerFill){
- if(r<3||r>1500000||size>=limit||ab(float(x))>30000000||ab(float(y))>16000000)return 0;
+ if(r<3||r>1500000||size>=limit||(kind==44&&cuts>=cutLimit)||ab(float(x))>30000000||ab(float(y))>16000000)return 0;
  auto &s=list[size];
  if(kind==48){hasFire=true;fireDay[size]=day;}
  s.shape(x,y,r,kind,z,playerFill);
+ auto &survey=kind==44?surveys[cuts++]:drySurvey;
+ s.ocean=survey.ocean;s.route=survey.route;
  s.end=s.front=0;s.wetStamp=0;s.rate=1;s.inlet={};
  if(!size){west=east=x;south=north=y;}
  west=mn(west,x-r);east=mx(east,x+r);south=mn(south,y-r);north=mx(north,y+r);
@@ -263,12 +309,7 @@ int add(int x,int y,int r,int kind,float z,bool playerFill){
   if(!b.end)b.start=size;
   b.end=size+1;
  }
- if(r>4096)wide=true;
- if(!wide)for(int j=(y-r)>>7;j<=(y+r)>>7;j++)for(int i=(x-r)>>7;i<=(x+r)>>7;i++){
-  auto &p=patches[j&127][i&255];
-  if(!p.end)p.start=size;
-  p.end=size+1;
- }
+ file(s,size);
  size++;
  hasRaised|=kind==45||kind==46;
  if(kind<47)resolve(s);

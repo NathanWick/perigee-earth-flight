@@ -1,0 +1,67 @@
+// Clear several objects with one press, undo them as one step and reload.
+import assert from 'node:assert/strict'
+import {game,wasm,data,restore} from './timber-fixture.mjs'
+let {forge,kit}=game
+const X=-90,Y=60
+const posts=()=>game.forge.history().filter(({op})=>op[4]===234)
+const erased=()=>game.forge.history().filter(({op})=>op[4]===235)
+for(let i=0;i<6;i++){
+ const x=X+i*1.5,z=wasm.terrainLevel(x,Y)
+ assert(forge.campEdit(0,0,[4,2,320,18,0x70432a,Math.round(x*1000),Y*1000,Math.round(z*1000),0,0,0],234))
+}
+assert.equal(posts().length,6)
+game.at(X,Y-3);game.frame(.05)
+const m=wasm
+// The same surface objects the beam lists around the player.
+const sites=()=>{
+ const v=new Float32Array(m.memory.buffer,m.beamNear(300,900,0),1+768*8),list=[]
+ for(let k=0;k<v[0];k++){
+  const n=1+8*k,type=v[n]
+  list.push({ids:[v[n+1],v[n+2]],data:type<2?[2]:[7,type%2]})
+ }
+ return list
+}
+const before=sites()
+assert(before.length>20)
+const one=forge.strokeId(),two=forge.strokeId()
+assert.equal(one.length,28)
+const unique=[...new Map(before.map(o=>[o.data+'@'+o.ids,o])).values()]
+const revision=game.forge.activityRevision
+assert(forge.eraseMany(unique.slice(0,12),one))
+assert.equal(game.forge.activityRevision,revision+1,'one save for the whole group')
+assert(forge.eraseMany(unique.slice(12,16),one,12),'a held press keeps its stroke')
+assert(forge.eraseMany(unique.slice(16,18),two))
+assert(forge.campEdit(...unique[18].ids,unique[18].data,235))
+assert.equal(erased().length,19)
+assert(erased().every(({op})=>/^[a-f0-9]{32}$/.test(op[0])),'identities stay valid for shared worlds')
+assert.equal(new Set(erased().map(({op})=>op[0])).size,19)
+const left=sites().length
+assert(left<=before.length-19)
+// Reload, then undo a single pick, the short stroke and the long one.
+restore([...data])
+forge=game.forge
+assert.equal(erased().length,19)
+assert.equal(sites().length,left)
+forge.undo('remove');assert.equal(erased().length,18);assert.equal(game.notice,'Edit undone')
+forge.undo('remove');assert.equal(erased().length,16);assert.equal(game.notice,'2 objects restored')
+forge.undo('remove');assert.equal(erased().length,0);assert.equal(game.notice,'16 objects restored')
+assert.equal(sites().length,before.length)
+assert.equal(posts().length,6,'undo leaves the build alone')
+assert(!forge.eraseMany([],one))
+// The range steps from one object upward and stops at each end.
+kit=game.kit
+assert.equal(kit.eraseRadius,0,'starts on one object')
+kit.sizeEraser(-1);assert.equal(kit.eraseRadius,0)
+for(const r of kit.eraseSizes.slice(1)){kit.sizeEraser(1);assert.equal(kit.eraseRadius,r)}
+kit.sizeEraser(1);assert.equal(kit.eraseRadius,kit.eraseSizes.at(-1))
+// A shared world sends ordinary edits, and undo names each of them.
+forge.world('3'.repeat(32))
+const room=sites().slice(0,20),group=forge.strokeId()
+assert(forge.eraseMany([...new Map(room.map(o=>[o.data+'@'+o.ids,o])).values()],group))
+const sent=forge.payload().edits,count=sent.length
+assert(count>5&&sent.every(op=>op.length===5&&op[4]===235))
+forge.undo('remove')
+assert.equal(game.notice,count+' objects restored')
+assert.equal(erased().length,0)
+assert.equal(forge.queued(),count*2,'every removal is withdrawn by name')
+console.log('Range clearing, one-step undo and reload passed',before.length,'objects')

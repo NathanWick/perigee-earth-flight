@@ -1,6 +1,7 @@
 // Moving water is surveyed in slices between frames, and each kind can be
 // paused. Neither may change where the water ends up or what is finally drawn.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const outer=new Int32Array(m.memory.buffer,m.terrainBands(),4),land=new Int32Array(m.memory.buffer,m.batches(),12)
@@ -18,24 +19,30 @@ function frame([x,y,h],z,slices=true,flow=true,dt=1/60){
   if(list[j]<0||!list[j+1]||k===0&&j)continue
   meshes[k+':'+j]=new Uint32Array(m.memory.buffer,m.geometry()+list[j]*16,list[j+1]*4).slice()
  }
- if(slices)while(m.waterSlice(4096));
+ if(slices)while(m.waterSlice(64))surveys++;
  return [outer[0]>=0,outer[2]>=0]
 }
 const meshes={}
+let surveys=0
 const start=()=>{m.waterPause(0);m.clearFlood();m.resetWorld();m.liveFlow(1)}
 const dam=(x,y,n)=>{for(let i=-24;i<=24;i+=8)for(let k=0;k<n;k++)m.edit(x+i,y,0,22)}
+const ditch=Function(readFileSync('public/sandbox.js','utf8')+';return fieldExperiments')()(m,()=>true).find(s=>s.id==='branch')
 const events={
  pour:{at:[-130,40,8],run(){m.pourWater(-130,67,3000)}},
  dam:{at:[-3598,-38,38],run(){dam(-3600,0,16)}},
+ // Only metre tiles move here, so the survey may skip the rest of the view.
+ ditch:{at:[-3576,-21,16],local:true,setup(){ditch.setup?.()},run(){ditch.run()}},
 }
 for(const [name,q] of Object.entries(events)){
- start()
+ start();q.setup?.()
  const z=m.elevation(q.at[0],q.at[1])
  for(let i=0;i<8;i++)frame(q.at,z)
  q.run();frame(q.at,z)
  let mid=0,far=0,n=240
+ surveys=0
  for(let i=0;i<n;i++){const [a,b]=frame(q.at,z);mid+=a;far+=b}
  assert(m.waterSignals()&15,name+' is still running')
+ if(q.local)assert(surveys<n*2,name+' surveys only its own tiles, not '+surveys+' slices')
  assert(far<=n/20&&mid<=n/8,name+' rebuilt the horizon '+far+' and the middle '+mid+' times in '+n+' frames')
  // Let it settle, then compare with a survey that never used the slices.
  for(let i=0;i<4*900&&m.waterSignals()&15;i++)m.flowStep(.25)
