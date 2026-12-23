@@ -52,7 +52,7 @@ function lessonList(){
   const why=hand()?.problem
   return !why?'':why.startsWith('Uneven')?(hand().room?'The ground is uneven. {X|G|Level soil} levels it':'Try flatter ground'):why
  }
- const copyWall='Aim at the wall and press {X + ↑|C|Copy group} to copy it'
+ const copyWall='Aim at the wall. {Hold ↑|Press C|Tap Copy group} to copy the whole wall'
  return [
   {id:'move',name:'Getting around',note:'Walk, run, jump and fly',icon:'move',steps:[
    {say:'Walk with {Left stick|W A S D|the left pad}',done:b=>b.moved()>3},
@@ -78,7 +78,7 @@ function lessonList(){
    {say:'Open {X|Z|Menu › On foot › Crafting} and choose Walls & roofs › Log wall',done:()=>hand()?.kit==='wallKit'},
    {say:'Look at the ground ahead and place it with {RT|Click|Place}',tip:trouble,done:b=>b.saw('place',e=>e.kit==='wallKit')},
    {say:copyWall,done:b=>hand()?.copy&&hand().walls||b.ahead('square')},
-   {say:'Turn it into four walls: {↑|H|Square}',tip:()=>hand()?.copy?'':copyWall,done:b=>hand()?.room||b.ahead('square')},
+   {say:'Turn it into four walls: {↑|H|Square}',tip:()=>!hand()?.copy?copyWall:hand().walls?'':'That is one log. Cancel, then hold for the whole wall',done:b=>hand()?.room||b.ahead('square')},
    {say:'Build all four: {A|Enter|Build square}',tip:()=>hand()?.room?trouble():hand()?.copy?'Press {↑|H|Square} first':copyWall+', then {↑|H|Square}',done:b=>b.saw('square')},
    {say:'Now a way in. Aim at a wall, press {↓|H|Doorway}, then {A|Enter|Cut opening}',tip:trouble,done:b=>b.saw('door')},
    logs(10,'The roof'),
