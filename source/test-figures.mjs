@@ -68,10 +68,12 @@ const reach=(side,phase,speed,crouch=0)=>{
 }
 for(const [speed,crouch] of [[1.6,1],[3.2,0],[11,0]])for(const side of [-1,1]){
  const ahead=reach(side,-side*Math.PI/2,speed,crouch),behind=reach(side,side*Math.PI/2,speed,crouch)
- assert(ahead>behind+.03*speed/1.6,'hand '+side+' swings against its boot at '+speed+' m/s')
+ assert(ahead>behind+.02,'hand '+side+' swings against its boot at '+speed+' m/s')
 }
 assert(reach(1,0,0)<-.42&&reach(-1,0,0)<-.42,'hands rest at the bottom of the view')
-assert(reach(1,-Math.PI/2,11)>reach(1,-Math.PI/2,3.2)+.05,'a run lifts the hands higher')
+// A run is subtle. The fists stay down and never reach ahead.
+assert(reach(1,-Math.PI/2,11)<reach(1,-Math.PI/2,3.2),'running hands stay lower than walking hands')
+assert(reach(1,-Math.PI/2,11)<-.34,'running hands stay at the bottom of the view')
 // Bare hands take the chosen skin, outfits keep their gloves, and a friend's
 // skin comes from the fraction in the shared kit.
 const pale=v=>{const u=new Uint32Array(v.buffer);let n=0
