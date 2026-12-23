@@ -188,6 +188,7 @@
  <div data-flight data-action="rate" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0ZM12 14l4-6"/></svg><span>Land speed</span></div>
  <div data-flight data-action="fast" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M5 5l7 6 7-6M5 13l7 6 7-6"/></svg><span>Fast land</span></div>
  <div data-action="down" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M9 14v-4q0-6 3-9 3 3 3 9v4l5 4v3l-6-2h-4l-6 2v-3zM10 10h4M12 21v2"/></svg><span id="wheelShip">Ship</span></div>
+ <div data-flight data-action="flyMe" data-kind="pilot"><svg viewBox="0 0 24 24"><circle cx="11" cy="13" r="7"/><path d="M2 18Q15 20 22 4m-5 0h5v5"/></svg><span>Fly me to</span></div>
  <div data-action="cabin" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M3 20h18M6 20V4h12v16M14 12h2M9 7h6v2H9z"/></svg><span id="wheelCabin">Walk cabin</span></div>
  <div data-action="phone" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M6 2h12v20H6zM10 18h4"/></svg><span>Diagnostics</span></div>
  <div data-flight data-action="fall" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M12 2v15m-6-6 6 6 6-6M4 21h16"/></svg><span>Free fall</span></div>
@@ -618,6 +619,10 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="286">
+   <h3>Your ship can fly you there</h3>
+   <p>In your ship, open the wheel, choose Ship, then <b>Fly me to</b>. Pick the Grand Canyon, Paris, the Pyramids, any spot on the map, or go once around the Earth. The ship takes off and flies there by itself, slowly and high, so you can get up with Y or E, walk around the cabin and watch the Earth go by. Most trips take six to ten minutes. Press D-pad right or G to stop, or take the helm and use the thrust to fly on yourself.</p>
+  </article>
   <article data-release="284">
    <h3>A slower view from the ship</h3>
    <p>The Earth and the Moon now pass slowly below while you are inside the ship. A fast ship eases down for the view, and gets its speed back when you return to the helm. Hovering high up drifts much slower too.</p>
@@ -2203,14 +2208,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./hud-room.js?v=283"></script>
-<script src="./chart.js?v=283"></script>
+<script src="./chart.js?v=286"></script>
 <script src="./auto-graphics.js?v=231"></script>
 <script src="./boot.js?v=283"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
 <script src="./atmosphere.js?v=275"></script>
-<script src="./physics.js?v=284"></script>
+<script src="./physics.js?v=286"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
@@ -2231,7 +2236,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ecology.js?v=282"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
-<script src="./flight.js?v=283"></script>
+<script src="./flight.js?v=286"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -2240,7 +2245,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./expedition.js?v=283"></script>
 <script src="./forge.js?v=279"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./ship-interior.js?v=281"></script><script src="./cabin.js?v=284"></script>
+<script src="./ship-interior.js?v=281"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=267"></script>
 <script src="./trials.js?v=207"></script>
 <script src="./herd.js?v=272"></script>
@@ -2260,7 +2265,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
  <script src="./commons.js?v=283"></script>
 <script src="./village-doors.js?v=266"></script>
 <script src="./camp.js?v=283"></script>
-<script src="./controller.js?v=283"></script>
+<script src="./controller.js?v=286"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
 <script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=283"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=283"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=279"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=282"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=283"></script>
@@ -2271,9 +2276,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./event-watch.js?v=279"></script>
 <script src="./event-atlas.js?v=283"></script>
 <script src="./wildlife-clock.js?v=236"></script>
-<script src="./quick-find.js?v=283"></script>
-<script src="./dials.js?v=283"></script>
-<script src="./trip-guide.js?v=283"></script>
+<script src="./quick-find.js?v=286"></script>
+<script src="./dials.js?v=286"></script>
+<script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=283"></script>
@@ -2281,7 +2286,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./shockwave.js?v=283"></script>
 <script src="./wildfire.js?v=283"></script>
 <script src="./world-events.js?v=283"></script>
-<script src="./god.js?v=283"></script>
+<script src="./god.js?v=286"></script>
 <script src="./quest-film.js?v=238"></script>
 <script src="./lessons.js?v=271"></script>
 <script src="./marine-life.js?v=171"></script>

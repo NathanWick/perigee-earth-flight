@@ -63,17 +63,17 @@ globalThis.shipCabin=(()=>{
   notify(pad.using?pad.legend('Sticks move & look · ← View · Y Pilot'):'WASD walk · Drag to look · V View · E Pilot')
  }
  function status(){
-  return s.landed?'PARKED':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':adrift&&highDrift(s)>1?'DRIFTING':sped>s.v*1.05&&s.v>.03?'SLOW GLIDE':s.v>.03?'VELOCITY HOLD':'HOVER'
+  return s.landed?'PARKED':s.scenic?'FLYING ITSELF':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':adrift&&highDrift(s)>1?'DRIFTING':sped>s.v*1.05&&s.v>.03?'SLOW GLIDE':s.v>.03?'VELOCITY HOLD':'HOVER'
  }
  function hover(){
   if(s.landed)return notify('Parked · Return to helm to take off')
   s.coast=s.free=s.launchHold=s.flare=false;s.hold=true
-  s.vel=[0,0,0];s.v=0;adrift=true;sped=0
+  s.vel=[0,0,0];s.v=0;adrift=true;sped=0;s.scenic=null
   notify(highDrift(s)>1?'Hover · Drifting slowly over the ground':'Hover · Thrusters holding station')
  }
  function coast(){
   if(s.landed)return notify('Parked · Return to helm to take off')
-  s.hold=s.launchHold=false;s.free=true;adrift=false;sped=0
+  s.hold=s.launchHold=false;s.free=true;adrift=false;sped=0;s.scenic=null
   notify('Coasting · Gravity active · 0 to hover')
  }
  function key(k,shift){
