@@ -1,0 +1,96 @@
+// Everyone who can be met in the world is one entry in this list. A character
+// is data: a name, a home, a look, traits and a few lines. Behaviour lives in
+// trail.js and reads the traits, so a new ability works for everybody at once.
+// See docs/characters.md before adding a person, a trait or an ability.
+const characters=(()=>{
+ // Every trait has a value that suits anybody. A character lists only what
+ // sets them apart. Speeds are m/s, distances metres, times seconds.
+ const ordinary={
+  health:100,
+  rest:12,       // until they are back after a defeat
+  walk:1.12,run:3.35,
+  roam:2.9,      // how far from home a stroll goes
+  brave:null,    // 0 to 1, or null for a value of their own
+  chatty:.6,     // 0 never waves, 1 greets from farther off and more often
+  nerve:1,       // runs from a blow below this share of health
+  weather:true,  // takes breaks in cold and heat
+  fire:true,     // keeps away from flames
+  follows:true,  // may be asked along
+  trades:false,
+  job:null,      // which list of quests they hand out
+  fight:null     // {when:'near'|'struck',damage,sight,speed,reach,every}
+ }
+ const brawl={when:'struck',damage:12,sight:16,speed:2.23,reach:1.65,every:1.55}
+ const cuts='short ponytail curls bob bun cropped braids swept bald spikes beehive jagged'.split(' ')
+ const hats='none brim knit goggles helmet headset cap hood'.split(' ')
+ const gears='spear satchel binoculars rope none'.split(' ')
+ const colours='skin hair streak iris coat lining shirt trousers boots trim'.split(' ')
+ const plain={skin:0xf0bd98,hair:0x4b2f26,streak:0x6b4a38,iris:0x4d86b8,coat:0x4d86b8,lining:0xf6f0e6,shirt:0xf6f0e6,trousers:0x34507e,boots:0x4a2f26,trim:0xffb937,
+  cut:'short',hat:'none',beard:0,build:.4,height:1,head:1,headWide:1,headTall:1,eyes:1,shoulders:1,legs:1,belly:0,hem:.13,open:.3,gear:'none',smile:.5,form:'person'}
+ const list=[],byId=new Map(),byWire=new Map(),roles=new Map(),wardrobe=[]
+ const room=128,row=32
+ let version=0,mesh=null
+ const unknown=(what,names,ok)=>{for(const k of Object.keys(names||{}))if(!(k in ok))throw new Error('Unknown '+what+' '+k)}
+ const pick=(names,v,what)=>{const i=names.indexOf(v);if(i<0)throw new Error('Unknown '+what+' '+v);return i}
+ function pack(look){
+  unknown('look',look,plain)
+  const l={...plain,...look}
+  return [...colours.map(k=>l[k]),pick(cuts,l.cut,'cut'),pick(hats,l.hat,'hat'),l.beard,l.build,l.height,l.head,l.headWide,l.headTall,l.eyes,l.shoulders,l.legs,l.belly,l.hem,l.open,
+   pick(gears,l.gear,'gear'),l.smile,+(pick(['person','troll'],l.form,'form')===1)]
+ }
+ function traits(...parts){
+  const t={...ordinary}
+  for(const p of parts){
+   unknown('trait',p,ordinary)
+   Object.assign(t,p)
+  }
+  if(t.fight){unknown('fight',t.fight,brawl);t.fight={...brawl,...t.fight}}
+  return t
+ }
+ // A role is a named set of traits, for people who have the same work.
+ function role(name,values){traits(values);roles.set(name,values)}
+ // Marks from a blade are saved by number. The first ten keep the numbers
+ // they had as places in a list. Later ones come from the home itself, so
+ // the order in which towns load does not matter.
+ function number(wire,index){
+  if(index<10)return index+1
+  let h=2166136261
+  for(const c of wire)h=Math.imul(h^c.charCodeAt(0),16777619)
+  return (h>>>0)%4294966000+1000
+ }
+ function add(c){
+  const kind=c.kind??4,wire=[kind,c.x,c.y].join(':')
+  if(!c.id||!c.name||![c.x,c.y].every(Number.isFinite))throw new Error('A character needs an id, a name and a home')
+  if(byId.has(c.id)||byWire.has(wire))throw new Error('Two characters share '+(byId.has(c.id)?c.id:'the home '+wire))
+  if(c.role&&!roles.has(c.role))throw new Error('Unknown role '+c.role)
+  const t=traits(roles.get(c.role),c.traits)
+  // Saves and co-op messages know a person by kind and home. Neither needs
+  // the look or the name, so old worlds and rooms accept newcomers.
+  const person={id:wire,name:c.name,title:c.title||'',place:c.place||'',kind,x:c.x,y:c.y,who:c.id,traits:t,says:c.says||[],key:number(wire,list.length),look:0,tall:c.look?.height??1,
+   brave:t.brave??Math.abs(Math.sin(c.x*1.27+c.y*.66))}
+  if(c.look){
+   if(wardrobe.length>=room)throw new Error('The wardrobe is full')
+   wardrobe.push(pack(c.look));person.look=wardrobe.length
+  }
+  list.push(person);byId.set(c.id,person);byWire.set(wire,person);version++;dress()
+  return person
+ }
+ function dress(){
+  if(!mesh?.castLooks)return
+  const v=new Float32Array(mesh.memory.buffer,mesh.castLooks(),room*row)
+  wardrobe.forEach((r,i)=>v.set(r,i*row))
+ }
+ function attach(m){mesh=m;dress()}
+ // Water, Wildlife and Survey are the lines of work on Pinecrest Green.
+ // Quests are numbered by job in saves, so keep these three in order.
+ role('ranger',{trades:true})
+ role('sentinel',{health:90,rest:65,walk:1.6,brave:.86,chatty:0,nerve:.35,follows:false,fight:{when:'near',damage:18}})
+ for(const [id,name,title,x,y,job] of [['mira','Mira','Water',2.65,5.8,0],['rowan','Rowan','Wildlife',-4.8,6.4,1],['ivo','Ivo','Survey',6.8,-1,2]])
+  add({id,name,title,place:'Pinecrest Green',kind:4+job,x,y,role:'ranger',traits:{job}})
+ for(const [i,[x,y]] of [[-3736,-19],[-3425,51],[97,3599],[-3607,3679],[3594,-3520],[3603,-124],[174,1630]].entries())
+  add({id:'sentinel.'+(i+1),name:'Sentinel',kind:3,x,y,role:'sentinel'})
+ return {add,role,attach,list,cuts,hats,gears,ordinary,plain,get version(){return version},
+  // By saved id, for anyone, also a person this build no longer knows.
+  find:id=>byWire.get(id)||byId.get(id),
+  name:(id,kind)=>byWire.get(id)?.name||(kind===3?'Sentinel':'Visitor')}
+})()

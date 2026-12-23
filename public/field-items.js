@@ -7,7 +7,7 @@ globalThis.fieldItems=(()=>{
  const lashings=[[7,8],[2,11],[4,12],[6,13],[5,14]]
  const bird=o=>family(o.type)==='Birds'
  const horns=o=>/deer|elk|moose|bison|buffalo|goat|ibex|sheep|antelope|gazelle|kudu|oryx|rhino|yak|caribou/i.test(species[o.type])&&!o.dehorned
- const name=o=>o.patient?(o.patient.kind?['Sentinel','Mira','Rowan','Ivo'][o.patient.kind-3]:species[o.type])+' · Injured':!o.kind?species[o.type]:[7,8,10].includes(o.kind)?species[o.type]+' '+names[o.kind].toLowerCase():rock(o)?'Rock':names[o.kind]
+ const name=o=>o.patient?(o.patient.kind?characters.name(o.patient.id,o.patient.kind):species[o.type])+' · Injured':!o.kind?species[o.type]:[7,8,10].includes(o.kind)?species[o.type]+' '+names[o.kind].toLowerCase():rock(o)?'Rock':names[o.kind]
  const TAU=2*Math.PI
  // Measured bounds of the resting rig at scale 1, in metres. The centre is
  // the middle of the whole animal, which is not where its rig is anchored.
@@ -614,7 +614,7 @@ globalThis.fieldItems=(()=>{
     else m.placedItem?.(p.x,p.y,p.z,r,h)
    }
    if(o.patient?.kind){
-    people.push({kind:o.patient.kind,x:p.x,y:p.y,z:p.z,a:yaw})
+    people.push({kind:o.patient.kind,id:o.patient.id,x:p.x,y:p.y,z:p.z,a:yaw})
    }else if(!o.kind){
     const age=s.time-(nudges.get(o)??-1)
     const wobble=age>=0&&age<.6?Math.sin(19*age)*Math.exp(-6*age):0
