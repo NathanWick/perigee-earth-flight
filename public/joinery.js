@@ -1816,7 +1816,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const x=ends(b,a),y=ends(a,b)
   if(x.length!==2||y.length!==2||r<.06)return
   const len=x[1]-x[0],width=y[1]-y[0]
-  if(len<1||len>3.005||width<1||width>3.005)return
+  if(len<1||len>3.4||width<1||width>3.4)return
   for(const u of rails){
    const q=u.pose,dir=Math.abs(dot(axis(u),a))>.99
    const [lo,hi]=dir?x:y,n=dir?a:b

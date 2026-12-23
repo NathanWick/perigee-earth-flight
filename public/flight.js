@@ -1405,7 +1405,7 @@ function updateAudio(input,frozen=false){
  if(!ac)return
  // A suspended clock stands still. One-shots scheduled on it would all
  // play together the moment the browser lets the device start.
- const now=ac.currentTime,live=audio&&!paused&&!frozen&&(ac.state??'running')==='running'
+ const now=ac.currentTime,live=audio&&!paused&&!frozen&&!globalThis.fixDesk?.talking&&(ac.state??'running')==='running'
  if(live!==soundLive){
   soundMaster.gain.setTargetAtTime(live?.86:0,now,.012)
   soundLive=live
