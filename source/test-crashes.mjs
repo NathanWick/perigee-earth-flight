@@ -1,13 +1,13 @@
 // Drive the real vehicles into things and compare with real cars: how fast
 // they start and stop, what a drop or a trip does, which trunks go over, how
-// the body folds and what breaks off.
+// the body folds, what breaks off, and what water does to them.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m as engine} from './earth-fixture.mjs'
 const code=['bodies','pieces','crumple','buggy'].map(n=>read('public/'+n+'.js','utf8')).join('')
 const spawn=Function('ground','kind','kit',code+`
  const fieldcraft=kit,s={body:0,lat:0,lon:0,h:0,feet:0,walk:true,x:0,y:0,yaw:0,tilt:0,ship:{},jump:0,time:0},
- m={modified:()=>0,elevation:ground,terrainLevel:ground,waterDepth:()=>0,ceiling:()=>99999,footing:ground},
+ m={modified:()=>0,elevation:ground,terrainLevel:ground,waterDepth:kit.depth||(()=>0),ceiling:()=>99999,footing:ground},
  alpine={local:q=>[q.x,q.y],height:q=>ground(q.x,q.y),hydro:()=>m,deflect:(q,x,y)=>[x,y]},
  chartMove=(q,x,y)=>{q.x+=x;q.y+=y},smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},
  surfaceDelta=()=>[0,0,999],notify=t=>{s.notice=t}
@@ -91,6 +91,37 @@ for(const kind of ['buggy','tractor']){
  for(let i=0;i<900&&!born;i++)f.tick()
  assert(born&&Math.abs(born.position[2]-.3)<.25&&!f.pieces.list.length,'lands, then hands over')
 }
+// Water. The ground the map reports there is the waterline, the bed is below.
+{
+ const lake={depth:(x,y)=>Math.max(0,Math.min(4,(y-10)*.3))},ford={depth:(x,y)=>y>8&&y<20?.6:0}
+ assert(run('buggy',{kit:ford,input:{forward:1}}).s.y>40,'a truck fords 60 cm')
+ for(const [kind,floats] of [['buggy',true],['roadster',true],['tractor',false]]){
+  const f=spawn(flat,kind,{...lake}),b=f.s.rover;f.s.v=f.s.north=8;let afloat=0,sunk=0
+  const told=[];globalThis.signals={report:(name,fact)=>told.push(fact().outcome)}
+  for(let i=0;i<120*40;i++){f.tick({forward:f.s.y<15?.5:0});if(b.wet&&!b.contacts)afloat++;if(!sunk&&b.z<-3.5)sunk=i/120}
+  assert(floats?afloat/120>8&&sunk>12:sunk&&sunk<15,kind+' floats '+afloat/120+' s, down at '+sunk)
+  delete globalThis.signals;assert.deepEqual(told,['flooded'],'games hear of it once')
+  assert(Math.abs(b.z+4)<.2&&f.s.v<.2&&b.drowned&&!b.wreck,kind+' rests on the bed')
+  const y=f.s.y;for(let i=0;i<600;i++)f.tick({forward:-1});assert(Math.abs(f.s.y-y)<.5,'a drowned motor does not pull')
+  if(kind!=='buggy')continue
+  // It can be fetched, and runs again once it has drained.
+  b.grapple=true;for(let i=0;i<120*30;i++)f.tick({forward:-1})
+  assert(f.s.y<5&&!b.drowned&&!b.flood,'crawls ashore '+f.s.y)
+  const rows=f.buggy.snapshot();f.buggy.validate(rows)
+ }
+ // Loose parts: a tyre comes up, an engine goes down.
+ const f=spawn(flat,'buggy',{depth:()=>5})
+ for(const shape of ['wheel','engine'])f.pieces.launch(null,{shape,at:[9,9,-2],velocity:[0,0,0]})
+ for(let i=0;i<1200;i++)f.tick()
+ const [tyre,motor]=f.pieces.list;assert(tyre.p[2]>-.5&&tyre.p[2]<.5,'a tyre floats '+tyre.p[2]);assert(motor.p[2]<-4.3,'an engine sinks '+motor.p[2])
+ // Jet ski: a real one passes 50 km/h in two to three seconds.
+ const j=spawn(flat,'ski',{depth:()=>5}),q=j.s;let t=0;while(q.v<13.9&&t<1200){j.tick({forward:1});t++}
+ assert(t/120>1.7&&t/120<3.2,'50 km/h in '+t/120);for(let i=0;i<1800;i++)j.tick({forward:1})
+ assert(q.v>20&&q.v<28);const y=q.y;while(q.v>2)j.tick();assert(q.y-y>25&&q.y-y<110,'glides on for '+(q.y-y))
+ // Dropped from four metres it dives under, comes up and settles.
+ const b=q.rover;b.z=4;b.vz=0;b.contacts=0;let low=9;for(let i=0;i<600;i++){j.tick();low=Math.min(low,b.z)}
+ assert(low<-.2&&low>-1&&Math.abs(b.z)<.15,'splash '+low+' '+b.z)
+}
 // Damage is never part of a saved world.
 {
  const f=crash('buggy',.4,28);f.buggy.toggle()
@@ -108,4 +139,4 @@ for(const kind of ['buggy','tractor']){
  assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],1);assert(new Float32Array(memory.buffer,pieceRows(),1)[0]>=5)
  f.crumple.draw(engine,0,null);assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],0)
 }
-console.log('Real speeds, drops, trips, trunks, dents and loose parts passed')
+console.log('Real speeds, drops, trips, trunks, dents, loose parts and water passed')
