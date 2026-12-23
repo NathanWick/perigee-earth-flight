@@ -59,6 +59,8 @@ namespace planet {
  }
  float ground(float,float);
  bool barren(){return id&&kind!=11;}
+ // The Moon and Mercury. Nothing hangs between the eye and the ground.
+ bool airless(){return id&&(kind==1||kind==3);}
 }
 constexpr int DIM=2048,mask=DIM-1;
 float relief[DIM*DIM];
@@ -446,7 +448,7 @@ float flightClarity(){return shipView?sm(100,1600,h):0;}
 float horizonRange(){return mix(9000,18000,flightClarity());}
 float dustDensity=0;
 float fog(float d){
- if(mapLens)return 0;
+ if(mapLens||planet::airless())return 0;
  float clarity=flightClarity();
  float q=d*(mix(.000115f,.000067f,sm(120,1650,Z))*(1-.68f*clarity)+.00058f*wet+dustDensity);
  // Optical depth of a low layer of suspended aerosols, clearest above it.
@@ -454,6 +456,8 @@ float fog(float d){
  return 1-(1-sm(7000,14400,d/(1+clarity)))/((1+q+q*q)*(1+veil));
 }
 V light(V color,float k){
+ // Sunlight without a blue sky: neutral, with deep shade.
+ if(planet::airless())return color*V{.17f+k*1.02f,.17f+k*1.01f,.18f+k*.97f}+V{2,2,3};
  return color*V{.50f+k*.71f,.60f+k*.57f,.73f+k*.38f}+V{4,5,8};
 }
 V projectRay(V d){return {dot(d,right),dot(d,up),dot(d,front)};}
@@ -850,6 +854,9 @@ V exposedEarth(float grain,float depth){
  V stone=mix(rgb(0x736354),rgb(0x403b3a),grain);
  return mix(earth,stone,sm(.75f,2.6f,depth));
 }
+// Width of the slope that lights a sample. A coarse ring of the ground looks
+// across its own cells, or every small fold in between turns to noise.
+float slopeSpan=4;
 // Negative local means an unseasoned survey or material query.
 template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr,float local=-1){
  float soil=land(x,y);
@@ -869,6 +876,14 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  // Shade smaller folds within the broad landform. Leave actual
  // foundations, channels and the shared collision surface unchanged.
  float relief=sm(.075f,.52f,ab(gx)+ab(gy))*(1-city)*sm(42,150,z);
+ // Dust rounds off the small folds of airless ground.
+ if(planet::airless()){
+  if(slopeSpan>4){
+   gx=(sample(x+slopeSpan,y)-sample(x-slopeSpan,y))/(2*slopeSpan);
+   gy=(sample(x,y+slopeSpan)-sample(x,y-slopeSpan))/(2*slopeSpan);
+  }
+  relief=0;gx*=.45f;gy*=.45f;
+ }
  if(relief>.002f){
   float fold=noise(.032f*x,.032f*y)*.44f;
   gx+=relief*(noise(x*.108f+fold,y*.06f)-.5f)*.32f;
@@ -977,6 +992,19 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   const float band=noise(.032f*x,.032f*y)*.21f+.11f*sin1(z*.44f+b*4);
   color=mix(planet::tint,rgb(0x403746),.42f-.24f*b-band);
   id=geology::deposit(x,y,z,mx(0,dug));
+  if(planet::airless()){
+   // Grey dust, darker in the lowlands, lies over rock and ore alike. Only
+   // a cut shows what is underneath.
+   float low=noise(x*.00041f+7,y*.00041f)*.6f+.4f*noise(x*.0021f,y*.0021f+3);
+   color=mix(rgb(0x77767a),rgb(0xbdbab4),sat(.18f+.62f*low+band*.8f+.16f*b));
+   if(dug<=.115f){
+    if(material)*material=id;
+    V seam=geology::pigment(id,color,x,y,z);
+    color=mix(color,seam,id>=geology::Copper&&id<=geology::Quartz?.10f:.6f);
+    float exposure=.86f+.2f*b+.08f*noise(x*.49f,y*.49f);
+    return {{color*(V{.17f,.17f,.18f}*exposure)+V{2,2,3},color*V{1.02f,1.01f,.97f}*exposure,n},soil,0,9999,9999,0};
+   }
+  }
  }
  if(material)*material=id;
  if(id!=geology::Grass&&id!=geology::Soil&&id!=geology::Clay)
@@ -1249,7 +1277,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
    for(int k=0;k<3;k++){
     if(share[k]<=0)continue;
     if(!(v.tones&(1<<k))){
+     slopeSpan=mx(4,step*1.5f);
      v.ground=groundPaint(x,y,v.bed,k?1:0,fine,v.water,nullptr,k==2?1:0);
+     slopeSpan=4;
      v.tone[k]={v.ground.earth.base,v.ground.earth.diffuse};v.tones|=1<<k;
     }
     base=base+v.tone[k].base*share[k];diffuse=diffuse+v.tone[k].diffuse*share[k];
@@ -1364,7 +1394,7 @@ void ringNodes(const Ring &r){
   if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
    // At high latitudes the grid can end before 9 km. Midday software
    // frames skip the local lighting pass, so seal the outer nodes too.
-   float veil=mapLens||(regolith::active&&regolith::kind==1)?0:mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
+   float veil=mapLens||planet::airless()||(regolith::active&&regolith::kind==1)?0:mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
    p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,veil);
   }else p.col=haze;
  }
@@ -1386,7 +1416,7 @@ void ringShade(const Ring &r){
   if(slope<.003f)continue;
   float dx=p.local.x-terrainEye.x,dy=p.local.y-terrainEye.y;
   float d=root(sq(dx*chartEast)+sq(dy));
-  float opacity=mapLens?1:1-mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
+  float opacity=mapLens||planet::airless()?1:1-mx(fog(d),sm(.48f,1,(sq(dx)+sq(dy))*sq(chartEdge())));
   float seams=sm(step,4*step,margin)*sm(N-1,N-5,mx(ab(i-N),ab(j-N)));
   float side=dot(norm({sx,sy,2*step}),sun)-sun.z;
   p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
@@ -1457,7 +1487,7 @@ void terrain(bool streaming=false){
   Ring r={ringPlace(level,morph,grid),lattice[level],0,2*N+1,CAP-270000};
   corner[level]={r.at.cx-N*r.at.step,r.at.cy-N*r.at.step,r.at.step};
   ringNodes(r);
-  if(level>=6&&!planet::id)ringShade(r);
+  if(level>=6&&(!planet::id||planet::airless()))ringShade(r);
   ringFaces(r);
  }
  radialTerrain=false;
@@ -3331,13 +3361,13 @@ template<bool flatPass=false> void raster(int start,int end){
        int a=int(fl((eye.x-cutX)+local.x/chartEast))+256,b=int(fl((eye.y-cutY)+local.y))+256;
        if(U(a)<512&&U(b)<512&&cuts[a+512*b])continue;
       }
-      if(loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
+      if(!planet::id&&loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
        float b=loc.z+.031f*loc.x+1.6f*sin1(.047f*loc.y)+.24f*sin1(.31f*loc.x+.16f*loc.y);
        float layer=.10f*sin1(b*1.4f)+.055f*sin1(b*4)+.25f*sm(.81f,.98f,sin1(b*.62f));
        float w=sm(1100,410,dist)*sm(29,46,loc.z)*sm(1800,1200,mx(ab(loc.x+3600),ab(loc.y)));
        paint=paint*(1+w*layer)+V{32,12,2}*w;
       }
-      if(loc.z>85){
+      if(!planet::id&&loc.z>85){
       float zone=mx(ab(loc.x),ab(loc.y));
       float wild=mx(sm(1840,2290,mn(ab(loc.x-7200),ab(loc.x)+5400)),sm(1830,2210,ab(loc.y)));
       wild=mn(wild,sm(5400,5950,zone));
@@ -3520,7 +3550,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet)+V{48,60,76}*(stream?0:weather::pulse());
  if(params[170])haze=mix(rgb(0x30405d),haze,grove::daylight)+V{131,49,8}*grove::dusk;
  dustDensity=weather::frontVolume?0:.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
- if(planet::barren())haze=planet::kind==1||planet::kind==3?rgb(0x171926):mix(planet::tint,rgb(0xfce4bc),.42f);
+ if(planet::barren())haze=planet::airless()?rgb(0x05060b):mix(planet::tint,rgb(0xfce4bc),.42f);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),weather::frontVolume?.1f*(1-weather::lifted):.14f*(1-weather::lifted)+.84f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
  dive::active=dive::requested&&hardware!=3;

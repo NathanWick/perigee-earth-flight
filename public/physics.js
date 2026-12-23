@@ -215,7 +215,7 @@ function walkStep(s,input){
  const continuous=a.t===s.time&&a.endLat===s.lat&&a.endLon===s.lon&&a.body===s.body&&a.feet===s.feet
  const walking=onFoot(s)&&s.v<18
  const feet=walking?(continuous?a.floor:walkFloor(s)):s.feet,up=s.jump
- a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0
+ a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0;a.lope0=a.lope||0
  const yaw=s.yaw,tilt=s.tilt
  advance(s,DT,input)
  // Absorb footfalls in the vertical camera offset only. Never feed it
@@ -223,6 +223,8 @@ function walkStep(s,input){
  const contact=!s.rover&&!s.riding&&!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
  const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v)):0
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
+ // In low gravity the eye also rises and sinks with each floating stride.
+ a.lope=mix(a.lope0,contact?footLope(s,s.v,Math.PI):0,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
  a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
  // Track the change in support in world metres, including the first
@@ -269,7 +271,7 @@ function walkStep(s,input){
 // The knees give as the boots land, then straighten. A small hop barely
 // shows and a long fall sinks deep. Only the lens moves, never the aim.
 function landingDip(q){
- const age=q.time-(q.plantTime??-10),force=q.plantForce||0,length=.24+.26*force
+ const age=q.time-(q.plantTime??-10),force=q.plantForce||0,length=(.24+.26*force)/footTempo(q)
  if(!(age>=0&&age<length)||!onFoot(q)||q.jump>0)return 0
  const t=age/length
  return .24*force*force*smooth(0,.24,t)*smooth(1,.24,t)
@@ -292,7 +294,7 @@ function walkingView(s){
  if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-mix(a.offset,a.lag,f)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
  if(!s.third&&!s.swim&&!s.wings&&!s.scoped)
-  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))-landingDip(q)
+  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))+mix(a.lope0,a.lope,f)*Math.cos(mix(a.phase,s.stride||0,f))**2-landingDip(q)
  return p
 }
 // The nozzle servo follows the commanded flight mode, never the camera.

@@ -173,6 +173,7 @@ API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
 }
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
+ if(mat==237){stored=false;return metro::smash(x,y,z);}
  if(mat==236){bedCache::brush(x,y,1,true);stored=false;return metro::raze(x+.5f,y+.5f);}
  if(mat>=20&&mat<=31)bedCache::brush(x,y,sculpt::brushRadius(z,mat)+3,true);
  else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:z>=1000000?8:4);

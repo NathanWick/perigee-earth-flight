@@ -398,7 +398,9 @@ function provisional(p){
  }
  const {layer,pen,img}=previewSky,a=img.data
  const [r,u,f]=p.basis,h=Math.max(1,p.h),R0=well(p.body)[0],alt=1+h/R0
- const k=1-1/(alt*alt),fog=Math.exp(-h/27000),sun=p.sun
+ const k=1-1/(alt*alt),sun=p.sun
+ // Without air the first picture is a grey world under a black sky.
+ const bare=kind(p.body)===1||kind(p.body)===3,fog=bare?0:Math.exp(-h/27000)
  for(let j=0,l=0;j<126;j++){
   const y=(.5-(j+.5)/126)*p.fov
   for(let i=0;i<224;i++,l+=4){
@@ -410,7 +412,7 @@ function provisional(p){
     const mu=(alt*sun[2]+t*(p.light[2]+x*p.light[0]+y*p.light[1]))
     v=.09+(.6+.28*Math.exp(-disc*19))*smooth(-.09,.3,mu)
    }
-   a[l]=4+v*77;a[l+1]=9+v*165;a[l+2]=19+v*247;a[l+3]=255
+   a[l]=4+v*(bare?150:77);a[l+1]=(bare?5:9)+v*(bare?147:165);a[l+2]=(bare?9:19)+v*(bare?141:247);a[l+3]=255
   }
  }
  pen.putImageData(img,0,0)
@@ -596,7 +598,7 @@ function draw(){
   alpine.present(fresh,alpha)
   if(gpuRender){
    frame=fresh
-   if(alpha<1)gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
+   if(alpha<1||alpine.openSky?.(fresh))gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
   }else{
    if(alpha<1)requestScene()
    if(alpha<1&&!scene)ctx.drawImage(provisional(fresh),0,0,W,H)
@@ -622,6 +624,7 @@ function draw(){
  globalThis.worldEvents?.exposure?.(fresh)
  globalThis.instruments?.begin()
  forge.draw(fresh);flightDeck.draw(fresh)
+ alpine.bootGrains?.(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  alpine.suitLayer(fresh,alpha,ctx,W,H)
  // A photo keeps the scene and the weather, without labels or the HUD.
@@ -946,7 +949,9 @@ function loop(timestamp){
 // long task in this very frame. Coalesce an early input draw and the
 // scheduled draw into at most one update per browser display opportunity.
 function reportFrame(source,elapsed){
- if(typeof pacing!=='undefined')pacing.sample(performance.now(),elapsed+extraWork,source||earlyScene)
+ const now=performance.now()
+ if(typeof pacing!=='undefined')pacing.sample(now,elapsed+extraWork,source||earlyScene)
+ if(source||earlyScene)globalThis.fpsCounter?.frame(now)
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
@@ -957,7 +962,9 @@ function tick(t,early=false){
   if(!paused){
    const start=performance.now()
    godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
-   globalThis.eventWatch?.sample(t,performance.now()-start)
+   const now=performance.now()
+   globalThis.eventWatch?.sample(t,now-start)
+   globalThis.fpsCounter?.frame(now)
   }
   return
  }
@@ -974,7 +981,10 @@ function tick(t,early=false){
   const browsing=panel==='chartPanel'&&!travelling
   // The still map pauses scene sampling. Count rendered travel frames
   // so the entire trip isn't reported as one stall.
-  if(browsing&&!staticMap&&typeof pacing!=='undefined')pacing.invalidate()
+  if(browsing&&!staticMap){
+   if(typeof pacing!=='undefined')pacing.invalidate()
+   globalThis.fpsCounter?.reset()
+  }
   staticMap=browsing
   if(browsing||travelling){
    updateAudio(null,true)
@@ -1064,6 +1074,7 @@ function tick(t,early=false){
   }
   alpine.footprints?.(s,fullStep)
   const source=draw()
+  globalThis.voyage?.step(s,frame)
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
   const elapsed=performance.now()-workStart
   if(early){
@@ -1596,6 +1607,7 @@ function menu(v,help=false,keep=false){
 }
 let settingsReturn=null
 function setPaused(v){
+ globalThis.fpsCounter?.reset()
  if(typeof pacing!=='undefined')pacing.invalidate()
  if(typeof costScope!=='undefined')costScope.invalidate()
  paused=v;lastTime=performance.now();earlyScene=null;extraWork=0

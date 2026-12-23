@@ -26,9 +26,12 @@ const read=()=>p.evaluate(()=>({open:itemDial.active,title:dialTitle.textContent
  note:dialHub.children[2].textContent,panel,paused,body:s.body||0,trip:!!s.trip,lat:s.lat}))
 const until=async(test,ms=20000)=>{await p.waitForFunction(test,null,{timeout:ms})}
 const shot=async n=>{if(shots)await p.screenshot({path:shots+'/'+n+'.png'})}
+// Point at a choice directly. On a slow computer a D-pad press lasts long
+// enough to count as a hold, which opens the choice it lands on.
 const choose=async name=>{
- for(let i=0;i<16;i++){if((await read()).name===name)return tap(0);await tap(13)}
- throw Error('No '+name+' in '+(await read()).title)
+ const found=await p.evaluate(name=>Array.from(dialChoices.children).some(b=>{b.focus();return dialHub.children[1].textContent===name}),name)
+ if(!found)throw Error('No '+name+' in '+(await read()).title)
+ await tap(0)
 }
 await tap(0);await frames(10)
 // Create opens Travel, and closes it from an inner ring.
