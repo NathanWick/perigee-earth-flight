@@ -108,7 +108,7 @@ globalThis.instruments=(()=>{
  }
  function preview(p,name,t,m,frame){
   if(!p.walk||!t||globalThis.godMode?.active)return
-  const ink=colors[mode]||'#a3f4ff',show=project(p),at=t.face||[t.x,t.y,t.z]
+  const ink=name==='Mine'?colors[0]:colors[mode]||'#a3f4ff',show=project(p),at=t.face||[t.x,t.y,t.z]
   if(t.error){warning=t.error;return}
   if(!Number.isFinite(at[2]))return
   const id=m.surfaceMaterial(...at)||m.surfaceMaterial(at[0],at[1],at[2]-.1)

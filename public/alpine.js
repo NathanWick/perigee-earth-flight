@@ -2783,7 +2783,17 @@ const alpine=(()=>{
   const [x,y]=local(q)
   if(m.modified(Math.floor(x),Math.floor(y))||m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return null
   const span=.58
-  const sample=m.walkHeight&&Math.max(Math.abs(x),Math.abs(y))>=524288?m.walkHeight:m.terrainLevel
+  const skin=m.walkHeight&&Math.max(Math.abs(x),Math.abs(y))>=524288?m.walkHeight:m.terrainLevel
+  // A hole in a bank has its own floor. The bank above it is a roof, and
+  // must not push the boots away like the face of a cliff.
+  const level=q.feet??skin(x,y)
+  const sample=(a,b)=>{
+   if(m.shaftAt?.(a,b)){
+    const floor=m.footing(a,b,level+.53)
+    if(Math.abs(floor-level)<=.53&&m.ceiling(a,b,floor)>=floor+1.81-(q.crouch||0))return floor
+   }
+   return skin(a,b)
+  }
   return [(sample(x+span,y)-sample(x-span,y))/(span*2),
           (sample(x,y+span)-sample(x,y-span))/(span*2)]
  }
