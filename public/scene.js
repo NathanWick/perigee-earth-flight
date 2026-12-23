@@ -33,7 +33,10 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   float s=sin(lat),annual=29.-48.*s*s-.0065*max(0.,height);
   float temp=annual+snowState.x*s;
   float snow=(1.-smoothstep(-4.,5.,temp))*(.17+.83*smoothstep(.045,.54,wet));
-  if(annual+17.5*abs(s)<=0.)snow=1.;
+  // The engine tests every ridge and hollow against this line. Seen from
+  // orbit those hills are averaged away, so spread the line over the
+  // 1.5 degrees that their 230 m of relief is worth.
+  snow=max(snow,1.-smoothstep(-1.5,1.5,annual+17.5*abs(s)));
   // Match worldClimate.canopy. Use local daylight even with the
   // camera on the other side of the equator or the Sun pinned.
   float d=snowState.w;
@@ -1590,7 +1593,7 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,768,1024,0,gl.RED,gl.UNSIGNED_BYTE,alpine.islands())
  for(const [unit,name] of [[13,'uplands'],[14,'valleys']]){
-  const data=await earthBoot.download(name+'.webp'+(name==='valleys'?'?v=193':''))
+  const data=await earthBoot.download(name+'.webp'+(name==='valleys'?'?v=193':'?v=229'))
   const bmp=await createImageBitmap(new Blob([data],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
   const target=unit===13?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,gl.createTexture())

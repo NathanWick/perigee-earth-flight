@@ -733,6 +733,7 @@ template<bool original> U mapColor(float x,float y){
   terrain=mix(terrain,mix(rgb(0x211e20),rgb(0xe1f2f8),sm(0,.035f,damage::fresh(x,y))),soot);
  return pack(terrain);
 }
+API(reliefReference) void reliefReference(int on){geology::reference=on;}
 API(surveyWater) int surveyWater(float x,float y){return district::survey(x,y).water<0;}
 API(mapRegional) U mapRegional(float x,float y){
  watershed::Regional scope(true);
