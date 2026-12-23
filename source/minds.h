@@ -204,7 +204,7 @@ API(wildNature) float* wildNature(U key,int t){
 }
 // A keen hunter surveys the ground ahead for a quarry it can reach. Stay
 // with a chosen one. Prefer the young, the weak and the straggler.
-void pickQuarry(Agent &o,int t,Sense &s){
+void pickQuarry(Agent &o,int t,float k,Sense &s){
  auto &idx=data[1-bank];
  float best=1e9f;
  const bool committed=o.action==Chase||o.action==Stalk;
@@ -214,6 +214,8 @@ void pickQuarry(Agent &o,int t,Sense &s){
   const float dx=p.x-o.x,dy=p.y-o.y,d2=dx*dx+dy*dy;
   if(d2>sq(outlook)||swims(p.t)!=swims(t)||(flies(p.t)&&!flies(t)))continue;
   float score=d2*(.7f+.6f*mn(1.5f,p.k/sizeOf(p.t)));
+  // Something far bigger is a last resort, unless nothing else is near.
+  score*=1+.9f*mx(0,p.k/k-1.15f);
   if(committed&&o.quarry==p.id)score*=.2f;
   // A pack closes on one animal instead of chasing five.
   else if(all[t].team>0)for(int j=0;j<idx.nHunters;j++){
@@ -230,7 +232,7 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
  int col=int(fl(o.x/9)),row=int(fl(o.y/9)),span=close?2:1;
  float border=81;
  watchPredators(o,t,k,s);
- if(o.action==Chase||T>=o.winded&&(hunting(t)||all[t].food==fish))pickQuarry(o,t,s);
+ if(o.action==Chase||T>=o.winded&&(hunting(t)||all[t].food==fish))pickQuarry(o,t,k,s);
  U side=social::band(t,group,o.id);
  bool wetAgent=swims(t),wing=flies(t);
  for(int i=col-span;i<=col+span;i++)for(int j=row-span;j<=row+span;j++){
@@ -280,7 +282,7 @@ float burst(int t,float k){
 float pursuit(const Agent &o,int t,float k){
  if(lives::dash[t]>0)return lives::dash[t];
  if(t==110)return 11.2f;
- return burst(t,k)*(.86f+.07f*rand1(o.id+41));
+ return burst(t,k)*(.90f+.07f*rand1(o.id+41));
 }
 // Running for its life, not from a footstep.
 float flight(const Agent &o,int t,float k){
@@ -492,7 +494,8 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  bool alarm=s.threat>.055f;
  // A hunter tries its luck when it has rested, and goes for the kill
  // only when it needs the meal. Give the stalk room beyond the range.
- const bool ready=hunter&&s.prey&&T>=social::nextMeal&&(o.action==Chase||T>=o.winded)&&
+ // The young follow and eat at the kill, but do not hunt.
+ const bool ready=hunter&&!young&&s.prey&&T>=social::nextMeal&&(o.action==Chase||T>=o.winded)&&
   motives::aggression(t)>0&&(o.action==Chase||felt(o)>motives::peckish&&T>=o.denUntil)&&
   (r.rest<.85f||hungry(o))&&o.stamina>.29f&&toHome<leash+34;
  bool canEcho=s.rally&&T>=o.safe&&o.action!=Flee&&o.stamina>.4f&&toHome<leash;
@@ -1046,7 +1049,11 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   const float spent=o.debt>=1?o.debt:0;
   if(spent)o.debt=0;
   o.hunger=sat(o.hunger+(bite?-.29f*step:o.action==Feed?-mn(.09f*step,social::meal.left):eating?-(o.feeding?.13f:.023f)*step:0));
-  if(spent&&!(bite||eating||o.action==Feed))o.hunger=motives::hungrier(o.hunger,o.id,t,spent,o.ate);
+  if(spent&&!(bite||eating||o.action==Feed)){
+   const float next=motives::hungrier(o.hunger,o.id,t,spent,o.ate);
+   // Its mother's milk carries a young hunter from one kill to the next.
+   o.hunger=young&&hunting(t)?mn(next,mx(o.hunger,.49f)):next;
+  }
   if(o.action==Feed)social::meal.left=mx(0,social::meal.left-.09f*step);
   // A plant eater that leaves the patch full is done for now.
   if(eating&&o.feeding&&o.hunger<.06f&&T>=o.denUntil)o.fedUp=true;
