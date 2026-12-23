@@ -883,7 +883,7 @@ const trail=(()=>{
  let trolls=true
  try{trolls=localStorage.getItem(folkKey)!=='0'}catch{}
  function showFolk(){
-  m?.villageTrolls?.(+trolls)
+  m?.villageTrolls?.(+trolls);characters.redress()
   const b=$('villageFolk')
   if(b)b.textContent='Village · '+(trolls?'Trolls':'People')
  }
@@ -1929,7 +1929,10 @@ const trail=(()=>{
   playerHit(amount,0,'Boulder')
  }
  function kit(){
-  return [state.hand>=10?0:slot(state.hand)+1,state.armor+8*(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
+  // A borrowed look rides in the fraction of the tool number, which older
+  // pages and the server ignore. They show the person made from the name.
+  const look=globalThis.pilotStyle===11?characters.sign(globalThis.pilotLook)/16384:0
+  return [(state.hand>=10?0:slot(state.hand)+1)+look,state.armor+8*(look?0:globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
  }
  // Explicit targeting actions take precedence. Every other hand can
  // harvest a specific prop. Bare terrain remains a valid brush/seed target.

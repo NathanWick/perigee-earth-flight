@@ -471,18 +471,22 @@ body.riding #hud #pilot{left:auto;right:var(--edge);bottom:max(17px,env(safe-are
 #menu #skinTones button{width:40px;height:40px;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid #477084;background:var(--tone,#173a4e)}
 #menu #skinTones button:not([style]){width:auto;padding:0 14px;border-radius:20px;font:14px Space,system-ui}
 #menu #skinTones [aria-pressed=true]{border-color:#77efd4;box-shadow:0 0 0 3px #77efd455}
-#pilotGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-#menu #pilotGrid button{display:flex;border-radius:18px;flex-direction:column;justify-content:center;gap:1px;padding:4px 0 9px;font:15px Space,system-ui;background:radial-gradient(ellipse at center,#2e596f,#0c2437);border:2px solid #477084;margin:0;color:#edfaff}
+#lookTitle{margin:14px 0 8px;font:15px Space,system-ui}
+:is(#pilotGrid,#lookGrid){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#menu :is(#pilotGrid,#lookGrid) button{display:flex;border-radius:18px;flex-direction:column;justify-content:center;gap:1px;padding:4px 0 9px;font:15px Space,system-ui;background:radial-gradient(ellipse at center,#2e596f,#0c2437);border:2px solid #477084;margin:0;color:#edfaff}
+.lookPortrait{display:block;aspect-ratio:220/288;object-fit:cover;object-position:50% 0;filter:drop-shadow(0 6px 3px #0005)}
+#lookGrid .lookPortrait{width:100%;max-width:clamp(65px,11.6dvh,125px)}
+#dialFace :is(.dialBadge,.dialSample) .lookPortrait{height:100%;width:auto}
 .pilotPortrait{aspect-ratio:220/288;background:var(--art-pilots) 0 center/1100% 100% no-repeat;filter:drop-shadow(0 6px 3px #0005)}
-#pilotGrid i{width:100%;max-width:clamp(65px,11.6dvh,125px)}
+:is(#pilotGrid,#lookGrid) i{width:100%;max-width:clamp(65px,11.6dvh,125px)}
 #wheelPilot{height:92%}
 #dialFace .dialBadge i.pilotPortrait{height:100%;width:auto;border-radius:0}
-#menu #pilotGrid [aria-pressed=true]{border-color:#77efd4;color:#98ffdd;background:radial-gradient(ellipse at center,#388e86,#103645)}
-#menu #pilotGrid button:is(:hover,:focus-visible){border-color:#ffda90;outline:2px solid #ffbd6444}
+#menu :is(#pilotGrid,#lookGrid) [aria-pressed=true]{border-color:#77efd4;color:#98ffdd;background:radial-gradient(ellipse at center,#388e86,#103645)}
+#menu :is(#pilotGrid,#lookGrid) button:is(:hover,:focus-visible){border-color:#ffda90;outline:2px solid #ffbd6444}
 
 #menu:has(#pilotPage:not([hidden])){width:min(630px,94vw)}
 @media(max-height:780px){#menu:has(#pilotPage:not([hidden])) .menuTop img{width:155px}}
-@media(max-width:460px){#pilotGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:460px){:is(#pilotGrid,#lookGrid){grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Direct tabletop actions keep the object and the work surface in sight. */
 #tableActions:not([hidden]){
