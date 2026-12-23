@@ -66,6 +66,113 @@ for(let i=0;i<4;i++){
  corner(saved[i].pose,saved[(i+1)%4].pose)
 }
 console.log('Four Auto miter joins close a square through replay')
+// The selected wall can be any member, including the far side. First
+// bind two courses, then copy all eight pieces from a stationary stance.
+aim(...centers[2])
+assert(game.kit.canStack)
+assert(game.kit.beamKey('KeyC'))
+frame()
+assert(game.kit.stacking)
+assert(game.kit.key('KeyX'))
+frame()
+const upper=game.kit.target.wood,lower=saved[2]
+assert.notEqual(upper.group,group)
+assert.equal(upper.group.size,4)
+const center=t=>g.mid(t.pose).map(n=>Math.round(n*1000))
+assert(game.forge.campEdit(...lower.ids,[0,...upper.ids,...center(lower),...center(upper)],234))
+assert.equal(lower.group.size,8)
+reset(new Map(data))
+aim(...centers[2])
+const twoCourses=new Map(data)
+const original=game.kit.target.wood
+assert.equal(original.group.size,8)
+const first=[...original.group].map(t=>t.pose)
+const station=game.local()
+for(let n=1;n<=36;n++){
+ game.pad.using=n%2===0
+ assert(game.kit.beamKey(game.pad.using?'ArrowUp':'KeyC'),n+' '+game.notice)
+ frame()
+ assert(game.kit.stacking,n+' '+game.notice)
+ for(let j=0;j<8;j++){
+  const pose=Array.from(stems.slice(16*j,16*j+16))
+  const p=first[j]
+  near(pose.slice(0,6),p.slice(0,6).map((x,k)=>k%3===2?x+.26*n:x))
+  assert.deepEqual(g.miters(pose),g.miters(p))
+ }
+ if(game.pad.using)game.kit.padBuild('join')
+ else assert(game.kit.key('KeyX'))
+ assert(!game.kit.placing,n+' '+game.notice)
+ frame()
+ assert.equal(original.group.size,8)
+ assert.deepEqual(game.local(),station)
+}
+const tilt=game.s.tilt
+reset(new Map(data))
+aim(...centers[2])
+game.s.feet=9;game.s.testFloor=9;game.s.tilt=Math.atan2(10.72-9.62,2)
+frame()
+const top=game.kit.target.wood
+assert.equal(top.group.size,8)
+assert(Math.abs(Math.max(...[...top.group].map(t=>t.pose[2]))-9.555)<.001)
+assert(tilt<0)
+console.log('Two-course miter frame stacked 36 times by C/X and pad without walking, then reloaded')
+
+// Restart from a low course after a reload. Stop if an unrelated
+// crosspiece intrudes on the far side of the next layer.
+game.s.testFloor=0
+aim(...centers[2])
+assert(game.kit.beamKey('KeyC'))
+frame()
+assert(Math.abs(ghost()[2]-9.685)<.001)
+assert(game.kit.beamKey('Backspace'))
+reset(twoCourses)
+assert(game.forge.campEdit(0,0,[4,1,150,18,0x70432a,0,-34640,325,90,0,0],234))
+aim(...centers[2])
+assert(game.kit.beamKey('KeyC'))
+frame()
+const beforeBlocked=data.get('pg10:solo')
+assert(game.kit.key('KeyX'))
+assert(game.kit.placing)
+assert.match(game.notice,/Layer blocked/)
+assert.equal(data.get('pg10:solo'),beforeBlocked)
+assert(game.kit.beamKey('Backspace'))
+reset(twoCourses)
+aim(...centers[2])
+assert(game.kit.beamKey('only'))
+assert(game.kit.beamKey('KeyC'))
+frame()
+assert(game.kit.stacking)
+assert(Math.abs(ghost()[2]-.325)<.001)
+assert(game.kit.key('KeyX'))
+frame()
+assert(!game.kit.target.wood.group)
+console.log('Low-course selection, far-wall obstruction and single-board stacking passed')
+
+// A flying builder near one end should never be swung to the distant
+// midpoint. Queue two copies, then steer the next one away to free it.
+reset()
+assert(game.forge.campEdit(0,0,[4,1,1437,18,0x70432a,0,-32000,65,0,0,0],234))
+game.at(6,-36)
+Object.assign(game.s,{wings:true,jump:6,tilt:Math.atan2(7.59,4)})
+frame()
+assert(game.kit.target?.wood)
+assert(game.kit.beamKey('KeyC'))
+assert(game.kit.beamKey('KeyC'))
+for(let n=1;n<=2;n++){
+ frame()
+ assert(game.kit.stacking)
+ near(g.mid(ghost()),[0,-32,.065+n*.13])
+ assert(game.kit.key('KeyX'))
+ assert(Math.abs(game.s.yaw)<.01)
+ assert.equal(game.s.jump,6)
+}
+frame()
+assert(!game.kit.placing)
+assert(game.kit.beamKey('KeyC'))
+game.s.yaw+=.35
+frame()
+assert(!game.kit.stacking)
+console.log('Long board, queued copies and free aim from flight passed')
 
 // Hold Triangle picks up in place. Slide a cut end into the catch
 // radius and toggle view without shifting the locked pose.

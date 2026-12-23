@@ -1247,6 +1247,51 @@ float instrument[12];
 API(toolPose) float* toolPose(){return instrument;}
 int woodTool=0;
 API(woodTool) void setWoodTool(int tool){woodTool=tool;}
+// Player-eye relative contact, stroke tangent, outward normal,
+// engagement, cycle, pass number and feed. Shared by both renderers.
+float sawing[13];
+API(sawPose) float* sawPose(){return sawing;}
+V handSaw(V edge,V along,V rise){
+ V lateral=norm(cross(along,rise)),steel=rgb(0xbdced4),bright=rgb(0xecf8fa);
+ auto at=[&](float x,float z,float y=0.f){return edge+along*x+rise*z+lateral*y;};
+ auto panel=[](V a,V b,V c,V d,V color){surface(a,b,c,color);surface(a,c,d,color);};
+ // Tapered plate, polished spine and alternating set along the tooth line.
+ for(int i=-1;i<=1;i+=2){
+  float y=i*.003f;
+  panel(at(-.31f,.013f,y),at(.32f,.013f,y),at(.32f,.079f,y),at(-.31f,.14f,y),steel);
+  panel(at(-.31f,.015f,y*1.1f),at(.32f,.015f,y*1.1f),at(.32f,.023f,y*1.1f),at(-.31f,.025f,y*1.1f),bright);
+ }
+ rod(at(-.305f,.14f),at(.32f,.079f),.006f,.004f,rgb(0x718e9c),5);
+ for(int i=0;i<28;i++){
+  float x=-.31f+.0225f*i;
+  surface(at(x,.014f),at(x+.0225f,.014f),at(x+.015f,0,i%2?.004f:-.004f),i%2?bright:rgb(0x809ca9));
+ }
+ // Closed hardwood grip, brass fasteners and dark leather finger rest.
+ V wood=rgb(0xbb6230);
+ rod(at(-.301f,.024f),at(-.301f,.145f),.034f,.031f,wood,8);
+ rod(at(-.31f,.033f),at(-.428f,.012f),.026f,.022f,wood,8);
+ rod(at(-.31f,.137f),at(-.388f,.156f),.032f,.025f,wood,8);
+ rod(at(-.422f,.009f),at(-.385f,.16f),.025f,.026f,rgb(0x633321),9);
+ for(float z=.048f;z<.134f;z+=.068f)rod(at(-.3f,z,-.035f),at(-.3f,z,.035f),.009f,.009f,rgb(0xf4bf66),8);
+ return at(-.405f,.084f);
+}
+// A few short-lived curls per pass. Evaluate their motion from the
+// stroke clock so frame rate never increases the particle count.
+void sawCurls(V origin,V along,V rise,float phase){
+ V side=cross(along,rise);
+ for(int i=0;i<5;i++){
+  float age=(phase-.18f-i*.097f)*.502f;
+  if(age<0||age>.205f)continue;
+  float seed=13*i+37*sawing[11],sign=i%2?-1.f:1.f;
+  V v=rise*(.84f+.39f*rand1(seed+2))+side*(sign*(.56f+.46f*rand1(seed)))+along*(i<4?.34f:-.24f);
+  V p=origin+v*age-V{0,0,4.905f*age*age};
+  float r=(.017f+.012f*rand1(seed+7))*sm(.205f,.12f,age),spin=age*29+seed;
+  V a=(along*cos1(spin)+rise*sin1(spin))*r,b=side*(r*.42f),curl=rise*(r*.49f);
+  V col=rgb(i%2?0xe6b375:0xffda99);
+  surface(p-a+curl,p-b,p+b,col);
+  surface(p-b,p+b,p+a+curl,col*.78f);
+ }
+}
 void handGeometry(){
  instrument[5]=0;
  // Survey is an independent lens. Never mark the camera as a walking
@@ -1838,6 +1883,27 @@ void handGeometry(){
    rod(point,next,.006f,.006f,rgb(0xddac6b),5);point=next;
   }
   glove(p-up*.062f,at(.76f,-1.42f,.39f));
+ }else if(params[182]&&woodTool==1){
+  float w=sawing[9],phase=sawing[10];
+  V dir={sawing[3],sawing[4],sawing[5]},normal={sawing[6],sawing[7],sawing[8]};
+  V origin=eye-modelTile-V{pilot[1],pilot[2],pilot[3]}+V{sawing[0],sawing[1],sawing[2]};
+  V idle=norm(front*.55f-right*.55f+up*.62f);
+  V along=norm(mix(idle,dir,w)),rise=mix(right*.9f+up*.64f,normal,w);
+  rise=norm(rise-along*dot(along,rise));
+  V ready=at(.69f,-.34f+bob,.77f);
+  V work=origin+normal*(.004f-.032f*sawing[12])-dir*(.136f*cos1(2*PI*phase));
+  if(pilot[4]){
+   // The chase camera sees the entire arm. Stay within elbow reach
+   // even at the far limit of the interaction ray.
+   V shoulder=chest+motion.across(horizontal,forward)*.286f-V{0,0,.294f};
+   V delta=work-dir*.405f+normal*.084f-shoulder;
+   float reach=root(dot(delta,delta));
+   if(reach>.68f)work=work-delta*(1-.68f/reach);
+  }
+  V edge=mix(ready,work,w);
+  V grip=handSaw(edge,along,rise);
+  glove(grip,at(.83f,-1.5f,.38f),1);
+  if(w>.88f)sawCurls(origin,dir,normal,phase);
  }else if(params[182]){
   V g,u,d,cuff;
   float hit=.218f/.502f,t=params[181];
@@ -1857,15 +1923,7 @@ void handGeometry(){
   if(woodTool){
    V n=norm(cross(u,d)),metal=rgb(0xc1d6dd),wood=rgb(0xb66437);
    rod(g-u*.09f,g+u*.13f,.032f,.035f,wood,9);
-   if(woodTool==1){
-    V a=g+u*.12f,b=a+u*.42f+d*.18f;
-    surface(a-d*.08f,a+d*.08f,b+d*.04f,metal);
-    surface(a-d*.08f,b-d*.04f,b+d*.04f,metal);
-    for(int i=0;i<16;i++){
-     V q=mix(a+d*.08f,b+d*.04f,i/16.f);
-     surface(q,q+d*.019f,q+u*.024f,rgb(0x829bab));
-    }
-   }else if(woodTool==2){
+   if(woodTool==2){
     V p=g+u*.13f;
     rod(p-d*.11f,p+d*.23f,.065f,.065f,wood,4);
     rod(p-u*.046f-d*.11f,p-u*.046f+d*.23f,.044f,.044f,metal,4);
@@ -1923,7 +1981,7 @@ void hands(){
  // foreground at its normal lens, then submit it in the shared buffer.
  // Both renderers project these vertices with the world focal length.
  constexpr float normal=.6175f;
- if(!params[128]||pilot[4]||viewScale==normal){handGeometry();return;}
+ if(!params[128]||pilot[4]||viewScale==normal||sawing[9]>0){handGeometry();return;}
  int first=count;
  float saved=viewScale,wide=aspect;
  viewScale=normal;aspect=normal*W/H;

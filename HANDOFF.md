@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 204
+## Start here · Build 205
+
+- In Auto snap, C or ↑ previews a copy along the shared face normal of a plank or frame. X, click, the lower face button or RT places one independent layer. Keep aiming to stack again, or move away for normal placement. One piece copies just the selected board. This uses journal 234 copy actions 7 and 20.
+- The held saw uses the guide tangent and face normal for the push and pull. The renderer emits small curls from the cut. Release before contact to cancel. The last pass still commits a single edit.
+- Run `node source/test-miter-fit.mjs` for repeated eight-board frames, obstruction, replay and long-board flight. Run `node source/test-saw.mjs` for held and cancelled strokes, guide direction and replay. Rebuild the engine with `sh source/forge.sh` after changes to the saw pose.
+
+## Build 204
 
 - Auto snap compares the six faces of the carried board with nearby boards in the free hand pose. Slide along a face, turn or pull away to reselect. Two miters choose the turn or splice nearest the hand. Flip fit reverses that choice. The highlight shows the supporting face. Join commits the preview.
 - For a four-piece S bend, cut the opposite angle on the far end of the third board. Run `node source/test-miter-fit.mjs` for a square, S bends in both modes, changing fits during one pickup, new planks, copies and all 36 face pairs. The snap uses existing move, copy and bind edits.

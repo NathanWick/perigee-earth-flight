@@ -1,7 +1,7 @@
 // Play the walking hand, held stroke and replay against a private world.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
-import {game,frame,wasm,data,restore,draw} from './timber-fixture.mjs'
+import {game,frame,wasm,data,restore,draw,c} from './timber-fixture.mjs'
 const {geo,fit}=Function(['joinery','builder'].map(f=>read('public/'+f+'.js','utf8')).join('\n')+
  ';return {geo:createJoinery(),fit:timberCutFit}')()
 const tool={axe:true,saw:true,select(i){this.saw=i===15}}
@@ -155,3 +155,43 @@ assert(groove.group.has(rail))
 assert(Math.abs(rail.pose[3]-rail.pose[0])<.001)
 assert(Math.abs(geo.bounds(rail.pose).extent([1,0,0])-.065)<.001)
 console.log('Partial stroke, direct axe after plane, groove preview and real join passed')
+
+// The renderer receives the same tangent as the guide, including the
+// reversed slope on a right-end trim. No axe swing during blade contact.
+const blade=new Float32Array(wasm.memory.buffer,wasm.sawPose(),13)
+for(const [angle,x,rip] of [[0,0],[3,0],[-3,0],[3,1.47],[0,0,true]]){
+ reset()
+ place(1)
+ if(rip)game.kit.sawKey('next')
+ for(let i=0;i<Math.abs(angle);i++)game.kit.adjust(angle>0?'BracketRight':'BracketLeft')
+ const piece=aim(x)
+ const [a,b]=game.kit.target.saw.lines[0]
+ const tangent=geo.unit(geo.sub(b,a))
+ assert(game.kit.holdAxe('pointer'))
+ frame(.14)
+ assert.equal(c[181],0)
+ assert.equal(blade[9],1)
+ assert(Math.abs(geo.dot(tangent,blade.slice(3,6)))>.99999)
+ assert(Math.abs(geo.dot(blade.slice(6,9),tangent))<.00001)
+ const phase=blade[10]
+ draw()
+ frame(.15)
+ assert(blade[10]>phase)
+ draw()
+ frame(.23);frame(.16)
+ assert.equal(blade[11],1)
+ assert.equal(piece.stage,3)
+ frame(.09)
+ assert.equal(piece.stage,4)
+ frame(.32)
+ assert.equal(blade[9],0)
+ game.kit.releaseAxe('pointer')
+}
+reset()
+const intact=place(1)
+assert(game.kit.holdAxe('key'))
+frame(.1);game.kit.releaseAxe('key');frame(.23)
+assert(!intact.kerf)
+assert.equal(blade[9],0)
+assert.equal(intact.stage,3)
+console.log('Held blade tracks straight, angled, end and rip guides. Early release cancels before contact.')
