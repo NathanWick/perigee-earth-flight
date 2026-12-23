@@ -564,7 +564,9 @@ void complete(){
  paced=limit;
 }
 // Grant cells for this frame. Unused credit covers one more frame at most.
+// -1 lifts the limit between frames. -2 also makes the dug network exact.
 API(floodPace) void pace(int cells){
+ if(cells!=-1)passage::relaxed=cells>=0;
  paced=cells>=0;
  if(paced)credit=mn(2.f*cells,credit+cells);
 }
