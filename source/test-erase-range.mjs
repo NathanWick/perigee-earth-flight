@@ -48,6 +48,31 @@ forge.undo('remove');assert.equal(erased().length,0);assert.equal(game.notice,'1
 assert.equal(sites().length,before.length)
 assert.equal(posts().length,6,'undo leaves the build alone')
 assert(!forge.eraseMany([],one))
+// At the engine's limit nothing is saved without effect, and it says so.
+const trees=()=>sites().filter(o=>o.data[0]===2)
+const standing=trees(),entries=()=>game.forge.history().length,size=entries()
+assert(standing.length>4)
+for(let i=0,n=m.treeRoom()-2;i<n;i++)m.fell(100000+i%400,100000+Math.floor(i/400))
+assert.equal(m.treeRoom(),2)
+assert.equal(forge.eraseMany(standing,forge.strokeId()),2,'the last two fit')
+assert.match(game.notice,/Tree limit reached/)
+assert.equal(entries(),size+2);assert.equal(trees().length,standing.length-2)
+const next=trees()[0]
+assert.equal(forge.eraseMany([next],forge.strokeId()),0)
+assert(!forge.campEdit(...next.ids,next.data,235))
+assert(!forge.campEdit(...next.ids,150,50),'the axe stops too')
+assert.equal(entries(),size+2)
+const bush=sites().find(o=>o.data[0]===7)
+assert(forge.campEdit(...bush.ids,bush.data,235),'bushes and rocks have their own limit')
+// A tree cut before the limit can still lose its stump.
+assert(forge.campEdit(100000,100000,[2],235))
+forge.undo('remove');forge.undo('remove');forge.undo('remove')
+assert.equal(entries(),size)
+m.clearBrush()
+for(let i=0;m.brushRoom()>0;i++)m.harvestBrush(200000+i%400,100000+Math.floor(i/400),0)
+const rock=sites().find(o=>o.data[0]===7)
+assert(!forge.campEdit(...rock.ids,rock.data,235));assert.equal(entries(),size)
+restore([...data]);forge=game.forge
 // The range steps from one object upward and stops at each end.
 kit=game.kit
 assert.equal(kit.eraseRadius,0,'starts on one object')

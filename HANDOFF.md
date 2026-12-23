@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 252
+## Start here · Build 254
+
+- The engine remembers 98,304 cleared trees (`cutLimit` in `source/grove.h`) and as many cleared bushes and rocks (`clearedLimit` in `source/understory.h`). `treeRoom()` and `brushRoom()` give what is left. `campEdit` and `eraseMany` in `public/forge.js` refuse a clearing that has no room, say so and save nothing. Stumps of trees already cut can still go. Run `node source/test-erase-range.mjs`.
+
+## Build 252
 
 - A haboob crosses once. `haboobPath` in `public/physics.js` holds its path: 174 m ahead at the start, weakening from 130 m past, spent at 650 m past. Never wrap the wall distance: that made one storm jump back in front of the player for as long as Haboob was chosen, alone and in rooms. When a chosen haboob is spent, `haboobPassed` returns the forecast to Dynamic. In a room nothing is written: `receive` in `public/coop.js` reads a haboob older than its path as Dynamic, on every page alike.
 - `dustFront` passes `spent` (0 to 1) to the engine, `weather::lifted`. The volume and the plain sheets then leave the ground, turn white, part into clouds and fade. A storm that loses its forecast early (a natural one, a world event, or another choice in the menu) does the same over 20 seconds while it drifts on. Leaving the dunes and coming back finds the same natural storm. Run `node source/test-haboob.mjs`.
