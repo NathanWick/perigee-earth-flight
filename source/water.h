@@ -2,8 +2,12 @@
 // land pass intact. Cache the static shoreline, never cache wave phase.
 namespace tide {
 constexpr int D=196;
+// A full-resolution square around the camera, then rings whose cells
+// double in width. All share one falloff, so a join never shows a fade.
+// Borders sit on the widest cell, 4 m, where every level has a vertex.
+constexpr int inner=64,middle=112,outer=192;
 struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional,local;};
-Node cache[D][D];
+Node cache[3][D][D];
 struct Point{V p; U color;bool water;float z,bed;Node *bank;};
 // A wet/dry edge ends where the bed meets the water plane. In particular
 // a dry vertex diagonal to the only wet corner never supplies a height.
@@ -71,6 +75,9 @@ void shore(Point a,Point b,Point c,Point d){
  }
 }
 Point strip[2][D];
+U lastFlow[3][D][D],frame;
+float drawn;
+runoff::Bed columns[3][D][D];
 int total;
 API(waveVertices) int waveVertices(){return total;}
 float crest(float x,float y,float edge,float t,float warp){
@@ -115,15 +122,26 @@ void garden(){
   }
  }
 }
+// Any height above or below one map position. The water level there may
+// have changed by a hundred metres since the column was last in view.
+struct ColumnView{
+ V rise=projectRay({0,0,1});
+ bool sees(V offset)const{
+  if(riderBounds)return true;
+  V v=gridCam(offset,Z-h);
+  float span=600,r=12+guard,ahead=v.z+span*ab(rise.z);
+  return ahead>-r&&ab(v.x)-span*ab(rise.x)<ahead*aspect+2*r;
+ }
+};
 void draw(){
  total=0;
  if(h>=145||count>vertexLimit-75000)return;
  // Include a visible edited shore even when the camera is outside its tile.
- bool fine=runoff::flood::near(X,Y);
+ bool fine=runoff::flood::near(X,Y,outer+4);
  if(runoff::tiles){
   runoff::update();
-  for(int j=int(fl(Y-96))>>3;!fine&&j<=(int(fl(Y+96))>>3);j++)
-   for(int i=int(fl(X-96))>>3;i<=(int(fl(X+96))>>3);i++){
+  for(int j=int(fl(Y-outer))>>3;!fine&&j<=(int(fl(Y+outer))>>3);j++)
+   for(int i=int(fl(X-outer))>>3;i<=(int(fl(X+outer))>>3);i++){
     int id=runoff::get(i,j);
     if(id>=0&&(runoff::tile[id].wet||runoff::cells[id*64].spill<-runoff::dry)){
      fine=true;break;
@@ -133,50 +151,68 @@ void draw(){
  // A travelling front can enter the wave patch before reaching
  // the camera. Inspect the actual survey bounds, including its rim.
  bool basin=false;
- if(regions::size&&X>=regions::west-100&&X<=regions::east+100&&Y>=regions::south-100&&Y<=regions::north+100){
+ if(regions::size&&X>=regions::west-outer&&X<=regions::east+outer&&Y>=regions::south-outer&&Y<=regions::north+outer){
   for(int j=-1;j<=1&&!basin;j+=2)for(int i=-1;i<=1&&!basin;i+=2){
-   auto b=regions::bounds(X+100*i,Y+100*j);
+   auto b=regions::bounds(X+outer*i,Y+outer*j);
    for(int k=b.start;k<b.end;k++){
     auto &s=regions::list[k];
-    if(s.end&&s.distance2(X,Y)<sq(s.r+100)){basin=true;break;}
+    if(s.end&&s.distance2(X,Y)<sq(s.r+outer)){basin=true;break;}
    }
   }
  }
  bool clipBanks=fine||basin;
- if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>150&&!sculpt::nearby(X,Y))return;
+  if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>outer*1.5f&&!sculpt::nearby(X,Y)&&!commons::poolWithin(X,Y,outer))return;
  // No established seagrass inside fresh excavations.
  if(h<18&&!(basin&&regions::cover(X,Y)))garden();
- static U lastFlow[D][D];
- static runoff::Bed columns[D][D];
  int start=count;
  float t=params[127]?params[127]:T;
  // One-metre edits can otherwise fall between both wave vertices.
 
- int step=fine?1:2,dim=fine?D:100;
- int ii=fl(X/step)-dim/2,jj=fl(Y/step)-dim/2;
  float fade=sm(145,16,h);
  // Below one step of packed opacity a patch has no visible contribution.
  if(fade<.025f)return;
- float reach=96;
- while(reach>30&&fade*sm(96,26,reach-4)<.025f)reach-=2;
+ float reach=outer;
+ while(reach>30&&fade*sm(outer,26,reach-4)<.025f)reach-=2;
  float clip=(reach+4)*(reach+4);
+ ColumnView view;
+ // In continuous play a distant shoreline moves less than a pixel per
+ // frame, so spread its hydraulic queries. The rings take six
+ // frames, close to the .096 s cadence of the land beneath it. After a jump in time, or with
+ // the clock held, every column in view is current in a single frame.
+ bool paced=T>drawn&&T-drawn<.1f;
+ drawn=T;++frame;
+ const int borders[]={0,inner,fine?middle:outer,outer};
+ for(int ring=0;ring<(fine?3:2);ring++){
+ int from=borders[ring],to=borders[ring+1];
+ if(ring&&(reach<from||count>vertexLimit-150000))break;
+ int step=(fine?1:2)<<ring,hole=from/step,half=to/step,dim=2*half+1;
+ int ii=4/step*int(fl(X/4))-half,jj=4/step*int(fl(Y/4))-half;
  for(int j=0;j<dim;j++)for(int i=0;i<dim;i++){
   int u=i+ii,v=j+jj;
   V offset=gridOffset(u*step,v*step);
   float x=u*step,y=v*step,d2=dot(offset,offset);
   auto &p=strip[j&1][i];
-  if(d2>clip){p.water=false;p.p.z=-1e6f;continue;}
-  auto &a=cache[U(u+33554432)%D][U(v+33554432)%D];
-  U &flowStamp=lastFlow[U(u+33554432)%D][U(v+33554432)%D];
+  bool inside=mx(ab(i-half),ab(j-half))<hole;
+  // Water out of view keeps its old stamp and catches up on return.
+  if(d2>clip||inside||!view.sees(offset)){p.water=false;p.bank=nullptr;p.p.z=-1e6f;continue;}
+  auto &a=cache[ring][U(u+33554432)%D][U(v+33554432)%D];
+  U &flowStamp=lastFlow[ring][U(u+33554432)%D][U(v+33554432)%D];
   U bedRev=bedCache::at(x,y);
   bool regional=regions::near(x,y);
   bool fresh=a.regional!=regional||a.i!=int(x)||a.j!=int(y)||bedCache::dirty(x,y,a.stamp,bedRev);
   a.stamp=bedRev;
   U excluded=fresh?0:a.excluded;
-  auto *bed=regional?&columns[U(u+33554432)%D][U(v+33554432)%D]:nullptr;
+  auto *bed=regional?&columns[ring][U(u+33554432)%D][U(v+33554432)%D]:nullptr;
   if(bed&&fresh)*bed={terrainZ(x,y),-1};
-  U stamp=fine||runoff::reach::count||bed?runoff::stamp(x,y,excluded,bed):0;
-  a.excluded=excluded;
+  bool due=fresh||!paced;
+  if(!due){
+   U turn=u+v+frame;
+   // A column can be in view while its known surface is not. Check those
+   // occasionally in case the level has moved into the picture.
+   due=visibleCam(gridCam(offset,a.edge<4?a.z:Z-h),step*3+2)?d2<24*24||!(turn%(ring?6:2)):!(turn&7);
+  }
+  U stamp=!due?flowStamp:fine||runoff::reach::count||bed?runoff::stamp(x,y,excluded,bed):0;
+  if(due)a.excluded=excluded;
   if(fresh||flowStamp!=stamp){
    flowStamp=stamp;
    auto flow=runoff::sample(x,y,bed);
@@ -210,13 +246,13 @@ void draw(){
     else if(flow.depth<=.001f)a.edge=100;
    }
   }
-  p.water=a.edge<0&&d2<96*96;
+  p.water=a.edge<0&&d2<outer*outer;
   p.bank=&a;
   if(clipBanks&&!p.water){
    p.bank=a.edge>=4?&a:nullptr;
    p.z=p.bed=a.z;p.p=gridCam(offset,a.z-d2/12742000);p.color=0;
-  }else if(a.edge<4&&d2<101*101&&visibleCam(gridCam(offset,a.z),step*3)){
-   float f=fade*sm(96,26,root(d2)),edge=a.edge;
+  }else if(a.edge<4&&d2<sq(outer+5)&&visibleCam(gridCam(offset,a.z),step*3)){
+   float f=fade*sm(outer,26,root(d2)),edge=a.edge;
    // Depth changes over a rough pit floor are not individual
    // shorelines. Carry a common ripple phase across the still pool.
    float wave=crest(x,y,a.local?-32.f:edge,t,a.warp);
@@ -236,7 +272,10 @@ void draw(){
    float rush=sm(.3f,3.7f,current);
    float amp=(a.wide?.34f:(a.local?.014f:.088f)+.14f*rush)*f*(1+.41f*wet);
    float strength=sm(.02f,1.48f,a.bed);
-   float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave);
+   // The distant land pass draws its own level surface. Carry far waves
+   // clear of it, or every trough shows as a hard-edged flat patch.
+   float lift=1.12f*sm(48,88,root(d2));
+   float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave+lift);
    if(edge>0)z-=edge*.17f;
    p.z=z;p.bed=a.z-a.bed;p.p=gridCam(offset,z-d2/12742000);
    float breaker=sm(-18,-4,edge)*sm(.56f,1.12f,wave);
@@ -264,6 +303,7 @@ void draw(){
   if(!(b.water||c.water||e.water||p.water)||mn(mn(p.p.z,b.p.z),mn(c.p.z,e.p.z))< -99999)continue;
   if(clipBanks){shore(b,c,p,e);continue;}
   tri(b.p,c.p,p.p,b.color,c.color,p.color);tri(b.p,p.p,e.p,b.color,p.color,e.color);
+ }
  }
  total=count-start;
 }

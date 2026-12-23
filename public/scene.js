@@ -33,7 +33,10 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   float s=sin(lat),annual=29.-48.*s*s-.0065*max(0.,height);
   float temp=annual+snowState.x*s;
   float snow=(1.-smoothstep(-4.,5.,temp))*(.17+.83*smoothstep(.045,.54,wet));
-  if(annual+17.5*abs(s)<=0.)snow=1.;
+  // The engine tests every ridge and hollow against this line. Seen from
+  // orbit those hills are averaged away, so spread the line over the
+  // 1.5 degrees that their 230 m of relief is worth.
+  snow=max(snow,1.-smoothstep(-1.5,1.5,annual+17.5*abs(s)));
   // Match worldClimate.canopy. Use local daylight even with the
   // camera on the other side of the equator or the Sun pinned.
   float d=snowState.w;
@@ -1513,7 +1516,7 @@ async function buildRenderer(gl,fixedResolution=false){
   while(next<files.length){
    const i=next++,name=files[i]
    let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob)
-   let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2)?4096:8192)
+   let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2||earthBoot.state.level!==1&&earthBoot.state.graphics?.tier===2)?4096:8192)
    if(bmp.width>limit){
     let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:Math.round(bmp.height*limit/bmp.width),resizeQuality:'high'})
     bmp.close();bmp=small
@@ -1523,11 +1526,14 @@ async function buildRenderer(gl,fixedResolution=false){
    const texture=gl.createTexture()
    if(i===4)starAtlas=texture
    gl.bindTexture(gl.TEXTURE_2D,texture)
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+   // The star map is only ever read at full size. Its mipmaps would
+   // hold a third more graphics memory for nothing.
+   const flat=i===4
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,flat?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
    if(i!==2&&i!==3&&i!==5)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()
-   gl.generateMipmap(gl.TEXTURE_2D)
+   if(!flat)gl.generateMipmap(gl.TEXTURE_2D)
    await earthBoot.delay()
   }
  }
@@ -1590,7 +1596,7 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,768,1024,0,gl.RED,gl.UNSIGNED_BYTE,alpine.islands())
  for(const [unit,name] of [[13,'uplands'],[14,'valleys']]){
-  const data=await earthBoot.download(name+'.webp'+(name==='valleys'?'?v=193':''))
+  const data=await earthBoot.download(name+'.webp'+(name==='valleys'?'?v=193':'?v=234'))
   const bmp=await createImageBitmap(new Blob([data],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
   const target=unit===13?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,gl.createTexture())

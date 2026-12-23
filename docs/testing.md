@@ -14,6 +14,8 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
 
+Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
+
 ## Vehicles, timber and animals
 
 `node source/test-bodies.mjs` trips, tips and rights a truck, rams one truck with another and checks that momentum is conserved. It then uses the real engine to hit a loose log and a joined wall, reload a world with a truck parked against that wall, stop a thrown log and drive off with one on the roof. It prints the cost of driving beside 200 logs.
@@ -52,6 +54,7 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 
 - `python3 source/test-world-ui.py http://127.0.0.1:3000/` exercises creation, base selection, content kits, reload, restore and dev worlds.
 - `python3 source/test-pad-surfaces.py http://127.0.0.1:3000/` exercises the controller menus with simulated input, including Cinema, the guide, settings and equipment.
+- `node source/test-people.mjs` checks village residents and crew faces: vertex budget by distance, a full room, low detail, the wave, and that nobody in a room shares a face. In the game, walk up to Mira, Rowan and Ivo and look for a wave on arrival.
 - `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
 - `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.
 - `node source/test-account-play.mjs http://127.0.0.1:3000 /tmp` plays the shared world and sign-in across several browser profiles, including controller typing. It needs Playwright and a local database with the migrations applied. Omit the last argument to skip screenshots.
@@ -108,6 +111,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 ## Characters and controls
 
 - `source/test-anatomy.mjs` exercises all 137 species at three poses. `source/test-expressions.mjs` keeps stride fixed for 102 terrestrial and flying rigs, then samples eight close-ups through a blink cycle. Inspect the portraits after running `node source/gallery.mjs` and compare the eyes, feet and accessories with a moving animal.
+- `source/test-figures.mjs` draws co-op friends near and far, checks that the local player pose returns unchanged, and checks that each held tool has its own grip.
 - Run `source/test-rangers.mjs` and visit the three rangers in Gilbert. Watch a greeting, leave and return. Check the helmet, hands and boots from both sides.
 - On foot and aboard, press Tab, use arrows and Enter, then Esc to back out of a category. Check that Tab still advances focus in the pause menu.
 

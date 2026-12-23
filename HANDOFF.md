@@ -1,6 +1,49 @@
 # No Man’s Craft
 
-## Start here · Build 230
+## Start here · Build 236
+
+- The farms north of the village are one plan in `public/farmland.js`: plots, pens, buildings, trees and herds. `u` is metres north of the gate and `v` metres east of the lane. `farmOpen` and `farmPlot` hand the plots to `source/farmland.h`, which answers height, paddy and pond water, soil colour and snow (`thaw`). `source/farmland-view.h` draws crop rows in the retained Village layer and single swaying plants near the player in the Grass layer.
+- `farmland.choose` picks the hillside once per world and stores it as `perigee.farmLot`: 0 beside the village, 1 to the north-east, 2 for no farms because both already hold a player's work. Keep `touches` conservative. The terrain changes under anything it misses.
+- Rooms cannot read that value. `/world` always has the farms. An invite room has them only when character 16 of its key is `f` (`farmland.mark`), so older rooms keep their ground. `civic.sync` therefore takes the room key, not a flag.
+- Herds, hens and ducks follow paths computed from the clock, so every player sees the same animals. They are `publicPen` residents with no hunger or hunting. Each pen has feed, water and a shelter in reach.
+- Run `node source/test-farmland.mjs`.
+
+## Build 235
+
+- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+
+## Build 234
+
+- Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
+- Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.
+- Moving water used to rebuild the ground out to the horizon every 96 ms in one frame. `source/water-pass.h` now resurveys the cached water samples in slices after each frame (`waterSlice`, called by `surveyWater` in `alpine.js`, 1.8 ms at most) and redraws a band only when its level moved visibly or has settled. A renderer that never calls it keeps the old behaviour. The solver and collision are untouched. `source/bench-events.mjs` measures eleven events; `--whole` shows the old cost.
+- `waterPause(mask)` in `source/drainage.h` freezes one kind of water without discarding it. The save format is unchanged, a paused event is saved as unfinished, and pauses themselves are never saved.
+- `public/event-watch.js` is the list of running events. Add a source with `eventWatch.add({id,name,active,detail,hold})`, or push it to `globalThis.eventSources` before the script loads. A held source must do no work, keep its state and not catch up later. Shared worlds cannot pause. Run `node source/test-water-pass.mjs` and `node source/test-event-watch.mjs`.
+- Animated waves reach 192 m in three levels of detail (`source/water.h`), and the water map in `public/flood.js` changes scale by itself. See `WATER_QA.md` and `source/test-water-reach.mjs`.
+
+## Build 233
+
+- `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
+- `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
+- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players use a simple figure with the same colours. Run `node source/test-figures.mjs`.
+- `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change. Run `node source/rest-shapes.mjs` as well.
+
+## Build 232
+
+- Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
+- The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
+- `gesture()` holds each power's pose and color. `begin` and `end` bracket the God mode frame and hide the layer when nothing drew it. Phones and lower quality levels shade fewer pixels. Run `node source/test-divine.mjs`.
+- A fast dive can start from a jump or a fall. `canPlunge` in `universe.js` decides when. `plunge` marks such a dive: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms there and 500 ms in flight.
+- Mining clips: `mine` for a rock face, `ore` for a vein strike, `shatter` when a rock or vein breaks. `burst` in `forge.js` picks the dig clip from the material under the tool. The old tones on these actions are gone.
+
+## Build 231
+
+- The retained forest is written in four parts, one per frame (`source/grove-parts.h`, `batches::draw`). Plots are dealt to parts in small world squares, so every part has a quarter of each distance and a tree never changes part. Each part keeps its own camera pose. JavaScript opts in with `forestParts()`; ranges for parts 1 to 3 follow the two borders in `terrainBands`. Without that call the whole forest is one layer, as before.
+- `warmTerrain` (`source/terrain-warm.h`) fills the terrain sample cache just ahead of the camera. `surveyAhead` in `public/alpine.js` calls it for up to 2 ms after a frame that took less than 7 ms. It only fills the cache, so skipping it is always safe.
+- Ground colour blends three cached tones by canopy share instead of repainting when the eye moves. The river node ring holds 131,072 records. It used to hold 65,535, and high views over branching rivers evicted every record before its next use, repainting about 55,000 nodes per refresh. Run `node source/test-engine-pacing.mjs`.
+- `public/auto-graphics.js` lowers draw distances on a computer that still misses frames at its lowest resolution, and remembers the result in this browser (`perigee.autoGraphics`). The sliders are the most it will draw, High quality ignores it, and it undoes itself when less detail does not help, as on a display locked to 30 Hz. The star map no longer builds unused mipmaps. Run `node source/test-auto-graphics.mjs`.
+
+## Build 230
 
 - A new door carried near a doorway is built to it. `doorways` in `public/joinery.js` measures the bay from the surrounding wood, so sawn walls, leaning walls, posts and older cuts all count. The door is still recipe 4 in action 4: a length of 10 m or more carries the frame height and the radius carries the width in 2 cm steps (`fittedDoor`). Every earlier door is 300 by 24 and replays with its original twelve parts. Finished doors snap to a doorway but keep their size.
 - Doors open away from the player. Opening toward the handle side is action 5 with a leading 1. Plain action 5 is unchanged, and closing always reverses the way the leaf opened.

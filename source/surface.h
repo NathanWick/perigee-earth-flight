@@ -11,6 +11,7 @@ struct Batch {
  bool valid;
 };
 Batch batch[Size];
+Batch grove[grovePart::extra]; // the other forest parts, each at its own pose
 int ranges[Size][2]; // -1 = retain, 0 vertices = remove this layer
 API(batches) int* rangesPtr(){return ranges[0];}
 float parked[16];
@@ -112,18 +113,7 @@ void draw(){
  // Wind is animated in the grass shader. Preserve the normal refresh
  // cadence for moving banks, lightning and the low-altitude glints.
  const float age[Size]={.29f,flightStream&&h>=680*detailScale?.85f:.26f,3,2,2,.45f};
- int next=-1;float worst=.68f;
- bool urgent=false;
- for(int i=0;i<(gpu?Size:Grass);i++){
-  auto &b=batch[i];
-  bool sleep=(i!=Blocks&&clearance>warm[i]+(hidden[i]?0:2))||
-             (flightStream&&((i==Trees&&h>=treeCeiling())||(i==Grass&&h>=36)));
-  if(sleep){
-   load[i]=resumed||!hidden[i]?2:0;
-   hidden[i]=true;b.valid=false;
-   continue;
-  }
-  hidden[i]=false;
+ auto staleness=[&](int i,const Batch &b){
   V delta=geographic((eye-b.position)+(cameraTail-b.tail));
   float turn=root(mx(dot(front-b.direction,front-b.direction),dot(right-b.side,right-b.side)));
   // Large heading changes still rebase the projected coordinates.
@@ -147,7 +137,38 @@ void draw(){
       (i!=Sky&&b.stamp!=revision&&(i==Land||i==Grass||!bedCache::onlyTilled(b.stamp)))||(i==Trees&&action)||
       ab(wet-b.rain)>(i==Sky?.055f:.12f)||params[134]!=b.weather||(i==Sky&&ab(cloud-b.cover)>.075f)||
       dot(grove::star-b.light,grove::star-b.light)>.00016f||(i==Sky&&ab(params[245]-b.flash)>.12f))cost=2;
-  load[i]=cost;
+  return cost;
+ };
+ int next=-1;float worst=.68f;
+ bool urgent=false;
+ // Every part of the forest ages on its own. An edit or a light change
+ // still invalidates all of them together through batch[Trees].
+ const int parts=gpu&&grovePart::enabled?grovePart::parts:1;
+ static bool divided;
+ if(divided!=(parts>1)){divided=parts>1;batch[Trees].valid=false;walkTrees::size=0;}
+ float stand[grovePart::parts]={};int nextPart=0;
+ if(!batch[Trees].valid)for(auto &b:grove)b.valid=false;
+ for(int i=0;i<(gpu?Size:Grass);i++){
+  auto &b=batch[i];
+  bool sleep=(i!=Blocks&&clearance>warm[i]+(hidden[i]?0:2))||
+             (flightStream&&((i==Trees&&h>=treeCeiling())||(i==Grass&&h>=36)));
+  if(sleep){
+   load[i]=resumed||!hidden[i]?2:0;
+   hidden[i]=true;b.valid=false;
+   continue;
+  }
+  hidden[i]=false;
+  if(i==Trees&&parts>1){
+   // Hold each part to the same limits as the whole layer.
+   load[i]=0;int first=-1;
+   for(int k=0;k<parts;k++){
+    stand[k]=staleness(i,k?grove[k-1]:b);
+    load[i]=mx(load[i],stand[k]);
+    if(first<0||stand[k]>stand[first])first=k;
+   }
+   nextPart=first;
+  }else load[i]=staleness(i,b);
+  float cost=load[i];
   if(cost>=1)urgent=true;
   if(cost>worst){worst=cost;next=i;}
  }
@@ -159,12 +180,16 @@ void draw(){
  }
  // Static data and the dynamic tail occupy disjoint ranges in this frame.
  // The driver receives only the rebuilt ranges. It retains the other VBOs.
+ int treeStart=count;
  for(int i=0;i<Size;i++){
   if(i==Blocks&&checkOpening)continue;
   ranges[i][0]=-1;
   if(!gpu&&i==Grass)continue;
   if(hidden[i]){
-   if(i==Trees)walkTrees::size=0;
+   if(i==Trees){
+    walkTrees::size=0;
+    if(load[i]>0)for(int k=0;k<grovePart::extra;k++)terrainBands::range[2+k][0]=count;
+   }
    if(load[i]>0){
     ranges[i][0]=count;ranges[i][1]=0;
     if(i==Land)terrainBands::hide();
@@ -172,7 +197,18 @@ void draw(){
    continue;
   }
   if(load[i]<1&&(urgent||i!=next))continue;
-  auto &b=batch[i];
+  if(i==Trees)treeStart=count;
+  for(int part=0;part<(i==Trees?parts:1);part++){
+  if(i==Trees&&parts>1){
+   // Travel alone can wait a few frames. Write the oldest part, and none
+   // beside a terrain or building refresh unless it is well overdue.
+   float age=stand[part];
+   bool shared=ranges[Land][0]>=0||ranges[Blocks][0]>=0;
+   if(age<1.5f&&(part!=nextPart||(shared&&age<1.25f)))continue;
+   grovePart::part=part;
+  }
+  auto &b=part?grove[part-1]:batch[i];
+  int *range=part?terrainBands::range[1+part]:ranges[i];
   b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],seasonKey(i),params[134],params[245],chartEast,grove::star,revision,true};
   float extent=root(1+hf*hf+vf*vf);
   float margin=angle[i]*extent*(gpu?1:.5f);
@@ -193,16 +229,18 @@ void draw(){
     if(gpu)vertexLimit=CAP+groveBudget;
     // Reserve distant trees even beside dense buildings. Use retained
     // layer lengths so a cache hit cannot change the forest allowance.
-    forestScene(gpu?int(485000+15000*treeScale()-mn(244000,.8f*(ranges[Blocks][1]+ranges[Village][1]))):groveBudget);
+    forestScene(gpu?int(485000+15000*treeScale()-mn(244000,.8f*(ranges[Blocks][1]+ranges[Village][1])))/parts:groveBudget);
     cachedGrove=false;walkTrees::collecting=false;
     // Leave space for the wind layer even on simultaneous rebuilds.
-    if(gpu)vertexLimit=CAP+mn(groveBudget,count-start);
+    if(gpu)vertexLimit=CAP+mn(groveBudget,count-treeStart);
     break;
    case Grass:if(h<36){flora();farmland::cropDraw();}break;
   }
   guard=0;aspect=hf;viewScale=vf;
-  ranges[i][0]=start;ranges[i][1]=count-start;
-  if(i==Land&&gpu)terrainBands::finish(ranges[i]);
+  range[0]=start;range[1]=count-start;
+  if(i==Land&&gpu)terrainBands::finish(range);
+  grovePart::part=-1;
+  }
  }
  params[123]=Z;
  landStart=landEnd=blockEnd=0;

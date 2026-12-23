@@ -91,3 +91,23 @@ for(const t of [138,139]){
  const gate=restored.byType[t]
  assert.equal(restored.nearby(gate.x,gate.y-12.65),gate)
 }
+// The shark pool must stay full from its own fence, the shared path, the
+// neighbouring garden and a low flight, whichever way the camera arrived.
+{
+ const c=new Float32Array(m.memory.buffer,m.config(),256),shark=restored.byType[27]
+ let time=100
+ const look=(dx,dy,up)=>{
+  const x=shark.x+dx,y=shark.y+dy,d=Math.hypot(dx,dy,up),flat=Math.hypot(dx,dy)
+  const f=[-dx/d,-dy/d,-up/d],r=[-dy/flat,dx/flat,0].map(v=>-v)
+  const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]]
+  c.set([x,y,up,time+=.1,0,0,1,...r,...u,...f]);c[16]=0
+  m.render(1280,720,2,0)
+  return m.waveVertices()
+ }
+ assert(m.waterDepth(shark.x,shark.y)>.3)
+ const seen=[]
+ for(let a=0;a<8;a++)for(const [d,up] of [[12.6,2],[14,2],[22,6],[35,12],[60,30]])
+  seen.push([a*45,d,up,look(Math.sin(a*Math.PI/4)*d,Math.cos(a*Math.PI/4)*d,up)])
+ assert.deepEqual(seen.filter(v=>v[3]<300),[])
+ console.log('Shark pool stays full from',seen.length,'viewpoints')
+}
