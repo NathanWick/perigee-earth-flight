@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 216
+## Start here · Build 217
+
+- Rain in `source/foley.py` is dense unpitched taps over a wash. Ringing sine drops sounded like puddles.
+
+## Build 216
 
 - Effects play from one recorded bank, `public/audio/foley.mp3`, indexed by `foley.js`. Rebuild both with `source/foley.py`. Authors and licences are in `public/audio/CREDITS.md`. Use only CC0 or CC BY recordings and update that file with any change. Synthesis remains the fallback until the bank loads or if it cannot.
 - The master chain is leveler, limiter, trim, then a hard ceiling at -6 dBFS. Everything must connect through `soundMaster`. Run `node source/bench-loudness.mjs` after changing any level. See [sound checks](docs/testing.md#sound-and-loudness).
