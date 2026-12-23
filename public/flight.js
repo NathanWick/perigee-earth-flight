@@ -1512,7 +1512,7 @@ function updateAudio(input,frozen=false){
  if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&foot!==lastStep&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
  lastStep=foot
 }
-function menu(v,help=false,settings=false){
+function menu(v,help=false,keep=false){
  if(globalThis.earthStudio?.active)return
  if(!v&&settingsReturn){
   const restore=settingsReturn
@@ -1521,8 +1521,9 @@ function menu(v,help=false,settings=false){
   return
  }
  // A modal wheel may have a paused list or menu underneath. Leave its
- // selection and the map/travel camera intact while Settings is on top.
- const overlay=v&&(itemDial.active||globalThis.godMode?.active||settings&&panel)
+ // selection and the map/travel camera intact while the main menu is on top.
+ const overlay=v&&(itemDial.active||globalThis.godMode?.active||
+  keep&&(panel||typeof earthChart!=='undefined'&&earthChart.travelling))
  const dialog=$('menu')
  if(overlay){
   const resume=itemDial.suspend(),previous=playMenu.current,wasOpen=dialog.open
@@ -1530,13 +1531,10 @@ function menu(v,help=false,settings=false){
   settingsReturn=()=>{
    settingsReturn=parent
    if(!wasOpen)dialog.close()
-   else playMenu.page(previous,null,true)
-   $('restart').hidden=$('padShip').hidden=!!parent
+   else{playMenu.page(previous,null,true);playMenu.rooted=false}
    setPaused(wasPaused)
    resume?.()
   }
-  // These commands would replace the world or the panel being restored.
-  $('restart').hidden=$('padShip').hidden=true
   globalThis.godMode?.releaseInput?.()
  }
  if(v&&typeof giants!=='undefined')giants.releaseAim?.()
@@ -1550,8 +1548,8 @@ function menu(v,help=false,settings=false){
  if(!v){dialog.close();return}
  playMenu.show(help,overlay)
  if(!dialog.open)dialog.showModal()
- if(settings||overlay)playMenu.page('optionsPage')
- else (help?$('controlsPage').querySelector('button'):$('settingsButton')).focus({preventScroll:true})
+ const first=help?$('controlsPage').querySelector('button'):$('settingsButton')
+ first.focus({preventScroll:true})
 }
 let settingsReturn=null
 function setPaused(v){
@@ -1568,7 +1566,28 @@ itemDial.onOpen=()=>{
  setPaused(false)
  return ()=>setPaused(previous)
 }
-function canToggleSettings(){
+// Menu commands act on the ordinary world. Before one runs, drop the wheel,
+// map, trip or God mode that the menu was going to restore.
+function leaveOverlay(){
+ if(!settingsReturn)return
+ settingsReturn=null
+ if(typeof earthChart!=='undefined'&&earthChart.travelling)$('geoStop').click()
+ globalThis.godMode?.leave?.()
+ if(panel)openPanel('')
+ setPaused(true)
+}
+$('menu').addEventListener('click',e=>{
+ const b=e.target.closest?.('button')
+ if(!settingsReturn||!b)return
+ if(b.id==='godButton'&&globalThis.godMode?.active){
+  e.preventDefault();e.stopPropagation();menu(false);return
+ }
+ // Pages, switches and preferences leave the player's place alone.
+ if(b.dataset.page!==undefined||b.hasAttribute('aria-pressed')||b.hasAttribute('aria-checked')||b.closest('.menuTop')||
+    b.closest('#optionsPage,#pilotPage,#controlsPage,#changesPage')&&b.id!=='restart'&&b.id!=='padShip')return
+ leaveOverlay()
+},true)
+function canToggleMenu(){
  if(!started||globalThis.earthStudio?.active)return false
  if(!paused)return true
  // Text entry, save prompts and standalone dialogs have their own
@@ -1576,29 +1595,25 @@ function canToggleSettings(){
  const focus=document.activeElement
  return $('menu').open&&!focus?.closest('dialog:not(#menu),#padText,#worldPrompt')
 }
-function toggleSettings(){
- if(!canToggleSettings())return
- menu(!paused,false,true)
-}
-// Start opens the main menu during ordinary play. Main menu commands would
-// replace an open wheel, map, trip or God mode, so those pause in Settings.
+// Start, P and the on-screen buttons open the main menu from anywhere and
+// close it again. Closing returns to the wheel, map, trip or God mode.
 function toggleMenu(){
- // A wheel opened from the menu is part of it. Start leaves both.
- if($('menu').open&&itemDial.active&&!settingsReturn){
+ // Leave a wheel reached through the menu for the top of the menu.
+ if($('menu').open&&itemDial.active&&playMenu.rooted){
   itemDial.suspend()
-  menu(false)
+  setPaused(true)
+  playMenu.page('')
   return
  }
- if(!canToggleSettings())return
- menu(!paused,false,!!(itemDial.active||panel||globalThis.godMode?.active||
-  typeof earthChart!=='undefined'&&earthChart.travelling))
+ if(!canToggleMenu())return
+ menu(!paused,false,true)
 }
 window.addEventListener('keydown',e=>{
  if(!started||e.code!=='KeyP'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey||
     e.target.closest?.('textarea,input:not([type=range]):not([type=checkbox]),[contenteditable=true]'))return
- if(!canToggleSettings())return
+ if(!canToggleMenu())return
  e.preventDefault();e.stopImmediatePropagation()
- if(!e.repeat)toggleSettings()
+ if(!e.repeat)toggleMenu()
 },true)
 function manual(){
  if(s.auto||s.launch||s.coast)s.freeLook=false

@@ -765,7 +765,7 @@ const pad=(()=>{
   if(document.hidden||!document.hasFocus()){walkReset();ready=false;return}
   // Start is independent of helm, cabin, travel, placement and wheel
   // controls. A held stick must not prevent pausing or commit a choice.
-  if(pressed[9]&&canToggleSettings()){
+  if(pressed[9]&&canToggleMenu()){
    mode(true)
    toggleMenu()
    ui=held='';ready=false

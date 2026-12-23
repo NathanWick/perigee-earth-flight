@@ -43,7 +43,7 @@ const game=Function('navigator','document','$','events',`
  const handlers={KeyK:()=>events.push('orbit hold'),KeyY:()=>events.push('home'),KeyV:()=>events.push('camera'),KeyM:()=>events.push('sound')}
  function openPanel(p){panel=p}
  function menu(v){paused=v}
- function canToggleSettings(){return true}
+ function canToggleMenu(){return true}
  function toggleMenu(){menu(!paused)}
  function orbitAssist(){events.push('orbit')}
  function displays(){}
