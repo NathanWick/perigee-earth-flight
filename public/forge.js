@@ -128,7 +128,7 @@ const forge=(()=>{
   }
   s.feet=undefined
   const version=shared?+(['8','a'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1)
-  if(globalThis.civic?.sync(!!shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()){
+  if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()){
    m.resetWorld();rendered=[];seed()
    if(typeof fieldcraft!=='undefined')fieldcraft.clear()
   }

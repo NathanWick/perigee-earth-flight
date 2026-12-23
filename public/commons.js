@@ -25,7 +25,7 @@ globalThis.civic=(()=>{
  const extras=species.slice(order.length).map((_,i)=>order.length+i)
  const plots=[],byType=[],sites=[]
  const lots=[[{x:576,y:-516,z:58},{x:1100,y:0,z:85}],[{x:0,y:-550,z:17},{x:-1050,y:0,z:85}]]
- let soloLots=0,activeLots
+ let soloLots=0,activeLots,soloFarm=0,activeFarm
  function locate(mask){
   activeLots=mask
   for(let k=0;k<2;k++)sites[k]=lots[k][(mask>>k)&1]
@@ -78,8 +78,9 @@ globalThis.civic=(()=>{
  // Room visitors must see the same streets independent of solo save history.
  function sync(shared){
   const mask=shared?0:soloLots
-  if(!mesh||activeLots===mask)return false
-  locate(mask);build(mesh)
+  const farm=shared?globalThis.farmland?.inRoom(String(shared)):soloFarm
+  if(!mesh||activeLots===mask&&activeFarm===farm)return false
+  activeFarm=farm;locate(mask);build(mesh)
   return true
  }
  const wood=0x864c32,honey=0xcb8549,trim=0xffda8d,cream=0xffedc3,ink=0x26394a,teal=0x146777
@@ -207,11 +208,12 @@ globalThis.civic=(()=>{
   m.groundsEndGroup?.()
   city=buildJuniper(m,town)
   globalThis.marketPlace?.install(m,globalThis.worldContent?.base==='trip')
+  globalThis.farmland?.build(m,activeFarm)
   m.groundsFinish()
  }
  function install(m,log){
   if(!m.groundsStart||mesh===m)return
-  soloLots=chooseLots(log);locate(soloLots)
+  soloLots=chooseLots(log);soloFarm=activeFarm=globalThis.farmland?.choose(log);locate(soloLots)
   const geo=createJoinery()
   geo.recipes.forEach(([key,name],i)=>recipes.set(key,{name,parts:geo.pattern(i+1,3,.18,0)}))
   build(m);mesh=m
@@ -219,6 +221,7 @@ globalThis.civic=(()=>{
  // Residents are exhibit animals like Pinecrest's, never pet slots or
  // wild spawn records. Only evaluate the cells around the visitor.
  function populate(x,y,time,push,range=76){
+  globalThis.farmland?.populate(x,y,time,push,range)
   const park=sites[0]
   if(!mesh||Math.abs(x-park.x)>range+160||Math.abs(y-park.y)>range+160)return
   const u=Math.floor((x-park.x)/26)+6,v=Math.floor((y-park.y)/26)+6
@@ -262,7 +265,7 @@ globalThis.civic=(()=>{
   return city?.trading(x,y)??false
  }
  function name(x,y,z){
-  const market=globalThis.marketPlace?.name(x,y)
+  const market=globalThis.marketPlace?.name(x,y)||globalThis.farmland?.name(x,y)
   if(market)return market
   if(Math.max(Math.abs(x-sites[0].x),Math.abs(y-sites[0].y))<173){
    const p=nearby(x,y)
@@ -272,7 +275,11 @@ globalThis.civic=(()=>{
    return city?.name(x,y,z??(typeof s==='undefined'?sites[1].z:s.feet))||(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<34?'Juniper · Clock Square':'Juniper City')
  }
  function visit(place){
-  if(typeof place==='string')place=layouts.find(p=>p.id===place)
+  if(typeof place==='string'){
+   const id=place
+   place=all().find(p=>p.id===id)
+   if(!place&&id==='farms'&&mesh)return notify('This world has builds where the farms would be')
+  }
   if(!place||!mesh)return
   if(place.type>=0&&destroyed(place))return notify('This habitat was destroyed')
   if(s.homing||s.trip||s.riding||s.rover||s.climb||fieldcraft.placing||fieldcraft.joining||fieldcraft.seated)return notify('Finish your current activity before travelling')
@@ -280,7 +287,7 @@ globalThis.civic=(()=>{
   if(place.id==='oldTown')return visitReserve(0)
   const q=home(),gate=place.type>=0
   const x=place.x,y=place.y-(gate?12.65:0)
-  setGeo(q,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
+  setGeo(q,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),place.yaw||0,0)
   q.tilt=gate?(place.swim?.28:.106):place.tilt
   arriveEarth(q,gate?place.code+' · '+species[place.type]+' · '+zones[place.zone]:place.name)
  }
@@ -324,10 +331,12 @@ globalThis.civic=(()=>{
  function bind(){
   $('goPark').onclick=()=>visit('wildpark')
   $('goCity').onclick=()=>visit('city')
+  if($('goFarms'))$('goFarms').onclick=()=>visit('farms')
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- return {get places(){return layouts},get city(){return city},action:(q,x,y)=>city?.action(q,x,y),
+ const all=()=>[...layouts,...globalThis.farmland?.places||[]]
+ return {get places(){return all()},get city(){return city},action:(q,x,y)=>city?.action(q,x,y),
   use:(q,x,y)=>city?.use(q,x,y),step:(q,dt)=>city?.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
 })()
 civic.bind()
