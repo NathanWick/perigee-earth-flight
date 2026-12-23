@@ -7,7 +7,8 @@
 globalThis.softPuffs=(()=>{
  const LIMIT=6000,SIDE=128,TILES=28
  // Soft edge where a puff meets the ground: it may reach this far through.
- const give=(d,r)=>Math.min(.06*d,.4*r)
+ // Glow also lights the leaves just above the flames.
+ const give=(d,r,glow)=>Math.min(.06*d,(glow?.8:.4)*r)
  const far=(a,b)=>b[0]-a[0]
  // WebGL. Three small steps: the nearest and farthest surface in each cell of
  // a small grid, the puffs against both, then the full picture, which picks
@@ -26,7 +27,7 @@ globalThis.softPuffs=(()=>{
    void main(){
     vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);
     at=vec3(q,look.z);
-    float d=box.w,r=look.x*lens.x*d,give=min(.06*d,.4*r);
+    float d=box.w,r=look.x*lens.x*d,give=min(.06*d,(look.w>0.?.8:.4)*r);
     float l=(log2(d)+4.)/20.;
     kind=vec4(l,max(1e-4,l-(log2(d-give)+4.)/20.),look.y,look.w);
     vec2 p=box.xy+(q-.5)*2.*vec2(look.x,box.z);
@@ -232,7 +233,7 @@ globalThis.softPuffs=(()=>{
   for(const [d,x,y,rx,ry,alpha,art,glow] of puffs){
    const tile=read(art),l=(x-rx)*W,t=(y-ry)*H,sx=tile.w/(2*rx*W),sy=tile.h/(2*ry*H)
    const x0=Math.max(0,Math.ceil(l-.5)),x1=Math.min(W,Math.ceil(l+2*rx*W-.5)),y1=Math.min(H,Math.ceil(t+2*ry*H-.5))
-   const behind=1/(d-give(d,2*rx*wide*d)),near=1/d,slope=1/(behind-near),a=Math.min(1,alpha)/255,keep=glow?.85:1
+   const behind=1/(d-give(d,2*rx*wide*d,glow)),near=1/d,slope=1/(behind-near),a=Math.min(1,alpha)/255,keep=glow?.85:1
    for(let j=Math.max(0,Math.ceil(t-.5));j<y1;j++){
     const row=Math.min(tile.h-1,(j+.5-t)*sy|0)*tile.w,line=2*j*w
     for(let i=x0;i<x1;i++){
