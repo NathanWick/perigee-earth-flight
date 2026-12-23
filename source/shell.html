@@ -526,7 +526,7 @@
   <div id="eventSetup" hidden>
    <div id="eventTiles" class="godDial" role="group" aria-label="Choose a disaster"></div>
    <div id="eventDetail" hidden>
-    <div class="eventTitle"><span id="eventIcon"></span><div><small id="eventStep"></small><strong id="eventName"></strong></div><button id="eventGround" hidden title="Pick a lookout and watch it from the ground (R)">Ground view</button></div>
+    <div class="eventTitle"><span id="eventIcon"></span><div><small id="eventStep"></small><strong id="eventName"></strong></div></div>
     <div id="eventHint"></div>
     <div class="powerCaption"><span id="powerLabel">Intensity</span> <button id="eventUndo" hidden title="Undo the last cast (Z)">Undo</button> <output id="eventForce"></output></div>
     <div id="eventControl">
@@ -537,9 +537,13 @@
      <button id="eventWatch" class="dialAction">Set target</button>
     </div>
    </div>
-   <output id="eventPlan" hidden aria-live="polite"></output>
-   <button id="eventAdd" hidden>＋ Add another target</button>
-   <button id="eventMap" hidden>Run on map</button>
+   <div id="eventPlan" role="group" aria-label="Your plan" hidden></div>
+   <div class="eventWays">
+    <button id="eventAdd" hidden title="Place this one and keep going (X)">Add to a plan</button>
+    <button id="eventGround" hidden title="Choose where to stand and watch from the ground (R)">Watch from the ground</button>
+    <button id="eventOrder" hidden>One by one</button><button id="eventRate" hidden>Normal speed</button>
+    <button id="eventMap" hidden>Watch from above</button>
+   </div>
    <button id="eventEnd" hidden>Cancel current event</button>
   </div>
   <section id="farmPanel" hidden aria-label="Garden">
