@@ -313,6 +313,7 @@ function flightView(){
  const p=baseView()
  p.shipView=!s.walk&&!s.trip
  globalThis.worldEvents?.kick?.(p)
+ globalThis.crossroads?.kick(p)
  alpine.spaceCamera(p)
  if(!p.body&&skyRules.calm&&skyRules.fair){p.weather=[0,0,0,0];p.fairClouds=true}
  // Override only the camera. The co-op weather clock and storm state keep running.

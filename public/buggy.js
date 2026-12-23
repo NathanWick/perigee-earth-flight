@@ -179,6 +179,18 @@ const buggy=(()=>{
    }
   }
  }
+ // A blast front shoves each vehicle once as it passes. Light ones slide
+ // away or roll over, a tractor barely rocks.
+ function blast(){
+  for(const q of s.rover&&!fleet().includes(s)?[s,...fleet()]:fleet()){
+   const spec=specs[q.rover.kind]
+   if(!spec||q.rover.sub)continue
+   const [x,y]=alpine.local(q),w=globalThis.shockwave.crossed(x,y,q.jump||0)
+   if(!w)continue
+   shove(q,w.nx,w.ny,Math.min(13*spec.mass,1.3*w.wind*w.wind*w.time),x,y,q.rover.z+1.1,.5)
+   q.v=Math.hypot(q.east,q.north) // A driven one at rest would hold its brakes.
+  }
+ }
  function displayFleet(m,x,y){
   if(!m.parkedRigs)return
   if(typeof crumple!=='undefined')crumple.draw(m,0,s.rover)
@@ -1548,5 +1560,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {movers,limits,trunkHold,specs,bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {movers,limits,trunkHold,specs,bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

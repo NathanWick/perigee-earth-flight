@@ -6,12 +6,12 @@ let seed=7
 const random=Math.random
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const source=readFileSync('public/wildfire.js','utf8')
-function world({rain=0,near=()=>false,ground=0}={}){
+function world({rain=0,near=()=>false,ground=0,say=()=>{}}={}){
  m.resetWorld()
  const edits=[],records=[],smoke=[],g={groundId:ground,godMode:{record:(id,cast)=>records.push([id,cast])},
   atmosphere:{wind:()=>[9,2],rain:()=>rain,emit:(...a)=>smoke.push(a),cancel(){}}}
  const fire=Function('globalThis','alpine','forge','fieldcraft','room','notify',source+';return globalThis.wildfire')(
-  g,{hydro:()=>m},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',()=>{})
+  g,{hydro:()=>m},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',say)
  return {fire,edits,records,smoke,g}
 }
 const actor={rain:0}
@@ -62,5 +62,28 @@ const lit=f.live.filter(c=>Math.hypot(c.x-forest[0],c.y-forest[1])>340).length
 assert(lit>25,'fires around the crater: '+lit);r=run(w,300)
 assert(r.peak<=340)
 assert.equal(w.fire.blast(sea[0],sea[1],350,1),null)
+// In the rain the flash still lights what it touches, but nothing spreads.
+{
+ actor.rain=1
+ const told=[],wet=world({rain:1,say:t=>told.push(t)}),b=wet.fire.blast(...forest,350,1)
+ assert(b&&b.live.length>5&&b.live.length<lit,'a wet forest catches less: '+b?.live.length)
+ assert.deepEqual(told,['Too wet for the fires to spread'])
+ const n=b.live.length,r=run(wet,120)
+ assert(r.t<60&&b.burnt<=n,'and goes out: '+r.t);actor.rain=0
+}
+// Glowing rock lights fires all around its crater too, fewer than a flash.
+{
+ const dry=world(),b=dry.fire.blast(...forest,120,3,{heat:.5,name:'Fire',cause:'meteor impact'})
+ const sides=new Set(b.live.map(c=>(c.x>forest[0])+2*(c.y>forest[1])))
+ assert(b.live.length>12&&sides.size>2,'fires around the crater: '+b.live.length)
+ assert.equal(dry.fire.report()[0].cause,'meteor impact')
+}
+// A ninth fire from an explosion takes the place of the smallest.
+{
+ const many=world()
+ for(let i=0;i<8;i++)many.fire.ignite(forest[0]+(i%4)*60,forest[1]+(i>>2)*60,{power:1,cast:20+i})
+ const before=many.fire.report().length
+ assert(many.fire.blast(...forest,350,1)&&many.fire.report().length<=Math.max(8,before))
+}
 Math.random=random
 console.log('Water, rain, builds, undo, hold and nuclear ignition passed',{lit,peak:r.peak})

@@ -3999,7 +3999,7 @@ const fieldcraft=(()=>{
  // Doors and gates answer to a nearby walker, without a precise aim at
  // one board. The range is what an outstretched arm and a step can cover.
  const doorReach=2.1
- const swings=use=>!!use?.hinge||use?.control?.label==='gate'||use?.village!=null
+ const swings=use=>!!use?.hinge||use?.control?.label==='gate'||use?.village!=null||!!use?.post
  const leafOf=use=>{
   const {list}=use.actor.item
   return use.hinge?list.filter(u=>u?.hinge===use.hinge):use.control.ids.map(i=>list[i])
@@ -4047,7 +4047,7 @@ const fieldcraft=(()=>{
   }
   // The village's own doors answer in the same way.
   if(!swings(use)&&!binding()&&!marked&&!carrying()&&!sitting&&!s.wings&&!s.swim&&!(s.jump>.1)){
-   const [x,y]=alpine.local(s),own=globalThis.villageDoors?.use(x,y)
+   const [x,y]=alpine.local(s),own=globalThis.villageDoors?.use(x,y)||globalThis.crossroads?.use(x,y)
    if(own){
     const [a,b]=use?nearestOn(focus.pose,x,y):[]
     if((!use||/^(Measure|Hide size)$/.test(use.label)||Math.hypot(a-x,b-y)>own.range+.5)&&!shop.rackState(focus))return {use:own,near:true}
@@ -4094,6 +4094,13 @@ const fieldcraft=(()=>{
  }
  function useFurniture(t,use){
   const {label,control,hinge,actor,pulse}=use
+  if(use.post){
+   const hand=crossroads.press()
+   if(!hand)return
+   sound(235,.12,.05)
+   gesture={start:s.time,actor:{stage:3},grip:hand,end:.45}
+   return
+  }
   if(use.village!=null){
    const hand=villageDoors.press(use.village)
    if(hand==='blocked')return notify('Step clear of the doorway')
@@ -5681,7 +5688,7 @@ const fieldcraft=(()=>{
   if(tree?.wood?.loose)return beamKey('KeyF')
   if(!tree&&globalThis.collapse){
    const {u,v,w,ox,oy,oz}=forge.shovelRay()
-   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true};return true}
+   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true,bite:1};return true}
   }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
@@ -5699,12 +5706,15 @@ const fieldcraft=(()=>{
   if(audio)trailSound('swing')
   return true
  }
+ let missed=false
+ const miss=text=>{missed=true;releaseAxe();return notify(text)}
  function strike(x,y){
+  missed=false
   // Commit to the chosen trunk through the backswing. Do not steal
   // the hit if the next frame sees a different trunk or a new yaw.
   const target=swing.tree
   if(Math.hypot(target.x-x,target.y-y)>3.45||!eligible()){
-   releaseAxe();return notify('Swing missed · Move within 3.2 m')
+   return miss('Swing missed · Move within 3.2 m')
   }
   if(target.saw)return sawStroke(target)
   if(target.brush){releaseAxe();return clearSite(target)}
@@ -5733,10 +5743,10 @@ const fieldcraft=(()=>{
    return
   }
   if(!m.findTree(x,y,Math.atan2(target.x-x,target.y-y),c[21],+festive)||point(c[162],c[163])!==target.key){
-   releaseAxe();return notify('Trunk blocked or already cut')
+   return miss('Trunk blocked or already cut')
   }
   let contact=axeImpact(x,y,target)
-  if(contact<=0){releaseAxe();notify('Swing missed · Face the trunk and adjust height');return}
+  if(contact<=0)return miss('Swing missed · Face the trunk and adjust height')
   tree=target;impact=s.time
   const online=scope()
   let dir=c[124]
@@ -7341,10 +7351,10 @@ const fieldcraft=(()=>{
  function weatherStep(now){
   const dt=Math.max(0,Math.min(.12,now-(lastGust??now)))
   lastGust=now
-  const storm=alpine.funnel
+  const storm=alpine.funnel,moving=alpine.airMoving
   if(!dt||(s.body||0)!==(globalThis.groundId||0)||s.trip||scope()||typeof blowLoose!=='function')return
   for(const d of drops){
-   if(d.world||d.pull||d.tree||!storm&&!d.windHeight)continue
+   if(d.world||d.pull||d.tree||!moving&&!d.windHeight)continue
    const p=d.pose,x=(p[0]+p[3])/2,y=(p[1]+p[4])/2
    d.x=x;d.y=y
    if(!blowLoose(d,dt,m,(p[2]+p[5])/2-(d.windHeight||0),.5))continue
@@ -7384,8 +7394,41 @@ const fieldcraft=(()=>{
    break
   }
  }
+ // A violent front snaps some of the trees around the player. They topple away
+ // from the burst and stay down, through the same journal entry as a tree a
+ // tornado or an axe brings down. One falls per frame at most.
+ const snapWind=48,snapLimit=12,snapReach=75
+ const snapping=[]
+ function snapStep(now){
+  if(typeof shockwave==='undefined'||scope()||s.trip||(s.body||0)!==(globalThis.groundId||0)||!m?.fireFuel)return snapping.length=0
+  const [x,y]=alpine.local(s),front=shockwave.take()
+  if(front?.wind>snapWind){
+   const found=[]
+   for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){
+    const v=new Float32Array(m.memory.buffer,m.fireFuel(x+i*16,y+j*16,8),23)
+    for(let k=0;k<Math.min(6,v[0]);k++){
+     const u=v[4+3*k],w=v[5+3*k],h=v[6+3*k],d=Math.hypot(u-x,w-y)
+     // Never drop one on the player's head. Young trees only bend.
+     if(h>5&&d>h*.4+2&&d<snapReach)found.push([u,w,h,Math.random()*(1+d/60)])
+    }
+   }
+   found.sort((a,b)=>a[3]-b[3])
+   const share=Math.min(1,(front.wind-snapWind)/40)
+   for(const [u,w,h] of found.slice(0,Math.ceil(Math.min(snapLimit*(.35+.65*share),found.length*(.2+.4*share)))))
+    snapping.push({x:u,y:w,h,at:now+.25+1.1*Math.random()+Math.hypot(u-x,w-y)/343,angle:Math.atan2(front.ny,front.nx)+(Math.random()-.5)*.35})
+  }
+  const i=snapping.findIndex(t=>now>=t.at)
+  if(i<0)return
+  const [t]=snapping.splice(i,1)
+  const a=t.x-Math.sin(t.angle),b=t.y-Math.cos(t.angle)
+  if(!m.findTree(a,b,t.angle,m.terrainLevel(t.x,t.y),0))return
+  const [u,w,h,lo,hi]=c.slice(162,167),key=point(u,w)
+  if(Math.hypot(u-t.x,w-t.y)>.5||fallen.has(key)||key===action?.key||key===tree?.key||m.logBark(u,w,h,lo,hi)===0)return
+  if(!fellWhole({x:u,y:w,key,h,lo,hi,angle:t.angle},.25+.5*Math.random(),undefined,now))return snapping.length=0
+  motions.set(key,{local:{},start:now,values:[u,w,h,lo,0,2,t.angle,0,0,hi,0,0,0]})
+ }
  function woodStep(now){
-  if(!paused&&m&&typeof alpine!=='undefined')weatherStep(now)
+  if(!paused&&m&&typeof alpine!=='undefined'){weatherStep(now);snapStep(now)}
   if(!paused&&dynamics&&!globalThis.eventWatch?.held('timber')){
    if(dynamics.moving)dirty=true
    // A held blade pins only its workpiece during the stroke. Ordinary
@@ -7422,7 +7465,14 @@ const fieldcraft=(()=>{
   }
   if(swing){
    const t=s.time-swing.start
-   if(t>=.218&&!swing.struck){swing.struck=true;strike(x,y)}
+   if(t>=.218&&!swing.struck){
+    swing.struck=true
+    const plane=swing.tree?.saw?.tool===2
+    strike(x,y)
+    // The edge stops in the wood. The last blow and a plane carry on through.
+    if(swing)swing.bite=missed||plane?0:action?.mode===2&&action.start===s.time?.35:1
+   }
+   m.toolBite?.(t>=.218&&swing?.bite||0)
    if(t>=.502){
     const queued=swing.buffered&&swing.key===tree?.key
     if(swing.tree?.saw&&heldAxe&&sawActive()&&swing.done<swing.tree.saw.passes){
@@ -7441,9 +7491,11 @@ const fieldcraft=(()=>{
    const split=fallTime(action.h)
    if(age>=split&&!action.sound){if(audio)trailSound('timber');action.sound=true}
   }
-  if(mine&&(!on||s.time-mine.start>=.215)){
-   const deposit=mine.target&&!mine.target.terrain
-   if(on&&(deposit||!hitBuilding()))fracture(x,y,mine.target)
+  // The chips fly as the point lands.
+  if(mine&&(!on||s.time-mine.start>=.164)){
+   const deposit=mine.target&&!mine.target.terrain,wall=on&&!deposit&&hitBuilding()
+   if(on&&!wall)fracture(x,y,mine.target)
+   m.toolBite?.(wall||mine.target?1:0)
    mine=null
   }
   if(debris&&s.time-debris.time>.65)debris=null
