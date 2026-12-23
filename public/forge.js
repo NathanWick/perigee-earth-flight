@@ -618,6 +618,52 @@ const forge=(()=>{
   if(!hoe)fieldcraft.wakeGround?.(x,y,4)
   return true
  }
+ // The leveler's blade is the shovel's six-metre Level stroke. Look before
+ // cutting: flat ground adds nothing to the journal, and a stroke that would
+ // reach water, a cave or joined timber stops the blade instead.
+ let gradeSeen
+ function gradePlan(u,v,cm){
+  const x=Math.round(u),y=Math.round(v),key=[m.worldRevision(),x,y,cm].join()
+  if(gradeSeen?.key===key)return gradeSeen
+  const plan=gradeSeen={key,x,y,change:0,error:''},r=6,side=2*r+1
+  const stop=text=>{plan.error=text;return plan}
+  if(m.waterDepth(x,y)>.025||m.soilAt(x,y)<.93)return stop('Water ahead · Can’t level here')
+  if(!m.digSurface(x,y,cm,30))return Math.abs(m.terrainLevel(x,y)-cm/100)>.03?stop('Can’t level here'):plan
+  const grid=new Float32Array(m.memory.buffer,m.digSkin(),2*side*side).slice()
+  const drop=(i,j)=>{const k=2*((j-y+r)*side+i-x+r);return grid[k]-grid[k+1]}
+  let most=0
+  for(let j=y-r;j<=y+r;j++)for(let i=x-r;i<=x+r;i++){
+   const d=drop(i,j)
+   if(Math.abs(d)<.001)continue
+   most=Math.max(most,Math.abs(d))
+   if(Math.hypot(i-x,j-y)<=2.5)plan.change=Math.max(plan.change,Math.abs(d))
+   if(m.shaftAt(i,j)||d>0&&!((i+j)&1)&&m.rockCover(i,j)-d<1.5)return stop('Cave below · Can’t level here')
+  }
+  if(most>12)return stop('Too far from the set height')
+  for(const t of fieldcraft.hullTimber?.(x,y,r,m.terrainLevel(x,y))||[]){
+   const p=t.pose,upright=Math.abs(p[5]-p[2])>Math.hypot(p[3]-p[0],p[4]-p[1])
+   if(!t.group&&!upright)continue
+   for(let n=0;n<=4;n++){
+    const i=Math.round(p[0]+(p[3]-p[0])*n/4),j=Math.round(p[1]+(p[4]-p[1])*n/4)
+    if(Math.max(Math.abs(i-x),Math.abs(j-y))<=r&&Math.abs(drop(i,j))>.05)return stop('Your build is in the way')
+   }
+  }
+  return plan
+ }
+ function levelStroke(u,v,cm,id){
+  if(!m)return {change:0,error:''}
+  const plan=gradePlan(u,v,cm),{x,y,change,error}=plan
+  if(error||change<.02)return {change:0,error}
+  const z=m.terrainLevel(x,y),voice=groundVoice(x,y,z),before=m.worldRevision()
+  if(!m.edit(x,y,cm,30))return {change:0,error:'Can’t level here'}
+  const op=[id,x,y,cm,30]
+  rendered.push(op);submit(op)
+  fieldcraft.wakeGround?.(x,y,7)
+  if(typeof alpine!=='undefined')alpine.surfaceEdit?.(before,x,y,6)
+  burst([id,x-.5,y-.5,z-.55,32],null,voice)
+  if(!memoryOK)notify('Ground changed · Storage full, session only')
+  return {change,error:''}
+ }
  // Explicit site preparation reuses the six-metre Level stroke.
  // Only shallow changes to clear, unbuilt land are eligible here.
  function levelSite(a,b,z){
@@ -980,9 +1026,10 @@ const forge=(()=>{
   const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===236||e[4]===237||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
-  if(op[4]===235){
+  // The leveler shares one identity per pass in the same way.
+  if(op[4]===235||op[4]===30){
    const stroke=op[0].slice(0,28)
-   const ops=rendered.filter(e=>e[4]===235&&e[0].slice(0,28)===stroke&&(!shared||owned.has(e[0])))
+   const ops=rendered.filter(e=>e[4]===op[4]&&e[0].slice(0,28)===stroke&&(!shared||owned.has(e[0])))
    if(ops.length>1){
     dust=[];flash=null
     if(shared)submitAll(ops.map(e=>[uuid(),e[0]]))
@@ -990,7 +1037,7 @@ const forge=(()=>{
      const ids=new Set(ops.map(e=>e[0]))
      log=log.filter(e=>!ids.has(e[0]));save('solo',log);update()
     }
-    return notify(ops.length+' objects restored')
+    return notify(op[4]===30?'Leveling undone':ops.length+' objects restored')
    }
   }
   beamEdits.delete(op[0])
@@ -1607,6 +1654,7 @@ const forge=(()=>{
   if(s.body!==(globalThis.groundId||0)||s.trip){flash=null;dust=[];return}
   paintEffects(p)
   if(!s.walk||panel||typeof trail==='undefined'||globalThis.garden?.walking)return
+  if(s.rover?.leveler)buggy.guide(p)
   const mode=trail.spadeMode
   shovelCamera=mode||trail.removing||trail.torchTool||trail.pickaxe?{actor:s,pick:!!trail.pickaxe,time:s.time,third:p.buildThird??s.third,offset:p.shoulder,height:p.h,direction:p.basis[2],
    yaw:s.yaw,pitch:s.tilt||0,revision:m.worldRevision()}:null
@@ -1637,5 +1685,5 @@ const forge=(()=>{
    }
   }
  }
- return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,strokeSize,sizeSteps,get laserSizes(){return shared?fineSteps:widths},get shovelSizes(){return shared?fineSteps:radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
+ return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,strokeSize,sizeSteps,get laserSizes(){return shared?fineSteps:widths},get shovelSizes(){return shared?fineSteps:radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
 })()

@@ -76,8 +76,8 @@ const buggy=(()=>{
  // Only unmanned rigs that still have momentum need physics ticks.
  const parked=[],temporary=[]
  const fleet=()=>globalThis.fieldSession||typeof room!=='undefined'&&room?temporary:parked
- const kinds=['buggy','roadster','tractor','front','ski','submarine']
- const names=['Cybertruck','Roadster','Tractor','Front tiller','Jet ski','Submarine']
+ const kinds=['buggy','roadster','tractor','front','ski','submarine','leveler']
+ const names=['Cybertruck','Roadster','Tractor','Front tiller','Jet ski','Submarine','Ground leveler']
  // A loaded bed follows a particular chassis through boarding, parking
  // and restore. A newly parked truck must not take another truck's cargo.
  function carrier(){
@@ -191,7 +191,9 @@ const buggy=(()=>{
   const cars=s.rover?[...parked,s]:parked
   return cars.map(q=>{
    const b=q.rover
-   return [b.kind,q.lat,q.lon,q.feet,q.east,q.north,q.jump,(+!!b.grapple)|(b.cargoAnchor?2:0)|(b.bedOpen?4:0)|(b.lamps?8:0)|(b.god?16:0),
+   // A leveler is stored as a tractor with a flag, so builds from before it
+   // existed can still open the world.
+   return [b.leveler?'tractor':b.kind,q.lat,q.lon,q.feet,q.east,q.north,q.jump,(+!!b.grapple)|(b.cargoAnchor?2:0)|(b.bedOpen?4:0)|(b.lamps?8:0)|(b.god?16:0)|(b.leveler?32:0),
     ...fields.map(k=>b[k]||0),...arrays.flatMap(k=>Array.from(b[k]||[0,0,0,0]))]
   })
  }
@@ -202,8 +204,9 @@ const buggy=(()=>{
  }
  function restore(rows=[],driving=false){
   validate(rows);parked.length=temporary.length=0
-  for(const [kind,lat,lon,feet,east,north,jump,mode,...data] of rows){
-   const b={kind,roadster:kind==='roadster',ski:kind==='ski',tractor:kind==='tractor'||kind==='front',front:kind==='front',
+  for(const [stored,lat,lon,feet,east,north,jump,mode,...data] of rows){
+   const leveler=stored==='leveler'||stored==='tractor'&&!!(mode&32),kind=leveler?'leveler':stored
+   const b={kind,roadster:kind==='roadster',ski:kind==='ski',tractor:leveler||kind==='tractor'||kind==='front',front:kind==='front',leveler,
     grapple:!!(mode&1),cargoAnchor:!!(mode&2),bedOpen:!!(mode&4),armLift:1,plow:false,jetX:0,jetY:0,armed:true}
    fields.forEach((k,i)=>b[k]=data[i])
    arrays.forEach((k,i)=>b[k]=new Float64Array(data.slice(fields.length+4*i,fields.length+4*i+4)))
@@ -238,7 +241,7 @@ const buggy=(()=>{
   const waiting=nearby()
   if(waiting&&(!kind||waiting.rover.kind===kind))return board(waiting)
   if(fleet().length>=64)return notify('Pack a parked vehicle first')
-  const ski=kind==='ski',front=kind==='front',tractor=front||kind==='tractor'
+  const ski=kind==='ski',front=kind==='front',leveler=kind==='leveler',tractor=front||leveler||kind==='tractor'
   if(!m||!q.walk||(q.body||0)!==(globalThis.groundId||0)||q.riding||q.trip||q.wings||q.swim&&!ski||q.jump>.2||q.climb||q.exitHop||
      fieldcraft.joining||fieldcraft.seated||fieldcraft.placing||globalThis.godMode?.active)
    return notify('Stand on open ground on Earth')
@@ -247,7 +250,7 @@ const buggy=(()=>{
    return notify('Wade or swim into open water first')
   if(!ski&&(m.waterDepth(x,y)>.42&&z<=m.terrainLevel(x,y)+.4||m.ceiling(x,y,z)<z+2.4||z<m.terrainLevel(x,y)-1))return notify('Find open, dry ground')
   const b={heading:q.yaw,z,vz:0,pitch:0,roll:0,steer:0,spin:0,yawRate:0,
-   kind:kind||'buggy',ski,front,tractor,plow:false,armLift:1,roadster:kind==='roadster',grapple:!ski&&kind!=='roadster'&&!tractor&&grapple,
+   kind:kind||'buggy',ski,front,leveler,tractor,plow:false,armLift:1,roadster:kind==='roadster',grapple:!ski&&kind!=='roadster'&&!tractor&&grapple,
    jetX:0,jetY:0,rollAngle:0,pitchAngle:0,spinRoll:0,spinPitch:0,armed:true,
    h:new Float64Array(4),wheels:new Float32Array(4),contacts:4,priorTilt:q.tilt,priorThird:q.third}
   if(ski){
@@ -265,6 +268,10 @@ const buggy=(()=>{
   b.pitch=grade;b.roll=bank;b.z=q.feet=avg
   if(b.grapple)suspension(b,avg,grade,bank,0,0,0)
   else initSprings(q,b,m)
+  if(leveler){
+   matchGround(true)
+   return notify('Height set to the ground here · '+(typeof pad!=='undefined'&&pad.using?pad.legend('X'):'F')+' lowers the blade')
+  }
   if(b.tractor)return notify('Plow up · '+(typeof pad!=='undefined'&&pad.using?'↓':'F')+' to lower · Drive to till')
   if(b.roadster)return notify(typeof pad!=='undefined'&&pad.using?'Left stick · Drive   Right stick · Jets':'WASD · Drive   Arrow keys · Jets')
   notify(typeof pad!=='undefined'&&pad.using?pad.legend('RT drive · LT brake · A drift · L3 boost'):'W drive · S brake · Space drift · Shift boost')
@@ -445,7 +452,7 @@ const buggy=(()=>{
    points:wheelsAt.concat(sides([[2.4,.6,1.5],[2.4,.6,.75],[-2.4,1.1,1.7],[-1.6,.9,2.78],[.45,.9,2.78]]))},
   ski:{length:1.77,width:.73,low:-.1,high:1.2,mass:360}
  }
- specs.front=specs.tractor
+ specs.front=specs.leveler=specs.tractor
  for(const spec of Object.values(specs)){
   const h=spec.high-spec.low
   // Radius of gyration squared for turning about forward, right and up.
@@ -597,7 +604,10 @@ const buggy=(()=>{
  // The working bar of a tractor is wider than its body and lifts with the arm.
  function barOf(q,b,hull){
   if(!b.tractor||b.toppled)return
-  const f=b.front?3.14:-3.14,lift=.85*(b.armLift??1)
+  const lift=.85*(b.armLift??1)
+  if(b.leveler)return contacts.hull({x:hull.x+3.1*hull.sin,y:hull.y+3.1*hull.cos,yaw:b.heading,z:b.z+limit(b.pitch,-1,1)*3.1,
+   length:.24,width:bladeHalf,low:.06+lift,high:1.02+lift,roll:b.roll})
+  const f=b.front?3.14:-3.14
   return contacts.hull({x:hull.x+f*hull.sin,y:hull.y+f*hull.cos,yaw:b.heading,z:b.z+limit(b.pitch,-1,1)*f,
    length:.34,width:3.15,low:.12+lift,high:.75+lift,roll:b.roll})
  }
@@ -905,13 +915,18 @@ const buggy=(()=>{
  // A stopped tractor, an airborne axle or a teleport must leave no trail.
  function hitch(q,b){
   const [x,y]=alpine.local(q)
-  const arm=b.front?3.14:-3.14
+  const arm=b.front||b.leveler?3.14:-3.14
   return [x+arm*Math.sin(b.heading),y+arm*Math.cos(b.heading)]
  }
  function plow(){
   const b=s.rover
   if(!b?.tractor)return
-  b.plow=!b.plow;b.mark=hitch(s,b);b.grade=null;b.started=false
+  b.plow=!b.plow;b.mark=hitch(s,b);b.started=false
+  if(b.leveler){
+   b.pass=b.plow?forge.strokeId():null;b.strokes=0;b.stopped=''
+   return notify(b.plow?'Blade down · Drive forward to level':'Blade up')
+  }
+  b.grade=null
   notify(b.plow?'Plow down · Drive to till 6 m':'Plow up')
  }
  function cultivate(q,b,m,x,y){
@@ -935,6 +950,134 @@ const buggy=(()=>{
    for(const side of [-1,1])forge.till(px+dx*side,py+dy*side,b.grade)
   }
   b.mark=[u,v];b.started=true
+ }
+ // The leveler works toward one height that the driver sets. Where the ground
+ // is far from it, each stroke moves half a metre at most, so the vehicle
+ // makes itself a ramp instead of a pit or a wall.
+ const bladeHalf=2.6,strokeGap=1.6,rampStep=50
+ const levelRange=[-200000,400000]
+ const groundHere=q=>Math.round(alpine.hydro().terrainLevel(...alpine.local(q))*100)
+ function heightOf(q){
+  const b=q.rover
+  return b.grade??=limit(groundHere(q),...levelRange)
+ }
+ function matchGround(quiet){
+  const b=s.rover
+  if(!b?.leveler)return
+  b.grade=null;heightOf(s);b.stopped=''
+  if(!quiet)notify('Height set to the ground here')
+ }
+ function nudgeHeight(cm){
+  const b=s.rover
+  if(!b?.leveler)return
+  b.grade=limit(heightOf(s)+cm,...levelRange);b.stopped=''
+ }
+ let heldHeight=null
+ function levelPad(btn,pressed,dt){
+  if(pressed[2])plow()
+  if(pressed[1])matchGround()
+  for(const i of [12,13])if(pressed[i]){heldHeight={i,time:0,count:0};nudgeHeight(i===12?10:-10)}
+  if(!heldHeight)return
+  if(!btn[heldHeight.i]){heldHeight=null;return}
+  heldHeight.time+=dt
+  while(heldHeight.time>.4+.1*heldHeight.count){
+   heldHeight.count++
+   nudgeHeight((heldHeight.i===12?1:-1)*(heldHeight.count>12?50:10))
+  }
+ }
+ // Go toward the set height from the ground at the blade, never past it.
+ function strokeHeight(target,ground,own){
+  return target<ground?Math.max(target,Math.min(ground,own)-rampStep):Math.min(target,Math.max(ground,own)+rampStep)
+ }
+ function level(q,b,m,x,y,gas,along,dt){
+  const [a,c]=alpine.local(q),[u,v]=hitch(q,b)
+  b.strain=damp(b.strain||0,0,1.5,dt)
+  b.idle=(b.idle||0)+dt
+  if(b.contacts<2||Math.hypot(a-x,c-y)>2){b.mark=[u,v];b.started=false;return}
+  if(gas<=0||along<-.1)return
+  const travel=Math.hypot(u-b.mark[0],v-b.mark[1])
+  // Against a bank the wheels cannot move until the blade has cut it.
+  const stuck=q.v<.3&&b.idle>.4
+  if(travel<(b.started?strokeGap:.035)&&!stuck)return
+  if(b.strokes>=200){b.pass=forge.strokeId();b.strokes=0}
+  const goal=strokeHeight(heightOf(q),Math.round(m.terrainLevel(u,v)*100),Math.round(b.z*100))
+  const done=forge.levelStroke(u,v,goal,b.pass+b.strokes.toString(16).padStart(4,'0'))
+  b.mark=[u,v];b.started=true;b.idle=0
+  if(done.change){b.strokes++;b.strain=Math.min(1.6,b.strain+done.change*.5)}
+  if(done.error&&done.error!==b.stopped)notify(done.error)
+  b.stopped=done.error
+ }
+ // Paint the lane ahead of the blade on the ground: orange is too high and
+ // will be cut, blue is too low and will be filled, green is level.
+ const lane={from:4.5,step:1.5,rows:8,across:1.3}
+ const laneColors={cut:'#ff9b4a',fill:'#58b8ff',flat:'#7dffb0'}
+ const levelWithin=3
+ function laneSurvey(q){
+  const m=alpine.hydro(),b=q.rover,[x,y]=alpine.local(q),target=heightOf(q)
+  const sn=Math.sin(b.heading),cs=Math.cos(b.heading),rows=[]
+  let cut=0,fill=0
+  for(let i=0;i<=lane.rows;i++){
+   const row=[],f=lane.from+i*lane.step
+   for(let j=-2;j<=2;j++){
+    const r=j*lane.across,u=x+f*sn+r*cs,v=y+f*cs-r*sn,z=m.terrainLevel(u,v),d=z*100-target
+    row.push([u,v,z,d]);cut=Math.max(cut,d);fill=Math.max(fill,-d)
+   }
+   rows.push(row)
+  }
+  return {rows,cut:cut>levelWithin?cut/100:0,fill:fill>levelWithin?fill/100:0,target,here:groundHere(q)}
+ }
+ const laneText=({cut,fill})=>[cut&&'Cut '+cut.toFixed(2)+' m',fill&&'Fill '+fill.toFixed(2)+' m'].filter(Boolean).join(' · ')||'Level'
+ function guide(p){
+  const b=s.rover
+  if(!b?.leveler||b.toppled||!globalThis.instruments||paused)return
+  const seen=laneSurvey(s),show=instruments.project(p),alpha=b.plow?'5c':'30'
+  ctx.save()
+  for(let i=0;i<lane.rows;i++)for(let j=0;j<4;j++){
+   const cell=[seen.rows[i][j],seen.rows[i][j+1],seen.rows[i+1][j+1],seen.rows[i+1][j]]
+   const d=cell.reduce((sum,c)=>sum+c[3],0)/4
+   const ink=Math.abs(d)<=levelWithin?laneColors.flat:d>0?laneColors.cut:laneColors.fill
+   instruments.path(cell.map(c=>show([c[0],c[1],c[2]+.04])),ink+'70',.8,ink+alpha)
+  }
+  // The finished surface, with stakes from the ground at its corners.
+  const z=seen.target/100,edge=[seen.rows[0][0],seen.rows[0][4],seen.rows[lane.rows][4],seen.rows[lane.rows][0]]
+  const plane=edge.map(c=>show([c[0],c[1],z]))
+  ctx.setLineDash([7*dpr,5*dpr])
+  instruments.path([...plane,plane[0]],'#ffffffd0',1.6)
+  ctx.setLineDash([])
+  edge.forEach((c,i)=>instruments.path([show(c),plane[i]],'#ffffffa0',1.4))
+  const middle=seen.rows[4][2],at=show([middle[0],middle[1],z+.6])
+  ctx.textAlign='center'
+  instruments.label(at,b.stopped||laneText(seen),b.stopped?'#ffb0a0':'#ffffff')
+  ctx.restore()
+ }
+ const card=typeof document!=='undefined'&&document.getElementById?.('levelCard')
+ if(card){
+  const act={raise:()=>nudgeHeight(10),lower:()=>nudgeHeight(-10),match:()=>matchGround(),blade:plow}
+  for(const button of card.querySelectorAll('button'))button.onclick=()=>{act[button.dataset.level]();levelCard()}
+ }
+ function levelCard(){
+  if(!card)return
+  const b=s.rover,off=!b?.leveler||b.toppled||paused||!!panel
+  if(card.hidden!==off)card.hidden=off
+  if(off)return
+  const seen=laneSurvey(s),rise=seen.target-seen.here
+  const write=(name,text)=>{const e=card.querySelector('[data-show="'+name+'"]');if(e.textContent!==text)e.textContent=text}
+  write('state',b.plow?'Blade down':'Blade up')
+  write('height',(seen.target/100).toFixed(2)+' m')
+  write('rise',Math.abs(rise)<=levelWithin?'Level with you':(Math.abs(rise)/100).toFixed(2)+' m '+(rise>0?'above':'below')+' you')
+  write('ahead',b.stopped||'Ahead: '+laneText(seen).toLowerCase())
+  write('bladeText',b.plow?'Raise blade':'Lower blade')
+  // Controller and keyboard players read the buttons in the control guide.
+  const touch=typeof mobileDisplay!=='undefined'&&mobileDisplay&&!(typeof pad!=='undefined'&&pad.using)
+  card.toggleAttribute('data-touch',touch)
+  card.querySelector('div').hidden=!touch
+ }
+ function levelKey(code,repeat){
+  if(!s.rover?.leveler)return false
+  if(code==='BracketRight'||code==='BracketLeft')nudgeHeight(code==='BracketRight'?10:-10)
+  else if(code==='KeyG'){if(!repeat)matchGround()}
+  else return false
+  return true
  }
  // A planing hull follows the live hydraulic surface. Project momentum
  // into the hull frame each step so tight turns retain lateral slip.
@@ -1030,7 +1173,7 @@ const buggy=(()=>{
   const brake=gas*along<0
   b.braking=brake||hand
   const acceleration=gas*(b.tractor?(brake?12:6):sport?(brake?34:gas<0?11:boost?34:19):(brake?23:gas<0?8:boost?23:13))-(rig?0:g*b.pitch)
-  const drag=(b.tractor?(b.plow?1.18:.47):.00245*speed+.035)*along+(hand?8:gas?0:1.7)*limit(along*2,-1,1)
+  const drag=(b.tractor?(b.plow?1.18+(b.strain||0):.47):.00245*speed+.035)*along+(hand?8:gas?0:1.7)*limit(along*2,-1,1)
   const force=(acceleration-drag)*load
   // Bound powered acceleration without deleting downhill or airborne momentum.
   const dv=rig?limit(force*dt,Math.min(0,-13-along),Math.max(0,94-along)):
@@ -1103,7 +1246,8 @@ const buggy=(()=>{
   }
   if(b.tractor){
    b.armLift=damp(b.armLift,b.plow?0:1,9,dt)
-   if(b.plow)cultivate(q,b,m,x,y)
+   if(b.plow&&b.leveler)level(q,b,m,x,y,gas,along,dt)
+   else if(b.plow)cultivate(q,b,m,x,y)
   }
   if(typeof trail!=='undefined'&&trail.vehicleStep){
    const retained=trail.vehicleStep(b,x,y,startZ,q.east*dt,q.north*dt,dt)
@@ -1127,7 +1271,7 @@ const buggy=(()=>{
   pilot.set([b.heading,b.pitch,b.roll,b.steer,b.spin,...b.wheels,q.v,+!!b.braking],5)
   pilot[17]=+!b.grapple
   if(!b.grapple&&!b.ski)pilot.set(b.arms,18)
-  pilot[22]=b.ski?4:b.front?3:b.tractor?2:+b.roadster
+  pilot[22]=b.ski?4:b.leveler?5:b.front?3:b.tractor?2:+b.roadster
   if(b.kind==='buggy'){
    const now=performance.now()/1000
    b.lid=damp(b.lid??+!!b.bedOpen,+!!b.bedOpen,7,Math.min(.15,now-(b.lidAt??now)));b.lidAt=now
@@ -1138,5 +1282,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow}
+ return {bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

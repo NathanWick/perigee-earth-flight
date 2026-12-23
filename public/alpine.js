@@ -1707,10 +1707,16 @@ const alpine=(()=>{
   // readback or rebuilding the cached terrain when the trail moves.
   const mistDepth=loc('mistDepth')
   gl.uniform1i(loc('mist'),8)
-  let mistTexture
-  function drawMist(layer){
+  let mistTexture,puffPass
+  function drawMist(layer,p,w,h){
    if(!layer)return
-   if(Array.isArray(layer)){for(const cloud of layer)drawMist(cloud);return}
+   if(Array.isArray(layer)){for(const cloud of layer)drawMist(cloud,p,w,h);return}
+   if(layer.puffs){
+    puffPass??=softPuffs.pass(gl)
+    puffPass.draw(layer.puffs,{w,h,wide:p.fov*w/(2*h),target:overhead.active?page.live.fb:null})
+    gl.useProgram(program);gl.bindVertexArray(vao)
+    return
+   }
    gl.activeTexture(gl.TEXTURE8)
    if(!mistTexture){
     mistTexture=gl.createTexture()
@@ -1923,7 +1929,7 @@ const alpine=(()=>{
     if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)&&page)page.valid=false
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
-    drawMist(layer)
+    drawMist(layer,p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawDust()
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
@@ -1960,7 +1966,7 @@ const alpine=(()=>{
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    paintSoil(soil)
    silhouette(x,y,w,h,1,null)
-   drawMist(layer)
+   drawMist(layer,p,w,h)
    drawDust()
    drawStorm(p,w,h)
    drawBlasts(p,x,y,w,h)
@@ -2010,9 +2016,32 @@ const alpine=(()=>{
   pen.save();pen.clip(mask)
   pen.drawImage(layer,0,0,w,h);pen.restore()
  }
- function softwareMist(m,pen,layer,w,h){
-  if(Array.isArray(layer)){for(const cloud of layer)softwareMist(m,pen,cloud,w,h);return}
+ // Far to near: painted sheets, and loose puffs that each know their own
+ // distance. The hardware renderer lays all the puffs down in one go.
+ function mistOrder(sheets,loose,once){
+  const puffs=[].concat(...loose.filter(Boolean)),order=[]
+  sheets.sort((a,b)=>a.inverse-b.inverse)
+  let rest=puffs
+  for(const sheet of sheets){
+   if(!once&&rest.length){
+    const near=[],behind=[]
+    for(const v of rest)(v[0]*sheet.inverse>1?behind:near).push(v)
+    if(behind.length)order.push({puffs:behind})
+    rest=near
+   }
+   order.push(sheet)
+  }
+  if(rest.length)order.push({puffs:rest})
+  return order
+ }
+ function softwareMist(m,pen,layer,w,h,wide){
+  if(Array.isArray(layer)){for(const cloud of layer)softwareMist(m,pen,cloud,w,h,wide);return}
   const depth=new Float32Array(m.memory.buffer,m.eventDepth(),w*h)
+  if(layer.puffs){
+   const sheet=softPuffs.paint(depth,w,h,layer.puffs,wide)
+   if(sheet)pen.drawImage(sheet,0,0,2*sheet.width,2*sheet.height)
+   return
+  }
   const mask=new Path2D()
   // Clip spans, not individual puffs. Nearby branches, roofs and tools
   // occlude the whole effect at the same depth used by the GPU.
@@ -2821,9 +2850,8 @@ const alpine=(()=>{
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
   p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
   const shot=!p.diveView&&globalThis.worldEvents?.atmosphere(p),burning=globalThis.wildfire?.layer(p)
-  const mist=shot&&burning?[].concat(shot,burning).sort((a,b)=>a.inverse-b.inverse):shot||!p.diveView&&burning
-  const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h)
-  const layer=mist&&banks?banks.concat(mist).sort((a,b)=>a.inverse-b.inverse):mist||banks
+  const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h,true)
+  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
@@ -2844,7 +2872,7 @@ const alpine=(()=>{
    if(p.depthLens)fieldPhone.tint(pen,m,image,w,h,p.depthLens)
    if(soil)softwareSoil(pen,soil,w,h,new Uint32Array(m.memory.buffer,mask,Math.ceil(w*h/32)))
   }
-  if(!renderer&&layer)softwareMist(m,pen,layer,w,h)
+  if(!renderer)softwareMist(m,pen,layer,w,h,p.fov*w/(2*h))
   const contact=p.walk&&!p.mirror&&m.wildContact?.()
   if(contact&&!paused&&!panel&&!s.riding&&!s.exitHop&&!s.wings&&!s.swim&&!s.climb){
    s.wildBump={a:m.wildBearing(),until:s.time+.32}
