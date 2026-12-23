@@ -673,5 +673,10 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   body.vel=velocity(body.mass)
   body.grounded=false;body.age=body.quiet=0
  }
- return {strike,unseat,columns,balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
+ // Really under way, as opposed to settling by a hair where it lies.
+ function rolling(t){
+  const b=active.get(t.group||t)
+  return !!b&&b.changed&&(Math.hypot(...b.vel)>.12||Math.abs(b.omega)>.12)
+ }
+ return {strike,unseat,columns,balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),rolling,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
 }

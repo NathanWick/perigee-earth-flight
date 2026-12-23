@@ -696,9 +696,11 @@ void swingPose(float t,float hit,bool axe,V o,V front,V right,V up,float bob,V &
 
 }
 extern float pilot[48];
-// The hands rise and fall once per footstep, on the same clock as the boots.
+// A carried load settles just after each footfall, on the boots' own clock.
 // The contact ray below uses this too, so the edge still meets the mark.
-float carryBob(){return .014f*sin1(T*2)+.021f*sat(params[129]*.28f)*sin1(2*pilot[5]);}
+float carryBob(){return .008f*sin1(T*1.7f)+.016f*sat(params[129]*.28f)*sin1(2*pilot[5]-.7f);}
+// 0 at a walk, 1 at a full run.
+float sprint(){return sm(6.6f,11,params[129])*(1-pilot[47]);}
 // Sweep the full bit in world space. Perspective reach assist scales depth
 // about the eye, so the projected cutting edge follows the visible swing.
 API(axeRadius) float axeRadius(float tx,float ty,float height,float h){
@@ -1343,7 +1345,7 @@ void sawCurls(V origin,V along,V rise,float phase){
 // tool into view. Everything fades out before a strike reaches its mark, and
 // a skipped or repeated frame starts from rest.
 struct Heft {
- float at=-1,yaw=0,pitch=0,x=0,y=0,drawn=-9;int tool=-1;
+ float at=-1,yaw=0,pitch=0,x=0,y=0,drawn=-9,roll=0;int tool=-1;
  V offset(V right,V up,V front){
   float dt=T-at,a=angleOf(front.x,front.y),b=front.z;
   int now=int(params[248])+(params[182]?100+100*woodTool:0)+(params[180]?1000:0);
@@ -1351,8 +1353,8 @@ struct Heft {
   else if(dt>.0001f){
    float turn=a-yaw;turn-=TAU*fl(turn/TAU+.5f);
    float pace=sat(params[129]*.28f);
-   float goalX=mx(-.050f,mn(.050f,-.011f*turn/dt))+.013f*pace*cos1(pilot[5]);
-   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33];
+   float goalX=mx(-.050f,mn(.050f,-.011f*turn/dt))+.018f*pace*sin1(pilot[5]-.35f);
+   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33]-.030f*sprint();
    float ease=1-1/(1+12*dt+60*dt*dt);
    x+=(goalX-x)*ease;y+=(goalY-y)*ease;
    if(tool!=now)drawn=T;
@@ -1361,6 +1363,8 @@ struct Heft {
   float t=params[182]?params[181]:params[249];
   float calm=t>0&&t<1?1-sm(0,.14f,t)*sm(1,.72f,t):1;
   float lift=1-sm(0,.32f,T-drawn);
+  // The shoulders turn against the hips, so a carried tool also tips.
+  roll=(.016f*sat(params[129]*.28f)+.026f*sprint())*sin1(pilot[5]-.5f)*calm*(1-sat(sawing[9]));
   return (right*x+up*(y-.34f*lift*lift))*(calm*(1-sat(sawing[9])));
  }
 } heft;
@@ -1416,10 +1420,11 @@ void handGeometry(){
   // In first person only the carried gear sways, never the ray or camera.
   body=body+weightShift(r,f)*(pilot[4]?1.f:.18f);
  }
+ float tip=0;
  if(!pilot[4]&&pilot[0]==1){
   V sway=heft.offset(right,up,front);
   // A held patient, seam or knot is fixed in the world, not in the hands.
-  if(portable::task[0]<=0&&!carry::active())body=body+sway;
+  if(portable::task[0]<=0&&!carry::active()){body=body+sway;tip=heft.roll;}
  }
  // Tools must rotate with the stationary body, not the orbiting lens.
  const float turn=pilot[23]&&pilot[4]?pilot[11]:0;
@@ -1439,6 +1444,7 @@ void handGeometry(){
   right=norm(mix(right,horizontal,level));front=norm(mix(front,forward,level));up=cross(right,front);
   flightFrom=count;flightBody=geographic(body-eye+modelTile);guard=3;
  }
+ if(tip){right=norm(right+up*tip);up=cross(right,front);}
  V chest=body+motion.offset(horizontal,forward,motion.chest);
  auto at=[&](float a,float b,float depth){
   return body+front*depth+right*(a*depth*mn(aspect,.96f))+up*(b*depth*viewScale);
@@ -1448,8 +1454,9 @@ void handGeometry(){
  int style=styleIndex(int(pilot[40]));auto kit=livery(style);
  // A handle direction closes the fingers around it. Without one the hand is
  // empty: a negative radius lays it flat and a larger curl makes a fist.
+ // Aim overrides both with the way the fingers point and the palm faces.
  figure::Glove leather=gloves(style,true);leather.size*=1.1f;
- auto glove=[&](V hand,V wrist,float side=0.f,V handle={},float radius=.028f,float curl=.42f,const V *slab=nullptr){
+ auto glove=[&](V hand,V wrist,float side=0.f,V handle={},float radius=.028f,float curl=.42f,const V *slab=nullptr,const V *aim=nullptr){
   int k=side?(side>0?1:-1):dot(hand-body,right)>0?1:-1;
   if(pilot[4]){
    V shoulder=chest+motion.across(horizontal,forward)*(k*(style==11?.238f:.286f))-V{0,0,.294f};
@@ -1472,6 +1479,7 @@ void handGeometry(){
    V along=norm(norm(hand-wrist)*.55f+front*.72f+up*.12f-right*(.16f*k));
    V in=norm(up*(-.86f)-right*(.42f*k)+front*.2f);
    if(radius<0){along=norm(front*.62f-right*(.62f*k)+up*.16f);in=norm(up+front*.18f);}
+   if(aim){along=aim[0];in=aim[1];}
    root=figure::open(hand,along,in,curl,k,leather);
   }
   // The first-person sleeve is the same forearm, seen from behind its elbow.
@@ -1479,9 +1487,12 @@ void handGeometry(){
   V d=root-wrist;float len=::root(dot(d,d));V axis=d*(1/mx(.01f,len));
   V cloth=rgb(kit.cloth),shell=rgb(style?kit.shell:0x87a9b1),ink=rgb(kit.sole),gold=rgb(kit.trim);
   V across=figure::across(right,axis,up);
-  float cut=mx(.04f,len-.36f),wrist0=leather.bare?.042f:.049f;V hem=leather.bare?gold:leather.trim;
+  // Run the sleeve past the elbow and out of view, but never behind the eye.
+  float cut=len-.80f,ahead=dot(axis,front);
+  if(ahead>.02f)cut=mn(len-.40f,mx(cut,(.20f-dot(wrist-body,front))/ahead));
+  float wrist0=leather.bare?.042f:.049f;V hem=leather.bare?gold:leather.trim;
   figure::Band q[]={{cut-.055f,0,0,0,cloth},{cut-.045f,.040f,.038f,0,cloth},{cut-.028f,.056f,.053f,0,cloth},{cut-.028f,.059f,.056f,0,ink},
-   {cut-.012f,.064f,.061f,0,ink},{cut-.012f,.062f,.059f,0,shell},{cut+.03f,.068f,.064f,0,shell},{cut+.08f,.068f,.064f,0,shell},
+   {cut-.012f,.064f,.061f,0,ink},{cut-.012f,.062f,.059f,0,shell},{cut+.03f,.076f,.072f,0,shell},{len-.36f,.070f,.066f,0,shell},
    {len-.17f,.065f,.060f,0,shell},{len-.092f,.057f,.051f,0,shell},{len-.092f,.061f,.055f,0,gold},{len-.074f,.060f,.054f,0,gold},
    {len-.074f,.054f,.048f,0,ink},{len-.040f,.050f,.044f,0,ink},{len-.040f,.054f,.048f,0,hem},
    {len-.030f,.054f,.048f,0,hem},{len-.030f,wrist0,wrist0*.86f,0,leather.hide},{len+.012f,.040f,.032f,0,leather.hide}};
@@ -1784,7 +1795,7 @@ void handGeometry(){
  // Relax the hands independently when stowing equipment. A carried torch
  // owns the left hand and a punch/reach owns the right hand.
  if(!pilot[4]&&!params[182]&&(!params[248]||params[248]==14)){
-  float stride=sat(params[129]*.25f)*sin1(pilot[5]);
+  const float walk=sat(params[129]*.25f),run=sprint(),duck=pilot[47];
   for(int k=-1;k<=1;k+=2){
    if(k<0?params[180]!=0:params[248]==14||pilot[22]>0)continue;
    if(pilot[41]){
@@ -1794,9 +1805,20 @@ void handGeometry(){
     glove(hand,wrist,k,{},0,.22f+.05f*pulse);
     continue;
    }
-   float lift=bob*.58f+.062f*k*stride+.011f*sin1(T*2+k);
-   V g=at(.56f*k,-.71f+lift,.47f+.052f*k*stride);
-   glove(g,at(.79f*k,-1.32f+lift,.32f),k,{},0,.40f+.10f*k*stride);
+   // Arms hang beside the body with the thumbs up and swing from the
+   // shoulder, each against its own boot. The hand rises and turns in on
+   // the way forward and drops out of view behind. A run bends the elbows
+   // and closes the fists.
+   const float swing=-k*sin1(pilot[5]),fore=mx(0,swing),rear=mx(0,-swing);
+   const float step=walk*(1-.35f*duck),reach=step*swing,rise=step*(fore*fore*(.36f+.07f*run)-rear*(.11f+.16f*run));
+   const float breath=.010f*sin1(T*1.7f+.6f*k)*(1-walk);
+   V g=at(k*(.63f-.03f*duck-.05f*run-step*fore*(.10f+.12f*run)),-1.f+.09f*duck+.03f*walk+.11f*run+rise+breath+bob*.4f,.47f+(.055f+.045f*run)*reach);
+   // Keep the forearm below the hand, so a sleeve never crosses the view.
+   V elbow=g-front*.17f-up*(.24f-.05f*run)+right*(k*(.03f+.05f*run));
+   const float bent=run*(.36f+.28f*fore*step);
+   V aim[]={norm(front*.86f+up*(.26f+.30f*step*swing+bent)-right*(k*(.02f+.26f*run))),
+    norm(right*(-.90f*k)-up*(.36f-.12f*run)+front*.10f)};
+   glove(g,elbow,k,{},0,.92f+.08f*step*rear+.14f*run,nullptr,aim);
   }
  }
  if(params[180]&&params[248]!=5){

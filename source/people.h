@@ -9,6 +9,10 @@ struct Look {
  int cut,hat,beard; // beard: 0 none, 1 stubble-length, 2 full, 3 moustache
  float build;       // 0 slight, 1 broad
 };
+// Village residents are drawn larger than life: wide shoulders, sturdy limbs,
+// big hands and boots, bright eyes and strong brows. Zero keeps the crew's build.
+float bold=0;
+struct Bold {float old=bold;Bold(){bold=1;}~Bold(){bold=old;}};
 // A local frame in metres: x to the person's right, y ahead, z up.
 struct Frame {
  V p,r,f,u;float s;
@@ -137,7 +141,7 @@ void visage(U skinColor,U hairColor,U irisColor,const Frame &h,V gaze,float blin
  }
  const V look={dot(gaze,h.r),dot(gaze,h.f),dot(gaze,h.u)};
  for(int k=-1;k<=1;k+=2){
-  const float r=.0232f;V eye={.0425f*k,.0785f,.006f};
+  const float big=1+.26f*bold,r=.0232f*big;V eye={.0425f*k,.0785f-.0045f*bold,.006f+.002f*bold};
   float upper=mix(.66f,-.42f,blink)+.22f*look.z,lower=-.56f+.13f*smile;
   if(blink<.95f){
    lid(h,eye,r,mx(-1.1f,lower-.1f),mn(1.1f,upper+.1f),rgb(0xfbf6ef)*1.04f,detail>1?8:4);
@@ -147,7 +151,7 @@ void visage(U skinColor,U hairColor,U irisColor,const Frame &h,V gaze,float blin
    auto disc=[&](float w,float depth,V a,V b){
     int m=detail>1?12:7;V hub=mid+dir*(depth*h.s);
     for(int i=0;i<m;i++){
-     auto edge=[&](int i){V v=side*cos1(TAU*i/m)+top*sin1(TAU*i/m);V q=hub+v*(w*h.s)-dir*(w*w*15*h.s);
+     auto edge=[&](int i){V v=side*cos1(TAU*i/m)+top*sin1(TAU*i/m);V q=hub+v*(w*big*h.s)-dir*(w*w*15*h.s);
       float up=dot(q-mid,h.u)/h.s,hi=(r+.002f)*sin1(upper),lo=(r+.002f)*sin1(lower);
       return q+h.u*((mn(hi,mx(lo,up))-up)*h.s);};
      face(hub,edge(i),edge(i+1),tint(mix(a,b,.5f+.5f*sin1(TAU*(i+.5f)/m)),.93f));
@@ -171,8 +175,8 @@ void visage(U skinColor,U hairColor,U irisColor,const Frame &h,V gaze,float blin
   }
   V arch[5];float w[]={.0036f,.0062f,.0066f,.0052f,.0014f};
   for(int i=0;i<5;i++){
-   float x=.017f+.0145f*i,z=.0395f+.0075f*sin1(.55f*i+.2f)+.004f*smile-.004f*blink+mn(0,smile)*(.036f-.012f*i);
-   arch[i]=h.at(x*k,brow(x,z)+.0025f,z);w[i]*=h.s;
+   float x=.017f+(.0145f+.0012f*bold)*i,z=.0395f+.0075f*sin1(.55f*i+.2f)+.004f*smile-.004f*blink+mn(0,smile)*(.036f-.012f*i);
+   z+=.004f*bold*sin1(.9f*i-.8f);arch[i]=h.at(x*k,brow(x,z)+.0025f+.002f*bold,z);w[i]*=h.s*(1+.55f*bold);
   }
   strand(arch,w,5,shade,shade,detail>1?6:4);
  }
@@ -374,7 +378,8 @@ Trunk trunk(float build,float z){
  int i=0;while(i<9&&z>slight[i+1].z)i++;
  float t=sat((z-slight[i].z)/(slight[i+1].z-slight[i].z));
  auto m=[&](float a,float b,float c,float d){return mix(mix(a,b,t),mix(c,d,t),build);};
- return {z,m(slight[i].w,slight[i+1].w,broad[i].w,broad[i+1].w),m(slight[i].d,slight[i+1].d,broad[i].d,broad[i+1].d),m(slight[i].o,slight[i+1].o,broad[i].o,broad[i+1].o)};
+ const float wide=1+bold*(.02f+.17f*sm(.12f,.34f,z)*sm(.54f,.47f,z)),deep=1+.10f*bold*sm(.53f,.45f,z);
+ return {z,wide*m(slight[i].w,slight[i+1].w,broad[i].w,broad[i+1].w),deep*m(slight[i].d,slight[i+1].d,broad[i].d,broad[i+1].d),m(slight[i].o,slight[i+1].o,broad[i].o,broad[i+1].o)};
 }
 // A shirt, a coat that hangs open over it, a collar, belt and neck. The body
 // frame starts at the hips with u along the spine.
@@ -441,21 +446,21 @@ void clothes(const Look &l,const Frame &b,V chin,float hem,float open,float pace
 // Two joints, a cuffed sleeve and a bare or gloved hand.
 void arm(const Look &l,V a,V b,V c,V side,int k,V palm,float curl,V grip,float radius,int detail,bool gloved){
  const V coat=rgb(l.coat),trim=rgb(l.trim),hide=gloved?rgb(l.boots):rgb(l.skin);
- const float w=1+.16f*l.build;
+ const float w=(1+.16f*l.build)*(1+.18f*bold);
  const int n=detail>1?11:detail?7:5;
  figure::limb(a,b,side,.066f*w,.050f*w,1.02f,.003f,coat,coat*.98f,n);
  V d=c-b;float len=root(dot(d,d));V axis=norm(d),out=figure::across(side,axis,V{0,0,1});
  figure::Band q[]={{-.030f,.034f*w,.034f*w,0,coat},{-.012f,.049f*w,.049f*w,0,coat},{.10f*len,.052f*w,.051f*w,0,coat},{.36f*len,.051f*w,.049f*w,0,coat},{.74f*len,.045f*w,.043f*w,0,coat},
   {.74f*len,.051f*w,.049f*w,0,trim},{.90f*len,.049f*w,.047f*w,0,trim},{.90f*len,.032f*w,.028f*w,0,hide},{len+.010f,.029f*w,.024f*w,0,hide}};
  figure::loft(b,axis,out,q,9,n);
- const figure::Glove g={hide,mix(hide,rgb(gloved?l.trim:0xd8483a),gloved?.35f:.16f),gloved?trim:hide*.96f,mix(.94f,1.10f,l.build),detail>1&&dot(c-(eye-modelTile),c-(eye-modelTile))<sq(3.2f)};
+ const figure::Glove g={hide,mix(hide,rgb(gloved?l.trim:0xd8483a),gloved?.35f:.16f),gloved?trim:hide*.96f,mix(.94f,1.10f,l.build)*(1+.26f*bold),detail>1&&dot(c-(eye-modelTile),c-(eye-modelTile))<sq(3.2f)};
  if(!detail){V x=axisX,y=axisY,z=axisZ;axisX={1,0,0};axisY={0,1,0};axisZ={0,0,1};oval(c+axis*.055f,{.046f,.046f,.052f},hide,5);axisX=x;axisY=y;axisZ=z;return;}
  if(dot(grip,grip)>.01f)figure::grip(c,grip,b,radius,k,g);
  else figure::open(c+axis*(.052f*g.size),axis,palm,curl,k,g);
 }
 void leg(const Look &l,V a,V b,V c,V toe,V r,int detail){
  const V cloth=rgb(l.trousers),hide=rgb(l.boots),trim=rgb(l.trim);
- const float w=1+.10f*l.build;const int n=detail>1?11:detail?7:5;
+ const float w=(1+.10f*l.build)*(1+.12f*bold);const int n=detail>1?11:detail?7:5;
  figure::limb(a,b,toe,.086f*w,.062f*w,1.03f,-.004f,cloth,cloth,n);
  V d=c-b;float len=root(dot(d,d));V axis=norm(d),out=figure::across(r,axis,toe);
  float back=dot(cross(axis,out),toe)>0?-1.f:1.f;
@@ -463,7 +468,7 @@ void leg(const Look &l,V a,V b,V c,V toe,V r,int detail){
   {.52f*len,.060f*w,.063f*w,.006f*back,cloth},{.52f*len,.067f*w,.070f*w,.006f*back,trim},{.57f*len,.067f*w,.070f*w,.006f*back,trim},{.57f*len,.063f*w,.066f*w,.004f*back,hide},{.84f*len,.054f*w,.056f*w,0,hide},{len+.02f,.052f*w,.056f*w,0,hide}};
  figure::loft(b,axis,out,q,10,n);
  V high=norm(cross(r,toe));if(dot(high,axis)>0)high=high*-1;
- figure::boot(c,toe,high,r,.90f+.08f*l.build,hide,mix(hide,rgb(0x0c0a0c),.55f),mix(hide,trim,.12f));
+ figure::boot(c,toe,high,r,(.90f+.08f*l.build)*(1+.17f*bold),hide,mix(hide,rgb(0x0c0a0c),.55f),mix(hide,trim,.12f));
 }
 // Turn a head toward a point, never past what a neck allows.
 V regard(V from,V to,V ahead,V r,V u,float amount){
