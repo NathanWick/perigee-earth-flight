@@ -190,6 +190,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "district.h"
 #include "impact-area.h"
 #include "framework.h"
+#include "metro.h"
 #include "commons.h"
 #include "biomes.h"
 #include "peaks.h"
@@ -1726,6 +1727,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "keeps.h"
 #include "conservatory.h"
 #include "commons-view.h"
+#include "metro-view.h"
 #include "road-view.h"
 #include "woodcut.h"
 #include "succession.h"
@@ -3075,7 +3077,7 @@ void castPlants(){
 }
 void castBuildings(){
  if(!params[131])winter::square();
- masonry();commons::draw();
+ masonry();commons::draw();metro::draw();
 }
 void castShip(){
  if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
@@ -3577,7 +3579,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   masonry();blockEnd=count;
   // Submit the hull before the optional scenery. Large stands previously
   // reached CAP first, dropping the entire ship or just its far wing.
-  drawShip();rooms::draw();sanctuary::galleries();commons::draw();farmland::rowsDraw();highways::draw();keeps::draw();
+  drawShip();rooms::draw();sanctuary::galleries();commons::draw();metro::draw();farmland::rowsDraw();highways::draw();keeps::draw();
   if(!gpu)walkTrees::begin();
   if(h<treeCeiling())forestScene();
   walkTrees::collecting=false;
