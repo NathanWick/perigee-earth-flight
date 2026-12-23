@@ -558,9 +558,12 @@ float treeScale(){return mn(3.6f,detailScale*treeDetail);}
 // Retire crowns over a broad band. Keep the height of the treeline
 // until the last few pixels disappear. Branch detail is independent.
 // Survey cameras can look across the valley even at low altitude.
-float treeReach(){return mx(2240*rangeScale,surveyView?3500.f:0.f);}
-float treeCeiling(){return mx(2090*rangeScale,surveyView?3600.f:0.f);}
-float treeAltitude(){return sm(treeCeiling(),surveyView?mx(2400,980*rangeScale):980*rangeScale,h);}
+// Buildings and trees keep their models up to this height above ground.
+// Overhead colour pages carry the same roofs and crowns beyond it.
+float detailTop=2000;
+float treeReach(){return mx(2240*rangeScale,surveyView?mx(3500,1.2f*detailTop):0.f);}
+float treeCeiling(){return mx(2090*rangeScale,surveyView?mx(3600,1.4f*detailTop):0.f);}
+float treeAltitude(){return sm(treeCeiling(),surveyView?mx(mx(2400,detailTop),980*rangeScale):980*rangeScale,h);}
 float treeCover(float d){
  return sm(treeReach(),(1510.f/2240)*treeReach(),d)*treeAltitude();
 }
@@ -569,6 +572,11 @@ API(renderRange) float renderRange(float scale){
  float value=mn(2.6f,mx(.7f,scale));
  if(value!=rangeScale){rangeScale=value;viewChanged=true;}
  return 2240*value;
+}
+API(fullDetail) float fullDetail(float metres){
+ float value=mn(4500,mx(500,metres));
+ if(value!=detailTop){detailTop=value;viewChanged=true;}
+ return value;
 }
 API(treeRange) float treeRange(float scale){
  float value=mn(3.5f,mx(.7f,scale));
@@ -965,9 +973,9 @@ API(materialAt) int materialAt(float x,float y,float z){
  if(ground.soil>.32f&&flow.depth<=.001f&&snowPatch(cover,noise(x*.047f,y*.047f),noise(x*.0061f+42,y*.0061f),ground.earth.normal.z)>.5f)return geology::Snow;
  return id;
 }
-Surface colorAt(float x,float y,float z,float canopy,float fineWater=1,bool live=true){
+Surface colorAt(float x,float y,float z,float canopy,float fineWater=1,bool live=true,bool measured=false){
  auto flow=runoff::sample(x,y);
- return groundPaint(x,y,z,canopy,fineWater,flow,nullptr,live?0:-1).shade(x,y,z,fineWater,flow,live);
+ return groundPaint(x,y,z,canopy,fineWater,flow,nullptr,measured?1:live?0:-1).shade(x,y,z,fineWater,flow,live);
 }
 // Orthographic Earth Studio sampling for cached north-up map tiles.
 // Use the actual surface shader inputs without changing the live camera.
@@ -994,6 +1002,7 @@ int siltBand(runoff::Sample flow){
 }
 // Export the actual walkable surface's diffuse colour and elevation
 // together. The sky, camera fog and shadow maps are deliberately absent.
+namespace overhead {V cover(V ground,float x,float y,int step);}
 namespace approach {
  unsigned short heights[128*128];
  U colors[128*128];
@@ -1028,7 +1037,8 @@ namespace approach {
    float x=x0+(i-64)*spacing,y=y0+(j-64)*spacing,z=freeSurface(x,y);
    // Flight composites the seasonal fraction after sampling these
    // pages so they remain coherent across long jumps and rebases.
-   auto sample=colorAt(x,y,z,1,0,false);
+   // Bands that follow the full-detail view tint real standing trees.
+   auto sample=colorAt(x,y,z,1,0,false,spacing>1&&spacing<=32);
    V lit=sample.base+sample.diffuse*sat(dot(sample.normal,lamp));
    // The close renderer blends in its 4 m rock/snow texture on
    // unzoned slopes. Retain the same summit footprint in the flight map.
@@ -1041,6 +1051,8 @@ namespace approach {
      return V{float(packed&255),float((packed>>8)&255),float((packed>>16)&255)};
     }),rock);
    }
+   // A town seen through the approach survey keeps its roofs.
+   if(spacing<=32&&spacing>1)lit=overhead::cover(lit,x,y,spacing);
    int k=i+j*128;
    heights[k]=int(mx(0,mn(65535,fl((z>5632?61440+(z-5632):(z+2048)*8)+.5f))));
    colors[k]=pack(lit);
@@ -1172,7 +1184,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // The dense plots fade earlier than the randomly selected skyline.
   float radius=root(sq(x-X)+sq(y-Y));
   float canopy=mx(sm(125,355,radius/mn(rangeScale,1.25f)),sm(580,1600,h/mn(1,rangeScale)));
-  float local=sm(410,270,radius)*sm(2060,1220,h),fine=sm(8,1,step);
+  // Without overhead pages the vertices carry the measured crowns alone.
+  float spread=gpu?410:mx(410,h),near=gpu?1:mx(1,1.4f*detailTop/2060);
+  float local=sm(spread,spread*(270.f/410),radius)*sm(2060*near,1220*near,h),fine=sm(8,1,step);
   bool edited=local>0&&(v.trees!=grove::treeStamp||v.prints!=tracks::serial||
       !bedCache::allLocal(v.edit,[&](bedCache::Stroke a){
        return mx(ab(x-a.x),ab(y-a.y))>30+a.r;
@@ -3100,6 +3114,7 @@ template<bool flatPass=false> void raster(int start,int end){
 #include "water-gauge.h"
 #include "hydraulics.h"
 #include "surface.h"
+#include "overhead.h"
 #include "software.h"
 #include "walk-raster.h"
 #include "abyss.h"

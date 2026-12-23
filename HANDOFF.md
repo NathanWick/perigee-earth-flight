@@ -1,6 +1,17 @@
 # No Man’s Craft
 
-## Start here · Build 224
+## Start here · Build 226
+
+- The retained forest is written in four parts, one per frame (`source/grove-parts.h`, `batches::draw`). Plots are dealt to parts in small world squares, so every part has a quarter of each distance and a tree never changes part. Each part keeps its own camera pose. JavaScript opts in with `forestParts()`; ranges for parts 1 to 3 follow the two borders in `terrainBands`. Without that call the whole forest is one layer, as before.
+- `warmTerrain` (`source/terrain-warm.h`) fills the terrain sample cache just ahead of the camera. `surveyAhead` in `public/alpine.js` calls it for up to 2 ms after a frame that took less than 7 ms. It only fills the cache, so skipping it is always safe.
+- Ground colour blends three cached tones by canopy share instead of repainting when the eye moves. The river node ring holds 131,072 records. It used to hold 65,535, and high views over branching rivers evicted every record before its next use, repainting about 55,000 nodes per refresh. Run `node source/test-engine-pacing.mjs`.
+
+## Build 225
+
+- From about 190 m up, the ground is coloured by overhead pages: 32 by 32 blocks of 1 to 16 m texels baked by `detailRows` in `source/overhead.h` from the close materials, real tree crowns and rooftops. `public/ground-detail.js` keeps them in one wrapped texture array, fills them inside a per-frame time budget and repaints only blocks touched by an edit or moving water. The mesh still supplies height and water. Before this, the ground above 1.2 km switched to generic dark forest sampled at 8 to 32 m vertices.
+- Full detail height in Settings (`perigee.detailHeight`, 500 to 4500 m, 2000 by default, 1000 on phones) sets `detailTop`, where building and tree models stop. It belongs to the computer, not the world file. The software renderer keeps its earlier building range, because its triangle budget is smaller. See `source/test-ground-detail.mjs`.
+
+## Build 224
 
 - Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
 - The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.

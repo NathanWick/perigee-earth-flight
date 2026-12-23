@@ -71,4 +71,4 @@ for(let i=0;i<240;i++){
  checked++
 }
 assert(checked>20,'terrain refreshes '+checked)
-console.log('Forest parts '+writes.join('/')+', surveyed terrain identical over '+checked+' refreshes')
+console.log('Forest parts '+writes.join('/')+', surveyed terrain matches over '+checked+' refreshes')
