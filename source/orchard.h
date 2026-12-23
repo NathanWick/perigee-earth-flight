@@ -80,16 +80,13 @@ API(placedItem) void placedItem(double x,double y,float z,float r,float h){
  if(countPlaced<128)placed[countPlaced++]={x,y,z,r,h};
 }
 API(clearPlaced) void clearPlaced(){countPlaced=0;}
-bool obstacle(double x,double y,float z,float width){
+bool obstacle(double x,double y,float z,float width,bool bodies){
  for(int i=0;i<countPlaced;i++){
   auto &p=placed[i];
   if(z<p.z+p.h&&z+1.55f>p.z&&sq(x-p.x)+sq(y-p.y)<sq(p.r+width))return true;
  }
  if(rail(x,y,z,width*.85f)||hollows::mineralBarrier(x,y,z,width))return true;
- for(int i=0;i<nature::minds::nRemains;i++){
-  const auto &b=nature::minds::remains[i];
-  if(ab(b.z-z)<1.25f&&sq(x-b.x)+sq(y-b.y)<sq(width+.45f*b.k))return true;
- }
+ if(bodies&&nature::minds::body(x,y,z,width))return true;
  if(!near(x,y))return false;
  for(int i=0;i<limit&&i<plots[0];i++){
   auto p=plots+1+i*8;
@@ -98,6 +95,11 @@ bool obstacle(double x,double y,float z,float width){
  return false;
 }
 API(petObstacle) int petObstacle(double x,double y,float z,float width){return obstacle(x,y,z,width);}
+// The same test for a step that starts at (fromX, fromY). Whoever is
+// already against a body may step over it, or it could never leave.
+API(petStep) int petStep(double fromX,double fromY,double x,double y,float z,float width){
+ return obstacle(x,y,z,width,!nature::minds::body(fromX,fromY,z,width));
+}
 bool seek(double x,double y,float k,double &gx,double &gy,float &hunger,bool inspect){
  if(!near(x,y))return farmland::seek(x,y,k,gx,gy,hunger,inspect);
  float d2=49,*best=nullptr;

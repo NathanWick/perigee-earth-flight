@@ -265,7 +265,8 @@ globalThis.worldEvents=(()=>{
  }
  const parts=q=>[q,...q.children||[]]
  const landed=q=>parts(q).some(p=>p.time>=0&&!p.gone)
- const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>(q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):[0,28,plumeLife,18,0,28,24,22,48][q.kind]))
+ const lasts=q=>q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):[0,28,plumeLife,18,0,28,24,22,48][q.kind]
+ const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>lasts(q))
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
  // removed while others from the same burst are still in the air.
@@ -558,6 +559,10 @@ globalThis.worldEvents=(()=>{
    shelved=null
   }
  }
+ function strikeTime(q){
+  const time=q.time>=0&&globalThis.eventWatch?.span?.(globalThis.worldEvents?.timing)
+  return time?'  ·  '+time:''
+ }
  function stop(){
   shelved=null
   staged.length=0
@@ -645,7 +650,8 @@ globalThis.worldEvents=(()=>{
   const {time:t,kind,speed,harm}=main
   const title=kind===2?main.yieldLabel+' × '+main.count+' · '+(main.age<0?'Inbound':t<0?canopyAt(main.age)>.5?'Chute open':'Released':main.heard?'Impact':'Shock wave'):(main.wild?'Wild ':'')+(main.shower?names[8]+' × '+(1+main.children.length):names[kind-1])
   $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,main))+' m')+
-   (main.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))
+   (main.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))+
+   strikeTime(main)
   if(groups.every(over)){
    stop()
    if(!panel.hidden)show()
@@ -1333,6 +1339,16 @@ globalThis.worldEvents=(()=>{
   return {canvas,inverse:1/Math.max(.1,depth*.34,depth-margin)}
  }
  return {blasts,shrouds,get soft(){return softFlash||!!reduced?.matches},
+  // World-clock seconds since the first strike landed and until the last
+  // one has cleared.
+  get timing(){
+   if(!event)return null
+   const all=(event.sites?[event,...event.sites]:[event]).flatMap(parts).filter(q=>!q.gone&&q.kind)
+   const gone=Math.max(...all.map(q=>q.time/(q.speed||event.speed)))
+   if(!(gone>=0))return null
+   if(all.some(q=>q.kind===4))return {gone}
+   return {gone,left:Math.max(0,...all.map(q=>(lasts(q)-q.time)/(q.speed||event.speed)))}
+  },
   get activity(){
    if(!event)return ''
    if(event.shower)return names[8]
