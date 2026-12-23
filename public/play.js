@@ -42,7 +42,7 @@ const playMenu=(()=>{
   equip(Number.isInteger(saved)&&names[saved]?saved:0)
  }
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',accountPage:'Your save',waterPage:'Earthworks',labPage:'Dev lab',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
+ const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',accountPage:'Your save',waterPage:'Earthworks',labPage:'Dev lab',eventPage:'Running events',worldTools:'World',gearPage:'Actions',animalsPage:'Animals',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
  function distanceSetting(id,output,state,initial,describe){
   const input=$(id),key='perigee.'+id
   if(!input||typeof earthBoot==='undefined')return
@@ -98,10 +98,27 @@ const playMenu=(()=>{
    pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
   distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')
   distanceSetting('treeDetailDistance','treeDetailRead','treeRange',250,pct=>pct+'%')
+  const height=$('detailHeight')
+  if(height){
+   // What this computer can draw stays with it, not with a world file.
+   const key='perigee.detailHeight'
+   const update=()=>{
+    const metres=height.valueAsNumber
+    earthBoot.state.fullDetail=metres
+    $('detailHeightRead').textContent=(metres/1000).toFixed(2).replace(/0$/,'')+' km'
+    height.setAttribute('aria-valuetext',metres+' metres')
+   }
+   let saved
+   try{saved=Number(localStorage.getItem(key))}catch{}
+   // Phones have smaller pages and vertex budgets.
+   height.value=saved>0?saved:earthBoot.state.mobile?1000:2000
+   update()
+   height.oninput=()=>{update();try{localStorage.setItem(key,height.value)}catch{}}
+  }
  }
  let selected=0,level=3,category='All',cards=[]
  let activePage=''
- const parent={kitsPage:'optionsPage',pilotPage:'optionsPage',editPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
+ const parent={kitsPage:'optionsPage',pilotPage:'optionsPage',editPage:'labPage',eventPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
  // Travel, World and On foot live on the L1 + R1 or Tab wheel. Touch has no
  // wheel, and trips block it, so their menu cards remain there.
  function wheelReady(){
@@ -112,6 +129,7 @@ const playMenu=(()=>{
   if(!activePage)return false
   if(activePage==='optionsPage'&&settingsReturn){menu(false);return true}
   const from=activePage
+  if(from==='eventPage'&&globalThis.eventWatch?.direct){menu(false);return true}
   if((from==='worldTools'||from==='gearPage')&&wheelReady()){menu(false);return true}
   page(parent[from]||'')
   dialog.querySelector('[data-page="'+from+'"]')?.focus()
@@ -128,6 +146,7 @@ const playMenu=(()=>{
   if(id==='kitsPage')globalThis.kitPanel?.show()
   if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
   if(id==='weatherPage')weather()
+  if(id==='eventPage')globalThis.eventWatch?.show()
   if(!id||id==='worldTools')rules()
   dialog.scrollTop=0
   if(dialog.open){

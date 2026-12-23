@@ -192,6 +192,7 @@ const pad=(()=>{
    return
   }
   if(kind==='clock')return garden.clock(action)
+  if(action==='events')return eventWatch.open()
   if(action==='wildpark'||action==='city')return civic.visit(action)
   if(action==='zoo')return park.directory()
   if(panels[action])return openPanel(panels[action])
