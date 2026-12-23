@@ -450,20 +450,26 @@ globalThis.treeline=(()=>{
  const lighting=`
   uniform vec3 sun,ambient,haze;uniform vec4 air;uniform vec2 handoff;
   uniform vec4 hearth[4];uniform int fireCount;
-  vec3 lit(vec3 col,vec3 n,float shade,float open,float through,vec3 ray){
+  // Haze and firelight change slowly, so each corner works them out once.
+  vec3 fires(vec3 ray){
+   vec3 glow=vec3(0.);
+   for(int i=0;i<4;i++){if(i>=fireCount)break;vec3 d=ray-hearth[i].xyz;float r=dot(d,d),f=max(0.,1.-r/196.);glow+=vec3(.84,.50,.21)*hearth[i].w*(f*f/(1.+r/48.)+.55*f/(1.+.65*r))*(1.-.7*ambient.r);}
+   return glow;
+  }
+  vec2 mist(vec3 ray){
+   float d=length(ray.xy),t=d*air.x,f=1.-(1.-smoothstep(7000.,14400.,d/(1.+air.w)))/((1.+t+t*t)*(1.+air.y*d*smoothstep(240.,1900.,d)));
+   return vec2(clamp(f,0.,1.),handoff.y>0.?1.-handoff.y*smoothstep(1.04,3.65,length(ray)/max(1.,handoff.x)):1.);
+  }
+  vec3 lit(vec3 col,vec3 n,float shade,float open,float through,vec3 glow){
    float face=dot(n,sun),k=clamp(face*.78+.2+n.z*.18,0.,1.);
    k=mix(k,max(k,.62-.28*face),through);
    k*=1.-shade;
    vec3 light=(col*(vec3(.50,.60,.73)*open+k*vec3(.71,.57,.38)*mix(1.,open,.45))+vec3(.012,.018,.028)*open)*ambient;
-   for(int i=0;i<4;i++){if(i>=fireCount)break;vec3 d=ray-hearth[i].xyz;float r=dot(d,d),f=max(0.,1.-r/196.);light+=col*vec3(.84,.50,.21)*hearth[i].w*(f*f/(1.+r/48.)+.55*f/(1.+.65*r))*(1.-.7*ambient.r);}
-   return light;
+   return light+col*glow;
   }
-  vec4 finish(vec3 light,vec3 ray){
+  vec4 finish(vec3 light,vec2 mist){
    vec3 over=max(light-.76,vec3(0.));light=min(light,vec3(.76))+.24*over/(.24+over);
-   float d=length(ray.xy),t=d*air.x,f=1.-(1.-smoothstep(7000.,14400.,d/(1.+air.w)))/((1.+t+t*t)*(1.+air.y*d*smoothstep(240.,1900.,d)));
-   light=mix(light,haze*ambient,clamp(f,0.,1.));
-   float visibility=1.;if(handoff.y>0.)visibility-=handoff.y*smoothstep(1.04,3.65,length(ray)/max(1.,handoff.x));
-   return vec4(light,1.)*visibility;
+   return vec4(mix(light,haze*ambient,mist.x),1.)*mist.y;
   }
   vec3 tint(float code){int c=int(code+.5);return vec3(c&255,(c>>8)&255,c>>16)/255.;}
  `
@@ -481,15 +487,14 @@ globalThis.treeline=(()=>{
    const at={};return {program:p,at:k=>k in at?at[k]:at[k]=gl.getUniformLocation(p,k)}
   }
   const meshVertex=`
-   ${place}${posing}${shadowMaps.shader}
-   uniform mat3 axes;uniform vec2 focal,rimStep;uniform float pixels;uniform vec3 sun;
+   ${place}${posing}${shadowMaps.shader}${lighting}
+   uniform mat3 axes;uniform vec2 focal,rimStep;uniform float pixels;out vec3 glow_;out vec2 mist_;
    out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_;
-   vec3 tint_(float code){int c=int(code+.5);return vec3(c&255,(c>>8)&255,c>>16)/255.;}
    void main(){
     vec3 p,n;pose(p,n);vec3 base=stem();
     p.x*=eastRatio;ray=base+p;normal_=n;uv_=uv/2048.;open_=facing.w;mat_=trait.w;snow_=siteD.x;
     size_=siteA.w*pixels/length(base+vec3(0.,0.,siteA.w*.5));
-    tone_=float(trait.y)/255.;leaf_=siteB.rgb/255.;bark_=tint_(siteD.z);
+    tone_=float(trait.y)/255.;leaf_=siteB.rgb/255.;bark_=tint(siteD.z);glow_=fires(ray);mist_=mist(ray);
     // Leaves are small. One look at the shadow for each corner is enough.
     cast_=leafMat()&&sunStrength>0.?.84*sunStrength*sunShade(ray+sun*.45,vec2(0.)):0.;
     vec3 v=transpose(axes)*ray;
@@ -519,7 +524,7 @@ globalThis.treeline=(()=>{
    }`
   const mesh=make(meshVertex,`
    precision highp int;
-   in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;flat in uint mat_;flat in vec3 bark_;
+   in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;in vec3 glow_;in vec2 mist_;flat in uint mat_;flat in vec3 bark_;
    uniform vec2 range;uniform vec4 rimInk;uniform bool samples;
    ${weaving}${lighting}${shadowMaps.shader}${surface}
    out vec4 pixel;
@@ -541,19 +546,23 @@ globalThis.treeline=(()=>{
     col=mix(col,vec3(.90,.93,.97),cover);
     float shade=cast_;
     if(!leafy&&sunStrength>0.)shade=.84*sunStrength*sunShade(ray+n*.05+sun*.04,-n.xy/max(.25,abs(n.z)));
-    pixel=finish(lit(col,n,shade,mix(.42,1.,open_),through,ray),ray);
+    pixel=finish(lit(col,n,shade,mix(.42,1.,open_),through,glow_),mist_);
    }`)
   const card=make(`
    ${place}
    layout(location=0) in vec2 at;
-   uniform mat3 axes;uniform vec2 focal;uniform float pixels,scale;uniform float layers[128];uniform vec4 extents[64];
-   out vec3 ray,leaf_,right_,up_,front_;out vec2 at_;out float size_,snow_,shade_,near_;flat out vec4 frame;flat out vec2 layer_;flat out vec3 bark_,mixing;
+   uniform mat3 axes;uniform vec2 focal;uniform float pixels,scale,switchAt;uniform float layers[128];uniform vec4 extents[64];
+   flat out vec3 leaf_,right_,up_,front_,glow_;flat out vec2 mist_;out vec2 at_;flat out float size_,snow_,shade_,near_;flat out vec4 frame;flat out vec2 layer_;flat out vec3 bark_,mixing;
    ${lighting}${shadowMaps.shader}
    void main(){
     vec3 base=stem();float h=siteA.w,d=length(base+vec3(0.,0.,h*.5));
     size_=h*pixels/d;
     float flat_=length(base.xy),end=siteC.z*scale;
     near_=1.-smoothstep(end*.80,end,flat_);
+    // Out of range, still a model, or outside the view: nothing to work out.
+    vec3 eye=transpose(axes)*(base+vec3(0.,0.,h*.5));float room=h*1.1;
+    gl_Position=vec4(2.,2.,2.,1.);
+    if(near_<=0.||size_>switchAt*1.3||eye.z<-room||abs(eye.x)*focal.x>eye.z+room*(1.+focal.x)||abs(eye.y)*focal.y>eye.z+room*(1.+focal.y))return;
     float young=siteD.w>=2.?1.:0.;
     int model=int(siteC.w)*4+(young>.5?3:int(fract(siteD.w)*3.));
     vec4 e=extents[model];
@@ -568,22 +577,28 @@ globalThis.treeline=(()=>{
     at_=at;
     vec3 p=vec3(0.,0.,h*e.z)+right*at.x*e.x*siteC.x*h+up*at.y*high*h;
     p+=lean(clamp(p.z/h,0.,1.));p.x*=eastRatio;
-    ray=base+p;right_=right;up_=up;front_=to;
+    vec3 ray=base+p,heart=base+vec3(0.,0.,h*.5);glow_=fires(heart);mist_=mist(heart);right_=right;up_=up;front_=to;
     leaf_=siteB.rgb/255.;bark_=tint(siteD.z);snow_=siteD.x;
     layer_=vec2(layers[model*2],layers[model*2+1]);
     mixing.z=siteD.y;
     shade_=sunStrength>0.?.84*sunStrength*sunShade(base+vec3(0.,0.,h*.62)+sun*h*.34,vec2(0.)):0.;
     vec3 v=transpose(axes)*ray;
-    gl_Position=near_<=0.||size_>pixels*1e5?vec4(2.,2.,2.,1.):vec4(v.xy*focal,.1-v.z,v.z);
+    gl_Position=vec4(v.xy*focal,.1-v.z,v.z);
    }`,`
    precision highp int;
-   in vec3 ray,leaf_,right_,up_,front_;in vec2 at_;in float size_,snow_,shade_,near_;flat in vec4 frame;flat in vec2 layer_;flat in vec3 bark_,mixing;
+   flat in vec3 leaf_,right_,up_,front_,glow_;flat in vec2 mist_;in vec2 at_;flat in float size_,snow_,shade_,near_;flat in vec4 frame;flat in vec2 layer_;flat in vec3 bark_,mixing;
    uniform float switchAt;uniform highp sampler2DArray cards;
    ${weaving}${lighting}
    out vec4 pixel;
    vec4 look(float way,float tier,float layer,vec2 dx,vec2 dy){
     vec2 q=(vec2(way,tier)+clamp(at_*.5+.5,.004,.996))/vec2(8.,4.);
     return textureGrad(cards,vec3(q,layer),dx,dy);
+   }
+   // Small trees take one of the neighbouring pictures at each pixel. That
+   // costs a quarter, and no eye can tell it from the blend.
+   vec4 pick(float layer,float w){
+    vec2 k=.5/vec2(8.,4.);
+    return look(fract(w*7.3)<mixing.x?frame.y:frame.x,fract(w*13.7)<mixing.y?frame.w:frame.z,layer,dFdx(at_)*k,dFdy(at_)*k);
    }
    vec4 view(float layer){
     vec2 k=.5/vec2(8.,4.),dx=dFdx(at_)*k,dy=dFdy(at_)*k;
@@ -595,11 +610,11 @@ globalThis.treeline=(()=>{
     float w=weave(gl_FragCoord.xy);
     if(w<smoothstep(switchAt,switchAt*1.28,size_)||w>=near_)discard;
     // A tree halfway through autumn shows its branches between the leaves.
-    float leafy=mixing.z,spot=weave(floor(at_*31.+ray.z*0.)+17.);
+    float leafy=mixing.z,spot=weave(floor(at_*31.)+17.);
     bool bare=layer_.y>=0.&&leafy<.97&&spot>=leafy;
     float layer=bare?layer_.y:layer_.x;
     if(layer<0.)layer=layer_.x;
-    vec4 t=view(layer);
+    vec4 t=size_<64.?pick(layer,w):view(layer);
     if(t.a<(bare?.16:.36))discard;
     // Undo the neutral backdrop of the photograph.
     vec3 q=clamp((t.rgb-vec3(bare?.25:.75,.5,.5)*(1.-t.a))/max(t.a,.05),0.,1.);
@@ -607,7 +622,7 @@ globalThis.treeline=(()=>{
     vec2 e=q.gb*2.-1.;vec3 n=normalize(right_*e.x+up_*e.y+front_*sqrt(max(.04,1.-dot(e,e))));
     vec3 col=wood?bark_*(.30+1.0*bright):leaf_*(.36+1.02*bright);
     col=mix(col,vec3(.90,.93,.97),snow_*smoothstep(.0,.8,n.z*.7+.75*(bright-.42))*(wood?.6:.8));
-    pixel=finish(lit(col,n,shade_,mix(.55,1.,bright),wood?0.:.75,ray),ray);
+    pixel=finish(lit(col,n,shade_,mix(.55,1.,bright),wood?0.:.75,glow_),mist_);
    }`)
   // Pictures for the distance: brightness with a mark for wood or leaf, and
   // the direction the surface faces.
@@ -639,17 +654,20 @@ globalThis.treeline=(()=>{
    void main(){if((mat_&128u)!=0u&&texture(leaves,vec3(uv_,float(mat_&15u))).a<.42)discard;}`)
   const farCaster=make(`
    ${place}${casting}
-   layout(location=0) in vec2 at;uniform float layers[128],scale,reach_;uniform vec4 extents[64];uniform vec2 toward;
-   out vec2 at_;flat out float way,layer;
+   layout(location=0) in vec2 at;uniform float layers[128],scale,reach_;uniform vec4 extents[64];uniform vec3 toward;
+   out vec2 at_;flat out float way,tier,layer;
    void main(){
     vec3 base=stem();float h=siteA.w;int model=int(siteC.w)*4+(siteD.w>=2.?3:int(fract(siteD.w)*3.));vec4 e=extents[model];
     way=mod(floor((atan(toward.y,toward.x)-siteB.w)/6.2831853*8.+.5),8.);
     layer=siteD.y<.35&&layers[model*2+1]>=0.?layers[model*2+1]:layers[model*2];at_=at;
-    vec3 p=vec3(0.,0.,h*e.z)+vec3(-toward.y,toward.x,0.)*at.x*e.x*siteC.x*h+vec3(0.,0.,at.y*e.y*h);p.x*=eastRatio;
+    // The picture stands square to the sun, seen the way the sun sees it.
+    tier=min(2.,floor(asin(clamp(toward.z,0.,1.))/.6981317+.5));
+    vec3 right=normalize(vec3(-toward.y,toward.x,0.)+vec3(1e-5,0.,0.)),up=cross(toward,right);
+    vec3 p=vec3(0.,0.,h*e.z)+right*at.x*e.x*siteC.x*h+up*at.y*h*(e.y*length(toward.xy)+e.x*siteC.x*toward.z);p.x*=eastRatio;
     put(base+p);if(length(base.xy)>reach_)gl_Position=vec4(2.,2.,2.,1.);
    }`,`
-   in vec2 at_;flat in float way,layer;uniform highp sampler2DArray cards;
-   void main(){if(texture(cards,vec3((vec2(way,0.)+at_*.5+.5)/vec2(8.,4.),layer)).a<.3)discard;}`)
+   in vec2 at_;flat in float way,tier,layer;uniform highp sampler2DArray cards;
+   void main(){if(texture(cards,vec3((vec2(way,tier)+at_*.5+.5)/vec2(8.,4.),layer)).a<.3)discard;}`)
 
   const array=(unit,size,count,format,wrap)=>{
    const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t)
@@ -766,6 +784,29 @@ globalThis.treeline=(()=>{
   const spans=[0,1,2].map(k=>m.standSquare(k)),depth=[640,1550,2240]
   const squares=new Map(),wanted=[]
   let lastStamp=null,home=null
+  // Four squares share one buffer and one call.
+  const blocks=new Map()
+  function blockOf(q){
+   const i=q.i>>1,j=q.j>>1,key=q.layer+','+i+','+j;let b=blocks.get(key)
+   if(!b)blocks.set(key,b={key,layer:q.layer,squares:new Set,west:q.west-(q.i&1)*q.wide,south:q.south-(q.j&1)*q.deep,wide:2*q.wide,deep:2*q.deep,count:0,low:0,high:0,dirty:true})
+   b.squares.add(q);return b
+  }
+  function leave(q){
+   const b=blockOf(q);b.squares.delete(q);b.dirty=true
+   if(!b.squares.size){if(b.array){gl.deleteVertexArray(b.array);gl.deleteBuffer(b.buffer)}blocks.delete(b.key)}
+  }
+  function settle(b){
+   b.dirty=false;b.count=0;b.low=1e9;b.high=-1e9
+   for(const q of b.squares)if(q.count){b.count+=q.count;b.low=Math.min(b.low,q.low);b.high=Math.max(b.high,q.high)}
+   if(!b.count)return
+   const data=new Float32Array(b.count*16);let n=0
+   for(const q of b.squares)if(q.count){
+    data.set(q.data,n);const dx=q.west-b.west,dy=q.south-b.south
+    for(const end=n+q.data.length;n<end;n+=16){data[n]+=dx;data[n+1]+=dy}
+   }
+   b.buffer??=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
+   if(!b.array){b.array=gl.createVertexArray();gl.bindVertexArray(b.array);gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);places(b.buffer,0);gl.bindVertexArray(null)}
+  }
   function fill(q){
    const n=m.standFill(q.layer,q.i,q.j),fresh=sites().subarray(0,n*16),old=q.data
    q.stamp=lastStamp
@@ -781,10 +822,7 @@ globalThis.treeline=(()=>{
     if(data[o+13]<.97)undress(id)
    }
    q.low=low;q.high=high
-   if(n){
-    q.buffer??=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
-    if(!q.array){q.array=gl.createVertexArray();gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);places(q.buffer,0);gl.bindVertexArray(null)}
-   }
+   blockOf(q).dirty=true
    stamp++
   }
   const corners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
@@ -811,7 +849,7 @@ globalThis.treeline=(()=>{
       const key='3,'+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,{layer:3,i,j,west:metro.west+i*px,south:metro.south+j*py,wide:px,deep:py,stamp:null,count:0})
      }
     }
-    for(const [key,q] of squares)if(!keep.has(key)&&nearest(q,x,y)>(depth[q.layer]||1250)*scale+2.5*q.wide){if(q.array){gl.deleteVertexArray(q.array);gl.deleteBuffer(q.buffer)}squares.delete(key);stamp++}
+    for(const [key,q] of squares)if(!keep.has(key)&&nearest(q,x,y)>(depth[q.layer]||1250)*scale+2.5*q.wide){if(q.stamp!==null)leave(q);squares.delete(key);stamp++}
    }
    if(now!==lastStamp||moved){
     lastStamp=now;wanted.length=0
@@ -925,12 +963,12 @@ globalThis.treeline=(()=>{
    })
    submit(lists,x,y,mesh,'all')
    crowns(x,y,mesh,(dx,dy,c,o)=>{const h=c[o+3],s=h*K/Math.max(1,Math.hypot(dx,dy,c[o+2]-z));return seen(dx,dy,c[o+2]-z+h*.5,h*1.6)?s>big?0:s>mid?1:2:-1})
-   // Pictures of everything else, one call for each square.
+   // Pictures of everything else, one call for each block.
    gl.useProgram(card.program);lights(card,u)
    gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album)
    gl.uniform1f(card.at('switchAt'),low);gl.uniform1f(card.at('scale'),u.reach);gl.uniform1fv(card.at('layers[0]'),layers);gl.uniform4fv(card.at('extents[0]'),extents)
-   // Near squares first, so that hidden trees behind them cost nothing.
-   const row=[];for(const q of squares.values()){if(!q.count)continue;q.near=nearest(q,x,y);if(q.near<=(depth[q.layer]||1100)*u.reach)row.push(q)}
+   // Near blocks first, so that hidden trees behind them cost nothing.
+   const row=[];for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count)continue;q.near=nearest(q,x,y);if(q.near<=(depth[q.layer]||1100)*u.reach)row.push(q)}
    row.sort((a,b)=>a.near-b.near)
    for(const q of row){
     const mid=(q.low+q.high)/2
@@ -963,21 +1001,25 @@ globalThis.treeline=(()=>{
    return true
   }
   let poseKey=''
-  // Near maps take real models, the widest one takes pictures that face the sun.
+  // The closest map takes real models, the wider ones pictures that face the sun.
   function cast(level,v,east){
-   const use=level<2?caster:farCaster,at=use.at,push=Math.hypot(...v.slope),reach=v.wide*.71+(level<2?30:60)*(1+push)
-   gl.useProgram(use.program)
-   gl.uniform2f(at('corner'),0,0);gl.uniform1f(at('eastRatio'),east);gl.uniform1f(at('cameraZ'),v.z);gl.uniform4f(at('wind'),0,0,0,0)
-   gl.uniform2f(at('slope'),...v.slope);gl.uniform2f(at('zoom'),2/v.wide,1/v.tall)
-   if(level<2){
-    gl.uniform1i(at('posed'),0);gl.uniform1i(at('leaves'),LEAVES)
-    submit(gather(v.x,v.y,reach,(dx,dy,d,o)=>Math.max(Math.abs(dx),Math.abs(dy))>v.wide*.5+d[o+3]*(.5+push)?-1:level?4:2),v.x,v.y,use,'all')
-    crowns(v.x,v.y,use,(dx,dy,c,o)=>Math.hypot(dx,dy)>reach+c[o+3]?-1:level?2:1)
-   }else{
+   const push=Math.hypot(...v.slope),reach=v.wide*.71+(level<1?30:60)*(1+push)
+   const begin=({program,at})=>{
+    gl.useProgram(program)
+    gl.uniform2f(at('corner'),0,0);gl.uniform1f(at('eastRatio'),east);gl.uniform1f(at('cameraZ'),v.z);gl.uniform4f(at('wind'),0,0,0,0)
+    gl.uniform2f(at('slope'),...v.slope);gl.uniform2f(at('zoom'),2/v.wide,1/v.tall)
+   }
+   if(level){
+    const at=farCaster.at,n=Math.hypot(push,1);begin(farCaster)
     gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album);gl.uniform1i(at('cards'),CARDS)
     gl.uniform1fv(at('layers[0]'),layers);gl.uniform4fv(at('extents[0]'),extents);gl.uniform1f(at('reach_'),reach*1.1)
-    const n=push||1;gl.uniform2f(at('toward'),v.slope[0]/n||1,v.slope[1]/n)
-    for(const q of squares.values()){if(!q.count||nearest(q,v.x,v.y)>reach)continue;gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
+    gl.uniform3f(at('toward'),v.slope[0]/n,v.slope[1]/n,1/n)
+    for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count||nearest(q,v.x,v.y)>reach)continue;gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
+   }
+   if(level<2){
+    begin(caster);gl.uniform1i(caster.at('posed'),0);gl.uniform1i(caster.at('leaves'),LEAVES)
+    if(!level)submit(gather(v.x,v.y,reach,(dx,dy,d,o)=>Math.max(Math.abs(dx),Math.abs(dy))>v.wide*.5+d[o+3]*(.5+push)?-1:4),v.x,v.y,caster,'all')
+    crowns(v.x,v.y,caster,(dx,dy,c,o)=>Math.hypot(dx,dy)>reach+c[o+3]?-1:2)
    }
    gl.bindVertexArray(null)
   }
