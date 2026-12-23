@@ -387,7 +387,7 @@ globalThis.instruments=(()=>{
  }
  let shot=-2
  function draw(p){
-  const on=p.walk&&!panel&&!paused&&!s.trip&&!globalThis.godMode?.active
+  const on=p.walk&&!panel&&!paused&&(!s.trip||s.trip.suit)&&!globalThis.godMode?.active
   const screen=!!(on&&mode>=0&&pose?.[5]&&!(p.buildThird??s.third)&&!fieldcraft.placing&&!globalThis.garden?.walking)
   document.body.classList.toggle('instrumentOn',screen)
   const note=$('toolReason')

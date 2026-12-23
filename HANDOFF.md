@@ -1,6 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 220
+## Start here · Build 221
+
+- The ground view fades into the globe between 6.05 and 8.2 km and used to take the suit with it. Tools vanished earlier, at 320 m. `alpine.suitLayer` now draws the explorer and held tool over the orbital view, using `suitLayer` in `source/earth.cpp` for a small transparent raster. It saves and restores the engine state it borrows, so the retained ground stays valid.
+- `flightGrip` and `leanGear` in `source/camp.h` keep a tool or torch in hand in the fast flight pose. They pose it upright, then turn it with the body. `trail.wield(true)` rests the tool when the ground is out of reach.
+- Fast dive in `forge.soar` closes a fixed share of the remaining height each second. Orbit takes about 9 seconds and the 340,000 km limit about 15. Crater sizes for ordinary dives are unchanged. See [suit checks](docs/testing.md#suit-in-space-and-fast-dives).
+- Zig 0.13.0 also comes from PyPI: `pip download ziglang==0.13.0 --no-deps`, unzip the wheel and set `ZIG` for `source/forge.sh`.
+
+## Build 220
 
 - L3 + R3 (`bothSticks` in `controller.js`) and Shift + G call `godMode.swap()` to enter or leave God mode. R3 waits up to 110 ms for its partner. L3 stays immediate outside the survey, and the chord restores the sprint state it changed. The last power is kept per device in `perigee.godPower`.
 - With a disaster equipped, use casts it from above (`worldEvents.cast`). Up to eight meteors and bombs share one event through `sites`. Other disasters replace the running one. Every edit reports its cast number to `godMode.record`, so one undo restores a whole shower or fire. RB or R starts the earlier two-step lookout plan.
