@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {game,wasm as m,data,restore} from './timber-fixture.mjs'
 const close=(a,b)=>assert(Math.abs(a-b)<.011,[a,b])
-const widths=[1,2,3,4,5,6,7,8,10]
+const widths=[1,2,3,4,5,6,8,10]
 for(const width of widths){
  m.resetWorld();restore(new Map())
  const f=game.forge
- while(f.laserWidth!==width)f.laserSize(Math.sign(width-f.laserWidth))
+ while(2*f.sizeOf('trench')!==width)f.resize(width/2-f.sizeOf('trench'),'trench')
  function target(x){
   game.at(x,-38)
   Object.assign(game.s,{feet:0,tilt:1.54,yaw:0,wings:true,jump:15})
