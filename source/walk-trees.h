@@ -16,6 +16,7 @@ constexpr int modelCapacity=families*4096;
 Vertex models[modelCapacity];
 bool enabled,collecting,baking,reduced;
 int species;
+U stamp; // Changes with the retained list.
 bool personal(){return enabled&&params[128]&&!mapLens&&!surveyView;}
 API(walkGroups) int groupCount(){return groups;}
 API(walkModels) Vertex* modelsPtr(){return models;}

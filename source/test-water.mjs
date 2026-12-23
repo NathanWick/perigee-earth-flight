@@ -103,15 +103,16 @@ for(const h of [22,80,132,145]){
  let outer=0,inner=0,count=0
  for(let i=0;i<n;i++){
   const r=Math.hypot(v[i*4],v[i*4+1]),alpha=bits[16*i+15]
-  if(r>90){outer=Math.max(outer,alpha);count++}
+  if(r>90)count++
+  if(r>170)outer=Math.max(outer,alpha)
   if(r<25)inner=Math.max(inner,alpha)
  }
  if(h===145){assert.equal(n,0);continue}
  assert(n>500&&inner>=(h<100?18:10)&&inner<=(h>100?11:50))
- if(h===132)assert.equal(count,0) // alpha below one packed step is culled
+ assert(outer<=11,'the outer edge must fade out')
  console.log('waves',h,n,outer,inner,count)
 }
-// A shallow sightline sees the full 96 m skirt that was opaque in v43.
+// A shallow sightline sees the full 192 m skirt. Its rim was opaque in v43.
 c.set([7200,90,22,1,0,0,1.2,1,0,0,0,.4,.9165,0,.9165,-.4,0])
 m.render(512,360,1,0)
 {
@@ -122,7 +123,7 @@ m.render(512,360,1,0)
  for(let i=0;i<n;i++){
   const r=Math.hypot(v[i*4],.4*v[i*4+1]+.9165*v[i*4+2])
   const a=bits[16*i+15]
-  if(r>90){count++;max=Math.max(max,a)}
+  if(r>170){count++;max=Math.max(max,a)}
   if(r<25)near=Math.max(near,a)
  }
  console.log('Wave skirt at 22 m',count,max,near)

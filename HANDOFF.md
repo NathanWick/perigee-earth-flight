@@ -1,6 +1,22 @@
 # No Man’s Craft
 
-## Start here · Build 232
+## Start here · Build 234
+
+- Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
+- Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.
+- Moving water used to rebuild the ground out to the horizon every 96 ms in one frame. `source/water-pass.h` now resurveys the cached water samples in slices after each frame (`waterSlice`, called by `surveyWater` in `alpine.js`, 1.8 ms at most) and redraws a band only when its level moved visibly or has settled. A renderer that never calls it keeps the old behaviour. The solver and collision are untouched. `source/bench-events.mjs` measures eleven events; `--whole` shows the old cost.
+- `waterPause(mask)` in `source/drainage.h` freezes one kind of water without discarding it. The save format is unchanged, a paused event is saved as unfinished, and pauses themselves are never saved.
+- `public/event-watch.js` is the list of running events. Add a source with `eventWatch.add({id,name,active,detail,hold})`, or push it to `globalThis.eventSources` before the script loads. A held source must do no work, keep its state and not catch up later. Shared worlds cannot pause. Run `node source/test-water-pass.mjs` and `node source/test-event-watch.mjs`.
+- Animated waves reach 192 m in three levels of detail (`source/water.h`), and the water map in `public/flood.js` changes scale by itself. See `WATER_QA.md` and `source/test-water-reach.mjs`.
+
+## Build 233
+
+- `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
+- `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
+- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players keep the simple figure. Run `node source/test-figures.mjs`.
+- `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change. Run `node source/rest-shapes.mjs` as well.
+
+## Build 232
 
 - Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
 - The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
