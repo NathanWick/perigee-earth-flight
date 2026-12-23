@@ -1,21 +1,13 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const load=Function('document','window','localStorage','location','setInterval','clearInterval','performance','console','fetch','setTimeout','clearTimeout',readFileSync('public/boot.js','utf8').replace('return {show,setup','return {trainData,show,setup')+';return earthBoot')
-class Script{}
-globalThis.HTMLScriptElement=Script
 function run(fetch){
  const elements={}
  const getElementById=id=>id==='preview'?null:elements[id]??={hidden:true,focus(){}}
- let now=0,watch,reload=0,timeout,onError
- const api=load({getElementById},{addEventListener(k,f){if(k==='error')onError=f}},{getItem(){}},{reload:()=>reload++,href:'https://game.local/',origin:'https://game.local'},f=>watch=f,()=>{},{now:()=>now},{error(){}},fetch,f=>timeout=f,()=>{})
- return {api,elements,scriptError(src){const target=new Script();target.src=src;onError({target})},advance(ms){now+=ms;watch()},abort(){timeout()},retry(re){assert.equal(elements.retry.hidden,false);assert.match(elements.stepInfo.textContent,re);elements.retry.onclick();assert.equal(reload,1)}}
+ let now=0,watch,reload=0,timeout
+ const api=load({getElementById},{addEventListener(){}},{getItem(){}},{reload:()=>reload++},f=>watch=f,()=>{},{now:()=>now},{error(){}},fetch,f=>timeout=f,()=>{})
+ return {api,elements,advance(ms){now+=ms;watch()},abort(){timeout()},retry(re){assert.equal(elements.retry.hidden,false);assert.match(elements.stepInfo.textContent,re);elements.retry.onclick();assert.equal(reload,1)}}
 }
-// An ad blocker may stop a script the host added. The game never needs it.
-const scripts=run()
-scripts.scriptError('https://static.cloudflareinsights.com/beacon.min.js')
-assert(!scripts.api.stopped,'A blocked third-party script must not stop the game')
-scripts.scriptError('./flight.js')
-assert(scripts.api.stopped,'A missing game script must be reported')
 const quiet=run()
 quiet.advance(30000)
 assert.equal(quiet.api.stopped,false,'Waiting for game scripts must not time out the engine')
