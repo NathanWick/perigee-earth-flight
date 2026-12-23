@@ -17,6 +17,12 @@ const buggy=(()=>{
   switcher.textContent='Grapple suspension · '+(grapple?'On':'Off')
   $('truckRide').textContent=grapple?'Classic · Wheels reach down to hug the ground.':'Independent · Tires lift, compress and ride the bank.'
  }
+ // The pull on vehicles and loose parts, against that of the world they are in.
+ const worlds=[['Earth',1],['Mars',.378],['Moon',.165]],puller=typeof document!=='undefined'&&document.getElementById?.('vehicleGravity')
+ if(puller&&contacts)puller.onclick=()=>{
+  const i=(worlds.findIndex(([,k])=>Math.abs(k-contacts.pull)<.01)+1)%worlds.length
+  contacts.pull=worlds[i][1];puller.textContent='Vehicle gravity · '+worlds[i][0]
+ }
  if(switcher){switcher.onclick=()=>setGrapple(!grapple);display()}
  function setGrapple(on){
   grapple=!!on
@@ -208,7 +214,7 @@ const buggy=(()=>{
    !row.slice(1).every(n=>Number.isFinite(n)&&Math.abs(n)<1e7)))throw Error('Invalid vehicle record')
  }
  function restore(rows=[],driving=false){
-  validate(rows);parked.length=temporary.length=0
+  validate(rows);parked.length=temporary.length=0;globalThis.pieces?.clear()
   for(const [stored,lat,lon,feet,east,north,jump,mode,...data] of rows){
    const leveler=stored==='leveler'||stored==='tractor'&&!!(mode&32),kind=leveler?'leveler':stored
    const b={kind,roadster:kind==='roadster',ski:kind==='ski',tractor:leveler||kind==='tractor'||kind==='front',front:kind==='front',leveler,
@@ -781,7 +787,8 @@ const buggy=(()=>{
  // from the wreck and then bounces, rolls and lies still like anything else.
  function shed(q,b,names,push,speed){
   if(!names.length||typeof pieces==='undefined')return
-  const parent=frameOf(q,b,b.before||undefined),paint=paints[b.kind]||0xb8c0c4,parts=[],away=()=>Math.random()-.5
+  // Torn mounts and folding metal keep half of the speed.
+  const parent=frameOf(q,b,(b.before||[q.east,q.north,b.vz]).map(n=>n*.5)),paint=paints[b.kind]||0xb8c0c4,parts=[],away=()=>Math.random()-.5
   for(const name of names){
    if(lacks[b.kind]?.includes(name))continue
    const wheel=name.startsWith('wheel')?+name.slice(5):-1
@@ -791,7 +798,7 @@ const buggy=(()=>{
     velocity:[away()*1.5,side*(1.2+1.6*pace)+away()*1.4,(name==='hood'?2.6:1.1)*(.4+pace)],
     spin:[away()*3,wheel>=0?-Math.hypot(q.east,q.north)/.6*.6:away()*5-(name==='hood'?3:0),away()*3]})
   }
-  const bits=Math.min(5,Math.round(speed/6))
+  const bits=Math.min(3,Math.round(speed/8))
   for(let i=0;i<bits;i++)parts.push({shape:'shard',at:[2.5*-(push[0]||away()),1.2*-(push[1]||away()*2),.9+.5*Math.random()],size:.6+.8*Math.random(),paint:i%2?0x1b232c:paint,
    velocity:[away()*5,away()*5,1+2.4*Math.random()],spin:[away()*12,away()*12,away()*12]})
   pieces.split(parent,parts)
@@ -866,6 +873,17 @@ const buggy=(()=>{
     return {j:mass*(speed-Math.sqrt(Math.max(.04,speed*speed-spent))),free:9}
    }
    if(speed>2)tree(o,-nx,-ny,false,speed)
+  }
+  if(b.toppled&&speed>crumple.firm){
+   // A tumbling body strikes with whichever side comes first, roof included.
+   const v=toppledAxes(b).map(a=>a[0]*nx+a[1]*ny),bend=.9*(speed-crumple.firm)/(spec.stiff||21)
+   const at=[v[0],v[1]].map((n,i)=>-limit(n*2,-1,1)*(i?spec.width:spec.length)).concat(.95-limit(v[2]*2,-1,1)*.75)
+   const roof=Math.abs(v[2])>Math.max(Math.abs(v[0]),Math.abs(v[1])),side=crumple.faceOf(v[0],v[1])
+   if(roof)crumple.dent(b,at,v,Math.min(.6,bend),.8,1.2)
+   else crumple.fold(b,side,at,v,bend,.8)
+   shed(q,b,roof?[]:crumple.torn(b,side,side<2?at[1]:-at[0],speed),v,speed)
+   if(speed>13)crumple.of(b).dead=true
+   wrecked(q,b,dead)
   }
   if(b.toppled||speed<=crumple.firm)return stop()
   const slow=Math.min(speed,crumple.resist(spec,depth,!!o||hit.timber)*dt)
@@ -1398,14 +1416,15 @@ const buggy=(()=>{
   const spec=specs[b.kind],g=weight(),hurt=b.wreck,rolling=hurt?crumple.wheels(b)/4:1
   // Everything a tyre does has to fit inside its grip: pulling, braking and
   // cornering share one budget, and it shrinks with the weight on the wheels.
-  const hold=spec.grip*g*rolling
+  // Grapple suspension claws at the ground, so it still climbs mountainsides.
+  const hold=spec.grip*g*rolling*(b.grapple?1.8:1)
   b.gas=gas;b.before=[q.east,q.north,b.vz]
   b.steer=damp(b.steer,steering*(sport?.66/(1+speed*.041):.53/(1+speed*.047)),sport?17:9,dt)
   const brake=gas*along<0
   b.braking=brake||hand
   // The motors pull with their full force only at low speed. Power sets the
   // rest. On a slope the throttle first carries the weight up the hill.
-  const uphill=rig?g*rig.sf*Math.sign(gas):0
+  const uphill=g*(rig?rig.sf:b.pitch)*Math.sign(gas)
   const reach=gas<0?8:boost?spec.top:spec.cruise
   let pull=gas?Math.min(boost?hold:spec.ease+Math.max(0,uphill),spec.power*(boost?1:.62)/(spec.mass*Math.max(3,speed)),hold):0
   pull*=limit((reach-speed)/3,0,1)*Math.abs(gas)

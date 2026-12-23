@@ -33,9 +33,12 @@ const pieces=(()=>{
  // rate, all in the chart. The child starts with the motion of the spot it
  // sat on, plus its own kick. `born` runs once, as soon as it lies still, so
  // a piece can turn into any other actor there.
+ // Without a parent it starts at a place in the chart: north, east, up.
+ const nowhere={position:[0,0,0],velocity:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]]}
  function launch(parent,{shape,at=[0,0,0],velocity=[0,0,0],spin=[0,0,0],size=1,paint=0,style=0,axes,born}){
   const kind=shapes[shape]
   if(!kind||typeof physicalBodies==='undefined')return
+  parent??=nowhere
   const {cross}=physicalBodies,[f,r,u]=parent.axes
   const out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2])
   const arm=out(at),swing=cross(parent.spin||[0,0,0],arm),kick=out(velocity)
@@ -57,7 +60,10 @@ const pieces=(()=>{
   const e=(ground(x+.3,y,z)-ground(x-.3,y,z))/.6,n=(ground(x,y+.3,z)-ground(x,y-.3,z))/.6
   const steep=Math.hypot(e,n)>2,k=steep?1:1/Math.hypot(1,e,n)
   const before=q.v[2],old=[x,y]
-  const {hits,wall}=physicalBodies.rigid(q,dt,q.points,ground,steep?[0,0,1]:[-e*k,-n*k,k],q.kind.round?.5:.62,g)
+  const {hits,wall}=physicalBodies.rigid(q,dt,q.points,ground,steep?[0,0,1]:[-e*k,-n*k,k],q.kind.round?.5:.85,g)
+  // Light parts are slowed by the air, and all of them dig into soft ground.
+  const drag=Math.exp(-dt*(.5*Math.hypot(...q.v)/q.kind.mass+(hits.length?q.kind.round?.45:.9:0)))
+  for(let i=0;i<3;i++)q.v[i]*=drag
   if(wall){q.p[0]=old[0];q.p[1]=old[1];q.v[0]*=-.25;q.v[1]*=-.25}
   // Trunks and boulders turn it back.
   const reach=q.kind.reach*q.size*.7

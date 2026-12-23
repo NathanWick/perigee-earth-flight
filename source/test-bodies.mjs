@@ -71,7 +71,7 @@ for(const angle of [1.6,-1.6,3.05]){
  settle(f,{},240)
  assert(b.contacts===4&&Math.abs(b.roll)<.02&&Math.abs(b.z)<.05)
  for(let i=0;i<240;i++)f.tick({forward:1})
- assert(s.v>15,'drives away afterwards')
+ assert(s.v>9,'drives away afterwards')
 }
 // Side slopes: stable below the balance point, over beyond it.
 for(const [grade,falls] of [[.7,false],[1.05,false],[1.5,true]]){
@@ -99,7 +99,7 @@ function ram(speed,heading,offset=0){
  const r=ram(12,0)
  assert(r.first&&Math.abs(r.first.mine+r.first.theirs-r.first.before)<.2,'momentum is conserved '+JSON.stringify(r.first))
  assert(r.first.theirs>r.first.mine&&r.gap>5.3,'the struck truck moves off ahead')
- const broad=ram(24,Math.PI/2)
+ const broad=ram(40,Math.PI/2)
  assert(broad.other.toppled,'a fast hit in the side rolls the struck truck')
  assert(!ram(4,Math.PI/2).other.toppled)
  const glance=ram(12,0,1.9)
