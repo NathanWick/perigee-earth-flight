@@ -1501,6 +1501,19 @@ function toggleSettings(){
  if(!canToggleSettings())return
  menu(!paused,false,true)
 }
+// Start opens the main menu during ordinary play. Main menu commands would
+// replace an open wheel, map, trip or God mode, so those pause in Settings.
+function toggleMenu(){
+ // A wheel opened from the menu is part of it. Start leaves both.
+ if($('menu').open&&itemDial.active&&!settingsReturn){
+  itemDial.suspend()
+  menu(false)
+  return
+ }
+ if(!canToggleSettings())return
+ menu(!paused,false,!!(itemDial.active||panel||globalThis.godMode?.active||
+  typeof earthChart!=='undefined'&&earthChart.travelling))
+}
 window.addEventListener('keydown',e=>{
  if(!started||e.code!=='KeyP'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey||
     e.target.closest?.('textarea,input:not([type=range]):not([type=checkbox]),[contenteditable=true]'))return

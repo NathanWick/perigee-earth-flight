@@ -4,13 +4,17 @@
 
 - Saved Sound on starts on the first controller button as well as a key, click or tap. Pad buttons raise no DOM event, so `controller.js` calls `wakeAudio` on each press and release. Nothing is scheduled while the audio device is suspended. See `source/test-pad.mjs` and `source/test-sounds.mjs`.
 
+## Build 213
+
+- Start/Options opens the main menu (World, weather, Dev lab, Settings) on foot, at the helm and in the cabin. Repeat to resume, including from a World or Dev lab wheel opened inside the menu. Over a picker wheel opened during play (Crafting), the map, travel or God mode it still pauses in Settings, because main menu commands would replace what is underneath. P opens Settings everywhere. See `toggleMenu` in `public/flight.js` and `source/test-catalog.mjs`.
+
 ## Build 212
 
 - Adaptive resolution now settles. On a 60 Hz machine that missed frames at one scale and kept up at the next, it used to resize the canvas every few seconds indefinitely. Each step up is now a trial. A failed trial waits eight times longer before the next, up to 384 good windows. A menu or flight keeps the settled scale. `source/test-smooth.mjs` models slow GPU and software machines for four minutes each. Actual Windows hardware is unverified.
 
 ## Build 211
 
-- P or Start/Options opens Settings and pauses on foot, at the helm, in the cabin, during travel and on the map. Repeat to resume. Esc and Menu still open the main menu. On the map, O opens Places. Use the gear button on touch.
+- P (and Start/Options until build 213) opens Settings and pauses on foot, at the helm, in the cabin, during travel and on the map. Repeat to resume. Esc and Menu still open the main menu. On the map, O opens Places. Use the gear button on touch.
 - Wheels take input while simulation continues. Open Crafting, choose a category and pause during a recipe. Resume should restore the selection without confirming it. Check a moving ship and the travel camera for drift or jumps on resume. See `source/test-catalog.mjs` and `source/test-pad.mjs`.
 
 ## Build 210
