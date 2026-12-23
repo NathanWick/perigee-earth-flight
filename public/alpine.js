@@ -834,7 +834,8 @@ const alpine=(()=>{
      }
      // Maintain the water material under the low-altitude surface rings.
      // Let the native animated surface and underwater lighting take over.
-     // Terrain vertices carry live hydraulic coverage in alpha 240..255.
+     // Alpha 240..255 controls both chart overlays. A flooded basin
+     // keeps its native textured surface as the old channel submerges.
      // Neither survey may overwrite a dry crest as the camera backs up.
      float surveyWater=clamp((receiveSun*255.-240.)/15.,0.,1.);
      if(dist>48.&&immersion.x<.01&&surveyWater>0.){

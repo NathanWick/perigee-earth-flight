@@ -9,6 +9,8 @@
 
 - Solo shovel and laser sizes include 5 and 12 km. Regional previews sample the same radial weights as the native journal. `test-dig-volume.mjs` compares the actual change in bed height because water may cover a new excavation.
 
+- River overlay opacity follows the water rise above an edited bed, including on refined banks. Run `python source/test-basin-play.py http://127.0.0.1:3000/ /tmp/basin` to render the Colorado junction with Chromium WebGL.
+
 ## Build 196
 
 Build 196 keeps close branches in personal flight and uses per-tree distance through the canopy. Run `node source/test-walk-forest.mjs` and see the [flight checks](docs/testing.md#personal-flight-over-trees) for the height ranges and benchmark.

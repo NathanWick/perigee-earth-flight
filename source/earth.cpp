@@ -972,10 +972,17 @@ API(studioPixel) U studioPixel(float x,float y){
  return pack(sample.base+sample.diffuse*sat(dot(sample.normal,norm({-.58f,.43f,.69f}))));
 }
 // Only exposed silt alters the terrain pigment as the water recedes.
-float chartWater(runoff::Sample flow){
+float chartWater(float x,float y,runoff::Sample flow){
  // The survey owns unmodified rivers. On a solved shore it must not
  // paint water over the dam, exposed bed or a shallow wet/dry edge.
- return flow.depth<0?1:sm(.01f,.27f,flow.depth);
+ if(flow.depth<0)return 1;
+ float coverage=sm(.01f,.27f,flow.depth);
+ // The distance shader reconstructs the original channel on coarse
+ // triangles. A flooded excavation already has a textured free surface.
+ // Fade the surveyed ink as the water rises above the edited bed.
+ // Lift excludes the natural channel depth, even in a deep river.
+ if(flow.lift>.1f&&regions::near(x,y))coverage*=1-sm(.1f,12.f,flow.lift);
+ return coverage;
 }
 int siltBand(runoff::Sample flow){
  return flow.lift<-.05f&&flow.depth>=0&&flow.depth<.28f?1+int(mn(1.7f,-flow.lift)*100):0;
@@ -1146,7 +1153,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // Excavations can open below the original height field. The solver's
   // depth is above that exposed bed, never above the old cliff lip.
   float bed=f.depth<=0?v.bed:regional?v.column.rock:strata::cut(x,y)?terrainZ(x,y):v.bed;
-  v.water=f;v.z=bed+f.lift;v.cover=chartWater(f);
+  v.water=f;v.z=bed+f.lift;v.cover=chartWater(x,y,f);
   v.depth=level<5?(f.depth>=0?f.depth:waterDepth(x,y)):0;
  }
  if(paint){

@@ -226,6 +226,22 @@ springLake()
 // View the same excavated shoreline as the God-mode test at ground scale.
 // Render before, during and after the change so stale terrain caches fail.
 reset()
+// The high byte on distant terrain vertices encodes the opacity of
+// the survey overlay (240..255). Keep the natural channel readable,
+// then let the live surface cover it as the excavation fills.
+function channelOpacity(height){
+ const {start,data,rgba}=waterPass(-244160,346496,89+height)
+ let sum=0,count=0
+ for(let i=0;i<start;i+=4){
+  if(Math.abs(data[i])>180||Math.abs(data[i+1])>180)continue
+  const a=rgba[i+3]>>>24
+  if(a>=240){sum+=a-240;count++}
+ }
+ assert(count>100)
+ return sum/(15*count)
+}
+const heights=[1100,2600,4800]
+for(const h of heights)assert(channelOpacity(h)>.99,'Natural river at '+h)
 // Align the probe to a shared vertex on the 1 m and 2 m water grids.
 const bank=[-237824,357624]
 checkSurface(...bank,m.terrainLevel(...bank)+22,false)
@@ -235,6 +251,7 @@ checkSurface(...bank,m.terrainLevel(...bank)+22,false)
 advance(32)
 assert(m.waterDepth(...bank)>100)
 checkSurface(...bank,m.terrainLevel(...bank)+22,true)
+for(const h of heights)assert(channelOpacity(h)<.01,'Submerged channel at '+h)
 console.log('Regional impact has water geometry on the previously dry bank')
 
 // A moving front must occupy the same far cut in the fine wave mesh and

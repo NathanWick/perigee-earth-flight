@@ -61,7 +61,7 @@ Grid vertex(int x,int y,Grid parent){
    V sand=mix(rgb(0xe4cc94),rgb(0x549481),sat(f.depth*.086f+.33f*noise(x*.122f,y*.122f)));
    col=mix(col,sand,a*a*sm(0,.24f,f.depth)*sm(12,3,f.depth));
   }
-  parent.cover=mix(parent.cover,chartWater(f),k);
+  parent.cover=mix(parent.cover,chartWater(x,y,f),k);
   if(k>.5f)parent.edge=wetEdgeOf(p.ground,f);
   parent.local.z=mix(parent.local.z,z-d2/12742000,k);
   parent.p=terrainCam(parent.local);
@@ -181,7 +181,7 @@ RiverNode* riverNode(int x,int y){
   runoff::Bed column={v.bed,fresh?-1.f:v.channel};
   auto water=runoff::sample(x,y,&column);
   v.channel=column.channel;
-  v.z=v.bed+water.lift;v.cover=chartWater(water);
+  v.z=v.bed+water.lift;v.cover=chartWater(x,y,water);
   if(fresh||v.band!=siltBand(water)){
    v.ground=groundPaint(x,y,v.bed,1,0,water);v.band=siltBand(water);
   }
