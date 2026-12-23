@@ -1,12 +1,13 @@
 // Use real hand poses, snap candidates, world edits and journal replay.
 import assert from 'node:assert/strict'
+import {readFileSync as read} from "node:fs"
 import {game,frame,draw,wasm,data,restore,stems} from './timber-fixture.mjs'
 const g=game.joinery
 const dock=()=>game.$('hud').children.find(el=>el.id==='joinTools')
 const ghost=()=>Array.from(stems.slice(0,16))
 const near=(a,b)=>assert(Math.hypot(...g.sub(a,b))<.0011,JSON.stringify({a,b}))
 function aim(x,y){
- game.at(x,y-2)
+ game.s.yaw=0;game.at(x,y-2)
  game.s.feet=0;game.s.tilt=Math.atan2(1.72-.13,2)
  frame()
  return game.kit.target?.wood
@@ -135,3 +136,117 @@ for(const end of [0,1])for(const i of [0,1])for(const k of [-3,3])for(const j of
  }
 }
 console.log('Both ends, cut signs, tilted and rolled corners, straight splices and gaps passed')
+
+// An S bend with a reversal on the third board. Approach the open
+// end with the reticle near the middle of the board being carried.
+function moveBoard(x,y,yaw=0){
+ const [a,b]=game.local()
+ game.s.lon+=(x-a-2*Math.sin(yaw))/(6371000*Math.cos(33.31*Math.PI/180))
+ game.s.lat+=(y-b-2*Math.cos(yaw))/6371000
+ game.s.yaw=yaw
+ frame()
+}
+for(const nudge of [false,true]){
+ reset()
+ game.pad.using=true
+ const row=[board(-1.32,-34.64)]
+ for(const [x,y,yaw,steps] of [[0,-33.32,-90],[-1.32,-32,180,[3,-3]],[-2.64,-30.68,-90]]){
+  const held=board(5,-34.64,nudge?yaw:0,steps)
+  assert(game.kit.padMove(nudge))
+  frame()
+  const grip=game.kit.placementItem
+  const approach=nudge?0:yaw*Math.PI/180
+  moveBoard(x-(yaw===180?.08:0),y+(yaw===-90?.08:0),approach)
+  const p=row.at(-1).pose,q=ghost()
+  assert.match(dock().innerHTML,/Miter · 90°/)
+  assert.equal(game.kit.placementItem,grip)
+  near(g.mid(q),[x,y,.065])
+  near(g.miterCenter(p,1),g.miterCenter(q,0))
+  assert(!g.touching(p,q,-.002))
+  assert(game.kit.beamKey('joinPlace'))
+  assert(held.group.has(row[0]))
+  near(held.pose.slice(0,6),q.slice(0,6))
+  row.push(held)
+ }
+ draw()
+ reset(new Map(data))
+ const built=aim(-1.32,-34.64).group
+ assert.equal(built.size,4)
+ assert.equal(built.joints.length,3)
+ console.log('Alternating turns in '+(nudge?'nudge':'regular')+' placement survived save and replay')
+}
+
+// Slide the same held board through a splice, a side joint and a
+// corner. The preview is reversible and creates no intermediate edits.
+for(const nudge of [false,true]){
+ reset()
+ game.pad.using=true
+ const base=board(0,-34.64),held=board(5,-34.64)
+ assert(game.kit.padMove(nudge));frame()
+ const pickup=game.kit.placementItem,history=data.get('pg10:solo')
+ moveBoard(2.72,-34.64)
+ assert.match(dock().innerHTML,/Miter · Straight/)
+ near(g.mid(ghost()),[2.64,-34.64,.065])
+ moveBoard(.42,-34.22)
+ assert.match(dock().innerHTML,/Side face/)
+ near(g.mid(ghost()),[.42,-34.28,.065])
+ moveBoard(.68,-34.22)
+ near(g.mid(ghost()),[.68,-34.28,.065])
+ moveBoard(3,-33.32)
+ game.kit.padBuild('turn');frame()
+ moveBoard(1.32,-33.24)
+ assert.match(dock().innerHTML,/Miter · 90°/)
+ near(g.mid(ghost()),[1.32,-33.32,.065])
+ assert.equal(game.kit.placementItem,pickup)
+ assert.equal(data.get('pg10:solo'),history)
+ assert(game.kit.beamKey('joinPlace'))
+ assert(base.group.has(held))
+ assert(!g.touching(base.pose,held.pose,-.002))
+}
+console.log('Straight, sliding side and corner in one continuous grip passed')
+
+// Fresh stock and copies also have to snap on the first placement.
+const tap=key=>{dock().onclick({target:{closest:()=>({dataset:{key}})}});frame()}
+for(const copy of [false,true]){
+ reset()
+ game.pad.using=true
+ const base=board(0,-34.64)
+ if(copy)assert(game.kit.beamKey('KeyC'))
+ else{tap('build');tap('form-Plank')}
+ assert(game.kit.placing)
+ const before=data.get('pg10:solo')
+ game.s.tilt=Math.atan2(1.68,2)
+ moveBoard(copy?2.72:2.85,-34.64)
+ assert.match(dock().innerHTML,copy?/Miter · Straight/:/Bevel · 45°/)
+ const q=ghost()
+ near(g.miterCenter(base.pose,1),g.miterCenter(q,0))
+ near(g.miterNormal(base.pose,1),g.scale(g.miterNormal(q,0),-1))
+ assert.equal(data.get('pg10:solo'),before)
+ assert(game.kit.beamKey('joinPlace'))
+ assert.equal(base.group?.size,2,game.notice)
+ const placed=[...base.group].find(t=>t!==base)
+ near(q.slice(0,6),placed.pose.slice(0,6))
+}
+console.log('New plank to bevel and copy to splice joined directly without dropping')
+
+// Present each of the six board faces to every support face. Use a
+// rolled and sloped frame and an offset to exercise the contact search.
+const {faces,fits,outline}=Function(read('public/builder.js','utf8')+
+ ';return {faces:timberBoardFaces,fits:timberBoardFits,outline:timberBoardOutline}')()
+const fixed=tilted(1,3,36),stock=tilted(0,-3,19)
+for(const a of faces(g,fixed)){
+ for(const point of outline(g,fixed,a.id))
+  assert(Math.abs(g.dot(g.sub(point,a.c),a.n))<.00001)
+ for(const b of faces(g,stock)){
+  const n=g.scale(a.n,-1)
+  const from=[b.u,g.cross(b.n,b.u),b.n],to=[a.u,g.cross(n,a.u),n]
+  const rotate=v=>to.reduce((x,w,i)=>g.add(x,g.scale(w,g.dot(from[i],v))),[0,0,0])
+  const [raw]=g.transform([stock],b.c,g.add(a.c,g.scale(a.n,.04)),rotate)
+  const fit=fits(g,fixed,raw,stock,faces(g,raw)).find(f=>f.end===a.id&&f.heldEnd===b.id)
+  assert(fit,[a.id,b.id])
+  const [joined]=g.transform([stock],g.mid(stock),fit.center,g.rotation(fit.yaw,fit.tilt,fit.roll))
+  near(faces(g,joined)[b.id].n,n)
+  assert(g.touching(fixed,joined,.001)&&!g.touching(fixed,joined,-.002))
+ }
+}
+console.log('All 36 board face pairings and rolled contact highlights passed')

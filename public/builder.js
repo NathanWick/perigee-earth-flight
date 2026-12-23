@@ -130,6 +130,7 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
  let visible=false
  for(const q of poses)if(trace(q,joined?gold:color,!!plan&&plan.project!=='mill',!!joined))visible=true
  if(plan){
+  if(plan.boardFit)patch(timberBoardOutline(geo,plan.seat,plan.boardFit.end),plan.problem?color:mint,true)
   if(plan.face)patch(timberFaceOutline(geo,plan.face),plan.problem?color:mint,true)
   for(const joint of [plan.joint,plan.second])if(joint&&!plan.problem){
    const pt=project(joint)
@@ -464,9 +465,115 @@ function canSnapGroup(item){
  return !item.source.rig&&Math.hypot(...item.source.pose.slice(0,3).map((x,i)=>item.source.pose[i+3]-x))>.001
 }
 
+// Highlight only the face in contact, including the actual diagonal.
+function timberBoardOutline(g,p,id){
+ const [axis,side,up]=g.bounds(p).axes,cuts=g.miters(p)
+ return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
+  const end=id<2?id:+(a>0)
+  const y=p[6]*(id<2?a:id<4?id===2?-1:1:b)
+  const z=p[12]*(id<4?b:id===4?-1:1)
+  const run=(end?-1:1)*g.trim(p,cuts[end],y)
+  return g.add(g.at(p,end),g.add(g.scale(axis,run),g.add(g.scale(side,y),g.scale(up,z))))
+ })
+}
+
+// The two end faces, two narrow sides and two broad faces of the
+// actual board. The long edges can have different lengths after sawing.
+function timberBoardFaces(g,p){
+ const {axes:[axis,side,up],center}=g.bounds(p),cuts=g.miters(p)
+ const w=p[6],h=p[12],faces=[]
+ const offset=(v,n,d)=>g.add(v,g.scale(n,d))
+ const edge=(end,y)=>offset(offset(g.at(p,end),side,y),axis,(end?-1:1)*g.trim(p,cuts[end],y))
+ for(const i of [0,1]){
+  const n=g.miterNormal(p,i)
+  faces.push({id:i,cut:cuts[i],n,c:g.miterCenter(p,i),u:g.cross(up,n),v:up,
+   half:w*Math.hypot(1,g.slope(cuts[i])),width:h})
+ }
+ for(const s of [-1,1]){
+  const a=edge(0,s*w),b=edge(1,s*w)
+  faces.push({id:faces.length,n:g.scale(side,s),c:g.scale(g.add(a,b),.5),
+   u:axis,v:up,half:Math.hypot(...g.sub(b,a))/2,width:h})
+ }
+ for(const s of [-1,1]){
+  const n=g.scale(up,s)
+  faces.push({id:faces.length,n,c:offset(center,n,h),u:axis,v:side,
+   half:Math.hypot(...g.span(p))/2,width:w})
+ }
+ return faces
+}
+
+// Compare both flush fits in the support's frame. The centre of the
+// carried piece identifies which way its free end should point. Small
+// movements around the bisector should not flip a seated joint.
+function timberApproach(g,p,end,source,heldEnd,center,prior){
+ let best
+ for(const splice of [false,true]){
+  const fit=g.miterFit(p,end,source,heldEnd,splice)
+  const swing=Math.hypot(...g.sub(fit.center,center))
+  const score=swing-(prior?.splice===splice ? .08 : 0)
+  if(!best||score<best.score)best={...fit,swing,splice,score}
+ }
+ return best
+}
+
+// Score from the free hand pose on every frame, never from last frame's
+// snapped preview. Pulling away can then release a fit without a drop.
+function timberBoardFits(g,p,q,source,heldFaces,prior){
+ const {add,sub,scale,dot,cross}=g,results=[]
+ const {center,axes:[axis,,up]}=g.bounds(q)
+ for(const a of timberBoardFaces(g,p))for(const b of heldFaces){
+  const stay=prior?.end===a.id&&prior.heldEnd===b.id
+  const delta=sub(b.c,a.c),distance=Math.hypot(...delta)
+  if(distance>a.half+a.width+b.half+b.width+.5)continue
+  if(a.cut&&b.cut){
+   // The same bevel can accept either a turn or a splice. Choose the
+   // one whose free end is closest to where the player is holding it.
+   const reach=Math.min(.60,.12+p[6]+q[6])
+   if(distance>reach+(stay?.06:0)||Math.abs(dot(delta,a.v))>=a.width+b.width-.002)continue
+   const fit=timberApproach(g,p,a.id,source,b.id,center,stay&&prior)
+   results.push({...fit,score:distance*.56+fit.swing*.27-.1-(stay?.035:0)})
+   continue
+  }
+  // Align opposing planes with the smallest rotation. Keep the
+  // tangential offset so a board can slide along a wall or across a top.
+  const cosine=-dot(a.n,b.n)
+  const ends=a.id<2&&b.id<2
+  if(cosine<(ends?.68:.84))continue
+  const gap=dot(delta,a.n)
+  if(gap>(stay?.17:.105)||gap<-.14||dot(sub(center,a.c),a.n)<=0)continue
+  const k=cross(a.n,b.n)
+  const rotate=v=>{
+   const r=cross(k,v)
+   return add(add(v,r),scale(cross(k,r),1/(1+cosine)))
+  }
+  const u=rotate(b.u),v=rotate(b.v)
+  let shift=scale(a.n,-gap),joint=a.c
+  let valid=true
+  for(const [t,limit] of [[a.u,a.half],[a.v,a.width]]){
+   const extent=Math.abs(dot(t,u))*b.half+Math.abs(dot(t,v))*b.width
+   let d=dot(delta,t)
+   if(Math.abs(d)>limit+extent-.006){valid=false;break}
+   // Centre end joints and line up matching edges within easy reach.
+   if(ends||Math.abs(d)<Math.min(.065,limit*.5)){
+    shift=add(shift,scale(t,-d));d=0
+   }
+   joint=add(joint,scale(t,(Math.max(-limit,d-extent)+Math.min(limit,d+extent))*.5))
+  }
+  if(!valid)continue
+  const dest=add(add(b.c,shift),rotate(sub(center,b.c)))
+  const travel=Math.hypot(...sub(dest,center))
+  if(!ends&&travel>.55)continue
+  const [yaw,tilt,roll]=g.orient(source,rotate(axis),rotate(up),[source])
+  const mode=a.cut||b.cut?'Bevel · '+15*Math.abs(a.cut||b.cut)+'°':a.id<2?'End face':a.id<4?'Side face':'Flat face'
+  results.push({mode,center:dest,joint,yaw,tilt,roll,end:a.id,heldEnd:b.id,
+   score:Math.abs(gap)+travel*.3+(1-cosine)*.55-(stay?.035:0)})
+ }
+ return results
+}
+
 // Fit the actual cut surfaces, in the supporting timber's local frame.
 // A groove takes either the flat face or the narrow edge of a board.
-function timberCutFit(g,hit,q,flip=false,heldEnd){
+function timberCutFit(g,hit,q,flip=false,free){
  const t=hit.t,p=t.pose
  if(!p[12])return
  const {axes:[axis,side,up]}=g.bounds(p)
@@ -485,7 +592,19 @@ function timberCutFit(g,hit,q,flip=false,heldEnd){
  const end=hit.f>.5?1:0,step=g.miters(p)[end]
  const len=Math.hypot(...g.span(p)),slope=g.slope(step)
  if(!step||Math.abs(hit.f-end)*len>2*p[6]*Math.abs(slope)+.12)return
- return g.miterFit(p,end,q,heldEnd,flip)
+ if(free&&g.hasMiter(q)){
+  const joint=g.miterCenter(p,end),center=g.mid(free)
+  // A direct aim centred on the joint has no directional preference.
+  // Outside that small region use the end actually being offered.
+  if(Math.hypot(...g.sub(center,joint))>.25){
+   const distances=g.miters(free).map((k,i)=>k?Math.hypot(...g.sub(g.miterCenter(free,i),joint)):Infinity)
+   const heldEnd=distances[0]<=distances[1]?0:1
+   const fit=timberApproach(g,p,end,q,heldEnd,center)
+   if(!flip)return fit
+   return g.miterFit(p,end,q,heldEnd,!fit.splice)
+  }
+ }
+ return g.miterFit(p,end,q,undefined,flip)
 }
 
 // Follow only the contiguous row in the requested direction. A wall

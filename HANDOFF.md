@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 203
+## Start here · Build 204
+
+- Auto snap compares the six faces of the carried board with nearby boards in the free hand pose. Slide along a face, turn or pull away to reselect. Two miters choose the turn or splice nearest the hand. Flip fit reverses that choice. The highlight shows the supporting face. Join commits the preview.
+- For a four-piece S bend, cut the opposite angle on the far end of the third board. Run `node source/test-miter-fit.mjs` for a square, S bends in both modes, changing fits during one pickup, new planks, copies and all 36 face pairs. The snap uses existing move, copy and bind edits.
+
+## Build 203
 
 - Two 45° cut ends snap to a right angle by default. Aim at a bevel with Auto snap, bring the ends together in Nudge, or use Point to point with Snap ends. Flip fit chooses a straight splice in placement. Join fastens both seams when closing a square. Exact point picks and Snap Off still allow manual placement.
 - Hold Triangle or Y to nudge. Release, then hold again to toggle the camera for that pickup. A tap places the board. The usual walking camera preference stays unchanged.

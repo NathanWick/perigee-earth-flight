@@ -2006,10 +2006,10 @@ const fieldcraft=(()=>{
  // Keep the table a physical support. A workpiece placed here remains
  // independent of the furniture and can be picked up after every cut.
  const cuttingTable=t=>['craftTable','workTable','fieldTable'].includes(t?.item?.key)
- function cutPlacement(b,hit,heldEnd,near){
+ function cutPlacement(b,hit,free){
   if(!hit||vertical||b.kind>1||b.source?.rig||b.source?.hinge||!b.copy&&b.source===hit.t)return
   const t=hit.t,p=t.pose,q=b.pose||geo.pattern(b.kind||0,b.len,b.r,b.bark)[0]
-  let fit=timberCutFit(geo,hit,q,b.flipCut,heldEnd)
+  let fit=timberCutFit(geo,hit,q,b.flipCut,free)
   const bench=hit.point&&cuttingTable(t)&&counterAt(t,...hit.point)
   if(bench&&Math.abs(bench.z-hit.point[2])<.02){
    const {axes:[axis,,up]}=geo.bounds(p)
@@ -2018,19 +2018,23 @@ const fieldcraft=(()=>{
    const joint=geo.add(geo.mid(p),geo.scale(up,p[12]))
    fit={mode:'Cutting table',joint,center:geo.add(joint,geo.scale(up,q[12]||q[6])),yaw,tilt,roll}
   }
-  if(!fit)return
+  if(fit)return seatBoard(b,t,fit)
+ }
+ function seatBoard(b,t,fit,near){
+  const p=t.pose
   const {center:[x,y,base],yaw,tilt,roll,mode,joint}=fit
   const plan=planBuild(x,y,b,0,p,{yaw,tilt,roll,base})
   const index=b.group&&!b.single?shop.parts(b.source).indexOf(b.source):0
   if(!geo.touching(plan.poses[index],p,.004))return
-  if(mode==='Miter'){
+  if(fit.end!=null){
+   plan.boardFit=fit
    // Keep a nudge on its locked plane, including when an upper
    // course passes directly over a lower course.
    if(b.lock&&Math.abs(base-b.lock.base)>.002)return
    const others=near||supports().filter(u=>!lifted(u)&&!u.board&&Math.abs(u.pose[0]-x)<32&&Math.abs(u.pose[1]-y)<32)
    if(plan.poses.some(a=>others.some(u=>geo.touching(a,u.pose,-.002))))plan.problem=woodObstruction
-   plan.miter=fit
-   for(const u of others){
+   if(mode==='Miter')plan.miter=fit
+   if(plan.miter)for(const u of others){
     if(u===t)continue
     const second=shop.seatedMiter(plan.poses[index],u.pose)
     if(second&&Math.hypot(...geo.sub(second,joint))>.002){
@@ -2040,30 +2044,36 @@ const fieldcraft=(()=>{
   }
   return {...plan,mode,joint,support:t,seat:p,bench:mode==='Cutting table'}
  }
- // Nudge tracks the grabbed point, not the crosshair. Test the actual
- // ends before the rectangular wall sweep can push a bevel away.
- function nearbyMiter(b,plan,near){
-  if(snapMode!=='Auto'||b.pin||!geo.hasMiter(b.pose))return
-  const q=plan.poses[b.group?shop.parts(b.source).indexOf(b.source):0]
-  let best
-  for(const [i,k] of geo.miters(q).entries()){
-   if(!k)continue
-   const a=geo.miterCenter(q,i)
-   for(const t of near){
-    const p=t.pose
-    if(!geo.hasMiter(p))continue
-    for(const [end,step] of geo.miters(p).entries()){
-     if(!step)continue
-     const delta=geo.sub(a,geo.miterCenter(p,end)),d=Math.hypot(...delta)
-     if(d>Math.min(.6,.12+p[6]+q[6])||best&&d>=best.d)continue
-     // A board stacked on top is a separate course, not a corner.
-     if(Math.abs(geo.dot(delta,geo.bounds(p).axes[2]))>=p[12]+q[12]-.002)continue
-     const fit=cutPlacement(b,{t,f:end},i,near)
-     if(fit?.miter)best={d,fit}
-    }
-   }
+ // Search the actual moving solid before trying a crosshair snap.
+ // A re-grip, a copy and a controller rotation all use the same faces.
+ function boardPlacement(b,plan,near,source=b.pose){
+  if(snapMode!=='Auto'||b.pin||!source?.[12]||b.board||b.source?.rig||b.source?.hinge)return
+  const q=plan.poses[b.group&&!b.single?shop.parts(b.source).indexOf(b.source):0]
+  const center=geo.mid(q),radius=Math.hypot(...geo.span(q))/2+q[6]+q[12]+.65
+  const fits=[]
+  let faces
+  for(const t of near){
+   const p=t.pose
+   if(!p[12]||t.groove||t.rig||t.item||t.hinge||
+      Math.hypot(...geo.sub(center,geo.mid(p)))>radius+Math.hypot(...geo.span(p))/2+p[6]+p[12])continue
+   faces??=timberBoardFaces(geo,q)
+   const prior=preview?.support===t&&preview.boardFit
+   for(const fit of timberBoardFits(geo,p,q,source,faces,prior))fits.push({t,fit})
   }
-  return best?.fit
+  fits.sort((a,b)=>a.fit.score-b.fit.score)
+  let blocked
+  for(const {t,fit} of fits){
+   let match=fit
+   if(fit.mode==='Miter'&&b.flipCut){
+    match=geo.miterFit(t.pose,fit.end,source,fit.heldEnd,!fit.splice)
+    match.splice=fit.splice
+   }
+   const seated=seatBoard(b,t,match,near)
+   if(!seated)continue
+   if(!seated.problem)return seated
+   blocked??=seated
+  }
+  return blocked
  }
  function planBeam(x,y,b){
   openings.length=0
@@ -2078,8 +2088,12 @@ const fieldcraft=(()=>{
   const store=rackDrop(x,y,b)
   if(store)return store
   const aim=geo&&!b.nudge&&!fine&&!b.lock&&!b.project&&!b.room&&(!b.group||b.single)&&!b.board&&!(b.kind>2)&&snapMode==='Auto'?buildAim(x,y,b):null
-  const fitted=cutPlacement(b,aim?.hit)
-  if(fitted)return fitted
+  // Let the free pose choose the joint even if the aiming ray crosses
+  // a different cut. Keep deliberate workshop and groove targeting.
+  if(aim?.hit&&(aim.hit.t.groove||cuttingTable(aim.hit.t))){
+   const fitted=cutPlacement(b,aim.hit)
+   if(fitted)return fitted
+  }
   let plan=coursePlan(b,placement(x,y,b,aim))
   if(courseChoice&&(courseChoice.item!==b||courseChoice.rail!==plan.course))courseChoice=null
   const wall=wallOpening(b,plan)
@@ -2472,8 +2486,10 @@ const fieldcraft=(()=>{
    const dz=groundLift(plan.poses,settle)
    if(dz>.0005||settle&&dz<-.0005&&dz>=-.16)plan=move(X,Y,plan.base+dz)
   }
-  const miter=nearbyMiter(b,plan,near)
-  if(miter)return miter
+  const contact=boardPlacement(b,plan,near)
+  if(contact)return contact
+  const cut=cutPlacement(b,aim?.hit,plan.pose)
+  if(cut)return cut
   // Stay at the original height. Only the very end of a rail can
   // attract a post. Do not recenter on the cursor or stack on a wall.
   if(b.nudge){
@@ -2547,6 +2563,20 @@ const fieldcraft=(()=>{
    let shape=b.pose||geo.pattern(b.kind||0,b.len,b.r,b.bark)[0]
    if(b.orient)shape=geo.transform([shape],geo.mid(shape),[0,0,0],geo.rotation(b.orient.yaw,b.orient.tilt,b.orient.roll))[0]
    const fit=betweenPosts(x,y,b,null,shape,near,aim)
+   if(fit)return fit
+  }
+  // A new board or copy has no prior pickup pose. Try the same free
+  // position as ground placement before a ray hit promotes it to a stack.
+  if(geo&&!fine&&!vertical&&!b.board&&(!b.group||b.single)&&snapMode==='Auto'&&
+     (b.copy&&b.pose?.[12]||!b.source&&b.kind===1)){
+   const source=b.pose||geo.pattern(1,b.len,b.r,b.bark)[0]
+   const {X,Y,dir}=beamTarget(x,y,b)
+   const yaw=b.copy?(pad.using?(s.yaw-b.turnStart)*360/tau:0):pad.using?s.yaw*360/tau:dir*22.5
+   const pin=b.orient||{yaw,tilt:0,roll:0}
+   const base=b.copy?geo.mid(source)[2]:foot(X,Y)+source[12]
+   const raw=planBuild(X,Y,b,0,null,{...pin,base})
+   const near=supports().filter(t=>!t.board&&Math.abs(t.pose[0]-X)<32&&Math.abs(t.pose[1]-Y)<32)
+   const fit=boardPlacement(b,raw,near,source)||cutPlacement(b,aim?.hit,raw.pose)
    if(fit)return fit
   }
   const target=surfaceFit(b,aim)
@@ -2656,8 +2686,8 @@ const fieldcraft=(()=>{
   lifted.problem=checkFootprint(lifted,b)
   return lifted
  }
- function beamAt(x,y,b,shift){
-  let dir=vertical?16:fine?fine.yaw/22.5:Math.round(s.yaw*16/tau)&15
+ function beamTarget(x,y,b){
+  const dir=vertical?16:fine?fine.yaw/22.5:Math.round(s.yaw*16/tau)&15
   const d=Math.max(s.swim?.9:1.45,Math.min(s.swim?2.85:buildReach(),(s.swim?.46:1.68+(s.wings?s.jump||0:0))/Math.tan(Math.max(.12,s.tilt||0))))
   let X=fine?fine.x:Math.round((x+Math.sin(s.yaw)*d)*100)/100,Y=fine?fine.y:Math.round((y+Math.cos(s.yaw)*d)*100)/100
   if(!fine&&!s.swim&&typeof timberFootAim==='function'){
@@ -2668,6 +2698,10 @@ const fieldcraft=(()=>{
     Y+=(foot.y-Y)*foot.weight
    }
   }
+  return {X,Y,dir}
+ }
+ function beamAt(x,y,b,shift){
+  let {X,Y,dir}=beamTarget(x,y,b)
   let seat=null,support=null,best=Infinity,contact
   if(shift){X+=shift[0];Y+=shift[1]}
   const aimX=X,aimY=Y
@@ -2823,6 +2857,7 @@ const fieldcraft=(()=>{
    if(moving?.lock)moving.lock={base:fine.base+fine.raise/100,yaw:fine.yaw,tilt:fine.tilt,roll:fine.roll}
    if(moving?.grip){
     startGrip(moving,fine)
+    moving.grip.started=true
     moving.orient={...moving.grip.angles,post:fine.post}
    }
    fine=null;preview=null;drawer='';return true}
@@ -3431,7 +3466,7 @@ const fieldcraft=(()=>{
   }
   // R3/J can arrive before the next render. Seed its candidates now.
   if(!copy){buildCamera=null;lastSnap=hoverPosts=null;preview=planBeam(...alpine.local(s),moving)}
-  notify(copy?'Aim to place a copy · Original stays put':nudge?'Nudge · Height locked · Slide an end to a post':pad.using?pad.legend((moving.group?moving.group.size+' pieces · ':'')+'RT place · B cancel'):'Drag to move · Cancel puts it back')
+  notify(copy?'Aim to place a copy · Original stays put':nudge?'Nudge · Height locked · Slide faces together':pad.using?pad.legend((moving.group?moving.group.size+' pieces · ':'')+'RT place · B cancel'):'Drag to move · Cancel puts it back')
   return true
  }
  function beamKey(k,dragLoose=false){
@@ -3559,8 +3594,8 @@ const fieldcraft=(()=>{
    }
    const join=!next.bench&&(k==='joinPlace'||!!moving?.pin||next.attached)
    if(join&&(!next.support||next.support!==preview?.support||
-    (next.miter||preview?.miter)&&(next.miter?.end!==preview?.miter?.end||
-     next.miter?.heldEnd!==preview?.miter?.heldEnd||next.other!==preview?.other))){notify('Aim at the joint again');return true}
+    (next.boardFit||preview?.boardFit)&&(next.boardFit?.end!==preview?.boardFit?.end||
+     next.boardFit?.heldEnd!==preview?.boardFit?.heldEnd||next.boardFit?.angle!==preview?.boardFit?.angle||next.other!==preview?.other))){notify('Aim at the joint again');return true}
    // Releasing a prebuilt part in its original slot keeps its fastenings.
    // Do not replace it with a loose body or add a no-op to the journal.
    if(!join&&(moving?.source?.stock||moving?.nudge)&&!moving.copy&&next.pose&&
@@ -5340,7 +5375,7 @@ const fieldcraft=(()=>{
     fine[axis]=angle>max?axis==='tilt'?-max+45:45:angle
     fine.mode='';preview=null;return
    }
-   if(!fine&&preview?.support&&snapModes(item).includes('Corner')){
+   if(!fine&&preview?.support&&!preview.boardFit&&snapModes(item).includes('Corner')){
     snapMode=preview.mode==='Corner'?'Stack':'Corner'
     preview=null;return
    }
@@ -5555,6 +5590,7 @@ const fieldcraft=(()=>{
    if(preview.posts)hint=preview.short?'One end · '+(preview.fit-item.len).toFixed(2)+' m short':preview.over?'Trim '+((item.len-preview.fit)/2).toFixed(2)+' m per end':'Between posts · '+preview.fit.toFixed(2)+' m'
    if(gamepad&&s.wings&&!fine&&!preview.snap&&!outOfView)hint=pad.legend('Hold A / B · Fly ↑ ↓')
    if(item.nudge&&!fine&&!item.lock&&!outOfView)hint=gamepad?'Right stick · Slide':'Drag to slide'
+   if(preview.boardFit&&!preview.miter)hint=preview.mode+' · Slide to adjust'
    if(preview.miter)hint='Miter · '+(preview.miter.angle?preview.miter.angle+'°':'Straight')
    if(item.nudge&&gamepad&&!fine&&!outOfView)hint+=pad.legend(' · Hold Y for '+(selectionView()?'1st':'3rd')+' person')
    if(fine?.stickGrip)hint='Turn '+Math.round(fine.yaw)+'° · Tilt '+Math.round(fine.tilt)+'°'
