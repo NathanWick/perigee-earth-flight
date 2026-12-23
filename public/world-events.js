@@ -536,7 +536,23 @@ globalThis.worldEvents=(()=>{
   q.time=q.kind===1?-q.duration:q.kind===2?q.time:q.quick?-.6:-2.5
   orient(q,x,y)
  }
+ // While suspended the strike keeps its clock and leaves the scene. A storm
+ // returns its own weather, so nothing of it is drawn or simulated.
+ let suspended=false,shelved=null
+ function hold(on){
+  if(on===suspended)return
+  suspended=on
+  if(on){
+   shelved=s.eventStorm||null
+   if(shelved)delete s.eventStorm
+   alpine.hydro()?.eventPose?.(0,0,0,0,0,0,0,0,0)
+  }else if(shelved){
+   if(event)s.eventStorm=shelved
+   shelved=null
+  }
+ }
  function stop(){
+  shelved=null
   staged.length=0
   queued=target=null
   if(!event)return
@@ -590,10 +606,11 @@ globalThis.worldEvents=(()=>{
  function step(actor,seconds,jump=false){
   // A jump carries an existing strike through impact exactly once. It
   // must never spawn new ambient strikes over the skipped interval.
-  if(!event){if(!jump)ambient(actor,seconds);seconds=0}
+  if(!event){if(!jump&&!suspended)ambient(actor,seconds);seconds=0}
   const main=event
   if(!main)return
   if(actor!==main.actor||(actor.body||0)!==(globalThis.groundId||0)||actor.trip||!actor.walk&&!main.onMap||room||main.wild&&globalThis.fieldSession)return stop()
+  if(suspended)return
   const m=alpine.hydro(),[x,y]=alpine.local(actor)
   const groups=main.sites?[main,...main.sites]:[main]
   if(main.sites)m.eventPose(0,0,0,0,0,0,0,0,0)
@@ -1078,7 +1095,7 @@ globalThis.worldEvents=(()=>{
  }
  function atmosphere(p){
   const q=event
-  if(!q||!p.walk||p.mirror||!p.basis)return
+  if(!q||suspended||!p.walk||p.mirror||!p.basis)return
   if(!q.sites&&q.kind!==2&&!q.shower&&!q.children?.length)return vapor(p,q)
   const layers=[]
   for(const site of q.sites?[q,...q.sites]:[q]){
@@ -1264,5 +1281,5 @@ globalThis.worldEvents=(()=>{
    if(event.kind===1)return event.time<0?'Meteor incoming':'Meteor impact'
    return names[event.kind-1]
   },
-  get canStage(){return !!canStage()},guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get planning(){return !!staged.length},options:()=>staged.length?names.slice(0,2):names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,refusal,arrival,lookout,marker,atmosphere,step,stop,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return event?.kind===1&&event.aim},get watchingBlast(){return event?.kind===2&&event.aim}}
+  get canStage(){return !!canStage()},guide,exposure,kick,back,tune,clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get planning(){return !!staged.length},options:()=>staged.length?names.slice(0,2):names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,refusal,arrival,lookout,marker,atmosphere,step,stop,hold,get radius(){return radius()},get locked(){return !!target},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return !suspended&&event?.kind===1&&event.aim},get watchingBlast(){return !suspended&&event?.kind===2&&event.aim}}
 })()

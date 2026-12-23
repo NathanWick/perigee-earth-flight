@@ -357,7 +357,7 @@ globalThis.atmosphere=(()=>{
   }
  }
  function step(dt,q,m=here()){
-  if(!(dt>0&&Number.isFinite(dt))||globalThis.groundId||shared()||!m?.soilAt)return
+  if(!(dt>0&&Number.isFinite(dt))||globalThis.groundId||shared()||globalThis.eventWatch?.held('clouds')||!m?.soilAt)return
   load()
   const start=a.time,end=a.time+=dt,utc=clock()
   lastTime=q?.time
@@ -464,7 +464,7 @@ globalThis.atmosphere=(()=>{
   aimed=null
   load()
   const god=!!p.godSurvey
-  if(p.body||!god&&!p.film&&(p.mirror||p.tune)||p.swim||!p.basis||shared()||globalThis.groundId||
+  if(globalThis.eventWatch?.held('clouds')||p.body||!god&&!p.film&&(p.mirror||p.tune)||p.swim||!p.basis||shared()||globalThis.groundId||
      p.noClouds||typeof trials!=='undefined'&&trials.noClouds)return
   const t=now(p),night=p.sun?.[2]<-.04
   const size=Math.min(1,820/w,480/h),W=Math.round(w*size),H=Math.round(h*size)
@@ -610,6 +610,6 @@ globalThis.atmosphere=(()=>{
   }
   if(a.flows.length)labels.push('Runoff')
  }
- return {appendActivity,get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
+ return {appendActivity,get active(){return a.clouds.length},get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,visible}}}
 })()
