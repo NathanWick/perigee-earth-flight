@@ -1783,7 +1783,7 @@ const alpine=(()=>{
    gl.uniform1f(clarity,p.shipView?smooth(100,1600,p.h):0)
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey?-1:+(p.aerial!==false))
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
-   gl.uniform2f(immersion,p.diveView?-1:p.swim?Math.max(0,p.dive+p.h-config[2]):0,p.time)
+   gl.uniform2f(immersion,p.diveView?-1:p.swim?Math.max(0,p.dive+p.h-config[2]):0,config[3])
    gl.uniform3f(solarRay,config[171],config[172],config[173])
    const day=config[174]+.42*config[245],dusk=config[179]
    gl.uniform2f(slope,config[209],config[210])
@@ -1944,7 +1944,7 @@ const alpine=(()=>{
   if(!m||p.body||p.mirror||p.h>=10500||p.h<=1280||typeof giants==='undefined')return
   if(p.h<3600)return latestTitan
   const [x,y]=local(p)
-  config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])
+  config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])
   config[20]=1;config[21]=height(p);config[241]=x-config[0];config[242]=y-config[1]
   giants.frame(p,x,y)
   if(!config[252])return
@@ -2141,6 +2141,18 @@ const alpine=(()=>{
  }
  const poseSize=47
  // One camera and pose for both the Earth scene and the other worlds.
+ // The engine keeps time in single precision. Hours of play, a fast
+ // flight or a friend's clock can carry the game clock past the point
+ // where one frame is too small to count, and then every animal stops.
+ // Hand it a clock that starts again every 64 territory rounds (240 s
+ // each). Everyone in a crew gets the same start from the same clock.
+ let clockStart=0
+ function engineClock(time){
+  const span=64*240
+  const start=Number.isFinite(time)?Math.floor(time/span)*span:0
+  if(start!==clockStart&&m.clockBase){clockStart=start;m.clockBase(start)}
+  return time-clockStart
+ }
  function pilotPose(p){
   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
   avatar.fill(0)
@@ -2320,7 +2332,7 @@ const alpine=(()=>{
   const old=config.slice()
   const [east,north,a,b,c]=chart(p)
   const [e,n]=p.mountPose?fromBasis(p.basis,p.mountPose.center):[x,y]
-  config.set([a,b,p.h,p.time,0,-1,p.fov,...p.basis.flat(),mode,e,n,p.ship?.yaw??s.yaw,1,p.datum,p.clearance||0])
+  config.set([a,b,p.h,engineClock(p.time),0,-1,p.fov,...p.basis.flat(),mode,e,n,p.ship?.yaw??s.yaw,1,p.datum,p.clearance||0])
   config.set([a+e/c,b+n,+!!mode,...worldRGB(p.body).map(t=>t*255),c,mode===1?height({...p.ship,body:p.body}):0],112)
   if(p.mountPose)config.set([...p.mountPose.center,...p.mountPose.body.flat()],100)
   config[170]=config[180]=config[182]=config[248]=0
@@ -2358,7 +2370,7 @@ const alpine=(()=>{
   // The horizon drops away with height, so the Sun sets later up here.
   const light=sun[2]+Math.sqrt(p.h*(2*R+p.h))/(R+p.h)
   avatar.fill(0)
-  config.set([0,0,1.72+(pose.off?.[2]||0),p.time,0,-1,p.fov,...p.basis.flat(),0,0,0,0,1,0])
+  config.set([0,0,1.72+(pose.off?.[2]||0),engineClock(p.time),0,-1,p.fov,...p.basis.flat(),0,0,0,0,1,0])
   config[118]=config[180]=config[181]=config[182]=config[192]=config[248]=0
   config[128]=1;config[129]=p.speed;config[144]=earthBoot.state.level
   config.set([1,...sun,smooth(-.096,.122,light),0,...unit([sun[0],sun[1],Math.max(mix(.11,-1,space),sun[2])]),(1-smooth(0,.157,Math.abs(sun[2])))*(1-space)],170)
@@ -2455,7 +2467,7 @@ const alpine=(()=>{
   m.treeRange?.(reach('treeRange',1))
   globalThis.garden?.draw(m,p,x,y)
   m.distanceHaze?.(p.godSurvey?2:p.shipView?(p.aerial===false?4:3):+(p.aerial!==false),+!!p.mapPose)
-  config.set([x,y,p.h,p.time,p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
+  config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),+!!p.ship,shift[0],shift[1],p.ship?.yaw||0])
   const dx=x-config[0],dy=y-config[1]
   config[243]=+(config[241]!==Math.fround(dx)||config[242]!==Math.fround(dy))
   config[241]=dx;config[242]=dy
@@ -2599,7 +2611,7 @@ const alpine=(()=>{
   if(p.submarine&&m.playerPose){
    // Light a wreck from the same vessel the player takes there.
    const a=p.submarine
-   avatar.set([5,a.x,a.y,a.z,1,a.yaw,0,0,0,p.time*4,1,1,0])
+   avatar.set([5,a.x,a.y,a.z,1,a.yaw,0,0,0,config[3]*4,1,1,0])
   }
   // Peer coordinates originate at the player. The renderer adds the
   // final camera origin, including chase distance and collision shortening.

@@ -91,8 +91,15 @@ function frame(x,y,dt=.3){
  m.render(480,272,1,0)
  assert(m.triangles()<333333)
 }
-function talk(x,y){
+// Rangers stroll a few steps from their post. Walk up to the one there.
+function approach(x,y){
  frame(x,y)
+ const near=(a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)
+ const post=trail.sites().filter(o=>o.kind>=4).sort(near)[0],them=trail.people().find(o=>o.kind===post?.kind)
+ if(them)frame(them.x+(x-them.x)*.3,them.y+(y-them.y)*.3)
+}
+function talk(x,y){
+ approach(x,y)
  assert(trail.key('KeyF'),'no giver '+x+','+y);$('takeJob').onclick()
 }
 frame(0,0)
@@ -140,7 +147,7 @@ assert(!q.ready)
 s.jump=5;assert(!trail.key('KeyF'));s.jump=0
 assert(trail.key('KeyF'))
 assert(q.ready&&q.note.includes('652 m'))
-assert.equal(trail.aim(q,0,1550).x,6.8)
+{const home=trail.aim(q,0,1550);assert(Math.hypot(home.x-6.8,home.y+1)<3.5,'the ranger strolled too far from the post')}
 talk(6,0);assert.equal(stowed,6)
 talk(-4,5);q=trail.state.quest
 assert.equal(q.job,1)
@@ -165,14 +172,21 @@ assert(q.ready,log)
 assert(!trail.readAnimals().some(o=>o.id===id))
 talk(-4,5)
 assert.equal(stowed,9)
-trail.key('Digit2');frame(2.65,4.1);trail.action();frame(2.65,4.1,.22)
+trail.key('Digit2');frame(2.65,4.1)
+// Rangers take short walks and a dog may be in the way. Try each side.
+for(const a of [0,.5,1,1.5]){
+ const mira=trail.people().find(o=>o.name==='Mira'),x=mira.x-1.7*Math.sin(a*Math.PI),y=mira.y-1.7*Math.cos(a*Math.PI)
+ s.yaw=a*Math.PI;frame(x,y,.6);trail.action();frame(x,y,.22)
+ if(log.includes('Mira'))break
+}
+s.yaw=0
 assert(log.includes('Mira')&&log.includes('HP'),log)
 console.log('Wild deer defeated, ranger hit, armor equipped, three quests returned, rewards '+stowed)
 assert.equal(m.worldRevision(),before)
 assert.deepEqual(trail.state.done,[1,1,1])
 // The same reserve exists with or without a job. Reuse an existing herd.
 function alternate(x,y){
- frame(x,y);assert(trail.key('KeyF'));assert(!$('otherJob').hidden)
+ approach(x,y);assert(trail.key('KeyF'));assert(!$('otherJob').hidden)
  $('otherJob').onclick();$('takeJob').onclick()
  return trail.state.quest
 }
