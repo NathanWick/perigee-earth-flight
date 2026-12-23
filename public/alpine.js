@@ -840,7 +840,12 @@ const alpine=(()=>{
      float surveyWater=clamp((receiveSun*255.-240.)/15.,0.,1.);
      if(dist>48.&&immersion.x<.01&&surveyWater>0.){
       vec3 water=drainage(world.xy,width,false,pdx,pdy);
-      float river=water.x*surveyWater;
+      // Keep the survey for unresolved streams and the bank itself.
+      // Where several terrain samples fit between here and the bank,
+      // reveal the same shaded surface on both sides of a river mouth.
+      float footprint=max(width,dist*.012);
+      float interior=smoothstep(.5,3.,-water.y/footprint);
+      float river=water.x*surveyWater*(1.-interior);
       vec3 stream=streamTint(water.y,grain);
       col=mix(col,mix(stream,haze,fog),river*.94*smoothstep(48.,118.,dist));
      }

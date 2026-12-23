@@ -1,6 +1,8 @@
 """Render a Colorado River impact from several player viewpoints with WebGL."""
 from pathlib import Path
 import sys
+from statistics import mean
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:3000/'
@@ -47,11 +49,25 @@ with sync_playwright() as pw:
         page.evaluate('args=>overBasin(...args)',[-244250,346500,h,angle,yaw])
         page.screenshot(path=out/f'basin-{h}.png')
         print(h,errors,flush=True)
+    page.evaluate("overBasin(-242500,343400,2300,1.12,1.1)")
+    page.screenshot(path=out/'basin-mouth.png')
     page.evaluate("""()=>{
       overBasin(-244250,346500,12,.2,3.14)
       Object.assign(s,{jump:0,wings:false,swim:true,dive:3,tilt:-.18})
       draw();draw()
     }""")
     page.screenshot(path=out/'basin-dive.png')
+    # Compare patches either side of the former seam at the same
+    # distance. Five-pixel contrast distinguishes texture from fog.
+    with Image.open(out/'basin-2600.png') as view:
+        pixels=view.load()
+        def patch(left):
+            values=[(pixels[x,y][1],pixels[x+5,y][1])
+                    for y in range(208,340) for x in range(left,left+119)]
+            return mean(a for a,b in values),mean(abs(a-b) for a,b in values)
+        lake,channel=patch(245),patch(540)
+        print('Lake and channel brightness and contrast',lake,channel)
+        assert abs(lake[0]-channel[0])<12
+        assert min(lake[1],channel[1])>.45*max(lake[1],channel[1])
     assert page.evaluate("alpine.accelerated")
     assert not errors,errors
