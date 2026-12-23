@@ -393,6 +393,7 @@ const pad=(()=>{
    wheel.setAttribute('aria-label','Quick actions')
    modifier=null;releaseChoice=false
   }
+  globalThis.fixDesk?.endTalk?.()
   utilityTap=shapeTap=false
   searchAt=null
   if(keyboardWheel)press?.clear()
@@ -485,6 +486,11 @@ const pad=(()=>{
   }
   const command=direct?{action:direct,kind}:choice.dataset,reason=locked(command.action)
   if(reason){notify(reason);return true}
+  // A voice note is spoken and sent from the dial itself.
+  if(command.action==='fix'&&globalThis.fixDesk?.talk?.()){
+   dwelling=holdSource=null;press?.clear();wheel.dataset.filling=''
+   remember('fix');return true
+  }
   if(!direct&&switches.has(command.action))return quickSetting()
   remember(command.action)
   closeWheel();ready=false
@@ -574,6 +580,9 @@ const pad=(()=>{
    prepareWheel()
    if(menu)showModifier(menu,true,true)
    else{keyboardWheel=true;layoutWheel(wheel)}
+  }else if(globalThis.fixDesk?.talking){
+   const key={Enter:'send',NumpadEnter:'send',Escape:'cancel',Backspace:'cancel',Tab:'cancel',KeyT:'edit',KeyN:'new'}[k]
+   if(key&&!e.repeat)fixDesk.talkKey(key)
   }else if(modifier&&k==='KeyQ'){
    if(!e.repeat)confirmKey()
   }else if(!modifier&&(k==='Slash'||k==='KeyF')){
@@ -603,14 +612,14 @@ const pad=(()=>{
   chooseIndex(index)
   return true
  }
- wheel.onpointermove=e=>{if(keyboardWheel&&e.pointerType!=='touch')pointAtWheel(e)}
+ wheel.onpointermove=e=>{if(keyboardWheel&&!globalThis.fixDesk?.talking&&e.pointerType!=='touch')pointAtWheel(e)}
  wheel.onpointerdown=e=>{
   if(keyboardWheel&&e.button===0&&e.target!==$('wheelCancel')&&
      (pointAtWheel(e)||e.target.closest('.hub')))armWheel(e)
  }
  wheel.onpointerleave=()=>press?.clear()
  wheel.onclick=e=>{
-  if(!keyboardWheel)return
+  if(!keyboardWheel||globalThis.fixDesk?.talking)return
   if(e.target===$('wheelCancel'))backKey()
   else if(pointAtWheel(e)||e.target.closest('.hub'))confirmKey()
  }
@@ -654,6 +663,11 @@ const pad=(()=>{
    // Ignore the carried direction until the player turns or releases the stick.
    neutral=true
    if(amount>=.36)aim=sectorAtStick()
+  }
+  if(globalThis.fixDesk?.talking){
+   const key=pressed[0]?'send':pressed[1]?'cancel':pressed[2]?'edit':pressed[3]?'new':''
+   if(key){fixDesk.talkKey(key);if(!fixDesk.talking)ready=false}
+   return true
   }
   if(pressed[1]){
    if(page&&!modifier)changeRing('',page)
@@ -725,6 +739,7 @@ const pad=(()=>{
   return true
  }
  function poll(now){
+  globalThis.fixDesk?.tickTalk?.()
   diving=false
   if(keyboardWheel||paused||panel||globalThis.godMode?.active)divePress=null
   if(globalThis.godMode?.active&&(keyboardWheel||downAt!=null||shoulder))closeWheel()
@@ -1405,7 +1420,7 @@ const pad=(()=>{
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
  window.addEventListener('blur',()=>{walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
- return {poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,
+ return {poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()

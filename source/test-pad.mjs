@@ -59,7 +59,7 @@ const game=Function('navigator','document','$','events',`
  source('controller')+`
  let s=home()
  $('padTravel').onclick=()=>menu(false)
- return {get wakes(){return wakes},s,fieldcraft,trail,companions,waterLab,listeners,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
+ return {get pad(){return pad},get wakes(){return wakes},s,fieldcraft,trail,companions,waterLab,listeners,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
   const v=pad.poll(t);pad.display()
   const c=navInput();pad.mixInput(c,v)
   if(!paused){courseInput(s,c,.016);fly(s,.016,c)}
@@ -463,7 +463,24 @@ function testRing(ship){
 }
 testRing(false)
 // Tell Claude joins the first ring only on a computer the owner linked.
-globalThis.fixDesk={linked:true};testRing(false);delete globalThis.fixDesk
+globalThis.fixDesk={linked:true};testRing(false)
+{
+ // A spoken note keeps the dial up and owns every button until it ends.
+ const keys=[]
+ Object.assign(fixDesk,{talking:false,talk(){return this.talking=true},endTalk(){this.talking=false},
+  talkKey(key){keys.push(key);if(key!=='new')game.pad.closeWheel()}})
+ const speak=()=>{step();step();step(4,5);game.step(t+=1010);point(action('fix'));confirm();assert(!dial.hidden&&fixDesk.talking)}
+ speak();tap(3);tap(12);assert(!dial.hidden);tap(0);assert(dial.hidden&&!fixDesk.talking)
+ speak();tap(1);assert(dial.hidden)
+ speak();tap(2);assert(dial.hidden)
+ assert.deepEqual(keys,['new','send','cancel','edit'])
+ // Without a microphone the full screen opens instead.
+ let opened=0
+ fixDesk.talk=()=>false;fixDesk.open=()=>opened++
+ step();step();step(4,5);game.step(t+=1010);point(action('fix'));confirm()
+ assert(dial.hidden);assert.equal(opened,1);step();step()
+}
+delete globalThis.fixDesk
 {
  const opened=[]
  globalThis.quickFind={open:(entries,controller)=>opened.push({entries,controller}),move:()=>false}
