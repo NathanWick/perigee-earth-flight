@@ -40,6 +40,7 @@ API(fireFuel) float* fuelAt(float x,float y,float half){
   n++;fuel[1]+=t.h;
  };
  if(x*x+y*y<sq(95+half))for(auto t:trees)if(!woodland::blocked(t))add(t);
+ if(!params[131]&&x*x+y*y<sq(20+half)){add({-6.18f,11.8f,7.42f});add({6.18f,11.8f,7.42f});} // the pair at the manor door
  for(int j=fl((y-half)/19);j<=fl((y+half)/19);j++)for(int i=fl((x-half)/19);i<=fl((x+half)/19);i++){
   Fir t;if(firAt(i,j,t))add(t);
  }

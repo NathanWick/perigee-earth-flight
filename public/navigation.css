@@ -248,6 +248,8 @@
 #pinActions{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;background:#071c2bf7;border-radius:12px;padding:6px 9px;margin-top:7px}
 #pinActions #geoLoc{margin:0;flex:auto;line-height:1.4}
 #chartPanel #pinActions #geoGo{width:auto;min-width:108px;max-width:54%;margin:0;padding:9px 12px;flex:none;justify-content:center}
+#chartPanel #pinActions #geoRide:not([hidden]){display:flex;align-items:center;gap:9px;width:auto;margin:0;padding:9px 12px;flex:none;justify-content:center;font:15px Space;white-space:nowrap}
+#chartPanel #pinActions:has(#geoRide:not([hidden])){flex-wrap:wrap}
 #geoFilm{position:fixed;inset:0;z-index:12000;overflow:hidden;isolation:isolate;background:#061929;color:white}
 #miniOpen{touch-action:none;-webkit-touch-callout:none}
 .travelTag,.travelControls{position:absolute;left:50%;transform:translateX(-50%);border-radius:22px;background:#031624e3;border:1px solid #caefff42;box-shadow:0 10px 50px #00112155;text-align:center}

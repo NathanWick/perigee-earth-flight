@@ -467,8 +467,10 @@ function run(q,dt,c){
  if(q.riding){
   const rig=q.riding
   if(!q.third||c.forward||c.side||c.lift||q.v>.35||q.jv>0)rig.front=false
-  const target=rig.front?Math.PI:0
-  rig.orbit=q.third?mix(rig.orbit||0,target,1-Math.exp(-dt*9)):0
+  // A passenger may look around while the animal follows its own way.
+  if(rig.gaze&&!globalThis.journeys?.active(q)){rig.gaze*=Math.exp(-dt*6);if(Math.abs(rig.gaze)<.01)rig.gaze=0}
+  const target=rig.front?Math.PI:rig.gaze||0
+  rig.orbit=q.third||rig.gaze?mix(rig.orbit||0,target,1-Math.exp(-dt*9)):0
   if(Math.abs(rig.orbit-target)<.001)rig.orbit=target
  }
  const heading=walkHeading(q,dt,c)
@@ -510,13 +512,17 @@ function run(q,dt,c){
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
  const limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait*(1-.5*low)
- const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
- const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
+ const pace=drive&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
+ const speed=(q.falling?3.4:pace)/Math.max(1,Math.hypot(x,f))
+ // Starting off feels the same when stairs hold the pace down.
+ const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10)*(q.v<pace?limit/pace:1):32))
  q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
  q.north=mix(q.north,(f*Math.cos(heading)-x*Math.sin(heading))*speed,a)
  if((q.body||0)===(globalThis.groundId||0)&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
   const air=alpine.gust(...alpine.local(q),q.jump)
   if(air&&!alpine.belowRock(q)){
+   // Walls keep most of a blast out. The front itself is felt anywhere.
+   if(globalThis.shockwave?.active&&alpine.hydro()?.ceiling?.(...alpine.local(q),(q.feet??0)+(q.jump||0)+.3)<9999)for(let i=0;i<3;i++)air[i]*=.15
    q.east+=a*air[0];q.north+=a*air[1]
    q.jv=Math.min(21,q.jv+dt*(air[2]-.88*q.jv))
   }
