@@ -1550,6 +1550,21 @@ const alpine=(()=>{
   const drawOrder=[2,3,4,1,0],breeze=loc('breeze'),walker=loc('walker')
   // Replay only the selected triangles. The depth buffer clips foreground
   // occluders, and the stencil masks every interior edge of a complex model.
+  // Everything rebuilt this frame. The hands and tools come last, in the nearest
+  // tenth of the depth range, so no trunk, leaf or wall can cut through them.
+  function moving(start,size,split){
+   const own=start+Math.max(0,m.foreground()-split)
+   const draw=(from,n)=>{
+    const world=Math.min(n,Math.max(0,own-from))
+    if(world)gl.drawArrays(gl.TRIANGLES,from,world)
+    if(world===n)return
+    gl.depthRange(.9,1)
+    gl.drawArrays(gl.TRIANGLES,from+world,n-world)
+    gl.depthRange(0,1)
+   }
+   if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,start,size,draw)
+   else draw(start,size)
+  }
   function silhouette(x,y,w,h,scale,split){
    if(!m.targetRanges)return
    const batch=split!=null
@@ -1675,8 +1690,7 @@ const alpine=(()=>{
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
-    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0,dynamic.size)
-    else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
+    moving(0,dynamic.size,split)
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    }
    paintSoil(soil)
@@ -1998,8 +2012,7 @@ const alpine=(()=>{
    paint()
    gl.uniform1i(terrain,0)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
-   if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
-   else gl.drawArrays(gl.TRIANGLES,split,count-split)
+   moving(split,count-split,split)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    paintSoil(soil)
    silhouette(x,y,w,h,1,null)
