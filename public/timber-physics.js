@@ -23,7 +23,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
  // tipping within a small margin around its base. Derive it from the poses
  // and the live ground, so nothing is saved and digging it out still
  // brings the build down. Storms, blasts and vehicles wake it by force.
- const settling=.35
+ const settling=.65
  function footed(list){
   const m=mesh(),ground=m.terrainFoot||m.footing
   if(!ground)return false

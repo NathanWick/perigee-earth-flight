@@ -1093,7 +1093,7 @@ const pad=(()=>{
     }else if(pressed[10]&&!btn[2]&&kit.target?.wood&&!kit.target.wood.group&&kit.beamKey?.('KeyG'))return
     else if(pressed[6]&&!(typeof trail!=='undefined'&&trail.rifle)&&kit.target?.wood?.group&&kit.beamKey?.('Slash'))return motion
     else if(pressed[13]&&(kit.target?.wood?.group||kit.canOpenWall)){kit.padBuild('house');return motion}
-    else if(pressed[12]&&kit.beamKey?.(kit.canStack&&(!kit.moveGroupSize||utility)?'ArrowUp':'KeyC')){
+    else if(pressed[12]&&kit.beamKey?.(kit.moveGroupSize&&(utility||!kit.canCopyOne)?'KeyC':kit.canStack?'ArrowUp':kit.moveGroupSize?'copyOne':'KeyC')){
      if(pressed[7]&&kit.stacking&&kit.placing)kit.padBuild('place')
      return motion
     }

@@ -218,10 +218,13 @@ assert(kit.placing)
 kit.placing=false
 step(2,6);step(2);step()
 assert.deepEqual(events.splice(0),['lift','Slash'],'LT lifts a joined build once, X + LT changes cut scope')
-kit.canStack=true
+kit.canStack=kit.canCopyOne=true
 tap(12);step(2,12);step(2);step()
-assert.deepEqual(events.splice(0),['KeyC','ArrowUp'],'joined timber copies the selected scope, X + Up explicitly stacks')
-delete kit.canStack
+assert.deepEqual(events.splice(0),['ArrowUp','KeyC'],'Up copies one log of a joined build, X + Up copies the selected scope')
+kit.canStack=false
+tap(12);step(2,12);step(2);step()
+assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one upright or board that has no stack')
+delete kit.canStack;delete kit.canCopyOne
 delete kit.moveGroupSize;delete kit.beamKey;delete game.trail.axe
 padDevice.axes.fill(0);step()
 tap(3);kit.placing=false
