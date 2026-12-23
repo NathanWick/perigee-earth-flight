@@ -158,10 +158,10 @@ globalThis.instruments=(()=>{
  function arrow(ink,tail=0){
   ctx.lineJoin=ctx.lineCap='round'
   ctx.beginPath()
-  ctx.moveTo(-7,-8);ctx.lineTo(0,0);ctx.lineTo(-7,8)
+  ctx.moveTo(-5.6,-7);ctx.lineTo(0,0);ctx.lineTo(-5.6,7)
   if(tail){ctx.moveTo(-tail,0);ctx.lineTo(0,0)}
-  ctx.strokeStyle='#062131e6';ctx.lineWidth=6;ctx.stroke()
-  ctx.strokeStyle=ink;ctx.lineWidth=3.4;ctx.stroke()
+  ctx.strokeStyle='#062131e6';ctx.lineWidth=7.2;ctx.stroke()
+  ctx.strokeStyle=ink;ctx.lineWidth=4.4;ctx.stroke()
  }
  function drawPlan(t,ink,show,spans,quads,frame){
   const u=(s.time*1.5)%1
@@ -179,7 +179,7 @@ globalThis.instruments=(()=>{
    // stationary midpoints so they don't blink as the animation loops.
    if(!a||!b||i%stride||Math.hypot(a[0]-b[0],a[1]-b[1])<11*dpr)continue
    const cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2
-   if(!arrows.some(q=>Math.abs(q.cx-cx)<22*dpr&&Math.abs(q.cy-cy)<16*dpr))arrows.push({a,b,cx,cy})
+   if(!arrows.some(q=>Math.abs(q.cx-cx)<58*dpr&&Math.abs(q.cy-cy)<40*dpr))arrows.push({a,b,cx,cy})
   }
   // From directly above a vertical arrow collapses to a point. Keep
   // the footprint legible with a moving contour on the preview surface.
@@ -458,7 +458,7 @@ globalThis.instruments=(()=>{
    ctx.textAlign='left';ctx.fillStyle=ink;ctx.font='bold 17px system-ui'
    ctx.fillText(names[mode].toUpperCase(),-54,-12)
    ctx.font='bold 12px monospace';ctx.fillStyle='#e3f8ff'
-   const size=mode===4?70:info?.diameter||(trail.removing?forge.laserWidth*(mode===6?1:2):forge.shovelRadius*2)
+   const size=mode===4?70:info?.diameter||2*forge.sizeOf(trail.sizeKind)
    ctx.fillText((mode===5||mode===3?'':('Ø '+size+' m  '))+(info?.label||'—'),-54,9,112)
    for(let i=0;i<10;i++){ctx.fillStyle=i<10*(1-power*.7)?ink:'#234758';ctx.fillRect(-54+11*i,19,8,5)}
   }

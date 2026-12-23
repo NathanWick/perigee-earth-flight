@@ -71,6 +71,7 @@ function ridge(dx,dy,tilt){
  function stand(){
   game.at(x,y)
   Object.assign(game.s,{feet,tilt,yaw:Math.atan2(dx,dy),jump:0})
+  while(game.forge.sizeOf('dig')>1.5)game.forge.resize(-1,'dig')
  }
  stand()
  function look(){
@@ -123,7 +124,7 @@ console.log('Level, diagonal and rising sightlines, intact roof, open lips, walk
 for(const mode of ['Dig','Fill','Trench']){
  m.resetWorld();restore(new Map());game.at(0,-38)
  Object.assign(game.s,{feet:0,tilt:1.56,yaw:0,wings:true,jump:4200})
- while(game.forge.laserWidth<2000)game.forge.laserSize(1)
+ while(game.forge.sizeOf('dig')<(mode==='Trench'?1000:2000))game.forge.resize(1,'dig')
  const hit=game.forge.beamTrace(mode)
  assert(hit?.regional&&hit.distance>4100&&hit.radius===2000,mode)
  const before=m.elevation(hit.x,hit.y)
@@ -135,7 +136,7 @@ for(const mode of ['Dig','Fill','Trench']){
  assert(Math.abs(m.elevation(hit.x,hit.y)-before)<.01)
 }
 for(const size of [5000,12000]){
- while(game.forge.laserWidth<size)game.forge.laserSize(1)
+ while(game.forge.sizeOf('fill')<size)game.forge.resize(1,'fill')
  const hit=game.forge.beamTrace('Fill')
  assert.equal(hit.radius,size)
  assert(hit.regional&&hit.distance>4100)
