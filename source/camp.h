@@ -636,7 +636,6 @@ void fires(){
   flame(pos(0,0,.34f),1,c.x);
  }
 }
-#include "handSnake.h"
 API(grassland) int grassland(int a,int b){
  float x=a+.5f,y=b+.5f,z=terrainZ(x,y);int k=habitat(x,y).kind;
  return (k==0||k==3||k==5||k==6)&&z<200&&!modified(a,b)&&shoreDistance(x,y)>1
@@ -731,6 +730,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 // Wing transfer adds airborne tuck, arm sweep and landing compression.
 #include "explorers.h"
 #include "equipment.h"
+U skinTone(int style,float code);
 #include "people.h"
 #include "outfits.h"
 float pilot[47]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold
@@ -860,19 +860,22 @@ void dropZone(V diver){
 }
 // The colours of a suit's hands. Work gloves on the original suit, armoured
 // fingers on the explorers, and the finish of any gauntlet that is worn.
+// Outfits and hand armor bring gloves. The plain suit leaves the hands bare.
 figure::Glove gloves(int style,bool fine){
  auto kit=livery(style);
  if(auto h=equipment::kit[equipment::Hands])return {h.dark(),h.shell(),h.trim(),1.12f,fine};
- if(style)return {mix(rgb(kit.sole),rgb(kit.cloth),.32f),rgb(kit.shell)*.8f,rgb(kit.trim),1.05f,fine};
- return {rgb(0x7d4b30),rgb(0xb0764a),rgb(0xc58a55),1.12f,fine};
+ if(style&&style!=11)return {mix(rgb(kit.sole),rgb(kit.cloth),.32f),rgb(kit.shell)*.8f,rgb(kit.trim),1.05f,fine};
+ V skin=rgb(skinTone(style,pilot[40]));
+ return {skin,mix(skin,rgb(0xd8483a),.16f),mix(skin,rgb(0xffe3da),.28f),1.04f,fine,true};
 }
+#include "handSnake.h"
 // Quilted sleeve with one soft elbow, a forearm guard and a stitched cuff.
 void suitArm(int style,V shoulder,V elbow,V wrist,int k,V r){
  auto kit=livery(style);
  V suit=rgb(kit.cloth),panel=rgb(kit.shell),dark=rgb(kit.sole),gold=rgb(kit.trim);
  V side=r*float(k),upper=style==8||style==3?panel:suit;
  float w=style==11?.80f:style?.86f:1.f;
- if(style==8&&k<0)upper=rgb(outfit::looks[8].skin);
+ if(style==8&&k<0)upper=rgb(skinTone(8,pilot[40]));
  figure::limb(shoulder,elbow,side,style==11?.074f:style?.086f:.112f,.079f*w,1.03f,.004f,upper,style==8&&k<0?upper:suit,10);
  if(style&&style!=11)rod(mix(shoulder,elbow,.52f),mix(shoulder,elbow,.62f),.089f,.086f,dark,10);
  V d=wrist-elbow;float len=root(dot(d,d));if(len<.01f)return;V axis=d*(1/len);
@@ -1471,12 +1474,12 @@ void handGeometry(){
   V d=root-wrist;float len=::root(dot(d,d));V axis=d*(1/mx(.01f,len));
   V cloth=rgb(kit.cloth),shell=rgb(style?kit.shell:0x87a9b1),ink=rgb(kit.sole),gold=rgb(kit.trim);
   V across=figure::across(right,axis,up);
-  float cut=mx(.04f,len-.36f);
+  float cut=mx(.04f,len-.36f),wrist0=leather.bare?.042f:.049f;V hem=leather.bare?gold:leather.trim;
   figure::Band q[]={{cut-.055f,0,0,0,cloth},{cut-.045f,.040f,.038f,0,cloth},{cut-.028f,.056f,.053f,0,cloth},{cut-.028f,.059f,.056f,0,ink},
    {cut-.012f,.064f,.061f,0,ink},{cut-.012f,.062f,.059f,0,shell},{cut+.03f,.068f,.064f,0,shell},{cut+.08f,.068f,.064f,0,shell},
    {len-.17f,.065f,.060f,0,shell},{len-.092f,.057f,.051f,0,shell},{len-.092f,.061f,.055f,0,gold},{len-.074f,.060f,.054f,0,gold},
-   {len-.074f,.054f,.048f,0,ink},{len-.040f,.050f,.044f,0,ink},{len-.040f,.054f,.048f,0,leather.trim},
-   {len-.030f,.054f,.048f,0,leather.trim},{len-.030f,.049f,.042f,0,leather.hide},{len+.012f,.040f,.032f,0,leather.hide}};
+   {len-.074f,.054f,.048f,0,ink},{len-.040f,.050f,.044f,0,ink},{len-.040f,.054f,.048f,0,hem},
+   {len-.030f,.054f,.048f,0,hem},{len-.030f,wrist0,wrist0*.86f,0,leather.hide},{len+.012f,.040f,.032f,0,leather.hide}};
   figure::loft(wrist,axis,across,q,18,14);
  };
  // Hold the actual moving object, with a bounded two-link reach when
@@ -1590,7 +1593,8 @@ void handGeometry(){
    V palm=hand.palm,along=hand.along,out=hand.out;
    float roll=hand.roll;
    V wrist=palm-along*.052f-out*.014f-right*.008f;
-   V hide=rgb(0xa45d39),suede=rgb(0xe4a36a),seam=rgb(0x693924);
+   const figure::Glove worn=gloves(style,true);
+   V hide=worn.hide,suede=worn.pad,seam=worn.bare?rgb(kit.sole):rgb(0x693924);
    V sleeve=at(.63f,-1.29f-lift,.42f);
    if(pilot[4])glove(wrist,sleeve,1);
    else rod(sleeve,wrist,.057f,.036f,rgb(style?kit.cloth:0x294458),10);

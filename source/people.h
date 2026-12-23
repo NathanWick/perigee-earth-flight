@@ -497,7 +497,7 @@ API(crewFaces) float* crewFaces(){return faces;}
 int chosen=0;
 Livery wear(const Look &l){return {l.coat,l.trousers,l.boots,l.trim,l.lining};}
 void explorer(V o,V hip,V r,V u,V gaze,float pace,bool bareHead){
- const Look &l=crew[chosen];
+ Look l=crew[chosen];l.skin=skinTone(11,pilot[40]);
  V spine=o-hip;const float z=root(dot(spine,spine))/.82f;spine=norm(spine);
  const float wide=mix(1.30f,1.17f,l.build);
  V f=norm(cross(spine,r));r=norm(cross(f,spine));

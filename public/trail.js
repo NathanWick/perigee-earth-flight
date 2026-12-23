@@ -1718,7 +1718,7 @@ const trail=(()=>{
   playerHit(amount,0,'Boulder')
  }
  function kit(){
-  return [state.hand>=10?0:slot(state.hand)+1,state.armor+8*(globalThis.pilotStyle||0),Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
+  return [state.hand>=10?0:slot(state.hand)+1,state.armor+8*(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16,Math.max(0,1-Math.abs(clock-swing-.22)*4),s.tilt||0,+fieldcraft.lit,state.hp]
  }
  // Explicit targeting actions take precedence. Every other hand can
  // harvest a specific prop. Bare terrain remains a valid brush/seed target.

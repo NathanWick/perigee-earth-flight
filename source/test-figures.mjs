@@ -55,4 +55,17 @@ for(const [name,hold] of Object.entries(tools)){
 stage();pose[0]=pose[23]=1;c[182]=1;c[181]=1;const rest=draw(9);c[181]=.3;const swing=draw(9)
 let moved=0;for(let i=0;i<Math.min(rest.length,swing.length);i+=4)moved=Math.max(moved,Math.hypot(rest[i]-swing[i],rest[i+1]-swing[i+1]))
 assert(moved>.05,'axe strike moves the hands')
+// Bare hands take the chosen skin, outfits keep their gloves, and a friend's
+// skin comes from the fraction in the shared kit.
+const pale=v=>{const u=new Uint32Array(v.buffer);let n=0
+ for(let i=3;i<u.length;i+=4){const r=u[i]&255,g=u[i]>>8&255,b=u[i]>>16&255;if(r>170&&r>g+18&&g>b+6&&b>95)n++}
+ return n}
+const held=style=>{stage();pose[0]=pose[23]=1;pose[40]=style;c[181]=c[249]=1;return draw(9)}
+assert(pale(held(0))>1500,'the plain suit has light hands by default')
+assert(pale(held(6/16))<60,'a deep skin tone reaches the hands')
+assert(pale(held(3))<pale(held(0))/4,'an outfit keeps its gloves')
+assert.deepEqual(held(3+5/16),held(3),'skin leaves gloves alone')
+const face=code=>{stage();friend(5);kit[1]=code;return pale(draw(2))}
+assert(face(0)>face(6/16)+300,'friends show their own skin')
+assert(8*10+7+6/16<100,'the shared kit stays inside the server limit')
 console.log('Friend',near,'vertices close,',far,'far; pose restored;',seen.size,'grips')

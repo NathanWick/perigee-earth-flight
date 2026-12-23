@@ -1,5 +1,6 @@
 # No Man’s Craft
 
+<<<<<<< HEAD
 ## Start here · Build 900
 
 - `public/wildfire.js` is the one fire model. `ignite` and `blast` are the only ways in: God mode's Fire, an ignited tree or bush, nuclear bursts, meteors and volcanoes. `source/wildfire.h` reports fuel per cell (`fireFuel`) and draws flames on the listed trees. Spread depends on fuel, wind, slope, cured grass, rain and water. Builds act as a firebreak and never burn from it.
@@ -11,6 +12,12 @@
 - A film pose sets `p.film`. `alpine.js` draws it through the retained flight stream (`air`), which cost about a fifth of the immediate path in a software-rendered comparison. `p.submarine` lights a wreck. `trail.stand` keeps the rangers in place.
 - Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
 - The phone is `public/pocket.js`, `public/pocket.css` and `source/pocket.h`, hand 16 on the belt. The diagnostics tool is still `public/phone.js` (`fieldPhone`, hand 14, Shift + P). `pocketPose()` takes the shutter press, the raise and a hand-free flag, and returns the four corners of the glass after sway and flight lean. The screen is a DOM canvas mapped onto those corners, or docked at the side when the glass is out of view (third person). `shoot()` draws one frame without the hand or labels (`pocketPhone.shooting`), then the normal frame before anything is shown. Photos are JPEGs in the browser database `Perigee.photos`, at most 200, outside world saves and accounts. The save keeps the tool held before the phone.
+=======
+## Start here · Build 236
+
+- Skin tone is `pilotSkin` (0 to 6), kept in `perigee.pilotSkin` on the device, like the chosen character. It is not part of a save. It travels as sixteenths added to the style number in `pilot[40]` and in the shared kit, so older pages still read the style. `skinTone()` in `source/outfits.h` turns it into a color. Zero means light skin for the plain suit and co-op people, or an outfit's own tone.
+- `gloves()` in `camp.h` returns bare hands for the plain suit, unless hand armor is worn, and gloves for the ten outfits. Run `node source/test-figures.mjs`.
+>>>>>>> c1be031
 
 ## Build 235
 
