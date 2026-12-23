@@ -18,7 +18,7 @@ The WebGL surface shader in `public/alpine.js` and the software pass in `source/
 
 ## Regression checklist
 
-Run `node source/test-detail.mjs`, `node source/test-render-range.mjs` `node source/test-lights.mjs` and `node source/test-shadow-casters.mjs` against the paired WebAssembly build. Repeat `test-ground-motion.mjs`, `test-woodland.mjs`, `test-stumps.mjs`, `test-anatomy.mjs`, `test-planetsurface.mjs` and `test-cockpit.mjs` after changing the models or camera.
+Run `node source/test-detail.mjs`, `node source/test-render-range.mjs`, `node source/test-lights.mjs` and `node source/test-shadow-casters.mjs` against the paired WebAssembly build. Repeat `test-ground-motion.mjs`, `test-woodland.mjs`, `test-stumps.mjs`, `test-anatomy.mjs`, `test-planetsurface.mjs` and `test-cockpit.mjs` after changing the models or camera.
 
 Compare a moving forest route, a crowded settlement and a snowy slope with one slider changed at a time. Check a full camera orbit around the parked hull, switching the beam while standing still, torch placement on a cave wall and a dark descent in both rendering modes. Use fresh isolated browser contexts for tests. Preserve players’ existing local data.
 

@@ -1436,10 +1436,47 @@ void surface(V a,V b,V c,V col){
  float k=sat(dot(n,sun)*.78f+.2f+n.z*.18f);
  face(a,b,c,tint(col,k));
 }
+// Bodies, gloves and hand tools are lit at their vertices. Buildings, trees
+// and timber keep one tone per face. Only the rigs open this scope.
+bool supple=false;
+// Round the outline of a part that fills enough of the screen to show corners.
+int rounder(V p,float r,int n){
+ if(crowdLOD||quick||n<5||n>9||params[144]==2)return n;
+ V d=(eye-modelTile)-p;
+ return dot(d,d)<sq(r*fov*.055f)?n+(n<7?3:2):n;
+}
+struct Supple {bool old=supple;Supple(){supple=true;}~Supple(){supple=old;}};
+U sheen(V n,V col){return tint(col,sat(dot(n,sun)*.78f+.2f+n.z*.18f));}
+// A model point with its projection, so shared corners are transformed once.
+struct Corner {V p,cam;U ink;};
+Corner bead(V p,U ink){return {p,shadowPass||grove::bend?V{}:modelCam(p),ink};}
+void soft(const Corner &a,const Corner &b,const Corner &c){
+ if(shadowPass||grove::bend){
+  V x=a.p,y=b.p,z=c.p;
+  if(grove::bend){x=grove::rotate(x);y=grove::rotate(y);z=grove::rotate(z);}
+  if(shadowPass)castFace(x,y,z,modelTile);
+  else tri(modelCam(x),modelCam(y),modelCam(z),a.ink,b.ink,c.ink);
+  return;
+ }
+ tri(a.cam,b.cam,c.cam,a.ink,b.ink,c.ink);
+}
 void rod(V a,V b,float r,float end,V col,int n=5,bool structural=false){
  if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}
  else if(!structural&&n>3&&smallProp(a,mx(r,end)))n=3;
  V f=norm(b-a),l=norm(cross(f,ab(f.z)>.92f?V{0,1,0}:V{0,0,1})),t=cross(f,l);
+ if(supple&&n!=4&&!structural&&!walkTrees::baking){
+  n=rounder(a,mx(r,end),n);
+  V d=b-a,slope=f*((r-end)/mx(.0001f,root(dot(d,d))));
+  Corner p,q;
+  for(int i=0;i<=n;i++){
+   V v=l*cos1(TAU*i/n)+t*sin1(TAU*i/n);
+   U ink=sheen(norm(v+slope),col);
+   Corner x=bead(a+v*r,ink),y=bead(b+v*end,ink);
+   if(i){soft(p,x,q);if(end>0)soft(q,x,y);}
+   p=x;q=y;
+  }
+  return;
+ }
  V p=a+l*r,q=b+l*end;
  for(int i=1;i<=n;i++){
   V v=l*cos1(TAU*i/n)+t*sin1(TAU*i/n);
@@ -1453,8 +1490,27 @@ void oval(V a,V size,V col,int n=7){
   if(crowdLOD>1&&mx(size.x,mx(size.y,size.z))<.095f)return;
   n=crowdLOD>1?4:5;
  }else if(n>5&&smallProp(a,mx(size.x,mx(size.y,size.z))*root(dot(axisX,axisX))))n=5;
+ if(supple&&!walkTrees::baking)n=rounder(a,mx(size.x,mx(size.y,size.z))*root(dot(axisX,axisX)),n);
  V l=axisX*size.x,t=axisY*size.y,u=axisZ*size.z;
  V prev[5]={};int rows=n>=7?5:3;
+ if(supple&&!walkTrees::baking){
+  V nx=axisX*(1/size.x),ny=axisY*(1/size.y),nz=axisZ*(1/size.z);
+  Corner band[6]={};
+  for(int i=0;i<=n;i++){
+   float c=cos1(TAU*i/n),s=sin1(TAU*i/n);
+   V dir=l*c+t*s,out=nx*c+ny*s;Corner last={},old={};
+   for(int j=0;j<=rows;j++){
+    float b=PI*j/rows-PI*.5f,w=cos1(b),h=sin1(b);
+    Corner q=bead(a+dir*w+u*h,sheen(norm(out*w+nz*h),col));
+    if(i&&j){
+     if(j>1)soft(old,last,q);
+     if(j<rows)soft(old,q,band[j]);
+    }
+    old=band[j];band[j]=last=q;
+   }
+  }
+  return;
+ }
  for(int i=0;i<=n;i++){
   V dir=l*cos1(TAU*i/n)+t*sin1(TAU*i/n),p=a-u,old=p;
   for(int j=1;j<=rows;j++){
@@ -1469,6 +1525,7 @@ void oval(V a,V size,V col,int n=7){
   }
  }
 }
+#include "figure.h"
 // An overhead block is never the floor for a hoof or a shadow. Resolve
 // against the body's own support plane and cap leg reach at discontinuities.
 float supportAt(float x,float y,float z,float reach){
@@ -2233,7 +2290,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float back=(deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f)*(1-.41f*resting);
  back+=.016f*gait*sin1(walk?walk->phase*TAU*2:phase*6.5f)+.0085f*breath*(1-gait);
  float belly=(deer?.24f:horse?.29f:fox||wolf?.16f:hare?.21f:.345f)*(1-.29f*encounter::fatigue);
- bool close=lod<18&&!crowdLOD;
+ bool close=lod<18&&!crowdLOD,muscle=close&&lod<(params[144]==2?5:10);
  float len=hare?.339f:horse?.658f:fox?.537f:.59f;
  if(hare)back+=gait*.151f*sq(mx(0,sin1(phase*3.25f)));
  float hip=len*.66f;
@@ -2257,14 +2314,16 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
    care::fold(i,j,shoulder,back,knee,heel);
   }
   care::segment(i,j,0,shoulder,knee);
-  rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
+  if(muscle)figure::limb(shoulder,knee,axisX,k*thick*1.62f,k*thick*.98f,1.07f,k*thick*(i<0?-.34f:.10f),fur,fur,9);
+  else rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
   care::segment(i,j,1,knee,heel);
-  rod(knee,heel,k*thick,k*thick*.67f,dark,4);
+  if(muscle)figure::limb(knee,heel,axisX,k*thick*.98f,k*thick*.66f,1.02f,k*thick*-.12f,fur,fox||wolf||horse?mix(dark,black,.8f):dark,8);
+  else rod(knee,heel,k*thick,k*thick*.67f,dark,5);
+  if(close&&!muscle&&(fox||wolf||horse))rod(mix(knee,heel,.43f),heel,k*thick*.89f,k*thick*.81f,mix(dark,black,.8f),6);
   oval(heel+axisX*.016f,{bear?.123f:hare?.116f:.078f,bear?.098f:.058f,.049f},hare?cream:black,5);
   care::finishLeg();
   if(close){
    if(hare&&i<0)oval(mix(shoulder,knee,.25f)+axisY*(j*.033f),{.15f,.104f,.196f},fur,7);
-   if(fox||wolf||horse)rod(mix(knee,heel,.43f),heel,k*thick*.89f,k*thick*.81f,horse?mix(dark,black,.46f):black,6);
    if(bear||fox||wolf)for(int toe=-1;toe<=1;toe++)oval(heel+axisX*.074f+axisY*(toe*.039f),{.042f,.024f,.032f},dark,5);
   }
   oval(pos(hip*i,j*.106f,back-.065f),{.134f,.096f,belly*1.09f},fur*.94f,5);
@@ -2274,7 +2333,11 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   for(int i=0;i<=16;i++){
    float u=(i-8)*.125f,v=root(mx(0,1-sq(u*u)));
    float waist=(fox||wolf||horse)?.77f+.23f*sm(-.4f,.36f,u):1;
-   body.section(pos(u*len,0,back+belly*(1-waist)*.61f),v*(.204f+belly*.22f)*waist,v*belly*waist,[&](float z,bool){
+   // A shallow wave runs from hips to shoulders with the stride. It fades
+   // toward the neck, so the head and collar stay steady.
+   float ripple=gait*(1-.55f*ab(u)),beat=(walk?walk->phase*TAU:phase*3.25f);
+   float swayY=(hare?.008f:.021f)*ripple*sin1(beat-1.7f*u),swayZ=.013f*ripple*sin1(2*beat+1.4f*u);
+   body.section(pos(u*len,swayY,back+swayZ+belly*(1-waist)*.61f),v*(.204f+belly*.22f)*waist*(1+.013f*breath*(1-gait)),v*belly*waist,[&](float z,bool){
     if(z<-.68f&&(deer||fox||wolf||hare))return cream;
     if(stag&&u>.315f)return dark;
     if(wolf&&z>.1f+.33f*u)return rgb(0x485057);
@@ -2613,6 +2676,62 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
 }
 extern float incr[PIX];
 #include "giants.h"
+// Crew members wear the same suit, hands and tools as the local pilot. Lend
+// them the rig for one pass, then put every borrowed value back.
+struct CrewStep {float x,y,at,phase,strike,was;};
+CrewStep crewSteps[11];
+bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float brace){
+ using grove::pilot;namespace equipment=grove::equipment;
+ auto &s=crewSteps[i];
+ float dt=T-s.at,moved=root(sq(x-s.x)+sq(y-s.y));
+ if(dt<0||dt>.6f||moved>6){s={x,y,T,rand1(i+91)*TAU,-9,0};}
+ else if(dt>0){
+  // Count the ground actually covered, so the boots keep up with the body.
+  s.phase+=mn(14*dt,moved*2.23f);s.phase-=TAU*fl(s.phase/TAU);
+  if(kit[2]>.02f&&s.was<=.02f&&T-s.strike>.42f)s.strike=T;
+  s.was=kit[2];s.x=x;s.y=y;s.at=T;
+ }
+ portrait::Restore a(pilot);portrait::Restore b(params);portrait::Restore c(lamps::source);portrait::Restore d(portable::task[0]);
+ portrait::Restore e(equipment::kit);portrait::Restore g(grove::sawing);portrait::Restore t(grove::instrument);
+ portrait::Restore w(grove::woodTool);portrait::Restore clock(T);
+ portrait::Restore hose(carry::nozzle.mode);portrait::Restore box(carry::cargo.mode);
+ carry::nozzle.mode=carry::cargo.mode=0;
+ memset(pilot,0,sizeof pilot);memset(equipment::kit,0,sizeof equipment::kit);
+ constexpr int borrowed[]={115,116,117,118,180,181,182,248,249,250,254};
+ for(int j:borrowed)params[j]=0;
+ portable::task[0]=0;grove::sawing[9]=0;grove::woodTool=0;
+ V r=norm(V{::right.x,::right.y,0});
+ float turn=q[3]-angleOf(-r.y,r.x),speed=q[4];
+ pilot[0]=pilot[4]=1;pilot[1]=eye.x-x;pilot[2]=eye.y-y;pilot[3]=eye.z-z-1.72f;
+ pilot[5]=s.phase;pilot[6]=speed;pilot[11]=turn-TAU*fl(turn/TAU+.5f);
+ int armor=kit[1],tool=kit[0];
+ pilot[40]=grove::styleIndex(armor>>3);pilot[33]=.42f*brace;
+ const equipment::Finish copper={0xc98a4a,0x7a4224,1};
+ if(armor&1)equipment::kit[equipment::Head]=copper;
+ if(armor&2)equipment::kit[equipment::Torso]=copper;
+ if(armor&4)equipment::kit[equipment::Boots]=copper;
+ float under=z-footing(x,y,z+.4f);
+ if(under>.22f){pilot[7]=sat(under/.34f);pilot[35]=.2f;}
+ else{
+  pilot[23]=1;
+  float stride=sm(.17f,4,speed),fx=sin1(q[3]),fy=cos1(q[3]);
+  for(int k=-1;k<=1;k+=2){
+   float *p=pilot+(k<0?27:30),swing=k*sin1(s.phase)*stride,lift=mx(0,k*cos1(s.phase)*stride);
+   p[0]=k*.125f;p[1]=-.01f+.34f*swing;
+   float u=x+fy*p[0]+fx*p[1],v=y-fx*p[0]+fy*p[1];
+   p[2]=supportAt(u-modelTile.x,v-modelTile.y,z,.24f)-z-1.609f+.18f*lift;
+  }
+ }
+ float strike=(T-s.strike)/.5f;if(strike>1)strike=1;
+ if(tool==1){params[182]=1;params[181]=strike;}
+ else if(tool==2||tool==3||tool==5||(tool>=7&&tool<=9)){params[248]=tool;params[249]=tool==5?0:strike;}
+ params[180]=kit[4];
+ T+=i*1.7f;
+ grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,kit[3]));
+ grove::handGeometry();
+ grove::guestStance=false;
+ return true;
+}
 void explorers(){
  for(int i=0;i<grove::fleet.n&&i<12;i++){
   const float* car=grove::fleet.rig[i];
@@ -2640,11 +2759,12 @@ void explorers(){
    continue;
   }
   auto kit=summits::kit[i];int tool=kit[0],armor=kit[1];
-  V suit=rgb(0xe4e6df),blue=rgb(0x10777d),boot=rgb(0x142934);
+  V suit=rgb(grove::expedition[0].shell),blue=rgb(grove::expedition[0].cloth),boot=rgb(grove::expedition[0].sole);
   float swing=sin1(T*12)*sm(0,5,q[4]);
   int style=grove::styleIndex(armor>>3);
   if(style){auto skin=grove::expedition[style];suit=rgb(skin.shell);blue=rgb(skin.cloth);boot=rgb(skin.sole);}
   float brace=catchStep(0xf2010000u+i,x,y,z,1,d);
+  if(d<(params[144]==2?15:34)*detailScale&&count<vertexLimit-62000){crewRig(i,x,y,z,q,kit,brace);continue;}
   if(armor&2)blue=rgb(0xbd722c);
   if(armor&4)boot=rgb(0x865136);
   float swingTool=kit[2];
@@ -3441,10 +3561,10 @@ API(visualPass) int visualPass(int id){
   return count;
  }
  switch(id){
-  case 0: if(h<210||wildlifeView::enabled())bonds::draw();afterPets=count;break;
-  case 1: if(h<210||wildlifeView::enabled())fauna();break;
-  case 2: commons::moving();crossing::draw();if(params[247])outposts::render();explorers();break;
-  case 3: titanBegin=count;if(params[252]||params[253])summits::draw();titanEnd=count;break;
+  case 0: if(h<210||wildlifeView::enabled()){Supple rig;bonds::draw();}afterPets=count;break;
+  case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
+  case 2: commons::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}break;
+  case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;

@@ -2,7 +2,7 @@
 
 ## TERRAIN-01 · White triangular gaps along a cut
 
-**Fixed in build 229 · Player screenshot, December 20, 2026**
+**Fixed in build 234 · Player screenshot, December 20, 2026**
 
 The screenshot shows the Dig laser aimed into an excavation at the edge of a grassy surface, with the ship indicator at 96 m. Several pale, sharply triangular wedges run down the left lip of the cut, under the amber removal preview. A darker triangular gap appears below them. The exposed rock should meet the terrain continuously at every viewing angle.
 

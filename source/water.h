@@ -161,7 +161,7 @@ void draw(){
   }
  }
  bool clipBanks=fine||basin;
- if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>outer*1.5f&&!sculpt::nearby(X,Y))return;
+  if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>outer*1.5f&&!sculpt::nearby(X,Y)&&!commons::poolWithin(X,Y,outer))return;
  // No established seagrass inside fresh excavations.
  if(h<18&&!(basin&&regions::cover(X,Y)))garden();
  int start=count;

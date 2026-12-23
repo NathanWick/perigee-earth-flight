@@ -56,7 +56,7 @@ const waterLab=(()=>{
    ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
     s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / X':'Shift']
   const tool=s.walk&&!s.skydive&&!placing&&!s.rover&&!s.riding&&typeof trail!=='undefined'&&trail.guide?.()
-  if(s.wings&&!placing&&!s.riding&&!s.swim&&s.walk)hints.push('Fast dive','Hold L3','Shift + X')
+  if((s.wings||s.falling)&&!placing&&!s.riding&&!s.swim&&s.walk)hints.push('Fast dive','Hold L3','Shift + X')
   const title=tool?tool[0]:placing?'Building':''
   if(tool){
    hints.unshift(...tool.slice(1))

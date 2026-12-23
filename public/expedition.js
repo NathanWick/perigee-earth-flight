@@ -56,6 +56,7 @@ function wings(){
  if(s.riding&&!s.riding.air)return notify('Dismount first or ride a flying animal')
  if(!s.walk||s.trip||!solid(s.body)||s.climb||s.exitHop){notify('Start personal flight on foot');return}
  if(panel)openPanel('')
+ if(s.plunge)s.wings=s.plunge=false
  if(s.swim){
   s.wings=!s.wings;s.gliding=s.landLatch=false;s.jv=0
   notify(s.wings?'Flight on · Rising to open air':'Flight off · Swimming')

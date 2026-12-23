@@ -409,6 +409,11 @@ function walkHeading(q,dt,c){
  turnWalker(q,(c.look||0)*dt*(q.scoped?.32:2.15),free&&!moving&&!q.orbitReturn)
  return q.yaw
 }
+// A jump or a fall can turn into the same slam as personal flight.
+function canPlunge(q){
+ return !!q.walk&&!q.wings&&solid(q.body)&&!!(q.falling||q.jump>0||q.jv>0)&&!q.riding&&!q.rideExit&&
+  !q.swim&&!q.rover&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive
+}
 function run(q,dt,c){
  if(q.ship?.altitude>0){
   const h=q.ship.altitude
@@ -430,6 +435,13 @@ function run(q,dt,c){
  q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25:1.7)*dt))
  if(!q.body&&globalThis.civic?.step?.(q,dt))return
  if((q.body||0)===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.seatStep?.(q,dt,c))return
+ if(!q.wings)q.plunge=false
+ if(c.fastDive&&canPlunge(q)&&typeof forge!=='undefined'&&forge.soar){
+  q.wings=q.plunge=true;q.falling=q.gliding=q.fastDive=false;q.skid=0
+ }else if(q.plunge&&!c.fastDive){
+  // Letting go resumes the fall. The flight pack was never switched on.
+  q.wings=q.plunge=q.fastDive=false;q.falling=true
+ }
  if(q.wings&&solid(q.body)&&typeof forge!=='undefined'&&forge.soar){
   // Keep the swimmer's actual height and vertical air interval while
   // surfacing. A flooded tunnel may require steering to an open pocket.
@@ -442,7 +454,8 @@ function run(q,dt,c){
    }
    q.jv=13
   }
-  forge.soar(q,dt,c)
+  // A jump button still held from takeoff must not cancel a slam.
+  forge.soar(q,dt,q.plunge?{...c,lift:0}:c)
   return
  }
  if(q.body===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
