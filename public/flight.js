@@ -1076,7 +1076,7 @@ function tick(t,early=false){
 let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
 let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
-let underwaterAudio=false,outsideBus,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
+let underwaterAudio=false,outsideBus,blastBus,blastFilter,blastMaster,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // A shared short attack keeps both noise and resonant strikes free of
 // discontinuities. The peak precedes the decay even on very short hits.
 function soundEnvelope(gain,at,length,peak,attack=.005){
@@ -1092,7 +1092,7 @@ function trailSound(kind,pitch=1,range=null,blast=null){
  if(!levelAtEar)return
  const now=ac.currentTime,rate=pitch*(.96+.08*Math.random())
  const throughWater=underwaterAudio&&kind==='seaImpact'
- let destination=range==null||throughWater?fxBus:outsideBus
+ let destination=range==null||throughWater?fxBus:blast?blastBus:outsideBus
  // High frequencies lose energy faster than the long pressure wave.
  // A submerged receiver still hears a water impact through the hull.
  if(blast){
@@ -1113,6 +1113,12 @@ function trailSound(kind,pitch=1,range=null,blast=null){
  }
  if(blast){
   const large=kind==='nuclear'||kind==='eruption'
+  if(globalThis.blastAudio&&kind!=='eruption'){
+   // The recording gives the first seconds their grain.
+   blastAudio.play(ac,kind,{...blast,range,level:.62*levelAtEar},destination)
+   globalThis.fieldAudio?.play(ac,large?'bigboom':'boom',(large?.9:1.05-.03*blast.power)*(blast.small?1.2:1),.6*levelAtEar,destination)
+   return
+  }
   if(globalThis.fieldAudio?.play(ac,large?'bigboom':'boom',(large?1:1.14-.03*blast.power)*(blast.small?1.2:1)*(.96+.08*Math.random()),levelAtEar,destination)){
    if(kind==='seaImpact')fieldAudio.play(ac,'stroke',.42,3*levelAtEar,destination)
    return
@@ -1224,6 +1230,10 @@ function ceilingCurve(){
  }
  return curve
 }
+// Shock through the ground outruns the sound through the air.
+globalThis.groundTremor=(force,seconds)=>{
+ if(audio&&ac&&fxBus&&!paused&&soundLive)globalThis.blastAudio?.tremor(ac,force,seconds,fxBus)
+}
 function startAudio(){
  if(!ac){
   ac=new AudioContext()
@@ -1246,12 +1256,20 @@ function startAudio(){
   trim.gain.value=masterTrim;ceiling.curve=ceilingCurve()
   soundMaster.connect(leveler);leveler.connect(limiter);limiter.connect(trim)
   trim.connect(ceiling);ceiling.connect(ac.destination)
-  outsideBus=ac.createGain();fxBus=ac.createGain()
+  outsideBus=ac.createGain();fxBus=ac.createGain();blastBus=ac.createGain()
   const filter=(bus,hz)=>{
    const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=hz
    bus.connect(f);f.connect(soundMaster);return f
   }
   shelterFilter=filter(outsideBus,16000)
+  // The blast that deafens a listener must not be dulled by it.
+  // The leveler and limiter would flatten its first crack to the loudness
+  // of the roar. A slower squeeze lets the front through to the ceiling.
+  blastFilter=ac.createBiquadFilter();blastFilter.type='lowpass';blastFilter.frequency.value=16000
+  blastMaster=ac.createGain();blastMaster.gain.value=0
+  blastBus.connect(blastFilter);blastFilter.connect(blastMaster)
+  const squeeze=compress(-16,8,4,.03,.35),force=ac.createGain();force.gain.value=.44
+  blastMaster.connect(squeeze);squeeze.connect(force);force.connect(ceiling)
   suitFilter=filter(fxBus,16000)
   // One short, damped first reflection of local sounds under a rock ceiling.
   const bounce=ac.createDelay(.25)
@@ -1408,6 +1426,7 @@ function updateAudio(input,frozen=false){
  const now=ac.currentTime,live=audio&&!paused&&!frozen&&!globalThis.fixDesk?.talking&&(ac.state??'running')==='running'
  if(live!==soundLive){
   soundMaster.gain.setTargetAtTime(live?.86:0,now,.012)
+  blastMaster.gain.setTargetAtTime(live?.86:0,now,.012)
   soundLive=live
  }
  if(!live)return
@@ -1425,9 +1444,14 @@ function updateAudio(input,frozen=false){
  const {air,rush}=submerged?{air:0,rush:0}:soundAir(s,height,ground)
  // Seal all outdoor sources together. The pilot hears local footsteps,
  // impacts and drips through a separate path with a cave reflection.
- outsideBus.gain.setTargetAtTime(buried||submerged?0:Math.min(1,air*3)*(indoors?.27:s.walk?1:.79),now,.036)
- shelterFilter.frequency.setTargetAtTime(indoors?980:s.walk?16000:4200,now,.085)
- suitFilter.frequency.setTargetAtTime(submerged?submarine?870:mix(760,410,smooth(0,22,depth)):16000,now,.06)
+ const outside=buried||submerged?0:Math.min(1,air*3)*(indoors?.27:s.walk?1:.79),opening=indoors?980:s.walk?16000:4200
+ // A close blast leaves the ears dull for a few seconds.
+ const dull=globalThis.blastAudio?.deafness(now)||0,hearing=dull?16000*.02**dull:16000
+ outsideBus.gain.setTargetAtTime(outside*(1-.6*dull),now,.036)
+ blastBus.gain.setTargetAtTime(outside,now,.036)
+ blastFilter.frequency.setTargetAtTime(opening,now,.085)
+ shelterFilter.frequency.setTargetAtTime(Math.min(opening,hearing),now,.085)
+ suitFilter.frequency.setTargetAtTime(Math.min(hearing,submerged?submarine?870:mix(760,410,smooth(0,22,depth)):16000),now,.06)
  reflection.gain.setTargetAtTime(buried&&!submerged?.19:0,now,.045)
  winterBells(village,now)
  if(buried&&!submerged&&now>=nextDrip&&alpine.hydro()?.caveDrips?.()){
