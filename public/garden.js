@@ -3,16 +3,37 @@
 // Append only. These indices also identify the native seed and plant models.
 // Keep the save limit and the native publication buffer in step.
 const bedLimit=4096
+// Name, days, color, depth (m), lateral radius (m), water draw, tolerated load.
+// Use the mature footprint for planning so a sowing preview stays valid as
+// the bed grows. The last three values are game balance, not agronomic data.
 const cropList=[
- ['Radish',30,'f9486f',.39],['Tomato',60,'ef5037',.73],['Sunflower',75,'ffcb34',.96],
- ['Carrot',70,'ff8530',.51],['Lettuce',38,'a5de5a',.24],['Corn',90,'ffc332',.89],
- ['Beet',55,'99314b',.43],['Onion',90,'e5ab60',.28],['Garlic',110,'fff2ca',.37],
- ['Turnip',48,'c882ca',.44],['Potato',80,'c8955e',.57],['Yam',100,'be6956',.73],
- ['Pepper',70,'f33628',.6],['Eggplant',85,'8547af',.74],['Cucumber',50,'62bb58',.46],
- ['Pumpkin',105,'fd8b23',.87],['Melon',82,'62aa55',.68],['Squash',55,'ffd74d',.62],
- ['Pea',58,'95ce45',.51],['Bean',52,'519d3c',.58],['Strawberry',65,'ff374d',.28],
- ['Blueberry',120,'7194ff',.4],['Daisy',50,'fffbeb',.35],['Poppy',62,'f64f38',.45]
+ ['Radish',     30,'f9486f',.39,.24, .50,.38],
+ ['Tomato',     60,'ef5037',.73,.62,1.35,.22],
+ ['Sunflower',  75,'ffcb34',.96,.50,1.05,.30],
+ ['Carrot',     70,'ff8530',.51,.23, .48,.40],
+ ['Lettuce',    38,'a5de5a',.24,.30, .80,.26],
+ ['Corn',       90,'ffc332',.89,.50,1.10,.40],
+ ['Beet',       55,'99314b',.43,.28, .65,.32],
+ ['Onion',      90,'e5ab60',.28,.22, .45,.42],
+ ['Garlic',    110,'fff2ca',.37,.22, .45,.40],
+ ['Turnip',     48,'c882ca',.44,.30, .70,.30],
+ ['Potato',     80,'c8955e',.57,.42, .90,.27],
+ ['Yam',       100,'be6956',.73,.55,1.00,.25],
+ ['Pepper',     70,'f33628',.60,.42, .90,.26],
+ ['Eggplant',   85,'8547af',.74,.54,1.10,.22],
+ ['Cucumber',   50,'62bb58',.46,.63,1.30,.20],
+ ['Pumpkin',   105,'fd8b23',.87,.85,1.50,.16],
+ ['Melon',      82,'62aa55',.68,.76,1.40,.18],
+ ['Squash',     55,'ffd74d',.62,.70,1.30,.20],
+ ['Pea',        58,'95ce45',.51,.29, .60,.42],
+ ['Bean',       52,'519d3c',.58,.34, .70,.38],
+ ['Strawberry', 65,'ff374d',.28,.33, .80,.32],
+ ['Blueberry', 120,'7194ff',.40,.64,1.20,.24],
+ ['Daisy',      50,'fffbeb',.35,.27, .45,.46],
+ ['Poppy',      62,'f64f38',.45,.30, .50,.44]
 ]
+const cropRoots=cropList.map(([,,,,radius,draw,tolerance])=>({radius,draw,tolerance}))
+const rootCell=2*Math.max(...cropRoots.map(r=>r.radius))
 globalThis.worldContent?.seedCatalog?.(cropList)
 function gardenModel(m,initial,utc){
  const day=86400000,climate=globalThis.worldClimate
@@ -36,7 +57,6 @@ function gardenModel(m,initial,utc){
  const date=d=>new Date(epoch+day*d).toISOString().slice(0,10)
  // The halo is a root footprint, not an exclusion zone. Only a tap on
  // the seed itself selects it. Inspection uses a wider nearest-centre ray.
- const spacing=1.1
  function find(x,y,r=.105){
   let best
   for(const p of plots){
@@ -45,46 +65,66 @@ function gardenModel(m,initial,utc){
   }
   return best
  }
- function competition(x,y,self){
-  let cost=0
-  for(const p of plots){
-   if(p===self||p.picked||p.issue===5)continue
-   const d2=(p.x-x)**2+(p.y-y)**2
-   if(d2<spacing**2)cost+=(1-Math.sqrt(d2)/spacing)**2
+ // Index mature footprints when the bed changes. Compare live identities,
+ // not just the count (grazing and undo can swap two live plots).
+ const live=p=>!p.picked&&p.issue!==5
+ let layout,members=[]
+ function rootLayout(){
+  if(layout&&members.length===plots.length&&plots.every((p,i)=>members[i]===(live(p)?p:null)))return layout
+  const previous=members
+  members=plots.map(p=>live(p)?p:null)
+  const cells=new Map(),beds=new Map()
+  const key=(x,y)=>x*40000000+y
+  const cell=x=>Math.floor(x/rootCell)
+  for(const p of members)if(p){
+   const id=key(cell(p.x),cell(p.y))
+   if(!cells.has(id))cells.set(id,[])
+   cells.get(id).push(p)
   }
-  return cost
- }
- // Cache overlapping root zones until a bed changes. Normal ticks
- // remain linear in the number of live plants, even on a crowded farm.
- let shares,activeCount=-1
- function demand(){
-  const n=plots.reduce((n,p)=>n+(!p.picked&&p.issue!==5),0)
-  if(activeCount!==n||shares?.length!==plots.length){
-   // Only plants in the same or an adjacent square can share roots.
-   // Visit each pair once, in plot order, including across negative axes.
-   const cells=new Map(),key=(x,y)=>x*40000000+y
-   shares=new Float64Array(plots.length)
-   for(let i=0;i<plots.length;i++){
-    const p=plots[i]
-    if(p.picked||p.issue===5)continue
-    const x=Math.floor(p.x/spacing),y=Math.floor(p.y/spacing)
-    for(let u=x-1;u<=x+1;u++)for(let v=y-1;v<=y+1;v++){
-     const group=cells.get(key(u,v))
-     if(group)for(const j of group){
-      const q=plots[j],d2=(q.x-p.x)**2+(q.y-p.y)**2
-      if(d2>=spacing**2)continue
-      const cost=(1-Math.sqrt(d2)/spacing)**2
-      shares[i]+=cost;shares[j]+=cost
-     }
+  // A neighbour contributes its own draw, weighted by squared overlap.
+  // Apply tolerance once to the sum so many small overlaps can add up.
+  function measure(x,y,type,self){
+   const {radius,tolerance}=cropRoots[type],cx=cell(x),cy=cell(y)
+   let load=0,count=0
+   for(let u=cx-1;u<=cx+1;u++)for(let v=cy-1;v<=cy+1;v++){
+    const group=cells.get(key(u,v))
+    if(group)for(const q of group){
+     if(q===self)continue
+     const other=cropRoots[q.type],reach=radius+other.radius
+     const d2=(x-q.x)**2+(y-q.y)**2
+     if(d2>=reach*reach)continue
+     load+=other.draw*(1-Math.sqrt(d2)/reach)**2
+     count++
     }
-    const id=key(x,y)
-    if(!cells.has(id))cells.set(id,[])
-    cells.get(id).push(i)
    }
-   activeCount=n
+   const cost=Math.max(0,load-tolerance)
+   return {radius,count,cost,share:1/(1+cost)}
   }
-  return shares
+  // A changed footprint can only affect its cell and the eight adjacent
+  // cells. Keep the other measurements when planting a row or harvesting.
+  const changed=new Set()
+  function invalidate(p){
+   const x=cell(p.x),y=cell(p.y)
+   for(let u=x-1;u<=x+1;u++)for(let v=y-1;v<=y+1;v++)changed.add(key(u,v))
+  }
+  if(layout)for(let i=0;i<Math.max(previous.length,members.length);i++){
+   if(previous[i]===members[i])continue
+   if(previous[i])invalidate(previous[i])
+   if(members[i])invalidate(members[i])
+  }
+  for(const [id,group] of cells){
+   const reuse=layout&&!changed.has(id)
+   for(const p of group)beds.set(p,reuse?layout.beds.get(p):measure(p.x,p.y,p.type,p))
+  }
+  layout={beds,measure}
+  return layout
  }
+ function rootSpace(x,y,self,type=self?.type??0){
+  const {beds,measure}=rootLayout()
+  if(self?.x===x&&self.y===y&&beds.has(self))return beds.get(self)
+  return measure(x,y,type,self)
+ }
+ function competition(x,y,self,type){return rootSpace(x,y,self,type).cost}
  function stage(p){return p.picked?6:p.g>=1?5:p.g>=.72?4:p.g>=.38?3:p.g>=.17?2:p.g>=.04?1:0}
  function plant(x,y,type){
   if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isInteger(type)||!crops[type])return false
@@ -99,7 +139,7 @@ function gardenModel(m,initial,utc){
   const damage=.08*(Math.imul(key^(key>>>16),0x7feb352d)>>>0)/4294967296
   const p={type,x,y,z,born:days,g:0,wet:m.rootWetness(x,y,z),damage,issue:0,ripe:-1,picked:false}
   if(spent)plots.splice(plots.indexOf(spent),1)
-  activeCount=-1;plots.push(p)
+  plots.push(p)
   return p
  }
  function harvest(p){
@@ -125,12 +165,12 @@ function gardenModel(m,initial,utc){
    // Once there is no live crop, even a century jump is constant cost.
    if(!plots.some(p=>!p.picked&&p.issue!==5)){days=until;break}
    // Split at solar midnights, independent of when a world was created.
-   const costs=demand(),d=days,solarDay=Math.floor((epoch+d*day)/day)
+   const {beds}=rootLayout(),d=days,solarDay=Math.floor((epoch+d*day)/day)
    const next=Math.min(until,Math.floor(d)+1,solarDay+1-epoch/day),step=next-d
    if(!(step>0)){days=Math.min(until,d+1e-9);continue}
    for(const [i,p] of plots.entries()){
     if(p.picked||p.issue===5)continue
-    const {depth,water,tilled,traits}=conditions[i],target=water/(1+costs[i])
+    const {depth,water,tilled,traits}=conditions[i],target=water*beds.get(p).share
     const length=crops[p.type][1]
     const k=target>p.wet?(tilled?.34:.55):2.6
     const avg=target+(p.wet-target)*(-Math.expm1(-step/k))*k/step
@@ -157,7 +197,7 @@ function gardenModel(m,initial,utc){
   if(startAge!==Math.floor(days)||startDay!==Math.floor((epoch+days*day)/day))publish()
  }
  function snapshot(){return {days,plots:plots.map(p=>({...p})),basket:basket.slice()}}
- return {advance,rebase,conditionsAt,efficiency,sunlight,find,spacing,competition,plant,harvest,snapshot,crops,plots,basket,stages,status,stage,date,get days(){return days}}
+ return {advance,rebase,conditionsAt,efficiency,sunlight,find,rootSpace,rootLayout,competition,plant,harvest,snapshot,crops,plots,basket,stages,status,stage,date,get days(){return days}}
 }
 function checkGarden(data){
  if(data==null)return
@@ -554,14 +594,15 @@ globalThis.garden=(()=>{
   if(!bed.length)return
   const eye=alpine.height(p)+p.h
   const project=(u,v,z)=>pointInView(p,u-x,v-y,z-eye)
-  const radius=a=>a.r??g.spacing*.5*Math.sqrt(a.g)
+  const {beds}=g.rootLayout()
+  const radius=a=>a.r??beds.get(a).radius*Math.sqrt(a.g)
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round'
   for(const a of bed){
    if(a.g<.003)continue
    const z=a.z??m.terrainLevel(a.x,a.y),tip=project(a.x,a.y,z)
    if(!tip||tip[2]>H||tip[0]<-H||tip[0]>W+H)continue
    const r=radius(a),depth=a.depth??cropList[a.type][3]*Math.sqrt(a.g)
-   const neighbours=a.wild?[]:bed.filter(b=>!b.wild&&b!==a&&Math.hypot(b.x-a.x,b.y-a.y)<r+radius(b))
+   const neighbours=a.wild||!beds.get(a).cost?[]:bed.filter(b=>!b.wild&&b!==a&&Math.hypot(b.x-a.x,b.y-a.y)<r+radius(b))
    const seed=a.x*17.1+a.y*9.4
    const root=(t,angle,len,drop)=>project(a.x+Math.cos(angle)*len,a.y+Math.sin(angle)*len,z-depth*(t+drop))
    function draw(u,v,w,width,shared){
@@ -617,16 +658,17 @@ globalThis.garden=(()=>{
   return canvas
  }
  function aim(p,ctx){
-  const [x,y]=alpine.local(p),m=alpine.hydro(),g=tick(),at=g.find(point.x,point.y)||point
+  const [x,y]=alpine.local(p),m=alpine.hydro(),g=tick(),plot=g.find(point.x,point.y)
+  const at=plot&&!plot.picked&&plot.issue!==5?plot:point
   const probe=survey(ctx,p,x,y,m)
   roots(ctx,p,x,y,m,g)
   const label=probe==null?'':'1 m deep · '+Math.round(probe*100)+'%'
   if($('rootMeter').textContent!==label)$('rootMeter').textContent=label
   if(walking)globalThis.instruments?.gardenAim(p,at,m,tilling,probe,ctx)
-  const crowded=g.competition(at.x,at.y,at)>0
+  const {cost:crowded,radius}=g.rootSpace(at.x,at.y,at,selected)
   ctx.save();ctx.beginPath()
   for(let i=0;i<=24;i++){
-   const a=i*Math.PI/12,u=at.x+.5*g.spacing*Math.sin(a),v=at.y+.5*g.spacing*Math.cos(a)
+   const a=i*Math.PI/12,u=at.x+radius*Math.sin(a),v=at.y+radius*Math.cos(a)
    const q=pointInView(p,u-x,v-y,m.terrainLevel(u,v)+.025-alpine.height(p)-p.h)
    if(!q){ctx.restore();return}
    ctx.lineTo(q[0],q[1])
@@ -637,6 +679,11 @@ globalThis.garden=(()=>{
   showing=enabled;point=null;$('rootMeter').textContent=''
   $('farmPanel').hidden=!enabled
   arrange()
+ }
+ function densityText(space){
+  if(!space.count)return 'Full root space'
+  const nearby=space.count+(space.count===1?' neighbor':' neighbors')
+  return nearby+(space.cost?' · Water share '+(space.share>=.995?'>99':Math.round(100*space.share))+'%':' · Room to grow')
  }
  function inspect(x,y,h,ready,dt,say){
   if(!showing)return
@@ -653,13 +700,14 @@ globalThis.garden=(()=>{
    const on=String(i===selected)
    if(b.getAttribute('aria-pressed')!==on)b.setAttribute('aria-pressed',on)
   })
-  const crowd=point?g.competition(p?.x??x,p?.y??y,p):0
+  const at=p&&!p.picked&&p.issue!==5?p:point
+  const space=at&&g.rootSpace(at.x,at.y,at,selected)
   const worked=point&&m.tilled?.(Math.floor(x),Math.floor(y))
   verb=p&&!p.picked?p.issue===5?'Clear':p.g===1?'Harvest':'Inspect':tilling?worked?'Prepared':'Prepare':'Plant'
   center()
   text('farmStatus',!point?(walking?(s.wings?'Aim at soil · 110 m':'Aim at soil · 6 m'):'Zoom below 110 m to garden'):
    Math.round(wet*100)+'% soil · '+(site?Math.round(site.temperature)+' °C · ':'')+(p?.grazed?'Grazed · Replant':p?g.crops[p.type][0]+' · '+g.stages[g.stage(p)]+(p.picked?'':' · '+g.status[p.issue]+' · '+Math.floor(g.days-p.born)+'d'):
-    m.waterDepth(x,y)>.02?'Under water':(worked?'Tilled · ':'')+advice)+(crowd&&m.waterDepth(x,y)<=.02?' · Water share '+Math.round(100/(1+crowd))+'%':''))
+    m.waterDepth(x,y)>.02?'Under water':(worked?'Tilled · ':'')+advice)+(space.count&&m.waterDepth(x,y)<=.02?' · '+densityText(space):''))
   $('farmMoist').style.setProperty('--water',Math.round(wet*100)+'%')
  }
  function track(){
@@ -674,7 +722,8 @@ globalThis.garden=(()=>{
   const soil=Math.max(alpine.hydro().rootWetness(p.x,p.y,p.z),globalThis.atmosphere?.rain?.(p.x,p.y)??0)
   const pct=n=>Math.round(n*100)+'%'
   const state=p.grazed?'Grazed':p.picked?'Harvested':p.issue===5?(p.cause?'Dead · '+p.cause:'Dead'):p.wet<.23&&p.issue===0?'Thirsty':g.status[p.issue]
-  const tip=p.picked||p.issue===5?'Replant':p.issue===6?'Needs warmer soil':p.issue===7?'Wait for more light':p.issue===3?'Drain standing water':soil<.23?'Bring water closer':p.wet<.23?'Let roots soak':p.g>=1?'Ready to harvest':'Keep growing'
+  const space=!p.picked&&p.issue!==5&&g.rootSpace(p.x,p.y,p)
+  const tip=!space?'Replant':p.issue===6?'Needs warmer soil':p.issue===7?'Wait for more light':p.issue===3?'Drain standing water':soil<.23?'Bring water closer':soil*space.share<.23?'Give roots more room':p.wet<.23?'Let roots soak':p.g>=1?'Ready to harvest':'Keep growing'
   const picture=document.createElement('canvas')
   picture.width=208;picture.height=164
   const c=picture.getContext('2d')
@@ -706,7 +755,7 @@ globalThis.garden=(()=>{
    ['water','Root moisture',p.wet,'Soil now · '+pct(soil),p.issue===3?0:p.wet],
    ['sun','Daily sun',season?.sun??sun,season?season.hours.toFixed(1)+' h · '+Math.round(season.temperature)+' °C':'Seasonal exposure',p.issue===4?0:'neutral'],
    ['health','Health',p.issue===5?0:1-p.damage]],
-   details:['Planted '+g.date(p.born),Math.floor(g.days-p.born)+'d old',ready,g.competition(p.x,p.y,p)?'Sharing water with nearby roots':'Full root space']}
+   details:['Planted '+g.date(p.born),Math.floor(g.days-p.born)+'d old',ready,space?densityText(space):'Roots inactive']}
   })
  }
  let siteRevision=0

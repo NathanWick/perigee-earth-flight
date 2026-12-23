@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 198
+## Start here · Build 199
+
+- Each crop in `public/garden.js` has a mature root radius in metres, a relative water draw and a tolerance. Each live neighbor contributes `draw × max(0, 1 − distance / (radius + neighborRadius))²`. The crop receives `1 / (1 + max(0, total − tolerance))` of the available soil water. Two radishes 22 cm either side of a third leave its full share intact. Four at that distance leave about 83%.
+- The seed ring previews the mature footprint. Visible roots expand with growth. Red indicates competition beyond the crop’s tolerance. Existing saves recalculate the shares from their living plants. Run `node source/test-farm.mjs` for mixed beds, density, planting previews and harvest recovery.
+
+## Build 198
 
 - Aim the axe at stripped timber and use Q, R3 or Modify. A tap keeps the wheel open. Select a hand tool and point to an action, then release or confirm. Miters are measured across the width of a free board at the nearer end. The adze carves a 20 cm notch or a 2.4–6 m dugout from a log at least 80 cm across. Look for redwoods in dense woodland.
 - Journal 234 action 29 replays shaping. Board slot 13 stores both miter angles in local coordinates. Regenerate `public/earth3d.wasm` with `source/forge.sh`.

@@ -79,6 +79,46 @@ const wet=farm.plant(-3581,0,0)
 assert(wet&&wet.wet>.7)
 assert(m.rootWetness(-3577,0,m.terrainLevel(-3577,0))>.4)
 assert(m.rootWetness(-3573,0,m.terrainLevel(-3573,0))<.1)
+// Compare identical layouts in uniform soil so the only variable is density.
+{
+ const soil={terrainLevel:()=>0,waterDepth:()=>0,soilAt:()=>1,modified:()=>0,shaftAt:()=>0,rootWetness:()=>.58}
+ function row(type,d=.22,n=2,neighbor=type){
+  const g=gardenModel(soil)
+  for(const [x,y] of [[-d,0],[d,0],[0,-d],[0,d]].slice(0,n))assert(g.plant(x,y,neighbor))
+  const preview=g.rootSpace(0,0,null,type)
+  const center=g.plant(0,0,type)
+  assert.deepEqual(g.rootSpace(0,0,center),preview,'seed preview agrees with planted bed')
+  return {g,center,...preview}
+ }
+ const single=row(0,.22,0),loose=row(0),tight=row(0,.22,4),closer=row(0,.15,4)
+ assert.equal(loose.count,2)
+ assert.equal(loose.share,1,'overlapping radish rows tolerate two neighbors')
+ assert(tight.share<1&&closer.share<tight.share,'number and proximity both matter')
+ assert.equal(row(0,2*loose.radius).count,0,'touching the boundary is harmless')
+ assert(row(15).share<tight.share,'pumpkins need more room at the same spacing')
+ assert(row(0,.22,1,1).share<row(0,.22,1,7).share,'tomatoes draw more than onions')
+ assert(row(15,1.15,4).share<1,'wide roots extend beyond the old fixed spacing')
+ for(let type=0;type<24;type++){
+  const pair=row(type,.12,4)
+  assert(pair.radius>0&&pair.share>0&&pair.share<1,pair.g.crops[type][0])
+ }
+ for(const {g} of [single,loose,tight])g.advance(10)
+ assert.equal(single.center.wet,loose.center.wet)
+ assert.equal(single.center.g,loose.center.g)
+ assert(tight.center.wet<loose.center.wet&&tight.center.g<loose.center.g)
+ // One plot is grazed while another returns from an undo. Count is unchanged.
+ const swap=row(0,.22,1,1),other=swap.g.plant(4,0,1)
+ const far=swap.g.plant(12,0,15),before=swap.g.rootSpace(12,0,far)
+ other.picked=true
+ assert(swap.g.competition(0,0,swap.center)>0)
+ other.picked=false;swap.g.plots[0].picked=true
+ assert.equal(swap.g.competition(0,0,swap.center),0)
+ assert.equal(swap.g.rootSpace(12,0,far),before,'unchanged cells keep cached measurements')
+ const added=swap.g.plant(11.7,0,15)
+ assert(swap.g.competition(12,0,far)>0,'planting updates the adjacent cell')
+ added.g=1;assert(swap.g.harvest(added))
+ assert.equal(swap.g.competition(12,0,far),0)
+}
 // Plant all three crops inside one metre on the real irrigated bank.
 const bed=gardenModel(m)
 const trio=[0,-.22,-.44].map((y,i)=>bed.plant(-3581,y,i))
@@ -180,6 +220,21 @@ console.log('Tractor, repeat grade, replay, watering and growth passed', {grade,
   assert.match($('rootMeter').textContent,/^1 m deep/)
   return strokes.filter(c=>c==='#ffecbc'||c==='#ff6358')
  }
+ const pair=structuredClone(closeSave)
+ pair.plots.length=2
+ for(const p of pair.plots){p.type=0;p.g=1}
+ assert(!paint(pair).includes('#ff6358'),'tolerated overlap should not draw a red warning')
+ assert(strokes.includes('#bcffba'))
+ assert.match($('farmStatus').textContent,/1 neighbor · Room to grow/)
+ pair.plots.shift()
+ hoe.seeds()[15].choose()
+ paint(pair)
+ assert(strokes.includes('#ff8277'),'aim ring uses the selected pumpkin footprint')
+ assert.match($('farmStatus').textContent,/Water share/)
+ hoe.seeds()[0].choose()
+ paint(pair)
+ assert(strokes.includes('#bcffba'),'the same site fits a radish')
+ $('farmTill').click()
  const plants=structuredClone(closeSave)
  assert.equal(paint(plants).length,0,'fresh seeds have no visible roots')
  for(const p of plants.plots)p.g=.08
