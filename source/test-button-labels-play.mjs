@@ -65,8 +65,9 @@ async function enter(code){
   if(godMode.active)godMode.leave()
   if(document.getElementById('menu').open||paused)menu(false)
   if(panel)openPanel('');playControls.close();if(garden.walking)garden.onFoot();pad.closeWheel()
-  // A click and a press must start from the same speed.
+  // A click and a press must start from the same speed and damage.
   const rate=document.getElementById('eventSpeed');for(let i=0;i<4&&rate.textContent!=='Real time';i++)rate.click()
+  const harm=document.getElementById('eventHarm');if(harm.textContent!=='Safe')harm.click()
   s.landed=true;s.h=0;s.v=0;s.wings=false;s.jump=0;s.walk=true;trail.select(-1)
  })
  await steps(2)
