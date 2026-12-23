@@ -116,7 +116,7 @@ for(const reverse of [false,true])for(const fast of [false,true]){
 // Brake during a bound, settle both feet on the intervening board and
 // back down without turning the suit or leaving a foot pinned above.
 start(-6,-34.4,0,0,true)
-for(let i=0;i<105;i++)g.walkStep(g.s,{forward:+(i<11),boost:i<11})
+for(let i=0;i<105;i++)g.walkStep(g.s,{forward:+(i<22),boost:i<22})
 close(g.s.feet,.465)
 const still=g.walkingView(g.s),boots=g.pose(still)
 for(const j of [29,32])close(boots[j]+eye(still)-.108,.465)

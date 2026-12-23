@@ -392,11 +392,34 @@ globalThis.civic=(()=>{
   $('goPark').onclick=()=>visit('wildpark')
   $('goCity').onclick=()=>visit('city')
   if($('goFarms'))$('goFarms').onclick=()=>visit('farms')
+  if($('goBikini'))$('goBikini').onclick=()=>visit('bikini')
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- const all=()=>[...layouts,...globalThis.farmland?.places||[]]
+ // A slow way round the whole zoo. Every pen lies beside one of the six long
+ // paths, and each turn is made on the open ground outside the fences.
+ function tour(){
+  const {x,y}=sites[0],list=[[0,-165],[-150,-165],[-162,-162],[-170,-153]]
+  for(let k=0;k<6;k++){
+   const v=-130+52*k,a=k%2?1:-1
+   list.push([a*170,v-10],[a*168,v-4],[a*161,v],[-a*161,v],[-a*168,v+4],[-a*170,v+10])
+  }
+  // Out of the last lane and straight back to the gate.
+  list.splice(-2,2,[-168,126],[-170,120],[-170,-153],[-162,-162],[-150,-165],[0,-165])
+  return list.map(([u,v])=>({x:x+u,y:y+v}))
+ }
+ // The pens on both sides of someone passing with this heading.
+ function sights(x,y,heading){
+  const seen={}
+  for(const p of plots){
+   const u=p.x-x,v=p.y-y,f=u*Math.sin(heading)+v*Math.cos(heading),r=u*Math.cos(heading)-v*Math.sin(heading)
+   if(p.type<0||Math.abs(f)>13||Math.abs(r)>24||Math.abs(r)<8||!enabled(p.type)||destroyed(p))continue
+   seen[r<0?'left':'right']=species[p.type]
+  }
+  return seen
+ }
+ const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.crossroads?.places||[]]
  return {get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
-  use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,nearby,entrance,name,directory,search,zones,get mapped(){return !!mesh},standing:p=>enabled(p.type)&&!destroyed(p),bind,trading}
+  use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,tour,sights,nearby,entrance,name,directory,search,zones,get mapped(){return !!mesh},standing:p=>enabled(p.type)&&!destroyed(p),bind,trading}
 })()
 civic.bind()
