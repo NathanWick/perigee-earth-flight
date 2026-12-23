@@ -400,7 +400,7 @@ void sawnBoard(V a,V b,float *p){
  V side={p[9],p[10],p[11]},up=norm(cross(b-a,side));
  float w=p[6],t=p[12];
  // Slot 13 encodes two signed 15-degree miter angles (see joinery.js).
- int code=int(p[13])-10;
+ int code=p[13]>=10&&p[13]<=58?int(p[13])-10:-1;
  auto slope=[](int k){constexpr float angles[]={-1,-.57735027f,-.26794919f,0,.26794919f,.57735027f,1};return angles[k+3];};
  float left=code<0?0:slope(code/7-3),right=code<0?0:slope(code%7-3);
  V dir=norm(b-a);

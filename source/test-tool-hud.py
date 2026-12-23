@@ -64,18 +64,21 @@ with sync_playwright() as p:
  # A regional stamp still shows the green contour from high flight.
  inks=page.evaluate('''()=>{
   Object.assign(s,{jump:9000,tilt:1.54,yaw:0,third:false,time:93})
-  for(let i=0;i<9;i++)forge.laserSize(1)
+  for(let i=0;i<9;i++)trail.resizeShovel(1)
   displays();expeditionHUD();$('station').hidden=true
   window.inks=new Set();draw();draw()
   const at=forge.beamTrace('Fill')
   return [forge.laserWidth,[...inks],at?.distance,$('toolReason').textContent]
  }''')
  page.screenshot(path=out/'fill-flight.png')
+ assert page.locator('#shovelRadius').inner_text()=='5000 m'
  assert inks[2] and inks[2]>8900,inks
  assert inks[0]==5000 and any(c.startswith('rgba(124, 255, 200,') for c in inks[1]),inks
+ page.evaluate("""()=>{s.time=94;s.jump=4650;displays();expeditionHUD();$('station').hidden=true;draw();draw()}""")
+ page.screenshot(path=out/'fill-terrain.png')
  page.evaluate('''()=>{
   Object.assign(s,{jump:14,tilt:.86,yaw:1.5,third:true,time:95})
-  for(let i=0;i<9;i++)forge.laserSize(-1)
+  for(let i=0;i<9;i++)trail.resizeShovel(-1)
   draw()
  }''')
  page.locator('#removeBar button:first-child').tap()

@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 197
+## Start here · Build 198
 
 - Aim the axe at stripped timber and use Q, R3 or Modify. A tap keeps the wheel open. Select a hand tool and point to an action, then release or confirm. Miters are measured across the width of a free board at the nearer end. The adze carves a 20 cm notch or a 2.4–6 m dugout from a log at least 80 cm across. Look for redwoods in dense woodland.
 - Journal 234 action 29 replays shaping. Board slot 13 stores both miter angles in local coordinates. Regenerate `public/earth3d.wasm` with `source/forge.sh`.
@@ -10,6 +10,10 @@
 - Solo shovel and laser sizes include 5 and 12 km. Regional previews sample the same radial weights as the native journal. `test-dig-volume.mjs` compares the actual change in bed height because water may cover a new excavation.
 
 - River overlay opacity follows the water rise above an edited bed, including on refined banks. Run `python source/test-basin-play.py http://127.0.0.1:3000/ /tmp/basin` to render the Colorado junction with Chromium WebGL.
+
+## Build 197
+
+Build 197 keeps moving animal groups visible farther out in God mode and personal flight. Winter lights now use the tree budget left after the canopy is drawn. See the [wildlife and winter checks](docs/testing.md#wildlife-and-winter-canopy) for ranges, reproduction steps and timings.
 
 ## Build 196
 

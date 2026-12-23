@@ -177,3 +177,37 @@ for(const h of [35,90,125,155,185,209,210,500,2100]){
 }
 assert.equal(crowns(4200).cards,0,'forest survived past the terrain fade')
 assert.deepEqual(rowAt(35),low,'branches did not recover after descent')
+
+// Festive is the default in play. In a dense stand the cost of strings
+// of bulbs used to stop plot traversal short until the first refresh
+// above 100 m. Compare the *same* distant crowns with and without lights.
+m.clearGroundsTrees()
+m.solarSeason(-.409,-.36)
+function winterStand(h,festive,yaw=0){
+ c[131]=+!festive
+ m.enableWalkTrees() // include an actual grove rebuild at each boundary
+ walk(14600,2550250,yaw,h,.63)
+ assert(batch[8]>=0)
+ const v=new Float32Array(m.memory.buffer,m.geometry()+16*batch[8],batch[9]*4)
+ const tags=new Uint32Array(v.buffer,v.byteOffset,v.length)
+ let lights=0
+ const far=new Set()
+ for(let i=0;i<v.length;i+=12){
+  const tag=tags[i+3]>>>24
+  if(tag===64)lights+=3
+  if(tag<80||tag>=208||tag%4||tags[i+7]>>>24!==tag+1||tags[i+11]>>>24!==tag+2)continue
+  const dx=(v[i+4]+v[i+8])*.5,dy=(v[i+5]+v[i+9])*.5,dz=(v[i+6]+v[i+10])*.5
+  const x=dx*c[7]+dy*c[10]+dz*c[13],y=dx*c[8]+dy*c[11]+dz*c[14]
+  if(Math.hypot(x,y)>400)far.add(Math.round(x)+','+Math.round(y*4))
+ }
+ return {far,lights}
+}
+const plain=winterStand(93,false)
+assert(plain.far.size>2000&&!plain.lights)
+for(const h of [83,93,99.9,100.1,115,133,115,98,83]){
+ const {far,lights}=winterStand(h,true,h===133?1.8:0)
+ const common=[...plain.far].filter(k=>far.has(k)).length
+ assert(common>.98*plain.far.size,'seasonal geometry displaced distant trees at '+h)
+ if(h===83)assert(lights>0,'near winter lighting lost')
+ console.log('winter',h,common,'matching crowns beyond 400 m,',lights,'light vertices')
+}

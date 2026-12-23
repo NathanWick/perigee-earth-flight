@@ -218,13 +218,14 @@ globalThis.civic=(()=>{
  }
  // Residents are exhibit animals like Pinecrest's, never pet slots or
  // wild spawn records. Only evaluate the cells around the visitor.
- function populate(x,y,time,push){
+ function populate(x,y,time,push,range=76){
   const park=sites[0]
-  if(!mesh||Math.abs(x-park.x)>236||Math.abs(y-park.y)>236)return
+  if(!mesh||Math.abs(x-park.x)>range+160||Math.abs(y-park.y)>range+160)return
   const u=Math.floor((x-park.x)/26)+6,v=Math.floor((y-park.y)/26)+6
-  for(let j=Math.max(0,v-3);j<=Math.min(11,v+3);j++)for(let i=Math.max(0,u-3);i<=Math.min(11,u+3);i++){
+  const cells=Math.ceil(range/26)
+  for(let j=Math.max(0,v-cells);j<=Math.min(11,v+cells);j++)for(let i=Math.max(0,u-cells);i<=Math.min(11,u+cells);i++){
    const p=plots[j*12+i],r=p.animal
-   if(!r||!enabled(r.type)||(p.x-x)**2+(p.y-y)**2>76**2||destroyed(p))continue
+   if(!r||!enabled(r.type)||(p.x-x)**2+(p.y-y)**2>range**2||destroyed(p))continue
    const a=time*(p.fly?.47:p.swim?.32:.25)+p.i*2.39
    const t=p.swim?a:a+.48*Math.sin(2*a),dx=p.swim?3.42:4.7,dy=p.swim?2.78:3.4
    // Slow down alongside either station, then turn toward its rack.

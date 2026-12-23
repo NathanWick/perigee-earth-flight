@@ -279,14 +279,14 @@ const park=(()=>{
   animalMotion.animate(r,delta,moved)
   return false
  }
- function populate(x,y,time,push){
-  if(Math.abs(x-280)>150||Math.abs(y)>165)return
+ function populate(x,y,time,push,range=67){
+  if(Math.abs(x-280)>range+83||Math.abs(y)>range+98)return
   for(let i=0;i<types.length;i++){
    if(stalls)stalls[i]=companions.reserved(i)||herd.reserved(i)?capacity(i):0
    const r=exhibit(i)
    if(!r)continue
    const [u,v]=center(r.house)
-   if((x-u)**2+(y-v)**2>67**2)continue
+   if((x-u)**2+(y-v)**2>range**2)continue
    push(pose(r,time),-3)
   }
  }

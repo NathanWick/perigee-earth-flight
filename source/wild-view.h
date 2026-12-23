@@ -1,0 +1,63 @@
+// A render-only extension to the encounter neighbourhood. Keep the
+// territory search inside the 21x21 removal journal page (41 m cells).
+namespace wildlifeView {
+constexpr int surveyRadius=360,routeMargin=45;
+float reach(){return surveyView?surveyRadius:bonds::wide()?275:235;}
+float ceiling(){return surveyView?680:420;}
+API(animalReach) float animalReach(){return reach();}
+API(animalCeiling) float animalCeiling(){return ceiling();}
+bool enabled(){return h<ceiling()&&!planet::barren();}
+bool water(int t){return lives::all[t].aquatic;}
+bool wing(int t){return t==139||t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&t<=131);}
+V coat(int t){
+ if(t>=27)return rgb(zoo::animals[t-27].color);
+ if(t>=13&&t<26)return rgb(migration::coats[t-13]);
+ constexpr U colors[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,
+                       0x998171,0x92512c,0xe1dbc0,0x674335,0x49382a,0xe79846,0x427994};
+ return rgb(t==26?0xdce6f5:colors[t]);
+}
+// An oriented body with a light back and a darker head. It participates
+// in normal terrain depth testing. Bring it up inside the distant rig
+// before retiring the skin, using a stable interval per individual.
+// Return true when this animal no longer needs articulated triangles.
+bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=false){
+ V delta=geographic((foot-eye)+(tail-cameraTail));
+ float d2=sq(delta.x)+sq(delta.y),dist=root(d2+sq(delta.z));
+ float stagger=rand1(id^0x22d61u);
+ float end=bonds::wide()?98+24*stagger:58+17*stagger;
+ if(params[254])end=mn(142,end*bonds::detail());
+ float blend=ambient?1:sm(.78f*end,end,dist);
+ if(blend<=0)return false;
+ float limit=reach()*(.88f+.12f*rand1(id+76));
+ float top=ceiling()*(.87f+.13f*rand1(id+58));
+ float strength=sm(limit,.69f*limit,root(d2))*sm(top,.66f*top,h);
+ if(strength<=.002f||count>vertexLimit-60)return true;
+ bool wet=water(t),air=wing(t);
+ float back=wet?0:air?.21f:t==0||t==1||t==7||t==26?.96f:t==14?1.34f:t==6?.32f:t>=27?.39f:.68f;
+ float length=t==6?.38f:t==13?.87f:t>=27?.53f:.65f;
+ // A few pixels at survey scale, without displacing the footprint or
+ // inflating tiny insects to the size of elk. Ease away at the edges.
+ float angular=surveyView?mx(.005f,mn(.008f,3/mx(1,fov))):.0022f;
+ float apparent=dist*angular*sm(.07f,.64f,k);
+ float scale=root(k*k+apparent*apparent)*blend*strength;
+ if(scale<.008f)return blend>=1;
+ V mid=delta+V{0,0,k*back*(1-.38f*rest)};
+ if(!visibleCam(projectRay(mid),2*scale))return true;
+ float co=cos1(yaw),si=sin1(yaw);
+ V forward={co,si,0},side={-si,co,0},up={0,0,1};
+ V a=projectRay(mid-forward*(length*scale)),b=projectRay(mid+forward*(length*.82f*scale));
+ V l=projectRay(mid-side*((air?.72f:.31f)*scale)),r=projectRay(mid+side*((air?.72f:.31f)*scale));
+ V high=projectRay(mid+up*(.32f*scale)),low=projectRay(mid-up*(.31f*scale));
+ V nose=projectRay(mid+(forward*(length*1.37f)+up*(wet||air?0:.23f-.33f*rest))*scale);
+ V color=coat(t);
+ float hazeWeight=fog(dist);
+ U topCoat=pack(mix(light(color,.84f),haze,hazeWeight));
+ U flank=pack(mix(light(color,.35f),haze,hazeWeight));
+ U dark=pack(mix(light(color*.49f,.26f),haze,hazeWeight));
+ auto face=[](V p,V q,V r,U c){tri(p,q,r,c,c,c);};
+ face(a,l,high,flank);face(l,b,high,topCoat);face(b,r,high,topCoat);face(r,a,high,flank);
+ face(a,l,low,dark);face(l,b,low,dark);face(b,r,low,dark);face(r,a,low,dark);
+ face(l,high,nose,flank);face(r,high,nose,dark);face(l,low,nose,dark);face(r,low,nose,dark);
+ return blend>=1;
+}
+}

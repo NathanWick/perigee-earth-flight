@@ -11,10 +11,10 @@ float now;
 constexpr float east[]={0,-3600,3600,0,0,-3600,3600,3600,-3600,7200};
 constexpr float north[]={0,0,0,-3600,3600,-3600,3600,-3600,3600,0};
 float sizeOf(int t){return all[t].scale;}
-bool swims(int t){return all[t].aquatic;}
 U populationSeed=0;
 API(populationSeed) void setPopulationSeed(U seed){populationSeed=seed;}
-bool flies(int t){return t==139||t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&t<=131);}
+bool swims(int t){return wildlifeView::water(t);}
+bool flies(int t){return wildlifeView::wing(t);}
 bool riverbank(int t){return t==17||t==18||t==65||t==73||t==76||t==85||t==86||t==124||t==125||t==133||t==134;}
 bool suitable(int t,float x,float y){
  if(commons::which(x,y)>=0)return false;
@@ -224,10 +224,13 @@ int colonySize(int t,Site p,bool primary){
  if(!primary&&n>1&&n<a.hi&&a.form==Form::herd&&(a.food==graze||a.food==browse)&&rand1(p.id+783)<.32f)n++;
  return n;
 }
-void colony(int t,Site p,bool primary){
+// Outside local perception use the same route, group offsets, age and
+// identity, without scheduling another territory's AI or claiming a target.
+void colony(int t,Site p,bool primary,bool remote=false){
  if(!zoo::enabled(t))return;
  float d2=sq(X-p.x)+sq(Y-p.y);
- if(d2>sq((bonds::wide()?176:114)+all[t].radius))return;
+ remote=remote||d2>sq((bonds::wide()?176:114)+all[t].radius);
+ if(remote&&d2>sq(wildlifeView::reach()+wildlifeView::routeMargin))return;
  auto a=all[t];float k=sizeOf(t);
  bool water=swims(t),air=flies(t),bank=riverbank(t);
  int n=colonySize(t,p,primary);
@@ -235,15 +238,15 @@ void colony(int t,Site p,bool primary){
  bool lost=habitatLost(t,p.x,p.y);
  p=atHome(t,p);
  if(!lost&&shelters::livesInTree(t))lost=impactArea(p.x,p.y);
- if(h<65&&!lost)shelters::draw(t,p.x,p.y,p.id,k);
+ if(!remote&&h<65&&!lost)shelters::draw(t,p.x,p.y,p.id,k);
  // Distant colonies update on staggered ticks. Interpolate their root
  // motion between anchors, keeping close animals and tracking live.
  float sampleTime=now;
  Routine r;
  if(!tracked&&d2>sq(45+a.radius)&&params[145]!=3){
   struct Entry{U id;int t;float from;Routine left,right;};
-  static Entry table[512];
-  auto &entry=table[hash(p.id)&511];
+  static Entry table[1024];
+  auto &entry=table[hash(p.id)&1023];
   float span=params[144]==2?.16f:.1f;
   float phase=rand1(p.id);
   sampleTime=(fl(now/span+phase)-phase)*span;
@@ -301,6 +304,9 @@ void colony(int t,Site p,bool primary){
    memory.impacts=damage::count;
   }
   if(arrival&&lost)continue;
+  bool claimed=false;
+  for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)if(bonds::identity(bonds::pets[j])==key){claimed=true;break;}
+  if(claimed||bonds::unavailable(key))continue;
   // Moving targets only need validation at a decision boundary. A blocked
   // goal must never remove an otherwise valid animal from the scene.
   if((arrival||T>=memory.next)&&(bank||water||shoreDistance(x,y)<0||modified(fl(x),fl(y)))){
@@ -312,14 +318,36 @@ void colony(int t,Site p,bool primary){
   }
   if(arrival&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y)))continue;
   if(i&&r.rest>.75f)facing=spreadAngle;
-  if(!tracked&&count>vertexLimit-50000)break;
   float perch=shelters::perch(t,p.id);
-
   float flight=air?mix(perch+.18f+.05f*sin1(phase),k>.36f?3.25f:1.12f,motion):0;
   if(t==10)flight+=6.95f*motion;
-  bool claimed=false;
-  for(int j=0;j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)if(bonds::identity(bonds::pets[j])==key){claimed=true;break;}
-  if(claimed||bonds::unavailable(key))continue;
+  if(remote){
+   // An active animal owns its pose, including fractional metres. Ease
+   // it back to its offscreen route over the existing memory lifetime.
+   double u=x,v=y;
+   if(r.rest>=.6f)flight=0;
+   float rest=r.rest;
+   if(!arrival){
+    float f=sm(.15f,3,T-memory.stamp);
+    u=memory.x+(u-memory.x)*f;v=memory.y+(v-memory.y)*f;
+    flight=mix(memory.loft+memory.airZ,flight,f);
+    rest=mix(memory.rest,rest,f);phase=memory.phase;
+    facing=memory.yaw+f*minds::wrap(facing-memory.yaw);
+   }
+   if(params[127])if(double *o=bonds::other(key)){
+    u=o[2];v=o[3];facing=o[4];phase=o[5];flight=o[6];rest=o[8];
+   }
+   if(sq(u-X)+sq(v-Y)>sq(wildlifeView::reach()))continue;
+   x=u;y=v;
+   float z=drawHeight(u,v)+flight;
+   if(water){
+    if(waterDepth(x,y)<.42f+.75f*size)continue;
+    z=freeSurface(x,y)+diveLevel(x,y,size,phase);
+   }
+   wildlifeView::distant(key,t,{x,y,z},{float(u-x),float(v-y),0},size,facing,rest,true);
+   continue;
+  }
+  if(!tracked&&count>vertexLimit-50000)break;
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   agent.cycle=age;agent.young=young;agent.social=n>1;
   agent.family=young&&i&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
@@ -357,12 +385,13 @@ void colony(int t,Site p,bool primary){
    params[157]=action;
   }
   live++;
-  if(d<(bonds::wide()?152:105)&&bonds::nWild<2048){
+  if(h<210&&d<(bonds::wide()?152:105)&&bonds::nWild<2048){
    auto dim=bonds::sizes[bonds::nWild];dim[0]=size;dim[1]=facing;
    bonds::wild[bonds::nWild]={key,t,x,y,floorZ+lift+flight+size*.69f};
    bonds::trailXY(bonds::nWild++,agent.x,agent.y);
   }
-  if(d>(bonds::wide()?150:91)||!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
+  if(wildlifeView::distant(key,t,{x,y,floorZ+lift+flight+(water?.69f*size:0)},offset,size,facing,sharedRest))continue;
+  if(!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
   encounter::drinking=action==minds::Drink;
   encounter::feedingPrey=action==minds::Feed||encounter::drinking;
   encounter::fatigue=agent.condition;
@@ -377,8 +406,6 @@ void colony(int t,Site p,bool primary){
   else if(lod<18&&agent.tier==2)agent.tier=1;
   else if(lod>=32&&!agent.tier)agent.tier=1;
   crowdLOD=count-dynamicBase>540000?2:agent.tier;
-  // Do not scale an unbounded phase by a fluctuating rest weight.
-  size*=bonds::wide()?sm(150,124,d):sm(91,63,d);
   int skinStart=count;
   // Ground animals are rigged at their actual footing. Translate their
   // whole skin by the tracked lift, including the selectable triangles.
@@ -461,6 +488,7 @@ int localSpecies(int i,int j,float cx,float cy,float limit,Site &site){
 // generate. Include both global sites, all named reserves, and the ranger
 // search (9 cells in each direction) plus one cell for camera pullback.
 constexpr int pageRadius=10,pageWidth=2*pageRadius+1;
+static_assert(wildlifeView::surveyRadius+wildlifeView::routeMargin<pageRadius*41);
 constexpr int maxCandidates=(N+2+pageWidth*pageWidth)*48;
 static_assert(maxCandidates<=bonds::eraseCapacity/2);
 U candidates[maxCandidates];
@@ -513,7 +541,7 @@ void draw(){
  params[158]=0;minds::begin();minds::advanceGuests();
  if(!planet::id){
  Habitat b=habitat(X,Y);
- if((b.kind==1||b.kind==2||b.kind==4||b.kind==8||b.kind==7)&&ab(b.x)<415&&ab(b.y)<1140)migration::currents(b);
+ if(h<210&&(b.kind==1||b.kind==2||b.kind==4||b.kind==8||b.kind==7)&&ab(b.x)<415&&ab(b.y)<1140)migration::currents(b);
  // A wintering family on the village green, plus the rare summer
  // encounter on the north summit.
  colony(1,greenElk,false);
@@ -524,12 +552,26 @@ void draw(){
  }
  // Stable satellite territories throughout the contiguous reserve regions.
  int a=fl(X/41),c=fl(Y/41);
- int reach=bonds::wide()?5:3;
+ // The wider ring shares the removal page. Never append outside
+ // territories to the bounded local admission list.
+ int reach=int((wildlifeView::reach()+wildlifeView::routeMargin)/41)+1;
+ float local=bonds::wide()?184:123;
  admission::used=admission::waiting=admission::added=0;
  for(int i=a-reach;i<=a+reach;i++)for(int j=c-reach;j<=c+reach;j++){
-  Site site;
-  int t=localSpecies(i,j,X,Y,bonds::wide()?184*184:123*123,site);
-  if(t>=0&&admission::admit(t,site))colony(t,site,false);
+  if(sq(X-(i+.5f)*41)+sq(Y-(j+.5f)*41)>sq(wildlifeView::reach()+wildlifeView::routeMargin+22))continue;
+  // Cache immutable territory selection between edits, never its pose.
+  struct Cell{int i,j,t;U rev,world;bool mythical;Site site;};
+  static Cell map[32][32];
+  auto &cell=map[i&31][j&31];
+  if(cell.rev!=revision||cell.i!=i||cell.j!=j||cell.world!=planet::id||cell.mythical!=zoo::mythical){
+   Site site={};
+   int t=localSpecies(i,j,X,Y,1e9f,site);
+   cell={i,j,t,revision,planet::id,zoo::mythical,site};
+  }
+  if(cell.t<0)continue;
+  bool remote=sq(X-cell.site.x)+sq(Y-cell.site.y)>sq(local);
+  if(!remote&&!admission::admit(cell.t,cell.site))remote=true;
+  colony(cell.t,cell.site,false,remote);
  }
  admission::previous=admission::used;
  memcpy(admission::known,admission::next,admission::used*sizeof(admission::SiteKey));

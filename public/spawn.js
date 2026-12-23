@@ -135,17 +135,22 @@ const spawnLife=(()=>{
   }
   ctx.restore()
  }
- function populate(x,y,push){
-  if(pending)hatchStep()
+ function populate(x,y,push,range=86,survey=false){
+  if(pending&&!survey)hatchStep()
   if(!animals.size)return
   const now=liveWorld.now()
   for(const [id,r] of animals){
-   if(globalThis.worldContent?.speciesEnabled?.(r.type)===false){animals.delete(id);continue}
    const age=now-r.born
-   if(age>lifetime&&(!r.returned||Math.hypot(r.cx-x,r.cy-y)>86)||age< -1){animals.delete(id);continue}
-   if(Math.hypot(r.cx-x,r.cy-y)>86)continue
+   // Continue the same path and guest AI in a survey. The camera must
+   // never hatch an egg, scare a bird or retire a returned mount.
+   if(globalThis.worldContent?.speciesEnabled?.(r.type)===false||
+      age>lifetime&&(!r.returned||!survey&&Math.hypot(r.cx-x,r.cy-y)>86)||age< -1){
+    if(!survey)animals.delete(id)
+    continue
+   }
+   if(Math.hypot(r.x-x,r.y-y)>range)continue
    const wing=r.type===10||r.type===11||r.type>=21&&r.type<=23||r.type>=79&&r.type<=86||r.type>=126&&r.type<=131
-   if(wing&&!r.fright&&s.walk&&s.jump<1.5&&s.v>1&&age>1&&Math.hypot(r.x-x,r.y-y)<4.6&&Math.abs((s.feet??r.z)-r.z)<2.7){
+   if(!survey&&wing&&!r.fright&&s.walk&&s.jump<1.5&&s.v>1&&age>1&&Math.hypot(r.x-x,r.y-y)<4.6&&Math.abs((s.feet??r.z)-r.z)<2.7){
     const dir=Math.atan2(r.y-y,r.x-x)
     for(const other of animals.values()){
      if(!other.fright&&other.type===r.type&&Math.hypot(r.x-other.x,r.y-other.y)<8)
