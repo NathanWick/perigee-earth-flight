@@ -373,7 +373,7 @@ function openWorldVault(env){
    })
   })
  }
- return {open,carry:()=>env.carry?.(),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},get cratered(){return !current||cratered(current)},
+ return {open,carry:()=>env.carry?.(),stays:key=>regional.includes(key),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},get cratered(){return !current||cratered(current)},
   set onChange(fn){change=fn},set active(v){active=v},
   setJournal(list){if(active){journal=list;change?.()}},
   getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},

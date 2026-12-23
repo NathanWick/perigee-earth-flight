@@ -54,7 +54,7 @@ const earthBoot=(()=>{
   if(performance.now()-pulse>22000)fail(Error('No progress for 22 seconds'))
  },1000)
  if(!lab){
-  el('retry').onclick=el('retryMaps').onclick=()=>location.reload()
+  el('retry').onclick=el('retryMaps').onclick=()=>(globalThis.voyage?.page||globalThis).location.reload()
   el('dismissMaps').onclick=()=>el('mapFault').hidden=true
   // The host adds its own analytics script. An ad blocker stopping that
   // one must not stop the game, so only our own files count.
@@ -141,7 +141,7 @@ const earthBoot=(()=>{
    finally{file.done=true;atlasProgress()}
   }
   const chart=globalThis.groundId||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=283','hull.bin?v=117','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm?v=282','hull.bin?v=117','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
@@ -194,7 +194,7 @@ const earthBoot=(()=>{
   const bmp=await createImageBitmap(new Blob([grass],{type:'image/webp'}))
   if(bmp.width!==1024||bmp.height!==1024)throw Error('Invalid ground texture')
   const temp=document.createElement('canvas');temp.width=temp.height=2048
-  const g=temp.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,2048,2048);bmp.close()
+  const g=temp.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(bmp,0,0,2048,2048);bmp.close()
   new Uint8Array(m.memory.buffer,m.grass(),16777216).set(g.getImageData(0,0,2048,2048).data)
   await stagePaint(92,'Weaving grass','Surface detail · 2,048 × 2,048')
   m.weaveGrass()

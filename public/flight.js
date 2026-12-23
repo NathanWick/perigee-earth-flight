@@ -957,6 +957,8 @@ function reportFrame(source,elapsed){
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
+ // Loaded ahead for a trip. The page in view still flies.
+ if(globalThis.voyage?.waiting){lastTime=t;return}
  if(globalThis.godMode?.active){
   // Keep input bounded without losing hydraulic time on a slow draw.
   const elapsed=Math.max(0,(t-lastTime)*.001);lastTime=t
@@ -1073,7 +1075,8 @@ function tick(t,early=false){
    notify('Arrived · '+titleOf(s.body)+(solid(s.body)?' · Falling · 0 hold · 8 fast':' · K for orbit'));selectedBody=s.body===0?1:0;displays()
    if(panel==='atlas')listAtlas()
   }
-  if(!was&&s.landed){
+  // A suit ends its trip high above the ground. That is no touchdown.
+  if(!was&&s.landed&&!travel){
    keys={};drag=null;joyX=joyY=0;notify(s.docked?'Pinecrest · Landed and repaired':pad.using?'Touchdown · '+pad.legend('Y')+' to dismount':'Touchdown · E to dismount');s.docked=false;displays();updateAudio()
    trailSound('touchdown',.91+.19*smooth(0,15,s.contactSpeed||0))
   }
@@ -1842,7 +1845,8 @@ const landingSpeed=(()=>{
   release(){if(timer===null)return false;close();open();return true}}
 })()
 async function full(){
- try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
+ const page=(globalThis.voyage?.page||globalThis).document
+ try{if(page.fullscreenElement)await page.exitFullscreen();else await page.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
 $('menuBack').onclick=()=>{if(!playMenu.back())menu(false)}
 $('resumeGame').onclick=()=>menu(false)
