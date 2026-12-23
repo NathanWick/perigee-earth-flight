@@ -20,7 +20,7 @@ function go(seconds,c,each){
 const F={forward:1},R={forward:1,boost:true}
 // Placed blocks: one metre is climbed, two are a wall, a ladder of single
 // steps is still walked.
-const X=-20.5,Y=-40,G=m.elevation(X,Y)
+const X=-20.5,Y=-62,G=m.elevation(X,Y)
 const slab=(y,high,deep,x=X)=>{for(let i=-2;i<=2;i++)for(let j=0;j<deep;j++)for(let k=0;k<high;k++)assert(m.edit(Math.floor(x)+i,y+j,Math.round(G)+k,1))}
 slab(Y,1,4);slab(Y,2,4,X-10)
 place(X,Y-1.5)

@@ -1070,7 +1070,7 @@ const trail=(()=>{
   else if(state.hand===4)toolHint(typeof pad!=='undefined'&&pad.using?pad.legend('Hold LT to aim · RT fire'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'':'Hold right mouse or C to aim · Click to fire')
   else if(state.hand===7)toolHint((sling?'Torch sling · Aim a little high':'Place torch')+(typeof pad!=='undefined'&&pad.using?pad.legend(' · RT use   LT switch'):' · X use   4 switch'))
   else if(state.hand===11)toolHint(species[eggType]+' egg · '+(pad.using?pad.legend('RT hatch · LT eggs'):mobileDisplay?'Tap Hatch':'Click or X to hatch'))
-  else if(state.hand===2)toolHint((state.full?'Water tin · 12 L · ':'Water tin · Empty · ')+(pad.using?pad.legend('RT'):'Click or X')+(state.full?' to pour':' near water'))
+  else if(state.hand===2)toolHint((state.full?'Water tin · 12 L · ':'Water tin · Empty · ')+(typeof pad!=='undefined'&&pad.using?pad.legend('RT'):'Click or X')+(state.full?' to pour':' near water'))
   else toolHint('')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest
