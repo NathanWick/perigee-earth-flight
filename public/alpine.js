@@ -1746,6 +1746,21 @@ const alpine=(()=>{
    gl.bindVertexArray(vao);gl.depthMask(true);gl.disable(gl.BLEND)
    gl.uniform1i(pass,0)
   }
+  // A driver without room for the funnel's volume keeps the mesh funnel.
+  let twister=null
+  try{twister=globalThis.twisterPass?.(gl,mobile)||null}
+  catch(error){console.warn('Tornado volume',error)}
+  gl.useProgram(program)
+  const funnelView=twister&&m.twisterView?new Float32Array(m.memory.buffer,m.twisterView(),21):null
+  m.twisterVolume?.(+!!funnelView)
+  function drawTwister(p,w,h){
+   if(!funnelView?.[0])return
+   const day=config[174]+.42*config[245],dusk=config[179]
+   twister.draw(funnelView,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
+    ambient:[.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk],
+    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  }
   // Survey the ground ahead of the camera after a light frame, so the next
   // terrain refresh finds its samples ready. A busy frame gets no extra work.
   const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0,pace:0}
@@ -1881,6 +1896,7 @@ const alpine=(()=>{
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
+    drawTwister(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
     surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
@@ -1915,6 +1931,7 @@ const alpine=(()=>{
    paintSoil(soil)
    silhouette(x,y,w,h,1,null)
    drawMist(layer)
+   drawTwister(p,w,h)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
