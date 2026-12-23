@@ -1,8 +1,9 @@
 # No Man’s Craft
 
-## Start here · Build 259
+## Start here · Build 262
 
-- Player lists: an open game reports once a minute while someone moves (`public/play-time.js`), and `worker/plays.js` serves `/api/play`. The server adds time from its own clock, ignores reports under 20 seconds apart and treats more than 90 seconds as a break. The table (`drizzle/0005_play_time.sql`) is created on first use. Guests are stored as a hash of a random browser id and shown by callsign. Signing in moves that browser's guest time to the name. A player costs one request and one row written a minute. Run `node source/test-plays.mjs`.
+- `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
+- `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
 
 ## Build 263 · Blasts
 
@@ -12,6 +13,19 @@
 - `public/blast-audio.js` writes four takes (crack, roar, debris, spray) while the bomb or rock is still falling. Blasts have their own bus in `flight.js`: past the leveler, which would flatten the crack, but still under the ceiling. A close one dulls every other sound for some seconds.
 - `kick` in `world-events.js` turns only the camera. The ground wave comes first at 2,600 m/s, the front follows at 343 m/s. `instruments.quake` gives the controller the same. Soft flash and reduced motion switch both off.
 - Craters, damage and saves are as before. Run `node source/test-blast.mjs`, `node source/test-world-events.mjs` and `node source/bench-loudness.mjs`.
+
+## Build 261
+
+- The pickaxe plans with `forge.mineTarget()`. The outline (`mineGuide`), the name in the hint and the strike (`mineFace`) all use that one plan, along the camera's sight line in third person. Open ground takes the 50 cm scoop (32). A bank, cave or shaft takes the shovel's rock stamp (33 or 34) through `rockStamp`, so saves did not change.
+- The bank of a trench is part of the height field: one steep triangle between two metre nodes. The ground under the reticle can belong to a column whose centre is already open, so cut the solid column behind it, and the sill at its foot. `gradient` in `public/alpine.js` reads the floor of a hole in a bank, or `slopeStep` pushes the player away from it like a cliff. Run `node source/test-trench-wall.mjs`.
+
+## Build 260
+
+- `metro::floor` returns the bare roof only to a search from the sky (`elevation`). Any body in flight gets the real top of the tank, mast or lift house below it. Its answer goes straight into `metro::ceiling`, which counts everything above that height as a lid, so a rounded-down floor closes the whole column of sky. Run `node source/test-city-flight.mjs`.
+
+## Build 259
+
+- Player lists: an open game reports once a minute while someone moves (`public/play-time.js`), and `worker/plays.js` serves `/api/play`. The server adds time from its own clock, ignores reports under 20 seconds apart and treats more than 90 seconds as a break. The table (`drizzle/0005_play_time.sql`) is created on first use. Guests are stored as a hash of a random browser id and shown by callsign. Signing in moves that browser's guest time to the name. A player costs one request and one row written a minute. Run `node source/test-plays.mjs`.
 
 ## Build 258
 

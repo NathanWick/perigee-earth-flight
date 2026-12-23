@@ -10,6 +10,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `source/test-stair-motion.mjs` runs the real walk tick and samples the ankle targets and rendered soles. It also samples between ticks while crossing a 12.5 cm board and checks a 1.25 m carved ledge. `source/test-walk-camera.mjs` replays keyboard and stick input at 30–144 Hz. `source/test-footwork.mjs` covers rock removal, timber, pivots and the unchanged movement trace with pose sampling on and off.
 
+## Footprints
+
+`node source/test-footprints.mjs` walks a flat stand-in field and the real engine. It checks the order of the feet, slow frames, landings, floors, water, digging, a thaw, fading, leaving and returning, friends, and that a world without a city can still draw. In the game, walk through the snow at Pinecrest Green, turn round and look down, at noon and at night. Repeat in the dunes, on the Moon and with a friend in a room. On the Moon, `alpine.accelerated` should stay true.
+
 ## Notices and panels
 
 `node source/test-hud-room.mjs` checks the layout rule on thousands of made-up screens. `node source/test-overlap-play.mjs http://127.0.0.1:3000 /tmp` runs the game at five screen sizes, opens each notice alone and in crowds during walking, tools, gardening, driving, flight, travel panels, the quick wheel and God mode, and fails if any two cover each other or leave the screen. It takes about two minutes. Add a screen name to run one size. Set `PLACES=laser,god` to run some places, or `WAITING=1` to list what had no room. Add new notices to `notices` there and to `movers` in `public/hud-room.js`.
@@ -72,11 +76,13 @@ For the winter check, fly from 83 to 133 m and back over (14600, 2550250) with h
 Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and choose Time. Use R3 on Time speed to reach 1 day/sec, or advance by 60 days at a time. Compare a temperate site in January and July, then check the opposite hemisphere. Return to normal speed afterward. Fast-forwarding also ages crops and wildlife.
 
 - `node source/test-lone-ore.mjs` counts the loose rocks that carry one ore, mines one of each mineral and a plain rock, and checks that each pays once.
+- `node source/test-trench-wall.mjs` swings the pickaxe at the sides of trenches 3 to 9 m deep, checks that each swing removes exactly what its outline showed and gets deeper, then walks into the hole, also after the laser, and reloads.
 - `node source/test-deposits.mjs` takes single ores from a cave deposit and checks that the rest do not move, that repeated and simultaneous edits agree, and that older one- and two-strike records still load. `node source/test-camp.mjs` mines a surface deposit through the pickaxe, reload included.
 - `node source/test-climate.mjs` checks the actual clock, snow cover, melt, seasonal hemispheres, accelerated time, saved state, and rain versus flakes. The seasonal tint contributes no extra runoff. Atmospheric deposits retain their own measured water balance.
 - `node source/test-atmosphere.mjs` checks mass transfer, capacity, altitude separation, cancellation and reload. `node source/test-storm-mixture.mjs` checks spray, forest pickup, plume carry, near-camera transparency and the voxel bed beneath a crater.
 - `node source/test-older-rooms.mjs` runs a co-op room's journal through the real server code and checks that the city stands clear of builds older than it.
 - `node source/test-metro.mjs` checks Juniper City's scale, building footprints, sampled rooms and stairs, lifts, shops, streets and blast damage.
+- `node source/test-city-flight.mjs` checks that the sky above Juniper City is open everywhere, flies eight ways from over a roof and lands on rooftop equipment.
 - `node source/test-civic-damage.mjs`, `node source/test-timber-impacts.mjs` and `node source/test-wildlife-impacts.mjs` exercise targeting and collision, displaced animals, generated and player-built structures, undo and replay.
 - `python3 source/test-storm-play.py http://127.0.0.1:3000/` follows an impact through crop loss, a tornado picking up fallout, and undo in an isolated Chromium world.
 - `python3 source/test-smoke-depth.py http://127.0.0.1:3000/ /tmp` uses Chromium WebGL to compare hull pixels with a layer on each side of the ship. It then captures an actual fallout plume viewed from orbit. The last argument is an optional output directory.

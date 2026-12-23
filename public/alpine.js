@@ -803,6 +803,7 @@ const alpine=(()=>{
    ${titanShader}
    ${typeof metro==='undefined'?'':metro.ground}
    ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
+   ${typeof footprints==='undefined'?'':footprints.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -1060,6 +1061,7 @@ const alpine=(()=>{
       float slope=dot(n,vec3(sunSlope,1.));
       if(abs(slope)>1.e-12)lean=-n.xy/slope;
      }
+     ${typeof footprints==='undefined'?'':'if(bootMarks.x>0.&&!spring&&openSky>.5&&dist<bootMarks.w)col=bootPrints(col,fieldPhase+vec2(delta.x/chartEast,delta.y),delta,dist);'}
      // Contact shade follows the suspension plane and fades on jumps.
      if(truckOffset.z<99.&&dist<28.){
       vec3 v=delta+truckOffset;
@@ -1671,6 +1673,7 @@ const alpine=(()=>{
   const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  const boots=typeof footprints==='undefined'?null:footprints.attach(gl,loc,15)
   const shadows=shadowMaps(gl,m,mobile||earthBoot.state.level===2)
   gl.useProgram(program)
   gl.uniform1i(loc('cityBlocks'),12)
@@ -1852,6 +1855,7 @@ const alpine=(()=>{
      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,prints)
     }
    }
+   boots?.(p,h,config[173])
    m.surfaceHorizon()
    gl.uniform4fv(horizon,skyline)
    gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
@@ -2795,7 +2799,17 @@ const alpine=(()=>{
   const [x,y]=local(q)
   if(m.modified(Math.floor(x),Math.floor(y))||m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return null
   const span=.58
-  const sample=m.walkHeight&&Math.max(Math.abs(x),Math.abs(y))>=524288?m.walkHeight:m.terrainLevel
+  const skin=m.walkHeight&&Math.max(Math.abs(x),Math.abs(y))>=524288?m.walkHeight:m.terrainLevel
+  // A hole in a bank has its own floor. The bank above it is a roof, and
+  // must not push the boots away like the face of a cliff.
+  const level=q.feet??skin(x,y)
+  const sample=(a,b)=>{
+   if(m.shaftAt?.(a,b)){
+    const floor=m.footing(a,b,level+.53)
+    if(Math.abs(floor-level)<=.53&&m.ceiling(a,b,floor)>=floor+1.81-(q.crouch||0))return floor
+   }
+   return skin(a,b)
+  }
   return [(sample(x+span,y)-sample(x-span,y))/(span*2),
           (sample(x,y+span)-sample(x,y-span))/(span*2)]
  }
@@ -2996,6 +3010,18 @@ const alpine=(()=>{
   },
   survey,surfaceEdit,get keyframes(){return {...cacheStats,pages:bands.reduce((n,b)=>n+b.frames.size,0)}},regional,surveyReady:p=>bands.every(b=>p.h>b.start||b.ready&&b.fade>=1&&!b.job),landforms,reliefPyramid,get refinement(){return bands.filter(b=>b.ready).map(b=>b.step)},islands:()=>new Uint8Array(m.memory.buffer,m.islands(),768*1024),coast:()=>new Uint8Array(m.memory.buffer,m.coast(),3584*1024),gradient,wildlifeStats:()=>config?.slice(220,235),
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
+  // Leave prints where the player and nearby friends have just stepped.
+  footprints(q,dt){
+   if(!m||typeof footprints==='undefined'||!q.walk||q.body!==(globalThis.groundId||0)||q.jump>4)return
+   const [x,y]=local(q),list=[]
+   if(joined)for(const [id,peer] of peers){
+    const {a}=peer
+    if(a[0]!==q.body||a[11]>=0)continue
+    const [e,n,d]=crewVector(q,peer)
+    if(d<footprints.reach)list.push({id,x:x+e,y:y+n,yaw:a[4],v:a[6],lift:a[14],foot:a[5]===2&&a[22]?.[0]!==2})
+   }
+   footprints.step(m,q,x,y,height(q),dt,(globalThis.groundId||0)+'/'+(room||globalThis.worldVault?.current?.id||''),s.rain||0,list)
+  },
   walkTread,exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimSpace,swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy
