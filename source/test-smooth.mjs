@@ -61,6 +61,27 @@ for(const gpu of [true,false]){
  assert.equal(adapt(10000,0,gpu,true),1,'stale adaptation after suspension')
  for(let i=1;i<=90;i++)assert.equal(adapt(10000+i*65,1,gpu,true),1,'High must stay fixed')
 }
+// A slower machine that misses at one scale and keeps up at the next must
+// settle. It used to resize the picture every few seconds indefinitely.
+for(const gpu of [true,false])for(const quality of [0,2])for(const cost of [18,20,22,26,30]){
+ if(!gpu&&cost===18)continue // Software frames under 18.8 ms count as on time.
+ const adapt=alpine.resolution()
+ let now=1000,ratio=1,early=0,later=0
+ while(now<241000){
+  const work=5+(cost-5)*ratio*ratio
+  now+=gpu?Math.ceil(work/(1000/60))*1000/60:Math.max(1000/60,work)
+  const next=adapt(now,quality,gpu,true)
+  if(next!==ratio){if(now<61000)early++;else later++}
+  ratio=next
+ }
+ assert(ratio<1,'overloaded scene must stay reduced')
+ assert(early<=6&&later<=2,`${gpu?'GPU':'CPU'} ${cost} ms scene kept resizing: ${early} then ${later}`)
+ // A menu keeps the settled scale. A lighter scene still earns it back.
+ adapt(now+=16,quality,gpu,false)
+ assert.equal(adapt(now+=4000,quality,gpu,true),ratio,'menu discarded the settled scale')
+ for(let i=0;i<48*400*2;i++)ratio=adapt(now+=1000/60,quality,gpu,true)
+ assert.equal(ratio,1,'a lighter scene must recover full resolution')
+}
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake();m.seedVillage()
 const hull=read('public/hull.bin')

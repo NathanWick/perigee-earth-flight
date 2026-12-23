@@ -1,8 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 212
+## Start here · Build 214
 
 - Saved Sound on starts on the first controller button as well as a key, click or tap. Pad buttons raise no DOM event, so `controller.js` calls `wakeAudio` on each press and release. Nothing is scheduled while the audio device is suspended. See `source/test-pad.mjs` and `source/test-sounds.mjs`.
+
+## Build 212
+
+- Adaptive resolution now settles. On a 60 Hz machine that missed frames at one scale and kept up at the next, it used to resize the canvas every few seconds indefinitely. Each step up is now a trial. A failed trial waits eight times longer before the next, up to 384 good windows. A menu or flight keeps the settled scale. `source/test-smooth.mjs` models slow GPU and software machines for four minutes each. Actual Windows hardware is unverified.
 
 ## Build 211
 
