@@ -27,7 +27,7 @@ enum Gear {Spear,Satchel,Binoculars,Rope,None};
 struct Outfit {Look look;people::Shape shape;float height,head,wide,tall,legs,hem,open,smile;int gear;bool troll;};
 Outfit outfit(const float *q){
  auto col=[&](int i){return U(mx(0,mn(16777215,q[i])));};
- auto in=[&](int i,float a,float b){return q[i]>=a?mn(b,q[i]):a;}; // NaN becomes a
+ auto in=[&](int i,float a,float b){return q[i]>=a?mn(b,q[i]):a;};
  return {{col(0),col(1),col(2),col(3),col(4),col(5),col(6),col(7),col(8),col(9),int(in(10,0,people::Jagged)),int(in(11,0,people::Hood)),int(in(12,0,3)),in(13,0,1)},
   {in(18,.6f,2.2f),in(19,.6f,1.6f),in(21,0,1),in(22,.02f,.8f)},in(14,.35f,1.8f),in(15,.6f,2.4f),in(16,.7f,1.5f),in(17,.7f,1.5f),in(20,.45f,1.3f),-in(22,.02f,.8f),in(23,0,.6f),in(25,-1,1),int(in(24,0,None)),q[26]>.5f};
 }
@@ -35,11 +35,14 @@ Outfit outfit(const float *q){
 namespace people=grove::people;
 #include "trolls.h"
 namespace outposts {
+// In a crowd the full figure starts closer, so a busy street costs about as
+// much as a small group. Ten people or fewer change nothing.
+float crowding=1;
 void resident(int i,int kind,const Outfit *own,float x,float y,float z,float heading,float grow,float d,bool fallen,float stride,V viewer){
  const int gear=own?own->gear:kind-3;
  const bool guard=gear==Spear;const Look &l=own?own->look:folk[kind-3];
  const float legs=own?own->legs:1,big=own?own->head:1,tall=own?own->height:1;
- const int detail=d<people::closeUp()*1.15f?2:d<48*detailScale?1:0;
+ const int detail=d<people::closeUp()*1.15f?2:d<48*detailScale*crowding?1:0;
  NearSide visible;
  figure::plain=d>11;
  if(own?own->troll:trolls::village){
@@ -173,6 +176,9 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  axisX=x0;axisY=y0;axisZ=z0;figure::plain=false;
 }
 void render(){
+ int crowd=0;
+ for(int i=0;i<int(params[247])&&i<64;i++)crowd+=sq(X-objects[i][1])+sq(Y-objects[i][2])<sq(48);
+ crowding=crowd>10?10.f/crowd:1;
  for(int i=0;i<int(params[247])&&i<64;i++){
   auto q=objects[i];int kind=q[0];
   float x=q[1],y=q[2],z=q[3],d=root(sq(X-x)+sq(Y-y)),a=q[4];

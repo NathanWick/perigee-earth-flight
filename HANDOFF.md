@@ -1,6 +1,21 @@
 # No Man’s Craft
 
-## Start here · Build 276
+## Start here · Build 281
+
+- Everyone who can be met is one entry in `public/characters.js`: home, look, traits and lines. What they do lives once in `live()` in `public/trail.js` and reads traits, never a name or a kind. Read `docs/characters.md` before adding a person or an ability. Run `node source/test-characters.mjs`.
+- People are still saved and shared by `kind:x:y`, so saves and rooms did not change. Do not move or renumber the first ten.
+- Load `characters.js` before `marksman.js` and `trail.js`. Looks reach the engine through `castLooks` (128 rows of 32 numbers), and `castWears` says which one each drawn person has on.
+- People near a fire run from it. It does not hurt them yet.
+- `moist` in `public/wildfire.js` makes trees burn slower in lush ground and faster in drought. The two festive trees at the manor door now burn too.
+
+## Build 278
+
+- Tools share one `radius` in `public/forge.js`. `sizes(kind)` lists what a tool can do, `sizeOf(kind)` gives its closest size without touching the shared one, and `resize(direction, kind)` is the only way to change it. Kinds are dig, trench, fill (laser), brush and clear. Clear also has One, kept apart in `single`: it starts there until a size is chosen.
+- A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
+- God mode keeps its chosen size across tools too. `step()` applies the limits of the current tool. River stays thin only while the size is automatic.
+- Direction arrows are drawn by `arrow` in `public/instruments.js`, spaced by the test in `drawPlan`.
+
+## Build 276
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
@@ -327,8 +342,8 @@
 
 ## Build 235
 
-- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It uses the same joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`. `people::Bold` gives the human residents wider shoulders, larger hands and stronger faces without changing co-op players.
-- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`. `people::Bold` gives the human residents wider shoulders, larger hands and stronger faces without changing co-op players.
+- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, the original looks in `folk`, everyone else's from `characters.js`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234
 

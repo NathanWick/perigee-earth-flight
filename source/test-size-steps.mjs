@@ -8,12 +8,27 @@ import {game,frame,wasm as m,data,restore} from './timber-fixture.mjs'
 const vault=Function(readFileSync('public/world-vault.js','utf8')+';return openWorldVault({})')()
 let f=game.forge
 const small=[1,2,3,4,5,6,7,8,10]
-assert.deepEqual(f.laserSizes.slice(0,9),small)
-assert.deepEqual(f.shovelSizes,f.laserSizes)
-assert.equal(f.laserSizes.at(-1),12000)
-for(const old of [1,2,3,6,10,25,60,150,350,800,2000,5000,12000])assert(f.laserSizes.includes(old),old+' m is still there')
+for(const kind of ['fill','brush'])assert.deepEqual(f.sizes(kind).slice(0,9),small)
+assert.deepEqual(f.sizes('clear'),[0,...small])
+for(const kind of ['dig','trench','fill','brush'])for(const old of [1,2,3,6,10,25,60,150,350,800,2000,5000,12000])assert(f.sizes(kind).includes(old),old+' m is still there')
 f.sizeSteps.reduce((a,b)=>{assert(b>a&&(b<=8||b/a<1.34),[a,b].join());return b})
-assert.equal(f.laserWidth,3);assert.equal(f.shovelRadius,3)
+// One radius for every tool. Clear waits on One until a size is chosen.
+const all=()=>['dig','trench','fill','brush','clear'].map(f.sizeOf)
+assert.deepEqual(all(),[3,3,3,3,0])
+f.resize(1,'trench');assert.deepEqual(all(),[4,4,4,4,4])
+for(let i=0;i<5;i++)f.resize(1,'brush')
+assert.deepEqual(all(),[10,10,10,10,10])
+for(let i=0;i<4;i++)f.resize(1,'dig')
+assert.deepEqual(all(),[20,20,20,20,10],'Clear stops at 10 m and leaves the rest alone')
+f.resize(1,'clear');assert.deepEqual(all(),[20,20,20,20,10],'nothing larger to choose')
+f.resize(-1,'clear');assert.deepEqual(all(),[8,8,8,8,8])
+for(let i=0;i<20;i++)f.resize(-1,'clear')
+assert.deepEqual(all(),[1,1,1,1,0],'One object leaves the shared size alone')
+f.resize(-1,'dig');assert.deepEqual(all(),[.5,.5,1,1,1],'only bores and trenches go to 1 m across')
+// A shared world has smaller limits. The choice survives a visit.
+for(let i=0;i<20;i++)f.resize(1,'fill')
+const wide=f.sizeOf('fill');assert(wide>10)
+f.world('3'.repeat(32));assert.deepEqual(all(),[10,5,10,10,10]);f.world('');assert.equal(f.sizeOf('fill'),wide)
 const set=(get,step,r)=>{for(let i=0;i<99&&get()!==r;i++)step(Math.sign(r-get()));assert.equal(get(),r)}
 const written=[]
 const last=()=>JSON.parse(data.get('pg10:solo')).at(-1)
@@ -24,7 +39,8 @@ const row=(x,y)=>Array.from({length:15},(_,i)=>m.soilChange(x+i,y))
 for(const r of small)for(const tool of ['laser Dig','laser Fill','shovel Dig','shovel Fill','shovel Level']){
  reset()
  const laser=tool.startsWith('laser'),mode=tool.split(' ')[1]
- set(()=>laser?f.laserWidth:f.shovelRadius,d=>laser?f.laserSize(d):f.sizeShovel(d),r)
+ const kind=laser?mode.toLowerCase():'brush'
+ set(()=>f.sizeOf(kind),d=>f.resize(d,kind),r)
  if(mode==='Level'){const [u,v]=f.airPoint().hit;m.edit(u,v,30,44)}
  const [x,y]=f.airPoint().hit,before=row(x,y)
  if(laser){const t=f.beamTrace(mode);assert.equal(t.radius,r,JSON.stringify(t));assert(f.beamStroke(t))}

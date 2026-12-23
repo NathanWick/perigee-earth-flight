@@ -35,8 +35,10 @@ const characters=(()=>{
  function pack(look){
   unknown('look',look,plain)
   const l={...plain,...look}
-  return [...colours.map(k=>l[k]),pick(cuts,l.cut,'cut'),pick(hats,l.hat,'hat'),l.beard,l.build,l.height,l.head,l.headWide,l.headTall,l.eyes,l.shoulders,l.legs,l.belly,l.hem,l.open,
+  const r=[...colours.map(k=>l[k]),pick(cuts,l.cut,'cut'),pick(hats,l.hat,'hat'),l.beard,l.build,l.height,l.head,l.headWide,l.headTall,l.eyes,l.shoulders,l.legs,l.belly,l.hem,l.open,
    pick(gears,l.gear,'gear'),l.smile,+(pick(['person','troll'],l.form,'form')===1)]
+  if(!r.every(Number.isFinite))throw new Error('A look needs plain numbers')
+  return r
  }
  function traits(...parts){
   const t={...ordinary}
@@ -80,8 +82,6 @@ const characters=(()=>{
   const v=new Float32Array(mesh.memory.buffer,mesh.castLooks(),room*row)
   wardrobe.forEach((r,i)=>v.set(r,i*row))
  }
- // For when the land itself has changed under some of them.
- const refresh=()=>{version++}
  function attach(m){mesh=m;dress()}
  // Water, Wildlife and Survey are the lines of work on Pinecrest Green.
  // Quests are numbered by job in saves, so keep these three in order.
@@ -91,7 +91,9 @@ const characters=(()=>{
   add({id,name,title,place:'Pinecrest Green',kind:4+job,x,y,role:'ranger',traits:{job}})
  for(const [i,[x,y]] of [[-3736,-19],[-3425,51],[97,3599],[-3607,3679],[3594,-3520],[3603,-124],[174,1630]].entries())
   add({id:'sentinel.'+(i+1),name:'Sentinel',kind:3,x,y,role:'sentinel'})
- return {add,refresh,role,attach,list,cuts,hats,gears,ordinary,plain,get version(){return version},
+ // Call this when the land changes under people whose place may be missing.
+ const refresh=()=>{version++}
+ return {add,role,attach,refresh,list,cuts,hats,gears,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
   find:id=>byWire.get(id)||byId.get(id),
   name:(id,kind)=>byWire.get(id)?.name||(kind===3?'Sentinel':'Visitor')}

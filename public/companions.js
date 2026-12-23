@@ -8,10 +8,11 @@ const companions=(()=>{
  const rooms=new Map(),vacated=new Set()
  let nudge=true
  let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,petKeys,labels=[],previous=null
- function fromRecord([id,type,scale,name,color]){
-  return {id,type,scale,name,color,phase:0,motion:0}
+ // A coat is an extra colour of the pet's own, 0xRRGGBB. Most have none.
+ function fromRecord([id,type,scale,name,color,coat]){
+  return {id,type,scale,name,color,...(Number.isInteger(coat)&&coat>=0&&coat<16777216?{coat}:{}),phase:0,motion:0}
  }
- function basic(p){return [p.id,p.type,p.scale,p.name,p.color]}
+ function basic(p){return [p.id,p.type,p.scale,p.name,p.color,...(p.coat!=null?[p.coat]:[])]}
  try{
   nudge=(globalThis.worldVault||localStorage).getItem('perigee.nudge.v1')!=='0'
   const v=JSON.parse((globalThis.worldVault||localStorage).getItem(key))
@@ -393,7 +394,7 @@ const companions=(()=>{
   stepGrid.get(cell).push(p)
   animalMotion.animate(p,dt,Math.hypot(p.x-prevX,p.y-prevY),false)
  }
- function adopt(type,id,scale,x,y,a){
+ function adopt(type,id,scale,x,y,a,coat){
   if(globalThis.worldContent?.speciesEnabled?.(type)===false)return notify('Enable its wildlife pack first')
   if(!s.walk||s.body!==(globalThis.groundId||0)){notify('Explore Earth on foot to adopt');return}
   if(!id){
@@ -403,7 +404,7 @@ const companions=(()=>{
   // Ocean adults can exceed the size of an entire public aquarium.
   // The portable companion uses its catalogue size, as do spawn eggs.
   if(type>=140&&scale>=4)scale=wildlife[type-27][2]
-  const pet=fromRecord([id,type,scale,species[type],records.length%colors.length])
+  const pet=fromRecord([id,type,scale,species[type],records.length%colors.length,coat])
   if(Number.isFinite(x))Object.assign(pet,{x,y,a})
   records.push(pet);selected=records.length-1
   globalThis.lessons?.mark('adopt')
@@ -569,7 +570,7 @@ const companions=(()=>{
  }
  function packet(){
   if(!s.walk||s.body!==(globalThis.groundId||0))return []
-  return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p),p.x,p.y,p.a,p.motion,...(p.house!=null?[p.house]:[])])
+  return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p).slice(0,5),p.x,p.y,p.a,p.motion,...(p.house!=null?[p.house]:[])])
  }
  let windAt
  // Only this player's free animals and the current wildlife simulation

@@ -531,7 +531,7 @@ globalThis.townland=(()=>{
  function use(){
   if(!target)return false
   const r=target.animal,before=companions.pets.length
-  companions.adopt(r.type,0,r.scale,r.x,r.y,r.a)
+  companions.adopt(r.type,0,r.scale,r.x,r.y,r.a,r.coat)
   if(companions.pets.length>before)away.add(target.i)
   target=null;return true
  }

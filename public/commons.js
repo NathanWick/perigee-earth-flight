@@ -88,13 +88,13 @@ globalThis.civic=(()=>{
  }
  // A room copies its host's builds, so its key records the host's farms and
  // city site. The digit is 8 to b in keys that predate both, and f in those
- // that only know about farms.
- const invite=key=>key.slice(0,16)+'c7de'[+(soloFarm===0)+2*soloCity]+key.slice(17)
+ // that only know about farms. Rooms that began with the towns use 0 to 3.
+ const invite=key=>key.slice(0,16)+(soloTowns===0?'0123':'c7de')[+(soloFarm===0)+2*soloCity]+key.slice(17)
  // Other rooms are older than the city. It stands aside if anything had been
  // built on its first site before it arrived. The server says which edits are
  // that old, so every visitor counts the same ones.
  let room='',roomCity=0,early=[0,0]
- const settled=key=>'c7de'.includes(key[16])
+ const settled=key=>'c7de0123'.includes(key[16])
  function heed(key,edits){
   if(!mesh||settled(key)||!edits?.length)return false
   early=early.map((n,i)=>n+metro.occupied(edits,i))
@@ -105,7 +105,7 @@ globalThis.civic=(()=>{
  // Room visitors must see the same streets independent of solo save history.
  function sync(shared){
   if(room!==(shared||'')){
-   room=shared||'';early=[0,0];roomCity=+(!!shared&&'de'.includes(room[16]))
+   room=shared||'';early=[0,0];roomCity=+(!!shared&&'de23'.includes(room[16]))
   }
   const mask=shared?0:soloLots,n=shared?roomCity:soloCity
   const farm=shared?globalThis.farmland?.inRoom(String(shared)):soloFarm

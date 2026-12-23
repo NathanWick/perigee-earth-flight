@@ -262,7 +262,7 @@ void band(V start,V end,float radius,float k,float fraction,float taper=0){
  V down=norm(cross(axisY,dir));
  float half=mn(length*.22f,mn(radius*.36f,k*.051f));
  float slope=taper*half/length;
- V color=rgb(U(active[9]));
+ V color=rgb(U(active[9])&0xffffff);
  V u=center-dir*half,v=center+dir*half;
  rod(u,v,radius-slope,radius+slope,color*1.34f,12);
  rod(v,v+dir*(half*.18f),(radius+slope)*1.015f,(radius+1.18f*slope)*1.015f,rgb(0xffdd86),12);

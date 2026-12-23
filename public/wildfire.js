@@ -16,6 +16,7 @@ globalThis.wildfire=(()=>{
  const solo=()=>!(typeof room!=='undefined'&&room)&&!globalThis.groundId&&!globalThis.fieldSession
  const wind=(x,y)=>globalThis.atmosphere?.wind?.(x,y)||[0,0]
  const raining=(x,y)=>(actor?.rain||0)>.25||globalThis.atmosphere?.rain?.(x,y)>.25
+ const moist=dry=>.8+.4*ramp(.05,.6,dry)
  // Ask the engine once per cell what stands there. Homes, beds and other
  // builds act as a firebreak, so a fire never runs through a cabin.
  function survey(f,i,j){
@@ -30,7 +31,9 @@ globalThis.wildfire=(()=>{
    age:-1,life:0,spin:Math.random()*6.28,wet:m.waterDepth(x,y)>.04}
   if((c.wood||c.grass)&&typeof fieldcraft!=='undefined'&&fieldcraft.timberNear?.(x,y,f.size/2+2))c.wood=c.grass=0
   // Lush meadow barely carries a flame. Dry savanna runs with it.
-  c.fuel=c.wet?0:Math.max(c.wood?.55+.45*c.wood:0,c.grass*(.16+.6*v[22]))
+  // Moist wood is slow to catch, so a fire creeps through lush woods and
+  // runs through the same trees in a drought. Rain puts it out.
+  c.fuel=c.wet?0:Math.max(c.wood?(.55+.45*c.wood)*moist(v[22]):0,c.grass*(.16+.6*v[22]))
   f.cells.set(key,c)
   return c
  }
