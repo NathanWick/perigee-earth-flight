@@ -24,7 +24,7 @@ struct Agent{
  bool fedAway,sippedAway,arid; // arid: no open water in its range.
  // An animal starts out full. Its reserves run down only after its first
  // visit to the source its family knows. The first trips are staggered.
- float debt,drinkAt,eatAt,sips,glanceAt;
+ float debt,drinkAt,eatAt,sips,glanceAt;int romp;
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 // Reserves last about a day. Seconds here are clock seconds at normal
@@ -89,7 +89,7 @@ float random(Agent &o){return rand1(o.id+(++o.serial)*0x9e3779b9u);}
 float dist(float x,float y){return root(x*x+y*y);}
 struct Peer{
  U id,group;int t,action,next;
- double x,y;float dx,dy,k;
+ double x,y;float dx,dy,k;U quarry;
 };
 struct Index {
  int head[1024],n;
@@ -100,7 +100,7 @@ struct Index {
  void add(const Agent &o,U group,int t,float k){
   if(n==total)return;
   auto &cell=head[seed(fl(o.x/9),fl(o.y/9))&1023];
-  row[n]={o.id,group,t,o.action,cell,o.x,o.y,o.speed*cos1(o.yaw),o.speed*sin1(o.yaw),k};
+  row[n]={o.id,group,t,o.action,cell,o.x,o.y,o.speed*cos1(o.yaw),o.speed*sin1(o.yaw),k,o.action==Chase||o.action==Stalk?o.quarry:0};
   cell=++n;
   if(nHunters<256&&(all[t].food==hunt||all[t].food==fish||t==30))hunters[nHunters++]=n-1;
  }
@@ -182,6 +182,17 @@ void watchPredators(Agent &o,int t,float k,Sense &s){
   if(d<s.watching){s.watching=d;s.wx=p.x;s.wy=p.y;}
  }
 }
+// Each individual leans its own way from its kind's temperament.
+float leaning(const Agent &o,float kind,U salt){return sat(kind*(.45f+1.1f*rand1(o.id+salt)));}
+float playful(const Agent &o,int t){return sat(leaning(o,all[t].play,1201)*(o.young?2.2f:1));}
+float watchful(const Agent &o,int t){return leaning(o,all[t].watch,1409);}
+float nature[4];
+API(wildNature) float* wildNature(U key,int t){
+ auto &o=find(key);
+ if(!key||o.id!=key||t<0||t>=N)return nullptr;
+ nature[0]=rand1(o.id+79);nature[1]=playful(o,t);nature[2]=watchful(o,t);nature[3]=float(all[t].escape);
+ return nature;
+}
 // A keen hunter surveys the ground ahead for a quarry it can reach. Stay
 // with a chosen one. Prefer the young, the weak and the straggler.
 void pickQuarry(Agent &o,int t,Sense &s){
@@ -195,6 +206,11 @@ void pickQuarry(Agent &o,int t,Sense &s){
   if(d2>sq(outlook)||swims(p.t)!=swims(t)||(flies(p.t)&&!flies(t)))continue;
   float score=d2*(.7f+.6f*mn(1.5f,p.k/sizeOf(p.t)));
   if(committed&&o.quarry==p.id)score*=.2f;
+  // A pack closes on one animal instead of chasing five.
+  else if(all[t].team>0)for(int j=0;j<idx.nHunters;j++){
+   const auto &mate=idx.row[idx.hunters[j]];
+   if(mate.t==t&&mate.id!=o.id&&mate.quarry==p.id){score*=1-.75f*all[t].team;break;}
+  }
   if(score<best&&openLine(o.x,o.y,p.x,p.y,root(d2))){best=score;s.prey=&p;}
  }
 }
@@ -448,6 +464,20 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  }else if(o.action==Feed){
   stop(Recover,2.5f);
  }else if(alarm||canEcho){
+  const auto escape=air||water||(young&&all[t].escape==Escape::stand)?Escape::run:all[t].escape;
+  const float threatRange=dist(s.tx-o.x,s.ty-o.y);
+  if(alarm&&escape==Escape::freeze){
+   // Tuck in and wait. It is slower than anything that wants it.
+   o.look=o.yaw;stop(Cover,2.4f+2*bold);o.safe=T+3;return;
+  }
+  if(alarm&&s.hunted&&escape==Escape::stand&&o.stamina>.3f&&o.condition<.5f&&(bold>.3f||s.friends>2)){
+   // Too big to bother running. Face the hunter, then drive it off.
+   o.look=angleOf(s.ty-o.y,s.tx-o.x);
+   if(threatRange<5+2*k){
+    goal(Charge,s.tx,s.ty,mn(6.2f,run),.5f);
+   }else stop(Watch,.8f);
+   return;
+  }
   // Each animal commits to one escape bearing. Only direct danger refreshes
   // the alarm. A herd cannot perpetually re-trigger itself via neighbours.
   if(alarm||o.action!=Flee){
@@ -466,6 +496,11 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   }
  }else if(o.action==Flee&&waiting&&range>.48f){
   // Keep running past the first instant of safety.
+  if(all[t].escape==Escape::zigzag&&!air&&!water&&range>2){
+   // Jink from side to side about the escape bearing.
+   const float side=(int(fl(T*1.9f+rand1(o.id)))&1)?1:-1,a=angleOf(o.gy-o.y,o.gx-o.x)+side*.62f;
+   o.gx=o.x+range*cos1(a);o.gy=o.y+range*sin1(a);
+  }
  }else if(close&&!air&&!water&&s.watching<1e5f&&o.action!=Chase&&o.action!=Stalk&&o.action!=Charge&&
           o.action!=Rival&&o.action!=Drink&&(T>=o.glanceAt||o.action==Watch&&waiting)){
   // Lift the head and keep an eye on it. Then drift off, still grazing.
@@ -552,6 +587,12 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  }else if(ready){
   const Peer &p=*s.prey;
   float d=dist(p.x-o.x,p.y-o.y);
+  if(p.action==Charge&&d<8&&p.k>k*.7f){
+   // This one fights back. Break off and find easier prey.
+   const float a=angleOf(o.y-p.y,o.x-p.x);
+   o.quarry=0;o.winded=T+45+60*random(o);o.safe=T+4;
+   goal(Flee,o.x+13*cos1(a),o.y+13*sin1(a),run*.9f,2.4f);return;
+  }
   // Once the quarry bolts there is nothing left to hide.
   bool rush=d<7.1f||o.action==Chase||o.hunger>.88f||(p.action==Flee&&d<24);
   if(rush&&o.action!=Chase)o.winded=T+endurance(t,Chase)*(.85f+.3f*bold);
@@ -571,10 +612,22 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   goal(Regroup,o.x+.78f*s.avgX+s.flowX,o.y+.78f*s.avgY+s.flowY,stroll*1.86f,1.3f);
  }else if(sep>.53f&&o.action!=Regroup){
   goal(Regroup,o.x+1.64f*s.spaceX,o.y+1.64f*s.spaceY,stroll*1.22f,.74f);
+ }else if(o.romp>0&&s.friends&&!bad&&o.stamina>.35f&&(!waiting||range<.6f)){
+  // Race around a friend, one short leg at a time.
+  o.romp--;
+  const float a=angleOf(-s.avgY,-s.avgX)+(rand1(o.id+5)<.5f?-1:1)*(1.1f+.8f*random(o)),r=1.6f+1.7f*k;
+  goal(Roam,o.x+s.avgX+r*cos1(a),o.y+s.avgY+r*sin1(a),stroll*1.6f+1.6f,1.3f);
  }else if(waiting&&(o.action==Eat||o.action==Rest||o.action==Investigate)){
  }else if(!waiting||range<.32f||o.action==Cover||o.action==Chase||o.action==Stalk){
   o.quarry=0;
   float gap=dist(o.x-x,o.y-y),roll=random(o);
+  if(close&&!water&&!air&&!r.asleep){
+   const float mood=random(o);
+   if(s.friends&&mood<.3f*playful(o,t)){o.romp=3+int(4*random(o));o.until=T;o.next=T+.1f;return;}
+   if(mood>1-.45f*watchful(o,t)){
+    o.look=o.yaw+(random(o)-.5f)*2.8f;stop(Watch,1.2f+2.2f*random(o));return;
+   }
+  }
   bool nomad=water&&(all[t].home==lives::range||all[t].home==shoal);
   // The colony clock sets the travel window. During a daytime lull,
   // let individuals take turns pausing instead of renewing one group
