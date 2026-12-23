@@ -1,7 +1,7 @@
 namespace framewood {
 void draw(){
  const bool map=surveyView&&!shadowPass;
- const float reach=mx(3600,1750*rangeScale);
+ const float reach=mx(mx(3600,1.25f*detailTop),1750*rangeScale);
  if(!total||h>(map?reach:1750*rangeScale))return;
  float old=fade;
  // Large assemblies share a vertex budget with other batches. Submit all

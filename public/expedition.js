@@ -550,10 +550,13 @@ function launchDrive(id){
  if(!validBody(id)||s.homing||s.trip||s.climb||id===s.body)return
  if(waitForMaps(()=>{if(panel==='atlas'&&selectedBody===id)launchDrive(id)}))return
  const suit=s.walk&&s.wings&&!s.riding&&!s.swim&&!s.rover&&solid(id)
- if(s.walk&&!suit)board(s)
+ // Boarding opens the chase camera. A pilot already aboard keeps the view.
+ const aboard=!s.walk
+ if(!aboard&&!suit)board(s)
  joyX=joyY=0
  if(!depart(s,id))return
- firstPerson=false;keys={};drag=null;openPanel('');displays()
+ if(!aboard)firstPerson=false
+ keys={};drag=null;openPanel('');displays()
  notify((suit?'Suit flight · ':'Drive engaged · ')+titleOf(id))
 }
 let nextLakeReading=0

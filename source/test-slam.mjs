@@ -44,4 +44,14 @@ assert.deepEqual(stamps(),expected)
 assert.deepEqual(heights(),dug)
 g.forge.undo()
 assert(heights()[2]>dug[2]+1)
+// The farthest dive still arrives within twenty seconds, and thrust keeps
+// building on the way down from ordinary flying heights.
+for(const h of [2000,120000,1.25e6,3.4e8]){
+ g.at(400,-400);const q=g.s
+ Object.assign(q,{wings:true,gliding:false,jump:h,feet:undefined,jv:0,east:0,north:0,impactSpeed:0})
+ let ticks=0
+ while(q.wings&&ticks<20*120){g.step({fastDive:true,lift:0});ticks++}
+ assert(!q.wings,'still falling after 20 s from '+h+' m')
+ assert(q.impactSpeed>=320,'arrived without a slam')
+}
 console.log('Dive acceleration, release, ordinary falls, three dig sizes, replay and undo passed')

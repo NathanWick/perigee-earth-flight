@@ -564,9 +564,12 @@ float treeScale(){return mn(3.6f,detailScale*treeDetail);}
 // Retire crowns over a broad band. Keep the height of the treeline
 // until the last few pixels disappear. Branch detail is independent.
 // Survey cameras can look across the valley even at low altitude.
-float treeReach(){return mx(2240*rangeScale,surveyView?3500.f:0.f);}
-float treeCeiling(){return mx(2090*rangeScale,surveyView?3600.f:0.f);}
-float treeAltitude(){return sm(treeCeiling(),surveyView?mx(2400,980*rangeScale):980*rangeScale,h);}
+// Buildings and trees keep their models up to this height above ground.
+// Overhead colour pages carry the same roofs and crowns beyond it.
+float detailTop=2000;
+float treeReach(){return mx(2240*rangeScale,surveyView?mx(3500,1.2f*detailTop):0.f);}
+float treeCeiling(){return mx(2090*rangeScale,surveyView?mx(3600,1.4f*detailTop):0.f);}
+float treeAltitude(){return sm(treeCeiling(),surveyView?mx(mx(2400,detailTop),980*rangeScale):980*rangeScale,h);}
 float treeCover(float d){
  return sm(treeReach(),(1510.f/2240)*treeReach(),d)*treeAltitude();
 }
@@ -575,6 +578,11 @@ API(renderRange) float renderRange(float scale){
  float value=mn(2.6f,mx(.7f,scale));
  if(value!=rangeScale){rangeScale=value;viewChanged=true;}
  return 2240*value;
+}
+API(fullDetail) float fullDetail(float metres){
+ float value=mn(4500,mx(500,metres));
+ if(value!=detailTop){detailTop=value;viewChanged=true;}
+ return value;
 }
 API(treeRange) float treeRange(float scale){
  float value=mn(3.5f,mx(.7f,scale));
@@ -971,9 +979,9 @@ API(materialAt) int materialAt(float x,float y,float z){
  if(ground.soil>.32f&&flow.depth<=.001f&&snowPatch(cover,noise(x*.047f,y*.047f),noise(x*.0061f+42,y*.0061f),ground.earth.normal.z)>.5f)return geology::Snow;
  return id;
 }
-Surface colorAt(float x,float y,float z,float canopy,float fineWater=1,bool live=true){
+Surface colorAt(float x,float y,float z,float canopy,float fineWater=1,bool live=true,bool measured=false){
  auto flow=runoff::sample(x,y);
- return groundPaint(x,y,z,canopy,fineWater,flow,nullptr,live?0:-1).shade(x,y,z,fineWater,flow,live);
+ return groundPaint(x,y,z,canopy,fineWater,flow,nullptr,measured?1:live?0:-1).shade(x,y,z,fineWater,flow,live);
 }
 // Orthographic Earth Studio sampling for cached north-up map tiles.
 // Use the actual surface shader inputs without changing the live camera.
@@ -1000,6 +1008,7 @@ int siltBand(runoff::Sample flow){
 }
 // Export the actual walkable surface's diffuse colour and elevation
 // together. The sky, camera fog and shadow maps are deliberately absent.
+namespace overhead {V cover(V ground,float x,float y,int step);}
 namespace approach {
  unsigned short heights[128*128];
  U colors[128*128];
@@ -1034,7 +1043,8 @@ namespace approach {
    float x=x0+(i-64)*spacing,y=y0+(j-64)*spacing,z=freeSurface(x,y);
    // Flight composites the seasonal fraction after sampling these
    // pages so they remain coherent across long jumps and rebases.
-   auto sample=colorAt(x,y,z,1,0,false);
+   // Bands that follow the full-detail view tint real standing trees.
+   auto sample=colorAt(x,y,z,1,0,false,spacing>1&&spacing<=32);
    V lit=sample.base+sample.diffuse*sat(dot(sample.normal,lamp));
    // The close renderer blends in its 4 m rock/snow texture on
    // unzoned slopes. Retain the same summit footprint in the flight map.
@@ -1047,6 +1057,8 @@ namespace approach {
      return V{float(packed&255),float((packed>>8)&255),float((packed>>16)&255)};
     }),rock);
    }
+   // A town seen through the approach survey keeps its roofs.
+   if(spacing<=32&&spacing>1)lit=overhead::cover(lit,x,y,spacing);
    int k=i+j*128;
    heights[k]=int(mx(0,mn(65535,fl((z>5632?61440+(z-5632):(z+2048)*8)+.5f))));
    colors[k]=pack(lit);
@@ -1172,7 +1184,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // The dense plots fade earlier than the randomly selected skyline.
   float radius=root(sq(x-X)+sq(y-Y));
   float canopy=mx(sm(125,355,radius/mn(rangeScale,1.25f)),sm(580,1600,h/mn(1,rangeScale)));
-  float local=sm(410,270,radius)*sm(2060,1220,h),fine=sm(8,1,step);
+  // Without overhead pages the vertices carry the measured crowns alone.
+  float spread=gpu?410:mx(410,h),near=gpu?1:mx(1,1.4f*detailTop/2060);
+  float local=sm(spread,spread*(270.f/410),radius)*sm(2060*near,1220*near,h),fine=sm(8,1,step);
   bool edited=local>0&&(v.trees!=grove::treeStamp||v.prints!=tracks::serial||
       !bedCache::allLocal(v.edit,[&](bedCache::Stroke a){
        return mx(ab(x-a.x),ab(y-a.y))>30+a.r;
@@ -3187,6 +3201,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 #include "water-gauge.h"
 #include "hydraulics.h"
 #include "surface.h"
+#include "overhead.h"
 #include "software.h"
 #include "walk-raster.h"
 #include "abyss.h"
@@ -3510,6 +3525,79 @@ API(surfaceCrew) void surfaceCrew(int width,int height,int hullCount,U id,int ki
   }
  }
  regolith::active=false;haze=oldHaze;sun=oldSun;chartEast=1;
+}
+// The explorer and the held tool alone, over clear pixels. The orbital
+// view has no surface mesh to share a depth buffer with, so draw only the
+// box they cover. Oversample it within the pixel budget for smooth edges.
+// Returns left, top, width and height in view pixels, then the raster size.
+API(suitLayer) float* suitLayer(int width,int height,int budget){
+ static float box[6];
+ box[2]=box[3]=box[4]=box[5]=0;
+ if(width<=0||height<=0||budget>PIX)return box;
+ const int oldW=W,oldH=H,oldCount=count,oldLimit=vertexLimit,oldLand=landStart,oldEnd=landEnd,oldBlock=blockEnd,oldUsed=interaction::used;
+ const bool oldGpu=gpu,oldQuick=quick,oldCompact=compact;
+ const float oldX=X,oldY=Y,oldZ=Z,oldh=h,oldT=T,oldFov=fov,oldAspect=aspect,oldScale=viewScale,oldGuard=guard,oldFade=fade,oldEast=chartEast;
+ const float oldDay=grove::daylight,oldDusk=grove::dusk;
+ const V oldEye=eye,oldRight=right,oldUp=up,oldFront=front,oldSun=sun,oldTail=cameraTail,oldTile=modelTile,oldModel=modelTail;
+ float oldLamps[20];
+ for(int i=0;i<20;i++){oldLamps[i]=lamps::source[i];lamps::source[i]=0;}
+ // Retained ground geometry stays in place below the dynamic tail.
+ const int first=dynamicBase;
+ W=width;H=height;gpu=quick=compact=false;guard=0;count=first;vertexLimit=first+CAP;
+ landStart=landEnd=blockEnd=first;interaction::used=0;
+ X=params[0];Y=params[1];h=params[2];Z=params[21]+h;T=params[3];
+ chartEast=1;modelTile=modelTail=cameraTail={};
+ eye={X,Y,Z};viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
+ right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
+ sun={params[176],params[177],params[178]};
+ grove::daylight=params[174];grove::dusk=params[179];
+ grove::hands();
+ float x0=W,x1=0,y0=H,y1=0;
+ for(int i=first;i<count;i++){
+  V p=verts[i].p;float k=fov/p.z,x=W*.5f+p.x*k,y=H*.5f-p.y*k;
+  x0=mn(x0,x);x1=mx(x1,x);y0=mn(y0,y);y1=mx(y1,y);
+ }
+ x0=mx(0,fl(x0)-2);y0=mx(0,fl(y0)-2);x1=mn(W,fl(x1)+3);y1=mn(H,fl(y1)+3);
+ if(count>first&&x1>x0&&y1>y0){
+  const float w=x1-x0,v=y1-y0,s=mn(2,root(budget/(w*v)));
+  // Shear the box to the middle of a smaller frame at the same depth.
+  const float dx=(W*.5f-x0-w*.5f)/fov,dy=(H*.5f-y0-v*.5f)/fov;
+  for(int i=first;i<count;i++){V &p=verts[i].p;p.x+=p.z*dx;p.y-=p.z*dy;}
+  const float lens=fov;
+  W=mx(1,fl(w*s));H=mx(1,fl(v*s));fov*=s;
+  for(int i=0;i<W*H;i++){image[i]=0;depth[i]=0;}
+  raster(first,count);
+  // Emissive pixels carry no alpha while local lights are active.
+  const bool lit=lamps::active();
+  const V tint=mix(V{.15f,.235f,.405f},V{1,1,1},params[174])+V{.23f,.05f,-.06f}*params[179];
+  const V flame=lamps::source[15]?lamps::point(12):front*.66f-right*.3f;
+  if(lit)for(int j=0;j<H;j++){
+   const V row=front+up*((height*.5f-y0-(j+.5f)/s)/lens);
+   for(int i=0;i<W;i++){
+    const int k=j*W+i;
+    if(depth[k]<=0)continue;
+    if(image[k]>>24){
+     V c=unpack(image[k]),result=c*tint;
+     if(params[180]){
+      V a=(row+right*((x0+(i+.5f)/s-width*.5f)/lens))*(1/depth[k])-flame;
+      const float heat=mn(2.6f,params[180]*lamps::fire(dot(a,a)))*(1-.72f*tint.x);
+      result=result+(c+V{17,17,17})*V{.84f,.50f,.21f}*heat;
+      result={lamps::shoulder(result.x),lamps::shoulder(result.y),lamps::shoulder(result.z)};
+     }
+     image[k]=pack(result);
+    }
+    image[k]|=0xff000000;
+   }
+  }
+  box[0]=x0;box[1]=y0;box[2]=W/s;box[3]=H/s;box[4]=W;box[5]=H;
+ }
+ for(int i=0;i<20;i++)lamps::source[i]=oldLamps[i];
+ W=oldW;H=oldH;count=oldCount;vertexLimit=oldLimit;landStart=oldLand;landEnd=oldEnd;blockEnd=oldBlock;interaction::used=oldUsed;
+ gpu=oldGpu;quick=oldQuick;compact=oldCompact;
+ X=oldX;Y=oldY;Z=oldZ;h=oldh;T=oldT;fov=oldFov;aspect=oldAspect;viewScale=oldScale;guard=oldGuard;fade=oldFade;chartEast=oldEast;
+ grove::daylight=oldDay;grove::dusk=oldDusk;
+ eye=oldEye;right=oldRight;up=oldUp;front=oldFront;sun=oldSun;cameraTail=oldTail;modelTile=oldTile;modelTail=oldModel;
+ return box;
 }
 API(first) int first(){return landStart;}
 API(last) int last(){return landEnd;}

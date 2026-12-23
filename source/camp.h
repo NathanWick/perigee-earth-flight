@@ -853,6 +853,10 @@ void dropZone(V diver){
   }
  }
 }
+// At speed the gloves stretch ahead, except one holding a tool or torch.
+bool flightGrip(int side){
+ return pilot[10]>0&&!carry::active()&&(side<0?params[180]>0:params[182]||params[248]);
+}
 void legs(V o,Motion &m){
  bool dive=pilot[0]==3;
  float canopy=dive?pilot[24]:0,load=dive?pilot[25]:0,bank=dive?pilot[26]:0;
@@ -1108,6 +1112,7 @@ void legs(V o,Motion &m){
    rod(elbow,hand,.09f,.064f,panel,8);
    oval(hand,{.086f,.082f,.09f},dark,8);
   }else if(fly>0){
+   if(flightGrip(k))continue;
    V shoulder=o+r*(k*.282f)-u*.308f;
    float stretch=2.6f-2.94f*fly;
    V reach=norm(u*cos1(stretch)+f*sin1(stretch)+r*(k*.19f));
@@ -1298,6 +1303,35 @@ void sawCurls(V origin,V along,V rise,float phase){
   surface(p-b,p+b,p+a+curl,col*.78f);
  }
 }
+// Tools are posed on an upright suit. In flight, carry the finished arm
+// and tool through the same turn and lean as the body.
+int flightFrom=-1;
+V flightBody;
+void leanGear(){
+ if(flightFrom<0)return;
+ const V r0=norm(V{right.x,right.y,0}),f0={-r0.y,r0.x,0};
+ const float turn=pilot[11],lean=pilot[12],fly=pilot[10];
+ const V travel=f0*cos1(turn)+r0*sin1(turn),r=r0*cos1(turn)-f0*sin1(turn);
+ const V f=travel*cos1(lean)-V{0,0,sin1(lean)},u=travel*sin1(lean)+V{0,0,cos1(lean)};
+ const V origin=flightBody+u*(.77f*fly)-V{0,0,.755f*fly};
+ auto place=[&](V v){v=v-flightBody;return origin+r*dot(v,r0)+f*dot(v,f0)+u*v.z;};
+ int out=flightFrom;
+ for(int i=flightFrom;i+2<count;i+=3){
+  bool ahead=true;
+  for(int j=0;j<3;j++){
+   V p=verts[i+j].p;
+   p=projectRay(place(right*p.x+up*p.y+front*p.z));
+   ahead&=p.z>.055f;
+   verts[out+j]={p,verts[i+j].c};
+  }
+  if(ahead)out+=3;
+ }
+ count=out;flightFrom=-1;
+ if(lamps::source[15]){
+  V p=place(lamps::point(12));
+  lamps::source[12]=p.x;lamps::source[13]=p.y;lamps::source[14]=p.z;
+ }
+}
 void handGeometry(){
  instrument[5]=0;
  // Survey is an independent lens. Never mark the camera as a walking
@@ -1310,7 +1344,7 @@ void handGeometry(){
  space(eye,0,1,0);
  Motion motion;
  if(pilot[0]&&!portable::task[0]&&(pilot[4]||pilot[19]||front.z<-.42f))legs(body,motion);
- if(pilot[0]>=3||pilot[10]>0||pilot[19]||motion.freeHands){modelTail={};return;}
+ if(pilot[0]>=3||(pilot[10]>0&&!flightGrip(1)&&!flightGrip(-1))||pilot[19]||motion.freeHands){modelTail={};return;}
  if(pilot[0]&&pilot[23]){
   V r=norm(V{right.x,right.y,0}),f={-r.y,r.x,0};
   // In first person only the carried gear sways, never the ray or camera.
@@ -1325,6 +1359,12 @@ void handGeometry(){
  V lensR=right,lensF=front,lensU=up;
  V right=heldAxis(lensR),front=heldAxis(lensF),up=heldAxis(lensU);
  V horizontal=norm(V{right.x,right.y,0}),forward={-horizontal.y,horizontal.x,0};
+ if(pilot[10]>0){
+  // Level the grip. The suit's own lean supplies the direction of travel.
+  const float level=sat(2*pilot[10]);
+  right=norm(mix(right,horizontal,level));front=norm(mix(front,forward,level));up=cross(right,front);
+  flightFrom=count;flightBody=geographic(body-eye+modelTile);guard=3;
+ }
  V chest=body+motion.offset(horizontal,forward,motion.chest);
  auto at=[&](float a,float b,float depth){
   return body+front*depth+right*(a*depth*mn(aspect,.96f))+up*(b*depth*viewScale);
@@ -1501,6 +1541,8 @@ void handGeometry(){
   auto t=portable::task;
   V z={0,0,1},cotton=rgb(0xfff5ce),twine=rgb(0xebbb73),steel=rgb(0xd2eff8);
   V lw=at(-.59f,-1.27f,.39f),rw=at(.62f,-1.27f,.39f);
+  // Reach in from the lower corners so the forearms frame the work.
+  if(t[0]>0){lw=at(-1.12f,-1.2f,.34f);rw=at(1.12f,-1.2f,.34f);}
   if(t[0]<0){
    int kind=t[0]==-1?int(t[1]):0;
    float sway=.014f*sin1(T*3.1f)+bob;
@@ -1987,7 +2029,12 @@ void hands(){
  // foreground at its normal lens, then submit it in the shared buffer.
  // Both renderers project these vertices with the world focal length.
  constexpr float normal=.6175f;
- if(!params[128]||pilot[4]||viewScale==normal||sawing[9]>0){handGeometry();return;}
+ if(!params[128]||pilot[4]||viewScale==normal||sawing[9]>0){
+  const float margin=guard;
+  handGeometry();
+  guard=margin;leanGear();
+  return;
+ }
  int first=count;
  float saved=viewScale,wide=aspect;
  viewScale=normal;aspect=normal*W/H;

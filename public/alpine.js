@@ -196,6 +196,7 @@ const alpine=(()=>{
  const cacheStats={restored:0,sampled:0,patched:0}
  function surfaceEdit(before,x,y,r){
   if(!m||![before,x,y,r].every(Number.isFinite))return
+  if(typeof groundDetail!=='undefined')groundDetail.touched(before,x,y,r)
   const rev=m.worldRevision()
   for(const b of bands){
    const s=b.step
@@ -773,6 +774,7 @@ const alpine=(()=>{
    uniform highp sampler2D grass,rock,cuts,channels,forms;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
    uniform vec3 depthLens;
+   ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -821,6 +823,11 @@ const alpine=(()=>{
      float veil=airLayer*.000041*(1.-.75*clarity)*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
      fog=airLayer<0.?0.:1.-(1.-fog)/(1.+veil);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
+     if(detailMix.x>0.){
+      vec2 ray=vec2(delta.x/chartEast,delta.y);
+      vec4 close=detailGround(ray,max(length(dFdx(ray)),length(dFdy(ray))));
+      if(close.a>.002)col=mix(col,mix(close.rgb/close.a,haze,fog),close.a*detailMix.x);
+     }
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
       float layer=.10*sin(b*1.4)+.055*sin(b*4.)+.25*smoothstep(.81,.98,sin(b*.62));
@@ -1612,6 +1619,7 @@ const alpine=(()=>{
   gl.generateMipmap(gl.TEXTURE_2D)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.uniform1i(loc('channels'),4)
+  const closeGround=typeof groundDetail==='undefined'?null:groundDetail.attach(gl,m,loc,11,mobile)
   const tuning=loc('terrainTune'),waterLoc=loc('riverCentre[0]'),chartHeight=loc('chartHeight'),regional=typeof earthChart!=='undefined'?earthChart.upload(gl,5):null
   gl.uniform1i(loc('district'),5)
   const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
@@ -1757,6 +1765,7 @@ const alpine=(()=>{
    }
    if(ground){
     if(spans[8]>=0)picked=-1
+    if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)){valid=false;if(page)page.valid=false}
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
@@ -2284,6 +2293,47 @@ const alpine=(()=>{
   }
   ctx.restore()
  }
+ // The ground view fades into the globe with height and takes the suit with
+ // it. Keep the explorer and the tool opaque over whichever view is below.
+ let suitCanvas,suitInk,suitPixels
+ function suitLayer(p,alpha,pen,w,h){
+  const ground=(p.body||0)===(globalThis.groundId||0)
+  const covered=ground?alpha:p.surfaceCrew?p.crust:0
+  if(covered>=1||!m?.suitLayer||!s.walk||!p.walk||p.mirror||p.tune||p.mapPose||p.godSurvey||p.observer||s.scoped||s.skydive||s.exitHop||s.riding||s.rover)return
+  const pose=p.suit||pilotPose(p)
+  if(!pose)return
+  const old=config.slice(),space=smooth(8000,60000,p.h),sun=p.sun
+  // The horizon drops away with height, so the Sun sets later up here.
+  const light=sun[2]+Math.sqrt(p.h*(2*R+p.h))/(R+p.h)
+  avatar.fill(0)
+  config.set([0,0,1.72+(pose.off?.[2]||0),p.time,0,-1,p.fov,...p.basis.flat(),0,0,0,0,1,0])
+  config[118]=config[180]=config[181]=config[182]=config[192]=config[248]=0
+  config[128]=1;config[129]=p.speed;config[144]=earthBoot.state.level
+  config.set([1,...sun,smooth(-.096,.122,light),0,...unit([sun[0],sun[1],Math.max(mix(.11,-1,space),sun[2])]),(1-smooth(0,.157,Math.abs(sun[2])))*(1-space)],170)
+  if(!fieldcraft.placing){
+   if(typeof trail!=='undefined')trail.wield(true)
+   if(fieldcraft.snake)config[248]=6
+   if(fieldcraft.lit&&config[248]!==5)config[180]=1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10)
+   globalThis.garden?.hands?.(config)
+  }
+  suitPose(pose,pose.off)
+  const box=new Float32Array(m.memory.buffer,m.suitLayer(w,h,earthBoot.state.mobile||earthBoot.state.level===2?420000:900000),6)
+  const [x,y,wide,high,cols,rows]=box
+  config.set(old)
+  if(!cols||!rows)return
+  if(!suitCanvas){suitCanvas=document.createElement('canvas');suitCanvas.width=suitCanvas.height=1;suitInk=suitCanvas.getContext('2d')}
+  // Grow in steps. Reallocating for every pose would stall the frame.
+  if(suitCanvas.width<cols||suitCanvas.height<rows){
+   suitCanvas.width=Math.max(suitCanvas.width,Math.ceil(cols/128)*128)
+   suitCanvas.height=Math.max(suitCanvas.height,Math.ceil(rows/128)*128)
+  }
+  if(suitPixels?.width!==cols||suitPixels.height!==rows)
+   suitPixels=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),cols*rows*4),cols,rows)
+  suitInk.putImageData(suitPixels,0,0)
+  pen.save();pen.globalAlpha=1-smooth(.85,1,covered)
+  pen.drawImage(suitCanvas,0,0,cols,rows,x,y,wide,high)
+  pen.restore()
+ }
  function intersection(p,x,y){
   if(!m.streetSign||typeof junctions==='undefined')return
   let best=110**2,cross
@@ -2301,7 +2351,7 @@ const alpine=(()=>{
   p.depthLens=alpha?globalThis.fieldPhone?.lens?.(p)||0:0
   if(!alpha){
    if(typeof fieldcraft!=='undefined')fieldcraft.hide()
-   if(typeof trail!=='undefined')trail.hide()
+   if(typeof trail!=='undefined')trail.hide(p.walk&&!p.mirror&&!p.mapPose&&!p.godSurvey)
    if(typeof giants!=='undefined')giants.hide()
    sampleAt=0;screen.hidden=true;return
   }
@@ -2340,6 +2390,7 @@ const alpine=(()=>{
   earthBoot.state.surfaceSize=w+' × '+h
   earthBoot.state.adaptive=adapt
   config[144]=earthBoot.state.level
+  m.fullDetail?.(earthBoot.state.fullDetail||2000)
   m.renderRange?.(earthBoot.state.range||1)
   m.detailRange?.(earthBoot.state.detailRange||1)
   m.treeRange?.(earthBoot.state.treeRange||1)
@@ -2750,5 +2801,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,spaceCamera,surfaceCrew,deflect,get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
 })()
