@@ -261,6 +261,181 @@ for(const [i,p] of profiles.entries()){
  p.temper=base
 }
 for(const [name] of temperRows)assert(species.includes(name),name)
+// Sex, growth, horns, rarity and caution. Every species is listed by the
+// ways it departs from the defaults below. Source of truth for the rigs, the
+// territories, the field guide and any game that scores an animal.
+// names: male/female/young.
+// size: how long a grown male is for each metre of a grown female.
+// males: the share of animals that are male. Nobody is, of the snails.
+// grow: the part of a life over which males grow. Females stop at .38.
+// horn: kind, male length and female length in metres on a full-grown animal.
+// points: the most tines a side of a full-grown antler carries.
+// sack and udder: how much shows from behind and below, 0 to 1.
+// group: how many keep company in the wild. Named reserves hold more.
+// apart: typical metres between two groups in open country.
+// wary: how far off it minds a walker, against the default of 1.
+const hornTypes='none antler rack ram ibex cow goat tusk ivory ossicone'.split(' ')
+const sexRows=`
+Red deer|names stag/hind/calf size 1.2 males .34 grow .72 horn antler .82 0 points 7 sack .7 udder .3 group 1 5 apart 400 wary 2.4
+Elk|names bull/cow/calf size 1.14 males .32 grow .72 horn antler 1.12 0 points 7 sack .7 udder .3 group 1 7 apart 560 wary 2.3
+Bison|names bull/cow/calf size 1.2 males .4 grow .7 horn cow .5 .36 sack .9 udder .4 group 3 14 apart 950 wary 1.2
+Red fox|names dog/vixen/cub size 1.06 sack .3 apart 460 wary 2.2
+Grey wolf|names dog/bitch/pup size 1.08 sack .4 group 2 7 apart 1500 wary 2.2
+Brown bear|names boar/sow/cub size 1.22 grow .7 sack .3 apart 1400 wary 1.2
+Hare|names buck/doe/leveret size .97 apart 230 wary 1.5
+Wild horse|names stallion/mare/foal size 1.04 males .3 grow .5 sack .8 udder .35 group 2 8 apart 900 wary 2
+Mountain sheep|names ram/ewe/lamb size 1.18 males .42 grow .75 horn ram .95 .26 sack 1 udder .4 group 2 8 apart 620 wary 2.3
+Boar|names boar/sow/piglet size 1.14 males .35 grow .7 horn tusk .2 .05 sack .9 udder .35 group 1 7 apart 560 wary 1.8
+Eagle|names male/female/eaglet size .88 group 1 2 apart 800
+Butterfly|size .95 apart 110
+Dolphin|names bull/cow/calf size 1.04 group 3 12 apart 700
+Elephant|names bull/cow/calf size 1.24 males .3 grow .9 horn ivory 1.7 .9 udder .2 group 4 12 apart 1100
+Giraffe|names bull/cow/calf size 1.15 males .4 grow .65 horn ossicone .2 .14 sack .6 udder .3 group 2 8 apart 800 wary 1.6
+Zebra|names stallion/mare/foal size 1.04 males .3 grow .45 sack .7 udder .3 group 3 12 apart 500 wary 1.8
+Lion|names lion/lioness/cub size 1.16 males .26 grow .55 sack .8 group 2 9 apart 1300
+Flamingo|size 1.09 group 12 40 apart 500 wary 1.4
+Crocodile|names bull/cow/hatchling size 1.25 grow .9 apart 420
+Dromedary|names bull/cow/calf size 1.09 males .3 grow .5 sack .6 udder .5 group 2 10 apart 800
+Ibex|names buck/doe/kid size 1.25 males .42 grow .9 horn ibex 1.05 .28 sack .8 udder .3 group 2 8 apart 620 wary 2.4
+Starling|group 3 9 apart 260
+Scarlet macaw|names cock/hen/chick group 2 5 apart 420
+Monarch|size 1.05 apart 160
+Salmon|names buck/hen/smolt size 1.04 apart 220
+Tapir|names bull/cow/calf size .96 apart 700 wary 1.7 sack .2
+Aurora reindeer|names bull/cow/calf size 1.16 grow .72 horn rack 1.1 .42 points 8 sack .5 udder .25 apart 1500
+Great white shark|names male/female/pup size .8 apart 1600
+Hammerhead shark|names male/female/pup size .82 apart 1100
+Whale shark|names male/female/pup size .85 apart 2000
+Blacktip reef shark|names male/female/pup size .92 apart 420
+Giant Pacific octopus|size .95 apart 420
+Blue-ringed octopus|size .8 apart 260
+Manta ray|size .85 apart 700
+Spotted stingray|size .85 apart 320
+Clownfish|size .7 males .7 apart 110
+Swordfish|size .75 apart 1200
+Barracuda|size .9 apart 420
+Koi|names male/female/fry size .92 apart 200
+Rainbow trout|names buck/hen/fry size 1.04 apart 200
+Moray eel|size 1.1 apart 260
+Orca|names bull/cow/calf size 1.18 males .4 grow .7 apart 1500
+Humpback whale|names bull/cow/calf size .95 apart 1900
+Beluga|names bull/cow/calf size 1.2 grow .6 apart 1100
+Red king crab|size 1.15 apart 260
+Blue crab|names jimmy/sook/juvenile size 1.12 apart 160
+Green sea turtle|names male/female/hatchling size .94 apart 500
+Leatherback turtle|names male/female/hatchling apart 1500
+Galápagos tortoise|names male/female/hatchling size 1.28 grow .8 apart 300
+Box turtle|names male/female/hatchling size 1.05 apart 300
+King cobra|names male/female/hatchling size 1.2 grow .7 apart 700
+Western rattlesnake|names male/female/snakelet size 1.12 apart 400
+Emerald tree boa|size .9 apart 420
+Corn snake|size 1.08 apart 360
+Green anaconda|names male/female/snakelet size .62 apart 600
+Gila monster|size 1.05 apart 420
+Green iguana|names male/female/hatchling size 1.15 grow .7 apart 220
+Panther chameleon|size 1.4 grow .6 apart 220
+Komodo dragon|names male/female/hatchling size 1.25 grow .85 apart 700
+Bearded dragon|size 1.08 apart 260
+American alligator|names bull/cow/hatchling size 1.28 grow .9 apart 420
+Dart frog|size .92 apart 90
+Red-eyed tree frog|size .72 apart 90
+Bullfrog|names male/female/froglet size .93 apart 140
+Honeybee|names drone/worker/larva size 1.15 males .04
+Bumblebee|names drone/worker/larva males .08
+Hornet|names drone/worker/larva males .08
+Hercules beetle|size 1.5
+Carpenter ant|names drone/worker/larva males 0
+Fire ant|names drone/worker/larva males 0
+Praying mantis|names male/female/nymph size .78
+Grasshopper|names male/female/nymph size .8
+Tarantula|names male/female/spiderling size .88 apart 160
+Jumping spider|names male/female/spiderling size .82
+Black widow|names male/female/spiderling size .5 apart 140
+Bark scorpion|size .9 apart 160
+Emperor scorpion|size .93 apart 160
+Garden snail|names snail/snail/young snail males -1
+Siberian husky|names dog/bitch/pup size 1.07 sack .5
+Golden retriever|names dog/bitch/pup size 1.06 sack .5
+Border collie|names dog/bitch/pup size 1.06 sack .5
+Corgi|names dog/bitch/pup size 1.05 sack .4
+Tabby cat|names tom/queen/kitten size 1.09 sack .4
+Tuxedo cat|names tom/queen/kitten size 1.09 sack .4
+Siamese cat|names tom/queen/kitten size 1.09 sack .4
+Snow leopard|names male/female/cub size 1.12 grow .5 sack .5 apart 2600 wary 2.6
+Bengal tiger|names tiger/tigress/cub size 1.18 grow .55 sack .6 apart 2200 wary 1.6
+Jaguar|names male/female/cub size 1.14 grow .5 sack .6 apart 1900 wary 1.8
+Cheetah|names male/female/cub size 1.07 sack .5 group 1 3 apart 1500 wary 1.6
+Red panda|names male/female/cub sack .2 apart 700 wary 1.6
+Giant panda|names boar/sow/cub size 1.1 grow .5 sack .2 apart 900
+Raccoon|names boar/sow/kit size 1.09 sack .2 group 1 3 apart 380 wary 1.4
+Polar bear|names boar/sow/cub size 1.27 grow .75 sack .2 apart 1900
+Black bear|names boar/sow/cub size 1.2 grow .7 sack .3 apart 1100 wary 1.7
+Highland cow|names bull/cow/calf size 1.12 males .1 grow .5 horn cow .75 .85 sack 1 udder .6 group 3 10 apart 700
+Holstein cow|names bull/cow/calf size 1.13 males .05 grow .5 horn cow .22 .16 sack 1 udder 1 group 4 14 apart 700
+Mountain goat|names billy/nanny/kid size 1.14 males .42 grow .7 horn goat .28 .2 sack .6 udder .4 group 2 7 apart 620 wary 2.2
+Alpaca|names male/female/cria sack .5 males .3 group 3 9 apart 600
+Llama|names male/female/cria sack .5 males .3 group 3 8 apart 600
+Pig|names boar/sow/piglet size 1.05 males .15 sack 1 udder .6 apart 600
+Hedgehog|names boar/sow/hoglet size 1.03 apart 320
+Emperor penguin|names male/female/chick size 1.02
+Mallard duck|names drake/hen/duckling size 1.05 group 2 6 apart 320 wary 1.5
+Mute swan|names cob/pen/cygnet size 1.07 apart 600
+Barn owl|names male/female/owlet size .94 apart 700
+Snowy owl|names male/female/owlet size .88 apart 1200 wary 1.6
+Toucan|names cock/hen/chick size 1.05 group 2 5 apart 420
+Kingfisher|size .98 apart 420
+Hummingbird|size .93 apart 180
+Peacock|names peacock/peahen/peachick size 1.12 males .35 grow .5 group 2 6 apart 600
+Puffin|size 1.03 apart 260
+Harbor seal|names bull/cow/pup size 1.07 grow .5 apart 460
+Walrus|names bull/cow/calf size 1.16 males .3 grow .75 horn ivory .75 .55 apart 1100
+Fennec fox|names dog/vixen/kit size 1.04 sack .3 apart 420 wary 2
+Meerkat|names male/female/pup sack .2 apart 380 wary 2
+American badger|names boar/sow/kit size 1.09 sack .2 apart 700 wary 1.4
+Unicorn|names stallion/mare/foal size 1.03 sack .5 udder .25 group 1 3
+Dragon|size .95
+Blue whale|names bull/cow/calf size .95 apart 2600
+Giant squid|size .7 apart 1800
+Goblin shark|names male/female/pup size .88 apart 1600
+Megalodon|names male/female/pup size .8 apart 3000
+`.trim().split('\n').map(line=>line.split('|'))
+for(const [name] of sexRows)assert(species.includes(name),name)
+// Kilograms of a typical grown animal, both sexes together.
+const kilograms={'Red deer':160,Elk:290,Bison:620,'Red fox':6.5,'Grey wolf':40,'Brown bear':240,Hare:4,'Wild horse':400,'Mountain sheep':85,Boar:85,Eagle:5,
+ Dolphin:200,Elephant:4200,Giraffe:950,Zebra:300,Lion:155,Flamingo:3,Crocodile:350,Dromedary:480,Ibex:65,'Scarlet macaw':1,Salmon:5,Tapir:220,'Aurora reindeer':130,
+ 'Great white shark':900,'Hammerhead shark':230,'Whale shark':11000,'Blacktip reef shark':14,'Manta ray':1300,Swordfish:180,Orca:4300,'Humpback whale':28000,Beluga:1200,
+ 'Green sea turtle':140,'Leatherback turtle':400,'Galápagos tortoise':190,'King cobra':6,'Green anaconda':45,'Komodo dragon':65,'American alligator':200,
+ 'Siberian husky':23,'Golden retriever':30,'Border collie':17,Corgi:12,'Tabby cat':4.5,'Tuxedo cat':4.5,'Siamese cat':4,'Snow leopard':42,'Bengal tiger':170,Jaguar:75,Cheetah:48,
+ 'Red panda':4.5,'Giant panda':100,Raccoon:7.5,'Polar bear':380,'Black bear':105,'Highland cow':580,'Holstein cow':680,'Mountain goat':80,Alpaca:62,Llama:135,Pig:210,Hedgehog:.8,
+ 'Emperor penguin':30,'Mallard duck':1.1,'Mute swan':10,'Barn owl':.5,'Snowy owl':2,Toucan:.6,Puffin:.5,Peacock:4.5,'Harbor seal':95,Walrus:1100,'Fennec fox':1.3,Meerkat:.75,
+ 'American badger':8.5,Unicorn:420,Dragon:1500,'Blue whale':120000,'Giant squid':200,'Goblin shark':180,Megalodon:45000}
+for(const name in kilograms)assert(species.includes(name),name)
+for(const [i,p] of profiles.entries()){
+ const r={names:['male','female','young'],size:1,males:.5,grow:.38,horn:'none',maleHorn:0,femaleHorn:0,points:0,sack:0,udder:0,
+  group:[p.lo,p.hi],apart:Math.round(120+260*Math.min(2,p.scale)),wary:p.response==='shy'?1.2:1}
+ const row=sexRows.find(([name])=>name===species[i])
+ const words=row?row[1].replace(/young snail/,'young_snail').split(' '):[]
+ for(let j=0;j<words.length;){
+  const key=words[j++]
+  assert(Object.hasOwn(r,key)&&key!=='maleHorn'&&key!=='femaleHorn',row[0]+': '+key)
+  if(key==='names')r.names=words[j++].split('/').map(v=>v.replace('_',' '))
+  else if(key==='group')r.group=[+words[j++],+words[j++]].map(n=>Math.min(p.hi,n))
+  else if(key==='horn'){
+   r.horn=words[j++];assert(hornTypes.includes(r.horn),row[0])
+   if(r.horn!=='none'){r.maleHorn=+words[j++];r.femaleHorn=+words[j++]}
+  }else r[key]=+words[j++]
+  assert([r.size,r.males,r.grow,r.maleHorn,r.femaleHorn,r.points,r.sack,r.udder,r.apart,r.wary,...r.group].every(Number.isFinite),row[0])
+ }
+ // Removal keys are paged by the largest group of the original profile.
+ assert(r.names.length===3&&r.group[0]>0&&r.group[1]>=r.group[0]&&r.group[1]<=p.hi,species[i]+' group')
+ assert(r.size>.4&&r.size<1.6&&r.males<=1&&r.grow>=.38&&r.grow<=1&&r.points<=8&&r.apart>=60,species[i])
+ // The size of the roster stays that of a typical animal.
+ const share=Math.max(0,r.males)
+ r.femaleSize=1/(1+share*(r.size-1));r.maleSize=r.size*r.femaleSize
+ for(const key of ['femaleSize','maleSize'])r[key]=+r[key].toFixed(3)
+ r.kg=kilograms[species[i]]??+(9*p.scale**3).toPrecision(2)
+ p.sexes=r
+}
 // One food web drives both prey selection and danger recognition.
 const prey={
  3:[6,122],4:[0,1,2,6,8,9,26,119],16:[0,1,2,9,14,15,19,119,120],18:[17,124,125],
@@ -286,9 +461,11 @@ function output(path,content){
 }
 const banner='// Generated by node source/ecology.mjs\n'
 output('public/lives.js',banner+'const lifeProfiles=[\n'+profiles.map((p,i)=>' '+JSON.stringify(p)+', // '+species[i]).join('\n')+'\n]\n')
-const lines=profiles.map(({area,lo,hi,home,food,active,radius,scale,form,response,territorial,habitatType,breath,lifeYears,prey,temper},i)=>
+const lines=profiles.map(({area,lo,hi,home,food,active,radius,scale,form,response,territorial,habitatType,breath,lifeYears,prey,temper,sexes},i)=>
  ' {'+[area,lo,hi,home,food,active,radius.toFixed(1)+'f',scale.toFixed(3)+'f','Form::'+form,'Response::'+response,territorial,habitatType==='aquatic',breath==='air',lifeYears.toFixed(4)+'f',
-  '{'+Array.from({length:Math.ceil(profiles.length/32)},(_,word)=>'0x'+(prey.reduce((bits,t)=>t>>>5===word?bits|1<<(t%32):bits,0)>>>0).toString(16)+'u').join(',')+'}','Escape::'+temper.escape,...[temper.play,temper.watch,temper.team].map(v=>v.toFixed(2)+'f')].join(',')+'}, // '+species[i])
+  '{'+Array.from({length:Math.ceil(profiles.length/32)},(_,word)=>'0x'+(prey.reduce((bits,t)=>t>>>5===word?bits|1<<(t%32):bits,0)>>>0).toString(16)+'u').join(',')+'}','Escape::'+temper.escape,...[temper.play,temper.watch,temper.team].map(v=>v.toFixed(2)+'f'),
+  '{'+[sexes.males,sexes.maleSize,sexes.femaleSize,sexes.grow].map(v=>v.toFixed(3)+'f')+',Horn::'+sexes.horn+','+[sexes.maleHorn,sexes.femaleHorn].map(v=>v.toFixed(2)+'f')+','+sexes.points+','+[sexes.sack,sexes.udder].map(v=>v.toFixed(2)+'f')+'}',
+  ...sexes.group,sexes.apart.toFixed(1)+'f',sexes.wary.toFixed(2)+'f'].join(',')+'}, // '+species[i])
 output('source/lives.h',banner+`#pragma once
 namespace lives {
 enum Home{${homeTypes}};
@@ -297,7 +474,10 @@ enum Active{${cycles}};
 enum class Form{${forms}};
 enum class Response{${responses}};
 enum class Escape{${escapes}};
-struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[${Math.ceil(profiles.length/32)}]; Escape escape; float play,watch,team;};
+enum class Horn{${hornTypes}};
+// Share of males, full size of each sex, how long males grow, headgear.
+struct Sexes{float males,male,female,grow; Horn horn; float maleHorn,femaleHorn; int points; float sack,udder;};
+struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[${Math.ceil(profiles.length/32)}]; Escape escape; float play,watch,team; Sexes sexes; int few,many; float apart,wary;};
 inline Profile all[]={
 ${lines.join('\n')}
 };

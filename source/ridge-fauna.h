@@ -25,6 +25,7 @@ if(f==badger||f==unicorn||f==dragon){
    return h<-.6f?m:h<-.26f?sea*.71f:h<.54f?c:mix(c,dark,.56f);
   });
  }
+ if(close&&!drake)sexes::marks(self,t,-len*.62f,back-belly*.8f,len,k,horse?c:soot);
  for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
   auto step=footfall(phase,i,j,move,sm(.62f,1,move));
   float u=i*len*.584f,v=j*waist*.68f;

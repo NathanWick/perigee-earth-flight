@@ -34,7 +34,8 @@ void spot(V center,V along,V across,V relief,V pigment){
   vane(last,rim,center+relief,pigment);last=rim;
  }
 }
-void swim(int t,float k,float phase,float distance,V c,V m){
+// fin: how tall the dorsal fin stands. A grown bull orca's is twice a cow's.
+void swim(int t,float k,float phase,float distance,V c,V m,float fin=1){
  bool close=!crowdLOD&&distance<16*bonds::detail(),shark=(t>=27&&t<=30)||t==142||t==143,whale=(t>=48&&t<=50)||t==12||t==140;
  bool puff=t==39,lion=t==38,catfish=t==45;
  auto s=t==140?FishShape{1.16,.218,.219,.443,.087,.516}:
@@ -42,6 +43,7 @@ void swim(int t,float k,float phase,float distance,V c,V m){
         t==143?FishShape{.94,.318,.337,.559,.4,.716}:
         t==12?FishShape{.934,.241,.254,.424,.246,.52}:
         t==24?FishShape{.445,.087,.135,.142,.087,.183}:silhouettes[t-27];
+ s.dorsal*=fin;
  float L=s.l,W=s.w,H=s.h;
  // A travelling bend follows a short push and a longer glide. Hold the
  // forebody still so the eyes, gills and a mounted rider share one frame.

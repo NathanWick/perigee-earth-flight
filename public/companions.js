@@ -7,7 +7,7 @@ const companions=(()=>{
  // gate and walk, even if the first of two identical pets leaves.
  const rooms=new Map(),vacated=new Set()
  let nudge=true
- let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,petKeys,labels=[],previous=null
+ let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,petKeys,breeds,labels=[],previous=null
  function fromRecord([id,type,scale,name,color]){
   return {id,type,scale,name,color,phase:0,motion:0}
  }
@@ -230,6 +230,7 @@ const companions=(()=>{
  }
  function attach(m){
   tails=m.petOffsets&&new Float32Array(m.memory.buffer,m.petOffsets(),8192)
+  breeds=m.petBreeds&&new Uint32Array(m.memory.buffer,m.petBreeds(),4096)
   petKeys=m.petKeys&&new Uint32Array(m.memory.buffer,m.petKeys(),4096)
   offered=undefined;mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
   eggCell=null
@@ -684,6 +685,7 @@ const companions=(()=>{
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
    if(watch&&placed&&!r.publicPen)trail.listMember(r,owner)
    if(petKeys)petKeys[j/16]=r.cutKey||r.id||0
+   if(breeds)breeds[j/16]=globalThis.wildTraits?.breed(r)??0
    const exit=s.rideExit
    if(!survey&&exit&&r.id===exit.rig.animal.id&&(!r.group||r===exit.rig.animal)){
     const t=smooth(.1,.68,p.time-exit.start)
@@ -777,6 +779,7 @@ const companions=(()=>{
    r.motion=Math.min(1,p.speed/4)
    const bottom=config[21]+p.h-.98-back
    if(petKeys)petKeys[j/16]=r.id||0
+   if(breeds)breeds[j/16]=globalThis.wildTraits?.breed(r)??0
    slots.set([r.id&65535,r.id>>>16,r.type,x,y,r.a,scale,r.phase,r.motion,0,-6,0,riding.bank||0,bottom,-1,0],j)
    if(tails){tails[j/8]=x-slots[j+3];tails[j/8+1]=y-slots[j+4]}
    labels.push(r)

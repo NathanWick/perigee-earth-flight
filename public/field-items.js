@@ -6,7 +6,7 @@ globalThis.fieldItems=(()=>{
  // [head, stick] is one recipe in the same system as other lashings.
  const lashings=[[7,8],[2,11],[4,12],[6,13],[5,14]]
  const bird=o=>family(o.type)==='Birds'
- const horns=o=>/deer|elk|moose|bison|buffalo|goat|ibex|sheep|antelope|gazelle|kudu|oryx|rhino|yak|caribou/i.test(species[o.type])&&!o.dehorned
+ const horns=o=>/deer|elk|moose|bison|buffalo|goat|ibex|sheep|antelope|gazelle|kudu|oryx|rhino|yak|caribou/i.test(species[o.type])&&!o.dehorned&&(globalThis.wildTraits?.of(o)?.horn??1)>0
  const name=o=>o.patient?(o.patient.kind?['Sentinel','Mira','Rowan','Ivo'][o.patient.kind-3]:species[o.type])+' · Injured':!o.kind?species[o.type]:[7,8,10].includes(o.kind)?species[o.type]+' '+names[o.kind].toLowerCase():rock(o)?'Rock':names[o.kind]
  const TAU=2*Math.PI
  // Measured bounds of the resting rig at scale 1, in metres. The centre is
@@ -400,6 +400,7 @@ globalThis.fieldItems=(()=>{
   const o={kind,type,scale,id,yaw:s.yaw}
   if(!kind){
    if(Number.isSafeInteger(p.skinId))o.skinId=p.skinId
+   if(p.breed)o.breed=p.breed
    if(p.fatigue>0)o.fatigue=p.fatigue
   }
   place(o,p);items.push(o)
@@ -619,7 +620,7 @@ globalThis.fieldItems=(()=>{
     const age=s.time-(nudges.get(o)??-1)
     const wobble=age>=0&&age<.6?Math.sin(19*age)*Math.exp(-6*age):0
     const {cx,cy,belly}=shape(o),C=Math.cos(yaw)*p.k*p.c,S=Math.sin(yaw)*p.k*p.c
-    push({id:o.id||0x76dc901,skinId:o.skinId,fatigue:o.fatigue,type:o.type,scale:p.k,x:p.x-cx*C+cy*S,y:p.y-cx*S-cy*C,z:p.z,a:yaw,phase:0,flat:p.c>.5,
+    push({id:o.id||0x76dc901,skinId:o.skinId,breed:o.breed,fatigue:o.fatigue,type:o.type,scale:p.k,x:p.x-cx*C+cy*S,y:p.y-cx*S-cy*C,z:p.z,a:yaw,phase:0,flat:p.c>.5,
      motion:o.patient?.critical?.14*Math.sin(s.time*26):.68*wobble+.3*jolt,
      color:0,resident:true,graze:1,glance:1.54*(1-belly*p.b)-.16*wobble,highlight:glow&&(o===held||targeted)},-5)
    }else if(n<128){

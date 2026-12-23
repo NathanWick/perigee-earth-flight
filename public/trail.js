@@ -440,7 +440,7 @@ const trail=(()=>{
   const skinId=o.ref?o.ref.id||0:o.id
   const needs=!o.ref&&!o.kind&&m.needs?.(skinId)
   const fatigue=needs?new Float32Array(m.memory.buffer,needs,3)[2]:0
-  bodies.push({...o,skinId,fatigue,cutKey:o.ref?.id||o.ref?.cutKey||o.id,fellAt:s.time,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
+  bodies.push({...o,skinId,breed:o.ref&&!skinId?globalThis.wildTraits?.breed(o.ref):undefined,fatigue,cutKey:o.ref?.id||o.ref?.cutKey||o.id,fellAt:s.time,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
    z:Math.max(base,o.z-.69*k),vx:v*Math.cos(dir),vy:v*Math.sin(dir),vz:.46,roll:0,spin:1.52,side:Math.sin(dir-a)>0?-1:1,a})
   return bodies.at(-1)
  }
@@ -1871,7 +1871,7 @@ const trail=(()=>{
    const i=x+d*ray[0],j=y+d*ray[1],k=z+d*ray[2]
    if(k<sightGround(i,j)||m.solidAt(Math.floor(i),Math.floor(j),Math.floor(k)))return
   }
-  const {o,fallen}=hit,id=o.ref?.wildAgent?o.ref.id:o.id,title=species[o.type]
+  const {o,fallen}=hit,id=o.ref?.wildAgent?o.ref.id:o.id,title=globalThis.wildTraits?.of(o)?.label||species[o.type]
   const loss=globalThis.wildlifeClock?.loss?.(id)
   if(fallen){
    const cause=o.patient?'Injured · '+(o.patient.critical?'Critical':'Recovering'):
@@ -1960,7 +1960,7 @@ const trail=(()=>{
     ['health','Health',Math.min(hp/max,vital?.health??1),hurt?.length?hurt.join(', '):vital?Math.round(100*vital.health)+'% condition':hp+' / '+max+' HP'],
     ['food',hunger>.92?'Starving':hunger>.65?'Hungry':'Fullness',1-hunger,'Last meal · '+ago(f?.[3]??s.time-p.lastMeal)+resource(0)],
     ['water',thirst>.2?'Thirsty':'Hydration',1-thirst,'Last drink · '+ago(f?.[4]??s.time-p.lastDrink)+resource(1)]],
-    details:[f?(f[5]?'Young':'Adult'):'',family,wraps.has(id)?'Bandaged':''],
+    details:[globalThis.wildTraits?.of(p)?.note||(f?(f[5]?'Young':'Adult'):''),family,wraps.has(id)?'Bandaged':''],
     remove:wraps.has(id)?()=>bandage(id,false):null}
   })
  }

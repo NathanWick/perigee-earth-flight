@@ -104,8 +104,9 @@ if(turtle){
   if(f==seal){
    ball(nose+.153f,.071f*j,neck-.024f,.143f,.112f,.09f,cream);
    if(walrus){
-    V p=pos(nose+.218f,.126f*j,neck-.023f),q=p+axisX*.082f-axisZ*.181f;
-    tube(p,q,.062f,.042f,milk);tube(q,q-axisX*.014f-axisZ*.212f,.043f,.006f,milk);
+    const float l=self.horn/(.42f*k),r=self.male()?1.f:.72f;
+    V p=pos(nose+.218f,.126f*j,neck-.023f),q=p+axisX*(.082f*l)-axisZ*(.181f*l);
+    if(l>0){tube(p,q,.062f*r,.042f*r,milk);tube(q,q-axisX*(.014f*l)-axisZ*(.212f*l),.043f*r,.006f,milk);}
     if(near)for(int n=0;n<9;n++){
      V a=pos(nose+.242f,.026f*j*n,neck-.024f);
      tube(a,a+axisX*.056f-axisZ*.124f,.012f,.004f,cream);
