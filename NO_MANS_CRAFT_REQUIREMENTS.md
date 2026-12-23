@@ -294,7 +294,7 @@ The fine-scale response travels at roughly 10 m/s. Intercity travel is accelerat
 | 6 | Pickaxe | Requires a crafted pick. Mine ore or small surface rock. |
 | 7 | Shovel | Dig, Fill, Level and Cavern. A crafted shovel improves hand work. |
 | 8 | Place torch | Spend a placeable light on a supported surface. Preserve position and direction. |
-| 9 | Arc beam | Press 9 again or LT for Clear, Dig or Raise. In Clear, tap a gold joint to detach. Hold to sweep across removable targets. Undo the latest eligible removal. |
+| 9 | Arc beam | Press 9 again or LT for Clear, Dig or Raise. In Clear, tap a gold joint to detach. Hold to sweep across removable targets. Set Range with [ and ], D-pad up and down or the slider, from one object to 10 m. Outline and count everything in range before it goes. Undo the latest eligible removal, or everything from one ranged press. |
 | 0 | Flight pack | Toggle personal flight. |
 | Bind | Binding tool | Join touching assemblies or choose Point to point and pull B to A. Confirm after checking the preview. |
 

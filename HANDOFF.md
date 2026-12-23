@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 236
+## Start here · Build 237
+
+- The laser's Clear mode has a range (`eraseSizes` in `public/camp.js`, 0 is one object). `eraseArea` collects everything within it around the aim point from the surface sites, local timber, settlement pieces, wild animals, ore and fires. It separates caves from the ground above, and what it returns is both the preview and what is deleted. A press takes up to 240 objects, or 24 in a shared world.
+- `forge.eraseMany` journals ordinary 235 removals with one save. Edits of one press share the first 28 characters of their identity, and `undo('remove')` restores them together, also after a reload. The save format is unchanged. A joint pin always acts on its own joint.
+- Clear no longer swaps to the axe or pickaxe next to a tree or rock. Run `node source/test-erase-range.mjs`, and `node source/test-erase-play.mjs` against a running game.
+
+## Build 236
 
 - `buggy.collide` tests the whole hull. Trunks, stumps and stones are upright columns (`fieldcraft.columns`, from `contactSites`). Village and public joinery comes from the export `solidMembers`. Block walls, caves, cliffs, ore and keep walls have no member, so `probe` follows the leading edge of the hull. All of it limits inward travel only: a vehicle saved inside something can leave.
 - Stones up to 0.75 m lift the wheels, and `stoneLift` raises an axle over one taller than the ground clearance. A wheel still climbs one block. The jet ski uses the same path, and a tractor's bar is a second hull that rises with `armLift`. `buggy.sight` keeps the chase camera out of trunks, timber and other vehicles. Low conifer foliage is not solid. Run `node source/test-clearance.mjs`.
