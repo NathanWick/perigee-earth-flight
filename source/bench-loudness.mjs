@@ -54,7 +54,7 @@ const one=(kind,...a)=>[2.6,(g,t,at)=>at(.4,()=>g.trailSound(kind,...a))]
 const boom=(kind,range,power,small)=>[6,(g,t,at)=>at(.4,()=>g.trailSound(kind,1,range,{power,pan:.2,small}))]
 const steady=(set,seconds=6)=>[seconds,(g,t)=>{set(g.s,g.local,g,t)}]
 globalThis.scenes={
- ...Object.fromEntries('chop crack timber rifle bolt latch joint swing sling pickup stone land touchdown splash stroke snow sand earth plank rock drip spark rumble'.split(' ').map(k=>[k,one(k)])),
+ ...Object.fromEntries('chop crack timber rifle bolt latch joint swing sling pickup stone mine ore shatter dig digrock land touchdown splash stroke snow sand earth plank rock drip spark rumble'.split(' ').map(k=>[k,one(k)])),
  'chop 9 m away':one('chop',1,9),'meteor near':boom('meteor',40,4),'meteor 4 km':boom('meteor',4000,4),
  'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
  meadow:steady((s,l)=>{}),'river bank':steady((s,l)=>{l.shore=3}),campfire:steady((s,l,g)=>{g.fieldcraft.fireRange=2.5}),
