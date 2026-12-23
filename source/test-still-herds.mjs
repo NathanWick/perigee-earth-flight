@@ -22,6 +22,8 @@ function menu(){}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
 const pilotId='b',peers=new Map(),room=''
 liveWorld.attach(m);trail.attach(m,c);trail.select(1)
+// Dead animals lying in the scene, as the trail reports them.
+let fallen=[]
 function frame(x,y,dt=1/30){
  s.time+=dt;performance.tick(dt*1000);s.lat=HOME_LAT+y/R;s.lon=HOME_LON+x/(R*Math.cos(HOME_LAT))
  const p=view(s)
@@ -29,7 +31,7 @@ function frame(x,y,dt=1/30){
  c[20]=1;c[21]=m.walkHeight(x,y);c[128]=1;c[134]=1;c[144]=2
  c[170]=c[174]=1;c[173]=.8;c[177]=.6;c[178]=.8
  c[127]=joined?performance.now()/1000:0;c[241]=x-c[0];c[242]=y-c[1]
- trail.frame(p,x,y);liveWorld.animals()
+ trail.frame(p,x,y);if(fallen.length)m.clearRemains();for(const b of fallen)m.noteRemains(...b);liveWorld.animals()
  m.prepareFrame(320,180,1,0);m.visualPass(1)
 }
 const play=(x,y,n)=>{for(let i=0;i<n;i++)frame(x,y)}
@@ -54,6 +56,31 @@ for(let i=0;i<12;i++){
 }
 assert(steady.length&&s.time>15360*2)
 console.log('Herds flee at every world age and cross clock spans in place')
+// The dead must not pin the living. In a fight they drop against and
+// around the others, and a body counts as an obstacle.
+const kinds=new Set()
+for(const [name,ring] of [['beside a body',[.5]],['in a heap',[.4,.7,.9,.8]],['ringed by bodies',[1.2,1.2,1.2,1.2,1.2,1.2,1.2]]]){
+ for(let n=0;n<5;n++){
+  s.time+=60;fallen=[];play(-3600,-3600,30)
+  const herd=near(-3600,-3600,70).filter(o=>!m.flies?.(o.type)&&(o.k||1)>.3)
+  const o=herd.find(o=>n&&!kinds.has(o.type))??herd.find(o=>o.type===2),k=o.k||1
+  kinds.add(o.type)
+  fallen=ring.map((d,i)=>{const a=i*Math.PI*2/ring.length+.4,x=o.x+d*k*Math.cos(a),y=o.y+d*k*Math.sin(a);return [900+i,2,x,y,m.terrainLevel(x,y),k]})
+  play(-3600,-3600,2);trail.hurt(trail.readAnimals(o.id)[0],true,0);play(-3600,-3600,75)
+  const v=trail.readAnimals(o.id)[0],far=v?Math.hypot(v.x-o.x,v.y-o.y):9 // Small ones die of the blow.
+  assert.equal(m.petObstacle(...fallen[0].slice(2,5),.01),1)
+  assert(far>1,'animal '+o.type+' is held '+name+': '+far)
+ }
+}
+// A walker still goes round a body in its way.
+{
+ const [,,x,y,z]=fallen[0],k=fallen[0][5]
+ assert.equal(m.petStep(x-4,y,x-.3,y,z,.3),1,'walked through a body')
+ assert.equal(m.petStep(x-.3,y,x-.4,y,z,.3),0,'held by a body')
+}
+assert(kinds.size>=8,'too few kinds: '+[...kinds])
+console.log('Animals of '+kinds.size+' kinds get away when struck among the dead')
+fallen=[]
 // 2. A crew mate whose game stands still hands the animals back.
 joined=true
 const o=near(-3600,-3600,90).find(o=>o.type===2),row=[o.id,o.x,o.y,o.a,.5,0,0,1]
