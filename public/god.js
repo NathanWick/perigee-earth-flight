@@ -392,9 +392,9 @@ globalThis.godMode=(()=>{
   $('godBar').hidden=!editing
   $('mapGuide').hidden=editing
   $('godFly').hidden=readOnly
-  const ride=!editing&&!!globalThis.tripGuide&&!journeys.refusal()
+  const ride=!editing&&!!globalThis.tripGuide&&!(s.walk?journeys:shipTrips).refusal()
   $('godRide').hidden=!ride
-  if(ride)$('godRide').textContent=s.rover?'Drive me here':s.riding?'Ride here':'Walk me here'
+  if(ride)$('godRide').textContent=!s.walk?'Scenic flight here':s.rover?'Drive me here':s.riding?'Ride here':'Walk me here'
   $('godTitle').textContent='EARTH MAP'
   const b=$('godToggle')
   b.disabled=readOnly

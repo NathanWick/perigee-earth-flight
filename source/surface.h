@@ -94,6 +94,12 @@ void draw(){
   batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
   terrainBands::reset();
  }
+ static int month;
+ if(month!=ages::shown()){
+  month=ages::shown();
+  batch[Blocks].valid=batch[Village].valid=false;
+  for(auto &b:timber)b.valid=false;
+ }
  if(tracks::dirty){
   if(tracks::dirty&2)batch[Grass].valid=false;
   if(tracks::dirty&4)batch[Blocks].valid=batch[Village].valid=false;

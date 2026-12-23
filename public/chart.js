@@ -1204,10 +1204,9 @@ float mountains(vec2 p,float base){
    if(!globalThis.groundId)globalThis.eventAtlas?.marks(g,project,1.25)
    $('geoGo').hidden=!target
    if(target?.[0]==='Map point')pinned={x:target[1],y:target[2]}
-   const rides=!!target&&target.length<4&&!!globalThis.journeys&&!journeys.refusal()&&!/ approach$|overlook$/.test(target[0])&&
-    Math.hypot(...alpine.local(s).map((v,i)=>v-target[1+i]))<30000
+   const rides=!!target&&target.length<4&&!/ approach$|overlook$/.test(target[0])&&globalThis.tripGuide?.offer(target[1],target[2])
    $('geoRide').hidden=!rides
-   if(rides)$('geoRide').textContent=s.rover?'Drive me there':s.riding?'Ride there':'Walk me there'
+   if(rides)$('geoRide').textContent=rides
    for(const [i,b] of Array.from($('geoStops').children).entries())b.setAttribute('aria-pressed',String(target===stops[i]))
    if(!target){
     $('geoLoc').textContent='Tap to pin · Double-tap to fly · Drag to explore'
