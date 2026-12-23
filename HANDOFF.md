@@ -1,8 +1,19 @@
 # No Man’s Craft
 
-## Start here · Build 244
+## Start here · Build 246
 
 - Copying joined wood on a controller: D-pad up starts `copyOne` at once, and holding it for 0.4 s sends `copyAll`, which swaps the single copy in hand for its whole group (`copyHold` in `controller.js`). X + Up sends `copyAll` directly. Both ignore the axe's Cut one or Cut all setting; C on the keyboard still follows it. Run `node source/test-pad.mjs` and `node source/test-houses.mjs`.
+
+## Build 244
+
+- Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper and Beacon, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
+- A guardian takes about 4.5 s per step (`rate`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
+- `public/twister.js` draws the tornado as a volume from `weather::Twister` (`source/storms.h`). `girth` and `axis` in its shader mirror the mesh in `cyclone()`; change both together. Sample its noise with `textureLod`, because Windows drivers reject gradients inside the loop. It uses texture units 12 and 14, which the city shares with other texture types. Run `node source/test-twister.mjs`.
+- `shelters::draw` shapes dens, burrows, nests and hives in metres around the eye (`shelters::Site`). Planet coordinates rounded their corners to a 2 m grid far from the village. Run `node source/test-shelter-shape.mjs`.
+- The engine clock `T` is single precision. After hours of play or a fast flight the game clock grew so large that one frame no longer registered, and every animal stood still, even when struck. `engineClock` in `public/alpine.js` now hands the engine a clock that starts again every 15,360 s (64 territory rounds, the same for a whole crew), and `clockBase` in `source/nature.h` moves every remembered moment with it. A new absolute time in `minds::Agent` belongs in that list. Pass game time to the engine as a double and subtract `bonds::clockStart`, as `defeat` does. `s.time` and the save format are unchanged.
+- Under Always day, animals follow the sun on screen as well as the real one (`shownLight`), so day animals no longer sleep in full light. Night animals keep their real hours.
+- A crew mate who pauses or hides the tab stops leading the shared animals (`beat`, `leading` in `public/session.js`, `ticked` in `public/coop.js`).
+- Village residents take short walks around their post (`stroll`) and run from a blow to one of them, or to an animal within 14 m. The Threat response trial still adds sentinels, aiming and longer sight. Run `node source/test-still-herds.mjs`.
 
 ## Build 243
 

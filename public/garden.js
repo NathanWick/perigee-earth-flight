@@ -379,11 +379,13 @@ globalThis.garden=(()=>{
  }
  function draw(m,p,x,y){
   if(!m.cropData)return
-  // Always-day is a viewing aid. Animals still get the physical sun.
+  // Always day shows a high sun over any hour. Animals get the physical
+  // sun, plus the one on screen, so a herd in daylight is not asleep.
   // A shared clock can advance without stepping the solo garden.
   if(room)globalThis.worldClimate?.publish?.(m)
   if(m.habitatLight&&globalThis.worldClimate&&p.solar&&Number.isFinite(p.lat)){
    m.habitatLight(globalThis.worldClimate.solarHeight(p.lat,p.solar.hour))
+   m.shownLight?.(skyRules.dayLock&&Number.isFinite(p.sun?.[2])?p.sun[2]:2)
   }
   globalThis.wildlifeClock?.signs(m)
   collectBites();published.length=0;bufferMesh=m
