@@ -780,16 +780,34 @@ const trail=(()=>{
   for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+pose[i]-gestures[j])*(1-Math.exp(-dt*9))}
   return moving
  }
- // Flames within reach send anyone away from the nearest one.
+ // Flames within reach send anyone to open ground. Cover is no help here,
+ // and running from one flame must not lead through the next, so every
+ // direction is judged by the closest it comes to any of them.
  function fleeFire(o){
   if(clock<(o.fireCheck||0)||!globalThis.wildfire?.active)return
   o.fireCheck=clock+.4
-  let near=null,best=10
+  const flames=[]
   for(const f of wildfire.fires){
-   if(Math.hypot(f.x-o.x,f.y-o.y)>f.span+f.size+best)continue
-   for(const v of f.live){const d=Math.hypot(v.x-o.x,v.y-o.y);if(d<best){best=d;near=v}}
+   if(Math.hypot(f.x-o.x,f.y-o.y)>f.span+f.size+22)continue
+   for(const v of f.live)if(Math.hypot(v.x-o.x,v.y-o.y)<22)flames.push(v)
   }
-  if(near)alertActor(o,{x:near.x,y:near.y,z:o.z+1},3)
+  const room=(x,y)=>flames.reduce((d,v)=>Math.min(d,Math.hypot(v.x-x,v.y-y)),22)
+  const now=room(o.x,o.y)
+  if(now>=10||o.rank>3&&o.until>clock)return
+  let best=now
+  o.mode='Retreating';o.rank=3;o.until=clock+1.2;o.gx=o.x;o.gy=o.y
+  for(let j=0;j<16;j++){
+   const u=Math.cos(j*Math.PI/8)*.48,v=Math.sin(j*Math.PI/8)*.48
+   let z=o.z,tight=now
+   for(let k=1;k<=24;k++){
+    const x=o.x+u*k,y=o.y+v*k,h=m.footing(x,y,z+.61)
+    if(Math.abs(h-z)>.59||m.ceiling(x,y,h)<h+1.87||m.petTrunk(x,y,.31))break
+    z=h
+    if(k%3)continue
+    const d=room(x,y);tight=Math.min(tight,d)
+    if(d-3*(now-tight)>best){best=d-3*(now-tight);o.gx=x;o.gy=y}
+   }
+  }
  }
  // In cold or heat people shorten the walk and take breaks.
  function weatherBreak(o){
