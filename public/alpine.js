@@ -2069,7 +2069,7 @@ const alpine=(()=>{
   if(p.tread)stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third)
   return pose
  }
- const poseSize=43
+ const poseSize=47
  // One camera and pose for both the Earth scene and the other worlds.
  function pilotPose(p){
   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
@@ -2127,13 +2127,13 @@ const alpine=(()=>{
    off=add(mul(f,-boom),add(mul(r,.64-.53*k),u,.36-.91*k))
    if(!s.third)off=mul(off,k)
   }
-  const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&!s.climb&&s.jump<=0&&!p.sitting&&!p.useReach
+  const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&!s.climb&&s.jump<=0&&!p.sitting
   const facing=grounded&&third&&s.walkOrbit?s.yaw-s.walkOrbit:null
   const boots=grounded?footwork(p,third,speed,facing):null
   const turn=facing==null?0:facing-p.yaw
-  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,boots,turn}
+  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn}
  }
- function suitPose({hop,fly,speed,sitting,useReach,boots,turn,drop},off){
+ function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,turn,drop},off){
   avatar[40]=globalThis.pilotStyle||0
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
@@ -2175,6 +2175,12 @@ const alpine=(()=>{
    config[248]=config[180]=config[182]=0
   }else if(useReach){
    avatar[22]=useReach
+   if(useHand)avatar.set([...useHand,1],43)
+   // Keep walking while the free hand works.
+   if(boots){
+    if(off&&turn)avatar[11]=turn
+    avatar.set(boots,23)
+   }
    config[248]=config[182]=0
   }else if(off&&fly>0){
    const turn=speed>.1?Math.atan2(s.east,s.north)-s.yaw:0
