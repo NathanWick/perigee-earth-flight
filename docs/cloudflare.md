@@ -33,7 +33,7 @@ The task's address is `CLAUDE_FIRE_URL` in `scripts/deploy-cloudflare.mjs`. Chan
 
 ## Later changes
 
-The name and online save tables in `drizzle/0003_players.sql` are created by the Worker on first use, so that file needs no manual step. For other files:
+The tables in `drizzle/0003_players.sql` and `drizzle/0005_play_time.sql` are created by the Worker on first use, so those files need no manual step. For other files:
 
 Cloudflare's default build token cannot edit D1. Run a new file in `drizzle/` in the D1 Console before merging code that needs it.
 
