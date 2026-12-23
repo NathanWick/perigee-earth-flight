@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 244
+## Start here · Build 245
+
+- Which site the city takes in a room: `civic.invite` writes the host's farms and city site into digit 16 of a new room key (c, 7, d or e). Any other room is older than the city. The server marks edits from before it opened (`early` in `worker/session.js`), `civic.heed` counts how many each site would cover (`metro.occupied`), and `forge.receive` replays the journal if the city has to move. Every visitor counts the same edits, so all agree. No room data is changed. A new kind of edit that places something needs a line in `footprint` in `public/metro.js`. Run `node source/test-older-rooms.mjs`.
+
+## Build 244
 
 - Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper and Beacon, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
 - A guardian takes about 4.5 s per step (`rate`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
@@ -29,7 +33,7 @@
 - Contact is a column query. `metro::floor` and `metro::ceiling` answer inside `commons::floor` and `ceiling`, and `frameAt` is true everywhere in the city. A storey keeps its boxes in a 16 x 16 grid (`Index`).
 - One draw call per solid shape. Each building is one box until the player is within 22 m. The facade shader finds the window under each pixel and traces the view into an imaginary room behind it. The nearest six buildings open their windows onto the real rooms on the player's floor and its neighbours. Streets are painted by the terrain shader from `metro.ground`. `source/metro-view.h` is the plain version for browsers without WebGL.
 - Street lamps, stalls and door positions appear in both files. Change `post`, `stall` or the facade's door code in `metro.h` together with the matching lines in `metro.js`.
-- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. Shared worlds always use the first site. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
+- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
 - The dragon from build 236 stands in the middle of the new Clock Square. `perch` in `public/commons.js` gives it a small site of its own there. Keep the middle 36 m of the square clear.
 - Run `node source/test-metro.mjs`. It walks sampled buildings of every kind, rides a lift, drives both kinds of street and checks a blast.
 
