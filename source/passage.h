@@ -413,6 +413,7 @@ void exchange(){
     if(flux){
      if(scope::recording)scope::shaft(a.x,a.y,flux);
      p.water+=flux;a.delta-=flux;
+     if(flux>0)p.origin=flood::trace(a.x,a.y,flood::Shaft);
      flood::list(id);flood::wake();flood::patches[id>>6].stamp=++epoch;
      moved+=ab(flux);finite=true;
     }

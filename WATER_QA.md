@@ -38,6 +38,23 @@ For an eye-level view at the first site, face west from (−514483, −50000) on
 
 ## Regional flood timing and performance
 
+### Current water sources and time jumps
+
+In an isolated world, release 120 m³ at (36, 138) and another 120 m³ at (−130, 67). Move the inspection window away. After ten seconds both emitters are empty. Solo play should still list both origins. The map should measure from its centre and the walking display from the player. Save and resume during discharge and again while spreading. Check that a legacy save shows the moving sheet, an impact wave has an impact point and a river-fed basin points to its supplying bank. See `source/test-flood-soil.mjs`.
+
+Run `node source/test-water-clock.mjs` for catch-up with and without idle time, short idle deadlines, stale callbacks, holds and volume accounting. On a long calendar jump, verify that the camera is usable throughout, queued time is labelled in game units and the indicator clears. For a larger stress case pour 3,000 m³ at (−130, 67) on undisturbed Earth with worldwide tributaries. Compare at fixed simulated times. Build 203 reached rest in 467 s with 2,643.33 m³ liquid and 356.67 m³ absorbed using quarter-second calls to `flowStep`. Measure simulation CPU separately from display time.
+
+The v205 and v206 comparison used `worldStreams(1)` and a fresh world for each release. Call `flowStep(.25)` four times per simulated second until bit 8 clears. Compare the bytes of `saveWater(6)` at 1, 10, 20, 30, 45, 60, 90, 120, 150, 180, 240 and 360 seconds while active, then at rest. All 45 snapshots matched. The four runs used 73.14 and 48.49 seconds of thread CPU time respectively on the development host, excluding setup and snapshots. Timing varies with system load.
+
+| Site (m) | Release (m³) | Terrain | Time to rest in both builds (game seconds) |
+| --- | ---: | --- | ---: |
+| (36, 138) | 120 | Unmodified | 115 |
+| (400, 138) | 3,000 | `edit(400,138,14,44)` | 336 |
+| (36, 138) | 700 | Unmodified | 318 |
+| (−130, 67) | 3,000 | Unmodified | 467 |
+
+### Regional views
+
 Run `npm run test:water` for the water regressions. In `source/test-god-mode.mjs`, compare 4 and 60 steps per second while changing viewing distances, and check both orbital colours and local water triangles. On the v137 fixture the first water reached the five gauges at 1.50, 1.85, 2.40, 3.10 and 3.80 seconds after the cut. The pool stopped processing around 19.6 seconds. In v136 the last gauge was still dry at 120 seconds.
 
 These are accelerated game seconds. Regional flow uses a shallow advancing sheet with speed based on depth, slope and available head. An estimate of sustained discharge from the dominant inlet fills the connected volume using a sampled bed elevation curve. This approximates regional inundation and does not predict real flood arrival times. Local pours and finite ponds still use the local water solver.

@@ -4,8 +4,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const clock={speed:1}
-const alpine=Function('wasm','skyTime',readFileSync('public/alpine.js','utf8')
- .replace('let m,config,nHull','let m=wasm,config,nHull')+';return alpine')(m,clock)
+const alpine=Function('wasm','skyTime','HOME_LAT','HOME_LON','R',readFileSync('public/alpine.js','utf8')
+ .replace('let m,config,nHull','let m=wasm,config,nHull')+';return alpine')(m,clock,0,0,6371000)
+const view={body:0,lat:0,lon:0}
+const sources=()=>alpine.waterSources(view,true)
 m.worldStreams(1)
 function reset(){
  m.liveFlow(0);m.clearFlood();m.resetWorld();m.liveFlow(1)
@@ -14,6 +16,13 @@ function step(seconds){
  for(let i=0;i<seconds*4;i++)m.flowStep(.25)
 }
 const save=()=>Array.from({length:8},(_,k)=>new Uint8Array(m.memory.buffer,m.waterPort(),m.saveWater(k)*32).slice())
+const vault=Function(readFileSync('public/world-vault.js','utf8')+';return openWorldVault({})')()
+function portable(water){
+ const file=vault.portable({name:'Flood test',entries:{},water})
+ const restored=vault.unpack(file).water
+ assert.deepEqual(restored,water)
+ return restored
+}
 function resume(snapshot){
  reset()
  for(const [k,block] of snapshot.entries()){
@@ -32,6 +41,7 @@ function groundColor(){
 }
 reset()
 assert(m.spillTin(36,138))
+assert.match(sources(),/Pour · 143 m N/)
 step(45)
 const wet=save()
 step(120)
@@ -40,6 +50,7 @@ assert(damp>0&&m.rootWetness(36,138,m.elevation(36,138))>=damp)
 assert.equal(m.waterDepth(36,138),0)
 assert.equal(m.drawLitres(36,138,m.elevation(36,138),1),0)
 assert.equal(m.waterWork(),0)
+assert.equal(sources(),'')
 balance(.012)
 resume(wet);step(120)
 assert.equal(m.floodSoil(36,138),damp)
@@ -64,7 +75,7 @@ console.log('Surface tin → damp soil → dry soil, hold and reload passed')
 const play=readFileSync('public/play.js','utf8')
 const air=Function('globalThis',readFileSync('public/atmosphere.js','utf8')+';return globalThis.atmosphere')({})
 const row={hidden:true,textContent:''},world={atmosphere:air,worldEvents:{}}
-const show=Function('s','alpine','globalThis','$',play.slice(play.indexOf('let nextActivity='),play.indexOf('function hud()'))+';return showActivity')({body:0},alpine,world,()=>row)
+const show=Function('s','alpine','globalThis','$',play.slice(play.indexOf('let nextActivity='),play.indexOf('function hud()'))+';return showActivity')(view,alpine,world,()=>row)
 let now=0
 function status(label){
  show(now+=500,'')
@@ -90,9 +101,11 @@ function release(x,r,dose){
  world.worldEvents.activity='Meteor impact'
  air.emit('smoke',x,138,0,50,1,'meteor')
  air.emit('smoke',x,138,0,50,1,'meteor')
- status('Meteor impact · Flood leveling · Smoke')
+ const source=alpine.waterSources(view)
+ assert.match(source,/^Water release · /)
+ status('Meteor impact · Flood leveling · Smoke · '+source)
  world.worldEvents.activity=''
- status('Flood leveling · Smoke')
+ status('Flood leveling · Smoke · '+source)
  let t=20
  while(t<600&&(m.waterWork()&8)){step(1);t++}
  assert.equal(m.waterWork(),0)
@@ -117,3 +130,44 @@ release(36,0,120)
 assert(m.floodAbsorbed()>100&&m.floodVolume()<20)
 release(400,14,3000)
 assert(m.floodVolume()>2000&&m.floodAbsorbed()>50)
+
+// The inspection window can move anywhere. Two unfinished releases must
+// still point back to their own coordinates after both emitters empty.
+reset()
+assert(m.pourWater(36,138,120)&&m.pourWater(-130,67,120))
+step(.5)
+const during=save(),initial=sources()
+resume(portable(during))
+assert.equal(sources(),initial)
+step(10)
+m.floodFocus(50000,50000)
+assert.match(sources(),/Water release · 146 m NW/)
+assert.match(sources(),/Water release · 143 m N/)
+assert.match(alpine.waterSources(view),/\+1$/)
+const before=save(),version=m.waterBedVersion()
+for(let i=0;i<100;i++)sources()
+assert.deepEqual(save(),before)
+assert.equal(m.waterBedVersion(),version)
+assert(before[7].length>12*32,'source tags should span more rows than the emitter limit')
+resume(portable(before));step(2)
+assert.equal(sources(),initial)
+balance(240)
+// A legacy snapshot has no diagnostic tags. Report the actual active
+// sheet instead of inventing a release point or losing any stored depth.
+before[7]=new Uint8Array()
+resume(before);step(1)
+assert.match(sources(),/Surface flow/)
+balance(240)
+reset()
+assert.equal(sources(),'')
+assert(m.startSurge(-1100000,0,3,1))
+assert.match(sources(),/Impact wave/)
+step(35)
+assert.equal(sources(),'')
+assert(m.edit(-239700,355000,12000,44))
+m.waterWork()
+assert.match(sources(),/River inlet/)
+const [kind,east,north]=new Int32Array(m.memory.buffer,m.waterEvents(),3)
+assert.equal(kind,9)
+assert(Math.abs(Math.hypot(east+239700,north-355000)-12000)<2,'inlet must be on the rim')
+console.log('Independent flood locations, inspection pan, passive polling, reload, old saves, waves and basin sources passed')

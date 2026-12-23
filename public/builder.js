@@ -848,7 +848,7 @@ function createBinder(geo,shop,sound){
   '<div class="bindModes"><button id="bindMode" aria-pressed="false">Point to point</button>'+
   '<button id="bindEnds" aria-pressed="true" hidden>Snap ends</button></div>'+
   '<button id="bindBack">Back</button>'+buildButton('join','Join','join')+'<button id="bindDone">Done</button>'
- $('hud').append(dock)
+ $('toolRack').append(dock)
  const chosen=[]
  let points=false,ends=true,all=false,batch=null,plan=null,pickedAt=0
  let view,base,cursor,warning='',effect=null,last=''

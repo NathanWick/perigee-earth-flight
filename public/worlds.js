@@ -168,6 +168,7 @@ globalThis.worlds=(()=>{
   }
   const m=alpine.hydro(),bits=m.waterWork()
   by('waterStatus').textContent=bits&16?'Water reached the simulation limit':bits&2?'Flow moving through '+(m.waterTravel()/1000).toFixed(1)+' km of river':bits&4?'Cave water flowing':bits&9?'Water settling':'Water at equilibrium'
+  by('waterSources').textContent=alpine.waterSources?.(s,true)||''
   const shelf=by('worldShelf');shelf.replaceChildren();others.clear()
   for(const other of (await vault.list()).sort((a,b)=>b.updated-a.updated)){
    if(other.id===w.id)continue

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from "node:fs"
 import {game,frame,draw,wasm,data,restore,stems} from './timber-fixture.mjs'
 const g=game.joinery
-const dock=()=>game.$('hud').children.find(el=>el.id==='joinTools')
+const dock=()=>game.tools
 const ghost=()=>Array.from(stems.slice(0,16))
 const near=(a,b)=>assert(Math.hypot(...g.sub(a,b))<.0011,JSON.stringify({a,b}))
 function aim(x,y){

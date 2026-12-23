@@ -115,3 +115,32 @@ for(const days of [30,60]){
  assert(Math.abs(m.floodVolume()-160)<.02)
  console.log(days,'days from pause, settled outlet',m.outletVolume())
 }
+
+// A deadline with spare time may run before the next animation frame.
+// The previous jump's queued callbacks must never consume a new jump.
+{
+ let now=0,simulated=0,calendar=0,autosaves=0
+ const frames=[],idle=[],status={hidden:true}
+ const env={requestIdleCallback:f=>idle.push(f),document:{getElementById:()=>status},worlds:{auto(){autosaves++}}}
+ const scheduler=Function('wasm','performance','globalThis','requestAnimationFrame','paused',
+  src('alpine').replace('let m,config,nHull','let m=wasm,config,nHull')+';return alpine')({
+   worldRevision:()=>1,flowCalendar(dt){calendar+=dt},flowLocal(dt){simulated+=dt;now++;return true}
+  },{now:()=>now},env,f=>frames.push(f),false)
+ scheduler.jumpWater(3)
+ assert.equal(status.hidden,false)
+ assert.equal(simulated,1.25)
+ idle.shift()({timeRemaining:()=>20})
+ assert.equal(status.hidden,true)
+ assert.equal(simulated,3)
+ scheduler.jumpWater(2)
+ frames.shift()()
+ assert.equal(simulated,4.25)
+ idle.shift()({timeRemaining:()=>1})
+ assert.equal(simulated,4.25)
+ frames.shift()()
+ assert.equal(simulated,5)
+ assert.equal(calendar,5)
+ assert.equal(autosaves,2)
+ assert.equal(scheduler.settlingWater,false)
+ console.log('Idle catch-up, short deadline, stale callbacks and calendar accounting passed')
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {game,frame,stems,data,restore} from './timber-fixture.mjs'
 const stem=i=>Array.from(stems.slice(i*16,i*16+16))
-const dock=()=>game.$('hud').children.find(el=>el.id==='joinTools')
+const dock=()=>game.tools
 const text=()=>dock().innerHTML.replace(/<[^>]*>/g,' ')+' '+game.notice
 function tap(key){
  assert(dock().innerHTML.includes('data-key="'+key+'"'),key+' missing '+text())

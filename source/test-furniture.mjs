@@ -130,7 +130,7 @@ console.log('Independent hinges, slide stops, moved frames and missing supports 
 reset()
 game.forge.campEdit(0,0,[4,itemKind('dresser'),300,24,0x70432a,0,-34000,0,0,0,0],234)
 game.s.tilt=Math.atan2(1.72-.714,1.67);frame()
-const dock=()=>game.$('hud').children.find(el=>el.id==='joinTools')
+const dock=()=>game.tools
 assert.match(dock().innerHTML,/Open top drawer/)
 const y=()=>stems[9*16+1],initial=y()
 assert(game.kit.beamKey('Enter'));frame(.16)

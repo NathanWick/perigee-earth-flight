@@ -44,18 +44,18 @@ bool discover(int x,int y){
 // Only its perimeter and the disturbed channels need face-by-face flux.
 // Rebuild connectivity after earthworks so a wall cannot transfer water
 // between its two sides. Never group a dry shoal or an elevated bed.
-struct Body{double volume,bed;int area;};
+struct Body{double volume,bed;int area;float highest;};
 Body bodies[capacity*64+1];
 int groups;
 void groupLakes(){
  regroup=false;groups=0;
  for(int i=0;i<lakeCount;i++){
   int k=lakeCells[i];auto &p=pool[k];
-  height(k);p.rim=false;
+  support(k);p.rim=false;
   p.group=p.water>(p.natural?.015f:p.age>=poolTime?film:.22f)&&!p.wall&&!p.bore?-1:0;
   if(!p.group&&p.water>0)list(k);
  }
- static int queue[capacity*64];
+ auto *queue=members;
  for(int i=0;i<lakeCount;i++){
   int first=lakeCells[i];if(pool[first].group!=-1)continue;
   pool[first].group=++groups;
@@ -77,29 +77,37 @@ void groupLakes(){
    if(p.rim)list(k);
   }
  }
+ collectMembers();
 }
 void balanceLakes(){
- for(int i=1;i<=groups;i++)bodies[i]={};
- for(int i=0;i<lakeCount;i++){
-  auto &p=pool[lakeCells[i]];if(!p.group)continue;
+ for(int i=1;i<=groups;i++)bodies[i]={0,0,0,dry};
+ for(int i=0;i<memberCount;i++){
+  auto &p=pool[members[i]];
   auto &b=bodies[p.group];b.volume+=p.water;b.bed+=p.support;b.area++;
+  b.highest=mx(b.highest,p.support);
  }
  // Drop exposed banks from the average before dividing up the water.
  // Carry the rounding remainder between metres, never create a film.
- bool exposed;
- do{
+ // Most pools have no exposed banks. A single upper bound per body
+ // avoids another full pass over the submerged interior on those ticks.
+ bool exposed=false;
+ for(int i=1;i<=groups;i++){
+  auto &b=bodies[i];
+  if(b.highest*b.area>=b.volume+b.bed){exposed=true;break;}
+ }
+ while(exposed){
   exposed=false;
-  for(int i=0;i<lakeCount;i++){
-   auto &p=pool[lakeCells[i]];if(!p.group)continue;
+  for(int i=0;i<memberCount;i++){
+   auto &p=pool[members[i]];if(!p.group)continue;
    auto &b=bodies[p.group];
    if(p.support*b.area<b.volume+b.bed)continue;
    b.bed-=p.support;b.area--;p.group=0;p.water=0;
-   patches[lakeCells[i]>>6].stamp=epoch+1;
+   patches[members[i]>>6].stamp=epoch+1;
    exposed=regroup=true;
   }
- }while(exposed);
- for(int i=0;i<lakeCount;i++){
-  int k=lakeCells[i];auto &p=pool[k];if(!p.group)continue;
+ }
+ for(int i=0;i<memberCount;i++){
+  int k=members[i];auto &p=pool[k];if(!p.group)continue;
   auto &b=bodies[p.group];
   float d=mx(0,float((b.volume+b.bed)/b.area-p.support));
   if(d!=p.water)patches[k>>6].stamp=epoch+1;

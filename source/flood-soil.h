@@ -49,6 +49,7 @@ void reclaim(){
  used=n;limited=false;lakeCount=size=0;
  for(int i=0;i<used;i++){
   auto &a=patches[i];int &slot=chain[seed(a.x,a.y)&4095];
+  memset(a.adjacent,0,sizeof a.adjacent);
   a.next=slot;slot=i+1;
   for(int j=i*64;j<i*64+64;j++){
    auto &p=pool[j];
@@ -56,6 +57,7 @@ void reclaim(){
    if(p.deep)lakeCells[lakeCount++]=j;
   }
  }
+ collectMembers();
  ++layout;++epoch;stored=false;
 }
 // No hydraulic work bit for damp soil. Once transport sleeps, a calendar
@@ -88,7 +90,7 @@ API(ageFloodSoil) void ageSoil(double seconds){
      if(p.age>=soakTime){
       absorbed+=p.water;
       p.soil=mx(0,mn(film,p.soil+p.water)-film*mx(0,elapsed-(soakTime-age))/dryTime);
-      p.water=p.age=p.u=p.v=0;
+      p.water=p.age=p.u=p.v=0;p.origin=0;
       dirty=true;
      }else checkFilms=true;
     }

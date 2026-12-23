@@ -108,7 +108,7 @@ assert(game.forge.campEdit(0,0,[4,kind,300,18,0x70432a,4000,-32000,0,0,0,0],234)
 aim()
 assert(game.kit.padMove())
 aim(4,.88)
-const controls=()=>game.$('hud').children.find(el=>el.id==='joinTools')
+const controls=()=>game.tools
 assert.match(controls().innerHTML,/Cutting table/)
 game.kit.beamKey('KeyX')
 assert(tool.saw,game.notice)
@@ -195,3 +195,39 @@ assert(!intact.kerf)
 assert.equal(blade[9],0)
 assert.equal(intact.stage,3)
 console.log('Held blade tracks straight, angled, end and rip guides. Early release cancels before contact.')
+
+// A joined wall supports ordinary straight crosscuts with either hand.
+// Run both scopes through the real buttons, held stroke and journal.
+reset()
+const low=place(0)
+assert(game.forge.campEdit(0,0,[4,0,300,18,0x70432a,0,-32000,540,0,0,0],234))
+const high=aim(0,.54)
+assert(game.forge.campEdit(...low.ids,[0,...high.ids,0,0,0,0,0,0],234))
+const wall=new Map(data)
+for(const single of [true,false]){
+ reset(wall)
+ const target=aim(0,.54),other=[...target.group].find(t=>t!==target)
+ const tap=key=>{
+  assert(controls().innerHTML.includes('data-key="'+key+'"'),controls().innerHTML)
+  controls().onclick({target:{closest:()=>({dataset:{key}})}})
+  frame()
+ }
+ tap('only')
+ if(!single)tap('through')
+ assert.equal(game.kit.target.single,single)
+ assert.match(controls().innerHTML,single?/Copy one/:/Copy group/)
+ assert.equal(game.kit.target.crossings||0,single?0:2)
+ hold(2)
+ assert.equal(other.stage,single?3:4)
+ reset(new Map(data))
+ assert(aim(-.65,.54))
+ assert.equal(aim(-.65,.18).cm,single?300:150)
+}
+reset(wall);tool.saw=false;aim(0,.54)
+const choices=game.kit.modifiers().options
+const next=choices.find(o=>o.label==='One piece').run()
+assert(next.options.some(o=>o.label==='Copy one'))
+next.options.find(o=>o.label==='Copy one').run()
+frame()
+assert.match(controls().innerHTML,/Copy one/)
+console.log('One-piece and group saw cuts, replay and copy selection passed')

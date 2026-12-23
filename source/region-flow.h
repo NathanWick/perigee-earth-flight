@@ -13,7 +13,7 @@ constexpr float start=.0001f;
 constexpr int bands=64;
 struct Pool {
  float bottom,step,sheet,spread;
- int gauge;
+ int gauge,inletX,inletY;
  float capacity[bands+1];
 };
 Pool pools[regions::limit];
@@ -177,7 +177,7 @@ float bed(float x,float y){
 // is a transfer, never another copy of the upstream discharge.
 struct Source {
  float width,depth,head,pitch;
- int gauge;
+ int gauge,x,y;
 };
 Source survey(Stroke &s){
  float pitch=s.r/float(half);
@@ -186,6 +186,7 @@ Source survey(Stroke &s){
  // Sample more finely around the circumference than in the interior.
  // Don't promote a closed freshwater lake to an inexhaustible inlet.
  float width=0,head=dry,depth=0;
+ int inletX=0,inletY=0;
  for(int t=0;t<512;t++){
   float a=t*(TAU/512),u=cos1(a),v=sin1(a),norm=1/root(u*u+v*v);
   u*=norm;v*=norm;
@@ -217,10 +218,13 @@ Source survey(Stroke &s){
   }
   if(!open||s.ocean[j]==1)continue;
   s.route[j]=start;
-  if(w>width){width=w;head=h;depth=basinDepth(x,y,-w,false);}
+  if(w>width){
+   width=w;head=h;depth=basinDepth(x,y,-w,false);
+   inletX=fl(x);inletY=fl(y);
+  }
  }
  s.legacySpeed=root(g*depth)/mn(pitch,2.f)*root(mn(1,4*width/pitch));
- return {width,depth,head,pitch};
+ return {width,depth,head,pitch,0,inletX,inletY};
 }
 
 // Travel and storage are different constraints. Use the dry-bed shallow
@@ -386,7 +390,9 @@ void resolve(){
   // storage to the game's accelerated scale once per catchment.
   // A metre throat is a measured section. Convert its two cross-
   // section dimensions and velocity with the same scale as travel.
-  pool.gauge=src.gauge;
+  // Remember the supplying mouth even for a directly surveyed river.
+  // A connected extension can be kilometres from this inlet.
+  pool.gauge=src.gauge;pool.inletX=src.x;pool.inletY=src.y;
   float scale=mx(1,src.pitch*(src.gauge?.5f:.245f));
   float rate=2*src.width*src.depth*root(g*src.depth)*scale*scale*scale;
   pool.sheet=src.depth;

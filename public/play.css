@@ -261,18 +261,11 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 
 /* The binding tool sits after the ten numbered slots. */
 #bindDock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#bindDock{position:absolute;bottom:calc(max(17px,env(safe-area-inset-bottom)) + 65px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;box-sizing:border-box;max-width:calc(100vw - 16px);padding:10px 12px;background:linear-gradient(145deg,#113142fa,#051522fa);border:1px solid #96e8d68a;border-radius:19px;box-shadow:0 6px 25px #03122266;color:#f7fdff;pointer-events:auto;font:14px Space,system-ui;touch-action:manipulation;user-select:none;z-index:4}
-#bindDock{width:max-content}
-#bindDock[hidden],#bindDock button[hidden]{display:none}
-#bindDock .bindModes{display:flex;gap:5px;white-space:nowrap}
+#bindDock{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:center;gap:6px;color:#f7fdff;font:14px Space,system-ui;user-select:none}
+#bindDock .bindSteps{justify-self:center}
+#bindDock .bindModes{display:flex;gap:5px;grid-column:1/-1}
+#bindDock .bindModes button{flex:1}
 #bindDock button[aria-pressed=true]{color:#87ffe1;border-color:#73eecd;background:#12615d70}
-@media(max-width:790px){
- #bindDock{width:min(365px,96vw);display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:6px;padding:8px}
- #bindDock .bindSteps{justify-self:center}
- #bindDock .bindCopy{grid-column:span 2;min-width:0}
- #bindDock .bindModes{grid-column:1/-1}
- #bindDock .bindModes button{flex:1;min-height:35px}
-}
 #bindDock .bindSteps{display:flex;align-items:center;gap:3px}
 #bindDock b{display:grid;place-items:center;width:28px;height:28px;line-height:1;border:1px dashed #a1bfce;color:#bdccdb;border-radius:50%}
 #bindDock i{height:2px;width:11px;background:#658494;border-radius:5px}
@@ -280,34 +273,22 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 #bindDock:not([data-step="0"]) b:first-child{color:#073130;background:#7dffdc;border-color:transparent}
 #bindDock:is([data-step="2"],[data-step=joined]) b:last-child{background:#ffce68;color:#321800;border-color:transparent}
 #bindDock:is([data-step="2"],[data-step=joined]) i{background:#ffce68}
-#bindDock .bindCopy{display:grid;gap:2px;min-width:158px;text-align:left;padding:0 5px}
+#bindDock .bindCopy{display:grid;grid-column:span 2;gap:2px;min-width:0;text-align:left;padding:0 5px}
 #bindDock strong{font-size:15px;color:#a1ffe9}
 #bindDock span{font:13px/1.3 Inter,system-ui;color:#f5fbff}
 #bindDock[data-warning=yes] span{color:#ffbf94}
-#bindDock button{border-radius:12px;min-height:43px;padding:7px 12px;color:#effaff;background:#1b3a4c;display:flex;gap:6px;align-items:center;justify-content:center;font:600 14px Space,system-ui;border:1px solid #739fb84d}
+#bindDock button{border-radius:10px;min-height:40px;padding:5px;white-space:normal;color:#effaff;background:#1b3a4c;display:flex;gap:6px;align-items:center;justify-content:center;font:600 14px Space,system-ui;border:1px solid #739fb84d}
 #bindDock button:disabled{opacity:.45;cursor:default}
 #bindDock button:not(:disabled):hover{filter:brightness(1.18)}
 #bindDock button[data-key=join]:enabled{background:#ffce68;color:#251607}
 #bindDock[data-step=joined]{border-color:#ffce68}
 body:has(#bindDock:not([hidden])) :is(#chop,#exit,#interact,#useItem,#pacing,#questArrow,#footHints){display:none!important}
 body:has(#bindDock:not([hidden])) #space{cursor:crosshair}
-@media(max-width:590px){
- #bindDock button{padding:6px}
-}
-@media(min-height:521px) and (max-width:850px),(min-height:521px) and (pointer:coarse){
- #bindDock{bottom:161px}
-}
-@media(max-height:520px){
- #bindDock{bottom:68px;gap:5px;padding:6px;max-width:calc(100vw - 130px)}
- #bindDock button{padding:4px 8px;min-height:34px;font-size:12px}
- #bindDock .bindSteps{display:none}
- #bindDock .bindCopy{min-width:130px}
- #bindDock span{font-size:12px}
-}
-@media(max-height:520px) and (max-width:790px){
+@media(max-height:520px),(max-width:540px){
+ #bindDock button{padding:4px;min-height:36px;font-size:12px}
+ #bindDock .bindSteps,#bindDock svg{display:none}
  #bindDock .bindCopy{grid-column:1/-1;text-align:center}
- #bindDock strong{display:none}
- #bindDock{max-width:calc(100vw - 24px)}
+ #bindDock span{font-size:12px}
 }
 /* Controller labels live with the action, including in shoulder view. */
 body.gamepad.walking #hud #padHints:not([hidden]){
@@ -328,7 +309,6 @@ body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,syst
 @media(max-width:840px),(max-height:540px){
  body.gamepad.walking #hud #padHints:not([hidden]){top:9px;max-width:52vw;font-size:11px;padding:5px 7px;white-space:normal}
  body.gamepad #joinTools button{font-size:12px;gap:3px;padding:4px;min-height:36px}
- body.gamepad #joinTools{bottom:10px}
 }
 #belt #tool8 svg{fill:#ac463b;stroke:#ffb898}
 #removeBar{position:absolute;bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:4px 4px 4px 14px;border:1px solid #ff9a796b;border-radius:28px;background:#171d27ed;color:#ffbc9f;white-space:nowrap;font:600 14px Space;pointer-events:auto}
@@ -826,12 +806,16 @@ body #hud #controlDock #note{
  font:600 clamp(12px,1vw,15px)/1.35 Space,system-ui;transition:none;animation:none
 }
 body #hud #controlDock #note:empty,body.gamepad.walking #hud #padHints:not([hidden]){display:none!important}
+#waterSources:not(:empty){white-space:pre-line;font:12px/1.6 Mono,monospace;color:#a5e6ff;max-height:25dvh;overflow:auto}
+#godScale #godWater{max-width:210px;text-align:center;color:#a5e6ff}
 #waterAdvance:not([hidden]){
+ width:max-content;max-width:calc(100vw - 48px);box-sizing:border-box;
  position:fixed;z-index:500;left:50%;top:12px;transform:translateX(-50%);display:flex;
  align-items:center;gap:10px;background:#082332;color:#b5ffe7;font:15px Space,system-ui;
  border:1px solid #78ddc5;border-radius:20px;padding:9px 16px;pointer-events:none
 }
 #waterAdvance::before{
+ flex:none;
  content:"";width:16px;height:16px;border:2px solid;border-radius:50%;
  background:linear-gradient(currentColor,currentColor) center 2px/2px 7px no-repeat;
  animation:waterClock 1s steps(12) infinite

@@ -18,12 +18,12 @@ function start(x,y,feet,yaw,third){
 }
 const eye=p=>g.alpine.height(p)+p.h
 const close=(a,b,tolerance=.001)=>assert(Math.abs(a-b)<tolerance,[a,b,tolerance])
-function climb(name,x,y,startZ,levels,third,angle=0,boost=false){
+function climb(name,x,y,startZ,levels,third,angle=0){
  start(x,y,startZ,angle,third)
  const {s}=g
  let last=eye(g.view(s)),peak=0,foot,anchor,n=0
  for(let i=0;i<300;i++){
-  g.walkStep(s,{forward:1,boost})
+  g.walkStep(s,{forward:1})
   const p=g.walkingView(s),z=eye(p),v=g.pose(p)
   const floor=g.alpine.height(p)
   assert.equal(p.pitch,s.tilt)
@@ -52,7 +52,7 @@ function climb(name,x,y,startZ,levels,third,angle=0,boost=false){
   if(n===levels.length)break
  }
  assert.equal(n,levels.length,name)
- assert(peak<(boost?.19:.075),[name,peak])
+ assert(peak<.075,[name,peak])
  console.log(name,third?'chase':'first person',n,'plants, peak eye rise per tick',peak.toFixed(4))
 }
 build('roost',0,-32)
@@ -60,11 +60,76 @@ build('roost',6,-32,90)
 build('stair',-6,-32)
 const rungs=Array.from({length:5},(_,i)=>[.611+.4*i,.95+.27*i,.035])
 const boards=Array.from({length:10},(_,i)=>[.235+.23*i,.645+.39*i,.14])
+const zoo=Array.from({length:10},(_,i)=>[10.5+.5*i,.75+.5*i,.18])
 climb('Roost',0,-33.38,0,rungs,true)
 climb('Turned ladder',4.62,-32,0,rungs,false,Math.PI/2)
 climb('Gallery',-6,-34.4,0,boards,true)
-climb('Sprint',-6,-34.4,0,boards,false,0,true)
-climb('Zoo',220.5,-83,10,Array.from({length:10},(_,i)=>[10.5+.5*i,.75+.5*i,.18]),true)
+climb('Zoo',220.5,-83,10,zoo,true)
+// Replay both directions with the suit facing either way. Collision must
+// still visit every level, even when the running gait bounds over one.
+function flight(name,x,y,levels,down,reverse,boost,third){
+ const sign=down?-1:1,face=reverse?-sign:sign
+ const expected=down?levels.slice().reverse():levels
+ const [initial,centre]=expected[0]
+ start(x,y+centre,initial,face<0?Math.PI:0,third)
+ const {s}=g
+ let n=0,foot,peak=0,last=eye(g.view(s)),contacts=[]
+ for(let i=0;i<300&&n<expected.length-1;i++){
+  g.walkStep(s,{forward:reverse?-1:1,boost})
+  const p=g.walkingView(s),v=g.pose(p),z=eye(p),floor=g.alpine.height(p)
+  assert.equal(s.jump,0,[name,i,'unexpected airborne frame'])
+  assert.equal(v[23],1)
+  assert((z-last)*sign>-.012,[name,i,'lens reversed',z-last])
+  peak=Math.max(peak,Math.abs(z-last))
+  s.accumulator=0;close(eye(g.walkingView(s)),last)
+  s.accumulator=dt;last=z
+  if(Math.abs(floor-expected[n][0])<.05)continue
+  const [top,mid,width]=expected[++n]
+  close(floor,top)
+  const along=g.local()[1]-y
+  const landed=[27,30].find(j=>Math.abs(v[j+2]+z-.108-top)<.004&&Math.abs(along+face*(v[j+1]+.066)-mid)<width)
+  if(!landed){
+   assert(boost&&p.tread?.via&&Math.abs(p.tread.via.z-top)<.01,[name,i,n,top,along,'missed contact'])
+   continue
+  }
+  assert.notEqual(landed,foot,'alternate on each actual landing')
+  foot=landed;contacts.push(n)
+ }
+ assert.equal(n,expected.length-1)
+ assert(peak<(boost?.19:.075),[name,peak])
+ const all=expected.slice(1).map((_,i)=>i+1)
+ // Start and finish on solid support. The first Roost rung is taller
+ // than the others, so the last descent is always a single step.
+ const skip=all.filter(i=>i%2||i===n||down&&name==='Roost'&&i===n-1)
+ assert.deepEqual(contacts,boost?skip:all,[name,down,reverse,boost,contacts])
+ console.log(name,down?'down':'up',reverse?'backward':'forward',boost?'running':'walking',contacts.join(' '),'peak',peak.toFixed(3))
+}
+const ladder=[[0,.63,.17],...rungs],gallery=[[0,.24,.17],...boards],fixed=[[10,.25,.2],...zoo]
+for(const reverse of [false,true])for(const fast of [false,true]){
+ flight('Roost',0,-33.38,ladder,true,reverse,fast,true)
+ flight('Roost',0,-33.38,ladder,false,reverse,fast,true)
+ flight('Gallery',-6,-34.4,gallery,true,reverse,fast,!reverse)
+ flight('Gallery',-6,-34.4,gallery,false,reverse,fast,reverse)
+ flight('Zoo',220.5,-83,fixed,true,reverse,fast,true)
+ flight('Zoo',220.5,-83,fixed,false,reverse,fast,true)
+}
+// Brake during a bound, settle both feet on the intervening board and
+// back down without turning the suit or leaving a foot pinned above.
+start(-6,-34.4,0,0,true)
+for(let i=0;i<105;i++)g.walkStep(g.s,{forward:+(i<11),boost:i<11})
+close(g.s.feet,.465)
+const still=g.walkingView(g.s),boots=g.pose(still)
+for(const j of [29,32])close(boots[j]+eye(still)-.108,.465)
+for(let i=0;i<52;i++){
+ g.walkStep(g.s,{forward:-1})
+ assert.equal(g.s.jump,0)
+}
+close(g.alpine.height(g.walkingView(g.s)),0)
+// Crossing the high end of a ladder into empty space is still a fall.
+start(0,-31.35,2.211,0,true)
+for(let i=0;i<12;i++)g.walkStep(g.s,{forward:1})
+assert(g.s.jump>1&&g.s.jv<0)
+assert.equal(g.pose(g.walkingView(g.s))[23],0)
 // Check the actual boot sole vertices in camera space on a stopped rung.
 start(0,-33.38,0,0,true)
 const {s}=g

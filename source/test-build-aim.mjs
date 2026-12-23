@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {game,frame,stems,data,restore,wasm} from './timber-fixture.mjs'
 const y=-32
-const dock=()=>game.$('hud').children.find(el=>el.id==='joinTools')
+const dock=()=>game.tools
 const tap=key=>{dock().onclick({target:{closest:()=>({dataset:{key}})}});frame()}
 const close=(a,b)=>assert(Math.abs(a-b)<.002,`${a} vs ${b}`)
 const at=(x=0,d=3)=>{

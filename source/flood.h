@@ -8,12 +8,18 @@ struct Cell{
  int group;
  U revision;
  bool bore,wall,surveyed,wet,listed,rim,checked,ready,deep;
+ unsigned char origin;
 };
-struct Patch{int x,y,next;U stamp;};
+struct Patch{
+ int x,y,next;U stamp;
+ int adjacent[4];
+ U terrain,routing;
+ unsigned long long fixed;
+};
 Patch patches[capacity];
 Cell pool[capacity*64];
 int chain[4096],used,active[capacity*64],size;
-struct Source{int x,y;float radius,amount,perTick;};
+struct Source{int x,y;float radius,amount,perTick;int origin;};
 Source sources[12];
 int ox,oy,count,quiet;
 // The ledger and inspection map can outlive every surface patch.
@@ -24,7 +30,37 @@ bool drying,checkFilms;
 API(floodAbsorbed) double floodAbsorbed(){return absorbed;}
 U lastEdit;
 int lakeCells[capacity*64],lakeCount,revisionTick;
+// Scratch for lake connectivity, then the compact set that actually
+// shares a level. Keep the original summation order for conservation.
+int members[capacity*64],memberCount;
+void collectMembers(){
+ memberCount=0;
+ for(int i=0;i<lakeCount;i++)if(pool[lakeCells[i]].group)members[memberCount++]=lakeCells[i];
+}
 bool regroup;
+// Diagnostic provenance travels with a front, independently of the map
+// window. Mixed water keeps one representative contributor, never a second
+// volume ledger. Expire labels on the same quiet interval as the solver.
+enum Cause { Release=1, Pour, Pond, Surface, Shaft, Draw };
+struct Origin{int x,y,cause,last;};
+constexpr int maxOrigins=64;
+Origin origins[maxOrigins+1];
+int originCount;
+int trace(int x,int y,int cause){
+ for(int i=1;i<=originCount;i++){
+  auto &o=origins[i];
+  if(o.x==x&&o.y==y&&o.cause==cause){o.last=revisionTick;return i;}
+ }
+ if(originCount==maxOrigins)return 0;
+ origins[++originCount]={x,y,cause,revisionTick};
+ return originCount;
+}
+void forgetOrigins(){
+ // Clear tags before reusing slots. A settled pond disturbed by a new
+ // edit must not be attributed to the release that originally filled it.
+ if(originCount)for(int k=0;k<used*64;k++)pool[k].origin=0;
+ originCount=0;origins[0]={};
+}
 // One tick of boundary transfers, by natural donor or receiving cell.
 // No saved state or per-frame polling. A sleeping lake has zero flux.
 struct Exchange{int tick;float in,out;signed char inlet,outlet;};
@@ -56,6 +92,20 @@ int id(int x,int y,bool create=false){
  patches[used]={u,v,slot,0};
  slot=++used;
  return (used-1)*64+local;
+}
+// Resolve an edge lazily, after the front reaches it. Zero is an uncached
+// edge, including a closed budget boundary that may reopen after reclaim.
+int neighbour(int k,int side){
+ int x=(k&7)+dx[side],y=((k>>3)&7)+dy[side];
+ if(U(x)<8&&U(y)<8)return (k&~63)+8*y+x;
+ auto &a=patches[k>>6];
+ int &slot=a.adjacent[side];
+ if(!slot){
+  int b=id(a.x*8+x,a.y*8+y,true);
+  if(b<0)return -1;
+  slot=1+(b>>6);
+ }
+ return (slot-1)*64+(y&7)*8+(x&7);
 }
 bool near(float x,float y,float radius=100){
  if(!on)return false;
@@ -91,7 +141,8 @@ void discard(){
  on=awake=limited=drying=checkFilms=false;count=quiet=0;escaped=absorbed=soilClock=0;
  memset(exchanges,0,used*64*sizeof(Exchange));
  memset(pool,0,used*64*sizeof(Cell));memset(chain,0,sizeof chain);
- size=used=lakeCount=revisionTick=0;regroup=false;stored=false;++epoch;
+ size=used=lakeCount=memberCount=revisionTick=0;regroup=false;stored=false;++epoch;
+ forgetOrigins();
 }
 // Clearing deposited water restores the original surveyed supply. Do not
 // leave an already surveyed lake pointing at empty storage.
@@ -131,6 +182,19 @@ float height(int k){
  auto &a=patches[k>>6];
  return height(8*a.x+(k&7),8*a.y+((k>>3)&7),pool[k]);
 }
+// Several donors can read the same bed on every 30 Hz step. Reuse only
+// static supports, invalidating on terrain edits or a routing change.
+// A live river tile still supplies its instantaneous hydraulic level.
+inline float support(int k){
+ auto &a=patches[k>>6];
+ if(a.terrain!=revision||a.routing!=layout){
+  a.terrain=revision;a.routing=layout;a.fixed=0;
+ }
+ auto bit=1ull<<(k&63);
+ if(a.fixed&bit)return pool[k].support;
+ if(!tiles||get(a.x,a.y)<0)a.fixed|=bit;
+ return height(k);
+}
 float volume(int k){return k<0?0:pool[k].water;}
 API(floodAt) float water(int x,int y){return volume(id(x,y));}
 API(floodVolume) float remaining(){
@@ -160,6 +224,7 @@ int deposit(int x,int y,float amount){
  if(!on){on=true;focus(x,y);}
  discover(x,y);
  int k=id(x,y,true);if(k<0)return 0;
+ pool[k].origin=trace(x,y,Pour);
  height(k);list(k);pool[k].water+=amount;patches[k>>6].stamp=++epoch;wake();
  return 1;
 }
@@ -172,6 +237,8 @@ float withdraw(int k,float amount){
  float taken=mn(amount,p.water);
  if(taken<=0)return 0;
  p.water-=taken;patches[k>>6].stamp=++epoch;
+ auto &a=patches[k>>6];
+ trace(a.x*8+(k&7),a.y*8+((k>>3)&7),Draw);
  if(p.group)regroup=true;
  list(k);wake();return taken;
 }
@@ -190,7 +257,7 @@ API(pourWater) int pour(int x,int y,int amount){
  for(int j=-int(r);j<=int(r);j++)for(int i=-int(r);i<=int(r);i++)
   if(id(x+i,y+j,true)<0)return 0;
  if(ab(x-ox-half)>half-18||ab(y-oy-half)>half-18)focus(x,y);
- sources[count++]={x,y,r,float(amount),releaseRate(amount)};
+ sources[count++]={x,y,r,float(amount),releaseRate(amount),trace(x,y,Release)};
  wake();
  return 1;
 }
@@ -199,6 +266,7 @@ API(pourWater) int pour(int x,int y,int amount){
 void emit(){
  for(int j=count-1;j>=0;j--){
   auto &s=sources[j];
+  origins[s.origin].last=revisionTick;
   float rate=mn(s.amount,s.perTick),norm=0;
   int reach=int(s.radius);
   auto weight=[&](int u,int v){return mx(0,1-(u*u+v*v)/sq(s.radius));};
@@ -211,7 +279,7 @@ void emit(){
    if(!p.wall&&norm>0&&weight(u,v)>0){
     float dose=rate*weight(u,v)/norm;
     if(p.natural)record(k,dose,0);
-    list(k);p.water+=dose;patches[k>>6].stamp=epoch+1;
+    list(k);p.origin=s.origin;p.water+=dose;patches[k>>6].stamp=epoch+1;
    }
   }
   if(!norm)escaped+=rate;
@@ -319,6 +387,7 @@ bool tick(){
  // transfers together. New receivers start donating on the next tick.
  const int donors=size;
  float moved=0;
+ float strongest=0;
  for(int i=0;i<donors;i++){
   int k=active[i];auto &p=pool[k];float d=p.water;
   p.u=p.v=0;
@@ -326,7 +395,7 @@ bool tick(){
   if(p.group&&!p.rim)continue;
   auto &a=patches[k>>6];
   int u=k&7,v=(k>>3)&7;
-  float z=height(k);
+  float z=support(k);
   if(receiving(k,a.x*8+u,a.y*8+v)){
    if(scope::recording&&scope::nearby(a.x*8+u,a.y*8+v))scope::sample[4]+=30*d;
    p.delta-=d;escaped+=d;moved+=d;continue;
@@ -337,7 +406,7 @@ bool tick(){
   float drag=p.age>=soakTime?.005f:p.age>=poolTime?.002f:.00002f;
   for(int j=0;j<4;j++){
    int x=u+dx[j],y=v+dy[j];
-   int b=U(x)<8&&U(y)<8?(k&~63)+8*y+x:id(a.x*8+x,a.y*8+y,true);
+   int b=neighbour(k,j);
    if(b<0)continue; // Budget boundary is closed. Never erase a pool.
    auto &q=pool[b];
    if(p.group&&q.group==p.group)continue;
@@ -346,7 +415,7 @@ bool tick(){
     if(discover(a.x*8+x,a.y*8+y))continue;
    }
    // Subtract terrain before adding depth to keep thin films at high altitude.
-   float floor=height(b),dh=(z-floor)+(d-q.water);
+   float floor=support(b),dh=(z-floor)+(d-q.water);
    if(dh<=(q.bore?.00002f:drag))continue;
    // Four sectors feed one square metre of drilled floor. Limit each
    // donor separately so simultaneous openings cannot overdraw it.
@@ -360,6 +429,13 @@ bool tick(){
    if(p.natural&&!q.natural)record(k,0,flux,j);
    if(q.natural&&!p.natural)record(b,flux,0,j^1);
    if(scope::recording)scope::face(a.x*8+u,a.y*8+v,j,flux);
+   if(p.origin){
+    origins[p.origin].last=revisionTick;
+    if(!q.natural&&(!q.origin||flux>q.water))q.origin=p.origin;
+   }else if(flux>strongest){
+    strongest=flux;
+    origins[0]={a.x*8+u,a.y*8+v,p.natural?Pond:Surface,revisionTick};
+   }
    p.delta-=flux;q.delta+=flux;list(b);moved+=flux;
    p.u+=dx[j]*flux;p.v+=dy[j]*flux;
   }
@@ -381,11 +457,11 @@ bool tick(){
   else p.listed=false; // retain even a dormant film in the volume ledger
  }
  size=n;
- if(lakeCount)balanceLakes();
+ if(memberCount)balanceLakes();
  // Steady flow through a chain of cells can have almost no *net*
  // change per cell. Sleep only when face transport has also stopped.
  quiet=count||regroup||moved>.000025f?0:quiet+1;
- if(quiet>=30)checkFilms=true;
+ if(quiet>=30){checkFilms=true;forgetOrigins();}
  return quiet<30;
 }
 V velocity(int x,int y){

@@ -5,7 +5,7 @@
 #trailKit #lightHand[aria-pressed=true]{color:#ffdf9c;background:#482411ef;border-color:#fca35e}
 #sunClock{font:12px Mono,monospace;color:#fff;text-shadow:0 1px 3px #000,0 1px 7px #000;padding-left:3px}
 #chop,#useItem{touch-action:none;user-select:none;-webkit-touch-callout:none}
-#chop{position:absolute;top:56%;left:50%;transform:translateX(-50%);flex-direction:column;min-width:154px;padding:12px 16px;white-space:pre;font-size:14px}
+#chop{flex-direction:column;white-space:normal;font-size:14px;font-variant-numeric:tabular-nums}
 #chop i{background:#ffffff30;border-radius:3px;overflow:hidden;width:100%;height:4px}
 #chop b{height:100%;display:block;background:#ffd28c;transition:width .14s}
 #trailBag{font:16px Space,system-ui;color:#edfaff;width:min(375px,92vw);max-height:88vh;padding:26px;text-align:left;overflow:auto;border:1px solid #bde8ed44;background:linear-gradient(145deg,#123448,#081626 62%);border-radius:24px;box-shadow:0 20px 80px #0007}
@@ -24,9 +24,8 @@
 #trailBag::backdrop{background:#010a18a3;backdrop-filter:blur(5px)}
 @media(max-width:850px),(pointer:coarse){#trailKit{top:105px;right:var(--pad);gap:3px}#trailKit kbd,#sunClock{display:none}#trailKit button{padding:6px;font-size:12px}}
 @media(max-width:640px){#trailKit{top:132px}#trailKit svg{width:16px;height:16px}}
-@media(max-height:480px){#trailKit{top:78px}#chop{top:51%}}
+@media(max-height:480px){#trailKit{top:78px}}
 #hud #aim{top:50%}
-#chop{max-width:93vw;white-space:normal;font-variant-numeric:tabular-nums}
 #chop[data-state=ready]{border-color:#7cffe4;background:#092c2df7}
 #chop[data-state=impact]{background:#5b3618fa;border-color:#ffc881;color:#ffecba}
 #chop[data-state=aim]{color:#ffd9a5}
@@ -41,7 +40,7 @@
 #hud #route:empty{display:none}
 @media(max-width:950px){#hud #note,#lensValue{max-width:min(90vw,450px);top:39%;font-size:14px}#hud #lensValue{top:45%}#hud .meter{width:170px;padding:9px}#hud .reading{font-size:23px}}
 @media(max-width:650px){#hud .meter{width:40vw;padding:7px 9px}#hud .reading{font-size:clamp(17px,4.9vw,24px);gap:4px;margin:4px 0}#hud .label{font-size:11px}#hud #note{top:43%}#hud #route{max-width:94vw;white-space:normal;text-align:center}}
-@media(max-height:580px){#hud #note{top:34%;max-width:48vw;left:54%;font-size:14px;padding:6px}#hud .meter{padding:7px 10px}#hud #chop{top:55%}}
+@media(max-height:580px){#hud #note{top:34%;max-width:48vw;left:54%;font-size:14px;padding:6px}#hud .meter{padding:7px 10px}}
 #optics{display:flex;position:absolute;right:var(--pad);top:calc(clamp(22px,4.25vh,50px) + 58px);gap:5px}
 .walking #optics{margin-top:48px}
 #optics button{border-radius:12px;height:36px;min-width:36px;background:#071827e8;border-color:#adc5db60;font:19px Space,sans-serif}
@@ -98,16 +97,24 @@
 }
 #bonds #nudgeLabel{display:flex;align-items:center;gap:9px;margin:10px 0 1px;font:500 13px Space,system-ui;color:#e1f3f9;cursor:pointer}
 #nudgeLabel input{width:16px;height:16px;margin:0;accent-color:#51dbca}
-#hud #chop{top:71%;padding:8px 13px;background:#0b202ff2}
+#hud #chop{padding:8px 13px;background:#0b202ff2}
 #hud #chop[data-state=impact]{background:#573719f7}
-@media(max-height:580px){#hud #chop{top:67%;padding:5px 9px;font-size:12px;gap:3px}}
+@media(max-height:580px){#hud #chop{padding:5px 9px;font-size:12px;gap:3px}}
 /* Keep placement actions below the sight line. The same dock works with
    touch and mouse, including when there are no keyboard hints. */
-#joinTools{--accent:#82f6d5;position:absolute;z-index:4;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 18px);box-sizing:border-box;display:grid;gap:8px;padding:10px 12px 12px;border:1px solid #97dcea70;border-radius:21px;background:linear-gradient(160deg,#0e2b3dfc,#051522fa);box-shadow:0 7px 30px #020c1885,inset 0 1px #fff1;font:600 14px Space,system-ui;color:#f6fcff;pointer-events:auto;touch-action:manipulation;user-select:none}
-#joinTools[hidden]{display:none}
-#joinTools[data-snap=on]{--accent:#ffd074;border-color:#ffd074b0}
-#joinTools div{display:flex;align-items:center;justify-content:center;gap:6px}
-#joinTools button{display:flex;align-items:center;justify-content:center;gap:6px;font:600 14px Space,system-ui;min-height:44px;min-width:42px;flex:1 1 auto;padding:6px 13px;background:#19394c;color:#f3fbff;border:1px solid #95d6fc33;border-radius:12px;white-space:nowrap;touch-action:manipulation}
+/* Sections of the shared control dock. Only the outer dock scrolls. */
+#joinTools{--accent:#82f6d5;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font:600 14px Space,system-ui;color:#f6fcff;user-select:none}
+#joinTools[data-snap=on]{--accent:#ffd074}
+#joinTools div{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px}
+#joinTools button{display:flex;align-items:center;justify-content:center;gap:5px;font:600 14px Space,system-ui;min-height:38px;min-width:0;flex:1 1 auto;padding:5px 7px;background:#19394c;color:#f3fbff;border:1px solid #95d6fc33;border-radius:10px;white-space:normal;touch-action:manipulation}
+#joinTools[data-mode=select] .actions,#joinTools .cutScope,#joinTools .axes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#joinTools .axes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#joinTools .cutScope :is(small,[data-key=KeyC]),#joinTools .actions button:only-child{grid-column:1/-1}
+#joinTools .actions:empty{display:none}
+@media(max-width:1360px),(max-height:850px){
+ #joinTools button{padding:4px;font-size:13px}
+ #joinTools .actions svg{display:none}
+}
 #joinTools svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #joinTools button[data-key=Enter]{white-space:normal;line-height:1.25;overflow-wrap:anywhere}
 #joinTools button:hover,#joinTools button:focus-visible{filter:brightness(1.24);border-color:#c4f1ff}
@@ -124,25 +131,20 @@
 #joinTools .options button,#joinTools .axes button{padding:6px 9px;min-height:39px;font-size:13px;background-color:#102c3d}
 #joinTools .options span{min-width:92px;text-align:center;font:14px Mono}
 #joinTools .options:has(span) button:not([data-key=fine]){font:22px Space}
-#joinTools:not([data-mode=place]){left:var(--edge);transform:none;top:122px;bottom:auto;width:158px;padding:9px;border-radius:16px}
-#joinTools:not([data-mode=place]) div{display:grid;grid-template-columns:1fr}
 #joinTools[data-mode=ready]{padding:0;border:0}
 #joinTools[data-mode=ready] button{background:#0b2636ef;color:#94f9de;border:1px solid #94f9de80}
 body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#useItem,#footHints,#pacing,#route,#chop,#questArrow){display:none!important}
 @media(max-width:740px),(pointer:coarse){
- #joinTools{bottom:max(111px,calc(env(safe-area-inset-bottom) + 100px));padding:7px;gap:5px;border-radius:17px}
  #joinTools div{gap:4px}
  #joinTools button{min-width:0;padding:5px 4px;font-size:12px;border-radius:10px}
- #joinTools .actions button,#joinTools .options button:has(svg){flex-direction:column;gap:3px;min-width:45px}
- #joinTools .actions button{min-height:53px}
+ #joinTools svg{display:none}
+ #joinTools button,#joinTools .cutScope button{min-height:40px}
  #joinTools .axes button,#joinTools .options button{font-size:12px;padding:5px}
- #joinTools .options{flex-wrap:wrap}
+ #joinTools .options span{min-width:0;font-size:12px}
  #joinTools .summary,#joinTools .summary span{gap:3px;font-size:12px}
- #joinTools:not([data-mode=place]){width:113px;top:150px;left:9px;padding:5px;max-height:42dvh;overflow:auto;touch-action:pan-y}
  #joinTools:not([data-mode=place]) button{flex-direction:row;min-height:40px}
  #joinTools strong{font-size:12px}
  #joinTools[data-mode=ready]{padding:0}
- #hud:has(#joinTools[data-mode=select]:not([hidden])) #chop{max-width:54vw;top:60%;left:62%;font-size:12px;padding:6px}
 }
 @media(max-width:365px){
  #joinTools .actions button,#joinTools .options button:has(svg){min-width:38px;font-size:11px}
@@ -150,12 +152,10 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
  #joinTools .axes button{padding:4px 2px}
 }
 @media(max-height:540px){
- #joinTools{bottom:6px;padding:5px;gap:3px;max-width:calc(100vw - 230px)}
  #joinTools button,#joinTools .actions button,#joinTools .options button:has(svg){flex-direction:row;min-height:34px;font-size:12px;padding:4px 7px}
  #joinTools .options,#joinTools .axes{padding:2px}
  #joinTools .options button,#joinTools .axes button{min-height:33px;padding:3px}
  #joinTools svg{display:none}
- #joinTools:not([data-mode=place]){top:88px;max-height:calc(100dvh - 190px);overflow:auto}
 }
 #woodGuide{margin:12px 0;color:#bad5e4;font:14px/1.45 Inter,system-ui}
 #woodGuide summary{cursor:pointer;color:#92f5da;font:14px Space,system-ui;padding:5px 0}
@@ -173,12 +173,9 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
 @media(max-width:740px),(max-height:540px){
  #joinTools .modes button{font-size:11px;min-height:32px;padding:4px}
  #joinTools .modes{gap:3px}
- #joinTools[data-mode=place]{max-height:63dvh;overflow-y:auto;touch-action:pan-y}
 }
 #joinTools button:is([data-key=door],[data-key=roof]){background:#10483f;color:#adffea;border-color:#64eacb88}
-#joinTools[data-mode=select]{max-height:calc(100dvh - 240px);overflow-y:auto;touch-action:pan-y}
 #joinTools .summary{flex-wrap:wrap}
-@media(max-height:540px){#joinTools[data-mode=select]{max-height:calc(100dvh - 190px)}}
 
 /* Cutting and shaping share the axe's contextual controls. */
 #joinTools[data-mode=select] .bladeSetting{display:grid;grid-template-columns:1fr 1fr;gap:4px}
@@ -189,6 +186,9 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
 #joinTools .cutScope small,#joinTools[data-mill=true] small{font:12px Space,system-ui;color:#bfd7e5;text-align:center}
 #joinTools .cutScope button{min-height:32px;padding:3px 6px;font-size:13px;border-radius:8px}
 #joinTools .cutScope button[aria-pressed=true]{color:#ffda86;background:#543a1c;border-color:#efb34f}
+#joinTools .cutScope button[data-key=KeyC]{white-space:normal;line-height:1.25;color:#9ef6df}
+#joinTools .cutScope button[data-key=KeyC] svg{display:none}
+#joinTools[data-mode=select]:has(.cutScope) .actions button:is([data-key=KeyF],[data-key=nudge]){order:-1}
 #joinTools button[data-key=KeyG]{border-color:#ffd18c99;background:#493724;color:#ffe0ae}
 #joinTools .mill button{flex-direction:column;flex:1 1 0;padding:8px 6px}
 #joinTools .mill svg{width:36px;height:30px;color:#ffd28c}
@@ -204,7 +204,6 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
 @media(max-width:740px),(max-height:540px){
  #joinTools .cutScope{padding:3px}
  #joinTools .cutScope small{font-size:10px}
- #joinTools[data-mill=true]{width:min(390px,96vw);bottom:max(12px,env(safe-area-inset-bottom));gap:4px}
  #joinTools[data-mill=true] .actions{gap:4px;padding:0}
  #joinTools[data-mill=true] small{display:none}
  #joinTools .mill button{min-height:42px;padding:5px 1px;font-size:12px}

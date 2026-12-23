@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {game,frame,stems,data,restore,wasm} from './timber-fixture.mjs'
 const y=-32,ops=()=>JSON.parse(data.get('pg10:solo'))
 const stem=i=>Array.from(stems.slice(i*16,i*16+16))
-const dock=()=>game.$('hud').children.find(el=>el.id==='joinTools')
+const dock=()=>game.tools
 const tap=key=>{dock().onclick({target:{closest:()=>({dataset:{key}})}});frame()}
 const near=(a,b)=>assert(Math.abs(a-b)<.002,[a,b])
 function reset(x=0){
@@ -85,7 +85,12 @@ reset()
 const a=place(0),b=place(0,0,.54)
 assert(game.forge.campEdit(...a,[0,...b,0,0,0,0,0,0],234))
 frame();tap('only');assert(dock().innerHTML.includes('Copy one'))
-tap('KeyC');tap('mode-Off');slide(4)
+const rack=game.$('toolRack').children.map(el=>el.id)
+for(const id of ['bindDock','joinTools','chop','removeBar'])assert(rack.includes(id),id)
+game.$('controlDock').scrollTop=90
+tap('KeyC')
+assert.equal(game.$('controlDock').scrollTop,0,'placement starts with the active controls in view')
+tap('mode-Off');slide(4)
 game.kit.padBuild('place');frame()
 assert.equal(ops().at(-1)[3][0],20)
 const saved=new Map(data)
@@ -94,6 +99,20 @@ assert.equal(game.kit.target.wood.group.size,2)
 near(stem(2)[3]-stem(2)[0],3)
 assert.equal(stem(3)[8],0)
 console.log('Stick turn and one-piece copy from a group passed')
+
+// With the saw equipped a horizontal member can also be stacked. Copy
+// must still carry both members after explicitly switching back to Group.
+game.trials.materials=true
+game.setTool({axe:true,saw:true})
+frame();tap('only');tap('through')
+assert.match(dock().innerHTML,/Copy group/)
+tap('KeyC');assert(game.kit.placing,game.notice)
+tap('mode-Off');slide(-4)
+game.kit.padBuild('place');frame()
+assert.equal(ops().at(-1)[3][0],7,game.notice)
+assert.equal(ops().at(-1)[3].at(-1),2)
+assert.equal(stem(4)[8],4)
+console.log('Joined horizontal logs copied as a group with the saw equipped')
 
 // A v92 rail at the former 80% limit must keep its length and both joins.
 reset()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {game,frame,restore,data} from './timber-fixture.mjs'
 game.at(0,-37)
-const dock=game.$('hud').children.find(el=>el.id==='joinTools')
+const dock=game.tools
 function tap(key){
  assert(dock.innerHTML.includes('data-key="'+key+'"'))
  dock.onclick({target:{closest:()=>({dataset:{key}})}})

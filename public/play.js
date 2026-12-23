@@ -400,6 +400,12 @@ const playMenu=(()=>{
    if(work&3)labels.push(work&2?'River flow':'Water leveling')
    if(work&4)labels.push('Tunnel flow')
    if(!s.body)globalThis.atmosphere?.appendActivity?.(labels)
+   const source=alpine.waterSources?.(s)
+   if(source){
+    const same=labels.indexOf(source.split(' · ')[0])
+    if(same>=0)labels[same]=source
+    else labels.push(source)
+   }
   }
   const text=labels.join(' · ')
   if(row.textContent!==text)row.textContent=text

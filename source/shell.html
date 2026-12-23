@@ -8,15 +8,15 @@
 <link rel="icon" href="./favicon.svg?v=100">
 <link rel="preload" as="image" href="./no-mans-craft.webp">
 <link rel="stylesheet" href="./app.css?v=142">
-<link rel="stylesheet" href="./camp.css?v=201">
+<link rel="stylesheet" href="./camp.css?v=206">
 <link rel="stylesheet" href="./catalog.css?v=171">
 <link rel="stylesheet" href="./fieldguide.css?v=110">
-<link rel="stylesheet" href="./flood.css?v=184">
+<link rel="stylesheet" href="./flood.css?v=206">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=201">
+<link rel="stylesheet" href="./play.css?v=206">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
-<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=200">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=205">
+<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=206">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=206">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=157">
 <link rel="stylesheet" href="./god.css?v=190">
@@ -104,6 +104,12 @@
  <button id="ratePath" role="switch" aria-checked="false"><span>Land directly below</span><b>Off</b></button>
  <small id="rateHelp"></small>
 </section>
+<aside id="controlDock" aria-label="Controls">
+<button hidden id="exit">Board ship <kbd>E</kbd></button>
+<div id="leashPrompt" hidden><span class="keyOnly">Click an animal to adopt it or an egg to collect it</span><span class="padOnly">Aim at an animal and press the bottom face button</span></div>
+<div id="toolReason" hidden></div>
+<div id="note" role="status"></div>
+<div id="contextAction" role="group" aria-label="Nearby actions" hidden></div>
 <aside id="floodHud" hidden>
  <strong><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1Q-4 22 12 23Q28 22 12 1"/></svg>Water mode</strong>
  <canvas id="floodMap" width="161" height="161" hidden aria-label="Water depth around the release"></canvas>
@@ -111,13 +117,9 @@
  <button id="rainFire"><span id="rainChoice"></span><kbd id="rainHotkey">.</kbd></button>
  <button id="rainExit">Exit mode <kbd id="rainExitKey">Shift + .</kbd></button>
 </aside>
-<aside id="controlDock" aria-label="Controls">
-<button hidden id="exit">Board ship <kbd>E</kbd></button>
-<div id="leashPrompt" hidden><span class="keyOnly">Click an animal to adopt it or an egg to collect it</span><span class="padOnly">Aim at an animal and press the bottom face button</span></div>
-<div id="toolReason" hidden></div>
-<div id="note" role="status"></div>
-<div id="contextAction" role="group" aria-label="Nearby actions" hidden></div>
-<div id="toolRack"><div id="shovelSize" role="group" aria-label="Terrain brush width" hidden>
+<div id="toolRack">
+<button id="zooGate" hidden></button>
+<div id="shovelSize" role="group" aria-label="Terrain brush width" hidden>
  <button id="shovelLess" aria-label="Narrower brush" aria-keyshortcuts="["><kbd id="shovelDown">[</kbd>−</button>
  <span><span id="radiusKey">Radius</span> <b id="shovelRadius" aria-live="polite">10 m</b></span>
  <input type="range" id="brushRange" min="0" max="2" step="1" value="0" aria-label="Brush size">
@@ -134,7 +136,6 @@
  <div><button id="stationRun"></button><button id="stationReset">Reset</button></div>
 </aside>
 <div id="padHints" hidden></div>
-<button id="zooGate" hidden></button>
 <div id="wheelHold" hidden>Quick actions<i><b id="wheelProgress"></b></i></div>
 <div id="wheelShield" aria-hidden="true"></div>
 <div id="padWheel" role="group" aria-label="Quick actions" hidden>
@@ -440,6 +441,7 @@
  </div>
  <div id="godScale" class="godGlass">
   <output id="godHeight"></output>
+  <small id="godWater" hidden></small>
   <input type="range" aria-label="Camera altitude" id="godZoom" min="0" max="1000" step="1">
   <div><button data-alt="85">Local</button><button data-alt="2300">Valley</button><button data-alt="5500000">Continent</button></div>
  </div>
@@ -556,6 +558,13 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="206">
+   <h3>Stair movement, tool controls and moving water</h3>
+   <p>Walk up or down each tread, including backwards. Sprint to take two steps at a time where the spacing allows it.</p>
+   <p>The bottom-left panel puts nearby actions and tool buttons above the shortcuts. Scroll for more on small screens. Turning off Control guide keeps the buttons available.</p>
+   <p>Look under the minimap or beside the map altitude for the direction and distance to moving water. Open Solo play for locations. After a time jump you can keep moving while water settles.</p>
+   <p>Aim the axe or straight saw at joined wood. Choose One piece or Group with /, Square + L2 or X + LT. Press C or D-pad up to copy that selection. Hold Square or X with D-pad up to stack one log. L2 or LT still lifts the whole build.</p>
+  </article>
   <article data-release="205">
    <h3>Stack a whole plank frame</h3>
    <p>With the axe and Auto snap, aim at a flat plank or joined frame. Press C then X to add a layer. Repeat from the same spot to keep building up. On a controller, use D-pad Up then the bottom face button or right trigger. Each layer keeps its own joints.</p>
@@ -1307,6 +1316,7 @@
   <strong id="worldCurrent"></strong>
   <small id="worldRivers"></small>
   <div id="waterStatus"></div>
+  <div id="waterSources"></div>
   <div class="worldRow"><button id="saveWorld">Save now</button><button id="copyWorld">Save as…</button><button id="renameWorld">Rename</button></div>
  </section>
  <div class="worldRow"><button id="freshWorld">+ New world</button><button id="exportWorld">Export file</button><button id="importWorld">Import file</button></div>
@@ -1560,23 +1570,23 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=186"></script>
-<script src="./boot.js?v=205"></script>
+<script src="./boot.js?v=206"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=200"></script>
-<script src="./physics.js?v=202"></script>
+<script src="./atmosphere.js?v=206"></script>
+<script src="./physics.js?v=206"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
 <script src="./universe.js?v=195"></script>
 <script src="./scene.js?v=193"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./alpine.js?v=202"></script>
+<script src="./alpine.js?v=206"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=171"></script>
 <script src="./instruments.js?v=198"></script>
-<script src="./flight.js?v=205"></script>
+<script src="./flight.js?v=206"></script>
 <script src="./divine.js?v=195"></script>
 <script src="./lives.js?v=198"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -1597,14 +1607,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=203"></script>
 <script src="./timber-physics.js?v=195"></script>
-<script src="./builder.js?v=204"></script>
+<script src="./builder.js?v=206"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./juniper.js?v=174"></script>
 <script src="./commons.js?v=197"></script>
-<script src="./camp.js?v=205"></script>
-<script src="./controller.js?v=203"></script>
+<script src="./camp.js?v=206"></script>
+<script src="./controller.js?v=206"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=201"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=197"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=184"></script><script src="./play.js?v=200"></script><script src="./flood.js?v=200"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=171"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=206"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=197"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=184"></script><script src="./play.js?v=206"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=206"></script>
 <script src="./field-items.js?v=171"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./buggy.js?v=171"></script>
@@ -1617,7 +1627,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./garden.js?v=199"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./world-events.js?v=200"></script>
-<script src="./god.js?v=198"></script>
+<script src="./god.js?v=206"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=184"></script>
 <script src="./kits.js?v=171"></script>
@@ -1630,5 +1640,5 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=195"></script>
 </template>
-<script src="./world-vault.js?v=198" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./world-vault.js?v=206" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

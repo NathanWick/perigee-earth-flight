@@ -942,7 +942,6 @@ function reportFrame(source,elapsed){
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
- if(alpine.waitingWater){lastTime=t;pad.poll(t);return}
  if(globalThis.godMode?.active){
   // Keep input bounded without losing hydraulic time on a slow draw.
   const elapsed=Math.max(0,(t-lastTime)*.001);lastTime=t

@@ -145,10 +145,10 @@ const fieldcraft=(()=>{
  $('hud').append(box)
  const hit=document.createElement('button')
  hit.id='chop';hit.hidden=true;hit.innerHTML='<span id="chopText"></span><i><b id="chopBar"></b></i>'
- $('hud').append(hit)
+ $('toolRack').append(hit)
  const pack=document.createElement('dialog')
  pack.id='trailBag'
- pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2 id="bagTitle">Crafting</h2><nav id="packTabs"><button id="viewCraft">Craft</button><button id="viewPack">Backpack</button></nav><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><details id="woodGuide"><summary>How to gather and build</summary><p><b>Drag</b> to aim. Tap <b>Place</b> to set wood down. When it turns gold, <b>Join</b> sticks the pieces together. Try <b>Snap</b> to make a corner or <b>Adjust</b> for small moves.</p><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold click, X or RT. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Chop bushes for kindling. Mine small stones with a pickaxe. Aim the Arc beam at a gold dot to detach a joint. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Trim fallen crowns for kindling. Strip three sections, then aim the axe. The gold line shows the cut and both lengths. Click or RT cuts, pieces up to 2 m go in your pack when you walk close or press F or △. F or △ lifts longer beams, / or LT makes firewood. Aim at water to float a beam or use a raft plank below. Click or RT on a plank to lash another log beside it. Walk onto the deck to ride. To build a log raft, bind two or three logs side by side and set the bundle on deep water. Step on and ride. On land, / or LT cycles through beam, post and plank. Press R to pin the preview. Nudge with arrows, turn with [ ], tilt with comma and period. Hold Shift for 1 cm or 1°. Press R again to aim freely. One kindling replaces one campfire log.</p><p><b>Woodshop</b> · With the axe, aim at a separate log or board. Press G or L3 to try the rip saw, hand plane or lathe. Choose a size, then Make. On joined wood, LT lifts the whole group. Use / or LB + LT to switch between cutting or copying one piece and the group. Cut twice in One piece mode and lift the middle to make a custom gap, or use Doorway for a full opening.</p><p><b>Joinery</b> · Choose Bind → Point to point. Pick A on the wall that stays, then B on the wall to move. Join pulls B to A. Turn off Snap ends to pick an exact spot. With the axe, aim at one piece and press B, then B on a touching piece. Ends and sides can meet at any angle. F lifts the whole assembly. Backspace cancels a move or detaches a piece. Gold bands mark every piece a cut will cross. Enter swings a door or gate.</p><p>B while carrying a log makes a plank. In Adjust, use Page Up/Down for height and semicolon/apostrophe for roll. Tracks are wooden rails and sleepers.</p></details><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
+ pack.innerHTML='<button id="shutBag" aria-label="Close backpack">×</button><small>EARTH &nbsp; / &nbsp; FIELD KIT</small><h2 id="bagTitle">Crafting</h2><nav id="packTabs"><button id="viewCraft">Craft</button><button id="viewPack">Backpack</button></nav><div class="wood">'+packIcon+'<strong id="woodTotal"></strong><span>Logs</span></div><details id="woodGuide"><summary>How to gather and build</summary><p><b>Drag</b> to aim. Tap <b>Place</b> to set wood down. When it turns gold, <b>Join</b> sticks the pieces together. Try <b>Snap</b> to make a corner or <b>Adjust</b> for small moves.</p><p>Forest trees and decorated pines yield logs. Stand within 3.2 m, aim at the trunk, then hold click, X or RT. Walk within 1.2 m of each split log. Work the same notch to fell a tree. Stumps up to 50 cm yield one log in one swing. Taller stumps yield two. Chop bushes for kindling. Mine small stones with a pickaxe. Aim the Arc beam at a gold dot to detach a joint. Mine exposed veins on slopes and in caves with three pickaxe strikes, then collect the pieces. Trim fallen crowns for kindling. Strip three sections, then aim the axe. The gold line shows the cut and both lengths. Click or RT cuts, pieces up to 2 m go in your pack when you walk close or press F or △. F or △ lifts longer beams, / or LT makes firewood. Aim at water to float a beam or use a raft plank below. Click or RT on a plank to lash another log beside it. Walk onto the deck to ride. To build a log raft, bind two or three logs side by side and set the bundle on deep water. Step on and ride. On land, / or LT cycles through beam, post and plank. Press R to pin the preview. Nudge with arrows, turn with [ ], tilt with comma and period. Hold Shift for 1 cm or 1°. Press R again to aim freely. One kindling replaces one campfire log.</p><p><b>Woodshop</b> · With the axe, aim at a separate log or board. Press G or L3 to try the rip saw, hand plane or lathe. Choose a size, then Make. On joined wood, LT lifts the whole group. Use /, X + LT or Square + L2 to switch between one piece and the group. C or D-pad up copies the selection. Cut twice in One piece mode and lift the middle to make a custom gap, or use Doorway for a full opening.</p><p><b>Joinery</b> · Choose Bind → Point to point. Pick A on the wall that stays, then B on the wall to move. Join pulls B to A. Turn off Snap ends to pick an exact spot. With the axe, aim at one piece and press B, then B on a touching piece. Ends and sides can meet at any angle. F lifts the whole assembly. Backspace cancels a move or detaches a piece. Gold bands mark every piece a cut will cross. Enter swings a door or gate.</p><p>B while carrying a log makes a plank. In Adjust, use Page Up/Down for height and semicolon/apostrophe for roll. Tracks are wooden rails and sleepers.</p></details><button id="makeFire">'+fireIcon+'<span id="makeText"></span><kbd>9</kbd></button><p id="siteText"></p><button id="holdSnake">Hold snake</button><button id="packTorch">'+torchIcon+'<span id="torchText"></span><kbd>T</kbd></button><button id="waitFire">Rest by the fire</button><p id="campTime"></p>'
  document.body.append(pack)
  const geo=typeof createJoinery==='function'?createJoinery():null
  const supplies=geo?.recipes||[]
@@ -773,6 +773,7 @@ const fieldcraft=(()=>{
  // The saw shares the axe ray but follows the selected cut. Only the first
  // stroke chooses a workpiece. The last stroke commits one journal edit.
  const sawActive=()=>typeof trail!=='undefined'&&trail.saw&&!carrying()&&!marked
+ const joinedCut=t=>!!(t?.built&&t.group&&!t.rig&&!shop.rackState(t))
  const sawModes=['Crosscut','Rip','Groove','Square','Dugout']
  let sawMode=0
  const settings=[0,2,20,0,0]
@@ -794,14 +795,18 @@ const fieldcraft=(()=>{
  function sawHint(){
   if(!tree?.wood||tree.stage!==3)return 'Aim at stripped timber'
   if(tree.d>3.2)return 'Step closer · 3.2 m reach'
-  if(!shop.workable(tree.wood))return 'Use loose timber · Detach assemblies first'
+  if(joinedCut(tree.wood)){
+   if(sawMode||settings[0])return 'Choose Straight for joined wood'
+   if(tree.review)return 'Review · '+tree.crossings+' pieces in cut'
+  }else if(!shop.workable(tree.wood))return 'Use loose timber · Detach assemblies first'
   if(!tree.saw)return ['Rip a plank first or move clear of the cut','Need wider stock','Move away from the end','Need uncut stock','Log · 2.4–6 m · Ø 80 cm+'][sawMode]
   const pass=swing?.tree?.saw?' · '+swing.done+'/'+swing.tree.saw.passes:''
   return tree.saw.label+' · Hold '+(pad.using?pad.legend('RT'):'click or X')+pass
  }
  function sawPlan(hit){
   const t=hit?.wood
-  if(!t||t.stage!==3||!shop.workable(t)||!hit.cm||hit.fresh||hit.d>3.2)return
+  if(!t||t.stage!==3||!hit.cm||hit.fresh||hit.d>3.2)return
+  if(!shop.workable(t)&&!(joinedCut(t)&&!sawMode&&!settings[0]))return
   const p=shop.pose(t),length=Math.hypot(...geo.span(p)),r=p[6],h=p[12]||r
   const {axes:[axis,side,up]}=geo.bounds(p)
   const point=(x,y,z)=>geo.add(geo.at(p,x/length),geo.add(geo.scale(side,y),geo.scale(up,z)))
@@ -822,8 +827,8 @@ const fieldcraft=(()=>{
   const along=(y,z)=>lines.push([point(0,y,z),point(length,y,z)])
   if(sawMode===0){
    if(!n){
-    if(!shop.canCut(t,hit.cm,false))return
-    label='Cut · '+measure(hit.cm);across(station)
+    if(!shop.canCut(t,hit.half?t.cm/2:hit.cm,hit.single))return
+    label=(t.group?hit.single?'One piece':'Group':'Cut')+' · '+measure(hit.cm);across(station)
    }else{
     if(!p[12])return
     const slope=geo.slope(n),run=r*Math.abs(slope),end=station>length/2?1:0
@@ -870,7 +875,7 @@ const fieldcraft=(()=>{
   const [x,y,z]=geo.mid(p)
   const top=counterSpot(x,y,z-h)
   const bench=!!top&&cuttingTable(beams.get(top.anchor[0]))
-  return {lines,paths,label,edit,tool,bench,pose:p.slice(),passes:sawMode===4?4:sawMode===2?3:2}
+  return {lines,paths,label,edit,tool,bench,group:t.group,pose:p.slice(),passes:sawMode===4?4:sawMode===2?3:2}
  }
  // Capture the stroke direction once, with the grip on the near
  // side (or the right side for a transverse cut). Turning the camera
@@ -904,7 +909,8 @@ const fieldcraft=(()=>{
  }
  function sawStroke(target){
   const t=target.wood,plan=target.saw
-  if(!sawActive()||focus!==t||shop.lookup(t.ids)!==t||!shop.workable(t)||
+  if(!sawActive()||focus!==t||shop.lookup(t.ids)!==t||t.group!==plan.group||
+     !(plan.group?joinedCut(t)&&!plan.edit:shop.workable(t))||
      plan.pose.some((v,i)=>v!==shop.pose(t)[i])){
    releaseAxe();notify('Cut stopped · Aim again');return
   }
@@ -918,7 +924,7 @@ const fieldcraft=(()=>{
   if(plan.edit){
    if(!forge.campEdit(...t.ids,plan.edit,234)||t.stage!==4)return
   }else if(t.built){
-   if(!crosscut(t,target.cm,target.half,false))return
+   if(!crosscut(t,target.cm,target.half,target.single))return
   }else shape(t,target.cm,target.half)
   impact=s.time;tree=focus=null
   if(audio)trailSound('crack')
@@ -956,6 +962,13 @@ const fieldcraft=(()=>{
    }
   }
   const scopeLabel=group?(single?'One piece':'Group'):'Crosscut'
+  if(group){
+   option(single?'Group':'One piece','M3 4h18v6H3zM3 14h18v6H3z','Switch cut and copy scope',()=>{
+    beamKey(single?'through':'only')
+    return modifiers()
+   })
+   if(shop.canCopy(t))option(single?'Copy one':'Copy group','M3 3h12v12H3zM9 15v6h12V9h-6',scopeLabel,()=>beamKey('KeyC'))
+  }
   if((tool===0||tool===1)&&cm){
    option('Cut here','M2 9h20v6H2zM9 4v16',scopeLabel+' · '+measure(cm),cut(cm,half))
    if(!half&&t.cm>1)option('Halve','M2 9h20v6H2zM12 4v16',scopeLabel+' · ½',cut(Math.round(t.cm/2),true))
@@ -3525,10 +3538,10 @@ const fieldcraft=(()=>{
   if(focus.group&&['Slash','only','through'].includes(k)){
    releaseAxe()
    onePiece=k==='Slash'?!onePiece:k==='only'
-   if(tree?.wood===focus){
-    tree.single=onePiece;tree.review=false;tree.crossings=0
-   }
-   notify(onePiece?'One piece · Only the outlined wood will be cut':'Group · Check all gold bands')
+   // A second input may arrive before the next draw. Rebuild the plane
+   // and its review guard now, including a switch back to Group.
+   if(tree?.wood===focus)woodFrame(...alpine.local(s),true)
+   notify(onePiece?'Cut or copy · One piece':'Cut or copy · Group · Check all gold bands')
    return true
   }
   if(k==='KeyG'&&!marked)return beginMill()
@@ -4153,8 +4166,9 @@ const fieldcraft=(()=>{
     tree.cm=swing.tree.cm;tree.point=swing.tree.point;tree.half=swing.tree.half
    }
    if(sawActive())tree.saw=stillFocused(swing?.tree?.wood)?swing.tree.saw:sawPlan(tree)
-   stems[16*selected+14]=sawActive()?0:tree.half?.5:tree.cm/focus.cm
-   if(!sawActive()&&focus.group&&tree.cm&&!tree.single){
+   const crosscut=!sawActive()||!!(focus.group&&tree.saw)
+   stems[16*selected+14]=!crosscut?0:tree.half?.5:tree.cm/focus.cm
+   if(crosscut&&focus.group&&tree.cm&&!tree.single){
     const cut=geo.plane(focus,tree.half?focus.cm/2:tree.cm)
     tree.crossings=0
     const axis=geo.unit(geo.span(focus.pose)),side=geo.cross([0,0,1],axis)
@@ -4508,6 +4522,7 @@ const fieldcraft=(()=>{
   if(sawActive()){
    if(swing)return true
    if(!tree?.saw){notify(sawHint());return true}
+   if(tree.review){startProject('through',tree.wood,tree);return true}
    const mark=tree.wood.kerf
    const resume=mark&&mark.until>s.time&&mark.cm===tree.cm&&mark.label===tree.saw.label
    const done=resume?mark.done:0
@@ -4923,7 +4938,7 @@ const fieldcraft=(()=>{
  const controls=document.createElement('aside')
  controls.id='joinTools';controls.hidden=true
  controls.setAttribute('aria-label','Timber building')
- $('hud').append(controls)
+ $('toolRack').append(controls)
  const usePrompt=document.createElement('button')
  usePrompt.id='objectUse';usePrompt.hidden=true
  usePrompt.onclick=()=>beamKey('Enter')
@@ -5438,6 +5453,7 @@ const fieldcraft=(()=>{
   const item=carrying()
   if(key==='saw')return trail.select(15)
   if(key==='axe')return trail.select(0)
+  if(key==='straight'){sawMode=settings[0]=0;return}
   if(key.startsWith('blade-'))return sawKey(key.slice(6))
   if(key==='modify')return pad.openModifier()
   if(key==='nextSnap'){cycleSnap();return}
@@ -5703,10 +5719,22 @@ const fieldcraft=(()=>{
   const row=(html,cls='')=>'<div class="'+cls+'">'+html+'</div>'
   const choices=(prefix,values,current)=>values.map(k=>button(prefix+k,k,prefix==='mode-'?k:null,k===current)).join('')
   const active=focus?.stage===3
+  const scoped=active&&focus.group&&!marked&&!item&&!shop.rackState(focus)
+  const scopeButtons=()=>{
+   const text=gamepad?pad.legend('X + LT'):'/'
+   let buttons=button('only','One piece',null,onePiece)+button('through','Group',null,!onePiece)
+   if(shop.canCopy(focus)){
+    const cost=shop.copyCost(focus,onePiece)
+    buttons+=button('KeyC',(gamepad?'':'C · ')+(onePiece?'Copy one':'Copy group')+' · '+cost,'copy')
+   }
+   return row('<small>'+text+' · Cut or copy</small>'+buttons,'cutScope')
+  }
   let html='',extra='',title='',hint='',actions=''
   if(sawActive()){
    title=tree?.saw?.bench?'Cutting table':'Saw'
    html='<strong>'+title+'</strong>'+row(button('blade-next',(gamepad?pad.legend('R3'):'Q')+' · '+sawModes[sawMode],'saw'))
+   if(scoped)html=scopeButtons()+html
+   if(scoped&&(sawMode||settings[0]))html+=row(button('straight','Straight cut','saw'))
    if(sawMode!==4)html+=row(button('blade-less','−')+'<span>'+sawLabel()+'</span>'+button('blade-more','+'),'bladeSetting')
    actions=button('axe','Back to axe','log')
   }else if(item?.project?.project==='mill'){
@@ -5861,13 +5889,12 @@ const fieldcraft=(()=>{
     actions+=button('KeyF','Lift')+button('nudge',gamepad?'Nudge':'Shift F · Nudge')
    }else if(active){
     if(!marked&&!focus.loose&&!focus.board&&!focus.stock&&!shop.rackState(focus)){
-     if(shop.workable(focus))actions+=button('saw','Saw','saw')
+     if(shop.workable(focus)||joinedCut(focus))actions+=button('saw','Saw','saw')
      actions+=button('modify',(gamepad?'':'Q · ')+'More tools','log')
     }
     if(!marked&&shop.canMill(focus))actions+=button('KeyG',(gamepad?'':'G · ')+'Woodshop')
     if(focus.group&&!marked){
-     html+=row('<small>'+(gamepad?pad.legend('LT move group · X + LT cut/copy'):'/ · Cut or copy')+'</small>'+
-      button('only','One piece',null,onePiece)+button('through','Group',null,!onePiece),'cutScope')
+     html=scopeButtons()+html
      const door=shop.doorway(focus),roof=shop.roof(focus)
      if(door)actions+=button('door',(gamepad?'↓ ':'')+'Doorway','door')
      if(roof)actions+=button('roof',(gamepad&&!door?'↓ ':'')+'Roof','roof')
@@ -5876,9 +5903,8 @@ const fieldcraft=(()=>{
     if(!marked&&!focus.loose&&!focus.board)actions+=button('nudge',gamepad?'Nudge':'Shift F · Nudge')
     if(!marked&&focus.placed&&!focus.built&&!focus.loose&&!focus.board&&!focus.group)actions+=button('pack','Pack','log')
     if(!marked&&shop.canCopy(focus)){
-     const single=onePiece&&!!focus.group,cost=shop.copyCost(focus,single)
-     if(canStack())actions+=button('ArrowUp','↑ Stack','copy')
-     actions+=button('KeyC',(gamepad?'':'C · ')+(single?'Copy one · ':'Copy · ')+cost,'copy')
+     if(canStack())actions+=button('ArrowUp',(gamepad&&scoped?pad.legend('X + ↑'):'↑')+' Stack','copy')
+     if(!scoped)actions+=button('KeyC',(gamepad?'':'C · ')+'Copy · '+shop.copyCost(focus,false),'copy')
     }
     actions+=button('KeyB',marked?'Join here':'Bind','join')
    }
@@ -5890,8 +5916,11 @@ const fieldcraft=(()=>{
   const content=html+row(actions,'actions')
   controls.dataset.mill=String(item?.project?.project==='mill')
   controls.dataset.blocked=String(!!preview?.problem)
-  const mode=item?'place':active||marked||sawActive()?'select':'ready',snap=preview?.snap?'on':'off'
-  if(controls.dataset.mode!==mode)controls.dataset.mode=mode
+  const mode=item?'place':active||marked||repeatLayer||sawActive()?'select':'ready',snap=preview?.snap?'on':'off'
+  if(controls.dataset.mode!==mode){
+   controls.dataset.mode=mode
+   $('controlDock').scrollTop=0
+  }
   if(controls.dataset.snap!==snap)controls.dataset.snap=snap
   if(lastTools!==content){controls.innerHTML=content;lastTools=content}
  }

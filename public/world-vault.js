@@ -2,7 +2,7 @@
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
  const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.civicLots']
- const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,12]
+ const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,131072]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
  const clean=name=>String(name||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,48)
@@ -20,9 +20,19 @@ function openWorldVault(env){
   const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0))
   check(!(bytes.length%32)&&bytes.length<=limits[k]*32&&(k!==0||bytes.length===32))
   const floats=new Float32Array(bytes.buffer),ints=new Int32Array(bytes.buffer)
+  let emitters=0,origins=0
   for(let j=0;j<ints.length;j+=8){
    check(Math.abs(ints[j])<=30000000&&Math.abs(ints[j+1])<=16000000)
    for(let p=j+2;p<j+8;p++)check(Math.abs(floats[p])<5e8)
+   // Block 7 also stores a soil clock and compressed source tags. Only
+   // positive-radius rows occupy one of the twelve live release slots.
+   if(k===7){
+    const radius=floats[j+2],id=floats[j+3],run=floats[j+4]
+    if(radius===-1)check(++origins<=64&&Number.isInteger(id)&&id>=1&&id<=6&&run>=0&&run<=30)
+    else if(radius===-2)check(Number.isInteger(id)&&id>=1&&id<=origins&&Number.isInteger(run)&&run>=1&&run<=8)
+    else if(!radius)check(!j)
+    else check(radius>=1&&radius<=9&&++emitters<=12)
+   }
   }
   if(!k)check(ints[0]>=0&&ints[0]<=31&&(ints[1]===0||ints[1]===1))
   return bytes

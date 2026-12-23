@@ -231,6 +231,14 @@ function walkStep(s,input){
  const active=walking&&onFoot(s)&&s.v<18
  const floor=active?walkFloor(s):s.feet
  const rise=floor-feet
+ // A short drop onto a verified tread is a grounded transfer. forge.move
+ // otherwise converts the missing height into airtime, disabling both
+ // boots for a whole descent. Leave jumps and unprobed edges ballistic.
+ if(active&&continuous&&a.tread?.next&&up===0&&s.jv===0&&rise<-.075&&rise>=-.65&&Math.abs(s.jump+rise)<.001){
+  const {via,next}=a.tread,landing=via&&Math.abs(via.z-floor)<.025?via:next
+  const [x,y]=alpine.local(s)
+  if(Math.abs(landing.z-floor)<.025&&Math.hypot(landing.x-x,landing.y-y)<s.v*DT+.04)s.jump=0
+ }
  const follow=active&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<=1.46
  const old=follow&&continuous?a.lag:0
  const step=follow&&s.jump===0&&up===0?rise:0
@@ -238,7 +246,7 @@ function walkStep(s,input){
  // through successive risers so the camera climbs in one continuous sweep.
  const rate=24+18*smooth(4,12,s.v),decay=Math.exp(-rate*DT)
  const speed=follow&&continuous?a.speed:0,gap=old+step,slope=rate*gap-speed
- a.lag=Math.max(-.3,Math.min(1.42,(gap+slope*DT)*decay))
+ a.lag=Math.max(-1.42,Math.min(1.42,(gap+slope*DT)*decay))
  a.speed=(speed+rate*slope*DT)*decay
  if(Math.abs(a.lag)<.00001&&Math.abs(a.speed)<.0002)a.lag=a.speed=0
  a.floor=floor;a.feet=s.feet;a.body=s.body

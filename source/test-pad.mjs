@@ -206,6 +206,10 @@ assert(kit.placing)
 kit.placing=false
 step(2,6);step(2);step()
 assert.deepEqual(events.splice(0),['lift','Slash'],'LT lifts a joined build once, X + LT changes cut scope')
+kit.canStack=true
+tap(12);step(2,12);step(2);step()
+assert.deepEqual(events.splice(0),['KeyC','ArrowUp'],'joined timber copies the selected scope, X + Up explicitly stacks')
+delete kit.canStack
 delete kit.moveGroupSize;delete kit.beamKey;delete game.trail.axe
 padDevice.axes.fill(0);step()
 tap(3);kit.placing=false

@@ -610,6 +610,6 @@ globalThis.atmosphere=(()=>{
   }
   if(a.flows.length)labels.push('Runoff')
  }
- return {appendActivity,get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
+ return {appendActivity,get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,visible}}}
 })()

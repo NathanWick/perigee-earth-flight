@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {game,frame,wasm,stems,data,restore} from './timber-fixture.mjs'
 const y=-32
 const ops=()=>JSON.parse(data.get('pg10:solo'))
-const dock=()=>game.$('hud').children.find(e=>e.id==='joinTools')
+const dock=()=>game.tools
 const labels=()=>dock().innerHTML.replace(/<[^>]+>/g,' ')
 const near=(a,b)=>assert(Math.abs(a-b)<.002,[a,b,labels(),game.notice])
 const tap=key=>{dock().onclick({target:{closest:()=>({dataset:{key}})}});frame()}

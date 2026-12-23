@@ -1,7 +1,7 @@
 // One surface model feeds the CPU and GPU. The on-foot camera and all
 // characters use the same height queries, even across a network rendezvous.
 const alpine=(()=>{
- let settling=false,waitUntil=0
+ let settling=false
  const overhead={active:false,levels:5,bakes:0,reuses:0}
  let avatar,waterSeconds=0,waterDebt=0,waterRevision,hydraulicCPU=0,waterCost=0
  let m,config,nHull,screen,renderer,image,pen
@@ -67,6 +67,31 @@ const alpine=(()=>{
  const ride=q=>m?.landingHeight?.(...local(q),q.yaw,q.h)??3.25
  const chartScale=p=>p.walk?1:p.chartEast??mix(1,Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),smooth(45,480,p.h))
  const local=p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R]
+ // The engine reports origins and active gauges in chart metres. Use the
+ // same projection as local(), then a great-circle bearing across the seam.
+ const waterNames=['','Water release','Pour','Pond','Surface flow','Shaft outlet','Withdrawal',
+  'Impact wave','Basin inlet','River inlet','River change','Tunnel flow','Reservoir fill','Receding water','Channel flow','Runoff']
+ function waterSources(view,full=false){
+  if(!m?.waterEvents||!Number.isFinite(view?.lat)||!Number.isFinite(view?.lon))return ''
+  const at=m.waterEvents(),data=new Int32Array(m.memory.buffer,at,256*3)
+  const lines=new Set(),rad=Math.PI/180
+  function record(kind,x,y){
+   const lat=HOME_LAT+y/R,lon=HOME_LON+x/(R*Math.cos(HOME_LAT)),a=lon-view.lon
+   const east=Math.sin(a)*Math.cos(lat)
+   const north=Math.cos(view.lat)*Math.sin(lat)-Math.sin(view.lat)*Math.cos(lat)*Math.cos(a)
+   const dot=Math.sin(view.lat)*Math.sin(lat)+Math.cos(view.lat)*Math.cos(lat)*Math.cos(a)
+   const d=R*Math.atan2(Math.hypot(east,north),dot)
+   const dir=['N','NE','E','SE','S','SW','W','NW'][(8+Math.round(Math.atan2(east,north)/(45*rad)))%8]
+   const range=d<1?'here':(d<1000?Math.round(d)+' m':(d/1000).toFixed(d<10000?1:0)+' km')+' '+dir
+   const longitude=Math.atan2(Math.sin(lon),Math.cos(lon))
+   const coord=(v,pos,neg)=>(Math.abs(v)/rad).toFixed(5)+'°'+(v<0?neg:pos)
+   lines.add(waterNames[kind]+' · '+range+(full?' · '+coord(lat,'N','S')+' '+coord(longitude,'E','W'):''))
+  }
+  for(let i=0;data[i];i+=3)record(data[i],data[i+1],data[i+2])
+  if(!globalThis.groundId)for(const f of globalThis.atmosphere?.runoffSites||[])record(15,f.x,f.y)
+  if(full)return [...lines].join('\n')
+  return lines.size?lines.values().next().value+(lines.size>1?' +'+(lines.size-1):''):''
+ }
  // A flooded gallery can be underneath dry terrain. Resolve the water
  // plane and the bottom in the player's current vertical interval only.
  function caveLine(q,x,y){
@@ -1843,51 +1868,69 @@ const alpine=(()=>{
    m.modified(Math.floor(x),Math.floor(y))||m.frameAt(x,y)?m.footing(x,y,base+1.025):walkingGround(x,y)
   return typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x,y,z,base+.46,true):z
  }
- // Advance contacts at the walk tick, independent of how many times the
- // renderer samples the pose. Only a resolved ascent changes the stance leg.
+ // Find a discrete lip with room for a sole beyond it. Sample the next
+ // level relative to its own floor so a second rung is actually reachable.
+ function treadEdge(x,y,dx,dy,base,reach){
+  const floor=d=>treadHeight(x+d*dx,y+d*dy,base)
+  let lo=0,hi=.24,z=floor(hi)
+  if(Math.abs(z-base)<=.075){lo=hi;hi=.46;z=floor(hi)}
+  if(reach&&Math.abs(z-base)<=.075){lo=hi;hi=.54;z=floor(hi)}
+  if(Math.abs(z-base)<=.075)return
+  for(let i=0;i<5;i++){
+   const mid=(lo+hi)*.5
+   if(Math.abs(floor(mid)-base)>.065)hi=mid
+   else lo=mid
+  }
+  const top=floor(hi)
+  if(top>=base-.65&&top<=base+1.03&&Math.abs(top-floor(lo))>.055&&Math.abs(floor(hi+.12)-top)<.04)
+   return {x:x+dx*hi,y:y+dy*hi,z:top,dx,dy}
+ }
+ // Plan one swing at a time on the fixed walk tick. A runner can pass
+ // one intermediate support, but collision still visits every riser.
  function walkTread(q,state,base,rise){
   if(!m||q.body!==(globalThis.groundId||0)||!Number.isFinite(base))return
   const [x,y]=local(q),speed=Math.hypot(q.east,q.north)
   if(speed<.08)return state?.plant&&Math.abs(base-state.plant.z)<.03?state:null
   const dx=q.east/speed,dy=q.north/speed
-  if(state&&(state.dx*dx+state.dy*dy<.8||rise<-.07))state=null
-  let {plant,back,next}=state||{}
+  if(state&&state.dx*dx+state.dy*dy<.8)state=null
+  let {plant,back,next,via}=state||{}
   const distance=t=>(x-t.x)*dx+(y-t.y)*dy
-  if(plant&&distance(plant)>.57)plant=back=null
-  if(rise>.075&&rise<=1.03){
-   const k=plant?-plant.k:next?.k??(Math.cos(q.stride)>=0?1:-1)
+  const matches=t=>t&&Math.abs(t.z-base)<.025
+  const side=()=>plant?-plant.k:Math.cos(q.stride)>=0?1:-1
+  const passing=matches(via)
+  if(passing&&speed>=4&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
+  if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03){
+   const k=side()
    back=plant
-   plant=next&&Math.abs(next.z-base)<.025&&Math.abs(distance(next))<speed*DT+.02?
+   plant=passing?via:matches(next)&&Math.abs(distance(next))<speed*DT+.02?
     next:{x:x-dx*speed*DT*.5,y:y-dy*speed*DT*.5,z:base,k,dx,dy}
    back??={x:plant.x-.32*dx,y:plant.y-.32*dy,z:base-rise,k:-k,dx,dy}
-   next=null
-  }else if(plant&&Math.abs(base-plant.z)>.035)plant=back=null
-  if(next&&plant===state.plant&&distance(next)<.02&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
-  next=null
-  // A short probe catches narrow ladder rungs even when the following
-  // rung is out of reach. Reject smooth grades and the underside of a deck.
-  const floor=d=>treadHeight(x+d*dx,y+d*dy,base)
-  let lo=0,hi=.24,z=floor(hi)
-  if(z<=base+.075){lo=hi;hi=.46;z=floor(hi)}
-  if(plant&&z<=base+.075){lo=hi;hi=.54;z=floor(hi)}
-  if(z>base+.075&&z<=base+1.03){
-   for(let i=0;i<5;i++){
-    const mid=(lo+hi)*.5
-    if(floor(mid)>base+.065)hi=mid
-    else lo=mid
-   }
-   const top=floor(hi)
-   if(top-floor(lo)>.055&&Math.abs(floor(hi+.12)-top)<.04){
-    const k=plant?-plant.k:Math.cos(q.stride)>=0?1:-1
-    next={x:x+dx*hi,y:y+dy*hi,z:top,k,dx,dy}
+   next=via=null
+  }else if(plant&&(!matches(plant)||distance(plant)>.57))plant=back=next=via=null
+  const check=via||next
+  if(check&&distance(check)<.02&&(!via||speed>=4)&&Math.abs(treadHeight(check.x+.1*dx,check.y+.1*dy,base)-check.z)<.03)return state
+  next=treadEdge(x,y,dx,dy,base,!!plant)
+  via=null
+  if(next){
+   next.k=side()
+   if(!plant)next.runIn=Math.min(.42,-distance(next))
+   // Only bound across a regular flight. Commit at takeoff, with a
+   // lower speed to cancel the skip when braking on the middle tread.
+   if(plant&&speed>=5){
+    const second=treadEdge(next.x,next.y,dx,dy,next.z,true)
+    if(second&&Math.abs(distance(plant)+distance(second)-2*distance(next))<.085&&
+       Math.abs((second.z-next.z)-(next.z-base))<.055&&
+       Math.abs(second.z-base)<=1.01&&distance(plant)-distance(second)<=1.05){
+     via=next;next=second;next.k=via.k;next.bound=true
+    }
    }
   }
-  if(plant||next)return {plant,back,next,dx,dy}
+  if(plant||next)return {plant,back,next,via,dx,dy}
  }
  // Store the centre of the sole on the tread, not the ankle. In stance
  // its world position stays fixed. The swing clears the lip before landing.
  function stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third){
-  const {plant,back,next,dx,dy}=p.tread
+  const {plant,back,next,via,dx,dy}=p.tread
   const along=t=>(x-t.x)*dx+(y-t.y)*dy
   const place=t=>{
    // Project the stance across the step. Keep a narrower stance when
@@ -1902,21 +1945,38 @@ const alpine=(()=>{
    for(let i=0;i<3;i++)pose[j+i]=mix(pose[j+i],point[i],w)
   }
   const w=plant?next?1:smooth(.57,.26,along(plant)):smooth(-.44,-.22,along(next))
-  if(plant)apply(plant.k,place(plant),w)
-  else apply(-next.k,place({...next,x:next.x-.32*dx,y:next.y-.32*dy,z:base,k:-next.k}),w)
   const k=plant?-plant.k:next.k
-  const span=plant&&next?along(plant)-along(next):.42
-  const t=sat(next?1+along(next)/Math.min(.54,span):along(plant)/.34)
-  const from=back?place(back):[k*(third?.125:.169),-.12,base-eye+.108]
+  const span=plant&&next?along(plant)-along(next):next?.runIn
+  const t=sat(next?1+along(next)/span:along(plant)/.34)
+  // During a running bound the rear foot leaves the lower step early.
+  // Use the same release position as the next swing's starting point.
+  function trailing(foot,landing,phase){
+   const point=place(foot)
+   if(!landing.bound)return point
+   const release=smooth(.22,.97,phase)
+   const target=place({...landing,k:foot.k,x:landing.x-.34*dx,y:landing.y-.34*dy})
+   target[2]+=Math.max(.1,(foot.z-landing.z)*.54+.05)
+   return point.map((v,i)=>mix(v,target[i],release))
+  }
+  if(plant)apply(plant.k,via?trailing(plant,next,t):place(plant),w)
+  else apply(-k,place({...next,x:next.x-.32*dx,y:next.y-.32*dy,z:base,k:-k}),w)
+  const from=back?trailing(back,plant,1):[k*(third?.125:.169),-.12,base-eye+.108]
   const to=next?place(next):[k*(third?.125:.169),-.055,plant.z-eye+.108]
-  const swing=smooth(.15,.94,t)
+  // Step out past a descending lip before lowering the heel. On ascent
+  // clear the riser first. Both curves follow travel, even when reversing.
+  const down=to[2]<from[2]-.04
+  const swing=down?smooth(0,.73,t):smooth(.17,.96,t)
+  const lift=down?smooth(.16,1,t):smooth(0,.83,t)
   apply(k,[mix(from[0],to[0],swing),mix(from[1],to[1],swing),
-   mix(from[2],to[2],smooth(0,.68,t))+.12*Math.sin(Math.PI*t)],w)
+   mix(from[2],to[2],lift)+(via?.17:down?.085:.12)*Math.sin(Math.PI*t)],w)
   if(plant){
    const rest=smooth(1,.04,Math.hypot(s.east,s.north))
    if(rest)apply(k,place({...plant,k}),w*rest)
   }
-  pose[3]*=1-w
+  // The damped lens trails the steps. Bring the hips with the lower
+  // ankle so neither leg stretches to reach a descending tread.
+  const hips=Math.min(pose[6],pose[9])+1.72-.108
+  pose[3]=mix(pose[3],hips,w)
  }
  // Render-only targets. Travel speed, collision response and aim are still
  // governed by the walk tick. Use the interpolated eye before the chase offset.
@@ -1966,7 +2026,8 @@ const alpine=(()=>{
    support=Math.min(support,rise)
    pose.push(side,fore,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift)
   }
-  pose[3]=Math.min(.39,Math.max(0,support)*.72+Math.max(0,1.72-p.h)*.6)
+  const offset=1.72-p.h
+  pose[3]=Math.min(.39,Math.max(0,support)*.72+offset*(offset<0?1:.6))
   if(p.tread)stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third)
   return pose
  }
@@ -2499,7 +2560,7 @@ const alpine=(()=>{
   get waterCPU(){return waterCost},
   get localWaterBacklog(){return waterDebt},
   get settlingWater(){return settling},
-  get waitingWater(){return settling&&performance.now()<waitUntil},
+  waterSources,
   get overhead(){return {...overhead}},
   // Date edits are already in simulation seconds, including while paused.
   // Integrate reservoirs once. Replay only awake local exchanges in slices.
@@ -2512,32 +2573,60 @@ const alpine=(()=>{
    m.flowCalendar(seconds)
    globalThis.fieldStation?.tick?.(seconds)
    if(settling)return
-   waitUntil=performance.now()+1500
    const status=globalThis.document?.getElementById('waterAdvance')
-   const advance=()=>{
+   let refresh=0,finished=false,stepCost=1
+   const advance=budget=>{
     const start=performance.now()
     if(m.worldRevision()!==waterRevision)waterDebt=0
+    let now=start
     while(waterDebt>1e-9){
      const step=Math.min(.25,waterDebt)
      if(!m.flowLocal(step)){m.ageFloodSoil?.(waterDebt-step);waterDebt=0;break}
      waterDebt-=step
-     if(performance.now()-start>=10)break
+     const end=performance.now()
+     stepCost=Math.max(.1,end-now,stepCost*.8)
+     now=end
+     if(end+stepCost>start+budget)break
     }
     hydraulicCPU+=performance.now()-start
     if(waterDebt>1e-9){
      settling=true
-     if(status){
+     if(status&&start>=refresh){
+      refresh=start+250
       status.hidden=false
-      status.textContent='Settling water · '+(waterDebt>=86400?(waterDebt/86400).toFixed(2)+' days':Math.ceil(waterDebt)+' s')+' left'
+      const source=waterSources(typeof s==='undefined'?null:s)
+      status.textContent='Settling water'+(source?' · '+source:'')+' · '+(waterDebt>=86400?(waterDebt/86400).toFixed(2)+' days':Math.ceil(waterDebt)+' s')+' of game time queued'
      }
-     requestAnimationFrame(advance)
-    }else if(settling){
+    }else{
+     finished=true
+     if(!settling)return
      settling=false
      if(status)status.hidden=true
      globalThis.worlds?.auto?.()
     }
    }
-   advance()
+   // Use otherwise idle browser time for a date jump. Keep just one
+   // outstanding idle callback and guarantee progress on busy displays.
+   // Both paths debit the same clock. A late callback is inert after
+   // completion, even if another date change has started by then.
+   let idlePending=false
+   const idle=deadline=>{
+    idlePending=false
+    if(finished)return
+    const spare=Math.min(10,deadline.timeRemaining()-2)
+    if(spare>stepCost)advance(spare)
+   }
+   const frame=()=>{
+    if(finished)return
+    advance(typeof paused!=='undefined'&&!paused?5:10)
+    if(finished)return
+    requestAnimationFrame(frame)
+    if(!idlePending&&globalThis.requestIdleCallback){
+     idlePending=true
+     globalThis.requestIdleCallback(idle)
+    }
+   }
+   frame()
   },
   flowStep(dt,view){
    if(!m?.flowStep)return

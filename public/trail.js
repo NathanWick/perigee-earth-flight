@@ -931,13 +931,16 @@ const trail=(()=>{
     'Select','LT + A','Enter','Check','R3','Shift + I','Back','LT + B','Esc']
   }
   if(state.hand===0){
-   const wood=fieldcraft.target?.wood
-   if(saw&&!fieldcraft.placing)return ['Saw','Saw through','Hold RT','Hold click','Cut type','R3','Q','Angle / size','← →','[ / ]','Lift','Y','F']
-   const rows=['Axe',wood?'Cut timber':'Chop','RT',use,'Lift','Y','F','Bind / Build','← / →','B / Z']
-   if(wood)rows.push('Nudge','X + Y','Shift + F')
-   if(fieldcraft.moveGroupSize)rows.push('Move group','LT','F','Cut scope','X + LT','/')
-   else if(wood)rows.push('Cut mode','LT','/')
-   if(fieldcraft.canStack)rows.push('Stack','↑ + RT','↑ + Click')
+   const wood=fieldcraft.target?.wood,group=fieldcraft.moveGroupSize
+   const rows=saw&&!fieldcraft.placing?
+    ['Saw','Saw through','Hold RT','Hold click','Cut type','R3','Q','Angle / size','← →','[ / ]']:
+    ['Axe',wood?'Cut timber':'Chop','RT',use]
+   rows.push(group?'Lift group':'Lift',group?'LT':'Y','F')
+   if(!saw)rows.push('Bind / Build','← / →','B / Z')
+   if(wood&&fieldcraft.canNudge)rows.push('Nudge','Hold Y','Shift + F')
+   // Joined pieces display scope, copy and stack shortcuts on their buttons.
+   if(wood&&!saw&&!group)rows.push('Cut mode','LT','/')
+   if(fieldcraft.canStack&&!group)rows.push('Stack','↑','↑')
    return rows
   }
   if(state.hand===1)return ['Sword','Strike','RT',use,'Heavy sweep','Hold RT','Hold click']
@@ -955,7 +958,10 @@ const trail=(()=>{
    return rows
   }
   if(state.hand===9)return ['Wings',s.wings?'Land':'Fly','RT','0','Rise / dive','A / B','Space / X']
-  if(state.hand===10)return ['Bind','Select','RT','Click','Join','A','Enter','Mode','↓','G','Snap ends','↑','V','Undo','X','Backspace','Finish','B','Esc']
+  if(state.hand===10){
+   const pair=['Pair','Bind all'].includes(fieldcraft.toolMode)
+   return ['Bind','Select','RT','Click','Join','A','Enter','Mode','↓','G',pair?'Bind all':'Snap ends','↑','V','Undo','X','Backspace','Finish','B','Esc']
+  }
   if(state.hand===14)return ['Field phone','Scan','Aim','Aim','Put away','RT','Shift + P']
   if(state.hand===11)return [species[eggType]+' egg','Hatch','RT',use,'Choose egg','LT','Tab']
  }
@@ -1054,6 +1060,7 @@ const trail=(()=>{
    spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%(s.wings?4:spadeModes.length):0
    compare=true
   }
+  $('controlDock').scrollTop=0
   state.hand=i
   saw=cutting
   if(saw)notify('Saw · Aim at timber · Hold to cut')

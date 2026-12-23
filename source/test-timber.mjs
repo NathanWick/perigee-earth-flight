@@ -424,7 +424,7 @@ console.log('Perpendicular boat rail followed deck drift and reload')
 // Drive the on-screen buttons without keyboard shortcuts. Check every stem
 // slot because a sparse array becomes NaN in the renderer's float buffer.
 function tap(key){
- const dock=game.$('hud').children.find(el=>el.id==='joinTools')
+ const dock=game.tools
  assert(!dock.hidden&&dock.innerHTML.includes('data-key="'+key+'"'),key+' unavailable')
  dock.onclick({target:{closest:()=>({dataset:{key}})}})
  frame(.04)

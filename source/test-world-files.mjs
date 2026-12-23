@@ -20,6 +20,11 @@ v.setItem('perigee.bonds.v1',JSON.stringify({pets:[[113,4,1,'Ember',0]],homes:[[
 v.setItem('perigee.fairClouds','off')
 const shot={water:Array.from({length:8},(_,i)=>new Uint8Array(i===0||i===3?32:0)),runtime:{player:{lat:1,ship:{lat:.8}}}}
 shot.water[3][8]=32
+// Optional flood tags must never allow a thirteenth active emitter.
+const overflow=shot.water.slice()
+overflow[7]=new Uint8Array(13*32)
+for(let i=0;i<13;i++)new Float32Array(overflow[7].buffer).set([1,120,1],8*i+2)
+assert.throws(()=>v.unpack(v.portable({name,entries:{},water:overflow})),/Invalid or incompatible/)
 const original=await v.commit(shot,name)
 const text=v.portable(original)
 assert.ok(!text.includes('secret'))

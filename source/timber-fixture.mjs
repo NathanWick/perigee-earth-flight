@@ -28,7 +28,8 @@ const run=()=>{
   return p
  }
  function at(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0);s.tilt=.38;return frame()}
- return {walkStep,walkingView,alpine,joinery:createJoinery(),depart,travel,view,board,setGeo,enu,unit,fromBasis,canSkydive,startSkydive,deployChute,surfaceDelta,pose(p=view(s)){const pose=alpine.pilotPose(p);if(pose)alpine.suitPose(pose,pose.off);return new Float32Array(wasm.memory.buffer,wasm.playerPose(),40).slice()},trials,pad,jumpSpeed,setTool:tool=>{trail=tool},local:()=>alpine.local(s),leave:()=>window.events.pagehide(),s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
+ return {get tools(){return $('toolRack').children.find(el=>el.id==='joinTools')},
+  walkStep,walkingView,alpine,joinery:createJoinery(),depart,travel,view,board,setGeo,enu,unit,fromBasis,canSkydive,startSkydive,deployChute,surfaceDelta,pose(p=view(s)){const pose=alpine.pilotPose(p);if(pose)alpine.suitPose(pose,pose.off);return new Float32Array(wasm.memory.buffer,wasm.playerPose(),40).slice()},trials,pad,jumpSpeed,setTool:tool=>{trail=tool},local:()=>alpine.local(s),leave:()=>window.events.pagehide(),s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
  `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},{events,addEventListener:(k,f)=>events[k]=f},stub(),storage,{})
 }
 let game=run()

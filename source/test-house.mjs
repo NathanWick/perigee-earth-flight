@@ -39,7 +39,7 @@ function at(x,y,z,yaw=0,d=2){
  game.s.yaw=yaw;game.s.tilt=Math.atan2(1.72-z,d);frame(.05)
 }
 function tap(k){
- const dock=game.$('hud').children.find(el=>el.id==='joinTools')
+ const dock=game.tools
  assert(!dock.hidden&&dock.innerHTML.includes('data-key="'+k+'"'),k+' missing '+dock.innerHTML.replace(/<[^>]*>/g,' '))
  dock.onclick({target:{closest:()=>({dataset:{key:k}})}})
  frame(.045)
@@ -53,7 +53,7 @@ let mode='Auto',flipped=false
 function snap(want,flip=flipped){
  if(mode!==want||flipped!==flip){
   if(mode!==want){tap('snap');tap('mode-'+want);mode=want}
-  if(flipped!==flip){if(!game.$('hud').children.find(el=>el.id==='joinTools').innerHTML.includes('data-key="flip"'))tap('snap');tap('flip');flipped=flip}
+  if(flipped!==flip){if(!game.tools.innerHTML.includes('data-key="flip"'))tap('snap');tap('flip');flipped=flip}
  }
 }
 function place(i,x,y,z,join=true){

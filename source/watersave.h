@@ -27,6 +27,50 @@ API(waterSignals) int signals(){
   (passage::inFlight||(passage::finite&&passage::quiet<30)?4:0)|
   (flood::awake||flood::count?8:0)|((limited||reach::clipped||flood::limited)?16:0);
 }
+// A separate read-only port so polling can't clobber an in-flight save.
+// Locations are release points or live gauges/fronts, never the camera
+// or the centre of the inspection map. No terrain queries here.
+struct Event{int kind,x,y;};
+Event events[256];
+API(waterEvents) Event *waterEvents(){
+ int n=0;
+ auto add=[&](int kind,int x,int y){if(n<255)events[n++]={kind,x,y};};
+ auto gauge=[&](int kind,int i){add(kind,river::px(i),river::py(i));};
+ if(flood::awake||flood::count){
+  for(int i=flood::originCount;i>=0;i--){
+   auto &o=flood::origins[i];
+   if(o.cause&&flood::revisionTick-o.last<30)add(o.cause,o.x,o.y);
+  }
+  if(!n&&(flood::size||flood::lakeCount)){
+   int k=flood::size?flood::active[0]:flood::lakeCells[0];
+   auto &a=flood::patches[k>>6];
+   add(flood::pool[k].natural?flood::Pond:flood::Surface,a.x*8+(k&7),a.y*8+((k>>3)&7));
+  }
+ }
+ if(surge::active)add(7,int(surge::cx),int(surge::cy));
+ for(int j=0;j<regions::active;j++){
+  auto &s=regions::list[regions::moving[j]];
+  auto &p=regional::pools[s.component];
+  if(p.gauge)gauge(8,p.gauge-1);
+  else add(9,p.inletX,p.inletY);
+ }
+ if(reach::active)for(int j=0;j<reach::count;j++){
+  auto &s=reach::sources[j];
+  if(s.travelling(reach::now))add(10,int(s.x),int(s.y));
+ }
+ if(passage::inFlight||passage::finite&&passage::quiet<30&&passage::wetCount){
+  auto &p=passage::layer[passage::inFlight?passage::movingCells[0]:passage::wetCells[0]];
+  add(11,p.x,p.y);
+ }
+ for(int j=0;j<shelf::num;j++){
+  auto &p=shelf::pool[shelf::active[j]];
+  if(ab(p.level-p.sill-.14f)>.0005f)gauge(12,p.station);
+ }
+ if(shelf::previous)add(13,shelf::tail[0].x,shelf::tail[0].y);
+ if(movingCount)gauge(14,moving[0]);
+ events[n]={};
+ return events;
+}
 API(waterWork) int work(){
  update();passage::refresh();
  return signals();
@@ -105,6 +149,22 @@ API(saveWater) int write(int k){
   for(int j=0;j<flood::count;j++){
    auto &s=flood::sources[j];rows[len++]={s.x,s.y,s.radius,s.amount,s.perTick};
   }
+  // Optional provenance, after every physical row. Persist by world
+  // address, compress adjacent tags and never allocate water on restore.
+  if(flood::awake&&flood::originCount){
+   for(int i=1;i<=flood::originCount;i++){
+    auto &o=flood::origins[i];
+    rows[len++]={o.x,o.y,-1,float(o.cause),mn(30,flood::revisionTick-o.last)};
+   }
+   for(int i=0;i<flood::used*64&&len<capacity;i++){
+    auto &p=flood::pool[i];if(!p.origin||!p.water)continue;
+    auto &a=flood::patches[i>>6];
+    int run=1;
+    while((i+run)%8&&flood::pool[i+run].origin==p.origin&&flood::pool[i+run].water)run++;
+    rows[len++]={a.x*8+(i&7),a.y*8+((i>>3)&7),-2,float(p.origin),float(run)};
+    i+=run-1;
+   }
+  }
  }
  return len;
 }
@@ -128,6 +188,9 @@ API(loadWater) int read(int k,int len){
   return 1;
  }
  if(k==8){
+  for(int j=0;j<flood::count;j++){
+   auto &s=flood::sources[j];s.origin=flood::trace(s.x,s.y,flood::Release);
+  }
   // Legacy rows store pours only. Add the surveyed inventory once
   // after loading, keeping the existing pours and any dry lake rows.
   flood::restoreLakes();
@@ -233,6 +296,19 @@ API(loadWater) int read(int k,int len){
    if(!p.natural&&p.water>0)flood::list(i);
    flood::patches[i>>6].stamp=epoch+1;
   }else if(k==7){
+   if(r.a==-1&&flood::awake){
+    if(flood::originCount>=flood::maxOrigins||!(r.b>=1&&r.b<=flood::Draw&&r.c>=0&&r.c<=30))return 0;
+    flood::origins[++flood::originCount]={x,y,int(r.b),-int(r.c)};
+    continue;
+   }
+   if(r.a==-2&&flood::awake){
+    if(!(r.b>=1&&r.b<=flood::originCount&&r.c>=1&&r.c<=8))return 0;
+    for(int n=0;n<int(r.c);n++){
+     int cell=flood::id(x+n,y);
+     if(cell>=0)flood::pool[cell].origin=int(r.b);
+    }
+    continue;
+   }
    if(!r.a&&flood::on&&!j){
     if(!(r.b>=0&&r.b<1e15f&&r.c>=0&&r.c<=900))return 0;
     flood::absorbed=r.b;flood::soilClock=r.c;continue;

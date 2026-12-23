@@ -1,6 +1,14 @@
 # No Man’s Craft
 
-## Start here · Build 205
+## Start here · Build 206
+
+- Walk either direction on the Roost ladder or gallery stairs. Faster movement can skip one intermediate foothold on a regular run of steps. The walking camera and collision still follow each level. See [walking checks](docs/testing.md#walking-up-steps).
+- Use the bottom-left control dock for in-play actions. Timber selection, placement, binding, terrain tools and water mode share the same space above the optional shortcut guide. Check short screens with scrolling, switching tools, and the guide turned off.
+- The weather card, Earth Map and date-jump indicator show moving water. Solo play lists bearings, distances and coordinates. The map measures from its centre. Surface releases keep their origins through save and reload. Mixed flows have a representative source. Untagged water, including older saves, uses an active location.
+- Flood transport caches static supports and neighbouring patches. Pool balancing visits current members in the original order. Time jumps use idle browser time and bounded frame work. The 30 Hz exchanges, absorption rules and water ledger are unchanged. See [Water QA](WATER_QA.md) for the release and time-jump checks.
+- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or D-pad up copies that scope. Square + Up (X + Up) stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
+
+## Build 205
 
 - In Auto snap, C or ↑ previews a copy along the shared face normal of a plank or frame. X, click, the lower face button or RT places one independent layer. Keep aiming to stack again, or move away for normal placement. One piece copies just the selected board. This uses journal 234 copy actions 7 and 20.
 - The held saw uses the guide tangent and face normal for the push and pull. The renderer emits small curls from the cut. Release before contact to cancel. The last pass still commits a single edit.
