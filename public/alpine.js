@@ -630,6 +630,9 @@ const alpine=(()=>{
    out float receiveSun;
    out vec3 pelage;
    uniform vec4 titan[12];
+   uniform vec4 titanBone[48];
+   uniform float titanMist[12];
+   out vec4 titanHide;
    uniform vec2 rimStep;
    uniform int terrain;
    void main(){
@@ -639,21 +642,34 @@ const alpine=(()=>{
      gl_Position=vec4(2.*uv-1.,.1*mistDepth-1.,1.);
      return;
     }
-    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);
+    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);
     if(pass==0&&color.a>.309&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
      pelage=vec3(float(bits&63)/15.,float((bits>>6)&31)*.1,float(1+(bits>>11)));
      receiveSun=1.;
     }
-    // Codes 66..77 tag only dynamic, non-emissive giant triangles.
-    // Anchor strata and scale direction to the actor, independent of view.
+    // Codes 66..77 tag only dynamic, non-emissive giant triangles. The low
+    // bits of red and green name the joint. Rock, hide and windows are laid
+    // out from that joint, so they swing with the limb.
     if(pass==0&&color.a>.257&&color.a<.304){
-     vec4 frame=titan[int(color.a*255.+.5)-66];
+     ivec4 v=ivec4(color*255.+.5);
+     int who=v.a-66,joint=(v.r&3)+4*(v.g&3);
+     vec4 frame=titan[who];
      float family=floor(frame.w/16.),a=frame.w-16.*family;
      vec3 d=axes*pos-frame.xyz;
-     vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy;
-     pelage=vec3(q.x*.65+q.y,d.z+.13*q.x,6.+family);
+     vec3 q=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy,d.z);
+     titanHide.w=d.z;
+     if(who<4){
+      vec4 at=titanBone[who*12+joint];
+      q-=at.xyz;
+      float c=cos(at.w),n=sin(at.w);
+      q.xz=vec2(c*q.x+n*q.z,c*q.z-n*q.x);
+      q.z+=float(joint)*317.;
+     }
+     titanHide.xyz=q;
+     // Hidden by mist while it arrives and at the edge of its range.
+     pelage=vec3(max(titanMist[who],smoothstep(8300.,11800.,length(frame.xy))),0.,6.+family);
      receiveSun=1.;
     }
     point=pos;
@@ -731,6 +747,9 @@ const alpine=(()=>{
    uniform sampler2D imprints;
    uniform vec3 trackOrigin;
    in vec3 pelage;
+   in vec4 titanHide;
+   uniform vec4 titanShade[8];
+   uniform int titanShades;
    uniform vec3 camera;
    uniform mat3 axes;
    uniform int terrain;
@@ -785,6 +804,7 @@ const alpine=(()=>{
    uniform highp sampler2D grass,rock,cuts,channels,forms;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
    uniform vec3 depthLens;
+   ${titanShader}
    ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
@@ -1048,6 +1068,7 @@ const alpine=(()=>{
       col*=1.-vec3(.59,.49,.32)*shade*openSky*(terrain==2?.68:1.);
      }
     }
+    if(titanShades>0&&pelage.z<5.5&&(receiveSun>.6||terrain!=0)&&caveLight.w<=0.)col*=1.-vec3(.50,.43,.30)*titanEclipse(axes*point);
     if(point.z<25000.){
      float energy=0.;
      vec3 rel=axes*point;
@@ -1082,28 +1103,8 @@ const alpine=(()=>{
      }
     }
     if(pelage.z>5.5){
-     vec2 p=pelage.xy;
-     float m=length(fwidth(p));
-     vec3 vein=texture(rock,p*vec2(.0028,.0054)).rgb;
-     float pits=texture(grass,mat2(.014,.007,-.007,.014)*p).g-.46;
-     float grain=dot(vein-vec3(.5),vec3(.52,.55,.46));
-     float fade=1.-smoothstep(7.,26.,m);
-     float band=sin(.33*p.y+2.3*vein.g+.28*sin(.037*p.x));
-     float patina=clamp(.56*grain+.47*pits,-.33,.27);
-     if(pelage.z<6.5){
-      col*=1.+patina+fade*(.064*band-.126*smoothstep(.87,1.,band));
-      col+=vec3(.056,.039,.018)*smoothstep(.52,.79,vein.g);
-     }else if(pelage.z<7.5){
-      vec2 scale=p/vec2(23.,14.);
-      scale.x+=.5*mod(floor(scale.y),2.);
-      vec2 q=fract(scale)-.5;
-      col*=1.+.6*patina+fade*(.1-.25*smoothstep(.36,.51,length(q))+.18*q.y);
-     }else{
-      vec3 normal=normalize(cross(dFdx(point),dFdy(point)));
-      float edge=1.-abs(dot(normal,normalize(point)));
-      col*=1.+patina*.3+fade*.045*band;
-      col+=vec3(.095,.126,.14)*edge*edge;
-     }
+     col=mix(titanSkin(col,titanHide,int(pelage.z-5.5),axes*point),surfaceHorizon.rgb,min(1.,pelage.x*1.06));
+     if(titanHash(vec3(gl_FragCoord.xy,3.))<smoothstep(.55,1.,pelage.x))discard;
     }else if(pelage.z>.5){
      // Fur follows the spine, feather barbs lean, scales interlock.
      vec2 uv=pelage.xy;
@@ -1133,6 +1134,16 @@ const alpine=(()=>{
      opacity=clamp(density*(.68+.69*curl),.065,.81)*smoothstep(.4,3.,point.z);
      if(opacity<.001)discard;
      col*=.87+curl*.29;
+    }
+    // Dust and cloud around a guardian. The rim of each puff is alpha 1.
+    if(terrain==0&&pass==0&&receiveSun<=.036&&receiveSun>.003){
+     vec3 w=axes*point;
+     vec3 cell=vec3(w.xy+fieldPhase-immersion.y*vec2(5.,2.),w.z+camera.z);
+     float curl=.6*titanNoise(cell/83.)+.28*titanNoise(cell/31.)+.12*titanNoise(cell/12.);
+     float body=clamp((receiveSun*255.-1.)/8.,0.,1.);
+     opacity=clamp(body*(2.-body)*smoothstep(.30,.86,curl+.42*body),0.,.93);
+     if(opacity<.012)discard;
+     col*=.86+.24*curl;
     }
     // Low mist has its own wind drift. Keep the near field crisp and
     // suppress it indoors, in caves, underwater and above the valleys.
@@ -1240,7 +1251,7 @@ const alpine=(()=>{
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
-  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
+  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
@@ -1593,10 +1604,10 @@ const alpine=(()=>{
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
-    if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+    if(m.waveVertices()||config[134]===6||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
     if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0,dynamic.size)
     else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
-    if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
+    if(m.waveVertices()||config[134]===6||config[252])gl.disable(gl.BLEND)
    }
    paintSoil(soil)
    silhouette(x,y,w,h,scale,split)
@@ -1654,7 +1665,7 @@ const alpine=(()=>{
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
   // Keep static color and depth together. The exact camera, light and edit
   // generation must match before this frame can reuse the previous drawing.
-  let stored=null,valid=false,allocated=0,lastShadow=-1
+  let stored=null,shadedBefore=0,valid=false,allocated=0,lastShadow=-1
   // Mobile tile renderers can discard default framebuffer attachments
   // between presents. Keep geometry reuse but draw the entire color pass.
   const adapter=gl.getExtension('WEBGL_debug_renderer_info')
@@ -1750,14 +1761,29 @@ const alpine=(()=>{
     gl.uniform4f(truckFrame,Math.sin(avatar[5]),Math.cos(avatar[5]),avatar[6],avatar[7])
     gl.uniform3f(truckOffset,avatar[1],avatar[2],avatar[3]+1.89)
    }else gl.uniform3f(truckOffset,0,0,100)
+   let shaded=0
    if(config[252]){
+    const east=chartScale(p)
     for(let i=0;i<config[252];i++){
      const j=i*16,b=i*4
-     titan[b]=actors[j]-x;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
+     titan[b]=(actors[j]-x)*east;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
      titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
+     mists[i]=1-smooth(0,1,actors[j+12])
+     // The two nearest giants throw a shadow over the whole valley.
+     if(shaded<2&&actors[j+8]<0&&config[174]>.12&&config[173]>.03&&Math.hypot(titan[b],titan[b+1])<9000){
+      const yaw=actors[j+4],k=actors[j+3],feet=n=>[footing[i*4+n],footing[i*4+n+1]]
+      const put=(n,a,l,z,w)=>shades.set([titan[b]+k*(Math.cos(yaw)*a-Math.sin(yaw)*l),titan[b+1]+k*(Math.sin(yaw)*a+Math.cos(yaw)*l),titan[b+2]+k*z,w],shaded*16+n*4)
+      const [ra,rl]=feet(0),[la,ll]=feet(2)
+      put(0,-50,0,900,k);put(1,ra,rl,60,k);put(2,la,ll,60,k);put(3,-1100,0,80,k)
+      shaded++
+     }
     }
-    gl.uniform4fv(giantLoc,titan)
+    gl.uniform4fv(giantLoc,titan);gl.uniform4fv(boneLoc,bones);gl.uniform1fv(mistLoc,mists)
+    if(shaded)gl.uniform4fv(shadeLoc,shades)
    }
+   gl.uniform1i(shadesLoc,shaded)
+   if(shaded||shadedBefore){valid=false;if(page)page.valid=false}
+   shadedBefore=shaded
    const changed=m.updateTracks(x,y)
    if(changed){
     valid=false
@@ -1830,10 +1856,10 @@ const alpine=(()=>{
    }
    valid=false;paint()
    gl.uniform1i(terrain,0)
-   if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+   if(m.waveVertices()||config[134]===6||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
    else gl.drawArrays(gl.TRIANGLES,split,count-split)
-   if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
+   if(m.waveVertices()||config[134]===6||config[252])gl.disable(gl.BLEND)
    paintSoil(soil)
    silhouette(x,y,w,h,1,null)
    drawMist(layer)

@@ -113,7 +113,7 @@ for(let i=0;i<12;i++){
  c.set([kind,95,i===4?-60:-4,148,0],134);c[244]=4;c[245]=+(kind===4)*.34;c[246]=4
  c[252]=+giant
  if(giant){
-  f(m.giantBuffer(),16).set([1530,-896,m.terrainLevel(1530,-896)-25,1,2.24,i-9,1,10,-1,30,0,7,0,.2,0,0])
+  f(m.giantBuffer(),16).set([1530,-896,m.terrainLevel(1530,-896)-25,1,2.24,i-9,1,10,-1,30,0,7,1,.2,0,0])
   const r=f(m.ridgeData(),100)
   for(let j=0;j<=24;j++)r.set([-1360+1330*j/24,0,26+955*j/24,8+76*Math.sin(Math.PI*j/26)],4*j)
  }

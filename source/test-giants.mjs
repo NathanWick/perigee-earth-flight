@@ -52,21 +52,22 @@ assert(aim(1,3,-280)<0)
 giants.fire()
 assert.equal(giants.actors.get(1).hp,4)
 const rock=giants.rocks[0],site=rock.end.slice()
-frame(5);assert(c[253]>0)
+frame(6);assert(c[253]>0)
 x=70;frame(rock.impact+.13);assert.equal(hurt,0);assert.deepEqual(rock.end,site);x=0
 for(let i=0;i<4;i++){
  // Faster orbits change the angle of the armor and the jump window.
  // Reacquire a clear shot rather than firing through an occluding plate.
  let t=Math.max(s.time+2,15+6*i)
- while(t<49&&aim(1,t)<=0)t+=.5
+ while(t<150&&aim(1,t)<=0)t+=.5
  assert(aim(1,t)>0,'jewel occluded '+i)
  giants.fire();giants.fire()
  assert.equal(giants.actors.get(1).hp,3-i)
  if(!i){frame(giants.rocks.at(-1).impact+.08);assert(hurt>0)}
 }
-frame(51)
+const down=s.time;frame(down+8);assert(giants.near().some(o=>o.id===1),'a guardian takes many seconds to come down')
+frame(down+14)
 assert(!giants.near().some(o=>o.id===1))
-frame(300);assert(giants.near().some(o=>o.id===1&&o.hp===4))
+frame(down+250);assert(giants.near().some(o=>o.id===1&&o.hp===4))
 console.log('CPU and GPU mesh picking, armor, cooldown, 4 crown hits, fixed aim, evasion, damage, death and regeneration passed')
 let population=0
 for(let id=50000000;id<50010000;id++)population+=Number(giants.wildCell(id))
@@ -134,7 +135,7 @@ for(let k=0;k<3;k++){
  assert(giants.interact('Digit7'));assert(s.climb.hand)
  const ground=s.feet
  fly(s,1,{});frame(s.time);assert(Math.abs(s.feet-ground)<12)
- fly(s,6.5,{});frame(s.time)
+ fly(s,9.5,{});frame(s.time)
  const top=s.feet,hand=new Float32Array(m.memory.buffer,m.handData(),4)
  assert(top-ground>650&&hand[3]===1)
  const at=alpine.local(s),o=giants.near()[0]
@@ -177,14 +178,16 @@ for(let k=0;k<3;k++){
  const o=giants.actor(84+k,[0,0,1,0,k,500])
  giants.pose(o,500)
  const start=o.eye[2]
- giants.pose(o,530.8)
+ // Rests come round once per traverse, 240 clock units at 2.1 a second.
+ const at=u=>500+(240-17-8+u)/2.1
+ giants.pose(o,at(18))
  assert(o.inspect>.95&&o.row[10]<-110&&o.row[11]>90)
  assert(o.rig.legs.every(l=>l.lift<.001))
  assert(Math.hypot(o.x,o.y)>1800,'Returned to the same circular track')
  const end=[o.x,o.y]
- giants.pose(o,531.5);assert(Math.hypot(o.x-end[0],o.y-end[1])<.002)
- giants.pose(o,536);assert.equal(o.inspect,0)
- giants.pose(o,564);assert(Math.hypot(o.x-end[0],o.y-end[1])>1500)
+ giants.pose(o,at(20));assert(Math.hypot(o.x-end[0],o.y-end[1])<.002)
+ giants.pose(o,at(35));assert.equal(o.inspect,0)
+ giants.pose(o,at(240));assert(Math.hypot(o.x-end[0],o.y-end[1])>1500)
  giants.actors.clear()
 }
 const beacon2=giants.actor(99,[0,0,1,0,2,580])

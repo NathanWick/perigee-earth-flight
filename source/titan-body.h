@@ -1,0 +1,218 @@
+// Bodies of the three summit guardians. Included inside namespace summits.
+// Everything is lofted from the same joints that carry the rider, the feet
+// and the crown, in a local frame where +X faces forward and +Z is up.
+
+// Joints as [x,y,z,pitch] in metres around the actor. The surface shader
+// anchors its rock, hide and windows here, so detail travels with a limb.
+enum Bone {TRUNK,THIGH_R,SHIN_R,FOOT_R,THIGH_L,SHIN_L,FOOT_L,UPPER_L,FORE_L,UPPER_R,FORE_R,SKULL,BONES};
+constexpr int boned=4;
+float bones[boned][BONES][4];
+API(boneData) float* boneData(){return bones[0][0];}
+// The low bits of red and green name the joint. The renderer reads them back.
+void bind(int id,int from,Bone b,V at,float pitch=0){
+ if(!gpu)return;
+ if(id<boned){
+  V p=at-origin;p.z=p.z+origin.z-bodies[id][2];
+  float s=sin1(bodies[id][4]),c=cos1(bodies[id][4]);
+  float *q=bones[id][b];q[0]=p.x*c+p.y*s;q[1]=p.y*c-p.x*s;q[2]=p.z;q[3]=pitch;
+ }
+ for(int i=from;i<count;i++)if((verts[i].c>>24)==255)verts[i].c=(verts[i].c&~0x303u)|U(b&3)|U(b>>2)<<8;
+}
+float pitchOf(V a,V b){
+ V d=b-a;float inv=1/(k*k),x=dot(d,axisX)*inv,z=dot(d,axisZ)*inv;
+ // Two joints of a leg never line up exactly, so the ratio stays finite.
+ float u=ab(x),w=ab(z),r=mn(u,w)/mx(.0001f,mx(u,w)),v=r*(1.0584f-.273f*r);
+ if(u>w)v=PI*.5f-v;
+ if(z>0)v=PI-v;
+ return x<0?-v:v;
+}
+float lattice(int x,int y,int z){return rand1(seed(x,y)+U(z)*0x85ebca6bu);}
+float noise3(V p){
+ int i=fl(p.x),j=fl(p.y),n=fl(p.z);
+ float u=sm(0,1,p.x-i),v=sm(0,1,p.y-j),w=sm(0,1,p.z-n);
+ auto sheet=[&](int z){return mix(mix(lattice(i,j,z),lattice(i+1,j,z),u),mix(lattice(i,j+1,z),lattice(i+1,j+1,z),u),v);};
+ return mix(sheet(n),sheet(n+1),w);
+}
+float crease(V p){return 1-ab(2*noise3(p)-1);}
+
+enum Hide {STONE,SCALE,PLATE};
+struct Coat {
+ Hide kind;V main,dark,cap;
+ // Relief in metres, and how much snow settles on ledges.
+ float rough,snow;int salt;
+};
+struct Ring {V c;float w,d;};
+// Light, then the air between the eye and this point. Deep folds stay dark.
+U inkAt(V n,V col,float open){
+ float l=sat(dot(n,sun)*.92f+.10f+n.z*.16f);
+ return tint(col*(.42f+.58f*open),l*(.35f+.65f*open));
+}
+// Relief depends only on where a point sits on its limb, never on the pose.
+// Remember it per vertex, so a walking guardian costs little more than its
+// transforms. Each table belongs to one part at one level of detail.
+struct Relief {U key;short lift[45][36],open[45][36];};
+Relief reliefs[256];
+Relief &reliefFor(U key,bool &made){
+ key|=1;
+ U slot=key>>8;
+ for(int i=0;i<8;i++){
+  Relief &r=reliefs[(slot+i)&255];
+  if(r.key==key){made=true;return r;}
+  if(!r.key){r.key=key;made=false;return r;}
+ }
+ Relief &r=reliefs[slot&255];r.key=key;made=false;return r;
+}
+// A closed skin over rings. Rings are Catmull-Rom interpolated, displaced by
+// relief fixed to the limb, and lit from the displaced surface.
+void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
+ constexpr int A=36,B=44;
+ static V at[B+1][A+1];static float dip[B+1][A+1];static V heart[B+1];
+ float far=root(range2(r[n/2].c))/k;
+ int cut=farRig?3:far>2600?2:1;
+ around=mx(6,mn(A,around/cut));along=mx(n-1,mn(B,along/cut));
+ float run=0;
+ side=norm(side);
+ bool made=true;
+ Relief *table=c.kind==PLATE?nullptr:&reliefFor(hash(U(c.kind)+U(c.salt+400)*4+U(n)*8192+U(r[n/2].w)*0x9e3779b1u)^hash(U(around*64+along)),made);
+ for(int j=0;j<=along;j++){
+  float t=float(j)*(n-1)/along;int i=mn(n-2,int(t));t-=i;
+  const Ring &b=r[i],&d=r[i+1],&a=r[i?i-1:0],&e=r[i+2<n?i+2:n-1];
+  auto curve=[&](auto a,auto b,auto c,auto d){return b+((c-a)*.5f)*t+((a*2.f-b*5.f+c*4.f-d)*.5f)*(t*t)+((b*3.f-c*3.f+d-a)*.5f)*(t*t*t);};
+  struct F{float v;F operator+(F o){return{v+o.v};}F operator-(F o){return{v-o.v};}F operator*(float s){return{v*s};}};
+  V mid=curve(a.c,b.c,d.c,e.c);
+  float w=mx(0,curve(F{a.w},F{b.w},F{d.w},F{e.w}).v),h=mx(0,curve(F{a.d},F{b.d},F{d.d},F{e.d}).v);
+  V f=norm(mix(mix(b.c-a.c,d.c-b.c,.5f),mix(d.c-b.c,e.c-d.c,.5f),t));
+  if(!i)f=norm(mix(d.c-b.c,f,t));
+  V x=norm(side-f*dot(side,f)),y=cross(f,x);
+  if(j){V s=mid-heart[j-1];run+=root(dot(s,s))/k;}
+  heart[j]=mid;
+  for(int q=0;q<=around;q++){
+   if(q==around){at[j][q]=at[j][0];dip[j][q]=dip[j][0];break;}
+   float u=cos1(TAU*q/around),v=sin1(TAU*q/around),lift=0,open=1;
+   if(made){if(table){lift=table->lift[j][q]*(1/4096.f);open=table->open[j][q]*(1/4096.f);}}
+   else{
+   V p={u*w+c.salt*71.f,v*h,run};
+   if(c.kind==STONE){
+    // Fractured blocks between deep joints, with ledges along the strata.
+    float block=crease(p*(1/118.f)),joint=crease(p*V{1/63.f,1/63.f,1/41.f}+V{9,4,2});
+    float ledge=p.z/47+1.9f*noise3(p*(1/160.f));ledge-=fl(ledge);
+    lift=(.95f*block+.52f*joint+.42f*sm(.12f,.86f,ledge)*(1-sm(.9f,1,ledge))-.98f);
+    open=sat(.32f+1.05f*block*joint+.34f*ledge);
+   }else if(c.kind==SCALE){
+    // Heavy folds across the limb and long muscle beneath them.
+    float fold=crease(V{p.x/150,p.y/150,p.z/38}),brawn=noise3(p*V{1/84.f,1/84.f,1/210.f});
+    lift=.62f*fold+.9f*brawn-.76f;open=sat(.40f+.72f*fold);
+   }
+   table->lift[j][q]=short(lift*4096);table->open[j][q]=short(open*4096);
+   }
+   float amp=c.rough*sat(mn(w,h)/70);
+   at[j][q]=mid+(x*(u*(w+lift*amp))+y*(v*(h+lift*amp)))*k;dip[j][q]=open;
+  }
+ }
+ U prev[A+1],now[A+1];V old[A+1],cam[A+1];bool hid[A+1],away[A+1];
+ V eyeAt=eye-modelTile;
+ for(int j=0;j<=along;j++){
+  int a=mx(0,j-1),b=mn(along,j+1);
+  for(int q=0;q<=around;q++){
+   int l=q?q-1:around-1,m=q<around?q+1:1;
+   V nrm=norm(cross(at[j][m]-at[j][l],at[b][q]-at[a][q])),out=at[j][q]-heart[j];
+   if(dot(out,out)<k*k)nrm=norm(heart[j]-heart[j?j-1:1]);
+   else if(dot(nrm,out)<0)nrm=nrm*-1;
+   float open=dip[j][q];V col=mix(c.dark,c.main,open);
+   if(c.snow>0){
+    float bed=sm(.38f,.71f,nrm.z+.20f*(open-.5f))*c.snow;
+    col=mix(col,c.cap,bed);open=mix(open,1,bed*.7f);
+   }
+   now[q]=inkAt(nrm,col,open);cam[q]=modelCam(at[j][q]);
+   V d=eyeAt-at[j][q];float s=dot(nrm,d);away[q]=s<0&&s*s>.05f*dot(d,d);
+   if(q&&j){
+    if(!(away[q]&&away[q-1]&&hid[q]&&hid[q-1])){
+     tri(old[q-1],cam[q-1],cam[q],prev[q-1],now[q-1],now[q]);
+     tri(old[q-1],cam[q],old[q],prev[q-1],now[q],prev[q]);
+    }
+   }
+  }
+  for(int q=0;q<=around;q++){prev[q]=now[q];old[q]=cam[q];hid[q]=away[q];}
+ }
+}
+// A tapering crag, horn or claw that bends from a to b.
+void horn(V a,V b,V bend,float r,float flat,int n,const Coat &c){
+ V m=mix(a,b,.45f)+bend;
+ Ring q[]={{a,r,r*flat},{mix(mix(a,m,.55f),mix(m,b,.1f),.1f),r*.86f,r*.86f*flat},{m,r*.56f,r*.56f*flat},{mix(m,b,.6f)+bend*.2f,r*.26f,r*.26f*flat},{b,0,0}};
+ V f=norm(b-a);
+ skin(q,5,ab(dot(f,axisY))>.8f*k?axisX:axisY,n,farRig?4:9,c);
+}
+void crag(V a,V b,float r,const Coat &c){horn(a,b,(axisX*(rand1(U(r*7))-.5f)+axisY*(rand1(U(r*11))-.5f))*(r*.4f),r,.72f,14,c);}
+
+// Limbs share one path through their joints, so knees and elbows never gap.
+struct Girth {float root,upper,joint,lower,end;};
+void limbSkin(int id,V a,V b,V c,Girth g,V side,Bone first,const Coat &coat){
+ int from=count;
+ Ring up[]={{mix(a,b,-.24f),0,0},{mix(a,b,-.15f),g.root*.6f,g.root*.6f},{a,g.root,g.root*1.04f},{mix(a,b,.42f),g.upper,g.upper*1.12f},{mix(a,b,.86f),g.joint,g.joint*1.06f},{mix(a,b,1.10f),g.joint*.8f,g.joint*.8f},{mix(a,b,1.26f),0,0}};
+ skin(up,7,side,24,20,coat);bind(id,from,first,a,pitchOf(a,b));
+ from=count;
+ Coat low=coat;low.salt+=5;
+ Ring down[]={{mix(b,c,-.30f),0,0},{mix(b,c,-.18f),g.joint*.7f,g.joint*.7f},{mix(b,c,-.02f),g.joint*1.02f,g.joint*1.08f},{mix(b,c,.33f),g.lower,g.lower*1.13f},{mix(b,c,.8f),g.end,g.end*1.05f},{mix(b,c,1.1f),g.end*.9f,g.end*.9f}};
+ skin(down,6,side,24,20,low);bind(id,from,Bone(first+1),b,pitchOf(b,c));
+}
+void footSkin(int id,const Sole &s,V ankle,Bone bone,const Coat &c,bool clawed,V nail){
+ int from=count;
+ V p=s.base+axisZ*6;
+ Ring heel[]={{p-axisX*122+axisZ*30,20,16},{p-axisX*78+axisZ*42,84,46},{p+axisX*12+axisZ*54,104,60},{p+axisX*88+axisZ*37,104,41},{p+axisX*132+axisZ*24,62,24}};
+ skin(heel,5,axisY,18,14,c);
+ Ring cuff[]={{ankle+axisZ*34,82,84},{mix(ankle,p,.45f)+axisX*10,96,104},{p+axisX*14+axisZ*26,98,118}};
+ skin(cuff,3,axisY,16,6,c);
+ for(int j=-1;j<=1;j++){
+  V a=p+axisX*(j?88:104)+axisY*(j*54)+axisZ*33,b=p+axisX*(j?168:190)+axisY*(j*77)+axisZ*17;
+  Ring toe[]={{a-axisX*30,34,30},{a,37,34},{mix(a,b,.55f)+axisZ*7,33,29},{b,26,20},{b+axisX*14,8,7}};
+  Coat t=c;t.salt+=j+3;t.rough*=.4f;
+  skin(toe,5,axisY,12,8,t);
+  if(clawed){Coat n=t;n.kind=PLATE;n.main=nail;n.dark=nail*.55f;n.snow=0;horn(b+axisZ*5,b+axisX*54-axisZ*17,axisZ*11,17,.9f,8,n);}
+ }
+ bind(id,from,bone,ankle);
+}
+// Coarse stone fingers curled toward the palm. Closes as the arm lifts.
+void fist(V c,V reach,V in,float s,const Coat &coat,bool clawed,V nail){
+ V x=norm(reach)*k,z=norm(in-x*(dot(in,x)/(k*k)))*k,y=cross(x,z)*(1/k);
+ Ring back[]={{c-x*(46*s),42*s,34*s},{c-x*(8*s),66*s,46*s},{c+x*(40*s),71*s,42*s},{c+x*(66*s),50*s,26*s}};
+ skin(back,4,y,16,9,coat);
+ for(int j=0;j<4;j++){
+  float w=(j-1.5f)*34*s,len=(j==0||j==3?.84f:1)*s;
+  V a=c+x*(54*s)+y*w,b=a+x*(58*len)+z*(17*s),e=b+x*(20*len)+z*(56*len);
+  Coat f=coat;f.salt+=j;f.rough*=.36f;
+  Ring q[]={{a-x*(20*s),16*s,17*s},{a,20*s,21*s},{b,18*s,19*s},{mix(b,e,.6f)+x*(5*s),15*s,16*s},{e,8*s,8*s}};
+  skin(q,5,y,10,8,f);
+  if(clawed){f.kind=PLATE;f.main=nail;f.dark=nail*.5f;f.snow=0;horn(mix(b,e,.85f),e+z*(40*s)-x*(9*s),x*(8*s),12*s,.8f,7,f);}
+ }
+ V a=c+y*(56*s)+z*(14*s),b=a+x*(39*s)+y*(26*s)+z*(26*s),e=b+x*(38*s)-y*(12*s)+z*(28*s);
+ Coat f=coat;f.rough*=.36f;
+ Ring q[]={{a-x*(22*s),16*s,18*s},{a,24*s,25*s},{b,20*s,21*s},{e,9*s,9*s}};
+ skin(q,4,z,10,7,f);
+}
+void drawPuffs(){
+ int order[260];
+ for(int i=0;i<puffed;i++){
+  int j=i;float d=range2(puffs[i].p);
+  for(;j&&range2(puffs[order[j-1]].p)<d;j--)order[j]=order[j-1];
+  order[j]=i;
+ }
+ for(int i=0;i<puffed;i++){
+  const Puff &a=puffs[order[i]];
+  float d=root(range2(a.p));if(d<1)continue;
+  V v=projectRay(geographic(a.p-(eye-modelTile)));
+  if(v.z< -a.r)continue;
+  float thick=a.thick*sm(a.r*.35f,a.r*1.5f,v.z);if(thick<.02f)continue;
+  fade=sat(fog(d)*.8f);
+  float up=.5f+.5f*dot(norm(a.p-(eye-modelTile)),sun);
+  U core=(tint(a.col,.62f+.3f*up)&0xffffff),rim=core|0x1000000;
+  core|=U(1+mn(8,8*thick)+.5f)<<24;
+  V last={};
+  for(int q=0;q<=9;q++){
+   V e=v+V{cos1(TAU*q/9+i)*a.r,sin1(TAU*q/9+i)*a.r,0};
+   if(q)tri(v,last,e,core,rim,rim);
+   last=e;
+  }
+ }
+ puffed=0;
+}
+#include "titan-forms.h"
