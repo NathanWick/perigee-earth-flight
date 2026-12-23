@@ -43,6 +43,8 @@ export default defineConfig(async () => {
         inspectorPort: false,
         config: {
           main: "./worker/index.ts",
+          // Lets the Worker read the trailer's parts. See worker/film.js.
+          assets: { binding: "ASSETS" },
           d1_databases: [{binding:"DB", database_name:"local",database_id:"00000000-0000-4000-8000-000000000000"}],
           compatibility_flags: ["nodejs_compat"],
         },

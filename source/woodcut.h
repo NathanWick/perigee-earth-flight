@@ -1,5 +1,6 @@
 // Local damage is independent of the short shake animation. Finished trees
 // use the existing shared felling journal. No geometry is stored per frame.
+namespace stand {void grain(int start,int kind);}
 namespace grove {
 constexpr int sides=20,rings=48;
 // A deterministic girth on the original forest coordinates. Keep the
@@ -129,6 +130,9 @@ void profile(Section &s,Notch *m,int j,float lo,float hi,float width){
  s.add(hi,amount(hi));
 }
 
+// The kind of bark a trunk is wearing, for the graphics card. Below zero the
+// wood keeps plain colours.
+int barkKind=-1;
 // Bearing of one root flare. The other four are spaced evenly.
 float roots=-.14f;
 void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stump=false){
@@ -138,7 +142,10 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
   // Retain the round silhouette through the branch and crown transitions.
   float lod=d/treeScale();
   const int segments=lod<9?sides:lod<32?14:lod<68?10:lod<140?8:6;
-  rod(base,top,r0,r1,bark,shadowPass?n:segments,true);return;
+  const int start=count;
+  rod(base,top,r0,r1,bark,shadowPass?n:segments,true);
+  if(barkKind>=0&&!shadowPass)stand::grain(start,barkKind);
+  return;
  }
  if(stump){
   auto &root=cell(fl(x),fl(y));
@@ -208,7 +215,9 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
      float bite=mx(mx(prev.depth[a],s.depth[b]),left?prev.depth[a+1]:s.depth[b+1]);
      shade=mix(rgb(delta>0?0xfbc377:0xe69d60),rgb(0x97451f),bite*.78f)*(.94f+.12f*rand1(j+32));
     }
+    const int start=count;
     surface(q[a],p[b],left?q[a+1]:p[b+1],shade);
+    if(barkKind>=0&&!shadowPass&&ab(delta)<=.0001f)stand::grain(start,barkKind);
     if(left)a++;else b++;
    }
   }

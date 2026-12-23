@@ -38,7 +38,9 @@ API(gearPortrait) U* portraitImage(float style,int hand,float time,float angle){
  Restore a(pilot);Restore b(params);Restore c(lamps::source);Restore d(portable::task[0]);
  Restore e(eye),f(right),g(up),i(front),j(sun),k(cameraTail),l(modelTail),m(origin),n(axisX),o(axisY),p(axisZ);
  Restore q(T),r(aspect),s(viewScale),t(chartEast),u(fade),v(detail);
- Restore w(completeRig);
+ Restore w(completeRig);Restore x(grove::equipment::kit);
+ // A negative hand is a plain picture without armor.
+ if(hand<0){hand=0;memset(grove::equipment::kit,0,sizeof grove::equipment::kit);}
  memset(rgba,0,sizeof rgba);memset(pilot,0,sizeof pilot);memset(params,0,sizeof params);
  portable::task[0]=0;eye=cameraTail=modelTail={};right={1,0,0};up={0,0,1};front={0,1,0};
  T=time;co=cos1(angle);si=sin1(angle);

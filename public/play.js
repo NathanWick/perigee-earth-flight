@@ -23,23 +23,57 @@ const playMenu=(()=>{
  }
  const roster=$('pilotGrid')
  if(roster?.replaceChildren){
+  // A picture of anyone, drawn by the game itself and kept while the page is open.
+  const shots=new Map()
+  function likeness(who){
+   const m=alpine.hydro?.()
+   if(!m?.gearPortrait||!m.wearLook)return null
+   const key=who.who+(who.look?'':$('villageFolk')?.textContent)
+   if(shots.has(key))return shots.get(key)
+   const mine=globalThis.pilotLook
+   characters.wear(0,who.who)
+   const at=m.gearPortrait(11,-1,1.3,-.3)
+   const canvas=document.createElement('canvas'),full=document.createElement('canvas')
+   full.width=480;full.height=600;canvas.width=220;canvas.height=288
+   full.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer,at,480*600*4).slice(),480,600),0,0)
+   canvas.getContext('2d').drawImage(full,11,0,458,600,0,0,220,288)
+   characters.wear(0,mine)
+   const url=canvas.toDataURL();shots.set(key,url)
+   return url
+  }
+  const portraitOf=who=>{const url=likeness(who);if(!url)return null;const i=document.createElement('img');i.className='lookPortrait';i.alt='';i.src=url;return i}
+  globalThis.characterLooks=()=>characters.looks().map(who=>({id:who.who,name:who.name,note:who.place||who.title,art:portraitOf(who),worn:globalThis.pilotLook===who.who}))
   const names=['Pioneer','Foxfire','Diver','Prism','Bramble','Mochi','Comet','Ranger','Frost','Cinder','Sprout']
   const key='perigee.pilotStyle'
+  const lookKey='perigee.pilotLook'
   function equip(i){
-   globalThis.pilotStyle=i
+   globalThis.pilotStyle=i;globalThis.pilotLook=''
+   characters.wear(0,'')
    $('pilotName').textContent=names[i]
    $('wheelPilot').style.backgroundPosition=roster.children[i].firstElementChild.style.backgroundPosition
    Array.from(roster.children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
   }
+  // Wear the look of anyone who can be met. It stays on this device.
+  globalThis.wearCharacter=id=>{
+   const who=characters.find(id)
+   if(!who)return false
+   Array.from(roster.children).forEach(b=>b.setAttribute('aria-pressed','false'))
+   globalThis.pilotStyle=11;globalThis.pilotLook=who.who
+   characters.wear(0,who.who)
+   $('pilotName').textContent=who.name
+   try{localStorage.setItem(lookKey,who.who)}catch{}
+   return true
+  }
   for(const [i,name] of names.entries()){
    const b=document.createElement('button')
    b.innerHTML='<i class="pilotPortrait" aria-hidden="true" style="background-position:'+10*i+'% center"></i>'+name
-   b.onclick=()=>{equip(i);try{localStorage.setItem(key,String(i))}catch{}}
+   b.onclick=()=>{equip(i);try{localStorage.setItem(key,String(i));localStorage.removeItem(lookKey)}catch{}}
    roster.append(b)
   }
   let saved=0
   try{saved=Number(localStorage.getItem(key))}catch{}
   equip(Number.isInteger(saved)&&names[saved]?saved:0)
+  try{const look=localStorage.getItem(lookKey);if(look)wearCharacter(look)}catch{}
   // Zero keeps each character's own skin. The plain suit starts out light.
   const tones=[['Original'],['Fair','#f8d6c4'],['Light','#f2bda2'],['Tan','#d9a077'],['Olive','#b97f55'],['Brown','#8a5238'],['Deep','#5f3a29']]
   const toneKey='perigee.pilotSkin',swatches=$('skinTones')
@@ -169,6 +203,7 @@ const playMenu=(()=>{
   if(id==='editPage')worldEdits.open()
   if(id==='worldFiles')globalThis.worlds?.show()
   if(id==='accountPage')globalThis.account?.show()
+  if(id==='pilotPage')lookList()
   if(id==='kitsPage')globalThis.kitPanel?.show()
   if(id==='animalsPage'){animals();$('animalGrid').scrollTop=0}
   if(id==='weatherPage')weather()
@@ -199,7 +234,7 @@ const playMenu=(()=>{
     if(again&&dialog.open&&activePage===id)pickPage(id)
    }}
   }
-  if(id==='pilotPage')return characters(true)
+  if(id==='pilotPage')return chooseCharacter(true)
   if(id==='fieldPage'){
    const sites=Array.from($('stationList').children,b=>({
     ...action(b,b.querySelector('strong').textContent),art:b.firstElementChild,id:b.dataset.site,
@@ -245,7 +280,7 @@ const playMenu=(()=>{
    itemDial.show({title:'Dev lab',items,exit,list,listName:'All controls'})
   }else if(id==='eventPage'){
    const running=globalThis.eventWatch.listed(),shared=!!room
-   const items=shared?[]:running.map(e=>({name:e.name,icon:{quake:'shake',strikes:'flame',timber:'tree',clouds:'cloud'}[e.id]||'drop',note:e.detail?.()||'',
+   const items=shared?[]:running.map(e=>({name:e.name,icon:{quake:'shake',strikes:'flame',wildfire:'flame',timber:'tree',clouds:'cloud'}[e.id]||'drop',...eventWatch.brief(e),
     readState:()=>eventWatch.held(e.id)?'Paused':'Running',cycleValue:()=>{eventWatch.cancel();eventWatch.set(e.id,!eventWatch.held(e.id))}}))
    if(!items.length)items.push({name:shared?'Shared world':'Nothing large is running',icon:'drop',disabled:true,
     note:shared?'Events here run for everyone':'Start one, then come back'})
@@ -518,7 +553,19 @@ const playMenu=(()=>{
   $('condition').classList.toggle('alert',!!$('damage').textContent)
   $('auto').classList.toggle('prompt',!!(!s.walk&&!s.trip&&(s.landed||s.auto||s.launch||s.h<90)))
  }
- function characters(inSettings=false){
+ // The list view of the same looks, drawn when the page opens.
+ function lookList(){
+  const grid=$('lookGrid')
+  if(!grid||!globalThis.characterLooks)return
+  grid.replaceChildren(...characterLooks().map(l=>{
+   const b=document.createElement('button')
+   if(l.art)b.append(l.art)
+   b.append(l.name);b.setAttribute('aria-pressed',String(l.worn))
+   b.onclick=()=>{wearCharacter(l.id);lookList()}
+   return b
+  }))
+ }
+ function chooseCharacter(inSettings=false){
   if(!inSettings)menu(true)
   const at=globalThis.pilotStyle
   const items=Array.from(roster.children,(b,i)=>({
@@ -532,11 +579,15 @@ const playMenu=(()=>{
    name:b.title,art:swatch(b),readState:()=>b.getAttribute('aria-pressed')==='true'?'Active':null,note:'Skin',
    choose:()=>{b.click();menu(false);notify(b.title+' skin')}
   }))})
-  itemDial.show({title:'Character',items,at,exit:inSettings?back:()=>menu(false),list:()=>page('pilotPage',null,true)})
+  const looks=globalThis.characterLooks?.()||[]
+  if(looks.length)items.push({name:'People',art:(looks.find(l=>l.worn)||looks[0]).art,note:looks.find(l=>l.worn)?.name||'Look like someone you meet',
+   children:dialPages(looks.map(l=>({name:l.name,art:l.art,note:l.note,readState:()=>globalThis.pilotLook===l.id?'Worn':null,
+    choose:()=>{wearCharacter(l.id);menu(false);notify('You look like '+l.name)}})),'people')})
+  itemDial.show({title:'Character',items,at:globalThis.pilotLook?items.length-1:at,exit:inSettings?back:()=>menu(false),list:()=>page('pilotPage',null,true)})
  }
  function findAnimal(i){
   category='All';$('spawnSearch').value=''
   menu(true);page('animalsPage',()=>cards[i])
  }
- return {show,hud,page,pages,get current(){return activePage},findAnimal,back,characters,eggs(){chooseMode(true);page('animalsPage')}}
+ return {show,hud,page,pages,get current(){return activePage},findAnimal,back,characters:chooseCharacter,eggs(){chooseMode(true);page('animalsPage')}}
 })()

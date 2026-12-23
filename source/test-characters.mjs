@@ -92,4 +92,33 @@ for(const cut of characters.cuts)for(const hat of ['none','cap','hood']){
 }
 looks.fill(-1e9,0,32);draw(1,2.6);looks.fill(1e9,0,32);draw(1,2.6)
 console.log('Every hair and hat drawn at odd proportions')
+// Anyone's look can be worn. It is a picture on the player's own joints.
+const shot=id=>{characters.wear(0,id);const at=m.gearPortrait(id?11:0,-1,1.3,-.3);let h=0;for(const v of new Uint32Array(m.memory.buffer,at,480*600))h=Math.imul(h,31)+v|0;characters.wear(0,'');return h}
+const plainSuit=shot('')
+const ids=['mira','rowan','ivo','sentinel.1','ann','baldhood','beehivenone'],seen=ids.map(shot)
+assert.equal(new Set([plainSuit,...seen]).size,ids.length+1,'each look is its own picture')
+assert.equal(shot(''),plainSuit,'taking it off leaves nothing behind')
+m.villageTrolls(0);characters.redress();assert.notEqual(shot('mira'),seen[0],'people instead of trolls');m.villageTrolls(1)
+// Others in a room see it, from the fraction of a number old pages ignore.
+assert.equal(new Set(characters.list.map(p=>characters.sign(p.who))).size,characters.list.length)
+globalThis.pilotStyle=11;globalThis.pilotLook='ann'
+const sent=trail.kit();assert(sent.length===6&&sent.every(v=>Number.isFinite(v)&&Math.abs(v)<=100));assert.equal(sent[1]>>3,0)
+globalThis.pilotStyle=3;const suit=trail.kit();assert.equal(Math.trunc(sent[0]),suit[0]);assert.equal(suit[1]>>3,3);globalThis.pilotStyle=0
+const callsign=id=>id
+function crowd(id,d=6){
+ c.fill(0);scene.fill(0);c.set([0,-3.6,1.15,1.4,0,-1,1.235,1,0,0,0,0,1,0,1,0,0],0)
+ c[20]=c[128]=c[170]=c[131]=c[132]=c[134]=c[144]=1;c.set([1,.46,-.62,.64,.7,.45,.46,-.62,.64],170);c[21]=m.elevation(0,-3.6);c[25]=11
+ for(let i=0;i<11;i++){
+  c.set([(i-5)*.9,d,0,Math.PI,0,1],26+6*i)
+  globalThis.pilotLook=id;globalThis.pilotStyle=id?11:0;liveWorld.guest({a:Object.assign(Array(23),{19:trail.kit()})},i,'Friend')
+ }
+ globalThis.pilotStyle=0;globalThis.pilotLook=''
+ m.prepareFrame(960,540,1,0);const a=m.visualPass(1),b=m.visualPass(2);let h=b-a
+ for(const [i,v] of new Float32Array(m.memory.buffer,m.geometry()+a*16,(b-a)*4).entries())if(i%4<3&&!Number.isFinite(v))throw new Error('not finite')
+ return h
+}
+const usual=crowd(''),masked=crowd('mira')
+assert.notEqual(masked,usual,'guests wear it too');assert(masked<190000,'a room of masks '+masked);assert.equal(crowd(''),usual)
+for(const id of ['ann','baldhood'])crowd(id)
+console.log('Any look can be worn, alone and by a full room:',usual,'vertices, or',masked,'with masks')
 `)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert,read)

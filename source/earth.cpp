@@ -1820,12 +1820,18 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "woodcut.h"
 #include "succession.h"
 #include "canopy.h"
+struct Fir{float x,y,h;};
+namespace stand {
+extern bool live;
+void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump);
+bool shade(Fir,U,float);
+}
 // The retained forest is a plain list of triangles. Write how high each corner
 // sits in its tree into the spare byte of its colour, in metres from code 208,
 // so the surface shader can bend a whole stand in the wind of a blast.
 struct Rooted {
  int start;V up;float foot;bool on;
- Rooted(float z):start(count),on(gpu&&cachedGrove&&!shadowPass&&!walkTrees::baking){
+ Rooted(float z):start(count),on(gpu&&cachedGrove&&!shadowPass&&!walkTrees::baking&&!stand::live){
   if(!on)return;
   V o=modelCam({0,0,0}),a=modelCam({0,0,1});
   up=a-o;foot=dot(o,up)+z;
@@ -1851,6 +1857,10 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(shadowPass)d=15;
  int kind=bake?walkTrees::species:treeKind(x,y,ht,id,soilHeight);
  if(!bake&&!kind&&!stump&&regions::cover(x,y)!=2)winter::ornaments(x,y,z,ht,id,d);
+ if(stand::live&&gpu&&!bake){
+  if(stump||grove::bend||!shadowPass||!stand::shade({x,y,ht},id,z))stand::draw(x,y,ht,id,kind,d,z,stump);
+  return;
+ }
  // Generate rings, cuts and foliage in local metres. Adding the radius
  // to a planet coordinate first can round a whole trunk onto one plane.
  LocalRig rig;
@@ -2016,7 +2026,6 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   }
  }
 }
-struct Fir{float x,y,h;};
 constexpr Fir originalTrees[]={{-11,13,17},{-10,8,14},{-19,10,11},{-18,21,13},{18,22,14},{21,16,17},{-28,39,15},{-15,54,14},{-12,59,9},{22,60,19},{-6,56,6},{8,73,8},{-26,-11,11},{15,-24,16},{-24,-25,15},{11,10,12},{-27,18,14},{26,35,13}};
 Fir trees[sizeof(originalTrees)/sizeof(Fir)];
 void ageGrove(){
@@ -2121,6 +2130,7 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
 #include "crown-images.h"
 #include "understory.h"
 #include "crown-field.h"
+#include "stand.h"
 // Query the actual ground and tree identities around the low-level
 // inflow. Never use the camera's axe target or the render visibility set.
 namespace weather {
@@ -2189,6 +2199,7 @@ void forestScene(int allowance=groveBudget){
  winter::TreeLights decorations(cachedGrove&&!gpu?261000:allowance);
  if(grovePart::part<1)raceway::markers();
  if(!shadowPass&&interaction::recording)interaction::scene[interaction::page(1)].begin();
+ if(stand::live&&gpu&&!shadowPass){stand::near();return;}
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
  if(!params[131]&&grovePart::part<1){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
  for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)if(grovePart::owns(4*i,0))pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
@@ -2940,6 +2951,14 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
 }
 #include "dragon.h"
 void explorers(){
+ for(int i=0;i<int(grove::garage::pieceRow[0])&&i<24;i++){
+  const float *q=grove::garage::pieceRow+1+20*i;
+  V center={X+q[1],Y+q[2],q[3]};
+  if(!visible(center,1.3f))continue;
+  LocalRig rig;space(center,0,1,root(sq(q[1])+sq(q[2])));
+  Supple soft;supple=false;
+  grove::garage::piece(pos(0,0,0),q);
+ }
  for(int i=0;i<grove::fleet.n&&i<12;i++){
   const float* car=grove::fleet.rig[i];
   V center={car[1],car[2],car[3]};
@@ -2967,7 +2986,8 @@ void explorers(){
   }
   auto kit=summits::kit[i];int tool=kit[0],armor=kit[1];
   grove::people::chosen=int(mx(0,mn(999,grove::people::faces[i])))%grove::people::Crew;
-  const auto &person=grove::people::crew[grove::people::chosen];grove::guestLivery=grove::people::wear(person);
+  grove::people::disguise(i+1);
+  const auto &person=grove::people::guise?grove::people::guise->look:grove::people::crew[grove::people::chosen];grove::guestLivery=grove::people::wear(person);
   V suit=rgb(person.coat),blue=rgb(person.trousers),boot=rgb(person.boots);
   float swing=sin1(T*12)*sm(0,5,q[4]);
   int style=grove::styleIndex(armor>>3);
@@ -3797,7 +3817,7 @@ API(visualPass) int visualPass(int id){
     weather::rain();
    }
    winter::flurry();break;
-  case 8: framewood::fittings::draw();if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
+  case 8: stand::retire(stand::moving);stand::part=stand::moving;framewood::fittings::draw();if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
   case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<vertexLimit-30000)grove::hands();break;
  }
  return count;
