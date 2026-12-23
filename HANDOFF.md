@@ -1,9 +1,20 @@
 # No Man’s Craft
 
-## Start here · Build 221
+## Start here · Build 223
 
 - From about 190 m up, the ground is coloured by overhead pages: 32 by 32 blocks of 1 to 16 m texels baked by `detailRows` in `source/overhead.h` from the close materials, real tree crowns and rooftops. `public/ground-detail.js` keeps them in one wrapped texture array, fills them inside a per-frame time budget and repaints only blocks touched by an edit or moving water. The mesh still supplies height and water. Before this, the ground above 1.2 km switched to generic dark forest sampled at 8 to 32 m vertices.
 - Full detail height in Settings (`perigee.detailHeight`, 500 to 4500 m, 2000 by default, 1000 on phones) sets `detailTop`, where building and tree models stop. It belongs to the computer, not the world file. The software renderer keeps its earlier building range, because its triangle budget is smaller. See `source/test-ground-detail.mjs`.
+
+## Build 222
+
+- The `crack` clip plays for every wood cut. It is built from axe hits and struck-log modes and stays below 4 kHz, because bright snapping recordings sounded like paper.
+
+## Build 221
+
+- The ground view fades into the globe between 6.05 and 8.2 km and used to take the suit with it. Tools vanished earlier, at 320 m. `alpine.suitLayer` now draws the explorer and held tool over the orbital view, using `suitLayer` in `source/earth.cpp` for a small transparent raster. It saves and restores the engine state it borrows, so the retained ground stays valid.
+- `flightGrip` and `leanGear` in `source/camp.h` keep a tool or torch in hand in the fast flight pose. They pose it upright, then turn it with the body. `trail.wield(true)` rests the tool when the ground is out of reach.
+- Fast dive in `forge.soar` closes a fixed share of the remaining height each second. Orbit takes about 9 seconds and the 340,000 km limit about 15. Crater sizes for ordinary dives are unchanged. See [suit checks](docs/testing.md#suit-in-space-and-fast-dives).
+- Zig 0.13.0 also comes from PyPI: `pip download ziglang==0.13.0 --no-deps`, unzip the wheel and set `ZIG` for `source/forge.sh`.
 
 ## Build 220
 
