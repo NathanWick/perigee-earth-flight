@@ -27,6 +27,10 @@ Then hold L3, or Shift + X, during a jump and during a long fall. Each should sl
 
 In a disposable world, park a truck side-on and hit it with another at about 40 km/h. It should roll and come to rest. Get in, hold steering to one side and drive away. Repeat with a controller and with Grapple suspension on, which should not roll. Walk up to a parked truck from each side and watch a nearby herd go round it.
 
+## Vehicle models
+
+`node source/test-vehicle-models.mjs` draws each parked vehicle through the real engine. It checks that the body stays inside the solid shape in `public/buggy.js`, touches the ground and drops small fittings with distance. In the game, walk around each vehicle, open the truck bed, steer, brake after dark and switch to first person. Check the submarine with headlamps and with Full light, and look at a rolled truck from below.
+
 ## Sound and loudness
 
 `node source/test-sounds.mjs` checks what plays, the recording index and the shape of the output ceiling. `node source/bench-loudness.mjs` needs Playwright. It renders the production mixer offline in Chromium for each effect, the ambient scenes and a deliberate pile-up of blasts, rifle fire and storm. It fails above -6 dBFS peak or -14 LUFS in any 400 ms. Add `--wav folder` to listen to the renders, or `--root folder` to measure another checkout.
