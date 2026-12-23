@@ -42,3 +42,40 @@ console.log('Far shelters',{seen,total,snapped})
 assert(seen>30,'the sweep passes shelters')
 // Only the centre line of a rounded stone may sit on the grid.
 assert(snapped<total*.05,'shelter corners were rounded to the planet grid')
+
+// Cracks, dust, furrows, chips and blasts share the same rule: a small shape
+// must not fall onto the two-metre grid of far chart coordinates.
+const X=20226180,Y=830286,events={
+ quake:()=>m.quake(1,1.3),
+ strike:()=>m.rockStrike(X,Y+3,c[21]+.5,.2,0),
+ furrow:()=>m.fieldEdit(X,Y+4,56,0),
+ sandstorm:()=>c.set([5,.9,X,Y+600,0],134),
+ tornado:()=>{m.twisterVolume(1);c.set([6,0,X,Y+60,0],134)},
+ meteor:()=>m.eventPose(1,X,Y+60,c[21],0,-.6,.8,8,1.2,0,0),
+ eruption:()=>m.eventPose(3,X,Y+60,c[21],0,-.6,.8,8,1.2,0,0),
+ chips:()=>{
+  const q=new Float64Array(m.memory.buffer,m.chips(),1152)
+  for(let i=0;i<10;i++)q.set([X+(i-5)*.3,Y+3,c[21]+.6,.3,i,1],i*6)
+  c[122]=10
+ }
+}
+function effect(start){
+ m.quake(0,0);m.rockStrike(0,0,0,-1,0);m.clearField();m.eventPose(0,0,0,0,0,0,0,0,0,0,0)
+ c[122]=0;c[134]=1
+ c.set([X,Y,1.72,30,0,-1,1.235,1,0,0,0,.26,.966,0,.966,-.26,0]);c[21]=m.walkHeight(X,Y)
+ start?.();m.prepareFrame(640,360,1,0)
+ let total=0,snapped=0
+ for(const pass of [4,5,6]){
+  const a=m.triangles()*3;m.visualPass(pass);const b=m.triangles()*3
+  const v=new Float32Array(m.memory.buffer,m.geometry(),b*4)
+  for(let k=a;k<b;k++){const e=(X+v[k*4])/2;total++;if(Math.abs(e-Math.round(e))<.001)snapped++}
+ }
+ return {total,snapped}
+}
+const quiet=effect()
+for(const [name,start] of Object.entries(events)){
+ const r=effect(start),added=r.total-quiet.total,flat=r.snapped-quiet.snapped
+ console.log(name,{added,flat})
+ assert(added>20,name+' is drawn')
+ assert(flat<added*.15,name+' fell onto the planet grid')
+}

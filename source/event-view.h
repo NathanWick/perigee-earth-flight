@@ -194,6 +194,7 @@ template<int fixedKind=0> void drawBody(const Body &body,bool fragment){
  V centre=body.centre,path=body.path;
  V up={0,0,1},fire=rgb(0xff9c34),core=rgb(0xfff9d6);
  float t=age;
+ Placed site;
  space(centre,0,1,0);fade=0;
  V origin=centre-modelTile;
  if(kind==2&&range>0&&body.carrier.y!=0){
