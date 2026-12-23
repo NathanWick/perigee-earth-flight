@@ -23,7 +23,7 @@ globalThis.fieldPhone=(()=>{
    if(!size)return
    raw+=size*16;indexed+=unique*16+size*4
    total++
-   if((i<6?spans:far)[i%6*2]<0)retained++
+   if((i<6?spans:far)[(i<6?i:i-6)*2]<0)retained++
   })
   if(!raw){mesh='';return}
   const delta=Math.round(100*(1-indexed/raw))

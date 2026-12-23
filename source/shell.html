@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=223">
+<link rel="stylesheet" href="./play.css?v=231">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
-<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=211"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=230">
+<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=231"><link rel="stylesheet" href="./workbench.css?v=206">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=231">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=223">
 <link rel="stylesheet" href="./god.css?v=220">
@@ -566,6 +566,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="231">
+   <h3>Smoother walking and flying</h3>
+   <p>The game now prepares the ground just ahead of you and refreshes forests a piece at a time, so there are fewer small hitches, most of all when climbing fast or flying over rivers and forests. The view keeps all of its detail.</p>
+   <p>On a slower computer, <b>Automatic graphics</b> brings trees and distant places a little nearer until play is smooth. Turn it off in Settings, under Graphics.</p>
+  </article>
   <article data-release="230">
    <h3>Doors that fit and open easily</h3>
    <p>Carry a new door up to a doorway you cut and it is built to that opening. Choose 90° to hang it from the other side.</p>
@@ -1635,6 +1640,10 @@
   <small id="petZocTip">How far you can go before pets follow. Slide right for more room to roam.</small>
  </div>
  <div class="rangeSetting">
+  <button id="autoGraphics" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="autoGraphicsTip">Automatic graphics · On</button>
+  <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
+ </div>
+ <div class="rangeSetting">
   <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
   <input id="renderDistance" data-setting-group="Graphics" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
   <small id="distanceTip">See farther. Longer views can slow the game.</small>
@@ -1741,7 +1750,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=211"></script>
-<script src="./boot.js?v=230"></script>
+<script src="./auto-graphics.js?v=231"></script>
+<script src="./boot.js?v=231"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -1751,10 +1761,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
 <script src="./universe.js?v=210"></script>
-<script src="./scene.js?v=193"></script>
+<script src="./scene.js?v=231"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
-<script src="./alpine.js?v=230"></script>
+<script src="./alpine.js?v=231"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=227"></script><script src="./field-audio.js?v=216"></script>
 <script src="./instruments.js?v=221"></script>
@@ -1787,14 +1797,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=230"></script>
 <script src="./controller.js?v=229"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=228"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=229"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=218"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=228"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=231"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=218"></script>
 <script src="./rest-shapes.js?v=224"></script><script src="./field-items.js?v=224"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=228"></script><script src="./buggy.js?v=228"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=209"></script>
 <script src="./wildlife-clock.js?v=198"></script>
-<script src="./quick-find.js?v=225"></script>
+<script src="./quick-find.js?v=231"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=199"></script>
@@ -1811,7 +1821,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./plumbing-art.js?v=171"></script>
 <script src="./water-gauge.js?v=176"></script>
 <script src="./phone-water.js?v=185"></script>
-<script src="./phone.js?v=195"></script>
+<script src="./phone.js?v=231"></script>
 </template>
 <script src="./account.js?v=218"></script>
 <script src="./world-vault.js?v=218" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>

@@ -12,7 +12,8 @@ struct Catalog {
   return {};
  }
 };
-Catalog scene[2]; // trees, ground props
+Catalog scene[2+grovePart::extra]; // trees, ground props, other forest parts
+int page(int k){return k==1&&grovePart::part>0?1+grovePart::part:k-1;}
 int kind;
 bool recording;
 float x,y;
@@ -29,7 +30,7 @@ struct Record {
  int k;float a,b;int start=count;
  ~Record(){
   if(!recording||start>=count||shadowPass||ab(a-X)>24||ab(b-Y)>24)return;
-  auto &layer=scene[k-1];
+  auto &layer=scene[page(k)];
   if(layer.size<384)layer.props[layer.size++]={a,b,{start-layer.base,count-layer.base}};
   if(!gpu&&kind==k&&a==x&&b==y)add(start,count);
  }
@@ -42,9 +43,12 @@ API(targetRanges) int* ranges(int batched){
   data[++n]=0;data[++n]=r.start;data[++n]=r.end-r.start;
  }
  if(kind>=1&&kind<=2){
-  auto &c=scene[kind-1];auto r=c.find(x,y);
+  int at=kind-1;auto r=scene[at].find(x,y);
+  // A tree belongs to one part. Its buffer follows the two borders.
+  if(kind==1&&grovePart::enabled)for(int i=2;i<2+grovePart::extra&&r.end<=r.start;i++)r=scene[at=i].find(x,y);
+  auto &c=scene[at];
   if(r.end>r.start){
-   data[++n]=batched?kind+3:0;
+   data[++n]=batched?(at>1?at+6:kind+3):0;
    data[++n]=r.start+(batched?0:c.base);
    data[++n]=r.end-r.start;
   }

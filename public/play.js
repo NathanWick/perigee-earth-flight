@@ -94,6 +94,15 @@ const playMenu=(()=>{
     try{localStorage.setItem(key,zone.value)}catch{}
    }
   }
+  const auto=$('autoGraphics'),graphics=earthBoot.state.graphics
+  if(auto&&graphics){
+   const display=()=>{
+    auto.setAttribute('aria-pressed',String(graphics.on))
+    auto.textContent='Automatic graphics · '+(graphics.on?'On':'Off')
+   }
+   auto.onclick=()=>{graphics.toggle();display()}
+   display()
+  }
   distanceSetting('renderDistance','distanceRead','range',200,
    pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
   distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')
