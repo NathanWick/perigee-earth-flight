@@ -1674,6 +1674,7 @@ const alpine=(()=>{
    if(now-began>7)return
    const end=now+2
    while(performance.now()<end&&m.warmTerrain(48,travel.east,travel.north,travel.rise)>0);
+   while(performance.now()<end&&m.warmBands?.(travel.east,travel.north,travel.rise));
   }
   return (w,h,p,x,y,layer,soil)=>{
    const began=performance.now()

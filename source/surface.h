@@ -168,6 +168,10 @@ void draw(){
    }
    nextPart=first;
   }else load[i]=staleness(i,b);
+  if(i==Land&&gpu){
+   if(terrainAhead::due())load[i]=mx(load[i],1);
+   else if(load[i]<1&&terrainAhead::waiting())load[i]=mn(load[i],.6f);
+  }
   float cost=load[i];
   if(cost>=1)urgent=true;
   if(cost>worst){worst=cost;next=i;}
@@ -218,7 +222,7 @@ void draw(){
   int start=count;
   switch(i){
    case Sky: sky();nightSky();break;
-   case Land: terrain(gpu);break;
+   case Land: terrain(gpu);terrainAhead::refreshed(age[Land],distance[Land]);break;
    case Blocks:
     if(panorama)guard=130;
     masonry();
