@@ -307,7 +307,7 @@ function vectorDrive(q,input,dt){
  let angle=0,power=sat(q.thrust||0)
  if(q.trip){angle=0}
  else if(idle){power=0;angle=pad*Math.PI/2}
- else if(input.cabinHold&&!q.auto&&!q.launch&&!q.homing){
+ else if((input.cabinHold||q.steady&&q.hold)&&!q.auto&&!q.launch&&!q.homing){
   angle=Math.PI/2
   power=Math.min(.8,.36*localGravity(q.body,q.h)/9.81)
  }
@@ -495,6 +495,10 @@ function ballistic(q,dt){
  if(q.h<=0&&solid(q.body)){touchDown(q);return}
  if(!solid(q.body)&&q.h<110000){q.h=110000;q.pos=mul(radial,R+q.h);q.vel=mul(q.nose,orbitalSpeed(q));q.v=length3(q.vel);q.coast=true}
 }
+// A ship holding station far above a world never quite stops. It keeps a
+// slow orbit-like drift, so the ground always slides past the windows. The
+// speed grows with height to look about the same from any of them.
+function highDrift(q){return smooth(60000,150000,q.h)*Math.min(30000,2600+.0045*q.h)}
 function mountStep(q,dt,input){
  if(q.departure){
   if(q.h>=25.9||input.lift<0||input.forward||input.side){
@@ -564,6 +568,11 @@ function mountStep(q,dt,input){
  if(!surface&&h<110000)vertical=Math.max(vertical,(110000-h)*.65)
  const active=!!(x||f||u||q.riseTo)
  if(x||f||u)q.launchHold=false
+ // Leaving the cabin hands over a moving ship. Any thrust, or any other
+ // command that ends the hold, gives the pilot ordinary flight again.
+ if(q.steady&&active)q.hold=false
+ if(!q.hold)q.steady=false
+ const keep=!!(input.cabinHold&&!input.adrift||q.steady),drift=!active&&(q.hold||q.launchHold)?highDrift(q):0
  // Cut thrust, not momentum. Only an explicit hold or landing
  // assist can request a station-keeping burn after powered flight.
  q.brake=0
@@ -607,8 +616,15 @@ function mountStep(q,dt,input){
  }
  // The unoccupied helm can hold the local velocity. Reuse the ordinary
  // swept terrain checks and transport the velocity as the horizon turns.
- if(input.cabinHold){
+ if(keep){
   along=dot(q.vel,q.nose);side=dot(q.vel,east);vz=dot(q.vel,old)
+  // Nobody is watching the ground. Level out of a descent above it.
+  vz=Math.max(vz,-1-h*.11)
+ }
+ if(drift&&!keep){
+  // Settle onto the drift from above, and pick it up gently from rest.
+  const now=dot(q.vel,q.nose)
+  along=now>drift?Math.max(drift,along):now+(drift-now)*(1-Math.exp(-dt*.4))
  }
  const bank=Math.max(-1,Math.min(1,turn*.8+(q.turnPulse||0)+.58*x))
  q.turnPulse=(q.turnPulse||0)*Math.exp(-10*dt)
