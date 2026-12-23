@@ -17,6 +17,12 @@ Vertex models[modelCapacity];
 bool enabled,collecting,baking,reduced;
 int species;
 bool personal(){return enabled&&params[128]&&!mapLens&&!surveyView;}
+// Standing trees nearby are drawn from these shared models. Both the model
+// and its turn come from the site, so a tree that has to be drawn on its own
+// (cut, falling, felled or a stump) can repeat them exactly.
+int variant(U id){return hash(id+583)%variants;}
+U model(int family){return hash(family+357);}
+float turn(U id){return rand1(id+10)*TAU;}
 API(walkGroups) int groupCount(){return groups;}
 API(walkModels) Vertex* modelsPtr(){return models;}
 API(walkLengths) int* lengths(){return length;}

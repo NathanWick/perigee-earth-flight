@@ -134,6 +134,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 - `node source/test-furniture.mjs` checks each moving part, independent use after damage, mid-motion removal, rigid movement, copies and reload.
 - `node source/test-doors.mjs` cuts doorways in log, plank, turned and post walls, hangs a door in each, works it from both sides without a careful aim, walks through, reloads and copies. In the game, cut a doorway on sloping ground, let the wall settle and check the door against both sides, then open it in first and third person while watching the glove.
 - `node source/test-timber.mjs` covers door and gate travel, timber processing and floating structures.
+- `node source/test-tree-pose.mjs` compares a standing tree with the mesh that replaces it at the first cut, in every species.
 - `node source/test-lift-tree.mjs` carries an untrimmed tree, puts it back, sets it down elsewhere, then trims and reloads it there. `node source/test-lift-rock.mjs` lifts a large and a small rock from the hillside, sets them down and reloads them.
 - `node source/test-pad.mjs` checks that the first dial can switch views and toggle sound, and that lingering over either command does nothing until confirmation.
 

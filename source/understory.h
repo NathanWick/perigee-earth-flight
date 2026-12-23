@@ -133,7 +133,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  }
  if(kind==1||kind==2||kind==7||kind==9){
   // Preserve saguaro arms and palm fans using their own model.
-  canopy(kind,t.x,t.y,z,w*footprint,d,id,false,1);
+  canopy(kind,t.x,t.y,z,w*footprint,d,id,false,1,id,0);
   return;
  }
  float detail=shadowPass?0:sm(.006f,.016f,scale);

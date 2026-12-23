@@ -9,7 +9,7 @@ API(enableWalkTrees) int enableWalkingModels(){
    int start=used;
    reduced=k>=families;
    species=(k%families)/variants;
-   pineModel(0,0,10,hash(k%families+357),0);
+   pineModel(0,0,10,model(k%families),0);
    length[k]=used-start;
   }
   reduced=baking=false;X=x;Y=y;h=height;
@@ -86,10 +86,10 @@ bool add(Fir t,U id,float z,float d,float cover){
  if(d<610)z=mix(z,groundAt(t.x,t.y),sm(610,395,d));
  float girth=grove::girth(t.x,t.y,t.h);
  if(!kind&&d<58)contact(t.x,t.y,.0493f*t.h*girth,.0408f*t.h*girth,d,z,rgb(0x35351b));
- int group=kind*variants+int(hash(id+583)%variants);
+ int group=kind*variants+variant(id);
  if(old>=families||(old<0&&d2>sq(radius)))group+=families;
  group=tier(group,radius,d2);
- entries[size++]={{{t.x,t.y,z},t.h*root(cover),leaf*(1.f/255),rand1(id+10)*TAU,
+ entries[size++]={{{t.x,t.y,z},t.h*root(cover),leaf*(1.f/255),turn(id),
                    variation::spread(id),girth,fog(root(d*d+sq(z-Z))),0},group,radius,grovePart::part};
  return true;
 }
