@@ -9,7 +9,7 @@ const habitat=(()=>{
   let im=new Image();im.src=url;await im.decode()
   if(url==='pines.webp')return im
   let c=document.createElement('canvas');c.width=im.width;c.height=im.height
-  const d=c.getContext('2d');d.drawImage(im,0,0)
+  const d=c.getContext('2d',{willReadFrequently:true});d.drawImage(im,0,0)
   let data=d.getImageData(0,0,c.width,c.height).data,result=new Uint8Array(data.length/4)
   for(let i=0;i<result.length;i++)result[i]=data[i*4]
   c.width=c.height=1

@@ -7,7 +7,7 @@ globalThis.worlds=(()=>{
  const title=()=>{by('worldLabel').textContent=globalThis.devWorld?'Dev · Temporary':vault.current.name}
  const status=text=>{by('worldMessage').textContent=text}
  const when=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Unsaved'
- const solo=()=>!globalThis.fieldSession&&loaded&&!suspended&&!room&&!switching
+ const solo=()=>!globalThis.fieldSession&&loaded&&!suspended&&!room&&!switching&&!globalThis.voyage?.waiting
  const error=e=>e.name==='QuotaExceededError'?'Storage full. Export a backup file now.':e.message||'Could not save your world.'
  function report(e){
   const message=error(e)
@@ -142,6 +142,7 @@ globalThis.worlds=(()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden)auto()})
  function pauseSolo(){
   if(suspended)return
+  globalThis.voyage?.drop()
   if(solo()){
    lastSolo=capture()
    vault.commit(lastSolo).then(saved,report)
@@ -158,6 +159,7 @@ globalThis.worlds=(()=>{
  // Finish every save, this device first, then close the world so that
  // nothing writes to it again while the page reloads.
  async function settle(){
+  globalThis.voyage?.drop()
   if(busy||switching)throw Error('The game is busy with another world.')
   if(solo()){
    const pending=save()
@@ -169,6 +171,7 @@ globalThis.worlds=(()=>{
  const actions=['saveWorld','freshWorld','copyWorld','renameWorld','importWorld','exportWorld','worldConfirm']
  let others=new Map(),deleting
  async function show(){
+  globalThis.voyage?.drop(true)
   const w=vault.current
   by('worldPrompt').hidden=true
   by('worldCurrent').textContent=w.name
@@ -208,7 +211,7 @@ globalThis.worlds=(()=>{
  }
  function go(id){
   vault.select(id);switching=true;clearTimeout(timer)
-  status('Opening world…');location.reload()
+  status('Opening world…');(globalThis.voyage?.page||globalThis).location.reload()
  }
  async function run(fn){
   if(busy||!solo())return
@@ -259,10 +262,10 @@ globalThis.worlds=(()=>{
  by('worldDev').onclick=()=>run(async()=>{
   if(!globalThis.devWorld)await save()
   const url=new URL(location.href);url.searchParams.set('dev','1');url.searchParams.delete('sandbox')
-  switching=true;location.assign(url)
+  switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
  })
  by('exitDev').onclick=()=>{
-  const url=new URL(location.href);url.searchParams.delete('dev');switching=true;location.assign(url)
+  const url=new URL(location.href);url.searchParams.delete('dev');switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
  }
  by('worldConfirm').onclick=()=>run(async()=>{
   if(mode==='delete'){await vault.remove(deleting.id,deleting.revision);await show();status('World deleted.');return}
@@ -301,7 +304,7 @@ globalThis.worlds=(()=>{
   try{
    await save()
    switching=true
-   location.assign(url)
+   ;(globalThis.voyage?.page||globalThis).location.assign(url)
   }catch(e){busy=false;switching=false;report(e)}
  }
  // Rebuild the renderer once per interplanetary arrival. Wait for the
@@ -313,10 +316,37 @@ globalThis.worlds=(()=>{
   try{
    await pending
    vault.carry()
-   await globalThis.voyage?.pack()
    if(intent)sessionStorage.setItem('perigee.arrival',JSON.stringify([vault.current.id,s.body,intent]))
-   location.reload()
-  }catch(e){switching=false;globalThis.voyage?.drop();report(e)}
+   ;(globalThis.voyage?.page||globalThis).location.reload()
+  }catch(e){switching=false;report(e)}
+ }
+ // A trip loads its planet in a second page (voyage.js). Save the arrival
+ // for that page to open, and write nothing here from then on.
+ let sealed=null
+ async function stage(arrived){
+  if(!solo()||busy)throw Error('The game is busy with another world.')
+  clearTimeout(timer);switching=true
+  try{
+   await globalThis.account?.hush()
+   if(!switching)throw Error('The trip was called off.')
+   const data=capture()
+   data.runtime.player=pilot(arrived)
+   sealed=data.entries
+   await vault.commit(data)
+   vault.carry()
+  }catch(e){unstage();throw e}
+ }
+ function unstage(){
+  if(!switching)return
+  switching=false;sealed=null
+  globalThis.account?.resume()
+  auto()
+ }
+ // Has anything the player carries changed since that save?
+ function outdated(){
+  fieldcraft.flush();trail.flush();companions.flush()
+  const now=vault.snapshot()
+  return [...new Set([...Object.keys(now),...Object.keys(sealed)])].some(k=>!vault.stays(k)&&now[k]!==sealed[k])
  }
  function onArrival(){
   let data
@@ -326,5 +356,5 @@ globalThis.worlds=(()=>{
   if(data[2]==='god')godMode.enter()
   if(data[2]==='exit')surfaceMode()
  }
- return {get solo(){return solo()},settle,traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ return {get solo(){return solo()},settle,traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,stage,unstage,outdated,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()
