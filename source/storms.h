@@ -240,16 +240,19 @@ void grit(){
  float a=params[138],f=force(),t=now();
  V wind={-sin1(a),-cos1(a),0};
  auto wrap=[](float v){return v-24*fl((v+12)/24);};
+ // Stay within one tile and measure from the eye, so far addresses keep
+ // their centimetres.
+ const float tileX=X-24*fl(X/24),tileY=Y-24*fl(Y/24);
+ auto seen=[](V d){return projectRay(geographic(d-cameraTail));};
  int n=int((900+1500*f)*k*(frontVolume?1:.4f));
  for(int i=0;i<n;i++){
   U id=hash(i+7717);
   float pace=9+10*f+6*rand1(id+4);
-  float x=wrap(24*rand1(id+1)+wind.x*pace*t-X),y=wrap(24*rand1(id+2)+wind.y*pace*t-Y);
+  float x=wrap(24*rand1(id+1)+wind.x*pace*t-tileX),y=wrap(24*rand1(id+2)+wind.y*pace*t-tileY);
   // Only sand in front of the eye needs a place on the ground.
-  if(toCam({X+x,Y+y,Z}).z<-2)continue;
+  if(seen({x,y,0}).z<-2)continue;
   float low=rand1(id+3);low*=low;
-  V at={X+x,Y+y,0};at.z=elevation(at.x,at.y)+.04f+5*low+.18f*sin1(t*3+i);
-  V v=toCam(at);
+  V v=seen({x,y,elevation(X+x,Y+y)-Z+.04f+5*low+.18f*sin1(t*3+i)});
   if(v.z<.7f||ab(v.x)>v.z*aspect||ab(v.y)>v.z*viewScale)continue;
   float r=(.006f+.010f*rand1(id+6))*sm(.7f,2.4f,v.z)*sm(12,8,v.z);
   V w=projectRay(wind)*(.16f+.30f*rand1(id+5));
@@ -286,7 +289,7 @@ void haboob(){
     float v=j/12.f,z=rise*v;
     float lobe=noise(u*.021f+sheet*5,z*.026f-t*.10f),puff=noise(u*.061f,z*.07f-t*.19f+sheet*7);
     float bulge=(lobe-.5f)*30+(puff-.5f)*10-54*sq(sq(v))-9*sm(.3f,0,v);
-    V p=foot+r*u+f*(sheet*44-bulge)+V{0,0,z-26*(1-v)};
+    V p=foot+r*(u+(lobe-.5f)*24)+f*(sheet*44-bulge)+V{0,0,z-26*(1-v)};
     float lit=(.24f+.5f*v)*(.72f+.4f*glow)+.62f*(lobe-.42f)+.42f*(puff-.45f);
     V col=mix(rgb(0x6d3f24),rgb(0xf4c890),sat(lit))*day;
     float away=root(sq(p.x-(X-modelTile.x))+sq(p.y-(Y-modelTile.y)));

@@ -1,0 +1,33 @@
+/* One quiet card under the Menu button. It never takes a click from the
+   world, except on its own two buttons. */
+#lessonCard{position:fixed;z-index:4;top:max(74px,calc(env(safe-area-inset-top) + 74px));right:var(--edge);width:min(300px,42vw);box-sizing:border-box;padding:13px 15px 11px;border:var(--line);border-left:3px solid #ffe98f;border-radius:14px;background:#061421e0;color:#f2fbff;font:500 15px/1.5 Inter,system-ui,sans-serif;pointer-events:none;text-align:left}
+/* Gardening and God mode keep their wheels on the right. */
+#lessonCard[data-low]{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 92px);width:min(380px,40vw)}
+body.god-view #lessonCard[data-low]{top:168px;bottom:auto;left:max(7px,env(safe-area-inset-left));transform:none;width:min(300px,42vw)}
+#lessonCard[hidden]{display:none}
+#lessonCard strong{display:block;font:700 13px/1.2 Space,Inter,sans-serif;color:#ffe98f}
+#lessonCard i{display:flex;gap:4px;margin:8px 0 0}
+#lessonCard i:empty{display:none}
+#lessonCard i b{flex:1;height:3px;border-radius:2px;background:#ffffff30}
+#lessonCard i b[aria-current]{background:#ffe98f90}
+#lessonCard i b[data-on=true]{background:#83f6c4}
+#lessonCard p{margin:9px 0 0;color:#f2fbff;opacity:1;text-wrap:pretty}
+#lessonCard kbd{display:inline-block;padding:0 7px;margin:0 1px;border:1px solid #bdeeff70;border-radius:6px;background:#12374d;color:#fff;font:600 13px/1.5 Inter,sans-serif;white-space:nowrap}
+#lessonCard small{display:block;margin-top:8px;font:500 13px/1.5 Inter,sans-serif;color:#ffcf9a}
+#lessonCard small[hidden],#lessonCard .lessonWay[hidden]{display:none}
+#lessonCard .lessonWay{display:flex;align-items:center;gap:8px;margin-top:8px;font:600 14px Space,Inter,sans-serif;color:#83f6c4}
+#lessonCard .lessonWay svg{width:22px;height:22px}
+#lessonCard footer{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:10px;font:500 12px/1.5 Inter,sans-serif;color:#b9d3df}
+#lessonCard footer span{flex:1 1 100%}
+#lessonCard footer span:empty{display:none}
+#lessonCard footer kbd{font-size:11px;padding:0 5px}
+#lessonCard footer button{pointer-events:auto;min-height:32px;padding:4px 12px;border:1px solid #bdeeff40;border-radius:9px;background:#0d2a3b;color:#eafaff;font:600 13px Inter,sans-serif;cursor:pointer}
+#lessonCard footer button[hidden]{display:none}
+#lessonCard:is([data-state=tick],[data-state=done]){border-left-color:#83f6c4}
+#lessonCard[data-state=tick] p::before{content:"✓ ";color:#83f6c4;font-weight:700}
+#lessonCard[data-state=done] strong::before{content:"✓ ";color:#83f6c4}
+/* With a controller the buttons are out of reach. The wheel has both. */
+body.gamepad #lessonCard footer button{display:none}
+body:has(:is(#padWheel:not([hidden]),dialog[open])) #lessonCard,#lessonCard[data-veiled]{visibility:hidden}
+@media(max-width:670px){#lessonCard{width:min(204px,52vw);font-size:14px;padding:10px 12px}}
+@media(max-height:480px){#lessonCard{top:62px;width:min(250px,34vw);font-size:13px;line-height:1.4;padding:9px 11px}#lessonCard footer{margin-top:7px}}

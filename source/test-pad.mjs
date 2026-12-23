@@ -228,10 +228,20 @@ step(2,6);step(2);step()
 assert.deepEqual(events.splice(0),['lift','Slash'],'LT lifts a joined build once, X + LT changes cut scope')
 kit.canStack=kit.canCopyOne=true
 tap(12);step(2,12);step(2);step()
-assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one log of a joined build, X + Up copies the selected scope')
+assert.deepEqual(events.splice(0),['copyOne','copyAll'],'Up copies one log of a joined build, X + Up copies all of it')
 kit.canStack=false
 tap(12);step(2,12);step(2);step()
-assert.deepEqual(events.splice(0),['copyOne','KeyC'],'Up copies one upright or board that has no stack')
+assert.deepEqual(events.splice(0),['copyOne','copyAll'],'Up copies one upright or board that has no stack')
+// Hold Up: the copy in hand grows to the whole group, once.
+kit.beamKey=k=>{events.push(k);kit.placing=true;return true}
+kit.padBuild=k=>events.push(k)
+for(let i=0;i<30;i++)step(12)
+step();assert.deepEqual(events.splice(0),['copyOne','copyAll'],'holding Up copies the group')
+kit.placing=false
+step(12);step(12);step(12,7);for(let i=0;i<30;i++)step(12)
+step();assert.deepEqual(events.splice(0),['copyOne','place'],'placing during the hold keeps the single copy')
+kit.placing=false
+kit.beamKey=k=>events.push(k);delete kit.padBuild
 delete kit.canStack;delete kit.canCopyOne
 delete kit.moveGroupSize;delete kit.beamKey;delete game.trail.axe
 padDevice.axes.fill(0);step()
@@ -392,7 +402,7 @@ function testRing(ship){
  const linked=!!globalThis.fixDesk?.linked
  step(4,5);game.step(t+=1010)
  const main=visible(),found=[]
- assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','gear','speed']),'pilot','view','soundKey',...(linked?['fix']:[]),'nav'])
+ assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','learn','gear','speed']),'pilot','view','soundKey',...(linked?['fix']:[]),'nav'])
  const geometry=()=>visible().map(item=>[item.style.left,item.style.top,item.style.width,item.style.height])
  const before=geometry()
  for(const parent of main){
@@ -448,7 +458,7 @@ function testRing(ship){
  const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined&&(i.dataset.action!=='fix'||linked))
  assert.equal(found.includes('roadster'),!ship)
  assert.equal(found.includes('submarine'),!ship)
- assert.equal(found.length,(ship?56:58)+(linked?1:0))
+ assert.equal(found.length,(ship?56:59)+(linked?1:0))
  assert(found.includes('fieldGuide')&&found.includes('equipment'))
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
  point(action(ship?'groupPilot':'groupWarp'));confirm()

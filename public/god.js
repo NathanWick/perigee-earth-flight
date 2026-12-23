@@ -676,6 +676,7 @@ globalThis.godMode=(()=>{
   const m=alpine.hydro(),id=forge.godEdit(x,y,r,44+tool,tool===2?forge.mapGrade.cm:null)
   if(!id)return readout('No change here · Try a different site or size')
   undoIds.push(id);invalidate()
+  globalThis.lessons?.mark('god')
   if(!reduced){
    if(impacts.size>=12)impacts.delete(impacts.keys().next().value)
    impacts.set(id,{x,y,r,tool,start:effectTime(),wet:m.waterDepth(x,y)>.04})
@@ -694,6 +695,7 @@ globalThis.godMode=(()=>{
  function record(id,cast){
   if(!pose)return
   undoIds.push(id);castOf.set(id,cast);invalidate()
+  globalThis.lessons?.mark('god')
  }
  function lookout(){
   if(!pose||transition||!editing||placesOpen||dial()||tool!==6||globalThis.worldEvents?.locked)return
@@ -1670,5 +1672,5 @@ globalThis.godMode=(()=>{
   ctx.restore()
  }
  setReveal(reveal)
- return {guide,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
+ return {guide,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get armed(){return !!pose&&editing&&!transition&&!dial()},get camera(){return pose}}
 })()

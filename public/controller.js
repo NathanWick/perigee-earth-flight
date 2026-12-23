@@ -74,7 +74,7 @@ const pad=(()=>{
   }
   return {x,y,look,pitch,lift:buildTap.climbing?1:0,boost:running,quick:false}
  }
- let utilityTap=false,shapeTap=false
+ let utilityTap=false,shapeTap=false,copyHold=null
  let divePress=null,diving=false
  let running=false,owner=null,travelMode='',raking=false,rotating=false,lastPoll=0,airButton=null
  function releaseTrigger(released=false){globalThis.garden?.release?.('pad');if(typeof trail!=='undefined')trail.stopBeam?.('pad',released);if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pad')}
@@ -147,10 +147,11 @@ const pad=(()=>{
  }
  // Delay single shoulder taps until release. Once the buttons overlap
  // neither release can change the equipped tool, even on an early cancel.
- const kinds={warp:'Teleport',nav:'Travel',craft:'Building',gear:'On foot',viewKey:'Camera',fix:'Fix request',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
+ const kinds={warp:'Teleport',nav:'Travel',craft:'Building',learn:'Lessons',gear:'On foot',viewKey:'Camera',fix:'Fix request',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
  function wheelAction({action,kind}){
   if(action==='cabin')return globalThis.shipCabin?.toggle()
   if(action==='fix')return globalThis.fixDesk?.open()
+  if(action==='lessons')return globalThis.lessons?.open()
   if(action==='phone')return globalThis.fieldPhone?.toggle()
   if(action==='pocket')return trail.select(16)
   if(globalThis.shipCabin?.active){
@@ -316,7 +317,7 @@ const pad=(()=>{
    if(item.dataset.action==='fix'&&!globalThis.fixDesk?.linked){item.hidden=true;return false}
    item.dataset.favorite=String(favorite.includes(item)||group(item)&&favorite.some(b=>b.dataset.kind===item.dataset.kind&&b.dataset.action!=='god'))
    const {kind,flight,walk}=item.dataset
-   const main=group(item)||['craft','gear','viewKey','soundKey','fix'].includes(kind)||item.dataset.action==='god'
+   const main=group(item)||['craft','learn','gear','viewKey','soundKey','fix'].includes(kind)||item.dataset.action==='god'
    item.hidden=(s.walk?flight!==undefined:walk!==undefined)||(page?main||kind!==page:!main)
    return !item.hidden
   })
@@ -1004,6 +1005,11 @@ const pad=(()=>{
     // Keep climbing if the flight button was already held on pickup.
     const heldLift=(s.wings||s.swim)&&!pressed[0]&&!pressed[1]?+btn[0]-btn[1]:0
     const motion={x,y,look,pitch,lift:heldLift,boost:running,quick:false}
+    const copyKey=kit.moveGroupSize?kit.canCopyOne&&!utility?'copyOne':'copyAll':kit.canStack?'ArrowUp':'KeyC'
+    // Tap Up for one log. Keep holding for the whole group. Any other
+    // button means the single copy is already in use.
+    if(copyHold&&(!btn[12]||!placing||pressed.some(Boolean)))copyHold=null
+    if(copyHold&&now-copyHold.at>=400){copyHold=null;kit.beamKey('copyAll');return motion}
     if(!placing&&kit.sawActive&&(pressed[11]||pressed[14]||pressed[15])&&!btn[6]&&!btn[2]){
      kit.sawKey(pressed[11]?'next':pressed[14]?'less':'more')
      return motion
@@ -1122,7 +1128,8 @@ const pad=(()=>{
     }else if(pressed[10]&&!btn[2]&&kit.target?.wood&&!kit.target.wood.group&&kit.beamKey?.('KeyG'))return
     else if(pressed[6]&&!(typeof trail!=='undefined'&&trail.rifle)&&kit.target?.wood?.group&&kit.beamKey?.('Slash'))return motion
     else if(pressed[13]&&(kit.target?.wood?.group||kit.canOpenWall)){kit.padBuild('house');return motion}
-    else if(pressed[12]&&kit.beamKey?.(kit.moveGroupSize?utility||!kit.canCopyOne?'KeyC':'copyOne':kit.canStack?'ArrowUp':'KeyC')){
+    else if(pressed[12]&&kit.beamKey?.(copyKey)){
+     if(copyKey==='copyOne'){copyHold={at:now};stepKey=-1}
      if(pressed[7]&&kit.stacking&&kit.placing)kit.padBuild('place')
      return motion
     }

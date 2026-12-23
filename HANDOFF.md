@@ -1,8 +1,25 @@
 # No Man’s Craft
 
-## Start here · Build 247
+## Start here · Build 250
+
+- `public/haboob.js` draws the haboob as a volume from `weather::Front` (`source/storms.h`). A small picture keeps the running total of dust at four distances per ray. The full picture reads the scene's depth, copied from the visible buffer once a frame, and blends between them, so scenery sinks into the dust by distance. While it is on, `dustDensity` is zero: retained scenery is painted in clear air. If the depth cannot be copied, or without WebGL, `haboob()` draws plain sheets and dust stays in the haze.
+- `dustFront` in `public/alpine.js` raises, sinks and roofs the storm. God mode gets a thinner one. `weather::dust()` now depends on where the player stands relative to the front, so walking out of it clears the air. Both storm passes share `stormKit` in `public/twister.js`. Run `node source/test-haboob.mjs`.
+
+## Build 248
+
+- `public/lessons.js` holds eleven hands-on lessons. Each step has text, a `done` check and an optional tip. Controls are written `{controller|keyboard|touch}`. The card only watches: game code reports actions with one optional call, `globalThis.lessons?.mark('place',…)`, and everything else is read from live state (`fieldcraft.building` is new for this).
+- Lessons open from the quick wheel and Menu › On foot, never by themselves. A device that has never seen them gets one short notice. Progress is `perigee.lessons` in this browser only, outside every world save.
+- When a control or a building step changes, change its lesson too. `source/test-lessons.mjs` plays every lesson against a stand-in game.
+- Keyboard H does what D-pad up and down do on a wall: square, then doorway, window and roof.
+
+## Build 247
 
 - Anything drawn at its own chart address opens `Placed` (`source/earth.cpp`) before its first corner, and takes heights along a small shape from `seatHeight`. Cracks, sandstorms, tornado debris, blasts, chips and tilled rows now do. `chips` is a Float64Array, so their positions stay exact far out. Run `node source/test-shelter-shape.mjs`.
+
+## Build 246
+
+- Copying joined wood on a controller: D-pad up starts `copyOne` at once, and holding it for 0.4 s sends `copyAll`, which swaps the single copy in hand for its whole group (`copyHold` in `controller.js`). X + Up sends `copyAll` directly. Both ignore the axe's Cut one or Cut all setting; C on the keyboard still follows it. Run `node source/test-pad.mjs` and `node source/test-houses.mjs`.
+
 ## Build 245
 
 - Which site the city takes in a room: `civic.invite` writes the host's farms and city site into digit 16 of a new room key (c, 7, d or e). Any other room is older than the city. The server marks edits from before it opened (`early` in `worker/session.js`), `civic.heed` counts how many each site would cover (`metro.occupied`), and `forge.receive` replays the journal if the city has to move. Every visitor counts the same edits, so all agree. No room data is changed. A new kind of edit that places something needs a line in `footprint` in `public/metro.js`. Run `node source/test-older-rooms.mjs`.
@@ -261,7 +278,7 @@
 - Use the bottom-left control dock for in-play actions. Timber selection, placement, binding, terrain tools and water mode share the same space above the optional shortcut guide. Check short screens with scrolling, switching tools, and the guide turned off.
 - The weather card, Earth Map and date-jump indicator show moving water. Solo play lists bearings, distances and coordinates. The map measures from its centre. Surface releases keep their origins through save and reload. Mixed flows have a representative source. Untagged water, including older saves, uses an active location.
 - Flood transport caches static supports and neighbouring patches. Pool balancing visits current members in the original order. Time jumps use idle browser time and bounded frame work. The 30 Hz exchanges, absorption rules and water ledger are unchanged. See [Water QA](WATER_QA.md) for the release and time-jump checks.
-- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or Square + Up (X + Up) copies that scope. D-pad up copies and stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
+- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C copies that scope. Tap D-pad up for one log, hold it or use Square + Up (X + Up) for the group. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
 
 ## Build 205
 
