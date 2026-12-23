@@ -66,7 +66,7 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
 
 // The camera shake is a view, never a movement, and it always ends.
 {
- const buzzes=[],$=()=>({classList:{toggle(){}},dataset:{}})
+ const buzzes=[],lit=[],$=()=>({classList:{toggle(){}},dataset:{}})
  const controls={},get=id=>controls[id]??=$(),s={walk:true,rain:0,jump:0}
  let here=[415,-1250]
  globalThis.atmosphere=globalThis.wildfire=undefined
@@ -75,8 +75,8 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
  const api=Function('ctx','s','$','alpine','motionFx','trail','forge','fieldcraft',`
   const W=800,H=600,pointInView=()=>[400,300,1];let firstPerson=false,room='',ac
   function trailSound(){} function notify(t){throw Error(t)}
-  ${js('world-events')};return globalThis.worldEvents`)({save(){},restore(){},fillRect(){},createRadialGradient:()=>({addColorStop(){}})},s,get,
-  {height:()=>m.terrainLevel(...here),local:()=>here,hydro:()=>m},{epicentre(){}},{eventHit(){}},{godEdit:()=>1},{timberNear:()=>false})
+  ${js('world-events')};return globalThis.worldEvents`)({save(){},restore(){},fillRect(){lit.push(this.globalAlpha)},createRadialGradient:()=>({addColorStop(){}})},s,get,
+  {height:()=>m.terrainLevel(...here),local:()=>here,hydro:()=>m,blastVolumes:true},{epicentre(){}},{eventHit(){}},{godEdit:()=>1},{timberNear:()=>false})
  const tilt=()=>{const p={walk:true,basis:[[1,0,0],[0,0,1],[0,1,0]]};api.kick(p)
   for(const v of p.basis)assert(Math.abs(Math.hypot(...v)-1)<1e-9)
   return Math.acos(Math.min(1,p.basis[2][1]))}
@@ -92,6 +92,11 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
  assert(late>early*2&&late<.09,'the front is the stronger, within five degrees: '+late)
  assert.equal(buzzes.filter(b=>!b[1]).length,1)
  watch(9);assert.equal(tilt(),0,'steady again')
+ // An asteroid turns to light on contact too, weaker than a bomb.
+ api.stop();api.setup(true);api.select(0);here=[415,-300];api.pick([415,0],assert.fail,()=>{});api.pick(here,assert.fail,()=>{});api.arrival()
+ for(let i=0;i<9000&&!(api.blasts()[0]?.time>=0);i++)api.step(s,1/60)
+ lit.length=0;api.exposure({walk:true,h:1.72,basis:[null,null,[0,1,0]]})
+ assert(lit[0]>.2&&lit[0]<.85,'impact flash '+lit[0]);here=[415,-1250]
  get('eventFlash').onclick();launch();assert.equal(watch(26),0,'Soft flash keeps the view still')
  assert.equal(buzzes.length,0,'and the controller')
  get('eventFlash').onclick();launch();assert(watch(26)>.01,'and the setting turns back')

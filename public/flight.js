@@ -1268,7 +1268,7 @@ function startAudio(){
   blastFilter=ac.createBiquadFilter();blastFilter.type='lowpass';blastFilter.frequency.value=16000
   blastMaster=ac.createGain();blastMaster.gain.value=0
   blastBus.connect(blastFilter);blastFilter.connect(blastMaster)
-  const squeeze=compress(-16,8,4,.03,.35),force=ac.createGain();force.gain.value=.44
+  const squeeze=compress(-16,8,4,.03,.35),force=ac.createGain();force.gain.value=.38
   blastMaster.connect(squeeze);squeeze.connect(force);force.connect(ceiling)
   suitFilter=filter(fxBus,16000)
   // One short, damped first reflection of local sounds under a rock ceiling.

@@ -49,7 +49,7 @@ globalThis.atmosphere=(()=>{
   const r=c.r0+age*(c.kind==='ocean'?5:(2+c.power*1.7)*(c.kind==='fallout'?1.65:c.kind==='smoke'?1.35:1))*(1-.38*f)
   // A burst cloud keeps climbing where its first minutes left off (blast.js).
   const burst=c.kind==='fallout'&&!c.loft
-  const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:burst?Math.min(24000,13200*(c.r0/1375)**.7):2450
+  const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:burst?Math.min(24000,Math.max(4800,13200*(c.r0/1375)**.7)):2450
   const z=c.z0+lift*(1-Math.exp(-age/(burst?85:56)))*(1-.32*f*f)
   let x=c.x0+c.vx*age,lat=home+(c.y0+c.vy*age)/R
   if(Math.abs(lat)>pole){lat=Math.sign(lat)*(Math.PI-Math.abs(lat));x+=turn/2}

@@ -1017,7 +1017,7 @@ globalThis.worldEvents=(()=>{
     const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
     const forward=p.basis[2],m=alpine.hydro()
     let light=main.light={power:0}
-    for(const q of [main,...main.children]){
+    for(const q of [main,...main.children||[]]){
      const e=q.x-x,n=q.y-y,h=q.z+.08*q.r-z
      const dist=Math.max(1,Math.hypot(e,n,h))
      const bearing=(forward[0]*e+forward[1]*n+forward[2]*h)/dist
@@ -1081,7 +1081,7 @@ globalThis.worldEvents=(()=>{
    bin.depth=Math.min(bin.depth??Infinity,depth)
    bin.sprites.push(color,a,b,span,opacity)
   }
-  for(const q of [main,...main.children]){
+  for(const q of [main,...main.children||[]]){
    const R=q.front,e=q.x-x,n=q.y-y,u=q.z-z,d=Math.hypot(e,n,u)
    const age=R-d
    if(age>Math.max(140,.16*d))continue
