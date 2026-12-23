@@ -23,6 +23,7 @@ globalThis.shipCabin=(()=>{
   if(!touch)return
   touch.textContent=inside?'Pilot':'Cabin'
   viewTouch.hidden=!inside
+  $('touch').classList?.toggle('aboard',inside)
   $('ascend').textContent=inside?'Scan':'Up'
   $('descend').textContent=inside?'Hover':'Down'
  }
