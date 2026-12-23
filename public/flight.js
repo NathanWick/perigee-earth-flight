@@ -949,7 +949,9 @@ function loop(timestamp){
 // long task in this very frame. Coalesce an early input draw and the
 // scheduled draw into at most one update per browser display opportunity.
 function reportFrame(source,elapsed){
- if(typeof pacing!=='undefined')pacing.sample(performance.now(),elapsed+extraWork,source||earlyScene)
+ const now=performance.now()
+ if(typeof pacing!=='undefined')pacing.sample(now,elapsed+extraWork,source||earlyScene)
+ if(source||earlyScene)globalThis.fpsCounter?.frame(now)
  earlyScene=null;extraWork=0
 }
 function tick(t,early=false){
@@ -960,7 +962,9 @@ function tick(t,early=false){
   if(!paused){
    const start=performance.now()
    godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
-   globalThis.eventWatch?.sample(t,performance.now()-start)
+   const now=performance.now()
+   globalThis.eventWatch?.sample(t,now-start)
+   globalThis.fpsCounter?.frame(now)
   }
   return
  }
@@ -977,7 +981,10 @@ function tick(t,early=false){
   const browsing=panel==='chartPanel'&&!travelling
   // The still map pauses scene sampling. Count rendered travel frames
   // so the entire trip isn't reported as one stall.
-  if(browsing&&!staticMap&&typeof pacing!=='undefined')pacing.invalidate()
+  if(browsing&&!staticMap){
+   if(typeof pacing!=='undefined')pacing.invalidate()
+   globalThis.fpsCounter?.reset()
+  }
   staticMap=browsing
   if(browsing||travelling){
    updateAudio(null,true)
@@ -1600,6 +1607,7 @@ function menu(v,help=false,keep=false){
 }
 let settingsReturn=null
 function setPaused(v){
+ globalThis.fpsCounter?.reset()
  if(typeof pacing!=='undefined')pacing.invalidate()
  if(typeof costScope!=='undefined')costScope.invalidate()
  paused=v;lastTime=performance.now();earlyScene=null;extraWork=0
@@ -1836,14 +1844,16 @@ function setForecast(index){
  notify(forecasts[s.climate]+(index>=3?'  ·  Level '+stormLevel(s,index):''))
  $('padWeather').textContent=forecasts[s.climate]
 }
-// A chosen haboob ends by itself. The sky then changes on its own again.
-function haboobPassed(){
- haboobPath.passed=weatherTime(s)
+// A chosen haboob or tornado ends by itself. The sky then changes on its
+// own again.
+function stormPassed(kind){
+ if(kind===6)twisterPath.passed=weatherTime(s)
+ else haboobPath.passed=weatherTime(s)
  s.climate=0;s.storm=null
  if(skyRules.calm)return
  $('weather').title='Weather · '+forecasts[0]+' (B)'
  $('padWeather').textContent=forecasts[0]
- notify('The haboob has blown itself out')
+ notify(kind===6?'The tornado has lifted':'The haboob has blown itself out')
 }
 $('padWeather').onclick=$('weather').onclick=changeWeather
 $('climb').onclick=orbitAssist

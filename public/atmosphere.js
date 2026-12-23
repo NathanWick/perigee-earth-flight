@@ -26,11 +26,28 @@ globalThis.atmosphere=(()=>{
    v.caps.every(c=>[c.amount,c.r,c.z,c.at].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)&&
    v.flows.every(c=>[c.amount,c.r,c.start].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)
  }
- let a=fresh(),dirty=false,savedAt=0,lastTime=null,loaded=false,visible=0,published=null
+ let a=fresh(),dirty=false,savedAt=0,lastTime=null,loaded=false,visible=0,published=null,ashNext=0
  function load(){
   if(loaded)return
   loaded=true
-  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time}}catch{}
+  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time;shorten()}}catch{}
+ }
+ // Seconds on the world clock, so a faster clock clears the sky sooner.
+ // Smoke from a bush is gone in under a minute and a half, a forest fire in
+ // seven minutes and a great eruption in nine.
+ const dry=kind=>kind==='smoke'||kind==='ash'||kind==='fallout',dryLimit=12,fillLimit=1.2e6
+ function lifetime(kind,g){
+  return kind==='ocean'?16000:kind==='front'?1750:kind==='tornado'?480:
+   kind==='ash'?240+60*g:kind==='fallout'?150+60*g:75+75*g
+ }
+ // Older worlds kept smoke for up to two hours. Hold it to today's limit.
+ function shorten(){
+  a.clouds=a.clouds.filter(c=>{
+   if(!c.loft)c.life=Math.min(c.life,lifetime(c.kind,c.power))
+   if(c.age<c.life)return true
+   finish(c);dirty=true
+   return false
+  })
  }
  function save(){
   if(!dirty||shared()||globalThis.fieldSession)return
@@ -64,12 +81,16 @@ globalThis.atmosphere=(()=>{
   start??=a.time
   const ocean=kind==='ocean',front=kind==='front',tornado=kind==='tornado',steam=wet&&kind==='fallout'
   const g=Math.max(kind==='smoke'?.05:1,Math.min(5,power)),[vx,vy]=wind(x,y,start),speed=Math.hypot(vx,vy)
-  // Seconds on the world clock. A small burn clears in ~16 minutes.
-  // Forest-scale smoke and eruption debris stay aloft for over an hour.
-  const life=ocean?16000:front?1750:tornado?1100:kind==='ash'?6900:
-   kind==='fallout'?650+300*g:950*g+Math.max(0,g-3)*475
+  const life=lifetime(kind,g)
   const mass=(ocean?48+speed*5:front?58:tornado?112:steam?41:0)*g
   const dust=(kind==='smoke'?36:kind==='ash'?235:kind==='fallout'?153:tornado?12:0)*g
+  // Each dry plume is drawn as many soft cards. Release the one closest to
+  // its end before the sky holds more than it can draw in time.
+  const plumes=dry(kind)?a.clouds.filter(c=>dry(c.kind)&&!c.loft):[]
+  if(plumes.length>=dryLimit){
+   const worn=plumes.reduce((p,c)=>(start-c.start)/c.life>(start-p.start)/p.life?c:p)
+   finish(worn);a.clouds.splice(a.clouds.indexOf(worn),1)
+  }
   if(a.clouds.length>=48){
    let k=a.clouds.findIndex(c=>c.kind==='ocean')
    if(k<0){if(ocean)return;k=0}
@@ -279,7 +300,12 @@ globalThis.atmosphere=(()=>{
    flow.set([c.x,c.y,c.r,Math.min(.32,3*c.amount/(Math.PI*c.r*c.r))*4*f*(1-f)],4*i)
   })
   m.publishWeather(a.caps.length,a.flows.length)
-  if(m.ashPort){
+  // New ash redraws the ground out to the horizon. While a plume is still
+  // falling, lay it down in a few batches, and the rest when it has cleared.
+  const real=typeof performance==='undefined'?0:performance.now()
+  const falling=a.clouds.some(c=>c.kind==='ash'&&!c.loft)
+  if(m.ashPort&&!(falling&&real<ashNext)){
+   if(falling)ashNext=real+120000
    const film=new Float32Array(m.memory.buffer,m.ashPort(),256)
    a.deposits.forEach((c,i)=>film.set([c.x,c.y,c.r,c.opacity],4*i))
    m.publishAsh(a.deposits.length)
@@ -508,11 +534,15 @@ globalThis.atmosphere=(()=>{
    const tower=c.family?.startsWith('Cumulonimbus')
    const flat=vertical+(1-vertical)*Math.min(1,2400/r)
    for(let i=0;i<count;i++){
+    // A dry plume breaks into wisps. Each card has its own end, so an old
+    // plume also costs less to draw.
+    const wisp=wet||c.loft?1:smooth(1,.72,life+.5*rand(3*i+c.id)*smooth(.3,.8,life))
+    if(wisp<.02)continue
     const phi=i*2.4+c.id,rad=r*Math.sqrt((i+.5)/count)
     const dz=(rand(i+c.id)-(tower?.1:.24))*(tower?Math.min(8700,r*1.8):Math.min(.67*r,1900))
     const drift=(.22*age)*(rad/r-.6)
     const u=x+1.1*rad*Math.cos(phi)+c.vx*drift,v=y+.68*rad*Math.sin(phi)+c.vy*drift
-    card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*(.51+.48*rand(i+1)),flat)
+    card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*wisp*(.51+.48*rand(i+1)),flat)
    }
   }
   if(aimed){
@@ -525,6 +555,12 @@ globalThis.atmosphere=(()=>{
   cards.sort((a,b)=>b.d-a.d)
   // Keep nearby trees, hills and buildings in front using the surface
   // renderer's own depth texture, without a depth readback on WebGL.
+  // A card costs by the area it covers. Under a large plume dozens of them
+  // fill the view, so draw that soft sky smaller to stay within the budget. Whole
+  // steps keep the canvases from being replaced every frame.
+  const spread=(at,half,full)=>Math.min(full,at+2*half)-Math.max(0,at)
+  const area=cards.reduce((n,c)=>n+spread(c.left-c.width,c.width,W)*spread(c.top-c.height,c.height,H),0)
+  const fit=Math.max(.3,Math.min(1,Math.floor(10*Math.sqrt(fillLimit/area))/10)),cw=Math.ceil(W*fit),ch=Math.ceil(H*fit)
   const layers=[]
   let last=-1,ctx
   for(const c of cards){
@@ -533,8 +569,8 @@ globalThis.atmosphere=(()=>{
     last=i
     ctx=bins[i].ctx??=document.createElement('canvas').getContext('2d')
     const canvas=ctx.canvas
-    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
-    ctx.clearRect(0,0,W,H)
+    if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.setTransform(cw/W,0,0,ch/H,0,0)
     layers.push({canvas,inverse:0})
    }
    layers.at(-1).inverse=1/Math.max(.1,c.d*.83)
@@ -608,15 +644,23 @@ globalThis.atmosphere=(()=>{
  }
  // Up to 48 weather packets. Report each active effect once, excluding
  // background cloud cover, future emissions and settled deposits.
- function appendActivity(labels){
+ // times holds how long each kind has been up and when its last one clears.
+ function appendActivity(labels,times){
   for(const c of a.clouds){
    if(c.start>a.time||!c.dust||c.loft)continue
    const name=c.kind==='smoke'?'Smoke':c.kind==='ash'?'Volcanic ash':c.kind==='fallout'?'Blast plume':''
-   if(name&&!labels.includes(name))labels.push(name)
+   if(!name)continue
+   if(!labels.includes(name))labels.push(name)
+   const age=a.time-c.start,old=times?.get(name)
+   times?.set(name,{gone:Math.max(age,old?.gone||0),left:Math.max(c.life-age,old?.left||0)})
   }
   if(a.flows.length)labels.push('Runoff')
  }
  return {appendActivity,get active(){return a.clouds.length},
+  get timing(){
+   const list=a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front'&&c.start<=a.time)
+   return list.length?{gone:Math.max(...list.map(c=>a.time-c.start)),left:Math.max(...list.map(c=>c.life-a.time+c.start))}:null
+  },
   // Sea clouds are the everyday sky. Only these come from an event.
   get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,visible}}}

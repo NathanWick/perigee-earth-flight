@@ -215,7 +215,7 @@ function walkStep(s,input){
  const continuous=a.t===s.time&&a.endLat===s.lat&&a.endLon===s.lon&&a.body===s.body&&a.feet===s.feet
  const walking=onFoot(s)&&s.v<18
  const feet=walking?(continuous?a.floor:walkFloor(s)):s.feet,up=s.jump
- a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0
+ a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0;a.lope0=a.lope||0
  const yaw=s.yaw,tilt=s.tilt
  advance(s,DT,input)
  // Absorb footfalls in the vertical camera offset only. Never feed it
@@ -223,6 +223,8 @@ function walkStep(s,input){
  const contact=!s.rover&&!s.riding&&!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
  const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v)):0
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
+ // In low gravity the eye also rises and sinks with each floating stride.
+ a.lope=mix(a.lope0,contact?footLope(s,s.v,Math.PI):0,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
  a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
  // Track the change in support in world metres, including the first
@@ -269,7 +271,7 @@ function walkStep(s,input){
 // The knees give as the boots land, then straighten. A small hop barely
 // shows and a long fall sinks deep. Only the lens moves, never the aim.
 function landingDip(q){
- const age=q.time-(q.plantTime??-10),force=q.plantForce||0,length=.24+.26*force
+ const age=q.time-(q.plantTime??-10),force=q.plantForce||0,length=(.24+.26*force)/footTempo(q)
  if(!(age>=0&&age<length)||!onFoot(q)||q.jump>0)return 0
  const t=age/length
  return .24*force*force*smooth(0,.24,t)*smooth(1,.24,t)
@@ -292,7 +294,7 @@ function walkingView(s){
  if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-mix(a.offset,a.lag,f)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
  if(!s.third&&!s.swim&&!s.wings&&!s.scoped)
-  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))-landingDip(q)
+  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))+mix(a.lope0,a.lope,f)*Math.cos(mix(a.phase,s.stride||0,f))**2-landingDip(q)
  return p
 }
 // The nozzle servo follows the commanded flight mode, never the camera.
@@ -660,11 +662,14 @@ const haboobPath={
  spent(wall){return sat((this.weak-wall)/(this.weak-this.end))},
  over(age,level){return this.from-age*this.speed(level)<=this.end}
 }
+// A tornado picked from the weather menu also ends by itself. It loses
+// strength on the way out, like the haboob. Seconds of weather time.
+const twisterPath={life:300,weak:45,passed:-1e9}
 // Rare dust fronts crossing the dune field and canyon. Use the same
 // regional field as the ground mesh; the timer is shared by crew members.
 function naturalStorm(q,wt){
  const cycle=wt%440
- if(cycle>322&&cycle<375)return 6
+ if(cycle>322&&cycle<375)return !sharedWeather&&Math.abs(wt-twisterPath.passed)<440?0:6
  if(cycle<=160||cycle>=201||q.body!==0||q.h>3000||typeof alpine==='undefined')return 0
  // A storm that has just blown itself out is not followed by the next.
  if(!sharedWeather&&Math.abs(wt-haboobPath.passed)<440)return 0
@@ -687,8 +692,41 @@ function stormLevel(s,id){
   const t=weatherTime(s)%440
   return id===5||id===6?(id===5?haboobPath.natural(t-160):1+Math.round(4*Math.sin(Math.PI*(t-322)/53))):Math.max(1,Math.ceil(s.rain*5))
  }
- return s.grades?.[id]||3
+ const level=s.grades?.[id]||3
+ if(id!==6||s.climate!==6)return level
+ const left=twisterPath.life-stormAge(s)
+ return Math.max(1,Math.min(level,Math.ceil(level*left/twisterPath.weak)))
 }
+function stormAge(s){
+ const wt=weatherTime(s)
+ return sharedWeather?wt:s.storm&&s.storm.kind===s.climate?Math.max(0,wt-s.storm.start):0
+}
+// How long the weather overhead has lasted and about how long is left.
+// Rain, thunder and hail picked by hand stay until the player changes them.
+function stormTiming(s){
+ if(s.eventStorm)return globalThis.worldEvents?.timing||null
+ const id=stormKind(s),wt=weatherTime(s),cycle=wt%440
+ if(id<3)return null
+ if(!s.climate){
+  if(id===5)return {gone:cycle-160,left:201-cycle}
+  if(id===6)return {gone:cycle-322,left:375-cycle}
+  const gone=s.storm?.kind===id?Math.max(0,wt-s.storm.start):0
+  // The passing front is a known wave. Rain from a drifting cloud is not.
+  if(frontRain(s,wt)<.1)return {gone}
+  let left=2
+  while(left<400&&frontRain(s,wt+left)>.1)left+=2
+  return {gone,left}
+ }
+ const gone=stormAge(s)
+ if(id===6)return {gone,left:Math.max(0,twisterPath.life-gone)}
+ if(id!==5)return {gone,open:true}
+ const pace=haboobPath.speed(stormLevel(s,5)),wall=sharedWeather||s.storm?.kind!==5?haboobPath.from-gone*pace:s.storm.wall
+ return {gone,left:Math.max(0,(wall-haboobPath.end)/pace)}
+}
+function frontPhase(s,wt){
+ return sharedWeather?.5+.31*Math.sin(wt*.036)+.19*Math.sin(wt*.061):.5+.31*Math.sin(s.lon*44+s.lat*19+wt*.036)+.19*Math.sin(s.lat*58+wt*.061)
+}
+function frontRain(s,wt){return smooth(.72,.98,frontPhase(s,wt))}
 function flashPeriod(s){return 19.1-1.8*stormLevel(s,s.climate)}
 function advance(s,dt,input){
  if(typeof buggy!=='undefined'&&s.body===0)buggy.coast?.(dt)
@@ -697,7 +735,7 @@ function advance(s,dt,input){
  else{
  // A moving front in automatic mode. Manual forecasts have the same easing.
  const wt=weatherTime(s),cycle=wt%440
- const phase=sharedWeather?.5+.31*Math.sin(wt*.036)+.19*Math.sin(wt*.061):.5+.31*Math.sin(s.lon*44+s.lat*19+wt*.036)+.19*Math.sin(s.lat*58+wt*.061)
+ const phase=frontPhase(s,wt)
  const event=s.climate||naturalStorm(s,wt)
  const force=(stormLevel(s,event)-1)*.25
  const bias=event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force

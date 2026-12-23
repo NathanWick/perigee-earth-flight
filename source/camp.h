@@ -738,7 +738,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 U skinTone(int style,float code);
 #include "people.h"
 #include "outfits.h"
-float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch
+float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
@@ -1096,7 +1096,7 @@ void legs(V o,Motion &m){
    V ankle=a-u*(.795f-.11f*lead-.1f*ascent)
      +f*(k*(.165f+.092f*ascent)-.046f)+r*(k*.039f);
    // A long drop loses the tidy tuck. The legs tread air out of step.
-   float tread=T*7.4f+(k>0?0:2.6f);
+   float tread=T*7.4f*(1-pilot[63])+(k>0?0:2.6f);
    ankle=mix(ankle,a-u*(.69f+.085f*sin1(tread))+f*(.24f*cos1(tread)-.03f)+r*(k*.09f),pilot[59]);
    c=mix(c,ankle,m.jump);
    // Reconstruct the knee from the boot so the shin doesn't stretch.
@@ -1229,7 +1229,7 @@ void legs(V o,Motion &m){
     hand=mix(hand,b+lower*.34f,m.jump);
     if(pilot[59]>0){
      // Arms wide and circling for balance, until the ground is close.
-     float turn=T*6.3f+k*1.9f,w=pilot[59]*(1-m.brace)*m.jump;
+     float turn=T*6.3f*(1-pilot[63])+k*1.9f,w=pilot[59]*(1-m.brace)*m.jump;
      upper=norm(r*k+u*(.12f+.42f*sin1(turn))+f*(.46f*cos1(turn)));
      lower=norm(r*(k*.52f)+u*(.66f+.34f*sin1(turn-.7f))+f*(.52f*cos1(turn-.7f)));
      b=mix(b,a+upper*.32f,w);hand=mix(hand,b+lower*.33f,w);
@@ -1398,7 +1398,7 @@ struct Heft {
    float turn=a-yaw;turn-=TAU*fl(turn/TAU+.5f);
    float pace=sat(params[129]*.28f);
    float goalX=mx(-.050f,mn(.050f,-.011f*turn/dt))+.018f*pace*sin1(pilot[5]-.35f);
-   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9));
+   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9*(1-pilot[63])));
    float ease=1-1/(1+12*dt+60*dt*dt);
    x+=(goalX-x)*ease;y+=(goalY-y)*ease;
    if(tool!=now)drawn=T;
@@ -1873,7 +1873,7 @@ void handGeometry(){
    if(pilot[59]>0||pilot[7]>0){
     // In the air the arms lift away from the body. A long fall sets them
     // circling, and they come back in as the ground nears.
-    const float air=pilot[7]*(1-.75f*pilot[34]),w=mx(.42f*air,pilot[59]*(1-.6f*pilot[34])),turn=T*6.3f+k*1.9f;
+    const float air=pilot[7]*(1-.75f*pilot[34]),w=mx(.42f*air,pilot[59]*(1-.6f*pilot[34])),turn=T*6.3f*(1-pilot[63])+k*1.9f;
     const float lifted=.10f*mx(0,pilot[35])*air;
     V g=at(k*(.62f+.10f*w+.07f*pilot[59]*cos1(turn)),-1.f+.36f*w+lifted+.12f*pilot[59]*sin1(turn)-.10f*pilot[33],.47f+.03f*pilot[59]*cos1(turn));
     V elbow=g-front*.18f-up*(.23f-.03f*w)-right*(k*.02f);

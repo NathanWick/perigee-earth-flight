@@ -32,12 +32,16 @@ body #hud #fieldStatus :is(#location,#terrainStats,#severe){position:static;inse
 body #hud #fieldStatus #location{display:flex;justify-content:flex-end;flex-wrap:wrap;font:13px Space;gap:4px 7px}
 body #hud #fieldStatus #zone{font:12px Mono}
 body #hud #fieldStatus #severe{font:12px Mono;justify-self:end}
+body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus #severe{grid-column:1/-1;grid-row:3;justify-self:start;text-align:left}
+body #hud #fieldStatus #severe small{display:block;margin-top:2px;font-size:11px;opacity:.86}
 body #hud #fieldStatus #summit{text-wrap:balance}
 body #hud #fieldStatus #terrainStats{grid-column:1/-1;grid-row:2;justify-content:flex-end;gap:6px}
 #fieldStatus #terrainStats svg{flex:none;width:15px}
 #fieldStatus #terrainStats span{font:11px Mono}
 #fieldStatus #worldActivity{grid-column:1/-1;justify-self:end;max-width:100%;text-align:right;text-wrap:balance;color:#95deff;font:11px/1.4 Mono,monospace}
-#fieldStatus #worldActivity::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:#73dcff}
+#fieldStatus #worldActivity :is(b,small){display:block;font-weight:400}
+#fieldStatus #worldActivity small{color:#b3ccdb;font-size:11px;margin-bottom:2px}
+#fieldStatus #worldActivity b:first-child::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:#73dcff}
 #fieldStatus #lakeGauge{grid-column:1/-1;justify-self:end;color:#93f5f0;font:11px Mono}
 #hud #fieldStatus #worldStamp{
  grid-column:1/-1;justify-self:end;padding:0;min-height:18px;
@@ -56,6 +60,11 @@ body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus :is(#location
 body #hud:has(#miniMap:not([hidden],[data-undocked])) #pacing{top:66px}
 body #hud #condition:not([hidden]){top:24px}
 body #hud #pacing{top:var(--instrumentTop,150px)}
+/* In the 16px margin above the map, so nothing has to make way for it. */
+#hud #fpsCounter{position:absolute;top:1px;left:var(--edge);width:60px;height:14px;box-sizing:border-box;padding:0 6px;border-radius:5px;background:#061421c4;contain:strict;pointer-events:none;white-space:pre;font:12px/14px Mono,monospace;color:#d9fff4}
+/* The other views hide the HUD around it. */
+body.god-view #hud #fpsCounter{visibility:visible}
+@media(max-width:540px),(max-height:540px){body.god-view #hud #fpsCounter{visibility:hidden}}
 body #hud #joinTools[data-mode="ready"]{display:none!important}
 body #hud #joinTools[data-mode="select"] [data-key="build"]{display:none}
 body #hud #contextAction{align-self:center;border-radius:15px;border:1px solid #7fedd578;color:#b5ffed;font:600 14px Space;max-width:min(82vw,460px);padding:8px 14px;background:#06222df0;text-align:center}
@@ -106,3 +115,9 @@ body.walking #hud:has(#contextAction:not([hidden])) :is(#exit,#toolHint,#padHint
 body.walking #hud:has(#joinTools[data-mode=select]:not([hidden])) #padHints,
 body.walking #hud:has(#objectUse:not([hidden]),#interact:not([hidden])) :is(#exit,#toolHint){display:none!important}
 #controlDock #contextAction button+button{background:#184555;color:#e0fffc}
+/* A small screen has no room for a line per time, so they follow the name. */
+@media(max-width:780px),(max-height:480px){
+ #fieldStatus #worldActivity :is(b,small),body #hud #fieldStatus #severe small{display:inline;margin:0;font-size:9px}
+ #fieldStatus #worldActivity :is(b,small)::after,body #hud #fieldStatus #severe small::before{content:" "}
+ #fieldStatus #worldActivity{line-height:1.25}
+}

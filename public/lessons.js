@@ -128,7 +128,7 @@ function lessonList(){
   ],end:'{LT + right stick|Q|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
   {id:'animals',name:'Make an animal friend',note:'Adopt a pet and ride it',icon:'animals',steps:[
    {say:'Walk up to a wild animal and aim at it. Go slowly',done:()=>!!companions.inspectAim?.()?.select},
-   {say:'Adopt it with {↑|hold L and click|Companions › Adopt}',done:b=>b.saw('adopt')},
+   {say:'Adopt it with {↑|hold L and click|Companions › New friend}',done:b=>b.saw('adopt')},
    {say:'Stand next to a pet that is big enough and ride it with {Y|Shift + R|Ride}',done:()=>!!s.riding}
   ],end:'Your friends follow you. {Y|Shift + R|Ride} gets you off again'},
   {id:'drive',name:'Drive something',note:'Trucks, cars and tractors',icon:'drive',steps:[
@@ -144,9 +144,17 @@ function lessonList(){
   {id:'god',name:'Use God mode',note:'Shape the world from above',icon:'god',solo:true,steps:[
    {say:'Rise above the world: {L3 + R3|Shift + G|Menu › God mode}',done:()=>!!godMode.active},
    {say:'Choose Terrain, then a power, with {right stick and A|the arrows and Enter|a tap}',done:()=>godMode.armed},
-   {say:'Aim at the land and press {RT|Space|Apply}. {Y|Z|Undo} takes it back',tip:()=>godMode.armed?'':'Choose a power first',done:b=>b.saw('god')},
+   {say:'Aim at the land and press {A|Space|Apply}. {LT and RT|The mouse wheel|The slider} zooms, and {Y|Z|Undo} takes it back',tip:()=>godMode.armed?'':'Choose a power first',done:b=>b.saw('god')},
    {say:'Come back down with {L3 + R3|Shift + G|Exit}',done:()=>!godMode.active}
-  ],end:'Raise mountains, cut rivers or call a storm'}
+  ],end:'Raise mountains, cut rivers or call a storm'},
+  {id:'disasters',name:'Watch disasters up close',note:'Plan them, then stand among them',icon:'god',solo:true,steps:[
+   {say:'Rise above the world: {L3 + R3|Shift + G|Menu › God mode}',done:()=>!!godMode.active},
+   {say:'Choose Disasters, then one you like, with {right stick and A|the arrows and Enter|a tap}',done:()=>godMode.armed&&godMode.disaster},
+   {say:'Move the map with {the left stick|W A S D|a finger} and put it in your plan with {X|X|Add to a plan}',done:()=>worldEvents.planning>0},
+   {say:'Add another one somewhere else. {LB|Esc|Back} shows the others',done:()=>worldEvents.planning>1},
+   {say:'Choose where to stand: {RB|R|Pick your spot and start}',done:()=>worldEvents.locked},
+   {say:'Move the pin if you like, then press {A|Enter|Stand here and start}',done:()=>!godMode.active}
+  ],end:'They start once you are standing there. Look around as much as you like'}
  ]
 }
 globalThis.lessons=(()=>{

@@ -243,6 +243,16 @@ const playMenu=(()=>{
    items.push(action($('fixSetup'),'Fix requests','crew'))
    items.push(action($('runTrial'),'Herd test','crew',true),action($('endTrial'),'Reset tests','minus',true))
    itemDial.show({title:'Dev lab',items,exit,list,listName:'All controls'})
+  }else if(id==='eventPage'){
+   const running=globalThis.eventWatch.listed(),shared=!!room
+   const items=shared?[]:running.map(e=>({name:e.name,icon:{quake:'shake',strikes:'flame',timber:'tree',clouds:'cloud'}[e.id]||'drop',note:e.detail?.()||'',
+    readState:()=>eventWatch.held(e.id)?'Paused':'Running',cycleValue:()=>{eventWatch.cancel();eventWatch.set(e.id,!eventWatch.held(e.id))}}))
+   if(!items.length)items.push({name:shared?'Shared world':'Nothing large is running',icon:'drop',disabled:true,
+    note:shared?'Events here run for everyone':'Start one, then come back'})
+   else items.push({...action($('eventFind'),'Find the slow one','gauge'),note:'Compares each one, paused and running'},
+    {...action($('eventAll'),$('eventAll').textContent,'clock',true),choose:()=>{$('eventAll').click();pickPage(id)}})
+   items.push(action($('eventPin'),'Show on screen','eye',true))
+   itemDial.show({title:'Running events',items,exit,list})
   }else if(id==='gearPage'){
    const items=Array.from(all('#gearPage .optionGrid button')).filter(b=>!b.hidden).map(b=>{
     const name=b.cloneNode(true)
@@ -273,7 +283,11 @@ const playMenu=(()=>{
     return opt
    })
    items.push(action($('weatherSwitch'),'Weather','cloud',true))
-   itemDial.show({title:'Weather',items,exit,list,at:skyRules.calm?items.length-1:selected,detail:room?'Whole crew':'Local sky',listName:'All controls'})
+   const quake=$('quakeButton')
+   items.push(motionFx.level?{...action(quake,'Stop earthquake','shake'),note:$('quakeLabel').textContent}:
+    {name:'Earthquake',icon:'shake',disabled:quake.disabled,note:quake.disabled?$('quakeLabel').textContent:'Choose its strength',examples:[],
+     children:quake.disabled?null:grades.map((name,j)=>({name,icon:'shake',note:'Trigger · Level '+(j+1),choose:()=>{$('grades').children[j].click();quake.click()}}))})
+   itemDial.show({title:'Weather',items,exit,list,at:skyRules.calm?items.length-2:selected,detail:room?'Whole crew':'Local sky',listName:'All controls'})
   }
  }
  function rules(){
@@ -444,37 +458,55 @@ const playMenu=(()=>{
  function showActivity(now,weather){
   if(now<nextActivity)return
   nextActivity=now+500
-  const row=$('worldActivity'),labels=[]
+  // The Running events box lists the same events with their cost, so while
+  // it is up this row keeps only what the box does not cover.
+  const row=$('worldActivity'),labels=[],times=new Map(),listed=!!eventWatch.shown
   if(!s.trip&&s.body===(globalThis.groundId||0)){
-   const event=globalThis.worldEvents?.activity
-   if(event&&!weather.startsWith(event))labels.push(event)
-   const work=alpine.hydro()?.waterSignals?.()||0
-   if(work&8)labels.push('Flood leveling')
-   if(work&3)labels.push(work&2?'River flow':'Water leveling')
-   if(work&4)labels.push('Tunnel flow')
-   if(!s.body)globalThis.atmosphere?.appendActivity?.(labels)
-   const source=alpine.waterSources?.(s)
-   if(source){
-    const same=labels.indexOf(source.split(' · ')[0])
-    if(same>=0)labels[same]=source
-    else labels.push(source)
-   }
+   // An event the player set off has its own bar with a Cancel button.
+   const event=!eventWatch.barred&&globalThis.worldEvents?.activity,source=alpine.waterSources?.(s)
+   // Keep its clock running while the box shows it.
+   if(source)eventWatch.since(source.split(' · ')[0])
+   if(!listed){
+    if(event&&!weather.startsWith(event)){labels.push(event);times.set(event,worldEvents.timing)}
+    if(globalThis.wildfire?.burning&&event!=='Fire'){labels.push('Fire');times.set('Fire',wildfire.timing)}
+    // A named water event already says what the water is doing.
+    const work=alpine.hydro()?.waterSignals?.()||0
+    if(source)labels.push(source)
+    else if(work&8)labels.push('Flood leveling')
+    else if(work&3)labels.push(work&2?'River flow':'Water leveling')
+    else if(work&4)labels.push('Tunnel flow')
+    if(!s.body)globalThis.atmosphere?.appendActivity?.(labels,times)
+    if(source?.startsWith('Runoff')&&labels.at(-1)==='Runoff')labels.pop()
+   }else if(!s.body&&globalThis.atmosphere?.runoffSites?.length)labels.push('Runoff')
   }
-  const text=labels.join(' · ')
-  if(row.textContent!==text)row.textContent=text
+  const lines=labels.map(label=>{
+   const name=label.split(' · ')[0]
+   return [label,eventWatch.span(times.has(name)?times.get(name):eventWatch.since(name))]
+  }),text=lines.flat().join('')
+  if(row.textContent!==text)row.replaceChildren(...lines.flatMap(([label,time])=>[lineElement('b',label),lineElement('small',time)]))
   if(row.hidden!==!text)row.hidden=!text
+ }
+ // The time sits on its own line, so the name keeps its place.
+ function stormTag(tag,name,timing){
+  const time=eventWatch.span(timing),text=name+(time)
+  if(tag.textContent===text)return
+  const small=lineElement('small',time)
+  tag.replaceChildren(name,small)
  }
  function hud(){
   const id=stormKind(s),l=stormLevel(s,id),tag=$('severe')
   // Weather needs air. Only the Earth and worlds like it have any.
   tag.hidden=s.body!==(globalThis.groundId||0)||!!s.body&&kind(s.body)!==11||!!s.trip||s.h>3600||id<3
   if(!tag.hidden){
-   const text=forecasts[id]+'  ·  Lv '+l
-   if(tag.textContent!==text)tag.textContent=text
+   stormTag(tag,forecasts[id]+'  ·  Lv '+l,stormTiming(s))
    tag.classList.toggle('extreme',l>=4)
   }
-  if(motionFx.level){
-   tag.hidden=false;tag.textContent='Earthquake  ·  Lv '+motionFx.level
+  // An event the player set off is in its own bar, and a quake is in the
+  // Running events box while that is up.
+  const barred=eventWatch.barred
+  if(barred&&s.eventStorm)tag.hidden=true
+  if(motionFx.level&&!eventWatch.shown&&!(barred&&motionFx.called)){
+   tag.hidden=false;stormTag(tag,'Earthquake  ·  Lv '+motionFx.level,motionFx.timing)
    tag.classList.toggle('extreme',motionFx.level>=4)
   }
   showActivity(performance.now(),tag.hidden?'':tag.textContent)

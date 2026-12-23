@@ -442,6 +442,28 @@ const park=(()=>{
   pose(r,clock(s))
   if(companions.releaseAt(r))notify(title(r)+' is following you')
  }
+ // The same residents and gardens as the list, for the dial.
+ function listing(moving=choosing){
+  const rows=[]
+  for(let i=0;i<types.length;i++){
+   if(destroyed(i)){
+    if(!moving)for(const r of companions.members(i))rows.push({i,r,name:title(r),note:'Habitat destroyed · Recall',mine:true,go:()=>companions.reclaim(r)})
+    continue
+   }
+   const open=vacant(i)&&!companions.reserved(i)&&!herd.reserved(i)
+   if(moving){
+    if(open)rows.push({i,name:habitats[i],note:number(i)+' · Move in',open,go:()=>{
+     if(!companions.place(moving,i))return openPanel('zooMap')
+     choosing=null;filter='mine';watch(moving)
+    }})
+    continue
+   }
+   const list=members(i)
+   if(!list.length)rows.push({i,name:habitats[i],note:number(i)+' · Visit',open,go:()=>travel(i)})
+   for(const r of list)rows.push({i,r,open,name:title(r),note:code(r)+' · '+habitats[i]+' · '+(r.journey?'Walking home':'Watch'),mine:!r.resident,walking:!!r.journey,go:()=>watch(r)})
+  }
+  return {rows,choosing,filter}
+ }
  const directoryRows=new Map()
  function updateDirectory(){
   for(const [r,info] of directoryRows)if(!r.journey){
@@ -518,7 +540,7 @@ const park=(()=>{
   }
   $('zooVisit').onclick=()=>travel(address(watching),watching.journey?null:watching)
   $('zooRelease').onclick=release
-  $('zooDone').onclick=()=>{stopWatching();render();$('drawer').scrollTop=0}
+  $('zooDone').onclick=()=>{stopWatching();filter='all';openPanel('zooMap')}
   $('zooNext').onclick=()=>{
    watching=sequence[(sequence.indexOf(watching)+1)%sequence.length]
    showWatch()
@@ -527,6 +549,6 @@ const park=(()=>{
   $('zooManage').onclick=()=>openPanel('bonds')
   for(const b of $('zooFilters').children)b.onclick=()=>{filter=b.value;render()}
  }
- return {pen,displaySize,code,depart,checkpoint,resume,walk,beginWalk,types,homeFor,habitats,attach,lights,clock,near,center,number,vacant,destroyed,name,travel,populate,pose,render,directory,bind,watch,stopWatching,camera,localGate,offerWalk,updateDirectory,get watching(){return watching}}
+ return {listing,pen,displaySize,code,depart,checkpoint,resume,walk,beginWalk,types,homeFor,habitats,attach,lights,clock,near,center,number,vacant,destroyed,name,travel,populate,pose,render,directory,bind,watch,stopWatching,camera,localGate,offerWalk,updateDirectory,get watching(){return watching}}
 })()
 park.bind()
