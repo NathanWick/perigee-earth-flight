@@ -1871,6 +1871,7 @@ window.onkeydown=e=>{
   if(e.code==='F1'&&globalThis.fieldGuide){e.preventDefault();fieldGuide.open();return}
   if(s.walk&&!s.rover&&((e.code==='KeyF'&&(globalThis.plumbing?.use?.()||globalThis.marketTrip?.use?.()))||
     (e.code==='KeyT'&&globalThis.cargo?.canThrow&&(cargo.throw(),true))||
+    (e.code==='Backspace'&&!globalThis.fieldItems?.busy&&(globalThis.fieldItems?.letGo?.()||globalThis.cargo?.letGo?.()))||
     (e.code==='KeyG'&&globalThis.cargo?.grab?.()))){e.preventDefault();return}
  }
  if(['petName','wildSearch','speciesSearch','spawnSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return

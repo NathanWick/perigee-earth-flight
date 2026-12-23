@@ -309,6 +309,31 @@ globalThis.cargo=(()=>{
   changed(!!o.dimensions)
   return true
  }
+ // Let go of whatever is in the hand. It keeps the speed of the hand,
+ // so it drops when standing still and flies on when moving.
+ function letGo(){
+  load()
+  if(!available()||motions.size)return false
+  const o=held()||(box?.held&&box)
+  if(!o)return false
+  const [vx,vy,vz]=wood()?.handVelocity?.(.8,size(o).weight)||[0,0,0]
+  Object.assign(o,hand(o===box),{place:'flight',vx,vy,vz})
+  if(o===box)box.held=false
+  delete o.slot
+  changed()
+  return true
+ }
+ // A field item leaves from where it was shown, also when the player has
+ // just boarded something and has no free hands any more.
+ function fling(p,v){
+  const field=portable()?.heldItem
+  if(!field||field.patient||!solo())return false
+  const d=portable().dimensions(field)
+  const o={dimensions:d,place:'flight',x:p.x,y:p.y,z:p.z+d.height*.5,yaw:field.yaw,vx:v[0],vy:v[1],vz:v[2]}
+  if(!validBody(o)||!portable().releaseCargo(o))return false
+  loose.add(field);changed(true)
+  return true
+ }
  function open(name){
   if(name==='truck')return globalThis.truckBed?.open&&bed()?.parked!==false
   if(name==='box')return box&&!box.held&&box.place!=='flight'&&(box.place!=='truck'||open('truck'))
@@ -482,7 +507,7 @@ globalThis.cargo=(()=>{
    if(all.length)changed(true)
   },
   count(name){load();return occupants(name).length},
-  use:()=>interact(false),grab:()=>interact(true),throw:()=>launch(),
+  use:()=>interact(false),grab:()=>interact(true),throw:()=>launch(),letGo,fling,
   get cart(){load();return cart},get box(){load();return box},
   get busy(){return motions.size>0},
   get holding(){load();return held()?.item??null},

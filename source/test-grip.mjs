@@ -42,9 +42,12 @@ for(const wall of [false,true]){
  slide(.79);near(stem(0)[3],2.29);assert.equal(stem(0)[15],0)
  slide(.95);tap('mode-Off');near(stem(0)[3],2.45)
  tap('mode-Auto')
- game.kit.padBuild('cancel');frame()
- assert.equal(n,ops().length)
- near(stem(0)[3],1.5)
+ {
+  const x=stem(0)[3]
+  game.kit.padBuild('cancel');frame()
+  assert.equal(n+1,ops().length)
+  near(stem(0)[3],x)
+ }
 }
 console.log('Centred pickup, stick drag, magnetic end, release, Snap off and cancel passed for loose and bound logs')
 for(const gap of [2,2.49,2.5,2.727,2.728,3,3.333,3.334,3.75,3.76,5]){
@@ -520,8 +523,8 @@ slide(1);game.kit.padBuild('snap')
 for(let i=0;i<6;i++){frame(.02);assert(game.kit.placing)}
 game.kit.padBuild('cancel');frame()
 assert.equal(game.kit.placing,false)
-near(stems[0],-1.5);assert.equal(ops().length,4)
-console.log('Freshly stripped trunk survives support queries until explicit cancel')
+near(stems[0],-.5);assert.equal(ops().length,5)
+console.log('Freshly stripped trunk survives support queries until it is let go')
 
 // Free placement allows intersecting timber. Deletion still invalidates a grip.
 reset()
