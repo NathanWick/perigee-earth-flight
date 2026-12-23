@@ -1,7 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 284
+## Start here · Build 283
 
+- Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
+- `source/fleet.h` owns the ships, waves and sinking as pure functions of one clock, `fleetClock(seconds, volumes)`. Negative is calm. Pictures, decks underfoot and the water line all read it. Coordinates there are so large that floats step by 2 m: subtract the anchorage in double first and build models with `Placed`.
+- `public/crossroads.js` runs the clock from `garden.pass`: 12 s of countdown, the burst, and 560 s until it rests. Nothing is saved. In a room each player runs their own.
+- `blast.js` has a second march, `sea`, built only when a burst has `sea:true`. Browsers without volumes get `column()` in `source/fleet-view.h`. Both use the same sizes, and `node source/test-crossroads.mjs` checks that.
 - Everyone who can be met is one entry in `public/characters.js`: home, look, traits and lines. What they do lives once in `live()` in `public/trail.js` and reads traits, never a name or a kind. Read `docs/characters.md` before adding a person or an ability. Run `node source/test-characters.mjs`.
 - People are still saved and shared by `kind:x:y`, so saves and rooms did not change. Do not move or renumber the first ten.
 - Load `characters.js` before `marksman.js` and `trail.js`. Looks reach the engine through `castLooks` (128 rows of 32 numbers), and `castWears` says which one each drawn person has on.

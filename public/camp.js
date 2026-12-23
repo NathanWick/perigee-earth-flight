@@ -3950,7 +3950,7 @@ const fieldcraft=(()=>{
  // Doors and gates answer to a nearby walker, without a precise aim at
  // one board. The range is what an outstretched arm and a step can cover.
  const doorReach=2.1
- const swings=use=>!!use?.hinge||use?.control?.label==='gate'||use?.village!=null
+ const swings=use=>!!use?.hinge||use?.control?.label==='gate'||use?.village!=null||!!use?.post
  const leafOf=use=>{
   const {list}=use.actor.item
   return use.hinge?list.filter(u=>u?.hinge===use.hinge):use.control.ids.map(i=>list[i])
@@ -3998,7 +3998,7 @@ const fieldcraft=(()=>{
   }
   // The village's own doors answer in the same way.
   if(!swings(use)&&!binding()&&!marked&&!carrying()&&!sitting&&!s.wings&&!s.swim&&!(s.jump>.1)){
-   const [x,y]=alpine.local(s),own=globalThis.villageDoors?.use(x,y)
+   const [x,y]=alpine.local(s),own=globalThis.villageDoors?.use(x,y)||globalThis.crossroads?.use(x,y)
    if(own){
     const [a,b]=use?nearestOn(focus.pose,x,y):[]
     if((!use||/^(Measure|Hide size)$/.test(use.label)||Math.hypot(a-x,b-y)>own.range+.5)&&!shop.rackState(focus))return {use:own,near:true}
@@ -4045,6 +4045,13 @@ const fieldcraft=(()=>{
  }
  function useFurniture(t,use){
   const {label,control,hinge,actor,pulse}=use
+  if(use.post){
+   const hand=crossroads.press()
+   if(!hand)return
+   sound(235,.12,.05)
+   gesture={start:s.time,actor:{stage:3},grip:hand,end:.45}
+   return
+  }
   if(use.village!=null){
    const hand=villageDoors.press(use.village)
    if(hand==='blocked')return notify('Step clear of the doorway')

@@ -169,7 +169,7 @@ const alpine=(()=>{
   if(site)return site.line
   const [x,y]=local(q),z=caveLine(q,x,y)
   if(z> -1e6)return Math.max(z,m.footing(x,y,z+.025))
-  return underground(q,x,y)?m.footing(x,y,q.feet+.98):m.terrainLevel(x,y)
+  return underground(q,x,y)?m.footing(x,y,q.feet+.98):m.seaLine(x,y,m.terrainLevel(x,y))
  }
  // Keep sub-centimetre camera motion even when the longitude is
  // millions of metres away from zero. Each chart spans 8 km.
@@ -1806,12 +1806,12 @@ const alpine=(()=>{
   try{blast=m.blastVolume&&globalThis.blastPass?.(gl,mobile)||null}
   catch(error){console.warn('Blast volume',error)}
   gl.useProgram(program);m.blastVolume?.(+!!blast)
-  warmBlasts=()=>{if(blast){blast.warm(earthBoot.state.level);gl.useProgram(program);gl.bindVertexArray(vao)}}
+  warmBlasts=sea=>{if(blast){blast.warm(earthBoot.state.level,sea);gl.useProgram(program);gl.bindVertexArray(vao)}}
   blastReady=()=>!!blast&&!blast.failed
   function drawBlasts(p,x,y,w,h){
    if(!blast||p.diveView||(p.body||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
-   const list=globalThis.worldEvents?.blasts?.()
-   if(!list?.length)return
+   const list=[...globalThis.worldEvents?.blasts?.()||[],...globalThis.crossroads?.blasts()||[]]
+   if(!list.length)return
    const east=chartScale(p)
    for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
    const [f,ar,ag,ab,dr,dg,db]=new Float32Array(m.memory.buffer,m.blastAir(list[0].x+1.6*list[0].r,list[0].y),7)
@@ -3071,7 +3071,7 @@ const alpine=(()=>{
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
   // True while the hardware renderer draws blasts as volumes.
-  get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:()=>renderer&&warmBlasts?.(),
+  get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:(sea=false)=>renderer&&warmBlasts?.(sea),
   // The visible funnel and gameplay sample the same world-space field.
   get stormTarget(){
    const id=config?.[134]

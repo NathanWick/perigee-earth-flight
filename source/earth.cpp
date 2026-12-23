@@ -157,8 +157,10 @@ float cubic(float a,float b,float c,float d,float f){
  float s=1-f;
  return (a*s*s*s+b*(4-6*f*f+3*f*f*f)+c*(4-6*s*s+3*s*s*s)+d*f*f*f)/6;
 }
+#include "atoll.h"
 float land(float x,float y){
  if(planet::id||!coastReady)return 1;
+ if(atoll::near(x,y))return atoll::soil(x,y);
  float u=.189593889f+x/(TAU*6371000*.835711526f);
  float v=.314944444f-y/(PI*6371000);
  u-=fl(u);v=sat(v);
@@ -196,6 +198,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "impact-area.h"
 #include "framework.h"
 #include "metro.h"
+#include "fleet.h"
 #include "commons.h"
 #include "biomes.h"
 #include "peaks.h"
@@ -325,7 +328,7 @@ bool dirty(float x,float y,U prior,U now){
 // air intervals, channel state or visual height. Compare the actual
 // fractional coordinates so neither side of a bank borrows the other.
 float surveyTerrain(float x,float y){
- auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);return commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y)));};
+ auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);return commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y)));};
  if(bedCache::last!=revision||watershed::regional||!district::ready)return survey();
  struct Bed {float x,y,z;U key;};
  static Bed beds[32768][2];
@@ -378,8 +381,12 @@ API(waterDepth) float waterDepth(float x,float y){
  auto f=runoff::sample(x,y);
  if(f.depth>=0)return f.depth;
  float soil=land(x,y);
- if(modified(fl(x),fl(y)))return 0;
- return basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+ if(modified(fl(x),fl(y))||fleet::aboard(x,y))return 0;
+ // A wave from the test runs up the beach and lifts the lagoon.
+ const float edge=bankMeter(x,y,soil),bed=basinDepth(x,y,edge,soil<.12f),rise=fleet::seaRise(x,y);
+ if(rise==0)return bed;
+ if(edge>=0)return rise>0?mx(0,rise-terrainZ(x,y)):0;
+ return mx(.02f,bed+rise);
 }
 // Displace existing water with a radial momentum impulse. A dry point
 // cannot create a wave. Peak velocity scales with local wave celerity.
@@ -782,7 +789,7 @@ V seaColor(float x,float y,float near){
  float blue=.14f+.51f*swell+.21f*shoal;
  blue+=.19f*(noise(x*.0061f+42,y*.0061f)-.5f);
  if(near>0)blue+=near*.14f*(noise(.046f*x+.032f*y,.031f*y-.026f*x)-.5f);
- return mix(rgb(0x06476b),rgb(0x32b4bc),sat(blue));
+ return atoll::water(x,y,mix(rgb(0x06476b),rgb(0x32b4bc),sat(blue)));
 }
 struct WaterPaint{
  Surface earth;
@@ -970,6 +977,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   color=commons::landscape(x,y,color);id=geology::Grass;
   network.water=mn(network.water,commons::bank(x,y));
  }
+ if(coastReady&&!planet::id&&atoll::near(x,y)){color=atoll::ground(x,y,color);id=geology::Sand;}
  float dug=atlas?0:-sculpt::offset(x,y);
  if(highways::size&&highways::lane(x,y)&&network.water>0){color=rgb(0x45494c);id=geology::Soil;}
  if(raceway::nearby(x,y)){
@@ -1355,7 +1363,7 @@ TerrainNode terrainNode(int level,int i,int j,float step,bool paint,bool walking
 // excavations and cave mouths still using their own collision geometry.
 API(walkHeight) float walkHeight(double x,double y){
  int i=__builtin_floor(x*2),j=__builtin_floor(y*2);
- if(highways::lane(x,y)||modified(i>>1,j>>1)||strata::cut(x,y)||hollows::tube(x,y)||framewood::nearby(x,y))
+ if(highways::lane(x,y)||modified(i>>1,j>>1)||strata::cut(x,y)||hollows::tube(x,y)||framewood::nearby(x,y)||fleet::aboard(x,y))
   return elevation(x,y);
  float u=x*2-i,v=y*2-j;
  auto at=[](int a,int b){return terrainNode(0,a,b,.5f,false,true).z;};
@@ -1793,6 +1801,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "storms.h"
 #include "seismic.h"
 #include "event-view.h"
+#include "fleet-view.h"
 
 #include "rooms.h"
 #include "keeps.h"
@@ -1997,6 +2006,12 @@ bool placeFir(int i,int j,Fir &tree){
  float x=(i+.07f+rand1(id+1)*.86f)*19,y=(j+.07f+rand1(id+2)*.86f)*19;
  if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||keeps::treeless(x,y))return false;
  if((ab(x)<45&&ab(y)<57)||(ab(x)<9&&y>0&&y<165))return false;
+ if(coastReady&&!planet::id&&atoll::near(x,y)){
+  // Coconut palms from the storm ridge inland, clear of the firing post.
+  const float d=atoll::spot(x-atoll::zeroX,y-atoll::zeroY).inland;
+  if(d<24||rand1(id+3)>.62f*sm(18,60,d)||fleet::lookout(x,y))return false;
+  tree={x,y,10.f+rand1(id+4)*8};return true;
+ }
  Habitat b=habitat(x,y);
  if(b.w>rand1(id+72)){
   constexpr float density[]={0,.039f,.64f,.106f,.046f,.028f,.73f,.5f,.88f,.37f};
@@ -3737,7 +3752,7 @@ API(visualPass) int visualPass(int id){
   case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
   case 2: commons::moving();farmland::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
-  case 4: hollows::draw();rubble();seismic::render();spectacle::draw();wildfire::draw();break;
+  case 4: hollows::draw();rubble();seismic::render();fleet::render();spectacle::draw();wildfire::draw();break;
   case 5: weather::twister.on=0;if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: weather::describeFront();if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){
