@@ -268,7 +268,10 @@ API(floodSpan) int span(int metres){
  memset(patch,0,sizeof patch);
  return width;
 }
-constexpr float film=.04f,dryTime=43200,soakTime=150,poolTime=60;
+// Open ground drinks standing water at soakRate, in metres of depth a second,
+// once it has lain for poolTime. A knee-deep pool is gone in five minutes and
+// three metres in half an hour. The last film goes at soakTime.
+constexpr float film=.04f,dryTime=43200,soakTime=90,poolTime=60,soakRate=.1f/60;
 #include "stillwater.h"
 void restoreLakes(){
  for(int i=0;i<tiles*64;i++)if(cells[i].finite)discover(river::px(i),river::py(i));
