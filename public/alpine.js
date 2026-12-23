@@ -645,6 +645,35 @@ const alpine=(()=>{
    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader))
    gl.attachShader(destination,shader);gl.deleteShader(shader)
   }
+  // Shared with the trees in trees.js.
+  const blastShader=`
+   // Blast waves around the camera: burst point and crater radius, then age.
+   // Lean of a stem at a place, as weather::shockLean in source/storms.h.
+   uniform vec4 shock[8];
+   uniform int shocks;
+   vec2 blastLean(vec3 foot){
+    vec2 sum=vec2(0.);
+    for(int i=0;i<shocks;i++){
+     vec4 w=shock[2*i];
+     vec3 to=vec3(foot.xy-w.xy,shock[2*i+1].y);
+     float d=max(1.,length(to)),t=shock[2*i+1].x-d/343.;
+     if(t<=0.||t>45.)continue;
+     float k=max(.5,d/w.w),top=max(0.,min(110.,250./(k*sqrt(sqrt(k))))-2.);
+     float hold=.5+1.5*min(3.5,.35+.0011*w.w+.00012*d);
+     float over=max(0.,t-.8*hold),a=t*t/(hold*hold);
+     float swing=smoothstep(0.,.28,t)*(1./(1.+a+.5*a*a+.17*a*a*a)+.3*clamp((top-30.)/60.,0.,1.)/(1.+t*t*.004))*(1.-smoothstep(30.,45.,t))
+      -.3*sin(min(2.1*over,60.))/(1.+over*over*.35);
+     sum+=to.xy/max(1.,length(to.xy))*(1.2*top/(top+38.)*swing);
+    }
+    return sum;
+   }
+   // A stem of this height bends more towards its top and keeps its length.
+   vec3 bent(vec2 lean,float height,float top){
+    float a=length(lean);
+    if(a<.001)return vec3(0.);
+    float turn=min(1.35,a*(.4+.6*top));
+    return vec3(lean/a*sin(turn)*height,(cos(turn)-1.)*height);
+   }`
   attach(gl.VERTEX_SHADER,`
    layout(location=0) in vec3 pos;
    layout(location=1) in vec4 color;
@@ -674,33 +703,7 @@ const alpine=(()=>{
    out vec4 titanHide;
    uniform vec2 rimStep;
    uniform int terrain;
-   // Blast waves around the camera: burst point and crater radius, then age.
-   // Lean of a stem at a place, as weather::shockLean in source/storms.h.
-   uniform vec4 shock[8];
-   uniform int shocks;
-   vec2 blastLean(vec3 foot){
-    vec2 sum=vec2(0.);
-    for(int i=0;i<shocks;i++){
-     vec4 w=shock[2*i];
-     vec3 to=vec3(foot.xy-w.xy,shock[2*i+1].y);
-     float d=max(1.,length(to)),t=shock[2*i+1].x-d/343.;
-     if(t<=0.||t>45.)continue;
-     float k=max(.5,d/w.w),top=max(0.,min(110.,250./(k*sqrt(sqrt(k))))-2.);
-     float hold=.5+1.5*min(3.5,.35+.0011*w.w+.00012*d);
-     float over=max(0.,t-.8*hold),a=t*t/(hold*hold);
-     float swing=smoothstep(0.,.28,t)*(1./(1.+a+.5*a*a+.17*a*a*a)+.3*clamp((top-30.)/60.,0.,1.)/(1.+t*t*.004))*(1.-smoothstep(30.,45.,t))
-      -.3*sin(min(2.1*over,60.))/(1.+over*over*.35);
-     sum+=to.xy/max(1.,length(to.xy))*(1.2*top/(top+38.)*swing);
-    }
-    return sum;
-   }
-   // A stem of this height bends more towards its top and keeps its length.
-   vec3 bent(vec2 lean,float height,float top){
-    float a=length(lean);
-    if(a<.001)return vec3(0.);
-    float turn=min(1.35,a*(.4+.6*top));
-    return vec3(lean/a*sin(turn)*height,(cos(turn)-1.)*height);
-   }
+   ${blastShader}
    void main(){
     if(pass==5){
      vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
@@ -714,6 +717,12 @@ const alpine=(()=>{
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
      pelage=vec3(float(bits&63)/15.,float((bits>>6)&31)*.1,float(1+(bits>>11)));
      receiveSun=1.;
+    }
+    // Code 78 is the bark of a tree the engine draws itself. The low bits of
+    // red and green name the species.
+    if(color.a>.304&&color.a<.308){
+     ivec4 v=ivec4(color*255.+.5);
+     pelage=vec3(0.,0.,-50.-float((v.r&3)+4*(v.g&3)));receiveSun=1.;
     }
     // Codes 66..77 tag only dynamic, non-emissive giant triangles. The low
     // bits of red and green name the joint. Rock, hide and windows are laid
@@ -920,7 +929,19 @@ const alpine=(()=>{
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
     vec3 streetGlow=vec3(0.);
-    if(pelage.z<-.5){
+    if(pelage.z<-49.){
+     // Lay the grain around the trunk. It matches the standing models.
+     vec3 rel=axes*point,flat_=normalize(cross(dFdx(rel),dFdy(rel)));
+     vec2 side=normalize(vec2(-flat_.y,flat_.x)+vec2(1e-5,0.));float kind=-pelage.z-50.;
+     vec2 at=vec2(dot(fieldPhase+vec2(rel.x/chartEast,rel.y),side),camera.z+rel.z);
+     if(kind>9.5&&kind<11.5){
+      float mark=smoothstep(.50,.56,texture(grass,at*vec2(.09,.62)).g);
+      col=mix(col,vec3(.12,.105,.095),.8*mark);
+     }else{
+      float ridge=texture(grass,at*vec2(.52,.065)).g-.46,grit=texture(grass,at*vec2(.8,.45)).g-.46;
+      col*=.86+2.1*ridge+.9*grit;
+     }
+    }else if(pelage.z<-.5){
      float coverage=texture(crowns,vec3(pelage.xy,-1.-pelage.z)).r;
      if(coverage<.32)discard;
      col*=max(.71,coverage*(255./195.));
@@ -1371,7 +1392,30 @@ const alpine=(()=>{
     handoff:[p.h,mobile?0:.86*(1-weight(p))],shadows,strength:smooth(-.03,.1,sun[2])*(1-.68*wet)*(1-smooth(900,1650,p.h)),
     lights,fires:Math.min(4,lamps.length)}
   }
-  let cityFrameNow=null
+  let cityFrameNow=null,grownNow=null
+  let grown=null
+  try{grown=globalThis.treeline?.attach(gl,m,attach,mobile||earthBoot.state.level===2,blastShader)||null}
+  catch(error){console.warn('Tree models',error)}
+  // The wind that every tree feels. Rain and storms bring more of it.
+  function treeScene(p,x,y,w,h){
+   const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
+   return {...u,shocks:0,shock,pixels:(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
+    wind:[.83,.56,Math.min(1.8,.32+.75*p.weather[1]+storm),p.time%3600]}
+  }
+  // The outline of a standing tree comes from its own model.
+  function outlineTree(x,y,w,h){
+   const at=grownNow&&m.standTarget();if(!at)return false
+   const [tx,ty]=new Float32Array(m.memory.buffer,at,2)
+   const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
+   const drawn=grown.outline(grownNow,tx,ty,a,b,Math.min(2,Math.max(.8,b/innerHeight)))
+   if(drawn){gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)}
+   return drawn
+  }
+  function drawTrees(waves=0){
+   if(!grownNow)return
+   grownNow.shocks=waves
+   grown.draw(grownNow);gl.useProgram(program)
+  }
   const ruinDust=cityView&&globalThis.collapse?.attach(gl,attach)
   function drawDust(){
    if(ruinDust?.(cityFrameNow)){gl.useProgram(program);gl.bindVertexArray(vao)}
@@ -1553,7 +1597,7 @@ const alpine=(()=>{
   function shade(x,y,p,scale,batch,fresh){
    const close=config[125]>-1e7,sunny=smooth(-.03,.1,config[173])
    shadows.update({x,y,z:config[123],ground:config[21],h:p.h,east:scale,slope:[config[209],config[210]],light:sunny,
-    close,rock:!!m.interiorPass?.(),zoom:p.h<170?1:p.h<420?2:4,rockStamp:m.rockVersion(),city:cityFrameNow&&cityView},batch,fresh,lamps,program)
+    close,rock:!!m.interiorPass?.(),zoom:p.h<170?1:p.h<420?2:4,rockStamp:m.rockVersion(),city:cityFrameNow&&cityView,trees:grownNow&&grown},batch,fresh,lamps,program)
    lastShadow=shadows.version
    gl.uniform4fv(sunFrame,shadows.cameraRows);gl.uniform2fv(sunTilt,shadows.slopes)
    gl.uniform1f(sunStrength,sunny*(1-.68*p.weather[1])*(1-smooth(900,1650,p.h)))
@@ -1737,7 +1781,7 @@ const alpine=(()=>{
     if(open)gl.clearColor(0,0,0,0)
     clearScene()
     if(near||open)gl.clearColor(0,0,0,1)
-    drawCity()
+    drawCity();drawTrees(shocked)
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder){
@@ -1745,7 +1789,7 @@ const alpine=(()=>{
      if(markSoil&&i===1)markLand(true)
      drawLayer(i)
      if(i===2)for(let k=6+extra;k<layers.length;k++)drawLayer(k)
-     if(i===4){for(let k=8;k<6+extra;k++)drawLayer(k);drawForest(scale)}
+     if(i===4){for(let k=8;k<6+extra;k++)drawLayer(k);if(!grown)drawForest(scale)}
      if(i===1&&farSpans&&!near){drawLayer(6);drawLayer(7)}
      if(markSoil&&i===1)markLand(false)
     }
@@ -1766,7 +1810,7 @@ const alpine=(()=>{
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    }
    paintSoil(soil)
-   silhouette(x,y,w,h,scale,split)
+   if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,scale,split)
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   }
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic')
@@ -2040,6 +2084,11 @@ const alpine=(()=>{
     gl.uniform4f(cityFrame,x-metro.west,y-metro.south,metro.grade,cityFrameNow?1:0)
     gl.uniform1f(cityNight,cityFrameNow?.night||0)
    }
+   grownNow=null
+   if(grown&&!p.diveView&&!globalThis.groundId&&(p.body||0)===(globalThis.groundId||0)&&!m.interiorPass?.()){
+    if(grown.tend(x,y,m.standReach(),!grown.stats.squares)&&page)page.valid=false
+    grownNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
+   }
    markSoil=!!soil
    if(markSoil){
     gl.enable(gl.STENCIL_TEST)
@@ -2072,7 +2121,7 @@ const alpine=(()=>{
    }else gl.bufferSubData(gl.ARRAY_BUFFER,saved*16,new Uint8Array(m.memory.buffer,m.geometry()+saved*16,(count-saved)*16))
    const paint=()=>{
     clearScene()
-    drawCity()
+    drawCity();drawTrees()
     gl.bindVertexArray(vao)
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,0,first)
     if(markSoil)markLand(true)
@@ -2087,7 +2136,7 @@ const alpine=(()=>{
    moving(split,count-split,split)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    paintSoil(soil)
-   silhouette(x,y,w,h,1,null)
+   if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,1,null)
    drawMist(layer,p,w,h)
    drawDust()
    drawStorm(p,w,h)
