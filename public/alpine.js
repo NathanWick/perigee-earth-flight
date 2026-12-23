@@ -2740,6 +2740,7 @@ const alpine=(()=>{
   const layer=mist&&banks?banks.concat(mist).sort((a,b)=>a.inverse-b.inverse):mist||banks
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
+  if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
   m.waterEye(p.swim&&!p.diveView?Math.max(0,p.dive+p.h-config[2]):0)
   if(renderer){
    let rendered=false

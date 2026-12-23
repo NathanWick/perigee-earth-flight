@@ -190,7 +190,8 @@ globalThis.metro=(()=>{
    uniform sampler2D cityBlocks;
    uniform float cityNight;
    float cityGrain(vec2 p){return texture(grass,p/64.).g-.46;}
-   vec4 cityBlock(vec2 c){return texelFetch(cityBlocks,ivec2(clamp(c,vec2(0.),vec2(${columns-1}.,${rows-1}.))),0)*255.;}
+   // Whole numbers. Some drivers return six as a hair under six.
+   vec4 cityBlock(vec2 c){return floor(texelFetch(cityBlocks,ivec2(clamp(c,vec2(0.),vec2(${columns-1}.,${rows-1}.))),0)*255.+.5);}
    float band(float d,float w,float px){return 1.-smoothstep(w-px*.5,w+px*.5,abs(d));}
    vec4 cityGround(vec2 p,float px,float dist){
     const vec2 pitch=vec2(${pitch[0]},${pitch[1]});
@@ -812,11 +813,12 @@ uniform sampler2D letters;
    let dirty=false
    if(version!==serial||impact!==m.impactVersion()){if(version!==serial)heaps.clear();version=serial;impact=m.impactVersion();shells();streetKey=roomKey='';dirty=true;stamp++}
    const low=z-grade<420&&inside(px,py,260)
-   const key=low?i+','+j:''
+   const key=low?i+','+j+','+planting:''
    if(key!==streetKey){
     streetKey=key;const lists=[],reach=mobile?1:2
     if(low)for(let b=j-reach-1;b<=j+reach+1;b++)for(let a=i-reach;a<=i+reach;a++){
-     const q=view(m.metroStreet(a,b)),x=west+(a+.5)*pitch[0],y=south+(b+.5)*pitch[1]
+     let q=view(m.metroStreet(a,b));const far=view(m.metroCrowns(a,b)),x=west+(a+.5)*pitch[0],y=south+(b+.5)*pitch[1]
+     if(far.length){const all=new Int32Array(q.length+far.length);all.set(q);all.set(far,q.length);q=all}
      if(q.length)lists.push(Object.assign([sift(q,Math.hypot(a-i,(b-j)*.6))],{bounds:[x,y,grade+5,82],plain:a!==i||Math.abs(b-j)>1}))
     }
     stats.near=fill(street,lists.flat(),lists);dirty=true;stamp++
@@ -875,7 +877,7 @@ uniform sampler2D letters;
   }
   function prepare(x,y,z,s){
    if(!m||!inside(x,y,9000))return false
-   player=s?.walk&&!s.godSurvey?[x+(s.bodyX||0),y+(s.bodyY||0),Number.isFinite(s.feet)?s.feet:z]:[x,y,z]
+   player=stance(s,x,y,z)
    const changed=survey(x,y,z)
    return changed||!!ride||falls.length>0
   }
@@ -935,6 +937,15 @@ uniform sampler2D letters;
   const o=m.metroLots()/4+lot*m.metroLotSize()/4,f=reals(),i=words()[o+11],turn=i&1,levels=i>>>16&255
   return {lot,x:f[o],y:f[o+1],w:f[o+(turn?3:2)],d:f[o+(turn?2:3)],levels,kind:i>>>8&255,height:.16+(levels?f[o+5]+(levels-1)*f[o+4]:0),z:grade}
  }
+ // The trees of the nine blocks around the player are ordinary trees, open to
+ // every tool. The ones beyond are drawn with the streets.
+ let planting=0
+ const stance=(q,x,y,z)=>q?.walk&&!q.godSurvey?[x+(q.bodyX||0),y+(q.bodyY||0),Number.isFinite(q.feet)?q.feet:z]:[x,y,z]
+ function tend(q,x,y){
+  if(!m?.metroPlant)return
+  const [u,v,z]=stance(q,x,y,grade+Math.max(0,q.h||0))
+  if(m.metroPlant(u,v,+((q.body||0)===(globalThis.groundId||0)&&z-grade<420&&inside(u,v,260))))planting++
+ }
  // Buildings lost since the last look. Undo and replay only refresh the set.
  function losses(){
   const now=new Set(),fresh=[]
@@ -942,6 +953,6 @@ uniform sampler2D letters;
   known=now
   return fresh.map(describe)
  }
- return {describe,losses,get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
+ return {describe,losses,tend,get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
   get centre(){return centre},get grade(){return grade},get west(){return west},get south(){return south},get square(){return square},get riding(){return ride},get stats(){return stats},get mesh(){return m}}
 })()

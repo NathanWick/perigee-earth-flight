@@ -877,7 +877,11 @@ Plan &plan(int lot,int level){
 }
 
 // --------------------------------------------------- the street itself
-struct Street {int cell,count;U impact;Item items[1100];Index index;};
+// A street tree. Around the player these are ordinary trees from
+// woodland.h, so every tool works on them. Farther off they are four ovals.
+struct Sprout {float x,y,h;int kind;U look;};
+struct Street {int cell,count;U impact;Item items[1100];Index index;int trees;Sprout sprouts[160];};
+Street *growing=nullptr;
 constexpr int streetSlots=48;
 Street streets[streetSlots];
 constexpr U cars[]={0xe8eaec,0x1d2024,0x8b9399,0xa3272d,0x244a7c,0x5c6a72,0xc9ccce,0x35503f,0xd2b48c,0x702f38};
@@ -893,11 +897,22 @@ void car(Dice &r){
  }
 }
 void tree(Dice &r,float k=1){
- const float h=(5.2f+r(5)*.7f)*k;const U green=r(5)==0?0x6f9440:r(3)?0x4b7a3a:0x5c8a45;
+ const float h=(5.2f+r(5)*.7f)*k;const U look=r(1<<20);
+ if(!growing||growing->trees>=160)return;
+ V p=place(0,0);
+ growing->sprouts[growing->trees++]={p.x,p.y,h,look%5==0?15:look%3?12:11,look};
+}
+U leafTint(const Sprout &t);
+// Cut trees and those that ordinary trees stand in for are left out.
+void crown(const Sprout &t){
+ const float h=t.h,k=h/6.6f;Dice r{t.look};
+ const U green=leafTint(t);
+ const float wide=t.kind==12?1.5f:t.kind==15?.8f:1.1f,flat=t.kind==12?.62f:1;
+ at={t.x,t.y,0};base=ground;common=Solid;
  put(-.13f*k,.13f*k,-.13f*k,.13f*k,0,h*.55f,0x6a5442,Wood,Pillar);
  for(int i=0;i<4;i++){
-  float a=r.range(-.8f,.8f)*k,b=r.range(-.8f,.8f)*k,s=(1.15f+.12f*r(6))*k,z=h*(.52f+.12f*i);
-  loose(a-s,a+s,b-s,b+s,z-s*.62f,z+s*.85f,green,Leaves,Oval,0,r(200));
+  float a=r.range(-.8f,.8f)*k,b=r.range(-.8f,.8f)*k,s=(1.15f+.12f*r(6))*k*wide,z=h*(.52f+(t.kind==12?.09f:.12f)*i);
+  loose(a-s,a+s,b-s,b+s,z-s*.62f*flat,z+s*.85f*flat,green,Leaves,Oval,0,r(200));
  }
 }
 void post(){
@@ -937,9 +952,11 @@ void curbLine(float length,float margin,float lane,float walk,Dice &r,bool busy,
  }
  for(float a=margin+6;a<length-margin-6;a+=5.7f)if(r(100)<(busy?68:45)){Within q(a,-lane,r(12)?1:3);car(r);}
 }
-void frontage(int id,Dice &r){
+void frontage(int id){
  const Building &b=lots[id];
  if(b.lost())return;
+ // Its own dice, so that a fallen building leaves its neighbours alone.
+ Dice r{hash(b.key+77)};
  Frame old=at;
  const float ux=axis[b.turn],uy=axis[(b.turn+3)&3];
  at={b.x+uy*b.d*.5f,b.y-ux*b.d*.5f,b.turn};base=ground;
@@ -1001,6 +1018,7 @@ Street &scene(int i,int j){
  q.cell=cell;q.impact=impactRevision;
  struct State {Item *l;int n,c;Room *r;int k;Frame f;float z;B m;} old{list,listSize,listCap,roomList,roomCount,at,base,common};
  static Room unused[48];
+ growing=&q;q.trees=0;
  list=q.items;listSize=0;listCap=1100;roomList=unused;roomCount=0;common=Solid;base=ground;
  const auto &block=blocks[cell];Dice r{dice(i*3+5,j*5+11)};
  const float x=west+i*pitchX,y=south+j*pitchY;
@@ -1021,7 +1039,7 @@ Street &scene(int i,int j){
   auto &s=loose(-.7f,.7f,-.02f,.02f,3.75f,4,0x1f6b4a,Sign,Box,0xffffff);s.data[0]=64+(n?j+1:j)%32;
   auto &t=loose(-.02f,.02f,-.7f,.7f,4.05f,4.3f,0x1f6b4a,Sign,Box,0xffffff);t.data[0]=96+(e?i+1:i)%32;
  }
- for(int k=firstLot[cell];k<firstLot[cell+1];k++)frontage(k,r);
+ for(int k=firstLot[cell];k<firstLot[cell+1];k++)frontage(k);
  at={x,y,0};base=ground;
  if(block.zone==Park){
   for(int k=0;k<26;k++){
@@ -1045,7 +1063,9 @@ Street &scene(int i,int j){
   for(int k=0;k<13;k++)if(r(4)){Within q(avenueLot+12+k*6.6f,streetLot+9);car(r);}
  }
  // An impact clears whatever stood on its crater and apron.
- if(damage::count){int kept=0;for(int k=0;k<listSize;k++)if(!impactArea(q.items[k].x,q.items[k].y))q.items[kept++]=q.items[k];listSize=kept;}
+ if(damage::count){int kept=0;for(int k=0;k<listSize;k++)if(!impactArea(q.items[k].x,q.items[k].y))q.items[kept++]=q.items[k];listSize=kept;
+  kept=0;for(int k=0;k<q.trees;k++)if(!impactArea(q.sprouts[k].x,q.sprouts[k].y))q.sprouts[kept++]=q.sprouts[k];q.trees=kept;}
+ growing=nullptr;
  q.count=listSize;q.index.build(q.items,q.count);
  list=old.l;listSize=old.n;listCap=old.c;roomList=old.r;roomCount=old.k;at=old.f;base=old.z;common=old.m;
  return q;
@@ -1165,6 +1185,18 @@ int highest(const Building &b,float x,float y){
  if(b.tiers>2&&!in(b.step[1]))return b.step[1];
  return b.levels;
 }
+// Trunks are solid until somebody cuts them. The nine blocks around the
+// walker are planted with ordinary trees; see woodland.h.
+bool planted=false;int plantedI,plantedJ;U plantedImpact,plantedRevision;
+void plantTrees(const Sprout *trees,int n);
+bool cutTree(float x,float y);
+const Sprout *trunkAt(const Street &q,float x,float y){
+ for(int k=0;k<q.trees;k++){
+  auto &t=q.sprouts[k];const float r=t.h*.02f;
+  if(ab(x-t.x)<r&&ab(y-t.y)<r)return cutTree(t.x,t.y)?nullptr:&t;
+ }
+ return nullptr;
+}
 float floor(float x,float y,float below,float z){
  if(!inside(x,y))return z;
  int c=cellAt(x,y);if(c<0)return z;
@@ -1194,6 +1226,7 @@ float floor(float x,float y,float below,float z){
  }
  auto &s=scene(c%columns,c/columns);
  s.index.at(s.items,x,y,[&](const Item &q){float t=q.z+q.hz;if(t<=below+.0001f)z=mx(z,t);});
+ if(auto t=trunkAt(s,x,y)){float top=ground+t->h*.55f;if(top<=below+.0001f)z=mx(z,top);}
  return z;
 }
 float ceiling(float x,float y,float feet,float sky){
@@ -1217,6 +1250,7 @@ float ceiling(float x,float y,float feet,float sky){
  }
  auto &s=scene(c%columns,c/columns);
  s.index.at(s.items,x,y,[&](const Item &q){if(q.z+q.hz>feet+.001f)sky=mn(sky,q.z-q.hz);});
+ if(auto t=trunkAt(s,x,y))if(ground+t->h*.55f>feet+.001f)sky=mn(sky,ground);
  return sky;
 }
 // ------------------------------------------------------- for the page
@@ -1231,6 +1265,31 @@ API(metroStreet) View* metroStreetApi(int i,int j){
  answer={0,nullptr};
  if(U(i)<U(columns)&&U(j)<U(rows)){auto &q=scene(i,j);answer={q.count,q.items};}
  return &answer;
+}
+// The trees of one block, as shapes for the distance.
+Item woods_[160*5];
+View* crowns(int i,int j){
+ answer={0,nullptr};
+ if(U(i)>=U(columns)||U(j)>=U(rows)||(planted&&ab(i-plantedI)<=1&&ab(j-plantedJ)<=1))return &answer;
+ auto &q=scene(i,j);
+ struct State {Item *l;int n,c;Frame f;float z;B m;} old{list,listSize,listCap,at,base,common};
+ list=woods_;listSize=0;listCap=160*5;
+ for(int k=0;k<q.trees;k++)if(!cutTree(q.sprouts[k].x,q.sprouts[k].y))crown(q.sprouts[k]);
+ answer={listSize,woods_};
+ list=old.l;listSize=old.n;listCap=old.c;at=old.f;base=old.z;common=old.m;
+ return &answer;
+}
+API(metroCrowns) View* metroCrownsApi(int i,int j){return crowns(i,j);}
+// Hand over the trees of the nine blocks around a point. Trees that the
+// walker leaves behind go back to the distant shapes, and cut ones stay cut.
+API(metroPlant) int metroPlantApi(float x,float y,int near){
+ const int i=fl((x-west)/pitchX),j=fl((y-south)/pitchY);
+ if(!near||!ready){if(!planted)return 0;planted=false;plantTrees(nullptr,0);return 1;}
+ if(planted&&plantedI==i&&plantedJ==j&&plantedImpact==impactRevision&&plantedRevision==revision)return 0;
+ planted=true;plantedI=i;plantedJ=j;plantedImpact=impactRevision;plantedRevision=revision;
+ plantTrees(nullptr,0);
+ for(int b=j-1;b<=j+1;b++)for(int a=i-1;a<=i+1;a++)if(U(a)<U(columns)&&U(b)<U(rows)){auto &q=scene(a,b);plantTrees(q.sprouts,q.trees);}
+ return 1;
 }
 API(metroLotAt) int  metroLotAtApi(float x,float y){return inside(x,y)?lotAt(x,y):-1;}
 API(metroLevel) int  metroLevelApi(int lot,float z){return U(lot)<U(total)?levelAt(lots[lot],z):0;}
