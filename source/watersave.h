@@ -90,10 +90,9 @@ API(saveWater) int write(int k){
  int len=0;
  if(k==0){
   flood::complete();
-  // A resting flood is unfinished. The file says so, as if it were moving.
-  int state=work()|(flood::resting?8:0);
+  int state=work();
   if(!state&&!flood::on&&!passage::finite&&!retained())return 0;
-  rows[len++]={state,flood::on?1:0,remainder,remainder,remainder,float(flood::escaped),flood::resting?0:float(flood::quiet),float(passage::quiet)};
+  rows[len++]={state,flood::on?1:0,remainder,remainder,remainder,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
  }else if(k==1){
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];auto &r=river::state[i];
@@ -183,7 +182,6 @@ API(loadWater) int read(int k,int len){
   // Older files stored separate fractions of the same 30 Hz tick.
   // Use the active channel's phase. Keep all three fields on disk.
   flood::quiet=int(mx(0,mn(30,r.e)));
-  flood::since=flood::restAfter;
   remainder=mn(flowDt,mx(0,flags&1?r.a:flags&4?r.b:r.c));
   passage::quiet=int(mx(0,mn(30,r.f)));
   if(flags&2){reach::keep=false;reach::reset();}
