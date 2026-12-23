@@ -1009,6 +1009,8 @@ const forge=(()=>{
   return q.feet-m.elevation(...alpine.local(q))
  }
  function deck(x,y,floor,limit,walking=false){
+  const cap=typeof alpine==='undefined'?floor:alpine.stoneCap?.(x,y,floor)??floor
+  if(cap<=limit)floor=Math.max(floor,cap)
   return typeof fieldcraft==='undefined'?floor:fieldcraft.timberFloor?.(x,y,floor,limit,walking)??floor
  }
  // A cave is an opening in the terrain. Sweep the same column
@@ -1075,7 +1077,7 @@ const forge=(()=>{
   return false
  }
  function settle(q){
-  const [x,y]=alpine.local(q),prev=q.feet??m.elevation(x,y)
+  const [x,y]=alpine.local(q),bed=m.elevation(x,y),prev=q.feet??alpine.stoneCap?.(x,y,bed)??bed
   const rock=cavity(x,y)
   let floor=rock?m.rockStep(x,y,prev,.53):m.footing(x,y,prev+.05)
   const cap=rock?m.rockTop():m.ceiling(x,y,floor)

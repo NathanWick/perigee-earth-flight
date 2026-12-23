@@ -112,8 +112,8 @@ const pad=(()=>{
   notify(label+(running?' on':' off')+' · L3')
  }
  function walkReset(){divePress=null;diving=false;triangle=carryPress=airButton=buildTap=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
- let connected=false,ps=false,suggest=0
- const hints=[['exit','Y'],['bondButton','LB + RB'],['travelButton','View'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB']]
+ let connected=false,ps=false,touchpad=false,suggest=0
+ const hints=[['exit','Y'],['bondButton','LB + RB'],['travelButton','Travel'],['auto','X'],['goHome','↓'],['climb','↑'],['fast','LB']]
  const labels={A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',LB:'L1',RB:'R1',Start:'Options',View:'Create'}
  const legend=str=>ps?str.replace(/\b(A|B|X|Y|RT|LT|LB|RB|Start|View)\b/g,k=>labels[k]):str
  const cap=n=>Math.max(-1,Math.min(1,n))
@@ -133,7 +133,8 @@ const pad=(()=>{
    const key=$(id).querySelector('kbd')
    if(!key)continue
    key.dataset.original??=key.textContent
-   key.textContent=on?legend(label):key.dataset.original
+   // Create opens Travel when a touchpad has the map. Otherwise View has it.
+   key.textContent=on?legend(label==='Travel'?touchpad?'View':'':label):key.dataset.original
   }
   $('padPick').textContent=legend('X')
   if(!on)$('padHints').hidden=true
@@ -201,6 +202,7 @@ const pad=(()=>{
   if(panels[action])return openPanel(panels[action])
   if(action==='down')return s.walk||s.landed?surfaceMode():guidance()
   if(kind==='warp'&&action!=='experiments'){
+   if(globalThis.panelDial)return panelDial.explore(action)
    openPanel('reserves')
    return $('scout').querySelector('[data-explore="'+action+'"]').click()
   }
@@ -758,10 +760,11 @@ const pad=(()=>{
    game=Array.from(list).find(p=>p&&p.connected!==false&&p.buttons.length>=10&&p.axes.length>=4)
    if(!game)return
    index=game.index;connected=true
-   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)
+   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)&&!/xbox|045e/i.test(game.id)
    const device=/dualsense|054c.*(0ce6|0df2)/i.test(game.id)?'DualSense':ps?'PlayStation controller':'Controller'
    $('padState').textContent=device+' connected'+(game.mapping==='standard'?'':' · standard layout assumed')
-   $('padGuide').textContent=legend($('padGuide').dataset.copy)
+   touchpad=ps&&game.buttons.length>=18
+   $('padGuide').textContent=legend(touchpad?$('padGuide').dataset.copy.replace('Touchpad or View opens the full Earth map','The touchpad opens the full Earth map and View opens Travel'):$('padGuide').dataset.copy)
   }
   const btn=Array.from(game.buttons,b=>b.pressed||b.value>.52)
   if(typeof giants!=='undefined'&&(!btn[6]||panel||paused))giants.zoom(false,'pad')
@@ -815,6 +818,10 @@ const pad=(()=>{
    globalThis.worlds?.askDelete(document.activeElement.dataset.saveId);return
   }
   if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])triangle=buildTap=null
+  // The menu names this shortcut on its God mode button, so it works there.
+  if(paused&&btn[10]&&btn[11]&&(pressed[10]||pressed[11])&&$('menu').open&&$('godButton').checkVisibility?.()&&document.activeElement?.closest?.('#menu')){
+   ready=false;$('godButton').click();return
+  }
   if(typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
   if(!paused&&globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
   if(!paused&&globalThis.questFilm?.active){questFilm.pad(pressed);return}
@@ -1045,6 +1052,10 @@ const pad=(()=>{
       carryPress=null;toggleRun();motion.boost=running;return motion
      }
      if(rotate&&pressed[11]&&kit.wallMove){kit.padBuild('face');return motion}
+     if(rotate&&kit.adjusting&&kit.canDrive&&(btn[12]||btn[13])){
+      if(pressed[12]||pressed[13])kit.chooseDriven(pressed[12]?'ArrowUp':'ArrowDown',true)
+      return motion
+     }
      if(rotate&&(btn[14]||btn[15])){
       if(pressed[14]||pressed[15])kit.padBuild(pressed[14]?'previous':'snap')
       return motion
@@ -1443,7 +1454,7 @@ const pad=(()=>{
   toggleRun(){
    if(active)toggleRun()
    else keys.runToggle=!keys.runToggle
-  },get using(){return active}}
+  },get using(){return active},get touchpad(){return touchpad}}
 })()
 let festive=true
 try{festive=(globalThis.worldVault||localStorage).getItem('perigee.winter')!=='off'}catch{}
