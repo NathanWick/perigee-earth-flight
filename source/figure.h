@@ -12,9 +12,12 @@ V across(V v,V axis,V spare){
 // One cross section: position along the bone in metres, half width, half
 // depth, depth offset and colour. Equal positions make a crisp seam.
 struct Band {float at,w,d,o;V col;};
+// Set for one distant person at a time: six-sided limbs and closed hands.
+bool plain=false;
 void loft(V a,V axis,V side,const Band *r,int n,int sides=10){
  if(crowdLOD)sides=crowdLOD>1?4:5;
  else if(guard>0&&quick&&sides>6)sides=6;
+ else if(plain&&sides>6)sides=6;
  if(sides>16)sides=16;
  V depth=cross(axis,side);
  Corner prev[17]={};
@@ -31,7 +34,8 @@ void loft(V a,V axis,V side,const Band *r,int n,int sides=10){
    float c=cos1(TAU*(i%sides)/sides),s=sin1(TAU*(i%sides)/sides);
    V out=side*(c*d)+depth*(s*w);
    float slope=(dw*c*c*d+(dd*s+o)*s*w);
-   Corner q=bead(center+side*(w*c)+depth*(d*s),sheen(norm(out-axis*slope),r[j].col));
+   V n=norm(out-axis*slope);
+   Corner q=bead(center+side*(w*c)+depth*(d*s),sheen(n,r[j].col),n);
    if(i&&j&&r[j].at-r[j-1].at>.00005f){soft(old,last,q);soft(old,q,prev[i]);}
    old=prev[i];prev[i]=last=q;
   }
@@ -79,12 +83,20 @@ void palm(V root,V along,V thumb,V out,const Glove &g){
  oval(root+along*(.002f*s)+back*(.002f*s),{.036f*s,.040f*s,.036f*s},g.hide,12);
  axisX=x;axisY=y;axisZ=z;
 }
+// At a distance a hand is a few pixels wide. One rounded shape holds the pose.
+V mitt(V center,V along,const Glove &g){
+ V x=axisX,y=axisY,z=axisZ;axisX=along;axisY=across(V{0,0,1},along,V{1,0,0});axisZ=cross(axisX,axisY);
+ oval(center,{.078f*g.size,.044f*g.size,.036f*g.size},g.hide,5);
+ axisX=x;axisY=y;axisZ=z;
+ return center-along*(.056f*g.size);
+}
 // Fingers close around a handle of the given radius. The thumb lies on the
 // side of the tool head. Returns the wrist, where the sleeve must end.
 V grip(V center,V handle,V elbow,float radius,int k,const Glove &g){
  float s=g.size;handle=norm(handle);
  V along=across(center-elbow,handle,front);
  V out=cross(handle,along)*float(k),back=out*-1;
+ if(plain)return mitt(center,along,g);
  float R=radius+.0115f*s;
  V root=center+back*(radius+.020f*s)-along*(.058f*s);
  palm(root,along,handle,out,g);
@@ -103,7 +115,7 @@ V grip(V center,V handle,V elbow,float radius,int k,const Glove &g){
 }
 // An empty hand. Curl 0 is flat, 1 is a loose fist. The palm faces out.
 V open(V center,V along,V out,float curl,int k,const Glove &g){
- float s=g.size;along=norm(along);out=across(out,along,front);
+ float s=g.size;along=norm(along);if(plain)return mitt(center,along,g);out=across(out,along,front);
  V thumb=cross(along,out)*float(k),root=center-along*(.052f*s);
  palm(root,along,thumb,out,g);
  for(int i=0;i<4;i++){

@@ -15,7 +15,11 @@ constexpr Livery expedition[]={
  {0x342735,0x673e47,0x190e23,0xff6723,0x2d1521},
  {0x32745c,0x9dde69,0x193834,0xffcc47,0x193e38}
 };
-int styleIndex(int id){return id>=1&&id<=10?id:0;}
+// Style 11 is a co-op player without a chosen outfit. The colours come from
+// the person drawn at the moment, so everyone in a room looks different.
+Livery guestLivery=expedition[0];
+Livery livery(int id){return id==11?guestLivery:expedition[id];}
+int styleIndex(int id){return id>=1&&id<=11?id:0;}
 // Bevelled hard-shell plates. The face normal follows the moving bone,
 // rather than the viewing direction. The back is buried in the suit.
 void plate(V p,V side,V up,V out,V col){
