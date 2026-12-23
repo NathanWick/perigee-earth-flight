@@ -10,7 +10,7 @@ export function cityFixture(){
  return Function('wasm','$','document','window','canvas','localStorage','handlers',
   code.replace('let m,config,nHull','let m=wasm,config=new Float32Array(wasm.memory.buffer,wasm.config(),256),nHull')+`
   let s=home(),panel='',paused=false,audio=false,dialog,trades=0
-  const itemDial={show(a){dialog=a}},fieldcraft={market(){trades++}}
+  const itemDial={show(a){dialog=a}},fieldcraft={market(){trades++},clear(){},travel(){},replay(){},rackAck(){}}
   function menu(value){paused=value}
   function notify(text){s.notice=text}
   forge.attach(wasm)

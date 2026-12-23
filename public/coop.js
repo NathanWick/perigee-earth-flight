@@ -268,8 +268,8 @@ $('host').onclick=()=>{
  const streams=globalThis.worldVault?.current?.streams===1
  const race=alpine.hydro()?.racewayEnabled?.(-1)
  const recipe=key.slice(0,12)+(race?(streams?'a':'9'):(streams?'8':'4'))+key.slice(13)
- // A room copies this world's builds, so it keeps the same hillside.
- startRoom(globalThis.farmland?.lot===globalThis.farmland?.lots[0]?farmland.mark(recipe):recipe,false)
+ // A room copies this world's builds, so it keeps the same farms and city.
+ startRoom(civic.invite(recipe),false)
 }
 $('leave').onclick=leaveRoom
 $('sharedWorld').onclick=async()=>{
