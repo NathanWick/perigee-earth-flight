@@ -135,7 +135,8 @@ void cyclone(){
  float x=params[136],y=params[137],z=freeSurface(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
  if(sq(X-x)+sq(Y-y)>(volume?3500.f*3500:2000.f*2000))return;
  if(volume)describe(x,y,z,f,t,span);
- auto axis=[&](float u){return V{x+u*(13+8*sin1(u*6+t*.47f)),y+u*8*cos1(t*.36f+u*4),z+u*(94+88*f)};};
+ Placed site;const V foot=site.at(x,y,z);
+ auto axis=[&](float u){return V{foot.x+u*(13+8*sin1(u*6+t*.47f)),foot.y+u*8*cos1(t*.36f+u*4),z+u*(94+88*f)};};
  // A single camera-facing layer avoids stacking the far and near
  // sides into an opaque cylinder. Codes 52..62 carry density.
  V ring[29]={};U inks[29]={};
@@ -150,11 +151,11 @@ void cyclone(){
    float band=.13f*cos1(4*a+32*u-6*t)+.08f*sin1(7*a+90*u-8*t);
    V col=streak(u,4*a+32*u-6*t)*(.74f-.3f*f+.36f*cos1(a+.82f)+.56f*scud+band);
    col=col+V{97,128,175}*(pulse()*sm(.12f,.94f,u));
-   float facing=((X-c.x)*cos1(a-.1122f)+(Y-c.y)*sin1(a-.1122f))/mx(r,root(sq(X-c.x)+sq(Y-c.y)));
+   float facing=((X-modelTile.x-c.x)*cos1(a-.1122f)+(Y-modelTile.y-c.y)*sin1(a-.1122f))/mx(r,root(sq(X-modelTile.x-c.x)+sq(Y-modelTile.y-c.y)));
    float density=(.37f+.27f*f+.48f*scud+band)*(.26f+.74f*sm(-.05f,.59f,facing));
    density*=.49f+.51f*sm(0,.11f,u);
    U ink=(pack(mix(col,haze,fog(root(sq(X-x)+sq(Y-y)))*.44f))&0xffffff)|(U(52+10*sat(density))<<24);
-   if(row&&i&&(facing>-.06f||sq(X-c.x)+sq(Y-c.y)<sq(r))){
+   if(row&&i&&(facing>-.06f||sq(X-modelTile.x-c.x)+sq(Y-modelTile.y-c.y)<sq(r))){
     // Shade every corner on its own, so no flat facets show.
     V a=modelCam(prev),b=modelCam(prior),c=modelCam(p),d=modelCam(ring[i]);
     tri(a,b,c,prevInk,priorInk,ink);tri(c,b,d,ink,priorInk,inks[i]);
@@ -190,7 +191,7 @@ void cyclone(){
   V p=axis(u*.52f)+V{cos1(a)*r,sin1(a)*r,0};
   float k=.13f+(.32f+.75f*f)*rand1(i+61);
   // A scrap passing the eye must not blot out the view.
-  k*=sm(.8f,9,toCam(p).z);
+  k*=sm(.8f,9,modelCam(p).z);
   V tint=rand1(i+97)<load.spray?rgb(i%2?0xbdeeff:0x4caec3):
     rand1(i+27)<load.leaf?rgb(i%2?0x71503a:0x709443):rgb(i%2?0x534234:0x888279);
   face(p,p+V{-k*sin1(a),k*cos1(a),k*.22f},p+V{0,0,k*.63f},pack(tint));
@@ -202,7 +203,9 @@ void haboob(){
  float level=force(),height=.52f+level;
  V center=V{x,y,terrainZ(x,y)}+f*params[135];
  if(sq(center.x-X)+sq(center.y-Y)>2500*2500)return;
+ Placed site;
  space(center,0,1,0);
+ center=site.at(center.x,center.y,center.z);
  for(int row=0;row<4;row++)for(int i=-14;i<=14;i++){
   U id=hash(721+row*100+i);
   float u=i*27+row*7,depth=16*cos1(i*.62f+row)+8*sin1(t*.36f+i);
@@ -211,7 +214,7 @@ void haboob(){
   p=p-f*(height*row*5+6*sin1(t*.83f+i));
   float k=25+6*level+10*rand1(id+55);
   V c=mix(rgb(0x9c4e2d),rgb(0xfbd399),.21f*row+.21f*rand1(id+84));
-  if(visible(p,k*2)){
+  if(visible(p+modelTile,k*2)){
    oval(p,{k,k,k*height*(row?1.17f:1.76f)},c,7);
    for(int j=0;j<3;j++){
     float spin=t*(.33f+.3f*level)+i*3+j*2.09f;

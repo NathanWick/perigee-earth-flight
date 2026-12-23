@@ -64,8 +64,8 @@ API(oreTaken) int oreTaken(int x,int y,int part){
  auto &p=mineralAt(x,y);
  return p.action==55||p.action&&part>0&&(p.gone>>(part-1)&1);
 }
-float impact[5]={0,0,0,-1,0};
-API(rockStrike) void rockStrike(float x,float y,float z,float t,int kind){
+double impact[5]={0,0,0,-1,0};
+API(rockStrike) void rockStrike(double x,double y,float z,float t,int kind){
  impact[0]=x;impact[1]=y;impact[2]=z;impact[3]=t;impact[4]=kind;
 }
 V mineral(int k){return k==0?rgb(0xef9866):k==1?rgb(0xc2d3e3):rgb(0x78ead9);}
@@ -315,8 +315,9 @@ void draw(){
  total=0;if(h>140||(!params[128]&&!near(X,Y)))return;
  float t=impact[3];
  if(t>=0&&t<.65f){
-  V o={impact[0],impact[1],impact[2]+.38f};
-  space(o,0,1,1);
+  Placed site;
+  space(site.at(impact[0],impact[1],0)+modelTile,0,1,1);
+  V o=site.at(impact[0],impact[1],impact[2]+.38f);
   for(int k=0;k<16;k++){
    float a=k*2.4f;
    V v={cos1(a)*1.8f,sin1(a)*1.8f,1.1f+rand1(k+511)*2};
@@ -378,11 +379,12 @@ void draw(){
  }
  for(int i=0;i<edited;i++){
   auto p=edits[i];if(p.action!=56||sq(X-p.x)+sq(Y-p.y)>2500)continue;
-  float a=p.x+.5f,b=p.y+.5f,z=terrainZ(a,b);
-  space({a,b,z+.038f},0,1,0);
+  // Furrows follow the ground. Seat each end at its exact address.
+  Placed site;
+  space({p.x+.5f,p.y+.5f,0},0,1,0);
   for(int j=-2;j<=2;j++){
-   V l={a+j*.199f,b-.47f,0},r={l.x,b+.47f,0};
-   l.z=terrainZ(l.x,l.y)+.055f;r.z=terrainZ(r.x,r.y)+.055f;
+   const double a=p.x+.5+j*.199,b=p.y+.5;
+   V l=site.at(a,b-.47,seatHeight(a,b-.47)+.055f),r=site.at(a,b+.47,seatHeight(a,b+.47)+.055f);
    rod(l,r,.117f,.117f,j%2?rgb(0x694630):rgb(0x805635),6);
   }
  }

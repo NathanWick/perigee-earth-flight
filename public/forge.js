@@ -139,7 +139,7 @@ const forge=(()=>{
   if(!id&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
   m.liveFlow?.(1)
  }
- function attach(module){m=module;if(!globalThis.groundId)globalThis.civic?.install(m,log);chips=new Float32Array(m.memory.buffer,m.chips(),192*6);seed();update()
+ function attach(module){m=module;if(!globalThis.groundId)globalThis.civic?.install(m,log);chips=new Float64Array(m.memory.buffer,m.chips(),192*6);seed();update()
   if(!shared&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
  }
  function resetExperiment(){
