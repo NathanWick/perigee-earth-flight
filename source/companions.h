@@ -1,12 +1,15 @@
-void settleRig(int firstSpawn,float x,float y,float k,float bottom){
+// A tabletop is flat for the whole body. Limbs past its edge must not sample
+// the ground below, which would tip the animal off the boards.
+void settleRig(int firstSpawn,float x,float y,float k,float bottom,bool flat=false){
  if(firstSpawn==count)return;
  float r=mn(.8f,mx(.18f,k*.52f)),floor=terrainZ(x,y);
- float base=footing(x,y,bottom+.24f),air=mx(0,bottom-base);
- bool natural=ab(base-floor)<.55f&&!modified(fl(x),fl(y));
+ float base=flat?bottom:footing(x,y,bottom+.24f),air=mx(0,bottom-base);
+ bool natural=!flat&&ab(base-floor)<.55f&&!modified(fl(x),fl(y));
  // Use camera-independent terrain in the open. In a cave, on stairs or on a
  // roof, sample the solid interval supporting the body, never the sky.
  if(!natural)floor=base;
  auto support=[&](float u,float v){
+  if(flat)return 0.f;
   if(natural)return terrainZ(x+u/chartEast,y+v)-floor;
   float z=footing(x+u/chartEast,y+v,bottom+.38f)-floor;
   return z>.39f?0.f:mx(-k,z);
@@ -140,7 +143,7 @@ void draw(int begin=0,int end=nPets){
    }
   }
   LocalRig tile;modelTail={tails[i][0],tails[i][1],0};active=p;
-  float coatGround=p[14]==-1?p[13]:terrainZ(x,y);
+  float coatGround=p[14]<0?p[13]:terrainZ(x,y);
   // Slot 11 uses 2..3 for a dip to drink, 0..1 for ordinary grazing.
   encounter::drinking=encounter::feedingPrey=!fallen&&p[11]>=2;
   strideWeight=p[8];feeding=sat(p[11]-(encounter::drinking?2:0));headTurn=mx(-.25f,mn(.25f,p[12]));
@@ -184,7 +187,7 @@ void draw(int begin=0,int end=nPets){
   if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k,identity(p),fallen?0:sat(-p[11]),care::pets[i]);
   if(fallen){
    completeRig=false;p[8]=flail;
-   settleRig(firstSpawn,x,y,k,p[13]);
+   settleRig(firstSpawn,x,y,k,p[13],p[14]==-2);
    if(p[9]<0)tint(firstSpawn);
    encounter::fatigue=0;
    T=time;rollBody=foldBody=flail=0;
