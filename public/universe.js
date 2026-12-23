@@ -382,6 +382,13 @@ function footGravity(q){
  // Heavier descent without changing takeoff speed, jump height or mounts.
  return (!q.riding&&q.jv<0?2.36:1.18)*localGravity(q.body,q.jump)
 }
+// Anything that leaves the hand falls the way the walker beside it does.
+// At plain gravity it seems to float next to a player who falls at 2.36.
+function thrownGravity(vz,body=globalThis.groundId||0){
+ return (vz<0?2.36:1.18)*localGravity(body)
+}
+// Seconds for a thing let go at rest to reach the ground below.
+function dropTime(height){return Math.sqrt(2*Math.max(0,height)/thrownGravity(-1))}
 // How fast a body moves on this world, against Earth. A swinging leg and a
 // falling hip keep time with the square root of gravity: .41 on the Moon,
 // .62 on Mars. The way a walker looks follows it. Speed and control do not.

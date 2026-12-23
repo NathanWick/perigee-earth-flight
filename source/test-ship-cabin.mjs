@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const run=Function('assert',['physics','universe','cabin'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+`
-let s=home(),firstPerson=false,keys={},drag,joyX,joyY,flightTap,pad={using:false}
+let s=home(),firstPerson=true,keys={},drag,joyX,joyY,flightTap,pad={using:false}
 function notify(){}
 function releaseSteering(){}
 const api=globalThis.shipCabin
@@ -16,7 +16,7 @@ assert(s.landed)
 const p=api.camera(1.6)
 assert.equal(p.cabin.eye[1],4.12)
 api.key('KeyE')
-assert(!api.active&&!firstPerson)
+assert(!api.active&&firstPerson)
 for(const body of [0,1]){
  s=home();board(s);s.body=body;s.landed=false
  setGeo(s,.3,.3,0,450)
