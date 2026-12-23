@@ -16,10 +16,10 @@
 <link rel="stylesheet" href="./play.css?v=253">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=253"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=252">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=254">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
-<link rel="stylesheet" href="./fix-desk.css?v=243">
+<link rel="stylesheet" href="./fix-desk.css?v=255">
 <link rel="stylesheet" href="./god.css?v=232">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
@@ -239,6 +239,7 @@
  </div>
  <div id="fixVoice" role="status" hidden>
   <small id="voiceFor"></small><small id="voiceAsk" hidden></small>
+  <span class="micLamp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/><path class="micOff" d="M3.5 3.5l17 17"/></svg></span><b class="micSays"></b><small class="micHelp"></small>
   <strong id="voiceWords"></strong><i aria-hidden="true"></i>
   <div><button id="voiceSend" type="button"></button><button id="voiceStop" type="button"></button><button id="voiceEdit" type="button"></button><button id="voiceNew" type="button" hidden></button></div>
  </div>
@@ -430,6 +431,7 @@
  </div>
  <div id="fixMain" hidden>
   <p id="fixAbout"></p>
+  <div id="fixMic" role="status" hidden><span class="micLamp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7"/><path class="micOff" d="M3.5 3.5l17 17"/></svg></span><b class="micSays"></b><small class="micHelp"></small></div>
   <div id="fixCompose"><img id="fixShot" alt="The picture that will be sent" hidden><textarea id="fixText" maxlength="2000" aria-label="Your request" spellcheck="true"></textarea></div>
  </div>
  <p id="fixState" role="status"></p>
@@ -602,9 +604,17 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="254">
+  <article data-release="256">
    <h3>A page that explains the game</h3>
    <p>Go to nomanscraft.com/homepage for everything you can do and how to do it. Choose Keyboard, Xbox, PlayStation or Touch and every button on the page changes to match.</p>
+  </article>
+  <article data-release="255">
+   <h3>See when Tell Claude is listening</h3>
+   <p>A microphone sign turns green and says Talk now once the game can hear you. It counts down before a note sends itself, and talking again stops the countdown. The last words you say are no longer cut off.</p>
+  </article>
+  <article data-release="254">
+   <h3>A clear answer at the tree limit</h3>
+   <p>A world can hold about 98,000 cleared trees. The laser and axe now tell you when it is full. Before, they kept firing, nothing disappeared and the save still grew.</p>
   </article>
   <article data-release="253">
    <h3>Nothing covers anything else</h3>
@@ -1956,7 +1966,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=253"></script>
 <script src="./chart.js?v=253"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=252"></script>
+<script src="./boot.js?v=254"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -1978,14 +1988,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script>
 <script src="./instruments.js?v=244"></script>
-<script src="./flight.js?v=252"></script>
+<script src="./flight.js?v=254"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=169"></script>
 <script src="./expedition.js?v=232"></script>
-<script src="./forge.js?v=248"></script>
+<script src="./forge.js?v=254"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./cabin.js?v=238"></script>
 <script src="./reserves.js?v=190"></script>
@@ -2004,8 +2014,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./market-place.js?v=174"></script>
 <script src="./farmland.js?v=245"></script>
 <script src="./commons.js?v=245"></script>
-<script src="./camp.js?v=248"></script>
-<script src="./controller.js?v=248"></script>
+<script src="./camp.js?v=254"></script>
+<script src="./controller.js?v=255"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
 <script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=244"></script><script src="./giants.js?v=244"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=239"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=239"></script>
@@ -2037,7 +2047,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=253"></script><script src="./pocket.js?v=248"></script>
 <script src="./game-update.js?v=239"></script>
-<script src="./fix-desk.js?v=243"></script>
+<script src="./fix-desk.js?v=255"></script>
 </template>
 <script src="./account.js?v=237"></script>
 <script src="./world-vault.js?v=241" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
