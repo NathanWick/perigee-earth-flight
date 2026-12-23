@@ -5774,8 +5774,10 @@ const fieldcraft=(()=>{
   }
   if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
-  const food=globalThis.garden?.food?.()
-  if(food)items.push(food)
+  const food=globalThis.garden?.food?.(),farm=globalThis.farmland?.foods?.()||[]
+  if(farm.length)items.push({name:'Harvest',art:farm[0].art,note:farm.length+(farm.length===1?' crop':' crops')+' to eat or brew',
+   children:[...food?[{...food,name:'From your garden'}]:[],...farm]})
+  else if(food)items.push(food)
   if(requested?.gem!=null){
    itemDial.show({title:'Gems',items:items[2].children,at:requested.gem,exit:()=>packDial()})
    return
@@ -6660,7 +6662,7 @@ const fieldcraft=(()=>{
   if(haul)return !nudge&&haulKey('place')
   if(!nudge&&globalThis.fieldItems?.holding)return !!globalThis.fieldItems.grab()
   if(!nudge&&haulable(focus))return liftTree(focus)
-  if(!carrying()&&focus?.stage!==3)return !nudge&&!!globalThis.fieldItems?.grab?.()
+  if(!carrying()&&focus?.stage!==3)return !nudge&&!!(globalThis.fieldItems?.grab?.()||globalThis.farmland?.use?.())
   if(nudge&&(carrying()||focus.loose||focus.board))return false
   if(!axeOut())trail.select(0)
   if(carrying()&&!preview)return true
@@ -7286,7 +7288,9 @@ const fieldcraft=(()=>{
   return {kit:moving?'':kitOf(b),post:vertical&&!moving,plank:b.kind===1,copy:!!moving?.copy,walls:!!moving?.walls,
    room:!!moving?.room,project:moving?.project?.project||'',door:!!preview?.doorFit,problem:preview?.problem||moving?.project?.problem||''}
  }
- return {prepareImpact:()=>dynamics?.flush(true),destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ // A short reach toward something picked by hand.
+ const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
+ return {prepareImpact:()=>dynamics?.flush(true),reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=3.2&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
   return siteHint

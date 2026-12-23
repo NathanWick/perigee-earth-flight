@@ -50,6 +50,142 @@ globalThis.farmland=(()=>{
   ['Barnyard',8,42,-61,-39],['Gatehouse farm',4,36,4,60],['Upper farms',94,250,4,24]
  ]
  let mesh,lot=null,site=-1,places=[],built=[]
+ // The crops are always grown and need no care. Picking or grazing takes one
+ // plant, which grows back within half an hour of the world's own clock.
+ // Only gaps are remembered, never the thousands of plants that stand.
+ const crops=(()=>{
+  const key='perigee.farmCrops',period=30*60000,reach=2.7,feedKey=2**31,most=2048
+  const ear='<path stroke="#7d8f3a" stroke-width="3" fill="none" d="M24 46V20"/>'
+  const grain=c=>ear+'<g fill="'+c+'">'+[8,15,22].map(y=>'<ellipse cx="18" cy="'+(y+3)+'" rx="4" ry="6" transform="rotate(-24 18 '+(y+3)+')"/><ellipse cx="30" cy="'+(y+3)+'" rx="4" ry="6" transform="rotate(24 30 '+(y+3)+')"/>').join('')+'<ellipse cx="24" cy="6" rx="4" ry="6"/></g>'
+  const leaf='<path fill="#5f9a3e" d="M24 44Q4 34 8 8Q30 10 28 30Q34 16 44 16Q44 38 24 44Z"/><path stroke="#dff0b5" stroke-width="2" fill="none" d="M24 44Q22 26 12 13M25 42Q32 28 41 20"/>'
+  // Name, verb, and an icon where the garden has no seed of the same kind.
+  const kindsOf={
+   rice:['Rice','Eat',grain('#e3cf86')],tea:['Tea leaves','Brew',leaf],wheat:['Wheat','Eat',grain('#e8bd52')],millet:['Millet','Eat',grain('#b04a35')],
+   cabbage:['Cabbage','Eat','<path fill="#7fb26c" d="M4 26Q4 6 24 6T44 26Q44 44 24 44T4 26"/><path fill="#b9d992" d="M12 26Q12 14 24 14T36 26Q36 38 24 38T12 26"/><path stroke="#6d9a58" stroke-width="2" fill="none" d="M24 38V18M24 30Q16 28 14 22M24 30Q32 28 34 22"/>'],
+   carrot:['Carrot','Eat'],pumpkin:['Pumpkin','Eat'],sunflower:['Sunflower','Eat the seeds of'],
+   lavender:['Lavender','Brew','<path stroke="#7c9070" stroke-width="3" fill="none" d="M24 46V18M24 40Q14 34 13 24M24 40Q34 34 35 24"/><g fill="#9a77d3"><ellipse cx="24" cy="12" rx="5" ry="10"/><ellipse cx="12" cy="19" rx="4" ry="8"/><ellipse cx="36" cy="19" rx="4" ry="8"/></g>'],
+   corn:['Corn','Eat']}
+  let gaps=new Map(),away=new Map(),where='',basket={},loaded=false,dirty=false,savedAt=0
+  let target=null,checked=-1,grownAt=-1,held='',next=0,resend=false,told=false
+  const clock=()=>typeof skyTime==='undefined'?Date.now():skyTime.utc
+  const shared=()=>typeof room==='undefined'?'':room||''
+  const vault=()=>globalThis.worldVault
+  const size=(at,now)=>{
+   const e=(now-at)/period
+   return e>=1?1:e<.12?0:.12+.8*(e-.12)/.88
+  }
+  function valid(d){
+   return !!d&&typeof d==='object'&&!!d.basket&&typeof d.basket==='object'&&!Array.isArray(d.basket)&&
+    Object.entries(d.basket).every(([k,n])=>Object.hasOwn(kindsOf,k)&&Number.isSafeInteger(n)&&n>=0)&&
+    Array.isArray(d.picked)&&d.picked.length<=2*most&&!(d.picked.length%2)&&d.picked.every(n=>Number.isSafeInteger(n)&&n>=0)
+  }
+  function load(){
+   loaded=true;gaps=new Map();basket={};dirty=false
+   try{
+    const d=JSON.parse(vault()?.getItem(key)||'null')
+    if(valid(d)){
+     basket={...d.basket}
+     for(let i=0;i<d.picked.length;i+=2)gaps.set(d.picked[i],d.picked[i+1]*1000)
+    }
+   }catch{}
+   resend=true
+  }
+  function save(){
+   if(!dirty||!loaded)return
+   dirty=false;savedAt=performance.now()
+   const now=clock(),list=[...gaps].filter(([k,at])=>k<feedKey&&now-at<period).slice(-most)
+   vault()?.setItem(key,JSON.stringify({basket,picked:list.flatMap(([k,at])=>[k,Math.max(0,Math.floor(at/1000))])}))
+  }
+  // A room's fields are everyone's, so gaps there are kept for this visit
+  // only. What the player carries goes with them.
+  function list(){
+   const id=shared()
+   if(id!==where){where=id;away=new Map();resend=true}
+   return id?away:gaps
+  }
+  function reset(){loaded=false;resend=true;target=null;checked=grownAt=-1}
+  function open(k,at=clock()){
+   const g=list()
+   g.delete(k);g.set(k,at)
+   // The oldest gap closes early when a whole hillside has been cleared.
+   if(g.size>most){const old=g.keys().next().value;g.delete(old);if(old<feedKey)mesh.farmGrown?.(old,1)}
+   dirty=true
+  }
+  function grow(){
+   const now=clock(),g=list()
+   if(resend){resend=false;mesh.farmForget?.()}
+   for(const [k,at] of g){
+    if(at>now)g.set(k,now)
+    const v=size(Math.min(at,now),now)
+    if(k<feedKey&&!mesh.farmGrown(k,v)||v>=1)g.delete(k)
+   }
+  }
+  const feedLeft=id=>{const at=list().get(feedKey+id);return at==null?1:size(at,clock())}
+  function aim(p){
+   if(!s.walk||s.rover||s.riding||s.wings||s.swim&&s.dive>-.2||s.climb||s.trip||s.body||panel||paused||(s.jump||0)>.5)return null
+   const [x,y]=alpine.local(s),z=(s.feet??mesh.elevation(x,y))+1.72+(s.jump||0)-(s.crouch||0)
+   const look=a=>{
+    const at=mesh.farmAim(x,y,z,Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a),reach)
+    if(!at)return null
+    const q=new Float64Array(mesh.memory.buffer,at,7)
+    return {key:q[0],x:q[1],y:q[2],z:q[3],kind:kinds[q[4]]}
+   }
+   // A glance downward is enough for a row at the player's feet.
+   const tilt=s.tilt||0
+   return look(tilt)||(tilt>.1&&tilt<.62?look(.62):null)
+  }
+  function pick(){
+   if(!lot||!mesh?.farmAim)return false
+   target=aim()
+   if(!target)return false
+   const t=target,[label]=kindsOf[t.kind]
+   if(t.key<feedKey&&!mesh.farmGrown(t.key,0))return false
+   open(t.key)
+   basket[t.kind]=(basket[t.kind]||0)+1
+   if(typeof fieldcraft!=='undefined')fieldcraft.reachTo?.([t.x,t.y,t.z])
+   if(typeof trailSound==='function'&&audio)trailSound('pickup',.9+.2*Math.random())
+   if(!told){told=true;notify(label+' picked · Backpack → Harvest')}
+   next=s.time+.34;target=null;checked=-1
+   return true
+  }
+  // Keep the button down to work along a row.
+  function use(source=typeof pad!=='undefined'&&pad.using?'pad':'key'){
+   if(!pick())return false
+   held=source==='tap'?'':source;return true
+  }
+  function tick(){
+   if(!lot||!mesh?.farmGrown){target=null;return}
+   if(!loaded)load()
+   const bites=new Uint32Array(mesh.memory.buffer,mesh.farmBites(),65)
+   for(let i=1;i<=bites[0];i++)open(bites[i])
+   bites[0]=0
+   const id=shared()
+   if(id!==where||resend||s.time-grownAt>1.5||s.time<grownAt){grownAt=s.time;list();grow()}
+   if(held){
+    if(paused||panel||held==='pad'&&!pad.held?.(3))held=''
+    else if(s.time>=next){if(!pick())next=s.time+.12}
+   }
+   if(s.time-checked>.09||s.time<checked){checked=s.time;target=aim()}
+   if(dirty&&performance.now()-savedAt>4000)save()
+  }
+  globalThis.addEventListener?.('keyup',e=>{if(e.code==='KeyF'&&held==='key')held=''})
+  globalThis.addEventListener?.('blur',()=>held='')
+  const art=k=>kindsOf[k][2]?'<svg viewBox="0 0 48 48">'+kindsOf[k][2]+'</svg>':globalThis.garden?.seeds?.().find(q=>q.name===kindsOf[k][0])?.art
+  function foods(){
+   if(!loaded&&mesh)load()
+   return Object.keys(kindsOf).filter(k=>basket[k]>0).map(k=>{
+    const [label,verb]=kindsOf[k]
+    return {name:label+' ×'+basket[k],art:art(k),note:verb+' '+label.toLowerCase()+' · Restores health',choose:()=>{
+     if(!(basket[k]>0))return
+     basket[k]--;dirty=true;save()
+     trail.eat();notify((verb==='Brew'?'Drank '+(k==='tea'?'fresh tea':'lavender tea'):'Ate '+label.toLowerCase())+' · '+basket[k]+' left')
+    }}
+   })
+  }
+  return {reset,load,save,tick,use,foods,feedLeft,valid,
+   get target(){return target&&{...target,name:kindsOf[target.kind][0],count:basket[target.kind]||0}},
+   get basket(){return {...basket}},get gaps(){return list().size}}
+ })()
  const at=(u,v)=>[lot.x+v,lot.y+u]
  // A stable scatter for boulders, logs and thatch.
  const random=n=>{n=Math.imul(n^n>>>15,0x2c1b3c6d);n=Math.imul(n^n>>>12,0x297a2d39);return ((n^n>>>15)>>>0)/4294967296}
@@ -113,6 +249,7 @@ globalThis.farmland=(()=>{
   site=m.groundsDistrict(cx,cy,lot.z,half.v,half.u,20,0x7d9a45)
   if(site<0)throw Error('No room for the farms')
   m.farmOpen(site,lot.x,lot.y,lot.z)
+  crops.reset()
   for(const [name,...p] of plots)if(!m.farmPlot(kind[name],p[0],p[1],p[2],p[3],p[4]||0))throw Error('Invalid farm plot '+name)
   const ground=(u,v)=>m.farmLevel(...at(u,v))
   function member(a,b,w,t,side,color,style){
@@ -417,18 +554,48 @@ globalThis.farmland=(()=>{
  function stop({p,i,salt},n){
   const lane=2*(p.w-1.4)/p.n,x=p.u-p.w+1.4+lane*(i+.5),slack=Math.max(0,lane*.5-.75*p.scale)
   if((n+i)%4===0)return {u:x,v:p.v-p.d+2.35+.55*p.scale,feed:true}
-  const a=random(salt+n*7919),b=random(salt+n*104729+5)
+  // Everywhere else it stops at a plant that grows in its own column, and
+  // stands a neck's length short of it on the way from the last one.
+  const k=meal({i},n),at=fodder({p,i,salt},k),before=(n-1+i)%4===0?{u:x,v:p.v-p.d+1.5}:fodder({p,i,salt},meal({i},n-1))
+  const du=at.u-before.u,dv=at.v-before.v,d=Math.hypot(du,dv)||1,neck=(.3+.62*p.scale)*Math.min(1,d/2.4)
+  // Never nose through the fence: stand on the side that leaves room.
+  return {u:at.u-du/d*neck,v:at.v-dv/d*neck,meal:k,face:Math.atan2(du,dv)}
+ }
+ // Six plants stand along each column. The herd member takes them in a
+ // fixed order, so one has the time of six stops to grow back.
+ const meals=6,visit=({i},n)=>Math.floor((n+i)/4)*3+(n+i-4*Math.floor((n+i)/4))-1
+ const meal=(q,n)=>[0,3,1,4,2,5][((visit(q,n)%meals)+meals)%meals]
+ function fodder({p,i,salt},k){
+  const lane=2*(p.w-1.4)/p.n,x=p.u-p.w+1.4+lane*(i+.5),slack=Math.max(0,Math.min(.5,lane*.5-.75*p.scale))
   // Columns under the lean-to stop short of its back wall.
-  const front=p.v-p.d+4.6,back=p.v+p.d-(x<p.u-p.w+8?6.4:1.6*p.scale)
-  return {u:x+slack*(2*a-1),v:front+(back-front)*b}
+  const front=p.v-p.d+4.9,back=p.v+p.d-(x<p.u-p.w+8?6.4:1.9*p.scale)
+  return {u:x+slack*(2*random(salt+k*7919)-1),v:front+(back-front)*(k+.5+.3*(random(salt+k*331)-.5))/meals}
+ }
+ const clockOf=(q,time)=>{
+  const span=(16+8*random(q.salt+1))*Math.max(1,q.p.d/8)
+  return {span,t:time/span+random(q.salt+2)*50}
+ }
+ // How far a pen plant has grown since the animal last ate it, from the
+ // clock alone. Every player sees the same bite at the same moment.
+ function ripeness(q,k,time){
+  const {t}=clockOf(q,time),n=Math.floor(t)
+  let last
+  // Between n and n+1 it walks to stop n+1, then stands there.
+  for(let j=n;j>n-12;j--)if((j+1+q.i)%4!==0&&meal(q,j+1)===k){last=j;break}
+  if(last==null)return 1
+  const since=t-last
+  // Bites take the last part of a stop. The plant is whole until then.
+  if(since<.88)return 1
+  if(since<1)return 1-(since-.88)/.12
+  return Math.min(1,Math.max(0,(since-1.2)/5.2))
  }
  function pose(q,time){
-  const r=q.animal,span=(16+8*random(q.salt+1))*Math.max(1,q.p.d/8),t=time/span+random(q.salt+2)*50,n=Math.floor(t)
+  const r=q.animal,{span,t}=clockOf(q,time),n=Math.floor(t)
   const a=stop(q,n),b=stop(q,n+1),dx=b.v-a.v,dy=b.u-a.u,d=Math.hypot(dx,dy)
   const pace=.62*Math.sqrt(q.p.scale)+.25,walk=Math.min(.86,d/pace/span),e=(t-n)/walk
   const f=Math.min(1,e),ease=f*f*(3-2*f)
   const heading=Math.atan2(dy,dx),before=stop(q,n-1)
-  const previous=a.feed?Math.PI:Math.atan2(a.u-before.u,a.v-before.v)
+  const previous=a.feed?Math.PI:a.face??Math.atan2(a.u-before.u,a.v-before.v)
   const swing=(from,to,w)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*w
   const step=(x,y,v)=>{v=Math.min(1,Math.max(0,(v-x)/(y-x)));return v*v*(3-2*v)}
   r.x=lot.x+a.v+dx*ease;r.y=lot.y+a.u+dy*ease
@@ -436,17 +603,31 @@ globalThis.farmland=(()=>{
   r.phase=d*ease*3.6/r.scale+q.salt
   r.a=swing(previous,heading,step(0,.07,f))
   const still=e>1?(e-1)*walk*span:0,left=(1-(t-n))*span
-  if(b.feed)r.a=swing(r.a,Math.PI,step(.9,1,f))
-  r.graze=f<1?0:step(.5,2.2,still)*step(.2,1.5,left)*(b.feed||Math.sin(time*.21+q.salt)>-.55?1:.15)
+  r.a=swing(r.a,b.feed?Math.PI:b.face,step(.9,1,f))
+  r.graze=f<1?0:step(.5,2.2,still)*step(.2,1.5,left)*(b.feed||left<span*.2||Math.sin(time*.21+q.salt)>-.55?1:.15)
   r.sipping=!!b.feed&&q.i%2===1&&r.graze>.31
   r.glance=(1-r.graze)*.22*Math.sin(time*.8+q.salt)
   r.z=mesh.terrainLevel(r.x,r.y)
   return r
  }
+ const penCrop={pigs:'pumpkin',goats:'cabbage',dairy:'corn',highland:'cabbage',sheep:'wheat',alpacas:'millet',horses:'carrot'}
+ function growFeed(x,y,time){
+  if(!mesh.farmFeed)return
+  mesh.farmFeed(-1,0,0,0,0)
+  if(Math.abs(x-lot.x)>half.v+64||Math.abs(y-lot.y-half.u)>half.u+64)return
+  for(let j=0;j<herd.length;j++){
+   const q=herd[j],[a,b]=at(q.p.u,q.p.v)
+   if(Math.hypot(a-x,b-y)>96||lostPen(q.p))continue
+   for(let k=0;k<meals;k++){
+    const f=fodder(q,k),id=j*meals+k
+    mesh.farmFeed(id,...at(f.u,f.v),kind[penCrop[q.p.id]],Math.min(ripeness(q,k,time),crops.feedLeft(id)))
+   }
+  }
+ }
  const lostPen=p=>mesh.impactArea?.(...at(p.u,p.v))
  function populate(x,y,time,push,range=76){
   if(!lot||!mesh||site<0)return
-  mesh.farmTime?.(time)
+  mesh.farmTime?.(time);growFeed(x,y,time)
   if(Math.abs(x-lot.x)>half.v+range||Math.abs(y-lot.y-half.u)>half.u+range)return
   const enabled=t=>globalThis.worldContent?.speciesEnabled?.(t)??true
   for(const q of herd){
@@ -474,5 +655,8 @@ globalThis.farmland=(()=>{
   return 'Terrace Farms'+(area?' · '+area:'')
  }
  return {lots,plots,pens,ducks,half,length,kinds,choose,vacant,touches,inRoom,build,populate,name,
+  graze:(x,y)=>!!lot&&!!mesh?.farmBite?.(x,y,.9),
+  tick:crops.tick,use:crops.use,foods:crops.foods,save:crops.save,load:crops.load,valid:crops.valid,
+  get target(){return crops.target},get basket(){return crops.basket},get gaps(){return crops.gaps},
   get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
 })()

@@ -24,8 +24,23 @@ bool standing(float x,float y){
         regions::cover(x,y)!=1&&!impactArea(x,y);
 }
 bool wetRoot(int kind,float u,float v){return kind!=Rice||paddy(u,v)<-.42f;}
+// Every plant has an address: its plot, its row and its place in the row.
+// One that has been picked or eaten leaves a gap until it has grown back.
+// public/farmland.js keeps the clock and the save. A gap holds the growth
+// it last reported, 0 for a bare stalk and 1 for a plant ready to pick.
+struct Gap {U key;float x,y,grown,shown;};
+constexpr int gapLimit=4096,gapSlots=16384;
+Gap gaps[gapLimit];int nGaps;
+short gapAt[gapSlots]; // index + 1, open addressing
+U address(int plot,int row,int place){return U(plot)|U(row+64)<<6|U(place)<<17;}
+int gapSlot(U key){
+ int s=hash(key)&(gapSlots-1);
+ while(gapAt[s]&&gaps[gapAt[s]-1].key!=key)s=(s+1)&(gapSlots-1);
+ return s;
+}
+float grown(U key){if(!nGaps)return 1;int i=gapAt[gapSlot(key)];return i?gaps[i-1].grown:1;}
 // Straight rows run along the longer side. Tea follows the contours.
-struct Row {V a,b;B kind,every;bool alive;};
+struct Row {V a,b;B kind,every;bool alive;short nicks;};
 constexpr int rowCapacity=16384;
 Row rows[rowCapacity];
 int nRows,rowSite=-2;U rowRevision,rowFields;
@@ -45,7 +60,14 @@ void contour(const Plot &p,int kind){
    return kind==Rice||(g>1&&g<run-2.2f);
   };
   if(!fits(u0,v)||!fits(u1,b)||nRows>=rowCapacity)continue;
-  rows[nRows++]={stand(u0,v),stand(u1,b),B(kind),B(k%4),true};
+  rows[nRows++]={stand(u0,v),stand(u1,b),B(kind),B(k%4),true,0};
+ }
+}
+// Count the gaps along each row, so an untouched row costs nothing extra.
+void nick(const Gap &g,int by){
+ for(int i=0;i<nRows;i++){
+  auto &r=rows[i];float x=(r.a.x+r.b.x)*.5f-g.x,y=(r.a.y+r.b.y)*.5f-g.y;
+  if(x*x+y*y<16)r.nicks+=by;
  }
 }
 void survey(){
@@ -62,9 +84,10 @@ void survey(){
    for(int j=0;j<=n;j++)for(int k=0;k<cuts&&nRows<rowCapacity;k++){
     float c=(j-.5f*n)*h.pitch,a=-span+2*span*k/cuts,b=-span+2*span*(k+1)/cuts;
     rows[nRows++]={along?stand(p.u+a,p.v+c):stand(p.u+c,p.v+a),
-                   along?stand(p.u+b,p.v+c):stand(p.u+c,p.v+b),B(p.kind),B(j%4),true};
+                   along?stand(p.u+b,p.v+c):stand(p.u+c,p.v+b),B(p.kind),B(j%4),true,0};
    }
   }
+  for(int i=0;i<nGaps;i++)nick(gaps[i],1);
  }
  rowRevision=revision;
  for(int i=0;i<nRows;i++){
@@ -95,18 +118,20 @@ void rowsDraw(){
   V f=norm(r.b-r.a),side=norm(V{-f.y,f.x,0}),up={0,0,tall};
   float white=winterCover(m.x,m.y),tone=.9f+.2f*rand1(i*733+9);
   V low=mix(rgb(q.side)*tone,rgb(0xdfe9ec),.3f*white),high=mix(rgb(q.top)*tone,rgb(0xeef5f6),.72f*white);
-  V a=r.a-modelTile-V{0,0,.06f},b=r.b-modelTile-V{0,0,.06f};
   V w=side*half,t=side*(half*q.crown);
+  // One unbroken stretch of the row. Picked plants leave holes in it.
+  auto stretch=[&](V from,V to){
+  V a=from-modelTile-V{0,0,.06f},b=to-modelTile-V{0,0,.06f};
   // Long grass and grain sway in the breeze in the near layer only.
-  if(merge>2){surface(a-w,b-w,b+up,low*1.1f);surface(a-w,b+up,a+up,high);surface(b+w,a+w,a+up,low*1.1f);surface(b+w,a+up,b+up,high);continue;}
+  if(merge>2){surface(a-w,b-w,b+up,low*1.1f);surface(a-w,b+up,a+up,high);surface(b+w,a+w,a+up,low*1.1f);surface(b+w,a+up,b+up,high);return;}
   // A low hedge of stems, broken by uneven tufts so no row reads as a slab.
   // Close by, the individual plants carry the height instead.
-  float bulk=r.kind==Tea?.8f:gpu?mix(r.kind==Corn||r.kind==Sunflower?.12f:.34f,.62f,sm(7,24,d)):.62f;
+  float bulk=r.kind==Tea?.8f:gpu?mix(r.kind==Corn||r.kind==Sunflower||r.kind==Rice?.12f:.34f,.62f,sm(7,24,d)):mix(.3f,.62f,sm(5,12,d));
   V core=up*bulk;
   surface(a-w,b-w,b-t+core,low);surface(a-w,b-t+core,a-t+core,high*.86f);
   surface(b+w,a+w,a+t+core,low);surface(b+w,a+t+core,b+t+core,high*.86f);
   surface(a-t+core,b-t+core,b+t+core,high*.9f);surface(a-t+core,b+t+core,a+t+core,high*.9f);
-  float reach=root(dot(r.b-r.a,r.b-r.a));int cuts=mx(2,int(reach/(d<34?mx(.42f,q.step*1.5f):1.5f)));
+  float reach=root(dot(b-a,b-a));int cuts=mx(reach<1?1:2,int(reach/(d<34?mx(.42f,q.step*1.5f):1.5f)));
   for(int j=0;j<cuts;j++){
    U id=seed(i,j);
    // Two narrow blades lean out of each side of the row.
@@ -117,6 +142,25 @@ void rowsDraw(){
     V tip=p+up*mx(.2f,l-.8f*bulk)+side*(half*.5f*turn)+f*(q.height*.3f*(rand1(id+k*7+3)-.5f));
     face(p-e,p+e,tip,tint(high,.76f+.34f*rand1(id+k*7+5)));
    }
+  }
+  };
+  if(r.nicks<=0){stretch(r.a,r.b);continue;}
+  // Take each gap out of the row, in order along it.
+  V run=r.b-r.a;float length=root(dot(run,run)),hole=.55f*q.step;
+  float cut[64];int n=0;
+  for(int k=0;k<nGaps&&n<64;k++){
+   auto &g=gaps[k];float x=g.x-r.a.x,y=g.y-r.a.y;
+   if(x*x+y*y>64||ab(x*side.x+y*side.y)>.5f*q.pitch+.02f)continue;
+   float s=(x*run.x+y*run.y)/length;
+   if(s<-hole||s>length+hole)continue;
+   int m=n++;while(m&&cut[m-1]>s){cut[m]=cut[m-1];m--;}
+   cut[m]=s;
+  }
+  float s=0;
+  for(int k=0;k<=n;k++){
+   float e=k<n?cut[k]-hole:length;
+   if(e-s>.16f)stretch(r.a+run*(s/length),r.a+run*(mn(e,length)/length));
+   if(k<n)s=mx(s,cut[k]+hole);
   }
  }
  fade=old;
@@ -145,13 +189,20 @@ struct Sprig {
 void plant(int kind,V p,float k,U id,float d){
  Sprig s{p,k,id};float a=TAU*rand1(id+1);bool close=d<9;
  switch(kind){
- case Rice:for(int j=0;j<(close?6:4);j++)s.leaf(a+j*1.3f,.34f+.2f*rand1(id+j),.62f,.016f,j%3?0x7fb23c:0xb7c552);break;
+ case Rice:for(int j=0;j<(close?6:4);j++)s.leaf(a+j*1.3f,.34f+.2f*rand1(id+j),.62f,.016f,j%3?0x7fb23c:0xb7c552);
+   // Ripe heads bow over the water.
+   for(int j=0;j<(close?3:1);j++){float b=a+j*2.2f;V q=p+V{.1f*cos1(b),.1f*sin1(b),.5f}*k,e=q+V{.15f*cos1(b),.15f*sin1(b),.03f}*k,o=e+V{.09f*cos1(b),.09f*sin1(b),-.13f}*k,w=V{-sin1(b),cos1(b),0}*(.017f*k);
+    V c=s.hue(0xd9b44a);U x=s.tip(c*.8f,.5f),y=s.tip(c*1.1f,.6f);
+    tri(modelCam(q),modelCam(e-w),modelCam(e+w),x,y,y);tri(modelCam(e-w),modelCam(e+w),modelCam(o),y,y,x);}break;
  case Wheat:for(int j=0;j<(close?5:3);j++){float b=a+j*1.7f,l=.05f+.1f*rand1(id+j);
    s.leaf(b,l,.86f+.12f*rand1(id+j+7),.011f,0xd2a94b);s.head(b,l*.9f,.82f+.1f*rand1(id+j+7),.17f,.026f,0xf0cb69);}break;
  case Millet:for(int j=0;j<3;j++)s.leaf(a+j*2.1f,.5f,.8f,.03f,0x6e8f3d);
    s.head(a,.06f,.94f,.34f,.06f,0xa9402f);if(close)s.head(a+2.4f,.12f,.85f,.26f,.05f,0xb9573a);break;
- case Cabbage:for(int j=0;j<(close?9:6);j++)s.leaf(a+j*.7f+(j>5?.35f:0),j>5?.35f:.95f,j>5?.24f:.3f,j>5?.1f:.13f,j>5?0xb6d58f:j%2?0x6fa568:0x82b377);break;
- case Carrot:for(int j=0;j<(close?7:4);j++)s.leaf(a+j*.93f,.6f,.36f,.028f,j%2?0x5fa036:0x7cba48);break;
+ case Cabbage:for(int j=0;j<(close?9:6);j++)s.leaf(a+j*.7f+(j>5?.35f:0),j>5?.35f:.95f,j>5?.24f:.3f,j>5?.1f:.13f,j>5?0xb6d58f:j%2?0x6fa568:0x82b377);
+   if(close){LocalRig rig;space({X+p.x,Y+p.y,p.z},a,k,d);oval(pos(0,0,.13f),{.13f,.13f,.115f},s.hue(0xa9cf86),7);}break;
+ case Carrot:for(int j=0;j<(close?7:4);j++)s.leaf(a+j*.93f,.6f,.36f,.028f,j%2?0x5fa036:0x7cba48);
+   // The shoulder of the root shows above the soil.
+   if(close){LocalRig rig;space({X+p.x,Y+p.y,p.z},a,k,d);rod(pos(0,0,.0f),pos(0,0,.075f),.043f*k,.034f*k,s.hue(0xf0812a),6);}break;
  case Pumpkin:for(int j=0;j<5;j++)s.leaf(a+j*1.26f,.85f,.44f,.13f,j%2?0x4f8a39:0x6ba048);
    if(rand1(id+3)<.6f){LocalRig rig;V q=p+V{.3f*cos1(a),.3f*sin1(a),.13f};space({X+q.x,Y+q.y,q.z},a,k,d);
     float r=.17f+.09f*rand1(id+9);oval(pos(0,0,0),{r,r,r*.78f},s.hue(0xe8821f),close?8:6);
@@ -168,33 +219,32 @@ void plant(int kind,V p,float k,U id,float d){
   }break;
  case Lavender:for(int j=0;j<(close?7:4);j++){float b=a+j*.9f;s.leaf(b,.42f,.42f,.011f,0x7c9070);s.head(b,.13f,.34f,.17f,.024f,j%2?0x8c67c9:0xa583d8);}break;
  case Corn:for(int j=0;j<(close?7:5);j++)s.leaf(a+j*2.3f,.62f,.78f,.045f,j%2?0x5c9436:0x74a942,.18f+.21f*j);
-   s.head(a,.04f,1.72f,.3f,.05f,0xd8c072);break;
+   s.head(a,.04f,1.72f,.3f,.05f,0xd8c072);
+   if(close){LocalRig rig;space({X+p.x,Y+p.y,p.z},a,k,d);
+    for(int j=-1;j<=1;j+=2){V q=pos(.045f*j,0,.82f+.13f*j),e=pos(.12f*j,0,1.08f+.13f*j);
+     rod(q,e,.043f*k,.026f*k,s.hue(0xf2c53a),7);rod(q-(e-q)*.18f,q+(e-q)*.5f,.05f*k,.05f*k,s.hue(0x7faa45),6);}}break;
  case Tea:for(int j=0;j<(close?7:4);j++)s.leaf(a+j*1.1f,.75f,.24f,.055f,j%2?0x86b94c:0x5f9a3e,.6f-.06f*(j%3));break;
  }
 }
-// Submit plants from the player outwards, capped well inside the budget
-// the wild grass would otherwise use here.
-void cropDraw(){
- if(site<0||shadowPass)return;
- float U0=Y-Y0,V0=X-X0,R=(gpu?quick?15:23:13)*root(mn(1.6f,rangeScale));
- if(U0<-R||U0>length+R||ab(V0)>width+R||h>20)return;
- LocalRig rig; // plants are placed in metres from the player
- float white=winterCover(X,Y);
+// Visit the plants within R metres of a point, u0 north of the gate and v0
+// east of the lane. Drawing, picking and grazing all read this one list.
+struct Stem {int plot,kind,place;U key,id;float u,v,dx,dy,d2;};
+template<class F> void eachPlant(float u0,float v0,float R,F visit){
+ if(site<0||u0<-R||u0>length+R||ab(v0)>width+R)return;
  for(int i=0;i<count;i++){
   auto &p=plots[i];if(!planted(p.kind))continue;
-  float du=mx(0,ab(U0-p.u)-p.w),dv=mx(0,ab(V0-p.v)-p.d);
+  float du=mx(0,ab(u0-p.u)-p.w),dv=mx(0,ab(v0-p.v)-p.d);
   if(du*du+dv*dv>R*R)continue;
   auto &q=habits[p.kind];const bool curved=p.kind==Rice||p.kind==Tea;
   bool along=!curved&&p.w>=p.d;
-  float half=along?p.d:p.w,span=along?p.w:p.d,c0=along?V0-p.v:U0-p.u,a0=along?U0-p.u:V0-p.v;
+  float half=along?p.d:p.w,span=along?p.w:p.d,c0=along?v0-p.v:u0-p.u,a0=along?u0-p.u:v0-p.v;
   float pitch=p.kind==Rice?.52f:q.pitch;
   // Reconstruct the row addresses used for the retained rows.
-  float bend=curved?7*sin1(.041f*V0+.6f)+3.2f*sin1(.103f*V0+2):0;
+  float bend=curved?7*sin1(.041f*v0+.6f)+3.2f*sin1(.103f*v0+2):0;
   int n=int(2*(half-.35f)/pitch);
-  int lo=curved?fl((U0+bend-shelf-R-4)/pitch):mx(0,fl((c0-R)/pitch+.5f*n)),hi=curved?fl((U0+bend-shelf+R+4)/pitch):mn(n,fl((c0+R)/pitch+.5f*n)+1);
+  int lo=curved?fl((u0+bend-shelf-R-4)/pitch):mx(0,fl((c0-R)/pitch+.5f*n)),hi=curved?fl((u0+bend-shelf+R+4)/pitch):mn(n,fl((c0+R)/pitch+.5f*n)+1);
   int first=fl((mx(-span+.3f,a0-R)+span)/q.step),last=fl((mn(span-.3f,a0+R)+span)/q.step);
   for(int j=lo;j<=hi;j++)for(int t=first;t<=last;t++){
-   if(::count>vertexLimit-110000)return;
    U id=seed(j*61+i,t*17+p.kind);
    float a=-span+(t+.3f+.4f*rand1(id+2))*q.step,u,v;
    if(curved){v=p.v+a;u=shelf+j*pitch-7*sin1(.041f*v+.6f)-3.2f*sin1(.103f*v+2);
@@ -203,15 +253,155 @@ void cropDraw(){
     float g=station(u,v);g=(g-fl(g))*run;if(p.kind==Tea&&(g<1||g>run-2.2f))continue;
     u+=(p.kind==Tea?1.f:.12f)*(rand1(id+3)-.5f);
    }else{float c=(j-.5f*n)*pitch+.14f*(rand1(id+3)-.5f);u=along?p.u+a:p.u+c;v=along?p.v+c:p.v+a;}
-   float dx=v-V0,dy=u-U0,d2=dx*dx+dy*dy,end=R*(.72f+.28f*rand1(id+6));
-   if(d2>end*end)continue;
-   float x=X+dx,y=Y+dy,d=root(d2);
-   if(d>11&&(t&1)&&p.kind!=Sunflower&&p.kind!=Pumpkin&&p.kind!=Corn)continue;
-   float z=drawHeight(x,y);
-   if(!visibleCam(modelCam({dx,dy,z+.5f}),1.3f)||!standing(x,y)||tracks::hit(x,y))continue;
-   plant(p.kind,{dx,dy,z-.03f},sm(end,.8f*end,d)*(.86f+.28f*rand1(id+12))*(1-.45f*white),id,d);
+   float dx=v-v0,dy=u-u0,d2=dx*dx+dy*dy;
+   if(d2<=R*R)if(!visit(Stem{i,p.kind,t,address(i,j,t),id,u,v,dx,dy,d2}))return;
   }
  }
+}
+// Submit plants from the player outwards, capped well inside the budget
+// the wild grass would otherwise use here.
+void stalk(V p,float k,U id){
+ Sprig s{p,k,id};
+ for(int j=0;j<4;j++)s.leaf(TAU*rand1(id+j),.3f,.09f+.05f*rand1(id+j+4),.012f,j%2?0x9a8648:0x7f8a45);
+}
+void cropDraw(){
+ if(site<0||shadowPass)return;
+ const float U0=Y-Y0,V0=X-X0,R=(gpu?quick?15:23:13)*root(mn(1.6f,rangeScale));
+ if(h>20)return;
+ LocalRig rig; // plants are placed in metres from the player
+ const float white=winterCover(X,Y);
+ eachPlant(U0,V0,R,[&](const Stem &q){
+  if(::count>vertexLimit-110000)return false;
+  float end=R*(.72f+.28f*rand1(q.id+6));
+  if(q.d2>end*end)return true;
+  float x=X+q.dx,y=Y+q.dy,d=root(q.d2);
+  if(d>11&&(q.place&1)&&q.kind!=Sunflower&&q.kind!=Pumpkin&&q.kind!=Corn)return true;
+  float z=drawHeight(x,y);
+  if(!visibleCam(modelCam({q.dx,q.dy,z+.5f}),1.3f)||!standing(x,y)||tracks::hit(x,y))return true;
+  float g=grown(q.key),k=sm(end,.8f*end,d)*(.86f+.28f*rand1(q.id+12))*(1-.45f*white);
+  V root={q.dx,q.dy,z-.03f};
+  if(g<1)stalk(root,k,q.id);
+  if(g>.04f)plant(q.kind,root,k*g,q.id,d);
+  return true;
+ });
+}
+// Feed that grows in the pens. The herd eats it plant by plant on the same
+// clock that moves the animals, so it is drawn with them.
+struct Feed {float x,y,grown;int kind;};
+Feed feed[320];int nFeed;
+API(farmFeed) void farmFeed(int i,float x,float y,int kind,float g){
+ if(i<0){nFeed=0;return;}
+ if(i<320&&kind>=Rice&&kind<Kinds){feed[i]={x,y,g,kind};nFeed=mx(nFeed,i+1);}
+}
+void feedDraw(){
+ if(h>40)return;
+ LocalRig rig;
+ for(int i=0;i<nFeed;i++){
+  auto &f=feed[i];float dx=f.x-X,dy=f.y-Y,d=root(dx*dx+dy*dy);
+  if(d>64||::count>vertexLimit-30000)continue;
+  float z=drawHeight(f.x,f.y);
+  if(!visibleCam(modelCam({dx,dy,z+.3f}),1)||!standing(f.x,f.y))continue;
+  // A tight clump, eaten from the outside in.
+  for(int j=0;j<5;j++){
+   U id=seed(i*7+3,f.kind+j*31);float k=1.12f*sm(64,54,d)*(.82f+.3f*rand1(id+20)),b=j*TAU*.25f+rand1(i*5+1);
+   V root={dx+(j?.34f*cos1(b):0),dy+(j?.34f*sin1(b):0),z-.03f};
+   float g=sat(f.grown*(j?1.f+.2f*(j-1):1.8f));
+   if(g<1)stalk(root,k,id);
+   if(g>.04f)plant(f.kind,root,k*g,id,d);
+  }
+ }
+}
+// JavaScript reports how far a picked plant has grown back. Full growth
+// closes the gap. Returns 0 if there is no such plant or no room for it.
+bool placeOf(U key,float &x,float &y){
+ int i=key&63,j=int(key>>6&2047)-64;bool found=false;
+ if(site<0||i>=count||!planted(plots[i].kind))return false;
+ auto &p=plots[i];auto &q=habits[p.kind];const bool curved=p.kind==Rice||p.kind==Tea,along=!curved&&p.w>=p.d;
+ float half=along?p.d:p.w,span=along?p.w:p.d,pitch=p.kind==Rice?.52f:q.pitch;
+ float a=-span+((key>>17)+.5f)*q.step,c=(j-.5f*int(2*(half-.35f)/pitch))*pitch,u=along?p.u+a:p.u+c,v=along?p.v+c:p.v+a;
+ if(curved){v=p.v+a;u=shelf+j*pitch-7*sin1(.041f*v+.6f)-3.2f*sin1(.103f*v+2);}
+ eachPlant(u,v,1.2f,[&](const Stem &s){if(s.key==key){x=X0+s.v;y=Y0+s.u;found=true;}return !found;});
+ return found;
+}
+void forget(){nGaps=0;memset(gapAt,0,sizeof gapAt);for(int i=0;i<nRows;i++)rows[i].nicks=0;}
+API(farmGrown) int farmGrown(U key,float g){
+ int s=gapSlot(key),i=gapAt[s]-1;
+ if(i<0){
+  if(g>=1)return 1;
+  float x,y;if(nGaps>=gapLimit||!placeOf(key,x,y))return 0;
+  gaps[nGaps]={key,x,y,g,g};gapAt[s]=++nGaps;nick(gaps[nGaps-1],1);
+  tracks::dirty|=6;return 1;
+ }
+ auto &a=gaps[i];
+ if(g<1){
+  a.grown=g;
+  if(ab(g-a.shown)>.05f){a.shown=g;if(sq(a.x-X)+sq(a.y-Y)<1600)tracks::dirty|=2;}
+  return 1;
+ }
+ nick(a,-1);tracks::dirty|=6;
+ a=gaps[--nGaps];
+ memset(gapAt,0,sizeof gapAt);
+ for(int k=0;k<nGaps;k++)gapAt[gapSlot(gaps[k].key)]=short(k+1);
+ return 1;
+}
+API(farmForget) void farmForget(){forget();tracks::dirty|=6;}
+API(farmGaps) int farmGaps(){return nGaps;}
+constexpr float tall[Kinds]={0,0,0,0,0,.6f,.75f,.95f,1.15f,.3f,.35f,.35f,1.6f,.5f,1.9f};
+constexpr U feedKey=1u<<31;
+// The ripe plant nearest to a line of sight. The key needs all 32 bits.
+double aimed[7];
+API(farmAim) double* farmAim(double x,double y,double z,float dx,float dy,float dz,float reach){
+ if(site<0)return nullptr;
+ float best=9,ox=float(x-X0),oy=float(y-Y0);bool found=false;
+ auto test=[&](U key,int kind,float sx,float sy,double wx,double wy){
+  // Closest approach between the sight and an upright stalk.
+  float top=tall[kind],base=float(terrainZ(wx,wy)-z);
+  float flat=dx*dx+dy*dy,s=(dx*sx+dy*sy)/mx(.02f,flat);
+  float a=mx(base+.05f,mn(base+top,dz*s));
+  s=mx(0,dx*sx+dy*sy+dz*a);
+  float ex=dx*s-sx,ey=dy*s-sy,ez=dz*s-a,miss=root(ex*ex+ey*ey+ez*ez);
+  if(s>reach||s<.25f||miss>.3f+.03f*s||s+4*miss>best||!standing(wx,wy))return;
+  best=s+4*miss;found=true;
+  aimed[0]=key;aimed[1]=wx;aimed[2]=wy;aimed[3]=z+a;aimed[4]=kind;aimed[5]=root(sx*sx+sy*sy);aimed[6]=s;
+ };
+ eachPlant(oy,ox,mn(reach,4),[&](const Stem &q){
+  if(q.dx*dx+q.dy*dy>-.3f&&grown(q.key)>=1)test(q.key,q.kind,q.dx,q.dy,X0+q.v,Y0+q.u);
+  return true;
+ });
+ for(int i=0;i<nFeed;i++){
+  auto &f=feed[i];float sx=float(f.x-x),sy=float(f.y-y);
+  if(f.grown>=1&&sx*sx+sy*sy<reach*reach)test(feedKey|U(i),f.kind,sx,sy,f.x,f.y);
+ }
+ return found?aimed:nullptr;
+}
+// Animals that are free to roam eat the fields too. A bite leaves a gap at
+// once and waits here for JavaScript to start its clock.
+U bites[65];
+API(farmBites) U* farmBites(){return bites;}
+bool tasty(int kind){return kind!=Tea&&kind!=Lavender;}
+bool morsel(double x,double y,float r,Stem &best){
+ if(site<0||!inside(float(y-Y0),float(x-X0)))return false;
+ float d2=r*r;bool found=false;
+ eachPlant(float(y-Y0),float(x-X0),r,[&](const Stem &q){
+  if(q.d2<d2&&tasty(q.kind)&&grown(q.key)>=1&&standing(X0+q.v,Y0+q.u)){best=q;d2=q.d2;found=true;}
+  return true;
+ });
+ return found;
+}
+bool swallow(const Stem &q){
+ if(bites[0]>=64||!farmGrown(q.key,0))return false;
+ bites[++bites[0]]=q.key;return true;
+}
+API(farmBite) int farmBite(double x,double y,float r){Stem q;return morsel(x,y,r,q)&&swallow(q);}
+bool seek(double x,double y,float k,double &gx,double &gy,float &hunger,bool inspect){
+ Stem q;
+ if(!morsel(x,y,1.6f,q)&&!morsel(x,y,7,q))return false;
+ double px=X0+q.v,py=Y0+q.u;
+ float d=root(q.d2),reach=mx(.52f,mn(1.18f,.85f*k));
+ if(inspect){gx=px;gy=py;return true;}
+ if(d>reach){float f=1-.74f*reach/d;gx=x+(px-x)*f;gy=y+(py-y)*f;return true;}
+ if(!swallow(q))return false;
+ hunger=.09f;return true;
 }
 // A small flock keeps to its own yard. Each bird walks to a spot, scratches
 // about and moves on. The path is a pure function of the clock, so every
@@ -264,11 +454,11 @@ void flock(){
 }
 // The mill wheel turns with the flume that feeds it.
 float wheelAt[5];
-void clear(){count=0;site=-1;nFlocks=0;wheelAt[4]=0;}
+void clear(){count=0;site=-1;nFeed=0;bites[0]=0;forget();nFlocks=0;wheelAt[4]=0;}
 API(farmWheel) void farmWheel(float x,float y,float z,float yaw,float r){float q[]={x,y,z,yaw,r};for(int i=0;i<5;i++)wheelAt[i]=q[i];}
 void moving(){
  if(site<0)return;
- flock();
+ flock();feedDraw();
  float d=root(sq(wheelAt[0]-X)+sq(wheelAt[1]-Y)),r=wheelAt[4];
  if(d>210||r<=0||h>160||!standing(wheelAt[0],wheelAt[1])||!visible({wheelAt[0],wheelAt[1],wheelAt[2]},r+1))return;
  LocalRig rig;space({wheelAt[0],wheelAt[1],wheelAt[2]},wheelAt[3],1,d);
