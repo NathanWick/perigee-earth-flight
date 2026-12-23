@@ -33,13 +33,23 @@ globalThis.atmosphere=(()=>{
   try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time;shorten()}}catch{}
  }
  // Seconds on the world clock, so a faster clock clears the sky sooner.
- // Smoke from a bush is gone in under a minute and a half, a forest fire in
- // seven minutes and a great eruption in nine.
- const dry=kind=>kind==='smoke'||kind==='ash'||kind==='fallout',dryLimit=12,fillLimit=1.2e6
+ // The aftermath of an event stays for 10 to 30 minutes: ten for a small
+ // forest fire, half an hour for the largest blast. A bush smokes for five.
+ // Cost goes by the area covered, counted in whole screens. One plume may
+ // cover plumeShare of them and all smoke together smokeShare.
+ const dry=kind=>kind==='smoke'||kind==='ash'||kind==='fallout',dryLimit=12,fillLimit=1.2e6,plumeShare=2.4,smokeShare=16
  function lifetime(kind,g){
-  return kind==='ocean'?16000:kind==='front'?1750:kind==='tornado'?480:
-   kind==='ash'?240+60*g:kind==='fallout'?150+60*g:75+75*g
+  return kind==='ocean'?16000:kind==='front'?1750:kind==='tornado'?1200:
+   kind==='smoke'?300+300*g:900+180*g
  }
+ // Smoke that has cooled hangs over the place it came from, instead of
+ // leaving with the wind within minutes. It widens for as long as it lasts,
+ // quickly at first and slower as it mixes into the air around it.
+ const linger=.15,spreadTime=240
+ // When the sky is full, the oldest plume thins out over a few seconds so
+ // that it does not blink away. Plume ID to the moment it began to leave.
+ const leaving=new Map(),leaveTime=20
+ function release(c){leaving.delete(c.id);finish(c);a.clouds.splice(a.clouds.indexOf(c),1)}
  // Older worlds kept smoke for up to two hours. Hold it to today's limit.
  function shorten(){
   a.clouds=a.clouds.filter(c=>{
@@ -63,7 +73,8 @@ globalThis.atmosphere=(()=>{
  }
  function position(c,t){
   const age=Math.max(0,t-c.start),f=sat(age/c.life)
-  const r=c.r0+age*(c.kind==='ocean'?5:(2+c.power*1.7)*(c.kind==='fallout'?1.65:c.kind==='smoke'?1.35:1))*(1-.38*f)
+  const spreads=dry(c.kind)&&!c.loft,grown=spreads?spreadTime*(Math.sqrt(1+2*age/spreadTime)-1):age*(1-.38*f)
+  const r=c.r0+grown*(c.kind==='ocean'?5:(2+c.power*1.7)*(c.kind==='fallout'?1.65:c.kind==='smoke'?1.35:1))
   // A burst cloud keeps climbing where its first minutes left off (blast.js).
   const burst=c.kind==='fallout'&&!c.loft
   const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:burst?Math.min(24000,Math.max(4800,13200*(c.r0/1375)**.7)):2450
@@ -80,16 +91,20 @@ globalThis.atmosphere=(()=>{
   if(shared()||globalThis.groundId||!kinds.includes(kind)||![x,y,z,r,power].every(Number.isFinite))return
   start??=a.time
   const ocean=kind==='ocean',front=kind==='front',tornado=kind==='tornado',steam=wet&&kind==='fallout'
-  const g=Math.max(kind==='smoke'?.05:1,Math.min(5,power)),[vx,vy]=wind(x,y,start),speed=Math.hypot(vx,vy)
+  const g=Math.max(kind==='smoke'?.05:1,Math.min(5,power)),[vx,vy]=wind(x,y,start).map(v=>dry(kind)?linger*v:v),speed=Math.hypot(vx,vy)
   const life=lifetime(kind,g)
   const mass=(ocean?48+speed*5:front?58:tornado?112:steam?41:0)*g
   const dust=(kind==='smoke'?36:kind==='ash'?235:kind==='fallout'?153:tornado?12:0)*g
   // Each dry plume is drawn as many soft cards. Release the one closest to
   // its end before the sky holds more than it can draw in time.
-  const plumes=dry(kind)?a.clouds.filter(c=>dry(c.kind)&&!c.loft):[]
+  const plumes=dry(kind)?a.clouds.filter(c=>dry(c.kind)&&!c.loft&&!leaving.has(c.id)):[]
   if(plumes.length>=dryLimit){
    const worn=plumes.reduce((p,c)=>(start-c.start)/c.life>(start-p.start)/p.life?c:p)
-   finish(worn);a.clouds.splice(a.clouds.indexOf(worn),1)
+   leaving.set(worn.id,a.time)
+   if(leaving.size>4){
+    const id=leaving.keys().next().value,first=a.clouds.find(c=>c.id===id)
+    if(first)release(first);else leaving.delete(id)
+   }
   }
   if(a.clouds.length>=48){
    let k=a.clouds.findIndex(c=>c.kind==='ocean')
@@ -175,7 +190,7 @@ globalThis.atmosphere=(()=>{
    ground??=Math.max(0,here()?.terrainLevel?.(x,y)??0)
    const contact=(z,r)=>smooth(r+reach,0,Math.max(0,ground-z,z-ground-height))
    const base=c.z0-Math.min(1800,c.r0*.6)
-   const overlap=Math.max(cap*contact(c.z,.7*c.r),.36*stem*contact(base,height))
+   const overlap=Math.max(cap*contact(c.z,Math.min(.7*c.r,1400)),.36*stem*contact(base,height))
    if(!(overlap>0))continue
    const kg=-c.dust*Math.expm1(-dt*(.14+.32*force)*overlap)
    // Keep a compact wind-borne exhaust packet per donor for a few
@@ -305,7 +320,7 @@ globalThis.atmosphere=(()=>{
   const real=typeof performance==='undefined'?0:performance.now()
   const falling=a.clouds.some(c=>c.kind==='ash'&&!c.loft)
   if(m.ashPort&&!(falling&&real<ashNext)){
-   if(falling)ashNext=real+120000
+   if(falling)ashNext=real+480000
    const film=new Float32Array(m.memory.buffer,m.ashPort(),256)
    a.deposits.forEach((c,i)=>film.set([c.x,c.y,c.r,c.opacity],4*i))
    m.publishAsh(a.deposits.length)
@@ -408,7 +423,7 @@ globalThis.atmosphere=(()=>{
    }
    // When rain has scrubbed a dry plume below the opacity cutoff,
    // book the residue immediately and release its slot.
-   if(c.age>=c.life||!c.water&&c.dust<.09*c.power){finish(c);a.clouds.splice(i,1)}
+   if(c.age>=c.life||!c.water&&c.dust<.09*c.power||end-leaving.get(c.id)>=leaveTime)release(c)
   }
   a.deposits=a.deposits.filter(c=>end-c.at<604800)
   thaw(m,end,utc);publish(m)
@@ -488,6 +503,28 @@ globalThis.atmosphere=(()=>{
   return [dot(p.basis[0]),dot(p.basis[1]),dot(p.basis[2])]
  }
  let aimed=null
+ const spread=(at,half,full)=>Math.min(full,at+2*half)-Math.max(0,at)
+ const covered=(c,W,H)=>spread(c.left-c.width,c.width,W)*spread(c.top-c.height,c.height,H)
+ // Smoke widens as it ages, so each of its cards covers more. Draw it from
+ // fewer cards then, each a little denser, and it costs no more than a fresh
+ // plume. Cards ease out one after another as the smoke grows.
+ function thin(cards,W,H){
+  const area=new Map()
+  for(const c of cards)if(dry(c.kind))area.set(c.c,(area.get(c.c)||0)+covered(c,W,H)/(W*H))
+  let all=0
+  for(const v of area.values())all+=Math.min(v,plumeShare)
+  if(!all)return
+  const room=Math.min(1,smokeShare/all)
+  for(let n=cards.length-1;n>=0;n--){
+   const c=cards[n]
+   if(!area.has(c.c))continue
+   const keep=room*Math.min(1,plumeShare/area.get(c.c))
+   if(keep===1)continue
+   const stay=sat((keep*1.15-(c.i*7%18+.5)/18)/.15)
+   c.shade=stay*(1-(1-Math.min(.95,c.shade))**(1/keep))
+   if(c.shade<=.008)cards.splice(n,1)
+  }
+ }
  // The sheets suit the globe. On the ground, `loose` hands over the puffs
  // themselves, each with its own distance, for hills to hide (puffs.js).
  function layer(p,w,h,loose){
@@ -502,7 +539,7 @@ globalThis.atmosphere=(()=>{
   const cards=[]
   const scanning=globalThis.fieldPhone?.active
   let packet
-  function card(kind,x,y,z,r,opacity,flat){
+  function card(kind,x,y,z,r,opacity,flat,i){
    if(opacity<.009)return
    const pos=project(p,x,y,z,eye)
    if(!pos||pos[2]<=.12)return
@@ -513,7 +550,7 @@ globalThis.atmosphere=(()=>{
    if(scanning&&shade>.035&&(!aimed||d<aimed.depth)&&
       ((left-W/2)/width)**2+((top-H/2)/height)**2<.55)
     aimed={pose:p,cloud:packet,depth:d,width:W,height:H}
-   if(shade>.008)cards.push({kind,left,top,width,height,shade,d})
+   if(shade>.008)cards.push({kind,left,top,width,height,shade,d,i,c:packet})
   }
   for(const c of a.clouds){
    const wet=c.kind==='front'||c.kind==='ocean'||c.kind==='tornado'
@@ -522,8 +559,9 @@ globalThis.atmosphere=(()=>{
    const delayed=c.loft?0:c.kind==='fallout'?(god?0:34):wet?0:3
    const behind=wet?0:globalThis.worldEvents?.shrouds?.(c.x0,c.y0)||0
    const density=c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1
-   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*smooth(1,wet?.62:.32,life)*(god?.55:1)*
-    (wet?.42*Math.sqrt(sat(c.water/c.mass)):Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)*(1-.92*behind)
+   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*(wet||c.loft?smooth(1,wet?.62:.32,life):smooth(1.12,.15,life))*(god?.55:1)*
+    (wet?.42*Math.sqrt(sat(c.water/c.mass)):Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)*(1-.92*behind)*
+    (leaving.has(c.id)?1-sat((t-leaving.get(c.id))/leaveTime):1)
    if(opacity<.01)continue
    const [px,py]=local(p),dist=Math.hypot(span(px-x),py-y)*Math.max(.2,Math.cos(p.lat))
    const horizon=Math.sqrt(2*R*Math.max(0,p.h+eye))+Math.sqrt(2*R*(z+1600))
@@ -534,21 +572,22 @@ globalThis.atmosphere=(()=>{
    const tower=c.family?.startsWith('Cumulonimbus')
    const flat=vertical+(1-vertical)*Math.min(1,2400/r)
    for(let i=0;i<count;i++){
-    // A dry plume breaks into wisps. Each card has its own end, so an old
-    // plume also costs less to draw.
-    const wisp=wet||c.loft?1:smooth(1,.72,life+.5*rand(3*i+c.id)*smooth(.3,.8,life))
+    // A dry plume breaks into wisps. Each card has its own end, so a plume
+    // that has spread wide is drawn from fewer cards than a fresh one.
+    const wisp=wet||c.loft?1:smooth(1,.72,life+.22*rand(3*i+c.id)*smooth(.1,.6,life))
     if(wisp<.02)continue
     const phi=i*2.4+c.id,rad=r*Math.sqrt((i+.5)/count)
     const dz=(rand(i+c.id)-(tower?.1:.24))*(tower?Math.min(8700,r*1.8):Math.min(.67*r,1900))
     const drift=(.22*age)*(rad/r-.6)
     const u=x+1.1*rad*Math.cos(phi)+c.vx*drift,v=y+.68*rad*Math.sin(phi)+c.vy*drift
-    card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*wisp*(.51+.48*rand(i+1)),flat)
+    card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*wisp*(.51+.48*rand(i+1)),flat,i)
    }
   }
   if(aimed){
    aimed.cards=cards.length
    aimed.cloud={...aimed.cloud,...position(aimed.cloud,t)}
   }
+  thin(cards,W,H)
   visible=cards.length
   if(!cards.length)return
   if(loose)return cards.map(c=>[c.d,c.left/W,c.top/H,c.width/W,c.height/H,c.shade,tile(c.kind,night)])
@@ -558,8 +597,7 @@ globalThis.atmosphere=(()=>{
   // A card costs by the area it covers. Under a large plume dozens of them
   // fill the view, so draw that soft sky smaller to stay within the budget. Whole
   // steps keep the canvases from being replaced every frame.
-  const spread=(at,half,full)=>Math.min(full,at+2*half)-Math.max(0,at)
-  const area=cards.reduce((n,c)=>n+spread(c.left-c.width,c.width,W)*spread(c.top-c.height,c.height,H),0)
+  const area=cards.reduce((n,c)=>n+covered(c,W,H),0)
   const fit=Math.max(.3,Math.min(1,Math.floor(10*Math.sqrt(fillLimit/area))/10)),cw=Math.ceil(W*fit),ch=Math.ceil(H*fit)
   const layers=[]
   let last=-1,ctx
