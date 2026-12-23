@@ -69,7 +69,8 @@ trail.hurt(bo,true,0);trail.hurt(bo,true,0);assert(said.some(t=>/Bo is out of br
 X=0;Y=12;play(0,12,1)
 const mira=who('mira'),from={x:mira.x,y:mira.y}
 globalThis.wildfire={active:true,fires:[{x:mira.x+2,y:mira.y,span:4,size:8,live:[{x:mira.x+2,y:mira.y}]}]}
-play(0,12,3);assert(gap(who('mira'),from)>2,'Mira leaves the flames');delete globalThis.wildfire
+const flame={x:mira.x+2,y:mira.y}
+play(0,12,4);assert(gap(who('mira'),flame)>7,'Mira leaves the flames');assert(!/cover/.test(who('mira').mode),'distance, not cover');delete globalThis.wildfire
 // A sentinel is the same kind of person with other traits.
 const post=characters.find('sentinel.7');let hp=trail.state.hp=100
 play(post.x+60,post.y,20);assert(gap(who('sentinel.7'),post)<5);const idle=gap(who('sentinel.7'),post)

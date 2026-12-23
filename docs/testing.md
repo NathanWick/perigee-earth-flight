@@ -24,6 +24,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `node source/test-hud-room.mjs` checks the layout rule on thousands of made-up screens. `node source/test-overlap-play.mjs http://127.0.0.1:3000 /tmp` runs the game at five screen sizes, opens each notice alone and in crowds during walking, tools, gardening, driving, flight, travel panels, the quick wheel and God mode, and fails if any two cover each other or leave the screen. It takes about two minutes. Add a screen name to run one size. Set `PLACES=laser,god` to run some places, or `WAITING=1` to list what had no room. Add new notices to `notices` there and to `movers` in `public/hud-room.js`.
 
+## Inside the ship
+
+`node source/test-ship-interior.mjs` looks through every window, walks into all the furniture with the camera behind, carries speed through the cabin and back to the helm, and checks the slow drift far up. In the game, climb past 200 km, let go, press Shift + I and walk to the front glass. The Earth should slide past. Press V for each view, then E: the speed should not change until you thrust. Repeat on the ground, at night, on the Moon and at phone size.
+
 ## Phone and photos
 
 `node source/test-pocket.mjs` checks where the glass lands at several window shapes, that the camera view stays clear of the phone, and that a photo leaves the hand out. `node source/test-pocket-play.mjs http://127.0.0.1:3000 /tmp` takes, browses, saves and deletes photos in Chromium by keyboard, simulated controller and mouse, in first and third person. Omit the last argument to skip screenshots.

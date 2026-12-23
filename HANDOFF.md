@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Build 282 · Saturday Corners, the five towns
+## Build 284 · Saturday Corners, the five towns
 
 - `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
 - Names, buildings and people are our own inventions. The shows only set the mood. Keep it that way: the site is public.
@@ -10,15 +10,19 @@
 - A pet can have a `coat`, any color, saved as the sixth field of its row. Friends in a room see its plain color.
 - Test: `source/test-townland.mjs`.
 
-## Start here · Build 281
+## Start here · Build 283
 
+- Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
+- `source/fleet.h` owns the ships, waves and sinking as pure functions of one clock, `fleetClock(seconds, volumes)`. Negative is calm. Pictures, decks underfoot and the water line all read it. Coordinates there are so large that floats step by 2 m: subtract the anchorage in double first and build models with `Placed`.
+- `public/crossroads.js` runs the clock from `garden.pass`: 12 s of countdown, the burst, and 560 s until it rests. Nothing is saved. In a room each player runs their own.
+- `blast.js` has a second march, `sea`, built only when a burst has `sea:true`. Browsers without volumes get `column()` in `source/fleet-view.h`. Both use the same sizes, and `node source/test-crossroads.mjs` checks that.
 - Everyone who can be met is one entry in `public/characters.js`: home, look, traits and lines. What they do lives once in `live()` in `public/trail.js` and reads traits, never a name or a kind. Read `docs/characters.md` before adding a person or an ability. Run `node source/test-characters.mjs`.
 - People are still saved and shared by `kind:x:y`, so saves and rooms did not change. Do not move or renumber the first ten.
 - Load `characters.js` before `marksman.js` and `trail.js`. Looks reach the engine through `castLooks` (128 rows of 32 numbers), and `castWears` says which one each drawn person has on.
 - People near a fire run from it. It does not hurt them yet.
 - `moist` in `public/wildfire.js` makes trees burn slower in lush ground and faster in drought. The two festive trees at the manor door now burn too.
 
-## Build 278
+## Build 279
 
 - Tools share one `radius` in `public/forge.js`. `sizes(kind)` lists what a tool can do, `sizeOf(kind)` gives its closest size without touching the shared one, and `resize(direction, kind)` is the only way to change it. Kinds are dig, trench, fill (laser), brush and clear. Clear also has One, kept apart in `single`: it starts there until a size is chosen.
 - A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
@@ -60,12 +64,27 @@
 - A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
 - Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
 - Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Beyond about 110 m a tree is a flat crown image. `crownImages::stem` adds its trunk as one face, and `woodland::screened` skips it where another tree stands in front, so dense forest stays cheap. `source/test-crown-images.mjs` checks it.
 - Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
 - `startTower`, `buildUp` and `followTower` in `camp.js` repeat the last upward step while the pad holds the trigger (`rise` in `controller.js`).
 - Run `node source/test-let-go.mjs` and `node source/test-build-up.mjs`.
+
+## Thrown things
+
+Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81, so it keeps pace with the walker. Test: `node source/test-throws.mjs`.
+
+## Inside the ship
+
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
+- Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
+- High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
+- Speed: inside, `cabinHold` keeps the velocity. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
+- `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on a slow forward drift instead of zero.
+- Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings
 

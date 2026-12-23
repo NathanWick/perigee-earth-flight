@@ -4,6 +4,7 @@
  --art-city:url(./juniper.webp);
  --art-farms:url(./farms.webp);
  --art-towns:url(./towns.webp);
+ --art-bikini:url(./bikini.webp);
 }
 #zooFeature{position:relative;isolation:isolate;border-radius:15px;margin-bottom:12px;background:#0a2b35 var(--art-zoo) center 55%/cover}
 #goZoo{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:24px 18px;text-align:left;gap:5px;border-radius:inherit;background:linear-gradient(95deg,#051b27fa 4%,#082735dc 31%,#0f25490d 76%)}
@@ -88,6 +89,7 @@ body:has(#drawer.watchZoo:not([hidden])) #hud{visibility:hidden;pointer-events:n
 #civicTrips #goCity:before{background-image:var(--art-city)}
 #civicTrips #goFarms:before{background-image:var(--art-farms)}
 #civicTrips #goTowns:before{background-image:var(--art-towns)}
+#civicTrips #goBikini:before{background-image:var(--art-bikini)}
 #civicTrips button:is(:hover,:focus-visible):before{transform:scale(1.08)}
 #civicTrips strong{font:clamp(18px,3.5vw,25px)/1.1 Space;letter-spacing:-.035em;color:white}
 #drawer #civicTrips small{color:#8df3d7;font:13px Space;margin-top:5px}

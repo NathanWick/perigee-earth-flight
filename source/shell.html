@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=279">
-<link rel="stylesheet" href="./sanctuary.css?v=282">
+<link rel="stylesheet" href="./play.css?v=281">
+<link rel="stylesheet" href="./sanctuary.css?v=284">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=271"><link rel="stylesheet" href="./workbench.css?v=271">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=282">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=284">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -377,6 +377,7 @@
  <button id="goCity"><strong>Juniper City</strong><small>2.4 km of streets, towers &amp; shops</small></button>
  <button id="goFarms"><strong>Terrace Farms</strong><small>Rice terraces · Herds</small></button>
  <button id="goTowns"><strong>Saturday Corners</strong><small>Five little cartoon towns</small></button>
+ <button id="goBikini"><strong>Bikini Atoll</strong><small>The 1946 fleet · Atomic test</small></button>
 </div>
 <details id="wildGuideList">
  <summary>Wildhaven animal directory <span id="wildCount">137 pens</span></summary>
@@ -616,16 +617,32 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="282">
+  <article data-release="284">
    <h3>Saturday Corners, five little cartoon towns</h3>
    <p>North of Juniper City, five small towns share one crossroads: sunny Butterfield, snowy North Park, the harbor of Chowder Bay, the red desert of Thunder Mesa, and Critterton in the middle, where colorful pets roam. Walk from one to the next, step inside the houses and shops, and meet the 29 people who live there.</p>
    <p>Every tree there is a real one. You can chop it, and a fire spreads if the ground is dry. Aim at a critter in Critterton to take it home. Open Travel, then Towns &amp; zoos, to go there.</p>
    <p>If you have already built on that ground, your world gets the towns on a second site, so nothing you made is covered.</p>
   </article>
-  <article data-release="281">
+  <article data-release="283">
+   <h3>Bikini Atoll, 1946</h3>
+   <p>Open Travel, then Towns &amp; zoos, and pick Bikini Atoll. You arrive on a beach in the Pacific, facing a lagoon with 28 warships at anchor. The box on the table sets off the famous underwater atomic test: press A or × on a controller, Enter, or tap the prompt, and look out over the water.</p>
+   <p>A column of water shoots up almost two kilometers and opens into a crown. The sound arrives a few seconds later, then waves that toss the ships, while fog rolls out over the lagoon. Some ships sink within a minute. The aircraft carrier takes about eight. Use the box again to bring the fleet back.</p>
+   <p>You can fly out to the ships and stand on their decks. Nothing here changes your saved world, and in a co-op world only you see your own test.</p>
    <h3>People who can do more</h3>
    <p>Everyone you meet now shares the same abilities. Talk to someone and choose Walk with me, and they come along until you part. People step back from fire, take breaks in rough weather, wave, stroll, and stand up for themselves or run when hurt.</p>
    <p>Forest fires follow the weather more closely. Damp woods burn slowly, and dry ones go up fast. The two festive trees at the manor door can catch fire too.</p>
+  </article>
+  <article data-release="281">
+   <h3>A real cabin in your ship</h3>
+   <p>The inside of the ship is now a proper room: a helm with live screens, a wide front window, glass in the floor, a globe that shows where you are, a sofa, a bunk, a galley and plants. Sunlight and Earthlight come in through the glass.</p>
+   <p>You can see yourself walk around in there. Press V, D-pad left or View to switch between first and third person. Press E at any time to go back to the helm.</p>
+   <h3>The ship keeps moving</h3>
+   <p>Going inside, or back to the helm, keeps the speed you had, so you can stand at the window and watch the Earth go by. High up, the ship never stops dead any more: when you let go or hover it drifts slowly forward.</p>
+   <h3>Thrown things have weight</h3>
+   <p>Rocks, sticks, groceries and logs now climb, curve and drop as hard as you do, and heavy things land closer. On the Moon and Mars they float further.</p>
+   <h3>Far trees keep their trunks</h3>
+   <p>Trees in the distance no longer float without a trunk when you look through the rifle's sight.</p>
+  </article>
   <article data-release="280">
    <h3>Tell Claude listens until you send</h3>
    <p>Pauses no longer send a note. It keeps listening until you press send or cancel, and a long note opens into a card that shows every word. If something interrupts you, your words are kept for next time.</p>
@@ -2166,16 +2183,16 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=279"></script>
 <script src="./chart.js?v=279"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=282"></script>
+<script src="./boot.js?v=284"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
 <script src="./atmosphere.js?v=275"></script>
-<script src="./physics.js?v=275"></script>
+<script src="./physics.js?v=281"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=279"></script>
+<script src="./universe.js?v=281"></script>
 <script src="./regolith.js?v=273"></script><script src="./scene.js?v=273"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
@@ -2183,62 +2200,63 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./titan-skin.js?v=244"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./blast.js?v=272"></script>
+<script src="./blast.js?v=283"></script>
 <script src="./puffs.js?v=268"></script>
 <script src="./metro.js?v=271"></script>
 <script src="./collapse.js?v=271"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=282"></script>
+ <script src="./alpine.js?v=284"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
-<script src="./flight.js?v=279"></script>
+<script src="./flight.js?v=283"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
 <script src="./expedition.js?v=271"></script>
-<script src="./forge.js?v=282"></script>
+<script src="./forge.js?v=284"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./cabin.js?v=267"></script>
+<script src="./ship-interior.js?v=281"></script><script src="./cabin.js?v=281"></script>
 <script src="./reserves.js?v=267"></script>
 <script src="./trials.js?v=207"></script>
 <script src="./herd.js?v=272"></script>
 <script src="./sanctuary.js?v=271"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./companions.js?v=282"></script>
+<script src="./companions.js?v=284"></script>
 <script src="./session.js?v=244"></script><script src="./coop.js?v=270"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=243"></script>
-<script src="./timber-physics.js?v=267"></script>
+<script src="./timber-physics.js?v=281"></script>
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=267"></script>
 <script src="./market-place.js?v=174"></script>
-<script src="./farmland.js?v=282"></script>
-<script src="./townland.js?v=282"></script>
-<script src="./commons.js?v=282"></script>
+<script src="./farmland.js?v=284"></script>
+<script src="./townland.js?v=284"></script>
+<script src="./crossroads.js?v=283"></script>
+ <script src="./commons.js?v=284"></script>
 <script src="./village-doors.js?v=266"></script>
-<script src="./camp.js?v=282"></script>
-<script src="./controller.js?v=280"></script>
+<script src="./camp.js?v=284"></script>
+<script src="./controller.js?v=281"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=282"></script><script src="./townsfolk.js?v=282"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=282"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=279"></script><script src="./flood.js?v=272"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=272"></script>
-<script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=281"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=283"></script><script src="./townsfolk.js?v=284"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=284"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=279"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=272"></script>
+<script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=283"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=271"></script><script src="./parkour.js?v=271"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=279"></script>
-<script src="./event-atlas.js?v=279"></script>
+<script src="./event-atlas.js?v=283"></script>
 <script src="./wildlife-clock.js?v=236"></script>
 <script src="./quick-find.js?v=268"></script>
-<script src="./dials.js?v=282"></script>
+<script src="./dials.js?v=284"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=279"></script>
+<script src="./garden.js?v=283"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./wildfire.js?v=282"></script>
+<script src="./wildfire.js?v=283"></script>
 <script src="./world-events.js?v=279"></script>
 <script src="./god.js?v=279"></script>
 <script src="./quest-film.js?v=238"></script>
@@ -2246,7 +2264,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>
-<script src="./cargo.js?v=272"></script>
+<script src="./cargo.js?v=281"></script>
 <script src="./market.js?v=174"></script>
 <script src="./trip.js?v=238"></script>
 <script src="./plumbing.js?v=258"></script>
@@ -2257,8 +2275,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./game-update.js?v=239"></script>
 <script src="./button-labels.js?v=279"></script>
 <script src="./play-time.js?v=259"></script>
-<script src="./fix-desk.js?v=280"></script>
+<script src="./fix-desk.js?v=281"></script>
 </template>
 <script src="./account.js?v=272"></script>
-<script src="./world-vault.js?v=282" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./world-vault.js?v=284" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

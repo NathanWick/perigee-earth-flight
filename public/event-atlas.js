@@ -122,6 +122,10 @@ globalThis.eventAtlas=(()=>{
   add({id:'quake',key:'quake',kind:'quake',name:'Earthquake',what:'The ground shakes at level '+motionFx.shaking+'.',x:c?.x,y:c?.y,r:c?2100:0,color:colors.quake,
    age:motionFx.timing?.gone,left:motionFx.timing?.left,why:c?'You set it off':'It came by itself',place:c?'':'Felt everywhere'})
  }
+ function lagoon(add){
+  const q=globalThis.crossroads?.report()
+  if(q)add({id:'crossroads',key:'crossroads',kind:'crossroads',name:'Bikini Atoll test',color:colors.strike,...q,why:'You set it off at the firing post'})
+ }
  function flows(add,m){
   if(!m?.waterEvents||!m.waterNews)return
   const list=[],data=new Int32Array(m.memory.buffer,m.waterEvents(),768)
@@ -220,7 +224,7 @@ globalThis.eventAtlas=(()=>{
   if(typeof alpine==='undefined'||typeof s==='undefined')return events=[]
   noteEdits(now)
   const at=clock(),found=[],taken=new Set(),add=e=>found.push(e),m=alpine.hydro?.()
-  for(const source of [strikes,storm,quake,fires,add=>flows(add,m),add=>clouds(add,at)]){
+  for(const source of [strikes,storm,quake,fires,lagoon,add=>flows(add,m),add=>clouds(add,at)]){
    try{source(add)}catch(error){console.warn('Event list',error)}
   }
   for(const e of globalThis.eventWatch?.listed()||[]){

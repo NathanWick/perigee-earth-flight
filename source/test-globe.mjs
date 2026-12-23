@@ -54,7 +54,8 @@ for(const fps of [12,30,60,144]){
  assert(s.h>15000000&&Math.abs(s.v-2016500)<1&&s.h<15200000)
  const height=s.h
  run(.1);assert(s.free&&s.v>2016400&&s.h>height+190000)
- s.hold=true;run(1);assert(!s.free&&s.v<1);s.hold=false
+ // Holding this far up settles on the slow drift, never a dead stop.
+ s.hold=true;run(1);assert(!s.free&&s.v>1&&s.v<=highDrift(s)*1.01);s.hold=false
  console.log('36.24 s ascent + coast + powered hold',fps,s.h)
  for(const [w,h] of [[1920,1080],[393,852],[1024,768],[2560,1080]]){
   W=w;H=h;const ratio=measure();assert(ratio>.48&&ratio<.55)
