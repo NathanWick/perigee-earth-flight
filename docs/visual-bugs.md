@@ -9,3 +9,11 @@ The screenshot shows the Dig laser aimed into an excavation at the edge of a gra
 Two causes, both visual. A mineral cell (quartz or copper) under a single vertex of a steep dug face was interpolated down the whole triangle and read as a pale wedge. `geology::facePigment` now averages the pigment along the face. Mining still tests the exact cell. Separately, the per-pixel cut mask and the stitched rock apron rounded their shared rim differently, which left scattered sky pixels along it. The mask now keeps less than one pixel of turf over the rim.
 
 To check again, cut repeatedly into a steep bank, then look down the seam while moving sideways with the preview visible and hidden. The saved excavation is unchanged. A few isolated background pixels per frame can still appear at T-junctions between terrain rings, away from any cut.
+
+## TERRAIN-02 · Cave entrances fall apart from the air
+
+**Fixed · Player report, December 23, 2026**
+
+From above, an entrance was a ragged hole with dark spikes and specks of sky, and past 156 m it closed up completely. On foot it looked right. The rock shell is pinned to the drawn ground, which is 2 to 64 m coarse away from the eye. High cameras also stretched the shell's wall strips to unequal lengths, and steep rims had wall points that were never pinned.
+
+`source/cave-view.h` keeps the ground around the nearest entrance on its metre grid, using the same seam rules as edited river banks. The shell stays until 168 m to the side or 430 m up, and the terrain carries the shade of the opening beyond that, to about 1.4 km. The overhead colour pages in `source/overhead.h` carry it too (`caveView::stain`). Collision, cave shapes and saves are unchanged. Run `node source/test-cave-entrance.mjs`.

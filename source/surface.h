@@ -27,7 +27,7 @@ float lastFall,lastCut,lastX,lastY;
 // only, even when none of their VBOs were uploaded on the latest frame.
 // Do not advance the simulation or retain a second CPU copy of the world.
 void pickScene(){
- masonry();rooms::draw();sanctuary::galleries();commons::draw();highways::draw();winter::square();forestScene();drawShip();
+ masonry();rooms::draw();sanctuary::galleries();commons::draw();farmland::rowsDraw();highways::draw();winter::square();forestScene();drawShip();
 }
 void invalidate(){
  terrainBands::reset();
@@ -168,6 +168,10 @@ void draw(){
    }
    nextPart=first;
   }else load[i]=staleness(i,b);
+  if(i==Land&&gpu){
+   if(terrainAhead::due())load[i]=mx(load[i],1);
+   else if(load[i]<1&&terrainAhead::waiting())load[i]=mn(load[i],.6f);
+  }
   float cost=load[i];
   if(cost>=1)urgent=true;
   if(cost>worst){worst=cost;next=i;}
@@ -218,12 +222,12 @@ void draw(){
   int start=count;
   switch(i){
    case Sky: sky();nightSky();break;
-   case Land: terrain(gpu);break;
+   case Land: terrain(gpu);terrainAhead::refreshed(age[Land],distance[Land]);break;
    case Blocks:
     if(panorama)guard=130;
     masonry();
     break;
-   case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();highways::draw();winter::square();break;
+   case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();farmland::rowsDraw();highways::draw();winter::square();break;
    case Trees:
     cachedGrove=true;walkTrees::begin();
     if(gpu)vertexLimit=CAP+groveBudget;
@@ -234,7 +238,7 @@ void draw(){
     // Leave space for the wind layer even on simultaneous rebuilds.
     if(gpu)vertexLimit=CAP+mn(groveBudget,count-treeStart);
     break;
-   case Grass:if(h<36)flora();break;
+   case Grass:if(h<36){flora();farmland::cropDraw();}break;
   }
   guard=0;aspect=hf;viewScale=vf;
   range[0]=start;range[1]=count-start;

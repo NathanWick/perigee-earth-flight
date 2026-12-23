@@ -9,9 +9,12 @@ bool called;
 // a redraw. A pixel spans about ten centimetres at 120 m and 40 at 480 m.
 constexpr float visible[3]={0,.03f,.12f};
 float interval(int id){return id==0?.096f:id==1?.3f:h<300?1.2f:.45f;}
+struct Scope {bool local;U epoch,resets,rain;float left,right,bottom,top;};
+Scope scopes[3];
 void nextFrame(bool stream){
  bool next=called&&stream&&terrainBands::enabled&&!regolith::active&&!planet::id&&!inspectEdits;
  if(next&&!live)for(auto &b:band)b={b.pass+2,runoff::bedVersion()-1,-1e9f,0,0,0,false};
+ if(next&&!live)for(auto &s:scopes)s.local=false;
  // Without a caller every consumer reads the water directly, as before.
  // Reject the retained bands once, since they may lag behind it.
  if(live&&!next){terrainBands::reset();batches::batch[batches::Land].valid=false;}
@@ -64,6 +67,42 @@ void publish(int id){
  b.drift=0;
  batches::batch[batches::Land].valid=false;
  if(id)terrainBands::kept[id-1].valid=false;
+ if(id==2)terrainAhead::drop();
+}
+// Water that only moves between metre tiles, as in a ditch, cannot change a
+// sample beyond them. Survey just that part instead of the whole view. The
+// first pass after any wider event is still complete.
+void narrow(Scope &s){
+ namespace lake=runoff::river::lake;
+ const bool local=!runoff::reach::count&&!lake::used&&!lake::previous&&!runoff::flood::used&&!regions::size&&!runoff::surge::active;
+ const bool partial=local&&s.local&&s.resets==runoff::resets&&s.rain==runoff::precipitation::stamp;
+ const U since=s.epoch;
+ s={local,runoff::epoch,runoff::resets,runoff::precipitation::stamp,-1e9f,1e9f,-1e9f,1e9f};
+ if(!partial)return;
+ s.left=s.bottom=1e9f;s.right=s.top=-1e9f;
+ for(int i=0;i<runoff::tiles;i++){
+  auto &a=runoff::tile[i];
+  if(a.stamp<=since)continue;
+  // Bank nodes and fractional samples read up to six metres away.
+  s.left=mn(s.left,a.x*8-6);s.right=mx(s.right,a.x*8+14);
+  s.bottom=mn(s.bottom,a.y*8-6);s.top=mx(s.top,a.y*8+14);
+ }
+}
+// The next cell of this ring inside the scope, or `total` when none remain.
+int advance(const Scope &s,int level,int cell,int total){
+ if(s.left<-1e8f)return cell;
+ const int side=2*N+1;
+ const float step=.5f*(1<<level);
+ const float ox=2*__builtin_floor((double(X)+cameraTail.x)/(2*step)),oy=2*__builtin_floor((double(Y)+cameraTail.y)/(2*step));
+ // Coarse cells own every bank node up to their next corner.
+ const int l=mx(-N,fl(s.left/step-ox)-1),r=mn(N,fl(s.right/step-ox)+1);
+ const int b=mx(-N,fl(s.bottom/step-oy)-1),t=mn(N,fl(s.top/step-oy)+1);
+ int i=cell%side-N,j=cell/side-N;
+ if(l>r||b>t)return total;
+ if(j<b){j=b;i=l;}
+ if(i<l)i=l;
+ if(i>r){j++;i=l;}
+ return j>t?total:(j+N)*side+i+N;
 }
 // Survey about `amount` samples. Returns zero once the bands are current.
 API(waterSlice) int slice(int amount){
@@ -84,11 +123,20 @@ API(waterSlice) int slice(int amount){
  if(!b.busy){
   if(id)turn++;
   b.busy=true;b.pass++;b.epoch=now;b.started=T;b.level=first;b.cursor=0;
+  auto &s=scopes[id];
+  narrow(s);
+  // A ditch in the near band is redrawn after any change, and that draw
+  // can read the few moving tiles itself. A survey would only repeat it.
+  if(id==0&&s.left>-1e8f){
+   b.busy=false;b.pass++;
+   if(s.left<=s.right)publish(0);
+   return 1;
+  }
  }
  const int total=(2*N+1)*(2*N+1);
  surveying=true;
  for(b.level=mx(b.level,first);b.level<last&&amount>0;)
-  if(b.cursor<total)amount-=visit(b.level,b.cursor++);
+  if((b.cursor=advance(scopes[id],b.level,b.cursor,total))<total)amount-=visit(b.level,b.cursor++);
   else{b.level++;b.cursor=0;}
  surveying=false;
  if(b.level<last)return 1;

@@ -4,18 +4,27 @@ import {readFileSync as read} from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import {release} from '../worker/release.js'
+import {changelogProblem} from '../scripts/check-changelog.mjs'
 const shell=read('source/shell.html','utf8'),now=release(shell)
+// Open games learn about a release from this number alone.
+assert.equal(now.build,Number(shell.match(/data-release="(\d+)"/)[1]),'bump flight.js with every release')
 assert(now.build>=233&&now.title.length>3,'the shell names its own build')
 assert.deepEqual(release('nothing here'),{build:0,title:''})
+assert.equal(changelogProblem(shell),'')
+// A release may leave any one script alone, as build 239 did with flight.js.
+const note=n=>'<article data-release="'+n+'">\n <h3>T'+n+'</h3><p>x</p></article>',files='<script src="./flight.js?v=238"></script><script src="./forge.js?v=239"></script>'
+assert.deepEqual(release(note(239)+note(238)+files),{build:239,title:'T239'})
+assert.equal(changelogProblem(note(239)+note(238)+files),'')
+assert.match(changelogProblem(note(238)+files),/stamped v239/)
+assert.match(changelogProblem(note(238)+note(239)),/out of order/)
 const code=read('public/game-update.js','utf8')
 function page({shared=false,name='',room='',field='',settle=async()=>{}}={}){
  const els={},log=[],timers=[];let clock=1e7
  const $=id=>els[id]??={hidden:true,textContent:'',classList:{add(){},remove(){}},addEventListener(k,f){this['on'+k]=f}}
- $('gameFiles').content={querySelectorAll:()=>[{getAttribute:()=>'./boot.js?v=9'},{getAttribute:()=>'./flight.js?v=300'}]}
  const box={$,console,room,fieldSession:field,started:true,paused:false,s:{},reply:{build:300,title:'Now'},
   account:{shared,name},forge:{queued:()=>false},pad:{using:true,legend:t=>t},toggleMenu:()=>log.push('menu'),
   worlds:{settle:async()=>{log.push('save');await settle();log.push('saved')}},
-  document:{hidden:false,addEventListener(){}},location:{reload:()=>log.push('reload')},
+  document:{hidden:false,querySelector:q=>q==='[data-release]'?{dataset:{release:'300'}}:null,addEventListener(){}},location:{reload:()=>log.push('reload')},
   performance:{now:()=>clock},matchMedia:()=>({matches:false}),requestAnimationFrame:f=>f(),AbortSignal,
   setTimeout:f=>(timers.push(f),timers.length),clearTimeout(){},setInterval:f=>{box.tick=f},
   DOMParser:class{parseFromString(t){return {body:{textContent:t.replace(/&amp;/g,'&')}}}},
