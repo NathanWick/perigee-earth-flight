@@ -35,8 +35,10 @@ const characters=(()=>{
  function pack(look){
   unknown('look',look,plain)
   const l={...plain,...look}
-  return [...colours.map(k=>l[k]),pick(cuts,l.cut,'cut'),pick(hats,l.hat,'hat'),l.beard,l.build,l.height,l.head,l.headWide,l.headTall,l.eyes,l.shoulders,l.legs,l.belly,l.hem,l.open,
+  const r=[...colours.map(k=>l[k]),pick(cuts,l.cut,'cut'),pick(hats,l.hat,'hat'),l.beard,l.build,l.height,l.head,l.headWide,l.headTall,l.eyes,l.shoulders,l.legs,l.belly,l.hem,l.open,
    pick(gears,l.gear,'gear'),l.smile,+(pick(['person','troll'],l.form,'form')===1)]
+  if(!r.every(Number.isFinite))throw new Error('A look needs plain numbers')
+  return r
  }
  function traits(...parts){
   const t={...ordinary}
@@ -66,7 +68,7 @@ const characters=(()=>{
   const t=traits(roles.get(c.role),c.traits)
   // Saves and co-op messages know a person by kind and home. Neither needs
   // the look or the name, so old worlds and rooms accept newcomers.
-  const person={id:wire,name:c.name,title:c.title||'',place:c.place||'',kind,x:c.x,y:c.y,who:c.id,traits:t,says:c.says||[],key:number(wire,list.length),look:0,tall:c.look?.height??1,
+  const person={id:wire,name:c.name,title:c.title||'',place:c.place||'',kind,x:c.x,y:c.y,who:c.id,traits:t,says:c.says||[],there:c.there,key:number(wire,list.length),look:0,tall:c.look?.height??1,
    brave:t.brave??Math.abs(Math.sin(c.x*1.27+c.y*.66))}
   if(c.look){
    if(wardrobe.length>=room)throw new Error('The wardrobe is full')
@@ -89,7 +91,9 @@ const characters=(()=>{
   add({id,name,title,place:'Pinecrest Green',kind:4+job,x,y,role:'ranger',traits:{job}})
  for(const [i,[x,y]] of [[-3736,-19],[-3425,51],[97,3599],[-3607,3679],[3594,-3520],[3603,-124],[174,1630]].entries())
   add({id:'sentinel.'+(i+1),name:'Sentinel',kind:3,x,y,role:'sentinel'})
- return {add,role,attach,list,cuts,hats,gears,ordinary,plain,get version(){return version},
+ // Call this when the land changes under people whose place may be missing.
+ const refresh=()=>{version++}
+ return {add,role,attach,refresh,list,cuts,hats,gears,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
   find:id=>byWire.get(id)||byId.get(id),
   name:(id,kind)=>byWire.get(id)?.name||(kind===3?'Sentinel':'Visitor')}

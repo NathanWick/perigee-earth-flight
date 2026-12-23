@@ -591,7 +591,7 @@ const trail=(()=>{
  // A short walk, then a pause. The shared clock picks the spot, so a crew
  // sees much the same thing. Anyone who comes close gets their attention.
  function stroll(o,item,x,y,d,dt){
-  const t=traitsOf(item),near=d<7,far=t.roam>6
+  const t=traitsOf(item),far=t.roam>6,near=d<7&&distance(o,item.x,item.y)<t.roam+4
   if(near||dt<=0){
    o.speed=0
    if(near){
@@ -811,7 +811,7 @@ const trail=(()=>{
    if(r<near){near=r;u=a;v=b;self=false}
   }
   if(near>=sight)return null
-  if(Math.hypot(u-o.x,v-o.y)>f.reach)return walkActor(o,u,v,f.speed,dt,f.reach-.01)
+  if(Math.hypot(u-o.x,v-o.y)>f.reach)return walkActor(o,u,v,f.speed,dt,f.reach-.06)
   const turn=Math.atan2(v-o.y,u-o.x)-o.facing
   o.facing+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*6))
   if(self&&clock-lastWound>f.every&&clear(o,x,y)){
@@ -1267,6 +1267,7 @@ const trail=(()=>{
  // beyond the rim. Keep original roster coordinates as wire IDs.
  let stations,stationRevision,rosterVersion
  function shelter(o){
+  if(o.there&&!o.there())return null
   if(!m.impactArea?.(o.x,o.y,0))return o
   if(o.traits.fight?.when==='near')return null
   for(let d=8;d<4e6;d*=1.65)for(let i=0;i<12;i++){
@@ -1475,7 +1476,7 @@ const trail=(()=>{
   const t=traitsOf(npc),{job}=t,q=state.quest,same=job!=null&&q?.job===job
   const main=$('takeJob'),other=$('otherJob'),info=$('jobInfo'),along=$('walkAlong')
   menu(true);$('menu').close()
-  sheet.querySelector('small').textContent=npc.name+(npc.place?'  /  '+npc.place.toUpperCase():'')
+  sheet.querySelector('small').textContent=job==null?[npc.title,npc.place.toUpperCase()].filter(Boolean).join('  /  '):npc.name+(npc.place?'  /  '+npc.place.toUpperCase():'')
   sheet.querySelector('.pay').hidden=main.hidden=job==null
   $('tradeGoods').hidden=!t.trades
   const who=resident(npc,npc.x,npc.y)
@@ -1488,7 +1489,7 @@ const trail=(()=>{
   if(job==null){
    const says=npc.says.length?npc.says:['Nice day for a walk.']
    const say=()=>{who.line=((who.line??-1)+1)%says.length;sheet.querySelector('p').textContent=says[who.line]}
-   sheet.querySelector('h2').textContent=npc.title||npc.name
+   sheet.querySelector('h2').textContent=npc.name
    info.textContent='';other.hidden=says.length<2;other.textContent='Go on';other.onclick=say
    say();sheet.showModal()
    return
