@@ -73,6 +73,16 @@ function wings(){
  }
  displays()
 }
+function crouch(){
+ if(panel||paused||!canCrouch(s))return false
+ s.ducking=!s.ducking
+ if(s.ducking)keys.runToggle=false
+ const low=!s.ducking&&(s.body||0)===(globalThis.groundId||0)&&forge.headroom?.(s,0)===false
+ notify(low?'Too low to stand here · You stand up once there is room':!s.ducking?'Standing':
+  pad.using?pad.legend('Crouching · B Stand · X + B Torch'):mobileDisplay?'Crouching · Tap Stand to get up':'Crouching · C to stand')
+ displays()
+ return true
+}
 let jumpActor,lastJump=-Infinity
 function leap(){
  if(s.skydive){
@@ -83,6 +93,7 @@ function leap(){
  if(s.exitHop)return
  if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
+ s.ducking=false
  const t=performance.now()
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t
@@ -622,10 +633,10 @@ function expeditionHUD(){
  else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
  const airborne=!!(foot&&s.wings)
  $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
- const dive=$('diveSwitches')
+ const lower=airborne||s.riding?'Down':s.ducking?'Stand':'Crouch',dive=$('diveSwitches')
  if(dive)dive.hidden=!(s.rover?.sub&&mobileDisplay&&!paused&&!panel)
  if(s.rover?.sub){
-  $('wingDown').hidden=false;$('jump').textContent='Rise';$('jumpTip').textContent='Surface'
+  $('wingDown').hidden=false;$('wingDown').textContent='Down';$('jump').textContent='Rise';$('jumpTip').textContent='Surface'
   $('dash').textContent='Boost'
   if(dive&&!dive.hidden){
    $('diveLamps').setAttribute('aria-pressed',!!s.rover.lamps)
@@ -639,10 +650,10 @@ function expeditionHUD(){
   $('jump').textContent=s.skydive.opened?'Glide':'Open chute';$('wingDown').hidden=true
  }else if(s.swim){
   $('summit').textContent=(s.dive>0?s.dive.toFixed(1)+' m deep':'Surface')+'  ·  '+(pad.using?pad.legend('A rise · B dive'):mobileDisplay?'Up · Down':'Space rise · X dive')
-  $('wingDown').hidden=false;$('jump').textContent='Up';$('jumpTip').textContent='Rise · X dive'
- }else if($('wingDown').hidden===airborne||['Drift','Glide','Open chute'].includes($('jump').textContent)){
+  $('wingDown').hidden=false;$('wingDown').textContent='Down';$('jump').textContent='Up';$('jumpTip').textContent='Rise · X dive'
+ }else if($('wingDown').hidden||$('wingDown').textContent!==lower||['Drift','Glide','Open chute'].includes($('jump').textContent)){
   $('dash').textContent='Sprint'
-  $('wingDown').hidden=!airborne
+  $('wingDown').hidden=false;$('wingDown').textContent=lower
   $('jump').textContent=airborne?'Up':'Jump'
   $('flightTip').textContent=airborne?'Land':'Fly'
   $('jumpTip').textContent=airborne?'Up · X down':'Jump'
@@ -696,7 +707,7 @@ if($('diveSwitches')){
 }
 $('jump').onpointerdown=e=>{if(!s.rover?.sub)leap();keys.upWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('jump').onlostpointercapture=()=>keys.upWing=false
-$('wingDown').onpointerdown=e=>{keys.downWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
+$('wingDown').onpointerdown=e=>{if(!s.wings&&!s.swim&&!s.riding&&!s.rover)crouch();keys.downWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('wingDown').onlostpointercapture=()=>keys.downWing=false
 $('dash').onpointerdown=e=>{keys.dash=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('dash').onlostpointercapture=()=>keys.dash=false

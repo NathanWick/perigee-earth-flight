@@ -227,7 +227,7 @@ const forge=(()=>{
   const camera=shovelCamera?.actor===s&&Math.abs(s.time-shovelCamera.time)<(shovelCamera.pick?.6:.18)?shovelCamera:null
   const current=camera&&camera.yaw===s.yaw&&camera.pitch===pitch
   const [u,v,w]=current?camera.direction:[Math.sin(s.yaw)*Math.cos(pitch),Math.cos(s.yaw)*Math.cos(pitch),-Math.sin(pitch)]
-  const eye=(s.feet??m.elevation(x,y))+(current?camera.height:1.72+(s.jump||0))
+  const eye=(s.feet??m.elevation(x,y))+(current?camera.height:1.72+(s.jump||0)-(s.crouch||0))
   const off=(camera?.third??s.third)&&camera?.offset
   const along=off?off[0]*u+off[1]*v+off[2]*w:0
   const ox=off?x+off[0]-along*u:x,oy=off?y+off[1]-along*v:y,oz=off?eye+off[2]-along*w:eye
@@ -834,10 +834,24 @@ const forge=(()=>{
   else if(kind>=33&&!fill&&m.caveWater?.(x-.5,y-.5,value/100)>value/100+.02)notify('Water reached the cut')
   else if(stair)notify('Step cut · Walk forward and dig again')
   else if(kind===34)notify('Passage cut · T for torch')
-  else if(!s.wings&&s.jump>1.1||!fill&&kind===32&&remaining<=0)notify('Cave opened · T for torch')
+  else if(!s.wings&&s.jump>1.1||!fill&&kind===32&&remaining<=0)notify('Cave opened · '+(typeof pad!=='undefined'&&pad.using?pad.legend('X + B'):'T')+' for torch')
   else if(kind!==32)notify((fill?'Refilled':'Dug')+' · '+m.buriedDepth(x,y,m.footing(x,y,z+.65)).toFixed(1)+' m deep · Aim up for steps')
   else if(!fill&&remaining<=3)notify('Hollow below · '+Math.ceil(remaining*100)+' cm of cover')
   else notify(reward?reward+' · '+depth.toFixed(2)+' m deep':depth<.001?'Ground restored':(fill?'Refilled · ':'Dug · ')+depth.toFixed(2)+' m deep')
+ }
+ // The engine remembers a fixed number of cleared trees and of cleared
+ // bushes and rocks. Past that an edit would be saved without effect.
+ function clears(x,y,z,op){
+  if(op===50||op===61||op===235&&z[0]===2&&!m.treeCut?.(x,y))return 'tree'
+  if(op===234&&z[0]===8||op===235&&z[0]===7)return 'brush'
+ }
+ const clearRoom=kind=>(kind==='tree'?m.treeRoom?.():m.brushRoom?.())??Infinity
+ let toldFull=-Infinity
+ function tellFull(kind){
+  const now=performance.now()
+  if(now-toldFull<900)return
+  toldFull=now
+  notify(kind==='tree'?'Tree limit reached · This world can’t clear any more trees':'Limit reached · This world can’t clear any more bushes or rocks')
  }
  function campEdit(x,y,z,material,id=uuid()){
   if(material===50&&rendered.some(op=>op[4]===50&&op[1]===Math.floor(x)&&op[2]===Math.floor(y)))return true
@@ -848,6 +862,8 @@ const forge=(()=>{
   // A live hit can arrive after the shared edit. Resubmitting its ID would
   // wait forever for a second journal entry and stall water checkpoints.
   if(shared&&(committed.has(id)||pending.some(op=>op[0]===id)))return true
+  const kind=clears(a,b,z,material)
+  if(kind&&clearRoom(kind)<1){tellFull(kind);return false}
   if(material===8&&typeof fieldcraft!=='undefined')fieldcraft.prepareImpact?.()
   const wake=typeof fieldcraft!=='undefined'&&fieldcraft.prepareWood?.(a,b,z,material)
   submit([id,a,b,material===234||material===235?z:Math.round(z),material])
@@ -862,14 +878,22 @@ const forge=(()=>{
  // ordinary removal in the journal, readable by every earlier build.
  const strokeId=()=>uuid().slice(0,28)
  function eraseMany(list,stroke,start=0){
-  if(!m||!list.length)return false
-  const ops=list.map(({ids,data},i)=>[stroke+(start+i).toString(16).padStart(4,'0'),Math.floor(ids[0]),Math.floor(ids[1]),data,235])
+  if(!m||!list.length)return 0
+  const left={tree:clearRoom('tree'),brush:clearRoom('brush')}
+  let full
+  const ops=list.map(({ids,data},i)=>[stroke+(start+i).toString(16).padStart(4,'0'),Math.floor(ids[0]),Math.floor(ids[1]),data,235]).filter(op=>{
+   const kind=clears(op[1],op[2],op[3],235)
+   if(!kind||left[kind]-->0)return true
+   full??=kind
+  })
+  if(full)tellFull(full)
+  if(!ops.length)return 0
   // Preparing timber can journal a piece that is still moving. Finish
   // that for the whole group before the first piece goes.
   const wakes=ops.map(op=>fieldcraft.prepareWood?.(op[1],op[2],op[3],235))
   submitAll(ops)
   for(const wake of wakes)wake?.()
-  return true
+  return ops.length
  }
  // Store the grade, too. Reopening a world during a flood must never
  // resurvey a river against an earlier waterline.
@@ -950,13 +974,26 @@ const forge=(()=>{
  function cavity(x,y){
   return !!m?.rockStep&&!m.modified(Math.floor(x),Math.floor(y))&&!m.frameAt?.(x,y)&&(m.tubeZone(x,y)||m.shaftAt(x,y))
  }
- function roofLimit(x,y,z){
+ function roofLimit(x,y,z,q){
   if(typeof fieldcraft==='undefined')return Infinity
   // Start below the head so a fast upward step still sees a thin plank.
-  return (fieldcraft.timberCeiling?.(x,y,z)??Infinity)-1.78
+  return (fieldcraft.timberCeiling?.(x,y,z)??Infinity)-1.78+(q?.crouch||0)
  }
  function bodyHeight(q,stone){
-  return Math.max(stone?1.96:1.79,(q.riding?.eye||0)+.2)
+  return Math.max(stone?1.96:1.79,(q.riding?.eye||0)+.2)-(q.crouch||0)
+ }
+ // Room to rise from a crouch. Check the shoulders too, so a beam beside
+ // the head cannot end up inside the body.
+ function headroom(q,crouch){
+  if(!m)return true
+  const [x,y]=alpine.local(q),stone=cavity(x,y),floor=q.feet??m.elevation(x,y),up=floor+(q.jump||0)
+  if(stone)m.rockStep(x,y,floor,.53)
+  if((stone?m.rockTop():m.ceiling(x,y,floor))<up+bodyHeight(q,stone)+(q.crouch||0)-crouch)return false
+  for(let i=0;i<9;i++){
+   const a=i*Math.PI/4,r=i<8?.26:0
+   if(roofLimit(x+r*Math.sin(a),y+r*Math.cos(a),up,{crouch})<up)return false
+  }
+  return true
  }
  // A cut can remove the support under just one shoulder. A fill can
  // also close an occupied tunnel. Resolve only a proven overlap at the
@@ -970,7 +1007,7 @@ const forge=(()=>{
    const cap=stone?m.rockTop():m.ceiling(a,b,base)
    const floor=deck(a,b,base,level+.53)
    const up=Math.max(floor,level)
-   if(cap<up+bodyHeight(q,stone)||roofLimit(a,b,up)<up)return false
+   if(cap<up+bodyHeight(q,stone)||roofLimit(a,b,up,q)<up)return false
    chartMove(q,dx,dy)
    q.feet=floor;q.jump=up-floor
    q.jv=0;q.skid=0;q.falling=false
@@ -1009,7 +1046,7 @@ const forge=(()=>{
   }
   if(Math.abs(prev-floor)>.0001)q.jump=Math.max(0,(q.jump||0)+prev-floor)
   q.feet=floor
-  if(q.jv>0)clearance=Math.min(clearance,roofLimit(x,y,floor+q.jump)-floor)
+  if(q.jv>0)clearance=Math.min(clearance,roofLimit(x,y,floor+q.jump,q)-floor)
   if(q.jump>clearance){q.jump=Math.max(0,clearance);q.jv=Math.min(0,q.jv)}
  }
  // Personal flight shares the walking camera, gear and 120 Hz simulation.
@@ -1120,7 +1157,7 @@ const forge=(()=>{
    return
   }
   q.feet=support
-  if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z))
+  if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z,q))
   let next=z+q.jv*dt
   if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
   const limit=q.riding?175:farRange
@@ -1186,7 +1223,7 @@ const forge=(()=>{
    if(edge&&(floor>level+limit+.005||(stone?m.rockTop():m.ceiling(a,b,floor))<Math.max(floor,level)+bodyHeight(q,stone)))return false
    // Leave head clearance for the curved rock between air samples.
    // Only test the leading edge so a player against a wall can slide out.
-   const eye=Math.max(floor,feet+q.jump)+1.65
+   const eye=Math.max(floor,feet+q.jump)+1.65-(q.crouch||0)
    if(!stone&&edge&&m.buriedDepth?.(a,b,eye)>.03&&!m.modified(Math.floor(a),Math.floor(b))){
     const i=Math.floor(a),j=Math.floor(b)
     const k=Math.floor(a+Math.sign(u)*.35),l=Math.floor(b+Math.sign(v)*.35)
@@ -1194,7 +1231,7 @@ const forge=(()=>{
     if((k!==i&&rock(k,j))||(l!==j&&rock(i,l))||(k!==i&&l!==j&&rock(k,l)))return false
    }
    if(walking&&floor-level>.53){
-    if(roofLimit(a,b,level)<floor)return false
+    if(roofLimit(a,b,level,q)<floor)return false
     q.ledgeTime=q.time
     q.ledgeRise=floor-level
    }
@@ -1555,5 +1592,5 @@ const forge=(()=>{
    }
   }
  }
- return {get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
+ return {headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
 })()

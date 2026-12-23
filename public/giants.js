@@ -482,7 +482,7 @@ const giants=(()=>{
  }
  function pilot(){
   const [x,y]=alpine.local(s)
-  return [x,y,alpine.height(s)+(s.walk?1.72+(s.jump||0):shipHeight(s))]
+  return [x,y,alpine.height(s)+(s.walk?1.72+(s.jump||0)-(s.crouch||0):shipHeight(s))]
  }
  function place(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),s.yaw,0)}
  // A rider and the drawn hand use one contact point, even during a leap.

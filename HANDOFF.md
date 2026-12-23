@@ -1,7 +1,25 @@
 # No Man’s Craft
 
-## Start here · Build 252
+## Start here · Build 260
 
+- The pickaxe plans with `forge.mineTarget()`. The outline (`mineGuide`), the name in the hint and the strike (`mineFace`) all use that one plan, along the camera's sight line in third person. Open ground takes the 50 cm scoop (32). A bank, cave or shaft takes the shovel's rock stamp (33 or 34) through `rockStamp`, so saves did not change.
+- The bank of a trench is part of the height field: one steep triangle between two metre nodes. The ground under the reticle can belong to a column whose centre is already open, so cut the solid column behind it, and the sill at its foot. `gradient` in `public/alpine.js` reads the floor of a hole in a bank, or `slopeStep` pushes the player away from it like a cliff. Run `node source/test-trench-wall.mjs`.
+
+## Build 258
+
+- B / Circle, C and the touch Crouch button call `crouch()` in `public/expedition.js`. `s.ducking` is the choice and `s.crouch` the eased drop in metres (`crouchStep` in `public/universe.js`). The eye is `1.72+(s.jump||0)-(s.crouch||0)` everywhere: use all three terms in new aiming code. `bodyHeight`, `roofLimit` and `timberBlock` shrink with it, and `forge.headroom` keeps the player low until there is room. Neither value is saved or sent to a room, so friends see a standing player. The body pose is `pilot[47]`. The torch toggle moved to X + B. Run `node source/test-crouch.mjs`.
+
+## Build 256
+
+- `/homepage` is the guide: `source/homepage.html`, filled in by `worker/homepage.js`, with its style, script and pictures in `public/home/`. The main address still opens the game. Controls are written `{controller|keyboard|touch}` as in lessons, and an empty one hides its row on that device. When a control changes, change it here as well as in `public/lessons.js`. The latest six notes come from What's new by themselves. Run `node source/test-homepage.mjs` after a build.
+
+## Build 254
+
+- The engine remembers 98,304 cleared trees (`cutLimit` in `source/grove.h`) and as many cleared bushes and rocks (`clearedLimit` in `source/understory.h`). `treeRoom()` and `brushRoom()` give what is left. `campEdit` and `eraseMany` in `public/forge.js` refuse a clearing that has no room, say so and save nothing. Stumps of trees already cut can still go. Run `node source/test-erase-range.mjs`.
+
+## Build 252
+
+- About one loose rock in ten carries a single ore (`loneOre` in `source/understory.h`, from the rock's own seed). It is an ordinary rock patch with the same address, contact and clearing edit (234, `[8,layer,0]`), so saves did not change. `brushNear` reports the mineral, `collectBrush` pays it, and such a rock can't be lifted as plain stone. Run `node source/test-lone-ore.mjs`.
 - A haboob crosses once. `haboobPath` in `public/physics.js` holds its path: 174 m ahead at the start, weakening from 130 m past, spent at 650 m past. Never wrap the wall distance: that made one storm jump back in front of the player for as long as Haboob was chosen, alone and in rooms. When a chosen haboob is spent, `haboobPassed` returns the forecast to Dynamic. In a room nothing is written: `receive` in `public/coop.js` reads a haboob older than its path as Dynamic, on every page alike.
 - `dustFront` passes `spent` (0 to 1) to the engine, `weather::lifted`. The volume and the plain sheets then leave the ground, turn white, part into clouds and fade. A storm that loses its forecast early (a natural one, a world event, or another choice in the menu) does the same over 20 seconds while it drifts on. Leaving the dunes and coming back finds the same natural storm. Run `node source/test-haboob.mjs`.
 
@@ -113,7 +131,7 @@
 
 - `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
-- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and sends after 3 seconds of quiet. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone or a failed send keeps the words for the full screen.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and sends after 4 seconds of quiet. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts a session the browser ends early, and waits up to 1.8 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone or a failed send keeps the words for the full screen.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 

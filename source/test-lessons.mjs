@@ -60,7 +60,7 @@ function game({solo=true,saved=null}={}){
  return {env,nodes,store,notes,beat,names}
 }
 const act={
- move:g=>[()=>g.env.x=5,()=>g.env.s.yaw=2,()=>g.env.s.jump=.5,()=>{g.env.x+=9;g.env.pad.running=true},()=>g.env.s.wings=true,()=>{g.env.s.jump=0;g.env.z=20},()=>g.env.s.wings=false,()=>g.nodes.padWheel.hidden=false],
+ move:g=>[()=>g.env.x=5,()=>g.env.s.yaw=2,()=>g.env.s.jump=.5,()=>g.env.s.ducking=true,()=>{g.env.x+=9;g.env.pad.running=true},()=>g.env.s.wings=true,()=>{g.env.s.jump=0;g.env.z=20},()=>g.env.s.wings=false,()=>g.nodes.padWheel.hidden=false],
  house:g=>[()=>{},()=>g.env.trail.axe=true,
   ()=>g.env.fieldcraft.building={kit:'wallKit'},()=>{g.env.fieldcraft.building=null;g.env.lessons.mark('place',{kit:'wallKit'})},
   ()=>g.env.fieldcraft.building={copy:true,walls:true},()=>g.env.fieldcraft.building={copy:true,walls:true,room:true},
