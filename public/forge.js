@@ -112,7 +112,7 @@ const forge=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.clear()
  }
  function world(id,copy=false){
-  globalThis.worldEvents?.stop();globalThis.wildfire?.douse()
+  globalThis.worldEvents?.stop();globalThis.worldEvents?.forget?.();globalThis.wildfire?.douse()
   grade.choose(0);mapGrade.choose(0)
   warnedFlow=false;beamEdits.clear()
   m?.clearFlood?.()

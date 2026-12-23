@@ -26,11 +26,13 @@ const places={
  godSeeds:god("document.querySelector('#gardening').click();document.querySelector('#farmSeeds').click()"),
  godDig:tile('#earthTools','#godTools',0),godLevel:tile('#earthTools','#godTools',2),godRiver:tile('#earthTools','#godTools',5),
  godMeteor:tile('#disasters','#eventTiles',0),godNuclear:tile('#disasters','#eventTiles',1),godTornado:tile('#disasters','#eventTiles',5),
+ godPlan:tile('#disasters','#eventTiles',0)+";worldEvents.add([400,300],()=>{});worldEvents.select(5);worldEvents.add([900,300],()=>{})",
+ godPin:tile('#disasters','#eventTiles',0)+";worldEvents.add([400,300],()=>{});worldEvents.select(5);worldEvents.add([900,300],()=>{});worldEvents.pick([0,0],()=>{})",
  godMap:'godMode.enter(null,true)'
 }
 // These start a cast, a recording or a cut at the aim point. What they do
 // depends on the ground under the pointer, so only the key itself is read.
-const aimed=['eventWatch','godApply','farmPlant','fixSpeak','godFlow','godUndo','eventUndo','eventEnd']
+const aimed=['eventWatch','eventAdd','eventGround','godApply','farmPlant','fixSpeak','godFlow','godUndo','eventUndo','eventEnd']
 const keys={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,View:8,Create:8,Start:9,Options:9,L3:10,R3:11,'↑':12,'↓':13,'←':14,'→':15,Touchpad:17,
  '×':0,'○':1,'□':2,'△':3,L1:4,R1:5,L2:6,R2:7}
 
@@ -63,6 +65,8 @@ async function enter(code){
   if(godMode.active)godMode.leave()
   if(document.getElementById('menu').open||paused)menu(false)
   if(panel)openPanel('');playControls.close();if(garden.walking)garden.onFoot();pad.closeWheel()
+  // A click and a press must start from the same speed.
+  const rate=document.getElementById('eventSpeed');for(let i=0;i<4&&rate.textContent!=='Real time';i++)rate.click()
   s.landed=true;s.h=0;s.v=0;s.wings=false;s.jump=0;s.walk=true;trail.select(-1)
  })
  await steps(2)

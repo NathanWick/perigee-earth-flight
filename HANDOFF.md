@@ -8,6 +8,15 @@
 - An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
 - Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
 
+## God mode: triggers zoom, plans and the pin
+
+- L2 and R2 zoom in God mode exactly as on the map, never act. A uses the power. `button(id)` in `god.js` names the key for each on-screen button: keep it beside `padInput` and change both together.
+- `world-events.js` holds one `plan` (up to eight, 48 bodies, one storm and one tsunami). X adds the disaster in hand (`add`), Y takes the last one out, and menus never lose it. `forget()` clears it when the world changes. Nothing starts until `commit`, which `descend` in `god.js` calls on the way down, so any way of going down starts the plan.
+- `schedule` sets the landing times: 7 s to look around, then one every 6 s in the order placed, or all in the same second. A single disaster keeps its long approach. From above (X at the pin) the same plan runs as quick casts with one undo each.
+- RB opens the pin (`locked`). `suggest` puts it on dry land outside every danger with a clear view, and `slide` moves the map there. With no plan and something already happening, RB goes to watch that. `adopt` moves a running event to the new player object.
+- `follow` turns the camera to whatever lands next until the player looks away. `lead` is the event with a body that opens the engine's list. `showerPose` takes volcanoes (kind 3) as well.
+- Run `node source/test-world-events.mjs`, `node source/test-god-mode.mjs` and `node source/test-lessons.mjs`.
+
 ## Build 262
 
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
@@ -407,7 +416,7 @@ Build 196 keeps close branches in personal flight and uses per-tree distance thr
 Build 195 includes the v192 survey visibility fixes, v193 rivers and v194 timber fitting. The native changes to preview terrain and render tools are included in `public/earth3d.wasm`. The separate large-cache experiment is outside this build.
 
 - With the axe, tap Triangle to lift or hold it for 330 ms to nudge placed wood. The camera moves into first person, tightens when looking down and widens when looking up. Use Square + left/right to select another opening and R3 to lock it. Cancelling restores the previous camera.
-- In God mode, L1 opens the picker. With a power equipped, R2 uses it and L2 + the right stick zooms. Circle holsters it. All six layouts are available in Settings.
+- In God mode, L1 opens the picker. Cross uses the power in hand, and L2 and R2 only ever zoom. Circle puts it away. All six layouts are available in Settings.
 - Boost upward with personal flight to reach space. Select a solid destination in Planets to travel in the suit. The ship stays behind unless recalled. An uninterrupted fast dive must descend at least 100 m and hit diggable ground at 120 m/s or more to dig a crater. Releasing fast dive cancels the impact.
 - Run `node source/test-map-visibility.mjs`, `node source/test-build-aim.mjs`, `node source/test-dig-volume.mjs`, `node source/test-suit.mjs`, `node source/test-slam.mjs` and `node source/test-sounds.mjs` for focused regressions. The Playwright scripts `source/test-post-play.py` and `source/test-god-pad.py` take the preview URL and use a simulated controller.
 
