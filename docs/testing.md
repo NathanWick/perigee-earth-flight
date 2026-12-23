@@ -90,6 +90,7 @@ Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and ch
 - `node source/test-city-flight.mjs` checks that the sky above Juniper City is open everywhere, flies eight ways from over a roof and lands on rooftop equipment.
 - `node source/test-collapse.mjs` checks hits, falling, rubble, undo, ramming, craters and rooms for the buildings of Juniper City.
 - `node source/test-city-trees.mjs` fells a city tree, walks away and back, undoes it, and checks that a falling building leaves other trees in place.
+- `node source/test-street-things.mjs` knocks over and clears every kind of city street thing, by tool, vehicle and suit slam, and checks undo, replay and the save limit.
 - `node source/test-civic-damage.mjs`, `node source/test-timber-impacts.mjs` and `node source/test-wildlife-impacts.mjs` exercise targeting and collision, displaced animals, generated and player-built structures, undo and replay.
 - `python3 source/test-storm-play.py http://127.0.0.1:3000/` follows an impact through crop loss, a tornado picking up fallout, and undo in an isolated Chromium world.
 - `python3 source/test-smoke-depth.py http://127.0.0.1:3000/ /tmp` uses Chromium WebGL to compare hull pixels with a layer on each side of the ship. It then captures an actual fallout plume viewed from orbit. The last argument is an optional output directory.

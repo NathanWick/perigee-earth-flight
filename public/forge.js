@@ -129,7 +129,7 @@ const forge=(()=>{
   pending=id?read('queue'+id,[]):[]
   if(copy){
    // Preserve structural identities when exporting solo builds to a room.
-   pending=rendered.filter(e=>e[4]<44||e[4]>49&&e[4]!==236).map(e=>[[60,61,63,232,233,234,235].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
+   pending=rendered.filter(e=>e[4]<44||e[4]>49&&e[4]!==236&&e[4]!==237).map(e=>[[60,61,63,232,233,234,235].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
    for(const op of pending)owned.add(op[0])
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
@@ -866,6 +866,15 @@ const forge=(()=>{
   notify(name+' is down · Undo with the laser'+(memoryOK?'':' · Storage full, session only'))
   return true
  }
+ // One edit for one thing on a city street: which way it lies, or 4 to clear
+ // it away. source/metro.h keeps the list.
+ function smash(x,y,state){
+  if(!m||shared)return false
+  if(m.metroRoom()<1){notify('This world can’t keep any more broken street things');return false}
+  submit([uuid(),x,y,state,237])
+  if(!memoryOK)notify('Storage full, session only')
+  return true
+ }
  // A held dive can stamp one ordinary wide Dig operation at touchdown.
  // Reject water, floors and protected cells before snapping to a soil vertex.
  function slam(x,y,z,speed){
@@ -1014,7 +1023,7 @@ const forge=(()=>{
  }
  function undo(impactOnly=false){
   const beam=impactOnly==='beam',removing=impactOnly==='remove'||beam
-  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===236||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
+  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===236||e[4]===237||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   // The leveler shares one identity per pass in the same way.
@@ -1038,7 +1047,7 @@ const forge=(()=>{
   if(shared)submit([uuid(),op[0]])
   else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
   globalThis.lessons?.mark('undo')
-  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':op[4]===236?'Building restored':'Edit undone')
+  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':op[4]===236?'Building restored':op[4]===237?'Street restored':'Edit undone')
  }
  function offset(q){
   if(!m||q.body!==(globalThis.groundId||0))return 0
@@ -1676,5 +1685,5 @@ const forge=(()=>{
    }
   }
  }
- return {get shared(){return !!shared},raze,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,strokeSize,sizeSteps,get laserSizes(){return shared?fineSteps:widths},get shovelSizes(){return shared?fineSteps:radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
+ return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,strokeSize,sizeSteps,get laserSizes(){return shared?fineSteps:widths},get shovelSizes(){return shared?fineSteps:radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
 })()
