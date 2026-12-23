@@ -178,10 +178,12 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 273 · Craters on the Moon
 
-- `source/craters.h` puts real craters, from about 14 m to 16 km in radius, into the shared ground on five grids. Landing, feet, digging and drawing all read it through `regolith::relief`. No survey or saved data is involved.
-- `moonCraters` in `public/regolith.js` repeats the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.
-- `regolith.maps` keeps the slopes in five nested square maps and draws only the strips that come into reach. They borrow the texture slot of the river charts, so bind them just before the draw.
-- **Saves:** `streams` 1 on the Moon's surface means the cratered ground. `settle` in `public/world-vault.js` gives it to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on. A new kind of saved thing needs a line in `marked`.
+- `source/craters.h` puts craters into the shared ground. Landing, feet, digging and drawing all read it through `regolith::relief`. The 31,042 widest (above 0.252% of the Moon's width) are the real ones in their real places, from `source/moon-craters.h`, so they lie under the lunar photograph. Smaller ones, down to about 31 m across, come from ten nested grids whose shares follow the real count.
+- `source/moon-craters.py` writes that header from the crater database of the US Geological Survey (Robbins, 2019). `COUNT=1 node source/test-craters.mjs` prints the game's count in 13 sizes. The test holds each within 30% of the real one.
+- The game's Moon is as wide as its Earth, 3.67 times the real one. Compare sizes as a share of the Moon's width.
+- `moonCraters` and `craterTilt` in `public/regolith.js` repeat the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.
+- `regolith.maps` keeps the slopes in five nested square maps and draws only the strips that come into reach. The real craters are added to them as one rectangle each (`reaching`). The maps borrow the texture slot of the river charts, so bind them just before the draw.
+- **Saves:** on the Moon's surface `streams` tells which ground is under a save: 2 today's, 1 the craters of build 273, 0 the smooth one before. `settle` in `public/world-vault.js` gives today's ground to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on, so the engine keeps all three. A new kind of saved thing needs a line in `marked`.
 - Changing the shape again moves the ground under everything saved on it. It would need a new `streams` number.
 - Test with `node source/test-craters.mjs`.
 

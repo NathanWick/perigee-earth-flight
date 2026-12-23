@@ -172,7 +172,8 @@ const earthBoot=(()=>{
   await stagePaint(88,'Mapping coastlines','Continents · Islands · Waterways')
   if(!habitat.copyCoast(new Uint8Array(m.memory.buffer,m.coast(),3584*1024)))throw Error('Coast data unavailable')
   new Uint8Array(m.memory.buffer,m.islands(),768*1024).set(habitat.islands())
-  m.moonGround?.(+(globalThis.regolith?.moon??true))
+  m.moonGround?.(globalThis.regolith?.moon??2)
+  globalThis.regolith?.place?.(m)
   if(globalThis.groundId){
    const id=globalThis.groundId
    m.surfaceWorld(id,kind(id),...worldRGB(id).map(v=>255*v))
