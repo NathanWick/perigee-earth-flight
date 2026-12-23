@@ -2,6 +2,8 @@
 
 ## Start here · Build 231
 
+- Vehicle bodies live in `source/garage-*.h` and `source/submarine.h`, on the shared panels in `source/coachwork.h`. Curved skins are baked once in local space. Every corner is lit with a sky and sun reflection, so there are no textures or extra passes. Hidden faces stop before projection. `coach::fine` drops tread, seams and fittings by size on screen and in the shadow map.
+- Keep each body inside the solid shape in `public/buggy.js`. Wheelbase, track, wheel radius and the 0.94 m turning centre are shared with the suspension. `node source/test-vehicle-models.mjs` measures them. Tractor cabs and the submarine dome are open frames, because the engine draws no clear glass.
 - The retained forest is written in four parts, one per frame (`source/grove-parts.h`, `batches::draw`). Plots are dealt to parts in small world squares, so every part has a quarter of each distance and a tree never changes part. Each part keeps its own camera pose. JavaScript opts in with `forestParts()`; ranges for parts 1 to 3 follow the two borders in `terrainBands`. Without that call the whole forest is one layer, as before.
 - `warmTerrain` (`source/terrain-warm.h`) fills the terrain sample cache just ahead of the camera. `surveyAhead` in `public/alpine.js` calls it for up to 2 ms after a frame that took less than 7 ms. It only fills the cache, so skipping it is always safe.
 - Ground colour blends three cached tones by canopy share instead of repainting when the eye moves. The river node ring holds 131,072 records. It used to hold 65,535, and high views over branching rivers evicted every record before its next use, repainting about 55,000 nodes per refresh. Run `node source/test-engine-pacing.mjs`.
