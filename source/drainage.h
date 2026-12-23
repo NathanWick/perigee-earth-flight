@@ -31,6 +31,8 @@ struct WaterView {
  float x,y,r;bool set;
  bool sees(const WaterBounds &b)const{return !set||b.overlaps(x,y,r);}
 } observer;
+// Counts journal replays, which drop tiles instead of restamping them.
+U resets;
 WaterBounds fineArea,gridArea;
 U remoteTicks;bool fineBehind;
 API(waterBedVersion) U bedVersion(){return epoch-remoteTicks;}
@@ -70,7 +72,7 @@ void reset(){
  if(recorded)memset(buckets,0,sizeof buckets);
  recorded=0;
  if(tiles)memset(table,0,sizeof table);
- ++layout;gridArea={};tiles=movingCount=0;pending=false;remainder=0;++epoch;
+ ++layout;++resets;gridArea={};tiles=movingCount=0;pending=false;remainder=0;++epoch;
 }
 constexpr int dx[]={1,-1,0,0},dy[]={0,0,1,-1};
 int get(int i,int j,bool add=false){
@@ -587,8 +589,9 @@ U basinStamp(float x,float y,Bed *bed){
  if(bed->survey!=regional::surveyVersion){
   bed->survey=regional::surveyVersion;
   bed->owner=-1;
-  auto b=regions::pointRange(x,y);
-  for(int i=b.start;i<b.end;i++){
+  auto hits=regions::at(x,y);
+  for(int h=0;h<hits.n;h++){
+   const int i=hits[h];
    auto &s=regions::list[i];
    if(s.kind!=44||s.distance2(x,y)>sq(s.r))continue;
    int k=s.cell(x,y);

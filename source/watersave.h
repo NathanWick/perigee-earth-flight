@@ -195,7 +195,7 @@ API(loadWater) int read(int k,int len){
   // after loading, keeping the existing pours and any dry lake rows.
   flood::restoreLakes();
   if(flags&2){reach::rebuild();reach::active=reach::count>0;reach::version++;}
-  regional::schedule();schedule();passage::schedule();stored=false;++epoch;++layout;
+  regional::schedule();schedule();passage::schedule();stored=false;++epoch;++layout;++resets;
   return 1;
  }
  for(int j=0;j<len;j++){

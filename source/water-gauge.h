@@ -138,8 +138,9 @@ API(waterSurvey) float* inspectBody(int x,int y){
  else if(reach::flatAxis(x,y,east,north))path(x,y,River);
  else if(flood::water(x,y)>0)body(x,y,false);
  else if(regions::near(x,y)&&regional::surface(x,y)>dry){
-  auto range=regions::pointRange(x,y);
-  for(int i=range.start;i<range.end;i++){
+  auto hits=regions::at(x,y);
+  for(int h=0;h<hits.n;h++){
+   const int i=hits[h];
    auto &s=regions::list[i];
    if(!s.end||s.distance2(x,y)>=sq(s.r)||s.connected(x,y)<0||regional::sealed(s))continue;
    // Walk the same decreasing arrival times as the regional wave.

@@ -226,13 +226,14 @@ V light(V rgb0,float light,float wet,float pattern,float z,V normal){
 }
 struct LakeVertex {V p;U tint;};
 // One projection per shared corner, valid for this mesh origin only.
-struct Corner {U frame; LakeVertex vertex;};
+// The eye and entrance windows can lie more than 128 m apart.
+struct Corner {U frame;int x,y;LakeVertex vertex;};
 Corner corners[128*128];
 U stamp;
 LakeVertex lake(int x,int y){
  auto &v=corners[(x&127)+128*(y&127)];
- if(v.frame==stamp)return v.vertex;
- v.frame=stamp;
+ if(v.frame==stamp&&v.x==x&&v.y==y)return v.vertex;
+ v.frame=stamp;v.x=x;v.y=y;
  auto s=hollows::site(x,y);
  auto &r=hollows::survey(s);
  auto g=hollows::gallery(r,s.x);
