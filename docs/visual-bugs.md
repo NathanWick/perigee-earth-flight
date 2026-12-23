@@ -26,4 +26,4 @@ Far from the start, a den was a thin slab with flickering faces and slivers of g
 
 `shelters::draw` now opens `Placed`, which shapes the shelter in metres around the eye, as trees and animals already were. It also clears the fractional offset left by the last animal drawn. Any new model needs the same local rig before its first corner.
 
-Build 246 gives earthquake cracks, sandstorms, tornado debris, meteor and eruption shapes, digging chips, ore chips and tilled rows the same rig. Far tilled rows had been missing altogether. Street signs only stand within 11 km of the start, where floats are exact enough. Run `node source/test-shelter-shape.mjs`.
+Build 246 gives earthquake cracks, sandstorms, tornado debris, meteor and eruption shapes, digging chips, ore chips and tilled rows the same rig. Most far tilled rows had been missing. Street signs only stand within 11 km of the start, where floats are exact enough. Run `node source/test-shelter-shape.mjs`.
