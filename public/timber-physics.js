@@ -187,6 +187,13 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   const reach=Math.hypot(delta[0],delta[1])+b.radius*(Math.abs(yaw)+angle)
   if(reach<1e-7)return 0
   const hits=[],I=b.inertia+.004
+  function hull(p,o){
+   const c=physicalBodies.member(o.hull,p,bounds,reach+.05)
+   if(!c||c.gap>reach+.001)return
+   const nx=-c.nx,ny=-c.ny,n=[nx,ny,0],offset=sub([c.x,c.y,c.z],pivot)
+   hits.push({nx,ny,arm:(c.x-center[0])*ny-(c.y-center[1])*nx,tip:angle?dot(sub(tilt(offset),offset),n):0,
+    gap:Math.max(0,c.gap),o,rise:9,overlap:c.gap<-.025,at:[c.x,c.y,c.z]})
+  }
   function pair(p,q,o){
    const width=p[6]+(p[12]||0)+q[6]+(q[12]||0)+reach
    if(Math.min(p[0],p[3])>Math.max(q[0],q[3])+width||Math.max(p[0],p[3])<Math.min(q[0],q[3])-width||
@@ -209,6 +216,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   for(const p of poses)for(const q of rails)pair(p,q)
   for(const o of [...solids,...animals]){
    if(Math.abs(o.x-center[0])>b.radius+o.r+reach||Math.abs(o.y-center[1])>b.radius+o.r+reach)continue
+   if(o.hull){for(const p of poses)hull(p,o);continue}
    const q=[o.x,o.y,o.z,o.x,o.y,o.z+o.h,o.r]
    for(const p of poses)pair(p,q,o)
   }
@@ -246,6 +254,10 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    const correction=(depth-moved)/resistance
    delta[0]+=nx*correction;delta[1]+=ny*correction;yaw+=arm*correction/I
    if(speed>0){
+    if(o?.strike&&!pass){
+     ratio=b.mass/o.mass
+     o.strike(-nx,-ny,b.mass*physicalBodies.impulse(speed,resistance,ratio),...hit.at)
+    }
     const kick=speed*(speed>.85?1.12:1)/(resistance+ratio)
     vel[0]+=nx*kick;vel[1]+=ny*kick
     b.yawRate=Math.max(-2.6,Math.min(2.6,b.yawRate+arm*kick/I))
@@ -282,7 +294,8 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    b.bottom=g.bottom(b.feet)
    b.ceiling=Math.max(...b.feet.map(p=>mid(p)[2]+bounds(p).extent(up)))
   }
-  const obstacles=[],bases=new Map(),bottom=b.bottom
+  const obstacles=[],bases=new Map(),bottom=b.bottom,decks=animals?.filter(o=>o.hull)||[]
+  let deck
   let activeSupport=false
   // Only a lower body can support a higher body. Rank whole assemblies,
   // never individual rows. This makes the contact graph acyclic even
@@ -326,6 +339,12 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    for(const site of solids){
     const top=site.z+site.h
     if(site.type&&top>h&&top<=z+.045&&(x-site.x)**2+(y-site.y)**2<=site.r**2){h=top;supported=true}
+   }
+   for(const o of decks){
+    const [f,l]=o.hull.local(x,y)
+    if(Math.abs(f)>o.hull.length||Math.abs(l)>o.hull.width)continue
+    const top=o.hull.top(f,l)
+    if(top>h&&top<=z+.06){h=top;supported=true;deck=o}
    }
    if(m.stockFloor&&h<z+.018){
     const deck=m.stockFloor(x,y,z+.018)
@@ -418,8 +437,12 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
     return Math.sign(v)*Math.max(0,Math.abs(v)-9.81*dt*resistance*k/Math.sqrt(tangent))
    }
    const roll=round&&!wood
+   // Friction drags timber along with the vehicle under it.
+   const ride=deck?.moving?deck.velocity:null
+   if(ride){vel[0]-=ride[0];vel[1]-=ride[1];activeSupport=true}
    const a=slide(along,.46,1),r=slide(across,roll?.075:.46,roll?2/3:1)
    vel[0]=a*along[0]+r*across[0];vel[1]=a*along[1]+r*across[1];vel[2]=0
+   if(ride){vel[0]+=ride[0];vel[1]+=ride[1]}
    const speed=Math.hypot(vel[0],vel[1])
    if(speed>10){vel[0]*=10/speed;vel[1]*=10/speed}
    // The contact ray is inset by .2 mm to reject grazing edges. Do
@@ -546,6 +569,52 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    if(b){b.vel=a.slice(2,5);b.omega=a[5];b.spin=a[6]}
   }
  }
+ // A vehicle meets a loose piece. Share the momentum, then move the timber
+ // out of the way as far as the trees, walls and animals behind it allow.
+ function strike(t,nx,ny,distance,speed,mass,x,y){
+  wake(t)
+  const b=active.get(t.group||t),m=mesh()
+  if(!b||held&&b.list.includes(held))return null
+  const arm=(x-b.center[0])*ny-(y-b.center[1])*nx,I=b.inertia+.004,resistance=1+arm*arm/I
+  const j=physicalBodies.impulse(speed,resistance/b.mass,1/mass),dv=j/b.mass
+  b.vel[0]+=nx*dv;b.vel[1]+=ny*dv;b.quiet=0;b.age=Math.max(0,b.age)
+  b.yawRate=Math.max(-2.6,Math.min(2.6,b.yawRate+arm*dv/I))
+  const d=Math.min(.6,distance),delta=[nx*d,ny*d,0],rails=[]
+  const [cx,cy]=b.center,range=b.radius+1
+  for(const o of beams.values()){
+   if(!valid(o)||b.list.includes(o))continue
+   const q=o.pose,r=range+q[6]+(q[12]||0)
+   if(Math.min(q[0],q[3])<cx+r&&Math.max(q[0],q[3])>cx-r&&Math.min(q[1],q[4])<cy+r&&Math.max(q[1],q[4])>cy-r)rails.push(q)
+  }
+  const around=animals
+  animals=(getAnimals?.((u,v)=>Math.hypot(u-cx,v-cy)<range+4)||[]).filter(o=>!o.hull)
+  const same=v=>v,rate=b.yawRate
+  b.yawRate=0
+  const solids=scenery(b,m)
+  collide(b,solids,rails.concat(b.region?.stock||[]),delta,same,b.center,0)
+  b.yawRate+=rate;animals=around
+  const moved=Math.max(0,delta[0]*nx+delta[1]*ny)
+  if(moved>1e-6){
+   const dest=add(b.center,delta)
+   shop.change(b.list,b.center,dest,same)
+   b.center=dest;b.poses=b.list.map(u=>u.pose);b.changed=true
+  }
+  return {moved,impulse:j}
+ }
+ // Wake whatever is lying on a roof that has started to move.
+ function unseat(hull){
+  const {x,y,reach}=hull
+  for(const t of beams.values()){
+   if(!valid(t)||active.has(t.group||t))continue
+   const p=t.pose,r=reach+p[6]+(p[12]||0)
+   if(Math.min(p[0],p[3])>x+r||Math.max(p[0],p[3])<x-r||Math.min(p[1],p[4])>y+r||Math.max(p[1],p[4])<y-r)continue
+   const box=bounds(p),low=box.extent(up)-Math.abs(p[5]-p[2])/2
+   for(let i=0;i<=8;i++){
+    const a=g.at(p,i/8),[f,l]=hull.local(a[0],a[1])
+    if(Math.abs(f)<=hull.length&&Math.abs(l)<=hull.width&&Math.abs(a[2]-low-hull.top(f,l))<.05){wake(t);break}
+   }
+  }
+ }
  function launch(t,velocity){
   wake(t)
   const body=active.get(t.group||t)
@@ -553,5 +622,5 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   body.vel=velocity(body.mass)
   body.grounded=false;body.age=body.quiet=0
  }
- return {balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
+ return {strike,unseat,balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
 }

@@ -1,6 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 221
+## Start here · Build 226
+
+- `public/bodies.js` is the shared physical layer: hull shapes, hull-to-timber and hull-to-hull contact, momentum exchange and a free rigid body. Timber (`timber-physics.js`), vehicles (`buggy.js`) and animals (`companions.timberBodies`) meet through it. Steering, suspension and animal decisions stay where they were.
+- A vehicle past its balance point switches from suspension to the free body (`topple`, `tumble`) and back once it is on its wheels. `rollAngle` in the existing vehicle record holds the pose, so the save format is unchanged and old trucks load with 0. Ordinary cornering and drifting on the flat never roll it. Roadsters right themselves with their jets and Grapple suspension stays planted.
+- `looseTimber` decides what gives way: one placed log with no joint, fitting, load on top or group. Everything else in a build is solid to a vehicle. Trees and rocks still use the narrower path check in `alpine.deflect`.
+- `source/buggy.h` turns the body about the centre of mass (0.94 m) for every wheeled vehicle. Run `node source/test-bodies.mjs`.
+
+## Build 221
 
 - The ground view fades into the globe between 6.05 and 8.2 km and used to take the suit with it. Tools vanished earlier, at 320 m. `alpine.suitLayer` now draws the explorer and held tool over the orbital view, using `suitLayer` in `source/earth.cpp` for a small transparent raster. It saves and restores the engine state it borrows, so the retained ground stays valid.
 - `flightGrip` and `leanGear` in `source/camp.h` keep a tool or torch in hand in the fast flight pose. They pose it upright, then turn it with the body. `trail.wield(true)` rests the tool when the ground is out of reach.
