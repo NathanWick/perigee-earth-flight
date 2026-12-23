@@ -292,6 +292,7 @@ void habitatDeck(int i){
  }
 }
 }
+#include "fittings.h"
 // Decode historical stock on demand before loading a pre-90 cut journal.
 // The staging columns never become part of Pinecrest or its collision.
 API(archiveStock) void archiveStock(){
@@ -309,5 +310,6 @@ API(seedPark) void seedPark(){
  if(framewood::complete)return;
  seedVillage();
  for(int i=0;i<sanctuary::houses;i++)framewood::habitatDeck(i);
+ framewood::parkEnd=framewood::total;framewood::fittings::furnish();
  framewood::complete=true;++revision;stored=false;
 }

@@ -207,7 +207,7 @@ function walkFloor(q){
  return q.feet??(typeof alpine!=='undefined'?alpine.height?.(q):undefined)
 }
 function onFoot(q){
- return !q.rover&&!q.riding&&!q.wings&&!q.swim&&!q.falling&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive
+ return !q.rover&&!q.riding&&!q.wings&&!q.swim&&!q.falling&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive&&!q.scramble
 }
 function walkStep(s,input){
  let a=footFrames.get(s)
@@ -240,12 +240,14 @@ function walkStep(s,input){
   if(Math.abs(landing.z-floor)<.025&&Math.hypot(landing.x-x,landing.y-y)<s.v*DT+.04)s.jump=0
  }
  const follow=active&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<=1.46
- const old=follow&&continuous?a.lag:0
+ // A climb starts from wherever the lens still trails the last step.
+ const keep=continuous&&(follow||!!s.scramble)
+ const old=keep?a.lag:0
  const step=follow&&s.jump===0&&up===0?rise:0
  // Exact critically damped response at the simulation rate. Keep velocity
  // through successive risers so the camera climbs in one continuous sweep.
  const rate=24+18*smooth(4,12,s.v),decay=Math.exp(-rate*DT)
- const speed=follow&&continuous?a.speed:0,gap=old+step,slope=rate*gap-speed
+ const speed=keep?a.speed:0,gap=old+step,slope=rate*gap-speed
  a.lag=Math.max(-1.42,Math.min(1.42,(gap+slope*DT)*decay))
  a.speed=(speed+rate*slope*DT)*decay
  if(Math.abs(a.lag)<.00001&&Math.abs(a.speed)<.0002)a.lag=a.speed=0
@@ -254,6 +256,8 @@ function walkStep(s,input){
  // No need to scan the same patch of level ground on every 120 Hz
  // tick. Always sample a real rise and recheck an active contact.
  if(!follow||s.jump!==0||!continuous){a.tread=null;a.probe=0}
+ // Only a real drop is left airborne here, never a step down a stair.
+ if(s.walk)globalThis.parkour?.after(s,DT)
  if(follow&&s.jump===0&&typeof alpine!=='undefined'&&alpine.walkTread){
   a.probe+=s.v*DT
   if(a.tread||a.probe>=.05||Math.abs(step)>.075){
@@ -261,6 +265,14 @@ function walkStep(s,input){
    a.probe=0
   }
  }
+}
+// The knees give as the boots land, then straighten. A small hop barely
+// shows and a long fall sinks deep. Only the lens moves, never the aim.
+function landingDip(q){
+ const age=q.time-(q.plantTime??-10),force=q.plantForce||0,length=.24+.26*force
+ if(!(age>=0&&age<length)||!onFoot(q)||q.jump>0)return 0
+ const t=age/length
+ return .24*force*force*smooth(0,.24,t)*smooth(1,.24,t)
 }
 function walkingView(s){
  const a=footFrames.get(s)
@@ -280,7 +292,7 @@ function walkingView(s){
  if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-mix(a.offset,a.lag,f)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
  if(!s.third&&!s.swim&&!s.wings&&!s.scoped)
-  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))
+  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))-landingDip(q)
  return p
 }
 // The nozzle servo follows the commanded flight mode, never the camera.
@@ -866,7 +878,7 @@ function view(s){
  const since=(weatherTime(s)+3.03)%flashPeriod(s)
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,crouch:s.crouch||0,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk&&(s.ship?.body??s.body)===s.body?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+ return {body:s.body,walk:s.walk,mounted:!!(s.riding||s.rover||s.wings),crouch:s.crouch||0,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk&&(s.ship?.body??s.body)===s.body?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
   sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch,nozzle:s.nozzle??(s.h<12?Math.PI/2:0),burn:s.burn??0}
 }
 function horizonY(A,B,K,x){

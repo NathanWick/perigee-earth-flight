@@ -52,9 +52,11 @@ bool canCut(int i,int j){
 }
 // Tagged laser strokes store diameter and absolute centimetres together.
 // Existing shafts, passages and fixed grades retain their original values.
+// The first five are the original widths. Only ever add to the end, or
+// saved strokes would change size. Level stores its radius the same way.
 int laserWidth(int &cm){
- if(cm<1000000||cm>=16000000)return 0;
- constexpr int widths[]={1,2,3,6,10};
+ constexpr int widths[]={1,2,3,6,10,4,5,7,8,9};
+ if(cm<1000000||cm>=1000000+3000000*int(sizeof widths/sizeof *widths))return 0;
  int index=(cm-1000000)/3000000;
  cm-=2500000+3000000*index;
  return widths[index];

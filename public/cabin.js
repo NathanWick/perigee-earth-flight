@@ -41,7 +41,7 @@ globalThis.shipCabin=(()=>{
   s.orbitYaw=s.orbitPitch=s.riseTo=0
   if(!s.landed&&!s.coast){s.hold=true;s.free=false;s.launchHold=false}
   x=0;y=-1.38;stride=bob=0;center()
-  notify(pad.using?'Sticks move & look · A Hover · Y Pilot':'WASD walk · Drag to look · E Pilot · Shift+P Diagnostics')
+  notify(pad.using?pad.legend('Sticks move & look · A Hover · Y Pilot'):'WASD walk · Drag to look · E Pilot · Shift+P Diagnostics')
  }
  function status(){
   return s.landed?'PARKED':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':s.v>.03?'VELOCITY HOLD':'HOVER'
