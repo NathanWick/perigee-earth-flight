@@ -3698,7 +3698,7 @@ const fieldcraft=(()=>{
  // Doors and gates answer to a nearby walker, without a precise aim at
  // one board. The range is what an outstretched arm and a step can cover.
  const doorReach=2.1
- const swings=use=>!!use?.hinge||use?.control?.label==='gate'
+ const swings=use=>!!use?.hinge||use?.control?.label==='gate'||use?.village!=null
  const leafOf=use=>{
   const {list}=use.actor.item
   return use.hinge?list.filter(u=>u?.hinge===use.hinge):use.control.ids.map(i=>list[i])
@@ -3744,6 +3744,14 @@ const fieldcraft=(()=>{
    const open=idle&&!shop.rackState(focus)&&itemUse(door)
    if(swings(open))return {t:door,use:open,near:true}
   }
+  // The village's own doors answer in the same way.
+  if(!swings(use)&&!binding()&&!marked&&!carrying()&&!sitting&&!s.wings&&!s.swim&&!(s.jump>.1)){
+   const [x,y]=alpine.local(s),own=globalThis.villageDoors?.use(x,y)
+   if(own){
+    const [a,b]=use?nearestOn(focus.pose,x,y):[]
+    if((!use||/^(Measure|Hide size)$/.test(use.label)||Math.hypot(a-x,b-y)>own.range+.5)&&!shop.rackState(focus))return {use:own,near:true}
+   }
+  }
   return use?{t:focus,use}:null
  }
  function itemUse(t){
@@ -3785,6 +3793,15 @@ const fieldcraft=(()=>{
  }
  function useFurniture(t,use){
   const {label,control,hinge,actor,pulse}=use
+  if(use.village!=null){
+   const hand=villageDoors.press(use.village)
+   if(hand==='blocked')return notify('Step clear of the doorway')
+   if(!hand)return
+   if(hand.open)globalThis.lessons?.mark('open')
+   sound(hand.open?335:225,.14,.043)
+   gesture={start:s.time,actor:{stage:3},grip:hand,end:.1+.44*.62}
+   return
+  }
   if(label==='Well & hose')return plumbing.bore(t)
   if(label==='Write sign')return writeSign(t.item)
   if(label==='Habitat')return habitatMenu(t.item)
@@ -6264,8 +6281,8 @@ const fieldcraft=(()=>{
    if(age<0||age>gesture.end+.2||gesture.actor.stage!==3||carrying()||sitting)gesture=null
    else if(!gesture.grip)p.useReach=smooth(0,.16,age)*smooth(.48,.18,age)
    else{
-    const {u,f}=gesture.grip,q=u.motion?furniturePose(u):u.pose
-    const [x,y]=alpine.local(p),hold=geo.at(q,f)
+    const {u,f,at}=gesture.grip,q=u?.motion?furniturePose(u):u?.pose
+    const [x,y]=alpine.local(p),hold=at?at():geo.at(q,f)
     p.useHand=[hold[0]-x,hold[1]-y,hold[2]-(s.feet??c[21])-p.h]
     // Let go when the leaf swings beyond a comfortable stretch.
     p.useReach=smooth(0,.1,age)*smooth(gesture.end+.2,gesture.end,age)*smooth(2.7,2.2,Math.hypot(...p.useHand))
@@ -7144,6 +7161,17 @@ const fieldcraft=(()=>{
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')
   },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canCopyOne(){return canCopyOne()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!haul||!!carrying()||focus?.stage===3||haulable(focus)},get liftable(){return haul||carrying()||!haulable(focus)?'':'Felled tree'},get hauling(){return !!haul},haulHands,ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
+  // Settled pieces that players built, for the village to make room for.
+  standingTimber(west,south,east,north){
+   const list=[]
+   for(const t of beams.values()){
+    const p=t.pose
+    if(t.stage!==3||!t.placed||t.stock||t.loose||t.board||t.rig||!p||lifted(t))continue
+    if(Math.max(p[0],p[3])<west||Math.min(p[0],p[3])>east||Math.max(p[1],p[4])<south||Math.min(p[1],p[4])>north)continue
+    list.push(p)
+   }
+   return list
+  },
   get fireRange(){
    // Reuse the visible light shortlist, bounded to four nearest fixtures.
    if(!c||player!==s||!c[192])return Infinity

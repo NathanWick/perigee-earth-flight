@@ -76,6 +76,7 @@ Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and ch
 - `node source/test-climate.mjs` checks the actual clock, snow cover, melt, seasonal hemispheres, accelerated time, saved state, and rain versus flakes. The seasonal tint contributes no extra runoff. Atmospheric deposits retain their own measured water balance.
 - `node source/test-atmosphere.mjs` checks mass transfer, capacity, altitude separation, cancellation and reload. `node source/test-storm-mixture.mjs` checks spray, forest pickup, plume carry, near-camera transparency and the voxel bed beneath a crater.
 - `node source/test-older-rooms.mjs` runs a co-op room's journal through the real server code and checks that the city stands clear of builds older than it.
+- `node source/test-village-doors.mjs` works every door in Pinecrest from both sides, and checks that its fittings keep clear of older builds and leave stock numbers alone.
 - `node source/test-metro.mjs` checks Juniper City's scale, building footprints, sampled rooms and stairs, lifts, shops, streets and blast damage.
 - `node source/test-city-flight.mjs` checks that the sky above Juniper City is open everywhere, flies eight ways from over a roof and lands on rooftop equipment.
 - `node source/test-civic-damage.mjs`, `node source/test-timber-impacts.mjs` and `node source/test-wildlife-impacts.mjs` exercise targeting and collision, displaced animals, generated and player-built structures, undo and replay.

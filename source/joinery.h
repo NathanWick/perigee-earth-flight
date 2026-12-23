@@ -86,7 +86,7 @@ API(stockData) float* stockData(int id){
  memset(out,0,sizeof out);
  if(id>=framewood::base){
   int i=id-framewood::base;
-  if(i>=framewood::total||framewood::parts[i].lost())return nullptr;
+  if(i>=framewood::total||framewood::parts[i].lost()||framewood::parts[i].style>5)return nullptr;
   auto &t=framewood::parts[i];
   out[0]=t.a.x;out[1]=t.a.y;out[2]=t.a.z;out[3]=t.b.x;out[4]=t.b.y;out[5]=t.b.z;
   out[6]=t.w;out[7]=float(t.bark);out[8]=4;out[9]=t.style;
@@ -104,10 +104,14 @@ API(stockNearby) int* stockNearby(float x,float y,float z,int wide){
  float range=wide?12:4;
  int n=0;
  if(ab(y)<110&&(ab(x)<66||ab(x-280)<100)){
-  int first=x<100?0:framewood::townEnd,last=x<100?framewood::townEnd:framewood::total;
+  // The village fittings follow the park in the list (fittings.h).
+  const int park=framewood::parkEnd?framewood::parkEnd:framewood::total;
+  int first=x<100?0:framewood::townEnd,last=x<100?framewood::total:park;
   V p={x,y,z};
   for(int i=first;i<last&&n<383;i++){
-   auto &t=framewood::parts[i];if(t.lost())continue;
+   if(x<100&&i==framewood::townEnd)i=park;
+   if(i>=last)break;
+   auto &t=framewood::parts[i];if(t.style>5||t.lost())continue;
    V v=p-t.center;
    if(dot(v,v)>sq(range+t.length*.5f+t.w+t.t))continue;
    V d=v-t.axis*mx(-t.length*.5f,mn(t.length*.5f,dot(v,t.axis)));
@@ -152,6 +156,7 @@ API(unfastenStock) int unfastenStock(int id){
  if(!stockData(id))return 0;
  if(id>=framewood::base)framewood::parts[id-framewood::base].removed=true;
  else stock[id].removed=true;
+ framewood::fittings::settle();
  ++revision;stored=false;
  return 1;
 }

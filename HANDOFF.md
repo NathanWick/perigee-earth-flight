@@ -4,6 +4,14 @@
 
 - `metro::floor` returns the bare roof only to a search from the sky (`elevation`). Any body in flight gets the real top of the tank, mast or lift house below it. Its answer goes straight into `metro::ceiling`, which counts everything above that height as a lid, so a rounded-down floor closes the whole column of sky. Run `node source/test-city-flight.mjs`.
 
+## Pinecrest's houses
+
+- `source/fittings.h` adds doors, windows, closed gables and furniture to the ten cabins and both manor wings. They are ordinary stock members placed after the park (`parkEnd`), so every number in an older journal keeps its meaning. Only append: a cut of a fitting is saved by its number.
+- Members form groups. A group is away while a member it hangs from is gone, or while something a player built runs through it (`room` in `public/village-doors.js`, `standingTimber` in `camp.js`). Neither is saved: both follow from the journal, so every player sees the same.
+- Doors are shut when a world opens, and their state is not saved or sent. `turnDoor` moves the contact of both leaves, `swingDoor` the picture. They are drawn with the loose timber each frame (`fittings::draw`), so a swing rebuilds no retained layer. In a room, a door opens by itself for a friend who walks through it.
+- Contact of a leaf is thicker than its picture, which keeps the eye out of the wood. Styles 6 (leaf) and 7 (pane) never reach the axe. The great hall stays an open street: spawn runs and residents pass through it.
+- Run `node source/test-village-doors.mjs`.
+
 ## Build 259
 
 - Player lists: an open game reports once a minute while someone moves (`public/play-time.js`), and `worker/plays.js` serves `/api/play`. The server adds time from its own clock, ignores reports under 20 seconds apart and treats more than 90 seconds as a break. The table (`drizzle/0005_play_time.sql`) is created on first use. Guests are stored as a hash of a random browser id and shown by callsign. Signing in moves that browser's guest time to the name. A player costs one request and one row written a minute. Run `node source/test-plays.mjs`.
