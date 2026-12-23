@@ -1,4 +1,6 @@
 import shell from '../source/shell.html?raw'
+import guide from '../source/homepage.html?raw'
+import { homepage } from './homepage.js'
 import { sync } from './session.js'
 import { players } from './players.js'
 import { release } from './release.js'
@@ -27,6 +29,8 @@ export default {
   if(path==='/api/fix')return fixes(request,env,fixTables)
   // The shell loads its files relative to the page, so keep one level.
   if(path==='/world/')return Response.redirect(new URL('/world',request.url).href,308)
+  if(path==='/homepage/')return Response.redirect(new URL('/homepage',request.url).href,308)
+  if(path==='/homepage')return new Response(homepage(guide,shell),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   if(path==='/'||path==='/index.html'||path==='/world') return new Response(shell,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   if(env.ASSETS) return env.ASSETS.fetch(request)
   return new Response('Not found',{status:404})
