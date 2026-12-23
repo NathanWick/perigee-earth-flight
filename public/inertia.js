@@ -147,5 +147,5 @@ const motionFx=(()=>{
   }
   return p
  }
- return {epicentre(x,y,strength,event){manual={x,y,strength,event}},update,camera,trigger,reduce,tremor,get air(){return air},get ground(){return ground},get level(){return level},get timing(){return timing},get called(){return !!manual?.event},get shaking(){return shaking},hold(on){stilled=on},get age(){return age},get steady(){return steady},get pressure(){return load}}
+ return {epicentre(x,y,strength,event){manual={x,y,strength,event}},update,camera,trigger,reduce,tremor,get air(){return air},get ground(){return ground},get level(){return level},get centre(){return manual?{x:manual.x,y:manual.y}:null},get timing(){return timing},get called(){return !!manual?.event},get shaking(){return shaking},hold(on){stilled=on},get age(){return age},get steady(){return steady},get pressure(){return load}}
 })()

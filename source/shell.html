@@ -482,9 +482,13 @@
   <button id="godHome" title="Center over player">Locate</button>
   <button id="godBack">Return</button>
  </div>
+ <section id="eventAtlas" class="godGlass" hidden aria-label="Events on the map">
+  <header><button id="atlasFold" aria-controls="atlasRows" aria-expanded="true"><b id="atlasTitle">Events</b></button><button id="atlasNext" title="Go to the next event (N)">Next event</button></header>
+  <div id="atlasRows"></div>
+  <div id="atlasCard" class="eventCard" hidden></div>
+ </section>
  <div id="godScale" class="godGlass">
   <output id="godHeight"></output>
-  <small id="godWater" hidden></small>
   <input type="range" aria-label="Camera altitude" id="godZoom" min="0" max="1000" step="1">
   <div><button data-alt="85">Local</button><button data-alt="2300">Valley</button><button data-alt="5500000">Continent</button></div>
  </div>
@@ -2180,7 +2184,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=271"></script><script src="./parkour.js?v=271"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=209"></script>
-<script src="./event-watch.js?v=270"></script>
+<script src="./event-watch.js?v=276"></script>
+<script src="./event-atlas.js?v=276"></script>
 <script src="./wildlife-clock.js?v=236"></script>
 <script src="./quick-find.js?v=268"></script>
 <script src="./dials.js?v=271"></script>

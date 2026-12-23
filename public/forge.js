@@ -75,8 +75,9 @@ const forge=(()=>{
    }
   }else if(m.edit(...op.slice(1))&&(op[4]===44||op[4]===8))impact(op,live)
  }
- function history(){
-  return rendered.map(op=>({op,at:locations.get(op),mine:!shared||owned.has(op[0])}))
+ // All of them, or only the last few.
+ function history(last=0){
+  return rendered.slice(-last).map(op=>({op,at:locations.get(op),mine:!shared||owned.has(op[0])}))
  }
  function settleChanges(){
   if(globalThis.godMode?.active){godMode.rebase();return}

@@ -1055,7 +1055,10 @@ function tick(t,early=false){
   else if(typeof skyTime!=='undefined')skyTime.update(clockStep,accelerated)
   globalThis.plumbing?.step?.(fullStep)
   globalThis.playControls?.update()
-  if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)
+  if(typeof motionFx!=='undefined'){
+   if(globalThis.eventAtlas)eventAtlas.charge('quake',()=>motionFx.update(s,fullStep))
+   else motionFx.update(s,fullStep)
+  }
   if(s.walk&&s.body===0&&!s.summit){
    const [x,y]=alpine.local(s)
    if(Math.hypot(x-northSummit.x,y-northSummit.y)<northSummit.radius){
