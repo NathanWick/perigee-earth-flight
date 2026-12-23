@@ -16,6 +16,8 @@ struct Agent{
  float thirst,condition,search,toward,deep,shoreCheck;
  double foodX,foodY,waterX,waterY,bedX,bedY;
  int diet,preyType;bool settled,ate,drank;
+ double avoidX,avoidY;
+ float retryAfter,progressAt,remaining,bearing;int task;
  float foodRange,waterRange;bool surveyed,feeding;
  float lastBite,lastSip,cycle,attendUntil;U visited,family;bool young,social;B tier;
 };
@@ -124,7 +126,7 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
  Sense s;
  // Only wildlife populates the spatial index.
  auto &idx=data[1-bank];
- bool tracking=hunting(t)&&!swims(t)&&!flies(t)&&o.hunger>.65f;
+ bool tracking=hunting(t)&&o.hunger>.5f;
  int col=int(fl(o.x/9)),row=int(fl(o.y/9)),span=tracking?4:close||hunting(t)?2:1;
  float best=tracking?1296:325,border=81;
  U side=social::band(t,group,o.id);
@@ -303,6 +305,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  if(hazard>-9&&o.panic<=T&&!swims(t)){
   startle(o.id,o.x-4*cos1(hazard),o.y-4*sin1(hazard),2,k);
  }
+ if(!swims(t))thirst::review(o,t);
  if(o.panic>T){o.next=T+.145f;return;}
  auto s=scan(o,t,home.id,k,young,close);
  const bool water=swims(t),air=flies(t),hunter=hunting(t);
@@ -371,7 +374,8 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   }
  }else if(o.action==Flee&&waiting&&range>.48f){
   // Keep running past the first instant of safety.
- }else if(!water&&(air||o.thirst>.4f||o.action==Drink||o.action==SeekWater)&&
+ }else if(!water&&(air||o.thirst>.4f||o.action==Drink||o.action==SeekWater||
+            o.feeding||o.foodVisit&&o.action==Roam||o.hunger>.5f&&o.thirst<.2f&&!smellsFood[t])&&
           thirst::visit(o,t,k,stroll,run,s.prey)){
   // A real bank outranks food and social calls, after escaping danger.
  }else if(water&&o.hunger>.5f&&o.waterRange==0&&(!hunter||s.prey)){
@@ -567,7 +571,9 @@ float steer(Agent &o,int t,float k,float a,float z,bool close){
  };
  // Finish the turn past a barrier before aiming back at the escape
  // route. Test the committed bearing again in case something moved.
- if(fleeing&&T<o.detourUntil&&path(o.look))return o.look;
+ const bool seeking=o.action==SeekWater||o.foodVisit;
+ if(seeking)probe=mn(probe,mx(.13f,dist(o.gx-o.x,o.gy-o.y)));
+ if((fleeing||seeking)&&T<o.detourUntil&&path(o.look))return o.look;
  if(path(a))return a;
  // Stay on the same side of an obstruction until the direct line opens.
  if(T>=o.avoid){o.steer=rand1(o.id+501)<.5f?-1:1;o.avoid=T+1.5f;}
@@ -579,7 +585,7 @@ float steer(Agent &o,int t,float k,float a,float z,bool close){
    float angle=a+dir*o.steer*j*(PI/6);
    if(path(angle)){
     o.steer*=dir;
-    if(fleeing)o.detourUntil=T+(pass?.27f:.86f);
+    if(fleeing||seeking)o.detourUntil=T+(pass?.27f:.86f);
     return angle;
    }
    if(!j||j==6)break;
@@ -614,12 +620,12 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
     if(space(u,v)){x=u;y=v;break;}
    }
   }
-  o={};o.impacts=damage::count;o.thirst=.9f*rand1((key+700)^populationSeed);o.condition=.22f*rand1(key+1267);o.search=T;
-  o.hunger=.9f*rand1((key+491)^populationSeed);o.id=key;o.x=x;o.y=y;o.yaw=o.look=yaw;o.phase=rand1(key)*TAU;
+  o={};o.impacts=damage::count;o.thirst=.6f*rand1((key+700)^populationSeed);o.condition=.22f*rand1(key+1267);o.search=T;
+  o.hunger=.6f*rand1((key+491)^populationSeed);o.id=key;o.x=x;o.y=y;o.yaw=o.look=yaw;o.phase=rand1(key)*TAU;
   o.gx=x;o.gy=y;o.stamp=T;o.stamina=1;o.loft=height;o.rest=r.rest;o.eat=r.eat;
   o.next=T+.24f*random(o);o.action=r.action;
   if(thirst::terrestrial(t)&&o.action==Eat)o.action=Rest;
-  o.waterRange=o.foodRange=-1;
+  o.waterRange=o.foodRange=-1;o.bearing=yaw;
   if(wing){
    o.next=T;o.loft=0;
    if(r.rest<.6f&&height>.6f){
@@ -684,7 +690,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    float arrival=o.action==Chase?d+1.8f:d;
    float cruise=walk?mn(o.desire*(1-o.limp)*(1-.23f*o.condition),root(mx(0,9.5f*(arrival-.05f))))*sm(1.46f,.22f,ab(delta)):0;
    // Bank through turns. Even the approach to a stop is a moving descent.
-   if(wing&&o.loft>.015f)cruise=mx(cruise,(k>.35f?1.86f:.69f)*sm(0,.58f,o.loft));
+   if(wing&&o.loft>.015f&&o.action!=SeekWater&&!o.foodVisit)cruise=mx(cruise,(k>.35f?1.86f:.69f)*sm(0,.58f,o.loft));
    o.speed+=mx(-10*slice,mn(cruise-o.speed,(o.action==Flee?7.4f:fast?10:3.4f)*slice));
    float stride=o.speed*slice;
    if(stride<.00001f)continue;
@@ -750,6 +756,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    float cruise=t==10?10.2f:k>.35f?3.25f:1.12f;
    float alt=o.action==SwimOut?cruise:walk?cruise*(.94f+.12f*rand1(key+19))+.08f*sin1(o.phase*.67f):0;
    if(o.action==Flee&&walk)alt=mx(alt,1.81f+1.85f*k);
+   if((o.action==SeekWater||o.foodVisit)&&d<cruise)alt=mn(alt,d);
    if(!walk&&o.loft>.02f&&waterDepth(o.x,o.y)>.04f){alt=1.1f;o.until=T;o.next=T;}
    o.loft+=limit(alt-o.loft,step*(t==10?5.9f:k>.35f?3.25f:1.55f));
    if(o.loft<.001f)o.loft=0;

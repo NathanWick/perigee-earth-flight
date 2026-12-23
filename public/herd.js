@@ -162,7 +162,7 @@ const animalMotion=(()=>{
   p.gx=p.x;p.gy=p.y;p.aim=p.a;p.mode='rest'
   p.eyes=now+.13+.54*sample(p);p.wait=now+1.2+5.1*sample(p)
   p.graze=p.glance=0;p.idle=now-sample(p)*1.7
-  p.whistle=null;p.crowdedAt=null;p.hunger??=.9*mixSeed(key,491)
+  p.whistle=null;p.crowdedAt=null;p.hunger??=.6*mixSeed(key,491)
  }
  function rest(p,now){
   p.mode='rest';p.gx=p.x;p.gy=p.y

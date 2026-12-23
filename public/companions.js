@@ -261,7 +261,7 @@ const companions=(()=>{
  // Stagger shore searches. Fleeing takes priority over food and calls.
  let shoreBudget=0
  function shoreline(p,time,dt,call,free,seed,limit){
-  p.thirst=Math.min(1,(p.thirst??.9*seed)+dt*(p.type===19?.0016:.0056))
+  p.thirst=Math.min(1,(p.thirst??.6*seed)+dt*(p.type===19?.0016:.0056))
   const depth=mesh.waterDepth(p.x,p.y),swim=depth>limit
   const heat=mesh.animalHeat(p.x,p.y)
   if(swim||heat>-9){
@@ -290,6 +290,7 @@ const companions=(()=>{
     }
    }
   }
+  if(p.waterStop&&mesh.predatorNear?.(p.type,p.waterStop.x,p.waterStop.y)){p.waterStop=null;p.searchAt=time;p.gx=p.x;p.gy=p.y;p.mode="rest"}
   const site=p.waterStop
   if(!site)return
   if(p.thirst<.08||time>site.end||Math.hypot(p.gx-site.x,p.gy-site.y)>.35){
