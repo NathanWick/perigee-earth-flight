@@ -16,7 +16,7 @@ with sync_playwright() as p:
  window.requestAnimationFrame=f=>{if(f.name!=='loop')return raf(f);mapsStarted=true}""")
  page.goto(url+'?sandbox=mill',wait_until='domcontentloaded')
  page.wait_for_function("typeof started!=='undefined'&&started&&!paused",timeout=180000)
- page.evaluate("""()=>{ $('station').hidden=true; fieldSession=null;s=home();setGeo(s,HOME_LAT-38/R,HOME_LON,0,0);Object.assign(s,{feet:alpine.hydro().terrainLevel(0,-38),wings:true,jump:14,tilt:.86,yaw:1.5,time:90});s.rain=s.cover=0;s.climate=1; firstPerson=true; skyTime.set(Date.UTC(2026,8,26,18),1,false);trail.select(8,'Dig'); displays();expeditionHUD();waterLab.monitor(performance.now());$('station').hidden=true; draw();draw(); }""")
+ page.evaluate("""()=>{ $('station').hidden=true; fieldSession=null;s=home();setGeo(s,HOME_LAT-38/R,HOME_LON,0,0);Object.assign(s,{feet:alpine.hydro().terrainLevel(0,-38),wings:true,jump:14,tilt:.86,yaw:1.5,time:90});s.rain=s.cover=0;s.climate=1; firstPerson=true;s.third=true; skyTime.set(Date.UTC(2026,8,26,18),1,false);trail.select(8,'Dig'); displays();expeditionHUD();waterLab.monitor(performance.now());$('station').hidden=true; draw();draw(); }""")
  page.evaluate("""()=>{
   const game={index:0,id:'Xbox',mapping:'standard',buttons:[],axes:[0,0,0,0]}
   Object.defineProperty(navigator,'getGamepads',{value:()=>[game]})
@@ -61,6 +61,23 @@ with sync_playwright() as p:
  check('Trench','#ffdc74')
  page.evaluate('trigger()')
  check('Fill','#83f6dc')
+ # A regional stamp still shows the green contour from high flight.
+ inks=page.evaluate('''()=>{
+  Object.assign(s,{jump:9000,tilt:1.54,yaw:0,third:false,time:93})
+  for(let i=0;i<9;i++)forge.laserSize(1)
+  displays();expeditionHUD();$('station').hidden=true
+  window.inks=new Set();draw();draw()
+  const at=forge.beamTrace('Fill')
+  return [forge.laserWidth,[...inks],at?.distance,$('toolReason').textContent]
+ }''')
+ page.screenshot(path=out/'fill-flight.png')
+ assert inks[2] and inks[2]>8900,inks
+ assert inks[0]==5000 and any(c.startswith('rgba(124, 255, 200,') for c in inks[1]),inks
+ page.evaluate('''()=>{
+  Object.assign(s,{jump:14,tilt:.86,yaw:1.5,third:true,time:95})
+  for(let i=0;i<9;i++)forge.laserSize(-1)
+  draw()
+ }''')
  page.locator('#removeBar button:first-child').tap()
  check('Level')
  page.set_viewport_size({'width':844,'height':390})

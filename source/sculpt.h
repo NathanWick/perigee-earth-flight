@@ -28,6 +28,7 @@ float offset(float x,float y){return regions::offset(x,y)+localOffset(x,y);}
 float terrainZ(float x,float y){return strata::ground(x,y);}
 API(rockCover) float rockCover(float x,float y){return strata::cover(x,y);}
 API(soilChange) float soilChange(float x,float y){return sculpt::offset(x,y);}
+API(regionBed) float regionBed(float x,float y){return baseTerrain(x,y)+sculpt::offset(x,y);}
 extern "C" int modified(int,int);
 namespace sculpt {
 // A preview uses the same pending-node plan as the actual edit. The

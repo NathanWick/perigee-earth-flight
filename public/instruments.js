@@ -27,7 +27,7 @@ globalThis.instruments=(()=>{
  // rings follow the radial falloff and share vertices at every seam.
  function regionalPlan(m,t){
   const r=t.cut?Math.floor(t.radius/2):t.radius
-  const cm=t.cm??Math.round(m.terrainLevel(t.x,t.y)*100)
+  const cm=t.cm??(t.op===46?Math.round(m.terrainLevel(t.x,t.y)*100):0)
   const key=['region',m.worldRevision(),t.x,t.y,r,t.op,cm].join('/')
   if(last?.key===key&&last.m===m)return last
   const quads=[],spans=[],sides=32,bands=8
@@ -37,7 +37,7 @@ globalThis.instruments=(()=>{
    for(let k=0;k<(j?sides:1);k++){
     const angle=k*Math.PI*2/sides
     const x=t.x+radius*Math.cos(angle),y=t.y+radius*Math.sin(angle)
-    const from=m.originalHeight(x,y)+m.soilChange(x,y),delta=m.regionDelta(t.x,t.y,r,t.op,cm,x,y)
+    const from=m.regionBed(x,y),delta=m.regionDelta(t.x,t.y,r,t.op,cm,x,y)
     row.push([x,y,from+delta])
     if(Math.abs(delta)>.001){
      if(k%2===0)spans.push([x,y,from+delta,from])
