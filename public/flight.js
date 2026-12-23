@@ -1832,14 +1832,16 @@ function setForecast(index){
  notify(forecasts[s.climate]+(index>=3?'  ·  Level '+stormLevel(s,index):''))
  $('padWeather').textContent=forecasts[s.climate]
 }
-// A chosen haboob ends by itself. The sky then changes on its own again.
-function haboobPassed(){
- haboobPath.passed=weatherTime(s)
+// A chosen haboob or tornado ends by itself. The sky then changes on its
+// own again.
+function stormPassed(kind){
+ if(kind===6)twisterPath.passed=weatherTime(s)
+ else haboobPath.passed=weatherTime(s)
  s.climate=0;s.storm=null
  if(skyRules.calm)return
  $('weather').title='Weather · '+forecasts[0]+' (B)'
  $('padWeather').textContent=forecasts[0]
- notify('The haboob has blown itself out')
+ notify(kind===6?'The tornado has lifted':'The haboob has blown itself out')
 }
 $('padWeather').onclick=$('weather').onclick=changeWeather
 $('climb').onclick=orbitAssist
