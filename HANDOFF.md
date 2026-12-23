@@ -1,11 +1,18 @@
 # No Man’s Craft
 
-## Start here · Build 233
+## Start here · Build 234
 
 - `public/quest-film.js` introduces every quest with two shots of the live world: a glide to the target and an orbit around it. `trail.preview` (ranger jobs), `fieldGuide` cards (places and wrecks) and `marketTrip.introduction` supply a target of kind `animal`, `water`, `place` or `wreck`. A new quest only needs to call `questFilm.play({id,name,goal,target})`. It waits for menus to close.
 - `filmPlan` tries the move from 20 directions and two lengths against trunks, buildings, terrain and line of sight. Winter decorations such as snowmen have no collision data, so a camera can still pass one. The film loads behind black, moves only the camera and the clock, and ends at once if the player, world or panel changes.
 - A film pose sets `p.film`. `alpine.js` draws it through the retained flight stream (`air`), which cost about a fifth of the immediate path in a software-rendered comparison. `p.submarine` lights a wreck. `trail.stand` keeps the rangers in place.
 - Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
+
+## Build 233
+
+- `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
+- `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
+- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players keep the simple figure. Run `node source/test-figures.mjs`.
+- `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change. Run `node source/rest-shapes.mjs` as well.
 
 ## Build 232
 

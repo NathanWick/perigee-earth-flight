@@ -51,14 +51,18 @@ if(f>=dog&&f<=hedgehog){
  V leg=red||giant?espresso:coon?m:c;
  V chin=t==106||f==bear?m:hog?m:cream;
  V face=hog?m:c;
- bool near=lod<13&&!crowdLOD;
+ bool near=lod<13&&!crowdLOD,muscle=near&&lod<(params[144]==2?5:9);
  if(near&&!hog){
   anatomy::Skin body(true);
   int steps=t==108||t==104?26:16;
   for(int i=0;i<=steps;i++){
    float u=i*2.f/steps-1,b=root(mx(0,1-sq(u*u)));
    float tuck=(t==110?.37f:feline||canine?.176f:.033f)*sm(-.94f,-.52f,u)*sm(.29f,-.47f,u);
-   body.section(pos(len*u,0,back+tuck*belly),w*b*(1-tuck),belly*b*(1-tuck),[&](float z,bool){
+   // The spine flexes with the stride and the ribs breathe at rest. Both fade
+   // toward the neck, where the collar and gaze need a steady base.
+   float ripple=strideWeight*(1-.55f*ab(u)),cycle=phase*3.25f;
+   float swayY=(feline?.031f:hog?.010f:.021f)*ripple*sin1(cycle-1.7f*u),swayZ=.013f*ripple*sin1(2*cycle+1.4f*u);
+   body.section(pos(len*u,swayY,back+swayZ+tuck*belly),w*b*(1-tuck)*(1+.014f*expression.breath*(1-strideWeight)),belly*b*(1-tuck),[&](float z,bool){
     if(t==108||t==104){
      if(z<-.54f)return cream;
      return sin1(u*22+1.79f*z+sin1(u*9))>z*-.47f+.26f?m:c;
@@ -229,14 +233,15 @@ if(f>=dog&&f<=hedgehog){
   float thick=build.leg;
   V sock=stock||f==pig||t==106?espresso:canine||domestic?chin:leg;
   if(near){
-   V joint=mix(base,knee,.43f);
-   oval(joint,{thick*1.266f,thick*1.033f,thick*1.61f},leg,6);
    if(feline||canine||f==bear||mask)for(int n=-1;n<=1;n++)oval(foot+axisX*.107f+axisY*(.036f*n),{.043f,.027f,.037f},sock*.891f,5);
   }
   care::segment(i,j,0,base,knee);
-  tube(base,knee,thick,thick*.71f,leg);
+  // One continuous thigh and calf near the eye, with the bulk at the hip.
+  if(muscle)figure::limb(base,knee,axisX,k*thick*1.16f,k*thick*.76f,1.12f,k*thick*(i<0?-.30f:.12f),leg,leg,9);
+  else tube(base,knee,thick,thick*.71f,leg);
   care::segment(i,j,1,knee,foot);
-  tube(knee,foot,thick*.71f,thick*.565f,canine?chin:leg);
+  if(muscle)figure::limb(knee,foot,axisX,k*thick*.76f,k*thick*.56f,1.03f,k*thick*-.08f,leg,canine?chin:leg,8);
+  else tube(knee,foot,thick*.71f,thick*.565f,canine?chin:leg);
   oval(foot+axisX*.031f,{big?.145f:.109f,thick*.756f,.067f},sock,6);
   care::finishLeg();
  }
