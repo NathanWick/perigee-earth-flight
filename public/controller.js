@@ -733,7 +733,7 @@ const pad=(()=>{
   // controls. A held stick must not prevent pausing or commit a choice.
   if(pressed[9]&&canToggleSettings()){
    mode(true)
-   toggleSettings()
+   toggleMenu()
    ui=held='';ready=false
    return
   }
