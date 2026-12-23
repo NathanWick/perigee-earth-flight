@@ -1,11 +1,33 @@
 # No Man’s Craft
 
-## Start here · Build 254
+## Start here · Build 261
+
+- The pickaxe plans with `forge.mineTarget()`. The outline (`mineGuide`), the name in the hint and the strike (`mineFace`) all use that one plan, along the camera's sight line in third person. Open ground takes the 50 cm scoop (32). A bank, cave or shaft takes the shovel's rock stamp (33 or 34) through `rockStamp`, so saves did not change.
+- The bank of a trench is part of the height field: one steep triangle between two metre nodes. The ground under the reticle can belong to a column whose centre is already open, so cut the solid column behind it, and the sill at its foot. `gradient` in `public/alpine.js` reads the floor of a hole in a bank, or `slopeStep` pushes the player away from it like a cliff. Run `node source/test-trench-wall.mjs`.
+
+## Build 260
+
+- `metro::floor` returns the bare roof only to a search from the sky (`elevation`). Any body in flight gets the real top of the tank, mast or lift house below it. Its answer goes straight into `metro::ceiling`, which counts everything above that height as a lid, so a rounded-down floor closes the whole column of sky. Run `node source/test-city-flight.mjs`.
+
+## Build 259
+
+- Player lists: an open game reports once a minute while someone moves (`public/play-time.js`), and `worker/plays.js` serves `/api/play`. The server adds time from its own clock, ignores reports under 20 seconds apart and treats more than 90 seconds as a break. The table (`drizzle/0005_play_time.sql`) is created on first use. Guests are stored as a hash of a random browser id and shown by callsign. Signing in moves that browser's guest time to the name. A player costs one request and one row written a minute. Run `node source/test-plays.mjs`.
+
+## Build 258
+
+- B / Circle, C and the touch Crouch button call `crouch()` in `public/expedition.js`. `s.ducking` is the choice and `s.crouch` the eased drop in metres (`crouchStep` in `public/universe.js`). The eye is `1.72+(s.jump||0)-(s.crouch||0)` everywhere: use all three terms in new aiming code. `bodyHeight`, `roofLimit` and `timberBlock` shrink with it, and `forge.headroom` keeps the player low until there is room. Neither value is saved or sent to a room, so friends see a standing player. The body pose is `pilot[47]`. The torch toggle moved to X + B. Run `node source/test-crouch.mjs`.
+
+## Build 256
+
+- `/homepage` is the guide: `source/homepage.html`, filled in by `worker/homepage.js`, with its style, script and pictures in `public/home/`. The main address still opens the game. Controls are written `{controller|keyboard|touch}` as in lessons, and an empty one hides its row on that device. When a control changes, change it here as well as in `public/lessons.js`. The latest six notes come from What's new by themselves. Run `node source/test-homepage.mjs` after a build.
+
+## Build 254
 
 - The engine remembers 98,304 cleared trees (`cutLimit` in `source/grove.h`) and as many cleared bushes and rocks (`clearedLimit` in `source/understory.h`). `treeRoom()` and `brushRoom()` give what is left. `campEdit` and `eraseMany` in `public/forge.js` refuse a clearing that has no room, say so and save nothing. Stumps of trees already cut can still go. Run `node source/test-erase-range.mjs`.
 
 ## Build 252
 
+- About one loose rock in ten carries a single ore (`loneOre` in `source/understory.h`, from the rock's own seed). It is an ordinary rock patch with the same address, contact and clearing edit (234, `[8,layer,0]`), so saves did not change. `brushNear` reports the mineral, `collectBrush` pays it, and such a rock can't be lifted as plain stone. Run `node source/test-lone-ore.mjs`.
 - A haboob crosses once. `haboobPath` in `public/physics.js` holds its path: 174 m ahead at the start, weakening from 130 m past, spent at 650 m past. Never wrap the wall distance: that made one storm jump back in front of the player for as long as Haboob was chosen, alone and in rooms. When a chosen haboob is spent, `haboobPassed` returns the forecast to Dynamic. In a room nothing is written: `receive` in `public/coop.js` reads a haboob older than its path as Dynamic, on every page alike.
 - `dustFront` passes `spent` (0 to 1) to the engine, `weather::lifted`. The volume and the plain sheets then leave the ground, turn white, part into clouds and fade. A storm that loses its forecast early (a natural one, a world event, or another choice in the menu) does the same over 20 seconds while it drifts on. Leaving the dunes and coming back finds the same natural storm. Run `node source/test-haboob.mjs`.
 

@@ -27,7 +27,7 @@ const spawnLife=(()=>{
   if(!mesh||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip||s.jump>32)return reject('Spawn on foot or fly lower than 32 m')
   const [x,y]=alpine.local(s),z=s.swim?alpine.line(s):alpine.height(s),k=scale(t)
   const size=family(t),tiny=size==='Bugs'||[94,96,97,98].includes(t)
-  const aim=(1.72+s.jump)/Math.tan(s.tilt)
+  const aim=(1.72+s.jump-(s.crouch||0))/Math.tan(s.tilt)
   const d=egg&&s.tilt>.16?Math.max(2,Math.min(9,aim)):tiny?2.5:Math.max(3.6,2.85*k,[13,14].includes(t)?7:0)
   // Test the line of sight and the complete footprint before placing.
   for(const extra of aquatic(t)?[0,1.65,-.85,3.4,5,8,11,15,21]:[0,1.65,-.85,3.4,5])for(const angle of [0,-.28,.28,-.52,.52]){
@@ -55,7 +55,7 @@ const spawnLife=(()=>{
    liveWorld.post(event)
    const flying=size==='Birds'||[11,23,79,80,81].includes(t)
    const center=aquatic(t)?mesh.diveLevel(u,v,k,0):flying?1.55:tiny?.24:t===14?2.2:t===13?1.5:Math.min(1.18,.72*k)
-   s.tilt=Math.min(1.27,Math.atan2(alpine.height(s)+1.72+s.jump-h-center,dist))
+   s.tilt=Math.min(1.27,Math.atan2(alpine.height(s)+1.72+s.jump-(s.crouch||0)-h-center,dist))
    s.yaw=yaw
    notify(species[t]+' · '+(joined?'Shared with crew':'Nearby for 3 min')+' · '+(mobileDisplay?'Tap Adopt to keep':pad.using?pad.legend('↑ to adopt'):'L + click to adopt'))
    return

@@ -465,7 +465,7 @@ bool receiving(int k,int x,int y){
 #include "flood-soil.h"
 bool tick(){
  if(!busy()){
-  if(revisionTick%60==0)rest();
+  if(revisionTick%6==0)rest();
   if(regroup){groupLakes();spend(.25f*lakeCount+memberCount);}
   ++revisionTick;
   emit();

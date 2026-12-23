@@ -277,7 +277,7 @@ const fieldcraft=(()=>{
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   if(i===5){
    if(!goods.pick&&!unlimited())return notify('Craft a wooden pickaxe in your backpack · Z')
-   if(!mine){mine={start:s.time,target:brush?.rock?brush:vein(x,y,u,v)||inspect(4.5)}}
+   if(!mine){mine={start:s.time,target:brush?.rock?brush:vein(x,y,u,v)||forge.mineTarget()}}
    return
   }
   if(i===7)return mountTorch(x,y,u,v,mode==='Sling')
@@ -324,7 +324,7 @@ const fieldcraft=(()=>{
   if(!unlimited()&&!goods.torches)return report('Craft torches with one log · Z')
   const view=forge.shovelRay?.()
   if(view){x=view.ox;y=view.oy}
-  const eye=view?.oz??((s.feet??c[21])+1.72+(s.jump||0))
+  const eye=view?.oz??((s.feet??c[21])+1.72+(s.jump||0)-(s.crouch||0))
   const wood=[]
   if(shop){
    for(const t of [...beams.values(),...fallen.values()]){
@@ -475,7 +475,7 @@ const fieldcraft=(()=>{
   const view=axeView?.actor===s?axeView.view:null,tilt=s.tilt||0
   const [i,j,k]=view?.shoulder||[0,0,0]
   const [u,v,w]=view?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(tilt),Math.cos(s.yaw)*Math.cos(tilt),-Math.sin(tilt)]
-  const ox=t.a+.5-x-i,oy=t.b+.5-y-j,oz=t.z-c[21]-1.72-(s.jump||0)-k
+  const ox=t.a+.5-x-i,oy=t.b+.5-y-j,oz=t.z-c[21]-1.72-(s.jump||0)+(s.crouch||0)-k
   let best=Infinity
   for(let q=0;q<total;q++){
    const [a,b,h,r]=part.subarray(q*4,q*4+4)
@@ -526,7 +526,7 @@ const fieldcraft=(()=>{
   const eye=c[21]+p.h
   let best=Infinity
   for(let k=0;k<sites[0];k++){
-   const n=k*8+1,rock=!!sites[n+7]
+   const n=k*8+1,rock=!!sites[n+7],ore=Math.max(0,sites[n+7]-1)
    const a=sites[n+3],b=sites[n+4],size=sites[n+6],z=sites[n+5]+size*(rock?.2:.36)
    const d=Math.hypot(a-x,b-y,z-c[21])
    if(d>(pick&&rock?4.5:3.2)||size<.05)continue
@@ -540,7 +540,7 @@ const fieldcraft=(()=>{
    for(let r=.18;r<t-radius;r+=.15)if(m.torchSolid(x+off[0]+r*u,y+off[1]+r*v,eye+off[2]+r*w)){blocked=true;break}
    if(blocked)continue
    const i=sites[n],j=sites[n+1],layer=sites[n+2]
-   brush={i,j,layer,rock,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d,f:1,hits:0,need:1}
+   brush={i,j,layer,rock,ore,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d,f:1,hits:0,need:1}
    best=score
   }
   siteHint=brush
@@ -551,14 +551,15 @@ const fieldcraft=(()=>{
   }
  }
  function collectBrush(plant,op){
-  const item=plant?'kindling':'stone'
+  const ore=!plant&&op&&m.rockOre?.(op[1],op[2],op[3][1])||0
+  const item=plant?'kindling':ore?minerals[ore]:'stone'
   const key=op&&[scope(),'site',op[1],op[2],op[3][1]].join('/')
   if(key&&dugSamples.has(key))return
   const gem=!plant&&key?gemFind(key,'rock'):null
   if(key)dugSamples.set(key,[op[0],item,gem])
   goods[item]++
   save()
-  notify(plant?'Bush cleared · +1 kindling':'Rock mined · +1 stone'+(gem?' · +1 '+gem:''))
+  notify(plant?'Bush cleared · +1 kindling':(ore?terrainNames[ore]+' mined · +1 '+item:'Rock mined · +1 stone')+(gem?' · +1 '+gem:''))
  }
  const lodeLeft=t=>{
   let n=0
@@ -604,7 +605,7 @@ const fieldcraft=(()=>{
     brush=siteHint
     if(!rock)tree=brush
    }
-   return {hand:rock?5:0,name:rock?'Rock':'Bush',verb:rock?'Mine':'Clear'}
+   return {hand:rock?5:0,name:siteHint.ore?terrainNames[siteHint.ore]:rock?'Rock':'Bush',verb:rock?'Mine':'Clear'}
   }
   // Terrain picking is only necessary on a deliberate press.
   if(!commit)return
@@ -615,18 +616,19 @@ const fieldcraft=(()=>{
  function clearSite(hit){
   if(brush?.key!==hit.key)return notify('Aim at the same '+(hit.rock?'rock':'bush'))
   if(!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return
-  globalThis.instruments?.hit(hit.point,hit.rock?4:5)
-  if(hit.rock)debris={a:hit.x-.5,b:hit.y-.5,z:hit.point[2],kind:2,time:s.time}
+  globalThis.instruments?.hit(hit.point,hit.ore||(hit.rock?4:5))
+  if(hit.rock)debris={a:hit.x-.5,b:hit.y-.5,z:hit.point[2],kind:hit.ore||2,time:s.time}
+  if(audio&&hit.ore)trailSound('ore',[1,1,.84,1.22][hit.ore])
   if(audio)trailSound(hit.rock?'shatter':'chop',hit.rock?1.08:1.3)
   brush=tree=null
  }
  // A material is sampled at the first solid intersection. Refine the
  // boundary so an oblique ray cannot identify stone beneath shallow snow.
- function inspect(limit=30,camera=null){
+ function inspect(limit=30,camera=null,ray=null){
   if(!eligible()||!m?.surfaceMaterial||panel||paused)return
-  const [px,py]=alpine.local(s),base=(s.feet??m.elevation(px,py))+1.72+(s.jump||0)
-  const [dx,dy,dz]=camera?.shoulder||[0,0,0],x=px+dx,y=py+dy,eye=base+dz
-  const a=s.tilt||0,[u,v,w]=camera?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a)]
+  const [px,py]=alpine.local(s),base=(s.feet??m.elevation(px,py))+1.72+(s.jump||0)-(s.crouch||0)
+  const [dx,dy,dz]=ray?[ray.ox-px,ray.oy-py,ray.oz-base]:camera?.shoulder||[0,0,0],x=px+dx,y=py+dy,eye=base+dz
+  const a=s.tilt||0,[u,v,w]=ray?[ray.u,ray.v,ray.w]:camera?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a)]
   const reach=limit
   limit+=Math.hypot(dx,dy,dz)
   const hit=d=>m.torchSolid(x+u*d,y+v*d,eye+w*d)
@@ -647,9 +649,11 @@ const fieldcraft=(()=>{
   if(!eligible()||!m||panel||paused)return ''
   const [x,y]=alpine.local(s)
   const close=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
-  if(brush?.rock)return 'Stone · Loose rock'
+  if(brush?.rock)return brush.ore?terrainNames[brush.ore]+' · Single ore':'Stone · Loose rock'
   if(close)return terrainNames[close.kind]+' · Deposit · '+close.left+' of '+close.total+' left'
-  const t=inspect(limit)
+  // Name what the pickaxe will strike, along the same sight line.
+  const t=!probe&&limit<=4.5&&typeof trail!=='undefined'&&trail?.pickaxe&&forge.mineTarget?forge.mineTarget():inspect(limit)
+  if(t&&!t.name)t.name=terrainNames[t.id]
   if(probe){
    probe.target=t
    if(focus?.stage===3&&!focus.board){
@@ -686,8 +690,8 @@ const fieldcraft=(()=>{
  }
  function fracture(x,y,target){
   if(target?.terrain){
-   const t=inspect(4.5)
-   if(!t||t.id!==target.id||Math.hypot(t.i-target.i,t.j-target.j,t.z-target.z)>.55)return notify('Keep aiming at the seam')
+   const t=forge.mineTarget()
+   if(!t||t.id!==target.id||Math.hypot(t.i-target.i,t.j-target.j,t.z-target.z)>.55)return notify('Keep aiming at the same spot')
    if(t.id>9||!t.id)return notify('Aim at natural ground')
    if(forge.mineFace(t)){
     // Loose ground throws dust. Only rock and clay break into chips.
@@ -698,6 +702,7 @@ const fieldcraft=(()=>{
   }
   if(target?.brush)return clearSite(target)
   const now=target&&vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
+  if(!target)return notify('Move closer · The pickaxe reaches 4.5 m')
   if(!now||now.key!==target.key)return notify('Face exposed crystals within 4.5 m')
   // Keep the ore chosen as the swing began, unless a friend took it first.
   const {a,b,z,kind,part,point:at}=m.oreTaken(target.a,target.b,target.part)?now:target
@@ -917,7 +922,7 @@ const fieldcraft=(()=>{
  // side (or the right side for a transverse cut). Turning the camera
  // during a stroke must never reverse the blade or move the kerf.
  function bladePaths(plan){
-  const [x,y]=alpine.local(s),eye=[x,y,c[21]+1.72+(s.jump||0)]
+  const [x,y]=alpine.local(s),eye=[x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)]
   const right=[Math.cos(s.yaw),-Math.sin(s.yaw),0]
   return plan.paths.map(({origin,dir,normal})=>{
    const away=geo.dot(geo.sub(origin,eye),dir)
@@ -1498,7 +1503,7 @@ const fieldcraft=(()=>{
  function sight(p,x,y,reach,assist){
   const pitch=s.tilt||0,cs=Math.cos(pitch)
   const u=Math.sin(s.yaw)*cs,v=Math.cos(s.yaw)*cs,w=-Math.sin(pitch)
-  const a=p[0]-x,b=p[1]-y,h=p[2]-(c[21]+1.72+(s.jump||0))
+  const a=p[0]-x,b=p[1]-y,h=p[2]-(c[21]+1.72+(s.jump||0)-(s.crouch||0))
   const dx=p[3]-p[0],dy=p[4]-p[1],dz=p[5]-p[2],l2=dx*dx+dy*dy+dz*dz
   const q=dx*u+dy*v+dz*w,k=a*u+b*v+h*w,r=a*dx+b*dy+h*dz
   const clamp=t=>Math.min(1,Math.max(0,t))
@@ -1508,7 +1513,7 @@ const fieldcraft=(()=>{
   const gap=Math.hypot(a+t*dx-u*dist,b+t*dy-v*dist,h+t*dz-w*dist)
   if(gap>(p[12]?Math.hypot(p[6],p[12]):p[6])+assist)return
   const enter=Math.max(0,dist-Math.sqrt(Math.max(0,p[6]*p[6]-gap*gap)/Math.max(.0001,1-q*q/l2)))
-  const eye=c[21]+1.72+(s.jump||0)
+  const eye=c[21]+1.72+(s.jump||0)-(s.crouch||0)
   const precise=geo&&timberRayHit(geo,p[8]===3?p.slice(0,9):p,[x,y,eye],[u,v,w])
   if(!precise&&p[8]===4&&p[12]&&p[13]>=10)return
   const f=precise?.f??clamp((q*enter-r)/l2)
@@ -1667,7 +1672,7 @@ const fieldcraft=(()=>{
   const depth=Math.max(1.1,Math.min(buildReach(),geo.dot([pin.x-x,pin.y-y,0],front)))
   pin.x=x+depth*front[0]-(left+end)*right[0]/2
   pin.y=y+depth*front[1]-(left+end)*right[1]/2
-  if(centerOnly&&!b.lock)pin.base=c[21]+1.72+(s.jump||0)-Math.max(-4,Math.min(5,depth*Math.tan(s.tilt||0)))
+  if(centerOnly&&!b.lock)pin.base=c[21]+1.72+(s.jump||0)-(s.crouch||0)-Math.max(-4,Math.min(5,depth*Math.tan(s.tilt||0)))
   if(!b.lock)pin.base+=groundLift(planBuild(pin.x,pin.y,b,0,null,pin).poses)
   resumeCarry(pin)
  }
@@ -1887,7 +1892,7 @@ const fieldcraft=(()=>{
  function carryRay(x,y,b){
   const camera=buildCamera,off=camera?.shoulder||[0,0,0]
   const cursor=!pad.using&&buildCursor?.item===b?buildCursor:null
-  const eye=[x,y,c[21]+(camera?.h??1.72+(s.jump||0))],from=geo.add(eye,off)
+  const eye=[x,y,c[21]+(camera?.h??1.72+(s.jump||0)-(s.crouch||0))],from=geo.add(eye,off)
   const tilt=s.tilt||0,si=Math.sin(s.yaw),co=Math.cos(s.yaw)
   const front=[si*Math.cos(tilt),co*Math.cos(tilt),-Math.sin(tilt)]
   const [right,up,look]=camera?.basis||[[co,-si,0],[si*Math.sin(tilt),co*Math.sin(tilt),Math.cos(tilt)],front]
@@ -2622,7 +2627,7 @@ const fieldcraft=(()=>{
   return offerPosts(x,y,b,plan,aim)
  }
  function startGrip(b,pin){
-  const [x,y]=alpine.local(s),eye=[x,y,c[21]+1.72+(s.jump||0)]
+  const [x,y]=alpine.local(s),eye=[x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)]
   const center=[pin.x,pin.y,pin.base+(pin.raise||0)/100]
   const angles={yaw:pin.yaw,tilt:pin.tilt,roll:pin.roll}
   b.grip=timberGrip(eye,s.yaw,s.tilt||0,center,angles)
@@ -2677,7 +2682,7 @@ const fieldcraft=(()=>{
    const range=t=>Math.hypot(t.pose[0]-x,t.pose[1]-y)
    posts.sort((a,b)=>range(a)-range(b));posts.length=16
   }
-  const eye=c[21]+1.72+(s.jump||0)
+  const eye=c[21]+1.72+(s.jump||0)-(s.crouch||0)
   const axis=geo.unit(geo.span(shape))
   const atHeight=geo.postAt
   let best,full=Infinity
@@ -3003,7 +3008,7 @@ const fieldcraft=(()=>{
   return {...fit,support:t,seat:t.pose,mode:'Against wall',snap:true,wallSlide:true,joint}
  }
  function dragPlacement(x,y,b,aim){
-  const grip=b.grip,eye=[x,y,c[21]+1.72+(s.jump||0)]
+  const grip=b.grip,eye=[x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)]
   const ray=aim||(!pad.using&&buildCursor?.item===b?carryRay(x,y,b):null)
   let [X,Y,Z]=timberPull(grip,eye,s.yaw,s.tilt||0,!!b.lock,pad.using,eye[2]-c[21],ray)
   if(snapMode==='Off'){grip.clear=null;grip.dx=grip.dy=0}
@@ -3207,7 +3212,7 @@ const fieldcraft=(()=>{
   if(target)return target
   if(b.source&&!fine&&(b.lock||!b.orient&&b.walls?.b)){
    const z=b.lock?.base??geo.mid(b.pose)[2]
-   const d=Math.min(buildReach(),Math.max(.42,(c[21]+1.72+(s.jump||0)-z)/Math.tan(Math.max(.04,s.tilt||0))))
+   const d=Math.min(buildReach(),Math.max(.42,(c[21]+1.72+(s.jump||0)-(s.crouch||0)-z)/Math.tan(Math.max(.04,s.tilt||0))))
    const X=x+Math.sin(s.yaw)*d,Y=y+Math.cos(s.yaw)*d
    const match=!b.lock||!b.lock.tilt&&!b.lock.roll?matchCorner(b,X,Y):null
    if(match)return {...match,problem:checkFootprint(match,b)}
@@ -3328,7 +3333,7 @@ const fieldcraft=(()=>{
   }
   if(!fine&&!s.swim&&typeof timberFootAim==='function'){
    const ray=!pad.using&&buildCursor?.item===b?carryRay(x,y,b):null
-   const foot=timberFootAim(x,y,1.72+(s.jump||0),s.yaw,s.tilt||0,ray)
+   const foot=timberFootAim(x,y,1.72+(s.jump||0)-(s.crouch||0),s.yaw,s.tilt||0,ray)
    if(foot&&Math.hypot(foot.x-x,foot.y-y)<=(buildReach())){
     X+=(foot.x-X)*foot.weight
     Y+=(foot.y-Y)*foot.weight
@@ -3375,7 +3380,7 @@ const fieldcraft=(()=>{
    // The broad assist volume includes the floor in front of the bottom
    // row. Stay beside it instead of promoting that miss to the roof.
    const lowAim=!b.copy&&!b.group&&!(b.kind>1)&&Math.abs(seat[5]-seat[2])<.025&&
-    c[21]+1.72+(s.jump||0)-contact.d*Math.tan(s.tilt||0)<seat[2]-.04
+    c[21]+1.72+(s.jump||0)-(s.crouch||0)-contact.d*Math.tan(s.tilt||0)<seat[2]-.04
    const want=snapMode==='Auto'?(b.flat||lowAim?'Side':f<.085||f>.915?b.walls&&!b.walls.b?'Corner':'Extend':'Stack'):snapMode
    const toward=timberSide(geo,seat,[x,y],lowAim?null:contact.aim)
    const step=want==='Stack'&&courseRise(support)
@@ -3687,7 +3692,7 @@ const fieldcraft=(()=>{
   return result
  }
  function gatherLoose(hit){
-  if(!hit||hit!==siteHint||!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return false
+  if(!hit||hit.ore||hit!==siteHint||!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return false
   const k=hit.rock?'stone':'kindling'
   goods[k]=Math.max(0,goods[k]-1)
   siteHint=brush=tree=null;save()
@@ -4213,7 +4218,7 @@ const fieldcraft=(()=>{
   }
   plan??=planBuild(u,v,b,0,seat,{yaw:fit.yaw,tilt:fit.pitch,roll:fit.roll,base})
   if(groundLift(plan.poses)>.02)plan.problem='Ground in the way · ↑ Above'
-  if(Math.hypot(x-u,y-v,base-(c[21]+1.72+(s.jump||0)))>buildReach()+.3)plan.problem='Move closer to stack'
+  if(Math.hypot(x-u,y-v,base-(c[21]+1.72+(s.jump||0)-(s.crouch||0)))>buildReach()+.3)plan.problem='Move closer to stack'
   // A one-ended stack uses a rigid copy. Keep the new course in the
   // assembly while it touches the same post, including side-mounted rails.
   const attached=posts.some(t=>rail.group?.has(t)&&geo.touching(plan.pose,t.pose,.005))
@@ -4225,7 +4230,7 @@ const fieldcraft=(()=>{
   const d=Math.hypot(u-x,v-y)
   if(d<.12)return
   s.yaw=Math.atan2(u-x,v-y)
-  s.tilt=Math.max(-1.44,Math.min(1.54,Math.atan2(c[21]+1.72+(s.jump||0)-z,d)))
+  s.tilt=Math.max(-1.44,Math.min(1.54,Math.atan2(c[21]+1.72+(s.jump||0)-(s.crouch||0)-z,d)))
   buildCursor=null
  }
  function joinKey(k,dragLoose=false){
@@ -4636,12 +4641,12 @@ const fieldcraft=(()=>{
  function timberBlock(q,x,y,dx,dy){
   if(!beams.size||(!dx&&!dy))return [dx,dy]
   const z=(q.feet??m.elevation(x,y))+(q.jump||0)
-  const step=timberStep(q),ramp=timberStep(q,.55)
+  const step=timberStep(q),ramp=timberStep(q,.55),tall=1.78-(q.crouch||0)
   for(const t of beams.values()){
    const p=t.pose
    if(lifted(t)||t.board||t.loose||t.stage!==3)continue
    const radius=p[6]+(p[12]||0)
-   if(z>=Math.max(p[5],p[2])+radius||z+1.78<=Math.min(p[2],p[5])-radius)continue
+   if(z>=Math.max(p[5],p[2])+radius||z+tall<=Math.min(p[2],p[5])-radius)continue
    // Most members of a large wall cannot touch this step. The
    // closest point must be within the expanded horizontal bounds.
    const margin=radius+.3
@@ -4649,7 +4654,7 @@ const fieldcraft=(()=>{
       y+dy<Math.min(p[1],p[4])-margin||y+dy>Math.max(p[1],p[4])+margin)continue
    const {center,extent}=geo.bounds(p)
    const height=extent([0,0,1])
-   if(center[2]+height<=z+step||center[2]-height>=z+1.78)continue
+   if(center[2]+height<=z+step||center[2]-height>=z+tall)continue
    if(step>.02&&!q.riding&&t.item?.key==='roost'){
     const rung=ladderRung(t,x+dx,y+dy)
     // Only approach from the climbing face, with an unbroken path
@@ -4892,7 +4897,7 @@ const fieldcraft=(()=>{
    if(!(use||passive)||b)continue
    // Test points along the fallen crown, not the upright stump's cell.
    // A stripped log can be lifted from either end.
-   const pitch=s.tilt||0,eye=c[21]+1.72+(s.jump||0)
+   const pitch=s.tilt||0,eye=c[21]+1.72+(s.jump||0)-(s.crouch||0)
    const u=Math.sin(s.yaw)*Math.cos(pitch),v=Math.cos(s.yaw)*Math.cos(pitch)
    for(let i=8;i<=24;i++){
     const a=p[0]+(p[3]-p[0])*i/24,j=p[1]+(p[4]-p[1])*i/24
@@ -4912,7 +4917,7 @@ const fieldcraft=(()=>{
    }
   }
   if((use||picking||passive)&&!b&&m.stockNearby&&n<stemLimit){
-   const list=new Int32Array(m.memory.buffer,m.stockNearby(x,y,c[21]+(s.jump||0)+1.72,+(removing()||lighting())),384)
+   const list=new Int32Array(m.memory.buffer,m.stockNearby(x,y,c[21]+(s.jump||0)+1.72-(s.crouch||0),+(removing()||lighting())),384)
    for(let j=1;j<=list[0];j++){
     const t=stockPiece(list[j])
     if(t)measureStem(t,t.pose)
@@ -5248,7 +5253,7 @@ const fieldcraft=(()=>{
  // actual lateral and vertical displacement, never its backwards distance.
  let axeView
  function axeImpact(x,y,t){
-  const eye=c[21]+1.72+(s.jump||0),pitch=s.tilt||0
+  const eye=c[21]+1.72+(s.jump||0)-(s.crouch||0),pitch=s.tilt||0
   const dx=t.x-x,dy=t.y-y,d=Math.hypot(dx,dy)
   const sn=Math.sin(s.yaw),cs=Math.cos(s.yaw)
   const off=s.third&&!s.scoped?axeView?.side||0:0
@@ -6329,11 +6334,12 @@ const fieldcraft=(()=>{
    const [x,y]=alpine.local(s)
    if(trail.torchTool)mountTorch(x,y,Math.sin(s.yaw),Math.cos(s.yaw),trail.sling,p)
    if(trail.pickaxe||axeOut()){
-    const t=trail.pickaxe&&(brush?.rock?brush:vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))||inspect(4.5))
+    const t=trail.pickaxe&&(brush?.rock?brush:vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))||forge.mineTarget())
     if(preview?.poses){
      instruments.assembly(p,carrying(),preview)
      if($('loadGuide')?.checked&&dynamics?.balance)instruments.supports(p,preview,()=>dynamics.balance(preview.poses,moving?.source))
     }
+    if(t?.terrain&&!paused&&!panel&&(goods.pick||unlimited()))forge.mineGuide(p,t)
     instruments.detail(p,tree,t,0,preview,moving?.nudge||fine)
    }
   }
@@ -6375,7 +6381,7 @@ const fieldcraft=(()=>{
   if(!fine){s.tilt=.5;return}
   const [x,y]=alpine.local(s)
   s.yaw=Math.atan2(fine.x-x,fine.y-y)
-  s.tilt=Math.max(-1.34,Math.min(1.54,Math.atan2(c[21]+1.72+(s.jump||0)-fine.base-fine.raise/100,Math.hypot(fine.x-x,fine.y-y))))
+  s.tilt=Math.max(-1.34,Math.min(1.54,Math.atan2(c[21]+1.72+(s.jump||0)-(s.crouch||0)-fine.base-fine.raise/100,Math.hypot(fine.x-x,fine.y-y))))
  }
  function buildAction(key){
   if(!key||!eligible()||panel||paused||!axeOut())return
