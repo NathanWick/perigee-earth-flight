@@ -3,7 +3,6 @@
 namespace variation {
 float spread(U id){return .81f+.37f*rand1(id^0x9f26427u);}
 float depth(U id){return .86f+.27f*rand1(id^0x742688u);}
-int crystals(U id){return 2+hash(id^0x3ac99u)%3;}
 int lobes(U id){return 3+hash(id^0xffd42u)%3;}
 }
 namespace woodland { namespace grounds { int species(float x,float y,U id); } }
