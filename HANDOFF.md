@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 256
+## Start here · Build 260
+
+- `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
+- `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
+
+## Build 256
 
 - `/homepage` is the guide: `source/homepage.html`, filled in by `worker/homepage.js`, with its style, script and pictures in `public/home/`. The main address still opens the game. Controls are written `{controller|keyboard|touch}` as in lessons, and an empty one hides its row on that device. When a control changes, change it here as well as in `public/lessons.js`. The latest six notes come from What's new by themselves. Run `node source/test-homepage.mjs` after a build.
 
